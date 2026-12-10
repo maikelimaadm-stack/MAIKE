@@ -1,11 +1,11 @@
-/* Proporções do modelo Wi-Fi fornecido: trilho 72:32, peça oval 43:28.
-   Escala compacta; o alvo de toque mantém 44px de altura. */
-:root { --mk-toggle-w: 49.5px; --mk-toggle-h: 22px; }
-@media (min-width: 1024px) { :root { --mk-toggle-w: 45px; --mk-toggle-h: 20px; } }
+/* D-PROD-502 — medidas da chave do iPhone: trilho 51×31, bolinha redonda de 27px a 2px da borda.
+   No computador, a mesma forma em escala menor. O alvo de toque mantém 44px de altura. */
+:root { --mk-toggle-w: 51px; --mk-toggle-h: 31px; }
+@media (min-width: 1024px) { :root { --mk-toggle-w: 40px; --mk-toggle-h: 24px; } }
 .b1-switch:not(#mk-padrao), .mk-ios-switch:not(#mk-padrao) {
   --mk-toggle-track: #e5e5e9;
-  --mk-toggle-inset: calc(var(--mk-toggle-h) / 16);
-  --mk-toggle-thumb-w: calc(var(--mk-toggle-w) * 43 / 72);
+  --mk-toggle-inset: 2px;
+  --mk-toggle-thumb-w: calc(var(--mk-toggle-h) - var(--mk-toggle-inset) * 2);
   --mk-toggle-offset: 0px;
   position: relative;
   isolation: isolate;
@@ -44,11 +44,11 @@
   left: var(--mk-toggle-inset) !important;
   bottom: auto !important;
   width: var(--mk-toggle-thumb-w) !important;
-  height: calc(var(--mk-toggle-h) * 28 / 32) !important;
+  height: var(--mk-toggle-thumb-w) !important;
   aspect-ratio: auto !important;
   border-radius: 999px;
-  background: #fdfdfd !important;
-  box-shadow: 0 1px 2px rgba(0,0,0,.06) !important;
+  background: var(--ds-superficie) !important;
+  box-shadow: 0 3px 8px rgba(0,0,0,.15), 0 3px 1px rgba(0,0,0,.06) !important;
   transform: translateX(var(--mk-toggle-offset)) !important;
   transform-origin: center !important;
   scale: 1 !important;
@@ -61,7 +61,7 @@
 :is(.b1-switch__thumb, .mk-ios-switch__thumb)::after {
   content: ""; position: absolute; inset: -1px;
   border-radius: inherit;
-  background: linear-gradient(160deg,#fff 0%,#fdfdfd 75%,#fafafa 100%);
+  background: linear-gradient(160deg,var(--ds-superficie) 0%,var(--ds-superficie) 75%,var(--ds-superficie-suave) 100%);
   box-shadow: 0 2px 5px rgba(0,0,0,.14),0 3px 8px rgba(0,0,0,.06);
   opacity: 0; transform: scale(.94);
   transition: transform 115ms cubic-bezier(.2,.87,.28,1), opacity 70ms ease;
@@ -78,3 +78,69 @@
 @media (prefers-reduced-motion: reduce) {
   :is(.b1-switch, .mk-ios-switch):not(#mk-padrao) :is(.b1-switch__thumb, .mk-ios-switch__thumb) { transition: none !important; }
 }
+
+/* ── A chave do sistema no iPhone (D-PROD-486) ─────────────────────────────────────────────
+   Quem desenha é o aparelho (o controle de chave do motor da página). Aqui só sai o que os estilos
+   gerais de caixa de marcar poriam por cima. A cor ligada é o acento (ds-selecao.css, accent-color). */
+input[type="checkbox"].mk-chave-sistema:not(#mk-padrao),
+input[type="checkbox"].mk-chave-sistema:not(#mk-padrao):checked {
+  -webkit-appearance: auto;
+  appearance: auto;
+  display: inline-block;
+  flex: 0 0 auto;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  vertical-align: middle;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+/* D-PROD-494 — dentro do campo do cadastro (`.mg-field__control`) as medidas de campo de digitar têm `!important`
+   (altura cheia, recuo de 10px e o recuo do rótulo flutuante de 17px/5px) e alcançavam a chave: o aparelho a
+   desenhava espremida, fora do modelo. A chave não é campo de digitar: nenhuma medida de campo vale para ela, em
+   tela nenhuma. Por isso as medidas daqui também são `!important`, com peso acima do das regras de campo. */
+input[type="checkbox"].mk-chave-sistema:not(#mk-padrao):not(#mk-b):not(#mk-c) {
+  box-sizing: content-box !important;
+  display: inline-block !important;
+  flex: 0 0 auto !important;
+  align-self: center !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  transform: none !important;
+  transition: none !important;
+}
+/* D-PROD-494 — sim/não de formulário no celular (`SimNao`): o texto à esquerda e a chave à direita, na altura de
+   toque. No computador e no tablet o rótulo fica como a tela o desenhou (a caixa de marcar à esquerda). */
+@media (max-width: 639px) {
+  label.mk-simnao:not(#mk-padrao) {
+    flex-direction: row-reverse;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 44px;
+  }
+  label.mk-simnao:not(#mk-padrao) > :not(.b1-switch-wrap) {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  /* A chave fica no meio da linha: como caixa de texto ela sentava na linha de base e subia uns 2px. */
+  label.mk-simnao:not(#mk-padrao) > .b1-switch-wrap {
+    display: inline-flex;
+    align-items: center;
+    flex: 0 0 auto;
+  }
+}
+/* Sem troca própria (só mostra o valor): o toque passa para a linha, que é quem troca. */
+input[type="checkbox"].mk-chave-sistema[aria-readonly="true"]:not(#mk-padrao) { pointer-events: none; }
+input[type="checkbox"].mk-chave-sistema:disabled:not(#mk-padrao) { cursor: not-allowed; }

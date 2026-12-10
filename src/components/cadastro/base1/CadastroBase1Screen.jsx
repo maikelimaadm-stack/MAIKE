@@ -28,8 +28,10 @@ import ImpressaoCadastroBase1, { textoFiltrosImpressaoCadastro } from "@/compone
  *   deleteDialog: { title: string, descriptionOne: string, descriptionMany: (n: number) => string, confirmText?: string },
  *   recordCode?: string,
  *   extraToolbar?: React.ReactNode,
+ *   extraToolbarNoMenu?: Array<{ key: string, label: string, simbolo?: string, icon?: React.ReactNode, disabled?: boolean, title?: string, onSelect: () => void }>,
+ *   extraToolbarNoFlutuante?: Array<{ key: string, label: string, icon: React.ReactNode, tone?: string, onSelect: () => void }>,
  *   createText?: string,
- *   additionalMoreActions?: Array<{ key: string, label: string, icon?: React.ReactNode, disabled?: boolean, hidden?: boolean, whileEditing?: boolean, onSelect: () => void }>,
+ *   additionalMoreActions?: Array<{ key: string, label: string, icon?: React.ReactNode, simbolo?: string, disabled?: boolean, hidden?: boolean, whileEditing?: boolean, onSelect: () => void }>,
  *   exportCsvLabel?: string,
  *   onExportCsv?: () => void,
  *   onPrint?: () => void,
@@ -57,6 +59,8 @@ export default function CadastroBase1Screen({
   deleteDialog,
   recordCode,
   extraToolbar = null,
+  extraToolbarNoMenu = undefined,
+  extraToolbarNoFlutuante = undefined,
   createText = undefined,
   additionalMoreActions = null,
   exportCsvLabel,
@@ -161,7 +165,7 @@ export default function CadastroBase1Screen({
           recordFormId={formId}
           recordSaving={c.saving}
           recordPermissaoExplicita={permissaoExplicita}
-          onRecordBack={c.isEditing ? c.cancelForm : () => c.onViewModeChange("table")}
+          onRecordBack={c.isEditing ? c.cancelForm : () => c.onViewModeChange("list")}
           attachDisabledReason={attachDisabledReason}
           selectedCount={c.chrome.selectedIds.length}
           {...c.chromeFooter}
@@ -173,6 +177,8 @@ export default function CadastroBase1Screen({
           onExportCsv={onExportCsv ?? c.exportCsv}
           onPrint={onPrint ?? handlePrintPadrao}
           extraToolbar={extraToolbar}
+          extraToolbarNoMenu={extraToolbarNoMenu}
+          extraToolbarNoFlutuante={extraToolbarNoFlutuante}
           createText={createText}
           additionalMoreActions={additionalMoreActions}
           exportCsvLabel={exportCsvLabel}

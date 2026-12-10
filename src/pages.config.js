@@ -11,6 +11,8 @@ import { paginaSobDemanda } from './lib/paginaSobDemanda.jsx';
 
 // D-PROD-304: só o Mapa Geral (a superfície primária) vem no pacote inicial; as outras
 // telas carregam quando abertas — o app abre mais rápido e usa menos memória.
+// D-PROD-504: Início, a primeira aba e a tela em que o app abre (o Mapa Geral segue a superfície primária).
+const Inicio = paginaSobDemanda(() => import('./pages/Inicio'));
 const MapaCadastro = paginaSobDemanda(() => import('./pages/MapaCadastro'));
 const CadastroLotes = paginaSobDemanda(() => import('./pages/CadastroLotes'));
 const CadastroSetores = paginaSobDemanda(() => import('./pages/CadastroSetores'));
@@ -25,6 +27,10 @@ const Estoque = paginaSobDemanda(() => import('./pages/Estoque'));
 const TiposTarefa = paginaSobDemanda(() => import('./pages/TiposTarefa'));
 // ATIVIDADES-A: Tipos de Atividade voltou com cadastro novo.
 const TiposAtividade = paginaSobDemanda(() => import('./pages/TiposAtividade'));
+// ATIVIDADES-B: Modelos de processo (as etapas de um serviço).
+const ModelosProcesso = paginaSobDemanda(() => import('./pages/ModelosProcesso'));
+// ATIVIDADES-C: Processos (o modelo aplicado nas áreas).
+const ProcessosArea = paginaSobDemanda(() => import('./pages/ProcessosArea'));
 const Estacoes = paginaSobDemanda(() => import('./pages/Estacoes'));
 const Culturas = paginaSobDemanda(() => import('./pages/Culturas'));
 const CurvasGanho = paginaSobDemanda(() => import('./pages/CurvasGanho'));
@@ -47,6 +53,7 @@ const Abastecimentos = paginaSobDemanda(() => import('./pages/Abastecimentos'));
 // src/pages/legais e são rotas manuais em config/mapa-manejo-scope.json (allowedManualRoutes).
 
 export const PAGES = {
+    "Inicio": Inicio,
     "MapaGeral": MapaGeral,
     "MapaCadastro": MapaCadastro,
     "CadastroLotes": CadastroLotes,
@@ -61,6 +68,8 @@ export const PAGES = {
     "Estoque": Estoque,
     "TiposTarefa": TiposTarefa,
     "TiposAtividade": TiposAtividade,
+    "ModelosProcesso": ModelosProcesso,
+    "ProcessosArea": ProcessosArea,
     "Estacoes": Estacoes,
     "Culturas": Culturas,
     "CurvasGanho": CurvasGanho,
@@ -81,6 +90,7 @@ export const PAGES = {
 
 export const pagesConfig = {
     mainPage: "MapaGeral",
+    openingPage: "Inicio",
     Pages: PAGES,
     Layout: __Layout,
 };

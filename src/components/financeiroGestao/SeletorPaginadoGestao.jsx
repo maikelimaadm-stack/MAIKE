@@ -4,6 +4,7 @@ import * as Popover from "@radix-ui/react-popover";
 import { Check, ChevronDown, Plus, Search, X } from "lucide-react";
 import B1Field, { B1_FIELD_CTL_CLS } from "@/components/cadastro/base1/B1Field";
 import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
+import { useListaDoSistema } from "@/lib/nativo/listaDoSistema";
 import { focoFicaOndeEsta } from "@/components/cadastro/base1/janelaUnica";
 import { mensagemErroGestao } from "@/lib/gestaoErros";
 import { cn } from "@/lib/utils";
@@ -238,6 +239,43 @@ export default function SeletorPaginadoGestao({
     </div>
   );
 
+  // iPhone (app): a lista abre na lista do sistema; a pesquisa e as páginas continuam vindo do servidor pelo mesmo
+  // caminho (D-PROD-485). Com erro ao carregar, vale a folha da página, que tem o "Tentar novamente".
+  const [comErro, setComErro] = useState(false);
+  useEffect(() => {
+    if (!aberto) setComErro(false);
+    else if (consulta.isError) setComErro(true);
+  }, [aberto, consulta.isError]);
+  const noSistema = useListaDoSistema({
+    aberta: celular && aberto && !bloqueado && !comErro && !consulta.isError,
+    titulo: rotulo,
+    opcoes: opcoes.map((o) => ({
+      id: String(o.id),
+      rotulo: `${o.numero != null ? `${String(o.numero)}  ` : ""}${rotuloDaOpcao(o)}`,
+      detalhe: detalheDaOpcao(o) || undefined,
+    })),
+    marcados: value?.id ? [String(value.id)] : [],
+    remota: true,
+    carregando: consulta.isLoading || consulta.isFetchingNextPage,
+    temMais: Boolean(consulta.hasNextPage),
+    vazio: q ? "Nada encontrado para a busca." : "Nenhuma opção ativa disponível.",
+    acao: onCriarNovo ? "Novo" : undefined,
+    maiusculas,
+    aoEscolher: (id) => {
+      const opcao = opcoes.find((o) => String(o.id) === id);
+      if (opcao) escolher(opcao);
+    },
+    aoAcao: (termo) => {
+      fechar();
+      onCriarNovo?.(termo.trim());
+    },
+    aoPesquisar: (texto) => setBusca(texto),
+    aoPedirMais: () => {
+      if (consulta.hasNextPage && !consulta.isFetchingNextPage) consulta.fetchNextPage();
+    },
+    aoFechar: fechar,
+  });
+
   const vazio = !value?.rotulo;
   const campoDoFormulario = (
     <B1Field label={rotulo} required={obrigatorio} span={span} hasValue={!vazio} locked={readOnly} disabled={bloqueado} open={aberto} error={erro}>
@@ -290,7 +328,7 @@ export default function SeletorPaginadoGestao({
     return (
       <>
         {campoDoFormulario}
-        {aberto && !bloqueado ? (
+        {aberto && !bloqueado && !noSistema ? (
           <MobileSheet open onClose={fechar} label={rotulo} title={rotulo} className={cn("mk-base1-sheet", maiusculas && "b1-maiusculas")}>
             <div data-testid={`${testId}-painel`} className="contents">
               <div className="mk-pill mgs__busca">

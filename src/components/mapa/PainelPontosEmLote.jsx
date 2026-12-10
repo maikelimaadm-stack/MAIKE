@@ -7,6 +7,8 @@ import { MobileSheetPortalCtx } from "@/components/common/MobileSheet";
 import { conferirPonto, dadosComunsDoTipo } from "@/domain/mapa/cadastroPontosEmLote";
 import FormularioPonto, { FORMULARIO_PONTO_ID, ProdutoSuplementacaoSelect } from "./FormularioPonto";
 import { useTiposDePonto } from "./useTiposDePonto";
+import FaixaEscolhaNoMapa from "./FaixaEscolhaNoMapa";
+import { useCabecalhoDoSistema } from "@/lib/nativo/useTopoNativoIos";
 
 const CLS_INPUT = "h-7 text-xs border-0 shadow-none focus-visible:ring-0 bg-transparent";
 const CLS_SELECT = "h-7 text-xs border-0 shadow-none focus:ring-0 bg-transparent";
@@ -43,9 +45,12 @@ export const FORMULARIO_PONTO_DO_LOTE_ID = `${FORMULARIO_PONTO_ID}-lote`;
  *   aoLado: boolean,
  *   onVoltarAoMapa?: () => void,
  *   onSalvar: () => void,
- * }} p
+ *   escolhaNoMapa?: null | { ativa: null | "areas" | "deposito", pedir: (tipo: null | "areas" | "deposito") => void, toque: any, aoMudar: (ids: string[]) => void },
+ *   marcadosNaEscolha?: number,
+ * }} p `escolhaNoMapa` (D-PROD-474): o ponto aberto escolhe os pastos do cocho e o depósito no mapa que já está na
+ *   tela, como na janela de um ponto só (D-PROD-471); no celular o painel encolhe para a faixa enquanto escolhe.
  */
-export default function PainelPontosEmLote({ lote, aoLado, onVoltarAoMapa = () => {}, onSalvar }) {
+export default function PainelPontosEmLote({ lote, aoLado, onVoltarAoMapa = () => {}, onSalvar, escolhaNoMapa = null, marcadosNaEscolha = 0 }) {
   const { itens, aberto, abrir, remover, alterar, aplicarATodos, salvando, progresso, conferido, depositos = [] } = lote;
   const { tiposPonto } = useTiposDePonto();
   const [comum, setComum] = useState({ valor: "", nomeBase: "", siglaBase: "" });
@@ -56,6 +61,8 @@ export default function PainelPontosEmLote({ lote, aoLado, onVoltarAoMapa = () =
   const temCampo = (/** @type {string} */ k) => camposDoTipo.includes(k);
   const mudarDado = (/** @type {string} */ k, /** @type {string} */ v) => setDadosComuns((d) => ({ ...d, [k]: v }));
   const [alvoFolha, setAlvoFolha] = useState(/** @type {HTMLElement | null} */ (null));
+  // D-PROD-484: no iPhone, o cabeçalho da lista (a janela por cima do mapa) é a barra de cima do sistema.
+  const cabDoLote = useCabecalhoDoSistema(!aoLado);
   const indiceAberto = aberto ? itens.findIndex((i) => i.tempId === aberto.tempId) : -1;
   // no computador o cabeçalho do editor já diz "Pontos em lote": o painel diz quantos foram marcados
   const titulo = aberto ? `Ponto ${indiceAberto + 1} de ${itens.length}` : aoLado ? `Pontos marcados (${itens.length})` : `Pontos em lote (${itens.length})`;
@@ -64,11 +71,14 @@ export default function PainelPontosEmLote({ lote, aoLado, onVoltarAoMapa = () =
     const opcao = tiposPonto.find((t) => t.valor === comum.valor);
     aplicarATodos({ tipo: opcao?.categoria || "", configuracao_icone_id: opcao?.iconeId || "", nomeBase: comum.nomeBase, siglaBase: comum.siglaBase, dados: dadosComuns });
   };
+  /** D-PROD-474: o ponto aberto está escolhendo no mapa */
+  const escolhendo = aberto ? escolhaNoMapa?.ativa || null : null;
   const podeAplicar = Boolean(itens.length && (comum.valor || comum.nomeBase.trim() || comum.siglaBase.trim()));
 
   return (
-    <div className={`mk-editor-lote${aoLado ? " mk-editor-lote--lado" : " mk-editor-janela"}`} role={aoLado ? "region" : "dialog"} aria-label="Pontos em lote" data-testid="editor-lote">
-      <div className="mk-mhdr mk-mhdr--edit mk-editor-janela__cab">
+    <div className={`mk-editor-lote${aoLado ? " mk-editor-lote--lado" : " mk-editor-janela"}${!aoLado && escolhendo ? " mk-editor-janela--escolhendo" : ""}`} role={aoLado ? "region" : "dialog"} aria-label="Pontos em lote" data-testid="editor-lote">
+      {escolhendo && <FaixaEscolhaNoMapa tipo={escolhendo} marcados={marcadosNaEscolha} onConcluir={() => escolhaNoMapa?.pedir(null)} />}
+      <div className="mk-mhdr mk-mhdr--edit mk-editor-janela__cab" {...cabDoLote}>
         {aberto ? (
           <button type="button" className="mk-mhdr__round" aria-label="Voltar à lista" title="Voltar à lista" onClick={() => abrir(null)} data-testid="lote-voltar-lista">
             <ArrowLeft size={20} aria-hidden />
@@ -105,6 +115,7 @@ export default function PainelPontosEmLote({ lote, aoLado, onVoltarAoMapa = () =
                 item={aberto}
                 coordenadas={aberto.coordenadas}
                 suggestedDepositoId={aberto.deposito_origem_id || ""}
+                escolhaNoMapa={escolhaNoMapa}
                 onBatchUpdate={(dados) => {
                   alterar(aberto.tempId, dados);
                   abrir(null);

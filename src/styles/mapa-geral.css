@@ -24,12 +24,12 @@
   --mk-mapa-gap: 10px;
   --mk-mapa-alto: 40px;
   --mk-mapa-verde: #15803d;
-  --mk-mapa-texto: var(--mkq-0f172a, #0f172a);
+  --mk-mapa-texto: var(--mkq-0f172a, var(--ds-texto));
   --mk-mapa-suave: var(--mkq-64748b, #64748b);
 }
 
 .mk-mapa-card {
-  background: rgba(255, 255, 255, 0.97);
+  background: var(--ds-superficie);
   border: 1px solid rgba(var(--mkq-rgb-15-23-42, 15, 23, 42), 0.07);
   border-radius: 14px;
   box-shadow: 0 1px 2px rgba(var(--mkq-rgb-15-23-42, 15, 23, 42), 0.08), 0 6px 18px rgba(var(--mkq-rgb-15-23-42, 15, 23, 42), 0.1);
@@ -38,7 +38,7 @@
 
 @supports (backdrop-filter: blur(8px)) {
   .mk-mapa-card {
-    background: rgba(255, 255, 255, 0.95);
+    background: var(--ds-superficie);
     backdrop-filter: blur(10px) saturate(1.4);
     -webkit-backdrop-filter: blur(10px) saturate(1.4);
   }
@@ -51,7 +51,7 @@
   width: var(--mk-mapa-alto);
   height: var(--mk-mapa-alto);
   border-radius: 12px;
-  color: var(--mkq-334155, #334155);
+  color: var(--mkq-334155, var(--ds-texto-forte));
   transition: background-color 0.15s, color 0.15s;
   -webkit-tap-highlight-color: transparent;
 }
@@ -92,7 +92,7 @@
   background: rgba(38, 41, 44, 0.94);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
   color: #fff;
-  font-family: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--ds-fonte);
   line-height: 1.35;
   -webkit-font-smoothing: antialiased;
 }
@@ -187,7 +187,7 @@
   width: 30px;
   height: 30px;
   border-radius: 9999px;
-  background: var(--mk-sup-fundo, var(--mkq-fafcfe, #FAFCFE));
+  background: var(--mk-sup-fundo, var(--mkq-fafcfe, var(--ds-superficie-suave)));
   color: var(--mkq-475569, #475569);
 }
 .mk-mapa-camadas__corpo { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 12px 12px; }
@@ -210,7 +210,7 @@
   border-radius: 12px;
   font-size: 12px;
   font-weight: 600;
-  color: var(--mkq-334155, #334155);
+  color: var(--mkq-334155, var(--ds-texto-forte));
 }
 .mk-mapa-camada__mini {
   width: 100%;
@@ -223,16 +223,16 @@
 .mk-mapa-camada.is-on .mk-mapa-camada__mini { border-color: var(--mk-mapa-verde); box-shadow: none; }
 .mk-mapa-camada__mini--roadmap {
   background:
-    linear-gradient(115deg, transparent 46%, #fff 46%, #fff 54%, transparent 54%),
-    linear-gradient(20deg, transparent 62%, #fde68a 62%, #fde68a 68%, transparent 68%),
-    radial-gradient(circle at 25% 30%, #bbf7d0 0 18%, transparent 19%),
-    #eef2e6;
+    linear-gradient(115deg, transparent 46%, var(--ds-superficie) 46%, var(--ds-superficie) 54%, transparent 54%),
+    linear-gradient(20deg, transparent 62%, var(--ds-aviso-fundo) 62%, var(--ds-aviso-fundo) 68%, transparent 68%),
+    radial-gradient(circle at 25% 30%, var(--ds-acento-anel) 0 18%, transparent 19%),
+    var(--ds-acento-anel);
 }
 .mk-mapa-camada__mini--satellite {
   background:
-    radial-gradient(circle at 30% 35%, #4d7c0f 0 16%, transparent 17%),
-    radial-gradient(circle at 70% 65%, #365314 0 20%, transparent 21%),
-    linear-gradient(135deg, #3f6212, #1a2e05 55%, #57534e);
+    radial-gradient(circle at 30% 35%, var(--ds-acento) 0 16%, transparent 17%),
+    radial-gradient(circle at 70% 65%, var(--ds-acento) 0 20%, transparent 21%),
+    linear-gradient(135deg, var(--ds-acento), var(--ds-acento) 55%, #57534e);
 }
 
 @keyframes mk-mapa-pop {
@@ -288,7 +288,7 @@
   margin: 0 var(--mk-mapa-gap) var(--mk-mapa-gap) 0;
   background: rgba(255, 255, 255, 0.78);
   font-size: 10px;
-  color: var(--mkq-334155, #334155);
+  color: var(--mkq-334155, var(--ds-texto-forte));
 }
 .mk-mapa .maplibregl-ctrl-attrib-inner a { color: inherit; }
 
@@ -297,7 +297,7 @@
   position: absolute;
   z-index: 20;
   right: calc(40px + var(--mk-mapa-gap, 10px) * 2 + env(safe-area-inset-right));
-  bottom: calc(var(--mk-mapa-gap, 10px) + 28px + env(safe-area-inset-bottom));
+  bottom: calc(var(--mk-mapa-gap, 10px) + 28px + var(--mk-area-baixo-livre));
   display: flex;
   max-width: min(60vw, 420px);
   flex-direction: column;
@@ -315,7 +315,7 @@
   background: rgba(255, 255, 255, 0.72);
   font-size: 9.5px;
   line-height: 15px;
-  color: var(--mkq-334155, #334155);
+  color: var(--mkq-334155, var(--ds-texto-forte));
 }
 .mk-atrib__info {
   display: inline-flex;
@@ -325,17 +325,17 @@
   padding-right: 2px;
   border-radius: 5px;
   font: inherit;
-  color: var(--mkq-334155, #334155);
+  color: var(--mkq-334155, var(--ds-texto-forte));
 }
 .mk-atrib__info[aria-expanded="true"] { background: rgba(var(--mkq-rgb-15-23-42, 15, 23, 42), 0.08); }
 .mk-atrib__fontes {
   padding: 6px 8px;
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.97);
+  background: var(--ds-superficie);
   box-shadow: 0 6px 18px rgba(var(--mkq-rgb-15-23-42, 15, 23, 42), 0.14);
   font-size: 11px;
   line-height: 1.4;
-  color: var(--mkq-1e293b, #1e293b);
+  color: var(--mkq-1e293b, var(--ds-texto-forte));
   overflow-wrap: anywhere;
 }
 
@@ -353,19 +353,19 @@
   max-width: min(calc(100% - 20px), 460px);
   padding: 6px 6px 6px 12px;
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.97);
+  background: var(--ds-superficie);
   box-shadow: 0 6px 18px rgba(var(--mkq-rgb-15-23-42, 15, 23, 42), 0.14);
   font-size: 12px;
-  color: var(--mkq-1e293b, #1e293b);
+  color: var(--mkq-1e293b, var(--ds-texto-forte));
   animation: mk-mapa-pop 0.16s ease-out;
 }
 /* Com a barra do topo (D-PROD-218) o aviso desce para baixo dela. Só no Mapa
-   Geral: o editor (MapaDesenho) usa o mesmo BasemapAtribuicao e não muda. */
+   Geral. */
 .mk-mapa:has(.mk-mapa-barra) .mk-mapa-aviso {
   top: calc(var(--mk-mapa-barra-topo) + var(--mk-mapa-barra-alto) + 8px);
 }
 .mk-mapa-aviso--info { padding: 6px 12px; border-radius: 9999px; }
-.mk-mapa-aviso__ic { flex: none; color: #d97706; }
+.mk-mapa-aviso__ic { flex: none; color: var(--ds-aviso); }
 .mk-mapa-aviso__txt { display: flex; min-width: 0; flex-direction: column; line-height: 1.25; }
 .mk-mapa-aviso__txt strong { font-weight: 650; }
 .mk-mapa-aviso__txt span {
@@ -373,17 +373,17 @@
   white-space: nowrap;
   text-overflow: ellipsis;
   font-size: 11px;
-  color: var(--mk-mapa-suave, var(--mkq-64748b, #64748b));
+  color: var(--mk-mapa-suave, var(--mkq-64748b, var(--ds-texto-2)));
 }
 .mk-mapa-aviso__btn {
   flex: none;
   height: 30px;
   padding: 0 10px;
   border-radius: 9px;
-  background: var(--mk-sup-fundo, var(--mkq-fafcfe, #FAFCFE));
+  background: var(--mk-sup-fundo, var(--mkq-fafcfe, var(--ds-superficie-suave)));
   font-size: 12px;
   font-weight: 600;
-  color: var(--mk-mapa-verde, #15803d);
+  color: var(--mk-mapa-verde, var(--ds-acento-texto));
 }
 .mk-mapa-aviso__btn:hover { background: var(--mkq-e2e8f0, #e2e8f0); }
 .mk-mapa-aviso__x {
@@ -394,15 +394,15 @@
   width: 28px;
   height: 28px;
   border-radius: 8px;
-  color: var(--mkq-64748b, #64748b);
+  color: var(--mkq-64748b, var(--ds-texto-2));
 }
-.mk-mapa-aviso__x:hover { background: var(--mk-sup-fundo, var(--mkq-fafcfe, #FAFCFE)); }
+.mk-mapa-aviso__x:hover { background: var(--mk-sup-fundo, var(--mkq-fafcfe, var(--ds-superficie-suave))); }
 .mk-mapa-aviso__spin {
   width: 12px;
   height: 12px;
   border-radius: 9999px;
-  border: 2px solid var(--mkq-cbd5e1, #cbd5e1);
-  border-top-color: var(--mk-mapa-verde, #15803d);
+  border: 2px solid var(--mkq-cbd5e1, var(--ds-borda-forte));
+  border-top-color: var(--mk-mapa-verde, var(--ds-acento-texto));
   animation: mk-mapa-gira 0.8s linear infinite;
 }
 @keyframes mk-mapa-gira { to { transform: rotate(360deg); } }
@@ -447,7 +447,7 @@
 }
 
 /* ── Painel Visualização (D-PROD-132: discreto, neutro) ──────────────────── */
-.mk-mapa-btn--solo.is-on { background: var(--mk-sup-fundo, var(--mkq-fafcfe, #FAFCFE)); color: var(--mk-mapa-texto); }
+.mk-mapa-btn--solo.is-on { background: var(--mk-sup-fundo, var(--mkq-fafcfe, var(--ds-superficie-suave))); color: var(--mk-mapa-texto); }
 .mk-vis__secao + .mk-vis__secao { margin-top: 12px; }
 .mk-vis__titulo {
   margin: 0 0 6px 2px;
@@ -464,7 +464,7 @@
   gap: 4px;
   padding: 3px;
   border-radius: 10px;
-  background: var(--mk-sup-fundo, var(--mkq-fafcfe, #FAFCFE));
+  background: var(--mk-sup-fundo, var(--mkq-fafcfe, var(--ds-superficie-suave)));
 }
 .mk-vis__seg-op {
   display: inline-flex;
@@ -494,12 +494,12 @@
   padding: 0 10px;
   border-radius: 9999px;
   border: 1px solid var(--mkq-e2e8f0, #e2e8f0);
-  background: #fff;
+  background: var(--ds-superficie);
   font-size: 12px;
   font-weight: 500;
-  color: var(--mkq-334155, #334155);
+  color: var(--mkq-334155, var(--ds-texto-forte));
 }
-.mk-vis__chip:hover { background: var(--mk-sup-fundo, var(--mkq-fafcfe, #FAFCFE)); }
+.mk-vis__chip:hover { background: var(--mk-sup-fundo, var(--mkq-fafcfe, var(--ds-superficie-suave))); }
 /* Seleção ativa: checkbox + fundo verde-claro (D-PROD-151); sem pill cheia. */
 
 /* Mostrar no mapa: linhas com checkbox (D-PROD-151) */
@@ -514,10 +514,10 @@
   padding: 0 10px;
   text-align: left;
   font-size: 11px;
-  color: var(--mkq-334155, #334155);
+  color: var(--mkq-334155, var(--ds-texto-forte));
 }
-.mk-vis__linha:hover { background: var(--mk-sup-fundo, var(--mkq-fafcfe, #FAFCFE)); }
-.mk-vis__linha-ic { flex: none; color: var(--mkq-64748b, #64748b); }
+.mk-vis__linha:hover { background: var(--mk-sup-fundo, var(--mkq-fafcfe, var(--ds-superficie-suave))); }
+.mk-vis__linha-ic { flex: none; color: var(--mkq-64748b, var(--ds-texto-2)); }
 .mk-vis__linha-txt { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .mk-vis__seg-op:focus-visible,
 .mk-vis__chip:focus-visible,
@@ -554,7 +554,7 @@
   cursor: pointer;
 }
 .mk-mapa-nova-tarefa:disabled { opacity: 0.75; cursor: progress; }
-.mk-mapa-nova-tarefa:focus-visible { outline: 2px solid #166534; outline-offset: 2px; }
+.mk-mapa-nova-tarefa:focus-visible { outline: 2px solid var(--ds-acento-texto); outline-offset: 2px; }
 
 /* D-PROD-333/340 — o "+" redondo da aba Pontos (novo ponto): dentro da coluna da direita (.mk-mapa-dir), logo acima
    de Atualizar/Localizar/Mover. Solto no mapa (position absolute) ele ficava por baixo da coluna. */
@@ -585,7 +585,7 @@
 @media (prefers-reduced-motion: reduce) {
   .mk-mapa-novo-ponto, .mk-mapa-novo-ponto svg { transition: none; }
 }
-.mk-mapa-novo-ponto:focus-visible { outline: 2px solid #166534; outline-offset: 2px; }
+.mk-mapa-novo-ponto:focus-visible { outline: 2px solid var(--ds-acento-texto); outline-offset: 2px; }
 
 /* D-PROD-361 — o "+" abre a escolha Novo pasto · Novo ponto · Nova linha, à esquerda do botão (a coluna fica na
    borda direita da tela). */
@@ -599,7 +599,7 @@
   gap: 4px;
   padding: 6px;
   border-radius: 14px;
-  background: #fff;
+  background: var(--ds-superficie);
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12), 0 8px 24px rgba(15, 23, 42, 0.25);
   z-index: 5;
 }
@@ -612,14 +612,14 @@
   border: 0;
   border-radius: 10px;
   background: transparent;
-  color: #0f172a;
+  color: var(--ds-texto);
   font-size: 15px;
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
 }
-.mk-mapa-novo-opcao:hover, .mk-mapa-novo-opcao:active { background: #f1f5f9; }
-.mk-mapa-novo-opcao svg { color: #16a34a; }
+.mk-mapa-novo-opcao:hover, .mk-mapa-novo-opcao:active { background: var(--ds-superficie-2); }
+.mk-mapa-novo-opcao svg { color: var(--ds-acento-texto); }
 
 /* D-PROD-364 — a régua (medir distância ou área sem gravar), acima do "+" na coluna da direita, em qualquer aba. */
 .mk-mapa-regua {
@@ -632,10 +632,10 @@
   justify-content: center;
   border: 0;
   border-radius: 999px;
-  background: #fff;
-  color: #0f172a;
+  background: var(--ds-superficie);
+  color: var(--ds-texto);
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12), 0 4px 12px rgba(15, 23, 42, 0.18);
   pointer-events: auto;
   cursor: pointer;
 }
-.mk-mapa-regua:focus-visible { outline: 2px solid #166534; outline-offset: 2px; }
+.mk-mapa-regua:focus-visible { outline: 2px solid var(--ds-acento-texto); outline-offset: 2px; }

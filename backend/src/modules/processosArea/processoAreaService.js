@@ -1,0 +1,677 @@
+/**
+ * Serviço do Processo na área (ATIVIDADES-C): um Modelo de processo aplicado num pasto, com a data de início.
+ * É o planejamento. ATIVIDADES-D: o que foi feito em cada etapa vem dos apontamentos (apontamentoAtividadeService.js);
+ * aqui ficam a forma pública com o andamento (datas reprogramadas, atraso, próxima etapa) e as regras do processo que
+ * dependem dos apontamentos (editar, excluir). NÃO mexe em estoque, custo nem carência.
+ *
+ * - Aplicar 1 modelo em N áreas com 1 data de início cria 1 processo por área na MESMA transação: se uma área
+ *   falhar, nenhum processo é criado.
+ * - As etapas são COPIADAS do modelo (editar o modelo depois não muda o processo). O modelo é só a atividade: nada de
+ *   produto vem dele. Os produtos previstos de cada etapa (produto + dose/ha) são digitados no planejamento: no corpo
+ *   do criar (valem para todas as áreas escolhidas) e depois pela troca da lista da etapa (`trocarProdutosPrevistos`).
+ *   Planejamento antigo, criado com produtos copiados, continua com os produtos que tem (nada é recalculado).
+ * - Só 1 processo ABERTO por área (conferido aqui com a frase clara; o índice único parcial é a última barreira).
+ * - As datas previstas são calculadas (datasPrevistas.js), nunca gravadas.
+ * - `empresa_id` vem da área, nunca do corpo.
+ */
+
+import { Prisma } from '@prisma/client';
+import { getPrismaClient } from '../../database/prismaClient.js';
+import { exigirAuthContext } from '../../shared/auth/authContext.js';
+import { registrarEvento } from '../auditoria/auditService.js';
+import { processoAreaNotFound, processoAreaInvalido, processoAreaAbertoConflito, processoAreaDeleteBlocked } from '../../shared/errors/AppError.js';
+import { agoraDoServidor, diaNoFuso, normalizarFusoIana } from '../rebanhoLedger/rebanhoLedgerTempo.js';
+import {
+  listarProcessosArea,
+  buscarProcessoArea,
+  buscarModeloParaAplicar,
+  buscarAreasParaAplicar,
+  buscarTamanhoDaArea,
+  buscarAbertosDasAreas,
+  inserirProcessoArea,
+  buscarProdutosPorId,
+  trocarProdutosPrevistosDaEtapa,
+  atualizarProcessoAreaPorId,
+  excluirProcessoAreaPorId,
+  buscarFusosDasEmpresas,
+  contarApontamentosDoProcesso,
+  travarProcessoArea,
+} from './processoAreaRepository.js';
+import { andamentoDoProcesso } from './datasPrevistas.js';
+
+export const SITUACOES = Object.freeze(['ABERTO', 'CONCLUIDO', 'CANCELADO']);
+/** No máximo 20 produtos previstos por etapa do planejamento. */
+export const PRODUTOS_PREVISTOS_POR_ETAPA_MAX = 20;
+/** A dose por ha em texto decimal: maior que zero, até 10 dígitos inteiros e 4 casas (a coluna é Decimal(14,4)). */
+export const PADRAO_DOSE_PREVISTA = /^\d{1,10}(\.\d{1,4})?$/;
+/** ATIVIDADES-D — situação da etapa (conferida aqui; o banco não tem CHECK de domínio). */
+export const SITUACOES_ETAPA = Object.freeze(['PENDENTE', 'EM_ANDAMENTO', 'FEITA', 'PULADA']);
+
+/** @param {unknown} valor */
+const semAcento = (valor) =>
+  String(valor ?? '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .trim()
+    .toUpperCase();
+
+/**
+ * Uso compatível da área com o "Vale para" do modelo: pastagem aceita PASTAGEM ou AMBOS; agricultura aceita
+ * LAVOURA ou AMBOS. Reserva, APP e infraestrutura não recebem processo.
+ * @param {unknown} tipoCultura @param {string} valePara
+ */
+export const areaServeParaModelo = (tipoCultura, valePara) => {
+  const cultura = semAcento(tipoCultura || 'Pastagem');
+  if (cultura === 'PASTAGEM') return valePara === 'PASTAGEM' || valePara === 'AMBOS';
+  if (cultura === 'AGRICULTURA' || cultura === 'LAVOURA') return valePara === 'LAVOURA' || valePara === 'AMBOS';
+  return false;
+};
+
+/** @param {unknown} valor */
+const textoOuNulo = (valor) => {
+  if (typeof valor !== 'string') return valor === undefined ? undefined : null;
+  const limpo = valor.trim();
+  return limpo === '' ? null : limpo.toUpperCase();
+};
+
+/** @param {unknown} valor */
+const numeroOuNulo = (valor) => {
+  if (valor === null || valor === undefined) return null;
+  const n = Number(valor);
+  return Number.isFinite(n) ? n : null;
+};
+
+/** Data pura do banco (`@db.Date`, meia-noite UTC) → `AAAA-MM-DD`. @param {unknown} valor */
+export const comoDataPura = (valor) => (valor instanceof Date ? valor.toISOString().slice(0, 10) : valor ? String(valor).slice(0, 10) : null);
+
+/** `AAAA-MM-DD` → Date para o `@db.Date` (meia-noite UTC: sem fuso). @param {string} data */
+export const paraBanco = (data) => new Date(`${data}T00:00:00.000Z`);
+
+/** Arredonda as somas de Decimal (evita 59.99999). @param {number} n */
+export const arredondar = (n) => Math.round(n * 10000) / 10000;
+
+/** ATIVIDADES-F1 — dinheiro com 2 casas. @param {number} n */
+const centavos = (n) => Math.round(n * 100) / 100;
+
+/**
+ * ATIVIDADES-F1 — o custo somado de um conjunto de linhas, separado em produto, máquina e mão de obra. Linha sem
+ * custo (valor da saída ausente, ou custo do cadastro vazio no dia) não soma e é contada em `linhas_sem_custo`.
+ * @param {{produtos: number, maquinas: number, mao_de_obra: number, linhas_sem_custo: number}[]} partes
+ */
+export const somarCustos = (partes) => {
+  const soma = { produtos: 0, maquinas: 0, mao_de_obra: 0, linhas_sem_custo: 0 };
+  for (const p of partes) {
+    soma.produtos += p.produtos;
+    soma.maquinas += p.maquinas;
+    soma.mao_de_obra += p.mao_de_obra;
+    soma.linhas_sem_custo += p.linhas_sem_custo;
+  }
+  const produtos = centavos(soma.produtos);
+  const maquinas = centavos(soma.maquinas);
+  const maoDeObra = centavos(soma.mao_de_obra);
+  return { produtos, maquinas, mao_de_obra: maoDeObra, total: centavos(produtos + maquinas + maoDeObra), linhas_sem_custo: soma.linhas_sem_custo };
+};
+
+/** Custo de uma linha: quantidade × custo unitário, ou nulo sem custo. @param {number|null} qtd @param {number|null} unit */
+const custoDaLinha = (qtd, unit) => (qtd === null || unit === null ? null : centavos(qtd * unit));
+
+/**
+ * "Hoje" da fazenda para MOSTRAR o andamento (lista e respostas). Sem fuso configurado não há hoje: o andamento não
+ * empurra nem marca atraso (o lançamento, esse sim, recusa sem fuso).
+ * @param {unknown} fuso
+ */
+export const hojeNoFuso = (fuso) => {
+  const valido = normalizarFusoIana(fuso);
+  return valido ? diaNoFuso(agoraDoServidor(), valido) : null;
+};
+
+/** @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} clienteId @param {string} empresaId */
+export const hojeParaMostrar = async (tx, clienteId, empresaId) => {
+  const empresa = await tx.empresa.findFirst({ where: { cliente_id: clienteId, id: empresaId }, select: { fuso_horario: true } });
+  return hojeNoFuso(empresa?.fuso_horario);
+};
+
+/** @param {Record<string, any>} a */
+const comoApontamentoSemCusto = (a) => ({
+  id: a.id,
+  data: comoDataPura(a.data),
+  quantidade: numeroOuNulo(a.quantidade),
+  medido_em: a.medido_em,
+  concluiu_etapa: Boolean(a.concluiu_etapa),
+  observacao: a.observacao ?? null,
+  usuario_id: a.usuario_id,
+  usuario_nome: a.usuario_nome,
+  created_date: a.createdAt instanceof Date ? a.createdAt.toISOString() : a.createdAt,
+  // ATIVIDADES-E1: os produtos gastos (cada um é uma saída do estoque), com o valor da saída.
+  produtos: (Array.isArray(a.produtos) ? a.produtos : []).map((l) => ({
+    id: l.id,
+    ordem: l.ordem,
+    produto_id: l.produto_id,
+    produto_nome: l.produto?.nome_produto ?? null,
+    local_estoque_id: l.local_estoque_id,
+    local_nome: l.local?.nome ?? null,
+    unidade: l.unidade,
+    quantidade: numeroOuNulo(l.quantidade),
+    quantidade_estoque: numeroOuNulo(l.quantidade_estoque),
+    unidade_estoque: l.produto?.unidade_principal_estoque ?? null,
+    valor_total: numeroOuNulo(l.movimento?.valor_total),
+    movimento_numero: l.movimento?.numero_movimentacao ?? null,
+  })),
+  // ATIVIDADES-E2: as máquinas (leitura inicial → final, o uso na unidade do medidor) e a mão de obra.
+  maquinas: (Array.isArray(a.maquinas) ? a.maquinas : []).map((l) => ({
+    id: l.id,
+    ordem: l.ordem,
+    bem_id: l.bem_id,
+    bem_nome: l.bem?.nome ?? null,
+    codigo_frota: l.bem?.codigo_frota ?? null,
+    implemento_bem_id: l.implemento_bem_id ?? null,
+    implemento_nome: l.implemento?.nome ?? null,
+    medidor_tipo: l.medidor_tipo,
+    medidor_unidade: l.medidor_unidade ?? null,
+    leitura_inicial: numeroOuNulo(l.leitura_inicial),
+    leitura_final: numeroOuNulo(l.leitura_final),
+    uso: numeroOuNulo(l.uso),
+    custo_unitario: numeroOuNulo(l.custo_unitario),
+    custo: custoDaLinha(numeroOuNulo(l.uso), numeroOuNulo(l.custo_unitario)),
+  })),
+  mao_de_obra: (Array.isArray(a.maoObra) ? a.maoObra : []).map((l) => ({
+    id: l.id,
+    ordem: l.ordem,
+    parceiro_id: l.parceiro_id,
+    parceiro_nome: l.parceiro?.nome ?? null,
+    unidade: l.unidade,
+    quantidade: numeroOuNulo(l.quantidade),
+    custo_unitario: numeroOuNulo(l.custo_unitario),
+    custo: custoDaLinha(numeroOuNulo(l.quantidade), numeroOuNulo(l.custo_unitario)),
+  })),
+});
+
+/**
+ * ATIVIDADES-F1 — o custo de um apontamento: a saída do estoque de cada produto (valor lido do movimento, que o
+ * recálculo do estoque mantém), o uso de cada máquina × o custo de uso guardado no dia e a mão de obra × o custo da
+ * hora ou da diária guardado no dia.
+ * @param {ReturnType<typeof comoApontamentoSemCusto>} a
+ */
+const custoDoApontamento = (a) => {
+  /** @param {Array<number|null>} valores */
+  const parte = (valores) => ({ soma: valores.reduce((t, v) => t + (v ?? 0), 0), sem: valores.filter((v) => v === null).length });
+  const p = parte(a.produtos.map((l) => l.valor_total));
+  const m = parte(a.maquinas.map((l) => l.custo));
+  const o = parte(a.mao_de_obra.map((l) => l.custo));
+  return somarCustos([{ produtos: p.soma, maquinas: m.soma, mao_de_obra: o.soma, linhas_sem_custo: p.sem + m.sem + o.sem }]);
+};
+
+/** @param {Record<string, any>} a */
+const comoApontamentoPublico = (a) => {
+  const publico = comoApontamentoSemCusto(a);
+  return { ...publico, custo: custoDoApontamento(publico) };
+};
+
+/** ATIVIDADES-E1. @param {Record<string, any>} p */
+const comoProdutoPrevistoPublico = (p) => ({
+  id: p.id,
+  ordem: p.ordem,
+  produto_id: p.produto_id,
+  produto_nome: p.produto_nome,
+  unidade: p.unidade,
+  dose_por_ha: numeroOuNulo(p.dose_por_ha),
+});
+
+/**
+ * ATIVIDADES-F1 — o custo do processo: a soma das etapas e o R$/ha pela área trabalhada.
+ * @param {Array<{custo: ReturnType<typeof somarCustos>}>} etapas @param {number|null} areaTrabalhada
+ */
+const custoDoProcesso = (etapas, areaTrabalhada) => {
+  const soma = somarCustos(etapas.map((e) => e.custo));
+  return { ...soma, por_ha: areaTrabalhada && areaTrabalhada > 0 ? centavos(soma.total / areaTrabalhada) : null };
+};
+
+/**
+ * ATIVIDADES-D — a forma pública do processo, com o andamento calculado (datas reprogramadas, atraso, próxima etapa,
+ * fim previsto) e o que cada etapa pode receber agora (`pode`). Nada disso é gravado.
+ * @param {Record<string, any>} registro @param {string|null} [hoje] AAAA-MM-DD no fuso da fazenda
+ */
+export const comoProcessoAreaPublico = (registro, hoje = null) => {
+  const etapas = Array.isArray(registro.etapas) ? registro.etapas : [];
+  const dataInicio = comoDataPura(registro.data_inicio);
+  const situacao = registro.situacao;
+  const etapasDatas = etapas.map((etapa) => ({ ...etapa, data_conclusao: comoDataPura(etapa.data_conclusao) }));
+  const andamento = andamentoDoProcesso(dataInicio, etapasDatas, hoje, situacao);
+  const areaTrabalhada = numeroOuNulo(registro.area_trabalhada_ha);
+  const aberto = situacao === 'ABERTO';
+  const mexivel = aberto || situacao === 'CONCLUIDO';
+  const publicas = etapasDatas.map((etapa, indice) => {
+    const apontamentos = (Array.isArray(etapa.apontamentos) ? etapa.apontamentos : []).map(comoApontamentoPublico);
+    const feito = arredondar(apontamentos.reduce((soma, a) => soma + (a.quantidade ?? 0), 0));
+    const medidoEm = etapa.tipoAtividade?.medido_em ?? apontamentos[apontamentos.length - 1]?.medido_em ?? 'HA';
+    const situacaoEtapa = etapa.situacao ?? 'PENDENTE';
+    const emAberto = situacaoEtapa === 'PENDENTE' || situacaoEtapa === 'EM_ANDAMENTO';
+    return {
+      id: etapa.id,
+      ordem: etapa.ordem,
+      tipo_atividade_id: etapa.tipo_atividade_id,
+      tipo_atividade_nome: etapa.tipo_atividade_nome,
+      medido_em: medidoEm,
+      pede_produto: Boolean(etapa.tipoAtividade?.pede_produto),
+      pede_maquina: Boolean(etapa.tipoAtividade?.pede_maquina),
+      pede_mao_de_obra: Boolean(etapa.tipoAtividade?.pede_mao_de_obra),
+      produtos_previstos: (Array.isArray(etapa.produtos) ? etapa.produtos : []).map(comoProdutoPrevistoPublico),
+      dias_apos_anterior: etapa.dias_apos_anterior,
+      observacao: etapa.observacao ?? null,
+      situacao: situacaoEtapa,
+      data_conclusao: etapa.data_conclusao ?? null,
+      motivo_pulo: etapa.motivo_pulo ?? null,
+      data_prevista: andamento.etapas[indice]?.data_prevista ?? null,
+      atraso_dias: andamento.etapas[indice]?.atraso_dias ?? null,
+      feito_total: feito,
+      custo: somarCustos(apontamentos.map((a) => a.custo)),
+      falta_ha: medidoEm === 'HA' && areaTrabalhada !== null ? Math.max(0, arredondar(areaTrabalhada - feito)) : null,
+      pode: {
+        lancar: aberto && emAberto,
+        pular: aberto && situacaoEtapa === 'PENDENTE' && apontamentos.length === 0,
+        reabrir: mexivel && situacaoEtapa === 'FEITA',
+        desfazer_pulo: mexivel && situacaoEtapa === 'PULADA',
+      },
+      apontamentos,
+    };
+  });
+  const proxima = andamento.proxima_indice === null || situacao === 'CANCELADO' ? null : publicas[andamento.proxima_indice];
+  return {
+    id: registro.id,
+    empresa_id: registro.empresa_id,
+    area_id: registro.area_id,
+    area_nome: registro.area_nome,
+    setor_id: registro.area?.setor_id ?? null,
+    setor_nome: registro.area?.setor_nome ?? null,
+    area_tamanho_ha: numeroOuNulo(registro.area?.tamanho_hectares),
+    modelo_processo_id: registro.modelo_processo_id,
+    modelo_processo_nome: registro.modelo_processo_nome,
+    data_inicio: dataInicio,
+    area_trabalhada_ha: areaTrabalhada,
+    situacao,
+    motivo_cancelamento: registro.motivo_cancelamento ?? null,
+    observacao: registro.observacao ?? null,
+    hoje: hoje ?? null,
+    quantidade_etapas: etapas.length,
+    fim_previsto: andamento.fim_previsto,
+    atraso_dias: situacao === 'ABERTO' ? andamento.atraso_dias : 0,
+    proxima_etapa: proxima
+      ? { id: proxima.id, ordem: proxima.ordem, tipo_atividade_nome: proxima.tipo_atividade_nome, data_prevista: proxima.data_prevista, atraso_dias: proxima.atraso_dias }
+      : null,
+    custo: custoDoProcesso(publicas, areaTrabalhada),
+    pode_editar_apontamentos: aberto,
+    pode_excluir_apontamentos: mexivel,
+    etapas: publicas.map((etapa) => (situacao === 'ABERTO' ? etapa : { ...etapa, atraso_dias: null })),
+    created_date: registro.createdAt instanceof Date ? registro.createdAt.toISOString() : registro.createdAt,
+    updated_date: registro.updatedAt instanceof Date ? registro.updatedAt.toISOString() : registro.updatedAt,
+  };
+};
+
+/**
+ * Os produtos previstos de UMA etapa do planejamento, conferidos: o tipo de atividade pede produto; no máximo 20;
+ * dose maior que zero com até 4 casas (texto decimal); o mesmo produto uma vez só; produto deste cliente e da fazenda
+ * do processo (outro cliente ou outra fazenda = "não encontrado", sem oráculo) e ativo. Um produto que JÁ estava
+ * previsto na etapa e foi inativado depois continua (a troca da lista não obriga a tirá-lo) e guarda o nome e a
+ * unidade que tinha. A recusa diz QUAL etapa e a linha (`indice`).
+ * @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} clienteId @param {string} empresaId
+ * @param {{ordem: number, id?: string, pede_produto: boolean}} etapa
+ * @param {unknown} entrada lista de `{produto_id, dose_por_ha}`
+ * @param {Array<Record<string, any>>} [jaPrevistos] os produtos previstos gravados na etapa (na troca)
+ * @returns {Promise<Array<{ordem: number, produto_id: string, produto_nome: string, unidade: string, dose_por_ha: string}>>}
+ */
+export const conferirProdutosPrevistos = async (tx, clienteId, empresaId, etapa, entrada, jaPrevistos = []) => {
+  const lista = Array.isArray(entrada) ? entrada : [];
+  if (lista.length === 0) return [];
+  const onde = { etapa: etapa.ordem, ...(etapa.id ? { etapa_id: etapa.id } : {}) };
+  if (!etapa.pede_produto) throw processoAreaInvalido('produto_nao_pedido', onde);
+  if (lista.length > PRODUTOS_PREVISTOS_POR_ETAPA_MAX) throw processoAreaInvalido('produtos_previstos_demais', onde);
+  const vistos = new Set();
+  const pedidas = lista.map((item, indice) => {
+    const produtoId = String(item?.produto_id ?? '').trim();
+    const dose = String(item?.dose_por_ha ?? '').trim();
+    if (!PADRAO_DOSE_PREVISTA.test(dose) || !(Number(dose) > 0)) throw processoAreaInvalido('produto_dose_invalida', { ...onde, indice });
+    if (vistos.has(produtoId)) throw processoAreaInvalido('produto_repetido', { ...onde, indice });
+    vistos.add(produtoId);
+    return { produtoId, dose, indice };
+  });
+  const porId = new Map((await buscarProdutosPorId(tx, clienteId, [...vistos])).map((p) => [p.id, p]));
+  const gravados = new Map(jaPrevistos.map((p) => [p.produto_id, p]));
+  return pedidas.map(({ produtoId, dose, indice }, posicao) => {
+    const produto = porId.get(produtoId);
+    if (!produto || produto.empresa_id !== empresaId) throw processoAreaInvalido('produto_inexistente', { ...onde, indice });
+    const gravado = gravados.get(produtoId);
+    if (!produto.ativo && !gravado) throw processoAreaInvalido('produto_inativo', { ...onde, indice });
+    return {
+      ordem: posicao + 1,
+      produto_id: produto.id,
+      // O que já estava previsto guarda o nome e a unidade de quando foi previsto (nada é recalculado).
+      produto_nome: gravado?.produto_nome ?? produto.nome_produto,
+      unidade: gravado?.unidade ?? (produto.unidade_principal_estoque || 'KG'),
+      dose_por_ha: dose,
+    };
+  });
+};
+
+/**
+ * Os produtos do corpo do criar, separados por etapa do modelo (`etapa` = a ordem da etapa no modelo) e conferidos.
+ * Etapa que o modelo não tem é recusada dizendo o número.
+ * @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} clienteId @param {string} empresaId
+ * @param {Array<Record<string, any>>} etapasDoModelo @param {unknown} entrada
+ * @returns {Promise<Map<number, Awaited<ReturnType<typeof conferirProdutosPrevistos>>>>}
+ */
+const produtosPrevistosDoCorpo = async (tx, clienteId, empresaId, etapasDoModelo, entrada) => {
+  const lista = Array.isArray(entrada) ? entrada : [];
+  /** @type {Map<number, Array<Record<string, any>>>} */
+  const pedidosPorEtapa = new Map();
+  for (const item of lista) {
+    const ordem = Number(item?.etapa);
+    if (!etapasDoModelo.some((e) => e.ordem === ordem)) throw processoAreaInvalido('produto_etapa_inexistente', { etapa: ordem });
+    pedidosPorEtapa.set(ordem, [...(pedidosPorEtapa.get(ordem) ?? []), item]);
+  }
+  const resultado = new Map();
+  for (const etapa of etapasDoModelo) {
+    const pedidos = pedidosPorEtapa.get(etapa.ordem);
+    if (!pedidos) continue;
+    const linhas = await conferirProdutosPrevistos(tx, clienteId, empresaId, { ordem: etapa.ordem, pede_produto: Boolean(etapa.tipoAtividade?.pede_produto) }, pedidos);
+    resultado.set(etapa.ordem, linhas);
+  }
+  return resultado;
+};
+
+/**
+ * A área trabalhada: maior que zero e no máximo o tamanho do pasto.
+ * @param {unknown} valor @param {unknown} tamanho @param {{area?: string|null, area_id?: string}} onde
+ */
+const exigirAreaTrabalhada = (valor, tamanho, onde) => {
+  const n = Number(valor);
+  const teto = Number(tamanho);
+  if (!Number.isFinite(n) || n <= 0 || !Number.isFinite(teto) || n > teto + 1e-9) {
+    throw processoAreaInvalido('area_trabalhada_invalida', onde);
+  }
+  return n;
+};
+
+/** Violação do índice único parcial (corrida entre duas pessoas): a mesma recusa da conferência. @param {unknown} erro */
+const eAberturaDuplicada = (erro) => erro instanceof Prisma.PrismaClientKnownRequestError && erro.code === 'P2002';
+
+/**
+ * @param {{auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
+ * @param {{empresa_id?: string}} [filtros]
+ */
+export const listar = async (contexto, filtros = {}) => {
+  const auth = exigirAuthContext(contexto?.auth);
+  const registros = await listarProcessosArea(auth.clienteId, { empresa_id: filtros.empresa_id });
+  const empresaIds = [...new Set(registros.map((r) => r.empresa_id))];
+  const fusos = new Map((empresaIds.length ? await buscarFusosDasEmpresas(auth.clienteId, empresaIds) : []).map((e) => [e.id, hojeNoFuso(e.fuso_horario)]));
+  return registros.map((registro) => comoProcessoAreaPublico(registro, fusos.get(registro.empresa_id) ?? null));
+};
+
+/**
+ * Aplica o modelo nas áreas. Confere tudo antes de gravar e recusa dizendo QUAL etapa ou QUAL área.
+ * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
+ * @param {{modelo_processo_id: string, area_ids: string[], data_inicio: string, area_trabalhada_ha?: number, observacao?: string|null,
+ *   produtos?: Array<{etapa: number, produto_id: string, dose_por_ha: string}>}} entrada
+ *   `produtos`: os produtos previstos digitados, pela ordem da etapa no modelo; valem para todas as áreas escolhidas.
+ */
+export const criar = async (contexto, entrada) => {
+  const auth = exigirAuthContext(contexto?.auth);
+  const prisma = getPrismaClient();
+  const areaIds = [...new Set(entrada.area_ids.map(String))];
+  const temAreaTrabalhada = entrada.area_trabalhada_ha !== undefined && entrada.area_trabalhada_ha !== null;
+
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const modelo = await buscarModeloParaAplicar(tx, auth.clienteId, String(entrada.modelo_processo_id));
+      if (!modelo) throw processoAreaInvalido('modelo_nao_encontrado');
+      if (!modelo.ativo) throw processoAreaInvalido('modelo_inativo');
+      if (modelo.etapas.length === 0) throw processoAreaInvalido('modelo_sem_etapas');
+      const tipoInativo = modelo.etapas.find((etapa) => !etapa.tipoAtividade?.ativo);
+      if (tipoInativo) throw processoAreaInvalido('tipo_inativo', { etapa: tipoInativo.ordem });
+
+      if (temAreaTrabalhada && areaIds.length > 1) throw processoAreaInvalido('area_trabalhada_varias');
+
+      const encontradas = new Map((await buscarAreasParaAplicar(tx, auth.clienteId, areaIds)).map((a) => [a.id, a]));
+      const areas = areaIds.map((areaId) => {
+        const area = encontradas.get(areaId);
+        if (!area) throw processoAreaInvalido('area_nao_encontrada', { area_id: areaId });
+        return area;
+      });
+      const empresaId = areas[0].empresa_id;
+      for (const area of areas) {
+        const onde = { area: area.nome, area_id: area.id };
+        if (area.ativo === false) throw processoAreaInvalido('area_inativa', onde);
+        if (area.empresa_id !== empresaId) throw processoAreaInvalido('area_outra_empresa', onde);
+        if (!areaServeParaModelo(area.tipo_cultura, modelo.vale_para)) throw processoAreaInvalido('area_incompativel', onde);
+        if (!(Number(area.tamanho_hectares) > 0)) throw processoAreaInvalido('area_sem_tamanho', onde);
+        if (temAreaTrabalhada) exigirAreaTrabalhada(entrada.area_trabalhada_ha, area.tamanho_hectares, onde);
+      }
+
+      const abertos = await buscarAbertosDasAreas(tx, auth.clienteId, areaIds);
+      if (abertos.length) {
+        const [aberto] = abertos;
+        throw processoAreaAbertoConflito({
+          area: aberto.area_nome,
+          area_id: aberto.area_id,
+          processo_id: aberto.id,
+          modelo: aberto.modelo_processo_nome,
+          data_inicio: comoDataPura(aberto.data_inicio),
+        });
+      }
+
+      // A cópia das etapas, igual para todas as áreas (todas da mesma fazenda). Nada de produto vem do modelo: os
+      // produtos previstos são os digitados no corpo (uma cópia por área, na mesma transação).
+      const produtosPorEtapa = await produtosPrevistosDoCorpo(tx, auth.clienteId, empresaId, modelo.etapas, entrada.produtos);
+      const etapas = modelo.etapas.map((etapa) => ({
+        ordem: etapa.ordem,
+        tipo_atividade_id: etapa.tipo_atividade_id,
+        tipo_atividade_nome: etapa.tipoAtividade?.nome ?? etapa.tipo_atividade_nome,
+        dias_apos_anterior: etapa.ordem === 1 ? 0 : etapa.dias_apos_anterior,
+        observacao: etapa.observacao ?? null,
+        produtos: produtosPorEtapa.get(etapa.ordem) ?? [],
+      }));
+
+      const criados = [];
+      for (const area of areas) {
+        const id = await inserirProcessoArea(
+          tx,
+          {
+            cliente_id: auth.clienteId,
+            empresa_id: area.empresa_id,
+            area_id: area.id,
+            area_nome: area.nome,
+            modelo_processo_id: modelo.id,
+            modelo_processo_nome: modelo.nome,
+            data_inicio: paraBanco(entrada.data_inicio),
+            area_trabalhada_ha: temAreaTrabalhada ? Number(entrada.area_trabalhada_ha) : area.tamanho_hectares,
+            situacao: 'ABERTO',
+            observacao: textoOuNulo(entrada.observacao) ?? null,
+          },
+          etapas
+        );
+        const publico = comoProcessoAreaPublico(await buscarProcessoArea(auth.clienteId, id, tx), await hojeParaMostrar(tx, auth.clienteId, area.empresa_id));
+        await registrarEvento(contexto, { acao: 'create', entidade: 'ProcessoArea', entidadeId: id, dadosNovos: publico }, tx);
+        criados.push(publico);
+      }
+      return criados;
+    });
+  } catch (erro) {
+    if (eAberturaDuplicada(erro)) throw processoAreaAbertoConflito();
+    throw erro;
+  }
+};
+
+/**
+ * O que já foi lançado no processo: a data do primeiro apontamento e o maior total em ha lançado numa etapa.
+ * @param {Record<string, any>} registro
+ */
+const jaLancado = (registro) => {
+  let primeiro = null;
+  let maiorHa = 0;
+  for (const etapa of registro.etapas ?? []) {
+    let somaHa = 0;
+    for (const a of etapa.apontamentos ?? []) {
+      const data = comoDataPura(a.data);
+      if (data && (primeiro === null || data < primeiro)) primeiro = data;
+      if (a.medido_em === 'HA') somaHa += Number(a.quantidade);
+    }
+    maiorHa = Math.max(maiorHa, arredondar(somaHa));
+  }
+  return { primeiro, maiorHa };
+};
+
+/** Recusa mexer em processo que não está ABERTO, com a frase de cada caso. @param {Record<string, any>} processo */
+export const exigirProcessoAberto = (processo) => {
+  if (processo.situacao === 'CANCELADO') throw processoAreaInvalido('cancelado');
+  if (processo.situacao === 'CONCLUIDO') throw processoAreaInvalido('concluido');
+};
+
+/**
+ * Editar um processo ABERTO: só a data de início, a área trabalhada e a observação.
+ * Mudar a data de início recalcula as datas previstas (elas não são gravadas).
+ * ATIVIDADES-D: a data de início não fica depois do primeiro apontamento; a área trabalhada não fica abaixo do maior
+ * total em ha já lançado numa etapa.
+ * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto @param {string} id
+ * @param {{data_inicio?: string, area_trabalhada_ha?: number, observacao?: string|null}} entrada
+ */
+export const atualizar = async (contexto, id, entrada) => {
+  const auth = exigirAuthContext(contexto?.auth);
+  const prisma = getPrismaClient();
+
+  return prisma.$transaction(async (tx) => {
+    await travarProcessoArea(tx, auth.clienteId, id);
+    const anterior = await buscarProcessoArea(auth.clienteId, id, tx);
+    if (!anterior) throw processoAreaNotFound();
+    exigirProcessoAberto(anterior);
+    const lancado = jaLancado(anterior);
+
+    /** @type {Record<string, any>} */
+    const campos = {};
+    if (entrada.data_inicio !== undefined) {
+      if (lancado.primeiro && entrada.data_inicio > lancado.primeiro) {
+        throw processoAreaInvalido('inicio_depois_apontamento', { primeiro_apontamento: lancado.primeiro });
+      }
+      campos.data_inicio = paraBanco(entrada.data_inicio);
+    }
+    if (entrada.area_trabalhada_ha !== undefined) {
+      const tamanho = (await buscarTamanhoDaArea(tx, auth.clienteId, anterior.area_id))?.tamanho_hectares;
+      campos.area_trabalhada_ha = exigirAreaTrabalhada(entrada.area_trabalhada_ha, tamanho, { area: anterior.area_nome, area_id: anterior.area_id });
+      if (campos.area_trabalhada_ha < lancado.maiorHa - 1e-9) {
+        throw processoAreaInvalido('area_trabalhada_abaixo_lancado', { lancado_ha: lancado.maiorHa });
+      }
+    }
+    if (entrada.observacao !== undefined) campos.observacao = textoOuNulo(entrada.observacao) ?? null;
+    await atualizarProcessoAreaPorId(tx, auth.clienteId, id, { ...campos, updatedAt: new Date() });
+
+    const hoje = await hojeParaMostrar(tx, auth.clienteId, anterior.empresa_id);
+    const publico = comoProcessoAreaPublico(await buscarProcessoArea(auth.clienteId, id, tx), hoje);
+    await registrarEvento(
+      contexto,
+      { acao: 'update', entidade: 'ProcessoArea', entidadeId: id, dadosAnteriores: comoProcessoAreaPublico(anterior, hoje), dadosNovos: publico },
+      tx
+    );
+    return publico;
+  });
+};
+
+/**
+ * Troca a lista inteira de produtos previstos de uma etapa do planejamento (incluir, trocar a dose e tirar). Só com o
+ * planejamento ABERTO e a etapa nem FEITA nem PULADA; as regras são as do criar (`conferirProdutosPrevistos`). Os
+ * apontamentos já lançados não mudam.
+ * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
+ * @param {string} id @param {string} etapaId @param {{produtos?: Array<{produto_id: string, dose_por_ha: string}>}} entrada
+ */
+export const trocarProdutosPrevistos = async (contexto, id, etapaId, entrada) => {
+  const auth = exigirAuthContext(contexto?.auth);
+  const prisma = getPrismaClient();
+
+  return prisma.$transaction(async (tx) => {
+    await travarProcessoArea(tx, auth.clienteId, id);
+    const anterior = await buscarProcessoArea(auth.clienteId, id, tx);
+    if (!anterior) throw processoAreaNotFound();
+    exigirProcessoAberto(anterior);
+    const etapa = (anterior.etapas ?? []).find((e) => e.id === etapaId);
+    if (!etapa) throw processoAreaNotFound('etapa não encontrada neste planejamento');
+    const onde = { etapa: etapa.ordem, etapa_id: etapa.id };
+    if (etapa.situacao === 'FEITA') throw processoAreaInvalido('produtos_etapa_feita', onde);
+    if (etapa.situacao === 'PULADA') throw processoAreaInvalido('produtos_etapa_pulada', onde);
+    const jaPrevistos = Array.isArray(etapa.produtos) ? etapa.produtos : [];
+    const linhas = await conferirProdutosPrevistos(
+      tx,
+      auth.clienteId,
+      anterior.empresa_id,
+      { ordem: etapa.ordem, id: etapa.id, pede_produto: Boolean(etapa.tipoAtividade?.pede_produto) },
+      entrada?.produtos,
+      jaPrevistos
+    );
+    await trocarProdutosPrevistosDaEtapa(tx, auth.clienteId, etapa.id, linhas);
+    await atualizarProcessoAreaPorId(tx, auth.clienteId, id, { updatedAt: new Date() });
+
+    const hoje = await hojeParaMostrar(tx, auth.clienteId, anterior.empresa_id);
+    const publico = comoProcessoAreaPublico(await buscarProcessoArea(auth.clienteId, id, tx), hoje);
+    await registrarEvento(
+      contexto,
+      {
+        acao: 'update',
+        entidade: 'ProcessoAreaEtapa',
+        entidadeId: etapa.id,
+        dadosAnteriores: { produtos_previstos: jaPrevistos.map(comoProdutoPrevistoPublico) },
+        dadosNovos: { produtos_previstos: publico.etapas.find((e) => e.id === etapa.id)?.produtos_previstos ?? [] },
+      },
+      tx
+    );
+    return publico;
+  });
+};
+
+/**
+ * Cancelar: CANCELADO + motivo (obrigatório). Cancelado não volta nem é editado; a área fica livre para outro.
+ * ATIVIDADES-D: cancelar com apontamento é permitido (o histórico fica). Concluído não é cancelado.
+ * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto @param {string} id
+ * @param {{motivo?: string|null}} entrada
+ */
+export const cancelar = async (contexto, id, entrada) => {
+  const auth = exigirAuthContext(contexto?.auth);
+  const prisma = getPrismaClient();
+  const motivo = textoOuNulo(entrada?.motivo);
+
+  return prisma.$transaction(async (tx) => {
+    await travarProcessoArea(tx, auth.clienteId, id);
+    const anterior = await buscarProcessoArea(auth.clienteId, id, tx);
+    if (!anterior) throw processoAreaNotFound();
+    exigirProcessoAberto(anterior);
+    if (!motivo) throw processoAreaInvalido('motivo_obrigatorio');
+    await atualizarProcessoAreaPorId(tx, auth.clienteId, id, { situacao: 'CANCELADO', motivo_cancelamento: motivo });
+
+    const hoje = await hojeParaMostrar(tx, auth.clienteId, anterior.empresa_id);
+    const publico = comoProcessoAreaPublico(await buscarProcessoArea(auth.clienteId, id, tx), hoje);
+    await registrarEvento(
+      contexto,
+      { acao: 'update', entidade: 'ProcessoArea', entidadeId: id, dadosAnteriores: comoProcessoAreaPublico(anterior, hoje), dadosNovos: publico },
+      tx
+    );
+    return publico;
+  });
+};
+
+/**
+ * Excluir é permitido (aberto, concluído ou cancelado) enquanto o processo não tem apontamento; as etapas saem junto
+ * (CASCADE). ATIVIDADES-D: com apontamento → DELETE_BLOCKED (o caminho é cancelar; a FK RESTRICT é a última barreira).
+ * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto @param {string} id
+ */
+export const excluir = async (contexto, id) => {
+  const auth = exigirAuthContext(contexto?.auth);
+  const prisma = getPrismaClient();
+
+  await prisma.$transaction(async (tx) => {
+    await travarProcessoArea(tx, auth.clienteId, id);
+    const anterior = await buscarProcessoArea(auth.clienteId, id, tx);
+    if (!anterior) throw processoAreaNotFound();
+    if ((await contarApontamentosDoProcesso(tx, auth.clienteId, id)) > 0) throw processoAreaDeleteBlocked();
+    await excluirProcessoAreaPorId(tx, auth.clienteId, id);
+    await registrarEvento(
+      contexto,
+      { acao: 'delete', entidade: 'ProcessoArea', entidadeId: id, dadosAnteriores: comoProcessoAreaPublico(anterior) },
+      tx
+    );
+  });
+};

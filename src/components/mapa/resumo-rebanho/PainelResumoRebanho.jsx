@@ -1,6 +1,7 @@
 import React from "react";
 import { DlUiProvider, useDlUi, COR, CartaoDl, PilulaTitulo } from "@/components/mapa/detalhes-lote/pecas";
-import { resumoDoRebanho, TODAS_FAZENDAS, DIAS_HORIZONTE, KG_POR_UA } from "@/domain/rebanho/resumoDoRebanho";
+import { resumoDoRebanho, TODAS_FAZENDAS, DIAS_HORIZONTE } from "@/domain/rebanho/resumoDoRebanho";
+import { TEXTO_UA } from "@/domain/pastagem/unidadeAnimal";
 import "@/styles/mk-detalhes-lote.css";
 
 /*
@@ -237,7 +238,7 @@ function AbaPastos({ resumo }) {
     <CartaoDl gap={0} padding="4px 10px">
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "6px 0 4px" }}>
         <PilulaTitulo>{`Pastos · ${resumo.pastos.length}`}</PilulaTitulo>
-        <span style={{ fontSize: 10, fontWeight: 600, color: COR.meta, whiteSpace: "nowrap" }}>{`Lotação em UA/ha · 1 UA = ${KG_POR_UA} kg`}</span>
+        <span style={{ fontSize: 10, fontWeight: 600, color: COR.meta, whiteSpace: "nowrap" }}>{`Lotação em UA/ha · ${TEXTO_UA}`}</span>
       </div>
       {resumo.pastos.length === 0 ? (
         <div style={{ padding: "8px 0", fontSize: 11, color: COR.meta }}>Nenhum animal no mapa.</div>

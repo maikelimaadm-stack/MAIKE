@@ -188,17 +188,19 @@ export const excluir = async (contexto, id) => {
     // devolvia o enganoso 403 TENANT_SCOPE_VIOLATION.
     // D-PROD-157: bem patrimonial que o tem como proprietário OU fornecedor
     // também o segura (mesma FK RESTRICT; mesmo 409, nunca 403).
-    const [lotes, notas, movimentacoes, operacoesFinanceiras, titulos, bens] = await Promise.all([
+    // ATIVIDADES-E2: a mão de obra de um apontamento de processo também segura o parceiro (a linha nunca é apagada).
+    const [lotes, notas, movimentacoes, operacoesFinanceiras, titulos, bens, processos] = await Promise.all([
       tx.entradaAnimais.count({ where: { cliente_id: auth.clienteId, fornecedor_id: id } }),
       tx.estoqueLoteNota.count({ where: { cliente_id: auth.clienteId, fornecedor_id: id } }),
       tx.movimentacaoEstoque.count({ where: { cliente_id: auth.clienteId, fornecedor_id: id } }),
       tx.operacaoFinanceira.count({ where: { cliente_id: auth.clienteId, parceiro_id: id } }),
       tx.tituloFinanceiro.count({ where: { cliente_id: auth.clienteId, parceiro_id: id } }),
       tx.bemPatrimonial.count({ where: { cliente_id: auth.clienteId, OR: [{ proprietario_parceiro_id: id }, { fornecedor_parceiro_id: id }] } }),
+      tx.apontamentoAtividadeMaoObra.count({ where: { cliente_id: auth.clienteId, parceiro_id: id } }),
     ]);
-    if (lotes + notas + movimentacoes + operacoesFinanceiras + titulos + bens > 0) {
+    if (lotes + notas + movimentacoes + operacoesFinanceiras + titulos + bens + processos > 0) {
       throw new AppError('PARCEIRO_EM_USO', 'fornecedor com histórico não pode ser excluído; inative-o na tela Parceiros', {
-        details: { lotes, notas, movimentacoes, operacoes_financeiras: operacoesFinanceiras, titulos, bens },
+        details: { lotes, notas, movimentacoes, operacoes_financeiras: operacoesFinanceiras, titulos, bens, processos },
       });
     }
     await excluirRegistroPorId(tx, auth.clienteId, id);

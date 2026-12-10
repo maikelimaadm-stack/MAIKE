@@ -73,9 +73,9 @@ describe("Detalhes do Lote: Manejos e Históricos em quadros (D-PROD-119)", () =
 
   it("v13: casca — abas com traço verde, seletor compacto e rodapé com a ação principal em verde", () => {
     const css = readFileSync("src/styles/mk-dp-casca-v13.css", "utf8");
-    expect(css).toMatch(/\.mk-dp-aba\.is-on::after \{[^}]*background: #16a34a;/);
+    expect(css).toMatch(/\.mk-dp-aba\.is-on::after \{[^}]*background: var\(--ds-acento\);/);
     expect(css).toMatch(/\.mk-dp-pilula \{[^}]*height: 44px;[^}]*border-radius: 13px;/);
-    expect(css).toMatch(/\.mk-dp-pilula:is\(\.is-principal, :has\(> svg\.mk-dp-icone-lancar\)\) \{[^}]*background: #40de63;/);
+    expect(css).toMatch(/\.mk-dp-pilula:is\(\.is-principal, :has\(> svg\.mk-dp-icone-lancar\)\) \{[^}]*background: var\(--ds-acento\);/);
     expect(readFileSync("src/components/mapa/detalhes-lote/RodapePasto.jsx", "utf8")).toMatch(/chave: "manejos"[^}]*principal: true/);
     render(<RodapePilulas itens={[{ rotulo: "Pesar", icone: Scale }, { rotulo: "Manejos", principal: true }]} />);
     expect(screen.getByRole("button", { name: "Manejos" }).className).toContain("is-principal");
@@ -99,7 +99,7 @@ describe("Detalhes do Lote: Manejos e Históricos em quadros (D-PROD-119)", () =
   it("v13: 2 colunas em todos os modos (mobile, tablet e desktop) com o ícone à esquerda; desabilitado a 45%", () => {
     const css = readFileSync("src/styles/acoes-lote-modulos.css", "utf8");
     expect(css).toMatch(/\.mk-al__quadros:not\(#mk-padrao\) \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);[^}]*gap: 8px;/);
-    expect(css).toMatch(/\.mk-al__quadro:not\(#mk-padrao\) \{[^}]*flex-direction: row;[^}]*min-height: 72px;[^}]*border-radius: 14px;[^}]*background: #fff !important;/);
+    expect(css).toMatch(/\.mk-al__quadro:not\(#mk-padrao\) \{[^}]*flex-direction: row;[^}]*min-height: 72px;[^}]*border-radius: 14px;[^}]*background: var\(--ds-superficie\) !important;/);
     expect(css).toMatch(/\.mk-al__icone[^{]*\{[^}]*background: #ecfaff;/);
     expect(css).toMatch(/\.mk-al__quadro:not\(#mk-padrao\):disabled \{[^}]*opacity: 0\.45;/);
   });

@@ -1,0 +1,342 @@
+/*
+ * Base1 no jeito do iPhone, peça 3 (D-PROD-503): barra do modo de seleção, folhas e pílulas de filtro, lista de
+ * condições e caixa de marcar redonda da tabela no celular. Vem depois de base1-design-ajustes.css.
+ */
+
+/* ── Barra do modo de seleção no celular (D-PROD-503) ──────────────────────────────────────────────────────────────
+   Marcar linhas mostra as ações numa barra embaixo, logo acima da barra de abas, com quantos itens estão marcados:
+   a barra de ferramentas do modo de seleção do iPhone. Ícone em cima, rótulo pequeno embaixo; Excluir em vermelho. */
+.mk-selbar {
+  position: fixed;
+  left: 10px;
+  right: 10px;
+  bottom: calc(66px + var(--mk-tabbar-fundo));
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 4px 6px 4px 16px;
+  border-radius: 18px;
+  border: 1px solid var(--ds-linha);
+  background: var(--ds-superficie);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
+  animation: mk-selbar-entra 0.26s cubic-bezier(0.2, 1.2, 0.4, 1);
+}
+
+.mk-selbar__conta {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ds-texto);
+}
+
+.mk-selbar__acoes {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.mk-selbar__btn {
+  display: flex;
+  min-width: 56px;
+  min-height: 48px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ds-acento-texto);
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.12s ease, transform 0.12s ease;
+}
+
+.mk-selbar__btn:active {
+  background: var(--ds-superficie-suave);
+  transform: scale(0.94);
+}
+
+.mk-selbar__btn--red {
+  color: var(--ds-erro);
+}
+
+.mk-selbar__ic {
+  display: grid;
+  place-items: center;
+}
+
+.mk-selbar__ic svg {
+  width: 22px;
+  height: 22px;
+}
+
+.mk-selbar__rotulo {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+@keyframes mk-selbar-entra {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mk-selbar {
+    animation: none;
+  }
+}
+
+/* ── Folhas de filtro do celular no modelo da folha de menu (D-PROD-503) ───────────────────────────────────────────
+   A folha do filtro (pílula, "+ Filtro", Ordenar) fica igual à "Mais opções" e às listas do aparelho: fundo da cor do
+   app, as opções num cartão agrupado com linhas de 48px e texto de 16px, a linha entre os itens começando no texto, a
+   marca à direita (círculo cheio na escolha múltipla, só o ✓ na escolha única) e a pesquisa num campo cinza sem borda.
+   Só muda a aparência: o que cada linha faz continua igual. Vale no app, no site do celular e no Android (R14). */
+.mk-sheet.mk-base1-sheet:has(.b1-fr-lista):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background: var(--ds-bg) !important;
+  background-color: var(--ds-bg) !important;
+}
+.mk-sheet .b1-fr-lista:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  /* o cartão corta os cantos, mas a lista longa continua rolando */
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 0;
+  border: 1px solid var(--ds-borda-cartao) !important;
+  border-radius: var(--ds-r-card);
+  background: var(--ds-superficie) !important;
+  box-shadow: none;
+}
+.mk-sheet .b1-fr-lista .mk-sel-op.b1-fr-op:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 16px !important;
+  border: 0 !important;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ds-texto);
+  font-size: var(--ds-t-campo-mobile);
+  line-height: 1.25;
+  -webkit-tap-highlight-color: transparent;
+}
+.mk-sheet .b1-fr-lista .b1-fr-op + .b1-fr-op:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 16px;
+  height: 1px;
+  background: var(--ds-linha);
+  content: "";
+}
+/* o escolhido é só a marca: a linha não fica cinza */
+.mk-sheet .b1-fr-lista .mk-sel-op.b1-fr-op:is(.is-on, .is-hi, [aria-selected="true"]):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background: transparent !important;
+}
+.mk-sheet .b1-fr-lista .mk-sel-op.b1-fr-op:active:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background: var(--ds-superficie-2) !important;
+}
+.mk-sheet .b1-fr-lista .b1-fr-op__txt:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  font-size: var(--ds-t-campo-mobile) !important;
+  font-weight: 400;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mk-sheet .b1-fr-lista .b1-fr-op__n:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  color: var(--ds-texto-3);
+  font-size: 15px;
+}
+/* a marca vai para a direita: círculo vazio; marcado, círculo cheio com o ✓ */
+.mk-sheet .b1-fr-lista .b1-fr-op .b1-fr-box:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  order: 3;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  border-radius: 50%;
+}
+.mk-sheet .b1-fr-lista .b1-fr-op .b1-fr-box--unica:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  border-color: transparent;
+  background: transparent;
+}
+.mk-sheet .b1-fr-lista .b1-fr-op .b1-fr-box--unica:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) svg {
+  width: 16px;
+  height: 16px;
+}
+.mk-sheet .b1-fr-lista .mk-sel-op.b1-fr-op--todos:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  padding-left: 16px !important;
+}
+.mk-sheet .b1-fr-lista .b1-fr-op[aria-selected="true"] .b1-fr-op__txt:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  font-weight: 600;
+}
+/* pesquisa: o campo cinza do aparelho, sem borda */
+.mk-sheet .b1-fr-campos:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  margin: 0 0 12px;
+  background: transparent !important;
+}
+.mk-sheet .b1-fr-campos > .b1-pq:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  min-height: 38px;
+  margin: 0;
+  border: 0 !important;
+  border-radius: var(--ds-r-pill) !important;
+  background: var(--ds-busca-fundo) !important;
+  box-shadow: none !important;
+}
+.mk-sheet .b1-fr-campos > .b1-pq + .b1-pq:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  margin-left: 8px;
+}
+.mk-sheet .b1-fr-campos > .b1-pq .b1-pq__in:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  height: 38px;
+  font-size: var(--ds-t-campo-mobile) !important;
+}
+
+/* Caixa de marcar das linhas da tabela no celular: redonda, como o modo de seleção das listas do aparelho
+   (D-PROD-503). No computador continua quadrada. Só a largura decide (R14). */
+@media (max-width: 767px) {
+  :is(.cadastro-b1, body.b1-tela) .mg-grid :is(td.td-select, th.th-select) .mg-check:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    width: 22px !important;
+    height: 22px !important;
+    border-radius: 50% !important;
+  }
+}
+
+/* ── Pílulas da faixa de filtros no celular (D-PROD-503) ───────────────────────────────────────────────────────────
+   "+ Filtro", "Limpar" e as pílulas de cada filtro no modelo dos filtros do aparelho: cápsula cinza sem borda e sem
+   sombra, 34px de altura e texto de 15px. Ligada, a cápsula fica verde cheia com o texto escuro (`--ds-acento-sobre`,
+   escolha do proprietário: branco no verde não se lê). */
+.b1-fr__faixa--cel {
+  --mk-pilula-fundo: rgba(118, 118, 128, 0.12);
+}
+[data-tema="escuro"] .b1-fr__faixa--cel {
+  --mk-pilula-fundo: rgba(118, 118, 128, 0.24);
+}
+.cadastro-b1 .b1-fr__faixa--cel :is(.b1-fr-add, .b1-fr-chip):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  min-height: 34px;
+  height: 34px;
+  border: 0 !important;
+  border-radius: 999px;
+  background: var(--mk-pilula-fundo) !important;
+  box-shadow: none !important;
+  color: var(--ds-texto);
+}
+.cadastro-b1 .b1-fr__faixa--cel .b1-fr-add:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  gap: 4px;
+  padding: 0 14px 0 11px;
+}
+.cadastro-b1 .b1-fr__faixa--cel :is(.b1-fr-add > span, .b1-fr-chip__rot, .b1-fr-chip__val):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  font-size: 15px !important;
+  line-height: 1;
+}
+.cadastro-b1 .b1-fr__faixa--cel .b1-fr-chip__btn:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  height: 34px;
+  color: var(--ds-texto) !important;
+}
+.cadastro-b1 .b1-fr__faixa--cel .b1-fr-chip__x:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  height: 34px;
+}
+.cadastro-b1 .b1-fr__faixa--cel .b1-fr-chip__seta:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  color: var(--ds-texto-2);
+}
+.cadastro-b1 .b1-fr__faixa--cel .b1-fr-chip.is-on:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background: var(--ds-acento) !important;
+}
+.cadastro-b1 .b1-fr__faixa--cel .b1-fr-chip.is-on:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) :is(.b1-fr-chip__btn, .b1-fr-chip__rot, .b1-fr-chip__val, .b1-fr-chip__x) {
+  color: var(--ds-acento-sobre) !important;
+  opacity: 1;
+}
+
+/* Lista de condições do filtro na folha do celular (D-PROD-503): o menu do aparelho — cartão de 14px de raio, linhas
+   de 44px com 16px de texto e a linha entre os itens, o ✓ do escolhido sem fundo cinza. */
+.mk-sheet .b1-fr-regra__lista:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  padding: 0 !important;
+  overflow: hidden;
+  border: 0 !important;
+  border-radius: 14px !important;
+  background: var(--ds-superficie) !important;
+  box-shadow: 0 12px 40px rgba(15, 23, 42, 0.22), 0 0 0 0.5px rgba(15, 23, 42, 0.08) !important;
+}
+.mk-sheet .b1-fr-regra__lista .mk-sel-op.b1-fr-regra__opt:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  position: relative;
+  min-height: 44px;
+  padding: 10px 16px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: var(--ds-texto);
+}
+.mk-sheet .b1-fr-regra__lista .b1-fr-regra__opt + .b1-fr-regra__opt:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 16px;
+  height: 0.5px;
+  background: var(--ds-borda-hover, var(--ds-linha));
+  content: "";
+}
+.mk-sheet .b1-fr-regra__lista .mk-sel-op.b1-fr-regra__opt:active:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background: var(--ds-superficie-2) !important;
+}
+.mk-sheet .b1-fr-regra__lista .b1-fr-regra__opt .b1-fr-op__txt:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  flex: 1 1 auto;
+  font-size: var(--ds-t-campo-mobile) !important;
+  font-weight: 400 !important;
+}
+.mk-sheet .b1-fr-regra__lista .mk-sel-op__check:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  width: 18px;
+  height: 18px;
+  color: var(--ds-acento-texto);
+}
+
+/* ── Todos os campos de pesquisa no celular no modelo da busca do iPhone (D-PROD-503) ──────────────────────────────
+   A busca da lista já era a do aparelho (D-PROD-491): cápsula cinza translúcida, sem borda e sem sombra, também no
+   foco. Agora vale para toda pesquisa do celular — das janelas e folhas, dos seletores, dos filtros, das telas e das
+   guias —, a mesma lista de classes da "busca única" do Design System (ds-campos.css, seção 5). */
+@media (max-width: 767px) {
+  :where(
+    .mg-search-pill,
+    .b1-panel-sidebar__busca,
+    .b1-pq,
+    .fpc__busca,
+    .mk-pill,
+    .mgs__busca,
+    .cfgb,
+    .ds-busca
+  ):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3),
+  :where(
+    .mg-search-pill,
+    .b1-panel-sidebar__busca,
+    .b1-pq,
+    .fpc__busca,
+    .mk-pill,
+    .mgs__busca,
+    .cfgb,
+    .ds-busca
+  ):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):focus-within {
+    background: var(--ds-busca-fundo) !important;
+    background-color: var(--ds-busca-fundo) !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+  :where(.mg-search-pill, .b1-panel-sidebar__busca, .b1-pq, .fpc__busca, .mk-pill, .mgs__busca, .cfgb)
+    :where(input):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)::placeholder,
+  :where(.ds-busca):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)::placeholder {
+    color: var(--ds-texto-2) !important;
+  }
+}

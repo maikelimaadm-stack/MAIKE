@@ -5,6 +5,7 @@ import { Aviso, Cartao, Celula, Chip, Grade, SecaoDetalhe, Vazio } from "@/compo
 import { statusDaArea, VAZIO } from "@/components/mapa/detalhes-lote/catalogo";
 import { usePasto } from "@/components/mapa/detalhes-lote/pastoContexto";
 import { CORES_UA_HA } from "@/components/mapa/MapaFiltrosAvancados";
+import { ROTULO_PENDENCIA_PLANO, textoDiasPastejo, textoSaidaPrevista } from "@/components/pastagem/PlanoPastejoLinhas";
 import "@/styles/mk-dp-detalhes-v13.css";
 
 /** @typedef {import('@/components/mapa/detalhes-lote/catalogo').ModeloDetalhes} ModeloDetalhes */
@@ -73,13 +74,14 @@ export function ReguaUaHa({ texto, faixa }) {
 const ORDEM_LOTACAO = ["qtdLotes", "qtdCab", "uaTotal", "kgPvHa", "cabHa", "pesoMedio", "capacidade", "pctCap"];
 
 /**
- * Aba Detalhes do pasto (v13): cartão da área (capim, status, áreas e dias de
- * pastejo — o nome e o setor já estão no cabeçalho do diálogo), Lotação com a
+ * Aba Detalhes do pasto (v13): cartão da área (capim, status, áreas e dias no
+ * pasto — o nome e o setor já estão no cabeçalho do diálogo), Lotação com a
  * régua de UA/ha nas faixas do mapa e o aviso de capacidade. Tudo vem da casca
  * (`usePasto()`); a área usa todas as posições ativas dela (`lotesDaArea`).
  */
 export function AbaDetalhes() {
   const { modelo, dados } = usePasto();
+  const plano = dados.plano ?? null;
   const area = /** @type {ModeloDetalhes} */ (modelo).area;
   const status = React.useMemo(
     () => statusDaArea({ areaId: dados.areaId, cab: area.cab, movimentacoes: dados.movimentacoes, hoje: modelo.ctx?.hoje }),
@@ -125,11 +127,32 @@ export function AbaDetalhes() {
                 cor={c.cor}
                 barra={c.barra}
                 corBarra={c.corBarra}
+                sub={c.sub}
               />
             ))}
           </Grade>
+          {area.avisoCapacidade ? (
+            <p className="mk-dp-d13-pastejo__nota" data-testid="detalhes-capacidade-aviso">{area.avisoCapacidade}</p>
+          ) : null}
         </Cartao>
       </SecaoDetalhe>
+      {plano?.massaMedida && plano.massaHoje !== null ? (
+        // MAIKE-UA-FORRAGEM: massa de hoje, dias de pastejo e saída prevista (o mesmo cálculo do painel de Forragem).
+        <SecaoDetalhe titulo="Pastejo" className="mk-dp-area-organizada__pastejo">
+          <Cartao className="mk-dp-d13-pastejo" data-testid="detalhes-pastejo">
+            <Grade className="mk-dp-d13-grade mk-dp-d13-grade--3">
+              <Celula textoAutomatico rotulo="Massa hoje (kg MS/ha)" valor={plano.massaHoje.toLocaleString("pt-BR")} />
+              <Celula textoAutomatico rotulo="Dias de pastejo (restam)" valor={textoDiasPastejo(plano) ?? VAZIO} />
+              <Celula textoAutomatico rotulo="Saída prevista" valor={textoSaidaPrevista(plano) ?? VAZIO} />
+            </Grade>
+            {!plano.dias && plano.pendencia && plano.pendencia !== "SEM_GADO" ? (
+              <p className="mk-dp-d13-pastejo__nota" data-testid="detalhes-pastejo-pendencia">
+                {ROTULO_PENDENCIA_PLANO[plano.pendencia]}
+              </p>
+            ) : null}
+          </Cartao>
+        </SecaoDetalhe>
+      ) : null}
       {area.alertas.map((a) => (
         <Aviso key={a.frase} tom={a.tom === "atencao" ? "atencao" : "neutro"}>
           {a.frase}

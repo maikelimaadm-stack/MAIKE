@@ -11,7 +11,8 @@
  * BARRA-3  MapaGeral: argumentos dos renderer.sync* em Lotes, Pastos e Tarefas;
  *          movimentações lidas só quando o foco/cor pedem e relidas no servidor
  *          pela atualização do mapa no foco Pastos.
- * BARRA-4  rótulo do foco Pastos: "x,x UA (y,yy/ha)", "x,x UA", "Descanso Nd".
+ * BARRA-4  rótulo da área: o texto embaixo do nome (UA, descanso, ocupação) não aparece em Pontos nem em Tarefas
+ *          (D-PROD-471), só em Lotes com a cor "UA por Hectare" ou "Situação do Pasto".
  * BARRA-5  perdeu a permissão do foco atual → volta para Lotes.
  */
 import React from 'react';
@@ -136,7 +137,7 @@ vi.mock('@/lib/maplibre/lifecycle.js', async (importOriginal) => {
 });
 // D-PROD-385: a régua e o "+" abrem o editor no próprio mapa (carregado sob demanda); aqui, um falso que mostra as props.
 vi.mock('@/components/mapa/EditorNoMapa.jsx', () => ({
-  default: (p) => (
+  default: (p) => (globalThis.__editorDoMapa = p,
     <div data-testid="editor-aberto" data-so-regua={String(!!p.soRegua)} data-pode={JSON.stringify(p.pode)} data-tem-mapa={String(typeof p.mapa?.aoMudarCamera === 'function')}>
       <button type="button" onClick={p.onFechar}>fechar editor</button>
     </div>
@@ -208,6 +209,7 @@ const MOVIMENTACOES = [
 const SAIDA_DO_A3 = { id: 'm2', empresa_id: 'emp-1', tipo: 'Transferência de Área', lote_id: 'l2', area_origem_id: 'a3', area_destino_id: 'a4', data_movimentacao: diaCivilAtras(5) };
 const PONTOS_SUPL = [
   { id: 'c1', empresa_id: 'emp-1', status: 'Ativo', categoria_ponto: 'COCHO', area_vinculada_ids: ['a1'], coordenadas: { lat: -15.005, lng: -47.005 } },
+  { id: 'd1', empresa_id: 'emp-1', status: 'Ativo', categoria_ponto: 'DEPOSITO', nome_ponto: 'DEP. 01', coordenadas: { lat: -15.006, lng: -47.006 } },
 ];
 const TAREFAS = [
   { id: 't1', empresa_id: 'emp-1', titulo: 'Consertar cerca', area_id: 'a1', prioridade: 'Alta', status: 'Pendente' },
@@ -307,9 +309,9 @@ describe('BARRA-1 — regra pura do foco (src/lib/mapaFoco.js)', () => {
 
   it('o que cada foco deixa no mapa (o mesmo objeto a cada chamada)', () => {
     // D-PROD-326: cada aba com as suas coisas — Lotes sem cochos/depósitos e sem tarefas.
-    expect(camadasDoFoco('lotes')).toEqual({ lotes: true, suplementacao: false, tarefas: false, lotacaoNoRotulo: false });
-    expect(camadasDoFoco('pastos')).toEqual({ lotes: false, suplementacao: true, tarefas: false, lotacaoNoRotulo: true });
-    expect(camadasDoFoco('tarefas')).toEqual({ lotes: false, suplementacao: false, tarefas: true, lotacaoNoRotulo: false });
+    expect(camadasDoFoco('lotes')).toEqual({ lotes: true, suplementacao: false, tarefas: false, textoNoRotulo: true });
+    expect(camadasDoFoco('pastos')).toEqual({ lotes: false, suplementacao: true, tarefas: false, textoNoRotulo: false });
+    expect(camadasDoFoco('tarefas')).toEqual({ lotes: false, suplementacao: false, tarefas: true, textoNoRotulo: false });
     expect(camadasDoFoco('outro')).toBe(camadasDoFoco('lotes'));
     expect(camadasDoFoco('pastos')).toBe(camadasDoFoco('pastos'));
     expect(Object.isFrozen(camadasDoFoco('tarefas'))).toBe(true);
@@ -401,7 +403,7 @@ describe('BARRA-3 — MapaGeral real: o que cada foco desenha', () => {
 
     await tocar('Pontos');
     expect(pressionado('Pontos')).toBe('true');
-    expect(noMapa()).toEqual({ lotes: false, lotesNaLista: 2, cochos: true, tarefas: 0, textoNoRotulo: true });
+    expect(noMapa(), 'D-PROD-471: em Pontos o pasto mostra só o nome').toEqual({ lotes: false, lotesNaLista: 2, cochos: true, tarefas: 0, textoNoRotulo: false });
 
     await tocar('Tarefas');
     expect(pressionado('Tarefas')).toBe('true');
@@ -426,16 +428,21 @@ describe('BARRA-3 — MapaGeral real: o que cada foco desenha', () => {
     expect(within(screen.getByRole('dialog', { name: 'Filtro' })).getByRole('checkbox', { name: 'Lotes' })).toBeInTheDocument();
   });
 
-  it('as movimentações (dias de descanso) só são lidas quando o foco Pastos ou a cor "Situação do Pasto" pedem; no foco Pastos, a atualização do mapa relê no servidor', async () => {
+  it('D-PROD-471: as movimentações (dias de descanso) só são lidas com a cor "Situação do Pasto"; a aba Pontos não lê mais', async () => {
     await abrir();
     expect(dados.pedidas).not.toContain('movimentacoes');
     await atualizarMapa();
     expect(dados.pedidas, 'foco Lotes: nem a atualização lê').not.toContain('movimentacoes');
-
     await tocar('Pontos');
+    await atualizarMapa();
+    expect(dados.pedidas, 'aba Pontos: também não').not.toContain('movimentacoes');
+  });
+
+  it('com a cor "Situação do Pasto", a atualização do mapa relê as movimentações no servidor', async () => {
+    salvarFiltrosMapaGeral(ESCOPO, { modoColoracao: 'situacao_pasto' });
+    await abrir();
     await waitFor(() => expect(dados.pedidas).toContain('movimentacoes'));
     await waitFor(() => expect(rotulo(A2)).toBe('Descanso 21d'));
-    expect(rotulo(A3)).toBeNull();
 
     // Sem `force` a leitura devolveria a cópia local: a atualização tem de
     // ir ao servidor E reler a consulta para o rótulo do A3 mudar.
@@ -481,25 +488,35 @@ describe('BARRA-6 — D-PROD-321: "Nova tarefa" já sabe onde a pessoa está', (
 });
 
 describe('BARRA-4 — rótulo da área no foco Pastos', () => {
-  it('lotação "x,x UA (y,yy/ha)", "x,x UA" sem hectares e "Descanso Nd" na área sem gado em descanso', async () => {
+  it('D-PROD-471: na aba Pontos o pasto mostra só o nome (sem UA e sem dias de descanso)', async () => {
     await abrir();
     expect(rotulo(A1), 'foco Lotes com a cor padrão: sem texto extra').toBeNull();
     await tocar('Pontos');
-    await waitFor(() => expect(rotulo(A2)).toBe('Descanso 21d'));
-    expect(rotulo(A1)).toBe('10,0 UA (2,50/ha)');
-    expect(rotulo(A4)).toBe('2,0 UA');
-    expect(rotulo(A3), 'sem gado e sem histórico: nada').toBeNull();
+    for (const area of [A1, A2, A3, A4]) expect(rotulo(area)).toBeNull();
   });
 
-  it('no foco Pastos a lotação vence a cor "Situação do Pasto"; no foco Lotes vale a situação', async () => {
+  it('D-PROD-471: com a cor "Situação do Pasto", o texto aparece em Lotes e some em Pontos e em Tarefas', async () => {
     salvarFiltrosMapaGeral(ESCOPO, { modoColoracao: 'situacao_pasto' });
     await abrir();
     await waitFor(() => expect(rotulo(A1)).toBe('Ocupado 21d'));
     expect(rotulo(A2)).toBe('Descanso 21d');
     await tocar('Pontos');
+    await waitFor(() => expect(rotulo(A1)).toBeNull());
+    expect(rotulo(A2)).toBeNull();
+    await tocar('Tarefas');
+    expect(rotulo(A2)).toBeNull();
+    await tocar('Lotes');
+    await waitFor(() => expect(rotulo(A2), 'de volta em Lotes, o texto volta').toBe('Descanso 21d'));
+  });
+
+  it('D-PROD-471: com a cor "UA por Hectare", a soma de UA aparece em Lotes e some em Pontos e em Tarefas', async () => {
+    salvarFiltrosMapaGeral(ESCOPO, { modoColoracao: 'ua_ha' });
+    await abrir();
     expect(rotulo(A1)).toBe('10,0 UA (2,50/ha)');
-    expect(rotulo(A2)).toBe('Descanso 21d');
-    expect(rotulo(A3)).toBeNull();
+    await tocar('Pontos');
+    await waitFor(() => expect(rotulo(A1)).toBeNull());
+    await tocar('Tarefas');
+    expect(rotulo(A1)).toBeNull();
   });
 
   it('foco Lotes com "UA por Hectare": área sem gado não mostra descanso (como hoje)', async () => {
@@ -706,6 +723,48 @@ describe('BARRA-9 — D-PROD-333/359/385: botão redondo "+" na aba Pontos abre 
     await abrir();
     await tocar('Pontos');
     expect(novoPonto()).toBeInTheDocument();
+  });
+});
+
+describe('BARRA-12 — D-PROD-471: o formulário do cocho escolhe os pastos e o depósito no próprio mapa', () => {
+  const editor = () => globalThis.__editorDoMapa;
+  const abrirEditor = async () => {
+    await abrir();
+    await tocar('Pontos');
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Editar o mapa' })); });
+    await screen.findByTestId('editor-aberto');
+  };
+
+  it('depósito: o mapa mostra SÓ os depósitos, o toque neles vai para o editor, e tudo volta ao terminar', async () => {
+    await abrirEditor();
+    expect(desenho.ultimo.suplementacao[0].map((p) => p.id), 'antes: cochos e depósitos da aba').toEqual(['c1', 'd1']);
+    await act(async () => { editor().onEscolhaNoMapa({ tipo: 'deposito', ids: [] }); });
+    expect(desenho.ultimo.suplementacao[0].map((p) => p.id)).toEqual(['d1']);
+    expect(desenho.ultimo.suplementacao[1]).toBe(true);
+    expect(desenho.ultimo.pontos[1], 'sem os pontos de referência').toBe(false);
+    expect(noMapa().lotes).toBe(false);
+    expect(noMapa().tarefas).toBe(0);
+    // o toque no depósito chega ao editor como "deposito", com o registro dele
+    await act(async () => { desenho.ultimo.suplementacao[3](desenho.ultimo.suplementacao[0][0]); });
+    expect(editor().itemTocado).toMatchObject({ tipo: 'deposito', item: { id: 'd1' } });
+    await act(async () => { editor().onEscolhaNoMapa(null); });
+    expect(desenho.ultimo.suplementacao[0].map((p) => p.id)).toEqual(['c1', 'd1']);
+  });
+
+  it('pastos: os já marcados ficam azuis; o toque no pasto vai para o editor; ao terminar a cor volta', async () => {
+    await abrirEditor();
+    const corAntes = desenho.ultimo.areas[4](A1);
+    await act(async () => { editor().onEscolhaNoMapa({ tipo: 'areas', ids: ['a1'] }); });
+    expect(desenho.ultimo.areas[4](A1)).toBe('#2563eb');
+    expect(desenho.ultimo.areas[4](A2)).not.toBe('#2563eb');
+    expect(rotulo(A1), 'e leva o aviso embaixo do nome').toBe('✓ Marcado');
+    expect(rotulo(A2)).toBeNull();
+    expect(desenho.ultimo.suplementacao[0].map((p) => p.id), 'os cochos continuam no mapa').toEqual(['c1', 'd1']);
+    await act(async () => { desenho.ultimo.areas[2](A2); });
+    expect(editor().itemTocado).toMatchObject({ tipo: 'area', item: { id: 'a2' } });
+    await act(async () => { editor().onEscolhaNoMapa(null); });
+    expect(desenho.ultimo.areas[4](A1)).toBe(corAntes);
+    expect(rotulo(A1)).toBeNull();
   });
 });
 

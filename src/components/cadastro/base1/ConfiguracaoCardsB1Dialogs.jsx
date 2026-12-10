@@ -31,7 +31,7 @@ function CardsB1DialogShell({ open, onFechar, titulo, children, onAplicar, testI
 
   if (celular) {
     return (
-      <MobileSheet open initialLarge onClose={onFechar} label={titulo} title={titulo} className="mk-config-sheet" headerAction={
+      <MobileSheet open onClose={onFechar} label={titulo} title={titulo} className="mk-config-sheet" headerAction={
         <button type="button" className="mk-sheet__new" aria-label="Aplicar" title="Aplicar" onClick={onAplicar}><Check aria-hidden /></button>
       }>
         <div className="cadastro-b1 mk-config-body" data-testid={testId}>
@@ -139,7 +139,7 @@ export function ConfiguracaoLayoutCardsB1Dialog({ open, onFechar, value, onAplic
     <CardsB1DialogShell
       open={open}
       onFechar={onFechar}
-      titulo="Layout dos cards"
+      titulo="Layout dos cartões"
       testId="b1-cards-layout-dialog"
       onRestaurarRascunho={restaurarRascunho}
       onAplicar={salvar}
@@ -179,6 +179,8 @@ export function ConfiguracaoCamposCardsB1Dialog({
   onAplicar,
   onRestaurar,
 }) {
+  // D-PROD-497: no celular os cartões são a lista em linhas, e a janela leva o nome dela.
+  const celular = useCelular();
   const [draft, setDraft] = React.useState(value);
   const [aplicarPadrao, setAplicarPadrao] = React.useState(false);
   const semeado = React.useRef(false);
@@ -217,7 +219,7 @@ export function ConfiguracaoCamposCardsB1Dialog({
     <CardsB1DialogShell
       open={open}
       onFechar={onFechar}
-      titulo="Campos dos cards"
+      titulo={celular ? "Campos da lista" : "Campos dos cartões"}
       testId="b1-cards-fields-dialog"
       onRestaurarRascunho={restaurarRascunho}
       onAplicar={salvar}

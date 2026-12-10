@@ -62,6 +62,15 @@ if (!pagesSrc) {
   if (mainPage !== scope.primarySurface) {
     registrar('P01-SCOPE-ROUTE', `superfície primária é "${mainPage}", esperado "${scope.primarySurface}"`);
   }
+  // D-PROD-504: a tela em que o app abre (pedido do proprietário) é declarada no manifesto e precisa estar no escopo.
+  const openingPage = limpo.match(/openingPage:\s*"([A-Za-z0-9_]+)"/)?.[1] ?? mainPage;
+  const abertura = scope.openingPage ?? scope.primarySurface;
+  if (openingPage !== abertura) {
+    registrar('P01-SCOPE-ROUTE', `tela de abertura é "${openingPage}", esperado "${abertura}"`);
+  }
+  if (!allowedPages.has(abertura)) {
+    registrar('P01-SCOPE-ROUTE', `tela de abertura fora do escopo: ${abertura}`);
+  }
   const importadas = [...limpo.matchAll(/from\s+'\.\/pages\/([A-Za-z0-9_]+)'/g)].map((m) => m[1]);
   for (const nome of importadas) {
     if (!allowedPages.has(nome)) registrar('P01-SCOPE-ROUTE', `${PAGES_CONFIG} importa página fora do escopo: ${nome}`);

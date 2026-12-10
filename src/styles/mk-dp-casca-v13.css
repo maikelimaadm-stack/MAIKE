@@ -11,25 +11,25 @@
   gap: 0;
   padding: 0 10px;
   overflow: hidden;
-  background: #fff;
+  background: var(--ds-superficie);
 }
 .mk-dp.mk-dp .mk-dp-aba {
   width: 100%;
   height: 44px;
   padding: 0 4px;
   background: transparent;
-  color: #64748b;
+  color: var(--ds-texto-2);
   font-size: 13.5px;
   font-weight: 500;
 }
 .mk-dp.mk-dp .mk-dp-aba.is-on {
-  color: #0f172a;
+  color: var(--ds-texto);
   font-weight: 600;
 }
 .mk-dp.mk-dp .mk-dp-aba.is-on::after {
   left: 8px;
   right: 8px;
-  background: #16a34a;
+  background: var(--ds-acento);
 }
 .mk-dp.mk-dp .mk-dp-aba__badge {
   font-weight: 600;
@@ -51,8 +51,8 @@
   font-weight: 500;
 }
 .mk-dp.mk-dp .mk-dp-seg__op.is-on {
-  background: #fff;
-  color: #0f172a;
+  background: var(--ds-superficie);
+  color: var(--ds-texto);
   font-weight: 600;
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.15);
 }
@@ -60,7 +60,7 @@
 /* ── Rodapé: botões maiores, cantos de 13 px, ação principal em verde ── */
 .mk-dp.mk-dp .mk-dp-rodape {
   border-top: 1px solid #e2e8f0;
-  background: #fff;
+  background: var(--ds-superficie);
 }
 .mk-dp.mk-dp .mk-dp-rodape--pilulas {
   gap: 8px;
@@ -72,8 +72,8 @@
   max-width: 240px;
   padding: 0 10px;
   border-radius: 13px;
-  background: #f1f5f9;
-  color: #0f172a;
+  background: var(--ds-superficie-2);
+  color: var(--ds-texto);
   font-size: 13.5px;
   font-weight: 600;
   box-shadow: none;
@@ -92,18 +92,18 @@
 }
 /* Principal: "Manejos" (marcado pela casca) e "Lançar" da Suplementação (pelo ícone próprio). */
 .mk-dp.mk-dp .mk-dp-pilula:is(.is-principal, :has(> svg.mk-dp-icone-lancar)) {
-  background: #40de63;
-  color: #052e16;
+  background: var(--ds-acento);
+  color: var(--ds-acento-texto);
 }
 .mk-dp.mk-dp .mk-dp-pilula:is(.is-principal, :has(> svg.mk-dp-icone-lancar)) > svg {
-  color: #052e16;
+  color: var(--ds-acento-texto);
 }
 .mk-dp.mk-dp .mk-dp-pilula:is(.is-principal, :has(> svg.mk-dp-icone-lancar)):active:not(:disabled) {
-  background: #2fcf54;
+  background: var(--ds-acento-hover);
 }
 @media (hover: hover) {
   .mk-dp.mk-dp .mk-dp-pilula:is(.is-principal, :has(> svg.mk-dp-icone-lancar)):hover:not(:disabled) {
-    background: #2fcf54;
+    background: var(--ds-acento-hover);
   }
 }
 

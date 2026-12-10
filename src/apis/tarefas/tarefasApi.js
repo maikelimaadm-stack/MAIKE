@@ -5,6 +5,8 @@ import { sincronizarReferencias } from '@/apis/referencias';
 import { grupoAtividadePort } from './grupoAtividadeNativePort.js';
 import { tipoTarefaPort } from './tipoTarefaNativePort.js';
 import { tipoAtividadePort } from './tipoAtividadeNativePort.js';
+import { modeloProcessoPort } from './modeloProcessoNativePort.js';
+import { processoAreaPort } from './processoAreaNativePort.js';
 import { lancamentoTarefaPort } from './lancamentoTarefaNativePort.js';
 import { historicoLancamentoTarefaPort } from './historicoLancamentoTarefaNativePort.js';
 import { operacoesDaTarefa } from './lancamentoTarefaNativePort.js';
@@ -161,6 +163,174 @@ export const deleteTipoAtividade = async (id) => {
   const contexto = ctx('deleteTipoAtividade');
   assertArgument(isId(id), 'id', contexto);
   return runProviderCall(() => tipoAtividadePort.delete(id), { ...contexto, details: { id } });
+};
+
+// ── ATIVIDADES-B: cadastro de modelos de processo (escrita só com internet) ──
+
+export const listModelosProcesso = async () =>
+  comoLista(await runProviderCall(() => modeloProcessoPort.list(), ctx('listModelosProcesso')));
+
+export const createModeloProcesso = async (dados) => {
+  const contexto = ctx('createModeloProcesso');
+  assertArgument(isObjeto(dados), 'dados', contexto);
+  return runProviderCall(() => modeloProcessoPort.create(dados), contexto);
+};
+
+export const updateModeloProcesso = async (id, dados) => {
+  const contexto = ctx('updateModeloProcesso');
+  assertArgument(isId(id), 'id', contexto);
+  assertArgument(isObjeto(dados), 'dados', contexto);
+  return runProviderCall(() => modeloProcessoPort.update(id, dados), { ...contexto, details: { id } });
+};
+
+export const deleteModeloProcesso = async (id) => {
+  const contexto = ctx('deleteModeloProcesso');
+  assertArgument(isId(id), 'id', contexto);
+  return runProviderCall(() => modeloProcessoPort.delete(id), { ...contexto, details: { id } });
+};
+
+// ── ATIVIDADES-C: processos na área (só com internet, sem fila) ──
+
+export const listProcessosArea = async (empresaId) => {
+  const contexto = ctx('listProcessosArea');
+  assertArgument(isId(empresaId), 'empresaId', contexto);
+  return comoLista(await runProviderCall(() => processoAreaPort.list(empresaId), contexto));
+};
+
+/** Aplica o modelo nas áreas: o servidor devolve a lista dos processos criados (1 por área). */
+export const createProcessosArea = async (dados) => {
+  const contexto = ctx('createProcessosArea');
+  assertArgument(isObjeto(dados), 'dados', contexto);
+  return comoLista(await runProviderCall(() => processoAreaPort.create(dados), contexto));
+};
+
+export const updateProcessoArea = async (id, dados) => {
+  const contexto = ctx('updateProcessoArea');
+  assertArgument(isId(id), 'id', contexto);
+  assertArgument(isObjeto(dados), 'dados', contexto);
+  return runProviderCall(() => processoAreaPort.update(id, dados), { ...contexto, details: { id } });
+};
+
+export const cancelarProcessoArea = async (id, motivo) => {
+  const contexto = ctx('cancelarProcessoArea');
+  assertArgument(isId(id), 'id', contexto);
+  return runProviderCall(() => processoAreaPort.cancelar(id, motivo), { ...contexto, details: { id } });
+};
+
+export const deleteProcessoArea = async (id) => {
+  const contexto = ctx('deleteProcessoArea');
+  assertArgument(isId(id), 'id', contexto);
+  return runProviderCall(() => processoAreaPort.delete(id), { ...contexto, details: { id } });
+};
+
+// ── ATIVIDADES-D: lançar a etapa (só com internet, sem fila). Toda escrita devolve o processo inteiro. ──
+
+export const lancarApontamentoProcessoArea = async (id, etapaId, dados) => {
+  const contexto = ctx('lancarApontamentoProcessoArea');
+  assertArgument(isId(id), 'id', contexto);
+  assertArgument(isId(etapaId), 'etapaId', contexto);
+  assertArgument(isObjeto(dados), 'dados', contexto);
+  return runProviderCall(() => processoAreaPort.lancarApontamento(id, etapaId, dados), { ...contexto, details: { id, etapaId } });
+};
+
+export const editarApontamentoProcessoArea = async (id, apontamentoId, dados) => {
+  const contexto = ctx('editarApontamentoProcessoArea');
+  assertArgument(isId(id), 'id', contexto);
+  assertArgument(isId(apontamentoId), 'apontamentoId', contexto);
+  assertArgument(isObjeto(dados), 'dados', contexto);
+  return runProviderCall(() => processoAreaPort.editarApontamento(id, apontamentoId, dados), {
+    ...contexto,
+    details: { id, apontamentoId },
+  });
+};
+
+export const excluirApontamentoProcessoArea = async (id, apontamentoId) => {
+  const contexto = ctx('excluirApontamentoProcessoArea');
+  assertArgument(isId(id), 'id', contexto);
+  assertArgument(isId(apontamentoId), 'apontamentoId', contexto);
+  return runProviderCall(() => processoAreaPort.excluirApontamento(id, apontamentoId), {
+    ...contexto,
+    details: { id, apontamentoId },
+  });
+};
+
+export const pularEtapaProcessoArea = async (id, etapaId, motivo) => {
+  const contexto = ctx('pularEtapaProcessoArea');
+  assertArgument(isId(id), 'id', contexto);
+  assertArgument(isId(etapaId), 'etapaId', contexto);
+  assertArgument(isId(motivo), 'motivo', contexto);
+  return runProviderCall(() => processoAreaPort.pularEtapa(id, etapaId, motivo), { ...contexto, details: { id, etapaId } });
+};
+
+export const desfazerPuloEtapaProcessoArea = async (id, etapaId) => {
+  const contexto = ctx('desfazerPuloEtapaProcessoArea');
+  assertArgument(isId(id), 'id', contexto);
+  assertArgument(isId(etapaId), 'etapaId', contexto);
+  return runProviderCall(() => processoAreaPort.desfazerPulo(id, etapaId), { ...contexto, details: { id, etapaId } });
+};
+
+export const reabrirEtapaProcessoArea = async (id, etapaId) => {
+  const contexto = ctx('reabrirEtapaProcessoArea');
+  assertArgument(isId(id), 'id', contexto);
+  assertArgument(isId(etapaId), 'etapaId', contexto);
+  return runProviderCall(() => processoAreaPort.reabrirEtapa(id, etapaId), { ...contexto, details: { id, etapaId } });
+};
+
+/** Troca a lista inteira de produtos previstos da etapa do planejamento; devolve o processo inteiro. */
+export const trocarProdutosPrevistosProcessoArea = async (id, etapaId, produtos) => {
+  const contexto = ctx('trocarProdutosPrevistosProcessoArea');
+  assertArgument(isId(id), 'id', contexto);
+  assertArgument(isId(etapaId), 'etapaId', contexto);
+  assertArgument(Array.isArray(produtos), 'produtos', contexto);
+  return runProviderCall(() => processoAreaPort.trocarProdutosPrevistos(id, etapaId, produtos), { ...contexto, details: { id, etapaId } });
+};
+
+// ── ATIVIDADES-E1: as opções do formulário (produto da fazenda e depósito) para o planejamento e o Lançar. ──
+
+/** @param {string} empresaId */
+export const listarOpcoesProdutosProcesso = async (empresaId) => {
+  const contexto = ctx('opcoesProdutosProcessoArea');
+  assertArgument(isId(empresaId), 'empresaId', contexto);
+  const r = /** @type {any} */ (await runProviderCall(() => processoAreaPort.opcoesProdutos(empresaId), { ...contexto, details: { empresaId } }));
+  return Array.isArray(r?.itens) ? r.itens : [];
+};
+
+// ── ATIVIDADES-E2: máquinas, implementos e funcionários da fazenda; a leitura da máquina na data. ──
+
+const PAGINAS_MAXIMAS_RECURSOS = 20;
+
+/** @param {'maquinas'|'implementos'|'funcionarios'} lista @param {string} empresaId */
+export const listarOpcoesRecursosProcesso = async (lista, empresaId) => {
+  const contexto = ctx('opcoesRecursosProcessoArea');
+  assertArgument(['maquinas', 'implementos', 'funcionarios'].includes(lista), 'lista', contexto);
+  assertArgument(isId(empresaId), 'empresaId', contexto);
+  // As listas da janela filtram só o que chegou: segue o cursor até o fim (até 20 páginas de 100).
+  /** @type {any[]} */
+  const itens = [];
+  /** @type {string|null} */
+  let cursor = null;
+  for (let pagina = 0; pagina < PAGINAS_MAXIMAS_RECURSOS; pagina += 1) {
+    const atual = cursor;
+    const r = /** @type {any} */ (await runProviderCall(() => processoAreaPort.opcoesRecursos(lista, empresaId, atual), { ...contexto, details: { lista, empresaId } }));
+    if (Array.isArray(r?.itens)) itens.push(...r.itens);
+    cursor = r?.has_more && typeof r?.next_cursor === 'string' && r.next_cursor ? r.next_cursor : null;
+    if (!cursor) break;
+  }
+  return itens;
+};
+
+/** @param {string} bemId @param {string} data @param {string|null} [apontamentoId] */
+export const lerLeituraMaquinaProcesso = async (bemId, data, apontamentoId = null) => {
+  const contexto = ctx('leituraMaquinaProcessoArea');
+  assertArgument(isId(bemId), 'bemId', contexto);
+  assertArgument(isId(data), 'data', contexto);
+  return runProviderCall(() => processoAreaPort.leituraDaMaquina(bemId, data, apontamentoId), { ...contexto, details: { bemId, data } });
+};
+
+export const listarOpcoesLocaisProcesso = async () => {
+  const contexto = ctx('opcoesLocaisProcessoArea');
+  const r = /** @type {any} */ (await runProviderCall(() => processoAreaPort.opcoesLocais(), contexto));
+  return Array.isArray(r?.itens) ? r.itens : [];
 };
 
 /**

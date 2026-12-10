@@ -71,7 +71,6 @@ vi.mock('@/services/bebedouroDataService', () => ({
   atualizarBebedouro: (...a) => svc.atualizarBebedouro(...a),
   criarBebedouro: (...a) => svc.criarBebedouro(...a),
 }));
-vi.mock('@/components/mapa/CapturaGPSPonto', () => ({ default: () => null }));
 vi.mock('@/components/mapa/SelecaoAreasMapa', () => ({ default: () => null }));
 vi.mock('@/components/mapa/SelecaoDepositoMapa', () => ({ default: () => null }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: (...a) => svc.toastError(...a) } }));

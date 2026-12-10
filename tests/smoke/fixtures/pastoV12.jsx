@@ -10,6 +10,8 @@ import React from "react";
 import { ArrowRightLeft, LayoutGrid, Scale } from "lucide-react";
 import { Abas, CabecalhoProprio, RodapePilulas, idsDaAba } from "@/components/mapa/detalhes-lote/blocos";
 import { montarModeloDetalhes } from "@/components/mapa/detalhes-lote/catalogo";
+import { capacidadeDoPasto } from "@/domain/pastagem/capacidadeDoPasto";
+import { marcacoesDasEstacoes } from "@/domain/pastagem/situacaoDoCapim";
 import { PastoCtx } from "@/components/mapa/detalhes-lote/pastoContexto";
 import { AbaDetalhes } from "@/components/mapa/detalhes-lote/AbaDetalhes";
 import { AbaLotes } from "@/components/mapa/detalhes-lote/AbaLotes";
@@ -32,6 +34,25 @@ export const AREA_V12 = Object.freeze({
   // 2,20 UA/ha × 102,7 ha (UA total, como o cadastro)
   capacidade_maxima: 225.94,
 });
+
+/**
+ * D-PROD-465: a capacidade MEDIDA no Pasto 07: o capim cresceu 44 kg MS/ha/dia nele (um par de medições de 30 dias)
+ * × 50% de aproveitamento ÷ 10 kg MS por UA = 2,20 UA/ha × 102,7 ha. A digitada no cadastro (225,94 UA) fica de
+ * referência.
+ * D-PROD-490: o cadastro da cultura espera 44 kg/dia nas 3 situações do capim e a fazenda marcou o capim verde: rende
+ * 100% e a capacidade fica em 2,20 UA/ha.
+ */
+export const CULTURA_V12 = Object.freeze({
+  id: "cu-v12", nome: "BRAQUIÁRIA BRIZANTHA", crescimento_aguas: 44, crescimento_transicao: 44, crescimento_seca: 44,
+});
+export const MARCACOES_V12 = Object.freeze(
+  marcacoesDasEstacoes([{ id: "e-v12", nome: "VERDE 01/10/2026", tipo: "AGUAS", data_inicio: "2026-10-01", data_fim: "2026-11-15", ativo: true }]),
+);
+export const CAPACIDADE_V12 = Object.freeze(
+  capacidadeDoPasto({
+    area: AREA_V12, cultura: CULTURA_V12, medidos: [{ area_id: "a-p07", ate: "2026-11-10", dias: 30, bruto: 44 }], marcacoes: MARCACOES_V12, hoje: "2026-11-15",
+  }),
+);
 
 /** Categorias de Manejo do v12 (sexo + faixa → subícone). */
 export const CATEGORIAS_V12 = Object.freeze([
@@ -156,9 +177,9 @@ export function movimentacoesV12({ qtd = LOTES.length, saidaEm = null } = {}) {
 
 /**
  * Modelo REAL (`montarModeloDetalhes`) do Pasto 07 do v12.
- * @param {{ qtd?: number, area?: any, movimentacoes?: any[] }} [opcoes]
+ * @param {{ qtd?: number, area?: any, movimentacoes?: any[], capacidade?: any }} [opcoes]
  */
-export function modeloV12({ qtd = LOTES.length, area = AREA_V12, movimentacoes } = {}) {
+export function modeloV12({ qtd = LOTES.length, area = AREA_V12, movimentacoes, capacidade = CAPACIDADE_V12 } = {}) {
   const posicoes = posicoesV12(qtd);
   return montarModeloDetalhes({
     area,
@@ -167,6 +188,7 @@ export function modeloV12({ qtd = LOTES.length, area = AREA_V12, movimentacoes }
     movimentacoes: movimentacoes ?? movimentacoesV12({ qtd }),
     categoriasManejo: [...CATEGORIAS_V12],
     hoje: HOJE_V12,
+    capacidade,
   });
 }
 

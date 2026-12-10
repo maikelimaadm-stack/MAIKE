@@ -66,20 +66,27 @@ export const CHAVES_LEGADAS_IGNORADAS = Object.freeze([
 const LEGADAS = new Set(CHAVES_LEGADAS_IGNORADAS);
 
 /**
+ * D-PROD-465 — colunas que ficaram no banco SEM USO: a API não grava nem devolve. A UA é só 1 UA = 450 kg de peso
+ * vivo; a "UA por cabeça" saiu da tela. O cliente antigo que ainda a envia não leva 400: a chave é descartada.
+ */
+export const COLUNAS_SEM_USO = Object.freeze(['ua_cabeca']);
+const SEM_USO = new Set(COLUNAS_SEM_USO);
+
+/**
  * D-PROD-195 — eco do servidor: `curva_ganho_nome` vem da relação com a curva
  * e nunca é gravado; o cliente que reenvia o registro lido não leva 400.
  */
 const ECOS_DERIVADOS = new Set(['curva_ganho_nome']);
 
 /**
- * Tira as chaves legadas (e os ecos derivados) e só então aplica o allowlist de colunas.
+ * Tira as chaves legadas, as colunas sem uso (D-PROD-465) e os ecos derivados, e só então aplica o allowlist de colunas.
  * @param {unknown} entrada
  * @returns {Record<string, unknown>}
  */
 const colunasDoCorpo = (entrada) => {
   const corpo =
     entrada && typeof entrada === 'object' && !Array.isArray(entrada)
-      ? Object.fromEntries(Object.entries(entrada).filter(([chave]) => !LEGADAS.has(chave) && !ECOS_DERIVADOS.has(chave)))
+      ? Object.fromEntries(Object.entries(entrada).filter(([chave]) => !LEGADAS.has(chave) && !SEM_USO.has(chave) && !ECOS_DERIVADOS.has(chave)))
       : entrada;
   return exigirSomenteColunasGravaveis(ENTIDADE, corpo);
 };

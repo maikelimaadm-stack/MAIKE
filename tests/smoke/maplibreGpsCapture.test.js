@@ -21,7 +21,6 @@ import {
   GPS_LAYER_IDS,
   GPS_SOURCE_IDS,
 } from "@/lib/maplibre/gpsCapture.js";
-import { buildDesenhoCollection } from "@/lib/maplibre/geojsonBuilders.js";
 
 describe("maplibre/gpsCapture — geolocation helpers", () => {
   it("clearGeolocationWatch cancela inclusive watch id 0", () => {
@@ -181,12 +180,6 @@ describe("maplibre/gpsCapture — contratos área/linha + persistência", () => 
       [-15.0, -59.0],
       [-15.02, -59.01],
     ]);
-  });
-
-  it("cliques no mapa não criam vértices — só botão (contrato de desenho separado)", () => {
-    // Sem pontos → FeatureCollection vazia; marcar é manual no componente.
-    const desenho = buildDesenhoCollection([], "area");
-    expect(desenho.features).toHaveLength(0);
   });
 
   it("simula watch id 0 → clear no unmount/cancelar/confirmar", () => {

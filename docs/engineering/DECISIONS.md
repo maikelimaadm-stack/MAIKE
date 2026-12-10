@@ -12979,11 +12979,1320 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - (b) as regras existem para `.mg-field`, travado, erro, cancelar e salvar;
   - (c) o bloco não define altura, espaçamento, largura nem exibição.
 
-## D-PROD-455 — Páginas legais públicas: /privacidade, /termos e /suporte
+## D-PROD-454 — UA pela regra da fazenda, régua em kg MS/ha calibrada, crescimento por mês e dias de pastejo
+
+**Data:** 2026-12-07 · **Origem:** pedido do Maike, depois da análise do app de referência ("ajustar tudo isso igual eles fazem").
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-454 (o marcador da `main`). O marcador passa a D-PROD-455. Conferir de novo antes do merge (regra A5).
+
+- **O que tinha antes:**
+  - A UA era sempre peso vivo ÷ 450, repetida em vários lugares (mapa, insights, resumo do rebanho, detalhe do lote, ocupação no servidor).
+  - A régua dava só a altura média e a situação do pasto. Não havia massa em kg de matéria seca (MS), crescimento, sobra alvo nem dias de pastejo.
+- **Decisão, em quatro partes** (no código, a missão se chama `MAIKE-UA-FORRAGEM`):
+  1. **UA pela regra da fazenda.** A fazenda escolhe, na tela Categorias de Manejo, um de três jeitos:
+     - **Por peso** (o padrão, quando a fazenda não escolhe): 1 UA = 450 kg. Os números de antes não mudam.
+     - **Por categoria:** cada categoria tem a sua "UA por cabeça". Se a categoria não tem esse valor, o sistema sugere um pela classe:
+       - bezerro 0,191;
+       - desmama 0,439;
+       - garrote, novilha ou boi 0,955;
+       - vaca 1,26;
+       - touro 1,91.
+
+       A classe sai do nome; sem pista no nome, sai da idade e do sexo. Outras espécies não têm sugestão e caem no peso.
+     - **Por % do peso vivo:** o gado come X% do peso vivo em MS por dia, e 1 UA = 10 kg de MS por dia. O padrão é 2,5%, e o valor aceito vai de 0,5% a 5%.
+
+     A regra vale em todo lugar que mostrava UA: as cores e a ocupação do mapa, os insights, o resumo do rebanho, o detalhe do lote e a ocupação calculada no servidor.
+  2. **Régua em kg MS/ha, por cultura.** Cada cultura tem uma densidade em kg MS/ha por cm. Vazia, vale a sugestão pelo grupo da espécie:
+
+     | Grupo | kg MS/ha por cm |
+     |---|---|
+     | Cynodon | 180 |
+     | Humidicola | 150 |
+     | Decumbens | 130 |
+     | Brachiaria | 120 |
+     | Leguminosa | 100 |
+     | Genérico | 100 |
+     | Panicum | 80 |
+     | Elefante | 60 |
+
+     As amostras de corte da própria fazenda ajustam a densidade. Entram as medições pela régua, com amostra, da mesma cultura e dos últimos 365 dias. A conta é (n × densidade da fazenda + 2 × partida) ÷ (n + 2), em que n é o número de amostras e a densidade da fazenda é Σ massa ÷ Σ altura.
+  3. **Crescimento por mês e sobra alvo.**
+     - Cada cultura guarda o crescimento de cada um dos 12 meses, em kg MS/ha por dia. Mês vazio usa a sugestão: o pico da espécie nas águas × o fator do mês, para o Brasil Central.
+     - Sobra alvo = altura de saída (do pasto ou da cultura) × densidade.
+  4. **Dias de pastejo e saída prevista.**
+     - Consumo = UA × 10 ÷ hectares.
+     - Dias = arredondado para baixo de (massa de hoje − sobra) ÷ (consumo − crescimento do mês), no máximo 300. Se o pasto cresce mais do que o gado come, mostra "300+".
+     - A massa de hoje parte da última medição pela régua de até 60 dias. Ela é projetada dia a dia: soma o crescimento e, nos dias com gado, tira o consumo. Fica entre 0 e um teto de altura de entrada × 1,5 × densidade.
+     - Saída prevista = hoje + dias.
+     - Pasto vazio: mostra a forragem disponível e quantas diárias de UA ela dá.
+
+     Aparece em dois lugares, com a mesma conta (`usePlanoDoPasto`): o painel Forragem do pasto e a seção "Pastejo" do Detalhes do Lote.
+- **Diferenças do app de referência, de propósito:**
+  - Lá, a régua vira massa por uma tabela fixa, feita para pastos de clima temperado. Aqui, vira massa pela densidade da cultura, ajustada com as amostras de corte da fazenda.
+  - As sugestões aqui são de pastagem tropical.
+- **Banco:** migration EXPAND `20261210100000_ua_forragem`, a 96ª. Ela traz 16 colunas anuláveis, sem DEFAULT:
+  - `Empresa`: `ua_modelo` e `ua_percentual_pv`;
+  - `CADCATEGORIA`: `ua_cabeca`;
+  - `CADCULTURAS`: `kg_ms_por_cm` e `crescimento_jan` … `crescimento_dez`.
+
+  As faixas são conferidas na API, porque a allowlist do EXPAND não aceita CHECK em tabela antiga. Foi aplicada em produção antes do merge, em 2026-12-07 às 18:42 UTC, com o GO do Maike, pelo caminho B (conector do banco). Produção passou de 95 para 96. O registro está em `docs/engineering/MAIKE-UA-FORRAGEM-RUNBOOK-RELEASE.md` §7.
+- **API:**
+  - `PUT /empresas/:id/unidade-animal`: exige a tela Categorias de Manejo com "editar" e é auditado. A mesma escolha não grava nem audita de novo.
+  - Categorias: `ua_cabeca`, de 0,01 a 5, com 3 casas.
+  - Culturas: `kg_ms_por_cm`, maior que 0 e até 1000, e `crescimento_kg_ms_ha_dia`, uma lista de 12 valores de 0 a 500.
+  - As áreas devolvem a cultura com a espécie, a densidade e o crescimento.
+  - O servidor tem uma cópia de `unidadeAnimal.js` em `backend/src/shared/pecuaria/`. Um teste confere que as duas são iguais.
+- **Paridade (R14):** igual no app, no site no computador e no site no celular. Nada pergunta pela plataforma, e `config/paridade-app-site.json` não muda.
+- **Limites conhecidos:**
+  - A entrada do gado no pasto vem da `data_entrada` da posição, a mesma que o Detalhes do Lote usa para "dias no pasto".
+  - A UA usa o peso médio gravado, sem projetar o ganho.
+  - As sugestões são um ponto de partida: a fazenda ajusta.
+- **Testes:**
+  - `tests/smoke/uaForragem.test.jsx`: 21 testes (domínio e telas).
+  - `backend/tests/uaForragem.test.mjs`: 8 testes, com cópia igual, rota, permissão, auditoria, categoria, cultura e ocupação.
+  - Ajustes nos testes que listavam campos e colunas.
+  - Contas de migration para a 96ª.
+
+## D-PROD-455 — O "Mover" dos lotes não aparece enquanto o mapa do Google abre (site e app)
+
+**Data:** 2026-12-07 · **Origem:** o proprietário: "no meu web ainda mostra isso? Mover lotes: toque no lote que quer mover […] várias divergências entre os APKs e as webs" · **Migration:** nenhuma · **Servidor:** não muda · **APK:** não precisa (chega pela atualização do app) · **Relatório:** [`MAIKE-MOVER-AO-ABRIR-D455-REPORT.md`](./MAIKE-MOVER-AO-ABRIR-D455-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-455 (o marcador da `main`). O marcador passa a D-PROD-456. Conferir de novo antes do merge (regra A5).
+
+- **O que estava errado (conferido):**
+  - O site em produção já tem o código da D-PROD-445: o mapa do Google do site avisa que o lote arrasta (`arrastaLotes`), e aí não há botão "Mover" nem faixa.
+  - O app recebe o mesmo pacote do site (o manifesto da atualização aponta para o mesmo commit).
+  - O Mapa Geral só sabe que o lote arrasta **depois** que o mapa do Google termina de abrir. Até lá, o mapa vale vazio.
+  - Nesse intervalo, a regra antiga valia: com a escolha "Mover ligado" gravada no aparelho (de antes da D-PROD-445), aparecia a faixa "Mover lotes: toque no lote que quer mover" e o botão "Mover". Com internet lenta, o intervalo é longo; desde a D-PROD-445 não há mais como desligar essa escolha a não ser pelo "Sair" da própria faixa.
+- **Decisão:** a regra do mover sai do Mapa Geral e vira uma função pura, `comoMoverLotes`, a mesma no app e no site (R14):
+  - Sem a permissão `mover_lotes`: nada.
+  - O outro mapa (só quando o Google não abriu nesta sessão, D-PROD-445): o botão "Mover" liga o arrastar, como sempre.
+  - **O mapa do Google ainda abrindo: nada, nem o botão nem a faixa**, porque ainda não se sabe se o lote arrasta.
+  - O mapa do Google que arrasta (site e APK 9 em diante): o lote arrasta sempre, sem botão e sem faixa (D-PROD-430 e D-PROD-445).
+  - O mapa do Google que não arrasta (APK antigo): o botão "Mover" e, ligado, os dois toques com a faixa (D-PROD-414).
+- **O APK de teste atrasado (conferido):** o APK de teste lê a atualização do canal de teste (D-PROD-381), que estava no merge da PR #529 (2026-12-05); as PRs #544 a #549 não tinham chegado a ele. O APK oficial estava em dia. O canal de teste é publicado de novo a partir desta branch e, daqui em diante, depois de cada merge.
+- **Não muda:** a escolha gravada "Mover ligado" continua guardada (só vale no outro mapa e no APK antigo); os dois toques, o arrastar e a janela "Mover Lotes" são os mesmos.
+- **Onde:** `src/domain/mapa/moverLotePorToque.js` (`comoMoverLotes`), `src/pages/MapaGeral.jsx` (o botão, a faixa e o arrastar usam a função).
+- **Testes:** `tests/smoke/moverLotesAoAbrirD455.test.js` (MV1 a MV6); as conferências do texto do Mapa Geral em `moverLotePorToqueD414.test.js` e `moverLotesArrastandoD430.test.jsx` passam a olhar a função.
+
+## D-PROD-456 — Atividades, fatia B: cadastro de Modelo de processo
+
+**Data:** 2026-12-07 · **Origem:** pedido do proprietário ("FATIA B — Cadastro de Modelo de processo"), PR #548.
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-456 na hora do merge: a D-PROD-454 foi da PR #549 (UA pela regra da fazenda) e a D-PROD-455 da PR #550 (o "Mover" ao abrir o mapa), que entraram antes. Esta é a D-PROD-456 e o marcador passa a D-PROD-457. O número não está no `migration.sql`: renumerar não muda o checksum.
+
+- **Decisão:** o Modelo de processo é a "receita" de um serviço em várias etapas, cadastrada uma vez.
+  - Modelo: nome obrigatório e único por cliente; "Vale para" PASTAGEM, LAVOURA ou AMBOS (padrão PASTAGEM); descrição; ativo.
+  - Etapa: ordem 1..n sem buraco, que o servidor renumera; o tipo de atividade (com o nome guardado na etapa); dias depois da anterior, de 0 a 365, e a etapa 1 sempre 0; observação.
+- **Regras:**
+  - Pelo menos 1 etapa.
+  - O tipo de atividade tem de ser do mesmo cliente, estar ativo e servir para o modelo. Modelo PASTAGEM aceita tipo PASTAGEM ou AMBOS; LAVOURA aceita LAVOURA ou AMBOS; AMBOS só aceita AMBOS. A recusa diz a etapa ("etapa N: …; nada foi gravado").
+  - O mesmo tipo pode aparecer em várias etapas.
+  - Gravar e editar numa transação só; editar troca a lista inteira de etapas.
+  - O dia previsto de cada etapa é a soma dos dias até ela. É calculado por uma função pura, igual no servidor e na tela, e **não é gravado**. A duração prevista é o dia da última etapa.
+  - Excluir o modelo leva as etapas junto.
+  - Inativar um tipo de atividade continua permitido. Editar um modelo com esse tipo pede trocar a etapa; só ligar ou desligar "Ativo" passa.
+  - Excluir um tipo de atividade usado em etapa é recusado com `TIPO_ATIVIDADE_DELETE_BLOCKED`, e a mensagem manda inativar.
+  - Renomear um tipo de atividade leva o nome novo às etapas.
+- **Fora desta fatia:** produto, dose, máquina e aplicar o modelo numa área.
+- **Tela:** "Modelos de Processo" nos cadastros, ao lado de Tipos de Atividade, no motor Base1, com componentes que já existiam. A lista mostra Nome, Vale para, Etapas, Duração prevista e Ativo. O formulário tem a lista de etapas: incluir, remover, subir e descer; o tipo vem filtrado por ativo e compatível; os dias com − e +, travados em 0 na etapa 1; observação; e "Dia X" em cada etapa. A permissão segue o padrão dos cadastros (`sup-modelos-de-processo`).
+- **Paridade (R14):** a mesma tela e as mesmas regras no app, no site no computador e no site no celular. Nada pergunta pela plataforma, e `config/paridade-app-site.json` não muda.
+- **Banco:** a migration `20261211100000_modelo_processo_cadastro` é só EXPAND: 2 tabelas novas, `cliente_id`, índices que começam por `cliente_id`, 4 CHECKs e RLS. A FK da etapa para o modelo é `CASCADE`; para o tipo de atividade, `RESTRICT`.
+  - Nasceu `20261210100000_…` e foi renomeada porque outra frente aplicou `20261210100000_ua_forragem` em produção com o mesmo timestamp. O conteúdo e o checksum não mudaram.
+  - Aplicada em produção antes do merge, em 2026-12-07, com o GO escrito do proprietário, pelo caminho B (uma transação com guarda, o `migration.sql` e o registro em `_prisma_migrations`). Leituras: de 96 para 97 migrations concluídas, 0 abertas, checksum igual ao pinado.
+- **Relatório:** [`MAIKE-ATIVIDADES-B-REPORT.md`](./MAIKE-ATIVIDADES-B-REPORT.md).
+
+## D-PROD-457 — O "pular build" da Vercel faz o build quando o último deploy não está no clone, em vez de falhar
+
+**Data:** 2026-12-07 · **Origem:** o deploy do admin no merge da PR #548 (`aa84908fb`) falhou com `fatal: bad object` no `ignoreCommand`; o proprietário pediu a correção · **Migration:** nenhuma · **Relatório:** [`MAIKE-VERCEL-IGNORE-SHA-REPORT.md`](./MAIKE-VERCEL-IGNORE-SHA-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-457 (o marcador da `main`, sem reserva). O marcador passa a D-PROD-458. Conferir de novo antes do merge (regra A5).
+
+- **Defeito:** a Vercel lê o `ignoreCommand` assim: 0 pula o build, 1 faz o build, qualquer outro código é falha. Quando o commit do último deploy bom (`VERCEL_GIT_PREVIOUS_SHA`) não está no clone raso, o `git diff` sai com 128 e o deploy falha. A D-PROD-275 já pedia "se ele não estiver no clone, o build roda".
+- **Decisão:** os `ignoreCommand` de `vercel.json` (site) e `apps/admin/vercel.json` (admin) conferem antes se o commit existe (`git cat-file -e`) e só saem com 0 ou 1: fora da `main`, 0; na `main`, 0 só quando o commit existe e nada mudou nos caminhos do projeto; em qualquer outro caso, 1 (falha aberta para publicar).
+- **Não muda:** os caminhos que cada projeto olha, o fato de só a `main` fazer build, código, banco, rotas, headers e funções.
+- **Limite:** a Vercel recusa `ignoreCommand` com mais de 256 caracteres; o comando é escrito compacto (232 no site, 217 no admin).
+- **Testes:** `tests/smoke/vercelIgnoreCommand.test.js` (VI0 a VI8) confere o limite e roda os dois comandos num repositório git temporário; com os comandos antigos, os dois VI3 (SHA fora do clone) falham.
+
+## D-PROD-458 — Quanto o capim cresce com o gado dentro, e a capacidade calculada pela forragem
+
+**Data:** 2026-12-07 · **Origem:** o proprietário: "como vou saber quanto o capim cresce mesmo com o gado estando lá?" e "as informações nos detalhes, de capacidade, UA etc., precisamos ajustar tudo" · **Migration:** nenhuma · **Servidor:** +1 rota de leitura (`GET /medicoes-forragem/ocupacao`) · **APK:** não precisa (chega pela atualização do app) · **Relatório:** [`MAIKE-FORRAGEM-CRESCIMENTO-D458-REPORT.md`](./MAIKE-FORRAGEM-CRESCIMENTO-D458-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-458: a D-PROD-457 é da PR #551 (o "pular build" da Vercel), que entrou antes. Esta é a **D-PROD-458** e o marcador passa a D-PROD-459. Conferir de novo antes do merge (regra A5).
+
+- **O que estava errado (conferido no código da D-PROD-454):**
+  - O crescimento do capim era só o número do mês da cultura (digitado ou a sugestão). Com o gado dentro, uma medição sozinha não diz o crescimento: a altura cai pelo que o gado come e sobe pelo que o capim cresce.
+  - A massa de hoje projetava o gado de HOJE como se estivesse no pasto desde a data de entrada do lote. Gado que entrou depois, saiu ou mudou de peso no meio ficava errado.
+  - A "Capacidade (UA/ha)", a "% da capacidade", o aviso de capacidade, as cores do modo "Ocupação" do mapa e os Insights usavam a capacidade DIGITADA no cadastro do pasto (`capacidade_maxima`). Ela não tem ligação com o capim, e os números brigavam com os dias de pastejo.
+  - Havia dois "Dias de pastejo" com sentidos diferentes: no cartão da área, os dias desde a entrada; na seção Pastejo, os dias que restam.
+- **Decisão 1, o gado de cada dia:** a rota nova `GET /medicoes-forragem/ocupacao?empresa_id=&desde=` lê o registro do rebanho (só partidas e pesos ATIVOS). Para cada grupo do pasto ela devolve as cabeças no início da janela, as mudanças por dia, o peso no início e as pesagens por dia. Sem `desde`, a janela é de 730 dias.
+  - Classe (d): leitura autenticada; o tenant vem do auth_context e a fazenda é conferida nele.
+  - A consulta mora no módulo do ledger (`gate:rebanho-ssot`).
+  - Entra no cache do mapa como `ocupacaoPastos` e é relida depois de cada escrita no rebanho.
+  - A conta do dia segue a regra do cocho: quem entra no dia d come ali no dia d; quem sai no dia d não come mais ali.
+- **Decisão 2, o crescimento aprendido:** para duas medições pela régua seguidas do mesmo pasto:
+
+  crescimento = (massa da 2ª − massa da 1ª + o que o gado comeu entre as duas) ÷ dias
+
+  - O que o gado comeu = Σ UA de cada dia × 10 kg MS ÷ ha, pela regra de UA da fazenda.
+  - O par só vale quando:
+    - as medições estão de 3 a 60 dias uma da outra;
+    - as duas são da mesma cultura;
+    - o par está dentro de 1 ano;
+    - todo o gado do período tem UA conhecida.
+  - Crescimento negativo (seca, pisoteio, erro) vale 0; acima de 500 kg/ha/dia, o par não vale.
+  - O crescimento do mês da cultura mistura o de partida com o medido, pelos dias de medições: (Σ dias × medido + 15 × partida) ÷ (Σ dias + 15). Com 15 dias medidos no mês, a fazenda já pesa metade.
+  - O medido num pasto vale para todos os pastos da mesma cultura.
+- **Decisão 3, a massa de hoje com o gado de cada dia:** a projeção desde a última medição usa o gado de cada dia, quando a leitura bate com as cabeças de hoje. Se não bate (cópia velha) ou não há leitura (sem rede e sem cópia), vale a conta antiga e o crescimento não é aprendido.
+- **Decisão 4, a capacidade calculada vale em tudo (escolha do proprietário: "Calculada vale"):** capacidade do mês = crescimento do mês × ha ÷ 10 kg MS por UA por dia. É a lotação em que o gado come o que o capim cresce.
+  - Ela vale para:
+    - no Detalhes do pasto, a "Capacidade (UA/ha)", a "% da capacidade" e o aviso "acima da capacidade do capim";
+    - as cores do modo "Ocupação" do mapa;
+    - a Capacidade Total e a Lotação dos Insights;
+    - a linha nova "Capacidade em <mês>" no plano de pastejo.
+  - A digitada no cadastro fica só como referência: na dica da célula e na linha do plano. Área de infraestrutura não tem capacidade.
+  - O modo "UA/ha" do mapa continua com as faixas fixas de UA/ha (é a lotação absoluta, não a capacidade).
+- **Decisão 5, os nomes:** "Dias no pasto" (há quantos dias o gado está lá, média por cabeça), no cartão da área e na coluna do lote; "Dias de pastejo (restam)" no plano e na seção Pastejo.
+- **Achado no caminho (corrigido):** o painel de Forragem e o Detalhes do pasto liam as mesmas chaves do cache do Mapa Geral com outra função de leitura. O React Query guarda uma função só por chave, e a do painel podia tomar o lugar da do mapa: a leitura forçada depois de um cadastro (área nova) se perdia. Agora as duas usam a mesma função, `lerChaveDoMapa`.
+- **Paridade (R14):** as mesmas contas e telas no app, no site no computador e no site no celular. Nada pergunta pela plataforma, e `config/paridade-app-site.json` não muda.
+- **Onde:**
+  - servidor: `backend/src/modules/rebanhoLedger/rebanhoLedgerOcupacaoPasto.js` (`ocupacaoDiariaDosPastos`) e `backend/src/modules/medicoesForragem/` (serviço e rota);
+  - contas: `src/domain/pastagem/gadoNoPasto.js`, `crescimentoDaFazenda.js`, `capacidadeDoPasto.js` e `planejamentoPastejo.js`;
+  - leitura: `src/hooks/useForragemDaFazenda.js` e `src/components/mapa/lerChaveDoMapa.js`;
+  - telas: `PlanoPastejoLinhas.jsx`, o catálogo e a aba Detalhes do pasto, `mapaGeralDerivados.js`, `MapaGeral.jsx` e `MapaInsights.jsx`.
+- **Testes:**
+  - `tests/smoke/crescimentoCapacidadeD458.test.jsx` (GADO, CRESC, CAP, PLANO e TELAS, com as contas conferidas à mão);
+  - `backend/tests/medicaoForragemNativo.test.mjs` MF-13 (a rota, rodada num PostgreSQL local);
+  - os testes do Detalhes do Lote, do cache e do Mapa Geral foram ajustados aos nomes e à capacidade novos.
+
+## D-PROD-459 — Atividades, fatia C: Processo na área (o modelo aplicado no pasto, com as datas previstas)
+
+**Data:** 2026-12-07 · **Origem:** pedido do proprietário ("FATIA C — Processo na área"), PR #553.
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-459: a D-PROD-458 é da PR #552 (forragem), que entrou antes. O marcador passa a D-PROD-460. Conferir de novo antes do merge. O número não está no `migration.sql`: renumerar não muda o checksum.
+
+- **Decisão:** o Processo na área é um Modelo de processo aplicado num pasto, com a data de início. É o planejamento: não lança atividade, não marca etapa feita, não mexe em estoque, custo nem carência.
+  - Processo: fazenda (vem da área, nunca do corpo), área e modelo com o nome em retrato, data de início (data pura, passada ou futura), área trabalhada (padrão: o tamanho do pasto; > 0 e no máximo o tamanho), situação ABERTO ou CANCELADO (conferida no código, sem CHECK de domínio: a fatia D acrescenta CONCLUIDO), motivo do cancelamento e observação.
+  - Etapa: cópia da etapa do modelo no momento de aplicar (ordem, tipo de atividade com o nome, dias depois da anterior, observação). Sem situação nem data real nesta fatia.
+- **Regras:**
+  - 1 modelo em N áreas com 1 data de início: 1 processo por área, na mesma transação; uma área recusada e nada é gravado.
+  - Modelo ativo, do mesmo cliente, com pelo menos 1 etapa; etapa com tipo inativo é recusada dizendo a etapa.
+  - Área ativa, do mesmo cliente, todas da mesma fazenda e compatíveis: Pastagem aceita PASTAGEM ou AMBOS; Agricultura aceita LAVOURA ou AMBOS; Reserva, APP e Infraestrutura não recebem processo. A recusa diz a área.
+  - Só 1 processo ABERTO por área: no código (a recusa diz qual está aberto) e no banco (índice único parcial).
+  - Data prevista = início + dia previsto, em dias corridos, sem fuso; fim previsto = a da última etapa; próxima etapa = a primeira não feita (nesta fatia, a etapa 1). Função pura igual no servidor e no app, com teste de paridade. Nada disso é gravado.
+  - Editar processo aberto: só início, área trabalhada e observação. Cancelar pede o motivo; cancelado não volta nem é editado, e a área fica livre.
+  - Excluir processo é permitido (as etapas saem junto). Modelo já aplicado → `MODELO_PROCESSO_DELETE_BLOCKED`; área com processo não é desativada (a exclusão de área é a desativação) → `AREA_PASTAGEM_DELETE_BLOCKED`.
+  - Inativar modelo ou tipo não mexe nos processos. Só com internet, sem fila offline.
+- **Tela:** "Processos" no menu Manejo, no motor Base1, com componentes que já existiam; permissão `pec-processos` no padrão dos Modelos de Processo. Nada no Mapa Geral nem no detalhe do pasto.
+- **Paridade (R14):** a mesma tela e as mesmas regras no app, no site no computador e no site no celular; `config/paridade-app-site.json` não muda.
+- **Banco:** a migration `20261212100000_processo_area` é só EXPAND: 2 tabelas novas, `cliente_id`, índices que começam por `cliente_id`, 3 CHECKs, o índice único parcial `ProcessoArea_area_aberto_key` e RLS. FKs: etapa → processo `CASCADE`; processo → área, modelo e fazenda e etapa → tipo de atividade `RESTRICT`. Com a data de hoje ficaria antes de migrations já aplicadas, por isso `20261212100000`. Aplicada em produção em 2026-12-07, antes do merge, com o GO escrito do proprietário: 98 concluídas, 0 abertas, 108 tabelas.
+- **Fora desta fatia:** fatias D, E e F.
+- **Relatório:** [`MAIKE-ATIVIDADES-C-REPORT.md`](./MAIKE-ATIVIDADES-C-REPORT.md).
+
+## D-PROD-460 — Atividades, fatia D: Lançar a etapa (o apontamento do dia)
+
+**Data:** 2026-12-08 · **Origem:** pedido do proprietário ("FATIA D — Lançar a etapa"), PR #555.
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-460. Com esta PR aberta, a `main` deixou a D-PROD-460 reservada para ela, deu a D-PROD-463 à tabela que não pisca (PR #558) e passou a indicar `Próxima decisão: D-PROD-464`, que fica. Conferir de novo antes do merge. O número não está no `migration.sql`: renumerar não muda o checksum.
+
+- **Decisão:** o processo deixa de ser só planejamento: cada etapa recebe os apontamentos do que foi FEITO, dia a dia; o servidor mantém a situação da etapa e a do processo e reprograma as etapas seguintes. Sem produto, dose, máquina, mão de obra, estoque, custo nem carência (fatias E e F).
+  - Apontamento (`ApontamentoAtividade`, filho da etapa): data pura, quantidade > 0, a unidade copiada do tipo de atividade na hora de lançar, "terminou a etapa?", observação. Fazenda vem do processo; usuário e nome vêm da sessão; nunca do corpo.
+  - Etapa: situação PENDENTE | EM_ANDAMENTO | FEITA | PULADA (no código), data de conclusão (só FEITA) e motivo do pulo (obrigatório para PULADA). O app nunca manda a situação.
+- **Regras do apontamento:**
+  - Só em processo ABERTO e etapa PENDENTE ou EM_ANDAMENTO, em qualquer ordem. Data não futura (hoje no fuso da fazenda; sem fuso, recusa) e não antes do início ("corrija a data de início do processo").
+  - Etapa em ha: a soma não passa da área trabalhada; a recusa diz quanto falta. Outras unidades sem teto.
+  - Primeiro sem "terminou" → EM_ANDAMENTO; com "terminou" → FEITA e a data de conclusão é a dele. Só 1 concluinte por etapa, e o de maior data. FEITA não recebe apontamento novo.
+  - Editar e excluir apontamento com processo ABERTO (excluir também com CONCLUIDO); a situação é recalculada (sem apontamento → PENDENTE).
+  - Reabrir FEITA tira o "terminou" do concluinte → EM_ANDAMENTO. Pular só PENDENTE sem apontamento, com motivo; desfazer → PENDENTE.
+- **Regras do processo:**
+  - CONCLUIDO automático, na mesma transação, quando toda etapa é FEITA ou PULADA e pelo menos 1 é FEITA; a área fica livre. Todas puladas: continua ABERTO (o caminho é cancelar).
+  - Reabrir etapa, desfazer pulo ou excluir apontamento de processo CONCLUIDO o volta para ABERTO; se a área já tem outro aberto, recusa dizendo qual.
+  - CANCELADO não recebe lançamento, edição, pulo nem reabertura; cancelar com apontamento é permitido (o histórico fica). CONCLUIDO não é editado nem cancelado.
+  - Excluir processo com apontamento → `PROCESSO_AREA_DELETE_BLOCKED` (cancele). Editar: o início não fica depois do primeiro apontamento; a área trabalhada não fica abaixo do maior total em ha já lançado numa etapa.
+  - Cada comando trava o processo (`FOR UPDATE`): um por vez.
+- **Datas (função pura, servidor e app com teste de paridade):** referência começa no início; prevista = referência + dias; FEITA → referência = conclusão; PULADA → não muda; PENDENTE/EM_ANDAMENTO → a maior entre a prevista e hoje (a atrasada empurra as seguintes). Atraso = hoje − prevista quando já passou. Próxima = primeira PENDENTE/EM_ANDAMENTO. Fim previsto = prevista da última não pulada; CONCLUIDO mostra a data real. Nada disso é gravado.
+- **Tela:** dentro de Processos, no motor Base1, com componentes que já existiam: lista com "Próxima etapa" real, coluna "Atraso", filtro "Concluído" e "Só atrasados"; consulta com as etapas, as ações (Lançar, Pular, Reabrir, Desfazer pulo, só quando a regra permite) e os apontamentos; formulário Lançar curto (data hoje, quanto falta em ha, "terminou" já marcado quando fecha). Botões de 44 no celular. Só com internet. Nada no Mapa Geral nem no detalhe do pasto.
+- **Paridade (R14):** a mesma tela e as mesmas regras no app, no site no computador e no site no celular; `config/paridade-app-site.json` não muda.
+- **Banco:** a migration `20261213100000_apontamento_atividade` é só EXPAND: 3 colunas novas em `ProcessoAreaEtapa`, uma por comando, anuláveis e sem padrão (a regra EXPAND do deploy recusa NOT NULL com padrão em tabela que já existe); situação vazia = PENDENTE no servidor, e as etapas novas já nascem com PENDENTE. Tabela nova `ApontamentoAtividade` com `cliente_id`, índices que começam por `cliente_id` (`cliente_id, processo_area_etapa_id, data`), CHECK `quantidade > 0` e RLS; FK para a etapa `RESTRICT`. **Aplicada em produção em 2026-12-08**, antes do merge, com o GO escrito do proprietário ("Pode aplicar"; caminho B; pós-checagem 99/0, checksum `6f510c33…29b7` com 1 passo, 109 tabelas, RLS ligado com 1 política, 3 colunas anuláveis, FKs RESTRICT, 0 linhas).
+- **Fora desta fatia:** fatias E (produto, dose e estoque, máquina, mão de obra), F (custo e carência) e G (Mapa Geral e sem internet).
+- **Relatório:** [`MAIKE-ATIVIDADES-D-REPORT.md`](./MAIKE-ATIVIDADES-D-REPORT.md).
+
+## D-PROD-461 — App do iPhone no TestFlight: só os controles do sistema são do aparelho
+
+**Data:** 2026-12-08 · **Origem:** pedido do proprietário (app do iPhone e iPad no TestFlight, versão 1.0) e escolha dele sobre a R14: "Só controles do sistema".
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-461: a D-PROD-460 está reservada pela PR #555. O marcador passa a D-PROD-462. Conferir de novo antes do merge.
+
+- **Decisão:** o app do iPhone e do iPad sai da mesma base do site e do Android (Capacitor, `com.makgestao.app`), compilado no Codemagic (workflow `ios-testflight`, só à mão, só `mac_mini_m2`) e enviado ao TestFlight para teste interno. A versão é 1.0; o número do build segue o `versionCode` de `app-version.json` (build 12 em 2026-12-07).
+- **Paridade (R14):** no iPhone só os **controles do sistema** são do aparelho, cada arquivo com o motivo em `config/paridade-app-site.json`:
+  - área do relógio: `viewport-fit=cover` só no iOS (`areaSeguraIos.js`), sem classe de plataforma no `<html>`;
+  - seletor de data do sistema nos campos do `MgDatePicker` (`dataNativaIos.js`);
+  - lista de opções do sistema nas escolhas curtas: `MgSelect`, `B1Select`, filtros rápidos de escolha única e "Ordenar" (`escolhaNativaIos.js`, `useEscolhaNativaIos.js`); a mesma escolha, só desenhada pelo aparelho;
+  - caixas de aviso do sistema no app, com "MAK Gestão" no título em vez de "localhost" (`dialogoNativo.js`);
+  - vibração leve ao salvar, excluir e marcar (`hapticaIos.js`), ligada num ponto só (`comportamentoNativoIos.js`);
+  - o mapa nativo do Google religado ao voltar ao Mapa Geral (`religarMapaIos.js` e o remendo `scripts/app/remendar-google-maps.mjs`);
+  - a IA desligada no app do iPhone por decisão do dono (`assistenteLigado.js`).
+- **Igual em todo lugar:** botões, campos, chips, chaves, listas e folhas seguem o mesmo desenho no app, no site no computador e no site no celular. Saem o estilo próprio do iPhone (`src/styles/ios-nativo.css`, classe `plataforma-ios`) e a seção recolhível ainda sem uso. As regras da folha (o detente ao soltar o dedo; campo focado abre a folha grande e o gesto não a arrasta) valem em toda tela de celular, decididas pela largura (`folhaDetentes.js`). O mapa recriado quando o WebGL se perde vale em qualquer aparelho (`contextoWebGLPerdido` em `falhaWebGL.js`).
+- **Gate:** `gate:paridade-app-site` passa a reconhecer `ehIos()` e `ehAppNativo()` como pergunta pela plataforma, para que um atalho não esconda a pergunta.
+- **Gesto de voltar do iPhone** (`SceneDelegate.swift`, `allowsBackForwardNavigationGestures`): é o voltar do sistema, como o do Android (D-PROD-427). Risco conhecido, a conferir no TestFlight: ele volta a página pelo histórico e não passa pelo `useVoltar`, então com uma folha aberta volta a página em vez de fechá-la.
+- **Fora desta decisão:** páginas legais, exclusão de conta, conta de demonstração e envio à loja; o design system (PR #554) entra depois, com uma solução só para a área do relógio.
+- **Relatório:** [`MAIKE-IOS-TESTFLIGHT-D461-REPORT.md`](./MAIKE-IOS-TESTFLIGHT-D461-REPORT.md).
+
+## D-PROD-462 — Design System G3 com tema claro e escuro
+
+**Data:** 2026-12-07 · **Origem:** pedido do Maike (G3 aprovado; folha do Design System e painel do mapa V2).
+
+> **Numeração:** a branch nasceu com a D-PROD-454 e foi renumerada para a D-PROD-458; a `main` deu a D-PROD-458 à forragem (PR #552) e a D-PROD-459 ao Processo na área (PR #553), e as PRs abertas #555 e #556 reservam a D-PROD-460 e a D-PROD-461. `node scripts/dev/proxima-decisao.mjs` indicou **D-PROD-462** (regra A5): título, marcador, relatório, testes `*D462*` e comentários do código. Conferido de novo (regra A5) em 2026-12-08: a D-PROD-462 continua livre na `main` (lá entraram a D-PROD-460, a D-PROD-461, a D-PROD-463, a D-PROD-464 e a D-PROD-466), e a PR #557, que também a tinha, passou para a D-PROD-465. O marcador fica o da `main`.
+
+- **O que estava diferente:** cada parte da tela tinha o seu desenho de botão, campo, chip, menu e verde (cerca de 28 verdes), muitos com gradiente, brilho e sombra para dentro. As cores estavam escritas nos CSS, sem tema escuro.
+- **Decisão:** um Design System só, o **G3**, com tokens e dois temas.
+  - **Tokens** `--ds-*` em `src/styles/ds-tokens.css`: o claro em `:root`, o escuro em `[data-tema="escuro"]`. Cor literal só nesse arquivo. Os tokens antigos (`--b1-*`, `--mg-*`, `--mk-*`, `--mkq-*` e os da biblioteca de componentes de UI) apontam para os `--ds-*` em `src/styles/ds-legado.css`; no claro, o valor não muda.
+  - **Um verde só** (`--ds-acento`), para ação principal, foco, ligado/marcado e menu ativo. Texto sobre o verde em `--ds-acento-sobre`, **escuro** (`#0B2412`, contraste 9,29:1; o branco dava 1,77:1), escolha do proprietário. Aba, selo e avatar escolhidos ficam neutros (`--ds-superficie-3`).
+  - **Botões, chips de filtro e segmentados** ficam no **desenho de antes do DS** (pedido do proprietário, 2026-12-08), com as cores nos tokens (o escuro vale para eles). Só o texto sobre o verde muda (escuro).
+  - **Campos, seleção e busca** no mesmo desenho (borda fina, raio 14, foco verde com anel); busca em cápsula com a lupa à esquerda; seletor de empresa do cabeçalho em seletor compacto.
+  - **Menus, popovers, folhas, janelas e painéis sólidos**; menu superior com ativo em texto 600 e sublinhado verde de 2px; abas com a ativa em cápsula neutra.
+  - **Vidro só nas barras flutuantes** (cabeçalho e menu superior do computador, cabeçalho do celular e barra de navegação de baixo do celular), com volta ao sólido sem `backdrop-filter`, com `prefers-reduced-transparency` e em aparelho fraco (`html.ds-sem-vidro`: até 4 GB, até 4 núcleos, ou Android até o 9 sem informação de memória). **Ampliada pela D-PROD-473 (2026-12-08):** vidro também nas opções, na folha de baixo e nas janelas, e aparelho fraco passa a ser até 2 (com até 4 o iPhone ficava sem vidro).
+  - **Painéis do Mapa Geral** (Pesagem, Morte, Mover…, editor no mapa) sólidos e sem escurecer o mapa: à direita com 400px no computador, folha de baixo com alça até 78% da altura no celular. Os botões do mapa saem da frente enquanto o painel está aberto (`src/lib/painelDoMapa.js`). As camadas do mapa não mudam.
+  - **Tema**: preferência `sistema` (padrão), `claro` ou `escuro`, guardada no aparelho (`localStorage`, chave `mk-tema`); o `<html>` recebe `data-tema`; o `index.html` aplica antes do primeiro desenho; segue a troca do aparelho e das outras abas. Seletor Sistema / Claro / Escuro no menu do usuário (`src/Layout.jsx`), igual no celular e no computador. O `dark:` do Tailwind passa a seguir o `data-tema`.
+  - **Fonte**: Inter (400–800) no mesmo link de fontes da DM Sans; o texto usa `--ds-fonte` (Inter, DM Sans e a fonte do aparelho de reserva — sem internet continua legível). Esta é a nova decisão que a D-PROD-175 pedia para trocar a família; a escala de tamanhos da D-PROD-175 não muda. O teste `tipografiaPreviaD175` passa a conferir a Inter carregada e aplicada.
+  - **Varredura**: cerca de 2.200 cores fixas dos CSS antigos viram o token do mesmo papel; classes de cor do Tailwind mais usadas ganham o par escuro em `src/styles/ds-tema-escuro.css` (só com `data-tema="escuro"`).
+- **Exceção de comportamento aprovada:** no celular, o registro em edição ganha o par flutuante Cancelar/Salvar embaixo, que chama os mesmos handlers do ✕ e do ✓ do cabeçalho (que continuam). O par flutua sem faixa nem pílula atrás; o conteúdo reserva o espaço embaixo.
+  **Superada pela D-PROD-467 (2026-12-08):** o par de baixo saiu; no celular, salvar e descartar ficam só no ✓ e no ✕ do cabeçalho.
+- **O que não mudou:** tamanhos (computador: botão de barra 32px, campo 40px; celular: 44px e 48px), layout, ordem dos campos, textos, regras, dados, banco, migrações e backend.
+- **Onde vale:** `src/styles/ds-*.css`, importados em `src/index.css` (`ds-tokens.css` primeiro, `ds-legado.css` por último). Para vencer as regras antigas sem mexer nelas, as regras do DS levam cinco ids num `:not()` e `!important` onde o antigo tem; a limpeza fica para quando for segura. Guia para telas novas: [`DESIGN-SYSTEM.md`](./DESIGN-SYSTEM.md).
+- **Paridade (R14):** igual no app, no site no computador e no site no celular. A única coisa que depende do aparelho é o vidro em aparelho fraco, que vale igual no app e no site. `config/paridade-app-site.json` não muda.
+- **Testes:** `tests/smoke/temaDesignSystemD462.test.js`, `designSystemBotoesCamposD462.test.js`, `designSystemSelecaoNavegacaoD462.test.js`, `designSystemVidroD462.test.js`, `designSystemMapaD462.test.js`, `temaEscuroVarreduraD462.test.js` e a guarda `guardaDesignSystemD462.test.js`:
+  - (a) cor literal (`#hex`, `rgb()`, `hsl()`) só em `ds-tokens.css`;
+  - (b) nenhuma sombra com `inset` nos `ds-*.css`;
+  - (c) nenhum gradiente em botão;
+  - (d) tema: padrão `sistema`, escolha no `localStorage`, `data-tema` sempre `claro` ou `escuro`, troca do aparelho e de outra aba.
+  Dez testes antigos de CSS passam a esperar o token com o mesmo papel (o claro resolve o mesmo valor).
+- **Ajustes do proprietário (2026-12-08), depois da revisão:**
+  - **Sem a pílula atrás de Cancelar/Salvar.** No computador e no tablet, a cápsula de vidro `.ds-barra-acoes` saiu (o grupo volta ao de antes, com a personalização antiga dos botões e do "recolher guias"). No celular, o par do registro em edição flutua sem faixa atrás.
+  - **Botões e filtros no estilo antigo.** Saiu `src/styles/ds-botoes.css` (e o marcador `ds-btn--*` do `<Button>`); `ds-selecao.css` não redesenha mais chips de filtro nem segmentados (Registro/Tabela/Cards, barra do mapa, escolhas dos lançamentos); `ds-legado.css` não troca mais os `--b1-btn-*`, então o Salvar volta com o gradiente e o brilho de antes. O separador depois da ordenação usa `--ds-borda`.
+  - **Texto escuro no verde** (`--ds-acento-sobre: #0B2412` no claro, como já era no escuro). As duas regras antigas que ainda escreviam branco no verde (o botão + do celular e o botão verde dos detalhes do pasto) passam ao token. Com o + aberto, o botão fica quase preto com ✕ branco no claro e inverte no escuro (claro com ✕ escuro), para não sumir no fundo.
+  - **Avatar do card neutro** (cinza), como proposto. Se o proprietário quiser a cor de antes, é uma regra só em `ds-selecao.css`.
+  - A tabela piscando ao rolar e a tabela do celular que não ia até embaixo eram defeitos da `main`, não do DS: saem em PRs próprias (D-PROD-463 e seguinte).
+- **Ao juntar a `main` (D-PROD-461 e D-PROD-466):** o `viewport-fit=cover` que esta branch tinha posto no `index.html` (área segura do topo) saiu. A `main` já liga isso só no app do iPhone (`src/lib/nativo/areaSeguraIos.js`, D-PROD-461), e o site e o Android ficam sem ele, como a D-PROD-466 mediu. O teste S1 de `safeAreaTopoD462.test.js` passou a conferir isso. A barra de baixo do DS usa a folga nova `--mk-tabbar-fundo` (D-PROD-466).
+- **Relatório:** [`DESIGN-SYSTEM-G3-TEMAS-D462-REPORT.md`](./DESIGN-SYSTEM-G3-TEMAS-D462-REPORT.md).
+
+## D-PROD-463 — A tabela não pisca ao rolar: as linhas vazias da grade guardam a altura certa
+
+**Data:** 2026-12-08 · **Origem:** o proprietário ("tem muitos bugs, muitos erros… tem que arrumar em tudo: iPhone, web"); a tabela piscando com faixas em branco ao rolar, no site e no app · **Migration:** nenhuma · **Servidor:** não muda · **APK:** não precisa · **Relatório:** [`MAIKE-TABELA-SEM-PISCAR-D463-REPORT.md`](./MAIKE-TABELA-SEM-PISCAR-D463-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-463: a `main` indica D-PROD-460, e as PRs abertas reservam a D-PROD-460 (#555), a D-PROD-461 (#556) e a D-PROD-462 (#554). O marcador passa a D-PROD-464. Conferir de novo antes do merge (regra A5).
+
+- **Defeito (medido, na `main` `34dc5a8`):** com 80 linhas ou mais, a grade Base1 só desenha as linhas visíveis e põe uma linha vazia acima e outra abaixo, com a altura das linhas que não estão desenhadas. A regra das células da tabela (`height: 35px !important`, em `base1-design-ajustes.css`) valia também para essas linhas vazias e as esmagava em 35px.
+  - A área de rolagem ficava mais curta do que devia (1.333px em vez de 3.538px nos 101 produtos) e mudava de tamanho a cada passo da rolagem (de 1.333 a 1.928px).
+  - Ao rolar, a barra pulava e apareciam faixas em branco: 15 de 130 quadros gravados com uma faixa vazia de mais de 80px, até 168px.
+- **Decisão:**
+  - As linhas vazias recebem a altura calculada pela grade numa variável (`--mg-virt-altura`), e uma regra só delas, mais forte que a de 35px, aplica essa altura, sem fundo, borda nem espaço interno.
+  - A estimativa da altura da linha passa a ser uma só, 35px. Antes era 32px no computador e 41px no celular e no tablet, mas a linha tem 35px em qualquer largura.
+  - Cada linha desenhada é medida (`measureElement` com `data-index`): se uma linha tiver outra altura, a conta segue a altura de verdade.
+- **Medido depois (o mesmo roteiro, 101 produtos):**
+  - computador, tablet e iPhone: a área de rolagem fica fixa durante toda a rolagem (3.538px no computador e no tablet; 5.393px no iPhone, que tem mais linhas) e o maior vão sem linha é 0px em 30 passos;
+  - 0 de 102 quadros com faixa em branco;
+  - ao pular para o fim, a última linha encosta embaixo; ao voltar ao topo, a primeira linha aparece em cima.
+- **Não muda:** o visual da tabela (35px por linha, as mesmas cores e bordas), as tabelas com menos de 80 linhas (sem virtualização), a grade com linha de detalhe aberta (não virtualiza), banco, servidor e rotas.
+- **Achado (não mexido aqui):** a regra "Tabela no toque: linhas de 40px" (`maike-mobile-shell.css`) nunca vale, porque a regra de 35px com `!important` ganha dela. Hoje a linha tem 35px também no celular. Mudar isso é decisão de visual, fica para o proprietário.
+- **Paridade (R14):** a mesma correção vale no app, no site no computador e no site no celular. Nada pergunta pela plataforma, e `config/paridade-app-site.json` não muda.
+- **Onde:** `src/components/cadastro/base1/Base1Grid.jsx` e `src/styles/base1-design-ajustes.css`.
+- **Testes:** `tests/smoke/gradeVirtualSemBuracoD463.test.jsx` confere que a regra das linhas vazias vence a de 35px, que a linha vazia não tem fundo, borda nem espaço, que a estimativa é uma só e que cada linha é medida. Também desenha a grade com 200 linhas (a linha vazia de baixo leva na variável a altura das linhas não desenhadas) e com 20 linhas (sem virtualização).
+
+
+## D-PROD-464 — No celular, a tabela das listas vai até embaixo e o + flutua por cima, como nos cards
+
+**Data:** 2026-12-08 · **Origem:** o proprietário (no celular, por exemplo na Entrada de animais, "a tabela ir até embaixo e o botão + flutuar por cima, como na visão de cards, sem reservar espaço vazio") · **Migration:** nenhuma · **Servidor:** não muda · **APK:** não precisa · **Relatório:** [`MAIKE-TABELA-CELULAR-ATE-EMBAIXO-D464-REPORT.md`](./MAIKE-TABELA-CELULAR-ATE-EMBAIXO-D464-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-464: a `main` indica D-PROD-460, e as PRs abertas reservam a D-PROD-460 (#555), a D-PROD-461 (#556), a D-PROD-462 (#554 e #557); a D-PROD-463 é da PR #558, que entrou antes. Conferido de novo (regra A5): a D-PROD-460 (#555), a D-PROD-461 (#556) e a D-PROD-463 (#558) já estão na `main`, e a PR #557 passou a reservar a D-PROD-465. O marcador passa a D-PROD-466.
+
+- **Defeito (medido, na `main` `34dc5a8`, iPhone 14):** nas listas do celular, o cartão da tabela (`.mg-shell__body`) tinha 96px de espaço interno embaixo, a folga para o +. Mas quem rola na tabela é a grade (`.mg-grid-wrap`), dentro do cartão: a grade parava 96px antes do fim do cartão (494px contra 590px) e sobrava um vão branco com o + dentro. Nos cards não acontecia, porque lá quem rola é o próprio cartão e a folga fica no fim da rolagem.
+- **Decisão:**
+  - O espaço interno de 96px embaixo fica só no cartão dos cards (`.mg-shell__scroll`), como antes.
+  - Na tabela, a folga vai para o fim da rolagem da grade (um `::after` de 96px dentro de `.mg-grid-wrap`). A grade ocupa o cartão até embaixo, o + flutua por cima das linhas e, no fim da rolagem, a última linha para acima do +.
+  - Só no celular (até 639px de largura), na mesma regra que já existia. Computador e tablet não mudam.
+- **Medido depois (o mesmo roteiro, Produtos e Entrada de animais, iPhone 14):** a grade vai até 590px, o fim do cartão, nas duas telas; nos cards nada muda; rolando até o fim, a última linha termina em 459px, 67px acima de onde o + aparece (526px).
+- **Paridade (R14):** vale igual no app e no site no celular (é a mesma regra de largura); nada pergunta pela plataforma, e `config/paridade-app-site.json` não muda.
+- **Onde:** `src/styles/base1-design-ajustes.css`.
+- **Testes:** `tests/smoke/tabelaCelularAteEmbaixoD464.test.js` confere que nenhuma regra põe espaço embaixo no cartão da tabela da lista do celular, que os cards continuam com a folga de 96px e que a grade ganha a folga de 96px no fim da rolagem, só no celular. Na `main`, os três falham.
+
+## D-PROD-465 — A capacidade de cada pasto pelos dados dele (Embrapa), e a UA de uma regra só: 1 UA = 450 kg
+
+> **Data:** 2026-12-08 · **Missão:** MAIKE-CAPACIDADE-PASTO · **Relatório:** [`MAIKE-CAPACIDADE-PASTO-D465-REPORT.md`](./MAIKE-CAPACIDADE-PASTO-D465-REPORT.md)
+>
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou primeiro D-PROD-462, mas a PR aberta #554 também usa a D-PROD-462. Conferido de novo (regra A5): a D-PROD-460 (#555), a D-PROD-461 (#556), a D-PROD-463 (#558) e a D-PROD-464 (#559) já estão na `main`, que reservou a D-PROD-465 para esta PR e indica `Próxima decisão: D-PROD-466`; a D-PROD-466 entrou com a PR #560, e o marcador fica em D-PROD-467.
+
+- **O que estava errado (visto pelo proprietário e conferido no banco de produção, só leitura):**
+  - Todos os pastos mostravam a mesma capacidade, 7,6 UA/ha, inclusive os nunca medidos.
+  - Na D-PROD-458, a capacidade era o crescimento do mês **da cultura** (a tabela de partida misturada com o medido na fazenda inteira) × ha ÷ 10 kg MS por UA. Pasto sem medição herdava o número da cultura: 107 pastos de Marandu, uma medição só, e 76 ÷ 10 = 7,6.
+  - A conta também não descontava o aproveitamento do capim.
+- **O que estava errado na UA (pedido do proprietário):** a D-PROD-454 pôs três regras de UA (por peso, por categoria e por % do peso vivo). Para o proprietário, a UA é uma só: 1 UA = 450 kg de peso vivo.
+- **Decisão 1, a conta da capacidade (Embrapa: taxa de acúmulo × eficiência de pastejo ÷ consumo por UA):**
+  - capacidade (UA/ha) = crescimento medido **no próprio pasto** × 50% de aproveitamento ÷ 10 kg MS por UA por dia;
+  - capacidade (UA) = UA/ha × hectares (a área pastejada ou, sem ela, a do cadastro).
+- **Decisão 2, o crescimento do pasto:**
+  - vem dos pares de medições do próprio pasto (a conta da D-PROD-458, que soma o que o gado comeu);
+  - só entram os pares que terminam nos últimos 60 dias, na média pelos dias;
+  - os pares negativos entram na média, e o resultado não fica abaixo de 0;
+  - o intervalo do par passa de 3–60 para **7–60 dias**: com menos de uma semana, o erro da régua pesa mais que o crescimento.
+- **Decisão 3, sem medição:**
+  - vale a capacidade digitada no cadastro do pasto, marcada "cadastrada";
+  - sem as duas, o pasto fica **sem capacidade**: "—" e o aviso "Sem medição: meça o pasto 2 vezes, de 7 a 60 dias uma da outra, ou digite a capacidade no cadastro do pasto.";
+  - nunca um número sugerido igual para toda a cultura.
+- **Decisão 4, capim que não cresceu:** capacidade medida em 0 com gado dentro mostra o aviso "o gado está comendo o estoque do pasto" e fica "Sobrepastoreado" no modo Ocupação do mapa.
+- **Decisão 5, a mesma capacidade em todo lugar:**
+  - Detalhes do pasto: a célula diz "medida", "cadastrada" ou "sem medição"; a "% da capacidade" e o aviso usam esta capacidade;
+  - painel de Forragem: a linha "Capacidade do pasto";
+  - cores do modo Ocupação;
+  - Insights.
+
+  O crescimento do mês da cultura fica só na projeção (massa de hoje e dias de pastejo), com o nome "Crescimento esperado em <mês>".
+- **Decisão 6, a UA de uma regra só:**
+  - `unidadeAnimal.js` (tela e a cópia do servidor) fica só com o peso ÷ 450;
+  - saem da tela a escolha da regra (`RegraUaFazenda`), o "UA por cabeça" da categoria e o `useRegraUa`;
+  - saem do servidor a rota `PUT /empresas/:id/unidade-animal`, os campos `ua_modelo` e `ua_percentual_pv` na lista de empresas e a `ua_cabeca` da categoria.
+- **Decisão 7, o banco fica como está:**
+  - as colunas `Empresa.ua_modelo`, `Empresa.ua_percentual_pv` e `CADCATEGORIA.ua_cabeca` ficam sem uso (tirá-las é CONTRACT e precisa de GO);
+  - o cliente antigo que ainda envia `ua_cabeca` não recebe 400: a chave é descartada (`COLUNAS_SEM_USO` no serviço da categoria);
+  - em produção, nenhum número muda: a fazenda estava "por peso" e nenhuma categoria tinha UA por cabeça.
+- **Paridade (R14):** as mesmas contas e telas no app, no site no computador e no site no celular. `config/paridade-app-site.json` não muda.
+- **Onde:**
+  - contas: `src/domain/pastagem/capacidadeDoPasto.js`, `crescimentoDaFazenda.js`, `planejamentoPastejo.js` e `unidadeAnimal.js`;
+  - mapa: `src/domain/mapa/mapaGeralDerivados.js`;
+  - telas: `catalogo.js`, `AbaDetalhes.jsx` e `PlanoPastejoLinhas.jsx`;
+  - servidor: `backend/src/shared/pecuaria/unidadeAnimal.js` e os módulos de empresas, categorias e áreas.
+- **Testes:**
+  - `tests/smoke/crescimentoCapacidadeD458.test.jsx`: CAP, PLANO e TELAS, com as contas conferidas à mão;
+  - `tests/smoke/uaForragem.test.jsx`;
+  - `backend/tests/uaForragem.test.mjs`, rodado num PostgreSQL local;
+  - os testes do Detalhes do Lote e das Categorias de Manejo foram ajustados.
+
+## D-PROD-466 — No iPhone, o topo, a barra de baixo e o mapa no lugar certo (área segura embaixo)
+
+**Data:** 2026-12-08 · **Origem:** o proprietário, com prints do iPhone ("meus botões de baixo e resumo está fora de posição"; o avatar "U" solto embaixo do Voltar em Produtos) · **Migration:** nenhuma · **Servidor:** não muda · **APK/TestFlight:** não precisa (chega pela atualização automática)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-466: a `main` indicava D-PROD-464, que é da PR #559; a PR #557 reserva a D-PROD-465. Conferido de novo (regra A5): a D-PROD-464 (#559) entrou antes, e a `main` passou a indicar D-PROD-466, que fica. O marcador passa a D-PROD-467.
+
+- **Defeito (medido na `main` `7f2b223`, iPhone de 393×852 com a área segura do aparelho, 59pt em cima e 34pt embaixo):**
+  - **Topo:** no app, o botão da sincronização (✓) sempre aparece; com ele o topo tem 4 itens, mas a grade do topo tem 3 colunas. O avatar ia para uma 2ª linha, embaixo do Voltar, e o topo passava de 64 para 114px. No site acontece o mesmo quando algo espera envio.
+  - **Barra de baixo:** 8px somados à área segura deixavam a barra com 101px e 50px vazios embaixo dos nomes. As barras do sistema têm cerca de 83px.
+  - **Resumo e botões do mapa:** o mapa já para acima da barra de baixo, mas o resumo, a pílula de botões e a atribuição somavam a área segura de novo. O resumo ficava 43px acima da barra, em vez de 9px.
+- **Decisão:**
+  - `--mk-tabbar-fundo`: a folga embaixo dos ícones da barra. No celular é a área segura menos 6px, no mínimo 8px; fora do celular, 8px mais a área segura, como antes. O conteúdo (`main`), o assistente e o + flutuante acompanham a altura da barra pela mesma variável.
+  - `--mk-area-baixo-livre`: o que falta cobrir da área segura embaixo do conteúdo. Com a barra de baixo na tela (celular, `main.mk-main--nav`), é 0. Sem ela (tablet, computador), é a área segura. O resumo, a pílula de botões e as atribuições do mapa usam essa variável no lugar da área segura.
+  - **Topo com 4 itens:** a sincronização e o avatar ficam na mesma linha. A coluna da esquerda tem a largura dos dois botões da direita (36 + 10 + 44 = 90px), para o título continuar no meio.
+- **Medido depois (o mesmo roteiro):** topo com 64px e o avatar na linha do título, com o título no meio (centro em 197 de 393); barra de baixo com 87px e os nomes a 36px do fim da tela; resumo do mapa 9px acima da barra e o + 15px acima, as mesmas distâncias de um celular sem área segura.
+- **Não muda:** sem área segura (site no computador, site no celular, app Android), `env()` vale 0 e todas as medidas continuam as de antes: 66, 78 e 82px. O tablet e o computador também ficam iguais. Folhas, telas de tela cheia e o editor do mapa continuam com a área segura própria.
+- **Paridade (R14):** nada pergunta pela plataforma. A diferença vem só da área segura do aparelho, e `config/paridade-app-site.json` não muda.
+- **Onde:** `src/styles/maike-mobile-shell.css` (as duas variáveis e a barra), `src/Layout.jsx`, `src/components/assistente/AssistenteFlutuante.jsx`, `src/styles/base1-design-ajustes.css` (o +), `src/styles/mapa-controles-v13.css` e `src/styles/mapa-geral.css` (o mapa) e `src/styles/base1-design.css` (o topo).
+- **Testes:** `tests/smoke/areaSeguraEmbaixoD466.test.js` (4 casos) confere:
+  - as duas variáveis e os valores delas no celular e fora dele;
+  - que a barra, o conteúdo, o assistente e o + usam `--mk-tabbar-fundo`, e que sem área segura dão 66, 78 e 82px;
+  - que o mapa não usa mais a área segura direto;
+  - a regra do topo com 4 itens.
+- **Relatório:** [`MAIKE-IPHONE-AREA-SEGURA-D466-REPORT.md`](./MAIKE-IPHONE-AREA-SEGURA-D466-REPORT.md).
+
+## D-PROD-467 — No celular, Cancelar e Salvar ficam só lá em cima
+
+**Data:** 2026-12-08 · **Origem:** o proprietário, depois de testar o design system no iPhone ("botões de salvar e cancelar nos mobiles não continuam lá em cima"). Na pergunta seguinte, escolheu "Só no topo" · **Migration:** nenhuma · **Servidor:** não muda · **APK/TestFlight:** não precisa, chega pela atualização automática
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-467; a PR #557 reserva a D-PROD-465. Conferir de novo antes do merge (regra A5).
+
+- **O que estava diferente:** a D-PROD-462 (design system) pôs no celular, no registro em edição, um par Cancelar/Salvar flutuando embaixo da tela, além do ✕ e do ✓ do cabeçalho. O conteúdo reservava 76px embaixo para ele.
+- **Decisão:** no celular, salvar e descartar ficam só no cabeçalho, lá em cima: o ✕ (descartar) à esquerda e o ✓ (salvar) à direita, como antes do design system. Sai o par de baixo (`.ds-barra-baixo` em `src/Layout.jsx` e `src/styles/ds-vidro.css`) e a reserva de espaço (`ds-com-barra-baixo`). O formulário volta a ir até o fim da tela.
+- **Não muda:** o ✕ e o ✓ do cabeçalho (os mesmos handlers, o mesmo bloqueio enquanto salva e a mesma marca de permissão), o computador e o tablet (o par Cancelar/Salvar da barra do registro continua o de antes) e o resto do design system.
+- **Medido (Produtos → +, celular de 393×852):** na `main` o par ficava a 792px do topo (365×44) e o conteúdo reservava 76px; nesta branch não há par embaixo e a reserva é 0. O ✕ e o ✓ ficam onde estavam (44×44, no topo).
+- **Paridade (R14):** vale igual no app (iPhone e Android) e no site no celular. `config/paridade-app-site.json` não muda.
+- **Testes:** `tests/smoke/salvarNoTopoCelularD467.test.js` (3 casos): sem par embaixo nem reserva, no Layout e nos CSS; o ✕ e o ✓ do cabeçalho com o mesmo formulário e o mesmo bloqueio; o `<main>` sem a classe da reserva. Os testes da D-PROD-462 que conferiam o par de baixo (`designSystemVidroD462`, `safeAreaTopoD462`) passam a conferir que ele saiu.
+- **Relatório:** [`MAIKE-CELULAR-SALVAR-NO-TOPO-D467-REPORT.md`](./MAIKE-CELULAR-SALVAR-NO-TOPO-D467-REPORT.md).
+
+## D-PROD-468 — No iPhone, tocar numa data abre o seletor de data do sistema
+
+**Data:** 2026-12-08 · **Origem:** o proprietário, testando no iPhone ("ainda não tenho … datas … nativo do iPhone"). Perguntado o que acontece ao tocar numa data: "abre o teclado de número e também o calendário do meu sistema web" · **Migration:** nenhuma · **Servidor:** não muda · **APK/TestFlight:** não precisa, chega pela atualização automática
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-468: a D-PROD-467 (PR #561) entrou na `main` antes desta. Conferido de novo depois do merge da `main` (regra A5); conferir outra vez antes do merge.
+
+- **Defeito:** a D-PROD-461 liga, no iPhone, o seletor de data do sistema nos campos do `MgDatePicker` (`src/lib/nativo/dataNativaIos.js`). Ele barrava o `pointerdown` e, no `click`, chamava `showPicker()` num `<input type="date">` invisível. No app do iPhone (WKWebView):
+  - o foco do campo de texto vem do toque (`touchend`), não do `pointerdown`, então o campo ganhava foco: abria o teclado de números e o calendário próprio do app;
+  - `showPicker()` não abre o seletor de data: o iPhone só abre o seletor para um campo de data **focado** dentro de um gesto do usuário.
+- **Decisão:** o toque curto (sem arrastar mais de 10px) num campo ou ícone de data é barrado no `touchend`. Dentro desse mesmo toque, o campo de texto perde o foco e o `<input type="date">` do sistema ganha o foco, posto em cima do campo, com o valor, o mínimo e o máximo dele. `showPicker()` fica de reforço. O click sintético que o iPhone manda depois é engolido por 800ms, para não reabrir nem chegar ao React. O campo de data do sistema tem fonte de 16px, para o iPhone não dar zoom no foco.
+- **Não muda:** arrastar (rolar a tela) começando numa data não abre nada; campo já focado deixa digitar; `data-data-nativa="digitar"` deixa o toque livre; mouse, trackpad e teclado externo seguem pelo click. As classes `.mg-dp-field`, `.mg-dp-icon` e os `data-min`/`data-max` do `MgDatePicker` não mudam. Android e site não mudam (o módulo só liga no iOS).
+- **Paridade (R14):** é a mesma data, escolhida no seletor do aparelho. `dataNativaIos.js` já está em `config/paridade-app-site.json` (D-PROD-461), que não muda.
+- **Limite:** o toque de verdade do iPhone não roda aqui; o teste simula os eventos de toque no jsdom. Precisa da confirmação do proprietário no iPhone depois da atualização automática.
+- **Testes:** `tests/smoke/dataNativaToqueD468.test.js` (6 casos): o toque foca o campo de data do sistema e tira o foco do texto; o click seguinte é engolido; o foco vai mesmo sem `showPicker()`; arrastar não abre; campo focado, fora do iOS e desligado deixam o toque passar; a data volta como dd/mm/aaaa. Na `main` falham o T1, o T3 e o T6.
+- **Relatório:** [`MAIKE-IPHONE-DATA-NATIVA-D468-REPORT.md`](./MAIKE-IPHONE-DATA-NATIVA-D468-REPORT.md).
+- **Confirmado e corrigido (2026-12-08):** no iPhone o toque abriu o seletor do sistema, mas ele fechava sozinho. Corrigido pela D-PROD-469.
+
+## D-PROD-469 — No iPhone, o seletor de data abre e não fecha sozinho
+
+**Data:** 2026-12-08 · **Origem:** o proprietário, testando a D-PROD-468 no iPhone: "as datas abriram o seletor do iPhone", e depois "meu botão de data ele abre porém ele fecha, tá bugado" · **Migration:** nenhuma · **Servidor:** não muda · **APK/TestFlight:** não precisa, chega pela atualização automática
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-469 (a `main` indica D-PROD-469). Conferido de novo depois do merge da `main` (regra A5): a `main` deixou a D-PROD-469 reservada para esta PR, deu a D-PROD-470 ao pasto por época (PR #565) a D-PROD-471 ao cocho escolhido no mapa (PR #566) e a D-PROD-472 às atividades, fatia E1 (PR #564), e indica `Próxima decisão: D-PROD-473`, que fica. Conferido outra vez antes do merge.
+
+- **Defeito:** a D-PROD-468 abre o seletor dando foco a um `<input type="date">` do sistema, mas esse campo ficava solto no fim da página (`document.body`, `position: fixed`). Duas coisas o fechavam:
+  - as janelas modais do app (as de lançamento, `LancamentoLoteUi`, e as outras feitas com a janela modal) prendem o foco dentro delas: foco fora da janela volta para o último campo de dentro. O campo de data perdia o foco e o seletor fechava. Medido no teste com a janela de verdade: na `main` o foco volta para o campo "Peso";
+  - depois do foco, `showPicker()` era chamado de novo. No iPhone ele pede outra apresentação do seletor, e um segundo pedido com o seletor aberto o fechava.
+- **Decisão:** o campo de data do sistema fica **ao lado do campo de texto, no mesmo contêiner** (o do `MgDatePicker` é `relative`), em cima dele (`position: absolute` nas medidas do campo), invisível e sem toque, com `!important` para as regras de formulário não o mostrarem nem o moverem. O foco fica dentro da janela ou folha do formulário, e o campo acompanha a rolagem. Se o foco abriu o seletor, ele não é pedido de novo; só quando o foco não pega, `showPicker()` (ou o click) pede o seletor. Tocar em outra data leva o mesmo campo do sistema para o contêiner dela.
+- **Não muda:** o resto da D-PROD-468 (toque curto barrado no `touchend`, arrastar não abre, campo focado deixa digitar, `data-data-nativa="digitar"`, click sintético engolido, fonte de 16px). `.mg-dp-field`, `.mg-dp-icon` e `data-min`/`data-max` do `MgDatePicker` não mudam. Android e site não mudam (o módulo só liga no iOS).
+- **Paridade (R14):** é a mesma data, escolhida no seletor do aparelho. `dataNativaIos.js` já está em `config/paridade-app-site.json`, que não muda.
+- **Limite:** o seletor de verdade do iPhone não roda aqui. Os testes usam a janela modal de verdade do app no jsdom e simulam o toque. Precisa da confirmação do proprietário no iPhone, numa data de lançamento (ex.: pesagem) e numa de cadastro.
+- **Testes:** `tests/smoke/dataNativaNaoFechaD469.test.js` (4 casos: o campo do sistema fica no contêiner do campo, em cima e invisível mesmo com regra de formulário; numa janela que prende o foco, o foco fica nele; com foco, o seletor não é pedido de novo, sem foco é; outra data leva o campo junto e a data volta ao campo certo) e `tests/smoke/dataNativaJanelaD469.test.jsx` (a janela modal de verdade com o `MgDatePicker`: o foco fica no campo do sistema e a data escolhida volta). Na `main` os 5 falham. O T2 da D-PROD-468 e o caso de `nativoWrappers` passam a conferir que o seletor não é pedido duas vezes.
+- **Relatório:** [`MAIKE-IPHONE-DATA-NAO-FECHA-D469-REPORT.md`](./MAIKE-IPHONE-DATA-NAO-FECHA-D469-REPORT.md).
+
+## D-PROD-470 — O pasto por época (águas, transição, seca) e o cadastro do capim simples
+
+**Data:** 2026-12-08 · **Origem:** o proprietário: "quero saber quanto é minha capacidade UA que posso colocar bois, quantos dias vai dar de pastejo"; "eu não quero coisa complexa no lançamento, os cálculos têm que ficar por trás igual cochos"; "quero simplicidade em tudo, no cadastro, lançamentos etc., mas como vamos fazer essa conta corretamente?" · **Migration:** nenhuma · **Servidor:** não muda · **APK/TestFlight:** não precisa, chega pela atualização automática
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-468, que a `main` deu depois à PR #562 (seletor de data do iPhone). Depois indicou D-PROD-469, mas a PR aberta #563 (aberta antes desta) também usa a D-PROD-469. Conferido de novo antes do merge (regra A5): D-PROD-470. O marcador passa a D-PROD-471.
+
+- **O que estava errado (D-PROD-465):** a capacidade era um número só, o crescimento medido nos últimos 60 dias. Medido nas águas, o pasto mostrava a capacidade das águas o ano todo; medido na seca, a da seca. Os dias de pastejo usavam o crescimento do mês de hoje para sempre (em abril, "300+ dias" mesmo com a seca chegando). A régua usava a mesma densidade na seca e nas águas. O cadastro da cultura pedia densidade e 12 números de crescimento que ninguém sabe.
+- **Decisão — as contas, por trás:**
+  - **Curva do ano:** a da Embrapa Cerrados para o Brasil Central sem adubo de manutenção (planejamento alimentar em pastagem, Tabelas 4 e 5): jan 0,93 · fev 0,95 · mar 1 · abr 0,91 · mai 0,70 · jun 0,17 · jul 0,09 · ago 0,06 · set 0,26 · out 0,60 · nov 0,95 · dez 0,91 do melhor mês. As águas dão 83% do ano. Outubro é a média de setembro e novembro. A fazenda está em MT; curvas de outras regiões ficam para quando houver fazenda lá.
+  - **Épocas:** saem dessa curva e são iguais para todo capim (a seca é do clima): águas nov a abr (a partir de 75% do melhor mês), transição mai e out, seca jun a set (abaixo de 30%). Ninguém escolhe a época: a data decide.
+  - **Rendimento do pasto:** o que o pasto cresceu nas medições ÷ o que a curva do capim esperava nos mesmos dias, com os pares do último ano (365 dias). Começa em 100%: a curva pesa como 15 dias no pico. Fica entre 0 e 300%. Assim uma medição na seca, que cresce pouco, não vira a capacidade do ano.
+  - **Capacidade de cada mês:** esperado do capim no mês × rendimento × 50% de aproveitamento ÷ 10 kg MS por UA × ha. A tela mostra o mês de hoje e a faixa de cada época ("Capacidade na seca: jun a set · 0,22 a 0,93 UA/ha").
+  - **Dias de pastejo:** andam dia a dia, somando o crescimento do mês de cada dia e tirando o que o gado come. A linha diz a época da saída ("saída prevista 08/08/2027 (seca)").
+  - **Régua por época:** a densidade (kg MS/ha por cm) se calibra separada nas águas (out a mai) e na seca (jun a set), porque a mesma altura tem menos folha na seca. Sem amostra de corte da seca, a seca usa as das águas e a tela pede "corte 1 amostra na seca".
+  - **Par de medições:** de 14 a 60 dias (era de 7 a 60). Com menos de 14 dias, o erro da régua pesa mais que o crescimento.
+  - **Uma medição só:** a tela diz o que falta: "Falta a 2ª medição: meça de novo entre DD/MM e DD/MM (14 a 60 dias depois da de DD/MM)".
+  - **Não muda:** 1 UA = 450 kg; 10 kg MS por UA por dia (2,2% do peso, o número da Embrapa Divulga 39); 50% de aproveitamento; sem medição, vale a capacidade digitada no cadastro do pasto; sem as duas, nenhuma.
+- **Decisão — o cadastro, simples:**
+  - **Lista de capins da Embrapa** (`src/domain/pastagem/catalogoCapins.js`): Marandu, Xaraés, Piatã, Paiaguás, Ipyporã, Carinás, Basilisk, Tupi, Humidícola, Mombaça, Zuri, Tanzânia, Quênia, Massai, Tamani, Tifton 85, Jiggs, Coastcross e Andropógon. Cada um tem as alturas da Régua de manejo da Embrapa (CT 135), o descanso nas águas, a densidade e o crescimento do melhor mês.
+  - O crescimento do melhor mês é a lotação que a Embrapa mediu nas águas com adubação leve × 20 (50% ÷ 10 kg). Ensaios com mais adubo entram × 0,8 (90 a 100 kg N) ou × 0,6 (150 kg N). Assim, sem medição, a capacidade nas águas fica igual à medida pela Embrapa.
+  - Capins que aguentam a seca têm um piso: Humidícola 55% do pico, Tupi 29%, Paiaguás 28%, Andropógon 25%, Ipyporã 22%.
+  - **No cadastro da Cultura:** o primeiro campo é **Capim**. Escolher o capim preenche nome, espécie, cultivar, alturas de entrada e saída e dias de descanso, só nos campos vazios ou que ainda têm o valor do capim anterior; o que a pessoa digitou fica. Também marca o tipo PASTAGEM quando vazio.
+  - A densidade e os 12 meses de crescimento ficam fechados em **"Ajustar números (opcional)"**. Vazios, valem os da Embrapa, e a linha diz quais ("Números da Embrapa para Mombaça: 60 kg MS/ha por cm de régua e até 60 kg MS/ha por dia nas águas"). Uma cultura já gravada com número digitado abre com eles à mostra.
+  - Culturas que já existem acham o capim pelo nome, espécie ou cultivar, sem acento ("PANICUM CV. MOMBAÇA" → Mombaça). Capim fora da lista usa o grupo da espécie, como antes.
+  - O lançamento de medição não muda: data, régua e, se quiser, a amostra de corte. A época e as contas ficam por trás.
+- **Fora desta decisão:** a lista de referência do servidor (`LISTA_REFERENCIA` em `backend/src/modules/culturas/culturaService.js`) continua com as alturas dela; a tela usa a lista nova só como sugestão. Curvas de outras regiões, adubação e diferimento (vedação) ficam para depois.
+- **Em produção:** as 11 culturas de pastagem da fazenda não têm densidade nem crescimento digitados, então passam a usar os números da lista. As alturas e o descanso gravados não mudam. Nenhum dado muda no banco.
+- **Paridade (R14):** as contas e o cadastro são os mesmos no app, no site no computador e no site no celular. `config/paridade-app-site.json` não muda.
+- **Testes:** `tests/smoke/capacidadePorEpocaD470.test.jsx` (15 casos): épocas pela curva, calibração por época e o aviso de fora da época, capacidade dos 12 meses e de cada época, dias de pastejo dia a dia com a saída na seca, a lista de capins, o preenchimento pelo capim e o cadastro com Mombaça. Ajustados à curva nova e ao par de 14 dias: `crescimentoCapacidadeD458`, `uaForragem`, `culturas`, `detalhesLoteV12Catalogo` e a fixture `pastoV12`.
+- **Relatório:** [`MAIKE-CAPACIDADE-EPOCA-D470-REPORT.md`](./MAIKE-CAPACIDADE-EPOCA-D470-REPORT.md).
+
+## D-PROD-471 — O cocho escolhe os pastos e o depósito no próprio mapa; o texto embaixo do nome do pasto sai das abas Pontos e Tarefas
+
+**Data:** 2026-12-08 · **Origem:** o proprietário ("quando vou escolher no mapa ele some… o certo era ficar na mesma tela… com o popup aberto… se for escolher os depósitos vai me aparecer apenas os depósitos"; "no modo visualização de pontos e tarefas remova essa soma de UA"; depois, vendo "Descanso 7d": "tem que remover isso, isso teria que aparecer com filtro porém lá em lote") · **Migration:** nenhuma · **Servidor:** não muda · **APK/TestFlight:** não precisa, chega pela atualização automática
+
+> **Numeração:** nasceu como D-PROD-469; a D-PROD-469 ficou com outra missão aberta e a D-PROD-470 entrou na `main` antes. Renumerada para D-PROD-471 pelo marcador da `main` (`node scripts/dev/proxima-decisao.mjs`, regra A5).
+
+- **Defeito 1 (escolher no mapa):** no editor do Mapa Geral (D-PROD-385), o "Selecionar no mapa" do formulário do ponto (pastos do cocho, pastos do bebedouro e depósito de origem) trocava a janela dos dados por uma tela cheia com OUTRO mapa (`SelecaoAreasMapa`, `SelecaoDepositoMapa`). O formulário sumia, e esse segundo mapa podia nem carregar ("Mapa indisponível").
+- **Decisão 1:** com o formulário aberto em cima do Mapa Geral, a escolha é feita no PRÓPRIO mapa, sem trocar de tela:
+  - a janela dos dados continua aberta. No computador o mapa já fica à vista ao lado dela; no celular a janela encolhe para uma faixa embaixo ("Toque nos pastos no mapa · N pastos marcados · Concluir") e o formulário continua montado, com o que já foi digitado;
+  - **pastos:** tocar num pasto marca, tocar de novo desmarca; os marcados ficam azuis no mapa, com "✓ Marcado" embaixo do nome, e a lista do formulário acompanha. O setor segue o primeiro pasto marcado, como na tela de seleção antiga;
+  - **depósito:** o mapa mostra SÓ os depósitos ativos da fazenda (somem lotes, tarefas, cochos e pontos de referência); tocar num depósito grava e termina a escolha;
+  - o botão do formulário vira "Concluir escolha" enquanto a escolha está aberta; o voltar do aparelho só termina a escolha.
+- **Véu do celular:** no celular a janela dos dados põe um véu transparente por cima do mapa (Design System G3, D-PROD-462), para o toque não vazar. Durante a escolha o véu sai (classe `ds-painel-escolhendo` no `<html>`, por `usePainelDoMapa`), senão o toque não chegaria ao mapa; ao terminar, volta.
+- **Contrato:** `FormularioPonto` ganha a prop `escolhaNoMapa` (`ativa`, `pedir`, `toque`, `aoMudar`); `EditorNoMapa` guarda a escolha e avisa o Mapa Geral por `onEscolhaNoMapa`; `MapaGeral` filtra os marcadores e pinta os pastos. Sem a prop (Cadastro do Mapa, lote de pontos, desenho antigo: não há Mapa Geral atrás), vale a tela de seleção de sempre.
+- **Defeito 2 (texto embaixo do nome):** na aba Pontos o nome do pasto vinha com a soma de UA embaixo ("10,0 UA (1,08/ha)") ou, na área sem gado, "Descanso 7d"; com a cor "UA por Hectare" ou "Situação do Pasto", o texto aparecia em qualquer aba.
+- **Decisão 2:** nas abas Pontos e Tarefas o pasto mostra só o nome. O texto embaixo do nome (soma de UA, dias de descanso ou de ocupação) só aparece na aba Lotes, e só com a cor escolhida no filtro ("UA por Hectare" ou "Situação do Pasto"). A cor dos pastos não muda em nenhuma aba. Em `mapaFoco.js`, `lotacaoNoRotulo` dá lugar a `textoNoRotulo` (só Lotes). Por consequência, a aba Pontos não lê mais as movimentações (só a cor "Situação do Pasto" lê).
+- **Paridade (R14):** a mesma regra no app, no site no computador e no site no celular; a diferença entre celular e computador é só de largura de tela (CSS).
+- **Limite:** conferido por testes automáticos e na tela de ensaio do repositório (o Mapa Geral de verdade com dados de mentira), no computador e na largura de celular: marcar pasto e escolher depósito pelo mapa. Com a fazenda de verdade (login e dados) não foi aberto nesta sessão: falta a confirmação do proprietário na tela. No modo depósito o mapa não se move sozinho: se o depósito estiver fora da parte que aparece, é preciso arrastar o mapa. A tela de seleção antiga continua no Cadastro do Mapa e o "Mapa indisponível" dela não foi investigado aqui.
+- **Testes:** `tests/smoke/escolherNoMapaFormularioD471.test.jsx` (3), `tests/smoke/escolherNoMapaEditorD471.test.jsx` (4) e `tests/smoke/mapaFocoBarraV12.test.jsx` (BARRA-3 e BARRA-4 refeitas, BARRA-12 nova).
+- **Relatório:** [`MAIKE-COCHO-ESCOLHER-NO-MAPA-D471-REPORT.md`](./MAIKE-COCHO-ESCOLHER-NO-MAPA-D471-REPORT.md).
+
+## D-PROD-472 — Atividades, fatia E1: produto, dose e baixa no estoque
+
+**Data:** 2026-12-08 · **Origem:** o proprietário liberou a fatia E ("Pode começar a fatia E") e escolheu "Baixa sozinho" (estoque) e "Dose no modelo + total real" (dose); a mão de obra (Parceiros com o papel Funcionário) fica para a E2. PR #564.
+
+> **Numeração:** a `main` indica `Próxima decisão: D-PROD-469`, mas as PRs abertas #563, #565 e #566 reservavam a D-PROD-469; `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-470. Antes do merge, a `main` deu a D-PROD-470 ao pasto por época (PR #565) e a D-PROD-471 ao cocho que escolhe no mapa (PR #566) e passou a indicar `Próxima decisão: D-PROD-472`, que é esta (regra A5). O número não está no `migration.sql`: renumerar não muda o checksum.
+
+- **Decisão:** a etapa cujo Tipo de atividade "pede produto" passa a ter produtos. O modelo guarda a dose por ha; o processo copia; o lançamento grava o total real gasto e **o estoque baixa sozinho**, na mesma transação.
+- **Modelo de processo:** "Produtos previstos" por etapa (produto ativo da fazenda, dose > 0 na unidade de estoque, até 4 casas, sem repetir, até 20). Etapa cujo tipo não pede produto não aceita produto.
+- **Aplicar o modelo:** a cópia leva os produtos. Produto de outra fazenda é trocado pelo produto ativo desta com o mesmo nome (sem diferença de maiúsculas); sem correspondente, a etapa fica sem ele e a resposta traz `avisos`.
+- **Lançar:** linhas de produto (produto ativo da fazenda, depósito ativo, quantidade e unidade de estoque ou conversão de saída). Os previstos são só sugestão (quantidade = dose × ha). Cada linha é uma saída do estoque pelo motor, com a origem nova `processo_area`, na data do apontamento, pelo custo médio (e pelo lote de vencimento mais próximo). Saldo insuficiente recusa tudo. `operation_id` obrigatório com produto: o mesmo pedido devolve o mesmo resultado.
+- **Editar:** sem `produtos` no corpo, as linhas não mudam (mudar a data com produto é recusado: exclua e lance de novo). Com `produtos`, as linhas ativas são estornadas e as novas saem; com movimento posterior do mesmo produto no mesmo depósito, recusa (`APONTAMENTO_PRODUTO_MOVIMENTO_POSTERIOR`, 409).
+- **Excluir:** sem produto gasto, apaga como antes. Com produto gasto, a exclusão é lógica (`excluido_em`): nada com custo é apagado. As saídas são estornadas com o recálculo do estoque; com registro posterior, recusa como a saída manual ("só o último", D-PROD-314, `ESTOQUE_EXCLUSAO_REGISTRO_POSTERIOR`).
+- **Estoque:** origem nova `processo_area` (`saida_processo_area` / `estorno_saida_processo_area`), que aparece como "Processo". A origem antiga `apontamento_atividade` não é reaproveitada (D-PROD-383). A prévia de exclusão do estoque não abre movimento de processo: ele só sai pela tela Processos.
+- **Produto no cadastro:** produto previsto em modelo ou processo não pode ser excluído (`PRODUTO_DELETE_BLOCKED`, vínculo `processos`).
+- **Listas da tela:** `GET /processos-area/opcoes/produtos` e `/opcoes/locais`, só com login: quem usa Processos não precisa da permissão do estoque.
+- **Tela:** "Produtos previstos" no modelo; "Previsto: …/ha" na etapa; "Produtos gastos" no Lançar (produto, depósito, quantidade); os gastos debaixo de cada apontamento; o aviso de exclusão diz que os produtos voltam para o estoque.
+- **Paridade (R14):** o mesmo no app, no site no computador e no site no celular; `config/paridade-app-site.json` não muda.
+- **Banco:** a migration `20261214100000_atividades_produtos` é só EXPAND: 3 tabelas novas (`ModeloProcessoEtapaProduto`, `ProcessoAreaEtapaProduto`, `ApontamentoAtividadeProduto`) com `cliente_id`, índices que começam por ele, CHECKs e RLS, e a coluna anulável `ApontamentoAtividade.excluido_em`. O custo não é copiado na linha: é lido do movimento. **Aplicada em produção em 2026-12-08**, antes do merge, com o GO escrito do proprietário ("Pode aplicar"; caminho B; pós-checagem 100/0, checksum `3d47e5b4…1d77f` com 1 passo, 112 tabelas, RLS ligado com 1 política em cada tabela nova, `excluido_em` anulável, FKs RESTRICT, 0 linhas).
+- **Fora desta fatia:** E2 (máquina e horas; mão de obra pelo parceiro Funcionário), F (custo e carência) e G (Mapa Geral e sem internet).
+- **Relatório:** [`MAIKE-ATIVIDADES-E1-REPORT.md`](./MAIKE-ATIVIDADES-E1-REPORT.md). Contrato: [`MAIKE-ATIVIDADES-E1-CONTRATO.md`](./MAIKE-ATIVIDADES-E1-CONTRATO.md).
+
+## D-PROD-473 — Vidro e toque no estilo do iPhone em todos os aparelhos
+
+**Data:** 2026-12-08 · **Origem:** o proprietário, testando no iPhone: "ainda não tenho efeitos de botões nativos do iPhone e também efeito de liquid glass nas coisas". Perguntado onde, escolheu **Em todos** (app do iPhone, app do Android e site). Depois: "os liquid glass como opções, essas coisas, todos os modelos de aberturas e botões ainda não estão do mesmo jeito" · **Migration:** nenhuma · **Servidor:** não muda · **APK/TestFlight:** não precisa, chega pela atualização automática
+
+> **Superada pela D-PROD-479 (2026-12-08):** o proprietário pediu o visual de antes do vidro líquido. O código desta decisão foi desfeito por inteiro; a entrada e o relatório ficam como histórico.
+
+> **Numeração:** nasceu D-PROD-470. `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-469 na `main`, que ficou com a PR #563 (seletor de data que fecha sozinho). Antes de abrir a PR, a `main` deu a D-PROD-470 ao pasto por época (PR #565), a D-PROD-471 ao cocho escolhido no mapa (PR #566) e a D-PROD-472 às atividades, fatia E1 (PR #564), e indica `Próxima decisão: D-PROD-473`; esta é a **D-PROD-473** e o marcador passa a D-PROD-474. Conferir de novo antes do merge (regra A5).
+
+- **Por que o iPhone não tinha vidro nenhum:** a D-PROD-462 desliga o vidro em aparelho fraco (`html.ds-sem-vidro`) com "até 4 GB de memória ou até 4 núcleos". O navegador do iPhone (e do Mac) informa **4 núcleos** para qualquer aparelho com menos de 8 (proteção contra rastreamento), e o Android arredonda a memória para baixo (6 GB viram 4). Com "até 4", o iPhone e a maioria dos Android ficavam sem vidro, até nas barras. Medido no navegador com 4 núcleos e sem memória informada: na `main` o `<html>` ganha `ds-sem-vidro`; nesta branch, não.
+- **Decisão:**
+  1. **Aparelho fraco é até 2** (memória ou núcleos), ou Android até o 9 sem informação de memória. Mesma regra em `aparelhoSemVidro()` (`src/lib/tema`) e no script de `index.html`.
+  2. **Vidro nas opções:** menus, popovers (`<PopoverContent>`), listas de escolha (`.mk-select` fora do celular e a lista do `B1Select`), calendário e submenu do topo, com `--ds-vidro-menu` (80%) e `--ds-blur-menu` (desfoque de 24px que puxa a cor de trás). **Vidro na folha de baixo do celular e nas janelas**, com `--ds-vidro-forte` (86%) e `--ds-blur`. Painéis do Mapa Geral, painéis laterais, campos e cartões continuam sólidos. Os três casos sem vidro (aparelho fraco, navegador sem desfoque, "menos transparência") trocam também os tokens novos por sólidos.
+  3. **Abrir com mola:** as opções surgem do ponto de onde foram abertas, crescendo de 90% com uma mola (passa um pouco e volta, 280ms); as que o componente fecha somem rápido (160ms). As janelas entram com a mesma mola. A folha de baixo já subia com a curva do aparelho e não muda; a lista do `<Select>` no celular continua subindo como folha.
+  4. **Toque dos botões:** ao apertar, o botão encolhe para 96% (botão grande, 98,5%); ao soltar, volta com a mola. **Trocado pela D-PROD-476 (2026-12-08):** o botão escurece na hora e clareia ao soltar; o de vidro cresce como uma bolha. `src/lib/tema/toque.js` marca o botão (`data-ds-toque`) com dedo, mouse e caneta, ligado na abertura (`iniciarTema`). Com o dedo espera 60ms: quem começa a rolar a tela num botão não vê o botão encolher. Ficam fora: botão desligado, campos, itens de menu e de lista, abas, interruptores, caixas de seleção e `data-sem-toque`. Também liga o `:active` dos botões no iPhone.
+  - Só `scale` e `opacity` mexem (o `transform` de cada componente não é tocado). Com "reduzir movimento", nada anima.
+- **Não muda:** cores, tamanhos, bordas, raios e sombras; o desenho de botões, campos, filtros e segmentado; a folha de baixo e o arraste dela; os hápticos do iPhone (D-PROD-461).
+- **Paridade (R14):** igual no app do iPhone, no app do Android e no site. Nada novo pergunta pela plataforma; `config/paridade-app-site.json` não muda.
+- **Medido (Chromium, navegador com 4 núcleos e sem memória informada, como o iPhone):** na `main`, `ds-sem-vidro` ligado, menu do usuário sólido (`rgb(255,255,255)`, sem desfoque, sem animação) e botão sem reação ao apertar. Nesta branch: sem `ds-sem-vidro`; menu em `rgba(255,255,255,.8)` com `blur(24px) saturate(1.8)` (escuro: `rgba(30,30,29,.8)`), abrindo com `ds-abrir-opcoes` (escala 0,97 aos 40ms); botão em escala 0,96 apertado e de volta a 1 depois de soltar. Celular (393×852) e computador (1440×900), claro e escuro.
+- **Limite:** o desfoque e a mola de verdade no iPhone e no Android não rodam aqui. Precisa da confirmação do proprietário nos aparelhos depois da atualização automática.
+- **Testes:** `tests/smoke/vidroToqueD473.test.js` (iPhone e Android de 6 GB com vidro; tokens; vidro nas opções, folha e janelas; abrir com mola só com `scale`/`opacity`; reduzir movimento; toque com mouse e dedo, botão grande, os que ficam fora; ligado na abertura sem perguntar pela plataforma). `designSystemVidroD462.test.js` passa a aceitar o vidro das opções, folhas e janelas e o limite de 2; `designSystemSelecaoNavegacaoD462.test.js` (N2 e N4) passa a conferir o vidro dos menus e da folha de baixo.
+- **Relatório:** [`MAIKE-VIDRO-TOQUE-TODOS-D473-REPORT.md`](./MAIKE-VIDRO-TOQUE-TODOS-D473-REPORT.md).
+
+## D-PROD-474 — Os pontos em lote também escolhem os pastos e o depósito no próprio mapa; o mapa avisa quando a janela ficou numa versão antiga
+
+**Data:** 2026-12-08 · **Origem:** o proprietário, depois da D-PROD-471 publicada ("você não resolveu o problema lá do cocho e depósito e bugs do mapa"; "quando vou selecionar área no mapa ela some da tela, não pode sumir, apenas sair os campos… igual quando vou adicionar um novo ponto"), com o print da tela antiga de seleção em branco · **Migration:** nenhuma · **Servidor:** não muda · **APK/TestFlight:** não precisa, chega pela atualização automática
+
+> **Numeração:** a `main` indicava `Próxima decisão: D-PROD-473`, reservada pela PR #567 (vidro e toque), que entrou antes desta; `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-474, e a `main` passou a indicar a mesma (regra A5).
+
+- **O que o proprietário viu:** a tela antiga de seleção (`SelecaoAreasMapa`), em branco, depois de a D-PROD-471 estar publicada. Duas causas, as duas reais:
+  1. **a janela do site ficou na versão antiga.** O site instalado no computador não se atualiza sozinho: a janela aberta antes da publicação continua com o código velho até ser fechada e aberta de novo. Com ela velha, o arquivo da biblioteca do mapa do site (carregado só quando um mapa abre, D-PROD-426) não existe mais no servidor, e a tela mostrava "Mapa indisponível — o mapa ainda não carregou. Verifique a conexão", que manda olhar a internet quando o defeito é a versão;
+  2. **os pontos em lote ficaram de fora da D-PROD-471.** O formulário do ponto aberto no lote (D-PROD-405) não recebia a escolha no mapa e abria a tela antiga, por cima do Mapa Geral.
+- **Decisão 1 (lote):** o ponto aberto do lote escolhe no PRÓPRIO mapa, igual à janela de um ponto só (D-PROD-471): a mesma faixa ("Toque nos pastos no mapa · N pastos marcados · Concluir"), os pastos marcados em azul com "✓ Marcado", e para o depósito o mapa mostra só os depósitos.
+  - **celular:** o painel do lote encolhe para a faixa embaixo e o mapa aparece inteiro; o formulário continua montado, com o que já foi digitado;
+  - **computador:** o painel fica ao lado, com a faixa em cima. Durante a escolha o clique no mapa é do mapa (marca o pasto ou o depósito) e NÃO vira um ponto novo do lote; terminada a escolha, o clique volta a marcar pontos;
+  - voltar à lista, confirmar o ponto ou abrir outro ponto termina a escolha.
+- **Decisão 2 (versão antiga):** quando o arquivo do mapa não vem e HÁ internet, a mensagem passa a ser "Saiu uma versão nova do sistema e esta janela ficou na antiga. Feche e abra de novo (ou recarregue a página) para o mapa abrir." Sem internet continua a mensagem de sempre. A tela não se recarrega sozinha: a seleção antiga abre de dentro de um formulário, e recarregar jogaria fora o que a pessoa digitou.
+- **Contrato:** `PainelPontosEmLote` ganha `escolhaNoMapa` e `marcadosNaEscolha`; `EditorNoMapa` passa a ter um dono da escolha (a janela de um ponto ou o ponto aberto do lote) e desliga o mouse do desenho enquanto escolhe; a faixa virou o componente `FaixaEscolhaNoMapa`, um só para os dois lugares. `carregarMapLibre` lembra que o último pedido falhou (`mapLibreNaoVeio`).
+- **O que NÃO muda:** o Cadastro do Mapa em lista (aba Pontos) e o desenho antigo do cadastro não têm o Mapa Geral atrás e continuam com a tela de seleção de sempre. O site ainda não avisa sozinho que saiu versão nova (fica para uma missão própria).
+- **Paridade (R14):** igual no app, no site no computador e no site no celular; a diferença entre painel ao lado e painel embaixo é a de sempre do lote (mouse × toque).
+- **Conferência:** `tests/smoke/escolhaNoMapaEmLoteD474.test.jsx` (4 casos) e a tela de ensaio, no celular (390 × 844) e no computador (1440 × 900). Não foi aberto com a fazenda de verdade.
+
+## D-PROD-475 — Sem medição, a capacidade estimada pelo capim; e o aviso de medir na próxima entrada do gado
+
+**Data:** 2026-12-08 · **Origem:** o proprietário, depois da D-PROD-470 no ar: "atualizou porém não vejo nada de diferente"; "mas e se eu já colocar uma medição não deveria aparecer a capacidade de UA?"; "ele fica pedindo para eu medir daqui x dias apenas e tal, qual o correto?"; "pode fazer as duas mudanças" · **Migration:** nenhuma · **Servidor:** não muda · **APK/TestFlight:** não precisa, chega pela atualização automática
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-475: a `main` já tinha a D-PROD-471 a D-PROD-473 e a PR #568 reservava a D-PROD-474 (entrou na `main` antes desta). O marcador da `main` passou a D-PROD-475, que é esta; o marcador passa a D-PROD-476. Conferir de novo antes do merge (regra A5).
+
+- **O que estava acontecendo:** em produção nenhum pasto tinha par de medições. Só um pasto de Marandu tinha medição: 35 cm na entrada do gado (07/12) e 20 cm na saída (08/12), 1 dia uma da outra (o par pede de 14 a 60 dias). Pela D-PROD-465 (decisão 3) e pela D-PROD-470, pasto sem par e sem capacidade digitada ficava sem capacidade ("—"), então a capacidade por época não aparecia em lugar nenhum. O aviso só falava em datas ("Falta a 2ª medição: meça de novo entre…").
+- **Por que uma medição não basta:** uma medição diz quanto capim tem hoje (altura × densidade), não quanto ele cresce. A capacidade (UA/ha) vem do crescimento. O capim cresce cerca de 3 mm por dia nas águas e a régua erra 2 a 3 cm por leitura: com menos de 14 dias o erro pesa mais que o crescimento.
+- **Decisão 1 — a capacidade estimada:** sem par de medições do pasto e sem capacidade digitada, vale a **estimada pela curva do capim** com rendimento 1 (o que a Embrapa espera do capim sem adubo de manutenção, D-PROD-470): capacidade do mês = curva do capim no mês × 50% ÷ 10 kg MS por UA × ha, nos 12 meses e nas 3 épocas, como a medida.
+  - **Ordem:** medida no pasto > digitada no cadastro do pasto > estimada pelo capim. Assim que houver um par, vale a medida.
+  - **Só com capim de pastejo:** a cultura do pasto precisa ser de pastagem (sem tipo conta como pastagem). Pasto sem capim, com lavoura, silagem ou capineira, ou sem hectares, continua sem capacidade, e a tela pede o capim: "Sem capim no cadastro do pasto: escolha o capim para ver a estimativa da Embrapa, ou digite a capacidade."
+  - **De onde vem a curva, escrito na tela:** "estimativa da Embrapa para Marandu (braquiarão)" (capim da lista), "estimativa pela espécie: Brachiaria (…)" (fora da lista, o grupo da espécie) ou "estimativa pelo crescimento do cadastro de …" (meses digitados em "Ajustar números").
+  - **Não herda o medido de outro pasto:** a estimada é a curva do capim, igual para todo pasto do mesmo capim. O erro que a D-PROD-465 tirou (107 pastos de Marandu com 7,6 UA/ha pela medição de um só, na tabela antiga) não volta: com a curva da Embrapa, o Marandu dá 2,45 a 2,70 UA/ha nas águas, 1,60 a 1,90 na transição e 0,15 a 0,70 na seca.
+  - **Vale em todo lugar, marcada:** no painel do pasto ("Capacidade estimada", com a linha "Ajustar ao seu pasto"), nos Detalhes do pasto (célula com "estimada", a dica e a nota), na % da capacidade, no alerta ("acima da capacidade estimada do pasto"), nas cores de ocupação do mapa e nos Insights.
+- **Decisão 2 — o aviso de medir:** a rotina do pastejo rotacionado já fecha o par: mede na entrada, mede na saída e, depois do descanso, mede na próxima entrada. O par saída → próxima entrada mostra o que o capim cresceu no descanso, sem gado comendo.
+  - **Com medição:** "Meça na próxima entrada do gado (de DD/MM/AAAA a DD/MM/AAAA): aí o app sabe quanto o capim cresceu no descanso." A janela continua de 14 a 60 dias depois da última medição.
+  - **Sem medição:** "Sem medição: meça na saída do gado e de novo na próxima entrada (de 14 a 60 dias depois), ou digite a capacidade no cadastro do pasto."
+  - **A última passou de 60 dias:** "… meça na próxima saída ou entrada do gado e de novo de 14 a 60 dias depois, para o app saber quanto o capim cresce."
+  - Com a estimada, o aviso aparece junto, como o que falta para ajustar ao pasto; com a medida ou a digitada, não aparece.
+- **Substitui:** a D-PROD-465 (decisão 3, "sem as duas, o pasto fica sem capacidade") e, na D-PROD-470, "sem as duas, nenhuma" e o texto "Falta a 2ª medição". O resto da D-PROD-465 e da D-PROD-470 não muda.
+- **Em produção:** os 107 pastos de Marandu (3.157,9 ha) passam a mostrar a estimada; em dezembro, 2,45 UA/ha. O pasto medido em 07/12 e 08/12 mostra "Meça na próxima entrada do gado (de 22/12/2026 a 06/02/2027)". Nenhum dado muda no banco.
+- **Limite:** a curva é a do Brasil Central sem adubo; pasto adubado ou fraco só aparece com as medições. Na seca a estimada fica baixa (só o que o capim cresce; o capim guardado no pasto, como no diferimento, entra pelos dias de pastejo, não pela capacidade), então gado na seca tende a aparecer acima da capacidade estimada.
+- **Paridade (R14):** a mesma conta e os mesmos textos no app, no site no computador e no site no celular; `config/paridade-app-site.json` não muda.
+- **Testes:** `tests/smoke/capacidadeEstimadaD475.test.jsx` (8 casos: o Marandu em 57,18 ha com as 3 épocas; de onde vem a curva; a ordem e quem fica sem; os avisos; o plano; o painel; os Detalhes; as cores do mapa). Ajustados à regra nova: `crescimentoCapacidadeD458` (CAP-2, CAP-3 e PLANO-4).
+- **Relatório:** [`MAIKE-CAPACIDADE-ESTIMADA-D475-REPORT.md`](./MAIKE-CAPACIDADE-ESTIMADA-D475-REPORT.md).
+
+## D-PROD-476 — Vidro líquido bem visível e toque dos botões como no iPhone; o submenu do topo desfoca o que está atrás
+
+**Data:** 2026-12-08 · **Origem:** o proprietário, depois da D-PROD-473 publicada: queria agora o vidro de verdade ("bem visível") e "isso dos botões também … quero efeito nativo do iphone". No computador, com o print do submenu do topo no tema escuro: "alguns modelos vidros ficaram muito … da para ver o fundo de algo lá trás" · **Migration:** nenhuma · **Servidor:** não muda · **Build novo do app:** não precisa (chega pela atualização automática)
+
+> **Superada pela D-PROD-479 (2026-12-08):** o proprietário pediu o visual de antes do vidro líquido. O código desta decisão foi desfeito por inteiro; a entrada e o relatório ficam como histórico.
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou o marcador da `main` em D-PROD-475, reservado pela PR #569 (capacidade pelo capim); a D-PROD-474 ficou com a PR #568 (escolha no mapa em lote). Esta é a **D-PROD-476** e o marcador passa a D-PROD-477. Conferido de novo depois do merge da `main` (regra A5): a PR #569 entrou com a D-PROD-475 e a `main` indica `Próxima decisão: D-PROD-476`, que fica.
+
+- **Por que o submenu do topo deixava ver nítido o que estava atrás:** o cabeçalho e o menu do computador tinham o desfoque (`backdrop-filter`) na própria barra. Uma caixa com desfoque prende o desfoque de quem está dentro dela: o submenu, filho do menu, só enxergava a própria barra, e a página atrás dele aparecia sem desfoque, através de 80% de cor. **Decisão:** o desfoque de toda barra (cabeçalho e menu do computador, cabeçalho do celular, barra de baixo) fica numa camada `::before` atrás do conteúdo, com `isolation: isolate` na barra. O submenu passa a desfocar a página de verdade. A cor e o desenho das barras não mudam por isso.
+- **Por que o vidro não aparecia:** branco a 62–80% sobre uma página clara parece sólido, e os botões que flutuam sobre o mapa eram sólidos (o vidro estava só nas barras). **Decisão (vidro líquido):**
+  1. **Barras bem mais transparentes:** cabeçalho e menu do computador 58% (era 70%), cabeçalho do celular 46–48% (era 62%), barra de baixo 52–55% (era 72%), folha de baixo e janelas 78–80% (era 86%). O desfoque puxa a cor de trás (`saturate(190%)`). Os menus e listas de opções continuam a 80%: é onde se lê.
+  2. **Borda de luz e sombra do vidro:** `--ds-vidro-brilho` (borda de 1px clara) e `--ds-s-vidro` (sombra sem `inset`, G2) no cabeçalho do celular, na barra de baixo e nos botões de vidro.
+  3. **Botões de vidro:** os redondos do mapa (localização, Mover, régua) com `--ds-vidro-botao` (50%) e `--ds-blur-botao`; o resumo de baixo do mapa com `--ds-vidro`; as opções do + flutuante dos cadastros com `--ds-vidro-forte`. Ligados (verdes) continuam sólidos.
+  4. **Barra de baixo do celular em cápsula:** a cápsula de vidro fica solta das bordas (8px dos lados), arredondada, com a borda de luz; em volta dela o conteúdo aparece. A caixa da barra (altura e a folga da área segura `--mk-tabbar-fundo`, D-PROD-466) não muda, então o + flutuante (74px acima) e o resto continuam no lugar. A aba ativa ganha a **lente** (pílula clara atrás do ícone e do nome, `--ds-vidro-lente`) e fica verde; o traço verde em cima saiu.
+- **Toque como no iPhone (substitui o "encolhe para 96%" da D-PROD-473):**
+  1. todo botão **escurece na hora** em que o dedo encosta (40%, `--ds-dur-apagar` 40ms) e **clareia devagar** ao soltar (`--ds-dur-acender` 240ms), sem mudar de tamanho;
+  2. o **botão de vidro** (redondos do mapa, Filtro e Visualização do mapa, "abrir" do resumo, os do cabeçalho do celular e as abas da barra de baixo) **não escurece: cresce como uma bolha** (112%; aba, 108%) e clareia (`--ds-vidro-aceso`), e volta com a mola;
+  3. o **botão grande** (linha, cartão, botão da largura da tela) escurece menos (70%) e encolhe para 98%;
+  4. com "reduzir movimento", nada cresce nem encolhe: o botão apertado só escurece.
+  - Quem marca o botão continua sendo `src/lib/tema/toque.js` (sem mudança de comportamento; só os comentários). Só `opacity` e `scale` mexem.
+- **Vibração:** o motor de vibração do iPhone já está no app desde a D-PROD-461 (Salvar/Excluir e interruptores, onde o próprio iPhone vibra). O iPhone não vibra ao tocar num botão comum, então isso não muda. Não precisa de build novo no Codemagic: as telas do app e do site são as mesmas (R14), e o vidro e o toque chegam pela atualização automática.
+- **Não muda:** tamanhos, cores de texto, campos, painéis do Mapa Geral e cartões (sólidos); os três casos sem vidro (aparelho fraco, navegador sem desfoque, menos transparência) trocam também os tokens novos por sólidos.
+- **Paridade (R14):** igual no app do iPhone, no app do Android, no site no computador e no site no celular. Nada novo pergunta pela plataforma; `config/paridade-app-site.json` não muda.
+- **Medido (Chromium):** submenu do topo no escuro, antes: o texto da tabela atrás aparecia nítido; agora aparece desfocado. Celular (393 × 852): botão redondo do mapa em `rgba(255,255,255,.5)` com `blur(12px) saturate(1.9)`; apertado, `scale` 1.12 e fundo `rgba(255,255,255,.86)`; botão comum apertado com opacidade 0,4. O mapa de satélite não carrega no ambiente de teste: as imagens de comparação usam um fundo listrado no lugar dele.
+- **Limite:** o desfoque de verdade no iPhone e no Android não roda aqui. Precisa da confirmação do proprietário nos aparelhos depois da atualização automática.
+- **Testes:** `tests/smoke/vidroLiquidoD476.test.js` (tokens nos dois temas e nos casos sem vidro; desfoque das barras na camada de trás; cápsula da barra de baixo sem mudar a caixa; lente; botões de vidro; toque que escurece, vidro que cresce, botão grande, reduzir movimento; nada pergunta pela plataforma). `designSystemVidroD462.test.js` aceita os botões de vidro e a camada do topo; `designSystemSelecaoNavegacaoD462.test.js` troca o traço verde pela lente.
+- **Relatório:** [`MAIKE-VIDRO-LIQUIDO-D476-REPORT.md`](./MAIKE-VIDRO-LIQUIDO-D476-REPORT.md).
+
+## D-PROD-477 — O site avisa quando saiu uma versão nova, com "Atualizar agora"
+
+**Data:** 2026-12-08 · **Origem:** o que ficou para depois na D-PROD-474 ("o site avisar sozinho que saiu versão nova"): o proprietário deixou de ver uma correção publicada porque a janela do site estava na versão antiga · **Migration:** nenhuma · **Servidor:** não muda · **Build:** o build do site passa a publicar `/app-versao.json` · **APK/TestFlight:** não precisa
+
+> **Numeração:** nasceu D-PROD-476. A `main` indicava `Próxima decisão: D-PROD-475`, que ficou com a PR #569 (capacidade estimada pelo capim); antes de esta PR abrir, a PR #570 (vidro bem visível) reservou a D-PROD-476, e esta ficou com a **D-PROD-477**, reservada pelo título da PR #571. Com ela aberta, a `main` recebeu a D-PROD-475, a D-PROD-476 e a D-PROD-478 (PR #572, efeito líquido, que pulou a 477) e indica `Próxima decisão: D-PROD-479`, que não muda com esta PR. Conferir de novo antes do merge (regra A5).
+
+- **O problema:** só o app Android/iOS se atualiza sozinho (D-PROD-294). A janela do site (no navegador ou instalada no computador) fica com o código que carregou ao abrir até ser fechada e aberta de novo, e ninguém avisa.
+- **Achado:** o site publicado não tinha `/app-versao.json` (respondia 404). O arquivo só era gravado dentro do pacote do app (`scripts/app/pacote-atualizacao.mjs`) e do APK. Sem ele o site não tem como saber a versão publicada.
+- **Decisão 1 (o site publica a versão):** o build da Vercel grava `dist/app-versao.json` com o commit (`node scripts/app/versao-do-pacote.mjs dist`, o mesmo script do APK), entregue sem cache (`Cache-Control: no-store` em `vercel.json`).
+- **Decisão 2 (a janela confere):** `src/lib/app/versaoDoSite.js` guarda a versão lida ao abrir e lê de novo ao voltar para a janela (foco ou aba visível, no máximo uma leitura por minuto), quando a internet volta e a cada 5 minutos com a janela à vista. Também confere na hora quando um arquivo da tela não vem do servidor (a biblioteca do mapa da D-PROD-474 e as telas carregadas sob demanda da D-PROD-304), que é o sinal mais forte de versão nova.
+- **Decisão 3 (o aviso):** versão diferente mostra "Saiu uma versão nova — Salve o que estiver fazendo e toque em Atualizar agora.", com o botão **Atualizar agora**. É o mesmo `AvisoDeVersao` do app, no mesmo cartão. O aviso fica na tela até a pessoa decidir; fechado no X, volta depois de 30 minutos.
+- **Decisão 4 (nunca recarrega sozinho):** só o botão recarrega, e ele espera a pessoa:
+  - **sem internet:** não recarrega (o site não abre sem internet, e o que foi feito sem internet ficaria fora de alcance) e diz "Sem internet agora";
+  - **algo digitado e não salvo:** pergunta antes ("Há dados não salvos" · Voltar / Atualizar assim mesmo);
+  - **itens na fila de envio, com internet:** envia a fila antes de recarregar (espera até 8 segundos; o que não foi continua guardado e sai depois).
+- **"Digitado e não salvo":** não existe um registro único dos formulários abertos. `src/lib/app/camposMexidos.js` responde pela própria tela: um campo de texto em que a pessoa digitou, que continua na tela e não está vazio. Salvar ou cancelar fecha o formulário e o campo sai da tela. Campos de busca e de filtro não contam. Na dúvida a resposta é "sim" e a pessoa confirma. Marcações que não são texto (um desenho no mapa, uma caixa marcada) não são percebidas: por isso o aviso pede para salvar antes.
+- **Sem internet ou sem resposta do servidor:** não avisa e não acusa erro. Se a leitura ao abrir não responde, a primeira que responder vira a versão da janela.
+- **Paridade (R14):** a diferença é do aparelho. O app recebe o pacote novo pelo mecanismo dele e mostra os avisos dele; o site não tem pacote, então confere a versão publicada. Só o `src/main.jsx` (que já estava na lista de `config/paridade-app-site.json`) liga a conferência, e só fora do app; nenhum arquivo novo pergunta pela plataforma. No app os avisos do site nunca aparecem, e no site os do app nunca aparecem.
+- **Correção no aviso do app, achada ao reaproveitar o cartão:** em "Versão nova do app pronta", o X de fechar ficava dentro do cartão clicável e também trocava a versão na hora. Agora fechar é só fechar.
+- **Contrato:** `versaoPublicada.js` (a leitura de `/app-versao.json`, uma só para o app e o site), `versaoDoSite.js` (`iniciarConferenciaDeVersaoDoSite`, `conferirVersaoDoSite`, `versaoNovaDoSite`, `EVENTO_VERSAO_NOVA_NO_SITE`), `atualizarSiteAgora.js`, `camposMexidos.js`, `arquivoNaoVeio.js` (`avisarArquivoNaoVeio`). `MaikeToastCard` ganha `action` (um botão dentro do cartão). `gatilhosDeSincronizacao.js` exporta `temAlgoEsperando`.
+- **O que NÃO muda:** a atualização do app; a recarga única da D-PROD-304 quando uma tela não carrega; a mensagem do mapa da D-PROD-474. As janelas abertas antes desta publicação só passam a avisar depois de fechadas e abertas uma vez (o código antigo não confere nada).
+- **Conferência:** `tests/smoke/versaoNovaNoSiteD477.test.jsx` (20 casos: versão igual, versão diferente, sem internet, servidor sem resposta, clique em atualizar, dados não salvos, fila, app sem duplicidade) e o site rodando num navegador de verdade, no computador (1440 × 900) e no celular (390 × 844). Não foi conferido em produção: só vale depois do primeiro build publicado com o arquivo de versão.
+
+## D-PROD-478 — Efeito líquido: as opções abrem como uma gota que sai do botão e os botões que flutuam são líquidos
+
+**Data:** 2026-12-08 · **Origem:** o proprietário, com a D-PROD-476 publicada e duas telas de um app de referência: "você fez muito ruim … eu não quero o estilo vidro … quero o efeito de líquido … olha os modelos de abertura, eles abrem tipo gota … meus botões, essas coisas" · **Migration:** nenhuma · **Servidor:** não muda · **Build novo do app:** não precisa (chega pela atualização automática)
+
+> **Superada pela D-PROD-479 (2026-12-08):** o proprietário pediu o visual de antes do vidro líquido. O código desta decisão foi desfeito por inteiro; a entrada e o relatório ficam como histórico.
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou o marcador da `main` em D-PROD-477, reservado pela PR #571 (aviso de versão nova no site). Esta é a **D-PROD-478** e o marcador passa a D-PROD-479.
+
+- **O que as telas do proprietário mostram:** o menu cresce a partir do botão que o abriu, como uma gota; os botões do topo são círculos de vidro soltos, sem barra atrás, com o título solto sobre a tela; o menu aberto é bem redondo, claro e translúcido.
+- **O que estava errado (achado nesta missão):**
+  1. **Duas aberturas no mesmo lugar.** Nas telas de cadastro, o script `movimentoBase1.js` (D-PROD-165) já fazia a janela nascer do botão; a animação de CSS da D-PROD-473 rodava junto. O script media a janela encolhida pelo CSS e errava o ponto de partida: a janela saía do canto errado.
+  2. **O vidro sem desfoque enquanto abria.** O script punha um `filter` de desfoque no invólucro da janela. Uma caixa com `filter` prende o desfoque de quem está dentro dela: durante a abertura o fundo aparecia nítido através do vidro e só borrava no fim (Android e computador).
+  3. **Dois toques no mesmo botão.** O script encolhia o botão (para 90–97%) e o CSS da D-PROD-476 o inchava (112%), os dois na propriedade `scale`. O do script ganha: nas telas de cadastro o botão de vidro não inchava.
+  4. **O submenu do topo (computador) não animava.** Ele já está na página, escondido: a animação de abrir rodava uma vez só, com ele escondido.
+- **Decisão (efeito líquido):**
+  1. **A gota, uma só.** Nas telas de cadastro quem abre é o script: a janela **inteira** (fundo de vidro, borda) começa encolhida no contorno do botão, redonda e da largura dele (até 44px), cresce, estica para os lados (104,5% × 93%), depois para baixo (98,2% × 103,5%) e assenta, em 560 ms; ao fechar, volta para o botão em 210 ms. A janela leva `data-mk-nasceu`, e nela a gota do CSS e as animações antigas de cada componente não rodam. Onde o script não roda (Mapa Geral e as demais telas), a gota é do CSS (`ds-gota-abrir`, 460 ms), a partir do ponto de origem do componente. O que está escrito aparece logo depois da forma.
+  2. **Sem `filter`** na janela e no invólucro: o vidro fica desfocado do começo ao fim da abertura.
+  3. **Opções mais líquidas:** raio 22px (era 14), itens com 16px acompanhando a curva, vidro a 68% no claro e 66% no escuro (era 80%) com desfoque de 30px (`saturate(200%)`), borda de luz (`--ds-vidro-brilho`) no lugar da borda cinza e a sombra da gota (`--ds-s-gota`).
+  4. **Cabeçalho do celular sem barra:** sai o cartão de vidro da D-PROD-476. O título fica solto sobre a tela e cada botão (voltar, usuário, ✕, ações) é uma gota de vidro separada (`--ds-vidro-botao`, borda de luz, `--ds-s-vidro`, `--ds-blur-botao`). O ✓ Salvar continua verde.
+  5. **Botões líquidos:** os que flutuam (redondos do mapa, do cabeçalho do celular e das listas, o + flutuante e as opções dele, fechar e novo da folha, pílulas de filtro, abas da barra de baixo) incham achatando um pouco (115% × 109%; os compridos, 110% × 104%) e, ao soltar, balançam como uma gota até assentar (520 ms). Não escurecem. O script deixa de encolher o botão que o toque do Design System cobre (continua cedendo só opções de lista e itens de menu). A pílula de filtro é um `<span>` em volta dos botões dela: quem a incha inteira é o script, e os botões de dentro ficam parados. Os demais botões continuam como na D-PROD-476: escurecem na hora e clareiam devagar.
+  6. **A lente da aba ativa** (barra de baixo) cai como uma gota quando a aba muda.
+  7. **O submenu do topo** abre em gota quando o mouse chega no item.
+- **Não muda:** a folha de baixo do celular (sobe como folha; é assim que as listas de escolha abrem no celular), as janelas centrais, tamanhos, cores de texto, campos, a cápsula da barra de baixo, o + verde, os botões ligados (verdes) e os painéis do Mapa Geral. Os três casos sem vidro continuam trocando os tokens por sólidos. Com "reduzir movimento", nada disso anima.
+- **Fica para uma missão própria (dito ao proprietário):** o conteúdo passar desfocado **por baixo** dos botões do topo e da barra de baixo. Hoje cada tela rola numa área que começa abaixo do cabeçalho e dos filtros e termina acima da barra de baixo; para o conteúdo passar por baixo é preciso mudar a estrutura de rolagem de cada tela.
+- **Paridade (R14):** igual no app do iPhone, no app do Android, no site no computador e no site no celular. Nada novo pergunta pela plataforma; `config/paridade-app-site.json` não muda.
+- **Medido (Chromium):** celular 393 × 852, menu do usuário em Parceiros: aos 40 ms uma gota redonda de vidro logo abaixo do botão; aos 130 ms a janela a 80% com o texto surgindo; aos 280 ms esticada para os lados; aos 560 ms assentada; o fundo desfocado em todos os quadros. Botão "Abrir pesquisa" apertado com ponteiro de verdade: `scale` 1.15 × 1.09, sem animação do script; solto, no meio do balanço, 0.95 × 1.05. Computador 1280 × 760: submenu do topo abre em gota no passar do mouse; menu do usuário nasce do botão.
+- **Limite:** o desfoque e o movimento de verdade no iPhone e no Android não rodam aqui. Precisa da confirmação do proprietário nos aparelhos depois da atualização automática.
+- **Testes:** `tests/smoke/efeitoLiquidoD478.test.js` (tokens; a gota do CSS; uma gota só com `data-mk-nasceu`; submenu do topo; cabeçalho do celular sem barra; botões líquidos e lente; o script sem `filter` e sem encolher o botão; reduzir movimento; nada pergunta pela plataforma). Atualizados: `base1Movimento.test.jsx` (a gota do script; o aperto vale para opção de lista), `vidroToqueD473.test.js`, `vidroLiquidoD476.test.js`, `designSystemVidroD462.test.js` e `designSystemSelecaoNavegacaoD462.test.js`.
+- **Relatório:** [`MAIKE-EFEITO-LIQUIDO-D478-REPORT.md`](./MAIKE-EFEITO-LIQUIDO-D478-REPORT.md).
+
+## D-PROD-479 — O visual volta ao de antes do vidro líquido (desfaz as D-PROD-473, D-PROD-476 e D-PROD-478)
+
+**Data:** 2026-12-08 · **Origem:** o proprietário, com a D-PROD-478 publicada: "não está igual os aplicativos padrões … os botões estilo vidro não tá legal, ele tá transparente e pegando o fundo, eu quero o modelo de antes, volte tudo o modelo de antes desses vidros e depois disso escreva tudo em linguagem swift" · **Migration:** nenhuma · **Servidor:** não muda · **Build novo do app:** não precisa (chega pela atualização automática)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-479, o marcador da `main`; a D-PROD-477 segue reservada pela PR #571 (aviso de versão nova no site). O marcador passa a D-PROD-480.
+
+- **Por quê:** três missões seguidas tentaram imitar, com efeitos de página, o vidro que o iPhone desenha nos aplicativos dele. O proprietário não aprovou nenhuma: o botão de vidro fica transparente e mostra o que está atrás, e o resultado não fica igual ao dos aplicativos do aparelho. O vidro do sistema é desenhado pelo aparelho, só para peças nativas; uma página não tem acesso a ele.
+- **Decisão:**
+  1. **Desfeitas por inteiro** as D-PROD-473, D-PROD-476 e D-PROD-478 (PRs #567, #570 e #572). Os arquivos de tela e de teste que elas mudaram voltam a ser exatamente os da `main` antes da PR #567 (commit `30508d68d`). O que as outras missões do dia mudaram (D-PROD-474 e D-PROD-475) fica.
+  2. **Volta a valer o Design System da D-PROD-462 como estava:** vidro só nas barras (cabeçalho e menu superior do computador, cabeçalho e barra de baixo do celular); botões, menus, opções, folhas e cartões sólidos. A barra de baixo do celular volta a encostar nas bordas e o cabeçalho do celular volta a ser um cartão.
+  3. **Saem** `src/styles/ds-movimento.css` e `src/lib/tema/toque.js` (as animações de abrir e o toque do DS). O movimento das telas de cadastro volta a ser o da D-PROD-165 (`movimentoBase1.js`).
+  4. **O histórico fica:** as entradas D-PROD-473, D-PROD-476 e D-PROD-478 e os três relatórios continuam no repositório, marcados como superados por esta.
+- **O que vem depois (não é desta missão):** a camada de navegação do iPhone (barra de baixo, topo, os botões delas, menus, folhas e seletor de data) escrita na linguagem nativa do aparelho e compilada no build do app, para ser desenhada pelo próprio sistema. Terá decisão própria, com a exceção à R14 que ela pede e a regra de onde fica a lista de abas e botões (um lugar só).
+- **Não muda:** tamanhos, cores, campos, tabelas, o tema claro e escuro, `.mg-dp-field`, `.mg-dp-icon` e `data-min`/`data-max` do `MgDatePicker`, as datas do iPhone (D-PROD-468 e D-PROD-469), a área segura (D-PROD-466) e o Cancelar/Salvar só no topo do celular (D-PROD-467).
+- **Paridade (R14):** vale igual no app do iPhone, no app do Android e no site. Nada novo pergunta pela plataforma.
+- **Medido (Chromium, celular 393×852 e computador 1280×760):**
+  - `git diff 30508d68d -- src index.html` só mostra arquivos das D-PROD-474 e D-PROD-475 (mapa e pastagem); nenhum arquivo de estilo, tema ou movimento difere.
+  - Menu do usuário no celular: fundo `rgb(255, 255, 255)`, sem `backdrop-filter`, raio 14px. Botão + flutuante: verde sólido, sem `backdrop-filter`. Nenhum `data-ds-toque` na página.
+  - Submenu do topo no computador: fundo `rgb(255, 255, 255)`, sem `backdrop-filter`, opacidade 1 (não deixa ver o que está atrás).
+- **Limite:** conferido no navegador, nos tamanhos de celular e de computador. No iPhone e no Android quem confirma é o proprietário, depois da atualização automática.
+- **Testes:** `tests/smoke/voltaAntesDoVidroD479.test.js` (os arquivos do toque e do movimento saíram e ninguém os chama; os tokens do vidro líquido saíram; fora do arquivo das barras o DS só tira o desfoque; o movimento das telas de cadastro sem as marcas da gota). Voltam ao texto de antes: `designSystemVidroD462.test.js`, `designSystemSelecaoNavegacaoD462.test.js` e `base1Movimento.test.jsx`. Saem com o código que testavam: `vidroToqueD473.test.js`, `vidroLiquidoD476.test.js` e `efeitoLiquidoD478.test.js`.
+- **Relatório:** [`MAIKE-VOLTA-ANTES-DO-VIDRO-D479-REPORT.md`](./MAIKE-VOLTA-ANTES-DO-VIDRO-D479-REPORT.md).
+
+## D-PROD-480 — No iPhone, a barra de baixo é a do sistema, escrita na linguagem nativa do aparelho
+
+**Data:** 2026-12-08 · **Origem:** o proprietário, depois de três tentativas de imitar o vidro do iPhone com efeitos de página (D-PROD-473, D-PROD-476 e D-PROD-478, desfeitas pela D-PROD-479): "não está igual os aplicativos padrões", e pediu a navegação na linguagem nativa do aparelho, com o build do app fazendo o resto ("escreva tudo em linguagem swift") · **Migration:** nenhuma · **Servidor:** não muda · **Build novo do app:** **precisa** (o código nativo não chega pela atualização automática)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-480, o marcador da `main`. O marcador passa a D-PROD-481.
+
+- **Por quê:** o vidro, a lente que desliza entre as abas e o toque dos aplicativos do iPhone são desenhados pelo próprio aparelho, e só para peças nativas. Uma página dentro do app não tem acesso a isso; por isso as imitações não ficaram iguais.
+- **Decisão (o caminho):** a **camada de navegação** do iPhone passa a ser nativa, peça por peça: barra de baixo (esta missão), depois o topo com os botões e os menus, as folhas e as confirmações. O **conteúdo** das telas (mapa, listas, formulários) continua o mesmo, igual no Android e no site. Reescrever as telas na linguagem do aparelho fica fora: seria refazer o sistema e manter dois.
+- **Decisão (esta missão, a barra de baixo):**
+  1. **Código nativo** em `ios/App/App/NavegacaoNativa.swift`: a janela do app passa a ser a página (como antes) com a barra de abas do sistema por cima. O toque na barra vai para a barra; todo o resto vai para a página.
+  2. **A página manda, o sistema desenha.** A página envia a lista de abas, a aba ativa, o tema e quando a barra aparece (`src/lib/nativo/abasNativasIos.js`, `useAbasNativasIos.js`). O toque numa aba volta para a página, que faz exatamente o que o toque na barra dela faz: mesma navegação, mesma trava de permissão, mesmo "Módulos".
+  3. **Um lugar só para a lista:** as abas são as de `FIXED_MOBILE_NAV_ITEMS` (`src/Layout.jsx`). Cada aba tem um símbolo do sistema (`SIMBOLO_DA_ABA`); um teste falha se uma aba nova ficar sem símbolo.
+  4. **A barra da página vira âncora.** Com a barra do sistema ligada, a da página fica no lugar, invisível e sem toque nos itens. É ela que diz quando a do sistema aparece: some com registro aberto, em tela larga e quando uma folha ou um diálogo a cobre.
+  5. **Reserva:** site, Android, iPad, iPhone com build antigo e qualquer falha de chamada continuam com a barra da página, como hoje. A barra do sistema nasce escondida e só aparece quando a página pede.
+  6. **Cor e tema do Design System:** a cor da aba ativa é `--ds-acento-texto`, lida da página; o tema da barra segue a escolha do app (claro, escuro, sistema).
+  7. **Fora da barra:** numa tela que não é uma das quatro abas, a marca fica em Módulos (a barra do sistema sempre marca uma aba).
+- **R14 (paridade):** as abas, a ordem, a trava e os destinos são os mesmos nos três lugares; no iPhone quem desenha é o aparelho. É o mesmo caso da D-PROD-461 (lista de opções e seletor de data do sistema). Só `src/lib/nativo/abasNativasIos.js` pergunta pela plataforma, e está em `config/paridade-app-site.json` com o motivo.
+- **Compilação conferida sem custo:** o workflow `app-ios-compila` compila o app do iPhone sem assinar, numa PR que mexe em `ios/**`. O repositório é público, então a máquina é gratuita. O build que vai para o aparelho continua sendo o do `codemagic.yaml`, iniciado à mão pelo proprietário.
+- **Não muda:** o Android, o site, o conteúdo das telas, o + flutuante, a área segura (D-PROD-466), as datas (D-PROD-468 e D-PROD-469), a atualização automática e o `nativoMinimo` (o pacote novo roda nos builds antigos, com a barra da página).
+- **Limite:**
+  - Não há aparelho nem simulador aqui: o código nativo foi conferido contra o código-fonte da ponte nativa e pela compilação do `app-ios-compila`. O desenho e o toque quem confirma é o proprietário, com o build novo no iPhone.
+  - O vidro novo da barra só aparece no iOS 26 em diante; em iPhone mais antigo aparece a barra anterior do sistema.
+  - O conteúdo das listas ainda não passa por baixo da barra (cada tela rola numa área que termina acima dela); no Mapa Geral o mapa já passa. Mudar a rolagem das telas é missão própria.
+- **Testes:** `tests/smoke/abasNativasIosD480.test.jsx` (as abas no formato do sistema e um símbolo para cada; a âncora; nada é chamado fora do iPhone com build novo; a página manda abas, ativa, tema e quando aparecer; o toque volta para a página; com a página travada o toque só fecha a janela; falha volta para a barra da página; os nomes do código nativo, do projeto e da página batem; a lista da paridade).
+- **Relatório:** [`MAIKE-IPHONE-BARRA-NATIVA-D480-REPORT.md`](./MAIKE-IPHONE-BARRA-NATIVA-D480-REPORT.md).
+
+## D-PROD-481 — Atividades, fatia E2: máquina e mão de obra no lançamento
+
+**Data:** 2026-12-08 · **Origem:** o proprietário liberou a fatia E2 ("Pode começar a fatia E2") e escolheu: na máquina, digitar só a leitura final ("a inicial já viria automática"); bens: máquina ou veículo e o implemento; mão de obra em horas ou diárias; máquina e mão de obra só no lançamento (o modelo continua só com os produtos). PR #575.
+
+> **Numeração:** a `main` indicava `Próxima decisão: D-PROD-480`, reservada pela PR #574; esta ficou com a D-PROD-481. Com a #574 mergeada, o marcador da `main` passou a D-PROD-481, a desta PR. Conferir de novo antes do merge (regra A5). O número não está no `migration.sql`: renumerar não muda o checksum.
+
+- **Decisão:** o lançamento da etapa cujo Tipo de atividade pede máquina ou mão de obra grava as máquinas (com o medidor) e a mão de obra (o parceiro Funcionário).
+- **Máquina:** máquina ou veículo ativo da fazenda, com medidor contador; implemento opcional. A **leitura inicial vem sozinha**: a maior leitura do bem até a data do lançamento (cadastro, abastecimentos confirmados e as finais das máquinas em vigor). Sem leitura até a data, a pessoa digita a inicial. A final é maior que a inicial e não passa da primeira leitura depois da data; acima do salto máximo do tipo do bem, a tela pede confirmação (`confirmar_salto`). Até 10 por lançamento, sem repetir.
+- **Série do medidor:** a leitura final das máquinas em vigor entra na série do bem (origem `APONTAMENTO`), para a leitura atual, o piso do ajuste no cadastro e os vizinhos de um abastecimento.
+- **Mão de obra:** parceiro ativo da fazenda com o papel Funcionário, em `HORA` ou `DIARIA` (até 31 diárias por linha), quantidade > 0. Diarista abre em diárias, os outros em horas. Até 20, sem repetir.
+- **Custo:** o custo unitário do cadastro naquele dia (custo de uso do bem; hora ou diária do funcionário) fica guardado na linha para a fatia F. A E2 não mostra custo.
+- **Editar:** sem a chave, as linhas não mudam; mudar a data com máquina é recusado (`data_com_maquina`). Trocar marca as antigas com `excluido_em` e grava as novas. Com leitura maior depois no mesmo bem, recusa (`APONTAMENTO_MAQUINA_LEITURA_POSTERIOR`, 409): só o último. `operation_id` obrigatório com qualquer lista.
+- **Excluir:** com qualquer linha (produto, máquina ou mão de obra), a exclusão é lógica; nada com custo é apagado. "Só o último" vale para as máquinas.
+- **Cadastros:** bem usado como máquina ou implemento não é excluído (`BEM_PATRIMONIAL_EM_USO`, vínculo `processos`); parceiro usado na mão de obra também não (`PARCEIRO_EM_USO`, vínculo `processos`).
+- **Listas da tela:** `GET /processos-area/opcoes/maquinas`, `/opcoes/maquinas/:bemId/leitura`, `/opcoes/implementos` e `/opcoes/funcionarios`, só com login.
+- **Paridade (R14):** o mesmo no app, no site no computador e no site no celular; `config/paridade-app-site.json` não muda.
+- **Banco:** a migration `20261215100000_atividades_maquina_mao_de_obra` é só EXPAND: 2 tabelas novas (`ApontamentoAtividadeMaquina`, `ApontamentoAtividadeMaoObra`) com `cliente_id`, índices que começam por ele, 4 CHECKs e RLS; nenhuma coluna em tabela antiga. sha256 `e2445c70…bec4e`. **Aplicada em produção em 2026-12-08**, antes do merge, com o GO escrito do proprietário ("Pode aplicar"): 101 concluídas, 114 tabelas (runbook e leituras no relatório).
+- **Fora desta fatia:** F (custo e carência) e G (Mapa Geral e sem internet).
+- **Relatório:** [`MAIKE-ATIVIDADES-E2-REPORT.md`](./MAIKE-ATIVIDADES-E2-REPORT.md). Contrato: [`MAIKE-ATIVIDADES-E2-CONTRATO.md`](./MAIKE-ATIVIDADES-E2-CONTRATO.md).
+
+## D-PROD-482 — No iPhone, o topo é o do sistema: título, botões e menus em código nativo
+
+**Data:** 2026-12-08 · **Origem:** o proprietário ("escreva tudo em linguagem swift … e os botões também"); segunda peça do caminho da D-PROD-480 · **Migration:** nenhuma · **Servidor:** não muda · **Build novo do app:** **precisa** (o código nativo não chega pela atualização automática)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou o marcador da `main` em D-PROD-481, reservado pela PR #575 (Atividades, fatia E2). Esta é a **D-PROD-482** e o marcador passa a D-PROD-483. Conferido de novo depois do merge da `main` (regra A5): a PR #575 entrou com a D-PROD-481 e a `main` indica `Próxima decisão: D-PROD-482`, que fica.
+
+- **Por quê:** os botões de vidro, o título e os menus que abrem do próprio botão são desenhados pelo aparelho, e só para peças nativas (D-PROD-480). Depois da barra de baixo, o topo é a peça que mais aparece.
+- **Decisão:**
+  1. **Código nativo** em `ios/App/App/TopoNativo.swift`: uma barra de cima do sistema, sem fundo, por cima da página. Os botões, o título e os menus são os do sistema. O toque dentro da barra é dela; o resto da tela continua da página.
+  2. **A página descreve, o sistema desenha.** `src/lib/nativo/topoNativoIos.js` lê o cabeçalho que a página mostra agora (`.mk-mhdr` do `Layout`): título, subtítulo, os botões de cada lado na ordem da página, o que está desativado, o que está salvando (gira), o selo da sincronização e a cor do ícone dela. Vale para o cabeçalho comum (voltar, título, sincronização, usuário) e para o de edição (descartar, ações, salvar).
+  3. **O toque volta para o botão da página.** O toque num botão da barra do sistema vira o toque no botão correspondente da página. A regra fica num lugar só: a permissão, o envio do formulário, o voltar e o descartar são os de sempre.
+  4. **Menus do sistema, com os itens da página.** O menu do usuário (Configurações Gerais, Sincronização, Tema, Sair, versão) e a troca de empresa (no título) abrem como menus do sistema. O botão da página diz qual menu é o dele (`data-topo-menu`) e o `Layout` registra os itens e a ação (`useMenuDoTopo`): a escolha chama a mesma ação do menu da página.
+  5. **Um símbolo para cada ícone:** `SIMBOLO_DO_ICONE` liga cada ícone que o cabeçalho usa ao símbolo do sistema. Um teste falha se um ícone do cabeçalho ficar sem símbolo.
+  6. **O cabeçalho da página vira âncora.** Enquanto a barra do sistema aparece, o da página fica no lugar, invisível e sem toque (`data-topo-nativo`). É ele que diz onde a barra fica (a altura do meio) e quando aparece. Quando uma folha ou um diálogo o cobre, a barra do sistema some e o cabeçalho da página volta a aparecer, por baixo da janela.
+  7. **Reserva:** site, Android, iPad, iPhone com build sem o topo (a chamada é recusada) e qualquer falha continuam com o cabeçalho da página.
+- **R14 (paridade):** o título, os botões, a ordem, a trava e as ações são os mesmos nos três lugares; no iPhone quem desenha é o aparelho (mesmo caso da D-PROD-461 e da D-PROD-480). Os módulos novos não perguntam pela plataforma: quem pergunta é `src/lib/nativo/abasNativasIos.js`, já em `config/paridade-app-site.json`.
+- **Não muda:** o Android, o site, o conteúdo das telas, o cabeçalho do tablet e do computador, o cabeçalho próprio do Mapa Geral e dos editores do mapa (continuam os da página), a barra de baixo (D-PROD-480), a atualização automática e o `nativoMinimo`.
+- **Limite:**
+  - Não há aparelho nem simulador aqui: o código nativo foi conferido pela compilação do `app-ios-compila`. O desenho e o toque quem confirma é o proprietário, com o build novo no iPhone.
+  - O vidro dos botões só aparece no iOS 26 em diante; em iPhone mais antigo aparecem os botões anteriores do sistema. O selo de número na sincronização também é do iOS 26 em diante.
+  - As folhas, as confirmações e os cabeçalhos dos editores do mapa ficam para missões próprias (os cabeçalhos dos editores: D-PROD-484).
+- **Testes:** `tests/smoke/topoNativoIosD482.test.jsx` (o cabeçalho comum e o de edição descritos para o sistema; um símbolo para cada ícone; os menus pelo nome do botão e a escolha chamando a ação da página; o toque virando o toque no botão da página; nada é chamado fora do iPhone; build sem o topo volta ao cabeçalho da página; janela por cima esconde e devolve; os nomes do código nativo, do projeto e da página batem; a paridade).
+- **Relatório:** [`MAIKE-IPHONE-TOPO-NATIVO-D482-REPORT.md`](./MAIKE-IPHONE-TOPO-NATIVO-D482-REPORT.md).
+
+
+## D-PROD-483 — Atividades, fatia F1: custo do processo e do pasto, com a permissão "ver custos"
+
+**Data:** 2026-12-08 · **Origem:** o proprietário liberou a fatia F ("Pode começar a fatia F") e escolheu o custo "no processo e no pasto" e que os valores apareçam "de acordo com permissões". A fatia F foi dividida: F1 = custo (esta), F2 = carência. PR #577.
+
+> **Numeração:** a `main` indicava `Próxima decisão: D-PROD-482`, reservada pela PR #576; esta ficou com a D-PROD-483. Com a #576 mergeada, o marcador da `main` passou a D-PROD-483, a desta PR. Conferir de novo antes do merge (regra A5).
+
+- **Decisão:** o custo de cada lançamento, etapa e processo é somado na leitura, do que as fatias E1 e E2 já guardam: produto = valor da saída do estoque; máquina = uso × custo de uso guardado na linha; mão de obra = quantidade × custo da hora ou diária guardado na linha. Sem migration.
+- **Resposta:** `custo: { produtos, maquinas, mao_de_obra, total, linhas_sem_custo }` no lançamento, na etapa e no processo; no processo também `por_ha` (total ÷ área trabalhada, nulo sem área). A lista traz o mesmo custo. Linha sem custo entra como zero e é contada; somas em centavos; linha excluída não entra.
+- **Permissão:** nova ação extra `ver_custo` ("ver custos (R$)") em Manejo → Processos (`pec-processos`), sem coluna nova (D-PROD-155). Espelho `ACOES_PROCESSOS_EXTRAS` × `EXTRA_ACTION_KEYS_BY_PAGE`. **O servidor aplica:** sem ela, as respostas de `/processos-area` (fora as opções) saem sem `custo`, `custo_unitario` e `valor_total`. Administrador vê tudo.
+- **Tela:** colunas "Custo" e "R$/ha" na lista; no processo, o resumo (total, R$/ha, produtos · máquinas · mão de obra, linhas sem custo), o custo da etapa e de cada lançamento; janela "Custo por pasto" no menu "Mais", com a soma de todos os processos de cada área (cancelados também) e o R$/ha pelo tamanho da área. Sem custo na resposta, nada de R$ aparece.
+- **Paridade (R14):** o mesmo no app, no site no computador e no site no celular; `config/paridade-app-site.json` não muda.
+- **Fora desta fatia:** F2 (carência) e G (Mapa Geral e sem internet).
+- **Relatório:** [`MAIKE-ATIVIDADES-F1-REPORT.md`](./MAIKE-ATIVIDADES-F1-REPORT.md). Contrato: [`MAIKE-ATIVIDADES-F1-CONTRATO.md`](./MAIKE-ATIVIDADES-F1-CONTRATO.md).
+
+
+## D-PROD-484 — No iPhone, a barra de cima do sistema segue o cabeçalho que está por cima (editor do mapa, janela de dados, pontos em lote)
+
+**Data:** 2026-12-08 · **Origem:** o proprietário testou a compilação 1.0 (15), viu os botões do topo certos nas telas comuns e os modelos antigos em outras, e pediu para ver tela por tela e terminar de organizar botões, filtros, aberturas e listas de opções, menus e toggles · **Migration:** nenhuma · **Servidor:** não muda · **Build novo do app:** **não precisa** (só a página muda; chega pela atualização automática ao build que já tem o topo do sistema)
+
+> **Numeração:** a `main` indica `Próxima decisão: D-PROD-483`, já reservada pela PR #577 (Atividades, fatia F1), aberta antes desta. Esta fica com a **D-PROD-484** e o marcador passa a D-PROD-485. Conferir de novo antes do merge (regra A5).
+
+- **Por quê:** a D-PROD-482 ligou a barra do sistema só ao cabeçalho do `Layout`. O editor do mapa, a janela de dados dele e a lista de pontos em lote têm o mesmo cabeçalho (`.mk-mhdr`), desenhado pela página: no iPhone, o ✕ e o ✓ dessas telas continuavam no modelo antigo, ao lado de telas já com os botões do sistema.
+- **Decisão:**
+  1. **Um controle único para a barra de cima.** Há uma barra do sistema e vários cabeçalhos na página. `src/lib/nativo/useTopoNativoIos.js` passa a ter um controle só: cada cabeçalho se liga a ele, e a cada medida o controle escolhe o que **aparece por cima e está parado** e manda a descrição dele para o sistema. Um ouvinte de toque para todos.
+  2. **O de baixo volta a ser o da página.** Quando uma janela com cabeçalho abre por cima, a barra do sistema passa para ela e o cabeçalho de baixo deixa de ser âncora (fica coberto). Quando a janela fecha, a barra volta para o de baixo, sem sumir no meio.
+  3. **Cabeçalho chegando espera.** Uma janela que sobe animada só vira barra do sistema quando para: até lá a barra fica como está. Assim a barra não aparece no lugar errado nem pisca.
+  4. **Ligados nesta decisão:** o cabeçalho do editor do mapa, o da janela de dados (área, linha, ponto) e o dos pontos em lote, pelo `useCabecalhoDoSistema()`. Ao lado (computador), o painel de pontos em lote não disputa a barra.
+  5. **Falha vale para todos:** uma chamada recusada devolve todos os cabeçalhos para a página.
+- **R14 (paridade):** o título, os botões, a ordem, a trava e as ações continuam os mesmos nos três lugares; no iPhone quem desenha é o aparelho (D-PROD-461, D-PROD-480, D-PROD-482). O controle não pergunta pela plataforma: quem pergunta é `src/lib/nativo/abasNativasIos.js`, já em `config/paridade-app-site.json`.
+- **Não muda:** o código nativo (nenhum arquivo de `ios/`), o Android, o site, o cabeçalho do `Layout`, a faixa do Mapa Geral (Filtro · Lotes · Pontos · Visualização), a barra de baixo e o conteúdo das telas.
+- **Levantamento tela por tela (o que ainda é desenhado pela página no iPhone), para as próximas missões:**
+  - **Listas de opções:** lista curta, de escolha única e sem pesquisa já abre pela folha de ações do sistema (`B1Select`, `MgSelect`, `FiltrosRapidos`). Lista com pesquisa (mais de 8 opções), com item desativado, de escolha múltipla (`B1MultiSelecao`) e as paginadas abrem a folha da página (`MobileSheet`). Próxima missão, com código nativo: a lista do sistema com pesquisa e marcação.
+  - **Menus:** o do usuário e a troca de empresa já são do sistema (D-PROD-482). Os menus de ações de `SelecaoAreasMapa` e `LegacyRecordToolbar` são da página.
+  - **Toggles:** há dois desenhos (`B1Switch` e `ToggleSwitch`). Unificar e usar a chave do sistema onde o motor da página a oferece.
+  - **Botões e filtros dentro das telas** (Novo, +, trilho do mapa, filtros por coluna): desenhados pela página, iguais no Android e no site. O vidro imitado foi desfeito na D-PROD-479; decidir com o proprietário, com as telas dele, o que ainda parece antigo.
+- **Limite:** não há aparelho nem simulador aqui. O desenho e o toque quem confirma é o proprietário, no iPhone com a compilação 1.0 (15) ou mais nova.
+- **Testes:** `tests/smoke/topoDosEditoresD484.test.jsx` (dois cabeçalhos: a barra fica com o de cima e o toque vai para ele; a janela fecha e a barra volta para o de baixo sem sumir; cabeçalho andando espera; chamada recusada devolve todos; `useCabecalhoDoSistema`; os três cabeçalhos do mapa ligados; a paridade). `tests/smoke/topoNativoIosD482.test.jsx` continua passando sem mudança.
+- **Relatório:** [`MAIKE-IPHONE-TOPO-EDITORES-D484-REPORT.md`](./MAIKE-IPHONE-TOPO-EDITORES-D484-REPORT.md).
+
+## D-PROD-485 — No iPhone, a lista de opções é a do sistema, escrita na linguagem do aparelho; os menus de ações também abrem pelo sistema
+
+**Data:** 2026-12-08 · **Origem:** o proprietário pediu para terminar, tela por tela, os botões, os filtros, as aberturas e as listas de opções, os menus e os toggles (levantamento da D-PROD-484) · **Migration:** nenhuma · **Servidor:** não muda · **Build novo do app:** **precisa** (código nativo novo não chega pela atualização automática)
+
+> **Numeração:** a `main` indica `Próxima decisão: D-PROD-483`, reservada pela PR #577; a D-PROD-484 é a da PR #578 (cabeçalhos dos editores). Esta fica com a **D-PROD-485** e o marcador passa a D-PROD-486. Conferido de novo depois do merge da `main` (regra A5): a PR #578 entrou com a D-PROD-484 e a `main` indica `Próxima decisão: D-PROD-485`, que fica.
+
+- **Por quê:** no celular, toda lista com pesquisa (mais de 8 opções), com item desativado, de marcar vários ou que vem do servidor abria numa folha desenhada pela página. No iPhone ela ficava ao lado da barra, do topo, da data e das confirmações, que já são do sistema: dois desenhos na mesma tela.
+- **Decisão:**
+  1. **A lista é do sistema.** `ios/App/App/ListaNativa.swift` abre uma folha do sistema com a lista, a pesquisa, a marca da opção escolhida, as opções desativadas e o texto da lista vazia. Fica no mesmo plugin `NavegacaoNativa`: `abrirLista`, `atualizarLista`, `fecharLista`.
+  2. **A página descreve, o sistema desenha, a escolha volta.** `src/lib/nativo/listaDoSistema.js` (`useListaDoSistema`) manda o título, as opções e o que está marcado. A escolha chama o mesmo código do seletor: validação, gravação e limpeza continuam num lugar só.
+  3. **Marcar vários:** cada toque avisa a página (`listaMarcou`), como a janela de marcar da página; o OK só fecha.
+  4. **Lista que vem do servidor:** a pesquisa (`listaPesquisou`) e a página seguinte (`listaPediuMais`) voltam para o seletor, que consulta o servidor pelo mesmo caminho e manda só o que mudou.
+  5. **Ligados nesta decisão:** `B1Select` (e, por ele, o `Select` do motor de formulários), `MgSelect`, `B1MultiSelecao`, `AutocompleteGenerico` (com o "Novo") e `SeletorPaginadoGestao`. A lista curta, de escolha única e sem pesquisa continua na folha de ações do sistema (D-PROD-461).
+  6. **Menus de ações:** os de `SelecaoAreasMapa` (Ações em Lote) e `LegacyRecordToolbar` (…) abrem como menu do sistema no iPhone, com as mesmas ações.
+  7. **O app instalado pode ser de antes da lista.** Ao abrir, a página pergunta ao app o que ele sabe fazer (`recursos`). Sem resposta, vale a folha da página. Por isso esta página pode ser publicada antes do build novo.
+  8. **Reserva:** site, Android, app sem a lista, outra janela do sistema já aberta e qualquer falha abrem a folha da página, como sempre. Com erro ao carregar uma lista do servidor, vale a folha da página, que tem o "Tentar novamente".
+  9. **O plugin é registrado no primeiro uso**, não ao carregar o arquivo: os seletores importam `abasNativasIos.js` em toda tela, e no site e no Android nada é registrado.
+- **R14 (paridade):** as opções, a ordem, a pesquisa, a marca, o "Novo", o limpar e o que é gravado são os mesmos nos três lugares; no iPhone quem desenha é o aparelho (D-PROD-461). `listaDoSistema.js` não pergunta pela plataforma: quem pergunta é `src/lib/nativo/abasNativasIos.js`, já em `config/paridade-app-site.json`. Diferença só de desenho: no sistema, a pesquisa aparece na lista longa (mais de 8); a lista curta abre pela metade da tela.
+- **Não muda:** Android, site, as folhas com formulário (movimento de estoque, lançamento do lote, anexos), a folha dos filtros rápidos (menu, período, operadores), o conteúdo das telas, a barra de baixo, o topo e a atualização automática. `nativoMinimo` não sobe: o app antigo continua funcionando com a folha da página.
+- **Fica para a próxima missão:** toggles (unificar `B1Switch` e `ToggleSwitch`); botões e filtros dentro das telas, com as telas que o proprietário apontar.
+- **Limite:** não há aparelho nem simulador aqui. O Swift é compilado no workflow `app-ios-compila`; o desenho e o toque quem confirma é o proprietário, com um build novo no iPhone.
+- **Testes:** `tests/smoke/listaDoSistemaD485.test.jsx` (o app responde ou não; pedido inteiro; escolha, cancelar, limpar e ação extra; recusa abre a folha da página; marcar vários sem eco; lista do servidor com pesquisa, página seguinte e só o que mudou; seletor que sai da tela fecha a folha; `B1Select` e `B1MultiSelecao` no celular; métodos, eventos, projeto e paridade).
+- **Relatório:** [`MAIKE-IPHONE-LISTA-DO-SISTEMA-D485-REPORT.md`](./MAIKE-IPHONE-LISTA-DO-SISTEMA-D485-REPORT.md).
+
+## D-PROD-486 — No iPhone, a chave liga/desliga é a desenhada pelo aparelho
+
+**Data:** 2026-12-08 · **Origem:** o proprietário pediu os toggles também, no levantamento tela por tela (D-PROD-484) · **Migration:** nenhuma · **Servidor:** não muda · **Build novo do app:** **não precisa** (só a página muda; chega pela atualização automática)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indica o marcador da `main` em D-PROD-486: as PRs #578 e #579 entraram com a D-PROD-484 e a D-PROD-485, as duas entregas anteriores deste levantamento. Esta é a **D-PROD-486** e o marcador passa a D-PROD-487. Conferir de novo antes do merge (regra A5).
+
+- **Por quê:** as chaves da página (`B1Switch` e `ToggleSwitch`) já têm um desenho só (`mk-toggles.css`), feito a partir do modelo que o proprietário mandou, que é a chave do próprio aparelho. No iPhone, a cópia fica ao lado da barra, do topo, da data, das listas e das confirmações, que já são do sistema.
+- **Decisão:**
+  1. **No app do iPhone, a chave é o controle de chave do motor da página** (`<input type="checkbox" switch>`), desenhado pelo aparelho: `src/components/common/ChaveDoSistema.jsx`.
+  2. **Quem decide é um ponto só:** `chaveDoSistemaDisponivel()` em `src/lib/nativo/comportamentoNativoIos.js`: app do iPhone **e** motor que traz o controle. Motor antigo, site e Android ficam com a chave da página.
+  3. **Os dois componentes continuam os mesmos para quem usa:** `B1Switch` (e `B1ChaveRow`, `B1Field`) e `ToggleSwitch` recebem o mesmo valor, o mesmo rótulo e avisam a mesma troca. Sem `onChange` a chave só mostra o valor e o toque passa para a linha; desativada não responde.
+  4. **O desenho é do aparelho:** `mk-toggles.css` só tira de cima da chave o que os estilos gerais de caixa de marcar poriam (caixa de 14 px, borda, fundo). A cor ligada é o acento do Design System (`accent-color`).
+- **R14 (paridade):** o valor, o rótulo, a trava e a troca são os mesmos nos três lugares; no iPhone quem desenha é o aparelho (D-PROD-461). Os componentes não perguntam pela plataforma: quem pergunta é `comportamentoNativoIos.js`, já em `config/paridade-app-site.json`.
+- **Não muda:** Android, site, o desenho da chave da página (`mk-toggles.css`), as caixas de marcar, o código nativo e a atualização automática.
+- **Limite:** não há aparelho nem simulador aqui. O tamanho e o alinhamento da chave do aparelho dentro de cada linha quem confirma é o proprietário, no iPhone.
+- **Testes:** `tests/smoke/chaveDoSistemaD486.test.jsx` (só no app do iPhone com o motor que traz o controle; os dois componentes desenham o controle do sistema com o mesmo valor e a mesma troca; desativada e só leitura; fora do iPhone nada muda; estilos e paridade).
+- **Relatório:** [`MAIKE-IPHONE-CHAVE-DO-SISTEMA-D486-REPORT.md`](./MAIKE-IPHONE-CHAVE-DO-SISTEMA-D486-REPORT.md).
+
+## D-PROD-487 — A capacidade estimada pelo capim só aparece depois da 1ª medição do pasto
+
+**Data:** 2026-12-08 · **Origem:** o proprietário, com a D-PROD-475 no ar: "tem várias areas que nem medi que fica mostrando capacidade de ua"; escolheu "Só depois da 1ª medição" · **Migration:** nenhuma · **Servidor:** não muda · **Build novo do app:** não precisa (chega pela atualização automática)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indica o marcador da `main` em D-PROD-487: a PR #581 (iPhone, a chave liga/desliga) entrou com a D-PROD-486. Esta é a **D-PROD-487**. A PR #583 (iPhone, o Salvar verde) entrou depois com a D-PROD-488, contando com esta reserva, e o marcador da `main` está em D-PROD-489. Conferir de novo antes do merge (regra A5).
+
+- **O que estava acontecendo:** pela D-PROD-475, todo pasto com capim e sem capacidade digitada mostrava a estimada pela curva do capim, mesmo sem nenhuma medição. Em produção, os 107 pastos mostravam capacidade em UA, e só 1 foi medido. Para o proprietário, um número num pasto que ninguém mediu parece dado da fazenda, e não é.
+- **Decisão:** a estimada pelo capim só vale para o pasto com **pelo menos 1 medição pela régua no último ano** (365 dias, o mesmo prazo do crescimento medido). Contam só as medições do próprio pasto, pela régua, até hoje.
+  - **Pasto nunca medido:** sem capacidade ("—"), sem % ocupada e sem cor de ocupação pela capacidade. A tela mostra só o aviso de sempre: "Sem medição: meça na saída do gado e de novo na próxima entrada (de 14 a 60 dias depois), ou digite a capacidade no cadastro do pasto."
+  - **Com 1 medição:** a estimada aparece, marcada "estimada", com o aviso "Meça na próxima entrada do gado (de … a …)" (D-PROD-475).
+  - **Com o par de medições:** vale a medida (D-PROD-465 e D-PROD-470).
+  - **Capacidade digitada no cadastro do pasto:** vale sem medição, como antes.
+  - **Ordem:** medida > digitada > estimada (só com medição) > nenhuma.
+- **Onde vale:** no painel do pasto, nos Detalhes, na % da capacidade, nos alertas, nas cores de ocupação do mapa e nos Insights. Todos leem a mesma conta (`capacidadeDoPasto`), que agora recebe as medições. `medicoesDoPasto` conta as medições do pasto e é usada também pelo aviso (`faltaParaCapacidade`): a mesma regra para os dois.
+- **Substitui:** na D-PROD-475, "sem par e sem capacidade digitada, vale a estimada". O resto da D-PROD-475 não muda.
+- **Em produção (consulta só de leitura, 2026-12-08):** dos 107 pastos, os 107 mostravam a estimada; agora só 1 (o PASTO 16, medido em 07/12 e 08/12). Nenhum pasto tem capacidade digitada. Nenhum dado muda no banco.
+- **Paridade (R14):** a mesma conta e os mesmos textos no app, no site no computador e no site no celular; `config/paridade-app-site.json` não muda.
+- **Testes:** `tests/smoke/capacidadeSoComMedicaoD487.test.jsx` (7 casos: nunca medido e com 1 medição; o que não conta, ou seja, outro pasto, mais de 1 ano, futuro, sem dia ou fora da régua; a digitada e a medida sem medição pela régua; a da fazenda; o plano; os Detalhes; as cores do mapa). Ajustados à regra: `capacidadeEstimadaD475` (o pasto do exemplo com as medições de 07/12 e 08/12) e `crescimentoCapacidadeD458` (CAP-2, CAP-3 e PLANO-4, com o caso do pasto nunca medido).
+- **Relatório:** [`MAIKE-ESTIMADA-SO-COM-MEDICAO-D487-REPORT.md`](./MAIKE-ESTIMADA-SO-COM-MEDICAO-D487-REPORT.md).
+
+## D-PROD-488 — No iPhone, o Salvar do topo é verde e uma janela da página não traz de volta o cabeçalho antigo
+
+**Data:** 2026-12-08 · **Origem:** o proprietário, com o build 1.0 (16): "o botão de salvar tem que ser verde, da cor que estava, você deixou azul" e "quando eu clico em sincronização, lá no fundo fica mostrando meu modelo anterior" · **Migration:** nenhuma · **Servidor:** não muda · **Build novo do app:** **sim, para a parte nativa** (o ✓ escuro dentro do verde, o Concluir verde da lista e as barras que escurecem); o verde do Salvar e o cabeçalho antigo que não volta chegam pela atualização automática
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indica o marcador da `main` em D-PROD-487, reservado pela PR aberta #582 (outra sessão). Esta é a **D-PROD-488** e o marcador passa a D-PROD-489. Conferir de novo antes do merge (regra A5).
+
+- **Por quê:**
+  1. **Salvar azul:** no iPhone com o sistema novo, o botão cheio da barra (`.prominent`) usa a cor do próprio botão; sem ela, o sistema o pinta de azul. A página mandava só `destaque: true`, sem cor.
+  2. **Modelo antigo no fundo:** com a janela de sincronização (ou qualquer diálogo ou folha) aberta, o fundo escuro da janela cobre o cabeçalho da página. O controle do topo (D-PROD-482 e D-PROD-484) entendia "coberto" como "não aparece": escondia a barra do sistema e devolvia o cabeçalho para a página, que voltava a aparecer, escurecido, atrás da janela.
+- **Decisão:**
+  1. **O Salvar do topo leva o verde do botão da página e o ✓ escuro** (`--ds-acento` e `--ds-acento-sobre`, lidos da página: um lugar só). `coresDoSalvar()` em `src/lib/nativo/topoNativoIos.js`; `lerTopo` põe `cor` e `corDoIcone` no botão em destaque. No código nativo, o botão cheio recebe a cor e o ✓ é desenhado na cor de dentro. Nos sistemas sem o botão cheio continua o botão "Concluído" do sistema, no verde de texto da barra.
+  2. **O Concluir da lista que marca vários** (D-PROD-485) leva as mesmas cores (`corDoConcluir`, `corDoIconeDoConcluir`).
+  3. **Uma janela por cima não traz de volta o cabeçalho antigo.** `estadoDaAncora()` (`src/lib/nativo/abasNativasIos.js`) diz o que está por cima da barra da página: nada (`aparece`), o fundo de uma janela (`esmaecida`, com o escuro dele), a própria janela ou um aviso (`coberta`), ou nada na tela (`fora`). Com uma janela por cima, o cabeçalho da página continua invisível; só volta a ser desenhado pela página quando sai da tela, quando outro cabeçalho de cima toma o lugar ou se o topo do sistema falhar.
+  4. **As barras do sistema escurecem junto com o fundo da janela** (app novo): o topo e as abas recebem `esmaecido` (de 0 a 1), ficam esmaecidas como o resto da página, e o toque nelas vai para a página, que fecha a janela, como no sistema. Num app de antes, que não sabe escurecer, as barras somem enquanto a janela está aberta, e o cabeçalho antigo também não volta.
+  5. **O app diz se sabe escurecer:** `recursos()` passa a devolver `{ lista: 1, esmaecer: 1 }`; a página só manda escurecer quando o app diz que sabe (`esmaecerDisponivel()`).
+  6. **Um menu que trava a página sem cobrir a barra não a apaga** (nada recebe o toque no ponto medido): a barra fica, e o toque nela fecha o menu (D-PROD-480).
+- **R14 (paridade):** só muda o que o iPhone desenha com o sistema (as barras e a lista). Nada da página muda no site, no Android ou no celular pelo navegador. Os arquivos que perguntam pela plataforma continuam os mesmos (`abasNativasIos.js`, já em `config/paridade-app-site.json`).
+- **Não muda:** Android, site, o desenho do Salvar da página, as janelas, a atualização automática e o servidor.
+- **Limite:** não há Mac nem simulador aqui. O código nativo é compilado no CI (sem assinar); o verde, o ✓ escuro e as barras escurecidas no aparelho quem confirma é o proprietário, com o build 1.0 (17).
+- **Testes:** `tests/smoke/barrasDoSistemaD488.test.jsx` (as cores do Salvar e do Concluir vêm do Design System; o que está por cima da âncora; o pedido em cada caso, com e sem o app novo; o topo escurece e volta claro na hora; as abas escurecem; menu que trava a página; o código nativo e os nomes). `tests/smoke/topoNativoIosD482.test.jsx` T7 atualizado: a janela esconde a barra sem trazer o cabeçalho antigo.
+- **Relatório:** [`MAIKE-IPHONE-SALVAR-VERDE-E-JANELAS-D488-REPORT.md`](./MAIKE-IPHONE-SALVAR-VERDE-E-JANELAS-D488-REPORT.md).
+
+## D-PROD-489 — Atividades: o modelo de processo é só a sequência de atividades; os produtos previstos, o custo e a carência ficam no Planejamento
+
+**Data:** 2026-12-08 · **Origem:** o proprietário: "Produtos previstos seria lá em planejamento. Modelo de processo seria apenas a atividade." Corrige a D-PROD-472 (fatia E1) neste ponto.
+
+> **Numeração:** a D-PROD-487 entrou na `main` pela PR #582 e a D-PROD-488 pela PR #583; a `main` indica `Próxima decisão: D-PROD-489`. Esta fica com a **D-PROD-489** e o marcador passa a D-PROD-490. Conferir de novo antes do merge (regra A5).
+
+- **Duas coisas, dois nomes:**
+  1. **Modelo de processo** (cadastro): nome, vale para, descrição, ativo e as etapas em ordem (tipo de atividade · dias depois da anterior · observação). Sem produto, dose, área, data nem custo.
+  2. **Planejamento**: o modelo aplicado numa área, com data. Aqui ficam os produtos previstos de cada etapa (produto + dose/ha), o lançamento, o custo (F1) e a carência (F2).
+- **Corrige a D-PROD-472:** os produtos previstos saem do modelo.
+  - O servidor do modelo não lê nem grava mais `ModeloProcessoEtapaProduto`. Se o corpo trouxer `produtos` numa etapa, ele **ignora**: aceita e não grava nada. O app instalado com versão antiga ainda manda `produtos: []`, e recusar quebraria o salvamento do modelo.
+  - A tabela fica parada, sem leitura e sem escrita. Em produção tem **0 linhas**. Apagar é outra PR, só com o GO do proprietário.
+- **Produtos previstos no Planejamento** (tabela `ProcessoAreaEtapaProduto`, que já existe):
+  - No "Novo planejamento", a etapa cujo tipo pede produto ganha "Adicionar produto". A lista começa vazia: nada é copiado do modelo.
+  - Com várias áreas, os produtos valem para todas: uma cópia por área, na mesma transação. Se uma área falhar, nenhuma é criada.
+  - Depois de criado, a rota nova `PUT /processos-area/:id/etapas/:etapaId/produtos` troca a lista da etapa (incluir, trocar a dose, remover). Só com o planejamento ABERTO e a etapa nem FEITA nem PULADA, com a mesma permissão de editar.
+  - Regras: o tipo da etapa pede produto; produto da fazenda e ativo; sem repetir na etapa; dose maior que zero, com até 4 casas; até 20 por etapa.
+  - O total previsto (dose × área trabalhada) aparece só para leitura.
+  - Planejamento que já existe continua com os produtos que tem; nada é recalculado.
+  - O lançamento (E1) continua igual: sugere os produtos previstos da etapa do planejamento e dá baixa no estoque pelo que foi gasto.
+- **Nome na tela:** a tela "Processos" (Manejo) passa a se chamar **"Planejamento"**: menu, título, "Novo planejamento", mensagens e erros. "Modelos de Processo" não muda.
+  - Não mudam tabela, coluna, rota, id de menu (`pec-processos`), id de permissão, arquivo nem função.
+  - O rótulo da origem no estoque também passa a "Planejamento".
+- **Sem migration.** Custo previsto: não agora.
+- **Paridade (R14):** o mesmo no app, no site no computador e no site no celular.
+- **Relatório:** [`MAIKE-ATIVIDADES-PLANEJAMENTO-PRODUTOS-REPORT.md`](./MAIKE-ATIVIDADES-PLANEJAMENTO-PRODUTOS-REPORT.md).
+
+## D-PROD-490 — A situação do capim (verde, mais ou menos, seco) marcada pela fazenda no lugar do calendário; os números de cada capim no cadastro da cultura
+
+**Data:** 2026-12-08 · **Origem:** o proprietário, com a D-PROD-475 no ar: "essas estimativas como vamos controlar… eu tenho um menu chamado estações e como ficaria essa conta?"; "não seria melhor uma opção de verde ou seco ou mais ou menos"; "essa tabela da Embrapa não dá certo, porque tem regiões que são chuvosas o ano diferente"; "incluir uma lista pré-cadastrada no sistema de cada situação lá no cadastro de cultura e não buscar da fonte da Embrapa… se o usuário quiser calibrar é só ele editar"; "pode começar" · **Migration:** `20261216100000_cultura_situacao` (só EXPAND: 3 colunas anuláveis no `CADCULTURAS`) · **Servidor:** muda (a cultura lê e grava os 3 números; a lista de referência traz os números e completa as culturas que já existem) · **Build novo do app:** não precisa (chega pela atualização automática)
+
+> **Numeração:** esta missão começou como D-PROD-488, que a PR #583 (iPhone, o Salvar verde) levou para a `main`; depois a D-PROD-489 ficou com a PR #584 (Atividades, produtos previstos no Planejamento), já na `main`. A D-PROD-487 é da PR #582 (a estimada só depois da 1ª medição), já na `main`. `node scripts/dev/proxima-decisao.mjs` indica D-PROD-490: esta é a **D-PROD-490**. A D-PROD-491 (PR #586, a barra das listas no modelo do iPhone), a D-PROD-494 (PR #588), a D-PROD-495 (PR #589), a D-PROD-496 (PR #590), a D-PROD-497 (PR #591), a D-PROD-498 (PR #592) e a D-PROD-499 (PR #593) entraram na `main` antes desta e deixaram o marcador em D-PROD-500, que não muda. Conferido de novo em 2026-12-09: a D-PROD-490 segue livre na `main` (regra A5).
+
+- **O que estava errado:** pela D-PROD-470 e pela D-PROD-475, o crescimento de cada mês vinha de uma curva fixa no código (Brasil Central, sem adubo) e a época vinha da data: junho era seca em qualquer fazenda. Onde a chuva chega ou vai embora em outro mês, a conta errava o ano todo, e a fazenda não tinha como dizer como o capim está. O cadastro da cultura escondia 12 números de crescimento que ninguém sabe.
+- **Decisão 1 — a fazenda marca a situação do capim:**
+  1. **Três situações:** **Verde**, **Mais ou menos** e **Seco**. São as estações da fazenda: no banco o tipo continua `AGUAS`, `TRANSICAO` e `SECA` (nenhum dado muda); a tela mostra os nomes novos (Estações: "Situação do capim" com VERDE, MAIS OU MENOS e SECO).
+  2. **Uma marcação vale do dia em que começa até a próxima começar.** A data de fim não corta a situação: ela diz até quando a fazenda confirmou. Antes da 1ª marcação não há situação; os dias depois de hoje usam a situação de hoje (ninguém sabe quando vai mudar).
+  3. **No mapa:** no modo de cores Ocupação ou Forragem, a legenda tem o botão da situação ("Marcar situação do capim" ou "Capim verde"). Ele abre a janela com os 3 botões, a situação marcada desde quando, o "Continua verde" e o link para as Estações.
+  4. **Marcar outra situação** cria a estação "VERDE 08/12/2026" (ou "MAIS OU MENOS …", "SECO …") começando hoje, e a anterior termina ontem. Marcar de novo no mesmo dia troca a de hoje. **"Continua …"** só põe hoje como a data até quando vale.
+  5. **Lembrete:** passados 30 dias da última confirmação, o botão diz "· confirme" e a janela pergunta "Faz N dias sem confirmar (o app pergunta a cada 30). O capim continua verde?".
+  6. **Precisa de internet** para marcar (grava no cadastro de estações). Sem internet, o aviso diz para conectar; nada é gravado.
+  7. **Estações** é o histórico das marcações, com a coluna "Agora" mostrando "ATUAL" na que vale hoje.
+- **Decisão 2 — os números de cada capim ficam no cadastro da cultura, à vista e editáveis:**
+  1. **Campos:** "Capim verde", "Capim mais ou menos" e "Capim seco" (kg MS/ha por dia) e "Densidade (kg MS/ha por cm)". Saem os 12 meses e o "Ajustar números (opcional)". A coluna antiga dos 12 meses fica no banco, sem uso.
+  2. **Pré-cadastro, não busca:** escolher o capim na lista preenche os 4 números nos campos vazios. **"Incluir lista de referência"** cria as culturas que faltam já com os números e completa as que já existem pelo nome, **só nos números vazios**: o que a fazenda digitou não muda. A mensagem diz quantas foram completadas.
+  3. **Valores de partida** (pesquisa pública de pastagens do Brasil Central, Embrapa, com adubação leve): verde = a média das águas do capim; mais ou menos = a média dos meses de transição; seco = a média da seca (os capins que aguentam a seca ficam mais altos). Em kg MS/ha por dia, e a densidade em kg MS/ha por cm. Os mesmos números estão na lista da tela (`catalogoCapins.js`) e na lista de referência do servidor (`culturaService.js`):
+
+     | Capim | Verde | Mais ou menos | Seco | Densidade |
+     |---|---|---|---|---|
+     | Marandu | 51 | 35 | 8 | 145 |
+     | Xaraés | 72 | 50 | 11 | 150 |
+     | Piatã | 55 | 38 | 8 | 120 |
+     | Paiaguás | 57 | 39 | 17 | 110 |
+     | Ipyporã | 48 | 33 | 12 | 125 |
+     | Carinás | 53 | 37 | 8 | 130 |
+     | Basilisk (decumbens) | 48 | 33 | 8 | 130 |
+     | Tupi | 53 | 37 | 16 | 150 |
+     | Humidícola | 38 | 26 | 22 | 150 |
+     | Mombaça | 57 | 39 | 9 | 60 |
+     | Zuri | 58 | 40 | 9 | 60 |
+     | Tanzânia | 48 | 33 | 8 | 60 |
+     | Quênia | 58 | 40 | 9 | 55 |
+     | Massai | 48 | 33 | 8 | 80 |
+     | Tamani | 41 | 28 | 6 | 80 |
+     | Tifton 85 | 66 | 46 | 10 | 150 |
+     | Jiggs | 66 | 46 | 10 | 112 |
+     | Coastcross | 66 | 46 | 10 | 150 |
+     | Andropógon | 33 | 23 | 9 | 60 |
+
+     O BRS Integra e o Estilosantes Campo Grande ficam sem números (a fonte não traz): a fazenda digita, se quiser.
+  4. **Faixa:** de 0 a 500 kg MS/ha por dia, com vírgula ("45,5"). Fora da faixa, o campo avisa e não grava.
+- **Decisão 3 — as contas usam a situação marcada:**
+  1. **Estimada** (pasto com pelo menos 1 medição, D-PROD-487): o número do capim para a situação de hoje × 50% ÷ 10 kg MS por UA × ha. Sem situação marcada: sem estimada, com "Marque no mapa se o capim está verde, mais ou menos ou seco para ver a estimativa." Sem o número no cadastro: "Falta o crescimento do capim no cadastro da cultura: preencha ou use \"Incluir lista de referência\" em Culturas para ver a estimativa."
+  2. **Medida:** o rendimento do pasto é o que ele cresceu nas medições ÷ o que o capim esperava nos mesmos dias, cada dia pela situação marcada naquele dia (começa em 100%: o número mais alto do capim pesa como 15 dias; entre 0 e 300%). A capacidade é o número da situação de hoje × rendimento. Se algum dia do par não tem o esperado (sem marcação ou sem número), vale a média medida, como na D-PROD-465.
+  3. **No painel do pasto:** uma linha por situação ("Com o capim verde 2,55 UA/ha · a de hoje 145,8 UA", "Com o capim mais ou menos …", "Com o capim seco …"), no lugar da faixa de cada época.
+  4. **Dias de pastejo:** dia a dia, com o crescimento da situação de cada dia (os dias à frente com a de hoje). Sem situação marcada, o capim não cresce na conta, a não ser que o pasto tenha o crescimento medido.
+  5. **Régua:** a densidade se calibra separada para o capim seco e para o capim verde ou mais ou menos, cada amostra pela situação do dia em que foi cortada. Sem marcação, todas as amostras contam juntas.
+  6. **Não muda:** 1 UA = 450 kg; 10 kg MS por UA por dia; 50% de aproveitamento; o par de 14 a 60 dias; a ordem medida > digitada > estimada (só com medição) > nenhuma; as cores do mapa (até 70% Médio, até 110% Alto, acima Sobrepastoreado).
+- **Substitui:** na D-PROD-470, a curva do ano no código, as épocas pela data, os 12 meses e o "Ajustar números"; na D-PROD-475, a estimada pela curva do mês e os textos "estimativa da Embrapa para …". O resto das duas e a D-PROD-487 não mudam.
+- **Em produção (consulta só de leitura, 2026-12-08):** 101 migrations concluídas, 0 abertas; as 3 colunas não existem. As 17 culturas não têm densidade nem crescimento; o "Incluir lista de referência" completa 15 (Integra e Estilosantes ficam sem números). Há 1 estação, "TESTE" (`AGUAS`, 04/11 a 13/11/2026): ela vale como capim verde desde 04/11. Com os números, o PASTO 16 (Marandu, medido em 07/12 e 08/12) mostra 2,55 UA/ha estimada.
+- **Ordem do release:** a migration vai antes do merge, só com o GO do proprietário (runbook [`MAIKE-SITUACAO-CAPIM-RUNBOOK-RELEASE.md`](./MAIKE-SITUACAO-CAPIM-RUNBOOK-RELEASE.md)). **Aplicada em produção em 2026-12-08 às 23:14:43 UTC**, com o GO escrito "Pode aplicar", pelo caminho B (desvio da D-PROD-74 só para esta migration; 102 concluídas, 0 abertas; registro no §7 do runbook). O servidor novo lê as colunas e, sem elas, culturas e mapa respondem 500. Depois do merge, o proprietário toca em "Incluir lista de referência" em Culturas.
+- **Paridade (R14):** a marcação, os números, as contas e os textos são os mesmos no app, no site no computador e no site no celular; `config/paridade-app-site.json` não muda.
+- **Testes:** novo `tests/smoke/situacaoDoCapimD490.test.jsx` (27 casos: marcações e situação de cada dia; números e calibração por situação; resumo e lembrete de 30 dias; nome e passos de marcar e confirmar; rendimento e capacidade por situação; estimada sem situação; dias de pastejo; lista de capins e cadastro; botão e janela no mapa, sem internet e com erro). Removido `capacidadePorEpocaD470.test.jsx` (a regra por mês saiu). Ajustados: `capacidadeEstimadaD475`, `capacidadeSoComMedicaoD487`, `crescimentoCapacidadeD458`, `uaForragem`, `culturas`, `estacoes`, `mapaCache`, `detalhesLoteV12Catalogo` e a fixture `pastoV12`. No servidor: `culturaNativo` (os 3 números, a faixa e o completar da lista), `areaCulturaNativa` e as listas de migrations aprovadas.
+- **Relatório:** [`MAIKE-SITUACAO-CAPIM-D490-REPORT.md`](./MAIKE-SITUACAO-CAPIM-D490-REPORT.md).
+
+## D-PROD-491 — No celular, a barra das listas no modelo do iPhone: a busca larga sempre à vista e um "⋯" só, no cabeçalho
+
+**Data:** 2026-12-08 · **Origem:** o proprietário, com o build 1.0 (17): "á vários botões ainda lista filtros etc que não estão no modelo do iphone […] eu quero que você analise de ponta a ponta isso e organize tudo todo o meu sistema […] listagens etc etc cards etc tudo"; escolheu **"Celular inteiro"**: as listas, os filtros, os cartões e os formulários com o desenho do iPhone no app do iPhone, no Android e no site no celular; o computador continua como está; uma PR por vez, merge só com a aprovação dele. Esta é a **entrega 1: a barra das listas** · **Migration:** nenhuma · **Servidor:** não muda · **Build novo do app:** não precisa (o menu do sistema é o da barra do topo da D-PROD-482, no app desde o build 1.0 (15)); chega pela atualização automática
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs`: o marcador da `main` estava em D-PROD-489, reservado pela PR aberta #584 (Atividades), e a D-PROD-490 está reservada pela PR aberta #585 (pastagem). Esta é a **D-PROD-491** e o marcador passa a D-PROD-492. Conferido de novo depois do merge da `main` (regra A5): a PR #584 entrou com a D-PROD-489 e a `main` indica `Próxima decisão: D-PROD-490`, ainda reservada pela #585; esta continua D-PROD-491.
+
+- **O que estava fora do modelo do iPhone (levantamento das 32 listas do motor Base1):** no celular, a linha de cima da lista juntava a busca curta, "Registro / Tabela / Cards" (em inglês), o ⚡ "Mais opções" e, em três telas, um botão próprio, tudo apertado; os filtros vinham antes da busca; a busca era uma caixa branca com borda.
+- **Decisão (entrega 1):**
+  1. **A busca é a do iPhone:** larga, sempre à vista, logo abaixo do cabeçalho e acima dos filtros; cápsula cinza translúcida, sem borda e sem sombra (token novo `--ds-busca-fundo`, nos dois temas), lupa à esquerda, ⓧ para limpar à direita quando há texto, e a tecla "Buscar" no teclado (`enterKeyHint="search"`). O Enter, as sugestões e o Cancelar continuam como estavam (`CadastroSearchPill`, prop `doSistema`).
+  2. **Um "⋯" só, no cabeçalho** (ao lado da sincronização e da conta), com o menu da lista: **"Ver como"** (Tabela, Cartões, Registro, com ✓ na atual), as ações próprias da tela e as da lista (Limpar filtros, Exportar, Imprimir, Colunas só na tabela, Campos dos cartões só nos cartões, Anexos por último). No iPhone o menu é o do sistema, pela barra da D-PROD-482 (`data-topo-menu="lista"`, seções em linha, ✓ e símbolos do aparelho); no site e no Android o mesmo menu abre na página (`MenuDaTelaNoTopo`), com o mesmo texto, a mesma ordem e o mesmo ✓. A lista o publica no `MobileShellProvider` (`usePublishMenuDaTela`) e o `Layout` o põe no cabeçalho; a montagem é uma função pura (`src/components/cadastro/base1/menuDaListaCelular.js`).
+  3. **Os botões próprios das telas** saem da linha da busca quando a tela os descreve como itens: `extraToolbarNoMenu` vai para o "⋯" (Bebedouros: "Cadastrar no mapa"; Culturas: "Incluir lista de referência") e `extraToolbarNoFlutuante` vai para o botão flutuante (cadastro no mapa: "Editar detalhes" e "Editar área/traçado", ao lado de Novo e Excluir). Sem a descrição, o botão continua na linha da busca: nada some.
+  4. **"Cards" passa a "Cartões"** onde aparece para o usuário (o alternador do computador, "Layout dos cartões", "Campos dos cartões").
+  5. **No cabeçalho do celular, os botões da direita ficam lado a lado** na mesma linha, quantos forem (com o "⋯", o terceiro descia para outra linha).
+- **Não muda:** o computador e o tablet (a barra de sempre, com Registro / Tabela / Cartões e o ⚡); o botão flutuante (D-PROD-464 e D-PROD-447); a edição do registro (Cancelar e Salvar no topo, D-PROD-467 e D-PROD-488); os filtros, as linhas, os cartões e os formulários (próximas entregas); o servidor.
+- **R14 (paridade):** o mesmo menu e a mesma busca no app do iPhone, no Android e no site no celular; no iPhone só o desenho do menu é do aparelho, pela barra que já existe. Nenhum arquivo novo pergunta pela plataforma; `config/paridade-app-site.json` não muda.
+- **Design System (D-PROD-462):** a cor da busca é token e a regra de cor mora em `ds-campos.css`; `base1-design-ajustes.css` só tem medidas.
+- **Próximas entregas (uma PR por vez):** 2) linhas no lugar dos cartões; 3) filtros com ✓; 4) formulários; 5) as seis telas fora do padrão e o filtro do Mapa Geral.
+- **Testes:** `tests/smoke/listaModeloIphoneD491.test.jsx` (22 casos: a busca e o que sai da página; o menu na tabela, nos cartões e no registro, com as escolhas; os botões próprios no menu e no flutuante; o computador sem mudança; o "⋯" lido pela barra do iPhone e aberto na página; CSS e `Layout`). Ajustados à regra nova: `botoesIguaisRegistroD447` (Registro uma vez só, no menu), `gestaoLancamentosEditarExcluirDuplicar` (MOB-1), `financeiroRetificacaoLote` (RL-6) e `bensGerenciarTipos` (celular): no celular, "Registro" e "Gerenciar tipos" passam pelo "⋯" do cabeçalho, com o cabeçalho mínimo de teste `tests/smoke/fixtures/cabecalhoDoCelular.jsx`.
+- **Relatório:** [`MAIKE-CELULAR-MODELO-IPHONE-LISTA-D491-REPORT.md`](./MAIKE-CELULAR-MODELO-IPHONE-LISTA-D491-REPORT.md).
+
+## D-PROD-494 — No celular, toda lista de opções abre inteira, o "Novo" aberto por uma lista é uma tela inteira e a chave do aparelho vale em todo formulário
+
+**Data:** 2026-12-09 · **Origem:** o proprietário, com o build 1.0 (18): "tem listagem que abre no meio da tela […] você clica, abre […] as opções na tela. Eu quero todas as listagens de opções […] abrindo daquele modelo inteiro"; "toda listagem que tiver opção de cadastro, ele tem que abrir de maneira correta […] tem alguns que ele abre, mas […] a nova abertura de cadastro abre tipo mais curto"; "os toggles também tem que ser padrão […] mas em alguns lugares, tipo lá, é tipo de atividade mesmo, pra mim não tá aparecendo nesse modelo". Ele pediu a padronização completa do celular (listas, "Novo", chaves, botões, tabela, filtros, janelas e a cor) e, em seguida, que tudo seja feito até o fim sem esperar por ele: os merges são feitos um a um e **um único build** do app sai só quando todas as entregas estiverem prontas.
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs`: o marcador da `main` estava em D-PROD-492, reservado pela PR aberta #580 (Atividades, fatia F2), e a D-PROD-493 está reservada pela PR aberta #587 (build automático, parada a pedido do proprietário). Esta é a **D-PROD-494** e o marcador passa a D-PROD-495.
+
+- **O que estava fora do padrão (levantamento desta entrega):**
+  - **Três jeitos de abrir uma lista de opções no celular.** Campo com poucas opções abria a folhinha de ações do aparelho, no meio da tela (`useEscolhaNativaIos`); com mais opções, a lista do sistema, que o app instalado abria **pela metade** quando a lista não tinha pesquisa; e no site e no Android a folha da página abria a meia altura. O campo de marcar vários abria uma janelinha presa ao campo e o `Select` avulso (7 telas), um cartão a meia altura, sem título e sem ✕.
+  - **O "Novo" aberto por uma lista** (Setor, Raça, Categoria…) era uma folha mais curta que a tela, diferente de um registro novo.
+  - **A chave do iPhone dentro do formulário:** as medidas de campo de digitar do cadastro (`.cadastro-b1 .mg-field__control input`: altura cheia, recuo de 10px e o recuo do rótulo flutuante, todas com `!important`) alcançavam a chave do sistema (D-PROD-486). Era por isso que em telas como Tipo de Atividade ela não aparecia no modelo do aparelho.
+  - **Caixinha de marcar fazendo o papel de chave.** Em dez formulários o sim/não ("Sem custo", "Terminou a etapa?", "Baixar no ato", "Estou ciente…", "Administrador"…) era uma caixinha de marcar, e não a chave do aparelho.
+  - **A caixa de marcar** tinha perdido o ✓ em todas as telas: na troca das cores pelo Design System (D-PROD-462) a cor do ✓ dentro da imagem virou `var(--ds-superficie)`, e uma imagem não lê as variáveis da página. E, dentro de uma folha, a caixa marcada ficava branca enquanto tinha o foco (o realce de foco dos campos de digitar valia para ela).
+- **Decisão (entrega 1 da padronização):**
+  1. **Toda lista de opções abre INTEIRA no celular.** No app do iPhone quem desenha é a lista do sistema (D-PROD-485), agora sempre na altura inteira: o pedido leva a pesquisa sempre ligada (`descreverLista`), porque é ela que o app instalado usa para escolher a altura; nenhum seletor escolhe isso, e não precisa de build novo. No site e no Android a folha da página abre já na altura grande (`initialLarge`). Vale para `B1Select`, `MgSelect`, o campo de escolha com pesquisa (`AutocompleteGenerico`), o seletor paginado, o campo de marcar vários (`B1MultiSelecao`) e o filtro "Mostrar" do histórico do lote, do cocho e do depósito.
+  2. **A folhinha de ações sai dos campos de escolha.** Ela continua só em três menus de ação e filtro (`FiltrosRapidos`, `LegacyRecordToolbar`, `SelecaoAreasMapa`), que são da próxima entrega.
+  3. **O `Select` avulso** (`components/ui/select.jsx`) segue a mesma regra sem mudar as telas que o usam: no app do iPhone abre a lista do sistema, com o nome do campo no título; no resto dos celulares a folha dele sobe inteira, com o cabeçalho das outras folhas (✕ e o nome do campo) e as mesmas linhas. No computador e no tablet é o `Select` de sempre.
+  4. **Marcar vários** abre na folha inteira com as mesmas linhas da janela do computador: o texto e a **caixa de marcar à direita** (D-PROD-168). Cada toque marca; o ✓ verde de cima conclui.
+  5. **O "Novo" aberto por uma lista é uma TELA INTEIRA no celular** (`CadastroRapidoSheet`): o mesmo cabeçalho de um registro em edição (✕ Cancelar, o título e o ✓ Salvar verde), que no iPhone vira a barra do sistema (D-PROD-482 e D-PROD-488). As listas dos campos dela abrem por cima; Esc e o voltar do Android fecham primeiro o que está por cima. No tablet continua a folha grande e no computador, o diálogo.
+  6. **A chave do sistema não recebe medida de campo de digitar**, em tela nenhuma: as medidas dela passam a ser `!important`, com peso acima do das regras do cadastro (`mk-toggles.css`).
+  7. **No celular, o sim/não de formulário é a chave** (`SimNao`, em `src/components/common/`): a caixinha de marcar que liga e desliga uma coisa vira a chave — a do aparelho no app do iPhone (D-PROD-486), a da página no Android e no site —, com o texto à esquerda e a chave à direita, na altura de toque (44px). No computador e no tablet continua a caixinha de sempre. Dez formulários passam por ele (lançamento e baixa do financeiro, abastecimento, exclusão de movimentação, etapa e máquinas do processo de área, lotes e movimento do estoque, usuário). Caixa de marcar fica só onde se marca **vários** ou se seleciona linha: a lista dos arquivos que ainda a usam é fechada no teste e só diminui.
+  8. **A caixa de marcar volta a mostrar o ✓** (escuro sobre o verde, a cor de `--ds-acento-sobre`, escrita na própria imagem) e mantém o verde com o foco.
+- **Não muda:** o computador e o tablet; o que cada lista grava e a ordem das opções; a pesquisa, o "Novo" e o "Limpar" das listas; o botão flutuante (D-PROD-464); o servidor e o banco.
+- **R14 (paridade):** a mesma regra no app do iPhone, no Android e no site no celular; no iPhone só o desenho da lista e da chave é do aparelho. Nenhum arquivo novo pergunta pela plataforma; `config/paridade-app-site.json` não muda.
+- **Design System (D-PROD-462):** cores só por token. O cabeçalho da tela do "Novo" usa a mesma regra do cabeçalho do celular (`ds-vidro.css`); a tela é cor cheia (`--ds-superficie`), sem vidro.
+- **Build:** não precisa de build novo; chega pela atualização automática. A pedido do proprietário, sai um único build no fim de toda a padronização.
+- **Próximas entregas (uma PR por vez):** 2) filtros e janelas (conta, empresa, filtros, ações, anexos) no modelo do Design System; 3) botões; 4) tabela no modelo do iPhone; 5) cor cheia com os efeitos, na parte nativa.
+- **Testes:** `tests/smoke/listasInteirasD494.test.jsx` (30 casos: o pedido à lista do sistema sempre com a pesquisa; campo curto na lista do sistema, nunca na folhinha; as folhas na altura grande; marcar vários com a caixa à direita; o filtro do histórico; o `Select` avulso no iPhone, no celular e no computador; a tela inteira do "Novo" no celular, a folha no tablet e o diálogo no computador; o sim/não como chave no celular e caixinha no computador; travas de código — quem ainda usa a folhinha, quais folhas ainda abrem a meia altura e quais arquivos ainda têm caixa de marcar só diminuem; travas de estilo — a chave, a caixa de marcar, a folha do `Select`, a tela do "Novo" e a linha do sim/não). Ajustados à regra nova: `escolhaNativaIosSelects`, `listaDoSistemaD485` e `designSystemVidroD462`.
+- **Relatório:** [`MAIKE-CELULAR-LISTAS-INTEIRAS-D494-REPORT.md`](./MAIKE-CELULAR-LISTAS-INTEIRAS-D494-REPORT.md).
+
+## D-PROD-495 — No celular, o que abre ao tocar (conta, "⋯", ações e filtros) segue um modelo só, o do Design System: a folha de menu, os filtros inteiros e o "Limpar" no topo
+
+**Data:** 2026-12-09 · **Origem:** o proprietário, na padronização do celular: "as aberturas que abre de POPs […] quando eu clico no meu usuário, abre o POP de configuração, etc, ou quando eu clico em filtro, etc. Essas coisas tem que ser tudo padrão […] eu tenho um modelo visual aí que é do Design System, não sei porque ele não tá seguindo". E, no pedido da padronização: "Eu não quero aquele modelinho claro […] meio que transparente que dá pra ver do outro lado". É a entrega 2 do plano que ele aprovou (D-PROD-494); os merges são feitos um a um e o build do app sai uma vez só, no fim.
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indica a **D-PROD-495**, que é esta; o marcador passa a D-PROD-496. A D-PROD-492 continua reservada pela PR aberta #580 e a D-PROD-493 pela PR aberta #587 (parada a pedido do proprietário).
+
+- **O que estava fora do padrão (levantamento desta entrega):**
+  - **Três desenhos para o mesmo menu.** No app do iPhone, tocar no usuário, no "⋯" da tela e no nome da empresa abria o menu do sistema (D-PROD-482, D-PROD-485 e D-PROD-491): uma janela pequena, clara e translúcida, presa ao botão, que não segue o Design System. No site e no Android abria o menu da página (uma janela solta), com outro desenho. O "…" do registro e as "Ações em Lote" do mapa abriam a folhinha de ações do aparelho no iPhone e o menu preso ao botão nos outros celulares.
+  - **Filtros das listas a meia altura**, com o "Limpar este filtro" num botão lá no fim da folha; o ✕ de um filtro aberto pela faixa caía no menu "Filtros", e não de volta na lista.
+  - **O filtro por campo, o filtro da coluna e os anexos** abriam a meia altura; o da coluna não tinha "Limpar".
+  - **Filtro e Visualização do Mapa Geral no celular** eram a gaveta lateral do computador, vinda do lado, com janelinhas presas aos campos.
+  - **As ações da linha (⚡)** abriam numa folha a meia altura com linhas de outro desenho e letra de 12px.
+  - **Trocar empresa:** no iPhone, o menu do sistema; no resto, uma folha a meia altura.
+- **Decisão (entrega 2 da padronização):**
+  1. **Uma folha de menu só** (`FolhaDeMenu`, em `src/components/common/`), igual no app do iPhone, no Android e no site no celular: folha de baixo de **cor cheia** (o fundo do app, `--ds-bg`; sem vidro e sem transparência), com as linhas em grupos (cartões `--ds-superficie`), 52px de altura e letra de 16px. À esquerda, o ícone; à direita, o ✓ no escolhido (`--ds-acento-texto`), o valor ou a setinha. O título de cada grupo vem em cima, pequeno; a ação que apaga ou sai vem em vermelho (`--ds-erro`). Lista curta abre a meia altura; lista longa, inteira.
+  2. **Quem usa a folha de menu:** a conta (tocar no usuário), o "⋯" da tela, o "…" do registro e as "Ações em Lote" do mapa. As ações da linha (⚡) entram no mesmo desenho pela folha de estilos (um cartão por grupo, linhas de 52px e 16px).
+  3. **A conta** (tocar no usuário) abre a folha "Conta": quem está na conta (a letra, o nome, o papel e a empresa), "Trocar empresa" com a atual à direita, "Configurações Gerais" (administrador), "Sincronização" (com o que aguarda envio), o tema (Sistema, Claro, Escuro, com ✓), o "Sair" num grupo só dele e a versão do app no rodapé. No tablet e no computador, o menu de sempre.
+  4. **No app do iPhone a barra do sistema não desenha mais menu.** Ela só mostra os botões (a conta e o "⋯") e o título que se toca; o toque volta para a página, que abre a mesma folha. O build instalado já faz isso (botão comum e título que se toca existem desde a D-PROD-482), então chega sem build novo. Nenhuma tela registra mais menu para a barra do sistema.
+  5. **Trocar empresa é uma lista de opções como as outras** (D-PROD-494): no app do iPhone, a lista do sistema; no resto dos celulares, a folha da página, inteira; ✓ na atual. Abre pelo título do cabeçalho e pela folha da conta.
+  6. **A folhinha de ações do aparelho sai do produto.** Nenhuma tela a usa: `src/lib/nativo/useEscolhaNativaIos.js` foi apagado e `escolhaNativaIos.js` fica só com `ehIos()`. O pacote do plugin sai do projeto junto com o build único do fim (entrega 5).
+  7. **Filtros das listas** (`FiltrosRapidos`): toda folha de filtro abre **inteira**, com o **"Limpar" no topo à esquerda** e o **✓ à direita**. Aberta pela faixa, fecha de volta na lista; aberta pelo menu "Filtros", volta a ele. O "Limpar" do menu "Filtros" limpa todos.
+  8. **Regra do "Limpar":** no cabeçalho de uma folha, o "Limpar" só aparece quando há o que limpar; sem nada para limpar fica o ✕, como em toda folha (`headerStart` do `MobileSheet`). Vale para os filtros das listas, o filtro da coluna e o filtro do Mapa Geral.
+  9. **O filtro por campo e o filtro da coluna** abrem inteiros; o da coluna ganha o "Limpar".
+  10. **Filtro e Visualização do Mapa Geral no celular** viram a folha inteira no modelo do Design System (antes, a gaveta do computador): grupos em cartões, linhas de 52px, a **caixa de marcar à direita** onde se marca vários (D-PROD-168), o **✓** na escolha única, o "Limpar" no topo quando há filtro e o ✓ para concluir. Cada campo do filtro (Setor, Categoria…) abre a lista inteira: no app do iPhone, a lista do sistema (marca vários; "Todos" limpa); no resto dos celulares, a folha da página, com pesquisa quando passa de 8 opções.
+  11. **Os anexos** abrem inteiros.
+  12. **Fica a meia altura, de propósito,** só a consulta dos lançamentos sobre o mapa (o mapa continua à vista atrás dela). A lista das folhas a meia altura é fechada no teste e só diminui.
+- **Não muda:** o computador e o tablet (o menu preso ao botão, o painel lateral do mapa, as janelas presas aos campos); o que cada filtro filtra e o que cada ação faz; o botão flutuante (D-PROD-464); o servidor e o banco.
+- **R14 (paridade):** a mesma folha e os mesmos filtros no app do iPhone, no Android e no site no celular; no iPhone só a lista de opções continua sendo a do aparelho (D-PROD-485). Nenhum arquivo novo pergunta pela plataforma; `config/paridade-app-site.json` **diminui** (sai o arquivo apagado).
+- **Design System (D-PROD-462):** cores só por token; as regras novas moram em `ds-navegacao.css` (folha de menu) e `ds-mapa.css` (filtros do mapa no celular), com os cinco ids. Menus e folhas são sólidos: a regra já existia e agora vale também no app do iPhone.
+- **Build:** não precisa de build novo; chega pela atualização automática. A pedido do proprietário, sai um único build no fim de toda a padronização.
+- **Próximas entregas (uma PR por vez):** 3) botões; 4) tabela no modelo do iPhone; 5) cor cheia com os efeitos, na parte nativa (junto, sai o pacote da folhinha de ações e a regra antiga de menu translúcido em `maike-mobile-shell.css`).
+- **Testes:** `tests/smoke/janelasDoCelularD495.test.jsx` (29 casos: a folha de menu — grupos, ✓, valor, setinha, destrutivo, altura; o "⋯" sem menu do sistema, com o toque da barra do iPhone abrindo a folha; o "Limpar" no lugar do ✕; os filtros das listas inteiros, fechando para onde foram abertos; o filtro da coluna; o filtro do Mapa Geral no celular e no computador, com a lista do sistema no iPhone; as ações da linha e o "…" do registro; travas de código — nenhuma tela usa o menu do sistema nem a folhinha de ações; travas de estilo) e `tests/smoke/contaDoCelularD495.test.jsx` (5 casos, com o `Layout` montado: a folha "Conta", a troca de empresa pela conta e pelo título, o tema, e o computador com o menu de sempre). Ajustados à regra nova: `listaModeloIphoneD491` (L5 e L6), `topoNativoIosD482` (T8), `listasInteirasD494` (I7 e I7c), `listaDoSistemaD485` (L9), `escolhaNativaIosSelects`, `nativoWrappers` e o cabeçalho mínimo de teste `tests/smoke/fixtures/cabecalhoDoCelular.jsx`.
+- **Relatório:** [`MAIKE-CELULAR-JANELAS-DESIGN-SYSTEM-D495-REPORT.md`](./MAIKE-CELULAR-JANELAS-DESIGN-SYSTEM-D495-REPORT.md).
+
+## D-PROD-496 — No celular, todo botão é de uma família só: uma altura, uma forma e quatro papéis; ao tocar a cor continua cheia
+
+**Data:** 2026-12-09 · **Origem:** o proprietário, na padronização do celular: "Tem vários botões que ele editou, mas tem outros que ele deixou para trás" e "Eu não quero aquele modelinho claro […] meio que transparente que dá pra ver do outro lado. Não. Eu quero que mantenha a cor, mas eu quero os efeitos". É a entrega 3 do plano que ele aprovou (D-PROD-494), com o desenho que ele viu: "Uma família só em todas as telas: mesma altura, mesma forma, mesmas cores. Os botões que ficaram para trás (laranja, verde diferente, cores soltas) entram nela". Os merges são feitos um a um e o build do app sai uma vez só, no fim.
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indica a **D-PROD-496**, que é esta; o marcador passa a D-PROD-497. A D-PROD-492 continua reservada pela PR aberta #580 e a D-PROD-493 pela PR aberta #587 (parada a pedido do proprietário).
+
+- **O que estava fora do padrão (levantamento desta entrega, medido tela a tela no celular):**
+  - **Quase todo `<Button>` aparecia branco, sem borda, com 40px e letra de 14px**, fosse qual fosse o papel: a regra antiga que unificou os botões achatava tudo para o mesmo branco. "Marcar ponto 1" (a ação da captura por GPS), "Escolher arquivo" e "Novo Ícone" eram brancos com a letra verde; "Gravar caminhando" (vermelho no código) e "Confirmar" (azul no código) eram brancos; não dava para saber qual era a ação da tela.
+  - **Fora das telas de cadastro, o verde tinha letra branca** (o "Salvar" do editor do mapa, o "Entrar" do login num verde mais escuro com 48px e cantos de 12px, a "Nova tarefa" do mapa), contra a escolha do proprietário pela letra escura (D-PROD-462).
+  - **Botões com desenho próprio em cada tela:** retângulos de 24px na entrada de animais ("+ Incluir categoria"), retângulos pequenos na fila de envio, cápsulas de 40px com cores soltas no financeiro (verde escuro, vermelho cheio, borda âmbar), redondos de 36 e 40px, os quatro modos do editor de desenho do mapa em retângulos com o escolhido em azul-escuro, o "Restaurar padrão" sem borda e com letra de 12px.
+  - **Redondos de dois tamanhos:** 44px nas telas de cadastro e 40px nas outras (editor do mapa, página de detalhes).
+  - **Desativado por transparência:** o botão desativado era o mesmo botão a 40–60% de opacidade.
+- **Decisão (entrega 3 da padronização):**
+  1. **Uma família só no celular** (até 767px, o mesmo corte dos tokens do celular), igual no app do iPhone, no Android e no site no celular: cápsula de **44px**, letra de **15px**; redondo de **44px**; a ação flutuante da tela, **56px**.
+  2. **Quatro papéis**, com o desenho que o proprietário já aprovou no par Cancelar/Salvar do cadastro: **principal** (o verde do sistema com o brilho do Salvar e letra escura), **secundário** (branco, borda fina, a sombra do Cancelar), **perigo** (vermelho claro com letra e borda vermelhas) e **texto** (só a letra verde).
+  3. **O `<Button>` diz o papel pela variante** (`ds-botao--principal|secundario|perigo|texto`; `size="icon"` é o redondo, `ds-botao--icone`). A tela troca o papel passando outro `ds-botao--*` no `className`. Os botões do motor (`tb-btn` verde, cinza e vermelho) entram pelo que já são; os do lançamento (`mk-ll__btn`), os da página de detalhes (`mk-dp-botao`, `mk-dp-hist__botao`) e os "Restaurar padrão" das configurações, também. O `<button>` solto entra levando `ds-botao` e o papel.
+  4. **Cor fixa não manda no celular.** A classe de cor escrita no botão (`bg-emerald-600`, `bg-red-600`, `bg-blue-600`, `bg-amber-600`, `bg-orange-600`…) continua valendo no computador e deixa de valer no celular, onde quem pinta é o papel. Por isso **botão vermelho tem de dizer o papel** (sem ele viraria a ação verde); o teste trava.
+  5. **Ao tocar, a cor continua cheia:** o botão afunda (`scale: 0.96`), ganha um anel de luz de 6px da sua cor (`--ds-acento-anel`, `--ds-erro-anel`, `--ds-anel-neutro`) e um leve brilho, e volta com mola. **Sem opacidade e sem desfoque.** Os redondos do topo, das folhas e das janelas ganham o mesmo anel, o mesmo brilho e a mesma mola, mantendo o afundar que já tinham. O + das listas ganha o anel e o brilho e não tem o movimento mexido: o mesmo movimento que o afunda também o esconde ao rolar (D-PROD-464), e a volta dele continua como foi aprovada. Quem pediu menos movimento no aparelho fica sem a mola e sem o encolher da família; o anel continua.
+  6. **Desativado é sólido** nos botões da família: cinza cheio (`--ds-botao-off`) com a letra `--ds-botao-off-texto`, sem transparência. Os redondos do topo e das folhas não mudam quando desativados: o par Cancelar/Salvar aprovado continua como está.
+  7. **Redondos do sistema com um tamanho só:** o ✕, o ✓ e o "⋯" do topo, das folhas e das janelas têm 44px em qualquer tela (antes, 40px fora dos cadastros).
+  8. **Sobre o mapa** (`ds-botao--mapa`): o botão flutua com a sombra do cromo do mapa, sem borda; a ferramenta ligada (ímã, régua, modo de desenho, mapa de fundo) fica verde, como os redondos do Mapa Geral já eram. Antes, o mapa de fundo escolhido não tinha marca nenhuma. **Fora do mapa**, o botão escolhido (`aria-pressed` / `aria-checked`) é neutro (`--ds-superficie-3`), pela regra 2 do Design System.
+  9. **Telas acertadas:** login, troca de senha e sessão indisponível; captura por GPS; editor de desenho do mapa; editor sobre o mapa; seleção de áreas e de depósito no mapa; "Nova tarefa" do mapa; tarefas (ações e comentários); importação de áreas; configurações e ícones; entrada de animais; histórico e exclusão de movimentações; financeiro (formulário, consulta, diálogos e seções do lançamento); processos da área e modelos de processo; patrimônio; medição de forragem; fila de envio; página não encontrada; os avisos do topo; o assistente (desligado, mas já na família).
+  10. **Folga para a letra de 15px onde o botão era justo** (só no celular): os dois botões do mapa de fundo, a fila de envio (as ações passam para a linha de baixo quando não cabem) e os botões da captura por GPS.
+- **Fica fora, de propósito** (não é botão da família): link dentro de frase ("Tentar novamente" dentro do aviso, "Ou colar o conteúdo do arquivo"), o ✕ e o olho de dentro do campo, linha de lista, aba, segmentado, chip de filtro, amostra de cor, o ✕ pequeno sobre a miniatura da foto, os controles de dentro da barra do Mapa Geral e os redondos de 52px do mapa, a barra de ferramentas da lista (não aparece no celular) e a faixa escura de mover lote do mapa (a cor dela é da entrega 5). **Nos detalhes do mapa**, os botões do rodapé ("Mover lotes", "Pesar", "Manejos", "Histórico completo"…) e os quadros de ação de "Manejos e históricos" também ficam como estão: o desenho deles foi aprovado pelo proprietário na D-PROD-224 ("o desenho v12 fica") e não é trocado sem ele pedir; fica como pergunta no relato final. A lista dos `<button>` de cor fixa que ficaram fora está no teste e só diminui.
+- **Não muda:** o tablet e o computador. A folha nova não tem nenhuma regra fora do corte do celular; conferido por medida em 62 botões da página de conferência (1280px claro e escuro, 900px) e em 6 telas reais a 1280px e a 768px: zero diferença. Não mudam também o que cada botão faz, o botão flutuante das listas (D-PROD-464), o Cancelar/Salvar só no topo (D-PROD-467), o servidor e o banco.
+- **R14 (paridade):** a mesma família no app do iPhone, no Android e no site no celular; nada pergunta pela plataforma (a regra é pela largura da tela). `config/paridade-app-site.json` não muda.
+- **Design System (D-PROD-462):** folha nova `src/styles/ds-botoes-celular.css`, importada depois de `ds-navegacao.css`, toda dentro de `@media (max-width: 767px)`, com os cinco ids e só tokens. Tokens novos nos dois temas: `--ds-botao-off`, `--ds-botao-off-texto`, `--ds-anel-neutro`; de medida: `--ds-t-botao-toque` (15px) e `--ds-h-botao-grande` (56px). O brilho do Salvar continua morando nos tokens `--b1-btn-*` (D-PROD-462, B7). O arquivo `ds-botoes.css`, tirado a pedido do proprietário, continua fora: a família vale só no celular e reusa o desenho que ele aprovou. Guia: seção "Botões no celular" de [`DESIGN-SYSTEM.md`](./DESIGN-SYSTEM.md).
+- **Build:** não precisa de build novo; chega pela atualização automática. A pedido do proprietário, sai um único build no fim de toda a padronização.
+- **Limite:** o toque foi conferido no navegador (o botão apertado medido: encolhe, anel, cor cheia, opacidade 1) e não num iPhone de verdade. As telas com dados foram conferidas com uma fazenda de demonstração local (6 pastos, 12 lotes e uma pesagem). O "Carregar mais" e o "Tentar de novo" da aba Histórico dos detalhes (`mk-dp-hist__botao`) só aparecem com histórico longo ou com falha de rede: foram conferidos por medida das regras, não por foto da tela.
+- **Achados, fora desta entrega** (defeitos antigos, anteriores a ela): no celular, "Nova área por GPS" abre com o painel branco do formulário por cima da captura, e o toque não chega aos botões dela. Avisado, o proprietário decidiu (2026-12-09): "Essa do gps você pode remover excluir isso porque hoje a gente tem o cadastro de ponto ou área direto no mapa" — a opção não é consertada; é retirada numa limpeza própria, no fim da padronização. A janela "Excluir movimentação" escreve a data da pesagem sem formatar; o conserto sai junto. E um para o proprietário decidir: no celular de 393px, "Mover lotes" aparece cortado ("Mover l…") no rodapé dos detalhes do pasto, que é do desenho aprovado na D-PROD-224.
+- **Próximas entregas (uma PR por vez):** 4) tabela no modelo do iPhone; 5) cor cheia com os efeitos, na parte nativa; no fim, um build.
+- **Testes:** `tests/smoke/botoesDoCelularD496.test.jsx` (43 casos: o papel do `<Button>` por variante e pelo `className`; a folha importada depois da navegação, toda dentro do corte do celular, com os cinco ids e só tokens, sem opacidade e sem desfoque; quem entra na família e os redondos; o toque, o + das listas sem o movimento mexido e o desativado; os tokens nos dois temas; as travas de tela — botão vermelho com papel, `<button>` solto de cor fixa com `ds-botao`, as constantes de botão das telas). Cabeçalho de `designSystemBotoesCamposD462` ajustado (B1 e B5 citam a família do celular; as travas dele continuam valendo).
+- **Relatório:** [`MAIKE-CELULAR-BOTOES-FAMILIA-UNICA-D496-REPORT.md`](./MAIKE-CELULAR-BOTOES-FAMILIA-UNICA-D496-REPORT.md).
+
+## D-PROD-497 — No celular, a lista de registros vira linhas: nome, detalhe embaixo, valor à direita e a setinha
+
+**Data:** 2026-12-09 · **Origem:** o proprietário, na padronização do celular: "ajustar minha tabela no modelo do iPhone". É a entrega 4 do plano que ele aprovou (D-PROD-494), com o desenho que ele viu: "A lista de registros vira linhas: nome, detalhe embaixo, valor à direita e a setinha. Igual em todas as telas de lista." Os merges são feitos um a um e o build do app sai uma vez só, no fim.
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indica a **D-PROD-497**, que é esta; o marcador passa a D-PROD-498. A D-PROD-492 continua reservada pela PR aberta #580 e a D-PROD-493 pela PR aberta #587 (parada a pedido do proprietário).
+
+- **O que estava fora do modelo (medido no celular, 393×852):** cada registro era um cartão solto de 157 a 194px, com o selo de letras, a caixa de marcar e os campos em pares rótulo/valor; cabiam 2 ou 3 registros na tela. Sair de um registro voltava sempre para a **tabela** (por isso o proprietário via "a tabela" no celular). Bebedouros e Permissões abriam em tabela no celular.
+- **Decisão (entrega 4 da padronização):**
+  1. **Até 639px** (o corte em que a lista abre em "cartões") os registros são **linhas** num bloco branco de cantos redondos, com um fio fino entre elas: o **nome**; o **detalhe** embaixo (os campos escolhidos, separados por "·", até duas linhas; vazio fica de fora; número, data e Sim/Não levam o rótulo na frente; o código vai por último); o **valor à direita** (a primeira coluna de número entre os campos escolhidos, com o rótulo dela embaixo); e a **setinha**, um botão de 44px que abre o registro com um toque. Sem selo e sem caixa de marcar. Igual no app do iPhone, no Android e no site no celular.
+  2. **Os gestos continuam os aprovados (D-PROD-86):** um toque na linha marca ou desmarca (multisseleção, as ações dos marcados ficam no + flutuante); dois toques abrem. A setinha abre com um toque e não marca. A linha marcada fica com o fundo verde claro e uma barra verde à esquerda, cor cheia.
+  3. **Só a situação entra desenhada no detalhe** (o ponto de Ativo, a etiqueta de Cancelado ou Excluído); as outras etiquetas da tabela viram texto, para a linha não ficar carregada.
+  4. **Um bloco por grupo:** a tela que agrupa (faixa de grupo) abre um bloco novo a cada grupo. A tela que desenha a própria linha (Saldo de estoque, com o desenho aprovado na D-PROD-388/397) continua desenhando o conteúdo dela dentro da linha. Produtos ganhou linha própria: o nome com Zerado/Estoque baixo/Inativo, o detalhe e o estoque à direita, em vermelho quando falta.
+  5. **Toda tela de lista abre em linhas no celular** (`formaInicialDaLista`); **sair do registro volta para a forma em que a pessoa estava** (lista ou tabela).
+  6. **O menu chama a forma pelo que ela é:** "Ver como" fica Tabela, **Lista** e Registro; "Campos dos cartões" vira **Campos da lista** no celular. A tabela continua disponível pelo menu, como estava.
+- **Não muda:** o tablet e o computador (os cartões continuam como estão; conferido por foto: pixel a pixel igual a 1366 e a 700px), a tabela (virtualizada, D-PROD-463), o servidor e o banco.
+- **R14 (paridade):** o mesmo desenho no app e no site no celular; a regra é pela largura da tela; `config/paridade-app-site.json` não muda.
+- **Design System (D-PROD-462):** folha nova `src/styles/ds-lista-celular.css`, importada depois de `ds-botoes-celular.css`, toda dentro de `@media (max-width: 639px)`, com os cinco ids e só tokens, sem `inset` (a barra da linha marcada é um `::after`), sem opacidade e sem desfoque. Guia: seção "Lista no celular" de [`DESIGN-SYSTEM.md`](./DESIGN-SYSTEM.md). Saiu o desenho antigo do cartão de produto do celular (`mk-pcard__*`, menos as etiquetas).
+- **Build:** não precisa de build novo; chega pela atualização automática.
+- **Medido:** Entrada de animais 194px → 81px por registro (2 → 7 inteiros na tela); Produtos 165px → 64px (3 → 8); Naturezas 157px → 64px.
+- **Limite:** conferido no navegador a 393×852, claro e escuro, com as fazendas de teste locais; não num iPhone de verdade.
+- **Próximas entregas:** 5) cor cheia com os efeitos, na parte nativa; uma limpeza (tirar "Nova área por GPS", decisão do proprietário, e a data da "Excluir movimentação"); no fim, um build.
+- **Testes:** `tests/smoke/listaEmLinhasCelularD497.test.jsx` (linhas, detalhe, valor, gestos, blocos, corpo da tela, computador sem mudança, menu, forma inicial e volta do registro, folha de estilo). Ajustados ao modelo novo: `botoesIguaisRegistroD447`, `listaModeloIphoneD491`, `financeiroRetificacaoLote`, `gestaoLancamentosEditarExcluirDuplicar`, `patrimonioUx02Abastecimento`.
+- **Relatório:** [`MAIKE-CELULAR-LISTA-EM-LINHAS-D497-REPORT.md`](./MAIKE-CELULAR-LISTA-EM-LINHAS-D497-REPORT.md).
+
+## D-PROD-498 — No celular, as barras e menus ficam com a cor cheia; o efeito fica no movimento
+
+**Data:** 2026-12-09 · **Origem:** o proprietário, na padronização do celular: "Eu não quero aquele modelinho claro… meio que transparente… Eu quero que mantenha a cor, mas eu quero os efeitos". É a entrega 5 do plano que ele aprovou (D-PROD-494).
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indica a **D-PROD-498**, que é esta; o marcador passa a D-PROD-499. A D-PROD-492 continua reservada pela PR aberta #580 e a D-PROD-493 pela PR aberta #587 (parada a pedido do proprietário).
+
+- **O que estava fora do modelo:** algumas barras flutuantes ainda usavam o vidro claro e transparente no celular: as barras dos editores do mapa (desenho, escolha de depósito, seleção de áreas), a legenda, a barra de mover lotes e o menu antigo de "mais opções". Num fundo de mapa, o conteúdo passava por trás e a cor da barra mudava conforme o lugar.
+- **Decisão (entrega 5 da padronização):**
+  1. **Até 767px** os tokens de vidro (`--ds-vidro`, `--ds-vidro-barra`, `--ds-vidro-baixo`, `--ds-vidro-forte`) passam a ser a superfície cheia (`--ds-superficie`) e os de desfoque (`--ds-blur*`) ficam `none`, em `src/styles/ds-vidro.css`. Toda barra que usa os tokens fica cheia sem regra própria.
+  2. **As barras do mapa com vidro próprio** levam a classe `ds-cor-cheia` com `max-md:bg-[var(--ds-superficie)] max-md:backdrop-blur-none`; a barra escura de mover lotes fica escura cheia (`max-md:bg-slate-900`).
+  3. **O menu antigo de "mais opções"** (`.mk-menu`) fica cheio no celular.
+  4. **O efeito continua no movimento:** o toque nos botões (D-PROD-496) e o vidro que passa na chave enquanto ela corre (`mk-sw-vidro`) ficam como estão.
+  5. **Parte nativa:** sai do app o pacote da folha de ações antiga (`@capacitor/action-sheet`), que não é mais usado desde a D-PROD-494 (as listas abrem inteiras): sai de `package.json`, do lock e de `ios/App/CapApp-SPM/Package.swift`. Sai também o `useMenuDoTopo`, sem uso desde a D-PROD-495.
+- **Não muda:** o tablet e o computador (conferido por foto: pixel a pixel igual a 1280×800 no Mapa Geral e em Produtos), o cabeçalho e as abas de baixo (já eram cheios), a barra de abas do sistema no iPhone (padrão do sistema), o servidor e o banco.
+- **R14 (paridade):** a mesma cor no app e no site no celular; a regra é pela largura da tela; `config/paridade-app-site.json` não muda.
+- **Design System (D-PROD-462):** a regra nova fica em `ds-vidro.css`, com os cinco ids e só tokens, sem `inset`. Os casos de aparelho fraco, sem `backdrop-filter` e com menos transparência continuam como estavam.
+- **Build:** o pacote retirado é nativo; a mudança chega ao iPhone no build único do fim. A parte de cor chega pela atualização automática.
+- **Limite:** conferido no navegador a 393×852, claro e escuro, com as fazendas de teste locais; não num iPhone de verdade.
+- **Próximas entregas:** uma limpeza (tirar "Nova área por GPS", decisão do proprietário, e a data da "Excluir movimentação"); no fim, um build.
+- **Testes:** `tests/smoke/corCheiaCelularD498.test.js` (tokens cheios até 767px, barras do mapa, menu antigo, vidro na chave, pacote e menu do topo retirados). Ajustados: os testes que simulavam o pacote retirado e o T4 de `topoNativoIosD482` (o `useMenuDoTopo` saiu).
+- **Relatório:** [`MAIKE-CELULAR-COR-CHEIA-D498-REPORT.md`](./MAIKE-CELULAR-COR-CHEIA-D498-REPORT.md).
+
+## D-PROD-499 — Sai o cadastro por GPS e o desenho antigo do cadastro; a data da "Excluir movimentação" fica formatada
+
+**Data:** 2026-12-09 · **Origem:** o proprietário, na padronização do celular, sobre "Nova área por GPS" (que abria com o painel do formulário por cima da captura): "Essa do gps você pode remover excluir isso porque hoje a gente tem o cadastro de ponto ou área direto no mapa". Limpeza final da padronização (D-PROD-494).
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indica a **D-PROD-499**, que é esta; o marcador passa a D-PROD-500. A D-PROD-492 continua reservada pela PR aberta #580 e a D-PROD-493 pela PR aberta #587 (parada a pedido do proprietário).
+
+- **Decisão:**
+  1. **Saem do Cadastro do Mapa** as opções "Nova área por GPS", "Novo ponto por GPS" e "Nova linha por GPS" (em "Mais opções"). Área, ponto e linha nascem no editor do Mapa Geral (D-PROD-408), com a mira no celular e o clique no computador.
+  2. **Sai o desenho antigo do cadastro**, que só servia ao GPS desde a D-PROD-408: `MapaDesenho`, as capturas (`CapturaGPSPoligono`, `CapturaGPSPonto`), a gravação andando (`gravacaoCaminhando`) e as peças que só ele usava (`CursorEditorOverlay`, `useMinhaLocalizacaoNoEditor`, `useRumoDoAparelho`, `editorInteraction`, `editorModos`, `editorVisual`, `geojsonBuilders`, `miraDoEditor`, `snap`, `mk-cadastro-mapa.css`). Os formulários de área, ponto e linha deixam de abrir a captura.
+  3. **A janela "Excluir movimentação"** escreve a data no formato dia/mês/ano também quando o servidor manda a data com hora (antes saía o texto cru).
+- **Não muda:** o editor do Mapa Geral, a régua e o "Usar minha localização" do Mapa Geral, os formulários de área, ponto e linha, o servidor e o banco.
+- **R14 (paridade):** igual no app e no site; nada pergunta pelo aparelho.
+- **Build:** não precisa; chega pela atualização automática. Entra no build único do fim junto com o resto.
+- **Testes:** os que só testavam o desenho antigo saíram (7 arquivos e os roteiros de navegador que dirigiam as cenas dele); os que misturavam ficaram só com a parte viva. `cadastroNoEditorD408`, `cadastroMapaMotor` e `importarAreasDialog` agora conferem que não há opção por GPS. `gate:source-closure` sem arquivo solto.
+- **Relatório:** [`MAIKE-LIMPEZA-GPS-CADASTRO-D499-REPORT.md`](./MAIKE-LIMPEZA-GPS-CADASTRO-D499-REPORT.md).
+
+## D-PROD-501 — No celular, as listas abrem pela metade e sobem inteiras quando a pessoa puxa (troca a D-PROD-494)
+
+**Data:** 2026-12-09 · **Origem:** o proprietário, com o build 1.0 (19), sobre o motor Base1: "as listagens elas não vem até no meio ela vem inteiras […] todas as listagens algumas abre inteiras o certo é abrir só metade aí se eu quiser subir eu subo". Ele pediu para começar pelo motor Base1 e não mexer no mapa agora.
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs`: o marcador da `main` está em D-PROD-500, reservado pela PR aberta #594 (loja do iPhone, parada à espera do proprietário). Esta é a **D-PROD-501** e o marcador passa a D-PROD-502.
+
+- **O que mudou de ideia:** a D-PROD-494 (item 1) e a D-PROD-495 (itens 5, 7, 9 e 11) mandaram as listas de opções, os filtros, os anexos e a troca de empresa abrirem **inteiros**. O proprietário agora pede o contrário: **abrir pela metade**, como as folhas do sistema do iPhone, e subir só se ele puxar. Vale o pedido mais novo.
+- **Decisão:**
+  1. **Folha da página (site, Android e app sem a lista do sistema):** saem as aberturas na altura grande de `B1Select`, `MgSelect`, `B1MultiSelecao`, `AutocompleteGenerico`, `SeletorPaginadoGestao`, `FiltrosRapidos`, `FiltroPorCampo`, `CadastroColunaFiltro`, as configurações de colunas e de cartões, os anexos, a escolha do pasto e a troca de empresa. Todas abrem no detente médio; o arraste para cima leva à grande e o campo de pesquisa focado também (o teclado cobriria a média, regra que já existia).
+  2. **Lista do sistema no iPhone (`ListaNativa.swift`):** a folha passa a ter sempre os dois detentes e abre no médio. Tocar na pesquisa leva a folha para a altura inteira. Esta parte é nativa: chega com o próximo build.
+  3. **Pesquisa da lista do sistema:** deixa de ir sempre ligada (era o truque da D-PROD-494 para a folha subir inteira). Vai ligada só em lista com mais de 7 opções ou que vem do servidor. No app já instalado (até o 1.0 (19)) isso já faz a lista curta abrir pela metade, pela atualização automática; a lista longa ainda abre inteira até o próximo build.
+  4. **Ficam grandes, de propósito:** o cadastro rápido (é um formulário, o teclado sobe) e as folhas do mapa, fora desta missão. As folhas de menu continuam medindo a lista: curta pela metade, longa inteira (D-PROD-495). A lista das folhas que abrem grandes é fechada no teste e só diminui.
+- **Não muda:** o mapa, o conteúdo das folhas, o "Limpar" e o ✓ dos filtros, o "Novo" aberto por uma lista (tela inteira), o servidor e o banco.
+- **R14 (paridade):** a regra é a mesma no app, no site no computador e no site no celular; quem decide a altura é a largura da tela. Só a lista do sistema do iPhone, que já era do aparelho (D-PROD-485), tem o lado nativo.
+- **Build:** a parte da página chega pela atualização automática. A parte nativa (a lista do sistema abrir pela metade com pesquisa) entra no próximo build.
+- **Testes:** `listasInteirasD494` (I1, I1b, I3, I4, I7c), `janelasDoCelularD495` (J4, J5, J8c, J8e), `contaDoCelularD495` (C2, C3), `escolhaNativaIosSelects` e `listaDoSistemaD485` (L2) passam a conferir a regra nova.
+- **Relatório:** [`MAIKE-BASE1-LISTAS-PELA-METADE-D501-REPORT.md`](./MAIKE-BASE1-LISTAS-PELA-METADE-D501-REPORT.md).
+
+## D-PROD-502 — Base1 no padrão do iPhone, peça 2: a barra de cima não fica mais presa embaixo e a chave sim/não tem as medidas da do iPhone
+
+**Data:** 2026-12-09 · **Origem:** o proprietário, sobre o motor Base1 com o build 1.0 (19): "tem horas eu entro em uma tela a barra de faixa de usuário etc tá lá em baixo depois vou de novo tá lá em cima"; "os toggles de sim ou não não está nativo deles"; e, depois de a peça 1 (D-PROD-501) entrar: "Siga então até terminar", com o build no fim.
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indica a **D-PROD-502**, que é esta; o marcador passa a D-PROD-503. A D-PROD-500 continua reservada pela PR aberta #594 (loja do iPhone, parada).
+
+- **Causa da barra que muda de lugar:** no iPhone a barra de cima é a do sistema (D-PROD-482), posta na altura medida do cabeçalho da página. O controle esperava o cabeçalho ficar parado por dois quadros. No começo da subida de uma tela ou janela (curva de mola) ele quase não anda: duas medidas iguais e a barra era posta lá embaixo, com o título, o "⋯" e o usuário. Na vez seguinte, sem a corrida, ela aparecia no alto.
+- **Decisão:**
+  1. **A barra de cima só aceita um cabeçalho no alto da tela** (`CENTRO_MAXIMO_DO_TOPO`, 160px do meio; o normal é ~94px). Abaixo disso ele ainda está chegando: a barra espera, como espera quem anda. Parado lá embaixo por mais de ~1s, a página desenha o cabeçalho dele e a medida de meio em meio segundo confere de novo, sem medir a cada quadro.
+  2. **A chave sim/não da página** (site, Android e o iPhone quando a chave do aparelho não está disponível) passa às **medidas da chave do iPhone**: trilho 51×31, bolinha redonda de 27px a 2px da borda, com a sombra do sistema. No computador, a mesma forma em 40×24. Antes era um trilho baixo (49,5×22) com a bolinha oval, e as telas Base1 tinham medida própria; agora é uma medida só para todas as telas.
+- **Não muda:** a chave do aparelho no app do iPhone (D-PROD-486), as cores, o mapa, o servidor e o banco.
+- **R14 (paridade):** a regra é a mesma no app e no site; a medida da chave muda só pela largura da tela.
+- **Build:** nada nativo; chega pela atualização automática. Entra no build pedido pelo proprietário no fim.
+- **Testes:** `topoDosEditoresD484` (T3b: parado lá embaixo não vira a barra; no alto, vira) e `base1IphoneD502` (medidas da chave e o limite do topo).
+- **Relatório:** [`MAIKE-BASE1-IPHONE-PECA2-D502-REPORT.md`](./MAIKE-BASE1-IPHONE-PECA2-D502-REPORT.md).
+
+## D-PROD-503 — Base1 no padrão do iPhone, peça 3: barra do modo de seleção, filtros e botões no jeito do iPhone
+
+**Data:** 2026-12-09 · **Origem:** o proprietário, sobre o motor Base1: "Alguns botões de filtros e ações de tabela de filtros e abertura de filtros etc não está igual para iPhone e alguns botões, continue procurando e ajustando paridades visuais na linguagem da apple"; depois, "Meus botões de filtros também", "Abertura também de condições de filtros etc" e "Meus campos de pesquisa também enquadre no modelo".
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indica a **D-PROD-503**, que é esta; o marcador passa a D-PROD-504. A D-PROD-500 continua reservada pela PR aberta #594 (loja do iPhone, parada).
+
+- **O que estava diferente:** marcar linhas na tabela não mostrava nenhuma ação (Editar, Duplicar e Excluir ficavam escondidos dentro do "+"); as folhas de filtro tinham texto pequeno, linhas soltas e a pesquisa com borda, enquanto a "Mais opções" já seguia o modelo do aparelho; havia dois "Limpar" com filtro ligado; as pílulas eram brancas com borda e sombra, e a ligada tinha texto branco no verde; a lista de condições era um quadro de linhas pequenas; e o cabeçalho da tabela usava o "⋮" em pé.
+- **Decisão:**
+  1. **Barra do modo de seleção:** no celular, marcar linhas na lista (tabela ou linhas) mostra uma barra embaixo, acima da barra de abas, com quantos estão marcados e as ações — Editar e Duplicar com um só, as ações da tela, Excluir em vermelho. Enquanto ela aparece, o "+" sai. No registro em leitura o "+" continua como antes.
+  2. **Folhas de filtro no modelo da folha de menu:** fundo da cor do app, as opções num cartão agrupado, linhas de 48px com texto de 16px, a linha entre os itens começando no texto, a marca à direita (círculo cheio na escolha múltipla, só o ✓ na única) e a pesquisa num campo cinza sem borda.
+  3. **Lista de condições** do filtro (o botão ao lado de "Pesquisar…"): o menu do aparelho, cartão de 14px de raio, linhas de 44px com 16px de texto e o ✓ sem fundo cinza.
+  4. **Pílulas da faixa** ("+ Filtro", "Limpar" e cada filtro): cápsula cinza sem borda nem sombra, 34px de altura, texto de 15px; ligada, verde cheia com o texto escuro (a escolha do proprietário de texto escuro no verde).
+  5. **Um "Limpar" só no celular:** sai o link "Limpar filtros" embaixo da faixa; fica a pílula "Limpar".
+  6. **Campos de pesquisa:** toda pesquisa do celular — das folhas, dos seletores, dos filtros, de Módulos e das guias — passa à busca do iPhone que a lista já tinha (D-PROD-491): cápsula cinza translúcida, sem borda e sem sombra, também no foco.
+  7. **Tabela:** a caixa de marcar das linhas é redonda no celular (no computador continua quadrada) e o menu da coluna usa o "⋯" deitado, o mesmo do cabeçalho da tela, em toda largura.
+- **Não muda:** o que cada botão e cada filtro faz, o mapa, o servidor e o banco. O CSS novo fica em `src/styles/base1-iphone-d503.css`, logo depois de `base1-design-ajustes.css`.
+- **R14 (paridade):** igual no app, no site do celular e no Android; só a largura da tela decide.
+- **Build:** nada nativo; chega pela atualização automática.
+- **Testes:** `base1IphoneD503` (novo); `botoesIguaisRegistroD447` (B1) e `listaModeloIphoneD491` (L3) passam a esperar a barra do modo de seleção.
+- **Relatório:** [`MAIKE-BASE1-IPHONE-PECA3-D503-REPORT.md`](./MAIKE-BASE1-IPHONE-PECA3-D503-REPORT.md).
+
+## D-PROD-504 — Tela Início com gráficos, 5 abas e o app abrindo no Início
+
+**Data:** 2026-12-09 · **Origem:** o proprietário: "quero 5 menus o primeiro tenho que criar tela de home que é Inicial onde mostra tudo"; sobre os desenhos: "tem muitos ícones … eu quero gráficos de categorias e estoques etc não quero nada genérico estilo ia"; aprovou o desenho com gráficos ("Ok eu gostei") e pediu "Pode começar".
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indica a **D-PROD-504**, que é esta; o marcador passa a D-PROD-505. A D-PROD-500 continua reservada pela PR aberta #594 (loja do iPhone, parada).
+
+- **Decisão:**
+  1. **Tela Início** (`src/pages/Inicio.jsx`): o resumo da fazenda em gráficos, sem ícones. Rebanho (total, variação do mês e a linha dos últimos 30 dias); rebanho por categoria em barras; ocupação dos pastos (barra em faixas — em descanso, médio, alto, acima da capacidade — e os 3 pastos mais carregados, pela carga em UA: cabeças × peso médio ÷ 450 sobre a capacidade, a conta do mapa); estoque (valor por categoria em barras, zerados e abaixo do mínimo); peso projetado × objetivo por categoria, com a data; e as tarefas de hoje com as atrasadas. As contas ficam em `src/domain/inicio/resumoInicio.js`.
+  2. **Só leitura, das rotas que já existem:** `/rebanho/posicoes`, `/rebanho/saldos` (7 datas para a linha), `/areas-pastagem`, `/estoque/relatorio/estoque-atual`, o cadastro de produtos (estoque mínimo) e `/lancamentos-tarefa`. Nada novo no servidor nem no banco. Um bloco cuja leitura volta 403 (sem permissão) some; os outros continuam.
+  3. **5 abas:** Início, Mapa, Módulos, Entradas, Bebedouros — na barra de baixo do celular, na barra lateral do tablet, no menu de cima do computador (primeiro item) e na barra do sistema do iPhone (símbolo `house`; a barra nativa monta as abas pela lista, sem build). Início fica sempre liberada.
+  4. **O app abre no Início:** `openingPage: "Inicio"` no `pages.config.js` e no manifesto `config/mapa-manejo-scope.json`; a raiz `/` vai para ela. O **Mapa Geral continua a superfície primária** (R2, `primarySurface` e `mainPage`): continua o lugar do manejo e continua vivo ao trocar de aba. O `gate:product-scope` passa a conferir a tela de abertura contra o manifesto.
+- **Não muda:** o mapa, o servidor, o banco e as permissões das outras telas.
+- **R14 (paridade):** a mesma tela e as mesmas abas no app, no site do computador e no do celular; no computador os cartões ficam em colunas. Tema escuro com as próprias cores.
+- **Build:** nada nativo; chega pela atualização automática.
+- **Testes:** `inicioD504` (novo); `abasNativasIosD480` (A1) e `mobileShellV2` (MSH5) passam a esperar 5 abas.
+- **Relatório:** [`MAIKE-INICIO-D504-REPORT.md`](./MAIKE-INICIO-D504-REPORT.md).
+
+## D-PROD-505 — No iPhone, o pop-up da condição do filtro é o do sistema, preso ao botão
+
+**Data:** 2026-12-10 · **Origem:** o proprietário mostrou as fotos do iPhone e pediu que a abertura da condição do filtro seja o pop-up da Apple, e não a lista desenhada pela página · **Migration:** nenhuma · **Servidor:** não muda · **Build novo do app:** **precisa** (código nativo novo)
+
+- **Por quê:** no iPhone, a lista de condições do filtro (Sem condição, É igual a, Contém…) abria desenhada pela página, por cima da lista de valores. O resto da tela já usa as peças do aparelho.
+- **Decisão:**
+  1. **O pop-up é do sistema.** `ios/App/App/MenuNativo.swift` abre um pop-up do sistema preso ao botão que a página indica, com a marca na opção escolhida e um espaço depois de "Sem condição". Fica no plugin `NavegacaoNativa`: `abrirMenu`.
+  2. **A página descreve, o sistema desenha, a escolha volta.** `src/lib/nativo/menuDoSistema.js` manda as opções e o retângulo do botão. A escolha passa pelo mesmo código da lista da página (`escolherCondicao`).
+  3. **Ligado nesta decisão:** o botão de condição da janela de filtro do motor Base1 (`FiltrosRapidos`).
+  4. **O app instalado pode ser de antes:** o app responde `menu: 1` em `recursos`. Sem isso, e em qualquer falha, abre a lista da página, como antes. Por isso a página pode ser publicada antes do build.
+- **R14 (paridade):** as mesmas opções, na mesma ordem e com a mesma ação no app, no site e no Android; no iPhone quem desenha é o aparelho (D-PROD-461). `menuDoSistema.js` não pergunta pela plataforma.
+- **Não muda:** o mapa, o servidor, o banco, os filtros e as contas do filtro, o site e o Android.
+- **Próximas:** a barra do topo com a lupa que abre a pesquisa e o ⚡ de mais ações com pop-up; o pop-up do usuário; os Módulos em cards com ícones novos.
+- **Relatório:** [`MAIKE-MENU-CONDICAO-D505-REPORT.md`](./MAIKE-MENU-CONDICAO-D505-REPORT.md).
+
+## D-PROD-506 — No iPhone, o ⚡ (mais ações) e o usuário abrem o pop-up do sistema, preso ao botão
+
+**Data:** 2026-12-10 · **Origem:** o proprietário pediu que o botão de mais ações volte a ser o raiozinho ⚡ e que ele e o botão do usuário abram como pop-up, e não como lista · **Migration:** nenhuma · **Servidor:** não muda · **Build novo do app:** não precisa (a barra do sistema já desenha menus desde a D-PROD-482)
+
+- **Troca parte da D-PROD-495:** lá, o "⋯" e a conta abriam a folha da página também no iPhone. Agora, no iPhone, abrem o menu do sistema preso ao botão. No site, no Android e no app sem a barra do sistema, continua a folha da página.
+- **Decisão:**
+  1. **O botão de mais ações é o ⚡** (raio) no celular, no lugar do "⋯"; o nome acessível continua "Mais opções".
+  2. **O ⚡ registra o menu** (`registrarMenuDoTopo("acoes-da-tela")` e `data-topo-menu`), com as mesmas linhas e o mesmo ✓ da folha.
+  3. **A conta registra o menu** (`"conta"`): o título é o nome e o papel; as linhas são as da folha (trocar empresa, configurações, sincronização, tema, sair) e a versão do app, desativada.
+  4. **A escolha** volta para a mesma função da página (`escolher` → `aoEscolher`).
+- **R14 (paridade):** mesmas linhas, ordem e ações em todos os lugares; no iPhone quem desenha é o aparelho.
+- **Não muda:** o mapa, o servidor, o banco, o computador e o tablet.
+- **Próximas:** a lupa no topo abrindo a pesquisa; os botões de filtro; os ícones dos Módulos.
+- **Relatório:** [`MAIKE-ACOES-CONTA-D506-REPORT.md`](./MAIKE-ACOES-CONTA-D506-REPORT.md).
+
+## D-PROD-507 — No celular, a busca da lista vira a lupa do topo, antes do ⚡
+
+**Data:** 2026-12-10 · **Origem:** o proprietário pediu um botão de pesquisa antes do ⚡ que, ao toque, abre a pesquisa como no iPhone · **Migration:** nenhuma · **Servidor:** não muda · **Build novo do app:** não precisa (a barra do sistema já mostra os botões do topo desde a D-PROD-482)
+
+- **Troca parte da D-PROD-491:** lá, a busca ficava larga e sempre à vista no alto da lista. Agora ela fica atrás da lupa do topo.
+- **Decisão:**
+  1. **A lista publica a lupa** para o cabeçalho do celular (`usePublishBuscaDaTela`): aberta, ativa e o toque.
+  2. **O `Layout` põe a lupa antes do ⚡** (`data-topo-simbolo="magnifyingglass"`); no iPhone a barra do sistema mostra o mesmo botão.
+  3. **O toque abre o campo** no alto da lista, com o foco, e um "Cancelar" em texto à direita. Cancelar limpa a busca (se houver) e fecha.
+  4. **Com uma busca aplicada** o campo continua à vista e a lupa fica marcada, para não esconder o filtro.
+  5. A regra da busca (Enter aplica, sugestões, ⓧ limpa) não muda.
+- **R14 (paridade):** igual no app do iPhone, no Android e no site no celular. O computador e o tablet continuam como estão.
+- **Não muda:** o mapa, o servidor, o banco, o computador, o tablet e a edição do registro.
+- **Próximas:** os botões de filtro no modelo do iPhone; os ícones dos Módulos; o build único no fim.
+- **Relatório:** [`MAIKE-LUPA-TOPO-D507-REPORT.md`](./MAIKE-LUPA-TOPO-D507-REPORT.md).
+
+## D-PROD-508 — No iPhone, os botões de filtro abrem o pop-up do sistema, preso ao botão
+
+**Data:** 2026-12-10 · **Origem:** o proprietário pediu que os botões de filtro também abram como pop-up, no modelo do iPhone · **Migration:** nenhuma · **Servidor:** não muda · **Build novo do app:** usa o pop-up da D-PROD-505 (`MenuNativo.swift`), que chega no build único do fim; até lá, a folha de sempre
+
+- **Decisão:**
+  1. **Filtro de coluna** (Sexo, Categoria, Setor…) com até 20 valores: o toque abre o pop-up do sistema com "Todos", os valores (✓ no escolhido) e "Mais opções…". Um valor filtra por ele; "Todos" tira o filtro; "Mais opções…" abre a folha com condição e várias marcas.
+  2. **Escolha única da tela** com até 20 opções: o pop-up com as opções e ✓ na atual; a escolha chama o mesmo `onChange`.
+  3. **Período, datas e listas longas** continuam na folha (com pesquisa).
+  4. **Sem o pop-up do sistema** (site, Android, app instalado antes do build) ou se ele falhar: a folha de sempre.
+- **R14 (paridade):** as mesmas opções, a mesma ordem e o mesmo efeito em todos os lugares; no iPhone quem desenha é o aparelho.
+- **Não muda:** o mapa, o servidor, o banco, o computador e a regra dos filtros.
+- **Próximas:** os ícones dos Módulos; o build único no fim (M2).
+- **Relatório:** [`MAIKE-FILTROS-POPUP-D508-REPORT.md`](./MAIKE-FILTROS-POPUP-D508-REPORT.md).
+
+## D-PROD-509 — Módulos em cards, cada módulo e cada tela com um ícone só dele
+
+**Data:** 2026-12-10 · **Origem:** o proprietário pediu os Módulos em cards, "mas os ícones tem que ser diferente" · **Migration:** nenhuma · **Servidor:** não muda · **Build novo do app:** não precisa
+
+- **Decisão:**
+  1. **Os Módulos continuam em cards** (a grade de hoje); muda só o ícone.
+  2. **Ícones dos módulos:** Mapa = pino no mapa; Manejo = gado; Suporte ao mapa = caixa aberta; Gestão rural = pasta; Patrimônio = caminhão; Administração = engrenagem.
+  3. **Ícones das telas** que repetiam: Lotes = cerca; Setores = área de terra; Categorias de manejo = pegada; Categorias = etiquetas; Marcas = selo; Usuários = pessoa; Parceiros = aperto de mãos; Permissões = chave.
+  4. **Nenhum ícone repetido** entre módulos e telas; o nome do ícone no `menuConfig` é o mesmo do celular.
+- **R14 (paridade):** o mesmo ícone no app, no site no computador e no site no celular.
+- **Não muda:** o mapa, o servidor, o banco, as telas e a ordem dos módulos.
+- **Próximas:** o build único no Codemagic (M2), com o pop-up do sistema (D-PROD-505 e D-PROD-508).
+- **Relatório:** [`MAIKE-MODULOS-ICONES-D509-REPORT.md`](./MAIKE-MODULOS-ICONES-D509-REPORT.md).
+
+
+## D-PROD-510 — Páginas legais públicas: /privacidade, /termos e /suporte
 
 **Data:** 2026-12-07 · **Origem:** exigência da App Store (política de privacidade e suporte acessíveis sem login).
 
-> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-455 (o marcador da `main` é D-PROD-454, reservado pela PR #549). Conferir de novo antes do merge (regra A5).
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-510. Na branch original a decisão era D-PROD-455; renumerada ao juntar a `main`, que já usava D-PROD-455. Conferir de novo antes do merge (regra A5).
 
 - **Decisão:** três páginas públicas em pt-BR, no visual do login: Política de Privacidade (LGPD), Termos de Uso e Suporte, com a seção de exclusão de conta.
 - **Não são página do produto:** ficam em `src/pages/legais/` e entram como `allowedManualRoutes` em `config/mapa-manejo-scope.json`. Não entram em `pages.config.js` (o escopo de páginas continua com 30).
@@ -12994,4 +14303,5 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Links:** rodapé da entrada (`<a>`, porque a tela também roda fora do Router nos testes) e menu da conta no Layout (antes de "Sair").
 - **Testes:** `tests/smoke/paginasLegais.test.jsx`, `tests/smoke/loginLinksLegais.test.jsx`, e a seção `VERCEL-LEGAL` em `tests/smoke/vercelSpaRoutes.test.js`.
 
-<!-- Próxima decisão: D-PROD-456 -->
+<!-- Próxima decisão: D-PROD-511 -->
+

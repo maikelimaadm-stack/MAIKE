@@ -203,11 +203,18 @@ export default function Culturas() {
       }
       const criadas = Number(resultado?.criadas ?? 0);
       const jaExistiam = Number(resultado?.ja_existiam ?? 0);
-      if (criadas > 0) {
-        notifySuccess(
-          "Lista de referência incluída",
-          criadas === 1 ? "1 cultura incluída." : `${criadas} culturas incluídas.`,
-        );
+      // D-PROD-490: a cultura que já existia ganha os números que estavam vazios (o que a fazenda digitou fica).
+      const completadas = Number(resultado?.completadas ?? 0);
+      if (criadas > 0 || completadas > 0) {
+        const partes = [
+          criadas > 0 ? (criadas === 1 ? "1 cultura incluída" : `${criadas} culturas incluídas`) : null,
+          completadas > 0
+            ? completadas === 1
+              ? "1 cultura completada com os números do capim"
+              : `${completadas} culturas completadas com os números do capim`
+            : null,
+        ].filter(Boolean);
+        notifySuccess("Lista de referência incluída", `${partes.join("; ")}.`);
       } else {
         notifyInfo(
           "Nada a incluir",
@@ -237,6 +244,20 @@ export default function Culturas() {
       </button>
     ) : null;
 
+  // D-PROD-491: no celular o mesmo botão vai para o menu "⋯" do cabeçalho.
+  const listaReferenciaNoMenu =
+    podeGravar && !controller.showForm
+      ? [
+          {
+            key: "lista-referencia",
+            label: listaReferenciaMutation.isPending ? "Incluindo…" : "Incluir lista de referência",
+            simbolo: "text.badge.plus",
+            disabled: listaReferenciaMutation.isPending,
+            onSelect: () => listaReferenciaMutation.mutate({ empresaId: /** @type {string} */ (empresaId) }),
+          },
+        ]
+      : [];
+
   const listErrorMessage = useMemo(
     () =>
       getApiErrorMessage(
@@ -265,6 +286,7 @@ export default function Culturas() {
       listBanner={aviso}
       recordCode={controller.showForm && /** @type {any} */ (controller.editingItem)?.codigo ? String(/** @type {any} */ (controller.editingItem).codigo) : undefined}
       extraToolbar={botaoListaReferencia}
+      extraToolbarNoMenu={listaReferenciaNoMenu}
       showCreate={podeGravar}
       showDuplicate={podeGravar}
       showEdit={podeGravar}

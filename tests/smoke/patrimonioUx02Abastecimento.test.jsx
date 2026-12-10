@@ -661,7 +661,7 @@ describe('UX-A12 — lista', () => {
     expect(cardDo('08/06/2026')).not.toHaveTextContent('Confirmado');
     // Continua: máquina no título + Produto · Quantidade · Data.
     for (const c of screen.getAllByTestId('b1-card')) {
-      expect(c.querySelector('.mg-b1-card__title')).toHaveTextContent('TP-02 — Trator TP-02');
+      expect(c.querySelector('.ds-linha__nome')).toHaveTextContent('TP-02 — Trator TP-02');
       expect(c).toHaveTextContent('Diesel S10 granel');
       expect(c).toHaveTextContent('10,0000 L');
     }

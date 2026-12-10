@@ -21,6 +21,8 @@ const CHAVES_DO_MAPA_POR_PREFIXO = {
   "estoque-lotes-transferencia": ["estoqueLotes"],
   "lotes-nota-suplementacao": ["estoqueLotes"],
   produtos: ["produtos"],
+  // D-PROD-490: as estações são a situação do capim marcada no mapa.
+  estacoes: ["estacoes"],
 };
 
 /** Nomes do próprio cache do mapa também valem como prefixo. */
@@ -91,7 +93,7 @@ export function mapaPrecisaBuscarNoServidor(cacheKey) {
  * Chaves do cache do Mapa (`mapaCacheService`) que mostram dado derivado do
  * rebanho (posições, saldo e ocupação da área, pesos, movimentações, descanso e, desde a D-PROD-440, as passagens do grupo no cocho).
  */
-export const CHAVES_DO_MAPA_DO_REBANHO = Object.freeze(["lotes", "areas", "movimentacoes", "movimentacoesHistorico", "descansoPastos", "eventosSuplementacao", "suplementacaoLote"]);
+export const CHAVES_DO_MAPA_DO_REBANHO = Object.freeze(["lotes", "areas", "movimentacoes", "movimentacoesHistorico", "descansoPastos", "ocupacaoPastos", "eventosSuplementacao", "suplementacaoLote"]);
 
 /**
  * Primeiros elementos de queryKey (React Query) que leem dado do rebanho em

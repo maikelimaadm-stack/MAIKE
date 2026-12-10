@@ -415,7 +415,7 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
           type="button"
           size="sm"
           variant={escopoEfetivo === valor ? 'default' : 'outline'}
-          className="h-7 px-2.5 text-[11px]"
+          className="ds-botao--secundario h-7 px-2.5 text-[11px]"
           aria-pressed={escopoEfetivo === valor}
           onClick={() => setEscopo(valor)}
         >

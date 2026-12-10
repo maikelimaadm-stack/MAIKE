@@ -128,9 +128,10 @@ export function B1MenuAcoesDaLinha({ rotulo, titulo = "", subtitulo = "", grupos
             // Na folha, o cabeçalho do menu vai no título da própria folha (e a linha de apoio logo abaixo).
             title={titulo || rotulo}
             aside={subtitulo ? <p className="b1-acoes-linha-folha__sub">{subtitulo}</p> : null}
-            // Muitos itens: a folha já abre grande, para o último (Cancelar) não ficar escondido.
-            initialLarge={cheios.reduce((n, g) => n + g.length, 0) > 10}
-            className="mk-base1-sheet b1-acoes-linha-folha"
+            // Menu que não cabe na folha média já abre grande, para o último (Cancelar) não ficar escondido.
+            initialLarge={cheios.reduce((n, g) => n + g.length * 52 + 18, 0) > 420}
+            // D-PROD-495: a folha de menu do Design System — cor cheia e as linhas em grupos, como a da conta e a do "⋯".
+            className="mk-base1-sheet b1-acoes-linha-folha mk-fm-folha"
           >
             {menu}
           </MobileSheet>

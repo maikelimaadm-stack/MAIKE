@@ -24,8 +24,29 @@ import {
   createTipoAtividade,
   updateTipoAtividade,
   deleteTipoAtividade,
+  listModelosProcesso,
+  createModeloProcesso,
+  updateModeloProcesso,
+  deleteModeloProcesso,
+  listProcessosArea,
+  createProcessosArea,
+  updateProcessoArea,
+  cancelarProcessoArea,
+  deleteProcessoArea,
+  lancarApontamentoProcessoArea,
+  editarApontamentoProcessoArea,
+  excluirApontamentoProcessoArea,
+  pularEtapaProcessoArea,
+  desfazerPuloEtapaProcessoArea,
+  reabrirEtapaProcessoArea,
+  trocarProdutosPrevistosProcessoArea,
+  listarOpcoesProdutosProcesso,
+  listarOpcoesLocaisProcesso,
+  listarOpcoesRecursosProcesso,
+  lerLeituraMaquinaProcesso,
   sincronizarReferenciasTarefa,
 } from '@/apis/tarefas';
+import { listAreas } from '@/apis/areas';
 import { API_ERROR_CODES } from '@/apis/_core/ApiError';
 import { assertExclusaoPermitida } from './deleteGuardService';
 
@@ -130,4 +151,76 @@ export const excluirTiposAtividade = (ids, { tiposAtividade = [] } = {}) =>
     blockedCode: API_ERROR_CODES.TIPO_ATIVIDADE_DELETE_BLOCKED,
     operation: 'excluirTiposAtividade',
     remover: deleteTipoAtividade,
+  });
+
+// ── ATIVIDADES-B: modelos de processo ─────────────────────────────────────
+// Ninguém depende do modelo de processo (as etapas saem junto com ele): a exclusão não tem o que conferir antes.
+
+export const listarModelosProcesso = () => listModelosProcesso();
+export const criarModeloProcesso = (dados) => createModeloProcesso(dados);
+export const atualizarModeloProcesso = ({ id, dados }) => updateModeloProcesso(id, dados);
+
+export const excluirModelosProcesso = (ids, { modelosProcesso = [] } = {}) =>
+  excluirEmLote({
+    ids,
+    registros: modelosProcesso,
+    entityName: 'ModeloProcesso',
+    carregadores: {},
+    blockedCode: API_ERROR_CODES.OPERATION_FAILED,
+    operation: 'excluirModelosProcesso',
+    remover: deleteModeloProcesso,
+  });
+
+// ── ATIVIDADES-C: processos na área ───────────────────────────────────────
+// Só com internet. Ninguém depende do processo (as etapas saem junto): a exclusão não tem o que conferir antes.
+
+/** @param {string} empresaId */
+export const listarProcessosArea = (empresaId) => listProcessosArea(empresaId);
+/** Aplica 1 modelo em N áreas: devolve os processos criados (1 por área). */
+export const criarProcessosArea = (dados) => createProcessosArea(dados);
+export const atualizarProcessoArea = ({ id, dados }) => updateProcessoArea(id, dados);
+export const cancelarProcesso = ({ id, motivo }) => cancelarProcessoArea(id, motivo);
+
+// ATIVIDADES-D — lançar a etapa (o apontamento do dia). Toda escrita devolve o processo inteiro, atualizado.
+export const lancarApontamento = ({ processoId, etapaId, dados }) => lancarApontamentoProcessoArea(processoId, etapaId, dados);
+export const editarApontamento = ({ processoId, apontamentoId, dados }) =>
+  editarApontamentoProcessoArea(processoId, apontamentoId, dados);
+export const excluirApontamento = ({ processoId, apontamentoId }) => excluirApontamentoProcessoArea(processoId, apontamentoId);
+export const pularEtapa = ({ processoId, etapaId, motivo }) => pularEtapaProcessoArea(processoId, etapaId, motivo);
+export const desfazerPuloEtapa = ({ processoId, etapaId }) => desfazerPuloEtapaProcessoArea(processoId, etapaId);
+export const reabrirEtapa = ({ processoId, etapaId }) => reabrirEtapaProcessoArea(processoId, etapaId);
+/** Os produtos previstos da etapa do planejamento: troca a lista inteira. */
+export const trocarProdutosPrevistos = ({ processoId, etapaId, produtos }) =>
+  trocarProdutosPrevistosProcessoArea(processoId, etapaId, produtos);
+
+// ATIVIDADES-E1 — produtos ativos da fazenda (com a unidade de estoque) e depósitos ativos.
+/** @param {string} empresaId */
+export const listarProdutosParaProcesso = (empresaId) => listarOpcoesProdutosProcesso(empresaId);
+export const listarDepositosParaProcesso = () => listarOpcoesLocaisProcesso();
+
+// ATIVIDADES-E2 — máquinas e veículos, implementos e funcionários da fazenda; a leitura inicial da máquina na data.
+/** @param {string} empresaId */
+export const listarMaquinasParaProcesso = (empresaId) => listarOpcoesRecursosProcesso('maquinas', empresaId);
+/** @param {string} empresaId */
+export const listarImplementosParaProcesso = (empresaId) => listarOpcoesRecursosProcesso('implementos', empresaId);
+/** @param {string} empresaId */
+export const listarFuncionariosParaProcesso = (empresaId) => listarOpcoesRecursosProcesso('funcionarios', empresaId);
+/** @param {string} bemId @param {string} data @param {string|null} [apontamentoId] */
+export const lerLeituraDaMaquina = (bemId, data, apontamentoId = null) => lerLeituraMaquinaProcesso(bemId, data, apontamentoId);
+
+/** As áreas da fazenda (ativas e inativas: a tela escolhe as que servem). @param {string} empresaId */
+export const listarAreasDaFazenda = async (empresaId) => {
+  const areas = await listAreas();
+  return (Array.isArray(areas) ? areas : []).filter((area) => area?.empresa_id === empresaId);
+};
+
+export const excluirProcessosArea = (ids, { processos = [] } = {}) =>
+  excluirEmLote({
+    ids,
+    registros: processos,
+    entityName: 'ProcessoArea',
+    carregadores: {},
+    blockedCode: API_ERROR_CODES.OPERATION_FAILED,
+    operation: 'excluirProcessosArea',
+    remover: deleteProcessoArea,
   });

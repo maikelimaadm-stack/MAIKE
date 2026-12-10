@@ -24,10 +24,12 @@ import { ehMovimentoAtivo } from '@/domain/lotes/situacaoMovimento';
 import { calcularSituacaoPasto } from '@/domain/mapa/mapaGeralDerivados';
 import { figuraDaPosicao, figuraDoGrupo, mapaDeCategorias } from '@/assets/icones/lotes';
 import { categoriaDoGrupo, nomeDoGrupo } from '@/domain/rebanho/nomeDoGrupo';
+import { KG_POR_UA, somarUa, uaDoGrupo } from '@/domain/pastagem/unidadeAnimal';
+import { EFICIENCIA_PASTEJO, TEXTO_SEM_CAPACIDADE, TEXTO_SEM_CAPIM, ehPasto, textoDaEstimativa } from '@/domain/pastagem/capacidadeDoPasto';
 
 export const VAZIO = '—';
-/** 1 UA = 450 kg de peso vivo — o mesmo de MapaInsights.jsx ("UA do animal = peso médio / 450"). */
-export const UA_KG = 450;
+/** 1 UA = 450 kg de peso vivo, a única regra (D-PROD-465; ver unidadeAnimal.js). */
+export const UA_KG = KG_POR_UA;
 /** Alerta "Pesagem atrasada" quando diasSemPesar > 60. */
 export const DIAS_PESAGEM_ATRASADA = 60;
 /** Alerta "Intervalo curto" quando o intervalo entre as 2 últimas pesagens < 28. */
@@ -133,7 +135,7 @@ const DIA_MS = 86400000;
 /**
  * Célula de texto pronta para a grade (rótulo, valor, cor, bolinha, sub, barra).
  * @typedef {{ chave?: string, rotulo: string, texto: string, cor?: string, dot?: string, barra?: number,
- *   corBarra?: string, quebra?: boolean, dica?: string }} CampoTexto
+ *   corBarra?: string, quebra?: boolean, dica?: string, sub?: string }} CampoTexto
  */
 
 /**
@@ -154,6 +156,7 @@ const DIA_MS = 86400000;
  *   faixa: { rotulo: string, rotuloLongo: string, cor: string },
  *   campos: { hectares: CampoTexto, haPastejada: CampoTexto, pastagem: CampoTexto, dias: CampoTexto },
  *   lotacao: CampoTexto[],
+ *   avisoCapacidade: string|null,
  *   categorias: CategoriaVm[],
  *   alertas: Array<{ frase: string, tom: Tom }>,
  * }} AreaVm
@@ -421,7 +424,7 @@ export const CAMPOS_LOTE = [
     (m) => (m.ctx.ha !== null && m.lotes.some((l) => l.ua !== null) ? fmtNum(m.ctx.uaTotal / m.ctx.ha) : '')),
   campo('kgpvha', 'Lotação', 'kg PV/ha', 'peso vivo do lote ÷ hectares da área', (l) => cel(fmtInt(l.kgPvHa), ordemNum(l.kgPvHa)),
     (m) => (m.ctx.ha !== null && m.lotes.some((l) => l.pesoTotal !== null) ? fmtInt(m.ctx.pesoVivoTotal / m.ctx.ha) : '')),
-  campo('dias', 'Lotação', 'Dias pastejo', 'dias desde a data de entrada', (l) => cel(fmtInt(l.diasPastejo), ordemNum(l.diasPastejo)),
+  campo('dias', 'Lotação', 'Dias no pasto', 'dias desde a data de entrada', (l) => cel(fmtInt(l.diasPastejo), ordemNum(l.diasPastejo)),
     (m) => {
       const v = mediaPorCab(m.lotes, (l) => l.diasPastejo);
       return v === null ? '' : fmtInt(v);
@@ -673,7 +676,13 @@ const alertasDe = (p) => {
 
 // ─── Montagem do modelo ─────────────────────────────────────────────────────
 
-/** Totais crus de um conjunto de lotes/posições. @param {any[]} lista @param {Date} hoje */
+/** Dica da UA total: 1 UA = 450 kg de peso vivo (D-PROD-465). */
+const DICA_UA = 'peso vivo ÷ 450';
+
+/**
+ * Totais crus de um conjunto de lotes/posições. A UA é peso vivo ÷ 450 (D-PROD-465).
+ * @param {any[]} lista @param {Date} hoje
+ */
 const agregados = (lista, hoje) => {
   let cab = 0;
   let cabComPeso = 0;
@@ -688,34 +697,76 @@ const agregados = (lista, hoje) => {
     const e = dataLocal(l?.data_entrada);
     if (e && c > 0) { somaDias += Math.max(0, diasEntre(e, hoje)) * c; cabComDias += c; }
   }
+  const somaUa = somarUa(lista);
   return {
     cab,
     pesoVivo,
     temPeso: cabComPeso > 0,
-    ua: pesoVivo / UA_KG,
+    temUa: somaUa.medidos > 0,
+    ua: somaUa.ua,
     pesoMedio: cabComPeso > 0 ? pesoVivo / cabComPeso : null,
     dias: cabComDias > 0 ? Math.round(somaDias / cabComDias) : null,
   };
 };
 
 /**
+ * D-PROD-490: por que o pasto está sem capacidade, em duas ou três palavras.
+ * @param {{ texto: string, medicoes: number, motivo?: string }|null} falta
+ */
+const subSemCapacidade = (falta) => {
+  if (falta?.motivo === 'SEM_SITUACAO') return 'sem situação do capim';
+  if (falta?.motivo === 'SEM_NUMERO') return 'sem crescimento no cadastro';
+  if (falta?.texto === TEXTO_SEM_CAPIM) return 'sem capim';
+  return (falta?.medicoes ?? 0) > 0 ? 'falta a 2ª medição' : 'sem medição';
+};
+
+/**
  * Modelo da aba Detalhes (cartão da área, Lotação e Categorias).
  * @param {any} area @param {any[]} lista lotes ativos na área @param {Date} hoje
  * @param {Map<string, any>} categoriasPorId Categorias de Manejo por id (subícone)
+ * @param {import('@/domain/pastagem/capacidadeDoPasto').CapacidadeDoPasto|null} [capacidadeDoPasto] D-PROD-465
+ * @param {{ texto: string, medicoes: number, motivo?: string }|null} [faltaCapacidade] D-PROD-470 / D-PROD-490
  * @returns {AreaVm}
  */
-const montarArea = (area, lista, hoje, categoriasPorId) => {
+const montarArea = (area, lista, hoje, categoriasPorId, capacidadeDoPasto = null, faltaCapacidade = null) => {
   const hectares = positivo(area?.tamanho_hectares);
   const haPastejada = positivo(area?.area_pastejada);
   const ha = haPastejada ?? hectares; // efetiva, igual MapaInsights
   const ag = agregados(lista, hoje);
-  const ua = ag.temPeso ? ag.ua : null;
+  const ua = ag.temUa ? ag.ua : null;
   const uaHa = ua !== null && ha !== null ? ua / ha : null;
   const faixa = faixaDe(ag.cab, uaHa);
-  const capacidade = positivo(area?.capacidade_maxima); // UA TOTAL da área (MapaInsights)
-  const capUAha = capacidade !== null && ha !== null ? capacidade / ha : null;
-  const pctCap = capacidade !== null && ua !== null ? (ua / capacidade) * 100 : null;
-  const acimaDaCapacidade = pctCap !== null && pctCap > 100;
+  // D-PROD-465: a capacidade do PRÓPRIO pasto (`capacidadeDoPasto.js`): pelo crescimento medido nele × 50% de
+  // aproveitamento ÷ 10 kg MS por UA; sem ele, a digitada no cadastro; sem as duas, a estimada pelo capim (D-PROD-475);
+  // sem capim, em branco com o que falta.
+  // D-PROD-490: o crescimento é o da situação do capim de hoje (o número do cadastro × o rendimento do pasto; sem
+  // situação marcada ou sem o número, o que o pasto cresceu nas medições).
+  const cap = capacidadeDoPasto && Number.isFinite(Number(capacidadeDoPasto.ua)) && Number(capacidadeDoPasto.ua) >= 0 ? capacidadeDoPasto : null;
+  const capacidade = cap ? Number(cap.ua) : null;
+  const capUAha = cap ? (Number.isFinite(Number(cap.uaHa)) && cap.uaHa !== null ? Number(cap.uaHa) : ha !== null ? Number(cap.ua) / ha : null) : null;
+  const medida = cap?.origem === 'MEDIDO';
+  // D-PROD-475: sem medição nem número digitado, a estimativa pelo capim (marcada "estimada").
+  const estimada = cap?.origem === 'ESTIMADA';
+  const capimParado = medida && capacidade === 0;
+  const pctCap = capacidade !== null && capacidade > 0 && ua !== null ? (ua / capacidade) * 100 : null;
+  const acimaDaCapacidade = (pctCap !== null && pctCap > 100) || (capimParado && ua !== null && ua > 0);
+  const digitada = positivo(area?.capacidade_maxima);
+  const digitadaUAha = digitada !== null && ha !== null ? digitada / ha : null;
+  const pctAproveitado = Math.round(EFICIENCIA_PASTEJO * 100);
+  const textoFalta = faltaCapacidade?.texto || TEXTO_SEM_CAPACIDADE;
+  const textoEstimada = estimada ? textoDaEstimativa(cap.estimativa) : '';
+  const dicaCapacidade = !cap
+    ? textoFalta
+    : medida
+      ? [
+        cap.rendimento !== null && cap.rendimento !== undefined
+          ? `medida: o capim cresce ${fmtNum(cap.crescimentoKgHaDia, 1)} kg MS/ha/dia neste pasto (rende ${fmtInt((Number(cap.rendimento) || 0) * 100)}% do esperado para o capim) × ${pctAproveitado}% de aproveitamento ÷ 10 kg MS por UA`
+          : `medida: o capim cresceu ${fmtNum(cap.crescimentoKgHaDia, 1)} kg MS/ha/dia neste pasto × ${pctAproveitado}% de aproveitamento ÷ 10 kg MS por UA`,
+        digitadaUAha !== null ? `cadastrada: ${fmtNum(digitadaUAha)} UA/ha` : null,
+      ].filter(Boolean).join(' · ')
+      : estimada
+        ? `${textoEstimada}: o capim cresce ${fmtNum(cap.crescimentoKgHaDia, 1)} kg MS/ha/dia × ${pctAproveitado}% de aproveitamento ÷ 10 kg MS por UA · ${textoFalta}`
+        : 'cadastrada no pasto (ainda sem crescimento medido nele)';
 
   // Composição por categoria (ordem alfabética)
   /** @type {Map<string, { cab: number, peso: number, cabPeso: number, posicoes: any[] }>} */
@@ -750,11 +801,13 @@ const montarArea = (area, lista, hoje, categoriasPorId) => {
 
   /** @type {Array<{ frase: string, tom: Tom }>} */
   const alertas = [];
-  if (acimaDaCapacidade) {
+  if (capimParado && acimaDaCapacidade) {
+    alertas.push({ frase: 'O capim não cresceu nas medições deste pasto: o gado está comendo o estoque do pasto.', tom: 'atencao' });
+  } else if (acimaDaCapacidade) {
     alertas.push({
       frase: uaHa !== null && capUAha !== null
-        ? `Lotação de ${fmtNum(uaHa)} UA/ha acima da capacidade cadastrada (${fmtNum(capUAha)} UA/ha).`
-        : `Lotação de ${fmtNum(ua)} UA acima da capacidade cadastrada (${fmtNum(capacidade)} UA).`,
+        ? `Lotação de ${fmtNum(uaHa)} UA/ha acima da capacidade ${estimada ? 'estimada ' : ''}do pasto (${fmtNum(capUAha)} UA/ha).`
+        : `Lotação de ${fmtNum(ua)} UA acima da capacidade ${estimada ? 'estimada ' : ''}do pasto (${fmtNum(capacidade)} UA).`,
       tom: 'atencao',
     });
   }
@@ -771,14 +824,15 @@ const montarArea = (area, lista, hoje, categoriasPorId) => {
       hectares: { chave: 'hectares', rotulo: 'Hectares', texto: fmtNum(hectares ?? ha) },
       haPastejada: { chave: 'haPastejada', rotulo: 'Área pastejada (ha)', texto: fmtNum(haPastejada) },
       pastagem: { chave: 'pastagem', rotulo: 'Pastagem', texto: cru(area?.tipo_pastagem) },
-      dias: { chave: 'dias', rotulo: 'Dias pastejo', texto: fmtInt(ag.dias) },
+      // D-PROD-458: há quantos dias o gado está no pasto (média por cabeça). "Dias de pastejo" é o que RESTA (Pastejo).
+      dias: { chave: 'dias', rotulo: 'Dias no pasto', texto: fmtInt(ag.dias) },
     },
     lotacao: [
       { chave: 'qtdLotes', rotulo: 'Qtd. Lotes', texto: fmtInt(lista.length) },
       { chave: 'qtdCab', rotulo: 'Qtd. Cabeças', texto: fmtInt(ag.cab) },
-      { chave: 'uaTotal', rotulo: 'UA total', texto: fmtNum(ua ?? (ag.cab > 0 ? null : 0)), dica: 'peso vivo ÷ 450' },
+      { chave: 'uaTotal', rotulo: 'UA total', texto: fmtNum(ua ?? (ag.cab > 0 ? null : 0)), dica: DICA_UA },
       { chave: 'uaHa', rotulo: 'UA/ha', texto: fmtNum(uaHa), dot: faixa.cor, ...(faixa.rotuloLongo !== VAZIO ? { dica: faixa.rotuloLongo } : {}) },
-      { chave: 'capacidade', rotulo: 'Capacidade (UA/ha)', texto: fmtNum(capUAha), dica: 'capacidade máxima ÷ hectares' },
+      { chave: 'capacidade', rotulo: 'Capacidade (UA/ha)', texto: fmtNum(capUAha), dica: dicaCapacidade, sub: !cap ? subSemCapacidade(faltaCapacidade) : medida ? 'medida' : estimada ? 'estimada' : 'cadastrada' },
       {
         chave: 'pctCap', rotulo: '% da capacidade', texto: fmtPct(pctCap), cor: acimaDaCapacidade ? COR_ATENCAO : COR_TEXTO,
         ...(pctCap !== null ? { barra: Math.min(100, pctCap) } : {}),
@@ -788,6 +842,9 @@ const montarArea = (area, lista, hoje, categoriasPorId) => {
       { chave: 'cabHa', rotulo: 'Cab/ha', texto: ha !== null && ag.cab > 0 ? fmtNum(ag.cab / ha) : VAZIO },
       { chave: 'pesoMedio', rotulo: 'Peso médio geral (kg)', texto: fmtNum(ag.pesoMedio) },
     ],
+    // D-PROD-465: pasto sem capacidade diz o que falta para ter uma. D-PROD-475: com a estimada, de onde ela vem e o que
+    // medir para ajustar ao pasto.
+    avisoCapacidade: !cap && ehPasto(area) ? textoFalta : estimada ? `${textoEstimada.charAt(0).toUpperCase()}${textoEstimada.slice(1)}. ${textoFalta}` : null,
     categorias,
     alertas,
   };
@@ -813,7 +870,7 @@ export function statusDaArea({ areaId, cab, movimentacoes, hoje }) {
 
 /**
  * As 6 células do cartão da área, na ordem do v12: Setor · Hectares · Área
- * pastejada (ha) · Pastagem · Status · Dias pastejo.
+ * pastejada (ha) · Pastagem · Status · Dias no pasto.
  * @param {AreaVm} area
  * @param {{ setor?: string|null, status: { texto: string, cor: string } }} extra
  * @returns {CampoTexto[]}
@@ -863,7 +920,7 @@ const montarLote = (raw, ctx) => {
   const cab = num(raw?.quantidade_cabecas) ?? 0;
   const peso = positivo(raw?.peso_medio_kg);
   const pesoTotal = peso !== null ? peso * cab : null;
-  const ua = pesoTotal !== null ? pesoTotal / UA_KG : null;
+  const ua = cab > 0 ? uaDoGrupo(raw) : null;
   const entrada = dataLocal(raw?.data_entrada);
   // D-PROD-435: a categoria que a pessoa cadastrou, uma vez só (nunca "pasto · oficial" + manejo).
   const categoria = texto(categoriaDoGrupo(raw));
@@ -933,10 +990,14 @@ const montarLote = (raw, ctx) => {
  * - `categoriasManejo`: cache 'categoriasManejo' do mapa (lista ou Map por id) → subícone de
  *   cada lote e de cada categoria da área (D-PROD-191). Ícone por upload (ConfiguracaoIcone)
  *   não entra aqui.
- * @param {{ area: any, lotes?: any[], lotesDaArea?: any[], movimentacoes?: any[], categoriasManejo?: any[]|Map<string, any>|null, hoje?: Date }} p
+ * - A UA é peso vivo ÷ 450 kg (D-PROD-465).
+ * - `capacidade`: a capacidade do pasto (`capacidadeDoPasto`, D-PROD-465: medida nele ou a cadastrada; D-PROD-475: ou a
+ *   estimada pelo capim); sem ela a capacidade fica em branco, com o que falta na dica.
+ * - `faltaCapacidade` (D-PROD-470 / D-PROD-475): sem capacidade ou com a estimada, o que medir (`faltaParaCapacidade`).
+ * @param {{ area: any, lotes?: any[], lotesDaArea?: any[], movimentacoes?: any[], categoriasManejo?: any[]|Map<string, any>|null, hoje?: Date, capacidade?: import('@/domain/pastagem/capacidadeDoPasto').CapacidadeDoPasto|null, faltaCapacidade?: { texto: string, medicoes: number }|null }} p
  * @returns {ModeloDetalhes}
  */
-export function montarModeloDetalhes({ area, lotes = [], lotesDaArea = [], movimentacoes = [], categoriasManejo = [], hoje }) {
+export function montarModeloDetalhes({ area, lotes = [], lotesDaArea = [], movimentacoes = [], categoriasManejo = [], hoje, capacidade = null, faltaCapacidade = null }) {
   const h = hoje instanceof Date && !Number.isNaN(hoje.getTime()) ? new Date(hoje) : new Date();
   h.setHours(0, 0, 0, 0);
   const lista = Array.isArray(lotes) ? lotes : [];
@@ -944,11 +1005,11 @@ export function montarModeloDetalhes({ area, lotes = [], lotesDaArea = [], movim
   const movs = Array.isArray(movimentacoes) ? movimentacoes : [];
   const categoriasPorId = mapaDeCategorias(categoriasManejo);
 
-  const areaVm = montarArea(area, naArea, h, categoriasPorId);
+  const areaVm = montarArea(area, naArea, h, categoriasPorId, capacidade, faltaCapacidade);
   const ha = areaVm.ha;
   const ag = agregados(lista, h);
   const lotesVm = lista.map((raw) => montarLote(raw, { hoje: h, ha, totalCab: ag.cab, uaTotal: ag.ua, movimentacoes: movs, categoriasPorId }));
-  const uaHa = ag.temPeso && ha !== null ? ag.ua / ha : null;
+  const uaHa = ag.temUa && ha !== null ? ag.ua / ha : null;
 
   /** @type {ModeloDetalhes} */
   const modelo = {

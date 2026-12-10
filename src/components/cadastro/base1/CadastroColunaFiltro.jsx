@@ -150,13 +150,20 @@ export default function CadastroColunaFiltro({
     return (
       <MobileSheet
         open
-        initialLarge
         onClose={() => fechar.current()}
         label={`Filtrar coluna ${rotulo}`}
         title={rotulo}
         aside={contaDaFolha}
         className="mk-base1-sheet"
         role="dialog"
+        // D-PROD-495: "Limpar" de um lado (só com o filtro ligado) e ✓ do outro, como nas outras folhas de filtro.
+        headerStart={
+          atual ? (
+            <button type="button" className="mk-sheet__limpar" onClick={() => onAplicar(null)}>
+              Limpar
+            </button>
+          ) : null
+        }
         headerAction={
           <button
             type="button"

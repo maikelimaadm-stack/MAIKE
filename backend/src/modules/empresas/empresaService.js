@@ -91,8 +91,9 @@ const existeNome = async (tx, clienteId, nome, ignorarId = null) => {
 
 /** @param {Record<string, unknown>} registro */
 export const comoPublico = (registro) => {
-  // eslint-disable-next-line no-unused-vars -- tenant não exposto na API pública
-  const { createdAt, updatedAt, cliente_id, ...resto } = registro;
+  // D-PROD-465: `ua_modelo` e `ua_percentual_pv` ficaram no banco sem uso (a UA é só 1 UA = 450 kg) e não saem na API.
+  // eslint-disable-next-line no-unused-vars -- tenant e colunas sem uso não expostos na API pública
+  const { createdAt, updatedAt, cliente_id, ua_modelo, ua_percentual_pv, ...resto } = registro;
   return {
     ...resto,
     created_date: createdAt instanceof Date ? createdAt.toISOString() : createdAt,

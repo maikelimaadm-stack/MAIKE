@@ -13,6 +13,9 @@ tenant(nome) AS (
     -- D-PROD-211 (Fatia 5): o abastecimento (e as fatias FIFO dele) sai antes do tanque, do bem e dos centros
     -- (abaixo); só as fatias FIFO o referenciam.
     -- D-PROD-383: as 16 tabelas das atividades (Atividade*, TipoAtividade, Servico, Planejamento*) saíram.
+    -- ATIVIDADES-E2: as máquinas e a mão de obra do apontamento antes do apontamento, da Empresa, do BemPatrimonial e
+    -- do Fornecedor (RESTRICT/CASCADE), que elas referenciam.
+    'ApontamentoAtividadeMaquina','ApontamentoAtividadeMaoObra',
     'AbastecimentoBemConsumoLote','AbastecimentoBem',
     -- D-PROD-392: os responsáveis, os anexos e os comentários da tarefa saem antes dela (anexo antes do comentário).
     'TarefaResponsavel','AnexoTarefa','ComentarioTarefa',
@@ -46,6 +49,9 @@ tenant(nome) AS (
     'LEITURACOCHO',
     -- D-PROD-219: as medições de forragem antes de AreaPastagem, CADCULTURAS e Empresa (RESTRICT), que elas referenciam.
     'MEDICAOFORRAGEM',
+    -- ATIVIDADES-E1: os produtos previstos e gastos antes do apontamento, das etapas, do Produto, do LocalEstoque e da
+    -- MovimentacaoEstoque (RESTRICT/CASCADE), que eles referenciam.
+    'ApontamentoAtividadeProduto','ProcessoAreaEtapaProduto','ModeloProcessoEtapaProduto',
     -- D-PROD-215: o Cadastro de Culturas referencia Empresa (RESTRICT). D-PROD-216: a Área passou a referenciar a
     -- cultura (RESTRICT): a CADCULTURAS sai logo DEPOIS de AreaPastagem, e a Empresa foi para o fim (antes de Cliente) —
     -- nenhuma tabela da lista a referencia depois dela, e ela só referencia Cliente.
@@ -57,7 +63,7 @@ tenant(nome) AS (
     'ManejoTecnicoRebanho','Marca','MovimentacaoEstoque','MovimentacaoMapa','MovimentacaoPecuaria',
     'OperacaoIdempotente','Permissao','PontoReferencia','PontoSuplementacao','ProdutoUnidadeConversao','Produto','RegistroAnexo',
     'SuplementacaoEvento','SuplementacaoLote','UnidadeMedida','Usuario','CADANIMAISLINHA','CADANIMAIS',
-    'TipoTarefa','TipoAtividade','AreaPastagem','CADCULTURAS','GrupoAtividade','Setor','Empresa'
+    'TipoTarefa','ApontamentoAtividade','ProcessoAreaEtapa','ProcessoArea','ModeloProcessoEtapa','ModeloProcesso','TipoAtividade','AreaPastagem','CADCULTURAS','GrupoAtividade','Setor','Empresa'
   ]::text[])
 ),
 contagem AS (

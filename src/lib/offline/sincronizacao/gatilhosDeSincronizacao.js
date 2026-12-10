@@ -158,8 +158,11 @@ export const sincronizarTudo = (opcoes = {}) => {
   return emCurso;
 };
 
-/** Há algo esperando a internet? Só conta (sem ler payload nem foto): roda de minuto em minuto. */
-const temAlgoEsperando = async () => {
+/**
+ * Há algo esperando a internet? Só conta (sem ler payload nem foto): roda de minuto em minuto.
+ * D-PROD-477: o "Atualizar agora" do site também pergunta, para enviar antes de recarregar.
+ */
+export const temAlgoEsperando = async () => {
   try {
     const r = await contagemDaFila();
     if (r.aguardando > 0 || (await contarPendenciasDaFilaDeEntidades()) > 0) return true;

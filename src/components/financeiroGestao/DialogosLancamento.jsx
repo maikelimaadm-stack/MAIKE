@@ -20,14 +20,15 @@ import { CODIGO_ENVIO_PENDENTE, ROTULO_METODO, ehRecusaDefinitiva, ehResultadoIn
 import { mensagemNumero } from "@/components/financeiroGestao/lancamentoModelo";
 import LotesDaConfirmacao from "@/components/financeiroGestao/LotesDaConfirmacao";
 import { lotesDaConfirmacao } from "@/lib/estoqueLotesRegras";
+import SimNao from "@/components/common/SimNao";
 
 const CTL = "h-10 w-full min-w-0 rounded-md border border-[var(--mg-divider,#cbd5e1)] bg-white px-3 text-[14px] outline-none focus:border-emerald-500";
 const BOTAO_PRIMARIO =
-  "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full bg-emerald-600 px-4 text-[13px] font-semibold text-white hover:bg-emerald-700 disabled:opacity-60";
+  "ds-botao ds-botao--principal inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full bg-emerald-600 px-4 text-[13px] font-semibold text-white hover:bg-emerald-700 disabled:opacity-60";
 const BOTAO_PERIGO =
-  "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full bg-red-600 px-4 text-[13px] font-semibold text-white hover:bg-red-700 disabled:opacity-60";
+  "ds-botao ds-botao--perigo inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full bg-red-600 px-4 text-[13px] font-semibold text-white hover:bg-red-700 disabled:opacity-60";
 const BOTAO_SECUNDARIO =
-  "inline-flex min-h-10 items-center justify-center rounded-full border border-[var(--mg-divider,#cbd5e1)] bg-white px-4 text-[13px] font-medium hover:bg-slate-50 disabled:opacity-60";
+  "ds-botao ds-botao--secundario inline-flex min-h-10 items-center justify-center rounded-full border border-[var(--mg-divider,#cbd5e1)] bg-white px-4 text-[13px] font-medium hover:bg-slate-50 disabled:opacity-60";
 
 /**
  * Formas permitidas pelo perfil como escolha em botões (sem lista suspensa:
@@ -263,8 +264,8 @@ export function DialogoConfirmacao({ aberto, registro, previa, perfil, hoje, fus
         ) : null}
         {aVista && podeLiquidar && !bloqueios.length ? (
           <div className="rounded-md border border-[var(--mg-divider,#cbd5e1)] p-3 text-[13px]">
-            <label className="flex items-start gap-2">
-              <input type="checkbox" className="mt-0.5 shrink-0 accent-emerald-600" style={{ width: 20, height: 20 }} checked={baixa} disabled={!fusoConfigurado || enviando} onChange={(e) => setBaixa(e.target.checked)} data-testid="baixa-no-ato" />
+            <label className="mk-simnao flex items-start gap-2">
+              <SimNao className="mt-0.5 shrink-0 accent-emerald-600" style={{ width: 20, height: 20 }} checked={baixa} disabled={!fusoConfigurado || enviando} onChange={setBaixa} testId="baixa-no-ato" />
               <span>
                 {pagar ? "Registrar o pagamento agora" : "Registrar o recebimento agora"} (baixa do valor total — registro gerencial, sem conciliação bancária)
                 {!fusoConfigurado ? <span className="block text-[12px] text-amber-800">Exige o fuso horário da empresa configurado.</span> : null}
@@ -597,15 +598,14 @@ export function DialogoAcao({
           </label>
         ) : null}
         {confirmacaoExplicita ? (
-          <label className="flex min-w-0 items-start gap-2 text-[13px]">
-            <input
-              type="checkbox"
+          <label className="mk-simnao flex min-w-0 items-start gap-2 text-[13px]">
+            <SimNao
               className="mt-0.5 shrink-0 accent-red-600"
               style={{ width: 20, height: 20 }}
               checked={ciente}
               disabled={enviando}
-              onChange={(e) => setCiente(e.target.checked)}
-              data-testid={`${testId}-ciente`}
+              onChange={setCiente}
+              testId={`${testId}-ciente`}
             />
             <span className="min-w-0 break-words">{confirmacaoExplicita}</span>
           </label>
@@ -648,15 +648,14 @@ export function DialogoAcao({
           </label>
         ) : null}
         {confirmacaoExplicita ? (
-          <label className="flex min-w-0 items-start gap-2 text-[13px]">
-            <input
-              type="checkbox"
+          <label className="mk-simnao flex min-w-0 items-start gap-2 text-[13px]">
+            <SimNao
               className="mt-0.5 shrink-0 accent-red-600"
               style={{ width: 20, height: 20 }}
               checked={ciente}
               disabled={enviando}
-              onChange={(e) => setCiente(e.target.checked)}
-              data-testid={`${testId}-ciente`}
+              onChange={setCiente}
+              testId={`${testId}-ciente`}
             />
             <span className="min-w-0 break-words">{confirmacaoExplicita}</span>
           </label>

@@ -282,9 +282,47 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // D-PROD-442 (cocho, fatia 5b): CONTRACT — sai a coluna "acesso" da LEITURACOCHO, com o CHECK dela; nada mais muda
   // (entrada em MIGRATIONS_CONTRACT_APROVADAS).
   '20261209100000_leitura_cocho_acesso_contract': '1c07e99df30c30ff96526145db1fd43ec58f20704f130209accc8ac9a122d340',
+  // MAIKE-UA-FORRAGEM: EXPAND — 16 colunas anuláveis, sem DEFAULT, em 3 tabelas antigas: o jeito de calcular a UA da
+  // fazenda (Empresa.ua_modelo e ua_percentual_pv), a UA por cabeça da categoria (CADCATEGORIA.ua_cabeca) e a forragem
+  // da cultura (CADCULTURAS.kg_ms_por_cm e crescimento_jan … crescimento_dez). Nenhum ALTER COLUMN, CHECK, DROP ou DML.
+  '20261210100000_ua_forragem': 'd0f90b0e0b714694d3e96262389c781fb6af9ecc119930132bac43af4000dacb',
+  // ATIVIDADES-B (Modelo de processo): EXPAND — 2 tabelas novas, ModeloProcesso e ModeloProcessoEtapa, com RLS, índices
+  // tenant-first e 4 CHECKs nelas; a etapa aponta para o modelo (FK composta ON DELETE CASCADE) e para o TipoAtividade
+  // (FK composta ON DELETE RESTRICT). Nenhuma tabela antiga muda.
+  '20261211100000_modelo_processo_cadastro': '4d5d92e4cc32b513a7883d37c2e534bef937f1a691e4f5c6f9630079cfcae34f',
+  // ATIVIDADES-C (Processo na área): EXPAND — 2 tabelas novas, ProcessoArea e ProcessoAreaEtapa, com RLS, índices
+  // tenant-first, o índice único PARCIAL (1 processo ABERTO por área) e 3 CHECKs nelas; o processo aponta para a área,
+  // o modelo e a empresa e a etapa para o TipoAtividade (FKs compostas ON DELETE RESTRICT); a etapa aponta para o
+  // processo (FK composta ON DELETE CASCADE). Nenhuma tabela antiga muda.
+  '20261212100000_processo_area': '558ef3f0561da82072cd53191e10a9d82c19e9ca15f7715ba31a90b938e7b1ce',
+  // ATIVIDADES-D (Lançar a etapa): EXPAND — 3 colunas novas na ProcessoAreaEtapa (situacao, data_conclusao e motivo_pulo)
+  // e a tabela nova ApontamentoAtividade, com RLS, índices tenant-first e 1 CHECK nela; o apontamento aponta para a
+  // empresa e para a etapa (FKs compostas ON DELETE RESTRICT). Nenhuma coluna antiga muda. O bloco DO do RLS tem o
+  // mesmo corpo e a mesma lista de uma tabela já pinados (o RLS da ApontamentoAtividade antiga, D-PROD-190).
+  '20261213100000_apontamento_atividade': '6f510c33a771a20a0b24a99f1ff937fe7c1e70a4c5da538b16014fb7e07b29b7',
+  // ATIVIDADES-E1 (Produtos na atividade): EXPAND — 3 tabelas novas (ModeloProcessoEtapaProduto, ProcessoAreaEtapaProduto
+  // e ApontamentoAtividadeProduto), com RLS, índices tenant-first e 3 CHECKs nelas; FKs compostas para tabelas antigas
+  // (produto, depósito, etapa, apontamento e movimento do estoque). Em tabela antiga, só a coluna nova anulável
+  // "excluido_em" na ApontamentoAtividade (a exclusão lógica do apontamento que já baixou estoque).
+  '20261214100000_atividades_produtos': '3d47e5b42f69728f65efd1b8e6bb9b3e9abcc10f508872c13c0952e8d7d1d77f',
+  // ATIVIDADES-E2 (Máquina e mão de obra no lançamento): EXPAND — 2 tabelas novas (ApontamentoAtividadeMaquina e
+  // ApontamentoAtividadeMaoObra), com RLS, índices tenant-first e 4 CHECKs nelas; FKs compostas para tabelas antigas
+  // (apontamento, bem patrimonial pela fazenda, parceiro). Nenhuma coluna em tabela antiga.
+  '20261215100000_atividades_maquina_mao_de_obra': 'e2445c700f5d37d9f718d037df6e2ccefd6115555e3b7ea0d5de891747abec4e',
+  // MAIKE-SITUACAO-CAPIM: EXPAND — 3 colunas anuláveis, sem DEFAULT, no CADCULTURAS (o crescimento do capim verde, mais
+  // ou menos e seco: crescimento_aguas, crescimento_transicao e crescimento_seca). Nenhum ALTER COLUMN, CHECK, DROP ou DML.
+  '20261216100000_cultura_situacao': '5a26f37b341f6ded351624e4dec182ba69f16ab9a5a1be011ffcf867d2808596',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
+  // ATIVIDADES-E2 (Máquina e mão de obra no lançamento): RLS/REVOKE das 2 tabelas novas (mesmo corpo, lista nova).
+  '2b0c5a1b086f7434286ab5763c3362ca84d413581f03fd1da20bcbca41e292cf',
+  // ATIVIDADES-E1 (Produtos na atividade): RLS/REVOKE das 3 tabelas novas de produtos (mesmo corpo, lista nova).
+  '80cc8cafa4aaeeed1e8256c1f176c9e3f80a71550f970292d3f845510d141ff7',
+  // ATIVIDADES-C (Processo na área): RLS/REVOKE das 2 tabelas novas ProcessoArea e ProcessoAreaEtapa (mesmo corpo, lista nova).
+  'c71b7cd92cdbae410f0a55987236305362903f04db5e27a0fec1837d849944d4',
+  // ATIVIDADES-B (Modelo de processo): RLS/REVOKE das 2 tabelas novas ModeloProcesso e ModeloProcessoEtapa (mesmo corpo, lista nova).
+  '3bb127570182d72b65a3fdda49f2e8c57631f9198bd8fb7691efc0b282875dab',
   // Rebanho por pasto × categoria, etapa 3A: RLS/REVOKE das 3 tabelas novas da migração do modelo (mesmo corpo, lista nova).
   'd7a1ba418a768c7d3f9c26b8b5824cefbed096b5c8f5bc1a56045a9fbeeaa335',
   // Rebanho por pasto × categoria, etapa 2: RLS/REVOKE da tabela nova CADANIMAISLINHA (mesmo corpo, lista nova).

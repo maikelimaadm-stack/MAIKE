@@ -57,6 +57,10 @@ export const TELAS = Object.freeze({
   // ATIVIDADES-A — id NOVO de propósito (o antigo `sup-tipos-atividade` saiu na D-PROD-383 e as permissões
   // gravadas com ele continuam inertes). Sem concessão automática: tela nova não herda permissão de outra.
   TIPOS_ATIVIDADE: Object.freeze({ modulo: 'suporte-mapa', tela: 'sup-tipos-de-atividade' }),
+  // ATIVIDADES-B — mesmo id do item de menu `sup-modelos-de-processo`. Sem concessão automática.
+  MODELOS_PROCESSO: Object.freeze({ modulo: 'suporte-mapa', tela: 'sup-modelos-de-processo' }),
+  // ATIVIDADES-C — mesmo id do item de menu `pec-processos` (Manejo). Sem concessão automática.
+  PROCESSOS_AREA: Object.freeze({ modulo: 'manejo', tela: 'pec-processos' }),
   // D-PROD-383: os tipos de atividade, as atividades e os serviços saíram; o grupo ficou só para as tarefas.
   GRUPOS_ATIVIDADE: Object.freeze({ modulo: 'suporte-mapa', tela: 'sup-grupos-atividades' }),
   EMPRESA: Object.freeze({ modulo: 'administracao', tela: 'adm-empresa' }),
@@ -129,6 +133,14 @@ export const ACOES_ABASTECIMENTO_EXTRAS = Object.freeze(['cancelar']);
  * excluir (só sem movimento depois). Também nasce desligada.
  */
 export const ACOES_ESTOQUE_EXTRAS = Object.freeze(['entrada', 'saida', 'ajuste']);
+
+/**
+ * ATIVIDADES-F1 — ação EXTRA da tela `pec-processos` (Processos): `ver_custo` = ver os valores em R$ (custo do
+ * processo, da etapa, do lançamento e de cada linha; o valor da saída do produto). Sem ela, a tela mostra as
+ * quantidades e o servidor não manda nenhum valor. Nasce desligada; administrador real e `is_admin` têm tudo.
+ * Mesma lista no navegador (`EXTRA_ACTION_KEYS_BY_PAGE`).
+ */
+export const ACOES_PROCESSOS_EXTRAS = Object.freeze(['ver_custo']);
 
 /**
  * Ação do Mapa Geral exigida por um TIPO de movimentação/manejo. Tipo

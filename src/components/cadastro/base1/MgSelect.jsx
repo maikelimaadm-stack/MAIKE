@@ -4,6 +4,7 @@ import { Check, ChevronDown, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
 import PainelSelecao from "@/components/common/PainelSelecao";
+import { useListaDoSistema } from "@/lib/nativo/listaDoSistema";
 import { usePortalComprasSkin } from "./portalComprasSkinContext";
 
 /**
@@ -271,11 +272,24 @@ export function MgSelect({
     ? options.filter((o) => o.label.toLowerCase().includes(search.toLowerCase()))
     : options;
 
+  const rotulo =
+    celular && open
+      ? ariaLabel ||
+        (id && typeof document !== "undefined" ? document.querySelector(`label[for="${id}"]`)?.textContent?.replace(/\s*\*\s*$/, "") : "") ||
+        placeholder
+      : "";
+  // iPhone (app): a lista abre na lista do sistema (D-PROD-485), sempre inteira, curta ou longa (D-PROD-494).
+  const noSistema = useListaDoSistema({
+    aberta: celular && open,
+    titulo: rotulo || "Selecione",
+    opcoes: options.map((o) => ({ id: o.value, rotulo: o.label, detalhe: o.code || undefined })),
+    marcados: cur ? [cur.value] : [],
+    vazio: "Nenhum registro encontrado",
+    aoEscolher: (v) => onChange(v),
+    aoFechar: () => setOpen(false),
+  });
+
   if (celular) {
-    const rotulo =
-      ariaLabel ||
-      (id && typeof document !== "undefined" ? document.querySelector(`label[for="${id}"]`)?.textContent?.replace(/\s*\*\s*$/, "") : "") ||
-      placeholder;
     return (
       <>
         <CmdDisplay
@@ -293,7 +307,7 @@ export function MgSelect({
         >
           {cur?.label}
         </CmdDisplay>
-        {open ? (
+        {open && !noSistema ? (
           <MgSelectSheet
             label={rotulo || "Selecione"}
             options={options}

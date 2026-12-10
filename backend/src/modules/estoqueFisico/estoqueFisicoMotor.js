@@ -94,6 +94,13 @@ export const ORIGEM_SAIDA_ESTOQUE = 'saida_estoque';
  * invólucros `aplicarSobraDeAjuste`, `aplicarFaltaDeAjuste`, `estornarSobraDeAjuste` e `estornarFaltaDeAjuste`.
  */
 export const ORIGEM_AJUSTE_ESTOQUE = 'ajuste_estoque';
+/**
+ * ATIVIDADES-E1 — origem da SAÍDA do produto gasto num apontamento de etapa do processo da área e do estorno
+ * dela (edição ou exclusão do apontamento). 13 chars (VarChar(32)). Saída documentada como a manual: fatias em
+ * `lotes_consumidos`, sem tabela de FK. Só este arquivo cita o rótulo: o módulo `processosArea` usa
+ * `aplicarSaidaDoProcesso`/`estornarSaidaDoProcesso`. Nunca a `apontamento_atividade` (legado da D-PROD-202).
+ */
+export const ORIGEM_PROCESSO_AREA = 'processo_area';
 /** D-PROD-256: marca `modo_saida_fifo` (nome legado da coluna) das saídas valorizadas a custo médio; as antigas ficam 'FIFO'. */
 export const MODO_CUSTO_MEDIO = 'CUSTO_MEDIO';
 /**
@@ -111,7 +118,7 @@ export const TIPO_DOCUMENTO_POR_ORIGEM = Object.freeze({
   [ORIGEM_AJUSTE_ESTOQUE]: 'ajuste',
 });
 
-const ORIGENS_SISTEMA = new Set([ORIGEM_SISTEMA, ORIGEM_ABASTECIMENTO, ORIGEM_SUPLEMENTACAO, ORIGEM_DEPOSITO, ORIGEM_ENTRADA_ESTOQUE, ORIGEM_APONTAMENTO, ORIGEM_SAIDA_ESTOQUE, ORIGEM_AJUSTE_ESTOQUE]);
+const ORIGENS_SISTEMA = new Set([ORIGEM_SISTEMA, ORIGEM_ABASTECIMENTO, ORIGEM_SUPLEMENTACAO, ORIGEM_DEPOSITO, ORIGEM_ENTRADA_ESTOQUE, ORIGEM_APONTAMENTO, ORIGEM_SAIDA_ESTOQUE, ORIGEM_AJUSTE_ESTOQUE, ORIGEM_PROCESSO_AREA]);
 /** `exclusao_somente_em` por origem. As 2 origens da P3/P1 não mudam; as 2 da P0 mantêm os valores gravados antes da P0. */
 const EXCLUSAO_SOMENTE_EM = Object.freeze({
   [ORIGEM_SISTEMA]: ORIGEM_SISTEMA,
@@ -122,6 +129,7 @@ const EXCLUSAO_SOMENTE_EM = Object.freeze({
   [ORIGEM_APONTAMENTO]: ORIGEM_APONTAMENTO,
   [ORIGEM_SAIDA_ESTOQUE]: ORIGEM_SAIDA_ESTOQUE,
   [ORIGEM_AJUSTE_ESTOQUE]: ORIGEM_AJUSTE_ESTOQUE,
+  [ORIGEM_PROCESSO_AREA]: ORIGEM_PROCESSO_AREA,
 });
 /** D-PROD-177 (§6.2 item 3): `tipo_detalhado` da entrada documentada = `entrada_<motivo>`; nunca `compra_financeiro`. */
 const TIPO_ENTRADA_ESTOQUE = /^entrada_[a-z0-9_]{1,40}$/;
@@ -1907,6 +1915,38 @@ export const estornarSaidaDocumentada = (tx, ctx, a) => {
   }));
 };
 
+// ─── saída do produto do processo da área (ATIVIDADES-E1) ─────────────────────
+const TIPO_SAIDA_PROCESSO = 'saida_processo_area';
+const TIPO_ESTORNO_SAIDA_PROCESSO = 'estorno_saida_processo_area';
+
+/**
+ * ATIVIDADES-E1 — as duas pontas da saída do produto gasto no apontamento da etapa. Mesmas primitivas da saída
+ * manual (`aplicarSaida`/`estornarSaida`), com a origem `processo_area`.
+ * @param {any} tx @param {{auth: any}} ctx
+ * @param {{ origem: { operacaoId: string, motivo: string } } & Record<string, any>} a
+ */
+export const aplicarSaidaDoProcesso = (tx, ctx, a) => {
+  const { origem, ...resto } = a;
+  if (!textoInformado(origem?.motivo)) throw new Error('aplicarSaidaDoProcesso: origem.motivo é obrigatório');
+  return aplicarSaida(tx, ctx, /** @type {any} */ ({
+    ...resto,
+    origem: { operacaoId: origem.operacaoId, sistema: ORIGEM_PROCESSO_AREA, tipoDetalhado: TIPO_SAIDA_PROCESSO, motivo: origem.motivo },
+  }));
+};
+
+/**
+ * @param {any} tx @param {{auth: any}} ctx
+ * @param {{ origem: { operacaoId: string, motivoEstorno: string } } & Record<string, any>} a
+ */
+export const estornarSaidaDoProcesso = (tx, ctx, a) => {
+  const { origem, ...resto } = a;
+  if (!textoInformado(origem?.motivoEstorno)) throw new Error('estornarSaidaDoProcesso: origem.motivoEstorno é obrigatório');
+  return estornarSaida(tx, ctx, /** @type {any} */ ({
+    ...resto,
+    origem: { operacaoId: origem.operacaoId, sistema: ORIGEM_PROCESSO_AREA, tipoDetalhadoEstorno: TIPO_ESTORNO_SAIDA_PROCESSO, motivoEstorno: origem.motivoEstorno },
+  }));
+};
+
 // ─── ajuste de inventário documentado (D-PROD-272) ───────────────────────────
 /** Rótulos fechados do ajuste (o texto do movimento diz "Ajuste de inventário nº N"). */
 export const TIPO_SOBRA_AJUSTE = 'ajuste_sobra';
@@ -2566,4 +2606,4 @@ export const estornarTransferenciaEstoque = async (tx, ctx, a) => {
 };
 
 /** Origens do motor que têm documento próprio (a reconciliação as inclui em `ORIGENS_PROTOCOLO`). */
-export const ORIGENS_DOCUMENTADAS = Object.freeze([ORIGEM_ENTRADA_ESTOQUE, ORIGEM_SAIDA_ESTOQUE, ORIGEM_AJUSTE_ESTOQUE]);
+export const ORIGENS_DOCUMENTADAS = Object.freeze([ORIGEM_ENTRADA_ESTOQUE, ORIGEM_SAIDA_ESTOQUE, ORIGEM_AJUSTE_ESTOQUE, ORIGEM_PROCESSO_AREA]);

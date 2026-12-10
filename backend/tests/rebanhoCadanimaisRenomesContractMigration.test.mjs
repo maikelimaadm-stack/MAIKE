@@ -44,6 +44,20 @@ const NOME_POSICAO_FATOR_CONSUMO = '20261207100000_posicao_rebanho_fator_consumo
 const NOME_TIPO_ATIVIDADE_CADASTRO = '20261208100000_tipo_atividade_cadastro';
 /** D-PROD-442: a CONTRACT da coluna "acesso" da leitura de cocho (sai a coluna da LEITURACOCHO), posterior a esta. */
 const NOME_LEITURA_COCHO_ACESSO = '20261209100000_leitura_cocho_acesso_contract';
+/** MAIKE-UA-FORRAGEM: a EXPAND da UA e da forragem (16 colunas anuláveis na Empresa, na CADCATEGORIA e na CADCULTURAS), posterior a esta. */
+const NOME_UA_FORRAGEM = '20261210100000_ua_forragem';
+// ATIVIDADES-B (Modelo de processo): EXPAND, a 97ª, depois da UA e da forragem.
+const NOME_MODELO_PROCESSO_CADASTRO = '20261211100000_modelo_processo_cadastro';
+// ATIVIDADES-C (Processo na área): EXPAND, a 98ª, depois do modelo de processo.
+const NOME_PROCESSO_AREA = '20261212100000_processo_area';
+// ATIVIDADES-D (Lançar a etapa): EXPAND, a 99ª, depois do processo na área.
+const NOME_APONTAMENTO_ETAPA = '20261213100000_apontamento_atividade';
+// ATIVIDADES-E1 (Produtos na atividade): EXPAND, a 100ª, depois do lançamento da etapa.
+const NOME_ATIVIDADES_PRODUTOS = '20261214100000_atividades_produtos';
+// ATIVIDADES-E2 (Máquina e mão de obra no lançamento): EXPAND, a 101ª, depois dos produtos na atividade.
+const NOME_ATIVIDADES_MAQUINA_MAO_DE_OBRA = '20261215100000_atividades_maquina_mao_de_obra';
+// MAIKE-SITUACAO-CAPIM (o crescimento do capim por situação): EXPAND, a 102ª, depois da máquina e da mão de obra.
+const NOME_CULTURA_SITUACAO = '20261216100000_cultura_situacao';
 /** D-PROD-437: as pastas posteriores a esta; sobem só antes do `migrate diff` (o schema do repositório já as tem). */
 const POSTERIORES = Object.freeze(PASTAS.filter((n) => n > NOME_CONTRACT));
 const BANCO = 'maike_ren_teste';
@@ -206,7 +220,8 @@ describe('D-PROD-415 — migration CONTRACT dos renomes da entrada de animais, e
     // D-PROD-438: a EXPAND do fator de consumo do grupo, também posterior: agora 2.
     // ATIVIDADES-A: a EXPAND do tipo de atividade (20261208100000), também posterior: agora 3.
     // D-PROD-442: a CONTRACT da coluna "acesso" da leitura de cocho, também posterior: agora 4.
-    assert.deepEqual(POSTERIORES, [NOME_LEITURA_COCHO_SOBRA, NOME_POSICAO_FATOR_CONSUMO, NOME_TIPO_ATIVIDADE_CADASTRO, NOME_LEITURA_COCHO_ACESSO]);
+    // MAIKE-UA-FORRAGEM: a EXPAND da UA e da forragem, também posterior: agora 5.
+    assert.deepEqual(POSTERIORES, [NOME_LEITURA_COCHO_SOBRA, NOME_POSICAO_FATOR_CONSUMO, NOME_TIPO_ATIVIDADE_CADASTRO, NOME_LEITURA_COCHO_ACESSO, NOME_UA_FORRAGEM, NOME_MODELO_PROCESSO_CADASTRO, NOME_PROCESSO_AREA, NOME_APONTAMENTO_ETAPA, NOME_ATIVIDADES_PRODUTOS, NOME_ATIVIDADES_MAQUINA_MAO_DE_OBRA, NOME_CULTURA_SITUACAO]);
     assert.equal(PARTIDA.length, 90);
     const h = await historico();
     assert.equal(h.concluidas, 90);
@@ -282,8 +297,9 @@ describe('D-PROD-415 — migration CONTRACT dos renomes da entrada de animais, e
     await sql(`DELETE FROM "CADANIMAIS" WHERE id = 'lote-n'`);
 
     // D-PROD-437: o schema do repositório já tem as pastas posteriores (a EXPAND da leitura de cocho com sobra e, desde a
-    // D-PROD-438, a do fator de consumo do grupo; desde a D-PROD-442, a CONTRACT do acesso da leitura de cocho); elas
-    // sobem agora, depois desta, para o `migrate diff` comparar o banco inteiro.
+    // D-PROD-438, a do fator de consumo do grupo; desde a D-PROD-442, a CONTRACT do acesso da leitura de cocho; desde a
+    // MAIKE-UA-FORRAGEM, a EXPAND da UA e da forragem); elas sobem agora, depois desta, para o `migrate diff` comparar o
+    // banco inteiro.
     const todas = await aplicarPastas(URL_T, PASTAS);
     assert.equal(todas.status, 0, todas.saida);
     assert.equal((await historico()).concluidas, PASTAS.length);

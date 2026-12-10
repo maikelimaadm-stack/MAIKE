@@ -28,7 +28,7 @@ import { BootSplashProvider, useBootSplash } from '@/lib/bootSplashContext';
 import { normalizeAppPathname } from '@/lib/navigation/normalizeAppPathname';
 import RotaLegal, { paginaLegalDoPathname } from '@/pages/legais/RotaLegal';
 
-const { Pages, Layout, mainPage } = pagesConfig;
+const { Pages, Layout, openingPage } = pagesConfig;
 
 const LayoutWrapper = ({ children, currentPageName }) => Layout ?
   <Layout currentPageName={currentPageName}>{children}</Layout>
@@ -154,7 +154,7 @@ const AuthenticatedApp = () => {
       {showMainApp && <AvisoDeVersao />}
       {showMainApp && (
         <Routes>
-          <Route path="/" element={<Navigate to={createPageUrl(mainPage)} replace />} />
+          <Route path="/" element={<Navigate to={createPageUrl(openingPage)} replace />} />
           <Route element={<AppShell />}>
             {Object.entries(Pages).map(([path, Page]) => (
               <Route

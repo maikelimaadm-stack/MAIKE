@@ -14,6 +14,9 @@ import {
   lerDiasDescanso,
   rotuloTipoCultura,
 } from "@/services/culturaCadastroService";
+import { CRESCIMENTO_MAXIMO, KG_MS_POR_CM_MAXIMO, sugestaoDaCultura } from "@/domain/pastagem/massaDeForragem";
+import { CAMPOS_DO_CAPIM, CAPINS, capimDaCultura, capimPorId, preencherComCapim } from "@/domain/pastagem/catalogoCapins";
+import { COLUNA_DA_SITUACAO, ROTULO_SITUACAO_CAPIM, SITUACOES_CAPIM } from "@/domain/pastagem/situacaoDoCapim";
 
 export const FORMULARIO_CULTURA_ID = "formulario-cultura-base1";
 
@@ -33,6 +36,10 @@ const UPPERCASE_FIELDS = ["codigo", "nome"];
  *   altura_entrada_cm?: number | null,
  *   altura_saida_cm?: number | null,
  *   dias_descanso?: number | null,
+ *   kg_ms_por_cm?: number | null,
+ *   crescimento_aguas?: number | null,
+ *   crescimento_transicao?: number | null,
+ *   crescimento_seca?: number | null,
  *   observacoes?: string | null,
  *   ativo?: boolean,
  * }} CulturaInicial
@@ -45,6 +52,10 @@ const UPPERCASE_FIELDS = ["codigo", "nome"];
  *   altura_entrada_cm: string | null,
  *   altura_saida_cm: string | null,
  *   dias_descanso: number | null,
+ *   kg_ms_por_cm: number | null,
+ *   crescimento_aguas: number | null,
+ *   crescimento_transicao: number | null,
+ *   crescimento_seca: number | null,
  *   observacoes: string | null,
  *   ativo: boolean,
  * }} CulturaEnvio
@@ -56,6 +67,39 @@ const textoOuNulo = (v) => {
   return t ? t : null;
 };
 
+/** 120.5 → "120,5"; vazio → "". @param {unknown} v */
+const textoDecimal = (v) => {
+  if (v === null || v === undefined || v === "") return "";
+  const n = Number(v);
+  return Number.isFinite(n) ? String(n).replace(".", ",") : "";
+};
+
+/**
+ * MAIKE-UA-FORRAGEM — número pt-BR com até 1 casa: vazio → null; inválido ou fora da faixa → undefined.
+ * @param {unknown} texto @param {{ maximo: number, zero: boolean }} faixa
+ */
+export const lerDecimalForragem = (texto, { maximo, zero }) => {
+  const t = String(texto ?? "").trim();
+  if (t === "") return null;
+  if (!/^\d+([.,]\d)?$/.test(t)) return undefined;
+  const n = Number(t.replace(",", "."));
+  if (!Number.isFinite(n) || n < 0 || (!zero && n === 0) || n > maximo) return undefined;
+  return n;
+};
+
+/** Tipos de cultura em que se escolhe o capim da lista (D-PROD-470). */
+const TIPOS_COM_CAPIM = ["", "PASTAGEM", "CAPINEIRA"];
+
+/** D-PROD-490: o capim em cada situação, com a mesma palavra da marcação no mapa. */
+const ROTULO_CAMPO_SITUACAO = Object.freeze({
+  AGUAS: `Capim ${ROTULO_SITUACAO_CAPIM.AGUAS.toLowerCase()}`,
+  TRANSICAO: `Capim ${ROTULO_SITUACAO_CAPIM.TRANSICAO.toLowerCase()}`,
+  SECA: `Capim ${ROTULO_SITUACAO_CAPIM.SECA.toLowerCase()}`,
+});
+
+/** 145 → "145"; 54.5 → "54,5". @param {number} n */
+const numeroPt = (n) => String(n).replace(".", ",");
+
 /**
  * Formulário do Cadastro de Culturas (D-PROD-215).
  *
@@ -63,6 +107,13 @@ const textoOuNulo = (v) => {
  * (PASTAGEM / CAPINEIRA / LAVOURA / SILAGEM), Espécie, Cultivar, alturas de
  * referência de entrada e de saída em cm (pt-BR, 1 casa; a de saída é menor),
  * Ativo e Observações. A fazenda não é campo: é a selecionada no topo.
+ *
+ * D-PROD-470 — simples: o campo Capim escolhe da lista da Embrapa e preenche nome, espécie, cultivar, alturas da
+ * régua e descanso (só o que está vazio ou ainda tem o valor do capim anterior).
+ *
+ * D-PROD-490 — sem calendário: o crescimento do capim (kg MS/ha por dia) é um número por situação (capim verde, mais ou
+ * menos e seco, a que a fazenda marca no mapa), à vista com a densidade da régua. O capim da lista (e o "Incluir lista
+ * de referência") pré-preenche; a fazenda edita para calibrar. Sem o número da situação, a capacidade estimada não sai.
  *
  * @param {{
  *   initialData?: CulturaInicial | null,
@@ -88,6 +139,7 @@ export default function FormularioCultura({
   const embedded = variant === "embedded";
   const isExistingRecord = Boolean(initialData?.id);
   const [invalidFields, setInvalidFields] = useState(/** @type {string[]} */ ([]));
+  const [capimId, setCapimId] = useState(() => capimDaCultura(initialData)?.id ?? "");
   const [formData, setFormData] = useState(() => ({
     codigo: initialData?.codigo || "",
     nome: initialData?.nome || "",
@@ -97,6 +149,10 @@ export default function FormularioCultura({
     altura_entrada_cm: formatarAlturaCm(initialData?.altura_entrada_cm),
     altura_saida_cm: formatarAlturaCm(initialData?.altura_saida_cm),
     dias_descanso: initialData?.dias_descanso == null ? "" : String(initialData.dias_descanso),
+    kg_ms_por_cm: textoDecimal(initialData?.kg_ms_por_cm),
+    crescimento_aguas: textoDecimal(initialData?.crescimento_aguas),
+    crescimento_transicao: textoDecimal(initialData?.crescimento_transicao),
+    crescimento_seca: textoDecimal(initialData?.crescimento_seca),
     observacoes: initialData?.observacoes || "",
     ativo: initialData?.ativo ?? true,
   }));
@@ -107,6 +163,16 @@ export default function FormularioCultura({
       UPPERCASE_FIELDS.includes(field) && typeof value === "string" ? value.toUpperCase() : value;
     setInvalidFields((prev) => prev.filter((f) => f !== field));
     setFormData((prev) => ({ ...prev, [field]: normalizedValue }));
+  };
+
+  /** D-PROD-470: escolheu o capim → preenche o que está vazio ou ainda é do capim anterior. @param {string} id */
+  const escolherCapim = (id) => {
+    const novo = capimPorId(id);
+    const anterior = capimPorId(capimId);
+    setCapimId(novo ? novo.id : "");
+    if (!novo) return;
+    setInvalidFields((prev) => prev.filter((f) => !CAMPOS_DO_CAPIM.includes(f) && f !== "tipo"));
+    setFormData((prev) => preencherComCapim(prev, novo, anterior));
   };
 
   /** @param {string} campo @param {string} [texto] */
@@ -158,6 +224,23 @@ export default function FormularioCultura({
       notifyWarning("Atenção", "A altura de saída precisa ser menor que a altura de entrada.");
       return;
     }
+    const kgMsPorCm = lerDecimalForragem(formData.kg_ms_por_cm, { maximo: KG_MS_POR_CM_MAXIMO, zero: false });
+    if (kgMsPorCm === undefined) {
+      setInvalidFields(["kg_ms_por_cm"]);
+      notifyWarning("Atenção", `A densidade é em kg MS/ha por cm, maior que 0 e até ${KG_MS_POR_CM_MAXIMO}, com no máximo 1 casa decimal.`);
+      return;
+    }
+    const crescimento = {
+      crescimento_aguas: lerDecimalForragem(formData.crescimento_aguas, { maximo: CRESCIMENTO_MAXIMO, zero: true }),
+      crescimento_transicao: lerDecimalForragem(formData.crescimento_transicao, { maximo: CRESCIMENTO_MAXIMO, zero: true }),
+      crescimento_seca: lerDecimalForragem(formData.crescimento_seca, { maximo: CRESCIMENTO_MAXIMO, zero: true }),
+    };
+    const crescimentoInvalido = Object.entries(crescimento).flatMap(([campo, v]) => (v === undefined ? [campo] : []));
+    if (crescimentoInvalido.length) {
+      setInvalidFields(crescimentoInvalido);
+      notifyWarning("Atenção", `O crescimento é em kg MS/ha por dia, de 0 a ${CRESCIMENTO_MAXIMO}, com no máximo 1 casa decimal.`);
+      return;
+    }
     onSubmit({
       ...(codigo ? { codigo } : {}),
       nome: String(formData.nome || "").trim().toUpperCase(),
@@ -167,12 +250,29 @@ export default function FormularioCultura({
       altura_entrada_cm: entrada == null ? null : String(entrada),
       altura_saida_cm: saida == null ? null : String(saida),
       dias_descanso: diasDescanso,
+      kg_ms_por_cm: kgMsPorCm,
+      crescimento_aguas: /** @type {number|null} */ (crescimento.crescimento_aguas),
+      crescimento_transicao: /** @type {number|null} */ (crescimento.crescimento_transicao),
+      crescimento_seca: /** @type {number|null} */ (crescimento.crescimento_seca),
       observacoes: textoOuNulo(formData.observacoes),
       ativo: formData.ativo !== false,
     });
   };
 
   const travado = readOnly || isSubmitting;
+  // MAIKE-UA-FORRAGEM / D-PROD-470: a sugestão da densidade pelo capim (o que vale quando o campo fica vazio).
+  const sugestao = sugestaoDaCultura(formData);
+  const mostraCapim = TIPOS_COM_CAPIM.includes(formData.tipo);
+  const capimEscolhido = capimPorId(capimId);
+  // D-PROD-490: o capim da lista mostra os números do pré-cadastro como exemplo nos campos vazios.
+  const capimDosNumeros = capimEscolhido ?? capimDaCultura(formData);
+  /** @type {Record<string, number>} */
+  const exemploDaSituacao = capimDosNumeros
+    ? { AGUAS: capimDosNumeros.verde, TRANSICAO: capimDosNumeros.medio, SECA: capimDosNumeros.seco }
+    : {};
+  const textoNumeros = capimDosNumeros
+    ? `Pré-cadastro de ${capimDosNumeros.rotulo}: ${numeroPt(capimDosNumeros.verde)} com o capim verde, ${numeroPt(capimDosNumeros.medio)} mais ou menos e ${numeroPt(capimDosNumeros.seco)} seco. Edite para calibrar com a sua fazenda; as medições do pasto também ajustam.`
+    : "Quanto o capim cresce em cada situação que a fazenda marca no mapa (verde, mais ou menos ou seco). Sem o número, a capacidade estimada não sai nessa situação.";
 
   const formBody = (
     <form
@@ -183,6 +283,38 @@ export default function FormularioCultura({
       data-testid="b1-form-cultura"
       data-densidade={DENSIDADE_BASE1}
     >
+      {mostraCapim ? (
+        <B1Field
+          label="Capim"
+          span={12}
+          hasValue={Boolean(capimEscolhido)}
+          locked={readOnly}
+          disabled={travado}
+          dica="Escolha o capim: nome, alturas da régua e descanso vêm da Embrapa. Não está na lista? Deixe em branco e digite."
+        >
+          {readOnly ? (
+            <input type="text" readOnly value={capimEscolhido?.rotulo ?? ""} className={B1_FIELD_CTL_CLS} aria-label="Capim" />
+          ) : (
+            <B1Select
+              value={capimId || SELECT_EMPTY}
+              onChange={(/** @type {React.ChangeEvent<HTMLSelectElement>} */ e) =>
+                escolherCapim(e.target.value === SELECT_EMPTY ? "" : e.target.value)
+              }
+              className={B1_FIELD_CTL_CLS}
+              aria-label="Capim"
+              data-testid="cultura-capim"
+            >
+              <option value={SELECT_EMPTY}>NÃO ESTÁ NA LISTA</option>
+              {CAPINS.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {`${c.rotulo} — ${c.familia}`}
+                </option>
+              ))}
+            </B1Select>
+          )}
+        </B1Field>
+      ) : null}
+
       <B1Field
         label="Código"
         required={isExistingRecord}
@@ -284,7 +416,7 @@ export default function FormularioCultura({
 
       <B1Field
         label="Altura de entrada (cm)"
-        span={4}
+        span={3}
         hasValue={String(formData.altura_entrada_cm ?? "").trim() !== ""}
         locked={readOnly}
         disabled={travado}
@@ -306,7 +438,7 @@ export default function FormularioCultura({
 
       <B1Field
         label="Altura de saída (cm)"
-        span={4}
+        span={3}
         hasValue={String(formData.altura_saida_cm ?? "").trim() !== ""}
         locked={readOnly}
         disabled={travado}
@@ -328,7 +460,7 @@ export default function FormularioCultura({
 
       <B1Field
         label="Dias de descanso"
-        span={4}
+        span={3}
         hasValue={String(formData.dias_descanso ?? "").trim() !== ""}
         locked={readOnly}
         disabled={travado}
@@ -350,12 +482,76 @@ export default function FormularioCultura({
 
       <B1ChaveRow
         label="Ativo"
-        span={4}
+        span={3}
         checked={formData.ativo}
         onChange={readOnly ? undefined : (/** @type {boolean} */ v) => handleChange("ativo", v)}
         disabled={travado}
         ariaLabel="Cultura ativa"
       />
+
+      {/* D-PROD-490: o crescimento em cada situação do capim e a densidade da régua, sempre à vista. */}
+      <div className="col-span-12 min-w-0" data-testid="cultura-numeros">
+        <p className="text-[11px] font-semibold text-slate-600">Crescimento do capim (kg MS/ha por dia)</p>
+        <p className="text-[10px] text-slate-500 mt-0.5" data-testid="cultura-numeros-texto">
+          {textoNumeros}
+        </p>
+      </div>
+
+      {SITUACOES_CAPIM.map((situacao) => {
+        const campo = /** @type {"crescimento_aguas"|"crescimento_transicao"|"crescimento_seca"} */ (
+          COLUNA_DA_SITUACAO[/** @type {"AGUAS"|"TRANSICAO"|"SECA"} */ (situacao)]
+        );
+        const rotulo = ROTULO_CAMPO_SITUACAO[/** @type {"AGUAS"|"TRANSICAO"|"SECA"} */ (situacao)];
+        const exemplo = exemploDaSituacao[situacao];
+        return (
+          <B1Field
+            key={situacao}
+            label={rotulo}
+            span={3}
+            hasValue={String(formData[campo] ?? "").trim() !== ""}
+            locked={readOnly}
+            disabled={travado}
+            error={erroDe(campo, "De 0 a 500")}
+            dica={`Quanto o capim cresce por dia (kg MS/ha) quando a fazenda marca o capim como ${ROTULO_SITUACAO_CAPIM[/** @type {"AGUAS"|"TRANSICAO"|"SECA"} */ (situacao)].toLowerCase()}.`}
+          >
+            <input
+              type="text"
+              inputMode="decimal"
+              aria-label={`${rotulo} (kg MS/ha por dia)`}
+              data-testid={`cultura-crescimento-${situacao}`}
+              value={formData[campo]}
+              onChange={(e) => handleChange(campo, e.target.value)}
+              placeholder={exemplo === undefined ? "" : `EX.: ${numeroPt(exemplo)}`}
+              maxLength={6}
+              className={`${B1_FIELD_CTL_CLS} tabular-nums`}
+              readOnly={readOnly}
+            />
+          </B1Field>
+        );
+      })}
+
+      <B1Field
+        label="Densidade (kg MS/ha por cm)"
+        span={3}
+        hasValue={String(formData.kg_ms_por_cm ?? "").trim() !== ""}
+        locked={readOnly}
+        disabled={travado}
+        error={erroDe("kg_ms_por_cm", "Densidade inválida")}
+        dica={`Quanto cada cm da régua vale em matéria seca. Vazio: ${numeroPt(sugestao.densidade)} (${sugestao.rotulo}). As amostras de corte ajustam esse número.`}
+      >
+        <input
+          type="text"
+          inputMode="decimal"
+          aria-label="Densidade (kg MS/ha por cm)"
+          data-testid="cultura-kg-ms-por-cm"
+          value={formData.kg_ms_por_cm}
+          onChange={(e) => handleChange("kg_ms_por_cm", e.target.value)}
+          placeholder={`SUGESTÃO: ${numeroPt(sugestao.densidade)}`}
+          maxLength={8}
+          className={`${B1_FIELD_CTL_CLS} tabular-nums`}
+          readOnly={readOnly}
+        />
+      </B1Field>
 
       <B1Field
         label="Observações"

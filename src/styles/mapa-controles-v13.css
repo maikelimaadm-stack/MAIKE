@@ -26,8 +26,8 @@
   display: flex;
   align-items: center;
   padding: 6px 14px;
-  background: #fff;
-  border-bottom: 1px solid #e7e9ec;
+  background: var(--ds-superficie);
+  border-bottom: 1px solid var(--ds-linha);
 }
 .mk-mapa--v13 .mk-mapa-faixa .mk-mapa-barra:not(#mk13a):not(#mk13b) {
   position: static;
@@ -43,7 +43,7 @@
   border-radius: 999px;
   background: var(--mk13-trilho);
   box-shadow: none;
-  color: #6b7280;
+  color: var(--ds-texto-2);
   font-size: 14.5px;
 }
 .mk-mapa--v13 .mk-mapa-faixa .mk-mapa-barra__cfg:not(#mk13a):not(#mk13b),
@@ -51,7 +51,7 @@
   height: var(--mk13-botao);
   border-radius: 999px;
   background: transparent;
-  color: #6b7280;
+  color: var(--ds-texto-2);
 }
 .mk-mapa--v13 .mk-mapa-faixa .mk-mapa-barra__cfg:not(#mk13a):not(#mk13b) {
   flex: none;
@@ -79,15 +79,15 @@
   transition: background 0.15s, color 0.15s;
 }
 .mk-mapa--v13 .mk-mapa-faixa .mk-mapa-barra__seg[aria-pressed="true"]:not(#mk13a):not(#mk13b) {
-  background: #fff;
-  color: #0a0a0a;
+  background: var(--ds-superficie);
+  color: var(--ds-texto);
   font-weight: 600;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14), 0 0 0 0.5px rgba(0, 0, 0, 0.06);
 }
 .mk-mapa--v13 .mk-mapa-faixa .mk-mapa-barra__visualizacao[aria-expanded="true"]:not(#mk13a):not(#mk13b),
 .mk-mapa--v13 .mk-mapa-faixa .mk-mapa-barra__cfg:active:not(#mk13a):not(#mk13b) {
-  background: #fff;
-  color: #0a0a0a;
+  background: var(--ds-superficie);
+  color: var(--ds-texto);
 }
 .mk-mapa--v13 .mk-mapa-faixa .mk-mapa-barra--sem-cfg:not(#mk13a):not(#mk13b) { padding-left: var(--mk13-folga); }
 
@@ -98,7 +98,7 @@
 .mk-mapa--v13 .mk-mapa-dir:not(#mk13a):not(#mk13b) {
   top: auto;
   right: 10px;
-  bottom: calc(10px + env(safe-area-inset-bottom));
+  bottom: calc(10px + var(--mk-area-baixo-livre));
 }
 .mk-mapa--v13 .mk-mapa-dir .mk13-pilha {
   display: flex;
@@ -120,7 +120,7 @@
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: #374151;
+  color: var(--ds-texto-forte);
   -webkit-tap-highlight-color: transparent;
 }
 .mk-mapa--v13 .mk13-btn svg { width: 19px; height: 19px; stroke-width: 2; }
@@ -135,8 +135,8 @@
   background: #dcdde0;
 }
 .mk-mapa--v13 .mk13-btn[aria-pressed="true"] {
-  background: #fff;
-  color: #0a0a0a;
+  background: var(--ds-superficie);
+  color: var(--ds-texto);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
 }
 .mk-mapa--v13 .mk13-btn:focus-visible { outline: 2px solid #3db5c9; outline-offset: 2px; }
@@ -144,7 +144,7 @@
 /* A atribuição do mapa fica à esquerda da pílula, acima da linha do resumo no celular. */
 .mk-mapa--v13 .mk-atrib:not(#mk13a):not(#mk13b) {
   right: calc(10px + var(--mk13-botao) + var(--mk13-folga) * 2 + 8px + env(safe-area-inset-right));
-  bottom: calc(10px + env(safe-area-inset-bottom));
+  bottom: calc(10px + var(--mk-area-baixo-livre));
 }
 
 /* Atribuição nativa do MapLibre: também à esquerda da pílula. */
@@ -156,7 +156,7 @@
 /* ── Resumo: uma linha, canto de baixo à esquerda ──────────────────────── */
 .mk-mapa--v13 .mk-mapa-resumo:not(#mk13a):not(#mk13b) {
   left: 10px;
-  bottom: calc(10px + env(safe-area-inset-bottom));
+  bottom: calc(10px + var(--mk-area-baixo-livre));
   display: inline-flex;
   align-items: center;
   height: calc(var(--mk13-botao) + var(--mk13-folga) * 2);
@@ -178,10 +178,10 @@
   line-height: 1;
 }
 .mk-mapa--v13 .mk-mapa-resumo__item:first-child:not(#mk13a):not(#mk13b) { padding-left: 0; }
-.mk-mapa--v13 .mk-mapa-resumo__item + .mk-mapa-resumo__item:not(#mk13a):not(#mk13b) { border-left: 1px solid #d3d8df; }
-.mk-mapa--v13 .mk-mapa-resumo__num:not(#mk13a):not(#mk13b) { font-size: 12.5px; font-weight: 700; color: #111827; letter-spacing: 0; }
-.mk-mapa--v13 .mk-mapa-resumo__num small:not(#mk13a):not(#mk13b) { font-size: 12.5px; font-weight: 700; color: #111827; }
-.mk-mapa--v13 .mk-mapa-resumo__num--verde:not(#mk13a):not(#mk13b) { color: #16a34a; }
+.mk-mapa--v13 .mk-mapa-resumo__item + .mk-mapa-resumo__item:not(#mk13a):not(#mk13b) { border-left: 1px solid var(--ds-borda-forte); }
+.mk-mapa--v13 .mk-mapa-resumo__num:not(#mk13a):not(#mk13b) { font-size: 12.5px; font-weight: 700; color: var(--ds-texto); letter-spacing: 0; }
+.mk-mapa--v13 .mk-mapa-resumo__num small:not(#mk13a):not(#mk13b) { font-size: 12.5px; font-weight: 700; color: var(--ds-texto); }
+.mk-mapa--v13 .mk-mapa-resumo__num--verde:not(#mk13a):not(#mk13b) { color: var(--ds-acento-texto); }
 .mk-mapa--v13 .mk-mapa-resumo__rot:not(#mk13a):not(#mk13b) { margin: 0; font-size: 12.5px; font-weight: 500; color: #475569; }
 .mk-mapa--v13 .mk-mapa-resumo__abrir:not(#mk13a):not(#mk13b) {
   display: grid;
@@ -191,8 +191,8 @@
   margin-left: 6px;
   padding: 0;
   border-radius: 999px;
-  background: #fff;
-  color: #111827;
+  background: var(--ds-superficie);
+  color: var(--ds-texto);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
 }
 
@@ -202,7 +202,7 @@
   .mk-mapa--v13 .mk-mapa-faixa .mk-mapa-barra:not(#mk13a):not(#mk13b) { width: 100%; }
   .mk-mapa--v13 .mk-mapa-dir:not(#mk13a):not(#mk13b) { right: 10px; }
   .mk-mapa--v13 .maplibregl-ctrl-bottom-right:not(#mk13a) { bottom: calc(10px + var(--mk13-botao) + var(--mk13-folga) * 2 + 2px); }
-  .mk-mapa--v13 .mk-atrib:not(#mk13a):not(#mk13b) { bottom: calc(10px + var(--mk13-botao) + var(--mk13-folga) * 2 + 6px + env(safe-area-inset-bottom)); max-width: 60vw; }
+  .mk-mapa--v13 .mk-atrib:not(#mk13a):not(#mk13b) { bottom: calc(10px + var(--mk13-botao) + var(--mk13-folga) * 2 + 6px + var(--mk-area-baixo-livre)); max-width: 60vw; }
   .mk-mapa--v13:has(.mk-mapa-barra) .mk-mapa-aviso:not(#mk13a) { top: 10px; right: 10px; }
 }
 @media (min-width: 768px) and (max-width: 1023px) {
@@ -248,24 +248,24 @@
   margin: 0;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12), 0 4px 12px rgba(15, 23, 42, 0.18);
 }
-.mk-mapa--v13 .mk13-btn:not(#mk13a) { background: #fff; color: #0f172a; }
+.mk-mapa--v13 .mk13-btn:not(#mk13a) { background: var(--ds-superficie); color: var(--ds-texto); }
 .mk-mapa--v13 .mk13-btn:not(#mk13a) svg,
 .mk-mapa--v13 .mk-mapa-regua:not(#mk13a) svg { width: 22px; height: 22px; }
 .mk-mapa--v13 .mk-mapa-novo-ponto:not(#mk13a) svg { width: 26px; height: 26px; }
 /* D-PROD-449: o "+" com a sombra verde do botão flutuante dos cadastros (.mk-dial__fab); aberto, a sombra escura */
-.mk-mapa--v13 .mk-mapa-novo-ponto:not(#mk13a) { box-shadow: 0 6px 16px rgba(22, 163, 74, 0.35); }
+.mk-mapa--v13 .mk-mapa-novo-ponto:not(#mk13a) { box-shadow: 0 6px 16px var(--ds-acento-anel); }
 .mk-mapa--v13 .mk-mapa-novo-ponto[aria-expanded="true"]:not(#mk13a) { box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); }
 .mk-mapa--v13 .mk13-btn + .mk13-btn::before { display: none; }
-.mk-mapa--v13 .mk13-btn:hover:not(#mk13a) { background: #f8fafc; }
+.mk-mapa--v13 .mk13-btn:hover:not(#mk13a) { background: var(--ds-superficie-suave); }
 /* Ligado (Mover, Minha localização, ímã) = o verde dos botões do sistema, com o ícone branco. */
 .mk-mapa--v13 .mk13-btn[aria-pressed="true"]:not(#mk13a),
 .mk-mapa--v13 .mk13-btn.is-on:not(#mk13a),
 .mk-mapa--v13 .mk-mapa-regua[aria-pressed="true"]:not(#mk13a) {
-  background: var(--mk-action-positive-bg, #40de63);
-  color: #fff;
+  background: var(--mk-action-positive-bg, var(--ds-acento));
+  color: var(--ds-acento-sobre);
 }
 .mk-mapa--v13 .mk13-btn[aria-pressed="true"]:hover:not(#mk13a),
-.mk-mapa--v13 .mk13-btn.is-on:hover:not(#mk13a) { background: var(--mk-action-positive-bg, #40de63); }
+.mk-mapa--v13 .mk13-btn.is-on:hover:not(#mk13a) { background: var(--mk-action-positive-bg, var(--ds-acento)); }
 /* Minha localização: no alto do mapa, à direita, fora da coluna das ações. Liga/desliga em cima; ligada, o botão de
    centralizar em mim aparece embaixo. Fica abaixo do editor no mapa (40): o fundo escuro das opções passa por cima. */
 .mk-mapa--v13 .mk-mapa-local {

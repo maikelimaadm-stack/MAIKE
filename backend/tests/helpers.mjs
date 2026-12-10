@@ -61,6 +61,8 @@ const ORDEM_DE_LIMPEZA = [
   // `areaPastagem` antes de `setor`: a FK composta é Restrict, e apagar setor
   // com área ainda pendurada falha — que é exatamente o que ela existe para
   // fazer (P4.2).
+  // ATIVIDADES-E1: a linha de produto do apontamento aponta para o movimento de saída e o de estorno (RESTRICT).
+  'apontamentoAtividadeProduto',
   'movimentacaoEstoque',
   'estoqueLoteNota',
   // D-PROD-205 — LEITURACOCHO referencia PontoSuplementacao (CASCADE) e Empresa (Restrict): antes dos dois.
@@ -83,6 +85,15 @@ const ORDEM_DE_LIMPEZA = [
   'cadCurvaGanho',
   // D-PROD-215 — CADCULTURAS referencia Empresa (FK composta, Restrict).
   'cultura',
+  // ATIVIDADES-C: o processo na área aponta para a empresa, a área e o modelo de processo, e as etapas dele para o tipo
+  // de atividade (RESTRICT); as etapas saem com o processo (CASCADE), mas saem antes por clareza. Antes de todos eles.
+  // ATIVIDADES-D: o apontamento do dia aponta para a etapa e para a empresa (RESTRICT): sai antes das etapas.
+  // ATIVIDADES-E1: o produto previsto (do processo e do modelo) aponta para o produto (RESTRICT): sai antes dele.
+  'processoAreaEtapaProduto',
+  'modeloProcessoEtapaProduto',
+  'apontamentoAtividade',
+  'processoAreaEtapa',
+  'processoArea',
   'empresa',
   // D-PROD-288: as unidades de conversão do produto saem antes dele (FK composta, Restrict).
   'produtoUnidadeConversao',
@@ -95,6 +106,9 @@ const ORDEM_DE_LIMPEZA = [
   'unidadeMedida',
   // P5.0 — TipoTarefa referencia GrupoAtividade (FK composta, Restrict).
   'tipoTarefa',
+  // ATIVIDADES-B: as etapas apontam para o tipo de atividade (RESTRICT); saem antes do modelo e do tipo.
+  'modeloProcessoEtapa',
+  'modeloProcesso',
   // ATIVIDADES-A: o tipo de tarefa aponta para o tipo de atividade (RESTRICT); os dois moram no grupo.
   'tipoAtividade',
   'grupoAtividade',
@@ -150,6 +164,9 @@ export const limparBanco = async () => {
   await prisma.perfilFinanceiroEmpresa.deleteMany({});
   // D-PROD-211: o abastecimento e as fatias saem antes de bem, tanque, produto e centro de custo.
   // D-PROD-383: as tabelas de atividades, tipos, serviços e reforma saíram.
+  // ATIVIDADES-E2: as máquinas e a mão de obra do apontamento apontam para o bem e o parceiro (RESTRICT): antes deles.
+  await prisma.apontamentoAtividadeMaquina.deleteMany({});
+  await prisma.apontamentoAtividadeMaoObra.deleteMany({});
   await prisma.abastecimentoBemConsumoLote.deleteMany({});
   await prisma.abastecimentoBem.deleteMany({});
   // D-PROD-157/161: Patrimônio e Frota simplificado (filhas antes das mães; sem

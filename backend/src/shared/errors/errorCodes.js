@@ -157,7 +157,7 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   PATRIMONIO_CODIGO_DUPLICADO: { http: 409, meaning: 'já existe item do catálogo com este código neste tenant; nada foi gravado' },
   PATRIMONIO_NOME_DUPLICADO: { http: 409, meaning: 'já existe item do catálogo com este nome neste tenant (no tipo: neste tipo de bem/natureza, D-PROD-169); nada foi gravado' },
   // D-PROD-169 (SIMPLIFICA-02) — catálogo garantido por "Tipo de bem" (natureza) e exclusão de tipo.
-  BEM_PATRIMONIAL_EM_USO: { http: 409, meaning: 'D-PROD-287: o bem já foi usado (details: abastecimentos, atividades, lancamentos): não é excluído, só inativado; nada foi apagado' },
+  BEM_PATRIMONIAL_EM_USO: { http: 409, meaning: 'D-PROD-287: o bem já foi usado (details: abastecimentos, atividades, lancamentos; ATIVIDADES-E2: processos): não é excluído, só inativado; nada foi apagado' },
   PATRIMONIO_TIPO_EM_USO: { http: 409, meaning: 'o tipo é usado por bem(ns) ativo(s) ou inativo(s) (details.bens): troque o tipo desses bens antes de excluir; nada foi apagado' },
   PATRIMONIO_FAMILIA_PADRAO_INDISPONIVEL: { http: 422, meaning: 'não há família padrão ativa para o tipo de bem (details.natureza/codigo_familia): ela existe inativa ou com outra natureza e não é alterada automaticamente; nada foi gravado' },
   BEM_TIPO_NATUREZA_INCOMPATIVEL: { http: 422, meaning: 'o tipo escolhido é de outro tipo de bem (details.natureza/natureza_tipo); nada foi gravado' },
@@ -320,11 +320,64 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   },
   TIPO_ATIVIDADE_DELETE_BLOCKED: {
     http: 409,
-    meaning: 'tipo de atividade ligado a tipos de tarefa ("Gera atividade"); inative em vez de excluir',
+    meaning: 'tipo de atividade ligado a tipos de tarefa ("Gera atividade") ou a etapas de modelo de processo; inative em vez de excluir',
   },
   TIPO_ATIVIDADE_INVALIDO: {
     http: 422,
     meaning: 'regra do tipo de atividade recusada (details.field: dias_carencia | grupo_atividade_id | tipo_atividade_id; details.reason: obrigatorio | fora_da_faixa | inativo); nada foi gravado',
+  },
+  // ATIVIDADES-B — Modelo de processo (a receita do serviço em etapas).
+  MODELO_PROCESSO_NOT_FOUND: {
+    http: 404,
+    meaning: 'id não identifica modelo de processo deste tenant',
+  },
+  MODELO_PROCESSO_NAME_CONFLICT: {
+    http: 409,
+    meaning: 'já existe modelo de processo com este nome',
+  },
+  MODELO_PROCESSO_INVALIDO: {
+    http: 422,
+    meaning: 'regra do modelo de processo recusada (details.field: etapas | tipo_atividade_id; details.reason: sem_etapas | nao_encontrado — também de outro tenant, sem oráculo — | inativo | incompativel; details.etapa: o número da etapa); nada foi gravado',
+  },
+  // ATIVIDADES-C — Processo na área (o modelo aplicado num pasto, com a data de início).
+  MODELO_PROCESSO_DELETE_BLOCKED: {
+    http: 409,
+    meaning: 'modelo de processo já aplicado em área; inative em vez de excluir',
+  },
+  AREA_PASTAGEM_DELETE_BLOCKED: {
+    http: 409,
+    meaning: 'área com processo (aberto ou cancelado) não pode ser excluída (desativada); exclua o processo antes',
+  },
+  PROCESSO_AREA_NOT_FOUND: {
+    http: 404,
+    meaning: 'id não identifica processo deste tenant',
+  },
+  PROCESSO_AREA_INVALIDO: {
+    http: 422,
+    meaning: 'regra do processo na área recusada (details.reason: modelo_nao_encontrado | modelo_inativo | modelo_sem_etapas | tipo_inativo | area_nao_encontrada | area_inativa | area_outra_empresa | area_incompativel | area_sem_tamanho | area_trabalhada_invalida | area_trabalhada_varias | motivo_obrigatorio | cancelado; ATIVIDADES-D: concluido | data_futura | data_antes_inicio | quantidade_invalida | quantidade_passou_area (details.falta_ha) | etapa_feita | etapa_pulada | concluinte_duplicado | concluinte_nao_ultimo | pular_nao_pendente | motivo_pulo_obrigatorio | etapa_nao_feita | etapa_nao_pulada | inicio_depois_apontamento | area_trabalhada_abaixo_lancado; ATIVIDADES-E1: produto_nao_pedido | produtos_demais | produto_inexistente | produto_inativo | produto_quantidade_invalida | par_duplicado | operation_id_obrigatorio | data_com_produto | unidade (as da saída manual, details.indice); produtos previstos do planejamento, details.field produtos: produto_etapa_inexistente | produtos_previstos_demais | produto_repetido | produto_dose_invalida | produtos_etapa_feita | produtos_etapa_pulada (e produto_nao_pedido | produto_inexistente | produto_inativo, details.indice); ATIVIDADES-E2, details.field maquinas: maquina_nao_pedida | maquinas_demais | maquina_repetida | maquina_inexistente | maquina_inativa | maquina_natureza | maquina_sem_medidor | implemento_invalido | leitura_inicial_obrigatoria | leitura_inicial_automatica | leitura_final_invalida | leitura_passa_posterior (details.leitura_posterior, details.data_posterior) | salto_grande (details.uso, details.salto_maximo; confirmar_salto) | data_com_maquina; details.field mao_de_obra: mao_de_obra_nao_pedida | mao_de_obra_demais | pessoa_repetida | pessoa_inexistente | pessoa_inativa | pessoa_nao_funcionario | mao_de_obra_quantidade_invalida; details.etapa ou details.area dizem qual); nada foi gravado',
+  },
+  PROCESSO_AREA_ABERTO_CONFLITO: {
+    http: 409,
+    meaning: 'a área já tem processo ABERTO (só 1 por área; details diz qual); nada foi gravado',
+  },
+  // ATIVIDADES-D — Lançar a etapa (apontamento do dia).
+  PROCESSO_AREA_DELETE_BLOCKED: {
+    http: 409,
+    meaning: 'processo com apontamento não pode ser excluído; cancele (o histórico fica)',
+  },
+  APONTAMENTO_ATIVIDADE_NOT_FOUND: {
+    http: 404,
+    meaning: 'id não identifica apontamento deste processo e deste tenant',
+  },
+  // ATIVIDADES-E2 — máquina do apontamento com leitura maior depois (só o último sai ou muda).
+  APONTAMENTO_MAQUINA_LEITURA_POSTERIOR: {
+    http: 409,
+    meaning: 'a máquina do apontamento já tem leitura maior depois (abastecimento ou outro lançamento: details.origem, details.leitura, details.data); trocar as máquinas ou excluir o apontamento não é possível; nada foi alterado',
+  },
+  // ATIVIDADES-E1 — produto gasto no apontamento (saída do estoque, origem processo_area).
+  APONTAMENTO_PRODUTO_MOVIMENTO_POSTERIOR: {
+    http: 409,
+    meaning: 'o produto teve outro movimento no depósito depois da saída do apontamento; a edição dos produtos não é possível (details.movimento_numero); nada foi alterado',
   },
   // D-PROD-200 — Lançamento de Atividades (Fatia 2): o CABEÇALHO (Atividade) e o
   // APONTAMENTO do dia/turno (AtividadeApontamento), contrato §10.

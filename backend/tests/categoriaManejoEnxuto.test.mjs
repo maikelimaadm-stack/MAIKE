@@ -23,7 +23,7 @@ import { describe, test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { getPrismaClient } from '../src/database/prismaClient.js';
-import { CHAVES_LEGADAS_IGNORADAS } from '../src/modules/categoriasManejo/categoriaManejoService.js';
+import { CHAVES_LEGADAS_IGNORADAS, COLUNAS_SEM_USO } from '../src/modules/categoriasManejo/categoriaManejoService.js';
 import { FAIXAS_IDADE_CATEGORIA_MANEJO } from '../src/modules/movimentacoesMapa/categoriaOficialDerivada.js';
 import { colunasGravaveis } from '../src/shared/prisma/colunasGravaveis.js';
 import { randomUUID } from 'node:crypto';
@@ -76,6 +76,7 @@ const CAMPOS_PUBLICOS = [
   'peso_objetivo_kg',
   'sexo',
   'sigla',
+  // D-PROD-465: a `ua_cabeca` (MAIKE-UA-FORRAGEM) ficou no banco sem uso e não sai na API.
   'updated_date',
 ].sort();
 
@@ -124,10 +125,10 @@ const listar = (token) => app.inject({ method: 'GET', url: '/categorias-manejo',
 /** Linha pelo Prisma Client. */
 const linha = (id) => prisma().categoriaManejo.findUnique({ where: { id } });
 
-/** As 14 colunas físicas de CADCATEGORIA, na ordem (D-PROD-187; `curva_ganho_id` desde a D-PROD-195 e `peso_objetivo_kg` desde a D-PROD-198, no fim). */
+/** As 15 colunas físicas de CADCATEGORIA, na ordem (D-PROD-187; `curva_ganho_id` desde a D-PROD-195, `peso_objetivo_kg` desde a D-PROD-198 e `ua_cabeca` desde a MAIKE-UA-FORRAGEM, no fim). */
 const COLUNAS_FISICAS = [
   'id', 'cliente_id', 'empresa_id', 'nome', 'sigla', 'especie', 'sexo', 'idade_minima_meses', 'idade_maxima_meses', 'ativo', 'createdAt', 'updatedAt',
-  'curva_ganho_id', 'peso_objetivo_kg',
+  'curva_ganho_id', 'peso_objetivo_kg', 'ua_cabeca',
 ];
 
 /** Colunas físicas da tabela, lidas do catálogo do banco (não do Prisma Client). */
@@ -159,11 +160,13 @@ describe('CategoriaManejo enxuta (D-PROD-186) e sem o ícone, em CADCATEGORIA (D
     for (const chave of CHAVES_LEGADAS_IGNORADAS) assert.equal(gravaveis.has(chave), false, chave);
     assert.deepEqual(
       [...gravaveis].sort(),
-      ['ativo', 'curva_ganho_id', 'empresa_id', 'especie', 'idade_maxima_meses', 'idade_minima_meses', 'nome', 'peso_objetivo_kg', 'sexo', 'sigla']
+      ['ativo', 'curva_ganho_id', 'empresa_id', 'especie', 'idade_maxima_meses', 'idade_minima_meses', 'nome', 'peso_objetivo_kg', 'sexo', 'sigla', 'ua_cabeca']
     );
+    // D-PROD-465: a `ua_cabeca` ainda é coluna do Prisma, mas o serviço a descarta antes do allowlist (sem uso).
+    assert.deepEqual([...COLUNAS_SEM_USO], ['ua_cabeca']);
   });
 
-  test('E-00b estrutura (D-PROD-187/D-PROD-195): a tabela física é CADCATEGORIA com as 14 colunas; CategoriaManejo não existe mais; nenhuma das 16 colunas sobrou', async () => {
+  test('E-00b estrutura (D-PROD-187/D-PROD-195): a tabela física é CADCATEGORIA com as 15 colunas; CategoriaManejo não existe mais; nenhuma das 16 colunas sobrou', async () => {
     assert.deepEqual(await colunasFisicas('CADCATEGORIA'), COLUNAS_FISICAS);
     assert.deepEqual(await colunasFisicas('CategoriaManejo'), []);
     const [{ antiga, nova }] = await prisma().$queryRawUnsafe(

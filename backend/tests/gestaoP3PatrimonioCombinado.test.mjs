@@ -124,13 +124,13 @@ describe('C1 — fornecedor com lançamento financeiro E bem patrimonial', () =>
     // Compra a prazo confirmada com o parceiro (1 título) + bem ARRENDADO em que ele é proprietário E fornecedor.
     const d0 = await A.criarConfirmar(s.token, docSem(e));
     await criarBem(s, trator(s, e, { propriedade: 'ARRENDADO', proprietario_parceiro_id: e.forn.id, aquisicao: { fornecedor_parceiro_id: e.forn.id } }));
-    await parceiroEmUso(s, e.forn.id, { lotes: 0, notas: 0, movimentacoes: 0, operacoes_financeiras: 1, titulos: 1, bens: 1 });
+    await parceiroEmUso(s, e.forn.id, { lotes: 0, notas: 0, movimentacoes: 0, operacoes_financeiras: 1, titulos: 1, bens: 1, processos: 0 });
 
     // Exclusão LÓGICA (P3-03): o documento e o título continuam no banco (CANCELADO) → continua em uso.
     const ex = await excluirReq(s.token, d0, e.id);
     assert.equal(ex.statusCode, 200, ex.body);
     assert.equal(ex.json().status, 'CANCELADO');
-    await parceiroEmUso(s, e.forn.id, { lotes: 0, notas: 0, movimentacoes: 0, operacoes_financeiras: 1, titulos: 1, bens: 1 });
+    await parceiroEmUso(s, e.forn.id, { lotes: 0, notas: 0, movimentacoes: 0, operacoes_financeiras: 1, titulos: 1, bens: 1, processos: 0 });
 
     // NO_LUGAR trocando o parceiro: o antigo perde o documento e o título, mas o bem (proprietário e fornecedor) o segura;
     // o novo parceiro passa a ter o documento e o título, sem bem.
@@ -138,12 +138,12 @@ describe('C1 — fornecedor com lançamento financeiro E bem patrimonial', () =>
     const novo = await parceiroNovo(s, e, '1099', 'PARCEIRO NOVO');
     await criarBem(s, trator(s, e, { propriedade: 'ARRENDADO', proprietario_parceiro_id: antigo.id, aquisicao: { fornecedor_parceiro_id: antigo.id } }));
     const d1 = await A.criarConfirmar(s.token, docSem(e, { parceiro_id: antigo.id }));
-    await parceiroEmUso(s, antigo.id, { lotes: 0, notas: 0, movimentacoes: 0, operacoes_financeiras: 1, titulos: 1, bens: 1 });
+    await parceiroEmUso(s, antigo.id, { lotes: 0, notas: 0, movimentacoes: 0, operacoes_financeiras: 1, titulos: 1, bens: 1, processos: 0 });
     const ret = await retificarReq(s.token, d1, docSem(e, { parceiro_id: novo.id }));
     assert.equal(ret.statusCode, 200, ret.body);
     assert.deepEqual([ret.json().retificacao.modo, ret.json().parceiro_id], ['NO_LUGAR', novo.id]);
-    await parceiroEmUso(s, antigo.id, { lotes: 0, notas: 0, movimentacoes: 0, operacoes_financeiras: 0, titulos: 0, bens: 1 });
-    await parceiroEmUso(s, novo.id, { lotes: 0, notas: 0, movimentacoes: 0, operacoes_financeiras: 1, titulos: 1, bens: 0 });
+    await parceiroEmUso(s, antigo.id, { lotes: 0, notas: 0, movimentacoes: 0, operacoes_financeiras: 0, titulos: 0, bens: 1, processos: 0 });
+    await parceiroEmUso(s, novo.id, { lotes: 0, notas: 0, movimentacoes: 0, operacoes_financeiras: 1, titulos: 1, bens: 0, processos: 0 });
   });
 });
 

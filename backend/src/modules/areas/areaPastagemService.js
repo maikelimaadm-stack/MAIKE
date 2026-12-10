@@ -56,9 +56,10 @@ import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { registrarEvento } from '../auditoria/auditService.js';
 import { reservarNumero, ESCOPO_TENANT, resolverEscopoId } from '../sequencias/entidadeCodigoService.js';
 import { garantirLinhaDaSequencia } from '../sequencias/entidadeCodigoRepository.js';
-import { AppError, areaNotFound, setorNotFound, culturaNotFound } from '../../shared/errors/AppError.js';
+import { AppError, areaNotFound, setorNotFound, culturaNotFound, areaPastagemDeleteBlocked } from '../../shared/errors/AppError.js';
+import { contarProcessosDaArea } from '../processosArea/processoAreaRepository.js';
 import { buscarSetor } from '../setores/setorRepository.js';
-import { alturaDoCorpo, diasDescansoDoCorpo, exigirAlturasCoerentes } from '../culturas/culturaService.js';
+import { alturaDoCorpo, diasDescansoDoCorpo, exigirAlturasCoerentes, COLUNAS_CRESCIMENTO } from '../culturas/culturaService.js';
 import { DEPENDENTES_NOME_AREA, LISTAS_NOME_AREA } from '../referencias/propagationRules.js';
 import {
   OPCOES_TRANSACAO,
@@ -152,6 +153,14 @@ export const comoAreaPublica = (registro) => ({
         altura_entrada_cm: comoNumero(registro.cultura.altura_entrada_cm),
         altura_saida_cm: comoNumero(registro.cultura.altura_saida_cm),
         dias_descanso: registro.cultura.dias_descanso ?? null,
+        // MAIKE-UA-FORRAGEM — a espécie (sugestão da forragem), a densidade e o crescimento (janeiro a dezembro).
+        especie: registro.cultura.especie ?? null,
+        kg_ms_por_cm: comoNumero(registro.cultura.kg_ms_por_cm),
+        crescimento_kg_ms_ha_dia: COLUNAS_CRESCIMENTO.map((c) => comoNumero(registro.cultura[c])),
+        // MAIKE-SITUACAO-CAPIM — o crescimento com o capim verde, mais ou menos e seco.
+        crescimento_aguas: comoNumero(registro.cultura.crescimento_aguas),
+        crescimento_transicao: comoNumero(registro.cultura.crescimento_transicao),
+        crescimento_seca: comoNumero(registro.cultura.crescimento_seca),
       }
     : null,
   // D-PROD-223 — parâmetros próprios do pasto; `null` = vale o da cultura.
@@ -186,13 +195,14 @@ const OCUPACOES_COM_GADO = Object.freeze(['Médio', 'Alto', 'Sobrepastoreado']);
  *    senão "Médio".
  *
  * @param {{capacidade_maxima?: unknown, status_ocupacao?: unknown}} area
- * @param {{cabecas: number, kg: number} | undefined} gado
+ * @param {{cabecas: number, kg: number, ua?: number} | undefined} gado `ua`: pela regra da fazenda (MAIKE-UA-FORRAGEM)
  * @returns {{quantidade_atual: number, status_ocupacao: string}}
  */
 export const derivarOcupacao = (area, gado) => {
   const cabecas = Math.max(0, Math.round(Number(gado?.cabecas) || 0));
   if (cabecas <= 0) return { quantidade_atual: 0, status_ocupacao: OCUPACAO_DISPONIVEL };
-  const ua = (Number(gado?.kg) || 0) / KG_POR_UA;
+  // MAIKE-UA-FORRAGEM: a UA pela regra da fazenda (gadoPorArea); sem ela, peso ÷ 450 como antes.
+  const ua = typeof gado?.ua === 'number' && Number.isFinite(gado.ua) ? gado.ua : (Number(gado?.kg) || 0) / KG_POR_UA;
   const capacidade = Number(area?.capacidade_maxima) || 0;
   if (capacidade > 0 && ua > 0) {
     const pct = (ua / capacidade) * 100;
@@ -482,6 +492,10 @@ export const atualizarNaTransacao = async (contexto, tx, id, entrada) => {
   });
 
   const campos = camposDe(entrada);
+  // ATIVIDADES-C: excluir área é desativar (não há DELETE). Área com processo (aberto ou cancelado) não sai.
+  if (campos.ativo === false && anterior.ativo !== false && (await contarProcessosDaArea(tx, auth.clienteId, id)) > 0) {
+    throw areaPastagemDeleteBlocked();
+  }
   // D-PROD-223: com as duas alturas próprias (a nova ou a gravada), a de saída é menor.
   exigirAlturasCoerentes(
     campos.altura_entrada_cm !== undefined ? campos.altura_entrada_cm : anterior.altura_entrada_cm,

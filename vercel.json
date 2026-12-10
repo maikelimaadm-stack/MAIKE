@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "ignoreCommand": "[ \"$VERCEL_GIT_COMMIT_REF\" != main ] || { [ -n \"$VERCEL_GIT_PREVIOUS_SHA\" ] && git diff --quiet \"$VERCEL_GIT_PREVIOUS_SHA\" HEAD -- . ':!docs' ':!tests' ':!backend/tests' ':!.github' ':!*.md'; }",
-  "buildCommand": "npm run prisma:generate && npm run build && npm run app:pacote",
+  "ignoreCommand": "[ \"$VERCEL_GIT_COMMIT_REF\" != main ]&&exit 0;S=$VERCEL_GIT_PREVIOUS_SHA;[ -n \"$S\" ]&&git cat-file -e \"$S^{commit}\" 2>/dev/null&&git diff --quiet \"$S\" HEAD -- . ':!docs' ':!tests' ':!backend/tests' ':!.github' ':!*.md'&&exit 0;exit 1",
+  "buildCommand": "npm run prisma:generate && npm run build && node scripts/app/versao-do-pacote.mjs dist && npm run app:pacote",
   "installCommand": "npm ci",
   "framework": "vite",
   "regions": [
@@ -143,6 +143,14 @@
       "destination": "/index.html"
     },
     {
+      "source": "/modelosprocesso/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/ModelosProcesso/",
+      "destination": "/index.html"
+    },
+    {
       "source": "/centrosresultado",
       "destination": "/index.html"
     },
@@ -172,6 +180,14 @@
     },
     {
       "source": "/TiposAtividade/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/modelosprocesso",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/ModelosProcesso",
       "destination": "/index.html"
     },
     {
@@ -215,6 +231,14 @@
       "destination": "/index.html"
     },
     {
+      "source": "/processosarea/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/ProcessosArea/",
+      "destination": "/index.html"
+    },
+    {
       "source": "/unidadesmedida",
       "destination": "/index.html"
     },
@@ -252,6 +276,14 @@
     },
     {
       "source": "/MapaCadastro/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/processosarea",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/ProcessosArea",
       "destination": "/index.html"
     },
     {
@@ -511,6 +543,14 @@
       "destination": "/index.html"
     },
     {
+      "source": "/inicio/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Inicio/",
+      "destination": "/index.html"
+    },
+    {
       "source": "/empresa",
       "destination": "/index.html"
     },
@@ -551,6 +591,14 @@
       "destination": "/index.html"
     },
     {
+      "source": "/inicio",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Inicio",
+      "destination": "/index.html"
+    },
+    {
       "source": "/marcas",
       "destination": "/index.html"
     },
@@ -568,6 +616,15 @@
     }
   ],
   "headers": [
+    {
+      "source": "/app-versao.json",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
+      ]
+    },
     {
       "source": "/app-atualizacao/(.*)",
       "headers": [

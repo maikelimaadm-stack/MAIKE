@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { FilterX } from "lucide-react";
 import MapaFiltroSelecao from "./MapaFiltroSelecao";
 import { filtroSemRestricao } from "@/lib/mapaFiltroSelecao";
-import { MapaFiltrosHeaderRightCtx } from "./MapaFiltrosPainel";
+import { MapaFiltrosHeaderRightCtx, MapaFiltrosLimparCtx } from "./MapaFiltrosPainel";
 import { LEGENDA_FORRAGEM, MARCA_OLHO } from "@/domain/pastagem/farolForragem";
 import { painelDoFoco } from "@/lib/mapaFoco";
 import { PRIORIDADES_TAREFA } from "@/lib/tarefas/prioridade";
@@ -221,6 +221,12 @@ export default function MapaFiltrosAvancados({
     );
     return () => setAcaoDireita(null);
   }, [setAcaoDireita, temFiltroAtivo, limparFiltros]);
+  // Celular (D-PROD-495): a folha escreve "Limpar" no cabeçalho, com a mesma ação.
+  const setLimpar = React.useContext(MapaFiltrosLimparCtx);
+  React.useLayoutEffect(() => {
+    setLimpar({ ativo: temFiltroAtivo, limpar: limparFiltros });
+    return () => setLimpar(null);
+  }, [setLimpar, temFiltroAtivo, limparFiltros]);
 
   return (
     <div className="mk-map-filters mk-map-filters--clean">
@@ -285,7 +291,7 @@ export default function MapaFiltrosAvancados({
               {modoColoracao === 'ua_ha' &&
           <>
                   {Object.entries(CORES_UA_HA).map(([k, c]) => <LegendaItem key={k} cor={c} label={k} />)}
-                  <div className="text-[9px] text-slate-500 mt-1 italic">* Usa área efetiva (pastejada). 1 UA = 450 kg PV</div>
+                  <div className="text-[9px] text-slate-500 mt-1 italic">* Usa área efetiva (pastejada) e a UA como a fazenda calcula (Categorias de Manejo)</div>
                 </>
           }
               {modoColoracao === 'situacao_pasto' && Object.entries(CORES_SITUACAO_PASTO).map(([k, c]) => <LegendaItem key={k} cor={c} label={k} />)}

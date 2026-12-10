@@ -96,6 +96,7 @@ const criarEmpresaPF = async (tokAdm) => {
 };
 
 const PII_EMPRESA = ['cpf', 'rg', 'inscricao_estadual', 'telefone', 'email', 'endereco', 'cep', 'observacoes'];
+// D-PROD-465: a regra de UA da fazenda saiu (a UA é só 1 UA = 450 kg); o resumo voltou a não trazer ua_modelo/ua_percentual_pv.
 const RESUMO_EMPRESA = ['id', 'numero_empresa', 'apelido', 'nome', 'tipo_pessoa', 'cidade', 'estado', 'cnpj', 'logotipo_url', 'fuso_horario', 'created_date', 'updated_date'];
 
 describe('GET-01 — /empresas: resumo sem PII para quem não tem a tela Empresa', () => {
@@ -111,6 +112,7 @@ describe('GET-01 — /empresas: resumo sem PII para quem não tem a tela Empresa
     assert.equal(item.apelido, 'FAZ');
     assert.equal(item.numero_empresa, emp.numero_empresa);
     assert.equal(item.fuso_horario, 'America/Cuiaba');
+    assert.ok(!('ua_modelo' in item), 'D-PROD-465: sem a regra de UA da fazenda');
     assert.equal(item.logotipo_url, 'https://cdn/x.png');
     assert.equal(item.cidade, 'Cuiabá');
     for (const campo of PII_EMPRESA) assert.ok(!(campo in item), `${campo} não pode sair para o operador do mapa`);

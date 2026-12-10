@@ -1,14 +1,20 @@
 import React from "react";
 import * as Popover from "@radix-ui/react-popover";
-import { ChevronDown } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import { focoFicaOndeEsta } from "./janelaUnica";
+import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
+import { useListaDoSistema } from "@/lib/nativo/listaDoSistema";
 
 /**
  * Campo de marcar vários do motor Base1 (D-PROD-164): no lugar das pílulas, o
  * campo mostra o que está marcado e abre a mesma janela de marcar dos filtros
  * do mapa (`mk-map-multi-popup`), ancorada ao campo inteiro e alinhada à
- * direita, em todos os tamanhos de tela. Cada opção tem a caixa de marcar à
+ * direita, no computador e no tablet. Cada opção tem a caixa de marcar à
  * direita (D-PROD-168). Opção: texto (valor = rótulo) ou `{ value, label }`.
+ *
+ * No celular a lista abre inteira, como toda lista de opções (D-PROD-494): no
+ * app do iPhone, na lista do sistema; no resto, na folha da página aberta na
+ * altura grande, com as mesmas linhas da janela (a caixa de marcar à direita).
  *
  * @param {{
  *   rotulo: string,
@@ -44,6 +50,18 @@ export default function B1MultiSelecao({
   );
   const itens = opcoes.map((o) => (typeof o === "string" ? { value: o, label: o } : o));
   const marcados = itens.filter((o) => valor.includes(o.value));
+  // iPhone (app), no celular: a janela de marcar abre na lista do sistema, com a mesma marca a cada toque
+  // (D-PROD-485). No resto dos celulares vale a folha inteira da página (D-PROD-494); fora do celular, a janela.
+  const celular = useCelular();
+  const noSistema = useListaDoSistema({
+    aberta: celular && open && !disabled,
+    titulo: rotulo,
+    opcoes: itens.map((o) => ({ id: o.value, rotulo: o.label })),
+    marcados: marcados.map((o) => o.value),
+    multipla: true,
+    aoMarcar: (ids) => onChange(itens.filter((o) => ids.includes(o.value)).map((o) => o.value)),
+    aoFechar: () => setOpen(false),
+  });
 
   // Campo aberto (como no design): `is-open` no .mg-field enquanto a janela está aberta.
   React.useEffect(() => {
@@ -61,8 +79,20 @@ export default function B1MultiSelecao({
     onChange(itens.filter((o) => proximos.includes(o.value)).map((o) => o.value));
   };
 
+  // As mesmas linhas na janela (computador e tablet) e na folha (celular): texto e a caixa de marcar à direita.
+  const lista = (
+    <div className="mk-map-multi-options">
+      {itens.map((o) => (
+        <label key={o.value}>
+          <span>{o.label}</span>
+          <input type="checkbox" checked={valor.includes(o.value)} onChange={() => alternar(o.value)} disabled={disabled} />
+        </label>
+      ))}
+    </div>
+  );
+
   return (
-    <Popover.Root open={open} onOpenChange={(o) => setOpen(disabled ? false : o)}>
+    <Popover.Root open={open && !noSistema && !celular} onOpenChange={(o) => setOpen(disabled ? false : o)}>
       <Popover.Anchor virtualRef={/** @type {any} */ (ancoraRef)} />
       <div
         ref={wrapperRef}
@@ -124,16 +154,27 @@ export default function B1MultiSelecao({
           }}
         >
           <div className="mk-map-multi-title">{rotulo}</div>
-          <div className="mk-map-multi-options">
-            {itens.map((o) => (
-              <label key={o.value}>
-                <span>{o.label}</span>
-                <input type="checkbox" checked={valor.includes(o.value)} onChange={() => alternar(o.value)} disabled={disabled} />
-              </label>
-            ))}
-          </div>
+          {lista}
         </Popover.Content>
       </Popover.Portal>
+      {/* Fora do campo de propósito: o toque numa linha da folha não pode chegar ao `onClick` que abre e fecha. */}
+      {celular && !noSistema && open && !disabled ? (
+        <MobileSheet
+          className="mk-base1-sheet"
+          open
+          onClose={() => setOpen(false)}
+          label={rotulo}
+          title={rotulo}
+          // Cada toque já marca; o ✓ só conclui, como o "Concluir" da lista do sistema.
+          headerAction={
+            <button type="button" className="mk-sheet__new mk-sheet__new--salvar" aria-label="Concluir" title="Concluir" onClick={() => setOpen(false)}>
+              <Check size={22} aria-hidden />
+            </button>
+          }
+        >
+          {lista}
+        </MobileSheet>
+      ) : null}
     </Popover.Root>
   );
 }

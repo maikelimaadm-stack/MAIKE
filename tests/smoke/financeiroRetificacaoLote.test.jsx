@@ -21,6 +21,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
 import { API_FAKE, instalarBackendFake } from './fixtures/gestaoBackendFake.js';
 import { criarEstadoLancamentos, rotearLancamentos, semearDocumento } from './fixtures/lancamentosFakeCore.js';
+import { carregarCabecalhoDoCelular, escolherNoMenuDoCabecalho } from './fixtures/cabecalhoDoCelular.jsx';
 
 const sessao = vi.hoisted(() => ({ permissao: /** @type {any} */ (null), clienteId: 'cli-1' }));
 const mapa = vi.hoisted(() => ({ refresh: /** @type {any} */ (null) }));
@@ -66,11 +67,14 @@ let backend;
 
 const montar = async () => {
   const { default: LancamentosFinanceiros } = await import('@/pages/LancamentosFinanceiros');
+  const ComCabecalhoDoCelular = await carregarCabecalhoDoCelular();
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false }, mutations: { retry: false } } });
   render(
     <QueryClientProvider client={queryClient}>
       <Toaster />
-      <LancamentosFinanceiros />
+      <ComCabecalhoDoCelular>
+        <LancamentosFinanceiros />
+      </ComCabecalhoDoCelular>
     </QueryClientProvider>,
   );
 };
@@ -259,8 +263,10 @@ describe('D-PROD-306 — lote na correção do lançamento confirmado', () => {
     const doc = semearDocumento(estado, compraSimples(), { confirmar: true });
     leituraLotes = comLote([{ id: `lote-${doc.id}-1`, lote_fabricante: 'NF-77', data_validade: '2027-12-31', quantidade_disponivel: '100.0000', vencido: false, vence_em_dias: 418 }]);
     await montar();
-    await clicar(await screen.findByLabelText('Selecionar AGROPECUÁRIA BOA VISTA'));
-    await clicar(screen.getByRole('button', { name: 'Registro' }));
+    // No celular a lista é em linhas (D-PROD-497): tocar na linha marca o lançamento.
+    await clicar((await screen.findAllByTestId('b1-card')).find((l) => l.textContent.includes('AGROPECUÁRIA BOA VISTA')));
+    // No celular, "Registro" mora no "⋯" do cabeçalho (D-PROD-491).
+    await escolherNoMenuDoCabecalho('Registro');
     await waitFor(() => expect(screen.queryByTestId('carregando-lancamento')).toBeNull());
     await clicar(screen.getByRole('button', { name: 'Editar' }));
     await screen.findByTestId('faixa-correcao');

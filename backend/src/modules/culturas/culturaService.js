@@ -61,26 +61,31 @@ const OBS_REFERENCIA = 'Valor de referência (manejo rotacionado). Ajuste para a
  * Cerrados (2022) que faltavam (Ipyporã, Integra, Tamani, Quênia e Tupi, com a entrada e a saída de lá) e o Estilosantes
  * Campo Grande (leguminosa; o Doc 397 não traz altura). Sem dias de descanso nos novos (a fonte não traz). Só a
  * REFERÊNCIA muda: o comando continua sem recriar nem alterar a cultura que a fazenda já tem pelo nome.
+ * MAIKE-SITUACAO-CAPIM: cada capim traz quanto cresce (kg MS/ha/dia) com o capim verde (`verde`), mais ou menos
+ * (`medio`) e seco (`seco`), e a densidade (`densidade`, kg MS/ha por cm), para a conta da capacidade estimada.
+ * Números de partida (pesquisa pública de pastagens do Brasil Central), editáveis pela fazenda. O Integra e o
+ * Estilosantes ficam sem números (a fonte não traz). Na cultura que já existe pelo nome, o comando só preenche
+ * esses números quando estão vazios: o que a fazenda digitou não muda.
  */
 export const LISTA_REFERENCIA = Object.freeze([
-  { codigo: '001', nome: 'BRACHIARIA BRIZANTHA CV. MARANDU', especie: 'Urochloa brizantha', cultivar: 'Marandu', entrada: 35, saida: 20, descanso: 30 },
-  { codigo: '002', nome: 'BRACHIARIA BRIZANTHA CV. XARAÉS', especie: 'Urochloa brizantha', cultivar: 'Xaraés', entrada: 30, saida: 15, descanso: 30 },
-  { codigo: '003', nome: 'BRACHIARIA BRIZANTHA CV. PIATÃ', especie: 'Urochloa brizantha', cultivar: 'Piatã', entrada: 35, saida: 20, descanso: 30 },
-  { codigo: '004', nome: 'BRACHIARIA BRIZANTHA CV. PAIAGUÁS', especie: 'Urochloa brizantha', cultivar: 'Paiaguás', entrada: 30, saida: 15, descanso: 28 },
-  { codigo: '005', nome: 'BRACHIARIA DECUMBENS', especie: 'Urochloa decumbens', cultivar: 'Basilisk', entrada: 20, saida: 10, descanso: 25 },
-  { codigo: '006', nome: 'BRACHIARIA HUMIDICOLA', especie: 'Urochloa humidicola', cultivar: null, entrada: 20, saida: 10, descanso: 25 },
-  { codigo: '007', nome: 'PANICUM CV. MOMBAÇA', especie: 'Megathyrsus maximus', cultivar: 'Mombaça', entrada: 90, saida: 45, descanso: 35 },
-  { codigo: '008', nome: 'PANICUM CV. TANZÂNIA', especie: 'Megathyrsus maximus', cultivar: 'Tanzânia', entrada: 70, saida: 35, descanso: 32 },
-  { codigo: '009', nome: 'PANICUM CV. ZURI', especie: 'Megathyrsus maximus', cultivar: 'Zuri', entrada: 75, saida: 35, descanso: 35 },
-  { codigo: '010', nome: 'PANICUM CV. MASSAI', especie: 'Megathyrsus maximus', cultivar: 'Massai', entrada: 55, saida: 25, descanso: 28 },
-  { codigo: '011', nome: 'TIFTON 85', especie: 'Cynodon spp.', cultivar: 'Tifton 85', entrada: 25, saida: 10, descanso: 25 },
+  { codigo: '001', nome: 'BRACHIARIA BRIZANTHA CV. MARANDU', especie: 'Urochloa brizantha', cultivar: 'Marandu', entrada: 35, saida: 20, descanso: 30, verde: 51, medio: 35, seco: 8, densidade: 145 },
+  { codigo: '002', nome: 'BRACHIARIA BRIZANTHA CV. XARAÉS', especie: 'Urochloa brizantha', cultivar: 'Xaraés', entrada: 30, saida: 15, descanso: 30, verde: 72, medio: 50, seco: 11, densidade: 150 },
+  { codigo: '003', nome: 'BRACHIARIA BRIZANTHA CV. PIATÃ', especie: 'Urochloa brizantha', cultivar: 'Piatã', entrada: 35, saida: 20, descanso: 30, verde: 55, medio: 38, seco: 8, densidade: 120 },
+  { codigo: '004', nome: 'BRACHIARIA BRIZANTHA CV. PAIAGUÁS', especie: 'Urochloa brizantha', cultivar: 'Paiaguás', entrada: 30, saida: 15, descanso: 28, verde: 57, medio: 39, seco: 17, densidade: 110 },
+  { codigo: '005', nome: 'BRACHIARIA DECUMBENS', especie: 'Urochloa decumbens', cultivar: 'Basilisk', entrada: 20, saida: 10, descanso: 25, verde: 48, medio: 33, seco: 8, densidade: 130 },
+  { codigo: '006', nome: 'BRACHIARIA HUMIDICOLA', especie: 'Urochloa humidicola', cultivar: null, entrada: 20, saida: 10, descanso: 25, verde: 38, medio: 26, seco: 22, densidade: 150 },
+  { codigo: '007', nome: 'PANICUM CV. MOMBAÇA', especie: 'Megathyrsus maximus', cultivar: 'Mombaça', entrada: 90, saida: 45, descanso: 35, verde: 57, medio: 39, seco: 9, densidade: 60 },
+  { codigo: '008', nome: 'PANICUM CV. TANZÂNIA', especie: 'Megathyrsus maximus', cultivar: 'Tanzânia', entrada: 70, saida: 35, descanso: 32, verde: 48, medio: 33, seco: 8, densidade: 60 },
+  { codigo: '009', nome: 'PANICUM CV. ZURI', especie: 'Megathyrsus maximus', cultivar: 'Zuri', entrada: 75, saida: 35, descanso: 35, verde: 58, medio: 40, seco: 9, densidade: 60 },
+  { codigo: '010', nome: 'PANICUM CV. MASSAI', especie: 'Megathyrsus maximus', cultivar: 'Massai', entrada: 55, saida: 25, descanso: 28, verde: 48, medio: 33, seco: 8, densidade: 80 },
+  { codigo: '011', nome: 'TIFTON 85', especie: 'Cynodon spp.', cultivar: 'Tifton 85', entrada: 25, saida: 10, descanso: 25, verde: 66, medio: 46, seco: 10, densidade: 150 },
   // D-PROD-274 — os que faltavam da Tabela 2 do Doc 397 (Embrapa Cerrados, 2022).
-  { codigo: '012', nome: 'BRACHIARIA HÍBRIDA BRS RB331 IPYPORÃ', especie: 'Urochloa brizantha x U. ruziziensis', cultivar: 'BRS RB331 Ipyporã', entrada: 35, saida: 20, descanso: null },
-  { codigo: '013', nome: 'BRACHIARIA RUZIZIENSIS BRS INTEGRA', especie: 'Urochloa ruziziensis', cultivar: 'BRS Integra', entrada: 35, saida: 25, descanso: null },
-  { codigo: '014', nome: 'PANICUM BRS TAMANI', especie: 'Megathyrsus maximus', cultivar: 'BRS Tamani', entrada: 50, saida: 25, descanso: null },
-  { codigo: '015', nome: 'PANICUM BRS QUÊNIA', especie: 'Megathyrsus maximus', cultivar: 'BRS Quênia', entrada: 65, saida: 35, descanso: null },
-  { codigo: '016', nome: 'BRACHIARIA HUMIDICOLA BRS TUPI', especie: 'Urochloa humidicola', cultivar: 'BRS Tupi', entrada: 20, saida: 10, descanso: null },
-  { codigo: '017', nome: 'ESTILOSANTES CAMPO GRANDE', especie: 'Stylosanthes capitata e S. macrocephala', cultivar: 'Campo Grande', entrada: null, saida: null, descanso: null },
+  { codigo: '012', nome: 'BRACHIARIA HÍBRIDA BRS RB331 IPYPORÃ', especie: 'Urochloa brizantha x U. ruziziensis', cultivar: 'BRS RB331 Ipyporã', entrada: 35, saida: 20, descanso: null, verde: 48, medio: 33, seco: 12, densidade: 125 },
+  { codigo: '013', nome: 'BRACHIARIA RUZIZIENSIS BRS INTEGRA', especie: 'Urochloa ruziziensis', cultivar: 'BRS Integra', entrada: 35, saida: 25, descanso: null, verde: null, medio: null, seco: null, densidade: null },
+  { codigo: '014', nome: 'PANICUM BRS TAMANI', especie: 'Megathyrsus maximus', cultivar: 'BRS Tamani', entrada: 50, saida: 25, descanso: null, verde: 41, medio: 28, seco: 6, densidade: 80 },
+  { codigo: '015', nome: 'PANICUM BRS QUÊNIA', especie: 'Megathyrsus maximus', cultivar: 'BRS Quênia', entrada: 65, saida: 35, descanso: null, verde: 58, medio: 40, seco: 9, densidade: 55 },
+  { codigo: '016', nome: 'BRACHIARIA HUMIDICOLA BRS TUPI', especie: 'Urochloa humidicola', cultivar: 'BRS Tupi', entrada: 20, saida: 10, descanso: null, verde: 53, medio: 37, seco: 16, densidade: 150 },
+  { codigo: '017', nome: 'ESTILOSANTES CAMPO GRANDE', especie: 'Stylosanthes capitata e S. macrocephala', cultivar: 'Campo Grande', entrada: null, saida: null, descanso: null, verde: null, medio: null, seco: null, densidade: null },
 ].map((item) => Object.freeze({ ...item, tipo: 'PASTAGEM', observacoes: OBS_REFERENCIA })));
 
 /** @param {unknown} valor */
@@ -98,6 +103,13 @@ export const comoCulturaPublica = (registro) => ({
   altura_entrada_cm: decimalPublico(registro.altura_entrada_cm),
   altura_saida_cm: decimalPublico(registro.altura_saida_cm),
   dias_descanso: registro.dias_descanso ?? null,
+  // MAIKE-UA-FORRAGEM — densidade e crescimento (12 meses, janeiro primeiro); null = a sugestão pela espécie.
+  kg_ms_por_cm: decimalPublico(registro.kg_ms_por_cm),
+  crescimento_kg_ms_ha_dia: COLUNAS_CRESCIMENTO.map((c) => decimalPublico(registro[c])),
+  // MAIKE-SITUACAO-CAPIM — o crescimento com o capim verde, mais ou menos e seco; null = não preenchido.
+  crescimento_aguas: decimalPublico(registro.crescimento_aguas),
+  crescimento_transicao: decimalPublico(registro.crescimento_transicao),
+  crescimento_seca: decimalPublico(registro.crescimento_seca),
   observacoes: registro.observacoes ?? null,
   ativo: registro.ativo,
   created_date: registro.createdAt instanceof Date ? registro.createdAt.toISOString() : registro.createdAt,
@@ -163,6 +175,67 @@ export const alturaDoCorpo = (valor, campo) => {
   return (inteiro / 10).toFixed(1);
 };
 
+/**
+ * MAIKE-UA-FORRAGEM — forragem da cultura: a densidade (kg de MS por hectare por cm de altura) e o crescimento de cada
+ * mês (kg de MS por hectare por dia). Nulos = a sugestão pela espécie (a tela mostra). As faixas ficam na API (a
+ * allowlist EXPAND recusa CHECK em tabela antiga).
+ */
+export const KG_MS_POR_CM_MAXIMO = 1000;
+export const CRESCIMENTO_MAXIMO = 500;
+export const MESES_CRESCIMENTO = Object.freeze(['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']);
+/** As 12 colunas do crescimento, de janeiro a dezembro. */
+export const COLUNAS_CRESCIMENTO = Object.freeze(MESES_CRESCIMENTO.map((m) => `crescimento_${m}`));
+/**
+ * MAIKE-SITUACAO-CAPIM — as 3 colunas do crescimento por situação do capim que a fazenda marca nas Estações: verde
+ * (AGUAS), mais ou menos (TRANSICAO) e seco (SECA).
+ */
+export const COLUNAS_SITUACAO = Object.freeze(['crescimento_aguas', 'crescimento_transicao', 'crescimento_seca']);
+
+/**
+ * Número pt-BR com 1 casa ("120", "120,5", "120.5"): de `minimo` (aceito quando `zero`) a `maximo`.
+ * @param {unknown} valor @param {string} campo @param {{ maximo: number, zero: boolean, rotulo: string }} faixa
+ * @returns {string|null|undefined}
+ */
+const decimalDoCorpo = (valor, campo, { maximo, zero, rotulo }) => {
+  if (valor === undefined) return undefined;
+  if (valor === null || (typeof valor === 'string' && valor.trim() === '')) return null;
+  let numero;
+  if (typeof valor === 'number') numero = valor;
+  else if (typeof valor === 'string' && /^\s*\d+([.,]\d+)?\s*$/.test(valor)) numero = Number(valor.trim().replace(',', '.'));
+  else throw invalido(`${campo} deve ser um número (${rotulo})`, { field: campo, reason: 'numero_invalido' });
+  if (!Number.isFinite(numero) || numero < 0 || (!zero && numero === 0) || numero > maximo) {
+    throw invalido(`${campo} deve ser ${zero ? 'de 0' : 'maior que 0 e'} até ${maximo} (${rotulo})`, { field: campo, reason: 'fora_da_faixa' });
+  }
+  return (Math.round(numero * 10) / 10).toFixed(1);
+};
+
+/** @param {unknown} valor */
+export const kgMsPorCmDoCorpo = (valor) => decimalDoCorpo(valor, 'kg_ms_por_cm', { maximo: KG_MS_POR_CM_MAXIMO, zero: false, rotulo: 'kg MS/ha por cm' });
+
+/**
+ * O crescimento chega como lista de 12 (janeiro a dezembro; cada um número, texto ou null) ou null (apaga os 12).
+ * Devolve as colunas a gravar, ou undefined quando o corpo não traz o campo.
+ * @param {unknown} valor
+ * @returns {Record<string, string|null>|undefined}
+ */
+/**
+ * MAIKE-SITUACAO-CAPIM — um número da situação do capim (kg MS/ha/dia, de 0 a 500) ou null (apaga).
+ * @param {unknown} valor
+ * @param {string} campo
+ */
+export const crescimentoDaSituacaoDoCorpo = (valor, campo) => decimalDoCorpo(valor, campo, { maximo: CRESCIMENTO_MAXIMO, zero: true, rotulo: 'kg MS/ha por dia' });
+
+export const crescimentoDoCorpo = (valor) => {
+  if (valor === undefined) return undefined;
+  if (valor === null) return Object.fromEntries(COLUNAS_CRESCIMENTO.map((c) => [c, null]));
+  if (!Array.isArray(valor) || valor.length !== 12) {
+    throw invalido('crescimento_kg_ms_ha_dia deve ser uma lista de 12 meses (janeiro a dezembro)', { field: 'crescimento_kg_ms_ha_dia', reason: 'lista_invalida' });
+  }
+  return Object.fromEntries(
+    COLUNAS_CRESCIMENTO.map((c, i) => [c, decimalDoCorpo(valor[i] === undefined ? null : valor[i], `crescimento_kg_ms_ha_dia[${i}]`, { maximo: CRESCIMENTO_MAXIMO, zero: true, rotulo: 'kg MS/ha por dia' }) ?? null]),
+  );
+};
+
 /** D-PROD-223: faixa dos dias de descanso (a allowlist EXPAND recusa CHECK em tabela antiga; a API confere). */
 export const DIAS_DESCANSO_MAX = 365;
 
@@ -196,6 +269,23 @@ export const CAMPOS_PARAMETROS_PASTO = Object.freeze(['altura_entrada_cm', 'altu
 export const exigirParametrosSemCoercao = (corpo) => {
   if (!corpo || typeof corpo !== 'object') return;
   const registro = /** @type {Record<string, unknown>} */ (corpo);
+  // MAIKE-UA-FORRAGEM: a densidade e cada mês do crescimento também chegam como número, texto ou null de verdade.
+  if (Object.prototype.hasOwnProperty.call(registro, 'kg_ms_por_cm')) {
+    const v = registro.kg_ms_por_cm;
+    if (v !== null && typeof v !== 'number' && typeof v !== 'string') throw invalido('kg_ms_por_cm deve ser um número (kg MS/ha por cm)', { field: 'kg_ms_por_cm', reason: 'numero_invalido' });
+  }
+  if (Object.prototype.hasOwnProperty.call(registro, 'crescimento_kg_ms_ha_dia')) {
+    const v = registro.crescimento_kg_ms_ha_dia;
+    if (v !== null && (!Array.isArray(v) || v.some((m) => m !== null && typeof m !== 'number' && typeof m !== 'string'))) {
+      throw invalido('crescimento_kg_ms_ha_dia deve ser uma lista de 12 meses (janeiro a dezembro)', { field: 'crescimento_kg_ms_ha_dia', reason: 'lista_invalida' });
+    }
+  }
+  // MAIKE-SITUACAO-CAPIM: o crescimento de cada situação também.
+  for (const campo of COLUNAS_SITUACAO) {
+    if (!Object.prototype.hasOwnProperty.call(registro, campo)) continue;
+    const v = registro[campo];
+    if (v !== null && typeof v !== 'number' && typeof v !== 'string') throw invalido(`${campo} deve ser um número (kg MS/ha por dia)`, { field: campo, reason: 'numero_invalido' });
+  }
   for (const campo of CAMPOS_PARAMETROS_PASTO) {
     if (!Object.prototype.hasOwnProperty.call(registro, campo)) continue;
     const v = registro[campo];
@@ -230,6 +320,14 @@ const camposDe = (entrada) => {
   }
   const diasDescanso = diasDescansoDoCorpo(entrada.dias_descanso);
   if (diasDescanso !== undefined) campos.dias_descanso = diasDescanso;
+  const kgMsPorCm = kgMsPorCmDoCorpo(entrada.kg_ms_por_cm);
+  if (kgMsPorCm !== undefined) campos.kg_ms_por_cm = kgMsPorCm;
+  const crescimento = crescimentoDoCorpo(entrada.crescimento_kg_ms_ha_dia);
+  if (crescimento !== undefined) Object.assign(campos, crescimento);
+  for (const campo of COLUNAS_SITUACAO) {
+    const numero = crescimentoDaSituacaoDoCorpo(entrada[campo], campo);
+    if (numero !== undefined) campos[campo] = numero;
+  }
   const observacoes = caberNaColuna(textoDoCorpo(entrada.observacoes, 'observacoes'), 'observacoes');
   if (observacoes !== undefined) campos.observacoes = observacoes;
   if (entrada.ativo !== undefined) campos.ativo = Boolean(entrada.ativo);
@@ -448,6 +546,28 @@ export const excluir = async (contexto, id, consulta) => {
  * @param {{ empresa_id?: unknown }} entrada
  * @returns {Promise<{ criadas: number, ja_existiam: number, culturas: ReturnType<typeof comoCulturaPublica>[] }>}
  */
+/**
+ * MAIKE-SITUACAO-CAPIM — os números da referência (crescimento verde, mais ou menos e seco; densidade), em texto de 1
+ * casa como o Prisma grava; os que a referência não traz ficam de fora.
+ * @param {{ verde: number|null, medio: number|null, seco: number|null, densidade: number|null }} ref
+ * @returns {Record<string, string>}
+ */
+export const numerosDaReferencia = (ref) => {
+  /** @type {Record<string, string>} */
+  const numeros = {};
+  const pares = [['crescimento_aguas', ref.verde], ['crescimento_transicao', ref.medio], ['crescimento_seca', ref.seco], ['kg_ms_por_cm', ref.densidade]];
+  for (const [coluna, valor] of pares) if (typeof valor === 'number') numeros[coluna] = valor.toFixed(1);
+  return numeros;
+};
+
+/**
+ * MAIKE-SITUACAO-CAPIM — os números da referência que a cultura da fazenda ainda não tem (vazios); o que ela já tem fica.
+ * @param {Record<string, unknown>} atual
+ * @param {{ verde: number|null, medio: number|null, seco: number|null, densidade: number|null }} ref
+ */
+export const numerosQueFaltam = (atual, ref) =>
+  Object.fromEntries(Object.entries(numerosDaReferencia(ref)).filter(([coluna]) => atual[coluna] === null || atual[coluna] === undefined));
+
 export const incluirListaReferencia = async (contexto, entrada) => {
   const auth = exigirAuthContext(contexto?.auth);
   const prisma = getPrismaClient();
@@ -458,13 +578,27 @@ export const incluirListaReferencia = async (contexto, entrada) => {
       await travarFazenda(tx, auth.clienteId, empresaId);
 
       const existentes = await listarCulturas(auth.clienteId, empresaId, tx);
+      const porNome = new Map(existentes.map((c) => [c.nome, c]));
       const nomes = new Set(existentes.map((c) => c.nome));
       const codigos = existentes.map((c) => c.codigo);
       let criadas = 0;
       let jaExistiam = 0;
+      let completadas = 0;
       for (const ref of LISTA_REFERENCIA) {
         if (nomes.has(ref.nome)) {
           jaExistiam += 1;
+          // MAIKE-SITUACAO-CAPIM: na cultura que já existe, só os números vazios recebem os da referência.
+          const atual = porNome.get(ref.nome);
+          const faltando = atual ? numerosQueFaltam(atual, ref) : {};
+          if (atual && Object.keys(faltando).length > 0) {
+            const registro = await atualizarCulturaPorId(tx, auth.clienteId, atual.id, faltando);
+            completadas += 1;
+            await registrarEvento(
+              contexto,
+              { acao: 'update', entidade: ENTIDADE, entidadeId: atual.id, dadosAnteriores: comoCulturaPublica(atual), dadosNovos: { ...comoCulturaPublica(registro), origem: 'lista_referencia' } },
+              tx
+            );
+          }
           continue;
         }
         const codigo = codigos.includes(ref.codigo) ? proximoCodigo(codigos) : ref.codigo;
@@ -479,6 +613,7 @@ export const incluirListaReferencia = async (contexto, entrada) => {
           altura_entrada_cm: ref.entrada === null ? null : ref.entrada.toFixed(1),
           altura_saida_cm: ref.saida === null ? null : ref.saida.toFixed(1),
           dias_descanso: ref.descanso,
+          ...numerosDaReferencia(ref),
           observacoes: ref.observacoes,
           ativo: true,
         });
@@ -492,7 +627,7 @@ export const incluirListaReferencia = async (contexto, entrada) => {
         );
       }
       const culturas = (await listarCulturas(auth.clienteId, empresaId, tx)).map(comoCulturaPublica);
-      return { criadas, ja_existiam: jaExistiam, culturas };
+      return { criadas, ja_existiam: jaExistiam, completadas, culturas };
     })
   );
 };

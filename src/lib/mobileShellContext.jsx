@@ -9,27 +9,32 @@ import React from "react";
  * registro usa o rodapé para a navegação ‹ n/N ›. Quem sabe disso é o chrome;
  * quem desenha é o `Layout`.
  *
+ * D-PROD-491: a lista também publica o menu "⋯" dela; o `Layout` o põe no cabeçalho (no iPhone, o menu do sistema).
+ *
  * @typedef {{ editing: boolean, title?: string, subtitle?: string, onBack?: () => void, formId?: string, saving?: boolean, permissaoExplicita?: boolean, acoes?: MobileShellAcao[] }} MobileShellRecord
  * @typedef {{ key: string, label: string, icon?: React.ReactNode, disabled?: boolean, onSelect: () => void }} MobileShellAcao
- * @typedef {{ listChrome: boolean, record: MobileShellRecord | null }} MobileShellState
+ * @typedef {import("@/lib/nativo/topoNativoIos").ItemDeMenu} ItemDeMenu
+ * @typedef {{ itens: ItemDeMenu[], aoEscolher: (id: string) => void, iconeDe?: (id: string) => React.ReactNode }} MobileShellMenu
+ * @typedef {{ aberta: boolean, ativa: boolean, alternar: () => void }} MobileShellBusca
+ * @typedef {{ listChrome: boolean, record: MobileShellRecord | null, menu?: MobileShellMenu | null, busca?: MobileShellBusca | null }} MobileShellState
  */
 
 const noop = () => {};
 
 const MobileShellContext = React.createContext({
   /** @type {MobileShellState} */
-  state: { listChrome: false, record: null },
+  state: { listChrome: false, record: null, menu: null, busca: null },
   /** @type {(patch: Partial<MobileShellState>) => void} */
   publish: noop,
 });
 
 /** @param {{ children: React.ReactNode }} props */
 export function MobileShellProvider({ children }) {
-  const [state, setState] = React.useState(/** @type {MobileShellState} */ ({ listChrome: false, record: null }));
+  const [state, setState] = React.useState(/** @type {MobileShellState} */ ({ listChrome: false, record: null, menu: null, busca: null }));
   const publish = React.useCallback((patch) => {
     setState((prev) => {
       const next = { ...prev, ...patch };
-      if (next.listChrome === prev.listChrome && next.record === prev.record) return prev;
+      if (next.listChrome === prev.listChrome && next.record === prev.record && next.menu === prev.menu && next.busca === prev.busca) return prev;
       return next;
     });
   }, []);
@@ -91,4 +96,50 @@ export function usePublishMobileShell(record) {
         : null,
     });
   }, [publish, open, editing, title, subtitle, formId, saving, permissaoExplicita, chavesAcoes]);
+}
+
+/**
+ * D-PROD-491 — o menu "⋯" da tela aberta, para o cabeçalho do celular. `null` = a tela não tem menu agora.
+ * Publica só quando os itens mudam; a escolha e os ícones da página leem a versão atual pelo ref.
+ *
+ * @param {{ itens: ItemDeMenu[], aoEscolher: (id: string) => void, icones?: Record<string, React.ReactNode> } | null} menu
+ */
+export function usePublishMenuDaTela(menu) {
+  const { publish } = React.useContext(MobileShellContext);
+  const atual = React.useRef(menu);
+  atual.current = menu;
+  const chave = menu && menu.itens.length ? JSON.stringify(menu.itens) : "";
+
+  React.useEffect(() => {
+    if (!chave) return undefined;
+    publish({
+      menu: {
+        itens: JSON.parse(chave),
+        aoEscolher: (id) => atual.current?.aoEscolher(id),
+        iconeDe: (id) => atual.current?.icones?.[id] ?? null,
+      },
+    });
+    return () => publish({ menu: null });
+  }, [publish, chave]);
+}
+
+/**
+ * D-PROD-507 — a lupa da tela aberta, para o cabeçalho do celular (ao lado do ⚡). `null` = a tela não tem busca.
+ * `aberta`: o campo está à vista; `ativa`: há uma busca aplicada. O toque lê a versão atual pelo ref.
+ *
+ * @param {{ aberta: boolean, ativa: boolean, alternar: () => void } | null} busca
+ */
+export function usePublishBuscaDaTela(busca) {
+  const { publish } = React.useContext(MobileShellContext);
+  const atual = React.useRef(busca);
+  atual.current = busca;
+  const existe = Boolean(busca);
+  const aberta = Boolean(busca?.aberta);
+  const ativa = Boolean(busca?.ativa);
+
+  React.useEffect(() => {
+    if (!existe) return undefined;
+    publish({ busca: { aberta, ativa, alternar: () => atual.current?.alternar() } });
+    return () => publish({ busca: null });
+  }, [publish, existe, aberta, ativa]);
 }

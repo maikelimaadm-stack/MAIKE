@@ -30,6 +30,7 @@ import { useMediaQuery } from "@/components/common/MobileSheet";
  *   onAbrirCocho: null | ((ponto: any) => void),
  *   tipoLocal?: "pasto" | "area",
  *   areas?: Array<{ id?: string, nome?: string }>,
+ *   plano?: any,
  * }} DadosPasto
  */
 

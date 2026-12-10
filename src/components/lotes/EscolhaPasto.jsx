@@ -57,7 +57,7 @@ export default function EscolhaPasto({ setores, areas, setorInicial = "", value,
         <ChevronDown size={18} className="mk-mv__chev" aria-hidden />
       </button>
       {aberto ?
-      <MobileSheet open onClose={() => setAberto(false)} label={rotulo} title={rotulo} initialLarge>
+      <MobileSheet open onClose={() => setAberto(false)} label={rotulo} title={rotulo}>
           <div className="mk-mv__filtros">
           <div className="mk-mv__busca">
             <Search size={20} aria-hidden />

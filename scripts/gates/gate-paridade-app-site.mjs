@@ -31,6 +31,9 @@ export const PERGUNTAS_DE_PLATAFORMA = [
   /\behMapaGoogleNativo\s*\(/,
   /\bcamadaNativaDisponivel\s*\(/,
   /\bisPluginAvailable\s*\(/,
+  // D-PROD-461: os atalhos dos controles do sistema no iPhone também são pergunta pela plataforma.
+  /\behIos\s*\(/,
+  /\behAppNativo\s*\(/,
 ];
 
 /** @param {string} texto */

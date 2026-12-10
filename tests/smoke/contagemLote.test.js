@@ -39,7 +39,7 @@ describe('CNT — quantidade de cabeças no marcador', () => {
   });
 
   it('CNT-04 rótulo de área (nome e hectares) sem sombra no texto', () => {
-    for (const arq of ['src/components/mapa/useMapRenderer.jsx', 'src/components/mapa/MapaDesenho.jsx', 'src/components/mapa/SelecaoAreasMapa.jsx']) {
+    for (const arq of ['src/components/mapa/useMapRenderer.jsx', 'src/components/mapa/SelecaoAreasMapa.jsx']) {
       const fonte = readFileSync(arq, 'utf8');
       expect(fonte).not.toMatch(/el\.style\.textShadow/);
       expect(fonte).not.toMatch(/mg-area-label[\s\S]{0,200}text-shadow/);

@@ -188,6 +188,50 @@ export const COLUNAS_EXIGIDAS = Object.freeze([
   // TipoAtividade não entra aqui: a B12b recusa exigir o nome que a D-PROD-383 apagou, e a coluna do TipoTarefa já
   // prova esta migration.)
   ['TipoTarefa', 'tipo_atividade_id'],
+  // MAIKE-UA-FORRAGEM: toda leitura da empresa, da categoria de manejo e da cultura pelo Prisma traz as colunas novas, e a
+  // ocupação das áreas lê a UA da categoria e da fazenda; sem a migration `20261210100000_ua_forragem`, o seletor de
+  // fazenda, o mapa, as categorias e as culturas respondem 500.
+  ['Empresa', 'ua_modelo'],
+  ['Empresa', 'ua_percentual_pv'],
+  ['CADCATEGORIA', 'ua_cabeca'],
+  ['CADCULTURAS', 'kg_ms_por_cm'],
+  ['CADCULTURAS', 'crescimento_jan'],
+  ['CADCULTURAS', 'crescimento_fev'],
+  ['CADCULTURAS', 'crescimento_mar'],
+  ['CADCULTURAS', 'crescimento_abr'],
+  ['CADCULTURAS', 'crescimento_mai'],
+  ['CADCULTURAS', 'crescimento_jun'],
+  ['CADCULTURAS', 'crescimento_jul'],
+  ['CADCULTURAS', 'crescimento_ago'],
+  ['CADCULTURAS', 'crescimento_set'],
+  ['CADCULTURAS', 'crescimento_out'],
+  ['CADCULTURAS', 'crescimento_nov'],
+  ['CADCULTURAS', 'crescimento_dez'],
+  // MAIKE-SITUACAO-CAPIM: toda leitura da cultura pelo Prisma (cadastro, áreas do mapa) traz o crescimento de cada
+  // situação do capim; sem a migration `20261216100000_cultura_situacao`, as culturas e o mapa respondem 500.
+  ['CADCULTURAS', 'crescimento_aguas'],
+  ['CADCULTURAS', 'crescimento_transicao'],
+  ['CADCULTURAS', 'crescimento_seca'],
+  // ATIVIDADES-B (Modelo de processo): a exclusão do tipo de atividade conta as etapas; sem a migration
+  // `20261211100000_modelo_processo_cadastro`, excluir tipo de atividade e `/modelos-processo` respondem 500.
+  ['ModeloProcessoEtapa', 'tipo_atividade_id'],
+  // ATIVIDADES-C (Processo na área): a exclusão da área e a do modelo de processo contam os processos; sem a migration
+  // `20261212100000_processo_area`, excluir área ou modelo de processo e `/processos-area` respondem 500.
+  ['ProcessoArea', 'modelo_processo_id'],
+  ['ProcessoAreaEtapa', 'tipo_atividade_id'],
+  // ATIVIDADES-D (Lançar a etapa): a lista de processos lê a situação de cada etapa e a exclusão do processo conta os
+  // apontamentos; sem a migration `20261213100000_apontamento_atividade`, `/processos-area` responde 500.
+  ['ProcessoAreaEtapa', 'situacao'],
+  ['ApontamentoAtividade', 'processo_area_etapa_id'],
+  // ATIVIDADES-E1 (Produtos na atividade): a lista de processos lê os produtos previstos e gastos e só os apontamentos
+  // não excluídos; sem a migration `20261214100000_atividades_produtos`, `/processos-area` responde 500.
+  ['ApontamentoAtividade', 'excluido_em'],
+  ['ProcessoAreaEtapaProduto', 'produto_id'],
+  ['ApontamentoAtividadeProduto', 'movimentacao_estoque_id'],
+  // ATIVIDADES-E2 (Máquina e mão de obra no lançamento): a lista de processos lê as máquinas e a mão de obra de cada
+  // apontamento; sem a migration `20261215100000_atividades_maquina_mao_de_obra`, `/processos-area` responde 500.
+  ['ApontamentoAtividadeMaquina', 'leitura_final'],
+  ['ApontamentoAtividadeMaoObra', 'parceiro_id'],
 ]);
 
 /**

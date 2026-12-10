@@ -12,6 +12,8 @@ import {
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import FolhaDeMenu from "@/components/common/FolhaDeMenu";
+import { useCelular } from "@/components/common/MobileSheet";
 
 const iconButtonClass =
   "h-8 w-9 rounded-none border-y-0 border-l-0 border-r border-slate-200 bg-white hover:bg-[#FAFCFE] text-slate-500 hover:text-slate-800 shadow-none transition-colors";
@@ -60,6 +62,13 @@ export default function LegacyRecordToolbar({
   onClearFilter
 }) {
   const canNavigate = total > 0;
+  const [menuAberto, setMenuAberto] = React.useState(false);
+  const celular = useCelular();
+  /** As ações do menu "…" que este registro tem (o menu da página e a folha do celular usam esta lista). */
+  const acoesDoMenu = [
+    { id: "layout", rotulo: "Layout do formulário", acao: onLayoutConfigClick },
+    { id: "campos", rotulo: "Campos personalizados", acao: onSettingsClick },
+  ];
   const isFirst = currentIndex <= 0;
   const isLast = currentIndex >= total - 1;
 
@@ -91,7 +100,7 @@ export default function LegacyRecordToolbar({
             variant="ghost"
             size="icon"
             onClick={onNew}
-            className="h-8 w-9 rounded-none border-y-0 border-l-0 border-r border-emerald-200 bg-emerald-500 hover:bg-emerald-600 text-white shadow-none transition-colors"
+            className="ds-botao--principal h-8 w-9 rounded-none border-y-0 border-l-0 border-r border-emerald-200 bg-emerald-500 hover:bg-emerald-600 text-white shadow-none transition-colors"
           >
             <Plus className="w-4 h-4" />
           </Button>
@@ -105,6 +114,7 @@ export default function LegacyRecordToolbar({
               variant="ghost"
               size="icon"
               onClick={onToggleFilter}
+              aria-pressed={Boolean(filterOpen || filterActive)}
               className={
                 filterOpen || filterActive
                   ? "relative h-8 w-9 rounded-none border-y-0 border-l-0 border-r border-red-300 bg-red-500 hover:bg-red-600 text-white shadow-none transition-colors"
@@ -200,7 +210,8 @@ export default function LegacyRecordToolbar({
           )}
 
           {showUtilityActions && (
-            <DropdownMenu>
+            // D-PROD-495: no celular o "…" abre a folha de menu (igual no app e no site), só com as ações que o registro tem.
+            <DropdownMenu open={menuAberto && !celular} onOpenChange={setMenuAberto}>
               <DropdownMenuTrigger asChild>
                 <Button type="button" variant="ghost" size="icon" className={iconButtonClass}>
                   <MoreHorizontal className="w-4 h-4" />
@@ -218,6 +229,16 @@ export default function LegacyRecordToolbar({
               </DropdownMenuContent>
             </DropdownMenu>
           )}
+          {showUtilityActions ? (
+            <FolhaDeMenu
+              aberta={celular && menuAberto}
+              aoFechar={() => setMenuAberto(false)}
+              titulo="Mais opções"
+              itens={acoesDoMenu.filter((a) => a.acao).map((a) => ({ id: a.id, titulo: a.rotulo, simbolo: "gearshape" }))}
+              aoEscolher={(id) => acoesDoMenu.find((a) => a.id === id)?.acao?.()}
+              testId="menu-do-registro"
+            />
+          ) : null}
 
           {/* Counter */}
           <div className="h-full px-3 border-r border-slate-200 bg-[#FAFCFE] flex items-center justify-center min-w-[3rem]">

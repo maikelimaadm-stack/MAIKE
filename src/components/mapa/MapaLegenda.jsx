@@ -11,7 +11,11 @@ import {
 } from "./MapaFiltrosAvancados";
 import { LEGENDA_FORRAGEM, MARCA_OLHO } from "@/domain/pastagem/farolForragem";
 
-export default function MapaLegenda({ modoColoracao, categoriasGadoCores, tiposPastagemCores }) {
+/**
+ * Legenda das cores do mapa. D-PROD-490: `extra` aparece embaixo, mesmo com a legenda fechada (o botão da situação do
+ * capim nas cores de Ocupação e Forragem).
+ */
+export default function MapaLegenda({ modoColoracao, categoriasGadoCores, tiposPastagemCores, extra = null }) {
   const [collapsed, setCollapsed] = useState(false);
 
   if (modoColoracao === 'padrao') return null;
@@ -40,7 +44,7 @@ export default function MapaLegenda({ modoColoracao, categoriasGadoCores, tiposP
   if (items.length === 0) return null;
 
   return (
-    <div data-testid="mapa-legenda" className="mk-map-legend absolute bottom-20 md:bottom-16 left-3 z-10 bg-white/95 backdrop-blur-sm rounded-lg shadow-lg max-w-[200px]">
+    <div data-testid="mapa-legenda" className="mk-map-legend absolute bottom-20 md:bottom-16 left-3 z-10 bg-white/95 backdrop-blur-sm ds-cor-cheia max-md:bg-[var(--ds-superficie)] max-md:backdrop-blur-none rounded-lg shadow-lg max-w-[200px]">
       <button
         onClick={() => setCollapsed(c => !c)}
         className="w-full flex items-center justify-between px-3 py-1.5 text-[10px] font-bold text-slate-700 uppercase"
@@ -64,6 +68,7 @@ export default function MapaLegenda({ modoColoracao, categoriasGadoCores, tiposP
           ) : null}
         </div>
       )}
+      {extra}
     </div>
   );
 }

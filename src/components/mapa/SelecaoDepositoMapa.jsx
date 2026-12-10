@@ -429,14 +429,14 @@ export default function SelecaoDepositoMapa({ cochoCoords, depositoSelecionadoId
           variant="secondary"
           size="icon"
           aria-label="Fechar seleção de depósito"
-          className="absolute left-4 z-20 h-12 w-12 rounded-full bg-white/90 shadow-lg backdrop-blur-sm hover:bg-white"
+          className="ds-botao--mapa absolute left-4 z-20 h-12 w-12 rounded-full bg-white/90 shadow-lg backdrop-blur-sm hover:bg-white ds-cor-cheia max-md:bg-[var(--ds-superficie)] max-md:backdrop-blur-none"
           style={{ top: "max(1rem, env(safe-area-inset-top))" }}
         >
           <X className="h-6 w-6 text-slate-700" />
         </Button>
 
         <div
-          className="absolute right-4 z-20 w-[min(280px,calc(100vw-6rem))] max-h-[50vh] space-y-2 overflow-y-auto rounded-xl border bg-white/95 p-3 shadow-xl backdrop-blur-sm"
+          className="absolute right-4 z-20 w-[min(280px,calc(100vw-6rem))] max-h-[50vh] space-y-2 overflow-y-auto rounded-xl border bg-white/95 p-3 shadow-xl backdrop-blur-sm ds-cor-cheia max-md:bg-[var(--ds-superficie)] max-md:backdrop-blur-none"
           style={{ top: "max(1rem, env(safe-area-inset-top))" }}
         >
           <div>
@@ -488,7 +488,7 @@ export default function SelecaoDepositoMapa({ cochoCoords, depositoSelecionadoId
         </div>
 
         <div
-          className="absolute left-1/2 z-20 -translate-x-1/2 rounded-full border bg-white/95 px-3 py-2 shadow-xl backdrop-blur-sm"
+          className="absolute left-1/2 z-20 -translate-x-1/2 rounded-full border bg-white/95 px-3 py-2 shadow-xl backdrop-blur-sm ds-cor-cheia max-md:bg-[var(--ds-superficie)] max-md:backdrop-blur-none"
           style={{ bottom: "max(1.5rem, env(safe-area-inset-bottom))" }}
         >
           <div className="flex items-center gap-2">

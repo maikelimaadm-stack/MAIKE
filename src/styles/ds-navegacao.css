@@ -1,0 +1,561 @@
+/* Design System G3 (D-PROD-462), fase 4 — menus, popovers, folhas, navegação e cabeçalhos.
+ *
+ * Folha do Design System, seções 5, 10 e 12:
+ *   - menu suspenso / popover / submenu do topo / calendário: um cartão só — superfície sólida (sem vidro),
+ *     borda 1px --ds-borda, raio --ds-r-menu, sombra --ds-s2; item com raio 10, realce --ds-superficie-2,
+ *     escolhido --ds-superficie-3 em 650, destrutivo --ds-erro, ícone --ds-texto-2;
+ *   - folha de baixo (.mk-sheet): superfície sólida, borda --ds-borda, raio 20 em cima, alça --ds-trilho;
+ *   - menu superior: texto 13/500; ativo = texto 600 + sublinhado verde de 2px (12px das bordas, 3px do pé);
+ *   - abas do formulário (Base1PanelTabs): cápsula; ativa = --ds-superficie-3, texto 650;
+ *   - barra de baixo do celular: ativo = texto 700 + traço verde de 3px em cima;
+ *   - cabeçalhos (janela de lançamento, cabeçalho do celular, folha): título 700 em --ds-texto, linha --ds-linha.
+ * O vidro das barras flutuantes é a fase 5; os painéis do Mapa Geral, a fase 6.
+ *
+ * Tamanhos e posições não mudam. Mesma técnica das fases 1-3: cinco ids num :not() vencem as regras antigas.
+ * Exceção de peso baixo (sem ids): .ds-menu e .ds-janela, a caixa padrão de <PopoverContent> e
+ * <DialogContent> — as classes que cada tela passa continuam vencendo (como o .ds-campo da fase 2).
+ * Sem cor literal: só var(--ds-*).
+ */
+
+/* ── 0. Caixa padrão dos componentes de UI (peso baixo) ───────────────────────────────────── */
+.ds-menu {
+  box-shadow: var(--ds-s2);
+}
+.ds-janela {
+  border-color: var(--ds-borda);
+  box-shadow: var(--ds-s3);
+}
+@media (min-width: 640px) {
+  .ds-janela {
+    border-radius: var(--ds-r-painel);
+  }
+}
+
+/* ── 1. Cartão de menu: menu suspenso, popovers Base1, seletor, filtro, submenu do topo ──── */
+:where(
+  .mk-menu,
+  .mk-topnav-sub,
+  .mg-b1-glass-pop:not(.mg-pill-select-panel),
+  .cmd-panel:not(.mg-pill-select-panel),
+  .b1ref .fpop:not(.fpop--sheet),
+  .fpc--pop,
+  .mk-map-multi-popup,
+  .cadastro-b1.b1-calendario
+):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background: var(--ds-superficie) !important;
+  background-color: var(--ds-superficie) !important;
+  background-image: none !important;
+  border: 1px solid var(--ds-borda) !important;
+  border-radius: var(--ds-r-menu) !important;
+  box-shadow: var(--ds-s2) !important;
+  color: var(--ds-texto) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+:where(.mk-menu, .mk-topnav-sub):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  padding: 6px !important;
+}
+
+/* itens */
+:where(
+  .mk-menu :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]),
+  .mg-b1-menuitem,
+  .mk-topnav-sub__item
+):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  border-radius: 10px !important;
+  color: var(--ds-texto) !important;
+  background: transparent;
+}
+:where(
+  .mk-menu :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]),
+  .mg-b1-menuitem
+) svg:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  color: var(--ds-texto-2) !important;
+}
+:where(
+  .mk-menu :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"])[data-highlighted],
+  .mk-menu [role="menuitem"][data-state="open"],
+  .mg-b1-menuitem:focus-visible,
+  .mk-topnav-sub__item:focus-visible
+):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background: var(--ds-superficie-2) !important;
+  background-color: var(--ds-superficie-2) !important;
+  outline: none !important;
+}
+@media (hover: hover) and (pointer: fine) {
+  :where(.mg-b1-menuitem, .mk-topnav-sub__item):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):hover:not(:disabled) {
+    background: var(--ds-superficie-2) !important;
+    background-color: var(--ds-superficie-2) !important;
+  }
+}
+/* escolhido (tema, tela atual no submenu): neutro em 650 — nunca verde */
+:where(
+  .mk-menu :is([role="menuitemcheckbox"], [role="menuitemradio"])[data-state="checked"],
+  .mk-topnav-sub__item.is-on
+):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background: var(--ds-superficie-3) !important;
+  background-color: var(--ds-superficie-3) !important;
+  font-weight: 650 !important;
+}
+:where(.mk-menu :is([role="menuitemcheckbox"], [role="menuitemradio"])[data-state="checked"]) svg:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  color: var(--ds-acento-texto) !important;
+}
+/* destrutivo (Sair, Excluir) */
+:where(
+  .mk-menu [role="menuitem"]:is([class*="text-red"], [class*="text-destructive"]),
+  .mg-b1-menuitem.is-danger
+):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3),
+:where(
+  .mk-menu [role="menuitem"]:is([class*="text-red"], [class*="text-destructive"]),
+  .mg-b1-menuitem.is-danger
+) svg:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  color: var(--ds-erro) !important;
+}
+:where(.mk-menu [role="menuitem"][data-disabled], .mg-b1-menuitem:disabled):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  color: var(--ds-texto-3) !important;
+}
+/* rótulo de grupo e separador */
+:where(.mk-menu [role="separator"]):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background: var(--ds-linha) !important;
+}
+
+/* submenu do menu superior: itens no tamanho da folha (36px, 14/500) */
+:where(.mk-topnav-sub > div):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  padding: 0 !important;
+}
+:where(.mk-topnav-sub__item):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  display: flex !important;
+  align-items: center !important;
+  min-height: 36px;
+  padding: 0 12px !important;
+  font-size: var(--ds-t-corpo) !important;
+  font-weight: 500;
+}
+
+/* ── 2. Calendário (MgDatePicker e o calendário do sistema) ──────────────────────────────── */
+:where(.mg-dp-day, .cadastro-b1.b1-calendario .b1-cal-dia, .cadastro-b1.b1-calendario .b1-cal-seta):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  color: var(--ds-texto);
+}
+@media (hover: hover) and (pointer: fine) {
+  :where(.mg-dp-day, .mg-dp-nav, .cadastro-b1.b1-calendario :is(.b1-cal-dia, .b1-cal-seta)):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):hover:not(:disabled):not(.selected):not([aria-pressed="true"]) {
+    background: var(--ds-superficie-2) !important;
+  }
+}
+:where(
+  .mg-dp-day.today:not(.selected),
+  .cadastro-b1.b1-calendario :is(.b1-cal-dia, .b1-cal-celula)[data-hoje]:not([aria-pressed="true"])
+):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  border-color: var(--ds-acento) !important;
+  color: var(--ds-acento-texto) !important;
+}
+:where(
+  .mg-dp-day.selected,
+  .cadastro-b1.b1-calendario :is(.b1-cal-dia, .b1-cal-celula)[aria-pressed="true"]
+):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background: var(--ds-acento) !important;
+  border-color: var(--ds-acento) !important;
+  color: var(--ds-acento-sobre) !important;
+  font-weight: 700 !important;
+}
+:where(.mg-dp-day.other, .mg-dp-wd, .cadastro-b1.b1-calendario .b1-cal-semana):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  color: var(--ds-texto-3) !important;
+}
+:where(.cadastro-b1.b1-calendario .b1-cal-rodape):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  border-top-color: var(--ds-linha) !important;
+}
+:where(.cadastro-b1.b1-calendario .b1-cal-link):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  color: var(--ds-acento-texto) !important;
+}
+
+/* ── 3. Folha de baixo (.mk-sheet) ────────────────────────────────────────────────────────── */
+:where(.mk-sheet):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background: var(--ds-superficie) !important;
+  background-color: var(--ds-superficie) !important;
+  background-image: none !important;
+  border: 1px solid var(--ds-borda) !important;
+  border-bottom: 0 !important;
+  border-radius: var(--ds-r-painel) var(--ds-r-painel) 0 0 !important;
+  box-shadow: var(--ds-s-folha) !important;
+  color: var(--ds-texto) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+@media (min-width: 640px) {
+  /* fora do celular a folha é janela no centro */
+  :where(.mk-sheet):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    border-bottom: 1px solid var(--ds-borda) !important;
+    border-radius: var(--ds-r-painel) !important;
+    box-shadow: var(--ds-s3) !important;
+  }
+}
+:where(.mk-sheet__handle > span):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background: var(--ds-trilho) !important;
+}
+:where(.mk-sheet__title):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  color: var(--ds-texto) !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.02em;
+}
+:where(.mk-sheet__aside):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  color: var(--ds-texto-2) !important;
+}
+
+/* ── 4. Menu superior (desktop) ───────────────────────────────────────────────────────────── */
+:where(header.mk-topnav-header, nav.mk-topnav):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background-color: var(--ds-superficie);
+  border-color: var(--ds-linha) !important;
+}
+:where(.mk-topnav .mk-topnav-item):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--ds-texto-botao) !important;
+  font-size: var(--ds-t-botao) !important;
+  font-weight: 500 !important;
+}
+:where(.mk-topnav .mk-topnav-item) svg:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  color: var(--ds-texto-3);
+  opacity: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  :where(.mk-topnav .mk-topnav-item):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):hover {
+    color: var(--ds-texto) !important;
+  }
+}
+:where(.mk-topnav .mk-topnav-item[data-active="true"]):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  color: var(--ds-texto) !important;
+  font-weight: 600 !important;
+}
+:where(.mk-topnav .mk-topnav-item[data-active="true"]):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)::after {
+  content: "" !important;
+  position: absolute !important;
+  left: 12px !important;
+  right: 12px !important;
+  bottom: 3px !important;
+  height: 2px !important;
+  border-radius: 2px !important;
+  background: var(--ds-acento) !important;
+}
+:where(.mk-topnav .mk-topnav-item):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):focus-visible {
+  outline: 2px solid var(--ds-acento) !important;
+  outline-offset: -3px !important;
+  border-radius: var(--ds-r-pill) !important;
+}
+
+/* ── 5. Abas do formulário (Base1PanelTabs): cápsula, ativa neutra ────────────────────────── */
+:where(.b1-panel-tab, .b1-panel-list__tab):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  border-color: transparent !important;
+  border-radius: var(--ds-r-pill) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--ds-texto-2) !important;
+  font-weight: 500 !important;
+}
+@media (hover: hover) and (pointer: fine) {
+  :where(.b1-panel-tab, .b1-panel-list__tab):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):hover:not(.is-active):not(:disabled) {
+    background: var(--ds-superficie-2) !important;
+    color: var(--ds-texto) !important;
+  }
+}
+:where(.b1-panel-tab.is-active, .b1-panel-list__tab.is-active):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background: var(--ds-superficie-3) !important;
+  color: var(--ds-texto) !important;
+  font-weight: 650 !important;
+}
+:where(.b1-panel-tab.is-active):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)::after {
+  content: none !important;
+}
+:where(.b1-panel-tab, .b1-panel-list__tab):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):focus-visible {
+  outline: none !important;
+  box-shadow: 0 0 0 3px var(--ds-acento-anel) !important;
+}
+:where(.b1-panel-tab, .b1-panel-list__tab):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):disabled {
+  color: var(--ds-texto-3) !important;
+}
+
+/* ── 6. Barra de baixo do celular e barra lateral do tablet ───────────────────────────────── */
+:where(.mk-tabbar__item, .mk-rail__item):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  position: relative;
+  color: var(--ds-texto-2) !important;
+}
+:where(.mk-tabbar__item > span):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  font-weight: 550 !important;
+}
+:where(.mk-tabbar__item.is-active, .mk-rail__item.is-active):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  color: var(--ds-texto) !important;
+}
+:where(.mk-tabbar__item.is-active > span):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  font-weight: 700 !important;
+}
+:where(.mk-tabbar__item.is-active):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 50%;
+  width: 22px;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--ds-acento);
+  transform: translateX(-50%);
+}
+:where(.mk-rail__item.is-active .mk-rail__ind):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background: var(--ds-acento) !important;
+}
+:where(.mk-tabbar__item.is-locked, .mk-rail__item.is-locked):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  color: var(--ds-texto-3) !important;
+}
+
+/* ── 7. Cabeçalhos: janela de lançamento, cabeçalho do celular ────────────────────────────── */
+/* (os Detalhes do lote/pasto têm cabeçalho próprio e ficam de fora) */
+:where(.mk-ll-dlg:not(:has(> .mk-ll > :is(.mk-dl, .mk-dl8, .mk-dp))) .mk-ll-dlg__titulo):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  color: var(--ds-texto) !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.02em;
+}
+:where(.mk-ll-dlg:not(:has(> .mk-ll > :is(.mk-dl, .mk-dl8, .mk-dp))) .mk-ll-dlg__lotes):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  color: var(--ds-texto-2) !important;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+}
+:where(.mk-ll-dlg.is-desktop:not(:has(> .mk-ll > :is(.mk-dl, .mk-dl8, .mk-dp))) > .mk-ll-dlg__head):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  border-bottom: 1px solid var(--ds-linha) !important;
+}
+:where(.mk-mhdr__title):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  color: var(--ds-texto) !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.02em;
+}
+:where(.mk-mhdr__sub):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  color: var(--ds-texto-2) !important;
+}
+
+/* ── 8. Folha de menu do celular (D-PROD-495) ──────────────────────────────────────────────
+ * O que abre ao tocar no usuário, no "⋯" da tela e nas ações é uma folha só (`FolhaDeMenu`): cor cheia (sem vidro),
+ * o fundo da cor do app (`--ds-bg`) e as linhas em grupos (cartões `--ds-superficie`), com o ícone à esquerda e o ✓,
+ * o valor ou a setinha à direita. O escolhido é o texto em 650 com o ✓ em `--ds-acento-texto`; o destrutivo, em
+ * `--ds-erro`. Igual no claro e no escuro, no app e no site. */
+.mk-sheet.mk-fm-folha:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background: var(--ds-bg) !important;
+  background-color: var(--ds-bg) !important;
+}
+.mk-fm:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  /* os lados já têm a margem da folha (18px): o cartão fica na mesma linha dos outros grupos do app */
+  padding: 4px 0 20px;
+  color: var(--ds-texto);
+}
+.mk-fm__secao:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mk-fm__titulo:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  padding: 0 16px;
+  color: var(--ds-texto-2);
+  font-size: var(--ds-t-rotulo);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.mk-fm__grupo:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  overflow: hidden;
+  border: 1px solid var(--ds-borda-cartao);
+  border-radius: var(--ds-r-card);
+  background: var(--ds-superficie);
+}
+.mk-fm__linha:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ds-texto);
+  font: inherit;
+  font-size: var(--ds-t-campo-mobile);
+  font-weight: 400;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+/* a linha entre os itens começa no texto, como nas listas do aparelho */
+.mk-fm__linha + .mk-fm__linha:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 16px;
+  height: 1px;
+  background: var(--ds-linha);
+  content: "";
+}
+.mk-fm__linha:has(> .mk-fm__icone) + .mk-fm__linha:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)::before {
+  left: 58px;
+}
+.mk-fm__linha:active:not(:disabled):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3),
+.mk-fm__linha:focus-visible:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background: var(--ds-superficie-2);
+  outline: none;
+}
+.mk-fm__linha:disabled:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  color: var(--ds-texto-3);
+  cursor: default;
+}
+.mk-fm__linha.is-marcado .mk-fm__nome:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  font-weight: 650;
+}
+.mk-fm__linha.is-destrutivo:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3),
+.mk-fm__linha.is-destrutivo .mk-fm__icone:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  color: var(--ds-erro);
+}
+.mk-fm__icone:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  display: flex;
+  flex: 0 0 30px;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--ds-superficie-2);
+  color: var(--ds-texto);
+}
+.mk-fm__linha.is-destrutivo .mk-fm__icone:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background: var(--ds-erro-fundo);
+}
+.mk-fm__icone svg:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  width: 18px;
+  height: 18px;
+}
+.mk-fm__textos:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+.mk-fm__nome:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mk-fm__sub:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  color: var(--ds-texto-2);
+  font-size: 13px;
+  line-height: 1.3;
+}
+.mk-fm__valor:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  flex: 0 1 auto;
+  overflow: hidden;
+  max-width: 50%;
+  color: var(--ds-texto-2);
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mk-fm__marca:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  color: var(--ds-acento-texto);
+  stroke-width: 2.6;
+}
+.mk-fm__seta:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  color: var(--ds-texto-3);
+}
+/* quem está na conta: a letra, o nome e a linha de apoio */
+.mk-fm__quem:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 4px 2px;
+}
+.mk-fm__avatar:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  display: flex;
+  flex: 0 0 52px;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 999px;
+  background: var(--ds-superficie-3);
+  color: var(--ds-texto);
+  font-size: 20px;
+  font-weight: 700;
+}
+.mk-fm__quem-nome:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  overflow: hidden;
+  color: var(--ds-texto);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mk-fm__nota:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  color: var(--ds-texto-3);
+  font-size: var(--ds-t-rotulo);
+  text-align: center;
+}
+
+/* As ações de uma linha (⚡) abrem na mesma folha: cada grupo do menu é um cartão e cada ação, uma linha. */
+.mk-fm-folha .b1-acoes-linha:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  gap: 18px;
+  padding: 4px 0 20px;
+}
+.mk-fm-folha .b1-acoes-linha__grupo:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--ds-borda-cartao);
+  border-radius: var(--ds-r-card);
+  background: var(--ds-superficie);
+}
+.mk-fm-folha .b1-acoes-linha .mg-b1-menuitem:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  position: relative;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 16px;
+  border: 0 !important;
+  border-radius: 0 !important;
+  font-size: var(--ds-t-campo-mobile) !important;
+  font-weight: 400;
+  line-height: 1.25;
+  text-align: left;
+}
+.mk-fm-folha .b1-acoes-linha .mg-b1-menuitem + .mg-b1-menuitem:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 58px;
+  height: 1px;
+  background: var(--ds-linha);
+  content: "";
+}
+.mk-fm-folha .b1-acoes-linha .mg-b1-menuitem:active:not(:disabled):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background: var(--ds-superficie-2) !important;
+}
+.mk-fm-folha .b1-acoes-linha__icone:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  flex: 0 0 30px;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--ds-superficie-2);
+  color: var(--ds-texto);
+}
+.mk-fm-folha .mg-b1-menuitem.is-danger .b1-acoes-linha__icone:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background: var(--ds-erro-fundo);
+  color: var(--ds-erro);
+}
+.mk-fm-folha .b1-acoes-linha__icone svg:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  width: 18px;
+  height: 18px;
+}

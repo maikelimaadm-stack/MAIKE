@@ -157,7 +157,7 @@ export default function SeletorPaiNatureza({ empresaId, tipo, excluirId = null, 
                 type="button"
                 onClick={() => (temPaginas ? consulta.fetchNextPage() : consulta.refetch())}
                 disabled={consulta.isFetching}
-                className="mt-1 h-9 w-full rounded border border-red-300 font-medium"
+                className="ds-botao ds-botao--secundario mt-1 h-9 w-full rounded border border-red-300 font-medium"
               >
                 {consulta.isFetching ? "Carregando…" : "Tentar novamente"}
               </button>

@@ -45,6 +45,77 @@ O APK sai em `android/app/build/outputs/apk/release/app-release.apk` e instala p
 
 `npm run app:build` atualiza `ios/`. O build do iOS (IPA) só roda num Mac com Xcode: abrir `ios/App/App.xcworkspace`, escolher a equipe de assinatura e rodar no aparelho ou exportar.
 
+Sem Mac: o workflow `ios-testflight` de `codemagic.yaml` compila num Mac na nuvem (Codemagic) e envia ao TestFlight; só roda quando alguém o inicia à mão. Usa `ios/App/App.xcodeproj` (os plugins entram por SPM, em `ios/App/CapApp-SPM`; não há `.xcworkspace` nem Pods). Variáveis nos grupos `app_store_credentials` (chave da App Store Connect e chave privada do certificado) e `mak_build_env` (`VITE_GOOGLE_MAPS_API_KEY`, opcionais `VITE_MAPTILER_KEY` e `VITE_GOOGLE_MAPS_IOS_KEY`). O número do build segue `versionCode` de `app-version.json` e a versão da loja é `MARKETING_VERSION` no projeto Xcode. O assistente de IA fica desligado no iOS (`assistenteLigado.js`).
+
+### Barra de baixo do sistema no iPhone (D-PROD-480)
+
+- No iPhone, a barra de baixo é desenhada pelo sistema: `ios/App/App/NavegacaoNativa.swift` (a janela do app e o plugin
+  `NavegacaoNativa`). A página manda as abas, a ativa, o tema e quando aparecer (`src/lib/nativo/abasNativasIos.js`).
+- A lista de abas é a de `FIXED_MOBILE_NAV_ITEMS` (`src/Layout.jsx`). Aba nova precisa de um símbolo do sistema em
+  `SIMBOLO_DA_ABA`; um teste cobra.
+- Site, Android, iPad, iPhone com build antigo e qualquer falha continuam com a barra da página.
+- Mudança em `ios/**` só chega ao aparelho com build novo (`codemagic.yaml`, iniciado à mão). A atualização
+  automática leva só a página.
+- O workflow `app-ios-compila` compila o app sem assinar numa PR que mexe em `ios/**`: é a conferência do código
+  nativo antes do build de verdade.
+
+### Topo do sistema no iPhone (D-PROD-482)
+
+- No iPhone, a barra de cima também é desenhada pelo sistema: `ios/App/App/TopoNativo.swift`, no mesmo plugin
+  `NavegacaoNativa` (`definirTopo`, `mostrarTopo`).
+- A página lê o cabeçalho dela (`.mk-mhdr` do `Layout`) e o descreve: `src/lib/nativo/topoNativoIos.js`. O toque volta
+  para o botão correspondente da página.
+- Ícone novo no cabeçalho precisa de um símbolo do sistema em `SIMBOLO_DO_ICONE`; um teste cobra.
+- Menu novo no cabeçalho: o botão da página leva `data-topo-menu="nome"` e a tela registra os itens com
+  `useMenuDoTopo("nome", …)`. Sem isso, o toque abre o menu da página.
+- Site, Android, iPad, iPhone com build sem o topo e qualquer falha continuam com o cabeçalho da página.
+- Cabeçalho novo de celular (D-PROD-484): use as classes `.mk-mhdr` de sempre e espalhe `useCabecalhoDoSistema()` no
+  elemento (`<div className="mk-mhdr …" {...cab}>`). Um controle único entrega a barra do sistema ao cabeçalho que está
+  por cima e parado; o de baixo volta a ser o da página. Não precisa de código nativo nem de build novo.
+
+### Lista de opções do sistema no iPhone (D-PROD-485)
+
+- No iPhone, a lista de opções do celular abre numa folha do sistema: `ios/App/App/ListaNativa.swift`, no mesmo plugin
+  `NavegacaoNativa` (`recursos`, `abrirLista`, `atualizarLista`, `fecharLista`).
+- Seletor novo de celular: chame `useListaDoSistema({ aberta, titulo, opcoes, marcados, …, aoEscolher, aoFechar })`
+  (`src/lib/nativo/listaDoSistema.js`) e desenhe a folha da página só quando ele devolver `false`.
+- Marcar vários: `multipla` e `aoMarcar`. Lista do servidor: `remota`, `carregando`, `temMais`, `aoPesquisar` e
+  `aoPedirMais`. Botão extra (ex.: "Novo"): `acao` e `aoAcao`.
+- O app instalado pode ser de antes da lista: a página pergunta uma vez (`recursos`) e, sem resposta, usa a folha da
+  página. Código nativo novo só chega com build novo.
+- Menu de ações curto (até 12 itens): `abrirEscolhaNativaIos` no `onOpenChange` do menu da página.
+
+### Chave liga/desliga do sistema no iPhone (D-PROD-486)
+
+- No app do iPhone, `B1Switch` e `ToggleSwitch` desenham `ChaveDoSistema` (`<input type="checkbox" switch>`): quem
+  desenha é o aparelho. Quem decide é `chaveDoSistemaDisponivel()` (`src/lib/nativo/comportamentoNativoIos.js`).
+- Chave nova numa tela: use `B1Switch`, `B1ChaveRow` ou `ToggleSwitch`, nunca um botão desenhado à mão. Assim ela já
+  sai do sistema no iPhone e da página nos outros lugares.
+- Só a página muda: não precisa de build novo.
+
+### Salvar verde e janelas por cima das barras (D-PROD-488)
+
+- O Salvar do topo do sistema leva `cor` e `corDoIcone` (o verde e o ✓ escuro do botão da página, lidos de
+  `--ds-acento` e `--ds-acento-sobre`). O Concluir da lista que marca vários leva as mesmas cores.
+- Com uma janela da página por cima (diálogo, folha), o cabeçalho da página continua invisível e as barras do sistema
+  recebem `esmaecido`: escurecem junto com o fundo da janela e deixam o toque para a página. Quem mede é
+  `estadoDaAncora()` (`src/lib/nativo/abasNativasIos.js`): qualquer fundo da tela toda, meio transparente, conta.
+  Janela nova não precisa de nada a mais.
+- O app diz que sabe escurecer em `recursos()` (`esmaecer: 1`). Num app de antes, as barras somem enquanto a janela
+  está aberta.
+- Código nativo mudou: build novo (1.0 (17)) para o ✓ escuro e as barras escurecidas; o resto chega pela atualização
+  automática.
+
+### O "⋯" das listas no cabeçalho (D-PROD-491)
+
+- No celular, a lista publica o menu dela (`usePublishMenuDaTela`, em `src/lib/mobileShellContext.jsx`) e o `Layout`
+  põe um "⋯" no cabeçalho (`MenuDaTelaNoTopo`, `data-topo-menu="lista"`). No iPhone a barra do sistema o lê e mostra o
+  menu do aparelho, com "Ver como" em linha e ✓ na forma atual; no site e no Android o mesmo menu abre na página.
+- Item novo de lista vai em `additionalMoreActions` (com `simbolo`, um símbolo do sistema, se quiser); botão próprio de
+  tela vai descrito em `extraToolbarNoMenu` (menu) ou `extraToolbarNoFlutuante` (botão flutuante). Nada a mais no
+  código nativo.
+- Sem código nativo novo: chega pela atualização automática em qualquer build a partir do 1.0 (15).
+
 ## Mapa do Google (D-PROD-366)
 
 O Mapa Geral tem o mapa do Google pelo plugin oficial `@capacitor/google-maps`. No app Android e iOS é o mapa **nativo**: o Google não cobra e o SDK guarda as imagens já vistas. No site é a versão web do mesmo plugin (Maps JavaScript API), cobrada por abertura do mapa e não por imagem.

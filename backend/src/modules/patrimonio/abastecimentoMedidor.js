@@ -10,19 +10,23 @@
  * abastecimento (vizinhos da leitura nova, leitura vigente).
  *
  * D-PROD-202 pôs na série as linhas de MÁQUINA do Lançamento de Atividades; D-PROD-383: saíram com as atividades.
+ * ATIVIDADES-E2: as máquinas dos apontamentos dos processos voltam à série (`origem = 'APONTAMENTO'`). Entram as
+ * linhas em vigor (linha e apontamento sem `excluido_em`): a leitura FINAL é o ponto da data do apontamento e,
+ * como vizinha posterior, conta a INICIAL (a linha cobre o intervalo inicial → final).
  *
  * D-PROD-211: os abastecimentos das DUAS origens (ESTOQUE e EXTERNO, o posto
  * de estrada) entram na série — o filtro é o status e o tipo do medidor, nunca
  * o local de estoque: o combustível do posto também entra no tanque do bem.
  *
- * Ponto = `{ leitura: string(4), data: 'AAAA-MM-DD', origem: 'CADASTRO'|'ABASTECIMENTO',
- *   abastecimento_id: string|null, numero: string|null }`.
+ * Ponto = `{ leitura: string(4), data: 'AAAA-MM-DD', origem: 'CADASTRO'|'ABASTECIMENTO'|'APONTAMENTO',
+ *   abastecimento_id: string|null, numero: string|null, linha_maquina_id?: string|null }`.
  */
 
 import { dec } from '../financeiro/decimalFinanceiro.js';
 import { comoData, diaDe } from './patrimonioComum.js';
 
 export const ORIGEM_LEITURA_ABASTECIMENTO = 'ABASTECIMENTO';
+export const ORIGEM_LEITURA_APONTAMENTO = 'APONTAMENTO';
 export const MEDIDORES_CONTADOR = Object.freeze(['HORIMETRO', 'ODOMETRO', 'CICLOS']);
 const CASAS_LEITURA = 4;
 
@@ -59,6 +63,61 @@ const pontoDoAbastecimento = (r) =>
 
 const SELECAO_PONTO = Object.freeze({ id: true, numero: true, medidor_leitura: true, data_operacional: true });
 
+/**
+ * ATIVIDADES-E2 — ponto de uma máquina de apontamento (a leitura `campo`: final ou inicial, na data do apontamento).
+ * @param {any} r linha de `ApontamentoAtividadeMaquina` com `apontamento.data` @param {'leitura_final'|'leitura_inicial'} campo
+ */
+const pontoDaLinhaMaquina = (r, campo) =>
+  r
+    ? {
+        leitura: dec(r[campo]).toFixed(CASAS_LEITURA),
+        data: diaDe(r.apontamento.data),
+        origem: ORIGEM_LEITURA_APONTAMENTO,
+        abastecimento_id: null,
+        numero: null,
+        linha_maquina_id: r.id,
+        apontamento_id: r.apontamento_atividade_id,
+      }
+    : null;
+
+const SELECAO_LINHA = Object.freeze({ id: true, apontamento_atividade_id: true, leitura_inicial: true, leitura_final: true, apontamento: { select: { data: true } } });
+
+/**
+ * Linhas de máquina EM VIGOR do bem, do mesmo tipo de medidor (a linha e o apontamento sem `excluido_em`).
+ * @param {string} clienteId @param {string} bemId @param {string} medidorTipo
+ * @param {{ exceto?: string[], data?: Record<string, Date> }} [opcoes]
+ */
+const ondeLinhasEmVigor = (clienteId, bemId, medidorTipo, { exceto = [], data } = {}) => ({
+  cliente_id: clienteId,
+  bem_id: bemId,
+  medidor_tipo: medidorTipo,
+  excluido_em: null,
+  apontamento: { excluido_em: null, ...(data ? { data } : {}) },
+  ...(exceto.length ? { id: { notIn: exceto } } : {}),
+});
+
+/** O maior de dois pontos por (leitura, data); empate → o primeiro. Pura. @param {any} a @param {any} b */
+export const maiorPonto = (a, b) => {
+  if (!a) return b ?? null;
+  if (!b) return a;
+  const x = dec(a.leitura);
+  const y = dec(b.leitura);
+  if (y.gt(x)) return b;
+  if (x.gt(y)) return a;
+  return b.data > a.data ? b : a;
+};
+
+/** O menor de dois pontos por (leitura, data); empate → o primeiro. Pura. @param {any} a @param {any} b */
+export const menorPonto = (a, b) => {
+  if (!a) return b ?? null;
+  if (!b) return a;
+  const x = dec(a.leitura);
+  const y = dec(b.leitura);
+  if (y.lt(x)) return b;
+  if (x.lt(y)) return a;
+  return b.data < a.data ? b : a;
+};
+
 /** Filtro comum: abastecimentos CONFIRMADOS com leitura do MESMO tipo de medidor. */
 const ondeConfirmadosComLeitura = (clienteId, bemId, medidorTipo, excetoId) => ({
   cliente_id: clienteId,
@@ -70,32 +129,42 @@ const ondeConfirmadosComLeitura = (clienteId, bemId, medidorTipo, excetoId) => (
 });
 
 /**
- * Maior leitura OPERACIONAL do bem, do MESMO tipo de medidor: a de abastecimento CONFIRMADO (desempate: data desc,
- * createdAt desc, id desc). Sem contador → null. `excetoId` tira um abastecimento.
+ * Maior leitura OPERACIONAL do bem, do MESMO tipo de medidor: a de abastecimento CONFIRMADO ou a final de uma máquina
+ * de apontamento em vigor (ATIVIDADES-E2) (desempate: data desc, createdAt desc, id desc). Sem contador → null.
+ * `excetoId` tira um abastecimento; `excetoLinhas`, linhas de máquina.
  * @param {any} db cliente Prisma ou transação
  * @param {string} clienteId @param {string} bemId @param {string|null} medidorTipo
- * @param {{ excetoId?: string|null }} [opcoes]
+ * @param {{ excetoId?: string|null, excetoLinhas?: string[] }} [opcoes]
  */
-export const pisoOperacional = async (db, clienteId, bemId, medidorTipo, { excetoId = null } = {}) => {
+export const pisoOperacional = async (db, clienteId, bemId, medidorTipo, { excetoId = null, excetoLinhas = [] } = {}) => {
   if (!ehContador(medidorTipo)) return null;
-  const r = await db.abastecimentoBem.findFirst({
-    where: ondeConfirmadosComLeitura(clienteId, bemId, medidorTipo, excetoId),
-    orderBy: [{ medidor_leitura: 'desc' }, { data_operacional: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
-    select: SELECAO_PONTO,
-  });
-  return pontoDoAbastecimento(r);
+  const [r, linha] = await Promise.all([
+    db.abastecimentoBem.findFirst({
+      where: ondeConfirmadosComLeitura(clienteId, bemId, medidorTipo, excetoId),
+      orderBy: [{ medidor_leitura: 'desc' }, { data_operacional: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
+      select: SELECAO_PONTO,
+    }),
+    db.apontamentoAtividadeMaquina.findFirst({
+      where: ondeLinhasEmVigor(clienteId, bemId, medidorTipo, { exceto: excetoLinhas }),
+      orderBy: [{ leitura_final: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
+      select: SELECAO_LINHA,
+    }),
+  ]);
+  return maiorPonto(pontoDoAbastecimento(r), pontoDaLinhaMaquina(linha, 'leitura_final'));
 };
 
 /**
- * Vizinhos de `dia` entre os abastecimentos CONFIRMADOS com leitura: anterior = maior leitura com data <= dia;
- * posterior = menor leitura com data > dia.
+ * Vizinhos de `dia` entre os abastecimentos CONFIRMADOS com leitura e as máquinas de apontamento em vigor
+ * (ATIVIDADES-E2): anterior = maior leitura com data <= dia (a FINAL da máquina); posterior = menor leitura com
+ * data > dia (a INICIAL da máquina). `excetoLinhas` tira linhas de máquina da conta.
  * @param {any} db @param {string} clienteId @param {string} bemId @param {string} medidorTipo @param {string} dia AAAA-MM-DD
+ * @param {{ excetoLinhas?: string[] }} [opcoes]
  * @returns {Promise<{ anterior: any, posterior: any }>}
  */
-export const pontosVizinhos = async (db, clienteId, bemId, medidorTipo, dia) => {
+export const pontosVizinhos = async (db, clienteId, bemId, medidorTipo, dia, { excetoLinhas = [] } = {}) => {
   if (!ehContador(medidorTipo)) return { anterior: null, posterior: null };
   const base = ondeConfirmadosComLeitura(clienteId, bemId, medidorTipo, null);
-  const [anterior, posterior] = await Promise.all([
+  const [anterior, posterior, linhaAntes, linhaDepois] = await Promise.all([
     db.abastecimentoBem.findFirst({
       where: { ...base, data_operacional: { lte: comoData(dia) } },
       orderBy: [{ medidor_leitura: 'desc' }, { data_operacional: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
@@ -106,8 +175,21 @@ export const pontosVizinhos = async (db, clienteId, bemId, medidorTipo, dia) => 
       orderBy: [{ medidor_leitura: 'asc' }, { data_operacional: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
       select: SELECAO_PONTO,
     }),
+    db.apontamentoAtividadeMaquina.findFirst({
+      where: ondeLinhasEmVigor(clienteId, bemId, medidorTipo, { exceto: excetoLinhas, data: { lte: comoData(dia) } }),
+      orderBy: [{ leitura_final: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
+      select: SELECAO_LINHA,
+    }),
+    db.apontamentoAtividadeMaquina.findFirst({
+      where: ondeLinhasEmVigor(clienteId, bemId, medidorTipo, { exceto: excetoLinhas, data: { gt: comoData(dia) } }),
+      orderBy: [{ leitura_inicial: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+      select: SELECAO_LINHA,
+    }),
   ]);
-  return { anterior: pontoDoAbastecimento(anterior), posterior: pontoDoAbastecimento(posterior) };
+  return {
+    anterior: maiorPonto(pontoDoAbastecimento(anterior), pontoDaLinhaMaquina(linhaAntes, 'leitura_final')),
+    posterior: menorPonto(pontoDoAbastecimento(posterior), pontoDaLinhaMaquina(linhaDepois, 'leitura_inicial')),
+  };
 };
 
 /**
@@ -132,6 +214,7 @@ export const pontosIguais = (a, b) => {
     a.leitura === b.leitura &&
     a.data === b.data &&
     a.origem === b.origem &&
-    (a.abastecimento_id ?? null) === (b.abastecimento_id ?? null)
+    (a.abastecimento_id ?? null) === (b.abastecimento_id ?? null) &&
+    (a.linha_maquina_id ?? null) === (b.linha_maquina_id ?? null)
   );
 };

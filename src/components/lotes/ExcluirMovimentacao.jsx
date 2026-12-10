@@ -24,6 +24,7 @@ import { tipoTemExclusao } from "@/domain/lotes/situacaoMovimento";
 import { confirmar as pedirConfirmacao } from "@/lib/maikeConfirmar";
 import { aposEscritaNoRebanho } from "@/components/mapa/invalidarCachesMapa";
 import { nutricaoAguardandoEnvio } from "@/services/sincronizacaoService";
+import SimNao from "@/components/common/SimNao";
 
 // Componentes de `ui/*` são forwardRef sem tipos de props: o checkJs não enxerga `children`.
 /** @type {React.ComponentType<any>} */ const Button = ButtonUi;
@@ -71,7 +72,7 @@ export const MENSAGENS_RECUSA = Object.freeze({
   IDEMPOTENCY_EFEITO_EXCLUIDO: "Esta operação já foi excluída. Feche e abra de novo.",
 });
 
-const diaBR = (d) => String(d ?? "").split("-").reverse().join("/");
+const diaBR = (d) => String(d ?? "").slice(0, 10).split("-").reverse().join("/");
 /** D-PROD-311: o que bloqueia, no nome que a pessoa conhece. */
 const NOMES_DE_BLOQUEADOR = Object.freeze({
   SuplementacaoLote: "Nutrição",
@@ -577,7 +578,7 @@ export default function ExcluirMovimentacao({ movimento, onExcluido }) {
           type="button"
           variant="outline"
           size="sm"
-          className={`h-8 text-xs ${estado.destrutivo && estado.habilitado ? "text-red-700" : "text-slate-500"}`}
+          className={`h-8 text-xs ${estado.destrutivo ? "ds-botao--perigo " : ""}${estado.destrutivo && estado.habilitado ? "text-red-700" : "text-slate-500"}`}
           disabled={!estado.habilitado}
           aria-describedby={estado.motivo ? idMotivo : undefined}
           onClick={(ev) => {
@@ -593,7 +594,7 @@ export default function ExcluirMovimentacao({ movimento, onExcluido }) {
             type="button"
             variant="ghost"
             size="sm"
-            className="h-8 text-xs text-slate-600"
+            className="ds-botao--texto h-8 text-xs text-slate-600"
             onClick={(ev) => {
               ev.preventDefault();
               ev.stopPropagation();
@@ -655,15 +656,9 @@ export default function ExcluirMovimentacao({ movimento, onExcluido }) {
                   <div key={efeito.posicao_id}>{descreverEfeito(efeito)}</div>
                 ))}
               </div>
-              <label className="flex items-start gap-2 text-xs text-slate-700">
-                <input
-                  type="checkbox"
-                  checked={confirmado}
-                  disabled={enviando || desconhecido}
-                  onChange={(ev) => setConfirmado(ev.target.checked)}
-                  className="mt-0.5"
-                />
-                Entendo que a exclusão é definitiva e não pode ser desfeita.
+              <label className="mk-simnao flex items-start gap-2 text-xs text-slate-700">
+                <SimNao checked={confirmado} disabled={enviando || desconhecido} onChange={setConfirmado} className="mt-0.5" />
+                <span>Entendo que a exclusão é definitiva e não pode ser desfeita.</span>
               </label>
               {desconhecido && (
                 <div role="alert" className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-xs text-amber-900">

@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { movimentoBase1Ligado } from "@/components/cadastro/base1/movimentoBase1";
 import { useVoltar } from "@/lib/app/botaoVoltar";
+import { campoEmFoco, escolherDetente, useAbrirGrandeAoFocar } from "@/components/common/folhaDetentes";
 
 /** Altura média ao abrir (cartão flutuante); a grande vai até perto do topo. */
 const FRACAO_MEDIA = 0.62;
@@ -55,6 +56,7 @@ export const MobileSheetPortalCtx = React.createContext(/** @type {HTMLElement |
  *   title?: React.ReactNode,
  *   aside?: React.ReactNode,
  *   headerAction?: React.ReactNode,
+ *   headerStart?: React.ReactNode,
  *   children: React.ReactNode,
  *   footer?: React.ReactNode,
  *   className?: string,
@@ -69,6 +71,7 @@ export default function MobileSheet({
   title = null,
   aside = null,
   headerAction = null,
+  headerStart = null,
   children,
   footer = null,
   className,
@@ -96,6 +99,9 @@ export default function MobileSheet({
     setSaindo(true);
     window.setTimeout(() => fecharRef.current?.(), 200);
   }, []);
+
+  // Celular: campo focado dentro da folha abre em "grande" (o teclado cobriria a média).
+  useAbrirGrandeAoFocar(sheetRef, open, setGrande);
 
   // D-PROD-427: o voltar do Android fecha esta folha (quando ela é a de cima), com a mesma saída do ✕.
   useVoltar(fecharAnimado, { ativo: open, camada: sheetRef });
@@ -137,6 +143,7 @@ export default function MobileSheet({
     const iniciar = (x, y, alvo) => {
       if (!celular()) return;
       if (alvo instanceof Element && alvo.closest(NAO_ARRASTA)) return;
+      if (campoEmFoco(folha)) return; // teclado aberto: o gesto não arrasta a folha
       g = {
         y0: y,
         x0: x,
@@ -249,13 +256,7 @@ export default function MobileSheet({
 
       const media = alturaMedia();
       const visivel = estado.max - Math.max(0, estado.desloc);
-      const rapidoBaixo = estado.vel > 0.6;
-      const rapidoCima = estado.vel < -0.6;
-      let destino = "media";
-      if (rapidoCima || visivel > (media + estado.max) / 2) destino = "grande";
-      else if (rapidoBaixo ? !grandeRef.current || visivel < media * 0.9 : visivel < media * 0.72) {
-        destino = grandeRef.current && !rapidoBaixo && visivel > media * 0.7 ? "media" : "fechar";
-      }
+      const destino = escolherDetente({ visivel, media, max: estado.max, velocidade: estado.vel, grande: grandeRef.current });
       if (destino === "grande") {
         // Troca a classe já: margens e cantos animam junto com o deslizamento.
         setGrande(true);
@@ -326,11 +327,17 @@ export default function MobileSheet({
         >
           <span aria-hidden />
         </div>
-        {/* Cabeçalho no estilo do app do Claude: ✕ redondo à esquerda, título ao centro, ação à direita. */}
-        <div className="mk-sheet__head">
-          <button type="button" className="mk-sheet__close" onClick={() => fecharAnimado()} aria-label="Fechar" title="Fechar">
-            <X size={20} aria-hidden />
-          </button>
+        {/* Cabeçalho das folhas: ✕ redondo à esquerda, título ao centro, ação à direita. Com `headerStart`
+            (D-PROD-495: o "Limpar" dos filtros) o que vem à esquerda é ele; a folha fecha pelo ✓, arrastando ou
+            tocando fora. */}
+        <div className={cn("mk-sheet__head", headerStart && "mk-sheet__head--inicio")}>
+          {headerStart ? (
+            <span className="mk-sheet__start">{headerStart}</span>
+          ) : (
+            <button type="button" className="mk-sheet__close" onClick={() => fecharAnimado()} aria-label="Fechar" title="Fechar">
+              <X size={20} aria-hidden />
+            </button>
+          )}
           <span className="mk-sheet__title">{title || label}</span>
           {headerAction ? <span className="mk-sheet__action">{headerAction}</span> : <span className="mk-sheet__close-gap" aria-hidden />}
         </div>

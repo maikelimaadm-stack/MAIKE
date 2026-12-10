@@ -29,6 +29,7 @@ import { corpoNascimento, corpoPesagem, corpoMudancaCategoria, corpoBaixa, corpo
 import { registrarComandoDoRebanho, mensagemDeGuardadoNoAparelho, mensagemDaTransferenciaLedger, codigoDoErro, MENSAGENS_MANEJO_REBANHO } from "@/services/manejoRebanhoService";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 import { nomeDoGrupo } from "@/domain/rebanho/nomeDoGrupo";
+import { usePlanoDoPasto } from "@/hooks/usePlanoDoPasto";
 
 /**
  * Contrato do dono (D-PROD-107): `Lote` é só o cadastro de ENTRADA. O navegador
@@ -255,9 +256,15 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
     return escopoValido(escopo) ? escopo : null;
   }, [user?.cliente_id, user?.login, user?.email, empresaSelecionadaId]);
 
+  // MAIKE-UA-FORRAGEM: dias de pastejo e saída prevista do pasto (o mesmo cálculo do painel de Forragem).
+  const planoDoPasto = usePlanoDoPasto({ area: areaAtual?.id ? areaAtual : null, lotesDaArea: todosLotesNaArea });
+  // D-PROD-458: a capacidade do pasto é a calculada pela forragem (a mesma do plano); a cadastrada fica de referência.
+  const capacidadeDoPasto = planoDoPasto?.capacidade ?? null;
+  // D-PROD-470 / D-PROD-475: sem capacidade ou com a estimada, o que medir (a próxima entrada do gado).
+  const faltaCapacidade = planoDoPasto?.faltaCapacidade ?? null;
   const modelo = useMemo(
-    () => montarModeloDetalhes({ area: areaAtual, lotes: lotesDoPasto, lotesDaArea: todosLotesNaArea, movimentacoes, categoriasManejo, hoje: new Date() }),
-    [areaAtual, lotesDoPasto, todosLotesNaArea, movimentacoes, categoriasManejo]
+    () => montarModeloDetalhes({ area: areaAtual, lotes: lotesDoPasto, lotesDaArea: todosLotesNaArea, movimentacoes, categoriasManejo, hoje: new Date(), capacidade: capacidadeDoPasto, faltaCapacidade }),
+    [areaAtual, lotesDoPasto, todosLotesNaArea, movimentacoes, categoriasManejo, capacidadeDoPasto, faltaCapacidade]
   );
 
   // Casca v12 (PainelPasto): o que as abas leem e o que cada permissão libera.
@@ -274,7 +281,8 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
     onAbrirCocho,
     // Nome da outra área quando o registro antigo gravou o nome vazio (aba Histórico).
     areas,
-  }), [areaIdDoPasto, areaNomeDoPasto, setorNome, lotesDoPasto, movimentacoes, empresaSelecionadaId, suplementacao, onAbrirCocho, areas]);
+    plano: planoDoPasto,
+  }), [areaIdDoPasto, areaNomeDoPasto, setorNome, lotesDoPasto, movimentacoes, empresaSelecionadaId, suplementacao, onAbrirCocho, areas, planoDoPasto]);
   const permissoesDoPasto = useMemo(() => ({
     mover: permissions.mover_lotes !== false,
     pesar: permissions.pesar_lotes !== false,

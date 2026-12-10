@@ -2,36 +2,44 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { useVoltar } from "@/lib/app/botaoVoltar";
 import {
+  BadgeCheck,
+  Beef,
   Boxes,
   Briefcase,
   Building2,
+  CalendarRange,
   ChevronRight,
-  ClipboardCheck,
   CloudSun,
-  Sprout,
   Coins,
   Droplet,
   Droplets,
+  Fence,
   FlaskConical,
   Folder,
-  Layers,
-  LayoutGrid,
+  Handshake,
+  KeyRound,
+  LandPlot,
   ListChecks,
+  ListOrdered,
   ListTree,
   Map,
+  MapPinned,
   Package,
+  PackageOpen,
+  PawPrint,
   Pen,
   PieChart,
   ReceiptText,
   Ruler,
   Search,
-  Shield,
+  Settings,
   SlidersHorizontal,
-  Tag,
+  Sprout,
+  Tags,
   Tractor,
   TrendingUp,
   Truck,
-  Users,
+  UserRound,
   Warehouse,
   Wrench,
   X,
@@ -39,35 +47,47 @@ import {
 import { createPageUrl } from "@/utils";
 import { flattenMenuPages } from "@/lib/menuConfig";
 
-/** Ícone de cada módulo (id do `menuConfig`). */
-export const ICONE_MODULO = { mapa: Map, manejo: LayoutGrid, "suporte-mapa": Package, "gestao-rural": Briefcase, patrimonio: Truck, administracao: Shield };
+/**
+ * Ícone de cada módulo (id do `menuConfig`). D-PROD-509: cada módulo e cada tela com um ícone só dele — nenhum
+ * ícone repetido entre módulos e telas. O nome do ícone no `menuConfig` é o mesmo (site e app iguais, R14).
+ */
+export const ICONE_MODULO = {
+  mapa: MapPinned,
+  manejo: Beef,
+  "suporte-mapa": PackageOpen,
+  "gestao-rural": Briefcase,
+  patrimonio: Truck,
+  administracao: Settings,
+};
 
 /** Ícone de cada tela (url do `menuConfig`). */
 export const ICONE_TELA = {
   MapaGeral: Map,
   MapaCadastro: Pen,
-  CadastroLotes: LayoutGrid,
-  CadastroSetores: Layers,
-  CategoriasManejo: Tag,
+  CadastroLotes: Fence,
+  CadastroSetores: LandPlot,
+  CategoriasManejo: PawPrint,
   Estacoes: CloudSun, // D-PROD-188
   Culturas: Sprout, // D-PROD-215
   CurvasGanho: TrendingUp, // D-PROD-189
   Formulacoes: FlaskConical, // D-PROD-203
   Bebedouros: Droplet,
   Produtos: Package,
-  Categorias: Tag,
-  Marcas: Tag,
+  Categorias: Tags,
+  Marcas: BadgeCheck,
   UnidadesMedida: Ruler,
   LocaisEstoque: Warehouse,
   Estoque: Boxes, // D-PROD-255
   TiposTarefa: ListChecks,
   TiposAtividade: Wrench, // ATIVIDADES-A
+  ModelosProcesso: ListOrdered, // ATIVIDADES-B
+  ProcessosArea: CalendarRange, // ATIVIDADES-C
   GruposAtividades: Folder,
   Empresa: Building2,
-  Usuarios: Users,
-  Permissoes: Shield,
+  Usuarios: UserRound,
+  Permissoes: KeyRound,
   ConfiguracoesGerais: SlidersHorizontal,
-  Parceiros: Users,
+  Parceiros: Handshake,
   CentrosCusto: Coins,
   CentrosResultado: PieChart,
   NaturezasFinanceiras: ListTree,

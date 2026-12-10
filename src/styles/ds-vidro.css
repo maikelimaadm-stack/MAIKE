@@ -1,0 +1,131 @@
+/* Design System G3 (D-PROD-462), fase 5 — vidro nas barras flutuantes.
+ *
+ * Vidro SÓ em três lugares (valores do G3, tokens em ds-tokens.css):
+ *   1. cabeçalho do computador (header.mk-topnav-header, >= 1024px): --ds-vidro + --ds-blur, colado no topo;
+ *   2. menu superior (nav.mk-topnav, >= 1024px): --ds-vidro + --ds-blur, raio --ds-r-nav, sombra --ds-s-barra;
+ *   3. celular (< 768px): cabeçalho .mk-mhdr (cartão de vidro --ds-vidro-barra + --ds-blur, raio
+ *      --ds-r-header-cel) e barra de baixo da navegação (.mk-tabbar, --ds-vidro-baixo).
+ * O par Cancelar/Salvar NÃO tem fundo atrás (pedido do proprietário: sem a pílula branca): no computador e no
+ * tablet os botões ficam como antes do DS. No celular, o registro em edição salva e descarta só pelo ✓ e pelo ✕
+ * do cabeçalho, lá em cima (D-PROD-467): não há par Cancelar/Salvar embaixo.
+ * Painéis, menus, folhas e cartões ficam sólidos (fases 4 e 6).
+ *
+ * Vidro sólido (sem desfoque, superfície --ds-superficie) quando:
+ *   - o navegador não tem backdrop-filter (@supports not);
+ *   - o usuário pediu menos transparência (prefers-reduced-transparency: reduce);
+ *   - o aparelho é fraco: html.ds-sem-vidro (src/lib/tema → aparelhoSemVidro; index.html antes do primeiro desenho).
+ * Os três casos trocam os tokens --ds-vidro-* / --ds-blur-* no <html>; as regras abaixo não mudam.
+ *
+ * Especificidade: como nas fases 1-4, cinco ids num só :not() e as famílias dentro de :where().
+ * Tamanhos não mudam (G3): só fundo, borda, raio, sombra e o recorte flutuante das barras.
+ * Sem cor literal: só var(--ds-*).
+ */
+
+/* ── 0. Sem vidro: os tokens viram superfície sólida ─────────────────────────────────────── */
+html.ds-sem-vidro:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  --ds-vidro: var(--ds-superficie);
+  --ds-vidro-barra: var(--ds-superficie);
+  --ds-vidro-baixo: var(--ds-superficie);
+  --ds-vidro-forte: var(--ds-superficie);
+  --ds-blur: none;
+  --ds-blur-barra: none;
+  --ds-blur-cartao: none;
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    --ds-vidro: var(--ds-superficie);
+    --ds-vidro-barra: var(--ds-superficie);
+    --ds-vidro-baixo: var(--ds-superficie);
+    --ds-vidro-forte: var(--ds-superficie);
+    --ds-blur: none;
+    --ds-blur-barra: none;
+    --ds-blur-cartao: none;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  html:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    --ds-vidro: var(--ds-superficie);
+    --ds-vidro-barra: var(--ds-superficie);
+    --ds-vidro-baixo: var(--ds-superficie);
+    --ds-vidro-forte: var(--ds-superficie);
+    --ds-blur: none;
+    --ds-blur-barra: none;
+    --ds-blur-cartao: none;
+  }
+}
+
+/* ── 0b. Celular: a cor cheia (D-PROD-498) ───────────────────────────────────────────────────
+ * O proprietário: "Eu não quero aquele modelinho claro […] meio que transparente que dá pra ver do outro lado […]
+ * Eu quero que mantenha a cor". Até 767px as barras (cabeçalho e barra de baixo) ficam sólidas, com a superfície do
+ * tema: nada da lista aparece por trás. O efeito fica no movimento e na sombra, não na transparência. */
+@media (max-width: 767px) {
+  html:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    --ds-vidro: var(--ds-superficie);
+    --ds-vidro-barra: var(--ds-superficie);
+    --ds-vidro-baixo: var(--ds-superficie);
+    --ds-vidro-forte: var(--ds-superficie);
+    --ds-blur: none;
+    --ds-blur-barra: none;
+    --ds-blur-cartao: none;
+  }
+}
+
+/* ── 1 e 2. Computador: cabeçalho e menu superior de vidro, colados no topo e nas laterais (D-PROD-462 ajuste) ──────────────── */
+@media (min-width: 1024px) {
+  /* D-PROD-462 (ajuste do topo): o cabeçalho encosta na borda de cima e nas laterais, como antes do DS. */
+  :where(header.mk-topnav-header):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    margin: 0 !important;
+    border: 0 solid var(--ds-vidro-borda) !important;
+    border-bottom-width: 1px !important;
+    border-radius: 0 !important;
+    background: var(--ds-vidro) !important;
+    box-shadow: var(--ds-s-header) !important;
+    -webkit-backdrop-filter: var(--ds-blur) !important;
+    backdrop-filter: var(--ds-blur) !important;
+  }
+  /* D-PROD-462 (ajuste do topo): o menu fica colado embaixo do cabeçalho, cantos de cima retos e os de baixo
+     arredondados (--ds-r-nav = 18px): um bloco só, cabeçalho + menu, pendurado no topo. */
+  :where(nav.mk-topnav):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    position: relative;
+    z-index: 20;
+    margin: 0 !important;
+    border: 0 solid var(--ds-vidro-borda) !important;
+    border-bottom-width: 1px !important;
+    border-radius: 0 0 var(--ds-r-nav) var(--ds-r-nav) !important;
+    background: var(--ds-vidro) !important;
+    box-shadow: var(--ds-s-barra) !important;
+    -webkit-backdrop-filter: var(--ds-blur) !important;
+    backdrop-filter: var(--ds-blur) !important;
+  }
+  /* menu escondido pelo olho: some de verdade (sem a cápsula vazia) */
+  :where(nav.mk-topnav.mk-topnav--oculto):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    margin-top: 0 !important;
+    border-width: 0 !important;
+    box-shadow: none !important;
+  }
+}
+
+/* ── 3. Celular: cabeçalho, navegação de baixo e o par Cancelar/Salvar do registro ──────────────── */
+@media (max-width: 767px) {
+  :where(header.mk-topnav-header):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    border-bottom: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+  /* `.mk-cr-pagina > .mk-mhdr`: o "Novo" aberto por uma lista é tela inteira com o mesmo cabeçalho (D-PROD-494). */
+  :where(header.mk-topnav-header > .mk-mhdr, .mk-cr-pagina > .mk-mhdr):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    margin: 8px 10px 0 !important;
+    border: 1px solid var(--ds-vidro-borda) !important;
+    border-radius: var(--ds-r-header-cel) !important;
+    background: var(--ds-vidro-barra) !important;
+    box-shadow: var(--ds-s-barra) !important;
+    -webkit-backdrop-filter: var(--ds-blur) !important;
+    backdrop-filter: var(--ds-blur) !important;
+  }
+  :where(.mk-tabbar):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    border-top: 1px solid var(--ds-vidro-borda) !important;
+    background: var(--ds-vidro-baixo) !important;
+    -webkit-backdrop-filter: var(--ds-blur) !important;
+    backdrop-filter: var(--ds-blur) !important;
+  }
+}

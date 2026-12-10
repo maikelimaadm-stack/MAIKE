@@ -1,5 +1,5 @@
 /* Divisórias entre itens dos blocos brancos, em todas as larguras. */
-:root { --mk-list-divider: var(--mkq-eceef1, #eceef1); }
+:root { --mk-list-divider: var(--mkq-eceef1, var(--ds-borda-cartao)); }
 
 :is(
   .b1ref .fpop-l > .pr + .pr,
@@ -45,7 +45,7 @@
 }
 :is(.mk-config-options .mg-b1-row__title, .mk-colcfg__row .mg-b1-row__title):not(#mk-padrao) { font-size: 14px; }
 :is(.mgs__lista, .fpc__lista, .mk-co__list, .mk-sel-lista, .mk-config-options, .mk-colcfg__lista):not(#mk-padrao) {
-  background: #fff;
+  background: var(--ds-superficie);
   border-radius: 14px;
   padding: 0;
   gap: 0;

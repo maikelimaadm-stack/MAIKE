@@ -207,6 +207,226 @@ export const tipoAtividadeDeleteBlocked = (message, options) =>
     options
   );
 
+/** ATIVIDADES-B — o tipo de atividade é etapa de modelo de processo: não sai; inative. */
+export const tipoAtividadeUsadoEmModeloProcesso = () =>
+  tipoAtividadeDeleteBlocked(
+    'este tipo de atividade é etapa de modelo de processo e não pode ser excluído; inative-o',
+    { details: { motivo: 'modelo_processo' } }
+  );
+
+export const modeloProcessoNotFound = (message, options) =>
+  new AppError('MODELO_PROCESSO_NOT_FOUND', message || 'modelo de processo não encontrado', options);
+
+export const modeloProcessoNomeConflito = (message, options) =>
+  new AppError('MODELO_PROCESSO_NAME_CONFLICT', message || 'já existe modelo de processo com este nome', options);
+
+/** ATIVIDADES-B — frase de cada recusa de regra do Modelo de processo, por `reason`. */
+const MENSAGENS_MODELO_PROCESSO_INVALIDO = Object.freeze({
+  sem_etapas: 'o modelo precisa de pelo menos uma etapa',
+  nao_encontrado: 'o tipo de atividade não foi encontrado: escolha outro',
+  inativo: 'o tipo de atividade está inativo: troque a etapa',
+  incompativel: 'o tipo de atividade não serve para o "Vale para" do modelo: troque a etapa',
+});
+
+/**
+ * ATIVIDADES-B — regra do Modelo de processo recusada. A frase diz QUAL etapa (`details.etapa`).
+ * Tipo de atividade de outro tenant é `nao_encontrado`, como o inexistente (sem oráculo).
+ * @param {'sem_etapas'|'nao_encontrado'|'inativo'|'incompativel'} reason
+ * @param {number} [etapa] número da etapa (1..n)
+ */
+export const modeloProcessoInvalido = (reason, etapa) => {
+  const frase = MENSAGENS_MODELO_PROCESSO_INVALIDO[reason] ?? 'modelo de processo recusado';
+  const field = reason === 'sem_etapas' ? 'etapas' : 'tipo_atividade_id';
+  return new AppError(
+    'MODELO_PROCESSO_INVALIDO',
+    `${etapa ? `etapa ${etapa}: ` : ''}${frase}; nada foi gravado`,
+    { details: { field, reason, ...(etapa ? { etapa } : {}) } }
+  );
+};
+
+/** ATIVIDADES-C — o modelo de processo já foi aplicado em área: não sai; inative. */
+export const modeloProcessoDeleteBlocked = () =>
+  new AppError(
+    'MODELO_PROCESSO_DELETE_BLOCKED',
+    'este modelo de processo já foi aplicado em área e não pode ser excluído; inative-o',
+    { details: { motivo: 'processo_area' } }
+  );
+
+/** ATIVIDADES-C — a área tem processo (aberto ou cancelado): não sai. */
+export const areaPastagemDeleteBlocked = () =>
+  new AppError(
+    'AREA_PASTAGEM_DELETE_BLOCKED',
+    'esta área tem planejamento e não pode ser excluída; exclua o planejamento antes',
+    { details: { motivo: 'processo_area' } }
+  );
+
+export const processoAreaNotFound = (message, options) =>
+  new AppError('PROCESSO_AREA_NOT_FOUND', message || 'planejamento não encontrado', options);
+
+/** ATIVIDADES-C — frase de cada recusa de regra do Processo na área, por `reason`. */
+const MENSAGENS_PROCESSO_AREA_INVALIDO = Object.freeze({
+  modelo_nao_encontrado: 'o modelo de processo não foi encontrado: escolha outro',
+  modelo_inativo: 'o modelo de processo está inativo: escolha um modelo ativo',
+  modelo_sem_etapas: 'o modelo de processo não tem etapa: cadastre as etapas antes',
+  tipo_inativo: 'o tipo de atividade está inativo: troque a etapa no modelo',
+  area_nao_encontrada: 'a área não foi encontrada',
+  area_inativa: 'a área está inativa',
+  area_outra_empresa: 'todas as áreas têm de ser da mesma fazenda',
+  area_incompativel: 'a área não serve para o "Vale para" do modelo',
+  area_sem_tamanho: 'a área não tem tamanho: informe o tamanho do pasto antes',
+  area_trabalhada_invalida: 'a área trabalhada tem de ser maior que zero e no máximo o tamanho do pasto',
+  area_trabalhada_varias: 'a área trabalhada só é informada com uma área escolhida',
+  motivo_obrigatorio: 'informe o motivo do cancelamento',
+  cancelado: 'planejamento cancelado não pode ser editado nem reaberto',
+  // ATIVIDADES-D — apontamento, situação da etapa e conclusão do processo.
+  concluido: 'planejamento concluído: reabra uma etapa antes de mudar',
+  data_futura: (o) => `a data ${dataBr(o.data)} é depois de hoje (${dataBr(o.hoje)}) na fazenda`,
+  data_antes_inicio: (o) => `a data ${dataBr(o.data)} é anterior ao início do planejamento (${dataBr(o.data_inicio)}): corrija a data de início do planejamento`,
+  quantidade_invalida: 'a quantidade tem de ser maior que zero',
+  quantidade_passou_area: (o) => `a soma em ha passa da área trabalhada (${numeroBr(o.area_trabalhada_ha)} ha): falta ${numeroBr(o.falta_ha)} ha`,
+  etapa_feita: 'a etapa já está feita: reabra a etapa antes de lançar',
+  etapa_pulada: 'a etapa foi pulada: desfaça o pulo antes de lançar',
+  concluinte_duplicado: 'a etapa já tem um apontamento que a terminou',
+  concluinte_nao_ultimo: 'o apontamento que termina a etapa tem de ser o de maior data',
+  pular_nao_pendente: 'só etapa pendente, sem apontamento, pode ser pulada',
+  motivo_pulo_obrigatorio: 'informe o motivo de pular a etapa',
+  etapa_nao_feita: 'só etapa feita pode ser reaberta',
+  etapa_nao_pulada: 'a etapa não está pulada',
+  inicio_depois_apontamento: (o) => `a data de início não pode ficar depois do primeiro apontamento (${dataBr(o.primeiro_apontamento)})`,
+  area_trabalhada_abaixo_lancado: (o) => `a área trabalhada não pode ficar abaixo do que já foi lançado em ha numa etapa (${numeroBr(o.lancado_ha)} ha)`,
+  // ATIVIDADES-E1 — o produto gasto no apontamento (cada linha é uma saída do estoque).
+  produto_nao_pedido: 'o tipo de atividade desta etapa não pede produto: tire os produtos',
+  produtos_demais: 'no máximo 20 produtos por lançamento',
+  produto_inexistente: 'o produto não foi encontrado nesta fazenda: escolha outro',
+  produto_inativo: 'o produto está inativo: escolha outro',
+  produto_quantidade_invalida: 'a quantidade do produto tem de ser maior que zero',
+  par_duplicado: 'o mesmo produto aparece duas vezes saindo do mesmo depósito: junte numa linha só',
+  operation_id_obrigatorio: 'o lançamento com produto, máquina ou mão de obra precisa da operation_id',
+  data_com_produto: 'o apontamento tem produto: para mudar a data, exclua e lance de novo',
+  // Os produtos previstos da etapa do planejamento (digitados no criar ou trocados depois).
+  produto_etapa_inexistente: 'o modelo não tem esta etapa: confira o número da etapa dos produtos previstos',
+  produtos_previstos_demais: 'no máximo 20 produtos previstos por etapa',
+  produto_repetido: 'o mesmo produto aparece duas vezes nos produtos previstos: deixe uma só',
+  produto_dose_invalida: 'a dose por ha precisa ser maior que zero, com até 4 casas',
+  produtos_etapa_feita: 'a etapa já está feita: os produtos previstos não mudam',
+  produtos_etapa_pulada: 'a etapa foi pulada: desfaça o pulo antes de mudar os produtos previstos',
+  // ATIVIDADES-E2 — máquina e mão de obra do apontamento.
+  maquina_nao_pedida: 'o tipo de atividade desta etapa não pede máquina: tire as máquinas',
+  maquinas_demais: 'no máximo 10 máquinas por lançamento',
+  maquina_repetida: 'a mesma máquina aparece duas vezes: deixe uma linha só',
+  maquina_inexistente: 'a máquina não foi encontrada nesta fazenda: escolha outra',
+  maquina_inativa: 'a máquina está inativa: escolha outra',
+  maquina_natureza: 'escolha uma máquina ou um veículo',
+  maquina_sem_medidor: 'a máquina não tem horímetro, hodômetro nem contador de ciclos no cadastro',
+  implemento_invalido: 'o implemento não foi encontrado nesta fazenda ou está inativo: escolha outro',
+  leitura_inicial_obrigatoria: 'a máquina ainda não tem leitura até esta data: informe a leitura inicial',
+  leitura_inicial_automatica: 'a leitura inicial vem da última leitura da máquina: não informe a inicial',
+  leitura_final_invalida: (o) => `a leitura final tem de ser maior que a inicial (${numeroBr(o.leitura_inicial)})`,
+  leitura_passa_posterior: (o) => `a leitura final passa da leitura de ${dataBr(o.data_posterior)} (${numeroBr(o.leitura_posterior)}): confira o número`,
+  salto_grande: (o) => `o uso (${numeroBr(o.uso)}) passa do salto máximo do medidor (${numeroBr(o.salto_maximo)}): confira e confirme`,
+  mao_de_obra_nao_pedida: 'o tipo de atividade desta etapa não pede mão de obra: tire as pessoas',
+  mao_de_obra_demais: 'no máximo 20 pessoas por lançamento',
+  pessoa_repetida: 'a mesma pessoa aparece duas vezes: deixe uma linha só',
+  pessoa_inexistente: 'a pessoa não foi encontrada nesta fazenda: escolha outra',
+  pessoa_inativa: 'a pessoa está inativa: escolha outra',
+  pessoa_nao_funcionario: 'a pessoa não tem o papel Funcionário no cadastro',
+  mao_de_obra_quantidade_invalida: 'a quantidade de horas ou diárias tem de ser maior que zero (diárias: até 31)',
+  data_com_maquina: 'o apontamento tem máquina: para mudar a data, exclua e lance de novo',
+});
+
+/** `AAAA-MM-DD` → `DD/MM/AAAA`. @param {unknown} d */
+const dataBr = (d) => (typeof d === 'string' ? d.slice(0, 10).split('-').reverse().join('/') : '');
+/** 20 → "20"; 12.5 → "12,5". @param {unknown} n */
+const numeroBr = (n) => String(Math.round(Number(n) * 10000) / 10000).replace('.', ',');
+
+/**
+ * ATIVIDADES-C — regra do Processo na área recusada. A frase diz QUAL etapa (`details.etapa`) ou QUAL área
+ * (`details.area`, o nome; `details.area_id`). Modelo, área ou tipo de outro tenant é "não encontrado" (sem oráculo).
+ * @param {keyof typeof MENSAGENS_PROCESSO_AREA_INVALIDO} reason
+ * ATIVIDADES-D: algumas frases levam números e datas de `onde` (quanto falta, hoje, o início do processo).
+ * @param {Record<string, any>} [onde]
+ */
+export const processoAreaInvalido = (reason, onde = {}) => {
+  const mensagem = MENSAGENS_PROCESSO_AREA_INVALIDO[reason];
+  const frase = typeof mensagem === 'function' ? mensagem(onde) : mensagem ?? 'planejamento recusado';
+  const prefixo = onde.etapa ? `etapa ${onde.etapa}: ` : onde.area ? `área ${onde.area}: ` : '';
+  const field = reason.startsWith('modelo_')
+    ? 'modelo_processo_id'
+    : reason === 'tipo_inativo'
+      ? 'etapas'
+      : reason.startsWith('area_trabalhada')
+        ? 'area_trabalhada_ha'
+        : reason.startsWith('area_')
+          ? 'area_ids'
+          : reason === 'motivo_obrigatorio' || reason === 'motivo_pulo_obrigatorio'
+            ? 'motivo'
+            : reason.startsWith('data_')
+              ? 'data'
+              : reason.startsWith('quantidade_')
+                ? 'quantidade'
+                : reason.startsWith('concluinte_')
+                  ? 'concluiu_etapa'
+                  : reason.startsWith('inicio_')
+                    ? 'data_inicio'
+                    : reason.startsWith('produto') || reason === 'par_duplicado'
+                      ? 'produtos'
+                      : reason.startsWith('maquina') || reason.startsWith('leitura_') || reason === 'implemento_invalido' || reason === 'salto_grande'
+                        ? 'maquinas'
+                        : reason.startsWith('mao_de_obra') || reason.startsWith('pessoa_')
+                          ? 'mao_de_obra'
+                      : reason === 'operation_id_obrigatorio'
+                        ? 'operation_id'
+                        : reason === 'data_com_produto' || reason === 'data_com_maquina'
+                          ? 'data'
+                          : 'situacao';
+  return new AppError('PROCESSO_AREA_INVALIDO', `${prefixo}${frase}; nada foi gravado`, {
+    details: { field, reason, ...onde },
+  });
+};
+
+/** ATIVIDADES-D — o processo tem apontamento: não sai; o caminho é cancelar (o histórico fica). */
+export const processoAreaDeleteBlocked = () =>
+  new AppError(
+    'PROCESSO_AREA_DELETE_BLOCKED',
+    'este planejamento já tem apontamento e não pode ser excluído; cancele o planejamento (o histórico fica)',
+    { details: { motivo: 'apontamento' } }
+  );
+
+/** ATIVIDADES-E2 — a máquina do apontamento já tem leitura maior depois (abastecimento ou outro lançamento). */
+export const apontamentoMaquinaLeituraPosterior = (extra) =>
+  new AppError(
+    'APONTAMENTO_MAQUINA_LEITURA_POSTERIOR',
+    'a máquina já tem uma leitura maior depois deste apontamento (abastecimento ou outro lançamento); exclua primeiro o que veio depois; nada foi alterado',
+    { details: { field: 'maquinas', reason: 'leitura_posterior', ...extra } }
+  );
+
+/**
+ * ATIVIDADES-E1 — o produto teve outro movimento no depósito depois da saída do apontamento: a edição dos produtos
+ * não é possível (a exclusão recalcula; a edição não). A mesma regra da saída manual.
+ * @param {Record<string, any>} extra
+ */
+export const apontamentoProdutoMovimentoPosterior = (extra) =>
+  new AppError(
+    'APONTAMENTO_PRODUTO_MOVIMENTO_POSTERIOR',
+    'o produto já teve outro movimento neste depósito depois deste apontamento; a edição dos produtos não é possível: exclua o apontamento e lance de novo; nada foi alterado',
+    { details: { field: 'produtos', reason: 'movimento_posterior', ...extra } }
+  );
+
+export const apontamentoAtividadeNotFound = (message, options) =>
+  new AppError('APONTAMENTO_ATIVIDADE_NOT_FOUND', message || 'apontamento não encontrado', options);
+
+/**
+ * ATIVIDADES-C — a área já tem processo ABERTO (só 1 por área). A frase diz qual processo está aberto.
+ * @param {{area?: string|null, area_id?: string, processo_id?: string, modelo?: string|null, data_inicio?: string|null}} [aberto]
+ */
+export const processoAreaAbertoConflito = (aberto = {}) => {
+  const qual = aberto.modelo ? `: ${aberto.modelo}${aberto.data_inicio ? `, início ${aberto.data_inicio.split('-').reverse().join('/')}` : ''}` : '';
+  const area = aberto.area ? `a área ${aberto.area}` : 'uma das áreas';
+  return new AppError('PROCESSO_AREA_ABERTO_CONFLITO', `${area} já tem planejamento aberto${qual}; cancele ou exclua antes; nada foi gravado`, {
+    details: { ...aberto },
+  });
+};
+
 /**
  * ATIVIDADES-A — frase de cada recusa de regra do Tipo de atividade (e do "Gera atividade" do Tipo de tarefa),
  * por campo e `reason`.

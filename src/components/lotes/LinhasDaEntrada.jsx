@@ -225,7 +225,7 @@ export default function LinhasDaEntrada({
             type="button"
             onClick={() => onChange([...lista, linhaVazia()])}
             disabled={lista.length >= MAX_LINHAS_DA_ENTRADA}
-            className="h-[24px] rounded-[1.5px] border border-slate-300 bg-white px-2 text-xs text-slate-700 disabled:opacity-40"
+            className="ds-botao ds-botao--secundario h-[24px] rounded-[1.5px] border border-slate-300 bg-white px-2 max-md:px-4 text-xs text-slate-700 disabled:opacity-40"
           >
             + Incluir categoria
           </button>

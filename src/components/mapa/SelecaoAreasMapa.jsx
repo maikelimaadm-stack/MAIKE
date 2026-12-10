@@ -32,6 +32,8 @@ import { mensagemFalhaMapa } from "@/lib/maplibre/falhaWebGL";
 import { planejarLoteUsoCultura, textoDasIgnoradas } from "@/domain/areas/loteUsoCulturaAreas";
 import { invalidarCachesDoMapa } from "@/components/mapa/invalidarCachesMapa";
 import { useMapLibrePronta } from "@/lib/maplibre/carregarMapLibre.js";
+import FolhaDeMenu from "@/components/common/FolhaDeMenu";
+import { useCelular } from "@/components/common/MobileSheet";
 
 const CORES_DISPONIVEIS = [
   { nome: "Branco", cor: "#f8f9fa" },
@@ -46,6 +48,14 @@ const CORES_DISPONIVEIS = [
 ];
 
 const TIPOS_USO = ["Pastagem", "Agricultura", "Reserva", "APP", "Infraestrutura"];
+/** As ações em lote, na ordem do menu (o da página e o do sistema no iPhone usam esta lista). */
+const ACOES_EM_LOTE = [
+  { id: "aproveitamento", rotulo: "Definir Aproveitamento", Icone: CheckSquare },
+  { id: "uso", rotulo: "Definir Tipo de Uso", Icone: Flag },
+  { id: "cultura", rotulo: "Definir Tipo de Cultura", Icone: Flag },
+  { id: "cor", rotulo: "Definir Cor", Icone: Palette },
+  { id: "renumerar", rotulo: "Reatribuir Códigos", Icone: Layers },
+];
 const APROVEITAMENTO = ["Alta", "Média", "Baixa"];
 const TIPOS_CULTURAS = [
   "Brachiaria", "Mombaça", "Tanzânia", "Tifton", "Piatã", "Marandu", "Panicum", "Elefante",
@@ -89,8 +99,20 @@ export default function SelecaoAreasMapa({
   const [mapEpoch, setMapEpoch] = useState(0);
   const [selectionTick, setSelectionTick] = useState(0);
   const [batchType, setBatchType] = useState(/** @type {string | null} */ (null));
+  const [menuDeAcoes, setMenuDeAcoes] = useState(false);
+  const celular = useCelular();
   const [batchValue, setBatchValue] = useState("");
   const [startNumber, setStartNumber] = useState("");
+  /** Abre a janela da ação escolhida no menu, com o valor de partida de sempre. */
+  const acaoEmLote = (/** @type {string} */ id) => {
+    setMenuDeAcoes(false);
+    setBatchType(id);
+    if (id === "aproveitamento") setBatchValue("Alta");
+    else if (id === "uso") setBatchValue("Pastagem");
+    else if (id === "cultura") setBatchValue("Brachiaria");
+    else if (id === "cor") setBatchValue(CORES_DISPONIVEIS[4].cor);
+    else if (id === "renumerar") setStartNumber("1");
+  };
   const [batchBusy, setBatchBusy] = useState(false);
   const [satNote] = useState(() => {
     const sat = getSatelliteProvider();
@@ -521,13 +543,13 @@ export default function SelecaoAreasMapa({
         variant="secondary"
         size="icon"
         aria-label="Fechar"
-        className="inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 text-secondary-foreground absolute top-1 left-1 z-20 h-7 w-7 rounded-full bg-white/90 backdrop-blur-sm shadow-lg hover:bg-white"
+        className="ds-botao--mapa inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 text-secondary-foreground absolute top-1 left-1 z-20 h-7 w-7 rounded-full bg-white/90 backdrop-blur-sm shadow-lg hover:bg-white"
       >
         <X className="w-5 h-5 text-slate-700" />
       </Button>
 
       {selectionMode ? (
-        <div className="absolute top-4 right-4 z-20 rounded-lg border border-slate-200 bg-white/95 px-3 py-2 text-xs text-slate-700 shadow-sm max-w-[min(90vw,18rem)]">
+        <div className="absolute top-4 right-4 z-20 rounded-lg border border-slate-200 bg-white/95 ds-cor-cheia max-md:bg-[var(--ds-superficie)] max-md:backdrop-blur-none px-3 py-2 text-xs text-slate-700 shadow-sm max-w-[min(90vw,18rem)]">
           Clique nas áreas do mapa para vincular ao cocho
           {selectedCount > 0 ? ` · ${selectedCount} selecionada(s)` : ""}
           {satNote ? (
@@ -538,63 +560,38 @@ export default function SelecaoAreasMapa({
         </div>
       ) : (
         <div className="absolute top-4 right-4 z-20 flex flex-col items-end gap-2">
-          <DropdownMenu>
+          {/* D-PROD-495: no celular as ações abrem na folha de menu (igual no app e no site), com as mesmas ações. */}
+          <DropdownMenu open={menuDeAcoes && !celular} onOpenChange={setMenuDeAcoes}>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" className="h-8 text-xs bg-white/90">
+              <Button variant="outline" size="sm" className="ds-botao--mapa h-8 text-xs bg-white/90 ds-cor-cheia max-md:bg-[var(--ds-superficie)] max-md:backdrop-blur-none">
                 <Layers className="w-3.5 h-3.5 mr-2" /> Ações em Lote
                 {selectedCount > 0 ? ` (${selectedCount})` : ""}
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem
-                onClick={() => {
-                  setBatchType("aproveitamento");
-                  setBatchValue("Alta");
-                }}
-                className="text-xs"
-              >
-                <CheckSquare className="w-3.5 h-3.5 mr-2" /> Definir Aproveitamento
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => {
-                  setBatchType("uso");
-                  setBatchValue("Pastagem");
-                }}
-                className="text-xs"
-              >
-                <Flag className="w-3.5 h-3.5 mr-2" /> Definir Tipo de Uso
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => {
-                  setBatchType("cultura");
-                  setBatchValue("Brachiaria");
-                }}
-                className="text-xs"
-              >
-                <Flag className="w-3.5 h-3.5 mr-2" /> Definir Tipo de Cultura
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => {
-                  setBatchType("cor");
-                  setBatchValue(CORES_DISPONIVEIS[4].cor);
-                }}
-                className="text-xs"
-              >
-                <Palette className="w-3.5 h-3.5 mr-2" /> Definir Cor
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => {
-                  setBatchType("renumerar");
-                  setStartNumber("1");
-                }}
-                className="text-xs"
-              >
-                <Layers className="w-3.5 h-3.5 mr-2" /> Reatribuir Códigos
-              </DropdownMenuItem>
+              {ACOES_EM_LOTE.map((a) => (
+                <React.Fragment key={a.id}>
+                  <DropdownMenuItem onClick={() => acaoEmLote(a.id)} className="text-xs">
+                    <a.Icone className="w-3.5 h-3.5 mr-2" /> {a.rotulo}
+                  </DropdownMenuItem>
+                </React.Fragment>
+              ))}
             </DropdownMenuContent>
           </DropdownMenu>
+          <FolhaDeMenu
+            aberta={celular && menuDeAcoes}
+            aoFechar={() => setMenuDeAcoes(false)}
+            titulo="Ações em Lote"
+            itens={ACOES_EM_LOTE.map((a) => ({ id: a.id, titulo: a.rotulo }))}
+            iconeDe={(id) => {
+              const Icone = ACOES_EM_LOTE.find((a) => a.id === id)?.Icone;
+              return Icone ? <Icone aria-hidden="true" /> : null;
+            }}
+            aoEscolher={acaoEmLote}
+            testId="acoes-em-lote"
+          />
           {satNote ? (
-            <div className="rounded bg-white/90 px-2 py-1 text-[10px] text-slate-500 shadow max-w-[14rem] text-right">
+            <div className="rounded bg-white/90 ds-cor-cheia max-md:bg-[var(--ds-superficie)] max-md:backdrop-blur-none px-2 py-1 text-[10px] text-slate-500 shadow max-w-[14rem] text-right">
               Ruas (OpenFreeMap). {satNote}
             </div>
           ) : null}
@@ -603,7 +600,7 @@ export default function SelecaoAreasMapa({
 
       {selectionMode && (
         <div className="absolute bottom-4 right-4 z-20 flex items-center gap-2" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
-          <Button type="button" variant="outline" size="sm" className="h-8 text-xs bg-white/95" onClick={onClose}>
+          <Button type="button" variant="outline" size="sm" className="ds-botao--mapa h-8 text-xs bg-white/95 ds-cor-cheia max-md:bg-[var(--ds-superficie)] max-md:backdrop-blur-none" onClick={onClose}>
             Cancelar
           </Button>
           <Button

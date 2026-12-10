@@ -4,8 +4,9 @@ import { Badge } from "@/components/ui/badge";
 import { AlertTriangle, TrendingUp, Beef, MapPin, Droplets, BarChart3, Scale, Target } from "lucide-react";
 import { fmtNum, fmtHa, fmtKg } from "../common/formatNumber";
 import { categoriaDoGrupo } from "@/domain/rebanho/nomeDoGrupo";
+import { TEXTO_UA, uaDoGrupo } from "@/domain/pastagem/unidadeAnimal";
 
-export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplementacao, pontosReferencia = [] }) {
+export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplementacao, pontosReferencia = [], capacidades = null }) {
   const insights = useMemo(() => {
     const result = [];
 
@@ -207,13 +208,15 @@ export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplemen
     }
 
     // ─── Análise de Lotação e Manejo da Pastagem ───
-    // 1 UA = 450 kg PV (padrão Embrapa)
-    // UA do animal = peso médio / 450
+    // UA pela regra da fazenda (MAIKE-UA-FORRAGEM): por peso (1 UA = 450 kg PV, o padrão), por categoria ou por % do PV
     // UA total do lote = UA individual × quantidade de animais
     // UA total do pasto = soma de todas as UA dos lotes no pasto
     // Taxa de lotação = UA total do pasto / área efetiva (ha)
-    // Capacidade do pasto = área (ha) × capacidade de suporte (UA/ha) → campo capacidade_maxima
-    // Percentual de utilização = (UA atual / capacidade máxima) × 100
+    // Capacidade do pasto (D-PROD-465) = a de `capacidades` (a mesma do Detalhes do pasto): pelo crescimento medido no
+    // próprio pasto × 50% de aproveitamento ÷ 10 kg MS por UA × ha; sem ele, a digitada no cadastro; sem as duas, a
+    // estimada pela curva do capim (D-PROD-475); sem capim, o pasto fica sem capacidade. Sem `capacidades`, a digitada
+    // (`capacidade_maxima`).
+    // Percentual de utilização = (UA atual / capacidade) × 100
 
     const analiseAreas = [];
     let totalUA = 0;
@@ -230,18 +233,17 @@ export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplemen
       // Calcular UA total do pasto
       let uaArea = 0;
       lotesArea.forEach(l => {
-        const pesoMedio = l.peso_medio_kg || 0;
-        const qtd = l.quantidade_cabecas || 0;
-        const uaIndividual = pesoMedio / 450;
-        uaArea += uaIndividual * qtd;
+        uaArea += uaDoGrupo(l) ?? 0;
       });
       totalUA += uaArea;
 
       const cabTotal = lotesArea.reduce((s, l) => s + (l.quantidade_cabecas || 0), 0);
       const taxaLotacao = haEfetiva > 0 ? uaArea / haEfetiva : 0;
       
-      // Capacidade de suporte: campo capacidade_maxima (em UA)
-      const capacidadeMaxUA = area.capacidade_maxima || 0;
+      // Capacidade de suporte (em UA): a calculada; a digitada só quando a tela não passa as calculadas.
+      const capacidadeMaxUA = capacidades && typeof capacidades === 'object'
+        ? Number(capacidades[String(area.id)]?.ua) || 0
+        : Number(area.capacidade_maxima) || 0;
       totalCapacidade += capacidadeMaxUA;
 
       // Percentual de utilização
@@ -281,7 +283,7 @@ export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplemen
         tipo: 'ua_total',
         icone: Scale,
         cor: 'text-violet-700 bg-violet-50 border-violet-200',
-        titulo: `Unidade Animal (1 UA = 450 kg PV)`,
+        titulo: `Unidade Animal (${TEXTO_UA})`,
         texto: `Taxa média: ${fmtNum(uaHaMedia, 2)} UA/ha${percentGeral !== null ? `  •  Utilização geral: ${fmtNum(percentGeral, 0)}%` : ''}`,
         valores: [
           { label: 'UA Total', valor: fmtNum(totalUA, 1) },
@@ -349,7 +351,7 @@ export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplemen
     }
 
     return result;
-  }, [lotes, areas, eventosSupl, pontosSuplementacao]);
+  }, [lotes, areas, eventosSupl, pontosSuplementacao, capacidades]);
 
   return (
     <div className="space-y-2 max-h-[70vh] overflow-y-auto">

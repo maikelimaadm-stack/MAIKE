@@ -7,11 +7,20 @@
  * `createEditorMap`, `new maplibregl.Marker(...)` etc. como antes — a biblioteca já está carregada quando eles rodam.
  */
 import { useEffect, useState } from "react";
+import { avisarArquivoNaoVeio } from "@/lib/app/arquivoNaoVeio";
 
 /** @type {any} */
 let modulo = null;
 /** @type {Promise<any> | null} */
 let pedido = null;
+
+/** O último pedido falhou (D-PROD-474): com internet, quase sempre é a janela numa versão antiga do site. */
+let falhou = false;
+
+/** `true` quando o último carregamento da biblioteca falhou. */
+export function mapLibreNaoVeio() {
+  return falhou;
+}
 
 /** A biblioteca, se já carregou; senão `null` (não pede nada). */
 export function mapLibreCarregada() {
@@ -29,10 +38,14 @@ export function carregarMapLibre() {
     pedido = Promise.all([import("maplibre-gl"), import("maplibre-gl/dist/maplibre-gl.css")])
       .then(([m]) => {
         modulo = m?.default ?? m;
+        falhou = false;
         return modulo;
       })
       .catch((erro) => {
         pedido = null;
+        falhou = true;
+        // D-PROD-477: no site, o arquivo que não veio quase sempre é versão nova publicada: confere já e avisa.
+        avisarArquivoNaoVeio();
         throw erro;
       });
   }

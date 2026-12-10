@@ -17,6 +17,7 @@ export {
   registrarBaixaRebanhoServidor,
   listarPosicoesRebanhoServidor,
   consultarCabecasNoPeriodoServidor,
+  consultarSaldosRebanhoServidor,
   registrarTransferenciaLedgerServidor,
   editarInformacaoPosicaoServidor,
   registrarIdentificadorRebanhoServidor,

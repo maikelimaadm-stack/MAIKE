@@ -24,6 +24,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
 import { API_FAKE, escolherOpcao, instalarBackendFake } from './fixtures/gestaoBackendFake.js';
 import { criarEstadoLancamentos, rotearLancamentos, semearDocumento } from './fixtures/lancamentosFakeCore.js';
+import { carregarCabecalhoDoCelular, escolherNoMenuDoCabecalho } from './fixtures/cabecalhoDoCelular.jsx';
 
 const sessao = vi.hoisted(() => ({ permissao: /** @type {any} */ (null), clienteId: 'cli-1' }));
 const mapa = vi.hoisted(() => ({ refresh: /** @type {any} */ (null) }));
@@ -120,11 +121,14 @@ let backend;
 
 const montar = async () => {
   const { default: LancamentosFinanceiros } = await import('@/pages/LancamentosFinanceiros');
+  const ComCabecalhoDoCelular = await carregarCabecalhoDoCelular();
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false }, mutations: { retry: false } } });
   render(
     <QueryClientProvider client={queryClient}>
       <Toaster />
-      <LancamentosFinanceiros />
+      <ComCabecalhoDoCelular>
+        <LancamentosFinanceiros />
+      </ComCabecalhoDoCelular>
     </QueryClientProvider>,
   );
   return queryClient;
@@ -147,10 +151,12 @@ const selecionarLinha = async (id) => {
   await clicar(within(celula.closest('tr')).getByLabelText('Selecionar linha'));
 };
 const barra = (nome) => screen.getByRole('button', { name: nome });
-/** Celular (cards): marca o card do parceiro e abre pelo modo "Registro". */
+/** Celular (lista em linhas, D-PROD-497): a linha do parceiro. Tocar nela marca o lançamento. */
+const linhaDoParceiro = async (parceiro) => (await screen.findAllByTestId('b1-card')).find((l) => l.textContent.includes(parceiro));
+/** Celular: marca a linha do parceiro e abre pelo "⋯ › Registro" do cabeçalho (D-PROD-491). */
 const abrirPeloCard = async (parceiro) => {
-  await clicar(await screen.findByLabelText(`Selecionar ${parceiro}`));
-  await clicar(barra('Registro'));
+  await clicar(await linhaDoParceiro(parceiro));
+  await escolherNoMenuDoCabecalho('Registro');
   await waitFor(() => expect(screen.queryByTestId('carregando-lancamento')).toBeNull());
 };
 const naturezaDaLinha = (k, j) => screen.getByTestId(`seletor-natureza-item-${k}-${j}`).getAttribute('aria-label');
@@ -433,7 +439,7 @@ describe('DUP — Duplicar abre um formulário NOVO a partir do detalhe completo
     emCelular(390);
     const doc = semearDocumento(estado, compraPorItem(), { confirmar: true });
     await montar();
-    await clicar(await screen.findByLabelText('Selecionar AGROPECUÁRIA BOA VISTA'));
+    await clicar(await linhaDoParceiro('AGROPECUÁRIA BOA VISTA'));
     await clicar(barra('Duplicar'));
     const faixa = await screen.findByTestId('faixa-copia');
     expect(faixa).toHaveTextContent(`Cópia do lançamento nº ${doc.numero} — novo rascunho`);

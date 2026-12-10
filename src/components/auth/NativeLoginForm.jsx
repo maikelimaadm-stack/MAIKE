@@ -325,7 +325,7 @@ const NativeLoginForm = ({ onAutenticado, entrar }) => {
             <button
               type="submit"
               disabled={enviando}
-              className="mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#16a34a] px-4 text-base font-semibold text-white shadow-lg shadow-green-600/25 transition hover:bg-[#15803d] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#40de63]/40 active:scale-[0.99] disabled:cursor-wait disabled:opacity-70"
+              className="ds-botao ds-botao--principal mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#16a34a] px-4 text-base font-semibold text-white shadow-lg shadow-green-600/25 transition hover:bg-[#15803d] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#40de63]/40 active:scale-[0.99] disabled:cursor-wait disabled:opacity-70"
             >
               {enviando ? <Loader2 aria-hidden className="h-5 w-5 animate-spin" /> : null}
               {enviando ? 'Entrando…' : 'Entrar'}

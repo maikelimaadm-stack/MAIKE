@@ -22,6 +22,7 @@ import {
   unidadeDoAbastecimentoDoProduto,
 } from "@/lib/abastecimentoRegras";
 import { CODIGO_ENVIO_PENDENTE, codigoDoServidor, ehRecusaDefinitiva, ehResultadoIncerto } from "@/services/operacaoFinanceiraService";
+import SimNao from "@/components/common/SimNao";
 
 /** Campo de texto das janelas (motivo do cancelamento): o desenho do campo do motor Base1. */
 export const CTL_DIALOGO = "b1-janela__ctl";
@@ -475,15 +476,14 @@ export function DialogoCancelarAbastecimento({ aberto, registro, onFechar, onEnv
         />
       </label>
       {motivoCurto ? <p className="text-[12px] text-red-700">Informe pelo menos 3 caracteres.</p> : null}
-      <label className="flex min-w-0 items-start gap-2 text-[13px]">
-        <input
-          type="checkbox"
+      <label className="mk-simnao flex min-w-0 items-start gap-2 text-[13px]">
+        <SimNao
           className="mt-0.5 shrink-0 accent-red-600"
           style={{ width: 20, height: 20 }}
           checked={ciente}
           disabled={enviando}
-          onChange={(e) => setCiente(e.target.checked)}
-          data-testid="cancelamento-ciente"
+          onChange={setCiente}
+          testId="cancelamento-ciente"
         />
         <span className="min-w-0 break-words">
           {externo

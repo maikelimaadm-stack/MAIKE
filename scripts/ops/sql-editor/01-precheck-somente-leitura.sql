@@ -13,7 +13,7 @@ WITH
 esperado AS (
   SELECT '7692130048193495360'::text AS sid, 'postgres'::text AS banco
 ),
--- 89 tabelas de tenant (com cliente_id; D-PROD-162; + TipoAtividade, D-PROD-182; + CADESTACOES, D-PROD-188; + CADCURVAGANHO, D-PROD-189; + ApontamentoAtividade, D-PROD-190; + ApontamentoAtividadeItem e ApontamentoAtividadeItemConsumoLote, D-PROD-193; − essas 3 e + Atividade e AtividadeApontamento, D-PROD-200; + AtividadeApontamentoProduto, AtividadeApontamentoProdutoConsumoLote e AtividadeApontamentoMaquina, D-PROD-202; + CADFORMULACAO, CADFORMULACAOINGREDIENTE e CADFORMULACAOREGRA, D-PROD-203; + LEITURACOCHO, D-PROD-205; + Funcionario, Servico, AtividadeApontamentoMaoObra e AtividadeApontamentoServico, D-PROD-207; − Funcionario, D-PROD-208, + CADCULTURAS, D-PROD-215, + MEDICAOFORRAGEM, D-PROD-219, + AtividadeArea, D-PROD-249, + 3 das Entradas do Estoque, D-PROD-257, + MotivoEntradaEstoque, D-PROD-259, + 4 da saída manual do Estoque, D-PROD-264, + 3 do ajuste de inventário, D-PROD-272, + AtividadePlantio, D-PROD-274, + Planejamento e PlanejamentoArea, D-PROD-276, + ProdutoUnidadeConversao, D-PROD-288, + as 3 do Diário da máquina, D-PROD-323, − 16 das atividades, D-PROD-383, + as 3 das tarefas no padrão de campo, D-PROD-392, + CADANIMAISLINHA, D-PROD-396, + as 3 da migração do modelo do rebanho, D-PROD-400, − essas 3 e Lote → CADANIMAIS, D-PROD-411, + TipoAtividade, Atividades fatia A) na ordem segura de exclusão (filha → mãe) + Cliente.
+-- 99 tabelas de tenant (com cliente_id; D-PROD-162; + TipoAtividade, D-PROD-182; + ModeloProcesso e ModeloProcessoEtapa, Atividades fatia B; + ProcessoArea e ProcessoAreaEtapa, Atividades fatia C; + ApontamentoAtividade, Atividades fatia D; + ModeloProcessoEtapaProduto, ProcessoAreaEtapaProduto e ApontamentoAtividadeProduto, Atividades fatia E1; + ApontamentoAtividadeMaquina e ApontamentoAtividadeMaoObra, Atividades fatia E2; + CADESTACOES, D-PROD-188; + CADCURVAGANHO, D-PROD-189; + ApontamentoAtividade, D-PROD-190; + ApontamentoAtividadeItem e ApontamentoAtividadeItemConsumoLote, D-PROD-193; − essas 3 e + Atividade e AtividadeApontamento, D-PROD-200; + AtividadeApontamentoProduto, AtividadeApontamentoProdutoConsumoLote e AtividadeApontamentoMaquina, D-PROD-202; + CADFORMULACAO, CADFORMULACAOINGREDIENTE e CADFORMULACAOREGRA, D-PROD-203; + LEITURACOCHO, D-PROD-205; + Funcionario, Servico, AtividadeApontamentoMaoObra e AtividadeApontamentoServico, D-PROD-207; − Funcionario, D-PROD-208, + CADCULTURAS, D-PROD-215, + MEDICAOFORRAGEM, D-PROD-219, + AtividadeArea, D-PROD-249, + 3 das Entradas do Estoque, D-PROD-257, + MotivoEntradaEstoque, D-PROD-259, + 4 da saída manual do Estoque, D-PROD-264, + 3 do ajuste de inventário, D-PROD-272, + AtividadePlantio, D-PROD-274, + Planejamento e PlanejamentoArea, D-PROD-276, + ProdutoUnidadeConversao, D-PROD-288, + as 3 do Diário da máquina, D-PROD-323, − 16 das atividades, D-PROD-383, + as 3 das tarefas no padrão de campo, D-PROD-392, + CADANIMAISLINHA, D-PROD-396, + as 3 da migração do modelo do rebanho, D-PROD-400, − essas 3 e Lote → CADANIMAIS, D-PROD-411, + TipoAtividade, Atividades fatia A, + ModeloProcesso e ModeloProcessoEtapa, Atividades fatia B, + ProcessoArea e ProcessoAreaEtapa, Atividades fatia C, + ApontamentoAtividade, Atividades fatia D; + ModeloProcessoEtapaProduto, ProcessoAreaEtapaProduto e ApontamentoAtividadeProduto, Atividades fatia E1; + ApontamentoAtividadeMaquina e ApontamentoAtividadeMaoObra, Atividades fatia E2) na ordem segura de exclusão (filha → mãe) + Cliente.
 -- D-PROD-383: as 16 tabelas das atividades (Atividade*, TipoAtividade, Servico, Planejamento*) saíram; a mesma ordem vale
 -- no 02, no 03 e no 04 (a impressão segue a ordem).
 -- R2E-P1/R1 (D-PROD-107): tarefas (que apontam para posições) e o ledger do rebanho entram primeiro
@@ -23,6 +23,9 @@ tenant(nome, ord) AS (
     -- D-PROD-211 (Fatia 5): o abastecimento (e as fatias FIFO dele) sai antes do tanque, do bem e dos centros
     -- (abaixo); só as fatias FIFO o referenciam.
     -- D-PROD-383: as 16 tabelas das atividades (Atividade*, TipoAtividade, Servico, Planejamento*) saíram.
+    -- ATIVIDADES-E2: as máquinas e a mão de obra do apontamento antes do apontamento, da Empresa, do BemPatrimonial e
+    -- do Fornecedor (RESTRICT/CASCADE), que elas referenciam.
+    'ApontamentoAtividadeMaquina','ApontamentoAtividadeMaoObra',
     'AbastecimentoBemConsumoLote','AbastecimentoBem',
     -- D-PROD-392: os responsáveis, os anexos e os comentários da tarefa saem antes dela (anexo antes do comentário).
     'TarefaResponsavel','AnexoTarefa','ComentarioTarefa',
@@ -56,6 +59,9 @@ tenant(nome, ord) AS (
     'LEITURACOCHO',
     -- D-PROD-219: as medições de forragem antes de AreaPastagem, CADCULTURAS e Empresa (RESTRICT), que elas referenciam.
     'MEDICAOFORRAGEM',
+    -- ATIVIDADES-E1: os produtos previstos e gastos antes do apontamento, das etapas, do Produto, do LocalEstoque e da
+    -- MovimentacaoEstoque (RESTRICT/CASCADE), que eles referenciam.
+    'ApontamentoAtividadeProduto','ProcessoAreaEtapaProduto','ModeloProcessoEtapaProduto',
     -- D-PROD-215: o Cadastro de Culturas referencia Empresa (RESTRICT). D-PROD-216: a Área passou a referenciar a
     -- cultura (RESTRICT): a CADCULTURAS sai logo DEPOIS de AreaPastagem, e a Empresa foi para o fim (antes de Cliente) —
     -- nenhuma tabela da lista a referencia depois dela, e ela só referencia Cliente.
@@ -67,7 +73,7 @@ tenant(nome, ord) AS (
     'ManejoTecnicoRebanho','Marca','MovimentacaoEstoque','MovimentacaoMapa','MovimentacaoPecuaria',
     'OperacaoIdempotente','Permissao','PontoReferencia','PontoSuplementacao','ProdutoUnidadeConversao','Produto','RegistroAnexo',
     'SuplementacaoEvento','SuplementacaoLote','UnidadeMedida','Usuario','CADANIMAISLINHA','CADANIMAIS',
-    'TipoTarefa','TipoAtividade','AreaPastagem','CADCULTURAS','GrupoAtividade','Setor','Empresa','Cliente'
+    'TipoTarefa','ApontamentoAtividade','ProcessoAreaEtapa','ProcessoArea','ModeloProcessoEtapa','ModeloProcesso','TipoAtividade','AreaPastagem','CADCULTURAS','GrupoAtividade','Setor','Empresa','Cliente'
   ]::text[]) WITH ORDINALITY
 ),
 -- Preservadas: catálogo global + identidade do proprietário (nunca tocadas).
@@ -163,8 +169,8 @@ base(ordem, item, valor, esperado, status) AS (
   SELECT 5, 'das 7 migrations da PR, pendentes', (SELECT novas_pendentes::text FROM mig), '7 antes / 0 depois',
          CASE WHEN ((SELECT concluidas FROM mig) = 18 AND (SELECT novas_pendentes FROM mig) = 7) OR ((SELECT concluidas FROM mig) >= 25 AND (SELECT novas_pendentes FROM mig) = 0) THEN 'OK' ELSE 'PARAR' END
   UNION ALL
-  SELECT 6, 'tabelas em public', (SELECT count(*)::text FROM tabelas), '40 antes / 104 depois (53 + 5 do ledger R2E + 3 de Gestão P1 + 1 de Gestão P2 + 8 de Gestão P3-01 + 1 de Gestão P3-02 + 1 de Gestão P3-03 + 10 de Patrimônio P1-01 + 3 de Patrimônio P1-02 − 13 + 7 do Patrimônio simplificado, D-PROD-162, + 1 TipoAtividade, D-PROD-182, + 1 CADESTACOES, D-PROD-188, + 1 CADCURVAGANHO, D-PROD-189, + 1 ApontamentoAtividade, D-PROD-190, + 2 de itens do apontamento, D-PROD-193, − 3 do apontamento antigo + 2 da atividade em dois níveis, D-PROD-200, + 3 das linhas de produto e de máquina, D-PROD-202, + 3 das Formulações, D-PROD-203, + 1 LEITURACOCHO, D-PROD-205, + 4 da mão de obra e do serviço, D-PROD-207, − Funcionario, D-PROD-208, + CADCULTURAS, D-PROD-215, + MEDICAOFORRAGEM, D-PROD-219, + AtividadeArea, D-PROD-249, + 3 das Entradas do Estoque, D-PROD-257, + MotivoEntradaEstoque, D-PROD-259, + 4 da saída manual do Estoque, D-PROD-264, + 3 do ajuste de inventário, D-PROD-272, + AtividadePlantio, D-PROD-274, + Planejamento e PlanejamentoArea, D-PROD-276, + ProdutoUnidadeConversao, D-PROD-288, + as 3 do Diário da máquina, D-PROD-323, − 16 das atividades, D-PROD-383, + as 3 das tarefas no padrão de campo, D-PROD-392, + CADANIMAISLINHA, D-PROD-396, + as 3 da migração do modelo do rebanho, D-PROD-400, − essas 3 e Lote → CADANIMAIS, D-PROD-411, + TipoAtividade, Atividades fatia A)',
-         CASE WHEN (SELECT count(*) FROM tabelas) = CASE WHEN (SELECT concluidas FROM mig) >= 25 THEN 104 ELSE 40 END THEN 'OK' ELSE 'PARAR' END
+  SELECT 6, 'tabelas em public', (SELECT count(*)::text FROM tabelas), '40 antes / 114 depois (53 + 5 do ledger R2E + 3 de Gestão P1 + 1 de Gestão P2 + 8 de Gestão P3-01 + 1 de Gestão P3-02 + 1 de Gestão P3-03 + 10 de Patrimônio P1-01 + 3 de Patrimônio P1-02 − 13 + 7 do Patrimônio simplificado, D-PROD-162, + 1 TipoAtividade, D-PROD-182, + 1 CADESTACOES, D-PROD-188, + 1 CADCURVAGANHO, D-PROD-189, + 1 ApontamentoAtividade, D-PROD-190, + 2 de itens do apontamento, D-PROD-193, − 3 do apontamento antigo + 2 da atividade em dois níveis, D-PROD-200, + 3 das linhas de produto e de máquina, D-PROD-202, + 3 das Formulações, D-PROD-203, + 1 LEITURACOCHO, D-PROD-205, + 4 da mão de obra e do serviço, D-PROD-207, − Funcionario, D-PROD-208, + CADCULTURAS, D-PROD-215, + MEDICAOFORRAGEM, D-PROD-219, + AtividadeArea, D-PROD-249, + 3 das Entradas do Estoque, D-PROD-257, + MotivoEntradaEstoque, D-PROD-259, + 4 da saída manual do Estoque, D-PROD-264, + 3 do ajuste de inventário, D-PROD-272, + AtividadePlantio, D-PROD-274, + Planejamento e PlanejamentoArea, D-PROD-276, + ProdutoUnidadeConversao, D-PROD-288, + as 3 do Diário da máquina, D-PROD-323, − 16 das atividades, D-PROD-383, + as 3 das tarefas no padrão de campo, D-PROD-392, + CADANIMAISLINHA, D-PROD-396, + as 3 da migração do modelo do rebanho, D-PROD-400, − essas 3 e Lote → CADANIMAIS, D-PROD-411, + TipoAtividade, Atividades fatia A, + ModeloProcesso e ModeloProcessoEtapa, Atividades fatia B, + ProcessoArea e ProcessoAreaEtapa, Atividades fatia C, + ApontamentoAtividade, Atividades fatia D; + ModeloProcessoEtapaProduto, ProcessoAreaEtapaProduto e ApontamentoAtividadeProduto, Atividades fatia E1; + ApontamentoAtividadeMaquina e ApontamentoAtividadeMaoObra, Atividades fatia E2)',
+         CASE WHEN (SELECT count(*) FROM tabelas) = CASE WHEN (SELECT concluidas FROM mig) >= 25 THEN 114 ELSE 40 END THEN 'OK' ELSE 'PARAR' END
   UNION ALL
   SELECT 7, 'views/partições/estrangeiras em public', (SELECT count(*)::text FROM tabelas WHERE tipo <> 'r'), '0',
          CASE WHEN (SELECT count(*) FROM tabelas WHERE tipo <> 'r') = 0 THEN 'OK' ELSE 'PARAR' END
@@ -222,7 +228,7 @@ base(ordem, item, valor, esperado, status) AS (
 ),
 contrato AS (
   SELECT (SELECT concluidas FROM mig) >= 25 AND (SELECT novas_pendentes FROM mig) = 0
-         AND (SELECT count(*) FROM tabelas) = 104
+         AND (SELECT count(*) FROM tabelas) = 114
          AND (SELECT count(*) FROM tabelas WHERE tipo <> 'r') = 0
          AND NOT EXISTS (SELECT 1 FROM tabelas WHERE nome NOT IN (SELECT nome FROM tenant UNION SELECT nome FROM preservada UNION SELECT '_prisma_migrations'))
          AND (SELECT count(*) FROM tabelas WHERE NOT rls) = 0

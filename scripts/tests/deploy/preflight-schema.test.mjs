@@ -131,6 +131,42 @@ const COLUNAS_OK = [
   { table_name: 'PosicaoRebanho', column_name: 'fator_consumo' },
   // ATIVIDADES-A: o "Gera atividade" do tipo de tarefa.
   { table_name: 'TipoTarefa', column_name: 'tipo_atividade_id' },
+  // MAIKE-UA-FORRAGEM: a regra da UA da fazenda, a UA por cabeça da categoria e a forragem da cultura (kg de MS por cm e
+  // o crescimento de cada mês).
+  { table_name: 'Empresa', column_name: 'ua_modelo' },
+  { table_name: 'Empresa', column_name: 'ua_percentual_pv' },
+  { table_name: 'CADCATEGORIA', column_name: 'ua_cabeca' },
+  { table_name: 'CADCULTURAS', column_name: 'kg_ms_por_cm' },
+  { table_name: 'CADCULTURAS', column_name: 'crescimento_jan' },
+  { table_name: 'CADCULTURAS', column_name: 'crescimento_fev' },
+  { table_name: 'CADCULTURAS', column_name: 'crescimento_mar' },
+  { table_name: 'CADCULTURAS', column_name: 'crescimento_abr' },
+  { table_name: 'CADCULTURAS', column_name: 'crescimento_mai' },
+  { table_name: 'CADCULTURAS', column_name: 'crescimento_jun' },
+  { table_name: 'CADCULTURAS', column_name: 'crescimento_jul' },
+  { table_name: 'CADCULTURAS', column_name: 'crescimento_ago' },
+  { table_name: 'CADCULTURAS', column_name: 'crescimento_set' },
+  { table_name: 'CADCULTURAS', column_name: 'crescimento_out' },
+  { table_name: 'CADCULTURAS', column_name: 'crescimento_nov' },
+  { table_name: 'CADCULTURAS', column_name: 'crescimento_dez' },
+  { table_name: 'CADCULTURAS', column_name: 'crescimento_aguas' },
+  { table_name: 'CADCULTURAS', column_name: 'crescimento_transicao' },
+  { table_name: 'CADCULTURAS', column_name: 'crescimento_seca' },
+  // ATIVIDADES-B: as etapas do modelo de processo.
+  { table_name: 'ModeloProcessoEtapa', column_name: 'tipo_atividade_id' },
+  // ATIVIDADES-C: o processo aplicado na área e as etapas dele.
+  { table_name: 'ProcessoArea', column_name: 'modelo_processo_id' },
+  { table_name: 'ProcessoAreaEtapa', column_name: 'tipo_atividade_id' },
+  // ATIVIDADES-D: a situação da etapa e o apontamento do dia.
+  { table_name: 'ProcessoAreaEtapa', column_name: 'situacao' },
+  { table_name: 'ApontamentoAtividade', column_name: 'processo_area_etapa_id' },
+  // ATIVIDADES-E1: os produtos na atividade e a exclusão lógica do apontamento.
+  { table_name: 'ApontamentoAtividade', column_name: 'excluido_em' },
+  { table_name: 'ProcessoAreaEtapaProduto', column_name: 'produto_id' },
+  { table_name: 'ApontamentoAtividadeProduto', column_name: 'movimentacao_estoque_id' },
+  // ATIVIDADES-E2: as máquinas e a mão de obra do apontamento.
+  { table_name: 'ApontamentoAtividadeMaquina', column_name: 'leitura_final' },
+  { table_name: 'ApontamentoAtividadeMaoObra', column_name: 'parceiro_id' },
 ];
 const TABELAS_OK = TABELAS_PROTEGIDAS.map((tabela) => ({ tabela, rls: true }));
 const PAPEIS_OK = { clientes_com_usuario_ativo: 1, administradores_ativos: 1, clientes_sem_administrador: 0 };

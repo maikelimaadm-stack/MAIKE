@@ -66,6 +66,13 @@ model Cliente {
   gruposAtividade    GrupoAtividade[]
   tiposTarefa        TipoTarefa[]
   tiposAtividade     TipoAtividade[]
+  // ATIVIDADES-B — modelos de processo (a receita do serviço em etapas) e as etapas deles.
+  modelosProcesso       ModeloProcesso[]
+  modelosProcessoEtapas ModeloProcessoEtapa[]
+  // ATIVIDADES-C — processos aplicados nas áreas (o planejamento) e as etapas deles.
+  processosArea         ProcessoArea[]
+  processosAreaEtapas   ProcessoAreaEtapa[]
+  apontamentosAtividade ApontamentoAtividade[]
   // D-PROD-188 — estações (águas/transição/seca) por fazenda; tabela CADESTACOES.
   estacoes           CadEstacao[]
   // D-PROD-189 — curvas de ganho de peso (GMD por estação) por fazenda; tabela CADCURVAGANHO.
@@ -132,6 +139,11 @@ model Cliente {
   motivosSaidaEstoque          MotivoSaidaEstoque[] // D-PROD-264
   saidasEstoque                SaidaEstoque[]
   saidasEstoqueItens           SaidaEstoqueItem[]
+  modeloProcessoEtapaProdutos   ModeloProcessoEtapaProduto[]  // ATIVIDADES-E1
+  processoAreaEtapaProdutos     ProcessoAreaEtapaProduto[]
+  apontamentoAtividadeProdutos  ApontamentoAtividadeProduto[]
+  apontamentoAtividadeMaquinas  ApontamentoAtividadeMaquina[] // ATIVIDADES-E2
+  apontamentoAtividadeMaoObras  ApontamentoAtividadeMaoObra[]
   saidasEstoqueEventos         SaidaEstoqueEvento[]
   ajustesEstoque               AjusteEstoque[] // D-PROD-272
   ajustesEstoqueItens          AjusteEstoqueItem[]
@@ -599,11 +611,321 @@ model TipoAtividade {
   cliente      Cliente        @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
   grupo        GrupoAtividade @relation(fields: [cliente_id, grupo_atividade_id], references: [cliente_id, id], onDelete: Restrict)
   tiposTarefa  TipoTarefa[]
+  etapasModeloProcesso ModeloProcessoEtapa[]
+  etapasProcessoArea   ProcessoAreaEtapa[]
 
   @@unique([cliente_id, id])
   @@unique([cliente_id, grupo_atividade_id, nome])
   @@index([cliente_id, grupo_atividade_id])
   @@index([cliente_id, ativo])
+}
+
+// ---------------------------------------------------------------------------
+// ModeloProcesso — ATIVIDADES-B: a "receita" de um serviço em várias etapas
+// (ex.: Reforma completa de pastagem), cadastrada uma vez. Só cadastro: não
+// aplica em área nem cria atividade. Nome único por cliente. Domínio do
+// vale_para: CHECK na migration; o serviço valida antes com frase clara.
+// ---------------------------------------------------------------------------
+model ModeloProcesso {
+  id         String   @id @default(cuid())
+  cliente_id String   @db.VarChar(64)
+  nome       String   @db.VarChar(255)
+  vale_para  String   @default("PASTAGEM") @db.VarChar(16)
+  descricao  String?  @db.VarChar(2000)
+  ativo      Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  cliente Cliente               @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  etapas  ModeloProcessoEtapa[]
+  // ATIVIDADES-C — processos aplicados com este modelo (RESTRICT: modelo com processo não sai).
+  processosArea ProcessoArea[]
+
+  @@unique([cliente_id, id])
+  @@unique([cliente_id, nome])
+  @@index([cliente_id, ativo])
+}
+
+// ---------------------------------------------------------------------------
+// ModeloProcessoEtapa — ATIVIDADES-B: etapa do modelo, na ordem 1..n sem buraco
+// (o servidor renumera ao salvar). `tipo_atividade_nome` é cache do nome, como
+// `grupo_atividade_nome`. O dia previsto NÃO é gravado: é a soma dos
+// `dias_apos_anterior` até a etapa (função pura). Sai junto com o modelo
+// (CASCADE); o tipo de atividade com etapa ligada não sai (RESTRICT).
+// ---------------------------------------------------------------------------
+model ModeloProcessoEtapa {
+  id                  String   @id @default(cuid())
+  cliente_id          String   @db.VarChar(64)
+  modelo_processo_id  String   @db.VarChar(64)
+  ordem               Int
+  tipo_atividade_id   String   @db.VarChar(64)
+  tipo_atividade_nome String   @db.VarChar(255)
+  dias_apos_anterior  Int      @default(0)
+  observacao          String?  @db.VarChar(2000)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  cliente       Cliente        @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  modelo        ModeloProcesso @relation(fields: [cliente_id, modelo_processo_id], references: [cliente_id, id], onDelete: Cascade)
+  tipoAtividade TipoAtividade  @relation(fields: [cliente_id, tipo_atividade_id], references: [cliente_id, id], onDelete: Restrict)
+  produtos      ModeloProcessoEtapaProduto[] // ATIVIDADES-E1
+
+  @@unique([cliente_id, id])
+  @@unique([cliente_id, modelo_processo_id, ordem])
+  @@index([cliente_id, tipo_atividade_id])
+}
+
+// ---------------------------------------------------------------------------
+// ProcessoArea — ATIVIDADES-C: um Modelo de processo aplicado num pasto, com a
+// data de início. É o planejamento: NÃO lança atividade, NÃO marca etapa feita,
+// NÃO mexe em estoque, custo nem carência. `empresa_id` vem da área (nunca do
+// corpo); `area_nome` e `modelo_processo_nome` são o retrato do momento.
+// `situacao` ABERTO | CANCELADO é conferida no serviço (sem CHECK de domínio: a
+// fatia D acrescenta CONCLUIDO sem mexer no banco). Só 1 processo ABERTO por área:
+// índice único PARCIAL `ProcessoArea_area_aberto_key` (cliente_id, area_id)
+// WHERE situacao = 'ABERTO', criado só na migration (o Prisma não descreve índice
+// parcial). As datas previstas das etapas NÃO são gravadas: são calculadas.
+// ---------------------------------------------------------------------------
+model ProcessoArea {
+  id                   String   @id @default(cuid())
+  cliente_id           String   @db.VarChar(64)
+  empresa_id           String   @db.VarChar(64)
+  area_id              String   @db.VarChar(64)
+  area_nome            String   @db.VarChar(255)
+  modelo_processo_id   String   @db.VarChar(64)
+  modelo_processo_nome String   @db.VarChar(255)
+  data_inicio          DateTime @db.Date
+  area_trabalhada_ha   Decimal  @db.Decimal(14, 4)
+  situacao             String   @default("ABERTO") @db.VarChar(16)
+  motivo_cancelamento  String?  @db.VarChar(2000)
+  observacao           String?  @db.VarChar(2000)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  cliente Cliente             @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  empresa Empresa             @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
+  area    AreaPastagem        @relation(fields: [cliente_id, area_id], references: [cliente_id, id], onDelete: Restrict)
+  modelo  ModeloProcesso      @relation(fields: [cliente_id, modelo_processo_id], references: [cliente_id, id], onDelete: Restrict)
+  etapas  ProcessoAreaEtapa[]
+
+  @@unique([cliente_id, id])
+  @@index([cliente_id, empresa_id, situacao])
+  @@index([cliente_id, area_id])
+  @@index([cliente_id, modelo_processo_id])
+}
+
+// ---------------------------------------------------------------------------
+// ProcessoAreaEtapa — ATIVIDADES-C: CÓPIA da etapa do modelo no momento de
+// aplicar (editar o modelo depois não muda o processo). Nesta fatia a etapa não
+// tem situação nem data real. Sai junto com o processo (CASCADE); o tipo de
+// atividade com etapa ligada não sai (RESTRICT).
+// ---------------------------------------------------------------------------
+model ProcessoAreaEtapa {
+  id                  String   @id @default(cuid())
+  cliente_id          String   @db.VarChar(64)
+  processo_area_id    String   @db.VarChar(64)
+  ordem               Int
+  tipo_atividade_id   String   @db.VarChar(64)
+  tipo_atividade_nome String   @db.VarChar(255)
+  dias_apos_anterior  Int      @default(0)
+  observacao          String?  @db.VarChar(2000)
+  // ATIVIDADES-D: PENDENTE | EM_ANDAMENTO | FEITA | PULADA (validado no serviço). Mantida pelo servidor na mesma
+  // transação do apontamento; o app nunca manda a situação. Anulável e sem padrão (regra EXPAND do deploy): vazia
+  // = PENDENTE (as etapas que já existiam); as etapas novas já nascem com 'PENDENTE'.
+  situacao            String?   @db.VarChar(16)
+  data_conclusao      DateTime? @db.Date
+  motivo_pulo         String?   @db.VarChar(2000)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  cliente       Cliente                @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  processo      ProcessoArea           @relation(fields: [cliente_id, processo_area_id], references: [cliente_id, id], onDelete: Cascade)
+  tipoAtividade TipoAtividade          @relation(fields: [cliente_id, tipo_atividade_id], references: [cliente_id, id], onDelete: Restrict)
+  apontamentos  ApontamentoAtividade[]
+  produtos      ProcessoAreaEtapaProduto[] // ATIVIDADES-E1
+
+  @@unique([cliente_id, id])
+  @@unique([cliente_id, processo_area_id, ordem])
+  @@index([cliente_id, tipo_atividade_id])
+}
+
+// ---------------------------------------------------------------------------
+// ATIVIDADES-D — Apontamento: o que foi feito NUM DIA numa etapa do processo. Uma etapa pode ter vários.
+// empresa_id vem do processo; usuario_id/usuario_nome vêm da sessão; medido_em é a cópia do tipo na hora de lançar.
+// A FK para a etapa é RESTRICT: é ela que impede excluir um processo com apontamento. Sem produto, máquina, mão de
+// obra, custo nem carência (fatias E e F).
+// ---------------------------------------------------------------------------
+model ApontamentoAtividade {
+  id                     String   @id @default(cuid())
+  cliente_id             String   @db.VarChar(64)
+  empresa_id             String   @db.VarChar(64)
+  processo_area_etapa_id String   @db.VarChar(64)
+  data                   DateTime @db.Date
+  quantidade             Decimal  @db.Decimal(14, 4)
+  medido_em              String   @db.VarChar(16)
+  concluiu_etapa         Boolean  @default(false)
+  observacao             String?  @db.VarChar(2000)
+  usuario_id             String   @db.VarChar(64)
+  usuario_nome           String   @db.VarChar(255)
+  /// ATIVIDADES-E1 — exclusão lógica: o apontamento excluído some das telas e das contas, e as linhas de produto ficam com o estorno.
+  excluido_em            DateTime?
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  cliente  Cliente                       @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  empresa  Empresa                       @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
+  etapa    ProcessoAreaEtapa             @relation(fields: [cliente_id, processo_area_etapa_id], references: [cliente_id, id], onDelete: Restrict)
+  produtos ApontamentoAtividadeProduto[] // ATIVIDADES-E1
+  maquinas ApontamentoAtividadeMaquina[] // ATIVIDADES-E2
+  maoObra  ApontamentoAtividadeMaoObra[]
+
+  @@unique([cliente_id, id])
+  @@index([cliente_id, processo_area_etapa_id, data])
+  @@index([cliente_id, empresa_id])
+}
+
+/// ATIVIDADES-E1 — produto previsto numa etapa do Modelo de processo, com a dose por hectare na unidade de estoque do produto.
+model ModeloProcessoEtapaProduto {
+  id                       String   @id @default(cuid())
+  cliente_id               String   @db.VarChar(64)
+  modelo_processo_etapa_id String   @db.VarChar(64)
+  ordem                    Int
+  produto_id               String   @db.VarChar(64)
+  dose_por_ha              Decimal  @db.Decimal(14, 4)
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+
+  cliente Cliente             @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  etapa   ModeloProcessoEtapa @relation(fields: [cliente_id, modelo_processo_etapa_id], references: [cliente_id, id], onDelete: Cascade)
+  produto Produto             @relation(fields: [cliente_id, produto_id], references: [cliente_id, id], onDelete: Restrict)
+
+  @@unique([cliente_id, id])
+  @@unique([cliente_id, modelo_processo_etapa_id, produto_id])
+  @@index([cliente_id, produto_id])
+}
+
+/// ATIVIDADES-E1 — cópia do produto previsto na etapa do processo da área (o produto da fazenda do processo).
+model ProcessoAreaEtapaProduto {
+  id                     String   @id @default(cuid())
+  cliente_id             String   @db.VarChar(64)
+  processo_area_etapa_id String   @db.VarChar(64)
+  ordem                  Int
+  produto_id             String   @db.VarChar(64)
+  produto_nome           String   @db.VarChar(255)
+  unidade                String   @db.VarChar(16)
+  dose_por_ha            Decimal  @db.Decimal(14, 4)
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  cliente Cliente           @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  etapa   ProcessoAreaEtapa @relation(fields: [cliente_id, processo_area_etapa_id], references: [cliente_id, id], onDelete: Cascade)
+  produto Produto           @relation(fields: [cliente_id, produto_id], references: [cliente_id, id], onDelete: Restrict)
+
+  @@unique([cliente_id, id])
+  @@unique([cliente_id, processo_area_etapa_id, produto_id])
+  @@index([cliente_id, produto_id])
+}
+
+/// ATIVIDADES-E1 — produto gasto num apontamento: cada linha é uma saída do estoque (origem processo_area) e,
+/// quando o apontamento é editado ou excluído, o estorno dela. A linha nunca é apagada.
+model ApontamentoAtividadeProduto {
+  id                       String   @id @default(cuid())
+  cliente_id               String   @db.VarChar(64)
+  empresa_id               String   @db.VarChar(64)
+  apontamento_atividade_id String   @db.VarChar(64)
+  ordem                    Int
+  produto_id               String   @db.VarChar(64)
+  local_estoque_id         String   @db.VarChar(64)
+  unidade                  String   @db.VarChar(8)
+  quantidade               Decimal  @db.Decimal(14, 4)
+  fator                    Decimal  @db.Decimal(14, 4)
+  quantidade_estoque       Decimal  @db.Decimal(14, 4)
+  movimentacao_estoque_id  String   @db.VarChar(64)
+  movimentacao_estorno_id  String?  @db.VarChar(64)
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+
+  cliente     Cliente              @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  empresa     Empresa              @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
+  apontamento ApontamentoAtividade @relation(fields: [cliente_id, apontamento_atividade_id], references: [cliente_id, id], onDelete: Restrict)
+  produto     Produto              @relation(fields: [cliente_id, produto_id], references: [cliente_id, id], onDelete: Restrict)
+  local       LocalEstoque         @relation(fields: [cliente_id, local_estoque_id], references: [cliente_id, id], onDelete: Restrict)
+  movimento   MovimentacaoEstoque  @relation("ApontamentoProdutoMovimento", fields: [cliente_id, movimentacao_estoque_id], references: [cliente_id, id], onDelete: Restrict)
+  estorno     MovimentacaoEstoque? @relation("ApontamentoProdutoEstorno", fields: [cliente_id, movimentacao_estorno_id], references: [cliente_id, id], onDelete: Restrict)
+
+  @@unique([cliente_id, id])
+  @@unique([cliente_id, movimentacao_estoque_id])
+  @@unique([cliente_id, movimentacao_estorno_id])
+  @@index([cliente_id, apontamento_atividade_id])
+  @@index([cliente_id, empresa_id])
+  @@index([cliente_id, produto_id])
+  @@index([cliente_id, local_estoque_id])
+}
+
+/// ATIVIDADES-E2 — máquina de um apontamento: o bem (máquina ou veículo), o implemento opcional e as leituras do medidor.
+/// A inicial vem da série do bem (a maior leitura até a data); a final é digitada. A linha nunca é apagada: trocar as
+/// máquinas ou excluir o apontamento marca `excluido_em`. A leitura final entra na série do medidor do bem.
+model ApontamentoAtividadeMaquina {
+  id                       String    @id @default(cuid())
+  cliente_id               String    @db.VarChar(64)
+  empresa_id               String    @db.VarChar(64)
+  apontamento_atividade_id String    @db.VarChar(64)
+  ordem                    Int
+  bem_id                   String    @db.VarChar(64)
+  implemento_bem_id        String?   @db.VarChar(64)
+  /// HORIMETRO | ODOMETRO | CICLOS, copiado do bem.
+  medidor_tipo             String    @db.VarChar(16)
+  medidor_unidade          String?   @db.VarChar(8)
+  leitura_inicial          Decimal   @db.Decimal(14, 4)
+  leitura_final            Decimal   @db.Decimal(14, 4)
+  /// leitura_final − leitura_inicial (CHECK), na unidade do medidor.
+  uso                      Decimal   @db.Decimal(14, 4)
+  /// Custo de uso do cadastro do bem no dia do lançamento (a conta é da fatia F). Nulo sem custo cadastrado.
+  custo_unitario           Decimal?  @db.Decimal(14, 4)
+  excluido_em              DateTime?
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime  @updatedAt
+
+  cliente     Cliente              @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  empresa     Empresa              @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
+  apontamento ApontamentoAtividade @relation(fields: [cliente_id, apontamento_atividade_id], references: [cliente_id, id], onDelete: Restrict)
+  bem         BemPatrimonial       @relation("ApontamentoMaquinaBem", fields: [cliente_id, empresa_id, bem_id], references: [cliente_id, empresa_id, id], onDelete: Restrict)
+  implemento  BemPatrimonial?      @relation("ApontamentoMaquinaImplemento", fields: [cliente_id, empresa_id, implemento_bem_id], references: [cliente_id, empresa_id, id], onDelete: Restrict)
+
+  @@unique([cliente_id, id])
+  @@index([cliente_id, apontamento_atividade_id])
+  @@index([cliente_id, empresa_id])
+  @@index([cliente_id, bem_id, leitura_final])
+  @@index([cliente_id, empresa_id, implemento_bem_id])
+}
+
+/// ATIVIDADES-E2 — mão de obra de um apontamento: o parceiro com o papel Funcionário, em horas ou diárias. A linha
+/// nunca é apagada: trocar a mão de obra ou excluir o apontamento marca `excluido_em`.
+model ApontamentoAtividadeMaoObra {
+  id                       String    @id @default(cuid())
+  cliente_id               String    @db.VarChar(64)
+  empresa_id               String    @db.VarChar(64)
+  apontamento_atividade_id String    @db.VarChar(64)
+  ordem                    Int
+  parceiro_id              String    @db.VarChar(64)
+  /// HORA | DIARIA (CHECK).
+  unidade                  String    @db.VarChar(8)
+  quantidade               Decimal   @db.Decimal(14, 4)
+  /// Custo da hora ou da diária do cadastro no dia do lançamento (a conta é da fatia F). Nulo sem custo cadastrado.
+  custo_unitario           Decimal?  @db.Decimal(14, 4)
+  excluido_em              DateTime?
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime  @updatedAt
+
+  cliente     Cliente              @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  empresa     Empresa              @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
+  apontamento ApontamentoAtividade @relation(fields: [cliente_id, apontamento_atividade_id], references: [cliente_id, id], onDelete: Restrict)
+  parceiro    Fornecedor           @relation(fields: [cliente_id, parceiro_id], references: [cliente_id, id], onDelete: Restrict)
+
+  @@unique([cliente_id, id])
+  @@index([cliente_id, apontamento_atividade_id])
+  @@index([cliente_id, empresa_id])
+  @@index([cliente_id, parceiro_id])
 }
 
 // ---------------------------------------------------------------------------
@@ -663,6 +985,27 @@ model Cultura {
   altura_saida_cm   Decimal? @db.Decimal(6, 1)
   // D-PROD-223 — descanso normal do pasto (dias), para o farol estimado. 1..365 pela API.
   dias_descanso     Int?
+  // MAIKE-UA-FORRAGEM — densidade da forragem (kg MS/ha por cm de altura) e crescimento por mês (kg MS/ha/dia).
+  // Nulos = a sugestão pela espécie; a densidade ainda se ajusta com as amostras de corte da fazenda.
+  kg_ms_por_cm      Decimal? @db.Decimal(6, 1)
+  crescimento_jan   Decimal? @db.Decimal(6, 1)
+  crescimento_fev   Decimal? @db.Decimal(6, 1)
+  crescimento_mar   Decimal? @db.Decimal(6, 1)
+  crescimento_abr   Decimal? @db.Decimal(6, 1)
+  crescimento_mai   Decimal? @db.Decimal(6, 1)
+  crescimento_jun   Decimal? @db.Decimal(6, 1)
+  crescimento_jul   Decimal? @db.Decimal(6, 1)
+  crescimento_ago   Decimal? @db.Decimal(6, 1)
+  crescimento_set   Decimal? @db.Decimal(6, 1)
+  crescimento_out   Decimal? @db.Decimal(6, 1)
+  crescimento_nov   Decimal? @db.Decimal(6, 1)
+  crescimento_dez   Decimal? @db.Decimal(6, 1)
+  // MAIKE-SITUACAO-CAPIM — o crescimento (kg MS/ha/dia) em cada situação do capim que a fazenda marca nas estações:
+  // verde (AGUAS), mais ou menos (TRANSICAO) e seco (SECA). Vem preenchido pela lista de referência e a fazenda edita.
+  // Nulo = sem estimativa. Os 12 meses acima ficaram sem uso (saem numa CONTRACT própria).
+  crescimento_aguas     Decimal? @db.Decimal(6, 1)
+  crescimento_transicao Decimal? @db.Decimal(6, 1)
+  crescimento_seca      Decimal? @db.Decimal(6, 1)
   observacoes       String?  @db.VarChar(2000)
   ativo             Boolean  @default(true)
   createdAt         DateTime @default(now())
@@ -932,6 +1275,8 @@ model AreaPastagem {
   // MAIKE-ENTREGA3 — a área numa reforma de pastagem.
   // D-PROD-219 — medições de forragem do pasto.
   medicoesForragem MedicaoForragem[]
+  // ATIVIDADES-C — processos aplicados no pasto (RESTRICT: área com processo não sai).
+  processosArea ProcessoArea[]
   @@unique([cliente_id, numero_area])
   @@unique([cliente_id, id])
   @@index([cliente_id, empresa_id])
@@ -1200,6 +1545,7 @@ model LocalEstoque {
   itensFinanceiros OperacaoFinanceiraItem[]
   entradasEstoqueItens EntradaEstoqueItem[]
   saidasEstoqueItens   SaidaEstoqueItem[] // D-PROD-264
+  apontamentosAtividadeProdutos ApontamentoAtividadeProduto[] // ATIVIDADES-E1
   ajustesEstoqueItens  AjusteEstoqueItem[] // D-PROD-272
   // D-PROD-159 — abastecimentos que baixaram estoque deste local.
   abastecimentosBem AbastecimentoBem[]
@@ -1286,6 +1632,9 @@ model Produto {
   itensFinanceiros OperacaoFinanceiraItem[]
   entradasEstoqueItens EntradaEstoqueItem[]
   saidasEstoqueItens   SaidaEstoqueItem[] // D-PROD-264
+  etapasModeloProcesso  ModeloProcessoEtapaProduto[]  // ATIVIDADES-E1
+  etapasProcessoArea    ProcessoAreaEtapaProduto[]
+  apontamentosAtividade ApontamentoAtividadeProduto[]
   ajustesEstoqueItens  AjusteEstoqueItem[] // D-PROD-272
   // D-PROD-157 (R2) — vínculos a tipos de combustível (só relação Prisma; zero DDL em Produto).
   tanquesAceitos    TanqueBemProduto[]
@@ -1508,6 +1857,10 @@ model Empresa {
   /// D-PROD-122 (S1/H1): fuso IANA da fazenda ("America/Cuiaba"). Define o
   /// "hoje" do ledger do rebanho; nulo = não configurado (fato novo falha fechado).
   fuso_horario       String?  @db.VarChar(64)
+  // MAIKE-UA-FORRAGEM — como a fazenda calcula a UA: PESO (peso ÷ 450, o padrão quando nulo), CATEGORIA (UA por cabeça
+  // da Categoria de Manejo) ou PERCENTUAL_PV (consumo em % do peso vivo ÷ 10 kg MS). Valores válidos na API.
+  ua_modelo          String?  @db.VarChar(16)
+  ua_percentual_pv   Decimal? @db.Decimal(4, 2)
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
@@ -1541,6 +1894,11 @@ model Empresa {
   // D-PROD-215 — culturas da fazenda.
   culturas               Cultura[]
   medicoesForragem       MedicaoForragem[]
+  processosArea          ProcessoArea[] // ATIVIDADES-C
+  apontamentosAtividade  ApontamentoAtividade[] // ATIVIDADES-D
+  apontamentosAtividadeProdutos ApontamentoAtividadeProduto[] // ATIVIDADES-E1
+  apontamentosAtividadeMaquinas ApontamentoAtividadeMaquina[] // ATIVIDADES-E2
+  apontamentosAtividadeMaoObras ApontamentoAtividadeMaoObra[]
   // D-PROD-190 — apontamentos de atividade da fazenda.
   // D-PROD-249 — as áreas das atividades da fazenda.
   // MAIKE-ENTREGA2 — os dados do plantio de pastagem.
@@ -1616,6 +1974,7 @@ model Fornecedor {
   bensComoFornecedor   BemPatrimonial[]   @relation("BemPatrimonialFornecedor")
   // D-PROD-207 — parceiro (prestador) da linha de serviço do apontamento.
   // D-PROD-208 — funcionário ou terceiro da linha de mão de obra.
+  apontamentosMaoObra  ApontamentoAtividadeMaoObra[] // ATIVIDADES-E2
 
   entradasEstoque      EntradaEstoque[] // D-PROD-259
   @@unique([cliente_id, id])
@@ -1649,6 +2008,8 @@ model CategoriaManejo {
   // D-PROD-198: peso que a categoria quer atingir (kg por cabeça), opcional; a
   // projeção do lote mostra quando ele chega lá.
   peso_objetivo_kg      Decimal? @db.Decimal(10, 2)
+  // MAIKE-UA-FORRAGEM — UA por cabeça da categoria (modelo CATEGORIA da fazenda). Nulo = a sugestão pelo nome/idade.
+  ua_cabeca             Decimal? @db.Decimal(5, 3)
   ativo                 Boolean  @default(true)
   createdAt             DateTime @default(now())
   updatedAt             DateTime @updatedAt
@@ -1955,6 +2316,8 @@ model MovimentacaoEstoque {
   itemEntradaEstoqueEstorno EntradaEstoqueItem?     @relation("EntradaEstoqueItemEstorno")
   itemSaidaEstoque          SaidaEstoqueItem?       @relation("SaidaEstoqueItemMovimento") // D-PROD-264
   itemSaidaEstoqueEstorno   SaidaEstoqueItem?       @relation("SaidaEstoqueItemEstorno")
+  itemApontamentoProduto        ApontamentoAtividadeProduto? @relation("ApontamentoProdutoMovimento") // ATIVIDADES-E1
+  itemApontamentoProdutoEstorno ApontamentoAtividadeProduto? @relation("ApontamentoProdutoEstorno")
   itemAjusteEstoque         AjusteEstoqueItem?      @relation("AjusteEstoqueItemMovimento") // D-PROD-272
   itemAjusteEstoqueEstorno  AjusteEstoqueItem?      @relation("AjusteEstoqueItemEstorno")
   itemFinanceiroEstorno OperacaoFinanceiraItem? @relation("OperacaoFinanceiraItemEstorno")
@@ -3226,6 +3589,8 @@ model BemPatrimonial {
   abastecimentos AbastecimentoBem[]
   // D-PROD-200 — atividades (cabeçalho) que têm este bem como máquina.
   // D-PROD-202 — linhas de máquina (como máquina e como implemento).
+  apontamentosMaquina    ApontamentoAtividadeMaquina[] @relation("ApontamentoMaquinaBem") // ATIVIDADES-E2
+  apontamentosImplemento ApontamentoAtividadeMaquina[] @relation("ApontamentoMaquinaImplemento")
 
   @@unique([cliente_id, id])
   @@unique([cliente_id, empresa_id, id])

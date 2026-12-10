@@ -15,6 +15,7 @@
 
 import { Prisma } from '@prisma/client';
 import { getPrismaClient } from '../../database/prismaClient.js';
+import { uaPorCabeca } from '../../shared/pecuaria/unidadeAnimal.js';
 
 /**
  * Campos devolvidos ao cliente HTTP.
@@ -65,7 +66,15 @@ const SELECAO = Object.freeze({
  */
 const SELECAO_COM_CULTURA = Object.freeze({
   ...SELECAO,
-  cultura: { select: { id: true, codigo: true, nome: true, tipo: true, altura_entrada_cm: true, altura_saida_cm: true, dias_descanso: true } },
+  // MAIKE-UA-FORRAGEM: e a espécie, a densidade e o crescimento (a forragem do pasto em kg MS/ha sem o cadastro de Culturas).
+  cultura: {
+    select: {
+      id: true, codigo: true, nome: true, tipo: true, especie: true, altura_entrada_cm: true, altura_saida_cm: true, dias_descanso: true, kg_ms_por_cm: true,
+      crescimento_jan: true, crescimento_fev: true, crescimento_mar: true, crescimento_abr: true, crescimento_mai: true, crescimento_jun: true, crescimento_jul: true, crescimento_ago: true, crescimento_set: true, crescimento_out: true, crescimento_nov: true, crescimento_dez: true,
+      // MAIKE-SITUACAO-CAPIM: o crescimento com o capim verde, mais ou menos e seco.
+      crescimento_aguas: true, crescimento_transicao: true, crescimento_seca: true,
+    },
+  },
 });
 
 /**
@@ -179,14 +188,26 @@ export const gadoPorArea = async (clienteId, { areaIds = null, tx } = {}) => {
   const cliente = tx || getPrismaClient();
   if (Array.isArray(areaIds) && areaIds.length === 0) return new Map();
   const soAreas = Array.isArray(areaIds) ? Prisma.sql`AND a.id = ANY(${areaIds}::text[])` : Prisma.empty;
-  const linhas = /** @type {Array<{area_id: string, cabecas: number, kg: number}>} */ (await cliente.$queryRaw`
-    SELECT p.area_id, SUM(p.quantidade_cabecas)::float8 AS cabecas, SUM(p.quantidade_cabecas * COALESCE(p.peso_medio_kg, 0))::float8 AS kg
+  // Uma linha por posição (grupo): a UA de cada grupo é cabeças × peso médio ÷ 450 kg (D-PROD-465: regra única).
+  const linhas = /** @type {Array<Record<string, any>>} */ (await cliente.$queryRaw`
+    SELECT p.area_id, p.quantidade_cabecas::float8 AS cabecas, p.peso_medio_kg::float8 AS peso
       FROM "PosicaoRebanho" p
       JOIN "AreaPastagem" a ON a.cliente_id = p.cliente_id AND a.id = p.area_id AND a.empresa_id = p.empresa_id
      WHERE p.cliente_id = ${clienteId} ${soAreas}
-       AND p.quantidade_cabecas > 0
-     GROUP BY p.area_id`);
-  return new Map(linhas.map((l) => [l.area_id, { cabecas: Number(l.cabecas) || 0, kg: Number(l.kg) || 0 }]));
+       AND p.quantidade_cabecas > 0`);
+  /** @type {Map<string, {cabecas: number, kg: number, ua: number}>} */
+  const porArea = new Map();
+  for (const l of linhas) {
+    const cab = Number(l.cabecas) || 0;
+    const peso = Number(l.peso) || 0;
+    const porCabeca = uaPorCabeca({ peso_kg: peso });
+    const atual = porArea.get(l.area_id) || { cabecas: 0, kg: 0, ua: 0 };
+    atual.cabecas += cab;
+    atual.kg += cab * peso;
+    if (porCabeca !== null) atual.ua += cab * porCabeca;
+    porArea.set(l.area_id, atual);
+  }
+  return porArea;
 };
 
 /**

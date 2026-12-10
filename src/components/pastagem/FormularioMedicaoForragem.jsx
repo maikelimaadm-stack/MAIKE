@@ -33,11 +33,13 @@ const campoNumero = (t) => (String(t ?? "").trim() ? String(t).trim() : undefine
  *   area: { id: string, empresa_id: string, nome?: string, tamanho_hectares?: number|string|null, altura_entrada_cm?: number|null, altura_saida_cm?: number|null },
  *   cultura?: { codigo?: string, nome?: string, altura_entrada_cm?: number|null, altura_saida_cm?: number|null } | null,
  *   hoje: string,
+ *   kgMsPorCm?: number | null,
  *   onCancel: () => void,
  *   onSaved?: (medicao: any) => void,
  * }} props
+ * `kgMsPorCm` (MAIKE-UA-FORRAGEM): densidade da régua da cultura, para a prévia da massa em kg MS/ha.
  */
-export default function FormularioMedicaoForragem({ area, cultura = null, hoje, onCancel, onSaved }) {
+export default function FormularioMedicaoForragem({ area, cultura = null, hoje, kgMsPorCm = null, onCancel, onSaved }) {
   const [form, setForm] = useState({
     data_medicao: hoje, metodo: "REGUA", leituras: [], novaLeitura: "", situacao: "",
     quadro_m2: "", qtd_amostras: "", peso_verde_g: "", peso_seco_g: "", materia_seca_pct: "", observacoes: "",
@@ -193,7 +195,7 @@ export default function FormularioMedicaoForragem({ area, cultura = null, hoje, 
               type="button"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => adicionarLeitura({ manterFoco: true })}
-              className="shrink-0 w-14 rounded-xl bg-[#40de63] text-white text-2xl font-semibold leading-none active:opacity-80"
+              className="ds-botao ds-botao--icone ds-botao--principal shrink-0 self-center w-14 rounded-xl bg-[#40de63] text-white text-2xl font-semibold leading-none active:opacity-80"
               aria-label="Adicionar leitura" data-testid="medicao-adicionar-leitura"
             >+</button>
           </div>
@@ -213,6 +215,11 @@ export default function FormularioMedicaoForragem({ area, cultura = null, hoje, 
               <b>Média {fmt(media)} cm</b> ({leituras.valores.length} {leituras.valores.length === 1 ? "leitura" : "leituras"})
               {situacaoRegua ? <> — <b>{ROTULO_SITUACAO[situacaoRegua]}</b>{situacaoRegua === "DESCANSO" && entrada !== null ? `. Fica pronto a partir de ${fmt(entrada)} cm.` : "."}</> : ". Sem as alturas do pasto ou da cultura, só a média."}
               {leituras.invalidas.length ? <> Ignorada(s): {leituras.invalidas.join(", ")}.</> : null}
+              {kgMsPorCm ? (
+                <span className="block" data-testid="medicao-massa-regua">
+                  ≈ <b>{fmtInt(media * kgMsPorCm)} kg MS/ha</b> pela régua ({fmt(kgMsPorCm)} kg MS/ha por cm).
+                </span>
+              ) : null}
             </LancLoteAviso>
           ) : null}
           </Cartao>

@@ -9,6 +9,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ApiError, API_ERROR_CODES } from '@/apis/_core/ApiError';
 
+const plataforma = vi.hoisted(() => ({ atual: 'web' }));
+vi.mock('@capacitor/core', () => ({ Capacitor: { getPlatform: () => plataforma.atual } }));
+
 const perguntar = vi.fn();
 let opcoesDoFluxo = null;
 vi.mock('@/services/assistenteService', () => ({
@@ -151,5 +154,31 @@ describe('AssistenteFlutuante', () => {
     vi.stubEnv('VITE_ASSISTENTE_LIGADO', 'true');
     expect(await carregar()).toBe(true);
     vi.unstubAllEnvs();
+  });
+
+  it('iOS: fica desligado mesmo com VITE_ASSISTENTE_LIGADO=true', async () => {
+    vi.resetModules();
+    vi.stubEnv('VITE_ASSISTENTE_LIGADO', 'true');
+    plataforma.atual = 'ios';
+    try {
+      const { assistenteLigado } = await import('@/components/assistente/assistenteLigado');
+      expect(assistenteLigado()).toBe(false);
+    } finally {
+      plataforma.atual = 'web';
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('Android: segue a variável de build (ligado com VITE_ASSISTENTE_LIGADO=true)', async () => {
+    vi.resetModules();
+    vi.stubEnv('VITE_ASSISTENTE_LIGADO', 'true');
+    plataforma.atual = 'android';
+    try {
+      const { assistenteLigado } = await import('@/components/assistente/assistenteLigado');
+      expect(assistenteLigado()).toBe(true);
+    } finally {
+      plataforma.atual = 'web';
+      vi.unstubAllEnvs();
+    }
   });
 });

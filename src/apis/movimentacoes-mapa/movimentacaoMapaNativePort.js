@@ -95,6 +95,14 @@ export const executarBaixaRebanhoNativo = (corpo) =>
 export const listarPosicoesRebanhoNativo = (empresaId) =>
   nativeRequest(`/rebanho/posicoes?empresa_id=${encodeURIComponent(empresaId)}`, { autenticado: true }, ctx('listarPosicoesRebanho'));
 
+/** D-PROD-504: total de cabeças da fazenda numa data (`GET /rebanho/saldos`) — a linha dos 30 dias da tela Início. */
+export const consultarSaldosRebanhoNativo = (empresaId, data) =>
+  nativeRequest(
+    `/rebanho/saldos?empresa_id=${encodeURIComponent(empresaId)}&data=${encodeURIComponent(data)}`,
+    { autenticado: true },
+    ctx('consultarSaldosRebanho'),
+  );
+
 /**
  * Etapa 5 (D-PROD-412): cabeças × dias de cada grupo do pasto no período [de, ate) — o fechamento do consumo do cocho.
  * @param {{ empresaId: string, de: string, ate: string, posicaoIds: string[] }} p

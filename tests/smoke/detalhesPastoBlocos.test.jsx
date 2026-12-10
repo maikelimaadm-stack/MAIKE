@@ -220,7 +220,7 @@ describe("Busca", () => {
     expect(foco).toMatch(/outline-offset:\s*2px/);
     expect(css).not.toMatch(/\.mk-dp-busca:focus-within/);
     const placeholder = regra(".mk-dp .mk-dp-busca__in::placeholder");
-    expect(placeholder).toMatch(/color:\s*#757575/);
+    expect(placeholder).toMatch(/color:\s*var\(--ds-texto-2\)/); // D-PROD-462: o cinza do placeholder é token (tema escuro)
     expect(placeholder).toMatch(/opacity:\s*1/);
   });
 

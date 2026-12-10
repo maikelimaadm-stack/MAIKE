@@ -2,9 +2,11 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from '@/App.jsx'
 import '@/index.css'
+import { iniciarTema } from '@/lib/tema'
 import '@/lib/installToastsDoSistema'
 import '@/lib/installDeleteDialogInterceptor'
 import { iniciarAtualizacaoAutomatica } from '@/lib/app/atualizacaoAutomatica'
+import { iniciarConferenciaDeVersaoDoSite } from '@/lib/app/versaoDoSite'
 import { pedirArmazenamentoPersistente } from '@/lib/offline/armazenamentoPersistente'
 import { isAppNativo } from '@/config/runtimeConfig'
 import { marcarTempoDeAbertura } from '@/lib/app/temposDeAbertura'
@@ -13,6 +15,10 @@ import { prenderTela } from '@/lib/app/telaPresa'
 import { ligarAlturaDaTela } from '@/lib/app/alturaDaTela'
 import { ligarBotaoVoltar } from '@/lib/app/botaoVoltar'
 import { App as AppNativo } from '@capacitor/app'
+import { ligarComportamentoNativoIos } from '@/lib/nativo/comportamentoNativoIos'
+
+// D-PROD-462: tema claro/escuro (o index.html já pôs o data-tema; aqui passa a seguir o aparelho).
+iniciarTema()
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   // <React.StrictMode>
@@ -28,9 +34,14 @@ ligarAlturaDaTela()
 
 // D-PROD-294: app Android/iOS — avisa que este pacote abriu e confere versão nova.
 iniciarAtualizacaoAutomatica()
+// D-PROD-477: o site não tem pacote para baixar; ele confere se saiu versão nova publicada e avisa a pessoa.
+if (!isAppNativo()) iniciarConferenciaDeVersaoDoSite()
 
 // D-PROD-427: no app, o voltar do Android fecha o que está aberto e volta um passo; no Mapa Geral, manda o app para o fundo.
 if (isAppNativo()) ligarBotaoVoltar({ App: AppNativo })
+
+// iOS: seletor de data nativo e hápticos leves (fora do iOS não faz nada).
+ligarComportamentoNativoIos()
 
 // SQLite no app: o banco do aparelho começa a abrir já, junto com a tela (no site responde na hora, sem fazer nada).
 // Assim o mapa não espera a abertura do banco quando pergunta o que está na fila.

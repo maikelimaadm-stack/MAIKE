@@ -10,11 +10,14 @@
 import { listEstacoes, createEstacao, updateEstacao, deleteEstacao } from '@/apis/estacoes';
 import { API_ERROR_CODES } from '@/apis/_core/ApiError';
 
-/** Tipos aceitos pelo servidor, com o rótulo exibido. */
+/**
+ * Tipos aceitos pelo servidor, com o rótulo exibido. D-PROD-490: a estação é a situação do capim marcada pela fazenda
+ * (no mapa ou aqui): verde (AGUAS), mais ou menos (TRANSICAO) ou seco (SECA).
+ */
 export const TIPOS_ESTACAO = Object.freeze([
-  Object.freeze({ value: 'AGUAS', label: 'ÁGUAS' }),
-  Object.freeze({ value: 'TRANSICAO', label: 'TRANSIÇÃO' }),
-  Object.freeze({ value: 'SECA', label: 'SECA' }),
+  Object.freeze({ value: 'AGUAS', label: 'VERDE' }),
+  Object.freeze({ value: 'TRANSICAO', label: 'MAIS OU MENOS' }),
+  Object.freeze({ value: 'SECA', label: 'SECO' }),
 ]);
 
 /** @param {unknown} tipo @returns {string} */

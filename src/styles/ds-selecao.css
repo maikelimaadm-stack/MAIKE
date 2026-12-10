@@ -1,0 +1,136 @@
+/* Design System G3 (D-PROD-462), fase 3 — status, avatares e toggles.
+ *
+ * Folha do Design System, seções 9 e 11:
+ *   - status (<Badge>, .ds-selo): ponto + texto, fundo superfície, borda --ds-borda (sem fundo colorido);
+ *   - avatar do card: neutro (--ds-superficie-3);
+ *   - interruptor: desligado --ds-trilho, ligado --ds-acento, bolinha --ds-bola; caixa de seleção: borda --ds-borda-hover,
+ *     marcada --ds-acento com visto --ds-acento-sobre; foco = borda verde + anel --ds-acento-anel.
+ *
+ * Chips de filtro e segmentados (Registro/Tabela/Cards, barra do mapa, escolhas dos lançamentos) NÃO são
+ * redesenhados aqui: voltaram ao desenho de antes do DS, a pedido do proprietário (como os botões, ds-botoes.css
+ * saiu). As cores dos CSS antigos continuam nos tokens --ds-*, então o tema escuro vale para eles.
+ *
+ * Tamanhos não mudam (alturas e larguras continuam as dos CSS atuais). Mesma técnica das fases 1-2:
+ * cinco ids num :not() vencem as regras antigas (até quatro ids) e as famílias vão em :where() (peso zero).
+ * Sem cor literal: só var(--ds-*).
+ */
+
+/* ── 1. Status: ponto + texto (<Badge> e .ds-selo) ────────────────────────────────────────── */
+:where(.ds-selo):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  min-height: 24px;
+  padding: 0 10px 0 8px !important;
+  border: 1px solid var(--ds-borda) !important;
+  border-radius: var(--ds-r-pill) !important;
+  background: var(--ds-superficie) !important;
+  background-color: var(--ds-superficie) !important;
+  box-shadow: none !important;
+  color: var(--ds-texto-botao) !important;
+  font-size: var(--ds-t-rotulo) !important;
+  font-weight: 600 !important;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+:where(.ds-selo):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)::before {
+  content: "";
+  flex: 0 0 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--ds-r-pill);
+  background: var(--ds-texto-3);
+}
+/* selo com ícone próprio (escudo, cadeado, celular): o ícone já marca, sem ponto */
+:where(.ds-selo):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):has(> svg)::before {
+  content: none;
+}
+:where(.ds-selo) > svg:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  color: var(--ds-texto-2) !important;
+}
+:where(.ds-selo--ok):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)::before { background: var(--ds-acento); }
+:where(.ds-selo--aviso):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)::before { background: var(--ds-aviso); }
+:where(.ds-selo--erro):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)::before { background: var(--ds-erro); }
+:where(.ds-selo--info):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)::before { background: var(--ds-info); }
+
+/* ── 2. Avatar do card: neutro (sem cor própria vinda do dado) ────────────────────────────── */
+:where(.b1-card__avatar):not([style]):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background: var(--ds-superficie-3) !important;
+  background-color: var(--ds-superficie-3) !important;
+  color: var(--ds-texto-botao) !important;
+}
+
+/* ── 3. Interruptor (.mk-ios-switch e .b1-switch, mk-toggles.css) ─────────────────────────── */
+:where(.mk-ios-switch, .b1-switch):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  --mk-toggle-track: var(--ds-trilho);
+}
+:where(.mk-ios-switch.is-on, .b1-switch[aria-checked="true"]):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  --mk-toggle-track: var(--ds-acento);
+}
+:where(.mk-ios-switch .mk-ios-switch__thumb, .b1-switch .b1-switch__thumb):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background: var(--ds-bola) !important;
+}
+:where(.mk-ios-switch, .b1-switch):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):focus-visible {
+  box-shadow: 0 0 0 3px var(--ds-acento-anel) !important;
+  outline: none !important;
+}
+
+/* ── 4. Caixa de seleção e opção (MgCheck, <Checkbox>, nativos) ───────────────────────────── */
+:where(
+  .mg-check,
+  .ds-check,
+  .cadastro-b1 button[role="checkbox"][data-state],
+  body.b1-tela button[role="checkbox"][data-state]
+):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  border: 1.5px solid var(--ds-borda-hover) !important;
+  border-radius: var(--ds-r-check) !important;
+  background: var(--ds-superficie) !important;
+  background-color: var(--ds-superficie) !important;
+  box-shadow: none !important;
+  color: var(--ds-acento-sobre) !important;
+}
+@media (hover: hover) and (pointer: fine) {
+  :where(.mg-check, .ds-check, button[role="checkbox"][data-state]):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):hover:not(.is-locked):not(:disabled) {
+    border-color: var(--ds-texto-2) !important;
+  }
+}
+:where(
+  .mg-check.is-checked,
+  .mg-check.is-indeterminate,
+  .ds-check[data-state="checked"],
+  .ds-check[data-state="indeterminate"],
+  .cadastro-b1 button[role="checkbox"]:is([data-state="checked"], [data-state="indeterminate"]),
+  body.b1-tela button[role="checkbox"]:is([data-state="checked"], [data-state="indeterminate"])
+):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  border-color: var(--ds-acento) !important;
+  background: var(--ds-acento) !important;
+  background-color: var(--ds-acento) !important;
+  color: var(--ds-acento-sobre) !important;
+}
+:where(.mg-check, .ds-check, button[role="checkbox"][data-state]) svg:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  color: var(--ds-acento-sobre) !important;
+  stroke: var(--ds-acento-sobre) !important;
+}
+:where(.mg-check__dash):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background: var(--ds-acento-sobre) !important;
+}
+:where(.mg-check:focus-within, .ds-check:focus-visible, button[role="checkbox"][data-state]:focus-visible):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  border-color: var(--ds-acento) !important;
+  box-shadow: 0 0 0 3px var(--ds-acento-anel) !important;
+  outline: none !important;
+}
+:where(.mg-check.is-locked, .ds-check:disabled):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  border-color: var(--ds-borda) !important;
+  background: var(--ds-superficie-2) !important;
+  background-color: var(--ds-superficie-2) !important;
+  opacity: 0.7;
+}
+:where(.mg-check.is-locked.is-checked, .ds-check:disabled[data-state="checked"]):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  border-color: var(--ds-acento) !important;
+  background: var(--ds-acento) !important;
+  background-color: var(--ds-acento) !important;
+}
+/* caixas e opções nativas: a cor do sistema passa a ser o acento */
+:where(input[type="checkbox"], input[type="radio"]):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  accent-color: var(--ds-acento);
+}

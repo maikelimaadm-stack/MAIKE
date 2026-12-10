@@ -1,10 +1,10 @@
 import { filtroInclui, filtroSemRestricao } from '@/lib/mapaFiltroSelecao';
 import React, { useState, useRef, useEffect, useCallback, useMemo, Suspense } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { getMapaCachedData, refreshMapaCacheEntry } from "@/services/mapaCacheService";
+import { refreshMapaCacheEntry } from "@/services/mapaCacheService";
 import { EVENTO_PERMISSOES_ATUALIZADAS, carregarPermissaoEfetiva, ehAdministrador, getCurrentUser } from "@/services/sessionService";
 import { listarBebedourosAtivos } from "@/services/mapaService";
-import { mapaPrecisaBuscarNoServidor } from "@/components/mapa/invalidarCachesMapa";
+import { lerChaveDoMapa } from "@/components/mapa/lerChaveDoMapa";
 import {
   bebedouroDoPonto, calcularSituacaoPasto, filtrarLotesPorArea, filtrarPontosSuplementacaoPorArea,
   filtrarTarefasPorArea, filtrarTarefasDoMapa, responsaveisDasTarefas, filtroDeAreaAtivo, statusOcupacaoPorArea } from "@/domain/mapa/mapaGeralDerivados";
@@ -32,6 +32,7 @@ import MapaFiltrosAvancados, {
 "../components/mapa/MapaFiltrosAvancados";
 import MapaVisualizacao from "../components/mapa/MapaVisualizacao";
 import MapaLegenda from "../components/mapa/MapaLegenda";
+import SituacaoDoCapim from "../components/mapa/SituacaoDoCapim";
 import useMarcadoresGoogle from "@/components/mapa/useMarcadoresGoogle.js";
 import useMapRenderer from "../components/mapa/useMapRenderer";
 import useSetorAreas from "@/hooks/useSetorAreas";
@@ -50,21 +51,23 @@ import { useVoltar } from "@/lib/app/botaoVoltar";
 import { useLocalizacaoNoMapa } from "@/components/mapa/useLocalizacaoNoMapa";
 import { boundsDasAreas, lerVisaoSalva } from "@/lib/maplibre/mapaGeralRender.js";
 import { parseVertices } from "@/lib/geografia/coords.js";
-import { fraseDoLotePego, fraseDoMoverLotes, toqueNoLoteAoMover, toqueNoPastoAoMover } from "@/domain/mapa/moverLotePorToque";
+import { comoMoverLotes, fraseDoLotePego, fraseDoMoverLotes, toqueNoLoteAoMover, toqueNoPastoAoMover } from "@/domain/mapa/moverLotePorToque";
 import useBasemap from "../components/mapa/useBasemap";
 import BasemapAtribuicao from "../components/mapa/BasemapAtribuicao";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 import { useDiaCivil } from "@/hooks/useDiaCivil";
+import { useForragemDaFazenda } from "@/hooks/useForragemDaFazenda";
 import { listEmpresas } from "@/services/empresaService";
 import { lerFiltrosMapaGeral, salvarFiltrosMapaGeral, normalizarFiltrosMapa, camadasVisiveis, preferenciaAplicada } from "@/lib/mapaGeralFiltrosStorage";
 import { camadasDoFoco, focoEmVigor, focosPermitidos, painelDoFoco } from "@/lib/mapaFoco";
 import { useAuth } from "@/lib/AuthContext";
 import { useFiltroDoAssistente } from "@/hooks/useFiltroDoAssistente";
 import { casarNomes } from "@/domain/assistente/filtroTela";
-import { mensagemFalhaMapa, navegadorTemWebGL, MENSAGEM_WEBGL_DESLIGADO } from "@/lib/maplibre/falhaWebGL";
+import { contextoWebGLPerdido, mensagemFalhaMapa, navegadorTemWebGL, MENSAGEM_WEBGL_DESLIGADO } from "@/lib/maplibre/falhaWebGL";
 import { componenteSobDemanda } from "@/lib/paginaSobDemanda.jsx";
 import { fecharMapaGoogleAberto, limparMapaGoogleOrfao, marcarFalhaDoMapaGoogle, usarMapaGoogle } from "@/lib/mapaNativo/mapaGoogleNativo.js";
 import { categoriaDoGrupo } from "@/domain/rebanho/nomeDoGrupo";
+import { uaDoGrupo } from "@/domain/pastagem/unidadeAnimal";
 
 /** D-PROD-366: o mapa do Google (nativo no app, Maps JavaScript API no site) só é carregado quando ligado. */
 const MapaGoogleNativo = componenteSobDemanda(() => import("@/components/mapa/MapaGoogleNativo.jsx"));
@@ -78,6 +81,8 @@ const DetalhesBebedouro = componenteSobDemanda(() => import("../components/bebed
 const TarefasMapaPanel = componenteSobDemanda(() => import("../components/mapa/TarefasMapaPanel"));
 const DetalhesTarefaMapa = componenteSobDemanda(() => import("../components/mapa/DetalhesTarefaMapa"));
 const MapaInsights = componenteSobDemanda(() => import("../components/mapa/MapaInsights"));
+/** D-PROD-471: a cor do pasto já marcado ao escolher os pastos do cocho no mapa */
+const COR_PASTO_ESCOLHIDO = '#2563eb';
 const EditorNoMapa = componenteSobDemanda(() => import("@/components/mapa/EditorNoMapa.jsx"));
 /** Linhas escondidas no mapa do Google (D-PROD-375): a mesma lista vazia a cada render, sem refazer as linhas. */
 const SEM_LINHAS = Object.freeze([]);
@@ -203,11 +208,14 @@ export default function MapaGeral({ ativo = true } = {}) {
     staleTime: 5 * 60 * 1000,
     refetchOnWindowFocus: false
   });
-  const fusoFazenda = useMemo(() => {
+  const empresaDoMapa = useMemo(() => {
     const lista = Array.isArray(empresasQuery.data) ? empresasQuery.data : [];
-    const empresa = lista.find((e) => String(e?.id) === String(empresaSelecionadaId));
-    return typeof empresa?.fuso_horario === 'string' && empresa.fuso_horario ? empresa.fuso_horario : null;
+    return lista.find((e) => String(e?.id) === String(empresaSelecionadaId)) ?? null;
   }, [empresasQuery.data, empresaSelecionadaId]);
+  const fusoFazenda = useMemo(
+    () => (typeof empresaDoMapa?.fuso_horario === 'string' && empresaDoMapa.fuso_horario ? empresaDoMapa.fuso_horario : null),
+    [empresaDoMapa]
+  );
   const hoje = useDiaCivil(fusoFazenda);
 
   const mapRef = useRef(null);
@@ -319,7 +327,12 @@ export default function MapaGeral({ ativo = true } = {}) {
   const [editorAberto, setEditorAberto] = useState(false);
   // D-PROD-385: a régua de qualquer aba abre o editor no mapa só para medir (sem trocar de tela)
   const [editorSoRegua, setEditorSoRegua] = useState(false);
-  const [itemNoEditor, setItemNoEditor] = useState(/** @type {null | { tipo: 'area' | 'ponto' | 'linha', item: any }} */ (null));
+  const [itemNoEditor, setItemNoEditor] = useState(/** @type {null | { tipo: 'area' | 'ponto' | 'linha' | 'deposito', item: any }} */ (null));
+  // D-PROD-471: o formulário do ponto (aberto no editor) pede para escolher no próprio mapa os pastos do cocho ou o
+  // depósito de origem — `ids`: os pastos já marcados (pintados de azul)
+  const [escolhaNoEditor, setEscolhaNoEditor] = useState(/** @type {null | { tipo: 'areas' | 'deposito', ids: string[] }} */ (null));
+  const escolhaNoEditorRef = useRef(escolhaNoEditor);
+  escolhaNoEditorRef.current = escolhaNoEditor;
   const [desenhoNoEditor, setDesenhoNoEditor] = useState(/** @type {any} */ (null));
   const toqueNoDesenhoRef = useRef(/** @type {null | ((alvo: any) => void)} */ (null));
   // D-PROD-405/408: o Cadastro do Mapa abre aqui o editor direto por um pedido no endereço (`?editor=pontos-lote`,
@@ -338,7 +351,7 @@ export default function MapaGeral({ ativo = true } = {}) {
   const fecharEditor = useCallback(() => {
     const volta = voltarAoCadastroRef.current;
     voltarAoCadastroRef.current = null;
-    setEditorAberto(false); setEditorSoRegua(false); setEditorPedido(null); setItemNoEditor(null); setDesenhoNoEditor(null);
+    setEditorAberto(false); setEditorSoRegua(false); setEditorPedido(null); setItemNoEditor(null); setDesenhoNoEditor(null); setEscolhaNoEditor(null);
     return volta;
   }, []);
   // D-PROD-408: saiu do Mapa Geral com o editor aberto por um pedido (o voltar do aparelho ou do navegador, que já leva
@@ -507,49 +520,19 @@ export default function MapaGeral({ ativo = true } = {}) {
 
   // ─── Queries ───
   const ST = 5 * 60 * 1000;
-  // Primeira leitura de uma chave depois de um cadastro/exclusão que a afeta:
-  // o IndexedDB ainda tem a cópia de antes e o refresh sem force devolveria
-  // essa cópia dentro da janela de 60 s, então vai ao servidor com force. Sem
-  // nada em memória (o mapa voltou depois do gcTime), mostra antes a cópia
-  // local e aplica a resposta quando chegar: em rede lenta o mapa não fica
-  // vazio esperando o servidor.
-  const lerDepoisDeCadastro = async (cacheKey, cacheEmpresa, queryKey) => {
-    if (queryClient.getQueryData(queryKey) === undefined) {
-      const local = await getMapaCachedData(cacheKey, cacheEmpresa);
-      if (local?.length) {
-        refreshMapaCacheEntry(cacheKey, cacheEmpresa, { force: true }).then((fresh) => {
-          queryClient.setQueryData(queryKey, fresh || []);
-        }).catch(() => {});
-        return local;
-      }
-    }
-    return await refreshMapaCacheEntry(cacheKey, cacheEmpresa, { force: true });
-  };
+  // Primeira leitura de uma chave depois de um cadastro/exclusão que a afeta vai ao servidor com force; com rede, a
+  // cópia do aparelho primeiro e o servidor em segundo plano. D-PROD-458: a função de leitura é a MESMA das telas que
+  // dividem a chave com o mapa (`lerChaveDoMapa`): o React Query guarda uma só por chave.
   const createMapaQuery = (cacheKey, options = {}) => ({
     queryKey: ['mapa-cache', cacheKey, empresaSelecionadaId, options.enabledKey || 'default'],
-    queryFn: async () => {
+    queryFn: () => lerChaveDoMapa({
+      queryClient,
+      chave: cacheKey,
       // Ícones e permissões são do TENANT: o mapaCacheService troca a empresa
       // pelo tenant da sessão (antes iam para `__GLOBAL__`, sem dono; D-PROD-137).
-      const cacheEmpresa = empresaSelecionadaId;
-      const queryKey = ['mapa-cache', cacheKey, empresaSelecionadaId, options.enabledKey || 'default'];
-      // Cadastro/exclusão que afeta ESTA chave (invalidarCachesDoMapa): vai ao servidor com force.
-      if (navigator.onLine && mapaPrecisaBuscarNoServidor(cacheKey)) {
-        return await lerDepoisDeCadastro(cacheKey, cacheEmpresa, queryKey);
-      }
-      const cached = await getMapaCachedData(cacheKey, cacheEmpresa);
-
-      if (navigator.onLine) {
-        if (cached?.length) {
-          refreshMapaCacheEntry(cacheKey, cacheEmpresa).then((fresh) => {
-            queryClient.setQueryData(queryKey, fresh || []);
-          }).catch(() => {});
-          return cached;
-        }
-        return await refreshMapaCacheEntry(cacheKey, cacheEmpresa);
-      }
-
-      return cached || [];
-    },
+      empresaId: empresaSelecionadaId,
+      queryKey: ['mapa-cache', cacheKey, empresaSelecionadaId, options.enabledKey || 'default'],
+    }),
     enabled: Boolean(options.enabled ?? !!empresaSelecionadaId),
     staleTime: options.staleTime ?? ST,
     refetchOnWindowFocus: options.refetchOnWindowFocus ?? false,
@@ -686,10 +669,11 @@ export default function MapaGeral({ ativo = true } = {}) {
     return lotes.some((l) => l?.area_atual_id === selectedArea.id);
   }, [selectedArea, lotes]);
 
-  // Movimentações para calcular situação do pasto: cor "Situação do Pasto" e os
+  // Movimentações para calcular situação do pasto: só com a cor "Situação do Pasto" (D-PROD-471: a aba Pontos não
+  // mostra mais os dias de descanso). Antes: cor "Situação do Pasto" e os
   // dias de descanso no rótulo do foco Pastos (D-PROD-218). Chave estável
   // on/off: trocar a cor ou o foco não abre outra entrada de cache.
-  const precisaMovimentacoes = modoColoracao === 'situacao_pasto' || camadasFoco.lotacaoNoRotulo;
+  const precisaMovimentacoes = modoColoracao === 'situacao_pasto';
   const { data: movimentacoes = [], refetch: refetchMovimentacoes } = useQuery(createMapaQuery('movimentacoes', { enabled: !!empresaSelecionadaId && precisaMovimentacoes, enabledKey: precisaMovimentacoes ? 'on' : 'off' }));
   // D-PROD-221: medições de forragem só quando o modo "Forragem" está ligado.
   const { data: medicoesForragem = [], refetch: refetchMedicoesForragem } = useQuery(createMapaQuery('medicoesForragem', { enabled: !!empresaSelecionadaId && modoColoracao === 'forragem', enabledKey: modoColoracao }));
@@ -846,6 +830,10 @@ export default function MapaGeral({ ativo = true } = {}) {
   const depositosFiltrados = useMemo(() => {
     return pontosSuplementacaoFiltrados.filter((ponto) => normalizeText(ponto.categoria_ponto || '') === 'DEPOSITO');
   }, [pontosSuplementacaoFiltrados]);
+  // D-PROD-471: os depósitos ativos da fazenda, sem os filtros do mapa — os que o formulário do cocho deixa escolher
+  const depositosDaFazenda = useMemo(() => {
+    return pontosSuplementacaoDecorados.filter((ponto) => normalizeText(ponto.categoria_ponto || '') === 'DEPOSITO' && (ponto.status ?? 'Ativo') === 'Ativo');
+  }, [pontosSuplementacaoDecorados]);
 
   const tarefasMapaFiltradas = useMemo(() => {
     const nomesSetores = filtroSemRestricao(filtroSetor) ?
@@ -878,16 +866,15 @@ export default function MapaGeral({ ativo = true } = {}) {
     return m;
   }, [tiposPastagem]);
 
-  // Calcular UA por área (1 UA = 450 kg PV - padrão Embrapa)
+  // UA por área pela regra da fazenda (MAIKE-UA-FORRAGEM; sem escolha, 1 UA = 450 kg PV como antes).
   // Usa ÁREA EFETIVA (area_pastejada) para cálculo de UA/ha, não área total
   const uaPorAreaMap = useMemo(() => {
     const m = {};
     lotes.forEach((l) => {
       if (!l.area_atual_id) return;
       if (!m[l.area_atual_id]) m[l.area_atual_id] = { ua: 0, cabecas: 0 };
-      const peso = l.peso_medio_kg || 0;
       const cab = l.quantidade_cabecas || 0;
-      m[l.area_atual_id].ua += peso * cab / 450;
+      m[l.area_atual_id].ua += uaDoGrupo(l) ?? 0;
       m[l.area_atual_id].cabecas += cab;
     });
     return m;
@@ -910,7 +897,18 @@ export default function MapaGeral({ ativo = true } = {}) {
 
   // Ocupação pelos lotes que o próprio mapa mostra na área (o `status_ocupacao`
   // gravado na área ficava "Disponível" com lote ativo dentro).
-  const ocupacaoPorArea = useMemo(() => statusOcupacaoPorArea(areas, lotes), [areas, lotes]);
+  // D-PROD-458: a capacidade de cada pasto é a calculada pela forragem (crescimento do mês × ha ÷ 10 kg MS por UA por
+  // dia), a mesma do Detalhes do pasto. Só carrega quando as cores de Ocupação ou os Insights estão na tela.
+  const { capacidades: capacidadesDosPastos } = useForragemDaFazenda({
+    empresaId: empresaSelecionadaId || null,
+    ligado: modoColoracao === 'ocupacao' || showInsights,
+    hoje,
+    areas,
+  });
+  const ocupacaoPorArea = useMemo(
+    () => statusOcupacaoPorArea(areas, lotes, capacidadesDosPastos),
+    [areas, lotes, capacidadesDosPastos]
+  );
 
   // D-PROD-221: farol de forragem de todos os pastos de uma vez (última medição, 15 dias).
   // D-PROD-223: sem medição válida, a estimativa pelos dias de descanso da cultura.
@@ -1216,8 +1214,11 @@ export default function MapaGeral({ ativo = true } = {}) {
   // no pasto ou em qualquer lugar faz o de sempre, mesmo com o "Mover" ligado.
   // D-PROD-430 (5): no app que arrasta, o lote arrasta SEMPRE (com a permissão), sem ligar o "Mover"; o botão some.
   // D-PROD-445: o mapa do Google do site também arrasta (`arrastaLotes`): a mesma regra no app e no site.
-  const arrastaSempre = Boolean(mapaGoogle && mapaGoogleWeb?.arrastaLotes);
-  const moverPorToque = Boolean(mapaGoogle && mapaGeralPermissions.mover_lotes && dragLotesEnabled && !mapaGoogleWeb?.arrastaLotes);
+  // D-PROD-455: com o mapa do Google ainda abrindo, nem o botão "Mover" nem a faixa (a escolha antiga "Mover ligado"
+  // mostrava a faixa dos dois toques no site até o mapa abrir).
+  const comoMover = comoMoverLotes({ mapaGoogle, mapa: mapaGoogleWeb, podeMover: Boolean(mapaGeralPermissions.mover_lotes), moverLigado: dragLotesEnabled });
+  const arrastaSempre = comoMover.arrastaSempre;
+  const moverPorToque = comoMover.porToque;
   const moverPorToqueRef = useRef(false);
   moverPorToqueRef.current = moverPorToque;
   const [lotePego, setLotePego] = useState(/** @type {null | { lotes: any[], areaId: string }} */ (null));
@@ -1300,6 +1301,11 @@ export default function MapaGeral({ ativo = true } = {}) {
     if (marcarPeloIcone(lugarDe(p?.coordenadas))) return;
     // D-PROD-385: no editor do mapa, o toque no cocho ou depósito abre as ações do ponto dele
     if (editorAbertoRef.current) {
+      // D-PROD-471: escolhendo o depósito de origem do cocho, o toque no depósito é a escolha (o registro dele)
+      if (escolhaNoEditorRef.current?.tipo === 'deposito') {
+        setItemNoEditor({ tipo: 'deposito', item: p });
+        return;
+      }
       const ligado = resolverPontoReferenciaDaSuplementacao(p, pontosRef.current);
       if (ligado.registro && !ligado.ambiguo) setItemNoEditor({ tipo: 'ponto', item: ligado.registro });
       else toast('Não achei o ponto deste cocho ou depósito para editar aqui.');
@@ -1486,6 +1492,12 @@ export default function MapaGeral({ ativo = true } = {}) {
     if (!map) return undefined;
     const id = window.requestAnimationFrame(() => {
       try {
+        // O WebGL de um canvas escondido pode ter sido perdido (o iPhone faz isso); resize() sai cedo nesse caso.
+        // Recria o mapa. Vale em qualquer aparelho: mapa sem contexto WebGL fica branco em todos.
+        if (contextoWebGLPerdido(map)) {
+          retryMapa();
+          return;
+        }
         map.resize();
         map.triggerRepaint?.();
       } catch {
@@ -1493,7 +1505,7 @@ export default function MapaGeral({ ativo = true } = {}) {
       }
     });
     return () => window.cancelAnimationFrame(id);
-  }, [ativo, mapReady]);
+  }, [ativo, mapReady, retryMapa]);
 
   // D-PROD-385: o editor no mapa usa o mapa do Google ou, no site sem ele, o MapLibre (o mesmo contrato)
   const mapaLibreDoEditor = useMemo(() => mapaDoEditorMapLibre(() => mapInstanceRef.current), [mapEpoch]);
@@ -1674,18 +1686,24 @@ export default function MapaGeral({ ativo = true } = {}) {
     };
   }, [mapReady, selecionandoLocalTarefa, abrirLancamentoTarefa, handleSelectTaskLocation, detectarAreaPorCoordenada, podeUsarTarefasMapa]);
 
+  // D-PROD-471: escolhendo os pastos do cocho no mapa (no editor), os já marcados ficam azuis
+  const idsEscolhidos = editorAberto && escolhaNoEditor?.tipo === 'areas' ? escolhaNoEditor.ids : null;
+  const corDaAreaNoMapa = useMemo(() => {
+    if (!idsEscolhidos) return getAreaColor;
+    const marcados = new Set(idsEscolhidos);
+    return (area) => (marcados.has(area?.id) ? COR_PASTO_ESCOLHIDO : getAreaColor(area));
+  }, [idsEscolhidos, getAreaColor]);
+
   // ─── Renderização incremental ───
-  useEffect(() => {if (mapReady) renderer.syncAreas(areasFiltradas, mapaGeralPermissions.visualizar_areas && showAreas, handleClickArea, handleRightClickArea, getAreaColor);}, [areasFiltradas, showAreas, mapReady, getAreaColor, handleClickArea, handleRightClickArea, mapaGeralPermissions.visualizar_areas]);
-  // Função de texto extra para labels (UA/ha ou situação do pasto). No foco
-  // Pastos (D-PROD-218) vale sempre a lotação, mesmo com "Situação do Pasto";
-  // área sem gado mostra só os dias de descanso, quando está em descanso.
+  useEffect(() => {if (mapReady) renderer.syncAreas(areasFiltradas, mapaGeralPermissions.visualizar_areas && showAreas, handleClickArea, handleRightClickArea, corDaAreaNoMapa);}, [areasFiltradas, showAreas, mapReady, corDaAreaNoMapa, handleClickArea, handleRightClickArea, mapaGeralPermissions.visualizar_areas]);
+  // Função de texto extra para labels (UA/ha ou situação do pasto). D-PROD-471: o texto embaixo do nome do pasto
+  // (soma de UA, dias de descanso ou de ocupação) só aparece no foco Lotes, com a cor escolhida no filtro; em Pontos
+  // e em Tarefas o pasto mostra só o nome.
   const getLabelExtraText = useCallback((area) => {
-    if (modoColoracao === 'ua_ha' || camadasFoco.lotacaoNoRotulo) {
+    if (!camadasFoco.textoNoRotulo) return null;
+    if (modoColoracao === 'ua_ha') {
       const info = uaPorAreaMap[area.id];
-      if (!info || info.ua === 0) {
-        const situacao = camadasFoco.lotacaoNoRotulo ? situacaoPastoMap[area.id] : null;
-        return situacao?.tipo === 'descanso' ? `Descanso ${situacao.dias}d` : null;
-      }
+      if (!info || info.ua === 0) return null;
       const ha = getAreaEfetiva(area); // Usa área efetiva!
       const uaStr = info.ua.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
       if (ha > 0) {
@@ -1704,6 +1722,13 @@ export default function MapaGeral({ ativo = true } = {}) {
     return null;
   }, [modoColoracao, camadasFoco, uaPorAreaMap, situacaoPastoMap, getAreaEfetiva]);
 
+  // D-PROD-471: escolhendo os pastos do cocho, o marcado leva "✓ Marcado" embaixo do nome (o azul sozinho se
+  // confundiria com um pasto que já é azul)
+  const textoDoMarcado = useMemo(() => {
+    if (!idsEscolhidos) return null;
+    const marcados = new Set(idsEscolhidos);
+    return (area) => (marcados.has(area?.id) ? '✓ Marcado' : null);
+  }, [idsEscolhidos]);
   useEffect(() => {
     // MapLibre ou, com o mapa do Google ligado, os nomes do Google (D-PROD-374): os mesmos argumentos
     const alvo = mapaGoogle ? marcadoresGoogle : mapReady ? renderer : null;
@@ -1711,10 +1736,10 @@ export default function MapaGeral({ ativo = true } = {}) {
     alvo.syncLabels(
       areasFiltradas,
       mapaGeralPermissions.visualizar_areas && mapaGeralPermissions.visualizar_nomes_areas && showNomesAreas && showAreas,
-      modoColoracao === 'ua_ha' || modoColoracao === 'situacao_pasto' || camadasFoco.lotacaoNoRotulo ? getLabelExtraText : null,
+      textoDoMarcado || (camadasFoco.textoNoRotulo && (modoColoracao === 'ua_ha' || modoColoracao === 'situacao_pasto') ? getLabelExtraText : null),
       showHectaresAreas
     );
-  }, [areasFiltradas, showNomesAreas, showAreas, showHectaresAreas, mapReady, mapaGoogle, marcadoresGoogle, modoColoracao, camadasFoco, getLabelExtraText, mapaGeralPermissions.visualizar_areas, mapaGeralPermissions.visualizar_nomes_areas]);
+  }, [areasFiltradas, showNomesAreas, showAreas, showHectaresAreas, mapReady, mapaGoogle, marcadoresGoogle, modoColoracao, camadasFoco, getLabelExtraText, textoDoMarcado, mapaGeralPermissions.visualizar_areas, mapaGeralPermissions.visualizar_nomes_areas]);
   // Filtrar pontos de referência: ocultar tipo "Cocho" quando cochos/suplementação estão ocultos
   const pontosFiltrados = useMemo(() => {
     return pontos.filter((p) => {
@@ -1723,21 +1748,28 @@ export default function MapaGeral({ ativo = true } = {}) {
     });
   }, [pontos]);
 
-  useEffect(() => {const alvo = mapaGoogle ? marcadoresGoogle : mapReady ? renderer : null;if (alvo) alvo.syncPontos(pontosFiltrados, mapaGeralPermissions.visualizar_pontos_referencia && showPontos, iconesConfig, handleClickPontoReferencia);}, [pontosFiltrados, showPontos, iconesConfig, mapReady, mapaGoogle, marcadoresGoogle, mapaGeralPermissions.visualizar_pontos_referencia, handleClickPontoReferencia]);
+  // D-PROD-471: escolhendo o depósito de origem do cocho (no editor), o mapa mostra SÓ os depósitos
+  const soDepositos = editorAberto && escolhaNoEditor?.tipo === 'deposito';
+  useEffect(() => {const alvo = mapaGoogle ? marcadoresGoogle : mapReady ? renderer : null;if (alvo) alvo.syncPontos(pontosFiltrados, mapaGeralPermissions.visualizar_pontos_referencia && showPontos && !soDepositos, iconesConfig, handleClickPontoReferencia);}, [pontosFiltrados, showPontos, soDepositos, iconesConfig, mapReady, mapaGoogle, marcadoresGoogle, mapaGeralPermissions.visualizar_pontos_referencia, handleClickPontoReferencia]);
   useEffect(() => {if (mapReady) renderer.syncLinhas(linhas, mapaGeralPermissions.visualizar_linhas && showLinhas, tocarLinhaNoEditor);}, [linhas, showLinhas, mapReady, mapaGeralPermissions.visualizar_linhas, tocarLinhaNoEditor]);
   useEffect(() => {
     const alvo = mapaGoogle ? marcadoresGoogle : mapReady ? renderer : null;
     if (!alvo) return;
+    if (soDepositos) {
+      // todos os depósitos da fazenda, em qualquer aba e com qualquer filtro (são os mesmos da lista do formulário)
+      alvo.syncPontosSuplementacao(depositosDaFazenda, true, iconesConfig, handleClickPontoSupl);
+      return;
+    }
     const pontosVisiveis = [
     ...(showCochos ? cochosFiltrados : []),
     ...(showDepositos ? depositosFiltrados : [])];
 
     // Foco Tarefas (D-PROD-218): sem cochos e depósitos.
     alvo.syncPontosSuplementacao(pontosVisiveis, mapaGeralPermissions.visualizar_cochos_suplementacao && (showCochos || showDepositos) && camadasFoco.suplementacao, iconesConfig, handleClickPontoSupl);
-  }, [cochosFiltrados, depositosFiltrados, showCochos, showDepositos, iconesConfig, mapReady, mapaGoogle, marcadoresGoogle, mapaGeralPermissions.visualizar_cochos_suplementacao, camadasFoco, handleClickPontoSupl]);
+  }, [cochosFiltrados, depositosFiltrados, depositosDaFazenda, soDepositos, showCochos, showDepositos, iconesConfig, mapReady, mapaGoogle, marcadoresGoogle, mapaGeralPermissions.visualizar_cochos_suplementacao, camadasFoco, handleClickPontoSupl]);
   // Lotes só no foco Lotes; tarefas em Lotes e Tarefas (D-PROD-218).
-  useEffect(() => {const alvo = mapaGoogle ? marcadoresGoogle : mapReady ? renderer : null;if (alvo) alvo.syncLotes(lotesFiltrados, areas, mapaGeralPermissions.visualizar_lotes && showLotes && camadasFoco.lotes, categoriasManejo, handleClickLotes, handleDragLotes, mapaGeralPermissions.mover_lotes && (dragLotesEnabled || arrastaSempre), showAlertas && !filtroInclui(filtroStatus, 'sem_alerta'));}, [lotesFiltrados, areas, showLotes, camadasFoco, categoriasManejo, mapReady, mapaGoogle, marcadoresGoogle, mapaGeralPermissions.visualizar_lotes, mapaGeralPermissions.mover_lotes, dragLotesEnabled, arrastaSempre, showAlertas, filtroStatus, handleClickLotes, handleDragLotes]);
-  useEffect(() => {const alvo = mapaGoogle ? marcadoresGoogle : mapReady ? renderer : null;if (alvo) alvo.syncTarefas(podeUsarTarefasMapa && (showTaskIcons || focoAtivo === 'tarefas') && camadasFoco.tarefas ? tarefasMapaFiltradas : [], areas, iconesConfig, handleClickTarefa, hoje);}, [tarefasMapaFiltradas, areas, iconesConfig, mapReady, mapaGoogle, marcadoresGoogle, podeUsarTarefasMapa, showTaskIcons, camadasFoco, handleClickTarefa, focoAtivo, hoje]);
+  useEffect(() => {const alvo = mapaGoogle ? marcadoresGoogle : mapReady ? renderer : null;if (alvo) alvo.syncLotes(lotesFiltrados, areas, mapaGeralPermissions.visualizar_lotes && showLotes && camadasFoco.lotes && !soDepositos, categoriasManejo, handleClickLotes, handleDragLotes, mapaGeralPermissions.mover_lotes && (dragLotesEnabled || arrastaSempre), showAlertas && !filtroInclui(filtroStatus, 'sem_alerta'));}, [lotesFiltrados, areas, showLotes, soDepositos, camadasFoco, categoriasManejo, mapReady, mapaGoogle, marcadoresGoogle, mapaGeralPermissions.visualizar_lotes, mapaGeralPermissions.mover_lotes, dragLotesEnabled, arrastaSempre, showAlertas, filtroStatus, handleClickLotes, handleDragLotes]);
+  useEffect(() => {const alvo = mapaGoogle ? marcadoresGoogle : mapReady ? renderer : null;if (alvo) alvo.syncTarefas(podeUsarTarefasMapa && (showTaskIcons || focoAtivo === 'tarefas') && camadasFoco.tarefas && !soDepositos ? tarefasMapaFiltradas : [], areas, iconesConfig, handleClickTarefa, hoje);}, [tarefasMapaFiltradas, areas, iconesConfig, mapReady, mapaGoogle, marcadoresGoogle, podeUsarTarefasMapa, showTaskIcons, soDepositos, camadasFoco, handleClickTarefa, focoAtivo, hoje]);
   useEffect(() => {if (mapReady) renderer.syncUserLocation(userLocation, mapaGeralPermissions.visualizar_localizacao && showUserLocation);}, [userLocation, showUserLocation, mapReady, mapaGeralPermissions.visualizar_localizacao]);
 
   useEffect(() => {
@@ -1793,7 +1825,7 @@ export default function MapaGeral({ ativo = true } = {}) {
           mapType={mapaGoogle ? mapType : mapTypeEfetivo} setMapType={setMapType}
           /* Mover só com a permissão que o faz funcionar: sem ela o toque só mudaria uma preferência gravada que o
              usuário não vê (PREF-04). D-PROD-385: e só na aba Lotes, a única que mostra os lotes. */
-          showMoverButton={mapaGeralPermissions.mover_lotes && focoAtivo === 'lotes' && !arrastaSempre}
+          showMoverButton={comoMover.botao && focoAtivo === 'lotes'}
           dragEnabled={dragLotesEnabled}
           onToggleDrag={() => {if (!mapaGeralPermissions.mover_lotes) return;setDragLotesEnabled((prev) => !prev);}}
           /* D-PROD-218: barra do topo ⚙ · Lotes · Pastos · Tarefas no lugar dos
@@ -1843,7 +1875,7 @@ export default function MapaGeral({ ativo = true } = {}) {
           areasDaFazenda={areas}
           areasCarregadas={!areasAindaCarregando}
           mostrarAreas={mapaGeralPermissions.visualizar_areas && showAreas}
-          corDaArea={getAreaColor}
+          corDaArea={corDaAreaNoMapa}
           estiloPasto={estiloPasto}
           tipoMapa={mapType}
           empresaId={empresaSelecionadaId}
@@ -1871,13 +1903,13 @@ export default function MapaGeral({ ativo = true } = {}) {
         {/* D-PROD-430 (2): no app, que arrasta, a faixa não aparece; só com um lote pego por toque (diz o pasto) */}
         {moverPorToque && !editorAberto &&
         <div role="status" data-testid="faixa-mover-lote" className="pointer-events-none absolute inset-x-0 top-14 z-30 flex justify-center px-4">
-            <div className="pointer-events-auto flex max-w-full items-center gap-3 rounded-full bg-slate-900/90 py-2 pl-4 pr-2 text-sm font-medium text-white shadow-lg">
+            <div className="pointer-events-auto flex max-w-full items-center gap-3 rounded-full bg-slate-900/90 ds-cor-cheia max-md:bg-slate-900 py-2 pl-4 pr-2 text-sm font-medium text-white shadow-lg">
               <span className="truncate">
                 {lotePego ? fraseDoLotePego(lotePego, areas.find((a) => String(a.id) === lotePego.areaId)?.nome || '') : fraseDoMoverLotes(Boolean(mapaGoogleWeb?.arrastaLotes))}
               </span>
               {lotePego ?
-              <button type="button" className="shrink-0 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold" onClick={() => setLotePego(null)} data-testid="mover-lote-cancelar">Cancelar</button> :
-              <button type="button" className="shrink-0 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold" onClick={() => setDragLotesEnabled(false)} data-testid="mover-lote-sair">Sair</button>
+              <button type="button" className="shrink-0 rounded-full bg-white/15 max-md:bg-slate-700 px-3 py-1 text-xs font-semibold" onClick={() => setLotePego(null)} data-testid="mover-lote-cancelar">Cancelar</button> :
+              <button type="button" className="shrink-0 rounded-full bg-white/15 max-md:bg-slate-700 px-3 py-1 text-xs font-semibold" onClick={() => setDragLotesEnabled(false)} data-testid="mover-lote-sair">Sair</button>
               }
             </div>
           </div>
@@ -1905,6 +1937,7 @@ export default function MapaGeral({ ativo = true } = {}) {
               onDesenho={setDesenhoNoEditor}
               itemTocado={itemNoEditor}
               onLimparItemTocado={() => setItemNoEditor(null)}
+              onEscolhaNoMapa={setEscolhaNoEditor}
               toqueNoDesenhoRef={toqueNoDesenhoRef}
               areas={areas}
               linhas={linhas}
@@ -1919,7 +1952,11 @@ export default function MapaGeral({ ativo = true } = {}) {
         <MapaLegenda
           modoColoracao={modoColoracao}
           categoriasGadoCores={categoriasGadoCores}
-          tiposPastagemCores={tiposPastagemCores} />
+          tiposPastagemCores={tiposPastagemCores}
+          extra={modoColoracao === 'ocupacao' || modoColoracao === 'forragem' ?
+          // D-PROD-490: a situação do capim (verde, mais ou menos, seco) que a capacidade dos pastos usa.
+          <SituacaoDoCapim empresaId={empresaSelecionadaId || null} hoje={hoje} /> :
+          null} />
 
 
         {/* D-PROD-321: no foco Tarefas, o cartão de baixo resume as tarefas do mapa e abre a lista; "Nova tarefa"
@@ -1944,7 +1981,7 @@ export default function MapaGeral({ ativo = true } = {}) {
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round"><path d="m9 6 6 6-6 6" /></svg>
             </span>
           </div>
-          <button type="button" className="mk-mapa-nova-tarefa" onClick={novaTarefaAqui} disabled={buscandoPosicaoTarefa}
+          <button type="button" className="mk-mapa-nova-tarefa ds-botao ds-botao--principal" onClick={novaTarefaAqui} disabled={buscandoPosicaoTarefa}
             aria-busy={buscandoPosicaoTarefa || undefined} data-mk-nova-tarefa="">
             <Plus size={18} aria-hidden />
             <span>{buscandoPosicaoTarefa ? 'Localizando…' : 'Nova tarefa'}</span>
@@ -2096,7 +2133,7 @@ export default function MapaGeral({ ativo = true } = {}) {
 
       <LancLoteDialogo open={showInsights} onOpenChange={setShowInsights} titulo="Insights do Mapa" largo somenteLeitura>
 
-          <MapaInsights lotes={lotesFiltrados} areas={areasFiltradas} eventosSupl={eventosSupl} pontosSuplementacao={pontosSuplementacaoDecorados} pontosReferencia={pontos} />
+          <MapaInsights lotes={lotesFiltrados} areas={areasFiltradas} eventosSupl={eventosSupl} pontosSuplementacao={pontosSuplementacaoDecorados} pontosReferencia={pontos} capacidades={capacidadesDosPastos} />
         </LancLoteDialogo>
     </div>);
 

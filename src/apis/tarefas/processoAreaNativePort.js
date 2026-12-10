@@ -1,0 +1,303 @@
+/**
+ * Porta nativa do Processo na área (ATIVIDADES-C — um Modelo de processo aplicado num pasto, com a data de início).
+ *
+ * Só com internet: sem `createOfflineEntityAdapter` e sem fila. A fazenda (`empresa_id`) vai na query da leitura;
+ * nas escritas o servidor tira a fazenda da área, nunca do corpo.
+ */
+
+import { nativeRequest } from '../_core/nativeHttpClient.js';
+
+const RESOURCE = 'ProcessoArea';
+const CAMINHO = '/processos-area';
+
+const ctx = (operation) => ({ operation, resource: RESOURCE });
+
+/** @param {string} id */
+const doId = (id) => `${CAMINHO}/${encodeURIComponent(id)}`;
+
+/** @param {unknown} valor */
+const textoOuNulo = (valor) => {
+  if (typeof valor !== 'string') return null;
+  const limpo = valor.trim();
+  return limpo ? limpo : null;
+};
+
+/** "2,5" ou 2.5 → "2.5" (o servidor aceita só texto decimal com ponto, até 4 casas). @param {unknown} valor */
+const decimalDeEnvio = (valor) => {
+  const texto = String(valor ?? '').trim();
+  return texto.includes(',') ? texto.replace(/\./g, '').replace(',', '.') : texto;
+};
+
+/** @param {unknown} valor */
+const numeroOuUndefined = (valor) => {
+  if (valor === null || valor === undefined || valor === '') return undefined;
+  const n = Number(valor);
+  return Number.isFinite(n) ? n : undefined;
+};
+
+/**
+ * Os produtos previstos de uma etapa do planejamento: produto e dose/ha em TEXTO decimal com ponto (o servidor recusa
+ * número). Linha sem produto não vai.
+ * @param {unknown} linhas
+ */
+export const produtosPrevistosDeEnvio = (linhas) =>
+  (Array.isArray(linhas) ? linhas : [])
+    .filter((l) => l?.produto_id)
+    .map((l) => ({ produto_id: String(l.produto_id), dose_por_ha: decimalDeEnvio(l.dose_por_ha) }));
+
+/**
+ * Corpo do POST: só o que o servidor aceita (`additionalProperties: false`). A área trabalhada só vai com UMA área.
+ * `produtos`: os produtos previstos digitados no planejamento, cada um com a ordem da etapa no modelo (`etapa`); valem
+ * para todas as áreas escolhidas. Nada de produto vem do modelo.
+ * @param {Record<string, any>} dados
+ */
+export const corpoDeCriacao = (dados) => {
+  const areaIds = Array.isArray(dados?.area_ids) ? dados.area_ids.map(String) : [];
+  /** @type {Record<string, unknown>} */
+  const corpo = {
+    modelo_processo_id: dados?.modelo_processo_id ?? null,
+    area_ids: areaIds,
+    data_inicio: dados?.data_inicio ?? null,
+  };
+  const areaTrabalhada = numeroOuUndefined(dados?.area_trabalhada_ha);
+  if (areaIds.length === 1 && areaTrabalhada !== undefined) corpo.area_trabalhada_ha = areaTrabalhada;
+  const observacao = textoOuNulo(dados?.observacao);
+  if (observacao) corpo.observacao = observacao;
+  const produtos = (Array.isArray(dados?.produtos) ? dados.produtos : [])
+    .filter((l) => l?.produto_id && Number.isInteger(Number(l?.etapa)) && Number(l.etapa) >= 1)
+    .map((l) => ({ etapa: Number(l.etapa), ...produtosPrevistosDeEnvio([l])[0] }));
+  if (produtos.length) corpo.produtos = produtos;
+  return corpo;
+};
+
+/**
+ * Corpo do PATCH: só a data de início, a área trabalhada e a observação (o resto do processo não muda).
+ * @param {Record<string, any>} dados
+ */
+export const corpoDeEdicao = (dados) => {
+  /** @type {Record<string, unknown>} */
+  const corpo = {};
+  if (typeof dados?.data_inicio === 'string' && dados.data_inicio) corpo.data_inicio = dados.data_inicio;
+  const areaTrabalhada = numeroOuUndefined(dados?.area_trabalhada_ha);
+  if (areaTrabalhada !== undefined) corpo.area_trabalhada_ha = areaTrabalhada;
+  if (Object.prototype.hasOwnProperty.call(dados ?? {}, 'observacao')) corpo.observacao = textoOuNulo(dados.observacao);
+  return corpo;
+};
+
+/** @param {string} id @param {string} etapaId */
+const daEtapa = (id, etapaId) => `${doId(id)}/etapas/${encodeURIComponent(etapaId)}`;
+/** @param {string} id @param {string} apontamentoId */
+const doApontamento = (id, apontamentoId) => `${doId(id)}/apontamentos/${encodeURIComponent(apontamentoId)}`;
+
+/**
+ * ATIVIDADES-D — corpo do POST do lançamento (o apontamento do dia de uma etapa). O app nunca manda a situação da
+ * etapa: o servidor a calcula pelos lançamentos e pelo "Terminou a etapa?".
+ * @param {Record<string, any>} dados
+ */
+export const corpoDoApontamento = (dados) => {
+  /** @type {Record<string, unknown>} */
+  const corpo = {
+    data: typeof dados?.data === 'string' ? dados.data : null,
+    quantidade: numeroOuUndefined(dados?.quantidade) ?? null,
+    concluiu_etapa: dados?.concluiu_etapa === true,
+    observacao: textoOuNulo(dados?.observacao),
+  };
+  const produtos = produtosDeEnvio(dados?.produtos);
+  if (produtos.length) corpo.produtos = produtos;
+  // ATIVIDADES-E2: máquinas (só a leitura final; a inicial só sem leitura anterior) e mão de obra.
+  const maquinas = maquinasDeEnvio(dados?.maquinas);
+  if (maquinas.length) corpo.maquinas = maquinas;
+  const maoDeObra = maoDeObraDeEnvio(dados?.mao_de_obra);
+  if (maoDeObra.length) corpo.mao_de_obra = maoDeObra;
+  if (produtos.length || maquinas.length || maoDeObra.length) corpo.operation_id = dados?.operation_id ?? null;
+  return corpo;
+};
+
+/**
+ * ATIVIDADES-E2 — as máquinas: bem, implemento (opcional), leitura final em TEXTO decimal e, quando o bem não tem
+ * leitura até a data, a inicial. `confirmar_salto` só quando a pessoa confirmou o salto grande. Linha sem bem não vai.
+ * @param {unknown} linhas
+ */
+export const maquinasDeEnvio = (linhas) =>
+  (Array.isArray(linhas) ? linhas : [])
+    .filter((l) => l?.bem_id)
+    .map((l) => {
+      /** @type {Record<string, unknown>} */
+      const linha = { bem_id: String(l.bem_id), leitura_final: decimalDeEnvio(l.leitura_final) };
+      if (l.implemento_bem_id) linha.implemento_bem_id = String(l.implemento_bem_id);
+      if (l.leitura_inicial !== null && l.leitura_inicial !== undefined && String(l.leitura_inicial).trim() !== "") {
+        linha.leitura_inicial = decimalDeEnvio(l.leitura_inicial);
+      }
+      if (l.confirmar_salto === true) linha.confirmar_salto = true;
+      return linha;
+    });
+
+/**
+ * ATIVIDADES-E2 — a mão de obra: pessoa, HORA ou DIARIA e a quantidade em TEXTO decimal. Linha sem pessoa não vai.
+ * @param {unknown} linhas
+ */
+export const maoDeObraDeEnvio = (linhas) =>
+  (Array.isArray(linhas) ? linhas : [])
+    .filter((l) => l?.parceiro_id)
+    .map((l) => ({
+      parceiro_id: String(l.parceiro_id),
+      unidade: String(l.unidade ?? "").trim().toUpperCase() === "DIARIA" ? "DIARIA" : "HORA",
+      quantidade: decimalDeEnvio(l.quantidade),
+    }));
+
+/**
+ * ATIVIDADES-E1 — as linhas de produto gasto (cada uma é uma saída do estoque): produto, depósito, unidade e a
+ * quantidade em TEXTO decimal com ponto (o servidor recusa número). Linha sem produto não vai.
+ * @param {unknown} linhas
+ */
+export const produtosDeEnvio = (linhas) =>
+  (Array.isArray(linhas) ? linhas : [])
+    .filter((l) => l?.produto_id)
+    .map((l) => ({
+      produto_id: String(l.produto_id),
+      local_estoque_id: String(l.local_estoque_id ?? ''),
+      unidade: String(l.unidade ?? '').trim().toUpperCase(),
+      quantidade: decimalDeEnvio(l.quantidade),
+    }));
+
+/**
+ * ATIVIDADES-D — corpo do PATCH do lançamento: só os campos que vieram (data, quantidade, terminou e observação).
+ * @param {Record<string, any>} dados
+ */
+export const corpoDaEdicaoDoApontamento = (dados) => {
+  const tem = (/** @type {string} */ campo) => Object.prototype.hasOwnProperty.call(dados ?? {}, campo);
+  /** @type {Record<string, unknown>} */
+  const corpo = {};
+  if (typeof dados?.data === 'string' && dados.data) corpo.data = dados.data;
+  const quantidade = numeroOuUndefined(dados?.quantidade);
+  if (quantidade !== undefined) corpo.quantidade = quantidade;
+  if (tem('concluiu_etapa')) corpo.concluiu_etapa = dados.concluiu_etapa === true;
+  if (tem('observacao')) corpo.observacao = textoOuNulo(dados.observacao);
+  // ATIVIDADES-E1: com `produtos`, a lista inteira é trocada (estorno das linhas e saídas novas).
+  if (tem('produtos')) corpo.produtos = produtosDeEnvio(dados.produtos);
+  // ATIVIDADES-E2: com `maquinas` ou `mao_de_obra`, a lista inteira é trocada (as antigas ficam marcadas como excluídas).
+  if (tem('maquinas')) corpo.maquinas = maquinasDeEnvio(dados.maquinas);
+  if (tem('mao_de_obra')) corpo.mao_de_obra = maoDeObraDeEnvio(dados.mao_de_obra);
+  if (tem('produtos') || tem('maquinas') || tem('mao_de_obra')) corpo.operation_id = dados?.operation_id ?? null;
+  return corpo;
+};
+
+export const processoAreaPort = Object.freeze({
+  /** @param {string} empresaId */
+  list: (empresaId) =>
+    nativeRequest(
+      `${CAMINHO}?${new URLSearchParams({ empresa_id: String(empresaId) }).toString()}`,
+      { autenticado: true },
+      ctx('listProcessosArea')
+    ),
+
+  /** @param {Record<string, any>} dados */
+  create: (dados) =>
+    nativeRequest(CAMINHO, { method: 'POST', body: corpoDeCriacao(dados), autenticado: true }, ctx('createProcessosArea')),
+
+  /** @param {string} id @param {Record<string, any>} dados */
+  update: (id, dados) =>
+    nativeRequest(doId(id), { method: 'PATCH', body: corpoDeEdicao(dados), autenticado: true }, ctx('updateProcessoArea')),
+
+  /** @param {string} id @param {string} motivo */
+  cancelar: (id, motivo) =>
+    nativeRequest(
+      `${doId(id)}/cancelar`,
+      { method: 'POST', body: { motivo: textoOuNulo(motivo) }, autenticado: true },
+      ctx('cancelarProcessoArea')
+    ),
+
+  /** @param {string} id */
+  delete: (id) => nativeRequest(doId(id), { method: 'DELETE', autenticado: true }, ctx('deleteProcessoArea')),
+
+  // ── ATIVIDADES-D: lançar a etapa. Toda escrita devolve o processo inteiro, atualizado (o mesmo item da lista). ──
+
+  /** @param {string} id @param {string} etapaId @param {Record<string, any>} dados */
+  lancarApontamento: (id, etapaId, dados) =>
+    nativeRequest(
+      `${daEtapa(id, etapaId)}/apontamentos`,
+      { method: 'POST', body: corpoDoApontamento(dados), autenticado: true },
+      ctx('lancarApontamentoProcessoArea')
+    ),
+
+  /** @param {string} id @param {string} apontamentoId @param {Record<string, any>} dados */
+  editarApontamento: (id, apontamentoId, dados) =>
+    nativeRequest(
+      doApontamento(id, apontamentoId),
+      { method: 'PATCH', body: corpoDaEdicaoDoApontamento(dados), autenticado: true },
+      ctx('editarApontamentoProcessoArea')
+    ),
+
+  /** @param {string} id @param {string} apontamentoId */
+  excluirApontamento: (id, apontamentoId) =>
+    nativeRequest(
+      doApontamento(id, apontamentoId),
+      { method: 'DELETE', autenticado: true },
+      ctx('excluirApontamentoProcessoArea')
+    ),
+
+  // ── ATIVIDADES-E1: as opções do formulário (produtos ativos da fazenda; depósitos ativos). ──
+
+  /** @param {string} empresaId @param {string} [q] */
+  opcoesProdutos: (empresaId, q) =>
+    nativeRequest(
+      `${CAMINHO}/opcoes/produtos?${new URLSearchParams({ empresa_id: String(empresaId), limit: '100', ...(q ? { q } : {}) }).toString()}`,
+      { autenticado: true },
+      ctx('opcoesProdutosProcessoArea')
+    ),
+
+  opcoesLocais: () => nativeRequest(`${CAMINHO}/opcoes/locais?limit=100`, { autenticado: true }, ctx('opcoesLocaisProcessoArea')),
+
+  // ── ATIVIDADES-E2: máquinas, implementos e funcionários da fazenda; a leitura inicial da máquina na data. ──
+
+  /** @param {'maquinas'|'implementos'|'funcionarios'} lista @param {string} empresaId @param {string|null} [cursor] */
+  opcoesRecursos: (lista, empresaId, cursor = null) =>
+    nativeRequest(
+      `${CAMINHO}/opcoes/${lista}?${new URLSearchParams({ empresa_id: String(empresaId), limit: '100', ...(cursor ? { cursor: String(cursor) } : {}) }).toString()}`,
+      { autenticado: true },
+      ctx('opcoesRecursosProcessoArea')
+    ),
+
+  /** @param {string} bemId @param {string} data @param {string|null} [apontamentoId] */
+  leituraDaMaquina: (bemId, data, apontamentoId = null) =>
+    nativeRequest(
+      `${CAMINHO}/opcoes/maquinas/${encodeURIComponent(bemId)}/leitura?${new URLSearchParams({ data: String(data), ...(apontamentoId ? { apontamento_id: String(apontamentoId) } : {}) }).toString()}`,
+      { autenticado: true },
+      ctx('leituraMaquinaProcessoArea')
+    ),
+
+  /** @param {string} id @param {string} etapaId @param {string} motivo */
+  pularEtapa: (id, etapaId, motivo) =>
+    nativeRequest(
+      `${daEtapa(id, etapaId)}/pular`,
+      { method: 'POST', body: { motivo: textoOuNulo(motivo) }, autenticado: true },
+      ctx('pularEtapaProcessoArea')
+    ),
+
+  /** @param {string} id @param {string} etapaId */
+  desfazerPulo: (id, etapaId) =>
+    nativeRequest(
+      `${daEtapa(id, etapaId)}/desfazer-pulo`,
+      { method: 'POST', body: {}, autenticado: true },
+      ctx('desfazerPuloEtapaProcessoArea')
+    ),
+
+  /**
+   * Troca a lista inteira de produtos previstos da etapa do planejamento (incluir, trocar a dose, tirar).
+   * @param {string} id @param {string} etapaId @param {unknown} produtos
+   */
+  trocarProdutosPrevistos: (id, etapaId, produtos) =>
+    nativeRequest(
+      `${daEtapa(id, etapaId)}/produtos`,
+      { method: 'PUT', body: { produtos: produtosPrevistosDeEnvio(produtos) }, autenticado: true },
+      ctx('trocarProdutosPrevistosProcessoArea')
+    ),
+
+  /** @param {string} id @param {string} etapaId */
+  reabrirEtapa: (id, etapaId) =>
+    nativeRequest(
+      `${daEtapa(id, etapaId)}/reabrir`,
+      { method: 'POST', body: {}, autenticado: true },
+      ctx('reabrirEtapaProcessoArea')
+    ),
+});

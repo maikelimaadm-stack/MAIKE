@@ -1,6 +1,6 @@
 # Estado Atual
 
-**Atualizado em:** 2026-12-07 (missão ativa D-PROD-453: campo branco fino em todo o sistema, inclusive o Mapa Geral; antes D-PROD-452: movimento de estoque, lançamento financeiro e abastecimento de bens em cartões; antes D-PROD-445: paridade app × site, o mesmo mapa e o mesmo mover em todo lugar e a regra R14; antes D-PROD-444: atividades, fatia A, cadastro de Tipo de atividade; antes D-PROD-441: cocho de suplementação, fatia 5 de 6, leitura de cocho como ajuste; antes D-PROD-440: fatia 4, passagens do grupo no cocho e fechamento automático; antes D-PROD-439: fatia 3, lançar em 2 passos; antes D-PROD-438: fatia 2, as contas; antes D-PROD-437: fatia 1, dados novos e gravação única; antes D-PROD-436: aviso de tarefa nova no celular, teste sem serviço externo; antes 2026-12-03, D-PROD-435: a categoria que aparece é a do cadastro, uma vez só; antes, D-PROD-430 a D-PROD-434: mover lotes arrastando e os lançamentos de lote no padrão do Mover; antes 2026-12-02: missão concluída: rebanho por pasto × categoria, D-PROD-389 a D-PROD-416, fechamento sem decisão nova; próxima do rebanho: o modo sem internet; missões ativas D-PROD-415 (rebanho por pasto × categoria: etapa 3D, os nomes do plano nas colunas da entrada de animais, CONTRACT, com a janela de compatibilidade do app), D-PROD-413 (rebanho por pasto × categoria: etapa 3C, sai a fazenda sem ledger e o saldo e o nome do cabeçalho da entrada, CONTRACT; e as colunas de lote da tarefa), D-PROD-412 (rebanho por pasto × categoria: etapa 5, os outros módulos leem e gravam no rebanho novo), D-PROD-411 (rebanho por pasto × categoria: etapa 3B-2, CADANIMAIS e limpeza do banco, CONTRACT), D-PROD-410 (rebanho por pasto × categoria: etapa 3B-1, o modelo antigo, a volta e a junção saem do código), D-PROD-407 (rebanho por pasto × categoria: FAZENDA KAIMAN I ativada, cartão removido), D-PROD-406 (rebanho por pasto × categoria: botão de ativação para o administrador), D-PROD-404 (rebanho por pasto × categoria: botão de simulação para o administrador), D-PROD-403 (rebanho por pasto × categoria: etapa 4, movimentações no modelo novo e identificador), D-PROD-400 (rebanho por pasto × categoria: etapa 3A, modelo novo com simulação, ativação e volta), D-PROD-399 (SQLite no app, etapa 1: base sem perder nada), D-PROD-398 (tarefas no app: ações, comentários com áudio, lista e vários responsáveis, fatia 3 de 6), D-PROD-396 (rebanho por pasto × categoria: etapa 2, entrada de animais), D-PROD-392 (tarefas no servidor, fatia 2 de 6), D-PROD-391 (tarefas e offline no padrão do app de campo de referência: levantamento, fatia 1 de 6), D-PROD-393 (sem referências externas: regra R13 e gate), D-PROD-389 (rebanho por pasto × categoria com origem: etapa 1, plano), D-PROD-388 (estoque: impressão pelo Saldo), D-PROD-387 (tarefas sem internet: ponto, fotos, histórico e fila), D-PROD-386 (estoque: relatório "Estoque atual" por categoria), D-PROD-385 (editor no próprio Mapa Geral, app e site; régua; botões; APK 1.0.10), D-PROD-384 (mapa do Google: nomes por tabela, ícone e nome presos ao ponto, mapa do app reto), D-PROD-383 (atividades removidas para recomeçar do zero), D-PROD-382 (estoque: Editar, Duplicar e Excluir no ⚡ da linha), D-PROD-381 (canal de teste do app), D-PROD-380 (sincronização: leve e por baixo), D-PROD-379 (nomes com contorno; no app, tamanho fixo e somem quando não cabem), D-PROD-378 (camada nativa desligada, volta aos marcadores do mapa), D-PROD-376 (mapa do Google no app: camada nativa do Android, APK 1.0.9), D-PROD-375 (mapa do Google, etapa 4: linhas, localização e "Localizar"), D-PROD-374 (mapa do Google: nomes dos pastos e ícones nativos no app, APK 1.0.8), D-PROD-373 (mapa do Google no app: ícones andam com o mapa, APK 1.0.7), D-PROD-371 (estoque na unidade do cadastro, UE-1), D-PROD-372 (mapa do Google no app: marcadores), D-PROD-370 (cadastro de ponto simples), D-PROD-369 (mapa do Google, etapa 2: marcadores no site), D-PROD-368 (cadastro de produto, conversão de unidades), D-PROD-366 (mapa do Google no app e no site, etapa 1) e D-PROD-360 (mapa leve, etapa 5); antes D-PROD-367 (cadastro no mapa, etapa 5), D-PROD-364 (etapa 4), D-PROD-363 (etapa 3), D-PROD-362 (etapa 2), D-PROD-361 (etapa 1); antes D-PROD-358 e D-PROD-354 (mapa leve, etapa 4); antes D-PROD-357, D-PROD-355; antes missões ativas D-PROD-353 (mapa leve, etapa 3) e D-PROD-350 (celular compartilhado, PR #438); antes D-PROD-349 (mapa leve, etapa 2, PR #437), D-PROD-346, D-PROD-347 (mapa leve, PR #436) e D-PROD-348 (diário, PR #434); antes D-PROD-345, D-PROD-344, D-PROD-343, D-PROD-342, D-PROD-341 (diário, PR #426), D-PROD-340, D-PROD-338, D-PROD-337, D-PROD-335, D-PROD-333, D-PROD-332 (diário das atividades, PR #420), D-PROD-331, D-PROD-330, D-PROD-329, D-PROD-328, D-PROD-327, D-PROD-326, D-PROD-325, D-PROD-324, D-PROD-321, D-PROD-320, D-PROD-319, D-PROD-318, D-PROD-316, D-PROD-315, D-PROD-314, D-PROD-313, D-PROD-312, D-PROD-311, D-PROD-310, D-PROD-309, D-PROD-308, D-PROD-307, D-PROD-306, D-PROD-305, D-PROD-304, D-PROD-303, D-PROD-302, D-PROD-301, D-PROD-300, D-PROD-299, D-PROD-298, D-PROD-297, D-PROD-296; antes D-PROD-295, D-PROD-293; antes D-PROD-287, D-PROD-284 e D-PROD-282; blocos abaixo por data) · antes: 2026-10-27 (**pós-P7** + auditoria de gap — PR **#85** mergeada;
+**Atualizado em:** 2026-12-10 (missões ativas D-PROD-509: Módulos em cards com um ícone diferente por módulo e por tela; D-PROD-508: no iPhone, os botões de filtro abrem o pop-up do sistema; D-PROD-507: no celular, a busca da lista vira a lupa do topo, antes do ⚡; D-PROD-506: no iPhone, o ⚡ e o usuário abrem o pop-up do sistema; D-PROD-505: no iPhone, o pop-up da condição do filtro é o do sistema; D-PROD-504: tela Início com gráficos, 5 abas e o app abrindo nela; D-PROD-503: no celular, marcar linhas mostra a barra de ações embaixo e os filtros, as pílulas e a lista de condições ficam no modelo do iPhone; D-PROD-502: no iPhone, a barra de cima não fica mais presa embaixo e a chave sim/não tem as medidas da do iPhone; D-PROD-501: no celular, as listas do motor Base1 abrem pela metade e sobem inteiras quando a pessoa puxa, trocando a D-PROD-494; D-PROD-490: a fazenda marca se o capim está verde, mais ou menos ou seco, no lugar do calendário, e cada cultura tem os números de cada situação à vista; e D-PROD-499: limpeza, sai o cadastro por GPS e o desenho antigo do cadastro; antes D-PROD-498: no celular, as barras e os menus com a cor cheia e o efeito no movimento, entrega 5 da padronização do celular; antes D-PROD-497: no celular, a lista de registros vira linhas — nome, detalhe embaixo, valor à direita e a setinha —, entrega 4 da padronização do celular; antes D-PROD-496: no celular, todo botão é de uma família só — uma altura, uma forma e quatro papéis, com o toque sem transparência —, entrega 3 da padronização do celular; antes D-PROD-495: no celular, o que abre ao tocar — a conta, o "⋯", as ações e os filtros — segue um modelo só, o do Design System, entrega 2 da padronização do celular; antes D-PROD-494: no celular, toda lista de opções abre inteira, o "Novo" aberto por uma lista é uma tela inteira e a chave do aparelho vale em todo formulário, entrega 1 da padronização do celular; antes D-PROD-491: no celular, a barra das listas no modelo do iPhone, com a busca larga sempre à vista e um "⋯" só, no cabeçalho, entrega 1 do "celular inteiro"; antes D-PROD-489: Atividades — o modelo de processo é só a sequência de atividades; os produtos previstos ficam no Planejamento, novo nome da tela Processos; antes D-PROD-487: a capacidade estimada pelo capim só aparece depois da 1ª medição do pasto; antes D-PROD-483: Atividades, fatia F1 — custo do processo e do pasto, com a permissão "ver custos"; antes D-PROD-488: no iPhone, o Salvar do topo é verde e uma janela da página não traz de volta o cabeçalho antigo; antes D-PROD-486: no iPhone, a chave liga/desliga é a desenhada pelo aparelho; antes D-PROD-485: no iPhone, a lista de opções é a do sistema, em código nativo, e os menus de ações abrem pelo sistema; antes D-PROD-484: no iPhone, a barra de cima do sistema segue o cabeçalho que está por cima, também no editor do mapa; antes D-PROD-482: no iPhone, o topo é o do sistema, com título, botões e menus em código nativo; antes D-PROD-481: Atividades, fatia E2 — máquina e mão de obra no lançamento; antes D-PROD-480: no iPhone, a barra de baixo é a do sistema, escrita na linguagem nativa do aparelho; antes D-PROD-479: o visual voltou ao de antes do vidro líquido, desfeitas as D-PROD-473, D-PROD-476 e D-PROD-478; antes D-PROD-477: o site avisa quando saiu uma versão nova, com "Atualizar agora"; antes D-PROD-478: efeito líquido, desfeita pela D-PROD-479; antes D-PROD-476: vidro bem visível e toque como no iPhone, e o submenu do topo desfoca o que está atrás; antes D-PROD-475: sem medição, a capacidade estimada pelo capim, e o aviso de medir na próxima entrada do gado; antes D-PROD-474: os pontos em lote também escolhem os pastos e o depósito no próprio mapa, e o mapa avisa quando a janela ficou numa versão antiga; antes D-PROD-473: vidro e toque no estilo do iPhone em todos os aparelhos; antes D-PROD-469: no iPhone, o seletor de data abre e não fecha sozinho; antes D-PROD-472: Atividades, fatia E1 — produto, dose e baixa no estoque; antes D-PROD-471: o cocho escolhe os pastos e o depósito no próprio mapa e o texto embaixo do nome do pasto sai das abas Pontos e Tarefas; antes D-PROD-470: o pasto por época (águas, transição, seca) e o cadastro do capim simples; antes D-PROD-468: no iPhone, tocar numa data abre o seletor de data do sistema; antes D-PROD-467: no celular, Cancelar e Salvar ficam só lá em cima; antes D-PROD-465: a capacidade de cada pasto pelos dados dele e a UA de uma regra só, 1 UA = 450 kg; antes D-PROD-462: Design System G3 com tema claro e escuro; antes D-PROD-466: no iPhone, o topo, a barra de baixo e o mapa no lugar certo; antes D-PROD-464: no celular, a tabela das listas vai até embaixo e o + flutua por cima; antes D-PROD-461: app do iPhone e iPad no TestFlight, só os controles do sistema são do aparelho; antes D-PROD-460: atividades, fatia D, Lançar a etapa; antes D-PROD-463: a tabela não pisca ao rolar, no site e no app; antes D-PROD-459: atividades, fatia C, Processo na área; antes D-PROD-458: quanto o capim cresce com o gado dentro e a capacidade calculada pela forragem; antes D-PROD-457: o "pular build" da Vercel faz o build quando o último deploy não está no clone, em vez de falhar; antes D-PROD-456: atividades, fatia B, cadastro de Modelo de processo; antes D-PROD-455: o "Mover" dos lotes não aparece enquanto o mapa do Google abre, no site e no app; antes D-PROD-454: UA pela regra da fazenda, régua em kg MS/ha calibrada, crescimento por mês e dias de pastejo; antes D-PROD-453: campo branco fino em todo o sistema, inclusive o Mapa Geral; antes D-PROD-452: movimento de estoque, lançamento financeiro e abastecimento de bens em cartões; antes D-PROD-445: paridade app × site, o mesmo mapa e o mesmo mover em todo lugar e a regra R14; antes D-PROD-444: atividades, fatia A, cadastro de Tipo de atividade; antes D-PROD-441: cocho de suplementação, fatia 5 de 6, leitura de cocho como ajuste; antes D-PROD-440: fatia 4, passagens do grupo no cocho e fechamento automático; antes D-PROD-439: fatia 3, lançar em 2 passos; antes D-PROD-438: fatia 2, as contas; antes D-PROD-437: fatia 1, dados novos e gravação única; antes D-PROD-436: aviso de tarefa nova no celular, teste sem serviço externo; antes 2026-12-03, D-PROD-435: a categoria que aparece é a do cadastro, uma vez só; antes, D-PROD-430 a D-PROD-434: mover lotes arrastando e os lançamentos de lote no padrão do Mover; antes 2026-12-02: missão concluída: rebanho por pasto × categoria, D-PROD-389 a D-PROD-416, fechamento sem decisão nova; próxima do rebanho: o modo sem internet; missões ativas D-PROD-415 (rebanho por pasto × categoria: etapa 3D, os nomes do plano nas colunas da entrada de animais, CONTRACT, com a janela de compatibilidade do app), D-PROD-413 (rebanho por pasto × categoria: etapa 3C, sai a fazenda sem ledger e o saldo e o nome do cabeçalho da entrada, CONTRACT; e as colunas de lote da tarefa), D-PROD-412 (rebanho por pasto × categoria: etapa 5, os outros módulos leem e gravam no rebanho novo), D-PROD-411 (rebanho por pasto × categoria: etapa 3B-2, CADANIMAIS e limpeza do banco, CONTRACT), D-PROD-410 (rebanho por pasto × categoria: etapa 3B-1, o modelo antigo, a volta e a junção saem do código), D-PROD-407 (rebanho por pasto × categoria: FAZENDA KAIMAN I ativada, cartão removido), D-PROD-406 (rebanho por pasto × categoria: botão de ativação para o administrador), D-PROD-404 (rebanho por pasto × categoria: botão de simulação para o administrador), D-PROD-403 (rebanho por pasto × categoria: etapa 4, movimentações no modelo novo e identificador), D-PROD-400 (rebanho por pasto × categoria: etapa 3A, modelo novo com simulação, ativação e volta), D-PROD-399 (SQLite no app, etapa 1: base sem perder nada), D-PROD-398 (tarefas no app: ações, comentários com áudio, lista e vários responsáveis, fatia 3 de 6), D-PROD-396 (rebanho por pasto × categoria: etapa 2, entrada de animais), D-PROD-392 (tarefas no servidor, fatia 2 de 6), D-PROD-391 (tarefas e offline no padrão do app de campo de referência: levantamento, fatia 1 de 6), D-PROD-393 (sem referências externas: regra R13 e gate), D-PROD-389 (rebanho por pasto × categoria com origem: etapa 1, plano), D-PROD-388 (estoque: impressão pelo Saldo), D-PROD-387 (tarefas sem internet: ponto, fotos, histórico e fila), D-PROD-386 (estoque: relatório "Estoque atual" por categoria), D-PROD-385 (editor no próprio Mapa Geral, app e site; régua; botões; APK 1.0.10), D-PROD-384 (mapa do Google: nomes por tabela, ícone e nome presos ao ponto, mapa do app reto), D-PROD-383 (atividades removidas para recomeçar do zero), D-PROD-382 (estoque: Editar, Duplicar e Excluir no ⚡ da linha), D-PROD-381 (canal de teste do app), D-PROD-380 (sincronização: leve e por baixo), D-PROD-379 (nomes com contorno; no app, tamanho fixo e somem quando não cabem), D-PROD-378 (camada nativa desligada, volta aos marcadores do mapa), D-PROD-376 (mapa do Google no app: camada nativa do Android, APK 1.0.9), D-PROD-375 (mapa do Google, etapa 4: linhas, localização e "Localizar"), D-PROD-374 (mapa do Google: nomes dos pastos e ícones nativos no app, APK 1.0.8), D-PROD-373 (mapa do Google no app: ícones andam com o mapa, APK 1.0.7), D-PROD-371 (estoque na unidade do cadastro, UE-1), D-PROD-372 (mapa do Google no app: marcadores), D-PROD-370 (cadastro de ponto simples), D-PROD-369 (mapa do Google, etapa 2: marcadores no site), D-PROD-368 (cadastro de produto, conversão de unidades), D-PROD-366 (mapa do Google no app e no site, etapa 1) e D-PROD-360 (mapa leve, etapa 5); antes D-PROD-367 (cadastro no mapa, etapa 5), D-PROD-364 (etapa 4), D-PROD-363 (etapa 3), D-PROD-362 (etapa 2), D-PROD-361 (etapa 1); antes D-PROD-358 e D-PROD-354 (mapa leve, etapa 4); antes D-PROD-357, D-PROD-355; antes missões ativas D-PROD-353 (mapa leve, etapa 3) e D-PROD-350 (celular compartilhado, PR #438); antes D-PROD-349 (mapa leve, etapa 2, PR #437), D-PROD-346, D-PROD-347 (mapa leve, PR #436) e D-PROD-348 (diário, PR #434); antes D-PROD-345, D-PROD-344, D-PROD-343, D-PROD-342, D-PROD-341 (diário, PR #426), D-PROD-340, D-PROD-338, D-PROD-337, D-PROD-335, D-PROD-333, D-PROD-332 (diário das atividades, PR #420), D-PROD-331, D-PROD-330, D-PROD-329, D-PROD-328, D-PROD-327, D-PROD-326, D-PROD-325, D-PROD-324, D-PROD-321, D-PROD-320, D-PROD-319, D-PROD-318, D-PROD-316, D-PROD-315, D-PROD-314, D-PROD-313, D-PROD-312, D-PROD-311, D-PROD-310, D-PROD-309, D-PROD-308, D-PROD-307, D-PROD-306, D-PROD-305, D-PROD-304, D-PROD-303, D-PROD-302, D-PROD-301, D-PROD-300, D-PROD-299, D-PROD-298, D-PROD-297, D-PROD-296; antes D-PROD-295, D-PROD-293; antes D-PROD-287, D-PROD-284 e D-PROD-282; blocos abaixo por data) · antes: 2026-10-27 (**pós-P7** + auditoria de gap — PR **#85** mergeada;
 dados e SDK Base44 fora do runtime; Supabase `_prisma_migrations` **14/14** e **38**
 tabelas de app alinhadas ao Prisma — ver
 [`GAP-AUDIT-POS-BASE44-2026-10-27.md`](./GAP-AUDIT-POS-BASE44-2026-10-27.md) e
@@ -10,7 +10,477 @@ rollout pausado **D-PROD-41**)
 ---
 
 
-## Missão ativa (2026-12-07) — MAIKE-CAMPO-BRANCO-FINO: campo branco fino em todo o sistema, inclusive o Mapa Geral (D-PROD-453)
+## Missão ativa (2026-12-10) — MAIKE-MODULOS-ICONES: ícones diferentes nos Módulos (D-PROD-509)
+
+- Os Módulos continuam em cards; cada módulo e cada tela ganham um ícone só deles (gado no Manejo, cerca nos Lotes, engrenagem na Administração…).
+- Sem build, sem banco, sem servidor. Igual no app e no site (R14).
+- Próximo: o build único no Codemagic (M2).
+- Decisão: D-PROD-509. Relatório: [`MAIKE-MODULOS-ICONES-D509-REPORT.md`](./MAIKE-MODULOS-ICONES-D509-REPORT.md).
+
+## Missão concluída (2026-12-10) — MAIKE-FILTROS-POPUP: botões de filtro em pop-up do sistema (D-PROD-508)
+
+- No iPhone, o toque num botão de filtro abre o pop-up do sistema: "Todos", os valores com ✓ e "Mais opções…" (a folha com condição). Período e listas longas continuam na folha.
+- Usa o pop-up da D-PROD-505: aparece depois do build único do fim. Sem banco, sem servidor. Igual no app e no site (R14).
+- Próximo: ícones dos Módulos e o build único (M2).
+- Decisão: D-PROD-508. Relatório: [`MAIKE-FILTROS-POPUP-D508-REPORT.md`](./MAIKE-FILTROS-POPUP-D508-REPORT.md).
+
+## Missão concluída (2026-12-10) — MAIKE-LUPA-TOPO: a busca vira a lupa do topo (D-PROD-507)
+
+- No celular, a busca da lista sai da página e vira a lupa do topo, antes do ⚡. O toque abre o campo com "Cancelar"; com busca aplicada, o campo fica à vista.
+- Sem build, sem banco, sem servidor. Igual no app e no site no celular (R14).
+- Próximo: botões de filtro no modelo do iPhone e ícones dos Módulos.
+- Decisão: D-PROD-507. Relatório: [`MAIKE-LUPA-TOPO-D507-REPORT.md`](./MAIKE-LUPA-TOPO-D507-REPORT.md).
+
+## Missão concluída (2026-12-10) — MAIKE-ACOES-CONTA: ⚡ e usuário em pop-up do sistema (D-PROD-506)
+
+- O botão de mais ações volta a ser o ⚡. No iPhone, ele e o usuário abrem o pop-up do sistema; no site e no Android, a folha da página.
+- Sem build: a barra do sistema já desenha menus. Sem banco, sem servidor. Igual no app e no site (R14).
+- Próximo: lupa no topo abrindo a pesquisa, botões de filtro e ícones dos Módulos.
+- Decisão: D-PROD-506. Relatório: [`MAIKE-ACOES-CONTA-D506-REPORT.md`](./MAIKE-ACOES-CONTA-D506-REPORT.md).
+
+## Missão concluída (2026-12-10) — MAIKE-MENU-CONDICAO: pop-up do sistema na condição do filtro (D-PROD-505)
+
+- No iPhone, o botão de condição da janela de filtro abre o pop-up da Apple preso a ele. No site, no Android e no app de antes, abre a lista da página, como antes.
+- Precisa de build novo no Codemagic (M2). Sem banco, sem servidor. Igual no app e no site (R14).
+- Próximo: barra do topo com lupa e ⚡, pop-up do usuário, Módulos com ícones novos.
+- Decisão: D-PROD-505. Relatório: [`MAIKE-MENU-CONDICAO-D505-REPORT.md`](./MAIKE-MENU-CONDICAO-D505-REPORT.md).
+
+## Missão concluída (2026-12-09) — MAIKE-INICIO: tela Início com gráficos e 5 abas (D-PROD-504)
+
+- Nova tela Início, a primeira das 5 abas (Início, Mapa, Módulos, Entradas, Bebedouros), e o app abre nela. Gráficos, sem ícones: rebanho e a linha dos 30 dias, cabeças por categoria, ocupação dos pastos, estoque por valor com zerados e abaixo do mínimo, peso projetado × objetivo e as tarefas de hoje.
+- Só leitura das rotas que já existem; o bloco sem permissão some. O Mapa Geral segue a superfície primária.
+- Sem build: chega pela atualização automática. Sem banco, sem servidor. Igual no app e no site (R14).
+- Próximo: janelas no modelo do iPhone (folhas e alertas do sistema).
+- Decisão: D-PROD-504. Relatório: [`MAIKE-INICIO-D504-REPORT.md`](./MAIKE-INICIO-D504-REPORT.md).
+
+## Missão concluída (2026-12-09) — MAIKE-BASE1-IPHONE-PECA3: filtros, barra de seleção e botões no jeito do iPhone (D-PROD-503)
+
+- Marcar linhas na lista do celular mostra uma barra embaixo com quantos estão marcados e as ações (Editar, Duplicar, Excluir em vermelho); o "+" sai enquanto ela aparece.
+- Folhas de filtro, lista de condições e pílulas da faixa no modelo do iPhone: cartões agrupados, texto maior, pesquisa cinza sem borda, pílula cinza e a ligada verde com texto escuro. Um "Limpar" só. Todo campo de pesquisa do celular é a busca cinza do iPhone.
+- Tabela: caixa de marcar redonda no celular e o "⋯" deitado no cabeçalho das colunas.
+- Sem build: chega pela atualização automática. Sem banco, sem servidor. Igual no app e no site (R14).
+- Próximo: imagens da barra de baixo com 5 menus e da tela Início, pedidas pelo proprietário.
+- Decisão: D-PROD-503. Relatório: [`MAIKE-BASE1-IPHONE-PECA3-D503-REPORT.md`](./MAIKE-BASE1-IPHONE-PECA3-D503-REPORT.md).
+
+## Missão concluída (2026-12-09) — MAIKE-BASE1-IPHONE-PECA2: a barra de cima no lugar e a chave do iPhone (D-PROD-502)
+
+- A barra de cima do iPhone às vezes ficava presa embaixo: no começo da subida de uma tela o cabeçalho quase não anda e parecia parado. Agora a barra só aceita um cabeçalho no alto da tela.
+- A chave sim/não da página tem as medidas da chave do iPhone (51×31, bolinha redonda), igual em todas as telas.
+- Sem build: chega pela atualização automática. Sem banco, sem servidor. Igual no app e no site (R14).
+- Próximo: o build do app no Codemagic (M2 grátis), a pedido do proprietário.
+- Decisão: D-PROD-502. Relatório: [`MAIKE-BASE1-IPHONE-PECA2-D502-REPORT.md`](./MAIKE-BASE1-IPHONE-PECA2-D502-REPORT.md).
+
+## Missão concluída (2026-12-09) — MAIKE-BASE1-LISTAS-PELA-METADE: as listas abrem pela metade (D-PROD-501)
+
+- O proprietário, sobre o motor Base1: "o certo é abrir só metade aí se eu quiser subir eu subo". Troca a D-PROD-494/495, que abriam inteiras.
+- Listas de opções, filtros, anexos, colunas, cartões e a troca de empresa abrem no detente médio; puxar para cima ou tocar na pesquisa leva à altura inteira.
+- No iPhone, a lista do sistema abre pela metade: lista curta já na atualização automática; com pesquisa, no próximo build.
+- O mapa não muda nesta missão. Igual no app e no site (R14). Sem banco, sem servidor.
+- Próximas no Base1: chaves sim/não, pesquisa, filtros e botões no modelo do iPhone e a faixa do usuário que muda de lugar.
+- Decisão: D-PROD-501. Relatório: [`MAIKE-BASE1-LISTAS-PELA-METADE-D501-REPORT.md`](./MAIKE-BASE1-LISTAS-PELA-METADE-D501-REPORT.md).
+
+## Missão ativa (2026-12-08) — MAIKE-SITUACAO-CAPIM: a situação do capim marcada pela fazenda, no lugar do calendário (D-PROD-490)
+
+- A curva do ano no código (Brasil Central) e as épocas pela data saem: a fazenda marca no mapa se o capim está **verde, mais ou menos ou seco**, e a marcação vale até a próxima. Estações vira o histórico, com lembrete a cada 30 dias.
+- O cadastro da cultura mostra os 3 números (kg MS/ha por dia) e a densidade, editáveis. "Incluir lista de referência" preenche os vazios com os números de cada capim.
+- A estimada, a medida, as linhas do pasto, os dias de pastejo e a régua usam a situação de cada dia.
+- **Banco:** migration EXPAND `20261216100000_cultura_situacao` (3 colunas anuláveis no `CADCULTURAS`), **aplicada em produção em 2026-12-08 às 23:14:43 UTC**, antes do merge, pelo caminho B, com o GO escrito do proprietário (`SCHEMA_APPLIED_PROD: SIM`, 102 concluídas, 0 abertas). Runbook: [`MAIKE-SITUACAO-CAPIM-RUNBOOK-RELEASE.md`](./MAIKE-SITUACAO-CAPIM-RUNBOOK-RELEASE.md) §7.
+- Igual no app e no site (R14). Sem build novo: chega pela atualização automática.
+- Decisão: D-PROD-490. Relatório: [`MAIKE-SITUACAO-CAPIM-D490-REPORT.md`](./MAIKE-SITUACAO-CAPIM-D490-REPORT.md).
+
+## Missão concluída (2026-12-09) — MAIKE-LIMPEZA-GPS-CADASTRO: sai o cadastro por GPS (D-PROD-499)
+
+- Limpeza final da padronização do celular, por decisão do proprietário: área, ponto e linha já nascem no mapa.
+- Saem as três opções "por GPS" do Cadastro do Mapa e o desenho antigo do cadastro, que só servia a elas.
+- A janela "Excluir movimentação" escreve a data em dia/mês/ano.
+- Igual no app e no site (R14). Sem banco, sem servidor. Próximo passo: o build único no fim.
+- Decisão: D-PROD-499. Relatório: [`MAIKE-LIMPEZA-GPS-CADASTRO-D499-REPORT.md`](./MAIKE-LIMPEZA-GPS-CADASTRO-D499-REPORT.md).
+
+## Missão concluída (2026-12-09) — MAIKE-CELULAR-COR-CHEIA: barras e menus do celular com a cor cheia (D-PROD-498)
+
+- Entrega 5 da padronização do celular. O proprietário: "Eu quero que mantenha a cor, mas eu quero os efeitos".
+- Até 767px os tokens de vidro viram a superfície cheia e o desfoque some. As barras do mapa com vidro próprio e o menu antigo de "mais opções" ficam cheios.
+- O efeito fica no movimento: o toque nos botões e o vidro que passa na chave.
+- Parte nativa: sai o pacote da folha de ações antiga (sem uso desde a D-PROD-494) e o `useMenuDoTopo` (sem uso desde a D-PROD-495). Chega ao iPhone no build único do fim.
+- Tablet e computador não mudam. Igual no app e no site (R14). Sem banco, sem servidor.
+- Próximas: limpeza (tirar "Nova área por GPS"); no fim, um build.
+- Decisão: D-PROD-498. Relatório: [`MAIKE-CELULAR-COR-CHEIA-D498-REPORT.md`](./MAIKE-CELULAR-COR-CHEIA-D498-REPORT.md).
+
+## Missão concluída (2026-12-09) — MAIKE-CELULAR-LISTA-EM-LINHAS: a lista de registros do celular em linhas (D-PROD-497)
+
+- Entrega 4 da padronização do celular. O proprietário: "ajustar minha tabela no modelo do iPhone".
+- Até 639px cada registro é uma linha: o nome, o detalhe embaixo, o valor à direita e a setinha (abre com um toque). Um bloco branco por grupo, fio fino entre as linhas. Sem selo e sem caixa de marcar.
+- Um toque marca (multisseleção), dois abrem (D-PROD-86). Só a situação entra desenhada no detalhe.
+- Toda lista abre em linhas no celular; sair do registro volta para a forma em que a pessoa estava (antes voltava sempre para a tabela). O menu chama a forma de "Lista".
+- Tablet e computador não mudam. Igual no app e no site (R14). Sem banco, sem servidor, sem build novo.
+- Próximas: 5) cor cheia com os efeitos, na parte nativa; limpeza (tirar "Nova área por GPS"); no fim, um build.
+- Decisão: D-PROD-497. Relatório: [`MAIKE-CELULAR-LISTA-EM-LINHAS-D497-REPORT.md`](./MAIKE-CELULAR-LISTA-EM-LINHAS-D497-REPORT.md).
+
+## Missão concluída (2026-12-09) — MAIKE-CELULAR-BOTOES-FAMILIA-UNICA: todo botão do celular numa família só (D-PROD-496)
+
+- Entrega 3 da padronização do celular. O proprietário: "Tem vários botões que ele editou, mas tem outros que ele deixou para trás" e "Eu quero que mantenha a cor, mas eu quero os efeitos".
+- No celular (até 767px) todo botão tem 44px, letra de 15px e um de quatro papéis: principal (o verde com o brilho do Salvar, letra escura), secundário (branco com borda fina), perigo (vermelho claro) e texto (só a letra verde). Redondo: 44px em qualquer tela.
+- O `<Button>` diz o papel pela variante; os botões do motor, do lançamento e da página de detalhes entram pelo que já são; o `<button>` solto leva `ds-botao` e o papel. A cor fixa escrita no botão só vale no computador.
+- Ao tocar a cor continua cheia: o botão afunda, ganha um anel de luz e volta com mola; sem opacidade e sem desfoque. Desativado é cinza cheio, sem transparência.
+- Telas acertadas: login, captura por GPS, editores do mapa, tarefas, importação de áreas, configurações, entrada de animais, financeiro, processos, patrimônio, fila de envio e outras.
+- Tablet e computador não mudam (medido: zero diferença). Igual no app e no site (R14). Sem banco, sem servidor, sem build novo: chega pela atualização automática.
+- Ficam como estão os botões do rodapé dos detalhes do mapa ("Mover lotes", "Pesar", "Manejos"…), com o desenho aprovado na D-PROD-224.
+- Achados fora desta entrega (defeitos antigos): "Nova área por GPS" no celular abre com o painel do formulário por cima da captura — o proprietário decidiu retirar a opção (a área e o ponto já são cadastrados direto no mapa); a janela "Excluir movimentação" escreve a data sem formatar. Saem numa limpeza própria, no fim da padronização.
+- Próximas entregas: 4) tabela no modelo do iPhone; 5) cor cheia com os efeitos, na parte nativa; no fim, um build.
+- Decisão: D-PROD-496. Relatório: [`MAIKE-CELULAR-BOTOES-FAMILIA-UNICA-D496-REPORT.md`](./MAIKE-CELULAR-BOTOES-FAMILIA-UNICA-D496-REPORT.md).
+
+## Missão concluída (2026-12-09) — MAIKE-CELULAR-JANELAS-DESIGN-SYSTEM: o que abre ao tocar segue um modelo só (D-PROD-495)
+
+- Entrega 2 da padronização do celular. O proprietário: "quando eu clico no meu usuário, abre o POP de configuração […] ou quando eu clico em filtro […] Essas coisas tem que ser tudo padrão […] eu tenho um modelo visual aí que é do Design System".
+- Uma folha de menu só (`FolhaDeMenu`): cor cheia, linhas de 52px em grupos, ✓ no escolhido, valor ou setinha à direita. Usam: a conta (tocar no usuário), o "⋯" da tela, o "…" do registro e as "Ações em Lote" do mapa; as ações da linha entram no mesmo desenho.
+- No app do iPhone a barra do sistema não desenha mais menu: mostra os botões e devolve o toque para a página, que abre a mesma folha do Android e do site. A folhinha de ações do aparelho saiu do produto.
+- Trocar empresa é uma lista de opções como as outras (no iPhone, a lista do sistema; no resto, a folha inteira).
+- Filtros das listas, filtro por campo, filtro da coluna e anexos abrem inteiros. O "Limpar" fica no topo, à esquerda, só quando há o que limpar; o ✓, à direita. Filtro aberto pela faixa fecha de volta na lista.
+- Filtro e Visualização do Mapa Geral, no celular, viram a folha inteira no modelo do Design System (antes, a gaveta do computador), com a caixa à direita, o ✓ na escolha única e os campos abrindo a lista inteira.
+- Igual no app e no site (R14). Sem banco, sem servidor, sem build novo: chega pela atualização automática.
+- Próximas entregas: 3) botões; 4) tabela no modelo do iPhone; 5) cor cheia com os efeitos, na parte nativa; no fim, um build.
+- Decisão: D-PROD-495. Relatório: [`MAIKE-CELULAR-JANELAS-DESIGN-SYSTEM-D495-REPORT.md`](./MAIKE-CELULAR-JANELAS-DESIGN-SYSTEM-D495-REPORT.md).
+
+## Missão concluída (2026-12-09) — MAIKE-CELULAR-LISTAS-INTEIRAS: lista de opções inteira, "Novo" em tela inteira e a chave do iPhone (D-PROD-494)
+
+- O proprietário pediu a padronização completa do celular (listas, "Novo", chaves, botões, tabela, filtros, janelas e a cor) e que tudo siga até o fim sem esperar por ele: merges um a um e um único build do app quando todas as entregas estiverem prontas.
+- Entrega 1 (esta): toda lista de opções abre inteira no celular (no app do iPhone, a lista do sistema sempre na altura inteira; no site e no Android, a folha da página na altura grande); a folhinha de ações sai dos campos de escolha; o `Select` avulso segue a mesma regra; marcar vários abre na folha inteira com a caixa à direita.
+- O "Novo" aberto por uma lista é uma tela inteira no celular, com ✕, título e ✓ no topo (no iPhone, a barra do sistema). Tablet e computador não mudam.
+- A chave do sistema não recebe medida de campo de digitar (era o que a deformava dentro do formulário). No celular, o sim/não de formulário que era caixinha de marcar vira a chave (`SimNao`), com o texto à esquerda e a chave à direita; no computador e no tablet continua a caixinha. A caixa de marcar volta a mostrar o ✓.
+- Igual no app e no site (R14). Sem banco, sem servidor, sem build novo: chega pela atualização automática.
+- Próximas entregas: 2) filtros e janelas (conta, empresa, filtros, ações, anexos); 3) botões; 4) tabela no modelo do iPhone; 5) cor cheia com os efeitos, na parte nativa; no fim, um build.
+- Decisão: D-PROD-494. Relatório: [`MAIKE-CELULAR-LISTAS-INTEIRAS-D494-REPORT.md`](./MAIKE-CELULAR-LISTAS-INTEIRAS-D494-REPORT.md).
+
+## Missão concluída (2026-12-08) — MAIKE-CELULAR-MODELO-IPHONE-LISTA: a barra das listas no modelo do iPhone (D-PROD-491)
+
+- O proprietário escolheu "celular inteiro": listas, filtros, cartões e formulários com o desenho do iPhone no app do iPhone, no Android e no site no celular; o computador como está; uma PR por vez.
+- Entrega 1 (esta): a busca da lista é a do iPhone (larga, sempre à vista, acima dos filtros, cinza translúcida, ⓧ para limpar, tecla "Buscar") e um "⋯" só, no cabeçalho, com "Ver como" (Tabela, Cartões, Registro, ✓ na atual), as ações da tela e as da lista. No iPhone é o menu do sistema; no site e no Android, o mesmo menu na página.
+- Os botões próprios de Bebedouros e Culturas vão para o "⋯"; os do cadastro no mapa, para o botão flutuante. "Cards" passa a "Cartões".
+- Igual no app e no site (R14). Sem banco, sem servidor, sem build novo: chega pela atualização automática.
+- Próximas entregas: 2) linhas no lugar dos cartões; 3) filtros com ✓; 4) formulários; 5) as seis telas fora do padrão e o filtro do Mapa Geral.
+- Decisão: D-PROD-491. Relatório: [`MAIKE-CELULAR-MODELO-IPHONE-LISTA-D491-REPORT.md`](./MAIKE-CELULAR-MODELO-IPHONE-LISTA-D491-REPORT.md).
+
+## Missão concluída (2026-12-08) — MAIKE-ATIVIDADES-PLANEJAMENTO-PRODUTOS: modelo só com atividades, produtos previstos no Planejamento (D-PROD-489)
+
+- Modelo de processo = cadastro só das etapas (tipo de atividade, dias, observação). Sem produto nem dose.
+- Planejamento (a antiga tela "Processos", menu Manejo) = o modelo aplicado na área com data; os produtos previstos de cada etapa são digitados aqui, no "Novo planejamento" e depois, enquanto a etapa não está feita nem pulada.
+- `ModeloProcessoEtapaProduto` fica parada (0 linhas em produção). Sem migration.
+- Próximo: a F2 (carência, PR #580) faz rebase e segue, já com "Planejamento" nos textos.
+- Decisão: D-PROD-489. Relatório: [`MAIKE-ATIVIDADES-PLANEJAMENTO-PRODUTOS-REPORT.md`](./MAIKE-ATIVIDADES-PLANEJAMENTO-PRODUTOS-REPORT.md).
+
+## Missão concluída (2026-12-08) — MAIKE-ESTIMADA-SO-COM-MEDICAO: a capacidade estimada só depois da 1ª medição do pasto (D-PROD-487)
+
+- Pela D-PROD-475, todo pasto com capim mostrava a capacidade estimada, mesmo sem nenhuma medição: em produção, os 107 pastos, com só 1 medido.
+- Agora a estimada só aparece no pasto com pelo menos 1 medição pela régua no último ano. Pasto nunca medido fica sem capacidade, sem % e sem cor pela capacidade, só com o aviso para medir.
+- Com o par de medições vale a medida; a capacidade digitada no cadastro do pasto vale sem medição, como antes.
+- Igual no app e no site (R14). Sem banco, sem servidor, sem build novo: chega pela atualização automática.
+- Decisão: D-PROD-487. Relatório: [`MAIKE-ESTIMADA-SO-COM-MEDICAO-D487-REPORT.md`](./MAIKE-ESTIMADA-SO-COM-MEDICAO-D487-REPORT.md).
+
+## Missão concluída (2026-12-08) — MAIKE-ATIVIDADES-F1: custo do processo e do pasto (D-PROD-483)
+
+- O custo de cada lançamento, etapa e processo é somado na leitura: produto (saída do estoque), máquina (uso × custo de uso) e mão de obra (horas ou diárias × custo). Sem migration.
+- A lista de Processos ganha "Custo" e "R$/ha"; o processo mostra o resumo e o custo de cada etapa e lançamento; a janela "Custo por pasto" soma todos os processos de cada área.
+- Quem vê os valores: a nova permissão "ver custos (R$)" em Manejo → Processos, aplicada pelo servidor. Administrador vê tudo.
+- Fica para depois: F2 (carência) e G (Mapa Geral e sem internet).
+- Decisão: D-PROD-483. Contrato: [`MAIKE-ATIVIDADES-F1-CONTRATO.md`](./MAIKE-ATIVIDADES-F1-CONTRATO.md). Relatório: [`MAIKE-ATIVIDADES-F1-REPORT.md`](./MAIKE-ATIVIDADES-F1-REPORT.md).
+
+## Missão concluída (2026-12-08) — MAIKE-IPHONE-SALVAR-VERDE-E-JANELAS: Salvar verde e janelas sem o cabeçalho antigo (D-PROD-488)
+
+- O proprietário, com o build 1.0 (16): o Salvar do topo saiu azul, e com a janela de sincronização aberta o cabeçalho antigo aparecia no fundo.
+- O Salvar do topo leva o verde do botão da página e o ✓ escuro; o Concluir da lista que marca vários também.
+- Com uma janela da página por cima, o cabeçalho da página continua invisível, e as barras do sistema escurecem junto com o fundo da janela (app novo) ou somem (app de antes).
+- O verde e o cabeçalho que não volta chegam pela atualização automática; o ✓ escuro e as barras escurecidas precisam do build 1.0 (17).
+- Decisão: D-PROD-488. Relatório: [`MAIKE-IPHONE-SALVAR-VERDE-E-JANELAS-D488-REPORT.md`](./MAIKE-IPHONE-SALVAR-VERDE-E-JANELAS-D488-REPORT.md).
+
+## Missão concluída (2026-12-08) — MAIKE-IPHONE-CHAVE-DO-SISTEMA: a chave liga/desliga é a do aparelho (D-PROD-486)
+
+- Terceira entrega do levantamento tela por tela (D-PROD-484): no app do iPhone, `B1Switch` e `ToggleSwitch` desenham o controle de chave do motor da página, que é o do aparelho.
+- O valor, o rótulo, a trava e a troca são os mesmos. Site, Android e motor antigo continuam com a chave da página.
+- Só a página muda: não precisa de build novo; chega pela atualização automática.
+- Próximas: botões e filtros dentro das telas, com as telas que o proprietário apontar.
+- Decisão: D-PROD-486. Relatório: [`MAIKE-IPHONE-CHAVE-DO-SISTEMA-D486-REPORT.md`](./MAIKE-IPHONE-CHAVE-DO-SISTEMA-D486-REPORT.md).
+
+## Missão concluída (2026-12-08) — MAIKE-IPHONE-LISTA-DO-SISTEMA: a lista de opções é a do sistema (D-PROD-485)
+
+- Segunda entrega do levantamento tela por tela (D-PROD-484): a lista de opções do celular abre numa folha do sistema, com pesquisa, marca, marcar vários e lista que vem do servidor.
+- Ligados: `B1Select` (e o `Select` do motor), `MgSelect`, `B1MultiSelecao`, `AutocompleteGenerico` e `SeletorPaginadoGestao`. Os menus de ações de `SelecaoAreasMapa` e `LegacyRecordToolbar` abrem como menu do sistema.
+- A página pergunta ao app instalado se ele traz a lista; sem resposta, vale a folha da página. Site, Android e qualquer falha continuam como eram.
+- **Precisa de build novo do app** (código nativo). A página pode ser publicada antes: o app antigo segue com a folha da página.
+- Próximas: toggles; botões e filtros dentro das telas, com as telas que o proprietário apontar.
+- Decisão: D-PROD-485. Relatório: [`MAIKE-IPHONE-LISTA-DO-SISTEMA-D485-REPORT.md`](./MAIKE-IPHONE-LISTA-DO-SISTEMA-D485-REPORT.md).
+
+## Missão concluída (2026-12-08) — MAIKE-IPHONE-TOPO-EDITORES: a barra de cima do sistema segue o cabeçalho de cima (D-PROD-484)
+
+- O proprietário testou a compilação 1.0 (15): os botões do topo estão certos nas telas comuns; outras telas ainda mostram os modelos antigos. Pediu para ver tela por tela.
+- Esta missão: o editor do mapa, a janela de dados dele e os pontos em lote passam a usar a barra de cima do sistema no iPhone. Um controle único escolhe o cabeçalho que está por cima e parado.
+- Só a página muda: não precisa de build novo; chega pela atualização automática.
+- Próximas, do mesmo levantamento: listas de opções e menus do sistema (com código nativo); toggles; botões e filtros dentro das telas.
+- Decisão: D-PROD-484. Relatório: [`MAIKE-IPHONE-TOPO-EDITORES-D484-REPORT.md`](./MAIKE-IPHONE-TOPO-EDITORES-D484-REPORT.md).
+
+## Missão concluída (2026-12-08) — MAIKE-IPHONE-TOPO-NATIVO: no iPhone, o topo é o do sistema (D-PROD-482)
+
+- Segunda peça do caminho da D-PROD-480: a barra de cima do iPhone passa a ser a do sistema, com título, botões e menus.
+- A página lê o próprio cabeçalho (comum e de edição) e o descreve; o sistema desenha; o toque volta para o botão da página.
+- O menu do usuário e a troca de empresa abrem como menus do sistema, com os mesmos itens e as mesmas ações.
+- O cabeçalho da página fica invisível, como âncora. Site, Android, iPad, build sem o topo e qualquer falha continuam com o cabeçalho da página.
+- Publicada e testada pelo proprietário na compilação 1.0 (15): os botões do topo estão certos.
+- Decisão: D-PROD-482. Relatório: [`MAIKE-IPHONE-TOPO-NATIVO-D482-REPORT.md`](./MAIKE-IPHONE-TOPO-NATIVO-D482-REPORT.md).
+
+## Missão concluída (2026-12-08) — MAIKE-ATIVIDADES-E2: máquina e mão de obra no lançamento (D-PROD-481)
+
+- O lançamento da etapa grava as máquinas e a mão de obra quando o Tipo de atividade pede. Na máquina, a pessoa digita só a leitura final: a inicial vem da série do medidor do bem.
+- A mão de obra é o parceiro Funcionário, em horas ou diárias. O custo do cadastro naquele dia fica guardado para a fatia F.
+- Editar e excluir não apagam nada com custo; nas máquinas vale "só o último".
+- Migration `20261215100000_atividades_maquina_mao_de_obra` (EXPAND: 2 tabelas novas) **aplicada em produção em 2026-12-08**, antes do merge, com o GO escrito do proprietário (101 concluídas, 114 tabelas).
+- Fica para depois: F (custo e carência) e G (Mapa Geral e sem internet).
+- Decisão: D-PROD-481. Contrato: [`MAIKE-ATIVIDADES-E2-CONTRATO.md`](./MAIKE-ATIVIDADES-E2-CONTRATO.md). Relatório: [`MAIKE-ATIVIDADES-E2-REPORT.md`](./MAIKE-ATIVIDADES-E2-REPORT.md).
+
+## Missão concluída (2026-12-08) — MAIKE-IPHONE-BARRA-NATIVA: no iPhone, a barra de baixo é a do sistema (D-PROD-480)
+
+- O proprietário pediu a navegação do iPhone escrita na linguagem nativa do aparelho, para ficar igual aos aplicativos dele. As imitações com efeitos de página foram desfeitas (D-PROD-479).
+- Caminho: a camada de navegação do iPhone vira nativa, peça por peça. O conteúdo das telas continua o mesmo, igual no Android e no site.
+- Esta missão: a barra de baixo. A página manda as abas, a ativa e o tema; o sistema desenha; o toque volta para a página, com a mesma navegação e a mesma trava.
+- A barra da página fica invisível, como âncora: é ela que diz quando a do sistema aparece. Site, Android, iPad, build antigo e qualquer falha continuam com a barra da página.
+- Precisa de build novo do app (não chega pela atualização automática). O workflow `app-ios-compila` confere a compilação, sem custo.
+- Publicada na `main`. Falta a confirmação do proprietário no iPhone, com o build novo.
+- Decisão: D-PROD-480. Relatório: [`MAIKE-IPHONE-BARRA-NATIVA-D480-REPORT.md`](./MAIKE-IPHONE-BARRA-NATIVA-D480-REPORT.md).
+
+## Missão concluída (2026-12-08) — MAIKE-VOLTA-ANTES-DO-VIDRO: o visual volta ao de antes do vidro líquido (D-PROD-479)
+
+- O proprietário viu a D-PROD-478 no iPhone e não aprovou: o botão de vidro fica transparente e mostra o que está atrás, e não fica igual aos aplicativos do aparelho. Pediu o modelo de antes.
+- Desfeitas por inteiro as D-PROD-473, D-PROD-476 e D-PROD-478. Os arquivos de tela voltam a ser os de antes da PR #567.
+- Vale o Design System da D-PROD-462 como estava: vidro só nas barras; botões, menus, opções, folhas e cartões sólidos.
+- As três decisões e os três relatórios ficam como histórico, marcados como superados.
+- Depois desta, em missão própria: a camada de navegação do iPhone (barra de baixo, topo, menus, folhas, seletor de data) escrita na linguagem nativa do aparelho, com build novo do app.
+- Igual no app e no site (R14). Sem banco, sem servidor, sem build novo: chegou pela atualização automática.
+- Decisão: D-PROD-479. Relatório: [`MAIKE-VOLTA-ANTES-DO-VIDRO-D479-REPORT.md`](./MAIKE-VOLTA-ANTES-DO-VIDRO-D479-REPORT.md).
+
+## Missão concluída (2026-12-08) — MAIKE-SITE-AVISA-VERSAO-NOVA: o site avisa quando saiu uma versão nova (D-PROD-477)
+
+- Só o app Android/iOS se atualizava sozinho. A janela do site ficava com o código antigo até ser fechada e aberta de novo, e o proprietário deixou de ver uma correção publicada por isso (D-PROD-474).
+- Achado: o site publicado não tinha `/app-versao.json` (404); o arquivo só ia dentro do pacote do app. O build do site passa a gravá-lo, sem cache.
+- A janela do site confere a versão publicada ao voltar para ela (foco, aba visível), quando a internet volta, a cada 5 minutos e quando um arquivo da tela não vem do servidor. Versão diferente: "Saiu uma versão nova", com **Atualizar agora**.
+- Nunca recarrega sozinho. O botão espera a pessoa: sem internet não recarrega; com algo digitado e não salvo, pergunta antes; com itens na fila de envio, envia antes de recarregar. Sem internet não avisa nem acusa erro.
+- No app nada muda e os dois avisos nunca aparecem juntos: só o `main.jsx` liga a conferência, fora do app (R14, coisa do aparelho). De passagem, o X do aviso do app deixou de trocar a versão ao fechar.
+- Sem banco, sem servidor. Conferido com o site rodando num navegador, no computador e no celular; em produção só vale depois do primeiro build com o arquivo de versão, e as janelas já abertas precisam ser fechadas e abertas uma vez.
+- Decisão: D-PROD-477. Relatório: [`MAIKE-SITE-AVISA-VERSAO-NOVA-D477-REPORT.md`](./MAIKE-SITE-AVISA-VERSAO-NOVA-D477-REPORT.md).
+
+## Missão concluída (2026-12-08) — MAIKE-EFEITO-LIQUIDO: as opções abrem como gota e os botões são líquidos (D-PROD-478), desfeita pela D-PROD-479
+
+- O proprietário não aprovou o resultado da D-PROD-476: queria o efeito líquido, não o vidro parado. Mostrou duas telas de um app de referência: o menu cresce a partir do botão e os botões do topo ficam soltos, sem barra.
+- A gota: a janela inteira começa redonda no contorno do botão, cresce, estica para os lados, depois para baixo, e assenta; ao fechar volta para o botão. Nas telas de cadastro quem faz é o script que já existia; nas outras, o CSS. Uma gota só por janela.
+- Achados corrigidos: a janela saía do canto errado (duas aberturas se atrapalhando); o vidro ficava sem desfoque enquanto abria; nas telas de cadastro o botão de vidro não inchava; o submenu do topo não animava.
+- Opções mais redondas (22px) e mais translúcidas (68%). Cabeçalho do celular sem barra: título solto e botões em gotas de vidro. Botões que flutuam incham e balançam ao soltar.
+- Fica para missão própria: o conteúdo passar desfocado por baixo dos botões do topo e da barra de baixo (muda a rolagem de cada tela).
+- Igual no app e no site (R14). Sem banco, sem servidor, sem build novo: chegou pela atualização automática. O proprietário viu no iPhone e não aprovou: a D-PROD-479 desfaz esta missão.
+- Decisão: D-PROD-478. Relatório: [`MAIKE-EFEITO-LIQUIDO-D478-REPORT.md`](./MAIKE-EFEITO-LIQUIDO-D478-REPORT.md).
+
+## Missão concluída (2026-12-08) — MAIKE-VIDRO-LIQUIDO: vidro bem visível e toque como no iPhone (D-PROD-476)
+
+- O submenu do topo no computador deixava ver nítido o que estava atrás (o desfoque da barra prendia o dele). O desfoque de toda barra agora fica numa camada atrás do conteúdo, e o submenu desfoca a página de verdade.
+- Vidro líquido: barras bem mais transparentes, com borda de luz; botões redondos e resumo do mapa de vidro; barra de baixo do celular em cápsula solta das bordas, com a lente na aba ativa.
+- Toque como no iPhone: o botão escurece na hora e clareia ao soltar; o de vidro cresce como uma bolha e volta com a mola.
+- Igual no app e no site (R14). Sem banco, sem servidor, sem build novo: chegou pela atualização automática. O proprietário não aprovou o visual: a D-PROD-478 trocou o vidro parado pelo efeito líquido, e a D-PROD-479 desfez as duas.
+- Decisão: D-PROD-476. Relatório: [`MAIKE-VIDRO-LIQUIDO-D476-REPORT.md`](./MAIKE-VIDRO-LIQUIDO-D476-REPORT.md).
+
+## Missão concluída (2026-12-08) — MAIKE-CAPACIDADE-ESTIMADA: sem medição, a capacidade estimada pelo capim (D-PROD-475)
+
+- Depois da D-PROD-470, nenhum pasto mostrava capacidade: em produção nenhum tinha par de medições (o único medido teve entrada e saída do gado com 1 dia de diferença).
+- Agora, sem par e sem capacidade digitada, vale a **estimada pela curva do capim** (Embrapa), marcada "estimada", com as 3 épocas. O Marandu dá 2,45 a 2,70 UA/ha nas águas, 1,60 a 1,90 na transição e 0,15 a 0,70 na seca. Assim que houver um par, vale a medida.
+- O aviso fala da rotina: "Meça na próxima entrada do gado (de … a …): aí o app sabe quanto o capim cresceu no descanso."
+- Pasto sem capim no cadastro continua sem capacidade e pede o capim.
+- Igual no app e no site (R14). Sem banco, sem servidor, sem build novo: chega pela atualização automática.
+- Decisão: D-PROD-475. Relatório: [`MAIKE-CAPACIDADE-ESTIMADA-D475-REPORT.md`](./MAIKE-CAPACIDADE-ESTIMADA-D475-REPORT.md).
+
+## Missão concluída (2026-12-08) — MAIKE-ESCOLHA-NO-MAPA-EM-LOTE: os pontos em lote escolhem no próprio mapa (D-PROD-474)
+
+- O proprietário viu a tela antiga de seleção, em branco, depois da D-PROD-471 publicada. Duas causas: a janela do site estava na versão antiga (o site não se atualiza sozinho) e os pontos em lote tinham ficado de fora.
+- O ponto aberto do lote agora escolhe os pastos do cocho e o depósito no próprio mapa, com a mesma faixa da janela de um ponto só. No celular o painel encolhe para a faixa; no computador o clique no mapa deixa de marcar ponto novo enquanto se escolhe.
+- Quando o arquivo do mapa não vem e há internet, a mensagem diz que saiu uma versão nova e pede para fechar e abrir de novo (antes mandava verificar a conexão).
+- Igual no app e no site (R14). Sem banco, sem servidor, sem build novo. Conferido na tela de ensaio (celular e computador); falta a confirmação do proprietário na fazenda de verdade.
+- Fica para depois: o site avisar sozinho que saiu versão nova; o Cadastro do Mapa em lista continua com a tela de seleção de sempre.
+- Decisão: D-PROD-474. Relatório: [`MAIKE-ESCOLHA-NO-MAPA-EM-LOTE-D474-REPORT.md`](./MAIKE-ESCOLHA-NO-MAPA-EM-LOTE-D474-REPORT.md).
+
+## Missão concluída (2026-12-08) — MAIKE-VIDRO-TOQUE-TODOS: vidro e toque no estilo do iPhone em todos os aparelhos (D-PROD-473)
+
+- O iPhone não tinha vidro nenhum: o navegador dele informa 4 núcleos, e a regra de aparelho fraco era "até 4". Agora é até 2, e o iPhone e os Android de 6 GB têm vidro.
+- Vidro também nas opções (menus, popovers, listas de escolha, calendário), na folha de baixo do celular e nas janelas.
+- As opções abrem com uma mola, do ponto de onde foram abertas, e fecham rápido; os botões encolhem ao apertar e voltam com a mola.
+- Igual no app do iPhone, no app do Android e no site (R14). Sem banco, sem servidor, sem build novo: chega pela atualização automática. Falta a confirmação nos aparelhos.
+- Decisão: D-PROD-473. Relatório: [`MAIKE-VIDRO-TOQUE-TODOS-D473-REPORT.md`](./MAIKE-VIDRO-TOQUE-TODOS-D473-REPORT.md).
+
+## Missão concluída (2026-12-08) — MAIKE-IPHONE-DATA-NAO-FECHA: no iPhone, o seletor de data abre e não fecha sozinho (D-PROD-469)
+
+- Testando a D-PROD-468 no iPhone, o seletor de data abria e fechava sozinho.
+- Causa: o campo de data do sistema ficava solto no fim da página. As janelas modais (as de lançamento) puxavam o foco de volta para dentro delas, e o seletor fechava; e o seletor era pedido duas vezes.
+- Agora o campo de data do sistema fica ao lado do campo de texto, dentro da mesma janela, e o seletor é pedido uma vez só.
+- Só no iOS; Android e site não mudam (R14). Sem banco, sem servidor, sem build novo: chega pela atualização automática. Falta a confirmação no iPhone.
+- Decisão: D-PROD-469. Relatório: [`MAIKE-IPHONE-DATA-NAO-FECHA-D469-REPORT.md`](./MAIKE-IPHONE-DATA-NAO-FECHA-D469-REPORT.md).
+
+## Missão concluída (2026-12-08) — MAIKE-ATIVIDADES-E1: produto, dose e baixa no estoque (D-PROD-472)
+
+- A etapa cujo Tipo de atividade pede produto ganha produtos: o modelo guarda a dose por ha, o processo copia e o lançamento grava o total real gasto.
+- O estoque baixa sozinho, na mesma transação do lançamento (origem `processo_area`); editar refaz a baixa e excluir estorna, sem apagar nada que tenha custo.
+- Migration `20261214100000_atividades_produtos` (EXPAND: 3 tabelas novas e `ApontamentoAtividade.excluido_em`) **aplicada em produção** com o GO escrito do proprietário.
+- Fica para depois: E2 (máquina e horas; mão de obra pelo parceiro Funcionário), F (custo e carência) e G (Mapa Geral e sem internet).
+- Decisão: D-PROD-472. Contrato: [`MAIKE-ATIVIDADES-E1-CONTRATO.md`](./MAIKE-ATIVIDADES-E1-CONTRATO.md). Relatório: [`MAIKE-ATIVIDADES-E1-REPORT.md`](./MAIKE-ATIVIDADES-E1-REPORT.md).
+
+## Missão concluída (2026-12-08) — MAIKE-COCHO-ESCOLHER-NO-MAPA: o cocho escolhe os pastos e o depósito no próprio mapa (D-PROD-471)
+
+- No editor do Mapa Geral, o "Selecionar no mapa" do formulário do ponto não troca mais de tela: a janela dos dados continua aberta e a escolha é feita no próprio mapa (pastos marcados em azul, com "✓ Marcado"; para o depósito, o mapa mostra só os depósitos). No celular a janela encolhe para uma faixa embaixo e o véu que tampa o mapa sai durante a escolha.
+- O texto embaixo do nome do pasto (soma de UA, dias de descanso) sai das abas Pontos e Tarefas; fica só na aba Lotes, com a cor "UA por Hectare" ou "Situação do Pasto" do filtro.
+- Igual no app e no site (R14). Sem banco, sem servidor, sem build novo. Conferido na tela de ensaio (computador e largura de celular); falta a confirmação do proprietário na fazenda de verdade.
+- Decisão: D-PROD-471. Relatório: [`MAIKE-COCHO-ESCOLHER-NO-MAPA-D471-REPORT.md`](./MAIKE-COCHO-ESCOLHER-NO-MAPA-D471-REPORT.md).
+
+## Missão concluída (2026-12-08) — MAIKE-CAPACIDADE-EPOCA: o pasto por época (águas, transição, seca) e o cadastro do capim simples (D-PROD-470)
+
+- A capacidade deixa de ser um número só: cada mês tem a sua, pela curva do ano da Embrapa Cerrados (Brasil Central) × o rendimento do pasto (o que ele cresceu nas medições ÷ o que a curva esperava). A tela mostra o mês de hoje e a faixa das águas (nov a abr), da transição (mai, out) e da seca (jun a set).
+- Os dias de pastejo andam dia a dia com o crescimento de cada mês, e a linha diz a época da saída. A régua se calibra separada nas águas e na seca. O par de medições vale de 14 a 60 dias; com uma medição só, a tela diz quando medir de novo.
+- Cadastro simples: o campo Capim (lista da Embrapa com 19 capins) preenche nome, espécie, cultivar, alturas da régua e descanso. A densidade e o crescimento ficam fechados em "Ajustar números (opcional)"; vazios, valem os da Embrapa.
+- O lançamento de medição não muda. Igual no app e no site (R14). Sem banco, sem servidor, sem APK: chega pela atualização automática.
+- Decisão: D-PROD-470. Relatório: [`MAIKE-CAPACIDADE-EPOCA-D470-REPORT.md`](./MAIKE-CAPACIDADE-EPOCA-D470-REPORT.md).
+
+## Missão concluída (2026-12-08) — MAIKE-IPHONE-DATA-NATIVA: no iPhone, tocar numa data abre o seletor de data do sistema (D-PROD-468)
+
+- No app do iPhone, tocar numa data abria o teclado de números e o calendário do app: o toque dava foco ao campo de texto, e `showPicker()` não abre o seletor no iPhone.
+- Agora o toque curto é barrado no fim do toque e o campo de data do sistema ganha o foco, e o iPhone abre o seletor dele. Arrastar não abre; campo focado deixa digitar.
+- Só no iOS; Android e site não mudam (R14). Sem banco, sem servidor, sem build novo: chega pela atualização automática. Confirmado no iPhone: o seletor do sistema abre (fechava sozinho, corrigido pela D-PROD-469).
+- Decisão: D-PROD-468. Relatório: [`MAIKE-IPHONE-DATA-NATIVA-D468-REPORT.md`](./MAIKE-IPHONE-DATA-NATIVA-D468-REPORT.md).
+
+## Missão concluída (2026-12-08) — MAIKE-CELULAR-SALVAR-NO-TOPO: no celular, Cancelar e Salvar ficam só lá em cima (D-PROD-467)
+
+- No celular, o registro em edição salva e descarta só pelo ✓ e pelo ✕ do cabeçalho, como antes do design system. Sai o par Cancelar/Salvar que flutuava embaixo, e o formulário volta a ir até o fim da tela.
+- Computador e tablet não mudam. Igual no app e no site no celular (R14). Sem banco, sem servidor, sem build novo: chega pela atualização automática.
+- Decisão: D-PROD-467. Relatório: [`MAIKE-CELULAR-SALVAR-NO-TOPO-D467-REPORT.md`](./MAIKE-CELULAR-SALVAR-NO-TOPO-D467-REPORT.md).
+
+## Missão concluída (2026-12-08) — MAIKE-CAPACIDADE-PASTO: a capacidade de cada pasto pelos dados dele e a UA de uma regra só (D-PROD-465)
+
+- O proprietário viu todos os pastos com a mesma capacidade (7,6 UA/ha), até os nunca medidos. A causa: a capacidade usava o crescimento da cultura, igual para todos os pastos de Marandu.
+- Agora a capacidade segue a conta da Embrapa, com o crescimento medido no próprio pasto: crescimento × 50% de aproveitamento ÷ 10 kg MS por UA × ha.
+  - O crescimento vem dos pares de medições do pasto dos últimos 60 dias.
+  - Sem esse crescimento, vale a capacidade digitada no cadastro.
+  - Sem as duas, o pasto fica sem capacidade e a tela diz o que falta: medir 2 vezes, de 7 a 60 dias uma da outra.
+- O par de medições passa a valer de 7 a 60 dias (era de 3 a 60).
+- A UA volta a ser só 1 UA = 450 kg de peso vivo. Saem a escolha da regra da fazenda, a UA por cabeça da categoria e a rota da regra. As 3 colunas ficam no banco, sem uso: tirá-las é CONTRACT e precisa de GO.
+- Sem migration e sem APK novo. Em produção, nenhum número de UA muda.
+- Decisão: D-PROD-465. Relatório: [`MAIKE-CAPACIDADE-PASTO-D465-REPORT.md`](./MAIKE-CAPACIDADE-PASTO-D465-REPORT.md).
+
+## Missão concluída (2026-12-08) — DESIGN-SYSTEM-G3-TEMAS: Design System G3 com tema claro e escuro (D-PROD-462)
+
+- Um desenho só para campos, busca, selos, interruptores, menus, folhas, abas, cabeçalhos e os painéis do Mapa Geral, com as cores em tokens `--ds-*` (`src/styles/ds-tokens.css`). Botões, chips de filtro e segmentados ficam no desenho de antes, com as cores nos tokens (ajuste do proprietário, 2026-12-08).
+- Tema claro e escuro: Sistema (padrão), Claro ou Escuro no menu do usuário, igual no celular e no computador; a escolha fica no aparelho.
+- Um verde só, para a ação principal e o foco, com texto escuro sobre ele. Vidro só nas barras flutuantes, sólido em aparelho fraco; sem pílula atrás de Cancelar/Salvar.
+- Painéis do Mapa Geral sólidos, à direita no computador e em folha de baixo no celular, sem escurecer o mapa.
+- No celular, o registro em edição ganhou o par Cancelar/Salvar flutuando embaixo (saiu na D-PROD-467: salvar e descartar ficam só no cabeçalho). Fonte Inter, com a DM Sans de reserva.
+- Tamanhos, ordem dos campos, textos, dados e banco não mudam.
+- Guia para telas novas: [`DESIGN-SYSTEM.md`](./DESIGN-SYSTEM.md).
+- Decisão: D-PROD-462 (renumerada da D-PROD-454 depois de juntar a `main`). Relatório: [`DESIGN-SYSTEM-G3-TEMAS-D462-REPORT.md`](./DESIGN-SYSTEM-G3-TEMAS-D462-REPORT.md).
+
+## Missão concluída (2026-12-08) — MAIKE-IPHONE-AREA-SEGURA: o topo, a barra de baixo e o mapa no lugar certo (D-PROD-466)
+
+- No iPhone, o avatar "U" caía numa 2ª linha embaixo do Voltar quando aparecia o botão da sincronização. Agora fica na mesma linha, com o título no meio.
+- A barra de baixo deixa de somar 8px à área segura: passa de 101 para 87px, perto da altura das barras do sistema.
+- O resumo e os botões do mapa deixam de subir 34px a mais: ficam 9px acima da barra de baixo, como num celular sem área segura.
+- Site, Android, tablet e computador ficam iguais (R14). Sem banco, sem servidor, sem build novo: chega pela atualização automática.
+- Decisão: D-PROD-466. Relatório: [`MAIKE-IPHONE-AREA-SEGURA-D466-REPORT.md`](./MAIKE-IPHONE-AREA-SEGURA-D466-REPORT.md).
+
+## Missão concluída (2026-12-08) — MAIKE-TABELA-CELULAR-ATE-EMBAIXO: a tabela do celular vai até embaixo, com o + por cima (D-PROD-464)
+
+- No celular, nas listas (por exemplo Entrada de animais e Produtos), a tabela ocupa o cartão até embaixo e o + flutua por cima das linhas, como nos cards. Antes, a grade parava 96px antes do fim e sobrava um vão branco com o + dentro.
+- A folga do + vai para o fim da rolagem da grade: rolando até o fim, a última linha para acima do +. Os cards não mudam; computador e tablet também não.
+- Igual no app e no site no celular (R14). Sem banco, sem servidor, sem APK novo.
+- Decisão: D-PROD-464. Relatório: [`MAIKE-TABELA-CELULAR-ATE-EMBAIXO-D464-REPORT.md`](./MAIKE-TABELA-CELULAR-ATE-EMBAIXO-D464-REPORT.md).
+
+## Missão concluída (2026-12-08) — MAIKE-IOS-TESTFLIGHT: app do iPhone e iPad no TestFlight (D-PROD-461)
+
+- O app do iPhone e do iPad sai da mesma base do site e do Android e é compilado no Codemagic (Mac mini M2, só à mão), com envio ao TestFlight para teste interno. Versão 1.0, build 12.
+- No iPhone, só os controles do sistema são do aparelho: área do relógio, seletor de data, lista de opções nas escolhas curtas, caixas de aviso com "MAK Gestão" no título, vibração, o mapa religado ao voltar e a IA desligada.
+- Botões, campos, listas e folhas ficam iguais em todo lugar (R14); o estilo próprio do iPhone saiu.
+- Decisão: D-PROD-461. Relatório: [`MAIKE-IOS-TESTFLIGHT-D461-REPORT.md`](./MAIKE-IOS-TESTFLIGHT-D461-REPORT.md).
+
+## Missão concluída (2026-12-08) — MAIKE-ATIVIDADES-D: Lançar a etapa (D-PROD-460)
+
+- Em Processos, cada etapa recebe o que foi feito, dia a dia (ex.: gradagem de 60 ha em 3 dias). "Terminou a etapa?" a marca feita; a etapa pode ser pulada (com motivo), reaberta e o pulo desfeito.
+- As datas das etapas seguintes são reprogramadas pelo que foi feito e pelo hoje da fazenda: a etapa atrasada empurra as outras. A lista mostra o atraso e filtra "Concluído" e "Só atrasados".
+- O processo fica CONCLUIDO sozinho quando toda etapa está feita ou pulada (com pelo menos 1 feita), e a área fica livre. Processo com apontamento não é excluído: cancela.
+- Sem produto, máquina, mão de obra, estoque, custo nem carência (próximas fatias).
+- Migration `20261213100000_apontamento_atividade` (EXPAND): aplicada em produção em 2026-12-08, antes do merge, com o GO do proprietário.
+- Decisão: D-PROD-460. Relatório: [`MAIKE-ATIVIDADES-D-REPORT.md`](./MAIKE-ATIVIDADES-D-REPORT.md).
+
+## Missão concluída (2026-12-08) — MAIKE-TABELA-SEM-PISCAR: a tabela não pisca ao rolar (D-PROD-463)
+
+- Com 80 linhas ou mais, as tabelas piscavam ao rolar, com faixas em branco e a barra pulando, no site no computador, no site no celular e no app. Na `main`, 15 de 130 quadros gravados tinham uma faixa vazia de mais de 80px.
+- Causa: a regra de 35px das células da tabela esmagava as linhas vazias que a grade usa para guardar o espaço das linhas não desenhadas. A área de rolagem ficava mais curta e mudava de tamanho a cada passo.
+- Correção: as linhas vazias levam a altura calculada, com uma regra só delas; a estimativa da linha é uma só (35px) e cada linha é medida.
+- Depois: 0 de 102 quadros com faixa em branco; a área de rolagem fica fixa no computador, no tablet e no iPhone.
+- O visual da tabela não muda. Sem migration, sem servidor, sem APK.
+- Achado para o proprietário: a regra "linhas de 40px no toque" nunca valeu (a de 35px ganha dela).
+- Decisão: D-PROD-463. Relatório: [`MAIKE-TABELA-SEM-PISCAR-D463-REPORT.md`](./MAIKE-TABELA-SEM-PISCAR-D463-REPORT.md).
+
+## Missão concluída (2026-12-07) — MAIKE-ATIVIDADES-C: Processo na área (D-PROD-459)
+
+- Nova tela "Processos" no menu Manejo: aplicar um Modelo de processo em um ou vários pastos com uma data de início e ver a data prevista de cada etapa, o fim previsto e a próxima etapa (ex.: Reforma completa de pastagem começando em 05/01/2027 termina em 24/02/2027).
+- 1 processo aberto por área; cancelar pede o motivo; modelo aplicado e área com processo não podem ser excluídos.
+- É só o planejamento: marcar etapa feita e lançar atividade ficam para as próximas fatias.
+- Migration `20261212100000_processo_area` (EXPAND, 2 tabelas novas): aplicada em produção em 2026-12-07, antes do merge (PR #553).
+- Decisão: D-PROD-459. Relatório: [`MAIKE-ATIVIDADES-C-REPORT.md`](./MAIKE-ATIVIDADES-C-REPORT.md).
+
+## Missão concluída (2026-12-07) — MAIKE-FORRAGEM-CRESCIMENTO: quanto o capim cresce com o gado dentro e a capacidade calculada (D-PROD-458)
+
+- O crescimento do capim agora é aprendido entre duas medições do mesmo pasto: (massa da 2ª − massa da 1ª + o que o gado comeu) ÷ dias. O que o gado comeu vem do registro do rebanho, dia a dia (rota nova `GET /medicoes-forragem/ocupacao`, só leitura).
+- O crescimento do mês da cultura mistura o de partida com o medido. Com 15 dias de medições no mês, a fazenda já pesa metade.
+- A massa de hoje é projetada com o gado de cada dia, não com o gado de hoje desde a data de entrada.
+- A capacidade é calculada: crescimento do mês × ha ÷ 10 kg MS por UA por dia. Escolha do proprietário: ela vale em tudo:
+  - a "% da capacidade" e o aviso no Detalhes do pasto;
+  - as cores do modo "Ocupação" do mapa;
+  - os Insights;
+  - a linha nova "Capacidade em <mês>".
+
+  A digitada no cadastro fica só como referência.
+- Nomes: "Dias no pasto" (há quantos dias o gado está lá) e "Dias de pastejo (restam)".
+- Achado corrigido: o painel de Forragem tomava o lugar da leitura do Mapa Geral na mesma chave do cache; agora as duas usam `lerChaveDoMapa`.
+- Sem migration e sem APK novo; o servidor ganha 1 rota de leitura.
+- Decisão: D-PROD-458. Relatório: [`MAIKE-FORRAGEM-CRESCIMENTO-D458-REPORT.md`](./MAIKE-FORRAGEM-CRESCIMENTO-D458-REPORT.md).
+
+## Missão concluída (2026-12-07) — MAIKE-VERCEL-IGNORE-SHA: o "pular build" da Vercel não falha mais (D-PROD-457)
+
+- O deploy do admin no merge da PR #548 falhou: o commit do último deploy não estava no clone, o `git diff` do `ignoreCommand` saiu com 128 e a Vercel tratou como falha.
+- Agora os dois `ignoreCommand` (site e admin) conferem antes se o commit existe e só saem com 0 (pula) ou 1 (faz o build). Na dúvida, fazem o build.
+- Sem código, sem banco, sem servidor.
+- Decisão: D-PROD-457. Relatório: [`MAIKE-VERCEL-IGNORE-SHA-REPORT.md`](./MAIKE-VERCEL-IGNORE-SHA-REPORT.md).
+
+## Missão concluída (2026-12-07) — MAIKE-ATIVIDADES-B: cadastro de Modelo de processo (D-PROD-456)
+
+- Novo cadastro "Modelos de Processo", ao lado de Tipos de Atividade: a receita de um serviço em etapas (ex.: Reforma completa de pastagem, 7 etapas, dias 0, 15, 30, 45, 50, 50, 50).
+- Cada etapa tem um tipo de atividade ativo e compatível com o "Vale para" do modelo, e os dias depois da anterior; a etapa 1 é sempre o dia 0. O dia previsto é calculado, não gravado.
+- Tipo de atividade usado em etapa não pode ser excluído: inative-o.
+- Fora desta fatia: produto, dose, máquina e aplicar o modelo numa área.
+- Migration `20261211100000_modelo_processo_cadastro` (EXPAND, 2 tabelas novas) aplicada em produção antes do merge, com o GO do proprietário.
+- Decisão: D-PROD-456. Relatório: [`MAIKE-ATIVIDADES-B-REPORT.md`](./MAIKE-ATIVIDADES-B-REPORT.md).
+
+## Missão concluída (2026-12-07) — MAIKE-MOVER-AO-ABRIR: o "Mover" dos lotes não aparece enquanto o mapa do Google abre (D-PROD-455)
+
+- O site mostrava a faixa antiga "Mover lotes: toque no lote que quer mover" enquanto o mapa do Google abria. A causa era a escolha antiga "Mover ligado", gravada no aparelho.
+- Agora, com o mapa do Google abrindo, não aparecem nem o botão "Mover" nem a faixa. Aberto, o lote arrasta, sem botão, como no app.
+- A regra é uma função pura (`comoMoverLotes`), a mesma no app e no site.
+- Sem banco, sem servidor e sem APK novo.
+- Decisão: D-PROD-455. Relatório: [`MAIKE-MOVER-AO-ABRIR-D455-REPORT.md`](./MAIKE-MOVER-AO-ABRIR-D455-REPORT.md).
+
+## Missão concluída (2026-12-07) — MAIKE-UA-FORRAGEM: UA pela regra da fazenda, régua em kg MS/ha calibrada, crescimento por mês e dias de pastejo (D-PROD-454)
+
+- A fazenda escolhe como a UA é calculada, na tela Categorias de Manejo:
+  - por peso, 450 kg (o padrão, que mantém os números de antes);
+  - por categoria, com a "UA por cabeça" ou a sugestão pela classe;
+  - por % do peso vivo.
+
+  A regra vale no mapa, nos insights, no resumo do rebanho, no detalhe do lote e na ocupação calculada no servidor.
+- A régua vira kg MS/ha pela densidade da cultura. A densidade é ajustada pelas amostras de corte da fazenda.
+- Cada cultura tem o crescimento dos 12 meses. A sobra alvo vem da altura de saída.
+- O painel Forragem do pasto e o Detalhes do Lote mostram três coisas: a massa de hoje, os dias de pastejo e a saída prevista.
+- **Banco:** migration EXPAND `20261210100000_ua_forragem`, a 96ª, com 16 colunas anuláveis. **Aplicada em produção em 2026-12-07 às 18:42 UTC, com o GO do proprietário. Produção passou de 95 para 96 migrations.** Mergeada com a ordem do proprietário (PR #549).
+- Decisão: D-PROD-454. Relatório: [`MAIKE-UA-FORRAGEM-REPORT.md`](./MAIKE-UA-FORRAGEM-REPORT.md). Roteiro: [`MAIKE-UA-FORRAGEM-RUNBOOK-RELEASE.md`](./MAIKE-UA-FORRAGEM-RUNBOOK-RELEASE.md).
+
+## Missão concluída (2026-12-07) — MAIKE-CAMPO-BRANCO-FINO: campo branco fino em todo o sistema, inclusive o Mapa Geral (D-PROD-453)
 
 - Os campos `.mg-field` passam a fundo branco, borda fina quente, raio de 14px e sombra leve. O rótulo fica um pouco mais firme; no foco, o anel é verde. Campo travado fica tracejado e esmaecido; o erro, vermelho com anel.
 - Os botões: Cancelar branco; Salvar verde mais vivo, com brilho suave; no celular, o ✓ fica verde com o check branco.
