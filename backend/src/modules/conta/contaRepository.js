@@ -32,7 +32,7 @@ export const travarAdministradoresAtivos = async (tx, clienteId) => {
   const linhas = await tx.$queryRaw`SELECT "id" FROM "Usuario"
     WHERE "cliente_id" = ${clienteId} AND "papel_tenant" = 'administrador' AND "ativo" = true AND "excluido_em" IS NULL
     ORDER BY "id" FOR UPDATE`;
-  return linhas.map((l) => l.id);
+  return /** @type {{ id: string }[]} */ (linhas).map((l) => l.id);
 };
 
 /**

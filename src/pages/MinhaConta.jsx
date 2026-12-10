@@ -1,9 +1,9 @@
 import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import * as CartaoUi from "@/components/ui/card";
+import * as DialogoUi from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { useAuth } from "@/lib/AuthContext";
 import {
@@ -13,6 +13,10 @@ import {
   getSituacaoDaExclusao,
   guardarAvisoDeExclusao,
 } from "@/services/contaService";
+
+// Os componentes de `ui/` são JS sem tipos de props; aqui são usados como estão (só o tipo é aberto).
+const { Card, CardContent, CardHeader, CardTitle, CardDescription } = /** @type {Record<string, any>} */ (CartaoUi);
+const { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } = /** @type {Record<string, any>} */ (DialogoUi);
 
 /**
  * Minha conta (D-PROD-512) — exigência das lojas de aplicativos.
@@ -27,11 +31,11 @@ import {
  */
 export default function MinhaConta() {
   const { user, logout } = useAuth();
-  const { data: situacao, isLoading, isError } = useQuery({
+  const { data: situacao, isLoading, isError } = useQuery(/** @type {import("@tanstack/react-query").UseQueryOptions<any>} */ ({
     queryKey: ["conta-situacao-exclusao"],
     queryFn: () => getSituacaoDaExclusao(),
     staleTime: 0,
-  });
+  }));
 
   // etapa: null | 'conta-1' | 'conta-2' | 'org'
   const [etapa, setEtapa] = useState(/** @type {null | 'conta-1' | 'conta-2' | 'org'} */ (null));
@@ -88,7 +92,7 @@ export default function MinhaConta() {
       <Card>
         <CardHeader>
           <CardTitle>Minha conta</CardTitle>
-          <CardDescription>{user?.full_name || user?.nome || "Usuário"}</CardDescription>
+          <CardDescription>{/** @type {any} */ (user)?.full_name || "Usuário"}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           <h3 className="text-sm font-semibold text-slate-800">Excluir minha conta</h3>

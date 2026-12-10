@@ -78,7 +78,7 @@ const NativeLoginForm = ({ onAutenticado, entrar }) => {
   // S04-P2: senha temporária do primeiro acesso → troca obrigatória (sem sessão).
   const [trocaObrigatoria, setTrocaObrigatoria] = useState(false);
   // D-PROD-512: depois de excluir a conta, o login abre com o aviso.
-  const [aviso, setAviso] = useState(/** @type {null | {texto: string, tom: 'info'|'aviso'}} */ (() => {
+  const [aviso, setAviso] = useState(/** @type {() => null | {texto: string, tom: 'info'|'aviso'}} */ (() => {
     const texto = lerAvisoDeExclusao();
     return texto ? { texto, tom: 'info' } : null;
   }));
