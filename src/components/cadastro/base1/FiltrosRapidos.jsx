@@ -49,6 +49,8 @@ const rotuloDoFiltro = (/** @type {{ label: string; cellKind?: string } | undefi
 
 const LIMITE_OPCOES = 100;
 const MAX_AUTOMATICOS = 4;
+/** D-PROD-508: até quantas opções o filtro abre o pop-up do sistema no iPhone; acima, a folha com pesquisa. */
+const MAX_NO_POPUP = 20;
 const COLLATOR = new Intl.Collator("pt-BR", { numeric: true, sensitivity: "base" });
 
 /** Aviso do período invertido (o mesmo texto que as telas usavam fora da faixa). */
@@ -1113,6 +1115,46 @@ export default function FiltrosRapidos({
     setFolha(null);
     onMenuCelularChange?.(false);
   };
+  // D-PROD-508 — no iPhone, os botões de filtro da faixa abrem o pop-up do sistema preso ao botão, com a marca na
+  // escolha atual. Escolha única da tela: as opções. Filtro de coluna com poucos valores: "Todos", os valores e
+  // "Mais opções…" (a folha com condição e várias marcas). Período, muitas opções e o site/Android: a folha.
+  /** @param {FiltroDaTela} f @param {HTMLElement} botao */
+  const tocarNaTela = (f, botao) => {
+    const folhaDoFiltro = () => abrirFolha({ tela: f.id }, false);
+    if (f.tipo === "periodo" || f.opcoes.length > MAX_NO_POPUP || !menuDoSistemaLigado()) return folhaDoFiltro();
+    abrirMenuDoSistema(botao, {
+      titulo: f.rotulo,
+      opcoes: f.opcoes.map((o) => ({ id: o.value, titulo: o.label, marcado: o.value === f.valor })),
+    }).then((r) => {
+      if (r === null) folhaDoFiltro();
+      else if ("id" in r && r.id !== f.valor) f.onChange(r.id);
+    });
+  };
+  /** @param {string} id @param {HTMLElement} botao */
+  const tocarNaColuna = (id, botao) => {
+    const folhaDoFiltro = () => abrirFolha({ fr: id }, false);
+    const { tipo, ehCor, col, f } = infoDoFiltro(id);
+    const unicos = [...new Set(valoresDaColuna(id))];
+    if (tipo === "data" || unicos.length === 0 || unicos.length > MAX_NO_POPUP || !menuDoSistemaLigado()) return folhaDoFiltro();
+    const vazio = (/** @type {string} */ v) => v === "" || v === "-" || v === "–";
+    // Vazio vira "Sem informação" antes do nome da cor, como na `JanelaDoFiltro`: nenhuma linha sem nome no pop-up.
+    const txt = (/** @type {string} */ v) => (vazio(v) ? rotuloDoValor(v) : ehCor ? col?.corNomes?.[v.toLowerCase()] ?? v : v);
+    unicos.sort((a, b) => Number(vazio(a)) - Number(vazio(b)) || COLLATOR.compare(txt(a), txt(b)));
+    const so = f && !f.op && f.valores?.size === 1 ? [...f.valores][0] : null;
+    abrirMenuDoSistema(botao, {
+      titulo: rotuloDoFiltro(col) || id,
+      opcoes: [
+        { id: "#todos", titulo: "Todos", marcado: !f },
+        ...unicos.map((v, i) => ({ id: `v:${v}`, titulo: txt(v), marcado: so === v, grupo: i === 0 })),
+        { id: "#mais", titulo: "Mais opções…", simbolo: "slider.horizontal.3", grupo: true },
+      ],
+    }).then((r) => {
+      if (r === null || (r && "id" in r && r.id === "#mais")) folhaDoFiltro();
+      else if ("id" in r && r.id === "#todos") onFilterChange(id, null);
+      else if ("id" in r) onFilterChange(id, { op: "", v1: "", v2: "", valores: new Set([r.id.slice(2)]) });
+    });
+  };
+
   // D-PROD-495: a folha de um filtro aberta pela faixa fecha de volta na lista; aberta pelo menu "Filtros", volta a ele.
   /** @param {'ordem' | 'mais' | { fr: string } | { tela: string }} alvo @param {boolean} peloMenu */
   const abrirFolha = (alvo, peloMenu) => {
@@ -1342,7 +1384,7 @@ export default function FiltrosRapidos({
                       className="b1-fr-chip__btn"
                       aria-haspopup="dialog"
                       aria-label={f.nome}
-                      onClick={() => abrirFolha({ tela: f.id }, false)}
+                      onClick={(e) => tocarNaTela(f, e.currentTarget)}
                     >
                       <span className="b1-fr-chip__rot">{f.rotulo}</span>
                       {semValor ? null : <span className="b1-fr-chip__val">{rotuloAtual(f)}</span>}
@@ -1371,7 +1413,7 @@ export default function FiltrosRapidos({
                       type="button"
                       className="b1-fr-chip__btn"
                       aria-haspopup="dialog"
-                      onClick={() => abrirFolha({ fr: id }, false)}
+                      onClick={(e) => tocarNaColuna(id, e.currentTarget)}
                     >
                       <span className="b1-fr-chip__rot">{rotulo}</span>
                       {ativo && valor ? <span className="b1-fr-chip__val">{valor}</span> : null}

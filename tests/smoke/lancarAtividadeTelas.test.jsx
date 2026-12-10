@@ -1,5 +1,5 @@
 /**
- * ATIVIDADES-G1 (D-PROD-508) — telas de "Lançar atividade": as etapas pendentes (Atrasadas/Hoje/Próximas), a escolha
+ * ATIVIDADES-G1 (D-PROD-510) — telas de "Lançar atividade": as etapas pendentes (Atrasadas/Hoje/Próximas), a escolha
  * da avulsa (pasto + tipo), o histórico com filtro e sem R$ sem permissão, e o formulário no modo avulso.
  * Dados sintéticos; sem rede.
  */

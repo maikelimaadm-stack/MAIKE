@@ -52,7 +52,7 @@ const etapaAvulsa = (tipo) => ({
 });
 
 /**
- * ATIVIDADES-G1 (D-PROD-508) — "Lançar atividade" (menu Manejo). Duas maneiras de lançar, no topo:
+ * ATIVIDADES-G1 (D-PROD-510) — "Lançar atividade" (menu Manejo). Duas maneiras de lançar, no topo:
  *  - "Do planejamento": as etapas pendentes de todos os planejamentos abertos, em Atrasadas, Hoje e Próximas;
  *  - "Avulsa": pasto + tipo + o mesmo formulário, sem planejamento (depende da migration pendente do GO).
  * Abaixo, a aba "Histórico": os lançamentos da fazenda, filtráveis; tocar abre editar ou excluir.

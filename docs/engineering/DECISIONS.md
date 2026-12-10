@@ -14259,11 +14259,40 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Próximas:** os botões de filtro no modelo do iPhone; os ícones dos Módulos; o build único no fim.
 - **Relatório:** [`MAIKE-LUPA-TOPO-D507-REPORT.md`](./MAIKE-LUPA-TOPO-D507-REPORT.md).
 
-## D-PROD-508 — Lançar atividade: a tela do Manejo com o planejamento, o lançamento avulso, o histórico e o formulário mais seguro (a migration do avulso aguarda o GO)
+## D-PROD-508 — No iPhone, os botões de filtro abrem o pop-up do sistema, preso ao botão
+
+**Data:** 2026-12-10 · **Origem:** o proprietário pediu que os botões de filtro também abram como pop-up, no modelo do iPhone · **Migration:** nenhuma · **Servidor:** não muda · **Build novo do app:** usa o pop-up da D-PROD-505 (`MenuNativo.swift`), que chega no build único do fim; até lá, a folha de sempre
+
+- **Decisão:**
+  1. **Filtro de coluna** (Sexo, Categoria, Setor…) com até 20 valores: o toque abre o pop-up do sistema com "Todos", os valores (✓ no escolhido) e "Mais opções…". Um valor filtra por ele; "Todos" tira o filtro; "Mais opções…" abre a folha com condição e várias marcas.
+  2. **Escolha única da tela** com até 20 opções: o pop-up com as opções e ✓ na atual; a escolha chama o mesmo `onChange`.
+  3. **Período, datas e listas longas** continuam na folha (com pesquisa).
+  4. **Sem o pop-up do sistema** (site, Android, app instalado antes do build) ou se ele falhar: a folha de sempre.
+- **R14 (paridade):** as mesmas opções, a mesma ordem e o mesmo efeito em todos os lugares; no iPhone quem desenha é o aparelho.
+- **Não muda:** o mapa, o servidor, o banco, o computador e a regra dos filtros.
+- **Próximas:** os ícones dos Módulos; o build único no fim (M2).
+- **Relatório:** [`MAIKE-FILTROS-POPUP-D508-REPORT.md`](./MAIKE-FILTROS-POPUP-D508-REPORT.md).
+
+## D-PROD-509 — Módulos em cards, cada módulo e cada tela com um ícone só dele
+
+**Data:** 2026-12-10 · **Origem:** o proprietário pediu os Módulos em cards, "mas os ícones tem que ser diferente" · **Migration:** nenhuma · **Servidor:** não muda · **Build novo do app:** não precisa
+
+- **Decisão:**
+  1. **Os Módulos continuam em cards** (a grade de hoje); muda só o ícone.
+  2. **Ícones dos módulos:** Mapa = pino no mapa; Manejo = gado; Suporte ao mapa = caixa aberta; Gestão rural = pasta; Patrimônio = caminhão; Administração = engrenagem.
+  3. **Ícones das telas** que repetiam: Lotes = cerca; Setores = área de terra; Categorias de manejo = pegada; Categorias = etiquetas; Marcas = selo; Usuários = pessoa; Parceiros = aperto de mãos; Permissões = chave.
+  4. **Nenhum ícone repetido** entre módulos e telas; o nome do ícone no `menuConfig` é o mesmo do celular.
+- **R14 (paridade):** o mesmo ícone no app, no site no computador e no site no celular.
+- **Não muda:** o mapa, o servidor, o banco, as telas e a ordem dos módulos.
+- **Próximas:** o build único no Codemagic (M2), com o pop-up do sistema (D-PROD-505 e D-PROD-508).
+- **Relatório:** [`MAIKE-MODULOS-ICONES-D509-REPORT.md`](./MAIKE-MODULOS-ICONES-D509-REPORT.md).
+
+
+## D-PROD-510 — Lançar atividade: a tela do Manejo com o planejamento, o lançamento avulso, o histórico e o formulário mais seguro (a migration do avulso aguarda o GO)
 
 **Data:** 2026-12-10 · **Origem:** o proprietário pediu uma tela para lançar sem entrar no planejamento, com as etapas do dia, a atividade avulsa, um histórico filtrável e um formulário que ajude o peão (repetir o último, avisos de horímetro e de estoque). Esta é a missão **MAIKE-LANCAR-ATIVIDADE**. **Migration:** `20261217100000_atividades_avulsa` — **PENDENTE DO GO DO MAIKE, NÃO APLICADA** · **Servidor:** rotas novas em `/processos-area/avulsos` · **Build novo do app:** sim (tela nova no menu)
 
-> **Numeração:** a `main` indicava `Próxima decisão: D-PROD-508`; esta ficou com a D-PROD-508 e o marcador passa a D-PROD-509. Conferir de novo antes do merge (regra A5).
+> **Numeração:** a `main` indicava `Próxima decisão: D-PROD-510`; esta ficou com a D-PROD-510 e o marcador passa a D-PROD-509. Conferir de novo antes do merge (regra A5).
 >
 > **ATENÇÃO — o merge depende do GO:** a barreira de deploy (DEPLOY-MIGRATION-01) só aplica migration **pinada** em `scripts/deploy/premergeMigrateLib.mjs` (`MIGRATIONS_APROVADAS`); uma migration sem pin é recusada. O pin **não foi feito** (pinar é aprovar a aplicação em produção). Por isso `gate:test` (premerge-migrate, 54 testes da contagem e do pin) fica vermelho nesta branch. O GO do Maike: pinar com o checksum, rodar a barreira no pré-deploy e só então mergear.
 
@@ -14281,6 +14310,6 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Custo:** o avulso com custo entra no "Custo por pasto" (`custoPorPasto(processos, avulsos)`), sem contar como processo.
 - **Limites conhecidos (não resolvidos nesta missão):** o aviso de estoque só confere linhas na unidade de estoque do produto (conversão de unidade fica para o servidor); a edição do avulso segue as mesmas regras do planejamento ("só o último" para máquina; a data não muda com produto sem trocar a lista).
 - **Fora desta missão:** carência (F2, PR #580), Mapa Geral e sem internet (G).
-- **Relatório:** [`MAIKE-LANCAR-ATIVIDADE-D508-REPORT.md`](./MAIKE-LANCAR-ATIVIDADE-D508-REPORT.md).
+- **Relatório:** [`MAIKE-LANCAR-ATIVIDADE-D510-REPORT.md`](./MAIKE-LANCAR-ATIVIDADE-D510-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-509 -->
+<!-- Próxima decisão: D-PROD-511 -->

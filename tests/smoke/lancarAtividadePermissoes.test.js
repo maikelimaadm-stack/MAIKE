@@ -1,5 +1,5 @@
 /**
- * ATIVIDADES-G1 (D-PROD-508) — permissão da tela "Lançar atividade" (`pec-lancar-atividade`, Manejo).
+ * ATIVIDADES-G1 (D-PROD-510) — permissão da tela "Lançar atividade" (`pec-lancar-atividade`, Manejo).
  * O administrador da fazenda enxerga e age em tudo, sem linha de Permissao no banco; quem não é administrador
  * começa sem nada (tela nova não herda permissão de outra). Mesma regra do servidor (autorizacaoTela.js).
  */

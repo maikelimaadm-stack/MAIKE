@@ -8,7 +8,7 @@ export const DEFAULT_MENU = [
   {
     id: "mapa",
     title: "Mapa",
-    icon: "Map",
+    icon: "MapPinned",
     submenu: [
       { id: "pec-mapa-geral", title: "Mapa Geral", url: "MapaGeral" },
       { id: "pec-mapa-cadastro", title: "Cadastro do Mapa", url: "MapaCadastro" },
@@ -17,7 +17,7 @@ export const DEFAULT_MENU = [
   {
     id: "manejo",
     title: "Manejo",
-    icon: "Package",
+    icon: "Beef",
     submenu: [
       { id: "pec-lotes", title: "Entrada de animais", url: "CadastroLotes" },
       { id: "pec-setores", title: "Setores", url: "CadastroSetores" },
@@ -31,7 +31,7 @@ export const DEFAULT_MENU = [
       // D-PROD-203 — Formulações de suplemento (produto pronto ou batelada; tabela CADFORMULACAO).
       { id: "pec-formulacoes", title: "Formulações", url: "Formulacoes" },
       { id: "pec-bebedouros", title: "Bebedouros", url: "Bebedouros" },
-      // ATIVIDADES-G1 (D-PROD-508) — Lançar atividade: do planejamento, avulsa e o histórico de lançamentos.
+      // ATIVIDADES-G1 (D-PROD-510) — Lançar atividade: do planejamento, avulsa e o histórico de lançamentos.
       { id: "pec-lancar-atividade", title: "Lançar atividade", url: "LancarAtividade" },
       // ATIVIDADES-C — Processos: um modelo de processo aplicado nas áreas, com a data de início (o planejamento).
       { id: "pec-processos", title: "Planejamento", url: "ProcessosArea" },
@@ -40,7 +40,7 @@ export const DEFAULT_MENU = [
   {
     id: "suporte-mapa",
     title: "Suporte do Mapa",
-    icon: "FolderOpen",
+    icon: "PackageOpen",
     submenu: [
       { id: "sup-produtos", title: "Produtos", url: "Produtos" },
       { id: "sup-categorias", title: "Categorias de Produto", url: "Categorias" },
@@ -89,7 +89,7 @@ export const DEFAULT_MENU = [
   {
     id: "administracao",
     title: "Administração",
-    icon: "Shield",
+    icon: "Settings",
     submenu: [
       { id: "adm-empresa", title: "Empresa", url: "Empresa" },
       { id: "adm-usuarios", title: "Usuários", url: "Usuarios" },

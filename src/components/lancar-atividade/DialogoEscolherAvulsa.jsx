@@ -7,7 +7,7 @@ import { BOTAO_TOQUE } from "@/components/processos-area/opcoesProcessoArea";
 const BOTAO = `tb-btn ${BOTAO_TOQUE}`;
 
 /**
- * ATIVIDADES-G1 (D-PROD-508) — "Avulsa", primeiro passo: o pasto e o tipo de atividade. Depois disso abre o MESMO
+ * ATIVIDADES-G1 (D-PROD-510) — "Avulsa", primeiro passo: o pasto e o tipo de atividade. Depois disso abre o MESMO
  * formulário de lançar (produtos, máquina, mão de obra, data e quantidade), sem etapa nem planejamento.
  *
  * @param {{ aberto: boolean, areas: any[], tipos: any[], onFechar: () => void, onContinuar: (escolha: {area: any, tipo: any}) => void }} props

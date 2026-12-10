@@ -2,7 +2,7 @@ import React from "react";
 import { formatarData, rotuloSituacaoEtapa } from "@/components/processos-area/opcoesProcessoArea";
 
 /**
- * ATIVIDADES-G1 (D-PROD-508) — "Do planejamento": as etapas pendentes de todos os planejamentos abertos da fazenda,
+ * ATIVIDADES-G1 (D-PROD-510) — "Do planejamento": as etapas pendentes de todos os planejamentos abertos da fazenda,
  * em Atrasadas (primeiro), Hoje e Próximas. Tocar numa etapa abre o MESMO formulário de lançar do Planejamento.
  *
  * @param {{ grupos: { atrasadas: any[], hoje: any[], proximas: any[] }, carregando?: boolean, onLancar: (item: any) => void }} props

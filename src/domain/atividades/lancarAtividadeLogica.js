@@ -1,5 +1,5 @@
 /**
- * ATIVIDADES-G1 (D-PROD-508) — a lógica pura da tela "Lançar atividade" e do formulário compartilhado. Sem React e sem
+ * ATIVIDADES-G1 (D-PROD-510) — a lógica pura da tela "Lançar atividade" e do formulário compartilhado. Sem React e sem
  * rede: tudo testável em `tests/smoke`.
  *
  * - `agruparEtapasPendentes`: as etapas em aberto (PENDENTE/EM_ANDAMENTO) de todos os planejamentos ABERTOS, agrupadas em

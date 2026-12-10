@@ -8,7 +8,7 @@ import { formatarData, formatarQuantidade, formatarReais } from "@/components/pr
 const FILTRO_VAZIO = Object.freeze({ area_id: "", tipo_id: "", de: "", ate: "", parceiro_id: "", bem_id: "" });
 
 /**
- * ATIVIDADES-G1 (D-PROD-508) — Histórico de lançamentos: os do planejamento e os avulsos, filtrados por pasto, período,
+ * ATIVIDADES-G1 (D-PROD-510) — Histórico de lançamentos: os do planejamento e os avulsos, filtrados por pasto, período,
  * tipo de atividade, funcionário e máquina. Tocar num item abre a ação (editar ou excluir) pelos fluxos existentes.
  * O R$ só aparece quando o servidor mandou o custo (permissão "ver custos").
  *

@@ -1,5 +1,5 @@
 /**
- * ATIVIDADES-G1 (D-PROD-508) — lógica pura de "Lançar atividade": agrupamento Atrasadas/Hoje/Próximas, aviso de
+ * ATIVIDADES-G1 (D-PROD-510) — lógica pura de "Lançar atividade": agrupamento Atrasadas/Hoje/Próximas, aviso de
  * horímetro, aviso de estoque, prefill de insumo e "Repetir último lançamento". Dados sintéticos.
  */
 import { describe, expect, it } from "vitest";
