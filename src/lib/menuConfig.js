@@ -31,6 +31,8 @@ export const DEFAULT_MENU = [
       // D-PROD-203 — Formulações de suplemento (produto pronto ou batelada; tabela CADFORMULACAO).
       { id: "pec-formulacoes", title: "Formulações", url: "Formulacoes" },
       { id: "pec-bebedouros", title: "Bebedouros", url: "Bebedouros" },
+      // ATIVIDADES-G1 (D-PROD-508) — Lançar atividade: do planejamento, avulsa e o histórico de lançamentos.
+      { id: "pec-lancar-atividade", title: "Lançar atividade", url: "LancarAtividade" },
       // ATIVIDADES-C — Processos: um modelo de processo aplicado nas áreas, com a data de início (o planejamento).
       { id: "pec-processos", title: "Planejamento", url: "ProcessosArea" },
     ],

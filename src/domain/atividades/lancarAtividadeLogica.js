@@ -207,3 +207,77 @@ export const ultimoAvulsoDoPastoETipo = (avulsos, areaId, tipoId) => {
   if (!lista.length) return null;
   return [...lista].sort((a, b) => String(a.data).localeCompare(String(b.data)))[lista.length - 1];
 };
+
+/**
+ * ATIVIDADES-G1 — um item do histórico: um lançamento de planejamento (com pasto, etapa e processo) ou um avulso. Os
+ * valores em R$ só existem quando o servidor mandou o custo (quem tem "ver custos").
+ * @param {any[]} processos @param {any[]} avulsos
+ * @returns {any[]}
+ */
+export const historicoDeLancamentos = (processos, avulsos) => {
+  const doPlanejamento = (Array.isArray(processos) ? processos : []).flatMap((p) =>
+    (p.etapas ?? []).flatMap((etapa) =>
+      (etapa.apontamentos ?? []).map((a) => ({
+        chave: `pl:${a.id}`,
+        origem: "planejamento",
+        id: a.id,
+        data: a.data,
+        quantidade: a.quantidade,
+        medido_em: a.medido_em,
+        concluiu_etapa: a.concluiu_etapa,
+        observacao: a.observacao,
+        area_id: p.area_id,
+        area_nome: p.area_nome || "",
+        tipo_id: etapa.tipo_atividade_id,
+        tipo_nome: etapa.tipo_atividade_nome || "",
+        processo: p,
+        etapa,
+        apontamento: a,
+        produtos: a.produtos ?? [],
+        maquinas: a.maquinas ?? [],
+        mao_de_obra: a.mao_de_obra ?? [],
+        custo: a.custo ?? null,
+        usuario_nome: a.usuario_nome || "",
+      })),
+    ),
+  );
+  const dosAvulsos = (Array.isArray(avulsos) ? avulsos : []).map((a) => ({
+    chave: `av:${a.id}`,
+    origem: "avulsa",
+    id: a.id,
+    data: a.data,
+    quantidade: a.quantidade,
+    medido_em: a.medido_em,
+    concluiu_etapa: false,
+    observacao: a.observacao,
+    area_id: a.area_id,
+    area_nome: a.area_nome || "",
+    tipo_id: a.tipo_atividade_id,
+    tipo_nome: a.tipo_atividade_nome || "",
+    processo: null,
+    etapa: null,
+    apontamento: a,
+    produtos: a.produtos ?? [],
+    maquinas: a.maquinas ?? [],
+    mao_de_obra: a.mao_de_obra ?? [],
+    custo: a.custo ?? null,
+    usuario_nome: a.usuario_nome || "",
+  }));
+  return [...doPlanejamento, ...dosAvulsos].sort((x, y) => String(y.data).localeCompare(String(x.data)) || String(x.area_nome).localeCompare(String(y.area_nome)));
+};
+
+/**
+ * Filtros do histórico: pasto, tipo de atividade, período (de/até, inclusive), funcionário e máquina. Vazio = sem filtro.
+ * @param {any[]} itens
+ * @param {{ area_id?: string, tipo_id?: string, de?: string, ate?: string, parceiro_id?: string, bem_id?: string }} filtros
+ */
+export const filtrarHistorico = (itens, filtros = {}) =>
+  (Array.isArray(itens) ? itens : []).filter((i) => {
+    if (filtros.area_id && i.area_id !== filtros.area_id) return false;
+    if (filtros.tipo_id && i.tipo_id !== filtros.tipo_id) return false;
+    if (filtros.de && String(i.data) < filtros.de) return false;
+    if (filtros.ate && String(i.data) > filtros.ate) return false;
+    if (filtros.parceiro_id && !i.mao_de_obra.some((m) => m.parceiro_id === filtros.parceiro_id)) return false;
+    if (filtros.bem_id && !i.maquinas.some((m) => m.bem_id === filtros.bem_id)) return false;
+    return true;
+  });
