@@ -281,7 +281,6 @@ export const editarAvulso = async (contexto, apontamentoId, entrada) => {
 
     const vigentes = apontamento.produtos ?? [];
     const vigentesMaquina = apontamento.maquinas ?? [];
-    const vigentesMaoObra = apontamento.maoObra ?? [];
     const novas = trocaProdutos ? linhasPedidas(etapa, entrada.produtos) : [];
     const maquinas = trocaMaquinas ? maquinasPedidas(etapa, entrada.maquinas) : [];
     const maoObra = trocaMaoObra ? maoDeObraPedida(etapa, entrada.mao_de_obra) : [];
