@@ -8,7 +8,7 @@ import '@/lib/installDeleteDialogInterceptor'
 import { iniciarAtualizacaoAutomatica } from '@/lib/app/atualizacaoAutomatica'
 import { iniciarConferenciaDeVersaoDoSite } from '@/lib/app/versaoDoSite'
 import { pedirArmazenamentoPersistente } from '@/lib/offline/armazenamentoPersistente'
-import { isAppNativo } from '@/config/runtimeConfig'
+import { isAppNativo, isBuildDeProducao } from '@/config/runtimeConfig'
 import { marcarTempoDeAbertura } from '@/lib/app/temposDeAbertura'
 import { armazenamentoPronto } from '@/lib/armazenamento/armazenamentoPronto'
 import { prenderTela } from '@/lib/app/telaPresa'
@@ -45,7 +45,7 @@ ligarComportamentoNativoIos()
 
 // PWA (Microsoft Store/instalar pelo navegador): só no site. O service worker apenas mostra a página "sem internet"
 // ao abrir sem conexão; não guarda o app (a versão nova do site vem da conferência acima). No app nativo não se registra.
-if (!isAppNativo() && import.meta.env.PROD && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+if (!isAppNativo() && isBuildDeProducao() && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
   });
