@@ -40,7 +40,8 @@
   "allowedManualRoutes": [
     "privacidade",
     "termos",
-    "suporte"
+    "suporte",
+    "excluir-conta"
   ],
   "allowedBase44Entities": [
     "AplicacaoMedicamento",

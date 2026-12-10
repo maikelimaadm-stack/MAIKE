@@ -5,8 +5,8 @@
 
 import React from 'react';
 import { Link } from 'react-router-dom';
-import PaginaLegal, { SecaoLegal } from '@/pages/legais/PaginaLegal';
-import { CNPJ, EMAIL_SUPORTE, RESPONSAVEL, SITE_OFICIAL } from '@/lib/legal/infoLegal';
+import PaginaLegal, { EmailSuporte, SecaoLegal, ValorLegal } from '@/pages/legais/PaginaLegal';
+import { CNPJ, RESPONSAVEL, SITE_OFICIAL } from '@/lib/legal/infoLegal';
 
 /** @param {{ autenticado: boolean }} props */
 const Suporte = ({ autenticado }) => (
@@ -15,9 +15,7 @@ const Suporte = ({ autenticado }) => (
       <ul className="list-disc space-y-1.5 pl-5">
         <li>
           E-mail de suporte:{' '}
-          <a className="font-medium text-[#16a34a] underline underline-offset-2" href={`mailto:${EMAIL_SUPORTE}`}>
-            {EMAIL_SUPORTE}
-          </a>
+          <EmailSuporte />
         </li>
         <li>
           Site:{' '}
@@ -26,7 +24,7 @@ const Suporte = ({ autenticado }) => (
           </a>
         </li>
         <li>
-          Responsável pelo serviço: <strong>{RESPONSAVEL}</strong>, CNPJ <strong>{CNPJ}</strong>.
+          Responsável pelo serviço: <ValorLegal valor={RESPONSAVEL} />, CNPJ <ValorLegal valor={CNPJ} />.
         </li>
       </ul>
     </SecaoLegal>
@@ -68,19 +66,14 @@ const Suporte = ({ autenticado }) => (
 
     <SecaoLegal id="exclusao" titulo="Como excluir a minha conta">
       <p>
-        Quando a função estiver disponível no aplicativo, o pedido de exclusão fica no menu da conta. Até lá, envie um
-        e-mail para{' '}
-        <a className="font-medium text-[#16a34a] underline underline-offset-2" href={`mailto:${EMAIL_SUPORTE}`}>
-          {EMAIL_SUPORTE}
-        </a>{' '}
-        pedindo a exclusão da conta, informando o login cadastrado.
-      </p>
-      <p>
-        Na exclusão, seu nome e seu login são anonimizados e sua senha é invalidada, então a conta deixa de servir para
-        entrar. Os registros financeiros e de auditoria da fazenda são mantidos, sem a identificação da conta, para
-        preservar o histórico da fazenda. Por isso, o registro da conta pode não ser apagado fisicamente. Os detalhes
-        estão na seção de exclusão de conta da{' '}
-        <Link className="font-medium text-[#16a34a] underline underline-offset-2" to="/privacidade">
+        Qualquer usuário pode excluir a própria conta. Excluir a organização inteira só pode ser feito pelo administrador
+        da organização. Também dá para pedir pelo e-mail <EmailSuporte />, informando o login e a organização. O passo a
+        passo e o que é apagado ou mantido estão na página{' '}
+        <Link className="font-medium text-[#16a34a] underline underline-offset-2" to="/excluir-conta">
+          Excluir conta
+        </Link>
+        . Veja também a{' '}
+        <Link className="font-medium text-[#16a34a] underline underline-offset-2" to="/privacidade#exclusao">
           Política de Privacidade
         </Link>
         .

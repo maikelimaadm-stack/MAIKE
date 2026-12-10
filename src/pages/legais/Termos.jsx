@@ -5,8 +5,8 @@
 
 import React from 'react';
 import { Link } from 'react-router-dom';
-import PaginaLegal, { SecaoLegal } from '@/pages/legais/PaginaLegal';
-import { CNPJ, EMAIL_SUPORTE, NOME_PRODUTO, RESPONSAVEL } from '@/lib/legal/infoLegal';
+import PaginaLegal, { EmailSuporte, SecaoLegal, ValorLegal } from '@/pages/legais/PaginaLegal';
+import { CNPJ, NOME_PRODUTO, RESPONSAVEL } from '@/lib/legal/infoLegal';
 
 /** @param {{ autenticado: boolean }} props */
 const Termos = ({ autenticado }) => (
@@ -89,22 +89,26 @@ const Termos = ({ autenticado }) => (
 
     <SecaoLegal id="encerramento" titulo="9. Encerramento da conta">
       <p>
-        Você pode pedir a exclusão da sua conta. A forma e o efeito estão descritos na seção de exclusão de conta da{' '}
+        Qualquer usuário pode excluir a própria conta e, com isso, sai da organização. Excluir a organização inteira
+        (a fazenda e todos os dados dela) só pode ser feito pelo administrador da organização. O passo a passo, o que é
+        apagado e o que é mantido estão na página{' '}
+        <Link className="font-medium text-[#16a34a] underline underline-offset-2" to="/excluir-conta">
+          Excluir conta
+        </Link>
+        , e a{' '}
         <Link className="font-medium text-[#16a34a] underline underline-offset-2" to="/privacidade#exclusao">
           Política de Privacidade
-        </Link>
-        .
+        </Link>{' '}
+        trata do mesmo assunto.
       </p>
     </SecaoLegal>
 
     <SecaoLegal id="lei-foro" titulo="10. Lei aplicável e foro">
       <p>
         Estes termos são regidos pela legislação brasileira. Fica eleito o foro do domicílio de{' '}
-        <strong>{RESPONSAVEL}</strong> (CNPJ <strong>{CNPJ}</strong>) para qualquer questão deles decorrente, sem prejuízo
+        <ValorLegal valor={RESPONSAVEL} /> (CNPJ <ValorLegal valor={CNPJ} />) para qualquer questão deles decorrente, sem prejuízo
         das regras de proteção ao consumidor que forem aplicáveis. Dúvidas podem ser enviadas para{' '}
-        <a className="font-medium text-[#16a34a] underline underline-offset-2" href={`mailto:${EMAIL_SUPORTE}`}>
-          {EMAIL_SUPORTE}
-        </a>
+        <EmailSuporte />
         .
       </p>
     </SecaoLegal>

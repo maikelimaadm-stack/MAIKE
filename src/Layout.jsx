@@ -613,6 +613,17 @@ function LayoutShell({ children, currentPageName }) {
       titulo: "Tema",
       filhos: OPCOES_TEMA.map((o) => ({ id: `tema:${o.valor}`, titulo: o.rotulo, marcado: tema.preferencia === o.valor })),
     },
+    {
+      id: "grupo-ajuda",
+      titulo: "Privacidade e ajuda",
+      emLinha: true,
+      filhos: [
+        { id: "legal:privacidade", titulo: "Política de Privacidade" },
+        { id: "legal:termos", titulo: "Termos de Uso" },
+        { id: "legal:suporte", titulo: "Suporte" },
+        { id: "legal:excluir-conta", titulo: "Excluir conta" },
+      ],
+    },
     { id: "grupo-sair", titulo: "", emLinha: true, filhos: [{ id: "sair", titulo: "Sair", simbolo: "rectangle.portrait.and.arrow.right", destrutivo: true }] },
   ];
   /** @param {string} id */
@@ -622,6 +633,8 @@ function LayoutShell({ children, currentPageName }) {
     else if (id === "sincronizacao") abrirDadosOffline();
     else if (id === "sair") void handleLogout();
     else if (id.startsWith("tema:")) tema.trocar(id.slice(5));
+    // páginas legais públicas (privacidade, termos, suporte, excluir-conta)
+    else if (id.startsWith("legal:")) navigate(`/${id.slice(6)}`);
   };
   // D-PROD-506: no iPhone, o usuário abre o pop-up do sistema preso ao botão, com as mesmas linhas da folha.
   const tituloDaConta = [user?.full_name || "Usuário", isAdminUser ? "Administrador" : ""].filter(Boolean).join(" · ");
@@ -728,15 +741,10 @@ function LayoutShell({ children, currentPageName }) {
           }
         </ItemDoMenu>
         <DropdownMenuSeparator />
-        <DropdownMenuItem asChild className="text-xs">
-          <Link to="/privacidade">Política de Privacidade</Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild className="text-xs">
-          <Link to="/termos">Termos de Uso</Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild className="text-xs">
-          <Link to="/suporte">Suporte</Link>
-        </DropdownMenuItem>
+        <ItemDoMenu className="text-xs" onSelect={() => navigate("/privacidade")}>Política de Privacidade</ItemDoMenu>
+        <ItemDoMenu className="text-xs" onSelect={() => navigate("/termos")}>Termos de Uso</ItemDoMenu>
+        <ItemDoMenu className="text-xs" onSelect={() => navigate("/suporte")}>Suporte</ItemDoMenu>
+        <ItemDoMenu className="text-xs" onSelect={() => navigate("/excluir-conta")}>Excluir conta</ItemDoMenu>
         <RotuloTema className="text-xs text-slate-500 font-normal">Tema</RotuloTema>
         <GrupoTema value={tema.preferencia} onValueChange={tema.trocar} data-testid="seletor-tema">
           {OPCOES_TEMA.map((o) =>

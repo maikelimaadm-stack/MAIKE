@@ -255,6 +255,18 @@
       "destination": "/index.html"
     },
     {
+      "source": "/excluir-conta/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Excluir-conta/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Excluir-Conta/",
+      "destination": "/index.html"
+    },
+    {
       "source": "/cadastrolotes",
       "destination": "/index.html"
     },
@@ -292,6 +304,18 @@
     },
     {
       "source": "/CentrosCusto/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/excluir-conta",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Excluir-conta",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Excluir-Conta",
       "destination": "/index.html"
     },
     {

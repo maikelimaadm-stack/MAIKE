@@ -1,5 +1,5 @@
 /**
- * Rotas públicas das páginas legais: /privacidade, /termos e /suporte.
+ * Rotas públicas das páginas legais: /privacidade, /termos, /suporte e /excluir-conta.
  *
  * Não são páginas do produto: não entram em `pages.config.js` nem no menu. São
  * rotas manuais, permitidas em `config/mapa-manejo-scope.json` (`allowedManualRoutes`).
@@ -14,12 +14,14 @@ import { normalizeAppPathname } from '@/lib/navigation/normalizeAppPathname';
 import Privacidade from '@/pages/legais/Privacidade';
 import Termos from '@/pages/legais/Termos';
 import Suporte from '@/pages/legais/Suporte';
+import ExcluirConta from '@/pages/legais/ExcluirConta';
 
 /** @type {Record<string, React.ComponentType<{ autenticado: boolean }>>} */
 const PAGINAS_LEGAIS_POR_CAMINHO = {
   '/privacidade': Privacidade,
   '/termos': Termos,
   '/suporte': Suporte,
+  '/excluir-conta': ExcluirConta,
 };
 
 /**

@@ -4,8 +4,11 @@
  */
 
 import React from 'react';
-import PaginaLegal, { SecaoLegal } from '@/pages/legais/PaginaLegal';
-import { CNPJ, EMAIL_SUPORTE, NOME_PRODUTO, RESPONSAVEL } from '@/lib/legal/infoLegal';
+import { Link } from 'react-router-dom';
+import PaginaLegal, { EmailSuporte, SecaoLegal, ValorLegal } from '@/pages/legais/PaginaLegal';
+import { CNPJ, NOME_PRODUTO, RESPONSAVEL } from '@/lib/legal/infoLegal';
+
+const L = 'font-medium text-[#16a34a] underline underline-offset-2';
 
 /** @param {{ autenticado: boolean }} props */
 const Privacidade = ({ autenticado }) => (
@@ -18,12 +21,9 @@ const Privacidade = ({ autenticado }) => (
 
     <SecaoLegal id="responsavel" titulo="1. Quem é o responsável">
       <p>
-        O responsável pelo tratamento dos dados (controlador) é <strong>{RESPONSAVEL}</strong>, CNPJ{' '}
-        <strong>{CNPJ}</strong>. Para tratar de qualquer assunto sobre privacidade, escreva para{' '}
-        <a className="font-medium text-[#16a34a] underline underline-offset-2" href={`mailto:${EMAIL_SUPORTE}`}>
-          {EMAIL_SUPORTE}
-        </a>
-        .
+        O responsável pelo tratamento dos dados (controlador) é <ValorLegal valor={RESPONSAVEL} />, CNPJ{' '}
+        <ValorLegal valor={CNPJ} />. O encarregado pelo tratamento de dados pessoais (DPO) atende pelo canal{' '}
+        <EmailSuporte />. Para tratar de qualquer assunto sobre privacidade, escreva para esse e-mail.
       </p>
     </SecaoLegal>
 
@@ -36,23 +36,27 @@ const Privacidade = ({ autenticado }) => (
           e-mail, mas o cadastro de usuário não tem campo de e-mail separado.
         </li>
         <li>Senha, guardada apenas como hash (uma forma codificada, irreversível). A senha nunca é guardada em texto puro.</li>
-        <li>Papel na fazenda (administrador ou permissões concedidas) e situação da conta.</li>
+        <li>Papel na fazenda (usuário ou administrador) e situação da conta (ativa ou não).</li>
+        <li>Datas de criação e de alteração da conta.</li>
       </ul>
 
-      <p className="pt-2 font-semibold text-slate-800">Dados operacionais da fazenda</p>
-      <p>
-        São os dados que os usuários cadastram para usar o sistema:
-      </p>
+      <p className="pt-2 font-semibold text-slate-800">Dados da fazenda cadastrados pelos usuários</p>
       <ul className="list-disc space-y-1.5 pl-5">
-        <li>Mapa: áreas e pastos, pontos e linhas, com suas coordenadas.</li>
+        <li>Mapa: áreas, pastos, pontos e linhas, com suas coordenadas.</li>
         <li>Rebanho, lotes e manejos.</li>
-        <li>Estoque, financeiro, bens patrimoniais e abastecimentos.</li>
-        <li>Tarefas, comentários, fotos e áudios anexados a elas.</li>
+        <li>Estoque, financeiro, patrimônio e abastecimentos.</li>
+        <li>Atividades e tarefas, com comentários, fotos e áudios anexados.</li>
         <li>
-          Parceiros e dados da empresa. Podem incluir CPF ou CNPJ, telefone, e-mail e endereço da fazenda ou de
-          parceiros, quando alguém os cadastra.
+          Parceiros, fornecedores e dados da empresa. Podem incluir CPF ou CNPJ, telefone, e-mail e endereço, quando
+          alguém os cadastra.
         </li>
       </ul>
+
+      <p className="pt-2 font-semibold text-slate-800">Registro de auditoria</p>
+      <p>
+        O sistema registra quem fez o quê e quando, com os dados anteriores e os novos do registro alterado. Isso serve
+        para o histórico e a prestação de contas da fazenda.
+      </p>
 
       <p className="pt-2 font-semibold text-slate-800">Permissões do aparelho</p>
       <p>Essas permissões são pedidas somente quando você usa a função correspondente:</p>
@@ -66,15 +70,26 @@ const Privacidade = ({ autenticado }) => (
         <li>
           <strong>Microfone:</strong> para gravar áudio em comentários de tarefas.
         </li>
+        <li>
+          <strong>Notificações (Android):</strong> somente para um aviso local, no próprio aparelho, de registros
+          aguardando envio. Não usamos notificações enviadas por servidor.
+        </li>
       </ul>
+
+      <p className="pt-2 font-semibold text-slate-800">O que não fazemos</p>
+      <p>
+        O {NOME_PRODUTO} não usa ferramentas de análise de uso (analytics), de relatório de falhas nem de publicidade, e
+        não usa cookies de publicidade. Não rastreamos você entre aplicativos e sites de outras empresas.
+      </p>
     </SecaoLegal>
 
     <SecaoLegal id="aparelho" titulo="3. O que fica guardado no aparelho ou no navegador">
       <ul className="list-disc space-y-1.5 pl-5">
         <li>
-          No aplicativo, uma cópia dos dados da fazenda fica no próprio aparelho, em banco de dados local (SQLite) e em
-          arquivos, para você usar o sistema sem internet. Isso vale para o que já foi baixado.
+          Uma cópia dos dados da fazenda fica no próprio aparelho, em banco de dados local (SQLite) e em arquivos, para
+          você usar o sistema sem internet. Isso vale para o que já foi baixado.
         </li>
+        <li>Preferências de tela, como o tema.</li>
         <li>
           A sessão de entrada: no aplicativo, a sessão fica guardada no aparelho. No site, ela fica guardada quando você
           escolhe &quot;Manter conectado&quot;.
@@ -98,25 +113,37 @@ const Privacidade = ({ autenticado }) => (
       <p>Os dados são compartilhados somente com os fornecedores abaixo, na medida necessária para o funcionamento do serviço:</p>
       <ul className="list-disc space-y-1.5 pl-5">
         <li>
-          <strong>Vercel:</strong> hospedagem do site e da API, no endereço {' '}
-          <a className="font-medium text-[#16a34a] underline underline-offset-2" href="https://www.makgestao.com">
+          <strong>Vercel:</strong> hospedagem do site e da API, no endereço{' '}
+          <a className={L} href="https://www.makgestao.com">
             www.makgestao.com
           </a>
           .
         </li>
         <li>
-          <strong>Supabase Storage:</strong> armazenamento de arquivos, como os ativos do catálogo e os anexos quando esse
-          armazenamento é usado.
+          <strong>Supabase:</strong> banco de dados (PostgreSQL) e armazenamento de arquivos, como fotos e áudios.
         </li>
         <li>
           <strong>Google Maps:</strong> mapa e imagens de satélite. Ao usar o mapa, o Google recebe as requisições
           necessárias para mostrá-lo, conforme a política dele.
         </li>
         <li>
-          <strong>Atualização do aplicativo:</strong> o app baixa atualizações do próprio site, em modo manual. Esse
-          mecanismo não envia estatísticas de uso a serviços externos.
+          <strong>MapTiler e OpenFreeMap / OpenStreetMap:</strong> imagens de satélite e mapa base do outro modo de mapa.
+          Esses serviços recebem as requisições necessárias para mostrar as imagens.
+        </li>
+        <li>
+          <strong>Anthropic (assistente de IA):</strong> quando o assistente de IA estiver disponível, a pergunta
+          digitada e os dados da fazenda consultados para responder são enviados à Anthropic (Claude) pelo nosso
+          servidor. O assistente fica desligado por padrão e não está disponível no iPhone.
+        </li>
+        <li>
+          <strong>Apple e Google:</strong> distribuição dos aplicativos pelas lojas (App Store e Google Play).
         </li>
       </ul>
+      <p>
+        <strong>Transferência internacional:</strong> alguns desses fornecedores, como Vercel, Google e Anthropic, podem
+        processar dados fora do Brasil. Nesses casos, o tratamento segue as regras da LGPD para transferência
+        internacional.
+      </p>
     </SecaoLegal>
 
     <SecaoLegal id="retencao" titulo="6. Por quanto tempo guardamos">
@@ -137,32 +164,32 @@ const Privacidade = ({ autenticado }) => (
         <li>revogar o consentimento, quando ele for a base do tratamento.</li>
       </ul>
       <p>
-        Para exercer esses direitos, escreva para{' '}
-        <a className="font-medium text-[#16a34a] underline underline-offset-2" href={`mailto:${EMAIL_SUPORTE}`}>
-          {EMAIL_SUPORTE}
-        </a>
-        . Você também pode apresentar reclamação à Autoridade Nacional de Proteção de Dados (ANPD).
+        Para exercer esses direitos, escreva para <EmailSuporte />. Os pedidos feitos por e-mail são atendidos em até 15
+        dias. Você também pode apresentar reclamação à Autoridade Nacional de Proteção de Dados (ANPD).
       </p>
     </SecaoLegal>
 
     <SecaoLegal id="exclusao" titulo="8. Exclusão de conta">
       <p>
-        O pedido de exclusão da própria conta será oferecido no aplicativo, no menu da conta. Essa função ainda está em
-        preparação. Enquanto ela não estiver disponível, faça o pedido pelo e-mail{' '}
-        <a className="font-medium text-[#16a34a] underline underline-offset-2" href={`mailto:${EMAIL_SUPORTE}`}>
-          {EMAIL_SUPORTE}
-        </a>
-        .
+        Qualquer usuário, mesmo sem nenhuma permissão no sistema, pode excluir a própria conta e, com isso, sai da
+        organização. Excluir a organização inteira (a fazenda e todos os dados dela) só pode ser feito pelo
+        administrador da organização. O passo a passo está na página{' '}
+        <Link className={L} to="/excluir-conta">
+          Excluir conta
+        </Link>
+        . O pedido também pode ser feito pelo e-mail <EmailSuporte />.
       </p>
       <p className="font-semibold text-slate-800">O que acontece quando a conta é excluída:</p>
       <ul className="list-disc space-y-1.5 pl-5">
-        <li>Nome e login são anonimizados, e a senha é invalidada. A conta deixa de ser usada para entrar.</li>
+        <li>Nome, login e senha (hash) da conta são apagados ou anonimizados. A conta deixa de servir para entrar.</li>
+        <li>O vínculo com a organização termina.</li>
         <li>
-          Os registros financeiros e de auditoria da fazenda são mantidos, sem a identificação da conta. Eles guardam o
-          histórico e a prestação de contas da fazenda.
+          Os registros da fazenda (rebanho, mapa, estoque, financeiro, tarefas e outros) pertencem à organização e
+          continuam com ela.
         </li>
         <li>
-          Por isso, o registro da conta pode não ser apagado fisicamente: esses históricos continuam ligados a ela.
+          Lançamentos financeiros e registros de auditoria são mantidos sem a identificação da pessoa, inclusive por
+          exigência legal e fiscal e para o histórico da fazenda.
         </li>
       </ul>
     </SecaoLegal>

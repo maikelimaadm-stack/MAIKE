@@ -340,6 +340,8 @@ const NativeLoginForm = ({ onAutenticado, entrar }) => {
                 <a href="/termos" className="underline-offset-2 hover:text-slate-600 hover:underline">Termos</a>
                 <span aria-hidden>·</span>
                 <a href="/suporte" className="underline-offset-2 hover:text-slate-600 hover:underline">Suporte</a>
+                <span aria-hidden>·</span>
+                <a href="/excluir-conta" className="underline-offset-2 hover:text-slate-600 hover:underline">Excluir conta</a>
               </nav>
             </div>
           </form>

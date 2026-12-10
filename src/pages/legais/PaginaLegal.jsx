@@ -9,18 +9,19 @@
 import React from 'react';
 import { ArrowLeft, LogIn } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import { DATA_VIGENCIA, NOME_PRODUTO } from '@/lib/legal/infoLegal';
+import { DATA_VIGENCIA, EMAIL_SUPORTE, NOME_PRODUTO, ehMarcadorPendente } from '@/lib/legal/infoLegal';
 
-/** Ordem e rótulos da navegação entre as três páginas. */
+/** Ordem e rótulos da navegação entre as páginas. */
 export const PAGINAS_LEGAIS = [
   { slug: 'privacidade', rotulo: 'Privacidade' },
   { slug: 'termos', rotulo: 'Termos de uso' },
   { slug: 'suporte', rotulo: 'Suporte' },
+  { slug: 'excluir-conta', rotulo: 'Excluir conta' },
 ];
 
 /**
  * @param {{
- *   atual: 'privacidade' | 'termos' | 'suporte',
+ *   atual: 'privacidade' | 'termos' | 'suporte' | 'excluir-conta',
  *   titulo: string,
  *   autenticado: boolean,
  *   children: React.ReactNode,
@@ -107,6 +108,31 @@ const PaginaLegal = ({ atual, titulo, autenticado, children }) => {
     </div>
   );
 };
+
+/**
+ * Valor ainda não preenchido (marcador PREENCHER_*): texto com fundo amarelo claro, para ficar
+ * óbvio que falta preencher. Valor real sai como texto comum em negrito.
+ * @param {{ valor: string }} props
+ */
+export const ValorLegal = ({ valor }) =>
+  ehMarcadorPendente(valor) ? (
+    <mark className="rounded bg-yellow-100 px-1 font-semibold text-slate-800">{valor}</mark>
+  ) : (
+    <strong>{valor}</strong>
+  );
+
+/**
+ * E-mail de suporte. Com marcador pendente, mostra só o texto do marcador (sem `mailto:` quebrado);
+ * com e-mail real, vira link `mailto:`.
+ */
+export const EmailSuporte = () =>
+  ehMarcadorPendente(EMAIL_SUPORTE) ? (
+    <mark className="rounded bg-yellow-100 px-1 font-medium text-slate-800">{EMAIL_SUPORTE}</mark>
+  ) : (
+    <a className="font-medium text-[#16a34a] underline underline-offset-2" href={`mailto:${EMAIL_SUPORTE}`}>
+      {EMAIL_SUPORTE}
+    </a>
+  );
 
 /** Título de seção dentro do texto legal. */
 export const SecaoLegal = ({ id, titulo, children }) => (

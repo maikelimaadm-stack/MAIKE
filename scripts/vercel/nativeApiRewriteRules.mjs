@@ -43,6 +43,11 @@ const buildSpaPageRewrites = () => {
     const lower = pagePathFromName(rota);
     const pascal = `/${rota.charAt(0).toUpperCase()}${rota.slice(1)}`;
     paths.push(lower, `${lower}/`, pascal, `${pascal}/`);
+    // Rotas com hífen (ex.: excluir-conta): também a forma com cada palavra em maiúscula (/Excluir-Conta).
+    if (rota.includes('-')) {
+      const porPalavra = `/${rota.split('-').map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join('-')}`;
+      paths.push(porPalavra, `${porPalavra}/`);
+    }
   }
   const unique = [...new Set(paths)].sort((a, b) => b.length - a.length);
   return unique.map((source) => ({

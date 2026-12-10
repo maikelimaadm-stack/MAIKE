@@ -135,6 +135,23 @@ describe("D-PROD-495 — a conta no celular", () => {
     await waitFor(() => expect(screen.queryByTestId("folha-da-conta")).toBeNull());
   });
 
+  it("C1b: a folha traz 'Privacidade e ajuda' com os links legais, e escolher navega para a rota; o iPhone recebe os mesmos itens", async () => {
+    await montar();
+    const doSistema = menuDoTopo("conta");
+    // No iPhone a lista da conta fica dentro da seção em linha "quem" (grupo-quem).
+    const doGrupo = doSistema?.itens.flatMap((i) => [i, ...(i.filhos ?? [])]) ?? [];
+    const secao = doGrupo.find((i) => i.id === "grupo-ajuda");
+    expect(secao).toMatchObject({ emLinha: true, titulo: "Privacidade e ajuda" });
+    expect(secao?.filhos?.map((f) => f.id)).toEqual(["legal:privacidade", "legal:termos", "legal:suporte", "legal:excluir-conta"]);
+    await clicar(await screen.findByTestId("botao-da-conta"));
+    const menu = screen.getByTestId("folha-da-conta");
+    for (const nome of ["Política de Privacidade", "Termos de Uso", "Suporte", "Excluir conta"]) {
+      expect(within(menu).getByRole("menuitem", { name: nome })).toBeTruthy();
+    }
+    await clicar(within(menu).getByRole("menuitem", { name: "Excluir conta" }));
+    expect(screen.queryByTestId("folha-da-conta")).toBeNull();
+  });
+
   it("C2: 'Trocar empresa' abre a lista de empresas inteira, com ✓ na atual; escolher troca a empresa", async () => {
     await montar();
     await clicar(await screen.findByTestId("botao-da-conta"));

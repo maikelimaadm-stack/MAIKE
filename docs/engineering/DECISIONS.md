@@ -14303,5 +14303,13 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Links:** rodapé da entrada (`<a>`, porque a tela também roda fora do Router nos testes) e menu da conta no Layout (antes de "Sair").
 - **Testes:** `tests/smoke/paginasLegais.test.jsx`, `tests/smoke/loginLinksLegais.test.jsx`, e a seção `VERCEL-LEGAL` em `tests/smoke/vercelSpaRoutes.test.js`.
 
+- **Atualização (2026-12-10):** entra a quarta página pública, `/excluir-conta` (URL de exclusão de conta exigida pelo Google Play), em `src/pages/legais/ExcluirConta.jsx`.
+  - Regra do Maike: **qualquer usuário**, mesmo sem nenhuma permissão, exclui a **própria conta** e sai da organização; excluir a **organização inteira** é só do administrador da organização. Também há pedido pelo e-mail de suporte, atendido em até 15 dias.
+  - A opção "Excluir minha conta" dentro do app ainda não existe no código; a página diz isso em uma frase sóbria e aponta o e-mail.
+  - Política de Privacidade revista com o que o sistema coleta (conta, dados da fazenda, auditoria, permissões do aparelho, dados no aparelho) e os operadores (Vercel, Supabase, Google Maps, MapTiler, OpenFreeMap/OpenStreetMap, Anthropic quando o assistente estiver disponível, Apple/Google), com transferência internacional e encarregado pelo e-mail.
+  - Marcadores `PREENCHER_*` continuam só em `infoLegal.js`; aparecem destacados (`<mark>`) e o e-mail com marcador não vira `mailto:`.
+  - Links: rodapé da entrada, menu da conta no computador e seção "Privacidade e ajuda" na folha da conta do celular e no pop-up do iPhone.
+  - Rewrites: `/excluir-conta` e também `/Excluir-Conta` (cada palavra em maiúscula). Em produção, as quatro rotas davam 404 porque a branch ainda não estava na `main`.
+
 <!-- Próxima decisão: D-PROD-511 -->
 
