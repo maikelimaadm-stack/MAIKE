@@ -9,7 +9,8 @@ const BOTAO = `tb-btn ${BOTAO_TOQUE}`;
 /**
  * ATIVIDADES-G1 (D-PROD-510) — "Sem planejamento", primeiro passo: o pasto e o tipo de atividade. Depois disso abre o
  * MESMO formulário de lançar (produtos, máquina, mão de obra, data e quantidade), sem etapa nem planejamento.
- * `areaIdInicial` deixa o pasto já escolhido (ex.: lançar a partir do mapa, no pasto aberto).
+ * `areaIdInicial` deixa o pasto já escolhido (ex.: lançar a partir do mapa, no pasto aberto): o campo Pasto some e
+ * a pessoa escolhe só o tipo (o pasto vem de `areaNome`, mesmo antes de a lista de pastos carregar).
  *
  * @param {{ aberto: boolean, areas: any[], tipos: any[], areaIdInicial?: string|null, areaNome?: string|null, onFechar: () => void, onContinuar: (escolha: {area: any, tipo: any}) => void }} props
  */
@@ -19,7 +20,7 @@ export default function DialogoEscolherAvulsa({ aberto, areas, tipos, areaIdInic
   const [faltando, setFaltando] = useState(/** @type {string[]} */ ([]));
 
   const continuar = () => {
-    const area = areas.find((a) => String(a.id) === areaId);
+    const area = areas.find((a) => String(a.id) === areaId) ?? (areaIdInicial && areaId === String(areaIdInicial) ? { id: areaId, nome: areaNome } : undefined);
     const tipo = tipos.find((t) => String(t.id) === tipoId);
     const falta = [];
     if (!area) falta.push("area");
@@ -52,16 +53,18 @@ export default function DialogoEscolherAvulsa({ aberto, areas, tipos, areaIdInic
       }
     >
       <div className="grid grid-cols-12 gap-3">
-        <B1Field label="Pasto" required span={12} hasValue={Boolean(areaId)} error={faltando.includes("area") ? "Escolha o pasto" : undefined}>
-          <B1Select value={areaId} onChange={(e) => setAreaId(e.target.value)} className={B1_FIELD_CTL_CLS} aria-label="Pasto" pesquisa="sempre" maiusculas data-testid="lancar-avulsa-pasto">
-            <option value="">SELECIONE</option>
-            {areas.map((a) => (
-              <option key={a.id} value={String(a.id)}>
-                {String(a.nome || "").toUpperCase()}
-              </option>
-            ))}
-          </B1Select>
-        </B1Field>
+        {areaIdInicial ? null : (
+          <B1Field label="Pasto" required span={12} hasValue={Boolean(areaId)} error={faltando.includes("area") ? "Escolha o pasto" : undefined}>
+            <B1Select value={areaId} onChange={(e) => setAreaId(e.target.value)} className={B1_FIELD_CTL_CLS} aria-label="Pasto" pesquisa="sempre" maiusculas data-testid="lancar-avulsa-pasto">
+              <option value="">SELECIONE</option>
+              {areas.map((a) => (
+                <option key={a.id} value={String(a.id)}>
+                  {String(a.nome || "").toUpperCase()}
+                </option>
+              ))}
+            </B1Select>
+          </B1Field>
+        )}
         <B1Field label="Tipo de atividade" required span={12} hasValue={Boolean(tipoId)} error={faltando.includes("tipo") ? "Escolha o tipo" : undefined}>
           <B1Select value={tipoId} onChange={(e) => setTipoId(e.target.value)} className={B1_FIELD_CTL_CLS} aria-label="Tipo de atividade" pesquisa="sempre" maiusculas data-testid="lancar-avulsa-tipo">
             <option value="">SELECIONE</option>

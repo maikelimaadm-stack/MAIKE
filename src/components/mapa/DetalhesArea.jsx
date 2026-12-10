@@ -1,6 +1,6 @@
 import React from "react";
 import { useQuery } from "@tanstack/react-query";
-import { History } from "lucide-react";
+import { ClipboardList, History } from "lucide-react";
 import HistoricoAbateCurral from "./HistoricoAbateCurral";
 import HistoricoMovimentacoes from "../lotes/HistoricoMovimentacoes";
 import { LancLoteDialogo } from "../lotes/LancamentoLoteUi";
@@ -9,6 +9,7 @@ import CascaDetalhe from "./detalhes-lote/CascaDetalhe";
 import AbaDetalhesDaArea from "./detalhes-area/AbaDetalhesDaArea";
 import PainelForragemArea from "@/components/pastagem/PainelForragemArea";
 import { Abas, RodapePilulas, idsDaAba } from "./detalhes-lote/blocos";
+import AtividadesDaArea from "./detalhes-area/AtividadesDaArea";
 
 /**
  * Detalhes da área no Mapa Geral (D-PROD-94a, D-PROD-220, D-PROD-254), no desenho do Detalhes do Lote: cabeçalho com o
@@ -21,16 +22,20 @@ import { Abas, RodapePilulas, idsDaAba } from "./detalhes-lote/blocos";
  * - D-PROD-383: as atividades saíram (para recomeçar do zero) e, com elas, as abas Manejos e Custos, os registros de campo
  *   ("Já feito") e a pílula "Manejos" que abria o Diário das atividades.
  *
- * @param {{ area: any, permissions?: Record<string, any>, setorNome?: string, eventosSuplementacao?: any[] | null, areas?: Array<{ id?: string, nome?: string }>, ocupada?: boolean | null }} props
+ * - D-PROD-510: com `podeLancarAtividade` (a permissão da tela Atividades), a pílula "Lançar atividade" abre a tela
+ *   "Atividades" do pasto (`AtividadesDaArea`, grade de quadros); sem ela, a pílula não aparece.
+ *
+ * @param {{ area: any, permissions?: Record<string, any>, setorNome?: string, eventosSuplementacao?: any[] | null, areas?: Array<{ id?: string, nome?: string }>, ocupada?: boolean | null, podeLancarAtividade?: boolean }} props
  *   `eventosSuplementacao` e `areas` seguem na assinatura por compatibilidade (o histórico completo lê o servidor).
  */
-export default function DetalhesArea({ area, permissions, setorNome = "", ocupada = null }) {
+export default function DetalhesArea({ area, permissions, setorNome = "", ocupada = null, podeLancarAtividade = false }) {
   const curral = ehCurral(area);
   const historicoDaArea = podeVerHistoricoDaArea(permissions);
   const forragem = podeMedirForragemNaArea(permissions, area);
   const [aba, setAba] = React.useState("detalhes");
   const [anim, setAnim] = React.useState(/** @type {"aba-dir" | "aba-esq" | "empurrar" | "voltar" | null} */ (null));
   const [completoAberto, setCompletoAberto] = React.useState(false);
+  const [telaAtividades, setTelaAtividades] = React.useState(false);
 
   if (!area?.id) return null;
 
@@ -50,6 +55,19 @@ export default function DetalhesArea({ area, permissions, setorNome = "", ocupad
 
   /** @type {import("./detalhes-lote/blocos").Pilula[]} */
   const pilulas = [];
+  if (podeLancarAtividade) {
+    pilulas.push({
+      chave: "atividades",
+      rotulo: "Lançar atividade",
+      icone: ClipboardList,
+      principal: true,
+      onClick: () => {
+        setAnim("empurrar");
+        setTelaAtividades(true);
+      },
+      title: area.nome ? `Lançar atividade no pasto ${area.nome}` : "Lançar atividade",
+    });
+  }
   if (historicoDaArea) {
     pilulas.push({
       chave: "completo",
@@ -68,6 +86,25 @@ export default function DetalhesArea({ area, permissions, setorNome = "", ocupad
       <HistoricoMovimentacoes lotes={[]} areaId={area.id} />
     </LancLoteDialogo>
   ) : null;
+
+  // D-PROD-510: a tela "Atividades" do pasto (grade de quadros), empilhada como os Manejos do pasto.
+  if (telaAtividades) {
+    return (
+      <CascaDetalhe
+        titulo="Atividades"
+        sub={area.nome || setorNome}
+        onVoltar={() => {
+          setAnim("voltar");
+          setTelaAtividades(false);
+        }}
+        corpo="lista"
+        chaveTela="atividades"
+        anim={anim}
+      >
+        <AtividadesDaArea area={area} />
+      </CascaDetalhe>
+    );
+  }
 
   const idBase = `area-${area.id}`;
   const ids = idsDaAba(idBase, abaAtual);

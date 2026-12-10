@@ -14313,6 +14313,8 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Custo:** o avulso com custo entra no "Custo por pasto" (`custoPorPasto(processos, avulsos)`), sem contar como processo.
 - **Limites conhecidos (não resolvidos nesta missão):** o aviso de estoque só confere linhas na unidade de estoque do produto (conversão de unidade fica para o servidor); a edição do avulso segue as mesmas regras do planejamento ("só o último" para máquina; a data não muda com produto sem trocar a lista).
 - **Fora desta missão:** carência (F2, PR #580), Mapa Geral e sem internet (G).
+- **Mapa Geral (ITEM 2, 2026-12-10):** nos Detalhes da Área, a pílula "Lançar atividade" (com a permissão da tela Atividades, ação "novo"; sem ela, não aparece) abre a tela "Atividades" do pasto: a grade de quadros "Lançar atividade" (Sem planejamento, pasto já escolhido, pede só o tipo) e "Do planejamento" (só as etapas pendentes deste pasto, quando há).
+- **Mesmo fluxo:** o quadro usa o `FluxoLancarAtividade` (com `areaId` e `planejamentoDoPasto`) e a mesma permissão de `components/lancar-atividade/permissaoLancar.js`; o pasto nunca pede outro pasto no fluxo do mapa.
 - **Relatório:** [`MAIKE-LANCAR-ATIVIDADE-D510-REPORT.md`](./MAIKE-LANCAR-ATIVIDADE-D510-REPORT.md).
 
 <!-- Próxima decisão: D-PROD-511 -->

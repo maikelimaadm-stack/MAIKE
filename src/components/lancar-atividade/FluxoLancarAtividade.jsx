@@ -9,6 +9,7 @@ import PlanejamentoPendentes from "@/components/lancar-atividade/PlanejamentoPen
 import DialogoEscolherAvulsa from "@/components/lancar-atividade/DialogoEscolherAvulsa";
 import { useLancarAtividadeDados } from "@/components/lancar-atividade/useLancarAtividadeDados";
 import { lancamentoDeEdicao, lancamentoDoPlanejamento, lancamentoSemPlanejamento } from "@/components/lancar-atividade/montarLancamento";
+import { pendentesDoPasto } from "@/domain/atividades/lancarAtividadeLogica";
 
 const BOTAO = `tb-btn ${BOTAO_TOQUE}`;
 
@@ -17,18 +18,19 @@ const BOTAO = `tb-btn ${BOTAO_TOQUE}`;
  * Monte o componente para abrir o fluxo; desmonte-o (pelo `onFechar`) para fechar:
  *  - sem opções: "Nova atividade" pergunta "Do planejamento" ou "Sem planejamento";
  *  - `areaId` (e `areaNome`, para mostrar): abre direto em "Sem planejamento", com o pasto já escolhido;
+ *  - `planejamentoDoPasto` (com `areaId`): abre direto em "Do planejamento", só com as etapas pendentes desse pasto;
  *  - `edicao` (um lançamento da lista): abre direto o formulário para editar.
  * Gravou (ou fechou) → `onFechar()`. O formulário é o mesmo de sempre (`DialogoLancarEtapa`).
  *
- * @param {{ areaId?: string|null, areaNome?: string|null, edicao?: any, onFechar: () => void }} props
+ * @param {{ areaId?: string|null, areaNome?: string|null, planejamentoDoPasto?: boolean, edicao?: any, onFechar: () => void }} props
  */
-export default function FluxoLancarAtividade({ areaId = null, areaNome = null, edicao = null, onFechar }) {
+export default function FluxoLancarAtividade({ areaId = null, areaNome = null, planejamentoDoPasto = false, edicao = null, onFechar }) {
   const empresaId = useEmpresaRealSelecionadaId();
   const fazenda = empresaId ? String(empresaId) : "";
   const dados = useLancarAtividadeDados(fazenda);
 
   // Passo da escolha: "escolha" (duas maneiras), "planejamento" (as etapas pendentes) ou "avulsa" (pasto + tipo).
-  const [passo, setPasso] = useState(/** @type {"escolha"|"planejamento"|"avulsa"|null} */ (edicao ? null : areaId ? "avulsa" : "escolha"));
+  const [passo, setPasso] = useState(/** @type {"escolha"|"planejamento"|"avulsa"|null} */ (edicao ? null : planejamentoDoPasto ? "planejamento" : areaId ? "avulsa" : "escolha"));
   // Lançamento novo (do planejamento ou sem planejamento), montado ao escolher.
   const [novo, setNovo] = useState(/** @type {any} */ (null));
   const [erro, setErro] = useState(/** @type {string|null} */ (null));
@@ -41,6 +43,9 @@ export default function FluxoLancarAtividade({ areaId = null, areaNome = null, e
     setNovo(montado);
     setPasso(null);
   };
+
+  /** Voltar da lista do pasto: fecha (não há escolha de volta). */
+  const voltarDoPlanejamento = () => (planejamentoDoPasto ? onFechar() : setPasso("escolha"));
 
   /** Voltar do "Sem planejamento": à escolha, se ela existe; senão, fecha. */
   const voltarDaAvulsa = () => (areaId ? onFechar() : setPasso("escolha"));
@@ -91,15 +96,23 @@ export default function FluxoLancarAtividade({ areaId = null, areaNome = null, e
         aberto
         onFechar={onFechar}
         titulo="Do planejamento"
-        descricao="As etapas pendentes dos planejamentos abertos: atrasadas primeiro."
+        descricao={
+          planejamentoDoPasto
+            ? `As etapas pendentes do pasto ${String(areaNome || "").toUpperCase()}: atrasadas primeiro.`
+            : "As etapas pendentes dos planejamentos abertos: atrasadas primeiro."
+        }
         testId="lancar-do-planejamento"
         rodape={
-          <button type="button" className={BOTAO} onClick={() => setPasso("escolha")}>
+          <button type="button" className={BOTAO} onClick={voltarDoPlanejamento}>
             Voltar
           </button>
         }
       >
-        <PlanejamentoPendentes grupos={dados.grupos} carregando={dados.carregandoProcessos} onLancar={(item) => escolheuNovo(lancamentoDoPlanejamento(item))} />
+        <PlanejamentoPendentes
+          grupos={planejamentoDoPasto ? pendentesDoPasto(dados.grupos, areaId) : dados.grupos}
+          carregando={dados.carregandoProcessos}
+          onLancar={(item) => escolheuNovo(lancamentoDoPlanejamento(item))}
+        />
       </B1Janela>
     );
   }

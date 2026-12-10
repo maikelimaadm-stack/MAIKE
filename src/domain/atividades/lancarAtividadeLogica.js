@@ -87,6 +87,16 @@ export const agruparEtapasPendentes = (processos, hoje) => {
 };
 
 /**
+ * As etapas pendentes de UM pasto (só os planejamentos desse pasto), na mesma ordem de `agruparEtapasPendentes`.
+ * @param {{ atrasadas: any[], hoje: any[], proximas: any[] }} grupos
+ * @param {string|number} areaId
+ */
+export const pendentesDoPasto = (grupos, areaId) => {
+  const doPasto = (/** @type {any} */ i) => String(i?.processo?.area_id ?? "") === String(areaId);
+  return { atrasadas: grupos.atrasadas.filter(doPasto), hoje: grupos.hoje.filter(doPasto), proximas: grupos.proximas.filter(doPasto) };
+};
+
+/**
  * Aviso do horímetro/odômetro: leitura final que não passa da inicial, ou uso acima de 24 h por dia desde a última
  * leitura. Sem a inicial (ou sem a final), nada a avisar.
  * @param {{ inicial: number|null, final: number|null, dataAnterior?: string|null, data?: string|null }} p
