@@ -10,7 +10,7 @@
  */
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import CadastroListaChrome from "@/components/cadastro/base1/CadastroListaChrome";
 import { MobileShellProvider, useMobileShellState } from "@/lib/mobileShellContext";
 import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
@@ -32,9 +32,11 @@ afterEach(() => {
 });
 
 /** O menu "⋯" que a lista publica para o cabeçalho (D-PROD-491). */
-const menu = { atual: /** @type {any} */ (null) };
+const menu = { atual: /** @type {any} */ (null), busca: /** @type {any} */ (null) };
 function LeMenu() {
-  menu.atual = useMobileShellState().menu ?? null;
+  const estado = useMobileShellState();
+  menu.atual = estado.menu ?? null;
+  menu.busca = estado.busca ?? null;
   return null;
 }
 
@@ -88,7 +90,11 @@ describe("B1 — celular: tabela, cards e registro em leitura com a mesma barra"
       tela(true);
       montar(props);
       const a = acoes();
-      expect(a.linhaBusca).toBe(true);
+      // D-PROD-507: a busca fica atrás da lupa do cabeçalho; o toque abre a linha do campo.
+      expect(a.linhaBusca).toBe(false);
+      expect(menu.busca?.aberta).toBe(false);
+      act(() => menu.busca.alternar());
+      expect(acoes().linhaBusca).toBe(true);
       expect(a.naBarra).toEqual([]);
       if (lista) {
         // Na lista, marcar mostra a barra do modo de seleção embaixo, e o "+" sai de cena (D-PROD-503).

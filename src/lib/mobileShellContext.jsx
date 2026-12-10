@@ -15,25 +15,26 @@ import React from "react";
  * @typedef {{ key: string, label: string, icon?: React.ReactNode, disabled?: boolean, onSelect: () => void }} MobileShellAcao
  * @typedef {import("@/lib/nativo/topoNativoIos").ItemDeMenu} ItemDeMenu
  * @typedef {{ itens: ItemDeMenu[], aoEscolher: (id: string) => void, iconeDe?: (id: string) => React.ReactNode }} MobileShellMenu
- * @typedef {{ listChrome: boolean, record: MobileShellRecord | null, menu?: MobileShellMenu | null }} MobileShellState
+ * @typedef {{ aberta: boolean, ativa: boolean, alternar: () => void }} MobileShellBusca
+ * @typedef {{ listChrome: boolean, record: MobileShellRecord | null, menu?: MobileShellMenu | null, busca?: MobileShellBusca | null }} MobileShellState
  */
 
 const noop = () => {};
 
 const MobileShellContext = React.createContext({
   /** @type {MobileShellState} */
-  state: { listChrome: false, record: null, menu: null },
+  state: { listChrome: false, record: null, menu: null, busca: null },
   /** @type {(patch: Partial<MobileShellState>) => void} */
   publish: noop,
 });
 
 /** @param {{ children: React.ReactNode }} props */
 export function MobileShellProvider({ children }) {
-  const [state, setState] = React.useState(/** @type {MobileShellState} */ ({ listChrome: false, record: null, menu: null }));
+  const [state, setState] = React.useState(/** @type {MobileShellState} */ ({ listChrome: false, record: null, menu: null, busca: null }));
   const publish = React.useCallback((patch) => {
     setState((prev) => {
       const next = { ...prev, ...patch };
-      if (next.listChrome === prev.listChrome && next.record === prev.record && next.menu === prev.menu) return prev;
+      if (next.listChrome === prev.listChrome && next.record === prev.record && next.menu === prev.menu && next.busca === prev.busca) return prev;
       return next;
     });
   }, []);
@@ -120,4 +121,25 @@ export function usePublishMenuDaTela(menu) {
     });
     return () => publish({ menu: null });
   }, [publish, chave]);
+}
+
+/**
+ * D-PROD-507 — a lupa da tela aberta, para o cabeçalho do celular (ao lado do ⚡). `null` = a tela não tem busca.
+ * `aberta`: o campo está à vista; `ativa`: há uma busca aplicada. O toque lê a versão atual pelo ref.
+ *
+ * @param {{ aberta: boolean, ativa: boolean, alternar: () => void } | null} busca
+ */
+export function usePublishBuscaDaTela(busca) {
+  const { publish } = React.useContext(MobileShellContext);
+  const atual = React.useRef(busca);
+  atual.current = busca;
+  const existe = Boolean(busca);
+  const aberta = Boolean(busca?.aberta);
+  const ativa = Boolean(busca?.ativa);
+
+  React.useEffect(() => {
+    if (!existe) return undefined;
+    publish({ busca: { aberta, ativa, alternar: () => atual.current?.alternar() } });
+    return () => publish({ busca: null });
+  }, [publish, existe, aberta, ativa]);
 }
