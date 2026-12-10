@@ -14259,4 +14259,18 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Próximas:** os botões de filtro no modelo do iPhone; os ícones dos Módulos; o build único no fim.
 - **Relatório:** [`MAIKE-LUPA-TOPO-D507-REPORT.md`](./MAIKE-LUPA-TOPO-D507-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-508 -->
+## D-PROD-508 — No iPhone, os botões de filtro abrem o pop-up do sistema, preso ao botão
+
+**Data:** 2026-12-10 · **Origem:** o proprietário pediu que os botões de filtro também abram como pop-up, no modelo do iPhone · **Migration:** nenhuma · **Servidor:** não muda · **Build novo do app:** usa o pop-up da D-PROD-505 (`MenuNativo.swift`), que chega no build único do fim; até lá, a folha de sempre
+
+- **Decisão:**
+  1. **Filtro de coluna** (Sexo, Categoria, Setor…) com até 20 valores: o toque abre o pop-up do sistema com "Todos", os valores (✓ no escolhido) e "Mais opções…". Um valor filtra por ele; "Todos" tira o filtro; "Mais opções…" abre a folha com condição e várias marcas.
+  2. **Escolha única da tela** com até 20 opções: o pop-up com as opções e ✓ na atual; a escolha chama o mesmo `onChange`.
+  3. **Período, datas e listas longas** continuam na folha (com pesquisa).
+  4. **Sem o pop-up do sistema** (site, Android, app instalado antes do build) ou se ele falhar: a folha de sempre.
+- **R14 (paridade):** as mesmas opções, a mesma ordem e o mesmo efeito em todos os lugares; no iPhone quem desenha é o aparelho.
+- **Não muda:** o mapa, o servidor, o banco, o computador e a regra dos filtros.
+- **Próximas:** os ícones dos Módulos; o build único no fim (M2).
+- **Relatório:** [`MAIKE-FILTROS-POPUP-D508-REPORT.md`](./MAIKE-FILTROS-POPUP-D508-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-509 -->
