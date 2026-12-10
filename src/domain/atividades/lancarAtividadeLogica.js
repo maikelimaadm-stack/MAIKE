@@ -1,0 +1,209 @@
+/**
+ * ATIVIDADES-G1 (D-PROD-508) — a lógica pura da tela "Lançar atividade" e do formulário compartilhado. Sem React e sem
+ * rede: tudo testável em `tests/smoke`.
+ *
+ * - `agruparEtapasPendentes`: as etapas em aberto (PENDENTE/EM_ANDAMENTO) de todos os planejamentos ABERTOS, agrupadas em
+ *   Atrasadas (primeiro), Hoje e Próximas. A data prevista é a mesma de `datasPrevistasProcessoArea.js`.
+ * - `avisoDoHorimetro`: aviso (não bloqueia) quando a leitura final não passa da inicial, ou quando o uso passa de 24 h
+ *   por dia desde a última leitura. O servidor continua sendo quem recusa a leitura errada.
+ * - `avisosDeEstoque`: o aviso ANTES de salvar quando um insumo não tem saldo no depósito escolhido.
+ * - `doseDoUltimoLancamento` / `montarRepeticao`: o "Repetir último lançamento" (máquina, implemento, funcionários,
+ *   insumos e dose; a data é a de hoje).
+ * - `quantidadeDoInsumo`: a quantidade prevista de um insumo = dose/ha × a base (ha lançados, ou a área trabalhada
+ *   quando a unidade da atividade não é hectare).
+ */
+
+import { datasPrevistasDasEtapas, diasEntre } from "@/domain/atividades/datasPrevistasProcessoArea";
+
+/** Horas por dia que uma máquina pode rodar sem aviso (a leitura anterior conta os dias). */
+export const HORAS_POR_DIA_LIMITE = 24;
+
+const SITUACOES_EM_ABERTO = Object.freeze(["PENDENTE", "EM_ANDAMENTO"]);
+
+/** Número com até 4 casas, sem ruído de ponto flutuante. @param {number} n */
+const arredondar4 = (n) => Math.round(n * 10000) / 10000;
+
+/** @param {unknown} valor número positivo ou null */
+const positivoOuNulo = (valor) => {
+  const n = Number(valor);
+  return valor === null || valor === undefined || valor === "" || !Number.isFinite(n) || n <= 0 ? null : n;
+};
+
+/**
+ * A quantidade prevista de um insumo: dose por ha × base (ha ou área trabalhada). Sem dose ou sem base, nula.
+ * @param {unknown} dose @param {unknown} base
+ * @returns {number|null}
+ */
+export const quantidadeDoInsumo = (dose, base) => {
+  const d = positivoOuNulo(dose);
+  const b = positivoOuNulo(base);
+  if (d === null || b === null) return null;
+  return arredondar4(d * b);
+};
+
+/**
+ * A etapa do planejamento, com as datas previstas e o atraso. Sem data válida, a etapa vai para Próximas (no fim).
+ * @param {{ id: string, data_inicio: string, etapas: any[], area_nome?: string, modelo_processo_nome?: string, situacao?: string }} processo
+ * @param {string} hoje `AAAA-MM-DD` da fazenda
+ */
+const itensDoProcesso = (processo, hoje) => {
+  const datas = datasPrevistasDasEtapas(processo.data_inicio, processo.etapas ?? []);
+  return (processo.etapas ?? [])
+    .map((etapa, indice) => ({ etapa, indice }))
+    .filter(({ etapa }) => SITUACOES_EM_ABERTO.includes(String(etapa.situacao || "PENDENTE")))
+    .map(({ etapa, indice }) => {
+      const data = datas[indice] ?? null;
+      const atraso = data && hoje ? diasEntre(data, hoje) : null;
+      return {
+        chave: `${processo.id}:${etapa.id}`,
+        processo_id: processo.id,
+        etapa_id: etapa.id,
+        processo,
+        etapa,
+        area_nome: processo.area_nome || "",
+        tipo_nome: etapa.tipo_atividade_nome || "",
+        data_prevista: data,
+        dias_atraso: atraso !== null && atraso > 0 ? atraso : 0,
+      };
+    });
+};
+
+/**
+ * Agrupa as etapas pendentes de todos os planejamentos ABERTOS. Atrasadas = data prevista antes de hoje (a mais
+ * atrasada primeiro); Hoje = data igual a hoje; Próximas = depois de hoje (ou sem data), a mais perto primeiro.
+ * @param {any[]} processos
+ * @param {string} hoje `AAAA-MM-DD`
+ * @returns {{ atrasadas: any[], hoje: any[], proximas: any[] }}
+ */
+export const agruparEtapasPendentes = (processos, hoje) => {
+  const itens = (Array.isArray(processos) ? processos : [])
+    .filter((p) => p && p.situacao === "ABERTO")
+    .flatMap((p) => itensDoProcesso(p, hoje));
+  const porData = (a, b) => (a.data_prevista ?? "9999-12-31").localeCompare(b.data_prevista ?? "9999-12-31") || a.area_nome.localeCompare(b.area_nome);
+  const atrasadas = itens.filter((i) => i.data_prevista && i.data_prevista < hoje).sort(porData);
+  const hojeItens = itens.filter((i) => i.data_prevista === hoje).sort(porData);
+  const proximas = itens.filter((i) => !i.data_prevista || i.data_prevista > hoje).sort(porData);
+  return { atrasadas, hoje: hojeItens, proximas };
+};
+
+/**
+ * Aviso do horímetro/odômetro: leitura final que não passa da inicial, ou uso acima de 24 h por dia desde a última
+ * leitura. Sem a inicial (ou sem a final), nada a avisar.
+ * @param {{ inicial: number|null, final: number|null, dataAnterior?: string|null, data?: string|null }} p
+ * @returns {string|null}
+ */
+export const avisoDoHorimetro = ({ inicial, final, dataAnterior = null, data = null }) => {
+  if (inicial === null || final === null || !Number.isFinite(inicial) || !Number.isFinite(final)) return null;
+  if (final <= inicial) {
+    return `A leitura final (${numeroBr(final)}) não é maior que a inicial (${numeroBr(inicial)}). Confira o horímetro.`;
+  }
+  const dias = dataAnterior && data ? diasEntre(dataAnterior, data) : null;
+  const uso = arredondar4(final - inicial);
+  if (dias !== null && dias > 0 && uso > HORAS_POR_DIA_LIMITE * dias) {
+    return `Uso de ${numeroBr(uso)} em ${dias} ${dias === 1 ? "dia" : "dias"}: mais de ${HORAS_POR_DIA_LIMITE} h por dia desde a última leitura. Confira o horímetro.`;
+  }
+  return null;
+};
+
+/** @param {number} n */
+const numeroBr = (n) => (Number.isFinite(n) ? String(arredondar4(n)).replace(".", ",") : "—");
+
+/**
+ * Avisos de estoque ANTES de salvar: para cada insumo, a quantidade (já em unidade de estoque) contra o saldo do
+ * depósito escolhido. Sem saldo conhecido para a linha, a linha não é avisada (o servidor confere ao gravar).
+ * @param {Array<{produto_nome: string, local_nome: string, produto_id: string, local_estoque_id: string, quantidade_estoque: number|null}>} linhas
+ * @param {Map<string, number>|Record<string, number>} saldos chave `produto_id|local_estoque_id`
+ * @returns {string[]}
+ */
+export const avisosDeEstoque = (linhas, saldos) => {
+  const mapa = saldos instanceof Map ? saldos : new Map(Object.entries(saldos ?? {}));
+  const avisos = [];
+  for (const l of Array.isArray(linhas) ? linhas : []) {
+    const quantidade = Number(l.quantidade_estoque);
+    if (!Number.isFinite(quantidade) || quantidade <= 0) continue;
+    const saldo = mapa.get(`${l.produto_id}|${l.local_estoque_id}`);
+    if (saldo === undefined || saldo === null || !Number.isFinite(Number(saldo))) continue;
+    if (quantidade > Number(saldo) + 1e-9) {
+      avisos.push(
+        `Falta estoque de ${String(l.produto_nome || "produto").toUpperCase()} em ${String(l.local_nome || "depósito").toUpperCase()}: o saldo é ${numeroBr(Number(saldo))} e o lançamento usa ${numeroBr(quantidade)}.`,
+      );
+    }
+  }
+  return avisos;
+};
+
+/**
+ * A dose por ha de um insumo gasto num lançamento: quantidade ÷ quantidade lançada (só em hectare). Sem isso, nula.
+ * @param {unknown} quantidadeDoInsumoGasto @param {unknown} quantidadeLancada @param {string} medidoEm
+ * @returns {number|null}
+ */
+export const doseDoUltimoLancamento = (quantidadeDoInsumoGasto, quantidadeLancada, medidoEm) => {
+  if (medidoEm !== "HA") return null;
+  const q = positivoOuNulo(quantidadeDoInsumoGasto);
+  const ha = positivoOuNulo(quantidadeLancada);
+  if (q === null || ha === null) return null;
+  return arredondar4(q / ha);
+};
+
+/**
+ * "Repetir último lançamento": os insumos (com a dose por ha quando dá para tirá-la do lançamento), a máquina e o
+ * implemento (a leitura final e a inicial ficam em branco: são do dia), e os funcionários. A data é a de hoje, feita
+ * pelo chamador. Devolve as listas no formato do formulário (sem chave).
+ * @param {any} ultimo lançamento não excluído da etapa (o que a API devolve)
+ * @returns {{ produtos: any[], maquinas: any[], mao_de_obra: any[] }}
+ */
+export const montarRepeticao = (ultimo) => {
+  const medidoEm = ultimo?.medido_em || "HA";
+  const quantidadeLancada = Number(ultimo?.quantidade);
+  return {
+    produtos: (Array.isArray(ultimo?.produtos) ? ultimo.produtos : []).map((p) => {
+      const dose = doseDoUltimoLancamento(p.quantidade, quantidadeLancada, medidoEm);
+      return {
+        produto_id: p.produto_id,
+        produto_nome: p.produto_nome || "",
+        local_estoque_id: p.local_estoque_id || "",
+        unidade: p.unidade || p.unidade_estoque || "KG",
+        quantidade: dose === null ? textoDeQuantidade(p.quantidade) : "",
+        dose,
+        manual: dose === null,
+      };
+    }),
+    maquinas: (Array.isArray(ultimo?.maquinas) ? ultimo.maquinas : []).map((m) => ({
+      bem_id: m.bem_id,
+      bem_nome: m.bem_nome || "",
+      implemento_bem_id: m.implemento_bem_id || "",
+      implemento_nome: m.implemento_nome || "",
+      leitura_final: "",
+      leitura_inicial: "",
+      confirmar_salto: false,
+    })),
+    mao_de_obra: (Array.isArray(ultimo?.mao_de_obra) ? ultimo.mao_de_obra : []).map((p) => ({
+      parceiro_id: p.parceiro_id,
+      parceiro_nome: p.parceiro_nome || "",
+      unidade: p.unidade === "DIARIA" ? "DIARIA" : "HORA",
+      quantidade: textoDeQuantidade(p.quantidade),
+    })),
+  };
+};
+
+/** @param {unknown} n */
+const textoDeQuantidade = (n) => (Number.isFinite(Number(n)) && n !== null && n !== undefined ? String(Number(n)).replace(".", ",") : "");
+
+/**
+ * O último lançamento da etapa (a lista já vem sem os excluídos, na ordem da data). Nulo se não há nenhum.
+ * @param {any} etapa
+ */
+export const ultimoLancamentoDaEtapa = (etapa) => {
+  const lista = Array.isArray(etapa?.apontamentos) ? etapa.apontamentos : [];
+  return lista.length ? lista[lista.length - 1] : null;
+};
+
+/**
+ * O último lançamento AVULSO do mesmo pasto e do mesmo tipo (o que "Repetir" copia na avulsa).
+ * @param {any[]} avulsos @param {string} areaId @param {string} tipoId
+ */
+export const ultimoAvulsoDoPastoETipo = (avulsos, areaId, tipoId) => {
+  const lista = (Array.isArray(avulsos) ? avulsos : []).filter((a) => a.area_id === areaId && a.tipo_atividade_id === tipoId);
+  if (!lista.length) return null;
+  return [...lista].sort((a, b) => String(a.data).localeCompare(String(b.data)))[lista.length - 1];
+};
