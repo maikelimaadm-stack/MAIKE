@@ -52,6 +52,11 @@ model Cliente {
   /// anterior deixa de valer para sempre (mesmo após reativar). Só cresce.
   /// Anulável (EXPAND, D-PROD-107): NULL vale 0; só se grava `COALESCE(..,0)+1`.
   sessao_epoca Int?
+  /// Exclusão da organização pelo administrador da fazenda (D-PROD-512).
+  /// Anulável (EXPAND): NULL = organização existente. Preenchido junto com
+  /// `ativo = false`; o MAIKE Admin não reativa uma organização excluída. Os dados
+  /// da fazenda NÃO são apagados (expurgo físico é passo operacional futuro).
+  excluido_em DateTime?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -214,6 +219,11 @@ model Usuario {
   /// normalmente). Só a criação de fazenda pelo MAIKE Admin grava `true`; só a
   /// conclusão da troca (`POST /auth/troca-senha-inicial`) grava `false`.
   troca_senha_pendente Boolean?
+  /// Exclusão da conta pelo próprio usuário ou da organização (D-PROD-512).
+  /// Anulável (EXPAND): NULL = conta existente. A linha NUNCA é apagada: as FKs
+  /// de autoria dos lançamentos continuam apontando para ela, anonimizada
+  /// (nome "Usuário removido", login `removido-<id>`, senha inutilizável, ativo=false).
+  excluido_em DateTime?
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
