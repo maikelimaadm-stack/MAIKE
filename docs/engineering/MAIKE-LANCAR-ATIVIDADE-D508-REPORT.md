@@ -70,7 +70,7 @@ Não foi aplicada em nenhum banco. `prisma validate` e `prisma generate` passara
 - `tests/smoke/lancarAtividadePermissoes.test.js` (3): administrador vê a tela; comum começa sem ela; concessão explícita.
 - Ajustes em testes existentes: `processosArea.test.jsx` (gravação agora espera a conferência de estoque; custo por pasto com o campo `avulsos`, mais 1 caso) e `scope.test.jsx` (34 páginas).
 
-Smoke completo: **SMOKE_RESULTADO**.
+Smoke completo (`npm run test:smoke`): **513 arquivos e 5992 testes, todos passando** (segunda rodada, depois da correção de fronteira e do Vercel).
 
 ## 6. Limites e dúvidas
 
