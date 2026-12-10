@@ -216,6 +216,11 @@ export const API_ERROR_CODES = Object.freeze({
   ACAO_NAO_PERMITIDA: 'ACAO_NAO_PERMITIDA',
   USUARIO_SENHA_ATUAL_INVALIDA: 'USUARIO_SENHA_ATUAL_INVALIDA',
   USUARIO_INATIVO: 'USUARIO_INATIVO',
+  // D-PROD-512 — exclusão de conta e de organização.
+  CONTA_CONFIRMACAO_INVALIDA: 'CONTA_CONFIRMACAO_INVALIDA',
+  CONTA_ORGANIZACAO_NOME_INVALIDO: 'CONTA_ORGANIZACAO_NOME_INVALIDO',
+  CONTA_ULTIMO_ADMINISTRADOR: 'CONTA_ULTIMO_ADMINISTRADOR',
+  ADMIN_CLIENTE_EXCLUIDO: 'ADMIN_CLIENTE_EXCLUIDO',
 
   // D-PROD-90 — importação de áreas por arquivo. A tela age sobre cada um:
   // pendência por item (nada gravado), limite do lote, chave de retentativa
@@ -387,6 +392,11 @@ const MENSAGENS = Object.freeze({
     'Somente o administrador da fazenda pode fazer isso. Peça ao administrador da sua fazenda.',
   [API_ERROR_CODES.USUARIO_SENHA_ATUAL_INVALIDA]: 'Para trocar a sua senha, informe a senha atual correta.',
   [API_ERROR_CODES.USUARIO_INATIVO]: 'Esta conta está desativada.',
+  [API_ERROR_CODES.CONTA_CONFIRMACAO_INVALIDA]: 'Digite EXCLUIR para confirmar. Nada foi alterado.',
+  [API_ERROR_CODES.CONTA_ORGANIZACAO_NOME_INVALIDO]: 'O nome digitado não confere com o nome da organização. Nada foi alterado.',
+  [API_ERROR_CODES.CONTA_ULTIMO_ADMINISTRADOR]:
+    'Você é o único administrador desta organização. Antes de excluir a sua conta, transfira a administração para outro usuário (peça ao suporte) ou exclua a organização inteira.',
+  [API_ERROR_CODES.ADMIN_CLIENTE_EXCLUIDO]: 'Esta organização foi excluída pelo administrador da fazenda e não pode ser reativada.',
   [API_ERROR_CODES.AREA_IMPORT_VALIDATION_FAILED]: 'Há áreas com pendência. Nenhuma área foi gravada.',
   [API_ERROR_CODES.AREA_IMPORT_LIMIT_EXCEEDED]: 'Importação acima do limite. Divida o arquivo em partes menores.',
   [API_ERROR_CODES.IDEMPOTENCY_CONFLICT]: 'Esta confirmação já foi usada com outro conteúdo. Confira a lista de áreas.',
