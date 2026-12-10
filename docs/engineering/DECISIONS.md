@@ -14273,4 +14273,18 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Próximas:** os ícones dos Módulos; o build único no fim (M2).
 - **Relatório:** [`MAIKE-FILTROS-POPUP-D508-REPORT.md`](./MAIKE-FILTROS-POPUP-D508-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-509 -->
+## D-PROD-509 — Módulos em cards, cada módulo e cada tela com um ícone só dele
+
+**Data:** 2026-12-10 · **Origem:** o proprietário pediu os Módulos em cards, "mas os ícones tem que ser diferente" · **Migration:** nenhuma · **Servidor:** não muda · **Build novo do app:** não precisa
+
+- **Decisão:**
+  1. **Os Módulos continuam em cards** (a grade de hoje); muda só o ícone.
+  2. **Ícones dos módulos:** Mapa = pino no mapa; Manejo = gado; Suporte ao mapa = caixa aberta; Gestão rural = pasta; Patrimônio = caminhão; Administração = engrenagem.
+  3. **Ícones das telas** que repetiam: Lotes = cerca; Setores = área de terra; Categorias de manejo = pegada; Categorias = etiquetas; Marcas = selo; Usuários = pessoa; Parceiros = aperto de mãos; Permissões = chave.
+  4. **Nenhum ícone repetido** entre módulos e telas; o nome do ícone no `menuConfig` é o mesmo do celular.
+- **R14 (paridade):** o mesmo ícone no app, no site no computador e no site no celular.
+- **Não muda:** o mapa, o servidor, o banco, as telas e a ordem dos módulos.
+- **Próximas:** o build único no Codemagic (M2), com o pop-up do sistema (D-PROD-505 e D-PROD-508).
+- **Relatório:** [`MAIKE-MODULOS-ICONES-D509-REPORT.md`](./MAIKE-MODULOS-ICONES-D509-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-510 -->

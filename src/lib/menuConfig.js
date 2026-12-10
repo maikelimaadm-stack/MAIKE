@@ -8,7 +8,7 @@ export const DEFAULT_MENU = [
   {
     id: "mapa",
     title: "Mapa",
-    icon: "Map",
+    icon: "MapPinned",
     submenu: [
       { id: "pec-mapa-geral", title: "Mapa Geral", url: "MapaGeral" },
       { id: "pec-mapa-cadastro", title: "Cadastro do Mapa", url: "MapaCadastro" },
@@ -17,7 +17,7 @@ export const DEFAULT_MENU = [
   {
     id: "manejo",
     title: "Manejo",
-    icon: "Package",
+    icon: "Beef",
     submenu: [
       { id: "pec-lotes", title: "Entrada de animais", url: "CadastroLotes" },
       { id: "pec-setores", title: "Setores", url: "CadastroSetores" },
@@ -38,7 +38,7 @@ export const DEFAULT_MENU = [
   {
     id: "suporte-mapa",
     title: "Suporte do Mapa",
-    icon: "FolderOpen",
+    icon: "PackageOpen",
     submenu: [
       { id: "sup-produtos", title: "Produtos", url: "Produtos" },
       { id: "sup-categorias", title: "Categorias de Produto", url: "Categorias" },
@@ -87,7 +87,7 @@ export const DEFAULT_MENU = [
   {
     id: "administracao",
     title: "Administração",
-    icon: "Shield",
+    icon: "Settings",
     submenu: [
       { id: "adm-empresa", title: "Empresa", url: "Empresa" },
       { id: "adm-usuarios", title: "Usuários", url: "Usuarios" },
