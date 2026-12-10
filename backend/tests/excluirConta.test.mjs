@@ -126,7 +126,7 @@ describe('EC-3 — autoria preservada', () => {
 
     const compra = await req('POST', '/lotes', f.tokPeao, {
       empresa_id: empresa.id, setor_id: setor.id, area_destino_id: A.id, area_atual_id: A.id,
-      data_entrada: '2027-06-10', tipo: 'Compra', status: 'Ativo', fornecedor_id: forn.id, fornecedor_nome: 'Faz. Boa Vista',
+      data_entrada: '2026-06-10', tipo: 'Compra', status: 'Ativo', fornecedor_id: forn.id, fornecedor_nome: 'Faz. Boa Vista',
       linhas: [{ categoria: 'Garrote', sexo: 'Macho', cabecas: 40, peso_medio_kg: 300 }],
       preco_forma: 'por_cabeca', preco_valor: 3000, valor_frete: 2000,
       pagamento: { forma: 'a_vista', natureza_id: nat.id },
@@ -136,8 +136,9 @@ describe('EC-3 — autoria preservada', () => {
     const opId = compra.json().operacao_financeira_id;
     const opAntes = await p.operacaoFinanceira.findUnique({ where: { id: opId } });
     assert.equal(opAntes.criado_por_usuario_id, f.peao.id, 'o peão é o autor da conta a pagar');
-    const posAntes = await p.posicaoRebanho?.count?.({ where: { cliente_id: f.c } }).catch(() => null);
-    const grupoAntes = await p.rebanhoGrupo?.count?.({ where: { cliente_id: f.c } }).catch(() => null);
+    const ledger = async () => [await p.posicaoRebanho.count({ where: { cliente_id: f.c } }), await p.eventoRebanho.count({ where: { cliente_id: f.c } }), await p.partidaRebanho.count({ where: { cliente_id: f.c } })];
+    const ledgerAntes = await ledger();
+    assert.ok(ledgerAntes.some((n) => n > 0), 'a compra gravou o rebanho no ledger');
 
     assert.equal((await req('POST', '/conta/excluir', f.tokPeao, { confirmar: 'EXCLUIR' })).statusCode, 200);
 
@@ -149,12 +150,11 @@ describe('EC-3 — autoria preservada', () => {
     assert.equal(Number(opDepois.valor_total), 122000);
     assert.equal(opDepois.titulos.length, 1);
     assert.equal(await p.entradaAnimais.count({ where: { cliente_id: f.c } }), 1);
-    if (posAntes !== null) assert.equal(await p.posicaoRebanho.count({ where: { cliente_id: f.c } }), posAntes);
-    if (grupoAntes !== null) assert.equal(await p.rebanhoGrupo.count({ where: { cliente_id: f.c } }), grupoAntes);
+    assert.deepEqual(await ledger(), ledgerAntes, 'o rebanho (posição, evento, partida) fica intacto');
 
     // o administrador ainda lê a entrada e a conta; o autor é "Usuário removido"
-    assert.equal((await req('GET', `/lotes/${entradaId}`, f.tokAdm)).statusCode, 200);
-    const det = await req('GET', `/operacoes-financeiras/${opId}`, f.tokAdm);
+    assert.equal((await req('GET', `/lotes/${entradaId}?empresa_id=${empresa.id}`, f.tokAdm)).statusCode, 200);
+    const det = await req('GET', `/operacoes-financeiras/${opId}?empresa_id=${empresa.id}`, f.tokAdm);
     assert.equal(det.statusCode, 200, det.body);
     const texto = JSON.stringify(det.json());
     assert.ok(texto.includes('Usuário removido'), 'autor anonimizado aparece');
