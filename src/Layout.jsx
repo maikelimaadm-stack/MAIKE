@@ -625,10 +625,19 @@ function LayoutShell({ children, currentPageName }) {
   };
   // D-PROD-506: no iPhone, o usuário abre o pop-up do sistema preso ao botão, com as mesmas linhas da folha.
   const tituloDaConta = [user?.full_name || "Usuário", isAdminUser ? "Administrador" : ""].filter(Boolean).join(" · ");
+  // O menu de um botão da barra do sistema não leva título: quem está na conta vai como o título da seção em linha
+  // que abre o menu (no lugar do cabeçalho da folha).
   const itensDaContaNoSistema = [
-    // o valor à direita da folha (a empresa, o que aguarda envio) vira o subtítulo da linha no sistema
-    ...itensDaConta.map((item) => (item.valor ? { ...item, subtitulo: item.valor } : item)),
-    ...(versaoApp ? [{ id: "versao", titulo: `Versão do app ${versaoApp.apk || "-"}`, desativado: true }] : []),
+    {
+      id: "grupo-quem",
+      titulo: tituloDaConta,
+      emLinha: true,
+      filhos: [
+        // o valor à direita da folha (a empresa, o que aguarda envio) vira o subtítulo da linha no sistema
+        ...itensDaConta.map((item) => (item.valor ? { ...item, subtitulo: item.valor } : item)),
+        ...(versaoApp ? [{ id: "versao", titulo: `Versão do app ${versaoApp.apk || "-"}`, desativado: true }] : []),
+      ],
+    },
   ];
   const chaveDaConta = JSON.stringify([tituloDaConta, itensDaContaNoSistema]);
   const escolherNaContaRef = useRef(escolherNaConta);

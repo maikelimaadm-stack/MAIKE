@@ -7,6 +7,7 @@
  *   C4: escolher um tema na folha troca o tema e fecha a folha.
  *   C5: no computador a folha não existe: o menu de sempre, preso ao botão.
  */
+import { menuDoTopo } from "@/lib/nativo/topoNativoIos";
 import React from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -100,6 +101,12 @@ describe("D-PROD-495 — a conta no celular", () => {
     expect(botao.getAttribute("aria-haspopup")).toBe("dialog");
     // D-PROD-506: no iPhone a barra do sistema abre o pop-up da conta; aqui (site) abre a folha
     expect(botao.getAttribute("data-topo-menu")).toBe("conta");
+    // a barra do sistema não mostra o título do menu: quem está na conta vai como a seção em linha que o abre
+    const doSistema = menuDoTopo("conta");
+    expect(doSistema?.itens).toHaveLength(1);
+    expect(doSistema?.itens[0]).toMatchObject({ emLinha: true });
+    expect(doSistema?.itens[0].titulo).toBeTruthy();
+    expect(doSistema?.itens[0].filhos?.some((i) => i.id === "sair" || i.filhos?.some((f) => f.id === "sair"))).toBe(true);
     expect(screen.queryByTestId("folha-da-conta")).toBeNull();
     await clicar(botao);
 
