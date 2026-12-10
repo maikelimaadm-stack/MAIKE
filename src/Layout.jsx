@@ -601,6 +601,7 @@ function LayoutShell({ children, currentPageName }) {
       ? [{ id: "empresa", titulo: "Trocar empresa", simbolo: "building.2", valor: empresaNome, abre: true }]
       : []),
     ...(isAdminUser ? [{ id: "configuracoes", titulo: "Configurações Gerais", simbolo: "gearshape", abre: true }] : []),
+    { id: "minha-conta", titulo: "Minha conta", simbolo: "person.crop.circle", abre: true },
     {
       id: "sincronizacao",
       titulo: "Sincronização",
@@ -630,6 +631,7 @@ function LayoutShell({ children, currentPageName }) {
   const escolherNaConta = (id) => {
     if (id === "empresa") setEmpresaSheetOpen(true);
     else if (id === "configuracoes") navigate(createPageUrl("ConfiguracoesGerais"));
+    else if (id === "minha-conta") navigate(createPageUrl("MinhaConta"));
     else if (id === "sincronizacao") abrirDadosOffline();
     else if (id === "sair") void handleLogout();
     else if (id.startsWith("tema:")) tema.trocar(id.slice(5));
@@ -731,6 +733,9 @@ function LayoutShell({ children, currentPageName }) {
           <Link to={createPageUrl("ConfiguracoesGerais")}>Configurações Gerais</Link>
         </DropdownMenuItem>
       }
+        <DropdownMenuItem asChild className="text-xs">
+          <Link to={createPageUrl("MinhaConta")}>Minha conta</Link>
+        </DropdownMenuItem>
         <ItemDoMenu onClick={abrirDadosOffline} className="text-xs">
           <CloudDownload className="w-3 h-3 mr-2" />
           Sincronização
