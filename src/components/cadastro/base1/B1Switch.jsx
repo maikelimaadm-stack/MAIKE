@@ -44,6 +44,7 @@ export default function B1Switch({
         id={id}
         type="button"
         role="switch"
+        data-ds-interaction="switch"
         aria-checked={checked}
         aria-label={ariaLabel}
         aria-readonly={readOnly || undefined}

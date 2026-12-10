@@ -241,3 +241,20 @@ export const describeRuntimeConfig = () => ({
   hasNativeApiUrl: isNativeApiConfigured(),
   hasMapSatelliteStyleUrl: isMapSatelliteConfigured(),
 });
+
+/**
+ * Perfil exclusivamente de apresentação. Browser/UA não é prova de host nativo.
+ * Sem bridge confirmado, ou em host desconhecido, permanece o perfil web.
+ * @returns {'web'|'ios'|'android'}
+ */
+export const lerPerfilDeInteracaoDoHost = () => {
+  if (!rodandoNoAppNativo()) return 'web';
+  try {
+    /** @type {{ getPlatform?: () => string } | undefined} */
+    const bridge = Object.getOwnPropertyDescriptor(window, 'Capacitor')?.value;
+    const perfil = bridge?.getPlatform?.();
+    return perfil === 'ios' || perfil === 'android' ? perfil : 'web';
+  } catch {
+    return 'web';
+  }
+};

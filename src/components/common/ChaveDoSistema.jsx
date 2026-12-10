@@ -15,6 +15,7 @@ export default function ChaveDoSistema({ id = undefined, checked, disabled = fal
       id={id}
       type="checkbox"
       role="switch"
+      data-ds-interaction="switch"
       {...{ switch: "" }}
       className={`mk-chave-sistema ${className}`.trim()}
       checked={Boolean(checked)}

@@ -274,3 +274,23 @@ As camadas do mapa (tiles) não mudam com o tema.
 - `tests/smoke/listaEmLinhasCelularD497.test.jsx` — a lista em linhas do celular: estrutura, gestos, menu e a folha.
 - `tests/smoke/botoesDoCelularD496.test.jsx` — a família única dos botões no celular: o papel do `<Button>`, a folha
   só no corte do celular e só com tokens, o toque sem transparência e as travas de tela.
+
+## Piloto G4 — interação adaptativa compartilhada (implementação local)
+
+O piloto acrescenta feedback de pressão/retorno aos botões e chaves compartilhados, preservando o desenho em
+repouso e os contratos de valor e ação. Não substitui os controles nativos existentes nem conclui a migração G4.
+
+- Fonte dos novos parâmetros: `--ds-motion-*` em `src/styles/ds-tokens.css`.
+- Resolver do perfil: `lerPerfilDeInteracaoDoHost()` em `src/config/runtimeConfig.js`. Navegador não é host nativo;
+  bridge ausente, antigo, desconhecido ou com falha retorna `web`. Windows continua apenas perfil de prévia.
+- Inicialização/teardown: `src/main.jsx` e `src/lib/designSystem/interacoesAdaptativas.js`.
+- Contrato de adesão: `data-ds-interaction="button"` / `"switch"`, já aplicado em `Button`, `PillBtn`, `IconBtn`,
+  `B1Switch` e `ChaveDoSistema`. Outros controles não são inscritos automaticamente.
+- O controlador não chama `click`, não escreve valores e não altera persistência. Disabled, read-only, busy,
+  scroll, arrasto, cancelamento de ponteiro, teclado e desmontagem têm tratamento próprio. Reduce Motion cancela
+  a animação em curso. Motor sem suporte mantém o CSS existente; os hápticos permanecem com o bridge atual.
+- A prévia em `preview-g4/` importa esse mesmo controlador do produto. Seus dados/sessão fictícios são aliases
+  exclusivos do Vite de prévia; não entram no build padrão. A rota local validada é `/empresa` na porta 3000.
+
+Validação e limites: [relatório do piloto](MAIKE-G4-INTEGRACAO-LOCAL-REPORT.md). iOS NATIVO NÃO VALIDADO;
+interação web adaptada não é UIKit/SwiftUI. Não foi criado host Windows nem nova integração Android.
