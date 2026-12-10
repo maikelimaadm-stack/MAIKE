@@ -1,5 +1,5 @@
 /**
- * Exclusão de conta e de organização dentro do app (D-PROD-510).
+ * Exclusão de conta e de organização dentro do app (D-PROD-512).
  *
  * Exigência das lojas de aplicativos: quem cria conta no app pode excluí-la no
  * app. Aqui NADA é apagado fisicamente — a conta é ANONIMIZADA, porque os

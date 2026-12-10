@@ -24,7 +24,7 @@ const SELECAO_PUBLICA = Object.freeze({
 export const listarUsuarios = async (clienteId) => {
   const prisma = getPrismaClient();
   return prisma.usuario.findMany({
-    // D-PROD-510: conta excluída (anonimizada) não aparece nas listagens.
+    // D-PROD-512: conta excluída (anonimizada) não aparece nas listagens.
     where: { cliente_id: clienteId, excluido_em: null },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     select: SELECAO_PUBLICA,

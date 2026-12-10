@@ -238,7 +238,7 @@ export const alterarSituacaoCliente = async (id, entrada, ctx) => {
     const atual = await tx.cliente.findUnique({ where: { id }, select: { ...SELECT_CLIENTE, sessao_epoca: true } });
     if (!atual) throw clienteNaoEncontrado();
     conferirRevisao(atual, ctx.revisao);
-    // D-PROD-510: organização excluída pelo administrador da fazenda não volta (nem é "suspensa" de novo).
+    // D-PROD-512: organização excluída pelo administrador da fazenda não volta (nem é "suspensa" de novo).
     if (atual.excluido_em) {
       throw adminError('ADMIN_CLIENTE_EXCLUIDO', 'esta organização foi excluída pelo administrador da fazenda e não pode ser reativada pelo MAIKE Admin');
     }

@@ -88,7 +88,7 @@ const TX_EFEITO = { maxWait: 10000, timeout: 30000 };
 /** Leitura do detalhe: um snapshot só para cabeçalho, itens e linhas (D-PROD-156). */
 const TX_LEITURA = { maxWait: 10000, timeout: 20000, isolationLevel: 'RepeatableRead' };
 
-// D-PROD-510: `excluido_em` vem junto para a conta excluída aparecer como "Usuário removido" (o login dela foi anonimizado).
+// D-PROD-512: `excluido_em` vem junto para a conta excluída aparecer como "Usuário removido" (o login dela foi anonimizado).
 const USUARIO = { select: { id: true, login: true, excluido_em: true } };
 
 // ─── erros ───────────────────────────────────────────────────────────────────

@@ -1,5 +1,5 @@
 /**
- * Rotas de exclusão de conta e de organização (D-PROD-510).
+ * Rotas de exclusão de conta e de organização (D-PROD-512).
  *
  * Todas autenticadas (`app.autenticar`: conta e organização ativas, épocas
  * atuais) e NENHUMA passa por `Permissao`/menu: excluir a própria conta é

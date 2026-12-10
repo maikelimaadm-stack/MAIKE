@@ -230,7 +230,7 @@ export const atualizar = async (contexto, id, entrada) => {
     const ator = ehPropria ? await atorDoTenant(contexto, tx) : await exigirAdminTenant(contexto, tx);
     if (!ator?.ativo) throw new AppError('USUARIO_INATIVO', 'conta desativada');
     const anterior = await buscarUsuario(auth.clienteId, id, tx);
-    // D-PROD-510: conta excluída não é editada nem reativada por rota nenhuma.
+    // D-PROD-512: conta excluída não é editada nem reativada por rota nenhuma.
     if (!anterior || anterior.excluido_em) throw usuarioNotFound();
 
     if (ehPropria && Object.prototype.hasOwnProperty.call(entrada, 'nova_senha')) {
