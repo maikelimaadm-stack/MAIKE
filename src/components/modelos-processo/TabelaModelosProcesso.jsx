@@ -59,7 +59,7 @@ export default function TabelaModelosProcesso({ modelosProcesso = [], ...props }
       getFieldValue={getModeloProcessoFieldValue}
       renderCell={(item, colId) => getModeloProcessoFieldValue(item, colId) || "–"}
       defaultSortKey="nome"
-      emptyText="Nenhum modelo de processo encontrado"
+      emptyText="Nenhum modelo de planejamento encontrado"
       onOpen={props.onEdit}
       showConfigColunas={props.showConfigColunas}
       setShowConfigColunas={props.setShowConfigColunas}

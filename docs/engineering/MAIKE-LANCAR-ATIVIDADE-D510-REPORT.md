@@ -80,3 +80,12 @@ Smoke completo (`npm run test:smoke`): **513 arquivos e 5992 testes, todos passa
 - Identidade de commit: o ambiente não tinha `user.name`/`user.email`. Usei `Claude <noreply@anthropic.com>` só nos comandos de commit, sem gravar config.
 - Não consegui verificar no banco por que o proprietário vê Planejamento bloqueado. Pelo código, administrador da fazenda não é bloqueado; a causa provável é a conta não estar como administrador da fazenda.
 - Testes de backend com banco não foram rodados; as rotas novas do backend foram validadas só por tipos e import.
+
+## 7. Reorganização em "Atividades" (pedido do dono)
+
+- A tela `LancarAtividade` (mesma rota e id `pec-lancar-atividade`) vira a lista Base1 "Atividades": busca, filtro por coluna (data, pasto, tipo, origem, funcionários, máquinas; custo só com permissão) e "+ Nova".
+- "+ Nova" pergunta "Do planejamento" ou "Sem planejamento" e abre o mesmo formulário (`DialogoLancarEtapa`, agora no `LancLoteDialogo`). Tocar numa linha abre Editar ou Excluir.
+- O fluxo é reutilizável: `src/components/lancar-atividade/FluxoLancarAtividade.jsx` aceita `areaId`/`areaNome` (abre direto em Sem planejamento) e `edicao`.
+- Nomes só de tela: "Sem planejamento", "Modelo de planejamento", menu "Atividades". Nada de rota, id, tabela ou API.
+- Testes: `lancarAtividadePagina`, `lancarAtividadeTelas`, `lancarAtividadePermissoes`, `vercelSpaRoutes`, `processosArea`, `modelosProcesso`, `scope`, `suporteServices` (187 passam). ESLint limpo nos arquivos alterados.
+- Não verificado no navegador (celular): só por testes de componente.

@@ -7,13 +7,14 @@ import { BOTAO_TOQUE } from "@/components/processos-area/opcoesProcessoArea";
 const BOTAO = `tb-btn ${BOTAO_TOQUE}`;
 
 /**
- * ATIVIDADES-G1 (D-PROD-510) — "Avulsa", primeiro passo: o pasto e o tipo de atividade. Depois disso abre o MESMO
- * formulário de lançar (produtos, máquina, mão de obra, data e quantidade), sem etapa nem planejamento.
+ * ATIVIDADES-G1 (D-PROD-510) — "Sem planejamento", primeiro passo: o pasto e o tipo de atividade. Depois disso abre o
+ * MESMO formulário de lançar (produtos, máquina, mão de obra, data e quantidade), sem etapa nem planejamento.
+ * `areaIdInicial` deixa o pasto já escolhido (ex.: lançar a partir do mapa, no pasto aberto).
  *
- * @param {{ aberto: boolean, areas: any[], tipos: any[], onFechar: () => void, onContinuar: (escolha: {area: any, tipo: any}) => void }} props
+ * @param {{ aberto: boolean, areas: any[], tipos: any[], areaIdInicial?: string|null, areaNome?: string|null, onFechar: () => void, onContinuar: (escolha: {area: any, tipo: any}) => void }} props
  */
-export default function DialogoEscolherAvulsa({ aberto, areas, tipos, onFechar, onContinuar }) {
-  const [areaId, setAreaId] = useState("");
+export default function DialogoEscolherAvulsa({ aberto, areas, tipos, areaIdInicial = null, areaNome = null, onFechar, onContinuar }) {
+  const [areaId, setAreaId] = useState(String(areaIdInicial ?? ""));
   const [tipoId, setTipoId] = useState("");
   const [faltando, setFaltando] = useState(/** @type {string[]} */ ([]));
 
@@ -32,8 +33,12 @@ export default function DialogoEscolherAvulsa({ aberto, areas, tipos, onFechar, 
     <B1Janela
       aberto={aberto}
       onFechar={onFechar}
-      titulo="Atividade avulsa"
-      descricao="Escolha o pasto e o tipo de atividade. Depois você lança a quantidade, os produtos, a máquina e a mão de obra."
+      titulo="Sem planejamento"
+      descricao={
+        areaIdInicial && areaNome
+          ? `Pasto ${String(areaNome).toUpperCase()}. Escolha o tipo de atividade; depois você lança a quantidade, os produtos, a máquina e a mão de obra.`
+          : "Escolha o pasto e o tipo de atividade. Depois você lança a quantidade, os produtos, a máquina e a mão de obra."
+      }
       testId="dialogo-escolher-avulsa"
       rodape={
         <>

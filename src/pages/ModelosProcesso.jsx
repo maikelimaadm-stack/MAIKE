@@ -24,7 +24,7 @@ import {
 } from "@/services/tarefaCadastroService";
 import { useCadastroBase1FullListController } from "@/hooks/useCadastroBase1FullListController";
 
-/** ATIVIDADES-B — cadastro de Modelos de processo (a receita de um serviço em etapas de tipos de atividade). */
+/** ATIVIDADES-B — cadastro de Modelos de planejamento (a receita de um serviço em etapas de tipos de atividade). */
 export default function ModelosProcesso() {
   const queryClient = useQueryClient();
   const submitRef = useRef(/** @type {(data: object) => void} */ (() => {}));
@@ -49,13 +49,13 @@ export default function ModelosProcesso() {
     exportColumns: MODELOS_PROCESSO_COLUNAS,
     getExportFieldValue: (item, colId) => getModeloProcessoFieldValue(item, colId),
     getRecordTitle: (/** @type {any} */ item) =>
-      item?.id ? item.nome || "Modelo de processo" : "Novo modelo de processo",
+      item?.id ? item.nome || "Modelo de planejamento" : "Novo modelo de planejamento",
     getRecordCode: () => undefined,
     getSearchHaystack: (/** @type {any} */ t) =>
       [t.nome, t.descricao].filter(Boolean).join(" "),
     mapSearchSuggestion: (/** @type {any} */ t) => ({
       id: String(t.id),
-      label: t.nome || "Modelo de processo",
+      label: t.nome || "Modelo de planejamento",
       secondary: undefined,
     }),
     matchRowId: (/** @type {any} */ t, id) => String(t.id) === String(id),
@@ -80,10 +80,10 @@ export default function ModelosProcesso() {
       } else {
         controller.recordHelpers.closeForm();
       }
-      notifySuccess("Sucesso", "Modelo de processo cadastrado");
+      notifySuccess("Sucesso", "Modelo de planejamento cadastrado");
     },
     onError: (err) =>
-      notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível salvar o modelo de processo.")),
+      notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível salvar o modelo de planejamento.")),
   });
 
   const updateMutation = useMutation({
@@ -99,10 +99,10 @@ export default function ModelosProcesso() {
       };
       controller.setEditingItem(merged);
       controller.setIsEditing(false);
-      notifySuccess("Sucesso", "Modelo de processo atualizado");
+      notifySuccess("Sucesso", "Modelo de planejamento atualizado");
     },
     onError: (err) =>
-      notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível salvar o modelo de processo.")),
+      notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível salvar o modelo de planejamento.")),
   });
 
   const deleteMutation = useMutation({
@@ -119,7 +119,7 @@ export default function ModelosProcesso() {
         controller.recordHelpers.closeForm();
       }
       if (excluidos.length) {
-        notifyExclusoesEmpilhadas(excluidos.length, { singular: "Modelo de processo excluído" });
+        notifyExclusoesEmpilhadas(excluidos.length, { singular: "Modelo de planejamento excluído" });
       }
       // ATIVIDADES-C: o modelo já aplicado em área não sai (inative); o resto, atualize a lista.
       const aplicados = bloqueados.filter((b) => b.code === API_ERROR_CODES.MODELO_PROCESSO_DELETE_BLOCKED).length;
@@ -128,16 +128,16 @@ export default function ModelosProcesso() {
         notifyError(
           "Atenção",
           aplicados === 1
-            ? "1 modelo de processo não pôde ser excluído: já foi aplicado em área. Inative-o em vez de excluir."
-            : `${aplicados} modelos de processo não puderam ser excluídos: já foram aplicados em área. Inative-os em vez de excluir.`,
+            ? "1 modelo de planejamento não pôde ser excluído: já foi aplicado em área. Inative-o em vez de excluir."
+            : `${aplicados} modelos de planejamento não puderam ser excluídos: já foram aplicados em área. Inative-os em vez de excluir.`,
         );
       }
       if (outros) {
         notifyError(
           "Atenção",
           outros === 1
-            ? "1 modelo de processo não pôde ser excluído. Atualize a lista e tente de novo."
-            : `${outros} modelos de processo não puderam ser excluídos. Atualize a lista e tente de novo.`,
+            ? "1 modelo de planejamento não pôde ser excluído. Atualize a lista e tente de novo."
+            : `${outros} modelos de planejamento não puderam ser excluídos. Atualize a lista e tente de novo.`,
         );
       }
     },
@@ -160,7 +160,7 @@ export default function ModelosProcesso() {
     () =>
       getApiErrorMessage(
         controller.listaQueryError,
-        "Não foi possível carregar os modelos de processo. Verifique sua conexão e tente novamente.",
+        "Não foi possível carregar os modelos de planejamento. Verifique sua conexão e tente novamente.",
       ),
     [controller.listaQueryError],
   );
@@ -169,16 +169,16 @@ export default function ModelosProcesso() {
 
   return (
     <CadastroBase1Screen
-      workspaceTitle="Modelos de processo"
-      searchPlaceholder="Buscar modelos de processo…"
+      workspaceTitle="Modelos de planejamento"
+      searchPlaceholder="Buscar modelos de planejamento…"
       formId={FORMULARIO_MODELO_PROCESSO_ID}
       columnsForCardsToolbar={MODELOS_PROCESSO_COLUNAS}
       controller={screenController}
       listErrorMessage={listErrorMessage}
       deleteDialog={{
         title: "Confirmar exclusão",
-        descriptionOne: "Deseja realmente excluir este modelo de processo? As etapas saem junto.",
-        descriptionMany: (n) => `Deseja realmente excluir ${n} modelos de processo selecionados? As etapas saem junto.`,
+        descriptionOne: "Deseja realmente excluir este modelo de planejamento? As etapas saem junto.",
+        descriptionMany: (n) => `Deseja realmente excluir ${n} modelos de planejamento selecionados? As etapas saem junto.`,
       }}
       recordForm={
         <FormularioModeloProcesso

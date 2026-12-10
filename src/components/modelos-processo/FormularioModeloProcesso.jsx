@@ -53,7 +53,7 @@ const etapasDoRegistro = (etapas, novaChave) =>
     }));
 
 /**
- * ATIVIDADES-B — formulário do Modelo de processo: Nome, Vale para, Descrição, Ativo e a lista de Etapas.
+ * ATIVIDADES-B — formulário do Modelo de planejamento: Nome, Vale para, Descrição, Ativo e a lista de Etapas.
  * Cada etapa: Nº (a posição), o tipo de atividade, os dias depois da anterior (− e +; na etapa 1 é 0) e a observação;
  * ao lado, o "Dia X" previsto. Incluir, remover, subir e descer renumeram as etapas.
  * O modelo é só a atividade: sem produto e sem dose (os produtos previstos são digitados no planejamento).
@@ -226,7 +226,7 @@ export default function FormularioModeloProcesso({
           type="text"
           value={formData.nome}
           onChange={(e) => handleChange("nome", e.target.value)}
-          placeholder="NOME DO MODELO DE PROCESSO"
+          placeholder="NOME DO MODELO DE PLANEJAMENTO"
           className={`${B1_FIELD_CTL_CLS} uppercase`}
           readOnly={readOnly}
         />
@@ -261,7 +261,7 @@ export default function FormularioModeloProcesso({
         <textarea
           value={formData.descricao}
           onChange={(e) => handleChange("descricao", e.target.value)}
-          placeholder="DESCRIÇÃO DO MODELO DE PROCESSO"
+          placeholder="DESCRIÇÃO DO MODELO DE PLANEJAMENTO"
           className={`${B1_FIELD_CTL_CLS} uppercase min-h-[3rem] resize-y`}
           rows={2}
           readOnly={readOnly}
@@ -274,7 +274,7 @@ export default function FormularioModeloProcesso({
         checked={formData.ativo}
         onChange={readOnly ? undefined : (v) => handleChange("ativo", v)}
         disabled={travado}
-        ariaLabel="Modelo de processo ativo"
+        ariaLabel="Modelo de planejamento ativo"
       />
 
       <B1TituloGrupo titulo="Etapas" secao />
@@ -510,7 +510,7 @@ export default function FormularioModeloProcesso({
   );
 
   return (
-    <CadastroFormShell embedded={embedded} title={isEditing ? "Editar Modelo de Processo" : "Novo Modelo de Processo"}>
+    <CadastroFormShell embedded={embedded} title={isEditing ? "Editar Modelo de Planejamento" : "Novo Modelo de Planejamento"}>
       {formBody}
     </CadastroFormShell>
   );

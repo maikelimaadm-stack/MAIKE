@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useLayoutEffect, useState } from "react";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 import B1Select from "@/components/cadastro/base1/B1Select";
 import B1Janela from "@/components/cadastro/base1/B1Janela";
 import B1Field, { B1_FIELD_CTL_CLS, DENSIDADE_BASE1 } from "@/components/cadastro/base1/B1Field";
-import { CampoDia } from "@/components/financeiroGestao/CamposLancamento";
-import { useCelular } from "@/components/common/MobileSheet";
+import LancField from "@/components/cadastro/base1/LancField";
+import { LancLoteDialogo, LancLoteForm, LancLoteRodape, LL_CTL, useLancLoteDialogo } from "@/components/lotes/LancamentoLoteUi";
+import { CardData } from "@/components/lotes/LancLotePadrao";
 import { ehDiaValido, hojeNoFuso } from "@/lib/diaCivil";
 import { parseDecimalPtBR } from "@/domain/numeroPtBR";
 import {
@@ -94,15 +95,26 @@ const assinaturaDasLinhas = (linhas) =>
 // ATIVIDADES-G1: o lançamento avulso não tem etapa (sem ordem): mostra só o tipo.
 const nomeDaEtapa = (etapa) =>
   etapa?.ordem === null || etapa?.ordem === undefined
-    ? etapa?.tipo_atividade_nome || "Atividade avulsa"
+    ? etapa?.tipo_atividade_nome || "Sem planejamento"
     : [`Etapa ${etapa.ordem}`.trim(), etapa?.tipo_atividade_nome].filter(Boolean).join(" · ");
 
 /** Chave de React para uma linha copiada (a lista muda de tamanho). @param {string} prefixo @param {number} k */
 const chaveCopiada = (prefixo, k) => `${prefixo}-${Date.now()}-${k}`;
 
-/** A janela do motor: tela cheia no celular. @param {boolean} celular */
-const janelaDoAparelho = (celular) =>
-  celular ? { className: "b1-janela--tela-cheia", contentProps: { className: "b1-janela__camada--tela-cheia" } } : {};
+/**
+ * Publica o cabeçalho do lançamento no diálogo do lote (título e sub, como o "Detalhes" do lote, D-PROD-218).
+ * @param {{ titulo: string, sub: string }} props
+ */
+function CabecalhoDoLancamento({ titulo, sub }) {
+  const ctx = useLancLoteDialogo();
+  const setCabecalho = ctx?.setCabecalho;
+  useLayoutEffect(() => {
+    if (!setCabecalho) return undefined;
+    setCabecalho({ titulo, sub });
+    return () => setCabecalho(null);
+  }, [setCabecalho, titulo, sub]);
+  return null;
+}
 
 /** A recusa do servidor, como ele disse (diz a etapa e quanto falta). @param {{ erro?: string|null, testId: string }} props */
 function ErroDoServidor({ erro, testId }) {
@@ -156,7 +168,6 @@ export function DialogoLancarEtapa({
   onFechar,
   onConfirmar,
 }) {
-  const celular = useCelular();
   const editando = Boolean(apontamento?.id);
   const medidoEm = apontamento?.medido_em ?? etapa?.medido_em;
   const emHa = medidoEm === "HA";
@@ -329,109 +340,78 @@ export function DialogoLancarEtapa({
     setAvisosEstoque([]);
   };
 
+  const tituloDoLancamento = editando ? "Editar lançamento" : "Lançar";
+  const subtituloDoLancamento = [processo?.area_nome || "—", nomeDaEtapa(etapa), !editando && temFalta ? `falta ${formatarQuantidade(falta, "HA")}` : null]
+    .filter(Boolean)
+    .join(" · ");
+  const rotuloQuantidade = unidade ? `Quanto fez (${unidade})` : "Quanto fez";
+
+  // Mesmo contêiner do lançamento de lote (LancLoteDialogo): cartões de data e de quantidade, rodapé com ✓ no topo.
   return (
-    <B1Janela
-      aberto={aberto}
-      onFechar={onFechar}
-      podeFechar={!enviando}
-      titulo={editando ? "Editar lançamento" : "Lançar"}
-      descricao={
-        <>
-          {nomeDaEtapa(etapa)} · {processo?.area_nome || "—"}
-          {!editando && temFalta ? <> · falta {formatarQuantidade(falta, "HA")}</> : null}
-        </>
-      }
-      testId="dialogo-lancar-etapa"
-      {...janelaDoAparelho(celular)}
-      rodape={
-        <>
-          <button type="button" className={BOTAO} onClick={onFechar} disabled={enviando}>
-            Voltar
-          </button>
-          <button
-            type="button"
-            className={`${BOTAO} tb-btn-green`}
-            disabled={enviando}
-            onClick={confirmar}
-            data-testid="lancar-etapa-gravar"
-          >
-            {enviando ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
-            {enviando ? "Gravando…" : editando ? "Gravar" : "Lançar"}
-          </button>
-        </>
-      }
-    >
-      <form
-        id={FORMULARIO_LANCAR_ETAPA_ID}
-        className="b1 mg-b1-form-grid w-full min-w-0"
-        data-densidade={DENSIDADE_BASE1}
-        noValidate
+    <LancLoteDialogo open={aberto} onOpenChange={(v) => !v && !enviando && onFechar()} titulo={tituloDoLancamento}>
+      <CabecalhoDoLancamento titulo={tituloDoLancamento} sub={subtituloDoLancamento} />
+      <LancLoteForm
         onSubmit={(e) => {
           e.preventDefault();
           confirmar();
         }}
-        data-testid="lancar-etapa-form"
+        data-testid="dialogo-lancar-etapa"
       >
         {!editando && ultimoLancamento ? (
-          <div className="col-span-12 min-w-0">
+          <section className="mk-mv__card">
             <button type="button" className={BOTAO} onClick={repetirUltimo} disabled={enviando} data-testid="lancar-etapa-repetir">
               Repetir último lançamento
             </button>
             <p className="mt-1 text-[12px] text-[var(--mg-text-2,#475569)]">Copia máquina, funcionários e insumos do último. A data é hoje; a leitura você digita.</p>
-          </div>
+          </section>
         ) : null}
-        <CampoDia
-          label="Data"
-          required
-          span={6}
+        <CardData
+          rotulo="Data"
+          testId="lancar-etapa-data"
           value={data}
           onChange={(v) => {
             setInvalidos((p) => p.filter((c) => c !== "data"));
             setData(v);
           }}
-          readOnly={enviando}
-          error={invalidos.includes("data") ? "Informe a data" : null}
-          testId="lancar-etapa-data"
-        />
-        <B1Field
-          label={unidade ? `Quanto fez (${unidade})` : "Quanto fez"}
-          required
-          span={6}
-          hasValue={Boolean(quantidade)}
-          disabled={enviando}
-          error={invalidos.includes("quantidade") ? "Maior que zero" : undefined}
         >
-          <input
-            type="text"
-            inputMode="decimal"
-            value={quantidade}
-            onChange={(e) => {
-              setInvalidos((p) => p.filter((c) => c !== "quantidade"));
-              setQuantidade(e.target.value.replace(/[^\d.,]/g, ""));
-            }}
-            className={CTL_NUMERO}
-            disabled={enviando}
-            autoComplete="off"
-            aria-label={unidade ? `Quanto fez (${unidade})` : "Quanto fez"}
-            data-testid="lancar-etapa-quantidade"
-          />
-        </B1Field>
-        {avulsa ? null : (
-        <label className="mk-simnao col-span-12 flex min-h-[40px] min-w-0 items-center gap-2 text-[13px] max-lg:min-h-[44px]">
-          <SimNao
-            className="shrink-0"
-            style={{ width: 20, height: 20 }}
-            checked={terminou}
-            disabled={enviando}
-            onChange={(v) => {
-              setTerminouManual(true);
-              setTerminouEscolhido(v);
-            }}
-            testId="lancar-etapa-terminou"
-          />
-          <span className="min-w-0">Terminou a etapa?</span>
-        </label>
-        )}
+          {invalidos.includes("data") ? <p role="alert" className="mt-1 text-[12px] text-[var(--ds-erro)]">Informe a data</p> : null}
+        </CardData>
+        <section className="mk-mv__card" data-testid="lancar-etapa-quantidade-cartao">
+          <LancField label={rotuloQuantidade} required error={invalidos.includes("quantidade")}>
+            <input
+              type="text"
+              inputMode="decimal"
+              value={quantidade}
+              onChange={(e) => {
+                setInvalidos((p) => p.filter((c) => c !== "quantidade"));
+                setQuantidade(e.target.value.replace(/[^\d.,]/g, ""));
+              }}
+              className={`${LL_CTL} text-center tabular-nums`}
+              disabled={enviando}
+              autoComplete="off"
+              aria-label={rotuloQuantidade}
+              data-testid="lancar-etapa-quantidade"
+            />
+          </LancField>
+          {invalidos.includes("quantidade") ? <p role="alert" className="mt-1 text-[12px] text-[var(--ds-erro)]">Maior que zero</p> : null}
+          {avulsa ? null : (
+            <label className="mk-simnao mt-2 flex min-h-[40px] min-w-0 items-center gap-2 text-[13px] max-lg:min-h-[44px]">
+              <SimNao
+                className="shrink-0"
+                style={{ width: 20, height: 20 }}
+                checked={terminou}
+                disabled={enviando}
+                onChange={(v) => {
+                  setTerminouManual(true);
+                  setTerminouEscolhido(v);
+                }}
+                testId="lancar-etapa-terminou"
+              />
+              <span className="min-w-0">Terminou a etapa?</span>
+            </label>
+          )}
+        </section>
+        <div className="b1 mg-b1-form-grid w-full min-w-0" data-densidade={DENSIDADE_BASE1}>
         {comProdutos ? (
           <section className="col-span-12 min-w-0" aria-label="Produtos gastos" data-testid="lancar-etapa-produtos">
             <p className="mb-1 text-[12px] font-semibold uppercase text-[var(--mg-text-2,#475569)]">Produtos gastos</p>
@@ -575,7 +555,9 @@ export function DialogoLancarEtapa({
             data-testid="lancar-etapa-observacao"
           />
         </B1Field>
-      </form>
+        </div>
+        <LancLoteRodape onCancelar={onFechar} cancelarDesabilitado={enviando} textoAcao={editando ? "Gravar" : "Lançar"} textoEnviando="Gravando…" enviando={enviando} />
+      </LancLoteForm>
       {avisosEstoque.length ? (
         <ul className="mt-2 space-y-1 rounded-lg border border-red-300 bg-red-50 p-2 text-[13px] text-red-800" role="alert" data-testid="lancar-etapa-avisos-estoque">
           {avisosEstoque.map((texto) => (
@@ -584,7 +566,7 @@ export function DialogoLancarEtapa({
         </ul>
       ) : null}
       <ErroDoServidor erro={erro} testId="lancar-etapa-erro" />
-    </B1Janela>
+    </LancLoteDialogo>
   );
 }
 

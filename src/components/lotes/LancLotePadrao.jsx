@@ -58,15 +58,15 @@ export const mesmaFaixaParcial = (grupos, quantidade) => {
 };
 
 /**
- * Card com a data (ícone de calendário) e, embaixo, o que vier em `children`.
- * @param {{ rotulo: string, value: string, onChange: (v: string) => void, children?: React.ReactNode }} props
+ * Card com a data (ícone de calendário) e, embaixo, o que vier em `children`. `testId` vai para o campo de texto da data.
+ * @param {{ rotulo: string, value: string, onChange: (v: string) => void, testId?: string, children?: React.ReactNode }} props
  */
-export function CardData({ rotulo, value, onChange, children }) {
+export function CardData({ rotulo, value, onChange, testId, children }) {
   return (
     <section className="mk-mv__card">
       <div className="mk-mv__data">
         <LancField label={rotulo} required>
-          <B1DatePicker value={value} onChange={onChange} className={LL_CTL} required />
+          <B1DatePicker value={value} onChange={onChange} className={LL_CTL} required data-testid={testId} />
         </LancField>
       </div>
       {children}

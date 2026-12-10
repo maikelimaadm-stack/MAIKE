@@ -1,5 +1,5 @@
 /**
- * ATIVIDADES-B — cadastro de Modelos de processo (lista, formulário com a lista de etapas e corpo de envio).
+ * ATIVIDADES-B — cadastro de Modelos de planejamento (lista, formulário com a lista de etapas e corpo de envio).
  * O corpo que sai do formulário passa pela porta (`corpoDeEnvio`) para provar o que chega ao servidor.
  */
 import React from "react";
@@ -73,7 +73,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe("ATIVIDADES-B — lista do Modelo de processo", () => {
+describe("ATIVIDADES-B — lista do Modelo de planejamento", () => {
   it("as colunas padrão são Nome, Vale para, Etapas, Duração prevista e Ativo", () => {
     expect(MODELOS_PROCESSO_COLUNAS.filter((c) => c.default).map((c) => c.label)).toEqual([
       "Nome",
@@ -107,7 +107,7 @@ describe("ATIVIDADES-B — Vale para do modelo × do tipo de atividade", () => {
   });
 });
 
-describe("ATIVIDADES-B — formulário do Modelo de processo", () => {
+describe("ATIVIDADES-B — formulário do Modelo de planejamento", () => {
   it("o gravado abre com as 7 etapas na ordem, o Dia X de cada uma e a duração de 50 dias", () => {
     render(<FormularioModeloProcesso initialData={REFORMA} tiposAtividade={TIPOS} isEditing onSubmit={vi.fn()} />);
     expect(numeros()).toEqual(["Etapa 1", "Etapa 2", "Etapa 3", "Etapa 4", "Etapa 5", "Etapa 6", "Etapa 7"]);
@@ -209,7 +209,7 @@ describe("ATIVIDADES-B — formulário do Modelo de processo", () => {
   it("sem etapa não salva e avisa; etapa sem tipo também não", () => {
     const onSubmit = vi.fn();
     render(<FormularioModeloProcesso tiposAtividade={TIPOS} onSubmit={onSubmit} />);
-    fireEvent.change(screen.getByPlaceholderText("NOME DO MODELO DE PROCESSO"), { target: { value: "reforma" } });
+    fireEvent.change(screen.getByPlaceholderText("NOME DO MODELO DE PLANEJAMENTO"), { target: { value: "reforma" } });
     enviar();
     expect(onSubmit).not.toHaveBeenCalled();
     expect(avisos.warning).toHaveBeenLastCalledWith("Atenção", "Inclua pelo menos uma etapa.");
@@ -224,7 +224,7 @@ describe("ATIVIDADES-B — formulário do Modelo de processo", () => {
   it("o corpo enviado leva as etapas na ordem da tela, com a 1ª em 0 dia, e sem id, ordem ou nome", () => {
     const onSubmit = vi.fn();
     render(<FormularioModeloProcesso tiposAtividade={TIPOS} onSubmit={onSubmit} />);
-    fireEvent.change(screen.getByPlaceholderText("NOME DO MODELO DE PROCESSO"), { target: { value: "reforma rápida" } });
+    fireEvent.change(screen.getByPlaceholderText("NOME DO MODELO DE PLANEJAMENTO"), { target: { value: "reforma rápida" } });
     for (let n = 0; n < 3; n += 1) fireEvent.click(screen.getByTestId("modelo-processo-etapa-incluir"));
     escolherTipo(1, "DESSECAÇÃO");
     escolherTipo(2, "CALAGEM");
@@ -280,15 +280,15 @@ describe("ATIVIDADES-B — mensagens dos erros", () => {
       "A etapa 2 foi recusada: confira o tipo de atividade e os dias. Nada foi gravado.",
     );
     expect(getApiErrorMessage(new ApiError(API_ERROR_CODES.MODELO_PROCESSO_INVALIDO))).toBe(
-      "O modelo de processo foi recusado. Confira as etapas. Nada foi gravado.",
+      "O modelo de planejamento foi recusado. Confira as etapas. Nada foi gravado.",
     );
     expect(getApiErrorMessage(doServidor(API_ERROR_CODES.MODELO_PROCESSO_INVALIDO, "<b>x</b>"))).toBe(
-      "O modelo de processo foi recusado. Confira as etapas. Nada foi gravado.",
+      "O modelo de planejamento foi recusado. Confira as etapas. Nada foi gravado.",
     );
   });
 
   it("nome repetido e não encontrado têm frase própria", () => {
-    expect(getApiErrorMessage(new ApiError(API_ERROR_CODES.MODELO_PROCESSO_NAME_CONFLICT))).toBe("Já existe modelo de processo com este nome.");
+    expect(getApiErrorMessage(new ApiError(API_ERROR_CODES.MODELO_PROCESSO_NAME_CONFLICT))).toBe("Já existe modelo de planejamento com este nome.");
     expect(getApiErrorMessage(new ApiError(API_ERROR_CODES.MODELO_PROCESSO_NOT_FOUND))).toContain("não foi encontrado");
   });
 
@@ -297,17 +297,17 @@ describe("ATIVIDADES-B — mensagens dos erros", () => {
       getApiErrorMessage(
         doServidor(
           API_ERROR_CODES.TIPO_ATIVIDADE_DELETE_BLOCKED,
-          "este tipo de atividade é etapa de modelo de processo e não pode ser excluído; inative-o",
+          "este tipo de atividade é etapa de modelo de planejamento e não pode ser excluído; inative-o",
         ),
       ),
-    ).toBe("Este tipo de atividade é etapa de modelo de processo e não pode ser excluído; inative-o.");
+    ).toBe("Este tipo de atividade é etapa de modelo de planejamento e não pode ser excluído; inative-o.");
     expect(getApiErrorMessage(new ApiError(API_ERROR_CODES.TIPO_ATIVIDADE_DELETE_BLOCKED))).toBe(
-      "Este tipo de atividade está em uso (tipo de tarefa ou modelo de processo) e não pode ser excluído. Inative-o em vez de excluir.",
+      "Este tipo de atividade está em uso (tipo de tarefa ou modelo de planejamento) e não pode ser excluído. Inative-o em vez de excluir.",
     );
   });
 });
 
-describe("Modelo de processo sem produtos — o modelo é só a atividade", () => {
+describe("Modelo de planejamento sem produtos — o modelo é só a atividade", () => {
   const TIPOS_COM_PRODUTO = TIPOS.map((t) => (t.id === "t5" ? { ...t, pede_produto: true } : t));
   /** Um modelo gravado antes, com produto previsto na etapa de Adubação (o servidor não devolve mais; a tela ignora). */
   const ANTIGO = {

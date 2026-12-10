@@ -8,9 +8,13 @@ import { describe, expect, it, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import PlanejamentoPendentes from "@/components/lancar-atividade/PlanejamentoPendentes";
 import DialogoEscolherAvulsa from "@/components/lancar-atividade/DialogoEscolherAvulsa";
-import HistoricoLancamentos from "@/components/lancar-atividade/HistoricoLancamentos";
+import TabelaAtividades, { getAtividadeFieldValue } from "@/components/lancar-atividade/TabelaAtividades";
 import { DialogoLancarEtapa } from "@/components/processos-area/DialogosEtapa";
 import { agruparEtapasPendentes, historicoDeLancamentos, filtrarHistorico } from "@/domain/atividades/lancarAtividadeLogica";
+
+if (!window.matchMedia) {
+  window.matchMedia = (query) => ({ matches: false, media: query, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false });
+}
 
 afterEach(() => cleanup());
 
@@ -37,9 +41,9 @@ describe("PlanejamentoPendentes", () => {
     expect(onLancar).toHaveBeenCalledWith(expect.objectContaining({ etapa_id: "e1", area_nome: "PASTO 1" }));
   });
 
-  it("sem etapa pendente, diz para usar a avulsa", () => {
+  it("sem etapa pendente, diz para usar Sem planejamento", () => {
     render(<PlanejamentoPendentes grupos={{ atrasadas: [], hoje: [], proximas: [] }} onLancar={vi.fn()} />);
-    expect(screen.getByTestId("lancar-planejamento-vazio").textContent).toMatch(/Avulsa/);
+    expect(screen.getByTestId("lancar-planejamento-vazio").textContent).toMatch(/Sem planejamento/);
   });
 });
 
@@ -62,36 +66,46 @@ describe("DialogoEscolherAvulsa", () => {
   });
 });
 
-describe("HistoricoLancamentos", () => {
+describe("Atividades: a tabela (lista Base1) e o histórico", () => {
   const planejamentos = [processo];
   processo.etapas[0].apontamentos = [
-    { id: "ap1", data: "2026-12-01", quantidade: 4, medido_em: "HA", produtos: [], maquinas: [], mao_de_obra: [], custo: { total: 99.5 } },
+    { id: "ap1", data: "2026-12-01", quantidade: 4, medido_em: "HA", produtos: [], maquinas: [], mao_de_obra: [{ parceiro_nome: "JOÃO" }], custo: { total: 99.5 } },
   ];
   const avulsos = [
-    { id: "av1", data: "2026-12-05", quantidade: 2, medido_em: "HA", area_id: "a2", area_nome: "PASTO 2", tipo_atividade_id: "t1", tipo_atividade_nome: "ROÇADA", produtos: [], maquinas: [], mao_de_obra: [] },
+    { id: "av1", data: "2026-12-05", quantidade: 2, medido_em: "HA", area_id: "a2", area_nome: "PASTO 2", tipo_atividade_id: "t1", tipo_atividade_nome: "ROÇADA", produtos: [], maquinas: [{ bem_nome: "TRATOR 1" }], mao_de_obra: [] },
   ];
+  const itens = historicoDeLancamentos(planejamentos, avulsos);
+  const colunas = { showConfigColunas: false, setShowConfigColunas: vi.fn(), resetFiltersKey: 0, isLoading: false, viewMode: "table", cardFields: [], cardsPerRow: 1 };
 
-  it("lista planejamento e avulso, e não mostra R$ sem a permissão", () => {
-    render(<HistoricoLancamentos planejamentos={planejamentos} avulsos={avulsos} areas={[]} tipos={[]} funcionarios={[]} maquinas={[]} mostrarCusto={false} onAbrir={vi.fn()} />);
-    expect(screen.getByTestId("lancar-historico-item-pl:ap1")).toBeTruthy();
-    expect(screen.getByTestId("lancar-historico-item-av:av1").textContent).toMatch(/AVULSA/);
-    expect(screen.queryByText(/R\$/)).toBeNull();
+  it("lista planejamento e sem planejamento na mesma tabela, com a origem de cada um", () => {
+    render(<TabelaAtividades itens={itens} mostrarCusto={false} onEdit={vi.fn()} {...colunas} />);
+    expect(screen.getByText("Sem planejamento")).toBeTruthy();
+    expect(screen.getByText("Planejamento")).toBeTruthy();
+    expect(screen.getByText("PASTO 2")).toBeTruthy();
   });
 
-  it("mostra o R$ quando o servidor mandou o custo", () => {
-    render(<HistoricoLancamentos planejamentos={planejamentos} avulsos={[]} areas={[]} tipos={[]} funcionarios={[]} maquinas={[]} mostrarCusto onAbrir={vi.fn()} />);
-    expect(screen.getByTestId("lancar-historico-item-pl:ap1").textContent).toMatch(/R\$/);
+  it("o R$ só entra como coluna quando o servidor mandou o custo", () => {
+    // A grade guarda as colunas visíveis por chave: cada render começa sem a preferência da anterior.
+    localStorage.clear();
+    const { unmount } = render(<TabelaAtividades itens={itens} mostrarCusto={false} onEdit={vi.fn()} {...colunas} />);
+    expect(screen.queryByText("Custo")).toBeNull();
+    unmount();
+    localStorage.clear();
+    render(<TabelaAtividades itens={itens} mostrarCusto onEdit={vi.fn()} {...colunas} />);
+    expect(screen.getByText("Custo")).toBeTruthy();
   });
 
-  it("abre o item ao tocar", () => {
-    const onAbrir = vi.fn();
-    render(<HistoricoLancamentos planejamentos={planejamentos} avulsos={avulsos} areas={[]} tipos={[]} funcionarios={[]} maquinas={[]} mostrarCusto={false} onAbrir={onAbrir} />);
-    fireEvent.click(screen.getByTestId("lancar-historico-item-av:av1"));
-    expect(onAbrir).toHaveBeenCalledWith(expect.objectContaining({ origem: "avulsa", id: "av1" }));
+  it("o texto de cada coluna: data, pasto, origem, quanto fez e as pessoas e máquinas pelo nome", () => {
+    const pl = itens.find((i) => i.origem === "planejamento");
+    const av = itens.find((i) => i.origem === "avulsa");
+    expect(getAtividadeFieldValue(pl, "origem")).toBe("Planejamento");
+    expect(getAtividadeFieldValue(av, "origem")).toBe("Sem planejamento");
+    expect(getAtividadeFieldValue(pl, "funcionarios")).toBe("JOÃO");
+    expect(getAtividadeFieldValue(av, "maquinas")).toBe("TRATOR 1");
+    expect(getAtividadeFieldValue(av, "data")).toBe("05/12/2026");
   });
 
   it("filtra por pasto e a lista de itens tem a ordem da data (mais nova primeiro)", () => {
-    const itens = historicoDeLancamentos(planejamentos, avulsos);
     expect(itens.map((i) => i.id)).toEqual(["av1", "ap1"]);
     expect(filtrarHistorico(itens, { area_id: "a1" }).map((i) => i.id)).toEqual(["ap1"]);
     expect(filtrarHistorico(itens, { de: "2026-12-03" }).map((i) => i.id)).toEqual(["av1"]);
@@ -105,7 +119,7 @@ describe("DialogoLancarEtapa no modo avulso", () => {
   it("não mostra 'Terminou a etapa?' e nomeia só o tipo (sem etapa)", () => {
     render(<DialogoLancarEtapa aberto processo={processoAvulso} etapa={etapaAvulsa} avulsa onFechar={vi.fn()} onConfirmar={vi.fn()} />);
     expect(screen.queryByText("Terminou a etapa?")).toBeNull();
-    expect(screen.getByTestId("dialogo-lancar-etapa").textContent).toMatch(/ROÇADA/);
+    expect(document.body.textContent).toMatch(/ROÇADA/);
     expect(screen.queryByText(/Etapa/)).toBeNull();
   });
 

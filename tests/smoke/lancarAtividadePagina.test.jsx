@@ -1,6 +1,6 @@
 /**
- * ATIVIDADES-G1 (D-PROD-510) — a página "Lançar atividade": as duas maneiras no topo (Do planejamento e Avulsa), a aba
- * Histórico e a ausência de fazenda. Serviços mockados (sem rede).
+ * ATIVIDADES-G1 (D-PROD-510) — a página "Atividades": a lista Base1 dos lançamentos, o "+ Nova" (Do planejamento ou Sem
+ * planejamento) e a ausência de fazenda. Serviços mockados (sem rede).
  */
 import React from "react";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
@@ -38,6 +38,7 @@ vi.mock("@/services/tarefaCadastroService", () => ({
 }));
 
 import LancarAtividade from "@/pages/LancarAtividade";
+import FluxoLancarAtividade from "@/components/lancar-atividade/FluxoLancarAtividade";
 
 const renderPagina = () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -53,26 +54,50 @@ beforeEach(() => {
 });
 afterEach(() => cleanup());
 
-describe("LancarAtividade (página)", () => {
-  it("mostra as duas maneiras de lançar no topo e lista as etapas pendentes do planejamento", async () => {
+describe("Atividades (página)", () => {
+  it("mostra a lista Atividades com o botão Nova (e não as abas antigas)", async () => {
     renderPagina();
-    expect(screen.getByTestId("lancar-atividade-do-planejamento")).toBeTruthy();
-    expect(screen.getByTestId("lancar-atividade-avulsa")).toBeTruthy();
+    expect(screen.getByTestId("lancar-atividade")).toBeTruthy();
+    expect(screen.getAllByText("Atividades").length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("button", { name: "Nova" }).length).toBeGreaterThan(0);
+    expect(screen.queryByTestId("lancar-atividade-aba-historico")).toBeNull();
+    await waitFor(() => expect(screen.getByText(/Nenhuma atividade lançada/)).toBeTruthy());
+  });
+
+  it("+ Nova pergunta: Do planejamento ou Sem planejamento", async () => {
+    renderPagina();
+    fireEvent.click(screen.getAllByRole("button", { name: "Nova" })[0]);
+    await waitFor(() => expect(screen.getByTestId("lancar-escolha-do-planejamento")).toBeTruthy());
+    expect(screen.getByTestId("lancar-escolha-sem-planejamento")).toBeTruthy();
+  });
+
+  it("Do planejamento lista as etapas pendentes do planejamento", async () => {
+    renderPagina();
+    fireEvent.click(screen.getAllByRole("button", { name: "Nova" })[0]);
+    await waitFor(() => expect(screen.getByTestId("lancar-escolha-do-planejamento")).toBeTruthy());
+    fireEvent.click(screen.getByTestId("lancar-escolha-do-planejamento"));
     await waitFor(() => expect(screen.getByTestId("lancar-pendente-p1:e1")).toBeTruthy());
     expect(screen.getByText(/Atrasadas/)).toBeTruthy();
   });
 
-  it("a Avulsa abre a escolha de pasto e tipo", async () => {
+  it("Sem planejamento abre a escolha de pasto e tipo", async () => {
     renderPagina();
-    fireEvent.click(screen.getByTestId("lancar-atividade-avulsa"));
+    fireEvent.click(screen.getAllByRole("button", { name: "Nova" })[0]);
+    await waitFor(() => expect(screen.getByTestId("lancar-escolha-sem-planejamento")).toBeTruthy());
+    fireEvent.click(screen.getByTestId("lancar-escolha-sem-planejamento"));
     await waitFor(() => expect(screen.getByTestId("dialogo-escolher-avulsa")).toBeTruthy());
   });
 
-  it("a aba Histórico mostra os filtros e a lista", async () => {
-    renderPagina();
-    fireEvent.click(screen.getByTestId("lancar-atividade-aba-historico"));
-    await waitFor(() => expect(screen.getByTestId("lancar-historico")).toBeTruthy());
-    expect(screen.getByTestId("lancar-historico-filtros")).toBeTruthy();
+  it("o fluxo reutilizável, com o pasto, abre direto em Sem planejamento (sem a escolha)", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <FluxoLancarAtividade areaId="a1" areaNome="PASTO 1" onFechar={vi.fn()} />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId("dialogo-escolher-avulsa")).toBeTruthy());
+    expect(screen.queryByTestId("lancar-escolha-do-planejamento")).toBeNull();
+    expect(screen.getByText(/Pasto PASTO 1/)).toBeTruthy();
   });
 
   it("sem fazenda escolhida, não tenta lançar e pede a fazenda", () => {

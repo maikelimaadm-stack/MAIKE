@@ -13,12 +13,12 @@ export default function PlanejamentoPendentes({ grupos, carregando = false, onLa
   if (total === 0) {
     return (
       <p className="text-[13px] text-[var(--mg-text-2,#475569)]" data-testid="lancar-planejamento-vazio">
-        Nenhuma etapa pendente nos planejamentos abertos. Para lançar algo que não está no planejamento, use Avulsa.
+        Nenhuma etapa pendente nos planejamentos abertos. Para lançar algo que não está no planejamento, use Sem planejamento.
       </p>
     );
   }
   const secoes = [
-    { id: "atrasadas", titulo: "Atrasadas", itens: grupos.atrasadas, tom: "text-red-800" },
+    { id: "atrasadas", titulo: "Atrasadas", itens: grupos.atrasadas, tom: "text-[var(--ds-erro)]" },
     { id: "hoje", titulo: "Hoje", itens: grupos.hoje, tom: "text-[var(--mg-text-1,#0f172a)]" },
     { id: "proximas", titulo: "Próximas", itens: grupos.proximas, tom: "text-[var(--mg-text-1,#0f172a)]" },
   ];

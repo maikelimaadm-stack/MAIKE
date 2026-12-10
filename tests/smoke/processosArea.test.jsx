@@ -78,6 +78,9 @@ import {
 import { ApiError, API_ERROR_CODES, getApiErrorMessage } from "@/apis/_core/ApiError";
 import ProcessosArea from "@/pages/ProcessosArea";
 
+/** O ✓ do lançamento fica no topo do diálogo (padrão do lote): "Lançar" no novo, "Gravar" no editado. */
+const botaoGravar = () => screen.getByRole("button", { name: /^(Lançar|Gravar)$/ });
+
 const NOMES = [
   "DESSECAÇÃO",
   "CALAGEM",
@@ -411,9 +414,9 @@ describe("ATIVIDADES-C — mensagens dos erros", () => {
     ).toBe("A área PASTO 5 já tem planejamento aberto: REFORMA, início 05/01/2027; cancele ou exclua antes. Nada foi gravado.");
     expect(
       getApiErrorMessage(
-        doServidor(API_ERROR_CODES.MODELO_PROCESSO_DELETE_BLOCKED, "este modelo de processo já foi aplicado em área e não pode ser excluído; inative-o"),
+        doServidor(API_ERROR_CODES.MODELO_PROCESSO_DELETE_BLOCKED, "este modelo de planejamento já foi aplicado em área e não pode ser excluído; inative-o"),
       ),
-    ).toBe("Este modelo de processo já foi aplicado em área e não pode ser excluído; inative-o.");
+    ).toBe("Este modelo de planejamento já foi aplicado em área e não pode ser excluído; inative-o.");
   });
 
   it("sem frase do servidor, a do catálogo", () => {
@@ -571,7 +574,7 @@ describe("ATIVIDADES-D — formulário Lançar", () => {
     expect(screen.getByTestId("lancar-etapa-quantidade")).toHaveProperty("value", "40");
     expect(screen.getByLabelText("Quanto fez (ha)")).toBeTruthy();
     expect(screen.getByTestId("lancar-etapa-terminou")).toHaveProperty("checked", true);
-    fireEvent.click(screen.getByTestId("lancar-etapa-gravar"));
+    fireEvent.click(botaoGravar());
     const dados = onConfirmar.mock.calls[0][0];
     expect(dados).toEqual({ data: "2027-01-25", quantidade: 40, concluiu_etapa: true, observacao: null });
     const corpo = corpoDoApontamento(dados);
@@ -586,10 +589,10 @@ describe("ATIVIDADES-D — formulário Lançar", () => {
     expect(screen.getByTestId("lancar-etapa-terminou")).toHaveProperty("checked", false);
     fireEvent.click(screen.getByTestId("lancar-etapa-terminou"));
     fireEvent.change(screen.getByTestId("lancar-etapa-observacao"), { target: { value: "chuva à tarde" } });
-    fireEvent.click(screen.getByTestId("lancar-etapa-gravar"));
+    fireEvent.click(botaoGravar());
     expect(onConfirmar).toHaveBeenLastCalledWith({ data: "2027-01-25", quantidade: 12.5, concluiu_etapa: true, observacao: "CHUVA À TARDE" });
     fireEvent.change(screen.getByTestId("lancar-etapa-quantidade"), { target: { value: "0" } });
-    fireEvent.click(screen.getByTestId("lancar-etapa-gravar"));
+    fireEvent.click(botaoGravar());
     expect(onConfirmar).toHaveBeenCalledTimes(1);
   });
 
@@ -608,7 +611,7 @@ describe("ATIVIDADES-D — formulário Lançar", () => {
     expect(screen.getByTestId("lancar-etapa-terminou")).toHaveProperty("checked", true);
     fireEvent.change(screen.getByTestId("lancar-etapa-quantidade"), { target: { value: "15" } });
     expect(screen.getByTestId("lancar-etapa-terminou")).toHaveProperty("checked", true);
-    fireEvent.click(screen.getByTestId("lancar-etapa-gravar"));
+    fireEvent.click(botaoGravar());
     expect(corpoDaEdicaoDoApontamento(onConfirmar.mock.calls[0][0])).toEqual({
       data: "2027-01-07",
       quantidade: 15,
@@ -665,7 +668,7 @@ describe("ATIVIDADES-D — tela Processos: lançar, editar e excluir", () => {
     await abrirProcesso();
     fireEvent.click(screen.getByTestId("processo-lancar-proxima"));
     await waitFor(() => expect(screen.getByTestId("dialogo-lancar-etapa")).toBeTruthy());
-    fireEvent.click(screen.getByTestId("lancar-etapa-gravar"));
+    fireEvent.click(botaoGravar());
     await waitFor(() => expect(servicos.lancarApontamento).toHaveBeenCalled());
     expect(servicos.lancarApontamento).toHaveBeenCalledWith({
       processoId: "pa1",
@@ -692,7 +695,7 @@ describe("ATIVIDADES-D — tela Processos: lançar, editar e excluir", () => {
     fireEvent.click(screen.getByTestId("processo-etapa-1-lancar"));
     await waitFor(() => expect(screen.getByTestId("dialogo-lancar-etapa")).toBeTruthy());
     fireEvent.change(screen.getByTestId("lancar-etapa-quantidade"), { target: { value: "60" } });
-    fireEvent.click(screen.getByTestId("lancar-etapa-gravar"));
+    fireEvent.click(botaoGravar());
     await waitFor(() =>
       expect(screen.getByTestId("lancar-etapa-erro").textContent).toBe(
         "Etapa 2: a soma em ha passa da área trabalhada (60 ha): falta 20 ha. Nada foi gravado.",
@@ -709,7 +712,7 @@ describe("ATIVIDADES-D — tela Processos: lançar, editar e excluir", () => {
     fireEvent.click(screen.getByTestId("processo-etapa-0-apontamento-0-editar"));
     await waitFor(() => expect(screen.getByTestId("lancar-etapa-quantidade")).toHaveProperty("value", "40"));
     fireEvent.change(screen.getByTestId("lancar-etapa-quantidade"), { target: { value: "30" } });
-    fireEvent.click(screen.getByTestId("lancar-etapa-gravar"));
+    fireEvent.click(botaoGravar());
     await waitFor(() =>
       expect(servicos.editarApontamento).toHaveBeenCalledWith({
         processoId: "pa1",
@@ -801,7 +804,7 @@ describe("ATIVIDADES-E1 — Lançar com produto (o estoque baixa)", () => {
     expect(screen.getByTestId("lancar-etapa-produto-0-quantidade")).toHaveProperty("value", "100");
     fireEvent.change(screen.getByTestId("lancar-etapa-quantidade"), { target: { value: "10" } });
     expect(screen.getByTestId("lancar-etapa-produto-0-quantidade")).toHaveProperty("value", "25");
-    fireEvent.click(screen.getByTestId("lancar-etapa-gravar"));
+    fireEvent.click(botaoGravar());
     // ATIVIDADES-G1: a gravação agora espera a conferência de estoque (assíncrona); sem empresa, não há saldo a conferir.
     await waitFor(() => expect(onConfirmar).toHaveBeenCalled());
     const corpo = corpoDoApontamento(onConfirmar.mock.calls[0][0]);
@@ -817,7 +820,7 @@ describe("ATIVIDADES-E1 — Lançar com produto (o estoque baixa)", () => {
     fireEvent.change(screen.getByTestId("lancar-etapa-produto-0-quantidade"), { target: { value: "33,5" } });
     fireEvent.change(screen.getByTestId("lancar-etapa-quantidade"), { target: { value: "10" } });
     expect(screen.getByTestId("lancar-etapa-produto-0-quantidade")).toHaveProperty("value", "33,5");
-    fireEvent.click(screen.getByTestId("lancar-etapa-gravar"));
+    fireEvent.click(botaoGravar());
     expect(onConfirmar).not.toHaveBeenCalled();
     expect(screen.getByText("Escolha o depósito")).toBeTruthy();
   });
@@ -847,10 +850,10 @@ describe("ATIVIDADES-E2 — Lançar com máquina e mão de obra", () => {
     expect(screen.queryByTestId("lancar-etapa-maquina-0-inicial")).toBeNull();
     fireEvent.change(screen.getByTestId("lancar-etapa-maquina-0-final"), { target: { value: "1060" } });
     expect(screen.getByTestId("lancar-etapa-maquina-0-uso").textContent).toContain("60 h");
-    fireEvent.click(screen.getByTestId("lancar-etapa-gravar"));
+    fireEvent.click(botaoGravar());
     expect(onConfirmar).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId("lancar-etapa-maquina-0-salto"));
-    fireEvent.click(screen.getByTestId("lancar-etapa-gravar"));
+    fireEvent.click(botaoGravar());
     const corpo = corpoDoApontamento(onConfirmar.mock.calls[0][0]);
     expect(corpo.maquinas).toEqual([{ bem_id: "b1", leitura_final: "1060", confirmar_salto: true }]);
     expect(corpo.operation_id).toMatch(/^processo-/);
@@ -863,11 +866,11 @@ describe("ATIVIDADES-E2 — Lançar com máquina e mão de obra", () => {
     fireEvent.click(screen.getByTestId("lancar-etapa-maquina-incluir"));
     const inicial = await screen.findByTestId("lancar-etapa-maquina-0-inicial");
     fireEvent.change(screen.getByTestId("lancar-etapa-maquina-0-final"), { target: { value: "420" } });
-    fireEvent.click(screen.getByTestId("lancar-etapa-gravar"));
+    fireEvent.click(botaoGravar());
     expect(onConfirmar).not.toHaveBeenCalled();
     expect(screen.getByText("Informe a leitura inicial")).toBeTruthy();
     fireEvent.change(inicial, { target: { value: "400" } });
-    fireEvent.click(screen.getByTestId("lancar-etapa-gravar"));
+    fireEvent.click(botaoGravar());
     expect(corpoDoApontamento(onConfirmar.mock.calls[0][0]).maquinas).toEqual([{ bem_id: "b1", leitura_final: "420", leitura_inicial: "400" }]);
   });
 
@@ -879,10 +882,10 @@ describe("ATIVIDADES-E2 — Lançar com máquina e mão de obra", () => {
     fireEvent.click(await screen.findByRole("option", { name: "JOÃO" }));
     expect(screen.getByLabelText("Quantidade da pessoa 1").closest("[data-testid='lancar-etapa-pessoa-0']").textContent).toContain("Diárias");
     fireEvent.change(screen.getByTestId("lancar-etapa-pessoa-0-quantidade"), { target: { value: "32" } });
-    fireEvent.click(screen.getByTestId("lancar-etapa-gravar"));
+    fireEvent.click(botaoGravar());
     expect(onConfirmar).not.toHaveBeenCalled();
     fireEvent.change(screen.getByTestId("lancar-etapa-pessoa-0-quantidade"), { target: { value: "1" } });
-    fireEvent.click(screen.getByTestId("lancar-etapa-gravar"));
+    fireEvent.click(botaoGravar());
     const corpo = corpoDoApontamento(onConfirmar.mock.calls[0][0]);
     expect(corpo.mao_de_obra).toEqual([{ parceiro_id: "f1", unidade: "DIARIA", quantidade: "1" }]);
     expect(corpo.operation_id).toMatch(/^processo-/);
@@ -900,13 +903,13 @@ describe("ATIVIDADES-E2 — Lançar com máquina e mão de obra", () => {
     await waitFor(() => expect(lerLeitura).toHaveBeenCalledWith("b1", "2027-01-07", "ap2"));
     expect(screen.getByTestId("lancar-etapa-maquina-0-final")).toHaveProperty("value", "1008,5");
     fireEvent.change(screen.getByTestId("lancar-etapa-observacao"), { target: { value: "ok" } });
-    fireEvent.click(screen.getByTestId("lancar-etapa-gravar"));
+    fireEvent.click(botaoGravar());
     const sem = corpoDaEdicaoDoApontamento(onConfirmar.mock.calls[0][0]);
     expect(sem).not.toHaveProperty("maquinas");
     expect(sem).not.toHaveProperty("mao_de_obra");
     expect(sem).not.toHaveProperty("operation_id");
     fireEvent.change(screen.getByTestId("lancar-etapa-pessoa-0-quantidade"), { target: { value: "7" } });
-    fireEvent.click(screen.getByTestId("lancar-etapa-gravar"));
+    fireEvent.click(botaoGravar());
     const pessoa = corpoDaEdicaoDoApontamento(onConfirmar.mock.calls[1][0]);
     expect(pessoa.mao_de_obra).toEqual([{ parceiro_id: "f2", unidade: "HORA", quantidade: "7" }]);
     expect(pessoa).not.toHaveProperty("maquinas");
@@ -924,7 +927,7 @@ describe("ATIVIDADES-E2 — Lançar com máquina e mão de obra", () => {
     render(<DialogoLancarEtapa aberto processo={PD} etapa={ETAPA_RECURSOS} apontamento={AP_REC} maquinasDaFazenda={MAQUINAS} lerLeitura={lerLeitura} onFechar={vi.fn()} onConfirmar={onConfirmar} />);
     await waitFor(() => expect(lerLeitura).toHaveBeenCalled());
     fireEvent.change(screen.getByTestId("lancar-etapa-observacao"), { target: { value: "so a nota" } });
-    fireEvent.click(screen.getByTestId("lancar-etapa-gravar"));
+    fireEvent.click(botaoGravar());
     expect(onConfirmar).toHaveBeenCalledTimes(1);
     const corpo = corpoDaEdicaoDoApontamento(onConfirmar.mock.calls[0][0]);
     expect(corpo).not.toHaveProperty("maquinas");

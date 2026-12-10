@@ -1,195 +1,68 @@
-import React, { useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import React, { useCallback, useMemo, useState } from "react";
 import { useEmpresaRealSelecionadaId } from "@/hooks/useGestaoSessao";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
-import { notifyError, notifySuccess } from "@/lib/maikeNotify";
-import { hojeNoFuso } from "@/lib/diaCivil";
 import B1Janela from "@/components/cadastro/base1/B1Janela";
-import { DialogoLancarEtapa } from "@/components/processos-area/DialogosEtapa";
-import { BOTAO_TOQUE, algumTemCusto } from "@/components/processos-area/opcoesProcessoArea";
-import PlanejamentoPendentes from "@/components/lancar-atividade/PlanejamentoPendentes";
-import DialogoEscolherAvulsa from "@/components/lancar-atividade/DialogoEscolherAvulsa";
-import HistoricoLancamentos from "@/components/lancar-atividade/HistoricoLancamentos";
-import {
-  agruparEtapasPendentes,
-  ultimoAvulsoDoPastoETipo,
-  ultimoLancamentoDaEtapa,
-} from "@/domain/atividades/lancarAtividadeLogica";
-import {
-  editarApontamento,
-  editarAvulso,
-  excluirApontamento,
-  excluirAvulso,
-  lancarApontamento,
-  lancarAvulso,
-  listarAreasDaFazenda,
-  listarAvulsos,
-  listarDepositosParaProcesso,
-  listarFuncionariosParaProcesso,
-  listarImplementosParaProcesso,
-  listarMaquinasParaProcesso,
-  listarProcessosArea,
-  listarProdutosParaProcesso,
-  listarTiposAtividade,
-  lerLeituraDaMaquina,
-} from "@/services/tarefaCadastroService";
+import CadastroBase1Screen from "@/components/cadastro/base1/CadastroBase1Screen";
+import { useCadastroBase1FullListController } from "@/hooks/useCadastroBase1FullListController";
+import { BOTAO_TOQUE, formatarData } from "@/components/processos-area/opcoesProcessoArea";
+import FluxoLancarAtividade from "@/components/lancar-atividade/FluxoLancarAtividade";
+import TabelaAtividades, { ATIVIDADES_COLUNAS, getAtividadeFieldValue } from "@/components/lancar-atividade/TabelaAtividades";
+import { useLancarAtividadeDados } from "@/components/lancar-atividade/useLancarAtividadeDados";
 
 const BOTAO = `tb-btn ${BOTAO_TOQUE}`;
 const RAIZ = "lancar-atividade";
 
-/** O planejamento com o "hoje" da fazenda (o da lista; sem ele, o do aparelho). @param {any} processo */
-const comHoje = (processo) => ({ ...processo, hoje: processo?.hoje || hojeNoFuso(null) || "" });
-
-/** A etapa do formulário para um lançamento avulso: não tem ordem nem terminou; pede produto, máquina e mão de obra. @param {{nome: string, medido_em?: string}} tipo */
-const etapaAvulsa = (tipo) => ({
-  ordem: null,
-  tipo_atividade_nome: tipo?.nome || "",
-  pede_produto: true,
-  pede_maquina: true,
-  pede_mao_de_obra: true,
-  medido_em: tipo?.medido_em || "HA",
-  produtos_previstos: [],
-});
-
 /**
- * ATIVIDADES-G1 (D-PROD-510) — "Lançar atividade" (menu Manejo). Duas maneiras de lançar, no topo:
- *  - "Do planejamento": as etapas pendentes de todos os planejamentos abertos, em Atrasadas, Hoje e Próximas;
- *  - "Avulsa": pasto + tipo + o mesmo formulário, sem planejamento (depende da migration pendente do GO).
- * Abaixo, a aba "Histórico": os lançamentos da fazenda, filtráveis; tocar abre editar ou excluir.
+ * ATIVIDADES-G1 (D-PROD-510) — "Atividades" (menu Manejo): a lista dos lançamentos (do planejamento e sem planejamento)
+ * no padrão Base1, com busca e filtro por coluna. "+ Nova" pergunta "Do planejamento" ou "Sem planejamento" e abre o
+ * MESMO formulário de lançar (`FluxoLancarAtividade`). Tocar numa linha abre Editar ou Excluir.
  * Tudo só com internet, pelos mesmos serviços das telas do Planejamento e da Atividade avulsa.
  */
 export default function LancarAtividade() {
-  const queryClient = useQueryClient();
   const empresaId = useEmpresaRealSelecionadaId();
   const fazenda = empresaId ? String(empresaId) : "";
-  const [aba, setAba] = useState(/** @type {"lancar"|"historico"} */ ("lancar"));
-  const [modo, setModo] = useState(/** @type {"planejamento"|null} */ ("planejamento"));
-  const [escolhendoAvulsa, setEscolhendoAvulsa] = useState(false);
-  const [dialogo, setDialogo] = useState(/** @type {any} */ (null));
+  const dados = useLancarAtividadeDados(fazenda);
+  const [novaAberta, setNovaAberta] = useState(false);
+  const [edicao, setEdicao] = useState(/** @type {any} */ (null));
   const [acaoItem, setAcaoItem] = useState(/** @type {any} */ (null));
-  const [erroDialogo, setErroDialogo] = useState(/** @type {string|null} */ (null));
 
-  const { data: processos = [], isLoading: carregandoProcessos } = useQuery({
-    queryKey: [RAIZ, "processos", fazenda],
-    queryFn: () => listarProcessosArea(fazenda),
-    enabled: Boolean(fazenda),
-  });
-  const avulsosQuery = useQuery({
-    queryKey: [RAIZ, "avulsos", fazenda],
-    queryFn: () => listarAvulsos({ empresaId: fazenda }),
-    enabled: Boolean(fazenda),
-    retry: false,
-  });
-  const avulsos = avulsosQuery.data ?? [];
-  const avisoAvulsos = avulsosQuery.error ? getApiErrorMessage(avulsosQuery.error, "tente de novo mais tarde.") : null;
+  const { buscarHistorico } = dados;
+  const fetchAll = useCallback(() => buscarHistorico(), [buscarHistorico]);
 
-  const { data: areas = [] } = useQuery({ queryKey: [RAIZ, "areas", fazenda], queryFn: () => listarAreasDaFazenda(fazenda), enabled: Boolean(fazenda) });
-  const { data: tipos = [] } = useQuery({
-    queryKey: [RAIZ, "tipos"],
-    queryFn: async () => ((await listarTiposAtividade()) ?? []).filter((t) => t.ativo !== false),
-  });
-  const { data: depositos = [] } = useQuery({ queryKey: [RAIZ, "depositos"], queryFn: () => listarDepositosParaProcesso(), enabled: Boolean(fazenda) });
-  const { data: produtos = [] } = useQuery({ queryKey: [RAIZ, "produtos", fazenda], queryFn: () => listarProdutosParaProcesso(fazenda), enabled: Boolean(fazenda) });
-  const { data: maquinas = [] } = useQuery({ queryKey: [RAIZ, "maquinas", fazenda], queryFn: () => listarMaquinasParaProcesso(fazenda), enabled: Boolean(fazenda) });
-  const { data: implementos = [] } = useQuery({ queryKey: [RAIZ, "implementos", fazenda], queryFn: () => listarImplementosParaProcesso(fazenda), enabled: Boolean(fazenda) });
-  const { data: funcionarios = [] } = useQuery({ queryKey: [RAIZ, "funcionarios", fazenda], queryFn: () => listarFuncionariosParaProcesso(fazenda), enabled: Boolean(fazenda) });
-
-  const grupos = useMemo(() => agruparEtapasPendentes(processos, hojeNoFuso(null) || ""), [processos]);
-  const mostrarCusto = algumTemCusto(processos) || avulsos.some((a) => Boolean(a.custo));
-
-  const invalidar = () => queryClient.invalidateQueries({ queryKey: [RAIZ] });
-
-  /** Grava o lançamento (novo ou editado) do planejamento ou o avulso. */
-  const salvar = useMutation({
-    mutationFn: (/** @type {any} */ vars) => {
-      const { origem, tipo, dados } = vars;
-      if (origem === "planejamento") {
-        if (tipo === "lancar") return lancarApontamento({ processoId: vars.processoId, etapaId: vars.etapaId, dados });
-        return editarApontamento({ processoId: vars.processoId, apontamentoId: vars.apontamentoId, dados });
-      }
-      if (tipo === "lancar") return lancarAvulso({ ...dados, empresa_id: fazenda, area_id: vars.areaId, tipo_atividade_id: vars.tipoId });
-      return editarAvulso({ id: vars.apontamentoId, dados });
-    },
-    onMutate: () => setErroDialogo(null),
-    onSuccess: () => {
-      setDialogo(null);
-      invalidar();
-      notifySuccess("Sucesso", "Lançamento gravado.");
-    },
-    onError: (err) => setErroDialogo(getApiErrorMessage(err, "Não foi possível gravar o lançamento.")),
+  const controller = useCadastroBase1FullListController({
+    storageKey: "colunas_largura_atividades",
+    columnIds: ATIVIDADES_COLUNAS.map((c) => c.id),
+    listEnabled: Boolean(fazenda),
+    queryKey: [RAIZ, "lista", fazenda],
+    fetchAll,
+    duplicateLabelField: "tipo_nome",
+    exportFileName: "atividades.csv",
+    exportColumns: ATIVIDADES_COLUNAS,
+    getExportFieldValue: getAtividadeFieldValue,
+    getRecordTitle: (/** @type {any} */ item) => item?.tipo_nome || "Atividade",
+    getRecordCode: () => undefined,
+    getSearchHaystack: (/** @type {any} */ item) =>
+      [item.area_nome, item.tipo_nome, formatarData(item.data), getAtividadeFieldValue(item, "funcionarios"), getAtividadeFieldValue(item, "maquinas")]
+        .filter(Boolean)
+        .join(" "),
+    mapSearchSuggestion: (/** @type {any} */ item) => ({
+      id: String(item.chave),
+      label: `${item.tipo_nome || "Atividade"} · ${item.area_nome || "—"}`,
+      secondary: formatarData(item.data) || undefined,
+    }),
+    matchRowId: (/** @type {any} */ item, id) => String(item.chave) === String(id),
+    getRowId: (/** @type {any} */ item) => String(item.chave),
+    findRowById: (/** @type {any} */ rows, id) => rows.find((i) => String(i.chave) === String(id)),
+    // A lista não grava pela ficha: o lançamento abre no fluxo, e a exclusão pela ação da linha.
+    onSubmitRecord: () => {},
+    onRequestDeleteMutation: () => {},
   });
 
-  const excluir = useMutation({
-    mutationFn: (/** @type {any} */ item) => (item.origem === "planejamento" ? excluirApontamento({ processoId: item.processo.id, apontamentoId: item.id }) : excluirAvulso(item.id)),
-    onSuccess: () => {
-      setAcaoItem(null);
-      invalidar();
-      notifySuccess("Sucesso", "Lançamento excluído.");
-    },
-    onError: (err) => notifyError("Não foi possível excluir", getApiErrorMessage(err, "Tente de novo.")),
-  });
-
-  const lancarDoPlanejamento = (item) => {
-    setErroDialogo(null);
-    setDialogo({
-      tipo: "lancar",
-      origem: "planejamento",
-      chave: `lancar-${item.chave}`,
-      processo: comHoje(item.processo),
-      etapa: item.etapa,
-      processoId: item.processo.id,
-      etapaId: item.etapa.id,
-      ultimo: ultimoLancamentoDaEtapa(item.etapa),
-    });
-  };
-
-  const continuarAvulsa = ({ area, tipo }) => {
-    setEscolhendoAvulsa(false);
-    setErroDialogo(null);
-    setDialogo({
-      tipo: "lancar",
-      origem: "avulsa",
-      chave: `avulsa-${area.id}-${tipo.id}-${Date.now()}`,
-      processo: { area_nome: area.nome, hoje: hojeNoFuso(null) || "", area_trabalhada_ha: null },
-      etapa: etapaAvulsa(tipo),
-      areaId: String(area.id),
-      tipoId: String(tipo.id),
-      ultimo: ultimoAvulsoDoPastoETipo(avulsos, String(area.id), String(tipo.id)),
-    });
-  };
-
-  /** Abrir a ação de um item do histórico: editar pelo formulário ou excluir. */
-  const editarItem = (item) => {
-    setAcaoItem(null);
-    setErroDialogo(null);
-    if (item.origem === "planejamento") {
-      setDialogo({
-        tipo: "editar",
-        origem: "planejamento",
-        chave: `editar-${item.chave}`,
-        processo: comHoje(item.processo),
-        etapa: item.etapa,
-        apontamento: item.apontamento,
-        processoId: item.processo.id,
-        apontamentoId: item.id,
-      });
-      return;
-    }
-    const tipo = tipos.find((t) => String(t.id) === String(item.tipo_id)) ?? { nome: item.tipo_nome, medido_em: item.medido_em };
-    setDialogo({
-      tipo: "editar",
-      origem: "avulsa",
-      chave: `editar-${item.chave}`,
-      processo: { area_nome: item.area_nome, hoje: hojeNoFuso(null) || "", area_trabalhada_ha: null },
-      etapa: etapaAvulsa(tipo),
-      apontamento: item.apontamento,
-      apontamentoId: item.id,
-    });
-  };
-
-  const fechar = () => {
-    if (!salvar.isPending) setDialogo(null);
-  };
+  const mostrarCusto = dados.mostrarCusto;
+  const listErrorMessage = useMemo(
+    () => getApiErrorMessage(controller.listaQueryError, "Não foi possível carregar as atividades. Verifique sua conexão e tente novamente."),
+    [controller.listaQueryError],
+  );
 
   if (!fazenda) {
     return (
@@ -199,114 +72,76 @@ export default function LancarAtividade() {
     );
   }
 
+  const screenController = { ...controller, saving: false };
+
+  const editarItem = (/** @type {any} */ item) => {
+    setAcaoItem(null);
+    setEdicao(item);
+  };
+
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-4 p-3" data-testid="lancar-atividade">
-      <h1 className="text-[18px] font-semibold">Lançar atividade</h1>
+    <div data-testid="lancar-atividade">
+      <CadastroBase1Screen
+        workspaceTitle="Atividades"
+        searchPlaceholder="Buscar atividades…"
+        createLabel="Nova"
+        columnsForCardsToolbar={ATIVIDADES_COLUNAS}
+        controller={screenController}
+        listErrorMessage={listErrorMessage}
+        recordForm={null}
+        onCreate={() => setNovaAberta(true)}
+        showEdit={false}
+        showDuplicate={false}
+        showDelete={false}
+        deleteDialog={{
+          title: "Confirmar exclusão",
+          descriptionOne: "Deseja realmente excluir este lançamento?",
+          descriptionMany: (n) => `Deseja realmente excluir ${n} lançamentos selecionados?`,
+        }}
+        listSlot={
+          <TabelaAtividades
+            itens={controller.visibleRows}
+            mostrarCusto={mostrarCusto}
+            onEdit={(item) => setAcaoItem(item)}
+            isLoading={controller.isLoading}
+            showConfigColunas={controller.showConfigColunas}
+            setShowConfigColunas={controller.setShowConfigColunas}
+            resetFiltersKey={controller.chrome.resetFiltersKey}
+            configureColumnsAnchorRef={controller.configureColumnsAnchorRef}
+            onSelectionChange={controller.chrome.onSelectionChange}
+            onFiltersActiveChange={controller.chrome.setFiltersActive}
+            viewMode={controller.chrome.viewMode === "cards" ? "cards" : "table"}
+            cardFields={controller.cardsPrefs.cardFields}
+            cardsPerRow={controller.cardsPrefs.cardsPerRow}
+            matchesSearch={controller.matchesSearch}
+          />
+        }
+      />
 
-      <div role="tablist" className="flex gap-2" aria-label="Lançar ou ver o histórico">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={aba === "lancar"}
-          className={`${BOTAO} ${aba === "lancar" ? "tb-btn-green" : ""}`}
-          onClick={() => setAba("lancar")}
-          data-testid="lancar-atividade-aba-lancar"
-        >
-          Lançar
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={aba === "historico"}
-          className={`${BOTAO} ${aba === "historico" ? "tb-btn-green" : ""}`}
-          onClick={() => setAba("historico")}
-          data-testid="lancar-atividade-aba-historico"
-        >
-          Histórico
-        </button>
-      </div>
-
-      {aba === "lancar" ? (
-        <div className="space-y-4">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <button
-              type="button"
-              className="rounded-xl border-2 border-[var(--mg-divider,#cbd5e1)] p-4 text-left text-[16px] font-semibold max-lg:min-h-[64px]"
-              aria-pressed={modo === "planejamento"}
-              onClick={() => setModo(modo === "planejamento" ? null : "planejamento")}
-              data-testid="lancar-atividade-do-planejamento"
-            >
-              Do planejamento
-              <span className="mt-1 block text-[12px] font-normal text-[var(--mg-text-2,#475569)]">As etapas pendentes dos planejamentos abertos</span>
-            </button>
-            <button
-              type="button"
-              className="rounded-xl border-2 border-[var(--mg-divider,#cbd5e1)] p-4 text-left text-[16px] font-semibold max-lg:min-h-[64px]"
-              onClick={() => setEscolhendoAvulsa(true)}
-              data-testid="lancar-atividade-avulsa"
-            >
-              Avulsa
-              <span className="mt-1 block text-[12px] font-normal text-[var(--mg-text-2,#475569)]">Pasto e tipo, sem planejamento</span>
-            </button>
-          </div>
-          {modo === "planejamento" ? (
-            <PlanejamentoPendentes grupos={grupos} carregando={carregandoProcessos} onLancar={lancarDoPlanejamento} />
-          ) : null}
-        </div>
-      ) : (
-        <HistoricoLancamentos
-          planejamentos={processos}
-          avulsos={avulsos}
-          areas={areas}
-          tipos={tipos}
-          funcionarios={funcionarios}
-          maquinas={maquinas}
-          mostrarCusto={mostrarCusto}
-          avisoAvulsos={avisoAvulsos}
-          onAbrir={(item) => setAcaoItem(item)}
-        />
-      )}
-
-      <DialogoEscolherAvulsa aberto={escolhendoAvulsa} areas={areas} tipos={tipos} onFechar={() => setEscolhendoAvulsa(false)} onContinuar={continuarAvulsa} />
-
-      {dialogo ? (
-        <DialogoLancarEtapa
-          key={dialogo.chave}
-          aberto
-          processo={dialogo.processo}
-          etapa={dialogo.etapa}
-          avulsa={dialogo.origem === "avulsa"}
-          empresaId={fazenda}
-          ultimoLancamento={dialogo.tipo === "lancar" ? dialogo.ultimo : null}
-          apontamento={dialogo.tipo === "editar" ? dialogo.apontamento : null}
-          produtosDaFazenda={produtos}
-          depositos={depositos}
-          maquinasDaFazenda={maquinas}
-          implementos={implementos}
-          funcionarios={funcionarios}
-          lerLeitura={lerLeituraDaMaquina}
-          enviando={salvar.isPending}
-          erro={erroDialogo}
-          onFechar={fechar}
-          onConfirmar={(dados) => salvar.mutate({ ...dialogo, dados })}
-        />
-      ) : null}
+      {novaAberta ? <FluxoLancarAtividade onFechar={() => setNovaAberta(false)} /> : null}
+      {edicao ? <FluxoLancarAtividade edicao={edicao} onFechar={() => setEdicao(null)} /> : null}
 
       <B1Janela
         aberto={Boolean(acaoItem)}
-        onFechar={() => !excluir.isPending && setAcaoItem(null)}
+        onFechar={() => !dados.excluir.isPending && setAcaoItem(null)}
         titulo="Lançamento"
         descricao={acaoItem ? `${String(acaoItem.area_nome || "").toUpperCase()} · ${String(acaoItem.tipo_nome || "").toUpperCase()}` : ""}
         testId="lancar-historico-acao"
         rodape={
           <>
-            <button type="button" className={BOTAO} onClick={() => setAcaoItem(null)} disabled={excluir.isPending}>
+            <button type="button" className={BOTAO} onClick={() => setAcaoItem(null)} disabled={dados.excluir.isPending}>
               Voltar
             </button>
-            <button type="button" className={`${BOTAO} ds-botao--perigo`} onClick={() => excluir.mutate(acaoItem)} disabled={excluir.isPending} data-testid="lancar-historico-excluir">
+            <button
+              type="button"
+              className={`${BOTAO} ds-botao--perigo`}
+              onClick={() => dados.excluir.mutate(acaoItem, { onSuccess: () => setAcaoItem(null) })}
+              disabled={dados.excluir.isPending}
+              data-testid="lancar-historico-excluir"
+            >
               Excluir
             </button>
-            <button type="button" className={`${BOTAO} tb-btn-green`} onClick={() => editarItem(acaoItem)} disabled={excluir.isPending} data-testid="lancar-historico-editar">
+            <button type="button" className={`${BOTAO} tb-btn-green`} onClick={() => editarItem(acaoItem)} disabled={dados.excluir.isPending} data-testid="lancar-historico-editar">
               Editar
             </button>
           </>

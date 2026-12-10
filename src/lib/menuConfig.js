@@ -31,9 +31,9 @@ export const DEFAULT_MENU = [
       // D-PROD-203 — Formulações de suplemento (produto pronto ou batelada; tabela CADFORMULACAO).
       { id: "pec-formulacoes", title: "Formulações", url: "Formulacoes" },
       { id: "pec-bebedouros", title: "Bebedouros", url: "Bebedouros" },
-      // ATIVIDADES-G1 (D-PROD-510) — Lançar atividade: do planejamento, avulsa e o histórico de lançamentos.
-      { id: "pec-lancar-atividade", title: "Lançar atividade", url: "LancarAtividade" },
-      // ATIVIDADES-C — Processos: um modelo de processo aplicado nas áreas, com a data de início (o planejamento).
+      // ATIVIDADES-G1 (D-PROD-510) — Atividades: a lista dos lançamentos, com "+ Nova" (do planejamento ou sem planejamento).
+      { id: "pec-lancar-atividade", title: "Atividades", url: "LancarAtividade" },
+      // ATIVIDADES-C — Processos: um modelo de planejamento aplicado nas áreas, com a data de início (o planejamento).
       { id: "pec-processos", title: "Planejamento", url: "ProcessosArea" },
     ],
   },
@@ -52,8 +52,8 @@ export const DEFAULT_MENU = [
       { id: "sup-tipos-tarefa", title: "Tipos de Tarefa", url: "TiposTarefa" },
       // ATIVIDADES-A — id novo de propósito: as linhas antigas `sup-tipos-atividade` (D-PROD-383) continuam inertes.
       { id: "sup-tipos-de-atividade", title: "Tipos de Atividade", url: "TiposAtividade" },
-      // ATIVIDADES-B — Modelos de processo (as etapas de um serviço), ao lado dos tipos de atividade.
-      { id: "sup-modelos-de-processo", title: "Modelos de Processo", url: "ModelosProcesso" },
+      // ATIVIDADES-B — Modelos de planejamento (as etapas de um serviço), ao lado dos tipos de atividade.
+      { id: "sup-modelos-de-processo", title: "Modelos de Planejamento", url: "ModelosProcesso" },
       { id: "sup-grupos-atividades", title: "Grupos de Atividades", url: "GruposAtividades" },
     ],
   },
