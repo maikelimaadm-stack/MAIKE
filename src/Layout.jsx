@@ -733,9 +733,9 @@ function LayoutShell({ children, currentPageName }) {
           <Link to={createPageUrl("ConfiguracoesGerais")}>Configurações Gerais</Link>
         </DropdownMenuItem>
       }
-        <DropdownMenuItem asChild className="text-xs">
-          <Link to={createPageUrl("MinhaConta")}>Minha conta</Link>
-        </DropdownMenuItem>
+        <ItemDoMenu onClick={() => navigate(createPageUrl("MinhaConta"))} className="text-xs">
+          Minha conta
+        </ItemDoMenu>
         <ItemDoMenu onClick={abrirDadosOffline} className="text-xs">
           <CloudDownload className="w-3 h-3 mr-2" />
           Sincronização
