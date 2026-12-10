@@ -14228,4 +14228,19 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Próximas:** a barra do topo com a lupa que abre a pesquisa e o ⚡ de mais ações com pop-up; o pop-up do usuário; os Módulos em cards com ícones novos.
 - **Relatório:** [`MAIKE-MENU-CONDICAO-D505-REPORT.md`](./MAIKE-MENU-CONDICAO-D505-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-506 -->
+## D-PROD-506 — No iPhone, o ⚡ (mais ações) e o usuário abrem o pop-up do sistema, preso ao botão
+
+**Data:** 2026-12-10 · **Origem:** o proprietário pediu que o botão de mais ações volte a ser o raiozinho ⚡ e que ele e o botão do usuário abram como pop-up, e não como lista · **Migration:** nenhuma · **Servidor:** não muda · **Build novo do app:** não precisa (a barra do sistema já desenha menus desde a D-PROD-482)
+
+- **Troca parte da D-PROD-495:** lá, o "⋯" e a conta abriam a folha da página também no iPhone. Agora, no iPhone, abrem o menu do sistema preso ao botão. No site, no Android e no app sem a barra do sistema, continua a folha da página.
+- **Decisão:**
+  1. **O botão de mais ações é o ⚡** (raio) no celular, no lugar do "⋯"; o nome acessível continua "Mais opções".
+  2. **O ⚡ registra o menu** (`registrarMenuDoTopo("acoes-da-tela")` e `data-topo-menu`), com as mesmas linhas e o mesmo ✓ da folha.
+  3. **A conta registra o menu** (`"conta"`): o título é o nome e o papel; as linhas são as da folha (trocar empresa, configurações, sincronização, tema, sair) e a versão do app, desativada.
+  4. **A escolha** volta para a mesma função da página (`escolher` → `aoEscolher`).
+- **R14 (paridade):** mesmas linhas, ordem e ações em todos os lugares; no iPhone quem desenha é o aparelho.
+- **Não muda:** o mapa, o servidor, o banco, o computador e o tablet.
+- **Próximas:** a lupa no topo abrindo a pesquisa; os botões de filtro; os ícones dos Módulos.
+- **Relatório:** [`MAIKE-ACOES-CONTA-D506-REPORT.md`](./MAIKE-ACOES-CONTA-D506-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-507 -->

@@ -37,6 +37,7 @@ import { abrirDadosOffline } from "@/components/offline/DadosOffline";
 import BotaoSincronizacao from "@/components/offline/BotaoSincronizacao";
 import MenuDaTelaNoTopo from "@/components/navigation/MenuDaTelaNoTopo";
 import FolhaDeMenu from "@/components/common/FolhaDeMenu";
+import { registrarMenuDoTopo } from "@/lib/nativo/topoNativoIos";
 import { EVENTO_APP_ATUALIZADO, versaoDoApp } from "@/lib/app/atualizacaoAutomatica";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -622,6 +623,24 @@ function LayoutShell({ children, currentPageName }) {
     else if (id === "sair") void handleLogout();
     else if (id.startsWith("tema:")) tema.trocar(id.slice(5));
   };
+  // D-PROD-506: no iPhone, o usuário abre o pop-up do sistema preso ao botão, com as mesmas linhas da folha.
+  const tituloDaConta = [user?.full_name || "Usuário", isAdminUser ? "Administrador" : ""].filter(Boolean).join(" · ");
+  const itensDaContaNoSistema = [
+    // o valor à direita da folha (a empresa, o que aguarda envio) vira o subtítulo da linha no sistema
+    ...itensDaConta.map((item) => (item.valor ? { ...item, subtitulo: item.valor } : item)),
+    ...(versaoApp ? [{ id: "versao", titulo: `Versão do app ${versaoApp.apk || "-"}`, desativado: true }] : []),
+  ];
+  const chaveDaConta = JSON.stringify([tituloDaConta, itensDaContaNoSistema]);
+  const escolherNaContaRef = useRef(escolherNaConta);
+  escolherNaContaRef.current = escolherNaConta;
+  useEffect(
+    () => registrarMenuDoTopo("conta", {
+      titulo: tituloDaConta,
+      itens: itensDaContaNoSistema,
+      aoEscolher: (id) => escolherNaContaRef.current(id),
+    }),
+    [chaveDaConta]
+  );
   // D-PROD-491: o menu "⋯" da tela aberta (a lista publica o dela).
   const menuDaTela = !mobileMenuOpen && !mobileRecord?.editing && shellMobile.menu?.itens?.length ? shellMobile.menu : null;
   // Trocar empresa é uma lista de opções como as outras (D-PROD-494): no app do iPhone, a lista do sistema; no resto
@@ -649,6 +668,7 @@ function LayoutShell({ children, currentPageName }) {
     size="sm"
     className="ds-botao--icone h-11 gap-2 px-1.5"
     data-topo-simbolo="person.crop.circle"
+    data-topo-menu="conta"
     aria-label="Conta"
     title="Conta"
     aria-haspopup="dialog"

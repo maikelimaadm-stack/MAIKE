@@ -98,7 +98,8 @@ describe("D-PROD-495 — a conta no celular", () => {
     await montar();
     const botao = await screen.findByTestId("botao-da-conta");
     expect(botao.getAttribute("aria-haspopup")).toBe("dialog");
-    expect(botao.hasAttribute("data-topo-menu")).toBe(false);
+    // D-PROD-506: no iPhone a barra do sistema abre o pop-up da conta; aqui (site) abre a folha
+    expect(botao.getAttribute("data-topo-menu")).toBe("conta");
     expect(screen.queryByTestId("folha-da-conta")).toBeNull();
     await clicar(botao);
 

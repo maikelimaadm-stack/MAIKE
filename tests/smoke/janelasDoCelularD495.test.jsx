@@ -34,7 +34,7 @@ vi.mock("@capacitor/core", () => ({
 }));
 
 import { conferirRecursosNativos } from "@/lib/nativo/abasNativasIos";
-import { acionar, lerTopo } from "@/lib/nativo/topoNativoIos";
+import { acionar, lerTopo, escolher } from "@/lib/nativo/topoNativoIos";
 import FolhaDeMenu, { gruposDaFolha } from "@/components/common/FolhaDeMenu";
 import MenuDaTelaNoTopo from "@/components/navigation/MenuDaTelaNoTopo";
 import MobileSheet from "@/components/common/MobileSheet";
@@ -237,7 +237,7 @@ describe("J2 — o '⋯' do cabeçalho", () => {
     { id: "item:export", titulo: "Exportar (CSV)", simbolo: "square.and.arrow.down" },
   ];
 
-  it("J2a: o botão não leva menu do sistema; a barra do iPhone mostra um botão comum e o toque abre a folha da página", async () => {
+  it("J2a (D-PROD-506): o ⚡ leva o menu do sistema para a barra do iPhone; no site, o toque abre a folha da página", async () => {
     const aoEscolher = vi.fn();
     const { container } = render(
       <div className="mk-mhdr">
@@ -249,15 +249,18 @@ describe("J2 — o '⋯' do cabeçalho", () => {
       </div>,
     );
     const botao = screen.getByRole("button", { name: "Mais opções" });
-    expect(botao.hasAttribute("data-topo-menu")).toBe(false);
-    expect(botao.getAttribute("data-topo-simbolo")).toBe("ellipsis");
+    expect(botao.getAttribute("data-topo-menu")).toBe("acoes-da-tela");
+    expect(botao.getAttribute("data-topo-simbolo")).toBe("bolt.fill");
     expect(botao.getAttribute("aria-haspopup")).toBe("dialog");
     expect(botao.getAttribute("aria-expanded")).toBe("false");
 
     const { descricao, alvos } = lerTopo(/** @type {HTMLElement} */ (container.querySelector(".mk-mhdr")));
     expect(descricao.direita).toHaveLength(1);
-    expect(descricao.direita[0]).toMatchObject({ simbolo: "ellipsis", rotulo: "Mais opções" });
-    expect("menu" in descricao.direita[0]).toBe(false);
+    expect(descricao.direita[0]).toMatchObject({ simbolo: "bolt.fill", rotulo: "Mais opções", menu: itens });
+    // a escolha no pop-up do sistema volta para a mesma ação da página
+    expect(escolher(alvos, descricao.direita[0].id, "item:export")).toBe(true);
+    expect(aoEscolher).toHaveBeenCalledWith("item:export");
+    aoEscolher.mockClear();
 
     await act(async () => {
       expect(acionar(alvos.get(descricao.direita[0].id))).toBe(true);
@@ -685,11 +688,11 @@ describe("J8 — travas de código", () => {
   const fontes = arquivosDeSrc();
   const semComentarios = (/** @type {string} */ fonte) => fonte.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
-  it("J8a: nenhuma tela registra menu do sistema na barra do iPhone (o menu é a folha da página)", () => {
+  it("J8a (D-PROD-506): só o ⚡ da tela e a conta registram menu do sistema na barra do iPhone", () => {
     const quemRegistra = fontes
       .filter((f) => !f.startsWith("src/lib/nativo/"))
       .filter((f) => /useMenuDoTopo\(|registrarMenuDoTopo\(|data-topo-menu=/.test(semComentarios(ler(f))));
-    expect(quemRegistra).toEqual([]);
+    expect(quemRegistra.sort()).toEqual(["src/Layout.jsx", "src/components/navigation/MenuDaTelaNoTopo.jsx"]);
   });
 
   it("J8b: a folha de ações do sistema saiu: nenhum arquivo a importa e o arquivo que a abria não existe", () => {
