@@ -2083,6 +2083,24 @@ body.b1-tela .b1-fr-sheet__limpar {
     color: var(--ds-superficie);
   }
 
+  /* D-PROD-507 — o "Cancelar" em texto à direita do campo, como na busca do iPhone. */
+  .mk-v2-linha .mg-toolbar__row--search:not(#mk-a) {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .mk-v2-linha .mk-busca-cancelar:not(#mk-a) {
+    flex: none;
+    padding: 0 2px;
+    border: 0;
+    background: transparent;
+    color: var(--ds-acento-texto);
+    font-size: 17px;
+    font-weight: 400;
+    cursor: pointer;
+  }
+
   .cadastro-b1 .mg-shell--join-table:has(> .mk-v2-linha) > .b1-fr-slot,
   .cadastro-b1 .mg-shell--join-table:has(> .mk-v2-linha) > .b1-fr-slot > .b1-fr:not(#mk-a) {
     display: contents;

@@ -48,9 +48,11 @@ afterEach(() => {
 });
 
 /** O menu "⋯" que a lista publica para o cabeçalho. */
-const publicado = { menu: /** @type {any} */ (null) };
+const publicado = { menu: /** @type {any} */ (null), busca: /** @type {any} */ (null) };
 function LeMenu() {
-  publicado.menu = useMobileShellState().menu ?? null;
+  const estado = useMobileShellState();
+  publicado.menu = estado.menu ?? null;
+  publicado.busca = estado.busca ?? null;
   return null;
 }
 
@@ -91,13 +93,20 @@ function montar(extra = {}) {
 const item = (id) =>
   (publicado.menu?.itens ?? []).flatMap((/** @type {any} */ s) => s.filhos ?? [s]).find((/** @type {any} */ i) => i.id === id);
 
-describe("L1 — celular: a busca larga, sempre à vista, acima dos filtros", () => {
-  it("o campo aparece sem tocar na lupa; sem Registro/Tabela/Cards e sem o ⚡ na página", () => {
+describe("L1 — celular: a busca atrás da lupa do cabeçalho (D-PROD-507), acima dos filtros", () => {
+  it("o campo só aparece com a lupa do cabeçalho; Cancelar limpa e fecha; sem Registro/Tabela/Cards e sem o ⚡ na página", () => {
     tela(true);
-    montar();
+    const { props } = montar();
+    expect(screen.queryByTestId("mk-busca-da-lista")).toBeNull();
+    expect(publicado.busca).toMatchObject({ aberta: false, ativa: false });
+    act(() => publicado.busca.alternar());
     const linha = screen.getByTestId("mk-busca-da-lista");
     expect(within(linha).getByPlaceholderText("Buscar…")).toBeTruthy();
+    expect(publicado.busca.aberta).toBe(true);
     expect(screen.queryByLabelText("Abrir pesquisa")).toBeNull();
+    fireEvent.click(within(linha).getByRole("button", { name: "Cancelar" }));
+    expect(screen.queryByTestId("mk-busca-da-lista")).toBeNull();
+    expect(props.onSearchApply).not.toHaveBeenCalled();
     for (const nome of ["Registro", "Tabela", "Lista", "Cartões", "Cards", "Mais opções"]) {
       expect(screen.queryByRole("button", { name: nome })).toBeNull();
     }
