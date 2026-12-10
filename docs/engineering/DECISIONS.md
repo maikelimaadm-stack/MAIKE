@@ -14292,7 +14292,7 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 
 **Data:** 2026-12-10 · **Origem:** o proprietário pediu uma tela para lançar sem entrar no planejamento, com as etapas do dia, a atividade avulsa, um histórico filtrável e um formulário que ajude o peão (repetir o último, avisos de horímetro e de estoque). Esta é a missão **MAIKE-LANCAR-ATIVIDADE**. **Migration:** `20261217100000_atividades_avulsa` — **PENDENTE DO GO DO MAIKE, NÃO APLICADA** · **Servidor:** rotas novas em `/processos-area/avulsos` · **Build novo do app:** sim (tela nova no menu)
 
-> **Numeração:** a `main` indicava `Próxima decisão: D-PROD-510`; esta ficou com a D-PROD-510 e o marcador passa a D-PROD-509. Conferir de novo antes do merge (regra A5).
+> **Numeração:** a `main` indicava `Próxima decisão: D-PROD-510`; esta ficou com a D-PROD-510 e o marcador passa a D-PROD-511. Conferir de novo antes do merge (regra A5).
 >
 > **ATENÇÃO — o merge depende do GO:** a barreira de deploy (DEPLOY-MIGRATION-01) só aplica migration **pinada** em `scripts/deploy/premergeMigrateLib.mjs` (`MIGRATIONS_APROVADAS`); uma migration sem pin é recusada. O pin **não foi feito** (pinar é aprovar a aplicação em produção). Por isso `gate:test` (premerge-migrate, 54 testes da contagem e do pin) fica vermelho nesta branch. O GO do Maike: pinar com o checksum, rodar a barreira no pré-deploy e só então mergear.
 
