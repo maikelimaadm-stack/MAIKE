@@ -117,6 +117,40 @@ describe("F1 — filtro de coluna no pop-up do sistema", () => {
   });
 });
 
+describe("F1b — coluna de cor com valor vazio", () => {
+  it("o vazio vira Sem informação, depois das cores", async () => {
+    nativo.resposta = { cancelou: true };
+    const colunas = [{ id: "nome", label: "Nome" }, { id: "cor", label: "Cor", cellKind: "cor", corNomes: { "#ff0000": "Vermelho" } }];
+    const linhas = [{ id: "1", nome: "A", cor: "#FF0000" }, { id: "2", nome: "B", cor: "" }];
+    function FaixaDeCor() {
+      const [slot, setSlot] = React.useState(/** @type {HTMLElement | null} */ (null));
+      return (
+        <FiltrosRapidosSlotContext.Provider value={slot}>
+          <div ref={setSlot} />
+          <FiltrosRapidos
+            columns={colunas}
+            rows={linhas}
+            getFieldValue={(/** @type {any} */ l, /** @type {string} */ id) => l[id]}
+            filters={{}}
+            onFilterChange={() => {}}
+            onClearFilters={() => {}}
+            sort={{ key: "nome", direction: "asc" }}
+            onSortChange={() => {}}
+            storageKey="teste_d508"
+            defaultIds={["cor"]}
+          />
+        </FiltrosRapidosSlotContext.Provider>
+      );
+    }
+    render(<FaixaDeCor />);
+    fireEvent.click(screen.getByRole("button", { name: /Cor/ }));
+    await waitFor(() => expect(nativo.pedidos).toHaveLength(1));
+    const titulos = nativo.pedidos[0].pedido.opcoes.map((/** @type {any} */ o) => o.titulo);
+    expect(titulos).toEqual(["Todos", "Vermelho", "Sem informação", "Mais opções…"]);
+    expect(titulos.every((/** @type {string} */ t) => t.trim().length > 0)).toBe(true);
+  });
+});
+
 describe("F2 — escolha única da tela no pop-up do sistema", () => {
   it("as opções com ✓ na atual; a escolha chama onChange", async () => {
     nativo.resposta = { id: "inativos" };

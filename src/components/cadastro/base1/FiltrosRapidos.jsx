@@ -1136,8 +1136,9 @@ export default function FiltrosRapidos({
     const { tipo, ehCor, col, f } = infoDoFiltro(id);
     const unicos = [...new Set(valoresDaColuna(id))];
     if (tipo === "data" || unicos.length === 0 || unicos.length > MAX_NO_POPUP || !menuDoSistemaLigado()) return folhaDoFiltro();
-    const txt = (/** @type {string} */ v) => (ehCor ? col?.corNomes?.[v.toLowerCase()] ?? v : rotuloDoValor(v));
     const vazio = (/** @type {string} */ v) => v === "" || v === "-" || v === "–";
+    // Vazio vira "Sem informação" antes do nome da cor, como na `JanelaDoFiltro`: nenhuma linha sem nome no pop-up.
+    const txt = (/** @type {string} */ v) => (vazio(v) ? rotuloDoValor(v) : ehCor ? col?.corNomes?.[v.toLowerCase()] ?? v : v);
     unicos.sort((a, b) => Number(vazio(a)) - Number(vazio(b)) || COLLATOR.compare(txt(a), txt(b)));
     const so = f && !f.op && f.valores?.size === 1 ? [...f.valores][0] : null;
     abrirMenuDoSistema(botao, {
