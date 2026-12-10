@@ -255,7 +255,7 @@ const comandoNoProcesso = async (contexto, processoId, executar, idempotencia = 
 
 /** A recusa da unidade (as regras da saída manual), na linha `indice`. */
 const erroDeUnidade = (etapa, indice) => (reason, mensagem, extra = {}) =>
-  new AppError('PROCESSO_AREA_INVALIDO', `etapa ${etapa.ordem}: ${String(mensagem).replace('do lançamento', 'do produto')}; nada foi gravado`, {
+  new AppError('PROCESSO_AREA_INVALIDO', `${etapa.ordem ? `etapa ${etapa.ordem}` : 'lançamento avulso'}: ${String(mensagem).replace('do lançamento', 'do produto')}; nada foi gravado`, {
     details: { field: 'unidade', reason, ...extra, indice, etapa: etapa.ordem, etapa_id: etapa.id },
   });
 
@@ -264,7 +264,7 @@ const erroDeUnidade = (etapa, indice) => (reason, mensagem, extra = {}) =>
  * @param {Record<string, any>} etapa @param {unknown} entrada
  * @returns {Array<{produto_id: string, local_estoque_id: string, unidade: string, quantidade: string}>}
  */
-const linhasPedidas = (etapa, entrada) => {
+export const linhasPedidas = (etapa, entrada) => {
   const lista = Array.isArray(entrada) ? entrada : [];
   const onde = { etapa: etapa.ordem, etapa_id: etapa.id };
   if (lista.length === 0) return [];
@@ -287,7 +287,7 @@ const linhasPedidas = (etapa, entrada) => {
  * @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} cli @param {Record<string, any>} processo
  * @param {Record<string, any>} etapa @param {ReturnType<typeof linhasPedidas>} novas @param {Array<Record<string, any>>} vigentes
  */
-const prepararEstoque = async (tx, cli, processo, etapa, novas, vigentes) => {
+export const prepararEstoque = async (tx, cli, processo, etapa, novas, vigentes) => {
   const locais = await exigirLocaisEstoque(tx, cli, [
     ...novas.map((l) => ({ id: l.local_estoque_id, field: /** @type {const} */ ('local_estoque_id'), exigirAtivo: true })),
     ...vigentes.map((l) => ({ id: l.local_estoque_id, field: /** @type {const} */ ('local_estoque_id'), exigirAtivo: false })),
@@ -308,14 +308,15 @@ const prepararEstoque = async (tx, cli, processo, etapa, novas, vigentes) => {
 };
 
 /** O texto do movimento de saída: "Processo: <modelo> · <tipo de atividade> · <área>". */
-const textoDaSaida = (processo, etapa) =>
-  ['Planejamento', [processo.modelo_processo_nome, etapa.tipo_atividade_nome, processo.area_nome].filter(Boolean).join(' · ')].join(': ').slice(0, 200);
+export const textoDaSaida = (processo, etapa) =>
+  // ATIVIDADES-G1: o lançamento avulso (sem planejamento) não diz "Planejamento" no movimento de estoque.
+  [processo.avulso ? 'Atividade avulsa' : 'Planejamento', [processo.modelo_processo_nome, etapa.tipo_atividade_nome, processo.area_nome].filter(Boolean).join(' · ')].join(': ').slice(0, 200);
 
 /**
  * Uma saída por linha nova, com a data do apontamento. Devolve os ids dos movimentos (para numerar).
  * @param {import('@prisma/client').Prisma.TransactionClient} tx @param {any} contexto @param {string} cli
  */
-const lancarLinhas = async (tx, contexto, cli, { processo, etapa, apontamentoId, dia, novas, preparo }) => {
+export const lancarLinhas = async (tx, contexto, cli, { processo, etapa, apontamentoId, dia, novas, preparo }) => {
   const movimentos = [];
   const motivo = textoDaSaida(processo, etapa);
   for (const [indice, linha] of novas.entries()) {
@@ -352,7 +353,7 @@ const lancarLinhas = async (tx, contexto, cli, { processo, etapa, apontamentoId,
 };
 
 /** Os estornos já gravados das linhas deste apontamento (nunca contam como "depois" de uma linha em vigor). */
-const estornosDoApontamento = async (tx, cli, apontamentoId) =>
+export const estornosDoApontamento = async (tx, cli, apontamentoId) =>
   (
     await tx.apontamentoAtividadeProduto.findMany({
       where: { cliente_id: cli, apontamento_atividade_id: apontamentoId, NOT: { movimentacao_estorno_id: null } },
@@ -364,7 +365,7 @@ const estornosDoApontamento = async (tx, cli, apontamentoId) =>
  * Estorna as linhas em vigor (o motor devolve o que saiu, com as mesmas fatias de lote) e marca cada uma com o estorno.
  * O estorno tem a data de hoje na fazenda, como na saída manual.
  */
-const estornarLinhas = async (tx, contexto, cli, { processo, apontamentoId, vigentes, produtos, hoje, motivoEstorno }) => {
+export const estornarLinhas = async (tx, contexto, cli, { processo, apontamentoId, vigentes, produtos, hoje, motivoEstorno }) => {
   const movimentos = new Map(
     (await tx.movimentacaoEstoque.findMany({ where: { cliente_id: cli, id: { in: vigentes.map((l) => l.movimentacao_estoque_id) } }, select: { id: true, lotes_consumidos: true } })).map((m) => [m.id, m])
   );
@@ -389,7 +390,7 @@ const estornarLinhas = async (tx, contexto, cli, { processo, apontamentoId, vige
 };
 
 /** O retrato das linhas para a auditoria. @param {Array<Record<string, any>>} linhas */
-const retratoDasLinhas = (linhas) =>
+export const retratoDasLinhas = (linhas) =>
   linhas.map((l) => ({ produto_id: l.produto_id, local_estoque_id: l.local_estoque_id, unidade: l.unidade, quantidade: String(l.quantidade) }));
 
 /** @param {Record<string, any>} a */

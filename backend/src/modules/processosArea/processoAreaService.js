@@ -202,7 +202,7 @@ const custoDoApontamento = (a) => {
 };
 
 /** @param {Record<string, any>} a */
-const comoApontamentoPublico = (a) => {
+export const comoApontamentoPublico = (a) => {
   const publico = comoApontamentoSemCusto(a);
   return { ...publico, custo: custoDoApontamento(publico) };
 };

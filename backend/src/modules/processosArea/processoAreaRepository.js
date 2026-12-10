@@ -16,7 +16,7 @@ const SELECAO_ETAPA = Object.freeze({
   observacao: true,
 });
 
-const SELECAO_APONTAMENTO = Object.freeze({
+export const SELECAO_APONTAMENTO = Object.freeze({
   id: true,
   processo_area_etapa_id: true,
   data: true,
