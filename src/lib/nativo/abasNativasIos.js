@@ -223,6 +223,13 @@ export async function ouvirTopoNativo({ aoTocar, aoEscolher }) {
 let temLista = false;
 /** D-PROD-488 — o app instalado sabe escurecer as barras com o fundo de uma janela da página? */
 let temEsmaecer = false;
+/** D-PROD-505 — o app instalado abre o pop-up do sistema preso a um botão da página? */
+let temMenu = false;
+
+/** O app do iPhone instalado abre o pop-up do sistema preso a um botão (D-PROD-505)? */
+export function menuDoSistemaDisponivel() {
+  return temMenu;
+}
 
 /** O app do iPhone instalado traz a lista de opções do sistema? */
 export function listaDoSistemaDisponivel() {
@@ -242,11 +249,13 @@ export function conferirRecursosNativos() {
     .then((/** @type {any} */ r) => {
       temLista = Number(r?.lista) >= 1;
       temEsmaecer = Number(r?.esmaecer) >= 1;
+      temMenu = Number(r?.menu) >= 1;
       return temLista;
     })
     .catch(() => {
       temLista = false;
       temEsmaecer = false;
+      temMenu = false;
       return false;
     });
 }
@@ -256,6 +265,8 @@ export const abrirListaNativa = (pedido) => NavegacaoNativa.abrirLista(pedido);
 /** @param {Record<string, unknown>} troca só o que mudou: `opcoes`, `marcados`, `carregando`, `temMais`, `rodape` */
 export const atualizarListaNativa = (troca) => NavegacaoNativa.atualizarLista(troca);
 export const fecharListaNativa = () => NavegacaoNativa.fecharLista();
+/** @param {Record<string, unknown>} pedido `{ titulo, opcoes, x, y, largura, altura }` → `{ id }` | `{ cancelou }` */
+export const abrirMenuNativo = (pedido) => NavegacaoNativa.abrirMenu(pedido);
 
 /**
  * @param {{ aoMarcar: (ids: string[]) => void, aoPesquisar: (texto: string) => void, aoPedirMais: () => void }} p

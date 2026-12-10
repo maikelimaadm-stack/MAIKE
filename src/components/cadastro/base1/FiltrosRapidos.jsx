@@ -7,6 +7,7 @@ import { casaNoFiltroColuna, operadoresParaTipo, tipoFiltroDaColuna } from "./ca
 import { cn } from "@/lib/utils";
 import { nomesDaContagem, textoDoTotal } from "./contagemBase1";
 import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
+import { abrirMenuDoSistema, menuDoSistemaLigado } from "@/lib/nativo/menuDoSistema";
 
 /**
  * Faixa de filtros rápidos do motor Base1 (D-PROD-164).
@@ -403,6 +404,35 @@ export function JanelaDoFiltro({ rotulo, tipo, comCondicao, corNomes, ehCor, val
   const usaValor = Boolean(op);
   const valorDoCampo = usaValor ? (ehData ? isoDeBr(rasc.v1) : rasc.v1) : busca;
 
+  /** @param {string} k */
+  const escolherCondicao = (k) => {
+    setOpAberto(false);
+    if (!k) {
+      setRasc((r) => ({ ...r, op: "", v1: "", v2: "" }));
+      return;
+    }
+    // O que já estava escrito na pesquisa vira o valor da condição.
+    const escrito = busca.trim();
+    setRasc((r) => ({ ...r, op: k, v1: r.v1 || (ehData ? "" : escrito) }));
+    if (escrito) setBusca("");
+  };
+
+  // D-PROD-505 — no iPhone, o pop-up da condição é o do sistema, preso ao botão. Sem ele, abre o da página.
+  /** @param {HTMLElement} botao */
+  const abrirCondicoes = (botao) => {
+    if (opAberto || !menuDoSistemaLigado()) {
+      setOpAberto((a) => !a);
+      return;
+    }
+    abrirMenuDoSistema(botao, {
+      titulo: "Condição",
+      opcoes: ops.map(([k, rot], i) => ({ id: k, titulo: rot, marcado: op === k, grupo: i === 1 })),
+    }).then((r) => {
+      if (r === null) setOpAberto(true);
+      else if ("id" in r) escolherCondicao(r.id);
+    });
+  };
+
   const condicao = comCondicao ? (
     <button
       type="button"
@@ -411,7 +441,7 @@ export function JanelaDoFiltro({ rotulo, tipo, comCondicao, corNomes, ehCor, val
       title={op ? `Condição: ${rotuloOp(op)}` : "Condição"}
       aria-expanded={opAberto}
       className={cn("b1-pq__cond b1-fr-regra__sel", op && "is-on")}
-      onClick={() => setOpAberto((a) => !a)}
+      onClick={(e) => abrirCondicoes(e.currentTarget)}
     >
       <ListFilter className="b1-fr-regra__sel-ic" size={14} aria-hidden />
       {op ? <span className="b1-pq__cond-simb" aria-hidden>{simboloOp(op)}</span> : null}
@@ -450,17 +480,7 @@ export function JanelaDoFiltro({ rotulo, tipo, comCondicao, corNomes, ehCor, val
             role="option"
             aria-selected={op === k}
             className={cn("mk-sel-op b1-fr-op b1-fr-regra__opt", op === k && "is-on")}
-            onClick={() => {
-              setOpAberto(false);
-              if (!k) {
-                setRasc((r) => ({ ...r, op: "", v1: "", v2: "" }));
-                return;
-              }
-              // O que já estava escrito na pesquisa vira o valor da condição.
-              const escrito = busca.trim();
-              setRasc((r) => ({ ...r, op: k, v1: r.v1 || (ehData ? "" : escrito) }));
-              if (escrito) setBusca("");
-            }}
+            onClick={() => escolherCondicao(k)}
           >
             <span className="b1-fr-op__txt">{rot}</span>
             {op === k ? <Check className="mk-sel-op__check" size={15} aria-hidden /> : null}
