@@ -196,7 +196,8 @@ public class NavegacaoNativaPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "recursos", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "abrirLista", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "atualizarLista", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "fecharLista", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "fecharLista", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "abrirMenu", returnType: CAPPluginReturnPromise)
     ]
 
     /// D-PROD-485 — a lista aberta agora (uma por vez).
@@ -335,7 +336,7 @@ public class NavegacaoNativaPlugin: CAPPlugin, CAPBridgedPlugin {
     /// D-PROD-485 — o que este build do app sabe fazer além das barras. A página pergunta uma vez, ao abrir.
     /// D-PROD-488 — `esmaecer`: as barras escurecem com o fundo de uma janela da página.
     @objc func recursos(_ call: CAPPluginCall) {
-        call.resolve(["lista": 1, "esmaecer": 1])
+        call.resolve(["lista": 1, "esmaecer": 1, "menu": 1])
     }
 
     /// D-PROD-485 — abre a lista de opções do sistema e devolve a escolha.
@@ -418,6 +419,49 @@ public class NavegacaoNativaPlugin: CAPPlugin, CAPBridgedPlugin {
         DispatchQueue.main.async { [weak self] in
             self?.lista?.fecharPelaPagina()
             call.resolve()
+        }
+    }
+
+    /// D-PROD-505 — o pop-up do sistema preso a um botão da página.
+    /// `{ titulo, opcoes: [{ id, titulo, simbolo, marcado, destrutivo, grupo }], x, y, largura, altura }`
+    /// (o retângulo do botão, em pontos da página) → `{ id }` | `{ cancelou }`
+    @objc func abrirMenu(_ call: CAPPluginCall) {
+        let opcoes: [OpcaoDoMenu] = (call.getArray("opcoes") ?? []).compactMap { bruto in
+            guard let o = bruto as? JSObject, let id = o["id"] as? String, let titulo = o["titulo"] as? String else { return nil }
+            return OpcaoDoMenu(
+                id: id,
+                titulo: titulo,
+                simbolo: o["simbolo"] as? String,
+                marcado: (o["marcado"] as? Bool) ?? false,
+                destrutivo: (o["destrutivo"] as? Bool) ?? false,
+                grupo: (o["grupo"] as? Bool) ?? false
+            )
+        }
+        let titulo = call.getString("titulo") ?? ""
+        let alvo = CGRect(
+            x: call.getDouble("x") ?? 0,
+            y: call.getDouble("y") ?? 0,
+            width: max(call.getDouble("largura") ?? 1, 1),
+            height: max(call.getDouble("altura") ?? 1, 1)
+        )
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self, let dono = self.bridge?.viewController, let web = self.bridge?.webView else {
+                call.reject("O pop-up do sistema não está disponível.")
+                return
+            }
+            guard !opcoes.isEmpty else {
+                call.reject("Sem opções.")
+                return
+            }
+            guard dono.presentedViewController == nil else {
+                call.reject("Já há uma janela do sistema aberta.")
+                return
+            }
+            let menu = MenuDoBotao(opcoes: opcoes, titulo: titulo)
+            menu.aoTerminar = { id in
+                if let id = id { call.resolve(["id": id]) } else { call.resolve(["cancelou": true]) }
+            }
+            MenuDoBotao.abrir(menu, de: dono, em: web, alvo: alvo, estilo: self.casa?.estilo ?? .unspecified)
         }
     }
 

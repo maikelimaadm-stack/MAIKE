@@ -14213,4 +14213,19 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `inicioD504` (novo); `abasNativasIosD480` (A1) e `mobileShellV2` (MSH5) passam a esperar 5 abas.
 - **Relatório:** [`MAIKE-INICIO-D504-REPORT.md`](./MAIKE-INICIO-D504-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-505 -->
+## D-PROD-505 — No iPhone, o pop-up da condição do filtro é o do sistema, preso ao botão
+
+**Data:** 2026-12-10 · **Origem:** o proprietário mostrou as fotos do iPhone e pediu que a abertura da condição do filtro seja o pop-up da Apple, e não a lista desenhada pela página · **Migration:** nenhuma · **Servidor:** não muda · **Build novo do app:** **precisa** (código nativo novo)
+
+- **Por quê:** no iPhone, a lista de condições do filtro (Sem condição, É igual a, Contém…) abria desenhada pela página, por cima da lista de valores. O resto da tela já usa as peças do aparelho.
+- **Decisão:**
+  1. **O pop-up é do sistema.** `ios/App/App/MenuNativo.swift` abre um pop-up do sistema preso ao botão que a página indica, com a marca na opção escolhida e um espaço depois de "Sem condição". Fica no plugin `NavegacaoNativa`: `abrirMenu`.
+  2. **A página descreve, o sistema desenha, a escolha volta.** `src/lib/nativo/menuDoSistema.js` manda as opções e o retângulo do botão. A escolha passa pelo mesmo código da lista da página (`escolherCondicao`).
+  3. **Ligado nesta decisão:** o botão de condição da janela de filtro do motor Base1 (`FiltrosRapidos`).
+  4. **O app instalado pode ser de antes:** o app responde `menu: 1` em `recursos`. Sem isso, e em qualquer falha, abre a lista da página, como antes. Por isso a página pode ser publicada antes do build.
+- **R14 (paridade):** as mesmas opções, na mesma ordem e com a mesma ação no app, no site e no Android; no iPhone quem desenha é o aparelho (D-PROD-461). `menuDoSistema.js` não pergunta pela plataforma.
+- **Não muda:** o mapa, o servidor, o banco, os filtros e as contas do filtro, o site e o Android.
+- **Próximas:** a barra do topo com a lupa que abre a pesquisa e o ⚡ de mais ações com pop-up; o pop-up do usuário; os Módulos em cards com ícones novos.
+- **Relatório:** [`MAIKE-MENU-CONDICAO-D505-REPORT.md`](./MAIKE-MENU-CONDICAO-D505-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-506 -->
