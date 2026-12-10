@@ -43,6 +43,14 @@ if (isAppNativo()) ligarBotaoVoltar({ App: AppNativo })
 // iOS: seletor de data nativo e hápticos leves (fora do iOS não faz nada).
 ligarComportamentoNativoIos()
 
+// PWA (Microsoft Store/instalar pelo navegador): só no site. O service worker apenas mostra a página "sem internet"
+// ao abrir sem conexão; não guarda o app (a versão nova do site vem da conferência acima). No app nativo não se registra.
+if (!isAppNativo() && import.meta.env.PROD && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+  });
+}
+
 // SQLite no app: o banco do aparelho começa a abrir já, junto com a tela (no site responde na hora, sem fazer nada).
 // Assim o mapa não espera a abertura do banco quando pergunta o que está na fila.
 marcarTempoDeAbertura('inicio')
