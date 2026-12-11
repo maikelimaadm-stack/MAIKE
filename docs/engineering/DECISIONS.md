@@ -14890,4 +14890,17 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 
 > **Numeração:** as PRs #658 (D-PROD-560) e #659 (D-PROD-561) estavam abertas. Esta é a **D-PROD-562**; o marcador passa a D-PROD-563. Conferir de novo antes do merge (regra A5).
 
-<!-- Próxima decisão: D-PROD-563 -->
+## D-PROD-563 — Suporte, Política e Termos abrem uma página só, sem empilhar
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: "suporte, política, termos etc isso fica abrindo páginas e páginas juntos, tem que resolver isso no meu código atual" · **Migration:** nenhuma
+
+- **Causa:** no site, `abrirPaginaPublica` (D-PROD-537) abria cada página com `window.open(url, "_blank", "noopener,noreferrer")`: cada clique criava uma aba nova. No app, dois toques seguidos (ou dois eventos do mesmo toque) chamavam o navegador interno duas vezes e empilhavam navegadores.
+- **Decisão (site):** as páginas públicas abrem sempre na mesma aba, de nome fixo `mak-paginas-legais`. O próximo clique reaproveita essa aba e a traz para a frente. O `opener` da aba é cortado logo depois de abrir.
+- **Decisão (app):** um navegador interno por vez. Enquanto um está abrindo, ou até 1,5 s depois, outra chamada é ignorada. Se ainda há um aberto, ele fecha antes de abrir o outro (o evento `browserFinished` avisa quando a pessoa fecha).
+- Os endereços das páginas não mudam. Nenhuma regra, salvamento ou tela muda.
+- **R14/R15:** a mesma regra no app (iPhone e Android), no site no computador e no site no celular. Chega pela web, sem build novo do app.
+- **Testes:** `tests/smoke/paginasLegaisUmaJanelaD563.test.js`, `tests/smoke/paginaPublicaNavegadorD537.test.jsx`, `tests/smoke/contaDoCelularD495.test.jsx`.
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-563, que é esta; o marcador passa a D-PROD-564. Conferir de novo antes do merge (regra A5).
+
+<!-- Próxima decisão: D-PROD-564 -->

@@ -21,7 +21,9 @@ vi.mock("@capacitor/core", () => ({
 const Browser = vi.hoisted(() => ({ open: vi.fn(async () => {}) }));
 vi.mock("@capacitor/browser", () => ({ Browser }));
 
-const { abrirPaginaPublica, enderecoDaPaginaPublica } = await import("@/lib/nativo/abrirPaginaPublica");
+const { abrirPaginaPublica, enderecoDaPaginaPublica, esquecerAberturasDaPaginaPublica, JANELA_DAS_PAGINAS } = await import(
+  "@/lib/nativo/abrirPaginaPublica"
+);
 const { SITE_OFICIAL } = await import("@/lib/legal/infoLegal");
 
 const ler = (/** @type {string} */ p) => readFileSync(join(process.cwd(), p), "utf8");
@@ -30,6 +32,7 @@ let abrirAba;
 beforeEach(() => {
   cap.platform = "web";
   vi.clearAllMocks();
+  esquecerAberturasDaPaginaPublica();
   abrirAba = vi.spyOn(window, "open").mockImplementation(() => null);
 });
 afterEach(() => {
@@ -53,6 +56,7 @@ describe("D-PROD-537 — página pública no navegador", () => {
     for (const plataforma of ["ios", "android"]) {
       cap.platform = plataforma;
       Browser.open.mockClear();
+      esquecerAberturasDaPaginaPublica();
       expect(await abrirPaginaPublica("privacidade")).toBe(true);
       expect(Browser.open).toHaveBeenCalledWith({ url: `${SITE_OFICIAL}/privacidade` });
     }
@@ -62,10 +66,12 @@ describe("D-PROD-537 — página pública no navegador", () => {
     Browser.open.mockClear();
     await abrirPaginaPublica("termos");
     expect(Browser.open).not.toHaveBeenCalled();
-    expect(abrirAba).toHaveBeenCalledWith(`${window.location.origin}/termos`, "_blank", "noopener,noreferrer");
+    // D-PROD-563: no site, a aba de nome fixo (reaproveitada), não uma aba nova a cada clique.
+    expect(abrirAba).toHaveBeenCalledWith(`${window.location.origin}/termos`, JANELA_DAS_PAGINAS);
 
     cap.platform = "ios";
     abrirAba.mockClear();
+    esquecerAberturasDaPaginaPublica();
     Browser.open.mockRejectedValueOnce(new Error("não implementado"));
     await abrirPaginaPublica("suporte");
     expect(abrirAba).toHaveBeenCalledWith(`${SITE_OFICIAL}/suporte`, "_blank", "noopener,noreferrer");
@@ -126,7 +132,7 @@ describe("D-PROD-537 — página pública no navegador", () => {
         link.dispatchEvent(evento);
       });
       expect(evento.defaultPrevented).toBe(true);
-      expect(abrirAba).toHaveBeenCalledWith(`${window.location.origin}/${nome}`, "_blank", "noopener,noreferrer");
+      expect(abrirAba).toHaveBeenCalledWith(`${window.location.origin}/${nome}`, JANELA_DAS_PAGINAS);
     }
 
     cap.platform = "ios";
