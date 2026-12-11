@@ -86,6 +86,12 @@ const escolher = async (input, opcao) => {
   const item = screen.queryByRole("option", { name: opcao }) ?? (await screen.findByRole("option", { name: opcao }));
   await act(async () => fireEvent.click(item));
 };
+/** D-PROD-543: escolha curta (Tipo de entrada, Forma do preço) é o seletor do sistema, sem pesquisa: abre pelo campo. */
+const escolherNaLista = async (rotulo, opcao) => {
+  await act(async () => fireEvent.click(screen.getByRole("combobox", { name: rotulo })));
+  const item = screen.queryByRole("option", { name: opcao }) ?? (await screen.findByRole("option", { name: opcao }));
+  await act(async () => fireEvent.click(item));
+};
 const salvar = () => fireEvent.submit(/** @type {HTMLFormElement} */ (document.getElementById("formulario-lote-base1")));
 
 /** Preenche o cabeçalho (pasto de destino e tipo) e as linhas dadas. */
@@ -102,10 +108,18 @@ const preencher = async ({ tipo = "INVENTÁRIO", linhas = [] } = {}) => {
     if (l.peso) fireEvent.change(screen.getByLabelText(`Peso de chegada da linha ${i + 1}`), { target: { value: l.peso } });
   }
   fireEvent.click(screen.getByRole("tab", { name: "Motivo" }));
-  await escolher(screen.getByPlaceholderText("BUSCAR MOTIVO..."), tipo);
+  await escolherNaLista("Tipo de entrada", tipo);
 };
 
 describe("Entrada de animais — cabeçalho + linhas (uma por categoria)", () => {
+  it("D-PROD-543: Tipo de entrada é escolha curta, sem pesquisa e com a seta do seletor", async () => {
+    await renderForm();
+    fireEvent.click(screen.getByRole("tab", { name: "Motivo" }));
+    expect(screen.queryByPlaceholderText("BUSCAR MOTIVO...")).toBeNull();
+    const campo = screen.getByRole("combobox", { name: "Tipo de entrada" });
+    expect(campo.classList.contains("b1-select-btn")).toBe(true);
+  });
+
   it("sem campo de nome: o rótulo é automático e só de leitura; o número aparece como Nº da entrada", async () => {
     await renderForm();
     expect(screen.queryByPlaceholderText("NOME DO LOTE")).toBeNull();
@@ -192,7 +206,7 @@ describe("Entrada de animais — compra", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Motivo" }));
     // GTA vazio: aviso
     expect(screen.getByTestId("aviso-sem-gta")).toBeTruthy();
-    await escolher(screen.getByPlaceholderText("FORMA DO PREÇO..."), "POR @");
+    await escolherNaLista("Forma do preço", "POR @");
     fireEvent.change(screen.getByLabelText("Valor do preço (R$)"), { target: { value: "310" } });
     fireEvent.change(screen.getByLabelText("Frete (R$)"), { target: { value: "1000" } });
     expect(screen.getByLabelText("Divisor da @ (kg)").value).toBe("30");
