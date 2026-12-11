@@ -37,11 +37,12 @@ const ExcluirConta = ({ autenticado }) => (
     <SecaoLegal id="como" titulo="Como pedir">
       <ul className="list-disc space-y-1.5 pl-5">
         <li>
-          <strong>No aplicativo:</strong> menu da conta (Configurações / Perfil) &gt; &quot;Excluir minha conta&quot;.
-          Essa opção está sendo incluída no aplicativo; enquanto isso, o pedido pode ser feito pelo e-mail abaixo.
+          <strong>No aplicativo e no site:</strong> toque no seu nome no topo (Conta) &gt; &quot;Minha conta&quot; &gt;
+          &quot;Excluir minha conta&quot;. O dono da organização, na mesma tela, transfere a propriedade para outro usuário
+          ou usa &quot;Excluir organização&quot;.
         </li>
         <li>
-          <strong>Por e-mail:</strong> escreva para <EmailSuporte />, informando o seu login e a organização. Os
+          <strong>Por e-mail</strong> (se não conseguir entrar no app): escreva para <EmailSuporte />, informando o seu login e a organização. Os
           pedidos feitos por e-mail são atendidos em até 15 dias.
         </li>
       </ul>

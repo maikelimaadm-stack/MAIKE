@@ -28,6 +28,10 @@ Guideline 4.2, why this is not just a website: the app relies on native iOS syst
 
 The AI assistant feature is turned off in the iOS app.
 
+Account deletion (guideline 5.1.1(v)): tap the account button (your name/initial) at the top of the screen > "Minha conta" > "Excluir minha conta", then confirm by typing EXCLUIR. Any signed-in user can delete their own account, with no special permission. The owner of an organization is asked to first transfer ownership to another user or to delete the whole organization, both on the same screen ("Transferir propriedade" / "Excluir organização"). The demo user is the owner of the demo organization, so for this account the flow goes through "Excluir organização" (type the organization name to confirm). Completing it ends the demo account access, so please let us know if you need it restored. Public page: https://www.makgestao.com/excluir-conta.
+
+Privacy, terms and support inside the app: on the sign-in screen (links at the bottom) and, after sign-in, in the account sheet under "Ajuda" (Política de Privacidade, Termos de Uso, Suporte).
+
 Privacy: the app includes PrivacyInfo.xcprivacy. Privacy Policy: https://www.makgestao.com/privacidade. Support page: https://www.makgestao.com/suporte. Terms: https://www.makgestao.com/termos. Support contact: maike.lima.adm@gmail.com.
 
 Seller: Maike Lima (individual developer account).
@@ -36,7 +40,11 @@ Seller: Maike Lima (individual developer account).
 
 ## Antes de enviar
 
-1. Preencha as credenciais do revisor no campo próprio do App Store Connect, nunca neste arquivo (ver `docs/conta-demo-revisor.md`).
-2. Quando a exclusão de conta dentro do app for publicada, acrescente nas notas o caminho exato da tela (`Account deletion: Settings > ...`).
+1. Preencha as credenciais do revisor no campo próprio do App Store Connect, nunca neste arquivo (ver `docs/conta-demo-revisor.md`). A conta demo já existe em produção.
+2. A exclusão de conta já está no app (D-PROD-512) e o caminho está nas notas acima.
 3. Confira que cada item da lista de recursos nativos existe no build enviado.
 4. A IA continua desligada no iOS.
+5. Durante a revisão, não publique pacote novo de atualização do app (`app-atualizacao/ultima.json`): o revisor vê o mesmo conteúdo do build enviado.
+6. O app é de iPhone e iPad (D-PROD-461): a ficha precisa de capturas de tela do iPhone 6,9" e do iPad 13".
+7. A versão criada no App Store Connect é a **1.0** (o `MARKETING_VERSION` do projeto). O número do build é escolhido pelo Codemagic.
+8. Rótulo de privacidade: declarar os mesmos tipos do `ios/App/App/PrivacyInfo.xcprivacy`, todos ligados à pessoa, sem rastreamento, só para o funcionamento do app.
