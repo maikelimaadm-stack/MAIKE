@@ -16,6 +16,8 @@
 @import "./styles/mk-cartoes.css";
 @import "./styles/mk-unificado.css";
 @import "./styles/mk-topnav.css";
+/* D-PROD-564: menu lateral do computador, avatar da conta e os menus suspensos da folha da conta. */
+@import "./styles/mk-menu-lateral.css";
 @import "./styles/base1-design-tokens.css";
 @import "./styles/base1-design.css";
 @import "./styles/base1-paleta-tailwind.css";

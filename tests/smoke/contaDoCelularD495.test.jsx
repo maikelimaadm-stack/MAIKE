@@ -2,9 +2,9 @@
  * D-PROD-495 — a conta e a troca de empresa no celular, com o `Layout` montado (o proprietário: "quando eu clico no
  * meu usuário, abre o POP de configuração […] Essas coisas tem que ser tudo padrão").
  *   C1: tocar no usuário abre a folha "Conta": quem está na conta, as linhas em grupos, o tema com ✓ e o Sair.
- *   C2: "Trocar empresa" abre a lista de empresas inteira, com ✓ na atual; escolher troca a empresa.
+ *   C2 (D-PROD-564): "Trocar empresa" abre um menu suspenso preso à linha, com ✓ na atual; escolher troca a empresa.
  *   C3: o título do cabeçalho se toca e abre a mesma lista.
- *   C4: escolher um tema na folha troca o tema e fecha a folha.
+ *   C4 (D-PROD-564): "Tema" abre um menu suspenso preso à linha; escolher troca o tema e a folha fica aberta.
  *   C5: no computador a folha não existe: o menu de sempre, preso ao botão.
  *   C6 (D-PROD-521): a folha da conta tem a pesquisa no alto, que filtra as linhas pelo nome, e o "Concluído".
  * D-PROD-521: no iPhone a conta também abre a folha da página (sem o pop-up do sistema da D-PROD-506).
@@ -123,13 +123,17 @@ describe("D-PROD-495 — a conta no celular", () => {
     await waitFor(() => expect(within(menu).getByRole("menuitem", { name: /Trocar empresa/ })).toBeTruthy());
     const empresa = within(menu).getByRole("menuitem", { name: /Trocar empresa/ });
     expect(empresa.querySelector(".mk-fm__valor")?.textContent).toBe("Retiro");
-    expect(empresa.querySelector(".mk-fm__seta")).not.toBeNull();
-    // D-PROD-529: "Sistema" com a sincronização e o tema (o tema atual à direita, com a setinha)
+    // D-PROD-564: a linha abre um menu suspenso (a seta de subir e descer), não outra folha
+    expect(empresa.querySelector(".mk-fm__seta--suspenso")).not.toBeNull();
+    expect(empresa.getAttribute("aria-haspopup")).toBe("menu");
+    // D-PROD-529/563: "Sistema" com a sincronização e o tema (o tema atual à direita); as Configurações Gerais
+    // ficam no módulo Administração
     const sistema = /** @type {HTMLElement} */ (menu.querySelector('.mk-fm__secao[aria-label="Sistema"]'));
-    expect([...sistema.querySelectorAll(".mk-fm__linha")].map((b) => b.getAttribute("data-item"))).toEqual(["configuracoes", "sincronizacao", "tema"]);
+    expect([...sistema.querySelectorAll(".mk-fm__linha")].map((b) => b.getAttribute("data-item"))).toEqual(["sincronizacao", "tema"]);
+    expect(within(menu).queryByRole("menuitem", { name: /Configurações Gerais/ })).toBeNull();
     const linhaTema = within(menu).getByRole("menuitem", { name: /Tema/ });
     expect(linhaTema.querySelector(".mk-fm__valor")?.textContent).toBe("Sistema");
-    expect(linhaTema.querySelector(".mk-fm__seta")).not.toBeNull();
+    expect(linhaTema.querySelector(".mk-fm__seta--suspenso")).not.toBeNull();
     expect(within(menu).queryAllByRole("menuitemradio")).toHaveLength(0);
     // os ícones são de uma cor só: nenhum traz cor própria
     for (const icone of menu.querySelectorAll(".mk-fm__icone")) expect(/** @type {HTMLElement} */ (icone).getAttribute("style")).toBeNull();
@@ -175,21 +179,31 @@ describe("D-PROD-495 — a conta no celular", () => {
     abrir.mockRestore();
   });
 
-  it("C2: 'Trocar empresa' abre a lista de empresas inteira, com ✓ na atual; escolher troca a empresa", async () => {
+  it("C2: 'Trocar empresa' abre um menu suspenso preso à linha, com ✓ na atual; escolher troca a empresa", async () => {
     await montar();
     await clicar(await screen.findByTestId("botao-da-conta"));
     const menu = screen.getByTestId("folha-da-conta");
     await waitFor(() => expect(within(menu).getByRole("menuitem", { name: /Trocar empresa/ })).toBeTruthy());
-    await clicar(within(menu).getByRole("menuitem", { name: /Trocar empresa/ }));
+    const linha = within(menu).getByRole("menuitem", { name: /Trocar empresa/ });
+    await clicar(linha);
 
-    expect(screen.queryByTestId("folha-da-conta")).toBeNull();
-    const lista = /** @type {HTMLElement} */ (folha("Trocar empresa"));
-    expect(lista.getAttribute("data-detent")).toBe("medium");
-    const linhas = [...lista.querySelectorAll("button")].filter((b) => /Retiro|Fazenda Boa Vista/.test(b.textContent || ""));
-    expect(linhas).toHaveLength(2);
-    await clicar(/** @type {Element} */ (linhas.find((b) => /Fazenda Boa Vista/.test(b.textContent || ""))));
-    expect(localStorage.getItem("empresa_selecionada_id")).toBe("e2");
+    // a folha da conta fica aberta e nenhuma outra folha abre
+    expect(screen.getByTestId("folha-da-conta")).toBeTruthy();
     expect(folha("Trocar empresa")).toBeNull();
+    expect(linha.getAttribute("aria-expanded")).toBe("true");
+    const suspenso = await screen.findByTestId("suspenso-empresa");
+    const opcoes = within(suspenso).getAllByRole("menuitemradio");
+    expect(opcoes.map((o) => o.textContent)).toEqual(["Retiro", "Fazenda Boa Vista"]);
+    expect(opcoes.filter((o) => o.getAttribute("aria-checked") === "true").map((o) => o.textContent)).toEqual(["Retiro"]);
+    await clicar(/** @type {Element} */ (opcoes.find((o) => /Fazenda Boa Vista/.test(o.textContent || ""))));
+    expect(localStorage.getItem("empresa_selecionada_id")).toBe("e2");
+    await waitFor(() => expect(screen.queryByTestId("suspenso-empresa")).toBeNull());
+    // a linha mostra a empresa nova
+    await waitFor(() =>
+      expect(within(screen.getByTestId("folha-da-conta")).getByRole("menuitem", { name: /Trocar empresa/ }).querySelector(".mk-fm__valor")?.textContent).toBe(
+        "Fazenda Boa Vista",
+      ),
+    );
   });
 
   it("C3: o título do cabeçalho se toca e abre a mesma lista de empresas", async () => {
@@ -202,21 +216,20 @@ describe("D-PROD-495 — a conta no celular", () => {
     expect(folha("Trocar empresa")?.getAttribute("data-detent")).toBe("medium");
   });
 
-  it("C4: a linha do Tema abre a escolha; escolher troca o tema e fecha a folha", async () => {
+  it("C4: a linha do Tema abre um menu suspenso; escolher troca o tema e a folha fica aberta", async () => {
     await montar();
     await clicar(await screen.findByTestId("botao-da-conta"));
     const menu = screen.getByTestId("folha-da-conta");
     await clicar(within(menu).getByRole("menuitem", { name: /Tema/ }));
-    expect(screen.queryByTestId("folha-da-conta")).toBeNull();
-    const escolha = screen.getByTestId("folha-do-tema");
+    expect(screen.getByTestId("folha-da-conta")).toBeTruthy();
+    const escolha = await screen.findByTestId("suspenso-tema");
     const temas = within(escolha).getAllByRole("menuitemradio");
     expect(temas.map((t) => t.textContent)).toEqual(["Sistema", "Claro", "Escuro"]);
     expect(temas.filter((t) => t.getAttribute("aria-checked") === "true")).toHaveLength(1);
     await clicar(within(escolha).getByRole("menuitemradio", { name: "Escuro" }));
     expect(document.documentElement.getAttribute("data-tema")).toBe("escuro");
-    expect(screen.queryByTestId("folha-do-tema")).toBeNull();
-    // aberta de novo, a linha do Tema diz Escuro
-    await clicar(screen.getByTestId("botao-da-conta"));
+    await waitFor(() => expect(screen.queryByTestId("suspenso-tema")).toBeNull());
+    // a linha do Tema diz Escuro, com a folha ainda aberta
     expect(within(screen.getByTestId("folha-da-conta")).getByRole("menuitem", { name: /Tema/ }).querySelector(".mk-fm__valor")?.textContent).toBe("Escuro");
   });
 
@@ -271,13 +284,13 @@ describe("D-PROD-521 — a pesquisa e o 'Concluído' da folha da conta", () => {
     });
     expect([...menu.querySelectorAll(".mk-fm__linha")].map((b) => b.getAttribute("data-item"))).toEqual(["minha-conta"]);
 
-    // escolher uma linha achada pela pesquisa age como sempre: fecha a folha
+    // escolher uma linha achada pela pesquisa age como sempre: o Tema abre o menu suspenso dele (D-PROD-564)
     await act(async () => {
       fireEvent.change(campo, { target: { value: "tema" } });
     });
     await clicar(within(menu).getByRole("menuitem", { name: /Tema/ }));
-    expect(screen.queryByTestId("folha-da-conta")).toBeNull();
-    expect(screen.getByTestId("folha-do-tema")).toBeTruthy();
+    expect(screen.getByTestId("folha-da-conta")).toBeTruthy();
+    expect(await screen.findByTestId("suspenso-tema")).toBeTruthy();
   });
 
   it("C6b: o 'Concluído' fecha a folha, e ao abrir de novo a pesquisa volta vazia", async () => {
@@ -303,14 +316,19 @@ describe("D-PROD-495 — a conta no computador", () => {
     await montar();
     // o botão da folha mora no cabeçalho do celular (escondido no computador pela folha de estilos)
     expect((await screen.findByTestId("botao-da-conta")).closest(".mk-mhdr")).not.toBeNull();
+    // D-PROD-564: o avatar redondo (a inicial) abre o menu; o tema fica no submenu "Tema"
     const doComputador = /** @type {HTMLElement} */ (
-      [...document.querySelectorAll("button[aria-haspopup='menu']")].find((b) => !b.closest(".mk-mhdr") && b.querySelector(".rounded-full"))
+      [...document.querySelectorAll("button[aria-haspopup='menu'][data-testid='menu-do-usuario']")].find((b) => !b.closest(".mk-mhdr"))
     );
     expect(doComputador).toBeTruthy();
+    expect(doComputador.classList.contains("mk-avatar-conta")).toBe(true);
     await act(async () => {
       fireEvent(doComputador, new MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }));
     });
-    expect(screen.getByTestId("seletor-tema")).toBeTruthy();
+    await act(async () => {
+      fireEvent.keyDown(screen.getByTestId("conta-tema"), { key: "ArrowRight" });
+    });
+    expect(await screen.findByTestId("seletor-tema")).toBeTruthy();
     expect(screen.queryByTestId("folha-da-conta")).toBeNull();
   });
 });

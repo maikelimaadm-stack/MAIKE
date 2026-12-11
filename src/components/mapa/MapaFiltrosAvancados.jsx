@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { FilterX } from "lucide-react";
 import MapaFiltroSelecao from "./MapaFiltroSelecao";
+import Chave from "@/components/ui/chave";
 import { filtroSemRestricao } from "@/lib/mapaFiltroSelecao";
 import { MapaFiltrosHeaderRightCtx, MapaFiltrosLimparCtx } from "./MapaFiltrosPainel";
 import { LEGENDA_FORRAGEM, MARCA_OLHO } from "@/domain/pastagem/farolForragem";
@@ -238,17 +239,16 @@ export default function MapaFiltrosAvancados({
               <span>Mostrar no mapa</span>
             </div>
             <div className="mk-map-layer-list" role="group" aria-label="Camadas">
+              {/* D-PROD-564: cada camada é uma linha "nome · chave" (o interruptor único do sistema). */}
               {availableLayers.map((item) =>
-            <button
+            <Chave
               key={item.label}
-              type="button"
-              role="checkbox"
-              aria-checked={item.checked}
+              className="mk-map-layer-row"
+              checked={Boolean(item.checked)}
+              onCheckedChange={() => item.onChange()}
               aria-label={item.label}
-              className="mk-map-layer-row mk-check-row"
-              onClick={() => item.onChange()}>
-                  <span className="mk-map-layer-row__txt">{item.label}</span>
-                </button>
+              data-testid={`mapa-camada-${item.id}`}
+              label={<span className="mk-map-layer-row__txt">{item.label}</span>} />
             )}
             </div>
           </div>

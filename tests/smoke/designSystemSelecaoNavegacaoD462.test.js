@@ -9,8 +9,9 @@
  * Fase 4: menus, popovers, folhas, navegação e cabeçalhos.
  *   N1: ds-navegacao.css depois de ds-selecao.css; limpo como os outros (só .ds-menu/.ds-janela sem ids).
  *   N2: um cartão de menu só (superfície sólida, borda, raio --ds-r-menu, --ds-s2, sem vidro); item escolhido
- *       neutro; destrutivo --ds-erro. Submenu do topo sem verde de fundo.
- *   N3: menu superior ativo = texto 600 + sublinhado verde de 2px; abas = cápsula --ds-superficie-3;
+ *       neutro; destrutivo --ds-erro. D-PROD-564: a tela aberta no menu lateral sem verde de fundo.
+ *   N3: menu lateral (D-PROD-564, no lugar do menu superior) com a tela aberta na seleção do sistema;
+ *       abas = cápsula --ds-superficie-3;
  *       barra de baixo ativa = traço verde em cima.
  *   N4: folha de baixo sólida; <PopoverContent> e <DialogContent> com a caixa do DS (.ds-menu/.ds-janela).
  */
@@ -138,7 +139,7 @@ describe("S5: interruptor e caixa de seleção", () => {
 
 describe("N2: menus e popovers", () => {
   it("um cartão só: superfície sólida, borda, raio de menu, s2, sem vidro", () => {
-    const b = bloco(navegacao, [".mk-menu", ".mk-topnav-sub", ".mg-b1-glass-pop:not(.mg-pill-select-panel)", ".b1ref .fpop"]);
+    const b = bloco(navegacao, [".mk-menu", ".mg-b1-glass-pop:not(.mg-pill-select-panel)", ".b1ref .fpop"]);
     expect(b).toContain("background: var(--ds-superficie) !important");
     expect(b).toContain("border: 1px solid var(--ds-borda) !important");
     expect(b).toContain("border-radius: var(--ds-r-menu) !important");
@@ -146,28 +147,35 @@ describe("N2: menus e popovers", () => {
     expect(b).toContain("backdrop-filter: none !important");
   });
   it("escolhido neutro em 650; destrutivo em --ds-erro", () => {
-    const esc = bloco(navegacao, ['[data-state="checked"]', ".mk-topnav-sub__item.is-on"]);
+    const esc = bloco(navegacao, ['.mk-menu :is([role="menuitemcheckbox"], [role="menuitemradio"])[data-state="checked"]']);
     expect(esc).toContain("var(--ds-superficie-3)");
     expect(esc).toContain("font-weight: 650 !important");
     expect(esc).not.toContain("acento");
     expect(bloco(navegacao, [".mg-b1-menuitem.is-danger"])).toContain("color: var(--ds-erro) !important");
   });
-  it("submenu do topo marcado sem verde de fundo", () => {
+  it("tela aberta no menu lateral sem verde de fundo (D-PROD-564)", () => {
     const layout = ler("src/Layout.jsx");
-    expect(layout).toContain('className="mk-topnav-sub absolute');
-    expect(layout).toMatch(/mk-topnav-sub__item[\s\S]{0,160}'is-on'/);
-    expect(layout).not.toContain("bg-emerald-50 text-emerald-800");
-    expect(layout).not.toContain("hover:bg-emerald-50");
+    const lateral = ler("src/components/navigation/NavegacaoLateral.jsx");
+    expect(layout).toContain("<NavegacaoLateral");
+    expect(layout).not.toContain("mk-topnav-sub");
+    expect(lateral).toMatch(/className="mk-ml__tela"[\s\S]{0,80}data-active=\{ativa \? "true"/);
+    for (const f of [layout, lateral]) {
+      expect(f).not.toContain("bg-emerald-50 text-emerald-800");
+      expect(f).not.toContain("hover:bg-emerald-50");
+    }
   });
 });
 
 describe("N3: navegação", () => {
-  it("menu superior: ativo 600 com sublinhado verde de 2px a 3px do pé", () => {
-    expect(bloco(navegacao, ['.mk-topnav .mk-topnav-item[data-active="true"])'])).toContain("font-weight: 600 !important");
-    const traco = bloco(navegacao, ['.mk-topnav-item[data-active="true"]):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)::after']);
-    expect(traco).toContain("height: 2px !important");
-    expect(traco).toContain("bottom: 3px !important");
-    expect(traco).toContain("background: var(--ds-acento) !important");
+  it("menu lateral (D-PROD-564): a tela aberta na seleção do sistema, neutra, com o ícone no verde de texto", () => {
+    const lateral = ler("src/styles/mk-menu-lateral.css");
+    const ativa = bloco(lateral, ['.mk-ml__tela[data-active="true"]', '.mk-ml__item[data-active="true"]']);
+    expect(ativa).toContain("background: var(--ds-superficie-3)");
+    expect(ativa).toContain("font-weight: 650");
+    expect(ativa).not.toContain("acento");
+    expect(bloco(lateral, ['.mk-ml__tela[data-active="true"] > svg'])).toContain("color: var(--ds-acento-texto)");
+    expect(semComentario(lateral)).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/);
+    expect(navegacao).not.toContain(".mk-topnav-item");
   });
   it("abas: cápsula, ativa em --ds-superficie-3 (sem verde, sem sublinhado)", () => {
     const b = bloco(navegacao, [".b1-panel-tab.is-active, .b1-panel-list__tab.is-active"]);

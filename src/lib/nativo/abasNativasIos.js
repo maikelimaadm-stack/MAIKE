@@ -30,12 +30,15 @@ const NavegacaoNativa = new Proxy(
   },
 );
 
-/** O símbolo do sistema de cada aba (o mesmo desenho do ícone da barra da página). */
+/**
+ * O símbolo do sistema de cada aba (o mesmo desenho do ícone da barra da página). D-PROD-564: "Módulos" é a grade
+ * (o ícone da página também) e "Entradas" usa as ripas da cerca (o ícone da tela Entrada de animais).
+ */
 export const SIMBOLO_DA_ABA = Object.freeze({
   inicio: "house",
   "pec-mapa-geral": "map",
-  __modulos: "folder",
-  "pec-lotes": "square.grid.2x2",
+  __modulos: "square.grid.2x2",
+  "pec-lotes": "rectangle.split.3x1",
   "pec-bebedouros": "drop",
 });
 

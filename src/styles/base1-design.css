@@ -7,16 +7,7 @@
  * Não edite à mão: os acertos do app ficam em base1-design-ajustes.css.
  */
 /*mk-topnav*/
-body.b1-tela .mk-topnav-header{border-color:var(--mk-sup-borda, var(--ds-borda-cartao))}
-body.b1-tela .mk-topnav{border-bottom:1px solid var(--mk-sup-borda, var(--ds-borda-cartao));box-shadow:none}
-body.b1-tela .mk-topnav .mk-topnav-item{position:relative;display:inline-flex;align-items:center;justify-content:center;align-self:stretch;gap:6px;min-height:40px;padding:0 12px;border:0;border-radius:0;background:transparent;box-shadow:none;color:var(--ds-texto-forte);font-weight:500;white-space:nowrap;cursor:pointer;transition:color 120ms ease}
-body.b1-tela .mk-topnav .mk-topnav-item:hover{color:var(--ds-texto)}
-body.b1-tela .mk-topnav .mk-topnav-item[data-active="true"]{color:var(--ds-acento-texto)}
-body.b1-tela .mk-topnav .mk-topnav-item[data-active="true"]::after{content:'';position:absolute;left:10px;right:10px;bottom:-1px;height:2px;background:var(--ds-acento);border-radius:2px 2px 0 0}
-body.b1-tela .mk-topnav .mk-topnav-item:focus-visible{outline:2px solid #5acbe9;outline-offset:-3px}
-body.b1-tela .mk-topnav .relative.group{align-self:stretch;display:flex}
 body.b1-tela header.mk-topnav-header{border-color:var(--mk-sup-borda, var(--ds-borda-cartao))}
-body.b1-tela .mk-topnav .relative.group > .absolute{top:100%;margin-top:0}
 /* Proposta (celular/tablet): sem abas — cada aba do desktop vira um cartão.
    No celular os campos ficam um embaixo do outro (regra do próprio sistema: .mg-b1-form-grid > * 1 / -1). */
 .cadastro-b1 .mg-shell--join-table > .mg-form-scroll.b1-form--secoes:not(#mk-padrao){padding:0;background:transparent;border-radius:0;box-shadow:none}

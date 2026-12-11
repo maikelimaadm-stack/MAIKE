@@ -425,7 +425,7 @@ describe('BARRA-3 — MapaGeral real: o que cada foco desenha', () => {
   it('o ⚙ abre o painel Filtro de sempre', async () => {
     await abrir();
     await act(async () => { fireEvent.click(barra().getByRole('button', { name: 'Filtros' })); });
-    expect(within(screen.getByRole('dialog', { name: 'Filtro' })).getByRole('checkbox', { name: 'Lotes' })).toBeInTheDocument();
+    expect(within(screen.getByRole('dialog', { name: 'Filtro' })).getByRole('switch', { name: 'Lotes' })).toBeInTheDocument();
   });
 
   it('D-PROD-471: as movimentações (dias de descanso) só são lidas com a cor "Situação do Pasto"; a aba Pontos não lê mais', async () => {
@@ -638,7 +638,8 @@ describe('BARRA-8 — D-PROD-326: cada aba com as suas camadas e os seus filtros
     await act(async () => { fireEvent.click(barra().getByRole('button', { name: 'Filtros' })); });
     return within(screen.getByRole('dialog', { name: 'Filtro' }));
   };
-  const caixas = (f) => f.queryAllByRole('checkbox').map((c) => c.getAttribute('aria-label'));
+  // D-PROD-564: as camadas são chaves (papel `switch`).
+  const caixas = (f) => f.queryAllByRole('switch').map((c) => c.getAttribute('aria-label'));
   const fecharFiltro = async () => { await act(async () => { fireEvent.keyDown(document.activeElement || document.body, { key: 'Escape' }); }); };
 
   it('o painel mostra só o que é da aba', async () => {

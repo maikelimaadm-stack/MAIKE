@@ -63,10 +63,10 @@ import { criarEstadoAbastecimentos, rotearAbastecimentos } from './fixtures/abas
 import { preencherTrator } from './fixtures/abastecimentosTela.jsx';
 import { ICONE_MODULO, ICONE_TELA } from '@/components/navigation/MobileModulesView';
 
-/** As duas telas na ordem do menu: [id, título, página]. */
+/** As duas telas na ordem do menu: [id, título, página]. D-PROD-564: o abastecimento (dia a dia) primeiro. */
 const TELAS = [
-  ['pat-bens-patrimoniais', 'Bens Patrimoniais', 'BensPatrimoniais'],
   ['pat-abastecimentos', 'Abastecimentos', 'Abastecimentos'],
+  ['pat-bens-patrimoniais', 'Bens Patrimoniais', 'BensPatrimoniais'],
 ];
 /** D-PROD-162: as quatro telas que saíram (página, menu, rota, escopo e Vercel). */
 const TELAS_REMOVIDAS = [
@@ -239,8 +239,8 @@ describe('PAT-M1 — SSOT de menu, páginas, escopo e ícones', () => {
     expect(new Set(PAGINAS.map((u) => ICONE_TELA[u])).size).toBe(2);
     // As telas removidas não têm ícone (nada sobra no celular).
     for (const [, , pagina] of TELAS_REMOVIDAS) expect(ICONE_TELA[pagina], pagina).toBeUndefined();
-    // Abastecimentos: gotas (≠ a gota dos Bebedouros).
-    expect(ICONE_TELA.Abastecimentos).toBe(lucide.Droplets);
+    // Abastecimentos: D-PROD-564 — a bomba de combustível (≠ a gota dos Bebedouros).
+    expect(ICONE_TELA.Abastecimentos).toBe(lucide.Fuel);
     expect(ICONE_TELA.Abastecimentos).not.toBe(ICONE_TELA.Bebedouros);
   });
 
@@ -509,7 +509,7 @@ describe('PAT-M3 — menu do shell real', () => {
     await renderShell();
     expect((await screen.findAllByText('Patrimônio e Frota')).length).toBeGreaterThan(0);
     expect(screen.getAllByText('Bens Patrimoniais').length).toBeGreaterThan(0);
-    for (const t of TITULOS.slice(1)) expect(screen.queryByText(t), t).toBeNull();
+    for (const t of TITULOS.filter((x) => x !== 'Bens Patrimoniais')) expect(screen.queryByText(t), t).toBeNull();
   });
 
   it('quem tem só Abastecimentos vê o grupo só com ela', async () => {

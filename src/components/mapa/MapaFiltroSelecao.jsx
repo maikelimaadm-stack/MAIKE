@@ -1,21 +1,37 @@
 import React from 'react';
-import { Check, ChevronDown, ChevronRight, Search, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronsUpDown, Search, X } from 'lucide-react';
 import { Root as Popover, Content as PopoverContent, Trigger as PopoverTrigger, Portal } from '@radix-ui/react-popover';
-import MobileSheet, { useCelular } from '@/components/common/MobileSheet';
-import { useListaDoSistema } from '@/lib/nativo/listaDoSistema';
+import { useCelular } from '@/components/common/MobileSheet';
+import { focoFicaOndeEsta } from '@/components/cadastro/base1/janelaUnica';
+import { abrirMenuDoSistema, menuDoSistemaLigado } from '@/lib/nativo/menuDoSistema';
 import { filtroSemRestricao } from '@/lib/mapaFiltroSelecao';
+import { cn } from '@/lib/utils';
+import '@/styles/mk-chave.css';
+
+/** Acima disto (contando "Todos") a lista ganha a pesquisa no alto. */
+const LIMITE_SEM_PESQUISA = 8;
 
 /**
  * Campo de filtro do mapa, com seleção múltipla. No computador e no tablet a lista abre ancorada ao campo.
  *
- * No celular a lista abre inteira, como toda lista de opções (D-PROD-494/495): no app do iPhone, na lista do
- * sistema; no resto, na folha da página aberta na altura grande, com as mesmas linhas (a caixa de marcar à
- * direita) e o ✓ que conclui. A primeira opção ("Todos") é o filtro sem restrição: no sistema ela é a linha de
- * limpar a escolha.
+ * D-PROD-564 — no celular o campo é um menu suspenso preso a ele (como os da D-PROD-535): no app do iPhone com o
+ * pop-up do sistema (`menuDoSistema`, D-PROD-505), é ele que abre, com a marca nas opções escolhidas; cada toque
+ * marca ou desmarca uma opção e o campo mostra "N selecionados". No site, no Android, num app sem o pop-up e se o
+ * sistema não abrir, abre o menu da página, com o ✓ à esquerda das marcadas; ele fica aberto enquanto se marca e
+ * fecha ao tocar fora ou com Esc. A primeira opção ("Todos") é o filtro sem restrição: marcá-la limpa a escolha.
  */
 export default function MapaFiltroSelecao({ value, onChange, children, className = '', 'aria-label': rotulo }) {
   const [busca, setBusca] = React.useState('');
   const [aberta, setAberta] = React.useState(false);
+  const botao = React.useRef(/** @type {HTMLButtonElement | null} */ (null));
+  const listaRef = React.useRef(/** @type {HTMLDivElement | null} */ (null));
+  const vivo = React.useRef(true);
+  React.useEffect(() => {
+    vivo.current = true;
+    return () => {
+      vivo.current = false;
+    };
+  }, []);
   const opcoes = [];
   const ler = (nos) => React.Children.forEach(nos, (no) => {
     if (!React.isValidElement(no)) return;
@@ -32,67 +48,118 @@ export default function MapaFiltroSelecao({ value, onChange, children, className
     const novos = selecionados.includes(valor) ? selecionados.filter(v => v !== valor) : [...selecionados, valor];
     onChange({ target: { value: novos.length ? novos : padrao.value } });
   };
-  const celular = useCelular();
-  const noSistema = useListaDoSistema({
-    aberta: celular && aberta,
-    titulo: rotulo,
-    opcoes: opcoes.slice(1).map((o) => ({ id: o.value, rotulo: o.label })),
-    marcados: selecionados.map(String),
-    multipla: true,
-    limpar: padrao?.label,
-    aoMarcar: (ids) => onChange({ target: { value: ids.length ? ids : padrao.value } }),
-    aoFechar: () => setAberta(false),
-  });
-  const fechar = () => {
-    setAberta(false);
-    setBusca('');
+  /** Um toque numa linha do menu: "Todos" limpa; as outras marcam ou desmarcam. */
+  const tocar = (valor) => {
+    if (valor === padrao?.value) onChange({ target: { value: padrao.value } });
+    else marcar(valor);
   };
+  const celular = useCelular();
+  const pesquisavel = opcoes.length > LIMITE_SEM_PESQUISA;
+  const termo = busca.toLocaleLowerCase('pt-BR');
+  const visiveis = opcoes.slice(1).filter(o => o.label.toLocaleLowerCase('pt-BR').includes(termo));
+
+  if (celular) {
+    const fechar = () => {
+      setAberta(false);
+      setBusca('');
+    };
+    const abrir = async () => {
+      if (!menuDoSistemaLigado()) {
+        setAberta(true);
+        return;
+      }
+      const r = await abrirMenuDoSistema(botao.current, {
+        titulo: rotulo || '',
+        opcoes: opcoes.map((o, i) => ({ id: o.value, titulo: o.label, marcado: i === 0 ? todas : selecionados.includes(o.value) })),
+      });
+      if (!vivo.current) return;
+      // `null`: o sistema não abriu; abre o menu da página.
+      if (r === null) setAberta(true);
+      else if ('id' in r) tocar(r.id);
+    };
+    const itens = () => /** @type {HTMLElement[]} */ (Array.from(listaRef.current?.querySelectorAll("[role='menuitemcheckbox']") ?? []));
+    /** @param {React.KeyboardEvent<HTMLDivElement>} e */
+    const andar = (e) => {
+      const lista = itens();
+      if (!lista.length || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+      e.preventDefault();
+      const i = lista.indexOf(/** @type {HTMLElement} */ (document.activeElement));
+      const prox = e.key === 'Home' ? 0 : e.key === 'End' ? lista.length - 1 : e.key === 'ArrowDown' ? (i + 1) % lista.length : (i - 1 + lista.length) % lista.length;
+      lista[prox]?.focus();
+    };
+    /** @param {{ value: string, label: string }} o @param {boolean} on */
+    const linha = (o, on) => (
+      <button
+        key={o.value}
+        type="button"
+        role="menuitemcheckbox"
+        aria-checked={on}
+        data-state={on ? 'checked' : 'unchecked'}
+        className={cn('mk-mapa-menu__item', on && 'is-on')}
+        data-opcao={o.value}
+        onClick={() => tocar(o.value)}
+      >
+        <span className="mk-mapa-menu__marca" aria-hidden>{on ? <Check size={16} /> : null}</span>
+        <span className="mk-mapa-menu__txt">{o.label}</span>
+      </button>
+    );
+    return (
+      <Popover open={aberta} onOpenChange={(o) => (o ? abrir() : fechar())}>
+        <PopoverTrigger asChild>
+          <button ref={botao} type="button" role="combobox" aria-label={rotulo} aria-haspopup="menu" aria-expanded={aberta} className={cn(className, 'mk-mapa-menu__campo')}>
+            <span>{texto || padrao?.label}</span><ChevronsUpDown aria-hidden size={14} />
+          </button>
+        </PopoverTrigger>
+        <Portal>
+          <PopoverContent
+            align="end"
+            sideOffset={6}
+            collisionPadding={8}
+            className="mk-menu mk-mapa-menu z-[10000]"
+            data-ds-surface="overlay"
+            // O Esc fecha só o menu (o Radix já o fechou): não chega à folha de baixo.
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') e.stopPropagation();
+            }}
+            onOpenAutoFocus={(e) => {
+              e.preventDefault();
+              if (pesquisavel) return;
+              const lista = itens();
+              (lista.find((el) => el.getAttribute('aria-checked') === 'true') ?? lista[0])?.focus();
+            }}
+            onCloseAutoFocus={(e) => {
+              if (focoFicaOndeEsta(e)) return;
+              e.preventDefault();
+              botao.current?.focus();
+            }}
+          >
+            {pesquisavel ? (
+              <div className="mk-mapa-menu__busca">
+                <Search size={14} aria-hidden />
+                <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar…" aria-label={`Pesquisar ${rotulo}`} />
+                {busca ? (
+                  <button type="button" aria-label="Limpar pesquisa" onClick={() => setBusca('')}>
+                    <X size={14} aria-hidden />
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+            <div ref={listaRef} role="menu" aria-label={rotulo} className="mk-mapa-menu__lista" onKeyDown={andar}>
+              {padrao ? linha(padrao, todas) : null}
+              {visiveis.map((o) => linha(o, selecionados.includes(o.value)))}
+            </div>
+          </PopoverContent>
+        </Portal>
+      </Popover>
+    );
+  }
+
   const linhas = <div className="mk-map-multi-options">
     {padrao && <label><span>{padrao.label}</span><input type="checkbox" checked={todas} onChange={() => onChange({ target: { value: padrao.value } })} /></label>}
-    {opcoes.slice(1).filter(o => o.label.toLocaleLowerCase('pt-BR').includes(busca.toLocaleLowerCase('pt-BR'))).map(o => <label key={o.value}>
+    {visiveis.map(o => <label key={o.value}>
       <span>{o.label}</span><input type="checkbox" checked={selecionados.includes(o.value)} onChange={() => marcar(o.value)} />
     </label>)}
   </div>;
-
-  if (celular) {
-    return <>
-      <button type="button" role="combobox" aria-label={rotulo} aria-haspopup="dialog" aria-expanded={aberta} className={className} onClick={() => setAberta(true)}>
-        <span>{texto || padrao?.label}</span><ChevronRight aria-hidden size={12} />
-      </button>
-      {aberta && !noSistema ? (
-        <MobileSheet
-          className="mk-base1-sheet"
-          open
-          initialLarge
-          onClose={fechar}
-          label={rotulo}
-          title={rotulo}
-          // Cada toque já marca; o ✓ só conclui, como o "Concluir" da lista do sistema.
-          headerAction={
-            <button type="button" className="mk-sheet__new mk-sheet__new--salvar" aria-label="Concluir" title="Concluir" onClick={fechar}>
-              <Check size={22} aria-hidden />
-            </button>
-          }
-        >
-          {opcoes.length > 8 ? (
-            <div className="mk-pill mgs__busca">
-              {busca ? (
-                <button type="button" className="mk-pill__clear" aria-label="Limpar pesquisa" onClick={() => setBusca('')}>
-                  <X size={14} />
-                </button>
-              ) : (
-                <span className="mk-pill__icon" aria-hidden>
-                  <Search size={14} />
-                </span>
-              )}
-              <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar…" aria-label={`Pesquisar ${rotulo}`} />
-            </div>
-          ) : null}
-          {linhas}
-        </MobileSheet>
-      ) : null}
-    </>;
-  }
 
   return <Popover onOpenChange={() => setBusca('')}>
     <PopoverTrigger asChild>
@@ -102,7 +169,7 @@ export default function MapaFiltroSelecao({ value, onChange, children, className
     </PopoverTrigger>
     <Portal><PopoverContent align="end" sideOffset={5} collisionPadding={8} className="mk-map-multi-popup" aria-label={rotulo}>
       {/* D-PROD-555: sem título cinza no pop-up (o rótulo já está no campo e no aria-label). */}
-      {opcoes.length > 8 && <input type="search" aria-label={`Pesquisar ${rotulo}`} placeholder="Procurar opção..." value={busca} onChange={e => setBusca(e.target.value)} />}
+      {pesquisavel && <input type="search" aria-label={`Pesquisar ${rotulo}`} placeholder="Procurar opção..." value={busca} onChange={e => setBusca(e.target.value)} />}
       {linhas}
     </PopoverContent></Portal>
   </Popover>;

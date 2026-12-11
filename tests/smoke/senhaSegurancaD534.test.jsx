@@ -4,6 +4,8 @@
  *    conta o item não aparece. As senhas não ficam na ficha, nos caches nem nos avisos.
  *  - Minha conta: grupo "Senha e segurança" com "Alterar senha" (atual + nova duas vezes) e "Sair dos outros
  *    aparelhos". Este aparelho continua conectado; sem token novo, entra de novo.
+ *    D-PROD-564: no computador o formulário e a confirmação ficam na própria seção (sem janela); no celular cada
+ *    ação abre a sua tela, e o ✓ do topo envia o formulário (aqui, o envio do formulário).
  * Páginas reais; só a rede (serviços) e o AuthContext são dublês.
  */
 import React from "react";
@@ -84,14 +86,37 @@ const digitar = (prefixo, { atual, nova, confirmacao }) => {
   fireEvent.click(screen.getByTestId(`${prefixo}-confirmar`));
 };
 
+/** Minha conta: os campos de senha da própria seção (D-PROD-564). Sem `enviar`, o celular usa o ✓ do topo (submit do form). */
+const digitarSenha = ({ atual, nova, confirmacao }, { celular = false } = {}) => {
+  fireEvent.change(screen.getByTestId("campo-senha-atual"), { target: { value: atual } });
+  fireEvent.change(screen.getByTestId("campo-senha-nova"), { target: { value: nova } });
+  fireEvent.change(screen.getByTestId("campo-senha-confirmacao"), { target: { value: confirmacao } });
+  if (celular) fireEvent.submit(screen.getByTestId("form-alterar-senha"));
+  else fireEvent.click(screen.getByTestId("confirmar-alterar-senha"));
+};
+
+let midiaOriginal;
+const noCelular = () => {
+  window.matchMedia = /** @type {any} */ (
+    (/** @type {string} */ q) => ({ matches: q.includes("767px"), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} })
+  );
+};
+
+/** Computador: abre a seção Senha e segurança. */
+const abrirSeguranca = async () => fireEvent.click(await screen.findByTestId("secao-senha"));
+
 beforeEach(() => {
+  midiaOriginal = window.matchMedia;
   Object.values(rede).forEach((f) => f.mockReset());
   Object.values(toastMock).forEach((f) => f.mockReset());
   logoutMock.mockReset();
   rede.pagina.mockResolvedValue(pagina([EU, OUTRO]));
   rede.situacao.mockResolvedValue({ administrador_fazenda: false, ultimo_administrador: false, organizacao_nome: null });
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  window.matchMedia = midiaOriginal;
+});
 
 describe("D-PROD-534 validação local da senha nova", () => {
   it("exige 8 caracteres, confirmação igual e, com a atual, nova diferente da atual", () => {
@@ -152,52 +177,106 @@ describe("D-PROD-534 Usuários: o administrador redefine a senha", () => {
 });
 
 describe("D-PROD-534 Minha conta: Senha e segurança", () => {
-  it("o grupo aparece para qualquer usuário, com as duas ações", async () => {
+  it("computador: a seção mostra o formulário e 'Sair dos outros aparelhos' à vista, para qualquer usuário", async () => {
+    await montar("minhaConta");
+    await abrirSeguranca();
+    expect(await screen.findByTestId("bloco-senha-seguranca")).toBeTruthy();
+    expect(screen.getByTestId("campo-senha-atual")).toHaveAttribute("type", "password");
+    expect(screen.getByTestId("confirmar-alterar-senha")).toHaveTextContent("Alterar senha");
+    expect(screen.getByTestId("botao-sair-outros-aparelhos")).toHaveTextContent("Sair dos outros aparelhos");
+    expect(document.querySelector("[role='dialog']")).toBeNull();
+  });
+
+  it("celular: o grupo aparece com as duas linhas", async () => {
+    noCelular();
     await montar("minhaConta");
     expect(await screen.findByTestId("bloco-senha-seguranca")).toBeTruthy();
     expect(screen.getByTestId("botao-alterar-senha")).toHaveTextContent("Alterar senha");
     expect(screen.getByTestId("botao-sair-outros-aparelhos")).toHaveTextContent("Sair dos outros aparelhos");
   });
 
-  it("Alterar senha: atual + nova duas vezes; este aparelho continua (sem logout) e o aviso aparece", async () => {
+  it("Alterar senha: atual + nova duas vezes; este aparelho continua (sem logout), o aviso aparece e os campos ficam limpos", async () => {
     rede.alterar.mockResolvedValue({ tokenTrocado: true });
     await montar("minhaConta");
-    fireEvent.click(await screen.findByTestId("botao-alterar-senha"));
-    digitar("dialogo-alterar-senha", { atual: SENHA_ATUAL, nova: SENHA_NOVA, confirmacao: "diferente-123" });
-    expect(await screen.findByTestId("dialogo-alterar-senha-erro")).toHaveTextContent(/confirmação/);
+    await abrirSeguranca();
+    digitarSenha({ atual: SENHA_ATUAL, nova: SENHA_NOVA, confirmacao: "diferente-123" });
+    expect(await screen.findByTestId("erro-alterar-senha")).toHaveTextContent(/confirmação/);
     expect(rede.alterar).not.toHaveBeenCalled();
 
-    digitar("dialogo-alterar-senha", { atual: SENHA_ATUAL, nova: SENHA_NOVA, confirmacao: SENHA_NOVA });
+    digitarSenha({ atual: SENHA_ATUAL, nova: SENHA_NOVA, confirmacao: SENHA_NOVA });
     await waitFor(() => expect(rede.alterar).toHaveBeenCalledWith({ senhaAtual: SENHA_ATUAL, novaSenha: SENHA_NOVA, confirmacao: SENHA_NOVA }));
     expect(await screen.findByTestId("aviso-seguranca")).toHaveTextContent(/outros aparelhos foram desconectados/);
     expect(logoutMock).not.toHaveBeenCalled();
     expect(document.body.textContent).not.toContain(SENHA_NOVA);
+    for (const id of ["campo-senha-atual", "campo-senha-nova", "campo-senha-confirmacao"]) {
+      expect(screen.getByTestId(id)).toHaveValue("");
+    }
   });
 
-  it("Alterar senha com a atual errada: a mensagem do servidor fica no diálogo", async () => {
-    rede.alterar.mockRejectedValue(new ApiError(API_ERROR_CODES.USUARIO_SENHA_ATUAL_INVALIDA, { operation: "alterarSenha", resource: "SessaoNativa" }));
+  it("celular: Alterar senha abre a sua tela sem botão embaixo; o envio do formulário (✓ do topo) troca a senha e volta para a lista", async () => {
+    noCelular();
+    rede.alterar.mockResolvedValue({ tokenTrocado: true });
     await montar("minhaConta");
     fireEvent.click(await screen.findByTestId("botao-alterar-senha"));
-    digitar("dialogo-alterar-senha", { atual: "errada-123", nova: SENHA_NOVA, confirmacao: SENHA_NOVA });
-    expect(await screen.findByTestId("dialogo-alterar-senha-erro")).toHaveTextContent(/senha atual/);
+    expect(await screen.findByTestId("tela-senha")).toBeTruthy();
+    expect(screen.queryByTestId("confirmar-alterar-senha")).toBeNull();
+    expect(screen.getByTestId("form-alterar-senha")).toHaveAttribute("id", "form-alterar-senha");
+    digitarSenha({ atual: SENHA_ATUAL, nova: SENHA_NOVA, confirmacao: SENHA_NOVA }, { celular: true });
+    await waitFor(() => expect(rede.alterar).toHaveBeenCalledWith({ senhaAtual: SENHA_ATUAL, novaSenha: SENHA_NOVA, confirmacao: SENHA_NOVA }));
+    expect(await screen.findByTestId("aviso-seguranca")).toHaveTextContent(/outros aparelhos foram desconectados/);
+    expect(screen.queryByTestId("tela-senha")).toBeNull();
+    expect(screen.getByTestId("botao-alterar-senha")).toBeTruthy();
+  });
+
+  it("Alterar senha com a atual errada: a mensagem do servidor fica no bloco", async () => {
+    rede.alterar.mockRejectedValue(new ApiError(API_ERROR_CODES.USUARIO_SENHA_ATUAL_INVALIDA, { operation: "alterarSenha", resource: "SessaoNativa" }));
+    await montar("minhaConta");
+    await abrirSeguranca();
+    digitarSenha({ atual: "errada-123", nova: SENHA_NOVA, confirmacao: SENHA_NOVA });
+    expect(await screen.findByTestId("erro-alterar-senha")).toHaveTextContent(/senha atual/);
     expect(logoutMock).not.toHaveBeenCalled();
   });
 
   it("sem token novo para este aparelho, entra de novo (logout)", async () => {
     rede.alterar.mockResolvedValue({ tokenTrocado: false });
     await montar("minhaConta");
-    fireEvent.click(await screen.findByTestId("botao-alterar-senha"));
-    digitar("dialogo-alterar-senha", { atual: SENHA_ATUAL, nova: SENHA_NOVA, confirmacao: SENHA_NOVA });
+    await abrirSeguranca();
+    digitarSenha({ atual: SENHA_ATUAL, nova: SENHA_NOVA, confirmacao: SENHA_NOVA });
     await waitFor(() => expect(logoutMock).toHaveBeenCalledTimes(1));
   });
 
-  it("Sair dos outros aparelhos: confirma, chama o servidor e mantém este aparelho", async () => {
+  it("Sair dos outros aparelhos (computador): confirma no próprio bloco, chama o servidor e mantém este aparelho", async () => {
     rede.sair.mockResolvedValue({ tokenTrocado: true });
     await montar("minhaConta");
+    await abrirSeguranca();
     fireEvent.click(await screen.findByTestId("botao-sair-outros-aparelhos"));
-    fireEvent.click(await screen.findByTestId("confirmar-sair-outros"));
+    expect(screen.getByTestId("confirmacao-sair-outros")).toHaveTextContent(/Este continua conectado/);
+    expect(document.querySelector("[role='dialog']")).toBeNull();
+    expect(rede.sair).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("confirmar-sair-outros"));
     await waitFor(() => expect(rede.sair).toHaveBeenCalledTimes(1));
     expect(await screen.findByTestId("aviso-seguranca")).toHaveTextContent(/este continua conectado/);
+    expect(logoutMock).not.toHaveBeenCalled();
+  });
+
+  it("Sair dos outros aparelhos (computador): Cancelar volta sem chamar o servidor", async () => {
+    await montar("minhaConta");
+    await abrirSeguranca();
+    fireEvent.click(await screen.findByTestId("botao-sair-outros-aparelhos"));
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(screen.queryByTestId("confirmacao-sair-outros")).toBeNull();
+    expect(rede.sair).not.toHaveBeenCalled();
+  });
+
+  it("Sair dos outros aparelhos (celular): a tela tem a ação num botão largo; o erro do servidor fica na tela", async () => {
+    noCelular();
+    rede.sair.mockRejectedValue(new Error("falha"));
+    await montar("minhaConta");
+    fireEvent.click(await screen.findByTestId("botao-sair-outros-aparelhos"));
+    expect(await screen.findByTestId("tela-sair")).toBeTruthy();
+    fireEvent.click(screen.getByTestId("confirmar-sair-outros"));
+    expect(await screen.findByTestId("erro-sair-outros")).toBeTruthy();
+    expect(screen.getByTestId("tela-sair")).toBeTruthy();
     expect(logoutMock).not.toHaveBeenCalled();
   });
 });

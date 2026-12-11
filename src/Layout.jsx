@@ -13,20 +13,24 @@ import {
   persistirEmpresaSelecionada as gravarEmpresaSelecionada,
 } from "@/hooks/useEmpresaSelecionadaId";
 import {
-  LogOut, CloudDownload, Map, ChevronDown, ChevronLeft, Search, X, EyeOff, Eye,
-  Building2, Check, ChevronRight, Droplet, Folder, House, LayoutGrid, Loader2,
-  CircleHelp, FileText, Hand, Settings, UserRound } from
+  LogOut, CloudDownload, ChevronDown, ChevronLeft, Search, X,
+  Building2, Check, House, LayoutGrid, Loader2,
+  CircleHelp, FileText, Hand, LifeBuoy, SunMoon, UserRound } from
 "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger } from
 "@/components/ui/dropdown-menu";
 import { useTema } from "@/lib/tema";
@@ -43,13 +47,6 @@ import { EVENTO_APP_ATUALIZADO, versaoDoApp } from "@/lib/app/atualizacaoAutomat
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue } from
-"@/components/ui/select";
-import {
   Dialog,
   DialogContent,
   DialogHeader,
@@ -57,7 +54,8 @@ import {
 "@/components/ui/dialog";
 
 import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
-import MobileModulesView from "@/components/navigation/MobileModulesView";
+import MobileModulesView, { ICONE_TELA, iconeDaTela } from "@/components/navigation/MobileModulesView";
+import NavegacaoLateral from "@/components/navigation/NavegacaoLateral";
 import { useVoltar } from "@/lib/app/botaoVoltar";
 import { MobileShellProvider, useMobileShellState } from "@/lib/mobileShellContext";
 import { instalarTecladoDoFormulario } from "@/lib/tecladoFormulario";
@@ -85,12 +83,13 @@ const PAGINA_INICIO = "Inicio";
 const TELAS_FORA_DO_MENU = /** @type {Record<string, { title: string, moduleTitle: string }>} */ ({
   MinhaConta: { title: "Minha conta", moduleTitle: "Conta" },
 });
+// D-PROD-564: as abas usam os mesmos ícones das telas (menu lateral, Módulos e busca); "Módulos" é a grade.
 const FIXED_MOBILE_NAV_ITEMS = [
 { id: "inicio", url: PAGINA_INICIO, label: "Início", full: "Início", Icon: House },
-{ id: "pec-mapa-geral", url: "MapaGeral", label: "Mapa", full: "Mapa Geral", Icon: Map },
-{ id: "__modulos", url: null, label: "Módulos", full: "Módulos", Icon: Folder },
-{ id: "pec-lotes", url: "CadastroLotes", label: "Entradas", full: "Entrada de animais", Icon: LayoutGrid },
-{ id: "pec-bebedouros", url: "Bebedouros", label: "Bebedouros", full: "Bebedouros", Icon: Droplet }];
+{ id: "pec-mapa-geral", url: "MapaGeral", label: "Mapa", full: "Mapa Geral", Icon: ICONE_TELA.MapaGeral },
+{ id: "__modulos", url: null, label: "Módulos", full: "Módulos", Icon: LayoutGrid },
+{ id: "pec-lotes", url: "CadastroLotes", label: "Entradas", full: "Entrada de animais", Icon: ICONE_TELA.CadastroLotes },
+{ id: "pec-bebedouros", url: "Bebedouros", label: "Bebedouros", full: "Bebedouros", Icon: ICONE_TELA.Bebedouros }];
 
 
 
@@ -100,6 +99,12 @@ const FIXED_MOBILE_NAV_ITEMS = [
 /** @type {React.ComponentType<any>} */ const GrupoTema = DropdownMenuRadioGroup;
 /** @type {React.ComponentType<any>} */ const OpcaoTema = DropdownMenuRadioItem;
 /** @type {React.ComponentType<any>} */ const RotuloTema = DropdownMenuLabel;
+/** D-PROD-564: os submenus do menu do usuário (Trocar empresa, Tema, Ajuda), tipados como o ItemDoMenu. */
+/** @type {React.ComponentType<any>} */ const Submenu = DropdownMenuSub;
+/** @type {React.ComponentType<any>} */ const AbreSubmenu = DropdownMenuSubTrigger;
+/** @type {React.ComponentType<any>} */ const ConteudoSubmenu = DropdownMenuSubContent;
+/** @type {React.ComponentType<any>} */ const OpcaoMarcada = DropdownMenuCheckboxItem;
+/** @type {React.ComponentType<any>} */ const ConteudoDoMenu = DropdownMenuContent;
 /** Opções do tema no menu do usuário (mesmo menu no celular e no computador). */
 const OPCOES_TEMA = [
 { valor: "sistema", rotulo: "Sistema" },
@@ -499,12 +504,6 @@ function LayoutShell({ children, currentPageName }) {
     return () => document.removeEventListener("click", handleBlockedActions, true);
   }, [currentMenuPage, normalizedPermissions]);
 
-  const isActive = (item) => {
-    if (item.url) return location.pathname === createPageUrl(item.url);
-    if (item.submenu) return item.submenu.some((sub) => sub.url && location.pathname === createPageUrl(sub.url));
-    return false;
-  };
-
   const allPages = getAllPages(menuItemsFiltered);
   const filteredPages = searchTerm ?
   allPages.filter((p) =>
@@ -525,7 +524,13 @@ function LayoutShell({ children, currentPageName }) {
   // cabeçalho do sistema por cima (a barra inferior/lateral continua navegando).
   const telaMapa = currentPageName === PRIMARY_PAGE;
 
-  const appContentOffset = menuOculto ? "51px" : "91px";
+  // D-PROD-564: sem o menu de cima, o conteúdo começa logo abaixo do cabeçalho (o menu agora é lateral).
+  const appContentOffset = "51px";
+  const alternarNavegacaoLateral = () => {
+    const novoEstado = !menuOculto;
+    setMenuOculto(novoEstado);
+    localStorage.setItem('menu_oculto', novoEstado.toString());
+  };
 
   // ── Shell do celular (abaixo de md) ──────────────────────────────────────
   const mobileRecord = shellMobile.record;
@@ -645,11 +650,12 @@ function LayoutShell({ children, currentPageName }) {
   // do sistema só mostra os botões: o toque neles volta para os botões da página.
   const celular = useCelular();
   const [contaAberta, setContaAberta] = useState(false);
-  const [temaAberto, setTemaAberto] = useState(false);
   const rotuloDoTema = OPCOES_TEMA.find((o) => o.valor === tema.preferencia)?.rotulo;
   // D-PROD-529 (modelo A): o perfil no alto, num cartão só dele, leva à Minha conta; a empresa; "Sistema" e "Ajuda"
-  // em grupos com os ícones de uma cor só; o Sair no meio do último cartão; e a versão embaixo. O Tema é uma linha
-  // com o tema atual, que abre a escolha. Excluir a conta fica dentro da Minha conta.
+  // em grupos com os ícones de uma cor só; o Sair no meio do último cartão; e a versão embaixo. Excluir a conta fica
+  // dentro da Minha conta.
+  // D-PROD-564: "Trocar empresa" e "Tema" abrem um menu suspenso preso à linha, com o ✓ na escolha atual (no app do
+  // iPhone, o pop-up do sistema), sem trocar de folha. As Configurações Gerais ficam só no módulo Administração.
   const itensDaConta = [
     {
       id: "grupo-perfil",
@@ -664,14 +670,28 @@ function LayoutShell({ children, currentPageName }) {
       }],
     },
     ...(empresas.length > 0
-      ? [{ id: "grupo-empresa", titulo: "", emLinha: true, filhos: [{ id: "empresa", titulo: "Trocar empresa", simbolo: "building.2", valor: empresaNome, abre: true }] }]
+      ? [{
+          id: "grupo-empresa",
+          titulo: "",
+          emLinha: true,
+          filhos: [{
+            id: "empresa",
+            titulo: "Trocar empresa",
+            simbolo: "building.2",
+            valor: empresaNome,
+            suspenso: {
+              titulo: "Trocar empresa",
+              opcoes: empresas.map((empresa) => ({ id: `empresa:${empresa.id}`, rotulo: empresa.apelido || empresa.nome || "" })),
+              marcado: empresaSelecionada ? `empresa:${empresaSelecionada}` : null,
+            },
+          }],
+        }]
       : []),
     {
       id: "grupo-sistema",
       titulo: "Sistema",
       emLinha: true,
       filhos: [
-        ...(isAdminUser ? [{ id: "configuracoes", titulo: "Configurações Gerais", simbolo: "gearshape", abre: true }] : []),
         {
           id: "sincronizacao",
           titulo: "Sincronização",
@@ -679,7 +699,17 @@ function LayoutShell({ children, currentPageName }) {
           valor: naoEnviados > 0 ? `${naoEnviados} aguardando envio` : undefined,
           abre: true,
         },
-        { id: "tema", titulo: "Tema", simbolo: "circle.lefthalf.filled", valor: rotuloDoTema, abre: true },
+        {
+          id: "tema",
+          titulo: "Tema",
+          simbolo: "circle.lefthalf.filled",
+          valor: rotuloDoTema,
+          suspenso: {
+            titulo: "Tema",
+            opcoes: OPCOES_TEMA.map((o) => ({ id: `tema:${o.valor}`, rotulo: o.rotulo })),
+            marcado: `tema:${tema.preferencia}`,
+          },
+        },
       ],
     },
     {
@@ -695,16 +725,16 @@ function LayoutShell({ children, currentPageName }) {
     },
     { id: "grupo-sair", titulo: "", emLinha: true, filhos: [{ id: "sair", titulo: "Sair", destrutivo: true, centro: true }] },
   ];
-  const itensDoTema = OPCOES_TEMA.map((o) => ({ id: `tema:${o.valor}`, titulo: o.rotulo, marcado: tema.preferencia === o.valor }));
   /** @param {string} id */
   const escolherNaConta = (id) => {
-    if (id === "empresa") setEmpresaSheetOpen(true);
-    else if (id === "configuracoes") navigate(createPageUrl("ConfiguracoesGerais"));
-    else if (id === "minha-conta") navigate(createPageUrl("MinhaConta"));
+    if (id === "minha-conta") navigate(createPageUrl("MinhaConta"));
     else if (id === "sincronizacao") abrirDadosOffline();
-    else if (id === "tema") setTemaAberto(true);
     else if (id === "sair") void handleLogout();
     else if (id.startsWith("tema:")) tema.trocar(id.slice(5));
+    else if (id.startsWith("empresa:")) {
+      const escolhida = empresas.find((empresa) => String(empresa.id) === id.slice(8));
+      if (escolhida) handleEmpresaChange(escolhida.id);
+    }
     // páginas legais públicas (privacidade, termos, suporte): página web, não tela do app (D-PROD-537)
     else if (id.startsWith("legal:")) void abrirPaginaPublica(id.slice(6));
   };
@@ -749,39 +779,53 @@ function LayoutShell({ children, currentPageName }) {
       </div>
     </Button>;
 
+  const inicialDoUsuario = user?.full_name?.charAt(0).toUpperCase() || 'U';
+  // D-PROD-564: no computador e no tablet, o avatar redondo no canto; o menu traz quem está na conta, a Minha conta,
+  // a troca de empresa (submenu com ✓ na atual), a sincronização, o tema e a ajuda (submenus), o Sair e a versão —
+  // os mesmos itens da folha do celular (R14). As Configurações Gerais ficam no módulo Administração.
   const userMenu =
   <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm" className="h-8 gap-2 px-2 max-md:h-11 max-md:px-1.5">
-          <div className="w-6 h-6 max-md:w-8 max-md:h-8 bg-slate-200 rounded-full flex items-center justify-center">
-            <span className="text-slate-700 font-semibold text-xs">
-              {user?.full_name?.charAt(0).toUpperCase() || 'U'}
+        <button type="button" className="mk-avatar-conta" aria-label="Conta" title={user?.full_name || "Conta"} data-testid="menu-do-usuario">
+          <span aria-hidden="true">{inicialDoUsuario}</span>
+        </button>
+      </DropdownMenuTrigger>
+      <ConteudoDoMenu align="end" className="w-60" data-testid="menu-do-usuario-conteudo">
+        <DropdownMenuLabel className="text-xs">
+          <div className="flex items-center gap-2">
+            <span className="mk-avatar-conta mk-avatar-conta--grande" aria-hidden="true"><span>{inicialDoUsuario}</span></span>
+            <span className="min-w-0">
+              <span className="block truncate font-semibold">{user?.full_name}</span>
+              <span className="block truncate text-slate-500 font-normal">{user?.email}</span>
             </span>
           </div>
-          <span className="text-xs font-medium text-slate-700 hidden lg:block">
-            {user?.full_name?.split(' ')[0] || 'Usuario'}
-          </span>
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-48">
-        <DropdownMenuLabel className="text-xs">
-          <div className="font-semibold">{user?.full_name}</div>
-          <div className="text-slate-500 font-normal">{user?.email}</div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        {/* D-PROD-529: os mesmos grupos da folha do celular, com os mesmos ícones, sem fundo. */}
-        <ItemDoMenu onClick={() => navigate(createPageUrl("MinhaConta"))} className="text-xs">
+        <ItemDoMenu onClick={() => navigate(createPageUrl("MinhaConta"))} className="text-xs" data-testid="conta-minha-conta">
           <UserRound className="w-3 h-3 mr-2" />
           Minha conta
         </ItemDoMenu>
-        <DropdownMenuSeparator />
-        <RotuloTema className="text-xs text-slate-500 font-normal">Sistema</RotuloTema>
-        {isAdminUser &&
-      <DropdownMenuItem asChild className="text-xs">
-          <Link to={createPageUrl("ConfiguracoesGerais")}><Settings className="w-3 h-3 mr-2" />Configurações Gerais</Link>
-        </DropdownMenuItem>
-      }
-        <ItemDoMenu onClick={abrirDadosOffline} className="text-xs">
+        {empresas.length > 0 ?
+        <Submenu>
+            <AbreSubmenu className="text-xs" data-testid="conta-trocar-empresa">
+              <Building2 className="w-3 h-3 mr-2" />
+              <span className="min-w-0 flex-1 truncate">Trocar empresa</span>
+            </AbreSubmenu>
+            <ConteudoSubmenu className="w-56" data-testid="submenu-empresas">
+              {empresas.map((empresa) =>
+            <OpcaoMarcada
+              key={empresa.id}
+              checked={empresa.id === empresaSelecionada}
+              onSelect={() => handleEmpresaChange(empresa.id)}
+              className="text-xs"
+              data-testid={`empresa-${empresa.id}`}>
+                  {empresa.apelido || empresa.nome}
+                </OpcaoMarcada>
+            )}
+            </ConteudoSubmenu>
+          </Submenu> :
+        null}
+        <ItemDoMenu onClick={abrirDadosOffline} className="text-xs" data-testid="conta-sincronizacao">
           <CloudDownload className="w-3 h-3 mr-2" />
           Sincronização
           {naoEnviados > 0 &&
@@ -790,21 +834,34 @@ function LayoutShell({ children, currentPageName }) {
             </span>
           }
         </ItemDoMenu>
-        <DropdownMenuSeparator />
-        <RotuloTema className="text-xs text-slate-500 font-normal">Ajuda</RotuloTema>
-        {/* D-PROD-537: a página pública abre numa aba nova (no app, no navegador interno do sistema). */}
-        <ItemDoMenu className="text-xs" data-testid="ajuda-privacidade" onSelect={() => { void abrirPaginaPublica("privacidade"); }}><Hand className="w-3 h-3 mr-2" />Política de Privacidade<ChevronRight className="ml-auto w-3 h-3 text-slate-400" aria-hidden /></ItemDoMenu>
-        <ItemDoMenu className="text-xs" data-testid="ajuda-termos" onSelect={() => { void abrirPaginaPublica("termos"); }}><FileText className="w-3 h-3 mr-2" />Termos de Uso<ChevronRight className="ml-auto w-3 h-3 text-slate-400" aria-hidden /></ItemDoMenu>
-        <ItemDoMenu className="text-xs" data-testid="ajuda-suporte" onSelect={() => { void abrirPaginaPublica("suporte"); }}><CircleHelp className="w-3 h-3 mr-2" />Suporte<ChevronRight className="ml-auto w-3 h-3 text-slate-400" aria-hidden /></ItemDoMenu>
-        <DropdownMenuSeparator />
-        <RotuloTema className="text-xs text-slate-500 font-normal">Tema</RotuloTema>
-        <GrupoTema value={tema.preferencia} onValueChange={tema.trocar} data-testid="seletor-tema">
-          {OPCOES_TEMA.map((o) =>
-          <OpcaoTema key={o.valor} value={o.valor} className="text-xs" data-testid={`tema-${o.valor}`}>
-              {o.rotulo}
-            </OpcaoTema>
-          )}
-        </GrupoTema>
+        <Submenu>
+          <AbreSubmenu className="text-xs" data-testid="conta-tema">
+            <SunMoon className="w-3 h-3 mr-2" />
+            <span className="min-w-0 flex-1">Tema</span>
+            <span className="text-[11px] text-slate-500">{rotuloDoTema}</span>
+          </AbreSubmenu>
+          <ConteudoSubmenu className="w-40">
+            <GrupoTema value={tema.preferencia} onValueChange={tema.trocar} data-testid="seletor-tema">
+              {OPCOES_TEMA.map((o) =>
+              <OpcaoTema key={o.valor} value={o.valor} className="text-xs" data-testid={`tema-${o.valor}`}>
+                  {o.rotulo}
+                </OpcaoTema>
+              )}
+            </GrupoTema>
+          </ConteudoSubmenu>
+        </Submenu>
+        <Submenu>
+          <AbreSubmenu className="text-xs" data-testid="conta-ajuda">
+            <LifeBuoy className="w-3 h-3 mr-2" />
+            <span className="min-w-0 flex-1">Ajuda</span>
+          </AbreSubmenu>
+          <ConteudoSubmenu className="w-56">
+            {/* D-PROD-537: a página pública abre numa aba nova (no app, no navegador interno do sistema). */}
+            <ItemDoMenu className="text-xs" data-testid="ajuda-privacidade" onSelect={() => { void abrirPaginaPublica("privacidade"); }}><Hand className="w-3 h-3 mr-2" />Política de Privacidade</ItemDoMenu>
+            <ItemDoMenu className="text-xs" data-testid="ajuda-termos" onSelect={() => { void abrirPaginaPublica("termos"); }}><FileText className="w-3 h-3 mr-2" />Termos de Uso</ItemDoMenu>
+            <ItemDoMenu className="text-xs" data-testid="ajuda-suporte" onSelect={() => { void abrirPaginaPublica("suporte"); }}><CircleHelp className="w-3 h-3 mr-2" />Suporte</ItemDoMenu>
+          </ConteudoSubmenu>
+        </Submenu>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => { void handleLogout(); }} className="text-xs text-red-600">
           <LogOut className="w-3 h-3 mr-2" />
@@ -815,7 +872,7 @@ function LayoutShell({ children, currentPageName }) {
             Versão {versaoApp.apk || "-"}{versaoApp.pacote ? ` · ${String(versaoApp.pacote).slice(0, 7)}` : ""}
           </div> :
         null}
-      </DropdownMenuContent>
+      </ConteudoDoMenu>
     </DropdownMenu>;
 
   return (
@@ -906,7 +963,7 @@ function LayoutShell({ children, currentPageName }) {
           <BotaoSincronizacao />
           {userMenu}
         </div>
-        <div className="max-w-[1600px] mx-auto px-4 py-2 hidden lg:block">
+        <div className="px-4 py-2 hidden lg:block">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <img src="/brand/mak-gestao-simbolo.png" alt="MAK Gestão" className="h-9 w-9 shrink-0 object-contain" />
@@ -919,43 +976,11 @@ function LayoutShell({ children, currentPageName }) {
             </div>
 
             <div className="flex items-center gap-2">
-              {empresas.length > 0 &&
-              <Select value={empresaSelecionada || ''} onValueChange={handleEmpresaChange}>
-                  <SelectTrigger className="ds-seletor-compacto h-8 w-[160px] text-xs hidden lg:flex">
-                    <SelectValue placeholder="Selecione" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {empresas.map((empresa) =>
-                  <SelectItem key={empresa.id} value={empresa.id} className="text-xs">
-                        {empresa.apelido || empresa.nome}
-                      </SelectItem>
-                  )}
-                  </SelectContent>
-                </Select>
-              }
-
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8 hidden lg:inline-flex"
-                onClick={() => {
-                  const novoEstado = !menuOculto;
-                  setMenuOculto(novoEstado);
-                  localStorage.setItem('menu_oculto', novoEstado.toString());
-                }}
-                // Nome acessível vem do `title`, não de `aria-label`: o componente
-                // `Button` não declara tipos de prop, então qualquer prop nova
-                // gera um diagnóstico TS2322 inédito e reprova `gate:types`.
-                // `title` já fazia parte da forma existente e o accessible name
-                // computado é o mesmo (SHELL5/SHELL5b provam).
-                title={menuOculto ? "Mostrar menu principal" : "Ocultar menu principal"}>
-
-                {menuOculto ? <Eye className="w-4 h-4 text-slate-600" /> : <EyeOff className="w-4 h-4 text-slate-600" />}
-              </Button>
-
-              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setSearchOpen(true)}>
-                <Search className="w-4 h-4 text-slate-600" />
-              </Button>
+              {/* D-PROD-564: a troca de empresa e o recolher do menu ficam no menu lateral; aqui a busca, a
+                  sincronização e o avatar. */}
+              <button type="button" className="mk-topo-icone" onClick={() => setSearchOpen(true)} aria-label="Buscar telas" title="Buscar telas">
+                <Search className="w-4 h-4" aria-hidden="true" />
+              </button>
 
               <BotaoSincronizacao />
           {userMenu}
@@ -963,69 +988,6 @@ function LayoutShell({ children, currentPageName }) {
           </div>
         </div>
       </header>
-
-      <nav
-        aria-label="Módulos"
-        className={`mk-topnav flex-none bg-white transition-all duration-300 hidden lg:block ${menuOculto ? 'mk-topnav--oculto lg:h-0 lg:overflow-hidden lg:border-0 lg:py-0' : ''}`}>
-        <div className="max-w-[1600px] mx-auto px-4">
-          <div className="flex items-center gap-0.5 h-10">
-            <div className="hidden lg:flex items-center gap-0.5">
-              <Link to={createPageUrl(PAGINA_INICIO)}
-                onClick={(e) => aoClicarMenu(e, createPageUrl(PAGINA_INICIO))}
-                className="mk-topnav-item" data-active={naInicio}
-                aria-current={naInicio ? 'page' : undefined}>
-                Início
-              </Link>
-              {menuItemsFiltered.map((item) => {
-                const active = isActive(item);
-
-                if (item.submenu) {
-                  return (
-                    <div key={item.id} className="relative group">
-                      <button type="button" className="mk-topnav-item" data-active={active} aria-haspopup="true">
-                        {item.title}
-                        <ChevronDown className="w-3 h-3 opacity-50" />
-                      </button>
-
-                      <div className="mk-topnav-sub absolute left-0 mt-1 w-52 bg-white rounded-md shadow-lg border border-slate-200 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-50">
-                        <div className="py-1">
-                          {item.submenu.map((sub) => {
-                            if (!sub.url) return null;
-                            return (
-                              <Link
-                                key={sub.id}
-                                to={createPageUrl(sub.url)}
-                                onClick={(e) => aoClicarMenu(e, createPageUrl(sub.url))}
-                                className={`mk-topnav-sub__item block px-4 py-2 text-xs ${
-                                location.pathname === createPageUrl(sub.url) ?
-                                'is-on' :
-                                ''}`
-                                }>
-
-                                {sub.title}
-                              </Link>);
-
-                          })}
-                        </div>
-                      </div>
-                    </div>);
-
-                }
-
-                return (
-                  <Link key={item.id} to={createPageUrl(item.url)}
-                    onClick={(e) => aoClicarMenu(e, createPageUrl(item.url))}
-                    className="mk-topnav-item" data-active={active}
-                    aria-current={active ? 'page' : undefined}>
-                    {item.title}
-                  </Link>);
-
-
-              })}
-            </div>
-          </div>
-        </div>
-      </nav>
 
       <PermissionAlertDialog
         open={permissionDialog.open}
@@ -1088,10 +1050,13 @@ function LayoutShell({ children, currentPageName }) {
                         setSearchTerm("");
                       });
                     }}
-                    className="block px-3 py-2 text-sm hover:bg-[color:var(--ds-superficie-2)] rounded-md transition-colors">
-
-                          <div className="font-medium text-slate-900">{page.title}</div>
-                          <div className="text-xs text-slate-500">{categoria}</div>
+                    className="flex items-center gap-3 px-3 py-2 text-sm hover:bg-[color:var(--ds-superficie-2)] rounded-md transition-colors">
+                          {/* D-PROD-564: o mesmo ícone da tela no menu lateral e nos Módulos do celular. */}
+                          {React.createElement(iconeDaTela(page.url), { className: "mk-busca-tela__icone", "aria-hidden": true })}
+                          <span className="min-w-0">
+                            <span className="block font-medium text-slate-900">{page.title}</span>
+                            <span className="block text-xs text-slate-500">{categoria}</span>
+                          </span>
                         </Link>
                   )}
                     </div>
@@ -1105,6 +1070,21 @@ function LayoutShell({ children, currentPageName }) {
 
 
       <div className="flex flex-1 min-h-0 min-w-0">
+      {/* D-PROD-564: computador — o menu lateral, com os módulos que abrem e fecham (recolhe num trilho de ícones). */}
+      <NavegacaoLateral
+        menuItems={menuItemsFiltered}
+        paginaAtualUrl={currentMenuPage?.url || null}
+        moduloAtualId={moduloDaPagina}
+        naInicio={naInicio}
+        urlInicio={createPageUrl(PAGINA_INICIO)}
+        recolhido={menuOculto}
+        aoRecolher={alternarNavegacaoLateral}
+        empresas={empresas}
+        empresaSelecionada={empresaSelecionada}
+        empresaNome={empresaNome}
+        aoTrocarEmpresa={handleEmpresaChange}
+        aoBuscar={() => setSearchOpen(true)}
+        aoClicarMenu={aoClicarMenu} />
       {/* Tablet: barra lateral com os mesmos destinos da barra inferior do celular */}
       <nav aria-label="Navegação lateral" className="mk-rail hidden md:flex lg:hidden">
         {FIXED_MOBILE_NAV_ITEMS.map((page) => {
@@ -1188,15 +1168,6 @@ function LayoutShell({ children, currentPageName }) {
           </div> :
         null}
       />
-      <FolhaDeMenu
-        aberta={temaAberto}
-        aoFechar={() => setTemaAberto(false)}
-        titulo="Tema"
-        itens={[{ id: "grupo-tema", titulo: "", emLinha: true, filhos: itensDoTema }]}
-        aoEscolher={escolherNaConta}
-        testId="folha-do-tema"
-      />
-
       <MobileSheet open={empresaSheetOpen && !empresaNoSistema} onClose={() => setEmpresaSheetOpen(false)} label="Trocar empresa" title="Trocar empresa">
         <p className="mk-co__desc">A troca recarrega os registros da empresa escolhida e limpa a seleção atual.</p>
         <div className="mk-co__list">

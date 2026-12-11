@@ -1,0 +1,145 @@
+/* D-PROD-564 — Minha conta.
+ *
+ * Computador (768px ou mais): duas colunas. À esquerda, quem está na conta e as seções; à direita, a seção escolhida
+ * com os campos à vista. Celular: a lista em grupos (as peças `mk-fm__*` de ds-navegacao.css) e cada tela no lugar
+ * dela. Os blocos de dentro (formulários, confirmações e exclusões) são os mesmos nas duas larguras.
+ *
+ * Sem cor literal: só os tokens --ds-*. O botão desativado é sólido (cinza) também no computador, como no celular
+ * (D-PROD-496), sem transparência.
+ */
+
+.mk-conta-pc {
+  display: grid;
+  grid-template-columns: minmax(220px, 260px) minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 24px 24px 32px;
+}
+
+.mk-conta-pc__menu {
+  position: sticky;
+  top: 16px;
+}
+
+.mk-conta-pc__painel {
+  min-width: 0;
+  max-width: 620px;
+}
+
+.mk-conta-pc__titulo {
+  margin: 0;
+  padding: 0 4px;
+  color: var(--ds-texto);
+  font-size: var(--ds-t-tela);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+/* Um bloco com campos dentro do cartão do grupo. */
+.mk-conta__bloco {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px 16px;
+}
+
+.mk-conta__subtitulo {
+  margin: 0;
+  color: var(--ds-texto);
+  font-size: var(--ds-t-secao);
+  font-weight: 650;
+}
+
+.mk-conta__subtitulo.is-perigo {
+  color: var(--ds-erro);
+}
+
+.mk-conta__rotulo {
+  margin: 0 0 4px;
+  color: var(--ds-texto-2);
+  font-size: var(--ds-t-rotulo);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.mk-conta__lista {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+  color: var(--ds-texto);
+  font-size: var(--ds-t-corpo);
+  line-height: 1.4;
+  list-style: disc;
+}
+
+.mk-conta__texto {
+  margin: 0;
+  color: var(--ds-texto);
+  font-size: var(--ds-t-corpo);
+  line-height: 1.4;
+}
+
+.mk-conta__texto--forte {
+  font-weight: 650;
+}
+
+.mk-conta__dica {
+  margin: 0;
+  color: var(--ds-texto-2);
+  font-size: var(--ds-t-rotulo);
+  line-height: 1.35;
+}
+
+/* A confirmação no próprio bloco (sem janela). */
+.mk-conta__confirma {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ds-linha);
+}
+
+.mk-conta__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* Celular: a ação da tela é um botão largo no corpo, um embaixo do outro. */
+.mk-conta__acoes--largas {
+  flex-direction: column-reverse;
+  justify-content: stretch;
+}
+
+.mk-conta__acoes--largas > * {
+  width: 100%;
+}
+
+.mk-conta__marcar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ds-texto);
+  font-size: var(--ds-t-corpo);
+}
+
+.mk-conta__marcar label {
+  cursor: pointer;
+}
+
+/* Desativado: cinza sólido, sem transparência, em qualquer largura. */
+.mk-conta .mk-ui-button:disabled {
+  opacity: 1;
+  background-color: var(--ds-botao-off) !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  color: var(--ds-botao-off-texto) !important;
+  box-shadow: none !important;
+}

@@ -15,61 +15,63 @@ export const DEFAULT_MENU = [
     ],
   },
   {
+    // D-PROD-564: as telas do dia a dia primeiro ("Rotina"), depois os cadastros.
     id: "manejo",
     title: "Manejo",
-    icon: "Beef",
+    icon: "PawPrint",
     submenu: [
-      { id: "pec-lotes", title: "Entrada de animais", url: "CadastroLotes" },
-      { id: "pec-setores", title: "Setores", url: "CadastroSetores" },
-      { id: "pec-categorias-manejo", title: "Categorias de Manejo", url: "CategoriasManejo" },
-      // D-PROD-188 — Estações da fazenda (tabela CADESTACOES).
-      { id: "pec-estacoes", title: "Estações", url: "Estacoes" },
-      // D-PROD-215 — Culturas (forrageiras e lavouras; tabela CADCULTURAS).
-      { id: "pec-culturas", title: "Culturas", url: "Culturas" },
-      // D-PROD-189 — Curvas de Ganho de Peso (tabela CADCURVAGANHO).
-      { id: "pec-curvas-ganho", title: "Curvas de Ganho", url: "CurvasGanho" },
-      // D-PROD-203 — Formulações de suplemento (produto pronto ou batelada; tabela CADFORMULACAO).
-      { id: "pec-formulacoes", title: "Formulações", url: "Formulacoes" },
-      { id: "pec-bebedouros", title: "Bebedouros", url: "Bebedouros" },
+      { id: "pec-lotes", title: "Entrada de animais", url: "CadastroLotes", secao: "Rotina" },
       // D-PROD-540 — Atividades: as lançadas de todos os pastos, com "+ Nova" (pasto → os quadros do pasto).
-      { id: "pec-lancar-atividade", title: "Atividades", url: "LancarAtividade" },
+      { id: "pec-lancar-atividade", title: "Atividades", url: "LancarAtividade", secao: "Rotina" },
       // ATIVIDADES-C — Processos: um modelo de processo aplicado nas áreas, com a data de início (o planejamento).
-      { id: "pec-processos", title: "Planejamento", url: "ProcessosArea" },
+      { id: "pec-processos", title: "Planejamento", url: "ProcessosArea", secao: "Rotina" },
+      { id: "pec-bebedouros", title: "Bebedouros", url: "Bebedouros", secao: "Rotina" },
+      { id: "pec-setores", title: "Setores", url: "CadastroSetores", secao: "Cadastros" },
+      { id: "pec-categorias-manejo", title: "Categorias de Manejo", url: "CategoriasManejo", secao: "Cadastros" },
+      // D-PROD-188 — Estações da fazenda (tabela CADESTACOES).
+      { id: "pec-estacoes", title: "Estações", url: "Estacoes", secao: "Cadastros" },
+      // D-PROD-215 — Culturas (forrageiras e lavouras; tabela CADCULTURAS).
+      { id: "pec-culturas", title: "Culturas", url: "Culturas", secao: "Cadastros" },
+      // D-PROD-189 — Curvas de Ganho de Peso (tabela CADCURVAGANHO).
+      { id: "pec-curvas-ganho", title: "Curvas de Ganho", url: "CurvasGanho", secao: "Cadastros" },
+      // D-PROD-203 — Formulações de suplemento (produto pronto ou batelada; tabela CADFORMULACAO).
+      { id: "pec-formulacoes", title: "Formulações", url: "Formulacoes", secao: "Cadastros" },
     ],
   },
   {
+    // D-PROD-564: o estoque (a consulta primeiro) e, depois, o que descreve as atividades.
     id: "suporte-mapa",
     title: "Suporte do Mapa",
     icon: "PackageOpen",
     submenu: [
-      { id: "sup-produtos", title: "Produtos", url: "Produtos" },
-      { id: "sup-categorias", title: "Categorias de Produto", url: "Categorias" },
-      { id: "sup-marcas", title: "Marcas", url: "Marcas" },
-      { id: "sup-unidades", title: "Unidades de Medida", url: "UnidadesMedida" },
-      { id: "sup-locais", title: "Locais de Estoque", url: "LocaisEstoque" },
-      // D-PROD-255 — Estoque (Saldo e Movimentos, só consulta), logo abaixo dos Locais de Estoque.
-      { id: "sup-estoque", title: "Estoque", url: "Estoque" },
-      { id: "sup-tipos-tarefa", title: "Tipos de Tarefa", url: "TiposTarefa" },
+      // D-PROD-255 — Estoque (Saldo e Movimentos, só consulta).
+      { id: "sup-estoque", title: "Estoque", url: "Estoque", secao: "Estoque" },
+      { id: "sup-produtos", title: "Produtos", url: "Produtos", secao: "Estoque" },
+      { id: "sup-locais", title: "Locais de Estoque", url: "LocaisEstoque", secao: "Estoque" },
+      { id: "sup-categorias", title: "Categorias de Produto", url: "Categorias", secao: "Estoque" },
+      { id: "sup-marcas", title: "Marcas", url: "Marcas", secao: "Estoque" },
+      { id: "sup-unidades", title: "Unidades de Medida", url: "UnidadesMedida", secao: "Estoque" },
       // ATIVIDADES-A — id novo de propósito: as linhas antigas `sup-tipos-atividade` (D-PROD-383) continuam inertes.
-      { id: "sup-tipos-de-atividade", title: "Tipos de Atividade", url: "TiposAtividade" },
+      { id: "sup-tipos-de-atividade", title: "Tipos de Atividade", url: "TiposAtividade", secao: "Atividades" },
       // ATIVIDADES-B — Modelos de processo (as etapas de um serviço), ao lado dos tipos de atividade.
-      { id: "sup-modelos-de-processo", title: "Modelos de Processo", url: "ModelosProcesso" },
-      { id: "sup-grupos-atividades", title: "Grupos de Atividades", url: "GruposAtividades" },
+      { id: "sup-modelos-de-processo", title: "Modelos de Processo", url: "ModelosProcesso", secao: "Atividades" },
+      { id: "sup-grupos-atividades", title: "Grupos de Atividades", url: "GruposAtividades", secao: "Atividades" },
+      { id: "sup-tipos-tarefa", title: "Tipos de Tarefa", url: "TiposTarefa", secao: "Atividades" },
     ],
   },
   {
-    // D-PROD-146 — Gestão Rural P1: só cadastros (sem financeiro, lançamento ou estoque).
+    // D-PROD-146 — Gestão Rural P1: cadastros. D-PROD-564: o lançamento (dia a dia) primeiro.
     id: "gestao-rural",
     title: "Gestão Rural",
-    icon: "Briefcase",
+    icon: "Wallet",
     submenu: [
-      { id: "ges-parceiros", title: "Parceiros", url: "Parceiros" },
-      { id: "ges-centros-custo", title: "Centros de Custo", url: "CentrosCusto" },
-      { id: "ges-centros-resultado", title: "Centros de Resultado", url: "CentrosResultado" },
-      // D-PROD-153 — Gestão Rural P2: catálogo gerencial (não é plano de contas nem lançamento).
-      { id: "ges-naturezas-financeiras", title: "Naturezas Financeiras", url: "NaturezasFinanceiras" },
       // D-PROD-155 — Gestão Rural P3-01: Central Única de Lançamentos (documento gerencial nativo).
-      { id: "ges-lancamentos-financeiros", title: "Lançamentos Financeiros", url: "LancamentosFinanceiros" },
+      { id: "ges-lancamentos-financeiros", title: "Lançamentos Financeiros", url: "LancamentosFinanceiros", secao: "Rotina" },
+      { id: "ges-parceiros", title: "Parceiros", url: "Parceiros", secao: "Cadastros" },
+      { id: "ges-centros-custo", title: "Centros de Custo", url: "CentrosCusto", secao: "Cadastros" },
+      { id: "ges-centros-resultado", title: "Centros de Resultado", url: "CentrosResultado", secao: "Cadastros" },
+      // D-PROD-153 — Gestão Rural P2: catálogo gerencial (não é plano de contas nem lançamento).
+      { id: "ges-naturezas-financeiras", title: "Naturezas Financeiras", url: "NaturezasFinanceiras", secao: "Cadastros" },
     ],
   },
   {
@@ -78,12 +80,13 @@ export const DEFAULT_MENU = [
     // D-PROD-162 — só Bens Patrimoniais (famílias, tipos e os Produtos aceitos pelos tanques
     // ficam DENTRO do cadastro do bem) e Abastecimentos (baixa exata na unidade do Produto, L ou KG).
     // D-PROD-169 — sem família na tela ("Tipo de bem" + Tipo); Produtos aceitos em L, KG ou SACO (SACO abastece em kg).
+    // D-PROD-564: o abastecimento (dia a dia) primeiro.
     id: "patrimonio",
     title: "Patrimônio e Frota",
     icon: "Truck",
     submenu: [
-      { id: "pat-bens-patrimoniais", title: "Bens Patrimoniais", url: "BensPatrimoniais" },
       { id: "pat-abastecimentos", title: "Abastecimentos", url: "Abastecimentos" },
+      { id: "pat-bens-patrimoniais", title: "Bens Patrimoniais", url: "BensPatrimoniais" },
     ],
   },
   {
@@ -105,9 +108,11 @@ export const DEFAULT_MENU = [
  */
 export const PAGINAS_SO_ADMINISTRADOR = Object.freeze(['adm-usuarios', 'adm-permissoes', 'adm-configuracoes']);
 
+/** @param {any[]} [menuItems] */
 export const flattenMenuPages = (menuItems = DEFAULT_MENU) => {
   const pages = [];
 
+  /** @param {any[]} items @param {{ id: string, title: string, icon?: string } | null} [parentModule] */
   const traverse = (items, parentModule = null) => {
     items.forEach((item) => {
       const moduleRef = parentModule || { id: item.id, title: item.title, icon: item.icon };
@@ -156,3 +161,23 @@ export const getMenuModules = (menuItems = DEFAULT_MENU) =>
       icon: page.icon || item.icon,
     })),
   }));
+
+/**
+ * D-PROD-564 — as telas de um módulo em grupos pelo `secao` opcional ("Rotina", "Cadastros"), na ordem do menu.
+ * Tela sem `secao` fica num grupo sem título. Só o desenho (menu lateral e Módulos do celular) usa: permissões,
+ * busca e `flattenMenuPages` ignoram o campo.
+ * @template {{ secao?: string }} T
+ * @param {T[]} telas
+ * @returns {{ titulo: string, telas: T[] }[]}
+ */
+export function gruposDeTelas(telas = []) {
+  /** @type {{ titulo: string, telas: T[] }[]} */
+  const grupos = [];
+  for (const tela of telas) {
+    const titulo = tela.secao || "";
+    const ultimo = grupos[grupos.length - 1];
+    if (ultimo && ultimo.titulo === titulo) ultimo.telas.push(tela);
+    else grupos.push({ titulo, telas: [tela] });
+  }
+  return grupos;
+}
