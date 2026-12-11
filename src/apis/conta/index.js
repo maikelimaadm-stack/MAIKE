@@ -23,7 +23,15 @@ export const excluirMinhaConta = (confirmar) => {
   );
 };
 
-/** Transfere a propriedade da organização (só o dono). Confirma com o nome da organização. */
+/**
+ * Resposta do servidor à transferência: o novo dono e se o destino foi promovido a administrador.
+ * @typedef {{ dono?: { id?: string, nome?: string } | null, destino_promovido_a_administrador?: boolean }} RespostaTransferirPropriedade
+ */
+
+/**
+ * Transfere a propriedade da organização (só o dono). Confirma com o nome da organização.
+ * @returns {Promise<RespostaTransferirPropriedade>}
+ */
 export const transferirPropriedade = (usuarioDestinoId, nomeOrganizacao) => {
   const contexto = ctx('transferirPropriedade');
   assertArgument(typeof usuarioDestinoId === 'string' && usuarioDestinoId.trim().length > 0, 'usuario_destino_id', contexto);
