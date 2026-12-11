@@ -54,7 +54,7 @@ describe("V2: vidro só nas barras flutuantes", () => {
     "nav.mk-topnav",
     // D-PROD-524: o cabeçalho do celular saiu da lista; ficou sem cartão e sem desfoque, como a barra do iPhone.
     ".mk-tabbar",
-    // D-PROD-557: a pesquisa em cima do teclado (a cápsula e o X redondo) também é barra flutuante de vidro.
+    // D-PROD-559: a pesquisa em cima do teclado (a cápsula e o X redondo) também é barra flutuante de vidro.
     ".mk-pesquisa-teclado__pilula",
   ];
   it("todo backdrop-filter que desfoca está numa das barras", () => {

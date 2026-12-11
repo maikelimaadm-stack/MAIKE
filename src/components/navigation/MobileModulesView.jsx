@@ -118,7 +118,7 @@ const contarTelas = (n) => `${n} ${n === 1 ? "tela" : "telas"}`;
 export default function MobileModulesView({ menuItems, moduloId, onModulo, moduloAtualId, paginaAtualUrl, onAbrirTela, onVoltar = null }) {
   const [busca, setBusca] = React.useState("");
   const raizRef = React.useRef(/** @type {HTMLDivElement | null} */ (null));
-  // D-PROD-557: com o teclado aberto na busca, a página não sobe.
+  // D-PROD-559: com o teclado aberto na busca, a página não sobe.
   const soltarTela = React.useRef(/** @type {(() => void) | null} */ (null));
   const prenderTela = () => {
     soltarTela.current?.();

@@ -80,7 +80,7 @@ describe("D-PROD-464 — tabela do celular até embaixo, + por cima", () => {
     expect(r.corpo).toMatch(/padding-bottom:\s*96px\s*!important/);
   });
 
-  it("a tabela tem a folga no fim da rolagem da grade (D-PROD-557: --mk-folga-grade, 0 sem a barra de seleção), só no celular", () => {
+  it("a tabela tem a folga no fim da rolagem da grade (D-PROD-559: --mk-folga-grade, 0 sem a barra de seleção), só no celular", () => {
     const r = TODAS.find((x) => x.seletores.includes(`${LISTA_V2} .mg-shell__body .mg-grid-wrap::after`));
     expect(r, "regra da tabela").toBeTruthy();
     expect(r.media).toContain(CELULAR);

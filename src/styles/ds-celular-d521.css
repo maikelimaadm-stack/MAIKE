@@ -138,7 +138,7 @@
     width: 16px;
     height: 16px;
   }
-  /* D-PROD-557: o "Cancelar" é um botão redondo com o X, separado da cápsula, da mesma altura dela */
+  /* D-PROD-559: o "Cancelar" é um botão redondo com o X, separado da cápsula, da mesma altura dela */
   .mk-pesquisa-teclado__cancelar:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
     display: inline-flex;
     flex: none;
