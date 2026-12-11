@@ -9,7 +9,7 @@
  * - NÃO calcula custo (fatia F), NÃO trata carência.
  *
  * ATIVIDADES-E1 — produto gasto: cada linha de `produtos` é uma SAÍDA do estoque pelo motor (origem `processo_area`,
- * a data do apontamento, custo médio; lote pelo vencimento mais próximo, ou os lotes escolhidos na linha — D-PROD-530). A linha nunca é apagada: editar os produtos
+ * a data do apontamento, custo médio; lote pelo vencimento mais próximo, ou os lotes escolhidos na linha — D-PROD-531). A linha nunca é apagada: editar os produtos
  * estorna as linhas em vigor e lança as novas; excluir o apontamento com linha é LÓGICO (`excluido_em`) e estorna com
  * o recálculo do estoque, pelo mesmo caminho da exclusão da saída manual. Com produto, o pedido leva `operation_id`
  * (repetível). Travas: processo (FOR UPDATE) → LocalEstoque (FOR KEY SHARE) → Produto → camadas → movimentos.
@@ -84,7 +84,7 @@ export const TIPO_EDITAR = 'processo_area_apontamento_editar';
 import { comoProcessoAreaPublico, comoDataPura, paraBanco, arredondar, hojeParaMostrar, exigirProcessoAberto } from './processoAreaService.js';
 
 /**
- * D-PROD-530 (área opcional): a quantidade (os ha feitos, ou h/m/un) do corpo. `null` (ou ausente no lançar) = não
+ * D-PROD-531 (área opcional): a quantidade (os ha feitos, ou h/m/un) do corpo. `null` (ou ausente no lançar) = não
  * informada; um número tem de ser maior que zero (a validação recusa o resto).
  * @param {unknown} valor
  * @returns {number|null}
@@ -130,7 +130,7 @@ const validarApontamento = ({ processo, etapa, outros, hoje, data, quantidade, c
   const inicio = comoDataPura(processo.data_inicio);
   if (data > hoje) throw processoAreaInvalido('data_futura', { ...onde, data, hoje });
   if (inicio && data < inicio) throw processoAreaInvalido('data_antes_inicio', { ...onde, data, data_inicio: inicio });
-  // D-PROD-530: a quantidade é opcional (nula = não informada; conta como 0 no feito). Informada, maior que zero.
+  // D-PROD-531: a quantidade é opcional (nula = não informada; conta como 0 no feito). Informada, maior que zero.
   if (quantidade !== null && (!Number.isFinite(quantidade) || quantidade <= 0)) throw processoAreaInvalido('quantidade_invalida', onde);
 
   if (medidoEm === 'HA' && quantidade !== null) {
@@ -276,14 +276,14 @@ const erroDeUnidade = (etapa, indice) => (reason, mensagem, extra = {}) =>
 /**
  * Confere as linhas pedidas (sem banco): tipo que pede produto, no máximo 20, um par produto × depósito por lançamento.
  *
- * D-PROD-530 (unidade de lançamento, a mesma regra da D-PROD-310 nos outros lançamentos): a linha vem em um de dois
+ * D-PROD-531 (unidade de lançamento, a mesma regra da D-PROD-310 nos outros lançamentos): a linha vem em um de dois
  * formatos.
  *  - `unidade` + `quantidade`: a quantidade digitada nessa unidade (a de estoque ou a sigla de uma conversão), como
  *    sempre;
  *  - `unidade_lancamento` + `quantidade_lancamento` (o id ou a sigla da conversão e a quantidade nela): aí `quantidade`,
  *    se vier, é a conta na unidade de estoque que a tela mostrou, e o servidor confere (`quantidade_divergente`).
  *
- * D-PROD-530 (escolher lote, a regra da D-PROD-282 nas outras saídas): `lotes: [{ estoque_lote_nota_id, quantidade }]`
+ * D-PROD-531 (escolher lote, a regra da D-PROD-282 nas outras saídas): `lotes: [{ estoque_lote_nota_id, quantidade }]`
  * opcional, na unidade de ESTOQUE. Sem a lista, o FEFO de sempre (o vencido entra, sem confirmação). Com ela, o motor
  * confere: cada lote é do produto e do depósito da linha e tem o saldo, e a soma fecha com a quantidade de estoque
  * da linha. O lote vencido escolhido também não pede confirmação nem recusa. Produto sem controle de lote com a
@@ -344,7 +344,7 @@ export const prepararEstoque = async (tx, cli, processo, etapa, novas, vigentes)
     const unidade = siglaDaUnidade(p, linha.unidade);
     const r = resolverUnidade(p, unidade, { uso: 'venda', erro: erroDeUnidade(etapa, indice) });
     const quantidadeEstoque = r.quantidadeEstoque(linha.quantidade);
-    // D-PROD-530: no formato `unidade_lancamento`, a conta que a tela mostrou tem de bater com a do servidor.
+    // D-PROD-531: no formato `unidade_lancamento`, a conta que a tela mostrou tem de bater com a do servidor.
     if (linha.quantidade_estoque_conferir !== undefined) {
       conferirQuantidadeDoCorpo(
         linha.quantidade_estoque_conferir,
@@ -382,7 +382,7 @@ export const lancarLinhas = async (tx, contexto, cli, { processo, etapa, apontam
       origem: { operacaoId: apontamentoId, motivo },
       numeroMovimento: numeroMovimentoProvisorio(),
       contextoErro: { field: 'produtos', indice },
-      // D-PROD-530: os lotes escolhidos (na unidade de estoque); sem eles, FEFO.
+      // D-PROD-531: os lotes escolhidos (na unidade de estoque); sem eles, FEFO.
       lotes: linha.lotes ?? null,
     });
     movimentos.push(r.movimento.id);
@@ -557,7 +557,7 @@ export const editarApontamento = async (contexto, processoId, apontamentoId, ent
     const maoObra = trocaMaoObra ? maoDeObraPedida(etapa, entrada.mao_de_obra) : [];
     const { hoje } = await hojeDaEmpresa(tx, auth.clienteId, processo.empresa_id);
     const data = entrada.data ?? comoDataPura(apontamento.data);
-    // D-PROD-530: `quantidade: null` apaga a área informada; ausente, fica a gravada (que pode ser nula).
+    // D-PROD-531: `quantidade: null` apaga a área informada; ausente, fica a gravada (que pode ser nula).
     const quantidade = entrada.quantidade !== undefined ? quantidadeDoCorpo(entrada.quantidade) : quantidadeGravada(apontamento.quantidade);
     const concluiu = entrada.concluiu_etapa !== undefined ? entrada.concluiu_etapa === true : apontamento.concluiu_etapa;
     const outros = etapa.apontamentos.filter((a) => a.id !== apontamento.id);

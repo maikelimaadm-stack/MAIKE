@@ -164,7 +164,7 @@ describe('D-PROD-187 — migration CONTRACT CategoriaManejo → CADCATEGORIA sem
     // MAIKE-EXCLUIR-CONTA: a EXPAND da exclusão de conta (excluido_em em Usuario e Cliente), também posterior: agora 47.
     // MAIKE-DONO-ORGANIZACAO: a EXPAND do dono da organização, também posterior: agora 48.
     // ID Global: a EXPAND da registro_global, também posterior: agora 49.
-    // D-PROD-530: a EXPAND do lançamento sem planejamento (ApontamentoAtividade), também posterior: agora 50.
+    // D-PROD-531: a EXPAND do lançamento sem planejamento (ApontamentoAtividade), também posterior: agora 50.
     assert.equal(CONCLUIDAS_ANTES, CONCLUIDAS_DEPOIS - 50, 'todas as pastas menos esta CONTRACT, a D-PROD-195, a D-PROD-198, a D-PROD-203, a D-PROD-205, a D-PROD-206, a D-PROD-210, a D-PROD-215, a D-PROD-216, a D-PROD-219, a D-PROD-223, a D-PROD-249, a D-PROD-257, a D-PROD-259, a D-PROD-264, a D-PROD-265, a D-PROD-272, a D-PROD-274, a D-PROD-276, a D-PROD-282 e a D-PROD-282');
     assert.equal(partida.tabelas, TABELAS_PUBLIC);
     assert.equal(TABELAS_PUBLIC, 90, 'as 82 da main com a CADCURVAGANHO (D-PROD-189) + ApontamentoAtividade (D-PROD-190) + os 2 de itens do apontamento (D-PROD-193) − essas 3 + as 2 da atividade (D-PROD-200, na partida) + as 3 das linhas de produto e de máquina (D-PROD-202, na partida) + as 4 da mão de obra e do serviço (D-PROD-207, na partida); a curva mensal (D-PROD-194) e os padrões do TipoAtividade (D-PROD-197) não mudam a contagem; − a Funcionario (D-PROD-208, na partida, por último)');

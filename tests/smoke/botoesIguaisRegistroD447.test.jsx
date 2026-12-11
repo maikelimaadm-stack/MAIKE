@@ -2,9 +2,9 @@
  * D-PROD-447 — o proprietário: "nos cards e na tabela o botão fica de um jeito […] na visualização de registro fica de
  * outro jeito […] tem que ficar a mesma formatação".
  *
- *  B1. Celular, tabela, cards e registro em leitura: a mesma barra — a linha das ferramentas da lista (lupa e ⚡, ao
- *      lado do filtro, D-PROD-521) e o botão flutuante (Novo, Editar, Duplicar, Excluir). Nenhum botão de ação solto
- *      na barra antiga. A forma de ver tem um botão só, em cima do Novo, que troca direto a cada toque (D-PROD-524).
+ *  B1. Celular, tabela, cards e registro em leitura: a mesma barra — a pilha flutuante (lupa, visualização e ⚡,
+ *      D-PROD-530) e o botão flutuante (Novo, Editar, Duplicar, Excluir). Nenhum botão de ação solto na barra antiga.
+ *      A forma de ver tem um botão só, em cima do Novo, que troca direto a cada toque (D-PROD-524).
  *  B2. Celular, registro em edição: a barra própria da edição continua (o botão flutuante não aparece).
  *  B3. Computador: tabela, cards e registro com os mesmos botões de ação na barra.
  */
@@ -79,7 +79,7 @@ const acoes = () => {
   const naSelecao = selbar ? within(selbar).queryAllByRole("button").map((b) => b.textContent.trim()) : [];
   // D-PROD-524: a troca de visualização diz no nome a forma atual e a seguinte ("Visualização: Tabela. Tocar…")
   const nomes = noDial.map((n) => (n?.startsWith("Visualização:") ? "Visualização" : n));
-  return { naBarra, dial: Boolean(dial), noDial: nomes, naSelecao, folhaDaPesquisa: Boolean(screen.queryByRole("dialog", { name: "Pesquisar" })) };
+  return { naBarra, dial: Boolean(dial), noDial: nomes, naSelecao, barraDaPesquisa: Boolean(screen.queryByTestId("mk-pesquisa-teclado")) };
 };
 
 describe("B1 — celular: tabela, cards e registro em leitura com a mesma barra", () => {
@@ -92,19 +92,20 @@ describe("B1 — celular: tabela, cards e registro em leitura com a mesma barra"
       tela(true);
       montar(props);
       const a = acoes();
-      // D-PROD-507 / D-PROD-521 / D-PROD-524: a busca fica atrás da lupa da linha das ferramentas; o toque abre a
-      // folha "Pesquisar".
-      expect(a.folhaDaPesquisa).toBe(false);
-      const linha = screen.getByTestId("mk-ferramentas-da-lista");
-      // na lista os filtros rápidos à esquerda; no registro um espaço no lugar deles
-      expect(Boolean(linha.querySelector("[data-b1-fr-slot]"))).toBe(lista);
-      expect(Boolean(linha.querySelector(".mk-ferr__vazio"))).toBe(!lista);
-      const lupa = within(linha).getByTestId("busca-da-tela");
+      // D-PROD-530: a busca fica atrás da lupa no alto da pilha flutuante; o toque abre a barra em cima do teclado.
+      expect(a.barraDaPesquisa).toBe(false);
+      // na lista a linha das ferramentas só com os filtros rápidos; no registro a linha saiu
+      const linha = screen.queryByTestId("mk-ferramentas-da-lista");
+      expect(Boolean(linha)).toBe(lista);
+      if (linha) expect(Boolean(linha.querySelector("[data-b1-fr-slot]"))).toBe(true);
+      const lupa = within(screen.getByTestId("mk-dial-extras")).getByTestId("busca-da-tela");
       expect(lupa.getAttribute("aria-expanded")).toBe("false");
       fireEvent.click(lupa);
-      expect(acoes().folhaDaPesquisa).toBe(true);
-      fireEvent.click(within(screen.getByRole("dialog", { name: "Pesquisar" })).getByRole("button", { name: "Fechar" }));
-      await waitFor(() => expect(acoes().folhaDaPesquisa).toBe(false));
+      expect(acoes().barraDaPesquisa).toBe(true);
+      // aberta a barra, a pilha sai
+      expect(acoes().dial).toBe(false);
+      fireEvent.click(screen.getByTestId("mk-pesquisa-teclado-cancelar"));
+      await waitFor(() => expect(acoes().barraDaPesquisa).toBe(false));
       expect(cabecalho.busca).toBeNull();
       expect(cabecalho.menu).toBeNull();
       expect(a.naBarra).toEqual([]);
@@ -112,7 +113,7 @@ describe("B1 — celular: tabela, cards e registro em leitura com a mesma barra"
         // Na lista, marcar mostra a barra do modo de seleção embaixo, e o "+" sai de cena (D-PROD-503); a troca de
         // visualização e o ⚡ ficam, numa cápsula acima da barra (D-PROD-522).
         expect(document.querySelector(".mk-dial__fab")).toBeNull();
-        expect(a.noDial).toEqual(["Visualização", "Mais opções"]);
+        expect(a.noDial).toEqual(["Pesquisar", "Visualização", "Mais opções"]);
         expect(screen.getByTestId("mk-dial").classList.contains("is-acima-da-selecao")).toBe(true);
         expect(a.naSelecao).toEqual(["Editar", "Duplicar", "Excluir"]);
         expect(screen.getByTestId("mk-selbar").textContent).toContain("1 selecionado");
@@ -121,7 +122,8 @@ describe("B1 — celular: tabela, cards e registro em leitura com a mesma barra"
         expect(a.dial).toBe(true);
         // D-PROD-522: o ⚡ fica junto do botão de Novo
         // D-PROD-523: no registro também o botão de visualização, para voltar à lista
-        expect(a.noDial).toEqual(["Excluir", "Duplicar", "Editar", "Novo", "Visualização", "Mais opções", "Ações"]);
+        // D-PROD-530: a lupa no alto da pilha
+        expect(a.noDial).toEqual(["Excluir", "Duplicar", "Editar", "Novo", "Pesquisar", "Visualização", "Mais opções", "Ações"]);
       }
       // A forma de ver uma vez só: o botão de visualização, em cima do botão de Novo, e não no ⚡ (D-PROD-524). No
       // celular os cartões são a lista em linhas, e o botão a chama de "Lista" (D-PROD-497).
@@ -141,7 +143,7 @@ describe("B2 — celular: a edição do registro mantém a barra própria", () =
     montar({ viewMode: "record", recordMode: true, recordEditing: true });
     const a = acoes();
     expect(a.dial).toBe(false);
-    expect(a.folhaDaPesquisa).toBe(false);
+    expect(a.barraDaPesquisa).toBe(false);
     expect(screen.queryByTestId("busca-da-tela")).toBeNull();
     expect(screen.queryByTestId("mk-ferramentas-da-lista")).toBeNull();
   });

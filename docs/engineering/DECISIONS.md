@@ -14311,9 +14311,11 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - Links: rodapé da entrada, menu da conta no computador e seção "Privacidade e ajuda" na folha da conta do celular e no pop-up do iPhone.
   - Rewrites: `/excluir-conta` e também `/Excluir-Conta` (cada palavra em maiúscula). Em produção, as quatro rotas davam 404 porque a branch ainda não estava na `main`.
 
-## D-PROD-531 — Atividades no desenho aprovado: pílula no pasto, quadros, Lançadas e o lançamento em tela cheia
+## D-PROD-533 — Atividades no desenho aprovado: pílula no pasto, quadros, Lançadas e o lançamento em tela cheia
 
-**Data:** 2026-12-11 · **Origem:** pedido do proprietário: o lançamento de atividades no desenho aprovado (v7 a v16 do protótipo), com as peças e o jeito de gravar que o sistema já tem; empilhado sobre o PR de configuração (D-PROD-530) · **Build novo do app:** não precisa (só página: chega pela atualização automática)
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: o lançamento de atividades no desenho aprovado (v7 a v16 do protótipo), com as peças e o jeito de gravar que o sistema já tem; empilhado sobre o PR de configuração (D-PROD-531) · **Build novo do app:** não precisa (só página: chega pela atualização automática)
+
+> **Numeração:** nasceu D-PROD-531. A `main` deu a D-PROD-530 à pesquisa no teclado (PR #629), a config desta tela passou a D-PROD-531 e a D-PROD-532 está reservada pela PR #630 (outra sessão); esta é a D-PROD-533 e o marcador passa a D-PROD-534. Conferir de novo antes do merge (regra A5).
 
 - **Decisão:**
   1. **Mapa → Detalhes da Área:** nova pílula "Atividades" (só com a tela `pec-lancar-atividade`, ação Visualizar), com o número das etapas pendentes do pasto; o número fica vermelho quando alguma está atrasada. A pílula empilha a tela "Atividades do pasto" (`CascaDetalhe`), como as outras pílulas.
@@ -14322,37 +14324,37 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   4. **Lançar atividade em tela cheia:** `LancLoteDialogo` com a nova opção `telaCheia` (tela cheia no celular; no computador, a janela, sem o painel). Tem:
      - o cartão fixo do serviço;
      - a Data no campo de calendário do sistema (`CardData`; no iPhone, o do aparelho);
-     - a Área feita "de 🔒", com "Usar o que falta". É **opcional** (campo "Opcional", sem o *): vazia, vai `quantidade: null` (D-PROD-530); digitada, tem de ser maior que zero. Sem a área, a conta dose × ha não sai e a quantidade do produto é digitada;
+     - a Área feita "de 🔒", com "Usar o que falta". É **opcional** (campo "Opcional", sem o *): vazia, vai `quantidade: null` (D-PROD-531); digitada, tem de ser maior que zero. Sem a área, a conta dose × ha não sai e a quantidade do produto é digitada;
      - "Terminou a etapa", só na etapa planejada;
      - Produtos, Máquinas, Mão de obra e Observações.
      Não tem rodapé de resumo: o ✓ do cabeçalho lança.
   5. **Itens:** cada um é uma linha curta numerada, com "+ Adicionar …" tracejado (`LancLoteAdicionar`). Cada item abre a sua tela cheia por cima (‹ volta). A escolha é um campo que abre a lista com pesquisa: a folha da página no site e no Android, a lista do sistema no iPhone (D-PROD-485). "Tirar do lançamento" fica dentro da tela do item.
   6. **Produto:**
-     - Depósito: só os que têm registro do produto, pela regra da D-PROD-530 (`src/lib/depositosDoProduto.js`), com o saldo ao lado. Fica travado sem produto. Já vem escolhido quando há um só; com mais de um, vem o de maior saldo.
+     - Depósito: só os que têm registro do produto, pela regra da D-PROD-531 (`src/lib/depositosDoProduto.js`), com o saldo ao lado. Fica travado sem produto. Já vem escolhido quando há um só; com mais de um, vem o de maior saldo.
      - Unidade: a de estoque e as conversões ativas; travada sem conversão.
      - Quantidade: a dica é dose × ha.
      - "= X no estoque" aparece quando a unidade é outra; a barra do saldo fica verde, amarela (mais de 80%) ou vermelha.
-     - Na unidade convertida, a linha vai como nos outros lançamentos: `unidade_lancamento` + `quantidade_lancamento` + a conta em estoque, que o servidor confere (D-PROD-530).
+     - Na unidade convertida, a linha vai como nos outros lançamentos: `unidade_lancamento` + `quantidade_lancamento` + a conta em estoque, que o servidor confere (D-PROD-531).
   7. **Lote:** é automático pelo vencimento, numa caixa cinza com uma linha por lote usado. O lote vencido entra só com o nome em vermelho, sem aviso nem confirmação. No automático a tela não manda `lotes`.
-     A escolha à mão ("Escolher lote", com "Usando X de Y", a soma igual à quantidade e "Voltar para automático", em `LoteDoProduto`) está **ligada** (`ESCOLHA_DE_LOTE = true`): a linha leva `lotes: [{ estoque_lote_nota_id, quantidade }]` na unidade de estoque, e o servidor tira exatamente desses lotes (D-PROD-530, decisão 5). A soma que não fecha não deixa adicionar o produto. Ao editar, a linha abre no automático.
+     A escolha à mão ("Escolher lote", com "Usando X de Y", a soma igual à quantidade e "Voltar para automático", em `LoteDoProduto`) está **ligada** (`ESCOLHA_DE_LOTE = true`): a linha leva `lotes: [{ estoque_lote_nota_id, quantidade }]` na unidade de estoque, e o servidor tira exatamente desses lotes (D-PROD-531, decisão 5). A soma que não fecha não deixa adicionar o produto. Ao editar, a linha abre no automático.
   8. **"Adicionar e incluir outro …"** aparece só ao adicionar. Grava o item e abre a tela vazia com a nota verde "X adicionado · N no lançamento".
   9. **Máquina:** a máquina é um campo de lista; o Implemento tem pesquisa ("Só a máquina" mais os implementos). Tem o horímetro inicial e final e o uso em horas.
   10. **Menu Manejo → Atividades** (`LancarAtividade`, nova página e rota): as Lançadas de todos os pastos, com o mesmo filtro e o pasto na linha. "+ Nova" pergunta o pasto e depois mostra os mesmos quadros.
 - Só a camada visual. Servidor, schema, migração e porta ficam como o PR de configuração deixou. Cores, letras, cartões, campos, fichas, folhas e o ✓ são as peças do sistema; o CSS novo (`src/styles/lancar-atividade.css`) só arruma as peças, com os tokens `--ds-*`. Igual no app e no site (R14) e no iPhone e no Android (R15).
 - **Diferenças do desenho:**
   - O Implemento não mostra o tipo, porque a lista de implementos não tem tipo.
-  - (A Área opcional e a escolha de lote, antes diferenças, entraram com a D-PROD-530: itens 4 e 7.)
+  - (A Área opcional e a escolha de lote, antes diferenças, entraram com a D-PROD-531: itens 4 e 7.)
 - **Ficou de fora (anotado):**
   - A tela cheia valeria também para os lançamentos pecuários (não mudou aqui).
   - O "Lançar etapa" da tela Planejamento (`ProcessosArea`) continua no formulário antigo.
   - O saldo e os lotes vêm das consultas do Estoque: quem não tem permissão no Estoque vê os depósitos sem saldo, e o lote "sai pelo vencimento".
-- Relatório: `MAIKE-ATIVIDADES-VISUAL-D531-REPORT.md`.
+- Relatório: `MAIKE-ATIVIDADES-VISUAL-D533-REPORT.md`.
 
-## D-PROD-530 — Atividades (configuração, sem visual): o lançamento sem planejamento no servidor, os depósitos do produto só com registro, o lote automático e a unidade de lançamento (a migração aguarda o GO do dono)
+## D-PROD-531 — Atividades (configuração, sem visual): o lançamento sem planejamento no servidor, os depósitos do produto só com registro, o lote automático e a unidade de lançamento (a migração aguarda o GO do dono)
 
 **Data:** 2026-12-11 · **Origem:** pedido do dono: terminar a parte de configuração do lançamento de atividades (sem a parte visual, que vai em outra PR) · **Migration:** `20261219100000_atividades_avulsa` — **PENDENTE DO GO DO DONO, NÃO APLICADA em banco real** (só no PostgreSQL descartável dos testes) · **Servidor:** rotas `/processos-area/avulsos` e o campo `locais_estoque_ids` nas opções de produto · **Build novo do app:** não (nada visual nesta PR)
 
-> **Numeração:** a sessão principal deu a D-PROD-530 a esta PR (a D-PROD-529 é a da Conta no modelo A, PR #626; a D-PROD-531 fica reservada pela PR visual, #627). O marcador passa a D-PROD-531. Conferir de novo antes do merge (regra A5). O número não está no `migration.sql`.
+> **Numeração:** a sessão principal deu a D-PROD-530 a esta PR, mas a `main` usou a D-PROD-530 na PR #629 (pesquisa no teclado); esta passa a D-PROD-531. A D-PROD-532 está reservada pela PR #630 (outra sessão) e a PR visual, #627, passa a D-PROD-533. O marcador passa a D-PROD-532. Conferir de novo antes do merge (regra A5). O número não está no `migration.sql`.
 >
 > **ATENÇÃO — o merge depende do GO do dono:** a barreira de deploy só aplica migration pinada em `scripts/deploy/premergeMigrateLib.mjs` (`MIGRATIONS_APROVADAS`). O pin **não foi feito** (pinar é aprovar a aplicação em produção). Por isso o teste da barreira (`premerge-migrate`, contagem de pastas e pin) fica vermelho nesta branch.
 
@@ -14364,7 +14366,22 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Decisão (6 — área opcional, pedido do dono "área não obrigatória"):** `quantidade` (os ha feitos, ou h/m/un) deixa de ser obrigatória no lançamento do planejamento e no sem planejamento: pode faltar ou vir `null` (não informada). Informada, continua maior que zero e com o teto (área trabalhada no planejamento, tamanho do pasto no sem planejamento). Na edição, `quantidade: null` apaga a gravada e o campo ausente mantém a gravada. Nula conta como **0 ha feitos**: o progresso da etapa (`feito_total`), o "o que falta" (`falta_ha`), o teto da área trabalhada, o "terminou a etapa" (pode terminar sem área), o custo (R$/ha é pela área trabalhada, não muda) e as listas seguem funcionando; carência não depende dela. No banco, `ApontamentoAtividade.quantidade` passa a anulável **na mesma migração pendente** `20261219100000_atividades_avulsa` (`DROP NOT NULL`, aditiva; a reversão preenche as nulas antes do `SET NOT NULL`). A porta manda `quantidade: null` quando a área vem vazia (no lançar e, com o campo presente, na edição).
 - **Fora desta PR (vai na PR visual):** telas, rotas de página, menu, CSS e a ligação dos helpers de depósito nos formulários (DialogosEtapa, Novo movimento do estoque, item do financeiro).
 - **Testes:** `backend/tests/atividadesAvulso.test.mjs` (lançar, editar, excluir, listar, tenancy, idempotência, CHECK, baixa e devolução, FEFO, unidade de lançamento, depósitos com registro; escolher lote — saída, unidade de estoque, recusas, editar e excluir; área opcional); `backend/tests/atividadesProdutoEstoque.test.mjs` (escolher lote no planejamento); `backend/tests/apontamentoAtividade.test.mjs` (área opcional no planejamento: feito, falta, terminou, editar); `tests/smoke/depositosDoProduto.test.js`; `tests/smoke/processosArea.test.jsx` (a porta: `lotes` e área nula).
-- **Relatório:** [`MAIKE-ATIVIDADES-CONFIG-D530-REPORT.md`](./MAIKE-ATIVIDADES-CONFIG-D530-REPORT.md).
+- **Relatório:** [`MAIKE-ATIVIDADES-CONFIG-D531-REPORT.md`](./MAIKE-ATIVIDADES-CONFIG-D531-REPORT.md).
+## D-PROD-530 — Celular: a pesquisa em cima do teclado e os botões fixos
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: "consegue deixar ela em cima do teclado igual do iphone", "a pesquisa ela pode ficar em cima do botão de tipo de visualização" e "eles tão andando pela tela toda" · **Build novo do app:** não; chega pela atualização automática da página
+
+- **Decisão:**
+  1. Nas listas do celular (até 767 px), a pilha flutuante embaixo à direita fica, de cima para baixo: a lupa, a troca de visualização, o ⚡ (menu da tela) e o + verde. A lupa sai da linha das ferramentas (`.mk-ferr`), que fica só com os filtros rápidos; com uma pesquisa aplicada a lupa fica marcada. No registro em leitura a linha só guardava a lupa e saiu; a lupa vai para a pilha.
+  2. A pilha fica fixa: sai o recolher ao rolar da `CadastroMobileDial` (o estado, o ouvinte de rolagem e a classe `is-recolhido`) e o CSS que escondia ou descia o + e a cápsula. A pilha continua só nas telas de lista.
+  3. A lupa não abre mais a folha "Pesquisar" (no app do iPhone, a folha do sistema). Abre a barra de pesquisa em cima do teclado, como no app de referência (`BarraDePesquisaNoTeclado`): a cápsula com a lupa, o campo (foco ao abrir, letra de 16 px para o iPhone não aproximar a tela), o ⓧ quando há texto e o "Cancelar" à direita. A lista filtra enquanto se digita, sem tela nova: cada tecla muda o texto e a pesquisa é aplicada 200 ms depois. O Enter aplica na hora e fecha (o teclado sai e a pesquisa fica). O "Cancelar" volta ao que estava aplicado quando a barra abriu e fecha. Com a barra aberta, a pilha sai.
+  4. A barra fica fixa logo acima do teclado: o pé é a altura que a janela visível perdeu embaixo (`innerHeight − visualViewport.height − visualViewport.offsetTop`), medida a cada mudança da janela visível. Sem teclado (ou quando a própria página já encolheu), fica acima da barra de baixo, na altura do + (`calc(74px + var(--mk-tabbar-fundo))`).
+  5. A folha `FolhaDePesquisa` sai do código (ninguém mais a usa). As sugestões de registro da pesquisa continuam no tablet e no computador.
+  6. A folga embaixo da tabela do celular passa de 180 para 226 px, a altura da pilha com a lupa, porque a pilha não sai mais ao rolar.
+- **R14 (paridade):** a mesma pilha e a mesma barra no site no celular, no app do iPhone e no do Android.
+- **Não muda:** o computador e o tablet; a edição do registro (barra própria, sem pilha); as telas com pesquisa própria (Permissões, Bebedouros) usam o mesmo cromo; o "Limpar pesquisa" do ⚡; o ciclo da troca de visualização (D-PROD-524).
+- **Numeração:** a `main` indica `Próxima decisão: D-PROD-530`, que é esta (a D-PROD-529 é a da conta, PR #626); o marcador passa a D-PROD-531. Conferir de novo antes do merge (regra A5).
+- **Relatório:** [`MAIKE-PESQUISA-NO-TECLADO-D530-REPORT.md`](./MAIKE-PESQUISA-NO-TECLADO-D530-REPORT.md).
 
 ## D-PROD-529 — Conta: o menu do usuário e a Minha conta no modelo A, em grupos, com os ícones sem fundo
 
@@ -14533,4 +14550,4 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Não muda:** os lançamentos, o rebanho, o mapa e as FKs de autoria.
 - **Relatório:** [`MAIKE-EXCLUIR-CONTA-D512-REPORT.md`](./MAIKE-EXCLUIR-CONTA-D512-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-531 -->
+<!-- Próxima decisão: D-PROD-534 -->

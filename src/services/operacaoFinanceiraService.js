@@ -570,7 +570,7 @@ export const buscarOpcoesLancamento = async (recurso, empresaId, opts = {}) => {
 };
 
 /**
- * D-PROD-530 — o "Local de estoque" do item: na VENDA (o produto sai), só os locais com registro de estoque do produto
+ * D-PROD-531 — o "Local de estoque" do item: na VENDA (o produto sai), só os locais com registro de estoque do produto
  * (mesmo com saldo zero; `src/lib/depositosDoProduto.js`); na compra (o produto entra), todos.
  * @param {string|null} empresaId @param {any} produto o produto do item (com `locais_estoque_ids`)
  * @param {'PAGAR'|'RECEBER'} direcao

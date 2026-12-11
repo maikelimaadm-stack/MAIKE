@@ -1091,7 +1091,7 @@ describe("ATIVIDADES-F1 — preferências dos cartões seguem a chave da tela", 
   });
 });
 
-describe("D-PROD-530 — a porta: lotes escolhidos e área opcional", () => {
+describe("D-PROD-531 — a porta: lotes escolhidos e área opcional", () => {
   it("manda `lotes` só com a escolha manual (formato das outras saídas); sem ela, nada (FEFO)", () => {
     const linha = { produto_id: "p1", local_estoque_id: "d1", unidade: "KG", quantidade: "20" };
     expect(produtosDeEnvio([linha])[0]).not.toHaveProperty("lotes");

@@ -1,5 +1,5 @@
 /**
- * D-PROD-530 — a regra do dono para TODA lista de depósitos de um produto em que se escolhe de onde o produto SAI
+ * D-PROD-531 — a regra do dono para TODA lista de depósitos de um produto em que se escolhe de onde o produto SAI
  * (lançamento de atividade, saída do estoque, origem da transferência, local da venda): a lista mostra SÓ os depósitos
  * que têm registro de estoque daquele produto, MESMO COM SALDO ZERO. Depósito sem registro do produto não aparece.
  *

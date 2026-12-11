@@ -6,8 +6,9 @@
  *
  *  N1. O botão de Novo leva em cima, numa cápsula em pé, os botões que a lista manda (visualização e ⚡).
  *  N2. Sem ações e sem esses botões, nada aparece; só com os botões, a cápsula aparece sem o "+".
- *  N3. A cápsula sai do caminho ao abrir o leque e some com o "+" ao rolar; na seleção fica acima da barra.
- *  N4. A pesquisa abre no topo: nada de esconder a barra de baixo nem de mexer na rolagem quando o teclado abre.
+ *  N3. A cápsula sai do caminho ao abrir o leque; na seleção fica acima da barra. D-PROD-530: ao rolar ela fica
+ *      fixa (o recolher saiu).
+ *  N4. A pesquisa (D-PROD-530: em cima do teclado) não esconde a barra de baixo nem mexe na rolagem da página.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -57,16 +58,19 @@ describe("N3/N4 — a cápsula em pé em cima do + e a pesquisa no topo", () => 
     expect(css).toMatch(/\.mk-dial__base:not\([^)]*\) \{[^}]*flex-direction: column;[^}]*align-items: center;/);
     expect(css).toMatch(/\.mk-dial__extras:not\([^)]*\) \{[^}]*flex-direction: column;/);
   });
-  it("a cápsula sai do caminho ao abrir o leque e some com o + ao rolar", () => {
+  it("a cápsula sai do caminho ao abrir o leque e fica fixa ao rolar (D-PROD-530)", () => {
     expect(css).toMatch(/\.mk-dial\.is-open \.mk-dial__extras:not\([^)]*\) \{\s*display: none;/);
-    expect(css).toMatch(/\.mk-dial\.is-recolhido \.mk-dial__extras:not\([^)]*\) \{\s*opacity: 0;/);
+    expect(css).not.toMatch(/is-recolhido/);
+    render(<CadastroMobileDial acoes={[acao("Novo")]} extras={<button type="button" aria-label="Mais opções" />} />);
+    fireEvent.scroll(document, { target: { scrollTop: 600 } });
+    expect(screen.getByTestId("mk-dial").classList.contains("is-recolhido")).toBe(false);
   });
   it("na seleção a cápsula fica acima da barra de seleção", () => {
     expect(css).toMatch(/\.mk-dial\.is-acima-da-selecao \.mk-dial__pilha:not\([^)]*\) \{\s*bottom: calc\(132px \+ var\(--mk-tabbar-fundo\)\);/);
     render(<CadastroMobileDial acoes={[]} extras={<button type="button" aria-label="Mais opções" />} acimaDaSelecao />);
     expect(screen.getByTestId("mk-dial").classList.contains("is-acima-da-selecao")).toBe(true);
   });
-  it("a pesquisa no topo não esconde a barra de baixo nem mexe na rolagem", () => {
+  it("a pesquisa não esconde a barra de baixo nem mexe na rolagem", () => {
     expect(css).not.toMatch(/mk-busca-aberta/);
     expect(css).not.toMatch(/mk-busca-baixo/);
     const chrome = ler("src/components/cadastro/base1/CadastroListaChrome.jsx");

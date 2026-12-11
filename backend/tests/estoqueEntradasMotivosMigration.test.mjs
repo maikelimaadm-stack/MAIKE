@@ -108,7 +108,7 @@ const NOME_EXCLUIR_CONTA = '20261217100000_excluir_conta';
 const NOME_DONO_ORGANIZACAO = '20261217200000_dono_organizacao';
 // ID Global (o número sequencial de cada lançamento por organização): EXPAND, depois do dono da organização.
 const NOME_REGISTRO_GLOBAL = '20261218100000_registro_global';
-// D-PROD-530 — o lançamento de atividade sem planejamento: EXPAND, depois do ID Global (PENDENTE DO GO DO DONO).
+// D-PROD-531 — o lançamento de atividade sem planejamento: EXPAND, depois do ID Global (PENDENTE DO GO DO DONO).
 const NOME_ATIVIDADES_AVULSA = '20261219100000_atividades_avulsa';
 const BANCO = 'maike_eem_teste';
 const PAPEL_BACKEND = 'maike_vercel';
@@ -215,7 +215,7 @@ describe('D-PROD-259 — migration CONTRACT dos motivos das Entradas (PostgreSQL
     // MAIKE-EXCLUIR-CONTA: a EXPAND da exclusão de conta (excluido_em em Usuario e Cliente), também posterior: agora 34.
     // MAIKE-DONO-ORGANIZACAO: a EXPAND do dono da organização (Cliente.dono_usuario_id), também posterior: agora 35.
     // ID Global: a EXPAND da registro_global, também posterior: agora 36.
-    // D-PROD-530: a EXPAND do lançamento sem planejamento, também posterior: agora 37.
+    // D-PROD-531: a EXPAND do lançamento sem planejamento, também posterior: agora 37.
     assert.equal(PARTIDA.length, PASTAS.length - 37);
     assert.equal(PARTIDA.length, 69);
     assert.equal(h.concluidas, PARTIDA.length);

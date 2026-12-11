@@ -433,7 +433,7 @@ describe('ATIVIDADES-D — quem, onde e isolamento', () => {
   });
 });
 
-describe('D-PROD-530 — área opcional no lançamento do planejamento', () => {
+describe('D-PROD-531 — área opcional no lançamento do planejamento', () => {
   test('sem quantidade (ou nula) grava nula e conta 0 ha: o feito e o que falta não mudam; pode terminar a etapa; editar põe e tira', async () => {
     const t = await tenant();
     const p = await t.processo((await t.area('Pasto 1')).id);

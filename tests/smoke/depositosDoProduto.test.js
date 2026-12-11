@@ -1,5 +1,5 @@
 /**
- * D-PROD-530 — a lista de depósitos de um produto: só os depósitos com registro de estoque dele, mesmo com saldo zero.
+ * D-PROD-531 — a lista de depósitos de um produto: só os depósitos com registro de estoque dele, mesmo com saldo zero.
  */
 import { describe, expect, it } from "vitest";
 import {
@@ -17,7 +17,7 @@ const SEDE = { id: "l2", nome: "SEDE" };
 const RETIRO = { id: "l3", nome: "RETIRO" };
 const TODOS = [GALPAO, SEDE, RETIRO];
 
-describe("D-PROD-530 — depósitos do produto", () => {
+describe("D-PROD-531 — depósitos do produto", () => {
   it("mostra só os depósitos com registro do produto, na ordem da lista", () => {
     const ureia = { id: "p1", locais_estoque_ids: ["l3", "l1"] };
     expect(depositosDoProduto(TODOS, ureia)).toEqual([GALPAO, RETIRO]);

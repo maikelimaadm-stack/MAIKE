@@ -153,7 +153,7 @@ const carregarPastoETipo = async (tx, cli, empresaId, areaId, tipoId) => {
 };
 
 /**
- * Data não futura (na fazenda) e, quando a quantidade vem (D-PROD-530: é opcional, nula = não informada), maior que
+ * Data não futura (na fazenda) e, quando a quantidade vem (D-PROD-531: é opcional, nula = não informada), maior que
  * zero e, em hectare, no máximo o tamanho do pasto.
  * @param {{hoje: string, data: string, quantidade: number|null, medidoEm: string, tamanhoHa: number}} p
  */
@@ -170,7 +170,7 @@ const validarAvulso = ({ hoje, data, quantidade, medidoEm, tamanhoHa }) => {
 const temLinhas = (lista) => Array.isArray(lista) && lista.length > 0;
 
 /**
- * Lançar um avulso: pasto + tipo + data, a quantidade opcional (D-PROD-530), com produtos, máquinas e mão de obra
+ * Lançar um avulso: pasto + tipo + data, a quantidade opcional (D-PROD-531), com produtos, máquinas e mão de obra
  * opcionais.
  * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
  * @param {{empresa_id: string, area_id: string, tipo_atividade_id: string, data: string, quantidade?: number|null, observacao?: string|null, produtos?: any[], maquinas?: any[], mao_de_obra?: any[], operation_id?: string}} entrada
@@ -289,7 +289,7 @@ export const editarAvulso = async (contexto, apontamentoId, entrada) => {
     const { hoje } = await hojeDaEmpresa(tx, cli, apontamento.empresa_id);
     const area = await tx.areaPastagem.findFirst({ where: { cliente_id: cli, id: apontamento.area_id }, select: { tamanho_hectares: true } });
     const data = entrada.data ?? comoDataPura(apontamento.data);
-    // D-PROD-530: `quantidade: null` apaga a área informada; ausente, fica a gravada (que pode ser nula).
+    // D-PROD-531: `quantidade: null` apaga a área informada; ausente, fica a gravada (que pode ser nula).
     const quantidade = entrada.quantidade !== undefined ? quantidadeDoCorpo(entrada.quantidade) : quantidadeGravada(apontamento.quantidade);
     validarAvulso({ hoje, data, quantidade, medidoEm: apontamento.medido_em, tamanhoHa: Number(area?.tamanho_hectares ?? 0) });
     if (!trocaProdutos && vigentes.length && data !== comoDataPura(apontamento.data)) {

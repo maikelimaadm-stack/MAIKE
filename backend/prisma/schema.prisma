@@ -830,7 +830,7 @@ model ApontamentoAtividade {
   tipo_atividade_id      String?  @db.VarChar(64)
   tipo_atividade_nome    String?  @db.VarChar(255)
   data                   DateTime @db.Date
-  /// D-PROD-530 — a área (ou h/m/un) do lançamento é opcional: nula = não informada (conta como 0 no feito). Pendente do GO.
+  /// D-PROD-531 — a área (ou h/m/un) do lançamento é opcional: nula = não informada (conta como 0 no feito). Pendente do GO.
   quantidade             Decimal? @db.Decimal(14, 4)
   medido_em              String   @db.VarChar(16)
   concluiu_etapa         Boolean  @default(false)

@@ -6,7 +6,7 @@
  * D-PROD-521 — a lupa e o ⚡ saem do cabeçalho e vão para a linha das ferramentas da lista, ao lado do filtro (como
  * no app de referência); a busca abre embaixo, acima do teclado; o ⚡ abre a folha da página em todo celular.
  *
- *  L1. Celular: a busca fica atrás da lupa da linha das ferramentas e abre na folha "Pesquisar"; sem Registro/
+ *  L1. Celular: a busca fica atrás da lupa da pilha flutuante e abre em cima do teclado (D-PROD-530); sem Registro/
  *      Tabela/Cards soltos na página; o ⚡ uma vez só, junto do Novo, com o botão de visualização em cima.
  *  L2. Celular: a lista entrega ao ⚡ um menu com as ações da tela e as da lista, sem "Ver como" (os cartões do
  *      celular são a lista em linhas, D-PROD-497); a escolha chama o mesmo código de antes. Nada vai para o cabeçalho.
@@ -17,8 +17,11 @@
  *      do sistema), com o mesmo ✓ e o "Concluído" à direita do título.
  *  L6. O desenho: busca em cápsula, ⓧ à direita; a barra de baixo fixa; o cabeçalho sem a lupa e sem o ⚡.
  *
- * D-PROD-524 — a lupa abre a folha "Pesquisar" (o padrão do "Configurar colunas"); a troca de visualização é um botão
- * que vai direto para a forma seguinte a cada toque (Lista → Tabela → Registro → Lista…), sem abrir lista.
+ * D-PROD-524 — a troca de visualização é um botão que vai direto para a forma seguinte a cada toque (Lista → Tabela →
+ * Registro → Lista…), sem abrir lista.
+ *
+ * D-PROD-530 — a lupa vai para o alto da pilha flutuante, em cima da troca de visualização, e abre a barra em cima do
+ * teclado (a folha "Pesquisar" saiu). A linha das ferramentas fica só com os filtros rápidos.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -118,23 +121,26 @@ const troca = () => within(screen.getByTestId("mk-dial-extras")).getByTestId("tr
 const item = (id) =>
   (entregue.menu?.itens ?? []).flatMap((/** @type {any} */ s) => s.filhos ?? [s]).find((/** @type {any} */ i) => i.id === id);
 
-describe("L1 — celular: a busca atrás da lupa da linha das ferramentas (D-PROD-507/521), na folha \"Pesquisar\"", () => {
-  it("o campo só aparece com a lupa, na folha \"Pesquisar\"; o ✕ fecha; sem Registro/Tabela/Cards na página e o ⚡ uma vez só, junto do Novo", async () => {
+describe("L1 — celular: a busca atrás da lupa da pilha flutuante, em cima do teclado (D-PROD-507/521/529)", () => {
+  it("o campo só aparece com a lupa, em cima do teclado; o \"Cancelar\" fecha; sem Registro/Tabela/Cards na página e o ⚡ uma vez só, junto do Novo", async () => {
     tela(true);
     const { props } = montar();
-    expect(screen.queryByTestId("mk-pesquisa-campo")).toBeNull();
+    expect(screen.queryByTestId("mk-pesquisa-teclado")).toBeNull();
     const ferramentas = screen.getByTestId("mk-ferramentas-da-lista");
-    fireEvent.click(within(ferramentas).getByTestId("busca-da-tela"));
-    // D-PROD-524: a pesquisa abre numa folha, no padrão do "Configurar colunas"; a linha do filtro fica onde está
-    const folha = screen.getByRole("dialog", { name: "Pesquisar" });
-    expect(within(within(folha).getByTestId("mk-pesquisa-campo")).getByPlaceholderText("Buscar…")).toBeTruthy();
+    expect(within(ferramentas).queryByTestId("busca-da-tela")).toBeNull();
+    fireEvent.click(within(screen.getByTestId("mk-dial-extras")).getByTestId("busca-da-tela"));
+    // D-PROD-530: a pesquisa abre em cima do teclado, sem folha; a linha do filtro fica onde está
+    const barra = screen.getByTestId("mk-pesquisa-teclado");
+    expect(within(barra).getByPlaceholderText("Buscar…")).toBeTruthy();
+    expect(screen.queryByRole("dialog", { name: "Pesquisar" })).toBeNull();
     expect(ferramentas.classList.contains("is-com-busca")).toBe(false);
     expect(document.body.classList.contains("mk-busca-aberta")).toBe(false);
-    expect(within(ferramentas).getByTestId("busca-da-tela").getAttribute("aria-expanded")).toBe("true");
     expect(screen.queryByLabelText("Abrir pesquisa")).toBeNull();
-    fireEvent.click(within(folha).getByRole("button", { name: "Fechar" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Pesquisar" })).toBeNull());
-    expect(props.onSearchApply).not.toHaveBeenCalled();
+    fireEvent.click(within(barra).getByTestId("mk-pesquisa-teclado-cancelar"));
+    await waitFor(() => expect(screen.queryByTestId("mk-pesquisa-teclado")).toBeNull());
+    expect(screen.getByTestId("busca-da-tela").getAttribute("aria-expanded")).toBe("false");
+    // nada estava aplicado: o "Cancelar" volta para o vazio
+    expect(props.onSearchApply).toHaveBeenLastCalledWith("");
     for (const nome of ["Registro", "Tabela", "Lista", "Cartões", "Cards"]) {
       expect(screen.queryByRole("button", { name: nome })).toBeNull();
     }
@@ -146,8 +152,10 @@ describe("L1 — celular: a busca atrás da lupa da linha das ferramentas (D-PRO
     expect(ferramentas.contains(raios[0])).toBe(false);
     const ver = troca();
     expect(ver.classList.contains("mk-dial__extra")).toBe(true);
-    // a visualização vem primeiro (em cima), o ⚡ depois
-    expect(Array.from(extras.querySelectorAll("button")).indexOf(ver)).toBe(0);
+    // D-PROD-530: a lupa em cima, depois a visualização, o ⚡ por último
+    const botoes = Array.from(extras.querySelectorAll("button"));
+    expect(botoes.indexOf(within(extras).getByTestId("busca-da-tela"))).toBe(0);
+    expect(botoes.indexOf(ver)).toBe(1);
     expect(within(ferramentas).queryByTestId("troca-de-visualizacao")).toBeNull();
     expect(screen.queryByTestId("menu-de-visualizacao")).toBeNull();
     // nada vai para o cabeçalho
@@ -179,31 +187,32 @@ describe("L1 — celular: a busca atrás da lupa da linha das ferramentas (D-PRO
     expect(naLista.props.onViewModeChange).toHaveBeenCalledWith("record");
     cleanup();
     const noRegistro = montar({ viewMode: "record", recordMode: true, recordEditing: false });
-    const linha = screen.getByTestId("mk-ferramentas-da-lista");
-    expect(linha.querySelector(".mk-ferr__vazio")).toBeTruthy();
+    // D-PROD-530: no registro a linha das ferramentas só guardava a lupa, que foi para a pilha
+    expect(screen.queryByTestId("mk-ferramentas-da-lista")).toBeNull();
     const extras = screen.getByTestId("mk-dial-extras");
     expect(within(extras).getByTestId("menu-da-tela")).toBeTruthy();
+    expect(within(extras).getByTestId("busca-da-tela")).toBeTruthy();
     expect(troca().getAttribute("data-forma")).toBe("record");
     fireEvent.click(troca());
     // com os cartões, o registro volta para a Lista (o ciclo recomeça)
     expect(noRegistro.props.onViewModeChange).toHaveBeenCalledWith("cards");
   });
 
-  it("o campo da folha é a pílula padrão (a mesma do Configurar colunas); o ⓧ limpa o texto", () => {
+  it("o campo da barra é a cápsula em cima do teclado (D-PROD-530); o ⓧ limpa o texto e a lista volta inteira", async () => {
     tela(true);
     const { props } = montar({ searchValue: "lote 7", searchCommittedValue: "lote 7", searchActive: true });
     fireEvent.click(screen.getByTestId("busca-da-tela"));
-    const campo = screen.getByTestId("mk-pesquisa-campo");
-    expect(campo.classList.contains("mk-pill")).toBe(true);
-    const entrada = /** @type {HTMLInputElement} */ (within(campo).getByRole("textbox"));
+    const barra = screen.getByTestId("mk-pesquisa-teclado");
+    expect(barra.querySelector(".mk-pesquisa-teclado__pilula")).toBeTruthy();
+    const entrada = /** @type {HTMLInputElement} */ (screen.getByTestId("mk-pesquisa-teclado-campo"));
     expect(entrada.value).toBe("lote 7");
     expect(entrada.getAttribute("enterkeyhint")).toBe("search");
-    const limpar = within(campo).getByRole("button", { name: "Limpar pesquisa" });
-    expect(limpar.classList.contains("mk-pill__clear")).toBe(true);
+    const limpar = within(barra).getByRole("button", { name: "Limpar pesquisa" });
+    expect(limpar.classList.contains("mk-pesquisa-teclado__limpar")).toBe(true);
     fireEvent.click(limpar);
     expect(props.onSearchChange).toHaveBeenCalledWith("");
-    // limpar o texto não aplica: só o ✓ aplica
-    expect(props.onSearchApply).not.toHaveBeenCalled();
+    // a lista filtra direto: depois da espera o vazio é aplicado
+    await waitFor(() => expect(props.onSearchApply).toHaveBeenCalledWith(""));
   });
 });
 
@@ -466,13 +475,14 @@ describe("L6 — o desenho e o lugar", () => {
     expect(tokens).toMatch(/\[data-tema="escuro"\]\{[\s\S]*--ds-busca-fundo:rgba\(118,118,128,\.24\);/);
   });
 
-  it("a linha das ferramentas e a folha de pesquisa, no Design System do celular", () => {
+  it("a linha das ferramentas e a barra de pesquisa, no Design System do celular", () => {
     const d521 = ler("src/styles/ds-celular-d521.css");
     expect(ler("src/index.css")).toMatch(/@import "\.\/styles\/ds-celular-d521\.css";/);
     expect(d521).toMatch(/\.cadastro-b1 \.mk-ferr:not\(/);
     expect(d521).toMatch(/\.mk-ferr__btns:not\(/);
-    // D-PROD-524: os registros que casam, em linhas da folha "Pesquisar"; a pesquisa no topo saiu
-    expect(d521).toMatch(/\.mk-pesquisa__op:not\([^)]*\) \{/);
+    // D-PROD-530: a barra em cima do teclado; a folha "Pesquisar" e a pesquisa no topo saíram
+    expect(d521).toMatch(/\.mk-pesquisa-teclado:not\([^)]*\) \{/);
+    expect(d521).not.toMatch(/\.mk-pesquisa__op/);
     expect(d521).not.toMatch(/mk-busca-topo/);
   });
 
