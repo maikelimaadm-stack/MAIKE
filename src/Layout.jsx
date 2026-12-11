@@ -1237,7 +1237,7 @@ function LayoutShell({ children, currentPageName }) {
                 aria-haspopup="dialog"
                 aria-expanded={mobileMenuOpen}
                 className={`mk-tabbar__item${mobileMenuOpen ? ' is-active' : ''}`}>
-                  <Icon size={21} aria-hidden />
+                  <Icon size={18} aria-hidden />
                   <span>{page.label}</span>
                 </button>);
 
@@ -1257,7 +1257,7 @@ function LayoutShell({ children, currentPageName }) {
               aoClicarMenu(e, createPageUrl(page.url));
             }}
             className={`mk-tabbar__item${isCurrent ? ' is-active' : ''}`}>
-                <Icon size={21} aria-hidden />
+                <Icon size={18} aria-hidden />
                 <span>{page.label}</span>
               </Link> :
 
@@ -1267,7 +1267,7 @@ function LayoutShell({ children, currentPageName }) {
             aria-label={page.full}
             onClick={() => openPermissionDialog("Tela bloqueada", "Você não tem permissão para visualizar esta tela.")}
             className="mk-tabbar__item is-locked">
-                <Icon size={21} aria-hidden />
+                <Icon size={18} aria-hidden />
                 <span>{page.label}</span>
               </button>;
 

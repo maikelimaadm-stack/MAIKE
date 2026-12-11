@@ -133,7 +133,9 @@ final class CasaViewController: UIViewController, UITabBarControllerDelegate {
                 let vazia = UIViewController()
                 vazia.view.backgroundColor = .clear
                 vazia.view.isUserInteractionEnabled = false
-                vazia.tabBarItem = UITabBarItem(title: aba.titulo, image: UIImage(systemName: aba.simbolo), tag: indice)
+                // D-PROD-559: ícones menores na barra de baixo, como no desenho aprovado (o nome fica embaixo).
+                let simboloMenor = UIImage.SymbolConfiguration(pointSize: 17, weight: .medium)
+                vazia.tabBarItem = UITabBarItem(title: aba.titulo, image: UIImage(systemName: aba.simbolo, withConfiguration: simboloMenor), tag: indice)
                 return vazia
             }
             abas.setViewControllers(telas, animated: false)

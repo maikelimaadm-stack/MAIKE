@@ -657,7 +657,7 @@ body.b1-tela :is(.tb-btn, .view-seg button, .b1-fr-acoes__x, .b1-fr-acoes__aplic
 }
 @media (max-width: 639px){
   body.b1-tela :is(.tb-btn, .view-seg button, .b1-fr-acoes__x, .b1-fr-acoes__aplicar, .mk-sheet__close, .mk-sheet__new, .mk-mhdr__round, .mk-mhdr__back, .mg-rec-pager__btn):not(#mk-a):not(#mk-b) svg{width:22px !important;height:22px !important}
-  body.b1-tela .mk-tabbar__item:not(#mk-a):not(#mk-b) svg{width:22px;height:22px}
+  body.b1-tela .mk-tabbar__item:not(#mk-a):not(#mk-b) svg{width:18px;height:18px}
 }
 
 /* 6.28 LISTAS E PESQUISA no modelo do Claude (referência enviada):

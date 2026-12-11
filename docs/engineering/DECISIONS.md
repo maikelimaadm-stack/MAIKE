@@ -14824,4 +14824,19 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `tests/smoke/sincronizacaoIncremental.test.js` (SI-12, SI-13) e `backend/tests/sincronizacaoIncremental.test.mjs` (MU-10, MU-11).
 - **Relatório:** [`SYNC-TIRA-APAGADOS-D557-REPORT.md`](./SYNC-TIRA-APAGADOS-D557-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-559 -->
+## D-PROD-559 — No celular, a pesquisa não mexe na tela, o Totais fica no fim da tabela e o menu tem ícones menores
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: "o botão de pesquisas fica subindo a tela" e "o total fica em cima" quando rola a tabela até o fim · **Migration:** nenhuma
+
+- Pesquisa: o campo ganha foco sem rolar a página, e a página fica parada enquanto o teclado está aberto (pesquisa em cima do teclado e "Buscar tela" nos Módulos). A barra fica colada no teclado.
+- Pesquisa no desenho aprovado: cápsula de vidro "Pesquisar" (52 px) e, ao lado, um botão redondo de vidro com o X no lugar do texto "Cancelar"; a lista parada aparece desfocada atrás.
+- Tabela: a folga de 226 px no fim da rolagem da grade empurrava o Totais para cima. A folga passa a 0 (64 px só com a barra de seleção aberta), e o Totais fica com o mesmo recuo.
+- Tabela: no celular, cada toque rola num sentido só. Arrastar para o lado não sobe nem desce a grade, e arrastar para cima não a leva para o lado.
+- Menu de baixo: as 5 abas continuam juntas, com ícones menores (18 px no site e no Android, símbolo de 17 pt na barra nativa do iPhone) e o nome embaixo.
+- Nenhuma regra, cálculo, salvamento, nome de tela ou aba do menu muda.
+- **R14/R15:** a mesma regra no app (iPhone e Android), no site no computador e no site no celular. O ícone menor da barra nativa do iPhone só aparece com um build novo do app; o resto vale sem build.
+- **Relatório:** [`MAIKE-PESQUISA-TOTAIS-D559-REPORT.md`](./MAIKE-PESQUISA-TOTAIS-D559-REPORT.md).
+
+> **Numeração:** a `main` deu a D-PROD-556 à PR #654, a D-PROD-557 à PR #655 e a D-PROD-558 à PR #656. Esta é a **D-PROD-559**; o marcador passa a D-PROD-560. Conferir de novo antes do merge (regra A5).
+
+<!-- Próxima decisão: D-PROD-560 -->

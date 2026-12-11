@@ -233,6 +233,8 @@ describe("T7 — logo acima do teclado", () => {
   it("o pé da barra é a altura que a janela visível perdeu embaixo; sem teclado, o do CSS", () => {
     const janela = Object.assign(new EventTarget(), { height: window.innerHeight, offsetTop: 0 });
     vi.stubGlobal("visualViewport", janela);
+    // D-PROD-559: com a pesquisa aberta, a página volta ao lugar quando a janela visível desce (o jsdom não rola)
+    const rolar = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
     montar();
     fireEvent.click(lupa());
     expect(barra().style.bottom).toBe("");
@@ -246,6 +248,7 @@ describe("T7 — logo acima do teclado", () => {
       janela.dispatchEvent(new Event("scroll"));
     });
     expect(barra().style.bottom).toBe("260px");
+    expect(rolar).toHaveBeenCalledWith(0, 0);
     act(() => {
       janela.height = window.innerHeight;
       janela.offsetTop = 0;
