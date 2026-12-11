@@ -64,6 +64,8 @@ const NOME_DONO_ORGANIZACAO = '20261217200000_dono_organizacao';
 const NOME_REGISTRO_GLOBAL = '20261218100000_registro_global';
 // D-PROD-531 — o lançamento de atividade sem planejamento: CONTRACT aditiva, depois do ID Global.
 const NOME_ATIVIDADES_AVULSA = '20261219100000_atividades_avulsa';
+// D-PROD-552 — o custo unitário do estoque com 8 casas: CONTRACT que só alarga, depois do lançamento avulso.
+const NOME_ESTOQUE_CUSTO_CASAS = '20261220100000_estoque_custo_oito_casas';
 /** D-PROD-437: as pastas posteriores a esta; sobem só antes do `migrate diff` (o schema do repositório já as tem). */
 const POSTERIORES = Object.freeze(PASTAS.filter((n) => n > NOME_CONTRACT));
 const BANCO = 'maike_ren_teste';
@@ -227,7 +229,7 @@ describe('D-PROD-415 — migration CONTRACT dos renomes da entrada de animais, e
     // ATIVIDADES-A: a EXPAND do tipo de atividade (20261208100000), também posterior: agora 3.
     // D-PROD-442: a CONTRACT da coluna "acesso" da leitura de cocho, também posterior: agora 4.
     // MAIKE-UA-FORRAGEM: a EXPAND da UA e da forragem, também posterior: agora 5.
-    assert.deepEqual(POSTERIORES, [NOME_LEITURA_COCHO_SOBRA, NOME_POSICAO_FATOR_CONSUMO, NOME_TIPO_ATIVIDADE_CADASTRO, NOME_LEITURA_COCHO_ACESSO, NOME_UA_FORRAGEM, NOME_MODELO_PROCESSO_CADASTRO, NOME_PROCESSO_AREA, NOME_APONTAMENTO_ETAPA, NOME_ATIVIDADES_PRODUTOS, NOME_ATIVIDADES_MAQUINA_MAO_DE_OBRA, NOME_CULTURA_SITUACAO, NOME_EXCLUIR_CONTA, NOME_DONO_ORGANIZACAO, NOME_REGISTRO_GLOBAL, NOME_ATIVIDADES_AVULSA]);
+    assert.deepEqual(POSTERIORES, [NOME_LEITURA_COCHO_SOBRA, NOME_POSICAO_FATOR_CONSUMO, NOME_TIPO_ATIVIDADE_CADASTRO, NOME_LEITURA_COCHO_ACESSO, NOME_UA_FORRAGEM, NOME_MODELO_PROCESSO_CADASTRO, NOME_PROCESSO_AREA, NOME_APONTAMENTO_ETAPA, NOME_ATIVIDADES_PRODUTOS, NOME_ATIVIDADES_MAQUINA_MAO_DE_OBRA, NOME_CULTURA_SITUACAO, NOME_EXCLUIR_CONTA, NOME_DONO_ORGANIZACAO, NOME_REGISTRO_GLOBAL, NOME_ATIVIDADES_AVULSA, NOME_ESTOQUE_CUSTO_CASAS]);
     assert.equal(PARTIDA.length, 90);
     const h = await historico();
     assert.equal(h.concluidas, 90);
