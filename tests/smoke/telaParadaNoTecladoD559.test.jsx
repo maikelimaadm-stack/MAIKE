@@ -132,3 +132,40 @@ describe("T6: o menu de baixo com as 5 abas juntas e ícones menores", () => {
     expect(swift).toContain("UIImage(systemName: aba.simbolo, withConfiguration: simboloMenor)");
   });
 });
+
+describe("T7: a tabela rola num sentido só por toque", () => {
+  const toque = (el, tipo, x, y) => {
+    const ev = new Event(tipo);
+    Object.defineProperty(ev, "touches", { value: tipo === "touchend" ? [] : [{ clientX: x, clientY: y }] });
+    el.dispatchEvent(ev);
+  };
+  it("arrastando para o lado, a grade não sobe nem desce", async () => {
+    const { travarRolagemNumSentido } = await import("@/lib/nativo/rolagemNumSentido");
+    const el = document.createElement("div");
+    el.scrollTop = 0;
+    const soltar = travarRolagemNumSentido(el);
+    toque(el, "touchstart", 100, 100);
+    toque(el, "touchmove", 60, 104);
+    el.scrollLeft = 40;
+    el.scrollTop = 4;
+    el.dispatchEvent(new Event("scroll"));
+    expect(el.scrollTop).toBe(0);
+    soltar();
+  });
+  it("arrastando para cima, a grade não anda para o lado", async () => {
+    const { travarRolagemNumSentido } = await import("@/lib/nativo/rolagemNumSentido");
+    const el = document.createElement("div");
+    const soltar = travarRolagemNumSentido(el);
+    toque(el, "touchstart", 100, 100);
+    toque(el, "touchmove", 103, 50);
+    el.scrollTop = 50;
+    el.scrollLeft = 3;
+    el.dispatchEvent(new Event("scroll"));
+    expect(el.scrollLeft).toBe(0);
+    soltar();
+  });
+  it("a grade usa a trava", () => {
+    const src = fs.readFileSync(path.resolve(process.cwd(), "src/components/cadastro/base1/Base1Grid.jsx"), "utf8");
+    expect(src).toContain("travarRolagemNumSentido(scrollRef.current)");
+  });
+});

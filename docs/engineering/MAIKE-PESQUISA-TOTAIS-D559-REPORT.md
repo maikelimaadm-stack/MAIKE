@@ -22,6 +22,11 @@
 - `base1-design-ajustes.css`: a folga vira `--mk-folga-grade` (0, ou 64 px com a barra de seleção), e o Totais usa o mesmo recuo.
 - `CadastroBarraSelecao.jsx`: põe `body.mk-com-selbar` enquanto a barra aparece (sem `body:has()`, D-PROD-166).
 
+## Tabela num sentido só
+
+- Ao arrastar para o lado, o dedo não anda reto e a grade também subia ou descia um pouco.
+- `src/lib/nativo/rolagemNumSentido.js` (novo): o primeiro movimento do toque escolhe o sentido e o outro fica parado até o próximo toque; `Base1Grid.jsx` usa na `.mg-grid-wrap`.
+
 ## Menu de baixo
 
 - As 5 abas ficam juntas na cápsula, com ícones menores e o nome embaixo, como no desenho aprovado.
@@ -30,7 +35,7 @@
 
 ## Testes
 
-- Novo `tests/smoke/telaParadaNoTecladoD559.test.jsx` (T1 a T6).
+- Novo `tests/smoke/telaParadaNoTecladoD559.test.jsx` (T1 a T7).
 - Ajustados: `pesquisaNoTecladoD530`, `tabelaEVoltarD524`, `tabelaCelularAteEmbaixoD464`, `designSystemVidroD462`.
 
 ## R14/R15
