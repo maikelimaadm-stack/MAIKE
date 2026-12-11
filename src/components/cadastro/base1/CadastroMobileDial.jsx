@@ -4,7 +4,8 @@ import { Plus } from "lucide-react";
 
 /**
  * Botão flutuante de ações no celular (Speed Dial, `.mk-dial` do modelo visual de referência): abre leque de ações
- * com véu. D-PROD-530: a pilha fica fixa no lugar enquanto a lista rola (não some nem desce ao rolar).
+ * com véu. D-PROD-549: ao rolar a lista para baixo, o botão de Novo e a cápsula em cima dele somem; ao rolar para cima
+ * (ou voltar ao topo), aparecem de novo. Com o leque aberto, nada some.
  *
  * @param {{
  *   acoes: Array<{ key: string, label: string, icon: React.ReactNode, tone?: string, onSelect: () => void }>,
@@ -16,6 +17,35 @@ import { Plus } from "lucide-react";
  */
 export default function CadastroMobileDial({ acoes, rotulo = "Ações", extras = null, acimaDaSelecao = false }) {
   const [aberto, setAberto] = useState(false);
+  const [recolhido, setRecolhido] = useState(false);
+
+  useEffect(() => {
+    const pos = new WeakMap();
+    const onScroll = (e) => {
+      const alvo = e.target instanceof Element ? e.target : document.scrollingElement;
+      if (!alvo) return;
+      // A distância soma desde onde a rolagem mudou de sentido (âncora): rolar devagar, de pouco em pouco,
+      // também conta, e uma volta pequena no meio recomeça a conta.
+      const atual = alvo.scrollTop;
+      const { ancora, ultimo } = pos.get(alvo) ?? { ancora: 0, ultimo: 0 };
+      const virou = (atual - ultimo) * (ultimo - ancora) < 0;
+      const base = virou ? ultimo : ancora;
+      if (atual <= 0) {
+        pos.set(alvo, { ancora: 0, ultimo: 0 });
+        setRecolhido(false);
+      } else if (atual - base > 6) {
+        pos.set(alvo, { ancora: atual, ultimo: atual });
+        setRecolhido(true);
+      } else if (base - atual > 6) {
+        pos.set(alvo, { ancora: atual, ultimo: atual });
+        setRecolhido(false);
+      } else {
+        pos.set(alvo, { ancora: base, ultimo: atual });
+      }
+    };
+    document.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    return () => document.removeEventListener("scroll", onScroll, { capture: true });
+  }, []);
 
   useEffect(() => {
     if (!aberto) return undefined;
@@ -30,7 +60,12 @@ export default function CadastroMobileDial({ acoes, rotulo = "Ações", extras =
 
   return createPortal(
     <div
-      className={["mk-dial", aberto && "is-open", acimaDaSelecao && "is-acima-da-selecao"]
+      className={[
+        "mk-dial",
+        aberto && "is-open",
+        acimaDaSelecao && "is-acima-da-selecao",
+        recolhido && !aberto && "is-recolhido",
+      ]
         .filter(Boolean)
         .join(" ")}
       data-testid="mk-dial"

@@ -1,6 +1,6 @@
-# MAIKE-ESTOQUE-LOTES (visual) — campo Lote no desenho das atividades (D-PROD-555)
+# MAIKE-ESTOQUE-LOTES (visual) — campo Lote no desenho das atividades (D-PROD-556)
 
-**Data:** 2026-12-11 · **Decisão:** D-PROD-555 · **Tipo:** visual (a configuração foi a D-PROD-550) · **Migration:** nenhuma · **Build novo do app:** não precisa
+**Data:** 2026-12-11 · **Decisão:** D-PROD-556 · **Tipo:** visual (a configuração foi a D-PROD-550) · **Migration:** nenhuma · **Build novo do app:** não precisa
 
 O proprietário viu o desenho do campo antes ("ok vamos resolver isso logo").
 

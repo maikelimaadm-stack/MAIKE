@@ -98,7 +98,7 @@ export default function CampoLotes({ empresaId, produto, localId, quantidade, lo
     onMudar({ lotes: valor ? [...outros, { id, quantidade: valor }] : outros, confirmaVencido: false });
   };
   const soma = (escolha ?? []).reduce((t, f) => t + (Number(String(f.quantidade).replace(",", ".")) || 0), 0);
-  // D-PROD-555: o desenho do lote das atividades (D-PROD-540). Automático = caixa cinza com uma linha por lote usado;
+  // D-PROD-556: o desenho do lote das atividades (D-PROD-540). Automático = caixa cinza com uma linha por lote usado;
   // o vencido só com o nome em vermelho, sem aviso. "Escolher lotes" = uma linha por lote, "X de 🔒saldo" e "Usando".
   return (
     <div className={`${className} mk-lotes`} data-testid={testId}>

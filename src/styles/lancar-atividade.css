@@ -126,7 +126,7 @@
 }
 .mk-dp .mk-dp-pilula__selo.is-alerta:not(#mk-padrao) { background: var(--ds-erro); color: #fff; }
 
-/* D-PROD-555 — o mesmo campo Lote no Estoque, na venda, no cocho e no abastecimento (CampoLotes): título e link em cima,
+/* D-PROD-556 — o mesmo campo Lote no Estoque, na venda, no cocho e no abastecimento (CampoLotes): título e link em cima,
    a caixa do automático e as linhas do "Escolher lotes" acima. */
 .mk-lotes { display: flex; flex-direction: column; gap: 8px; }
 .mk-lotes__topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

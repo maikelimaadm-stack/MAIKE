@@ -14311,6 +14311,43 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - Links: rodapé da entrada, menu da conta no computador e seção "Privacidade e ajuda" na folha da conta do celular e no pop-up do iPhone.
   - Rewrites: `/excluir-conta` e também `/Excluir-Conta` (cada palavra em maiúscula). Em produção, as quatro rotas davam 404 porque a branch ainda não estava na `main`.
 
+## D-PROD-548 — Celular: o voltar leva para a tela de onde a pessoa veio
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: "as telas não voltam no lugar certo" (testando a Minha conta e outras telas) · **Build novo do app:** não; chega pela atualização automática da página
+
+- **Decisão:**
+  1. O voltar do cabeçalho do celular (o mesmo do deslizar da borda e do voltar do Android) passa a olhar como a tela foi aberta. A tela aberta pela lista de Módulos continua voltando para as telas do módulo, como antes.
+  2. A tela aberta de outro lugar (o menu do usuário, outra tela, uma aba de baixo) volta para a tela de onde veio. Antes, a Minha conta e as Configurações Gerais abertas pelo menu do usuário voltavam para a lista de Módulos.
+  3. Sem tela anterior no app (um link aberto direto), o voltar abre os Módulos, como antes.
+  4. O `Layout` guarda as entradas do histórico abertas pela lista de Módulos (`location.key`); a escolha é feita na hora do toque.
+- **R14 (paridade):** o mesmo voltar no site no celular, no app do iPhone e no do Android.
+- **Não muda:** o voltar do registro (volta para a lista), o voltar dentro dos Módulos e o computador.
+- **Numeração:** nasceu D-PROD-533, que a PR aberta #627 também cita; as PRs abertas usam até a D-PROD-547. Esta é a **D-PROD-548**; o marcador da `main` (D-PROD-535) fica como está. Conferir de novo antes do merge (regra A5).
+- **Relatório:** [`MAIKE-VOLTAR-LUGAR-CERTO-D548-REPORT.md`](./MAIKE-VOLTAR-LUGAR-CERTO-D548-REPORT.md).
+## D-PROD-537 — Termos, Privacidade e Suporte abrem como página web, no navegador interno do sistema
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: os itens Termos, Privacidade e Suporte abriam "tudo meio junto" dentro do app; ele quer profissional, como no app de referência, em que a página de privacidade abre como página web dentro do app, e não como tela do app · **Build novo do app:** não no iOS (o navegador interno já está no pacote, D-PROD-461); no Android o navegador interno entra no próximo build (o `cap sync` do CI registra o plugin) e, até lá, a página abre no navegador do aparelho
+
+- **Decisão:**
+  1. **Função única** `abrirPaginaPublica(pagina)` em `src/lib/nativo/abrirPaginaPublica.js`, para `privacidade`, `termos`, `suporte` e `excluir-conta`. No app (iOS e Android) abre o navegador interno do sistema (`Browser.open`): no iOS a folha do navegador do sistema, no Android a aba personalizada; fechar volta ao app. No site, abre numa aba nova (`window.open`, `noopener`). Sem o navegador interno (pacote antigo), a aba nova, que o sistema leva ao navegador.
+  2. **Endereço absoluto:** no app a origem é a do pacote (`capacitor://localhost` / `https://localhost`), então o endereço usa o site oficial, `SITE_OFICIAL` (`https://www.makgestao.com`, em `src/lib/legal/infoLegal.js`, o mesmo das notas da loja). No site vale a origem em que a pessoa está (produção ou prévia).
+  3. **Pontos de menu:** a folha da conta do celular (grupo "Ajuda"), o menu da conta no computador (grupo "Ajuda") e o rodapé da tela de entrada (com "Excluir conta"). Nenhum deles navega mais para a rota dentro do app. A Minha conta e as Configurações Gerais não têm esses itens.
+  4. **Volta ao menu:** na folha da conta, as linhas de Ajuda têm `ficaAberta` (novo no `FolhaDeMenu`): a folha não fecha ao tocar, o navegador abre por cima e fechar o navegador volta à mesma folha.
+  5. **Lista agrupada limpa:** as três linhas seguem no grupo "Ajuda" (ícone de contorno, título, › no fim); no menu do computador entra a › no fim das três.
+- **R14 (paridade):** o mesmo comportamento no site, no app do iPhone e no do Android; no aparelho, o componente do sistema.
+- **Não muda:** os nomes dos itens, o menu de baixo (barra de abas), as páginas públicas e as rotas `/privacidade`, `/termos`, `/suporte` e `/excluir-conta` (continuam abrindo direto pelo endereço), a troca de senha.
+- **Numeração:** a `main` indica `Próxima decisão: D-PROD-533`; esta é a **D-PROD-537**, pedida pela missão (as D-PROD-533 a 536 ficam para as PRs paralelas). O marcador passa a D-PROD-538. Conferir de novo antes do merge (regra A5).
+- **Relatório:** [`MAIKE-TERMOS-SUPORTE-NAVEGADOR-D537-REPORT.md`](./MAIKE-TERMOS-SUPORTE-NAVEGADOR-D537-REPORT.md).
+
+## D-PROD-549 — Celular: os botões das listas somem ao rolar para baixo e voltam ao rolar para cima
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: "nos menus de cadastros e lançamentos [...] os botões no mobile quando rolo para baixo eles tem que sumir igual antes" · **Build novo do app:** não; chega pela atualização automática da página
+
+- **Decisão:** nas listas de cadastros e lançamentos no celular, o botão de Novo (+) e a cápsula em cima dele (lupa, troca de visualização e ⚡) descem e somem quando a lista rola para baixo, e voltam quando a lista rola para cima ou chega ao topo. Com o leque de ações aberto, nada some. Volta o comportamento de antes da D-PROD-530, que tinha deixado a pilha fixa; agora vale para a base inteira (+ e cápsula juntos). Com "reduzir movimento" ligado, só apaga, sem descer.
+- **R14 (paridade):** o mesmo no site no celular e nos apps do iPhone e do Android. No computador não há pilha flutuante.
+- **Não muda:** os botões, os nomes, o menu de baixo, a pesquisa em cima do teclado (D-PROD-530) e a posição da pilha.
+- **Numeração:** as PRs abertas usam até a D-PROD-548 (`node scripts/dev/proxima-decisao.mjs`); esta é a D-PROD-549. O marcador da `main` (D-PROD-535) fica. Conferir de novo antes do merge (regra A5).
+- **Relatório:** [`MAIKE-BOTOES-SOMEM-AO-ROLAR-D549-REPORT.md`](./MAIKE-BOTOES-SOMEM-AO-ROLAR-D549-REPORT.md).
 ## D-PROD-553 — Padrão do sistema: fundo agrupado, cartões sem borda, ação principal verde e redondos que flutuam
 
 > **Numeração:** nasceu D-PROD-551 nesta branch. Antes do merge, a `main` deu a D-PROD-551 à entrada de animais sem duplicar (PR #635) e passou a indicar `Próxima decisão: D-PROD-552`; depois deu a D-PROD-552 ao custo com 8 casas (PR #650) e passou a indicar `Próxima decisão: D-PROD-553`, que é esta. O código, os testes e o relatório citam D-PROD-551 (D551); é a mesma decisão. O marcador passa a D-PROD-554.
@@ -14726,11 +14763,23 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `backend/tests/entradaEstoqueCustoCasas.test.mjs` (regras puras), `backend/tests/estoqueEntradas.test.mjs` (com banco: 333,33333333 × 3 grava total 1000,0000; o SACO com fator; 9 casas, 11 dígitos inteiros e quantidade com 5 casas recusam com 400), `scripts/tests/deploy/premerge-migrate.test.mjs` (B72a a B72c) e `scripts/tests/deploy/migrations.test.mjs` (B38).
 - **Relatório:** [`MAIKE-CUSTO-CASAS-D552-REPORT.md`](./MAIKE-CUSTO-CASAS-D552-REPORT.md).
 
-## D-PROD-555 — Campo Lote no desenho das atividades (Estoque, venda, cocho e abastecimento)
+## D-PROD-554 — Lançamento de atividade: sem baixa em dobro na edição e dose certa no "Repetir último"
+
+**Data:** 2026-12-11 · **Origem:** revisão das PRs #628 (D-PROD-531) e #627 (D-PROD-540) depois do merge · **Migration:** nenhuma
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-554 (a D-PROD-552 é a da PR #650 e a D-PROD-553 a da PR #651; regra A5). O marcador passa a D-PROD-555.
+
+- Edição e exclusão do lançamento sem planejamento: o lançamento é travado antes de ler os produtos em vigor. Antes, duas edições ao mesmo tempo (ou editar e excluir) liam a mesma lista e as duas davam baixa no estoque, sem uma estornar a outra: o estoque saía em dobro. É o que a trava do processo já faz no planejamento.
+- "Repetir último lançamento": a dose por ha sai da quantidade em unidade de estoque. Antes saía da unidade do lançamento e a tela dividia de novo pelo fator (2 SC de 50 KG em 10 ha viravam 0,04 SC em vez de 2 SC). Sem a quantidade em estoque e com outra unidade, a linha vem como digitada, na unidade do lançamento.
+- Achados na revisão automática das PRs #628 e #627, depois do merge. Sem migration, sem visual.
+- **R14/R15:** a mesma regra no app (iPhone e Android), no site no computador e no site no celular. Sem build novo.
+- **Relatório:** [`MAIKE-ATIVIDADES-CORRECOES-D554-REPORT.md`](./MAIKE-ATIVIDADES-CORRECOES-D554-REPORT.md).
+
+## D-PROD-556 — Campo Lote no desenho das atividades (Estoque, venda, cocho e abastecimento)
 
 **Data:** 2026-12-11 · **Origem:** pedido do proprietário: organizar os lançamentos de estoque com lotes; ele viu o desenho do campo Lote ("ok vamos resolver isso logo") · **Tipo:** visual (a configuração foi a D-PROD-550) · **Migration:** nenhuma
 
-> **Numeração:** a `main` indica `Próxima decisão: D-PROD-554`, mas a PR #652 reserva a D-PROD-553 e a PR #653 a D-PROD-554; `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-555, que é esta (regra A5). O marcador passa a D-PROD-556. Conferir de novo antes do merge.
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-555 (a PR #652 reserva a D-PROD-553 e a PR #653 reservava a D-PROD-554). Antes do merge, a #653 levou a D-PROD-554, a `main` passou a indicar `Próxima decisão: D-PROD-555` e a PR #652 passou a reservar a D-PROD-555; para não duplicar, esta é a **D-PROD-556** (regra A5). O marcador passa a D-PROD-557. Conferir de novo antes do merge.
 
 - **Automático:** a caixa cinza "Automático pelo vencimento" com uma linha por lote usado (nome · quantidade na unidade do estoque), a mesma das atividades (D-PROD-540). O lote vencido entra só com o nome em vermelho, sem aviso.
 - **Escolher lotes:** uma linha por lote com o nome, "Vence dd/mm/aaaa" (vencido: "Vencido em dd/mm/aaaa", em vermelho), o campo da quantidade e o saldo travado ("X de 🔒Y"), e embaixo "Usando X de Y". O link troca para "Voltar para automático". Sai o aviso amarelo "Vence em N dias" do campo (fica na janela do Saldo por lote).
@@ -14739,6 +14788,6 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Onde vale:** em todo lugar que usa o `CampoLotes`: saída e transferência do Estoque, venda e retificação no financeiro, cocho e abastecimento. Mesmo comportamento, mesmos `data-testid`, mesmo corpo enviado.
 - **R14/R15:** igual no app (iPhone e Android) e no site, no computador e no celular. Sem build novo.
 - **Testes:** `estoqueLoteCampo` passa a conferir a linha do lote no desenho novo e o "Usando".
-- **Relatório:** [`MAIKE-ESTOQUE-LOTES-VISUAL-D555-REPORT.md`](./MAIKE-ESTOQUE-LOTES-VISUAL-D555-REPORT.md).
+- **Relatório:** [`MAIKE-ESTOQUE-LOTES-VISUAL-D556-REPORT.md`](./MAIKE-ESTOQUE-LOTES-VISUAL-D556-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-556 -->
+<!-- Próxima decisão: D-PROD-557 -->

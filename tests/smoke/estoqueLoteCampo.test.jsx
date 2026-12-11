@@ -92,7 +92,7 @@ describe('CampoLotes — o campo "Lote" de qualquer tela que tira produto do est
     await waitFor(() => expect(ultimo.erroLote).toContain('A soma'));
   });
 
-  it('cabe em 390 px: lista empilhada, sem tabela, uma linha por lote no desenho das atividades (D-PROD-555)', async () => {
+  it('cabe em 390 px: lista empilhada, sem tabela, uma linha por lote no desenho das atividades (D-PROD-556)', async () => {
     comQuery(<Campo />);
     fireEvent.click(await screen.findByTestId('campo-alternar'));
     await screen.findByTestId('campo-manual');
