@@ -242,7 +242,7 @@ export const alterarSituacaoCliente = async (id, entrada, ctx) => {
     conferirRevisao(atual, ctx.revisao);
     // D-PROD-512: organização excluída pelo administrador da fazenda não volta (nem é "suspensa" de novo).
     if (atual.excluido_em) {
-      throw adminError('ADMIN_CLIENTE_EXCLUIDO', 'esta organização foi excluída pelo administrador da fazenda e não pode ser reativada pelo MAIKE Admin');
+      throw adminError('ADMIN_CLIENTE_EXCLUIDO', 'esta organização foi excluída pelo dono da organização e não pode ser reativada pelo MAIKE Admin');
     }
     // Mesma situação pedida = nada a fazer (inclui a corrida já decidida por outra sessão).
     if (atual.ativo === ativo) throw adminError('ADMIN_ENTRADA_INVALIDA', ativo ? 'o cliente já está ativo' : 'o cliente já está suspenso');

@@ -404,7 +404,7 @@ const MENSAGENS = Object.freeze({
   [API_ERROR_CODES.CONTA_DONO_NAO_EXCLUI]:
     'Você é o dono da organização. Transfira a propriedade para outro usuário ou exclua a organização antes de excluir sua conta.',
   [API_ERROR_CODES.CONTA_DESTINO_INVALIDO]: 'Escolha outro usuário ativo da organização para receber a propriedade. Nada foi alterado.',
-  [API_ERROR_CODES.ADMIN_CLIENTE_EXCLUIDO]: 'Esta organização foi excluída pelo administrador da fazenda e não pode ser reativada.',
+  [API_ERROR_CODES.ADMIN_CLIENTE_EXCLUIDO]: 'Esta organização foi excluída pelo dono da organização e não pode ser reativada.',
   [API_ERROR_CODES.AREA_IMPORT_VALIDATION_FAILED]: 'Há áreas com pendência. Nenhuma área foi gravada.',
   [API_ERROR_CODES.AREA_IMPORT_LIMIT_EXCEEDED]: 'Importação acima do limite. Divida o arquivo em partes menores.',
   [API_ERROR_CODES.IDEMPOTENCY_CONFLICT]: 'Esta confirmação já foi usada com outro conteúdo. Confira a lista de áreas.',

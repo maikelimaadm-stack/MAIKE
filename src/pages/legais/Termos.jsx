@@ -90,7 +90,7 @@ const Termos = ({ autenticado }) => (
     <SecaoLegal id="encerramento" titulo="9. Encerramento da conta">
       <p>
         Qualquer usuário pode excluir a própria conta e, com isso, sai da organização. Excluir a organização inteira
-        (a fazenda e todos os dados dela) só pode ser feito pelo administrador da organização. O passo a passo, o que é
+        (com todos os dados dela) só pode ser feito pelo administrador da organização. O passo a passo, o que é
         apagado e o que é mantido estão na página{' '}
         <Link className="font-medium text-[#16a34a] underline underline-offset-2" to="/excluir-conta">
           Excluir conta

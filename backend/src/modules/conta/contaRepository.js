@@ -2,11 +2,11 @@
  * Repositório da exclusão de conta e de organização (D-PROD-512).
  *
  * Acesso a dado, sem regra de negócio. REGRA DE OURO: nada daqui apaga linha de
- * `Usuario`, de `Cliente` nem de registro da fazenda. O `Usuario` é ANONIMIZADO
+ * `Usuario`, de `Cliente` nem de registro da organização. O `Usuario` é ANONIMIZADO
  * (as FKs compostas de autoria dos lançamentos continuam apontando para ele) e
  * só duas famílias de linha são apagadas por serem DADO PESSOAL da própria
- * conta e não registro da fazenda: a `Permissao` individual dela. Nenhum
- * `deleteMany` toca dado da fazenda, e nenhum `onDelete: Cascade` é criado.
+ * conta e não registro da organização: a `Permissao` individual dela. Nenhum
+ * `deleteMany` toca dado da organização, e nenhum `onDelete: Cascade` é criado.
  */
 
 import { getPrismaClient } from '../../database/prismaClient.js';
@@ -75,7 +75,7 @@ export const travarCliente = async (tx, clienteId) => {
  *  - `Usuario` (a linha fica): nome, login, senha, `ativo`, troca pendente,
  *    `excluido_em` e a época das sessões;
  *  - `Permissao` individual da conta (chave `user_email = login`, com o nome de
- *    exibição): apagada — é preferência de menu da pessoa, não dado da fazenda;
+ *    exibição): apagada — é preferência de menu da pessoa, não dado da organização;
  *  - `OperadorProdutoMaike`: só desativado (a auditoria do catálogo global o
  *    referencia por FK Restrict);
  *  - cópias do NOME da pessoa gravadas nos registros (apontamento, tarefa,
