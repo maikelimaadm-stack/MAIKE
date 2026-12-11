@@ -26,7 +26,7 @@
 ## Riscos conhecidos
 
 - O contador da organização fica travado até o fim de cada transação de lançamento: lançamentos da mesma organização terminam um de cada vez. Um conflito volta como 409 `CONCURRENCY_CONFLICT` e o app repete.
-- Lançamentos antigos ficam sem número.
+- Lançamentos antigos ganham número pelo script `scripts/ops/id-global-numerar-antigos.mjs`, a partir do AuditLog, em ordem de criação por organização (testes NA-01..04).
 - O número ainda não aparece na tela (fase visual).
 
 ## Saídas
