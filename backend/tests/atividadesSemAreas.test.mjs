@@ -17,7 +17,7 @@ import { randomUUID } from 'node:crypto';
 
 import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarEmpresaNoLedger } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
-import { repartir } from '../src/modules/processosArea/apontamentoAvulsoService.js';
+import { repartir, repartirAte } from '../src/modules/processosArea/apontamentoAvulsoService.js';
 import { Dec } from '../src/modules/financeiro/decimalFinanceiro.js';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -191,6 +191,15 @@ describe('D-PROD-560 — vários pastos de uma vez', () => {
     const r = repartir(new Dec('10'), [new Dec('10'), new Dec('10'), new Dec('10')]).map((d) => d.toFixed(4));
     assert.deepEqual(r, ['3.3333', '3.3333', '3.3334']);
     assert.deepEqual(repartir(new Dec('50'), [new Dec('60'), new Dec('40')]).map((d) => d.toFixed(4)), ['30.0000', '20.0000']);
+  });
+
+  test('repartirAte: em ha, nenhum pasto passa do seu tamanho e a soma fica igual', () => {
+    const dez = [new Dec('10'), new Dec('10'), new Dec('10')];
+    const r = repartirAte(new Dec('29.9999'), dez, dez);
+    assert.ok(r.every((d, i) => d.lte(dez[i])));
+    assert.equal(r.reduce((t, d) => t.plus(d), new Dec(0)).toFixed(4), '29.9999');
+    assert.deepEqual(repartirAte(new Dec('30'), dez, dez).map((d) => d.toFixed(4)), ['10.0000', '10.0000', '10.0000']);
+    assert.deepEqual(repartirAte(new Dec('10'), dez, dez).map((d) => d.toFixed(4)), ['3.3333', '3.3333', '3.3334']);
   });
 
   test('um avulso por pasto: quantidade, produto, mão de obra e horas repartidos pelo tamanho; a máquina sem horas vai sem leitura', async () => {

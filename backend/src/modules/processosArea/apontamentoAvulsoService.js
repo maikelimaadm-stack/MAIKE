@@ -578,6 +578,31 @@ export const repartir = (total, pesos) => {
 };
 
 /**
+ * D-PROD-560 — como `repartir`, mas nenhuma parte passa do seu limite (a quantidade em ha não passa do tamanho do
+ * pasto). O que o último pasto teria a mais volta, de trás para frente, para os pastos com folga; a soma continua
+ * igual ao total (quem chama já conferiu que o total não passa da soma dos limites).
+ * @param {InstanceType<typeof Dec>} total @param {Array<InstanceType<typeof Dec>>} pesos @param {Array<InstanceType<typeof Dec>>} limites
+ */
+export const repartirAte = (total, pesos, limites) => {
+  const partes = repartir(total, pesos);
+  let sobra = new Dec(0);
+  for (let i = partes.length - 1; i >= 0; i -= 1) {
+    if (partes[i].gt(limites[i])) {
+      sobra = sobra.plus(partes[i].minus(limites[i]));
+      partes[i] = limites[i];
+    }
+  }
+  for (let i = partes.length - 1; i >= 0 && sobra.gt(0); i -= 1) {
+    const folga = limites[i].minus(partes[i]);
+    if (!folga.gt(0)) continue;
+    const vai = Dec.min(folga, sobra);
+    partes[i] = partes[i].plus(vai);
+    sobra = sobra.minus(vai);
+  }
+  return partes;
+};
+
+/**
  * D-PROD-560 — lançar a mesma atividade em vários pastos de uma vez (2 a 20): um avulso por pasto, na MESMA transação
  * (se um pasto falhar, nada é gravado), com o recibo do `operation_id`. O que vem é o TOTAL e é repartido pelo tamanho
  * de cada pasto (`repartir`), na ordem de `area_ids`:
@@ -633,7 +658,7 @@ export const lancarAvulsoLote = async (contexto, entrada) => {
     const preparoTotal = novas.length ? await prepararEstoque(tx, cli, processoTotal, etapa, novas, []) : null;
 
     // As partes de cada pasto.
-    const partesQuantidade = quantidade === null ? null : repartir(dec(String(quantidade)), pesos);
+    const partesQuantidade = quantidade === null ? null : medidoEm === 'HA' ? repartirAte(dec(String(quantidade)), pesos, pesos) : repartir(dec(String(quantidade)), pesos);
     const partesProduto = novas.map((_, i) => repartir(dec(/** @type {any} */ (preparoTotal).quantidades[i].quantidadeEstoque), pesos));
     const partesMaoObra = linhasMaoObra.map((l) => repartir(dec(l.quantidade), pesos));
     const partesMaquina = linhasMaquina.map((l) => (l.uso === null ? null : repartir(dec(l.uso), pesos)));
