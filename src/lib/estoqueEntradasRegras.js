@@ -14,7 +14,7 @@
  */
 import { getApiErrorMessage } from '@/apis/_core/ApiError';
 import { lerErroGestao } from '@/lib/gestaoErros';
-import { deUnidades, dividirArredondar, lerNumeroLocal, multiplicarArredondar, paraUnidades } from '@/lib/dinheiroDecimal';
+import { arredondar, deUnidades, dividirArredondar, lerNumeroLocal, multiplicarArredondar, paraUnidades } from '@/lib/dinheiroDecimal';
 import { corpoDosLotes } from './estoqueLotesRegras.js';
 import { formatarDia, formatarQtd, formatarReais } from '@/lib/estoqueConsultaRegras';
 import { mensagemRecusaRecalculo } from '@/lib/estoqueRecalculoExclusao';
@@ -218,6 +218,34 @@ export const comValor = (linha, campo, valor) => {
 };
 
 /**
+ * D-PROD-551 — o valor total que o SERVIDOR grava para a linha: ele recebe só o valor unitário (4 casas, o tipo da
+ * coluna) e grava quantidade × unitário em 4 casas. Texto canônico, ou `null` sem quantidade ou unitário válidos
+ * ("Sem custo": zero). Pode diferir do total digitado: o unitário de total ÷ quantidade é arredondado para 4 casas.
+ * @param {any} linha
+ */
+export const totalGravadoDaLinha = (linha) => {
+  if (linha?.custo_zero) return '0.0000';
+  const q = lerDecimal(linha?.quantidade ?? '');
+  const c = lerDecimal(linha?.custo ?? '');
+  if (!q.ok || !c.ok) return null;
+  return multiplicarArredondar(q.valor, c.valor, 4);
+};
+
+/**
+ * D-PROD-551 — o total digitado não cabe exatamente em quantidade × unitário de 4 casas: diz o total que será
+ * gravado. Vazio quando bate nos centavos, sem total digitado ou com "Sem custo".
+ * @param {any} linha
+ */
+export const avisoDoTotalDaLinha = (linha) => {
+  if (linha?.custo_zero) return '';
+  const t = lerTotal(linha?.total ?? '');
+  const gravado = totalGravadoDaLinha(linha);
+  if (!t.ok || gravado == null) return '';
+  if (arredondar(t.valor, 2) === arredondar(gravado, 2)) return '';
+  return `Será gravado ${formatarReais(gravado)}: o valor unitário é gravado com 4 casas.`;
+};
+
+/**
  * Confere o formulário. `{ erros, ok }`: `erros` do cabeçalho por campo (`motivo`, `data_entrada`, `fornecedor`,
  * `documento_numero`, `itens`) e de cada linha como `itens.<i>.<campo>`, em português. @param {any} form @param {string} hoje
  */
@@ -246,7 +274,13 @@ export const validarFormularioEntrada = (form, hoje) => {
     if (!l.custo_zero) {
       const custo = lerDecimal(l.custo);
       if (!custo.ok) erros[`${p}custo`] = custo.motivo === 'vazio' ? 'Informe o valor unitário ou marque "Sem custo".' : 'Valor inválido (até 4 casas decimais).';
-      else if (ehZeroCanonico(custo.valor)) erros[`${p}custo`] = 'Valor zero só com "Sem custo" marcado.';
+      else if (ehZeroCanonico(custo.valor)) {
+        // D-PROD-551: total digitado > 0 que dá unitário 0,0000 (quantidade grande) não é "valor zero".
+        const total = lerTotal(l.total);
+        erros[`${p}custo`] = total.ok && !ehZeroCanonico(total.valor)
+          ? 'O total dá menos de R$ 0,0001 por unidade (o valor unitário é gravado com 4 casas): confira o total ou lance noutra unidade.'
+          : 'Valor zero só com "Sem custo" marcado.';
+      }
     }
     if (tamanho(l.lote) > TAMANHO_LOTE) erros[`${p}lote`] = `No máximo ${TAMANHO_LOTE} caracteres.`;
     // D-PROD-282: produto com controle de lote exige o lote (e a validade, se controla).
