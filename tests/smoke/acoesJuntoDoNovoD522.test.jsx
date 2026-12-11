@@ -2,11 +2,12 @@
  * D-PROD-522 — o proprietário: "os tipos de visualizações … tem que tirar eles de lado … você vai deixar junto com
  * o botão de novo" e "na pesquisa … aparece com o menu junto … parece que ele afasta a tela".
  *
- *  N1. O botão de Novo leva ao lado, numa cápsula, os botões que a lista manda (troca de visualização e ⚡).
+ * D-PROD-523 — "tinha que ser ações e visualizações … em cima do botão de +".
+ *
+ *  N1. O botão de Novo leva em cima, numa cápsula em pé, os botões que a lista manda (visualização e ⚡).
  *  N2. Sem ações e sem esses botões, nada aparece; só com os botões, a cápsula aparece sem o "+".
- *  N3. Com a pesquisa à vista, a barra de baixo e o botão de Novo saem (CSS por classe no body), a pesquisa desce
- *      para o pé da tela, e a cápsula some junto com o "+" ao abrir o leque ou ao rolar.
- *  N4. Com o teclado aberto, a página volta para onde estava (não é empurrada para cima).
+ *  N3. A cápsula sai do caminho ao abrir o leque e some com o "+" ao rolar; na seleção fica acima da barra.
+ *  N4. A pesquisa abre no topo: nada de esconder a barra de baixo nem de mexer na rolagem quando o teclado abre.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -23,7 +24,7 @@ afterEach(cleanup);
 const acao = (label) => ({ key: label, label, icon: <span />, onSelect: vi.fn() });
 
 describe("N1/N2 — os botões da lista junto do Novo", () => {
-  it("a cápsula fica ao lado do + e os botões funcionam", () => {
+  it("a cápsula fica em cima do + e os botões funcionam", () => {
     const trocar = vi.fn();
     render(
       <CadastroMobileDial
@@ -35,7 +36,7 @@ describe("N1/N2 — os botões da lista junto do Novo", () => {
     const extras = screen.getByTestId("mk-dial-extras");
     expect(base?.contains(extras)).toBe(true);
     expect(base?.querySelector(".mk-dial__fab")).toBeTruthy();
-    // a cápsula vem antes do +, à esquerda dele
+    // a cápsula vem antes do +, em cima dele (a base é uma coluna)
     expect(base?.firstElementChild).toBe(extras);
     fireEvent.click(within(extras).getByRole("button", { name: "Ver em cartões" }));
     expect(trocar).toHaveBeenCalledTimes(1);
@@ -50,25 +51,27 @@ describe("N1/N2 — os botões da lista junto do Novo", () => {
   });
 });
 
-describe("N3/N4 — a pesquisa sozinha embaixo, sem empurrar a tela", () => {
+describe("N3/N4 — a cápsula em pé em cima do + e a pesquisa no topo", () => {
   const css = ler("src/styles/ds-celular-d521.css");
-  it("a barra de baixo e o botão de Novo saem enquanto a pesquisa está à vista", () => {
-    expect(css).toMatch(/body\.mk-busca-aberta \.mk-tabbar:not\([^)]*\),\s*body\.mk-busca-aberta \.mk-dial:not\([^)]*\) \{\s*display: none !important;/);
-    expect(ler("src/components/cadastro/base1/CadastroListaChrome.jsx")).toMatch(/classList\.add\("mk-busca-aberta"\)/);
-    // a pesquisa desce para o pé da tela (não fica mais acima da barra de baixo)
-    expect(css).toMatch(/\.mk-busca-baixo:not\([^)]*\) \{\s*position: fixed;\s*right: 12px;\s*bottom: calc\(10px \+ var\(--mk-tabbar-fundo\)\);/);
+  it("a base é uma coluna e a cápsula fica em pé", () => {
+    expect(css).toMatch(/\.mk-dial__base:not\([^)]*\) \{[^}]*flex-direction: column;[^}]*align-items: center;/);
+    expect(css).toMatch(/\.mk-dial__extras:not\([^)]*\) \{[^}]*flex-direction: column;/);
   });
-  it("a cápsula some com o + ao abrir o leque e ao rolar", () => {
-    expect(css).toMatch(/\.mk-dial\.is-open \.mk-dial__extras:not\([^)]*\),\s*\.mk-dial\.is-recolhido \.mk-dial__extras/);
+  it("a cápsula sai do caminho ao abrir o leque e some com o + ao rolar", () => {
+    expect(css).toMatch(/\.mk-dial\.is-open \.mk-dial__extras:not\([^)]*\) \{\s*display: none;/);
+    expect(css).toMatch(/\.mk-dial\.is-recolhido \.mk-dial__extras:not\([^)]*\) \{\s*opacity: 0;/);
   });
   it("na seleção a cápsula fica acima da barra de seleção", () => {
     expect(css).toMatch(/\.mk-dial\.is-acima-da-selecao \.mk-dial__pilha:not\([^)]*\) \{\s*bottom: calc\(132px \+ var\(--mk-tabbar-fundo\)\);/);
     render(<CadastroMobileDial acoes={[]} extras={<button type="button" aria-label="Mais opções" />} acimaDaSelecao />);
     expect(screen.getByTestId("mk-dial").classList.contains("is-acima-da-selecao")).toBe(true);
   });
-  it("com o teclado aberto a página volta para onde estava", () => {
-    const src = ler("src/hooks/useAlturaDoTeclado.js");
-    expect(src).toMatch(/const rolagemAntes = window\.scrollY;/);
-    expect(src).toMatch(/window\.scrollTo\(window\.scrollX, rolagemAntes\)/);
+  it("a pesquisa no topo não esconde a barra de baixo nem mexe na rolagem", () => {
+    expect(css).not.toMatch(/mk-busca-aberta/);
+    expect(css).not.toMatch(/mk-busca-baixo/);
+    const chrome = ler("src/components/cadastro/base1/CadastroListaChrome.jsx");
+    expect(chrome).not.toMatch(/mk-busca-aberta/);
+    expect(chrome).not.toMatch(/useAlturaDoTeclado/);
+    expect(fs.existsSync(path.join(RAIZ, "src/hooks/useAlturaDoTeclado.js"))).toBe(false);
   });
 });

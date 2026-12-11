@@ -96,20 +96,22 @@ describe("P1–P3 — celular: a lupa da linha das ferramentas abre a busca emba
     expect(lido.menu).toBeNull();
   });
 
-  it("P2: o toque abre a barra de baixo com o foco; o ✕ fecha sem aplicar nada", () => {
+  it("P2: o toque abre a pesquisa no topo com o foco; o Cancelar fecha sem aplicar nada", () => {
     tela(true);
     const { props } = montar();
     fireEvent.click(screen.getByTestId("busca-da-tela"));
     const barra = screen.getByTestId("mk-busca-da-lista");
-    expect(barra.classList.contains("mk-busca-baixo")).toBe(true);
+    expect(barra.classList.contains("mk-busca-topo")).toBe(true);
+    // D-PROD-523: a pesquisa fica no lugar da linha do filtro (a linha esconde, mas fica montada)
+    expect(screen.getByTestId("mk-ferramentas-da-lista").classList.contains("is-com-busca")).toBe(true);
     const campo = within(within(barra).getByRole("search")).getByPlaceholderText("Buscar…");
     expect(document.activeElement).toBe(campo);
     expect(screen.getByTestId("busca-da-tela").getAttribute("aria-pressed")).toBe("true");
-    // o ✕ redondo no lugar do antigo "Cancelar"
-    expect(within(barra).queryByRole("button", { name: "Cancelar" })).toBeNull();
+    // "Cancelar" em cápsula ao lado do campo, como no app de referência (D-PROD-523)
     const fechar = within(barra).getByTestId("mk-busca-cancelar");
-    expect(fechar.getAttribute("aria-label")).toBe("Fechar pesquisa");
+    expect(fechar.textContent).toBe("Cancelar");
     fireEvent.click(fechar);
+    expect(screen.getByTestId("mk-ferramentas-da-lista").classList.contains("is-com-busca")).toBe(false);
     expect(screen.queryByRole("search")).toBeNull();
     expect(props.onSearchChange).not.toHaveBeenCalled();
     expect(props.onSearchApply).not.toHaveBeenCalled();
@@ -120,7 +122,7 @@ describe("P1–P3 — celular: a lupa da linha das ferramentas abre a busca emba
     expect(screen.queryByRole("search")).toBeNull();
   });
 
-  it("P3: com busca aplicada a barra fica à vista e a lupa marcada; o ✕ limpa e fecha", () => {
+  it("P3: com busca aplicada a pesquisa fica à vista e a lupa marcada; o Cancelar limpa e fecha", () => {
     tela(true);
     const { props } = montar({ searchValue: "lote 7", searchCommittedValue: "lote 7", searchActive: true });
     const barra = screen.getByTestId("mk-busca-da-lista");
@@ -128,7 +130,7 @@ describe("P1–P3 — celular: a lupa da linha das ferramentas abre a busca emba
     const lupa = screen.getByTestId("busca-da-tela");
     expect(lupa.getAttribute("aria-pressed")).toBe("true");
     expect(lupa.classList.contains("is-filter-on")).toBe(true);
-    fireEvent.click(within(barra).getByRole("button", { name: "Fechar pesquisa" }));
+    fireEvent.click(within(barra).getByRole("button", { name: "Cancelar" }));
     expect(props.onSearchChange).toHaveBeenCalledWith("");
     expect(props.onSearchApply).toHaveBeenCalledWith("");
   });
@@ -170,15 +172,14 @@ describe("P5 — o cabeçalho do celular sem a lupa e sem o ⚡", () => {
     expect(chrome).toMatch(/data-testid="mk-busca-da-lista"/);
   });
 
-  it("o desenho da linha e da barra de baixo está no Design System do celular", () => {
+  it("o desenho da linha e da pesquisa no topo está no Design System do celular", () => {
     expect(ler("src/index.css")).toMatch(/@import "\.\/styles\/ds-celular-d521\.css";/);
     const css = ler("src/styles/ds-celular-d521.css");
     expect(css).toMatch(/\.mk-ferr__btns:not\(/);
-    expect(css).toMatch(/\.mk-busca-baixo:not\([^)]*\) \{\s*position: fixed;/);
-    expect(css).toMatch(/\.mk-busca-baixo__fechar:not\(/);
-    // As sugestões abrem para cima e, com linhas marcadas, a pesquisa sobe acima da barra de seleção.
-    expect(css).toMatch(/\.mk-busca-baixo \.mg-search-suggest:not\([^)]*\) \{\s*top: auto;\s*bottom: calc\(100% \+ 8px\);/);
-    expect(css).toMatch(/\.mk-busca-baixo\.is-com-selecao:not\(\.is-teclado\)/);
-    expect(ler("src/components/cadastro/base1/CadastroListaChrome.jsx")).toMatch(/barraDeSelecao && "is-com-selecao"/);
+    // D-PROD-523: a pesquisa no topo, no lugar da linha do filtro, com o "Cancelar" ao lado
+    expect(css).toMatch(/\.cadastro-b1 \.mk-ferr\.is-com-busca:not\([^)]*\) \{\s*display: none;/);
+    expect(css).toMatch(/\.mk-busca-topo__campo:not\([^)]*\) \{[^}]*border-radius: var\(--ds-r-pill\);/);
+    expect(css).toMatch(/\.mk-busca-topo__cancelar:not\([^)]*\) \{[^}]*border-radius: var\(--ds-r-pill\);/);
+    expect(css).not.toMatch(/mk-busca-baixo/);
   });
 });

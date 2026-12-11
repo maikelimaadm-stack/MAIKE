@@ -14311,6 +14311,20 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - Links: rodapé da entrada, menu da conta no computador e seção "Privacidade e ajuda" na folha da conta do celular e no pop-up do iPhone.
   - Rewrites: `/excluir-conta` e também `/Excluir-Conta` (cada palavra em maiúscula). Em produção, as quatro rotas davam 404 porque a branch ainda não estava na `main`.
 
+## D-PROD-523 — Celular: visualização e ⚡ em cima do botão de Novo, pesquisa no topo e os filtros num modelo só
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário depois da D-PROD-522, com três prints: "tinha que ser ações e visualizações … em cima do botão de +", "remover o tipo de visualizações no botão de ações e incluir visualização de registro na escolha de visualizações", "quando clico na lupinha … tem que aparecer assim" (o "Pesquisar" no topo com "Cancelar" ao lado), "as pesquisas agora estão todas bugadas" e "clico nos botões de filtro aparece um tipo de lista aí clico de novo no meio aparece o modelo antigo" · **Build novo do app:** não precisa (só página: chega pela atualização automática)
+
+- **Decisão:**
+  1. A cápsula da D-PROD-522 fica em pé, em cima do botão de Novo (não mais ao lado). Em cima, o botão de visualização; embaixo dele, o ⚡. Com o leque de ações aberto, a cápsula sai do caminho.
+  2. O botão de visualização abre "Ver como" com Tabela, Lista e Registro (✓ na atual). Ele também aparece no registro, para voltar à lista. Troca a troca de um toque lista ↔ cartões da D-PROD-522.
+  3. O ⚡ fica só com as ações (exportar, imprimir, colunas, anexos e as da tela): "Ver como" sai dele.
+  4. A lupa troca a linha do filtro pelo campo "Pesquisar" em cápsula, no topo, com o botão "Cancelar" ao lado, como no app de referência. A lista continua à vista embaixo e o teclado abre por cima do pé da tela. Troca o item 3 da D-PROD-522 e a pesquisa embaixo da D-PROD-521.
+  5. Saem a rolagem forçada quando o teclado abre (item 4 da D-PROD-522, `useAlturaDoTeclado`) e o esconder da barra de baixo e do botão de Novo durante a pesquisa (`body.mk-busca-aberta`). As duas mexiam na tela enquanto a pessoa digitava e deixavam as pesquisas estranhas.
+  6. Filtros num modelo só: o botão de um filtro abre a lista presa a ele ("Todos", os valores com o ✓, "Mais opções…" no fim). No iPhone é a do sistema (D-PROD-508); no site e no Android, a mesma lista desenhada pela página, no lugar da folha que subia de baixo. Tocar de novo no botão com a lista aberta só fecha a lista: antes o segundo toque chegava enquanto o pop-up do sistema fechava, o sistema recusava e a página abria a folha antiga por baixo. A folha fica só para "Mais opções…", período e listas com mais de 20 opções.
+- Só camada visual: mesmas ações e os mesmos filtros. Cores e medidas do Design System. Igual no app e no site (R14) e no iPhone (R15).
+- Relatório: `MAIKE-CELULAR-BOTOES-SOBRE-NOVO-D523-REPORT.md`.
+
 ## D-PROD-522 — Celular: a troca de visualização e o ⚡ junto do botão de Novo, e a pesquisa sozinha embaixo
 
 **Data:** 2026-12-11 · **Origem:** pedido do proprietário depois da D-PROD-521: "na pesquisa … aparece com o menu junto … parece que ele afasta a tela" e "os tipos de visualizações … tem que tirar eles de lado … você vai deixar junto com o botão de novo" · **Build novo do app:** não precisa (só página: chega pela atualização automática)
@@ -14371,4 +14385,4 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Não muda:** os lançamentos, o rebanho, o mapa e as FKs de autoria.
 - **Relatório:** [`MAIKE-EXCLUIR-CONTA-D512-REPORT.md`](./MAIKE-EXCLUIR-CONTA-D512-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-523 -->
+<!-- Próxima decisão: D-PROD-524 -->

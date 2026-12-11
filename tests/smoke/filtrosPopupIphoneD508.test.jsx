@@ -4,18 +4,27 @@
  *  F1. iPhone: o botão de um filtro de coluna abre o pop-up do sistema preso a ele: "Todos", os valores (✓ no
  *      escolhido) e "Mais opções…"; escolher um valor filtra por ele, "Todos" tira o filtro, "Mais opções…" abre a folha.
  *  F2. iPhone: o botão de uma escolha única da tela abre o pop-up com as opções; a escolha chama o mesmo `onChange`.
- *  F3. Sem o pop-up do sistema (site, Android, app antigo) ou com ele falhando: a folha de sempre.
+ *  F3. D-PROD-523 — um modelo só: sem o pop-up do sistema (site, Android, app antigo) ou com ele falhando, a MESMA
+ *      lista presa ao botão, desenhada pela página; nunca a folha antiga. Tocar de novo no botão com a lista aberta
+ *      só fecha a lista (antes abria a folha antiga por baixo).
  *  F4. Período e listas longas continuam na folha.
  */
 import React from "react";
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
-import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
 
-const nativo = vi.hoisted(() => ({ ligado: true, resposta: /** @type {any} */ (null), pedidos: /** @type {any[]} */ ([]) }));
+const nativo = vi.hoisted(() => ({
+  ligado: true,
+  resposta: /** @type {any} */ (null),
+  pedidos: /** @type {any[]} */ ([]),
+  responder: /** @type {(v: any) => void} */ (() => {}),
+}));
 vi.mock("@/lib/nativo/menuDoSistema", () => ({
   menuDoSistemaLigado: () => nativo.ligado,
   abrirMenuDoSistema: async (/** @type {any} */ botao, /** @type {any} */ pedido) => {
     nativo.pedidos.push({ botao, pedido });
+    // "aberto": o pop-up do sistema fica na tela até o teste responder
+    if (nativo.resposta === "aberto") return new Promise((r) => (nativo.responder = r));
     return nativo.resposta;
   },
 }));
@@ -180,20 +189,72 @@ describe("F2 — escolha única da tela no pop-up do sistema", () => {
   });
 });
 
-describe("F3/F4 — sem o pop-up do sistema, a folha", () => {
-  it("site/Android: abre a folha, sem pedir o pop-up", () => {
+describe("F3/F4 — um modelo só: a lista presa ao botão (D-PROD-523)", () => {
+  const listaDaPagina = () => screen.queryByTestId("b1-fr-lista-do-botao");
+
+  it("site/Android: a mesma lista, desenhada pela página, sem a folha antiga", async () => {
+    nativo.ligado = false;
+    const onFilterChange = vi.fn();
+    render(<Faixa onFilterChange={onFilterChange} />);
+    fireEvent.click(screen.getByRole("button", { name: /Sexo/ }));
+    expect(nativo.pedidos).toHaveLength(0);
+    expect(folhaAberta()).toBe(false);
+    const lista = /** @type {HTMLElement} */ (listaDaPagina());
+    expect(lista).toBeTruthy();
+    const linhas = Array.from(lista.querySelectorAll(".b1-fr-op__txt")).map((el) => el.textContent);
+    expect(linhas).toEqual(["Todos", "Fêmea", "Macho", "Mais opções…"]);
+    fireEvent.click(screen.getByRole("option", { name: /Macho/ }));
+    const [id, novo] = onFilterChange.mock.calls[0];
+    expect(id).toBe("sexo");
+    expect([...novo.valores]).toEqual(["Macho"]);
+    await waitFor(() => expect(listaDaPagina()).toBeNull());
+    expect(folhaAberta()).toBe(false);
+  });
+
+  it("site/Android: Mais opções… abre a folha com condição", () => {
     nativo.ligado = false;
     render(<Faixa />);
     fireEvent.click(screen.getByRole("button", { name: /Sexo/ }));
-    expect(nativo.pedidos).toHaveLength(0);
+    fireEvent.click(screen.getByRole("option", { name: /Mais opções/ }));
     expect(folhaAberta()).toBe(true);
   });
 
-  it("o pop-up falhou (null): abre a folha", async () => {
+  it("o pop-up do sistema falhou (null): a mesma lista da página, nunca a folha", async () => {
     nativo.resposta = null;
     render(<Faixa />);
     fireEvent.click(screen.getByRole("button", { name: /Sexo/ }));
-    await waitFor(() => expect(folhaAberta()).toBe(true));
+    await waitFor(() => expect(listaDaPagina()).toBeTruthy());
+    expect(folhaAberta()).toBe(false);
+  });
+
+  it("iPhone: um segundo toque enquanto o pop-up está aberto não abre nada por baixo", async () => {
+    nativo.resposta = "aberto";
+    render(<Faixa />);
+    const botao = screen.getByRole("button", { name: /Sexo/ });
+    fireEvent.click(botao);
+    fireEvent.click(botao);
+    fireEvent.click(botao);
+    expect(nativo.pedidos).toHaveLength(1);
+    await act(async () => nativo.responder({ cancelou: true }));
+    expect(folhaAberta()).toBe(false);
+    expect(listaDaPagina()).toBeNull();
+    // fechado o pop-up, o próximo toque abre de novo
+    fireEvent.click(botao);
+    expect(nativo.pedidos).toHaveLength(2);
+  });
+
+  it("site/Android: tocar de novo no botão com a lista aberta só fecha a lista", async () => {
+    nativo.ligado = false;
+    render(<Faixa />);
+    const botao = screen.getByRole("button", { name: /Sexo/ });
+    fireEvent.click(botao);
+    expect(listaDaPagina()).toBeTruthy();
+    // o Radix passa a ouvir o toque fora no próximo ciclo
+    await act(async () => new Promise((r) => setTimeout(r, 5)));
+    fireEvent.pointerDown(botao);
+    fireEvent.click(botao);
+    await waitFor(() => expect(listaDaPagina()).toBeNull());
+    expect(folhaAberta()).toBe(false);
   });
 
   it("período continua na folha", () => {

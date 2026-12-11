@@ -365,11 +365,16 @@ function Faixa({ inicial = {}, aoMudar = () => {} }) {
 
 describe("J4 — filtros das listas no celular", () => {
   const pilulaSexo = () => /** @type {HTMLElement} */ (document.querySelector(".b1-fr__faixa--cel .b1-fr-chip__btn"));
+  // D-PROD-523: a pílula abre a lista presa a ela; a folha do filtro (condição e várias marcas) vem por "Mais opções…".
+  const abrirFolhaDoSexo = async () => {
+    await clicar(pilulaSexo());
+    await clicar(within(screen.getByTestId("b1-fr-lista-do-botao")).getByRole("option", { name: /Mais opções/ }));
+  };
 
   it("J4a: a folha do filtro abre inteira; sem filtro ligado tem o ✕, e o ✓ aplica e fecha de volta na lista", async () => {
     const aoMudar = vi.fn();
     render(<Faixa aoMudar={aoMudar} />);
-    await clicar(pilulaSexo());
+    await abrirFolhaDoSexo();
     const aberta = /** @type {HTMLElement} */ (folha("Sexo"));
     expect(aberta.getAttribute("data-detent")).toBe("medium");
     expect(aberta.querySelector(".mk-sheet__limpar")).toBeNull();
@@ -385,13 +390,13 @@ describe("J4 — filtros das listas no celular", () => {
   it("J4b: com o filtro ligado, 'Limpar' fica no lugar do ✕; tocar tira o filtro e fecha", async () => {
     const aoMudar = vi.fn();
     render(<Faixa aoMudar={aoMudar} />);
-    await clicar(pilulaSexo());
+    await abrirFolhaDoSexo();
     await clicar(within(/** @type {HTMLElement} */ (folha("Sexo"))).getByRole("option", { name: /Macho/ }));
     await clicar(within(/** @type {HTMLElement} */ (folha("Sexo"))).getByRole("button", { name: "Aplicar" }));
     const ligado = aoMudar.mock.calls[0][1];
     expect(ligado).not.toBeNull();
 
-    await clicar(pilulaSexo());
+    await abrirFolhaDoSexo();
     const aberta = /** @type {HTMLElement} */ (folha("Sexo"));
     const limpar = /** @type {HTMLElement} */ (aberta.querySelector(".mk-sheet__limpar"));
     expect(limpar.textContent).toBe("Limpar");
