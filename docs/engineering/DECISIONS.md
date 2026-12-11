@@ -14785,15 +14785,16 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R14/R15:** a mesma regra no app (iPhone e Android), no site no computador e no site no celular. Sem build novo.
 - **Relatório:** [`MAIKE-VISUAL-TELAS-D555-REPORT.md`](./MAIKE-VISUAL-TELAS-D555-REPORT.md).
 
-## D-PROD-559 — No celular, a pesquisa não mexe na tela e o Totais fica no fim da tabela
+## D-PROD-559 — No celular, a pesquisa não mexe na tela, o Totais fica no fim da tabela e o menu tem ícones menores
 
 **Data:** 2026-12-11 · **Origem:** pedido do proprietário: "o botão de pesquisas fica subindo a tela" e "o total fica em cima" quando rola a tabela até o fim · **Migration:** nenhuma
 
 - Pesquisa: o campo ganha foco sem rolar a página, e a página fica parada enquanto o teclado está aberto (pesquisa em cima do teclado e "Buscar tela" nos Módulos). A barra fica colada no teclado.
 - Pesquisa no desenho aprovado: cápsula de vidro "Pesquisar" (52 px) e, ao lado, um botão redondo de vidro com o X no lugar do texto "Cancelar"; a lista parada aparece desfocada atrás.
 - Tabela: a folga de 226 px no fim da rolagem da grade empurrava o Totais para cima. A folga passa a 0 (64 px só com a barra de seleção aberta), e o Totais fica com o mesmo recuo.
-- Nenhuma regra, cálculo, salvamento, nome de tela ou menu de baixo muda.
-- **R14/R15:** a mesma regra no app (iPhone e Android), no site no computador e no site no celular. Sem build novo.
+- Menu de baixo: as 5 abas continuam juntas, com ícones menores (18 px no site e no Android, símbolo de 17 pt na barra nativa do iPhone) e o nome embaixo.
+- Nenhuma regra, cálculo, salvamento, nome de tela ou aba do menu muda.
+- **R14/R15:** a mesma regra no app (iPhone e Android), no site no computador e no site no celular. O ícone menor da barra nativa do iPhone só aparece com um build novo do app; o resto vale sem build.
 - **Relatório:** [`MAIKE-PESQUISA-TOTAIS-D559-REPORT.md`](./MAIKE-PESQUISA-TOTAIS-D559-REPORT.md).
 
 > **Numeração:** a `main` indica `Próxima decisão: D-PROD-556`, mas as PRs abertas reservam a D-PROD-556 (#654), a D-PROD-557 (#655) e a D-PROD-558 (#656). Esta é a **D-PROD-559**; o marcador passa a D-PROD-560. Conferir de novo antes do merge (regra A5).

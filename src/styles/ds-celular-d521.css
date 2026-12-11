@@ -179,6 +179,18 @@
   .mk-tabbar:not(.mk-tabbar--nativa) .mk-tabbar__item.is-active:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)::before {
     display: none;
   }
+  /* D-PROD-559: as 5 abas juntas na cápsula, com ícones menores e o nome embaixo (desenho aprovado). */
+  .mk-tabbar:not(.mk-tabbar--nativa) .mk-tabbar__item:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    min-height: 46px;
+    gap: 3px;
+  }
+  .mk-tabbar:not(.mk-tabbar--nativa) .mk-tabbar__item:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) svg {
+    width: 18px;
+    height: 18px;
+  }
+  .mk-tabbar:not(.mk-tabbar--nativa) .mk-tabbar__item:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) > span {
+    font-size: 9.5px;
+  }
 }
 
 /* ── 3. Folhas de menu: título à esquerda e "Concluído" à direita ────────────────────────────────────── */

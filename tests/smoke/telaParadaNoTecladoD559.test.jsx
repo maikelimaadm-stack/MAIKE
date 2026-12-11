@@ -116,3 +116,19 @@ describe("T5: a pesquisa como no app de referência", () => {
     expect(ler("src/styles/ds-vidro.css")).toMatch(/:where\(\.mk-pesquisa-teclado__pilula, \.mk-pesquisa-teclado__cancelar\)[^{]*\{[^}]*backdrop-filter: var\(--ds-blur\)/);
   });
 });
+
+describe("T6: o menu de baixo com as 5 abas juntas e ícones menores", () => {
+  const ler = (f) => fs.readFileSync(path.resolve(process.cwd(), f), "utf8");
+  it("site e Android: ícone de 18px e nome de 9,5px na cápsula", () => {
+    const css = ler("src/styles/ds-celular-d521.css");
+    expect(css).toMatch(/\.mk-tabbar__item:not\(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3\) svg \{\s*width: 18px;\s*height: 18px;\s*\}/);
+    expect(css).toMatch(/\.mk-tabbar__item:not\(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3\) > span \{\s*font-size: 9\.5px;\s*\}/);
+    expect(ler("src/styles/base1-design.css")).toContain(".mk-tabbar__item:not(#mk-a):not(#mk-b) svg{width:18px;height:18px}");
+    expect(ler("src/Layout.jsx")).not.toContain("<Icon size={21} aria-hidden />");
+  });
+  it("iPhone: a barra nativa usa o símbolo menor", () => {
+    const swift = ler("ios/App/App/NavegacaoNativa.swift");
+    expect(swift).toContain("UIImage.SymbolConfiguration(pointSize: 17, weight: .medium)");
+    expect(swift).toContain("UIImage(systemName: aba.simbolo, withConfiguration: simboloMenor)");
+  });
+});
