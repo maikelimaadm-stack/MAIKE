@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from "react";
-import { ChevronRight, LayoutGrid, ListChecks } from "lucide-react";
+import { Check, ChevronRight, LayoutGrid, ListChecks } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useCelular } from "@/components/common/MobileSheet";
 import { IconBtn, MgCheck } from "./Base1Ui";
@@ -51,7 +51,8 @@ const comRotulo = (rotulo, valor) => {
  * A lista em cartões. No celular (D-PROD-497) os mesmos registros viram **linhas**, no modelo do aparelho: o nome, o
  * detalhe embaixo (os campos escolhidos e, por último, o código, separados por "·"), o valor à direita (o primeiro
  * campo de número entre os escolhidos, com o rótulo dele) e a setinha, que abre o registro com um toque. Tocar na
- * linha continua marcando e dois toques continuam abrindo (D-PROD-86). O selo não aparece nas linhas.
+ * linha continua marcando e dois toques continuam abrindo (D-PROD-86). O selo não aparece nas linhas: no lugar dele, um
+ * ponto na cor do registro, que vira o círculo verde com o visto quando a linha está marcada (D-PROD-525).
  *
  * @param {object} props
  * @param {object[]} props.rows
@@ -248,6 +249,9 @@ export function Base1Cards({
                 const valorTexto = valorCol ? String(text(valorCol, r) ?? "").trim() : "";
                 const temValor = Boolean(valorCol) && !SEM_VALOR.has(valorTexto);
                 const valorDesenhado = temValor && renderCell ? renderCell(r, /** @type {{ id: string }} */ (valorCol).id) : null;
+                // A marca à esquerda (D-PROD-525): o ponto na cor do registro (a que a tela dá ao selo; sem ela, o
+                // verde do sistema) e, com a linha marcada, o círculo verde com o visto no lugar do ponto.
+                const corDaMarca = avatar ? avatar(r)?.cor : undefined;
                 return (
                   <div
                     key={id}
@@ -263,6 +267,15 @@ export function Base1Cards({
                     onDoubleClick={() => onOpen?.(r)}
                     onKeyDown={(e) => aoTeclar(e, r, id)}
                   >
+                    <span className="ds-linha__marca" data-testid="b1-linha-marca" aria-hidden>
+                      {on ? (
+                        <span className="ds-linha__visto">
+                          <Check className="h-3 w-3" strokeWidth={3} />
+                        </span>
+                      ) : (
+                        <span className="ds-linha__ponto" style={corDaMarca ? { backgroundColor: corDaMarca } : undefined} />
+                      )}
+                    </span>
                     {comCorpo ? (
                       <div className="ds-linha__texto ds-linha__corpo" data-testid="b1-card-corpo">
                         {corpo(r)}
