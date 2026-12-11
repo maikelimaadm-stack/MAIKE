@@ -318,9 +318,15 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // MAIKE-DONO-ORGANIZACAO: EXPAND — 1 coluna anulável, sem DEFAULT e sem FK, na tabela antiga ("Cliente"."dono_usuario_id").
   // Nenhum ALTER COLUMN, CHECK, DROP, índice ou DML (o dono efetivo, enquanto NULL, é resolvido no service).
   '20261217200000_dono_organizacao': '27fbccd775a77802d3e38ee52af1425628a574c60c2d7fd9acf33b4722f84913',
+  // MAIKE-ID-GLOBAL (o número de cada lançamento por organização): EXPAND — 1 tabela nova, "registro_global", com RLS,
+  // 2 uniques e 1 índice tenant-first e 1 CHECK (número positivo); FKs para o Cliente e, composta pelo tenant, para o
+  // Usuario. Nenhuma tabela antiga muda.
+  '20261218100000_registro_global': 'b8df7723cd7db8bb724b7814a73de19b2e6cd9ad083018999353965913cf5558',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
+  // MAIKE-ID-GLOBAL: RLS/REVOKE da tabela nova registro_global (mesmo corpo, lista nova).
+  'a8dfa2a7cb8bb81da8990a1477e060edb3f1c7a97ed1d766d4e87db1627fd836',
   // ATIVIDADES-E2 (Máquina e mão de obra no lançamento): RLS/REVOKE das 2 tabelas novas (mesmo corpo, lista nova).
   '2b0c5a1b086f7434286ab5763c3362ca84d413581f03fd1da20bcbca41e292cf',
   // ATIVIDADES-E1 (Produtos na atividade): RLS/REVOKE das 3 tabelas novas de produtos (mesmo corpo, lista nova).

@@ -912,6 +912,8 @@ export const BACKEND_ONLY_CODES = Object.freeze({
     http: 400,
     meaning: 'asset visual reprovado (mime, tamanho ou conteúdo)',
   },
+  // MAIKE-ID-GLOBAL — leitura do número do lançamento (por número ou por entidade + id).
+  REGISTRO_GLOBAL_NOT_FOUND: { http: 404, meaning: 'número ou lançamento sem ID Global neste tenant' },
   INTERNAL_ERROR: { http: 500, meaning: 'erro não previsto' },
   // Segurança HTTP: bloqueio de robôs/scrapers por User-Agent e limite de taxa.
   ROBOT_BLOCKED: { http: 403, meaning: 'User-Agent de robô de IA ou scraper; a API é de uso interno do app' },

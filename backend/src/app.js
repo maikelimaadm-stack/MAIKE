@@ -83,6 +83,7 @@ import { registrarBebedouroHistoricoRoutes } from './modules/bebedourosHistorico
 import { registrarBebedouroSanidadeRoutes } from './modules/bebedourosSanidade/bebedouroSanidadeRoutes.js';
 import { registrarBebedouroAlertaRoutes } from './modules/bebedourosAlertas/bebedouroAlertaRoutes.js';
 import { registrarRegistroAnexoRoutes } from './modules/registrosAnexo/registroAnexoRoutes.js';
+import { registrarIdGlobalRoutes } from './modules/idGlobal/idGlobalRoutes.js';
 import { registrarArquivoUploadRoutes } from './modules/arquivos/arquivoUploadRoutes.js';
 import { registrarReferenciasRoutes } from './modules/referencias/referenciasRoutes.js';
 import { registrarCatalogoGlobalRoutes } from './modules/catalogoGlobal/catalogoGlobalRoutes.js';
@@ -307,6 +308,7 @@ export const construirApp = async (opcoes = {}) => {
   await app.register(registrarBebedouroSanidadeRoutes);
   await app.register(registrarBebedouroAlertaRoutes);
   await app.register(registrarRegistroAnexoRoutes);
+  await app.register(registrarIdGlobalRoutes); // MAIKE-ID-GLOBAL: leitura do número de cada lançamento
   await app.register(registrarArquivoUploadRoutes);
   await app.register(registrarReferenciasRoutes);
   await app.register(registrarCatalogoGlobalRoutes);

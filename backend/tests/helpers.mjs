@@ -41,6 +41,8 @@ const ORDEM_DE_LIMPEZA = [
   'eventoRebanho',
   'posicaoRebanho',
   'rebanhoLedgerAtivacao',
+  // MAIKE-ID-GLOBAL — o número de cada lançamento (Restrict → Cliente e Usuario).
+  'registroGlobal',
   'auditLog',
   'registroAnexo',
   // P5.5 — documentos JSON tenant-scoped (Restrict → Cliente).
