@@ -519,10 +519,8 @@ function LayoutShell({ children, currentPageName }) {
     mobileSubtitle = mobileRecord.subtitle || empresaNome;
   }
 
-  // Só esconde o cabeçalho quando o mapa está realmente na frente.
-  // Com Módulos aberto em cima do Mapa Geral, título/fazenda/usuário precisam
-  // continuar visíveis (senão "somem" de forma intermitente).
-  const ocultarCabecalhoMapa = telaMapa && !mobileMenuOpen;
+  // D-PROD-524: o Mapa tem o mesmo cabeçalho de cima das outras telas (título, fazenda, sincronização e usuário), com
+  // ou sem Módulos aberto. Antes o cabeçalho saía do mapa e entrava de repente ao abrir o menu.
 
   // Voltar: registro → lista; módulo → todos os módulos; tela → telas do módulo dela.
   let mobileBack = null;
@@ -741,7 +739,7 @@ function LayoutShell({ children, currentPageName }) {
     </DropdownMenu>;
 
   return (
-    <div className={`h-[calc(100*var(--mk-dvh,1dvh))] overflow-hidden bg-[#FAFCFE] safe-area-top flex flex-col${ocultarCabecalhoMapa ? " mk-shell--mapa" : ""}`} translate="no" style={{ "--app-content-offset": appContentOffset }}>
+    <div className={`h-[calc(100*var(--mk-dvh,1dvh))] overflow-hidden bg-[#FAFCFE] safe-area-top flex flex-col`} translate="no" style={{ "--app-content-offset": appContentOffset }}>
       <style>{`
         html, body { overscroll-behavior: none; }
         button, [role="button"], a { -webkit-user-select: none; user-select: none; }

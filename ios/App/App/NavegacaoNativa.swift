@@ -356,7 +356,7 @@ public class NavegacaoNativaPlugin: CAPPlugin, CAPBridgedPlugin {
 
     /// D-PROD-485 — abre a lista de opções do sistema e devolve a escolha.
     /// `{ titulo, opcoes: [{ id, rotulo, detalhe, desativada, grupo, busca }], marcados, multipla, pesquisa, remota,
-    ///    carregando, temMais, dica, vazio, limpar, acao, rodape, maiusculas, cor }`
+    ///    carregando, temMais, dica, vazio, limpar, acao, rodape, maiusculas, cor, termo, focar }`
     /// → `{ ids }` | `{ limpou }` | `{ acao, termo }` | `{ cancelou }`
     @objc func abrirLista(_ call: CAPPluginCall) {
         var pedido = PedidoDeLista()
@@ -374,6 +374,8 @@ public class NavegacaoNativaPlugin: CAPPlugin, CAPBridgedPlugin {
         pedido.acao = call.getString("acao")
         pedido.rodape = call.getString("rodape")
         pedido.maiusculas = call.getBool("maiusculas") ?? false
+        pedido.termo = call.getString("termo") ?? ""
+        pedido.focar = call.getBool("focar") ?? false
         pedido.cor = call.getString("cor")
         pedido.corDoConcluir = call.getString("corDoConcluir")
         pedido.corDoIconeDoConcluir = call.getString("corDoIconeDoConcluir")

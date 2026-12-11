@@ -56,6 +56,9 @@ struct PedidoDeLista {
     var acao: String?
     var rodape: String?
     var maiusculas = false
+    /// D-PROD-524: o texto que já vem na pesquisa (a pesquisa aplicada na lista) e se ela abre já com o teclado.
+    var termo = ""
+    var focar = false
     var cor: String?
     /// D-PROD-488 — o OK da escolha de vários é o mesmo verde do Salvar, com o ✓ escuro.
     var corDoConcluir: String?
@@ -82,6 +85,7 @@ final class ListaDeOpcoes: UIViewController, UITableViewDataSource, UITableViewD
     private let tableView = UITableView(frame: .zero, style: .insetGrouped)
     private var secoes: [Secao] = []
     private var texto = ""
+    private var focou = false
     private var terminou = false
     /// Já pediu a página seguinte e a página ainda não respondeu.
     private var pediuMais = false
@@ -164,8 +168,21 @@ final class ListaDeOpcoes: UIViewController, UITableViewDataSource, UITableViewD
                 navigationItem.preferredSearchBarPlacement = .stacked
             }
             definesPresentationContext = true
+            if !pedido.termo.isEmpty {
+                pesquisaDoSistema.searchBar.text = pedido.termo
+                texto = pedido.termo
+            }
         }
         refazer()
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        // D-PROD-524: a pesquisa da lista abre já com o cursor na barra de pesquisa da Apple.
+        guard pedido.pesquisa, pedido.focar, !focou else { return }
+        focou = true
+        pesquisaDoSistema.isActive = true
+        DispatchQueue.main.async { [weak self] in self?.pesquisaDoSistema.searchBar.becomeFirstResponder() }
     }
 
     override func viewDidLayoutSubviews() {

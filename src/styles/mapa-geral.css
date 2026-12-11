@@ -12,12 +12,7 @@
  * lateral. Mesmo desenho no celular, tablet e computador.
  */
 
-/* ── Shell: no celular e no tablet o cabeçalho sai da tela do mapa ───────── */
-@media (max-width: 1023px) {
-  .mk-shell--mapa > header {
-    display: none !important;
-  }
-}
+/* D-PROD-524: o cabeçalho de cima fica também no mapa, como em toda tela. */
 
 /* ── Cartões e botões flutuantes ─────────────────────────────────────────── */
 .mk-mapa {

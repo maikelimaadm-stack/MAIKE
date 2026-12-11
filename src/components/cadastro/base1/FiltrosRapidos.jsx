@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils";
 import { nomesDaContagem, textoDoTotal } from "./contagemBase1";
 import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
 import { abrirMenuDoSistema, menuDoSistemaLigado } from "@/lib/nativo/menuDoSistema";
+import { useListaDoSistema } from "@/lib/nativo/listaDoSistema";
+import { listaDoSistemaDisponivel } from "@/lib/nativo/abasNativasIos";
 
 /**
  * Faixa de filtros rápidos do motor Base1 (D-PROD-164).
@@ -49,8 +51,6 @@ const rotuloDoFiltro = (/** @type {{ label: string; cellKind?: string } | undefi
 
 const LIMITE_OPCOES = 100;
 const MAX_AUTOMATICOS = 4;
-/** D-PROD-508: até quantas opções o filtro abre o pop-up do sistema no iPhone; acima, a folha com pesquisa. */
-const MAX_NO_POPUP = 20;
 const COLLATOR = new Intl.Collator("pt-BR", { numeric: true, sensitivity: "base" });
 
 /** Aviso do período invertido (o mesmo texto que as telas usavam fora da faixa). */
@@ -228,47 +228,33 @@ function JanelaDaFaixa({ open, onOpenChange, trigger, rotulo, children }) {
 }
 
 /**
- * D-PROD-523 — a lista presa ao botão de filtro, desenhada pela página onde o app não traz a do sistema (site,
- * Android): o mesmo modelo da do iPhone (título, opções com a marca na escolhida, "Mais opções…" no fim), no lugar da
- * folha que subia de baixo. Uma lista só por vez.
- * @param {{ pedido: null | { botao: HTMLElement, titulo: string, opcoes: Array<{ id: string, titulo: string, marcado?: boolean, grupo?: boolean }> },
- *   onEscolher: (id: string) => void, onFechar: (pontoFora: EventTarget | null) => void }} props
+ * D-PROD-524 — no iPhone, o botão de filtro abre a lista do sistema (a folha da Apple, com a pesquisa da Apple em
+ * lista longa), no mesmo padrão da pesquisa e do "Configurar colunas". Se o sistema recusar, abre a folha da página.
+ * @param {{ pedido: { titulo: string, opcoes: Array<{ id: string, rotulo: string }>, marcados: string[],
+ *   aoEscolher: (id: string) => void, acao?: string, aoAcao?: () => void, naPagina: () => void },
+ *   onFechar: () => void }} props
  */
-function ListaPresaAoBotao({ pedido, onEscolher, onFechar }) {
-  const ancora = useRef(/** @type {HTMLElement | null} */ (null));
-  ancora.current = pedido?.botao ?? null;
-  return (
-    <Popover.Root open={Boolean(pedido)} onOpenChange={(o) => (o ? null : onFechar(null))}>
-      <Popover.Anchor virtualRef={/** @type {any} */ (ancora)} />
-      <Popover.Portal>
-        <Popover.Content
-          align="start"
-          side="bottom"
-          sideOffset={6}
-          collisionPadding={8}
-          aria-label={pedido?.titulo || "Filtro"}
-          className="mk-sel-pop b1-lista-pop b1-fr-pop b1-fr-lista-botao"
-          data-testid="b1-fr-lista-do-botao"
-          onOpenAutoFocus={(e) => e.preventDefault()}
-          onCloseAutoFocus={(e) => e.preventDefault()}
-          onPointerDownOutside={(e) => {
-            e.preventDefault();
-            onFechar(e.target);
-          }}
-        >
-          {pedido?.titulo ? <div className="b1-fr-lista-botao__titulo">{pedido.titulo}</div> : null}
-          <div role="listbox" aria-label={pedido?.titulo || "Opções"}>
-            {(pedido?.opcoes ?? []).map((o) => (
-              <React.Fragment key={o.id}>
-                {o.grupo ? <div className="b1-fr-lista-botao__grupo" aria-hidden="true" /> : null}
-                <LinhaDaJanela rotulo={o.titulo} unica on={Boolean(o.marcado)} onClick={() => onEscolher(o.id)} />
-              </React.Fragment>
-            ))}
-          </div>
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
-  );
+function ListaDoFiltroNoSistema({ pedido, onFechar }) {
+  const falhou = useRef(false);
+  const noSistema = useListaDoSistema({
+    aberta: true,
+    titulo: pedido.titulo,
+    opcoes: pedido.opcoes,
+    marcados: pedido.marcados,
+    ...(pedido.acao ? { acao: pedido.acao } : {}),
+    aoEscolher: (id) => pedido.aoEscolher(id),
+    aoAcao: () => pedido.aoAcao?.(),
+    aoFechar: () => {
+      if (!falhou.current) onFechar();
+    },
+  });
+  useEffect(() => {
+    if (noSistema) return;
+    falhou.current = true;
+    onFechar();
+    pedido.naPagina();
+  }, [noSistema]);
+  return null;
 }
 
 /** Caixa de marcar da linha (✓ desenhado; `unica` = só o visto, sem caixa — Ordenar). @param {{ unica?: boolean }} props */
@@ -922,11 +908,9 @@ export default function FiltrosRapidos({
     return /** @type {typeof columns} */ (base).filter((c) => !cobertas.has(c.id));
   }, [camposDaFaixa, columns, porId, cobertas]);
 
-  const [listaDoBotao, setListaDoBotao] = useState(
-    /** @type {null | { botao: HTMLElement, titulo: string, opcoes: Array<{ id: string, titulo: string, marcado?: boolean, grupo?: boolean }>, aoEscolher: (id: string) => void }} */ (null),
+  const [listaNoSistema, setListaNoSistema] = useState(
+    /** @type {null | { titulo: string, opcoes: Array<{ id: string, rotulo: string }>, marcados: string[], aoEscolher: (id: string) => void, acao?: string, aoAcao?: () => void, naPagina: () => void }} */ (null),
   );
-  const escolhendo = useRef(/** @type {HTMLElement | null} */ (null));
-  const fechouNoBotao = useRef(/** @type {null | { botao: HTMLElement, quando: number }} */ (null));
 
   if (!slot) return null;
 
@@ -1165,71 +1149,59 @@ export default function FiltrosRapidos({
     setFolha(null);
     onMenuCelularChange?.(false);
   };
-  // D-PROD-523 — um modelo só nos botões de filtro: a lista presa ao botão. No iPhone é a do sistema; no site e no
-  // Android, a mesma lista desenhada pela página. Tocar de novo no botão com a lista aberta só a fecha; nunca abre a
-  // folha antiga por baixo (era o "cliquei de novo e apareceu o modelo antigo").
+  // D-PROD-524 — um modelo só nos botões de filtro, o mesmo da pesquisa e do "Configurar colunas": a folha. No iPhone
+  // (app instalado) a escolha simples é a lista do sistema, a folha da Apple; período, data, condição e várias
+  // marcas, e qualquer recusa do sistema, abrem a folha da página. Um toque abre uma folha só.
   /**
-   * @param {HTMLElement} botao
-   * @param {{ titulo: string, opcoes: Array<{ id: string, titulo: string, marcado?: boolean, grupo?: boolean, simbolo?: string }> }} pedido
-   * @param {(id: string) => void} aoEscolher
+   * @param {{ titulo: string, opcoes: Array<{ id: string, rotulo: string }>, marcados: string[], aoEscolher: (id: string) => void,
+   *   acao?: string, aoAcao?: () => void }} pedido
+   * @param {() => void} naPagina a folha da página, no lugar da do sistema
    */
-  const abrirListaDoBotao = (botao, pedido, aoEscolher) => {
-    const f = fechouNoBotao.current;
-    if (f && f.botao === botao && Date.now() - f.quando < 500) return;
-    if (escolhendo.current) return;
-    if (!menuDoSistemaLigado()) {
-      setListaDoBotao({ botao, ...pedido, aoEscolher });
-      return;
-    }
-    escolhendo.current = botao;
-    abrirMenuDoSistema(botao, pedido).then((r) => {
-      escolhendo.current = null;
-      if (r === null) setListaDoBotao({ botao, ...pedido, aoEscolher });
-      else if ("id" in r) aoEscolher(r.id);
-    });
+  const abrirEscolha = (pedido, naPagina) => {
+    if (listaNoSistema || folha) return;
+    if (!listaDoSistemaDisponivel()) return naPagina();
+    setListaNoSistema({ ...pedido, naPagina });
   };
-  // D-PROD-508 / D-PROD-523 — os botões de filtro da faixa abrem a lista presa ao botão, com a marca na escolha atual
-  // (no iPhone a do sistema; no site e no Android a mesma lista, da página). Escolha única da tela: as opções. Filtro de
-  // coluna com poucos valores: "Todos", os valores e "Mais opções…" (a folha com condição e várias marcas). Período e
-  // muitas opções: a folha.
-  /** @param {FiltroDaTela} f @param {HTMLElement} botao */
-  const tocarNaTela = (f, botao) => {
+  /** @param {FiltroDaTela} f */
+  const tocarNaTela = (f) => {
     const folhaDoFiltro = () => abrirFolha({ tela: f.id }, false);
-    if (f.tipo === "periodo" || f.opcoes.length > MAX_NO_POPUP) return folhaDoFiltro();
-    abrirListaDoBotao(
-      botao,
-      { titulo: f.rotulo, opcoes: f.opcoes.map((o) => ({ id: o.value, titulo: o.label, marcado: o.value === f.valor })) },
-      (escolhido) => {
-        if (escolhido !== f.valor) f.onChange(escolhido);
+    if (f.tipo === "periodo") return folhaDoFiltro();
+    abrirEscolha(
+      {
+        titulo: f.rotulo,
+        opcoes: f.opcoes.map((o) => ({ id: o.value, rotulo: o.label })),
+        marcados: f.valor != null && f.valor !== "" ? [String(f.valor)] : [],
+        aoEscolher: (escolhido) => {
+          if (escolhido !== f.valor) f.onChange(escolhido);
+        },
       },
+      folhaDoFiltro,
     );
   };
-  /** @param {string} id @param {HTMLElement} botao */
-  const tocarNaColuna = (id, botao) => {
+  /** @param {string} id */
+  const tocarNaColuna = (id) => {
     const folhaDoFiltro = () => abrirFolha({ fr: id }, false);
     const { tipo, ehCor, col, f } = infoDoFiltro(id);
     const unicos = [...new Set(valoresDaColuna(id))];
-    if (tipo === "data" || unicos.length === 0 || unicos.length > MAX_NO_POPUP) return folhaDoFiltro();
+    if (tipo === "data" || unicos.length === 0) return folhaDoFiltro();
     const vazio = (/** @type {string} */ v) => v === "" || v === "-" || v === "–";
-    // Vazio vira "Sem informação" antes do nome da cor, como na `JanelaDoFiltro`: nenhuma linha sem nome no pop-up.
+    // Vazio vira "Sem informação" antes do nome da cor, como na `JanelaDoFiltro`: nenhuma linha sem nome na lista.
     const txt = (/** @type {string} */ v) => (vazio(v) ? rotuloDoValor(v) : ehCor ? col?.corNomes?.[v.toLowerCase()] ?? v : v);
     unicos.sort((a, b) => Number(vazio(a)) - Number(vazio(b)) || COLLATOR.compare(txt(a), txt(b)));
     const so = f && !f.op && f.valores?.size === 1 ? [...f.valores][0] : null;
-    abrirListaDoBotao(
-      botao,
+    abrirEscolha(
       {
         titulo: rotuloDoFiltro(col) || id,
-        opcoes: [
-          { id: "#todos", titulo: "Todos", marcado: !f },
-          ...unicos.map((v, i) => ({ id: `v:${v}`, titulo: txt(v), marcado: so === v, grupo: i === 0 })),
-          { id: "#mais", titulo: "Mais opções…", simbolo: "slider.horizontal.3", grupo: true },
-        ],
+        opcoes: [{ id: "#todos", rotulo: "Todos" }, ...unicos.map((v) => ({ id: `v:${v}`, rotulo: txt(v) }))],
+        marcados: [f ? (so !== null ? `v:${so}` : "") : "#todos"].filter(Boolean),
+        acao: "Mais opções",
+        aoAcao: folhaDoFiltro,
+        aoEscolher: (escolhido) => {
+          if (escolhido === "#todos") onFilterChange(id, null);
+          else onFilterChange(id, { op: "", v1: "", v2: "", valores: new Set([escolhido.slice(2)]) });
+        },
       },
-      (escolhido) => {
-        if (escolhido === "#mais") folhaDoFiltro();
-        else if (escolhido === "#todos") onFilterChange(id, null);
-        else onFilterChange(id, { op: "", v1: "", v2: "", valores: new Set([escolhido.slice(2)]) });
-      },
+      folhaDoFiltro,
     );
   };
 
@@ -1425,21 +1397,7 @@ export default function FiltrosRapidos({
   return (
     <>
     {folhaCelular}
-    {celular ? (
-      <ListaPresaAoBotao
-        pedido={listaDoBotao}
-        onEscolher={(id) => {
-          const l = listaDoBotao;
-          setListaDoBotao(null);
-          l?.aoEscolher(id);
-        }}
-        onFechar={(alvo) => {
-          const l = listaDoBotao;
-          if (l && alvo instanceof Node && l.botao.contains(alvo)) fechouNoBotao.current = { botao: l.botao, quando: Date.now() };
-          setListaDoBotao(null);
-        }}
-      />
-    ) : null}
+    {celular && listaNoSistema ? <ListaDoFiltroNoSistema pedido={listaNoSistema} onFechar={() => setListaNoSistema(null)} /> : null}
     {createPortal(
     <div className="b1-fr no-print" data-testid="b1-filtros-rapidos">
       {celular ? (
@@ -1477,7 +1435,7 @@ export default function FiltrosRapidos({
                       className="b1-fr-chip__btn"
                       aria-haspopup="dialog"
                       aria-label={f.nome}
-                      onClick={(e) => tocarNaTela(f, e.currentTarget)}
+                      onClick={() => tocarNaTela(f)}
                     >
                       <span className="b1-fr-chip__rot">{f.rotulo}</span>
                       {semValor ? null : <span className="b1-fr-chip__val">{rotuloAtual(f)}</span>}
@@ -1506,7 +1464,7 @@ export default function FiltrosRapidos({
                       type="button"
                       className="b1-fr-chip__btn"
                       aria-haspopup="dialog"
-                      onClick={(e) => tocarNaColuna(id, e.currentTarget)}
+                      onClick={() => tocarNaColuna(id)}
                     >
                       <span className="b1-fr-chip__rot">{rotulo}</span>
                       {ativo && valor ? <span className="b1-fr-chip__val">{valor}</span> : null}

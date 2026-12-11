@@ -14311,6 +14311,22 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - Links: rodapé da entrada, menu da conta no computador e seção "Privacidade e ajuda" na folha da conta do celular e no pop-up do iPhone.
   - Rewrites: `/excluir-conta` e também `/Excluir-Conta` (cada palavra em maiúscula). Em produção, as quatro rotas davam 404 porque a branch ainda não estava na `main`.
 
+## D-PROD-524 — Celular: pesquisa e filtros em folha (no iPhone, a lista do sistema), topo sem cartão, menu com cabeçalho no Mapa, voltar e tabela
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário depois da D-PROD-523, com dois prints: "botão de pesquisa tem que abrir igual abre lá nos botões de configurar colunas", "se for para iPhone então vai ser o modelo deles padrão, também isso serve para filtros", "no iPhone não tem linha branca em cima e nesse aqui já tem", "botão de sincronização e offline … sempre do lado do usuário", "em todas as telas inclusive mapa seja padrão a abertura de menu mostrando os cabeçalhos", "corrija os bugs de volta arrastando", "a tabela … vou mover ela para baixo … ela fica indo para o lado" e "o tipo de visualização não precisa abrir listagem … clique uma vez foi para tabela, de novo para registro" · **Build novo do app:** sim, para o iPhone (a lista do sistema abre já com o texto e o teclado, e o voltar do histórico do sistema desligado); o resto chega pela atualização automática
+
+- **Decisão:**
+  1. A lupa abre a folha "Pesquisar", a mesma folha de Configurar colunas (`MobileSheet`), com o campo em pílula, os registros que batem, ✓ para aplicar e ✕ para descartar (`FolhaDePesquisa`). No iPhone é a lista do sistema com a busca (`ListaNativa`, `UISearchController`), que abre com o texto já digitado e o teclado (`termo`, `focar`); "Filtrar" aplica. Sai a barra "Buscar… / Cancelar" do topo (item 4 da D-PROD-523). Com pesquisa aplicada, a lupa fica marcada e o ⚡ ganha "Limpar pesquisa".
+  2. Filtros no mesmo padrão: no site e no Android, o botão do filtro abre a folha do filtro; no iPhone, a lista do sistema ("Todos", os valores com o ✓ e "Mais opções" para a condição). Saem a lista presa ao botão e o menu do sistema da D-PROD-523 (item 6). Período e datas abrem direto a folha. Um segundo toque com a lista aberta não faz nada.
+  3. Topo do celular sem cartão (sem borda, fundo, sombra e desfoque), como a barra do iPhone: some a faixa clara no topo do site.
+  4. Sincronização e conta na mesma linha do topo: o seletor da grade usava `[aria-haspopup="menu"]`, que o botão da conta não tem mais; agora usa `[data-testid="botao-da-conta"]`.
+  5. O Mapa mostra o cabeçalho como as outras telas, e o menu abre do mesmo jeito (sai o `mk-shell--mapa`).
+  6. Voltar arrastando: no iPhone, o voltar do histórico do WKWebView fica desligado (`allowsBackForwardNavigationGestures = false`), porque competia com o gesto da página e voltava duas vezes; o gesto da página não começa dentro de algo rolado para o lado e não volta duas vezes na mesma animação.
+  7. Tabela do celular presa no eixo: o primeiro movimento decide (vertical prende o lado, horizontal prende a altura) até o embalo acabar (`useTravaDeEixo`), e a grade não passa o arrasto para a página (`overscroll-behavior: contain`).
+  8. O botão de visualização não abre lista: cada toque troca para a próxima forma, Lista → Tabela → Registro → Lista, só com as formas que a tela tem. No celular a lista abre sempre em Lista (cartões). Troca o item 2 da D-PROD-523.
+- O visual dos cartões fica para outra tarefa. Igual no app e no site (R14) e no iPhone (R15).
+- Relatório: `MAIKE-CELULAR-PESQUISA-NATIVA-D524-REPORT.md`.
+
 ## D-PROD-523 — Celular: visualização e ⚡ em cima do botão de Novo, pesquisa no topo e os filtros num modelo só
 
 **Data:** 2026-12-11 · **Origem:** pedido do proprietário depois da D-PROD-522, com três prints: "tinha que ser ações e visualizações … em cima do botão de +", "remover o tipo de visualizações no botão de ações e incluir visualização de registro na escolha de visualizações", "quando clico na lupinha … tem que aparecer assim" (o "Pesquisar" no topo com "Cancelar" ao lado), "as pesquisas agora estão todas bugadas" e "clico nos botões de filtro aparece um tipo de lista aí clico de novo no meio aparece o modelo antigo" · **Build novo do app:** não precisa (só página: chega pela atualização automática)
@@ -14385,4 +14401,4 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Não muda:** os lançamentos, o rebanho, o mapa e as FKs de autoria.
 - **Relatório:** [`MAIKE-EXCLUIR-CONTA-D512-REPORT.md`](./MAIKE-EXCLUIR-CONTA-D512-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-524 -->
+<!-- Próxima decisão: D-PROD-525 -->

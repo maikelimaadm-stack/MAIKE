@@ -1,13 +1,13 @@
 /**
- * D-PROD-508 — o proprietário: "e botões de filtros também" (abrir como pop-up, no modelo do iPhone).
+ * D-PROD-508 → D-PROD-524 — o proprietário: os botões de filtro abrem no mesmo modelo da pesquisa e do "Configurar
+ * colunas": a folha. No iPhone (app instalado) a escolha simples é a lista do sistema, a folha da Apple.
  *
- *  F1. iPhone: o botão de um filtro de coluna abre o pop-up do sistema preso a ele: "Todos", os valores (✓ no
- *      escolhido) e "Mais opções…"; escolher um valor filtra por ele, "Todos" tira o filtro, "Mais opções…" abre a folha.
- *  F2. iPhone: o botão de uma escolha única da tela abre o pop-up com as opções; a escolha chama o mesmo `onChange`.
- *  F3. D-PROD-523 — um modelo só: sem o pop-up do sistema (site, Android, app antigo) ou com ele falhando, a MESMA
- *      lista presa ao botão, desenhada pela página; nunca a folha antiga. Tocar de novo no botão com a lista aberta
- *      só fecha a lista (antes abria a folha antiga por baixo).
- *  F4. Período e listas longas continuam na folha.
+ *  F1. iPhone: o botão de um filtro de coluna abre a lista do sistema: "Todos" e os valores (marca no escolhido) e a
+ *      ação "Mais opções"; escolher um valor filtra por ele, "Todos" tira o filtro, "Mais opções" abre a folha com condição.
+ *  F2. iPhone: o botão de uma escolha única da tela abre a lista do sistema com as opções; a escolha chama `onChange`.
+ *  F3. Site/Android: o toque abre direto a folha da página do filtro (nunca a lista presa ao botão). O sistema recusou:
+ *      a folha da página no lugar. Um segundo toque com a lista ou a folha aberta não abre outra.
+ *  F4. Período (da tela) e data (da coluna) vão direto à folha da página.
  */
 import React from "react";
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
@@ -15,18 +15,24 @@ import { act, render, screen, fireEvent, cleanup, waitFor } from "@testing-libra
 
 const nativo = vi.hoisted(() => ({
   ligado: true,
+  /** "aberto": a lista do sistema fica na tela até o teste responder; "recusa": o sistema recusa. */
   resposta: /** @type {any} */ (null),
   pedidos: /** @type {any[]} */ ([]),
   responder: /** @type {(v: any) => void} */ (() => {}),
 }));
-vi.mock("@/lib/nativo/menuDoSistema", () => ({
-  menuDoSistemaLigado: () => nativo.ligado,
-  abrirMenuDoSistema: async (/** @type {any} */ botao, /** @type {any} */ pedido) => {
-    nativo.pedidos.push({ botao, pedido });
-    // "aberto": o pop-up do sistema fica na tela até o teste responder
+vi.mock("@/lib/nativo/abasNativasIos", async (original) => ({
+  .../** @type {any} */ (await original()),
+  listaDoSistemaDisponivel: () => nativo.ligado,
+  corDaAbaAtiva: () => "",
+  abrirListaNativa: (/** @type {any} */ pedido) => {
+    nativo.pedidos.push(pedido);
     if (nativo.resposta === "aberto") return new Promise((r) => (nativo.responder = r));
-    return nativo.resposta;
+    if (nativo.resposta === "recusa") return Promise.reject(new Error("outra janela aberta"));
+    return Promise.resolve(nativo.resposta);
   },
+  atualizarListaNativa: async () => ({}),
+  fecharListaNativa: async () => ({}),
+  ouvirListaNativa: async () => () => {},
 }));
 
 import FiltrosRapidos, { FiltrosDaTelaContext, FiltrosRapidosSlotContext } from "@/components/cadastro/base1/FiltrosRapidos";
@@ -89,45 +95,63 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("F1 — filtro de coluna no pop-up do sistema", () => {
-  it("Todos, os valores em ordem e Mais opções…; escolher um valor filtra por ele", async () => {
-    nativo.resposta = { id: "v:Macho" };
+describe("F1 — iPhone: filtro de coluna na lista do sistema (D-PROD-524)", () => {
+  it("Todos e os valores em ordem, marca em Todos e a ação Mais opções; escolher um valor filtra por ele", async () => {
+    nativo.resposta = { ids: ["v:Macho"] };
     const onFilterChange = vi.fn();
     render(<Faixa onFilterChange={onFilterChange} />);
-    const botao = screen.getByRole("button", { name: /Sexo/ });
-    fireEvent.click(botao);
+    fireEvent.click(screen.getByRole("button", { name: /Sexo/ }));
     await waitFor(() => expect(onFilterChange).toHaveBeenCalled());
-    const { pedido, botao: preso } = nativo.pedidos[0];
-    expect(preso).toBe(botao);
+    expect(nativo.pedidos).toHaveLength(1);
+    const pedido = nativo.pedidos[0];
     expect(pedido.titulo).toBe("Sexo");
-    expect(pedido.opcoes.map((/** @type {any} */ o) => o.titulo)).toEqual(["Todos", "Fêmea", "Macho", "Mais opções…"]);
-    expect(pedido.opcoes[0].marcado).toBe(true);
+    expect(pedido.opcoes).toEqual([
+      { id: "#todos", rotulo: "Todos" },
+      { id: "v:Fêmea", rotulo: "Fêmea" },
+      { id: "v:Macho", rotulo: "Macho" },
+    ]);
+    expect(pedido.marcados).toEqual(["#todos"]);
+    expect(pedido.acao).toBe("Mais opções");
+    expect(pedido.multipla).toBe(false);
     const [id, novo] = onFilterChange.mock.calls[0];
     expect(id).toBe("sexo");
     expect([...novo.valores]).toEqual(["Macho"]);
     expect(folhaAberta()).toBe(false);
   });
 
-  it("com um valor escolhido, ✓ nele; Todos tira o filtro", async () => {
-    nativo.resposta = { id: "#todos" };
+  it("com um valor escolhido, a marca nele; Todos tira o filtro", async () => {
+    nativo.resposta = { ids: ["#todos"] };
     const onFilterChange = vi.fn();
     render(<Faixa filters={{ sexo: { op: "", v1: "", v2: "", valores: new Set(["Fêmea"]) } }} onFilterChange={onFilterChange} />);
     fireEvent.click(/** @type {HTMLElement} */ (document.querySelector(".b1-fr__faixa--cel .b1-fr-chip.is-on .b1-fr-chip__btn")));
     await waitFor(() => expect(onFilterChange).toHaveBeenCalledWith("sexo", null));
-    const marcados = nativo.pedidos[0].pedido.opcoes.filter((/** @type {any} */ o) => o.marcado).map((/** @type {any} */ o) => o.titulo);
-    expect(marcados).toEqual(["Fêmea"]);
+    expect(nativo.pedidos[0].marcados).toEqual(["v:Fêmea"]);
   });
 
-  it("Mais opções… abre a folha com condição", async () => {
-    nativo.resposta = { id: "#mais" };
-    render(<Faixa />);
+  it("Mais opções abre a folha da página com condição", async () => {
+    nativo.resposta = { acao: true };
+    const onFilterChange = vi.fn();
+    render(<Faixa onFilterChange={onFilterChange} />);
     fireEvent.click(screen.getByRole("button", { name: /Sexo/ }));
     await waitFor(() => expect(folhaAberta()).toBe(true));
+    expect(document.querySelector('.mk-sheet[aria-label="Sexo"]')).not.toBeNull();
+    expect(onFilterChange).not.toHaveBeenCalled();
+  });
+
+  it("cancelar só fecha: nada filtra, nenhuma folha", async () => {
+    nativo.resposta = { cancelou: true };
+    const onFilterChange = vi.fn();
+    render(<Faixa onFilterChange={onFilterChange} />);
+    fireEvent.click(screen.getByRole("button", { name: /Sexo/ }));
+    await waitFor(() => expect(nativo.pedidos).toHaveLength(1));
+    await act(async () => {});
+    expect(onFilterChange).not.toHaveBeenCalled();
+    expect(folhaAberta()).toBe(false);
   });
 });
 
 describe("F1b — coluna de cor com valor vazio", () => {
-  it("o vazio vira Sem informação, depois das cores", async () => {
+  it("o nome da cor e o vazio como Sem informação, depois das cores", async () => {
     nativo.resposta = { cancelou: true };
     const colunas = [{ id: "nome", label: "Nome" }, { id: "cor", label: "Cor", cellKind: "cor", corNomes: { "#ff0000": "Vermelho" } }];
     const linhas = [{ id: "1", nome: "A", cor: "#FF0000" }, { id: "2", nome: "B", cor: "" }];
@@ -154,113 +178,138 @@ describe("F1b — coluna de cor com valor vazio", () => {
     render(<FaixaDeCor />);
     fireEvent.click(screen.getByRole("button", { name: /Cor/ }));
     await waitFor(() => expect(nativo.pedidos).toHaveLength(1));
-    const titulos = nativo.pedidos[0].pedido.opcoes.map((/** @type {any} */ o) => o.titulo);
-    expect(titulos).toEqual(["Todos", "Vermelho", "Sem informação", "Mais opções…"]);
-    expect(titulos.every((/** @type {string} */ t) => t.trim().length > 0)).toBe(true);
+    const rotulos = nativo.pedidos[0].opcoes.map((/** @type {any} */ o) => o.rotulo);
+    expect(rotulos).toEqual(["Todos", "Vermelho", "Sem informação"]);
+    expect(rotulos.every((/** @type {string} */ t) => t.trim().length > 0)).toBe(true);
   });
 });
 
-describe("F2 — escolha única da tela no pop-up do sistema", () => {
-  it("as opções com ✓ na atual; a escolha chama onChange", async () => {
-    nativo.resposta = { id: "inativos" };
+const SITUACAO = (/** @type {any} */ onChange) => [
+  {
+    id: "situacao",
+    rotulo: "Situação",
+    nome: "Situação",
+    valor: "ativos",
+    padrao: "ativos",
+    onChange,
+    opcoes: [
+      { value: "ativos", label: "Ativos" },
+      { value: "inativos", label: "Inativos" },
+    ],
+  },
+];
+
+describe("F2 — iPhone: escolha única da tela na lista do sistema (D-PROD-524)", () => {
+  it("as opções com a marca na atual; a escolha chama onChange", async () => {
+    nativo.resposta = { ids: ["inativos"] };
     const onChange = vi.fn();
-    const daTela = [
-      {
-        id: "situacao",
-        rotulo: "Situação",
-        nome: "Situação",
-        valor: "ativos",
-        padrao: "ativos",
-        onChange,
-        opcoes: [
-          { value: "ativos", label: "Ativos" },
-          { value: "inativos", label: "Inativos" },
-        ],
-      },
-    ];
-    render(<Faixa daTela={daTela} />);
+    render(<Faixa daTela={SITUACAO(onChange)} />);
     fireEvent.click(screen.getByLabelText("Situação"));
     await waitFor(() => expect(onChange).toHaveBeenCalledWith("inativos"));
-    const { pedido } = nativo.pedidos[0];
+    const pedido = nativo.pedidos[0];
+    expect(pedido.titulo).toBe("Situação");
     expect(pedido.opcoes).toEqual([
-      { id: "ativos", titulo: "Ativos", marcado: true },
-      { id: "inativos", titulo: "Inativos", marcado: false },
+      { id: "ativos", rotulo: "Ativos" },
+      { id: "inativos", rotulo: "Inativos" },
     ]);
+    expect(pedido.marcados).toEqual(["ativos"]);
+    expect(pedido.acao).toBeUndefined();
+    expect(folhaAberta()).toBe(false);
   });
 });
 
-describe("F3/F4 — um modelo só: a lista presa ao botão (D-PROD-523)", () => {
-  const listaDaPagina = () => screen.queryByTestId("b1-fr-lista-do-botao");
+describe("F3/F4 — a folha da página: site/Android, recusa do sistema, período e data (D-PROD-524)", () => {
+  const listaPresaAoBotao = () => screen.queryByTestId("b1-fr-lista-do-botao");
 
-  it("site/Android: a mesma lista, desenhada pela página, sem a folha antiga", async () => {
+  it("site/Android: o filtro de coluna abre direto a folha do filtro, sem a lista presa ao botão", () => {
     nativo.ligado = false;
-    const onFilterChange = vi.fn();
-    render(<Faixa onFilterChange={onFilterChange} />);
+    render(<Faixa />);
     fireEvent.click(screen.getByRole("button", { name: /Sexo/ }));
     expect(nativo.pedidos).toHaveLength(0);
-    expect(folhaAberta()).toBe(false);
-    const lista = /** @type {HTMLElement} */ (listaDaPagina());
-    expect(lista).toBeTruthy();
-    const linhas = Array.from(lista.querySelectorAll(".b1-fr-op__txt")).map((el) => el.textContent);
-    expect(linhas).toEqual(["Todos", "Fêmea", "Macho", "Mais opções…"]);
-    fireEvent.click(screen.getByRole("option", { name: /Macho/ }));
-    const [id, novo] = onFilterChange.mock.calls[0];
-    expect(id).toBe("sexo");
-    expect([...novo.valores]).toEqual(["Macho"]);
-    await waitFor(() => expect(listaDaPagina()).toBeNull());
-    expect(folhaAberta()).toBe(false);
+    expect(listaPresaAoBotao()).toBeNull();
+    expect(document.querySelector('.mk-sheet[aria-label="Sexo"]')).not.toBeNull();
   });
 
-  it("site/Android: Mais opções… abre a folha com condição", () => {
+  it("site/Android: a escolha única da tela abre direto a folha do filtro", () => {
     nativo.ligado = false;
-    render(<Faixa />);
-    fireEvent.click(screen.getByRole("button", { name: /Sexo/ }));
-    fireEvent.click(screen.getByRole("option", { name: /Mais opções/ }));
-    expect(folhaAberta()).toBe(true);
+    const onChange = vi.fn();
+    render(<Faixa daTela={SITUACAO(onChange)} />);
+    fireEvent.click(screen.getByLabelText("Situação"));
+    expect(nativo.pedidos).toHaveLength(0);
+    expect(listaPresaAoBotao()).toBeNull();
+    expect(document.querySelector('.mk-sheet[aria-label="Situação"]')).not.toBeNull();
+    expect(onChange).not.toHaveBeenCalled();
   });
 
-  it("o pop-up do sistema falhou (null): a mesma lista da página, nunca a folha", async () => {
-    nativo.resposta = null;
+  it("iPhone: o sistema recusou → a folha da página do filtro abre no lugar", async () => {
+    nativo.resposta = "recusa";
     render(<Faixa />);
     fireEvent.click(screen.getByRole("button", { name: /Sexo/ }));
-    await waitFor(() => expect(listaDaPagina()).toBeTruthy());
-    expect(folhaAberta()).toBe(false);
+    await waitFor(() => expect(document.querySelector('.mk-sheet[aria-label="Sexo"]')).not.toBeNull());
+    expect(nativo.pedidos).toHaveLength(1);
+    expect(listaPresaAoBotao()).toBeNull();
   });
 
-  it("iPhone: um segundo toque enquanto o pop-up está aberto não abre nada por baixo", async () => {
+  it("iPhone: um segundo toque com a lista do sistema aberta não abre outra", async () => {
     nativo.resposta = "aberto";
     render(<Faixa />);
     const botao = screen.getByRole("button", { name: /Sexo/ });
     fireEvent.click(botao);
+    await waitFor(() => expect(nativo.pedidos).toHaveLength(1));
     fireEvent.click(botao);
     fireEvent.click(botao);
+    await act(async () => {});
     expect(nativo.pedidos).toHaveLength(1);
+    expect(folhaAberta()).toBe(false);
     await act(async () => nativo.responder({ cancelou: true }));
     expect(folhaAberta()).toBe(false);
-    expect(listaDaPagina()).toBeNull();
-    // fechado o pop-up, o próximo toque abre de novo
+    // fechada a lista, o próximo toque abre de novo
     fireEvent.click(botao);
-    expect(nativo.pedidos).toHaveLength(2);
+    await waitFor(() => expect(nativo.pedidos).toHaveLength(2));
   });
 
-  it("site/Android: tocar de novo no botão com a lista aberta só fecha a lista", async () => {
+  it("site/Android: um segundo toque com a folha aberta não abre outra", () => {
     nativo.ligado = false;
     render(<Faixa />);
     const botao = screen.getByRole("button", { name: /Sexo/ });
     fireEvent.click(botao);
-    expect(listaDaPagina()).toBeTruthy();
-    // o Radix passa a ouvir o toque fora no próximo ciclo
-    await act(async () => new Promise((r) => setTimeout(r, 5)));
-    fireEvent.pointerDown(botao);
     fireEvent.click(botao);
-    await waitFor(() => expect(listaDaPagina()).toBeNull());
-    expect(folhaAberta()).toBe(false);
+    expect(document.querySelectorAll(".mk-sheet")).toHaveLength(1);
   });
 
-  it("período continua na folha", () => {
+  it("período vai direto à folha, também no iPhone", () => {
     const daTela = [{ id: "per", tipo: "periodo", rotulo: "Período", nome: "Período", de: "", ate: "", onChange: () => {} }];
     render(<Faixa daTela={daTela} />);
     fireEvent.click(screen.getByLabelText("Período"));
+    expect(nativo.pedidos).toHaveLength(0);
+    expect(folhaAberta()).toBe(true);
+  });
+
+  it("coluna de data vai direto à folha, também no iPhone", () => {
+    const colunas = [{ id: "nome", label: "Nome" }, { id: "nasc", label: "Nascimento", filterKind: "data" }];
+    const linhas = [{ id: "1", nome: "A", nasc: "2024-01-02" }, { id: "2", nome: "B", nasc: "2024-03-04" }];
+    function FaixaDeData() {
+      const [slot, setSlot] = React.useState(/** @type {HTMLElement | null} */ (null));
+      return (
+        <FiltrosRapidosSlotContext.Provider value={slot}>
+          <div ref={setSlot} />
+          <FiltrosRapidos
+            columns={colunas}
+            rows={linhas}
+            getFieldValue={(/** @type {any} */ l, /** @type {string} */ id) => l[id]}
+            filters={{}}
+            onFilterChange={() => {}}
+            onClearFilters={() => {}}
+            sort={{ key: "nome", direction: "asc" }}
+            onSortChange={() => {}}
+            storageKey="teste_d508"
+            defaultIds={["nasc"]}
+          />
+        </FiltrosRapidosSlotContext.Provider>
+      );
+    }
+    render(<FaixaDeData />);
+    fireEvent.click(screen.getByRole("button", { name: /Nascimento/ }));
     expect(nativo.pedidos).toHaveLength(0);
     expect(folhaAberta()).toBe(true);
   });

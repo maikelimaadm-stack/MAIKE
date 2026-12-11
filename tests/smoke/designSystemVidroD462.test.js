@@ -52,8 +52,7 @@ describe("V2: vidro só nas barras flutuantes", () => {
   const PERMITIDOS = [
     "header.mk-topnav-header",
     "nav.mk-topnav",
-    // o cabeçalho do celular: o da casca e o da tela inteira do "Novo" aberto por uma lista (D-PROD-494)
-    "header.mk-topnav-header > .mk-mhdr, .mk-cr-pagina > .mk-mhdr",
+    // D-PROD-524: o cabeçalho do celular saiu da lista; ficou sem cartão e sem desfoque, como a barra do iPhone.
     ".mk-tabbar",
   ];
   it("todo backdrop-filter que desfoca está numa das barras", () => {
@@ -63,7 +62,7 @@ describe("V2: vidro só nas barras flutuantes", () => {
       expect(PERMITIDOS.some((p) => seletor.includes(`:where(${p})`) || seletor.includes(`:where(${p}.`))).toBe(true);
     }
   });
-  it("valores do G3: cabeçalho/menu --ds-vidro, cabeçalho do celular --ds-vidro-barra; o par Cancelar/Salvar sem fundo atrás", () => {
+  it("valores do G3: cabeçalho/menu --ds-vidro, cabeçalho do celular sem cartão (D-PROD-524); o par Cancelar/Salvar sem fundo atrás", () => {
     const corpo = (/** @type {string} */ trecho) => regras(limpo).find((r) => r.seletor.includes(trecho))?.corpo ?? "";
     expect(corpo(":where(header.mk-topnav-header)")).toContain("background: var(--ds-vidro) !important");
     // D-PROD-462 (ajuste do topo): cabeçalho colado no topo e nas laterais (raio 0); menu colado embaixo,
@@ -74,8 +73,10 @@ describe("V2: vidro só nas barras flutuantes", () => {
     // sem a pílula atrás do par Cancelar/Salvar no computador e no tablet (pedido do proprietário)
     expect(limpo).not.toContain(".ds-barra-acoes");
     expect(ler("src/components/cadastro/base1/CadastroListaChrome.jsx")).not.toContain("ds-barra-acoes");
-    expect(corpo("> .mk-mhdr")).toContain("background: var(--ds-vidro-barra) !important");
-    expect(corpo("> .mk-mhdr")).toContain("border-radius: var(--ds-r-header-cel)");
+    // D-PROD-524: cabeçalho do celular sem cartão (sem borda, fundo, sombra e desfoque) — sem a faixa clara no topo do site.
+    expect(corpo("> .mk-mhdr")).toContain("background: transparent !important");
+    expect(corpo("> .mk-mhdr")).toContain("border: 0 !important");
+    expect(corpo("> .mk-mhdr")).toContain("backdrop-filter: none !important");
   });
 });
 

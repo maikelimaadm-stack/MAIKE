@@ -14,7 +14,7 @@ Legenda: **RESOLVIDO** · **CORRIGIR** (neste PR) · **FORA** (fora de escopo).
 | Data do sistema, abas, topo, lista, menu | `dataNativaIos.js`, `abasNativasIos.js`, `topoNativoIos.js`, `listaDoSistema.js`, `menuDoSistema.js` |
 | Ponto único que liga tudo | `comportamentoNativoIos.js:27`, chamado em `src/main.jsx:44` |
 | Swift: barra de baixo, topo, menu, lista | `ios/App/App/NavegacaoNativa.swift`, `TopoNativo.swift`, `MenuNativo.swift`, `ListaNativa.swift` |
-| Gesto de voltar da borda | `ios/App/App/SceneDelegate.swift:26` (`allowsBackForwardNavigationGestures`) |
+| Gesto de voltar da borda | gesto da página (`src/hooks/useDeslizarParaVoltar.js`); o do WKWebView fica desligado em `ios/App/App/SceneDelegate.swift` (`allowsBackForwardNavigationGestures = false`, D-PROD-524) |
 | PrivacyInfo | `ios/App/App/PrivacyInfo.xcprivacy` |
 | Viewport `user-scalable=no` | `index.html:11` |
 | `overscroll-behavior:none` e `user-select:none` (botões, `[role=button]`, `a`) | `src/Layout.jsx:772-773` |

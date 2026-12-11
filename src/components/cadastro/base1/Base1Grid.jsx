@@ -17,6 +17,7 @@ import { B1Popover, MenuList, MgCheck } from "./Base1Ui";
 import { trocaJanela } from "./janelaUnica";
 import { selectClickOf, ehToqueDuplo, useBlockNativeTextSelection } from "./selectClick";
 import { usePortalComprasSkin } from "./portalComprasSkinContext";
+import useTravaDeEixo from "@/hooks/useTravaDeEixo";
 
 /** Caixa de marcar da grade: 18px, como no design (D-PROD-164). */
 const CAIXA_DA_GRADE = Object.freeze({ width: 18, height: 18 });
@@ -271,6 +272,8 @@ export default function Base1Grid({
   const abrirFiltroDireto = referenceHeaders && onFilter && !referenceExtendedColumnMenu;
 
   const scrollRef = React.useRef(/** @type {HTMLDivElement|null} */ (null));
+  // D-PROD-524: no toque, o primeiro movimento decide o eixo (a tabela não escorrega para o lado ao rolar para baixo).
+  useTravaDeEixo(scrollRef);
   useBlockNativeTextSelection(scrollRef);
   const virtualizar = !loading && rows.length >= VIRTUALIZE_FROM && typeof renderDetalheDaLinha !== "function";
   const rowVirtualizer = useVirtualizer({
