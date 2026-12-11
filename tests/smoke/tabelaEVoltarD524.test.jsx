@@ -27,8 +27,8 @@ describe("T1: tabela do celular sem brigar com a rolagem do aparelho (D-PROD-527
   it("folga embaixo da tabela com a barra de ferramentas atual, na altura do + com a cápsula", () => {
     const css = ler("src/styles/base1-design-ajustes.css");
     expect(css).toContain(":has(> :is(.mk-v2-linha, .mk-ferr)) > .mg-shell__body .mg-grid-wrap::after");
-    // D-PROD-530: a cápsula ganhou a lupa; a folga passa de 180 para 226px
-    expect(css).toMatch(/\.mk-ferr\)\) > \.mg-shell__body \.mg-grid-wrap::after \{[^}]*height: 226px/);
+    // D-PROD-557: a folga é a variável --mk-folga-grade (0 sem a barra de seleção, 64px com ela)
+    expect(css).toMatch(/\.mk-ferr\)\) > \.mg-shell__body \.mg-grid-wrap::after \{[^}]*height: var\(--mk-folga-grade\)/);
   });
 });
 

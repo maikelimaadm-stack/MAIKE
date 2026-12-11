@@ -1,0 +1,93 @@
+/**
+ * D-PROD-557 — o proprietário: "o botão de pesquisas fica subindo a tela do menu e não pode, ela não pode mexer na
+ * minha configuração de tela" e "a minha tabela quando eu rolo até lá embaixo a tabela sobe um pouco para cima e o
+ * total fica em cima".
+ *
+ *  T1. Com a pesquisa aberta, a página volta para onde estava sempre que o navegador a mover (o teclado não empurra
+ *      a tela); fechada, a página fica livre.
+ *  T2. A barra de pesquisa da lista dá foco no campo sem rolar a página até ele.
+ *  T3. A busca da tela de Módulos prende a página enquanto o campo tem foco.
+ *  T4. Tabela no celular: a folga no fim da rolagem e a distância do Totais ao fundo são a mesma variável, 0 sem a
+ *      barra de seleção e 64px com ela; o Totais não sobe no fim nem deixa vão.
+ */
+import fs from "node:fs";
+import path from "node:path";
+import React from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import { prenderTelaNoTeclado, focarSemRolar } from "@/lib/nativo/telaParadaNoTeclado";
+import BarraDePesquisaNoTeclado from "@/components/cadastro/base1/BarraDePesquisaNoTeclado";
+
+const RAIZ = path.resolve(__dirname, "../..");
+const ler = (/** @type {string} */ f) => fs.readFileSync(path.join(RAIZ, f), "utf8");
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe("T1: a página presa enquanto a pesquisa está aberta", () => {
+  it("volta para a posição de quando abriu e, solta, não mexe mais", () => {
+    const rolar = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    const soltar = prenderTelaNoTeclado();
+    Object.defineProperty(window, "scrollY", { value: 120, configurable: true });
+    window.dispatchEvent(new Event("scroll"));
+    expect(rolar).toHaveBeenCalledWith(0, 0);
+    soltar();
+    rolar.mockClear();
+    window.dispatchEvent(new Event("scroll"));
+    expect(rolar).not.toHaveBeenCalled();
+    Object.defineProperty(window, "scrollY", { value: 0, configurable: true });
+  });
+
+  it("parada no lugar, não rola nada", () => {
+    const rolar = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    const soltar = prenderTelaNoTeclado();
+    window.dispatchEvent(new Event("scroll"));
+    expect(rolar).not.toHaveBeenCalled();
+    soltar();
+  });
+});
+
+describe("T2: foco sem rolar", () => {
+  it("focarSemRolar pede preventScroll", () => {
+    const campo = document.createElement("input");
+    document.body.appendChild(campo);
+    const foco = vi.spyOn(campo, "focus");
+    focarSemRolar(campo);
+    expect(foco).toHaveBeenCalledWith({ preventScroll: true });
+    expect(document.activeElement).toBe(campo);
+    campo.remove();
+  });
+
+  it("a barra de pesquisa abre com o foco no campo, sem autoFocus (que rolaria a página)", () => {
+    const foco = vi.spyOn(HTMLInputElement.prototype, "focus");
+    render(<BarraDePesquisaNoTeclado aberta aoFechar={() => {}} valor="" aoMudar={() => {}} />);
+    const campo = screen.getByTestId("mk-pesquisa-teclado-campo");
+    expect(document.activeElement).toBe(campo);
+    expect(foco).toHaveBeenCalledWith({ preventScroll: true });
+    expect(ler("src/components/cadastro/base1/BarraDePesquisaNoTeclado.jsx")).not.toMatch(/\bautoFocus\b/);
+  });
+});
+
+describe("T3: busca dos Módulos", () => {
+  it("o campo prende a página no foco e solta ao sair", () => {
+    const fonte = ler("src/components/navigation/MobileModulesView.jsx");
+    expect(fonte).toContain('import { prenderTelaNoTeclado } from "@/lib/nativo/telaParadaNoTeclado"');
+    expect(fonte).toMatch(/onFocus=\{prenderTela\}/);
+    expect(fonte).toMatch(/onBlur=\{liberarTela\}/);
+  });
+});
+
+describe("T4: o Totais da tabela no lugar", () => {
+  const css = ler("src/styles/base1-design-ajustes.css");
+  it("folga 0 sem a barra de seleção e 64px com ela", () => {
+    expect(css).toMatch(/\.mg-shell__body \.mg-grid-wrap \{\s*--mk-folga-grade: 0px;\s*\}/);
+    expect(css).toMatch(/body:has\(\.mk-selbar\)[^{]*\.mg-grid-wrap \{\s*--mk-folga-grade: 64px;\s*\}/);
+  });
+  it("o Totais preso a essa mesma distância do fundo", () => {
+    expect(css).toMatch(/\.mg-grid tfoot :is\(th, td\) \{\s*bottom: var\(--mk-folga-grade\);\s*\}/);
+    expect(css).not.toMatch(/height: 226px/);
+  });
+});
+

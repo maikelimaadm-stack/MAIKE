@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Search, X } from "lucide-react";
+import { focarSemRolar, prenderTelaNoTeclado } from "@/lib/nativo/telaParadaNoTeclado";
 
 /** Espera entre a digitação e a pesquisa aplicada na lista (D-PROD-530). */
 export const ESPERA_DA_PESQUISA_MS = 200;
@@ -43,8 +44,12 @@ export default function BarraDePesquisaNoTeclado({
   };
 
   // O foco no mesmo toque da lupa: no iPhone o teclado só abre se o foco vier do gesto da pessoa.
+  // D-PROD-557: sem rolar a página até o campo, e a página presa no lugar enquanto a pesquisa está aberta.
   useLayoutEffect(() => {
-    if (aberta) campo.current?.focus();
+    if (!aberta) return undefined;
+    const soltar = prenderTelaNoTeclado();
+    focarSemRolar(campo.current);
+    return soltar;
   }, [aberta]);
 
   useEffect(() => {
@@ -116,7 +121,6 @@ export default function BarraDePesquisaNoTeclado({
           aria-label="Pesquisar"
           placeholder={dica}
           value={valor}
-          autoFocus
           autoComplete="off"
           autoCorrect="off"
           spellCheck={false}
