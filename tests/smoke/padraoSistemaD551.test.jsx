@@ -44,6 +44,9 @@ describe("P1: cores do quadro nos tokens", () => {
 });
 
 describe("P2: as peças que mudam de desenho", () => {
+  it("o nome da pílula principal do rodapé do pasto usa a cor do botão, para não sumir", () => {
+    expect(padrao).toMatch(/\.mk-dp-pilula\.is-principal\):not\(:disabled\):not\(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3\) \.mk-dp-pilula__nome \{\s*color: var\(--b1-btn-salvar-cor\) !important;/);
+  });
   it("o Salvar aponta para a ação principal, sem brilho", () => {
     const b1 = ler("src/styles/base1-design-tokens.css");
     expect(b1).toMatch(/--b1-btn-salvar-bg: var\(--ds-primario\);/);

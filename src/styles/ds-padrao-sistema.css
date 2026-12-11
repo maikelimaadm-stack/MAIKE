@@ -54,6 +54,10 @@
   color: var(--b1-btn-salvar-cor) !important;
   stroke: var(--b1-btn-salvar-cor) !important;
 }
+/* o nome dentro da pílula principal do rodapé do pasto acompanha a cor do botão (a regra dele força --ds-texto) */
+:where(.mk-dp-pilula.is-principal):not(:disabled):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) .mk-dp-pilula__nome {
+  color: var(--b1-btn-salvar-cor) !important;
+}
 @media (hover: hover) {
   :where(
     .b1-fr-acoes__aplicar,
