@@ -68,6 +68,8 @@ model Cliente {
   usuarios      Usuario[]
   auditLogs     AuditLog[]
   sequencias    EntidadeCodigoSequencia[]
+  // ID Global — o número de cada lançamento na organização (MAIKE-ID-GLOBAL).
+  registrosGlobais RegistroGlobal[]
   operacoesIdempotentes OperacaoIdempotente[]
   anexos        RegistroAnexo[]
   setores            Setor[]
@@ -234,6 +236,8 @@ model Usuario {
 
   cliente   Cliente    @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
   auditLogs AuditLog[]
+  // ID Global (MAIKE-ID-GLOBAL): quem gravou o lançamento numerado.
+  registrosGlobais RegistroGlobal[]
   operadorProdutoMaike OperadorProdutoMaike[]
   // D-PROD-155 — autoria dos lançamentos (FK composta por tenant).
   operacoesFinanceirasCriadas     OperacaoFinanceira[]          @relation("OperacaoFinanceiraCriadoPor")
@@ -352,6 +356,48 @@ model EntidadeCodigoSequencia {
 
   @@unique([cliente_id, entidade, escopo_tipo, escopo_id])
   @@index([cliente_id, entidade])
+}
+
+// ---------------------------------------------------------------------------
+// RegistroGlobal — o "ID Global" de cada lançamento (MAIKE-ID-GLOBAL).
+//
+// Todo lançamento (movimentação, leitura, evento, operação…) ganha um número
+// sequencial por organização (Cliente), reservado pela sequência atômica
+// (`EntidadeCodigoSequencia`, entidade `IdGlobal`, escopo `tenant`) na MESMA
+// transação do INSERT do registro: um create desfeito não deixa linha aqui.
+//
+// Duas uniques, duas garantias:
+//   [cliente_id, id_global]             nunca dois lançamentos com o mesmo número;
+//   [cliente_id, entidade, registro_id] nunca dois números para o mesmo lançamento
+//                                       (o reenvio da mesma criação não consome outro).
+//
+// Rastreabilidade: quem (usuario_id, da sessão), de qual aparelho (aparelho_id,
+// do cabeçalho `X-Maike-Aparelho`, só UUID; senão NULL) e em qual requisição
+// (request_id). O aparelho NÃO é tenant (R11): o tenant vem só do auth_context.
+// Buraco na numeração é aceito (reserva gasta numa corrida perdida); número
+// repetido, nunca.
+// ---------------------------------------------------------------------------
+model RegistroGlobal {
+  id          String   @id @default(cuid())
+  cliente_id  String   @db.VarChar(64)
+  id_global   Int
+  entidade    String   @db.VarChar(128)
+  registro_id String   @db.VarChar(128)
+  usuario_id  String?  @db.VarChar(64)
+  aparelho_id String?  @db.VarChar(64)
+  request_id  String   @db.VarChar(64)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  cliente Cliente @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  // FK composta, como a do AuditLog: o autor é sempre um Usuario do MESMO tenant.
+  // `usuario_id` nulo (MATCH SIMPLE) dispensa a verificação.
+  usuario Usuario? @relation(fields: [cliente_id, usuario_id], references: [cliente_id, id], onDelete: Restrict)
+
+  @@unique([cliente_id, id_global])
+  @@unique([cliente_id, entidade, registro_id])
+  @@index([cliente_id, createdAt])
+  @@map("registro_global")
 }
 
 // ---------------------------------------------------------------------------
@@ -628,7 +674,7 @@ model TipoAtividade {
   tiposTarefa  TipoTarefa[]
   etapasModeloProcesso ModeloProcessoEtapa[]
   etapasProcessoArea   ProcessoAreaEtapa[]
-  // ATIVIDADES-G1 — lançamentos avulsos deste tipo. Pendente do GO (migration 20261218100000_atividades_avulsa).
+  // ATIVIDADES-G1 — lançamentos avulsos deste tipo. Pendente do GO (migration 20261219100000_atividades_avulsa).
   apontamentosAvulsos  ApontamentoAtividade[] @relation("ApontamentoAvulsoTipo")
 
   @@unique([cliente_id, id])
@@ -1304,7 +1350,7 @@ model AreaPastagem {
   medicoesForragem MedicaoForragem[]
   // ATIVIDADES-C — processos aplicados no pasto (RESTRICT: área com processo não sai).
   processosArea ProcessoArea[]
-  // ATIVIDADES-G1 — lançamentos avulsos no pasto (sem planejamento). Pendente do GO (migration 20261218100000_atividades_avulsa).
+  // ATIVIDADES-G1 — lançamentos avulsos no pasto (sem planejamento). Pendente do GO (migration 20261219100000_atividades_avulsa).
   apontamentosAvulsos ApontamentoAtividade[] @relation("ApontamentoAvulsoArea")
   @@unique([cliente_id, numero_area])
   @@unique([cliente_id, id])

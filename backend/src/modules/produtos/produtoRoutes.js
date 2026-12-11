@@ -7,6 +7,7 @@ import { LIMITE_MAXIMO, LIMITE_PADRAO } from '../../shared/pagination/keysetCurs
 import { listar, listarPagina, criar, atualizar, excluir } from './produtoService.js';
 import { GUARDAS } from '../../shared/auth/guardasRotas.js';
 import { AppError } from '../../shared/errors/AppError.js';
+import { SCHEMA_ID_DO_APARELHO } from '../../shared/idempotency/idDoAparelho.js';
 
 const CAMPOS = Object.freeze({
   empresa_id: { type: 'string', minLength: 1, maxLength: 64, pattern: '\\S' },
@@ -83,7 +84,8 @@ const CRIAR_SCHEMA = {
     type: 'object',
     required: ['empresa_id', 'nome_produto'],
     additionalProperties: false,
-    properties: { ...CAMPOS },
+    // id gerado no aparelho (D-PROD-308): repetir a criação não duplica.
+    properties: { ...CAMPOS, id: SCHEMA_ID_DO_APARELHO },
   },
 };
 

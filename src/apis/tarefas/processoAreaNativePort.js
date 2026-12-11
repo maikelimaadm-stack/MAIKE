@@ -329,7 +329,7 @@ export const processoAreaPort = Object.freeze({
       ctx('reabrirEtapaProcessoArea')
     ),
 
-  // ATIVIDADES-G1 — lançamento avulso (pasto + tipo, sem planejamento). Depende da migration 20261218100000_atividades_avulsa (PENDENTE DO GO).
+  // ATIVIDADES-G1 — lançamento avulso (pasto + tipo, sem planejamento). Depende da migration 20261219100000_atividades_avulsa (PENDENTE DO GO).
   /** @param {{empresaId: string, area_id?: string, tipo_atividade_id?: string, de?: string, ate?: string, bem_id?: string, parceiro_id?: string}} filtros */
   listAvulsos: (filtros) => {
     const parametros = Object.entries({ empresa_id: filtros?.empresaId, area_id: filtros?.area_id, tipo_atividade_id: filtros?.tipo_atividade_id, de: filtros?.de, ate: filtros?.ate, bem_id: filtros?.bem_id, parceiro_id: filtros?.parceiro_id })
