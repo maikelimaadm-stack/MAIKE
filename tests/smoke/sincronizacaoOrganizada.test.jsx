@@ -164,3 +164,13 @@ describe('D-PROD-301 — janela "Sincronização"', () => {
     expect(haQuantoTempo(agora - 30 * 3600_000, agora)).toMatch(/^em \d{2}\/\d{2}/);
   });
 });
+
+describe('D-PROD-526 — a confirmação fica acima da folha do celular', () => {
+  it('SO-08 a confirmação de excluir (ConfirmDialog) está numa camada acima da folha (MobileSheet, 90)', async () => {
+    const fs = await import('node:fs');
+    const fonte = fs.readFileSync('src/components/common/ConfirmDialog.jsx', 'utf8');
+    const camadas = [...fonte.matchAll(/mg-confirm-dialog__(?:fundo|camada) fixed inset-0 z-\[(\d+)\]/g)].map((m) => Number(m[1]));
+    expect(camadas).toHaveLength(2);
+    for (const z of camadas) expect(z).toBeGreaterThan(95);
+  });
+});

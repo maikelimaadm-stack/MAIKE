@@ -14337,6 +14337,7 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   5. Sai o cartão do meio da tela (`CirculoDeSincronizacao`, D-PROD-329/331): o topo e o anel da tela fazem o papel dele.
 - Só camada visual: o serviço de sincronização, a fila e o motor ficam como estão. Cores e medidas do Design System. Igual no app e no site (R14) e no iPhone e no Android (R15).
 - A conferir num aparelho: no iPhone a linha fina fica no pé do cabeçalho da página, embaixo da barra do sistema; se a barra a cobrir, ficam o subtítulo e o botão girando.
+- A confirmação de excluir (`ConfirmDialog`) sobe para a camada 100/101, acima da folha do celular (90): no celular a janela de sincronização é folha e a confirmação ficava por baixo.
 - Relatório: `MAIKE-SINCRONIZACAO-C3-D526-REPORT.md`.
 
 ## D-PROD-525 — Celular: a linha da lista no modelo "Número em destaque" (ponto de cor, detalhe numa linha, número grande à direita)
