@@ -14311,9 +14311,9 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - Links: rodapé da entrada, menu da conta no computador e seção "Privacidade e ajuda" na folha da conta do celular e no pop-up do iPhone.
   - Rewrites: `/excluir-conta` e também `/Excluir-Conta` (cada palavra em maiúscula). Em produção, as quatro rotas davam 404 porque a branch ainda não estava na `main`.
 
-## D-PROD-552 — Padrão do sistema: fundo agrupado, cartões sem borda, ação principal verde e redondos que flutuam
+## D-PROD-553 — Padrão do sistema: fundo agrupado, cartões sem borda, ação principal verde e redondos que flutuam
 
-> **Numeração:** nasceu D-PROD-551 nesta branch. Antes do merge, a `main` deu a D-PROD-551 à entrada de animais sem duplicar (PR #635) e passou a indicar `Próxima decisão: D-PROD-552`, que é esta. O código, os testes e o relatório citam D-PROD-551 (D551); é a mesma decisão. O marcador passa a D-PROD-553.
+> **Numeração:** nasceu D-PROD-551 nesta branch. Antes do merge, a `main` deu a D-PROD-551 à entrada de animais sem duplicar (PR #635) e passou a indicar `Próxima decisão: D-PROD-552`; depois deu a D-PROD-552 ao custo com 8 casas (PR #650) e passou a indicar `Próxima decisão: D-PROD-553`, que é esta. O código, os testes e o relatório citam D-PROD-551 (D551); é a mesma decisão. O marcador passa a D-PROD-554.
 
 **Data:** 2026-12-11 · **Origem:** o proprietário aprovou o quadro "Padrão do sistema: cores, botões, listas e interruptor" e pediu para aplicar no sistema todo, com o interruptor verde (como está hoje) · **Build novo do app:** não; chega pela atualização automática da página
 
@@ -14682,4 +14682,19 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R14/R15:** a mesma regra no app (iPhone e Android), no site no computador e no site no celular. Sem build novo.
 - **Relatório:** [`MAIKE-ENTRADA-TOTAL-D551-REPORT.md`](./MAIKE-ENTRADA-TOTAL-D551-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-553 -->
+## D-PROD-552 — Estoque: custo unitário com 8 casas, para o total digitado ficar exato
+
+**Data:** 2026-12-11 · **Origem:** pedido do dono: na entrada de estoque, o total digitado tem de ficar gravado exato (com 4 casas no custo unitário, 1000 ÷ 3 volta 999,9999) · **Migration:** `20261220100000_estoque_custo_oito_casas` — CONTRACT que só alarga, GO do dono em 11/12/2026 ("Pode mudar o banco") · **Servidor:** entrada de estoque e motor do estoque · **Build novo do app:** não
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-540 quando a missão começou; antes do commit, a PR #627 passou a reservar a D-PROD-540 e as PRs abertas #631 e #639 a #645 reservaram da D-PROD-541 à D-PROD-548, e esta nasceu D-PROD-549 (PR #650). Antes do merge, a PR #631 passou a citar também a D-PROD-549, a PR #649 reservou a D-PROD-550 e as PRs #635 e #651 a D-PROD-551. Para não duplicar, esta é a **D-PROD-552** (a primeira acima de todas as reservadas; regra A5) e o marcador passa a D-PROD-553. O número não está no `migration.sql`: renumerar não muda o checksum. Conferir de novo antes do merge.
+
+- **Decisão (1 — banco):** as 10 colunas de custo unitário do estoque passam de `DECIMAL(14,4)` para `DECIMAL(18,8)`: `EntradaEstoqueItem.custo_unitario` e `custo_kg`, `EstoqueLoteNota.custo_unitario`, `MovimentacaoEstoque.valor_unitario`, `custo_medio_antes` e `custo_medio_depois`, `SaidaEstoqueItem.custo_unitario`, `AjusteEstoqueItem.custo_unitario`, `OperacaoFinanceiraConsumoLote.custo_unitario` e `AbastecimentoBemConsumoLote.custo_unitario`. Só `ALTER COLUMN … SET DATA TYPE DECIMAL(18,8)`: nenhuma coluna sai, nenhuma é recriada, nenhum DML. A parte inteira continua com 10 dígitos (14 − 4 = 18 − 8), então todo valor gravado cabe sem mudar. Os totais (`valor_total` e afins) continuam com as casas que já têm.
+- **Decisão (2 — barreira):** a allowlist EXPAND recusa `ALTER COLUMN` em tabela antiga, então é uma CONTRACT, a vigésima sexta entrada de `MIGRATIONS_CONTRACT_APROVADAS` (`D-PROD-552`), com guarda `DO $$` pinada: timeouts, trava consultiva, as 7 tabelas existem, as 10 colunas estão em `numeric(14,4)` (senão aborta) e `LOCK TABLE … IN ACCESS EXCLUSIVE MODE` antes das 10 instruções. `alter_antigas` são exatamente as 10 instruções, na ordem. O runner (`deploy:migrate`) só aplica com `MIGRATION_CONTRACT_AUTORIZADO=D-PROD-552`, e nunca junto de outra CONTRACT.
+- **Decisão (3 — servidor):** o custo unitário da linha da entrada aceita até 8 casas (`PADRAO_CUSTO`, `^\d{1,10}(\.\d{1,8})?$`; a quantidade continua com 4, `PADRAO_DECIMAL`). O custo por kg da camada (`custo_kg`, `EstoqueLoteNota.custo_unitario`) e o `valor_unitario` do movimento de entrada são arredondados e gravados com 8 casas (`CASAS_CUSTO_UNITARIO`, `decimalFinanceiro.js`); o total da linha continua com 4 (`CASAS_CUSTO`). A resposta mostra o custo unitário e o custo por kg com 8 casas. O custo médio, os valores das saídas, das fatias consumidas e da devolução continuam com o arredondamento de 4 casas que já tinham (as colunas aceitam mais, nada muda nelas agora).
+- **Decisão (4 — cliente):** o app e o site aceitam e mandam o valor unitário da entrada com até 8 casas (`LIMITES_CUSTO`), e ao digitar o total o unitário é total ÷ quantidade com 8 casas, então o total gravado bate com o digitado. O aviso do total gravado só aparece quando o unitário digitado não fecha o total; o aviso de custo quase zero passa a ser abaixo de R$ 0,00000001 por unidade (`src/lib/estoqueEntradasRegras.js`, campo de valor unitário em `TelaNovoMovimentoEstoque.jsx`).
+- **Decisão (5 — processo de PR):** a pedido do proprietário, `CLAUDE.md` ganha a seção "Como abrir PRs": uma PR por pedido, poucos pushes, no máximo 2 PRs abertas por frente, nunca config e visual juntos.
+- **R14/R15:** a mesma regra no app (iPhone e Android), no site no computador e no site no celular.
+- **Testes:** `backend/tests/entradaEstoqueCustoCasas.test.mjs` (regras puras), `backend/tests/estoqueEntradas.test.mjs` (com banco: 333,33333333 × 3 grava total 1000,0000; o SACO com fator; 9 casas, 11 dígitos inteiros e quantidade com 5 casas recusam com 400), `scripts/tests/deploy/premerge-migrate.test.mjs` (B72a a B72c) e `scripts/tests/deploy/migrations.test.mjs` (B38).
+- **Relatório:** [`MAIKE-CUSTO-CASAS-D552-REPORT.md`](./MAIKE-CUSTO-CASAS-D552-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-554 -->

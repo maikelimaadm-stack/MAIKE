@@ -16,6 +16,7 @@ import { cancelarTransferenciaEntreDepositos } from "@/services/suplementacaoEst
 import { formatarReais } from "@/lib/estoqueConsultaRegras";
 import { lerNumeroLocal, somar } from "@/lib/dinheiroDecimal";
 import {
+  LIMITES_CUSTO,
   LIMITES_ENTRADA,
   LIMITES_TOTAL,
   LOCALE_ENTRADA,
@@ -255,7 +256,7 @@ function celulaDeEntrada({ linha, indice, empresaId, erros, onMudar }, coluna) {
           value={linha.custo_zero ? "" : linha.custo}
           onChange={(v) => onMudar(comValor(linha, "custo", v))}
           locale={LOCALE_ENTRADA}
-          limites={LIMITES_ENTRADA}
+          limites={LIMITES_CUSTO}
           casasMin={2}
           readOnly={linha.custo_zero}
           required={!linha.custo_zero}

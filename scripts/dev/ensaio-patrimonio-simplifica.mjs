@@ -239,7 +239,9 @@ export const NOME_DONO_ORGANIZACAO = '20261217200000_dono_organizacao';
 export const NOME_REGISTRO_GLOBAL = '20261218100000_registro_global';
 // D-PROD-531 (o lançamento de atividade sem planejamento): CONTRACT aditiva em ApontamentoAtividade, depois do ID Global.
 export const NOME_ATIVIDADES_AVULSA = '20261219100000_atividades_avulsa';
-export const MIGRATIONS_DEPOIS_DO_CONTRACT = Object.freeze(['20261113700000_apontamento_atividade', '20261113800000_apontamento_atividade_item', NOME_ATIVIDADE_CABECALHO, NOME_ATIVIDADE_LINHAS, NOME_FORMULACOES, NOME_LEITURA, NOME_FAIXA, NOME_ATIVIDADE_MAO_OBRA, NOME_MAO_OBRA_PARCEIRO, NOME_FUNCIONARIO_TIPO, NOME_BASE, NOME_ABASTECIMENTO_ATIVIDADE, NOME_CULTURAS, NOME_AREA_CULTURA, NOME_ABASTECIMENTO_FK_APONTAMENTO, NOME_MEDICAO_FORRAGEM, NOME_DIAS_DESCANSO, NOME_ATIVIDADE_AREAS, NOME_ESTOQUE_ENTRADAS, NOME_ESTOQUE_ENTRADAS_MOTIVOS, NOME_ESTOQUE_SAIDAS, NOME_APONTAMENTO_DATA_TERMINO, NOME_ESTOQUE_AJUSTES, NOME_CAMPOS_POR_TIPO, NOME_REFORMA, NOME_PRODUTO_IMPLEMENTO, NOME_INSUMO_JATO, NOME_UNIDADES_CONVERSAO, NOME_BEM_PRODUTO, NOME_UNIDADE_CONVERTIDA, NOME_SINC_INDICES, NOME_DM, NOME_EUC, NOME_REMOVER_ATIVIDADES, NOME_TAREFAS_PADRAO_CAMPO, NOME_ENTRADA_ANIMAIS_LINHAS, NOME_REBANHO_MODELO_PASTO_CATEGORIA, NOME_REBANHO_CADANIMAIS, NOME_REBANHO_CADANIMAIS_CABECALHO, NOME_REBANHO_CADANIMAIS_RENOMES, NOME_LEITURA_COCHO_SOBRA, NOME_POSICAO_FATOR_CONSUMO, NOME_TIPO_ATIVIDADE_CADASTRO, NOME_LEITURA_COCHO_ACESSO, NOME_UA_FORRAGEM, NOME_MODELO_PROCESSO_CADASTRO, NOME_PROCESSO_AREA, NOME_APONTAMENTO_ETAPA, NOME_ATIVIDADES_PRODUTOS, NOME_ATIVIDADES_MAQUINA_MAO_DE_OBRA, NOME_CULTURA_SITUACAO, NOME_EXCLUIR_CONTA, NOME_DONO_ORGANIZACAO, NOME_REGISTRO_GLOBAL, NOME_ATIVIDADES_AVULSA]);
+// D-PROD-552 (o custo unitário do estoque com 8 casas): CONTRACT que só alarga 10 colunas de custo, depois do lançamento avulso.
+export const NOME_ESTOQUE_CUSTO_CASAS = '20261220100000_estoque_custo_oito_casas';
+export const MIGRATIONS_DEPOIS_DO_CONTRACT = Object.freeze(['20261113700000_apontamento_atividade', '20261113800000_apontamento_atividade_item', NOME_ATIVIDADE_CABECALHO, NOME_ATIVIDADE_LINHAS, NOME_FORMULACOES, NOME_LEITURA, NOME_FAIXA, NOME_ATIVIDADE_MAO_OBRA, NOME_MAO_OBRA_PARCEIRO, NOME_FUNCIONARIO_TIPO, NOME_BASE, NOME_ABASTECIMENTO_ATIVIDADE, NOME_CULTURAS, NOME_AREA_CULTURA, NOME_ABASTECIMENTO_FK_APONTAMENTO, NOME_MEDICAO_FORRAGEM, NOME_DIAS_DESCANSO, NOME_ATIVIDADE_AREAS, NOME_ESTOQUE_ENTRADAS, NOME_ESTOQUE_ENTRADAS_MOTIVOS, NOME_ESTOQUE_SAIDAS, NOME_APONTAMENTO_DATA_TERMINO, NOME_ESTOQUE_AJUSTES, NOME_CAMPOS_POR_TIPO, NOME_REFORMA, NOME_PRODUTO_IMPLEMENTO, NOME_INSUMO_JATO, NOME_UNIDADES_CONVERSAO, NOME_BEM_PRODUTO, NOME_UNIDADE_CONVERTIDA, NOME_SINC_INDICES, NOME_DM, NOME_EUC, NOME_REMOVER_ATIVIDADES, NOME_TAREFAS_PADRAO_CAMPO, NOME_ENTRADA_ANIMAIS_LINHAS, NOME_REBANHO_MODELO_PASTO_CATEGORIA, NOME_REBANHO_CADANIMAIS, NOME_REBANHO_CADANIMAIS_CABECALHO, NOME_REBANHO_CADANIMAIS_RENOMES, NOME_LEITURA_COCHO_SOBRA, NOME_POSICAO_FATOR_CONSUMO, NOME_TIPO_ATIVIDADE_CADASTRO, NOME_LEITURA_COCHO_ACESSO, NOME_UA_FORRAGEM, NOME_MODELO_PROCESSO_CADASTRO, NOME_PROCESSO_AREA, NOME_APONTAMENTO_ETAPA, NOME_ATIVIDADES_PRODUTOS, NOME_ATIVIDADES_MAQUINA_MAO_DE_OBRA, NOME_CULTURA_SITUACAO, NOME_EXCLUIR_CONTA, NOME_DONO_ORGANIZACAO, NOME_REGISTRO_GLOBAL, NOME_ATIVIDADES_AVULSA, NOME_ESTOQUE_CUSTO_CASAS]);
 /** As 3 tabelas das linhas de produto e de máquina (D-PROD-202) e as 4 da mão de obra e do serviço (D-PROD-207). */
 const TABELAS_LINHAS = ['AtividadeApontamentoMaquina', 'AtividadeApontamentoProduto', 'AtividadeApontamentoProdutoConsumoLote',
   'AtividadeApontamentoMaoObra', 'AtividadeApontamentoServico', 'Funcionario', 'Servico'];
@@ -357,6 +359,10 @@ linhas AS (
      AND NOT (t.t IN ('Usuario', 'Cliente') AND a.attname::text = 'excluido_em')
      -- MAIKE-DONO-ORGANIZACAO (posterior, sobe no GREEN): o dono_usuario_id de Cliente (anulável, sem FK nem índice).
      AND NOT (t.t = 'Cliente' AND a.attname::text = 'dono_usuario_id')
+     -- D-PROD-552 (posterior, sobe no GREEN): o custo unitário do estoque alargado de DECIMAL(14,4) para DECIMAL(18,8).
+     AND NOT (t.t IN ('EntradaEstoqueItem', 'EstoqueLoteNota', 'SaidaEstoqueItem', 'AjusteEstoqueItem', 'OperacaoFinanceiraConsumoLote',
+       'AbastecimentoBemConsumoLote') AND a.attname::text IN ('custo_unitario', 'custo_kg'))
+     AND NOT (t.t = 'MovimentacaoEstoque' AND a.attname::text IN ('valor_unitario', 'custo_medio_antes', 'custo_medio_depois'))
   UNION ALL
   SELECT 'constraint', t.t || '|' || k.conname::text || '|' || k.contype::text || '|' || pg_get_constraintdef(k.oid, true)
     FROM tab t JOIN pg_constraint k ON k.conrelid = t.oid
@@ -496,19 +502,34 @@ export const COLUNAS_POSTERIORES_NO_RETRATO = Object.freeze({
   MovimentacaoEstoque: Object.freeze(['unidade_lancamento', 'quantidade_lancamento', 'fator_lancamento']),
 });
 
+/**
+ * D-PROD-552: colunas de custo que uma CONTRACT POSTERIOR alarga de DECIMAL(14,4) para DECIMAL(18,8). O valor não muda,
+ * mas o texto muda (2.0000 vira 2.00000000): no retrato elas entram lidas como DECIMAL(14,4), para a linha antiga dar o
+ * mesmo texto antes e depois.
+ */
+export const COLUNAS_ALARGADAS_NO_RETRATO = Object.freeze({
+  EstoqueLoteNota: Object.freeze(['custo_unitario']),
+  MovimentacaoEstoque: Object.freeze(['valor_unitario', 'custo_medio_antes', 'custo_medio_depois']),
+});
+
 /** Retrato das LINHAS: contagem e md5 de cada tabela apagada e das de estoque/P3 (texto da linha inteira, ordenado). */
 export const retrato = async (db) => {
   const r = { tabelas: await contarTabelas(db) };
   for (const t of [...TABELAS_APAGADAS, ...TABELAS_ESTOQUE, 'TanqueBemProduto']) {
     const existe = (await um(db, `SELECT to_regclass('public."${t}"') IS NOT NULL AS e`)).e;
     const fora = COLUNAS_POSTERIORES_NO_RETRATO[t];
+    const alargadas = COLUNAS_ALARGADAS_NO_RETRATO[t];
+    const comoAntes = alargadas ? ` || jsonb_build_object(${alargadas.map((c) => `'${c}', (x."${c}")::numeric(14,4)`).join(', ')})` : '';
     if (!existe) {
       r[t] = null;
-    } else if (!fora) {
+    } else if (!fora && !alargadas) {
       r[t] = await um(db, `SELECT count(*)::int AS n, md5(coalesce(string_agg(x::text, E'\\n' ORDER BY x::text COLLATE "C"), '')) AS md5 FROM public."${t}" x`);
+    } else if (!fora) {
+      const linha = `(to_jsonb(x)${comoAntes})::text`;
+      r[t] = await um(db, `SELECT count(*)::int AS n, md5(coalesce(string_agg(${linha}, E'\\n' ORDER BY ${linha} COLLATE "C"), '')) AS md5 FROM public."${t}" x`);
     } else {
       const lista = `ARRAY[${fora.map((c) => `'${c}'`).join(', ')}]::text[]`;
-      const linha = `(to_jsonb(x) - ${lista})::text`;
+      const linha = `((to_jsonb(x) - ${lista})${comoAntes})::text`;
       r[t] = await um(
         db,
         `SELECT count(*)::int AS n, md5(coalesce(string_agg(${linha}, E'\\n' ORDER BY ${linha} COLLATE "C"), '')) AS md5,
