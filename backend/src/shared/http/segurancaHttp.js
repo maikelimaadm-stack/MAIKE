@@ -72,7 +72,7 @@ export const registrarCabecalhosDeSeguranca = (app) => {
  * @param {import('fastify').FastifyInstance} app
  */
 export const registrarBloqueioDeRobos = (app) => {
-  app.addHook('onRequest', async (request, reply) => {
+  app.addHook('onRequest', async (request) => {
     if (deveBloquearRobo(request)) {
       throw new AppError('ROBOT_BLOCKED', 'acesso automatizado não permitido');
     }
@@ -113,7 +113,7 @@ export const registrarLimiteDeTaxa = async (app, { ativo, maxGlobal }) => {
         });
         const guarda = async (request) => {
           const r = await porLogin(request);
-          if (r.isExceeded) throw erroDeLimite(r.ttl);
+          if ('isExceeded' in r && r.isExceeded) throw erroDeLimite(r.ttl);
         };
         const atuais = rota.preValidation ? [].concat(rota.preValidation) : [];
         rota.preValidation = [guarda, ...atuais];
