@@ -10,6 +10,8 @@
 #                          distribuição criado fica ligado a ela). Todas secretas.
 #   mak_build_env          VITE_GOOGLE_MAPS_API_KEY, e opcionais VITE_MAPTILER_KEY e
 #                          VITE_GOOGLE_MAPS_IOS_KEY. (VITE_MAIKE_API_URL vai em `vars`.)
+#                          NUNCA pôr aqui VITE_ASSISTENTE_LIGADO nem VITE_CANAL_APP: build de loja não liga a IA nem usa o
+#                          canal de teste (o passo do frontend as zera de qualquer jeito). Ver docs/build-vars-lojas.md.
 #
 # O iOS vem do mesmo repositório do site e do Android (Capacitor). O número do build
 # (CFBundleVersion) segue o versionCode de app-version.json; se o TestFlight já tiver
@@ -42,6 +44,10 @@ workflows:
           # Vite com Node 20.19.0 (o .nvmrc do projeto): no Node 22 o tailwind.config.js
           # (CommonJS com "type": "module") quebra com "module is not defined".
           # O Capacitor CLI, ao contrário, exige Node >= 22: usa o Node 22 do workflow.
+          # Loja, v1: IA desligada e canal oficial. Vazias aqui, o valor vence qualquer coisa que o grupo mak_build_env tenha.
+          export VITE_ASSISTENTE_LIGADO=""
+          export VITE_CANAL_APP=""
+          export VITE_CANAL_TESTE_URL=""
           npx -y node@20.19.0 ./node_modules/vite/bin/vite.js build || exit 1
           test -f dist/index.html
           node scripts/app/versao-do-pacote.mjs dist
