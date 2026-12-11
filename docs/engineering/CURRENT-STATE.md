@@ -10,6 +10,16 @@ rollout pausado **D-PROD-41**)
 ---
 
 
+## Missão ativa (2026-12-11) — MAIKE-CUSTO-CASAS: o custo unitário do estoque com 8 casas, para o total digitado ficar exato (D-PROD-552)
+
+- Branch `claude/cfg-custo-casas`. Com 4 casas no custo unitário, 1000 ÷ 3 volta 999,9999; com 8, o total digitado fica gravado exato.
+- **Migration `20261220100000_estoque_custo_oito_casas`:** CONTRACT que só alarga (D-PROD-552), GO do dono em 11/12/2026 ("Pode mudar o banco"): 10 colunas de custo unitário do estoque de `DECIMAL(14,4)` para `DECIMAL(18,8)`, só `ALTER COLUMN … TYPE`, sem apagar nem recriar coluna; guarda pinada na barreira.
+- Servidor: o custo unitário da entrada aceita até 8 casas; o custo por kg da camada e o valor unitário do movimento de entrada são gravados com 8; o total da linha continua com 4.
+- Cliente (mandar e arredondar com 8 casas, sem o aviso de abaixo de 0,0001): depois do merge da PR #635.
+- Igual no app e no site (R14) e no iPhone e no Android (R15). Sem build novo.
+- Decisão: D-PROD-552. Relatório: [`MAIKE-CUSTO-CASAS-D552-REPORT.md`](./MAIKE-CUSTO-CASAS-D552-REPORT.md).
+
+
 ## Missão em branch (2026-12-11) — MAIKE-ATIVIDADES-VISUAL: o lançamento de atividades no desenho aprovado (D-PROD-540)
 
 - Detalhes da Área ganham a pílula "Atividades" (com o número das etapas pendentes). Ela abre os quadros do pasto: Do planejamento, Nova atividade e Histórico › Lançadas.
