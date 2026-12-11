@@ -1,0 +1,223 @@
+# MAK Gestão — robots.txt
+# Buscadores comuns: só as páginas públicas. Robôs de IA e coletores: nada.
+
+User-agent: *
+Allow: /$
+Allow: /login
+Allow: /privacidade
+Allow: /termos
+Allow: /suporte
+Allow: /excluir-conta
+Disallow: /api/
+Disallow: /app-atualizacao/
+Disallow: /
+
+User-agent: Googlebot
+Allow: /$
+Allow: /login
+Allow: /privacidade
+Allow: /termos
+Allow: /suporte
+Allow: /excluir-conta
+Disallow: /api/
+Disallow: /app-atualizacao/
+Disallow: /
+
+User-agent: Bingbot
+Allow: /$
+Allow: /login
+Allow: /privacidade
+Allow: /termos
+Allow: /suporte
+Allow: /excluir-conta
+Disallow: /api/
+Disallow: /app-atualizacao/
+Disallow: /
+
+User-agent: DuckDuckBot
+Allow: /$
+Allow: /login
+Allow: /privacidade
+Allow: /termos
+Allow: /suporte
+Allow: /excluir-conta
+Disallow: /api/
+Disallow: /app-atualizacao/
+Disallow: /
+
+User-agent: Applebot
+Allow: /$
+Allow: /login
+Allow: /privacidade
+Allow: /termos
+Allow: /suporte
+Allow: /excluir-conta
+Disallow: /api/
+Disallow: /app-atualizacao/
+Disallow: /
+
+User-agent: YandexBot
+Allow: /$
+Allow: /login
+Allow: /privacidade
+Allow: /termos
+Allow: /suporte
+Allow: /excluir-conta
+Disallow: /api/
+Disallow: /app-atualizacao/
+Disallow: /
+
+User-agent: Baiduspider
+Allow: /$
+Allow: /login
+Allow: /privacidade
+Allow: /termos
+Allow: /suporte
+Allow: /excluir-conta
+Disallow: /api/
+Disallow: /app-atualizacao/
+Disallow: /
+
+User-agent: Slurp
+Allow: /$
+Allow: /login
+Allow: /privacidade
+Allow: /termos
+Allow: /suporte
+Allow: /excluir-conta
+Disallow: /api/
+Disallow: /app-atualizacao/
+Disallow: /
+
+User-agent: GPTBot
+Disallow: /
+
+User-agent: ChatGPT-User
+Disallow: /
+
+User-agent: OAI-SearchBot
+Disallow: /
+
+User-agent: ClaudeBot
+Disallow: /
+
+User-agent: Claude-Web
+Disallow: /
+
+User-agent: Claude-User
+Disallow: /
+
+User-agent: Claude-SearchBot
+Disallow: /
+
+User-agent: anthropic-ai
+Disallow: /
+
+User-agent: CCBot
+Disallow: /
+
+User-agent: Google-Extended
+Disallow: /
+
+User-agent: Google-CloudVertexBot
+Disallow: /
+
+User-agent: PerplexityBot
+Disallow: /
+
+User-agent: Perplexity-User
+Disallow: /
+
+User-agent: Bytespider
+Disallow: /
+
+User-agent: Amazonbot
+Disallow: /
+
+User-agent: Applebot-Extended
+Disallow: /
+
+User-agent: Meta-ExternalAgent
+Disallow: /
+
+User-agent: Meta-ExternalFetcher
+Disallow: /
+
+User-agent: FacebookBot
+Disallow: /
+
+User-agent: Diffbot
+Disallow: /
+
+User-agent: ImagesiftBot
+Disallow: /
+
+User-agent: Omgilibot
+Disallow: /
+
+User-agent: Omgili
+Disallow: /
+
+User-agent: cohere-ai
+Disallow: /
+
+User-agent: cohere-training-data-crawler
+Disallow: /
+
+User-agent: YouBot
+Disallow: /
+
+User-agent: AI2Bot
+Disallow: /
+
+User-agent: Ai2Bot-Dolma
+Disallow: /
+
+User-agent: DuckAssistBot
+Disallow: /
+
+User-agent: Timpibot
+Disallow: /
+
+User-agent: PetalBot
+Disallow: /
+
+User-agent: Scrapy
+Disallow: /
+
+User-agent: img2dataset
+Disallow: /
+
+User-agent: MistralAI-User
+Disallow: /
+
+User-agent: Kangaroo Bot
+Disallow: /
+
+User-agent: Webzio-Extended
+Disallow: /
+
+User-agent: VelenPublicWebCrawler
+Disallow: /
+
+User-agent: iaskspider
+Disallow: /
+
+User-agent: ICC-Crawler
+Disallow: /
+
+User-agent: SemrushBot-OCOB
+Disallow: /
+
+User-agent: Sidetrade indexer bot
+Disallow: /
+
+User-agent: PanguBot
+Disallow: /
+
+User-agent: TikTokSpider
+Disallow: /
+
+User-agent: Brightbot
+Disallow: /
+

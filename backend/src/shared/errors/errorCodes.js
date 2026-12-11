@@ -913,6 +913,9 @@ export const BACKEND_ONLY_CODES = Object.freeze({
     meaning: 'asset visual reprovado (mime, tamanho ou conteúdo)',
   },
   INTERNAL_ERROR: { http: 500, meaning: 'erro não previsto' },
+  // Segurança HTTP: bloqueio de robôs/scrapers por User-Agent e limite de taxa.
+  ROBOT_BLOCKED: { http: 403, meaning: 'User-Agent de robô de IA ou scraper; a API é de uso interno do app' },
+  RATE_LIMITED: { http: 429, meaning: 'limite de requisições por minuto excedido (details.retry_after_segundos)' },
 });
 
 /**
