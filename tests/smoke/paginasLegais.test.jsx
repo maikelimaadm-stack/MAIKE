@@ -7,7 +7,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import RotaLegal, { paginaLegalDoPathname } from '@/pages/legais/RotaLegal';
-import { EMAIL_SUPORTE, RESPONSAVEL, CNPJ, ehMarcadorPendente } from '@/lib/legal/infoLegal';
+import { EMAIL_SUPORTE, RESPONSAVEL, ehMarcadorPendente } from '@/lib/legal/infoLegal';
 
 // Sem sessão: a página legal não pode depender do contexto de autenticação ter usuário.
 vi.mock('@/lib/AuthContext', () => ({
@@ -20,6 +20,9 @@ const renderizar = (caminho) =>
       <RotaLegal pathname={caminho} />
     </MemoryRouter>,
   );
+
+/** Casos de rolagem sobre o contêiner próprio da página legal (o #root do app não rola). */
+const contenedorDeRolagem = () => screen.getByTestId('pagina-legal-rolagem');
 
 describe('LEGAL — roteamento público', () => {
   it('reconhece as quatro rotas, com maiúsculas e barra final', () => {
@@ -58,14 +61,17 @@ describe('LEGAL — páginas sem login', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Suporte' })).toBeTruthy();
   });
 
-  it('mostra os marcadores de preenchimento (responsável, CNPJ e e-mail), sem inventar dados', () => {
-    renderizar('/privacidade');
-    expect(screen.getAllByText(RESPONSAVEL).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(CNPJ).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(EMAIL_SUPORTE).length).toBeGreaterThan(0);
-    expect(ehMarcadorPendente(RESPONSAVEL)).toBe(true);
-    expect(ehMarcadorPendente(CNPJ)).toBe(true);
-    expect(ehMarcadorPendente(EMAIL_SUPORTE)).toBe(true);
+  it('mostra o responsável real (Maike Lima), sem CNPJ e sem nenhum PREENCHER_ visível', () => {
+    expect(RESPONSAVEL).toBe('Maike Lima');
+    expect(ehMarcadorPendente(RESPONSAVEL)).toBe(false);
+    ['/privacidade', '/termos', '/suporte', '/excluir-conta'].forEach((caminho) => {
+      const { unmount, container } = renderizar(caminho);
+      expect(container.textContent).not.toMatch(/PREENCHER_/);
+      // "CPF ou CNPJ" segue só na frase sobre dados de terceiros da fazenda; nada do responsável.
+      expect(container.textContent).not.toMatch(/,\s*CNPJ|\(CNPJ|CNPJ do respons|CNPJ <|\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/);
+      if (caminho !== '/excluir-conta') expect(screen.getAllByText(RESPONSAVEL).length).toBeGreaterThan(0);
+      unmount();
+    });
   });
 
   it('Excluir conta: abre sem sessão com as regras de quem pode excluir e o e-mail', () => {
@@ -80,10 +86,42 @@ describe('LEGAL — páginas sem login', () => {
     expect(screen.queryByText('Bem-vindo de volta')).toBeNull();
   });
 
-  it('e-mail com marcador não vira link mailto (e fica destacado)', () => {
+  it('e-mail de suporte é link mailto: normal, em todas as páginas legais', () => {
+    expect(EMAIL_SUPORTE).toBe('maike.lima.adm@gmail.com');
+    expect(ehMarcadorPendente(EMAIL_SUPORTE)).toBe(false);
     renderizar('/excluir-conta');
-    expect(document.querySelector('a[href^="mailto:"]')).toBeNull();
-    expect(document.querySelector(`mark`)?.textContent).toMatch(/^PREENCHER_/);
+    const link = document.querySelector('a[href="mailto:maike.lima.adm@gmail.com"]');
+    expect(link).toBeTruthy();
+    expect(link.textContent).toBe('maike.lima.adm@gmail.com');
+    expect(document.querySelector('mark')).toBeNull();
+  });
+
+  it('a casca tem rolagem própria: fixa na tela e com overflow-y-auto', () => {
+    renderizar('/privacidade');
+    const area = contenedorDeRolagem();
+    expect(area.className).toContain('fixed');
+    expect(area.className).toContain('overflow-y-auto');
+    expect(area.className).toContain('inset-0');
+    expect(area.className).not.toContain('min-h-screen');
+  });
+
+  it('âncora #secao rola o contêiner até a seção', () => {
+    // jsdom não faz layout: simula a posição da seção (740px) e da área de rolagem (40px).
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function () {
+      const topo = this.id === 'exclusao' ? 740 : this.dataset?.testid === 'pagina-legal-rolagem' ? 40 : 0;
+      return { top: topo, bottom: topo, left: 0, right: 0, width: 0, height: 0, x: 0, y: topo, toJSON() {} };
+    });
+    try {
+      // O app recebe só o pathname (sem hash); o hash fica na URL, como no navegador.
+      render(
+        <MemoryRouter initialEntries={['/privacidade#exclusao']}>
+          <RotaLegal pathname="/privacidade" />
+        </MemoryRouter>,
+      );
+      expect(contenedorDeRolagem().scrollTop).toBe(700);
+    } finally {
+      rect.mockRestore();
+    }
   });
 
   it('sem sessão mostra "Entrar" e não a tela de login', () => {
