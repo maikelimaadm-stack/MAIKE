@@ -14324,6 +14324,20 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Não muda:** o voltar do registro (volta para a lista), o voltar dentro dos Módulos e o computador.
 - **Numeração:** nasceu D-PROD-533, que a PR aberta #627 também cita; as PRs abertas usam até a D-PROD-547. Esta é a **D-PROD-548**; o marcador da `main` (D-PROD-535) fica como está. Conferir de novo antes do merge (regra A5).
 - **Relatório:** [`MAIKE-VOLTAR-LUGAR-CERTO-D548-REPORT.md`](./MAIKE-VOLTAR-LUGAR-CERTO-D548-REPORT.md).
+## D-PROD-537 — Termos, Privacidade e Suporte abrem como página web, no navegador interno do sistema
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: os itens Termos, Privacidade e Suporte abriam "tudo meio junto" dentro do app; ele quer profissional, como no app de referência, em que a página de privacidade abre como página web dentro do app, e não como tela do app · **Build novo do app:** não no iOS (o navegador interno já está no pacote, D-PROD-461); no Android o navegador interno entra no próximo build (o `cap sync` do CI registra o plugin) e, até lá, a página abre no navegador do aparelho
+
+- **Decisão:**
+  1. **Função única** `abrirPaginaPublica(pagina)` em `src/lib/nativo/abrirPaginaPublica.js`, para `privacidade`, `termos`, `suporte` e `excluir-conta`. No app (iOS e Android) abre o navegador interno do sistema (`Browser.open`): no iOS a folha do navegador do sistema, no Android a aba personalizada; fechar volta ao app. No site, abre numa aba nova (`window.open`, `noopener`). Sem o navegador interno (pacote antigo), a aba nova, que o sistema leva ao navegador.
+  2. **Endereço absoluto:** no app a origem é a do pacote (`capacitor://localhost` / `https://localhost`), então o endereço usa o site oficial, `SITE_OFICIAL` (`https://www.makgestao.com`, em `src/lib/legal/infoLegal.js`, o mesmo das notas da loja). No site vale a origem em que a pessoa está (produção ou prévia).
+  3. **Pontos de menu:** a folha da conta do celular (grupo "Ajuda"), o menu da conta no computador (grupo "Ajuda") e o rodapé da tela de entrada (com "Excluir conta"). Nenhum deles navega mais para a rota dentro do app. A Minha conta e as Configurações Gerais não têm esses itens.
+  4. **Volta ao menu:** na folha da conta, as linhas de Ajuda têm `ficaAberta` (novo no `FolhaDeMenu`): a folha não fecha ao tocar, o navegador abre por cima e fechar o navegador volta à mesma folha.
+  5. **Lista agrupada limpa:** as três linhas seguem no grupo "Ajuda" (ícone de contorno, título, › no fim); no menu do computador entra a › no fim das três.
+- **R14 (paridade):** o mesmo comportamento no site, no app do iPhone e no do Android; no aparelho, o componente do sistema.
+- **Não muda:** os nomes dos itens, o menu de baixo (barra de abas), as páginas públicas e as rotas `/privacidade`, `/termos`, `/suporte` e `/excluir-conta` (continuam abrindo direto pelo endereço), a troca de senha.
+- **Numeração:** a `main` indica `Próxima decisão: D-PROD-533`; esta é a **D-PROD-537**, pedida pela missão (as D-PROD-533 a 536 ficam para as PRs paralelas). O marcador passa a D-PROD-538. Conferir de novo antes do merge (regra A5).
+- **Relatório:** [`MAIKE-TERMOS-SUPORTE-NAVEGADOR-D537-REPORT.md`](./MAIKE-TERMOS-SUPORTE-NAVEGADOR-D537-REPORT.md).
 
 ## D-PROD-534 — Senha: o administrador redefine a senha em Usuários, e Alterar senha e Sair dos outros aparelhos na Minha conta
 

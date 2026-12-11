@@ -32,6 +32,7 @@ import ToggleSwitch from '@/components/common/ToggleSwitch';
 import TrocaSenhaObrigatoriaForm from '@/components/auth/TrocaSenhaObrigatoriaForm';
 import { isAppNativo } from '@/config/runtimeConfig';
 import { lerAvisoDeExclusao } from '@/services/contaService';
+import { abrirPaginaPublica } from '@/lib/nativo/abrirPaginaPublica';
 
 /** Preferências da tela (não é sessão nem segredo): usuário e "Manter conectado". */
 const CHAVE_PREFERENCIAS = 'maike_login_preferencias';
@@ -65,6 +66,18 @@ const CAMPO_CLASSE =
  * @param {{onAutenticado: (sessao: {usuario: object, clienteId: string}) => void,
  *          entrar: (credenciais: {login: string, senha: string, lembrar?: boolean}) => Promise<object>}} props
  */
+/**
+ * Clique num documento legal do rodapé: abre a página pública como página web (D-PROD-537). Com tecla de atalho
+ * (Ctrl/⌘/Shift) o navegador segue o link do jeito dele.
+ * @param {string} pagina
+ * @returns {(e: React.MouseEvent<HTMLAnchorElement>) => void}
+ */
+const abrirDocumento = (pagina) => (e) => {
+  if (e.defaultPrevented || e.button > 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  void abrirPaginaPublica(pagina);
+};
+
 const NativeLoginForm = ({ onAutenticado, entrar }) => {
   const [preferencias] = useState(lerPreferencias);
   const [login, setLogin] = useState(preferencias.login);
@@ -338,15 +351,16 @@ const NativeLoginForm = ({ onAutenticado, entrar }) => {
 
             <div className="mt-6 text-center text-xs text-slate-400">
               <p className="lg:hidden">© {anoAtual} MAK Gestão</p>
-              {/* Links públicos (<a>, não <Link>): a tela renderiza também fora do Router nos testes. */}
+              {/* Links públicos (<a>, não <Link>): a tela renderiza também fora do Router nos testes. Ao tocar, a página
+                  pública abre como página web: no app, no navegador interno do sistema; no site, numa aba nova (D-PROD-537). */}
               <nav aria-label="Documentos legais" className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
-                <a href="/privacidade" className="underline-offset-2 hover:text-slate-600 hover:underline">Privacidade</a>
+                <a href="/privacidade" onClick={abrirDocumento("privacidade")} className="underline-offset-2 hover:text-slate-600 hover:underline">Privacidade</a>
                 <span aria-hidden>·</span>
-                <a href="/termos" className="underline-offset-2 hover:text-slate-600 hover:underline">Termos</a>
+                <a href="/termos" onClick={abrirDocumento("termos")} className="underline-offset-2 hover:text-slate-600 hover:underline">Termos</a>
                 <span aria-hidden>·</span>
-                <a href="/suporte" className="underline-offset-2 hover:text-slate-600 hover:underline">Suporte</a>
+                <a href="/suporte" onClick={abrirDocumento("suporte")} className="underline-offset-2 hover:text-slate-600 hover:underline">Suporte</a>
                 <span aria-hidden>·</span>
-                <a href="/excluir-conta" className="underline-offset-2 hover:text-slate-600 hover:underline">Excluir conta</a>
+                <a href="/excluir-conta" onClick={abrirDocumento("excluir-conta")} className="underline-offset-2 hover:text-slate-600 hover:underline">Excluir conta</a>
               </nav>
             </div>
           </form>

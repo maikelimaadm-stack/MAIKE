@@ -39,7 +39,10 @@ import MobileSheet from "@/components/common/MobileSheet";
  * perfil, no alto da folha da conta) e `centro` (o texto no meio da linha, sem ícone: o "Sair" sozinho no último
  * grupo). Os ícones são de uma cor só: o desenho no tom do texto, sobre o fundo cinza claro.
  *
- * @typedef {import("@/lib/nativo/topoNativoIos").ItemDeMenu & { valor?: string, abre?: boolean, avatar?: string, centro?: boolean }} ItemDaFolha
+ * D-PROD-537 — `ficaAberta`: a linha não fecha a folha ao tocar (a página pública abre no navegador interno do sistema
+ * por cima dela, e fechar o navegador volta a esta folha).
+ *
+ * @typedef {import("@/lib/nativo/topoNativoIos").ItemDeMenu & { valor?: string, abre?: boolean, avatar?: string, centro?: boolean, ficaAberta?: boolean }} ItemDaFolha
  */
 
 /** O ícone da página de cada símbolo que os menus usam (o item que a tela deu com ícone usa o dela). */
@@ -195,7 +198,7 @@ export default function FolhaDeMenu({ aberta, aoFechar, titulo, itens, aoEscolhe
                       )}
                       data-item={item.id}
                       onClick={() => {
-                        aoFechar();
+                        if (!item.ficaAberta) aoFechar();
                         aoEscolher(item.id);
                       }}
                     >
