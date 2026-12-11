@@ -14311,6 +14311,22 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - Links: rodapé da entrada, menu da conta no computador e seção "Privacidade e ajuda" na folha da conta do celular e no pop-up do iPhone.
   - Rewrites: `/excluir-conta` e também `/Excluir-Conta` (cada palavra em maiúscula). Em produção, as quatro rotas davam 404 porque a branch ainda não estava na `main`.
 
+## D-PROD-536 — Um interruptor só no sistema, com o visual e o movimento da chave do sistema de referência
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: os interruptores com o visual e o movimento do interruptor nativo do celular de referência, um só componente para o sistema todo · **Build novo do app:** não; chega pela atualização automática da página
+
+- **Decisão:**
+  1. **Um componente:** `src/components/common/ChaveDoSistema.jsx` é o interruptor único — um `<button role="switch">` com `aria-checked`, `data-ds-interaction="switch"` e a bolinha `.mk-chave__bola`. `ToggleSwitch`, `B1Switch` (e por ele `B1ChaveRow`, `B1Field` e o `SimNao` no celular) passam a desenhá-lo por dentro, com as mesmas props de antes. A chave do motor da página (`input switch`, D-PROD-486), que a D-PROD-521 já tinha desligado, saiu do código e do CSS.
+  2. **Visual** (`mk-toggles.css`, classe `.mk-chave`): trilho em pílula 51×31 (no computador a mesma forma em 40×24, D-PROD-502), bolinha branca redonda a 2 px da borda com sombra suave; alvo de toque de 44 px de altura.
+  3. **Movimento**, só em `transform`/`transition`: o trilho troca de cor com transição (0,25 s); a bolinha desliza com mola (`linear()` com volta de leve, `cubic-bezier` onde o motor não entende); pressionada, ela estica na horizontal (×1,26), presa ao lado em que está, e ganha um brilho de vidro (reflexo claro, bolinha um pouco translúcida com desfoque do trilho). Com `prefers-reduced-motion`, nada anda.
+  4. **Cores:** as de sempre — desligado `--ds-trilho`, ligado `--ds-acento`, bolinha `--ds-bola` (ds-selecao.css, que passa a mirar `.mk-chave`); o anel de foco é o `--ds-acento-anel` de antes. Nenhuma cor nova: a cor do ligado ainda vai ser decidida pelo proprietário no modelo.
+  5. **Acessível:** Espaço e Enter trocam (é um botão), foco visível; desativada não troca; sem `onChange` mostra o valor, sai da ordem do Tab e deixa o toque para a linha.
+- **R14 (paridade):** a mesma peça e o mesmo CSS no site, no app do iOS e no do Android; nada pergunta pela plataforma.
+- **Não muda:** caixas de marcar de verdade (listas de marcar vários, seleção de linhas, permissões, a caixa do `SimNao` no computador e no tablet); o menu de baixo, os botões e os rótulos.
+- **Fica para depois:** as regras antigas de `.b1-switch`/`.mk-ios-switch`/`button.mk-switch` em `maike-mobile-shell.css` (gerações D-PROD-95 a D-PROD-103) não alcançam mais nenhum elemento; a limpeza delas (e dos testes que as leem) é uma fatia à parte.
+- **Numeração:** a `main` indica `Próxima decisão: D-PROD-533`; as D-PROD-533 a D-PROD-535 ficam para as outras fatias abertas agora; esta é a **D-PROD-536** e o marcador passa a D-PROD-537. Conferir de novo antes do merge (regra A5).
+- **Relatório:** [`MAIKE-INTERRUPTOR-UNICO-D536-REPORT.md`](./MAIKE-INTERRUPTOR-UNICO-D536-REPORT.md).
+
 ## D-PROD-532 — Tabela padrão, registro e lançamento no modelo aprovado
 
 **Data:** 2026-12-11 · **Origem:** pedidos do proprietário: "vamos ver como poderia melhorar a minha tabela para ficar padrão e meus campos de lançamentos" e "pode implementar o modelo visual da tabela registro e lançamento", sem mudar os menus de baixo, os botões e os nomes · **Build novo do app:** não; chega pela atualização automática da página
@@ -14528,4 +14544,4 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Não muda:** os lançamentos, o rebanho, o mapa e as FKs de autoria.
 - **Relatório:** [`MAIKE-EXCLUIR-CONTA-D512-REPORT.md`](./MAIKE-EXCLUIR-CONTA-D512-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-533 -->
+<!-- Próxima decisão: D-PROD-537 -->

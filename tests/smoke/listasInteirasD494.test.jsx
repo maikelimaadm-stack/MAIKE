@@ -650,7 +650,6 @@ describe("D-PROD-494 — o sim/não dos formulários", () => {
       "src/components/cadastro/base1/B1MultiSelecao.jsx", // marcar vários
       "src/components/cadastro/base1/Base1Ui.jsx", // linhas de marcar das configurações e a caixa da grade
       "src/components/cadastro/base1/ConfiguracaoColunasLegacyDialog.jsx", // colunas visíveis
-      "src/components/common/ChaveDoSistema.jsx", // a própria chave do aparelho
       "src/components/common/SimNao.jsx", // a caixa do computador
       "src/components/lotes/FormularioMovimentacaoLote.jsx", // quais categorias mover
       "src/components/lotes/LancLotePadrao.jsx", // quais categorias lançar
@@ -690,12 +689,11 @@ describe("D-PROD-494 — travas de estilo", () => {
     return css.slice(abre + 1, css.indexOf("}", abre));
   };
 
-  it("I8: a chave do aparelho não recebe medida de campo — as dela são `!important`, com peso acima das do cadastro", () => {
+  it("I8: a chave não recebe medida de campo — as dela são `!important`, com peso acima das do cadastro (D-PROD-536)", () => {
     const css = ler("src/styles/mk-toggles.css");
-    const seletor = 'input[type="checkbox"].mk-chave-sistema:not(#mk-padrao):not(#mk-b):not(#mk-c)';
-    const corpo = regra(css, seletor);
+    const corpo = regra(css, "button.mk-chave:not(#mk-padrao):not(#mk-b) {");
     expect(corpo).not.toBe("");
-    for (const medida of ["width: auto", "height: auto", "min-height: 0", "padding: 0", "border: 0", "box-sizing: content-box", "display: inline-block"]) {
+    for (const medida of ["width: var(--mk-toggle-w)", "height: var(--mk-toggle-h)", "min-height: var(--mk-toggle-h)", "padding: 0", "border: 0"]) {
       expect(corpo, medida).toContain(`${medida} !important`);
     }
     // o motivo: as regras de campo do cadastro alcançam qualquer `input` dentro do campo, com `!important`

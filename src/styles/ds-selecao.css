@@ -60,17 +60,15 @@
   color: var(--ds-texto-botao) !important;
 }
 
-/* ── 3. Interruptor (.mk-ios-switch e .b1-switch, mk-toggles.css) ─────────────────────────── */
-:where(.mk-ios-switch, .b1-switch):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+/* ── 3. Interruptor (.mk-chave, o interruptor único — mk-toggles.css, D-PROD-536) ──────────── */
+:where(.mk-chave):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   --mk-toggle-track: var(--ds-trilho);
+  --mk-toggle-bola: var(--ds-bola);
 }
-:where(.mk-ios-switch.is-on, .b1-switch[aria-checked="true"]):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+:where(.mk-chave[aria-checked="true"]):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   --mk-toggle-track: var(--ds-acento);
 }
-:where(.mk-ios-switch .mk-ios-switch__thumb, .b1-switch .b1-switch__thumb):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  background: var(--ds-bola) !important;
-}
-:where(.mk-ios-switch, .b1-switch):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):focus-visible {
+:where(.mk-chave):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):focus-visible {
   box-shadow: 0 0 0 3px var(--ds-acento-anel) !important;
   outline: none !important;
 }
