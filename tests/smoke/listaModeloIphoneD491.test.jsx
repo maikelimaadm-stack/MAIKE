@@ -319,7 +319,8 @@ describe("L3 — o botão próprio da tela no celular", () => {
       extraToolbarNoFlutuante: [{ key: "editar-mapa", label: "Editar área", icon: <span />, onSelect: editarArea }],
     });
     expect(screen.queryByRole("button", { name: "Editar ▾" })).toBeNull();
-    expect(screen.queryByTestId("mk-dial")).toBeNull();
+    // o "+" sai; só a cápsula da troca e do ⚡ fica, acima da barra de seleção (D-PROD-522)
+    expect(document.querySelector(".mk-dial__fab")).toBeNull();
     const barra = screen.getByTestId("mk-selbar");
     const nomes = within(barra).queryAllByRole("button").map((b) => b.textContent?.trim());
     expect(nomes).toEqual(["Editar área", "Excluir"]);

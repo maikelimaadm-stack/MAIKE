@@ -1054,7 +1054,11 @@ export default function CadastroListaChrome({
       </div>
       {recordPager}
       {mobileV2 && barraDeSelecao ? (
-        <CadastroBarraSelecao texto={textoSelecao} acoes={acoesDaSelecao} />
+        <>
+          <CadastroBarraSelecao texto={textoSelecao} acoes={acoesDaSelecao} />
+          {/* D-PROD-522: na seleção o "+" sai, mas a troca de visualização e o ⚡ ficam, acima da barra de seleção */}
+          {juntoDoNovo ? <CadastroMobileDial acoes={[]} extras={juntoDoNovo} acimaDaSelecao /> : null}
+        </>
       ) : mobileV2 ? (
         <CadastroMobileDial
           extras={juntoDoNovo}

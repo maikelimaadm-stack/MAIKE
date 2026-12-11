@@ -61,6 +61,11 @@ describe("N3/N4 — a pesquisa sozinha embaixo, sem empurrar a tela", () => {
   it("a cápsula some com o + ao abrir o leque e ao rolar", () => {
     expect(css).toMatch(/\.mk-dial\.is-open \.mk-dial__extras:not\([^)]*\),\s*\.mk-dial\.is-recolhido \.mk-dial__extras/);
   });
+  it("na seleção a cápsula fica acima da barra de seleção", () => {
+    expect(css).toMatch(/\.mk-dial\.is-acima-da-selecao \.mk-dial__pilha:not\([^)]*\) \{\s*bottom: calc\(132px \+ var\(--mk-tabbar-fundo\)\);/);
+    render(<CadastroMobileDial acoes={[]} extras={<button type="button" aria-label="Mais opções" />} acimaDaSelecao />);
+    expect(screen.getByTestId("mk-dial").classList.contains("is-acima-da-selecao")).toBe(true);
+  });
   it("com o teclado aberto a página volta para onde estava", () => {
     const src = ler("src/hooks/useAlturaDoTeclado.js");
     expect(src).toMatch(/const rolagemAntes = window\.scrollY;/);

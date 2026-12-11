@@ -10,9 +10,11 @@ import { Plus } from "lucide-react";
  *   acoes: Array<{ key: string, label: string, icon: React.ReactNode, tone?: string, onSelect: () => void }>,
  *   rotulo?: string,
  *   extras?: React.ReactNode,
- * }} props `extras`: botões redondos ao lado do botão (troca de visualização e ⚡ da lista — D-PROD-522)
+ *   acimaDaSelecao?: boolean,
+ * }} props `extras`: botões redondos ao lado do botão (troca de visualização e ⚡ da lista — D-PROD-522);
+ *   `acimaDaSelecao`: com a barra do modo de seleção à vista, a cápsula sobe para ficar acima dela
  */
-export default function CadastroMobileDial({ acoes, rotulo = "Ações", extras = null }) {
+export default function CadastroMobileDial({ acoes, rotulo = "Ações", extras = null, acimaDaSelecao = false }) {
   const [aberto, setAberto] = useState(false);
   const [recolhido, setRecolhido] = useState(false);
 
@@ -47,6 +49,7 @@ export default function CadastroMobileDial({ acoes, rotulo = "Ações", extras =
       className={[
         "mk-dial",
         aberto && "is-open",
+        acimaDaSelecao && "is-acima-da-selecao",
         recolhido && !aberto && "is-recolhido",
       ]
         .filter(Boolean)

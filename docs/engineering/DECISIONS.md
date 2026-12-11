@@ -14318,7 +14318,7 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **O que incomodava:** com a pesquisa aberta, a barra de baixo e o botão de Novo continuavam à vista, a pesquisa ficava acima deles e a página subia quando o teclado abria. A troca lista ↔ cartões e o ⚡ ficavam na linha do filtro, longe do Novo.
 - **Decisão:**
   1. A troca de visualização e o ⚡ saem da linha do filtro e ficam numa cápsula à esquerda do botão de Novo, embaixo à direita (botões de 44). A linha do filtro fica só com o filtro e a lupa. Troca o item 2 da D-PROD-521 nessa parte.
-  2. A cápsula some junto com o "+" quando o leque de ações abre, quando a lista rola para baixo e no modo de seleção (a barra de seleção ocupa o lugar).
+  2. A cápsula some junto com o "+" quando o leque de ações abre e quando a lista rola para baixo. No modo de seleção o "+" sai, mas a cápsula fica, logo acima da barra de seleção, para a pessoa poder trocar a visualização (por exemplo, abrir o registro marcado pelo ⚡).
   3. Com a pesquisa à vista, a barra de baixo e o botão de Novo saem (no iPhone a barra do sistema some junto, porque a âncora dela some). A pesquisa desce para o pé da tela e sobe com o teclado.
   4. Quando o teclado abre, a página volta para a posição em que estava, para não ser empurrada para cima.
 - Só camada visual: mesmos botões, mesmos itens no ⚡. Cores e medidas do Design System. Igual no app e no site (R14) e no iPhone (R15).

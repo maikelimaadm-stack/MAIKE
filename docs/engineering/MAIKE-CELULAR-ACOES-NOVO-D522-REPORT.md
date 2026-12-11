@@ -19,7 +19,7 @@ Depois da D-PROD-521, o proprietário pediu:
 | Teclado abrindo | a página subia | a página volta para onde estava |
 
 - No registro (sem troca de visualização) a cápsula tem só o ⚡.
-- A cápsula some junto com o + ao abrir o leque, ao rolar a lista para baixo e no modo de seleção.
+- A cápsula some junto com o + ao abrir o leque e ao rolar a lista para baixo. No modo de seleção o + sai e a cápsula fica, acima da barra de seleção.
 - No iPhone a barra do sistema some durante a pesquisa porque a âncora dela some (mesmo mecanismo da D-PROD-480).
 
 ## Arquivos
