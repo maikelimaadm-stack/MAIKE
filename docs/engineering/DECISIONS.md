@@ -14785,11 +14785,26 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R14/R15:** a mesma regra no app (iPhone e Android), no site no computador e no site no celular. Sem build novo.
 - **Relatório:** [`MAIKE-VISUAL-TELAS-D555-REPORT.md`](./MAIKE-VISUAL-TELAS-D555-REPORT.md).
 
+## D-PROD-556 — Campo Lote no desenho das atividades (Estoque, venda, cocho e abastecimento)
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: organizar os lançamentos de estoque com lotes; ele viu o desenho do campo Lote ("ok vamos resolver isso logo") · **Tipo:** visual (a configuração foi a D-PROD-550) · **Migration:** nenhuma
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-555 (a PR #652 reserva a D-PROD-553 e a PR #653 reservava a D-PROD-554). Antes do merge, a #653 levou a D-PROD-554, a `main` passou a indicar `Próxima decisão: D-PROD-555` e a PR #652 passou a reservar a D-PROD-555; para não duplicar, esta é a **D-PROD-556** (regra A5). O marcador passa a D-PROD-557. Conferir de novo antes do merge.
+
+- **Automático:** a caixa cinza "Automático pelo vencimento" com uma linha por lote usado (nome · quantidade na unidade do estoque), a mesma das atividades (D-PROD-540). O lote vencido entra só com o nome em vermelho, sem aviso.
+- **Escolher lotes:** uma linha por lote com o nome, "Vence dd/mm/aaaa" (vencido: "Vencido em dd/mm/aaaa", em vermelho), o campo da quantidade e o saldo travado ("X de 🔒Y"), e embaixo "Usando X de Y". O link troca para "Voltar para automático". Sai o aviso amarelo "Vence em N dias" do campo (fica na janela do Saldo por lote).
+- **Textos de apoio:** "Escolha o depósito para ver os lotes.", "Informe a quantidade para ver de qual lote sai.", "Sem a lista dos lotes agora (sem internet). Ao salvar, sai do lote que vence primeiro." no cinza das notas; "Nenhum lote com saldo neste depósito." e os erros da soma no amarelo das notas de alerta.
+- **Peças:** as classes que já existem (`mk-ati__auto`, `mk-ati__lote`, `mk-mv__cat`, `mk-mv__qtd-ed`, `mk-mv__qtd-max`, `mk-mv__resumo`, `mk-lt__nota`) e quatro regras novas `mk-lotes*` em `lancar-atividade.css`, só com tokens `--ds-*` (tema escuro junto).
+- **Onde vale:** em todo lugar que usa o `CampoLotes`: saída e transferência do Estoque, venda e retificação no financeiro, cocho e abastecimento. Mesmo comportamento, mesmos `data-testid`, mesmo corpo enviado.
+- **R14/R15:** igual no app (iPhone e Android) e no site, no computador e no celular. Sem build novo.
+- **Testes:** `estoqueLoteCampo` passa a conferir a linha do lote no desenho novo e o "Usando".
+- **Relatório:** [`MAIKE-ESTOQUE-LOTES-VISUAL-D556-REPORT.md`](./MAIKE-ESTOQUE-LOTES-VISUAL-D556-REPORT.md).
+
 ## D-PROD-557 — Sincronização: o aparelho tira o que não existe mais no servidor
 
 **Data:** 2026-12-11 · **Origem:** pedido do dono: depois de apagar pelo banco as atividades e os lançamentos de estoque, as tarefas continuaram no aparelho ("pelo aparelho ele deveria pegar a sincronização também") · **Migration:** nenhuma
 
-> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-557 (a D-PROD-554 e a D-PROD-555 já estão na main, das PRs #653 e #652, e a PR #654 reserva a D-PROD-556). O marcador passa a D-PROD-558. Conferir de novo antes do merge.
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-557 (da D-PROD-554 à D-PROD-556 já estão na main, das PRs #653, #652 e #654). O marcador passa a D-PROD-558. Conferir de novo antes do merge.
 
 - **Contexto:** a sincronização incremental (D-PROD-309/345) só vê exclusão pela linha `delete` no histórico; registro apagado direto no banco ficava para sempre na cópia do aparelho.
 - **Decisão (1 — servidor):** todo recurso com `GET /…/mudancas` ganha `POST /…/mudancas/conferir` (`{ ids }`, até 2000, padrão `[A-Za-z0-9_-]{1,64}`), que devolve `{ ausentes }`: os ids que não existem para o tenant de quem pede.

@@ -1,7 +1,12 @@
 import React, { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { listarLotesDisponiveis } from "@/services/estoqueConsultaService";
-import { avisoDoLote, diaMes, erroDaEscolha, sugestaoFefo, usaLoteVencidoNaEscolha } from "@/lib/estoqueLotesRegras";
+import { Lock } from "lucide-react";
+import { erroDaEscolha, sugestaoFefo, usaLoteVencidoNaEscolha } from "@/lib/estoqueLotesRegras";
+import "@/styles/lancar-atividade.css";
+
+/** AAAA-MM-DD → dd/mm/aaaa. @param {string} dia */
+const diaBr = (dia) => (/^\d{4}-\d{2}-\d{2}/.test(dia) ? `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}` : dia);
 
 const fmt = (/** @type {unknown} */ v) => {
   const n = Number(v);
@@ -79,75 +84,96 @@ export default function CampoLotes({ empresaId, produto, localId, quantidade, lo
   }, [vencidoAgora, erroAgora, produto?.controla_lote]);
   if (!produto?.controla_lote) return null;
   if (!localId) {
-    return <p className={`${className} text-[12px] text-[var(--ds-texto-2)]`} data-testid={`${testId}-sem-deposito`}>Escolha o depósito para ver os lotes.</p>;
+    return <p className={`${className} mk-lt__nota`} data-testid={`${testId}-sem-deposito`}>Escolha o depósito para ver os lotes.</p>;
   }
   // D-PROD-550: a unidade de estoque do cadastro (UN, SC, LT…), não só L ou kg.
   const unidade = !data?.unidade || data.unidade === "KG" ? "kg" : String(data.unidade);
   const manual = Array.isArray(escolha);
   const sugestao = sugestaoFefo(lotes, total);
   const erro = mantem || semLista ? "" : erroDaEscolha(escolha, total, lotes);
-  const rotulo = (/** @type {any} */ l) => `${l?.lote_fabricante ?? (l?._daLinha ? "Lote já usado nesta linha" : "Sem lote")}${l?.data_validade ? ` · vence ${diaMes(l.data_validade)}` : ""}`;
+  const nome = (/** @type {any} */ l) => l?.lote_fabricante ?? (l?._daLinha ? "Lote já usado nesta linha" : "Sem lote");
   const qtdManual = (/** @type {string} */ id) => escolha?.find((f) => f.id === id)?.quantidade ?? "";
   const mudarQtd = (/** @type {string} */ id, /** @type {string} */ valor) => {
     const outros = (escolha ?? []).filter((f) => f.id !== id);
     onMudar({ lotes: valor ? [...outros, { id, quantidade: valor }] : outros, confirmaVencido: false });
   };
+  const soma = (escolha ?? []).reduce((t, f) => t + (Number(String(f.quantidade).replace(",", ".")) || 0), 0);
+  // D-PROD-556: o desenho do lote das atividades (D-PROD-540). Automático = caixa cinza com uma linha por lote usado;
+  // o vencido só com o nome em vermelho, sem aviso. "Escolher lotes" = uma linha por lote, "X de 🔒saldo" e "Usando".
   return (
-    <div className={`${className} rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-3 text-[13px]`} data-testid={testId}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-semibold">Lote</span>
+    <div className={`${className} mk-lotes`} data-testid={testId}>
+      <div className="mk-lotes__topo">
+        <span className="mk-lotes__tit">Lote</span>
         <button
           type="button"
-          className="tb-btn"
+          className="mk-ati__link"
           disabled={desabilitado || (semLista && !manual)}
           onClick={() => onMudar({ lotes: manual ? null : sugestao.fatias.map((f) => ({ id: f.id, quantidade: String(f.quantidade).replace(".", ",") })), confirmaVencido: false })}
           data-testid={`${testId}-alternar`}
         >
-          {manual ? "Usar a sugestão (vence primeiro)" : "Escolher lotes"}
+          {manual ? "Voltar para automático" : "Escolher lotes"}
         </button>
       </div>
-      {isLoading ? <p className="mt-1 text-[12px]">Carregando lotes…</p> : null}
+      {isLoading ? <p className="mk-lt__nota">Lendo os lotes…</p> : null}
       {semLista ? (
-        <p className="mt-1 text-[12px] text-[var(--ds-texto-2)]" data-testid={`${testId}-sem-lista`}>Lista de lotes indisponível agora (sem internet). Ao enviar, sai do lote que vence primeiro.</p>
+        <p className="mk-lt__nota" data-testid={`${testId}-sem-lista`}>Sem a lista dos lotes agora (sem internet). Ao salvar, sai do lote que vence primeiro.</p>
       ) : null}
-      {!isLoading && !semLista && !lotes.length ? <p className="mt-1 text-[12px]" data-testid={`${testId}-vazio`}>Nenhum lote com saldo neste depósito.</p> : null}
+      {!isLoading && !semLista && !lotes.length ? <p className="mk-lt__nota mk-lt__nota--alerta" data-testid={`${testId}-vazio`}>Nenhum lote com saldo neste depósito.</p> : null}
       {mantem ? (
-        <p className="mt-1 text-[12px] text-[var(--ds-texto-2)]" data-testid={`${testId}-mantidos`}>{mantidos}</p>
+        <p className="mk-lt__nota" data-testid={`${testId}-mantidos`}>{mantidos}</p>
       ) : null}
       {!manual && !mantem && lotes.length ? (
-        <ul className="mt-1 space-y-1" data-testid={`${testId}-sugestao`}>
-          {sugestao.fatias.length ? sugestao.fatias.map((f) => (
-            <li key={f.id} className="flex flex-wrap justify-between gap-x-2">
-              <span>{rotulo(lotes.find((x) => x.id === f.id))}</span>
-              <span className="tabular-nums">{fmt(f.quantidade)} {unidade}</span>
-            </li>
-          )) : <li className="text-[12px] text-[var(--ds-texto-2)]">Informe a quantidade para ver a sugestão.</li>}
-        </ul>
+        sugestao.fatias.length ? (
+          <div className="mk-ati__auto" data-testid={`${testId}-sugestao`}>
+            <span className="mk-ati__auto-tit">Automático pelo vencimento</span>
+            {sugestao.fatias.map((f) => {
+              const l = lotes.find((x) => x.id === f.id);
+              return (
+                <span key={f.id} className="mk-ati__auto-lin">
+                  <b className={l?.vencido ? "is-vencido" : undefined}>{nome(l)}</b> · {fmt(f.quantidade)} {unidade}
+                </span>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="mk-lt__nota" data-testid={`${testId}-sugestao`}>Informe a quantidade para ver de qual lote sai.</p>
+        )
       ) : null}
       {manual ? (
-        <ul className="mt-1 space-y-2" data-testid={`${testId}-manual`}>
+        <div className="mk-lotes__lista" data-testid={`${testId}-manual`}>
           {lotes.map((l) => (
-            <li key={l.id} className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-              <span>
-                {rotulo(l)} <span className="text-[12px] text-[var(--ds-texto-2)]">(saldo {fmt(l.quantidade_disponivel)} {unidade})</span>
-                {avisoDoLote(l) ? <span className="ml-1 text-[12px] font-semibold text-[var(--ds-aviso-texto)]">{avisoDoLote(l)}</span> : null}
+            <div key={l.id} className="mk-mv__cat mk-ati__lote">
+              <span className="mk-mv__cat-txt">
+                <span className="mk-mv__cat-nome">{nome(l)}</span>
+                <span className={`mk-ati__lote-venc${l.vencido ? " is-vencido" : ""}`}>{l.data_validade ? `${l.vencido ? "Vencido em" : "Vence"} ${diaBr(l.data_validade)}` : "Sem validade"}</span>
               </span>
-              <input
-                type="text"
-                inputMode="decimal"
-                className="mg-input min-w-0 w-full text-right tabular-nums sm:w-28"
-                value={qtdManual(l.id)}
-                disabled={desabilitado}
-                onChange={(e) => mudarQtd(l.id, e.target.value.replace(/[^0-9,]/g, ""))}
-                placeholder="0"
-                aria-label={`Quantidade do lote ${l.lote_fabricante ?? ""}`}
-                data-testid={`${testId}-qtd-${l.id}`}
-              />
-            </li>
+              <span className="mk-mv__qtd">
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  className="mk-mv__qtd-ed"
+                  value={qtdManual(l.id)}
+                  disabled={desabilitado}
+                  onChange={(e) => mudarQtd(l.id, e.target.value.replace(/[^0-9,]/g, ""))}
+                  placeholder="0"
+                  aria-label={`Quantidade do lote ${l.lote_fabricante ?? ""}`.trim()}
+                  data-testid={`${testId}-qtd-${l.id}`}
+                />
+                <span className="mk-mv__de">de</span>
+                <span className="mk-mv__qtd-max" aria-readonly="true" aria-label={`saldo do lote ${fmt(l.quantidade_disponivel)} ${unidade}`}>
+                  <Lock size={12} aria-hidden />
+                  {fmt(l.quantidade_disponivel)}
+                </span>
+              </span>
+            </div>
           ))}
-        </ul>
+          <div className="mk-mv__resumo" data-testid={`${testId}-usando`}>
+            <span>Usando</span>
+            <strong>{`${fmt(soma)} de ${fmt(total)} ${unidade}`}</strong>
+          </div>
+        </div>
       ) : null}
-      {erro ? <p className="mt-1 text-[12px] text-[var(--ds-erro)]" role="alert" data-testid={`${testId}-erro`}>{erro}</p> : null}
+      {erro ? <p className="mk-lt__nota mk-lt__nota--alerta" role="alert" data-testid={`${testId}-erro`}>{erro}</p> : null}
     </div>
   );
 }
