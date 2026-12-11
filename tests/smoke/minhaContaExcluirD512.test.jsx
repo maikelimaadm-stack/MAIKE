@@ -133,7 +133,7 @@ describe("Minha conta (D-PROD-512)", () => {
   it("dono vê o dono, 'Você é o dono', transferir e excluir organização", async () => {
     rede.situacao.mockResolvedValue(situacaoDono());
     montar();
-    expect((await screen.findByTestId("dono-organizacao")).textContent).toBe("Dono da organização: Maria");
+    expect((await screen.findByTestId("dono-organizacao")).textContent).toBe("Maria");
     expect(screen.getByTestId("voce-e-dono").textContent).toBe("Você é o dono");
     expect(await screen.findByTestId("botao-excluir-organizacao")).toBeTruthy();
     expect(screen.getByTestId("botao-transferir-propriedade")).toBeTruthy();
@@ -143,7 +143,7 @@ describe("Minha conta (D-PROD-512)", () => {
   it("admin não-dono não vê excluir organização nem transferir, mas vê quem é o dono", async () => {
     rede.situacao.mockResolvedValue(situacaoNaoDono());
     montar();
-    expect((await screen.findByTestId("dono-organizacao")).textContent).toBe("Dono da organização: Carlos");
+    expect((await screen.findByTestId("dono-organizacao")).textContent).toBe("Carlos");
     expect(screen.queryByTestId("voce-e-dono")).toBeNull();
     expect(screen.queryByTestId("botao-excluir-organizacao")).toBeNull();
     expect(screen.queryByTestId("botao-transferir-propriedade")).toBeNull();
@@ -204,6 +204,32 @@ describe("Minha conta (D-PROD-512)", () => {
     expect((await screen.findByTestId("erro-transferencia")).textContent).toMatch(/Escolha outro usuário ativo/);
     expect(screen.queryByTestId("sucesso-transferencia")).toBeNull();
     expect(screen.getByTestId("botao-transferir-propriedade")).toBeTruthy();
+  });
+
+  it("D-PROD-529: modelo A final — quem está na conta no meio, o perfil e a organização com ícones sem fundo e as duas exclusões em vermelho num cartão só", async () => {
+    rede.situacao.mockResolvedValue(situacaoDono());
+    montar();
+    await screen.findByTestId("voce-e-dono");
+    const tela = screen.getByTestId("minha-conta");
+    expect(tela.querySelector(".mk-fm__quem--centro .mk-fm__quem-nome")?.textContent).toBe("Maria");
+    expect([...tela.querySelectorAll(".mk-fm__secao")].map((s) => s.getAttribute("aria-label"))).toEqual([
+      "Perfil",
+      "Organização",
+      "Excluir",
+    ]);
+    expect(screen.getByTestId("funcao-na-conta").querySelector(".mk-fm__valor")?.textContent).toBe("Administrador");
+    expect(screen.getByTestId("funcao-na-conta").querySelector(".mk-fm__icone svg")).toBeTruthy();
+    expect(screen.getByTestId("bloco-dono").textContent).toContain("Transferir propriedade");
+    const org = screen.getByTestId("botao-excluir-organizacao");
+    const conta = screen.getByTestId("botao-excluir-conta");
+    expect(org.closest(".mk-fm__grupo")).toBe(conta.closest(".mk-fm__grupo"));
+    for (const botao of [org, conta]) {
+      expect(botao.classList.contains("mk-fm__linha")).toBe(true);
+      expect(botao.classList.contains("is-destrutivo")).toBe(true);
+      expect(botao.classList.contains("is-centro")).toBe(false);
+      expect(botao.querySelector(".mk-fm__icone svg")).toBeTruthy();
+    }
+    expect(conta.closest(".mk-fm__secao")?.querySelectorAll(".mk-fm__explica")).toHaveLength(2);
   });
 
   it("o menu do usuário do Layout leva a Minha conta, sem depender de permissão", () => {
