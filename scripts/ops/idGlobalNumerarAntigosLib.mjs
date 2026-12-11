@@ -1,5 +1,5 @@
 /**
- * D-PROD-527 — numera os lançamentos que já existiam antes do ID Global.
+ * D-PROD-528 — numera os lançamentos que já existiam antes do ID Global.
  *
  * A regra é a mesma do gancho do auditService: um lançamento ganha número quando o evento de auditoria de CRIAÇÃO dele
  * existe (ACOES_DE_CRIACAO_POR_ENTIDADE). Para os antigos, o número sai do próprio AuditLog, por organização, na ordem

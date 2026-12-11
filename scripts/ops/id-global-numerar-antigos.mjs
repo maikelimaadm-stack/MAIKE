@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * D-PROD-527 — dá o ID Global aos lançamentos que já existiam. Ver idGlobalNumerarAntigosLib.mjs.
+ * D-PROD-528 — dá o ID Global aos lançamentos que já existiam. Ver idGlobalNumerarAntigosLib.mjs.
  *
  * Uso:
  *   node scripts/ops/id-global-numerar-antigos.mjs --sql            imprime o SQL (para o SQL Editor), nada é gravado

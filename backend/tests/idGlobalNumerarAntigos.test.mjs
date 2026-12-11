@@ -1,5 +1,5 @@
 /**
- * D-PROD-527 — os lançamentos que já existiam ganham o ID Global. PostgreSQL real.
+ * D-PROD-528 — os lançamentos que já existiam ganham o ID Global. PostgreSQL real.
  *
  * Prova:
  *  - NA-01  numera por organização, na ordem de criação do evento de auditoria; só criação de lançamento numera;
@@ -56,7 +56,7 @@ const numerosDo = async (/** @type {string} */ clienteId) =>
 const contadorDo = async (/** @type {string} */ clienteId) =>
   (await prisma().entidadeCodigoSequencia.findFirst({ where: { cliente_id: clienteId, entidade: 'IdGlobal' } }))?.proximo_valor;
 
-describe('D-PROD-527 — numerar os lançamentos antigos', () => {
+describe('D-PROD-528 — numerar os lançamentos antigos', () => {
   test('NA-01 por organização, na ordem de criação, só lançamentos, com o rastro do evento', async () => {
     const a = await criarTenant();
     const b = await criarTenant();
