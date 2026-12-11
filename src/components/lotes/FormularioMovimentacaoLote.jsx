@@ -38,6 +38,57 @@ export function avisoDoCochoNoDestino({ areaId, empresaId, pontos, eventos, hoje
 }
 
 /**
+ * D-PROD-538: peso médio da categoria = média PONDERADA pelas cabeças entre os grupos COM peso
+ * (Σ peso × cabeças ÷ Σ cabeças). Antes ficava o peso do PRIMEIRO grupo da categoria. Grupo sem peso não entra
+ * (não puxa a média para zero); nenhum com peso → 0. Duas casas decimais.
+ * @param {any[]} lotes
+ */
+export function pesoMedioPonderadoDaCategoria(lotes) {
+  let cabecas = 0;
+  let soma = 0;
+  for (const lote of lotes || []) {
+    const peso = Number(lote?.peso_medio_kg);
+    const cab = Number(lote?.quantidade_cabecas);
+    if (!(Number.isFinite(peso) && peso > 0) || !(Number.isFinite(cab) && cab > 0)) continue;
+    cabecas += cab;
+    soma += peso * cab;
+  }
+  return cabecas > 0 ? Math.round((soma / cabecas) * 100) / 100 : 0;
+}
+
+/**
+ * Os grupos por categoria do cadastro (D-PROD-435), com o total de cabeças e o peso médio ponderado (D-PROD-538).
+ * @param {any[]} lotesOriginais
+ * @returns {Record<string, { categoria: string, quantidade_total: number, peso_medio: number, lotes: any[] }>}
+ */
+export function agruparCategoriasParaMover(lotesOriginais) {
+  const grupos = (lotesOriginais || []).reduce((acc, lote) => {
+    const cat = categoriaDoGrupo(lote).toUpperCase(); // D-PROD-435: a categoria do cadastro
+    if (!acc[cat]) acc[cat] = { categoria: cat, quantidade_total: 0, peso_medio: 0, lotes: [] };
+    acc[cat].quantidade_total += lote.quantidade_cabecas || 0;
+    acc[cat].lotes.push(lote);
+    return acc;
+  }, /** @type {Record<string, any>} */ ({}));
+  for (const grupo of Object.values(grupos)) grupo.peso_medio = pesoMedioPonderadoDaCategoria(grupo.lotes);
+  return grupos;
+}
+
+/**
+ * D-PROD-538: a quantidade de cabeças só aceita número INTEIRO (de 0 até o máximo). "" limpa o campo; decimal,
+ * negativo ou acima do máximo → null (o campo fica como estava).
+ * @param {string} texto
+ * @param {number} maximo
+ * @returns {number | "" | null}
+ */
+export function quantidadeDeCabecasDigitada(texto, maximo) {
+  const v = String(texto ?? "").trim();
+  if (v === "") return "";
+  if (!/^\d+$/.test(v)) return null;
+  const n = Number(v);
+  return n <= Number(maximo) ? n : null;
+}
+
+/**
  * Mover o gado (D-PROD-432). D-PROD-440 (fatia 4): a movimentação NÃO pergunta nada sobre o cocho. Saíram a pergunta
  * "Deseja fechar o consumo antes de mover?" (com a etapa que fechava o ciclo pedindo a sobra) e a de "aproveitar sobra
  * no destino": o servidor abre e fecha as passagens do cocho na mesma transação da movimentação, e o gado que entra
@@ -57,20 +108,7 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
     const areaDestino = areaDestinoPreSelecionada;
 
     // Agrupar lotes por categoria e pré-preencher movimentações
-    const categoriasPorLote = lotesOriginais.reduce((acc, lote) => {
-      const cat = categoriaDoGrupo(lote).toUpperCase(); // D-PROD-435: a categoria do cadastro
-      if (!acc[cat]) {
-        acc[cat] = {
-          categoria: cat,
-          quantidade_total: 0,
-          peso_medio: lote.peso_medio_kg || 0,
-          lotes: []
-        };
-      }
-      acc[cat].quantidade_total += lote.quantidade_cabecas || 0;
-      acc[cat].lotes.push(lote);
-      return acc;
-    }, {});
+    const categoriasPorLote = agruparCategoriasParaMover(lotesOriginais);
 
     const movimentacoesPre = Object.values(categoriasPorLote).map((cat) => ({
       categoria: cat.categoria,
@@ -139,27 +177,14 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
   }), [formData.area_entrada_id, formData.data_movimentacao, empresaSelecionadaId, cochosDaFazenda]);
 
   // Agrupar lotes por categoria
-  const categoriasPorLote = lotesOriginais.reduce((acc, lote) => {
-    const cat = categoriaDoGrupo(lote).toUpperCase(); // D-PROD-435: a categoria do cadastro
-    if (!acc[cat]) {
-      acc[cat] = {
-        categoria: cat,
-        quantidade_total: 0,
-        peso_medio: lote.peso_medio_kg || 0,
-        lotes: []
-      };
-    }
-    acc[cat].quantidade_total += lote.quantidade_cabecas || 0;
-    acc[cat].lotes.push(lote);
-    return acc;
-  }, {});
+  const categoriasPorLote = agruparCategoriasParaMover(lotesOriginais);
 
   const handleMovimentacaoChange = (index, field, value) => {
     setFormData((prev) => {
       const novasMovimentacoes = [...prev.movimentacoes];
       novasMovimentacoes[index] = {
         ...novasMovimentacoes[index],
-        [field]: field === 'quantidade' || field === 'peso_medio' ? value === '' ? '' : parseFloat(value) || 0 : value
+        [field]: field === 'peso_medio' ? value === '' ? '' : parseFloat(value) || 0 : value
       };
       return { ...prev, movimentacoes: novasMovimentacoes };
     });
@@ -306,7 +331,7 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
                   {!todos && marcada &&
                   <span className="mk-mv__qtd">
                       <input type="number" inputMode="numeric" min="1" max={mov.quantidade_maxima} aria-label={`Quantidade de ${mov.categoria}`} className="mk-mv__qtd-ed" value={mov.quantidade}
-                        onChange={(e) => { const v = e.target.value; if (v === '' || parseFloat(v) <= mov.quantidade_maxima) handleMovimentacaoChange(index, 'quantidade', v); }} />
+                        onChange={(e) => { const v = quantidadeDeCabecasDigitada(e.target.value, mov.quantidade_maxima); if (v !== null) handleMovimentacaoChange(index, 'quantidade', v); }} />
                       <span className="mk-mv__de">de</span>
                       <span className="mk-mv__qtd-max" aria-readonly="true" aria-label={`total ${mov.quantidade_maxima}`}><Lock size={12} aria-hidden />{mov.quantidade_maxima}</span>
                     </span>

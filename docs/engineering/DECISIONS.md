@@ -14639,4 +14639,28 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R14/R15:** a mesma regra no app (iPhone e Android), no site no computador e no site no celular. Sem build novo.
 - **Relatório:** [`MAIKE-MAPA-COR-FILTRO-D536-REPORT.md`](./MAIKE-MAPA-COR-FILTRO-D536-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-541 -->
+## D-PROD-538 — Datas do dia certo e peso médio ponderado no manejo
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: revisar o sistema tela por tela e corrigir os bugs achados (configuração, sem visual) · **Migration:** nenhuma
+
+- O lançamento do bebedouro abre com a data de hoje no fuso da fazenda (antes, depois das 21h, abria com o dia seguinte).
+- Os históricos e o resumo da suplementação leem AAAA-MM-DD pelos números, sem fuso: não mostram mais o dia anterior nem jogam o dia 1 no mês anterior.
+- Movimentação de lote: o peso médio da categoria é a média ponderada pelas cabeças, e o campo de cabeças só aceita inteiro.
+- Mudança de categoria: linha marcada incompleta ou com quantidade não inteira é recusada com aviso, em vez de descartada em silêncio.
+- **R14/R15:** a mesma regra no app (iPhone e Android), no site no computador e no site no celular. Sem build novo.
+- **Relatório:** [`MAIKE-DATAS-PESO-D538-REPORT.md`](./MAIKE-DATAS-PESO-D538-REPORT.md).
+
+## D-PROD-551 — Entrada de animais sem duplicar e total da entrada de estoque às claras
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: revisar o sistema tela por tela e corrigir os bugs achados (configuração, sem visual) · **Migration:** nenhuma
+
+> **Numeração:** nasceu D-PROD-535. Antes do merge, a `main` deu a D-PROD-535 à lista curta presa ao campo (PR #646) e as PRs abertas reservam até a D-PROD-550; `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-551, que é esta (regra A5). O marcador passa a D-PROD-552.
+
+- Entrada de animais: se o anexo falha depois de criar a entrada, a entrada fica salva, o aviso diz que só o anexo não foi, e salvar de novo edita a mesma entrada (antes criava outra, com as cabeças em dobro).
+- Entrada de estoque: ao digitar o total, a tela mostra o total que será gravado (o servidor grava quantidade × unitário com 4 casas) e o total da entrada soma o gravado.
+- Total pequeno com quantidade grande tem aviso próprio, não mais "Valor zero".
+- Gravar o total digitado exato exige mais casas no custo (migration): fica para decisão do proprietário.
+- **R14/R15:** a mesma regra no app (iPhone e Android), no site no computador e no site no celular. Sem build novo.
+- **Relatório:** [`MAIKE-ENTRADA-TOTAL-D551-REPORT.md`](./MAIKE-ENTRADA-TOTAL-D551-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-552 -->

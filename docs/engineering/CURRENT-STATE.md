@@ -19,6 +19,26 @@ rollout pausado **D-PROD-41**)
 - Empilhado sobre o PR de configuração (D-PROD-531). "Escolher lote" ligado (os lotes escolhidos vão ao servidor; no automático, nada). A Área é opcional ("Opcional", com "de 🔒" e "Usar o que falta").
 - Decisão: D-PROD-540. Relatório: [`MAIKE-ATIVIDADES-VISUAL-D540-REPORT.md`](./MAIKE-ATIVIDADES-VISUAL-D540-REPORT.md).
 
+## Missão ativa (2026-12-11) — MAIKE-ENTRADA-TOTAL: Entrada de animais sem duplicar e total da entrada de estoque às claras (D-PROD-551)
+
+- Entrada de animais: se o anexo falha depois de criar a entrada, a entrada fica salva, o aviso diz que só o anexo não foi, e salvar de novo edita a mesma entrada (antes criava outra, com as cabeças em dobro).
+- Entrada de estoque: ao digitar o total, a tela mostra o total que será gravado (o servidor grava quantidade × unitário com 4 casas) e o total da entrada soma o gravado.
+- Total pequeno com quantidade grande tem aviso próprio, não mais "Valor zero".
+- Gravar o total digitado exato exige mais casas no custo (migration): fica para decisão do proprietário.
+- Só configuração, sem visual, sem banco. Igual no app e no site (R14) e no iPhone e no Android (R15).
+- Decisão: D-PROD-551. Relatório: [`MAIKE-ENTRADA-TOTAL-D551-REPORT.md`](./MAIKE-ENTRADA-TOTAL-D551-REPORT.md).
+
+
+## Missão ativa (2026-12-11) — MAIKE-DATAS-PESO: Datas do dia certo e peso médio ponderado no manejo (D-PROD-538)
+
+- O lançamento do bebedouro abre com a data de hoje no fuso da fazenda (antes, depois das 21h, abria com o dia seguinte).
+- Os históricos e o resumo da suplementação leem AAAA-MM-DD pelos números, sem fuso: não mostram mais o dia anterior nem jogam o dia 1 no mês anterior.
+- Movimentação de lote: o peso médio da categoria é a média ponderada pelas cabeças, e o campo de cabeças só aceita inteiro.
+- Mudança de categoria: linha marcada incompleta ou com quantidade não inteira é recusada com aviso, em vez de descartada em silêncio.
+- Só configuração, sem visual, sem banco. Igual no app e no site (R14) e no iPhone e no Android (R15).
+- Decisão: D-PROD-538. Relatório: [`MAIKE-DATAS-PESO-D538-REPORT.md`](./MAIKE-DATAS-PESO-D538-REPORT.md).
+
+
 ## Missão ativa (2026-12-11) — MAIKE-MAPA-COR-FILTRO: Cor em lote sem apagar o desenho, filtro de responsável e ruas ou satélite lembrado (D-PROD-536)
 
 - Definir cor em lote só manda a geometria quando ela é a gravada exata, com a versão vista; sem ela vai só a cor (antes podia gravar o desenho vazio).

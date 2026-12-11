@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { excluirTransferenciaDeposito } from "@/services/suplementacaoHistoricoService";
 import { formatKg } from "./formatters";
+import { formatDateBR } from "@/components/utils/pecuariaUtils";
 import { getMapaCachedData, refreshMapaCacheEntry } from "@/services/mapaCacheService";
 import { CANCELAMENTO_TRANSFERENCIA_DEPOSITO_HABILITADO, MENSAGEM_ESTORNO_SUSPENSO } from "@/domain/estornos/politicaEstorno";
 import { confirmarExclusao } from "@/lib/maikeConfirmar";
@@ -182,10 +183,8 @@ export default function HistoricoDepositoSuplementacao({ deposito }) {
         // D-PROD-301: o que espera envio não está no servidor: corrige-se em "Aguardando envio" no depósito.
         const ehMovimentoDeposito = !movimentacao._aguardandoEnvio && (movimentacao.origem_sistema === "deposito" || movimentacao.exclusao_somente_em === "deposito" || ["transferencia_recebida", "transferencia_enviada"].includes(movimentacao.tipo_detalhado));
 
-        const dataRaw = movimentacao.data_movimentacao || "";
-        const dataDisplay = dataRaw.includes("T")
-          ? dataRaw.split("T")[0].split("-").reverse().join("/")
-          : new Date(dataRaw).toLocaleDateString("pt-BR");
+        // D-PROD-538: o dia pelos números do texto (sem fuso); `new Date("AAAA-MM-DD")` mostrava o dia anterior no Brasil.
+        const dataDisplay = formatDateBR(movimentacao.data_movimentacao);
 
         const destinoLabel = movimentacao.tipo_detalhado === "suplementacao"
           ? "Suplementação"
