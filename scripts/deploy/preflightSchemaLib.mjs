@@ -239,6 +239,9 @@ export const COLUNAS_EXIGIDAS = Object.freeze([
   // apontamento; sem a migration `20261215100000_atividades_maquina_mao_de_obra`, `/processos-area` responde 500.
   ['ApontamentoAtividadeMaquina', 'leitura_final'],
   ['ApontamentoAtividadeMaoObra', 'parceiro_id'],
+  // MAIKE-ID-GLOBAL: toda criação de lançamento grava o número na `registro_global`, na mesma transação; sem a
+  // migration `20261218100000_registro_global`, criar qualquer lançamento responde 500.
+  ['registro_global', 'id_global'],
 ]);
 
 /**

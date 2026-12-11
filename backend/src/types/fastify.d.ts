@@ -42,6 +42,12 @@ declare module 'fastify' {
   interface RequestContexto {
     /** Correlation id da requisição; obrigatório no AuditLog. */
     requestId: string;
+    /**
+     * MAIKE-ID-GLOBAL: o UUID do aparelho (cabeçalho `X-Maike-Aparelho`, gerado uma
+     * vez por instalação do app), normalizado, ou `null`. Só rastreabilidade: nunca
+     * tenant nem autorização.
+     */
+    aparelhoId: string | null;
     /** Nulo até a rota exigir autenticação. */
     auth: AuthContext | null;
     /**

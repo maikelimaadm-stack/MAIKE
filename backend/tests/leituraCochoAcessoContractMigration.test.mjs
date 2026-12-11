@@ -169,7 +169,7 @@ describe('D-PROD-442 — migration CONTRACT da coluna "acesso" da leitura de coc
     // ATIVIDADES-B: a EXPAND do modelo de processo, também posterior: agora 2.
     // ATIVIDADES-C: a EXPAND do processo na área, também posterior: agora 3.
     // ATIVIDADES-D: a EXPAND do lançamento da etapa, também posterior: agora 4.
-    assert.deepEqual(POSTERIORES, [NOME_UA_FORRAGEM, '20261211100000_modelo_processo_cadastro', '20261212100000_processo_area', '20261213100000_apontamento_atividade', '20261214100000_atividades_produtos', '20261215100000_atividades_maquina_mao_de_obra', '20261216100000_cultura_situacao', '20261217100000_excluir_conta', '20261217200000_dono_organizacao']);
+    assert.deepEqual(POSTERIORES, [NOME_UA_FORRAGEM, '20261211100000_modelo_processo_cadastro', '20261212100000_processo_area', '20261213100000_apontamento_atividade', '20261214100000_atividades_produtos', '20261215100000_atividades_maquina_mao_de_obra', '20261216100000_cultura_situacao', '20261217100000_excluir_conta', '20261217200000_dono_organizacao', '20261218100000_registro_global']);
     assert.equal(PARTIDA.length, 94);
     const h = await historico();
     assert.equal(h.concluidas, 94);

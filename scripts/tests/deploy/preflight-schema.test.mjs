@@ -172,6 +172,8 @@ const COLUNAS_OK = [
   // ATIVIDADES-E2: as máquinas e a mão de obra do apontamento.
   { table_name: 'ApontamentoAtividadeMaquina', column_name: 'leitura_final' },
   { table_name: 'ApontamentoAtividadeMaoObra', column_name: 'parceiro_id' },
+  // MAIKE-ID-GLOBAL: o número de cada lançamento.
+  { table_name: 'registro_global', column_name: 'id_global' },
 ];
 const TABELAS_OK = TABELAS_PROTEGIDAS.map((tabela) => ({ tabela, rls: true }));
 const PAPEIS_OK = { clientes_com_usuario_ativo: 1, administradores_ativos: 1, clientes_sem_administrador: 0 };

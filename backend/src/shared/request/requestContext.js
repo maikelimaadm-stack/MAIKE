@@ -12,6 +12,16 @@
 
 import { randomUUID } from 'node:crypto';
 
+import { idDoAparelhoDe } from '../idempotency/idDoAparelho.js';
+
+/**
+ * MAIKE-ID-GLOBAL — cabeçalho com o UUID do aparelho (gerado uma vez por
+ * instalação do app). Como o `x-request-id`, é só rastreabilidade: vai para o
+ * `RegistroGlobal.aparelho_id` e nunca influencia tenancy nem autorização (R11).
+ * Valor ausente ou que não seja UUID vira `null` — nunca erro.
+ */
+export const CABECALHO_APARELHO = 'x-maike-aparelho';
+
 const REQUEST_ID_MAXIMO = 64;
 const CARACTERES_VALIDOS = /^[A-Za-z0-9._:-]+$/;
 
@@ -27,10 +37,19 @@ export const normalizarRequestId = (bruto) => {
 };
 
 /**
- * @param {{requestId?: unknown, auth?: import('../auth/authContext.js').AuthContext | null}} entrada
+ * O id do aparelho do cabeçalho, normalizado (UUID em minúsculas), ou `null`.
+ * Cabeçalho repetido chega como lista: aí não há um aparelho só, e vale `null`.
+ * @param {unknown} bruto
+ * @returns {string|null}
  */
-export const criarRequestContext = ({ requestId, auth = null } = {}) => ({
+export const normalizarAparelhoId = (bruto) => idDoAparelhoDe(bruto);
+
+/**
+ * @param {{requestId?: unknown, aparelhoId?: unknown, auth?: import('../auth/authContext.js').AuthContext | null}} entrada
+ */
+export const criarRequestContext = ({ requestId, aparelhoId, auth = null } = {}) => ({
   requestId: normalizarRequestId(requestId),
+  aparelhoId: normalizarAparelhoId(aparelhoId),
   auth,
 });
 
@@ -44,6 +63,7 @@ export const registrarRequestContext = (app) => {
   app.addHook('onRequest', async (request, reply) => {
     request.contexto = criarRequestContext({
       requestId: request.headers['x-request-id'],
+      aparelhoId: request.headers[CABECALHO_APARELHO],
     });
     reply.header('x-request-id', request.contexto.requestId);
   });
