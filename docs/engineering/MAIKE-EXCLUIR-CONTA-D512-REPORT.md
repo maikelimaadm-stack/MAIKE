@@ -46,3 +46,55 @@ Tela `MinhaConta` (`src/pages/MinhaConta.jsx`, rota `/MinhaConta`, em `config/ma
 ## Testes
 
 `backend/tests/excluirConta.test.mjs` e `tests/smoke/minhaContaExcluirD512.test.jsx`. Resultados completos no relatório da execução.
+
+## Dono da organização
+
+Passo 2 (backend). A organização passa a ter um **dono**: só ele a exclui e é a ele que a propriedade se transfere. O número da decisão entra em `DECISIONS.md` no passo de fechamento.
+
+### Migration e rollback
+
+- `backend/prisma/migrations/20261217200000_dono_organizacao/migration.sql`: `Cliente.dono_usuario_id VARCHAR(64)` anulável, sem DEFAULT, sem FK (a allowlist EXPAND só aceita FK para tabela nova), sem DML. A integridade (o dono é um `Usuario` do mesmo cliente, ativo e não excluído) é do serviço, dentro da transação.
+- Rollback operacional, não executado em produção: `docs/engineering/MAIKE-DONO-ORGANIZACAO-ROLLBACK.sql`.
+
+### Quem é o dono (backfill sem DML)
+
+`obterDonoEfetivo(tx, clienteId)` em `backend/src/modules/conta/contaRepository.js`:
+
+1. `dono_usuario_id`, se esse usuário é do mesmo cliente, está ativo e não foi excluído;
+2. senão, o primeiro administrador ativo e não excluído, por `createdAt` do usuário, desempate por `id`;
+3. quando o valor gravado difere do efetivo, grava o efetivo na própria transação (auto-cura, condicional ao valor lido). Sem administrador ativo devolve `null` e não grava.
+
+Um pedido recusado desfaz a transação inteira, inclusive a cura; ela se firma na próxima leitura ou ação que concluir (o `GET /conta/exclusao` da tela já a faz). A organização criada pelo MAIKE Admin (`adminClientesGestaoService.criarCliente`) já nasce com `dono_usuario_id` = primeiro administrador.
+
+### Regras
+
+| Ação | Regra | Erro |
+|---|---|---|
+| Excluir a organização | só o dono; o nome digitado continua exigido; outro administrador é recusado antes de conferir o nome | 403 `CONTA_APENAS_DONO`: "Só o dono da organização pode excluí-la." |
+| Excluir a própria conta | o dono não exclui; outros administradores e usuários excluem normalmente | 409 `CONTA_DONO_NAO_EXCLUI`: "Você é o dono da organização. Transfira a propriedade para outro usuário ou exclua a organização antes de excluir sua conta." |
+| Último administrador | mantida (409 `CONTA_ULTIMO_ADMINISTRADOR`). O dono recebe a mensagem do dono primeiro; a do último administrador aparece quando o único administrador não é o dono | 409 |
+| Transferir a propriedade | só o dono; confirma digitando o nome da organização | 403 `CONTA_APENAS_DONO`; 422 `CONTA_ORGANIZACAO_NOME_INVALIDO` |
+
+Transferência: o destino é buscado no tenant do `auth_context`. Id inexistente, de outra organização ou de conta excluída dão o **mesmo 404** `USUARIO_NOT_FOUND` (nada revela outro tenant); destino inativo ou o próprio dono dão 400 `CONTA_DESTINO_INVALIDO`. Destino que não é administrador vira administrador (e a época das sessões dele sobe, como em toda troca de papel); o antigo dono continua administrador. Tudo numa transação, com o `Cliente` travado (`FOR UPDATE`) na mesma ordem da exclusão da organização e da exclusão da própria conta, então o dono não muda no meio de outra ação.
+
+### Rotas
+
+- `GET /conta/exclusao` (a que alimenta "Minha conta") agora devolve também `dono` (`{id, nome}`), `eh_dono` e `usuarios_candidatos` (`[{id, nome, papel_tenant}]`: ativos e não excluídos da organização, sem o dono; vazio para quem não é dono). `organizacao_nome` passa a ir só ao dono.
+- `POST /conta/organizacao/transferir-propriedade` com `{ usuario_destino_id, nome_organizacao }`; resposta `{ transferida, dono: {id, nome}, destino_promovido_a_administrador }`.
+- `POST /conta/organizacao/excluir` e `POST /conta/excluir` mantêm o contrato, com os novos erros acima.
+
+Códigos novos em `errorCodes.js`: `CONTA_APENAS_DONO` (403), `CONTA_DONO_NAO_EXCLUI` (409), `CONTA_DESTINO_INVALIDO` (400).
+
+### Auditoria
+
+`transferir_propriedade` (entidade `Cliente`, `entidade_id` = cliente): `dados_anteriores.dono_usuario_id`, `dados_novos.dono_usuario_id` e `destino_promovido_a_administrador`; só ids, sem nome nem login. O ator vem do `auth_context`. As exclusões seguem gravando `excluir_conta` e `excluir_organizacao`.
+
+### Testes
+
+`backend/tests/donoOrganizacao.test.mjs` (17 casos) e `backend/tests/excluirConta.test.mjs` (ajustado: o único administrador é o dono; caso novo do último administrador que não é dono). Cobrem: três administradores, só o dono exclui a organização e os outros dois recebem 403 com a organização intacta; transferência (promoção, destino inativo/excluído/inexistente/de outro tenant, não-dono, nome errado, antigo dono continua administrador, auditoria); dono não exclui a própria conta e administrador não-dono exclui; regra do último administrador; backfill e auto-cura (nulo, dono desativado, dono de outro cliente, desempate por id, idempotência); criação pelo MAIKE Admin. Os lançamentos pecuários seguem cobertos pelo EC-3 de `excluirConta.test.mjs` (compra de animais, conta a pagar e ledger do rebanho intactos após a anonimização).
+
+Execução local em PostgreSQL 17 temporário (migrations pelo `deploy:migrate`): `donoOrganizacao`, `excluirConta`, `adminClientesGestao`, `adminClientesConsulta`, `foundation`, `autorizacaoIntegradaBloqueadores` passam; `eslint backend`, `typecheck:backend`, `gate:tenancy` e `gate:sem-referencias-externas` passam. A suíte inteira fica para a CI.
+
+### Fora deste passo
+
+Scripts operacionais que criam cliente (`bootstrap-local`, `inicializar-tenant-maike`, seeds de ensaio) não gravam o dono: a auto-cura o define no primeiro uso. A tela "Minha conta" (usar `eh_dono`, `dono` e `usuarios_candidatos`, ocultar a exclusão da organização para quem não é dono e criar o fluxo "Transferir propriedade") é o passo seguinte.
