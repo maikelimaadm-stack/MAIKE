@@ -508,7 +508,10 @@ export const retrato = async (db) => {
     legado: COLUNAS.every((c) => colunas.includes(c)) ? (await um(db, SQL_LEGADO)).md5 : null,
   };
   for (const t of ['Cliente', 'CatalogoCategoriaVisual']) {
-    r[t] = await um(db, `SELECT count(*)::int AS n, md5(coalesce(string_agg(x::text, E'\\n' ORDER BY x::text COLLATE "C"), '')) AS md5 FROM public."${t}" x`);
+    // MAIKE-EXCLUIR-CONTA: a EXPAND posterior acrescenta Cliente.excluido_em (anulável); a coluna nova fica fora da impressão,
+    // que continua provando que as linhas e as colunas que já existiam não mudaram.
+    const linha = t === 'Cliente' ? `(to_jsonb(x) - 'excluido_em')::text` : 'x::text';
+    r[t] = await um(db, `SELECT count(*)::int AS n, md5(coalesce(string_agg(${linha}, E'\\n' ORDER BY ${linha} COLLATE "C"), '')) AS md5 FROM public."${t}" x`);
   }
   return r;
 };

@@ -207,7 +207,8 @@ describe('D-PROD-259 — migration CONTRACT dos motivos das Entradas (PostgreSQL
     // ATIVIDADES-E1: a EXPAND dos produtos na atividade, também posterior: agora 31.
     // ATIVIDADES-E2: a EXPAND da máquina e da mão de obra no lançamento, também posterior: agora 32.
     // MAIKE-SITUACAO-CAPIM: a EXPAND do crescimento do capim por situação, também posterior: agora 33.
-    assert.equal(PARTIDA.length, PASTAS.length - 33);
+    // MAIKE-EXCLUIR-CONTA: a EXPAND da exclusão de conta (excluido_em em Usuario e Cliente), também posterior: agora 34.
+    assert.equal(PARTIDA.length, PASTAS.length - 34);
     assert.equal(PARTIDA.length, 69);
     assert.equal(h.concluidas, PARTIDA.length);
     assert.equal(h.esta, 0);
