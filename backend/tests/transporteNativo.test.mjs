@@ -151,6 +151,8 @@ describe('P4B — CORS no app real', () => {
     assert.ok(r.statusCode < 300, `preflight recusado: ${r.statusCode}`);
     assert.equal(r.headers['access-control-allow-origin'], ORIGIN_OK);
     assert.match(String(r.headers['access-control-allow-headers'] ?? ''), /authorization/i);
+    // MAIKE-ID-GLOBAL: o cabeçalho do aparelho (rastro do lançamento) também é liberado.
+    assert.match(String(r.headers['access-control-allow-headers'] ?? ''), /x-maike-aparelho/i);
   });
 
   test('P4B-04b preflight de origin não autorizada não libera', async () => {

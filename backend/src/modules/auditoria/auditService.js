@@ -17,6 +17,7 @@
 import { auditWriteFailed } from '../../shared/errors/AppError.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { inserirAuditLog, inserirAuditLogsEmLote, listarAuditLogs } from './auditRepository.js';
+import { numerarCriacoesAuditadas } from '../idGlobal/idGlobalService.js';
 
 /**
  * Chaves cujo valor nunca é persistido, em qualquer profundidade.
@@ -104,7 +105,11 @@ export const sanitizarPayload = (valor, profundidade = 0) => {
  * O ator NÃO é parâmetro livre: ele vem de `contexto.auth`. Não existe forma de
  * passar `usuario_id` por fora — é por isso que a assinatura não aceita.
  *
- * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
+ * MAIKE-ID-GLOBAL: a criação de um lançamento (`entidadesLancamento.js`) também
+ * reserva o ID Global e grava o `RegistroGlobal`, no MESMO `tx`. Sem `tx`, numa
+ * transação própria. Qualquer outro evento segue exatamente como antes.
+ *
+ * @param {{requestId: string, aparelhoId?: string|null, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
  * @param {{acao: string, entidade: string, entidadeId?: string|null,
  *          dadosAnteriores?: unknown, dadosNovos?: unknown}} evento
  * @param {import('@prisma/client').Prisma.TransactionClient} [tx]
@@ -124,19 +129,25 @@ export const registrarEvento = async (contexto, evento, tx) => {
     request_id: contexto.requestId,
   };
 
+  let gravado;
   try {
-    return await inserirAuditLog(registro, tx);
+    gravado = await inserirAuditLog(registro, tx);
   } catch (erro) {
     // Observável, nunca silenciosa.
     throw auditWriteFailed('falha ao registrar auditoria', { cause: erro });
   }
+  // Falha da numeração sobe como é (SEQUENCE_CONFLICT, conflito transitório): derruba a transação do lançamento.
+  await numerarCriacoesAuditadas(contexto, [evento], tx);
+  return gravado;
 };
 
 /**
  * Mesmo contrato de `registrarEvento`, para N eventos do mesmo ator numa única
  * ida ao banco (D-PROD-90 R2). Falha de qualquer um derruba a transação.
+ * As criações de lançamento do lote ganham o ID Global no mesmo `tx` (números
+ * consecutivos, na ordem do lote).
  *
- * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
+ * @param {{requestId: string, aparelhoId?: string|null, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
  * @param {{acao: string, entidade: string, entidadeId?: string|null, dadosAnteriores?: unknown, dadosNovos?: unknown}[]} eventos
  * @param {import('@prisma/client').Prisma.TransactionClient} tx
  */
@@ -153,11 +164,14 @@ export const registrarEventosEmLote = async (contexto, eventos, tx) => {
     dados_novos: evento.dadosNovos === undefined ? null : sanitizarPayload(evento.dadosNovos),
     request_id: contexto.requestId,
   }));
+  let gravados;
   try {
-    return await inserirAuditLogsEmLote(registros, tx);
+    gravados = await inserirAuditLogsEmLote(registros, tx);
   } catch (erro) {
     throw auditWriteFailed('falha ao registrar auditoria', { cause: erro });
   }
+  await numerarCriacoesAuditadas(contexto, eventos, tx);
+  return gravados;
 };
 
 /**

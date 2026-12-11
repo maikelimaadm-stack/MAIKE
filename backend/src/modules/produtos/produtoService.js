@@ -32,6 +32,7 @@ import {
 } from '../../shared/pagination/keysetCursor.js';
 import { AppError, produtoNotFound, produtoNomeConflito, produtoDeleteBlocked } from '../../shared/errors/AppError.js';
 import { travarProdutosEstoque } from '../estoqueFisico/estoqueFisicoMotor.js';
+import { criarComIdDoAparelho, foiExcluidoNoHistorico, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
 import { CASAS_QUANTIDADE, Dec, dec } from '../financeiro/decimalFinanceiro.js';
 import {
   listarProdutos,
@@ -489,9 +490,36 @@ export const listarPagina = async (contexto, query = {}) => {
   });
 };
 
-/** @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto @param {Record<string, unknown>} entrada */
+/**
+ * Id gerado no aparelho (D-PROD-308): repetir a MESMA criação (resposta perdida com o sinal fraco) devolve o produto
+ * já criado — e não `PRODUTO_NOME_CONFLITO` com ele mesmo. Sem id do aparelho, o servidor gera o id, como antes.
+ * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto @param {Record<string, unknown>} entrada
+ */
 export const criar = async (contexto, entrada) => {
   const auth = exigirAuthContext(contexto?.auth);
+  const { registro } = await criarComIdDoAparelho({
+    id: idDoAparelhoDe(entrada?.id),
+    clienteId: auth.clienteId,
+    entidade: 'Produto',
+    buscar: async (id) => {
+      const dono = await getPrismaClient().produto.findUnique({ where: { id }, select: { cliente_id: true } });
+      if (dono) {
+        const doTenant = dono.cliente_id === auth.clienteId ? await buscarProduto(auth.clienteId, id) : null;
+        return { cliente_id: dono.cliente_id, registro: doTenant ? comoProdutoPublico(doTenant) : null };
+      }
+      return (await foiExcluidoNoHistorico(auth.clienteId, 'Produto', id)) ? { cliente_id: auth.clienteId, excluido: true, registro: null } : null;
+    },
+    criar: (id) => criarComId(contexto, auth, entrada, id),
+  });
+  return registro;
+};
+
+/**
+ * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
+ * @param {import('../../shared/auth/authContext.js').AuthContext} auth
+ * @param {Record<string, unknown>} entrada @param {string|null} idDoAparelho
+ */
+const criarComId = async (contexto, auth, entrada, idDoAparelho) => {
   // D-PROD-161: antes de qualquer leitura/escrita (nem número, nem auditoria).
   exigirEstoqueZeroNaCriacao(entrada);
   const prisma = getPrismaClient();
@@ -518,6 +546,7 @@ export const criar = async (contexto, entrada) => {
     });
 
     const registro = await inserirProduto(tx, {
+      ...(idDoAparelho ? { id: idDoAparelho } : {}),
       ...campos,
       cliente_id: auth.clienteId,
       numero_produto: String(numero),

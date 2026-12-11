@@ -137,7 +137,7 @@ const CRIAR_HISTORICO_SCHEMA = {
     type: 'object',
     required: ['empresa_id', 'tarefa_id', 'evento', 'data_evento'],
     additionalProperties: false,
-    properties: { ...CAMPOS_HISTORICO },
+    properties: { ...CAMPOS_HISTORICO, id: SCHEMA_ID_DO_APARELHO },
   },
 };
 

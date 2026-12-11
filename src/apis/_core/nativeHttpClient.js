@@ -34,9 +34,17 @@ import { guardarResposta, lerResposta, lerRespostaDaMesmaLista } from '@/lib/off
 import { FORMATO_INCREMENTAL, incrementalDe, lerIncremental } from '@/lib/offline/sincronizacaoIncremental';
 import { registrarCopiaServida } from '@/lib/offline/copiasDoAparelho';
 import { registrarHoraDaResposta } from '@/lib/offline/horaDasRespostas';
+import { idDaInstalacao } from '@/lib/app/idDaInstalacao';
 
 /** Requisição sem resposta em 20 s é tratada como indisponibilidade. */
 const TIMEOUT_MS = 20000;
+
+/**
+ * Cabeçalho com o id desta instalação (`src/lib/app/idDaInstalacao.js`). Vai só nos pedidos montados aqui, que
+ * sempre vão à base do MAIKE (`montarUrl`); nunca a outro endereço. Não é tenant nem credencial: o servidor só o
+ * guarda para saber de qual aparelho veio a gravação.
+ */
+const CABECALHO_APARELHO = 'X-Maike-Aparelho';
 
 /**
  * Códigos do backend que o frontend entende **como eles são**.
@@ -294,6 +302,7 @@ const requisitarNaRedeSemDividir = async (caminho, opcoes, contexto) => {
 
   /** @type {Record<string, string>} */
   const headers = { Accept: 'application/json' };
+  headers[CABECALHO_APARELHO] = idDaInstalacao();
   if (body !== null) headers['Content-Type'] = 'application/json';
 
   if (autenticado) {
@@ -621,7 +630,7 @@ export const nativeStream = async (caminho, opcoes, contexto, aoEvento) => {
   try {
     resposta = await fetch(montarUrl(base, caminho), {
       method: 'POST',
-      headers: { Accept: 'text/event-stream', 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      headers: { Accept: 'text/event-stream', 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, [CABECALHO_APARELHO]: idDaInstalacao() },
       body: JSON.stringify(opcoes.body),
       signal: opcoes.signal,
       credentials: 'omit',

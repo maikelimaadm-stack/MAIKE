@@ -15,6 +15,8 @@ tenant(nome) AS (
     -- D-PROD-383: as 16 tabelas das atividades (Atividade*, TipoAtividade, Servico, Planejamento*) saíram.
     -- ATIVIDADES-E2: as máquinas e a mão de obra do apontamento antes do apontamento, da Empresa, do BemPatrimonial e
     -- do Fornecedor (RESTRICT/CASCADE), que elas referenciam.
+    -- ID Global: o número de cada lançamento sai primeiro; referencia só o Cliente e o Usuario, ninguém o referencia.
+    'registro_global',
     'ApontamentoAtividadeMaquina','ApontamentoAtividadeMaoObra',
     'AbastecimentoBemConsumoLote','AbastecimentoBem',
     -- D-PROD-392: os responsáveis, os anexos e os comentários da tarefa saem antes dela (anexo antes do comentário).
