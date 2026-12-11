@@ -14843,7 +14843,7 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 
 **Data:** 2026-12-11 · **Origem:** pedido do dono: lançar atividade que não é de pasto (na Sede, na Oficina), lançar a mesma atividade em vários pastos de uma vez e lançar máquina sem as horas · **Migration:** `20261221100000_atividades_sem_areas` — CONTRACT aditiva (aplicar só com o GO escrito do dono) · **Servidor:** lançamento sem planejamento (avulso), máquina do lançamento, opções · **Build novo do app:** não
 
-> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-560 (a D-PROD-557 é a da PR #655, a D-PROD-558 a da PR #656 e a D-PROD-559 a da PR #657; regra A5). A D-PROD-561 fica para a PR visual irmã e o marcador passa a D-PROD-562. O número não está no `migration.sql`, só na entrada de `MIGRATIONS_CONTRACT_APROVADAS`: renumerar não muda o checksum.
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-560 (a D-PROD-557 é a da PR #655, a D-PROD-558 a da PR #656 e a D-PROD-559 a da PR #657; regra A5). A D-PROD-561 fica para a PR visual irmã; a D-PROD-562 entrou na `main` pela PR #660 e o marcador fica em D-PROD-563. O número não está no `migration.sql`, só na entrada de `MIGRATIONS_CONTRACT_APROVADAS`: renumerar não muda o checksum.
 
 - **Decisão (1 — banco):** `ApontamentoAtividade` ganha `centro_custo_id` e `centro_custo_nome` (anuláveis), com FK composta `(cliente_id, empresa_id, centro_custo_id)` para `CentroCusto` (RESTRICT) e índice `(cliente_id, centro_custo_id)`. O CHECK `etapa_ou_avulso` passa a aceitar o avulso com pasto (sem centro) OU com centro de custo (sem pasto), nunca os dois nem nenhum. Em `ApontamentoAtividadeMaquina`, as 3 leituras deixam de ser obrigatórias e o CHECK `leitura_check` aceita as 3 vazias (máquina sem horas) ou as 3 preenchidas (inicial ≥ 0, final > inicial, uso = final − inicial). Nenhuma coluna sai, nenhum DML.
 - **Decisão (2 — barreira):** é CONTRACT (a allowlist EXPAND recusa trocar CHECK e tirar NOT NULL de tabela antiga), a vigésima sétima entrada de `MIGRATIONS_CONTRACT_APROVADAS` (`D-PROD-560`), com guarda `DO $$` pinada: timeouts, trava consultiva, as 3 tabelas existem, as 2 colunas e a FK novas não existem, os 2 CHECKs atuais existem e as 3 leituras estão NOT NULL (senão aborta) e `LOCK TABLE … IN ACCESS EXCLUSIVE MODE`. `alter_antigas` são as 10 instruções em tabela antiga, na ordem; o índice novo passa pela allowlist. O runner só aplica com `MIGRATION_CONTRACT_AUTORIZADO=D-PROD-560`, e nunca junto de outra CONTRACT.
@@ -14855,4 +14855,18 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `backend/tests/atividadesSemAreas.test.mjs` (8 testes com banco), `scripts/tests/deploy/premerge-migrate.test.mjs` (B73a a B73c) e `scripts/tests/deploy/migrations.test.mjs` (B39).
 - **Relatório:** [`MAIKE-ATIVIDADES-SEM-AREAS-CONFIG-D560-REPORT.md`](./MAIKE-ATIVIDADES-SEM-AREAS-CONFIG-D560-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-562 -->
+## D-PROD-562 — No celular, a tabela volta a descer lisa e a Minha conta tem o nome certo no topo
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: "minha tabela tá bugada ela não desce lisinha" (depois da D-PROD-559) · **Migration:** nenhuma
+
+- **Causa:** a trava de sentido da D-PROD-559 corrigia a posição da grade pelo código a cada rolagem, também ao descer e durante o embalo depois que o dedo sai. No iPhone e no Android, mexer na posição pelo código freia o embalo, e a tabela descia aos trancos.
+- **Decisão:** a trava só age num arrasto para o lado e só enquanto o dedo está na tela (segura a grade para não subir nem descer). Ao descer ou subir, e no embalo, a rolagem fica 100% nativa, sem correção. Sai o timer da trava.
+- **Topo da Minha conta:** a Minha conta (aberta pelo botão do usuário) não está no menu, e o topo do celular, do tablet e a barra nativa do iPhone mostravam "Mapa Geral". As telas fora do menu passam a ter o próprio nome no topo ("Minha conta"). As permissões continuam olhando só para as telas do menu.
+- Nenhuma regra, cálculo, salvamento ou tela muda.
+- **R14/R15:** a mesma regra no app (iPhone e Android) e no site no celular. Chega pela web, sem build novo do app.
+- **Testes:** `tests/smoke/telaParadaNoTecladoD559.test.jsx` (T7 e T8).
+- **Relatório:** [`MAIKE-TABELA-LISA-D562-REPORT.md`](./MAIKE-TABELA-LISA-D562-REPORT.md).
+
+> **Numeração:** as PRs #658 (D-PROD-560) e #659 (D-PROD-561) estavam abertas. Esta é a **D-PROD-562**; o marcador passa a D-PROD-563. Conferir de novo antes do merge (regra A5).
+
+<!-- Próxima decisão: D-PROD-563 -->
