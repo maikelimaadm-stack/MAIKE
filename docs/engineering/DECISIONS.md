@@ -14287,7 +14287,7 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Próximas:** o build único no Codemagic (M2), com o pop-up do sistema (D-PROD-505 e D-PROD-508).
 - **Relatório:** [`MAIKE-MODULOS-ICONES-D509-REPORT.md`](./MAIKE-MODULOS-ICONES-D509-REPORT.md).
 
-## D-PROD-510 — Design Lab G4 em prévia protegida e contratos de apresentação
+## D-PROD-512 — Design Lab G4 em prévia protegida e contratos de apresentação
 
 **Data:** 2026-12-10 · **Origem:** solicitação explícita do proprietário: correção da entrega parcial G4, laboratório funcional, checkout completo, sem merge nem produção.
 
@@ -14299,4 +14299,4 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - Publicação de teste autorizada pelo proprietário; produção e merge continuam proibidos. O laboratório não autentica por conta própria nem remove a proteção da sessão.
 - Inventário e resultados em `MAIKE-G4-CORRECAO-REPORT.md`.
 
-<!-- Próxima decisão: D-PROD-511 -->
+<!-- Próxima decisão: D-PROD-513 -->
