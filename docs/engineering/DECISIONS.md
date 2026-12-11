@@ -14330,6 +14330,44 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Numeração:** D-PROD-541 a 550 estão em PRs abertas; esta é a **D-PROD-551**; o marcador passa a D-PROD-552. Conferir de novo antes do merge (regra A5).
 - **Relatório:** [`MAIKE-PADRAO-SISTEMA-D551-REPORT.md`](./MAIKE-PADRAO-SISTEMA-D551-REPORT.md).
 
+## D-PROD-540 — Atividades no desenho aprovado: pílula no pasto, quadros, Lançadas e o lançamento em tela cheia
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: o lançamento de atividades no desenho aprovado (v7 a v16 do protótipo), com as peças e o jeito de gravar que o sistema já tem; empilhado sobre o PR de configuração (D-PROD-531) · **Build novo do app:** não precisa (só página: chega pela atualização automática)
+
+> **Numeração:** nasceu D-PROD-531. A `main` deu a D-PROD-530 à pesquisa no teclado (PR #629), a config desta tela passou a D-PROD-531 e a D-PROD-532 está reservada pela PR #630 (outra sessão); depois foi D-PROD-533, que a PR #631 (voltar no celular) também usa e a `main` atribui a ela; a `main` deu a D-PROD-534 à PR #632 (senha). Antes do merge, a D-PROD-535 a D-PROD-539 já estavam reservadas por PRs abertas (#633 a #638 e #646). Esta é a **D-PROD-540** e o marcador passa a D-PROD-541.
+
+- **Decisão:**
+  1. **Mapa → Detalhes da Área:** nova pílula "Atividades" (só com a tela `pec-lancar-atividade`, ação Visualizar), com o número das etapas pendentes do pasto; o número fica vermelho quando alguma está atrasada. A pílula empilha a tela "Atividades do pasto" (`CascaDetalhe`), como as outras pílulas.
+  2. **Atividades do pasto:** os quadros dos Manejos do lote (`AcoesDoLote`) em três grupos. "Do planejamento" traz as etapas do pasto pela data, com Iniciar ou Continuar; a frase fica vermelha quando a etapa está atrasada. "Nova atividade" traz os tipos ativos em ordem alfabética, cada um com a frase curta. "Histórico › Lançadas" abre a lista. `AcoesDoLote` ganhou três opções que não mudam as telas que já usam: `manterOrdem`, `fraseAlerta` e `testId`.
+  3. **Lançadas:** filtro Todas / Planejado / Sem planejamento (as fichas do sistema), agrupadas por mês com o total de ha. A linha abre o detalhe com Voltar / Excluir / Editar, cada um pela permissão da tela.
+  4. **Lançar atividade em tela cheia:** `LancLoteDialogo` com a nova opção `telaCheia` (tela cheia no celular; no computador, a janela, sem o painel). Tem:
+     - o cartão fixo do serviço;
+     - a Data no campo de calendário do sistema (`CardData`; no iPhone, o do aparelho);
+     - a Área feita "de 🔒", com "Usar o que falta". É **opcional** (campo "Opcional", sem o *): vazia, vai `quantidade: null` (D-PROD-531); digitada, tem de ser maior que zero. Sem a área, a conta dose × ha não sai e a quantidade do produto é digitada;
+     - "Terminou a etapa", só na etapa planejada;
+     - Produtos, Máquinas, Mão de obra e Observações.
+     Não tem rodapé de resumo: o ✓ do cabeçalho lança.
+  5. **Itens:** cada um é uma linha curta numerada, com "+ Adicionar …" tracejado (`LancLoteAdicionar`). Cada item abre a sua tela cheia por cima (‹ volta). A escolha é um campo que abre a lista com pesquisa: a folha da página no site e no Android, a lista do sistema no iPhone (D-PROD-485). "Tirar do lançamento" fica dentro da tela do item.
+  6. **Produto:**
+     - Depósito: só os que têm registro do produto, pela regra da D-PROD-531 (`src/lib/depositosDoProduto.js`), com o saldo ao lado. Fica travado sem produto. Já vem escolhido quando há um só; com mais de um, vem o de maior saldo.
+     - Unidade: a de estoque e as conversões ativas; travada sem conversão.
+     - Quantidade: a dica é dose × ha.
+     - "= X no estoque" aparece quando a unidade é outra; a barra do saldo fica verde, amarela (mais de 80%) ou vermelha.
+     - Na unidade convertida, a linha vai como nos outros lançamentos: `unidade_lancamento` + `quantidade_lancamento` + a conta em estoque, que o servidor confere (D-PROD-531).
+  7. **Lote:** é automático pelo vencimento, numa caixa cinza com uma linha por lote usado. O lote vencido entra só com o nome em vermelho, sem aviso nem confirmação. No automático a tela não manda `lotes`.
+     A escolha à mão ("Escolher lote", com "Usando X de Y", a soma igual à quantidade e "Voltar para automático", em `LoteDoProduto`) está **ligada** (`ESCOLHA_DE_LOTE = true`): a linha leva `lotes: [{ estoque_lote_nota_id, quantidade }]` na unidade de estoque, e o servidor tira exatamente desses lotes (D-PROD-531, decisão 5). A soma que não fecha não deixa adicionar o produto. Ao editar, a linha abre no automático.
+  8. **"Adicionar e incluir outro …"** aparece só ao adicionar. Grava o item e abre a tela vazia com a nota verde "X adicionado · N no lançamento".
+  9. **Máquina:** a máquina é um campo de lista; o Implemento tem pesquisa ("Só a máquina" mais os implementos). Tem o horímetro inicial e final e o uso em horas.
+  10. **Menu Manejo → Atividades** (`LancarAtividade`, nova página e rota): as Lançadas de todos os pastos, com o mesmo filtro e o pasto na linha. "+ Nova" pergunta o pasto e depois mostra os mesmos quadros.
+- Só a camada visual. Servidor, schema, migração e porta ficam como o PR de configuração deixou. Cores, letras, cartões, campos, fichas, folhas e o ✓ são as peças do sistema; o CSS novo (`src/styles/lancar-atividade.css`) só arruma as peças, com os tokens `--ds-*`. Igual no app e no site (R14) e no iPhone e no Android (R15).
+- **Diferenças do desenho:**
+  - O Implemento não mostra o tipo, porque a lista de implementos não tem tipo.
+  - (A Área opcional e a escolha de lote, antes diferenças, entraram com a D-PROD-531: itens 4 e 7.)
+- **Ficou de fora (anotado):**
+  - A tela cheia valeria também para os lançamentos pecuários (não mudou aqui).
+  - O "Lançar etapa" da tela Planejamento (`ProcessosArea`) continua no formulário antigo.
+  - O saldo e os lotes vêm das consultas do Estoque: quem não tem permissão no Estoque vê os depósitos sem saldo, e o lote "sai pelo vencimento".
+- Relatório: `MAIKE-ATIVIDADES-VISUAL-D540-REPORT.md`.
 ## D-PROD-535 — Lista curta presa ao campo, como o menu de escolha do sistema
 
 **Data:** 2026-12-11 · **Origem:** pedido do proprietário, com a referência de um campo "Velocidade" que, tocado, abre logo junto do campo um pop-up pequeno com "Lenta / ✓ Normal / Rápida" · **Build novo do app:** não; chega pela atualização automática da página (o app instalado com o pop-up do sistema da D-PROD-505 já o usa)
@@ -14380,6 +14418,7 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Não muda:** o visual geral (só as peças que já existiam: `mk-fm__*`, o diálogo, o campo e o botão de `ui/`, o menu "Mais opções"); a troca obrigatória do primeiro acesso; o banco (sem migration). O `PATCH /usuarios/:id` só ganha as regras 7 e 8.
 - **Numeração:** a D-PROD-531 é da PR #627, a 532 da PR #630 e a 533 da PR do voltar; esta é a D-PROD-534. O marcador passa a D-PROD-535. Conferir de novo antes do merge (regra A5).
 - **Relatório:** [`MAIKE-SENHA-USUARIOS-D534-REPORT.md`](./MAIKE-SENHA-USUARIOS-D534-REPORT.md).
+
 ## D-PROD-532 — Tabela padrão, registro e lançamento no modelo aprovado
 
 **Data:** 2026-12-11 · **Origem:** pedidos do proprietário: "vamos ver como poderia melhorar a minha tabela para ficar padrão e meus campos de lançamentos" e "pode implementar o modelo visual da tabela registro e lançamento", sem mudar os menus de baixo, os botões e os nomes · **Build novo do app:** não; chega pela atualização automática da página

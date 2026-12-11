@@ -21,6 +21,7 @@ import MapaFiltrosPainel from "@/components/mapa/MapaFiltrosPainel";
 import { acaoDoCliqueNaArea, acaoDoCliqueNoLote, deveComecarToqueLongo } from "@/domain/mapa/cliqueArea";
 import { resolverPontoReferenciaDaSuplementacao } from "@/domain/mapa/ligacaoPontoReferencia";
 import { LancLoteDialogo } from "../components/lotes/LancamentoLoteUi";
+import { MODULO_LANCAR_ATIVIDADE, TELA_LANCAR_ATIVIDADE } from "@/components/lancar-atividade/permissaoLancar";
 import MapaControlesMobile, { MapaBotoesLocalizacao } from "../components/mapa/MapaControlesMobile";
 import { DesenhoNaTela, mapaDoEditorMapLibre } from "@/components/mapa/editorNoMapaLibre.jsx";
 import { Ruler } from "lucide-react";
@@ -299,6 +300,13 @@ export default function MapaGeral({ ativo = true } = {}) {
       canAccessPage(permissaoAtual, 'pec-mapa-geral', 'mapa')
     );
   }, [acessoTotalTelas, permissaoAtual]);
+
+  // D-PROD-540: a pílula "Atividades" dos Detalhes da Área: quem vê a tela Atividades (menu Manejo). Lançar, editar e
+  // excluir lá dentro seguem as ações da mesma tela.
+  const podeAtividadesNoMapa = useMemo(
+    () => acessoTotalTelas || canPerformAction(permissaoAtual, TELA_LANCAR_ATIVIDADE, MODULO_LANCAR_ATIVIDADE, "visualizar"),
+    [acessoTotalTelas, permissaoAtual],
+  );
 
   // D-PROD-137 (BEB-01): o histórico do bebedouro não tem chave própria do
   // mapa; o servidor exige concessões de TELA (GUARDAS.bebedouroHistorico).
@@ -2096,7 +2104,7 @@ export default function MapaGeral({ ativo = true } = {}) {
 
       <LancLoteDialogo open={showDetalhesArea} onOpenChange={setShowDetalhesArea} titulo={selectedArea?.nome || "Detalhes da Área"} lotes={setorDaAreaSelecionada ? [{ nome: setorDaAreaSelecionada }] : undefined} largo somenteLeitura popupDesde="tablet">
 
-          {selectedArea && <DetalhesArea area={selectedArea} permissions={mapaGeralPermissions} setorNome={setorDaAreaSelecionada} eventosSuplementacao={eventosSupl} areas={areas} ocupada={ocupadaAreaSelecionada} />}
+          {selectedArea && <DetalhesArea area={selectedArea} permissions={mapaGeralPermissions} setorNome={setorDaAreaSelecionada} eventosSuplementacao={eventosSupl} areas={areas} ocupada={ocupadaAreaSelecionada} podeAtividades={podeAtividadesNoMapa} />}
         </LancLoteDialogo>
 
       <LancLoteDialogo open={showDetalhesBebedouro} onOpenChange={setShowDetalhesBebedouro} titulo="Bebedouro" largo somenteLeitura popupDesde="tablet">

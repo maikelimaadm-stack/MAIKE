@@ -26,6 +26,7 @@
     "TiposAtividade",
     "ModelosProcesso",
     "ProcessosArea",
+    "LancarAtividade",
     "UnidadesMedida",
     "Usuarios",
     "Permissoes",
