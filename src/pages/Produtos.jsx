@@ -434,7 +434,7 @@ export default function Produtos() {
       <Dialog open={showErrorDialog} onOpenChange={setShowErrorDialog}>
         <DialogContent className="sm:max-w-3xl max-h-[80vh] overflow-hidden flex flex-col">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-orange-700">
+            <DialogTitle className="flex items-center gap-2 text-[var(--ds-aviso-texto)]">
               <AlertCircle className="w-6 h-6" />
               Erros Encontrados na Importação
             </DialogTitle>
@@ -444,9 +444,9 @@ export default function Produtos() {
                 ` ${validRecordsToImport.length} registro(s) estão válidos e podem ser importados.`}
             </DialogDescription>
           </DialogHeader>
-          <div className="flex-1 overflow-auto border rounded-lg">
+          <div className="flex-1 overflow-auto rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)]">
             <Table>
-              <TableHeader className="sticky top-0 bg-white z-10">
+              <TableHeader className="sticky top-0 z-10 bg-[var(--ds-superficie)]">
                 <TableRow>
                   <TableHead className="w-20">Linha</TableHead>
                   <TableHead>Erro</TableHead>
@@ -456,18 +456,18 @@ export default function Produtos() {
               <TableBody>
                 {importErrors.map((erro, idx) => (
                   <TableRow key={idx}>
-                    <TableCell className="font-bold text-orange-700">{erro.linha}</TableCell>
-                    <TableCell className="text-red-600">{erro.erro}</TableCell>
-                    <TableCell className="font-mono text-xs text-slate-600">{erro.dados}</TableCell>
+                    <TableCell className="font-semibold text-[var(--ds-aviso-texto)]">{erro.linha}</TableCell>
+                    <TableCell className="text-[var(--ds-erro)]">{erro.erro}</TableCell>
+                    <TableCell className="font-mono text-xs text-[var(--ds-texto-2)]">{erro.dados}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
           </div>
-          <div className="flex flex-col gap-3 pt-4 border-t">
+          <div className="flex flex-col gap-3 border-t border-[var(--ds-linha)] pt-4">
             {validRecordsToImport.length > 0 && (
-              <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
-                <p className="text-sm text-blue-800">
+              <div className="rounded-[var(--ds-r-campo)] border border-[var(--ds-info-borda)] bg-[var(--ds-info-fundo)] p-3">
+                <p className="text-sm text-[var(--ds-texto)]">
                   <strong>{validRecordsToImport.length} registro(s) válido(s)</strong> podem ser importados mesmo com
                   os erros acima.
                 </p>
@@ -477,7 +477,7 @@ export default function Produtos() {
               <Button
                 variant="outline"
                 onClick={downloadErrosImportacao}
-                className="gap-2 border-orange-300 text-orange-700 hover:bg-orange-50"
+                className="gap-2"
               >
                 <Download className="w-4 h-4" />
                 Baixar Planilha de Erros
@@ -488,7 +488,7 @@ export default function Produtos() {
                   Cancelar e Corrigir
                 </Button>
                 {validRecordsToImport.length > 0 && (
-                  <Button onClick={confirmarImportacaoComErros} className="bg-orange-600 hover:bg-orange-700 gap-2">
+                  <Button onClick={confirmarImportacaoComErros} className="gap-2">
                     <Upload className="w-4 h-4" />
                     Importar {validRecordsToImport.length} Válido(s)
                   </Button>
@@ -503,7 +503,7 @@ export default function Produtos() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Loader2 className="w-5 h-5 animate-spin text-green-600" />
+              <Loader2 className="w-5 h-5 animate-spin text-[var(--ds-acento-texto)]" />
               Importando Produtos
             </DialogTitle>
             <DialogDescription>Aguarde enquanto importamos os registros…</DialogDescription>
@@ -511,13 +511,13 @@ export default function Produtos() {
           <div className="space-y-4 py-4">
             <div className="space-y-2">
               <div className="flex justify-between text-sm">
-                <span className="text-slate-600">Progresso</span>
-                <span className="font-semibold text-slate-900">
+                <span className="text-[var(--ds-texto-2)]">Progresso</span>
+                <span className="font-semibold text-[var(--ds-texto)]">
                   {importProgress.current} de {importProgress.total}
                 </span>
               </div>
               <Progress value={progressPercentage} className="h-3" />
-              <p className="text-center text-sm font-medium text-green-600">{progressPercentage}%</p>
+              <p className="text-center text-sm font-medium text-[var(--ds-acento-texto)]">{progressPercentage}%</p>
             </div>
           </div>
         </DialogContent>

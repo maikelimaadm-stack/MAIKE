@@ -881,7 +881,7 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
               <span role="status" aria-live="polite">
                 <strong className="font-semibold">Salvando...</strong> {progresso.mensagem}
               </span>
-              <span className="text-[11px] text-slate-500">{progresso.atual}/{progresso.total}</span>
+              <span className="text-[11px] text-[color:var(--ds-texto-2)]">{progresso.atual}/{progresso.total}</span>
             </div>
             <div
               role="progressbar"
@@ -889,9 +889,9 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={Math.round(percentualProgresso)}
-              className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200"
+              className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--ds-superficie-2)]"
             >
-              <div className="h-full rounded-full bg-[#40de63] transition-all duration-300" style={{ width: `${percentualProgresso}%` }} />
+              <div className="h-full rounded-full bg-[var(--ds-acento)] transition-all duration-300" style={{ width: `${percentualProgresso}%` }} />
             </div>
           </LancLoteAviso>
         </div>
@@ -975,7 +975,7 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
                   </span>
                   <button type="button" className="mk-ll__btn mk-ll__btn--cinza" onClick={usarSugestao}>Usar sugestão</button>
                 </div>
-                <div className="text-[11px] text-slate-500" data-testid="suplementacao-sugestao-origem">{textoOrigemDaSugestao(sugestao)}</div>
+                <div className="text-[11px] text-[color:var(--ds-texto-2)]" data-testid="suplementacao-sugestao-origem">{textoOrigemDaSugestao(sugestao)}</div>
                 {sugestao.aviso ? <div data-testid="suplementacao-sugestao-aviso">{sugestao.aviso}</div> : null}
               </LancLoteAviso>
             ) : null}

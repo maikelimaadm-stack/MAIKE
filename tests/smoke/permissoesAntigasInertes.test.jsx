@@ -289,12 +289,12 @@ describe('INERTE-4 — gerenciador de permissões', () => {
       mobile_menu_ids: [],
       mapa_geral_permissoes: {},
     });
-    const cartaoModulo = screen.getByText('Patrimônio e Frota', { selector: 'label.text-xs' }).closest('.rounded-lg');
+    const cartaoModulo = screen.getByText('Patrimônio e Frota', { selector: '.mk-fm__titulo > div' }).closest('section');
     expect(within(cartaoModulo).getByText('2 TELAS')).toBeTruthy();
     for (const [, titulo] of ANTIGAS) expect(screen.queryByText(titulo), titulo).toBeNull();
     expect(screen.queryByText('CONFIGURAR FATOR KG/L')).toBeNull();
 
-    const cartaoBens = screen.getByText('Bens Patrimoniais', { selector: 'p.font-semibold' }).closest('.rounded-lg');
+    const cartaoBens = screen.getByText('Bens Patrimoniais', { selector: 'span.font-semibold' }).closest('.mk-fm__grupo');
     const novo = within(cartaoBens).getByText('NOVO').closest('label').querySelector('[role="checkbox"]');
     await act(async () => {
       novo.click();
@@ -318,7 +318,7 @@ describe('INERTE-4 — gerenciador de permissões', () => {
       mobile_menu_ids: ['pat-combustiveis', ...visiveis.map(([, id]) => id)],
       mapa_geral_permissoes: {},
     });
-    const blocoMobile = screen.getByText(/Botões do menu mobile/i).closest('.rounded-lg');
+    const blocoMobile = screen.getByText(/Botões do menu mobile/i).closest('section');
     // A tela antiga não aparece entre os botões; as três visíveis aparecem marcadas.
     expect(within(blocoMobile).queryByText('Combustíveis')).toBeNull();
     const caixa = within(blocoMobile).getByText(extra.title).closest('label').querySelector('[role="checkbox"]');

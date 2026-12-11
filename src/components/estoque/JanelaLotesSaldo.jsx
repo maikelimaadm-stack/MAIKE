@@ -31,22 +31,22 @@ export default function JanelaLotesSaldo({ empresaId, alvo, onFechar }) {
       contentProps={{ className: celular ? "b1-janela__camada--tela-cheia" : "" }}
     >
       <div className="min-w-0 text-[13px]" data-testid="lotes-saldo">
-        <p className="mb-2 text-[12px] text-[var(--mg-text-2,#475569)]">{alvo?.local_estoque_nome} · o que vence primeiro aparece primeiro</p>
+        <p className="mb-2 text-[12px] text-[var(--ds-texto-2)]">{alvo?.local_estoque_nome} · o que vence primeiro aparece primeiro</p>
         {isLoading ? <p>Carregando…</p> : null}
         {!isLoading && !lotes.length ? <p>Nenhum lote com saldo.</p> : null}
         <ul className="space-y-2">
           {lotes.map((l) => (
-            <li key={l.id} className="rounded border border-[var(--mg-border,#e2e8f0)] p-2" data-testid={`lote-saldo-${l.id}`}>
+            <li key={l.id} className="rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] p-3" data-testid={`lote-saldo-${l.id}`}>
               <div className="flex flex-wrap justify-between gap-x-2 font-semibold">
                 <span>Lote {l.lote_fabricante ?? "—"}</span>
                 <span className="tabular-nums">{formatarQtd(l.quantidade_disponivel, data?.unidade)}</span>
               </div>
-              <div className="flex flex-wrap justify-between gap-x-2 text-[12px] text-[var(--mg-text-2,#475569)]">
+              <div className="flex flex-wrap justify-between gap-x-2 text-[12px] text-[var(--ds-texto-2)]">
                 <span>Validade {dataBr(l.data_validade)}</span>
                 <span>Custo {formatarCustoUnitario(l.custo_unitario)}</span>
               </div>
               {avisoDoLote(l) ? (
-                <p className={`mt-1 text-[12px] font-semibold ${l.vencido ? "text-red-700" : "text-amber-700"}`} data-testid={`lote-saldo-aviso-${l.id}`}>{avisoDoLote(l)}</p>
+                <p className={`mt-1 text-[12px] font-semibold ${l.vencido ? "text-[var(--ds-erro)]" : "text-[var(--ds-aviso-texto)]"}`} data-testid={`lote-saldo-aviso-${l.id}`}>{avisoDoLote(l)}</p>
               ) : null}
             </li>
           ))}

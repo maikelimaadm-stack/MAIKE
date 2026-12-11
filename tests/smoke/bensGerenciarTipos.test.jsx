@@ -447,16 +447,18 @@ describe('Gerenciar tipos — celular (folha das escolhas dentro do diálogo)', 
     expect(screen.getByTestId('gerenciar-tipos')).toBeTruthy();
   });
 
-  it('"+ Novo tipo": o "Tipo de bem" do formulário também abre a folha dentro do diálogo', async () => {
+  it('"+ Novo tipo": o "Tipo de bem" do formulário é lista curta, presa ao campo e com toque (D-PROD-555)', async () => {
     await montar();
     const dialogo = await abrirGerenciarNoCelular();
     fireEvent.click(within(dialogo).getByTestId('gerenciar-novo'));
     const form = within(dialogo).getByTestId('gerenciar-form');
     await tocar(within(form).getByRole('combobox', { name: 'Tipo de bem' }));
-    const opcao = await screen.findByRole('option', { name: 'Equipamento', hidden: true });
-    expect(dialogo.contains(opcao.closest('.mk-sheet-root'))).toBe(true);
+    // D-PROD-555: lista curta abre sem pesquisa, presa ao campo (sem a folha), por cima do diálogo.
+    const opcao = await screen.findByRole('menuitemradio', { name: /Equipamento/i, hidden: true });
+    expect(opcao.closest('.mk-sheet-root')).toBeNull();
+    expect(opcao.closest('[aria-hidden="true"]')).toBeNull();
     expect(peHerdado(opcao)).not.toBe('none');
     await tocar(opcao);
-    await waitFor(() => expect(within(form).getByRole('combobox', { name: 'Tipo de bem' })).toHaveTextContent('Equipamento'));
+    await waitFor(() => expect(within(form).getByRole('combobox', { name: 'Tipo de bem' })).toHaveTextContent(/Equipamento/i));
   });
 });

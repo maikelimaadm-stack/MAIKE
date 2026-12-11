@@ -126,10 +126,10 @@ export default function PreviaImportacaoMapa({ linhas, foco, onFocar }) {
 
   if (erro) {
     return (
-      <div className="h-full min-h-[180px] flex items-center justify-center rounded border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+      <div className="h-full min-h-[180px] flex items-center justify-center rounded-[var(--ds-r-campo)] border border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] p-3 text-xs text-[var(--ds-aviso-texto)]">
         {erro} A conferência pela tabela continua disponível.
       </div>
     );
   }
-  return <div ref={containerRef} data-testid="previa-importacao-mapa" className="h-full min-h-[180px] w-full rounded border border-slate-200" />;
+  return <div ref={containerRef} data-testid="previa-importacao-mapa" className="h-full min-h-[180px] w-full rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)]" />;
 }

@@ -76,7 +76,7 @@ const noDialogo = (ui) => {
 const partes = (seloData) => {
   const fileira = /** @type {HTMLElement} */ (seloData.parentElement);
   const coluna = /** @type {HTMLElement} */ (fileira.parentElement);
-  const cartao = /** @type {HTMLElement} */ (coluna.closest(".rounded-lg"));
+  const cartao = /** @type {HTMLElement} */ (coluna.closest("[class*='rounded-[var(--ds-r-card)]']"));
   const [, titulo, linhas] = Array.from(coluna.children);
   const rodape = /** @type {HTMLElement | null} */ (cartao.lastElementChild !== cartao.firstElementChild ? cartao.lastElementChild : null);
   return {
@@ -139,7 +139,7 @@ describe("CartaoHistorico = cartão do Histórico de Movimentação (D-PROD-222)
     expect(screen.queryByText("Ativo")).toBeNull();
     expect(document.body.textContent).not.toMatch(/cancel|estorn/i);
     const ref = {
-      cartao: /** @type {HTMLElement} */ (vinculoRef.closest(".rounded-lg")).className,
+      cartao: /** @type {HTMLElement} */ (vinculoRef.closest("[class*='rounded-[var(--ds-r-card)]']")).className,
       ambar: vinculoRef.className,
       excluir: excluirRef.className,
     };
@@ -161,7 +161,7 @@ describe("CartaoHistorico = cartão do Histórico de Movimentação (D-PROD-222)
     );
     const vinculo = screen.getByText("Vínculo pelo nome");
     expect({
-      cartao: /** @type {HTMLElement} */ (vinculo.closest(".rounded-lg")).className,
+      cartao: /** @type {HTMLElement} */ (vinculo.closest("[class*='rounded-[var(--ds-r-card)]']")).className,
       ambar: vinculo.className,
       excluir: screen.getByRole("button", { name: "Excluir" }).className,
     }).toEqual(ref);
@@ -174,8 +174,8 @@ describe("CartaoHistorico = cartão do Histórico de Movimentação (D-PROD-222)
       </MolduraHistorico>,
     );
     const selo = screen.getByText("Situação");
-    expect(selo.className).toContain("text-red-800 border-red-300 bg-red-50");
-    expect(/** @type {HTMLElement} */ (selo.closest(".rounded-lg")).className).toContain("border-slate-200 bg-[#FAFCFE]");
+    expect(selo.className).toContain("text-[color:var(--ds-erro)] border-[color:var(--ds-erro-borda)] bg-[var(--ds-erro-fundo)]");
+    expect(/** @type {HTMLElement} */ (selo.closest("[class*='rounded-[var(--ds-r-card)]']")).className).toContain("border-[color:var(--ds-linha)] bg-[var(--ds-superficie-suave)]");
   });
 
   it("título do diálogo com a contagem; sem contagem quando zero ou nula", () => {

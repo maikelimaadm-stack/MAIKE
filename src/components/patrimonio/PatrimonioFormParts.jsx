@@ -14,7 +14,7 @@ import B1Select from "@/components/cadastro/base1/B1Select";
  */
 export function FiltroOpcoes({ rotulo, value, onChange, opcoes }) {
   return (
-    <div className="inline-flex h-8 min-w-[104px] items-center rounded-full border border-[var(--mg-divider,#cbd5e1)] bg-white px-3 text-xs font-medium">
+    <div className="inline-flex h-8 min-w-[104px] items-center rounded-full border border-[var(--ds-borda)] bg-[var(--ds-superficie)] px-3 text-xs font-medium">
       <B1Select
         aria-label={rotulo}
         value={value}
@@ -53,7 +53,7 @@ export function EscolhaMultipla({ rotulo, opcoes, valores, onChange, readOnly = 
   };
   return (
     <div className="col-span-12 min-w-0">
-      <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--mg-text-2,#475569)]">{rotulo}</p>
+      <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--ds-texto-2)]">{rotulo}</p>
       <div className="b1-multi" role="group" aria-label={rotulo} data-testid={testId}>
         {opcoes.map((o) => {
           const on = o.travada === true || valores.includes(o.value);
@@ -78,9 +78,9 @@ export function EscolhaMultipla({ rotulo, opcoes, valores, onChange, readOnly = 
           );
         })}
       </div>
-      {ajuda ? <p className="mt-1 text-[11px] text-[var(--mg-text-2,#475569)]">{ajuda}</p> : null}
+      {ajuda ? <p className="mt-1 text-[11px] text-[var(--ds-texto-2)]">{ajuda}</p> : null}
       {erro ? (
-        <p className="mt-1 text-[11px] text-red-700" role="alert">
+        <p className="mt-1 text-[11px] text-[var(--ds-erro)]" role="alert">
           {erro}
         </p>
       ) : null}

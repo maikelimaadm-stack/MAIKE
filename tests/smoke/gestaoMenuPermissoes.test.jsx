@@ -241,7 +241,7 @@ describe('GES-M4 — tela Permissões lista as cinco telas com as ações', () =
       caixaModulo.click();
     });
     for (const t of ['Parceiros', 'Centros de Custo', 'Centros de Resultado', 'Naturezas Financeiras', 'Lançamentos Financeiros']) {
-      const cartao = screen.getByText(t, { selector: 'p.font-semibold' }).closest('.rounded-lg');
+      const cartao = screen.getByText(t, { selector: 'span.font-semibold' }).closest('.mk-fm__grupo');
       const caixas = within(cartao).getAllByRole('checkbox');
       // visualizar + 6 ações (novo, salvar, editar, excluir, importar, exportar), todas desligadas;
       // a Central de Lançamentos tem mais 4 extras SÓ nela (confirmar, liquidar, estornar baixa, cancelar).

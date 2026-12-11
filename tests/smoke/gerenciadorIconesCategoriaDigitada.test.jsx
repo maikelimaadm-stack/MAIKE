@@ -188,7 +188,7 @@ describe("D-PROD-192 — categoria digitada no cadastro de ícone", () => {
 
   it("CAT-05 editar um ícone com categoria própria: o texto alterado fica e é salvo", async () => {
     await montar([MEU_PONTO]);
-    const cartao = /** @type {HTMLElement} */ (screen.getByText("MEU PONTO").closest("div.border"));
+    const cartao = /** @type {HTMLElement} */ (screen.getByText("MEU PONTO").closest(".mk-fm__linha"));
     const [editar] = within(cartao).getAllByRole("button");
     await act(async () => {
       fireEvent.click(editar);

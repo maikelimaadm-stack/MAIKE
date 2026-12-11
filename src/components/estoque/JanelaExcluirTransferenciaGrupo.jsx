@@ -50,12 +50,12 @@ export default function JanelaExcluirTransferenciaGrupo({ documento, empresaId, 
         </DialogHeader>
         <ul className="max-h-48 overflow-auto text-[13px]">
           {itens.map((/** @type {any} */ i) => (
-            <li key={i.id} className="flex justify-between gap-3 border-b border-[var(--mg-divider,#E8E7E2)] py-1.5">
+            <li key={i.id} className="flex justify-between gap-3 border-b border-[var(--ds-linha)] py-1.5">
               <span className="min-w-0 truncate">{i.produto_nome}</span>
             </li>
           ))}
         </ul>
-        {recusa ? <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-2 py-1.5 text-xs text-red-800">{recusa}</div> : null}
+        {recusa ? <div role="alert" className="rounded-[var(--ds-r-campo)] border border-[var(--ds-erro-borda)] bg-[var(--ds-erro-fundo)] px-3 py-2 text-[12px] text-[var(--ds-erro)]">{recusa}</div> : null}
         <DialogFooter>
           <Button type="button" variant="outline" size="sm" onClick={onFechar} disabled={enviando}>Cancelar</Button>
           <Button type="button" variant="destructive" size="sm" onClick={() => void excluir()} disabled={enviando} data-testid="transferencia-grupo-confirmar">

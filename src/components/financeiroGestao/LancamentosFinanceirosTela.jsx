@@ -818,7 +818,7 @@ export default function LancamentosFinanceirosTela() {
       );
     } else if (idAberto && !detalhe) {
       conteudoRegistro = (
-        <p className="p-3 text-[13px] text-[var(--mg-text-2,#475569)]" data-testid="carregando-lancamento">
+        <p className="p-3 text-[13px] text-[var(--ds-texto-2)]" data-testid="carregando-lancamento">
           {detalheQuery.isError ? "Não foi possível abrir o lançamento." : "Carregando lançamento…"}
         </p>
       );

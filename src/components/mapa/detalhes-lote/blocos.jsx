@@ -590,7 +590,7 @@ export function Kpis({ itens, colunas, distribuicao, textoAutomatico = false, cl
             {textoAutomatico ? <TextoDeslizante>{k.valor}</TextoDeslizante> : k.valor}
           </dd>
           {k.nota ? (
-            <dd className="mk-dp-kpi__nota" style={{ color: k.corNota || "#64748b" }}>
+            <dd className="mk-dp-kpi__nota" style={{ color: k.corNota || "var(--ds-texto-2)" }}>
               {k.nota}
             </dd>
           ) : null}

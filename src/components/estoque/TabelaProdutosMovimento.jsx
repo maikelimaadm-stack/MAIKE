@@ -44,7 +44,7 @@ export default function TabelaProdutosMovimento({ prefixo, linhas, colunas, celu
         {linhas.map((linha, i) => {
           const extra = detalhe ? detalhe(linha, i) : null;
           return (
-            <li key={linha.chave ?? i} className="b1-mov-cartao min-w-0 rounded-[10px] border border-[var(--mg-divider,#E8E7E2)] bg-white p-3" data-testid={`${prefixo}-linha-${i}`}>
+            <li key={linha.chave ?? i} className="b1-mov-cartao min-w-0 rounded-[var(--ds-r-card)] border border-[var(--ds-borda-cartao)] bg-[var(--ds-superficie)] p-3" data-testid={`${prefixo}-linha-${i}`}>
               <div className="mb-2 flex items-center justify-between gap-2">
                 <p className="text-[13px] font-semibold">Produto {i + 1}</p>
                 {botaoRemover(i)}
@@ -59,7 +59,7 @@ export default function TabelaProdutosMovimento({ prefixo, linhas, colunas, celu
           );
         })}
         {total ? (
-          <li className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] bg-[var(--mg-surface-2,#F5F5F2)] px-3 py-2 text-[13px] font-semibold" data-testid={`${prefixo}-tabela-total`}>
+          <li className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--ds-r-card)] bg-[var(--ds-superficie-2)] px-3 py-2 text-[13px] font-semibold" data-testid={`${prefixo}-tabela-total`}>
             <span>{total.rotulo}</span>
             {Object.entries(total.porColuna ?? {}).map(([k, v]) => (v ? <span key={k}>{v}</span> : null))}
           </li>

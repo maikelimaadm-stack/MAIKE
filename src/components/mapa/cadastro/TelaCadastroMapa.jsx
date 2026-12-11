@@ -184,12 +184,12 @@ export default function TelaCadastroMapa({
             </PillBtn>
           </Menu.Trigger>
           <Menu.Portal>
-            <Menu.Content align="start" sideOffset={6} className="z-[100] min-w-48 rounded-lg border bg-white p-1 text-sm shadow-lg">
-              <Menu.Item className="flex cursor-pointer items-center gap-2 rounded px-3 py-2 outline-none focus:bg-slate-100" onSelect={() => controller.handleEditSelected()}>
+            <Menu.Content align="start" sideOffset={6} className="z-[100] min-w-48 rounded-[var(--ds-r-janela)] bg-[var(--ds-superficie)] p-1.5 text-[15px] text-[var(--ds-texto)] shadow-[var(--ds-s2)]">
+              <Menu.Item className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-[var(--ds-r-campo)] px-3 outline-none focus:bg-[var(--ds-superficie-2)]" onSelect={() => controller.handleEditSelected()}>
                 <Pencil className="h-4 w-4" aria-hidden="true" />Editar detalhes
               </Menu.Item>
               {editarMapa ? (
-                <Menu.Item disabled={salvando || editarMapa.disabled} className="flex cursor-pointer items-center gap-2 rounded px-3 py-2 outline-none focus:bg-slate-100 data-[disabled]:opacity-50" onSelect={editarMapa.onSelect}>
+                <Menu.Item disabled={salvando || editarMapa.disabled} className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-[var(--ds-r-campo)] px-3 outline-none focus:bg-[var(--ds-superficie-2)] data-[disabled]:text-[var(--ds-texto-3)]" onSelect={editarMapa.onSelect}>
                   <MapPinned className="h-4 w-4" aria-hidden="true" />{rotuloGeometria}
                 </Menu.Item>
               ) : null}

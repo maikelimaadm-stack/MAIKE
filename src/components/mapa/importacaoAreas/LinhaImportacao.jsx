@@ -32,8 +32,8 @@ export const ROTULOS = Object.freeze({
 });
 
 const selectClass =
-  "h-7 w-full min-w-[110px] rounded border border-slate-300 bg-white px-1 text-xs focus:border-emerald-500 focus:outline-none";
-const invalidoClass = "border-red-500 bg-red-50";
+  "h-7 w-full min-w-[110px] rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] px-1 text-xs focus:border-[var(--ds-acento)] focus:outline-none";
+const invalidoClass = "border-[var(--ds-erro)] bg-[var(--ds-erro-fundo)]";
 const arredondar2 = (n) => Math.round(n * 100) / 100;
 /** Lista vazia estável: linha sem pendência do servidor não muda de props. */
 export const SEM_PENDENCIAS = Object.freeze([]);
@@ -92,13 +92,13 @@ function LinhaImportacao({
     <>
         <tr
           data-testid={`linha-${l.ref}`}
-          className={`border-t border-slate-100 align-top ${emFoco ? "bg-orange-50" : ""}`}
+          className={`border-t border-[var(--ds-borda)] align-top ${emFoco ? "bg-[var(--ds-aviso-fundo)]" : ""}`}
           onClick={() => onFocar(l.ref)}
         >
           <td className="p-1">
             <input type="checkbox" aria-label={`Selecionar ${l.origem}`} checked={selecionada} disabled={bloqueada} onChange={() => onAlternar(l.ref)} />
           </td>
-          <td className="whitespace-nowrap p-1 text-slate-500">{l.origem}</td>
+          <td className="whitespace-nowrap p-1 text-[var(--ds-texto-2)]">{l.origem}</td>
           <td className="p-1">
             <Input
               aria-label={`Nome ${l.origem}`}
@@ -107,7 +107,7 @@ function LinhaImportacao({
               onChange={(e) => onAlterar(l.ref, "nome", e.target.value)}
               className={`h-7 min-w-[140px] text-xs uppercase ${invalida("nome") ? invalidoClass : ""}`}
             />
-            {l.nomeOrigem === "sugerido" && <div className="text-[10px] text-amber-700">Nome sugerido — confira</div>}
+            {l.nomeOrigem === "sugerido" && <div className="text-xs text-[var(--ds-aviso-texto)]">Nome sugerido — confira</div>}
           </td>
           <td className="p-1">
             <SeletorImportacao aria-label={`Setor ${l.origem}`} disabled={bloqueada} className={`${selectClass} ${invalida("setor_id") ? invalidoClass : ""}`} value={l.setor_id} onChange={(e) => onAlterar(l.ref, "setor_id", e.target.value)}>
@@ -127,11 +127,11 @@ function LinhaImportacao({
           </td>
           <td className="whitespace-nowrap p-1 text-right tabular-nums" data-testid={`hectares-${l.ref}`}>
             {formatHectaresPt(l.hectares)}
-            {infra && <div className="text-[10px] text-slate-500">grava 0 ha (infraestrutura)</div>}
+            {infra && <div className="text-xs text-[var(--ds-texto-2)]">grava 0 ha (infraestrutura)</div>}
           </td>
           <td className="p-1">
             {infra ? (
-              <span className="text-slate-400">—</span>
+              <span className="text-[var(--ds-texto-3)]">—</span>
             ) : (
               <Input
                 aria-label={`Área pastejada ${l.origem}`}
@@ -169,7 +169,7 @@ function LinhaImportacao({
           </td>
           <td className="p-1">
             <div className="flex items-center gap-1">
-              <span className="inline-block h-3 w-3 shrink-0 rounded-full border border-slate-300" style={{ backgroundColor: l.cor }} />
+              <span className="inline-block h-3 w-3 shrink-0 rounded-full border border-[var(--ds-borda)]" style={{ backgroundColor: l.cor }} />
               <SeletorImportacao aria-label={`Cor ${l.origem}`} disabled={bloqueada} className={selectClass} value={l.cor} onChange={(e) => onAlterar(l.ref, "cor", e.target.value)}>
                 {CORES_DISPONIVEIS.map((c) => (
                   <option key={c.cor} value={c.cor}>{c.nome}</option>
@@ -179,26 +179,26 @@ function LinhaImportacao({
           </td>
           <td className="whitespace-nowrap p-1" data-testid={`estado-${l.ref}`}>
             {gravada ? (
-              <span className="inline-flex items-center gap-1 font-medium text-emerald-800">
+              <span className="inline-flex items-center gap-1 font-medium text-[var(--ds-acento-texto)]">
                 <CheckCircle2 className="h-3 w-3" /> Gravada · nº {gravada.numero_area} (lote {gravada.lote})
               </span>
             ) : pend.length === 0 ? (
-              <span className="inline-flex items-center gap-1 text-emerald-700">
+              <span className="inline-flex items-center gap-1 text-[var(--ds-acento-texto)]">
                 <CheckCircle2 className="h-3 w-3" /> {conferida ? "Conferida" : "Sem pendência"}
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 text-red-700">
+              <span className="inline-flex items-center gap-1 text-[var(--ds-erro)]">
                 <XCircle className="h-3 w-3" /> {pend.length} pendência(s)
               </span>
             )}
           </td>
         </tr>
         {(pend.length > 0 || l.avisos.length > 0) && (
-          <tr className={emFoco ? "bg-orange-50" : ""}>
+          <tr className={emFoco ? "bg-[var(--ds-aviso-fundo)]" : ""}>
             <td />
             <td colSpan={10} className="px-1 pb-1" data-testid={`situacao-${l.ref}`}>
               {pend.length > 0 && (
-                <ul className="flex flex-wrap gap-x-3 gap-y-0.5 text-red-700">
+                <ul className="flex flex-wrap gap-x-3 gap-y-0.5 text-[var(--ds-erro)]">
                   {pend.map((p, i) => (
                     <li key={`${p.campo}-${i}`}>
                       <strong>{ROTULOS[p.campo] ?? p.campo}:</strong> {p.mensagem}
@@ -207,7 +207,7 @@ function LinhaImportacao({
                 </ul>
               )}
               {l.avisos.map((a) => (
-                <div key={a} className="text-[10px] text-amber-700">{a}</div>
+                <div key={a} className="text-xs text-[var(--ds-aviso-texto)]">{a}</div>
               ))}
             </td>
           </tr>
