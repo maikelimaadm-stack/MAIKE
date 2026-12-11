@@ -23,15 +23,14 @@ const controles = (extra = {}) => (
 );
 
 describe("Shell e controles (D-PROD-132)", () => {
-  it("cabeçalho sai só no celular/tablet; sem menu lateral nem fazenda no mapa", () => {
+  it("D-PROD-524: o mapa tem o cabeçalho de cima como toda tela; sem menu lateral nem fazenda na barra do mapa", () => {
     const layout = readFileSync("src/Layout.jsx", "utf8");
     expect(layout).toMatch(/const telaMapa = currentPageName === PRIMARY_PAGE;/);
-    // Com Módulos aberto em cima do mapa, título/fazenda/usuário continuam visíveis.
-    expect(layout).toMatch(/ocultarCabecalhoMapa = telaMapa && !mobileMenuOpen/);
-    expect(layout).toMatch(/ocultarCabecalhoMapa \? " mk-shell--mapa"/);
+    // O cabeçalho (título, fazenda, sincronização e usuário) não sai mais do mapa.
+    expect(layout).not.toMatch(/ocultarCabecalhoMapa|mk-shell--mapa/);
     expect(layout).not.toMatch(/MenuLateral|MapaShellContext/);
     const css = readFileSync("src/styles/mapa-geral.css", "utf8");
-    expect(css).toMatch(/@media \(max-width: 1023px\) \{\s*\.mk-shell--mapa > header \{\s*display: none !important;/);
+    expect(css).not.toMatch(/\.mk-shell--mapa > header/);
     // O arquivo lido é o da barra do topo (D-PROD-218): nem ela nem a coluna da
     // direita trazem ✕, menu lateral ou troca de fazenda.
     const fonte = readFileSync("src/components/mapa/MapaControlesMobile.jsx", "utf8");

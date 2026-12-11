@@ -1818,9 +1818,11 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  /* D-PROD-524: a rolagem da tabela não passa para a página nem para o voltar do navegador (a tela "saía para o lado"). */
   .cadastro-b1--full-page .mg-shell--fill > .mg-shell__body .mg-grid-wrap,
   .cadastro-b1--full-page .mg-grid-wrap {
     overflow-x: auto;
+    overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
   }
 

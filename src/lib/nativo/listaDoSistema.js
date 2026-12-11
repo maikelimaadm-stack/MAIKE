@@ -48,6 +48,8 @@ export const LIMITE_SEM_PESQUISA = 7;
  * @property {string} [acao] com texto, aparece o botão da ação extra (ex.: "Novo")
  * @property {string} [rodape]
  * @property {boolean} [maiusculas]
+ * @property {string} [termo] D-PROD-524: o texto que já vem na pesquisa (app a partir do build com a D-PROD-524)
+ * @property {boolean} [focar] D-PROD-524: a pesquisa abre já com o teclado
  * @property {(id: string) => void} [aoEscolher]
  * @property {(ids: string[]) => void} [aoMarcar]
  * @property {() => void} [aoLimpar]
@@ -109,6 +111,8 @@ export function descreverLista(p) {
     ...(p.acao ? { acao: p.acao } : {}),
     ...(p.rodape ? { rodape: p.rodape } : {}),
     maiusculas: Boolean(p.maiusculas),
+    ...(p.termo ? { termo: String(p.termo) } : {}),
+    ...(p.focar ? { focar: true } : {}),
     ...(corDaAbaAtiva() ? { cor: corDaAbaAtiva() } : {}),
     ...(salvar.cor ? { corDoConcluir: salvar.cor } : {}),
     ...(salvar.corDoIcone ? { corDoIconeDoConcluir: salvar.corDoIcone } : {}),

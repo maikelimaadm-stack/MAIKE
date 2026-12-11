@@ -365,10 +365,9 @@ function Faixa({ inicial = {}, aoMudar = () => {} }) {
 
 describe("J4 — filtros das listas no celular", () => {
   const pilulaSexo = () => /** @type {HTMLElement} */ (document.querySelector(".b1-fr__faixa--cel .b1-fr-chip__btn"));
-  // D-PROD-523: a pílula abre a lista presa a ela; a folha do filtro (condição e várias marcas) vem por "Mais opções…".
+  // D-PROD-524: no site (sem a lista do sistema) a pílula abre direto a folha do filtro, com condição e várias marcas.
   const abrirFolhaDoSexo = async () => {
     await clicar(pilulaSexo());
-    await clicar(within(screen.getByTestId("b1-fr-lista-do-botao")).getByRole("option", { name: /Mais opções/ }));
   };
 
   it("J4a: a folha do filtro abre inteira; sem filtro ligado tem o ✕, e o ✓ aplica e fecha de volta na lista", async () => {

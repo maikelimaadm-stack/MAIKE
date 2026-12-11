@@ -6,6 +6,17 @@ const BORDA = 28;
 const LIMIAR = 90;
 
 /**
+ * Algum pai do toque rola para o lado e não está no começo (a tabela larga do celular).
+ * @param {Element} el
+ */
+export function roladoParaOLado(el) {
+  for (let n = /** @type {Element | null} */ (el); n && n !== document.body; n = n.parentElement) {
+    if (n.scrollWidth > n.clientWidth + 1 && n.scrollLeft > 0) return true;
+  }
+  return false;
+}
+
+/**
  * Deslizar da borda esquerda para a direita volta uma tela (D-PROD-95), como
  * no iPhone. Só no celular (< 768px) e só quando há para onde voltar. Folhas
  * abertas (`.mk-sheet-root`) e o mapa (`[data-sem-voltar-deslizando]`) ficam
@@ -24,13 +35,17 @@ export default function useDeslizarParaVoltar({ ativo, onVoltar, alvoRef }) {
 
     const celular = () => window.matchMedia?.("(max-width: 767px)").matches;
     const alvo = () => alvoRef.current;
+    // D-PROD-524: um voltar por vez (o segundo arrasto, durante a animação, voltava de novo).
+    let voltando = false;
 
     const inicio = (e) => {
       const t = e.touches[0];
-      if (!t || t.clientX > BORDA || !celular() || !voltarRef.current) return;
+      if (!t || voltando || t.clientX > BORDA || !celular() || !voltarRef.current) return;
       const el = /** @type {Element} */ (e.target);
       if (document.querySelector(".mk-sheet-root, [role='dialog'][data-state='open']")) return;
       if (el instanceof Element && el.closest("[data-sem-voltar-deslizando], .leaflet-container, .maplibregl-map")) return;
+      // D-PROD-524: dentro da tabela rolada para o lado o arrasto é da tabela (era o "a tela saiu para o lado").
+      if (el instanceof Element && roladoParaOLado(el)) return;
       g = { x0: t.clientX, y0: t.clientY, dx: 0, decidido: false, arrastando: false };
     };
 
@@ -69,6 +84,7 @@ export default function useDeslizarParaVoltar({ ativo, onVoltar, alvoRef }) {
       if (!arrastando) return;
       const el = alvo();
       const voltar = dx > LIMIAR;
+      if (voltar) voltando = true;
       if (el) {
         el.style.transition = "transform 0.24s cubic-bezier(0.32, 0.72, 0, 1)";
         el.style.transform = voltar ? "translateX(100%)" : "translateX(0)";
@@ -76,6 +92,7 @@ export default function useDeslizarParaVoltar({ ativo, onVoltar, alvoRef }) {
       window.setTimeout(
         () => {
           if (voltar) voltarRef.current?.();
+          voltando = false;
           if (el) {
             el.style.transition = "";
             el.style.transform = "";
