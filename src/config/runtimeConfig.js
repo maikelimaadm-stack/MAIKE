@@ -261,8 +261,8 @@ export const describeRuntimeConfig = () => ({
 const hostWindows = () => {
   try {
     if (typeof navigator === 'undefined') return false;
-    /** @type {{ userAgentData?: { platform?: string } }} */
-    const nav = navigator;
+    /** `userAgentData` não está no lib.dom: cast explícito para Navigator estendido (só leitura). */
+    const nav = /** @type {Navigator & { userAgentData?: { platform?: string } }} */ (navigator);
     const plataforma = nav.userAgentData?.platform;
     if (typeof plataforma === 'string' && plataforma) return plataforma === 'Windows';
     return /Windows NT/i.test(navigator.userAgent || '');

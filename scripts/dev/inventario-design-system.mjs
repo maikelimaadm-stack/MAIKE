@@ -1,7 +1,6 @@
 /** Inventário reproduzível, só leitura do código; saída explícita no argumento (sem segredos/env). */
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
-import { createHash } from 'node:crypto';
 import postcss from 'postcss';
 import { agruparRegras } from './css-repetido-lib.mjs';
 const files = execFileSync('git', ['ls-files'], {encoding:'utf8'}).trim().split('\n');

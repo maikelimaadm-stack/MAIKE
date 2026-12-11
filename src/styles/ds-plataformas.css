@@ -49,13 +49,13 @@ html[data-ds-interacao-host="ios"] [data-ds-interaction="button"]:not(:disabled,
 }
 
 /* ───────── Android (Material 3) ───────── */
-/* Ripple: radial-gradient em currentColor (a cor do próprio controle), opacidade por token. */
+/* Ripple: círculo sólido em currentColor (a cor do próprio controle), cresce por scale e some por opacidade (token). Sem gradiente. */
 html[data-ds-interacao-host="android"] [data-ds-interaction="button"]:not(:disabled, [aria-disabled="true"])::after {
   content: "";
   position: absolute;
   inset: 0;
-  border-radius: inherit;
-  background: radial-gradient(circle at center, currentColor 0 40%, transparent 70%);
+  border-radius: 50%;
+  background: currentColor;
   opacity: 0;
   transform: scale(.4);
   pointer-events: none;
