@@ -25,6 +25,7 @@ import {
   propagarNomeTipoTarefa,
 } from '../lancamentosTarefa/lancamentoTarefaRepository.js';
 import { tipoAtividadeAtivoParaTarefa } from '../tiposAtividade/tipoAtividadeService.js';
+import { criarComIdDoAparelho, foiExcluidoNoHistorico, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
 
 const textoOuNulo = (valor) => {
   if (typeof valor !== 'string') return valor === undefined ? undefined : null;
@@ -113,9 +114,33 @@ export const listar = async (contexto) => {
   return registros.map(comoTipoPublico);
 };
 
-/** @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto @param {Record<string, unknown>} entrada */
+/**
+ * Id gerado no aparelho (D-PROD-308): repetir a MESMA criação (resposta perdida com o sinal fraco) devolve o registro
+ * já criado — e não `TIPO_TAREFA_NAME_CONFLICT` com ele mesmo. Sem id do aparelho, o servidor gera o id, como antes.
+ * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto @param {Record<string, unknown>} entrada
+ */
 export const criar = async (contexto, entrada) => {
   const auth = exigirAuthContext(contexto?.auth);
+  const { registro } = await criarComIdDoAparelho({
+    id: idDoAparelhoDe(entrada?.id),
+    clienteId: auth.clienteId,
+    entidade: 'TipoTarefa',
+    buscar: async (id) => {
+      const existente = await getPrismaClient().tipoTarefa.findUnique({ where: { id } });
+      if (existente) return { cliente_id: existente.cliente_id, registro: existente.cliente_id === auth.clienteId ? comoTipoPublico(existente) : null };
+      return (await foiExcluidoNoHistorico(auth.clienteId, 'TipoTarefa', id)) ? { cliente_id: auth.clienteId, excluido: true, registro: null } : null;
+    },
+    criar: (id) => criarComId(contexto, auth, entrada, id),
+  });
+  return registro;
+};
+
+/**
+ * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
+ * @param {import('../../shared/auth/authContext.js').AuthContext} auth
+ * @param {Record<string, unknown>} entrada @param {string|null} idDoAparelho
+ */
+const criarComId = async (contexto, auth, entrada, idDoAparelho) => {
   const prisma = getPrismaClient();
   const campos = camposDe(entrada);
 
@@ -130,6 +155,7 @@ export const criar = async (contexto, entrada) => {
     await resolverGeraAtividade(tx, auth.clienteId, campos);
 
     const registro = await inserirTipo(tx, {
+      ...(idDoAparelho ? { id: idDoAparelho } : {}),
       ...campos,
       cliente_id: auth.clienteId,
       grupo_atividade_id: grupoId,
