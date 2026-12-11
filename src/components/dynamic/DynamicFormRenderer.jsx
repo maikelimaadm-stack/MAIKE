@@ -80,7 +80,7 @@ function DefaultControl({ field, value, onChange, readOnly, useBase1 = false }) 
 const isCustomField = (field) =>
   field?.origem === "customizado" || String(field?.id || "").startsWith("custom:");
 const CustomMarker = () => (
-  <span className="pointer-events-none absolute bottom-0 right-0 z-10 w-0 h-0 border-l-[7px] border-l-transparent border-b-[7px] border-b-emerald-500" />
+  <span className="pointer-events-none absolute bottom-0 right-0 z-10 w-0 h-0 border-l-[7px] border-l-transparent border-b-[7px] border-b-[var(--ds-acento)]" />
 );
 const normalizeConditionText = (value) =>
   String(value ?? "")
@@ -164,14 +164,14 @@ function Base1FieldFrame({ field, error, value, values, readOnly, children }) {
 function FieldFrame({ field, error, children }) {
   return (
     <div data-field={field.dataField || field.name} className={field.wide ? "md:col-span-2" : ""}>
-      <label className="text-[12px] text-slate-500 pl-1 leading-none">
+      <label className="text-[12px] text-[var(--ds-texto-2)] pl-1 leading-none">
         {field.label}
-        {field.required && <span className="text-red-500 ml-0.5">*</span>}
+        {field.required && <span className="text-[var(--ds-erro)] ml-0.5">*</span>}
       </label>
       <div
-        className={`relative rounded-md border ${
-          error ? "border-red-500 bg-red-50" : "border-slate-300"
-        } focus-within:border-emerald-500 transition-colors overflow-hidden`}
+        className={`relative rounded-[var(--ds-r-campo)] border bg-[var(--ds-superficie)] ${
+          error ? "border-[var(--ds-erro)] ring-2 ring-[var(--ds-erro-anel)]" : "border-[var(--ds-borda)]"
+        } focus-within:border-[var(--ds-acento)] transition-colors overflow-hidden`}
       >
         {isCustomField(field) && <CustomMarker />}
         {children}
@@ -292,7 +292,7 @@ export default function DynamicFormRenderer({
     return (
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-1">
         {visibleFields.length === 0 ? (
-          <div className="col-span-full text-xs text-slate-500 py-2">Nenhum campo configurado para este painel.</div>
+          <div className="col-span-full text-xs text-[var(--ds-texto-2)] py-2">Nenhum campo configurado para este painel.</div>
         ) : (
           visibleFields.map((field) => renderField(field))
         )}
@@ -314,7 +314,7 @@ export default function DynamicFormRenderer({
     return (
       <div className="b1-grupo">
         <div className="b1 mg-b1-form-grid w-full min-h-0 col-span-12">
-          <div className="col-span-full text-xs text-slate-500 py-2">Nenhum campo configurado para este painel.</div>
+          <div className="col-span-full text-xs text-[var(--ds-texto-2)] py-2">Nenhum campo configurado para este painel.</div>
         </div>
       </div>
     );

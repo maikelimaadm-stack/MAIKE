@@ -371,14 +371,14 @@ export default function FormularioCultura({
           <input type="text" readOnly value={rotuloTipoCultura(formData.tipo)} className={B1_FIELD_CTL_CLS} />
         ) : (
           <B1Select
-            value={formData.tipo || SELECT_EMPTY}
+            value={formData.tipo || ""}
             onChange={(/** @type {React.ChangeEvent<HTMLSelectElement>} */ e) =>
               handleChange("tipo", e.target.value === SELECT_EMPTY ? "" : e.target.value)
             }
             className={B1_FIELD_CTL_CLS}
             aria-label="Tipo da cultura"
           >
-            <option value={SELECT_EMPTY}>SELECIONE</option>
+            <option value="">SELECIONE</option>
             {TIPOS_CULTURA.map((t) => (
               <option key={t.value} value={t.value}>
                 {t.label}
@@ -491,8 +491,8 @@ export default function FormularioCultura({
 
       {/* D-PROD-490: o crescimento em cada situação do capim e a densidade da régua, sempre à vista. */}
       <div className="col-span-12 min-w-0" data-testid="cultura-numeros">
-        <p className="text-[11px] font-semibold text-slate-600">Crescimento do capim (kg MS/ha por dia)</p>
-        <p className="text-[10px] text-slate-500 mt-0.5" data-testid="cultura-numeros-texto">
+        <p className="text-[11px] font-semibold text-[var(--ds-texto-2)]">Crescimento do capim (kg MS/ha por dia)</p>
+        <p className="text-[10px] text-[var(--ds-texto-2)] mt-0.5" data-testid="cultura-numeros-texto">
           {textoNumeros}
         </p>
       </div>

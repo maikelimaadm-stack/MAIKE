@@ -350,8 +350,8 @@ describe("F6: travas de tela", () => {
 
   it("<button> solto com cor fixa leva `ds-botao`; a lista só diminui", () => {
     expect(soltoComCorFora).toEqual({
-      // a chave e a aba do configurador de layout (computador)
-      "src/components/dynamic/LayoutConfiguratorDialog.jsx": 2,
+      // a chave do configurador de layout (computador); a aba já usa os tokens (D-PROD-546)
+      "src/components/dynamic/LayoutConfiguratorDialog.jsx": 1,
       // as abas da ficha antiga
       "src/components/lotes/LegacyTabs.jsx": 1,
       // o ✕ pequeno sobre a miniatura da foto
