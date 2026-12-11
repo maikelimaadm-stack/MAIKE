@@ -23,6 +23,7 @@ import {
   produtoEmLitros,
   alteracaoAoEscolherProduto,
   rotuloDoEstoqueDoItem,
+  siglaDeEstoqueDoCadastro,
   rateioVazio,
   removerItemDoFormulario,
   temDadosPorItem,
@@ -141,7 +142,9 @@ function LinhaItem({ item, indice, total, resumoItem, direcao, ctx, alterar, rem
                   ? `saco de ${formatarNumero(String(o.peso_por_saco_kg), { locale, casasMax: 4 })} kg`
                   : produtoEmLitros(o)
                     ? "estoque em litros (L)"
-                    : null
+                    : siglaDeEstoqueDoCadastro(unidadeDeEstoqueDoProduto(o))
+                      ? `estoque em ${siglaDeEstoqueDoCadastro(unidadeDeEstoqueDoProduto(o))}`
+                      : null
               }
               onChange={(o) => alterar(alteracaoAoEscolherProduto(item, o, direcao))}
             />

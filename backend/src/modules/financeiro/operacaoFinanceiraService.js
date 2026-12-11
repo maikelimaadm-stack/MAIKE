@@ -38,7 +38,7 @@
  *    `duplicado_de_id` (só proveniência no AuditLog).
  */
 
-import { SELECT_CONVERSOES, resolverUnidade } from '../produtos/produtoUnidadesConversao.js';
+import { SELECT_CONVERSOES, resolverUnidade, unidadeEstoqueEfetiva } from '../produtos/produtoUnidadesConversao.js';
 import { randomUUID } from 'node:crypto';
 
 import { getPrismaClient } from '../../database/prismaClient.js';
@@ -65,7 +65,7 @@ import {
   CASAS_CUSTO, CASAS_PERCENTUAL, CASAS_PRECO, CASAS_QUANTIDADE, CASAS_RESIDUO, ZERO, arredondar, casasDecimais, dec, paraBanco, somar, texto,
 } from './decimalFinanceiro.js';
 import {
-  ESCOPO_PADRAO, consolidarRateio, diaValido, normalizarDocumento, percentualDe, planejarOperacao, simularEfeitosEstoque, tipoNaturezaDa,
+  ESCOPO_PADRAO, consolidarRateio, diaValido, estoqueNoCadastro, normalizarDocumento, percentualDe, planejarOperacao, simularEfeitosEstoque, tipoNaturezaDa,
 } from './operacaoFinanceiraPlano.js';
 
 export { planejarOperacao } from './operacaoFinanceiraPlano.js';
@@ -340,7 +340,10 @@ export const problemasDeReferencia = (doc, refs, perfil) => {
     const prod = refs.produtos.get(it.produto_id);
     if (!prod || prod.empresa_id !== doc.empresa_id) add('produto_id', 'produto_nao_encontrado', extra);
     else if (!prod.ativo) add('produto_id', 'produto_inativo', extra);
-    else if (it.unidade !== 'KG' && it.unidade !== 'L' && !unidadeDoProdutoValida(prod, it.unidade, doc.direcao)) {
+    else if (estoqueNoCadastro(prod)) {
+      // D-PROD-371 (UE-2): produto com estoque numa sigla do cadastro (SC, UN, LT...): a unidade do item (a de estoque
+      // ou uma conversão, KG e L inclusive) é conferida no plano, pelo motor de conversão (`exigirUnidadeCompativel`).
+    } else if (it.unidade !== 'KG' && it.unidade !== 'L' && !unidadeDoProdutoValida(prod, it.unidade, doc.direcao)) {
       // D-PROD-288: SACO e as siglas de conversão só com a unidade cadastrada (ativa, com o uso) no produto.
       add('unidade', 'unidade_invalida', extra);
     } else if ((it.unidade === 'L') !== (prod.unidade_principal_estoque === 'L')) {
@@ -646,7 +649,11 @@ const INCLUDE_DETALHE = Object.freeze({
   canceladoPor: USUARIO,
   itens: {
     orderBy: { ordem: 'asc' },
-    include: { consumos: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }, rateios: { orderBy: { ordem: 'asc' } } },
+    include: {
+      consumos: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }, rateios: { orderBy: { ordem: 'asc' } },
+      // D-PROD-371 (UE-2): a unidade de estoque do cadastro do produto (a tela de edição oferece a sigla real).
+      produto: { select: { unidade_principal_estoque: true } },
+    },
   },
   rateios: { orderBy: { ordem: 'asc' } },
   titulos: {
@@ -790,6 +797,8 @@ export const comoDetalhe = (op, historico = [], revisao = {}) => {
       local_estoque_id: i.local_estoque_id ?? null,
       local_estoque_nome: i.local_estoque_nome ?? null,
       unidade: i.unidade,
+      // D-PROD-371 (UE-2): a unidade de estoque EFETIVA do produto hoje (KG, L, SC, UN...); null no serviço.
+      produto_unidade_estoque: i.produto ? unidadeEstoqueEfetiva(i.produto) : null,
       quantidade: texto(i.quantidade, CASAS_QUANTIDADE),
       fator_kg: texto(i.fator_kg, CASAS_QUANTIDADE),
       quantidade_estoque: texto(i.quantidade_estoque, CASAS_QUANTIDADE),
@@ -2477,6 +2486,17 @@ const comPesoGravado = (refs, mercadorias) => {
   /** D-PROD-288: as outras siglas de conversão também ficam com o fator GRAVADO (editar o fator não muda o passado). */
   const siglas = new Map();
   for (const i of mercadorias) {
+    // D-PROD-371 (UE-2): produto com estoque numa sigla do cadastro (SC, UN, LT...): toda unidade fora da de estoque
+    // (SACO, KG e L inclusive) é conversão e fica com o fator GRAVADO; a de estoque tem fator 1.
+    const doCadastro = estoqueNoCadastro(refs.produtos.get(i.produto_id));
+    if (doCadastro) {
+      if (i.produto_id && i.fator_kg != null && i.unidade !== unidadeEstoqueEfetiva(refs.produtos.get(i.produto_id))) {
+        const m = siglas.get(i.produto_id) ?? new Map();
+        if (!m.has(i.unidade)) m.set(i.unidade, i.fator_kg);
+        siglas.set(i.produto_id, m);
+      }
+      continue;
+    }
     if (i.unidade === 'SACO' && i.produto_id && i.fator_kg != null && !gravado.has(i.produto_id)) gravado.set(i.produto_id, i.fator_kg);
     if (!['KG', 'L', 'SACO', 'UN'].includes(i.unidade) && i.produto_id && i.fator_kg != null) {
       const m = siglas.get(i.produto_id) ?? new Map();

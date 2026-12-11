@@ -130,7 +130,7 @@ const REFERENCIA_INVALIDA = /** @type {Record<string, string>} */ ({
   centro_resultado_inativo: 'O centro de resultado escolhido está inativo. Escolha um ativo.',
   produto_nao_encontrado: 'O produto escolhido não existe mais nesta empresa. Escolha outro.',
   produto_inativo: 'O produto escolhido está inativo. Escolha um produto ativo.',
-  unidade_invalida: 'Unidade inválida para o produto: use KG, ou SACO só quando o produto é controlado em sacos com peso por saco.',
+  unidade_invalida: 'Unidade inválida para o produto: use a unidade de estoque do cadastro do produto ou uma unidade de conversão dele (SACO só quando o produto é controlado em sacos com peso por saco).',
   local_nao_encontrado: 'O local de estoque escolhido não existe mais. Escolha outro.',
   local_inativo: 'O local de estoque escolhido está inativo. Escolha um local ativo.',
   metodo_nao_permitido: 'Forma de pagamento não permitida pelo perfil financeiro da empresa (Pix só existe no Brasil com Real).',
@@ -148,7 +148,13 @@ const VALORES_INVALIDOS = /** @type {Record<string, string>} */ ({
   valor_excede_limite_estoque: 'Para mercadoria, quantidade em kg, custo e valor têm o limite do estoque (9.999.999.999,9999). Divida em mais lançamentos.',
   item_valor_zero: 'Há item com valor total zero: confira quantidade e valor unitário.',
   total_nao_positivo: 'O total do lançamento precisa ser maior que zero (confira desconto e acréscimo).',
-  quantidade_estoque_zero: 'A quantidade em kg do item ficaria zero depois da conversão. Aumente a quantidade.',
+  quantidade_estoque_zero: 'A quantidade em estoque do item ficaria zero depois da conversão. Aumente a quantidade.',
+  // D-PROD-371 (UE-2): a unidade do item conferida pelo motor de conversão do cadastro do produto.
+  unidade_incompativel: 'A unidade escolhida não combina com o estoque do produto (nada de conversão entre kg e litros).',
+  unidade_nao_cadastrada: 'A unidade escolhida não está no cadastro do produto: use a unidade de estoque dele ou uma unidade de conversão.',
+  unidade_inativa: 'A unidade escolhida está desativada no cadastro do produto.',
+  unidade_sem_uso: 'A unidade escolhida não vale para esta direção no cadastro do produto (compra ou venda).',
+  unidade_produto_invalida: 'O produto está sem unidade de estoque no cadastro. Escolha a Unidade de Medida do produto antes de lançar.',
 });
 
 const VALIDACAO = /** @type {Record<string, string>} */ ({
