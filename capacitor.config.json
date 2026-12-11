@@ -3,7 +3,8 @@
   "appName": "MAK Gestão",
   "webDir": "dist",
   "android": {
-    "allowMixedContent": false
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
   },
   "ios": {
     "allowsLinkPreview": false
@@ -23,5 +24,8 @@
       "channelUrl": "",
       "updateUrl": ""
     }
+  },
+  "ios": {
+    "webContentsDebuggingEnabled": false
   }
 }

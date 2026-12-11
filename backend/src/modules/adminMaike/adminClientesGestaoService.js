@@ -52,8 +52,8 @@ export const gerarSenhaTemporaria = () => {
 };
 
 const iso = (d) => (d instanceof Date ? d.toISOString() : null);
-const comoCliente = (c) => ({ id: c.id, codigo: c.codigo, nome: c.nome, ativo: c.ativo, criado_em: iso(c.createdAt), atualizado_em: iso(c.updatedAt) });
-const SELECT_CLIENTE = { id: true, codigo: true, nome: true, ativo: true, createdAt: true, updatedAt: true };
+const comoCliente = (c) => ({ id: c.id, codigo: c.codigo, nome: c.nome, ativo: c.ativo, excluido_em: iso(c.excluido_em), criado_em: iso(c.createdAt), atualizado_em: iso(c.updatedAt) });
+const SELECT_CLIENTE = { id: true, codigo: true, nome: true, ativo: true, excluido_em: true, createdAt: true, updatedAt: true };
 
 /**
  * Revisão da ficha (S03-R2): o estado que o NAVEGADOR leu, não o que a
@@ -153,6 +153,8 @@ export const criarCliente = async (entrada, ctx) => {
         data: { cliente_id: cliente.id, nome: adminNome, login, senha_hash: senhaHash, ativo: true, papel_tenant: PAPEL_ADMIN_TENANT, troca_senha_pendente: true },
         select: { id: true, nome: true, login: true },
       });
+      // O primeiro administrador criado é o dono da organização (MAIKE-DONO-ORGANIZACAO).
+      await tx.cliente.update({ where: { id: cliente.id }, data: { dono_usuario_id: usuario.id }, select: { id: true } });
       await registrarEventoSeguranca(
         {
           adminId: ctx.admin.id,
@@ -238,6 +240,10 @@ export const alterarSituacaoCliente = async (id, entrada, ctx) => {
     const atual = await tx.cliente.findUnique({ where: { id }, select: { ...SELECT_CLIENTE, sessao_epoca: true } });
     if (!atual) throw clienteNaoEncontrado();
     conferirRevisao(atual, ctx.revisao);
+    // D-PROD-512: organização excluída pelo administrador da fazenda não volta (nem é "suspensa" de novo).
+    if (atual.excluido_em) {
+      throw adminError('ADMIN_CLIENTE_EXCLUIDO', 'esta organização foi excluída pelo administrador da fazenda e não pode ser reativada pelo MAIKE Admin');
+    }
     // Mesma situação pedida = nada a fazer (inclui a corrida já decidida por outra sessão).
     if (atual.ativo === ativo) throw adminError('ADMIN_ENTRADA_INVALIDA', ativo ? 'o cliente já está ativo' : 'o cliente já está suspenso');
     // Condicional: duas suspensões simultâneas não registram dois eventos.

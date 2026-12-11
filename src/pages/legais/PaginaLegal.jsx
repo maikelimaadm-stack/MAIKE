@@ -6,9 +6,9 @@
  * (fundo claro, marca, verde da entrada), em uma coluna de leitura.
  */
 
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { ArrowLeft, LogIn } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { DATA_VIGENCIA, EMAIL_SUPORTE, NOME_PRODUTO, ehMarcadorPendente } from '@/lib/legal/infoLegal';
 
 /** Ordem e rótulos da navegação entre as páginas. */
@@ -29,7 +29,28 @@ export const PAGINAS_LEGAIS = [
  */
 const PaginaLegal = ({ atual, titulo, autenticado, children }) => {
   const navigate = useNavigate();
+  const { hash } = useLocation();
   const anoAtual = new Date().getFullYear();
+  // Rolagem própria desta página: o #root do app tem overflow hidden (regra global), então
+  // a rolagem da página legal acontece neste contêiner, não no documento.
+  const rolagemRef = useRef(null);
+
+  // Âncora `#secao` (ex.: /privacidade#exclusao): como o documento não rola, o navegador não
+  // leva sozinho até a seção. Rolamos o próprio contêiner até ela.
+  useEffect(() => {
+    let id = '';
+    try {
+      id = decodeURIComponent(hash.replace(/^#/, ''));
+    } catch {
+      return; // hash malformado: fica no topo
+    }
+    const area = rolagemRef.current;
+    if (!id || !area) return;
+    const secao = Array.from(area.querySelectorAll('[id]')).find((el) => el.id === id);
+    if (!secao) return;
+    const deslocamento = secao.getBoundingClientRect().top - area.getBoundingClientRect().top;
+    area.scrollTop += deslocamento;
+  }, [hash]);
 
   // Com histórico dentro do app, o voltar desfaz a navegação; sem histórico (página
   // aberta direto pelo link público), leva para a entrada do app.
@@ -39,7 +60,11 @@ const PaginaLegal = ({ atual, titulo, autenticado, children }) => {
   };
 
   return (
-    <div className="min-h-screen bg-[#FAFCFE] text-slate-800">
+    <div
+      ref={rolagemRef}
+      data-testid="pagina-legal-rolagem"
+      className="fixed inset-0 overflow-y-auto bg-[#FAFCFE] text-slate-800"
+    >
       <header className="border-b border-slate-200/80 bg-white">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
           <Link to="/" aria-label={`${NOME_PRODUTO} — início`} className="shrink-0">

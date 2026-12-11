@@ -1,6 +1,6 @@
 /**
  * Página pública de exclusão de conta do MAK Gestão (URL exigida pelo Google Play).
- * Abre sem login. Marcadores PREENCHER_* vêm de infoLegal.js.
+ * Abre sem login. Dados de contato vêm de infoLegal.js.
  *
  * Regras do produto: qualquer usuário exclui a PRÓPRIA conta (mesmo sem nenhuma permissão no sistema);
  * excluir a organização inteira é só do administrador da organização.

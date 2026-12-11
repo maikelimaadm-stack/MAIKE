@@ -131,7 +131,7 @@ const semFuso = (empresaId) =>
 // ─── formas públicas ────────────────────────────────────────────────────────
 
 const t4 = (v) => (v === null || v === undefined ? null : dec(v).toFixed(CASAS_QUANTIDADE));
-const usuarioPublico = (u) => (u ? { id: u.id, login: u.login } : null);
+const usuarioPublico = (u) => (u ? { id: u.id, login: u.excluido_em ? 'Usuário removido' : u.login } : null);
 const MOVIMENTO = Object.freeze({
   select: {
     id: true, numero_movimentacao: true, status: true, tipo_movimentacao: true, tipo_detalhado: true, data_movimentacao: true, quantidade: true, unidade_medida: true,
@@ -213,8 +213,8 @@ const INCLUIR_DETALHE = Object.freeze({
   movimentacao: MOVIMENTO,
   movimentacaoEstorno: MOVIMENTO,
   consumos: { orderBy: { ordem: /** @type {const} */ ('asc') }, select: { ordem: true, estoque_lote_nota_id: true, quantidade: true, custo_unitario: true, lote: { select: { data_documento: true } } } },
-  criadoPor: { select: { id: true, login: true } },
-  canceladoPor: { select: { id: true, login: true } },
+  criadoPor: { select: { id: true, login: true, excluido_em: true } },
+  canceladoPor: { select: { id: true, login: true, excluido_em: true } },
   ...INCLUIR_VINCULO,
 });
 

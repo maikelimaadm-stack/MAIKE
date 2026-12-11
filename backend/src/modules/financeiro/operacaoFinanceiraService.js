@@ -88,7 +88,8 @@ const TX_EFEITO = { maxWait: 10000, timeout: 30000 };
 /** Leitura do detalhe: um snapshot só para cabeçalho, itens e linhas (D-PROD-156). */
 const TX_LEITURA = { maxWait: 10000, timeout: 20000, isolationLevel: 'RepeatableRead' };
 
-const USUARIO = { select: { id: true, login: true } };
+// D-PROD-512: `excluido_em` vem junto para a conta excluída aparecer como "Usuário removido" (o login dela foi anonimizado).
+const USUARIO = { select: { id: true, login: true, excluido_em: true } };
 
 // ─── erros ───────────────────────────────────────────────────────────────────
 const naoEncontrado = () => new AppError('OPERACAO_FINANCEIRA_NOT_FOUND', 'lançamento não encontrado nesta empresa');
@@ -159,7 +160,7 @@ const canonico = (v) =>
 const comoData = (dia) => new Date(`${dia}T00:00:00.000Z`);
 const diaDe = (d) => (d instanceof Date ? d.toISOString().slice(0, 10) : d ?? null);
 const isoDe = (d) => (d instanceof Date ? d.toISOString() : d ?? null);
-const usuarioPublico = (u) => (u ? { id: u.id, login: u.login } : null);
+const usuarioPublico = (u) => (u ? { id: u.id, login: u.excluido_em ? 'Usuário removido' : u.login } : null);
 const unicos = (lista) => [...new Set(lista.filter((v) => typeof v === 'string' && v))];
 
 /**
@@ -930,10 +931,10 @@ const carregarDetalhe = async (db, clienteId, id) => {
   const eventos = await db.auditLog.findMany({
     where: { cliente_id: clienteId, entidade: ENTIDADE, entidade_id: id },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-    select: { acao: true, createdAt: true, usuario: { select: { login: true } } },
+    select: { acao: true, createdAt: true, usuario: { select: { login: true, excluido_em: true } } },
   });
   const revisao = await lerRevisoes(db, clienteId, op);
-  return comoDetalhe(op, eventos.map((e) => ({ acao: e.acao, em: e.createdAt.toISOString(), usuario_login: e.usuario?.login ?? null })), revisao);
+  return comoDetalhe(op, eventos.map((e) => ({ acao: e.acao, em: e.createdAt.toISOString(), usuario_login: e.usuario ? (e.usuario.excluido_em ? 'Usuário removido' : e.usuario.login) : null })), revisao);
 };
 
 /**
