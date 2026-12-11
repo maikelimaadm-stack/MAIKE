@@ -10,6 +10,16 @@ rollout pausado **D-PROD-41**)
 ---
 
 
+## Missão ativa (2026-12-11) — config-quatro-bugs: Quatro bugs de configuração da revisão: símbolo do filtro, número da linha, situação do capim e Início sem internet (D-PROD-558)
+
+- **(1) Filtro rápido:** o símbolo da condição usa as chaves dos operadores da lógica (com, ter, mai, maie, men, mene); antes mostrava •.
+- **(2) Linha nova:** o número é só do servidor (sequência por cliente); o aparelho não lê mais as linhas de todas as empresas.
+- **(3) Situação do capim:** se a criação da nova falha, a de antes volta ao fim que tinha (a fazenda não fica sem situação).
+- **(4) Início:** sem leitura (erro ou sem internet) e sem cópia, o cartão diz que não leu, nunca 0 ou Nenhum.
+- Só configuração, sem visual, sem banco. Igual no app e no site (R14) e no iPhone e no Android (R15).
+- Decisão: D-PROD-558. Relatório: [`MAIKE-CONFIG-QUATRO-BUGS-D558-REPORT.md`](./MAIKE-CONFIG-QUATRO-BUGS-D558-REPORT.md).
+
+
 ## Missão ativa (2026-12-11) — Visual das telas: Telas de todas as áreas no padrão visual (uma PR só) (D-PROD-555)
 
 - Junta numa PR só as 7 PRs visuais por área (Mapa, Manejo, Entradas, Estoque, Financeiro, Cadastros, Configurações), a pedido do proprietário para ter menos PRs abertas.
