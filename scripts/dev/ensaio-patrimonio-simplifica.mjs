@@ -348,6 +348,10 @@ linhas AS (
      -- MAIKE-UA-FORRAGEM (posterior, sobe no GREEN): a regra da UA da fazenda e a UA por cabeça da categoria.
      AND NOT (t.t = 'Empresa' AND a.attname::text IN ('ua_modelo', 'ua_percentual_pv'))
      AND NOT (t.t = 'CADCATEGORIA' AND a.attname::text = 'ua_cabeca')
+     -- MAIKE-EXCLUIR-CONTA (posterior, sobe no GREEN): o excluido_em de Usuario e de Cliente (anuláveis, sem FK nem índice).
+     AND NOT (t.t IN ('Usuario', 'Cliente') AND a.attname::text = 'excluido_em')
+     -- MAIKE-DONO-ORGANIZACAO (posterior, sobe no GREEN): o dono_usuario_id de Cliente (anulável, sem FK nem índice).
+     AND NOT (t.t = 'Cliente' AND a.attname::text = 'dono_usuario_id')
   UNION ALL
   SELECT 'constraint', t.t || '|' || k.conname::text || '|' || k.contype::text || '|' || pg_get_constraintdef(k.oid, true)
     FROM tab t JOIN pg_constraint k ON k.conrelid = t.oid
