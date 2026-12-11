@@ -83,11 +83,14 @@ describe("D-PROD-466 — topo com o botão da sincronização", () => {
   it("o avatar fica na mesma linha e a coluna da esquerda tem a largura dos dois botões da direita", () => {
     const css = semComentarios(ler("src/styles/base1-design.css"));
     expect(css).toContain(
-      'body.b1-tela .mk-mhdr:has(> [data-testid="botao-sincronizacao"] ~ [aria-haspopup="menu"]):not(#mk-padrao){grid-template-columns:90px minmax(0, 1fr) auto auto}',
+      'body.b1-tela .mk-mhdr:has(> [data-testid="botao-sincronizacao"] ~ [data-testid="botao-da-conta"]):not(#mk-padrao){grid-template-columns:90px minmax(0, 1fr) auto auto}',
     );
     expect(css).toContain('body.b1-tela .mk-mhdr > [data-testid="botao-sincronizacao"]:not(#mk-padrao){width:36px;min-width:36px}');
     // 36 (sincronização) + 10 (espaço) + 44 (avatar) = 90: o título continua no meio.
     expect(36 + 10 + 44).toBe(90);
+    // D-PROD-524: o seletor usa o botão da conta; o antigo [aria-haspopup="menu"] não casava e o avatar descia.
+    expect(css).not.toContain('~ [aria-haspopup="menu"]');
+    expect(ler("src/Layout.jsx")).toContain('data-testid="botao-da-conta"');
     // A ordem no topo: sincronização antes do avatar (o seletor depende dela).
     const layout = ler("src/Layout.jsx");
     expect(layout.indexOf("<BotaoSincronizacao />\n          {userMenu}")).toBeGreaterThan(-1);

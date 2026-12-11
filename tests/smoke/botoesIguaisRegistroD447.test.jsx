@@ -4,13 +4,13 @@
  *
  *  B1. Celular, tabela, cards e registro em leitura: a mesma barra — a linha das ferramentas da lista (lupa e ⚡, ao
  *      lado do filtro, D-PROD-521) e o botão flutuante (Novo, Editar, Duplicar, Excluir). Nenhum botão de ação solto
- *      na barra antiga. Registro/Tabela/Lista estão uma vez só, na folha do ⚡ da linha (D-PROD-491/521).
+ *      na barra antiga. A forma de ver tem um botão só, em cima do Novo, que troca direto a cada toque (D-PROD-524).
  *  B2. Celular, registro em edição: a barra própria da edição continua (o botão flutuante não aparece).
  *  B3. Computador: tabela, cards e registro com os mesmos botões de ação na barra.
  */
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import CadastroListaChrome from "@/components/cadastro/base1/CadastroListaChrome";
 import { MobileShellProvider, useMobileShellState } from "@/lib/mobileShellContext";
 import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
@@ -77,29 +77,34 @@ const acoes = () => {
   const noDial = dial ? within(dial).queryAllByRole("button").map((b) => b.textContent.trim() || b.getAttribute("aria-label")) : [];
   const selbar = screen.queryByTestId("mk-selbar");
   const naSelecao = selbar ? within(selbar).queryAllByRole("button").map((b) => b.textContent.trim()) : [];
-  return { naBarra, dial: Boolean(dial), noDial, naSelecao, barraDaBusca: Boolean(screen.queryByTestId("mk-busca-da-lista")) };
+  // D-PROD-524: a troca de visualização diz no nome a forma atual e a seguinte ("Visualização: Tabela. Tocar…")
+  const nomes = noDial.map((n) => (n?.startsWith("Visualização:") ? "Visualização" : n));
+  return { naBarra, dial: Boolean(dial), noDial: nomes, naSelecao, folhaDaPesquisa: Boolean(screen.queryByRole("dialog", { name: "Pesquisar" })) };
 };
 
 describe("B1 — celular: tabela, cards e registro em leitura com a mesma barra", () => {
-  for (const [nome, props, lista] of [
-    ["tabela", { viewMode: "table" }, true],
-    ["cards", { viewMode: "cards" }, true],
-    ["registro em leitura", { viewMode: "record", recordMode: true, recordEditing: false }, false],
+  for (const [nome, props, lista, forma] of [
+    ["tabela", { viewMode: "table" }, true, "table"],
+    ["cards", { viewMode: "cards" }, true, "cards"],
+    ["registro em leitura", { viewMode: "record", recordMode: true, recordEditing: false }, false, "record"],
   ]) {
-    it(nome, () => {
+    it(nome, async () => {
       tela(true);
       montar(props);
       const a = acoes();
-      // D-PROD-507 / D-PROD-521: a busca fica atrás da lupa da linha das ferramentas; o toque abre a barra de baixo.
-      expect(a.barraDaBusca).toBe(false);
+      // D-PROD-507 / D-PROD-521 / D-PROD-524: a busca fica atrás da lupa da linha das ferramentas; o toque abre a
+      // folha "Pesquisar".
+      expect(a.folhaDaPesquisa).toBe(false);
       const linha = screen.getByTestId("mk-ferramentas-da-lista");
       // na lista os filtros rápidos à esquerda; no registro um espaço no lugar deles
       expect(Boolean(linha.querySelector("[data-b1-fr-slot]"))).toBe(lista);
       expect(Boolean(linha.querySelector(".mk-ferr__vazio"))).toBe(!lista);
       const lupa = within(linha).getByTestId("busca-da-tela");
-      expect(lupa.getAttribute("aria-pressed")).toBe("false");
+      expect(lupa.getAttribute("aria-expanded")).toBe("false");
       fireEvent.click(lupa);
-      expect(acoes().barraDaBusca).toBe(true);
+      expect(acoes().folhaDaPesquisa).toBe(true);
+      fireEvent.click(within(screen.getByRole("dialog", { name: "Pesquisar" })).getByRole("button", { name: "Fechar" }));
+      await waitFor(() => expect(acoes().folhaDaPesquisa).toBe(false));
       expect(cabecalho.busca).toBeNull();
       expect(cabecalho.menu).toBeNull();
       expect(a.naBarra).toEqual([]);
@@ -118,26 +123,26 @@ describe("B1 — celular: tabela, cards e registro em leitura com a mesma barra"
         // D-PROD-523: no registro também o botão de visualização, para voltar à lista
         expect(a.noDial).toEqual(["Excluir", "Duplicar", "Editar", "Novo", "Visualização", "Mais opções", "Ações"]);
       }
-      // Registro/Tabela/Lista uma vez só: na folha do botão de visualização, em cima do botão de Novo, e não no ⚡
-      // (D-PROD-523). No celular os cartões são a lista em linhas, e o menu a chama de "Lista" (D-PROD-497).
+      // A forma de ver uma vez só: o botão de visualização, em cima do botão de Novo, e não no ⚡ (D-PROD-524). No
+      // celular os cartões são a lista em linhas, e o botão a chama de "Lista" (D-PROD-497).
       expect(screen.queryAllByRole("button", { name: "Registro" })).toHaveLength(0);
       fireEvent.click(within(screen.getByTestId("mk-dial-extras")).getByTestId("menu-da-tela"));
       expect(within(screen.getByTestId("menu-da-tela-itens")).queryByRole("group", { name: "Ver como" })).toBeNull();
-      fireEvent.click(within(screen.getByTestId("mk-dial-extras")).getByTestId("menu-de-visualizacao"));
-      const folha = screen.getByTestId("menu-de-visualizacao-itens");
-      const ver = within(folha).getByRole("group", { name: "Ver como" });
-      expect(within(ver).getAllByRole("menuitemradio").map((b) => b.textContent?.trim())).toEqual(["Tabela", "Lista", "Registro"]);
+      const troca = within(screen.getByTestId("mk-dial-extras")).getByTestId("troca-de-visualizacao");
+      expect(troca.getAttribute("data-forma")).toBe(forma);
+      expect(screen.queryByTestId("menu-de-visualizacao")).toBeNull();
     });
   }
 });
 
 describe("B2 — celular: a edição do registro mantém a barra própria", () => {
-  it("sem botão flutuante, sem a linha das ferramentas e sem a barra da busca", () => {
+  it("sem botão flutuante, sem a linha das ferramentas e sem a lupa da pesquisa", () => {
     tela(true);
     montar({ viewMode: "record", recordMode: true, recordEditing: true });
     const a = acoes();
     expect(a.dial).toBe(false);
-    expect(a.barraDaBusca).toBe(false);
+    expect(a.folhaDaPesquisa).toBe(false);
+    expect(screen.queryByTestId("busca-da-tela")).toBeNull();
     expect(screen.queryByTestId("mk-ferramentas-da-lista")).toBeNull();
   });
 });

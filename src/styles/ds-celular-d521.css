@@ -64,60 +64,25 @@
     background: var(--ds-superficie-2) !important;
   }
 
-  /* ── 2. Pesquisa no topo (D-PROD-523) ─────────────────────────────────────────────────────────────────
-     A lupa troca a linha do filtro pelo campo "Pesquisar" em cápsula e o "Cancelar" ao lado, como no app de
-     referência. A lista continua à vista embaixo; o teclado abre por cima do pé da tela. */
-  .cadastro-b1 .mk-ferr.is-com-busca:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-    display: none;
-  }
-  .mk-busca-topo:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-    position: relative;
-    z-index: 5;
+  /* ── 2. Pesquisa em folha (D-PROD-524) ───────────────────────────────────────────────────────────────
+     A lupa abre a folha "Pesquisar" no padrão do "Configurar colunas": o campo padrão e os registros que casam. */
+  .mk-pesquisa__op:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
     display: flex;
-    flex: none;
-    align-items: center;
-    gap: 10px;
-    padding: 0 0 8px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    width: 100%;
+    min-height: 48px;
+    padding: 8px 12px;
+    text-align: left;
   }
-  .mk-busca-topo__campo:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-    display: flex;
-    flex: 1 1 auto;
-    align-items: center;
-    min-width: 0;
-    height: 44px;
-    padding: 0 4px;
-    border: 1px solid var(--ds-vidro-borda);
-    border-radius: var(--ds-r-pill);
-    background: var(--ds-superficie);
-    box-shadow: var(--ds-s-barra-baixo);
-  }
-  .cadastro-b1 .mk-busca-topo__campo .mg-search-pill-wrap:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-    width: 100% !important;
-    flex: 1 1 auto;
-  }
-  .cadastro-b1 .mk-busca-topo__campo .mg-search-pill:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-    width: 100% !important;
-    height: 40px !important;
-    min-height: 40px !important;
-    border: 0 !important;
-    background: transparent !important;
-    box-shadow: none !important;
-  }
-  .mk-busca-topo__cancelar:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-    flex: none;
-    height: 40px;
-    padding: 0 16px;
-    border: 1px solid var(--ds-vidro-borda);
-    border-radius: var(--ds-r-pill);
-    background: transparent;
+  .mk-pesquisa__rotulo:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
     color: var(--ds-texto);
     font-size: 16px;
-    font-weight: 500;
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
   }
-  .mk-busca-topo__cancelar:active:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-    background: var(--ds-superficie-2);
+  .mk-pesquisa__detalhe:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    color: var(--ds-texto-2);
+    font-size: 13px;
   }
 
   /* ── 4. Barra de baixo em cápsula flutuante (site e Android) ───────────────────────────────────────── */
@@ -262,23 +227,4 @@
 /* na seleção a barra de seleção ocupa o pé (66px + 56 de altura): a cápsula fica 10px acima dela */
 .mk-dial.is-acima-da-selecao .mk-dial__pilha:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   bottom: calc(132px + var(--mk-tabbar-fundo));
-}
-
-/* ── D-PROD-523 — a lista presa ao botão de filtro (site e Android), no modelo da do iPhone ─────────────────────── */
-.b1-fr-lista-botao:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  min-width: 220px;
-  max-width: min(300px, calc(100vw - 16px));
-  max-height: 60vh;
-  overflow-y: auto;
-}
-.b1-fr-lista-botao__titulo:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  padding: 8px 12px 4px;
-  color: var(--ds-texto-2);
-  font-size: 13px;
-  font-weight: 500;
-}
-.b1-fr-lista-botao__grupo:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  height: 6px;
-  margin: 2px 0;
-  background: var(--ds-superficie-2);
 }

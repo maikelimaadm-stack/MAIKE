@@ -125,7 +125,7 @@ body.b1-tela .mk-mhdr.mk-mhdr--edit:not(#mk-padrao){background:transparent !impo
   /* D-PROD-466: com o botão da sincronização (sempre no app; no site quando algo espera envio) o topo tem 4 itens e o
      avatar caía sozinho numa 2ª linha. Os dois da direita ficam na mesma linha; a coluna da esquerda tem a largura
      deles (36 + 10 + 44), para o título continuar no meio. */
-  body.b1-tela .mk-mhdr:has(> [data-testid="botao-sincronizacao"] ~ [aria-haspopup="menu"]):not(#mk-padrao){grid-template-columns:90px minmax(0, 1fr) auto auto}
+  body.b1-tela .mk-mhdr:has(> [data-testid="botao-sincronizacao"] ~ [data-testid="botao-da-conta"]):not(#mk-padrao){grid-template-columns:90px minmax(0, 1fr) auto auto}
   body.b1-tela .mk-mhdr > [data-testid="botao-sincronizacao"]:not(#mk-padrao){width:36px;min-width:36px}
   /* D-PROD-491: com o "⋯" da tela (as listas), os botões da direita ficam lado a lado na mesma linha, quantos forem;
      o título fica no espaço do meio, centralizado nele. */
@@ -140,9 +140,9 @@ body.b1-tela .mk-mhdr__center:not(#mk-padrao){align-items:center;text-align:cent
   body.b1-tela :is(.mk-mhdr__round:not(.mk-mhdr__round--salvar), .mk-mhdr__back > span):not(#mk-padrao){background:var(--ds-superficie) !important;color:var(--ds-texto-forte) !important}
   body.b1-tela :is(.mk-mhdr__round:not(.mk-mhdr__round--salvar), .mk-mhdr__back > span):not(#mk-padrao) svg{color:var(--ds-texto-forte) !important}
   /* avatar do usuário: o mesmo botão redondo, com a inicial */
-  body.b1-tela .mk-mhdr > [aria-haspopup="menu"]:not(#mk-padrao){width:44px;height:44px;min-width:44px;padding:0 !important;border-radius:999px;background:var(--ds-superficie);box-shadow:var(--mk-btn-sombra)}
-  body.b1-tela .mk-mhdr > [aria-haspopup="menu"] > div:not(#mk-padrao){width:auto;height:auto;background:transparent}
-  body.b1-tela .mk-mhdr > [aria-haspopup="menu"] > div > span:not(#mk-padrao){color:var(--ds-texto-forte);font-weight:600}
+  body.b1-tela .mk-mhdr > [data-testid="botao-da-conta"]:not(#mk-padrao){width:44px;height:44px;min-width:44px;padding:0 !important;border-radius:999px;background:var(--ds-superficie);box-shadow:var(--mk-btn-sombra)}
+  body.b1-tela .mk-mhdr > [data-testid="botao-da-conta"] > div:not(#mk-padrao){width:auto;height:auto;background:transparent}
+  body.b1-tela .mk-mhdr > [data-testid="botao-da-conta"] > div > span:not(#mk-padrao){color:var(--ds-texto-forte);font-weight:600}
   /* barra de ações logo abaixo: os mesmos ícones grafite dos botões do topo (Excluir segue vermelho, Novo verde) */
   body.b1-tela .cadastro-b1--portal-compras:not(#mk-padrao){--portal-acao-fg:var(--ds-texto-forte)}
 }

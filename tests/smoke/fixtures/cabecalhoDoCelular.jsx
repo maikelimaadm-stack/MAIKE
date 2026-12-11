@@ -1,9 +1,9 @@
 /**
  * O "⋯" do cabeçalho do celular nos testes de página (D-PROD-491).
  *
- * No celular, "Ver como" (Tabela, Cartões, Registro) e as opções da lista
- * (Exportar, Imprimir, Gerenciar tipos…) saíram da página e moram no "⋯" do
- * cabeçalho, que o Layout desenha a partir do menu que a lista publica. Os
+ * No celular as opções da lista (Exportar, Imprimir, Gerenciar tipos…)
+ * saíram da página e moram no "⋯" do cabeçalho (a forma de ver tem o botão
+ * próprio, que troca a cada toque — D-PROD-524), que o Layout desenha a partir do menu que a lista publica. Os
  * testes que montam só a PÁGINA usam este cabeçalho mínimo: o mesmo
  * MobileShellProvider do Layout e o mesmo MenuDaTela, sem o resto do
  * Layout. No computador a lista não publica menu, e nada aparece.
@@ -36,8 +36,8 @@ export async function carregarCabecalhoDoCelular() {
 }
 
 /**
- * Abre o "⋯" do cabeçalho (a folha de menu, D-PROD-495) e devolve a lista. D-PROD-523: as formas de ver (Tabela,
- * Lista, Registro) moram no botão de visualização, em cima do botão de Novo (`menu-de-visualizacao`).
+ * Abre o "⋯" do cabeçalho (a folha de menu, D-PROD-495) e devolve a lista. D-PROD-524: as formas de ver (Tabela,
+ * Lista, Registro) não estão no menu: o botão de visualização (`troca-de-visualizacao`) troca direto a cada toque.
  * @param {string} [testId]
  */
 export async function abrirMenuDoCabecalho(testId = 'menu-da-tela') {
@@ -48,11 +48,34 @@ export async function abrirMenuDoCabecalho(testId = 'menu-da-tela') {
   return screen.findByTestId(`${testId}-itens`);
 }
 
-const FORMAS_DE_VER = new Set(['Tabela', 'Lista', 'Cartões', 'Registro']);
+/** O nome de cada forma de ver como a página o chama, e a forma no `data-forma` do botão de visualização. */
+const FORMAS_DE_VER = { Tabela: 'table', Lista: 'cards', 'Cartões': 'cards', Registro: 'record' };
 
-/** Abre o "⋯" do cabeçalho (ou o botão de visualização, para uma forma de ver) e escolhe a opção pelo nome. */
+/**
+ * D-PROD-524 — toca no botão de visualização até chegar na forma pedida (cartões → tabela → registro → cartões…).
+ * @param {'table'|'cards'|'record'} forma
+ */
+export async function trocarVisualizacaoPara(forma) {
+  for (let voltas = 0; voltas < 4; voltas += 1) {
+    const botao = await screen.findByTestId('troca-de-visualizacao');
+    if (botao.getAttribute('data-forma') === forma) return;
+    await act(async () => {
+      fireEvent.click(botao);
+    });
+  }
+  const botao = screen.queryByTestId('troca-de-visualizacao');
+  if (botao?.getAttribute('data-forma') !== forma) {
+    throw new Error(`O botão de visualização não chega na forma "${forma}".`);
+  }
+}
+
+/** Escolhe a opção pelo nome no "⋯" do cabeçalho; uma forma de ver vai pelo botão de visualização. */
 export async function escolherNoMenuDoCabecalho(nome) {
-  const lista = await abrirMenuDoCabecalho(FORMAS_DE_VER.has(nome) ? 'menu-de-visualizacao' : 'menu-da-tela');
+  if (nome in FORMAS_DE_VER) {
+    await trocarVisualizacaoPara(FORMAS_DE_VER[/** @type {keyof typeof FORMAS_DE_VER} */ (nome)]);
+    return;
+  }
+  const lista = await abrirMenuDoCabecalho('menu-da-tela');
   const titulo = within(lista)
     .queryAllByText(nome)
     .find((el) => el.classList.contains('mk-fm__nome'));
