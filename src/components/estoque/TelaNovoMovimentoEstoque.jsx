@@ -8,6 +8,7 @@ import CamposAjusteEstoque from "@/components/estoque/CamposAjusteEstoque";
 import CampoLotesSaida from "@/components/estoque/CampoLotesSaida";
 import TabelaProdutosMovimento from "@/components/estoque/TabelaProdutosMovimento";
 import { AvisoGestao, CampoSelect, CampoTexto, CartaoForm } from "@/components/gestao/GestaoFormParts";
+import CampoEscolhaCurta from "@/components/estoque/CampoEscolhaCurta";
 import { CampoDia, CampoNumero, EscolhaSegmentada, ValorCalculado } from "@/components/financeiroGestao/CamposLancamento";
 import SeletorPaginadoGestao from "@/components/financeiroGestao/SeletorPaginadoGestao";
 import { useCelular } from "@/components/common/MobileSheet";
@@ -332,7 +333,7 @@ function celulaDeSaida({ linha, indice, empresaId, erros, onMudar }, coluna) {
       );
     case "unidade":
       return (
-        <CampoSelect
+        <CampoEscolhaCurta
           label="Unidade"
           value={linha.unidade}
           onChange={(v) => onMudar({ ...linha, unidade: v })}
@@ -374,7 +375,7 @@ function celulaDeSaida({ linha, indice, empresaId, erros, onMudar }, coluna) {
         />
         {/* D-PROD-288: "10 SACO = 250 kg". */}
         {equivalenciaDaLinha(linha) ? (
-          <p className="mt-1 text-[12px] text-[var(--mg-text-2,#475569)]" role="status" data-testid={`saida-linha-${indice}-equivalencia`}>{equivalenciaDaLinha(linha)}</p>
+          <p className="mt-1 text-[12px] text-[var(--ds-texto-2)]" role="status" data-testid={`saida-linha-${indice}-equivalencia`}>{equivalenciaDaLinha(linha)}</p>
         ) : null}
         </>
       );
@@ -394,7 +395,7 @@ function detalheDaSaida({ linha, indice, empresaId, erros, onMudar }) {
   return (
     <>
       <CampoLotesSaida empresaId={empresaId} linha={linha} onMudar={(patch) => onMudar({ ...linha, ...patch })} testId={`saida-linha-${indice}-lotes`} />
-      {erroLotes ? <p className="col-span-12 text-[12px] text-red-700" role="alert">{erroLotes}</p> : null}
+      {erroLotes ? <p className="col-span-12 text-[12px] text-[var(--ds-erro)]" role="alert">{erroLotes}</p> : null}
     </>
   );
 }
@@ -592,7 +593,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
   const totalEntrada = tipo === TIPO_ENTRADA ? totalDasLinhas(entrada.itens) : "";
 
   const rodape = modoMotivos ? null : (
-    <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-[var(--mg-divider,#E8E7E2)] pt-3" data-testid="movimento-acoes">
+    <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-[var(--ds-linha)] pt-3" data-testid="movimento-acoes">
       <button type="button" className="tb-btn" onClick={onFechar} disabled={enviando} data-testid="movimento-cancelar">
         Cancelar
       </button>
@@ -664,7 +665,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
             <>
               <CartaoForm titulo="Entrada" testId="entrada-cartao">
                 <CampoDia label="Data de entrada" value={entrada.data_entrada} onChange={(v) => mudarEntrada({ data_entrada: v })} max={hoje} required error={erros.data_entrada} span={4} testId="entrada-data" />
-                <CampoSelect
+                <CampoEscolhaCurta
                   label="Motivo"
                   value={entrada.motivo?.id ?? ""}
                   onChange={(v) => {
@@ -684,7 +685,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                   </button>
                 </div>
                 {implantacao ? (
-                  <p className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)]" data-testid="entrada-aviso-implantacao">
+                  <p className="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid="entrada-aviso-implantacao">
                     Saldo de implantação: o estoque que já existia quando o produto passou a ser controlado aqui. Sem fornecedor e sem documento; só para produto que ainda não tem movimento.
                   </p>
                 ) : (
@@ -737,7 +738,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                   total={{ rotulo: rotuloTotal(entrada.itens.length), porColuna: { total: totalEntrada ? formatarReais(totalEntrada) : "—" } }}
                   celular={celular}
                 />
-                {erros.itens ? <p className="col-span-12 text-[12px] text-red-800">{erros.itens}</p> : null}
+                {erros.itens ? <p className="col-span-12 text-[12px] text-[var(--ds-erro)]">{erros.itens}</p> : null}
                 <div className="col-span-12 flex flex-wrap items-center justify-between gap-2">
                   <button
                     type="button"
@@ -756,7 +757,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
             <>
               <CartaoForm titulo="Saída" testId="saida-cartao">
                 <CampoDia label="Data de saída" value={saida.data_saida} onChange={(v) => mudarSaida({ data_saida: v })} max={hoje} required error={erros.data_saida} span={4} testId="saida-data" />
-                <CampoSelect
+                <CampoEscolhaCurta
                   label="Motivo"
                   value={saida.motivo?.id ?? ""}
                   onChange={(v) => {
@@ -809,7 +810,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                   total={{ rotulo: rotuloTotal(saida.itens.length) }}
                   celular={celular}
                 />
-                {erros.itens ? <p className="col-span-12 text-[12px] text-red-800">{erros.itens}</p> : null}
+                {erros.itens ? <p className="col-span-12 text-[12px] text-[var(--ds-erro)]">{erros.itens}</p> : null}
                 <div className="col-span-12 flex flex-wrap items-center justify-between gap-2">
                   <button
                     type="button"
@@ -821,7 +822,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                     <Plus size={14} aria-hidden /> Adicionar produto
                   </button>
                 </div>
-                <p className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)]" data-testid="saida-aviso-custo">
+                <p className="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid="saida-aviso-custo">
                   Não se digita valor: a saída é valorizada pelo custo médio do produto no depósito. O servidor confere se há saldo suficiente.
                 </p>
               </CartaoForm>
@@ -874,7 +875,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                   const sigla = unidadeEstoqueDe(linha.produto);
                   const estoque = sigla === "KG" ? "kg" : sigla;
                   return (
-                    <div key={linha.chave} className="col-span-12 grid grid-cols-12 gap-3 border-b border-[var(--mg-divider,#E8E7E2)] pb-3" data-testid={`transferencia-linha-${k}`}>
+                    <div key={linha.chave} className="col-span-12 grid grid-cols-12 gap-3 border-b border-[var(--ds-linha)] pb-3" data-testid={`transferencia-linha-${k}`}>
                       <SeletorPaginadoGestao
                         rotulo="Produto"
                         testId={`transferencia-produto${sufixo}`}
@@ -888,7 +889,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                       />
                       {/* D-PROD-310: a unidade ao lado da quantidade — a de estoque e as conversões ATIVAS do produto. */}
                       {unidades.length > 1 ? (
-                        <CampoSelect
+                        <CampoEscolhaCurta
                           label="Unidade"
                           value={conta.unidade ?? unidades[0].value}
                           onChange={(v) => mudarLinha({ unidade: v, lotes: null, confirmaVencido: false })}
@@ -915,7 +916,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                         </div>
                       ) : null}
                       {conta.unidade && conta.quantidade ? (
-                        <p className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)]" data-testid={`transferencia-conversao${sufixo}`}>
+                        <p className="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid={`transferencia-conversao${sufixo}`}>
                           = {Number(conta.quantidade).toLocaleString("pt-BR", { maximumFractionDigits: 4 })} {estoque}
                         </p>
                       ) : null}
@@ -927,15 +928,15 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                         testId={`transferencia-lotes${sufixo}`}
                       />
                       {conta.unidade && linha.produto?.controla_lote ? (
-                        <p className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)]" data-testid={`transferencia-lotes-em-estoque${sufixo}`}>
+                        <p className="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid={`transferencia-lotes-em-estoque${sufixo}`}>
                           As quantidades dos lotes são em {estoque} (a unidade de estoque).
                         </p>
                       ) : null}
-                      {erros[`linha-${k}-lotes`] ? <p className="col-span-12 text-[12px] text-red-700" role="alert">{erros[`linha-${k}-lotes`]}</p> : null}
+                      {erros[`linha-${k}-lotes`] ? <p className="col-span-12 text-[12px] text-[var(--ds-erro)]" role="alert">{erros[`linha-${k}-lotes`]}</p> : null}
                     </div>
                   );
                 })}
-                {erros.itens ? <p className="col-span-12 text-[12px] text-red-800">{erros.itens}</p> : null}
+                {erros.itens ? <p className="col-span-12 text-[12px] text-[var(--ds-erro)]">{erros.itens}</p> : null}
                 <div className="col-span-12">
                   <button
                     type="button"
@@ -950,7 +951,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
               </CartaoForm>
               <CartaoForm testId="transferencia-cartao-observacao">
                 <Observacao label="Observação" value={transf.observacao} onChange={(v) => mudarTransf({ observacao: v })} testId="transferencia-observacao" />
-                <p className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)]">
+                <p className="col-span-12 text-[12px] text-[var(--ds-texto-2)]">
                   O saldo sai do local de origem e entra no de destino com o mesmo custo médio. O servidor confere se há saldo suficiente.
                 </p>
               </CartaoForm>
@@ -958,7 +959,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
           )}
 
           {editando && tipo === TIPO_TRANSFERENCIA ? (
-            <p className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)]" data-testid="transferencia-aviso-edicao">
+            <p className="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid="transferencia-aviso-edicao">
               Ao salvar, a transferência antiga é excluída (o produto volta ao depósito de origem) e a nova é lançada com estes dados.
             </p>
           ) : editando ? (
@@ -975,7 +976,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                   erro={erros.motivo_edicao || undefined}
                   testId="movimento-motivo-edicao"
                 />
-                <p className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)]" data-testid="movimento-aviso-edicao">
+                <p className="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid="movimento-aviso-edicao">
                   {tipo === TIPO_SAIDA
                     ? "Ao salvar, os lançamentos de estoque desta saída são estornados e refeitos com os dados novos. Só é possível se o produto não teve outro movimento naquele depósito depois dela."
                     : "Ao salvar, os lançamentos de estoque desta entrada são estornados e refeitos com os dados novos. Só é possível se nada mexeu no estoque dela depois."}{" "}

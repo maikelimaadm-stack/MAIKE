@@ -103,13 +103,13 @@ export const separadorDosCartoesSaldo = (linhas, completo) => {
       <div className="flex flex-col gap-2">
         {!anterior && completo ? (
           <div className="mg-card flex items-baseline justify-between gap-3 px-4 py-3" data-testid="saldo-cartoes-total">
-            <span className="min-w-0 truncate text-[12.5px] text-[var(--mg-text-3,#6b6c66)]">Valor em estoque · {linhas.length} {linhas.length === 1 ? "item" : "itens"}</span>
+            <span className="min-w-0 truncate text-[12.5px] text-[var(--ds-texto-3)]">Valor em estoque · {linhas.length} {linhas.length === 1 ? "item" : "itens"}</span>
             <b className="shrink-0 whitespace-nowrap text-[15px] font-bold tabular-nums">{formatarReais(valorDe(linhas))}</b>
           </div>
         ) : null}
         <div className="flex items-baseline justify-between gap-3 px-1 pt-2" data-testid="saldo-cartoes-categoria">
-          <span className="min-w-0 truncate text-[12.5px] font-semibold text-[var(--mg-text-3,#6b6c66)]">{categoria}</span>
-          {completo ? <span className="shrink-0 whitespace-nowrap text-[12.5px] font-semibold tabular-nums text-[var(--mg-text-3,#6b6c66)]">{formatarReais(valorDe(doGrupo))}</span> : null}
+          <span className="min-w-0 truncate text-[12.5px] font-semibold text-[var(--ds-texto-3)]">{categoria}</span>
+          {completo ? <span className="shrink-0 whitespace-nowrap text-[12.5px] font-semibold tabular-nums text-[var(--ds-texto-3)]">{formatarReais(valorDe(doGrupo))}</span> : null}
         </div>
       </div>
     );
@@ -123,13 +123,13 @@ export const separadorDosCartoesSaldo = (linhas, completo) => {
  */
 export const corpoDoCartaoSaldo = (item) => {
   const linha = "flex items-baseline justify-between gap-3";
-  const apagado = "min-w-0 truncate text-[12.5px] text-[var(--mg-text-3,#6b6c66)]";
+  const apagado = "min-w-0 truncate text-[12.5px] text-[var(--ds-texto-3)]";
   const numero = "shrink-0 whitespace-nowrap text-[12.5px] tabular-nums";
   return (
     <div className="flex flex-col gap-1.5" data-testid="saldo-cartao">
       <div className={`${linha} pr-7`}>
         <span className="min-w-0 truncate text-[14px] font-semibold" title={valorDoCampoSaldo(item, "produto")}>{valorDoCampoSaldo(item, "produto") || "–"}</span>
-        <span className="shrink-0 whitespace-nowrap text-[14px] font-semibold tabular-nums text-[#1f8a47]" data-testid="saldo-quantidade">{valorDoCampoSaldo(item, "quantidade") || "–"}</span>
+        <span className="shrink-0 whitespace-nowrap text-[14px] font-semibold tabular-nums text-[var(--ds-acento-texto)]" data-testid="saldo-quantidade">{valorDoCampoSaldo(item, "quantidade") || "–"}</span>
       </div>
       <div className={linha}>
         <span className={apagado} title={textoDaSegundaLinha(item)}>{textoDaSegundaLinha(item) || "–"}</span>
@@ -153,7 +153,7 @@ export default function TabelaSaldoEstoque(props) {
   // D-PROD-388: a quantidade em verde e destaque (como no cartão aprovado); o resto, texto simples.
   const renderCell = useCallback((/** @type {any} */ item, /** @type {string} */ colId) => {
     const texto = valorDoCampoSaldo(item, colId) || "–";
-    return colId === "quantidade" ? <span className="font-semibold text-[#1f8a47]" data-testid="saldo-quantidade">{texto}</span> : texto;
+    return colId === "quantidade" ? <span className="font-semibold text-[var(--ds-acento-texto)]" data-testid="saldo-quantidade">{texto}</span> : texto;
   }, []);
   return (
     <CadastroBase1Grade

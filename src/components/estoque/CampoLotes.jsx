@@ -81,7 +81,7 @@ export default function CampoLotes({ empresaId, produto, localId, quantidade, lo
   }, [vencidoAgora, erroAgora, produto?.controla_lote]);
   if (!produto?.controla_lote) return null;
   if (!localId) {
-    return <p className={`${className} text-[12px] text-[var(--mg-text-2,#475569)]`} data-testid={`${testId}-sem-deposito`}>Escolha o depósito para ver os lotes.</p>;
+    return <p className={`${className} text-[12px] text-[var(--ds-texto-2)]`} data-testid={`${testId}-sem-deposito`}>Escolha o depósito para ver os lotes.</p>;
   }
   const unidade = data?.unidade === "L" ? "L" : "kg";
   const manual = Array.isArray(escolha);
@@ -96,7 +96,7 @@ export default function CampoLotes({ empresaId, produto, localId, quantidade, lo
   };
   const primeiroVencido = lotesUsadosNaEscolha(escolha, total, lotes).find((l) => l?.vencido);
   return (
-    <div className={`${className} rounded border border-dashed border-[var(--mg-border,#e2e8f0)] p-2 text-[13px]`} data-testid={testId}>
+    <div className={`${className} rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-3 text-[13px]`} data-testid={testId}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-semibold">Lote</span>
         <button
@@ -111,11 +111,11 @@ export default function CampoLotes({ empresaId, produto, localId, quantidade, lo
       </div>
       {isLoading ? <p className="mt-1 text-[12px]">Carregando lotes…</p> : null}
       {semLista ? (
-        <p className="mt-1 text-[12px] text-[var(--mg-text-2,#475569)]" data-testid={`${testId}-sem-lista`}>Lista de lotes indisponível agora (sem internet). Ao enviar, sai do lote que vence primeiro.</p>
+        <p className="mt-1 text-[12px] text-[var(--ds-texto-2)]" data-testid={`${testId}-sem-lista`}>Lista de lotes indisponível agora (sem internet). Ao enviar, sai do lote que vence primeiro.</p>
       ) : null}
       {!isLoading && !semLista && !lotes.length ? <p className="mt-1 text-[12px]" data-testid={`${testId}-vazio`}>Nenhum lote com saldo neste depósito.</p> : null}
       {mantem ? (
-        <p className="mt-1 text-[12px] text-[var(--mg-text-2,#475569)]" data-testid={`${testId}-mantidos`}>{mantidos}</p>
+        <p className="mt-1 text-[12px] text-[var(--ds-texto-2)]" data-testid={`${testId}-mantidos`}>{mantidos}</p>
       ) : null}
       {!manual && !mantem && lotes.length ? (
         <ul className="mt-1 space-y-1" data-testid={`${testId}-sugestao`}>
@@ -124,7 +124,7 @@ export default function CampoLotes({ empresaId, produto, localId, quantidade, lo
               <span>{rotulo(lotes.find((x) => x.id === f.id))}</span>
               <span className="tabular-nums">{fmt(f.quantidade)} {unidade}</span>
             </li>
-          )) : <li className="text-[12px] text-[var(--mg-text-2,#475569)]">Informe a quantidade para ver a sugestão.</li>}
+          )) : <li className="text-[12px] text-[var(--ds-texto-2)]">Informe a quantidade para ver a sugestão.</li>}
         </ul>
       ) : null}
       {manual ? (
@@ -132,13 +132,13 @@ export default function CampoLotes({ empresaId, produto, localId, quantidade, lo
           {lotes.map((l) => (
             <li key={l.id} className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
               <span>
-                {rotulo(l)} <span className="text-[12px] text-[var(--mg-text-2,#475569)]">(saldo {fmt(l.quantidade_disponivel)} {unidade})</span>
-                {avisoDoLote(l) ? <span className="ml-1 text-[12px] font-semibold text-amber-700">{avisoDoLote(l)}</span> : null}
+                {rotulo(l)} <span className="text-[12px] text-[var(--ds-texto-2)]">(saldo {fmt(l.quantidade_disponivel)} {unidade})</span>
+                {avisoDoLote(l) ? <span className="ml-1 text-[12px] font-semibold text-[var(--ds-aviso-texto)]">{avisoDoLote(l)}</span> : null}
               </span>
               <input
                 type="text"
                 inputMode="decimal"
-                className="w-full rounded border border-[var(--mg-border,#e2e8f0)] px-2 py-1 text-right tabular-nums sm:w-28"
+                className="mg-input min-w-0 w-full text-right tabular-nums sm:w-28"
                 value={qtdManual(l.id)}
                 disabled={desabilitado}
                 onChange={(e) => mudarQtd(l.id, e.target.value.replace(/[^0-9,]/g, ""))}
@@ -150,9 +150,9 @@ export default function CampoLotes({ empresaId, produto, localId, quantidade, lo
           ))}
         </ul>
       ) : null}
-      {erro ? <p className="mt-1 text-[12px] text-red-700" role="alert" data-testid={`${testId}-erro`}>{erro}</p> : null}
+      {erro ? <p className="mt-1 text-[12px] text-[var(--ds-erro)]" role="alert" data-testid={`${testId}-erro`}>{erro}</p> : null}
       {vencido ? (
-        <label className="mt-2 flex items-start gap-2 rounded bg-amber-50 p-2 text-[12px] text-amber-900" data-testid={`${testId}-vencido`}>
+        <label className="mt-2 flex items-start gap-2 rounded-[var(--ds-r-campo)] border border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] p-2 text-[12px] text-[var(--ds-aviso-texto)]" data-testid={`${testId}-vencido`}>
           <AlertTriangle size={14} aria-hidden className="mt-0.5 shrink-0" />
           <span className="flex-1">
             {primeiroVencido ? `Lote vencido em ${diaMes(primeiroVencido.data_validade)}` : "Lote vencido"}. Confirme para usar mesmo assim.
