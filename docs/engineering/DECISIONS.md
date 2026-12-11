@@ -14311,6 +14311,22 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - Links: rodapé da entrada, menu da conta no computador e seção "Privacidade e ajuda" na folha da conta do celular e no pop-up do iPhone.
   - Rewrites: `/excluir-conta` e também `/Excluir-Conta` (cada palavra em maiúscula). Em produção, as quatro rotas davam 404 porque a branch ainda não estava na `main`.
 
+## D-PROD-530 — Atividades (configuração, sem visual): o lançamento sem planejamento no servidor, os depósitos do produto só com registro, o lote automático e a unidade de lançamento (a migração aguarda o GO do dono)
+
+**Data:** 2026-12-11 · **Origem:** pedido do dono: terminar a parte de configuração do lançamento de atividades (sem a parte visual, que vai em outra PR) · **Migration:** `20261219100000_atividades_avulsa` — **PENDENTE DO GO DO DONO, NÃO APLICADA em banco real** (só no PostgreSQL descartável dos testes) · **Servidor:** rotas `/processos-area/avulsos` e o campo `locais_estoque_ids` nas opções de produto · **Build novo do app:** não (nada visual nesta PR)
+
+> **Numeração:** a sessão principal deu a D-PROD-530 a esta PR (`node scripts/dev/proxima-decisao.mjs` indicou a D-PROD-529, que fica para outra PR). O marcador passa a D-PROD-531. Conferir de novo antes do merge (regra A5). O número não está no `migration.sql`.
+>
+> **ATENÇÃO — o merge depende do GO do dono:** a barreira de deploy só aplica migration pinada em `scripts/deploy/premergeMigrateLib.mjs` (`MIGRATIONS_APROVADAS`). O pin **não foi feito** (pinar é aprovar a aplicação em produção). Por isso o teste da barreira (`premerge-migrate`, contagem de pastas e pin) fica vermelho nesta branch.
+
+- **Decisão (1 — sem planejamento no servidor):** a base do lançamento sem planejamento veio da PR #617 (servidor, porta, lógica compartilhada), sem as telas. Fica na MESMA tabela `ApontamentoAtividade`, com `processo_area_etapa_id` nulo e o pasto e o tipo gravados junto. A migration é **aditiva**: a coluna da etapa passa a anulável, 4 colunas novas anuláveis, FKs compostas (RESTRICT), índices tenant-first e o CHECK "etapa OU (pasto + tipo)"; nenhuma coluna sai, nenhum DML. Ela passou de `20261217100000_…` (nome na #617) para `20261219100000_atividades_avulsa`, para ficar depois da `20261218100000_registro_global` (D-PROD-528) e continuar a última. Sem a migration, a rota responde `avulso_indisponivel` (422), nunca 500. O lançamento ganha o ID Global da D-PROD-528 pelo mesmo gancho da auditoria (`ApontamentoAtividade`, `create`).
+- **Decisão (2 — depósitos do produto):** na lista de depósitos de um produto, só aparecem os depósitos onde o produto **tem ou já teve registro de estoque** (camada `Disponivel` ou `Esgotado`; o estornado não conta), **mesmo com saldo zero**. O servidor manda `locais_estoque_ids` em cada produto das opções (`/processos-area/opcoes/produtos`, `/estoque/entradas/opcoes/produtos`, `/operacoes-financeiras-opcoes/produtos`), por um helper só (`backend/src/modules/estoqueFisico/locaisComRegistro.js`); as opções de locais do abastecimento usam o mesmo helper (zerado aparece com 0). No app, um helper só filtra a lista (`src/lib/depositosDoProduto.js`), usado pelo Lançar atividade (planejamento e sem planejamento), pela saída e pela origem da transferência do estoque e pela venda do financeiro. Onde o registro **nasce** (entrada, compra, destino da transferência, sobra do ajuste de inventário) a lista continua inteira.
+- **Decisão (3 — lote automático):** sem escolha de lote, a saída da atividade usa o FEFO do motor (vence primeiro sai primeiro; o vencido entra e sai primeiro; sem validade por último). O vencido só gera aviso: não pede confirmação e não recusa. Conferido no servidor; não havia confirmação na lógica compartilhada para tirar.
+- **Decisão (4 — unidade de lançamento, D-PROD-310):** a linha de produto da atividade (planejamento e sem planejamento) aceita `unidade_lancamento` (sigla ou id da conversão) + `quantidade_lancamento` (texto decimal); a `quantidade` opcional é a conta na unidade do estoque e, se vier diferente, recusa (`quantidade_divergente`). A resposta mostra `unidade_lancamento`, `quantidade_lancamento` e `fator_lancamento`. O corpo antigo (`unidade` + `quantidade`) continua valendo.
+- **Fora desta PR (vai na PR visual):** telas, rotas de página, menu, CSS e a ligação dos helpers de depósito nos formulários (DialogosEtapa, Novo movimento do estoque, item do financeiro).
+- **Testes:** `backend/tests/atividadesAvulso.test.mjs` (lançar, editar, excluir, listar, tenancy, idempotência, CHECK, baixa e devolução, FEFO, unidade de lançamento, depósitos com registro); `tests/smoke/depositosDoProduto.test.js`.
+- **Relatório:** [`MAIKE-ATIVIDADES-CONFIG-D530-REPORT.md`](./MAIKE-ATIVIDADES-CONFIG-D530-REPORT.md).
+
 ## D-PROD-528 — Lançamento com id seguro: ID Global por organização, id do aparelho nos cadastros e id da instalação
 
 **Data:** 2026-12-11 · **Origem:** pedido do proprietário: "conseguimos utilizar esse id para lançamentos? o id só iria aparecer depois de lançado no banco sendo assim evitaria duplicações e divergências e também teremos todo rastreio … isso seria por organização" · **Migration:** `20261218100000_registro_global` (aditiva: tabela nova `registro_global`) · **Build novo do app:** não precisa (chega pela atualização automática)
@@ -14459,4 +14475,4 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Não muda:** os lançamentos, o rebanho, o mapa e as FKs de autoria.
 - **Relatório:** [`MAIKE-EXCLUIR-CONTA-D512-REPORT.md`](./MAIKE-EXCLUIR-CONTA-D512-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-529 -->
+<!-- Próxima decisão: D-PROD-531 -->

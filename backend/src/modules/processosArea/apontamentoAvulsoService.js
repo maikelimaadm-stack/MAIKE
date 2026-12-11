@@ -179,7 +179,7 @@ export const lancarAvulso = async (contexto, entrada) => {
     throw processoAreaInvalido('operation_id_obrigatorio');
   }
   const idempotencia = entrada.operation_id
-    ? { operationId: String(entrada.operation_id), tipo: TIPO_AVULSO_LANCAR, payload: { ...entrada, operation_id: undefined } }
+    ? { operationId: String(entrada.operation_id), tipo: TIPO_AVULSO_LANCAR, payload: { avulso: true, ...entrada, operation_id: undefined } }
     : null;
   return executarAvulso(auth, idempotencia, async (tx) => {
     const cli = auth.clienteId;
