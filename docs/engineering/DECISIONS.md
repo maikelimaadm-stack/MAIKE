@@ -14800,11 +14800,22 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `estoqueLoteCampo` passa a conferir a linha do lote no desenho novo e o "Usando".
 - **Relatório:** [`MAIKE-ESTOQUE-LOTES-VISUAL-D556-REPORT.md`](./MAIKE-ESTOQUE-LOTES-VISUAL-D556-REPORT.md).
 
+## D-PROD-558 — Quatro bugs de configuração da revisão: símbolo do filtro, número da linha, situação do capim e Início sem internet
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: revisar o sistema tela por tela e corrigir os bugs achados (configuração, sem visual) · **Migration:** nenhuma
+
+- **(1) Filtro rápido:** o símbolo da condição usa as chaves dos operadores da lógica (com, ter, mai, maie, men, mene); antes mostrava •.
+- **(2) Linha nova:** o número é só do servidor (sequência por cliente); o aparelho não lê mais as linhas de todas as empresas.
+- **(3) Situação do capim:** se a criação da nova falha, a de antes volta ao fim que tinha (a fazenda não fica sem situação).
+- **(4) Início:** sem leitura (erro ou sem internet) e sem cópia, o cartão diz que não leu, nunca 0 ou Nenhum.
+- **R14/R15:** a mesma regra no app (iPhone e Android), no site no computador e no site no celular. Sem build novo.
+- **Relatório:** [`MAIKE-CONFIG-QUATRO-BUGS-D558-REPORT.md`](./MAIKE-CONFIG-QUATRO-BUGS-D558-REPORT.md).
+
 ## D-PROD-557 — Sincronização: o aparelho tira o que não existe mais no servidor
 
 **Data:** 2026-12-11 · **Origem:** pedido do dono: depois de apagar pelo banco as atividades e os lançamentos de estoque, as tarefas continuaram no aparelho ("pelo aparelho ele deveria pegar a sincronização também") · **Migration:** nenhuma
 
-> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-557 (da D-PROD-554 à D-PROD-556 já estão na main, das PRs #653, #652 e #654). O marcador passa a D-PROD-558. Conferir de novo antes do merge.
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-557 (da D-PROD-554 à D-PROD-556 já estão na main, das PRs #653, #652 e #654). A D-PROD-558 é da PR #656, que entrou depois; o marcador passa a D-PROD-559. Conferir de novo antes do merge.
 
 - **Contexto:** a sincronização incremental (D-PROD-309/345) só vê exclusão pela linha `delete` no histórico; registro apagado direto no banco ficava para sempre na cópia do aparelho.
 - **Decisão (1 — servidor):** todo recurso com `GET /…/mudancas` ganha `POST /…/mudancas/conferir` (`{ ids }`, até 2000, padrão `[A-Za-z0-9_-]{1,64}`), que devolve `{ ausentes }`: os ids que não existem para o tenant de quem pede.
@@ -14813,4 +14824,4 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `tests/smoke/sincronizacaoIncremental.test.js` (SI-12, SI-13) e `backend/tests/sincronizacaoIncremental.test.mjs` (MU-10, MU-11).
 - **Relatório:** [`SYNC-TIRA-APAGADOS-D557-REPORT.md`](./SYNC-TIRA-APAGADOS-D557-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-558 -->
+<!-- Próxima decisão: D-PROD-559 -->

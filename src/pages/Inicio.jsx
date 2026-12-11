@@ -126,6 +126,10 @@ export default function Inicio() {
 
   const itens = Array.isArray(posicoes.data) ? posicoes.data : [];
   const carregando = (q) => ligado && q.isLoading;
+  // D-PROD-558: sem internet (a leitura fica parada) ou com erro, e sem cópia guardada, o cartão diz que não leu —
+  // nunca "0 cabeças" ou "Nenhum pasto" como se fosse dado real.
+  const semLeitura = (q) => ligado && q.data === undefined && (q.isError || q.fetchStatus === 'paused');
+  const SEM_LEITURA = 'Sem conexão: não foi possível ler agora.';
 
   // —— Rebanho ——
   const total = totalDeCabecas(itens);
@@ -158,6 +162,8 @@ export default function Inicio() {
         <Cartao titulo="Rebanho" legenda="últimos 30 dias" testId="inicio-rebanho">
           {carregando(posicoes) ? (
             <Vazio>Carregando…</Vazio>
+          ) : semLeitura(posicoes) ? (
+            <Vazio>{SEM_LEITURA}</Vazio>
           ) : (
             <>
               <p className="mk-inicio__heroi">
@@ -185,7 +191,7 @@ export default function Inicio() {
           {categorias.length ? (
             <Barras linhas={categorias.map((c) => ({ nome: c.nome, valor: c.cabecas }))} formatar={inteiro} />
           ) : (
-            <Vazio>{carregando(posicoes) ? 'Carregando…' : 'Nenhum animal no rebanho.'}</Vazio>
+            <Vazio>{carregando(posicoes) ? 'Carregando…' : semLeitura(posicoes) ? SEM_LEITURA : 'Nenhum animal no rebanho.'}</Vazio>
           )}
         </Cartao>
 
@@ -226,7 +232,7 @@ export default function Inicio() {
               ) : null}
             </>
           ) : (
-            <Vazio>{carregando(areas) ? 'Carregando…' : 'Nenhum pasto cadastrado.'}</Vazio>
+            <Vazio>{carregando(areas) ? 'Carregando…' : semLeitura(areas) ? SEM_LEITURA : 'Nenhum pasto cadastrado.'}</Vazio>
           )}
         </Cartao>
 
@@ -309,7 +315,7 @@ export default function Inicio() {
               ))}
             </ul>
           ) : (
-            <Vazio>{carregando(tarefas) ? 'Carregando…' : 'Nenhuma tarefa para hoje.'}</Vazio>
+            <Vazio>{carregando(tarefas) ? 'Carregando…' : semLeitura(tarefas) ? SEM_LEITURA : 'Nenhuma tarefa para hoje.'}</Vazio>
           )}
         </Cartao>
       </div>
