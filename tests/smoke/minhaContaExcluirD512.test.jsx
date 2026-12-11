@@ -211,4 +211,29 @@ describe("Minha conta (D-PROD-512)", () => {
     expect(layout).toContain('createPageUrl("MinhaConta")');
     expect(layout).toContain('id: "minha-conta"');
   });
+
+  it("falha ao carregar a situação (500/rede): mostra o alerta 'Não foi possível verificar a sua conta agora…', o botão 'Excluir minha conta' fica desabilitado e o servidor de exclusão NÃO é chamado", async () => {
+    rede.situacao.mockRejectedValue(new Error("falha"));
+    montar();
+    const alerta = await screen.findByRole("alert");
+    expect(alerta.textContent).toMatch(/Não foi possível verificar a sua conta agora/);
+    expect(screen.getByTestId("botao-excluir-conta").disabled).toBe(true);
+    expect(rede.conta).not.toHaveBeenCalled();
+    expect(rede.org).not.toHaveBeenCalled();
+    expect(logoutMock).not.toHaveBeenCalled();
+  });
+
+  it("usuário comum: nenhum texto visível da tela usa a palavra 'fazenda'", async () => {
+    rede.situacao.mockResolvedValue(situacaoNaoDono({ administrador_fazenda: false }));
+    montar();
+    await screen.findByTestId("dono-organizacao");
+    expect(document.body.textContent).not.toMatch(/fazenda/i);
+  });
+
+  it("dono: nenhum texto visível usa 'fazenda' além do nome digitado da organização", async () => {
+    rede.situacao.mockResolvedValue(situacaoDono({ organizacao_nome: "Sítio Boa" }));
+    montar();
+    await screen.findByTestId("voce-e-dono");
+    expect(document.body.textContent).not.toMatch(/fazenda/i);
+  });
 });

@@ -8,7 +8,7 @@
  *
  *  - `GET  /conta/exclusao`              o que a tela precisa saber antes (papel, último administrador, nome a digitar);
  *  - `POST /conta/excluir`               `{ confirmar: "EXCLUIR" }` — exclui a PRÓPRIA conta;
- *  - `POST /conta/organizacao/excluir`   `{ nome_organizacao }` — só administrador da fazenda.
+ *  - `POST /conta/organizacao/excluir`   `{ nome_organizacao }` — só administrador da organização.
  *  - `POST /conta/organizacao/transferir-propriedade`  `{ usuario_destino_id, nome_organizacao }` — só o dono.
  *
  * `GET /conta/exclusao` também devolve `dono`, `eh_dono` e (só ao dono) `usuarios_candidatos`.

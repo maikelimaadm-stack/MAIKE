@@ -3,7 +3,7 @@
  *
  * Exigência das lojas de aplicativos: quem cria conta no app pode excluí-la no
  * app. Aqui NADA é apagado fisicamente — a conta é ANONIMIZADA, porque os
- * lançamentos da fazenda (movimentações, pesagens, nascimentos, mortes,
+ * lançamentos da organização (movimentações, pesagens, nascimentos, mortes,
  * compras e vendas, rebanho, estoque, manejos, financeiro…) apontam para o
  * `Usuario` por FK composta `(cliente_id, id)` como autor e têm de continuar
  * funcionando. O autor passa a aparecer como "Usuário removido".
@@ -146,8 +146,8 @@ export const excluirPropriaConta = async (contexto, entrada) => {
 };
 
 /**
- * `POST /conta/organizacao/excluir` — o administrador da fazenda exclui a organização inteira.
- * Nenhum dado da fazenda é apagado: a organização fica inativa e marcada, e todas as contas são anonimizadas.
+ * `POST /conta/organizacao/excluir` — o administrador da organização exclui a organização inteira.
+ * Nenhum dado da organização é apagado: a organização fica inativa e marcada, e todas as contas são anonimizadas.
  * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
  * @param {{ nome_organizacao?: unknown }} entrada
  */

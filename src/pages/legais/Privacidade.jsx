@@ -148,7 +148,7 @@ const Privacidade = ({ autenticado }) => (
 
     <SecaoLegal id="retencao" titulo="6. Por quanto tempo guardamos">
       <p>
-        Guardamos os dados enquanto a conta e a fazenda estiverem ativas. Depois da exclusão da conta, vale o que está
+        Guardamos os dados enquanto a conta e a organização estiverem ativas. Depois da exclusão da conta, vale o que está
         descrito na seção 8.
       </p>
     </SecaoLegal>
@@ -172,7 +172,7 @@ const Privacidade = ({ autenticado }) => (
     <SecaoLegal id="exclusao" titulo="8. Exclusão de conta">
       <p>
         Qualquer usuário, mesmo sem nenhuma permissão no sistema, pode excluir a própria conta e, com isso, sai da
-        organização. Excluir a organização inteira (a fazenda e todos os dados dela) só pode ser feito pelo
+        organização. Excluir a organização inteira (com todos os dados dela) só pode ser feito pelo
         administrador da organização. O passo a passo está na página{' '}
         <Link className={L} to="/excluir-conta">
           Excluir conta
@@ -184,12 +184,12 @@ const Privacidade = ({ autenticado }) => (
         <li>Nome, login e senha (hash) da conta são apagados ou anonimizados. A conta deixa de servir para entrar.</li>
         <li>O vínculo com a organização termina.</li>
         <li>
-          Os registros da fazenda (rebanho, mapa, estoque, financeiro, tarefas e outros) pertencem à organização e
+          Os registros (rebanho, mapa, estoque, financeiro, tarefas e outros) pertencem à organização e
           continuam com ela.
         </li>
         <li>
           Lançamentos financeiros e registros de auditoria são mantidos sem a identificação da pessoa, inclusive por
-          exigência legal e fiscal e para o histórico da fazenda.
+          exigência legal e fiscal e para o histórico da organização.
         </li>
       </ul>
     </SecaoLegal>

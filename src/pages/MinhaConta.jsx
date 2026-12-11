@@ -29,7 +29,7 @@ const PAPEL_ADMINISTRADOR = "administrador";
  *
  * Aberta a QUALQUER usuário logado: não é item de menu e não passa por
  * `Permissao`. Excluir a conta anonimiza a pessoa; os lançamentos ficam na
- * fazenda como "Usuário removido". Quem é o único administrador vê a
+ * organização como "Usuário removido". Quem é o único administrador vê a
  * explicação e não prossegue (o servidor também bloqueia, 409).
  *
  * Dono da organização (passo 3 de D-PROD-512): só o dono vê "Excluir organização"
@@ -155,7 +155,7 @@ export default function MinhaConta() {
 
           <h3 className="text-sm font-semibold text-slate-800">Excluir minha conta</h3>
           <p className="text-sm text-slate-600">
-            Você perde o acesso, seus dados pessoais são anonimizados e os lançamentos que você fez continuam na fazenda,
+            Você perde o acesso, seus dados pessoais são anonimizados e os lançamentos que você fez continuam na organização,
             com o autor “Usuário removido”.
           </p>
           {isError ? (
@@ -255,7 +255,7 @@ export default function MinhaConta() {
           <CardContent className="space-y-3">
             <p className="text-sm text-slate-600">
               A organização fica inativa, todos os acessos são encerrados e todas as contas são anonimizadas. Os registros da
-              fazenda não são apagados agora.
+              organização não são apagados agora.
             </p>
             <Button variant="destructive" onClick={() => setEtapa("org")} data-testid="botao-excluir-organizacao">
               Excluir organização
@@ -270,7 +270,7 @@ export default function MinhaConta() {
             <DialogTitle>Excluir a sua conta?</DialogTitle>
             <DialogDescription>
               Você perderá o acesso ao sistema. Seus dados pessoais serão anonimizados. Os lançamentos que você fez ficam na
-              fazenda como “Usuário removido”.
+              organização como “Usuário removido”.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
