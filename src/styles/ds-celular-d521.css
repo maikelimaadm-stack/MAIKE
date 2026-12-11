@@ -75,7 +75,7 @@
     z-index: 60;
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
     padding: 8px 0;
   }
   .mk-pesquisa-teclado__pilula:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
@@ -84,9 +84,9 @@
     align-items: center;
     gap: 8px;
     min-width: 0;
-    height: 44px;
+    height: 52px;
     margin: 0;
-    padding: 0 6px 0 14px;
+    padding: 0 8px 0 18px;
     border: 1px solid var(--ds-vidro-borda);
     border-radius: var(--ds-r-pill);
     background: var(--ds-superficie);
@@ -138,17 +138,26 @@
     width: 16px;
     height: 16px;
   }
+  /* D-PROD-557: o "Cancelar" é um botão redondo com o X, separado da cápsula, da mesma altura dela */
   .mk-pesquisa-teclado__cancelar:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    display: inline-flex;
     flex: none;
-    height: 44px;
-    padding: 0 4px;
-    border: 0;
-    background: transparent;
-    color: var(--ds-acento-texto);
-    font: inherit;
-    font-size: 16px;
-    font-weight: 600;
+    align-items: center;
+    justify-content: center;
+    width: 52px;
+    height: 52px;
+    padding: 0;
+    border: 1px solid var(--ds-vidro-borda);
+    border-radius: var(--ds-r-pill);
+    background: var(--ds-superficie);
+    box-shadow: var(--ds-s-barra-baixo);
+    color: var(--ds-texto);
     -webkit-tap-highlight-color: transparent;
+  }
+  .mk-pesquisa-teclado__cancelar svg:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    width: 22px;
+    height: 22px;
+    stroke-width: 1.75;
   }
 
   /* ── 4. Barra de baixo em cápsula flutuante (site e Android) ───────────────────────────────────────── */

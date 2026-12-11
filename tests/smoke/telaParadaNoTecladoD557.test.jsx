@@ -91,3 +91,18 @@ describe("T4: o Totais da tabela no lugar", () => {
   });
 });
 
+
+describe("T5: a pesquisa como no app de referência", () => {
+  it("o Cancelar é um botão redondo com o X, separado da cápsula, e os dois são de vidro", () => {
+    render(<BarraDePesquisaNoTeclado aberta aoFechar={() => {}} valor="" aoMudar={() => {}} />);
+    const cancelar = screen.getByTestId("mk-pesquisa-teclado-cancelar");
+    expect(cancelar.getAttribute("aria-label")).toBe("Cancelar");
+    expect(cancelar.textContent).toBe("");
+    expect(cancelar.querySelector("svg")).toBeTruthy();
+    expect(cancelar.closest(".mk-pesquisa-teclado__pilula")).toBeNull();
+    const cel = ler("src/styles/ds-celular-d521.css");
+    expect(cel).toMatch(/\.mk-pesquisa-teclado__cancelar:not\([^)]*\) \{[^}]*width: 52px;[^}]*height: 52px;[^}]*border-radius: var\(--ds-r-pill\);/);
+    expect(cel).toMatch(/\.mk-pesquisa-teclado__pilula:not\([^)]*\) \{[^}]*height: 52px;/);
+    expect(ler("src/styles/ds-vidro.css")).toMatch(/:where\(\.mk-pesquisa-teclado__pilula, \.mk-pesquisa-teclado__cancelar\)[^{]*\{[^}]*backdrop-filter: var\(--ds-blur\)/);
+  });
+});

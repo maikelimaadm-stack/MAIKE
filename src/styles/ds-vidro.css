@@ -129,4 +129,11 @@ html.ds-sem-vidro:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
     -webkit-backdrop-filter: var(--ds-blur) !important;
     backdrop-filter: var(--ds-blur) !important;
   }
+  /* D-PROD-557: a pesquisa em cima do teclado é de vidro (a cápsula e o X redondo): a lista parada aparece
+     desfocada atrás deles. */
+  :where(.mk-pesquisa-teclado__pilula, .mk-pesquisa-teclado__cancelar):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    background: var(--ds-vidro-baixo) !important;
+    -webkit-backdrop-filter: var(--ds-blur) !important;
+    backdrop-filter: var(--ds-blur) !important;
+  }
 }
