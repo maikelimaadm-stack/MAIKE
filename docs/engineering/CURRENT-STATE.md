@@ -17,6 +17,8 @@ rollout pausado **D-PROD-41**)
 - **Migration `20261219100000_atividades_avulsa` PENDENTE DO GO DO DONO e NÃO aplicada em banco real** (só no PostgreSQL descartável dos testes). O pin na barreira de deploy também está pendente; por isso o teste da barreira (`premerge-migrate`) fica vermelho nesta branch.
 - Depósitos de um produto: só os com registro de estoque do produto, mesmo com saldo zero (`locais_estoque_ids`; helper único no servidor e no app).
 - Produto da atividade aceita `unidade_lancamento` + `quantidade_lancamento` (D-PROD-310), no planejamento e sem planejamento.
+- Produto da atividade aceita `lotes` escolhidos (D-PROD-282, na unidade de estoque; vencido sem confirmação); sem eles, FEFO.
+- A área (`quantidade`) do lançamento é opcional (nula = não informada, conta 0 ha); a coluna anulável entra na mesma migração pendente.
 - Decisão: D-PROD-530. Relatório: [`MAIKE-ATIVIDADES-CONFIG-D530-REPORT.md`](./MAIKE-ATIVIDADES-CONFIG-D530-REPORT.md).
 
 ## Missão ativa (2026-12-11) — MAIKE-CELULAR-LINHA-NUMERO-EM-DESTAQUE: a linha da lista do celular mais limpa (D-PROD-525)

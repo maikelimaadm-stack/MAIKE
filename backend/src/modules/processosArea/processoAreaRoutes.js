@@ -13,6 +13,7 @@ import { AppError } from '../../shared/errors/AppError.js';
 import { PADRAO_DECIMAL, PADRAO_OPERATION_ID } from '../estoqueSaidas/saidaEstoqueRegras.js';
 import { opcoesProdutos, opcoesLocais } from '../estoqueEntradas/entradaEstoqueService.js';
 import { LIMITE_OPCOES_MAXIMO, LIMITE_OPCOES_PADRAO } from '../patrimonio/patrimonioComum.js';
+import { LOTES_ESCOLHIDOS } from '../estoqueFisico/loteEscolhaSchema.js';
 import { leituraDaMaquina, opcoesFuncionarios, opcoesImplementos, opcoesMaquinas } from './apontamentoRecursos.js';
 import { listar, criar, atualizar, cancelar, excluir, trocarProdutosPrevistos, PRODUTOS_PREVISTOS_POR_ETAPA_MAX } from './processoAreaService.js';
 import { lancar, editarApontamento, excluirApontamento, reabrirEtapa, pularEtapa, desfazerPulo } from './apontamentoAtividadeService.js';
@@ -108,8 +109,11 @@ const EXCLUIR_SCHEMA = { params: ID };
 
 /** Data pura do apontamento. "Não futura" e "não antes do início" são conferidos no serviço, com a frase clara (422). */
 const DATA_APONTAMENTO = DATA;
-/** "Maior que zero" e o teto em ha são conferidos no serviço, com a frase clara (422). */
-const QUANTIDADE = Object.freeze({ type: 'number' });
+/**
+ * "Maior que zero" e o teto em ha são conferidos no serviço, com a frase clara (422). D-PROD-530 (área opcional): pode
+ * faltar ou vir `null` (não informada; conta como 0 ha feitos). Na edição, `null` apaga a gravada.
+ */
+const QUANTIDADE = Object.freeze({ type: ['number', 'null'] });
 
 const ID_ETAPA = Object.freeze({
   type: 'object',
@@ -143,6 +147,8 @@ const PRODUTO_GASTO = Object.freeze({
     quantidade: { type: 'string', pattern: PADRAO_DECIMAL.source },
     unidade_lancamento: { type: ['string', 'null'], minLength: 1, maxLength: 64 },
     quantidade_lancamento: { anyOf: [{ type: 'string', pattern: PADRAO_DECIMAL.source }, { type: 'null' }] },
+    // D-PROD-530: os lotes escolhidos (D-PROD-282), na unidade de estoque; sem a lista, FEFO.
+    lotes: LOTES_ESCOLHIDOS,
   },
 });
 const PRODUTOS = Object.freeze({ type: 'array', maxItems: 50, items: PRODUTO_GASTO });
@@ -202,6 +208,16 @@ const recusarQuantidadeNumero = async (request) => {
       }
     }
   }
+  // D-PROD-530: a quantidade de cada lote escolhido também é texto decimal (na unidade de estoque).
+  for (const item of Array.isArray(corpo.produtos) ? corpo.produtos : []) {
+    for (const l of item && typeof item === 'object' && Array.isArray(item.lotes) ? item.lotes : []) {
+      if (l && typeof l === 'object' && l.quantidade !== undefined && l.quantidade !== null && typeof l.quantidade !== 'string') {
+        throw new AppError('REQUEST_VALIDATION_FAILED', 'a quantidade do lote deve ser texto decimal (ex.: "12.5"), nunca número', {
+          details: { field: 'quantidade', reason: 'valor_deve_ser_texto', campo: 'quantidade', lista: 'lotes' },
+        });
+      }
+    }
+  }
 };
 
 /** Sem situação, empresa nem usuário: o servidor decide (additionalProperties: false recusa com 400). */
@@ -209,7 +225,7 @@ const LANCAR_SCHEMA = {
   params: ID_ETAPA,
   body: {
     type: 'object',
-    required: ['data', 'quantidade'],
+    required: ['data'],
     additionalProperties: false,
     properties: {
       data: DATA_APONTAMENTO,
@@ -328,7 +344,7 @@ const AVULSO_LISTAR_SCHEMA = {
 const AVULSO_CRIAR_SCHEMA = {
   body: {
     type: 'object',
-    required: ['empresa_id', 'area_id', 'tipo_atividade_id', 'data', 'quantidade'],
+    required: ['empresa_id', 'area_id', 'tipo_atividade_id', 'data'],
     additionalProperties: false,
     properties: {
       empresa_id: ID_TEXTO,

@@ -259,3 +259,43 @@ describe('ATIVIDADES-E1 — lançar com produto (o estoque baixa)', () => {
     assert.equal((await x.req('DELETE', `/processos-area/${processo.id}`)).statusCode, 204);
   });
 });
+
+describe('D-PROD-530 — escolher lote no lançamento do planejamento', () => {
+  test('lançar com lotes sai deles (vencido sem confirmação); a soma tem de fechar; editar troca os lotes; excluir devolve', async () => {
+    const x = await cenario();
+    const vacina = await prisma().produto.create({ data: { cliente_id: x.c, empresa_id: x.e.id, numero_produto: String(++seq + 1000), nome_produto: 'Vacina', unidade_principal_estoque: 'KG' } });
+    assert.equal((await x.req('PATCH', `/produtos/${vacina.id}`, { controla_lote: true, controla_validade: true })).statusCode, 200);
+    const compra = (await x.req('GET', '/estoque/motivos-entrada')).json().items.find((m) => m.nome === 'Compra').id;
+    for (const [lote, validade, kg, custo] of [['VENCIDO', '2027-01-02', '10', '3'], ['NOVO', '2027-12-31', '40', '5']]) {
+      const r = await x.req('POST', '/estoque/entradas', {
+        empresa_id: x.e.id, operation_id: `op-${randomUUID()}`, motivo_id: compra, data_entrada: hojeReal(),
+        itens: [{ produto_id: vacina.id, local_estoque_id: x.galpao.id, unidade: 'KG', quantidade: kg, custo_unitario: custo, lote_fabricante: lote, data_validade: validade }],
+      });
+      assert.equal(r.statusCode, 201, r.body);
+    }
+    const ids = Object.fromEntries((await prisma().estoqueLoteNota.findMany({ where: { produto_id: vacina.id } })).map((l) => [l.lote_fabricante, l.id]));
+    const disp = async () => Object.fromEntries((await prisma().estoqueLoteNota.findMany({ where: { produto_id: vacina.id } })).map((l) => [l.lote_fabricante, Number(l.quantidade_disponivel)]));
+    const comLotes = (escolha) => ({
+      produto_id: vacina.id, local_estoque_id: x.galpao.id, unidade: 'KG', quantidade: String(escolha.reduce((s, [, q]) => s + Number(q), 0)),
+      lotes: escolha.map(([nome, quantidade]) => ({ estoque_lote_nota_id: ids[nome], quantidade })),
+    });
+    const { processo } = await processoComProduto(x, []);
+    const naoFecha = await lancar(x, processo, { data: '2027-01-10', quantidade: 20, operation_id: `op-${randomUUID()}`, produtos: [{ ...comLotes([['NOVO', '5']]), quantidade: '6' }] });
+    assert.deepEqual([naoFecha.statusCode, razao(naoFecha)], [422, 'lotes_nao_somam']);
+    const r = await lancar(x, processo, { data: '2027-01-10', quantidade: 20, operation_id: `op-${randomUUID()}`, produtos: [comLotes([['NOVO', '8'], ['VENCIDO', '2']])] });
+    assert.equal(r.statusCode, 201, r.body);
+    const a = r.json().etapas[0].apontamentos[0];
+    assert.equal(a.produtos[0].valor_total, 46, '8 × 5 (NOVO) + 2 × 3 (VENCIDO)');
+    assert.deepEqual(await disp(), { VENCIDO: 8, NOVO: 32 });
+    const url = `/processos-area/${processo.id}/apontamentos/${a.id}`;
+    const e = await x.req('PATCH', url, { operation_id: `op-${randomUUID()}`, produtos: [comLotes([['VENCIDO', '10']])] });
+    assert.equal(e.statusCode, 200, e.body);
+    assert.deepEqual(await disp(), { VENCIDO: 0, NOVO: 40 });
+    const sem = await x.req('PATCH', url, { operation_id: `op-${randomUUID()}`, produtos: [{ produto_id: vacina.id, local_estoque_id: x.galpao.id, unidade: 'KG', quantidade: '12' }] });
+    assert.equal(sem.statusCode, 200, sem.body);
+    assert.deepEqual(await disp(), { VENCIDO: 0, NOVO: 38 }, 'sem lotes, FEFO: o vencido primeiro');
+    assert.equal((await x.req('DELETE', url)).statusCode, 200);
+    assert.deepEqual(await disp(), { VENCIDO: 10, NOVO: 40 });
+    await x.conferenciaLimpa();
+  });
+});

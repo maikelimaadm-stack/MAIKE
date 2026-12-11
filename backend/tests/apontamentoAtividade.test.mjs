@@ -432,3 +432,36 @@ describe('ATIVIDADES-D — quem, onde e isolamento', () => {
     assert.equal(await getPrismaClient().apontamentoAtividade.count({ where: { cliente_id: outro.clienteId } }), 0);
   });
 });
+
+describe('D-PROD-530 — área opcional no lançamento do planejamento', () => {
+  test('sem quantidade (ou nula) grava nula e conta 0 ha: o feito e o que falta não mudam; pode terminar a etapa; editar põe e tira', async () => {
+    const t = await tenant();
+    const p = await t.processo((await t.area('Pasto 1')).id);
+    let r = ok(await lancar(t, p, 1, { data: '2027-01-06' }), 201);
+    assert.deepEqual([r.etapas[0].situacao, r.etapas[0].feito_total, r.etapas[0].falta_ha, r.etapas[0].apontamentos[0].quantidade], ['EM_ANDAMENTO', 0, 60, null]);
+    r = ok(await lancar(t, p, 1, { data: '2027-01-07', quantidade: 60 }), 201);
+    assert.deepEqual([r.etapas[0].feito_total, r.etapas[0].falta_ha], [60, 0]);
+    // A área cheia não impede o lançamento sem área (nada passa do teto) e ele pode terminar a etapa.
+    r = ok(await lancar(t, p, 1, { data: '2027-01-08', quantidade: null, concluiu_etapa: true }), 201);
+    assert.deepEqual([r.etapas[0].situacao, r.etapas[0].data_conclusao, r.etapas[0].feito_total], ['FEITA', '2027-01-08', 60]);
+    const [primeiro] = r.etapas[0].apontamentos;
+    const url = `/processos-area/${p.id}/apontamentos/${primeiro.id}`;
+    recusa(await t.req('PATCH', url, { quantidade: 1 }), 422, 'quantidade_passou_area');
+    r = ok(await t.req('PATCH', url, { observacao: 'sem área' }));
+    assert.equal(r.etapas[0].apontamentos[0].quantidade, null, 'sem o campo, fica a gravada (nula)');
+    const segundo = r.etapas[0].apontamentos[1];
+    r = ok(await t.req('PATCH', `/processos-area/${p.id}/apontamentos/${segundo.id}`, { quantidade: null }));
+    assert.deepEqual([r.etapas[0].feito_total, r.etapas[0].falta_ha, r.etapas[0].apontamentos[1].quantidade], [0, 60, null]);
+    r = ok(await t.req('PATCH', url, { quantidade: 25 }));
+    assert.deepEqual([r.etapas[0].feito_total, r.etapas[0].falta_ha], [25, 35]);
+    recusa(await lancar(t, p, 2, { data: '2027-01-08', quantidade: 0 }), 422, 'quantidade_invalida');
+    // Em outra medida (UNIDADE), também opcional.
+    r = ok(await lancar(t, p, 7, { data: '2027-01-08' }), 201);
+    assert.deepEqual([r.etapas[6].feito_total, r.etapas[6].falta_ha], [0, null]);
+    // O processo continua editável: a área trabalhada não fica abaixo do maior lançado (25 ha); nulo não conta.
+    recusa(await t.req('PATCH', `/processos-area/${p.id}`, { area_trabalhada_ha: 20 }), 422);
+    ok(await t.req('PATCH', `/processos-area/${p.id}`, { area_trabalhada_ha: 30 }));
+    const gravados = await getPrismaClient().apontamentoAtividade.findMany({ where: { cliente_id: t.clienteId }, orderBy: { data: 'asc' } });
+    assert.deepEqual(gravados.map((g) => (g.quantidade === null ? null : Number(g.quantidade))), [25, null, null, null]);
+  });
+});

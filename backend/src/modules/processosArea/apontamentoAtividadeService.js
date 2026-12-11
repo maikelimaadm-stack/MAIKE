@@ -9,7 +9,7 @@
  * - NÃO calcula custo (fatia F), NÃO trata carência.
  *
  * ATIVIDADES-E1 — produto gasto: cada linha de `produtos` é uma SAÍDA do estoque pelo motor (origem `processo_area`,
- * a data do apontamento, custo médio; lote pelo vencimento mais próximo). A linha nunca é apagada: editar os produtos
+ * a data do apontamento, custo médio; lote pelo vencimento mais próximo, ou os lotes escolhidos na linha — D-PROD-530). A linha nunca é apagada: editar os produtos
  * estorna as linhas em vigor e lança as novas; excluir o apontamento com linha é LÓGICO (`excluido_em`) e estorna com
  * o recálculo do estoque, pelo mesmo caminho da exclusão da saída manual. Com produto, o pedido leva `operation_id`
  * (repetível). Travas: processo (FOR UPDATE) → LocalEstoque (FOR KEY SHARE) → Produto → camadas → movimentos.
@@ -42,6 +42,7 @@ import {
   numerarMovimentos,
   numeroMovimentoProvisorio,
   travarProdutosEstoque,
+  normalizarLotesEscolhidos,
 } from '../estoqueFisico/estoqueFisicoMotor.js';
 import { buscarMovimentoPosterior } from '../estoqueFisico/movimentoPosterior.js';
 import { aplicarExclusaoComRecalculo, planejarExclusaoComRecalculo } from '../estoqueRecalculo/estoqueExclusaoRecalculo.js';
@@ -82,6 +83,17 @@ export const TIPO_LANCAR = 'processo_area_apontamento_lancar';
 export const TIPO_EDITAR = 'processo_area_apontamento_editar';
 import { comoProcessoAreaPublico, comoDataPura, paraBanco, arredondar, hojeParaMostrar, exigirProcessoAberto } from './processoAreaService.js';
 
+/**
+ * D-PROD-530 (área opcional): a quantidade (os ha feitos, ou h/m/un) do corpo. `null` (ou ausente no lançar) = não
+ * informada; um número tem de ser maior que zero (a validação recusa o resto).
+ * @param {unknown} valor
+ * @returns {number|null}
+ */
+export const quantidadeDoCorpo = (valor) => (valor === null || valor === undefined ? null : Number(valor));
+
+/** A quantidade gravada: nula quando não foi informada. @param {unknown} valor @returns {number|null} */
+export const quantidadeGravada = (valor) => (valor === null || valor === undefined ? null : Number(valor));
+
 /** @param {unknown} valor */
 const textoOuNulo = (valor) => {
   if (typeof valor !== 'string') return null;
@@ -111,18 +123,19 @@ const apontamentoDoProcesso = (processo, apontamentoId) => {
 /**
  * As regras de um apontamento (novo ou editado) contra os OUTROS apontamentos da mesma etapa.
  * @param {{processo: Record<string, any>, etapa: Record<string, any>, outros: Array<Record<string, any>>, hoje: string,
- *   data: string, quantidade: number, concluiu: boolean, medidoEm: string}} p
+ *   data: string, quantidade: number|null, concluiu: boolean, medidoEm: string}} p
  */
 const validarApontamento = ({ processo, etapa, outros, hoje, data, quantidade, concluiu, medidoEm }) => {
   const onde = { etapa: etapa.ordem, etapa_id: etapa.id };
   const inicio = comoDataPura(processo.data_inicio);
   if (data > hoje) throw processoAreaInvalido('data_futura', { ...onde, data, hoje });
   if (inicio && data < inicio) throw processoAreaInvalido('data_antes_inicio', { ...onde, data, data_inicio: inicio });
-  if (!Number.isFinite(quantidade) || quantidade <= 0) throw processoAreaInvalido('quantidade_invalida', onde);
+  // D-PROD-530: a quantidade é opcional (nula = não informada; conta como 0 no feito). Informada, maior que zero.
+  if (quantidade !== null && (!Number.isFinite(quantidade) || quantidade <= 0)) throw processoAreaInvalido('quantidade_invalida', onde);
 
-  if (medidoEm === 'HA') {
+  if (medidoEm === 'HA' && quantidade !== null) {
     const area = Number(processo.area_trabalhada_ha);
-    const jaFeito = arredondar(outros.filter((a) => a.medido_em === 'HA').reduce((soma, a) => soma + Number(a.quantidade), 0));
+    const jaFeito = arredondar(outros.filter((a) => a.medido_em === 'HA').reduce((soma, a) => soma + Number(a.quantidade ?? 0), 0));
     if (jaFeito + quantidade > area + 1e-9) {
       throw processoAreaInvalido('quantidade_passou_area', {
         ...onde,
@@ -269,8 +282,14 @@ const erroDeUnidade = (etapa, indice) => (reason, mensagem, extra = {}) =>
  *    sempre;
  *  - `unidade_lancamento` + `quantidade_lancamento` (o id ou a sigla da conversão e a quantidade nela): aí `quantidade`,
  *    se vier, é a conta na unidade de estoque que a tela mostrou, e o servidor confere (`quantidade_divergente`).
+ *
+ * D-PROD-530 (escolher lote, a regra da D-PROD-282 nas outras saídas): `lotes: [{ estoque_lote_nota_id, quantidade }]`
+ * opcional, na unidade de ESTOQUE. Sem a lista, o FEFO de sempre (o vencido entra, sem confirmação). Com ela, o motor
+ * confere: cada lote é do produto e do depósito da linha e tem o saldo, e a soma fecha com a quantidade de estoque
+ * da linha. O lote vencido escolhido também não pede confirmação nem recusa. Produto sem controle de lote com a
+ * lista: recusa (`produto_sem_controle_de_lote`).
  * @param {Record<string, any>} etapa @param {unknown} entrada
- * @returns {Array<{produto_id: string, local_estoque_id: string, unidade: string, quantidade: string, quantidade_estoque_conferir?: string}>}
+ * @returns {Array<{produto_id: string, local_estoque_id: string, unidade: string, quantidade: string, quantidade_estoque_conferir?: string, lotes?: Array<{estoque_lote_nota_id: string, quantidade: string}>}>}
  */
 export const linhasPedidas = (etapa, entrada) => {
   const lista = Array.isArray(entrada) ? entrada : [];
@@ -283,7 +302,8 @@ export const linhasPedidas = (etapa, entrada) => {
     const par = `${item.produto_id}|${item.local_estoque_id}`;
     if (pares.has(par)) throw processoAreaInvalido('par_duplicado', { ...onde, indice });
     pares.add(par);
-    const base = { produto_id: String(item.produto_id), local_estoque_id: String(item.local_estoque_id) };
+    const lotes = normalizarLotesEscolhidos(item.lotes, { indice });
+    const base = { produto_id: String(item.produto_id), local_estoque_id: String(item.local_estoque_id), ...(lotes ? { lotes } : {}) };
     const lancamento = unidadeDoCorpo(item, `produtos[${indice}].`);
     if (lancamento) {
       const conferir = item.quantidade === undefined || item.quantidade === null ? {} : { quantidade_estoque_conferir: String(item.quantidade) };
@@ -362,7 +382,8 @@ export const lancarLinhas = async (tx, contexto, cli, { processo, etapa, apontam
       origem: { operacaoId: apontamentoId, motivo },
       numeroMovimento: numeroMovimentoProvisorio(),
       contextoErro: { field: 'produtos', indice },
-      lotes: null,
+      // D-PROD-530: os lotes escolhidos (na unidade de estoque); sem eles, FEFO.
+      lotes: linha.lotes ?? null,
     });
     movimentos.push(r.movimento.id);
     await inserirLinhaProduto(tx, {
@@ -421,13 +442,19 @@ export const estornarLinhas = async (tx, contexto, cli, { processo, apontamentoI
 
 /** O retrato das linhas para a auditoria. @param {Array<Record<string, any>>} linhas */
 export const retratoDasLinhas = (linhas) =>
-  linhas.map((l) => ({ produto_id: l.produto_id, local_estoque_id: l.local_estoque_id, unidade: l.unidade, quantidade: String(l.quantidade) }));
+  linhas.map((l) => ({
+    produto_id: l.produto_id,
+    local_estoque_id: l.local_estoque_id,
+    unidade: l.unidade,
+    quantidade: String(l.quantidade),
+    ...(Array.isArray(l.lotes) && l.lotes.length ? { lotes: l.lotes.map((/** @type {any} */ x) => ({ estoque_lote_nota_id: x.estoque_lote_nota_id, quantidade: x.quantidade })) } : {}),
+  }));
 
 /** @param {Record<string, any>} a */
 const comoRetrato = (a) => ({
   id: a.id,
   data: comoDataPura(a.data),
-  quantidade: Number(a.quantidade),
+  quantidade: quantidadeGravada(a.quantidade),
   medido_em: a.medido_em,
   concluiu_etapa: Boolean(a.concluiu_etapa),
   observacao: a.observacao ?? null,
@@ -437,7 +464,7 @@ const comoRetrato = (a) => ({
  * Lançar: o que foi feito num dia numa etapa PENDENTE ou EM_ANDAMENTO de processo ABERTO. Ordem livre entre as etapas.
  * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
  * @param {string} processoId @param {string} etapaId
- * @param {{data: string, quantidade: number, concluiu_etapa?: boolean, observacao?: string|null, produtos?: Array<Record<string, any>>, maquinas?: Array<Record<string, any>>, mao_de_obra?: Array<Record<string, any>>, operation_id?: string}} entrada
+ * @param {{data: string, quantidade?: number|null, concluiu_etapa?: boolean, observacao?: string|null, produtos?: Array<Record<string, any>>, maquinas?: Array<Record<string, any>>, mao_de_obra?: Array<Record<string, any>>, operation_id?: string}} entrada
  */
 export const lancar = async (contexto, processoId, etapaId, entrada) => {
   const temLinhas = (lista) => Array.isArray(lista) && lista.length > 0;
@@ -457,7 +484,7 @@ export const lancar = async (contexto, processoId, etapaId, entrada) => {
     const { hoje } = await hojeDaEmpresa(tx, auth.clienteId, processo.empresa_id);
     const medidoEm = etapa.tipoAtividade?.medido_em ?? 'HA';
     const concluiu = entrada.concluiu_etapa === true;
-    const quantidade = Number(entrada.quantidade);
+    const quantidade = quantidadeDoCorpo(entrada.quantidade);
     validarApontamento({ processo, etapa, outros: etapa.apontamentos, hoje, data: entrada.data, quantidade, concluiu, medidoEm });
     // ATIVIDADES-E2: as máquinas (trava os bens) e a mão de obra são conferidas antes de gravar qualquer coisa.
     const linhasMaquina = await prepararMaquinas(tx, auth.clienteId, processo, etapa, entrada.data, maquinas);
@@ -509,7 +536,7 @@ export const lancar = async (contexto, processoId, etapaId, entrada) => {
  * recalculada.
  * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
  * @param {string} processoId @param {string} apontamentoId
- * @param {{data?: string, quantidade?: number, concluiu_etapa?: boolean, observacao?: string|null, produtos?: Array<Record<string, any>>, maquinas?: Array<Record<string, any>>, mao_de_obra?: Array<Record<string, any>>, operation_id?: string}} entrada
+ * @param {{data?: string, quantidade?: number|null, concluiu_etapa?: boolean, observacao?: string|null, produtos?: Array<Record<string, any>>, maquinas?: Array<Record<string, any>>, mao_de_obra?: Array<Record<string, any>>, operation_id?: string}} entrada
  */
 export const editarApontamento = async (contexto, processoId, apontamentoId, entrada) => {
   const trocaProdutos = Array.isArray(entrada.produtos);
@@ -530,7 +557,8 @@ export const editarApontamento = async (contexto, processoId, apontamentoId, ent
     const maoObra = trocaMaoObra ? maoDeObraPedida(etapa, entrada.mao_de_obra) : [];
     const { hoje } = await hojeDaEmpresa(tx, auth.clienteId, processo.empresa_id);
     const data = entrada.data ?? comoDataPura(apontamento.data);
-    const quantidade = entrada.quantidade !== undefined ? Number(entrada.quantidade) : Number(apontamento.quantidade);
+    // D-PROD-530: `quantidade: null` apaga a área informada; ausente, fica a gravada (que pode ser nula).
+    const quantidade = entrada.quantidade !== undefined ? quantidadeDoCorpo(entrada.quantidade) : quantidadeGravada(apontamento.quantidade);
     const concluiu = entrada.concluiu_etapa !== undefined ? entrada.concluiu_etapa === true : apontamento.concluiu_etapa;
     const outros = etapa.apontamentos.filter((a) => a.id !== apontamento.id);
     validarApontamento({ processo, etapa, outros, hoje, data, quantidade, concluiu, medidoEm: apontamento.medido_em });

@@ -10,10 +10,10 @@ CSS, rota de página, menu ou `pages.config`. A parte visual vai na PR visual, e
   PostgreSQL descartável dos testes (local, criado e apagado na máquina da sessão), com `prisma migrate deploy`.
 - Nasceu na PR #617 como `20261217100000_atividades_avulsa`. A `main` ganhou a `20261218100000_registro_global`
   (D-PROD-528); para esta continuar a **última**, a pasta passou a `20261219100000_…` (conteúdo idêntico).
-- **Só aditiva:** a coluna da etapa passa a anulável; 4 colunas novas anuláveis (`area_id`, `area_nome`,
-  `tipo_atividade_id`, `tipo_atividade_nome`); 2 índices tenant-first; 2 FKs compostas (RESTRICT); 1 CHECK
-  (etapa OU pasto + tipo). Nenhuma coluna sai, nada é renomeado, nenhum DML.
-- O `DROP NOT NULL` e o CHECK numa tabela que já existe podem não caber na lista de EXPAND puro da barreira: a
+- **Só aditiva:** a coluna da etapa e a `quantidade` (a área, item 2.7) passam a anuláveis; 4 colunas novas anuláveis
+  (`area_id`, `area_nome`, `tipo_atividade_id`, `tipo_atividade_nome`); 2 índices tenant-first; 2 FKs compostas
+  (RESTRICT); 1 CHECK (etapa OU pasto + tipo). Nenhuma coluna sai, nada é renomeado, nenhum DML.
+- Os dois `DROP NOT NULL` e o CHECK numa tabela que já existe podem não caber na lista de EXPAND puro da barreira: a
   classificação fica para o GO.
 - **O pin** em `scripts/deploy/premergeMigrateLib.mjs` (`MIGRATIONS_APROVADAS`) **não foi feito** (pinar é aprovar a
   aplicação em produção). Por isso o teste da barreira (`scripts/tests/deploy/premerge-migrate.test.mjs`: contagem de
@@ -48,6 +48,19 @@ CSS, rota de página, menu ou `pages.config`. A parte visual vai na PR visual, e
    planejamento e sem planejamento. A resposta traz `unidade_lancamento`, `quantidade_lancamento`, `fator_lancamento`.
    A porta manda o corpo novo quando a linha tem unidade de lançamento.
 6. **Docs:** D-PROD-530 em `DECISIONS.md`, `CURRENT-STATE.md` e este relatório.
+7. **Escolher lote (desenho aprovado):** a linha de produto do lançamento (planejamento e sem planejamento) aceita
+   `lotes: [{ estoque_lote_nota_id, quantidade }]` opcional, o mesmo formato e esquema das outras saídas
+   (D-PROD-282, `LOTES_ESCOLHIDOS`), na unidade de estoque (também com unidade convertida). Sem `lotes`, o FEFO de hoje.
+   Com `lotes`, o motor confere produto, depósito, saldo e a soma; o vencido escolhido não pede confirmação nem bloqueia;
+   produto sem lote recusa. Editar devolve os lotes antigos e baixa os novos; excluir devolve. A quantidade do lote em
+   número do JSON recusa (400). Porta: `produtosDeEnvio` manda `lotes` só com a escolha manual (`lotesDeEnvio` aceita o
+   id em `estoque_lote_nota_id`, `lote_id` ou `id`). O formato é `estoque_lote_nota_id`, não `lote_id`, para ser o
+   mesmo de todas as saídas.
+8. **Área opcional (desenho aprovado):** `quantidade` pode faltar ou vir `null` no lançar (planejamento e sem
+   planejamento); na edição, `null` apaga e ausente mantém. Informada, maior que zero e com o teto de sempre. Nula conta
+   0 ha: feito, "o que falta", teto da área trabalhada, "terminou" (pode terminar sem área), custo (R$/ha pela área
+   trabalhada) e listas seguem; carência não usa a quantidade. Coluna anulável na mesma migração pendente. A porta manda
+   `null` com a área vazia.
 
 ## 3. Telas com a regra de depósito
 
@@ -66,6 +79,14 @@ usar `depositoInicialDaLinha` para o depósito sugerido. O produto que não traz
 mostra a lista inteira.
 
 ## 4. Gates (`verify:all` passo a passo, 2026-12-11)
+
+**Rodada 2 (lote e área opcional, 2026-12-11):** banco descartável recriado do zero e migrado; backend:
+`atividadesAvulso` (16), `apontamentoAtividade` (16), `atividadesProdutoEstoque` (8), `atividadesCusto`,
+`atividadesMaquinaMaoDeObra`, `processoAreaCadastro`, `modeloProcessoCadastro`, `tipoAtividadeCadastro`,
+`planejamentoProdutos`, `permissoesR2Rotas`, `patrimonioP1Abastecimentos` e os 5 de migração que listam as pastas —
+todos verdes. `typecheck:backend` (zero), `lint` (0 erros; os 2 avisos já existiam na branch), `gate:types`,
+`test:smoke` (530 arquivos, 6.232 testes), `build`, `gate:sem-referencias-externas` e `gate:governance-paths`: verdes.
+O `verify:all` inteiro não foi rodado (ele chama `deploy:migrate`).
 
 - **Verdes:** os 36 gates estáticos, `prisma:generate`, `gate:types`, `typecheck:backend`, `lint`, `test:smoke`
   (530 arquivos, 6.228 testes), `build`, `build:admin` e o isolamento do admin.

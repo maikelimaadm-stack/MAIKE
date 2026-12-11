@@ -8,14 +8,18 @@
 --   - 4 colunas NOVAS e anuláveis: area_id/area_nome (o pasto) e tipo_atividade_id/tipo_atividade_nome (o tipo). Só o
 --     avulso as preenche; as linhas antigas ficam nulas.
 --   - CHECK: todo apontamento tem ETAPA ou (PASTO + TIPO). Nunca os dois vazios.
+--   - "quantidade" deixa de ser obrigatória: a área (ou h/m/un) do lançamento é opcional; nula = não informada (conta
+--     como 0 no que foi feito). As linhas antigas continuam com a delas.
 --   - FKs compostas (cliente_id, …) para AreaPastagem e TipoAtividade, RESTRICT, e índices tenant-first.
 -- Nenhuma coluna antiga é removida nem renomeada. Nenhum DML.
 --
 -- Reversão operacional (não executada): apagar as linhas avulsas antes (processo_area_etapa_id IS NULL), depois
--- DROP das 4 colunas, do CHECK e das FKs, e SET NOT NULL na processo_area_etapa_id.
+-- DROP das 4 colunas, do CHECK e das FKs, e SET NOT NULL na processo_area_etapa_id; na "quantidade", preencher as nulas
+-- (ex.: 0) antes do SET NOT NULL.
 
 -- AlterTable
 ALTER TABLE "ApontamentoAtividade" ALTER COLUMN "processo_area_etapa_id" DROP NOT NULL;
+ALTER TABLE "ApontamentoAtividade" ALTER COLUMN "quantidade" DROP NOT NULL;
 ALTER TABLE "ApontamentoAtividade" ADD COLUMN "area_id" VARCHAR(64);
 ALTER TABLE "ApontamentoAtividade" ADD COLUMN "area_nome" VARCHAR(255);
 ALTER TABLE "ApontamentoAtividade" ADD COLUMN "tipo_atividade_id" VARCHAR(64);

@@ -308,3 +308,120 @@ describe('D-PROD-530 — depósitos do produto nas opções: só os com registro
     }
   });
 });
+
+describe('D-PROD-530 — escolher lote no produto da atividade (sem planejamento)', () => {
+  /** Vermífugo com 3 lotes no Galpão (VELHO vencido, B e A) e 1 no Barracão (C); caixa de 10 kg. */
+  const comLotes = async () => {
+    const x = await cenario();
+    await x.ok(x.req('PATCH', `/produtos/${x.vermifugo.id}`, { unidades_conversao: [{ sigla: 'CX', operacao: 'MULTIPLICA', fator: '10' }] }));
+    await x.entrar(x.vermifugo, x.galpao, '10', '3', 'VELHO', '2027-01-10');
+    await x.entrar(x.vermifugo, x.galpao, '50', '6', 'B', '2027-08-01');
+    await x.entrar(x.vermifugo, x.galpao, '100', '4', 'A', '2027-12-31');
+    await x.entrar(x.vermifugo, x.barracao, '30', '5', 'C', '2027-12-31');
+    const lotes = await prisma().estoqueLoteNota.findMany({ where: { produto_id: x.vermifugo.id } });
+    const lote = Object.fromEntries(lotes.map((l) => [l.lote_fabricante, l.id]));
+    const disp = async () =>
+      Object.fromEntries((await prisma().estoqueLoteNota.findMany({ where: { produto_id: x.vermifugo.id } })).map((l) => [l.lote_fabricante, Number(l.quantidade_disponivel)]));
+    const comEscolha = (escolha, extra = {}) => ({
+      ...linha(x, x.vermifugo, String(escolha.reduce((s, [, q]) => s + Number(q), 0))),
+      lotes: escolha.map(([nome, quantidade]) => ({ estoque_lote_nota_id: lote[nome], quantidade })),
+      ...extra,
+    });
+    return { x, lote, disp, comEscolha };
+  };
+
+  test('sai dos lotes escolhidos (o custo de cada um); o vencido escolhido não pede confirmação; sem lotes, o FEFO de sempre', async () => {
+    const { x, disp, comEscolha } = await comLotes();
+    const r = await x.lancarAvulso({ operation_id: opId(), produtos: [comEscolha([['A', '15'], ['VELHO', '5']])] });
+    assert.equal(r.statusCode, 201, r.body);
+    assert.equal(r.json().produtos[0].valor_total, 75, '15 × 4 (A) + 5 × 3 (VELHO, vencido)');
+    assert.deepEqual(await disp(), { VELHO: 5, B: 50, A: 85, C: 30 });
+    const mov = await prisma().movimentacaoEstoque.findFirst({ where: { cliente_id: x.c, origem_sistema: 'processo_area', lancamento_origem_id: r.json().id } });
+    assert.equal(mov.modo_saida_fifo, 'LOTE');
+    // Sem `lotes`: FEFO (o vencido primeiro).
+    const f = await x.lancarAvulso({ operation_id: opId(), data: '2027-06-11', produtos: [linha(x, x.vermifugo, '10')] });
+    assert.equal(f.statusCode, 201, f.body);
+    assert.deepEqual(await disp(), { VELHO: 0, B: 45, A: 85, C: 30 });
+    await x.conferenciaLimpa();
+  });
+
+  test('os lotes são na unidade de estoque: 2 CX = 20 KG fecha com 20 nos lotes; 2 não fecha', async () => {
+    const { x, lote, disp } = await comLotes();
+    const cx = (lotes) => ({ produto_id: x.vermifugo.id, local_estoque_id: x.galpao.id, unidade_lancamento: 'CX', quantidade_lancamento: '2', quantidade: '20', lotes });
+    const errado = await x.lancarAvulso({ operation_id: opId(), produtos: [cx([{ estoque_lote_nota_id: lote.A, quantidade: '2' }])] });
+    assert.deepEqual([errado.statusCode, razao(errado)], [422, 'lotes_nao_somam']);
+    const certo = await x.lancarAvulso({ operation_id: opId(), produtos: [cx([{ estoque_lote_nota_id: lote.A, quantidade: '12' }, { estoque_lote_nota_id: lote.B, quantidade: '8' }])] });
+    assert.equal(certo.statusCode, 201, certo.body);
+    assert.deepEqual([certo.json().produtos[0].quantidade_estoque, certo.json().produtos[0].unidade_lancamento], [20, 'CX']);
+    assert.deepEqual(await disp(), { VELHO: 10, B: 42, A: 88, C: 30 });
+    await x.conferenciaLimpa();
+  });
+
+  test('recusas (nada gravado): soma que não fecha, lote de outro depósito, lote sem saldo, lote de outro produto, produto sem lote', async () => {
+    const { x, lote, disp, comEscolha } = await comLotes();
+    await x.entrar(x.ureia, x.galpao, '100', '2');
+    const casos = [
+      [{ ...comEscolha([['A', '15']]), quantidade: '20' }, 'lotes_nao_somam'],
+      [comEscolha([['C', '5']]), 'lote_indisponivel'],
+      [comEscolha([['VELHO', '11']]), 'lote_sem_saldo'],
+      [{ ...linha(x, x.ureia, '5'), lotes: [{ estoque_lote_nota_id: lote.A, quantidade: '5' }] }, 'produto_sem_controle_de_lote'],
+    ];
+    for (const [produto, reason] of casos) {
+      const r = await x.lancarAvulso({ operation_id: opId(), produtos: [produto] });
+      assert.deepEqual([r.statusCode, r.json().code, razao(r)], [422, 'ESTOQUE_LOTE_INVALIDO', reason], r.body);
+    }
+    const ureiaLote = (await prisma().estoqueLoteNota.findFirst({ where: { produto_id: x.ureia.id } })).id;
+    const outroProduto = await x.lancarAvulso({ operation_id: opId(), produtos: [{ ...linha(x, x.vermifugo, '5'), lotes: [{ estoque_lote_nota_id: ureiaLote, quantidade: '5' }] }] });
+    assert.deepEqual([outroProduto.statusCode, razao(outroProduto)], [422, 'lote_indisponivel']);
+    const numero = await x.lancarAvulso({ operation_id: opId(), produtos: [{ ...linha(x, x.vermifugo, '5'), lotes: [{ estoque_lote_nota_id: lote.A, quantidade: 5 }] }] });
+    assert.equal(numero.statusCode, 400, 'a quantidade do lote é texto');
+    assert.equal(await prisma().apontamentoAtividade.count({ where: { cliente_id: x.c } }), 0);
+    assert.deepEqual(await disp(), { VELHO: 10, B: 50, A: 100, C: 30 });
+  });
+
+  test('editar devolve os lotes antigos e baixa os novos; excluir devolve aos lotes escolhidos', async () => {
+    const { x, disp, comEscolha } = await comLotes();
+    const a = await x.ok(x.lancarAvulso({ operation_id: opId(), produtos: [comEscolha([['A', '20']])] }), 201);
+    assert.deepEqual(await disp(), { VELHO: 10, B: 50, A: 80, C: 30 });
+    const url = `/processos-area/avulsos/${a.id}`;
+    // Trocar para o mesmo lote com tudo + outro: o estorno devolve antes de baixar de novo.
+    const e = await x.ok(x.req('PATCH', url, { operation_id: opId(), produtos: [comEscolha([['A', '100'], ['B', '5']])] }));
+    assert.equal(e.produtos[0].quantidade_estoque, 105);
+    assert.deepEqual(await disp(), { VELHO: 10, B: 45, A: 0, C: 30 });
+    const f = await x.ok(x.req('PATCH', url, { operation_id: opId(), produtos: [comEscolha([['B', '30']])] }));
+    assert.equal(f.produtos[0].valor_total, 180);
+    assert.deepEqual(await disp(), { VELHO: 10, B: 20, A: 100, C: 30 });
+    assert.equal((await x.req('DELETE', url)).statusCode, 204);
+    assert.deepEqual(await disp(), { VELHO: 10, B: 50, A: 100, C: 30 });
+    await x.conferenciaLimpa();
+  });
+});
+
+describe('D-PROD-530 — área opcional no lançamento sem planejamento', () => {
+  test('sem quantidade (ou nula) grava nula; editar põe e tira; zero e mais que o pasto continuam recusados', async () => {
+    const x = await cenario();
+    const semCampo = await x.req('POST', '/processos-area/avulsos', { empresa_id: x.e.id, area_id: x.pasto.id, tipo_atividade_id: x.tipoRocada.id, data: '2027-06-10' });
+    assert.equal(semCampo.statusCode, 201, semCampo.body);
+    assert.equal(semCampo.json().quantidade, null);
+    const nula = await x.ok(x.lancarAvulso({ quantidade: null }), 201);
+    assert.equal(nula.quantidade, null);
+    const gravado = await prisma().apontamentoAtividade.findUnique({ where: { cliente_id_id: { cliente_id: x.c, id: nula.id } } });
+    assert.equal(gravado.quantidade, null);
+    const lista = await x.ok(x.req('GET', `/processos-area/avulsos?empresa_id=${x.e.id}`));
+    assert.deepEqual(lista.map((i) => i.quantidade), [null, null]);
+    const url = `/processos-area/avulsos/${nula.id}`;
+    assert.equal((await x.ok(x.req('PATCH', url, { quantidade: 12 }))).quantidade, 12);
+    assert.equal((await x.ok(x.req('PATCH', url, { observacao: 'só a nota' }))).quantidade, 12, 'sem o campo, fica a gravada');
+    assert.equal((await x.ok(x.req('PATCH', url, { quantidade: null }))).quantidade, null);
+    for (const [q, reason] of [[0, 'quantidade_invalida'], [61, 'avulso_quantidade_passou_area']]) {
+      const r = await x.req('PATCH', url, { quantidade: q });
+      assert.deepEqual([r.statusCode, razao(r)], [422, reason]);
+    }
+    // Com produto e sem área: a baixa sai igual.
+    await x.entrar(x.ureia, x.galpao, '100', '2');
+    const comProduto = await x.ok(x.lancarAvulso({ quantidade: null, operation_id: opId(), produtos: [linha(x, x.ureia, '30')] }), 201);
+    assert.deepEqual([comProduto.quantidade, comProduto.custo.total], [null, 60]);
+    assert.equal(await x.saldo(x.ureia), 70);
+    await x.conferenciaLimpa();
+  });
+});

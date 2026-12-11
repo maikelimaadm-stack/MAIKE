@@ -34,6 +34,8 @@ import {
   linhasPedidas,
   lancarLinhas,
   prepararEstoque,
+  quantidadeDoCorpo,
+  quantidadeGravada,
   retratoDasLinhas,
 } from './apontamentoAtividadeService.js';
 import {
@@ -151,27 +153,27 @@ const carregarPastoETipo = async (tx, cli, empresaId, areaId, tipoId) => {
 };
 
 /**
- * Data não futura (na fazenda), quantidade maior que zero e, em hectare, no máximo o tamanho do pasto.
- * @param {{hoje: string, data: string, quantidade: number, medidoEm: string, tamanhoHa: number}} p
+ * Data não futura (na fazenda) e, quando a quantidade vem (D-PROD-530: é opcional, nula = não informada), maior que
+ * zero e, em hectare, no máximo o tamanho do pasto.
+ * @param {{hoje: string, data: string, quantidade: number|null, medidoEm: string, tamanhoHa: number}} p
  */
 const validarAvulso = ({ hoje, data, quantidade, medidoEm, tamanhoHa }) => {
   if (data > hoje) throw processoAreaInvalido('data_futura', { data, hoje });
+  if (quantidade === null) return;
   if (!Number.isFinite(quantidade) || quantidade <= 0) throw processoAreaInvalido('quantidade_invalida');
   if (medidoEm === 'HA' && quantidade > tamanhoHa + 1e-9) {
     throw processoAreaInvalido('avulso_quantidade_passou_area', { quantidade: String(quantidade), tamanho_ha: String(tamanhoHa) });
   }
 };
 
-/** A quantidade já chega como número (o schema da rota recusa texto com vírgula). @param {unknown} v */
-const numeroDaEntrada = (v) => Number(v);
-
 /** @param {unknown} lista */
 const temLinhas = (lista) => Array.isArray(lista) && lista.length > 0;
 
 /**
- * Lançar um avulso: pasto + tipo + data + quantidade, com produtos, máquinas e mão de obra opcionais.
+ * Lançar um avulso: pasto + tipo + data, a quantidade opcional (D-PROD-530), com produtos, máquinas e mão de obra
+ * opcionais.
  * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
- * @param {{empresa_id: string, area_id: string, tipo_atividade_id: string, data: string, quantidade: number, observacao?: string|null, produtos?: any[], maquinas?: any[], mao_de_obra?: any[], operation_id?: string}} entrada
+ * @param {{empresa_id: string, area_id: string, tipo_atividade_id: string, data: string, quantidade?: number|null, observacao?: string|null, produtos?: any[], maquinas?: any[], mao_de_obra?: any[], operation_id?: string}} entrada
  */
 export const lancarAvulso = async (contexto, entrada) => {
   const auth = exigirAuthContext(contexto?.auth);
@@ -187,7 +189,7 @@ export const lancarAvulso = async (contexto, entrada) => {
     const { hoje } = await hojeDaEmpresa(tx, cli, empresaId);
     const { area, tipo } = await carregarPastoETipo(tx, cli, empresaId, String(entrada.area_id), String(entrada.tipo_atividade_id));
     const medidoEm = tipo.medido_em || 'HA';
-    const quantidade = numeroDaEntrada(entrada.quantidade);
+    const quantidade = quantidadeDoCorpo(entrada.quantidade);
     const data = entrada.data;
     validarAvulso({ hoje, data, quantidade, medidoEm, tamanhoHa: Number(area.tamanho_hectares) });
 
@@ -287,7 +289,8 @@ export const editarAvulso = async (contexto, apontamentoId, entrada) => {
     const { hoje } = await hojeDaEmpresa(tx, cli, apontamento.empresa_id);
     const area = await tx.areaPastagem.findFirst({ where: { cliente_id: cli, id: apontamento.area_id }, select: { tamanho_hectares: true } });
     const data = entrada.data ?? comoDataPura(apontamento.data);
-    const quantidade = entrada.quantidade !== undefined ? numeroDaEntrada(entrada.quantidade) : Number(apontamento.quantidade);
+    // D-PROD-530: `quantidade: null` apaga a área informada; ausente, fica a gravada (que pode ser nula).
+    const quantidade = entrada.quantidade !== undefined ? quantidadeDoCorpo(entrada.quantidade) : quantidadeGravada(apontamento.quantidade);
     validarAvulso({ hoje, data, quantidade, medidoEm: apontamento.medido_em, tamanhoHa: Number(area?.tamanho_hectares ?? 0) });
     if (!trocaProdutos && vigentes.length && data !== comoDataPura(apontamento.data)) {
       throw processoAreaInvalido('data_com_produto');
@@ -359,7 +362,7 @@ export const editarAvulso = async (contexto, apontamentoId, entrada) => {
         dadosAnteriores: {
           avulso: true,
           data: comoDataPura(apontamento.data),
-          quantidade: Number(apontamento.quantidade),
+          quantidade: quantidadeGravada(apontamento.quantidade),
           ...(vigentes.length ? { produtos: retratoDasLinhas(vigentes) } : {}),
         },
         dadosNovos: { avulso: true, data, quantidade, ...(trocaProdutos ? { produtos: retratoDasLinhas(novas) } : {}) },
@@ -424,7 +427,7 @@ export const excluirAvulso = async (contexto, apontamentoId) => {
         dadosAnteriores: {
           avulso: true,
           data: comoDataPura(apontamento.data),
-          quantidade: Number(apontamento.quantidade),
+          quantidade: quantidadeGravada(apontamento.quantidade),
           ...(vigentes.length ? { produtos: retratoDasLinhas(vigentes) } : {}),
           ...(vigentesMaquina.length ? { maquinas: retratoDasMaquinas(vigentesMaquina) } : {}),
           ...(vigentesMaoObra.length ? { mao_de_obra: retratoDaMaoDeObra(vigentesMaoObra) } : {}),

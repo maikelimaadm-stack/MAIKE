@@ -98,6 +98,7 @@ export const corpoDoApontamento = (dados) => {
   /** @type {Record<string, unknown>} */
   const corpo = {
     data: typeof dados?.data === 'string' ? dados.data : null,
+    // D-PROD-530: a área é opcional; vazia vai `null` (não informada).
     quantidade: numeroOuUndefined(dados?.quantidade) ?? null,
     concluiu_etapa: dados?.concluiu_etapa === true,
     observacao: textoOuNulo(dados?.observacao),
@@ -152,13 +153,17 @@ export const maoDeObraDeEnvio = (linhas) =>
  * D-PROD-530: a linha com `unidade_lancamento` (o id ou a sigla de uma conversão do produto) vai no formato dos outros
  * lançamentos (D-PROD-310): `unidade_lancamento` + `quantidade_lancamento` e, se a tela mostrou a conta, `quantidade`
  * na unidade de estoque (`quantidade_estoque`), que o servidor confere. Sem ela, vai como sempre.
+ *
+ * D-PROD-530 (escolher lote): `lotes` só quando a linha traz a escolha manual (lista não vazia); sem ela, nada vai e o
+ * servidor tira pelo vencimento (FEFO). Ver `lotesDeEnvio`.
  * @param {unknown} linhas
  */
 export const produtosDeEnvio = (linhas) =>
   (Array.isArray(linhas) ? linhas : [])
     .filter((l) => l?.produto_id)
     .map((l) => {
-      const base = { produto_id: String(l.produto_id), local_estoque_id: String(l.local_estoque_id ?? '') };
+      const lotes = lotesDeEnvio(l.lotes);
+      const base = { produto_id: String(l.produto_id), local_estoque_id: String(l.local_estoque_id ?? ''), ...(lotes ? { lotes } : {}) };
       const unidadeLancamento = typeof l.unidade_lancamento === 'string' ? l.unidade_lancamento.trim() : '';
       if (unidadeLancamento) {
         const conta = l.quantidade_estoque === undefined || l.quantidade_estoque === null || l.quantidade_estoque === '' ? {} : { quantidade: decimalDeEnvio(l.quantidade_estoque) };
@@ -168,7 +173,23 @@ export const produtosDeEnvio = (linhas) =>
     });
 
 /**
+ * D-PROD-530 — os lotes escolhidos de uma linha de produto, no formato das outras saídas do estoque (D-PROD-282):
+ * `[{ estoque_lote_nota_id, quantidade }]`, a quantidade em TEXTO decimal com ponto, na unidade de ESTOQUE. Aceita o id
+ * do lote em `estoque_lote_nota_id`, `lote_id` ou `id`. Lotes zerados ou sem id saem; sem nenhum, `null` (FEFO).
+ * @param {unknown} lista
+ * @returns {Array<{estoque_lote_nota_id: string, quantidade: string}>|null}
+ */
+export const lotesDeEnvio = (lista) => {
+  if (!Array.isArray(lista)) return null;
+  const lotes = lista
+    .map((x) => ({ estoque_lote_nota_id: String(x?.estoque_lote_nota_id ?? x?.lote_id ?? x?.id ?? ''), quantidade: decimalDeEnvio(x?.quantidade) }))
+    .filter((x) => x.estoque_lote_nota_id && x.quantidade && Number(x.quantidade) > 0);
+  return lotes.length ? lotes : null;
+};
+
+/**
  * ATIVIDADES-D — corpo do PATCH do lançamento: só os campos que vieram (data, quantidade, terminou e observação).
+ * D-PROD-530: a área é opcional; `quantidade` presente e vazia vai `null` (apaga a área gravada).
  * @param {Record<string, any>} dados
  */
 export const corpoDaEdicaoDoApontamento = (dados) => {
@@ -176,8 +197,7 @@ export const corpoDaEdicaoDoApontamento = (dados) => {
   /** @type {Record<string, unknown>} */
   const corpo = {};
   if (typeof dados?.data === 'string' && dados.data) corpo.data = dados.data;
-  const quantidade = numeroOuUndefined(dados?.quantidade);
-  if (quantidade !== undefined) corpo.quantidade = quantidade;
+  if (tem('quantidade')) corpo.quantidade = numeroOuUndefined(dados.quantidade) ?? null;
   if (tem('concluiu_etapa')) corpo.concluiu_etapa = dados.concluiu_etapa === true;
   if (tem('observacao')) corpo.observacao = textoOuNulo(dados.observacao);
   // ATIVIDADES-E1: com `produtos`, a lista inteira é trocada (estorno das linhas e saídas novas).
