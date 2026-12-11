@@ -65,18 +65,23 @@ CSS, rota de página, menu ou `pages.config`. A parte visual vai na PR visual, e
 usar `depositoInicialDaLinha` para o depósito sugerido. O produto que não traz `locais_estoque_ids` (resposta antiga)
 mostra a lista inteira.
 
-## 4. Gates
+## 4. Gates (`verify:all` passo a passo, 2026-12-11)
 
-Ver o corpo da PR para o resultado desta rodada. Vermelhos esperados:
-
-- `test:gates` — `premerge-migrate`: a pasta nova sem pin (pendente do GO).
-- `gate:source-closure` — a lógica compartilhada trazida da #617 (`montarLancamento.js`, `permissaoLancar.js`,
-  `useLancarAtividadeDados.js`, `lancarAtividadeLogica.js`) ainda não tem tela que a importe; as telas chegam na PR
-  visual. A lista de exceções precisa de aprovação humana e não foi mexida.
-- `test:backend` não foi rodado pelo runner (ele chama `deploy:migrate`); os arquivos de teste rodaram direto com
-  `node --test` no PostgreSQL descartável.
+- **Verdes:** os 36 gates estáticos, `prisma:generate`, `gate:types`, `typecheck:backend`, `lint`, `test:smoke`
+  (530 arquivos, 6.228 testes), `build`, `build:admin` e o isolamento do admin.
+- **`test:backend`:** o runner não foi usado (ele chama `deploy:migrate`). Os 231 arquivos rodaram direto com
+  `node --test --test-concurrency=1` no PostgreSQL descartável: tudo verde menos o `transporteNativo.test.mjs`
+  (P4B, CORS: 3 casos), que falha igual na `main` neste ambiente (conferido num checkout limpo da `main`), e três
+  arquivos de migração que caíram por um `prisma generate` rodado em paralelo; rodados de novo, passaram.
+- **Vermelhos esperados:**
+  - `test:gates` — 55 casos, todos em `premerge-migrate.test.mjs`: a pasta nova sem pin (106 pastas contra 105).
+    Pendente do GO do dono.
+  - `gate:source-closure` — a lógica compartilhada trazida da #617 (`montarLancamento.js`, `permissaoLancar.js`,
+    `useLancarAtividadeDados.js`, `lancarAtividadeLogica.js`) ainda não tem tela que a importe; as telas chegam na PR
+    visual. A lista de exceções precisa de aprovação humana e não foi mexida.
 
 ## 5. Limites
 
-- Nada visual. Uma tentativa de ligar a tela do estoque foi barrada e a do Lançar foi desfeita, para respeitar o limite.
+- Nada visual. As telas não foram ligadas; as funções estão prontas para a PR visual. O texto "modelo de planejamento"
+  nas mensagens de tela também fica para a PR visual (aqui volta o da `main`).
 - A lista de avulsos filtra pela fazenda do pedido dentro da conta; outra conta não vê nada.
