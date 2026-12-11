@@ -14311,6 +14311,20 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - Links: rodapé da entrada, menu da conta no computador e seção "Privacidade e ajuda" na folha da conta do celular e no pop-up do iPhone.
   - Rewrites: `/excluir-conta` e também `/Excluir-Conta` (cada palavra em maiúscula). Em produção, as quatro rotas davam 404 porque a branch ainda não estava na `main`.
 
+## D-PROD-526 — Tela "Sincronização" no modelo C3 e a sincronização no topo
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: "uma tela melhor de sincronização … mais bonita", "quero algo profissional", "as etapas … não deve mostrar … dos dados que vem do servidor", "se estiver sincronizando lá em cima tem que aparecer … carregando", juntar "o aguardando envio da B" com "a porcentagem e carregamento da C2", e no C3 sem "enviados hoje" e sem o botão de baixo; aprovou o modelo C3 · **Build novo do app:** não precisa (só página: chega pela atualização automática)
+
+- **Decisão:**
+  1. A tela "Sincronização" segue o modelo C3: no celular é a folha da página com "Concluído" (D-PROD-521); no computador, a janela. Em cima, o cartão do estado com o anel da porcentagem (Sincronizando, Tudo em dia, Falta enviar, Parte dos dados não veio, Sem internet, Dados ainda não baixados) e os três números: Para enviar, Última e Atenção.
+  2. Saem da tela as etapas do que vem do servidor (mapa, cadastros, telas), a linha de internet e os botões do pé (Fechar e Sincronizar agora). Tocar no cartão do estado é o "Sincronizar agora". A tela fecha a qualquer momento e a sincronização continua por baixo.
+  3. A fila (`FilaDeEnvio`) em dois grupos que abrem e fecham: "Precisa de atenção" e "Aguardando envio". Cada linha mostra a hora, o que é e a situação (Na fila, Enviando, Confirmando, Esperando); tocar na linha abre o que aconteceu, Excluir e Tentar de novo. "Enviar agora" fica no grupo "Aguardando envio". Mesmas ações e mesmas regras da D-PROD-328.
+  4. A sincronização aparece no topo, em qualquer tela, a pedida e a automática: o subtítulo do topo do celular vira "Sincronizando · 62%" com o carregando, uma linha fina verde corre embaixo do topo e o botão da sincronização gira (`SincroniaNoTopo`). No iPhone, o subtítulo e o botão girando vão para a barra do sistema pelo que ela já lê da página.
+  5. Sai o cartão do meio da tela (`CirculoDeSincronizacao`, D-PROD-329/331): o topo e o anel da tela fazem o papel dele.
+- Só camada visual: o serviço de sincronização, a fila e o motor ficam como estão. Cores e medidas do Design System. Igual no app e no site (R14) e no iPhone e no Android (R15).
+- A conferir num aparelho: no iPhone a linha fina fica no pé do cabeçalho da página, embaixo da barra do sistema; se a barra a cobrir, ficam o subtítulo e o botão girando.
+- Relatório: `MAIKE-SINCRONIZACAO-C3-D526-REPORT.md`.
+
 ## D-PROD-524 — Celular: pesquisa e filtros em folha (no iPhone, a lista do sistema), topo sem cartão, menu com cabeçalho no Mapa, voltar e tabela
 
 **Data:** 2026-12-11 · **Origem:** pedido do proprietário depois da D-PROD-523, com dois prints: "botão de pesquisa tem que abrir igual abre lá nos botões de configurar colunas", "se for para iPhone então vai ser o modelo deles padrão, também isso serve para filtros", "no iPhone não tem linha branca em cima e nesse aqui já tem", "botão de sincronização e offline … sempre do lado do usuário", "em todas as telas inclusive mapa seja padrão a abertura de menu mostrando os cabeçalhos", "corrija os bugs de volta arrastando", "a tabela … vou mover ela para baixo … ela fica indo para o lado" e "o tipo de visualização não precisa abrir listagem … clique uma vez foi para tabela, de novo para registro" · **Build novo do app:** sim, para o iPhone (a lista do sistema abre já com o texto e o teclado, e o voltar do histórico do sistema desligado); o resto chega pela atualização automática

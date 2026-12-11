@@ -146,16 +146,24 @@ describe('D-PROD-328 — a tela da fila', () => {
     const { default: FilaDeEnvio } = await import('@/components/offline/FilaDeEnvio');
     render(<FilaDeEnvio />);
 
-    const linhas = within(screen.getByRole('list', { name: 'Fila de envio' })).getAllByRole('listitem');
+    // D-PROD-526: dois grupos; a linha abre os detalhes e as ações.
+    const linhas = [
+      ...within(screen.getByRole('list', { name: 'Precisa de atenção' })).getAllByRole('listitem'),
+      ...within(screen.getByRole('list', { name: 'Aguardando envio' })).getAllByRole('listitem'),
+    ];
     expect(linhas).toHaveLength(3);
     for (const l of linhas) {
-      expect(within(l).getByRole('button', { name: 'Ver detalhes' })).toBeTruthy();
+      fireEvent.click(within(l).getByRole('button', { name: /Ver detalhes$/ }));
       expect(within(l).getByRole('button', { name: 'Excluir' })).toBeTruthy();
+      fireEvent.click(within(l).getByRole('button', { name: /Fechar detalhes$/ }));
     }
-    expect(within(linhas[1]).getByText(/esperando a confirmação/)).toBeTruthy();
-    expect(within(linhas[2]).queryByRole('button', { name: 'Tentar de novo' }), 'retido: só excluir').toBeNull();
+    // Ordem: os dois de atenção (foto, bebedouro retido) e depois o que espera confirmação.
+    expect(within(linhas[2]).getByText(/esperando a confirmação/)).toBeTruthy();
+    expect(within(linhas[2]).getByText('Confirmando')).toBeTruthy();
+    fireEvent.click(within(linhas[1]).getByRole('button', { name: /Ver detalhes$/ }));
+    expect(within(linhas[1]).queryByRole('button', { name: 'Tentar de novo' }), 'retido: só excluir').toBeNull();
 
-    fireEvent.click(within(linhas[0]).getByRole('button', { name: 'Ver detalhes' }));
+    fireEvent.click(within(linhas[0]).getByRole('button', { name: /Ver detalhes$/ }));
     const detalhes = within(linhas[0]).getByLabelText('Detalhes de Foto de tarefa');
     expect(detalhes.textContent).toContain('Tentativas com erro3');
     expect(detalhes.textContent).toContain('O que aconteceuarquivo excede limite');

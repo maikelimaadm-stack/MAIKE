@@ -35,6 +35,7 @@ import { useTopoNativoIos } from "@/lib/nativo/useTopoNativoIos";
 import { useListaDoSistema } from "@/lib/nativo/listaDoSistema";
 import { abrirDadosOffline } from "@/components/offline/DadosOffline";
 import BotaoSincronizacao from "@/components/offline/BotaoSincronizacao";
+import { LinhaDaSincronia, SubtituloDoTopo } from "@/components/offline/SincroniaNoTopo";
 import FolhaDeMenu from "@/components/common/FolhaDeMenu";
 import { EVENTO_APP_ATUALIZADO, versaoDoApp } from "@/lib/app/atualizacaoAutomatica";
 import { Button } from "@/components/ui/button";
@@ -798,13 +799,16 @@ function LayoutShell({ children, currentPageName }) {
             aria-label={mobileRecord?.editing ? mobileTitle : "Trocar empresa"}>
             <span className="mk-mhdr__title">{mobileTitle}</span>
             <span className="mk-mhdr__sub">
-              <span>{mobileSubtitle}</span>
-              {!mobileRecord?.editing && empresas.length > 0 ? <ChevronDown size={12} aria-hidden /> : null}
+              {/* D-PROD-526: enquanto sincroniza, o subtítulo vira "Sincronizando · 62%". */}
+              <SubtituloDoTopo><span>{mobileSubtitle}</span>
+              {!mobileRecord?.editing && empresas.length > 0 ? <ChevronDown size={12} aria-hidden /> : null}</SubtituloDoTopo>
             </span>
           </button>
           <BotaoSincronizacao />
           {botaoDaConta}
         </div>}
+        {/* D-PROD-526: a linha fina da sincronização, embaixo do topo, em qualquer tela. */}
+        <LinhaDaSincronia />
         <div className="mk-thdr hidden md:flex lg:hidden">
           <div className="mk-thdr__titulo">
             <span className="mk-thdr__grupo">{mobileMenuOpen ? 'Menu' : currentMenuPage?.moduleTitle || (naInicio ? 'Resumo da fazenda' : 'Mapa')}</span>
