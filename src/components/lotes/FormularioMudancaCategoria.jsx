@@ -28,6 +28,30 @@ export const destinosDaMudanca = (categorias, grupo) =>
     .sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR"));
 
 /**
+ * D-PROD-538 — confere as linhas marcadas antes de enviar. Linha marcada sem "Para" ou sem quantidade não é mais
+ * descartada em silêncio, e quantidade com casa decimal (2,5) não é mais cortada para 2: os dois casos recusam com
+ * aviso e nada é enviado. Quantidade acima do total da categoria também recusa.
+ * @param {Array<{ chave: string, nome: string, total: number }>} marcados
+ * @param {Record<string, { quantidade: string, para: string }>} linhas
+ * @returns {{ erro: string, validos: null } | { erro: null, validos: Array<{ grupo: any, quantidade: number }> }}
+ */
+export function conferirLinhasDaMudanca(marcados, linhas) {
+  if (!marcados.length) return { erro: "Marque pelo menos uma categoria, escolha para qual vai e informe a quantidade", validos: null };
+  const validos = [];
+  for (const g of marcados) {
+    const linha = linhas[g.chave] || { quantidade: "", para: "" };
+    const texto = String(linha.quantidade ?? "").trim();
+    if (!linha.para || texto === "") return { erro: `Complete a linha de ${g.nome}: escolha para qual vai e informe a quantidade`, validos: null };
+    if (!/^\d+$/.test(texto)) return { erro: `A quantidade de ${g.nome} tem que ser um número inteiro de cabeças`, validos: null };
+    const quantidade = Number(texto);
+    if (quantidade <= 0) return { erro: `A quantidade de ${g.nome} tem que ser maior que zero`, validos: null };
+    if (quantidade > Number(g.total)) return { erro: `A quantidade de ${g.nome} passa do total da categoria (${g.total})`, validos: null };
+    validos.push({ grupo: g, quantidade });
+  }
+  return { erro: null, validos };
+}
+
+/**
  * Mudança de Categoria no padrão do Mover (D-PROD-434): uma linha por categoria
  * do cadastro (D-PROD-435); marcada, escolhe "Para" (outra categoria do
  * cadastro) e a quantidade.
@@ -52,9 +76,9 @@ export default function FormularioMudancaCategoria({ lote, onSubmit, onCancel })
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (saving) return;
-    const validos = marcados.filter((g) => linhas[g.chave].para && parseInt(linhas[g.chave].quantidade) > 0);
-    if (validos.length === 0) {
-      notifyWarning("Atenção", "Marque pelo menos uma categoria, escolha para qual vai e informe a quantidade");
+    const conferido = conferirLinhasDaMudanca(marcados, linhas);
+    if (conferido.erro) {
+      notifyWarning("Atenção", conferido.erro);
       return;
     }
     setSaving(true);
@@ -62,7 +86,7 @@ export default function FormularioMudancaCategoria({ lote, onSubmit, onCancel })
       await onSubmit({
         data_mudanca: data,
         observacoes: "",
-        mudancas: validos.map((g) => {
+        mudancas: conferido.validos.map(({ grupo: g, quantidade }) => {
           const cm = categoriasManejo.find((c) => String(c.id) === linhas[g.chave].para);
           const nova = categoriaOficialDaCategoriaManejo(cm);
           // De onde sai: necessário quando outra categoria do cadastro tem a mesma oficial no pasto
@@ -75,7 +99,7 @@ export default function FormularioMudancaCategoria({ lote, onSubmit, onCancel })
             sexo_novo: cm?.sexo || undefined,
             categoria_manejo_id_novo: String(cm?.id ?? ""),
             categoria_manejo_nome_novo: cm?.nome || undefined,
-            quantidade: parseInt(linhas[g.chave].quantidade),
+            quantidade,
             peso_medio: null,
           };
         }),

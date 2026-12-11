@@ -122,8 +122,9 @@ describe("S4: componentes", () => {
 
 describe("S5: interruptor e caixa de seleção", () => {
   it("interruptor: trilho, acento e bolinha nos tokens", () => {
-    expect(bloco(selecao, [".mk-ios-switch, .b1-switch)"])).toContain("--mk-toggle-track: var(--ds-trilho);");
-    expect(bloco(selecao, [".mk-ios-switch.is-on"])).toContain("--mk-toggle-track: var(--ds-acento);");
+    expect(bloco(selecao, [":where(.mk-chave):not"])).toContain("--mk-toggle-track: var(--ds-trilho);");
+    expect(bloco(selecao, [":where(.mk-chave):not"])).toContain("--mk-toggle-bola: var(--ds-bola);");
+    expect(bloco(selecao, ['.mk-chave[aria-checked="true"]'])).toContain("--mk-toggle-track: var(--ds-acento);");
     const tokens = ler("src/styles/ds-tokens.css");
     expect(tokens).toMatch(/:root\{[\s\S]*--ds-trilho:/);
     expect(tokens).toMatch(/\[data-tema="escuro"\]\{[\s\S]*--ds-trilho:/);

@@ -8,6 +8,7 @@ import { getCurrentUser } from "@/services/sessionService";
 import { BEBEDOURO_HISTORICO_STATUS, BEBEDOURO_HISTORICO_TIPOS } from "@/services/bebedouroService";
 import { toast } from "sonner";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
+import { hojeNoFuso } from "@/lib/diaCivil";
 
 import B1Select from "@/components/cadastro/base1/B1Select";
 import LancField from "@/components/cadastro/base1/LancField";
@@ -46,7 +47,8 @@ const SEM_CADASTRO = "Ponto sem cadastro de bebedouro: cadastre-o no Mapa Cadast
 export default function FormularioLancamentoBebedouro({ bebedouro, onSaved, onCancel }) {
   const empresaId = localStorage.getItem("empresa_selecionada_id");
   const queryClient = useQueryClient();
-  const hoje = new Date().toISOString().split("T")[0];
+  // D-PROD-538: o dia de hoje no relógio do aparelho; o dia em UTC (`toISOString`) abria com amanhã depois das 21h.
+  const hoje = hojeNoFuso(null);
   const agora = new Date().toTimeString().slice(0, 5);
   const [form, setForm] = useState({
     data_lancamento: hoje,
