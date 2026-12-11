@@ -79,6 +79,7 @@ const CAMPO_DO_ERRO = {
   bem_id: ["bem"],
   leitura_inicial: ["inicial"],
   inicial_mexida: [],
+  inicial_auto: [],
   leitura_final: ["final"],
   confirmar_salto: ["salto"],
   parceiro_id: ["pessoa"],

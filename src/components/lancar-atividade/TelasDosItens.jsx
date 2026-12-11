@@ -279,12 +279,17 @@ export function TelaMaquina({ rascunho, mudar, erros, maquinas, implementos, lei
   const conta = contaDaMaquina(rascunho, leitura, { inicialEditavel: true });
   const unidade = conta.unidade || "h";
   const aviso = conta.final !== null ? avisoDoHorimetro({ inicial: conta.inicial, final: conta.final, dataAnterior: conta.anteriorData, data }) : null;
-  // A última hora lançada entra no campo assim que chega, se a pessoa ainda não mexeu nele.
+  // A última hora lançada entra no campo assim que chega, se a pessoa ainda não mexeu nele. Se a data muda, a última
+  // hora é a da data nova: o valor que veio sozinho é trocado; o digitado pela pessoa fica.
   const anterior = conta.anterior;
   useEffect(() => {
-    if (anterior === null || rascunho.inicial_mexida || String(rascunho.leitura_inicial || "").trim()) return;
-    mudar({ leitura_inicial: numeroNoCampo(anterior) });
-  }, [anterior, rascunho.inicial_mexida, rascunho.leitura_inicial, mudar]);
+    if (rascunho.inicial_mexida) return;
+    const novo = anterior === null ? "" : numeroNoCampo(anterior);
+    const atual = String(rascunho.leitura_inicial ?? "");
+    if (atual === novo) return;
+    if (atual.trim() && atual !== String(rascunho.inicial_auto ?? "")) return;
+    mudar({ leitura_inicial: novo, inicial_auto: novo });
+  }, [anterior, rascunho.inicial_mexida, rascunho.leitura_inicial, rascunho.inicial_auto, mudar]);
   const opcoesMaquina = maquinas.map((m) => ({ id: String(m.id), rotulo: nomeComFrota(m), detalhe: m.medidor_tipo === "ODOMETRO" ? "Odômetro" : m.medidor_tipo ? "Horímetro" : "Sem medidor" }));
   if (rascunho.bem_id && !opcoesMaquina.some((o) => o.id === String(rascunho.bem_id))) opcoesMaquina.unshift({ id: String(rascunho.bem_id), rotulo: String(rascunho.bem_nome || "—").toUpperCase(), detalhe: "Inativa" });
   const opcoesImplemento = [{ id: "", rotulo: "NENHUM", detalhe: "Só a máquina" }, ...implementos.map((i) => ({ id: String(i.id), rotulo: String(i.nome || "").toUpperCase(), detalhe: i.codigo_frota ? `Implemento · ${i.codigo_frota}` : "Implemento" }))];
@@ -301,7 +306,7 @@ export function TelaMaquina({ rascunho, mudar, erros, maquinas, implementos, lei
           opcoes={opcoesMaquina}
           onEscolher={(id) => {
             const m = maquinas.find((x) => String(x.id) === id);
-            mudar({ bem_id: id, bem_nome: m?.nome || "", leitura_inicial: "", inicial_mexida: false, confirmar_salto: false });
+            mudar({ bem_id: id, bem_nome: m?.nome || "", leitura_inicial: "", inicial_auto: "", inicial_mexida: false, confirmar_salto: false });
             onEscolherMaquina?.(m ?? null);
           }}
           vazio="Escolher a máquina"

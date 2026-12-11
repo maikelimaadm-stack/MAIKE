@@ -76,6 +76,7 @@ const { default: DetalhesArea } = await import("@/components/mapa/DetalhesArea")
 const { default: LancarAtividade } = await import("@/pages/LancarAtividade");
 const { corpoDoAvulso, corpoDoAvulsoLote, maquinasDeEnvio } = await import("@/apis/tarefas/processoAreaNativePort");
 const { contaDaMaquina, faltandoNaMaquina } = await import("@/components/processos-area/SecoesRecursos");
+const { default: OndeFoiFeita, PASTOS_POR_VEZ_MAX } = await import("@/components/lancar-atividade/OndeFoiFeita");
 
 if (!window.matchMedia) {
   window.matchMedia = (query) => ({ matches: false, media: query, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false });
@@ -232,6 +233,22 @@ describe("Onde foi feita · Com áreas", () => {
   });
 });
 
+describe("Onde foi feita · limite de pastos", () => {
+  it(`na folha, depois de ${20} pastos os outros não entram e a nota diz o limite`, async () => {
+    const areas = Array.from({ length: 22 }, (_, i) => ({ id: `p${i + 1}`, nome: `PASTO ${i + 1}`, tamanho_hectares: 1 }));
+    const marcados = areas.slice(0, PASTOS_POR_VEZ_MAX).map((a) => a.id);
+    const onAreaIds = vi.fn();
+    comCliente(<OndeFoiFeita onde="com_areas" onOnde={() => {}} areas={areas} areaIds={marcados} onAreaIds={onAreaIds} centros={[]} centroId="" onCentro={() => {}} />);
+    fireEvent.click(screen.getByTestId("atividade-add-pasto"));
+    const lista = await screen.findByTestId("atividade-pastos-lista");
+    expect(screen.getByTestId("atividade-pastos-limite").textContent).toBe("Dá para escolher até 20 pastos de uma vez.");
+    fireEvent.click(within(lista).getByRole("option", { name: /PASTO 21/ }));
+    expect(onAreaIds).not.toHaveBeenCalled();
+    fireEvent.click(within(lista).getByRole("option", { name: /PASTO 1\b/ }));
+    expect(onAreaIds).toHaveBeenCalledWith(marcados.slice(1));
+  });
+});
+
 describe("Onde foi feita · Sem áreas", () => {
   it("o centro de custo é obrigatório; sem 'Usar o pasto todo'; vai centro_custo_id e não area_id", async () => {
     await abrirSemAreas();
@@ -364,11 +381,16 @@ describe("hora da máquina", () => {
     const semFinal = contaDaMaquina({ bem_id: "m1", leitura_inicial: "100", leitura_final: "" }, leitura, { inicialEditavel: true });
     expect(semFinal.semHoras).toBe(true);
     expect(faltandoNaMaquina({ bem_id: "m1" }, 0, semFinal, { horasOpcionais: true })).toEqual([]);
-    const menor = contaDaMaquina({ bem_id: "m1", leitura_inicial: "90", leitura_final: "120" }, leitura, { inicialEditavel: true });
+    const menor = contaDaMaquina({ bem_id: "m1", leitura_inicial: "90", inicial_mexida: true, leitura_final: "120" }, leitura, { inicialEditavel: true });
     expect(menor.menorQueAnterior).toBe(true);
     expect(faltandoNaMaquina({ bem_id: "m1" }, 0, menor, { horasOpcionais: true })).toEqual(["maquinas.0.inicial"]);
-    const certa = contaDaMaquina({ bem_id: "m1", leitura_inicial: "105", leitura_final: "120" }, leitura, { inicialEditavel: true });
+    const certa = contaDaMaquina({ bem_id: "m1", leitura_inicial: "105", inicial_mexida: true, leitura_final: "120" }, leitura, { inicialEditavel: true });
     expect(certa.uso).toBe(15);
+    // A inicial que veio sozinha de outra data (a pessoa não mexeu) segue a última hora da data escolhida.
+    const veioSozinha = contaDaMaquina({ bem_id: "m1", leitura_inicial: "80", leitura_final: "120" }, leitura, { inicialEditavel: true });
+    expect(veioSozinha.inicial).toBe(100);
+    expect(veioSozinha.menorQueAnterior).toBe(false);
+    expect(veioSozinha.uso).toBe(20);
     // O formulário antigo (sem as opções) continua pedindo o horímetro.
     expect(faltandoNaMaquina({ bem_id: "m1", leitura_final: "" }, 0, contaDaMaquina({ bem_id: "m1", leitura_final: "" }, leitura))).toContain("maquinas.0.final");
   });

@@ -154,7 +154,8 @@ export const contaDaMaquina = (linha, leitura, { inicialEditavel = false } = {})
   const info = leitura?.info ?? null;
   const automatica = info?.leitura_inicial ? Number(info.leitura_inicial.leitura) : null;
   const precisaInicial = Boolean(leitura && !leitura.carregando && info && !info.leitura_inicial);
-  const digitada = parseDecimalPtBR(linha.leitura_inicial);
+  // D-PROD-561: na tela nova, a inicial que veio sozinha segue a última hora da data escolhida; só a digitada fica.
+  const digitada = inicialEditavel && !linha.inicial_mexida && automatica !== null ? automatica : parseDecimalPtBR(linha.leitura_inicial);
   const inicial = inicialEditavel ? digitada ?? automatica : automatica ?? (precisaInicial ? digitada : null);
   const final = parseDecimalPtBR(linha.leitura_final);
   const uso = inicial !== null && final !== null ? Math.round((final - inicial) * 10000) / 10000 : null;

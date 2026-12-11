@@ -79,3 +79,8 @@ Esta PR é só a parte visual. O servidor vem numa PR irmã, e aqui a tela segue
 - `npx vitest run`, a suíte inteira em 2 partes: 552 arquivos e 6437 testes, já sobre a main com a D-PROD-555 (#652), todos passaram.
 - `npm run test:gates`: 1229 testes, todos passaram.
 - `verify:all` sem `test:backend` e `test:smoke` (o smoke rodou inteiro acima, e o backend não mudou): todas as etapas passaram, com `gate:types`, `lint`, `build`, `gate:paridade-app-site` e `gate:sem-referencias-externas`.
+
+## Ajustes da revisão
+
+- **Hora inicial e data:** a hora inicial que veio sozinha segue a última hora lançada da data escolhida; trocar a data troca o valor. A digitada pela pessoa fica (`contaDaMaquina`, `inicial_mexida`).
+- **Até 20 pastos:** na folha dos pastos, depois de 20 marcados os outros não entram e a nota "Dá para escolher até 20 pastos de uma vez." aparece, como o servidor aceita (D-PROD-560).

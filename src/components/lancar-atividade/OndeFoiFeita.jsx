@@ -7,6 +7,9 @@ import { Cartao, Nota } from "@/components/lotes/LancLotePadrao";
 import CampoEscolha from "@/components/lancar-atividade/CampoEscolha";
 import { numeroBr, q4 } from "@/components/lancar-atividade/regrasDaTela";
 
+/** O servidor aceita de 2 a 20 pastos num lançamento em lote (D-PROD-560). */
+export const PASTOS_POR_VEZ_MAX = 20;
+
 /**
  * D-PROD-561 — o cartão "Onde foi feita" do "Lançar atividade" sem planejamento: o segmento "Com áreas | Sem áreas"
  * (trilho cinza, a opção escolhida branca). Com áreas: os pastos em pílulas com o tamanho, "+ Pasto" (a folha dos
@@ -163,7 +166,11 @@ function FolhaDosPastos({ areas, marcados, onMarcados, onFechar }) {
     .filter((a) => !termo || String(a.nome || "").toLowerCase().includes(termo))
     .sort((x, y) => String(x.nome || "").localeCompare(String(y.nome || ""), "pt-BR", { numeric: true }));
   const marcado = (/** @type {any} */ a) => marcados.some((id) => String(id) === String(a.id));
-  const alternar = (/** @type {any} */ a) => onMarcados(marcado(a) ? marcados.filter((id) => String(id) !== String(a.id)) : [...marcados, String(a.id)]);
+  const noLimite = marcados.length >= PASTOS_POR_VEZ_MAX;
+  const alternar = (/** @type {any} */ a) => {
+    if (marcado(a)) onMarcados(marcados.filter((id) => String(id) !== String(a.id)));
+    else if (!noLimite) onMarcados([...marcados, String(a.id)]);
+  };
   return (
     <MobileSheet open onClose={onFechar} label="Pastos" title="Pastos">
       <div className="mk-mv__filtros">
@@ -184,10 +191,11 @@ function FolhaDosPastos({ areas, marcados, onMarcados, onFechar }) {
           </>
         ) : null}
       </div>
+      {noLimite ? <Nota testId="atividade-pastos-limite">Dá para escolher até {PASTOS_POR_VEZ_MAX} pastos de uma vez.</Nota> : null}
       <div className="mk-mv__pastos" data-no-sheet-drag role="listbox" aria-multiselectable="true" aria-label="Pastos" data-testid="atividade-pastos-lista">
         {!lista.length ? <div className="mk-mv__pastos-vazio">{termo ? "Nada encontrado" : "Nenhum pasto"}</div> : null}
         {lista.map((a) => (
-          <button key={a.id} type="button" role="option" aria-selected={marcado(a)} className={`mk-mv__pasto${marcado(a) ? " is-on" : ""}`} onClick={() => alternar(a)} data-testid="atividade-pasto-opcao">
+          <button key={a.id} type="button" role="option" aria-selected={marcado(a)} aria-disabled={noLimite && !marcado(a) ? true : undefined} className={`mk-mv__pasto${marcado(a) ? " is-on" : ""}`} onClick={() => alternar(a)} data-testid="atividade-pasto-opcao">
             <span className="mk-ati-sa__caixa" aria-hidden />
             <span className="mk-ati__opcao">
               <span className="mk-mv__pasto-nome">{String(a.nome || "").toUpperCase()}</span>
