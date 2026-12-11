@@ -134,11 +134,11 @@ describe("B7: tokens F1", () => {
     expect(raiz).toContain("--b1-rotulo-cor-foco: var(--ds-texto-2);");
     expect(raiz).toContain("--b1-campo-foco-anel: 0 0 0 3px var(--ds-acento-anel), var(--ds-s-campo);");
   });
-  it("botões: o DS não troca os --b1-btn-*; o Salvar volta com gradiente e brilho", () => {
+  it("botões: o DS não troca os --b1-btn-*; o Salvar é a ação principal escura, sem brilho (D-PROD-551)", () => {
     expect(legado).not.toMatch(/--b1-btn-/);
     const tokens = ler("src/styles/base1-design-tokens.css");
-    expect(tokens).toMatch(/--b1-btn-salvar-grad: linear-gradient\(/);
-    expect(tokens).toMatch(/--b1-btn-salvar-sombra: [^;]*var\(--ds-acento-anel\)/);
-    expect(tokens).toMatch(/--b1-btn-salvar-cor: var\(--ds-acento-sobre\);/);
+    expect(tokens).toMatch(/--b1-btn-salvar-bg: var\(--ds-primario\);/);
+    expect(tokens).toMatch(/--b1-btn-salvar-grad: none;/);
+    expect(tokens).toMatch(/--b1-btn-salvar-cor: var\(--ds-primario-sobre\);/);
   });
 });

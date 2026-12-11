@@ -4,22 +4,22 @@
 :root{
   color-scheme:light;
   /* —— superfícies e neutros (sem tinta verde) —— */
-  --ds-bg:#F5F5F5;               /* G3 #lg-fundo */
+  --ds-bg:#F2F2F7;               /* fundo agrupado do padrão do sistema (D-PROD-551); antes #F5F5F5 */
   --ds-superficie:#FFFFFF;
-  --ds-superficie-2:#F4F4F2;     /* campo bloqueado/linha hover (F1 travado #F6F6F3) */
-  --ds-superficie-3:#EDEDEB;     /* selecionado neutro */
-  --ds-borda:#E2E1DC;            /* F1 --b1-campo-borda */
-  --ds-borda-hover:#C9C8C2;      /* F1 --b1-campo-borda-hover */
-  --ds-borda-forte:#D8D7D1;      /* botão Cancelar G3 */
-  --ds-borda-cartao:#EEEEEA;     /* cartões do celular G3 */
-  --ds-linha:#ECEBE7;
+  --ds-superficie-2:#F2F2F7;     /* campo bloqueado/linha hover (F1 travado #F6F6F3) */
+  --ds-superficie-3:#E5E5EA;     /* selecionado neutro */
+  --ds-borda:#E3E3E8;            /* F1 --b1-campo-borda */
+  --ds-borda-hover:#C7C7CC;      /* F1 --b1-campo-borda-hover */
+  --ds-borda-forte:#D1D1D6;      /* botão Cancelar G3 */
+  --ds-borda-cartao:transparent; /* cartões brancos sem borda sobre o fundo agrupado (D-PROD-551) */
+  --ds-linha:#E5E5EA;             /* separador das linhas */
   --ds-texto:#141413;            /* G3 --lg-texto */
   --ds-texto-botao:#1C1C1E;      /* G3 Cancelar */
-  --ds-texto-2:#6B6A63;          /* G3 --lg-rotulo */
-  --ds-texto-3:#9A9990;
+  --ds-texto-2:#6D6D72;          /* G3 --lg-rotulo */
+  --ds-texto-3:#8E8E93;
   /* —— fase 7: tons dos CSS antigos que não tinham par (varredura de cores fixas) —— */
-  --ds-texto-forte:#373733;      /* títulos e valores dos cartões antigos */
-  --ds-superficie-suave:#F9F9F7; /* fundo de cartão/linha quase branco dos CSS antigos (D-PROD-164) */
+  --ds-texto-forte:#3C3C43;      /* títulos e valores dos cartões antigos */
+  --ds-superficie-suave:#F8F8FA; /* fundo de cartão/linha quase branco dos CSS antigos (D-PROD-164) */
   /* —— acento: único verde —— */
   --ds-acento:#40DE63;           /* G3 --lg-accent */
   --ds-acento-hover:#36CF59;
@@ -29,16 +29,21 @@
   /* —— semânticas —— */
   --ds-erro:#DC2626; --ds-erro-anel:rgba(220,38,38,.12); --ds-aviso:#D97706; --ds-info:#2563EB;
   /* —— estados dos botões (folha do Design System: hover do secundário, do destrutivo e toque do primário) —— */
-  --ds-botao-hover:#FAFAF9; --ds-erro-fundo:#FEF6F6; --ds-erro-borda:#F0C4C4; --ds-acento-press:#2FC453;
+  --ds-botao-hover:#F7F7FA; --ds-erro-fundo:#FEF6F6; --ds-erro-borda:#F0C4C4; --ds-acento-press:#2FC453;
   /* —— família dos botões no celular (D-PROD-496): anel do toque no botão neutro e fundos sólidos do botão desativado —— */
-  --ds-anel-neutro:rgba(20,20,19,.08); --ds-botao-off:#E9E9E6; --ds-botao-off-texto:#9A9990;
+  --ds-anel-neutro:rgba(0,0,0,.08); --ds-botao-off:#E5E5EA; --ds-botao-off-texto:#8E8E93;
   /* —— interruptor e alça da folha (folha do Design System, seções 9 e 10) —— */
-  --ds-trilho:#D6D5D0; --ds-bola:#FFFFFF;
+  --ds-trilho:#E3E3E8; --ds-bola:#FFFFFF;
   /* —— aviso (âmbar) e realce claro das sombras antigas (some no escuro) —— */
   --ds-aviso-fundo:#FEF3C7; --ds-aviso-texto:#B45309; --ds-aviso-borda:#FDE68A; --ds-realce:rgba(255,255,255,.90);
   --ds-info-fundo:#EFF6FF; --ds-info-borda:#BFDBFE;
   /* —— busca da lista no celular (D-PROD-491): o cinza translúcido do campo de busca do iPhone —— */
   --ds-busca-fundo:rgba(118,118,128,.12);
+  /* —— padrão do sistema (D-PROD-551): ação principal escura, redondos brancos que flutuam, abas em pílula —— */
+  --ds-primario:#1C1C1E; --ds-primario-hover:#2C2C2E; --ds-primario-sobre:#FFFFFF; --ds-primario-anel:rgba(28,28,30,.16);
+  --ds-redondo-fundo:rgba(255,255,255,.85); --ds-s-redondo:0 1px 6px rgba(0,0,0,.08);
+  --ds-segmento-trilho:#E3E3E8; --ds-s-segmento:0 1px 4px rgba(0,0,0,.12);
+  --ds-seta:#C7C7CC;             /* › das linhas */
   /* —— tamanhos (G3 não alterou tamanhos: barra 32 / campo 40 desktop; celular barra 44 / campo 48) —— */
   --ds-h-botao:32px; --ds-h-campo:40px; --ds-h-compacto:32px; --ds-h-icone:32px;
   --ds-h-botao-grande:56px;      /* ação flutuante da tela no celular (D-PROD-496), igual ao + das listas */
@@ -73,7 +78,8 @@
 }
 /* celular (mesmo corte do max-md do app): barra 44 / campo 48 */
 @media (max-width: 767px){
-  :root{ --ds-h-botao:44px; --ds-h-campo:48px; --ds-h-compacto:40px; --ds-h-icone:44px; }
+  :root{ --ds-h-botao:44px; --ds-h-campo:48px; --ds-h-compacto:40px; --ds-h-icone:44px;
+    --ds-r-card:22px; /* cartões e grupos de linhas do celular com os cantos do quadro (D-PROD-551) */ }
 }
 
 /* ============ TEMA ESCURO (mesma estrutura, sem tinta verde nas superfícies) ============ */
@@ -86,6 +92,10 @@
   --ds-aviso-fundo:#2A2212; --ds-aviso-texto:#FBBF24; --ds-aviso-borda:#4A3A14; --ds-realce:transparent;
   --ds-info-fundo:#14202F; --ds-info-borda:#1E3A5F;
   --ds-busca-fundo:rgba(118,118,128,.24);
+  --ds-primario:#F2F2F0; --ds-primario-hover:#FFFFFF; --ds-primario-sobre:#141413; --ds-primario-anel:rgba(255,255,255,.16);
+  --ds-redondo-fundo:rgba(44,44,42,.85); --ds-s-redondo:0 1px 6px rgba(0,0,0,.40);
+  --ds-segmento-trilho:#2C2C2A; --ds-s-segmento:0 1px 4px rgba(0,0,0,.50);
+  --ds-seta:#4A4A45;
   --ds-acento:#40DE63; --ds-acento-hover:#5AE67A; --ds-acento-texto:#5AE67A; --ds-acento-sobre:#0B2412; --ds-acento-anel:rgba(64,222,99,.30);
   --ds-erro:#F87171; --ds-erro-anel:rgba(248,113,113,.22); --ds-aviso:#FBBF24; --ds-info:#60A5FA;
   --ds-botao-hover:#222221; --ds-erro-fundo:#2A1716; --ds-erro-borda:#5C2B2B; --ds-acento-press:#36CF59;

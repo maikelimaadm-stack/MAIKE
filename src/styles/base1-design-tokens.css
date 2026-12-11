@@ -251,11 +251,14 @@ body.b1-tela {
   --b1-btn-cancelar-cor: var(--ds-texto-forte);
   --b1-btn-cancelar-borda: var(--ds-borda-forte);
   --b1-btn-cancelar-sombra: 0 1px 2px rgba(20, 20, 19, 0.06);
-  --b1-btn-salvar-bg: var(--ds-acento);
-  --b1-btn-salvar-grad: linear-gradient(180deg, #4be56e 0%, var(--ds-acento) 100%);
-  --b1-btn-salvar-cor: var(--ds-acento-sobre);
-  --b1-btn-salvar-sombra: 0 1px 2px rgba(20, 20, 19, 0.08), 0 4px 10px var(--ds-acento-anel);
-  --b1-btn-redondo-borda: var(--ds-borda);
-  --b1-btn-redondo-sombra: 0 1px 2px rgba(20, 20, 19, 0.06), 0 4px 12px rgba(20, 20, 19, 0.04);
-  --b1-btn-redondo-salvar-sombra: 0 2px 8px var(--ds-acento-anel);
+  /* padrão do sistema (D-PROD-551): a ação principal (Salvar, ✓, +) é escura e sem brilho; os redondos são brancos
+     e flutuam, sem borda. Para voltar o Salvar ao verde basta apontar --ds-primario para var(--ds-acento). */
+  --b1-btn-salvar-bg: var(--ds-primario);
+  --b1-btn-salvar-grad: none;
+  --b1-btn-salvar-cor: var(--ds-primario-sobre);
+  --b1-btn-salvar-sombra: var(--ds-s-redondo);
+  --b1-btn-redondo-bg: var(--ds-redondo-fundo);
+  --b1-btn-redondo-borda: transparent;
+  --b1-btn-redondo-sombra: var(--ds-s-redondo);
+  --b1-btn-redondo-salvar-sombra: var(--ds-s-redondo);
 }

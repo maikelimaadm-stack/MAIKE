@@ -33,17 +33,17 @@ describe("(a) tokens D-PROD-453 existem com os valores pedidos", () => {
   it("fundo do campo branco", () => {
     expect(valor("b1-campo-bg")).toBe("#ffffff");
   });
-  it("borda fina quente", () => {
-    expect(valor("b1-campo-borda")).toBe("#e2e1dc");
+  it("borda fina do sistema (D-PROD-551)", () => {
+    expect(valor("b1-campo-borda")).toBe("#e3e3e8");
   });
   it("raio de 14px (no lugar de 18px)", () => {
     expect(valor("b1-campo-raio")).toBe("14px");
   });
-  it("verde do Salvar mais vivo", () => {
-    expect(valor("b1-btn-salvar-bg")).toBe("#40de63");
+  it("Salvar: a ação principal escura do padrão do sistema (D-PROD-551)", () => {
+    expect(valor("b1-btn-salvar-bg")).toBe("#1c1c1e");
   });
   it("rótulo cinza com peso 600", () => {
-    expect(valor("b1-rotulo-cor")).toBe("#6b6a63");
+    expect(valor("b1-rotulo-cor")).toBe("#6d6d72");
     expect(valor("b1-rotulo-peso")).toBe("600");
   });
 });
