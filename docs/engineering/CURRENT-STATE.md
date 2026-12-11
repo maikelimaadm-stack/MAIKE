@@ -27,6 +27,13 @@ rollout pausado **D-PROD-41**)
 - Só configuração, sem visual, sem banco. Igual no app e no site (R14) e no iPhone e no Android (R15).
 - Decisão: D-PROD-550. Relatório: [`MAIKE-ESTOQUE-LOTES-D550-REPORT.md`](./MAIKE-ESTOQUE-LOTES-D550-REPORT.md).
 
+## Missão ativa (2026-12-11) — SYNC-TIRA-APAGADOS: o aparelho tira o que não existe mais no servidor (D-PROD-557)
+
+- Branch `claude/sync-tira-apagados`. Registro apagado direto no banco (sem linha no histórico) ficava na cópia do aparelho.
+- Servidor: `POST /…/mudancas/conferir` em todo recurso com sincronização incremental devolve os ids que não existem mais para o tenant.
+- Aparelho: a cada sincronização, confere os ids que já vieram do servidor e tira os ausentes; o que ainda não subiu nunca entra. Sem a rota ou com erro, nada some.
+- Igual no app e no site (R14) e no iPhone e no Android (R15). Sem migration, sem build novo.
+- Decisão: D-PROD-557. Relatório: [`SYNC-TIRA-APAGADOS-D557-REPORT.md`](./SYNC-TIRA-APAGADOS-D557-REPORT.md).
 
 ## Missão ativa (2026-12-11) — MAIKE-CUSTO-CASAS: o custo unitário do estoque com 8 casas, para o total digitado ficar exato (D-PROD-552)
 

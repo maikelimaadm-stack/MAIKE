@@ -6,7 +6,7 @@
  * rota; agir, comentar e anexar no serviço, que sabe quem são os responsáveis da tarefa).
  */
 
-import { schemaMudancas } from '../../shared/sincronizacao/mudancasIncrementais.js';
+import { schemaMudancas, schemaConferencia, conferirExistentes } from '../../shared/sincronizacao/mudancasIncrementais.js';
 import { SCHEMA_VERSAO_ESPERADA } from '../../shared/sincronizacao/versaoDoRegistro.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { SCHEMA_ID_DO_APARELHO } from '../../shared/idempotency/idDoAparelho.js';
@@ -252,6 +252,11 @@ export const registrarLancamentoTarefaRoutes = async (app) => {
     exigirAuthContext(request.contexto.auth);
     return mudancas(request.contexto, /** @type {any} */ (request.query ?? {}));
   });
+  // D-PROD-557: dos ids que o aparelho guardou, quais não existem mais (saíram sem passar pelo histórico).
+  app.post('/lancamentos-tarefa/mudancas/conferir', { onRequest: [app.autenticar], schema: schemaConferencia() }, async (request) => {
+    const auth = exigirAuthContext(request.contexto.auth);
+    return conferirExistentes({ clienteId: auth.clienteId, modelo: 'lancamentoTarefa', ids: /** @type {any} */ (request.body ?? {}).ids });
+  });
 
   // D-PROD-436: tarefas em que a pessoa foi incluída como responsável desde a última conferência do aparelho.
   app.get(
@@ -382,9 +387,19 @@ export const registrarLancamentoTarefaRoutes = async (app) => {
     exigirAuthContext(request.contexto.auth);
     return mudancasComentarios(request.contexto, /** @type {any} */ (request.query ?? {}));
   });
+  // D-PROD-557: dos ids que o aparelho guardou, quais não existem mais (saíram sem passar pelo histórico).
+  app.post('/comentarios-tarefa/mudancas/conferir', { onRequest: [app.autenticar], schema: schemaConferencia() }, async (request) => {
+    const auth = exigirAuthContext(request.contexto.auth);
+    return conferirExistentes({ clienteId: auth.clienteId, modelo: 'comentarioTarefa', ids: /** @type {any} */ (request.body ?? {}).ids });
+  });
 
   app.get('/anexos-tarefa/mudancas', { onRequest: [app.autenticar], schema: schemaMudancas() }, async (request) => {
     exigirAuthContext(request.contexto.auth);
     return mudancasAnexos(request.contexto, /** @type {any} */ (request.query ?? {}));
+  });
+  // D-PROD-557: dos ids que o aparelho guardou, quais não existem mais (saíram sem passar pelo histórico).
+  app.post('/anexos-tarefa/mudancas/conferir', { onRequest: [app.autenticar], schema: schemaConferencia() }, async (request) => {
+    const auth = exigirAuthContext(request.contexto.auth);
+    return conferirExistentes({ clienteId: auth.clienteId, modelo: 'anexoTarefa', ids: /** @type {any} */ (request.body ?? {}).ids });
   });
 };

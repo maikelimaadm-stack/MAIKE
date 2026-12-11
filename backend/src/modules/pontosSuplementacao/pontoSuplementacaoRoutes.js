@@ -3,7 +3,7 @@
  */
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { listar, criar, atualizar, excluir, elegibilidadeExclusao, mudancas } from './pontoSuplementacaoService.js';
-import { schemaMudancas } from '../../shared/sincronizacao/mudancasIncrementais.js';
+import { schemaMudancas, schemaConferencia, conferirExistentes } from '../../shared/sincronizacao/mudancasIncrementais.js';
 import { GUARDAS } from '../../shared/auth/guardasRotas.js';
 
 const ID_SCHEMA = {
@@ -48,6 +48,11 @@ export const registrarPontoSuplementacaoRoutes = async (app) => {
   app.get('/pontos-suplementacao/mudancas', { onRequest: [app.autenticar], schema: schemaMudancas() }, async (request) => {
     exigirAuthContext(request.contexto.auth);
     return mudancas(request.contexto, /** @type {any} */ (request.query ?? {}));
+  });
+  // D-PROD-557: dos ids que o aparelho guardou, quais não existem mais (saíram sem passar pelo histórico).
+  app.post('/pontos-suplementacao/mudancas/conferir', { onRequest: [app.autenticar], schema: schemaConferencia() }, async (request) => {
+    const auth = exigirAuthContext(request.contexto.auth);
+    return conferirExistentes({ clienteId: auth.clienteId, modelo: 'pontoSuplementacao', ids: /** @type {any} */ (request.body ?? {}).ids });
   });
 
   // Só leitura: a tela pergunta antes de excluir o ponto do mapa (cocho/depósito com histórico não sai).

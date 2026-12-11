@@ -547,7 +547,7 @@ export const nativeRequest = async (caminho, opcoes, contexto) => {
         // D-PROD-318: a hora da 1ª página (esta sincronização pode ter esperado a anterior na fila).
         /** @type {number|null} */
         let saiuEm = null;
-        const { corpo, marca } = await lerIncremental({
+        const { corpo, marca, conferido_em: conferidoEm } = await lerIncremental({
           caminho,
           guardada: comMarca,
           pedir: (c) => {
@@ -557,10 +557,20 @@ export const nativeRequest = async (caminho, opcoes, contexto) => {
             saiuEm ??= Date.now();
             return requisitarNaRede(c, opcoesCompartilhadas, contexto);
           },
+          // D-PROD-557: confere os ids guardados e tira os que o servidor não tem mais.
+          conferir: (c, ids) => {
+            if (contaTrocou()) throw new Error('incremental: a conta trocou durante a sincronização');
+            return requisitarNaRede(c, { ...opcoesCompartilhadas, method: 'POST', body: { ids } }, contexto);
+          },
         });
         if (contaTrocou()) throw new Error('incremental: a conta trocou durante a sincronização');
         const de = saiuEm ?? comMarca?.pedido_em ?? null;
-        await guardarResposta(tenant, caminho, corpo, { marca, formato: FORMATO_INCREMENTAL, ...(de === null ? {} : { pedido_em: de }) }).catch(() => {});
+        await guardarResposta(tenant, caminho, corpo, {
+          marca,
+          formato: FORMATO_INCREMENTAL,
+          ...(de === null ? {} : { pedido_em: de }),
+          ...(conferidoEm === null ? {} : { conferido_em: conferidoEm }),
+        }).catch(() => {});
         registrarHoraDaResposta(tenant, caminho, de);
         return corpo;
       });
