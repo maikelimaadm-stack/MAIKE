@@ -1,5 +1,5 @@
-import React, { useMemo } from "react";
-import { getCurrentUser, listarPermissoes, permissaoDoUsuario, ehAdministrador } from "@/services/sessionService";
+import React from "react";
+import { getCurrentUser, ehAdministrador } from "@/services/sessionService";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import GerenciadorIcones from "../components/configuracoes/GerenciadorIcones";
@@ -15,24 +15,22 @@ import CadastroWorkspace from "@/components/cadastro/CadastroWorkspace";
  * `src/lib/menuConfig.js`, validado por `gate:product-scope`.
  */
 export default function ConfiguracoesGerais() {
-  const { data: currentUser = null } = useQuery({
+  const { data: currentUser = null, isPending: usuarioCarregando } = useQuery({
     queryKey: ['configuracoes-gerais-user'],
     queryFn: () => getCurrentUser(),
     staleTime: 5 * 60 * 1000
   });
 
-  const { data: permissoes = [] } = useQuery({
-    queryKey: ['configuracoes-gerais-permissoes'],
-    queryFn: () => listarPermissoes(),
-    staleTime: 5 * 60 * 1000
-  });
+  // D-PROD-539: enquanto o usuário não chega, nada de "Acesso restrito" piscando para o administrador.
+  if (usuarioCarregando) {
+    return (
+      <CadastroWorkspace mode="list" title="Configurações Gerais" subtitle="Carregando…">
+        {null}
+      </CadastroWorkspace>
+    );
+  }
 
   // A regra de admin vive no service: era a mesma linha aqui e no Layout.
-  const permissaoAtual = useMemo(
-    () => permissaoDoUsuario(permissoes, currentUser?.email),
-    [permissoes, currentUser?.email]
-  );
-
   const isAdmin = ehAdministrador(currentUser);
 
   if (!isAdmin) {
@@ -73,8 +71,8 @@ export default function ConfiguracoesGerais() {
             <div className="text-xs font-semibold text-amber-900 mb-1">Como funciona</div>
             <div className="text-[10px] text-amber-700 space-y-1">
               <p>Quando há múltiplos lotes de categorias diferentes na mesma área, o sistema agrupa e mostra o total de cabeças.</p>
-              <p>O ícone exibido será o configurado com a categoria <strong>MISTO</strong> na seção Gerenciar Ícones acima.</p>
-              <p>No gerenciador acima, adicione um ícone do tipo Lote com categoria MISTO.</p>
+              <p>O ícone <strong>MISTO</strong> sai pronto do próprio sistema, pelo sexo e pela faixa de idade da Categoria de Manejo de cada lote.</p>
+              <p>Não é preciso cadastrar nada no gerenciador acima: o ícone do lote não é mais cadastrado lá.</p>
             </div>
           </div>
 

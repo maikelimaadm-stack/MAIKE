@@ -209,7 +209,12 @@ function LayoutShell({ children, currentPageName }) {
     };
   }, [clienteId]);
 
-  const { data: empresas = [], isLoading: empresasLoading } = useQuery({
+  const {
+    data: empresas = [],
+    isLoading: empresasLoading,
+    isSuccess: empresasLidas,
+    isFetching: empresasBuscando,
+  } = useQuery({
     queryKey: ['empresas'],
     queryFn: () => listEmpresas(),
     staleTime: 5 * 60 * 1000,
@@ -228,12 +233,21 @@ function LayoutShell({ children, currentPageName }) {
     return empresas.find((e) => e.id === empresaSelecionada) || null;
   }, [empresaSelecionada, empresas]);
 
-  // Selecionar primeira empresa SOMENTE UMA VEZ
+  // Selecionar a primeira empresa quando não há nenhuma guardada — e também quando a guardada
+  // sumiu da lista (excluída, ou id gravado sem internet), D-PROD-539. Só com a lista lida do
+  // servidor agora: sem internet a lista é a cópia do aparelho e não serve para trocar nada.
   useEffect(() => {
-    if (!empresaSelecionada && empresas.length > 0 && !isChangingEmpresa.current) {
+    if (empresas.length === 0 || isChangingEmpresa.current) return;
+    if (!empresaSelecionada) {
+      persistirEmpresaSelecionada(empresas[0].id);
+      return;
+    }
+    const online = typeof navigator === "undefined" || navigator.onLine !== false;
+    if (!online || !empresasLidas || empresasBuscando) return;
+    if (!empresas.some((empresa) => empresa.id === empresaSelecionada)) {
       persistirEmpresaSelecionada(empresas[0].id);
     }
-  }, [empresaSelecionada, empresas.length, persistirEmpresaSelecionada]);
+  }, [empresaSelecionada, empresas, empresasLidas, empresasBuscando, persistirEmpresaSelecionada]);
 
   // Sem Base44 (ou lista vazia), cadastros nativos usam o tenant do JWT como empresa.
   useEffect(() => {
