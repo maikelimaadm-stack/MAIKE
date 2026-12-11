@@ -60,7 +60,7 @@ body.b1-tela :is(.mk-rail__item, .mk-tabbar__item) {
 }
 
 /* Chave em modo leitura: o sistema marca aria-readonly (cursor normal); no design ela aparece desabilitada. */
-.cadastro-b1 .mg-field--switch .b1-switch:disabled:not(#mk-a) {
+.cadastro-b1 .mg-field--switch .mk-chave:disabled:not(#mk-a) {
   cursor: not-allowed;
 }
 

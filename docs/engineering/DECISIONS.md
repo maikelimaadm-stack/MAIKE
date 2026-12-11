@@ -14326,6 +14326,21 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Não muda:** os menus de baixo (barra de abas), os botões e os nomes; as listas com pesquisa; o computador.
 - **Numeração:** a `main` (`b8c6f0c`, depois da D-PROD-534) indica `Próxima decisão: D-PROD-535`, que é esta; o marcador passa a D-PROD-536. Conferir de novo antes do merge (regra A5).
 - **Relatório:** [`MAIKE-MENU-PRESO-AO-CAMPO-D535-REPORT.md`](./MAIKE-MENU-PRESO-AO-CAMPO-D535-REPORT.md).
+## D-PROD-536 — Um interruptor só no sistema, com o visual e o movimento da chave do sistema de referência
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: os interruptores com o visual e o movimento do interruptor nativo do celular de referência, um só componente para o sistema todo · **Build novo do app:** não; chega pela atualização automática da página
+
+- **Decisão:**
+  1. **Um componente:** `src/components/common/ChaveDoSistema.jsx` é o interruptor único — um `<button role="switch">` com `aria-checked`, `data-ds-interaction="switch"` e a bolinha `.mk-chave__bola`. `ToggleSwitch`, `B1Switch` (e por ele `B1ChaveRow`, `B1Field` e o `SimNao` no celular) passam a desenhá-lo por dentro, com as mesmas props de antes. A chave do motor da página (`input switch`, D-PROD-486), que a D-PROD-521 já tinha desligado, saiu do código e do CSS.
+  2. **Visual** (`mk-toggles.css`, classe `.mk-chave`): trilho em pílula 51×31 (no computador a mesma forma em 40×24, D-PROD-502), bolinha branca redonda a 2 px da borda com sombra suave; alvo de toque de 44 px de altura.
+  3. **Movimento**, só em `transform`/`transition`: o trilho troca de cor com transição (0,25 s); a bolinha desliza com mola (`linear()` com volta de leve, `cubic-bezier` onde o motor não entende); pressionada, ela estica na horizontal (×1,26), presa ao lado em que está, e ganha um brilho de vidro (reflexo claro, bolinha um pouco translúcida com desfoque do trilho). Com `prefers-reduced-motion`, nada anda.
+  4. **Cores:** as de sempre — desligado `--ds-trilho`, ligado `--ds-acento`, bolinha `--ds-bola` (ds-selecao.css, que passa a mirar `.mk-chave`); o anel de foco é o `--ds-acento-anel` de antes. Nenhuma cor nova: a cor do ligado ainda vai ser decidida pelo proprietário no modelo.
+  5. **Acessível:** Espaço e Enter trocam (é um botão), foco visível; desativada não troca; sem `onChange` mostra o valor, sai da ordem do Tab e deixa o toque para a linha.
+- **R14 (paridade):** a mesma peça e o mesmo CSS no site, no app do iOS e no do Android; nada pergunta pela plataforma.
+- **Não muda:** caixas de marcar de verdade (listas de marcar vários, seleção de linhas, permissões, a caixa do `SimNao` no computador e no tablet); o menu de baixo, os botões e os rótulos.
+- **Fica para depois:** as regras antigas de `.b1-switch`/`.mk-ios-switch`/`button.mk-switch` em `maike-mobile-shell.css` (gerações D-PROD-95 a D-PROD-103) não alcançam mais nenhum elemento; a limpeza delas (e dos testes que as leem) é uma fatia à parte.
+- **Numeração:** a `main` indica `Próxima decisão: D-PROD-533`; as D-PROD-533 a D-PROD-535 ficam para as outras fatias abertas agora; esta é a **D-PROD-536** e o marcador passa a D-PROD-537. Conferir de novo antes do merge (regra A5).
+- **Relatório:** [`MAIKE-INTERRUPTOR-UNICO-D536-REPORT.md`](./MAIKE-INTERRUPTOR-UNICO-D536-REPORT.md).
 
 ## D-PROD-534 — Senha: o administrador redefine a senha em Usuários, e Alterar senha e Sair dos outros aparelhos na Minha conta
 
