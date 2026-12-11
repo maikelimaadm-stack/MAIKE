@@ -14327,6 +14327,25 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Numeração:** a `main` indica `Próxima decisão: D-PROD-533`; as D-PROD-533 a D-PROD-535 ficam para as outras fatias abertas agora; esta é a **D-PROD-536** e o marcador passa a D-PROD-537. Conferir de novo antes do merge (regra A5).
 - **Relatório:** [`MAIKE-INTERRUPTOR-UNICO-D536-REPORT.md`](./MAIKE-INTERRUPTOR-UNICO-D536-REPORT.md).
 
+## D-PROD-534 — Senha: o administrador redefine a senha em Usuários, e Alterar senha e Sair dos outros aparelhos na Minha conta
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: "a redefinição de senhas não está lá em usuários"; antes, na Minha conta, "Alterar senha" e "Sair dos outros aparelhos" (do modelo A melhorado, D-PROD-529) · **Build novo do app:** não; chega pela atualização automática da página (o servidor ganha três rotas novas)
+
+- **Decisão:**
+  1. **Usuários:** com outra conta aberta, o "Mais opções" ganha **Redefinir senha**. O administrador digita a senha nova duas vezes (a regra do cadastro: 8 a 512 caracteres) e confirma. O servidor (`POST /usuarios/:id/redefinir-senha`) exige o administrador ATIVO da organização (relido do banco, 403 `TENANT_ADMIN_REQUIRED` antes de olhar o id), só alcança conta da MESMA organização (outra organização, id inexistente ou conta excluída: 404), grava o hash novo, encerra todas as sessões daquela conta (época +1) e registra no AuditLog (`senha_redefinida`, `origem: redefinicao_pelo_administrador`), tudo numa transação. A resposta é só `{ senha_redefinida, sessoes_encerradas }`: senha e hash nunca voltam. A própria conta não aparece com o item e o servidor recusa (400, `reason: propria_conta`): a própria senha se troca na Minha conta.
+  2. **Minha conta**, grupo novo **Senha e segurança**, logo depois do Perfil:
+     - **Alterar senha** (`POST /auth/alterar-senha`): a senha atual (conferida no servidor; errada = 403 `USUARIO_SENHA_ATUAL_INVALIDA`), a nova duas vezes e diferente da atual. As outras sessões caem; este aparelho continua conectado com um token novo;
+     - **Sair dos outros aparelhos** (`POST /auth/sair-outros-aparelhos`), com uma confirmação: encerra as outras sessões e mantém esta.
+  3. Como "mantém esta": as sessões são por época (D-PROD-143). O servidor avança a época da conta e devolve um token novo, assinado com a época nova e a MESMA época do cliente, com a validade do "Manter conectado" que já valia. O avanço é CAS: só anda se a época ainda é a do token que pediu e a conta está ativa; se outra revogação passou na frente, 401 e nenhum token novo nasce de sessão morta. Na Alterar senha o hash também é CAS (duas trocas ao mesmo tempo não se sobrescrevem). Sem token novo na resposta, a tela manda entrar de novo.
+  4. `POST /auth/alterar-senha` entra no limite estrito de taxa (10 por minuto), como a troca de senha inicial.
+  5. As senhas digitadas vivem só nos campos do diálogo (`DialogoNovaSenha`, o mesmo nos dois lugares), limpas ao fechar e a cada envio; nada vai para cache, estado da ficha, storage, toast ou log. A redefinição em Usuários é chamada direta, sem `useMutation`, para não ficar no MutationCache.
+  6. O campo "Nova senha (opcional)" da edição da conta em Usuários continua como estava.
+  7. **A senha do dono só o dono muda.** Um administrador que não é o dono recebe 403 `CONTA_APENAS_DONO` ao redefinir a senha do dono, tanto em `POST /usuarios/:id/redefinir-senha` quanto no `PATCH /usuarios/:id` com `nova_senha`. Nome e outros campos do dono continuam editáveis pelo administrador. O dono redefine a de qualquer outra conta.
+  8. **A senha que o administrador define é provisória.** Pelos dois caminhos (redefinir e `PATCH` em outra conta), o servidor grava `troca_senha_pendente = true`: no próximo acesso a pessoa entra com essa senha e o sistema pede a senha dela (o fluxo do primeiro acesso, S04-P2). A troca da própria senha não fica pendente. A resposta da redefinição ganha `troca_senha_no_proximo_acesso: true`. Sem migration: a coluna já existia.
+- **R14 (paridade):** o mesmo item em Usuários e o mesmo grupo na Minha conta no site no computador, no site no celular e nos apps do iPhone e do Android.
+- **Não muda:** o visual geral (só as peças que já existiam: `mk-fm__*`, o diálogo, o campo e o botão de `ui/`, o menu "Mais opções"); a troca obrigatória do primeiro acesso; o banco (sem migration). O `PATCH /usuarios/:id` só ganha as regras 7 e 8.
+- **Numeração:** a D-PROD-531 é da PR #627, a 532 da PR #630 e a 533 da PR do voltar; esta é a D-PROD-534. O marcador passa a D-PROD-535. Conferir de novo antes do merge (regra A5).
+- **Relatório:** [`MAIKE-SENHA-USUARIOS-D534-REPORT.md`](./MAIKE-SENHA-USUARIOS-D534-REPORT.md).
 ## D-PROD-532 — Tabela padrão, registro e lançamento no modelo aprovado
 
 **Data:** 2026-12-11 · **Origem:** pedidos do proprietário: "vamos ver como poderia melhorar a minha tabela para ficar padrão e meus campos de lançamentos" e "pode implementar o modelo visual da tabela registro e lançamento", sem mudar os menus de baixo, os botões e os nomes · **Build novo do app:** não; chega pela atualização automática da página
@@ -14544,4 +14563,4 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Não muda:** os lançamentos, o rebanho, o mapa e as FKs de autoria.
 - **Relatório:** [`MAIKE-EXCLUIR-CONTA-D512-REPORT.md`](./MAIKE-EXCLUIR-CONTA-D512-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-537 -->
+<!-- Próxima decisão: D-PROD-535 -->
