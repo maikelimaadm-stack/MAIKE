@@ -35,6 +35,7 @@ import { focoFicaOndeEsta } from "./janelaUnica";
 const IconBtnRender = ({ className, active, size = "md", danger, children, title, ...p }, ref) => {
   return (
     <button
+      data-ds-interaction="button"
       ref={ref}
       type="button"
       title={title ?? p["aria-label"]}
@@ -78,7 +79,7 @@ const PillBtnRender = ({ className, tone = "green", children, title, ...p }, ref
     { green: "tb-btn-green", gray: "tb-btn-gray", red: "tb-btn-red", outline: "tb-btn-outline" }[tone] ??
     "tb-btn-green";
   return (
-    <button ref={ref} type="button" title={title} className={cn("tb-btn", toneClass, className, apenasFechar && "mk-close-icon")} {...p}>
+    <button data-ds-interaction="button" ref={ref} type="button" title={title} className={cn("tb-btn", toneClass, className, apenasFechar && "mk-close-icon")} {...p}>
       {children}
       {!apenasFechar && className?.split(" ").includes("mg-act-ic") && (p["aria-label"] || title) ? (
         <span className="mk-desktop-action-label" aria-hidden="true">{p["aria-label"] || title}</span>
@@ -167,7 +168,6 @@ export function B1Popover({
         </PopoverAnchor>
       ) : null}
       {trigger ? <PopoverTrigger asChild>{trigger}</PopoverTrigger> : null}
-      {/* @ts-expect-error PopoverContent forwardRef sem props tipadas no ui/popover */}
       <PopoverContent
         align={align}
         sideOffset={6}

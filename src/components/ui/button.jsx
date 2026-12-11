@@ -89,6 +89,7 @@ const Button = React.forwardRef(
     const Comp = asChild ? Slot : "button"
     return (
       (<Comp
+        data-ds-interaction="button"
         className={cn(
           buttonVariants({ variant, size }),
           papelDoBotao(className, variant),

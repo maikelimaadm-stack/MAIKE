@@ -10,6 +10,13 @@ rollout pausado **D-PROD-41**)
 ---
 
 
+## Em prévia isolada — correção G4 (D-PROD-520)
+
+A pedido do proprietário, a branch `codex/maike-ds-g4-01-preview` recebe inventário completo, contratos e adaptadores
+centrais e o Design Lab protegido em `/designlab`. Sem merge ou produção. O Lab usa os componentes reais e a sessão
+normal; simulação de perfil não altera o host. O estado desta missão e a validação efetiva estão no
+[relatório G4](./MAIKE-G4-CORRECAO-REPORT.md); não há certificação nova em aparelho nem migração integral do legado declarada.
+
 ## Missão ativa (2026-12-10) — MAIKE-MODULOS-ICONES: ícones diferentes nos Módulos (D-PROD-509)
 
 - Os Módulos continuam em cards; cada módulo e cada tela ganham um ícone só deles (gado no Manejo, cerca nos Lotes, engrenagem na Administração…).

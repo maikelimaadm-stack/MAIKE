@@ -274,3 +274,39 @@ As camadas do mapa (tiles) não mudam com o tema.
 - `tests/smoke/listaEmLinhasCelularD497.test.jsx` — a lista em linhas do celular: estrutura, gestos, menu e a folha.
 - `tests/smoke/botoesDoCelularD496.test.jsx` — a família única dos botões no celular: o papel do `<Button>`, a folha
   só no corte do celular e só com tokens, o toque sem transparência e as travas de tela.
+
+## G4 — fonte de verdade e laboratório de prévia
+
+A camada visual G3 continua a fonte das cores, espaços, alturas e geometria em repouso (`ds-tokens.css` e os
+consumidores existentes). A evolução G4 não cria quatro bibliotecas nem condicionais nas telas.
+
+- **Contratos:** `src/lib/designSystem/contratos.js` registra os donos reais e a cobertura de cada família. A regra
+  de mutabilidade da chave é compartilhada pelas duas renderizações; checked/onChange/disabled continuam iguais.
+- **Adaptadores:** `src/lib/designSystem/adaptadores.js` é a fonte dos valores específicos de movimento.
+  `ds-tokens.css` mantém os padrões de fallback; `ds-motion.css` centraliza duração de superfícies e Reduce Motion.
+  As três definições de plataforma antes duplicadas no CSS foram removidas.
+- **Host:** somente `lerPerfilDeInteracaoDoHost()` em `runtimeConfig.js` resolve o host real, sem user-agent.
+  Windows no browser continua web; nenhum adaptador inventa um host ou muda ação, permissão ou API.
+- **Controles:** Button, PillBtn, IconBtn, B1Switch, ChaveDoSistema e Checkbox aderem à pressão compartilhada.
+  Popover, Dialog, DropdownMenu e Progress aderem à política temporal central. Os wrappers Radix e tabela agora
+  declaram props/ref reais, sem casts no Lab nem aumento de dívida de tipos.
+- **Interação:** `interacoesAdaptativas.js` não produz clicks, não escreve valores nem chama hápticos. Cancelamento,
+  scroll, arrasto, teclado e desmontagem não modificam os handlers de domínio. Falha de animação preserva a ação.
+- **Nativo:** UIKit existente continua dono de barras, listas e menus. `PoliticaMotionNativa` centraliza a consulta
+  de Reduce Motion para essas transições. O switch `input switch` é WebKit; não é UISwitch UIKit. Não foi inserido
+  SwiftUI por cima de UIKit sem necessidade técnica. Compilação iOS e aparelho continuam pendentes.
+- **Laboratório:** `/designlab`, depois da autenticação normal, sem menu de domínio. Só é incluído no build Vercel
+  Preview da branch autorizada; em produção o import é eliminado. Em desenvolvimento local, `MAIKE_DESIGN_LAB=1 npm run dev`.
+  Perfis explícitos só nos documentos isolados do Lab. Os dados das amostras são estado local e não chegam aos services.
+- **Comparação:** G3 são os componentes atuais sem a camada G4, não uma reconstrução de um produto antigo.
+  G4 usa os mesmos componentes, com políticas centralizadas; temas, velocidade, redução e viewport são controles do Lab.
+
+Inventário: [varredura completa](MAIKE-G4-INVENTARIO.md). Evidências, testes e pendências:
+[correção G4](MAIKE-G4-CORRECAO-REPORT.md). O relatório do primeiro piloto permanece histórico, não prova do estado atual.
+
+## G4 — plataformas (`ds-plataformas.css`)
+
+Aparência por plataforma só em `html[data-ds-interacao-host="ios|android|windows|web"]` (marcador gravado por
+`ligarInteracoesAdaptativas`). Outras camadas por aparelho — em especial a branch `feat/ios-cara-nativa` — devem
+reutilizar esse marcador e não criar classe própria (`plataforma-ios`). Código de plataforma vive em
+`adaptadores.js` (voltar Android, theme-color, atalho "/"). Detalhes e pendências: `MAIKE-G4-CORRECAO-REPORT.md`.

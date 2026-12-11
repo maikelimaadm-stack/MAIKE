@@ -14311,6 +14311,18 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - Links: rodapé da entrada, menu da conta no computador e seção "Privacidade e ajuda" na folha da conta do celular e no pop-up do iPhone.
   - Rewrites: `/excluir-conta` e também `/Excluir-Conta` (cada palavra em maiúscula). Em produção, as quatro rotas davam 404 porque a branch ainda não estava na `main`.
 
+## D-PROD-520 — Design Lab G4 em prévia protegida e contratos de apresentação
+
+**Data:** 2026-12-10 · **Origem:** solicitação explícita do proprietário: correção da entrega parcial G4, laboratório funcional, checkout completo, sem merge nem produção.
+
+- Rota técnica `/designlab`, somente no build isolado da branch `codex/maike-ds-g4-01-preview`, depois da autenticação existente. Sem item no menu de domínio nem nova entidade.
+- Os dois painéis usam os componentes reais. G3 desliga a camada de movimento G4; não reconstrói uma versão antiga do produto. Comparação de políticas web, sem falsificar o host.
+- Contratos de componentes e adaptadores temporais centralizados; mesma geometria em repouso, ícones, handlers, regras, dados e MotorBase1.
+- iOS: aproveitar UIKit existente; centralizar Reduce Motion das transições UIKit. Sem introduzir SwiftUI sobre controles já atendidos. Compilação/aparelho pendentes, explicitamente.
+- Android e Windows: referências técnicas de comportamento; nesta fatia, renderização web e fallback existente. Não há certificação nativa nova.
+- Publicação de teste autorizada pelo proprietário; produção e merge continuam proibidos. O laboratório não autentica por conta própria nem remove a proteção da sessão.
+- Inventário e resultados em `MAIKE-G4-CORRECAO-REPORT.md`.
+
 
 ## D-PROD-512 — Exclusão de conta e de organização dentro do app
 
@@ -14329,4 +14341,4 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Não muda:** os lançamentos, o rebanho, o mapa e as FKs de autoria.
 - **Relatório:** [`MAIKE-EXCLUIR-CONTA-D512-REPORT.md`](./MAIKE-EXCLUIR-CONTA-D512-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-513 -->
+<!-- Próxima decisão: D-PROD-521 -->

@@ -606,7 +606,6 @@ export default function CadastroBase1Grade({
         <PopoverTrigger asChild>
           <span className="sr-only">Filtro {colLabel}</span>
         </PopoverTrigger>
-        {/* @ts-expect-error PopoverContent sem props tipadas */}
         <PopoverContent
           align="end"
           side="bottom"

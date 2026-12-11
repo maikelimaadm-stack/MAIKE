@@ -123,3 +123,21 @@
   --ds-tw-500:163 162 154; --ds-tw-600:190 189 182; --ds-tw-700:214 213 208; --ds-tw-800:232 232 228; --ds-tw-900:242 242 240;
   --ds-tw-950:250 250 248;
 }
+
+/* G4: interação compartilhada; nenhuma medida ou cor em repouso é alterada.
+   Unidades: durações em ms COM unidade (ex.: 75ms), deslocamentos e tolerância em px COM unidade, curva é <easing-function>.
+   Só apresentação varia por perfil confirmado (adaptadores.js grava os mesmos tokens, nas mesmas unidades). */
+:root {
+  --ds-motion-press-duration: 75ms;
+  --ds-motion-return-duration: 130ms;
+  --ds-motion-press-offset: .5px;
+  --ds-motion-return-curve: ease-out;
+  --ds-motion-drag-tolerance: 8px;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --ds-motion-press-duration: 0ms;
+    --ds-motion-return-duration: 0ms;
+    --ds-motion-press-offset: 0px;
+  }
+}

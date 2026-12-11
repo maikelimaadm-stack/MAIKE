@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "ignoreCommand": "[ \"$VERCEL_GIT_COMMIT_REF\" != main ]&&exit 0;S=$VERCEL_GIT_PREVIOUS_SHA;[ -n \"$S\" ]&&git cat-file -e \"$S^{commit}\" 2>/dev/null&&git diff --quiet \"$S\" HEAD -- . ':!docs' ':!tests' ':!backend/tests' ':!.github' ':!*.md'&&exit 0;exit 1",
+  "ignoreCommand": "case \"$VERCEL_GIT_COMMIT_REF\" in main|codex/maike-ds-g4-01-preview);;*)exit 0;;esac;S=$VERCEL_GIT_PREVIOUS_SHA;[ -n \"$S\" ]&&git diff --quiet \"$S\" HEAD -- . ':!docs' ':!tests' ':!backend/tests' ':!.github' ':!*.md'&&exit 0;exit 1",
   "buildCommand": "npm run prisma:generate && npm run build && node scripts/app/versao-do-pacote.mjs dist && npm run app:pacote",
   "installCommand": "npm ci",
   "framework": "vite",
@@ -479,6 +479,14 @@
       "destination": "/index.html"
     },
     {
+      "source": "/designlab/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Designlab/",
+      "destination": "/index.html"
+    },
+    {
       "source": "/estacoes/",
       "destination": "/index.html"
     },
@@ -524,6 +532,14 @@
     },
     {
       "source": "/Parceiros",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/designlab",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Designlab",
       "destination": "/index.html"
     },
     {

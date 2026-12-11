@@ -164,9 +164,9 @@ describe('VERCEL-SPA — matriz das páginas', () => {
     expect(TODAS_PAGINAS_SPA).toHaveLength(34);
     expect([...TODAS_PAGINAS_SPA].sort()).toEqual([...scope.allowedPages].sort());
     // 2 rewrites da API nativa + 4 por página (minúsculas e PascalCase, com e sem barra final)
-    // + 4 por rota manual pública (privacidade, termos, suporte, excluir-conta — páginas legais)
+    // + 4 por rota manual pública (designlab, privacidade, termos, suporte, excluir-conta — páginas legais)
     // + 2 para /Excluir-Conta (cada palavra em maiúscula, com e sem barra final).
-    expect(rewrites).toHaveLength(2 + 4 * 34 + 4 * 4 + 2);
+    expect(rewrites).toHaveLength(2 + 4 * 34 + 4 * 5 + 2);
   });
 
   it('as páginas removidas (as quatro da D-PROD-162, o Apontamentos de Atividade, D-PROD-200, e Lançamento de Atividades e Serviços, D-PROD-383) não têm rewrite (nem no vercel.json)', () => {
@@ -217,9 +217,9 @@ describe('MAP-LOOP — AppRouteContent: um Mapa Geral só, nunca em paralelo com
 describe('VERCEL-LEGAL — páginas legais públicas (rotas manuais)', () => {
   const LEGAIS = ['privacidade', 'termos', 'suporte', 'excluir-conta'];
 
-  it('o manifesto declara as quatro rotas manuais, e o gerador as emite', () => {
+  it('o manifesto declara as quatro rotas legais e o designlab, e o gerador as emite', () => {
     const scope = JSON.parse(readFileSync('config/mapa-manejo-scope.json', 'utf8'));
-    expect([...scope.allowedManualRoutes].sort()).toEqual([...LEGAIS].sort());
+    expect([...scope.allowedManualRoutes].sort()).toEqual([...LEGAIS, 'designlab'].sort());
   });
 
   for (const nome of LEGAIS) {

@@ -39,6 +39,7 @@
     "Estoque"
   ],
   "allowedManualRoutes": [
+    "designlab",
     "privacidade",
     "termos",
     "suporte",

@@ -89,7 +89,7 @@ final class MenuDoBotao: UITableViewController, UIPopoverPresentationControllerD
         let id = opcoes[indexPath.row].id
         UISelectionFeedbackGenerator().selectionChanged()
         responder(id)
-        dismiss(animated: true)
+        dismiss(animated: PoliticaMotionNativa.animar)
     }
 
     // Pop-up de verdade também no iPhone (sem virar folha).
@@ -117,6 +117,6 @@ final class MenuDoBotao: UITableViewController, UIPopoverPresentationControllerD
             pop.sourceRect = alvo
             pop.permittedArrowDirections = [.up, .down]
         }
-        dono.present(menu, animated: true)
+        dono.present(menu, animated: PoliticaMotionNativa.animar)
     }
 }

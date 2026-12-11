@@ -1,4 +1,5 @@
 import React from 'react'
+import { ligarInteracoesAdaptativas } from '@/lib/designSystem/interacoesAdaptativas'
 import ReactDOM from 'react-dom/client'
 import App from '@/App.jsx'
 import '@/index.css'
@@ -14,12 +15,13 @@ import { marcarTempoDeAbertura } from '@/lib/app/temposDeAbertura'
 import { armazenamentoPronto } from '@/lib/armazenamento/armazenamentoPronto'
 import { prenderTela } from '@/lib/app/telaPresa'
 import { ligarAlturaDaTela } from '@/lib/app/alturaDaTela'
-import { ligarBotaoVoltar } from '@/lib/app/botaoVoltar'
+import { ligarVoltarAndroidDs } from '@/lib/designSystem/adaptadores'
 import { App as AppNativo } from '@capacitor/app'
 import { ligarComportamentoNativoIos } from '@/lib/nativo/comportamentoNativoIos'
 
 // D-PROD-462: tema claro/escuro (o index.html já pôs o data-tema; aqui passa a seguir o aparelho).
 iniciarTema()
+const desligarInteracoesDs = ligarInteracoesAdaptativas()
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   // <React.StrictMode>
@@ -39,7 +41,7 @@ iniciarAtualizacaoAutomatica()
 if (!isAppNativo()) iniciarConferenciaDeVersaoDoSite()
 
 // D-PROD-427: no app, o voltar do Android fecha o que está aberto e volta um passo; no Mapa Geral, manda o app para o fundo.
-if (isAppNativo()) ligarBotaoVoltar({ App: AppNativo })
+if (isAppNativo()) ligarVoltarAndroidDs({ App: AppNativo })
 
 // iOS: seletor de data nativo e hápticos leves (fora do iOS não faz nada).
 ligarComportamentoNativoIos()
@@ -67,6 +69,7 @@ if (isAppNativo()) {
 void pedirArmazenamentoPersistente()
 
 if (import.meta.hot) {
+  import.meta.hot.dispose(desligarInteracoesDs)
   import.meta.hot.on('vite:beforeUpdate', () => {
     window.parent?.postMessage({ type: 'sandbox:beforeUpdate' }, '*');
   });

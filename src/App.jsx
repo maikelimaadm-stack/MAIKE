@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Toaster } from "@/components/ui/toaster"
 import MaikeSonnerToaster from "@/components/common/MaikeSonnerToaster";
 import GlobalRequiredFieldsGuard from '@/components/common/GlobalRequiredFieldsGuard';
@@ -27,6 +27,10 @@ import SplashScreen from '@/components/common/SplashScreen';
 import { BootSplashProvider, useBootSplash } from '@/lib/bootSplashContext';
 import { normalizeAppPathname } from '@/lib/navigation/normalizeAppPathname';
 import RotaLegal, { paginaLegalDoPathname } from '@/pages/legais/RotaLegal';
+
+import { DESIGN_LAB_BUILD } from '@/config/runtimeConfig';
+import { DESIGN_LAB_PATH, designLabDisponivel } from '@/lib/designSystem/laboratorio';
+const DesignLab = DESIGN_LAB_BUILD ? lazy(() => import('@/components/design-lab/DesignLab')) : null;
 
 const { Pages, Layout, openingPage } = pagesConfig;
 
@@ -67,6 +71,7 @@ const AppShell = () => {
 };
 
 const AuthenticatedApp = () => {
+  const labLocation = useLocation();
   const {
     isLoadingAuth,
     isLoadingPublicSettings,
@@ -126,6 +131,11 @@ const AuthenticatedApp = () => {
   // errado.
   if (!authBooting && !isAuthenticated) {
     return <NativeLoginForm entrar={entrar} onAutenticado={() => {}} />;
+  }
+
+  // Laboratório isolado, depois da validação de sessão e antes do shell de domínio.
+  if (isAuthenticated && !authError && designLabDisponivel() && DesignLab && labLocation.pathname === DESIGN_LAB_PATH) {
+    return <Suspense fallback={<p role="status">Carregando Design Lab…</p>}><DesignLab /></Suspense>;
   }
 
   // D-PROD-294: primeira entrada no app — prepara antes de abrir (sem splash por cima).

@@ -47,6 +47,7 @@ DropdownMenuSubContent.displayName =
 const DropdownMenuContent = React.forwardRef(({ className, sideOffset = 4, ...props }, ref) => (
   <DropdownMenuPrimitive.Portal>
     <DropdownMenuPrimitive.Content
+      data-ds-surface="overlay"
       ref={ref}
       sideOffset={sideOffset}
       className={cn(

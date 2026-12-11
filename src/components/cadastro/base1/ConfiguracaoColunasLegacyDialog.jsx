@@ -18,11 +18,9 @@ export default function ConfiguracaoColunasLegacyDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      {/* @ts-expect-error — shadcn Dialog forwardRef sem children tipado no checkJs legado */}
       <DialogContent className="mk-config-dialog mk-config-legacy max-w-md max-h-[80vh] overflow-hidden flex flex-col">
         {/* @ts-expect-error — shadcn DialogHeader */}
         <DialogHeader>
-          {/* @ts-expect-error — shadcn DialogTitle */}
           <DialogTitle className="text-sm">Configurar Colunas</DialogTitle>
         </DialogHeader>
 

@@ -256,3 +256,40 @@ export const describeRuntimeConfig = () => ({
   hasNativeApiUrl: isNativeApiConfigured(),
   hasMapSatelliteStyleUrl: isMapSatelliteConfigured(),
 });
+
+/** Windows no navegador: só hover/foco/atalhos; nunca cores, ícones ou posições. */
+const hostWindows = () => {
+  try {
+    if (typeof navigator === 'undefined') return false;
+    /** `userAgentData` não está no lib.dom: cast explícito para Navigator estendido (só leitura). */
+    const nav = /** @type {Navigator & { userAgentData?: { platform?: string } }} */ (navigator);
+    const plataforma = nav.userAgentData?.platform;
+    if (typeof plataforma === 'string' && plataforma) return plataforma === 'Windows';
+    return /Windows NT/i.test(navigator.userAgent || '');
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Perfil exclusivamente de apresentação. Browser/UA não é prova de host nativo.
+ * Sem bridge confirmado, ou em host desconhecido, permanece o perfil web.
+ * Navegador em Windows (userAgentData.platform 'Windows' ou 'Windows NT' no userAgent) usa o perfil 'windows',
+ * só para hover/foco/atalhos; macOS/Linux/Android-browser seguem 'web'.
+ * @returns {'web'|'ios'|'android'|'windows'}
+ */
+export const lerPerfilDeInteracaoDoHost = () => {
+  if (!rodandoNoAppNativo()) return hostWindows() ? 'windows' : 'web';
+  try {
+    /** @type {{ getPlatform?: () => string } | undefined} */
+    const bridge = Object.getOwnPropertyDescriptor(window, 'Capacitor')?.value;
+    const perfil = bridge?.getPlatform?.();
+    return perfil === 'ios' || perfil === 'android' ? perfil : 'web';
+  } catch {
+    return 'web';
+  }
+};
+
+/** Build técnico isolado; nunca derivado de query string, storage ou user-agent. */
+export const DESIGN_LAB_BUILD = import.meta.env.MAIKE_DESIGN_LAB === true;
+export const designLabDisponivel = () => DESIGN_LAB_BUILD;
