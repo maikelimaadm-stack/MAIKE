@@ -330,6 +330,11 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // unitário do estoque de DECIMAL(14,4) para DECIMAL(18,8), para o total digitado na entrada ser gravado exato. Nenhuma
   // coluna removida, renomeada ou criada, nenhuma tabela criada ou apagada, nenhum DML.
   '20261220100000_estoque_custo_oito_casas': '67cdd4027ba2b46f6e5420580b4af4ddceb9c2b2645d4467346251d1240f3b74',
+  // D-PROD-560: CONTRACT aditiva (aplicar só com o GO escrito do proprietário) — o lançamento avulso "Sem áreas" (2 colunas
+  // anuláveis do centro de custo no apontamento, a FK composta pela fazenda e o CHECK etapa OU avulso trocado) e a máquina
+  // lançada sem horas (as 3 leituras anuláveis e o CHECK das leituras trocado), mais 1 índice. Nenhuma coluna removida,
+  // nenhuma tabela criada ou apagada, nenhum DML.
+  '20261221100000_atividades_sem_areas': '07c88c1572ee3f20a470bc92963912126fced9b6224b4ecb7680e837129d7d1b',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
@@ -1118,7 +1123,8 @@ export const MIGRATIONS_CONTRACT_APROVADAS = Object.freeze({
       'ALTER TABLE "ApontamentoAtividade" ADD CONSTRAINT "ApontamentoAtividade_cliente_id_tipo_atividade_id_fkey" FOREIGN KEY ("cliente_id", "tipo_atividade_id") REFERENCES "TipoAtividade"("cliente_id", "id") ON DELETE RESTRICT ON UPDATE CASCADE',
       'ALTER TABLE "ApontamentoAtividade" ADD CONSTRAINT "ApontamentoAtividade_etapa_ou_avulso_check" CHECK ("processo_area_etapa_id" IS NOT NULL OR ("area_id" IS NOT NULL AND "area_nome" IS NOT NULL AND "tipo_atividade_id" IS NOT NULL AND "tipo_atividade_nome" IS NOT NULL))',
     ]),
-  }),  // D-PROD-552: o custo unitário do estoque com 8 casas. A mudança só ALARGA: DECIMAL(14,4) → DECIMAL(18,8), os mesmos 10
+  }),
+  // D-PROD-552: o custo unitário do estoque com 8 casas. A mudança só ALARGA: DECIMAL(14,4) → DECIMAL(18,8), os mesmos 10
   // dígitos inteiros e mais 4 casas; nenhum valor muda, nenhuma coluna sai, muda de nome ou de obrigatoriedade, nenhuma
   // tabela é criada ou apagada, nenhum DML. Só é CONTRACT porque a allowlist EXPAND recusa ALTER COLUMN em tabela antiga.
   // Formato de sempre, sem DROP TABLE e sem resto: depois da guarda (hash pinado; confere que as 7 tabelas existem e que
@@ -1140,6 +1146,34 @@ export const MIGRATIONS_CONTRACT_APROVADAS = Object.freeze({
       'ALTER TABLE "AjusteEstoqueItem" ALTER COLUMN "custo_unitario" SET DATA TYPE DECIMAL(18,8)',
       'ALTER TABLE "OperacaoFinanceiraConsumoLote" ALTER COLUMN "custo_unitario" SET DATA TYPE DECIMAL(18,8)',
       'ALTER TABLE "AbastecimentoBemConsumoLote" ALTER COLUMN "custo_unitario" SET DATA TYPE DECIMAL(18,8)',
+    ]),
+  }),
+  // D-PROD-560: o lançamento avulso "Sem áreas" (num centro de custo) e a máquina lançada sem horas. A mudança é ADITIVA:
+  // nenhuma linha muda de valor (as linhas de hoje cumprem os CHECKs novos), nenhuma coluna antiga é removida ou
+  // renomeada, nenhuma tabela é criada ou apagada, nenhum DML. Só é CONTRACT porque a allowlist EXPAND recusa, em tabela
+  // antiga, ALTER COLUMN, CHECK e FK para tabela antiga (como na D-PROD-531). Depois da guarda (hash pinado; confere que as
+  // 3 tabelas existem, que as 2 colunas e a FK novas não existem, que os 2 CHECKs de hoje existem e que as 3 leituras da
+  // máquina ainda são NOT NULL, e trava o apontamento e a máquina em ACCESS EXCLUSIVE), EXATAMENTE as 10 instruções
+  // abaixo, nesta ordem (texto pinado): as 2 colunas anuláveis sem DEFAULT, a FK composta (cliente_id, empresa_id,
+  // centro_custo_id) RESTRICT, o CHECK etapa OU avulso recriado (pasto sem centro OU centro sem pasto), os 3 DROP NOT NULL
+  // das leituras e o CHECK das leituras recriado (nenhuma OU as 3). O resto é o CREATE INDEX não-único pela allowlist
+  // EXPAND. A guarda só cita o apontamento, a máquina e o centro de custo.
+  '20261221100000_atividades_sem_areas': Object.freeze({
+    decisao: 'D-PROD-560',
+    guarda_sha256: 'ae6ad66ea10b2f0fcf41f36af989cf2b66f23d54f12b88ab3b8f03c752772320',
+    drop: Object.freeze([]),
+    literais_guarda: Object.freeze(['ApontamentoAtividade', 'ApontamentoAtividadeMaquina', 'CentroCusto']),
+    alter_antigas: Object.freeze([
+      'ALTER TABLE "ApontamentoAtividade" ADD COLUMN "centro_custo_id" VARCHAR(64)',
+      'ALTER TABLE "ApontamentoAtividade" ADD COLUMN "centro_custo_nome" VARCHAR(255)',
+      'ALTER TABLE "ApontamentoAtividade" ADD CONSTRAINT "ApontamentoAtividade_cliente_id_empresa_id_centro_custo_id_fkey" FOREIGN KEY ("cliente_id", "empresa_id", "centro_custo_id") REFERENCES "CentroCusto"("cliente_id", "empresa_id", "id") ON DELETE RESTRICT ON UPDATE CASCADE',
+      'ALTER TABLE "ApontamentoAtividade" DROP CONSTRAINT "ApontamentoAtividade_etapa_ou_avulso_check"',
+      'ALTER TABLE "ApontamentoAtividade" ADD CONSTRAINT "ApontamentoAtividade_etapa_ou_avulso_check" CHECK ("processo_area_etapa_id" IS NOT NULL OR ("tipo_atividade_id" IS NOT NULL AND "tipo_atividade_nome" IS NOT NULL AND (("area_id" IS NOT NULL AND "area_nome" IS NOT NULL AND "centro_custo_id" IS NULL) OR ("area_id" IS NULL AND "area_nome" IS NULL AND "centro_custo_id" IS NOT NULL AND "centro_custo_nome" IS NOT NULL))))',
+      'ALTER TABLE "ApontamentoAtividadeMaquina" ALTER COLUMN "leitura_inicial" DROP NOT NULL',
+      'ALTER TABLE "ApontamentoAtividadeMaquina" ALTER COLUMN "leitura_final" DROP NOT NULL',
+      'ALTER TABLE "ApontamentoAtividadeMaquina" ALTER COLUMN "uso" DROP NOT NULL',
+      'ALTER TABLE "ApontamentoAtividadeMaquina" DROP CONSTRAINT "ApontamentoAtividadeMaquina_leitura_check"',
+      'ALTER TABLE "ApontamentoAtividadeMaquina" ADD CONSTRAINT "ApontamentoAtividadeMaquina_leitura_check" CHECK (("leitura_inicial" IS NULL AND "leitura_final" IS NULL AND "uso" IS NULL) OR ("leitura_inicial" IS NOT NULL AND "leitura_final" IS NOT NULL AND "leitura_inicial" >= 0 AND "leitura_final" > "leitura_inicial" AND "uso" = "leitura_final" - "leitura_inicial"))',
     ]),
   }),
 });

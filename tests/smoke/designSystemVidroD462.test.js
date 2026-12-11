@@ -54,12 +54,14 @@ describe("V2: vidro só nas barras flutuantes", () => {
     "nav.mk-topnav",
     // D-PROD-524: o cabeçalho do celular saiu da lista; ficou sem cartão e sem desfoque, como a barra do iPhone.
     ".mk-tabbar",
+    // D-PROD-559: a pesquisa em cima do teclado (a cápsula e o X redondo) também é barra flutuante de vidro.
+    ".mk-pesquisa-teclado__pilula",
   ];
   it("todo backdrop-filter que desfoca está numa das barras", () => {
     const comVidro = regras(limpo).filter((r) => /backdrop-filter:\s*var\(--ds-blur/.test(r.corpo));
     expect(comVidro.length).toBeGreaterThanOrEqual(PERMITIDOS.length);
     for (const { seletor } of comVidro) {
-      expect(PERMITIDOS.some((p) => seletor.includes(`:where(${p})`) || seletor.includes(`:where(${p}.`))).toBe(true);
+      expect(PERMITIDOS.some((p) => seletor.includes(`:where(${p})`) || seletor.includes(`:where(${p}.`) || seletor.includes(`:where(${p}, `))).toBe(true);
     }
   });
   it("valores do G3: cabeçalho/menu --ds-vidro, cabeçalho do celular sem cartão (D-PROD-524); o par Cancelar/Salvar sem fundo atrás", () => {

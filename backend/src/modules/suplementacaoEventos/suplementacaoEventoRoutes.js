@@ -4,7 +4,7 @@
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { querystringListagemEmpresa } from '../../shared/http/listQueryLimit.js';
 import { listar, criar, atualizar, excluir, mudancas } from './suplementacaoEventoService.js';
-import { schemaMudancas } from '../../shared/sincronizacao/mudancasIncrementais.js';
+import { schemaMudancas, schemaConferencia, conferirExistentes } from '../../shared/sincronizacao/mudancasIncrementais.js';
 import { comandoLancamentoComLotes } from './suplementacaoEventoComandoService.js';
 import { cancelarLancamentoCocho, elegibilidadeCancelamentoCocho, MOTIVO_MAX, MOTIVO_MIN } from './suplementacaoEventoCancelamentoService.js';
 import { GUARDAS } from '../../shared/auth/guardasRotas.js';
@@ -69,6 +69,11 @@ export const registrarSuplementacaoEventoRoutes = async (app) => {
   app.get('/suplementacao-eventos/mudancas', { onRequest: [app.autenticar], schema: schemaMudancas() }, async (request) => {
     exigirAuthContext(request.contexto.auth);
     return mudancas(request.contexto, /** @type {any} */ (request.query ?? {}));
+  });
+  // D-PROD-557: dos ids que o aparelho guardou, quais não existem mais (saíram sem passar pelo histórico).
+  app.post('/suplementacao-eventos/mudancas/conferir', { onRequest: [app.autenticar], schema: schemaConferencia() }, async (request) => {
+    const auth = exigirAuthContext(request.contexto.auth);
+    return conferirExistentes({ clienteId: auth.clienteId, modelo: 'suplementacaoEvento', ids: /** @type {any} */ (request.body ?? {}).ids });
   });
 
   app.post('/suplementacao-eventos', { onRequest: [app.autenticar], preHandler: [GUARDAS.suplementacaoEvento.criar], schema: CRIAR_SCHEMA }, async (request, reply) => {

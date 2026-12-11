@@ -11,7 +11,14 @@ import { createPortal } from "react-dom";
  * @param {Array<{ key: string, label: string, icon: import('react').ReactNode, tone?: string, onSelect: () => void }>} props.acoes
  */
 export default function CadastroBarraSelecao({ texto, acoes }) {
-  if (typeof document === "undefined" || !acoes.length) return null;
+  const aberta = typeof document !== "undefined" && acoes.length > 0;
+  // D-PROD-559: marca o body enquanto a barra aparece, para a tabela deixar a folga do Totais (sem body:has(), D-PROD-166).
+  React.useEffect(() => {
+    if (!aberta) return undefined;
+    document.body.classList.add("mk-com-selbar");
+    return () => document.body.classList.remove("mk-com-selbar");
+  }, [aberta]);
+  if (!aberta) return null;
   return createPortal(
     <div className="mk-selbar no-print" role="toolbar" aria-label="Ações dos itens marcados" data-testid="mk-selbar">
       <span className="mk-selbar__conta" aria-live="polite">

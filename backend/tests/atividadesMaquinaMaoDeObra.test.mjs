@@ -139,10 +139,10 @@ describe('ATIVIDADES-E2 — máquina no lançamento', () => {
     assert.equal(l.statusCode, 200, l.body);
     assert.deepEqual([l.json().leitura_inicial.leitura, l.json().leitura_inicial.origem, l.json().salto_maximo], ['1008.5000', 'APONTAMENTO', '50.0000']);
 
-    // Segundo lançamento parte da final do primeiro; digitar a inicial é recusado.
+    // Segundo lançamento parte da final do primeiro; D-PROD-560: a inicial digitada abaixo da última leitura é recusada.
     const outro = await x.processo();
-    const dig = await x.lancar(outro, { data: '2027-01-12', quantidade: 5, operation_id: op(), maquinas: [{ bem_id: x.trator.id, leitura_final: '1010', leitura_inicial: '1008.5' }] });
-    assert.deepEqual([dig.statusCode, razao(dig), campo(dig)], [422, 'leitura_inicial_automatica', 'maquinas']);
+    const dig = await x.lancar(outro, { data: '2027-01-12', quantidade: 5, operation_id: op(), maquinas: [{ bem_id: x.trator.id, leitura_final: '1010', leitura_inicial: '1008' }] });
+    assert.deepEqual([dig.statusCode, razao(dig), campo(dig), dig.json().details.leitura_anterior, dig.json().details.data_anterior], [422, 'leitura_inicial_menor_que_anterior', 'maquinas', '1008.5000', '2027-01-10']);
     const ok = await x.lancar(outro, { data: '2027-01-12', quantidade: 5, operation_id: op(), maquinas: [{ bem_id: x.trator.id, leitura_final: '1012' }] });
     assert.equal(ok.statusCode, 201, ok.body);
     assert.equal(ok.json().etapas[0].apontamentos[0].maquinas[0].leitura_inicial, 1008.5);
@@ -195,6 +195,52 @@ describe('ATIVIDADES-E2 — máquina no lançamento', () => {
     const ok = await x.lancar(p, { data: '2027-02-01', quantidade: 1, operation_id: op(), maquinas: [{ bem_id: x.tratorNovo.id, leitura_inicial: '400', leitura_final: '420' }] });
     assert.equal(ok.statusCode, 201, ok.body);
     assert.deepEqual(ok.json().etapas[0].apontamentos[0].maquinas.map((m) => [m.leitura_inicial, m.leitura_final]), [[400, 420]]);
+  });
+});
+
+describe('D-PROD-560 — a hora da máquina não é obrigatória; a inicial pode ser digitada', () => {
+  test('a inicial digitada acima da última leitura vale; abaixo dela é recusada', async () => {
+    const x = await cenario();
+    const p = await x.processo();
+    const abaixo = await x.lancar(p, { data: '2027-01-10', quantidade: 1, operation_id: op(), maquinas: [{ bem_id: x.trator.id, leitura_inicial: '999.9', leitura_final: '1010' }] });
+    assert.deepEqual([abaixo.statusCode, razao(abaixo), abaixo.json().details.leitura_anterior, abaixo.json().details.data_anterior], [422, 'leitura_inicial_menor_que_anterior', '1000.0000', '2027-01-01']);
+    const igual = await x.lancar(p, { data: '2027-01-10', quantidade: 1, operation_id: op(), maquinas: [{ bem_id: x.trator.id, leitura_inicial: '1000', leitura_final: '1002' }] });
+    assert.equal(igual.statusCode, 201, igual.body);
+    const outro = await x.processo();
+    const acima = await x.lancar(outro, { data: '2027-01-11', quantidade: 1, operation_id: op(), maquinas: [{ bem_id: x.trator.id, leitura_inicial: '1005', leitura_final: '1010' }] });
+    assert.equal(acima.statusCode, 201, acima.body);
+    const m = acima.json().etapas[0].apontamentos[0].maquinas[0];
+    assert.deepEqual([m.leitura_inicial, m.leitura_final, m.uso, m.custo, m.sem_horas], [1005, 1010, 5, 750, false]);
+  });
+
+  test('sem a final: a máquina vai sem horas, fica fora da série do medidor e custa 0', async () => {
+    const x = await cenario();
+    const p = await x.processo();
+    // A inicial que vier sem a final é ignorada.
+    const r = await x.lancar(p, { data: '2027-01-10', quantidade: 1, operation_id: op(), maquinas: [{ bem_id: x.trator.id, implemento_bem_id: x.grade.id, leitura_inicial: '5000' }] });
+    assert.equal(r.statusCode, 201, r.body);
+    const ap = r.json().etapas[0].apontamentos[0];
+    assert.deepEqual(ap.maquinas.map((l) => [l.bem_nome, l.implemento_nome, l.leitura_inicial, l.leitura_final, l.uso, l.sem_horas, l.custo]), [['Trator 1', 'Grade aradora', null, null, null, true, 0]]);
+    assert.deepEqual([ap.custo.maquinas, ap.custo.linhas_sem_custo], [0, 0]);
+    const gravada = await prisma().apontamentoAtividadeMaquina.findFirst({ where: { cliente_id: x.c } });
+    assert.deepEqual([gravada.leitura_inicial, gravada.leitura_final, gravada.uso, String(gravada.custo_unitario)], [null, null, null, '150']);
+
+    // Fora da série: a leitura da tela e a operacional do bem continuam no cadastro.
+    const l = await x.req('GET', `/processos-area/opcoes/maquinas/${x.trator.id}/leitura?data=2027-01-12`);
+    assert.deepEqual([l.json().leitura_inicial.leitura, l.json().leitura_inicial.origem, l.json().leitura_posterior], ['1000.0000', 'CADASTRO', null]);
+    assert.equal(await x.operacional(x.trator), null);
+    // Um lançamento ANTES dela, com horas, não esbarra nela como "posterior".
+    const antes = await x.processo();
+    const comHoras = await x.lancar(antes, { data: '2027-01-08', quantidade: 1, operation_id: op(), maquinas: [{ bem_id: x.trator.id, leitura_final: '1004' }] });
+    assert.equal(comHoras.statusCode, 201, comHoras.body);
+    assert.equal(comHoras.json().etapas[0].apontamentos[0].maquinas[0].leitura_inicial, 1000);
+
+    // "Só o último": a linha sem horas troca e sai mesmo com leitura maior depois.
+    const editar = (corpo) => x.req('PATCH', `/processos-area/${p.id}/apontamentos/${ap.id}`, corpo);
+    const troca = await editar({ operation_id: op(), maquinas: [{ bem_id: x.trator.id }] });
+    assert.equal(troca.statusCode, 200, troca.body);
+    const del = await x.req('DELETE', `/processos-area/${p.id}/apontamentos/${ap.id}`);
+    assert.equal(del.statusCode, 200, del.body);
   });
 });
 

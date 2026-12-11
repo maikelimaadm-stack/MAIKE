@@ -75,7 +75,7 @@
     z-index: 60;
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
     padding: 8px 0;
   }
   .mk-pesquisa-teclado__pilula:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
@@ -84,9 +84,9 @@
     align-items: center;
     gap: 8px;
     min-width: 0;
-    height: 44px;
+    height: 52px;
     margin: 0;
-    padding: 0 6px 0 14px;
+    padding: 0 8px 0 18px;
     border: 1px solid var(--ds-vidro-borda);
     border-radius: var(--ds-r-pill);
     background: var(--ds-superficie);
@@ -138,17 +138,26 @@
     width: 16px;
     height: 16px;
   }
+  /* D-PROD-559: o "Cancelar" é um botão redondo com o X, separado da cápsula, da mesma altura dela */
   .mk-pesquisa-teclado__cancelar:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    display: inline-flex;
     flex: none;
-    height: 44px;
-    padding: 0 4px;
-    border: 0;
-    background: transparent;
-    color: var(--ds-acento-texto);
-    font: inherit;
-    font-size: 16px;
-    font-weight: 600;
+    align-items: center;
+    justify-content: center;
+    width: 52px;
+    height: 52px;
+    padding: 0;
+    border: 1px solid var(--ds-vidro-borda);
+    border-radius: var(--ds-r-pill);
+    background: var(--ds-superficie);
+    box-shadow: var(--ds-s-barra-baixo);
+    color: var(--ds-texto);
     -webkit-tap-highlight-color: transparent;
+  }
+  .mk-pesquisa-teclado__cancelar svg:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    width: 22px;
+    height: 22px;
+    stroke-width: 1.75;
   }
 
   /* ── 4. Barra de baixo em cápsula flutuante (site e Android) ───────────────────────────────────────── */
@@ -169,6 +178,18 @@
   }
   .mk-tabbar:not(.mk-tabbar--nativa) .mk-tabbar__item.is-active:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)::before {
     display: none;
+  }
+  /* D-PROD-559: as 5 abas juntas na cápsula, com ícones menores e o nome embaixo (desenho aprovado). */
+  .mk-tabbar:not(.mk-tabbar--nativa) .mk-tabbar__item:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    min-height: 46px;
+    gap: 3px;
+  }
+  .mk-tabbar:not(.mk-tabbar--nativa) .mk-tabbar__item:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) svg {
+    width: 18px;
+    height: 18px;
+  }
+  .mk-tabbar:not(.mk-tabbar--nativa) .mk-tabbar__item:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) > span {
+    font-size: 9.5px;
   }
 }
 

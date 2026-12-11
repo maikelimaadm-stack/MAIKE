@@ -1,13 +1,15 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Search, X } from "lucide-react";
+import { focarSemRolar, prenderTelaNoTeclado } from "@/lib/nativo/telaParadaNoTeclado";
 
 /** Espera entre a digitação e a pesquisa aplicada na lista (D-PROD-530). */
 export const ESPERA_DA_PESQUISA_MS = 200;
 
 /**
  * D-PROD-530 — a pesquisa da lista no celular, em cima do teclado (como no app de referência): uma cápsula com a
- * lupa, o campo e o ⓧ quando há texto, e o "Cancelar" à direita. A lista filtra enquanto a pessoa digita (sem tela
+ * lupa, o campo e o ⓧ quando há texto, e o "Cancelar" à direita (D-PROD-559: um botão redondo com o X, separado
+ * da cápsula; os dois de vidro, com a lista parada e desfocada atrás). A lista filtra enquanto a pessoa digita (sem tela
  * nova). O Enter aplica e fecha (o teclado sai, a pesquisa fica); o "Cancelar" volta ao que estava aplicado quando a
  * barra abriu e fecha.
  *
@@ -43,8 +45,12 @@ export default function BarraDePesquisaNoTeclado({
   };
 
   // O foco no mesmo toque da lupa: no iPhone o teclado só abre se o foco vier do gesto da pessoa.
+  // D-PROD-559: sem rolar a página até o campo, e a página presa no lugar enquanto a pesquisa está aberta.
   useLayoutEffect(() => {
-    if (aberta) campo.current?.focus();
+    if (!aberta) return undefined;
+    const soltar = prenderTelaNoTeclado();
+    focarSemRolar(campo.current);
+    return soltar;
   }, [aberta]);
 
   useEffect(() => {
@@ -116,7 +122,6 @@ export default function BarraDePesquisaNoTeclado({
           aria-label="Pesquisar"
           placeholder={dica}
           value={valor}
-          autoFocus
           autoComplete="off"
           autoCorrect="off"
           spellCheck={false}
@@ -155,8 +160,9 @@ export default function BarraDePesquisaNoTeclado({
         data-testid="mk-pesquisa-teclado-cancelar"
         onMouseDown={(e) => e.preventDefault()}
         onClick={cancelar}
+        aria-label="Cancelar"
       >
-        Cancelar
+        <X aria-hidden="true" />
       </button>
     </div>,
     document.body,

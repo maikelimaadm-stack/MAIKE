@@ -14811,11 +14811,55 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R14/R15:** a mesma regra no app (iPhone e Android), no site no computador e no site no celular. Sem build novo.
 - **Relatório:** [`MAIKE-CONFIG-QUATRO-BUGS-D558-REPORT.md`](./MAIKE-CONFIG-QUATRO-BUGS-D558-REPORT.md).
 
+## D-PROD-557 — Sincronização: o aparelho tira o que não existe mais no servidor
+
+**Data:** 2026-12-11 · **Origem:** pedido do dono: depois de apagar pelo banco as atividades e os lançamentos de estoque, as tarefas continuaram no aparelho ("pelo aparelho ele deveria pegar a sincronização também") · **Migration:** nenhuma
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-557 (da D-PROD-554 à D-PROD-556 já estão na main, das PRs #653, #652 e #654). A D-PROD-558 é da PR #656, que entrou depois; o marcador passa a D-PROD-559. Conferir de novo antes do merge.
+
+- **Contexto:** a sincronização incremental (D-PROD-309/345) só vê exclusão pela linha `delete` no histórico; registro apagado direto no banco ficava para sempre na cópia do aparelho.
+- **Decisão (1 — servidor):** todo recurso com `GET /…/mudancas` ganha `POST /…/mudancas/conferir` (`{ ids }`, até 2000, padrão `[A-Za-z0-9_-]{1,64}`), que devolve `{ ausentes }`: os ids que não existem para o tenant de quem pede.
+- **Decisão (2 — aparelho):** a cada sincronização incremental, o aparelho confere só os ids que já vieram do servidor e tira os ausentes. O que ainda não subiu está na fila de pendências e nunca entra na conferência. Sem a rota, com erro ou sem rede, a lista fica como estava. Acima de 20000 itens, confere no máximo a cada 6 horas.
+- **R14/R15:** o mesmo cliente no app (iPhone e Android) e no site.
+- **Testes:** `tests/smoke/sincronizacaoIncremental.test.js` (SI-12, SI-13) e `backend/tests/sincronizacaoIncremental.test.mjs` (MU-10, MU-11).
+- **Relatório:** [`SYNC-TIRA-APAGADOS-D557-REPORT.md`](./SYNC-TIRA-APAGADOS-D557-REPORT.md).
+
+## D-PROD-559 — No celular, a pesquisa não mexe na tela, o Totais fica no fim da tabela e o menu tem ícones menores
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: "o botão de pesquisas fica subindo a tela" e "o total fica em cima" quando rola a tabela até o fim · **Migration:** nenhuma
+
+- Pesquisa: o campo ganha foco sem rolar a página, e a página fica parada enquanto o teclado está aberto (pesquisa em cima do teclado e "Buscar tela" nos Módulos). A barra fica colada no teclado.
+- Pesquisa no desenho aprovado: cápsula de vidro "Pesquisar" (52 px) e, ao lado, um botão redondo de vidro com o X no lugar do texto "Cancelar"; a lista parada aparece desfocada atrás.
+- Tabela: a folga de 226 px no fim da rolagem da grade empurrava o Totais para cima. A folga passa a 0 (64 px só com a barra de seleção aberta), e o Totais fica com o mesmo recuo.
+- Tabela: no celular, cada toque rola num sentido só. Arrastar para o lado não sobe nem desce a grade, e arrastar para cima não a leva para o lado.
+- Menu de baixo: as 5 abas continuam juntas, com ícones menores (18 px no site e no Android, símbolo de 17 pt na barra nativa do iPhone) e o nome embaixo.
+- Nenhuma regra, cálculo, salvamento, nome de tela ou aba do menu muda.
+- **R14/R15:** a mesma regra no app (iPhone e Android), no site no computador e no site no celular. O ícone menor da barra nativa do iPhone só aparece com um build novo do app; o resto vale sem build.
+- **Relatório:** [`MAIKE-PESQUISA-TOTAIS-D559-REPORT.md`](./MAIKE-PESQUISA-TOTAIS-D559-REPORT.md).
+
+> **Numeração:** a `main` deu a D-PROD-556 à PR #654, a D-PROD-557 à PR #655 e a D-PROD-558 à PR #656. Esta é a **D-PROD-559**; o marcador passa a D-PROD-560. Conferir de novo antes do merge (regra A5).
+
+## D-PROD-560 — Atividades sem áreas (centro de custo), em vários pastos de uma vez e máquina sem horas (configuração)
+
+**Data:** 2026-12-11 · **Origem:** pedido do dono: lançar atividade que não é de pasto (na Sede, na Oficina), lançar a mesma atividade em vários pastos de uma vez e lançar máquina sem as horas · **Migration:** `20261221100000_atividades_sem_areas` — CONTRACT aditiva (aplicar só com o GO escrito do dono) · **Servidor:** lançamento sem planejamento (avulso), máquina do lançamento, opções · **Build novo do app:** não
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-560 (a D-PROD-557 é a da PR #655, a D-PROD-558 a da PR #656 e a D-PROD-559 a da PR #657; regra A5). A D-PROD-561 fica para a PR visual irmã; a D-PROD-562 entrou na `main` pela PR #660 e o marcador fica em D-PROD-563. O número não está no `migration.sql`, só na entrada de `MIGRATIONS_CONTRACT_APROVADAS`: renumerar não muda o checksum.
+
+- **Decisão (1 — banco):** `ApontamentoAtividade` ganha `centro_custo_id` e `centro_custo_nome` (anuláveis), com FK composta `(cliente_id, empresa_id, centro_custo_id)` para `CentroCusto` (RESTRICT) e índice `(cliente_id, centro_custo_id)`. O CHECK `etapa_ou_avulso` passa a aceitar o avulso com pasto (sem centro) OU com centro de custo (sem pasto), nunca os dois nem nenhum. Em `ApontamentoAtividadeMaquina`, as 3 leituras deixam de ser obrigatórias e o CHECK `leitura_check` aceita as 3 vazias (máquina sem horas) ou as 3 preenchidas (inicial ≥ 0, final > inicial, uso = final − inicial). Nenhuma coluna sai, nenhum DML.
+- **Decisão (2 — barreira):** é CONTRACT (a allowlist EXPAND recusa trocar CHECK e tirar NOT NULL de tabela antiga), a vigésima sétima entrada de `MIGRATIONS_CONTRACT_APROVADAS` (`D-PROD-560`), com guarda `DO $$` pinada: timeouts, trava consultiva, as 3 tabelas existem, as 2 colunas e a FK novas não existem, os 2 CHECKs atuais existem e as 3 leituras estão NOT NULL (senão aborta) e `LOCK TABLE … IN ACCESS EXCLUSIVE MODE`. `alter_antigas` são as 10 instruções em tabela antiga, na ordem; o índice novo passa pela allowlist. O runner só aplica com `MIGRATION_CONTRACT_AUTORIZADO=D-PROD-560`, e nunca junto de outra CONTRACT.
+- **Decisão (3 — "Sem áreas"):** `POST /processos-area/avulsos` recebe `area_id` OU `centro_custo_id` (um dos dois; 422 `avulso_onde_invalido`). O centro de custo tem de ser ativo e da mesma fazenda. Sem área não há teto de ha. A saída de estoque, a máquina e a mão de obra vão com o nome do centro de custo. A edição não troca o lugar. `GET /processos-area/avulsos` ganha o filtro `onde` (`com_areas` | `sem_areas`); o custo por pasto não conta o lançamento sem área. Nova `GET /processos-area/opcoes/centros-custo?empresa_id=` (ativos da fazenda, por nome, com `q`).
+- **Decisão (4 — vários pastos):** nova `POST /processos-area/avulsos/lote` (2 a 20 pastos, `operation_id` obrigatório). Grava um avulso por pasto, na mesma transação. O total é repartido pelo tamanho de cada pasto, em 4 casas, e o último pasto fica com o resto: a quantidade, cada produto (na unidade de estoque, lote pelo vencimento), cada mão de obra e as horas de cada máquina, em sequência. Recusa (422) o pasto repetido, o pasto sem tamanho, a soma de ha acima da dos pastos e o lote escolhido à mão. Se um pasto falha, nada é gravado.
+- **Decisão (5 — máquina):** a leitura final é opcional: sem ela, a máquina vai sem horas e sem custo de hora. A inicial pode ser digitada mesmo com leitura anterior, mas não abaixo dela (422 `leitura_inicial_menor_que_anterior`, com `leitura_anterior` e `data_anterior`). A série do medidor ignora as linhas sem horas. As opções de máquina trazem `centro_custo_id` e `centro_custo_nome` do bem.
+- **Decisão (6 — banco antigo):** com o servidor novo e o banco ainda sem a migration, o lançamento com pasto segue igual. O "Sem áreas" e a máquina sem horas são recusados com 422 (`avulso_sem_areas_indisponivel`, `maquina_sem_horas_indisponivel`), sem erro 500 (`semAreasBanco.js`).
+- Só configuração, sem visual (a tela vem na PR visual irmã). **R14/R15:** a mesma regra no app (iPhone e Android), no site no computador e no site no celular.
+- **Testes:** `backend/tests/atividadesSemAreas.test.mjs` (8 testes com banco), `scripts/tests/deploy/premerge-migrate.test.mjs` (B73a a B73c) e `scripts/tests/deploy/migrations.test.mjs` (B39).
+- **Relatório:** [`MAIKE-ATIVIDADES-SEM-AREAS-CONFIG-D560-REPORT.md`](./MAIKE-ATIVIDADES-SEM-AREAS-CONFIG-D560-REPORT.md).
+
 ## D-PROD-561 — Atividades sem áreas (visual): aba Atividades no mapa, Com áreas | Sem áreas no lançamento e hora da máquina opcional
 
 **Data:** 2026-12-11 · **Origem:** pedido do proprietário: lançar atividade em vários pastos de uma vez ou sem pasto nenhum (num centro de custo), ver no mapa o que foi feito em cada pasto e lançar a máquina sem o horímetro · **Migration:** nenhuma · **Build novo do app:** não (só página: chega pela atualização automática)
 
-> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-560 para a PR de configuração irmã (a D-PROD-557 é a da PR #655, a D-PROD-558 a da PR #656 e a D-PROD-559 a da PR #657); esta, a visual, é a D-PROD-561. O marcador passa a D-PROD-562. Conferir de novo antes do merge (regra A5).
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-560 para a PR de configuração irmã (a D-PROD-557 é a da PR #655, a D-PROD-558 a da PR #656 e a D-PROD-559 a da PR #657); esta, a visual, é a D-PROD-561. A D-PROD-562 entrou na `main` pela PR #660 e o marcador fica em D-PROD-563. Conferir de novo antes do merge (regra A5).
 
 - **Decisão:**
   1. **Mapa Geral, 4ª aba "Atividades"** (depois de Lotes · Pontos · Tarefas), só com a permissão de ver a tela Atividades (`pec-lancar-atividade`, Visualizar) e a de ver áreas (`focosPermitidos({ verAtividades })`, `src/lib/mapaFoco.js`). Na aba não aparecem lotes, tarefas, cochos nem depósitos. Cada pasto é pintado pela última atividade lançada: até 30 dias verde (`--ds-acento`), de 31 a 90 amarelo (`--ds-aviso`), depois ou nada cinza (`--ds-texto-3`). Embaixo do nome: "TIPO · hoje", "TIPO · N dias" ou "Nada lançado". A conta é a função pura `ultimaAtividadePorPasto` (`src/domain/atividades/ultimaAtividadePorPasto.js`), sobre o mesmo histórico da tela Atividades (`historicoDeLancamentos`). Legenda das três cores no lugar da legenda dos filtros; embaixo à esquerda "Lista de atividades" (folha no celular, painel ao lado no computador, como o de Tarefas); embaixo à direita o "+" verde (com a ação Novo), que abre o lançamento sem pasto escolhido; tocar no pasto abre o que foi feito nele. Peças em `src/components/mapa/AtividadesNoMapa.jsx`.
@@ -14832,4 +14876,18 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `tests/smoke/ultimaAtividadePorPasto.test.js`, `tests/smoke/atividadesSemAreasVisualD561.test.jsx` e `tests/smoke/mapaFocoBarraV12.test.jsx` (aba Atividades e a permissão).
 - **Relatório:** [`MAIKE-ATIVIDADES-SEM-AREAS-VISUAL-D561-REPORT.md`](./MAIKE-ATIVIDADES-SEM-AREAS-VISUAL-D561-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-562 -->
+## D-PROD-562 — No celular, a tabela volta a descer lisa e a Minha conta tem o nome certo no topo
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: "minha tabela tá bugada ela não desce lisinha" (depois da D-PROD-559) · **Migration:** nenhuma
+
+- **Causa:** a trava de sentido da D-PROD-559 corrigia a posição da grade pelo código a cada rolagem, também ao descer e durante o embalo depois que o dedo sai. No iPhone e no Android, mexer na posição pelo código freia o embalo, e a tabela descia aos trancos.
+- **Decisão:** a trava só age num arrasto para o lado e só enquanto o dedo está na tela (segura a grade para não subir nem descer). Ao descer ou subir, e no embalo, a rolagem fica 100% nativa, sem correção. Sai o timer da trava.
+- **Topo da Minha conta:** a Minha conta (aberta pelo botão do usuário) não está no menu, e o topo do celular, do tablet e a barra nativa do iPhone mostravam "Mapa Geral". As telas fora do menu passam a ter o próprio nome no topo ("Minha conta"). As permissões continuam olhando só para as telas do menu.
+- Nenhuma regra, cálculo, salvamento ou tela muda.
+- **R14/R15:** a mesma regra no app (iPhone e Android) e no site no celular. Chega pela web, sem build novo do app.
+- **Testes:** `tests/smoke/telaParadaNoTecladoD559.test.jsx` (T7 e T8).
+- **Relatório:** [`MAIKE-TABELA-LISA-D562-REPORT.md`](./MAIKE-TABELA-LISA-D562-REPORT.md).
+
+> **Numeração:** as PRs #658 (D-PROD-560) e #659 (D-PROD-561) estavam abertas. Esta é a **D-PROD-562**; o marcador passa a D-PROD-563. Conferir de novo antes do merge (regra A5).
+
+<!-- Próxima decisão: D-PROD-563 -->
