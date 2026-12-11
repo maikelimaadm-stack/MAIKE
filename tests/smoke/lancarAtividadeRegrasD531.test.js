@@ -48,6 +48,12 @@ describe("depósito e saldo do produto", () => {
     const lista = depositosDoProduto([{ local_estoque_id: "d2", quantidade: "0.0000" }, { local_estoque_id: "d1", quantidade: "120.5000" }], depositos);
     expect(lista.map((d) => [d.nome, d.saldo])).toEqual([["RETIRO", 0], ["SEDE", 120.5]]);
   });
+  it("com o registro do servidor (locais_estoque_ids): só esses, mesmo sem linha de saldo (saldo zero)", () => {
+    const produto = { id: "p1", locais_estoque_ids: ["d1", "d3"] };
+    const lista = depositosDoProduto([{ local_estoque_id: "d1", quantidade: "10" }], depositos, produto);
+    expect(lista.map((d) => [d.nome, d.saldo])).toEqual([["GALPÃO", 0], ["SEDE", 10]]);
+    expect(depositosDoProduto(null, depositos, produto).map((d) => [d.nome, d.saldo])).toEqual([["GALPÃO", null], ["SEDE", null]]);
+  });
   it("sem a leitura do saldo: todos os depósitos, sem saldo", () => {
     expect(depositosDoProduto(null, depositos).every((d) => d.saldo === null)).toBe(true);
   });

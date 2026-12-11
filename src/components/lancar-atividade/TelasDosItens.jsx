@@ -80,14 +80,14 @@ export function TelaProduto({ rascunho, mudar, erros, produtos, depositos, fazen
   const produto = produtos.find((p) => String(p.id) === String(rascunho.produto_id)) || null;
   const { saldos, carregando: lendoSaldo } = useSaldosDoProduto(fazenda, rascunho.produto_id ? String(rascunho.produto_id) : "");
   const lista = useMemo(() => {
-    const base = depositosDoProduto(saldos, depositos);
+    const base = depositosDoProduto(saldos, depositos, produto);
     // Ao editar, o depósito gravado continua na lista mesmo sem registro de saldo.
     if (rascunho.local_estoque_id && !base.some((d) => d.id === String(rascunho.local_estoque_id))) {
       const dep = depositos.find((d) => String(d.id) === String(rascunho.local_estoque_id));
       base.push({ id: String(rascunho.local_estoque_id), nome: dep?.nome || rascunho.local_nome || "Depósito", saldo: null });
     }
     return base;
-  }, [saldos, depositos, rascunho.local_estoque_id, rascunho.local_nome]);
+  }, [saldos, depositos, produto, rascunho.local_estoque_id, rascunho.local_nome]);
   // O depósito que já vem escolhido: o único; com mais de um, o de maior saldo (só quando a pessoa ainda não escolheu).
   const padrao = depositoPadrao(lista);
   useEffect(() => {

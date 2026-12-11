@@ -9,6 +9,7 @@
 import { parseDecimalPtBR } from "@/domain/numeroPtBR";
 import { diasEntre } from "@/domain/atividades/datasPrevistasProcessoArea";
 import { conversoesOferecidas, rotuloDoEstoque, unidadeDeEstoqueDoProduto } from "@/lib/unidadeLancamentoRegras";
+import { depositosDoProduto as depositosDaRegra, idsComRegistro } from "@/lib/depositosDoProduto";
 
 /** Número com até 4 casas, sem ruído de ponto flutuante. @param {number} n */
 export const q4 = (n) => Math.round(n * 10000) / 10000;
@@ -127,26 +128,36 @@ export const quantidadeDaLancada = (item) => {
 // ─── produto: depósito, saldo e unidade ──────────────────────────────────────
 
 /**
- * Os depósitos que TÊM registro do produto (mesmo com saldo zero), com o saldo em unidade de estoque. Sem a leitura
- * do saldo (`saldos` nulo: sem permissão ou sem rede), todos os depósitos, sem saldo.
+ * Os depósitos que TÊM registro do produto (mesmo com saldo zero), com o saldo em unidade de estoque. A regra é a de
+ * toda lista de onde o produto sai (`src/lib/depositosDoProduto.js`, D-PROD-530): o registro vem do servidor no produto
+ * (`locais_estoque_ids`). O saldo vem da consulta do Estoque; sem ela (`saldos` nulo: sem permissão ou sem rede), os
+ * mesmos depósitos, sem saldo. Produto sem a informação do registro (servidor de antes): os depósitos que têm linha de
+ * saldo do produto; sem saldo também, todos.
  * @param {any[]|null} saldos linhas de `/estoque/saldo` do produto (produto × depósito)
  * @param {Array<{ id: string, nome: string }>} depositos os depósitos ativos
+ * @param {any} [produto] o produto escolhido (com `locais_estoque_ids`)
  * @returns {Array<{ id: string, nome: string, saldo: number|null }>}
  */
-export const depositosDoProduto = (saldos, depositos) => {
+export const depositosDoProduto = (saldos, depositos, produto = null) => {
   const lista = Array.isArray(depositos) ? depositos : [];
-  if (!Array.isArray(saldos)) return lista.map((d) => ({ id: String(d.id), nome: d.nome || "", saldo: null }));
-  /** @type {Map<string, { id: string, nome: string, saldo: number|null }>} */
-  const porId = new Map();
-  for (const s of saldos) {
+  /** @type {Map<string, number>} */
+  const saldoPorId = new Map();
+  /** @type {Map<string, string>} */
+  const nomePorId = new Map();
+  for (const s of Array.isArray(saldos) ? saldos : []) {
     const id = String(s?.local_estoque_id ?? "");
     if (!id) continue;
-    const dep = lista.find((d) => String(d.id) === id);
-    const atual = porId.get(id);
     const q = Number(s.quantidade);
-    porId.set(id, { id, nome: dep?.nome || s.local_estoque_nome || s.local_nome || "", saldo: q4((atual?.saldo ?? 0) + (Number.isFinite(q) ? q : 0)) });
+    saldoPorId.set(id, q4((saldoPorId.get(id) ?? 0) + (Number.isFinite(q) ? q : 0)));
+    nomePorId.set(id, s.local_estoque_nome || s.local_nome || "");
   }
-  return [...porId.values()].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  const comSaldo = (/** @type {string} */ id, /** @type {string} */ nome) => ({ id, nome, saldo: Array.isArray(saldos) ? saldoPorId.get(id) ?? 0 : null });
+  const ordem = (/** @type {{ nome: string }} */ a, /** @type {{ nome: string }} */ b) => a.nome.localeCompare(b.nome, "pt-BR");
+  if (produto && idsComRegistro(produto)) {
+    return depositosDaRegra(lista, produto).map((d) => comSaldo(String(d.id), d.nome || "")).sort(ordem);
+  }
+  if (!Array.isArray(saldos)) return lista.map((d) => ({ id: String(d.id), nome: d.nome || "", saldo: null }));
+  return [...saldoPorId.keys()].map((id) => comSaldo(id, lista.find((d) => String(d.id) === id)?.nome || nomePorId.get(id) || "")).sort(ordem);
 };
 
 /**

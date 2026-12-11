@@ -50,8 +50,13 @@ import {
  * Lote: no automático o servidor tira pelo vencimento (a tela não manda `lotes`); escolhido, a linha leva `lotes`.
  */
 
-/** Escolher o lote à mão: a linha leva `lotes` ao servidor (no automático, nada vai). */
-export const ESCOLHA_DE_LOTE = true;
+/**
+ * Escolher o lote à mão ("Escolher lote"): a linha leva `lotes` ao servidor (no automático, nada vai). DESLIGADO até o
+ * servidor e a porta do lançamento de atividade aceitarem `lotes` (hoje o servidor sempre tira pelo vencimento e a
+ * porta não passa o campo): ligado, a tela mostraria uma escolha que o estoque não seguiria. A tela da escolha
+ * (`LoteDoProduto` com `podeEscolher`) está pronta e testada; ligar é trocar para `true`.
+ */
+export const ESCOLHA_DE_LOTE = false;
 
 /** O campo do rascunho → as marcas de erro que ele limpa. @type {Record<string, string[]>} */
 const CAMPO_DO_ERRO = {
@@ -314,13 +319,14 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar }) {
       corpo.produtos = produtos.map((l) => {
         const p = produtosPorId.get(String(l.produto_id));
         const lotes = ESCOLHA_DE_LOTE && p?.controla_lote ? lotesDeEnvio(l.lotes) : null;
-        return {
-          produto_id: l.produto_id,
-          local_estoque_id: l.local_estoque_id,
-          unidade: l.unidade || (p ? unidadeDeEstoqueDoProduto(p) : "KG"),
-          quantidade: quantidadeDaLinha(l, p, ha),
-          ...(lotes && lotes.length ? { lotes } : {}),
-        };
+        const estoque = p ? unidadeDeEstoqueDoProduto(p) : "";
+        const unidade = l.unidade || estoque || "KG";
+        const texto = quantidadeDaLinha(l, p, ha);
+        // D-PROD-530: na unidade convertida, vai como nos outros lançamentos (unidade de lançamento + a conta em estoque).
+        const linha = p && unidade !== estoque
+          ? { unidade_lancamento: unidade, quantidade_lancamento: texto, quantidade_estoque: emEstoque(texto, p, unidade) }
+          : { unidade, quantidade: texto };
+        return { produto_id: l.produto_id, local_estoque_id: l.local_estoque_id, ...linha, ...(lotes && lotes.length ? { lotes } : {}) };
       });
     }
     if (vaiMaquinas) {
@@ -530,7 +536,7 @@ function LinhaCurta({ numero, nome, sub, tom, quantidade, onAbrir, testId }) {
  */
 function LinhaProduto({ numero, linha, produto, depositos, fazenda, ha, marcado, outrosUsos, devolve, onDepositoPadrao, onAbrir }) {
   const { saldos, carregando } = useSaldosDoProduto(fazenda, String(linha.produto_id || ""));
-  const lista = depositosDoProduto(saldos, depositos);
+  const lista = depositosDoProduto(saldos, depositos, produto);
   const padrao = depositoPadrao(lista);
   useEffect(() => {
     if (!linha.local_estoque_id && padrao && !carregando) onDepositoPadrao(padrao);

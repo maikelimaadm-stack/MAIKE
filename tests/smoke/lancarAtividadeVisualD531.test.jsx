@@ -1,7 +1,7 @@
 /**
  * D-PROD-531 — o lançamento de atividades no desenho aprovado, de ponta a ponta na tela: pasto → pílula Atividades →
  * quadros → lançar; produto com unidade convertida; depósito só os que têm o produto; lote automático (o vencido em
- * vermelho, sem confirmação); escolher lote com a soma; "Adicionar e incluir outro"; Lançadas com filtro, editar e
+ * vermelho, sem confirmação); escolher lote com a soma (a tela pronta; no lançamento, desligada até o servidor aceitar); "Adicionar e incluir outro"; Lançadas com filtro, editar e
  * excluir; a tela do menu com "+ Nova" (pasto primeiro). Serviços mockados (sem rede). Dados sintéticos.
  */
 import React from "react";
@@ -53,8 +53,8 @@ vi.mock("@/services/tarefaCadastroService", async (orig) => ({
     { id: "d3", nome: "GALPÃO" },
   ]),
   listarProdutosParaProcesso: vi.fn(async () => [
-    { id: "p1", nome: "UREIA", unidade_estoque: "KG", unidades_conversao: [{ sigla: "SC", operacao: "MULTIPLICA", fator: "50", ativa: true, uso_venda: true }] },
-    { id: "p2", nome: "HERBICIDA", unidade_estoque: "L", unidades_conversao: [], controla_lote: true },
+    { id: "p1", nome: "UREIA", unidade_estoque: "KG", locais_estoque_ids: ["d1", "d2"], unidades_conversao: [{ sigla: "SC", operacao: "MULTIPLICA", fator: "50", ativa: true, uso_venda: true }] },
+    { id: "p2", nome: "HERBICIDA", unidade_estoque: "L", locais_estoque_ids: ["d2"], unidades_conversao: [], controla_lote: true },
   ]),
   listarMaquinasParaProcesso: vi.fn(async () => []),
   listarImplementosParaProcesso: vi.fn(async () => []),
@@ -70,6 +70,10 @@ vi.mock("@/services/tarefaCadastroService", async (orig) => ({
 
 const { default: DetalhesArea } = await import("@/components/mapa/DetalhesArea");
 const { default: LancarAtividade } = await import("@/pages/LancarAtividade");
+const { ESCOLHA_DE_LOTE } = await import("@/components/lancar-atividade/TelaLancarAtividade");
+const { LoteDoProduto } = await import("@/components/lancar-atividade/TelasDosItens");
+const { contaDosLotes, lotesDeEnvio } = await import("@/components/lancar-atividade/regrasDaTela");
+const { produtosDeEnvio } = await import("@/apis/tarefas/processoAreaNativePort");
 
 if (!window.matchMedia) {
   window.matchMedia = (query) => ({ matches: false, media: query, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false });
@@ -87,6 +91,11 @@ const PROCESSO_COM_LANCADA = {
   ...PROCESSO,
   etapas: [{ ...ETAPA, situacao: "EM_ANDAMENTO", apontamentos: [{ id: "ap1", data: "2026-12-08", quantidade: 6, medido_em: "HA", produtos: [], maquinas: [], mao_de_obra: [] }] }],
 };
+
+const LOTES = [
+  { id: "l1", lote_fabricante: "24D-0901", data_validade: "2026-10-01", vencido: true, quantidade_disponivel: "4" },
+  { id: "l2", lote_fabricante: "24D-1104", data_validade: "2027-04-11", vencido: false, quantidade_disponivel: "26" },
+];
 
 const comCliente = (ui) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -137,12 +146,7 @@ beforeEach(() => {
         : [{ local_estoque_id: "d2", quantidade: "30.0000" }],
   }));
   mocks.listarLotesDisponiveis.mockReset();
-  mocks.listarLotesDisponiveis.mockImplementation(async () => ({
-    lotes: [
-      { id: "l1", lote_fabricante: "24D-0901", data_validade: "2026-10-01", vencido: true, quantidade_disponivel: "4" },
-      { id: "l2", lote_fabricante: "24D-1104", data_validade: "2027-04-11", vencido: false, quantidade_disponivel: "26" },
-    ],
-  }));
+  mocks.listarLotesDisponiveis.mockImplementation(async () => ({ lotes: LOTES }));
   Object.defineProperty(window.navigator, "onLine", { value: true, configurable: true });
 });
 afterEach(() => cleanup());
@@ -210,6 +214,15 @@ describe("produto", () => {
     fireEvent.change(screen.getByTestId("atividade-quantidade"), { target: { value: "15" } });
     expect(screen.getByTestId("atividade-em-estoque").textContent).toMatch(/= 750 kg no estoque/i);
     expect(screen.getByTestId("atividade-saldo").textContent).toMatch(/Saldo 1\.000 kg · fica 250 kg/i);
+    confirmar("Adicionar");
+    await screen.findByTestId("atividade-lancar");
+    expect(screen.getByTestId("atividade-linha-produto").textContent).toMatch(/SEDE · = 750 kg.*15 SC/);
+    confirmar("Lançar");
+    await waitFor(() => expect(mocks.lancarAvulso).toHaveBeenCalledTimes(1));
+    // Na unidade convertida, vai como nos outros lançamentos: a unidade de lançamento e a conta em estoque.
+    const enviados = mocks.lancarAvulso.mock.calls[0][0].produtos;
+    expect(enviados).toEqual([{ produto_id: "p1", local_estoque_id: "d1", unidade_lancamento: "SC", quantidade_lancamento: "15", quantidade_estoque: 750 }]);
+    expect(produtosDeEnvio(enviados)).toEqual([{ produto_id: "p1", local_estoque_id: "d1", unidade_lancamento: "SC", quantidade_lancamento: "15", quantidade: "750" }]);
   });
 
   it("'Adicionar e incluir outro' grava, abre a tela vazia e mostra o aviso verde", async () => {
@@ -254,24 +267,35 @@ describe("lote", () => {
     expect(linha.lotes).toBeUndefined();
   });
 
-  it("escolher lote: a soma tem de ser a quantidade; manda os lotes escolhidos", async () => {
+  it("enquanto o servidor não aceita a escolha, o lançamento não oferece 'Escolher lote'", async () => {
     await abrirHerbicida();
+    await screen.findByTestId("atividade-lote-auto");
+    expect(ESCOLHA_DE_LOTE).toBe(false);
+    expect(screen.queryByTestId("atividade-lote-alternar")).toBeNull();
+  });
+
+  it("escolher lote: 'Usando X de Y', a soma tem de ser a quantidade e volta para automático", async () => {
+    let escolha = /** @type {any} */ (null);
+    const Lote = ({ erro = false }) => {
+      const [e, setE] = React.useState(/** @type {any} */ (null));
+      escolha = e;
+      return <LoteDoProduto fazenda="e1" produtoId="p2" localId="d2" total={10} un="l" escolha={e} onEscolha={setE} erro={erro} podeEscolher />;
+    };
+    comCliente(<Lote />);
     await screen.findByTestId("atividade-lote-auto");
     fireEvent.click(screen.getByTestId("atividade-lote-alternar"));
     await screen.findByTestId("atividade-lote-manual");
     expect(screen.getByTestId("atividade-lote-alternar").textContent).toBe("Voltar para automático");
-    expect(screen.getByTestId("atividade-lote-usando").textContent).toMatch(/10 de 10/);
+    expect(screen.getByTestId("atividade-lote-usando").textContent).toMatch(/10 de 10/); // começa com a conta do automático
     fireEvent.change(screen.getByLabelText("Quantidade do lote 24D-0901"), { target: { value: "" } });
     expect(screen.getByTestId("atividade-lote-usando").textContent).toMatch(/6 de 10/);
-    confirmar("Adicionar");
-    expect(await screen.findByTestId("atividade-lote-erro")).toBeTruthy();
+    expect(contaDosLotes({ lotes: LOTES, total: 10, escolha }).erro).toBe("A soma dos lotes tem de ser a quantidade da linha.");
     fireEvent.change(screen.getByLabelText("Quantidade do lote 24D-1104"), { target: { value: "10" } });
-    confirmar("Adicionar");
-    await screen.findByTestId("atividade-lancar");
-    confirmar("Lançar");
-    await waitFor(() => expect(mocks.lancarAvulso).toHaveBeenCalledTimes(1));
-    const [linha] = mocks.lancarAvulso.mock.calls[0][0].produtos;
-    expect(linha.lotes).toEqual([{ estoque_lote_nota_id: "l2", quantidade: "10" }]);
+    expect(screen.getByTestId("atividade-lote-usando").textContent).toMatch(/10 de 10/);
+    expect(lotesDeEnvio(escolha)).toEqual([{ estoque_lote_nota_id: "l2", quantidade: "10" }]);
+    fireEvent.click(screen.getByTestId("atividade-lote-alternar"));
+    expect(await screen.findByTestId("atividade-lote-auto")).toBeTruthy();
+    expect(escolha).toBeNull();
   });
 });
 

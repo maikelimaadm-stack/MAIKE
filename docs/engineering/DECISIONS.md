@@ -14311,6 +14311,44 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - Links: rodapé da entrada, menu da conta no computador e seção "Privacidade e ajuda" na folha da conta do celular e no pop-up do iPhone.
   - Rewrites: `/excluir-conta` e também `/Excluir-Conta` (cada palavra em maiúscula). Em produção, as quatro rotas davam 404 porque a branch ainda não estava na `main`.
 
+## D-PROD-531 — Atividades no desenho aprovado: pílula no pasto, quadros, Lançadas e o lançamento em tela cheia
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: o lançamento de atividades no desenho aprovado (v7 a v16 do protótipo), com as peças e o jeito de gravar que o sistema já tem; empilhado sobre o PR de configuração (D-PROD-530) · **Build novo do app:** não precisa (só página: chega pela atualização automática)
+
+- **Decisão:**
+  1. **Mapa → Detalhes da Área:** nova pílula "Atividades" (só com a tela `pec-lancar-atividade`, ação Visualizar), com o número das etapas pendentes do pasto; o número fica vermelho quando alguma está atrasada. A pílula empilha a tela "Atividades do pasto" (`CascaDetalhe`), como as outras pílulas.
+  2. **Atividades do pasto:** os quadros dos Manejos do lote (`AcoesDoLote`) em três grupos. "Do planejamento" traz as etapas do pasto pela data, com Iniciar ou Continuar; a frase fica vermelha quando a etapa está atrasada. "Nova atividade" traz os tipos ativos em ordem alfabética, cada um com a frase curta. "Histórico › Lançadas" abre a lista. `AcoesDoLote` ganhou três opções que não mudam as telas que já usam: `manterOrdem`, `fraseAlerta` e `testId`.
+  3. **Lançadas:** filtro Todas / Planejado / Sem planejamento (as fichas do sistema), agrupadas por mês com o total de ha. A linha abre o detalhe com Voltar / Excluir / Editar, cada um pela permissão da tela.
+  4. **Lançar atividade em tela cheia:** `LancLoteDialogo` com a nova opção `telaCheia` (tela cheia no celular; no computador, a janela, sem o painel). Tem:
+     - o cartão fixo do serviço;
+     - a Data no campo de calendário do sistema (`CardData`; no iPhone, o do aparelho);
+     - a Área feita "de 🔒", com "Usar o que falta";
+     - "Terminou a etapa", só na etapa planejada;
+     - Produtos, Máquinas, Mão de obra e Observações.
+     Não tem rodapé de resumo: o ✓ do cabeçalho lança.
+  5. **Itens:** cada um é uma linha curta numerada, com "+ Adicionar …" tracejado (`LancLoteAdicionar`). Cada item abre a sua tela cheia por cima (‹ volta). A escolha é um campo que abre a lista com pesquisa: a folha da página no site e no Android, a lista do sistema no iPhone (D-PROD-485). "Tirar do lançamento" fica dentro da tela do item.
+  6. **Produto:**
+     - Depósito: só os que têm registro do produto, pela regra da D-PROD-530 (`src/lib/depositosDoProduto.js`), com o saldo ao lado. Fica travado sem produto. Já vem escolhido quando há um só; com mais de um, vem o de maior saldo.
+     - Unidade: a de estoque e as conversões ativas; travada sem conversão.
+     - Quantidade: a dica é dose × ha.
+     - "= X no estoque" aparece quando a unidade é outra; a barra do saldo fica verde, amarela (mais de 80%) ou vermelha.
+     - Na unidade convertida, a linha vai como nos outros lançamentos: `unidade_lancamento` + `quantidade_lancamento` + a conta em estoque, que o servidor confere (D-PROD-530).
+  7. **Lote:** é automático pelo vencimento, numa caixa cinza com uma linha por lote usado. O lote vencido entra só com o nome em vermelho, sem aviso nem confirmação. No automático a tela não manda `lotes`.
+     A escolha à mão ("Escolher lote", com "Usando X de Y", a soma igual à quantidade e "Voltar para automático") está pronta (`LoteDoProduto`), mas fica **desligada** (`ESCOLHA_DE_LOTE = false`). Hoje o servidor sempre tira pelo vencimento e a porta não passa `lotes`; com a escolha ligada, a tela mostraria lotes que o estoque não seguiria. Para ligar, basta trocar para `true` quando o servidor aceitar.
+  8. **"Adicionar e incluir outro …"** aparece só ao adicionar. Grava o item e abre a tela vazia com a nota verde "X adicionado · N no lançamento".
+  9. **Máquina:** a máquina é um campo de lista; o Implemento tem pesquisa ("Só a máquina" mais os implementos). Tem o horímetro inicial e final e o uso em horas.
+  10. **Menu Manejo → Atividades** (`LancarAtividade`, nova página e rota): as Lançadas de todos os pastos, com o mesmo filtro e o pasto na linha. "+ Nova" pergunta o pasto e depois mostra os mesmos quadros.
+- Só a camada visual. Servidor, schema, migração e porta ficam como o PR de configuração deixou. Cores, letras, cartões, campos, fichas, folhas e o ✓ são as peças do sistema; o CSS novo (`src/styles/lancar-atividade.css`) só arruma as peças, com os tokens `--ds-*`. Igual no app e no site (R14) e no iPhone e no Android (R15).
+- **Diferenças do desenho:**
+  - A Área é obrigatória, porque o servidor exige `quantidade`.
+  - O Implemento não mostra o tipo, porque a lista de implementos não tem tipo.
+  - A escolha de lote está desligada (item 7).
+- **Ficou de fora (anotado):**
+  - A tela cheia valeria também para os lançamentos pecuários (não mudou aqui).
+  - O "Lançar etapa" da tela Planejamento (`ProcessosArea`) continua no formulário antigo.
+  - O saldo e os lotes vêm das consultas do Estoque: quem não tem permissão no Estoque vê os depósitos sem saldo, e o lote "sai pelo vencimento".
+- Relatório: `MAIKE-ATIVIDADES-VISUAL-D531-REPORT.md`.
+
 ## D-PROD-530 — Atividades (configuração, sem visual): o lançamento sem planejamento no servidor, os depósitos do produto só com registro, o lote automático e a unidade de lançamento (a migração aguarda o GO do dono)
 
 **Data:** 2026-12-11 · **Origem:** pedido do dono: terminar a parte de configuração do lançamento de atividades (sem a parte visual, que vai em outra PR) · **Migration:** `20261219100000_atividades_avulsa` — **PENDENTE DO GO DO DONO, NÃO APLICADA em banco real** (só no PostgreSQL descartável dos testes) · **Servidor:** rotas `/processos-area/avulsos` e o campo `locais_estoque_ids` nas opções de produto · **Build novo do app:** não (nada visual nesta PR)
