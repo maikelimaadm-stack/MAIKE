@@ -6,7 +6,7 @@ import { SCHEMA_ID_DO_APARELHO } from '../../shared/idempotency/idDoAparelho.js'
 import { SCHEMA_VERSAO_ESPERADA } from '../../shared/sincronizacao/versaoDoRegistro.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { listar, criar, atualizar, excluir, buscarPorId, elegibilidadeExclusao, comoLotePublico, mudancas } from './loteService.js';
-import { schemaMudancas } from '../../shared/sincronizacao/mudancasIncrementais.js';
+import { schemaMudancas, schemaConferencia, conferirExistentes } from '../../shared/sincronizacao/mudancasIncrementais.js';
 import { elegibilidadeCorrecaoEntrada, corrigirEntradaLote, CAMPOS_ADMINISTRATIVOS_DA_ENTRADA } from './loteCorrecaoEntradaService.js';
 import { autorizar, porTela, telaPermite, mapaPermite, TELAS } from '../../shared/auth/autorizacaoTela.js';
 import { comNomesNovos } from './nomesDaEntrada.js';
@@ -267,6 +267,11 @@ export const registrarLoteRoutes = async (app) => {
   app.get('/lotes/mudancas', { onRequest: [app.autenticar], schema: schemaMudancas() }, async (request) => {
     exigirAuthContext(request.contexto.auth);
     return mudancas(request.contexto, /** @type {any} */ (request.query ?? {}));
+  });
+  // D-PROD-557: dos ids que o aparelho guardou, quais não existem mais (saíram sem passar pelo histórico).
+  app.post('/lotes/mudancas/conferir', { onRequest: [app.autenticar], schema: schemaConferencia() }, async (request) => {
+    const auth = exigirAuthContext(request.contexto.auth);
+    return conferirExistentes({ clienteId: auth.clienteId, modelo: 'entradaAnimais', ids: /** @type {any} */ (request.body ?? {}).ids });
   });
 
   // MAIKE-LOTES-R1: leitura por id (inclui excluído logicamente) e elegibilidade de exclusão.

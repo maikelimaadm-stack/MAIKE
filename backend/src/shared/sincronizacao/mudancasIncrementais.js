@@ -158,3 +158,47 @@ export const consultarMudancas = async ({ clienteId, query, modelo, entidadeAudi
     recarregar: false,
   };
 };
+
+/** D-PROD-557: ids por pedido de conferência (o aparelho manda em blocos). */
+export const LIMITE_CONFERENCIA = 2000;
+
+/** Schema do corpo das rotas `/…/mudancas/conferir` (objeto novo a cada rota: o Fastify o marca). */
+export const schemaConferencia = () => ({
+  body: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['ids'],
+    properties: {
+      ids: {
+        type: 'array',
+        maxItems: LIMITE_CONFERENCIA,
+        items: { type: 'string', pattern: '^[A-Za-z0-9_-]{1,64}$' },
+      },
+    },
+  },
+});
+
+/**
+ * D-PROD-557 — conferência do que o aparelho guardou: dos ids que ele tem na cópia, quais NÃO
+ * existem mais no servidor. Cobre o que saiu do banco sem passar pelo histórico de auditoria
+ * (limpeza feita direto no banco, restauração, histórico podado): a sincronização por `desde`
+ * nunca saberia dessas exclusões, e a cópia do aparelho ficaria com o registro para sempre.
+ *
+ * Só diz o que não existe fisicamente; a exclusão lógica continua chegando por `excluidos`.
+ * Tenant só do auth_context (R11): quem chama passa `clienteId` da autenticação, e um id de
+ * outro tenant volta como ausente (nunca é revelado).
+ *
+ * @param {{ clienteId: string, modelo: string, ids: string[] }} p
+ * @returns {Promise<{ ausentes: string[] }>}
+ */
+export const conferirExistentes = async ({ clienteId, modelo, ids }) => {
+  const pedidos = [...new Set((Array.isArray(ids) ? ids : []).map(String))].slice(0, LIMITE_CONFERENCIA);
+  if (pedidos.length === 0) return { ausentes: [] };
+  const prisma = /** @type {any} */ (getPrismaClient());
+  const existentes = await prisma[modelo].findMany({
+    where: { cliente_id: clienteId, id: { in: pedidos } },
+    select: { id: true },
+  });
+  const ha = new Set(existentes.map((/** @type {{id: string}} */ r) => String(r.id)));
+  return { ausentes: pedidos.filter((id) => !ha.has(id)) };
+};
