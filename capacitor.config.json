@@ -5,6 +5,9 @@
   "android": {
     "allowMixedContent": false
   },
+  "ios": {
+    "allowsLinkPreview": false
+  },
   "server": {
     "androidScheme": "https",
     "iosScheme": "capacitor"
