@@ -14311,6 +14311,21 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - Links: rodapé da entrada, menu da conta no computador e seção "Privacidade e ajuda" na folha da conta do celular e no pop-up do iPhone.
   - Rewrites: `/excluir-conta` e também `/Excluir-Conta` (cada palavra em maiúscula). Em produção, as quatro rotas davam 404 porque a branch ainda não estava na `main`.
 
+## D-PROD-537 — Termos, Privacidade e Suporte abrem como página web, no navegador interno do sistema
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: os itens Termos, Privacidade e Suporte abriam "tudo meio junto" dentro do app; ele quer profissional, como no app de referência, em que a página de privacidade abre como página web dentro do app, e não como tela do app · **Build novo do app:** não no iOS (o navegador interno já está no pacote, D-PROD-461); no Android o navegador interno entra no próximo build (o `cap sync` do CI registra o plugin) e, até lá, a página abre no navegador do aparelho
+
+- **Decisão:**
+  1. **Função única** `abrirPaginaPublica(pagina)` em `src/lib/nativo/abrirPaginaPublica.js`, para `privacidade`, `termos`, `suporte` e `excluir-conta`. No app (iOS e Android) abre o navegador interno do sistema (`Browser.open`): no iOS a folha do navegador do sistema, no Android a aba personalizada; fechar volta ao app. No site, abre numa aba nova (`window.open`, `noopener`). Sem o navegador interno (pacote antigo), a aba nova, que o sistema leva ao navegador.
+  2. **Endereço absoluto:** no app a origem é a do pacote (`capacitor://localhost` / `https://localhost`), então o endereço usa o site oficial, `SITE_OFICIAL` (`https://www.makgestao.com`, em `src/lib/legal/infoLegal.js`, o mesmo das notas da loja). No site vale a origem em que a pessoa está (produção ou prévia).
+  3. **Pontos de menu:** a folha da conta do celular (grupo "Ajuda"), o menu da conta no computador (grupo "Ajuda") e o rodapé da tela de entrada (com "Excluir conta"). Nenhum deles navega mais para a rota dentro do app. A Minha conta e as Configurações Gerais não têm esses itens.
+  4. **Volta ao menu:** na folha da conta, as linhas de Ajuda têm `ficaAberta` (novo no `FolhaDeMenu`): a folha não fecha ao tocar, o navegador abre por cima e fechar o navegador volta à mesma folha.
+  5. **Lista agrupada limpa:** as três linhas seguem no grupo "Ajuda" (ícone de contorno, título, › no fim); no menu do computador entra a › no fim das três.
+- **R14 (paridade):** o mesmo comportamento no site, no app do iPhone e no do Android; no aparelho, o componente do sistema.
+- **Não muda:** os nomes dos itens, o menu de baixo (barra de abas), as páginas públicas e as rotas `/privacidade`, `/termos`, `/suporte` e `/excluir-conta` (continuam abrindo direto pelo endereço), a troca de senha.
+- **Numeração:** a `main` indica `Próxima decisão: D-PROD-533`; esta é a **D-PROD-537**, pedida pela missão (as D-PROD-533 a 536 ficam para as PRs paralelas). O marcador passa a D-PROD-538. Conferir de novo antes do merge (regra A5).
+- **Relatório:** [`MAIKE-TERMOS-SUPORTE-NAVEGADOR-D537-REPORT.md`](./MAIKE-TERMOS-SUPORTE-NAVEGADOR-D537-REPORT.md).
+
 ## D-PROD-532 — Tabela padrão, registro e lançamento no modelo aprovado
 
 **Data:** 2026-12-11 · **Origem:** pedidos do proprietário: "vamos ver como poderia melhorar a minha tabela para ficar padrão e meus campos de lançamentos" e "pode implementar o modelo visual da tabela registro e lançamento", sem mudar os menus de baixo, os botões e os nomes · **Build novo do app:** não; chega pela atualização automática da página
@@ -14510,4 +14525,4 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Não muda:** os lançamentos, o rebanho, o mapa e as FKs de autoria.
 - **Relatório:** [`MAIKE-EXCLUIR-CONTA-D512-REPORT.md`](./MAIKE-EXCLUIR-CONTA-D512-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-533 -->
+<!-- Próxima decisão: D-PROD-538 -->

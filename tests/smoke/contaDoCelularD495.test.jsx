@@ -147,7 +147,8 @@ describe("D-PROD-495 — a conta no celular", () => {
     await waitFor(() => expect(screen.queryByTestId("folha-da-conta")).toBeNull());
   });
 
-  it("C1b: a folha traz 'Ajuda' com os links legais, e escolher navega para a rota; o iPhone abre a mesma folha", async () => {
+  it("C1b: a folha traz 'Ajuda' com os links legais, e escolher abre a página pública (D-PROD-537); o iPhone abre a mesma folha", async () => {
+    const abrir = vi.spyOn(window, "open").mockImplementation(() => null);
     await montar();
     // D-PROD-521: o iPhone não recebe mais a lista por um menu do sistema — abre esta mesma folha
     expect(menuDoTopo("conta")).toBeNull();
@@ -166,8 +167,12 @@ describe("D-PROD-495 — a conta no celular", () => {
     }
     // D-PROD-529: excluir a conta fica dentro da Minha conta
     expect(within(menu).queryByRole("menuitem", { name: "Excluir conta" })).toBeNull();
+    // D-PROD-537: no site a página pública abre numa aba nova, e a folha fica aberta (fechar a página volta a ela)
     await clicar(within(menu).getByRole("menuitem", { name: "Suporte" }));
-    expect(screen.queryByTestId("folha-da-conta")).toBeNull();
+    expect(abrir).toHaveBeenCalledWith(`${window.location.origin}/suporte`, "_blank", "noopener,noreferrer");
+    expect(screen.getByTestId("folha-da-conta")).toBeTruthy();
+    expect(screen.queryByTestId("pagina")).toBeTruthy();
+    abrir.mockRestore();
   });
 
   it("C2: 'Trocar empresa' abre a lista de empresas inteira, com ✓ na atual; escolher troca a empresa", async () => {

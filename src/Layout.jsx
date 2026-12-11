@@ -14,7 +14,7 @@ import {
 } from "@/hooks/useEmpresaSelecionadaId";
 import {
   LogOut, CloudDownload, Map, ChevronDown, ChevronLeft, Search, X, EyeOff, Eye,
-  Building2, Check, Droplet, Folder, House, LayoutGrid, Loader2,
+  Building2, Check, ChevronRight, Droplet, Folder, House, LayoutGrid, Loader2,
   CircleHelp, FileText, Hand, Settings, UserRound } from
 "lucide-react";
 import { useQuery } from "@tanstack/react-query";
@@ -38,6 +38,7 @@ import { abrirDadosOffline } from "@/components/offline/DadosOffline";
 import BotaoSincronizacao from "@/components/offline/BotaoSincronizacao";
 import { LinhaDaSincronia, SubtituloDoTopo } from "@/components/offline/SincroniaNoTopo";
 import FolhaDeMenu from "@/components/common/FolhaDeMenu";
+import { abrirPaginaPublica } from "@/lib/nativo/abrirPaginaPublica";
 import { EVENTO_APP_ATUALIZADO, versaoDoApp } from "@/lib/app/atualizacaoAutomatica";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -636,9 +637,10 @@ function LayoutShell({ children, currentPageName }) {
       titulo: "Ajuda",
       emLinha: true,
       filhos: [
-        { id: "legal:privacidade", titulo: "Política de Privacidade", simbolo: "hand.raised", abre: true },
-        { id: "legal:termos", titulo: "Termos de Uso", simbolo: "doc.text", abre: true },
-        { id: "legal:suporte", titulo: "Suporte", simbolo: "questionmark.circle", abre: true },
+        // D-PROD-537: abrem a página pública no navegador interno do sistema, por cima da folha, que fica aberta.
+        { id: "legal:privacidade", titulo: "Política de Privacidade", simbolo: "hand.raised", abre: true, ficaAberta: true },
+        { id: "legal:termos", titulo: "Termos de Uso", simbolo: "doc.text", abre: true, ficaAberta: true },
+        { id: "legal:suporte", titulo: "Suporte", simbolo: "questionmark.circle", abre: true, ficaAberta: true },
       ],
     },
     { id: "grupo-sair", titulo: "", emLinha: true, filhos: [{ id: "sair", titulo: "Sair", destrutivo: true, centro: true }] },
@@ -653,8 +655,8 @@ function LayoutShell({ children, currentPageName }) {
     else if (id === "tema") setTemaAberto(true);
     else if (id === "sair") void handleLogout();
     else if (id.startsWith("tema:")) tema.trocar(id.slice(5));
-    // páginas legais públicas (privacidade, termos, suporte)
-    else if (id.startsWith("legal:")) navigate(`/${id.slice(6)}`);
+    // páginas legais públicas (privacidade, termos, suporte): página web, não tela do app (D-PROD-537)
+    else if (id.startsWith("legal:")) void abrirPaginaPublica(id.slice(6));
   };
   // D-PROD-521: o usuário abre a folha da página em todo celular (no iPhone também, no lugar do pop-up do sistema da
   // D-PROD-506), no modelo único: título à esquerda, "Concluído" à direita, pesquisa e grupos em cartões.
@@ -740,9 +742,10 @@ function LayoutShell({ children, currentPageName }) {
         </ItemDoMenu>
         <DropdownMenuSeparator />
         <RotuloTema className="text-xs text-slate-500 font-normal">Ajuda</RotuloTema>
-        <ItemDoMenu className="text-xs" onSelect={() => navigate("/privacidade")}><Hand className="w-3 h-3 mr-2" />Política de Privacidade</ItemDoMenu>
-        <ItemDoMenu className="text-xs" onSelect={() => navigate("/termos")}><FileText className="w-3 h-3 mr-2" />Termos de Uso</ItemDoMenu>
-        <ItemDoMenu className="text-xs" onSelect={() => navigate("/suporte")}><CircleHelp className="w-3 h-3 mr-2" />Suporte</ItemDoMenu>
+        {/* D-PROD-537: a página pública abre numa aba nova (no app, no navegador interno do sistema). */}
+        <ItemDoMenu className="text-xs" data-testid="ajuda-privacidade" onSelect={() => { void abrirPaginaPublica("privacidade"); }}><Hand className="w-3 h-3 mr-2" />Política de Privacidade<ChevronRight className="ml-auto w-3 h-3 text-slate-400" aria-hidden /></ItemDoMenu>
+        <ItemDoMenu className="text-xs" data-testid="ajuda-termos" onSelect={() => { void abrirPaginaPublica("termos"); }}><FileText className="w-3 h-3 mr-2" />Termos de Uso<ChevronRight className="ml-auto w-3 h-3 text-slate-400" aria-hidden /></ItemDoMenu>
+        <ItemDoMenu className="text-xs" data-testid="ajuda-suporte" onSelect={() => { void abrirPaginaPublica("suporte"); }}><CircleHelp className="w-3 h-3 mr-2" />Suporte<ChevronRight className="ml-auto w-3 h-3 text-slate-400" aria-hidden /></ItemDoMenu>
         <DropdownMenuSeparator />
         <RotuloTema className="text-xs text-slate-500 font-normal">Tema</RotuloTema>
         <GrupoTema value={tema.preferencia} onValueChange={tema.trocar} data-testid="seletor-tema">
