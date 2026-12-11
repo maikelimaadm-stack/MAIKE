@@ -1541,6 +1541,8 @@ html[data-tema="escuro"] .ring-emerald-400).
 
 ## Regras exatamente repetidas — candidatas, não remoção automática
 
+> Repetição real = mesmo contexto (cadeia de at-rules/keyframes + seletor + corpo). `exactRepeatedRules` usa essa chave; a contagem antiga sem contexto virou `exactRepeatedRulesSemContexto` (informativa; passos de keyframes e @media diferentes aparecem nela como falso positivo). Ver MAIKE-G4-CSS-REPETIDO.md.
+
 A igualdade de seletor/declaracões não prova conflito: contexto de media query, ordem e tema podem exigir repetição. Nenhuma dessas ocorrências foi removida cegamente. A fatia remove as três definições de perfil motion do CSS e centraliza seus valores nos adaptadores, e unifica o contrato de mutabilidade das duas chaves.
 
 - `src/styles/base1-design.css:502`; `src/styles/base1-design.css:507`

@@ -1,13 +1,14 @@
 /**
  * Remove regras CSS repetidas SOMENTE quando for seguro (conservador):
- * mesmo arquivo, mesmo contexto (at-rules/regra pai), mesmo seletor, mesmo corpo, e nenhuma
- * regra intermediária no mesmo arquivo/contexto declara propriedade em comum. Fica a última.
- * Grupos entre arquivos/contextos diferentes só são listados.
+ * mesmo contexto (cadeia de at-rules/keyframes/regra pai), mesmo seletor, mesmo corpo, e nenhuma
+ * regra intermediária (na ordem real de cascata: src/index.css) declara propriedade em comum.
+ * Fica a última (a posterior já vale). Ordem não provada => só lista.
  * Uso: node scripts/dev/resolver-css-repetido.mjs [--apply] [--json saida.json]
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import postcss from 'postcss';
+import { agruparRegras } from './css-repetido-lib.mjs';
 
 const apply = process.argv.includes('--apply');
 const jsonIdx = process.argv.indexOf('--json');
@@ -17,56 +18,52 @@ const files = [...new Set([
   ...execFileSync('git', ['ls-files', '--others', '--exclude-standard'], { encoding: 'utf8' }).trim().split('\n').filter(Boolean),
 ])].filter((f) => /^(src\/)/.test(f) && f.endsWith('.css'));
 
-const ctxOf = (node) => {
-  const parts = [];
-  for (let p = node.parent; p && p.type !== 'root'; p = p.parent) parts.unshift(p.type === 'atrule' ? `@${p.name} ${p.params}` : p.selector);
-  return parts.join(' > ');
-};
-const bodyOf = (r) => r.nodes.filter((n) => n.type === 'decl').map((d) => `${d.prop}:${d.value}${d.important ? '!important' : ''}`).join(';');
+const { parsed, comContexto: groups } = agruparRegras(files);
 
-const parsed = new Map();
-const groups = new Map(); // selector+body -> ocorrências (todas, na ordem de arquivo)
-for (const file of files) {
-  const root = postcss.parse(readFileSync(file, 'utf8'), { from: file });
-  const rules = [];
-  root.walkRules((r) => {
-    const body = bodyOf(r);
-    if (!body) return;
-    const o = { file, rule: r, line: r.source.start.line, ctx: ctxOf(r), selector: r.selector, body, idx: rules.length, props: new Set(r.nodes.filter((n) => n.type === 'decl').map((d) => d.prop)) };
-    rules.push(o);
-    const k = r.selector + '{' + body + '}';
-    (groups.get(k) || groups.set(k, []).get(k)).push(o);
-  });
-  parsed.set(file, { root, rules });
-}
+// Ordem real de cascata: @import de src/index.css. Arquivo importado também por JS/outro CSS => ordem não provada.
+const ordem = [...readFileSync('src/index.css', 'utf8').matchAll(/@import\s+"\.\/([^"]+)"/g)].map((m) => 'src/' + m[1]);
+const importadoFora = (f) => {
+  const base = f.split('/').pop();
+  return execFileSync('git', ['grep', '-l', '-F', base, '--', 'src', ':!src/index.css'], { encoding: 'utf8' }).split('\n').filter(Boolean)
+    .some((x) => readFileSync(x, 'utf8').split('\n').some((l) => /import|@import/.test(l) && l.includes(base)));
+};
+const provaOrdem = new Map();
+const ordemProvada = (f) => {
+  if (!provaOrdem.has(f)) { let ok = ordem.includes(f); try { if (ok && importadoFora(f)) ok = false; } catch { /* git grep sem resultado */ } provaOrdem.set(f, ok); }
+  return provaOrdem.get(f);
+};
+const relacionada = (a, b) => a === b || a.startsWith(b + '-') || b.startsWith(a + '-') || a === 'all' || b === 'all';
+const tocaEmComum = (props, x) => [...props].some((p) => !p.startsWith('--') ? [...x.props].some((q) => relacionada(p, q)) : x.props.has(p));
+// regras em ordem global de cascata (só arquivos de ordem provada)
+const global = ordem.filter((f) => parsed.has(f)).flatMap((f) => parsed.get(f).rules);
+const posGlobal = new Map(global.map((r, i) => [r, i]));
 
 const removed = [];
 const remaining = [];
 for (const occ of groups.values()) {
   if (occ.length < 2) continue;
-  const key = (o) => o.file + '|' + o.ctx;
-  const sub = new Map();
-  for (const o of occ) (sub.get(key(o)) || sub.set(key(o), []).get(key(o))).push(o);
   const motivos = [];
-  for (const list of sub.values()) {
-    if (list.length < 2) continue;
-    const { rules } = parsed.get(list[0].file);
-    for (let i = 0; i < list.length - 1; i++) {
-      const a = list[i];
-      const b = list[i + 1];
-      const conflito = rules.slice(a.idx + 1, b.idx).find((x) => x.ctx === a.ctx && !list.includes(x) && [...a.props].some((p) => x.props.has(p)));
+  // ordena por cascata quando todas têm ordem provada; senão mantém ordem de arquivo
+  const todasProvadas = occ.every((o) => ordemProvada(o.file));
+  const lista = todasProvadas ? [...occ].sort((x, y) => posGlobal.get(x) - posGlobal.get(y)) : occ;
+  for (let i = 0; i < lista.length - 1; i++) {
+    const a = lista[i];
+    const b = lista[i + 1];
+    if (a.file === b.file) {
+      const { rules } = parsed.get(a.file);
+      const conflito = rules.slice(a.idx + 1, b.idx).find((x) => x.ctx === a.ctx && !lista.includes(x) && tocaEmComum(a.props, x));
       if (conflito) motivos.push(`${a.file}:${a.line} e :${b.line} — regra intermediária (linha ${conflito.line}) declara propriedade em comum`);
       else { removed.push({ file: a.file, line: a.line, keptLine: b.line, selector: a.selector, ctx: a.ctx }); a.remove = true; }
+    } else if (!todasProvadas) {
+      motivos.push(`${a.file}:${a.line} e ${b.file}:${b.line} — ordem de importação não provada (arquivo importado fora de src/index.css)`);
+    } else {
+      const conflito = global.slice(posGlobal.get(a) + 1, posGlobal.get(b)).find((x) => !lista.includes(x) && tocaEmComum(a.props, x));
+      if (conflito) motivos.push(`${a.file}:${a.line} e ${b.file}:${b.line} — regra intermediária (${conflito.file}:${conflito.line}) declara propriedade em comum`);
+      else { removed.push({ file: a.file, line: a.line, keptFile: b.file, keptLine: b.line, selector: a.selector, ctx: a.ctx }); a.remove = true; }
     }
   }
   const surv = occ.filter((o) => !o.remove);
-  if (surv.length > 1) {
-    const arquivos = new Set(surv.map((o) => o.file));
-    const ctxs = new Set(surv.map((o) => o.ctx));
-    if (arquivos.size > 1) motivos.push('arquivos diferentes (não removido)');
-    if (ctxs.size > 1) motivos.push('contextos diferentes (at-rule/regra pai)');
-    remaining.push({ selector: surv[0].selector, ocorrencias: surv.map((o) => ({ file: o.file, line: o.line, ctx: o.ctx })), motivos: [...new Set(motivos)] });
-  }
+  if (surv.length > 1) remaining.push({ selector: surv[0].selector, ocorrencias: surv.map((o) => ({ file: o.file, line: o.line, ctx: o.ctx })), motivos: [...new Set(motivos)] });
 }
 
 if (apply) {
