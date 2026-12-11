@@ -137,7 +137,8 @@ describe('D-PROD-162 — migration CONTRACT do Patrimônio simplificado (Postgre
     // MAIKE-SITUACAO-CAPIM: a EXPAND do crescimento do capim por situação, também posterior: agora 52.
     // MAIKE-EXCLUIR-CONTA: a EXPAND da exclusão de conta (excluido_em em Usuario e Cliente), também posterior: agora 53.
     // MAIKE-DONO-ORGANIZACAO: a EXPAND do dono da organização (Cliente.dono_usuario_id), também posterior: agora 54.
-    assert.equal(MIGRATIONS_PARTIDA, TOTAL_MIGRATIONS - 54, 'todas as pastas menos esta CONTRACT, a D-PROD-190, a D-PROD-193, a D-PROD-200, a D-PROD-202, a D-PROD-203, a D-PROD-205, a D-PROD-206, a D-PROD-207, a D-PROD-208, a D-PROD-209, a D-PROD-210, a D-PROD-211, a D-PROD-215, a D-PROD-216, a D-PROD-217, a D-PROD-219, a D-PROD-223, a D-PROD-249, a D-PROD-257, a D-PROD-259, a D-PROD-264, a D-PROD-265, a D-PROD-272, a D-PROD-274, a D-PROD-276, a D-PROD-279 e a D-PROD-283');
+    // ID Global: a EXPAND da registro_global, também posterior: agora 55.
+    assert.equal(MIGRATIONS_PARTIDA, TOTAL_MIGRATIONS - 55, 'todas as pastas menos esta CONTRACT, a D-PROD-190, a D-PROD-193, a D-PROD-200, a D-PROD-202, a D-PROD-203, a D-PROD-205, a D-PROD-206, a D-PROD-207, a D-PROD-208, a D-PROD-209, a D-PROD-210, a D-PROD-211, a D-PROD-215, a D-PROD-216, a D-PROD-217, a D-PROD-219, a D-PROD-223, a D-PROD-249, a D-PROD-257, a D-PROD-259, a D-PROD-264, a D-PROD-265, a D-PROD-272, a D-PROD-274, a D-PROD-276, a D-PROD-279 e a D-PROD-283');
     assert.equal(h.contract_concluida + h.contract_aberta, 0);
     assert.equal(partida.tabelas, 88);
     // D-PROD-190/191/198: as migrations que dependem do formato novo não estão na partida (nem as tabelas delas).
