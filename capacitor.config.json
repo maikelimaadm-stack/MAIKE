@@ -7,7 +7,8 @@
     "webContentsDebuggingEnabled": false
   },
   "ios": {
-    "allowsLinkPreview": false
+    "allowsLinkPreview": false,
+    "webContentsDebuggingEnabled": false
   },
   "server": {
     "androidScheme": "https",
@@ -24,8 +25,5 @@
       "channelUrl": "",
       "updateUrl": ""
     }
-  },
-  "ios": {
-    "webContentsDebuggingEnabled": false
   }
 }

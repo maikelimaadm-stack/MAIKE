@@ -109,8 +109,8 @@ describe("ios-nativo.css", () => {
 describe("capacitor.config.json", () => {
   it("ios.allowsLinkPreview=false e o resto igual", () => {
     const c = JSON.parse(ler("capacitor.config.json"));
-    expect(c.ios).toEqual({ allowsLinkPreview: false });
-    expect(c.android).toEqual({ allowMixedContent: false });
+    expect(c.ios).toEqual({ allowsLinkPreview: false, webContentsDebuggingEnabled: false });
+    expect(c.android).toEqual({ allowMixedContent: false, webContentsDebuggingEnabled: false });
     expect(c.server).toEqual({ androidScheme: "https", iosScheme: "capacitor" });
   });
 });
