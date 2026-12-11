@@ -572,36 +572,48 @@ export default function CadastroListaChrome({
     </div>
   ) : null;
 
-  // D-PROD-521 — no celular, a linha das ferramentas da lista: os filtros rápidos à esquerda e, à direita, a lupa, a
-  // troca de visualização e o ⚡, como na lista do app de referência (pesquisa ao lado do filtro).
-  const ferramentasDoCelular =
-    buscaNoCelular || trocaDeVisualizacao || menuDaListaNoCelular ? (
-      <div className="mk-ferr__btns">
-        {buscaNoCelular ? (
-          <IconBtn
-            aria-label="Pesquisar"
-            title="Pesquisar"
-            aria-pressed={campoDaBuscaAVista}
-            className={searchActive ? "is-filter-on" : undefined}
-            onClick={() => (campoDaBuscaAVista ? fecharBusca() : setBuscaAberta(true))}
-            data-testid="busca-da-tela"
-          >
-            <Search className="h-4 w-4" aria-hidden />
-          </IconBtn>
-        ) : null}
+  // D-PROD-521 / D-PROD-522 — no celular, a linha das ferramentas da lista: os filtros rápidos à esquerda e, à
+  // direita, só a lupa (pesquisa ao lado do filtro, como no app de referência). A troca de visualização e o ⚡ ficam
+  // junto do botão de Novo, embaixo (`juntoDoNovo`).
+  const ferramentasDoCelular = buscaNoCelular ? (
+    <div className="mk-ferr__btns">
+      <IconBtn
+        aria-label="Pesquisar"
+        title="Pesquisar"
+        aria-pressed={campoDaBuscaAVista}
+        className={searchActive ? "is-filter-on" : undefined}
+        onClick={() => (campoDaBuscaAVista ? fecharBusca() : setBuscaAberta(true))}
+        data-testid="busca-da-tela"
+      >
+        <Search className="h-4 w-4" aria-hidden />
+      </IconBtn>
+    </div>
+  ) : null;
+  const juntoDoNovo =
+    trocaDeVisualizacao || menuDaListaNoCelular ? (
+      <>
         {trocaDeVisualizacao ? (
-          <IconBtn
+          <button
+            type="button"
+            className="mk-dial__extra"
             aria-label={trocaDeVisualizacao.rotulo}
             title={trocaDeVisualizacao.rotulo}
             onClick={() => onViewModeChange?.(trocaDeVisualizacao.para)}
             data-testid="troca-de-visualizacao"
           >
-            <trocaDeVisualizacao.Icone className="h-4 w-4" aria-hidden />
-          </IconBtn>
+            <trocaDeVisualizacao.Icone aria-hidden />
+          </button>
         ) : null}
-        {menuDaListaNoCelular ? <MenuDaTela menu={menuDaListaNoCelular} className="mg-act-ic mk-ferr__btn" /> : null}
-      </div>
+        {menuDaListaNoCelular ? <MenuDaTela menu={menuDaListaNoCelular} className="mk-dial__extra" /> : null}
+      </>
     ) : null;
+  // D-PROD-522 — com a pesquisa à vista, a barra de baixo e o botão de Novo saem (no iPhone, a do sistema também,
+  // porque a âncora some), e a pesquisa fica sozinha embaixo, acima do teclado.
+  useEffect(() => {
+    if (!campoDaBuscaAVista || typeof document === "undefined") return undefined;
+    document.body.classList.add("mk-busca-aberta");
+    return () => document.body.classList.remove("mk-busca-aberta");
+  }, [campoDaBuscaAVista]);
 
   const barraNoCabecalho = Boolean(shellDoCelular && recordMode && recordEditing && secondaryToolsLocked);
 
@@ -1042,9 +1054,14 @@ export default function CadastroListaChrome({
       </div>
       {recordPager}
       {mobileV2 && barraDeSelecao ? (
-        <CadastroBarraSelecao texto={textoSelecao} acoes={acoesDaSelecao} />
+        <>
+          <CadastroBarraSelecao texto={textoSelecao} acoes={acoesDaSelecao} />
+          {/* D-PROD-522: na seleção o "+" sai, mas a troca de visualização e o ⚡ ficam, acima da barra de seleção */}
+          {juntoDoNovo ? <CadastroMobileDial acoes={[]} extras={juntoDoNovo} acimaDaSelecao /> : null}
+        </>
       ) : mobileV2 ? (
         <CadastroMobileDial
+          extras={juntoDoNovo}
           acoes={[
             ...acoesDaSelecao.filter((a) => a.key === "excluir").map((a) => ({
               ...a,

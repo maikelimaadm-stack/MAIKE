@@ -104,22 +104,25 @@ describe("B1 — celular: tabela, cards e registro em leitura com a mesma barra"
       expect(cabecalho.menu).toBeNull();
       expect(a.naBarra).toEqual([]);
       if (lista) {
-        // Na lista, marcar mostra a barra do modo de seleção embaixo, e o "+" sai de cena (D-PROD-503).
-        expect(a.dial).toBe(false);
+        // Na lista, marcar mostra a barra do modo de seleção embaixo, e o "+" sai de cena (D-PROD-503); a troca de
+        // visualização e o ⚡ ficam, numa cápsula acima da barra (D-PROD-522).
+        expect(document.querySelector(".mk-dial__fab")).toBeNull();
+        expect(a.noDial).toEqual([nome === "tabela" ? "Ver em cartões" : "Ver em lista", "Mais opções"]);
+        expect(screen.getByTestId("mk-dial").classList.contains("is-acima-da-selecao")).toBe(true);
         expect(a.naSelecao).toEqual(["Editar", "Duplicar", "Excluir"]);
         expect(screen.getByTestId("mk-selbar").textContent).toContain("1 selecionado");
-        // a troca de visualização num toque (tabela ↔ cartões) só na lista
-        expect(within(linha).getByTestId("troca-de-visualizacao")).toBeTruthy();
       } else {
         expect(a.naSelecao).toEqual([]);
         expect(a.dial).toBe(true);
-        expect(a.noDial).toEqual(["Excluir", "Duplicar", "Editar", "Novo", "Ações"]);
-        expect(within(linha).queryByTestId("troca-de-visualizacao")).toBeNull();
+        // D-PROD-522: o ⚡ fica junto do botão de Novo
+        expect(a.noDial).toEqual(["Excluir", "Duplicar", "Editar", "Novo", "Mais opções", "Ações"]);
+        expect(screen.queryByTestId("troca-de-visualizacao")).toBeNull();
       }
-      // Registro/Tabela/Lista uma vez só: na folha do ⚡ da linha, não na página (D-PROD-491/521). No celular os
-      // cartões são a lista em linhas, e o menu a chama de "Lista" (D-PROD-497).
+      // Registro/Tabela/Lista uma vez só: na folha do ⚡, não na página (D-PROD-491/521). No celular os
+      // cartões são a lista em linhas, e o menu a chama de "Lista" (D-PROD-497). Na lista com seleção o ⚡ sai
+      // na cápsula de baixo também na seleção (D-PROD-522).
       expect(screen.queryAllByRole("button", { name: "Registro" })).toHaveLength(0);
-      fireEvent.click(within(linha).getByTestId("menu-da-tela"));
+      fireEvent.click(within(screen.getByTestId("mk-dial-extras")).getByTestId("menu-da-tela"));
       const folha = screen.getByTestId("menu-da-tela-itens");
       const ver = within(folha).getByRole("group", { name: "Ver como" });
       expect(within(ver).getAllByRole("menuitemradio").map((b) => b.textContent?.trim())).toEqual(["Tabela", "Lista", "Registro"]);

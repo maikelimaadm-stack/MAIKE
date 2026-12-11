@@ -68,7 +68,7 @@
   .mk-busca-baixo:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
     position: fixed;
     right: 12px;
-    bottom: calc(74px + var(--mk-tabbar-fundo));
+    bottom: calc(10px + var(--mk-tabbar-fundo));
     left: 12px;
     z-index: 60;
     display: flex;
@@ -217,4 +217,61 @@
   outline: none;
   -webkit-appearance: none;
   appearance: none;
+}
+
+/* ── D-PROD-522 — a troca de visualização e o ⚡ junto do botão de Novo; a pesquisa sozinha embaixo ───────────────
+   Os dois botões redondos ficam numa cápsula à esquerda do botão de Novo, embaixo à direita. Com a pesquisa à vista
+   (body.mk-busca-aberta), a barra de baixo e o botão de Novo saem, e a pesquisa fica sozinha acima do teclado. No
+   iPhone a barra do sistema some junto, porque a âncora dela some. Só tokens; botões de 44. */
+.mk-dial__base:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+.mk-dial__extras:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--ds-vidro-borda);
+  border-radius: var(--ds-r-pill);
+  background: var(--ds-superficie);
+  box-shadow: var(--ds-s-barra-baixo);
+  pointer-events: auto;
+  transition: opacity 0.16s ease;
+}
+.mk-dial__extra:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ds-texto);
+  -webkit-tap-highlight-color: transparent;
+}
+.mk-dial__extra:active:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background: var(--ds-superficie-2);
+}
+.mk-dial__extra svg:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  width: 22px;
+  height: 22px;
+  stroke-width: 1.75;
+}
+.mk-dial.is-open .mk-dial__extras:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3),
+.mk-dial.is-recolhido .mk-dial__extras:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  opacity: 0;
+  pointer-events: none;
+}
+/* na seleção a barra de seleção ocupa o pé (66px + 56 de altura): a cápsula fica 10px acima dela */
+.mk-dial.is-acima-da-selecao .mk-dial__pilha:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  bottom: calc(132px + var(--mk-tabbar-fundo));
+}
+body.mk-busca-aberta .mk-tabbar:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3),
+body.mk-busca-aberta .mk-dial:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  display: none !important;
 }
