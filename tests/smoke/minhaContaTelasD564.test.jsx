@@ -120,6 +120,9 @@ describe("D-PROD-564 computador: duas colunas com os campos à vista", () => {
     expect(document.querySelector("[role='dialog']")).toBeNull();
     expect(screen.queryByTestId("botao-alterar-senha")).toBeNull();
     expect(screen.getByTestId("topo")).toHaveAttribute("data-lista", "nao");
+
+    // O main do Layout não rola: a própria conta rola, para as confirmações de baixo não ficarem cortadas.
+    expect(screen.getByTestId("minha-conta").parentElement).toHaveClass("mk-conta-rolagem");
   });
 
   it("sem dono, a seção Organização não aparece", async () => {

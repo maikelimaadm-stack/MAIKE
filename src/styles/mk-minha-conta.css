@@ -8,6 +8,15 @@
  * (D-PROD-496), sem transparência.
  */
 
+/* A página fica dentro de um main sem rolagem (Layout): a própria conta rola, para as confirmações de exclusão
+ * e os campos de baixo nunca ficarem cortados em telas mais baixas. */
+.mk-conta-rolagem {
+  height: 100%;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 32px;
+}
+
 .mk-conta-pc {
   display: grid;
   grid-template-columns: minmax(220px, 260px) minmax(0, 1fr);

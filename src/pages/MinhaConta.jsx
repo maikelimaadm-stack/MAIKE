@@ -544,7 +544,7 @@ export default function MinhaConta() {
       "excluir-conta": blocoExcluirConta,
     }[tela];
     return (
-      <div className="mx-auto w-full max-w-lg px-4 pt-4" data-testid="minha-conta">
+      <div className="mk-conta-rolagem mx-auto w-full max-w-lg px-4 pt-4" data-testid="minha-conta">
         <TopoDaTela
           titulo={TITULO_DA_TELA[tela]}
           onVoltar={fecharTela}
@@ -562,7 +562,7 @@ export default function MinhaConta() {
   // ── Celular: a lista ───────────────────────────────────────────────────────────────────────────────────
   if (celular) {
     return (
-      <div className="mx-auto w-full max-w-lg px-4 pt-4" data-testid="minha-conta">
+      <div className="mk-conta-rolagem mx-auto w-full max-w-lg px-4 pt-4" data-testid="minha-conta">
         <div className="mk-fm mk-conta">
           <div className="mk-fm__quem mk-fm__quem--centro">
             <span className="mk-fm__avatar" aria-hidden="true">{nome.charAt(0).toUpperCase()}</span>
@@ -637,63 +637,65 @@ export default function MinhaConta() {
   const secaoAberta = secoes.find((s) => s.id === secao) ?? secoes[0];
 
   return (
-    <div className="mk-conta-pc" data-testid="minha-conta">
-      <nav className="mk-fm mk-conta mk-conta-pc__menu" aria-label="Seções da conta">
-        <div className="mk-fm__quem">
-          <span className="mk-fm__avatar" aria-hidden="true">{nome.charAt(0).toUpperCase()}</span>
-          <span className="mk-fm__textos">
-            <span className="mk-fm__quem-nome">{nome}</span>
-            {email ? <span className="mk-fm__sub">{email}</span> : null}
-          </span>
+    <div className="mk-conta-rolagem">
+      <div className="mk-conta-pc" data-testid="minha-conta">
+        <nav className="mk-fm mk-conta mk-conta-pc__menu" aria-label="Seções da conta">
+          <div className="mk-fm__quem">
+            <span className="mk-fm__avatar" aria-hidden="true">{nome.charAt(0).toUpperCase()}</span>
+            <span className="mk-fm__textos">
+              <span className="mk-fm__quem-nome">{nome}</span>
+              {email ? <span className="mk-fm__sub">{email}</span> : null}
+            </span>
+          </div>
+          <div className="mk-fm__grupo">
+            {secoes.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                className={`mk-fm__linha${s.id === secaoAberta.id ? " is-marcado" : ""}${s.id === "excluir" ? " is-destrutivo" : ""}`}
+                aria-current={s.id === secaoAberta.id ? "page" : undefined}
+                onClick={() => escolherSecao(s.id)}
+                data-testid={`secao-${s.id}`}
+              >
+                <span className="mk-fm__icone" aria-hidden="true">{s.icone}</span>
+                <span className="mk-fm__textos"><span className="mk-fm__nome">{s.nome}</span></span>
+              </button>
+            ))}
+          </div>
+        </nav>
+
+        <div className="mk-fm mk-conta mk-conta-pc__painel">
+          {alertaSituacao}
+          {avisoTransferencia}
+          <h2 className="mk-conta-pc__titulo">{secaoAberta.nome}</h2>
+
+          {secaoAberta.id === "perfil" ? (
+            <section className="mk-fm__secao" aria-label="Perfil">{blocoPerfil}</section>
+          ) : null}
+
+          {secaoAberta.id === "senha" ? (
+            <section className="mk-fm__secao" aria-label="Senha e segurança" data-testid="bloco-senha-seguranca">
+              {avisoDeSeguranca}
+              {blocoSenha}
+              {blocoSair}
+              {textoSeguranca}
+            </section>
+          ) : null}
+
+          {secaoAberta.id === "organizacao" && dono ? (
+            <section className="mk-fm__secao" aria-label="Organização" data-testid="bloco-dono">
+              <div className="mk-fm__grupo">{linhaDono}</div>
+              {ehDono ? <>{blocoTransferir}{textoTransferir}</> : null}
+            </section>
+          ) : null}
+
+          {secaoAberta.id === "excluir" ? (
+            <section className="mk-fm__secao" aria-label="Excluir">
+              {ehDono ? blocoExcluirOrganizacao : null}
+              {blocoExcluirConta}
+            </section>
+          ) : null}
         </div>
-        <div className="mk-fm__grupo">
-          {secoes.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              className={`mk-fm__linha${s.id === secaoAberta.id ? " is-marcado" : ""}${s.id === "excluir" ? " is-destrutivo" : ""}`}
-              aria-current={s.id === secaoAberta.id ? "page" : undefined}
-              onClick={() => escolherSecao(s.id)}
-              data-testid={`secao-${s.id}`}
-            >
-              <span className="mk-fm__icone" aria-hidden="true">{s.icone}</span>
-              <span className="mk-fm__textos"><span className="mk-fm__nome">{s.nome}</span></span>
-            </button>
-          ))}
-        </div>
-      </nav>
-
-      <div className="mk-fm mk-conta mk-conta-pc__painel">
-        {alertaSituacao}
-        {avisoTransferencia}
-        <h2 className="mk-conta-pc__titulo">{secaoAberta.nome}</h2>
-
-        {secaoAberta.id === "perfil" ? (
-          <section className="mk-fm__secao" aria-label="Perfil">{blocoPerfil}</section>
-        ) : null}
-
-        {secaoAberta.id === "senha" ? (
-          <section className="mk-fm__secao" aria-label="Senha e segurança" data-testid="bloco-senha-seguranca">
-            {avisoDeSeguranca}
-            {blocoSenha}
-            {blocoSair}
-            {textoSeguranca}
-          </section>
-        ) : null}
-
-        {secaoAberta.id === "organizacao" && dono ? (
-          <section className="mk-fm__secao" aria-label="Organização" data-testid="bloco-dono">
-            <div className="mk-fm__grupo">{linhaDono}</div>
-            {ehDono ? <>{blocoTransferir}{textoTransferir}</> : null}
-          </section>
-        ) : null}
-
-        {secaoAberta.id === "excluir" ? (
-          <section className="mk-fm__secao" aria-label="Excluir">
-            {ehDono ? blocoExcluirOrganizacao : null}
-            {blocoExcluirConta}
-          </section>
-        ) : null}
       </div>
     </div>
   );
