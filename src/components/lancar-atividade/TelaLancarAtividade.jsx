@@ -129,6 +129,8 @@ const produtosIniciais = (lancamento) => {
     unidade: "",
     quantidade: "",
     dose: Number(p.dose_por_ha) > 0 ? Number(p.dose_por_ha) : null,
+    // A dose prevista pode estar numa conversão do produto (o planejamento escolhe a unidade em lista).
+    dose_unidade: p.unidade || "",
     manual: !(Number(p.dose_por_ha) > 0),
     lotes: null,
   }));
@@ -224,9 +226,14 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar }) {
   const terminouAuto = falta !== null && numero !== null && numero >= falta - 1e-9;
   const terminou = terminouManual ?? terminouAuto;
 
-  // As doses previstas da etapa (para a conta dose × ha quando o produto é escolhido de novo).
+  // As doses previstas da etapa, com a unidade delas (para a conta dose × ha quando o produto é escolhido de novo).
   const doses = useMemo(
-    () => new Map((Array.isArray(etapa?.produtos_previstos) ? etapa.produtos_previstos : []).filter((/** @type {any} */ p) => Number(p.dose_por_ha) > 0).map((/** @type {any} */ p) => [String(p.produto_id), Number(p.dose_por_ha)])),
+    () =>
+      new Map(
+        (Array.isArray(etapa?.produtos_previstos) ? etapa.produtos_previstos : [])
+          .filter((/** @type {any} */ p) => Number(p.dose_por_ha) > 0)
+          .map((/** @type {any} */ p) => [String(p.produto_id), { dose: Number(p.dose_por_ha), unidade: p.unidade || "" }]),
+      ),
     [etapa],
   );
   // Ao editar, o saldo já tem a saída deste lançamento: ela volta para a conta da barra.

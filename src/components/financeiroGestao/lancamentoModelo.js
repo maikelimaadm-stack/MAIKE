@@ -103,6 +103,26 @@ export const formularioVazio = ({ hoje }) => ({
 const t = (v) => (typeof v === 'string' ? v : v == null ? '' : String(v));
 
 /**
+ * D-PROD-371 (UE-2): a unidade de estoque do produto que vem no detalhe do servidor (`produto_unidade_estoque`), quando
+ * é uma sigla do cadastro fora de KG e L (SC, UN, LT...); senão null (KG, L e o servidor antigo seguem como antes).
+ * @param {unknown} u
+ */
+export const siglaDeEstoqueDoCadastro = (u) => {
+  const sigla = typeof u === 'string' ? u.trim().toUpperCase() : '';
+  return sigla && sigla !== 'KG' && sigla !== 'L' && sigla !== 'SACO' ? sigla : null;
+};
+
+/**
+ * D-PROD-371 (UE-2): o produto do item gravado com estoque numa sigla do cadastro: a unidade de estoque e, quando o
+ * item veio noutra unidade, essa unidade como conversão no fator GRAVADO (o passado não muda com o cadastro).
+ * @param {any} i item do detalhe @param {string} sigla a unidade de estoque
+ */
+const produtoDoCadastroGravado = (i, sigla) => ({
+  unidade_principal_estoque: sigla,
+  unidades_conversao: i.unidade && i.unidade !== sigla && i.fator_kg != null ? [{ sigla: String(i.unidade), operacao: 'MULTIPLICA', fator: t(i.fator_kg), ativa: true }] : [],
+});
+
+/**
  * Formulário a partir do DETALHE do servidor (rascunho a editar ou consultar).
  * @param {any} d
  * @param {{ locale: string, casas: number, hoje: string }} ctx
@@ -119,9 +139,13 @@ export const formularioDoDetalhe = (d, ctx) => {
     produto: ref(
       i.produto_id,
       i.produto_nome,
-      i.unidade === 'SACO' ? { unidade_principal_estoque: 'SACO', peso_por_saco_kg: t(i.fator_kg) } : i.unidade === 'L' ? { unidade_principal_estoque: 'L' }
+      // D-PROD-371 (UE-2): produto com estoque numa sigla do cadastro (SC, UN, LT...): volta com essa unidade de estoque
+      // e, se o item veio noutra unidade, com ela como conversão no fator GRAVADO.
+      siglaDeEstoqueDoCadastro(i.produto_unidade_estoque) ? produtoDoCadastroGravado(i, siglaDeEstoqueDoCadastro(i.produto_unidade_estoque))
+        : i.unidade === 'SACO' ? { unidade_principal_estoque: 'SACO', peso_por_saco_kg: t(i.fator_kg) } : i.unidade === 'L' ? { unidade_principal_estoque: 'L' }
         // D-PROD-288: item numa unidade de conversão volta com o fator GRAVADO (editar o fator não muda o passado).
-        : ehSiglaDeConversao(i.unidade) && i.fator_kg != null ? { unidades_conversao: [{ sigla: String(i.unidade), operacao: 'MULTIPLICA', fator: t(i.fator_kg), ativa: true }] } : {},
+        // D-PROD-371 (UE-2): UN também, quando é conversão de uma mercadoria (ex.: "1 UN = 50 KG").
+        : (ehSiglaDeConversao(i.unidade) || (i.unidade === 'UN' && i.tipo_item === 'MERCADORIA')) && i.fator_kg != null ? { unidades_conversao: [{ sigla: String(i.unidade), operacao: 'MULTIPLICA', fator: t(i.fator_kg), ativa: true }] } : {},
     ),
     local: ref(i.local_estoque_id, i.local_estoque_nome),
     descricao: t(i.descricao),
@@ -242,16 +266,33 @@ const mesmoDecimal = (a, b) => {
 export const comPesoGravado = (form, d) => {
   /** @type {Map<string, string>} */
   const gravado = new Map();
+  /** D-PROD-371 (UE-2): produto com estoque numa sigla do cadastro: cada unidade fora da de estoque, com o fator GRAVADO. */
+  /** @type {Map<string, Map<string, string>>} */
+  const siglas = new Map();
   const antigos = (Array.isArray(d?.itens) ? [...d.itens] : []).sort((/** @type {any} */ a, /** @type {any} */ b) => (Number(a?.ordem) || 0) - (Number(b?.ordem) || 0));
   for (const i of antigos) {
     if (i?.tipo_item === 'MERCADORIA' && i.unidade === 'SACO' && i.produto_id && i.fator_kg != null && !gravado.has(String(i.produto_id))) {
       gravado.set(String(i.produto_id), t(i.fator_kg));
     }
+    const estoque = i?.tipo_item === 'MERCADORIA' ? siglaDeEstoqueDoCadastro(i.produto_unidade_estoque) : null;
+    if (estoque && i.produto_id && i.fator_kg != null && i.unidade && i.unidade !== estoque) {
+      const m = siglas.get(String(i.produto_id)) ?? new Map();
+      if (!m.has(String(i.unidade))) m.set(String(i.unidade), t(i.fator_kg));
+      siglas.set(String(i.produto_id), m);
+    }
   }
-  if (!gravado.size || !Array.isArray(form?.itens)) return form;
+  if ((!gravado.size && !siglas.size) || !Array.isArray(form?.itens)) return form;
   return {
     ...form,
     itens: form.itens.map((/** @type {any} */ item) => {
+      if (item?.tipo_item === 'MERCADORIA' && item.produto?.id && siglaDeEstoqueDoCadastro(unidadeDeEstoqueDoProduto(item.produto))) {
+        // D-PROD-371 (UE-2): o SACO desse produto é conversão como as outras (nunca vira o SACO legado em kg).
+        const m = siglas.get(String(item.produto.id));
+        if (!m) return item;
+        const outras = (Array.isArray(item.produto.unidades_conversao) ? item.produto.unidades_conversao : []).filter((/** @type {any} */ c) => !m.has(String(c?.sigla)));
+        const fixas = [...m].map(([sigla, fator]) => ({ sigla, operacao: 'MULTIPLICA', fator, ativa: true }));
+        return { ...item, produto: { ...item.produto, unidades_conversao: [...outras, ...fixas] } };
+      }
       const fator = item?.tipo_item === 'MERCADORIA' && item.produto?.id ? gravado.get(String(item.produto.id)) : undefined;
       return fator === undefined ? item : { ...item, produto: { ...item.produto, unidade_principal_estoque: 'SACO', peso_por_saco_kg: fator } };
     }),

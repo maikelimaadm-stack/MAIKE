@@ -30,7 +30,7 @@ import {
 import { toast } from "sonner";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { updateMapaCachedData, refreshMapaCacheEntry } from "@/services/mapaCacheService";
-import { normalizeText, obterSaldoProdutoLocal, parseNumber, validarBaixaFIFO } from "./estoqueSuplementacaoUtils";
+import { formulacoesDoCocho, normalizeText, obterSaldoProdutoLocal, parseNumber, validarBaixaFIFO } from "./estoqueSuplementacaoUtils";
 import { montarCorpoDaSaidaSuplementacao } from "@/services/suplementacaoEstoqueService";
 import { idDoAnteriorCitado } from "@/services/lancamentoCochoAguardandoService";
 import { formatDecimal } from "./formatters";
@@ -298,15 +298,18 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
     enabled: !!(pontoFresh && (depositoOrigemId || depositoOrigemNome)),
   });
 
-  const { data: lotesNota = [] } = useQuery({
-    queryKey: ["lotes-nota-suplementacao", empresaSelecionadaId, opEmEdicao],
+  // As camadas da fazenda: as disponíveis fazem o saldo; com as esgotadas, dizem quais produtos têm registro no
+  // depósito do cocho (a lista de formulações mostra o produto com saldo zero, D-PROD-531).
+  const { data: lotesComRegistro = [] } = useQuery({
+    queryKey: ["lotes-nota-suplementacao", empresaSelecionadaId, opEmEdicao, "com-registro"],
     queryFn: async () => {
       // D-PROD-298: editando, o saldo não desconta a baixa do próprio lançamento em edição.
       const all = await listarLotesNotaDaEmpresa(empresaSelecionadaId, { ignorar: opEmEdicao });
-      return all.filter((lote) => lote.status === "Disponivel");
+      return all.filter((lote) => lote.status === "Disponivel" || lote.status === "Esgotado");
     },
     enabled: !!empresaSelecionadaId,
   });
+  const lotesNota = useMemo(() => lotesComRegistro.filter((lote) => lote.status === "Disponivel"), [lotesComRegistro]);
 
   // D-PROD-439: os últimos abastecimentos do cocho fazem o padrão do "Volto ao cocho em quantos dias?".
   const { data: eventosRecentes = [] } = useQuery({
@@ -390,22 +393,22 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
   );
   const ritmoKgDia = ritmoDoCocho(gruposDoRitmo);
 
-  // Formulações disponíveis: com depósito vinculado, só as cujo produto tem saldo nele (ou é o
-  // produto padrão do cocho), com saldo primeiro — o mesmo filtro que valia para os produtos.
+  // Formulações disponíveis: com depósito vinculado, as cujo produto tem registro nele, mesmo com saldo zero (ou é o
+  // produto padrão do cocho), com saldo primeiro. A já escolhida (a do lançamento em edição) continua na lista.
   const nomeDoProdutoDaFormulacao = (/** @type {any} */ f) => produtoDaFormulacao(f)?.nome_produto || f.produto_nome || "";
-  const formulacoesDisponiveis = useMemo(() => {
-    if (!depositoVinculado?.local_estoque_id) return formulacoes;
-    const saldo = (/** @type {any} */ f) => obterSaldoProdutoLocal(lotesNota, f.produto_id, depositoVinculado.local_estoque_id);
-    return formulacoes
-      .filter((f) => saldo(f) > 0 || normalizeText(nomeDoProdutoDaFormulacao(f)) === normalizeText(ponto?.produto_padrao || ""))
-      .sort((a, b) => {
-        const saldoA = saldo(a);
-        const saldoB = saldo(b);
-        if (saldoA > 0 && saldoB <= 0) return -1;
-        if (saldoB > 0 && saldoA <= 0) return 1;
-        return String(a.nome || "").localeCompare(String(b.nome || ""));
-      });
-  }, [depositoVinculado, formulacoes, produtosDaEmpresa, lotesNota, ponto]);
+  const formulacoesDisponiveis = useMemo(
+    () =>
+      formulacoesDoCocho({
+        formulacoes,
+        localEstoqueId: depositoVinculado?.local_estoque_id ?? null,
+        lotesNota,
+        lotesComRegistro,
+        produtoPadraoNome: ponto?.produto_padrao ?? null,
+        nomeDoProduto: nomeDoProdutoDaFormulacao,
+        atualId: formData.formulacao_id || null,
+      }),
+    [depositoVinculado, formulacoes, produtosDaEmpresa, lotesNota, lotesComRegistro, ponto, formData.formulacao_id],
+  );
 
   const saldoNoDeposito = useMemo(() => {
     if (!depositoVinculado?.local_estoque_id || !produtoSelecionado) return 0;

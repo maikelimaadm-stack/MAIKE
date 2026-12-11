@@ -27,6 +27,7 @@ import { registrosDoAparelhoDoTipo } from '@/lib/offline/sincronizacao/motorDeSi
 import { horaDaResposta } from '@/lib/offline/horaDasRespostas';
 import { lerResposta } from '@/lib/offline/respostasOffline';
 import { getOfflineTenant } from '@/lib/offline/offlineTenant';
+import { hojeNoFuso } from '@/lib/diaCivil';
 
 /**
  * @typedef {{ operationId: string, empresa_id: string, produto_id: string, quantidade: number,
@@ -229,7 +230,8 @@ export const aplicarMovimentosAosLotes = (lotes, movimentos) => {
         local_estoque_id: mov.local_destino_id,
         quantidade_disponivel: entrou,
         status: 'Disponivel',
-        data_documento: mov.data || new Date().toISOString().slice(0, 10),
+        // O dia de hoje no relógio do aparelho (o dia em UTC virava amanhã depois das 20h/21h no Brasil).
+        data_documento: mov.data || hojeNoFuso(null),
         _aguardandoEnvio: true,
       });
     }

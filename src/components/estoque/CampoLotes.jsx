@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { listarLotesDisponiveis } from "@/services/estoqueConsultaService";
 import { Lock } from "lucide-react";
 import { erroDaEscolha, sugestaoFefo, usaLoteVencidoNaEscolha } from "@/lib/estoqueLotesRegras";
+import { API_ERROR_CODES, getApiErrorMessage, isApiError } from "@/apis/_core/ApiError";
 import "@/styles/lancar-atividade.css";
 
 /** AAAA-MM-DD → dd/mm/aaaa. @param {string} dia */
@@ -34,6 +35,27 @@ export const comDevolvidos = (lotes, devolvidos) => {
   return [...somados, ...faltam.map(([id, q]) => ({ id, lote_fabricante: null, data_validade: null, quantidade_disponivel: q4(q), vencido: false, _daLinha: true }))];
 };
 
+/** Tamanho máximo da frase do servidor mostrada no aviso (uma linha, sem marcação). */
+const MAX_FRASE_SERVIDOR = 200;
+
+/**
+ * O aviso de quando a lista dos lotes não veio, pelo tipo do erro: sem internet (sem resposta, ou o aparelho sem rede)
+ * ou recusa/erro do servidor — com a frase do servidor quando ela serve para a tela (uma linha, curta, sem marcação),
+ * senão a mensagem do catálogo do app. Nos dois casos o envio sai do lote que vence primeiro (o servidor confere).
+ * @param {unknown} erro @param {boolean} [online]
+ * @returns {{ tipo: "sem-internet" | "servidor", texto: string }}
+ */
+export const avisoSemLista = (erro, online = typeof navigator === "undefined" || navigator.onLine !== false) => {
+  const fim = "Ao salvar, sai do lote que vence primeiro.";
+  const e = /** @type {any} */ (erro);
+  const semRede = !online || !erro || e?.code === API_ERROR_CODES.PROVIDER_UNAVAILABLE || (!isApiError(erro) && e instanceof TypeError);
+  if (semRede) return { tipo: "sem-internet", texto: `Sem a lista dos lotes agora (sem internet). ${fim}` };
+  const bruta = typeof e?.cause?.message === "string" ? e.cause.message.trim() : "";
+  const frase = bruta && bruta.length <= MAX_FRASE_SERVIDOR && !/[\r\n<>]/.test(bruta) ? bruta : getApiErrorMessage(erro, "Erro no servidor.");
+  const motivo = `${frase.charAt(0).toUpperCase()}${frase.slice(1)}`.replace(/[.\s]+$/, "");
+  return { tipo: "servidor", texto: `O servidor não mandou a lista dos lotes: ${motivo}. ${fim}` };
+};
+
 /**
  * D-PROD-282 — campo "Lote" de QUALQUER tela que tira produto com lote do estoque (Saída e transferência do Estoque,
  * cocho, venda do financeiro, linha de produto da atividade, abastecimento). Mostra a sugestão FEFO (o lote que vence
@@ -57,12 +79,14 @@ export const comDevolvidos = (lotes, devolvidos) => {
  * quantidade }]`). O servidor estorna a saída antes de baixar de novo, então essas quantidades voltam ao saldo de cada
  * lote para conferir e escolher (um lote que a linha esgotou volta à lista).
  * Sem a lista dos lotes (sem internet, ou a leitura falhou), o campo não acusa saldo: diz que o lote que vence primeiro
- * é aplicado no envio e deixa a conferência para o servidor (o registro sem internet vai para a fila).
+ * é aplicado no envio e deixa a conferência para o servidor (o registro sem internet vai para a fila). O aviso diz o
+ * motivo pelo tipo do erro (`avisoSemLista`: sem internet ou erro do servidor, com a frase dele) e "Tentar de novo"
+ * relê a lista (o mesmo link de texto do "Escolher lotes").
  */
 export default function CampoLotes({ empresaId, produto, localId, quantidade, lotes: escolha, loteVencido, erroLote, onMudar, testId, className = "col-span-12", desabilitado = false, mantidos = null, devolvidos = null }) {
   const produtoId = produto?.id;
   const ativo = Boolean(produto?.controla_lote && produtoId && localId && empresaId);
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ["estoque", "lotes-disponiveis", empresaId, produtoId, localId],
     queryFn: () => listarLotesDisponiveis(/** @type {string} */ (empresaId), produtoId, localId),
     enabled: ativo,
@@ -116,7 +140,12 @@ export default function CampoLotes({ empresaId, produto, localId, quantidade, lo
       </div>
       {isLoading ? <p className="mk-lt__nota">Lendo os lotes…</p> : null}
       {semLista ? (
-        <p className="mk-lt__nota" data-testid={`${testId}-sem-lista`}>Sem a lista dos lotes agora (sem internet). Ao salvar, sai do lote que vence primeiro.</p>
+        <>
+          <p className="mk-lt__nota" data-testid={`${testId}-sem-lista`} data-tipo={avisoSemLista(error).tipo}>{avisoSemLista(error).texto}</p>
+          <button type="button" className="mk-ati__link" disabled={isFetching} onClick={() => { refetch(); }} data-testid={`${testId}-tentar-de-novo`}>
+            {isFetching ? "Lendo os lotes…" : "Tentar de novo"}
+          </button>
+        </>
       ) : null}
       {!isLoading && !semLista && !lotes.length ? <p className="mk-lt__nota mk-lt__nota--alerta" data-testid={`${testId}-vazio`}>Nenhum lote com saldo neste depósito.</p> : null}
       {mantem ? (

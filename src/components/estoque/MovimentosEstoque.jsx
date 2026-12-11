@@ -34,6 +34,7 @@ import TabelaMovimentosEstoque, {
 } from "@/components/estoque/TabelaMovimentosEstoque";
 import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
 import { hojeNoFuso } from "@/lib/diaCivil";
+import { depositosDoFiltro, depositoValeParaProduto } from "@/lib/depositosDoProduto";
 import { listEmpresas } from "@/services/empresaService";
 import { OPCOES_EXCLUIDOS, OPCOES_ORIGEM, OPCOES_TIPO, documentoDaLinha, ehDia, rotuloDoMovimento } from "@/lib/estoqueConsultaRegras";
 import { detalharEntradaEstoque } from "@/services/estoqueEntradasService";
@@ -143,6 +144,10 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
     const nome = inicial?.deposito?.id === depositoId ? inicial.deposito.nome : depositoId;
     return [{ id: depositoId, nome }, ...depositos];
   }, [depositos, depositoId, inicial]);
+  // Com produto escolhido, o filtro de depósito mostra só os depósitos com registro dele, mesmo com saldo zero
+  // (src/lib/depositosDoProduto.js); sem produto, todos. O depósito já filtrado continua na lista.
+  const produtoDoFiltro = useMemo(() => (produto ? produtos.find((p) => p.id === produto.id) ?? produto : null), [produtos, produto]);
+  const depositosDoFiltroAtual = useMemo(() => depositosDoFiltro(depositosComAtual, produtoDoFiltro, { manter: depositoId || null }), [depositosComAtual, produtoDoFiltro, depositoId]);
 
   const fetchPage = useCallback(
     ({ limit, cursor, q }) =>
@@ -317,9 +322,14 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
         valor: produto?.id ?? "",
         padrao: "",
         coluna: "produto",
-        onChange: (/** @type {string} */ id) => setProduto(id ? { id, nome: (produtos.find((p) => p.id === id) ?? produto)?.nome ?? "" } : null),
+        onChange: (/** @type {string} */ id) => {
+          const novo = id ? produtos.find((p) => p.id === id) ?? null : null;
+          setProduto(id ? { id, nome: (novo ?? produto)?.nome ?? "" } : null);
+          // Trocar o produto tira o depósito filtrado que não tem registro dele.
+          if (novo && depositoId && !depositoValeParaProduto(depositoId, novo)) setDepositoId("");
+        },
       },
-      { id: "deposito", rotulo: "Depósito", nome: "Filtrar por depósito", opcoes: opcoesDeDeposito(depositosComAtual), valor: depositoId, padrao: "", onChange: setDepositoId, coluna: "deposito" },
+      { id: "deposito", rotulo: "Depósito", nome: "Filtrar por depósito", opcoes: opcoesDeDeposito(depositosDoFiltroAtual), valor: depositoId, padrao: "", onChange: setDepositoId, coluna: "deposito" },
       { id: "origem", rotulo: "Origem", nome: "Filtrar por origem", opcoes: OPCOES_ORIGEM, valor: origem, padrao: "", onChange: setOrigem, coluna: "origem" },
       { id: "tipo", rotulo: "Tipo", nome: "Filtrar por tipo", opcoes: OPCOES_TIPO, valor: tipo, padrao: "", onChange: setTipo, coluna: "tipo" },
       {
@@ -340,7 +350,7 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
       { id: "visao", rotulo: "Ver", nome: "Ver por documento ou por produto", opcoes: OPCOES_VISAO, valor: visao, padrao: "documento", onChange: setVisao, ocultarPadrao: false },
       { id: "excluidos", rotulo: "Mostrar excluídos", nome: "Mostrar excluídos", opcoes: OPCOES_EXCLUIDOS, valor: excluidos, padrao: "", onChange: setExcluidos, ocultarPadrao: true },
     ]),
-    [produtos, produto, depositosComAtual, depositoId, origem, tipo, de, ate, excluidos, visao, setVisao],
+    [produtos, produto, depositosDoFiltroAtual, depositoId, origem, tipo, de, ate, excluidos, visao, setVisao],
   );
 
   const listErrorMessage = useMemo(

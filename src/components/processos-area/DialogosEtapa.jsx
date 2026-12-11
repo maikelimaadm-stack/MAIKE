@@ -26,6 +26,8 @@ import {
   useLeiturasDasMaquinas,
 } from "@/components/processos-area/SecoesRecursos";
 import SimNao from "@/components/common/SimNao";
+import { depositoInicialDoProduto, depositosDoProduto } from "@/lib/depositosDoProduto";
+import { opcoesDeUnidadeDoProduto, trocarUnidade, unidadeDaDose, unidadeInicialDoProduto } from "@/components/processos-area/unidadesDoProcesso";
 
 export const FORMULARIO_LANCAR_ETAPA_ID = "formulario-lancar-etapa";
 
@@ -55,10 +57,11 @@ const textoDaQuantidade = (n) => (Number.isFinite(n) && n > 0 ? String(Math.roun
 
 /**
  * ATIVIDADES-E1 — as linhas de produto do formulário. Ao editar, as gravadas; ao lançar, as previstas na etapa, com a
- * quantidade = dose × ha lançados (em outra unidade de medida, vazia) até a pessoa mexer nela.
- * @param {any} etapa @param {any} apontamento @param {any[]} depositos
+ * quantidade = dose × ha lançados (em outra unidade de medida, vazia) até a pessoa mexer nela, na unidade da dose
+ * prevista. O depósito só vem escolhido quando o produto tem registro em um depósito só (src/lib/depositosDoProduto.js).
+ * @param {any} etapa @param {any} apontamento @param {any[]} depositos @param {any[]} produtosDaFazenda
  */
-const linhasIniciais = (etapa, apontamento, depositos) => {
+export const linhasIniciais = (etapa, apontamento, depositos, produtosDaFazenda = []) => {
   if (apontamento?.id) {
     return (Array.isArray(apontamento.produtos) ? apontamento.produtos : []).map((l) => ({
       chave: novaChaveLinha(),
@@ -71,17 +74,44 @@ const linhasIniciais = (etapa, apontamento, depositos) => {
       manual: true,
     }));
   }
-  const unico = depositos.length === 1 ? String(depositos[0].id) : "";
-  return (Array.isArray(etapa?.produtos_previstos) ? etapa.produtos_previstos : []).map((p) => ({
-    chave: novaChaveLinha(),
-    produto_id: p.produto_id,
-    produto_nome: p.produto_nome || "",
-    local_estoque_id: unico,
-    unidade: p.unidade || "KG",
-    quantidade: "",
-    dose: Number(p.dose_por_ha),
-    manual: false,
-  }));
+  const porId = new Map((Array.isArray(produtosDaFazenda) ? produtosDaFazenda : []).map((p) => [String(p.id), p]));
+  return (Array.isArray(etapa?.produtos_previstos) ? etapa.produtos_previstos : []).map((p) => {
+    const produto = porId.get(String(p.produto_id)) ?? null;
+    return {
+      chave: novaChaveLinha(),
+      produto_id: p.produto_id,
+      produto_nome: p.produto_nome || "",
+      local_estoque_id: depositoInicialDoProduto(depositos, produto),
+      // A dose prevista está nesta unidade (a de estoque ou a conversão escolhida no planejamento).
+      unidade: unidadeDaDose(p.unidade, produto),
+      quantidade: "",
+      dose: Number(p.dose_por_ha),
+      manual: false,
+    };
+  });
+};
+
+/**
+ * Os depósitos da linha do produto gasto: só os com registro do produto, mesmo com saldo zero; o já escolhido (o
+ * gravado, ao editar) continua. Sem produto, nenhum. @param {any[]} depositos @param {any} produto @param {string} [gravado]
+ */
+export const depositosDaLinha = (depositos, produto, gravado = "") => depositosDoProduto(depositos, produto ?? null, { manter: gravado || null });
+
+/**
+ * Trocar o produto da linha: a unidade de estoque dele, o depósito escolhido só se ainda vale (senão o único com
+ * registro do produto, ou nenhum) e a quantidade digitada de novo.
+ * @param {any} linha @param {any} produto o novo (ou nulo) @param {any[]} depositos
+ */
+export const linhaComProduto = (linha, produto, depositos) => {
+  const vale = produto && linha.local_estoque_id && depositosDaLinha(depositos, produto).some((d) => String(d.id) === String(linha.local_estoque_id));
+  return {
+    produto_id: produto ? String(produto.id) : "",
+    produto_nome: produto?.nome || "",
+    unidade: unidadeInicialDoProduto(produto),
+    local_estoque_id: vale ? linha.local_estoque_id : depositoInicialDoProduto(depositos, produto),
+    dose: null,
+    manual: true,
+  };
 };
 
 /** Texto que compara duas listas de linhas (produto, depósito, unidade e quantidade). @param {any[]} linhas */
@@ -158,7 +188,7 @@ export function DialogoLancarEtapa({
   const [observacao, setObservacao] = useState(() => (editando ? apontamento.observacao || "" : ""));
   const [invalidos, setInvalidos] = useState(/** @type {string[]} */ ([]));
   const comProdutos = etapa?.pede_produto === true || (editando && (apontamento.produtos || []).length > 0);
-  const [linhasIniciaisFixas] = useState(() => linhasIniciais(etapa, apontamento, depositos));
+  const [linhasIniciaisFixas] = useState(() => linhasIniciais(etapa, apontamento, depositos, produtosDaFazenda));
   const [linhas, setLinhas] = useState(linhasIniciaisFixas);
   const [operationId] = useState(novaOperationId);
   // ATIVIDADES-E2: máquinas e mão de obra.
@@ -177,11 +207,26 @@ export function DialogoLancarEtapa({
   /** @param {string} prefixo */
   const limparInvalido = (prefixo) => setInvalidos((p) => p.filter((c) => !c.startsWith(prefixo)));
   const produtosPorId = new Map(produtosDaFazenda.map((p) => [String(p.id), p]));
-  // Um depósito só: ele vem escolhido nas linhas sem depósito (as opções podem chegar depois da janela abrir).
-  const depositoUnico = depositos.length === 1 ? String(depositos[0].id) : "";
+  // O produto com registro em um depósito só: ele vem escolhido nas linhas sem depósito (as opções podem chegar depois
+  // da janela abrir). Com mais de um, a pessoa escolhe na lista do produto.
+  const assinaturaDasOpcoes = JSON.stringify([
+    depositos.map((d) => String(d.id)),
+    produtosDaFazenda.map((p) => [String(p.id), Array.isArray(p.locais_estoque_ids) ? p.locais_estoque_ids.map(String) : null]),
+  ]);
   useEffect(() => {
-    if (depositoUnico) setLinhas((lista) => lista.map((l) => (l.local_estoque_id ? l : { ...l, local_estoque_id: depositoUnico })));
-  }, [depositoUnico]);
+    const porId = new Map(produtosDaFazenda.map((p) => [String(p.id), p]));
+    setLinhas((lista) => {
+      let mudou = false;
+      const nova = lista.map((l) => {
+        if (l.local_estoque_id || !l.produto_id) return l;
+        const id = depositoInicialDoProduto(depositos, porId.get(String(l.produto_id)) ?? null);
+        if (!id) return l;
+        mudou = true;
+        return { ...l, local_estoque_id: id };
+      });
+      return mudou ? nova : lista;
+    });
+  }, [assinaturaDasOpcoes]);
 
   const numero = parseDecimalPtBR(quantidade);
   /** A quantidade da linha: a digitada ou, até a pessoa mexer, dose × ha. @param {any} l */
@@ -354,6 +399,8 @@ export function DialogoLancarEtapa({
                 {linhas.map((l, k) => {
                   const opcao = produtosPorId.get(String(l.produto_id));
                   const unidadeLinha = l.unidade || opcao?.unidade_estoque || "KG";
+                  // A unidade em lista: a de estoque e as conversões do produto, como no Lançar atividade.
+                  const unidadesLinha = opcoesDeUnidadeDoProduto(opcao, unidadeLinha);
                   const opcoesProduto = produtosDaFazenda.map((p) => ({ value: String(p.id), label: String(p.nome || "").toUpperCase() }));
                   if (l.produto_id && !opcao) opcoesProduto.unshift({ value: String(l.produto_id), label: String(l.produto_nome || "PRODUTO").toUpperCase() });
                   return (
@@ -362,8 +409,8 @@ export function DialogoLancarEtapa({
                         <B1Select
                           value={l.produto_id}
                           onChange={(e) => {
-                            const p = produtosPorId.get(e.target.value);
-                            mudarLinha(k, { produto_id: e.target.value, produto_nome: p?.nome || "", unidade: p?.unidade_estoque || "KG", dose: null, manual: true });
+                            const p = produtosPorId.get(e.target.value) ?? (e.target.value ? { id: e.target.value } : null);
+                            mudarLinha(k, linhaComProduto(l, p, depositos));
                           }}
                           className={B1_FIELD_CTL_CLS}
                           aria-label={`Produto ${k + 1}`}
@@ -388,9 +435,25 @@ export function DialogoLancarEtapa({
                           disabled={enviando}
                         >
                           <option value="">SELECIONE</option>
-                          {depositos.map((d) => (
+                          {depositosDaLinha(depositos, opcao, l.local_estoque_id).map((d) => (
                             <option key={d.id} value={String(d.id)}>
                               {String(d.nome || "").toUpperCase()}
+                            </option>
+                          ))}
+                        </B1Select>
+                      </B1Field>
+                      <B1Field label="Unidade" required span={6} hasValue={Boolean(unidadeLinha)} disabled={enviando || unidadesLinha.length <= 1}>
+                        <B1Select
+                          value={unidadeLinha}
+                          onChange={(e) => mudarLinha(k, { unidade: e.target.value, quantidade: trocarUnidade(quantidadeDaLinha(l), opcao, unidadeLinha, e.target.value), manual: true })}
+                          className={B1_FIELD_CTL_CLS}
+                          aria-label={`Unidade do produto ${k + 1}`}
+                          disabled={enviando || unidadesLinha.length <= 1}
+                          data-testid={`lancar-etapa-produto-${k}-unidade`}
+                        >
+                          {unidadesLinha.map((o) => (
+                            <option key={o.value} value={o.value}>
+                              {o.label}
                             </option>
                           ))}
                         </B1Select>
@@ -433,7 +496,7 @@ export function DialogoLancarEtapa({
                 onClick={() =>
                   setLinhas((lista) => [
                     ...lista,
-                    { chave: novaChaveLinha(), produto_id: "", produto_nome: "", local_estoque_id: depositos.length === 1 ? String(depositos[0].id) : "", unidade: "KG", quantidade: "", dose: null, manual: true },
+                    { chave: novaChaveLinha(), produto_id: "", produto_nome: "", local_estoque_id: "", unidade: "KG", quantidade: "", dose: null, manual: true },
                   ])
                 }
                 data-testid="lancar-etapa-produto-incluir"

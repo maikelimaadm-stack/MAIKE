@@ -5,6 +5,7 @@ import B1Janela from "@/components/cadastro/base1/B1Janela";
 import B1Field, { B1_FIELD_CTL_CLS, DENSIDADE_BASE1 } from "@/components/cadastro/base1/B1Field";
 import { useCelular } from "@/components/common/MobileSheet";
 import { BOTAO_TOQUE, formatarHectares } from "@/components/processos-area/opcoesProcessoArea";
+import { opcoesDeUnidadeDoProduto, trocarUnidade, unidadeDaDose, unidadeInicialDoProduto } from "@/components/processos-area/unidadesDoProcesso";
 
 /**
  * Produtos previstos de uma etapa do planejamento (produto + dose por ha). O modelo de processo é só a atividade: os
@@ -84,8 +85,11 @@ export const faltandoNasLinhas = (linhas, prefixo) => {
   return faltando;
 };
 
-/** O corpo de uma linha: produto e dose em texto ("2,5" → o envio troca a vírgula). @param {any} l */
-export const linhaDeEnvio = (l) => ({ produto_id: String(l.produto_id), dose_por_ha: String(l.dose).trim() });
+/**
+ * O corpo de uma linha: produto, dose em texto ("2,5" → o envio troca a vírgula) e a unidade da dose (a de estoque ou
+ * uma conversão do produto; o servidor confere). @param {any} l
+ */
+export const linhaDeEnvio = (l) => ({ produto_id: String(l.produto_id), dose_por_ha: String(l.dose).trim(), ...(l.unidade ? { unidade: String(l.unidade) } : {}) });
 
 /**
  * O editor das linhas de produtos previstos de uma etapa: Produto (da fazenda), Dose/ha e o Total previsto (só leitura,
@@ -120,7 +124,9 @@ export function EditorProdutosPrevistos({
         <div className="space-y-2">
           {linhas.map((l, k) => {
             const opcao = porId.get(String(l.produto_id));
-            const unidade = l.unidade || opcao?.unidade_estoque || "KG";
+            // A unidade da dose escolhida em lista: a de estoque e as conversões do produto (unidadesDoProcesso.js).
+            const unidade = unidadeDaDose(l.unidade || opcao?.unidade_estoque, opcao);
+            const unidades = opcoesDeUnidadeDoProduto(opcao, unidade);
             const opcoes = produtosDaFazenda.map((p) => ({ value: String(p.id), label: String(p.nome || "").toUpperCase() }));
             // O produto já previsto que não está nas opções (inativo hoje) continua na lista com o nome gravado.
             if (l.produto_id && !opcao) opcoes.unshift({ value: String(l.produto_id), label: String(l.produto_nome || "PRODUTO").toUpperCase() });
@@ -143,7 +149,7 @@ export function EditorProdutosPrevistos({
                     value={l.produto_id}
                     onChange={(e) => {
                       const p = porId.get(e.target.value);
-                      mudar(k, { produto_id: e.target.value, produto_nome: p?.nome || "", unidade: p?.unidade_estoque || "KG" });
+                      mudar(k, { produto_id: e.target.value, produto_nome: p?.nome || "", unidade: unidadeInicialDoProduto(p) });
                     }}
                     className={B1_FIELD_CTL_CLS}
                     aria-label={`Produto previsto ${k + 1}`}
@@ -153,6 +159,22 @@ export function EditorProdutosPrevistos({
                   >
                     <option value="">SELECIONE</option>
                     {opcoes.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </B1Select>
+                </B1Field>
+                <B1Field label="Unidade" required span={12} hasValue={Boolean(unidade)} disabled={enviando || !opcao || unidades.length <= 1}>
+                  <B1Select
+                    value={unidade}
+                    onChange={(e) => mudar(k, { unidade: e.target.value, dose: trocarUnidade(l.dose, opcao, unidade, e.target.value) })}
+                    className={B1_FIELD_CTL_CLS}
+                    aria-label={`Unidade do produto previsto ${k + 1}`}
+                    disabled={enviando || !opcao || unidades.length <= 1}
+                    data-testid={`${testId}-${k}-unidade`}
+                  >
+                    {unidades.map((o) => (
                       <option key={o.value} value={o.value}>
                         {o.label}
                       </option>

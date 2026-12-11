@@ -87,7 +87,7 @@ describe("Planejamento — produtos previstos no Novo", () => {
       area_ids: ["a1"],
       data_inicio: "2027-01-05",
       area_trabalhada_ha: 10,
-      produtos: [{ etapa: 1, produto_id: "p1", dose_por_ha: "2.5" }],
+      produtos: [{ etapa: 1, produto_id: "p1", dose_por_ha: "2.5", unidade: "KG" }],
     });
   });
 
@@ -109,7 +109,7 @@ describe("Planejamento — produtos previstos no Novo", () => {
     fireEvent.change(screen.getByTestId("processo-area-etapa-0-previstos-0-dose"), { target: { value: "2" } });
     expect(screen.getByTestId("processo-area-etapa-0-previstos-0-total").textContent).toBe("100 TON");
     enviar();
-    expect(onSubmit.mock.calls[0][0].produtos).toEqual([{ etapa: 1, produto_id: "p2", dose_por_ha: "2" }]);
+    expect(onSubmit.mock.calls[0][0].produtos).toEqual([{ etapa: 1, produto_id: "p2", dose_por_ha: "2", unidade: "TON" }]);
 
     fireEvent.click(screen.getByTestId("processo-area-etapa-0-previstos-0-tirar"));
     enviar();
@@ -192,8 +192,8 @@ describe("Planejamento — produtos previstos no detalhe", () => {
     fireEvent.change(screen.getByTestId("produtos-previstos-1-dose"), { target: { value: "1,25" } });
     fireEvent.click(screen.getByTestId("produtos-previstos-gravar"));
     expect(onConfirmar).toHaveBeenLastCalledWith([
-      { produto_id: "p1", dose_por_ha: "3" },
-      { produto_id: "p2", dose_por_ha: "1,25" },
+      { produto_id: "p1", dose_por_ha: "3", unidade: "KG" },
+      { produto_id: "p2", dose_por_ha: "1,25", unidade: "TON" },
     ]);
 
     // Produto repetido não grava.

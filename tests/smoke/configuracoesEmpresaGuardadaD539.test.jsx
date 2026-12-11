@@ -154,4 +154,51 @@ describe("D-PROD-539 — Layout: empresa guardada que sumiu", () => {
     });
     expect(localStorage.getItem("empresa_selecionada_id")).toBe("offline-criada");
   });
+
+  it("com internet, mas a lista veio da cópia do aparelho (a rede não respondeu): a guardada fica", async () => {
+    const { registrarCopiaServida } = await import("@/lib/offline/copiasDoAparelho");
+    listEmpresasMock.mockImplementation(async () => {
+      registrarCopiaServida();
+      return EMPRESAS;
+    });
+    localStorage.setItem("empresa_selecionada_id", "talvez-nova");
+    await renderLayout();
+    await waitFor(() => expect(listEmpresasMock).toHaveBeenCalled());
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(localStorage.getItem("empresa_selecionada_id")).toBe("talvez-nova");
+  });
+
+  it("a leitura da lista falhou: a guardada fica", async () => {
+    listEmpresasMock.mockRejectedValue(new Error("falhou"));
+    localStorage.setItem("empresa_selecionada_id", "e9");
+    await renderLayout();
+    await waitFor(() => expect(listEmpresasMock).toHaveBeenCalled());
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(localStorage.getItem("empresa_selecionada_id")).toBe("e9");
+  });
+});
+
+describe("empresaParaGravar — qual empresa gravar (regra pura)", () => {
+  it("carregando: nada muda; sem guardada: a primeira, ou o clienteId sem lista", async () => {
+    const { empresaParaGravar } = await import("@/hooks/useEmpresaSelecionadaId");
+    expect(empresaParaGravar({ guardada: null, empresas: EMPRESAS, listaDoServidor: true, carregando: true, clienteId: "c1" })).toBeNull();
+    expect(empresaParaGravar({ guardada: null, empresas: EMPRESAS, listaDoServidor: false, carregando: false, clienteId: "c1" })).toBe("e1");
+    expect(empresaParaGravar({ guardada: null, empresas: [], listaDoServidor: false, carregando: false, clienteId: "c1" })).toBe("c1");
+    expect(empresaParaGravar({ guardada: null, empresas: [], listaDoServidor: false, carregando: false, clienteId: null })).toBeNull();
+  });
+
+  it("guardada fora da lista: troca só com a lista do servidor (excluída ou o clienteId gravado quando a lista veio vazia)", async () => {
+    const { empresaParaGravar } = await import("@/hooks/useEmpresaSelecionadaId");
+    expect(empresaParaGravar({ guardada: "c1", empresas: EMPRESAS, listaDoServidor: true, carregando: false, clienteId: "c1" })).toBe("e1");
+    expect(empresaParaGravar({ guardada: "excluida", empresas: EMPRESAS, listaDoServidor: true, carregando: false, clienteId: "c1" })).toBe("e1");
+    expect(empresaParaGravar({ guardada: "excluida", empresas: EMPRESAS, listaDoServidor: false, carregando: false, clienteId: "c1" })).toBeNull();
+    expect(empresaParaGravar({ guardada: "e2", empresas: EMPRESAS, listaDoServidor: true, carregando: false, clienteId: "c1" })).toBeNull();
+    // O servidor diz que não há empresa: a guardada que sumiu vira o clienteId; o clienteId guardado fica.
+    expect(empresaParaGravar({ guardada: "excluida", empresas: [], listaDoServidor: true, carregando: false, clienteId: "c1" })).toBe("c1");
+    expect(empresaParaGravar({ guardada: "c1", empresas: [], listaDoServidor: true, carregando: false, clienteId: "c1" })).toBeNull();
+  });
 });
