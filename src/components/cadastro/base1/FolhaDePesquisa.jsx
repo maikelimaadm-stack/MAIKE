@@ -36,9 +36,6 @@ export default function FolhaDePesquisa({
 }) {
   const termo = valor.trim();
   const campo = React.useRef(/** @type {HTMLInputElement | null} */ (null));
-  /** O que a pessoa escreveu na barra do sistema (o "Filtrar" aplica isso). */
-  const digitado = React.useRef(valor);
-  digitado.current = valor;
 
   const aplicar = (texto = valor) => {
     aoAplicar?.(texto);
@@ -77,7 +74,8 @@ export default function FolhaDePesquisa({
     },
     aoAcao: (texto) => {
       fechouPeloSistema.current = true;
-      aplicar(texto || digitado.current);
+      // O sistema sempre devolve o texto da busca; vazio quer dizer que a pessoa limpou (não usar o anterior).
+      aplicar(texto);
     },
     aoFechar: () => {
       if (fechouPeloSistema.current) {

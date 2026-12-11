@@ -284,7 +284,7 @@ export default function CadastroListaChrome({
         key: "clear-search",
         label: "Limpar pesquisa",
         icon: <SearchX className="h-4 w-4" />,
-        hidden: !celular || !onSearchChange || !searchCommittedValue || recordMode,
+        hidden: !celular || !onSearchChange || !(searchCommittedValue || searchActive) || recordMode,
       },
       {
         key: "export",
@@ -331,6 +331,7 @@ export default function CadastroListaChrome({
       viewMode,
       onSearchChange,
       searchCommittedValue,
+      searchActive,
     ],
   );
 

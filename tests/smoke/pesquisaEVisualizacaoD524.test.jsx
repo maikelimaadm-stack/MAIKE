@@ -216,6 +216,18 @@ describe("S2 — o ✓ e o Enter aplicam; a lupa marcada; o \"Limpar pesquisa\" 
     expect(lupa().classList.contains("is-filter-on")).toBe(false);
   });
 
+  it("tela que só marca searchActive (sem o valor aplicado) também ganha \"Limpar pesquisa\"", async () => {
+    tela(true);
+    const { espioes } = montar({ extra: { searchActive: true, searchCommittedValue: "" } });
+    expect(lupa().classList.contains("is-filter-on")).toBe(true);
+    const itens = await abrirRaio();
+    await act(async () => {
+      fireEvent.click(within(itens).getByRole("menuitem", { name: /Limpar pesquisa/ }));
+    });
+    expect(espioes.mudar).toHaveBeenLastCalledWith("");
+    expect(espioes.aplicar).toHaveBeenLastCalledWith("");
+  });
+
   it("o Enter no campo aplica e fecha", async () => {
     tela(true);
     const { espioes } = montar();
@@ -337,6 +349,15 @@ describe("N1 — no iPhone, a folha do sistema com a barra de pesquisa da Apple"
     expect(lupa().getAttribute("aria-expanded")).toBe("false");
     expect(lupa().classList.contains("is-filter-on")).toBe(true);
     expect(nativo.fechar).toHaveBeenCalled();
+  });
+
+  it("limpar a busca no sistema e tocar em \"Filtrar\" tira a pesquisa (não volta o texto anterior)", async () => {
+    const { espioes } = await abrirNoSistema({ inicial: "angus", aplicado: "angus" });
+    await act(async () => {
+      nativo.fim.resolver({ acao: true, termo: "" });
+    });
+    expect(espioes.aplicar).toHaveBeenLastCalledWith("");
+    expect(lupa().classList.contains("is-filter-on")).toBe(false);
   });
 
   it("tocar num registro chama a escolha da tela", async () => {
