@@ -48,7 +48,7 @@ import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { travarEscopo } from '../gestao/gestaoComum.js';
 import { reservarNumero, reservarNumeros, ESCOPO_TENANT } from '../sequencias/entidadeCodigoService.js';
-import { CASAS_CUSTO, CASAS_QUANTIDADE, Dec, LIMITE_ESTOQUE, ZERO, arredondar, dec, paraBanco, somar } from '../financeiro/decimalFinanceiro.js';
+import { CASAS_CUSTO, CASAS_CUSTO_UNITARIO, CASAS_QUANTIDADE, Dec, LIMITE_ESTOQUE, ZERO, arredondar, dec, paraBanco, somar } from '../financeiro/decimalFinanceiro.js';
 import { buscarMovimentoPosterior } from './movimentoPosterior.js';
 import { unidadeEstoqueEfetiva } from '../produtos/produtoUnidadesConversao.js';
 
@@ -514,7 +514,9 @@ const criarCamadaEntrada = (tx, clienteId, c) =>
       lote_fabricante: c.loteFabricante ?? null,
       data_validade: c.dataValidade ?? null,
       data_documento: c.dataDocumento,
-      custo_unitario: paraBanco(c.custoKg, CASAS_CUSTO),
+      // D-PROD-552: a camada guarda o custo com 8 casas (DECIMAL(18,8)): o da entrada vem exato, e a transferência copia o
+      // da camada de origem sem arredondar.
+      custo_unitario: paraBanco(c.custoKg, CASAS_CUSTO_UNITARIO),
       quantidade_entrada: paraBanco(c.kg, CASAS_QUANTIDADE),
       quantidade_disponivel: paraBanco(c.kg, CASAS_QUANTIDADE),
       movimentacao_entrada_id: c.movimentoEntradaId,
@@ -758,7 +760,7 @@ export const aplicarEntradaEstoque = async (tx, ctx, a) => {
       tipo_detalhado: rotulos.tipoDetalhado,
       data_movimentacao: instanteDoDia(a.dia),
       quantidade: paraBanco(kg, CASAS_QUANTIDADE),
-      valor_unitario: paraBanco(custoKg, CASAS_CUSTO),
+      valor_unitario: paraBanco(custoKg, CASAS_CUSTO_UNITARIO), // D-PROD-552: o custo da camada, com 8 casas
       valor_total: paraBanco(valorTotal, CASAS_CUSTO),
       local_estoque_destino: a.local.id,
       local_destino: a.local.nome ?? null,

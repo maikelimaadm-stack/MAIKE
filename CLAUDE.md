@@ -70,6 +70,17 @@ Ver [`docs/engineering/GATE-REGISTRY.md`](./docs/engineering/GATE-REGISTRY.md).
 npm run verify:all
 ```
 
+## Como abrir PRs (pedido do proprietário, 11/12/2026)
+
+Cada PR aberta e cada push geram build e consomem o limite da hospedagem. Por isso:
+
+- Cada pedido do proprietário vira **uma PR só**, com tudo junto.
+- Não abrir outra PR da mesma frente até a anterior entrar na `main`.
+- Poucos pushes: juntar os commits e mandar de uma vez, nunca um push por commit.
+- No máximo **2 PRs abertas por frente** de trabalho.
+- Nunca misturar configuração (regra, dado, banco) e visual na mesma PR.
+- Merge assim que a verificação passar e não houver conflito.
+
 ## Memória
 
 Memória do projeto é o **repositório**, não o chat. Toda decisão vai para

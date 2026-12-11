@@ -14,7 +14,7 @@
  */
 import { getApiErrorMessage } from '@/apis/_core/ApiError';
 import { lerErroGestao } from '@/lib/gestaoErros';
-import { deUnidades, dividirArredondar, lerNumeroLocal, multiplicarArredondar, paraUnidades } from '@/lib/dinheiroDecimal';
+import { arredondar, deUnidades, dividirArredondar, lerNumeroLocal, multiplicarArredondar, paraUnidades } from '@/lib/dinheiroDecimal';
 import { corpoDosLotes } from './estoqueLotesRegras.js';
 import { formatarDia, formatarQtd, formatarReais } from '@/lib/estoqueConsultaRegras';
 import { mensagemRecusaRecalculo } from '@/lib/estoqueRecalculoExclusao';
@@ -22,6 +22,8 @@ import { mensagemRecusaRecalculo } from '@/lib/estoqueRecalculoExclusao';
 export const LOCALE_ENTRADA = 'pt-BR';
 export const LIMITES_ENTRADA = Object.freeze({ inteiros: 10, casas: 4 });
 export const LIMITES_TOTAL = Object.freeze({ inteiros: 14, casas: 4 });
+/** D-PROD-552: o valor unitário da entrada tem 8 casas (o tipo da coluna no servidor); a quantidade segue com 4. */
+export const LIMITES_CUSTO = Object.freeze({ inteiros: 10, casas: 8 });
 export const MAX_ITENS_ENTRADA = 50;
 export const TAMANHO_LOTE = 64;
 
@@ -183,6 +185,8 @@ export const comProduto = (linha, produto, uso = null) => {
 /** @param {string} texto */
 const lerDecimal = (texto) => lerNumeroLocal(texto, LOCALE_ENTRADA, LIMITES_ENTRADA);
 /** @param {string} texto */
+const lerCusto = (texto) => lerNumeroLocal(texto, LOCALE_ENTRADA, LIMITES_CUSTO);
+/** @param {string} texto */
 const lerTotal = (texto) => lerNumeroLocal(texto, LOCALE_ENTRADA, LIMITES_TOTAL);
 const tamanho = (/** @type {string} */ t) => [...String(t ?? '').trim()].length;
 const ehZeroCanonico = (/** @type {string} */ v) => /^0(\.0*)?$/.test(v);
@@ -200,7 +204,7 @@ export const paraCampo = (canonico) => {
 
 /**
  * Digitou a quantidade ou o valor unitário: o total é recalculado (quantidade × unitário, 2 casas). Digitou o total:
- * o unitário é recalculado (total ÷ quantidade, 4 casas). Sem um dos dois, o outro fica como está.
+ * o unitário é recalculado (total ÷ quantidade, 8 casas, D-PROD-552). Sem um dos dois, o outro fica como está.
  * @param {any} linha @param {'quantidade'|'custo'|'total'} campo @param {string} valor
  */
 export const comValor = (linha, campo, valor) => {
@@ -209,12 +213,40 @@ export const comValor = (linha, campo, valor) => {
   const q = lerDecimal(nova.quantidade);
   if (campo === 'total') {
     const t = lerTotal(nova.total);
-    if (q.ok && t.ok && !ehZeroCanonico(q.valor)) nova.custo = paraCampo(dividirArredondar(t.valor, q.valor, 4));
+    if (q.ok && t.ok && !ehZeroCanonico(q.valor)) nova.custo = paraCampo(dividirArredondar(t.valor, q.valor, LIMITES_CUSTO.casas));
     return nova;
   }
-  const c = lerDecimal(nova.custo);
+  const c = lerCusto(nova.custo);
   if (q.ok && c.ok) nova.total = paraCampo(multiplicarArredondar(q.valor, c.valor, 2));
   return nova;
+};
+
+/**
+ * D-PROD-551 — o valor total que o SERVIDOR grava para a linha: ele recebe só o valor unitário (8 casas desde a D-PROD-552, o tipo da
+ * coluna) e grava quantidade × unitário em 4 casas. Texto canônico, ou `null` sem quantidade ou unitário válidos
+ * ("Sem custo": zero). Pode diferir do total digitado: o unitário de total ÷ quantidade é arredondado para 8 casas.
+ * @param {any} linha
+ */
+export const totalGravadoDaLinha = (linha) => {
+  if (linha?.custo_zero) return '0.0000';
+  const q = lerDecimal(linha?.quantidade ?? '');
+  const c = lerCusto(linha?.custo ?? '');
+  if (!q.ok || !c.ok) return null;
+  return multiplicarArredondar(q.valor, c.valor, 4);
+};
+
+/**
+ * D-PROD-551 — o total digitado não cabe exatamente em quantidade × unitário de 8 casas: diz o total que será
+ * gravado. Vazio quando bate nos centavos, sem total digitado ou com "Sem custo".
+ * @param {any} linha
+ */
+export const avisoDoTotalDaLinha = (linha) => {
+  if (linha?.custo_zero) return '';
+  const t = lerTotal(linha?.total ?? '');
+  const gravado = totalGravadoDaLinha(linha);
+  if (!t.ok || gravado == null) return '';
+  if (arredondar(t.valor, 2) === arredondar(gravado, 2)) return '';
+  return `Será gravado ${formatarReais(gravado)}: o valor unitário é gravado com 8 casas.`;
 };
 
 /**
@@ -244,9 +276,15 @@ export const validarFormularioEntrada = (form, hoje) => {
     if (!quantidade.ok) erros[`${p}quantidade`] = quantidade.motivo === 'vazio' ? 'Informe a quantidade.' : 'Quantidade inválida (até 4 casas decimais).';
     else if (ehZeroCanonico(quantidade.valor)) erros[`${p}quantidade`] = 'A quantidade deve ser maior que zero.';
     if (!l.custo_zero) {
-      const custo = lerDecimal(l.custo);
-      if (!custo.ok) erros[`${p}custo`] = custo.motivo === 'vazio' ? 'Informe o valor unitário ou marque "Sem custo".' : 'Valor inválido (até 4 casas decimais).';
-      else if (ehZeroCanonico(custo.valor)) erros[`${p}custo`] = 'Valor zero só com "Sem custo" marcado.';
+      const custo = lerCusto(l.custo);
+      if (!custo.ok) erros[`${p}custo`] = custo.motivo === 'vazio' ? 'Informe o valor unitário ou marque "Sem custo".' : 'Valor inválido (até 8 casas decimais).';
+      else if (ehZeroCanonico(custo.valor)) {
+        // D-PROD-551: total digitado > 0 que dá unitário 0,0000 (quantidade grande) não é "valor zero".
+        const total = lerTotal(l.total);
+        erros[`${p}custo`] = total.ok && !ehZeroCanonico(total.valor)
+          ? 'O total dá menos de R$ 0,00000001 por unidade (o valor unitário é gravado com 8 casas): confira o total ou lance noutra unidade.'
+          : 'Valor zero só com "Sem custo" marcado.';
+      }
     }
     if (tamanho(l.lote) > TAMANHO_LOTE) erros[`${p}lote`] = `No máximo ${TAMANHO_LOTE} caracteres.`;
     // D-PROD-282: produto com controle de lote exige o lote (e a validade, se controla).
@@ -281,7 +319,7 @@ export const montarCorpoEntrada = (empresaId, form, operationId) => {
       local_estoque_id: l.deposito.id,
       unidade: l.unidade,
       quantidade: /** @type {any} */ (lerDecimal(l.quantidade)).valor,
-      custo_unitario: l.custo_zero ? '0' : /** @type {any} */ (lerDecimal(l.custo)).valor,
+      custo_unitario: l.custo_zero ? '0' : /** @type {any} */ (lerCusto(l.custo)).valor,
       ...(l.custo_zero ? { custo_zero: true } : {}),
       lote_fabricante: texto(l.lote),
       data_validade: l.validade || null,

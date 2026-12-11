@@ -42,7 +42,7 @@ import { AppError } from '../../shared/errors/AppError.js';
 import { executarComIdempotencia, fingerprintDePayload } from '../../shared/idempotency/operacaoIdempotenteService.js';
 import { TRANSACAO_CURTA, TRANSACAO_LONGA, emTransacao } from '../../shared/prisma/transacaoConcorrente.js';
 import { registrarEvento } from '../auditoria/auditService.js';
-import { CASAS_CUSTO, CASAS_QUANTIDADE, dec, paraBanco } from '../financeiro/decimalFinanceiro.js';
+import { CASAS_CUSTO, CASAS_CUSTO_UNITARIO, CASAS_QUANTIDADE, dec, paraBanco } from '../financeiro/decimalFinanceiro.js';
 import {
   aplicarEntradaDocumentada, estornarEntradaDocumentada, exigirLocaisEstoque, numerarMovimentos, numeroMovimentoProvisorio, travarProdutosEstoque,
 } from '../estoqueFisico/estoqueFisicoMotor.js';
@@ -88,6 +88,8 @@ const INCLUIR_CABECALHO = {
 };
 const d4 = (v) => dec(v).toFixed(CASAS_QUANTIDADE);
 const c4 = (v) => dec(v).toFixed(CASAS_CUSTO);
+/** D-PROD-552: o custo unitário (na unidade digitada e por kg) com 8 casas; o total da linha continua com 4. */
+const c8 = (v) => dec(v).toFixed(CASAS_CUSTO_UNITARIO);
 const iso = (d) => (d instanceof Date ? d.toISOString() : d ?? null);
 
 const comoItem = (i) => ({
@@ -103,8 +105,8 @@ const comoItem = (i) => ({
   fator_kg: d4(i.fator_kg),
   quantidade_estoque: d4(i.quantidade_estoque),
   unidade_estoque: unidadeEstoqueEfetiva(i.produto),
-  custo_unitario: c4(i.custo_unitario),
-  custo_kg: c4(i.custo_kg),
+  custo_unitario: c8(i.custo_unitario),
+  custo_kg: c8(i.custo_kg),
   valor_total: c4(i.valor_total),
   custo_zero: i.custo_zero,
   estoque_lote_nota_id: i.estoque_lote_nota_id,
@@ -406,7 +408,7 @@ export const criar = async (contexto, corpo) => {
                 cliente_id: cli, empresa_id: empresaId, entrada_id: id, ordem: indice + 1, produto_id: p.id, local_estoque_id: local.id,
                 unidade: item.unidade, quantidade: item.quantidade, fator_kg: paraBanco(ef.fator, CASAS_QUANTIDADE),
                 quantidade_estoque: paraBanco(ef.quantidadeEstoque, CASAS_QUANTIDADE), custo_unitario: item.custo_unitario,
-                custo_kg: paraBanco(ef.custoKg, CASAS_CUSTO), valor_total: paraBanco(ef.valorTotal, CASAS_CUSTO), custo_zero: item.custo_zero,
+                custo_kg: paraBanco(ef.custoKg, CASAS_CUSTO_UNITARIO), valor_total: paraBanco(ef.valorTotal, CASAS_CUSTO), custo_zero: item.custo_zero,
                 lote_fabricante: item.lote_fabricante, data_validade: item.data_validade ? comoData(item.data_validade) : null,
                 estoque_lote_nota_id: r.lote.id, movimentacao_estoque_id: r.movimento.id, revisao_inicio: 1,
               },
@@ -576,7 +578,7 @@ export const excluir = async (contexto, id, corpo) => {
 const linhaDoSnapshot = (i) => ({
   id: i.id, ordem: i.ordem, produto_id: i.produto_id, local_estoque_id: i.local_estoque_id, unidade: i.unidade,
   quantidade: d4(i.quantidade), fator_kg: d4(i.fator_kg), quantidade_estoque: d4(i.quantidade_estoque),
-  custo_unitario: c4(i.custo_unitario), custo_kg: c4(i.custo_kg), valor_total: c4(i.valor_total), custo_zero: i.custo_zero,
+  custo_unitario: c8(i.custo_unitario), custo_kg: c8(i.custo_kg), valor_total: c4(i.valor_total), custo_zero: i.custo_zero,
   lote_fabricante: i.lote_fabricante ?? null, data_validade: i.data_validade ? diaDe(i.data_validade) : null,
   estoque_lote_nota_id: i.estoque_lote_nota_id, movimentacao_estoque_id: i.movimentacao_estoque_id, movimentacao_estorno_id: i.movimentacao_estorno_id ?? null,
   revisao_inicio: i.revisao_inicio, revisao_fim: i.revisao_fim ?? null,
@@ -720,7 +722,7 @@ const substituir = async (tx, contexto, e) => {
         cliente_id: cli, empresa_id: empresaId, entrada_id: e.id, ordem: indice + 1, produto_id: p.id, local_estoque_id: local.id,
         unidade: item.unidade, quantidade: item.quantidade, fator_kg: paraBanco(ef.fator, CASAS_QUANTIDADE),
         quantidade_estoque: paraBanco(ef.quantidadeEstoque, CASAS_QUANTIDADE), custo_unitario: item.custo_unitario,
-        custo_kg: paraBanco(ef.custoKg, CASAS_CUSTO), valor_total: paraBanco(ef.valorTotal, CASAS_CUSTO), custo_zero: item.custo_zero,
+        custo_kg: paraBanco(ef.custoKg, CASAS_CUSTO_UNITARIO), valor_total: paraBanco(ef.valorTotal, CASAS_CUSTO), custo_zero: item.custo_zero,
         lote_fabricante: item.lote_fabricante, data_validade: item.data_validade ? comoData(item.data_validade) : null,
         estoque_lote_nota_id: r.lote.id, movimentacao_estoque_id: r.movimento.id, revisao_inicio: revisaoNova,
       },

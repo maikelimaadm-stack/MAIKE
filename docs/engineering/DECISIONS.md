@@ -14348,6 +14348,63 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Não muda:** os botões, os nomes, o menu de baixo, a pesquisa em cima do teclado (D-PROD-530) e a posição da pilha.
 - **Numeração:** as PRs abertas usam até a D-PROD-548 (`node scripts/dev/proxima-decisao.mjs`); esta é a D-PROD-549. O marcador da `main` (D-PROD-535) fica. Conferir de novo antes do merge (regra A5).
 - **Relatório:** [`MAIKE-BOTOES-SOMEM-AO-ROLAR-D549-REPORT.md`](./MAIKE-BOTOES-SOMEM-AO-ROLAR-D549-REPORT.md).
+## D-PROD-553 — Padrão do sistema: fundo agrupado, cartões sem borda, ação principal verde e redondos que flutuam
+
+> **Numeração:** nasceu D-PROD-551 nesta branch. Antes do merge, a `main` deu a D-PROD-551 à entrada de animais sem duplicar (PR #635) e passou a indicar `Próxima decisão: D-PROD-552`; depois deu a D-PROD-552 ao custo com 8 casas (PR #650) e passou a indicar `Próxima decisão: D-PROD-553`, que é esta. O código, os testes e o relatório citam D-PROD-551 (D551); é a mesma decisão. O marcador passa a D-PROD-554.
+
+**Data:** 2026-12-11 · **Origem:** o proprietário aprovou o quadro "Padrão do sistema: cores, botões, listas e interruptor" e pediu para aplicar no sistema todo, com o interruptor verde (como está hoje) · **Build novo do app:** não; chega pela atualização automática da página
+
+- **Decisão:**
+  1. **Cores (tokens, `ds-tokens.css`):** fundo agrupado `#F2F2F7`; cartões brancos sem borda (`--ds-borda-cartao: transparent`), com cantos de 22px no celular; separador `#E5E5EA`; textos secundários `#6D6D72` e `#8E8E93`; seta das linhas `#C7C7CC`; os cinzas de borda, campo travado, botão desligado e trilho do interruptor passam aos cinzas frios do sistema de referência. Como as telas já usam `--ds-*`, a troca vale no sistema todo de uma vez.
+  2. **Ação principal verde (escolha do proprietário, "Salvar verde"):** Salvar, ✓ do topo, + das listas, Aplicar dos filtros, Lançar e os botões verdes antigos passam a `--ds-primario`, que aponta para o verde do sistema (`--ds-primario: var(--ds-acento)`, desenho escuro `--ds-acento-sobre`), liso e sem brilho, nos dois temas. O + aberto vira o redondo branco com ✕ escuro. O topo nativo do iPhone lê a mesma cor (`coresDoSalvar`). Trocar a cor da ação principal é uma linha em `--ds-primario`.
+  3. **Redondos que flutuam:** os redondos do topo, das folhas e das janelas ficam brancos translúcidos, sem borda e sem desfoque (D-PROD-479), com a sombra suave do quadro.
+  4. **Segmentados em pílula:** Registro/Tabela/Cards, as escolhas das telas de detalhe e as abas em pílula: trilho `#E3E3E8`, opção escolhida branca com sombra.
+  5. **O verde continua** no interruptor ligado (escolha do proprietário), nas caixas marcadas, nos dias escolhidos e nos indicadores.
+  6. As peças ficam numa folha só, `src/styles/ds-padrao-sistema.css`, carregada depois das antigas; sem cor literal fora de `ds-tokens.css`.
+- **R14 (paridade):** igual na web, no iOS e no Android; no iOS o topo nativo usa a mesma cor do Salvar.
+- **Não muda:** o menu de baixo (barra de abas), os nomes e os rótulos dos botões, as regras das telas.
+- **Testes antigos atualizados:** D-PROD-453, 462, 488 e 496 conferiam o Salvar verde e os cinzas quentes; agora conferem os tokens novos.
+- **Numeração:** D-PROD-541 a 550 estão em PRs abertas; esta é a **D-PROD-551**; o marcador passa a D-PROD-552. Conferir de novo antes do merge (regra A5).
+- **Relatório:** [`MAIKE-PADRAO-SISTEMA-D551-REPORT.md`](./MAIKE-PADRAO-SISTEMA-D551-REPORT.md).
+
+## D-PROD-540 — Atividades no desenho aprovado: pílula no pasto, quadros, Lançadas e o lançamento em tela cheia
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: o lançamento de atividades no desenho aprovado (v7 a v16 do protótipo), com as peças e o jeito de gravar que o sistema já tem; empilhado sobre o PR de configuração (D-PROD-531) · **Build novo do app:** não precisa (só página: chega pela atualização automática)
+
+> **Numeração:** nasceu D-PROD-531. A `main` deu a D-PROD-530 à pesquisa no teclado (PR #629), a config desta tela passou a D-PROD-531 e a D-PROD-532 está reservada pela PR #630 (outra sessão); depois foi D-PROD-533, que a PR #631 (voltar no celular) também usa e a `main` atribui a ela; a `main` deu a D-PROD-534 à PR #632 (senha). Antes do merge, a D-PROD-535 a D-PROD-539 já estavam reservadas por PRs abertas (#633 a #638 e #646). Esta é a **D-PROD-540** e o marcador passa a D-PROD-541.
+
+- **Decisão:**
+  1. **Mapa → Detalhes da Área:** nova pílula "Atividades" (só com a tela `pec-lancar-atividade`, ação Visualizar), com o número das etapas pendentes do pasto; o número fica vermelho quando alguma está atrasada. A pílula empilha a tela "Atividades do pasto" (`CascaDetalhe`), como as outras pílulas.
+  2. **Atividades do pasto:** os quadros dos Manejos do lote (`AcoesDoLote`) em três grupos. "Do planejamento" traz as etapas do pasto pela data, com Iniciar ou Continuar; a frase fica vermelha quando a etapa está atrasada. "Nova atividade" traz os tipos ativos em ordem alfabética, cada um com a frase curta. "Histórico › Lançadas" abre a lista. `AcoesDoLote` ganhou três opções que não mudam as telas que já usam: `manterOrdem`, `fraseAlerta` e `testId`.
+  3. **Lançadas:** filtro Todas / Planejado / Sem planejamento (as fichas do sistema), agrupadas por mês com o total de ha. A linha abre o detalhe com Voltar / Excluir / Editar, cada um pela permissão da tela.
+  4. **Lançar atividade em tela cheia:** `LancLoteDialogo` com a nova opção `telaCheia` (tela cheia no celular; no computador, a janela, sem o painel). Tem:
+     - o cartão fixo do serviço;
+     - a Data no campo de calendário do sistema (`CardData`; no iPhone, o do aparelho);
+     - a Área feita "de 🔒", com "Usar o que falta". É **opcional** (campo "Opcional", sem o *): vazia, vai `quantidade: null` (D-PROD-531); digitada, tem de ser maior que zero. Sem a área, a conta dose × ha não sai e a quantidade do produto é digitada;
+     - "Terminou a etapa", só na etapa planejada;
+     - Produtos, Máquinas, Mão de obra e Observações.
+     Não tem rodapé de resumo: o ✓ do cabeçalho lança.
+  5. **Itens:** cada um é uma linha curta numerada, com "+ Adicionar …" tracejado (`LancLoteAdicionar`). Cada item abre a sua tela cheia por cima (‹ volta). A escolha é um campo que abre a lista com pesquisa: a folha da página no site e no Android, a lista do sistema no iPhone (D-PROD-485). "Tirar do lançamento" fica dentro da tela do item.
+  6. **Produto:**
+     - Depósito: só os que têm registro do produto, pela regra da D-PROD-531 (`src/lib/depositosDoProduto.js`), com o saldo ao lado. Fica travado sem produto. Já vem escolhido quando há um só; com mais de um, vem o de maior saldo.
+     - Unidade: a de estoque e as conversões ativas; travada sem conversão.
+     - Quantidade: a dica é dose × ha.
+     - "= X no estoque" aparece quando a unidade é outra; a barra do saldo fica verde, amarela (mais de 80%) ou vermelha.
+     - Na unidade convertida, a linha vai como nos outros lançamentos: `unidade_lancamento` + `quantidade_lancamento` + a conta em estoque, que o servidor confere (D-PROD-531).
+  7. **Lote:** é automático pelo vencimento, numa caixa cinza com uma linha por lote usado. O lote vencido entra só com o nome em vermelho, sem aviso nem confirmação. No automático a tela não manda `lotes`.
+     A escolha à mão ("Escolher lote", com "Usando X de Y", a soma igual à quantidade e "Voltar para automático", em `LoteDoProduto`) está **ligada** (`ESCOLHA_DE_LOTE = true`): a linha leva `lotes: [{ estoque_lote_nota_id, quantidade }]` na unidade de estoque, e o servidor tira exatamente desses lotes (D-PROD-531, decisão 5). A soma que não fecha não deixa adicionar o produto. Ao editar, a linha abre no automático.
+  8. **"Adicionar e incluir outro …"** aparece só ao adicionar. Grava o item e abre a tela vazia com a nota verde "X adicionado · N no lançamento".
+  9. **Máquina:** a máquina é um campo de lista; o Implemento tem pesquisa ("Só a máquina" mais os implementos). Tem o horímetro inicial e final e o uso em horas.
+  10. **Menu Manejo → Atividades** (`LancarAtividade`, nova página e rota): as Lançadas de todos os pastos, com o mesmo filtro e o pasto na linha. "+ Nova" pergunta o pasto e depois mostra os mesmos quadros.
+- Só a camada visual. Servidor, schema, migração e porta ficam como o PR de configuração deixou. Cores, letras, cartões, campos, fichas, folhas e o ✓ são as peças do sistema; o CSS novo (`src/styles/lancar-atividade.css`) só arruma as peças, com os tokens `--ds-*`. Igual no app e no site (R14) e no iPhone e no Android (R15).
+- **Diferenças do desenho:**
+  - O Implemento não mostra o tipo, porque a lista de implementos não tem tipo.
+  - (A Área opcional e a escolha de lote, antes diferenças, entraram com a D-PROD-531: itens 4 e 7.)
+- **Ficou de fora (anotado):**
+  - A tela cheia valeria também para os lançamentos pecuários (não mudou aqui).
+  - O "Lançar etapa" da tela Planejamento (`ProcessosArea`) continua no formulário antigo.
+  - O saldo e os lotes vêm das consultas do Estoque: quem não tem permissão no Estoque vê os depósitos sem saldo, e o lote "sai pelo vencimento".
+- Relatório: `MAIKE-ATIVIDADES-VISUAL-D540-REPORT.md`.
 ## D-PROD-535 — Lista curta presa ao campo, como o menu de escolha do sistema
 
 **Data:** 2026-12-11 · **Origem:** pedido do proprietário, com a referência de um campo "Velocidade" que, tocado, abre logo junto do campo um pop-up pequeno com "Lenta / ✓ Normal / Rápida" · **Build novo do app:** não; chega pela atualização automática da página (o app instalado com o pop-up do sistema da D-PROD-505 já o usa)
@@ -14398,6 +14455,7 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Não muda:** o visual geral (só as peças que já existiam: `mk-fm__*`, o diálogo, o campo e o botão de `ui/`, o menu "Mais opções"); a troca obrigatória do primeiro acesso; o banco (sem migration). O `PATCH /usuarios/:id` só ganha as regras 7 e 8.
 - **Numeração:** a D-PROD-531 é da PR #627, a 532 da PR #630 e a 533 da PR do voltar; esta é a D-PROD-534. O marcador passa a D-PROD-535. Conferir de novo antes do merge (regra A5).
 - **Relatório:** [`MAIKE-SENHA-USUARIOS-D534-REPORT.md`](./MAIKE-SENHA-USUARIOS-D534-REPORT.md).
+
 ## D-PROD-532 — Tabela padrão, registro e lançamento no modelo aprovado
 
 **Data:** 2026-12-11 · **Origem:** pedidos do proprietário: "vamos ver como poderia melhorar a minha tabela para ficar padrão e meus campos de lançamentos" e "pode implementar o modelo visual da tabela registro e lançamento", sem mudar os menus de baixo, os botões e os nomes · **Build novo do app:** não; chega pela atualização automática da página
@@ -14648,4 +14706,32 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R14/R15:** a mesma regra no app (iPhone e Android), no site no computador e no site no celular. Sem build novo.
 - **Relatório:** [`MAIKE-DATAS-PESO-D538-REPORT.md`](./MAIKE-DATAS-PESO-D538-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-552 -->
+## D-PROD-551 — Entrada de animais sem duplicar e total da entrada de estoque às claras
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: revisar o sistema tela por tela e corrigir os bugs achados (configuração, sem visual) · **Migration:** nenhuma
+
+> **Numeração:** nasceu D-PROD-535. Antes do merge, a `main` deu a D-PROD-535 à lista curta presa ao campo (PR #646) e as PRs abertas reservam até a D-PROD-550; `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-551, que é esta (regra A5). O marcador passa a D-PROD-552.
+
+- Entrada de animais: se o anexo falha depois de criar a entrada, a entrada fica salva, o aviso diz que só o anexo não foi, e salvar de novo edita a mesma entrada (antes criava outra, com as cabeças em dobro).
+- Entrada de estoque: ao digitar o total, a tela mostra o total que será gravado (o servidor grava quantidade × unitário com 4 casas) e o total da entrada soma o gravado.
+- Total pequeno com quantidade grande tem aviso próprio, não mais "Valor zero".
+- Gravar o total digitado exato exige mais casas no custo (migration): fica para decisão do proprietário.
+- **R14/R15:** a mesma regra no app (iPhone e Android), no site no computador e no site no celular. Sem build novo.
+- **Relatório:** [`MAIKE-ENTRADA-TOTAL-D551-REPORT.md`](./MAIKE-ENTRADA-TOTAL-D551-REPORT.md).
+
+## D-PROD-552 — Estoque: custo unitário com 8 casas, para o total digitado ficar exato
+
+**Data:** 2026-12-11 · **Origem:** pedido do dono: na entrada de estoque, o total digitado tem de ficar gravado exato (com 4 casas no custo unitário, 1000 ÷ 3 volta 999,9999) · **Migration:** `20261220100000_estoque_custo_oito_casas` — CONTRACT que só alarga, GO do dono em 11/12/2026 ("Pode mudar o banco") · **Servidor:** entrada de estoque e motor do estoque · **Build novo do app:** não
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-540 quando a missão começou; antes do commit, a PR #627 passou a reservar a D-PROD-540 e as PRs abertas #631 e #639 a #645 reservaram da D-PROD-541 à D-PROD-548, e esta nasceu D-PROD-549 (PR #650). Antes do merge, a PR #631 passou a citar também a D-PROD-549, a PR #649 reservou a D-PROD-550 e as PRs #635 e #651 a D-PROD-551. Para não duplicar, esta é a **D-PROD-552** (a primeira acima de todas as reservadas; regra A5) e o marcador passa a D-PROD-553. O número não está no `migration.sql`: renumerar não muda o checksum. Conferir de novo antes do merge.
+
+- **Decisão (1 — banco):** as 10 colunas de custo unitário do estoque passam de `DECIMAL(14,4)` para `DECIMAL(18,8)`: `EntradaEstoqueItem.custo_unitario` e `custo_kg`, `EstoqueLoteNota.custo_unitario`, `MovimentacaoEstoque.valor_unitario`, `custo_medio_antes` e `custo_medio_depois`, `SaidaEstoqueItem.custo_unitario`, `AjusteEstoqueItem.custo_unitario`, `OperacaoFinanceiraConsumoLote.custo_unitario` e `AbastecimentoBemConsumoLote.custo_unitario`. Só `ALTER COLUMN … SET DATA TYPE DECIMAL(18,8)`: nenhuma coluna sai, nenhuma é recriada, nenhum DML. A parte inteira continua com 10 dígitos (14 − 4 = 18 − 8), então todo valor gravado cabe sem mudar. Os totais (`valor_total` e afins) continuam com as casas que já têm.
+- **Decisão (2 — barreira):** a allowlist EXPAND recusa `ALTER COLUMN` em tabela antiga, então é uma CONTRACT, a vigésima sexta entrada de `MIGRATIONS_CONTRACT_APROVADAS` (`D-PROD-552`), com guarda `DO $$` pinada: timeouts, trava consultiva, as 7 tabelas existem, as 10 colunas estão em `numeric(14,4)` (senão aborta) e `LOCK TABLE … IN ACCESS EXCLUSIVE MODE` antes das 10 instruções. `alter_antigas` são exatamente as 10 instruções, na ordem. O runner (`deploy:migrate`) só aplica com `MIGRATION_CONTRACT_AUTORIZADO=D-PROD-552`, e nunca junto de outra CONTRACT.
+- **Decisão (3 — servidor):** o custo unitário da linha da entrada aceita até 8 casas (`PADRAO_CUSTO`, `^\d{1,10}(\.\d{1,8})?$`; a quantidade continua com 4, `PADRAO_DECIMAL`). O custo por kg da camada (`custo_kg`, `EstoqueLoteNota.custo_unitario`) e o `valor_unitario` do movimento de entrada são arredondados e gravados com 8 casas (`CASAS_CUSTO_UNITARIO`, `decimalFinanceiro.js`); o total da linha continua com 4 (`CASAS_CUSTO`). A resposta mostra o custo unitário e o custo por kg com 8 casas. O custo médio, os valores das saídas, das fatias consumidas e da devolução continuam com o arredondamento de 4 casas que já tinham (as colunas aceitam mais, nada muda nelas agora).
+- **Decisão (4 — cliente):** o app e o site aceitam e mandam o valor unitário da entrada com até 8 casas (`LIMITES_CUSTO`), e ao digitar o total o unitário é total ÷ quantidade com 8 casas, então o total gravado bate com o digitado. O aviso do total gravado só aparece quando o unitário digitado não fecha o total; o aviso de custo quase zero passa a ser abaixo de R$ 0,00000001 por unidade (`src/lib/estoqueEntradasRegras.js`, campo de valor unitário em `TelaNovoMovimentoEstoque.jsx`).
+- **Decisão (5 — processo de PR):** a pedido do proprietário, `CLAUDE.md` ganha a seção "Como abrir PRs": uma PR por pedido, poucos pushes, no máximo 2 PRs abertas por frente, nunca config e visual juntos.
+- **R14/R15:** a mesma regra no app (iPhone e Android), no site no computador e no site no celular.
+- **Testes:** `backend/tests/entradaEstoqueCustoCasas.test.mjs` (regras puras), `backend/tests/estoqueEntradas.test.mjs` (com banco: 333,33333333 × 3 grava total 1000,0000; o SACO com fator; 9 casas, 11 dígitos inteiros e quantidade com 5 casas recusam com 400), `scripts/tests/deploy/premerge-migrate.test.mjs` (B72a a B72c) e `scripts/tests/deploy/migrations.test.mjs` (B38).
+- **Relatório:** [`MAIKE-CUSTO-CASAS-D552-REPORT.md`](./MAIKE-CUSTO-CASAS-D552-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-554 -->

@@ -129,7 +129,7 @@ describe('D-PROD-257 — criar com cada motivo (o motor grava camada, movimento 
     assert.equal(b.replay, false);
     assert.equal(b.itens.length, 1);
     const [i] = b.itens;
-    assert.deepEqual([i.quantidade_estoque, i.custo_kg, i.valor_total, i.custo_zero, i.unidade_estoque], ['100.0000', '3.5000', '350.0000', false, 'KG']);
+    assert.deepEqual([i.quantidade_estoque, i.custo_kg, i.valor_total, i.custo_zero, i.unidade_estoque], ['100.0000', '3.50000000', '350.0000', false, 'KG']);
     const lote = await prisma().estoqueLoteNota.findUnique({ where: { id: i.estoque_lote_nota_id } });
     assert.equal(Number(lote.quantidade_disponivel), 100);
     assert.equal(Number(lote.custo_unitario), 3.5);
@@ -191,7 +191,7 @@ describe('D-PROD-257 — criar com cada motivo (o motor grava camada, movimento 
     const r = await criar(x, { motivo: 'DOACAO' }, { produto_id: x.sal.id, unidade: 'SACO', quantidade: '2', custo_unitario: '100' });
     assert.equal(r.statusCode, 201, r.body);
     const [i] = r.json().itens;
-    assert.deepEqual([i.quantidade, i.fator_kg, i.quantidade_estoque, i.custo_unitario, i.custo_kg, i.valor_total], ['2.0000', '25.0000', '50.0000', '100.0000', '4.0000', '200.0000']);
+    assert.deepEqual([i.quantidade, i.fator_kg, i.quantidade_estoque, i.custo_unitario, i.custo_kg, i.valor_total], ['2.0000', '25.0000', '50.0000', '100.00000000', '4.00000000', '200.0000']);
     assert.equal(await estoqueAtual(x.sal), 50);
     const semPeso = await criar(x, { motivo: 'DOACAO' }, { unidade: 'SACO' });
     assert.equal(semPeso.statusCode, 422);
@@ -240,7 +240,7 @@ describe('D-PROD-257 — custo zero só com a declaração e o motivo; custo neg
     const com = await criar(x, {}, { custo_unitario: '0', custo_zero: true });
     assert.equal(com.statusCode, 201, com.body);
     assert.equal(com.json().itens[0].custo_zero, true);
-    assert.equal(com.json().itens[0].custo_kg, '0.0000');
+    assert.equal(com.json().itens[0].custo_kg, '0.00000000');
   });
 
   test('custo negativo e quantidade como número do JSON → 400; quantidade zero → 422', async () => {
@@ -726,5 +726,38 @@ describe('D-PROD-259 — transferência pelo "Novo movimento" da tela Estoque', 
     assert.equal(r.statusCode, 201, r.body);
     const saldo = (await chamar('GET', `/estoque/saldo${qs({ empresa_id: x.e.id })}`, x.token)).json().items;
     assert.deepEqual(saldo.map((s) => [s.local_estoque_nome, s.quantidade]).sort(), [['Cocho 1', '30.0000'], ['Galpão', '70.0000']]);
+  });
+});
+
+describe('D-PROD-552 — custo unitário com 8 casas: o total digitado é gravado exato', () => {
+  test('1.000,00 por 3 kg: custo 333,33333333 na linha, na camada e no movimento; total da linha 1.000,0000 (4 casas)', async () => {
+    const x = await cenario();
+    const r = await criar(x, { motivo: 'COMPRA' }, { quantidade: '3', custo_unitario: '333.33333333' });
+    assert.equal(r.statusCode, 201, r.body);
+    const [i] = r.json().itens;
+    assert.deepEqual([i.custo_unitario, i.custo_kg, i.valor_total], ['333.33333333', '333.33333333', '1000.0000']);
+    const lote = await prisma().estoqueLoteNota.findUnique({ where: { id: i.estoque_lote_nota_id } });
+    assert.equal(lote.custo_unitario.toFixed(8), '333.33333333');
+    const mov = await prisma().movimentacaoEstoque.findUnique({ where: { id: i.movimentacao_estoque_id } });
+    assert.equal(mov.valor_unitario.toFixed(8), '333.33333333');
+    assert.equal(mov.valor_total.toFixed(4), '1000.0000');
+    const linhaBanco = await prisma().entradaEstoqueItem.findFirst({ where: { cliente_id: x.c, id: i.id } });
+    assert.deepEqual([linhaBanco.custo_unitario.toFixed(8), linhaBanco.custo_kg.toFixed(8), linhaBanco.valor_total.toFixed(4)], ['333.33333333', '333.33333333', '1000.0000']);
+  });
+
+  test('SACO de 25 kg: o custo por kg sai do custo do saco ÷ 25 com 8 casas (100,00000001 → 4,00000000)', async () => {
+    const x = await cenario();
+    const r = await criar(x, { motivo: 'COMPRA' }, { produto_id: x.sal.id, unidade: 'SACO', quantidade: '3', custo_unitario: '33.33333333' });
+    assert.equal(r.statusCode, 201, r.body);
+    const [i] = r.json().itens;
+    assert.deepEqual([i.custo_unitario, i.custo_kg, i.valor_total], ['33.33333333', '1.33333333', '100.0000']);
+  });
+
+  test('9 casas ou 11 dígitos inteiros no custo → 400 (nada gravado); a quantidade continua com até 4 casas', async () => {
+    const x = await cenario();
+    assert.equal((await criar(x, {}, { custo_unitario: '1.123456789' })).statusCode, 400);
+    assert.equal((await criar(x, {}, { custo_unitario: '12345678901' })).statusCode, 400);
+    assert.equal((await criar(x, {}, { quantidade: '1.12345', custo_unitario: '1' })).statusCode, 400);
+    assert.equal(await prisma().entradaEstoqueItem.count({ where: { cliente_id: x.c } }), 0);
   });
 });

@@ -2286,7 +2286,7 @@ model EstoqueLoteNota {
   data_documento          DateTime? @db.Date
   fornecedor_id           String?   @db.VarChar(64)
   fornecedor_nome         String?   @db.VarChar(255)
-  custo_unitario          Decimal   @db.Decimal(14, 4)
+  custo_unitario          Decimal   @db.Decimal(18, 8)
   quantidade_entrada      Decimal   @db.Decimal(14, 4)
   quantidade_disponivel   Decimal   @db.Decimal(14, 4)
   movimentacao_entrada_id String?   @db.VarChar(64)
@@ -2331,14 +2331,14 @@ model MovimentacaoEstoque {
   produto_categoria           String?   @db.VarChar(255)
   quantidade                  Decimal   @db.Decimal(14, 4)
   unidade_medida              String    @db.VarChar(32)
-  valor_unitario              Decimal?  @db.Decimal(14, 4)
+  valor_unitario              Decimal?  @db.Decimal(18, 8)
   valor_total                 Decimal?  @db.Decimal(14, 4)
   local_origem                String?   @db.VarChar(255)
   local_destino               String?   @db.VarChar(255)
   local_estoque_origem        String?   @db.VarChar(255)
   local_estoque_destino       String?   @db.VarChar(255)
-  custo_medio_antes           Decimal?  @db.Decimal(14, 4)
-  custo_medio_depois          Decimal?  @db.Decimal(14, 4)
+  custo_medio_antes           Decimal?  @db.Decimal(18, 8)
+  custo_medio_depois          Decimal?  @db.Decimal(18, 8)
   saldo_antes                 Decimal?  @db.Decimal(14, 4)
   saldo_depois                Decimal?  @db.Decimal(14, 4)
   fornecedor_id               String?   @db.VarChar(64)
@@ -3286,7 +3286,7 @@ model OperacaoFinanceiraConsumoLote {
   item_id              String   @db.VarChar(64)
   estoque_lote_nota_id String   @db.VarChar(64)
   quantidade           Decimal  @db.Decimal(14, 4)
-  custo_unitario       Decimal  @db.Decimal(14, 4)
+  custo_unitario       Decimal  @db.Decimal(18, 8)
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
 
@@ -3824,7 +3824,7 @@ model AbastecimentoBemConsumoLote {
   estoque_lote_nota_id String   @db.VarChar(64)
   ordem                Int
   quantidade           Decimal  @db.Decimal(14, 4)
-  custo_unitario       Decimal  @db.Decimal(14, 4)
+  custo_unitario       Decimal  @db.Decimal(18, 8)
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
 
@@ -3936,8 +3936,8 @@ model EntradaEstoqueItem {
   fator_kg                Decimal  @db.Decimal(14, 4)
   quantidade_estoque      Decimal  @db.Decimal(14, 4)
   /// Custo por unidade informada; `custo_kg` por unidade de estoque (o da camada).
-  custo_unitario          Decimal  @db.Decimal(14, 4)
-  custo_kg                Decimal  @db.Decimal(14, 4)
+  custo_unitario          Decimal  @db.Decimal(18, 8)
+  custo_kg                Decimal  @db.Decimal(18, 8)
   valor_total             Decimal  @db.Decimal(18, 4)
   custo_zero              Boolean  @default(false)
   /// D-PROD-259: lote do fabricante e data de validade, informativos (não mudam saldo nem custo).
@@ -4070,7 +4070,7 @@ model SaidaEstoqueItem {
   quantidade              Decimal  @db.Decimal(14, 4)
   fator_kg                Decimal  @db.Decimal(14, 4)
   quantidade_estoque      Decimal  @db.Decimal(14, 4)
-  custo_unitario          Decimal  @db.Decimal(14, 4)
+  custo_unitario          Decimal  @db.Decimal(18, 8)
   valor_total             Decimal  @db.Decimal(18, 4)
   movimentacao_estoque_id String   @db.VarChar(64)
   movimentacao_estorno_id String?  @db.VarChar(64)
@@ -4172,7 +4172,7 @@ model AjusteEstoqueItem {
   diferenca               Decimal  @db.Decimal(14, 4)
   /// SOBRA | FALTA | SEM_DIFERENCA
   tipo                    String   @db.VarChar(16)
-  custo_unitario          Decimal  @db.Decimal(14, 4)
+  custo_unitario          Decimal  @db.Decimal(18, 8)
   custo_informado         Boolean  @default(false)
   valor_total             Decimal  @db.Decimal(18, 4)
   estoque_lote_nota_id    String?  @db.VarChar(64)

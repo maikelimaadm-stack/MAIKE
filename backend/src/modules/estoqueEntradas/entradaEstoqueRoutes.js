@@ -25,13 +25,15 @@ import { LIMITE_MAXIMO, LIMITE_PADRAO } from '../../shared/pagination/keysetCurs
 import { opcoesCentros, opcoesParceiros } from '../financeiro/operacaoFinanceiraOpcoesService.js';
 import { LIMITE_OPCOES_MAXIMO, LIMITE_OPCOES_PADRAO } from '../patrimonio/patrimonioComum.js';
 import { criar, detalhar, editar, excluir, listar, opcoesLocais, opcoesProdutos } from './entradaEstoqueService.js';
-import { MAX_ITENS, NATUREZAS, PADRAO_DECIMAL, PADRAO_OPERATION_ID, recusarCoercaoEntrada } from './entradaEstoqueRegras.js';
+import { MAX_ITENS, NATUREZAS, PADRAO_CUSTO, PADRAO_DECIMAL, PADRAO_OPERATION_ID, recusarCoercaoEntrada } from './entradaEstoqueRegras.js';
 import { NOME_MAXIMO, criarMotivo, editarMotivo, listarMotivos } from './motivoEntradaEstoqueService.js';
 
 const ID = { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' };
 const DIA = { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' };
 const TEXTO_NULO = (max) => ({ type: ['string', 'null'], maxLength: max });
 const DECIMAL = { type: 'string', pattern: PADRAO_DECIMAL.source };
+/** D-PROD-552: o custo unitário com até 8 casas. */
+const CUSTO = { type: 'string', pattern: PADRAO_CUSTO.source };
 const OPERATION_ID = { type: 'string', pattern: PADRAO_OPERATION_ID.source };
 const PARAMS = { type: 'object', required: ['id'], additionalProperties: false, properties: { id: ID } };
 const EMPRESA = { type: 'object', required: ['empresa_id'], additionalProperties: false, properties: { empresa_id: ID } };
@@ -61,7 +63,7 @@ const ITEM = {
   required: ['produto_id', 'local_estoque_id', 'unidade', 'quantidade', 'custo_unitario'],
   additionalProperties: false,
   properties: {
-    produto_id: ID, local_estoque_id: ID, unidade: { type: 'string', minLength: 1, maxLength: 8 }, quantidade: DECIMAL, custo_unitario: DECIMAL, custo_zero: { type: 'boolean' },
+    produto_id: ID, local_estoque_id: ID, unidade: { type: 'string', minLength: 1, maxLength: 8 }, quantidade: DECIMAL, custo_unitario: CUSTO, custo_zero: { type: 'boolean' },
     lote_fabricante: TEXTO_NULO(64), data_validade: { type: ['string', 'null'], pattern: '^\\d{4}-\\d{2}-\\d{2}$' },
   },
 };

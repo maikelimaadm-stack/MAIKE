@@ -16,6 +16,7 @@ import { cancelarTransferenciaEntreDepositos } from "@/services/suplementacaoEst
 import { formatarReais } from "@/lib/estoqueConsultaRegras";
 import { lerNumeroLocal, somar } from "@/lib/dinheiroDecimal";
 import {
+  LIMITES_CUSTO,
   LIMITES_ENTRADA,
   LIMITES_TOTAL,
   LOCALE_ENTRADA,
@@ -50,6 +51,8 @@ import {
   unidadeEstoqueDe,
   nomeDaUnidadeDeEstoque,
   equivalenciaDaLinha,
+  avisoDoTotalDaLinha,
+  totalGravadoDaLinha,
   validarFormularioEntrada,
   validarTransferenciaVarios,
 } from "@/lib/estoqueEntradasRegras";
@@ -131,11 +134,20 @@ const opcoesDeMotivo = (motivos, atual) => {
   return atual?.id && !opcoes.some((o) => o.value === atual.id) ? [{ value: atual.id, label: atual.nome }, ...opcoes] : opcoes;
 };
 
-/** Soma dos totais das linhas (texto canônico), ou "" se faltar algum. @param {any[]} itens */
+/**
+ * Soma dos totais das linhas (texto canônico), ou "" se faltar algum. D-PROD-551: o total de cada linha é o que o
+ * servidor GRAVA (quantidade × unitário de 4 casas), não o digitado; sem unitário ainda, o digitado.
+ * @param {any[]} itens
+ */
 const totalDasLinhas = (itens) => {
   const valores = [];
   for (const l of itens) {
     if (l.custo_zero) continue;
+    const gravado = totalGravadoDaLinha(l);
+    if (gravado != null) {
+      valores.push(gravado);
+      continue;
+    }
     const t = lerNumeroLocal(l.total, LOCALE_ENTRADA, LIMITES_TOTAL);
     if (!t.ok) return "";
     valores.push(t.valor);
@@ -244,7 +256,7 @@ function celulaDeEntrada({ linha, indice, empresaId, erros, onMudar }, coluna) {
           value={linha.custo_zero ? "" : linha.custo}
           onChange={(v) => onMudar(comValor(linha, "custo", v))}
           locale={LOCALE_ENTRADA}
-          limites={LIMITES_ENTRADA}
+          limites={LIMITES_CUSTO}
           casasMin={2}
           readOnly={linha.custo_zero}
           required={!linha.custo_zero}
@@ -255,6 +267,7 @@ function celulaDeEntrada({ linha, indice, empresaId, erros, onMudar }, coluna) {
       );
     case "total":
       return (
+        <>
         <CampoNumero
           label="Valor total (R$)"
           value={linha.custo_zero ? "" : linha.total}
@@ -266,6 +279,11 @@ function celulaDeEntrada({ linha, indice, empresaId, erros, onMudar }, coluna) {
           span={4}
           testId={`entrada-linha-${indice}-total`}
         />
+        {/* D-PROD-551: o total digitado não cabe em quantidade × unitário de 4 casas: diz o que será gravado. */}
+        {avisoDoTotalDaLinha(linha) ? (
+          <p className="mt-1 text-[12px] text-[var(--mg-text-2,#475569)]" role="status" data-testid={`entrada-linha-${indice}-total-gravado`}>{avisoDoTotalDaLinha(linha)}</p>
+        ) : null}
+        </>
       );
     case "sem_custo":
       return (

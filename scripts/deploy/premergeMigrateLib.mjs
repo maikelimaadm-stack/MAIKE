@@ -326,6 +326,10 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // e a quantidade do apontamento anuláveis, 4 colunas anuláveis (pasto e tipo), 2 FKs compostas para tabelas antigas, o
   // CHECK etapa OU (pasto + tipo) e 2 índices. Nenhuma coluna removida, nenhuma tabela criada ou apagada, nenhum DML.
   '20261219100000_atividades_avulsa': '18ec8661c2c704c95ada504fff678bd5eacb280ba5ec1ef8dab8ba84c54919aa',
+  // D-PROD-552: CONTRACT que só alarga, aprovada pelo proprietário ("Pode mudar o banco") — as 10 colunas de custo
+  // unitário do estoque de DECIMAL(14,4) para DECIMAL(18,8), para o total digitado na entrada ser gravado exato. Nenhuma
+  // coluna removida, renomeada ou criada, nenhuma tabela criada ou apagada, nenhum DML.
+  '20261220100000_estoque_custo_oito_casas': '67cdd4027ba2b46f6e5420580b4af4ddceb9c2b2645d4467346251d1240f3b74',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
@@ -1113,6 +1117,29 @@ export const MIGRATIONS_CONTRACT_APROVADAS = Object.freeze({
       'ALTER TABLE "ApontamentoAtividade" ADD CONSTRAINT "ApontamentoAtividade_cliente_id_area_id_fkey" FOREIGN KEY ("cliente_id", "area_id") REFERENCES "AreaPastagem"("cliente_id", "id") ON DELETE RESTRICT ON UPDATE CASCADE',
       'ALTER TABLE "ApontamentoAtividade" ADD CONSTRAINT "ApontamentoAtividade_cliente_id_tipo_atividade_id_fkey" FOREIGN KEY ("cliente_id", "tipo_atividade_id") REFERENCES "TipoAtividade"("cliente_id", "id") ON DELETE RESTRICT ON UPDATE CASCADE',
       'ALTER TABLE "ApontamentoAtividade" ADD CONSTRAINT "ApontamentoAtividade_etapa_ou_avulso_check" CHECK ("processo_area_etapa_id" IS NOT NULL OR ("area_id" IS NOT NULL AND "area_nome" IS NOT NULL AND "tipo_atividade_id" IS NOT NULL AND "tipo_atividade_nome" IS NOT NULL))',
+    ]),
+  }),  // D-PROD-552: o custo unitário do estoque com 8 casas. A mudança só ALARGA: DECIMAL(14,4) → DECIMAL(18,8), os mesmos 10
+  // dígitos inteiros e mais 4 casas; nenhum valor muda, nenhuma coluna sai, muda de nome ou de obrigatoriedade, nenhuma
+  // tabela é criada ou apagada, nenhum DML. Só é CONTRACT porque a allowlist EXPAND recusa ALTER COLUMN em tabela antiga.
+  // Formato de sempre, sem DROP TABLE e sem resto: depois da guarda (hash pinado; confere que as 7 tabelas existem e que
+  // as 10 colunas ainda são DECIMAL(14,4), e trava as 7 em ACCESS EXCLUSIVE), EXATAMENTE as 10 instruções abaixo, nesta
+  // ordem (texto pinado). A guarda só cita as 7 tabelas do estoque.
+  '20261220100000_estoque_custo_oito_casas': Object.freeze({
+    decisao: 'D-PROD-552',
+    guarda_sha256: 'f93222cddbde58439997a49cc51bf95621b00b8d953cbe8a7b24d516e76700ad',
+    drop: Object.freeze([]),
+    literais_guarda: Object.freeze(['EntradaEstoqueItem', 'EstoqueLoteNota', 'MovimentacaoEstoque', 'SaidaEstoqueItem', 'AjusteEstoqueItem', 'OperacaoFinanceiraConsumoLote', 'AbastecimentoBemConsumoLote']),
+    alter_antigas: Object.freeze([
+      'ALTER TABLE "EntradaEstoqueItem" ALTER COLUMN "custo_unitario" SET DATA TYPE DECIMAL(18,8)',
+      'ALTER TABLE "EntradaEstoqueItem" ALTER COLUMN "custo_kg" SET DATA TYPE DECIMAL(18,8)',
+      'ALTER TABLE "EstoqueLoteNota" ALTER COLUMN "custo_unitario" SET DATA TYPE DECIMAL(18,8)',
+      'ALTER TABLE "MovimentacaoEstoque" ALTER COLUMN "valor_unitario" SET DATA TYPE DECIMAL(18,8)',
+      'ALTER TABLE "MovimentacaoEstoque" ALTER COLUMN "custo_medio_antes" SET DATA TYPE DECIMAL(18,8)',
+      'ALTER TABLE "MovimentacaoEstoque" ALTER COLUMN "custo_medio_depois" SET DATA TYPE DECIMAL(18,8)',
+      'ALTER TABLE "SaidaEstoqueItem" ALTER COLUMN "custo_unitario" SET DATA TYPE DECIMAL(18,8)',
+      'ALTER TABLE "AjusteEstoqueItem" ALTER COLUMN "custo_unitario" SET DATA TYPE DECIMAL(18,8)',
+      'ALTER TABLE "OperacaoFinanceiraConsumoLote" ALTER COLUMN "custo_unitario" SET DATA TYPE DECIMAL(18,8)',
+      'ALTER TABLE "AbastecimentoBemConsumoLote" ALTER COLUMN "custo_unitario" SET DATA TYPE DECIMAL(18,8)',
     ]),
   }),
 });
