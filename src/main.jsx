@@ -3,6 +3,7 @@ import { ligarInteracoesAdaptativas } from '@/lib/designSystem/interacoesAdaptat
 import ReactDOM from 'react-dom/client'
 import App from '@/App.jsx'
 import '@/index.css'
+import '@/styles/ios-nativo.css'
 import { iniciarTema } from '@/lib/tema'
 import '@/lib/installToastsDoSistema'
 import '@/lib/installDeleteDialogInterceptor'

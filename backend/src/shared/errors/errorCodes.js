@@ -880,6 +880,14 @@ export const BACKEND_ONLY_CODES = Object.freeze({
     meaning: 'ação restrita ao administrador da fazenda (Usuario.papel_tenant server-owned, ativo)',
   },
   USUARIO_INATIVO: { http: 403, meaning: 'conta desativada não altera dados (JWT antigo não basta)' },
+  // D-PROD-512 — exclusão de conta e de organização dentro do app.
+  CONTA_CONFIRMACAO_INVALIDA: { http: 422, meaning: 'confirmação da exclusão de conta ausente ou diferente da pedida; nada foi alterado' },
+  CONTA_ORGANIZACAO_NOME_INVALIDO: { http: 422, meaning: 'o nome da organização digitado não confere com o cadastrado; nada foi alterado' },
+  CONTA_ULTIMO_ADMINISTRADOR: { http: 409, meaning: 'único administrador ativo da organização não exclui a própria conta: transferir a administração ou excluir a organização' },
+  CONTA_APENAS_DONO: { http: 403, meaning: 'só o dono da organização pode excluí-la ou transferir a propriedade; nada foi alterado' },
+  CONTA_DONO_NAO_EXCLUI: { http: 409, meaning: 'o dono da organização não exclui a própria conta: transferir a propriedade ou excluir a organização' },
+  CONTA_DESTINO_INVALIDO: { http: 400, meaning: 'destino da transferência de propriedade inválido (a própria conta, inativa ou excluída); nada foi alterado' },
+  ADMIN_CLIENTE_EXCLUIDO: { http: 409, meaning: 'organização excluída pelo dono da organização não pode ser reativada pelo MAIKE Admin' },
   USUARIO_SENHA_ATUAL_INVALIDA: { http: 403, meaning: 'senha atual ausente ou incorreta para trocar a própria senha' },
   ADMIN_INDISPONIVEL: { http: 503, meaning: 'MAIKE Admin indisponível: configuração do servidor incompleta' },
   ADMIN_SESSAO_REQUIRED: { http: 401, meaning: 'sessão do MAIKE Admin ausente, expirada ou revogada' },
@@ -905,6 +913,9 @@ export const BACKEND_ONLY_CODES = Object.freeze({
     meaning: 'asset visual reprovado (mime, tamanho ou conteúdo)',
   },
   INTERNAL_ERROR: { http: 500, meaning: 'erro não previsto' },
+  // Segurança HTTP: bloqueio de robôs/scrapers por User-Agent e limite de taxa.
+  ROBOT_BLOCKED: { http: 403, meaning: 'User-Agent de robô de IA ou scraper; a API é de uso interno do app' },
+  RATE_LIMITED: { http: 429, meaning: 'limite de requisições por minuto excedido (details.retry_after_segundos)' },
 });
 
 /**

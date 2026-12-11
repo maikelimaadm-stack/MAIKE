@@ -292,7 +292,7 @@ describe('edição e situação', () => {
     const { headers } = await criarAdminComSessao(app);
     const criado = (await enviar('POST', '/admin-maike/clientes', headers, novo())).json();
     const lista = (await enviar('GET', '/admin-maike/clientes', headers)).json();
-    assert.deepEqual(Object.keys(lista.items[0]).sort(), ['ativo', 'codigo', 'criado_em', 'empresas_total', 'id', 'nome', 'usuarios_total']);
+    assert.deepEqual(Object.keys(lista.items[0]).sort(), ['ativo', 'codigo', 'criado_em', 'empresas_total', 'excluido_em', 'id', 'nome', 'usuarios_total']);
     assert.equal(lista.items[0].usuarios_total, 1);
     const ficha = (await enviar('GET', `/admin-maike/clientes/${criado.cliente.id}`, headers)).json();
     assert.deepEqual(ficha.contagens, { usuarios: 1, usuarios_ativos: 1, empresas: 0 });

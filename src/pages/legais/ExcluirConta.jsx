@@ -28,7 +28,7 @@ const ExcluirConta = ({ autenticado }) => (
           sai da organização.
         </li>
         <li>
-          <strong>Excluir a organização inteira</strong> (a fazenda e todos os dados dela) só pode ser feito pelo{' '}
+          <strong>Excluir a organização inteira</strong> (com todos os dados dela) só pode ser feito pelo{' '}
           <strong>administrador da organização</strong>.
         </li>
       </ul>
@@ -58,12 +58,12 @@ const ExcluirConta = ({ autenticado }) => (
     <SecaoLegal id="mantido" titulo="O que é mantido">
       <ul className="list-disc space-y-1.5 pl-5">
         <li>
-          Os registros da fazenda (rebanho, mapa, estoque, financeiro, tarefas e outros) pertencem à organização e
+          Os registros (rebanho, mapa, estoque, financeiro, tarefas e outros) pertencem à organização e
           continuam com ela.
         </li>
         <li>
           Lançamentos financeiros e registros de auditoria são mantidos sem a identificação da pessoa, inclusive por
-          exigência legal e fiscal e para o histórico da fazenda.
+          exigência legal e fiscal e para o histórico da organização.
         </li>
       </ul>
     </SecaoLegal>
