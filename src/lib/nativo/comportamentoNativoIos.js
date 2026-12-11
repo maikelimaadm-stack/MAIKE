@@ -12,16 +12,14 @@ import { ligarLinksExternosIos } from "./linksExternosIos.js";
 import { conferirRecursosNativos } from "./abasNativasIos.js";
 
 /**
- * D-PROD-486 — a chave liga/desliga pode ser a desenhada pelo aparelho? Só no app do iPhone, e só quando o motor da
- * página traz o controle de chave (`<input type="checkbox" switch>`). Em qualquer outro lugar vale a chave da página.
+ * D-PROD-486 — a chave liga/desliga podia ser a desenhada pelo motor da página no iPhone
+ * (`<input type="checkbox" switch>`). D-PROD-521: no app do iPhone essa chave sumia ou saía em outro tamanho,
+ * porque quem a pinta é o motor da página, não o nosso estilo. Agora vale sempre a chave da página, a mesma da web,
+ * que já tem o desenho do sistema (trilho 51×31, bolinha 27px — D-PROD-502).
  * @returns {boolean}
  */
 export function chaveDoSistemaDisponivel() {
-  try {
-    return ehIos() && typeof document !== "undefined" && "switch" in document.createElement("input");
-  } catch {
-    return false;
-  }
+  return false;
 }
 
 /** @returns {() => void} desliga */

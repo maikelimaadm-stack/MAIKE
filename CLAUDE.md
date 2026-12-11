@@ -51,6 +51,7 @@ low-code ou intelligence engines (D-PROD-03).
 | R8 | Toda missão termina com relatório em `docs/engineering/` | revisão humana |
 | R13 | **Sem referências externas:** nenhum nome de outro aplicativo, sistema ou empresa de software em código, testes, scripts, documentos, nomes de arquivo, commits ou PRs. Para uma referência, escreva "app de referência", sem nome nem endereço. Fontes técnicas (ex.: pesquisa pública de pastagens) e as ferramentas usadas por dentro ficam fora (D-PROD-393) | `gate:sem-referencias-externas` |
 | R14 | **Paridade app × site:** regra de negócio, tela, formulário, configuração e gesto valem igual no app, no site no computador e no site no celular. Só os arquivos de `config/paridade-app-site.json` perguntam se a tela roda no app, e só por coisa do aparelho (D-PROD-445) | `gate:paridade-app-site` |
+| R15 | **Tudo vale no iOS e no Android:** toda mudança de tela, componente ou visual vale também no app do iPhone e no do Android, com o mesmo modelo visual da web; no iPhone com componentes do sistema quando já existem. Uma peça só do iPhone precisa desenhar igual no aparelho; se não der para garantir, vale a peça da web. Todo botão do topo do celular (`.mk-mhdr`) leva `data-topo-simbolo`, e só botões aparecem no topo do iPhone (D-PROD-521) | revisão humana + `gate:paridade-app-site` |
 
 Desde a **P3** as regras de backend deixaram de ser futuras e têm gate próprio:
 

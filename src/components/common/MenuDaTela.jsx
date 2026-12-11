@@ -1,7 +1,6 @@
 import React from "react";
 import { Zap } from "lucide-react";
 import FolhaDeMenu, { ICONE_DO_SIMBOLO, secoesDoMenu } from "@/components/common/FolhaDeMenu";
-import { registrarMenuDoTopo } from "@/lib/nativo/topoNativoIos";
 
 /**
  * D-PROD-491 — o botão "⋯" do cabeçalho do celular, com o menu da tela aberta (hoje, o das listas).
@@ -14,27 +13,26 @@ import { registrarMenuDoTopo } from "@/lib/nativo/topoNativoIos";
  * (`data-topo-menu`): a barra do sistema desenha o menu com as mesmas linhas. No site, no Android e no app sem a barra
  * do sistema, a folha da página, como antes.
  *
+ * D-PROD-521 — o ⚡ sai do cabeçalho e vai para a linha das ferramentas da lista, ao lado do filtro, da lupa e da
+ * troca de visualização. Abre a folha da página em todo celular (no iPhone também): um modelo só.
+ *
  * @typedef {import("@/lib/nativo/topoNativoIos").ItemDeMenu} ItemDeMenu
  */
 
 export { ICONE_DO_SIMBOLO, secoesDoMenu };
 
 /**
- * @param {{ menu: { itens: ItemDeMenu[], aoEscolher: (id: string) => void, iconeDe?: (id: string) => React.ReactNode } }} props
+ * @param {{ menu: { itens: ItemDeMenu[], aoEscolher: (id: string) => void, iconeDe?: (id: string) => React.ReactNode }, className?: string }} props
  */
-export default function MenuDaTelaNoTopo({ menu }) {
+export default function MenuDaTela({ menu, className = "mk-ferr__btn" }) {
   const [aberto, setAberto] = React.useState(false);
-  const { itens, aoEscolher } = menu;
-  React.useEffect(() => registrarMenuDoTopo("acoes-da-tela", { titulo: "Mais opções", itens, aoEscolher }), [itens, aoEscolher]);
   if (!secoesDoMenu(menu.itens).length) return null;
 
   return (
     <>
       <button
         type="button"
-        className="mk-mhdr__round mk-mhdr__acao"
-        data-topo-simbolo="bolt.fill"
-        data-topo-menu="acoes-da-tela"
+        className={className}
         aria-label="Mais opções"
         title="Mais opções"
         aria-haspopup="dialog"

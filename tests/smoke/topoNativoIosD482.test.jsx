@@ -380,7 +380,10 @@ describe("D-PROD-482 — o código nativo, o projeto e a página falam os mesmos
     expect(layout.match(/data-topo-nativo=\{topoDoSistema \? "" : undefined\}/g)?.length).toBe(2);
     // D-PROD-495: a conta e a troca de empresa abrem na página (folha de menu e lista de opções); a barra do
     // sistema só mostra o botão da conta e o título que se toca, e devolve o toque.
-    expect(layout).toContain('data-topo-menu="conta"');
+    // D-PROD-521: a conta volta a abrir a folha da página também no iPhone — o botão não leva menu do sistema
+    // (nada de data-topo-menu no Layout), só o símbolo; o código nativo segue aceitando data-topo-menu.
+    expect(layout).not.toContain("data-topo-menu");
+    expect(layout).not.toContain("registrarMenuDoTopo");
     expect(layout).toContain('data-topo-simbolo="person.crop.circle"');
     expect(layout).toMatch(/data-topo-toque=\{!mobileRecord\?\.editing && empresas\.length > 0 \? "" : undefined\}/);
     const botao = ler("src/components/offline/BotaoSincronizacao.jsx");

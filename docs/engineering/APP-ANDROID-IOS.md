@@ -41,6 +41,14 @@ cd android && ./gradlew assembleRelease
 
 O APK sai em `android/app/build/outputs/apk/release/app-release.apk` e instala por arquivo no Android, por cima da versão anterior assinada com a mesma chave.
 
+## Regra: tudo vale no iOS (R15, D-PROD-521)
+
+Toda mudança de tela, componente ou visual vale também no app do iPhone e no do Android, com o mesmo modelo visual da
+web. No iPhone, componentes do sistema quando já existem (topo, barra de baixo, data, listas). Uma peça que só o iPhone
+desenha tem de aparecer igual no aparelho; se não der para garantir, vale a da web (por isso a chave liga/desliga do
+iPhone voltou a ser a da página). No topo do iPhone só aparecem botões, e cada um precisa de `data-topo-simbolo`; o selo
+com número só aparece no iOS 26 ou mais novo até um build novo.
+
 ## iOS
 
 `npm run app:build` atualiza `ios/`. O build do iOS (IPA) só roda num Mac com Xcode: abrir `ios/App/App.xcworkspace`, escolher a equipe de assinatura e rodar no aparelho ou exportar.

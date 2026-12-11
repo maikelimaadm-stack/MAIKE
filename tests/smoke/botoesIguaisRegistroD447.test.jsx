@@ -2,15 +2,15 @@
  * D-PROD-447 — o proprietário: "nos cards e na tabela o botão fica de um jeito […] na visualização de registro fica de
  * outro jeito […] tem que ficar a mesma formatação".
  *
- *  B1. Celular, tabela, cards e registro em leitura: a mesma barra — a linha da busca e o botão flutuante (Novo,
- *      Editar, Duplicar, Excluir). Nenhum botão de ação solto na barra antiga. Registro/Tabela/Cartões estão uma vez
- *      só, no menu "⋯" do cabeçalho (D-PROD-491), não mais na linha da busca.
+ *  B1. Celular, tabela, cards e registro em leitura: a mesma barra — a linha das ferramentas da lista (lupa e ⚡, ao
+ *      lado do filtro, D-PROD-521) e o botão flutuante (Novo, Editar, Duplicar, Excluir). Nenhum botão de ação solto
+ *      na barra antiga. Registro/Tabela/Lista estão uma vez só, na folha do ⚡ da linha (D-PROD-491/521).
  *  B2. Celular, registro em edição: a barra própria da edição continua (o botão flutuante não aparece).
  *  B3. Computador: tabela, cards e registro com os mesmos botões de ação na barra.
  */
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import CadastroListaChrome from "@/components/cadastro/base1/CadastroListaChrome";
 import { MobileShellProvider, useMobileShellState } from "@/lib/mobileShellContext";
 import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
@@ -31,12 +31,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** O menu "⋯" que a lista publica para o cabeçalho (D-PROD-491). */
-const menu = { atual: /** @type {any} */ (null), busca: /** @type {any} */ (null) };
-function LeMenu() {
+/** O que a lista deixaria para o cabeçalho (D-PROD-521: nada — a lupa e o ⚡ ficam na linha das ferramentas). */
+const cabecalho = { menu: /** @type {any} */ (null), busca: /** @type {any} */ (null) };
+function LeCabecalho() {
   const estado = useMobileShellState();
-  menu.atual = estado.menu ?? null;
-  menu.busca = estado.busca ?? null;
+  cabecalho.menu = estado.menu ?? null;
+  cabecalho.busca = estado.busca ?? null;
   return null;
 }
 
@@ -44,7 +44,7 @@ function LeMenu() {
 const montar = ({ viewMode, recordMode = false, recordEditing = false }) =>
   render(
     <MobileShellProvider>
-    <LeMenu />
+    <LeCabecalho />
     <CadastroListaChrome
       {...BASE1_LISTA_INTEGRADA_VISUAL.chrome}
       selectedCount={1}
@@ -77,7 +77,7 @@ const acoes = () => {
   const noDial = dial ? within(dial).queryAllByRole("button").map((b) => b.textContent.trim() || b.getAttribute("aria-label")) : [];
   const selbar = screen.queryByTestId("mk-selbar");
   const naSelecao = selbar ? within(selbar).queryAllByRole("button").map((b) => b.textContent.trim()) : [];
-  return { naBarra, dial: Boolean(dial), noDial, naSelecao, linhaBusca: Boolean(document.querySelector(".mk-v2-linha")) };
+  return { naBarra, dial: Boolean(dial), noDial, naSelecao, barraDaBusca: Boolean(screen.queryByTestId("mk-busca-da-lista")) };
 };
 
 describe("B1 — celular: tabela, cards e registro em leitura com a mesma barra", () => {
@@ -90,38 +90,51 @@ describe("B1 — celular: tabela, cards e registro em leitura com a mesma barra"
       tela(true);
       montar(props);
       const a = acoes();
-      // D-PROD-507: a busca fica atrás da lupa do cabeçalho; o toque abre a linha do campo.
-      expect(a.linhaBusca).toBe(false);
-      expect(menu.busca?.aberta).toBe(false);
-      act(() => menu.busca.alternar());
-      expect(acoes().linhaBusca).toBe(true);
+      // D-PROD-507 / D-PROD-521: a busca fica atrás da lupa da linha das ferramentas; o toque abre a barra de baixo.
+      expect(a.barraDaBusca).toBe(false);
+      const linha = screen.getByTestId("mk-ferramentas-da-lista");
+      // na lista os filtros rápidos à esquerda; no registro um espaço no lugar deles
+      expect(Boolean(linha.querySelector("[data-b1-fr-slot]"))).toBe(lista);
+      expect(Boolean(linha.querySelector(".mk-ferr__vazio"))).toBe(!lista);
+      const lupa = within(linha).getByTestId("busca-da-tela");
+      expect(lupa.getAttribute("aria-pressed")).toBe("false");
+      fireEvent.click(lupa);
+      expect(acoes().barraDaBusca).toBe(true);
+      expect(cabecalho.busca).toBeNull();
+      expect(cabecalho.menu).toBeNull();
       expect(a.naBarra).toEqual([]);
       if (lista) {
         // Na lista, marcar mostra a barra do modo de seleção embaixo, e o "+" sai de cena (D-PROD-503).
         expect(a.dial).toBe(false);
         expect(a.naSelecao).toEqual(["Editar", "Duplicar", "Excluir"]);
         expect(screen.getByTestId("mk-selbar").textContent).toContain("1 selecionado");
+        // a troca de visualização num toque (tabela ↔ cartões) só na lista
+        expect(within(linha).getByTestId("troca-de-visualizacao")).toBeTruthy();
       } else {
         expect(a.naSelecao).toEqual([]);
         expect(a.dial).toBe(true);
         expect(a.noDial).toEqual(["Excluir", "Duplicar", "Editar", "Novo", "Ações"]);
+        expect(within(linha).queryByTestId("troca-de-visualizacao")).toBeNull();
       }
-      // Registro/Tabela/Lista uma vez só: no menu "⋯" do cabeçalho, não na página (D-PROD-491). No celular os
+      // Registro/Tabela/Lista uma vez só: na folha do ⚡ da linha, não na página (D-PROD-491/521). No celular os
       // cartões são a lista em linhas, e o menu a chama de "Lista" (D-PROD-497).
       expect(screen.queryAllByRole("button", { name: "Registro" })).toHaveLength(0);
-      const ver = menu.atual?.itens?.find((/** @type {any} */ i) => i.id === "secao:ver");
-      expect(ver?.filhos.map((/** @type {any} */ f) => f.titulo)).toEqual(["Tabela", "Lista", "Registro"]);
+      fireEvent.click(within(linha).getByTestId("menu-da-tela"));
+      const folha = screen.getByTestId("menu-da-tela-itens");
+      const ver = within(folha).getByRole("group", { name: "Ver como" });
+      expect(within(ver).getAllByRole("menuitemradio").map((b) => b.textContent?.trim())).toEqual(["Tabela", "Lista", "Registro"]);
     });
   }
 });
 
 describe("B2 — celular: a edição do registro mantém a barra própria", () => {
-  it("sem botão flutuante e sem a linha da busca", () => {
+  it("sem botão flutuante, sem a linha das ferramentas e sem a barra da busca", () => {
     tela(true);
     montar({ viewMode: "record", recordMode: true, recordEditing: true });
     const a = acoes();
     expect(a.dial).toBe(false);
-    expect(a.linhaBusca).toBe(false);
+    expect(a.barraDaBusca).toBe(false);
+    expect(screen.queryByTestId("mk-ferramentas-da-lista")).toBeNull();
   });
 });
 

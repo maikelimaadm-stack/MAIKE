@@ -2,8 +2,8 @@
  * D-PROD-495 — padronização do celular, segunda entrega: o que abre ao tocar (menu, "⋯", ações, filtros) segue um
  * modelo só, o do Design System — folha na cor do app, sem transparência, com as mesmas linhas.
  *   J1: a folha de menu (`FolhaDeMenu`): grupos em cartões, ✓ no escolhido, valor e seta, destrutivo, a altura.
- *   J2: o "⋯" do cabeçalho abre a folha; no iPhone a barra do sistema só mostra o botão e o toque volta para a
- *       página (sem menu do sistema).
+ *   J2: o ⚡ da tela abre a folha. D-PROD-521: ele saiu do cabeçalho e mora na linha das ferramentas da lista, ao
+ *       lado do filtro; sem menu do sistema, abre a folha da página em todo celular (no iPhone também).
  *   J3: a folha com "Limpar" no lugar do ✕ (`headerStart`).
  *   J4: filtros das listas: folha inteira, "Limpar" (só com filtro ligado) e ✓; aberta pela faixa, fecha de volta
  *       na lista; aberta pelo menu "Filtros", volta a ele.
@@ -11,7 +11,8 @@
  *   J6: filtros do Mapa Geral: no celular, a folha inteira com "Limpar" e ✓; no computador, o painel ao lado. O campo
  *       do filtro abre a lista inteira; no iPhone, a lista do sistema.
  *   J7: as ações da linha e o "…" do registro abrem a folha de menu no celular.
- *   J8: travas de código — nenhuma tela usa o menu do sistema nem a folha de ações; quais folhas abrem a meia altura.
+ *   J8: travas de código — nenhuma tela usa o menu do sistema (a conta e o ⚡ também não, D-PROD-521) nem a folha de
+ *       ações; quais folhas abrem a meia altura.
  *   J9: travas de estilo.
  */
 import fs from "node:fs";
@@ -34,9 +35,9 @@ vi.mock("@capacitor/core", () => ({
 }));
 
 import { conferirRecursosNativos } from "@/lib/nativo/abasNativasIos";
-import { acionar, lerTopo, escolher } from "@/lib/nativo/topoNativoIos";
+import { lerTopo } from "@/lib/nativo/topoNativoIos";
 import FolhaDeMenu, { gruposDaFolha } from "@/components/common/FolhaDeMenu";
-import MenuDaTelaNoTopo from "@/components/navigation/MenuDaTelaNoTopo";
+import MenuDaTela from "@/components/common/MenuDaTela";
 import MobileSheet from "@/components/common/MobileSheet";
 import FiltrosRapidos, { FiltrosRapidosSlotContext } from "@/components/cadastro/base1/FiltrosRapidos";
 import CadastroColunaFiltro from "@/components/cadastro/base1/CadastroColunaFiltro";
@@ -223,7 +224,7 @@ describe("J1 — a folha de menu", () => {
   });
 });
 
-describe("J2 — o '⋯' do cabeçalho", () => {
+describe("J2 — o ⚡ da tela (D-PROD-521: na linha das ferramentas da lista)", () => {
   const itens = [
     {
       id: "ver",
@@ -237,36 +238,46 @@ describe("J2 — o '⋯' do cabeçalho", () => {
     { id: "item:export", titulo: "Exportar (CSV)", simbolo: "square.and.arrow.down" },
   ];
 
-  it("J2a (D-PROD-506): o ⚡ leva o menu do sistema para a barra do iPhone; no site, o toque abre a folha da página", async () => {
+  it("J2a (D-PROD-521): o ⚡ mora na linha das ferramentas da lista, sem menu do sistema; o toque abre a folha da página em todo celular", async () => {
     const aoEscolher = vi.fn();
     const { container } = render(
-      <div className="mk-mhdr">
-        <button type="button" className="mk-mhdr__main">
-          <span className="mk-mhdr__title">Lotes</span>
-          <span className="mk-mhdr__sub">Fazenda</span>
-        </button>
-        <MenuDaTelaNoTopo menu={{ itens, aoEscolher }} />
+      <div>
+        <div className="mk-mhdr">
+          <button type="button" className="mk-mhdr__main">
+            <span className="mk-mhdr__title">Lotes</span>
+            <span className="mk-mhdr__sub">Fazenda</span>
+          </button>
+        </div>
+        <div className="mk-ferr">
+          <div className="mk-ferr__btns">
+            <MenuDaTela menu={{ itens, aoEscolher }} />
+          </div>
+        </div>
       </div>,
     );
     const botao = screen.getByRole("button", { name: "Mais opções" });
-    expect(botao.getAttribute("data-topo-menu")).toBe("acoes-da-tela");
-    expect(botao.getAttribute("data-topo-simbolo")).toBe("bolt.fill");
+    // fora do cabeçalho, na linha das ferramentas, com a classe de botão das ferramentas
+    expect(botao.closest(".mk-mhdr")).toBeNull();
+    expect(botao.closest(".mk-ferr__btns")).not.toBeNull();
+    expect(botao.classList.contains("mk-ferr__btn")).toBe(true);
+    // D-PROD-521: nada de menu do sistema (o pop-up da D-PROD-506 saiu)
+    expect(botao.hasAttribute("data-topo-menu")).toBe(false);
+    expect(botao.hasAttribute("data-topo-simbolo")).toBe(false);
     expect(botao.getAttribute("aria-haspopup")).toBe("dialog");
     expect(botao.getAttribute("aria-expanded")).toBe("false");
 
-    const { descricao, alvos } = lerTopo(/** @type {HTMLElement} */ (container.querySelector(".mk-mhdr")));
-    expect(descricao.direita).toHaveLength(1);
-    expect(descricao.direita[0]).toMatchObject({ simbolo: "bolt.fill", rotulo: "Mais opções", menu: itens });
-    // a escolha no pop-up do sistema volta para a mesma ação da página
-    expect(escolher(alvos, descricao.direita[0].id, "item:export")).toBe(true);
-    expect(aoEscolher).toHaveBeenCalledWith("item:export");
-    aoEscolher.mockClear();
+    // a barra do sistema do iPhone só lê o cabeçalho: o ⚡ não vai para ela
+    const { descricao } = lerTopo(/** @type {HTMLElement} */ (container.querySelector(".mk-mhdr")));
+    expect(descricao.direita).toHaveLength(0);
+    expect(descricao.esquerda).toHaveLength(0);
 
-    await act(async () => {
-      expect(acionar(alvos.get(descricao.direita[0].id))).toBe(true);
-    });
+    await clicar(botao);
     const menu = screen.getByTestId("menu-da-tela-itens");
     expect(botao.getAttribute("aria-expanded")).toBe("true");
+    // a folha no modelo único: título à esquerda e "Concluído" à direita
+    const folhaAberta = /** @type {HTMLElement} */ (document.querySelector('.mk-sheet[aria-label="Mais opções"]'));
+    expect(folhaAberta.querySelector(".mk-sheet__head--concluir .mk-sheet__title")?.textContent).toBe("Mais opções");
+    expect(within(folhaAberta).getByTestId("folha-concluido").textContent).toBe("Concluído");
     expect(within(menu).getByText("Ver como")).toBeTruthy();
     expect(within(menu).getByRole("menuitemradio", { name: "Tabela" }).getAttribute("aria-checked")).toBe("true");
     await clicar(within(menu).getByRole("menuitemradio", { name: "Cartões" }));
@@ -274,8 +285,14 @@ describe("J2 — o '⋯' do cabeçalho", () => {
     expect(screen.queryByTestId("menu-da-tela-itens")).toBeNull();
   });
 
+  it("J2a2 (D-PROD-521): a tela pode trocar a classe do botão do ⚡", () => {
+    render(<MenuDaTela menu={{ itens, aoEscolher: () => {} }} className="mg-act-ic mk-ferr__btn" />);
+    const botao = screen.getByRole("button", { name: "Mais opções" });
+    expect(botao.className).toBe("mg-act-ic mk-ferr__btn");
+  });
+
   it("J2b: sem itens, o botão não aparece", () => {
-    render(<MenuDaTelaNoTopo menu={{ itens: [], aoEscolher: () => {} }} />);
+    render(<MenuDaTela menu={{ itens: [], aoEscolher: () => {} }} />);
     expect(screen.queryByRole("button", { name: "Mais opções" })).toBeNull();
   });
 });
@@ -688,11 +705,18 @@ describe("J8 — travas de código", () => {
   const fontes = arquivosDeSrc();
   const semComentarios = (/** @type {string} */ fonte) => fonte.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
-  it("J8a (D-PROD-506): só o ⚡ da tela e a conta registram menu do sistema na barra do iPhone", () => {
+  it("J8a (D-PROD-521): nenhuma tela registra menu do sistema na barra do iPhone — a conta e o ⚡ abrem a folha da página", () => {
     const quemRegistra = fontes
       .filter((f) => !f.startsWith("src/lib/nativo/"))
       .filter((f) => /useMenuDoTopo\(|registrarMenuDoTopo\(|data-topo-menu=/.test(semComentarios(ler(f))));
-    expect(quemRegistra.sort()).toEqual(["src/Layout.jsx", "src/components/navigation/MenuDaTelaNoTopo.jsx"]);
+    expect(quemRegistra).toEqual([]);
+    // o ⚡ e a conta não importam o registro do menu do sistema
+    for (const f of ["src/Layout.jsx", "src/components/common/MenuDaTela.jsx"]) {
+      expect(semComentarios(ler(f)), f).not.toMatch(/registrarMenuDoTopo|data-topo-menu/);
+    }
+    // o código nativo segue aceitando data-topo-menu para uso futuro
+    expect(ler("src/lib/nativo/topoNativoIos.js")).toMatch(/export function registrarMenuDoTopo\(/);
+    expect(ler("src/lib/nativo/topoNativoIos.js")).toContain('getAttribute("data-topo-menu")');
   });
 
   it("J8b: a folha de ações do sistema saiu: nenhum arquivo a importa e o arquivo que a abria não existe", () => {
@@ -703,7 +727,17 @@ describe("J8 — travas de código", () => {
   it("J8c: o Layout — a conta, o '⋯' e a empresa abrem pela página; o título do cabeçalho só avisa o toque", () => {
     const layout = ler("src/Layout.jsx");
     expect(layout).toMatch(/data-testid="botao-da-conta"/);
-    expect(layout).toMatch(/\{menuDaTela \? <MenuDaTelaNoTopo menu=\{menuDaTela\} \/> : null\}\s*<BotaoSincronizacao \/>\s*\{botaoDaConta\}/);
+    // D-PROD-521: o cabeçalho do celular é voltar · título · sincronização · conta — sem a lupa e sem o ⚡
+    expect(layout).toMatch(/<span className="mk-mhdr__sub">[\s\S]*?<\/button>\s*<BotaoSincronizacao \/>\s*\{botaoDaConta\}/);
+    expect(layout).not.toMatch(/<MenuDaTela|import MenuDaTela/);
+    expect(layout).not.toContain('data-topo-simbolo="magnifyingglass"');
+    expect(layout).not.toMatch(/shellMobile\.(menu|busca)/);
+    // a conta abre a folha da página com a pesquisa
+    expect(layout).toMatch(/<FolhaDeMenu[\s\S]*?titulo="Conta"[\s\S]*?pesquisa="Pesquisar na conta"[\s\S]*?testId="folha-da-conta"/);
+    // o ⚡ e a lupa moram na linha das ferramentas da lista
+    const chrome = ler("src/components/cadastro/base1/CadastroListaChrome.jsx");
+    expect(chrome).toMatch(/<MenuDaTela menu=\{menuDaListaNoCelular\}/);
+    expect(chrome).toContain('data-testid="busca-da-tela"');
     expect(layout).toMatch(/data-topo-toque=\{!mobileRecord\?\.editing && empresas\.length > 0 \? "" : undefined\}/);
     expect(layout).toMatch(/<FolhaDeMenu\s+aberta=\{contaAberta\}/);
     // a troca de empresa é uma lista de opções: a do sistema no iPhone, a folha da página no resto (pela metade, D-PROD-501)

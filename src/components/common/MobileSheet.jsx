@@ -62,6 +62,7 @@ export const MobileSheetPortalCtx = React.createContext(/** @type {HTMLElement |
  *   className?: string,
  *   role?: string,
  *   initialLarge?: boolean,
+ *   concluir?: boolean,
  * }} props
  */
 export default function MobileSheet({
@@ -77,6 +78,7 @@ export default function MobileSheet({
   className,
   role = "dialog",
   initialLarge = false,
+  concluir = false,
 }) {
   const alvoPortal = React.useContext(MobileSheetPortalCtx);
   const [grande, setGrande] = React.useState(initialLarge);
@@ -330,6 +332,16 @@ export default function MobileSheet({
         {/* Cabeçalho das folhas: ✕ redondo à esquerda, título ao centro, ação à direita. Com `headerStart`
             (D-PROD-495: o "Limpar" dos filtros) o que vem à esquerda é ele; a folha fecha pelo ✓, arrastando ou
             tocando fora. */}
+        {concluir ? (
+          // D-PROD-521 — o modelo único das folhas de menu do celular: o título à esquerda e o "Concluído" em
+          // cápsula à direita, que fecha a folha (igual no app do iPhone, no Android e no site no celular).
+          <div className="mk-sheet__head mk-sheet__head--concluir">
+            <span className="mk-sheet__title">{title || label}</span>
+            <button type="button" className="mk-sheet__concluido" onClick={() => fecharAnimado()} data-testid="folha-concluido">
+              Concluído
+            </button>
+          </div>
+        ) : (
         <div className={cn("mk-sheet__head", headerStart && "mk-sheet__head--inicio")}>
           {headerStart ? (
             <span className="mk-sheet__start">{headerStart}</span>
@@ -341,6 +353,7 @@ export default function MobileSheet({
           <span className="mk-sheet__title">{title || label}</span>
           {headerAction ? <span className="mk-sheet__action">{headerAction}</span> : <span className="mk-sheet__close-gap" aria-hidden />}
         </div>
+        )}
         {aside ? <div className="mk-sheet__aside">{aside}</div> : null}
         <div className="mk-sheet__body" ref={bodyRef}>
           {children}
