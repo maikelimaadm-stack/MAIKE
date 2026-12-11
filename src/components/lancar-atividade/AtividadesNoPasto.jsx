@@ -1,0 +1,164 @@
+import React, { useMemo, useState } from "react";
+import { CalendarCheck, History, Sprout } from "lucide-react";
+import "@/styles/lancar-atividade.css";
+import AcoesDoLote from "@/components/mapa/AcoesDoLote";
+import CascaDetalhe from "@/components/mapa/detalhes-lote/CascaDetalhe";
+import { RodapeBotoes } from "@/components/mapa/detalhes-lote/blocos";
+import { Nota } from "@/components/lotes/LancLotePadrao";
+import { getApiErrorMessage } from "@/apis/_core/ApiError";
+import { hojeNoFuso } from "@/lib/diaCivil";
+import { historicoDeLancamentos, pendentesDoPasto } from "@/domain/atividades/lancarAtividadeLogica";
+import { lancamentoDeEdicao, lancamentoDoPlanejamento, lancamentoSemPlanejamento } from "@/components/lancar-atividade/montarLancamento";
+import { usePermissoesDeAtividade } from "@/components/lancar-atividade/useEstoqueDaAtividade";
+import TelaLancarAtividade from "@/components/lancar-atividade/TelaLancarAtividade";
+import ListaDeLancadas, { DetalheDaLancada } from "@/components/lancar-atividade/ListaDeLancadas";
+import { etapaComecada, fraseDaEtapa, fraseDoTipo, nomeDaEtapa, tiposEmOrdem } from "@/components/lancar-atividade/regrasDaTela";
+
+/**
+ * D-PROD-531 — as Atividades de UM pasto (desenho aprovado), empilhadas nos Detalhes da Área (e na tela Atividades
+ * do menu, depois de escolher o pasto): os quadros no modelo dos Manejos do lote (`AcoesDoLote`) em três grupos —
+ * "Do planejamento" (as etapas do pasto, pela data; frase em vermelho quando atrasada; Iniciar ou Continuar), "Nova
+ * atividade" (os tipos ativos em ordem alfabética, cada um com a frase curta; abre o lançamento com o tipo e o pasto)
+ * e "Histórico › Lançadas" (a lista do pasto, com o filtro). O lançamento abre por cima, em tela cheia.
+ *
+ * @param {{ area: { id: string|number, nome?: string }, dados: any, fazenda: string, onSair: (() => void) | null, animInicial?: "empurrar" | null }} props
+ */
+export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animInicial = "empurrar" }) {
+  const permissoes = usePermissoesDeAtividade();
+  const [tela, setTela] = useState(/** @type {"quadros" | "lancadas" | { lancada: any }} */ ("quadros"));
+  const [anim, setAnim] = useState(/** @type {"empurrar" | "voltar" | null} */ (animInicial));
+  const [lancamento, setLancamento] = useState(/** @type {any} */ (null));
+  const [filtro, setFiltro] = useState("todas");
+  const hoje = hojeNoFuso(null) || "";
+  const areaId = String(area.id);
+
+  const lancadas = useMemo(
+    () => historicoDeLancamentos(dados.processos, dados.avulsos).filter((i) => String(i.area_id ?? "") === areaId),
+    [dados.processos, dados.avulsos, areaId],
+  );
+  const pendentes = pendentesDoPasto(dados.grupos, areaId);
+  const etapas = [...pendentes.atrasadas, ...pendentes.hoje, ...pendentes.proximas];
+  const ir = (/** @type {"quadros" | "lancadas" | { lancada: any }} */ t, /** @type {"empurrar" | "voltar"} */ a) => {
+    setAnim(a);
+    setTela(t);
+  };
+  const nome = area.nome || "";
+  const lancamentoAberto = lancamento ? <TelaLancarAtividade lancamento={lancamento} dados={dados} fazenda={fazenda} onFechar={() => setLancamento(null)} /> : null;
+
+  if (tela !== "quadros" && typeof tela === "object") {
+    return (
+      <>
+        <TelaDaLancada
+          item={tela.lancada}
+          dados={dados}
+          sub={nome}
+          anim={anim}
+          onVoltar={() => ir("lancadas", "voltar")}
+          onEditar={(item) => {
+            setLancamento(lancamentoDeEdicao(item, dados.tipos));
+            ir("lancadas", "voltar");
+          }}
+        />
+        {lancamentoAberto}
+      </>
+    );
+  }
+
+  if (tela === "lancadas") {
+    return (
+      <>
+        <CascaDetalhe titulo="Lançadas" sub={nome} onVoltar={() => ir("quadros", "voltar")} chaveTela="lancadas" anim={anim} data-testid="atividade-tela-lancadas">
+          <ListaDeLancadas itens={lancadas} filtro={filtro} onFiltro={setFiltro} onAbrir={(i) => ir({ lancada: i }, "empurrar")} carregando={dados.carregandoProcessos} />
+        </CascaDetalhe>
+        {lancamentoAberto}
+      </>
+    );
+  }
+
+  const grupos = [];
+  if (permissoes.lancar && etapas.length) {
+    grupos.push({
+      titulo: "Do planejamento",
+      manterOrdem: true,
+      itens: etapas.map((i) => {
+        const f = fraseDaEtapa(i, hoje);
+        return {
+          chave: i.chave,
+          nome: nomeDaEtapa(i.etapa),
+          rotulo: `${etapaComecada(i.etapa) ? "Continuar" : "Iniciar"} ${nomeDaEtapa(i.etapa)}`,
+          frase: `${etapaComecada(i.etapa) ? "Continuar" : "Iniciar"} · ${f.texto}`,
+          fraseAlerta: f.atrasada,
+          Icone: CalendarCheck,
+          onClick: () => setLancamento(lancamentoDoPlanejamento(i)),
+          testId: "atividade-quadro-etapa",
+        };
+      }),
+    });
+  }
+  if (permissoes.lancar) {
+    grupos.push({
+      titulo: "Nova atividade",
+      itens: tiposEmOrdem(dados.tipos).map((t) => ({
+        chave: String(t.id),
+        nome: String(t.nome || "").toUpperCase(),
+        frase: fraseDoTipo(t),
+        Icone: Sprout,
+        onClick: () => setLancamento(lancamentoSemPlanejamento({ area: { id: areaId, nome }, tipo: t }, dados.avulsos)),
+        testId: "atividade-quadro-tipo",
+      })),
+    });
+  }
+  grupos.push({
+    titulo: "Histórico",
+    itens: [
+      {
+        nome: "Lançadas",
+        frase: lancadas.length ? `${lancadas.length} ${lancadas.length === 1 ? "lançamento" : "lançamentos"}` : "Nada lançado ainda",
+        Icone: History,
+        onClick: () => ir("lancadas", "empurrar"),
+        testId: "atividade-quadro-lancadas",
+      },
+    ],
+  });
+
+  return (
+    <>
+      <CascaDetalhe titulo="Atividades" sub={nome} onVoltar={onSair} corpo="lista" chaveTela="atividades" anim={anim} data-testid="atividade-tela-quadros">
+        {dados.carregandoProcessos ? <Nota>Lendo o planejamento…</Nota> : null}
+        <AcoesDoLote grupos={grupos} />
+      </CascaDetalhe>
+      {lancamentoAberto}
+    </>
+  );
+}
+
+/**
+ * O detalhe de uma lançada (tela empilhada): os dados e o rodapé Voltar / Excluir / Editar (cada um com a ação da
+ * tela Atividades). Excluir volta à lista; Editar abre o lançamento por cima.
+ * @param {{ item: any, dados: any, sub: string, anim?: "empurrar" | "voltar" | null, onVoltar: () => void, onEditar: (item: any) => void }} props
+ */
+export function TelaDaLancada({ item, dados, sub, anim = null, onVoltar, onEditar }) {
+  const permissoes = usePermissoesDeAtividade();
+  const [erro, setErro] = useState(/** @type {string|null} */ (null));
+  const excluindo = dados.excluir.isPending;
+  /** @type {import("@/components/mapa/detalhes-lote/blocos").BotaoRodape[]} */
+  const botoes = [{ chave: "voltar", rotulo: "Voltar", tom: "branco", onClick: onVoltar, desabilitado: excluindo }];
+  if (permissoes.excluir) {
+    botoes.push({
+      chave: "excluir",
+      rotulo: excluindo ? "Excluindo…" : "Excluir",
+      tom: "branco",
+      desabilitado: excluindo,
+      onClick: () => {
+        setErro(null);
+        dados.excluir.mutate(item, { onSuccess: onVoltar, onError: (/** @type {unknown} */ e) => setErro(getApiErrorMessage(e, "Não foi possível excluir.")) });
+      },
+    });
+  }
+  if (permissoes.editar) botoes.push({ chave: "editar", rotulo: "Editar", tom: "verde", desabilitado: excluindo, onClick: () => onEditar(item) });
+  return (
+    <CascaDetalhe titulo="Lançamento" sub={sub} onVoltar={onVoltar} chaveTela={`lancada-${item.chave}`} anim={anim} rodape={<RodapeBotoes itens={botoes} />} data-testid="atividade-tela-lancada">
+      <DetalheDaLancada item={item} erro={erro} />
+    </CascaDetalhe>
+  );
+}

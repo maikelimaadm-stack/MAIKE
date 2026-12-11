@@ -1,0 +1,300 @@
+/**
+ * D-PROD-531 — as regras de TELA do lançamento de atividades (desenho aprovado): textos dos quadros, o depósito do
+ * produto, a barra do saldo, os lotes (automático pelo vencimento ou escolhidos), a unidade convertida e a lista das
+ * lançadas por mês. Funções puras, sem React e sem rede: testadas em `tests/smoke`.
+ *
+ * Quem confere e grava é o servidor; aqui só o que a pessoa vê antes de tocar em ✓.
+ */
+
+import { parseDecimalPtBR } from "@/domain/numeroPtBR";
+import { diasEntre } from "@/domain/atividades/datasPrevistasProcessoArea";
+import { conversoesOferecidas, rotuloDoEstoque, unidadeDeEstoqueDoProduto } from "@/lib/unidadeLancamentoRegras";
+
+/** Número com até 4 casas, sem ruído de ponto flutuante. @param {number} n */
+export const q4 = (n) => Math.round(n * 10000) / 10000;
+
+/** "12,5" (até 4 casas, milhar com ponto). Sem número, "". @param {unknown} n */
+export const numeroBr = (n) => {
+  if (n === null || n === undefined || n === "") return "";
+  const v = Number(n);
+  return Number.isFinite(v) ? v.toLocaleString("pt-BR", { maximumFractionDigits: 4 }) : "";
+};
+
+/** "12,5" no formato do campo (vírgula, sem milhar). Sem número, "". @param {unknown} n */
+export const numeroNoCampo = (n) => {
+  if (n === null || n === undefined || n === "") return "";
+  const v = Number(n);
+  return Number.isFinite(v) ? String(q4(v)).replace(".", ",") : "";
+};
+
+/** Só dígitos e uma vírgula (o ponto vira vírgula). @param {string} v */
+export const soDecimal = (v) => {
+  const limpo = String(v ?? "").replace(/\./g, ",").replace(/[^\d,]/g, "");
+  const i = limpo.indexOf(",");
+  return i < 0 ? limpo : limpo.slice(0, i + 1) + limpo.slice(i + 1).replace(/,/g, "");
+};
+
+/** AAAA-MM-DD → dd/mm. @param {string|null|undefined} dia */
+export const diaMesBr = (dia) => (dia && /^\d{4}-\d{2}-\d{2}/.test(dia) ? `${dia.slice(8, 10)}/${dia.slice(5, 7)}` : "");
+/** AAAA-MM-DD → dd/mm/aaaa. @param {string|null|undefined} dia */
+export const diaBr = (dia) => (dia && /^\d{4}-\d{2}-\d{2}/.test(dia) ? `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}` : "");
+
+const MESES = ["JANEIRO", "FEVEREIRO", "MARÇO", "ABRIL", "MAIO", "JUNHO", "JULHO", "AGOSTO", "SETEMBRO", "OUTUBRO", "NOVEMBRO", "DEZEMBRO"];
+const MESES_CURTOS = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"];
+/** "DEZ" de "2026-12-05". @param {string} dia */
+export const mesCurto = (dia) => MESES_CURTOS[Number(String(dia).slice(5, 7)) - 1] || "";
+
+// ─── os quadros do pasto ─────────────────────────────────────────────────────
+
+/**
+ * A frase de uma etapa do planejamento no quadro: "Atrasada 3 dias · falta 12,5 ha", "Prevista para hoje", "Prevista
+ * para 15/12". `atrasada` deixa a frase em vermelho.
+ * @param {{ data_prevista: string|null, etapa: any }} item @param {string} hoje
+ * @returns {{ texto: string, atrasada: boolean }}
+ */
+export const fraseDaEtapa = (item, hoje) => {
+  const prevista = item?.data_prevista || null;
+  const dias = prevista && hoje ? diasEntre(prevista, hoje) : null;
+  let texto = "Sem data prevista";
+  if (dias !== null && dias > 0) texto = `Atrasada ${dias} ${dias === 1 ? "dia" : "dias"}`;
+  else if (dias === 0) texto = "Prevista para hoje";
+  else if (prevista) texto = `Prevista para ${diaMesBr(prevista)}`;
+  const falta = Number(item?.etapa?.falta_ha);
+  if (item?.etapa?.medido_em === "HA" && Number.isFinite(falta) && falta > 0) texto += ` · falta ${numeroBr(falta)} ha`;
+  return { texto, atrasada: dias !== null && dias > 0 };
+};
+
+/** Já tem lançamento nesta etapa? (o quadro diz "Continuar" em vez de "Iniciar"). @param {any} etapa */
+export const etapaComecada = (etapa) => (Array.isArray(etapa?.apontamentos) ? etapa.apontamentos.length : 0) > 0;
+
+/** O nome do quadro da etapa: "ADUBAÇÃO · Etapa 2". @param {any} etapa */
+export const nomeDaEtapa = (etapa) => [String(etapa?.tipo_atividade_nome || "Atividade").toUpperCase(), etapa?.ordem ? `Etapa ${etapa.ordem}` : ""].filter(Boolean).join(" · ");
+
+/** A frase curta do tipo no quadro "Nova atividade": a descrição (uma linha), o grupo ou como é medido. @param {any} tipo */
+export const fraseDoTipo = (tipo) => {
+  const descricao = String(tipo?.descricao || "").split(/\r?\n/)[0].trim();
+  if (descricao) return descricao.length > 60 ? `${descricao.slice(0, 57).trimEnd()}…` : descricao;
+  if (tipo?.grupo_atividade_nome) return String(tipo.grupo_atividade_nome);
+  return tipo?.medido_em === "HA" ? "Lançada em hectares" : "Lançar no pasto";
+};
+
+/** Os tipos ativos em ordem alfabética (pt-BR). @param {any[]} tipos */
+export const tiposEmOrdem = (tipos) =>
+  (Array.isArray(tipos) ? tipos : []).filter((t) => t && t.ativo !== false).sort((a, b) => String(a.nome || "").localeCompare(String(b.nome || ""), "pt-BR"));
+
+// ─── as lançadas ─────────────────────────────────────────────────────────────
+
+export const FILTROS_LANCADAS = Object.freeze([
+  { valor: "todas", rotulo: "Todas" },
+  { valor: "planejamento", rotulo: "Planejado" },
+  { valor: "avulsa", rotulo: "Sem planejamento" },
+]);
+
+/** Filtra a lista (de `historicoDeLancamentos`) pela origem: todas, do planejamento ou sem planejamento. @param {any[]} itens @param {string} filtro */
+export const filtrarPorOrigem = (itens, filtro) => (Array.isArray(itens) ? itens : []).filter((i) => filtro === "todas" || !filtro || i.origem === filtro);
+
+/**
+ * As lançadas por mês (o mais novo primeiro), com o total de hectares do mês.
+ * @param {any[]} itens já na ordem da data (a mais nova primeiro)
+ * @returns {Array<{ chave: string, titulo: string, ha: number, itens: any[] }>}
+ */
+export const lancadasPorMes = (itens) => {
+  /** @type {Map<string, { chave: string, titulo: string, ha: number, itens: any[] }>} */
+  const grupos = new Map();
+  for (const i of Array.isArray(itens) ? itens : []) {
+    const chave = String(i?.data || "").slice(0, 7) || "sem-data";
+    if (!grupos.has(chave)) {
+      const mes = Number(chave.slice(5, 7));
+      grupos.set(chave, { chave, titulo: mes ? `${MESES[mes - 1]} ${chave.slice(0, 4)}` : "SEM DATA", ha: 0, itens: [] });
+    }
+    const g = /** @type {{ chave: string, titulo: string, ha: number, itens: any[] }} */ (grupos.get(chave));
+    g.itens.push(i);
+    if (i?.medido_em === "HA" && Number.isFinite(Number(i.quantidade))) g.ha = q4(g.ha + Number(i.quantidade));
+  }
+  return [...grupos.values()].sort((a, b) => b.chave.localeCompare(a.chave));
+};
+
+/** "Planejado · Etapa 2" / "Sem planejamento". @param {any} item */
+export const origemDaLancada = (item) => (item?.origem === "planejamento" ? ["Planejado", item?.etapa?.ordem ? `Etapa ${item.etapa.ordem}` : ""].filter(Boolean).join(" · ") : "Sem planejamento");
+
+/** "12,5 ha" / "—". @param {any} item */
+export const quantidadeDaLancada = (item) => {
+  const n = Number(item?.quantidade);
+  if (!Number.isFinite(n) || n <= 0) return "—";
+  return item?.medido_em === "HA" || !item?.medido_em ? `${numeroBr(n)} ha` : numeroBr(n);
+};
+
+// ─── produto: depósito, saldo e unidade ──────────────────────────────────────
+
+/**
+ * Os depósitos que TÊM registro do produto (mesmo com saldo zero), com o saldo em unidade de estoque. Sem a leitura
+ * do saldo (`saldos` nulo: sem permissão ou sem rede), todos os depósitos, sem saldo.
+ * @param {any[]|null} saldos linhas de `/estoque/saldo` do produto (produto × depósito)
+ * @param {Array<{ id: string, nome: string }>} depositos os depósitos ativos
+ * @returns {Array<{ id: string, nome: string, saldo: number|null }>}
+ */
+export const depositosDoProduto = (saldos, depositos) => {
+  const lista = Array.isArray(depositos) ? depositos : [];
+  if (!Array.isArray(saldos)) return lista.map((d) => ({ id: String(d.id), nome: d.nome || "", saldo: null }));
+  /** @type {Map<string, { id: string, nome: string, saldo: number|null }>} */
+  const porId = new Map();
+  for (const s of saldos) {
+    const id = String(s?.local_estoque_id ?? "");
+    if (!id) continue;
+    const dep = lista.find((d) => String(d.id) === id);
+    const atual = porId.get(id);
+    const q = Number(s.quantidade);
+    porId.set(id, { id, nome: dep?.nome || s.local_estoque_nome || s.local_nome || "", saldo: q4((atual?.saldo ?? 0) + (Number.isFinite(q) ? q : 0)) });
+  }
+  return [...porId.values()].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+};
+
+/**
+ * O depósito que já vem escolhido: o único; com mais de um, o de maior saldo (se algum tem saldo); senão nenhum.
+ * @param {Array<{ id: string, saldo: number|null }>} lista
+ */
+export const depositoPadrao = (lista) => {
+  if (!Array.isArray(lista) || !lista.length) return "";
+  if (lista.length === 1) return lista[0].id;
+  const maior = lista.reduce((m, d) => ((d.saldo ?? 0) > (m.saldo ?? 0) ? d : m), lista[0]);
+  return (maior.saldo ?? 0) > 0 ? maior.id : "";
+};
+
+/**
+ * A barra do saldo do depósito: verde, amarela (usa mais de 80% do saldo) ou vermelha (falta).
+ * @param {number|null} saldo em unidade de estoque @param {number|null} usa em unidade de estoque @param {string} un rótulo da unidade
+ * @returns {{ tom: "verde"|"amarelo"|"vermelho", pct: number, texto: string } | null}
+ */
+export const barraDoSaldo = (saldo, usa, un) => {
+  if (saldo === null || saldo === undefined || !Number.isFinite(saldo)) return null;
+  const gasto = Number.isFinite(Number(usa)) && Number(usa) > 0 ? Number(usa) : 0;
+  const falta = gasto > saldo + 1e-9;
+  const pct = saldo > 0 ? Math.min(100, Math.round((gasto / saldo) * 100)) : gasto > 0 ? 100 : 0;
+  const texto = falta
+    ? `Saldo ${numeroBr(saldo)} ${un} · faltam ${numeroBr(q4(gasto - saldo))} ${un}`
+    : `Saldo ${numeroBr(saldo)} ${un} · fica ${numeroBr(q4(saldo - gasto))} ${un}`;
+  return { tom: falta ? "vermelho" : pct > 80 ? "amarelo" : "verde", pct, texto };
+};
+
+/**
+ * As unidades do campo "Unidade": a de estoque e as conversões ATIVAS de saída ("SC (1 SC = 50 KG)").
+ * @param {any} produto
+ * @returns {Array<{ id: string, rotulo: string }>}
+ */
+export const unidadesDoProduto = (produto) => {
+  if (!produto) return [];
+  const estoque = unidadeDeEstoqueDoProduto(produto);
+  return [{ id: estoque, rotulo: estoque }, ...conversoesOferecidas(produto, "venda").map((c) => ({ id: c.sigla, rotulo: `${c.sigla} (${c.equivalencia})` }))];
+};
+
+/**
+ * Quanto 1 da `unidade` vale em unidade de estoque (1 na de estoque; o fator da conversão). Sem conversão conhecida, 1.
+ * @param {any} produto @param {string} unidade
+ */
+export const fatorParaEstoque = (produto, unidade) => {
+  if (!produto || !unidade || unidade === unidadeDeEstoqueDoProduto(produto)) return 1;
+  const c = conversoesOferecidas(produto, "venda").find((x) => x.sigla === unidade);
+  const f = Number(c?.fator);
+  if (!c || !Number.isFinite(f) || f <= 0) return 1;
+  return c.operacao === "DIVIDE" ? 1 / f : f;
+};
+
+/**
+ * A quantidade da linha (texto do campo) na unidade escolhida: a digitada; ou, enquanto a pessoa não mexe e o
+ * planejamento traz a dose, dose × ha lançados (a dose é em unidade de estoque por ha).
+ * @param {{ manual?: boolean, dose?: number|null, quantidade?: string, unidade?: string }} linha @param {any} produto
+ * @param {number|null} ha os hectares lançados
+ */
+export const quantidadeDaLinha = (linha, produto, ha) => {
+  if (linha?.manual || !(Number(linha?.dose) > 0) || !(Number(ha) > 0)) return String(linha?.quantidade ?? "");
+  const emEstoque = Number(linha.dose) * Number(ha);
+  return numeroNoCampo(emEstoque / fatorParaEstoque(produto, String(linha.unidade || "")));
+};
+
+/** A quantidade da linha em unidade de estoque (número) ou null. @param {string} texto @param {any} produto @param {string} unidade */
+export const emEstoque = (texto, produto, unidade) => {
+  const n = parseDecimalPtBR(texto);
+  return n === null ? null : q4(n * fatorParaEstoque(produto, unidade));
+};
+
+/** Ao trocar a unidade, a mesma quantidade na nova unidade (texto do campo). @param {string} texto @param {any} produto @param {string} de @param {string} para */
+export const converterQuantidade = (texto, produto, de, para) => {
+  const est = emEstoque(texto, produto, de);
+  return est === null ? texto : numeroNoCampo(est / fatorParaEstoque(produto, para));
+};
+
+/** "kg" / "L" / a sigla da unidade de estoque. @param {any} produto */
+export const unidadeDoEstoque = (produto) => rotuloDoEstoque(produto);
+
+// ─── lotes ───────────────────────────────────────────────────────────────────
+
+/**
+ * A conta dos lotes da linha: no AUTOMÁTICO (`escolha` nula) as fatias pelo vencimento, o mais velho primeiro (o
+ * vencido entra, como no servidor); na escolha, as quantidades digitadas. `erro` quando não fecha.
+ * @param {{ lotes: any[], total: number|null, escolha: Array<{ id: string, quantidade: string }>|null }} p
+ * @returns {{ manual: boolean, fatias: Array<{ id: string, nome: string, validade: string|null, vencido: boolean, quantidade: number }>, soma: number, erro: string }}
+ */
+export const contaDosLotes = ({ lotes, total, escolha }) => {
+  const lista = Array.isArray(lotes) ? lotes : [];
+  const alvo = Number.isFinite(Number(total)) && Number(total) > 0 ? q4(Number(total)) : 0;
+  const nome = (/** @type {any} */ l) => String(l?.lote_fabricante || "Sem número");
+  /** @type {Array<{ id: string, nome: string, validade: string|null, vencido: boolean, quantidade: number }>} */
+  const fatias = [];
+  let soma = 0;
+  let erro = "";
+  if (!Array.isArray(escolha)) {
+    let resta = alvo;
+    for (const l of lista) {
+      if (resta <= 1e-9) break;
+      const disp = Number(l.quantidade_disponivel);
+      if (!(disp > 0)) continue;
+      const q = q4(Math.min(disp, resta));
+      fatias.push({ id: String(l.id), nome: nome(l), validade: l.data_validade || null, vencido: Boolean(l.vencido), quantidade: q });
+      resta = q4(resta - q);
+      soma = q4(soma + q);
+    }
+    if (alvo > 0 && resta > 1e-9) erro = "Saldo dos lotes insuficiente neste depósito.";
+    return { manual: false, fatias, soma, erro };
+  }
+  for (const f of escolha) {
+    const q = parseDecimalPtBR(f.quantidade);
+    if (q === null || q <= 0) continue;
+    const l = lista.find((x) => String(x.id) === String(f.id));
+    fatias.push({ id: String(f.id), nome: nome(l), validade: l?.data_validade || null, vencido: Boolean(l?.vencido), quantidade: q4(q) });
+    soma = q4(soma + q);
+    if (l && q > Number(l.quantidade_disponivel) + 1e-9 && !erro) erro = `O lote ${nome(l)} não tem essa quantidade.`;
+  }
+  if (!erro && alvo > 0 && Math.abs(soma - alvo) > 1e-9) erro = "A soma dos lotes tem de ser a quantidade da linha.";
+  return { manual: true, fatias, soma, erro };
+};
+
+/** O corpo `lotes` da linha: só na escolha (no automático, nada: o servidor usa o vencimento). @param {Array<{ id: string, quantidade: string }>|null|undefined} escolha */
+export const lotesDeEnvio = (escolha) => {
+  if (!Array.isArray(escolha)) return null;
+  return escolha
+    .map((f) => ({ estoque_lote_nota_id: String(f.id), quantidade: parseDecimalPtBR(f.quantidade) }))
+    .filter((f) => f.quantidade !== null && f.quantidade > 0)
+    .map((f) => ({ estoque_lote_nota_id: f.estoque_lote_nota_id, quantidade: String(q4(/** @type {number} */ (f.quantidade))) }));
+};
+
+// ─── as linhas curtas do formulário ──────────────────────────────────────────
+
+/**
+ * A linha curta do produto no lançamento: embaixo do nome o depósito (e "= 750 kg" na unidade convertida) ou o que
+ * falta; à direita a quantidade. `tom` "falta" (âmbar), "erro" (vermelho: o saldo não dá ou a pessoa já tentou gravar).
+ * @param {{ deposito: string, quantidade: string, unidade: string, produto: any, faltaSaldo?: boolean, marcado?: boolean }} p
+ * @returns {{ texto: string, tom: ""|"falta"|"erro", quantidade: string }}
+ */
+export const subDoProduto = ({ deposito, quantidade, unidade, produto, faltaSaldo = false, marcado = false }) => {
+  const q = parseDecimalPtBR(quantidade);
+  const temQ = q !== null && q > 0;
+  const estoque = unidadeDeEstoqueDoProduto(produto);
+  const convertida = Boolean(unidade && unidade !== estoque);
+  const qtd = temQ ? `${numeroBr(q)} ${convertida ? unidade : rotuloDoEstoque(produto)}` : "";
+  const faltam = [!deposito ? "o depósito" : null, !temQ ? "a quantidade" : null].filter(Boolean);
+  if (faltam.length) return { texto: `Falta ${faltam.join(" e ")}`, tom: marcado ? "erro" : "falta", quantidade: qtd };
+  const partes = [deposito];
+  if (convertida) partes.push(`= ${numeroBr(emEstoque(quantidade, produto, unidade))} ${rotuloDoEstoque(produto)}`);
+  if (faltaSaldo) partes.push("saldo não dá");
+  return { texto: partes.join(" · "), tom: faltaSaldo || marcado ? "erro" : "", quantidade: qtd };
+};

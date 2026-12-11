@@ -70,9 +70,12 @@ const escondido = (/** @type {Element} */ el) => Boolean(el.closest('[aria-hidde
  * pílula que o abriu), se ainda estiver na tela — o Radix, sem gatilho, o deixava
  * no <body>.
  *
- * @param {{ open: boolean, onOpenChange: (v: boolean) => void, titulo: string, lotes?: Array<Record<string, any>>, largo?: boolean, amplo?: boolean, somenteLeitura?: boolean, folhaMobile?: boolean, popupDesde?: "desktop" | "tablet", focoInicial?: "corpo", children: React.ReactNode }} props
+ * `telaCheia` (D-PROD-531, opt-in): o lançamento abre em tela cheia no celular e como diálogo no computador, sem o
+ * painel do mapa (D-PROD-462). É o lançamento de atividades, que empilha as telas dos itens; os outros não mudam.
+ *
+ * @param {{ open: boolean, onOpenChange: (v: boolean) => void, titulo: string, lotes?: Array<Record<string, any>>, largo?: boolean, amplo?: boolean, somenteLeitura?: boolean, folhaMobile?: boolean, popupDesde?: "desktop" | "tablet", focoInicial?: "corpo", telaCheia?: boolean, children: React.ReactNode }} props
  */
-export function LancLoteDialogo({ open, onOpenChange, titulo, lotes, largo = false, amplo = false, somenteLeitura = false, folhaMobile = false, popupDesde = "desktop", focoInicial = undefined, children }) {
+export function LancLoteDialogo({ open, onOpenChange, titulo, lotes, largo = false, amplo = false, somenteLeitura = false, folhaMobile = false, popupDesde = "desktop", focoInicial = undefined, telaCheia = false, children }) {
   // D-PROD-435: a categoria do cadastro de cada grupo, sem repetir e sem o pasto.
   const nomes = [...new Set((lotes || []).filter(Boolean).map((l) => nomeDoGrupo(l)).filter((n) => n && n !== "Sem categoria"))].join(" · ");
   const conteudoRef = React.useRef(/** @type {HTMLDivElement | null} */ (null));
@@ -87,7 +90,7 @@ export function LancLoteDialogo({ open, onOpenChange, titulo, lotes, largo = fal
   const folhaConsulta = useCelular() && folhaMobile;
   // D-PROD-462 (fase 6): o lançamento (não o só leitura nem o amplo) é um painel do mapa (V2) — no computador, à
   // direita, abaixo da barra do mapa, sem escurecer o mapa; no celular, folha de baixo. Só desenho (ds-mapa.css).
-  const painel = !somenteLeitura && !amplo && !folhaConsulta;
+  const painel = !somenteLeitura && !amplo && !folhaConsulta && !telaCheia;
   usePainelDoMapa(open && painel, popup ? CLASSE_PAINEL_LADO : CLASSE_PAINEL_FOLHA);
   const formId = `mk-ll-${React.useId().replace(/:/g, "")}`;
   const [acao, setAcao] = React.useState(/** @type {any} */ (null));
@@ -330,11 +333,11 @@ export function LancLoteItem({ titulo, sub, icone, onRemover, rotuloRemover = "R
 
 /**
  * "+ Adicionar categoria": largura dos campos, tracejado, ícone verde.
- * @param {{ onClick: () => void, children?: React.ReactNode, disabled?: boolean }} props
+ * @param {{ onClick: () => void, children?: React.ReactNode, disabled?: boolean, testId?: string }} props
  */
-export function LancLoteAdicionar({ onClick, children = "Adicionar Categoria", disabled }) {
+export function LancLoteAdicionar({ onClick, children = "Adicionar Categoria", disabled, testId }) {
   return (
-    <button type="button" className="mk-ll__add" onClick={onClick} disabled={disabled}>
+    <button type="button" className="mk-ll__add" onClick={onClick} disabled={disabled} data-testid={testId}>
       <Plus aria-hidden />
       <span>{children}</span>
     </button>

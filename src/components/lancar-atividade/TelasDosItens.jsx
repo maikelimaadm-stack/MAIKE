@@ -1,0 +1,367 @@
+import React, { useEffect, useMemo } from "react";
+import { Lock } from "lucide-react";
+import ToggleSwitch from "@/components/common/ToggleSwitch";
+import { LancLoteAdicionar, LancLoteAviso } from "@/components/lotes/LancamentoLoteUi";
+import { Cartao, Escolhas, Nota, Resumo } from "@/components/lotes/LancLotePadrao";
+import { parseDecimalPtBR } from "@/domain/numeroPtBR";
+import { avisoDoHorimetro } from "@/domain/atividades/lancarAtividadeLogica";
+import { unidadeDeEstoqueDoProduto } from "@/lib/unidadeLancamentoRegras";
+import { DIARIAS_MAX, contaDaMaquina } from "@/components/processos-area/SecoesRecursos";
+import CampoEscolha from "@/components/lancar-atividade/CampoEscolha";
+import { useLotesDoProduto, useSaldosDoProduto } from "@/components/lancar-atividade/useEstoqueDaAtividade";
+import {
+  barraDoSaldo,
+  contaDosLotes,
+  converterQuantidade,
+  depositoPadrao,
+  depositosDoProduto,
+  diaBr,
+  emEstoque,
+  numeroBr,
+  numeroNoCampo,
+  q4,
+  quantidadeDaLinha,
+  soDecimal,
+  unidadeDoEstoque,
+  unidadesDoProduto,
+} from "@/components/lancar-atividade/regrasDaTela";
+
+/**
+ * D-PROD-531 — as telas cheias dos itens do lançamento de atividades (desenho aprovado): Produto, Máquina e Pessoa.
+ * Cada uma é um cartão de campos no padrão dos lançamentos de lote; a escolha do produto, do depósito, da unidade,
+ * da máquina, do implemento e da pessoa é um campo que abre a lista (com pesquisa). O ✓ do cabeçalho adiciona (ou
+ * salva) o item; "Adicionar e incluir outro" grava e abre a tela vazia; "Tirar do lançamento" fica dentro da tela.
+ */
+
+/** Campo de digitar número no mesmo campo cinza. @param {{ rotulo: string, valor: string, onMudar: (v: string) => void, placeholder?: string, erro?: boolean, testId?: string, obrigatorio?: boolean }} props */
+export function CampoNumero({ rotulo, valor, onMudar, placeholder = "", erro = false, testId, obrigatorio = false }) {
+  const id = React.useId();
+  return (
+    <label htmlFor={id} className={`mk-mv__campo mk-ati__entrada${erro ? " mk-ati__campo--erro" : ""}`}>
+      <span className="mk-mv__rotulo">{rotulo}{obrigatorio ? <> <span className="req">*</span></> : null}</span>
+      <input id={id} type="text" inputMode="decimal" autoComplete="off" value={valor} placeholder={placeholder} aria-invalid={erro || undefined} onChange={(e) => onMudar(soDecimal(e.target.value))} data-testid={testId} />
+    </label>
+  );
+}
+
+/** O total travado ao lado de um campo: "de 🔒 20 ha". @param {{ texto: string, rotulo: string }} props */
+export function TotalTravado({ texto, rotulo }) {
+  return (
+    <>
+      <span className="mk-mv__de">de</span>
+      <span className="mk-mv__qtd-max" aria-readonly="true" aria-label={rotulo}><Lock size={12} aria-hidden />{texto}</span>
+    </>
+  );
+}
+
+/**
+ * O fim de toda tela de item: "Adicionar e incluir outro …" (só ao adicionar) ou "Tirar do lançamento" (ao editar).
+ * @param {{ adicionando: boolean, nome: string, onIncluirOutro: () => void, onTirar: () => void, testId: string }} props
+ */
+function FimDoItem({ adicionando, nome, onIncluirOutro, onTirar, testId }) {
+  if (adicionando) return <LancLoteAdicionar onClick={onIncluirOutro} testId={`${testId}-incluir-outro`}>{`Adicionar e incluir ${nome}`}</LancLoteAdicionar>;
+  return <button type="button" className="mk-ati__tirar" onClick={onTirar} data-testid={`${testId}-tirar`}>Tirar do lançamento</button>;
+}
+
+/** A nota verde depois de "incluir outro": "UREIA adicionado · 2 no lançamento". @param {{ texto: string|null }} props */
+function AvisoAdicionado({ texto }) {
+  if (!texto) return null;
+  return <LancLoteAviso tom="verde" role="status" data-testid="atividade-item-adicionado">{texto}</LancLoteAviso>;
+}
+
+// ─── Produto ─────────────────────────────────────────────────────────────────
+
+/**
+ * @param {{ rascunho: any, mudar: (patch: Record<string, any>) => void, erros: string[], produtos: any[], depositos: any[],
+ *   fazenda: string, ha: number|null, doses: Map<string, number>, devolve: Map<string, number>, outrosUsos: Map<string, number>,
+ *   adicionando: boolean, avisoAdicionado: string|null, onIncluirOutro: () => void, onTirar: () => void, escolhaDeLote: boolean }} props
+ */
+export function TelaProduto({ rascunho, mudar, erros, produtos, depositos, fazenda, ha, doses, devolve, outrosUsos, adicionando, avisoAdicionado, onIncluirOutro, onTirar, escolhaDeLote }) {
+  const produto = produtos.find((p) => String(p.id) === String(rascunho.produto_id)) || null;
+  const { saldos, carregando: lendoSaldo } = useSaldosDoProduto(fazenda, rascunho.produto_id ? String(rascunho.produto_id) : "");
+  const lista = useMemo(() => {
+    const base = depositosDoProduto(saldos, depositos);
+    // Ao editar, o depósito gravado continua na lista mesmo sem registro de saldo.
+    if (rascunho.local_estoque_id && !base.some((d) => d.id === String(rascunho.local_estoque_id))) {
+      const dep = depositos.find((d) => String(d.id) === String(rascunho.local_estoque_id));
+      base.push({ id: String(rascunho.local_estoque_id), nome: dep?.nome || rascunho.local_nome || "Depósito", saldo: null });
+    }
+    return base;
+  }, [saldos, depositos, rascunho.local_estoque_id, rascunho.local_nome]);
+  // O depósito que já vem escolhido: o único; com mais de um, o de maior saldo (só quando a pessoa ainda não escolheu).
+  const padrao = depositoPadrao(lista);
+  useEffect(() => {
+    if (rascunho.produto_id && !rascunho.local_estoque_id && padrao && !lendoSaldo) mudar({ local_estoque_id: padrao });
+  }, [rascunho.produto_id, rascunho.local_estoque_id, padrao, lendoSaldo, mudar]);
+
+  const estoque = produto ? unidadeDeEstoqueDoProduto(produto) : "";
+  const un = produto ? unidadeDoEstoque(produto) : "";
+  const unidade = rascunho.unidade || estoque;
+  const unidades = unidadesDoProduto(produto);
+  const quantidade = quantidadeDaLinha(rascunho, produto, ha);
+  const est = emEstoque(quantidade, produto, unidade);
+  const chave = `${rascunho.produto_id}|${rascunho.local_estoque_id}`;
+  const dep = lista.find((d) => d.id === String(rascunho.local_estoque_id)) || null;
+  const disponivel = dep && dep.saldo !== null ? q4(dep.saldo + (devolve.get(chave) ?? 0) - (outrosUsos.get(chave) ?? 0)) : null;
+  const barra = rascunho.local_estoque_id ? barraDoSaldo(disponivel, est, un) : null;
+  const dose = Number(rascunho.dose) > 0 ? Number(rascunho.dose) : null;
+  const temLote = Boolean(produto?.controla_lote) && Boolean(rascunho.local_estoque_id);
+
+  const opcoesProduto = produtos.map((p) => ({
+    id: String(p.id),
+    rotulo: String(p.nome || "").toUpperCase(),
+    detalhe: [p.codigo, doses.has(String(p.id)) ? "Previsto na etapa" : null, unidadeDoEstoque(p)].filter(Boolean).join(" · "),
+  }));
+  const escolherProduto = (/** @type {string} */ id) => {
+    const p = produtos.find((x) => String(x.id) === id);
+    const d = doses.get(id) ?? null;
+    mudar({ produto_id: id, produto_nome: p?.nome || "", local_estoque_id: "", local_nome: "", unidade: p ? unidadeDeEstoqueDoProduto(p) : "", dose: d, manual: !d, quantidade: "", lotes: null });
+  };
+
+  return (
+    <div className="mk-ati__corpo" data-testid="atividade-tela-produto">
+      <AvisoAdicionado texto={avisoAdicionado} />
+      <Cartao titulo="Produto">
+        <CampoEscolha rotulo="Produto" obrigatorio valor={String(rascunho.produto_id || "")} opcoes={opcoesProduto} onEscolher={escolherProduto} vazio="Escolher o produto" erro={erros.includes("produto")} testId="atividade-produto" dica="Pesquisar produto…" textoVazio="Nenhum produto ativo" />
+        <CampoEscolha
+          rotulo="Depósito"
+          obrigatorio
+          travado={!produto}
+          textoTravado="Escolha o produto"
+          valor={String(rascunho.local_estoque_id || "")}
+          opcoes={lista.map((d) => ({ id: d.id, rotulo: String(d.nome || "").toUpperCase(), detalhe: d.saldo === null ? null : `Saldo ${numeroBr(d.saldo)} ${un}`, alerta: d.saldo !== null && d.saldo <= 0 }))}
+          onEscolher={(id) => mudar({ local_estoque_id: id, lotes: null })}
+          vazio={lendoSaldo ? "Lendo os depósitos…" : "Escolher o depósito"}
+          erro={erros.includes("deposito")}
+          testId="atividade-deposito"
+          textoVazio="Nenhum depósito tem este produto"
+        />
+        <CampoEscolha
+          rotulo="Unidade"
+          travado={!produto || unidades.length <= 1}
+          textoTravado={produto ? unidade : "—"}
+          valor={unidade}
+          opcoes={unidades}
+          onEscolher={(id) => mudar(rascunho.manual || !dose ? { unidade: id, quantidade: converterQuantidade(quantidade, produto, unidade, id), manual: true } : { unidade: id })}
+          testId="atividade-unidade"
+          semPesquisa
+        />
+        <CampoNumero
+          rotulo={`Quantidade${produto ? ` (${unidade === estoque ? un : unidade})` : ""}`}
+          obrigatorio
+          valor={quantidade}
+          onMudar={(v) => mudar({ quantidade: v, manual: true, lotes: null })}
+          erro={erros.includes("quantidade")}
+          testId="atividade-quantidade"
+        />
+        {dose && produto ? (
+          <Nota testId="atividade-dose">
+            {ha ? <>Dose {numeroBr(dose)} {un}/ha × {numeroBr(ha)} ha = <b>{numeroBr(q4(dose * ha))} {un}</b></> : <>Dose {numeroBr(dose)} {un}/ha: informe a área feita para fazer a conta</>}
+          </Nota>
+        ) : null}
+        {produto && unidade !== estoque && est !== null ? <p className="mk-ati__conta" data-testid="atividade-em-estoque">= {numeroBr(est)} {un} no estoque</p> : null}
+        {barra ? (
+          <div className="mk-ati__saldo" data-testid="atividade-saldo">
+            <div className={`mk-ati__barra is-${barra.tom}`} aria-hidden="true"><span style={{ width: `${barra.pct}%` }} /></div>
+            <span className={`mk-ati__saldo-txt is-${barra.tom}`}>{barra.texto}</span>
+          </div>
+        ) : null}
+      </Cartao>
+      {temLote ? (
+        <LoteDoProduto
+          fazenda={fazenda}
+          produtoId={String(rascunho.produto_id)}
+          localId={String(rascunho.local_estoque_id)}
+          total={est}
+          un={un}
+          escolha={rascunho.lotes}
+          onEscolha={(lotes) => mudar({ lotes })}
+          erro={erros.includes("lote")}
+          podeEscolher={escolhaDeLote}
+        />
+      ) : null}
+      <FimDoItem adicionando={adicionando} nome="outro produto" onIncluirOutro={onIncluirOutro} onTirar={onTirar} testId="atividade-produto" />
+    </div>
+  );
+}
+
+/**
+ * Lote do produto que controla lote: AUTOMÁTICO pelo vencimento (o mais velho primeiro, o vencido entra, só com o
+ * nome em vermelho, sem aviso nem confirmação) ou escolhido lote a lote ("Usando X de Y"; a soma tem de fechar).
+ * @param {{ fazenda: string, produtoId: string, localId: string, total: number|null, un: string, escolha: Array<{ id: string, quantidade: string }>|null,
+ *   onEscolha: (e: Array<{ id: string, quantidade: string }>|null) => void, erro: boolean, podeEscolher: boolean }} props
+ */
+export function LoteDoProduto({ fazenda, produtoId, localId, total, un, escolha, onEscolha, erro, podeEscolher }) {
+  const { lotes, carregando } = useLotesDoProduto(fazenda, produtoId, localId, true);
+  const conta = contaDosLotes({ lotes: lotes ?? [], total, escolha });
+  const manual = Array.isArray(escolha);
+  const escolher = () => {
+    const auto = contaDosLotes({ lotes: lotes ?? [], total, escolha: null });
+    onEscolha((lotes ?? []).map((l) => ({ id: String(l.id), quantidade: numeroNoCampo(auto.fatias.find((f) => f.id === String(l.id))?.quantidade ?? "") })));
+  };
+  const acao =
+    lotes && lotes.length && podeEscolher ? (
+      <button type="button" className="mk-ati__link" onClick={manual ? () => onEscolha(null) : escolher} data-testid="atividade-lote-alternar">
+        {manual ? "Voltar para automático" : "Escolher lote"}
+      </button>
+    ) : null;
+  let corpo;
+  if (carregando) corpo = <Nota>Lendo os lotes…</Nota>;
+  else if (!lotes) corpo = <Nota>Não deu para ler os lotes agora. Ao lançar, sai pelo vencimento (o mais velho primeiro).</Nota>;
+  else if (!lotes.length) corpo = <Nota alerta>Nenhum lote com saldo neste depósito.</Nota>;
+  else if (!manual) {
+    corpo = !(Number(total) > 0) ? (
+      <Nota>Informe a quantidade para ver de qual lote sai.</Nota>
+    ) : (
+      <div className="mk-ati__auto" data-testid="atividade-lote-auto">
+        <span className="mk-ati__auto-tit">Automático pelo vencimento</span>
+        {conta.fatias.map((f) => (
+          <span key={f.id} className="mk-ati__auto-lin">
+            <b className={f.vencido ? "is-vencido" : undefined}>{f.nome}</b> · {numeroBr(f.quantidade)} {un}
+          </span>
+        ))}
+      </div>
+    );
+  } else {
+    corpo = (
+      <div data-testid="atividade-lote-manual">
+        {lotes.map((l) => {
+          const f = escolha?.find((x) => x.id === String(l.id));
+          return (
+            <div key={l.id} className="mk-mv__cat mk-ati__lote">
+              <span className="mk-mv__cat-txt">
+                <span className="mk-mv__cat-nome">{l.lote_fabricante || "Sem número"}</span>
+                <span className={`mk-ati__lote-venc${l.vencido ? " is-vencido" : ""}`}>{l.data_validade ? `${l.vencido ? "Vencido em" : "Vence"} ${diaBr(l.data_validade)}` : "Sem validade"}</span>
+              </span>
+              <span className="mk-mv__qtd">
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  className="mk-mv__qtd-ed"
+                  aria-label={`Quantidade do lote ${l.lote_fabricante || ""}`.trim()}
+                  value={f?.quantidade ?? ""}
+                  placeholder="0"
+                  onChange={(e) => {
+                    const v = soDecimal(e.target.value);
+                    onEscolha((escolha ?? []).map((x) => (x.id === String(l.id) ? { ...x, quantidade: v } : x)));
+                  }}
+                />
+                <TotalTravado texto={numeroBr(l.quantidade_disponivel)} rotulo={`saldo do lote ${numeroBr(l.quantidade_disponivel)}`} />
+              </span>
+            </div>
+          );
+        })}
+        <Resumo rotulo="Usando" testId="atividade-lote-usando">{`${numeroBr(conta.soma)} de ${numeroBr(total ?? 0)} ${un}`}</Resumo>
+      </div>
+    );
+  }
+  return (
+    <Cartao titulo="Lote" acao={acao} testId="atividade-lote">
+      {corpo}
+      {lotes && lotes.length && conta.erro && (manual || erro) ? <Nota alerta testId="atividade-lote-erro">{conta.erro}</Nota> : null}
+    </Cartao>
+  );
+}
+
+// ─── Máquina ─────────────────────────────────────────────────────────────────
+
+const nomeComFrota = (/** @type {any} */ b) => [b?.codigo_frota, b?.nome].filter(Boolean).join(" · ").toUpperCase();
+
+/**
+ * @param {{ rascunho: any, mudar: (patch: Record<string, any>) => void, erros: string[], maquinas: any[], implementos: any[],
+ *   leitura: { carregando: boolean, info: any }|undefined, data: string, adicionando: boolean, avisoAdicionado: string|null,
+ *   onIncluirOutro: () => void, onTirar: () => void }} props
+ */
+export function TelaMaquina({ rascunho, mudar, erros, maquinas, implementos, leitura, data, adicionando, avisoAdicionado, onIncluirOutro, onTirar }) {
+  const conta = contaDaMaquina(rascunho, leitura);
+  const unidade = conta.unidade || "h";
+  const aviso = avisoDoHorimetro({ inicial: conta.inicial, final: conta.final, dataAnterior: leitura?.info?.leitura_inicial?.data ?? null, data });
+  const opcoesMaquina = maquinas.map((m) => ({ id: String(m.id), rotulo: nomeComFrota(m), detalhe: m.medidor_tipo === "ODOMETRO" ? "Odômetro" : m.medidor_tipo ? "Horímetro" : "Sem medidor" }));
+  if (rascunho.bem_id && !opcoesMaquina.some((o) => o.id === String(rascunho.bem_id))) opcoesMaquina.unshift({ id: String(rascunho.bem_id), rotulo: String(rascunho.bem_nome || "—").toUpperCase(), detalhe: "Inativa" });
+  const opcoesImplemento = [{ id: "", rotulo: "NENHUM", detalhe: "Só a máquina" }, ...implementos.map((i) => ({ id: String(i.id), rotulo: String(i.nome || "").toUpperCase(), detalhe: i.codigo_frota ? `Implemento · ${i.codigo_frota}` : "Implemento" }))];
+  if (rascunho.implemento_bem_id && !opcoesImplemento.some((o) => o.id === String(rascunho.implemento_bem_id))) opcoesImplemento.push({ id: String(rascunho.implemento_bem_id), rotulo: String(rascunho.implemento_nome || "—").toUpperCase(), detalhe: "Inativo" });
+  return (
+    <div className="mk-ati__corpo" data-testid="atividade-tela-maquina">
+      <AvisoAdicionado texto={avisoAdicionado} />
+      <Cartao titulo="Máquina">
+        <CampoEscolha
+          rotulo="Máquina"
+          obrigatorio
+          valor={String(rascunho.bem_id || "")}
+          opcoes={opcoesMaquina}
+          onEscolher={(id) => mudar({ bem_id: id, bem_nome: maquinas.find((m) => String(m.id) === id)?.nome || "", leitura_inicial: "", confirmar_salto: false })}
+          vazio="Escolher a máquina"
+          erro={erros.includes("bem")}
+          testId="atividade-maquina"
+          textoVazio="Nenhuma máquina ativa"
+        />
+        <CampoEscolha
+          rotulo="Implemento"
+          valor={String(rascunho.implemento_bem_id || "")}
+          opcoes={opcoesImplemento}
+          onEscolher={(id) => mudar({ implemento_bem_id: id, implemento_nome: implementos.find((i) => String(i.id) === id)?.nome || "" })}
+          testId="atividade-implemento"
+          dica="Pesquisar implemento…"
+        />
+        {rascunho.bem_id && leitura?.carregando ? <Nota>Lendo o horímetro…</Nota> : null}
+        {conta.automatica !== null ? (
+          <CampoEscolha rotulo={`Inicial (${unidade})`} travado textoTravado={numeroBr(conta.automatica)} valor="" opcoes={[]} onEscolher={() => {}} testId="atividade-inicial-travada" />
+        ) : null}
+        {conta.precisaInicial ? (
+          <CampoNumero rotulo={`Inicial (${unidade})`} obrigatorio valor={rascunho.leitura_inicial || ""} onMudar={(v) => mudar({ leitura_inicial: v, confirmar_salto: false })} erro={erros.includes("inicial")} testId="atividade-inicial" />
+        ) : null}
+        <CampoNumero rotulo={`Final (${unidade})`} obrigatorio valor={rascunho.leitura_final || ""} onMudar={(v) => mudar({ leitura_final: v, confirmar_salto: false })} erro={erros.includes("final")} testId="atividade-final" />
+        {conta.uso !== null && conta.uso > 0 ? <Nota testId="atividade-uso">Uso: <b>{numeroBr(conta.uso)} {unidade}</b></Nota> : null}
+        {aviso ? <Nota alerta>{aviso}</Nota> : null}
+        {conta.saltoGrande ? (
+          <div className="mk-ati__chave">
+            <span className="mk-ati__chave-txt">
+              <span className="mk-ati__chave-nome">Confirmo o uso de {numeroBr(conta.uso)} {unidade}</span>
+              <span className="mk-ati__chave-nota">Passa do máximo do tipo da máquina ({numeroBr(conta.teto)} {unidade}).</span>
+            </span>
+            <ToggleSwitch checked={Boolean(rascunho.confirmar_salto)} onChange={(v) => mudar({ confirmar_salto: Boolean(v) })} ariaLabel="Confirmo o uso" />
+          </div>
+        ) : null}
+      </Cartao>
+      <FimDoItem adicionando={adicionando} nome="outra máquina" onIncluirOutro={onIncluirOutro} onTirar={onTirar} testId="atividade-maquina" />
+    </div>
+  );
+}
+
+// ─── Pessoa ──────────────────────────────────────────────────────────────────
+
+/**
+ * @param {{ rascunho: any, mudar: (patch: Record<string, any>) => void, erros: string[], funcionarios: any[], adicionando: boolean,
+ *   avisoAdicionado: string|null, onIncluirOutro: () => void, onTirar: () => void }} props
+ */
+export function TelaPessoa({ rascunho, mudar, erros, funcionarios, adicionando, avisoAdicionado, onIncluirOutro, onTirar }) {
+  const diaria = rascunho.unidade === "DIARIA";
+  const opcoes = funcionarios.map((f) => ({ id: String(f.id), rotulo: String(f.nome || "").toUpperCase(), detalhe: f.funcionario_tipo === "DIARISTA" ? "Diarista" : f.cargo || null }));
+  if (rascunho.parceiro_id && !opcoes.some((o) => o.id === String(rascunho.parceiro_id))) opcoes.unshift({ id: String(rascunho.parceiro_id), rotulo: String(rascunho.parceiro_nome || "—").toUpperCase(), detalhe: "Inativo" });
+  const q = parseDecimalPtBR(rascunho.quantidade);
+  return (
+    <div className="mk-ati__corpo" data-testid="atividade-tela-pessoa">
+      <AvisoAdicionado texto={avisoAdicionado} />
+      <Cartao titulo="Mão de obra">
+        <CampoEscolha
+          rotulo="Pessoa"
+          obrigatorio
+          valor={String(rascunho.parceiro_id || "")}
+          opcoes={opcoes}
+          onEscolher={(id) => {
+            const f = funcionarios.find((x) => String(x.id) === id);
+            mudar({ parceiro_id: id, parceiro_nome: f?.nome || "", unidade: f?.funcionario_tipo === "DIARISTA" ? "DIARIA" : "HORA" });
+          }}
+          vazio="Escolher a pessoa"
+          erro={erros.includes("pessoa")}
+          testId="atividade-pessoa"
+          textoVazio="Nenhum funcionário ativo"
+        />
+        <Escolhas titulo="Como conta" opcoes={[{ valor: "HORA", rotulo: "Por hora" }, { valor: "DIARIA", rotulo: "Por diária" }]} value={diaria ? "DIARIA" : "HORA"} onChange={(v) => mudar({ unidade: v })} />
+        <CampoNumero rotulo={diaria ? "Diárias" : "Horas"} obrigatorio valor={rascunho.quantidade || ""} onMudar={(v) => mudar({ quantidade: v })} erro={erros.includes("quantidade")} testId="atividade-pessoa-quantidade" />
+        {diaria ? <Nota alerta={q !== null && q > DIARIAS_MAX}>Diárias de 1 a {DIARIAS_MAX}.</Nota> : null}
+      </Cartao>
+      <FimDoItem adicionando={adicionando} nome="outra pessoa" onIncluirOutro={onIncluirOutro} onTirar={onTirar} testId="atividade-pessoa" />
+    </div>
+  );
+}

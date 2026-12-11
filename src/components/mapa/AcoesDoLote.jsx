@@ -13,7 +13,11 @@ import "@/styles/acoes-lote-modulos.css";
  * no celular os quadros ficam 2 por linha, com o ícone num quadrado claro à
  * esquerda. A frase é só visual: o nome acessível continua `rotulo || nome`.
  *
- * @param {{ grupos: Array<{ titulo: string, itens: Array<{ nome: string, rotulo?: string, Icone: React.ComponentType<any>, onClick: () => void, disabled?: boolean, motivoBloqueio?: string, frase?: string }> }> }} props
+ * D-PROD-531 (opcional, para as Atividades do pasto): `manterOrdem` no grupo deixa os quadros na ordem recebida (as
+ * etapas do planejamento vêm pela data); `fraseAlerta` deixa a frase em vermelho (etapa atrasada); `chave` separa
+ * dois quadros de mesmo nome; `testId` marca o quadro. Sem eles, nada muda nos lançamentos do lote.
+ *
+ * @param {{ grupos: Array<{ titulo: string, manterOrdem?: boolean, itens: Array<{ nome: string, chave?: string, rotulo?: string, Icone: React.ComponentType<any>, onClick: () => void, disabled?: boolean, motivoBloqueio?: string, frase?: string, fraseAlerta?: boolean, testId?: string }> }> }} props
  */
 /** Frase simples de cada manejo/histórico, pelo nome do quadro. */
 export const FRASES_DOS_QUADROS = Object.freeze({
@@ -30,7 +34,9 @@ export const FRASES_DOS_QUADROS = Object.freeze({
 });
 
 export default function AcoesDoLote({ grupos }) {
-  const visiveis = grupos.filter((g) => g.itens.length > 0).map((g) => ({ ...g, itens: [...g.itens].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR", { sensitivity: "base" })) }));
+  const visiveis = grupos
+    .filter((g) => g.itens.length > 0)
+    .map((g) => ({ ...g, itens: g.manterOrdem ? g.itens : [...g.itens].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR", { sensitivity: "base" })) }));
   if (!visiveis.length) return null;
 
   return (
@@ -39,14 +45,14 @@ export default function AcoesDoLote({ grupos }) {
         <section key={g.titulo} className="mk-al__grupo" aria-label={g.titulo}>
           <h3 className="mk-al__grupo-titulo">{g.titulo}</h3>
           <div className="mk-al__quadros">
-            {g.itens.map(({ nome, rotulo, Icone, onClick, disabled = false, motivoBloqueio, frase }) => {
+            {g.itens.map(({ nome, chave, rotulo, Icone, onClick, disabled = false, motivoBloqueio, frase, fraseAlerta = false, testId }) => {
               const texto = frase ?? /** @type {Record<string, string>} */ (FRASES_DOS_QUADROS)[nome];
               return (
-              <button key={nome} type="button" className="mk-al__quadro" disabled={disabled} onClick={() => { if (!disabled) onClick(); }} aria-label={rotulo || nome} title={disabled && motivoBloqueio ? motivoBloqueio : rotulo || nome}>
+              <button key={chave ?? nome} type="button" className="mk-al__quadro" data-testid={testId} disabled={disabled} onClick={() => { if (!disabled) onClick(); }} aria-label={rotulo || nome} title={disabled && motivoBloqueio ? motivoBloqueio : rotulo || nome}>
                 <span className="mk-al__icone" aria-hidden="true"><Icone /></span>
                 <span className="mk-al__texto">
                   <span className="mk-al__nome">{nome}</span>
-                  {texto ? <span className="mk-al__frase">{texto}</span> : null}
+                  {texto ? <span className={fraseAlerta ? "mk-al__frase mk-al__frase--alerta" : "mk-al__frase"}>{texto}</span> : null}
                 </span>
               </button>
               );

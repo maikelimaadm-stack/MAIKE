@@ -1,0 +1,106 @@
+import React from "react";
+import { ChevronRight } from "lucide-react";
+import "@/styles/lancar-atividade.css";
+import { Cartao, Nota } from "@/components/lotes/LancLotePadrao";
+import { LancLoteAviso } from "@/components/lotes/LancamentoLoteUi";
+import { textoDaMaquina, textoDaPessoa } from "@/components/processos-area/SecoesRecursos";
+import {
+  FILTROS_LANCADAS,
+  diaBr,
+  filtrarPorOrigem,
+  lancadasPorMes,
+  mesCurto,
+  numeroBr,
+  origemDaLancada,
+  quantidadeDaLancada,
+} from "@/components/lancar-atividade/regrasDaTela";
+
+/**
+ * D-PROD-531 — "Lançadas" (desenho aprovado): o filtro Todas / Planejado / Sem planejamento e as lançadas por mês,
+ * com o total de ha do mês. Cada linha: o dia, o tipo, a origem (Planejado · Etapa N ou Sem planejamento) e a
+ * quantidade. Tocar na linha abre o detalhe (Voltar / Excluir / Editar). `comPasto` mostra o pasto na linha (a tela do
+ * menu, que lista todos os pastos).
+ *
+ * @param {{ itens: any[], filtro: string, onFiltro: (f: string) => void, onAbrir: (item: any) => void, comPasto?: boolean, carregando?: boolean }} props
+ */
+export default function ListaDeLancadas({ itens, filtro, onFiltro, onAbrir, comPasto = false, carregando = false }) {
+  const meses = lancadasPorMes(filtrarPorOrigem(itens, filtro));
+  return (
+    <div className="mk-ati__lista" data-testid="atividade-lancadas">
+      <div className="mk-mv__setores mk-lt__chips mk-ati__filtro" role="radiogroup" aria-label="Filtro das lançadas">
+        {FILTROS_LANCADAS.map((f) => (
+          <button key={f.valor} type="button" role="radio" aria-checked={filtro === f.valor} className={`mk-mv__setor${filtro === f.valor ? " is-on" : ""}`} onClick={() => onFiltro(f.valor)}>
+            {f.rotulo}
+          </button>
+        ))}
+      </div>
+      {carregando ? <Nota>Lendo os lançamentos…</Nota> : null}
+      {!carregando && !meses.length ? <p className="mk-ati__vazio">Nada lançado ainda.</p> : null}
+      {meses.map((m) => (
+        <section key={m.chave} className="mk-mv__card" aria-label={m.titulo} data-testid="atividade-mes">
+          <div className="mk-ati__mes">
+            <h3 className="mk-mv__card-tit">{m.titulo}</h3>
+            <span className="mk-ati__mes-total">{[m.ha > 0 ? `${numeroBr(m.ha)} ha` : null, `${m.itens.length} ${m.itens.length === 1 ? "lançamento" : "lançamentos"}`].filter(Boolean).join(" · ")}</span>
+          </div>
+          {m.itens.map((i) => (
+            <button key={i.chave} type="button" className="mk-ati__lancada" onClick={() => onAbrir(i)} data-testid="atividade-lancada">
+              <span className="mk-ati__dia" aria-hidden="true">
+                <b>{String(i.data || "").slice(8, 10)}</b>
+                <span>{mesCurto(i.data)}</span>
+              </span>
+              <span className="mk-ati__linha-txt">
+                <span className="mk-ati__linha-nome">{String(i.tipo_nome || "Atividade").toUpperCase()}</span>
+                <span className="mk-ati__linha-sub">{[comPasto ? i.area_nome : null, origemDaLancada(i)].filter(Boolean).join(" · ")}</span>
+              </span>
+              <span className="mk-ati__linha-qtd">{quantidadeDaLancada(i)}</span>
+              <ChevronRight size={16} className="mk-ati__linha-chev" aria-hidden />
+            </button>
+          ))}
+        </section>
+      ))}
+    </div>
+  );
+}
+
+/** "UREIA · 15 SC = 750 kg" (com a unidade convertida) ou "UREIA · 750 kg". @param {any} p */
+const textoDoProduto = (p) => {
+  const nome = String(p?.produto_nome || "Produto").toUpperCase();
+  const est = Number(p?.quantidade_estoque);
+  const q = Number(p?.quantidade);
+  const unEst = String(p?.unidade_estoque || "").toUpperCase() === "KG" ? "kg" : String(p?.unidade_estoque || "");
+  const convertida = p?.unidade && p?.unidade_estoque && String(p.unidade).toUpperCase() !== String(p.unidade_estoque).toUpperCase() && Number.isFinite(est);
+  const quanto = convertida ? `${numeroBr(q)} ${p.unidade} = ${numeroBr(est)} ${unEst}` : `${numeroBr(q)} ${unEst || p?.unidade || ""}`.trim();
+  return [nome, quanto, p?.local_nome ? String(p.local_nome).toUpperCase() : null].filter(Boolean).join(" · ");
+};
+
+/**
+ * O detalhe da lançada: origem, data, área, produtos, máquinas e mão de obra; a nota do Excluir.
+ * @param {{ item: any, erro?: string|null }} props
+ */
+export function DetalheDaLancada({ item, erro = null }) {
+  const linhas = [
+    { rotulo: "Origem", valor: origemDaLancada(item) },
+    { rotulo: "Data", valor: diaBr(item.data) || "—" },
+    { rotulo: "Área feita", valor: Number(item.quantidade) > 0 ? quantidadeDaLancada(item) : "Não informada" },
+    { rotulo: "Produtos", valor: (item.produtos ?? []).map(textoDoProduto).join("\n") || "Nenhum" },
+    { rotulo: "Máquinas", valor: (item.maquinas ?? []).map(textoDaMaquina).join("\n") || "Nenhuma" },
+    { rotulo: "Mão de obra", valor: (item.mao_de_obra ?? []).map(textoDaPessoa).join("\n") || "Ninguém" },
+    ...(item.observacao ? [{ rotulo: "Observação", valor: String(item.observacao) }] : []),
+  ];
+  return (
+    <>
+      <Cartao titulo={String(item.tipo_nome || "Atividade").toUpperCase()} testId="atividade-lancada-detalhe">
+        <dl className="mk-ati__dados">
+          {linhas.map((l) => (
+            <div key={l.rotulo}>
+              <dt>{l.rotulo}</dt>
+              <dd>{l.valor}</dd>
+            </div>
+          ))}
+        </dl>
+      </Cartao>
+      <Nota>Excluir tira o lançamento das telas e das contas, e o estoque volta ao que era.</Nota>
+      {erro ? <LancLoteAviso tom="vermelho" role="alert">{erro}</LancLoteAviso> : null}
+    </>
+  );
+}

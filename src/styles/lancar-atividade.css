@@ -1,0 +1,127 @@
+/* ============================================================================================================
+   D-PROD-531 — lançamento de atividades no desenho aprovado, com as peças dos lançamentos de lote
+   (cartões `mk-mv__card`, campos `mk-mv__campo`, "X de 🔒Y", listas `mk-mv__pasto`, botão tracejado `mk-ll__add`).
+   Aqui só o que essas peças não têm: a linha curta do item, a barra do saldo, a caixa dos lotes e a lista por mês.
+   Cores só pelos tokens do app (--ds-*), que já trocam no tema escuro.
+   ============================================================================================================ */
+
+/* Opção da folha com o detalhe embaixo (depósito com saldo, implemento com o código, lote vencido). */
+.mk-ati__opcao { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.mk-ati__opcao-det { font-size: 12px; font-weight: 400; color: var(--ds-texto-2); overflow-wrap: anywhere; }
+.mk-ati__opcao-det.is-alerta { color: var(--ds-erro); font-weight: 600; }
+
+/* Campo que falta (a pessoa tocou em ✓ sem ele). */
+.mk-mv__campo.mk-ati__campo--erro { box-shadow: 0 0 0 2px var(--ds-erro-anel); }
+
+/* Campo de digitar no mesmo campo cinza (rótulo em cima, número embaixo). 16 px: o iPhone não aproxima a tela. */
+.mk-ati__entrada { cursor: text; padding-right: 12px; }
+.mk-ati__entrada input {
+  width: 100%; min-width: 0; padding: 0; border: 0; outline: none; background: transparent;
+  font: inherit; font-size: 16px; font-weight: 700; color: var(--ds-texto);
+}
+.mk-ati__entrada input::placeholder { color: var(--ds-texto-3); font-weight: 600; }
+.mk-ati__entrada:focus-within { box-shadow: 0 0 0 2px var(--ds-acento-anel); }
+
+/* "12,5 de 🔒 20 ha": o campo à esquerda, o total travado à direita. */
+.mk-ati__de { display: flex; align-items: center; gap: 8px; }
+.mk-ati__de > .mk-mv__campo { flex: 1 1 0; min-width: 0; }
+.mk-ati__de .mk-mv__qtd-max { width: auto; min-width: 64px; height: 52px; padding: 0 10px; font-size: 15px; white-space: nowrap; }
+
+/* Link de texto dentro do cartão ("Usar o que falta", "Escolher lote", "Repetir último"). */
+.mk-ati__link {
+  align-self: flex-start; min-height: 32px; padding: 4px 2px; border: 0; background: transparent;
+  font: inherit; font-size: 13px; font-weight: 600; color: var(--ds-acento-texto); cursor: pointer; text-align: left;
+}
+.mk-ati__link:disabled { color: var(--ds-texto-3); cursor: default; }
+
+/* Cartão do serviço (fixo): nome forte e a linha do planejamento. */
+.mk-ati__servico { display: flex; flex-direction: column; gap: 2px; padding: 0 2px; }
+.mk-ati__servico-nome { font-size: 16px; font-weight: 700; color: var(--ds-texto); overflow-wrap: anywhere; }
+.mk-ati__servico-sub { font-size: 12px; color: var(--ds-texto-2); }
+
+/* "Terminou a etapa": texto à esquerda, chave à direita. */
+.mk-ati__chave { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0 2px; }
+.mk-ati__chave-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.mk-ati__chave-nome { font-size: 14px; font-weight: 600; color: var(--ds-texto); }
+.mk-ati__chave-nota { font-size: 12px; color: var(--ds-texto-2); }
+
+/* A contagem ao lado do título do cartão (Produtos 3). */
+.mk-ati__conta-tit { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; margin-left: 6px; padding: 0 6px; border-radius: 9999px; background: var(--ds-superficie-2); font-size: 11px; font-weight: 700; color: var(--ds-texto-2); vertical-align: 1px; }
+
+/* As linhas curtas dos itens: número, nome, a linha de baixo, a quantidade e ›. 10+ itens continuam curtos. */
+.mk-ati__linhas { display: flex; flex-direction: column; }
+.mk-ati__linha {
+  display: grid; grid-template-columns: 24px minmax(0, 1fr) auto 16px; align-items: center; gap: 10px;
+  min-height: 56px; padding: 6px 2px; border: 0; border-top: 1px solid var(--ds-borda-cartao); background: transparent;
+  font: inherit; text-align: left; color: var(--ds-texto); cursor: pointer; width: 100%;
+}
+.mk-ati__linhas .mk-ati__linha:first-child { border-top: 0; }
+.mk-ati__num { display: grid; place-content: center; width: 24px; height: 24px; border-radius: 9999px; background: var(--ds-superficie-2); font-size: 12px; font-weight: 700; color: var(--ds-texto-2); }
+.mk-ati__linha-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.mk-ati__linha-nome { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; line-height: 1.25; }
+.mk-ati__linha-sub { font-size: 12px; color: var(--ds-texto-2); overflow-wrap: anywhere; }
+.mk-ati__linha-sub.is-falta { color: var(--ds-aviso-texto); font-weight: 600; }
+.mk-ati__linha-sub.is-erro { color: var(--ds-erro); font-weight: 600; }
+.mk-ati__linha-qtd { font-size: 14px; font-weight: 700; white-space: nowrap; }
+.mk-ati__linha-chev { color: var(--ds-texto-3); }
+
+/* "= 750 kg no estoque" e a barra do saldo do depósito. */
+.mk-ati__conta { margin: 0 2px; font-size: 12px; color: var(--ds-texto-2); }
+.mk-ati__saldo { display: flex; flex-direction: column; gap: 6px; padding: 0 2px; }
+.mk-ati__barra { height: 6px; border-radius: 9999px; background: var(--ds-superficie-3); overflow: hidden; }
+.mk-ati__barra > span { display: block; height: 100%; border-radius: inherit; background: var(--ds-acento); }
+.mk-ati__barra.is-amarelo > span { background: var(--ds-aviso); }
+.mk-ati__barra.is-vermelho > span { background: var(--ds-erro); }
+.mk-ati__saldo-txt { font-size: 12px; font-weight: 600; color: var(--ds-acento-texto); }
+.mk-ati__saldo-txt.is-amarelo { color: var(--ds-aviso-texto); }
+.mk-ati__saldo-txt.is-vermelho { color: var(--ds-erro); }
+
+/* Lote automático: caixa cinza, uma linha por lote usado; o vencido só com o nome em vermelho. */
+.mk-ati__auto { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 10px; background: var(--ds-superficie-2); }
+.mk-ati__auto-tit { font-size: 11px; color: var(--ds-texto-2); }
+.mk-ati__auto-lin { font-size: 13px; color: var(--ds-texto); overflow-wrap: anywhere; }
+.mk-ati__auto-lin b { font-weight: 700; }
+.mk-ati__auto-lin b.is-vencido, .mk-ati__lote-venc.is-vencido { color: var(--ds-erro); }
+.mk-ati__lote-venc { font-size: 12px; color: var(--ds-texto-2); }
+.mk-ati__lote .mk-mv__qtd-ed { width: 84px; }
+.mk-ati__lote .mk-mv__qtd-max { width: auto; min-width: 64px; padding: 0 8px; font-size: 14px; }
+.mk-ati__lote:first-child { border-top: 0; }
+
+/* Lançadas: filtro, mês com o total de ha e a linha com o dia à esquerda. */
+.mk-ati__filtro { padding: 0 0 4px; }
+.mk-ati__mes { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 2px 4px; }
+.mk-ati__mes > .mk-mv__card-tit { margin: 0; }
+.mk-ati__mes-total { font-size: 12px; color: var(--ds-texto-2); white-space: nowrap; }
+.mk-ati__lancada {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) auto 16px; align-items: center; gap: 10px;
+  min-height: 56px; padding: 6px 2px; border: 0; border-top: 1px solid var(--ds-borda-cartao); background: transparent;
+  font: inherit; text-align: left; color: var(--ds-texto); width: 100%; cursor: pointer;
+}
+.mk-ati__lancada:first-of-type { border-top: 0; }
+.mk-ati__dia { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 10px; background: var(--ds-superficie-2); line-height: 1.1; }
+.mk-ati__dia b { font-size: 16px; font-weight: 700; }
+.mk-ati__dia span { font-size: 10px; font-weight: 600; color: var(--ds-texto-2); }
+.mk-ati__vazio { padding: 16px 2px; font-size: 14px; color: var(--ds-texto-3); text-align: center; }
+.mk-ati__lista { display: flex; flex-direction: column; gap: 12px; }
+
+/* O detalhe da lançada: os campos em linhas (rótulo e valor), cada valor pode ter várias linhas. */
+.mk-ati__dados { display: flex; flex-direction: column; margin: 0 2px; }
+.mk-ati__dados > div { display: grid; grid-template-columns: minmax(96px, 35%) minmax(0, 1fr); gap: 12px; padding: 10px 0; border-top: 1px solid var(--ds-borda-cartao); font-size: 13px; }
+.mk-ati__dados > div:first-child { border-top: 0; }
+.mk-ati__dados dt { color: var(--ds-texto-2); }
+.mk-ati__dados dd { margin: 0; color: var(--ds-texto); font-weight: 600; white-space: pre-line; overflow-wrap: anywhere; }
+
+/* "Tirar do lançamento" dentro da tela do item. */
+.mk-ati__tirar {
+  width: 100%; min-height: 44px; border: 1px solid var(--ds-erro-borda); border-radius: 12px; background: var(--ds-superficie);
+  font: inherit; font-size: 14px; font-weight: 600; color: var(--ds-erro); cursor: pointer;
+}
+.mk-ati__corpo { display: flex; flex-direction: column; gap: 8px; }
+
+/* O número na pílula "Atividades" dos Detalhes da Área: as etapas pendentes do pasto; vermelho com alguma atrasada. */
+.mk-dp .mk-dp-pilula__selo:not(#mk-padrao) {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9999px;
+  background: var(--ds-acento); color: var(--ds-acento-sobre); font-size: 11px; font-weight: 700; line-height: 1;
+}
+.mk-dp .mk-dp-pilula__selo.is-alerta:not(#mk-padrao) { background: var(--ds-erro); color: #fff; }

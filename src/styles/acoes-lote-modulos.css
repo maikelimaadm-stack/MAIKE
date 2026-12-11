@@ -149,3 +149,8 @@
   overflow-wrap: break-word;
   text-wrap: pretty;
 }
+/* D-PROD-531: etapa atrasada nas Atividades do pasto — a frase em vermelho e mais forte. */
+.mk-al.mk-acoes-modulos .mk-al__quadro .mk-al__frase--alerta:not(#mk-padrao) {
+  color: var(--ds-erro) !important;
+  font-weight: 600;
+}
