@@ -263,7 +263,7 @@ export function iniciarMovimentoBase1() {
       !pressaoDsTemDono(ap) &&
       !(/** @type {HTMLButtonElement} */ (ap).disabled) &&
       ap.getAttribute("aria-disabled") !== "true" &&
-      !ap.classList.contains("b1-switch") &&
+      !ap.classList.contains("mk-chave") &&
       !ap.classList.contains("mk-sheet__handle") &&
       !ap.closest(".mk-fantasmas")
     ) {

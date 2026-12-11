@@ -93,7 +93,7 @@ export default function MapaCadastro() {
   const [abaAtiva, setAbaAtiva] = useState(() => (abertoPeloMais ? ABA_DO_TIPO[abertoPeloMais] : abaDoEndereco(parametros.get("aba")) || "areas"));
   const [showImportarAreas, setShowImportarAreas] = useState(false);
   const [showSelecaoMapa, setShowSelecaoMapa] = useState(false);
-  const [acaoEmLote, setAcaoEmLote] = useState(/** @type {{ acao: 'setor'|'cor'|'renumerar', areas: any[] } | null} */ (null));
+  const [acaoEmLote, setAcaoEmLote] = useState(/** @type {{ acao: 'setor'|'cor'|'renumerar', areas: any[], todasAreas?: any[] } | null} */ (null));
 
   const queryClient = useQueryClient();
   const empresaSelecionadaId = useEmpresaSelecionadaId();
@@ -206,6 +206,11 @@ export default function MapaCadastro() {
   }, [parametros, setParametros]);
 
   const carregarAreas = useCallback(() => mapaService.listarAreasAtivas(empresaSelecionadaId), [empresaSelecionadaId]);
+  // D-PROD-536: a lista inteira (a mesma da tela) para "Reatribuir códigos" conferir colisão com área fora da seleção.
+  const areasDaLista = () => {
+    const lista = queryClient.getQueryData(["areas", empresaSelecionadaId, "cadastro"]);
+    return Array.isArray(lista) ? lista : [];
+  };
   const carregarLinhas = useCallback(() => mapaService.listarLinhasAtivas(empresaSelecionadaId), [empresaSelecionadaId]);
   const carregarPontos = useCallback(async () => {
     const [pontos, suplementacao, bebedouros] = await Promise.all([
@@ -272,7 +277,7 @@ export default function MapaCadastro() {
             { key: "importar", label: "Importar áreas", hidden: Boolean(registro), onSelect: () => setShowImportarAreas(true) },
             { key: "definir-setor", label: "Definir setor", hidden: Boolean(registro), disabled: !selecionados.length, onSelect: () => setAcaoEmLote({ acao: "setor", areas: selecionados }) },
             { key: "definir-cor", label: "Definir cor", hidden: Boolean(registro), disabled: !selecionados.length, onSelect: () => setAcaoEmLote({ acao: "cor", areas: selecionados }) },
-            { key: "reatribuir-codigos", label: "Reatribuir códigos", hidden: Boolean(registro), disabled: !selecionados.length, onSelect: () => setAcaoEmLote({ acao: "renumerar", areas: selecionados }) },
+            { key: "reatribuir-codigos", label: "Reatribuir códigos", hidden: Boolean(registro), disabled: !selecionados.length, onSelect: () => setAcaoEmLote({ acao: "renumerar", areas: selecionados, todasAreas: areasDaLista() }) },
           ]}
           excluir={excluirAreas}
           dialogoExcluir={{
@@ -385,6 +390,7 @@ export default function MapaCadastro() {
       <AcoesEmLoteAreas
         acao={acaoEmLote?.acao ?? null}
         areas={acaoEmLote?.areas ?? []}
+        todasAreas={acaoEmLote?.todasAreas ?? []}
         setores={setores}
         onFechar={() => setAcaoEmLote(null)}
         onAplicado={() => {
