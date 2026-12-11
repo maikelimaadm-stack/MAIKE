@@ -16,6 +16,7 @@ import { LIMITE_OPCOES_MAXIMO, LIMITE_OPCOES_PADRAO } from '../patrimonio/patrim
 import { leituraDaMaquina, opcoesFuncionarios, opcoesImplementos, opcoesMaquinas } from './apontamentoRecursos.js';
 import { listar, criar, atualizar, cancelar, excluir, trocarProdutosPrevistos, PRODUTOS_PREVISTOS_POR_ETAPA_MAX } from './processoAreaService.js';
 import { lancar, editarApontamento, excluirApontamento, reabrirEtapa, pularEtapa, desfazerPulo } from './apontamentoAtividadeService.js';
+import { lancarAvulso, editarAvulso, excluirAvulso, listarAvulsos } from './apontamentoAvulsoService.js';
 
 const ID_TEXTO = Object.freeze({ type: 'string', minLength: 1, maxLength: 64, pattern: '\\S' });
 /** Data pura `AAAA-MM-DD` (passada ou futura). O dia inexistente (ex.: 30/02) é recusado pelo formato `date`. */
@@ -298,6 +299,65 @@ const recusarDoseNumero = async (request) => {
   }
 };
 
+// ---------------------------------------------------------------------------
+// ATIVIDADES-G1 — lançamento AVULSO (pasto + tipo, sem planejamento). Depende da migration 20261217100000 (PENDENTE DO GO).
+// ---------------------------------------------------------------------------
+
+const AVULSO_LISTAR_SCHEMA = {
+  querystring: {
+    type: 'object',
+    required: ['empresa_id'],
+    additionalProperties: false,
+    properties: {
+      empresa_id: ID_TEXTO,
+      area_id: ID_TEXTO,
+      tipo_atividade_id: ID_TEXTO,
+      de: DATA,
+      ate: DATA,
+      bem_id: ID_TEXTO,
+      parceiro_id: ID_TEXTO,
+    },
+  },
+};
+
+const AVULSO_CRIAR_SCHEMA = {
+  body: {
+    type: 'object',
+    required: ['empresa_id', 'area_id', 'tipo_atividade_id', 'data', 'quantidade'],
+    additionalProperties: false,
+    properties: {
+      empresa_id: ID_TEXTO,
+      area_id: ID_TEXTO,
+      tipo_atividade_id: ID_TEXTO,
+      data: DATA_APONTAMENTO,
+      quantidade: QUANTIDADE,
+      observacao: OBSERVACAO,
+      produtos: PRODUTOS,
+      maquinas: MAQUINAS,
+      mao_de_obra: MAO_DE_OBRA,
+      operation_id: OPERATION_ID,
+    },
+  },
+};
+
+const AVULSO_EDITAR_SCHEMA = {
+  params: ID,
+  body: {
+    type: 'object',
+    minProperties: 1,
+    additionalProperties: false,
+    properties: {
+      data: DATA_APONTAMENTO,
+      quantidade: QUANTIDADE,
+      observacao: OBSERVACAO,
+      produtos: PRODUTOS,
+      maquinas: MAQUINAS,
+      mao_de_obra: MAO_DE_OBRA,
+      operation_id: OPERATION_ID,
+    },
+  },
+};
+
 /** @param {unknown} valor @returns {any} */
 const comoObjeto = (valor) => valor ?? {};
 
@@ -391,6 +451,32 @@ export const registrarProcessoAreaRoutes = async (app) => {
     exigirAuthContext(request.contexto.auth);
     const { id } = /** @type {{id: string}} */ (request.params);
     await excluir(request.contexto, id);
+    return reply.status(204).send();
+  });
+
+  // ATIVIDADES-G1 — lançamento avulso e leitura da lista (tela `pec-lancar-atividade`). Os valores em R$ saem pelo
+  // mesmo corte de `/processos-area` ("ver custos" no Planejamento).
+  app.get('/processos-area/avulsos', { onRequest: [app.autenticar], preHandler: [GUARDAS.lancarAtividade.ver], schema: AVULSO_LISTAR_SCHEMA }, async (request) => {
+    exigirAuthContext(request.contexto.auth);
+    return listarAvulsos(request.contexto, comoObjeto(request.query));
+  });
+
+  app.post('/processos-area/avulsos', { onRequest: [app.autenticar], preValidation: [recusarQuantidadeNumero], preHandler: [GUARDAS.lancarAtividade.criar], schema: AVULSO_CRIAR_SCHEMA }, async (request, reply) => {
+    exigirAuthContext(request.contexto.auth);
+    const apontamento = await lancarAvulso(request.contexto, comoObjeto(request.body));
+    return reply.status(201).send(apontamento);
+  });
+
+  app.patch('/processos-area/avulsos/:id', { onRequest: [app.autenticar], preValidation: [recusarQuantidadeNumero], preHandler: [GUARDAS.lancarAtividade.editar], schema: AVULSO_EDITAR_SCHEMA }, async (request) => {
+    exigirAuthContext(request.contexto.auth);
+    const { id } = /** @type {{id: string}} */ (request.params);
+    return editarAvulso(request.contexto, id, comoObjeto(request.body));
+  });
+
+  app.delete('/processos-area/avulsos/:id', { onRequest: [app.autenticar], preHandler: [GUARDAS.lancarAtividade.excluir], schema: EXCLUIR_SCHEMA }, async (request, reply) => {
+    exigirAuthContext(request.contexto.auth);
+    const { id } = /** @type {{id: string}} */ (request.params);
+    await excluirAvulso(request.contexto, id);
     return reply.status(204).send();
   });
 

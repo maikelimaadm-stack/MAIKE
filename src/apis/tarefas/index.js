@@ -35,6 +35,11 @@ export {
   deleteProcessoArea,
   // ATIVIDADES-D: lançar a etapa
   lancarApontamentoProcessoArea,
+  // ATIVIDADES-G1: lançamento avulso
+  listarAtividadesAvulsas,
+  lancarAtividadeAvulsa,
+  editarAtividadeAvulsa,
+  excluirAtividadeAvulsa,
   editarApontamentoProcessoArea,
   excluirApontamentoProcessoArea,
   pularEtapaProcessoArea,

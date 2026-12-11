@@ -225,6 +225,33 @@ export const deleteProcessoArea = async (id) => {
 
 // ── ATIVIDADES-D: lançar a etapa (só com internet, sem fila). Toda escrita devolve o processo inteiro. ──
 
+// ── ATIVIDADES-G1: lançamento avulso (pasto + tipo, sem planejamento). Só com internet, sem fila. ──
+
+export const listarAtividadesAvulsas = async (filtros) => {
+  const contexto = ctx('listarAtividadesAvulsas');
+  assertArgument(isId(filtros?.empresaId), 'empresaId', contexto);
+  return comoLista(await runProviderCall(() => processoAreaPort.listAvulsos(filtros), { ...contexto, details: { empresaId: filtros.empresaId } }));
+};
+
+export const lancarAtividadeAvulsa = async (dados) => {
+  const contexto = ctx('lancarAtividadeAvulsa');
+  assertArgument(isObjeto(dados), 'dados', contexto);
+  return runProviderCall(() => processoAreaPort.lancarAvulso(dados), contexto);
+};
+
+export const editarAtividadeAvulsa = async (id, dados) => {
+  const contexto = ctx('editarAtividadeAvulsa');
+  assertArgument(isId(id), 'id', contexto);
+  assertArgument(isObjeto(dados), 'dados', contexto);
+  return runProviderCall(() => processoAreaPort.editarAvulso(id, dados), { ...contexto, details: { id } });
+};
+
+export const excluirAtividadeAvulsa = async (id) => {
+  const contexto = ctx('excluirAtividadeAvulsa');
+  assertArgument(isId(id), 'id', contexto);
+  return runProviderCall(() => processoAreaPort.excluirAvulso(id), { ...contexto, details: { id } });
+};
+
 export const lancarApontamentoProcessoArea = async (id, etapaId, dados) => {
   const contexto = ctx('lancarApontamentoProcessoArea');
   assertArgument(isId(id), 'id', contexto);

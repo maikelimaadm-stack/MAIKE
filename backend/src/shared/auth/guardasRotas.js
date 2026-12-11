@@ -330,6 +330,8 @@ export const GUARDAS = Object.freeze({
   modeloProcesso: cadastro(T.MODELOS_PROCESSO),
   // ATIVIDADES-C — Processos na área: mesmo padrão dos Modelos de processo; cancelar usa o editar da tela.
   processoArea: cadastro(T.PROCESSOS_AREA),
+  // ATIVIDADES-G1 — lançamento avulso e o histórico: a tela própria (`pec-lancar-atividade`).
+  lancarAtividade: { ver: porTela(T.LANCAR_ATIVIDADE, 'visualizar'), criar: porTela(T.LANCAR_ATIVIDADE, 'novo'), editar: porTela(T.LANCAR_ATIVIDADE, 'editar'), excluir: porTela(T.LANCAR_ATIVIDADE, 'excluir') },
   // D-PROD-188 — Estações da fazenda: leitura também pela tela (dado por fazenda).
   estacao: { ...cadastro(T.ESTACOES), ver: porTela(T.ESTACOES, 'visualizar') },
   // D-PROD-215 — Cadastro de Culturas: leitura também pela tela (dado por fazenda). Incluir a lista de

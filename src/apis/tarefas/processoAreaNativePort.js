@@ -182,6 +182,27 @@ export const corpoDaEdicaoDoApontamento = (dados) => {
   return corpo;
 };
 
+/**
+ * ATIVIDADES-G1 — o corpo do lançamento AVULSO: o do lançamento do planejamento, sem `concluiu_etapa` (o avulso não
+ * tem etapa) e com a fazenda, o pasto e o tipo.
+ * @param {Record<string, any>} dados
+ */
+export const corpoDoAvulso = (dados) => {
+  const { concluiu_etapa: _ignorado, ...resto } = corpoDoApontamento(dados);
+  return {
+    empresa_id: String(dados?.empresa_id ?? ''),
+    area_id: String(dados?.area_id ?? ''),
+    tipo_atividade_id: String(dados?.tipo_atividade_id ?? ''),
+    ...resto,
+  };
+};
+
+/** @param {Record<string, any>} dados */
+export const corpoDaEdicaoDoAvulso = (dados) => {
+  const { concluiu_etapa: _ignorado, ...resto } = corpoDaEdicaoDoApontamento(dados);
+  return resto;
+};
+
 export const processoAreaPort = Object.freeze({
   /** @param {string} empresaId */
   list: (empresaId) =>
@@ -300,4 +321,29 @@ export const processoAreaPort = Object.freeze({
       { method: 'POST', body: {}, autenticado: true },
       ctx('reabrirEtapaProcessoArea')
     ),
+
+  // ATIVIDADES-G1 — lançamento avulso (pasto + tipo, sem planejamento). Depende da migration 20261217100000 (PENDENTE DO GO).
+  /** @param {{empresaId: string, area_id?: string, tipo_atividade_id?: string, de?: string, ate?: string, bem_id?: string, parceiro_id?: string}} filtros */
+  listAvulsos: (filtros) => {
+    const parametros = Object.entries({ empresa_id: filtros?.empresaId, area_id: filtros?.area_id, tipo_atividade_id: filtros?.tipo_atividade_id, de: filtros?.de, ate: filtros?.ate, bem_id: filtros?.bem_id, parceiro_id: filtros?.parceiro_id })
+      .filter(([, v]) => v !== undefined && v !== null && v !== '')
+      .map(([k, v]) => [k, String(v)]);
+    return nativeRequest(
+      `/processos-area/avulsos?${new URLSearchParams(parametros).toString()}`,
+      { autenticado: true },
+      ctx('listAvulsosAtividade')
+    );
+  },
+
+  /** @param {Record<string, any>} dados */
+  lancarAvulso: (dados) =>
+    nativeRequest('/processos-area/avulsos', { method: 'POST', body: corpoDoAvulso(dados), autenticado: true }, ctx('lancarAvulsoAtividade')),
+
+  /** @param {string} id @param {Record<string, any>} dados */
+  editarAvulso: (id, dados) =>
+    nativeRequest(`/processos-area/avulsos/${encodeURIComponent(id)}`, { method: 'PATCH', body: corpoDaEdicaoDoAvulso(dados), autenticado: true }, ctx('editarAvulsoAtividade')),
+
+  /** @param {string} id */
+  excluirAvulso: (id) =>
+    nativeRequest(`/processos-area/avulsos/${encodeURIComponent(id)}`, { method: 'DELETE', autenticado: true }, ctx('excluirAvulsoAtividade')),
 });

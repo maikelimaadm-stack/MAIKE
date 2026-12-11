@@ -1,0 +1,128 @@
+import { useCallback, useMemo } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { getApiErrorMessage } from "@/apis/_core/ApiError";
+import { notifyError, notifySuccess } from "@/lib/maikeNotify";
+import { hojeNoFuso } from "@/lib/diaCivil";
+import { algumTemCusto } from "@/components/processos-area/opcoesProcessoArea";
+import { agruparEtapasPendentes, historicoDeLancamentos } from "@/domain/atividades/lancarAtividadeLogica";
+import {
+  editarApontamento,
+  editarAvulso,
+  excluirApontamento,
+  excluirAvulso,
+  lancarApontamento,
+  lancarAvulso,
+  listarAreasDaFazenda,
+  listarAvulsos,
+  listarDepositosParaProcesso,
+  listarFuncionariosParaProcesso,
+  listarImplementosParaProcesso,
+  listarMaquinasParaProcesso,
+  listarProcessosArea,
+  listarProdutosParaProcesso,
+  listarTiposAtividade,
+} from "@/services/tarefaCadastroService";
+
+/** Chave de todas as consultas da tela (o prefixo que as invalida juntas). */
+export const RAIZ_ATIVIDADES = "lancar-atividade";
+
+/**
+ * Grava o lançamento (novo ou editado): do planejamento ou sem planejamento.
+ * @param {any} vars @param {string} fazenda
+ */
+const gravarLancamento = (vars, fazenda) => {
+  const { origem, tipo, dados } = vars;
+  if (origem === "planejamento") {
+    if (tipo === "lancar") return lancarApontamento({ processoId: vars.processoId, etapaId: vars.etapaId, dados });
+    return editarApontamento({ processoId: vars.processoId, apontamentoId: vars.apontamentoId, dados });
+  }
+  if (tipo === "lancar") return lancarAvulso({ ...dados, empresa_id: fazenda, area_id: vars.areaId, tipo_atividade_id: vars.tipoId });
+  return editarAvulso({ id: vars.apontamentoId, dados });
+};
+
+/**
+ * ATIVIDADES-G1 (D-PROD-510) — os dados da tela Atividades e do fluxo de lançar: planejamentos, lançamentos sem
+ * planejamento, cadastros para o formulário, a lista (histórico) e as ações de gravar e excluir. Só com internet,
+ * pelos mesmos serviços de sempre; a tela e o fluxo compartilham as consultas (mesma chave).
+ * @param {string} fazenda id da fazenda ("" sem fazenda: nada é buscado)
+ */
+export function useLancarAtividadeDados(fazenda) {
+  const queryClient = useQueryClient();
+  const habilitado = Boolean(fazenda);
+
+  const processosQuery = useQuery({
+    queryKey: [RAIZ_ATIVIDADES, "processos", fazenda],
+    queryFn: () => listarProcessosArea(fazenda),
+    enabled: habilitado,
+  });
+  const avulsosQuery = useQuery({
+    queryKey: [RAIZ_ATIVIDADES, "avulsos", fazenda],
+    queryFn: () => listarAvulsos({ empresaId: fazenda }),
+    enabled: habilitado,
+    retry: false,
+  });
+  const { data: areas = [] } = useQuery({ queryKey: [RAIZ_ATIVIDADES, "areas", fazenda], queryFn: () => listarAreasDaFazenda(fazenda), enabled: habilitado });
+  const { data: tipos = [] } = useQuery({
+    queryKey: [RAIZ_ATIVIDADES, "tipos"],
+    queryFn: async () => ((await listarTiposAtividade()) ?? []).filter((t) => t.ativo !== false),
+  });
+  const { data: depositos = [] } = useQuery({ queryKey: [RAIZ_ATIVIDADES, "depositos"], queryFn: () => listarDepositosParaProcesso(), enabled: habilitado });
+  const { data: produtos = [] } = useQuery({ queryKey: [RAIZ_ATIVIDADES, "produtos", fazenda], queryFn: () => listarProdutosParaProcesso(fazenda), enabled: habilitado });
+  const { data: maquinas = [] } = useQuery({ queryKey: [RAIZ_ATIVIDADES, "maquinas", fazenda], queryFn: () => listarMaquinasParaProcesso(fazenda), enabled: habilitado });
+  const { data: implementos = [] } = useQuery({ queryKey: [RAIZ_ATIVIDADES, "implementos", fazenda], queryFn: () => listarImplementosParaProcesso(fazenda), enabled: habilitado });
+  const { data: funcionarios = [] } = useQuery({ queryKey: [RAIZ_ATIVIDADES, "funcionarios", fazenda], queryFn: () => listarFuncionariosParaProcesso(fazenda), enabled: habilitado });
+
+  const processos = useMemo(() => processosQuery.data ?? [], [processosQuery.data]);
+  const avulsos = useMemo(() => avulsosQuery.data ?? [], [avulsosQuery.data]);
+  const grupos = useMemo(() => agruparEtapasPendentes(processos, hojeNoFuso(null) || ""), [processos]);
+  const mostrarCusto = algumTemCusto(processos) || avulsos.some((a) => Boolean(a.custo));
+
+  /** A lista de lançamentos (planejamento e sem planejamento), pelas mesmas consultas em cache. */
+  const buscarHistorico = useCallback(async () => {
+    const [procs, avuls] = await Promise.all([
+      queryClient.fetchQuery({ queryKey: [RAIZ_ATIVIDADES, "processos", fazenda], queryFn: () => listarProcessosArea(fazenda) }),
+      queryClient.fetchQuery({ queryKey: [RAIZ_ATIVIDADES, "avulsos", fazenda], queryFn: () => listarAvulsos({ empresaId: fazenda }), retry: false }),
+    ]);
+    return historicoDeLancamentos(procs, avuls);
+  }, [queryClient, fazenda]);
+
+  const invalidar = () => queryClient.invalidateQueries({ queryKey: [RAIZ_ATIVIDADES] });
+
+  const salvar = useMutation({
+    /** @param {any} vars @returns {Promise<any>} */
+    mutationFn: (vars) => gravarLancamento(vars, fazenda),
+    onSuccess: () => {
+      invalidar();
+      notifySuccess("Sucesso", "Lançamento gravado.");
+    },
+  });
+
+  const excluir = useMutation({
+    /** @param {any} item */
+    mutationFn: (item) =>
+      item.origem === "planejamento" ? excluirApontamento({ processoId: item.processo.id, apontamentoId: item.id }) : excluirAvulso(item.id),
+    onSuccess: () => {
+      invalidar();
+      notifySuccess("Sucesso", "Lançamento excluído.");
+    },
+    onError: (err) => notifyError("Não foi possível excluir", getApiErrorMessage(err, "Tente de novo.")),
+  });
+
+  return {
+    processos,
+    avulsos,
+    carregandoProcessos: processosQuery.isLoading,
+    grupos,
+    areas,
+    tipos,
+    depositos,
+    produtos,
+    maquinas,
+    implementos,
+    funcionarios,
+    mostrarCusto,
+    buscarHistorico,
+    salvar,
+    excluir,
+  };
+}

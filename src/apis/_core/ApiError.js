@@ -120,12 +120,12 @@ export const API_ERROR_CODES = Object.freeze({
   // ATIVIDADES-A — cadastro de Tipo de atividade (recomeço depois da D-PROD-383).
   TIPO_ATIVIDADE_NOT_FOUND: 'TIPO_ATIVIDADE_NOT_FOUND',
   TIPO_ATIVIDADE_NAME_CONFLICT: 'TIPO_ATIVIDADE_NAME_CONFLICT',
-  // Em uso (tipo de tarefa com "Gera atividade" ou etapa de modelo de processo): não sai; inative.
+  // Em uso (tipo de tarefa com "Gera atividade" ou etapa de modelo de planejamento): não sai; inative.
   TIPO_ATIVIDADE_DELETE_BLOCKED: 'TIPO_ATIVIDADE_DELETE_BLOCKED',
   // Regra recusada: `details.field` diz qual campo e `details.reason`, por quê (texto por motivo).
   TIPO_ATIVIDADE_INVALIDO: 'TIPO_ATIVIDADE_INVALIDO',
 
-  // ATIVIDADES-B — cadastro de Modelo de processo (a receita de um serviço em etapas).
+  // ATIVIDADES-B — cadastro de Modelo de planejamento (a receita de um serviço em etapas).
   MODELO_PROCESSO_NOT_FOUND: 'MODELO_PROCESSO_NOT_FOUND',
   MODELO_PROCESSO_NAME_CONFLICT: 'MODELO_PROCESSO_NAME_CONFLICT',
   // Regra recusada: `details` traz `field`, `reason` e `etapa` (número da etapa); a frase do servidor já diz a etapa.
@@ -306,14 +306,14 @@ const MENSAGENS = Object.freeze({
   [API_ERROR_CODES.TIPO_ATIVIDADE_NAME_CONFLICT]:
     'Já existe um tipo de atividade com este nome neste grupo.',
   [API_ERROR_CODES.TIPO_ATIVIDADE_DELETE_BLOCKED]:
-    'Este tipo de atividade está em uso (tipo de tarefa ou modelo de processo) e não pode ser excluído. Inative-o em vez de excluir.',
+    'Este tipo de atividade está em uso (tipo de tarefa ou modelo de planejamento) e não pode ser excluído. Inative-o em vez de excluir.',
   [API_ERROR_CODES.TIPO_ATIVIDADE_INVALIDO]: 'O tipo de atividade foi recusado. Nada foi gravado.',
   [API_ERROR_CODES.MODELO_PROCESSO_NOT_FOUND]:
-    'Este modelo de processo não foi encontrado. Atualize a lista e tente novamente.',
-  [API_ERROR_CODES.MODELO_PROCESSO_NAME_CONFLICT]: 'Já existe modelo de processo com este nome.',
-  [API_ERROR_CODES.MODELO_PROCESSO_INVALIDO]: 'O modelo de processo foi recusado. Confira as etapas. Nada foi gravado.',
+    'Este modelo de planejamento não foi encontrado. Atualize a lista e tente novamente.',
+  [API_ERROR_CODES.MODELO_PROCESSO_NAME_CONFLICT]: 'Já existe modelo de planejamento com este nome.',
+  [API_ERROR_CODES.MODELO_PROCESSO_INVALIDO]: 'O modelo de planejamento foi recusado. Confira as etapas. Nada foi gravado.',
   [API_ERROR_CODES.MODELO_PROCESSO_DELETE_BLOCKED]:
-    'Este modelo de processo já foi aplicado em área e não pode ser excluído. Inative-o em vez de excluir.',
+    'Este modelo de planejamento já foi aplicado em área e não pode ser excluído. Inative-o em vez de excluir.',
   [API_ERROR_CODES.PROCESSO_AREA_NOT_FOUND]:
     'Este planejamento não foi encontrado. Atualize a lista e tente novamente.',
   [API_ERROR_CODES.PROCESSO_AREA_INVALIDO]: 'O planejamento foi recusado. Confira o modelo e as áreas. Nada foi gravado.',
@@ -474,7 +474,7 @@ const mensagemDoTipoAtividadeInvalido = (erro) => {
   return MENSAGENS[codigo];
 };
 
-/** Tamanho máximo da frase do servidor que a tela mostra (recusa do modelo de processo e do tipo de atividade em uso). */
+/** Tamanho máximo da frase do servidor que a tela mostra (recusa do modelo de planejamento e do tipo de atividade em uso). */
 const MAX_FRASE_DO_SERVIDOR = 300;
 
 /**
@@ -495,7 +495,7 @@ const fraseDoServidor = (erro) => {
 };
 
 /**
- * ATIVIDADES-B — texto da recusa do modelo de processo, ou `null` se o erro não é ela.
+ * ATIVIDADES-B — texto da recusa do modelo de planejamento, ou `null` se o erro não é ela.
  *
  * Como a recusa da ação da tarefa (`tarefaAcoesNativePort`), esta mostra a frase do servidor: ela já diz a etapa e o
  * que trocar ("etapa 3: o tipo de atividade está inativo: troque a etapa; nada foi gravado") e o catálogo do app não
@@ -516,7 +516,7 @@ const mensagemDoModeloProcessoInvalido = (erro) => {
 };
 
 /**
- * ATIVIDADES-B — o tipo de atividade em uso: o servidor diz onde ("é etapa de modelo de processo"); a guarda do
+ * ATIVIDADES-B — o tipo de atividade em uso: o servidor diz onde ("é etapa de modelo de planejamento"); a guarda do
  * aparelho (sem frase do servidor) fica com a frase do catálogo.
  * @param {ApiError} erro
  * @returns {string|null}
