@@ -1,5 +1,5 @@
 /**
- * D-PROD-533 — o lançamento de atividades no desenho aprovado, de ponta a ponta na tela: pasto → pílula Atividades →
+ * D-PROD-535 — o lançamento de atividades no desenho aprovado, de ponta a ponta na tela: pasto → pílula Atividades →
  * quadros → lançar; produto com unidade convertida; depósito só os que têm o produto; lote automático (o vencido em
  * vermelho, sem confirmação); escolher lote com a soma, que vai em `lotes` ao servidor; a área opcional; "Adicionar e incluir outro"; Lançadas com filtro, editar e
  * excluir; a tela do menu com "+ Nova" (pasto primeiro). Serviços mockados (sem rede). Dados sintéticos.

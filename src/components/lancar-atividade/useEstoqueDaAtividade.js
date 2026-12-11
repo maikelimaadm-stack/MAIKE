@@ -6,7 +6,7 @@ import { MODULO_LANCAR_ATIVIDADE, TELA_LANCAR_ATIVIDADE } from "@/components/lan
 import { RAIZ_ATIVIDADES } from "@/components/lancar-atividade/useLancarAtividadeDados";
 
 /**
- * D-PROD-533 — o saldo do produto em cada depósito (só leitura, pela consulta do Estoque). Traz também os depósitos
+ * D-PROD-535 — o saldo do produto em cada depósito (só leitura, pela consulta do Estoque). Traz também os depósitos
  * com saldo zero: a tela mostra só os depósitos que têm registro do produto. Sem permissão do Estoque ou sem rede,
  * `null`: a tela oferece todos os depósitos, sem saldo, e o servidor confere ao gravar.
  * @param {string} fazenda @param {string} produtoId
@@ -24,7 +24,7 @@ export function useSaldosDoProduto(fazenda, produtoId) {
 }
 
 /**
- * D-PROD-533 — os lotes disponíveis do produto no depósito, já na ordem do vencimento (o mais velho primeiro; o
+ * D-PROD-535 — os lotes disponíveis do produto no depósito, já na ordem do vencimento (o mais velho primeiro; o
  * vencido entra). Sem leitura, `null`.
  * @param {string} fazenda @param {string} produtoId @param {string} localId @param {boolean} ligado
  * @returns {{ lotes: any[]|null, carregando: boolean }}
@@ -42,7 +42,7 @@ export function useLotesDoProduto(fazenda, produtoId, localId, ligado) {
 }
 
 /**
- * D-PROD-533 — o que a conta pode fazer nas atividades: lançar, editar e excluir (a tela `pec-lancar-atividade`, a
+ * D-PROD-535 — o que a conta pode fazer nas atividades: lançar, editar e excluir (a tela `pec-lancar-atividade`, a
  * mesma guarda do servidor). Chaves de consulta iguais às do Mapa Geral: reaproveita o que o mapa já leu.
  * Enquanto não sabe, nada liberado.
  * @returns {{ lancar: boolean, editar: boolean, excluir: boolean }}

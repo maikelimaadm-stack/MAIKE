@@ -1,5 +1,5 @@
 /* ============================================================================================================
-   D-PROD-533 — lançamento de atividades no desenho aprovado, com as peças dos lançamentos de lote
+   D-PROD-535 — lançamento de atividades no desenho aprovado, com as peças dos lançamentos de lote
    (cartões `mk-mv__card`, campos `mk-mv__campo`, "X de 🔒Y", listas `mk-mv__pasto`, botão tracejado `mk-ll__add`).
    Aqui só o que essas peças não têm: a linha curta do item, a barra do saldo, a caixa dos lotes e a lista por mês.
    Cores só pelos tokens do app (--ds-*), que já trocam no tema escuro.

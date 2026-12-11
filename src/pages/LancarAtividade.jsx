@@ -14,7 +14,7 @@ import AtividadesNoPasto, { TelaDaLancada } from "@/components/lancar-atividade/
 import TelaLancarAtividade from "@/components/lancar-atividade/TelaLancarAtividade";
 
 /**
- * D-PROD-533 — "Atividades" (menu Manejo), no desenho aprovado: as Lançadas de todos os pastos (filtro Todas /
+ * D-PROD-535 — "Atividades" (menu Manejo), no desenho aprovado: as Lançadas de todos os pastos (filtro Todas /
  * Planejado / Sem planejamento, por mês, com o pasto na linha) e "+ Nova", que pergunta o pasto e abre os MESMOS
  * quadros dos Detalhes da Área (Do planejamento, Nova atividade, Histórico). Tocar numa linha abre o detalhe
  * (Voltar / Excluir / Editar). Tudo pelos mesmos serviços da tela do pasto.

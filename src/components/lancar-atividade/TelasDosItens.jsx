@@ -27,7 +27,7 @@ import {
 } from "@/components/lancar-atividade/regrasDaTela";
 
 /**
- * D-PROD-533 — as telas cheias dos itens do lançamento de atividades (desenho aprovado): Produto, Máquina e Pessoa.
+ * D-PROD-535 — as telas cheias dos itens do lançamento de atividades (desenho aprovado): Produto, Máquina e Pessoa.
  * Cada uma é um cartão de campos no padrão dos lançamentos de lote; a escolha do produto, do depósito, da unidade,
  * da máquina, do implemento e da pessoa é um campo que abre a lista (com pesquisa). O ✓ do cabeçalho adiciona (ou
  * salva) o item; "Adicionar e incluir outro" grava e abre a tela vazia; "Tirar do lançamento" fica dentro da tela.
