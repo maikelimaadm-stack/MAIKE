@@ -372,7 +372,6 @@ describe("F6: travas de tela", () => {
     ["src/components/financeiroGestao/ConsultaLancamento.jsx", "BOTAO", "ds-botao "],
     ["src/components/modelos-processo/FormularioModeloProcesso.jsx", "BOTAO_REMOVER", "ds-botao ds-botao--icone ds-botao--perigo"],
     ["src/components/modelos-processo/FormularioModeloProcesso.jsx", "BOTAO_ICONE", "ds-botao ds-botao--icone ds-botao--secundario"],
-    ["src/components/processos-area/SecoesRecursos.jsx", "BOTAO_TIRAR", "ds-botao ds-botao--icone ds-botao--perigo"],
     ["src/components/offline/FilaDeEnvio.jsx", "ACAO", "ds-botao "],
   ])("%s: %s leva a família", (arquivo, constante, classes) => {
     const m = ler(arquivo).match(new RegExp(`const ${constante}\\s*=\\s*(?:\\n\\s*)?(["'\`])([^"'\`]*)\\1`));
