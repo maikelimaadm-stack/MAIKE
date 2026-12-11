@@ -7,8 +7,8 @@
  * fazenda, `Disponivel` ou `Esgotado`; ver `backend/src/modules/estoqueFisico/locaisComRegistro.js`). Este arquivo só
  * filtra: não muda a ordem, os nomes nem o desenho da lista.
  *
- * Onde a pessoa coloca o produto num depósito (entrada, compra, destino da transferência, ajuste de inventário), a
- * lista continua com todos: é ali que o registro nasce.
+ * Onde a pessoa coloca o produto num depósito (entrada, compra, destino da transferência), a lista continua com todos:
+ * é ali que o registro nasce. O ajuste de inventário mexe num saldo que já existe: lista só os do produto.
  *
  * Produto sem a informação (`locais_estoque_ids` ausente: opção antiga em cache, servidor de antes) mostra a lista
  * inteira, como antes; o servidor confere o saldo ao gravar.
@@ -82,6 +82,18 @@ export const paginaDeDepositosDoProduto = (pagina, produto) => ({ ...pagina, ite
  * @returns {P}
  */
 export const paginaDeDepositosDosProdutos = (pagina, produtos) => ({ ...pagina, itens: depositosDosProdutos(pagina?.itens ?? [], produtos) });
+
+/**
+ * A lista de um FILTRO de depósito que acompanha um filtro de produto (ex.: Movimentos do Estoque): sem produto, todos
+ * os depósitos; com produto, só os com registro dele. `manter`: o depósito já filtrado continua na lista.
+ * @template T
+ * @param {T[]} depositos @param {any} produto @param {{ manter?: string|null }} [opcoes]
+ * @returns {T[]}
+ */
+export const depositosDoFiltro = (depositos, produto, { manter = null } = {}) => {
+  const lista = Array.isArray(depositos) ? depositos : [];
+  return produto ? depositosDoProduto(lista, produto, { manter }) : lista;
+};
 
 /**
  * O depósito escolhido ainda vale para o produto? (trocar o produto limpa um depósito que saiu da lista.)

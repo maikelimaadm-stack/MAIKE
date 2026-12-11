@@ -217,3 +217,48 @@ export function validarBaixaFIFO({ lotesNota, produto, localEstoqueId, quantidad
     saldoAntes,
   };
 }
+
+/** As situações da camada que contam como registro do produto no depósito (as mesmas do servidor, D-PROD-531). */
+const SITUACOES_COM_REGISTRO = new Set(["Disponivel", "Esgotado"]);
+
+/**
+ * O produto tem registro de estoque no local (camada `Disponivel` ou `Esgotado`), mesmo com saldo zero?
+ * @param {any[]} lotesNota todas as camadas da fazenda (não só as disponíveis) @param {unknown} produtoId @param {unknown} localEstoqueId
+ */
+export const temRegistroNoLocal = (lotesNota, produtoId, localEstoqueId) =>
+  (Array.isArray(lotesNota) ? lotesNota : []).some(
+    (lote) => String(lote?.produto_id) === String(produtoId) && String(lote?.local_estoque_id) === String(localEstoqueId) && SITUACOES_COM_REGISTRO.has(lote?.status),
+  );
+
+/**
+ * As formulações do lançamento no cocho (D-PROD-531: a lista do depósito mostra o que tem registro nele, mesmo com
+ * saldo zero). Sem depósito vinculado, todas. Com ele: as cujo produto tem registro no depósito, mais a do produto
+ * padrão do cocho; as com saldo primeiro, depois por nome. A formulação já escolhida (a do lançamento em edição)
+ * continua na lista mesmo fora da regra, para a tela não perder o que foi lançado.
+ * @param {{ formulacoes: any[], localEstoqueId?: string|null, lotesNota: any[], lotesComRegistro: any[],
+ *   produtoPadraoNome?: string|null, nomeDoProduto: (f: any) => string, atualId?: string|null }} p
+ * `lotesNota`: as camadas disponíveis (o saldo); `lotesComRegistro`: todas (o registro).
+ * @returns {any[]}
+ */
+export const formulacoesDoCocho = ({ formulacoes, localEstoqueId = null, lotesNota, lotesComRegistro, produtoPadraoNome = null, nomeDoProduto, atualId = null }) => {
+  const lista = Array.isArray(formulacoes) ? formulacoes : [];
+  if (!localEstoqueId) return lista;
+  const saldo = (/** @type {any} */ f) => obterSaldoProdutoLocal(lotesNota, f.produto_id, localEstoqueId);
+  const padrao = normalizeText(produtoPadraoNome || "");
+  const atual = atualId ? String(atualId) : null;
+  return lista
+    .filter(
+      (f) =>
+        saldo(f) > 0 ||
+        temRegistroNoLocal(lotesComRegistro, f.produto_id, localEstoqueId) ||
+        (padrao && normalizeText(nomeDoProduto(f)) === padrao) ||
+        (atual !== null && String(f.id) === atual),
+    )
+    .sort((a, b) => {
+      const saldoA = saldo(a);
+      const saldoB = saldo(b);
+      if (saldoA > 0 && saldoB <= 0) return -1;
+      if (saldoB > 0 && saldoA <= 0) return 1;
+      return String(a.nome || "").localeCompare(String(b.nome || ""));
+    });
+};

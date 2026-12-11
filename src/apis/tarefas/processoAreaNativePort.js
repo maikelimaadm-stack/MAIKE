@@ -36,14 +36,19 @@ const numeroOuUndefined = (valor) => {
 };
 
 /**
- * Os produtos previstos de uma etapa do planejamento: produto e dose/ha em TEXTO decimal com ponto (o servidor recusa
- * número). Linha sem produto não vai.
+ * Os produtos previstos de uma etapa do planejamento: produto, dose/ha em TEXTO decimal com ponto (o servidor recusa
+ * número) e a unidade da dose. Linha sem produto não vai.
  * @param {unknown} linhas
  */
 export const produtosPrevistosDeEnvio = (linhas) =>
   (Array.isArray(linhas) ? linhas : [])
     .filter((l) => l?.produto_id)
-    .map((l) => ({ produto_id: String(l.produto_id), dose_por_ha: decimalDeEnvio(l.dose_por_ha) }));
+    .map((l) => ({
+      produto_id: String(l.produto_id),
+      dose_por_ha: decimalDeEnvio(l.dose_por_ha),
+      // A unidade da dose (a de estoque ou uma conversão do produto), quando a tela mandou.
+      ...(typeof l.unidade === 'string' && l.unidade.trim() ? { unidade: l.unidade.trim().toUpperCase() } : {}),
+    }));
 
 /**
  * Corpo do POST: só o que o servidor aceita (`additionalProperties: false`). A área trabalhada só vai com UMA área.

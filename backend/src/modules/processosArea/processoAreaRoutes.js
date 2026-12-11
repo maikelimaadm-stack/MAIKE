@@ -47,12 +47,18 @@ const LISTAR_SCHEMA = {
  */
 const DOSE_POR_HA = Object.freeze({ type: 'string', maxLength: 32 });
 
+/**
+ * A unidade da dose (opcional): a de estoque ou a sigla de uma conversão ativa com uso em saída, como no lançamento.
+ * Sem ela, a de sempre (a gravada ou a de estoque). Conferida no serviço.
+ */
+const UNIDADE_PREVISTA = Object.freeze({ type: 'string', minLength: 1, maxLength: 16 });
+
 /** Produto previsto no criar: a etapa é a ordem dela no modelo (1, 2, 3…). Vale para todas as áreas escolhidas. */
 const PRODUTO_PREVISTO_DO_CRIAR = Object.freeze({
   type: 'object',
   required: ['etapa', 'produto_id', 'dose_por_ha'],
   additionalProperties: false,
-  properties: { etapa: { type: 'integer', minimum: 1, maximum: 1000 }, produto_id: ID_TEXTO, dose_por_ha: DOSE_POR_HA },
+  properties: { etapa: { type: 'integer', minimum: 1, maximum: 1000 }, produto_id: ID_TEXTO, dose_por_ha: DOSE_POR_HA, unidade: UNIDADE_PREVISTA },
 });
 
 /** Produto previsto na troca da lista de uma etapa. O teto de 20 por etapa é conferido no serviço (422). */
@@ -60,7 +66,7 @@ const PRODUTO_PREVISTO = Object.freeze({
   type: 'object',
   required: ['produto_id', 'dose_por_ha'],
   additionalProperties: false,
-  properties: { produto_id: ID_TEXTO, dose_por_ha: DOSE_POR_HA },
+  properties: { produto_id: ID_TEXTO, dose_por_ha: DOSE_POR_HA, unidade: UNIDADE_PREVISTA },
 });
 
 const CRIAR_SCHEMA = {
