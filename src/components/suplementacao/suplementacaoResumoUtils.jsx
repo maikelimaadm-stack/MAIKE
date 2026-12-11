@@ -1,3 +1,5 @@
+import { hojeNoFuso } from "@/lib/diaCivil";
+
 /**
  * Animal-dia da linha: cabeças × dias do período; a linha de um ciclo com passagens (D-PROD-440, `passagem_chave`)
  * usa o `animal_dias_periodo` do rateio (quem saiu antes do fechamento não ficou o período todo).
@@ -133,8 +135,18 @@ export function montarSerieMensal(registros = []) {
   return Object.values(agrupado).reverse();
 }
 
-export function filtrarHistoricoPorMeses(registros = [], meses = 3) {
-  const dataLimite = new Date();
-  dataLimite.setMonth(dataLimite.getMonth() - Number(meses || 3));
-  return registros.filter((item) => new Date(item.data_lancamento) >= dataLimite);
+/**
+ * Os lançamentos dos últimos `meses`, contados em dias civis: o dia do lançamento (pelos números do texto) contra
+ * hoje no relógio do aparelho menos os meses. Antes, `new Date("AAAA-MM-DD")` (meia-noite UTC, 21h do dia anterior
+ * no Brasil) era comparado com o instante de agora: o lançamento do dia da borda entrava ou saía conforme a hora.
+ * @param {any[]} registros @param {number|string} [meses] @param {string} [hoje] AAAA-MM-DD
+ */
+export function filtrarHistoricoPorMeses(registros = [], meses = 3, hoje = hojeNoFuso(null)) {
+  const [ano, mes, dia] = hoje.split("-").map(Number);
+  // Date.UTC com o mês negativo ou o dia além do fim do mês faz a mesma volta que o `setMonth` de antes.
+  const limite = new Date(Date.UTC(ano, mes - 1 - Number(meses || 3), dia)).toISOString().slice(0, 10);
+  return registros.filter((item) => {
+    const d = diaDoLancamento(item.data_lancamento);
+    return Boolean(d) && d >= limite;
+  });
 }
