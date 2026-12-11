@@ -1002,7 +1002,11 @@ export default function CadastroListaChrome({
           ) : null}
           {campoDaBuscaAVista ? (
             <div
-              className={cn("mk-busca-baixo no-print", alturaDoTeclado > 0 && "is-teclado")}
+              className={cn(
+                "mk-busca-baixo no-print",
+                alturaDoTeclado > 0 && "is-teclado",
+                barraDeSelecao && "is-com-selecao",
+              )}
               style={alturaDoTeclado > 0 ? { bottom: `${alturaDoTeclado + 10}px` } : undefined}
               data-testid="mk-busca-da-lista"
             >

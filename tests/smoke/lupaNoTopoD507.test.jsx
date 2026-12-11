@@ -176,5 +176,9 @@ describe("P5 — o cabeçalho do celular sem a lupa e sem o ⚡", () => {
     expect(css).toMatch(/\.mk-ferr__btns:not\(/);
     expect(css).toMatch(/\.mk-busca-baixo:not\([^)]*\) \{\s*position: fixed;/);
     expect(css).toMatch(/\.mk-busca-baixo__fechar:not\(/);
+    // As sugestões abrem para cima e, com linhas marcadas, a pesquisa sobe acima da barra de seleção.
+    expect(css).toMatch(/\.mk-busca-baixo \.mg-search-suggest:not\([^)]*\) \{\s*top: auto;\s*bottom: calc\(100% \+ 8px\);/);
+    expect(css).toMatch(/\.mk-busca-baixo\.is-com-selecao:not\(\.is-teclado\)/);
+    expect(ler("src/components/cadastro/base1/CadastroListaChrome.jsx")).toMatch(/barraDeSelecao && "is-com-selecao"/);
   });
 });
