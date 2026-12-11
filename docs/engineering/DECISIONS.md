@@ -14547,4 +14547,17 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Não muda:** os lançamentos, o rebanho, o mapa e as FKs de autoria.
 - **Relatório:** [`MAIKE-EXCLUIR-CONTA-D512-REPORT.md`](./MAIKE-EXCLUIR-CONTA-D512-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-535 -->
+## D-PROD-542 — Manejo: as telas no padrão visual
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: o sistema todo no mesmo padrão visual antes da publicação na loja de aplicativos ("não quero saber de sistema despadrão") · **Build novo do app:** não; chega pela atualização automática da página
+
+- **Decisão:**
+  1. As telas da área Manejo (movimentação, mudança de categoria, pesagem, morte, venda, identificador do grupo, informação da posição, suplementação, leitura do cocho, bebedouros e os históricos) usam só as cores, raios e sombras dos tokens do design system (`--ds-*`): nada de hex, `rgb`, `slate-*`, `gray-*` ou `emerald-*` fixo na tela.
+  2. Cartões e caixas dos históricos usam a superfície suave e a linha do sistema (o azulado `#FAFCFE` sai); gráficos usam a linha e o texto secundário do sistema; barras de progresso usam o acento.
+  3. Só visual: nenhuma regra, cálculo, salvamento, nome de tela, rótulo ou menu muda.
+- **R14/R15 (paridade):** as mesmas telas no site no computador, no site no celular e nos apps do iPhone e do Android (são as mesmas telas da web).
+- **Não muda:** as peças base (`src/components/ui/**`, `B1Select`, `MgSelect`, `PainelSelecao`, `FolhaDeMenu`, `MobileSheet`), o CSS global e os tokens, o interruptor e a barra de baixo; o pop-up curto preso ao campo e o interruptor novo vêm de outra missão.
+- **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-540; a 540 e a 541 ficaram para as outras áreas da mesma missão visual, e esta é a D-PROD-542. O marcador passa a D-PROD-543. Conferir de novo antes do merge (regra A5).
+- **Relatório:** [`MAIKE-VISUAL-MANEJO-D542-REPORT.md`](./MAIKE-VISUAL-MANEJO-D542-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-543 -->

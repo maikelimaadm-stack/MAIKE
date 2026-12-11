@@ -9,6 +9,11 @@ rollout pausado **D-PROD-41**)
 
 ---
 
+## Missão ativa (2026-12-11) — MAIKE-VISUAL-MANEJO: as telas do Manejo no padrão visual (D-PROD-542)
+
+- Branch `claude/vis-manejo`. Só visual: cores, raios e sombras dos tokens nas telas de manejo de lotes, suplementação e bebedouros; nada de regra, cálculo ou rótulo.
+- Decisão: D-PROD-542. Relatório: [`MAIKE-VISUAL-MANEJO-D542-REPORT.md`](./MAIKE-VISUAL-MANEJO-D542-REPORT.md).
+
 
 ## Missão (2026-12-11) — MAIKE-ATIVIDADES-CONFIG: lançamento de atividades, só configuração (D-PROD-531)
 
