@@ -14311,7 +14311,9 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - Links: rodapé da entrada, menu da conta no computador e seção "Privacidade e ajuda" na folha da conta do celular e no pop-up do iPhone.
   - Rewrites: `/excluir-conta` e também `/Excluir-Conta` (cada palavra em maiúscula). Em produção, as quatro rotas davam 404 porque a branch ainda não estava na `main`.
 
-## D-PROD-551 — Padrão do sistema: fundo agrupado, cartões sem borda, ação principal verde e redondos que flutuam
+## D-PROD-552 — Padrão do sistema: fundo agrupado, cartões sem borda, ação principal verde e redondos que flutuam
+
+> **Numeração:** nasceu D-PROD-551 nesta branch. Antes do merge, a `main` deu a D-PROD-551 à entrada de animais sem duplicar (PR #635) e passou a indicar `Próxima decisão: D-PROD-552`, que é esta. O código, os testes e o relatório citam D-PROD-551 (D551); é a mesma decisão. O marcador passa a D-PROD-553.
 
 **Data:** 2026-12-11 · **Origem:** o proprietário aprovou o quadro "Padrão do sistema: cores, botões, listas e interruptor" e pediu para aplicar no sistema todo, com o interruptor verde (como está hoje) · **Build novo do app:** não; chega pela atualização automática da página
 
@@ -14628,4 +14630,17 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R14/R15:** a mesma regra no app (iPhone e Android), no site no computador e no site no celular. Sem build novo.
 - **Relatório:** [`MAIKE-DATAS-PESO-D538-REPORT.md`](./MAIKE-DATAS-PESO-D538-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-552 -->
+## D-PROD-551 — Entrada de animais sem duplicar e total da entrada de estoque às claras
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: revisar o sistema tela por tela e corrigir os bugs achados (configuração, sem visual) · **Migration:** nenhuma
+
+> **Numeração:** nasceu D-PROD-535. Antes do merge, a `main` deu a D-PROD-535 à lista curta presa ao campo (PR #646) e as PRs abertas reservam até a D-PROD-550; `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-551, que é esta (regra A5). O marcador passa a D-PROD-552.
+
+- Entrada de animais: se o anexo falha depois de criar a entrada, a entrada fica salva, o aviso diz que só o anexo não foi, e salvar de novo edita a mesma entrada (antes criava outra, com as cabeças em dobro).
+- Entrada de estoque: ao digitar o total, a tela mostra o total que será gravado (o servidor grava quantidade × unitário com 4 casas) e o total da entrada soma o gravado.
+- Total pequeno com quantidade grande tem aviso próprio, não mais "Valor zero".
+- Gravar o total digitado exato exige mais casas no custo (migration): fica para decisão do proprietário.
+- **R14/R15:** a mesma regra no app (iPhone e Android), no site no computador e no site no celular. Sem build novo.
+- **Relatório:** [`MAIKE-ENTRADA-TOTAL-D551-REPORT.md`](./MAIKE-ENTRADA-TOTAL-D551-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-553 -->
