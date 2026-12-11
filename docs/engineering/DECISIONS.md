@@ -14311,6 +14311,15 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - Links: rodapé da entrada, menu da conta no computador e seção "Privacidade e ajuda" na folha da conta do celular e no pop-up do iPhone.
   - Rewrites: `/excluir-conta` e também `/Excluir-Conta` (cada palavra em maiúscula). Em produção, as quatro rotas davam 404 porque a branch ainda não estava na `main`.
 
+## D-PROD-547 — Configurações: as telas no padrão visual (listas em grupos, cores do tema)
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: todo o sistema no mesmo padrão visual antes de publicar na loja de aplicativos ("não quero saber de sistema despadrão") · **Build novo do app:** não (só página) · **Banco/servidor:** não
+
+- **Decisão:** as telas da área Configurações (Configurações gerais, Permissões, Usuários, Empresa e o gerenciador de ícones) passam ao padrão do app de referência: listas de ajustes em grupos (cartão arredondado com linhas finas recuadas, cabeçalho do grupo em cinza e caixa normal), cores só dos tokens do tema (sem hex solto, funciona no escuro), botões principais com a cor de acento do tema e títulos limpos.
+- **Não muda:** regras, permissões, salvamento, nomes de telas, menus e rótulos. As peças base (`src/components/ui/**`, seletores, folhas, interruptor) e o CSS global ficam com a tarefa visual iOS/Android.
+- **R14/R15:** só página e classes do próprio sistema; vale igual no site (computador e celular) e no app iPhone e Android.
+- **Relatório:** [`MAIKE-VISUAL-CONFIG-D547-REPORT.md`](./MAIKE-VISUAL-CONFIG-D547-REPORT.md).
+
 ## D-PROD-534 — Senha: o administrador redefine a senha em Usuários, e Alterar senha e Sair dos outros aparelhos na Minha conta
 
 **Data:** 2026-12-11 · **Origem:** pedido do proprietário: "a redefinição de senhas não está lá em usuários"; antes, na Minha conta, "Alterar senha" e "Sair dos outros aparelhos" (do modelo A melhorado, D-PROD-529) · **Build novo do app:** não; chega pela atualização automática da página (o servidor ganha três rotas novas)
@@ -14547,4 +14556,4 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Não muda:** os lançamentos, o rebanho, o mapa e as FKs de autoria.
 - **Relatório:** [`MAIKE-EXCLUIR-CONTA-D512-REPORT.md`](./MAIKE-EXCLUIR-CONTA-D512-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-535 -->
+<!-- Próxima decisão: D-PROD-548 -->

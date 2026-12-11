@@ -9,6 +9,12 @@ rollout pausado **D-PROD-41**)
 
 ---
 
+## Missão ativa (2026-12-11) — MAIKE-VISUAL-CONFIG: as telas de Configurações no padrão visual (D-PROD-547)
+
+- Configurações gerais, Permissões, Usuários, Empresa e o gerenciador de ícones com listas em grupos, cores do tema e botões no padrão.
+- Só visual e só página: sem banco, sem servidor, sem build novo. Igual no app e no site (R14) e no iPhone e no Android (R15).
+- Decisão: D-PROD-547. Relatório: [`MAIKE-VISUAL-CONFIG-D547-REPORT.md`](./MAIKE-VISUAL-CONFIG-D547-REPORT.md).
+
 
 ## Missão (2026-12-11) — MAIKE-ATIVIDADES-CONFIG: lançamento de atividades, só configuração (D-PROD-531)
 
