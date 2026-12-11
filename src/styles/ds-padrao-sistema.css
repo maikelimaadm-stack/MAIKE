@@ -1,0 +1,128 @@
+/* Padrão do sistema (D-PROD-551): o quadro aprovado pelo proprietário, valendo igual na web, no iOS e no Android.
+ *
+ * As cores vêm dos tokens (ds-tokens.css): fundo agrupado cinza claro, cartões brancos sem borda, separadores e textos
+ * secundários do sistema. Esta folha só junta, num lugar, as peças que mudam de desenho:
+ *   1. ação principal (Salvar, ✓ do topo, + das listas, Aplicar, Lançar): verde liso, sem brilho, desenho escuro;
+ *      o + aberto vira o redondo branco com ✕ escuro;
+ *   2. redondos do topo, das folhas e das janelas: brancos que flutuam, sem borda;
+ *   3. segmentados (Registro/Tabela/Cards, escolhas das telas de detalhe, abas em pílula): trilho cinza,
+ *      opção escolhida branca com sombra.
+ * O verde (--ds-acento) continua no interruptor ligado, nas caixas marcadas, nos dias escolhidos e nos indicadores.
+ * O menu de baixo, os nomes e os rótulos não mudam.
+ *
+ * Mesma técnica das outras folhas do DS: cinco ids num :not() vencem os CSS antigos; famílias em :where().
+ * Sem cor literal: só var(--ds-*) e os tokens --b1-btn-*. Para o Salvar voltar ao verde, --ds-primario aponta para
+ * var(--ds-acento) em ds-tokens.css.
+ */
+
+/* ── 1. Ação principal ──────────────────────────────────────────────────────────────────── */
+:where(
+  .mk-dial:not(.is-open) .mk-dial__fab,
+  .mk-sheet__new,
+  .mk-btn-ok,
+  .tb-btn.tb-btn-icon.tb-btn-green,
+  .b1-fr-acoes__aplicar,
+  .b1-em-andamento__botao--verde,
+  .mk-ll__btn--verde,
+  .mk-dp-botao--verde,
+  .mk-dp-pilula.is-principal,
+  .mg-alerta__botao--acao,
+  .mk-vazio__limpar,
+  form[data-mk-lanc] button:is([class*="bg-emerald-6"], [class*="bg-green-6"]),
+  .cadastro-b1 button:is([class*="bg-emerald-6"], [class*="bg-green-6"])
+):not(:disabled):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background: var(--b1-btn-salvar-bg) !important;
+  background-color: var(--b1-btn-salvar-bg) !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  color: var(--b1-btn-salvar-cor) !important;
+  box-shadow: var(--b1-btn-salvar-sombra) !important;
+}
+:where(
+  .mk-dial:not(.is-open) .mk-dial__fab,
+  .mk-sheet__new,
+  .mk-btn-ok,
+  .tb-btn.tb-btn-icon.tb-btn-green,
+  .b1-fr-acoes__aplicar,
+  .b1-em-andamento__botao--verde,
+  .mk-ll__btn--verde,
+  .mk-dp-botao--verde,
+  .mk-dp-pilula.is-principal,
+  .mg-alerta__botao--acao,
+  .mk-vazio__limpar
+):not(:disabled):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) :where(svg, svg *) {
+  color: var(--b1-btn-salvar-cor) !important;
+  stroke: var(--b1-btn-salvar-cor) !important;
+}
+/* o nome dentro da pílula principal do rodapé do pasto acompanha a cor do botão (a regra dele força --ds-texto) */
+:where(.mk-dp-pilula.is-principal):not(:disabled):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) .mk-dp-pilula__nome {
+  color: var(--b1-btn-salvar-cor) !important;
+}
+@media (hover: hover) {
+  :where(
+    .b1-fr-acoes__aplicar,
+    .b1-em-andamento__botao--verde,
+    .mk-ll__btn--verde,
+    .mk-dp-botao--verde,
+    .mg-alerta__botao--acao,
+    form[data-mk-lanc] button:is([class*="bg-emerald-6"], [class*="bg-green-6"]),
+    .cadastro-b1 button:is([class*="bg-emerald-6"], [class*="bg-green-6"])
+  ):hover:not(:disabled):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    background: var(--ds-primario-hover) !important;
+    background-color: var(--ds-primario-hover) !important;
+  }
+}
+/* o + aberto: redondo branco com ✕ escuro (o fechado é o verde) */
+:where(.mk-dial.is-open .mk-dial__fab):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background: var(--b1-btn-redondo-bg) !important;
+  color: var(--ds-texto) !important;
+  box-shadow: var(--ds-s-flutuante) !important;
+}
+
+/* ── 2. Redondos que flutuam ────────────────────────────────────────────────────────────── */
+:where(
+  .mk-mhdr__round:not(.mk-mhdr__round--salvar),
+  .mk-ll-dlg__redondo:not(.mk-ll-dlg__redondo--salvar),
+  .mk-sheet__close,
+  .ds-botao--icone.ds-botao--secundario
+):not(:disabled):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background: var(--b1-btn-redondo-bg) !important;
+  background-color: var(--b1-btn-redondo-bg) !important;
+  border-color: var(--b1-btn-redondo-borda) !important;
+  box-shadow: var(--b1-btn-redondo-sombra) !important;
+}
+
+/* ── 3. Segmentados em pílula ───────────────────────────────────────────────────────────── */
+:where(
+  .cadastro-b1 .view-seg,
+  .mk-dp .mk-dp-seg,
+  .cadastro-b1 .b1-form--abas-fora .b1-panel-tabs-strip
+):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  padding: 3px !important;
+  border: 0 !important;
+  border-radius: var(--ds-r-pill) !important;
+  background: var(--ds-segmento-trilho) !important;
+  box-shadow: none !important;
+}
+:where(
+  .cadastro-b1 .view-seg button,
+  .mk-dp .mk-dp-seg__op,
+  .cadastro-b1 .b1-form--abas-fora .b1-panel-tab
+):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  border: 0 !important;
+  border-radius: var(--ds-r-pill) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--ds-texto-forte) !important;
+}
+:where(
+  .cadastro-b1 .view-seg button:is([aria-pressed="true"], .is-active),
+  .mk-dp .mk-dp-seg__op.is-on,
+  .cadastro-b1 .b1-form--abas-fora .b1-panel-tab.is-active
+):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background: var(--ds-superficie) !important;
+  background-color: var(--ds-superficie) !important;
+  box-shadow: var(--ds-s-segmento) !important;
+  color: var(--ds-texto) !important;
+  font-weight: 600 !important;
+}

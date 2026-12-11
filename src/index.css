@@ -43,6 +43,8 @@
 @import "./styles/ds-celular-d521.css";
 /* D-PROD-532: tabela padrão, registro e lançamento no modelo aprovado (a tabela em todas as larguras; campos em linhas agrupadas no celular). */
 @import "./styles/ds-tabela-registro-d532.css";
+/* D-PROD-551: padrão do sistema (ação principal escura, redondos brancos que flutuam, segmentados em pílula). */
+@import "./styles/ds-padrao-sistema.css";
 /* G4 (Tarefa B): aparência por plataforma, sempre sob html[data-ds-interacao-host]. */
 @import "./styles/ds-plataformas.css";
 @import "./styles/ds-legado.css";

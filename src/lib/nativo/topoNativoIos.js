@@ -85,13 +85,15 @@ export function corDoToken(nome, doc = typeof document === "undefined" ? null : 
 }
 
 /**
- * D-PROD-488 — as cores do Salvar: o verde do botão da página e o ✓ escuro por cima dele (escolha do proprietário).
+ * D-PROD-488 — as cores do Salvar: as do botão da página (um lugar só). Desde D-PROD-551 é a ação principal escura
+ * (--ds-primario) com o ✓ branco (--ds-primario-sobre); sem esses tokens, o verde de antes.
  * @param {Document | null} [doc]
  * @returns {{ cor?: string, corDoIcone?: string }}
  */
 export function coresDoSalvar(doc = typeof document === "undefined" ? null : document) {
-  const cor = corDoToken("--ds-acento", doc);
-  const corDoIcone = corDoToken("--ds-acento-sobre", doc);
+  const primario = corDoToken("--ds-primario", doc);
+  const cor = primario || corDoToken("--ds-acento", doc);
+  const corDoIcone = primario ? corDoToken("--ds-primario-sobre", doc) : corDoToken("--ds-acento-sobre", doc);
   return { ...(cor ? { cor } : {}), ...(cor && corDoIcone ? { corDoIcone } : {}) };
 }
 

@@ -210,9 +210,9 @@ describe("F3: quem entra na família", () => {
     expect(grande?.corpo).toMatch(/height: var\(--ds-h-botao-grande\) !important/);
   });
 
-  it("o desenho sobre o verde é escuro (o + e o ✓ das folhas)", () => {
+  it("o desenho do + e do ✓ das folhas leva a cor do Salvar (D-PROD-551)", () => {
     const verde = todas.find((r) => r.seletor.includes(".mk-sheet__new, .mk-btn-ok, .tb-btn.tb-btn-icon.tb-btn-green"));
-    expect(verde?.corpo).toMatch(/color: var\(--ds-acento-sobre\) !important/);
+    expect(verde?.corpo).toMatch(/color: var\(--b1-btn-salvar-cor\) !important/);
   });
 });
 
@@ -227,7 +227,7 @@ describe("F4: ao tocar e desativado", () => {
       expect(base?.seletor).toContain(classe);
     }
     for (const r of apertado) expect(r.corpo, r.seletor).not.toMatch(/opacity|backdrop-filter/);
-    const verde = apertado.find((r) => /var\(--ds-acento-anel\), var\(--b1-btn-salvar-sombra\)/.test(r.corpo));
+    const verde = apertado.find((r) => /var\(--ds-primario-anel\), var\(--b1-btn-salvar-sombra\)/.test(r.corpo));
     expect(verde?.seletor).toContain(".ds-botao--principal");
     const vermelho = apertado.find((r) => /var\(--ds-erro-anel\)/.test(r.corpo));
     expect(vermelho?.seletor).toContain(".ds-botao--perigo");
@@ -242,7 +242,7 @@ describe("F4: ao tocar e desativado", () => {
     const comTransicao = todas.filter((r) => /(?<![\w-])transition(-duration|-timing-function)?:/.test(r.corpo));
     expect(comTransicao.length).toBeGreaterThanOrEqual(3);
     for (const r of comTransicao) expect(r.seletor, r.seletor).not.toContain(".mk-dial__fab");
-    const verde = apertado.find((r) => /var\(--ds-acento-anel\), var\(--b1-btn-salvar-sombra\)/.test(r.corpo));
+    const verde = apertado.find((r) => /var\(--ds-primario-anel\), var\(--b1-btn-salvar-sombra\)/.test(r.corpo));
     expect(verde?.seletor).toContain(".mk-dial__fab");
     const brilho = apertado.find((r) => r.seletor.startsWith(":where(.mk-dial__fab):active"));
     expect(brilho?.corpo.trim()).toBe("filter: brightness(1.06) !important;");
