@@ -220,6 +220,9 @@ export const API_ERROR_CODES = Object.freeze({
   CONTA_CONFIRMACAO_INVALIDA: 'CONTA_CONFIRMACAO_INVALIDA',
   CONTA_ORGANIZACAO_NOME_INVALIDO: 'CONTA_ORGANIZACAO_NOME_INVALIDO',
   CONTA_ULTIMO_ADMINISTRADOR: 'CONTA_ULTIMO_ADMINISTRADOR',
+  CONTA_APENAS_DONO: 'CONTA_APENAS_DONO',
+  CONTA_DONO_NAO_EXCLUI: 'CONTA_DONO_NAO_EXCLUI',
+  CONTA_DESTINO_INVALIDO: 'CONTA_DESTINO_INVALIDO',
   ADMIN_CLIENTE_EXCLUIDO: 'ADMIN_CLIENTE_EXCLUIDO',
 
   // D-PROD-90 — importação de áreas por arquivo. A tela age sobre cada um:
@@ -396,6 +399,11 @@ const MENSAGENS = Object.freeze({
   [API_ERROR_CODES.CONTA_ORGANIZACAO_NOME_INVALIDO]: 'O nome digitado não confere com o nome da organização. Nada foi alterado.',
   [API_ERROR_CODES.CONTA_ULTIMO_ADMINISTRADOR]:
     'Você é o único administrador desta organização. Antes de excluir a sua conta, transfira a administração para outro usuário (peça ao suporte) ou exclua a organização inteira.',
+  [API_ERROR_CODES.CONTA_APENAS_DONO]: 'Só o dono da organização pode fazer isso. Nada foi alterado.',
+  // Mesmo texto do servidor (`MENSAGEM_DONO_NAO_EXCLUI_CONTA`).
+  [API_ERROR_CODES.CONTA_DONO_NAO_EXCLUI]:
+    'Você é o dono da organização. Transfira a propriedade para outro usuário ou exclua a organização antes de excluir sua conta.',
+  [API_ERROR_CODES.CONTA_DESTINO_INVALIDO]: 'Escolha outro usuário ativo da organização para receber a propriedade. Nada foi alterado.',
   [API_ERROR_CODES.ADMIN_CLIENTE_EXCLUIDO]: 'Esta organização foi excluída pelo administrador da fazenda e não pode ser reativada.',
   [API_ERROR_CODES.AREA_IMPORT_VALIDATION_FAILED]: 'Há áreas com pendência. Nenhuma área foi gravada.',
   [API_ERROR_CODES.AREA_IMPORT_LIMIT_EXCEEDED]: 'Importação acima do limite. Divida o arquivo em partes menores.',

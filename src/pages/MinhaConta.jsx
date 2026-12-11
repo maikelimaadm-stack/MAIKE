@@ -4,6 +4,7 @@ import * as CartaoUi from "@/components/ui/card";
 import * as DialogoUi from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import B1Select from "@/components/cadastro/base1/B1Select";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { useAuth } from "@/lib/AuthContext";
 import {
@@ -12,11 +13,16 @@ import {
   excluirOrganizacao,
   getSituacaoDaExclusao,
   guardarAvisoDeExclusao,
+  transferirPropriedade,
 } from "@/services/contaService";
 
 // Os componentes de `ui/` são JS sem tipos de props; aqui são usados como estão (só o tipo é aberto).
 const { Card, CardContent, CardHeader, CardTitle, CardDescription } = /** @type {Record<string, any>} */ (CartaoUi);
 const { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } = /** @type {Record<string, any>} */ (DialogoUi);
+
+/** Valor do campo "Novo dono" enquanto ninguém foi escolhido (não é id de usuário). */
+const NENHUM_DESTINO = "__nenhum_destino__";
+const PAPEL_ADMINISTRADOR = "administrador";
 
 /**
  * Minha conta (D-PROD-512) — exigência das lojas de aplicativos.
@@ -24,14 +30,18 @@ const { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, Di
  * Aberta a QUALQUER usuário logado: não é item de menu e não passa por
  * `Permissao`. Excluir a conta anonimiza a pessoa; os lançamentos ficam na
  * fazenda como "Usuário removido". Quem é o único administrador vê a
- * explicação e não prossegue (o servidor também bloqueia, 409). O administrador
- * da fazenda ainda pode excluir a organização inteira, digitando o nome dela.
+ * explicação e não prossegue (o servidor também bloqueia, 409).
+ *
+ * Dono da organização (passo 3 de D-PROD-512): só o dono vê "Excluir organização"
+ * e "Transferir propriedade". O dono não exclui a própria conta antes de
+ * transferir a propriedade ou excluir a organização (o servidor recusa com 409
+ * `CONTA_DONO_NAO_EXCLUI`, e a tela mostra a mensagem dele).
  *
  * Igual no app, no site no computador e no site no celular (R14).
  */
 export default function MinhaConta() {
   const { user, logout } = useAuth();
-  const { data: situacao, isLoading, isError } = useQuery(/** @type {import("@tanstack/react-query").UseQueryOptions<any>} */ ({
+  const { data: situacao, isLoading, isError, refetch } = useQuery(/** @type {import("@tanstack/react-query").UseQueryOptions<any>} */ ({
     queryKey: ["conta-situacao-exclusao"],
     queryFn: () => getSituacaoDaExclusao(),
     staleTime: 0,
@@ -43,6 +53,12 @@ export default function MinhaConta() {
   const [nomeOrg, setNomeOrg] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState(/** @type {string|null} */ (null));
+
+  const [destinoId, setDestinoId] = useState(NENHUM_DESTINO);
+  const [nomeTransferencia, setNomeTransferencia] = useState("");
+  const [enviandoTransferencia, setEnviandoTransferencia] = useState(false);
+  const [erroTransferencia, setErroTransferencia] = useState(/** @type {string|null} */ (null));
+  const [sucessoTransferencia, setSucessoTransferencia] = useState(/** @type {string|null} */ (null));
 
   const fechar = () => {
     if (enviando) return;
@@ -82,10 +98,38 @@ export default function MinhaConta() {
     }
   };
 
-  const ultimoAdmin = situacao?.ultimo_administrador === true;
-  const administrador = situacao?.administrador_fazenda === true;
+  const confirmarTransferencia = async () => {
+    setEnviandoTransferencia(true);
+    setErroTransferencia(null);
+    setSucessoTransferencia(null);
+    try {
+      const resposta = await transferirPropriedade(destinoId, nomeTransferencia.trim());
+      const novoDono = resposta?.dono?.nome || "o novo dono";
+      setSucessoTransferencia(
+        resposta?.destino_promovido_a_administrador
+          ? `A propriedade da organização foi transferida para ${novoDono}. Ele passou a ser administrador.`
+          : `A propriedade da organização foi transferida para ${novoDono}.`
+      );
+      setDestinoId(NENHUM_DESTINO);
+      setNomeTransferencia("");
+      setEnviandoTransferencia(false);
+      // Depois da troca o dono mudou: a tela relê a situação (some o bloco de dono para quem deixou de ser).
+      await refetch();
+    } catch (e) {
+      setErroTransferencia(getApiErrorMessage(e, "Não foi possível transferir a propriedade agora. Tente novamente."));
+      setEnviandoTransferencia(false);
+    }
+  };
+
+  const ehDono = situacao?.eh_dono === true;
+  const dono = situacao?.dono ?? null;
+  const candidatos = Array.isArray(situacao?.usuarios_candidatos) ? situacao.usuarios_candidatos : [];
+  const destino = candidatos.find((u) => String(u.id) === destinoId) ?? null;
+  // O dono é avisado pelo 409 do servidor (mensagem do dono); o aviso de "único administrador" só vale para quem não é dono.
+  const ultimoAdmin = situacao?.ultimo_administrador === true && !ehDono;
   const palavraOk = palavra.trim().toLocaleUpperCase("pt-BR") === PALAVRA_DE_CONFIRMACAO;
   const nomeOk = nomeOrg.trim().length > 0;
+  const transferenciaOk = destino !== null && nomeTransferencia.trim().length > 0;
 
   return (
     <div className="mx-auto w-full max-w-2xl space-y-4 p-4" data-testid="minha-conta">
@@ -95,6 +139,20 @@ export default function MinhaConta() {
           <CardDescription>{/** @type {any} */ (user)?.full_name || "Usuário"}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
+          {dono ? (
+            <div className="space-y-1" data-testid="bloco-dono">
+              <p className="text-sm text-slate-800" data-testid="dono-organizacao">
+                Dono da organização: <span className="font-semibold">{dono.nome}</span>
+              </p>
+              {ehDono ? <p className="text-sm text-slate-600" data-testid="voce-e-dono">Você é o dono</p> : null}
+            </div>
+          ) : null}
+          {sucessoTransferencia ? (
+            <p className="rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800" role="status" data-testid="sucesso-transferencia">
+              {sucessoTransferencia}
+            </p>
+          ) : null}
+
           <h3 className="text-sm font-semibold text-slate-800">Excluir minha conta</h3>
           <p className="text-sm text-slate-600">
             Você perde o acesso, seus dados pessoais são anonimizados e os lançamentos que você fez continuam na fazenda,
@@ -102,6 +160,12 @@ export default function MinhaConta() {
           </p>
           {isError ? (
             <p className="text-sm text-red-600" role="alert">Não foi possível verificar a sua conta agora. Tente novamente mais tarde.</p>
+          ) : null}
+          {ehDono ? (
+            <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800" role="alert" data-testid="aviso-dono">
+              Você é o dono desta organização. Antes de excluir a sua conta, transfira a propriedade para outro usuário ou
+              exclua a organização.
+            </p>
           ) : null}
           {ultimoAdmin ? (
             <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800" role="alert" data-testid="aviso-ultimo-admin">
@@ -120,11 +184,73 @@ export default function MinhaConta() {
         </CardContent>
       </Card>
 
-      {administrador ? (
+      {ehDono ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Transferir propriedade</CardTitle>
+            <CardDescription>Somente o dono da organização.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <p className="text-sm text-slate-600">
+              O novo dono passa a responder pela organização. Se ele ainda não for administrador, passa a ser administrador.
+              Você continua administrador.
+            </p>
+            {candidatos.length === 0 ? (
+              <p className="text-sm text-slate-600" data-testid="sem-candidatos">
+                Não há outro usuário ativo nesta organização para receber a propriedade.
+              </p>
+            ) : (
+              <>
+                <B1Select
+                  value={destinoId}
+                  onChange={(/** @type {React.ChangeEvent<HTMLSelectElement>} */ e) => setDestinoId(e.target.value)}
+                  className="w-full"
+                  aria-label="Novo dono"
+                  data-testid="select-novo-dono"
+                  semOpcaoVazia
+                >
+                  <option value={NENHUM_DESTINO}>Escolha um usuário</option>
+                  {candidatos.map((u) => (
+                    <option key={u.id} value={String(u.id)}>{u.nome}</option>
+                  ))}
+                </B1Select>
+                {destino && destino.papel_tenant !== PAPEL_ADMINISTRADOR ? (
+                  <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800" role="alert" data-testid="aviso-vira-administrador">
+                    {destino.nome} não é administrador. Ao receber a propriedade, passa a ser administrador desta organização.
+                  </p>
+                ) : null}
+                <Input
+                  value={nomeTransferencia}
+                  onChange={(e) => setNomeTransferencia(e.target.value)}
+                  aria-label="Nome da organização para transferir"
+                  placeholder={situacao?.organizacao_nome ?? "Nome da organização"}
+                  autoComplete="off"
+                  data-testid="campo-nome-transferencia"
+                />
+                <p className="text-xs text-slate-500">
+                  Para confirmar, digite o nome da organização{situacao?.organizacao_nome ? `: ${situacao.organizacao_nome}` : ""}.
+                </p>
+                {erroTransferencia ? (
+                  <p className="text-sm text-red-600" role="alert" data-testid="erro-transferencia">{erroTransferencia}</p>
+                ) : null}
+                <Button
+                  disabled={!transferenciaOk || enviandoTransferencia}
+                  onClick={confirmarTransferencia}
+                  data-testid="botao-transferir-propriedade"
+                >
+                  {enviandoTransferencia ? "Transferindo…" : "Transferir propriedade"}
+                </Button>
+              </>
+            )}
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {ehDono ? (
         <Card>
           <CardHeader>
             <CardTitle>Excluir organização</CardTitle>
-            <CardDescription>Somente o administrador da fazenda.</CardDescription>
+            <CardDescription>Somente o dono da organização.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             <p className="text-sm text-slate-600">

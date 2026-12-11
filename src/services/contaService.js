@@ -1,8 +1,8 @@
 /** Serviço de exclusão de conta (D-PROD-512): fala com `/conta/*` e deixa o aviso para a tela de login. */
 
-import { getSituacaoDaExclusao, excluirMinhaConta, excluirOrganizacao } from '@/apis/conta';
+import { getSituacaoDaExclusao, excluirMinhaConta, excluirOrganizacao, transferirPropriedade } from '@/apis/conta';
 
-export { getSituacaoDaExclusao, excluirMinhaConta, excluirOrganizacao };
+export { getSituacaoDaExclusao, excluirMinhaConta, excluirOrganizacao, transferirPropriedade };
 
 export const PALAVRA_DE_CONFIRMACAO = 'EXCLUIR';
 

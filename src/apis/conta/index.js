@@ -23,7 +23,23 @@ export const excluirMinhaConta = (confirmar) => {
   );
 };
 
-/** Exclui a organização inteira (só administrador da fazenda; o servidor confere o nome). */
+/** Transfere a propriedade da organização (só o dono). Confirma com o nome da organização. */
+export const transferirPropriedade = (usuarioDestinoId, nomeOrganizacao) => {
+  const contexto = ctx('transferirPropriedade');
+  assertArgument(typeof usuarioDestinoId === 'string' && usuarioDestinoId.trim().length > 0, 'usuario_destino_id', contexto);
+  assertArgument(typeof nomeOrganizacao === 'string' && nomeOrganizacao.trim().length > 0, 'nome_organizacao', contexto);
+  return runProviderCall(
+    () =>
+      nativeRequest(
+        '/conta/organizacao/transferir-propriedade',
+        { method: 'POST', body: { usuario_destino_id: usuarioDestinoId, nome_organizacao: nomeOrganizacao }, autenticado: true },
+        contexto
+      ),
+    contexto
+  );
+};
+
+/** Exclui a organização inteira (só o dono; o servidor confere o nome). */
 export const excluirOrganizacao = (nomeOrganizacao) => {
   const contexto = ctx('excluirOrganizacao');
   assertArgument(typeof nomeOrganizacao === 'string' && nomeOrganizacao.trim().length > 0, 'nome_organizacao', contexto);
