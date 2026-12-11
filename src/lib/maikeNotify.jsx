@@ -1,6 +1,7 @@
 import React from "react";
 import { toast } from "sonner";
 import MaikeToastCard from "@/components/common/MaikeToastCard";
+import { hapticaSucesso } from "@/lib/nativo/hapticaIos";
 
 /**
  * Notificações no modelo Base1 (cartão branco + ícone).
@@ -10,6 +11,7 @@ import MaikeToastCard from "@/components/common/MaikeToastCard";
 const TOAST_POSITION = "top-right";
 
 function show(tone, title, description, duration = 4200) {
+  if (tone === "success") void hapticaSucesso(); // só vibra no iPhone; fora dele é no-op
   return toast.custom(
     (id) => (
       <MaikeToastCard
@@ -81,6 +83,7 @@ export function instalarToastsDoSistema(alvo = toast) {
     t[metodo] = (/** @type {any} */ mensagem, /** @type {any} */ opcoes = {}) => {
       const titulo = typeof mensagem === "string" ? mensagem : mensagem?.message || String(mensagem ?? "");
       const descricao = typeof opcoes?.description === "string" ? opcoes.description : "";
+      if (tom === "success") void hapticaSucesso(); // só vibra no iPhone; fora dele é no-op
       return t.custom(
         (/** @type {any} */ id) => <MaikeToastCard tone={tom} title={titulo} description={descricao} onClose={() => t.dismiss(id)} />,
         {

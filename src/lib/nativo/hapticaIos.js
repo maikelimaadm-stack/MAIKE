@@ -15,7 +15,7 @@ export const hapticaLeve = () => seguro(() => Haptics.impact({ style: ImpactStyl
 export const hapticaSelecao = () => seguro(() => Haptics.selectionChanged());
 export const hapticaSucesso = () => seguro(() => Haptics.notification({ type: NotificationType.Success }));
 
-const ACAO = /^\s*(salvar|excluir|apagar|remover)/i;
+export const ACAO = /^\s*(salvar|excluir|apagar|remover|confirmar|concluir|enviar|finalizar|registrar)/i;
 const SELETOR_SELECAO = '[role="switch"],[role="checkbox"],input[type="checkbox"]';
 
 /**
