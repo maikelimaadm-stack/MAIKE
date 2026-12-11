@@ -179,6 +179,21 @@ export const getGoogleMapsApiKey = () => lerGoogleMapsApiKey();
 /** A página roda dentro do app Android/iOS (Capacitor)? */
 export const isAppNativo = () => rodandoNoAppNativo();
 
+/**
+ * O bundle é um build de produção (`vite build`)? Referência estática a
+ * `import.meta.env.PROD` (P1.2-R1): só este arquivo lê `import.meta.env`. Usado para
+ * registrar o service worker do PWA apenas em produção, nunca no `vite dev`.
+ *
+ * @returns {boolean}
+ */
+export const isBuildDeProducao = () => {
+  try {
+    return import.meta.env.PROD === true;
+  } catch {
+    return false;
+  }
+};
+
 /** O Google Maps está configurado? */
 export const isGoogleMapsConfigured = () => getGoogleMapsApiKey() !== null;
 

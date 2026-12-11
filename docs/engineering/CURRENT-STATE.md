@@ -10,7 +10,7 @@ rollout pausado **D-PROD-41**)
 ---
 
 
-## Em prévia isolada — correção G4 (D-PROD-512)
+## Em prévia isolada — correção G4 (D-PROD-520)
 
 A pedido do proprietário, a branch `codex/maike-ds-g4-01-preview` recebe inventário completo, contratos e adaptadores
 centrais e o Design Lab protegido em `/designlab`. Sem merge ou produção. O Lab usa os componentes reais e a sessão

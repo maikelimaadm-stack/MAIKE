@@ -14287,7 +14287,31 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Próximas:** o build único no Codemagic (M2), com o pop-up do sistema (D-PROD-505 e D-PROD-508).
 - **Relatório:** [`MAIKE-MODULOS-ICONES-D509-REPORT.md`](./MAIKE-MODULOS-ICONES-D509-REPORT.md).
 
-## D-PROD-512 — Design Lab G4 em prévia protegida e contratos de apresentação
+
+## D-PROD-510 — Páginas legais públicas: /privacidade, /termos e /suporte
+
+**Data:** 2026-12-07 · **Origem:** exigência da App Store (política de privacidade e suporte acessíveis sem login).
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-510. Na branch original a decisão era D-PROD-455; renumerada ao juntar a `main`, que já usava D-PROD-455. Conferir de novo antes do merge (regra A5).
+
+- **Decisão:** três páginas públicas em pt-BR, no visual do login: Política de Privacidade (LGPD), Termos de Uso e Suporte, com a seção de exclusão de conta.
+- **Não são página do produto:** ficam em `src/pages/legais/` e entram como `allowedManualRoutes` em `config/mapa-manejo-scope.json`. Não entram em `pages.config.js` (o escopo de páginas continua com 30).
+- **Sem login e sem Layout:** o `App` decide antes do fluxo de sessão (`EntradaDoRoteador`). Splash, preparo do app e troca de senha obrigatória não mudam.
+- **Dados que faltam:** ficam como marcadores literais em `src/lib/legal/infoLegal.js` (`PREENCHER_RESPONSAVEL`, `PREENCHER_CNPJ`, `PREENCHER_EMAIL_SUPORTE`). Nenhum nome, CNPJ, e-mail, telefone ou comarca foi inventado.
+- **Exclusão de conta:** a função no app ainda não existe. O texto diz isso, indica o e-mail de suporte como caminho e descreve o que é anonimizado (nome, login e senha) e o que é retido (registros financeiros e de auditoria, sem a identificação da conta).
+- **Rewrites:** `scripts/vercel/nativeApiRewriteRules.mjs` passa a emitir `allowedManualRoutes` (minúsculas e PascalCase, com e sem barra). `vercel.json` sincronizado: 134 rewrites.
+- **Links:** rodapé da entrada (`<a>`, porque a tela também roda fora do Router nos testes) e menu da conta no Layout (antes de "Sair").
+- **Testes:** `tests/smoke/paginasLegais.test.jsx`, `tests/smoke/loginLinksLegais.test.jsx`, e a seção `VERCEL-LEGAL` em `tests/smoke/vercelSpaRoutes.test.js`.
+
+- **Atualização (2026-12-10):** entra a quarta página pública, `/excluir-conta` (URL de exclusão de conta exigida pelo Google Play), em `src/pages/legais/ExcluirConta.jsx`.
+  - Regra do Maike: **qualquer usuário**, mesmo sem nenhuma permissão, exclui a **própria conta** e sai da organização; excluir a **organização inteira** é só do administrador da organização. Também há pedido pelo e-mail de suporte, atendido em até 15 dias.
+  - A opção "Excluir minha conta" dentro do app ainda não existe no código; a página diz isso em uma frase sóbria e aponta o e-mail.
+  - Política de Privacidade revista com o que o sistema coleta (conta, dados da fazenda, auditoria, permissões do aparelho, dados no aparelho) e os operadores (Vercel, Supabase, Google Maps, MapTiler, OpenFreeMap/OpenStreetMap, Anthropic quando o assistente estiver disponível, Apple/Google), com transferência internacional e encarregado pelo e-mail.
+  - Marcadores `PREENCHER_*` continuam só em `infoLegal.js`; aparecem destacados (`<mark>`) e o e-mail com marcador não vira `mailto:`.
+  - Links: rodapé da entrada, menu da conta no computador e seção "Privacidade e ajuda" na folha da conta do celular e no pop-up do iPhone.
+  - Rewrites: `/excluir-conta` e também `/Excluir-Conta` (cada palavra em maiúscula). Em produção, as quatro rotas davam 404 porque a branch ainda não estava na `main`.
+
+## D-PROD-520 — Design Lab G4 em prévia protegida e contratos de apresentação
 
 **Data:** 2026-12-10 · **Origem:** solicitação explícita do proprietário: correção da entrega parcial G4, laboratório funcional, checkout completo, sem merge nem produção.
 
@@ -14299,4 +14323,4 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - Publicação de teste autorizada pelo proprietário; produção e merge continuam proibidos. O laboratório não autentica por conta própria nem remove a proteção da sessão.
 - Inventário e resultados em `MAIKE-G4-CORRECAO-REPORT.md`.
 
-<!-- Próxima decisão: D-PROD-513 -->
+<!-- Próxima decisão: D-PROD-521 -->

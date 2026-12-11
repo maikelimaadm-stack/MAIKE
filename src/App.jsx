@@ -26,6 +26,7 @@ import { appPrecisaPreparar } from '@/services/dadosOfflineService';
 import SplashScreen from '@/components/common/SplashScreen';
 import { BootSplashProvider, useBootSplash } from '@/lib/bootSplashContext';
 import { normalizeAppPathname } from '@/lib/navigation/normalizeAppPathname';
+import RotaLegal, { paginaLegalDoPathname } from '@/pages/legais/RotaLegal';
 
 import { DESIGN_LAB_BUILD } from '@/config/runtimeConfig';
 import { DESIGN_LAB_PATH, designLabDisponivel } from '@/lib/designSystem/laboratorio';
@@ -190,6 +191,17 @@ const AuthenticatedApp = () => {
 };
 
 
+/**
+ * Primeira decisão do roteador: as páginas legais (/privacidade, /termos, /suporte)
+ * são públicas. Elas abrem antes do fluxo de sessão, sem login e sem splash de boot;
+ * o resto segue pelo `AuthenticatedApp`, sem mudança.
+ */
+const EntradaDoRoteador = () => {
+  const { pathname } = useLocation();
+  if (paginaLegalDoPathname(pathname)) return <RotaLegal pathname={pathname} />;
+  return <AuthenticatedApp />;
+};
+
 function App() {
   // Manejo do rebanho feito em OUTRA aba deste navegador: esta aba relê e atualiza
   // as telas na hora (D-PROD-250).
@@ -202,7 +214,7 @@ function App() {
         <GlobalRequiredFieldsGuard />
         <MaikeAvisosHost />
         <Router>
-          <AuthenticatedApp />
+          <EntradaDoRoteador />
         </Router>
         <Toaster />
         <MaikeSonnerToaster />

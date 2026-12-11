@@ -37,7 +37,13 @@
     "Abastecimentos",
     "Estoque"
   ],
-  "allowedManualRoutes": ["designlab"],
+  "allowedManualRoutes": [
+    "designlab",
+    "privacidade",
+    "termos",
+    "suporte",
+    "excluir-conta"
+  ],
   "allowedBase44Entities": [
     "AplicacaoMedicamento",
     "AreaPastagem",

@@ -255,6 +255,18 @@
       "destination": "/index.html"
     },
     {
+      "source": "/excluir-conta/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Excluir-conta/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Excluir-Conta/",
+      "destination": "/index.html"
+    },
+    {
       "source": "/cadastrolotes",
       "destination": "/index.html"
     },
@@ -295,6 +307,18 @@
       "destination": "/index.html"
     },
     {
+      "source": "/excluir-conta",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Excluir-conta",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Excluir-Conta",
+      "destination": "/index.html"
+    },
+    {
       "source": "/curvasganho/",
       "destination": "/index.html"
     },
@@ -332,6 +356,14 @@
     },
     {
       "source": "/CentrosCusto",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/privacidade/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Privacidade/",
       "destination": "/index.html"
     },
     {
@@ -383,6 +415,14 @@
       "destination": "/index.html"
     },
     {
+      "source": "/privacidade",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Privacidade",
+      "destination": "/index.html"
+    },
+    {
       "source": "/bebedouros",
       "destination": "/index.html"
     },
@@ -420,6 +460,14 @@
     },
     {
       "source": "/Parceiros/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/designlab/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Designlab/",
       "destination": "/index.html"
     },
     {
@@ -471,6 +519,14 @@
       "destination": "/index.html"
     },
     {
+      "source": "/designlab",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Designlab",
+      "destination": "/index.html"
+    },
+    {
       "source": "/estacoes",
       "destination": "/index.html"
     },
@@ -519,6 +575,14 @@
       "destination": "/index.html"
     },
     {
+      "source": "/suporte/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Suporte/",
+      "destination": "/index.html"
+    },
+    {
       "source": "/inicio/",
       "destination": "/index.html"
     },
@@ -551,6 +615,22 @@
       "destination": "/index.html"
     },
     {
+      "source": "/termos/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Termos/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/suporte",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Suporte",
+      "destination": "/index.html"
+    },
+    {
       "source": "/inicio",
       "destination": "/index.html"
     },
@@ -567,11 +647,11 @@
       "destination": "/index.html"
     },
     {
-      "source": "/designlab",
+      "source": "/termos",
       "destination": "/index.html"
     },
     {
-      "source": "/designlab/",
+      "source": "/Termos",
       "destination": "/index.html"
     }
   ],
@@ -595,6 +675,28 @@
         {
           "key": "Cache-Control",
           "value": "no-store"
+        }
+      ]
+    },
+    {
+      "source": "/sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        },
+        {
+          "key": "Service-Worker-Allowed",
+          "value": "/"
+        }
+      ]
+    },
+    {
+      "source": "/offline.html",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
         }
       ]
     }
