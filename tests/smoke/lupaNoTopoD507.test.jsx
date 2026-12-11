@@ -8,10 +8,13 @@
  * D-PROD-524 — a lupa não abre mais a barra no topo: abre a folha "Pesquisar", no mesmo padrão do "Configurar
  * colunas" (no iPhone, a folha do sistema; ver `pesquisaEVisualizacaoD524.test.jsx`).
  *
- *  P1. Celular: sem busca aplicada, a lista não mostra o campo; a lupa está na linha das ferramentas, ao lado do
- *      filtro, e nada é publicado para o cabeçalho.
- *  P2. O toque na lupa abre a folha "Pesquisar" com o foco no campo; o ✕ fecha sem mexer na busca.
- *  P3. Com busca aplicada a lupa fica marcada e nenhuma folha fica aberta; o "Limpar pesquisa" do ⚡ tira a busca.
+ * D-PROD-530 — a lupa sai da linha das ferramentas e vai para o alto da pilha flutuante, em cima da troca de
+ * visualização; o toque abre a barra em cima do teclado (ver `pesquisaNoTecladoD530.test.jsx`).
+ *
+ *  P1. Celular: sem busca aplicada, a lista não mostra o campo; a lupa está no alto da pilha flutuante, a linha das
+ *      ferramentas fica só com o filtro, e nada é publicado para o cabeçalho.
+ *  P2. O toque na lupa abre a barra em cima do teclado com o foco no campo; o "Cancelar" fecha sem mudar a busca.
+ *  P3. Com busca aplicada a lupa fica marcada e nenhuma barra fica aberta; o "Limpar pesquisa" do ⚡ tira a busca.
  *  P4. Computador e edição do registro: nada de lupa nem de linha das ferramentas.
  *  P5. O Layout não tem mais a lupa nem o ⚡ no cabeçalho do celular; a lista não publica nem a busca nem o menu.
  */
@@ -79,52 +82,54 @@ function montar(extra = {}) {
   return { ...r, props };
 }
 
-describe("P1–P3 — celular: a lupa da linha das ferramentas abre a folha \"Pesquisar\" (D-PROD-524)", () => {
-  it("P1: sem busca aplicada, sem campo na página; a lupa ao lado do filtro; nada publicado para o cabeçalho", () => {
+describe("P1–P3 — celular: a lupa da pilha abre a barra em cima do teclado (D-PROD-530)", () => {
+  it("P1: sem busca aplicada, sem campo na página; a lupa no alto da pilha; nada publicado para o cabeçalho", () => {
     tela(true);
     montar();
     expect(screen.queryByRole("search")).toBeNull();
-    expect(screen.queryByTestId("mk-pesquisa-campo")).toBeNull();
+    expect(screen.queryByTestId("mk-pesquisa-teclado")).toBeNull();
     const linha = screen.getByTestId("mk-ferramentas-da-lista");
     expect(linha.classList.contains("mk-ferr")).toBe(true);
-    // os filtros rápidos à esquerda, os botões à direita
+    // a linha só com os filtros rápidos
     expect(linha.firstElementChild?.hasAttribute("data-b1-fr-slot")).toBe(true);
-    const botoes = /** @type {HTMLElement} */ (linha.querySelector(".mk-ferr__btns"));
-    expect(botoes).toBeTruthy();
-    const lupa = within(botoes).getByTestId("busca-da-tela");
+    expect(linha.children).toHaveLength(1);
+    const extras = screen.getByTestId("mk-dial-extras");
+    const lupa = within(extras).getByTestId("busca-da-tela");
+    expect(extras.querySelector("button")).toBe(lupa);
     expect(lupa.getAttribute("aria-label")).toBe("Pesquisar");
-    expect(lupa.getAttribute("aria-haspopup")).toBe("dialog");
     expect(lupa.getAttribute("aria-expanded")).toBe("false");
     expect(lupa.classList.contains("is-filter-on")).toBe(false);
     expect(lido.busca).toBeNull();
     expect(lido.menu).toBeNull();
   });
 
-  it("P2: o toque abre a folha \"Pesquisar\" com o foco no campo; o ✕ fecha sem aplicar nada", async () => {
+  it("P2: o toque abre a barra em cima do teclado com o foco no campo; o \"Cancelar\" fecha sem mudar a busca", async () => {
     tela(true);
     const { props } = montar();
     fireEvent.click(screen.getByTestId("busca-da-tela"));
-    const folha = screen.getByRole("dialog", { name: "Pesquisar" });
-    expect(folha.classList.contains("mk-pesquisa-sheet")).toBe(true);
-    const campo = within(within(folha).getByTestId("mk-pesquisa-campo")).getByPlaceholderText("Buscar…");
+    const barra = screen.getByRole("search");
+    expect(barra.getAttribute("data-testid")).toBe("mk-pesquisa-teclado");
+    expect(screen.queryByRole("dialog", { name: "Pesquisar" })).toBeNull();
+    const campo = within(barra).getByPlaceholderText("Buscar…");
     await waitFor(() => expect(document.activeElement).toBe(campo));
-    expect(screen.getByTestId("busca-da-tela").getAttribute("aria-expanded")).toBe("true");
-    // a linha do filtro continua no lugar (a folha abre por cima)
+    // a linha do filtro continua no lugar; a pilha sai enquanto a barra está aberta
     expect(screen.getByTestId("mk-ferramentas-da-lista")).toBeTruthy();
-    fireEvent.click(within(folha).getByRole("button", { name: "Fechar" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Pesquisar" })).toBeNull());
+    expect(screen.queryByTestId("mk-dial")).toBeNull();
+    fireEvent.click(within(barra).getByTestId("mk-pesquisa-teclado-cancelar"));
+    expect(screen.queryByRole("search")).toBeNull();
     expect(screen.getByTestId("busca-da-tela").getAttribute("aria-expanded")).toBe("false");
-    expect(props.onSearchChange).not.toHaveBeenCalled();
-    expect(props.onSearchApply).not.toHaveBeenCalled();
+    // o "Cancelar" volta ao que estava aplicado (nada): a busca continua vazia
+    expect(props.onSearchChange).toHaveBeenLastCalledWith("");
+    expect(props.onSearchApply).toHaveBeenLastCalledWith("");
     // um novo toque na lupa abre de novo
     fireEvent.click(screen.getByTestId("busca-da-tela"));
-    expect(screen.getByRole("dialog", { name: "Pesquisar" })).toBeTruthy();
+    expect(screen.getByRole("search")).toBeTruthy();
   });
 
-  it("P3: com busca aplicada a lupa fica marcada e nenhuma folha aberta; o \"Limpar pesquisa\" do ⚡ tira a busca", async () => {
+  it("P3: com busca aplicada a lupa fica marcada e nenhuma barra aberta; o \"Limpar pesquisa\" do ⚡ tira a busca", async () => {
     tela(true);
     const { props } = montar({ searchValue: "lote 7", searchCommittedValue: "lote 7", searchActive: true });
-    expect(screen.queryByRole("dialog", { name: "Pesquisar" })).toBeNull();
+    expect(screen.queryByRole("search")).toBeNull();
     const lupa = screen.getByTestId("busca-da-tela");
     expect(lupa.getAttribute("aria-expanded")).toBe("false");
     expect(lupa.classList.contains("is-filter-on")).toBe(true);
@@ -173,17 +178,19 @@ describe("P5 — o cabeçalho do celular sem a lupa e sem o ⚡", () => {
     expect(chrome).not.toMatch(/usePublishBuscaDaTela\(/);
     expect(chrome).not.toMatch(/usePublishMenuDaTela\(/);
     expect(chrome).toMatch(/data-testid="busca-da-tela"/);
-    // D-PROD-524: a lupa abre a folha "Pesquisar"; a barra no topo saiu
-    expect(chrome).toMatch(/<FolhaDePesquisa/);
+    // D-PROD-530: a lupa abre a barra em cima do teclado; a folha "Pesquisar" e a barra no topo saíram
+    expect(chrome).toMatch(/<BarraDePesquisaNoTeclado/);
+    expect(chrome).not.toMatch(/FolhaDePesquisa/);
     expect(chrome).not.toMatch(/mk-busca-da-lista|mk-busca-topo|is-com-busca/);
   });
 
-  it("o desenho da linha e da folha de pesquisa está no Design System do celular", () => {
+  it("o desenho da linha e da barra de pesquisa está no Design System do celular", () => {
     expect(ler("src/index.css")).toMatch(/@import "\.\/styles\/ds-celular-d521\.css";/);
     const css = ler("src/styles/ds-celular-d521.css");
     expect(css).toMatch(/\.mk-ferr__btns:not\(/);
-    // D-PROD-524: os registros que casam, em linhas da folha "Pesquisar"; a barra no topo e a de baixo saíram
-    expect(css).toMatch(/\.mk-pesquisa__op:not\([^)]*\) \{[^}]*min-height: 48px;/);
+    // D-PROD-530: a barra em cima do teclado; a folha "Pesquisar", a barra no topo e a de baixo antiga saíram
+    expect(css).toMatch(/\.mk-pesquisa-teclado:not\([^)]*\) \{[^}]*position: fixed;/);
+    expect(css).not.toMatch(/mk-pesquisa__op/);
     expect(css).not.toMatch(/mk-busca-topo|is-com-busca|mk-busca-baixo/);
   });
 });

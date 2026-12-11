@@ -14311,6 +14311,22 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - Links: rodapé da entrada, menu da conta no computador e seção "Privacidade e ajuda" na folha da conta do celular e no pop-up do iPhone.
   - Rewrites: `/excluir-conta` e também `/Excluir-Conta` (cada palavra em maiúscula). Em produção, as quatro rotas davam 404 porque a branch ainda não estava na `main`.
 
+## D-PROD-530 — Celular: a pesquisa em cima do teclado e os botões fixos
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: "consegue deixar ela em cima do teclado igual do iphone", "a pesquisa ela pode ficar em cima do botão de tipo de visualização" e "eles tão andando pela tela toda" · **Build novo do app:** não; chega pela atualização automática da página
+
+- **Decisão:**
+  1. Nas listas do celular (até 767 px), a pilha flutuante embaixo à direita fica, de cima para baixo: a lupa, a troca de visualização, o ⚡ (menu da tela) e o + verde. A lupa sai da linha das ferramentas (`.mk-ferr`), que fica só com os filtros rápidos; com uma pesquisa aplicada a lupa fica marcada. No registro em leitura a linha só guardava a lupa e saiu; a lupa vai para a pilha.
+  2. A pilha fica fixa: sai o recolher ao rolar da `CadastroMobileDial` (o estado, o ouvinte de rolagem e a classe `is-recolhido`) e o CSS que escondia ou descia o + e a cápsula. A pilha continua só nas telas de lista.
+  3. A lupa não abre mais a folha "Pesquisar" (no app do iPhone, a folha do sistema). Abre a barra de pesquisa em cima do teclado, como no app de referência (`BarraDePesquisaNoTeclado`): a cápsula com a lupa, o campo (foco ao abrir, letra de 16 px para o iPhone não aproximar a tela), o ⓧ quando há texto e o "Cancelar" à direita. A lista filtra enquanto se digita, sem tela nova: cada tecla muda o texto e a pesquisa é aplicada 200 ms depois. O Enter aplica na hora e fecha (o teclado sai e a pesquisa fica). O "Cancelar" volta ao que estava aplicado quando a barra abriu e fecha. Com a barra aberta, a pilha sai.
+  4. A barra fica fixa logo acima do teclado: o pé é a altura que a janela visível perdeu embaixo (`innerHeight − visualViewport.height − visualViewport.offsetTop`), medida a cada mudança da janela visível. Sem teclado (ou quando a própria página já encolheu), fica acima da barra de baixo, na altura do + (`calc(74px + var(--mk-tabbar-fundo))`).
+  5. A folha `FolhaDePesquisa` sai do código (ninguém mais a usa). As sugestões de registro da pesquisa continuam no tablet e no computador.
+  6. A folga embaixo da tabela do celular passa de 180 para 226 px, a altura da pilha com a lupa, porque a pilha não sai mais ao rolar.
+- **R14 (paridade):** a mesma pilha e a mesma barra no site no celular, no app do iPhone e no do Android.
+- **Não muda:** o computador e o tablet; a edição do registro (barra própria, sem pilha); as telas com pesquisa própria (Permissões, Bebedouros) usam o mesmo cromo; o "Limpar pesquisa" do ⚡; o ciclo da troca de visualização (D-PROD-524).
+- **Numeração:** a `main` indica `Próxima decisão: D-PROD-530`, que é esta (a D-PROD-529 é a da conta, PR #626); o marcador passa a D-PROD-531. Conferir de novo antes do merge (regra A5).
+- **Relatório:** [`MAIKE-PESQUISA-NO-TECLADO-D530-REPORT.md`](./MAIKE-PESQUISA-NO-TECLADO-D530-REPORT.md).
+
 ## D-PROD-529 — Conta: o menu do usuário e a Minha conta no modelo A, em grupos, com os ícones sem fundo
 
 **Data:** 2026-12-11 · **Origem:** pedido do proprietário ("não gostei do modelo de quando eu clico em usuário", "minha conta precisa organizar"); escolheu o modelo A melhorado, com "os ícones não precisa ter cores" e "não quero icones de fundos coloridos" · **Build novo do app:** não; chega pela atualização automática da página
@@ -14478,4 +14494,4 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Não muda:** os lançamentos, o rebanho, o mapa e as FKs de autoria.
 - **Relatório:** [`MAIKE-EXCLUIR-CONTA-D512-REPORT.md`](./MAIKE-EXCLUIR-CONTA-D512-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-530 -->
+<!-- Próxima decisão: D-PROD-531 -->

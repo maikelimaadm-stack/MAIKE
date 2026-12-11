@@ -4,13 +4,13 @@
  * listagem, ele só troca para os modelos […] toda vez que eu entrar no mobile ele sempre vai mostrar em card primeiro,
  * se eu clicar ele vai para tabela, se eu clicar de novo ele vai para registro".
  *
- *  S1. A lupa abre a folha "Pesquisar" (o padrão do "Configurar colunas"): o campo padrão com o foco e, embaixo, os
- *      registros que casam. Sem texto, "Digite para pesquisar"; sem resultado, "Nenhum registro encontrado".
- *  S2. O ✓ e o Enter aplicam e fecham; a lupa fica marcada; o "Limpar pesquisa" do ⚡ tira a pesquisa.
- *  S3. O ✕ descarta: volta ao que estava aplicado e fecha, sem aplicar.
- *  S4. Tocar num registro o escolhe (a tela decide); sem a escolha da tela, o rótulo vira a pesquisa.
- *  N1. No iPhone (app instalado com a lista do sistema): a folha do sistema com a barra de pesquisa da Apple; o
- *      "Filtrar" aplica, tocar num registro o escolhe, o "Cancelar" volta ao que estava aplicado.
+ * D-PROD-530 — a folha "Pesquisar" saiu: a lupa abre a barra em cima do teclado (ver `pesquisaNoTecladoD530.test.jsx`).
+ *
+ *  S1. A lupa abre a barra em cima do teclado, com o foco no campo; a lista filtra enquanto se digita.
+ *  S2. O Enter aplica e fecha; a lupa fica marcada; o "Limpar pesquisa" do ⚡ tira a pesquisa.
+ *  S3. O "Cancelar" volta ao que estava aplicado quando a barra abriu e fecha.
+ *  S4. A barra não abre a lista de registros: a própria lista filtra.
+ *  N1. No app do iPhone também é a barra da página (a folha do sistema não abre mais para a pesquisa).
  *  V1. A troca da visualização é um botão: a cada toque vai direto para a forma seguinte, sem abrir lista
  *      (Lista → Tabela → Registro → Lista…); só as formas que a tela tem; com uma forma só, sem o botão.
  *  V2. O celular abre a lista em cartões (`formaInicialDaLista`); o computador, em tabela.
@@ -142,14 +142,10 @@ function montar(p = {}) {
 }
 
 const lupa = () => screen.getByTestId("busca-da-tela");
-const folha = () => screen.getByRole("dialog", { name: "Pesquisar" });
-const semFolha = () => waitFor(() => expect(screen.queryByRole("dialog", { name: "Pesquisar" })).toBeNull());
-const campo = () => /** @type {HTMLInputElement} */ (within(screen.getByTestId("mk-pesquisa-campo")).getByRole("textbox"));
+const barra = () => screen.getByTestId("mk-pesquisa-teclado");
+const semBarra = () => expect(screen.queryByTestId("mk-pesquisa-teclado")).toBeNull();
+const campo = () => /** @type {HTMLInputElement} */ (screen.getByTestId("mk-pesquisa-teclado-campo"));
 const digitar = (/** @type {string} */ texto) => fireEvent.change(campo(), { target: { value: texto } });
-const linhas = () =>
-  Array.from(folha().querySelectorAll(".mk-pesquisa__op")).map((b) =>
-    Array.from(b.children).map((c) => c.textContent),
-  );
 
 /** Abre o ⚡ junto do Novo e devolve a folha dos itens. */
 async function abrirRaio() {
@@ -159,38 +155,28 @@ async function abrirRaio() {
   return screen.getByTestId("menu-da-tela-itens");
 }
 
-describe("S1 — a lupa abre a folha \"Pesquisar\", no padrão do \"Configurar colunas\"", () => {
-  it("abre com o foco no campo padrão; sem texto pede para digitar; os registros que casam em linhas", async () => {
+describe("S1 — D-PROD-530: a lupa abre a barra em cima do teclado (a folha \"Pesquisar\" saiu)", () => {
+  it("abre com o foco no campo; sem folha; a lista filtra enquanto se digita", async () => {
     tela(true);
-    montar();
-    expect(screen.queryByRole("dialog", { name: "Pesquisar" })).toBeNull();
-    expect(lupa().getAttribute("aria-haspopup")).toBe("dialog");
+    const { espioes } = montar();
+    semBarra();
+    expect(lupa().getAttribute("aria-haspopup")).toBeNull();
     expect(lupa().getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(lupa());
-    expect(folha().classList.contains("mk-pesquisa-sheet")).toBe(true);
-    expect(folha().classList.contains("mk-config-sheet")).toBe(true);
-    expect(lupa().getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getByTestId("mk-pesquisa-campo").classList.contains("mk-pill")).toBe(true);
+    expect(screen.queryByRole("dialog", { name: "Pesquisar" })).toBeNull();
+    expect(barra().getAttribute("role")).toBe("search");
     expect(campo().getAttribute("placeholder")).toBe("Buscar…");
-    await waitFor(() => expect(document.activeElement).toBe(campo()));
-    expect(within(folha()).getByText("Digite para pesquisar")).toBeTruthy();
-    expect(linhas()).toEqual([]);
-
+    expect(document.activeElement).toBe(campo());
     digitar("ang");
-    expect(linhas()).toEqual([
-      ["Angus", "Lote 1"],
-      ["Brangus", "Lote 2"],
-    ]);
-    expect(within(folha()).queryByText("Digite para pesquisar")).toBeNull();
-
-    digitar("zebu");
-    expect(linhas()).toEqual([]);
-    expect(within(folha()).getByText("Nenhum registro encontrado")).toBeTruthy();
+    expect(espioes.mudar).toHaveBeenLastCalledWith("ang");
+    await waitFor(() => expect(espioes.aplicar).toHaveBeenLastCalledWith("ang"));
+    // a barra continua aberta: nada de tela nova
+    expect(barra()).toBeTruthy();
   });
 });
 
-describe("S2 — o ✓ e o Enter aplicam; a lupa marcada; o \"Limpar pesquisa\" do ⚡", () => {
-  it("o ✓ aplica e fecha; a lupa fica marcada; o ⚡ ganha \"Limpar pesquisa\", que tira a pesquisa", async () => {
+describe("S2 — o Enter aplica; a lupa marcada; o \"Limpar pesquisa\" do ⚡", () => {
+  it("o Enter aplica e fecha; a lupa fica marcada; o ⚡ ganha \"Limpar pesquisa\", que tira a pesquisa", async () => {
     tela(true);
     const { espioes } = montar();
     expect(lupa().classList.contains("is-filter-on")).toBe(false);
@@ -201,9 +187,9 @@ describe("S2 — o ✓ e o Enter aplicam; a lupa marcada; o \"Limpar pesquisa\" 
 
     fireEvent.click(lupa());
     digitar("bra");
-    fireEvent.click(within(folha()).getByRole("button", { name: "Aplicar pesquisa" }));
+    fireEvent.keyDown(campo(), { key: "Enter" });
     expect(espioes.aplicar).toHaveBeenCalledWith("bra");
-    await semFolha();
+    semBarra();
     expect(lupa().classList.contains("is-filter-on")).toBe(true);
     expect(lupa().getAttribute("aria-expanded")).toBe("false");
 
@@ -227,170 +213,49 @@ describe("S2 — o ✓ e o Enter aplicam; a lupa marcada; o \"Limpar pesquisa\" 
     expect(espioes.mudar).toHaveBeenLastCalledWith("");
     expect(espioes.aplicar).toHaveBeenLastCalledWith("");
   });
-
-  it("o Enter no campo aplica e fecha", async () => {
-    tela(true);
-    const { espioes } = montar();
-    fireEvent.click(lupa());
-    digitar("can");
-    fireEvent.keyDown(campo(), { key: "Enter" });
-    expect(espioes.aplicar).toHaveBeenCalledWith("can");
-    await semFolha();
-    expect(lupa().classList.contains("is-filter-on")).toBe(true);
-  });
 });
 
-describe("S3 — o ✕ descarta", () => {
-  it("volta ao que estava aplicado e fecha, sem aplicar", async () => {
+describe("S3 — o \"Cancelar\" volta ao que estava aplicado", () => {
+  it("volta ao aplicado quando a barra abriu e fecha", () => {
     tela(true);
     const { espioes } = montar({ inicial: "angus", aplicado: "angus" });
     expect(lupa().classList.contains("is-filter-on")).toBe(true);
     fireEvent.click(lupa());
     expect(campo().value).toBe("angus");
     digitar("bra");
-    fireEvent.click(within(folha()).getByRole("button", { name: "Fechar" }));
-    await semFolha();
+    fireEvent.click(screen.getByTestId("mk-pesquisa-teclado-cancelar"));
+    semBarra();
     expect(espioes.mudar).toHaveBeenLastCalledWith("angus");
-    expect(espioes.aplicar).not.toHaveBeenCalled();
+    expect(espioes.aplicar).toHaveBeenLastCalledWith("angus");
     fireEvent.click(lupa());
     expect(campo().value).toBe("angus");
   });
-
-  it("sem mudança, o ✕ só fecha", async () => {
-    tela(true);
-    const { espioes } = montar();
-    fireEvent.click(lupa());
-    fireEvent.click(within(folha()).getByRole("button", { name: "Fechar" }));
-    await semFolha();
-    expect(espioes.mudar).not.toHaveBeenCalled();
-    expect(espioes.aplicar).not.toHaveBeenCalled();
-  });
 });
 
-describe("S4 — tocar num registro", () => {
-  it("com a escolha da tela: chama a escolha com o registro e fecha", async () => {
+describe("S4 — a barra não abre a lista de registros", () => {
+  it("a própria lista filtra: nenhum registro para tocar na barra", () => {
     tela(true);
     const { espioes } = montar();
     fireEvent.click(lupa());
     digitar("ang");
-    fireEvent.click(within(folha()).getByRole("option", { name: /Brangus/ }));
-    expect(espioes.escolher).toHaveBeenCalledWith(REGISTROS[1]);
-    expect(espioes.aplicar).not.toHaveBeenCalled();
-    await semFolha();
-  });
-
-  it("sem a escolha da tela: o rótulo vira a pesquisa aplicada", async () => {
-    tela(true);
-    const { espioes } = montar({ comEscolha: false });
-    fireEvent.click(lupa());
-    digitar("can");
-    fireEvent.click(within(folha()).getByRole("option", { name: /Canchim/ }));
-    expect(espioes.mudar).toHaveBeenLastCalledWith("Canchim");
-    expect(espioes.aplicar).toHaveBeenCalledWith("Canchim");
-    await semFolha();
-    expect(lupa().classList.contains("is-filter-on")).toBe(true);
+    expect(within(barra()).queryAllByRole("option")).toHaveLength(0);
+    expect(espioes.escolher).not.toHaveBeenCalled();
   });
 });
 
-describe("N1 — no iPhone, a folha do sistema com a barra de pesquisa da Apple", () => {
-  /** @param {Omit<Parameters<typeof Lista>[0], "espioes">} [p] */
-  async function abrirNoSistema(p) {
+describe("N1 — no iPhone também é a barra da página (a folha do sistema saiu, D-PROD-530)", () => {
+  it("com a lista do sistema ligada, a lupa não abre a folha do sistema: abre a barra em cima do teclado", async () => {
     tela(true);
     nativo.disponivel = true;
-    const r = montar(p);
+    montar({ inicial: "ang" });
     await act(async () => {
       fireEvent.click(lupa());
     });
-    return r;
-  }
-
-  it("o pedido: título \"Pesquisar\", pesquisa da página, \"Filtrar\", o texto atual e o teclado aberto; sem a folha da página", async () => {
-    await abrirNoSistema({ inicial: "ang", aplicado: "" });
-    expect(nativo.abrir).toHaveBeenCalledTimes(1);
-    const pedido = nativo.abrir.mock.calls[0][0];
-    expect(pedido).toMatchObject({
-      titulo: "Pesquisar",
-      remota: true,
-      pesquisa: true,
-      acao: "Filtrar",
-      termo: "ang",
-      focar: true,
-      dica: "Buscar",
-      multipla: false,
-    });
-    expect(pedido.opcoes).toEqual([
-      { id: "a", rotulo: "Angus", detalhe: "Lote 1" },
-      { id: "b", rotulo: "Brangus", detalhe: "Lote 2" },
-    ]);
-    expect(screen.queryByRole("dialog", { name: "Pesquisar" })).toBeNull();
-    expect(screen.queryByTestId("mk-pesquisa-campo")).toBeNull();
-    expect(lupa().getAttribute("aria-expanded")).toBe("true");
-  });
-
-  it("o texto digitado no sistema volta para a página, que manda os registros que casam", async () => {
-    const { espioes } = await abrirNoSistema();
-    expect(nativo.abrir.mock.calls[0][0].vazio).toBe("Digite para pesquisar");
-    await act(async () => {
-      nativo.ouvintes.aoPesquisar("can");
-    });
-    expect(espioes.mudar).toHaveBeenCalledWith("can");
-    await waitFor(() =>
-      expect(nativo.atualizar).toHaveBeenCalledWith(expect.objectContaining({ opcoes: [{ id: "c", rotulo: "Canchim" }] })),
-    );
-  });
-
-  it("o \"Filtrar\" aplica o texto pesquisado e fecha", async () => {
-    const { espioes } = await abrirNoSistema();
-    await act(async () => {
-      nativo.fim.resolver({ acao: true, termo: "bra" });
-    });
-    expect(espioes.aplicar).toHaveBeenCalledWith("bra");
-    expect(espioes.mudar).not.toHaveBeenCalled();
-    expect(lupa().getAttribute("aria-expanded")).toBe("false");
-    expect(lupa().classList.contains("is-filter-on")).toBe(true);
-    expect(nativo.fechar).toHaveBeenCalled();
-  });
-
-  it("limpar a busca no sistema e tocar em \"Filtrar\" tira a pesquisa (não volta o texto anterior)", async () => {
-    const { espioes } = await abrirNoSistema({ inicial: "angus", aplicado: "angus" });
-    await act(async () => {
-      nativo.fim.resolver({ acao: true, termo: "" });
-    });
-    expect(espioes.aplicar).toHaveBeenLastCalledWith("");
-    expect(lupa().classList.contains("is-filter-on")).toBe(false);
-  });
-
-  it("tocar num registro chama a escolha da tela", async () => {
-    const { espioes } = await abrirNoSistema({ inicial: "ang" });
-    await act(async () => {
-      nativo.fim.resolver({ ids: ["b"] });
-    });
-    expect(espioes.escolher).toHaveBeenCalledWith(REGISTROS[1]);
-    expect(espioes.aplicar).not.toHaveBeenCalled();
-    expect(espioes.mudar).not.toHaveBeenCalled();
-    expect(lupa().getAttribute("aria-expanded")).toBe("false");
-  });
-
-  it("o \"Cancelar\" volta ao que estava aplicado, sem aplicar", async () => {
-    const { espioes } = await abrirNoSistema({ inicial: "angus", aplicado: "angus" });
-    expect(nativo.abrir.mock.calls[0][0].termo).toBe("angus");
-    await act(async () => {
-      nativo.ouvintes.aoPesquisar("bra");
-    });
-    await act(async () => {
-      nativo.fim.resolver({ ids: [] });
-    });
-    expect(espioes.mudar).toHaveBeenLastCalledWith("angus");
-    expect(espioes.aplicar).not.toHaveBeenCalled();
-    expect(lupa().getAttribute("aria-expanded")).toBe("false");
-  });
-
-  it("o sistema recusou: a folha da página abre no lugar", async () => {
-    await abrirNoSistema();
-    await act(async () => {
-      nativo.fim.recusar(new Error("ocupado"));
-    });
-    expect(folha().classList.contains("mk-pesquisa-sheet")).toBe(true);
+    expect(nativo.abrir).not.toHaveBeenCalled();
+    expect(barra()).toBeTruthy();
+    expect(campo().value).toBe("ang");
+    // aberta a barra, a pilha flutuante (com a lupa) sai
+    expect(screen.queryByTestId("busca-da-tela")).toBeNull();
   });
 });
 

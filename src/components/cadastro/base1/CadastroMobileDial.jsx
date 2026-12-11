@@ -3,20 +3,19 @@ import { createPortal } from "react-dom";
 import { Plus } from "lucide-react";
 
 /**
- * Botão flutuante de ações no celular (Speed Dial, `.mk-dial` do modelo visual de referência):
- * abre leque de ações com véu e recolhe automaticamente ao rolar para baixo.
+ * Botão flutuante de ações no celular (Speed Dial, `.mk-dial` do modelo visual de referência): abre leque de ações
+ * com véu. D-PROD-530: a pilha fica fixa no lugar enquanto a lista rola (não some nem desce ao rolar).
  *
  * @param {{
  *   acoes: Array<{ key: string, label: string, icon: React.ReactNode, tone?: string, onSelect: () => void }>,
  *   rotulo?: string,
  *   extras?: React.ReactNode,
  *   acimaDaSelecao?: boolean,
- * }} props `extras`: botões redondos ao lado do botão (troca de visualização e ⚡ da lista — D-PROD-522);
+ * }} props `extras`: botões redondos em cima do botão (lupa, troca de visualização e ⚡ da lista — D-PROD-522/529);
  *   `acimaDaSelecao`: com a barra do modo de seleção à vista, a cápsula sobe para ficar acima dela
  */
 export default function CadastroMobileDial({ acoes, rotulo = "Ações", extras = null, acimaDaSelecao = false }) {
   const [aberto, setAberto] = useState(false);
-  const [recolhido, setRecolhido] = useState(false);
 
   useEffect(() => {
     if (!aberto) return undefined;
@@ -27,31 +26,11 @@ export default function CadastroMobileDial({ acoes, rotulo = "Ações", extras =
     return () => window.removeEventListener("keydown", onKey);
   }, [aberto]);
 
-  useEffect(() => {
-    const pos = new WeakMap();
-    const onScroll = (e) => {
-      const alvo = e.target instanceof Element ? e.target : document.scrollingElement;
-      if (!alvo) return;
-      const atual = alvo.scrollTop;
-      const anterior = pos.get(alvo) ?? 0;
-      pos.set(alvo, atual);
-      if (atual - anterior > 6) setRecolhido(true);
-      else if (anterior - atual > 6 || atual <= 0) setRecolhido(false);
-    };
-    document.addEventListener("scroll", onScroll, { capture: true, passive: true });
-    return () => document.removeEventListener("scroll", onScroll, { capture: true });
-  }, []);
-
   if ((!acoes?.length && !extras) || typeof document === "undefined") return null;
 
   return createPortal(
     <div
-      className={[
-        "mk-dial",
-        aberto && "is-open",
-        acimaDaSelecao && "is-acima-da-selecao",
-        recolhido && !aberto && "is-recolhido",
-      ]
+      className={["mk-dial", aberto && "is-open", acimaDaSelecao && "is-acima-da-selecao"]
         .filter(Boolean)
         .join(" ")}
       data-testid="mk-dial"
