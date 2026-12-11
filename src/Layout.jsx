@@ -509,6 +509,15 @@ function LayoutShell({ children, currentPageName }) {
     setMobileMenuOpen(false);
     setMobileModuloId(null);
   };
+  // D-PROD-533: as entradas do histórico abertas pela lista de Módulos (o voltar delas reabre o módulo).
+  const telasAbertasPelosModulos = useRef(/** @type {Set<string>} */ (new Set()));
+  const telaPedidaPelosModulos = useRef(/** @type {string | null} */ (null));
+  useEffect(() => {
+    if (telaPedidaPelosModulos.current && telaPedidaPelosModulos.current === location.pathname) {
+      telasAbertasPelosModulos.current.add(location.key);
+    }
+    telaPedidaPelosModulos.current = null;
+  }, [location.key, location.pathname]);
 
   let mobileTitle = currentMenuPage?.title || (naInicio ? 'Início' : 'Mapa Geral');
   let mobileSubtitle = empresaNome;
@@ -533,7 +542,16 @@ function LayoutShell({ children, currentPageName }) {
   } else if (mobileRecord) {
     mobileBack = { label: 'Voltar para a lista', run: () => mobileRecord.onBack?.() };
   } else if (!isRoot) {
-    mobileBack = { label: 'Voltar', run: () => abrirModulos(moduloDaPagina) };
+    // D-PROD-533: a tela aberta pelos Módulos volta para as telas do módulo; a aberta de outro lugar (menu do
+    // usuário, outra tela, uma aba) volta para a tela de onde veio. Sem tela anterior no app, vai para os Módulos.
+    const chave = location.key;
+    mobileBack = {
+      label: 'Voltar',
+      run: () => {
+        if (telasAbertasPelosModulos.current.has(chave) || chave === 'default') abrirModulos(moduloDaPagina);
+        else navigate(-1);
+      }
+    };
   }
 
   const mobileHeaderBorder = mobileMenuOpen || !shellMobile.listChrome || Boolean(mobileRecord?.editing);
@@ -1111,6 +1129,7 @@ function LayoutShell({ children, currentPageName }) {
             moduloAtualId={moduloDaPagina}
             paginaAtualUrl={currentMenuPage?.url || null}
             onAbrirTela={(e, url) => {
+              telaPedidaPelosModulos.current = createPageUrl(url);
               aoClicarMenu(e, createPageUrl(url));
               fecharModulos();
             }}
