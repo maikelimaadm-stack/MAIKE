@@ -1,9 +1,10 @@
 /**
- * D-PROD-533 — o voltar do cabeçalho do celular (e o deslizar da borda e o voltar do Android, que fazem o mesmo).
+ * D-PROD-548 — o voltar do cabeçalho do celular (e o deslizar da borda e o voltar do Android, que fazem o mesmo).
  * O proprietário: "as telas não voltam no lugar certo". A tela aberta pela lista de Módulos continua voltando para as
  * telas do módulo; a aberta de outro lugar (o menu do usuário, outra tela) volta para a tela de onde veio.
  *   V1: Minha conta pelo menu do usuário → voltar → a tela de antes.
  *   V2: sem tela anterior no app → voltar → Módulos.
+ *   V3: endereço corrigido por redirecionamento (chave nova, posição 0 no histórico) → voltar → Módulos.
  */
 import React from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -48,7 +49,7 @@ function OndeEstou() {
   return <span data-testid="onde">{l.pathname}</span>;
 }
 
-async function montar(/** @type {string[]} */ entradas) {
+async function montar(/** @type {any[]} */ entradas) {
   const { default: Layout } = await import("@/Layout");
   const { AuthProvider } = await import("@/lib/AuthContext");
   const { BootSplashProvider } = await import("@/lib/bootSplashContext");
@@ -93,9 +94,12 @@ beforeEach(() => {
     })
   );
 });
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  window.history.replaceState(null, "");
+});
 
-describe("D-PROD-533 — o voltar leva para a tela de onde a pessoa veio", () => {
+describe("D-PROD-548 — o voltar leva para a tela de onde a pessoa veio", () => {
   it("V1: a Minha conta aberta pelo menu do usuário volta para a tela de antes, não para os Módulos", async () => {
     await montar(["/cadastrolotes"]);
     await clicar(await screen.findByTestId("botao-da-conta"));
@@ -108,6 +112,15 @@ describe("D-PROD-533 — o voltar leva para a tela de onde a pessoa veio", () =>
 
   it("V2: sem tela anterior no app, o voltar abre os Módulos como antes", async () => {
     await montar(["/minhaconta"]);
+    await waitFor(() => expect(voltar()).not.toBeNull());
+    await clicar(voltar());
+    expect(screen.getByTestId("onde").textContent).toBe("/minhaconta");
+    await waitFor(() => expect(document.querySelector(".mk-mods__row")).not.toBeNull());
+  });
+
+  it("V3: aberta direto com o endereço corrigido por redirecionamento, o voltar abre os Módulos", async () => {
+    window.history.replaceState({ idx: 0, key: "corrigida" }, "");
+    await montar([{ pathname: "/minhaconta", key: "corrigida" }]);
     await waitFor(() => expect(voltar()).not.toBeNull());
     await clicar(voltar());
     expect(screen.getByTestId("onde").textContent).toBe("/minhaconta");

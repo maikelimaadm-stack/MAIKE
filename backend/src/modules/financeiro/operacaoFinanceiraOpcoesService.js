@@ -15,6 +15,7 @@ import { caminhosDe } from '../gestao/naturezaFinanceiraService.js';
 import { escaparCuringasLike } from '../usuarios/usuarioRepository.js';
 import { CASAS_QUANTIDADE, ZERO, dec, texto } from './decimalFinanceiro.js';
 import { ID_DE_CURSOR } from '../../shared/pagination/keysetCursor.js';
+import { locaisComRegistroPorProduto } from '../estoqueFisico/locaisComRegistro.js';
 
 export const LIMITE_OPCOES_PADRAO = 50;
 export const LIMITE_OPCOES_MAXIMO = 100;
@@ -104,8 +105,9 @@ export const opcoesProdutos = async (contexto, query = {}) => {
     select: { id: true, numero_produto: true, nome_produto: true, unidade_principal_estoque: true, peso_por_saco_kg: true, estoque_atual: true, unidadesConversao: SELECT_CONVERSOES },
     limit,
     cursor,
-    mapear: async (linhas) =>
-      linhas.map((p) => ({
+    mapear: async (linhas) => {
+      const registros = await locaisComRegistroPorProduto(prisma, auth.clienteId, empresaId, linhas.map((p) => p.id));
+      return linhas.map((p) => ({
         id: p.id,
         numero: p.numero_produto,
         nome: p.nome_produto,
@@ -114,7 +116,11 @@ export const opcoesProdutos = async (contexto, query = {}) => {
         estoque_atual: texto(p.estoque_atual, CASAS_QUANTIDADE),
         // D-PROD-288: unidades de conversão ativas (compra e venda escolhem a unidade; o servidor converte).
         unidades_conversao: listarConversoesPublicas(p).filter((c) => c.ativa),
-      })),
+        // D-PROD-531: os depósitos com registro de estoque do produto (mesmo com saldo zero): o local da VENDA só
+        // oferece estes; a compra (entrada) continua com todos.
+        locais_estoque_ids: registros.get(p.id) ?? [],
+      }));
+    },
   });
 };
 

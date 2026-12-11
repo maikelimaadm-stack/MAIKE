@@ -674,6 +674,8 @@ model TipoAtividade {
   tiposTarefa  TipoTarefa[]
   etapasModeloProcesso ModeloProcessoEtapa[]
   etapasProcessoArea   ProcessoAreaEtapa[]
+  // ATIVIDADES-G1 — lançamentos avulsos deste tipo. Pendente do GO (migration 20261219100000_atividades_avulsa).
+  apontamentosAvulsos  ApontamentoAtividade[] @relation("ApontamentoAvulsoTipo")
 
   @@unique([cliente_id, id])
   @@unique([cliente_id, grupo_atividade_id, nome])
@@ -820,9 +822,16 @@ model ApontamentoAtividade {
   id                     String   @id @default(cuid())
   cliente_id             String   @db.VarChar(64)
   empresa_id             String   @db.VarChar(64)
-  processo_area_etapa_id String   @db.VarChar(64)
+  /// ATIVIDADES-G1 — nulo no lançamento AVULSO (sem planejamento): aí vale o pasto + o tipo abaixo. Pendente do GO.
+  processo_area_etapa_id String?  @db.VarChar(64)
+  /// ATIVIDADES-G1 — o pasto e o tipo do lançamento AVULSO, com os nomes gravados. Nulos no lançamento do planejamento.
+  area_id                String?  @db.VarChar(64)
+  area_nome              String?  @db.VarChar(255)
+  tipo_atividade_id      String?  @db.VarChar(64)
+  tipo_atividade_nome    String?  @db.VarChar(255)
   data                   DateTime @db.Date
-  quantidade             Decimal  @db.Decimal(14, 4)
+  /// D-PROD-531 — a área (ou h/m/un) do lançamento é opcional: nula = não informada (conta como 0 no feito). Pendente do GO.
+  quantidade             Decimal? @db.Decimal(14, 4)
   medido_em              String   @db.VarChar(16)
   concluiu_etapa         Boolean  @default(false)
   observacao             String?  @db.VarChar(2000)
@@ -835,7 +844,9 @@ model ApontamentoAtividade {
 
   cliente  Cliente                       @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
   empresa  Empresa                       @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
-  etapa    ProcessoAreaEtapa             @relation(fields: [cliente_id, processo_area_etapa_id], references: [cliente_id, id], onDelete: Restrict)
+  etapa    ProcessoAreaEtapa?            @relation(fields: [cliente_id, processo_area_etapa_id], references: [cliente_id, id], onDelete: Restrict)
+  avulsoArea AreaPastagem?               @relation("ApontamentoAvulsoArea", fields: [cliente_id, area_id], references: [cliente_id, id], onDelete: Restrict)
+  avulsoTipo TipoAtividade?              @relation("ApontamentoAvulsoTipo", fields: [cliente_id, tipo_atividade_id], references: [cliente_id, id], onDelete: Restrict)
   produtos ApontamentoAtividadeProduto[] // ATIVIDADES-E1
   maquinas ApontamentoAtividadeMaquina[] // ATIVIDADES-E2
   maoObra  ApontamentoAtividadeMaoObra[]
@@ -843,6 +854,8 @@ model ApontamentoAtividade {
   @@unique([cliente_id, id])
   @@index([cliente_id, processo_area_etapa_id, data])
   @@index([cliente_id, empresa_id])
+  @@index([cliente_id, area_id])
+  @@index([cliente_id, tipo_atividade_id])
 }
 
 /// ATIVIDADES-E1 — produto previsto numa etapa do Modelo de processo, com a dose por hectare na unidade de estoque do produto.
@@ -1338,6 +1351,8 @@ model AreaPastagem {
   medicoesForragem MedicaoForragem[]
   // ATIVIDADES-C — processos aplicados no pasto (RESTRICT: área com processo não sai).
   processosArea ProcessoArea[]
+  // ATIVIDADES-G1 — lançamentos avulsos no pasto (sem planejamento). Pendente do GO (migration 20261219100000_atividades_avulsa).
+  apontamentosAvulsos ApontamentoAtividade[] @relation("ApontamentoAvulsoArea")
   @@unique([cliente_id, numero_area])
   @@unique([cliente_id, id])
   @@index([cliente_id, empresa_id])

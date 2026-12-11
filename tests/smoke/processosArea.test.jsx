@@ -74,6 +74,10 @@ import {
   corpoDeEdicao,
   corpoDoApontamento,
   corpoDaEdicaoDoApontamento,
+  corpoDoAvulso,
+  corpoDaEdicaoDoAvulso,
+  lotesDeEnvio,
+  produtosDeEnvio,
 } from "@/apis/tarefas/processoAreaNativePort.js";
 import { ApiError, API_ERROR_CODES, getApiErrorMessage } from "@/apis/_core/ApiError";
 import ProcessosArea from "@/pages/ProcessosArea";
@@ -1011,9 +1015,20 @@ describe("ATIVIDADES-F1 — custo (só com a permissão ver_custo, que o servido
       { area_id: "a3", area_nome: "SEM PERMISSÃO", area_tamanho_ha: 10, situacao: "ABERTO" },
     ]);
     expect(linhas).toEqual([
-      { area_id: "a1", area_nome: "PASTO 1", area_tamanho_ha: 40, processos: 2, produtos: 0.3, maquinas: 100, mao_de_obra: 0, total: 100.3, por_ha: 2.51, linhas_sem_custo: 2 },
-      { area_id: "a2", area_nome: "PASTO 2", area_tamanho_ha: null, processos: 1, produtos: 5, maquinas: 0, mao_de_obra: 0, total: 5, por_ha: null, linhas_sem_custo: 0 },
+      { area_id: "a1", area_nome: "PASTO 1", area_tamanho_ha: 40, processos: 2, avulsos: 0, produtos: 0.3, maquinas: 100, mao_de_obra: 0, total: 100.3, por_ha: 2.51, linhas_sem_custo: 2 },
+      { area_id: "a2", area_nome: "PASTO 2", area_tamanho_ha: null, processos: 1, avulsos: 0, produtos: 5, maquinas: 0, mao_de_obra: 0, total: 5, por_ha: null, linhas_sem_custo: 0 },
     ]);
+  });
+
+  it("o lançamento sem planejamento entra no total do pasto, sem contar como processo", () => {
+    const linhas = custoPorPasto(
+      [{ area_id: "a1", area_nome: "PASTO 1", area_tamanho_ha: 40, situacao: "ABERTO", custo: { produtos: 1, maquinas: 0, mao_de_obra: 0, total: 1, linhas_sem_custo: 0 } }],
+      [
+        { area_id: "a1", area_nome: "PASTO 1", custo: { produtos: 0, maquinas: 4, mao_de_obra: 0, total: 4, linhas_sem_custo: 0 } },
+        { area_id: "a1", area_nome: "PASTO 1" },
+      ],
+    );
+    expect(linhas[0]).toMatchObject({ processos: 1, avulsos: 1, maquinas: 4, total: 5 });
   });
 
   it("a janela Custo por pasto lista as áreas e avisa das linhas sem custo", () => {
@@ -1073,5 +1088,31 @@ describe("ATIVIDADES-F1 — preferências dos cartões seguem a chave da tela", 
     expect(result.current.cardsPerRow).toBe(2);
     localStorage.removeItem("chave_teste_custo_cardFields");
     localStorage.removeItem("chave_teste_custo_cardsPerRow");
+  });
+});
+
+describe("D-PROD-531 — a porta: lotes escolhidos e área opcional", () => {
+  it("manda `lotes` só com a escolha manual (formato das outras saídas); sem ela, nada (FEFO)", () => {
+    const linha = { produto_id: "p1", local_estoque_id: "d1", unidade: "KG", quantidade: "20" };
+    expect(produtosDeEnvio([linha])[0]).not.toHaveProperty("lotes");
+    expect(produtosDeEnvio([{ ...linha, lotes: null }])[0]).not.toHaveProperty("lotes");
+    expect(produtosDeEnvio([{ ...linha, lotes: [] }])[0]).not.toHaveProperty("lotes");
+    expect(
+      produtosDeEnvio([{ ...linha, lotes: [{ id: "l1", quantidade: "12,5" }, { lote_id: "l2", quantidade: "7.5" }, { estoque_lote_nota_id: "l3", quantidade: "0" }] }])[0].lotes,
+    ).toEqual([
+      { estoque_lote_nota_id: "l1", quantidade: "12.5" },
+      { estoque_lote_nota_id: "l2", quantidade: "7.5" },
+    ]);
+    const convertida = produtosDeEnvio([{ ...linha, unidade_lancamento: "CX", quantidade_lancamento: "2", quantidade_estoque: "20", lotes: [{ id: "l1", quantidade: "20" }] }])[0];
+    expect(convertida).toEqual({ produto_id: "p1", local_estoque_id: "d1", unidade_lancamento: "CX", quantidade_lancamento: "2", quantidade: "20", lotes: [{ estoque_lote_nota_id: "l1", quantidade: "20" }] });
+    expect(lotesDeEnvio([{ id: "", quantidade: "3" }])).toBeNull();
+  });
+
+  it("área vazia vai nula no lançar e na edição (apaga); sem o campo, a edição não manda", () => {
+    expect(corpoDoApontamento({ data: "2027-01-10", quantidade: "" }).quantidade).toBeNull();
+    expect(corpoDoAvulso({ data: "2027-01-10", empresa_id: "e", area_id: "a", tipo_atividade_id: "t" }).quantidade).toBeNull();
+    expect(corpoDaEdicaoDoApontamento({ quantidade: "" })).toEqual({ quantidade: null });
+    expect(corpoDaEdicaoDoAvulso({ quantidade: null })).toEqual({ quantidade: null });
+    expect(corpoDaEdicaoDoApontamento({ observacao: "x" })).not.toHaveProperty("quantidade");
   });
 });

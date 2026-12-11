@@ -34,6 +34,10 @@ import {
   cancelarProcessoArea,
   deleteProcessoArea,
   lancarApontamentoProcessoArea,
+  listarAtividadesAvulsas,
+  lancarAtividadeAvulsa,
+  editarAtividadeAvulsa,
+  excluirAtividadeAvulsa,
   editarApontamentoProcessoArea,
   excluirApontamentoProcessoArea,
   pularEtapaProcessoArea,
@@ -183,6 +187,12 @@ export const cancelarProcesso = ({ id, motivo }) => cancelarProcessoArea(id, mot
 
 // ATIVIDADES-D — lançar a etapa (o apontamento do dia). Toda escrita devolve o processo inteiro, atualizado.
 export const lancarApontamento = ({ processoId, etapaId, dados }) => lancarApontamentoProcessoArea(processoId, etapaId, dados);
+
+// ATIVIDADES-G1 — lançamento avulso (pasto + tipo, sem planejamento).
+export const listarAvulsos = (filtros) => listarAtividadesAvulsas(filtros);
+export const lancarAvulso = (dados) => lancarAtividadeAvulsa(dados);
+export const editarAvulso = ({ id, dados }) => editarAtividadeAvulsa(id, dados);
+export const excluirAvulso = (id) => excluirAtividadeAvulsa(id);
 export const editarApontamento = ({ processoId, apontamentoId, dados }) =>
   editarApontamentoProcessoArea(processoId, apontamentoId, dados);
 export const excluirApontamento = ({ processoId, apontamentoId }) => excluirApontamentoProcessoArea(processoId, apontamentoId);

@@ -265,6 +265,13 @@ export const processoAreaNotFound = (message, options) =>
 
 /** ATIVIDADES-C — frase de cada recusa de regra do Processo na área, por `reason`. */
 const MENSAGENS_PROCESSO_AREA_INVALIDO = Object.freeze({
+  // ATIVIDADES-G1 — lançamento avulso (sem planejamento): o pasto, o tipo e a conta do tamanho.
+  avulso_area_nao_encontrada: 'o pasto não foi encontrado nesta fazenda: escolha outro',
+  avulso_area_inativa: 'o pasto está inativo: escolha outro',
+  avulso_tipo_nao_encontrado: 'o tipo de atividade não foi encontrado: escolha outro',
+  avulso_quantidade_passou_area: (o) => `a quantidade (${o.quantidade} ha) passa do tamanho do pasto (${o.tamanho_ha} ha)`,
+  avulso_nao_encontrado: 'o lançamento avulso não foi encontrado ou já foi excluído',
+  avulso_indisponivel: 'o lançamento avulso ainda não está liberado neste servidor: use Lançar pelo planejamento por enquanto',
   modelo_nao_encontrado: 'o modelo de processo não foi encontrado: escolha outro',
   modelo_inativo: 'o modelo de processo está inativo: escolha um modelo ativo',
   modelo_sem_etapas: 'o modelo de processo não tem etapa: cadastre as etapas antes',

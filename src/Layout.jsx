@@ -100,6 +100,18 @@ const OPCOES_TEMA = [
 { valor: "sistema", rotulo: "Sistema" },
 { valor: "claro", rotulo: "Claro" },
 { valor: "escuro", rotulo: "Escuro" }];
+/**
+ * D-PROD-548: o app não tem tela anterior (link aberto direto, inclusive com o endereço corrigido por um
+ * redirecionamento `replace`). No navegador o roteador guarda a posição no histórico em `history.state.idx`;
+ * sem ela, a entrada inicial do roteador tem a chave `default`.
+ * @param {string} chave
+ */
+function semTelaAnteriorNoApp(chave) {
+  const idx = typeof window !== 'undefined' ? window.history?.state?.idx : undefined;
+  if (typeof idx === 'number') return idx === 0;
+  return chave === 'default';
+}
+
 export default function Layout(props) {
   return (
     <MobileShellProvider>
@@ -509,7 +521,7 @@ function LayoutShell({ children, currentPageName }) {
     setMobileMenuOpen(false);
     setMobileModuloId(null);
   };
-  // D-PROD-533: as entradas do histórico abertas pela lista de Módulos (o voltar delas reabre o módulo).
+  // D-PROD-548: as entradas do histórico abertas pela lista de Módulos (o voltar delas reabre o módulo).
   const telasAbertasPelosModulos = useRef(/** @type {Set<string>} */ (new Set()));
   const telaPedidaPelosModulos = useRef(/** @type {string | null} */ (null));
   useEffect(() => {
@@ -542,13 +554,13 @@ function LayoutShell({ children, currentPageName }) {
   } else if (mobileRecord) {
     mobileBack = { label: 'Voltar para a lista', run: () => mobileRecord.onBack?.() };
   } else if (!isRoot) {
-    // D-PROD-533: a tela aberta pelos Módulos volta para as telas do módulo; a aberta de outro lugar (menu do
+    // D-PROD-548: a tela aberta pelos Módulos volta para as telas do módulo; a aberta de outro lugar (menu do
     // usuário, outra tela, uma aba) volta para a tela de onde veio. Sem tela anterior no app, vai para os Módulos.
     const chave = location.key;
     mobileBack = {
       label: 'Voltar',
       run: () => {
-        if (telasAbertasPelosModulos.current.has(chave) || chave === 'default') abrirModulos(moduloDaPagina);
+        if (telasAbertasPelosModulos.current.has(chave) || semTelaAnteriorNoApp(chave)) abrirModulos(moduloDaPagina);
         else navigate(-1);
       }
     };

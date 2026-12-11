@@ -1,4 +1,4 @@
-# D-PROD-533 — o voltar leva para a tela de onde a pessoa veio
+# D-PROD-548 — o voltar leva para a tela de onde a pessoa veio
 
 **Pedido:** "as telas não voltam no lugar certo" (o proprietário, testando a Minha conta e outras telas).
 
@@ -12,4 +12,4 @@ No celular, toda tela fora do Início e do Mapa voltava para a lista de Módulos
 
 ## Testes
 
-- `tests/smoke/voltarLugarCertoD533.test.jsx`: V1 (Minha conta pelo menu do usuário volta para a tela de antes) e V2 (sem tela anterior, abre os Módulos).
+- `tests/smoke/voltarLugarCertoD548.test.jsx`: V1 (Minha conta pelo menu do usuário volta para a tela de antes) e V2 (sem tela anterior, abre os Módulos).
