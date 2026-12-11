@@ -13,11 +13,13 @@ import {
   excluirAvulso,
   lancarApontamento,
   lancarAvulso,
+  lancarAvulsoLote,
   listarAreasDaFazenda,
   listarAvulsos,
   listarDepositosParaProcesso,
   listarFuncionariosParaProcesso,
   listarImplementosParaProcesso,
+  listarCentrosDeCustoParaProcesso,
   listarMaquinasParaProcesso,
   listarProcessosArea,
   listarProdutosParaProcesso,
@@ -37,9 +39,35 @@ const gravarLancamento = (vars, fazenda) => {
     if (tipo === "lancar") return lancarApontamento({ processoId: vars.processoId, etapaId: vars.etapaId, dados });
     return editarApontamento({ processoId: vars.processoId, apontamentoId: vars.apontamentoId, dados });
   }
-  if (tipo === "lancar") return lancarAvulso({ ...dados, empresa_id: fazenda, area_id: vars.areaId, tipo_atividade_id: vars.tipoId });
+  if (tipo === "lancar") {
+    // D-PROD-561: sem áreas, no centro de custo; com áreas, um pasto (o POST de sempre) ou vários (o POST em lote).
+    if (vars.onde === "sem_areas") return lancarAvulso({ ...dados, empresa_id: fazenda, centro_custo_id: vars.centroCustoId, tipo_atividade_id: vars.tipoId });
+    const areaIds = Array.isArray(vars.areaIds) && vars.areaIds.length ? vars.areaIds.map(String) : vars.areaId ? [String(vars.areaId)] : [];
+    if (areaIds.length >= 2) return lancarAvulsoLote({ ...dados, empresa_id: fazenda, area_ids: areaIds, tipo_atividade_id: vars.tipoId });
+    return lancarAvulso({ ...dados, empresa_id: fazenda, area_id: areaIds[0] ?? "", tipo_atividade_id: vars.tipoId });
+  }
   return editarAvulso({ id: vars.apontamentoId, dados });
 };
+
+/**
+ * D-PROD-561 — os centros de custo ATIVOS da fazenda, para o lançamento "Sem áreas" (a lista de opções do lançamento,
+ * `GET /processos-area/opcoes/centros-custo`: id, número e nome). Só lê com `ligado` (a tela está em "Sem áreas"). Sem leitura, lista vazia.
+ * @param {string} fazenda @param {boolean} ligado
+ * @returns {{ centros: Array<{ id: string, nome: string, numero?: string|null }>, carregando: boolean, falhou: boolean }}
+ */
+export function useCentrosDeCustoDaAtividade(fazenda, ligado) {
+  const q = useQuery({
+    queryKey: [RAIZ_ATIVIDADES, "centros-custo", fazenda],
+    queryFn: async () => {
+      const itens = /** @type {any[]} */ (await listarCentrosDeCustoParaProcesso(fazenda));
+      return itens.map((c) => ({ id: String(c.id), nome: String(c.nome || ""), numero: c.numero ?? null }));
+    },
+    enabled: Boolean(ligado && fazenda),
+    retry: false,
+    staleTime: 60 * 1000,
+  });
+  return { centros: q.data ?? [], carregando: q.isLoading && Boolean(ligado && fazenda), falhou: q.isError };
+}
 
 /**
  * ATIVIDADES-G1 (D-PROD-510) — os dados da tela Atividades e do fluxo de lançar: planejamentos, lançamentos sem

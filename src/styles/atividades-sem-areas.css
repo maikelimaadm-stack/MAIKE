@@ -1,0 +1,169 @@
+/*
+ * D-PROD-561 — atividades sem áreas (parte visual). Só tokens do sistema (ds-tokens.css), nada de cor nova.
+ *
+ *  - .mk-ati-sa__etiqueta: o pasto ou o centro de custo na linha da lista de atividades;
+ *  - .mk-ati-sa__seg: o segmento "Com áreas | Sem áreas" (trilho cinza, a opção escolhida branca);
+ *  - .mk-ati-sa__pilulas: os pastos escolhidos em pílulas ("PASTO 1 60 ha");
+ *  - .mk-ati-sa__opcional: a etiqueta "opcional" do cartão Horímetro;
+ *  - .mk-ati-sa-legenda e .mk-ati-sa-mapa-*: a aba Atividades do Mapa Geral.
+ */
+
+/* ── Etiqueta da linha ─────────────────────────────────────────────────── */
+.mk-ati-sa__etiqueta {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  height: 20px;
+  padding: 0 8px;
+  margin-right: 6px;
+  border-radius: var(--ds-r-pill);
+  background: var(--ds-superficie-2);
+  color: var(--ds-texto-2);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+.mk-ati-sa__etiqueta.is-centro {
+  background: var(--ds-aviso-fundo);
+  color: var(--ds-aviso-texto);
+}
+
+/* ── Segmento Com áreas | Sem áreas ────────────────────────────────────── */
+.mk-ati-sa__seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 10px;
+  background: var(--ds-segmento-trilho);
+}
+.mk-ati-sa__seg-op {
+  height: 36px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ds-texto);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.mk-ati-sa__seg-op.is-on {
+  background: var(--ds-superficie);
+  box-shadow: var(--ds-s-segmento);
+}
+.mk-ati-sa__seg-op:disabled { cursor: default; color: var(--ds-texto-3); }
+.mk-ati-sa__seg-op.is-on:disabled { color: var(--ds-texto); }
+.mk-ati-sa__seg + .mk-ati-sa__seg-corpo { margin-top: 12px; }
+.mk-ati-sa__seg-corpo { display: flex; flex-direction: column; gap: 10px; }
+
+/* ── Pastos escolhidos ─────────────────────────────────────────────────── */
+.mk-ati-sa__pilulas { display: flex; flex-wrap: wrap; gap: 6px; }
+.mk-ati-sa__pilula {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 6px 0 12px;
+  border: 1px solid var(--ds-borda);
+  border-radius: var(--ds-r-pill);
+  background: var(--ds-superficie);
+  color: var(--ds-texto);
+  font-size: 13px;
+  font-weight: 700;
+}
+.mk-ati-sa__pilula-ha { font-weight: 500; color: var(--ds-texto-2); }
+.mk-ati-sa__pilula-tirar {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ds-r-pill);
+  background: var(--ds-superficie-3);
+  color: var(--ds-texto-2);
+  cursor: pointer;
+}
+.mk-ati-sa__pilulas.is-erro .mk-ati-sa__pilula,
+.mk-ati-sa__vazio.is-erro { border-color: var(--ds-erro); color: var(--ds-erro); }
+.mk-ati-sa__vazio {
+  padding: 10px 12px;
+  border: 1px dashed var(--ds-borda);
+  border-radius: 12px;
+  color: var(--ds-texto-2);
+  font-size: 13px;
+}
+
+/* A folha dos pastos: escolha múltipla (a caixa no lugar da bolinha). */
+.mk-ati-sa__caixa {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border: 2px solid var(--ds-borda-forte);
+  border-radius: 6px;
+  display: grid;
+  place-content: center;
+  box-sizing: border-box;
+}
+.mk-mv__pasto.is-on .mk-ati-sa__caixa { background: var(--ds-acento); border-color: var(--ds-acento); }
+.mk-mv__pasto.is-on .mk-ati-sa__caixa::after {
+  content: "";
+  width: 9px;
+  height: 5px;
+  border-left: 2px solid var(--ds-acento-sobre);
+  border-bottom: 2px solid var(--ds-acento-sobre);
+  transform: rotate(-45deg) translate(1px, -1px);
+}
+.mk-ati-sa__pronto { margin-top: 12px; display: flex; justify-content: flex-end; }
+
+/* ── Etiqueta "opcional" ───────────────────────────────────────────────── */
+.mk-ati-sa__opcional {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 7px;
+  margin-left: 6px;
+  border-radius: var(--ds-r-pill);
+  background: var(--ds-superficie-2);
+  color: var(--ds-texto-2);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  vertical-align: middle;
+}
+
+/* ── Escolha Com áreas | Sem áreas na Nova atividade ───────────────────── */
+.mk-ati-sa__nova-seg { margin-bottom: 12px; }
+.mk-ati-sa__tipos { display: flex; flex-direction: column; gap: 8px; }
+
+/* ── Mapa Geral: aba Atividades ────────────────────────────────────────── */
+.mk-ati-sa-legenda {
+  position: absolute;
+  left: 10px;
+  bottom: calc(10px + var(--mk-area-baixo-livre, 0px) + var(--mk13-botao, 40px) + var(--mk13-folga, 4px) * 2 + 8px);
+  z-index: 5;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  max-width: calc(100% - 96px);
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: var(--ds-superficie);
+  box-shadow: var(--ds-s-segmento);
+  color: var(--ds-texto-2);
+  font-size: 11.5px;
+  font-weight: 500;
+  pointer-events: none;
+}
+.mk-ati-sa-legenda__item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.mk-ati-sa-legenda__cor { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.mk-ati-sa-legenda__cor.is-recente { background: var(--ds-acento); }
+.mk-ati-sa-legenda__cor.is-media { background: var(--ds-aviso); }
+.mk-ati-sa-legenda__cor.is-antiga { background: var(--ds-texto-3); }
+.mk-mapa--editando .mk-ati-sa-legenda { display: none !important; }

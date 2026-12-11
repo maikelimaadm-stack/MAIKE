@@ -239,6 +239,13 @@ export const lancarAtividadeAvulsa = async (dados) => {
   return runProviderCall(() => processoAreaPort.lancarAvulso(dados), contexto);
 };
 
+/** D-PROD-561: o lançamento sem planejamento em vários pastos de uma vez. */
+export const lancarAtividadeAvulsaLote = async (dados) => {
+  const contexto = ctx('lancarAtividadeAvulsaLote');
+  assertArgument(isObjeto(dados), 'dados', contexto);
+  return runProviderCall(() => processoAreaPort.lancarAvulsoLote(dados), contexto);
+};
+
 export const editarAtividadeAvulsa = async (id, dados) => {
   const contexto = ctx('editarAtividadeAvulsa');
   assertArgument(isId(id), 'id', contexto);
@@ -326,10 +333,10 @@ export const listarOpcoesProdutosProcesso = async (empresaId) => {
 
 const PAGINAS_MAXIMAS_RECURSOS = 20;
 
-/** @param {'maquinas'|'implementos'|'funcionarios'} lista @param {string} empresaId */
+/** @param {'maquinas'|'implementos'|'funcionarios'|'centros-custo'} lista @param {string} empresaId */
 export const listarOpcoesRecursosProcesso = async (lista, empresaId) => {
   const contexto = ctx('opcoesRecursosProcessoArea');
-  assertArgument(['maquinas', 'implementos', 'funcionarios'].includes(lista), 'lista', contexto);
+  assertArgument(['maquinas', 'implementos', 'funcionarios', 'centros-custo'].includes(lista), 'lista', contexto);
   assertArgument(isId(empresaId), 'empresaId', contexto);
   // As listas da janela filtram só o que chegou: segue o cursor até o fim (até 20 páginas de 100).
   /** @type {any[]} */

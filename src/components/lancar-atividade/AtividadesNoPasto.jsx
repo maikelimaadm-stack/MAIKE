@@ -12,7 +12,7 @@ import { lancamentoDeEdicao, lancamentoDoPlanejamento, lancamentoSemPlanejamento
 import { usePermissoesDeAtividade } from "@/components/lancar-atividade/useEstoqueDaAtividade";
 import TelaLancarAtividade from "@/components/lancar-atividade/TelaLancarAtividade";
 import ListaDeLancadas, { DetalheDaLancada } from "@/components/lancar-atividade/ListaDeLancadas";
-import { etapaComecada, fraseDaEtapa, fraseDoTipo, nomeDaEtapa, tiposEmOrdem } from "@/components/lancar-atividade/regrasDaTela";
+import { FILTROS_ORIGEM, etapaComecada, fraseDaEtapa, fraseDoTipo, nomeDaEtapa, tiposEmOrdem } from "@/components/lancar-atividade/regrasDaTela";
 
 /**
  * D-PROD-540 — as Atividades de UM pasto (desenho aprovado), empilhadas nos Detalhes da Área (e na tela Atividades
@@ -68,7 +68,7 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
     return (
       <>
         <CascaDetalhe titulo="Lançadas" sub={nome} onVoltar={() => ir("quadros", "voltar")} chaveTela="lancadas" anim={anim} data-testid="atividade-tela-lancadas">
-          <ListaDeLancadas itens={lancadas} filtro={filtro} onFiltro={setFiltro} onAbrir={(i) => ir({ lancada: i }, "empurrar")} carregando={dados.carregandoProcessos} />
+          <ListaDeLancadas itens={lancadas} filtro={filtro} onFiltro={setFiltro} onAbrir={(i) => ir({ lancada: i }, "empurrar")} carregando={dados.carregandoProcessos} filtros={FILTROS_ORIGEM} />
         </CascaDetalhe>
         {lancamentoAberto}
       </>
@@ -103,7 +103,7 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
         nome: String(t.nome || "").toUpperCase(),
         frase: fraseDoTipo(t),
         Icone: Sprout,
-        onClick: () => setLancamento(lancamentoSemPlanejamento({ area: { id: areaId, nome }, tipo: t }, dados.avulsos)),
+        onClick: () => setLancamento(lancamentoSemPlanejamento({ area: { id: areaId, nome, tamanho_hectares: /** @type {any} */ (area).tamanho_hectares }, tipo: t }, dados.avulsos)),
         testId: "atividade-quadro-tipo",
       })),
     });

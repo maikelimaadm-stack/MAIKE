@@ -36,6 +36,7 @@ import {
   lancarApontamentoProcessoArea,
   listarAtividadesAvulsas,
   lancarAtividadeAvulsa,
+  lancarAtividadeAvulsaLote,
   editarAtividadeAvulsa,
   excluirAtividadeAvulsa,
   editarApontamentoProcessoArea,
@@ -191,6 +192,8 @@ export const lancarApontamento = ({ processoId, etapaId, dados }) => lancarApont
 // ATIVIDADES-G1 — lançamento avulso (pasto + tipo, sem planejamento).
 export const listarAvulsos = (filtros) => listarAtividadesAvulsas(filtros);
 export const lancarAvulso = (dados) => lancarAtividadeAvulsa(dados);
+/** D-PROD-561: o mesmo lançamento sem planejamento em vários pastos. */
+export const lancarAvulsoLote = (dados) => lancarAtividadeAvulsaLote(dados);
 export const editarAvulso = ({ id, dados }) => editarAtividadeAvulsa(id, dados);
 export const excluirAvulso = (id) => excluirAtividadeAvulsa(id);
 export const editarApontamento = ({ processoId, apontamentoId, dados }) =>
@@ -215,6 +218,8 @@ export const listarMaquinasParaProcesso = (empresaId) => listarOpcoesRecursosPro
 export const listarImplementosParaProcesso = (empresaId) => listarOpcoesRecursosProcesso('implementos', empresaId);
 /** @param {string} empresaId */
 export const listarFuncionariosParaProcesso = (empresaId) => listarOpcoesRecursosProcesso('funcionarios', empresaId);
+/** D-PROD-561 — os centros de custo ativos da fazenda, para o lançamento "Sem áreas". @param {string} empresaId */
+export const listarCentrosDeCustoParaProcesso = (empresaId) => listarOpcoesRecursosProcesso('centros-custo', empresaId);
 /** @param {string} bemId @param {string} data @param {string|null} [apontamentoId] */
 export const lerLeituraDaMaquina = (bemId, data, apontamentoId = null) => lerLeituraMaquinaProcesso(bemId, data, apontamentoId);
 

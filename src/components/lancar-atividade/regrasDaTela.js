@@ -85,7 +85,15 @@ export const tiposEmOrdem = (tipos) =>
 
 // ─── as lançadas ─────────────────────────────────────────────────────────────
 
+/** D-PROD-561: o filtro da lista de todos os pastos (menu Manejo e Mapa Geral): onde foi feita. */
 export const FILTROS_LANCADAS = Object.freeze([
+  { valor: "todas", rotulo: "Todas" },
+  { valor: "com_areas", rotulo: "Com áreas" },
+  { valor: "sem_areas", rotulo: "Sem áreas" },
+]);
+
+/** D-PROD-540: o filtro da lista de UM pasto (todas têm pasto): de onde veio. */
+export const FILTROS_ORIGEM = Object.freeze([
   { valor: "todas", rotulo: "Todas" },
   { valor: "planejamento", rotulo: "Planejado" },
   { valor: "avulsa", rotulo: "Sem planejamento" },
@@ -93,6 +101,23 @@ export const FILTROS_LANCADAS = Object.freeze([
 
 /** Filtra a lista (de `historicoDeLancamentos`) pela origem: todas, do planejamento ou sem planejamento. @param {any[]} itens @param {string} filtro */
 export const filtrarPorOrigem = (itens, filtro) => (Array.isArray(itens) ? itens : []).filter((i) => filtro === "todas" || !filtro || i.origem === filtro);
+
+/** A lançada tem pasto? (a sem áreas tem o centro de custo). @param {any} item */
+export const temPasto = (item) => item?.area_id !== null && item?.area_id !== undefined && String(item.area_id) !== "";
+
+/**
+ * D-PROD-561 — filtra a lista por qualquer um dos dois filtros: onde foi feita (`com_areas`, `sem_areas`) ou a origem
+ * (`planejamento`, `avulsa`). `todas` (ou vazio) não filtra.
+ * @param {any[]} itens @param {string} filtro
+ */
+export const filtrarLancadas = (itens, filtro) => {
+  if (filtro === "com_areas") return (Array.isArray(itens) ? itens : []).filter(temPasto);
+  if (filtro === "sem_areas") return (Array.isArray(itens) ? itens : []).filter((i) => !temPasto(i));
+  return filtrarPorOrigem(itens, filtro);
+};
+
+/** A etiqueta da linha: o pasto ou o centro de custo. @param {any} item */
+export const etiquetaDaLancada = (item) => (temPasto(item) ? String(item?.area_nome || "Pasto").toUpperCase() : String(item?.centro_custo_nome || "Sem áreas").toUpperCase());
 
 /**
  * As lançadas por mês (o mais novo primeiro), com o total de hectares do mês.

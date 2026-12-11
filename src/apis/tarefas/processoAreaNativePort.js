@@ -114,9 +114,14 @@ export const corpoDoApontamento = (dados) => {
   return corpo;
 };
 
+/** Tem texto (não nulo e não vazio)? @param {unknown} valor */
+const temTexto = (valor) => valor !== null && valor !== undefined && String(valor).trim() !== '';
+
 /**
  * ATIVIDADES-E2 — as máquinas: bem, implemento (opcional), leitura final em TEXTO decimal e, quando o bem não tem
  * leitura até a data, a inicial. `confirmar_salto` só quando a pessoa confirmou o salto grande. Linha sem bem não vai.
+ *
+ * D-PROD-561: a hora é opcional. Sem a final, a linha vai só com a máquina (e o implemento): nem final, nem inicial.
  * @param {unknown} linhas
  */
 export const maquinasDeEnvio = (linhas) =>
@@ -124,7 +129,12 @@ export const maquinasDeEnvio = (linhas) =>
     .filter((l) => l?.bem_id)
     .map((l) => {
       /** @type {Record<string, unknown>} */
-      const linha = { bem_id: String(l.bem_id), leitura_final: decimalDeEnvio(l.leitura_final) };
+      const linha = { bem_id: String(l.bem_id) };
+      if (!temTexto(l.leitura_final)) {
+        if (l.implemento_bem_id) linha.implemento_bem_id = String(l.implemento_bem_id);
+        return linha;
+      }
+      linha.leitura_final = decimalDeEnvio(l.leitura_final);
       if (l.implemento_bem_id) linha.implemento_bem_id = String(l.implemento_bem_id);
       if (l.leitura_inicial !== null && l.leitura_inicial !== undefined && String(l.leitura_inicial).trim() !== "") {
         linha.leitura_inicial = decimalDeEnvio(l.leitura_inicial);
@@ -212,15 +222,40 @@ export const corpoDaEdicaoDoApontamento = (dados) => {
 /**
  * ATIVIDADES-G1 — o corpo do lançamento AVULSO: o do lançamento do planejamento, sem `concluiu_etapa` (o avulso não
  * tem etapa) e com a fazenda, o pasto e o tipo.
+ *
+ * D-PROD-561: onde foi feita é o pasto (`area_id`) OU o centro de custo (`centro_custo_id`), exatamente um. Com o
+ * centro de custo o pasto não vai.
  * @param {Record<string, any>} dados
  */
 export const corpoDoAvulso = (dados) => {
   const { concluiu_etapa: _ignorado, ...resto } = corpoDoApontamento(dados);
+  const onde = temTexto(dados?.centro_custo_id) ? { centro_custo_id: String(dados.centro_custo_id) } : { area_id: String(dados?.area_id ?? '') };
   return {
     empresa_id: String(dados?.empresa_id ?? ''),
-    area_id: String(dados?.area_id ?? ''),
+    ...onde,
     tipo_atividade_id: String(dados?.tipo_atividade_id ?? ''),
     ...resto,
+  };
+};
+
+/**
+ * D-PROD-561 — o corpo do lançamento sem planejamento em VÁRIOS pastos (`POST /processos-area/avulsos/lote`): os
+ * pastos (2 a 20), o tipo, a data, a quantidade TOTAL (opcional), a observação e os itens com a quantidade total de
+ * cada um. Os produtos vão sem `lotes` (com vários pastos o lote é sempre o automático). O `operation_id` vai sempre.
+ * @param {Record<string, any>} dados
+ */
+export const corpoDoAvulsoLote = (dados) => {
+  const { concluiu_etapa: _ignorado, operation_id: _op, ...resto } = corpoDoApontamento({
+    ...dados,
+    produtos: (Array.isArray(dados?.produtos) ? dados.produtos : []).map((/** @type {any} */ l) => ({ ...l, lotes: null })),
+  });
+  const areaIds = [...new Set((Array.isArray(dados?.area_ids) ? dados.area_ids : []).map(String).filter(Boolean))];
+  return {
+    empresa_id: String(dados?.empresa_id ?? ''),
+    area_ids: areaIds,
+    tipo_atividade_id: String(dados?.tipo_atividade_id ?? ''),
+    ...resto,
+    operation_id: dados?.operation_id ?? null,
   };
 };
 
@@ -298,7 +333,7 @@ export const processoAreaPort = Object.freeze({
 
   // ── ATIVIDADES-E2: máquinas, implementos e funcionários da fazenda; a leitura inicial da máquina na data. ──
 
-  /** @param {'maquinas'|'implementos'|'funcionarios'} lista @param {string} empresaId @param {string|null} [cursor] */
+  /** @param {'maquinas'|'implementos'|'funcionarios'|'centros-custo'} lista @param {string} empresaId @param {string|null} [cursor] */
   opcoesRecursos: (lista, empresaId, cursor = null) =>
     nativeRequest(
       `${CAMINHO}/opcoes/${lista}?${new URLSearchParams({ empresa_id: String(empresaId), limit: '100', ...(cursor ? { cursor: String(cursor) } : {}) }).toString()}`,
@@ -350,9 +385,13 @@ export const processoAreaPort = Object.freeze({
     ),
 
   // ATIVIDADES-G1 — lançamento avulso (pasto + tipo, sem planejamento). Depende da migration 20261219100000_atividades_avulsa (D-PROD-531).
-  /** @param {{empresaId: string, area_id?: string, tipo_atividade_id?: string, de?: string, ate?: string, bem_id?: string, parceiro_id?: string}} filtros */
+  /**
+   * D-PROD-561: `onde` (opcional) filtra `com_areas` ou `sem_areas`.
+   * @param {{empresaId: string, area_id?: string, tipo_atividade_id?: string, de?: string, ate?: string, bem_id?: string, parceiro_id?: string, onde?: 'com_areas'|'sem_areas'}} filtros
+   */
   listAvulsos: (filtros) => {
-    const parametros = Object.entries({ empresa_id: filtros?.empresaId, area_id: filtros?.area_id, tipo_atividade_id: filtros?.tipo_atividade_id, de: filtros?.de, ate: filtros?.ate, bem_id: filtros?.bem_id, parceiro_id: filtros?.parceiro_id })
+    const onde = filtros?.onde === 'com_areas' || filtros?.onde === 'sem_areas' ? filtros.onde : undefined;
+    const parametros = Object.entries({ empresa_id: filtros?.empresaId, area_id: filtros?.area_id, tipo_atividade_id: filtros?.tipo_atividade_id, de: filtros?.de, ate: filtros?.ate, bem_id: filtros?.bem_id, parceiro_id: filtros?.parceiro_id, onde })
       .filter(([, v]) => v !== undefined && v !== null && v !== '')
       .map(([k, v]) => [k, String(v)]);
     return nativeRequest(
@@ -365,6 +404,10 @@ export const processoAreaPort = Object.freeze({
   /** @param {Record<string, any>} dados */
   lancarAvulso: (dados) =>
     nativeRequest('/processos-area/avulsos', { method: 'POST', body: corpoDoAvulso(dados), autenticado: true }, ctx('lancarAvulsoAtividade')),
+
+  /** D-PROD-561: o mesmo lançamento em vários pastos (2 a 20); devolve `{ apontamentos }`. @param {Record<string, any>} dados */
+  lancarAvulsoLote: (dados) =>
+    nativeRequest('/processos-area/avulsos/lote', { method: 'POST', body: corpoDoAvulsoLote(dados), autenticado: true }, ctx('lancarAvulsoLoteAtividade')),
 
   /** @param {string} id @param {Record<string, any>} dados */
   editarAvulso: (id, dados) =>

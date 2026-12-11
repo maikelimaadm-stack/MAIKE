@@ -58,6 +58,32 @@ export const maquinasIniciais = (apontamento) =>
     confirmar_salto: false,
   }));
 
+/**
+ * D-PROD-561 — as máquinas ao abrir o "Lançar atividade": as de `maquinasIniciais` com a hora inicial gravada no
+ * campo (editável) e marcada como mexida (não é trocada pela última hora lançada).
+ * @param {any} apontamento
+ */
+export const maquinasDoLancamento = (apontamento) => {
+  const gravadas = Array.isArray(apontamento?.maquinas) ? apontamento.maquinas : [];
+  return maquinasIniciais(apontamento).map((l, k) => {
+    const inicial = gravadas[k]?.leitura_final !== null && gravadas[k]?.leitura_final !== undefined ? textoDoNumero(gravadas[k]?.leitura_inicial) : "";
+    return { ...l, leitura_inicial: inicial, inicial_mexida: Boolean(inicial) };
+  });
+};
+
+/**
+ * D-PROD-561 — texto que compara as máquinas do "Lançar atividade": sem a hora final, a inicial não conta (ela só
+ * vai com a final).
+ * @param {any[]} linhas
+ */
+export const assinaturaDasMaquinasDoLancamento = (linhas) =>
+  JSON.stringify(
+    linhas.map((l) => {
+      const final = parseDecimalPtBR(l.leitura_final);
+      return [l.bem_id, l.implemento_bem_id || "", final, final === null ? null : parseDecimalPtBR(l.leitura_inicial)];
+    }),
+  );
+
 /** @param {any} apontamento */
 export const maoDeObraInicial = (apontamento) =>
   (Array.isArray(apontamento?.mao_de_obra) ? apontamento.mao_de_obra : []).map((m) => ({
@@ -117,24 +143,60 @@ export function useLeiturasDasMaquinas({ bemIds, data, apontamentoId = null, ler
 
 /**
  * A conta de uma linha de máquina: a inicial (automática ou digitada), o uso e se passa do salto.
- * @param {any} linha @param {{ carregando: boolean, info: any }|undefined} leitura
+ *
+ * D-PROD-561 (`inicialEditavel`, a tela "Lançar atividade"): a hora inicial é a digitada; vazia, vale a última hora
+ * lançada da máquina (`anterior`). `menorQueAnterior` quando a digitada é menor que a última; `vaiInicial` quando a
+ * inicial tem de ir ao servidor (há a final e a inicial é outra que a última, ou não há última). Sem a final, a linha
+ * não tem horas (`semHoras`).
+ * @param {any} linha @param {{ carregando: boolean, info: any }|undefined} leitura @param {{ inicialEditavel?: boolean }} [opcoes]
  */
-export const contaDaMaquina = (linha, leitura) => {
+export const contaDaMaquina = (linha, leitura, { inicialEditavel = false } = {}) => {
   const info = leitura?.info ?? null;
   const automatica = info?.leitura_inicial ? Number(info.leitura_inicial.leitura) : null;
   const precisaInicial = Boolean(leitura && !leitura.carregando && info && !info.leitura_inicial);
-  const inicial = automatica ?? (precisaInicial ? parseDecimalPtBR(linha.leitura_inicial) : null);
+  const digitada = parseDecimalPtBR(linha.leitura_inicial);
+  const inicial = inicialEditavel ? digitada ?? automatica : automatica ?? (precisaInicial ? digitada : null);
   const final = parseDecimalPtBR(linha.leitura_final);
   const uso = inicial !== null && final !== null ? Math.round((final - inicial) * 10000) / 10000 : null;
   const teto = info?.salto_maximo !== null && info?.salto_maximo !== undefined ? Number(info.salto_maximo) : null;
   const saltoGrande = uso !== null && teto !== null && uso > teto;
-  return { automatica, precisaInicial, inicial, final, uso, teto, saltoGrande, unidade: info?.medidor_unidade || UNIDADE_DO_MEDIDOR[info?.medidor_tipo] || "" };
+  const menorQueAnterior = inicialEditavel && digitada !== null && automatica !== null && digitada < automatica - 1e-9;
+  const vaiInicial = inicialEditavel && final !== null && digitada !== null && (automatica === null || Math.abs(digitada - automatica) > 1e-9);
+  return {
+    automatica,
+    precisaInicial,
+    inicial,
+    final,
+    uso,
+    teto,
+    saltoGrande,
+    unidade: info?.medidor_unidade || UNIDADE_DO_MEDIDOR[info?.medidor_tipo] || "",
+    anterior: automatica,
+    anteriorData: info?.leitura_inicial?.data ?? null,
+    menorQueAnterior,
+    vaiInicial,
+    semHoras: final === null,
+  };
 };
 
-/** Os campos faltando numa máquina. @param {any} linha @param {number} k @param {ReturnType<typeof contaDaMaquina>} conta */
-export const faltandoNaMaquina = (linha, k, conta) => {
+/**
+ * Os campos faltando numa máquina.
+ *
+ * D-PROD-561 (`horasOpcionais`, a tela "Lançar atividade"): nada de hora é obrigatório. Sem a final, só a máquina
+ * conta. Com a final: a inicial (quando não há a última hora), a inicial que não pode ser menor que a última
+ * (`inicial`), a final maior que a inicial e o salto confirmado.
+ * @param {any} linha @param {number} k @param {ReturnType<typeof contaDaMaquina>} conta @param {{ horasOpcionais?: boolean }} [opcoes]
+ */
+export const faltandoNaMaquina = (linha, k, conta, { horasOpcionais = false } = {}) => {
   const faltando = [];
   if (!linha.bem_id) faltando.push(`maquinas.${k}.bem`);
+  if (horasOpcionais) {
+    if (conta.final === null) return faltando;
+    if (conta.menorQueAnterior || (conta.precisaInicial && (conta.inicial === null || conta.inicial < 0))) faltando.push(`maquinas.${k}.inicial`);
+    if (conta.inicial !== null && conta.final <= conta.inicial) faltando.push(`maquinas.${k}.final`);
+    if (conta.saltoGrande && !linha.confirmar_salto) faltando.push(`maquinas.${k}.salto`);
+    return faltando;
+  }
   if (conta.precisaInicial && (conta.inicial === null || conta.inicial < 0)) faltando.push(`maquinas.${k}.inicial`);
   if (conta.final === null || (conta.inicial !== null && conta.final <= conta.inicial)) faltando.push(`maquinas.${k}.final`);
   if (conta.saltoGrande && !linha.confirmar_salto) faltando.push(`maquinas.${k}.salto`);
