@@ -11485,7 +11485,6 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Sai:** os botões "Salvar PDF" e "Excel" da aba removida. O PDF sai pela impressão ("Salvar como PDF") e a planilha pelo "Exportar" que o Saldo já tem.
 - **Testes:** `estoqueRelatorioAtual.test.mjs` (PG, 5), `estoqueRelatorio.test.jsx` (7), `estoqueTela.test.jsx`.
 
-
 ## D-PROD-389 — Rebanho por PASTO × CATEGORIA com a ORIGEM guardada por trás: levantamento e plano (etapa 1 de 5)
 
 **Data:** 2026-11-30 · **Origem:** prompt do proprietário "REBANHO POR PASTO × CATEGORIA, com a ORIGEM guardada por trás" (5 etapas, uma PR por etapa, nada muda nos números que já existem) · **Migration:** nenhuma (etapa só de documento)
@@ -11623,7 +11622,6 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Decisão:** no modo cartões da aba Saldo, tocar duas vezes num cartão (ou Enter) não abre mais os Movimentos. O cartão só mostra o saldo; um toque continua selecionando.
   - **Não muda:** a tabela, onde os dois cliques na linha e o ⚡ ("Ver movimentos", "Ver lotes e validade") continuam.
 - **Testes:** `tests/smoke/estoqueRelatorio.test.jsx` (cartão não abre; tabela abre).
-
 
 ## D-PROD-400 — Rebanho por pasto × categoria, etapa 3A de 5: modelo novo, origem na partida, simulação, ativação e volta por fazenda (nada apagado)
 
@@ -13299,7 +13297,6 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Onde:** `src/components/cadastro/base1/Base1Grid.jsx` e `src/styles/base1-design-ajustes.css`.
 - **Testes:** `tests/smoke/gradeVirtualSemBuracoD463.test.jsx` confere que a regra das linhas vazias vence a de 35px, que a linha vazia não tem fundo, borda nem espaço, que a estimativa é uma só e que cada linha é medida. Também desenha a grade com 200 linhas (a linha vazia de baixo leva na variável a altura das linhas não desenhadas) e com 20 linhas (sem virtualização).
 
-
 ## D-PROD-464 — No celular, a tabela das listas vai até embaixo e o + flutua por cima, como nos cards
 
 **Data:** 2026-12-08 · **Origem:** o proprietário (no celular, por exemplo na Entrada de animais, "a tabela ir até embaixo e o botão + flutuar por cima, como na visão de cards, sem reservar espaço vazio") · **Migration:** nenhuma · **Servidor:** não muda · **APK:** não precisa · **Relatório:** [`MAIKE-TABELA-CELULAR-ATE-EMBAIXO-D464-REPORT.md`](./MAIKE-TABELA-CELULAR-ATE-EMBAIXO-D464-REPORT.md)
@@ -13753,7 +13750,6 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `tests/smoke/topoNativoIosD482.test.jsx` (o cabeçalho comum e o de edição descritos para o sistema; um símbolo para cada ícone; os menus pelo nome do botão e a escolha chamando a ação da página; o toque virando o toque no botão da página; nada é chamado fora do iPhone; build sem o topo volta ao cabeçalho da página; janela por cima esconde e devolve; os nomes do código nativo, do projeto e da página batem; a paridade).
 - **Relatório:** [`MAIKE-IPHONE-TOPO-NATIVO-D482-REPORT.md`](./MAIKE-IPHONE-TOPO-NATIVO-D482-REPORT.md).
 
-
 ## D-PROD-483 — Atividades, fatia F1: custo do processo e do pasto, com a permissão "ver custos"
 
 **Data:** 2026-12-08 · **Origem:** o proprietário liberou a fatia F ("Pode começar a fatia F") e escolheu o custo "no processo e no pasto" e que os valores apareçam "de acordo com permissões". A fatia F foi dividida: F1 = custo (esta), F2 = carência. PR #577.
@@ -13767,7 +13763,6 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Paridade (R14):** o mesmo no app, no site no computador e no site no celular; `config/paridade-app-site.json` não muda.
 - **Fora desta fatia:** F2 (carência) e G (Mapa Geral e sem internet).
 - **Relatório:** [`MAIKE-ATIVIDADES-F1-REPORT.md`](./MAIKE-ATIVIDADES-F1-REPORT.md). Contrato: [`MAIKE-ATIVIDADES-F1-CONTRATO.md`](./MAIKE-ATIVIDADES-F1-CONTRATO.md).
-
 
 ## D-PROD-484 — No iPhone, a barra de cima do sistema segue o cabeçalho que está por cima (editor do mapa, janela de dados, pontos em lote)
 
@@ -14287,7 +14282,6 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Próximas:** o build único no Codemagic (M2), com o pop-up do sistema (D-PROD-505 e D-PROD-508).
 - **Relatório:** [`MAIKE-MODULOS-ICONES-D509-REPORT.md`](./MAIKE-MODULOS-ICONES-D509-REPORT.md).
 
-
 ## D-PROD-510 — Páginas legais públicas: /privacidade, /termos e /suporte
 
 **Data:** 2026-12-07 · **Origem:** exigência da App Store (política de privacidade e suporte acessíveis sem login).
@@ -14324,6 +14318,18 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - Só camada visual: o serviço de sincronização, a fila e o motor ficam como estão. Cores e medidas do Design System. Igual no app e no site (R14) e no iPhone e no Android (R15).
 - A conferir num aparelho: no iPhone a linha fina fica no pé do cabeçalho da página, embaixo da barra do sistema; se a barra a cobrir, ficam o subtítulo e o botão girando.
 - Relatório: `MAIKE-SINCRONIZACAO-C3-D526-REPORT.md`.
+
+## D-PROD-525 — Celular: a linha da lista no modelo "Número em destaque" (ponto de cor, detalhe numa linha, número grande à direita)
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário sobre os cartões ("modelo dos cards também não gostei, precisa melhorar"; "estão muito poluídas de informações… me dê modelos profissionais"); entre as três versões profissionais mostradas, ele escolheu a do número em destaque ("versão profissional, gostei do modelo B, pode implementar") · **Build novo do app:** não precisa (só página: chega pela atualização automática)
+
+- **Decisão:**
+  1. À esquerda de cada linha do celular entra uma marca de 20px: um ponto de 10px na cor do registro (a cor que a tela já dá ao selo, `avatar(r).cor`; sem ela, o verde do sistema). Com a linha marcada, o ponto vira o círculo verde com o visto (`ds-linha__visto`, cor `--ds-acento-sobre`). Sai a barra verde de 3px à esquerda da linha marcada; o fundo verde claro fica.
+  2. O detalhe embaixo do nome cabe numa linha só, com reticências (antes, até duas). As regras do que entra continuam as da D-PROD-497 (campos escolhidos, código por último).
+  3. O número à direita fica em destaque (17px, peso de rótulo, algarismos alinhados) e o rótulo embaixo dele passa ao cinza do texto secundário (`--ds-texto-2`).
+  4. A linha ganha 2px de respiro em cima e embaixo (padding 12px). Altura mínima, fio entre as linhas, setinha de 44px e gestos (tocar marca, dois toques ou a setinha abrem) não mudam.
+- Só camada visual: os mesmos campos, a mesma seleção e as mesmas ações. No computador nada muda (os cartões continuam). O cartão de totais e o agrupamento por mês dos modelos ficam para outra tarefa. Igual no app e no site (R14) e no iPhone e no Android (R15).
+- Relatório: `MAIKE-CELULAR-LINHA-NUMERO-EM-DESTAQUE-D525-REPORT.md`.
 
 ## D-PROD-524 — Celular: pesquisa e filtros em folha (no iPhone, a lista do sistema), topo sem cartão, menu com cabeçalho no Mapa, voltar e tabela
 
@@ -14397,7 +14403,6 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - Publicação de teste autorizada pelo proprietário; produção e merge continuam proibidos. O laboratório não autentica por conta própria nem remove a proteção da sessão.
 - Inventário e resultados em `MAIKE-G4-CORRECAO-REPORT.md`.
 
-
 ## D-PROD-512 — Exclusão de conta e de organização dentro do app
 
 **Data:** 2026-12-10 · **Origem:** exigência das lojas de aplicativos: quem cria conta no app tem de poder excluí-la no app · **Migration:** `20261217100000_excluir_conta` (aditiva: `Usuario.excluido_em` e `Cliente.excluido_em`, anuláveis) · **Servidor:** novas rotas `/conta/*` · **Build novo do app:** não precisa (mesmo código do site)
@@ -14415,4 +14420,4 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Não muda:** os lançamentos, o rebanho, o mapa e as FKs de autoria.
 - **Relatório:** [`MAIKE-EXCLUIR-CONTA-D512-REPORT.md`](./MAIKE-EXCLUIR-CONTA-D512-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-525 -->
+<!-- Próxima decisão: D-PROD-526 -->
