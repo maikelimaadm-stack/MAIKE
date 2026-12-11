@@ -9,6 +9,12 @@ rollout pausado **D-PROD-41**)
 
 ---
 
+## Missão ativa (2026-12-11) — MAIKE-VISUAL-CADASTROS: telas de cadastro no padrão visual (D-PROD-546)
+
+- Categorias de animais, raças, pastos e áreas em lista, retiros, fazendas, funcionários e responsáveis, implementos, a lista de cadastro de atividades e o motor dinâmico de cadastro com as cores, raios e peças do Design System.
+- Só visual, só página, sem build novo. Igual no app e no site (R14) e no iPhone e no Android (R15).
+- Decisão: D-PROD-546. Relatório: [`MAIKE-VISUAL-CADASTROS-D546-REPORT.md`](./MAIKE-VISUAL-CADASTROS-D546-REPORT.md).
+
 
 ## Missão (2026-12-11) — MAIKE-ATIVIDADES-CONFIG: lançamento de atividades, só configuração (D-PROD-531)
 

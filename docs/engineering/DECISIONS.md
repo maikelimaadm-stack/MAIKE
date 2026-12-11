@@ -14547,4 +14547,15 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Não muda:** os lançamentos, o rebanho, o mapa e as FKs de autoria.
 - **Relatório:** [`MAIKE-EXCLUIR-CONTA-D512-REPORT.md`](./MAIKE-EXCLUIR-CONTA-D512-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-535 -->
+## D-PROD-546 — Cadastros: telas no padrão visual
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: o sistema todo no mesmo padrão visual antes de publicar o app na loja · **Build novo do app:** não precisa (só página)
+
+> **Nota de numeração:** número reservado para esta missão; `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-540 com as PRs abertas reservando até a D-PROD-539, e outras sessões visuais em paralelo reservam os números entre eles. O marcador passa a D-PROD-547. Conferir de novo antes do merge (regra A5).
+
+- **Decisão:** as telas de cadastro (categorias de animais, raças, pastos e áreas em lista, retiros, fazendas, funcionários e responsáveis, implementos, a lista de cadastro de atividades e as telas do motor dinâmico de cadastro) usam só as cores, raios, sombras e peças base do Design System, como as outras telas.
+- Só visual: mesmas regras, mesmos nomes, mesmos rótulos, mesmo menu de baixo. Sem mexer nas peças base nem no CSS global (outra missão).
+- Igual no app e no site (R14) e no iPhone e no Android (R15).
+- **Relatório:** [`MAIKE-VISUAL-CADASTROS-D546-REPORT.md`](./MAIKE-VISUAL-CADASTROS-D546-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-547 -->
