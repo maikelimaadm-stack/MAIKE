@@ -14311,6 +14311,22 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - Links: rodapé da entrada, menu da conta no computador e seção "Privacidade e ajuda" na folha da conta do celular e no pop-up do iPhone.
   - Rewrites: `/excluir-conta` e também `/Excluir-Conta` (cada palavra em maiúscula). Em produção, as quatro rotas davam 404 porque a branch ainda não estava na `main`.
 
+## D-PROD-532 — Tabela padrão, registro e lançamento no modelo aprovado
+
+**Data:** 2026-12-11 · **Origem:** pedidos do proprietário: "vamos ver como poderia melhorar a minha tabela para ficar padrão e meus campos de lançamentos" e "pode implementar o modelo visual da tabela registro e lançamento", sem mudar os menus de baixo, os botões e os nomes · **Build novo do app:** não; chega pela atualização automática da página
+
+- **Decisão:**
+  1. **Tabela padrão** (Base1Grid, `.mg-grid`), a mesma em todas as larguras: cabeçalho cinza claro de 40 px (12 px, peso 600, texto secundário, fio embaixo); só o fio entre as linhas, sem listras nem linhas verticais; o passar do mouse como hoje; a linha marcada no verde claro do acento (opaco, para a coluna presa); colunas de número (alinhadas à direita ou com filtro de número) à direita com algarismos de mesma largura (`b1-td--num`/`b1-th--num`); a coluna presa com a sombra suave à direita; o nome em peso 600; o total embaixo no cinza do cabeçalho e em negrito.
+  2. **No toque** (até 1023 px) as linhas têm 46 px; o computador fica nos 35 px de hoje. **No celular** (até 767 px) a letra é 14 px e a tabela fica num cartão de cantos de 16 px, com a borda e a margem lateral dos blocos da lista.
+  3. **Lançamento** (até 767 px): os campos viram linhas agrupadas, como na Minha conta — a grade de campos de cada grupo é um cartão branco de 16 px; em cada linha (60 px, 8 × 14 px) o nome do campo em cima (12 px, peso 600, secundário) e o valor embaixo em 16 px (sem zoom no iPhone); fio entre as linhas; seta e calendário à direita; foco com a barra do acento à esquerda, sem mexer no tamanho; erro com o nome em vermelho e a mensagem embaixo da linha; títulos de seção em letra pequena maiúscula acima do cartão. Nos cartões do lançamento de lote, os campos seguidos ficam em linhas com o fio entre elas.
+  4. **Registro aberto** (até 767 px): os mesmos cartões agrupados para os campos só de leitura (nome em cima, valor embaixo, sem caixa).
+  5. Tudo numa folha nova, `src/styles/ds-tabela-registro-d532.css`, logo depois da D-PROD-521 no `index.css`, só com tokens do Design System (claro e escuro) e o sufixo dos cinco ids.
+- **R14 (paridade):** o mesmo visual no site no celular, no app do iPhone e no do Android.
+- **Não muda:** os menus de baixo (barra de abas), os botões (voltar, fechar, salvar e os flutuantes) e os nomes de campos, colunas, abas e botões; a medição das linhas da grade virtualizada (D-PROD-463).
+- **Fora desta decisão:** o cartão de resumo no topo do registro aberto (ponto de cor, título, detalhe e número grande), que precisa de dados que a tela do registro ainda não recebe.
+- **Numeração:** a `main` indica `Próxima decisão: D-PROD-531`, que fica para a PR aberta #627 (atividades no visual), que já a cita; esta é a **D-PROD-532** e o marcador passa a D-PROD-533. A PR aberta #628 cita a D-PROD-530, que já é da pesquisa no teclado (#629), e vai precisar de número próprio. Conferir de novo antes do merge (regra A5).
+- **Relatório:** [`MAIKE-TABELA-REGISTRO-LANCAMENTO-D532-REPORT.md`](./MAIKE-TABELA-REGISTRO-LANCAMENTO-D532-REPORT.md).
+
 ## D-PROD-530 — Celular: a pesquisa em cima do teclado e os botões fixos
 
 **Data:** 2026-12-11 · **Origem:** pedido do proprietário: "consegue deixar ela em cima do teclado igual do iphone", "a pesquisa ela pode ficar em cima do botão de tipo de visualização" e "eles tão andando pela tela toda" · **Build novo do app:** não; chega pela atualização automática da página
@@ -14494,4 +14510,4 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Não muda:** os lançamentos, o rebanho, o mapa e as FKs de autoria.
 - **Relatório:** [`MAIKE-EXCLUIR-CONTA-D512-REPORT.md`](./MAIKE-EXCLUIR-CONTA-D512-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-531 -->
+<!-- Próxima decisão: D-PROD-533 -->

@@ -34,6 +34,13 @@ const estiloLinhaVazia = (altura) =>
 const VIRTUALIZE_FROM = 80;
 
 export const SELECT_COLUMN_WIDTH = 36;
+
+/**
+ * Coluna de número (D-PROD-532): alinhada à direita ou marcada como número. Ganha `b1-td--num`/`b1-th--num`, que a
+ * tabela padrão (ds-tabela-registro-d532.css) põe à direita com algarismos de mesma largura.
+ * @param {{ align?: string; numero?: boolean }} c
+ */
+export const ehColunaDeNumero = (c) => Boolean(c.numero) || c.align === "right";
 /** Célula de seleção com o botão ⚡ das ações da linha (D-PROD-232): caixa + botão (cabeçalho: caixa + "Ações"). */
 export const SELECT_COLUMN_WIDTH_ACOES = 84;
 
@@ -41,7 +48,7 @@ export const SELECT_COLUMN_WIDTH_ACOES = 84;
  * Grade Modelo Base1 (referência CONTROLE-DE-ESTOQUE / frota equipamentos).
  *
  * @param {object} props
- * @param {Array<{ key: string; label: string; sortable?: boolean; align?: string; width?: number; pinned?: 'left'; papel?: 'titulo' | 'codigo'; render?: (r: object) => import('react').ReactNode; text?: (r: object) => string }>} props.columns
+ * @param {Array<{ key: string; label: string; sortable?: boolean; align?: string; width?: number; pinned?: 'left'; papel?: 'titulo' | 'codigo'; numero?: boolean; render?: (r: object) => import('react').ReactNode; text?: (r: object) => string }>} props.columns
  * @param {object[]} props.rows
  * @param {boolean} [props.loading]
  * @param {{ key: string; dir: 'asc'|'desc' }} [props.sort]
@@ -269,8 +276,8 @@ export default function Base1Grid({
     window.addEventListener("mouseup", up);
   };
 
-  const stickyBg = (on, ri) =>
-    on ? "var(--mg-selection-bg)" : ri % 2 === 1 ? "var(--mg-row-alt)" : "#fff";
+  // D-PROD-532: sem listras; a coluna presa tem o fundo da linha (branco, ou o verde claro quando marcada).
+  const stickyBg = (on) => (on ? "var(--mg-selection-bg)" : "var(--ds-superficie)");
 
   const abrirFiltroDireto = referenceHeaders && onFilter && !referenceExtendedColumnMenu;
 
@@ -332,7 +339,7 @@ export default function Base1Grid({
         {colunaSelecao ? (
           <td
             className={cn("td-select", comAcoes && "td-select--acoes", selectCongelado && "sticky left-0 z-[2]")}
-            style={selectCongelado ? { background: stickyBg(on, ri) } : undefined}
+            style={selectCongelado ? { background: stickyBg(on) } : undefined}
             onClick={(e) => e.stopPropagation()}
             onDoubleClick={(e) => e.stopPropagation()}
           >
@@ -356,7 +363,7 @@ export default function Base1Grid({
               style={{
                 ...(c.width ? { width: c.width, minWidth: c.width, maxWidth: c.width } : {}),
                 ...(isFrozen
-                  ? { left: lefts[c.key] ?? leftBase, zIndex: 2, background: stickyBg(on, ri) }
+                  ? { left: lefts[c.key] ?? leftBase, zIndex: 2, background: stickyBg(on) }
                   : {}),
               }}
               className={cn(
@@ -364,6 +371,7 @@ export default function Base1Grid({
                 isFrozen && "is-frozen",
                 i === frozenCount - 1 && frozenCount > 0 && "is-frozen-anchor",
                 c.align === "right" && "!text-right tabular-nums",
+                ehColunaDeNumero(c) && "b1-td--num",
                 c.align === "center" && "text-center",
                 c.papel === "titulo" && "b1-td--nome",
                 c.papel === "codigo" && "b1-td--cod",
@@ -459,6 +467,7 @@ export default function Base1Grid({
                     isFrozen && "is-frozen",
                     isAnchor && "is-frozen-anchor",
                     c.align === "right" && "!text-right",
+                    ehColunaDeNumero(c) && "b1-th--num",
                   )}
                 >
                   <div className="flex h-[30px] items-center gap-1">
