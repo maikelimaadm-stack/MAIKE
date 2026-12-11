@@ -14311,6 +14311,23 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - Links: rodapé da entrada, menu da conta no computador e seção "Privacidade e ajuda" na folha da conta do celular e no pop-up do iPhone.
   - Rewrites: `/excluir-conta` e também `/Excluir-Conta` (cada palavra em maiúscula). Em produção, as quatro rotas davam 404 porque a branch ainda não estava na `main`.
 
+## D-PROD-527 — Lançamento com id seguro: ID Global por organização, id do aparelho nos cadastros e id da instalação
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: "conseguimos utilizar esse id para lançamentos? o id só iria aparecer depois de lançado no banco sendo assim evitaria duplicações e divergências e também teremos todo rastreio … isso seria por organização" · **Migration:** `20261218100000_registro_global` (aditiva: tabela nova `registro_global`) · **Build novo do app:** não precisa (chega pela atualização automática)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-527 (a `main` indica D-PROD-526, reservada pela PR #623). O marcador passa a D-PROD-528. Conferir de novo antes do merge (regra A5). O número não está no `migration.sql`.
+
+- **O problema:** com internet ruim, uma criação que chegou ao servidor mas cuja resposta se perdeu era enviada de novo e virava um segundo registro em vários cadastros (id `offline_…` trocado pelo servidor). E não havia um número único do lançamento na organização, para rastrear.
+- **Decisão:**
+  1. **ID Global por organização.** Todo lançamento (lista fechada em `backend/src/modules/idGlobal/entidadesLancamento.js`: movimentos do mapa e do rebanho, manejos, eventos sanitários, aplicações, leituras e lançamentos de cocho, medições, bebedouro, estoque, abastecimento, Central de Lançamentos, tarefas e apontamentos) recebe um número sequencial do `Cliente`, reservado pela sequência atômica existente (`EntidadeCodigoSequencia`, entidade `IdGlobal`) **na mesma transação** da gravação. O número só existe depois de gravado no banco; uma transação desfeita não gasta número. Cadastros, identidade e configuração não recebem número.
+  2. **Sem número em dobro.** A tabela `registro_global` tem unique `[cliente_id, id_global]` e `[cliente_id, entidade, registro_id]`: repetir a mesma criação devolve o mesmo registro e o mesmo número. O gancho fica na auditoria de criação (`registrarEvento`/`registrarEventosEmLote`), um lugar só. O P2002 não é lido pelo alvo (D-PROD-253).
+  3. **Rastreio:** cada número guarda a entidade, o id do registro, o usuário, o pedido (`request_id`), a data e o aparelho. Leitura em `GET /registros-globais/numero/:idGlobal` e `GET /registros-globais/:entidade/:registroId`, sempre no tenant do login.
+  4. **Id da instalação:** o app gera um UUID uma vez por instalação (`src/lib/app/idDaInstalacao.js`) e o manda em todo pedido ao MAIKE no cabeçalho `X-Maike-Aparelho` (no CORS). Não é segredo nem tenant (R11 intacta); valor inválido vira nulo.
+  5. **Id do aparelho em mais 9 cadastros** (padrão da D-PROD-308): Marca, Produto, Unidade de medida, Categoria, Local de estoque, Bebedouro, Grupo de atividade, Tipo de tarefa e Histórico do lançamento de tarefa. O app cria o UUID definitivo; o servidor grava com ele e a repetição devolve o registro, sem duplicar e sem "nome já existe" com ele mesmo. `criarComIdDoAparelho` passa a reler pelo id depois de qualquer falha da criação (não só do P2002). Itens antigos `offline_` na fila continuam subindo do jeito antigo.
+- **Fora desta decisão:** mostrar o número na tela (camada visual, depois); número para lançamentos antigos (não há preenchimento retroativo); permissão própria para as rotas de leitura (só login).
+- **Ordem de release:** o servidor (CORS com o cabeçalho novo) tem de estar no ar antes do app que manda o cabeçalho; os dois vão na mesma publicação.
+- **Relatório:** [`MAIKE-LANCAMENTO-ID-SEGURO-D527-REPORT.md`](./MAIKE-LANCAMENTO-ID-SEGURO-D527-REPORT.md).
+
 ## D-PROD-525 — Celular: a linha da lista no modelo "Número em destaque" (ponto de cor, detalhe numa linha, número grande à direita)
 
 **Data:** 2026-12-11 · **Origem:** pedido do proprietário sobre os cartões ("modelo dos cards também não gostei, precisa melhorar"; "estão muito poluídas de informações… me dê modelos profissionais"); entre as três versões profissionais mostradas, ele escolheu a do número em destaque ("versão profissional, gostei do modelo B, pode implementar") · **Build novo do app:** não precisa (só página: chega pela atualização automática)
@@ -14413,4 +14430,4 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Não muda:** os lançamentos, o rebanho, o mapa e as FKs de autoria.
 - **Relatório:** [`MAIKE-EXCLUIR-CONTA-D512-REPORT.md`](./MAIKE-EXCLUIR-CONTA-D512-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-526 -->
+<!-- Próxima decisão: D-PROD-528 -->
