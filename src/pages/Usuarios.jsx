@@ -175,7 +175,7 @@ export default function Usuarios() {
       const quem = contaRedefinir.nome || contaRedefinir.login || "a conta";
       setRedefinindo(false);
       setContaRedefinir(null);
-      toast.success(`Senha de ${quem} redefinida. Os aparelhos conectados com essa conta foram desconectados.`);
+      toast.success(`Senha de ${quem} redefinida. Os aparelhos conectados com essa conta foram desconectados, e no próximo acesso a pessoa escolhe uma senha nova.`);
     } catch (error) {
       setErroRedefinir(
         resultadoIncerto(error)
@@ -265,7 +265,7 @@ export default function Usuarios() {
       <DialogoNovaSenha
         open={contaRedefinir !== null}
         titulo="Redefinir senha"
-        descricao={`Defina a nova senha de ${contaRedefinir?.nome || contaRedefinir?.login || "esta conta"}. A conta será desconectada em todos os aparelhos e entra com a nova senha.`}
+        descricao={`Defina a nova senha de ${contaRedefinir?.nome || contaRedefinir?.login || "esta conta"}. A conta será desconectada em todos os aparelhos e, no próximo acesso, a pessoa entra com esta senha e escolhe uma senha nova.`}
         textoConfirmar="Redefinir senha"
         textoEnviando="Redefinindo…"
         enviando={redefinindo}

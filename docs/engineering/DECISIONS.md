@@ -14324,8 +14324,10 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   4. `POST /auth/alterar-senha` entra no limite estrito de taxa (10 por minuto), como a troca de senha inicial.
   5. As senhas digitadas vivem só nos campos do diálogo (`DialogoNovaSenha`, o mesmo nos dois lugares), limpas ao fechar e a cada envio; nada vai para cache, estado da ficha, storage, toast ou log. A redefinição em Usuários é chamada direta, sem `useMutation`, para não ficar no MutationCache.
   6. O campo "Nova senha (opcional)" da edição da conta em Usuários continua como estava.
+  7. **A senha do dono só o dono muda.** Um administrador que não é o dono recebe 403 `CONTA_APENAS_DONO` ao redefinir a senha do dono, tanto em `POST /usuarios/:id/redefinir-senha` quanto no `PATCH /usuarios/:id` com `nova_senha`. Nome e outros campos do dono continuam editáveis pelo administrador. O dono redefine a de qualquer outra conta.
+  8. **A senha que o administrador define é provisória.** Pelos dois caminhos (redefinir e `PATCH` em outra conta), o servidor grava `troca_senha_pendente = true`: no próximo acesso a pessoa entra com essa senha e o sistema pede a senha dela (o fluxo do primeiro acesso, S04-P2). A troca da própria senha não fica pendente. A resposta da redefinição ganha `troca_senha_no_proximo_acesso: true`. Sem migration: a coluna já existia.
 - **R14 (paridade):** o mesmo item em Usuários e o mesmo grupo na Minha conta no site no computador, no site no celular e nos apps do iPhone e do Android.
-- **Não muda:** o visual geral (só as peças que já existiam: `mk-fm__*`, o diálogo, o campo e o botão de `ui/`, o menu "Mais opções"); a troca obrigatória do primeiro acesso; o `PATCH /usuarios/:id`; o banco (sem migration).
+- **Não muda:** o visual geral (só as peças que já existiam: `mk-fm__*`, o diálogo, o campo e o botão de `ui/`, o menu "Mais opções"); a troca obrigatória do primeiro acesso; o banco (sem migration). O `PATCH /usuarios/:id` só ganha as regras 7 e 8.
 - **Numeração:** a D-PROD-531 é da PR #627, a 532 da PR #630 e a 533 da PR do voltar; esta é a D-PROD-534. O marcador passa a D-PROD-535. Conferir de novo antes do merge (regra A5).
 - **Relatório:** [`MAIKE-SENHA-USUARIOS-D534-REPORT.md`](./MAIKE-SENHA-USUARIOS-D534-REPORT.md).
 ## D-PROD-532 — Tabela padrão, registro e lançamento no modelo aprovado

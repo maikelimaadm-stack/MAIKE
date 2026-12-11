@@ -60,19 +60,22 @@ describe('D-PROD-534 o administrador redefine a senha em Usuários', () => {
     const r = await redefinir(o.tokAdm, o.comum.id, { nova_senha: SENHA_NOVA, confirmacao_senha: SENHA_NOVA });
     assert.equal(r.statusCode, 200, r.body);
     assert.equal(r.headers['cache-control'], 'no-store');
-    assert.deepEqual(r.json(), { senha_redefinida: true, sessoes_encerradas: true });
+    assert.deepEqual(r.json(), { senha_redefinida: true, sessoes_encerradas: true, troca_senha_no_proximo_acesso: true });
     assert.equal(r.body.includes(SENHA_NOVA), false);
     assert.equal(r.body.includes('$2'), false, 'nenhum hash na resposta');
 
     assert.equal((await contexto(o.tokComum)).statusCode, 401, 'a sessão antiga do usuário caiu');
     assert.equal((await contexto(o.tokAdm)).statusCode, 200, 'a sessão do administrador continua');
     assert.equal((await login(o.comum.credenciais)).statusCode, 401, 'a senha antiga não entra');
-    assert.equal((await login({ login: o.comum.credenciais.login, senha: SENHA_NOVA })).statusCode, 200);
+    const entrada = await login({ login: o.comum.credenciais.login, senha: SENHA_NOVA });
+    assert.equal(entrada.statusCode, 200);
+    assert.equal(entrada.json().troca_senha_obrigatoria, true, 'no próximo acesso a pessoa escolhe a senha dela');
+    assert.equal(entrada.json().token, undefined, 'sem sessão normal antes da troca');
 
     const eventos = await prisma().auditLog.findMany({ where: { cliente_id: o.adm.cliente.id, entidade: 'Usuario', entidade_id: o.comum.id, acao: 'update' } });
     assert.equal(eventos.length, 1);
     assert.equal(eventos[0].usuario_id, o.adm.usuario.id, 'o ator é o administrador, do token');
-    assert.deepEqual(eventos[0].dados_novos, { senha_redefinida: true, sessoes_revogadas: true, origem: 'redefinicao_pelo_administrador' });
+    assert.deepEqual(eventos[0].dados_novos, { senha_redefinida: true, troca_senha_pendente: true, sessoes_revogadas: true, origem: 'redefinicao_pelo_administrador' });
     assert.equal(JSON.stringify(eventos).includes(SENHA_NOVA), false);
   });
 
@@ -232,5 +235,73 @@ describe('D-PROD-534 Minha conta: Sair dos outros aparelhos', () => {
     assert.equal((await app.inject({ method: 'POST', url: '/auth/sair-outros-aparelhos', payload: {} })).statusCode, 401);
     assert.equal((await sair(tok, { usuario_id: 'x' })).statusCode, 400);
     assert.equal((await contexto(tok)).statusCode, 200);
+  });
+});
+
+describe('D-PROD-534 a senha do dono e a troca no próximo acesso', () => {
+  /** Organização com o dono, um segundo administrador (não dono) e um usuário comum. */
+  const comSegundoAdmin = async () => {
+    const o = await organizacao();
+    const cred = { login: `adm2-${o.adm.cliente.codigo}`, senha: 'senha-do-adm2-1' };
+    const criado = await req('POST', '/usuarios', o.tokAdm, { nome: 'Gerente', ...cred });
+    assert.equal(criado.statusCode, 201, criado.body);
+    await prisma().usuario.update({ where: { id: criado.json().id }, data: { papel_tenant: 'administrador' } });
+    await prisma().cliente.update({ where: { id: o.adm.cliente.id }, data: { dono_usuario_id: o.adm.usuario.id } });
+    const tokAdm2 = (await autenticarNoApp(app, cred)).corpo.token;
+    return { ...o, adm2: { id: criado.json().id, credenciais: cred }, tokAdm2 };
+  };
+
+  test('DN-01 administrador que não é o dono não redefine a senha do dono: 403 e nada muda', async () => {
+    const o = await comSegundoAdmin();
+    const antes = await hashDe(o.adm.usuario.id);
+    const r = await redefinir(o.tokAdm2, o.adm.usuario.id, { nova_senha: SENHA_NOVA, confirmacao_senha: SENHA_NOVA });
+    assert.equal(r.statusCode, 403, r.body);
+    assert.equal(r.json().code, 'CONTA_APENAS_DONO');
+    assert.equal(await hashDe(o.adm.usuario.id), antes);
+    assert.equal((await contexto(o.tokAdm)).statusCode, 200, 'a sessão do dono continua');
+  });
+
+  test('DN-02 o PATCH antigo também não muda a senha do dono quando quem pede não é ele', async () => {
+    const o = await comSegundoAdmin();
+    const antes = await hashDe(o.adm.usuario.id);
+    const r = await req('PATCH', `/usuarios/${o.adm.usuario.id}`, o.tokAdm2, { nova_senha: SENHA_NOVA });
+    assert.equal(r.statusCode, 403, r.body);
+    assert.equal(r.json().code, 'CONTA_APENAS_DONO');
+    assert.equal(await hashDe(o.adm.usuario.id), antes);
+    // Nome e outros campos do dono continuam editáveis pelo administrador.
+    assert.equal((await req('PATCH', `/usuarios/${o.adm.usuario.id}`, o.tokAdm2, { nome: 'Dono' })).statusCode, 200);
+  });
+
+  test('DN-03 o dono redefine a senha de outro administrador, e o segundo administrador a de um usuário comum', async () => {
+    const o = await comSegundoAdmin();
+    assert.equal((await redefinir(o.tokAdm, o.adm2.id, { nova_senha: SENHA_NOVA, confirmacao_senha: SENHA_NOVA })).statusCode, 200);
+    assert.equal((await redefinir(o.tokAdm, o.comum.id, { nova_senha: SENHA_NOVA, confirmacao_senha: SENHA_NOVA })).statusCode, 200);
+  });
+
+  test('DN-04 senha definida pelo administrador no PATCH antigo também é provisória; a própria troca não é', async () => {
+    const o = await organizacao();
+    assert.equal((await req('PATCH', `/usuarios/${o.comum.id}`, o.tokAdm, { nova_senha: SENHA_NOVA })).statusCode, 200);
+    assert.equal((await prisma().usuario.findUnique({ where: { id: o.comum.id } })).troca_senha_pendente, true);
+    assert.equal((await login({ login: o.comum.credenciais.login, senha: SENHA_NOVA })).json().troca_senha_obrigatoria, true);
+
+    const propria = await req('PATCH', `/usuarios/${o.adm.usuario.id}`, o.tokAdm, { nova_senha: SENHA_NOVA, senha_atual: o.adm.credenciais.senha });
+    assert.equal(propria.statusCode, 200, propria.body);
+    assert.notEqual((await prisma().usuario.findUnique({ where: { id: o.adm.usuario.id } })).troca_senha_pendente, true);
+  });
+
+  test('DN-05 depois da redefinição, a pessoa troca a senha no primeiro acesso e entra com a dela', async () => {
+    const o = await organizacao();
+    await redefinir(o.tokAdm, o.comum.id, { nova_senha: SENHA_NOVA, confirmacao_senha: SENHA_NOVA });
+    const etapa = (await login({ login: o.comum.credenciais.login, senha: SENHA_NOVA })).json();
+    const troca = await app.inject({
+      method: 'POST',
+      url: '/auth/troca-senha-inicial',
+      headers: auth(etapa.token_troca_senha),
+      payload: { senha_atual: SENHA_NOVA, nova_senha: 'a-senha-dela-77' },
+    });
+    assert.equal(troca.statusCode, 200, troca.body);
+    const entrada = await login({ login: o.comum.credenciais.login, senha: 'a-senha-dela-77' });
+    assert.equal(entrada.statusCode, 200);
+    assert.ok(entrada.json().token);
   });
 });

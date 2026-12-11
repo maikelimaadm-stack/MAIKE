@@ -30,6 +30,7 @@ import { atorDoTenant, exigirAdminTenant } from '../../shared/auth/exigirAdminTe
 import { avancarEpocaDaSessaoAtual, revogarSessoesUsuario } from '../../shared/auth/sessaoEpoca.js';
 import { registrarEvento } from '../auditoria/auditService.js';
 import { buscarUsuario } from '../usuarios/usuarioRepository.js';
+import { obterDonoEfetivo } from '../conta/contaRepository.js';
 import { gerarSenhaHash, senhaConfereComHash } from './authService.js';
 
 /** Mesma regra do cadastro de conta (`usuarioRoutes`, `senha`/`nova_senha`). */
@@ -55,6 +56,22 @@ const exigirSenhaNovaConfirmada = (entrada) => {
   return nova;
 };
 
+export const MENSAGEM_SO_DONO_SENHA_DO_DONO = 'Só o dono da organização muda a senha do dono.';
+
+/**
+ * A conta alvo é o dono da organização e quem pede não é ele? Então 403
+ * `CONTA_APENAS_DONO`. Vale para a redefinição e para o PATCH antigo de senha.
+ * Chamar DENTRO da transação da mudança.
+ * @param {import('@prisma/client').Prisma.TransactionClient} tx
+ * @param {{clienteId: string, usuarioId: string}} auth
+ * @param {string} alvoId
+ */
+export const exigirQueNaoSejaODonoDeOutro = async (tx, auth, alvoId) => {
+  if (alvoId === auth.usuarioId) return;
+  const dono = await obterDonoEfetivo(tx, auth.clienteId);
+  if (dono?.id === alvoId) throw new AppError('CONTA_APENAS_DONO', MENSAGEM_SO_DONO_SENHA_DO_DONO);
+};
+
 /**
  * O administrador redefine a senha de outra conta da organização.
  * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
@@ -77,7 +94,15 @@ export const redefinirSenhaDeUsuario = async (contexto, id, entrada) => {
     // Só a própria organização: outra organização ou id inexistente = 404.
     const alvo = await buscarUsuario(auth.clienteId, id, tx);
     if (!alvo || alvo.excluido_em) throw usuarioNotFound();
-    await tx.usuario.update({ where: { cliente_id_id: { cliente_id: auth.clienteId, id } }, data: { senha_hash }, select: { id: true } });
+    // D-PROD-534: a senha do dono só o próprio dono muda (em Minha conta).
+    await exigirQueNaoSejaODonoDeOutro(tx, auth, id);
+    // D-PROD-534: a senha que o administrador definiu é provisória: no próximo
+    // acesso a pessoa escolhe a dela (o fluxo do primeiro acesso, S04-P2).
+    await tx.usuario.update({
+      where: { cliente_id_id: { cliente_id: auth.clienteId, id } },
+      data: { senha_hash, troca_senha_pendente: true },
+      select: { id: true },
+    });
     await revogarSessoesUsuario(tx, auth.clienteId, id);
     await registrarEvento(
       contexto,
@@ -85,13 +110,13 @@ export const redefinirSenhaDeUsuario = async (contexto, id, entrada) => {
         acao: 'update',
         entidade: 'Usuario',
         entidadeId: id,
-        dadosNovos: { senha_redefinida: true, sessoes_revogadas: true, origem: 'redefinicao_pelo_administrador' },
+        dadosNovos: { senha_redefinida: true, troca_senha_pendente: true, sessoes_revogadas: true, origem: 'redefinicao_pelo_administrador' },
       },
       tx
     );
   });
 
-  return { senha_redefinida: true, sessoes_encerradas: true };
+  return { senha_redefinida: true, sessoes_encerradas: true, troca_senha_no_proximo_acesso: true };
 };
 
 /**

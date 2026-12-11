@@ -40,7 +40,8 @@
 - Smoke: os dois arquivos novos (12 casos) e os de usuários, conta, sessão e senha verdes.
 - Gates: `gate:sem-referencias-externas`, `gate:css-repetido` (9, limite 9), eslint nos arquivos mexidos e `verify-all --pular=test:backend,test:smoke`.
 
-## Perguntas para o proprietário
+## Ajustes depois da primeira versão (padrão seguro)
 
-- Um administrador que não é o dono pode redefinir a senha do dono ou de outro administrador (como já acontecia pelo `PATCH`). Restringir isso ao dono?
-- Depois da redefinição pelo administrador, obrigar a pessoa a trocar a senha no próximo acesso (como a senha temporária do primeiro acesso)?
+- A senha do dono só o dono muda: administrador que não é o dono recebe 403 `CONTA_APENAS_DONO` na redefinição e no `PATCH` com `nova_senha`.
+- A senha definida pelo administrador é provisória: `troca_senha_pendente = true`, e no próximo acesso a pessoa escolhe a dela. Sem migration.
+- Testes novos: `senhaUsuariosD534.test.mjs` DN-01 a DN-05; `sessaoTenantRevogacaoS04P1` SP-07 ajustado para a senha provisória.
