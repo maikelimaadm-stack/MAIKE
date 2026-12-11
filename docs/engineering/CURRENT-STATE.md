@@ -10,7 +10,7 @@ rollout pausado **D-PROD-41**)
 ---
 
 
-## Missão em branch (2026-12-11) — MAIKE-ATIVIDADES-CONFIG: lançamento de atividades, só configuração (D-PROD-530)
+## Missão em branch (2026-12-11) — MAIKE-ATIVIDADES-CONFIG: lançamento de atividades, só configuração (D-PROD-531)
 
 - Branch `claude/atividades-config`, PR em rascunho, **sem merge**. Nada visual (as telas vão na PR visual, empilhada nesta).
 - Lançamento **sem planejamento** no servidor (`/processos-area/avulsos`), com produto, máquina e mão de obra, estoque pelo motor e lote automático (FEFO, vencido primeiro, sem confirmação).
@@ -19,7 +19,7 @@ rollout pausado **D-PROD-41**)
 - Produto da atividade aceita `unidade_lancamento` + `quantidade_lancamento` (D-PROD-310), no planejamento e sem planejamento.
 - Produto da atividade aceita `lotes` escolhidos (D-PROD-282, na unidade de estoque; vencido sem confirmação); sem eles, FEFO.
 - A área (`quantidade`) do lançamento é opcional (nula = não informada, conta 0 ha); a coluna anulável entra na mesma migração pendente.
-- Decisão: D-PROD-530. Relatório: [`MAIKE-ATIVIDADES-CONFIG-D530-REPORT.md`](./MAIKE-ATIVIDADES-CONFIG-D530-REPORT.md).
+- Decisão: D-PROD-531. Relatório: [`MAIKE-ATIVIDADES-CONFIG-D531-REPORT.md`](./MAIKE-ATIVIDADES-CONFIG-D531-REPORT.md).
 
 ## Missão ativa (2026-12-11) — MAIKE-CELULAR-LINHA-NUMERO-EM-DESTAQUE: a linha da lista do celular mais limpa (D-PROD-525)
 

@@ -14315,7 +14315,7 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 
 **Data:** 2026-12-11 · **Origem:** pedido do dono: terminar a parte de configuração do lançamento de atividades (sem a parte visual, que vai em outra PR) · **Migration:** `20261219100000_atividades_avulsa` — **PENDENTE DO GO DO DONO, NÃO APLICADA em banco real** (só no PostgreSQL descartável dos testes) · **Servidor:** rotas `/processos-area/avulsos` e o campo `locais_estoque_ids` nas opções de produto · **Build novo do app:** não (nada visual nesta PR)
 
-> **Numeração:** a sessão principal deu a D-PROD-530 a esta PR, mas a `main` usou a D-PROD-530 na PR #629 (pesquisa no teclado); esta passa a D-PROD-531 e a PR visual, #627, a D-PROD-532. O marcador passa a D-PROD-532. Conferir de novo antes do merge (regra A5). O número não está no `migration.sql`.
+> **Numeração:** a sessão principal deu a D-PROD-530 a esta PR, mas a `main` usou a D-PROD-530 na PR #629 (pesquisa no teclado); esta passa a D-PROD-531. A D-PROD-532 está reservada pela PR #630 (outra sessão) e a PR visual, #627, passa a D-PROD-533. O marcador passa a D-PROD-532. Conferir de novo antes do merge (regra A5). O número não está no `migration.sql`.
 >
 > **ATENÇÃO — o merge depende do GO do dono:** a barreira de deploy só aplica migration pinada em `scripts/deploy/premergeMigrateLib.mjs` (`MIGRATIONS_APROVADAS`). O pin **não foi feito** (pinar é aprovar a aplicação em produção). Por isso o teste da barreira (`premerge-migrate`, contagem de pastas e pin) fica vermelho nesta branch.
 
