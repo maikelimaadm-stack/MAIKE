@@ -14839,4 +14839,18 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 
 > **Numeração:** a `main` deu a D-PROD-556 à PR #654, a D-PROD-557 à PR #655 e a D-PROD-558 à PR #656. Esta é a **D-PROD-559**; o marcador passa a D-PROD-560. Conferir de novo antes do merge (regra A5).
 
-<!-- Próxima decisão: D-PROD-560 -->
+## D-PROD-562 — No celular, a tabela volta a descer lisa e a Minha conta tem o nome certo no topo
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: "minha tabela tá bugada ela não desce lisinha" (depois da D-PROD-559) · **Migration:** nenhuma
+
+- **Causa:** a trava de sentido da D-PROD-559 corrigia a posição da grade pelo código a cada rolagem, também ao descer e durante o embalo depois que o dedo sai. No iPhone e no Android, mexer na posição pelo código freia o embalo, e a tabela descia aos trancos.
+- **Decisão:** a trava só age num arrasto para o lado e só enquanto o dedo está na tela (segura a grade para não subir nem descer). Ao descer ou subir, e no embalo, a rolagem fica 100% nativa, sem correção. Sai o timer da trava.
+- **Topo da Minha conta:** a Minha conta (aberta pelo botão do usuário) não está no menu, e o topo do celular, do tablet e a barra nativa do iPhone mostravam "Mapa Geral". As telas fora do menu passam a ter o próprio nome no topo ("Minha conta"). As permissões continuam olhando só para as telas do menu.
+- Nenhuma regra, cálculo, salvamento ou tela muda.
+- **R14/R15:** a mesma regra no app (iPhone e Android) e no site no celular. Chega pela web, sem build novo do app.
+- **Testes:** `tests/smoke/telaParadaNoTecladoD559.test.jsx` (T7 e T8).
+- **Relatório:** [`MAIKE-TABELA-LISA-D562-REPORT.md`](./MAIKE-TABELA-LISA-D562-REPORT.md).
+
+> **Numeração:** as PRs #658 (D-PROD-560) e #659 (D-PROD-561) estavam abertas. Esta é a **D-PROD-562**; o marcador passa a D-PROD-563. Conferir de novo antes do merge (regra A5).
+
+<!-- Próxima decisão: D-PROD-563 -->
