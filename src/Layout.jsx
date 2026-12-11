@@ -81,6 +81,10 @@ const PRIMARY_PAGE = "MapaGeral";
  */
 // D-PROD-504: Início é a primeira aba (e a tela em que o app abre); fica sempre liberada (resumo da fazenda).
 const PAGINA_INICIO = "Inicio";
+// D-PROD-562: telas que não estão no menu (abrem pelo botão do usuário) com o próprio nome no topo, e não "Mapa Geral".
+const TELAS_FORA_DO_MENU = /** @type {Record<string, { title: string, moduleTitle: string }>} */ ({
+  MinhaConta: { title: "Minha conta", moduleTitle: "Conta" },
+});
 const FIXED_MOBILE_NAV_ITEMS = [
 { id: "inicio", url: PAGINA_INICIO, label: "Início", full: "Início", Icon: House },
 { id: "pec-mapa-geral", url: "MapaGeral", label: "Mapa", full: "Mapa Geral", Icon: Map },
@@ -428,6 +432,8 @@ function LayoutShell({ children, currentPageName }) {
   );
 
   const currentMenuPage = React.useMemo(() => findMenuItemByUrl(menuItems, currentPageName), [menuItems, currentPageName]);
+  // Só para o nome no topo: as permissões continuam olhando apenas para as telas do menu.
+  const telaNoTopo = currentMenuPage || TELAS_FORA_DO_MENU[currentPageName || ""] || null;
   const firstAllowedPage = React.useMemo(() => flattenMenuPages(menuItemsFiltered)[0] || null, [menuItemsFiltered]);
 
   const allowedMobilePageUrls = React.useMemo(
@@ -546,7 +552,7 @@ function LayoutShell({ children, currentPageName }) {
     telaPedidaPelosModulos.current = null;
   }, [location.key, location.pathname]);
 
-  let mobileTitle = currentMenuPage?.title || (naInicio ? 'Início' : 'Mapa Geral');
+  let mobileTitle = telaNoTopo?.title || (naInicio ? 'Início' : 'Mapa Geral');
   let mobileSubtitle = empresaNome;
   if (mobileMenuOpen) {
     mobileTitle = moduloAberto?.title || 'Módulos';
@@ -884,8 +890,8 @@ function LayoutShell({ children, currentPageName }) {
         <LinhaDaSincronia />
         <div className="mk-thdr hidden md:flex lg:hidden">
           <div className="mk-thdr__titulo">
-            <span className="mk-thdr__grupo">{mobileMenuOpen ? 'Menu' : currentMenuPage?.moduleTitle || (naInicio ? 'Resumo da fazenda' : 'Mapa')}</span>
-            <span className="mk-thdr__tela">{mobileMenuOpen ? moduloAberto?.title || 'Módulos' : currentMenuPage?.title || (naInicio ? 'Início' : 'Mapa Geral')}</span>
+            <span className="mk-thdr__grupo">{mobileMenuOpen ? 'Menu' : telaNoTopo?.moduleTitle || (naInicio ? 'Resumo da fazenda' : 'Mapa')}</span>
+            <span className="mk-thdr__tela">{mobileMenuOpen ? moduloAberto?.title || 'Módulos' : telaNoTopo?.title || (naInicio ? 'Início' : 'Mapa Geral')}</span>
           </div>
           <button type="button" className="mk-thdr__icone" onClick={() => setSearchOpen(true)} aria-label="Buscar telas" title="Buscar telas">
             <Search size={18} />

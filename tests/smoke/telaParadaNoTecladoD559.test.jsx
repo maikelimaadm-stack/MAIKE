@@ -152,7 +152,7 @@ describe("T7: a tabela rola num sentido só por toque", () => {
     expect(el.scrollTop).toBe(0);
     soltar();
   });
-  it("arrastando para cima, a grade não anda para o lado", async () => {
+  it("D-PROD-562: descendo, a grade nunca é mexida pelo código (a descida fica lisa)", async () => {
     const { travarRolagemNumSentido } = await import("@/lib/nativo/rolagemNumSentido");
     const el = document.createElement("div");
     const soltar = travarRolagemNumSentido(el);
@@ -161,11 +161,43 @@ describe("T7: a tabela rola num sentido só por toque", () => {
     el.scrollTop = 50;
     el.scrollLeft = 3;
     el.dispatchEvent(new Event("scroll"));
-    expect(el.scrollLeft).toBe(0);
+    expect(el.scrollLeft).toBe(3);
+    expect(el.scrollTop).toBe(50);
     soltar();
+  });
+  it("D-PROD-562: depois que o dedo sai, o embalo corre sem correção", async () => {
+    const { travarRolagemNumSentido } = await import("@/lib/nativo/rolagemNumSentido");
+    const el = document.createElement("div");
+    const soltar = travarRolagemNumSentido(el);
+    toque(el, "touchstart", 100, 100);
+    toque(el, "touchmove", 60, 104);
+    toque(el, "touchend", 0, 0);
+    el.scrollLeft = 80;
+    el.scrollTop = 6;
+    el.dispatchEvent(new Event("scroll"));
+    expect(el.scrollTop).toBe(6);
+    soltar();
+  });
+  it("D-PROD-562: a trava não usa timer nem mexe no scrollLeft", () => {
+    const src = fs.readFileSync(path.resolve(process.cwd(), "src/lib/nativo/rolagemNumSentido.js"), "utf8");
+    expect(src).not.toMatch(/setTimeout/);
+    expect(src).not.toMatch(/scrollLeft\s*=/);
   });
   it("a grade usa a trava", () => {
     const src = fs.readFileSync(path.resolve(process.cwd(), "src/components/cadastro/base1/Base1Grid.jsx"), "utf8");
     expect(src).toContain("travarRolagemNumSentido(scrollRef.current)");
+  });
+});
+
+describe("T8 (D-PROD-562): a Minha conta mostra o próprio nome no topo", () => {
+  const src = fs.readFileSync(path.resolve(process.cwd(), "src/Layout.jsx"), "utf8");
+  it("as telas fora do menu têm o nome delas, e não Mapa Geral", () => {
+    expect(src).toMatch(/TELAS_FORA_DO_MENU[^]*MinhaConta:\s*\{\s*title:\s*"Minha conta"/);
+    expect(src).toContain("let mobileTitle = telaNoTopo?.title ||");
+    expect(src).toContain("telaNoTopo?.moduleTitle ||");
+  });
+  it("as permissões continuam olhando só para as telas do menu", () => {
+    expect(src).toContain("const currentMenuPage = React.useMemo(() => findMenuItemByUrl(menuItems, currentPageName), [menuItems, currentPageName]);");
+    expect(src).toContain("podeVerEstaTela(currentMenuPage)");
   });
 });
