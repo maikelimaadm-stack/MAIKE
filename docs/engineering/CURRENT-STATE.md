@@ -10,7 +10,15 @@ rollout pausado **D-PROD-41**)
 ---
 
 
-## Missão ativa (2026-12-11) — MAIKE-PERMISSOES: Permissões sem salvar em dobro e empresa guardada que sumiu (D-PROD-539)
+## Missão ativa (2026-12-11) — MAIKE-VENDA-DEPOSITO: venda no financeiro só com os depósitos do produto e a unidade real do estoque (D-PROD-550)
+
+- Na venda, o "Local de estoque" do item mostra só os depósitos com registro do produto, mesmo com saldo zero; na compra, todos. Trocar o produto na venda tira o local que não vale mais.
+- A unidade do item é a do cadastro (SC, UN, LT...), não mais KG fixo, e a frase do estoque usa a mesma sigla. O servidor ainda recusa no financeiro o produto fora de KG, SACO e L (UE-2 da D-PROD-371, pausada).
+- Só configuração, sem visual, sem banco. Igual no app e no site (R14) e no iPhone e no Android (R15).
+- Decisão: D-PROD-550.
+
+
+## Missão (2026-12-11) — MAIKE-PERMISSOES: Permissões sem salvar em dobro e empresa guardada que sumiu (D-PROD-539)
 
 - Permissões: a ficha só abre e salva depois que a lista carregou; em erro, a mensagem com Tentar novamente (antes, com a lista vazia, Salvar tentava criar outra permissão).
 - Configurações Gerais mostra Carregando até o usuário chegar (sem o Acesso restrito piscando) e sai a consulta que não era usada.
