@@ -152,6 +152,9 @@ const COLUNAS_OK = [
   { table_name: 'CADCULTURAS', column_name: 'crescimento_aguas' },
   { table_name: 'CADCULTURAS', column_name: 'crescimento_transicao' },
   { table_name: 'CADCULTURAS', column_name: 'crescimento_seca' },
+  // MAIKE-EXCLUIR-CONTA: a exclusão lógica da conta (usuário) e da organização (cliente).
+  { table_name: 'Usuario', column_name: 'excluido_em' },
+  { table_name: 'Cliente', column_name: 'excluido_em' },
   // ATIVIDADES-B: as etapas do modelo de processo.
   { table_name: 'ModeloProcessoEtapa', column_name: 'tipo_atividade_id' },
   // ATIVIDADES-C: o processo aplicado na área e as etapas dele.
