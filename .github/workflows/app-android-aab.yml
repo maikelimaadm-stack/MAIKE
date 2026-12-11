@@ -1,9 +1,5 @@
 name: app-android-aab
 
-# >>> ATIVAR: este arquivo está em docs/android-aab/ só porque o token do agente que o escreveu não tem o escopo
-# >>> `workflow` e o GitHub recusa o push de qualquer arquivo em .github/workflows/. Para ativar, mova-o (git mv ou
-# >>> "Rename" no editor web do GitHub) para .github/workflows/app-android-aab.yml e apague este aviso.
-#
 # Gera o AAB (Android App Bundle) ASSINADO com a chave de UPLOAD, o formato que a Google Play exige. É um workflow
 # à parte do `app-android.yml` (que continua gerando e publicando o APK de uso, sem nenhuma mudança de comportamento).
 # O AAB NÃO vai para nenhuma Release: sai só como artefato do workflow (aba da execução → Artifacts), para você

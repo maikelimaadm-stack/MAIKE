@@ -2,15 +2,13 @@
 
 A Google Play só aceita **AAB** (Android App Bundle) para apps novos. O APK de uso (`app-android.yml`, publicado nas Releases do GitHub) continua como sempre; o AAB sai de um workflow à parte: `app-android-aab.yml`.
 
-> **Passo 0 (uma vez): ativar o workflow.** O arquivo está em `docs/android-aab/app-android-aab.yml` porque o token que o agente usou não tem o escopo `workflow` e o GitHub não deixa empurrar nada para `.github/workflows/`. Mova-o para `.github/workflows/app-android-aab.yml` (no GitHub: abra o arquivo → ⋯ → *Rename file* e troque o caminho; ou `git mv`) e apague o aviso `>>> ATIVAR` do topo dele. A partir daí vale tudo abaixo. (Alternativa: dar o escopo `workflow` ao token do agente e ele mesmo move.)
-
 - **Custo:** zero. Roda no GitHub Actions (repositório público) e não usa serviço pago.
 - **Nada vai para a Play sozinho.** O AAB sai como **artefato** da execução (guardado por 14 dias). Você baixa e envia na Play Console.
 - **Sem os segredos**, o workflow ainda compila o bundle, mas o arquivo sai como `MAK-Gestao-X.Y.Z-NAO-ASSINADO.aab` e **não serve** para a Play. Assim uma PR prova que o build funciona mesmo sem a chave.
 
 ## Como rodar
 
-1. (depois do Passo 0) GitHub → **Actions** → **app-android-aab** → **Run workflow** (escolha a `main`).
+1. GitHub → **Actions** → **app-android-aab** → **Run workflow** (escolha a `main`).
 2. Também roda sozinho quando `app-version.json` muda na `main` e numa PR que mexe em `android/**`.
 3. Ao terminar, abra a execução → **Artifacts** → baixe `MAK-Gestao-X.Y.Z-play.aab`. O resumo da execução mostra o SHA-1/SHA-256 (públicos) do certificado de upload, para conferir com a Play Console.
 

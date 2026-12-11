@@ -109,6 +109,10 @@ jobs:
           VITE_GOOGLE_MAPS_API_KEY: ${{ secrets.VITE_GOOGLE_MAPS_API_KEY }}
           # Opcional (D-PROD-294): satélite do app em cache para usar sem internet.
           VITE_MAPTILER_KEY: ${{ secrets.VITE_MAPTILER_KEY }}
+          # Build oficial de loja: IA desligada (v1) e canal oficial. Vazias de propósito.
+          VITE_ASSISTENTE_LIGADO: ''
+          VITE_CANAL_APP: ''
+          VITE_CANAL_TESTE_URL: ''
         run: |
           npx vite build
           node scripts/app/versao-do-pacote.mjs dist
