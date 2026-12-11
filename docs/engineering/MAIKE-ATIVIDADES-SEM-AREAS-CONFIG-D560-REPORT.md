@@ -25,7 +25,7 @@
 - Nada é apagado, nenhum DML. Toda linha que já existe continua válida nos CHECKs novos.
 - sha256 do arquivo: `07c88c1572ee3f20a470bc92963912126fced9b6224b4ecb7680e837129d7d1b`.
 - sha256 da guarda: `ae6ad66ea10b2f0fcf41f36af989cf2b66f23d54f12b88ab3b8f03c752772320`.
-- O runner (`deploy:migrate`) só aplica com `MIGRATION_CONTRACT_AUTORIZADO=D-PROD-560`, nunca junto de outra CONTRACT. **Não foi aplicada em nenhum banco de produção.**
+- O runner (`deploy:migrate`) só aplica com `MIGRATION_CONTRACT_AUTORIZADO=D-PROD-560`, nunca junto de outra CONTRACT. **Aplicada em produção em 2026-12-11** (GO "Pode aplicar" do dono; caminho B, com ensaio em transação desfeita antes; depois: 108 concluídas, checksum `07c88c15…7d1b` com 1 passo, 2 colunas novas, FK e índice, 3 leituras anuláveis, RLS ligado, 0 linhas).
 
 ## Contrato da API
 

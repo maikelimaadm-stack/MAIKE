@@ -10,6 +10,8 @@
  * MU-07 exclusões demais no período: `recarregar` (o aparelho baixa a lista toda)
  * MU-08 leituras de cocho: mesma forma da listagem
  * MU-09 (D-PROD-315) as consultas de mudanças e de exclusões usam os índices da sincronização
+ * MU-10 (D-PROD-557) conferência: o que saiu do banco sem histórico volta em `ausentes`; outro tenant também
+ * MU-11 (D-PROD-557) conferência com ids inválidos, demais ou sem login: recusada
  */
 
 import { test, describe, before, after, beforeEach } from 'node:test';
@@ -18,7 +20,7 @@ import { randomUUID } from 'node:crypto';
 
 import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarEmpresaNoLedger, pastoDeTeste } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
-import { LIMITE_EXCLUIDOS } from '../src/shared/sincronizacao/mudancasIncrementais.js';
+import { LIMITE_EXCLUIDOS, LIMITE_CONFERENCIA } from '../src/shared/sincronizacao/mudancasIncrementais.js';
 
 /** @type {import('fastify').FastifyInstance} */
 let app;
@@ -245,5 +247,31 @@ describe('D-PROD-309 — GET /lotes/mudancas', () => {
     const auditoria = await planoDe(`SELECT entidade_id FROM "AuditLog" WHERE cliente_id = $1 AND entidade = 'Lote' AND acao = 'delete' AND "createdAt" >= now() - interval '1 day' ORDER BY "createdAt", id LIMIT 5001`);
     assert.match(auditoria, /AuditLog_cliente_id_entidade_acao_createdAt_id_idx/, auditoria);
   });
-});
+  test('MU-10 conferência: o que saiu do banco sem histórico volta em `ausentes`', async () => {
+    const a = await conta();
+    const b = await conta();
+    const fica = randomUUID();
+    const some = randomUUID();
+    const deB = randomUUID();
+    for (const [c, id] of [[a, fica], [a, some], [b, deB]]) {
+      const r = await req('POST', '/pontos-suplementacao', c.token, { id, empresa_id: c.empresa.id, nome_ponto: id.slice(0, 6), categoria_ponto: 'COCHO' });
+      assert.equal(r.statusCode, 201, r.body);
+    }
+    // Some direto no banco: nenhuma linha no histórico, a sincronização por `desde` não saberia.
+    await prisma().pontoSuplementacao.delete({ where: { id: some } });
+    const r = await req('POST', '/pontos-suplementacao/mudancas/conferir', a.token, { ids: [fica, some, deB, 'nunca-existiu'] });
+    assert.equal(r.statusCode, 200, r.body);
+    assert.deepEqual(r.json().ausentes.sort(), [some, deB, 'nunca-existiu'].sort());
+    const vazio = await req('POST', '/lancamentos-tarefa/mudancas/conferir', a.token, { ids: [] });
+    assert.equal(vazio.statusCode, 200, vazio.body);
+    assert.deepEqual(vazio.json().ausentes, []);
+  });
 
+  test('MU-11 conferência recusada: id inválido, ids demais, sem login', async () => {
+    const c = await conta();
+    assert.equal((await req('POST', '/lotes/mudancas/conferir', c.token, { ids: ['com espaço'] })).statusCode, 400);
+    assert.equal((await req('POST', '/lotes/mudancas/conferir', c.token, { ids: Array.from({ length: LIMITE_CONFERENCIA + 1 }, (_, i) => `x${i}`) })).statusCode, 400);
+    assert.equal((await req('POST', '/lotes/mudancas/conferir', c.token, {})).statusCode, 400);
+    assert.equal((await app.inject({ method: 'POST', url: '/lotes/mudancas/conferir', payload: { ids: [] } })).statusCode, 401);
+  });
+});

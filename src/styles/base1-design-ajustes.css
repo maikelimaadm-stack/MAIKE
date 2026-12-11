@@ -2148,11 +2148,24 @@ body.b1-tela .b1-fr-sheet__limpar {
    * rolagem da grade, não no cartão: com padding no cartão, a grade parava 96px antes e sobrava um vão branco.
    */
   /* D-PROD-527: também com a barra .mk-ferr (D-PROD-521) e com a altura do + com a cápsula em cima (D-PROD-523).
-     D-PROD-530: a cápsula ganhou a lupa e fica fixa ao rolar, então a folga cresce para 226px. */
+     D-PROD-530: a cápsula ganhou a lupa e fica fixa ao rolar, então a folga cresce para 226px.
+     D-PROD-559: a folga embaixo da grade empurrava o Totais para cima no fim da rolagem e deixava um vão branco.
+     Desde a D-PROD-549 a cápsula e o + descem e somem ao rolar para baixo, então no fim da rolagem não há nada por
+     cima: a folga vira 0. Com a barra de seleção à vista, a folga é a altura dela (64px). O Totais preso embaixo usa
+     a mesma folga como distância do fundo: fica sempre no mesmo lugar, rolando ou no fim, sem cobrir linha. */
+  .cadastro-b1 .mg-shell--join-table:has(> :is(.mk-v2-linha, .mk-ferr)) > .mg-shell__body .mg-grid-wrap {
+    --mk-folga-grade: 0px;
+  }
+  body.mk-com-selbar .cadastro-b1 .mg-shell--join-table:has(> :is(.mk-v2-linha, .mk-ferr)) > .mg-shell__body .mg-grid-wrap {
+    --mk-folga-grade: 64px;
+  }
   .cadastro-b1 .mg-shell--join-table:has(> :is(.mk-v2-linha, .mk-ferr)) > .mg-shell__body .mg-grid-wrap::after {
     content: "";
     display: block;
-    height: 226px;
+    height: var(--mk-folga-grade);
+  }
+  .cadastro-b1 .mg-shell--join-table:has(> :is(.mk-v2-linha, .mk-ferr)) > .mg-shell__body .mg-grid tfoot :is(th, td) {
+    bottom: var(--mk-folga-grade);
   }
 }
 

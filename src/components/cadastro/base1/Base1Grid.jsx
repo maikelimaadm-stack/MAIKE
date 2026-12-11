@@ -17,6 +17,7 @@ import { B1Popover, MenuList, MgCheck } from "./Base1Ui";
 import { trocaJanela } from "./janelaUnica";
 import { selectClickOf, ehToqueDuplo, useBlockNativeTextSelection } from "./selectClick";
 import { usePortalComprasSkin } from "./portalComprasSkinContext";
+import { travarRolagemNumSentido } from "@/lib/nativo/rolagemNumSentido";
 
 /** Caixa de marcar da grade: 18px, como no design (D-PROD-164). */
 const CAIXA_DA_GRADE = Object.freeze({ width: 18, height: 18 });
@@ -283,6 +284,8 @@ export default function Base1Grid({
 
   const scrollRef = React.useRef(/** @type {HTMLDivElement|null} */ (null));
   useBlockNativeTextSelection(scrollRef);
+  // D-PROD-559: no celular, arrastar para o lado não sobe nem desce a tabela (um sentido por toque).
+  React.useEffect(() => travarRolagemNumSentido(scrollRef.current), []);
   const virtualizar = !loading && rows.length >= VIRTUALIZE_FROM && typeof renderDetalheDaLinha !== "function";
   const rowVirtualizer = useVirtualizer({
     count: virtualizar ? rows.length : 0,
