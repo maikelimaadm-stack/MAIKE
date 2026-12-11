@@ -55,6 +55,8 @@ const ETAPAS = [
   ['sem-referencias-externas', npm('gate:sem-referencias-externas')],
   // R14 (D-PROD-445): o que vale no app vale no site; só o que é do aparelho pergunta pela plataforma.
   ['paridade-app-site', npm('gate:paridade-app-site')],
+  // G4: regras CSS exatamente repetidas só podem diminuir.
+  ['css-repetido', npm('gate:css-repetido')],
   ['base44', npm('gate:base44')],
   ['modelobase1-pecuario', npm('gate:modelobase1-pecuario')],
   ['motorbase1-independence', npm('gate:motorbase1-independence')],

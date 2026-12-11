@@ -56,6 +56,7 @@
     "gate:no-secrets": "node scripts/gates/gate-no-hardcoded-secrets.mjs",
     "gate:sem-referencias-externas": "node scripts/gates/gate-sem-referencias-externas.mjs",
     "gate:paridade-app-site": "node scripts/gates/gate-paridade-app-site.mjs",
+    "gate:css-repetido": "node scripts/gates/gate-css-repetido.mjs",
     "gate:deploy-migrations": "node scripts/gates/gate-deploy-migrations.mjs",
     "gate:supabase-public-grants": "node scripts/gates/gate-supabase-public-grants.mjs",
     "gate:base44": "node scripts/gates/gate-base44-ratchet.mjs",

@@ -1,0 +1,4 @@
+{
+  "descricao": "Ratchet de regras CSS exatamente repetidas (campo exactRepeatedRules do inventário do design system). Só pode diminuir. Ver docs/engineering/MAIKE-G4-CSS-REPETIDO.md.",
+  "maxExactRepeatedRules": 27
+}

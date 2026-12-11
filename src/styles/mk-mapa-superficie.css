@@ -302,7 +302,7 @@ button[data-mk-map-action]:is([class*="bg-amber"], [class*="bg-yellow"]):not(#mk
   overflow-wrap: normal;
 }
 @media (max-width: 639px) {
-  .mk-map-action-choices .mk-al__quadros:not(#mk-padrao) { grid-template-columns: minmax(0, 1fr); }
+  /* regra repetida removida: idêntica mais adiante (MAIKE-G4-CSS-REPETIDO.md) */
 }
 
 /* Distribuição aprovada: botões horizontais lado a lado, com quebra natural. */
