@@ -14800,6 +14800,17 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `estoqueLoteCampo` passa a conferir a linha do lote no desenho novo e o "Usando".
 - **Relatório:** [`MAIKE-ESTOQUE-LOTES-VISUAL-D556-REPORT.md`](./MAIKE-ESTOQUE-LOTES-VISUAL-D556-REPORT.md).
 
+## D-PROD-558 — Quatro bugs de configuração da revisão: símbolo do filtro, número da linha, situação do capim e Início sem internet
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: revisar o sistema tela por tela e corrigir os bugs achados (configuração, sem visual) · **Migration:** nenhuma
+
+- **(1) Filtro rápido:** o símbolo da condição usa as chaves dos operadores da lógica (com, ter, mai, maie, men, mene); antes mostrava •.
+- **(2) Linha nova:** o número é só do servidor (sequência por cliente); o aparelho não lê mais as linhas de todas as empresas.
+- **(3) Situação do capim:** se a criação da nova falha, a de antes volta ao fim que tinha (a fazenda não fica sem situação).
+- **(4) Início:** sem leitura (erro ou sem internet) e sem cópia, o cartão diz que não leu, nunca 0 ou Nenhum.
+- **R14/R15:** a mesma regra no app (iPhone e Android), no site no computador e no site no celular. Sem build novo.
+- **Relatório:** [`MAIKE-CONFIG-QUATRO-BUGS-D558-REPORT.md`](./MAIKE-CONFIG-QUATRO-BUGS-D558-REPORT.md).
+
 ## D-PROD-559 — No celular, a pesquisa não mexe na tela, o Totais fica no fim da tabela e o menu tem ícones menores
 
 **Data:** 2026-12-11 · **Origem:** pedido do proprietário: "o botão de pesquisas fica subindo a tela" e "o total fica em cima" quando rola a tabela até o fim · **Migration:** nenhuma
@@ -14813,6 +14824,6 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R14/R15:** a mesma regra no app (iPhone e Android), no site no computador e no site no celular. O ícone menor da barra nativa do iPhone só aparece com um build novo do app; o resto vale sem build.
 - **Relatório:** [`MAIKE-PESQUISA-TOTAIS-D559-REPORT.md`](./MAIKE-PESQUISA-TOTAIS-D559-REPORT.md).
 
-> **Numeração:** a `main` deu a D-PROD-556 à PR #654 e indica `Próxima decisão: D-PROD-557`, mas as PRs abertas reservam a D-PROD-557 (#655) e a D-PROD-558 (#656). Esta é a **D-PROD-559**; o marcador passa a D-PROD-560. Conferir de novo antes do merge (regra A5).
+> **Numeração:** a `main` deu a D-PROD-556 à PR #654 e a D-PROD-558 à PR #656, e a PR aberta #655 reserva a D-PROD-557. Esta é a **D-PROD-559**; o marcador passa a D-PROD-560. Conferir de novo antes do merge (regra A5).
 
 <!-- Próxima decisão: D-PROD-560 -->

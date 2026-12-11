@@ -1,7 +1,7 @@
 import "@/styles/mapa-cadastro-formularios.css";
 import { versaoVista } from "@/lib/offline/versaoVista";
 import React, { useEffect, useState } from "react";
-import { listarTodasLinhas, criarLinha, atualizarLinha } from "@/services/mapaService";
+import { criarLinha, atualizarLinha } from "@/services/mapaService";
 import { useMutation } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -72,9 +72,9 @@ export default function FormularioLinha({
         });
       }
 
-      // Numeração calculada sobre todas as linhas, como antes da P1.2.
-      const allLinhas = await listarTodasLinhas();
-      const maxNum = allLinhas.reduce((max, l) => Math.max(max, parseInt(l.numero_linha) || 0), 0);
+      // D-PROD-558: o número da linha é do servidor (sequência por cliente, na mesma transação da criação),
+      // como área e ponto. Antes o aparelho lia as linhas de todas as empresas para calcular um número
+      // que o servidor nem usava, e sem internet essa leitura podia travar a criação.
       const coords = parseVertices(coordenadasGPS || coordenadas);
       const metros = coords.length >= 2 ? comprimentoMetros(coords) : 0;
 
@@ -84,7 +84,6 @@ export default function FormularioLinha({
         tipo: data.tipo,
         observacoes: data.observacoes,
         empresa_id: empresaSelecionadaId,
-        numero_linha: String(maxNum + 1),
         ativo: true,
         comprimento_metros: metros,
         coordenadas: {

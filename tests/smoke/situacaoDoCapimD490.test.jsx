@@ -194,6 +194,29 @@ describe("PASSO — marcar e confirmar sobre as estações (uma ativa por dia)",
     await expect(confirmarSituacaoDoCapim({ empresaId: "emp-1", estacoes: [verde("2026-11-30")], hoje: HOJE })).resolves.toBe(1);
     expect(api.updateEstacao.mock.calls).toEqual([["v", { data_fim: HOJE, empresa_id: "emp-1" }]]);
   });
+
+  it("PASSO-5 (D-PROD-558) — se a nova não grava, a de antes volta ao fim que tinha (a fazenda não fica sem situação)", async () => {
+    api.updateEstacao.mockReset();
+    api.createEstacao.mockReset();
+    api.updateEstacao.mockResolvedValue({});
+    api.createEstacao.mockRejectedValueOnce(new Error("sem rede"));
+    await expect(
+      marcarSituacaoDoCapim({ empresaId: "emp-1", estacoes: [verde("2026-12-31")], situacao: "SECA", hoje: HOJE })
+    ).rejects.toThrow("sem rede");
+    expect(api.updateEstacao.mock.calls).toEqual([
+      ["v", { data_fim: "2026-12-07", empresa_id: "emp-1" }],
+      ["v", { data_fim: "2026-12-31", empresa_id: "emp-1" }],
+    ]);
+    // Se a primeira gravação já falha, não há nada para desfazer.
+    api.updateEstacao.mockReset();
+    api.createEstacao.mockReset();
+    api.updateEstacao.mockRejectedValueOnce(new Error("recusado"));
+    await expect(
+      marcarSituacaoDoCapim({ empresaId: "emp-1", estacoes: [verde("2026-12-31")], situacao: "SECA", hoje: HOJE })
+    ).rejects.toThrow("recusado");
+    expect(api.updateEstacao).toHaveBeenCalledTimes(1);
+    expect(api.createEstacao).not.toHaveBeenCalled();
+  });
 });
 
 describe("CALIB — a calibração da régua pela situação marcada", () => {

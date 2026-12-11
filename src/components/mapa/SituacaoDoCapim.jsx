@@ -72,7 +72,7 @@ export default function SituacaoDoCapim({ empresaId, hoje, ligado = true }) {
     }
     setGravando(true);
     try {
-      await executarPassosDaSituacao(passos, { empresaId });
+      await executarPassosDaSituacao(passos, { empresaId, estacoes });
       notifySuccess("Situação do capim", mensagem);
       setAberto(false);
     } catch (erro) {
