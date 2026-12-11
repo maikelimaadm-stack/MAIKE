@@ -1,7 +1,7 @@
 /**
  * D-PROD-531 — o lançamento de atividades no desenho aprovado, de ponta a ponta na tela: pasto → pílula Atividades →
  * quadros → lançar; produto com unidade convertida; depósito só os que têm o produto; lote automático (o vencido em
- * vermelho, sem confirmação); escolher lote com a soma (a tela pronta; no lançamento, desligada até o servidor aceitar); "Adicionar e incluir outro"; Lançadas com filtro, editar e
+ * vermelho, sem confirmação); escolher lote com a soma, que vai em `lotes` ao servidor; a área opcional; "Adicionar e incluir outro"; Lançadas com filtro, editar e
  * excluir; a tela do menu com "+ Nova" (pasto primeiro). Serviços mockados (sem rede). Dados sintéticos.
  */
 import React from "react";
@@ -73,7 +73,7 @@ const { default: LancarAtividade } = await import("@/pages/LancarAtividade");
 const { ESCOLHA_DE_LOTE } = await import("@/components/lancar-atividade/TelaLancarAtividade");
 const { LoteDoProduto } = await import("@/components/lancar-atividade/TelasDosItens");
 const { contaDosLotes, lotesDeEnvio } = await import("@/components/lancar-atividade/regrasDaTela");
-const { produtosDeEnvio } = await import("@/apis/tarefas/processoAreaNativePort");
+const { produtosDeEnvio, corpoDoAvulso } = await import("@/apis/tarefas/processoAreaNativePort");
 
 if (!window.matchMedia) {
   window.matchMedia = (query) => ({ matches: false, media: query, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false });
@@ -187,6 +187,25 @@ describe("pasto → Atividades → lançar", () => {
     expect(corpo).toMatchObject({ empresa_id: "e1", area_id: "a1", tipo_atividade_id: "t1", quantidade: 20 });
   });
 
+  it("a área é opcional: campo 'Opcional', vazia vai null; digitada errada é marcada", async () => {
+    await abrirLancamentoAvulso();
+    const campo = /** @type {HTMLInputElement} */ (screen.getByTestId("atividade-area"));
+    expect(campo.placeholder).toBe("Opcional");
+    expect(campo.closest("label")?.querySelector(".req")).toBeNull(); // sem o * de obrigatório
+    expect(screen.getByTestId("atividade-usar-falta").textContent).toMatch(/Usar o pasto todo: 20 ha/);
+    expect(screen.getByLabelText("Área do pasto").textContent).toMatch(/20 ha/); // "de 🔒 20 ha"
+    fireEvent.change(campo, { target: { value: "0" } });
+    confirmar("Lançar");
+    await waitFor(() => expect(campo.getAttribute("aria-invalid")).toBe("true"));
+    expect(mocks.lancarAvulso).not.toHaveBeenCalled();
+    fireEvent.change(campo, { target: { value: "" } });
+    confirmar("Lançar");
+    await waitFor(() => expect(mocks.lancarAvulso).toHaveBeenCalledTimes(1));
+    const corpo = mocks.lancarAvulso.mock.calls[0][0];
+    expect(corpo.quantidade).toBeNull();
+    expect(corpoDoAvulso(corpo).quantidade).toBeNull();
+  });
+
   it("a etapa do planejamento tem 'Terminou a etapa'", async () => {
     abrirDetalhes();
     fireEvent.click(await screen.findByTestId("area-pilula-atividades"));
@@ -267,11 +286,33 @@ describe("lote", () => {
     expect(linha.lotes).toBeUndefined();
   });
 
-  it("enquanto o servidor não aceita a escolha, o lançamento não oferece 'Escolher lote'", async () => {
+  it("escolher lote no lançamento: a linha leva os lotes escolhidos ao servidor (na unidade de estoque)", async () => {
     await abrirHerbicida();
     await screen.findByTestId("atividade-lote-auto");
-    expect(ESCOLHA_DE_LOTE).toBe(false);
-    expect(screen.queryByTestId("atividade-lote-alternar")).toBeNull();
+    expect(ESCOLHA_DE_LOTE).toBe(true);
+    fireEvent.click(screen.getByTestId("atividade-lote-alternar"));
+    await screen.findByTestId("atividade-lote-manual");
+    fireEvent.change(screen.getByLabelText("Quantidade do lote 24D-0901"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Quantidade do lote 24D-1104"), { target: { value: "10" } });
+    confirmar("Adicionar");
+    await screen.findByTestId("atividade-lancar");
+    confirmar("Lançar");
+    await waitFor(() => expect(mocks.lancarAvulso).toHaveBeenCalledTimes(1));
+    const corpo = mocks.lancarAvulso.mock.calls[0][0];
+    const [linha] = corpo.produtos;
+    expect(linha).toMatchObject({ produto_id: "p2", local_estoque_id: "d2", quantidade: "10", lotes: [{ estoque_lote_nota_id: "l2", quantidade: "10" }] });
+    expect(corpoDoAvulso(corpo).produtos[0].lotes).toEqual([{ estoque_lote_nota_id: "l2", quantidade: "10" }]);
+  });
+
+  it("escolher lote que não fecha a soma não deixa adicionar o produto", async () => {
+    await abrirHerbicida();
+    await screen.findByTestId("atividade-lote-auto");
+    fireEvent.click(screen.getByTestId("atividade-lote-alternar"));
+    await screen.findByTestId("atividade-lote-manual");
+    fireEvent.change(screen.getByLabelText("Quantidade do lote 24D-0901"), { target: { value: "" } });
+    confirmar("Adicionar");
+    expect(await screen.findByText("Falta preencher o que está marcado.")).toBeTruthy();
+    expect(screen.getByTestId("atividade-tela-produto")).toBeTruthy();
   });
 
   it("escolher lote: 'Usando X de Y', a soma tem de ser a quantidade e volta para automático", async () => {

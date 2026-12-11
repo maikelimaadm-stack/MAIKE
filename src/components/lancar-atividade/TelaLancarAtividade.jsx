@@ -43,7 +43,7 @@ import {
 /**
  * D-PROD-531 — "Lançar atividade" no desenho aprovado: tela cheia (no computador, diálogo), com o cartão fixo do
  * serviço (a etapa do planejamento ou o tipo da Nova atividade, travados), a Data no campo de calendário (no iPhone,
- * o do sistema), a Área feita "de 🔒" com "Usar o que falta", "Terminou a etapa" (só do planejamento) e Produtos,
+ * o do sistema), a Área feita (opcional) "de 🔒" com "Usar o que falta", "Terminou a etapa" (só do planejamento) e Produtos,
  * Máquinas e Mão de obra em linhas curtas numeradas; cada item abre a sua tela cheia por cima (‹ volta). Sem resumo
  * no rodapé: o ✓ do cabeçalho lança. Grava pela mesma mutação da tela Atividades (`useLancarAtividadeDados`).
  *
@@ -51,12 +51,11 @@ import {
  */
 
 /**
- * Escolher o lote à mão ("Escolher lote"): a linha leva `lotes` ao servidor (no automático, nada vai). DESLIGADO até o
- * servidor e a porta do lançamento de atividade aceitarem `lotes` (hoje o servidor sempre tira pelo vencimento e a
- * porta não passa o campo): ligado, a tela mostraria uma escolha que o estoque não seguiria. A tela da escolha
- * (`LoteDoProduto` com `podeEscolher`) está pronta e testada; ligar é trocar para `true`.
+ * Escolher o lote à mão ("Escolher lote"): a linha leva `lotes` (`[{ estoque_lote_nota_id, quantidade }]`, na unidade
+ * de estoque) ao servidor, que tira exatamente desses lotes (D-PROD-530: a soma tem de fechar com a quantidade; o
+ * vencido entra sem confirmação). No automático nada vai e o servidor tira pelo vencimento.
  */
-export const ESCOLHA_DE_LOTE = false;
+export const ESCOLHA_DE_LOTE = true;
 
 /** O campo do rascunho → as marcas de erro que ele limpa. @type {Record<string, string[]>} */
 const CAMPO_DO_ERRO = {
@@ -300,7 +299,8 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar }) {
     /** @type {string[]} */
     const faltando = [];
     if (!ehDiaValido(data)) faltando.push("data");
-    if (numero === null || numero <= 0) faltando.push("quantidade");
+    // A área é opcional (D-PROD-530): vazia vai `null`; digitada, tem de ser um número maior que zero.
+    if (String(quantidade).trim() && (numero === null || numero <= 0)) faltando.push("quantidade");
     produtos.forEach((l, k) => {
       if (faltandoNoItem({ lista: "produtos", rascunho: l }).length) faltando.push(`produtos.${k}`);
     });
@@ -313,7 +313,7 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar }) {
     setInvalidos(faltando);
     if (faltando.length) return;
     /** @type {Record<string, any>} */
-    const corpo = { data, quantidade: /** @type {number} */ (numero), observacao: observacao.trim() ? observacao.trim().toUpperCase() : null };
+    const corpo = { data, quantidade: numero, observacao: observacao.trim() ? observacao.trim().toUpperCase() : null };
     if (planejado) corpo.concluiu_etapa = terminou;
     if (vaiProdutos) {
       corpo.produtos = produtos.map((l) => {
@@ -401,7 +401,7 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar }) {
       <CardData rotulo="Data" value={data} onChange={(v) => { setData(v); setInvalidos((p) => p.filter((c) => c !== "data")); }} />
       <Cartao titulo={emHa ? "Área feita (ha)" : "Quantidade feita"}>
         <div className="mk-ati__de">
-          <CampoNumero rotulo={emHa ? "Área feita" : "Quantidade"} obrigatorio valor={quantidade} onMudar={(v) => { setQuantidade(v); setInvalidos((p) => p.filter((c) => c !== "quantidade")); }} erro={invalidos.includes("quantidade")} testId="atividade-area" />
+          <CampoNumero rotulo={emHa ? "Área feita" : "Quantidade"} placeholder="Opcional" valor={quantidade} onMudar={(v) => { setQuantidade(v); setInvalidos((p) => p.filter((c) => c !== "quantidade")); }} erro={invalidos.includes("quantidade")} testId="atividade-area" />
           {emHa && alvo ? <TotalTravado texto={`${numeroBr(alvo)} ha`} rotulo={falta !== null ? "Falta na etapa" : "Área do pasto"} /> : null}
         </div>
         {emHa && alvo ? (

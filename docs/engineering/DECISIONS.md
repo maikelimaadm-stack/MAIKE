@@ -14322,7 +14322,7 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   4. **Lançar atividade em tela cheia:** `LancLoteDialogo` com a nova opção `telaCheia` (tela cheia no celular; no computador, a janela, sem o painel). Tem:
      - o cartão fixo do serviço;
      - a Data no campo de calendário do sistema (`CardData`; no iPhone, o do aparelho);
-     - a Área feita "de 🔒", com "Usar o que falta";
+     - a Área feita "de 🔒", com "Usar o que falta". É **opcional** (campo "Opcional", sem o *): vazia, vai `quantidade: null` (D-PROD-530); digitada, tem de ser maior que zero. Sem a área, a conta dose × ha não sai e a quantidade do produto é digitada;
      - "Terminou a etapa", só na etapa planejada;
      - Produtos, Máquinas, Mão de obra e Observações.
      Não tem rodapé de resumo: o ✓ do cabeçalho lança.
@@ -14334,15 +14334,14 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
      - "= X no estoque" aparece quando a unidade é outra; a barra do saldo fica verde, amarela (mais de 80%) ou vermelha.
      - Na unidade convertida, a linha vai como nos outros lançamentos: `unidade_lancamento` + `quantidade_lancamento` + a conta em estoque, que o servidor confere (D-PROD-530).
   7. **Lote:** é automático pelo vencimento, numa caixa cinza com uma linha por lote usado. O lote vencido entra só com o nome em vermelho, sem aviso nem confirmação. No automático a tela não manda `lotes`.
-     A escolha à mão ("Escolher lote", com "Usando X de Y", a soma igual à quantidade e "Voltar para automático") está pronta (`LoteDoProduto`), mas fica **desligada** (`ESCOLHA_DE_LOTE = false`). Hoje o servidor sempre tira pelo vencimento e a porta não passa `lotes`; com a escolha ligada, a tela mostraria lotes que o estoque não seguiria. Para ligar, basta trocar para `true` quando o servidor aceitar.
+     A escolha à mão ("Escolher lote", com "Usando X de Y", a soma igual à quantidade e "Voltar para automático", em `LoteDoProduto`) está **ligada** (`ESCOLHA_DE_LOTE = true`): a linha leva `lotes: [{ estoque_lote_nota_id, quantidade }]` na unidade de estoque, e o servidor tira exatamente desses lotes (D-PROD-530, decisão 5). A soma que não fecha não deixa adicionar o produto. Ao editar, a linha abre no automático.
   8. **"Adicionar e incluir outro …"** aparece só ao adicionar. Grava o item e abre a tela vazia com a nota verde "X adicionado · N no lançamento".
   9. **Máquina:** a máquina é um campo de lista; o Implemento tem pesquisa ("Só a máquina" mais os implementos). Tem o horímetro inicial e final e o uso em horas.
   10. **Menu Manejo → Atividades** (`LancarAtividade`, nova página e rota): as Lançadas de todos os pastos, com o mesmo filtro e o pasto na linha. "+ Nova" pergunta o pasto e depois mostra os mesmos quadros.
 - Só a camada visual. Servidor, schema, migração e porta ficam como o PR de configuração deixou. Cores, letras, cartões, campos, fichas, folhas e o ✓ são as peças do sistema; o CSS novo (`src/styles/lancar-atividade.css`) só arruma as peças, com os tokens `--ds-*`. Igual no app e no site (R14) e no iPhone e no Android (R15).
 - **Diferenças do desenho:**
-  - A Área é obrigatória, porque o servidor exige `quantidade`.
   - O Implemento não mostra o tipo, porque a lista de implementos não tem tipo.
-  - A escolha de lote está desligada (item 7).
+  - (A Área opcional e a escolha de lote, antes diferenças, entraram com a D-PROD-530: itens 4 e 7.)
 - **Ficou de fora (anotado):**
   - A tela cheia valeria também para os lançamentos pecuários (não mudou aqui).
   - O "Lançar etapa" da tela Planejamento (`ProcessosArea`) continua no formulário antigo.
