@@ -14,10 +14,10 @@ import { PADRAO_DECIMAL, PADRAO_OPERATION_ID } from '../estoqueSaidas/saidaEstoq
 import { opcoesProdutos, opcoesLocais } from '../estoqueEntradas/entradaEstoqueService.js';
 import { LIMITE_OPCOES_MAXIMO, LIMITE_OPCOES_PADRAO } from '../patrimonio/patrimonioComum.js';
 import { LOTES_ESCOLHIDOS } from '../estoqueFisico/loteEscolhaSchema.js';
-import { leituraDaMaquina, opcoesFuncionarios, opcoesImplementos, opcoesMaquinas } from './apontamentoRecursos.js';
+import { leituraDaMaquina, opcoesCentrosCusto, opcoesFuncionarios, opcoesImplementos, opcoesMaquinas } from './apontamentoRecursos.js';
 import { listar, criar, atualizar, cancelar, excluir, trocarProdutosPrevistos, PRODUTOS_PREVISTOS_POR_ETAPA_MAX } from './processoAreaService.js';
 import { lancar, editarApontamento, excluirApontamento, reabrirEtapa, pularEtapa, desfazerPulo } from './apontamentoAtividadeService.js';
-import { lancarAvulso, editarAvulso, excluirAvulso, listarAvulsos } from './apontamentoAvulsoService.js';
+import { lancarAvulso, lancarAvulsoLote, editarAvulso, excluirAvulso, listarAvulsos, PASTOS_POR_LOTE_MAX } from './apontamentoAvulsoService.js';
 
 const ID_TEXTO = Object.freeze({ type: 'string', minLength: 1, maxLength: 64, pattern: '\\S' });
 /** Data pura `AAAA-MM-DD` (passada ou futura). O dia inexistente (ex.: 30/02) é recusado pelo formato `date`. */
@@ -155,17 +155,18 @@ const PRODUTOS = Object.freeze({ type: 'array', maxItems: 50, items: PRODUTO_GAS
 const OPERATION_ID = Object.freeze({ type: 'string', pattern: PADRAO_OPERATION_ID.source });
 
 /**
- * ATIVIDADES-E2 — a máquina do lançamento: só a leitura FINAL (texto decimal); a inicial vem da série do medidor e só
- * é aceita quando o bem não tem leitura até a data. O teto de 10 linhas e as regras ficam no serviço (422).
+ * ATIVIDADES-E2 — a máquina do lançamento: a leitura FINAL (texto decimal); a inicial vem da série do medidor quando
+ * não é digitada. D-PROD-560: a final é opcional (sem ela, a máquina vai sem horas e a inicial é ignorada) e a inicial
+ * pode ser digitada mesmo com leitura anterior (não abaixo dela). O teto de 10 linhas e as regras ficam no serviço (422).
  */
 const MAQUINA_USADA = Object.freeze({
   type: 'object',
-  required: ['bem_id', 'leitura_final'],
+  required: ['bem_id'],
   additionalProperties: false,
   properties: {
     bem_id: ID_TEXTO,
     implemento_bem_id: { type: ['string', 'null'], minLength: 1, maxLength: 64 },
-    leitura_final: { type: 'string', pattern: PADRAO_DECIMAL.source },
+    leitura_final: { type: ['string', 'null'], pattern: PADRAO_DECIMAL.source },
     leitura_inicial: { type: ['string', 'null'], pattern: PADRAO_DECIMAL.source },
     confirmar_salto: { type: 'boolean' },
   },
@@ -337,18 +338,48 @@ const AVULSO_LISTAR_SCHEMA = {
       ate: DATA,
       bem_id: ID_TEXTO,
       parceiro_id: ID_TEXTO,
+      // D-PROD-560: só os com pasto ou só os sem áreas (centro de custo); sem o filtro, todos.
+      onde: { type: 'string', enum: ['com_areas', 'sem_areas'] },
     },
   },
 };
 
+/** D-PROD-560: o pasto OU o centro de custo ("Sem áreas"), um dos dois (conferido no serviço, 422 `avulso_onde_invalido`). */
+const ID_OU_NULO = Object.freeze({ anyOf: [ID_TEXTO, { type: 'null' }] });
+
 const AVULSO_CRIAR_SCHEMA = {
   body: {
     type: 'object',
-    required: ['empresa_id', 'area_id', 'tipo_atividade_id', 'data'],
+    required: ['empresa_id', 'tipo_atividade_id', 'data'],
     additionalProperties: false,
     properties: {
       empresa_id: ID_TEXTO,
-      area_id: ID_TEXTO,
+      area_id: ID_OU_NULO,
+      centro_custo_id: ID_OU_NULO,
+      tipo_atividade_id: ID_TEXTO,
+      data: DATA_APONTAMENTO,
+      quantidade: QUANTIDADE,
+      observacao: OBSERVACAO,
+      produtos: PRODUTOS,
+      maquinas: MAQUINAS,
+      mao_de_obra: MAO_DE_OBRA,
+      operation_id: OPERATION_ID,
+    },
+  },
+};
+
+/**
+ * D-PROD-560 — a mesma atividade em vários pastos de uma vez (um avulso por pasto, repartido pelo tamanho). Pasto
+ * repetido e lote escolhido à mão são recusados no serviço (422).
+ */
+const AVULSO_LOTE_SCHEMA = {
+  body: {
+    type: 'object',
+    required: ['empresa_id', 'area_ids', 'tipo_atividade_id', 'data', 'operation_id'],
+    additionalProperties: false,
+    properties: {
+      empresa_id: ID_TEXTO,
+      area_ids: { type: 'array', minItems: 2, maxItems: PASTOS_POR_LOTE_MAX, items: ID_TEXTO },
       tipo_atividade_id: ID_TEXTO,
       data: DATA_APONTAMENTO,
       quantidade: QUANTIDADE,
@@ -436,6 +467,11 @@ export const registrarProcessoAreaRoutes = async (app) => {
     const { bemId } = /** @type {{bemId: string}} */ (request.params);
     return leituraDaMaquina(request.contexto, bemId, comoObjeto(request.query));
   });
+  // D-PROD-560 — centros de custo ativos da fazenda, para o avulso "Sem áreas".
+  app.get('/processos-area/opcoes/centros-custo', { onRequest: [app.autenticar], schema: OPCOES_SCHEMA(['empresa_id']) }, async (request) => {
+    exigirAuthContext(request.contexto.auth);
+    return opcoesCentrosCusto(request.contexto, comoObjeto(request.query));
+  });
   app.get('/processos-area/opcoes/implementos', { onRequest: [app.autenticar], schema: OPCOES_SCHEMA(['empresa_id']) }, async (request) => {
     exigirAuthContext(request.contexto.auth);
     return opcoesImplementos(request.contexto, comoObjeto(request.query));
@@ -486,6 +522,13 @@ export const registrarProcessoAreaRoutes = async (app) => {
     exigirAuthContext(request.contexto.auth);
     const apontamento = await lancarAvulso(request.contexto, comoObjeto(request.body));
     return reply.status(201).send(apontamento);
+  });
+
+  // D-PROD-560 — vários pastos de uma vez: as mesmas guardas do lançamento avulso simples.
+  app.post('/processos-area/avulsos/lote', { onRequest: [app.autenticar], preValidation: [recusarQuantidadeNumero], preHandler: [GUARDAS.lancarAtividade.criar], schema: AVULSO_LOTE_SCHEMA }, async (request, reply) => {
+    exigirAuthContext(request.contexto.auth);
+    const resposta = await lancarAvulsoLote(request.contexto, comoObjeto(request.body));
+    return reply.status(201).send(resposta);
   });
 
   app.patch('/processos-area/avulsos/:id', { onRequest: [app.autenticar], preValidation: [recusarQuantidadeNumero], preHandler: [GUARDAS.lancarAtividade.editar], schema: AVULSO_EDITAR_SCHEMA }, async (request) => {

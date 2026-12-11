@@ -28,6 +28,17 @@ rollout pausado **D-PROD-41**)
 - Só visual das telas, sem configuração, sem banco. Igual no app e no site (R14) e no iPhone e no Android (R15).
 - Decisão: D-PROD-555. Relatório: [`MAIKE-VISUAL-TELAS-D555-REPORT.md`](./MAIKE-VISUAL-TELAS-D555-REPORT.md).
 
+## Missão ativa (2026-12-11) — MAIKE-ATIVIDADES-SEM-AREAS-CONFIG: atividade sem áreas (centro de custo), em vários pastos de uma vez e máquina sem horas (D-PROD-560)
+
+- Branch `claude/atividades-sem-areas-config`. Só configuração: banco, servidor, testes e documentos. A tela vem na PR visual irmã (D-PROD-558).
+- **Migration `20261221100000_atividades_sem_areas`:** CONTRACT aditiva (D-PROD-560), a aplicar só com o GO escrito do dono. O lançamento sem planejamento ganha o centro de custo (FK e índice), o CHECK aceita pasto OU centro de custo, e as 3 leituras da máquina ficam opcionais (as 3 vazias ou as 3 preenchidas). Nada é apagado.
+- "Sem áreas": o avulso vai para um centro de custo ativo da fazenda (Sede, Oficina), sem teto de ha e fora do custo por pasto. A lista ganha o filtro `onde` e há a nova opção `GET /processos-area/opcoes/centros-custo`.
+- Vários pastos: `POST /processos-area/avulsos/lote` grava um avulso por pasto, numa transação só, com o total repartido pelo tamanho de cada pasto (quantidade, produto, mão de obra e horas da máquina em sequência).
+- Máquina: a leitura final é opcional (máquina sem horas, sem custo de hora). A inicial pode ser digitada, mas não abaixo da anterior. As opções de máquina trazem o centro de custo do bem.
+- Com o banco ainda sem a migration, o lançamento com pasto segue igual. O resto é recusado com aviso (422), sem erro 500.
+- Igual no app e no site (R14) e no iPhone e no Android (R15). Sem build novo.
+- Decisão: D-PROD-560 (a 557, a 558 e a 559 são das PRs #655, #656 e #657). Relatório: [`MAIKE-ATIVIDADES-SEM-AREAS-CONFIG-D560-REPORT.md`](./MAIKE-ATIVIDADES-SEM-AREAS-CONFIG-D560-REPORT.md).
+
 
 ## Missão ativa (2026-12-11) — MAIKE-ESTOQUE-LOTES: lançamentos de estoque com depósito do produto, lote vencido sem confirmação e unidade real (D-PROD-550)
 
