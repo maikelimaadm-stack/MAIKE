@@ -10,6 +10,16 @@ rollout pausado **D-PROD-41**)
 ---
 
 
+## Missão ativa (2026-12-11) — MAIKE-MAPA-COR-FILTRO: Cor em lote sem apagar o desenho, filtro de responsável e ruas ou satélite lembrado (D-PROD-536)
+
+- Definir cor em lote só manda a geometria quando ela é a gravada exata, com a versão vista; sem ela vai só a cor (antes podia gravar o desenho vazio).
+- Reatribuir códigos usa a ordem natural (PASTO 2 antes de PASTO 10) e para quando o código já existe fora da seleção.
+- O filtro Responsável do Mapa Geral olha todos os responsáveis da tarefa, pelo id, com uma opção por pessoa.
+- A escolha entre ruas e satélite fica guardada e volta ao abrir o mapa.
+- Só configuração, sem visual, sem banco. Igual no app e no site (R14) e no iPhone e no Android (R15).
+- Decisão: D-PROD-536. Relatório: [`MAIKE-MAPA-COR-FILTRO-D536-REPORT.md`](./MAIKE-MAPA-COR-FILTRO-D536-REPORT.md).
+
+
 ## Missão ativa (2026-12-11) — MAIKE-PERMISSOES: Permissões sem salvar em dobro e empresa guardada que sumiu (D-PROD-539)
 
 - Permissões: a ficha só abre e salva depois que a lista carregou; em erro, a mensagem com Tentar novamente (antes, com a lista vazia, Salvar tentava criar outra permissão).
