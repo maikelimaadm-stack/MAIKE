@@ -125,3 +125,11 @@
   background: var(--ds-acento); color: var(--ds-acento-sobre); font-size: 11px; font-weight: 700; line-height: 1;
 }
 .mk-dp .mk-dp-pilula__selo.is-alerta:not(#mk-padrao) { background: var(--ds-erro); color: #fff; }
+
+/* D-PROD-556 — o mesmo campo Lote no Estoque, na venda, no cocho e no abastecimento (CampoLotes): título e link em cima,
+   a caixa do automático e as linhas do "Escolher lotes" acima. */
+.mk-lotes { display: flex; flex-direction: column; gap: 8px; }
+.mk-lotes__topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mk-lotes__tit { font-size: 13px; font-weight: 600; color: var(--ds-texto-2); }
+.mk-lotes__topo .mk-ati__link { align-self: center; }
+.mk-lotes__lista { display: flex; flex-direction: column; }
