@@ -14339,6 +14339,15 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Numeração:** a `main` indica `Próxima decisão: D-PROD-533`; esta é a **D-PROD-537**, pedida pela missão (as D-PROD-533 a 536 ficam para as PRs paralelas). O marcador passa a D-PROD-538. Conferir de novo antes do merge (regra A5).
 - **Relatório:** [`MAIKE-TERMOS-SUPORTE-NAVEGADOR-D537-REPORT.md`](./MAIKE-TERMOS-SUPORTE-NAVEGADOR-D537-REPORT.md).
 
+## D-PROD-549 — Celular: os botões das listas somem ao rolar para baixo e voltam ao rolar para cima
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: "nos menus de cadastros e lançamentos [...] os botões no mobile quando rolo para baixo eles tem que sumir igual antes" · **Build novo do app:** não; chega pela atualização automática da página
+
+- **Decisão:** nas listas de cadastros e lançamentos no celular, o botão de Novo (+) e a cápsula em cima dele (lupa, troca de visualização e ⚡) descem e somem quando a lista rola para baixo, e voltam quando a lista rola para cima ou chega ao topo. Com o leque de ações aberto, nada some. Volta o comportamento de antes da D-PROD-530, que tinha deixado a pilha fixa; agora vale para a base inteira (+ e cápsula juntos). Com "reduzir movimento" ligado, só apaga, sem descer.
+- **R14 (paridade):** o mesmo no site no celular e nos apps do iPhone e do Android. No computador não há pilha flutuante.
+- **Não muda:** os botões, os nomes, o menu de baixo, a pesquisa em cima do teclado (D-PROD-530) e a posição da pilha.
+- **Numeração:** as PRs abertas usam até a D-PROD-548 (`node scripts/dev/proxima-decisao.mjs`); esta é a D-PROD-549. O marcador da `main` (D-PROD-535) fica. Conferir de novo antes do merge (regra A5).
+- **Relatório:** [`MAIKE-BOTOES-SOMEM-AO-ROLAR-D549-REPORT.md`](./MAIKE-BOTOES-SOMEM-AO-ROLAR-D549-REPORT.md).
 ## D-PROD-534 — Senha: o administrador redefine a senha em Usuários, e Alterar senha e Sair dos outros aparelhos na Minha conta
 
 **Data:** 2026-12-11 · **Origem:** pedido do proprietário: "a redefinição de senhas não está lá em usuários"; antes, na Minha conta, "Alterar senha" e "Sair dos outros aparelhos" (do modelo A melhorado, D-PROD-529) · **Build novo do app:** não; chega pela atualização automática da página (o servidor ganha três rotas novas)

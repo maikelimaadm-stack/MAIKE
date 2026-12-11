@@ -239,14 +239,17 @@
 }
 
 /* ── D-PROD-522 / D-PROD-523 / D-PROD-530 — a lupa, a visualização e o ⚡ em cima do botão de Novo ────────────────
-   Os botões redondos ficam numa cápsula em pé, logo acima do botão de Novo, embaixo à direita, fixos enquanto a lista
-   rola. A pesquisa abre em cima do teclado (seção 2) e, aberta, a pilha sai. Só tokens; botões de 44. */
+   Os botões redondos ficam numa cápsula em pé, logo acima do botão de Novo, embaixo à direita. Ao rolar para baixo,
+   a cápsula e o botão de Novo somem; ao rolar para cima, voltam (D-PROD-549). A pesquisa abre em cima do teclado (seção 2) e, aberta, a pilha sai. Só tokens; botões de 44. */
 .mk-dial__base:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 10px;
   pointer-events: none;
+  transition:
+    transform 0.22s ease,
+    opacity 0.16s ease;
 }
 .mk-dial__extras:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   display: flex;
@@ -286,7 +289,20 @@
 .mk-dial.is-open .mk-dial__extras:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   display: none;
 }
-/* D-PROD-530: a lupa marcada quando há pesquisa aplicada. A pilha não some ao rolar (saiu o recolher). */
+/* D-PROD-549: rolando para baixo, a base (cápsula + botão de Novo) desce e some; rolando para cima, volta */
+.mk-dial.is-recolhido .mk-dial__base:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  transform: translateY(120px);
+  opacity: 0;
+}
+.mk-dial.is-recolhido .mk-dial__base:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) > * {
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mk-dial.is-recolhido .mk-dial__base:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    transform: none;
+  }
+}
+/* D-PROD-530: a lupa marcada quando há pesquisa aplicada. */
 .mk-dial__extra.is-filter-on:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   color: var(--ds-acento-texto);
 }

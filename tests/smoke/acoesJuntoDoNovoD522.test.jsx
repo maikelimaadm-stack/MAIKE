@@ -58,12 +58,16 @@ describe("N3/N4 — a cápsula em pé em cima do + e a pesquisa no topo", () => 
     expect(css).toMatch(/\.mk-dial__base:not\([^)]*\) \{[^}]*flex-direction: column;[^}]*align-items: center;/);
     expect(css).toMatch(/\.mk-dial__extras:not\([^)]*\) \{[^}]*flex-direction: column;/);
   });
-  it("a cápsula sai do caminho ao abrir o leque e fica fixa ao rolar (D-PROD-530)", () => {
+  it("a cápsula sai do caminho ao abrir o leque e some junto com o + ao rolar para baixo (D-PROD-549)", () => {
     expect(css).toMatch(/\.mk-dial\.is-open \.mk-dial__extras:not\([^)]*\) \{\s*display: none;/);
-    expect(css).not.toMatch(/is-recolhido/);
+    expect(css).toMatch(/\.mk-dial\.is-recolhido \.mk-dial__base:not\([^)]*\) \{[^}]*opacity: 0;/);
     render(<CadastroMobileDial acoes={[acao("Novo")]} extras={<button type="button" aria-label="Mais opções" />} />);
-    fireEvent.scroll(document, { target: { scrollTop: 600 } });
-    expect(screen.getByTestId("mk-dial").classList.contains("is-recolhido")).toBe(false);
+    const corpo = document.createElement("div");
+    document.body.appendChild(corpo);
+    corpo.scrollTop = 600;
+    fireEvent.scroll(corpo);
+    expect(screen.getByTestId("mk-dial").classList.contains("is-recolhido")).toBe(true);
+    corpo.remove();
   });
   it("na seleção a cápsula fica acima da barra de seleção", () => {
     expect(css).toMatch(/\.mk-dial\.is-acima-da-selecao \.mk-dial__pilha:not\([^)]*\) \{\s*bottom: calc\(132px \+ var\(--mk-tabbar-fundo\)\);/);

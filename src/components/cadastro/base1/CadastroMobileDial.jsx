@@ -4,7 +4,8 @@ import { Plus } from "lucide-react";
 
 /**
  * Botão flutuante de ações no celular (Speed Dial, `.mk-dial` do modelo visual de referência): abre leque de ações
- * com véu. D-PROD-530: a pilha fica fixa no lugar enquanto a lista rola (não some nem desce ao rolar).
+ * com véu. D-PROD-549: ao rolar a lista para baixo, o botão de Novo e a cápsula em cima dele somem; ao rolar para cima
+ * (ou voltar ao topo), aparecem de novo. Com o leque aberto, nada some.
  *
  * @param {{
  *   acoes: Array<{ key: string, label: string, icon: React.ReactNode, tone?: string, onSelect: () => void }>,
@@ -16,6 +17,22 @@ import { Plus } from "lucide-react";
  */
 export default function CadastroMobileDial({ acoes, rotulo = "Ações", extras = null, acimaDaSelecao = false }) {
   const [aberto, setAberto] = useState(false);
+  const [recolhido, setRecolhido] = useState(false);
+
+  useEffect(() => {
+    const pos = new WeakMap();
+    const onScroll = (e) => {
+      const alvo = e.target instanceof Element ? e.target : document.scrollingElement;
+      if (!alvo) return;
+      const atual = alvo.scrollTop;
+      const anterior = pos.get(alvo) ?? 0;
+      pos.set(alvo, atual);
+      if (atual - anterior > 6) setRecolhido(true);
+      else if (anterior - atual > 6 || atual <= 0) setRecolhido(false);
+    };
+    document.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    return () => document.removeEventListener("scroll", onScroll, { capture: true });
+  }, []);
 
   useEffect(() => {
     if (!aberto) return undefined;
@@ -30,7 +47,12 @@ export default function CadastroMobileDial({ acoes, rotulo = "Ações", extras =
 
   return createPortal(
     <div
-      className={["mk-dial", aberto && "is-open", acimaDaSelecao && "is-acima-da-selecao"]
+      className={[
+        "mk-dial",
+        aberto && "is-open",
+        acimaDaSelecao && "is-acima-da-selecao",
+        recolhido && !aberto && "is-recolhido",
+      ]
         .filter(Boolean)
         .join(" ")}
       data-testid="mk-dial"
