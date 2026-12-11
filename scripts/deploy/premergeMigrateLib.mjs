@@ -322,6 +322,10 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // 2 uniques e 1 índice tenant-first e 1 CHECK (número positivo); FKs para o Cliente e, composta pelo tenant, para o
   // Usuario. Nenhuma tabela antiga muda.
   '20261218100000_registro_global': 'b8df7723cd7db8bb724b7814a73de19b2e6cd9ad083018999353965913cf5558',
+  // D-PROD-531: CONTRACT aditiva aprovada pelo proprietário ("Pode aplicar") — o lançamento AVULSO de atividade: a etapa
+  // e a quantidade do apontamento anuláveis, 4 colunas anuláveis (pasto e tipo), 2 FKs compostas para tabelas antigas, o
+  // CHECK etapa OU (pasto + tipo) e 2 índices. Nenhuma coluna removida, nenhuma tabela criada ou apagada, nenhum DML.
+  '20261219100000_atividades_avulsa': '18ec8661c2c704c95ada504fff678bd5eacb280ba5ec1ef8dab8ba84c54919aa',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
@@ -427,7 +431,8 @@ export const DO_RLS_APROVADOS = Object.freeze([
  * do saldo e do nome do cabeçalho da entrada; a FK, o índice e as 2 colunas de lote da tarefa) e D-PROD-415 (formato
  * de sempre, sem DROP e sem resto: os RENAME das 4 colunas da entrada para os nomes do plano, do índice único do número
  * e da FK da área) e D-PROD-442 (formato de sempre, sem DROP TABLE e sem resto: o CHECK e a coluna "acesso" da leitura
- * de cocho). São vinte e quatro.
+ * de cocho) e D-PROD-531 (formato de sempre, aditivo: o lançamento avulso de atividade; no resto, só os 2 índices).
+ * São vinte e cinco.
  */
 export const MIGRATIONS_CONTRACT_APROVADAS = Object.freeze({
   '20261110300000_patrimonio_simplifica': Object.freeze({
@@ -1085,6 +1090,31 @@ export const MIGRATIONS_CONTRACT_APROVADAS = Object.freeze({
     ]),
   }),
   // <<< D-PROD-442
+  // D-PROD-531: o lançamento AVULSO de atividade (sem planejamento). A mudança é ADITIVA: nenhuma linha muda de valor,
+  // nenhuma coluna antiga é removida ou renomeada, nenhuma tabela é criada ou apagada, nenhum DROP, nenhum DML. Só é
+  // CONTRACT porque a allowlist EXPAND recusa, em tabela antiga, ALTER COLUMN, CHECK e FK para tabela antiga (como na
+  // D-PROD-216 e na D-PROD-265). Depois da guarda (hash pinado; confere que as 3 tabelas existem, que a etapa e a
+  // quantidade ainda são NOT NULL e que as 4 colunas, as 2 FKs e o CHECK novos não existem, e trava "ApontamentoAtividade"
+  // em ACCESS EXCLUSIVE), EXATAMENTE as 9 instruções abaixo, nesta ordem (texto pinado): os 2 DROP NOT NULL, as 4 colunas
+  // anuláveis sem DEFAULT, as 2 FKs compostas pelo tenant, RESTRICT, e o CHECK etapa OU (pasto + tipo). O resto são os 2
+  // CREATE INDEX não-únicos pela allowlist EXPAND. A guarda só cita a tabela do apontamento.
+  '20261219100000_atividades_avulsa': Object.freeze({
+    decisao: 'D-PROD-531',
+    guarda_sha256: 'cbbb5276a52325f2d246b3a9a0bd0a2e8f5473377c2cade89bfe573de5be0642',
+    drop: Object.freeze([]),
+    literais_guarda: Object.freeze(['ApontamentoAtividade', 'AreaPastagem', 'TipoAtividade']),
+    alter_antigas: Object.freeze([
+      'ALTER TABLE "ApontamentoAtividade" ALTER COLUMN "processo_area_etapa_id" DROP NOT NULL',
+      'ALTER TABLE "ApontamentoAtividade" ALTER COLUMN "quantidade" DROP NOT NULL',
+      'ALTER TABLE "ApontamentoAtividade" ADD COLUMN "area_id" VARCHAR(64)',
+      'ALTER TABLE "ApontamentoAtividade" ADD COLUMN "area_nome" VARCHAR(255)',
+      'ALTER TABLE "ApontamentoAtividade" ADD COLUMN "tipo_atividade_id" VARCHAR(64)',
+      'ALTER TABLE "ApontamentoAtividade" ADD COLUMN "tipo_atividade_nome" VARCHAR(255)',
+      'ALTER TABLE "ApontamentoAtividade" ADD CONSTRAINT "ApontamentoAtividade_cliente_id_area_id_fkey" FOREIGN KEY ("cliente_id", "area_id") REFERENCES "AreaPastagem"("cliente_id", "id") ON DELETE RESTRICT ON UPDATE CASCADE',
+      'ALTER TABLE "ApontamentoAtividade" ADD CONSTRAINT "ApontamentoAtividade_cliente_id_tipo_atividade_id_fkey" FOREIGN KEY ("cliente_id", "tipo_atividade_id") REFERENCES "TipoAtividade"("cliente_id", "id") ON DELETE RESTRICT ON UPDATE CASCADE',
+      'ALTER TABLE "ApontamentoAtividade" ADD CONSTRAINT "ApontamentoAtividade_etapa_ou_avulso_check" CHECK ("processo_area_etapa_id" IS NOT NULL OR ("area_id" IS NOT NULL AND "area_nome" IS NOT NULL AND "tipo_atividade_id" IS NOT NULL AND "tipo_atividade_nome" IS NOT NULL))',
+    ]),
+  }),
 });
 
 /**

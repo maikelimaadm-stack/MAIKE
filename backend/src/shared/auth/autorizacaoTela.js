@@ -61,6 +61,9 @@ export const TELAS = Object.freeze({
   MODELOS_PROCESSO: Object.freeze({ modulo: 'suporte-mapa', tela: 'sup-modelos-de-processo' }),
   // ATIVIDADES-C — mesmo id do item de menu `pec-processos` (Manejo). Sem concessão automática.
   PROCESSOS_AREA: Object.freeze({ modulo: 'manejo', tela: 'pec-processos' }),
+  // ATIVIDADES-G1 — mesmo id do item de menu `pec-lancar-atividade` (Manejo): Lançar atividade (do planejamento e avulsa)
+  // e o histórico de lançamentos. Sem concessão automática; o administrador da fazenda tem tudo (acessoTotal).
+  LANCAR_ATIVIDADE: Object.freeze({ modulo: 'manejo', tela: 'pec-lancar-atividade' }),
   // D-PROD-383: os tipos de atividade, as atividades e os serviços saíram; o grupo ficou só para as tarefas.
   GRUPOS_ATIVIDADE: Object.freeze({ modulo: 'suporte-mapa', tela: 'sup-grupos-atividades' }),
   EMPRESA: Object.freeze({ modulo: 'administracao', tela: 'adm-empresa' }),

@@ -128,6 +128,8 @@ test('AB-05 runner: conferência reprovada → NÃO migra; aprovada → migra; r
       { migration_name: '20261205100000_rebanho_cadanimais_renomes_contract', checksum: 'x', finished_at: new Date(), rolled_back_at: null },
       // D-PROD-442: a vigésima quarta CONTRACT (cocho, fatia 5b: sai a coluna "acesso" da leitura de cocho), B36 em migrations.test.mjs.
       { migration_name: '20261209100000_leitura_cocho_acesso_contract', checksum: 'x', finished_at: new Date(), rolled_back_at: null },
+      // D-PROD-531: a vigésima quinta CONTRACT (o lançamento avulso de atividade, aditiva), B37 em migrations.test.mjs.
+      { migration_name: '20261219100000_atividades_avulsa', checksum: 'x', finished_at: new Date(), rolled_back_at: null },
     ],
     log: () => {},
     erro: () => {},
