@@ -395,7 +395,7 @@
   content: "";
 }
 .mk-fm__linha:has(> .mk-fm__icone) + .mk-fm__linha:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)::before {
-  left: 58px;
+  left: 54px;
 }
 .mk-fm__linha:active:not(:disabled):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3),
 .mk-fm__linha:focus-visible:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
@@ -405,6 +405,7 @@
 .mk-fm__linha:disabled:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   color: var(--ds-texto-3);
   cursor: default;
+  opacity: 0.55;
 }
 .mk-fm__linha.is-marcado .mk-fm__nome:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   font-weight: 650;
@@ -413,19 +414,16 @@
 .mk-fm__linha.is-destrutivo .mk-fm__icone:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   color: var(--ds-erro);
 }
+/* D-PROD-529: o ícone é só o desenho, na cor do texto (o destrutivo, em vermelho), sem quadrinho de fundo. */
 .mk-fm__icone:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   display: flex;
-  flex: 0 0 30px;
+  flex: 0 0 26px;
   align-items: center;
   justify-content: center;
-  width: 30px;
+  width: 26px;
   height: 30px;
-  border-radius: 8px;
-  background: var(--ds-superficie-2);
+  background: transparent;
   color: var(--ds-texto);
-}
-.mk-fm__linha.is-destrutivo .mk-fm__icone:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  background: var(--ds-erro-fundo);
 }
 .mk-fm__icone svg:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   width: 18px;
@@ -497,10 +495,63 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* D-PROD-529: na Minha conta, a letra fica no meio, grande, com o nome e o e-mail embaixo */
+.mk-fm__quem.mk-fm__quem--centro:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 4px 6px;
+  text-align: center;
+}
+.mk-fm__quem--centro .mk-fm__avatar:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  flex-basis: 68px;
+  width: 68px;
+  height: 68px;
+  margin-bottom: 6px;
+  font-size: 26px;
+}
 .mk-fm__nota:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   color: var(--ds-texto-3);
   font-size: var(--ds-t-rotulo);
   text-align: center;
+}
+/* D-PROD-529 — a linha do perfil (a letra, o nome e "Minha conta") abre a folha da conta, num cartão só dela; o
+ * "Sair" fica no meio da linha, sem ícone; o texto que explica uma linha vem embaixo do cartão, alinhado ao texto. A
+ * Minha conta usa estas mesmas peças (grupos, linhas e explicações), no celular e no computador. */
+.mk-fm__linha.is-perfil:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  min-height: 68px;
+  gap: 14px;
+}
+.mk-fm__linha.is-perfil .mk-fm__avatar:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  flex-basis: 44px;
+  width: 44px;
+  height: 44px;
+  font-size: 18px;
+}
+.mk-fm__linha.is-perfil .mk-fm__nome:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  font-size: 17px;
+  font-weight: 650;
+}
+.mk-fm__linha.is-centro:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  justify-content: center;
+  font-weight: 600;
+}
+.mk-fm__linha.is-centro .mk-fm__textos:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  flex: 0 1 auto;
+  align-items: center;
+}
+.mk-fm__explica:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  margin: 0;
+  padding: 0 16px;
+  color: var(--ds-texto-2);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.mk-fm__form:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px 16px;
+  border-top: 1px solid var(--ds-linha);
 }
 
 /* As ações de uma linha (⚡) abrem na mesma folha: cada grupo do menu é um cartão e cada ação, uma linha. */
@@ -533,7 +584,7 @@
   position: absolute;
   top: 0;
   right: 0;
-  left: 58px;
+  left: 54px;
   height: 1px;
   background: var(--ds-linha);
   content: "";
@@ -542,17 +593,15 @@
   background: var(--ds-superficie-2) !important;
 }
 .mk-fm-folha .b1-acoes-linha__icone:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  flex: 0 0 30px;
+  flex: 0 0 26px;
   align-items: center;
   justify-content: center;
-  width: 30px;
+  width: 26px;
   height: 30px;
-  border-radius: 8px;
-  background: var(--ds-superficie-2);
+  background: transparent;
   color: var(--ds-texto);
 }
 .mk-fm-folha .mg-b1-menuitem.is-danger .b1-acoes-linha__icone:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  background: var(--ds-erro-fundo);
   color: var(--ds-erro);
 }
 .mk-fm-folha .b1-acoes-linha__icone svg:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {

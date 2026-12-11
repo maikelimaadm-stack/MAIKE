@@ -14,7 +14,8 @@ import {
 } from "@/hooks/useEmpresaSelecionadaId";
 import {
   LogOut, CloudDownload, Map, ChevronDown, ChevronLeft, Search, X, EyeOff, Eye,
-  Building2, Check, Droplet, Folder, House, LayoutGrid, Loader2 } from
+  Building2, Check, Droplet, Folder, House, LayoutGrid, Loader2,
+  CircleHelp, FileText, Hand, Settings, UserRound } from
 "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 
@@ -593,46 +594,66 @@ function LayoutShell({ children, currentPageName }) {
   // do sistema só mostra os botões: o toque neles volta para os botões da página.
   const celular = useCelular();
   const [contaAberta, setContaAberta] = useState(false);
+  const [temaAberto, setTemaAberto] = useState(false);
+  const rotuloDoTema = OPCOES_TEMA.find((o) => o.valor === tema.preferencia)?.rotulo;
+  // D-PROD-529 (modelo A): o perfil no alto, num cartão só dele, leva à Minha conta; a empresa; "Sistema" e "Ajuda"
+  // em grupos com os ícones de uma cor só; o Sair no meio do último cartão; e a versão embaixo. O Tema é uma linha
+  // com o tema atual, que abre a escolha. Excluir a conta fica dentro da Minha conta.
   const itensDaConta = [
-    ...(empresas.length > 0
-      ? [{ id: "empresa", titulo: "Trocar empresa", simbolo: "building.2", valor: empresaNome, abre: true }]
-      : []),
-    ...(isAdminUser ? [{ id: "configuracoes", titulo: "Configurações Gerais", simbolo: "gearshape", abre: true }] : []),
-    { id: "minha-conta", titulo: "Minha conta", simbolo: "person.crop.circle", abre: true },
     {
-      id: "sincronizacao",
-      titulo: "Sincronização",
-      simbolo: "icloud.and.arrow.down",
-      valor: naoEnviados > 0 ? `${naoEnviados} aguardando envio` : undefined,
-      abre: true,
+      id: "grupo-perfil",
+      titulo: "",
+      emLinha: true,
+      filhos: [{
+        id: "minha-conta",
+        titulo: user?.full_name || "Minha conta",
+        subtitulo: "Minha conta e organização",
+        avatar: user?.full_name?.charAt(0).toUpperCase() || "U",
+        abre: true,
+      }],
     },
+    ...(empresas.length > 0
+      ? [{ id: "grupo-empresa", titulo: "", emLinha: true, filhos: [{ id: "empresa", titulo: "Trocar empresa", simbolo: "building.2", valor: empresaNome, abre: true }] }]
+      : []),
     {
-      id: "tema",
-      titulo: "Tema",
-      filhos: OPCOES_TEMA.map((o) => ({ id: `tema:${o.valor}`, titulo: o.rotulo, marcado: tema.preferencia === o.valor })),
+      id: "grupo-sistema",
+      titulo: "Sistema",
+      emLinha: true,
+      filhos: [
+        ...(isAdminUser ? [{ id: "configuracoes", titulo: "Configurações Gerais", simbolo: "gearshape", abre: true }] : []),
+        {
+          id: "sincronizacao",
+          titulo: "Sincronização",
+          simbolo: "icloud.and.arrow.down",
+          valor: naoEnviados > 0 ? `${naoEnviados} aguardando envio` : undefined,
+          abre: true,
+        },
+        { id: "tema", titulo: "Tema", simbolo: "circle.lefthalf.filled", valor: rotuloDoTema, abre: true },
+      ],
     },
     {
       id: "grupo-ajuda",
-      titulo: "Privacidade e ajuda",
+      titulo: "Ajuda",
       emLinha: true,
       filhos: [
-        { id: "legal:privacidade", titulo: "Política de Privacidade" },
-        { id: "legal:termos", titulo: "Termos de Uso" },
-        { id: "legal:suporte", titulo: "Suporte" },
-        { id: "legal:excluir-conta", titulo: "Excluir conta" },
+        { id: "legal:privacidade", titulo: "Política de Privacidade", simbolo: "hand.raised", abre: true },
+        { id: "legal:termos", titulo: "Termos de Uso", simbolo: "doc.text", abre: true },
+        { id: "legal:suporte", titulo: "Suporte", simbolo: "questionmark.circle", abre: true },
       ],
     },
-    { id: "grupo-sair", titulo: "", emLinha: true, filhos: [{ id: "sair", titulo: "Sair", simbolo: "rectangle.portrait.and.arrow.right", destrutivo: true }] },
+    { id: "grupo-sair", titulo: "", emLinha: true, filhos: [{ id: "sair", titulo: "Sair", destrutivo: true, centro: true }] },
   ];
+  const itensDoTema = OPCOES_TEMA.map((o) => ({ id: `tema:${o.valor}`, titulo: o.rotulo, marcado: tema.preferencia === o.valor }));
   /** @param {string} id */
   const escolherNaConta = (id) => {
     if (id === "empresa") setEmpresaSheetOpen(true);
     else if (id === "configuracoes") navigate(createPageUrl("ConfiguracoesGerais"));
     else if (id === "minha-conta") navigate(createPageUrl("MinhaConta"));
     else if (id === "sincronizacao") abrirDadosOffline();
+    else if (id === "tema") setTemaAberto(true);
     else if (id === "sair") void handleLogout();
     else if (id.startsWith("tema:")) tema.trocar(id.slice(5));
-    // páginas legais públicas (privacidade, termos, suporte, excluir-conta)
+    // páginas legais públicas (privacidade, termos, suporte)
     else if (id.startsWith("legal:")) navigate(`/${id.slice(6)}`);
   };
   // D-PROD-521: o usuário abre a folha da página em todo celular (no iPhone também, no lugar do pop-up do sistema da
@@ -696,14 +717,18 @@ function LayoutShell({ children, currentPageName }) {
           <div className="text-slate-500 font-normal">{user?.email}</div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        {isAdminUser &&
-      <DropdownMenuItem asChild className="text-xs">
-          <Link to={createPageUrl("ConfiguracoesGerais")}>Configurações Gerais</Link>
-        </DropdownMenuItem>
-      }
+        {/* D-PROD-529: os mesmos grupos da folha do celular, com os mesmos ícones, sem fundo. */}
         <ItemDoMenu onClick={() => navigate(createPageUrl("MinhaConta"))} className="text-xs">
+          <UserRound className="w-3 h-3 mr-2" />
           Minha conta
         </ItemDoMenu>
+        <DropdownMenuSeparator />
+        <RotuloTema className="text-xs text-slate-500 font-normal">Sistema</RotuloTema>
+        {isAdminUser &&
+      <DropdownMenuItem asChild className="text-xs">
+          <Link to={createPageUrl("ConfiguracoesGerais")}><Settings className="w-3 h-3 mr-2" />Configurações Gerais</Link>
+        </DropdownMenuItem>
+      }
         <ItemDoMenu onClick={abrirDadosOffline} className="text-xs">
           <CloudDownload className="w-3 h-3 mr-2" />
           Sincronização
@@ -714,10 +739,11 @@ function LayoutShell({ children, currentPageName }) {
           }
         </ItemDoMenu>
         <DropdownMenuSeparator />
-        <ItemDoMenu className="text-xs" onSelect={() => navigate("/privacidade")}>Política de Privacidade</ItemDoMenu>
-        <ItemDoMenu className="text-xs" onSelect={() => navigate("/termos")}>Termos de Uso</ItemDoMenu>
-        <ItemDoMenu className="text-xs" onSelect={() => navigate("/suporte")}>Suporte</ItemDoMenu>
-        <ItemDoMenu className="text-xs" onSelect={() => navigate("/excluir-conta")}>Excluir conta</ItemDoMenu>
+        <RotuloTema className="text-xs text-slate-500 font-normal">Ajuda</RotuloTema>
+        <ItemDoMenu className="text-xs" onSelect={() => navigate("/privacidade")}><Hand className="w-3 h-3 mr-2" />Política de Privacidade</ItemDoMenu>
+        <ItemDoMenu className="text-xs" onSelect={() => navigate("/termos")}><FileText className="w-3 h-3 mr-2" />Termos de Uso</ItemDoMenu>
+        <ItemDoMenu className="text-xs" onSelect={() => navigate("/suporte")}><CircleHelp className="w-3 h-3 mr-2" />Suporte</ItemDoMenu>
+        <DropdownMenuSeparator />
         <RotuloTema className="text-xs text-slate-500 font-normal">Tema</RotuloTema>
         <GrupoTema value={tema.preferencia} onValueChange={tema.trocar} data-testid="seletor-tema">
           {OPCOES_TEMA.map((o) =>
@@ -733,7 +759,7 @@ function LayoutShell({ children, currentPageName }) {
         </DropdownMenuItem>
         {versaoApp ?
         <div className="px-2 pb-1 pt-1.5 text-[10px] text-slate-400" data-testid="versao-do-app">
-            Versão do app {versaoApp.apk || "-"}{versaoApp.pacote ? ` · ${String(versaoApp.pacote).slice(0, 7)}` : ""}
+            Versão {versaoApp.apk || "-"}{versaoApp.pacote ? ` · ${String(versaoApp.pacote).slice(0, 7)}` : ""}
           </div> :
         null}
       </DropdownMenuContent>
@@ -1102,20 +1128,19 @@ function LayoutShell({ children, currentPageName }) {
         aoEscolher={escolherNaConta}
         pesquisa="Pesquisar na conta"
         testId="folha-da-conta"
-        cabecalho={
-          <div className="mk-fm__quem">
-            <span className="mk-fm__avatar" aria-hidden="true">{user?.full_name?.charAt(0).toUpperCase() || 'U'}</span>
-            <span className="mk-fm__textos">
-              <span className="mk-fm__quem-nome">{user?.full_name || "Usuário"}</span>
-              <span className="mk-fm__sub">{[isAdminUser ? "Administrador" : "", empresas.length > 0 ? empresaNome : ""].filter(Boolean).join(" · ") || user?.email || ""}</span>
-            </span>
-          </div>
-        }
         rodape={versaoApp ?
         <div className="mk-fm__nota" data-testid="versao-do-app-celular">
-            Versão do app {versaoApp.apk || "-"}{versaoApp.pacote ? ` · ${String(versaoApp.pacote).slice(0, 7)}` : ""}
+            Versão {versaoApp.apk || "-"}{versaoApp.pacote ? ` · ${String(versaoApp.pacote).slice(0, 7)}` : ""}
           </div> :
         null}
+      />
+      <FolhaDeMenu
+        aberta={temaAberto}
+        aoFechar={() => setTemaAberto(false)}
+        titulo="Tema"
+        itens={[{ id: "grupo-tema", titulo: "", emLinha: true, filhos: itensDoTema }]}
+        aoEscolher={escolherNaConta}
+        testId="folha-do-tema"
       />
 
       <MobileSheet open={empresaSheetOpen && !empresaNoSistema} onClose={() => setEmpresaSheetOpen(false)} label="Trocar empresa" title="Trocar empresa">
