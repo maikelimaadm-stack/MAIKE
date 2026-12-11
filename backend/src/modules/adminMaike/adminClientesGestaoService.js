@@ -153,6 +153,8 @@ export const criarCliente = async (entrada, ctx) => {
         data: { cliente_id: cliente.id, nome: adminNome, login, senha_hash: senhaHash, ativo: true, papel_tenant: PAPEL_ADMIN_TENANT, troca_senha_pendente: true },
         select: { id: true, nome: true, login: true },
       });
+      // O primeiro administrador criado é o dono da organização (MAIKE-DONO-ORGANIZACAO).
+      await tx.cliente.update({ where: { id: cliente.id }, data: { dono_usuario_id: usuario.id }, select: { id: true } });
       await registrarEventoSeguranca(
         {
           adminId: ctx.admin.id,

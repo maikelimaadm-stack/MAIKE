@@ -56,7 +56,14 @@ describe('EC-1 — autoexclusão', () => {
 
     const s = await req('GET', '/conta/exclusao', f.tokPeao);
     assert.equal(s.statusCode, 200, s.body);
-    assert.deepEqual(s.json(), { administrador_fazenda: false, ultimo_administrador: false, organizacao_nome: null });
+    assert.deepEqual(s.json(), {
+      administrador_fazenda: false,
+      ultimo_administrador: false,
+      organizacao_nome: null,
+      dono: { id: f.adm.usuario.id, nome: 'Operador de Teste' },
+      eh_dono: false,
+      usuarios_candidatos: [],
+    });
 
     const r = await req('POST', '/conta/excluir', f.tokPeao, { confirmar: 'excluir' });
     assert.equal(r.statusCode, 200, r.body);
@@ -163,29 +170,41 @@ describe('EC-3 — autoria preservada', () => {
   });
 });
 
-describe('EC-4 — último administrador', () => {
-  test('único administrador ativo → 409 com mensagem clara; nada muda; GET avisa', async () => {
+describe('EC-4 — último administrador (e o dono, ver donoOrganizacao.test.mjs)', () => {
+  test('o único administrador é o dono: 409 com a mensagem do dono; nada muda; GET avisa', async () => {
     const f = await fazenda();
     const s = await req('GET', '/conta/exclusao', f.tokAdm);
     assert.equal(s.json().ultimo_administrador, true);
     assert.equal(s.json().administrador_fazenda, true);
+    assert.equal(s.json().eh_dono, true);
     const r = await req('POST', '/conta/excluir', f.tokAdm, { confirmar: 'EXCLUIR' });
     assert.equal(r.statusCode, 409, r.body);
-    assert.equal(r.json().code, 'CONTA_ULTIMO_ADMINISTRADOR');
-    assert.match(r.json().message, /único administrador/);
+    assert.equal(r.json().code, 'CONTA_DONO_NAO_EXCLUI');
+    assert.match(r.json().message, /dono da organização/);
     const u = await ler(f.c, f.adm.usuario.id);
     assert.equal(u.excluido_em, null);
     assert.equal((await login(f.adm.credenciais)).statusCode, 200);
   });
 
-  test('com outro administrador ativo, exclui; e o outro passa a ser o último', async () => {
+  test('o único administrador NÃO é o dono (dono ativo sem papel de administrador): 409 CONTA_ULTIMO_ADMINISTRADOR', async () => {
+    const f = await fazenda();
+    // o peão é o dono gravado e continua ativo, mas é usuário comum; o administrador (não dono) é o único administrador
+    await prisma().cliente.update({ where: { id: f.c }, data: { dono_usuario_id: f.peao.id } });
+    const r = await req('POST', '/conta/excluir', f.tokAdm, { confirmar: 'EXCLUIR' });
+    assert.equal(r.statusCode, 409, r.body);
+    assert.equal(r.json().code, 'CONTA_ULTIMO_ADMINISTRADOR');
+    assert.match(r.json().message, /único administrador/);
+    assert.equal((await ler(f.c, f.adm.usuario.id)).excluido_em, null);
+  });
+
+  test('com outro administrador ativo, o administrador que não é dono exclui; o dono passa a ser o último', async () => {
     const f = await fazenda();
     await prisma().usuario.update({ where: { cliente_id_id: { cliente_id: f.c, id: f.peao.id } }, data: { papel_tenant: 'administrador' } });
-    const r = await req('POST', '/conta/excluir', f.tokAdm, { confirmar: 'EXCLUIR' });
+    const tokPeao = (await autenticarNoApp(app, f.peao.credenciais)).corpo.token; // a época subiu com o papel
+    const r = await req('POST', '/conta/excluir', tokPeao, { confirmar: 'EXCLUIR' });
     assert.equal(r.statusCode, 200, r.body);
-    assert.equal((await ler(f.c, f.adm.usuario.id)).nome, 'Usuário removido');
-    assert.equal((await req('GET', '/conta/exclusao', f.tokPeao)).json().ultimo_administrador, true);
-    assert.equal((await req('POST', '/conta/excluir', f.tokPeao, { confirmar: 'EXCLUIR' })).statusCode, 409);
+    assert.equal((await ler(f.c, f.peao.id)).nome, 'Usuário removido');
+    assert.equal((await req('GET', '/conta/exclusao', f.tokAdm)).json().ultimo_administrador, true);
   });
 
   test('administrador DESATIVADO não conta como outro administrador', async () => {

@@ -11,6 +11,9 @@
  * Regras:
  *  - o ator e o tenant vêm SEMPRE do `auth_context`; nunca do corpo;
  *  - autoexclusão: qualquer conta autenticada, SEM consultar `Permissao`/menu;
+ *  - o DONO da organização (`Cliente.dono_usuario_id`, ou o primeiro administrador ativo enquanto nulo) não exclui a
+ *    própria conta (409 `CONTA_DONO_NAO_EXCLUI`), e a organização só é excluída por ele (403 `CONTA_APENAS_DONO` para
+ *    outro administrador); ele transfere a propriedade (`POST /conta/organizacao/transferir-propriedade`);
  *  - o ÚNICO administrador ativo da organização não exclui a própria conta
  *    (409 `CONTA_ULTIMO_ADMINISTRADOR`): transfere a administração (suporte —
  *    não há rota de papel, D-PROD-71) ou exclui a organização;
@@ -23,7 +26,7 @@
  */
 
 import { getPrismaClient } from '../../database/prismaClient.js';
-import { AppError } from '../../shared/errors/AppError.js';
+import { AppError, usuarioNotFound } from '../../shared/errors/AppError.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { revogarSessoesCliente } from '../../shared/auth/sessaoEpoca.js';
 import { PAPEL_ADMIN_TENANT, exigirAdminTenant } from '../../shared/auth/exigirAdminTenant.js';
@@ -31,8 +34,11 @@ import { registrarEvento, registrarEventosEmLote } from '../auditoria/auditServi
 import {
   anonimizarUsuario,
   buscarUsuarioDaConta,
+  gravarNovoDono,
+  listarCandidatosAoDono,
   listarUsuariosNaoExcluidos,
   marcarClienteExcluido,
+  obterDonoEfetivo,
   travarAdministradoresAtivos,
   travarCliente,
 } from './contaRepository.js';
@@ -43,10 +49,19 @@ export const PALAVRA_DE_CONFIRMACAO = 'EXCLUIR';
 export const MENSAGEM_ULTIMO_ADMINISTRADOR =
   'Você é o único administrador desta organização. Antes de excluir a sua conta, transfira a administração para outro usuário (peça ao suporte) ou exclua a organização inteira.';
 
+export const MENSAGEM_SO_DONO_EXCLUI = 'Só o dono da organização pode excluí-la.';
+export const MENSAGEM_SO_DONO_TRANSFERE = 'Só o dono da organização pode transferir a propriedade.';
+export const MENSAGEM_DONO_NAO_EXCLUI_CONTA =
+  'Você é o dono da organização. Transfira a propriedade para outro usuário ou exclua a organização antes de excluir sua conta.';
+const MENSAGEM_DESTINO_INVALIDO = 'Escolha outro usuário ativo da organização para receber a propriedade.';
+
 const confirmacaoInvalida = () =>
   new AppError('CONTA_CONFIRMACAO_INVALIDA', `confirmação inválida: digite ${PALAVRA_DE_CONFIRMACAO} para excluir a conta`);
 const nomeInvalido = () =>
   new AppError('CONTA_ORGANIZACAO_NOME_INVALIDO', 'o nome digitado não confere com o nome da organização');
+const donoNaoExcluiConta = () => new AppError('CONTA_DONO_NAO_EXCLUI', MENSAGEM_DONO_NAO_EXCLUI_CONTA);
+const apenasDono = (mensagem) => new AppError('CONTA_APENAS_DONO', mensagem);
+const destinoInvalido = () => new AppError('CONTA_DESTINO_INVALIDO', MENSAGEM_DESTINO_INVALIDO);
 const ultimoAdministrador = () => new AppError('CONTA_ULTIMO_ADMINISTRADOR', MENSAGEM_ULTIMO_ADMINISTRADOR);
 
 /** Espaços aparados e repetidos viram um; caixa ignorada (pt-BR). Acento confere. */
@@ -62,28 +77,36 @@ const palavraConfere = (valor) => typeof valor === 'string' && valor.trim().toLo
  */
 export const situacaoDaExclusao = async (contexto) => {
   const auth = exigirAuthContext(contexto?.auth);
-  const db = getPrismaClient();
-  const [usuario, cliente] = await Promise.all([
-    db.usuario.findUnique({
-      where: { cliente_id_id: { cliente_id: auth.clienteId, id: auth.usuarioId } },
-      select: { papel_tenant: true },
-    }),
-    db.cliente.findUnique({ where: { id: auth.clienteId }, select: { nome: true } }),
-  ]);
-  const administrador = usuario?.papel_tenant === PAPEL_ADMIN_TENANT;
-  let ultimoAdmin = false;
-  if (administrador) {
-    const outros = await db.usuario.count({
-      where: { cliente_id: auth.clienteId, papel_tenant: PAPEL_ADMIN_TENANT, ativo: true, excluido_em: null, id: { not: auth.usuarioId } },
-    });
-    ultimoAdmin = outros === 0;
-  }
-  return {
-    administrador_fazenda: administrador,
-    ultimo_administrador: ultimoAdmin,
-    // O nome só vai para quem pode excluir a organização (a tela mostra o que deve ser digitado).
-    organizacao_nome: administrador ? (cliente?.nome ?? null) : null,
-  };
+  // Transação por causa da auto-cura do dono (grava o dono efetivo quando o gravado está nulo ou inativo).
+  return getPrismaClient().$transaction(async (tx) => {
+    const [usuario, cliente, dono] = await Promise.all([
+      tx.usuario.findUnique({
+        where: { cliente_id_id: { cliente_id: auth.clienteId, id: auth.usuarioId } },
+        select: { papel_tenant: true },
+      }),
+      tx.cliente.findUnique({ where: { id: auth.clienteId }, select: { nome: true } }),
+      obterDonoEfetivo(tx, auth.clienteId),
+    ]);
+    const administrador = usuario?.papel_tenant === PAPEL_ADMIN_TENANT;
+    const ehDono = dono?.id === auth.usuarioId;
+    let ultimoAdmin = false;
+    if (administrador) {
+      const outros = await tx.usuario.count({
+        where: { cliente_id: auth.clienteId, papel_tenant: PAPEL_ADMIN_TENANT, ativo: true, excluido_em: null, id: { not: auth.usuarioId } },
+      });
+      ultimoAdmin = outros === 0;
+    }
+    return {
+      administrador_fazenda: administrador,
+      ultimo_administrador: ultimoAdmin,
+      // O nome só vai para quem pode excluir a organização (o dono): a tela mostra o que deve ser digitado.
+      organizacao_nome: ehDono ? (cliente?.nome ?? null) : null,
+      dono: dono ? { id: dono.id, nome: dono.nome } : null,
+      eh_dono: ehDono,
+      // Candidatos à transferência: só o dono vê a lista.
+      usuarios_candidatos: ehDono ? await listarCandidatosAoDono(tx, auth.clienteId, auth.usuarioId) : [],
+    };
+  });
 };
 
 /**
@@ -96,9 +119,14 @@ export const excluirPropriaConta = async (contexto, entrada) => {
   if (!palavraConfere(entrada?.confirmar)) throw confirmacaoInvalida();
 
   return getPrismaClient().$transaction(async (tx) => {
+    // Cliente travado primeiro (mesma ordem da exclusão da organização e da transferência): o dono não muda no meio.
+    await travarCliente(tx, auth.clienteId);
     const usuario = await buscarUsuarioDaConta(tx, auth.clienteId, auth.usuarioId);
     if (!usuario) throw new AppError('TENANT_CONTEXT_REQUIRED', 'sessão ausente ou inválida');
     if (usuario.excluido_em) return { excluida: true, ja_excluida: true };
+
+    const dono = await obterDonoEfetivo(tx, auth.clienteId);
+    if (dono?.id === usuario.id) throw donoNaoExcluiConta();
 
     if (usuario.papel_tenant === PAPEL_ADMIN_TENANT && usuario.ativo) {
       const admins = await travarAdministradoresAtivos(tx, auth.clienteId);
@@ -133,6 +161,9 @@ export const excluirOrganizacao = async (contexto, entrada) => {
 
     // 403 antes de qualquer conferência de nome: não revela nada a quem não é administrador.
     await exigirAdminTenant(contexto, tx);
+    // Só o DONO exclui a organização; outro administrador recebe 403 antes da conferência do nome.
+    const dono = await obterDonoEfetivo(tx, auth.clienteId);
+    if (dono?.id !== auth.usuarioId) throw apenasDono(MENSAGEM_SO_DONO_EXCLUI);
     if (!normalizarNome(entrada?.nome_organizacao) || normalizarNome(entrada.nome_organizacao) !== normalizarNome(cliente.nome)) {
       throw nomeInvalido();
     }
@@ -166,5 +197,53 @@ export const excluirOrganizacao = async (contexto, entrada) => {
       tx
     );
     return { organizacao_excluida: true, ja_excluida: false, usuarios_anonimizados: anonimizados.length };
+  });
+};
+
+/**
+ * `POST /conta/organizacao/transferir-propriedade` — o dono passa a propriedade a outro usuário da organização.
+ *
+ * Só o dono (relido do banco na transação, 403 `CONTA_APENAS_DONO`); confirmação forte: o NOME da organização digitado
+ * (422). O destino é buscado pelo tenant do `auth_context`: id de outra organização e id inexistente dão o mesmo 404
+ * (nada revela outro tenant); destino inativo, excluído ou o próprio dono dão 400 `CONTA_DESTINO_INVALIDO`. Destino que
+ * não é administrador vira administrador; o antigo dono continua administrador. Tudo numa transação, com auditoria.
+ * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
+ * @param {{ usuario_destino_id?: unknown, nome_organizacao?: unknown }} entrada
+ */
+export const transferirPropriedade = async (contexto, entrada) => {
+  const auth = exigirAuthContext(contexto?.auth);
+
+  return getPrismaClient().$transaction(async (tx) => {
+    const cliente = await travarCliente(tx, auth.clienteId);
+    if (!cliente || cliente.excluido_em) throw new AppError('TENANT_CONTEXT_REQUIRED', 'sessão ausente ou inválida');
+
+    const dono = await obterDonoEfetivo(tx, auth.clienteId);
+    if (dono?.id !== auth.usuarioId) throw apenasDono(MENSAGEM_SO_DONO_TRANSFERE);
+    if (!normalizarNome(entrada?.nome_organizacao) || normalizarNome(entrada.nome_organizacao) !== normalizarNome(cliente.nome)) {
+      throw nomeInvalido();
+    }
+
+    const destino = await buscarUsuarioDaConta(tx, auth.clienteId, String(entrada?.usuario_destino_id ?? ''));
+    if (!destino || destino.excluido_em) throw usuarioNotFound('usuário de destino não encontrado');
+    if (!destino.ativo || destino.id === dono.id) throw destinoInvalido();
+
+    const gravado = await gravarNovoDono(tx, auth.clienteId, destino);
+    if (!gravado) throw destinoInvalido();
+
+    const nomeDestino = (
+      await tx.usuario.findUnique({ where: { cliente_id_id: { cliente_id: auth.clienteId, id: destino.id } }, select: { nome: true } })
+    )?.nome;
+    await registrarEvento(
+      contexto,
+      {
+        acao: 'transferir_propriedade',
+        entidade: 'Cliente',
+        entidadeId: auth.clienteId,
+        dadosAnteriores: { dono_usuario_id: dono.id },
+        dadosNovos: { dono_usuario_id: destino.id, destino_promovido_a_administrador: gravado.promovido },
+      },
+      tx
+    );
+    return { transferida: true, dono: { id: destino.id, nome: nomeDestino ?? '' }, destino_promovido_a_administrador: gravado.promovido };
   });
 };

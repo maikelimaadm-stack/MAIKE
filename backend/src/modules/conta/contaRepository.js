@@ -149,3 +149,71 @@ export const marcarClienteExcluido = async (tx, clienteId, agora) =>
 /** Contagem de administradores ativos (leitura simples, para testes e telas). */
 export const contarAdministradoresAtivos = async (clienteId, tx) =>
   dbDe(tx).usuario.count({ where: { cliente_id: clienteId, papel_tenant: 'administrador', ativo: true, excluido_em: null } });
+
+/**
+ * Dono EFETIVO da organização, com auto-cura (MAIKE-DONO-ORGANIZACAO). Chamar DENTRO da transação.
+ *
+ * O dono é `Cliente.dono_usuario_id` quando esse usuário é do MESMO cliente, está ativo e não foi excluído. Senão (coluna
+ * nula, usuário desativado, excluído ou de outro cliente) é o primeiro administrador ativo e não excluído, por `createdAt`
+ * do usuário com desempate por id. Quando o gravado difere do efetivo, o efetivo é gravado aqui (idempotente, condicional
+ * ao valor lido: duas curas simultâneas não se pisam). Sem nenhum administrador ativo devolve `null` e não grava.
+ *
+ * @param {import('@prisma/client').Prisma.TransactionClient} tx
+ * @param {string} clienteId
+ * @returns {Promise<{ id: string, nome: string } | null>}
+ */
+export const obterDonoEfetivo = async (tx, clienteId) => {
+  const cliente = await tx.cliente.findUnique({ where: { id: clienteId }, select: { dono_usuario_id: true } });
+  if (!cliente) return null;
+  const gravado = cliente.dono_usuario_id ?? null;
+  if (gravado) {
+    const dono = await tx.usuario.findFirst({
+      where: { id: gravado, cliente_id: clienteId, ativo: true, excluido_em: null },
+      select: { id: true, nome: true },
+    });
+    if (dono) return dono;
+  }
+  const efetivo = await tx.usuario.findFirst({
+    where: { cliente_id: clienteId, papel_tenant: 'administrador', ativo: true, excluido_em: null },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    select: { id: true, nome: true },
+  });
+  if (efetivo && efetivo.id !== gravado) {
+    await tx.cliente.updateMany({ where: { id: clienteId, dono_usuario_id: gravado }, data: { dono_usuario_id: efetivo.id } });
+  }
+  return efetivo;
+};
+
+/**
+ * Usuários que podem receber a propriedade: ativos e não excluídos da organização, menos o próprio dono.
+ * @param {import('@prisma/client').Prisma.TransactionClient} tx
+ * @param {string} clienteId
+ * @param {string} donoId
+ */
+export const listarCandidatosAoDono = async (tx, clienteId, donoId) =>
+  tx.usuario.findMany({
+    where: { cliente_id: clienteId, ativo: true, excluido_em: null, id: { not: donoId } },
+    select: { id: true, nome: true, papel_tenant: true },
+    orderBy: [{ nome: 'asc' }, { id: 'asc' }],
+  });
+
+/**
+ * Promove a conta a administrador (se ainda não for) e grava o novo dono, na transação de quem chama. Condicional na
+ * própria escrita: só toca conta ainda ativa e não excluída. A promoção troca o papel, então a época das sessões da
+ * conta sobe (S04-P1).
+ * @param {import('@prisma/client').Prisma.TransactionClient} tx
+ * @param {string} clienteId
+ * @param {{ id: string, papel_tenant: string }} destino
+ * @returns {Promise<{ promovido: boolean } | null>} `null` se a conta deixou de ser elegível
+ */
+export const gravarNovoDono = async (tx, clienteId, destino) => {
+  const promovido = destino.papel_tenant !== 'administrador';
+  const r = await tx.usuario.updateMany({
+    where: { id: destino.id, cliente_id: clienteId, ativo: true, excluido_em: null },
+    data: promovido ? { papel_tenant: 'administrador' } : { ativo: true },
+  });
+  if (r.count !== 1) return null;
+  if (promovido) await revogarSessoesUsuario(tx, clienteId, destino.id);
+  await tx.cliente.update({ where: { id: clienteId }, data: { dono_usuario_id: destino.id }, select: { id: true } });
+  return { promovido };
+};
