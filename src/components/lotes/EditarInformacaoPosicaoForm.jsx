@@ -113,7 +113,7 @@ export default function EditarInformacaoPosicaoForm({ posicao, empresaSelecionad
           ? "Muda só o nome deste grupo nesta área. O identificador muda pelo manejo Identificador. Quantidade, área, peso e categoria mudam por Mover, Pesar ou Mudar Categoria."
           : "Muda só este grupo nesta área. Não altera o Cadastro de Lotes, o saldo nem o histórico. Quantidade, área, peso e categoria mudam por Mover, Pesar ou Mudar Categoria. Se o nome for trocado depois no Cadastro de Lotes, ele volta a valer para os grupos desta entrada."}
       </Nota>
-      {erro && <p role="alert" className="mk-ll__texto text-red-700">{erro}</p>}
+      {erro && <p role="alert" className="mk-ll__texto text-[color:var(--ds-erro)]">{erro}</p>}
       </Cartao>
 
       <LancLoteRodape onCancelar={onCancel} cancelarDesabilitado={enviando} textoAcao="Salvar" textoEnviando="Salvando..." enviando={enviando} />

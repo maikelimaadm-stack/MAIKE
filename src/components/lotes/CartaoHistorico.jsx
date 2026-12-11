@@ -20,10 +20,10 @@ import { cn } from "@/lib/utils";
 
 /** @type {Record<Exclude<TomSelo, "data">, string>} */
 const TOM_DO_SELO = {
-  neutro: "text-[10px] text-slate-700 border-slate-300 bg-white",
-  verde: "text-[10px] text-emerald-800 border-emerald-300 bg-emerald-50",
-  vermelho: "text-[10px] text-red-800 border-red-300 bg-red-50",
-  ambar: "text-[10px] text-amber-800 border-amber-300 bg-amber-50",
+  neutro: "text-[10px] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)] bg-[var(--ds-superficie)]",
+  verde: "text-[10px] text-[color:var(--ds-acento-texto)] border-[color:var(--ds-acento-anel)] bg-[var(--ds-acento-anel)]",
+  vermelho: "text-[10px] text-[color:var(--ds-erro)] border-[color:var(--ds-erro-borda)] bg-[var(--ds-erro-fundo)]",
+  ambar: "text-[10px] text-[color:var(--ds-aviso-texto)] border-[color:var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)]",
 };
 
 /**
@@ -35,7 +35,7 @@ const TOM_DO_SELO = {
 export function SeloHistorico({ tom = "neutro", className, children, ...props }) {
   if (tom === "data") {
     return (
-      <span className={cn("inline-flex items-center rounded-md border px-2.5 py-0.5 font-semibold text-[10px] text-slate-700 border-slate-300 bg-white", className)} {...props}>
+      <span className={cn("inline-flex items-center rounded-[var(--ds-r-pill)] border px-2.5 py-0.5 font-semibold text-[10px] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)] bg-[var(--ds-superficie)]", className)} {...props}>
         {children}
       </span>
     );
@@ -71,7 +71,7 @@ export function AcaoHistorico({ destrutiva = false, disabled = false, className,
       type="button"
       variant="outline"
       size="sm"
-      className={cn("h-8 text-xs", destrutiva && "ds-botao--perigo", destrutiva && !disabled ? "text-red-700" : "text-slate-500", className)}
+      className={cn("h-8 text-xs", destrutiva && "ds-botao--perigo", destrutiva && !disabled ? "text-[color:var(--ds-erro)]" : "text-[color:var(--ds-texto-2)]", className)}
       disabled={disabled}
       {...props}
     >
@@ -87,15 +87,15 @@ export function AcaoHistorico({ destrutiva = false, disabled = false, className,
  */
 export default function CartaoHistorico({ selos, titulo, rodape, cancelado = false, className, children, ...props }) {
   return (
-    <div className={cn("border rounded-lg p-2.5 space-y-1", cancelado ? "border-slate-200 bg-[#FAFCFE]" : "border-slate-200 hover:bg-gray-50", className)} {...props}>
+    <div className={cn("border rounded-[var(--ds-r-card)] p-2.5 space-y-1", cancelado ? "border-[color:var(--ds-linha)] bg-[var(--ds-superficie-suave)]" : "border-[color:var(--ds-linha)] hover:bg-[var(--ds-superficie-suave)]", className)} {...props}>
       <div className="flex items-start justify-between gap-3">
         <div className="flex-1 min-w-0 space-y-1">
           {selos ? <div className="flex flex-wrap items-center gap-1">{selos}</div> : null}
-          {titulo ? <div className="text-xs font-semibold text-slate-900">{titulo}</div> : null}
-          {children ? <div className="space-y-0.5 text-[10px] text-slate-600">{children}</div> : null}
+          {titulo ? <div className="text-xs font-semibold text-[color:var(--ds-texto)]">{titulo}</div> : null}
+          {children ? <div className="space-y-0.5 text-[10px] text-[color:var(--ds-texto-2)]">{children}</div> : null}
         </div>
       </div>
-      {rodape ? <div className="border-t border-slate-100 pt-1.5">{rodape}</div> : null}
+      {rodape ? <div className="border-t border-[color:var(--ds-linha)] pt-1.5">{rodape}</div> : null}
     </div>
   );
 }
@@ -110,7 +110,7 @@ export default function CartaoHistorico({ selos, titulo, rodape, cancelado = fal
  */
 export function EstadoHistorico({ tipo = "vazio", children, erro, onTentarDeNovo }) {
   if (tipo === "carregando") {
-    return <div role="status" className="text-center text-sm text-slate-500">{children || "Carregando histórico..."}</div>;
+    return <div role="status" className="text-center text-sm text-[color:var(--ds-texto-2)]">{children || "Carregando histórico..."}</div>;
   }
   if (tipo === "erro") {
     const motivo = erro !== undefined && erro !== null ? getApiErrorMessage(erro, "Tente novamente em instantes.") : null;
@@ -120,14 +120,14 @@ export function EstadoHistorico({ tipo = "vazio", children, erro, onTentarDeNovo
       </Button>
     ) : null;
     return (
-      <div role="alert" className="space-y-2 py-6 text-center text-sm text-slate-600">
+      <div role="alert" className="space-y-2 py-6 text-center text-sm text-[color:var(--ds-texto-2)]">
         <div>{children || "Não foi possível carregar o histórico."}</div>
-        {motivo ? <div className="text-[11px] text-slate-500">{motivo}</div> : null}
+        {motivo ? <div className="text-[11px] text-[color:var(--ds-texto-2)]">{motivo}</div> : null}
         {botao}
       </div>
     );
   }
-  return <div className="text-center py-8 text-slate-500 text-sm">{children || "Nenhum lançamento encontrado"}</div>;
+  return <div className="text-center py-8 text-[color:var(--ds-texto-2)] text-sm">{children || "Nenhum lançamento encontrado"}</div>;
 }
 
 /**

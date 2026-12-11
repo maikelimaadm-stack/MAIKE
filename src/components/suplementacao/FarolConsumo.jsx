@@ -22,10 +22,10 @@ export const MOTIVO_PESO = Object.freeze({
 });
 
 const COR_SELO = Object.freeze({
-  vermelho: "border-red-200 bg-red-50 text-red-700",
-  verde: "border-emerald-200 bg-emerald-50 text-emerald-700",
-  azul: "border-sky-200 bg-sky-50 text-sky-700",
-  neutro: "border-slate-200 bg-slate-50 text-slate-600",
+  vermelho: "border-[color:var(--ds-erro-borda)] bg-[var(--ds-erro-fundo)] text-[color:var(--ds-erro)]",
+  verde: "border-[color:var(--ds-acento-anel)] bg-[var(--ds-acento-anel)] text-[color:var(--ds-acento-texto)]",
+  azul: "border-[color:var(--ds-info-borda)] bg-[var(--ds-info-fundo)] text-[color:var(--ds-info)]",
+  neutro: "border-[color:var(--ds-linha)] bg-[var(--ds-superficie-suave)] text-[color:var(--ds-texto-2)]",
 });
 
 /** Por que o farol ficou sem referência; exportado para o detalhe do cocho v12 (D-PROD-220). */
@@ -52,7 +52,7 @@ export function FarolConsumoSelo({ farol, motivo, faixa }) {
     : typeof faixa === "number" ? ` (±${fmt(faixa, 0) ?? faixa}%)` : "";
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-semibold ${COR_SELO[info.cor]}`}
+      className={`inline-flex items-center gap-1 rounded-[var(--ds-r-pill)] border px-1.5 py-0.5 text-[10px] font-semibold ${COR_SELO[info.cor]}`}
       data-testid="farol-consumo"
       data-farol={farol}
     >
@@ -76,15 +76,15 @@ function Celula({ label, value }) {
   if (desenho === "kpis") {
     return (
       <div className="min-w-0">
-        <dt className="text-[11px] text-slate-500">{label}</dt>
-        <dd className="font-semibold text-slate-800">{value}</dd>
+        <dt className="text-[11px] text-[color:var(--ds-texto-2)]">{label}</dt>
+        <dd className="font-semibold text-[color:var(--ds-texto)]">{value}</dd>
       </div>
     );
   }
   return (
-    <div className="rounded border border-slate-200 bg-white px-1 py-1">
-      <div className="text-slate-500">{label}</div>
-      <div className="font-semibold text-slate-900">{value}</div>
+    <div className="rounded-[var(--ds-r-campo)] border border-[color:var(--ds-linha)] bg-[var(--ds-superficie)] px-1 py-1">
+      <div className="text-[color:var(--ds-texto-2)]">{label}</div>
+      <div className="font-semibold text-[color:var(--ds-texto)]">{value}</div>
     </div>
   );
 }
@@ -117,9 +117,9 @@ export function ResumoFechamentoConsumo({ resumo, previa = false, desenho = "cai
     <div className="space-y-1" data-testid={previa ? "fechamento-consumo-previa" : "fechamento-consumo"}>
       <div className="flex flex-wrap items-center gap-1">
         <FarolConsumoSelo farol={resumo.farol_consumo} motivo={resumo.farol_consumo_motivo} faixa={resumo.faixa_tolerancia_aplicada} />
-        {relacaoPct !== null && <span className="text-[10px] text-slate-600">{fmt(relacaoPct, 0)}% do esperado</span>}
+        {relacaoPct !== null && <span className="text-[10px] text-[color:var(--ds-texto-2)]">{fmt(relacaoPct, 0)}% do esperado</span>}
         {resumo.sobra_informada === false && (
-          <span className="text-[10px] font-semibold text-amber-700" data-testid="fechamento-aproximado">Aproximado — sobra não informada</span>
+          <span className="text-[10px] font-semibold text-[color:var(--ds-aviso-texto)]" data-testid="fechamento-aproximado">Aproximado — sobra não informada</span>
         )}
       </div>
       <DesenhoCtx.Provider value={desenho}>
@@ -142,7 +142,7 @@ export function ResumoFechamentoConsumo({ resumo, previa = false, desenho = "cai
                 <span data-testid="peso-medio-periodo">
                   {fmt(resumo.peso_medio_periodo_kg, 0)} kg
                   {resumo.peso_medio_periodo_aproximado ? (
-                    <span className="ml-1 font-normal text-amber-700" title={MOTIVO_PESO[resumo.peso_medio_periodo_motivo] ?? ""}>
+                    <span className="ml-1 font-normal text-[color:var(--ds-aviso-texto)]" title={MOTIVO_PESO[resumo.peso_medio_periodo_motivo] ?? ""}>
                       (aproximado{MOTIVO_PESO[resumo.peso_medio_periodo_motivo] ? `: ${MOTIVO_PESO[resumo.peso_medio_periodo_motivo]}` : ""})
                     </span>
                   ) : null}
@@ -158,9 +158,9 @@ export function ResumoFechamentoConsumo({ resumo, previa = false, desenho = "cai
         </Grade>
       </DesenhoCtx.Provider>
       {typeof resumo.sobra_herdada_kg === "number" && resumo.sobra_herdada_kg > 0 && typeof resumo.custo_sobra_herdada_kg === "number" && (
-        <div className="text-[10px] text-slate-600" data-testid="custo-sobra-herdada">
+        <div className="text-[10px] text-[color:var(--ds-texto-2)]" data-testid="custo-sobra-herdada">
           Sobra antiga primeiro: {fmt(resumo.sobra_herdada_kg, 2)} kg a {reais(resumo.custo_sobra_herdada_kg)}/kg
-          {resumo.custo_sobra_aproximado ? <span className="ml-1 font-semibold text-amber-700">(custo da sobra aproximado)</span> : null}
+          {resumo.custo_sobra_aproximado ? <span className="ml-1 font-semibold text-[color:var(--ds-aviso-texto)]">(custo da sobra aproximado)</span> : null}
         </div>
       )}
     </div>

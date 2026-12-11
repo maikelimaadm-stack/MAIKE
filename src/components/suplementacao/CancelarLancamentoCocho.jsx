@@ -405,7 +405,7 @@ export default function CancelarLancamentoCocho({ evento, onCancelado, rotulo = 
           type="button"
           variant="outline"
           size="sm"
-          className={`ds-botao--perigo h-8 text-xs ${estado.habilitado ? "text-red-700" : "text-slate-500"}`}
+          className={`ds-botao--perigo h-8 text-xs ${estado.habilitado ? "text-[color:var(--ds-erro)]" : "text-[color:var(--ds-texto-2)]"}`}
           disabled={!estado.habilitado}
           aria-describedby={estado.motivo ? idMotivo : undefined}
           onClick={(ev) => {
@@ -417,13 +417,13 @@ export default function CancelarLancamentoCocho({ evento, onCancelado, rotulo = 
           {rotulo}
         </Button>
         {estado.tentarDeNovo ? (
-          <Button type="button" variant="ghost" size="sm" className="ds-botao--texto h-8 text-xs text-slate-600" onClick={() => elegibilidade.refetch()}>
+          <Button type="button" variant="ghost" size="sm" className="ds-botao--texto h-8 text-xs text-[color:var(--ds-texto-2)]" onClick={() => elegibilidade.refetch()}>
             Verificar de novo
           </Button>
         ) : null}
       </div>
       {estado.motivo ? (
-        <p id={idMotivo} className="max-w-full text-[11px] leading-snug text-slate-600">
+        <p id={idMotivo} className="max-w-full text-[11px] leading-snug text-[color:var(--ds-texto-2)]">
           {estado.motivo}
         </p>
       ) : null}
@@ -437,10 +437,10 @@ export default function CancelarLancamentoCocho({ evento, onCancelado, rotulo = 
               {evento.data_lancamento ? ` · ${diaBR(evento.data_lancamento)}` : ""}. O lançamento sai dos históricos do cocho, do pasto e do lote e o estoque volta ao depósito; o registro da exclusão fica na auditoria.
             </DialogDescription>
           </DialogHeader>
-          {!online ? <div role="alert" className="text-sm text-amber-800">Sem conexão. A exclusão só é feita online.</div> : null}
-          {online && elegibilidade.isFetching ? <div role="status" className="text-sm text-slate-500">Conferindo no servidor...</div> : null}
+          {!online ? <div role="alert" className="text-sm text-[color:var(--ds-aviso-texto)]">Sem conexão. A exclusão só é feita online.</div> : null}
+          {online && elegibilidade.isFetching ? <div role="status" className="text-sm text-[color:var(--ds-texto-2)]">Conferindo no servidor...</div> : null}
           {elegivelAgora ? (
-            <ul className="list-disc space-y-0.5 pl-4 text-xs text-slate-700" aria-label="O que a exclusão faz">
+            <ul className="list-disc space-y-0.5 pl-4 text-xs text-[color:var(--ds-texto)]" aria-label="O que a exclusão faz">
               {descreverEfeitos(e.efeitos).map((linha) => (
                 <li key={linha}>{linha}</li>
               ))}
@@ -450,18 +450,18 @@ export default function CancelarLancamentoCocho({ evento, onCancelado, rotulo = 
             <PreviaRecalculoExclusao empresaId={evento.empresa_id} movimentoIds={[evento.movimentacao_estoque_id]} className="text-xs" />
           ) : null}
           {e && e.elegivel === false && !elegibilidade.isFetching && !desconhecido ? (
-            <div role="alert" className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-xs text-amber-900">
+            <div role="alert" className="rounded-[var(--ds-r-campo)] border border-[color:var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] px-2 py-1.5 text-xs text-[color:var(--ds-aviso-texto)]">
               {mensagemDoCancelamento(e.codigo, e.reason, e.detalhes ?? {})}
             </div>
           ) : null}
           <div className="space-y-2">
             {desconhecido ? (
-              <div role="alert" className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-xs text-amber-900">
+              <div role="alert" className="rounded-[var(--ds-r-campo)] border border-[color:var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] px-2 py-1.5 text-xs text-[color:var(--ds-aviso-texto)]">
                 Sem confirmação do servidor. A exclusão pode ou não ter sido concluída. Reenvie: a MESMA operação é repetida e nunca é aplicada duas vezes.
               </div>
             ) : null}
             {recusa ? (
-              <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-2 py-1.5 text-xs text-red-800">
+              <div role="alert" className="rounded-[var(--ds-r-campo)] border border-[color:var(--ds-erro-borda)] bg-[var(--ds-erro-fundo)] px-2 py-1.5 text-xs text-[color:var(--ds-erro)]">
                 {recusa}
               </div>
             ) : null}

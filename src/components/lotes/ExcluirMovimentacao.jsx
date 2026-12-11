@@ -578,7 +578,7 @@ export default function ExcluirMovimentacao({ movimento, onExcluido }) {
           type="button"
           variant="outline"
           size="sm"
-          className={`h-8 text-xs ${estado.destrutivo ? "ds-botao--perigo " : ""}${estado.destrutivo && estado.habilitado ? "text-red-700" : "text-slate-500"}`}
+          className={`h-8 text-xs ${estado.destrutivo ? "ds-botao--perigo " : ""}${estado.destrutivo && estado.habilitado ? "text-[color:var(--ds-erro)]" : "text-[color:var(--ds-texto-2)]"}`}
           disabled={!estado.habilitado}
           aria-describedby={estado.motivo ? idMotivo : undefined}
           onClick={(ev) => {
@@ -594,7 +594,7 @@ export default function ExcluirMovimentacao({ movimento, onExcluido }) {
             type="button"
             variant="ghost"
             size="sm"
-            className="ds-botao--texto h-8 text-xs text-slate-600"
+            className="ds-botao--texto h-8 text-xs text-[color:var(--ds-texto-2)]"
             onClick={(ev) => {
               ev.preventDefault();
               ev.stopPropagation();
@@ -608,7 +608,7 @@ export default function ExcluirMovimentacao({ movimento, onExcluido }) {
         )}
       </div>
       {estado.motivo && (
-        <p id={idMotivo} className="max-w-full text-[11px] leading-snug text-slate-600">
+        <p id={idMotivo} className="max-w-full text-[11px] leading-snug text-[color:var(--ds-texto-2)]">
           {estado.motivo}
         </p>
       )}
@@ -624,49 +624,49 @@ export default function ExcluirMovimentacao({ movimento, onExcluido }) {
           </DialogHeader>
 
           {!online && (
-            <div role="alert" className="text-sm text-amber-800">Sem conexão. A exclusão só é feita online e não entra na fila offline.</div>
+            <div role="alert" className="text-sm text-[color:var(--ds-aviso-texto)]">Sem conexão. A exclusão só é feita online e não entra na fila offline.</div>
           )}
           {pendenciasNaFila.length > 0 && (
-            <div role="alert" className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-xs text-amber-900">
+            <div role="alert" className="rounded-[var(--ds-r-campo)] border border-[color:var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] px-2 py-1.5 text-xs text-[color:var(--ds-aviso-texto)]">
               Há operação feita sem internet (neste registro ou nutrição desta fazenda) ainda não sincronizada. Sincronize antes de excluir.
             </div>
           )}
           {filaFalhou && (
-            <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-2 py-1.5 text-xs text-red-800">
+            <div role="alert" className="rounded-[var(--ds-r-campo)] border border-[color:var(--ds-erro-borda)] bg-[var(--ds-erro-fundo)] px-2 py-1.5 text-xs text-[color:var(--ds-erro)]">
               Não foi possível ler a fila offline deste aparelho. A exclusão fica bloqueada até a leitura dar certo. Nada foi alterado.
             </div>
           )}
-          {online && (elegibilidade.isFetching || pendencias.isFetching) && <div role="status" className="text-sm text-slate-500">Conferindo no servidor...</div>}
+          {online && (elegibilidade.isFetching || pendencias.isFetching) && <div role="status" className="text-sm text-[color:var(--ds-texto-2)]">Conferindo no servidor...</div>}
           {semPermissaoNoServidor && (
-            <div role="alert" className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-xs text-amber-900">{MENSAGENS_RECUSA.ACAO_NAO_PERMITIDA}</div>
+            <div role="alert" className="rounded-[var(--ds-r-campo)] border border-[color:var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] px-2 py-1.5 text-xs text-[color:var(--ds-aviso-texto)]">{MENSAGENS_RECUSA.ACAO_NAO_PERMITIDA}</div>
           )}
           {elegibilidade.isError && !semPermissaoNoServidor && (
-            <div role="alert" className="text-sm text-red-700">Não foi possível conferir agora. Tente novamente.</div>
+            <div role="alert" className="text-sm text-[color:var(--ds-erro)]">Não foi possível conferir agora. Tente novamente.</div>
           )}
           {e && !e.elegivel && !desconhecido && (
-            <div role="alert" className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-xs text-amber-900">
+            <div role="alert" className="rounded-[var(--ds-r-campo)] border border-[color:var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] px-2 py-1.5 text-xs text-[color:var(--ds-aviso-texto)]">
               {(e.codigo && e.codigo in MENSAGENS_RECUSA ? mensagemDeRecusa(e.codigo, e.detalhes) : null) || motivoDoServidorNoMapa(e.motivo) || "Exclusão indisponível."}
             </div>
           )}
           {(e?.elegivel || desconhecido) && (
             <div className="space-y-2">
-              <div className="rounded-md border border-slate-200 bg-[#FAFCFE] px-2 py-1.5 text-xs text-slate-700">
+              <div className="rounded-[var(--ds-r-campo)] border border-[color:var(--ds-linha)] bg-[var(--ds-superficie-suave)] px-2 py-1.5 text-xs text-[color:var(--ds-texto)]">
                 <div className="font-semibold">Efeito ao excluir</div>
                 {(e?.efeitos || []).map((efeito) => (
                   <div key={efeito.posicao_id}>{descreverEfeito(efeito)}</div>
                 ))}
               </div>
-              <label className="mk-simnao flex items-start gap-2 text-xs text-slate-700">
+              <label className="mk-simnao flex items-start gap-2 text-xs text-[color:var(--ds-texto)]">
                 <SimNao checked={confirmado} disabled={enviando || desconhecido} onChange={setConfirmado} className="mt-0.5" />
                 <span>Entendo que a exclusão é definitiva e não pode ser desfeita.</span>
               </label>
               {desconhecido && (
-                <div role="alert" className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-xs text-amber-900">
+                <div role="alert" className="rounded-[var(--ds-r-campo)] border border-[color:var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] px-2 py-1.5 text-xs text-[color:var(--ds-aviso-texto)]">
                   Sem confirmação do servidor. A exclusão pode ou não ter sido concluída. Reenvie: a MESMA operação é repetida e nunca é aplicada duas vezes.
                 </div>
               )}
               {recusa && (
-                <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-2 py-1.5 text-xs text-red-800">
+                <div role="alert" className="rounded-[var(--ds-r-campo)] border border-[color:var(--ds-erro-borda)] bg-[var(--ds-erro-fundo)] px-2 py-1.5 text-xs text-[color:var(--ds-erro)]">
                   {recusa}
                 </div>
               )}
