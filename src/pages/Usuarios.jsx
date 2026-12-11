@@ -1,8 +1,10 @@
-import React, { useCallback, useRef } from "react";
+import React, { useCallback, useRef, useState } from "react";
+import { KeyRound } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import CadastroBase1Screen from "@/components/cadastro/base1/CadastroBase1Screen";
 import FormularioContaAcesso, { FORMULARIO_CONTA_ACESSO_ID } from "@/components/usuarios/FormularioContaAcesso";
+import DialogoNovaSenha from "@/components/usuarios/DialogoNovaSenha";
 import TabelaContasAcesso, {
   CONTAS_ACESSO_COLUNAS,
   getContaAcessoFieldValue,
@@ -18,6 +20,7 @@ import {
   contaPublicaAposAtualizar,
   ehContaPropria,
   ehTrocaDaPropriaSenha,
+  redefinirSenhaContaAcesso,
   resultadoIncerto,
   descartarCredenciais,
 } from "@/services/usuarioAdminService";
@@ -154,6 +157,35 @@ export default function Usuarios() {
     }
   };
 
+  // D-PROD-534 — o administrador redefine a senha de OUTRA conta (a própria se troca em Minha conta, com a senha
+  // atual). Chamada direta, sem useMutation: as senhas digitadas não ficam no MutationCache.
+  const [contaRedefinir, setContaRedefinir] = useState(/** @type {{ id: string, nome?: string, login?: string } | null} */ (null));
+  const [redefinindo, setRedefinindo] = useState(false);
+  const [erroRedefinir, setErroRedefinir] = useState(/** @type {string|null} */ (null));
+  const registroAtual = /** @type {any} */ (controller.editingItem);
+  const podeRedefinirSenha =
+    controller.showForm && !controller.isEditing && Boolean(registroAtual?.id) && !ehContaPropria(user?.id, registroAtual?.id);
+
+  const confirmarRedefinir = async (/** @type {{ novaSenha: string, confirmacao: string }} */ dados) => {
+    if (!contaRedefinir?.id) return;
+    setRedefinindo(true);
+    setErroRedefinir(null);
+    try {
+      await redefinirSenhaContaAcesso(contaRedefinir.id, { nova_senha: dados.novaSenha, confirmacao_senha: dados.confirmacao });
+      const quem = contaRedefinir.nome || contaRedefinir.login || "a conta";
+      setRedefinindo(false);
+      setContaRedefinir(null);
+      toast.success(`Senha de ${quem} redefinida. Os aparelhos conectados com essa conta foram desconectados.`);
+    } catch (error) {
+      setErroRedefinir(
+        resultadoIncerto(error)
+          ? "Não foi possível confirmar a redefinição. Se ela tiver sido aplicada, a conta já entra com a nova senha."
+          : getApiErrorMessage(error, "Não foi possível redefinir a senha."),
+      );
+      setRedefinindo(false);
+    }
+  };
+
   const saving = createMutation.isPending || updateMutation.isPending;
 
   const listErrorMessage = getApiErrorMessage(
@@ -164,56 +196,84 @@ export default function Usuarios() {
   const screenController = { ...controller, saving };
 
   return (
-    <CadastroBase1Screen
-      workspaceTitle="Usuários"
-      createLabel="Novo"
-      searchPlaceholder="Buscar contas…"
-      formId={FORMULARIO_CONTA_ACESSO_ID}
-      columnsForCardsToolbar={CONTAS_ACESSO_COLUNAS}
-      controller={screenController}
-      listErrorMessage={listErrorMessage}
-      showDelete={false}
-      deleteDialog={{
-        title: "Exclusão indisponível",
-        descriptionOne: "Contas nativas não podem ser excluídas — use desativar.",
-        descriptionMany: () => "Contas nativas não podem ser excluídas.",
-      }}
-      recordForm={
-        <FormularioContaAcesso
-          key={`${controller.editingItem?.id ?? "conta-nova"}-${controller.formEpoch}`}
-          variant="embedded"
-          toolbarActions
-          readOnly={!controller.isEditing}
-          isSubmitting={saving}
-          initialData={controller.editingItem}
-          ehPropriaConta={ehContaPropria(user?.id, controller.editingItem?.id)}
-          onSubmit={controller.handleSubmit}
-          onCancel={controller.cancelForm}
-        />
-      }
-      listSlot={
-        <TabelaContasAcesso
-          chromeLayout
-          contas={controller.visibleRows}
-          currentUser={currentUser}
-          onEdit={controller.handleEdit}
-          isLoading={controller.isLoading}
-          showConfigColunas={controller.showConfigColunas}
-          setShowConfigColunas={controller.setShowConfigColunas}
-          searchQuery={controller.chrome.appliedSearch}
-          resetFiltersKey={controller.chrome.resetFiltersKey}
-          selectedIds={controller.chrome.selectedIds}
-          onSelectionChange={controller.chrome.onSelectionChange}
-          onFiltersActiveChange={controller.chrome.setFiltersActive}
-          viewMode={controller.chrome.viewMode === "cards" ? "cards" : "table"}
-          displayLimit={controller.chromeFooter?.displayLimit}
-          onListMetrics={controller.chromeFooter?.onListMetrics}
-          cardFields={controller.cardsPrefs.cardFields}
-          cardsPerRow={controller.cardsPrefs.cardsPerRow}
-          configureColumnsAnchorRef={controller.configureColumnsAnchorRef}
-          matchesSearch={controller.matchesSearch}
-        />
-      }
-    />
+    <>
+      <CadastroBase1Screen
+        workspaceTitle="Usuários"
+        createLabel="Novo"
+        searchPlaceholder="Buscar contas…"
+        formId={FORMULARIO_CONTA_ACESSO_ID}
+        columnsForCardsToolbar={CONTAS_ACESSO_COLUNAS}
+        controller={screenController}
+        listErrorMessage={listErrorMessage}
+        showDelete={false}
+        additionalMoreActions={
+          podeRedefinirSenha
+            ? [{
+                key: "redefinir-senha",
+                label: "Redefinir senha",
+                icon: <KeyRound className="h-4 w-4" />,
+                simbolo: "key",
+                onSelect: () => {
+                  setErroRedefinir(null);
+                  setContaRedefinir({ id: String(registroAtual.id), nome: registroAtual.nome, login: registroAtual.login });
+                },
+              }]
+            : null
+        }
+        deleteDialog={{
+          title: "Exclusão indisponível",
+          descriptionOne: "Contas nativas não podem ser excluídas — use desativar.",
+          descriptionMany: () => "Contas nativas não podem ser excluídas.",
+        }}
+        recordForm={
+          <FormularioContaAcesso
+            key={`${controller.editingItem?.id ?? "conta-nova"}-${controller.formEpoch}`}
+            variant="embedded"
+            toolbarActions
+            readOnly={!controller.isEditing}
+            isSubmitting={saving}
+            initialData={controller.editingItem}
+            ehPropriaConta={ehContaPropria(user?.id, controller.editingItem?.id)}
+            onSubmit={controller.handleSubmit}
+            onCancel={controller.cancelForm}
+          />
+        }
+        listSlot={
+          <TabelaContasAcesso
+            chromeLayout
+            contas={controller.visibleRows}
+            currentUser={currentUser}
+            onEdit={controller.handleEdit}
+            isLoading={controller.isLoading}
+            showConfigColunas={controller.showConfigColunas}
+            setShowConfigColunas={controller.setShowConfigColunas}
+            searchQuery={controller.chrome.appliedSearch}
+            resetFiltersKey={controller.chrome.resetFiltersKey}
+            selectedIds={controller.chrome.selectedIds}
+            onSelectionChange={controller.chrome.onSelectionChange}
+            onFiltersActiveChange={controller.chrome.setFiltersActive}
+            viewMode={controller.chrome.viewMode === "cards" ? "cards" : "table"}
+            displayLimit={controller.chromeFooter?.displayLimit}
+            onListMetrics={controller.chromeFooter?.onListMetrics}
+            cardFields={controller.cardsPrefs.cardFields}
+            cardsPerRow={controller.cardsPrefs.cardsPerRow}
+            configureColumnsAnchorRef={controller.configureColumnsAnchorRef}
+            matchesSearch={controller.matchesSearch}
+          />
+        }
+      />
+      <DialogoNovaSenha
+        open={contaRedefinir !== null}
+        titulo="Redefinir senha"
+        descricao={`Defina a nova senha de ${contaRedefinir?.nome || contaRedefinir?.login || "esta conta"}. A conta será desconectada em todos os aparelhos e entra com a nova senha.`}
+        textoConfirmar="Redefinir senha"
+        textoEnviando="Redefinindo…"
+        enviando={redefinindo}
+        erroServidor={erroRedefinir}
+        onFechar={() => { if (!redefinindo) setContaRedefinir(null); }}
+        onConfirmar={confirmarRedefinir}
+        testId="dialogo-redefinir-senha"
+      />
+    </>
   );
 }

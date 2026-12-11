@@ -1,10 +1,12 @@
 import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeftRight, Briefcase, Mail, Trash2, UserRound } from "lucide-react";
+import { ArrowLeftRight, Briefcase, ChevronRight, KeyRound, Mail, MonitorSmartphone, Trash2, UserRound } from "lucide-react";
+import { toast } from "sonner";
 import * as DialogoUi from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import B1Select from "@/components/cadastro/base1/B1Select";
+import DialogoNovaSenha from "@/components/usuarios/DialogoNovaSenha";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { useAuth } from "@/lib/AuthContext";
 import {
@@ -15,6 +17,8 @@ import {
   guardarAvisoDeExclusao,
   transferirPropriedade,
 } from "@/services/contaService";
+import { alterarMinhaSenha, sairDosOutrosAparelhos } from "@/services/sessionService";
+import { resultadoIncerto } from "@/services/usuarioAdminService";
 
 // O diálogo de `ui/` é JS sem tipos de props; aqui é usado como está (só o tipo é aberto).
 const { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } = /** @type {Record<string, any>} */ (DialogoUi);
@@ -35,6 +39,10 @@ const PAPEL_ADMINISTRADOR = "administrador";
  * e "Transferir propriedade". O dono não exclui a própria conta antes de
  * transferir a propriedade ou excluir a organização (o servidor recusa com 409
  * `CONTA_DONO_NAO_EXCLUI`, e a tela mostra a mensagem dele).
+ *
+ * Senha e segurança (D-PROD-534): "Alterar senha" (a atual e a nova duas vezes) e "Sair dos outros aparelhos". Nos
+ * dois casos o servidor encerra as outras sessões da conta e devolve um token novo para este aparelho, que continua
+ * conectado.
  *
  * Igual no app, no site no computador e no site no celular (R14). D-PROD-529: no modelo A, a lista em grupos da
  * folha da conta (as mesmas peças `mk-fm__*`).
@@ -59,6 +67,59 @@ export default function MinhaConta() {
   const [enviandoTransferencia, setEnviandoTransferencia] = useState(false);
   const [erroTransferencia, setErroTransferencia] = useState(/** @type {string|null} */ (null));
   const [sucessoTransferencia, setSucessoTransferencia] = useState(/** @type {string|null} */ (null));
+
+  // D-PROD-534 — Senha e segurança.
+  const [dialogoSenha, setDialogoSenha] = useState(false);
+  const [enviandoSenha, setEnviandoSenha] = useState(false);
+  const [erroSenha, setErroSenha] = useState(/** @type {string|null} */ (null));
+  const [confirmarSair, setConfirmarSair] = useState(false);
+  const [enviandoSair, setEnviandoSair] = useState(false);
+  const [erroSair, setErroSair] = useState(/** @type {string|null} */ (null));
+  const [avisoSeguranca, setAvisoSeguranca] = useState(/** @type {string|null} */ (null));
+
+  /** O servidor encerrou as outras sessões; sem token novo, esta também precisa entrar de novo. */
+  const seguirOuEntrarDeNovo = (tokenTrocado, mensagem) => {
+    if (!tokenTrocado) {
+      toast.message("Entre novamente para continuar.");
+      logout();
+      return;
+    }
+    setAvisoSeguranca(mensagem);
+  };
+
+  const confirmarAlterarSenha = async (/** @type {{ senhaAtual: string, novaSenha: string, confirmacao: string }} */ dados) => {
+    setEnviandoSenha(true);
+    setErroSenha(null);
+    setAvisoSeguranca(null);
+    try {
+      const { tokenTrocado } = await alterarMinhaSenha(dados);
+      setEnviandoSenha(false);
+      setDialogoSenha(false);
+      seguirOuEntrarDeNovo(tokenTrocado, "Senha alterada. Os outros aparelhos foram desconectados; este continua conectado.");
+    } catch (e) {
+      setErroSenha(
+        resultadoIncerto(e)
+          ? "Não foi possível confirmar a troca de senha. Se ela tiver sido aplicada, entre novamente com a nova senha."
+          : getApiErrorMessage(e, "Não foi possível alterar a senha agora. Tente novamente.")
+      );
+      setEnviandoSenha(false);
+    }
+  };
+
+  const confirmarSairDosOutros = async () => {
+    setEnviandoSair(true);
+    setErroSair(null);
+    setAvisoSeguranca(null);
+    try {
+      const { tokenTrocado } = await sairDosOutrosAparelhos();
+      setEnviandoSair(false);
+      setConfirmarSair(false);
+      seguirOuEntrarDeNovo(tokenTrocado, "Os outros aparelhos foram desconectados; este continua conectado.");
+    } catch (e) {
+      setErroSair(getApiErrorMessage(e, "Não foi possível desconectar os outros aparelhos agora. Tente novamente."));
+      setEnviandoSair(false);
+    }
+  };
 
   const fechar = () => {
     if (enviando) return;
@@ -176,6 +237,41 @@ export default function MinhaConta() {
               </div>
             ) : null}
           </div>
+        </section>
+
+        <section className="mk-fm__secao" aria-label="Senha e segurança" data-testid="bloco-senha-seguranca">
+          <div className="mk-fm__titulo">Senha e segurança</div>
+          {avisoSeguranca ? (
+            <p className="rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800" role="status" data-testid="aviso-seguranca">
+              {avisoSeguranca}
+            </p>
+          ) : null}
+          <div className="mk-fm__grupo">
+            <button
+              type="button"
+              className="mk-fm__linha"
+              onClick={() => { setErroSenha(null); setDialogoSenha(true); }}
+              data-testid="botao-alterar-senha"
+            >
+              <span className="mk-fm__icone" aria-hidden="true"><KeyRound /></span>
+              <span className="mk-fm__textos"><span className="mk-fm__nome">Alterar senha</span></span>
+              <ChevronRight className="mk-fm__seta" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="mk-fm__linha"
+              onClick={() => { setErroSair(null); setConfirmarSair(true); }}
+              data-testid="botao-sair-outros-aparelhos"
+            >
+              <span className="mk-fm__icone" aria-hidden="true"><MonitorSmartphone /></span>
+              <span className="mk-fm__textos"><span className="mk-fm__nome">Sair dos outros aparelhos</span></span>
+              <ChevronRight className="mk-fm__seta" aria-hidden="true" />
+            </button>
+          </div>
+          <p className="mk-fm__explica">
+            Ao alterar a senha ou sair dos outros aparelhos, a sua conta é desconectada em todos os outros aparelhos. Este
+            continua conectado.
+          </p>
         </section>
 
         {dono ? (
@@ -305,6 +401,38 @@ export default function MinhaConta() {
           </p>
         </section>
       </div>
+
+      <DialogoNovaSenha
+        open={dialogoSenha}
+        titulo="Alterar senha"
+        descricao="Digite a senha atual e a nova senha duas vezes. Os outros aparelhos serão desconectados."
+        pedirSenhaAtual
+        textoConfirmar="Alterar senha"
+        textoEnviando="Alterando…"
+        enviando={enviandoSenha}
+        erroServidor={erroSenha}
+        onFechar={() => { if (!enviandoSenha) setDialogoSenha(false); }}
+        onConfirmar={confirmarAlterarSenha}
+        testId="dialogo-alterar-senha"
+      />
+
+      <Dialog open={confirmarSair} onOpenChange={(aberto) => { if (!aberto && !enviandoSair) setConfirmarSair(false); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Sair dos outros aparelhos?</DialogTitle>
+            <DialogDescription>
+              A sua conta será desconectada em todos os outros aparelhos e navegadores. Este continua conectado.
+            </DialogDescription>
+          </DialogHeader>
+          {erroSair ? <p className="text-sm text-red-600" role="alert" data-testid="erro-sair-outros">{erroSair}</p> : null}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirmarSair(false)} disabled={enviandoSair}>Cancelar</Button>
+            <Button disabled={enviandoSair} onClick={confirmarSairDosOutros} data-testid="confirmar-sair-outros">
+              {enviandoSair ? "Desconectando…" : "Sair dos outros aparelhos"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={etapa === "conta-1"} onOpenChange={(aberto) => { if (!aberto) fechar(); }}>
         <DialogContent>
