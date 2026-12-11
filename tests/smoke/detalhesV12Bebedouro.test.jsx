@@ -640,18 +640,19 @@ describe("Lançar por cima do detalhe, no desenho do manejo (D-PROD-222)", () =>
     expect(esquerda.getAttribute("aria-label")).toBe("Cancelar");
     expect(meio.querySelector(".mk-ll-dlg__titulo")?.textContent).toBe("Lançamento no Bebedouro");
     expect(direita.getAttribute("aria-label")).toBe("Registrar Lançamento");
-    // As listas do Tipo, Status e Qualidade são a folha dos manejos, DENTRO deste diálogo (D-PROD-161).
+    // As listas curtas (Status, Qualidade) abrem presas ao campo, por cima deste diálogo (D-PROD-535).
     await clicar(within(lanc).getByRole("combobox", { name: /^Status/ }));
-    const opcao = await screen.findByRole("option", { name: "Pendente" });
-    expect(opcao.closest(".mk-sheet")).toBeTruthy();
-    expect(opcao.closest(".mk-ll-dlg")).toBe(lanc);
+    const opcao = await screen.findByRole("menuitemradio", { name: "Pendente" });
+    expect(opcao.closest(".mk-sheet")).toBeNull();
     await clicar(opcao);
     expect(within(lanc).getByRole("combobox", { name: /^Status/ })).toHaveTextContent("Pendente");
 
     // Com a lista aberta, o Esc fecha só a lista (o Lançar fica, com o que foi escolhido); o segundo
     // Esc fecha o Lançar, como nos demais manejos (D-PROD-161: a regra é do LancLoteDialogo).
     await clicar(within(lanc).getByRole("combobox", { name: /^Tipo/ }));
-    expect(await screen.findByRole("option", { name: "Limpeza" })).toBeTruthy();
+    // O Tipo (12 opções) continua na folha DENTRO deste diálogo (D-PROD-161).
+    const limpeza = await screen.findByRole("option", { name: "Limpeza" });
+    expect(limpeza.closest(".mk-ll-dlg")).toBe(lanc);
     await esc();
     await waitFor(() => expect(screen.queryByRole("option", { name: "Limpeza" })).toBeNull());
     expect(lanc.isConnected).toBe(true);

@@ -180,7 +180,9 @@ describe("D-PROD-494 — sem a lista do sistema, a folha da página abre na altu
       </B1Select>,
     );
     fireEvent.click(screen.getByRole("combobox"));
-    expect(folhaAberta()?.getAttribute("data-detent")).toBe("medium");
+    // D-PROD-535: a lista curta do B1Select abre presa ao campo, não na folha.
+    expect(folhaAberta()).toBeFalsy();
+    expect(screen.getByRole("menuitemradio", { name: "Sim" }).getAttribute("aria-checked")).toBe("true");
     tirarB1();
 
     const { unmount: tirarMg } = render(<MgSelect value="a" onChange={() => {}} ariaLabel="Tipo" options={[{ value: "a", label: "Alfa" }, { value: "b", label: "Beta" }]} />);

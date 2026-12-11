@@ -14311,6 +14311,22 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - Links: rodapé da entrada, menu da conta no computador e seção "Privacidade e ajuda" na folha da conta do celular e no pop-up do iPhone.
   - Rewrites: `/excluir-conta` e também `/Excluir-Conta` (cada palavra em maiúscula). Em produção, as quatro rotas davam 404 porque a branch ainda não estava na `main`.
 
+## D-PROD-535 — Lista curta presa ao campo, como o menu de escolha do sistema
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário, com a referência de um campo "Velocidade" que, tocado, abre logo junto do campo um pop-up pequeno com "Lenta / ✓ Normal / Rápida" · **Build novo do app:** não; chega pela atualização automática da página (o app instalado com o pop-up do sistema da D-PROD-505 já o usa)
+
+- **Decisão:**
+  1. **No celular**, a lista de escolha **curta** — sem pesquisa, até `LIMITE_SEM_PESQUISA` opções (7, o mesmo limite da lista do sistema, D-PROD-501) e sem `pesquisa="sempre"` — abre **presa ao campo**, e não mais na folha de baixo.
+  2. **App do iPhone com o pop-up do sistema** (D-PROD-505): abre o pop-up do sistema preso ao próprio campo, com a marca na opção atual. A escolha grava; cancelar não muda nada. Se o sistema não abrir, abre o pop-up da página.
+  3. **Site, Android e app sem o pop-up do sistema**: o pop-up da página, com o desenho do menu "⋯" das colunas (`B1Popover` + `.mg-b1-menuitem`, cantos arredondados do celular): preso ao campo, sobe se não couber embaixo, fecha ao tocar fora, com Esc ou no próprio campo; o ✓ à esquerda da opção marcada, que já abre com o foco; ↑ ↓ Home End andam; `role="menu"` e `menuitemradio`. Escolher fecha e grava.
+  4. O app do iPhone de build antigo, que tem a lista do sistema mas não o pop-up, continua na lista do sistema (no aparelho vale o componente nativo que existir).
+  5. **Lista longa** (com pesquisa) continua como está: a folha (ou a lista do sistema no iPhone). **Computador e tablet**: o painel de sempre (`PainelSelecao`).
+  6. Peça reutilizável: `src/components/common/MenuPresoAoCampo.jsx` (o pop-up da página) e `useMenuPresoAoCampo` (abre o do sistema e diz quando a página desenha o dela). O `B1Popover` ganhou `ancoraRef` (âncora que acompanha um elemento da página), `onOpenAutoFocus` e `onCloseAutoFocus`, opcionais; quem já o usava não muda.
+- **R14 (paridade):** o mesmo pop-up no site no celular e no Android; no iPhone, o do sistema.
+- **Não muda:** os menus de baixo (barra de abas), os botões e os nomes; as listas com pesquisa; o computador.
+- **Numeração:** a `main` (`b8c6f0c`, depois da D-PROD-534) indica `Próxima decisão: D-PROD-535`, que é esta; o marcador passa a D-PROD-536. Conferir de novo antes do merge (regra A5).
+- **Relatório:** [`MAIKE-MENU-PRESO-AO-CAMPO-D535-REPORT.md`](./MAIKE-MENU-PRESO-AO-CAMPO-D535-REPORT.md).
+
 ## D-PROD-534 — Senha: o administrador redefine a senha em Usuários, e Alterar senha e Sair dos outros aparelhos na Minha conta
 
 **Data:** 2026-12-11 · **Origem:** pedido do proprietário: "a redefinição de senhas não está lá em usuários"; antes, na Minha conta, "Alterar senha" e "Sair dos outros aparelhos" (do modelo A melhorado, D-PROD-529) · **Build novo do app:** não; chega pela atualização automática da página (o servidor ganha três rotas novas)
@@ -14547,4 +14563,4 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Não muda:** os lançamentos, o rebanho, o mapa e as FKs de autoria.
 - **Relatório:** [`MAIKE-EXCLUIR-CONTA-D512-REPORT.md`](./MAIKE-EXCLUIR-CONTA-D512-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-535 -->
+<!-- Próxima decisão: D-PROD-536 -->

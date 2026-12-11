@@ -2,7 +2,10 @@ import React from "react";
 import { Check, ChevronDown, Search, X } from "lucide-react";
 import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
 import PainelSelecao from "@/components/common/PainelSelecao";
-import { useListaDoSistema } from "@/lib/nativo/listaDoSistema";
+import MenuPresoAoCampo, { useMenuPresoAoCampo } from "@/components/common/MenuPresoAoCampo";
+import { LIMITE_SEM_PESQUISA, useListaDoSistema } from "@/lib/nativo/listaDoSistema";
+import { listaDoSistemaDisponivel } from "@/lib/nativo/abasNativasIos";
+import { menuDoSistemaLigado } from "@/lib/nativo/menuDoSistema";
 
 /** Texto de um nó React (filhos de `<option>`). */
 function textoDe(no) {
@@ -33,6 +36,8 @@ function opcoesDe(children) {
  * `<select>` dos formulários Base1. Celular: a folha de baixo com as opções (e
  * pesquisa acima de 8), como os demais seletores (D-PROD-88). Desktop/tablet:
  * o mesmo painel das outras listas, logo abaixo do campo (D-PROD-106).
+ * D-PROD-535: no celular, a lista curta (sem pesquisa, até `LIMITE_SEM_PESQUISA` opções) abre presa ao campo, como o
+ * menu de escolha do sistema (`MenuPresoAoCampo`): no app do iPhone o pop-up do sistema; no resto, o da página.
  * Mesma API do `<select>`: `value`, `onChange(e)`.
  *
  * Como o campo de escolha do motor (`AutocompleteGenerico`, D-PROD-172), quando pedido:
@@ -52,6 +57,7 @@ export default function B1Select(props) {
   const [busca, setBusca] = React.useState("");
   const botao = React.useRef(/** @type {HTMLButtonElement | null} */ (null));
   const buscaRef = React.useRef(/** @type {HTMLInputElement | null} */ (null));
+  const abertoNoToque = React.useRef(false);
   // Desktop/tablet: com a lista aberta e sem pesquisa, o foco fica no botão do campo; ↑ ↓ Enter vão para o
   // painel por aqui (como o AutocompleteGenerico), senão a lista não se escolhe pelo teclado (D-PROD-222).
   const controlePainel = React.useRef(/** @type {null | { tecla: (e: React.KeyboardEvent) => void }} */ (null));
@@ -88,13 +94,26 @@ export default function B1Select(props) {
     setAberto(false);
     onChange?.(/** @type {any} */ ({ target: { value: v }, currentTarget: { value: v } }));
   };
+  const marcado = atual && reais.some((o) => o.value === atual.value) ? atual.value : null;
+  // D-PROD-535: lista curta no celular abre presa ao campo. O app do iPhone sem o pop-up do sistema, mas com a lista
+  // do sistema (build antigo), continua na lista do sistema: no aparelho vale o componente nativo que existir.
+  const curta = pesquisa !== "sempre" && reais.length <= LIMITE_SEM_PESQUISA;
+  const usaMenu = celular && curta && (menuDoSistemaLigado() || !listaDoSistemaDisponivel());
+  const menuNaPagina = useMenuPresoAoCampo({
+    aberto: celular && aberto && usaMenu,
+    ancora,
+    opcoes: reais.map((o) => ({ id: o.value, rotulo: maiusculas ? o.label.toUpperCase() : o.label, desativada: o.disabled })),
+    marcado,
+    aoEscolher: (v) => onChange?.(/** @type {any} */ ({ target: { value: v }, currentTarget: { value: v } })),
+    aoFechar: () => setAberto(false),
+  });
   // iPhone (app): a lista abre na lista do sistema, com a pesquisa e a marca dela (D-PROD-485), sempre inteira,
   // curta ou longa (D-PROD-494). Em qualquer outro lugar vale a folha da página, que também abre inteira.
   const noSistema = useListaDoSistema({
-    aberta: celular && aberto,
+    aberta: celular && aberto && !usaMenu,
     titulo: rotulo,
     opcoes: reais.map((o) => ({ id: o.value, rotulo: o.label, desativada: o.disabled })),
-    marcados: atual && reais.some((o) => o.value === atual.value) ? [atual.value] : [],
+    marcados: marcado ? [marcado] : [],
     maiusculas,
     aoEscolher: (v) => onChange?.(/** @type {any} */ ({ target: { value: v }, currentTarget: { value: v } })),
     aoFechar: () => setAberto(false),
@@ -251,12 +270,22 @@ export default function B1Select(props) {
           type="button"
           role="combobox"
           aria-expanded={aberto}
-          aria-haspopup="listbox"
+          aria-haspopup={usaMenu ? "menu" : "listbox"}
+          onPointerDown={() => {
+            abertoNoToque.current = aberto;
+          }}
           aria-label={props["aria-label"]}
           disabled={disabled}
           className={`${className ?? ""} b1-select-btn`}
           {...(vazio ? { "data-placeholder": "" } : {})}
           onClick={() => {
+            // O toque no próprio campo com o pop-up aberto fecha (o "toque fora" do pop-up já o fechou no pointerdown).
+            const estavaAberto = aberto || abertoNoToque.current;
+            abertoNoToque.current = false;
+            if (usaMenu && estavaAberto) {
+              setAberto(false);
+              return;
+            }
             setBusca("");
             setAberto(true);
           }}
@@ -265,7 +294,19 @@ export default function B1Select(props) {
           <ChevronDown aria-hidden className="b1-select-btn__c" />
         </button>,
       )}
-      {aberto && !noSistema ? (
+      {usaMenu ? (
+        <MenuPresoAoCampo
+          aberto={menuNaPagina}
+          aoFechar={() => setAberto(false)}
+          ancora={ancora}
+          voltarFoco={() => botao.current}
+          rotulo={rotulo}
+          opcoes={reais.map((o) => ({ id: o.value, rotulo: o.label, desativada: o.disabled }))}
+          marcado={marcado}
+          aoEscolher={escolher}
+          className={maiusculas ? "b1-maiusculas" : undefined}
+        />
+      ) : aberto && !noSistema ? (
         <MobileSheet open onClose={() => setAberto(false)} label={rotulo} title={rotulo} className={maiusculas ? "b1-maiusculas" : undefined}>
           {pesquisavel ? (
             <div className="mk-pill mgs__busca">

@@ -424,14 +424,13 @@ describe('Gerenciar tipos — celular (folha das escolhas dentro do diálogo)', 
     return dialogo;
   };
 
-  it('o filtro "Tipo de bem" abre a folha DENTRO do diálogo, com toque; tocar na opção filtra; Escape fecha só a folha', async () => {
+  it('o filtro "Tipo de bem" abre a lista presa ao campo (D-PROD-535), com toque; tocar na opção filtra; Escape fecha só a lista', async () => {
     await montar();
     const dialogo = await abrirGerenciarNoCelular();
     await tocar(within(dialogo).getByRole('combobox', { name: 'Filtrar por tipo de bem' }));
-    const opcao = await screen.findByRole('option', { name: 'Máquina', hidden: true });
-    const folha = opcao.closest('.mk-sheet-root');
-    expect(folha).toBeTruthy();
-    expect(dialogo.contains(folha)).toBe(true);
+    // D-PROD-535: lista curta, presa ao campo (camada do Radix por cima do diálogo, sem a folha).
+    const opcao = await screen.findByRole('menuitemradio', { name: 'Máquina', hidden: true });
+    expect(opcao.closest('.mk-sheet-root')).toBeNull();
     expect(opcao.closest('[aria-hidden="true"]')).toBeNull();
     expect(peHerdado(opcao)).not.toBe('none');
     await tocar(opcao);
@@ -439,11 +438,11 @@ describe('Gerenciar tipos — celular (folha das escolhas dentro do diálogo)', 
     await waitFor(() => expect(within(dialogo).queryByTestId('gerenciar-tipos-t1')).toBeNull());
 
     await tocar(within(dialogo).getByRole('combobox', { name: 'Filtrar por tipo de bem' }));
-    await screen.findByRole('option', { name: 'Veículo', hidden: true });
+    await screen.findByRole('menuitemradio', { name: 'Veículo', hidden: true });
     await act(async () => {
       fireEvent.keyDown(document.activeElement || document.body, { key: 'Escape' });
     });
-    await waitFor(() => expect(screen.queryByRole('option', { name: 'Veículo', hidden: true })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('menuitemradio', { name: 'Veículo', hidden: true })).toBeNull());
     expect(dialogo.isConnected).toBe(true);
     expect(screen.getByTestId('gerenciar-tipos')).toBeTruthy();
   });
