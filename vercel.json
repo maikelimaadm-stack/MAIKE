@@ -565,6 +565,14 @@
     {
       "source": "/Marcas",
       "destination": "/index.html"
+    },
+    {
+      "source": "/designlab",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/designlab/",
+      "destination": "/index.html"
     }
   ],
   "headers": [

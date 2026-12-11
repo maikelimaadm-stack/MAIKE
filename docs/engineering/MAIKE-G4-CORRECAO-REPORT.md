@@ -24,6 +24,7 @@ não uma declaração de migração de todos os componentes nem de certificaçã
   A catraca permanece intacta: 258 diagnósticos antes, 196 depois, sem alteração de baseline ou cobertura.
 - `PoliticaMotionNativa`: UIKit consulta Reduce Motion a cada transição de barras, listas e menus. Mantém os
   renderers UIKit existentes; não cria uma sobreposição SwiftUI nem chama animação CSS de componente nativo.
+- Encaminhamento explícito `/designlab` e `/designlab/` na hospedagem SPA, com prova que cruza o manifesto técnico e a configuração de deploy.
 - Laboratório em `/designlab`, dentro do App e depois da autenticação normal. Só o build Preview da branch
   autorizada o habilita; produção permanece desabilitada. Sem usuário, senha, token ou bypass embutidos.
 - A regra de build mantém os casos anteriores de main/documentação e libera somente esta branch técnica
@@ -77,7 +78,7 @@ descartável, com conta exclusiva de teste. Nenhuma conta ou base de produção 
 - Primeira execução monolítica: exit 1; 5992 smoke passaram, 15 falharam. Esse log permanece reprovado. As falhas de código/configuração foram corrigidas sem mudar os gates: ordem CSS, configuração central, seletores do Lab, regra de build e remendos da instalação. Um módulo foi alterado durante aquela execução; ela não é certificação de um commit imutável.
 - Reteste das 13 suítes antes reprovadas: 267/268 passaram juntos; o único timeout foi no seletor com 1001 registros. O arquivo foi repetido isoladamente e seus 35 testes passaram, sem aumentar timeout. Resultado consolidado dessas suítes: 268 casos com observação de sucesso. Logs originais e retestes estão separados.
 - Backend: todos os 225 arquivos foram exercitados nos quatro shards oficiais, com PostgreSQL 16.13 descartável por cluster. Shards 1, 3 e 4: exit 0. Shard 2 teve 14 casos reprovados por alias de host local e allowlist ausente; as três suítes afetadas foram repetidas com o alias local e `FRONTEND_ORIGINS` da CI: 41 testes, 41 pass, exit 0. Consolidado: 2669 casos aprovados e 6 TODO preexistentes; nenhum TODO é apresentado como teste aprovado.
-- 37 testes direcionados de contratos/controlador/Lab passaram. Chromium: 19 verificações funcionais, inclusive login real no banco local, igualdade representativa de geometria em repouso, foco do modal, filtros, perfis e redução de movimento. A geometria espera o carregamento das fontes.
+- 38 testes direcionados de contratos/controlador/Lab passaram. Chromium: 19 verificações funcionais, inclusive login real no banco local, igualdade representativa de geometria em repouso, foco do modal, filtros, perfis e redução de movimento. A geometria espera o carregamento das fontes.
 - Build padrão sem laboratório: PASS, nenhum chunk/texto do Design Lab no bundle. O build de prévia habilita a rota apenas na branch autorizada.
 - Tipos do frontend: 196 diagnósticos herdados, sem regressão; backend: zero. Baselines e cobertura não foram alterados.
 - Não houve novo `verify:all` monolítico completo depois das correções. A evidência final é a matriz e os retestes acima; não é declarada certificação integral de release. Sem merge nem produção.

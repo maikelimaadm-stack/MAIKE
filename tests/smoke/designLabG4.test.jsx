@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -17,6 +18,13 @@ afterEach(() => {cleanup();desligarInteracoesDoDocumento(document);vi.unstubAllG
 function escolher(label,opcao) { fireEvent.click(screen.getByRole('combobox',{name:label,exact:true})); fireEvent.click(screen.getByRole('option',{name:opcao,exact:true})); }
 
 describe('Design Lab G4', () => {
+  it('cada rota técnica autorizada tem encaminhamento explícito no deploy SPA',()=>{
+    const scope=JSON.parse(readFileSync('config/mapa-manejo-scope.json','utf8'));
+    const config=JSON.parse(readFileSync('vercel.json','utf8'));
+    for(const route of scope.allowedManualRoutes) {
+      expect(config.rewrites.some(r=>r.source==='/'+route && r.destination==='/index.html')).toBe(true);
+    }
+  });
   it('é fechado por padrão no build comum', () => expect(designLabDisponivel()).toBe(false));
   it('muda o perfil somente nos documentos de comparação, sem alterar o host real', () => {
     render(<DesignLab/>);
