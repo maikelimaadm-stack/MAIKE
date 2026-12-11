@@ -45,9 +45,9 @@ function renderCell(empresa, colId) {
   if (colId === "numero_empresa") {
     const n = empresa?.numero_empresa;
     return n != null && n > 0 ? (
-      <span className="font-mono tabular-nums text-slate-800">{n}</span>
+      <span className="font-mono tabular-nums text-[color:var(--ds-texto)]">{n}</span>
     ) : (
-      <span className="text-[11px] text-amber-700">Pendente</span>
+      <span className="text-[11px] text-[color:var(--ds-aviso-texto)]">Pendente</span>
     );
   }
   if (colId === "logotipo") {
@@ -58,8 +58,8 @@ function renderCell(empresa, colId) {
         className="h-10 w-10 object-contain border rounded"
       />
     ) : (
-      <div className="h-10 w-10 bg-slate-100 rounded flex items-center justify-center">
-        <Building2 className="w-5 h-5 text-slate-400" />
+      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[color:var(--ds-superficie-3)]">
+        <Building2 className="w-5 h-5 text-[color:var(--ds-texto-3)]" />
       </div>
     );
   }
@@ -69,7 +69,7 @@ function renderCell(empresa, colId) {
     return (
       <Badge
         variant="outline"
-        className={`text-xs ${empresa.tipo_pessoa === "Física" ? "bg-blue-50 text-blue-700 border-blue-300" : "bg-purple-50 text-purple-700 border-purple-300"}`}
+        tom="info"
       >
         {empresa.tipo_pessoa || "–"}
       </Badge>

@@ -46,7 +46,7 @@ export default function BebedouroTimeline({ historico = [], podeExcluir = false,
   // Dentro do `LancLoteDialogo` o título (com a contagem) vai para o cabeçalho.
   const noDialogo = useTituloDoHistorico(TITULO, contagem);
   // Fora do diálogo (sem cabeçalho para o título), o título fica na barra.
-  const barra = noDialogo ? null : <h3 className="text-sm font-semibold text-slate-900">{`${TITULO}${contagem ? ` (${contagem})` : ""}`}</h3>;
+  const barra = noDialogo ? null : <h3 className="text-sm font-semibold text-[color:var(--ds-texto)]">{`${TITULO}${contagem ? ` (${contagem})` : ""}`}</h3>;
 
   const handleDelete = async (item, index) => {
     if (index !== 0 || !podeExcluir) return;

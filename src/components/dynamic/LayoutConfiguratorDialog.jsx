@@ -18,16 +18,16 @@ const AGGREGATION_OPTIONS = [
 { value: "min", label: "Menor" }];
 
 
-const iconButtonClass = "h-7 w-8 rounded-none border border-slate-300 bg-white hover:bg-[#FAFCFE] text-slate-700 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 disabled:opacity-40 disabled:bg-white";
-const confirmIconButtonClass = "ds-botao--principal inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 hover:text-accent-foreground h-7 w-8 rounded-none border border-slate-300 bg-white hover:bg-[#FAFCFE] text-slate-700 shadow-none";
-const cancelIconButtonClass = "h-7 w-8 rounded-none border border-slate-300 bg-white hover:bg-[#FAFCFE] text-slate-700 shadow-none";
-const tabNavButtonClass = "relative z-20 h-7 w-7 self-center rounded-none border-0 bg-white hover:bg-[#FAFCFE] text-slate-700 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 flex items-center justify-center";
-const greenButtonClass = "ds-botao--principal h-7 w-8 rounded-none border-y-0 border-l-0 border-r-[0.5px] border-green-400 bg-green-500 hover:bg-green-600 text-white hover:text-white shadow-none";
+const iconButtonClass = "h-7 w-7 rounded-full border border-[var(--ds-borda)] bg-[var(--ds-superficie)] hover:bg-[var(--ds-superficie-2)] text-[var(--ds-texto)] shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 disabled:opacity-40 disabled:bg-[var(--ds-superficie)]";
+const confirmIconButtonClass = "ds-botao--principal inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 hover:text-accent-foreground h-7 w-7 rounded-full border border-[var(--ds-borda)] bg-[var(--ds-superficie)] hover:bg-[var(--ds-superficie-2)] text-[var(--ds-texto)] shadow-none";
+const cancelIconButtonClass = "h-7 w-7 rounded-full border border-[var(--ds-borda)] bg-[var(--ds-superficie)] hover:bg-[var(--ds-superficie-2)] text-[var(--ds-texto)] shadow-none";
+const tabNavButtonClass = "relative z-20 h-7 w-7 self-center rounded-full border-0 bg-transparent hover:bg-[var(--ds-superficie-2)] text-[var(--ds-texto)] shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 flex items-center justify-center";
+const greenButtonClass = "ds-botao--principal h-7 w-7 rounded-full border-0 bg-[var(--ds-acento)] hover:bg-[var(--ds-acento-hover)] text-[var(--ds-acento-sobre)] hover:text-[var(--ds-acento-sobre)] shadow-none";
 
 const isCustomPanel = (panel) => panel && !SYSTEM_PANEL_IDS.includes(panel.id);
 const isCustomField = (field) => field?.origem === "customizado" || String(field?.id || "").startsWith("custom:");
 
-const CustomMarker = () => <span className="pointer-events-none absolute bottom-0 right-0 z-10 w-0 h-0 border-l-[7px] border-l-transparent border-b-[7px] border-b-green-500" />;
+const CustomMarker = () => <span className="pointer-events-none absolute bottom-0 right-0 z-10 w-0 h-0 border-l-[7px] border-l-transparent border-b-[7px] border-b-[var(--ds-acento)]" />;
 
 const formatPanelLabel = (value) => {
   const lowerWords = new Set(["da", "de", "do", "das", "dos", "e"]);
@@ -370,11 +370,11 @@ export default function LayoutConfiguratorDialog({ open, onOpenChange, panels = 
         setSelectedAvailableIds((prev) => prev.includes(field.id) ? prev : [field.id]);
       }}
       onDragEnd={() => setDraggedFieldId(null)}
-      className={`relative w-full rounded-sm border px-2 py-1.5 text-left overflow-hidden transition-all focus-visible:outline-none flex items-center justify-between gap-2 ${selected ? "bg-gray-100 border-slate-400 text-slate-900" : "bg-gray-50 border-slate-200 text-slate-900 hover:bg-gray-100"}`}>
+      className={`relative w-full rounded-[10px] border px-2 py-1.5 text-left overflow-hidden transition-all focus-visible:outline-none flex items-center justify-between gap-2 ${selected ? "bg-[var(--ds-superficie-3)] border-[var(--ds-borda-forte)] text-[var(--ds-texto)]" : "bg-[var(--ds-superficie-suave)] border-[var(--ds-linha)] text-[var(--ds-texto)] hover:bg-[var(--ds-superficie-2)]"}`}>
       {isCustomField(field) && <CustomMarker />}
       <div className="min-w-0">
         <div className="text-xs font-semibold truncate">{field.label}</div>
-        <div className="text-[10px] text-slate-500 truncate">Disponível</div>
+        <div className="text-[10px] text-[var(--ds-texto-2)] truncate">Disponível</div>
       </div>
       {required && <span className="text-[10px] font-bold text-red-600 leading-none">*</span>}
     </button>;
@@ -409,7 +409,7 @@ export default function LayoutConfiguratorDialog({ open, onOpenChange, panels = 
         onDragOver={(event) => {event.preventDefault();reorderField(field.id);}}
         onDrop={() => setDraggedFieldId(null)}
         onDragEnd={() => setDraggedFieldId(null)}
-        className={`relative h-8 min-w-[210px] px-2 rounded-sm text-left items-center transition-all flex border justify-between overflow-hidden focus-visible:outline-none ${draggedFieldId === field.id ? "opacity-50 scale-95" : ""} ${selected ? "bg-gray-100 border-slate-400 text-slate-900" : "bg-gray-50 border-slate-200 text-slate-900 hover:bg-gray-100"} ${hidden ? "bg-slate-100 text-slate-400 border-slate-300" : ""}`}>
+        className={`relative h-8 min-w-[210px] px-2 rounded-[10px] text-left items-center transition-all flex border justify-between overflow-hidden focus-visible:outline-none ${draggedFieldId === field.id ? "opacity-50 scale-95" : ""} ${selected ? "bg-[var(--ds-superficie-3)] border-[var(--ds-borda-forte)] text-[var(--ds-texto)]" : "bg-[var(--ds-superficie-suave)] border-[var(--ds-linha)] text-[var(--ds-texto)] hover:bg-[var(--ds-superficie-2)]"} ${hidden ? "bg-[var(--ds-superficie-2)] text-[var(--ds-texto-3)] border-[var(--ds-borda)]" : ""}`}>
         
         {isCustomField(field) && <CustomMarker />}
         <span className="flex items-center gap-1 min-w-0">
@@ -425,47 +425,47 @@ export default function LayoutConfiguratorDialog({ open, onOpenChange, panels = 
   };
 
   const content =
-  <div className="w-full h-full overflow-hidden flex flex-col bg-white">
+  <div className="w-full h-full overflow-hidden flex flex-col bg-[var(--ds-superficie)]">
       {!inline && <DialogHeader className="sr-only"><DialogTitle>Configuração de layout do formulário</DialogTitle></DialogHeader>}
 
-      <div className="border-slate-300 bg-white min-h-0 flex flex-col overflow-hidden flex-1 border-b">
-        <div className="h-7 flex items-center gap-0 whitespace-nowrap bg-white border-y border-slate-300 overflow-hidden">
+      <div className="border-[var(--ds-borda)] bg-[var(--ds-superficie)] min-h-0 flex flex-col overflow-hidden flex-1 border-b">
+        <div className="h-10 flex items-center gap-1 px-2 whitespace-nowrap bg-[var(--ds-superficie)] border-b border-[var(--ds-linha)] overflow-hidden">
           <Button type="button" variant="outline" size="icon" onClick={() => onOpenChange(false)} className={iconButtonClass} title="Voltar"><ChevronLeft className="w-3.5 h-3.5" /></Button>
           {!isEditing && <Button type="button" variant="outline" size="icon" onClick={() => setIsEditing(true)} className={iconButtonClass} title="Editar layout"><Pencil className="w-3.5 h-3.5" /></Button>}
           {isEditing && <Button type="button" variant="outline" size="icon" onClick={createPanel} className={greenButtonClass} title="Novo painel"><Plus className="w-4 h-4" /></Button>}
           {isEditing && <Button type="button" variant="outline" size="icon" disabled={!activePanel || activePanelIsSystem || activePanelIsFixed} onClick={deletePanel} className={iconButtonClass} title="Excluir painel"><Trash2 className="w-3.5 h-3.5" /></Button>}
           {isEditing && <Button type="button" variant="outline" size="icon" onClick={handleSave} className={confirmIconButtonClass} title="Salvar alterações"><Check className="w-4 h-4" /></Button>}
           {isEditing && <Button type="button" variant="outline" size="icon" onClick={discardChanges} className={cancelIconButtonClass} title="Descartar"><X className="w-3.5 h-3.5" /></Button>}
-          <div className="ml-auto flex items-center gap-0">
+          <div className="ml-auto flex items-center gap-1">
             {isEditing && <Button type="button" variant="outline" size="icon" onClick={restoreDefault} className={iconButtonClass} title="Restaurar padrão"><RotateCcw className="w-3.5 h-3.5" /></Button>}
           </div>
         </div>
 
         <div className="grid grid-cols-[320px_45px_1fr] flex-1 min-h-0">
           <aside
-          className="border-r border-slate-300 bg-white p-2 overflow-hidden flex flex-col">
+          className="border-r border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-2 overflow-hidden flex flex-col">
 
           
-            <div className="text-sm font-semibold text-slate-800 mb-2">Campos disponíveis</div>
+            <div className="text-sm font-semibold text-[var(--ds-texto)] mb-2">Campos disponíveis</div>
             <div className="relative mb-3">
-              <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Procurar campo" className="rounded-none text-xs pr-3 pl-3 h-7" />
-              <Search className="w-3.5 h-3.5 text-slate-600 absolute right-2 top-1.5" />
+              <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Procurar campo" className="rounded-[var(--ds-r-campo)] text-xs pr-7 pl-3 h-8" />
+              <Search className="w-3.5 h-3.5 text-[var(--ds-texto-2)] absolute right-2.5 top-2.5" />
             </div>
             <div className="flex-1 overflow-auto space-y-1 pr-1" onDragOver={(event) => event.preventDefault()} onDrop={dropFieldToAvailable}>
-              {availableFields.length === 0 ? <div className="text-xs text-slate-400 py-4 text-center">Solte aqui para remover do painel.</div> : availableFields.map(renderAvailableField)}
+              {availableFields.length === 0 ? <div className="text-xs text-[var(--ds-texto-3)] py-4 text-center">Solte aqui para remover do painel.</div> : availableFields.map(renderAvailableField)}
             </div>
           </aside>
 
-          <section className="border-r border-slate-300 bg-[#FAFCFE] flex flex-col items-center justify-center gap-0">
+          <section className="border-r border-[var(--ds-borda)] bg-[var(--ds-superficie-suave)] flex flex-col items-center justify-center gap-1.5">
             <Button type="button" variant="outline" size="icon" disabled={!isEditing || panelFieldIds.length === 0} onClick={removeAllFields} className={iconButtonClass} title="Mover todos para disponíveis"><ChevronsLeft className="w-3.5 h-3.5" /></Button>
             <Button type="button" variant="outline" size="icon" disabled={!isEditing || selectedPanelFieldIds.length === 0} onClick={removeField} className={iconButtonClass} title="Mover selecionados para disponíveis"><ChevronLeft className="w-3.5 h-3.5" /></Button>
             <Button type="button" variant="outline" size="icon" disabled={!isEditing || selectedAvailableIds.length === 0} onClick={addField} className={iconButtonClass} title="Adicionar selecionados ao painel"><ChevronRight className="w-3.5 h-3.5" /></Button>
             <Button type="button" variant="outline" size="icon" disabled={!isEditing || availableFields.length === 0} onClick={addAllFields} className={iconButtonClass} title="Mover todos para o painel"><ChevronsRight className="w-3.5 h-3.5" /></Button>
           </section>
 
-          <main className="min-w-0 overflow-hidden flex flex-col bg-white">
-            <div className="relative h-9 bg-white flex items-end gap-0 before:absolute before:left-0 before:right-0 before:bottom-0 before:h-px before:bg-slate-300">
-              <button type="button" onClick={() => scrollPanels(-1)} className={`${tabNavButtonClass} border-r border-slate-300`} title="Painéis anteriores"><ChevronLeft className="w-3.5 h-3.5" /></button>
+          <main className="min-w-0 overflow-hidden flex flex-col bg-[var(--ds-superficie)]">
+            <div className="relative h-9 bg-[var(--ds-superficie)] flex items-end gap-0 before:absolute before:left-0 before:right-0 before:bottom-0 before:h-px before:bg-[var(--ds-borda)]">
+              <button type="button" onClick={() => scrollPanels(-1)} className={`${tabNavButtonClass} border-r border-[var(--ds-borda)]`} title="Painéis anteriores"><ChevronLeft className="w-3.5 h-3.5" /></button>
               <button type="button" onClick={() => scrollPanels(1)} className={tabNavButtonClass} title="Próximos painéis"><ChevronRight className="w-3.5 h-3.5" /></button>
               <div ref={panelsScrollRef} className="flex min-w-0 flex-1 items-end gap-0 overflow-x-auto overflow-y-hidden px-1 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
                 {draftPanels.map((panel) => {
@@ -488,7 +488,7 @@ export default function LayoutConfiguratorDialog({ open, onOpenChange, panels = 
                       setSelectedPanelField(null);
                       setSelectedPanelFieldIds([]);
                     }}
-                    className={`relative z-10 flex-none h-8 min-w-max px-4 mx-0.5 border border-slate-300 text-xs whitespace-nowrap transition-colors overflow-hidden ${draggedPanelId === panel.id ? "opacity-50" : ""} ${isActive ? "bg-white font-semibold text-slate-800 border-t-2 border-t-green-500 border-b-white" : "bg-[#FAFCFE] text-slate-700 border-b-slate-300 hover:bg-white"} ${isEmpty && SYSTEM_PANEL_IDS.includes(panel.id) ? "opacity-60" : ""}`}>
+                    className={`relative z-10 flex-none h-8 min-w-max px-4 mx-0.5 rounded-t-[10px] border border-[var(--ds-borda)] text-xs whitespace-nowrap transition-colors overflow-hidden ${draggedPanelId === panel.id ? "opacity-50" : ""} ${isActive ? "bg-[var(--ds-superficie)] font-semibold text-[var(--ds-texto)] border-t-2 border-t-[var(--ds-acento)] border-b-[var(--ds-superficie)]" : "bg-[var(--ds-superficie-suave)] text-[var(--ds-texto-2)] border-b-[var(--ds-borda)] hover:bg-[var(--ds-superficie)]"} ${isEmpty && SYSTEM_PANEL_IDS.includes(panel.id) ? "opacity-60" : ""}`}>
                     
                       {isCustomPanel(panel) && <CustomMarker />}
                       {isEditing && editingPanelId === panel.id && !SYSTEM_PANEL_IDS.includes(panel.id) ?
@@ -508,22 +508,22 @@ export default function LayoutConfiguratorDialog({ open, onOpenChange, panels = 
             </div>
 
 
-            <div className="flex-1 overflow-auto p-3 border-slate-300 border-">
+            <div className="flex-1 overflow-auto p-3">
               <div className="flex flex-wrap content-start gap-2 min-h-[160px]" onDragOver={(event) => event.preventDefault()} onDrop={dropAvailableFieldToPanel}>
-                {panelFields.length === 0 ? <div className="text-xs text-slate-400 p-4">Painel vazio. Se for painel do sistema, ele será ocultado ao salvar.</div> : panelFields.map(renderPanelField)}
+                {panelFields.length === 0 ? <div className="text-xs text-[var(--ds-texto-3)] p-4">Painel vazio. Se for painel do sistema, ele será ocultado ao salvar.</div> : panelFields.map(renderPanelField)}
               </div>
             </div>
 
-            <div className="border-t flex items-center h-10 border-slate-300 bg-[#FAFCFE] gap-3 py-2 px-2">
-              <label className="flex items-center gap-2 text-[12px] text-slate-600">
+            <div className="border-t flex items-center h-10 border-[var(--ds-borda)] bg-[var(--ds-superficie-suave)] gap-3 py-2 px-2">
+              <label className="flex items-center gap-2 text-[12px] text-[var(--ds-texto-2)]">
                 <span>Oculto:</span>
                 <GreenCheck checked={!!selectedField && draftHiddenFieldIds.includes(selectedField.id)} disabled={!selectedField || !isEditing || selectedField.required || draftRequiredFieldIds.includes(selectedField.id) || FIXED_VISIBLE_FIELD_IDS.includes(selectedField.id)} onChange={(checked) => toggleListValue(setDraftHiddenFieldIds, selectedField?.id, checked)} />
               </label>
-              <label className="flex items-center gap-2 text-[12px] text-slate-600">
+              <label className="flex items-center gap-2 text-[12px] text-[var(--ds-texto-2)]">
                 <span>Bloqueado:</span>
                 <GreenCheck checked={!!selectedField && draftLockedFieldIds.includes(selectedField.id)} disabled={!selectedField || !isEditing || selectedField.required || draftRequiredFieldIds.includes(selectedField.id)} onChange={(checked) => toggleListValue(setDraftLockedFieldIds, selectedField?.id, checked)} />
               </label>
-              <label className="flex items-center gap-2 text-[12px] text-slate-600">
+              <label className="flex items-center gap-2 text-[12px] text-[var(--ds-texto-2)]">
                 <span>Obrigatório:</span>
                 <GreenCheck checked={!!selectedField && (selectedField.required || draftRequiredFieldIds.includes(selectedField.id))} disabled={!selectedField || selectedField?.required || !isEditing} onChange={(checked) => {
                 if (checked) {
@@ -533,13 +533,13 @@ export default function LayoutConfiguratorDialog({ open, onOpenChange, panels = 
                 toggleListValue(setDraftRequiredFieldIds, selectedField?.id, checked);
               }} />
               </label>
-              <label className="flex items-center gap-2 text-[12px] text-slate-600">
+              <label className="flex items-center gap-2 text-[12px] text-[var(--ds-texto-2)]">
                 <span>Totalizar:</span>
                 <GreenCheck checked={!!selectedField && !!draftAggregationConfig[selectedField.id]?.enabled} disabled={!selectedField || !selectedField?.totalizable || !isEditing} onChange={(checked) => setAggregationEnabled(selectedField?.id, checked)} />
               </label>
               <ConditionalVisibilityEditor selectedField={selectedField} fields={fields} visibilityRules={draftVisibilityRules} onChange={setVisibilityRule} disabled={!isEditing} />
               <Select value={selectedField ? draftAggregationConfig[selectedField.id]?.type || "sum" : "sum"} onValueChange={(value) => selectedField && setAggregationType(selectedField.id, value)} disabled={!selectedField || !draftAggregationConfig[selectedField.id]?.enabled || !isEditing}>
-                <SelectTrigger className="h-7 w-28 rounded-none text-xs bg-white">
+                <SelectTrigger className="h-7 w-28 rounded-[var(--ds-r-campo)] text-xs bg-[var(--ds-superficie)]">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

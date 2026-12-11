@@ -163,7 +163,7 @@ export default function IdentificadorGrupoForm({ grupos, empresaSelecionadaId, o
         <Textarea value={observacoes} onChange={mudar(setObservacoes)} className={LL_CTL} rows={2} aria-label="Observações" />
       </FL>
 
-      {erro ? <p role="alert" className="mk-ll__texto text-red-700">{erro}</p> : null}
+      {erro ? <p role="alert" className="mk-ll__texto text-[color:var(--ds-erro)]">{erro}</p> : null}
       </Cartao>
 
       <LancLoteRodape onCancelar={onCancel} cancelarDesabilitado={enviando} textoAcao="Registrar" textoEnviando="Salvando..." enviando={enviando} />

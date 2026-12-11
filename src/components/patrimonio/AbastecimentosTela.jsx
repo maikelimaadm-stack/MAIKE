@@ -241,7 +241,7 @@ export default function AbastecimentosTela() {
           <CampoDia label="Até" value={dataAte} onChange={setDataAte} span={3} testId="abastecimento-filtro-ate" />
         </div>
         {periodoInvertido ? (
-          <p role="alert" className="mt-1 text-[12px] text-red-700" data-testid="abastecimento-periodo-invertido">
+          <p role="alert" className="mt-1 text-[12px] text-[var(--ds-erro)]" data-testid="abastecimento-periodo-invertido">
             A data final do período é anterior à inicial.
           </p>
         ) : null}
@@ -262,7 +262,7 @@ export default function AbastecimentosTela() {
       {filtros}
       {listaVazia ? <AvisoGestao testId="abastecimento-lista-vazia">Nenhum abastecimento encontrado com estes filtros.</AvisoGestao> : null}
       {totais && totais.quantidade ? (
-        <p className="mb-2 text-[12px] text-[var(--mg-text-2,#475569)]" data-testid="abastecimento-totais">
+        <p className="mb-2 text-[12px] text-[var(--ds-texto-2)]" data-testid="abastecimento-totais">
           Confirmados na lista: {totais.quantidade}
           {totais.totais.map((t) => ` · ${formatarQuantidade(t.total, t.unidade)}`).join("")}
         </p>
@@ -284,7 +284,7 @@ export default function AbastecimentosTela() {
           onVerConsumo={() => setConsumoBem(detalhe.bem ?? null)}
         />
       ) : (
-        <p className="p-3 text-[13px] text-[var(--mg-text-2,#475569)]" data-testid="abastecimento-detalhe-carregando" role="status">
+        <p className="p-3 text-[13px] text-[var(--ds-texto-2)]" data-testid="abastecimento-detalhe-carregando" role="status">
           {detalheQuery.isError ? "Não foi possível abrir o abastecimento." : "Carregando abastecimento…"}
         </p>
       );

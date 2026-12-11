@@ -48,7 +48,7 @@ function renderCell(item, colId) {
     const nivel = nivelDe(item);
     return (
       <span data-testid={`natureza-caminho-${item.id}`} className="uppercase" style={{ paddingLeft: `${nivel * 12}px` }} title={item.caminho || item.nome}>
-        {nivel ? <span aria-hidden className="text-[var(--mg-text-3,#94a3b8)]">└ </span> : null}
+        {nivel ? <span aria-hidden className="text-[var(--ds-texto-3)]">└ </span> : null}
         {item.nome || "–"}
       </span>
     );

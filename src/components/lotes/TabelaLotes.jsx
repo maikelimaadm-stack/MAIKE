@@ -327,12 +327,12 @@ export default function TabelaLotes({
   const gridFooter = useMemo(() => {
     if (!Object.keys(agregacoes).length) return null;
     return (
-      <tr className="bg-slate-200">
-        <td className="bg-slate-200" />
+      <tr className="bg-[var(--ds-superficie-2)]">
+        <td className="bg-[var(--ds-superficie-2)]" />
         {colunasVisiveisLayout.map((coluna, index) => (
           <td
             key={`total-${coluna.id}`}
-            className={`px-2 py-0 text-[11px] bg-slate-200 text-slate-900 tabular-nums ${coluna.align === "right" ? "text-right" : coluna.align === "center" ? "text-center" : "text-left"}`}
+            className={`px-2 py-0 text-[11px] bg-[var(--ds-superficie-2)] text-[var(--ds-texto)] tabular-nums ${coluna.align === "right" ? "text-right" : coluna.align === "center" ? "text-center" : "text-left"}`}
           >
             {agregacoes[coluna.id] !== undefined
               ? formatTotalValue(agregacoes[coluna.id], coluna)
@@ -433,7 +433,7 @@ export default function TabelaLotes({
   );
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-white select-none">
+    <div className="flex min-h-0 flex-1 flex-col bg-[var(--ds-superficie)] select-none">
       <CadastroBase1Grade
         rows={lotes}
         columns={colunasDisponiveis}

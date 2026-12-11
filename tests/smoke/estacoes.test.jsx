@@ -95,7 +95,7 @@ describe("EST-FORM — formulário de estação", () => {
     const { form } = montar();
     fireEvent.click(within(form).getByRole("combobox", { name: /Situação do capim/ }));
     const opcoes = (await screen.findAllByRole("option")).map((o) => o.textContent.trim());
-    expect(opcoes).toEqual(["SELECIONE", "VERDE", "MAIS OU MENOS", "SECO"]);
+    expect(opcoes).toEqual(["VERDE", "MAIS OU MENOS", "SECO"]);
   });
 
   it("EST-FORM-3 — nome, situação do capim e as duas datas são obrigatórios", async () => {

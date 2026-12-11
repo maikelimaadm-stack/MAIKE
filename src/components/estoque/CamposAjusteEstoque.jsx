@@ -1,7 +1,8 @@
 import React from "react";
 import { Plus } from "lucide-react";
 import B1Field from "@/components/cadastro/base1/B1Field";
-import { CampoSelect, CartaoForm } from "@/components/gestao/GestaoFormParts";
+import { CartaoForm } from "@/components/gestao/GestaoFormParts";
+import CampoEscolhaCurta from "@/components/estoque/CampoEscolhaCurta";
 import { CampoNumero, ValorCalculado } from "@/components/financeiroGestao/CamposLancamento";
 import SeletorPaginadoGestao from "@/components/financeiroGestao/SeletorPaginadoGestao";
 import { useCelular } from "@/components/common/MobileSheet";
@@ -17,8 +18,8 @@ const opcaoProduto = (o) => (o ? { id: String(o.id), rotulo: String(o.nome ?? ""
 const opcaoSimples = (o) => (o ? { id: String(o.id), rotulo: String(o.nome ?? "") } : null);
 
 const COR_DIFERENCA = /** @type {Record<string, string>} */ ({
-  [SOBRA]: "text-emerald-800",
-  [FALTA]: "text-red-800",
+  [SOBRA]: "text-[var(--ds-acento-texto)]",
+  [FALTA]: "text-[var(--ds-erro)]",
 });
 
 const COLUNAS_AJUSTE = [
@@ -70,7 +71,7 @@ function celulaDeAjuste({ linha, indice, empresaId, erros, saldo, onMudar }, col
       );
     case "unidade":
       return (
-        <CampoSelect
+        <CampoEscolhaCurta
           label="Unidade"
           value={linha.unidade}
           onChange={(v) => onMudar({ ...linha, unidade: v })}
@@ -112,7 +113,7 @@ function celulaDeAjuste({ linha, indice, empresaId, erros, saldo, onMudar }, col
         />
         {/* D-PROD-288: a contagem em outra unidade mostra a equivalência ("8 SACO = 200 kg"). */}
         {equivalenciaDaLinha({ ...linha, quantidade: linha.contado }) ? (
-          <p className="mt-1 text-[12px] text-[var(--mg-text-2,#475569)]" role="status" data-testid={`ajuste-linha-${indice}-equivalencia`}>{equivalenciaDaLinha({ ...linha, quantidade: linha.contado })}</p>
+          <p className="mt-1 text-[12px] text-[var(--ds-texto-2)]" role="status" data-testid={`ajuste-linha-${indice}-equivalencia`}>{equivalenciaDaLinha({ ...linha, quantidade: linha.contado })}</p>
         ) : null}
         </>
       );
@@ -163,7 +164,7 @@ function detalheDoAjuste({ linha, indice, erros, saldo, onMudar }) {
           span={6}
           testId={`ajuste-linha-${indice}-custo`}
         />
-        <p className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)] md:col-span-6" data-testid={`ajuste-linha-${indice}-aviso-custo`}>
+        <p className="col-span-12 text-[12px] text-[var(--ds-texto-2)] md:col-span-6" data-testid={`ajuste-linha-${indice}-aviso-custo`}>
           Este depósito não tem saldo deste produto, então não há custo médio: informe o custo da sobra.
         </p>
       </>
@@ -171,7 +172,7 @@ function detalheDoAjuste({ linha, indice, erros, saldo, onMudar }) {
   }
   if (info?.custo_medio && dif && dif.tipo !== SEM_DIFERENCA) {
     return (
-      <p className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)]" data-testid={`ajuste-linha-${indice}-custo-medio`}>
+      <p className="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid={`ajuste-linha-${indice}-custo-medio`}>
         Valorizado pelo custo médio do depósito: {formatarCustoUnitario(info.custo_medio)} por {custoPorUnidadeDeEstoque(unidadeEstoque)}.
       </p>
     );
@@ -195,7 +196,7 @@ export default function CamposAjusteEstoque({ ajuste, empresaId, hoje, erros, sa
     <>
       <CartaoForm titulo="Ajuste de inventário" testId="ajuste-cartao">
         <ValorCalculado label="Data" valor={`Hoje (${formatarDia(hoje)})`} span={4} testId="ajuste-data" />
-        <p className="col-span-12 self-end text-[12px] text-[var(--mg-text-2,#475569)] md:col-span-8">
+        <p className="col-span-12 self-end text-[12px] text-[var(--ds-texto-2)] md:col-span-8">
           Digite o saldo CONTADO de cada produto no depósito. A diferença para o saldo atual entra como sobra ou sai como falta, pelo custo médio do depósito.
         </p>
         <SeletorPaginadoGestao
@@ -233,7 +234,7 @@ export default function CamposAjusteEstoque({ ajuste, empresaId, hoje, erros, sa
           total={{ rotulo: `Total · ${ajuste.itens.length} ${ajuste.itens.length === 1 ? "produto" : "produtos"}` }}
           celular={celular}
         />
-        {erros.itens ? <p className="col-span-12 text-[12px] text-red-800">{erros.itens}</p> : null}
+        {erros.itens ? <p className="col-span-12 text-[12px] text-[var(--ds-erro)]">{erros.itens}</p> : null}
         <div className="col-span-12 flex flex-wrap items-center justify-between gap-2">
           <button
             type="button"

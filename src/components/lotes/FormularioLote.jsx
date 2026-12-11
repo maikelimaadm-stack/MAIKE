@@ -21,6 +21,8 @@ import LegacyRecordToolbar from "./LegacyRecordToolbar.jsx";
 import LegacyTabs from "./LegacyTabs.jsx";
 import Base1PanelTabs from "@/components/cadastro/base1/Base1PanelTabs.jsx";
 import B1MultiSelecao from "@/components/cadastro/base1/B1MultiSelecao.jsx";
+import B1Select from "@/components/cadastro/base1/B1Select";
+import { B1_FIELD_CTL_CLS } from "@/components/cadastro/base1/B1Field";
 import DynamicFormRenderer from "@/components/dynamic/DynamicFormRenderer";
 import { ehLoteDerivadoDeManejo, entradaHistoricaDoLote } from "@/domain/lotes/saldoLote";
 import { fornecedoresSelecionaveis } from "@/domain/lotes/fornecedoresDoLote";
@@ -389,6 +391,26 @@ export default function FormularioLote({
     />
   );
 
+  /**
+   * D-PROD-555: escolha curta (Sexo, Tipo de entrada, Forma do preço) no seletor do sistema — sem pesquisa até 8
+   * opções e com a seta ⌄, como o Sexo das linhas da entrada (antes: lista com "Buscar…" e lupa para 3 opções).
+   * @param {string} campo @param {string} rotulo @param {{ id: string, nome: string }[]} opcoes @param {boolean} [travado]
+   */
+  const campoDeEscolha = (campo, rotulo, opcoes, travado = false) => ({ value }) => (
+    <B1Select
+      aria-label={rotulo}
+      value={value ?? ""}
+      disabled={isReadOnly || travado}
+      onChange={(e) => handleChange(campo, e.target.value || "")}
+      className={B1_FIELD_CTL_CLS}
+    >
+      <option value="">SELECIONE...</option>
+      {opcoes.map((o) => (
+        <option key={o.id} value={o.id}>{o.nome}</option>
+      ))}
+    </B1Select>
+  );
+
   const opcoesCores = useMemo(() => CORES_DISPONIVEIS.map((item) => ({ id: item.cor, nome: item.nome.toUpperCase(), cor: item.cor })), []);
 
   const useBase1Visual = visualVariant === "base1" || (embedded && toolbarActions);
@@ -706,8 +728,8 @@ export default function FormularioLote({
 
   const dynamicFields = useMemo(() => [
   // Etapa 2 (pasto × categoria): ninguém digita nome de lote — o rótulo da entrada é automático e só de leitura.
-  { id: "rotulo", name: "rotulo", span: 12, spanLg: 5, label: "Entrada", type: "text", readOnly: true, wide: true, getValue: () => rotuloAtual, render: () => <Input value={rotuloAtual} readOnly aria-label="Rótulo da entrada (automático)" title="Rótulo automático: tipo · fornecedor ou cidade/UF · data" data-testid="rotulo-da-entrada" className="h-[22px] text-xs border-0 rounded-none shadow-none focus-visible:ring-0 bg-[#FAFCFE] px-1" /> },
-  { id: "numero_entrada", name: "numero_entrada", span: 4, spanLg: 2, label: "Nº da entrada", type: "text", compact: true, readOnly: true, getValue: (v) => v.numero_entrada || (isReadOnly ? "" : "Automático"), render: () => <Input value={formData.numero_entrada || (isReadOnly ? "" : "Automático")} readOnly className="h-[22px] text-xs text-left border-0 rounded-none shadow-none focus-visible:ring-0 bg-[#FAFCFE] px-1" /> },
+  { id: "rotulo", name: "rotulo", span: 12, spanLg: 5, label: "Entrada", type: "text", readOnly: true, wide: true, getValue: () => rotuloAtual, render: () => <Input value={rotuloAtual} readOnly aria-label="Rótulo da entrada (automático)" title="Rótulo automático: tipo · fornecedor ou cidade/UF · data" data-testid="rotulo-da-entrada" className="h-[22px] text-xs border-0 rounded-none shadow-none focus-visible:ring-0 bg-transparent px-1" /> },
+  { id: "numero_entrada", name: "numero_entrada", span: 4, spanLg: 2, label: "Nº da entrada", type: "text", compact: true, readOnly: true, getValue: (v) => v.numero_entrada || (isReadOnly ? "" : "Automático"), render: () => <Input value={formData.numero_entrada || (isReadOnly ? "" : "Automático")} readOnly className="h-[22px] text-xs text-left border-0 rounded-none shadow-none focus-visible:ring-0 bg-transparent px-1" /> },
   { id: "data_entrada", name: "data_entrada", span: 4, spanLg: 3, label: "Data de Entrada", type: "date", required: true, compact: true, errorKey: "data_entrada" },
   // Em edição, setor e área de entrada são registro histórico: trocar o setor
   // apagaria a área de entrada (só leitura) e travaria o salvar.
@@ -735,22 +757,22 @@ export default function FormularioLote({
     // R3: texto com teclado numérico — o que foi digitado fica no campo e é
     // validado (inteiro positivo), nunca truncado nem trocado por vazio.
     : { id: "quantidade_cabecas", name: "quantidade_cabecas", span: 4, spanLg: 6, label: "Qtd. Cabeças (entrada)", type: "number", required: true, compact: true, errorKey: "quantidade_cabecas", totalizable: true, render: ({ value }) => <input type="text" inputMode="numeric" aria-label="Qtd. Cabeças (entrada)" aria-invalid={Boolean(/** @type {any} */ (errors).quantidade_cabecas)} value={value ?? ""} onChange={(e) => handleChange("quantidade_cabecas", e.target.value)} readOnly={isReadOnly} className="h-[22px] w-full text-xs border-0 rounded-none shadow-none outline-none focus-visible:ring-0 bg-transparent px-1 tabular-nums" /> },
-  { id: "categoria_manejo_id", name: "categoria_manejo_id", dica: useBase1Visual ? <IconeLotePreview categoria={categoriasManejo.find((item) => item.id === formData.categoria_manejo_id) ?? null} /> : undefined, span: 12, spanLg: 6, label: "Categoria de Manejo", type: "autocomplete", required: true, readOnly: quantidadesSomenteLeitura, errorKey: "categoria_manejo_id", options: categoriasManejo, placeholder: "BUSCAR CATEGORIA...", displayField: "nome", searchFields: ["nome", "sigla", "sexo", "especie"], render: ({ value }) => <AutocompleteGenerico items={categoriasManejo} value={value} disabled={quantidadesSomenteLeitura} readOnly={quantidadesSomenteLeitura || isReadOnly} onChange={(nextValue) => handleChange("categoria_manejo_id", nextValue)} onCreateNew={quantidadesSomenteLeitura || isReadOnly ? undefined : (nome) => setCadastroRapido({ tipo: "categoria", nome })} createNewLabel="Nova categoria de manejo" placeholder="BUSCAR CATEGORIA..." displayField="nome" searchFields={["nome", "sigla", "sexo", "especie"]} className="w-full" inputClassName="border-0 shadow-none focus-visible:ring-0 bg-transparent h-[22px] text-xs px-1" renderItem={(item) => <div className="text-xs font-medium text-slate-900">{(item.nome || "").toUpperCase()}</div>} /> },
-  { id: "sexo", name: "sexo", span: 6, spanLg: 3, label: "Sexo", type: "autocomplete", required: true, readOnly: quantidadesSomenteLeitura, errorKey: "sexo", options: opcoesSexo, placeholder: "BUSCAR SEXO...", displayField: "nome", searchFields: ["nome"] },
+  { id: "categoria_manejo_id", name: "categoria_manejo_id", dica: useBase1Visual ? <IconeLotePreview categoria={categoriasManejo.find((item) => item.id === formData.categoria_manejo_id) ?? null} /> : undefined, span: 12, spanLg: 6, label: "Categoria de Manejo", type: "autocomplete", required: true, readOnly: quantidadesSomenteLeitura, errorKey: "categoria_manejo_id", options: categoriasManejo, placeholder: "BUSCAR CATEGORIA...", displayField: "nome", searchFields: ["nome", "sigla", "sexo", "especie"], render: ({ value }) => <AutocompleteGenerico items={categoriasManejo} value={value} disabled={quantidadesSomenteLeitura} readOnly={quantidadesSomenteLeitura || isReadOnly} onChange={(nextValue) => handleChange("categoria_manejo_id", nextValue)} onCreateNew={quantidadesSomenteLeitura || isReadOnly ? undefined : (nome) => setCadastroRapido({ tipo: "categoria", nome })} createNewLabel="Nova categoria de manejo" placeholder="BUSCAR CATEGORIA..." displayField="nome" searchFields={["nome", "sigla", "sexo", "especie"]} className="w-full" inputClassName="border-0 shadow-none focus-visible:ring-0 bg-transparent h-[22px] text-xs px-1" renderItem={(item) => <div className="text-xs font-medium text-[var(--ds-texto)]">{(item.nome || "").toUpperCase()}</div>} /> },
+  { id: "sexo", name: "sexo", span: 6, spanLg: 3, label: "Sexo", type: "autocomplete", required: true, readOnly: quantidadesSomenteLeitura, errorKey: "sexo", options: opcoesSexo, placeholder: "BUSCAR SEXO...", displayField: "nome", searchFields: ["nome"], render: campoDeEscolha("sexo", "Sexo", opcoesSexo, quantidadesSomenteLeitura) },
   { id: "peso_medio_kg", name: "peso_medio_kg", span: 8, spanLg: 6, label: quantidadesSomenteLeitura ? "Peso Médio na Entrada (kg)" : "Peso Médio (kg)", type: "number", required: true, readOnly: quantidadesSomenteLeitura, compact: true, errorKey: "peso_medio_kg", totalizable: true , render: ({ value }) => <input type="text" inputMode="decimal" aria-label="Peso Médio (kg)" aria-invalid={Boolean(/** @type {any} */ (errors).peso_medio_kg)} value={value ?? ""} onChange={(e) => handleChange("peso_medio_kg", e.target.value)} readOnly={isReadOnly || quantidadesSomenteLeitura} className="h-[22px] w-full text-xs border-0 rounded-none shadow-none outline-none focus-visible:ring-0 bg-transparent px-1 tabular-nums" /> },
   { id: "sistema_produtivo", name: "sistema_produtivo", span: 6, spanLg: 3, label: "Sistema Produtivo", type: "multiselect", required: true, errorKey: "sistema_produtivo", render: () => <B1MultiSelecao rotulo="Sistema Produtivo" placeholder="SELECIONE..." opcoes={SISTEMAS} valor={parseSistemasProdutivos(formData.sistema_produtivo)} onChange={(proximos) => handleChange("sistema_produtivo", proximos)} disabled={isReadOnly} /> },
-  { id: "tipo", name: "tipo", span: 6, spanLg: 4, label: "Tipo de entrada", type: "select", optionsMode: "native", options: opcoesMotivoEntrada, placeholder: "BUSCAR MOTIVO...", displayField: "nome", searchFields: ["nome"] },
+  { id: "tipo", name: "tipo", span: 6, spanLg: 4, label: "Tipo de entrada", type: "select", optionsMode: "native", options: opcoesMotivoEntrada, placeholder: "BUSCAR MOTIVO...", displayField: "nome", searchFields: ["nome"], render: campoDeEscolha("tipo", "Tipo de entrada", opcoesMotivoEntrada) },
   { id: "fornecedor_id", name: "fornecedor_id", span: 6, spanLg: 8, label: "Fornecedor", type: "autocomplete", required: isMotivoEntrada("COMPRA"), errorKey: "fornecedor_id", options: fornecedoresOpcoes, placeholder: "BUSCAR FORNECEDOR...", displayField: "nome", searchFields: ["nome", "cpf", "cnpj", "cidade", "estado"], defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "COMPRA" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "COMPRA" },
   { id: "cidade_origem", name: "cidade_origem", span: 8, spanLg: 4, label: "Cidade Origem", type: "text", required: isMotivoEntrada("COMPRA"), errorKey: "cidade_origem", uppercase: true, defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "COMPRA" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "COMPRA" },
   { id: "estado_origem", name: "estado_origem", span: 4, spanLg: 2, label: "Estado Origem", type: "text", required: isMotivoEntrada("COMPRA"), errorKey: "estado_origem", uppercase: true, defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "COMPRA" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "COMPRA" },
   { id: "nota_fiscal", name: "nota_fiscal", span: 6, spanLg: 3, label: "Nota Fiscal", type: "text", required: false, compact: true, errorKey: "nota_fiscal", uppercase: true, defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "COMPRA" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "COMPRA" },
   { id: "chave_nfe", name: "chave_nfe", span: 12, spanLg: 12, label: "Chave NF-e", type: "text", required: false, errorKey: "chave_nfe", uppercase: true, defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "COMPRA" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "COMPRA" },
-  { id: "numero_gta", name: "numero_gta", span: 6, spanLg: 3, label: "Nº GTA", type: "text", required: false, compact: true, errorKey: "numero_gta", uppercase: true, dica: (values) => (String(values.tipo || "").trim().toUpperCase() === "COMPRA" && !String(values.numero_gta || "").trim() ? <span role="note" data-testid="aviso-sem-gta" className="text-[11px] text-amber-700">Sem GTA: confira a guia de trânsito dos animais.</span> : undefined), defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "COMPRA" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "COMPRA" },
+  { id: "numero_gta", name: "numero_gta", span: 6, spanLg: 3, label: "Nº GTA", type: "text", required: false, compact: true, errorKey: "numero_gta", uppercase: true, dica: (values) => (String(values.tipo || "").trim().toUpperCase() === "COMPRA" && !String(values.numero_gta || "").trim() ? <span role="note" data-testid="aviso-sem-gta" className="text-[var(--ds-t-mini)] text-[var(--ds-aviso-texto)]">Sem GTA: confira a guia de trânsito dos animais.</span> : undefined), defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "COMPRA" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "COMPRA" },
   { id: "valor_total_compra", name: "valor_total_compra", span: 4, spanLg: 3, label: "Valor Total (R$)", type: "number", readOnly: true, compact: true, errorKey: "valor_total_compra", totalizable: true, getValue: (v) => (contas.preco_total ?? v.valor_total_compra ?? ""), defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "COMPRA" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "COMPRA" },
   { id: "valor_por_cabeca", name: "valor_por_cabeca", span: 4, spanLg: 3, label: "Valor p/ Cabeça (R$)", type: "number", compact: true, errorKey: "valor_por_cabeca", readOnly: true, totalizable: true, getValue: (v) => (contas.preco_por_cabeca ?? v.valor_por_cabeca ?? ""), defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "COMPRA" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "COMPRA" },
   { id: "valor_frete", name: "valor_frete", span: 4, spanLg: 3, label: "Frete (R$)", type: "number", compact: true, errorKey: "valor_frete", totalizable: true, render: campoDeValor("valor_frete", "Frete (R$)"), defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "COMPRA" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "COMPRA" },
   // Etapa 2: o preço em UMA forma (por cabeça, por @, por kg ou total) + o valor; as despesas e o divisor da arroba.
-  { id: "preco_forma", name: "preco_forma", span: 6, spanLg: 3, label: "Forma do preço", type: "select", optionsMode: "native", options: opcoesFormaDePreco, placeholder: "FORMA DO PREÇO...", displayField: "nome", searchFields: ["nome"], defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "COMPRA" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "COMPRA" },
+  { id: "preco_forma", name: "preco_forma", span: 6, spanLg: 3, label: "Forma do preço", type: "select", optionsMode: "native", options: opcoesFormaDePreco, placeholder: "FORMA DO PREÇO...", displayField: "nome", searchFields: ["nome"], render: campoDeEscolha("preco_forma", "Forma do preço", opcoesFormaDePreco), defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "COMPRA" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "COMPRA" },
   { id: "preco_valor", name: "preco_valor", span: 6, spanLg: 3, label: "Valor do preço (R$)", type: "number", compact: true, errorKey: "preco_valor", render: campoDeValor("preco_valor", "Valor do preço (R$)"), defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "COMPRA" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "COMPRA" },
   { id: "valor_comissao", name: "valor_comissao", span: 4, spanLg: 3, label: "Comissão (R$)", type: "number", compact: true, errorKey: "valor_comissao", render: campoDeValor("valor_comissao", "Comissão (R$)"), defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "COMPRA" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "COMPRA" },
   { id: "valor_outras_despesas", name: "valor_outras_despesas", span: 4, spanLg: 3, label: "Outras despesas (R$)", type: "number", compact: true, errorKey: "valor_outras_despesas", render: campoDeValor("valor_outras_despesas", "Outras despesas (R$)"), defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "COMPRA" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "COMPRA" },
@@ -759,7 +781,7 @@ export default function FormularioLote({
   { id: "motivo_outros", name: "motivo_outros", span: 12, spanLg: 12, label: "Motivo", type: "textarea", required: isMotivoEntrada("OUTROS"), wide: true, errorKey: "motivo_outros", defaultVisibilityRule: { sourceFieldId: "tipo", sourceFieldName: "tipo", value: "OUTROS" }, showWhen: (values) => String(values.tipo || "").trim().toUpperCase() === "OUTROS" },
   { id: "identificador_nome", name: "identificador_nome", span: 12, spanLg: 6, label: "Identificador (Nome)", type: "text", uppercase: true, placeholder: "EX: CONFINAMENTO" },
   { id: "identificador_sigla", name: "identificador_sigla", span: 6, spanLg: 3, label: "Identificador (Sigla)", type: "text", uppercase: true, placeholder: "EX: CF" },
-  { id: "identificador_cor", name: "identificador_cor", span: 6, spanLg: 3, label: "Identificador (Cor)", type: "autocomplete", options: opcoesCores, placeholder: "BUSCAR COR...", displayField: "nome", searchFields: ["nome"], render: ({ value }) => <AutocompleteGenerico items={opcoesCores} value={value} onChange={(nextValue) => handleChange("identificador_cor", nextValue)} placeholder="BUSCAR COR..." displayField="nome" searchFields={["nome"]} className="w-full" inputClassName="border-0 shadow-none focus-visible:ring-0 bg-transparent h-[22px] text-xs px-1" renderItem={(item) => <div className="flex items-center gap-2 text-xs font-medium text-slate-900"><span className="w-3 h-3 rounded-full border border-slate-300" style={{ backgroundColor: item.cor }} />{item.nome}</div>} /> },
+  { id: "identificador_cor", name: "identificador_cor", span: 6, spanLg: 3, label: "Identificador (Cor)", type: "autocomplete", options: opcoesCores, placeholder: "BUSCAR COR...", displayField: "nome", searchFields: ["nome"], render: ({ value }) => <AutocompleteGenerico items={opcoesCores} value={value} onChange={(nextValue) => handleChange("identificador_cor", nextValue)} placeholder="BUSCAR COR..." displayField="nome" searchFields={["nome"]} className="w-full" inputClassName="border-0 shadow-none focus-visible:ring-0 bg-transparent h-[22px] text-xs px-1" renderItem={(item) => <div className="flex items-center gap-2 text-xs font-medium text-[var(--ds-texto)]"><span className="w-3 h-3 rounded-full border border-[var(--ds-borda)]" style={{ backgroundColor: item.cor }} />{item.nome}</div>} /> },
   { id: "observacoes", name: "observacoes", span: 12, spanLg: 12, label: "Observações", type: "textarea", wide: true, uppercase: true, placeholder: "OBSERVAÇÕES GERAIS..." }],
   [setores, areasDoSetor, categoriasManejo, opcoesSexo, fornecedoresOpcoes, opcoesMotivoEntrada, opcoesFormaDePreco, opcoesCores, formData, errors, isReadOnly, quantidadesSomenteLeitura, initialData, useBase1Visual, rotuloAtual, contas]);
 
@@ -852,7 +874,7 @@ export default function FormularioLote({
             type="button"
             onClick={aplicarQuarentena}
             title="Marca os animais que chegam como QUARENTENA (sigla Q)"
-            className="ds-botao ds-botao--secundario h-[24px] rounded-[1.5px] border border-slate-300 bg-white px-2 max-md:px-4 text-xs text-slate-700"
+            className="ds-botao ds-botao--secundario h-8 rounded-[var(--ds-r-pill)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] px-3 max-md:px-4 text-xs text-[var(--ds-texto)] hover:bg-[var(--ds-superficie-2)]"
           >
             Quarentena na chegada
           </button>
@@ -902,7 +924,7 @@ export default function FormularioLote({
 
   if (layoutConfigOpen) {
     return (
-      <section className="w-full h-full max-w-full bg-white overflow-hidden">
+      <section className="w-full h-full max-w-full bg-[var(--ds-superficie)] overflow-hidden">
         <LayoutConfiguratorDialog
           open={layoutConfigOpen}
           onOpenChange={setLayoutConfigOpen}
@@ -937,7 +959,7 @@ export default function FormularioLote({
         ref={formRef}
         id={toolbarActions ? FORMULARIO_LOTE_ID : undefined}
         onSubmit={handleSubmit}
-        className={`bg-white h-full min-h-0 overflow-hidden flex flex-col ${useBase1Visual ? "cadastro-b1" : ""}`}
+        className={`bg-[var(--ds-superficie)] h-full min-h-0 overflow-hidden flex flex-col ${useBase1Visual ? "cadastro-b1" : ""}`}
         noValidate
         data-densidade={useBase1Visual ? "compacto" : undefined}
       >
@@ -981,7 +1003,7 @@ export default function FormularioLote({
               role="status"
               data-testid="correcao-entrada-aviso"
               data-estado={correcaoEntrada.estado}
-              className={`mx-2 mt-1 rounded-md border px-2 py-1.5 text-[11px] ${correcaoEntrada.estado === ESTADOS_CORRECAO.ELEGIVEL ? "border-emerald-200 bg-emerald-50 text-emerald-900" : correcaoEntrada.estado === ESTADOS_CORRECAO.CONSULTANDO ? "border-slate-200 bg-[#FAFCFE] text-slate-600" : "border-amber-200 bg-amber-50 text-amber-900"}`}
+              className={`mx-2 mt-2 rounded-[var(--ds-r-card)] border px-3 py-2 text-[var(--ds-t-rotulo)] leading-snug ${correcaoEntrada.estado === ESTADOS_CORRECAO.ELEGIVEL ? "border-[var(--ds-acento-anel)] bg-[var(--ds-acento-anel)] text-[var(--ds-acento-texto)]" : correcaoEntrada.estado === ESTADOS_CORRECAO.CONSULTANDO ? "border-[var(--ds-linha)] bg-[var(--ds-superficie-2)] text-[var(--ds-texto-2)]" : "border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] text-[var(--ds-aviso-texto)]"}`}
             >
               {correcaoEntrada.estado === ESTADOS_CORRECAO.CONSULTANDO && "Verificando no servidor se a entrada pode ser corrigida…"}
               {correcaoEntrada.estado === ESTADOS_CORRECAO.ELEGIVEL && (
@@ -1005,7 +1027,7 @@ export default function FormularioLote({
                     placeholder="EX.: QUANTIDADE DIGITADA ERRADA"
                     aria-label="Motivo da correção"
                     maxLength={500}
-                    className={`h-[24px] rounded-md border border-slate-300 bg-white px-2 text-xs ${/** @type {any} */ (errors).motivo_correcao ? "border-red-500 bg-red-50" : ""}`}
+                    className={`h-[var(--ds-h-compacto)] rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] px-3 text-xs text-[var(--ds-texto)] ${/** @type {any} */ (errors).motivo_correcao ? "border-[var(--ds-erro-borda)] bg-[var(--ds-erro-fundo)]" : ""}`}
                   />
                 </label>
               )}
@@ -1093,7 +1115,7 @@ export default function FormularioLote({
           )}
 
         {embedded && !toolbarActions ? (
-          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 px-4 py-2 bg-[#FAFCFE]">
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--ds-linha)] px-4 py-2 bg-[var(--ds-superficie-2)]">
             {onAttachClick ? (
               <Button
                 type="button"
@@ -1112,7 +1134,7 @@ export default function FormularioLote({
             <Button
               type="button"
               size="sm"
-              className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+              className="h-7 text-xs"
               disabled={isSubmitting}
               onClick={() => formRef.current?.requestSubmit()}
             >
@@ -1176,7 +1198,7 @@ export default function FormularioLote({
   }
 
   return (
-    <div className={`h-full min-h-0 overflow-hidden ${embedded ? "rounded-md border border-slate-300 shadow-sm bg-white" : "bg-white"}`}>
+    <div className={`h-full min-h-0 overflow-hidden ${embedded ? "rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] shadow-[var(--ds-s1)] bg-[var(--ds-superficie)]" : "bg-[var(--ds-superficie)]"}`}>
       {formInner}
       {cadastrosRapidos}
     </div>

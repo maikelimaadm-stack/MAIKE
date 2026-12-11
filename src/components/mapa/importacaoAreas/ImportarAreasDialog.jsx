@@ -78,7 +78,7 @@ const arredondar2 = (n) => Math.round(n * 100) / 100;
 const formatarBytes = (n) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
 const selectClass =
-  "h-7 w-full min-w-[110px] rounded border border-slate-300 bg-white px-1 text-xs focus:border-emerald-500 focus:outline-none";
+  "h-7 w-full min-w-[110px] rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] px-1 text-xs focus:border-[var(--ds-acento)] focus:outline-none";
 
 /** Linha editável a partir do item lido do arquivo. */
 const linhaDoItem = (item) => ({
@@ -587,7 +587,7 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
         <DialogContent className="w-[calc(100vw-16px)] max-w-6xl max-h-[94vh] overflow-y-auto overflow-x-hidden p-3 sm:p-4 [&>*]:min-w-0">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-sm">
-              <Upload className="h-4 w-4 text-emerald-600" /> Importar áreas (KML ou GeoJSON)
+              <Upload className="h-4 w-4 text-[var(--ds-acento-texto)]" /> Importar áreas (KML ou GeoJSON)
             </DialogTitle>
             <DialogDescription className="text-xs">
               {etapa === "arquivo" && "Etapa 1 de 3 — escolha o arquivo. Nada é gravado nesta etapa."}
@@ -610,13 +610,13 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
                   setArrastando(false);
                   lerArquivo(e.dataTransfer?.files?.[0]);
                 }}
-                className={`flex flex-col items-center justify-center gap-2 rounded border-2 border-dashed p-6 text-center ${
-                  arrastando ? "border-emerald-500 bg-emerald-50" : "border-slate-300 bg-[#FAFCFE]"
+                className={`flex flex-col items-center justify-center gap-2 rounded-[var(--ds-r-campo)] border-2 border-dashed p-6 text-center ${
+                  arrastando ? "border-[var(--ds-acento)] bg-[var(--ds-acento-anel)]" : "border-[var(--ds-borda)] bg-[var(--ds-superficie-2)]"
                 }`}
               >
-                <FileText className="h-8 w-8 text-slate-400" />
-                <p className="text-xs text-slate-700">Arraste o arquivo aqui ou</p>
-                <Button type="button" size="sm" className="h-8 text-xs" onClick={() => inputRef.current?.click()}>
+                <FileText className="h-8 w-8 text-[var(--ds-texto-3)]" />
+                <p className="text-xs text-[var(--ds-texto)]">Arraste o arquivo aqui ou</p>
+                <Button type="button" size="sm" onClick={() => inputRef.current?.click()}>
                   Escolher arquivo
                 </Button>
                 <input
@@ -627,13 +627,13 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
                   data-testid="importacao-input-arquivo"
                   onChange={(e) => lerArquivo(e.target.files?.[0])}
                 />
-                <p className="text-[11px] text-slate-500">
+                <p className="text-xs text-[var(--ds-texto-2)]">
                   Aceita .kml e .kmz (Google Earth), .geojson e .json com GeoJSON. Até {formatarBytes(LIMITES_ARQUIVO.maxBytes)} e{" "}
                   {LIMITES_ARQUIVO.maxElementos} elementos. Só polígonos viram áreas; pontos e linhas são ignorados.
                 </p>
               </div>
 
-              <button type="button" className="text-xs text-emerald-700 underline" onClick={() => setMostrarColar((v) => !v)}>
+              <button type="button" className="text-xs text-[var(--ds-acento-texto)] underline" onClick={() => setMostrarColar((v) => !v)}>
                 {mostrarColar ? "Esconder" : "Ou colar o conteúdo do arquivo"}
               </button>
               {mostrarColar && (
@@ -658,27 +658,27 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
               )}
 
               {erroArquivo && (
-                <div role="alert" className="flex items-start gap-2 rounded border border-red-300 bg-red-50 p-2 text-xs text-red-800">
+                <div role="alert" className="flex items-start gap-2 rounded-[var(--ds-r-campo)] border border-[var(--ds-erro-borda)] bg-[var(--ds-erro-fundo)] p-2 text-xs text-[var(--ds-erro)]">
                   <XCircle className="mt-0.5 h-4 w-4 shrink-0" /> {erroArquivo}
                 </div>
               )}
 
               {arquivo && leitura && (
-                <div data-testid="importacao-resumo-arquivo" className="rounded border border-slate-200 p-2 text-xs">
-                  <div className="font-semibold text-slate-800">{arquivo.nome}</div>
-                  <div className="text-slate-600">
+                <div data-testid="importacao-resumo-arquivo" className="rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] p-2 text-xs">
+                  <div className="font-semibold text-[var(--ds-texto)]">{arquivo.nome}</div>
+                  <div className="text-[var(--ds-texto-2)]">
                     {arquivo.formato} · {formatarBytes(arquivo.tamanho)} · {leitura.contagem.elementos} elemento(s):{" "}
                     {leitura.contagem.areas} área(s), {leitura.contagem.ignorados} ignorado(s) (ponto/linha),{" "}
                     {leitura.contagem.invalidos} inválido(s)
                   </div>
                   {leitura.avisosDoArquivo.map((a) => (
-                    <div key={a} className="text-amber-700">{a}</div>
+                    <div key={a} className="text-[var(--ds-aviso-texto)]">{a}</div>
                   ))}
                   <div className="mt-2 flex justify-end gap-2">
                     <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={reiniciarSeguro}>
                       Trocar arquivo
                     </Button>
-                    <Button type="button" size="sm" className="h-7 bg-emerald-600 text-xs hover:bg-emerald-700" onClick={() => setEtapa("conferencia")}>
+                    <Button type="button" size="sm" onClick={() => setEtapa("conferencia")}>
                       Conferir áreas
                     </Button>
                   </div>
@@ -690,7 +690,7 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
           {etapa === "conferencia" && (
             <div className="min-w-0 space-y-2">
               {empresaMudou && (
-                <div role="alert" className="flex flex-wrap items-center gap-2 rounded border border-red-300 bg-red-50 p-2 text-xs text-red-800">
+                <div role="alert" className="flex flex-wrap items-center gap-2 rounded-[var(--ds-r-campo)] border border-[var(--ds-erro-borda)] bg-[var(--ds-erro-fundo)] p-2 text-xs text-[var(--ds-erro)]">
                   <AlertTriangle className="h-4 w-4" />
                   {estado === "desconhecido"
                     ? "A empresa selecionada mudou, mas a verificação pendente continua na empresa do arquivo. Conclua a verificação antes de recomeçar."
@@ -703,24 +703,24 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
                 </div>
               )}
               {!online && (
-                <div role="alert" className="rounded border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">
+                <div role="alert" className="rounded-[var(--ds-r-campo)] border border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] p-2 text-xs text-[var(--ds-aviso-texto)]">
                   Sem conexão. Você pode continuar ajustando a tabela; conferir e importar voltam quando a conexão voltar.
                 </div>
               )}
 
-              <div data-testid="importacao-contadores" className="flex min-w-0 flex-wrap gap-1 text-[11px]">
+              <div data-testid="importacao-contadores" className="flex min-w-0 flex-wrap gap-1 text-xs">
                 {[
-                  ["Identificados", contadores.identificados, "bg-slate-100 text-slate-700"],
-                  ["Áreas", contadores.areas, "bg-slate-100 text-slate-700"],
-                  ["Gravadas", contadores.gravadas, "bg-emerald-200 text-emerald-900"],
-                  ["Válidas", contadores.validas, "bg-emerald-100 text-emerald-800"],
-                  ["Pendentes", contadores.pendentes, "bg-amber-100 text-amber-800"],
+                  ["Identificados", contadores.identificados, "bg-[var(--ds-superficie-2)] text-[var(--ds-texto)]"],
+                  ["Áreas", contadores.areas, "bg-[var(--ds-superficie-2)] text-[var(--ds-texto)]"],
+                  ["Gravadas", contadores.gravadas, "bg-[var(--ds-acento)] text-[var(--ds-acento-sobre)]"],
+                  ["Válidas", contadores.validas, "bg-[var(--ds-acento-anel)] text-[var(--ds-acento-texto)]"],
+                  ["Pendentes", contadores.pendentes, "bg-[var(--ds-aviso-fundo)] text-[var(--ds-aviso-texto)]"],
                   ["Possíveis duplicadas", contadores.duplicados, "bg-orange-100 text-orange-800"],
-                  ["Inválidos", contadores.invalidos, "bg-red-100 text-red-800"],
-                  ["Ignorados (ponto/linha)", contadores.ignorados, "bg-slate-100 text-slate-600"],
-                  ["Selecionadas", selecionadas.size, "bg-blue-100 text-blue-800"],
+                  ["Inválidos", contadores.invalidos, "bg-[var(--ds-erro-fundo)] text-[var(--ds-erro)]"],
+                  ["Ignorados (ponto/linha)", contadores.ignorados, "bg-[var(--ds-superficie-2)] text-[var(--ds-texto-2)]"],
+                  ["Selecionadas", selecionadas.size, "bg-[var(--ds-info-fundo)] text-[var(--ds-info)]"],
                 ].map(([rotulo, valor, cls]) => (
-                  <span key={rotulo} className={`rounded px-2 py-0.5 ${cls}`}>
+                  <span key={rotulo} className={`rounded-[var(--ds-r-campo)] px-2 py-0.5 ${cls}`}>
                     {rotulo}: <strong data-testid={`contador-${rotulo}`}>{valor}</strong>
                   </span>
                 ))}
@@ -731,12 +731,12 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
                   {open && <PreviaImportacaoMapa linhas={linhasNoMapa} foco={foco} onFocar={setFoco} />}
                 </div>
 
-                <div className="min-w-0 rounded border border-slate-200 p-2 lg:order-1" data-testid="importacao-massa">
-                  <div className="mb-1 text-xs font-semibold text-slate-700">
+                <div className="min-w-0 rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] p-2 lg:order-1" data-testid="importacao-massa">
+                  <div className="mb-1 text-xs font-semibold text-[var(--ds-texto)]">
                     Preencher em massa nas {selecionadas.size} área(s) selecionada(s)
                   </div>
                   <div className="grid grid-cols-2 gap-1 sm:grid-cols-4">
-                    <label className="text-[11px] text-slate-600">
+                    <label className="text-xs text-[var(--ds-texto-2)]">
                       Setor
                       <SeletorImportacao aria-label="Setor em massa" className={selectClass} value={massa.setor_id ?? ""} onChange={(e) => setMassa((m) => ({ ...m, setor_id: e.target.value }))}>
                         <option value="">—</option>
@@ -745,7 +745,7 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
                         ))}
                       </SeletorImportacao>
                     </label>
-                    <label className="text-[11px] text-slate-600">
+                    <label className="text-xs text-[var(--ds-texto-2)]">
                       Tipo de uso
                       <SeletorImportacao aria-label="Tipo de uso em massa" className={selectClass} value={massa.tipo_cultura ?? ""} onChange={(e) => setMassa((m) => ({ ...m, tipo_cultura: e.target.value }))}>
                         <option value="">—</option>
@@ -754,7 +754,7 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
                         ))}
                       </SeletorImportacao>
                     </label>
-                    <label className="text-[11px] text-slate-600">
+                    <label className="text-xs text-[var(--ds-texto-2)]">
                       Tipo de cultura
                       <SeletorImportacao aria-label="Tipo de cultura em massa" className={selectClass} value={massa.tipo_pastagem ?? ""} onChange={(e) => setMassa((m) => ({ ...m, tipo_pastagem: e.target.value }))}>
                         <option value="">—</option>
@@ -763,7 +763,7 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
                         ))}
                       </SeletorImportacao>
                     </label>
-                    <label className="text-[11px] text-slate-600">
+                    <label className="text-xs text-[var(--ds-texto-2)]">
                       Infraestrutura
                       <SeletorImportacao aria-label="Infraestrutura em massa" className={selectClass} value={massa.tipo_infraestrutura ?? ""} onChange={(e) => setMassa((m) => ({ ...m, tipo_infraestrutura: e.target.value }))}>
                         <option value="">—</option>
@@ -772,7 +772,7 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
                         ))}
                       </SeletorImportacao>
                     </label>
-                    <label className="text-[11px] text-slate-600">
+                    <label className="text-xs text-[var(--ds-texto-2)]">
                       Aproveitamento
                       <SeletorImportacao aria-label="Aproveitamento em massa" className={selectClass} value={massa.aproveitamento ?? ""} onChange={(e) => setMassa((m) => ({ ...m, aproveitamento: e.target.value }))}>
                         <option value="">—</option>
@@ -781,7 +781,7 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
                         ))}
                       </SeletorImportacao>
                     </label>
-                    <label className="text-[11px] text-slate-600">
+                    <label className="text-xs text-[var(--ds-texto-2)]">
                       Cor
                       <SeletorImportacao aria-label="Cor em massa" className={selectClass} value={massa.cor ?? ""} onChange={(e) => setMassa((m) => ({ ...m, cor: e.target.value }))}>
                         <option value="">—</option>
@@ -790,7 +790,7 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
                         ))}
                       </SeletorImportacao>
                     </label>
-                    <label className="col-span-2 text-[11px] text-slate-600">
+                    <label className="col-span-2 text-xs text-[var(--ds-texto-2)]">
                       Área pastejada/arável (ha)
                       <div className="flex gap-1">
                         <SeletorImportacao
@@ -820,14 +820,14 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
                     <Button type="button" size="sm" className="h-7 text-xs" disabled={travado || selecionadas.size === 0 || camposEmMassaPreenchidos().length === 0} onClick={pedirAplicacaoEmMassa}>
                       Aplicar à seleção
                     </Button>
-                    <span className="mx-1 text-[11px] text-slate-500">Nomes vazios:</span>
+                    <span className="mx-1 text-xs text-[var(--ds-texto-2)]">Nomes vazios:</span>
                     <Input aria-label="Prefixo para nomes vazios" className="h-7 w-24 text-xs uppercase" value={prefixoNome} onChange={(e) => setPrefixoNome(e.target.value)} />
                     <Button type="button" size="sm" variant="outline" className="h-7 text-xs" disabled={travado} onClick={numerarNomesVazios}>
                       Numerar
                     </Button>
                   </div>
                   {conflitoMassa && (
-                    <div role="alert" className="mt-2 rounded border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">
+                    <div role="alert" className="mt-2 rounded-[var(--ds-r-campo)] border border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] p-2 text-xs text-[var(--ds-aviso-texto)]">
                       {conflitoMassa.qtd} área(s) selecionada(s) já têm valor próprio em{" "}
                       {conflitoMassa.campos.map((c) => ROTULOS[c]).join(", ")}.
                       <div className="mt-1 flex gap-1">
@@ -846,9 +846,9 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
                 <Button type="button" size="sm" variant="outline" className="h-6 text-xs" disabled={travado} onClick={selecionarSoValidas}>Só as sem pendência</Button>
               </div>
 
-              <div className="max-h-[42vh] min-w-0 overflow-auto rounded border border-slate-200">
+              <div className="max-h-[42vh] min-w-0 overflow-auto rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)]">
                 <table className="w-full min-w-[960px] text-xs" data-testid="importacao-tabela">
-                  <thead className="sticky top-0 z-10 bg-slate-100 text-left text-[11px] text-slate-600">
+                  <thead className="sticky top-0 z-10 bg-[var(--ds-superficie-2)] text-left text-xs text-[var(--ds-texto-2)]">
                     <tr>
                       <th className="p-1"><span className="sr-only">Selecionar</span></th>
                       <th className="p-1">Origem</th>
@@ -886,13 +886,13 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
               </div>
 
               {naoImportaveis.length > 0 && (
-                <details className="rounded border border-slate-200 p-2 text-xs" data-testid="importacao-nao-importaveis">
-                  <summary className="cursor-pointer text-slate-700">
+                <details className="rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] p-2 text-xs" data-testid="importacao-nao-importaveis">
+                  <summary className="cursor-pointer text-[var(--ds-texto)]">
                     {naoImportaveis.length} elemento(s) não importável(is) — ver motivo
                   </summary>
                   <ul className="mt-1 space-y-0.5">
                     {naoImportaveis.map((i) => (
-                      <li key={i.ref} className={i.situacao === "ignorado" ? "text-slate-500" : "text-red-700"}>
+                      <li key={i.ref} className={i.situacao === "ignorado" ? "text-[var(--ds-texto-2)]" : "text-[var(--ds-erro)]"}>
                         <MinusCircle className="mr-1 inline h-3 w-3" />
                         {i.origem}
                         {i.nomeNoArquivo ? ` (${i.nomeNoArquivo})` : ""}: {i.motivo}
@@ -906,12 +906,12 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
                 <div
                   role="status"
                   data-testid="importacao-mensagem"
-                  className={`rounded border p-2 text-xs ${
+                  className={`rounded-[var(--ds-r-campo)] border p-2 text-xs ${
                     mensagem.tipo === "erro"
-                      ? "border-red-300 bg-red-50 text-red-800"
+                      ? "border-[var(--ds-erro-borda)] bg-[var(--ds-erro-fundo)] text-[var(--ds-erro)]"
                       : mensagem.tipo === "aviso"
-                        ? "border-amber-300 bg-amber-50 text-amber-900"
-                        : "border-emerald-300 bg-emerald-50 text-emerald-800"
+                        ? "border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] text-[var(--ds-aviso-texto)]"
+                        : "border-[var(--ds-acento)] bg-[var(--ds-acento-anel)] text-[var(--ds-acento-texto)]"
                   }`}
                 >
                   {mensagem.texto}
@@ -919,33 +919,32 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
               )}
 
               {bloqueios.length > 0 && estado !== "desconhecido" && (
-                <ul data-testid="importacao-bloqueios" className="list-inside list-disc text-[11px] text-slate-600">
+                <ul data-testid="importacao-bloqueios" className="list-inside list-disc text-xs text-[var(--ds-texto-2)]">
                   {bloqueios.map((b) => (
                     <li key={b}>{b}</li>
                   ))}
                 </ul>
               )}
 
-              <div data-testid="importacao-acoes" className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t bg-white pt-2">
-                <Button type="button" variant="outline" size="sm" className="h-8 text-xs" disabled={estado === "gravando"} onClick={() => fechar(false)}>
+              <div data-testid="importacao-acoes" className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t bg-[var(--ds-superficie)] pt-2">
+                <Button type="button" variant="outline" size="sm" disabled={estado === "gravando"} onClick={() => fechar(false)}>
                   Cancelar
                 </Button>
-                <Button type="button" variant="outline" size="sm" className="h-8 text-xs" disabled={estado !== "livre"} onClick={reiniciarSeguro}>
+                <Button type="button" variant="outline" size="sm" disabled={estado !== "livre"} onClick={reiniciarSeguro}>
                   <RotateCcw className="mr-1 h-3 w-3" /> Outro arquivo
                 </Button>
                 {estado === "desconhecido" ? (
-                  <Button type="button" size="sm" className="h-8 bg-amber-600 text-xs hover:bg-amber-700" disabled={!online} onClick={verificarEConcluir}>
+                  <Button type="button" size="sm" disabled={!online} onClick={verificarEConcluir}>
                     Verificar e concluir
                   </Button>
                 ) : (
                   <>
-                    <Button type="button" variant="outline" size="sm" className="h-8 text-xs" disabled={!podeConferir} onClick={conferirSelecao}>
+                    <Button type="button" variant="outline" size="sm" disabled={!podeConferir} onClick={conferirSelecao}>
                       {estado === "conferindo" ? "Conferindo…" : `Conferir seleção (${selecionadas.size})`}
                     </Button>
                     <Button
                       type="button"
                       size="sm"
-                      className="h-8 bg-emerald-600 text-xs hover:bg-emerald-700"
                       disabled={!podeImportar}
                       title={bloqueios[0] ?? ""}
                       onClick={() => setConfirmando(true)}
@@ -960,14 +959,14 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
 
           {etapa === "resultado" && resultado && (
             <div className="min-w-0 space-y-2 text-xs" data-testid="importacao-resultado">
-              <div role="status" className="flex items-center gap-2 rounded border border-emerald-300 bg-emerald-50 p-2 text-emerald-800">
+              <div role="status" className="flex items-center gap-2 rounded-[var(--ds-r-campo)] border border-[var(--ds-acento)] bg-[var(--ds-acento-anel)] p-2 text-[var(--ds-acento-texto)]">
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                 <span>
                   Lote {resultado.lote}: {resultado.gravadas} área(s) gravada(s) de uma vez.
                   {resultado.replay ? " A gravação já tinha sido concluída antes; nada foi duplicado." : ""}
                 </span>
               </div>
-              <div data-testid="importacao-acumulado" className="rounded border border-slate-200 p-2 text-slate-700">
+              <div data-testid="importacao-acumulado" className="rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] p-2 text-[var(--ds-texto)]">
                 <div>
                   Arquivo: <strong>{leitura?.contagem?.elementos ?? 0}</strong> elemento(s) · áreas importáveis: <strong>{linhas.length}</strong>
                 </div>
@@ -976,14 +975,14 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
                   restantes: <strong data-testid="acumulado-restantes">{restantesImportaveis}</strong> · inválidos:{" "}
                   {leitura?.contagem?.invalidos ?? 0} · ignorados (ponto/linha): {leitura?.contagem?.ignorados ?? 0}
                 </div>
-                <div className="text-[11px] text-slate-500">
+                <div className="text-xs text-[var(--ds-texto-2)]">
                   Cada confirmação grava até {maxPorLote} áreas e é tudo-ou-nada só dentro dela. Lotes já gravados não são
                   desfeitos por uma confirmação seguinte.
                 </div>
               </div>
-              <div className="max-h-[40vh] overflow-auto rounded border border-slate-200">
+              <div className="max-h-[40vh] overflow-auto rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)]">
                 <table className="w-full min-w-[420px] text-xs">
-                  <thead className="bg-slate-100 text-left text-[11px] text-slate-600">
+                  <thead className="bg-[var(--ds-superficie-2)] text-left text-xs text-[var(--ds-texto-2)]">
                     <tr>
                       <th className="p-1">Nº</th>
                       <th className="p-1">Nome</th>
@@ -994,26 +993,26 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
                   </thead>
                   <tbody>
                     {(resultado.importadas ?? []).map((a) => (
-                      <tr key={a.id} className="border-t border-slate-100">
+                      <tr key={a.id} className="border-t border-[var(--ds-borda)]">
                         <td className="p-1">{a.numero_area}</td>
                         <td className="p-1">{a.nome}</td>
                         <td className="p-1">{a.setor_nome}</td>
                         <td className="p-1 text-right tabular-nums">{formatHectaresPt(Number(a.tamanho_hectares))}</td>
-                        <td className="p-1 text-slate-500">{linhas.find((l) => l.ref === a.ref)?.origem ?? a.ref}</td>
+                        <td className="p-1 text-[var(--ds-texto-2)]">{linhas.find((l) => l.ref === a.ref)?.origem ?? a.ref}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
               <div className="flex flex-wrap justify-end gap-2 border-t pt-2">
-                <Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={reiniciarSeguro}>
+                <Button type="button" variant="outline" size="sm" onClick={reiniciarSeguro}>
                   Importar outro arquivo
                 </Button>
-                <Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={() => fechar(false)}>
+                <Button type="button" variant="outline" size="sm" onClick={() => fechar(false)}>
                   Ver áreas cadastradas
                 </Button>
                 {restantesImportaveis > 0 && (
-                  <Button type="button" size="sm" className="h-8 bg-emerald-600 text-xs hover:bg-emerald-700" onClick={continuarComRestantes}>
+                  <Button type="button" size="sm" onClick={continuarComRestantes}>
                     Continuar com áreas restantes ({restantesImportaveis})
                   </Button>
                 )}

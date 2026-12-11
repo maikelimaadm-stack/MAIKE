@@ -1,4 +1,21 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { EVENTO_TEMA } from "@/lib/tema";
+
+// D-PROD-555: o gráfico com as cores do sistema (linha, texto e texto secundário), relidas quando o tema muda.
+// O SVG recebe a cor já resolvida; sem o token, vale a cor do texto em volta.
+const RESERVA_CORES = { linha: "currentColor", texto: "currentColor", texto2: "currentColor", texto3: "currentColor" };
+function lerCoresDoGrafico() {
+  if (typeof window === "undefined" || !window.getComputedStyle) return RESERVA_CORES;
+  const css = window.getComputedStyle(document.documentElement);
+  const ler = (nome, reserva) => css.getPropertyValue(nome).trim() || reserva;
+  return {
+    linha: ler("--ds-linha", RESERVA_CORES.linha),
+    texto: ler("--ds-texto", RESERVA_CORES.texto),
+    texto2: ler("--ds-texto-2", RESERVA_CORES.texto2),
+    texto3: ler("--ds-texto-3", RESERVA_CORES.texto3),
+  };
+}
+const DICA_GRAFICO = { fontSize: 11, background: "var(--ds-superficie)", border: "1px solid var(--ds-linha)", borderRadius: 12, color: "var(--ds-texto)" };
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import { LancLoteSegmento } from "@/components/lotes/LancamentoLoteUi";
@@ -9,10 +26,10 @@ import { formatConsumoGramasCabDia, formatConsumoKgCabDia, formatQuantidadeTecni
 import { calcularResumoHistorico, filtrarHistoricoPorMeses, juntarConsumoEsperado, montarSerieConsumoDiario, montarSerieMensal } from "./suplementacaoResumoUtils";
 import { linhasParaContar } from "@/domain/suplementacao/passagensDoCocho";
 function DesvioIndicador({ real, esperado }) {
-  if (!esperado || esperado <= 0 || !real) return <span className="text-slate-400">-</span>;
+  if (!esperado || esperado <= 0 || !real) return <span className="text-[color:var(--ds-texto-3)]">-</span>;
   const desvio = ((real - esperado) / esperado) * 100;
   return (
-    <div className="inline-flex items-center px-1.5 py-0.5 rounded border border-slate-300 bg-slate-100 text-[10px] font-semibold text-slate-700">
+    <div className="inline-flex items-center px-1.5 py-0.5 rounded-[var(--ds-r-pill)] border border-[color:var(--ds-borda)] bg-[var(--ds-superficie-suave)] text-[10px] font-semibold text-[color:var(--ds-texto)]">
       {desvio > 0 ? "+" : ""}{desvio.toFixed(0)}%
     </div>
   );
@@ -26,6 +43,12 @@ export default function HistoricoSuplementacaoLote({ loteId, loteNome }) {
   const [periodoMeses, setPeriodoMeses] = useState("3");
 
   const queryClient = useQueryClient();
+  const [cores, setCores] = useState(lerCoresDoGrafico);
+  useEffect(() => {
+    const aoTrocarTema = () => setCores(lerCoresDoGrafico());
+    window.addEventListener(EVENTO_TEMA, aoTrocarTema);
+    return () => window.removeEventListener(EVENTO_TEMA, aoTrocarTema);
+  }, []);
   const { data: historico = [], isLoading } = useQuery({
     queryKey: ['suplementacao-lote', empresaSelecionadaId, loteId],
     queryFn: async () => {
@@ -77,15 +100,15 @@ export default function HistoricoSuplementacaoLote({ loteId, loteNome }) {
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-        <div className="mk-hist__kpi"><div className="text-xs text-slate-600">Lançamentos</div><div className="text-2xl font-bold text-slate-900">{resumo.lancamentos}</div></div>
-        <div className="mk-hist__kpi"><div className="text-xs text-slate-600">Períodos fechados</div><div className="text-2xl font-bold text-slate-900">{resumo.periodosValidos}</div></div>
-        <div className="mk-hist__kpi"><div className="text-xs text-slate-600">Média kg/cab/dia</div><div className="text-xl font-bold text-slate-900">{formatConsumoKgCabDia(resumo.consumoMedioKgCabDia)}</div></div>
-        <div className="mk-hist__kpi"><div className="text-xs text-slate-600">Média g/cab/dia</div><div className="text-xl font-bold text-slate-900">{formatConsumoGramasCabDia(resumo.consumoMedioKgCabDia)} g</div></div>
+        <div className="mk-hist__kpi"><div className="text-xs text-[color:var(--ds-texto-2)]">Lançamentos</div><div className="text-2xl font-bold text-[color:var(--ds-texto)]">{resumo.lancamentos}</div></div>
+        <div className="mk-hist__kpi"><div className="text-xs text-[color:var(--ds-texto-2)]">Períodos fechados</div><div className="text-2xl font-bold text-[color:var(--ds-texto)]">{resumo.periodosValidos}</div></div>
+        <div className="mk-hist__kpi"><div className="text-xs text-[color:var(--ds-texto-2)]">Média kg/cab/dia</div><div className="text-xl font-bold text-[color:var(--ds-texto)]">{formatConsumoKgCabDia(resumo.consumoMedioKgCabDia)}</div></div>
+        <div className="mk-hist__kpi"><div className="text-xs text-[color:var(--ds-texto-2)]">Média g/cab/dia</div><div className="text-xl font-bold text-[color:var(--ds-texto)]">{formatConsumoGramasCabDia(resumo.consumoMedioKgCabDia)} g</div></div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-2">
-        <div className="mk-hist__kpi lg:col-span-2"><div className="text-xs text-slate-600">Consumo total do período</div><div className="text-2xl font-bold text-slate-900">{formatQuantidadeTecnica(resumo.consumoTotalKg, 1)} kg</div><div className="text-[10px] text-slate-500">Último lançamento: {resumo.ultimoLancamento ? formatDateBR(resumo.ultimoLancamento.data_lancamento) : '-'}</div></div>
-        <div className="mk-hist__kpi"><div className="text-xs text-slate-600">Último produto</div><div className="text-sm font-bold text-slate-900 break-words">{resumo.ultimoLancamento?.produto || '-'}</div></div>
+        <div className="mk-hist__kpi lg:col-span-2"><div className="text-xs text-[color:var(--ds-texto-2)]">Consumo total do período</div><div className="text-2xl font-bold text-[color:var(--ds-texto)]">{formatQuantidadeTecnica(resumo.consumoTotalKg, 1)} kg</div><div className="text-[10px] text-[color:var(--ds-texto-2)]">Último lançamento: {resumo.ultimoLancamento ? formatDateBR(resumo.ultimoLancamento.data_lancamento) : '-'}</div></div>
+        <div className="mk-hist__kpi"><div className="text-xs text-[color:var(--ds-texto-2)]">Último produto</div><div className="text-sm font-bold text-[color:var(--ds-texto)] break-words">{resumo.ultimoLancamento?.produto || '-'}</div></div>
       </div>
 
       {historicoFiltrado.length > 0 && (
@@ -95,13 +118,13 @@ export default function HistoricoSuplementacaoLote({ loteId, loteNome }) {
             <div>
               <ResponsiveContainer width="100%" height={250}>
                 <LineChart data={dadosGraficoComEsperado}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis dataKey="data" tick={{ fontSize: 10 }} />
-                  <YAxis tick={{ fontSize: 10 }} label={{ value: 'kg/cab/dia', angle: -90, position: 'insideLeft', fontSize: 10 }} />
-                  <Tooltip contentStyle={{ fontSize: 11 }} formatter={(value, name) => [`${Number(value).toFixed(3)} kg/cab/dia`, name]} />
+                  <CartesianGrid strokeDasharray="3 3" stroke={cores.linha} />
+                  <XAxis dataKey="data" tick={{ fontSize: 10, fill: cores.texto2 }} />
+                  <YAxis tick={{ fontSize: 10, fill: cores.texto2 }} label={{ value: 'kg/cab/dia', angle: -90, position: 'insideLeft', fontSize: 10 }} />
+                  <Tooltip contentStyle={DICA_GRAFICO} formatter={(value, name) => [`${Number(value).toFixed(3)} kg/cab/dia`, name]} />
                   <Legend wrapperStyle={{ fontSize: 10 }} />
-                  <Line type="monotone" dataKey="consumo" stroke="#334155" strokeWidth={2} name="Consumo Real" />
-                  <Line type="monotone" dataKey="esperado" stroke="#94a3b8" strokeWidth={2} strokeDasharray="5 5" name="Esperado (%PV)" connectNulls={false} />
+                  <Line type="monotone" dataKey="consumo" stroke={cores.texto} strokeWidth={2} name="Consumo Real" />
+                  <Line type="monotone" dataKey="esperado" stroke={cores.texto3} strokeWidth={2} strokeDasharray="5 5" name="Esperado (%PV)" connectNulls={false} />
                 </LineChart>
               </ResponsiveContainer>
             </div>
@@ -113,12 +136,12 @@ export default function HistoricoSuplementacaoLote({ loteId, loteNome }) {
             <div>
                 <ResponsiveContainer width="100%" height={250}>
                   <BarChart data={dadosGraficoMensal}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                    <XAxis dataKey="mes" tick={{ fontSize: 10 }} />
-                    <YAxis tick={{ fontSize: 10 }} label={{ value: 'kg', angle: -90, position: 'insideLeft', fontSize: 10 }} />
-                    <Tooltip contentStyle={{ fontSize: 11 }} formatter={(value) => [`${formatQuantidadeTecnica(value, 1)} kg`, 'Total']} />
+                    <CartesianGrid strokeDasharray="3 3" stroke={cores.linha} />
+                    <XAxis dataKey="mes" tick={{ fontSize: 10, fill: cores.texto2 }} />
+                    <YAxis tick={{ fontSize: 10, fill: cores.texto2 }} label={{ value: 'kg', angle: -90, position: 'insideLeft', fontSize: 10 }} />
+                    <Tooltip contentStyle={DICA_GRAFICO} formatter={(value) => [`${formatQuantidadeTecnica(value, 1)} kg`, 'Total']} />
                     <Legend wrapperStyle={{ fontSize: 10 }} />
-                    <Bar dataKey="totalKg" fill="#64748b" name="Consumo Total (kg)" />
+                    <Bar dataKey="totalKg" fill={cores.texto2} name="Consumo Total (kg)" />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -129,17 +152,17 @@ export default function HistoricoSuplementacaoLote({ loteId, loteNome }) {
             <div>
                 <div className="space-y-2 max-h-64 overflow-y-auto">
                   {resumo.consumoPorProduto.length === 0 ? (
-                    <div className="text-center py-8 text-xs text-slate-500">Sem períodos fechados.</div>
+                    <div className="text-center py-8 text-xs text-[color:var(--ds-texto-2)]">Sem períodos fechados.</div>
                   ) : resumo.consumoPorProduto.map((item) => (
-                    <div key={item.produto} className="border border-slate-200 rounded-lg p-2 bg-white">
+                    <div key={item.produto} className="border border-[color:var(--ds-linha)] rounded-[var(--ds-r-card)] p-2 bg-[var(--ds-superficie)]">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <div className="text-xs font-semibold text-slate-900 break-words">{item.produto}</div>
-                          <div className="text-[10px] text-slate-500">{item.lancamentos} lançamento(s)</div>
+                          <div className="text-xs font-semibold text-[color:var(--ds-texto)] break-words">{item.produto}</div>
+                          <div className="text-[10px] text-[color:var(--ds-texto-2)]">{item.lancamentos} lançamento(s)</div>
                         </div>
                         <Badge variant="outline" className="text-xs">{formatQuantidadeTecnica(item.totalKg, 1)} kg</Badge>
                       </div>
-                      <div className="text-[10px] text-slate-600 mt-1">Média: {formatConsumoKgCabDia(item.mediaKgCabDia)} kg/cab/dia</div>
+                      <div className="text-[10px] text-[color:var(--ds-texto-2)] mt-1">Média: {formatConsumoKgCabDia(item.mediaKgCabDia)} kg/cab/dia</div>
                     </div>
                   ))}
                 </div>
@@ -153,9 +176,9 @@ export default function HistoricoSuplementacaoLote({ loteId, loteNome }) {
             <header className="mk-ll__item-head"><div className="mk-ll__item-titulo">Detalhamento dos lançamentos</div></header>
             <div>
           {isLoading ? (
-            <div className="text-center py-8 text-xs text-slate-500">Carregando...</div>
+            <div className="text-center py-8 text-xs text-[color:var(--ds-texto-2)]">Carregando...</div>
           ) : historicoFiltrado.length === 0 ? (
-            <div className="text-center py-8 text-xs text-slate-500">Nenhum lançamento encontrado</div>
+            <div className="text-center py-8 text-xs text-[color:var(--ds-texto-2)]">Nenhum lançamento encontrado</div>
           ) : (
             <div className="mk-hist__lista">
               {historicoFiltrado.map((item) => {
@@ -167,46 +190,46 @@ export default function HistoricoSuplementacaoLote({ loteId, loteNome }) {
                 const pesoMedio = item.peso_medio_lote_kg || 0;
 
                 return (
-                  <div key={item.id} className="border border-slate-200 rounded-lg p-3 bg-white hover:bg-[#FAFCFE] transition-colors">
+                  <div key={item.id} className="border border-[color:var(--ds-linha)] rounded-[var(--ds-r-card)] p-3 bg-[var(--ds-superficie)] hover:bg-[var(--ds-superficie-suave)] transition-colors">
                     <div className="flex items-start justify-between gap-2 mb-2">
                       <div>
-                        <div className="text-xs font-semibold text-slate-900">{item.produto}</div>
-                        <div className="text-[10px] text-slate-500">{formatDateBR(item.data_lancamento)}</div>
+                        <div className="text-xs font-semibold text-[color:var(--ds-texto)]">{item.produto}</div>
+                        <div className="text-[10px] text-[color:var(--ds-texto-2)]">{formatDateBR(item.data_lancamento)}</div>
                       </div>
                       <div className="flex items-center gap-1.5">
                         {periodoFechado && consumoEsperado > 0 && (
                           <DesvioIndicador real={consumoReal} esperado={consumoEsperado} />
                         )}
-                        <Badge variant="outline" className="text-[10px] text-slate-700 border-slate-300 bg-white">
+                        <Badge variant="outline" className="text-[10px] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)] bg-[var(--ds-superficie)]">
                           {periodoFechado ? 'Fechado' : 'Em aberto'}
                         </Badge>
                       </div>
                     </div>
 
                     <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2 text-[10px]">
-                      <div className="rounded border border-slate-200 bg-[#FAFCFE] p-1.5">
-                        <div className="text-slate-500">Cabeças</div>
-                        <div className="font-bold text-slate-900">{formatQuantidadeTecnica(item.cabecas_na_area || 0, 0)}</div>
+                      <div className="rounded-[var(--ds-r-campo)] border border-[color:var(--ds-linha)] bg-[var(--ds-superficie-suave)] p-1.5">
+                        <div className="text-[color:var(--ds-texto-2)]">Cabeças</div>
+                        <div className="font-bold text-[color:var(--ds-texto)]">{formatQuantidadeTecnica(item.cabecas_na_area || 0, 0)}</div>
                       </div>
-                      <div className="rounded border border-slate-200 bg-[#FAFCFE] p-1.5">
-                        <div className="text-slate-500">Dias</div>
-                        <div className="font-bold text-slate-900">{formatQuantidadeTecnica(item.dias_periodo || 0, 0)}</div>
+                      <div className="rounded-[var(--ds-r-campo)] border border-[color:var(--ds-linha)] bg-[var(--ds-superficie-suave)] p-1.5">
+                        <div className="text-[color:var(--ds-texto-2)]">Dias</div>
+                        <div className="font-bold text-[color:var(--ds-texto)]">{formatQuantidadeTecnica(item.dias_periodo || 0, 0)}</div>
                       </div>
-                      <div className="rounded border border-slate-200 bg-[#FAFCFE] p-1.5">
-                        <div className="text-slate-500">Peso médio</div>
-                        <div className="font-bold text-slate-900">{pesoMedio > 0 ? `${formatQuantidadeTecnica(pesoMedio, 0)} kg` : '-'}</div>
+                      <div className="rounded-[var(--ds-r-campo)] border border-[color:var(--ds-linha)] bg-[var(--ds-superficie-suave)] p-1.5">
+                        <div className="text-[color:var(--ds-texto-2)]">Peso médio</div>
+                        <div className="font-bold text-[color:var(--ds-texto)]">{pesoMedio > 0 ? `${formatQuantidadeTecnica(pesoMedio, 0)} kg` : '-'}</div>
                       </div>
-                      <div className="rounded border border-slate-200 bg-[#FAFCFE] p-1.5">
-                        <div className="text-slate-500">Realizado</div>
-                        <div className="font-bold text-slate-900">{periodoFechado ? `${formatConsumoKgCabDia(consumoReal)} kg` : '-'}</div>
+                      <div className="rounded-[var(--ds-r-campo)] border border-[color:var(--ds-linha)] bg-[var(--ds-superficie-suave)] p-1.5">
+                        <div className="text-[color:var(--ds-texto-2)]">Realizado</div>
+                        <div className="font-bold text-[color:var(--ds-texto)]">{periodoFechado ? `${formatConsumoKgCabDia(consumoReal)} kg` : '-'}</div>
                       </div>
-                      <div className="rounded border border-slate-200 bg-[#FAFCFE] p-1.5">
-                        <div className="text-slate-500">Esperado (%PV)</div>
-                        <div className="font-bold text-slate-900">{consumoEsperado > 0 ? `${consumoEsperado.toFixed(3)} kg` : '-'}</div>
+                      <div className="rounded-[var(--ds-r-campo)] border border-[color:var(--ds-linha)] bg-[var(--ds-superficie-suave)] p-1.5">
+                        <div className="text-[color:var(--ds-texto-2)]">Esperado (%PV)</div>
+                        <div className="font-bold text-[color:var(--ds-texto)]">{consumoEsperado > 0 ? `${consumoEsperado.toFixed(3)} kg` : '-'}</div>
                       </div>
-                      <div className="rounded border border-slate-200 bg-[#FAFCFE] p-1.5">
-                        <div className="text-slate-500">Total lote</div>
-                        <div className="font-bold text-slate-900">{formatQuantidadeTecnica(item.consumo_total_lote_periodo_kg || 0, 1)} kg</div>
+                      <div className="rounded-[var(--ds-r-campo)] border border-[color:var(--ds-linha)] bg-[var(--ds-superficie-suave)] p-1.5">
+                        <div className="text-[color:var(--ds-texto-2)]">Total lote</div>
+                        <div className="font-bold text-[color:var(--ds-texto)]">{formatQuantidadeTecnica(item.consumo_total_lote_periodo_kg || 0, 1)} kg</div>
                       </div>
                     </div>
                   </div>

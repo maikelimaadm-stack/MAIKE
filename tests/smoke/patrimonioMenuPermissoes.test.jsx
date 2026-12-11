@@ -632,11 +632,11 @@ describe('PAT-M4 — tela Permissões lista as duas telas com as ações e a ext
       caixaModulo.click();
     });
     // Só as duas telas no cartão do módulo; nenhuma das quatro antigas.
-    const cartaoModulo = screen.getByText('Patrimônio e Frota', { selector: 'label.text-xs' }).closest('.rounded-lg');
+    const cartaoModulo = screen.getByText('Patrimônio e Frota', { selector: '.mk-fm__titulo > div' }).closest('section');
     expect(within(cartaoModulo).getByText('2 TELAS')).toBeTruthy();
-    for (const [, t] of TELAS_REMOVIDAS) expect(screen.queryByText(t, { selector: 'p.font-semibold' }), t).toBeNull();
+    for (const [, t] of TELAS_REMOVIDAS) expect(screen.queryByText(t, { selector: 'span.font-semibold' }), t).toBeNull();
     for (const t of CADASTROS.map(([, titulo]) => titulo)) {
-      const cartao = screen.getByText(t, { selector: 'p.font-semibold' }).closest('.rounded-lg');
+      const cartao = screen.getByText(t, { selector: 'span.font-semibold' }).closest('.mk-fm__grupo');
       const caixas = within(cartao).getAllByRole('checkbox');
       // visualizar + 6 ações + a extra "inativar" (inativar e reativar), todas desligadas.
       expect(caixas, t).toHaveLength(8);
@@ -650,7 +650,7 @@ describe('PAT-M4 — tela Permissões lista as duas telas com as ações e a ext
       expect(within(cartao).queryByText('CANCELAR/ESTORNAR ABASTECIMENTO')).toBeNull();
     }
     // Abastecimentos: visualizar + 6 ações + cancelar/estornar, todas desligadas (o fator kg/L saiu).
-    const cartao = screen.getByText('Abastecimentos', { selector: 'p.font-semibold' }).closest('.rounded-lg');
+    const cartao = screen.getByText('Abastecimentos', { selector: 'span.font-semibold' }).closest('.mk-fm__grupo');
     const caixas = within(cartao).getAllByRole('checkbox');
     expect(caixas).toHaveLength(8);
     expect(caixas.every((c) => c.getAttribute('aria-checked') === 'false')).toBe(true);

@@ -9,6 +9,8 @@ const NOME_INPUT_CLS = `${CADASTRO_INPUT_CLS} w-full px-2 uppercase`;
 /** Campo flutuante Base1 (rótulo dentro) — D-PROD-88. */
 const FL = LancField;
 const SELECT_CLS = CADASTRO_SELECT_CLS;
+/** Mostra o texto guardado em maiúsculas com só a primeira letra grande (D-PROD-555; o texto não muda). */
+const CAIXA_NORMAL = "inline-block lowercase first-letter:uppercase";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
@@ -117,39 +119,43 @@ export default function FormularioUsuario({ onSubmit, onCancel, initialData, usu
               />
             </FL>
 
-            <div className="border rounded-lg p-3 bg-[#FAFCFE]">
-              <p className="text-xs font-semibold flex items-center gap-2 uppercase mb-3 text-slate-700">
-                <Lock className="w-3.5 h-3.5" />
+            {/* D-PROD-555: o nível de acesso é um grupo da lista de ajustes, nas cores do tema. */}
+            <section className="mk-fm__secao" aria-label="Nível de acesso">
+              <div className="mk-fm__titulo flex items-center gap-2">
+                <Lock className="w-3.5 h-3.5" aria-hidden="true" />
                 NÍVEL DE ACESSO
-              </p>
+              </div>
 
-              <label className="mk-simnao flex items-center gap-2 p-2 rounded bg-white border cursor-pointer hover:bg-violet-50 transition-colors">
-                <SimNao
-                  checked={Boolean(formData.is_admin)}
-                  onChange={(v) => handleChange("is_admin", v)}
-                  ariaLabel="Administrador"
-                  caixa={<Checkbox checked={formData.is_admin} onCheckedChange={(checked) => handleChange("is_admin", checked)} />}
-                />
-                <div className="flex-1">
-                  <div className="flex items-center gap-2">
-                    <Badge className="bg-violet-100 text-violet-800 border-violet-300 text-xs uppercase">
-                      ADMINISTRADOR
-                    </Badge>
+              <div className="mk-fm__grupo">
+                <label className="mk-simnao mk-fm__linha">
+                  <SimNao
+                    checked={Boolean(formData.is_admin)}
+                    onChange={(v) => handleChange("is_admin", v)}
+                    ariaLabel="Administrador"
+                    caixa={<Checkbox checked={formData.is_admin} onCheckedChange={(checked) => handleChange("is_admin", checked)} />}
+                  />
+                  <div className="mk-fm__textos">
+                    <div className="flex items-center gap-2">
+                      <Badge tom="info">
+                        <Shield className="w-3 h-3" aria-hidden="true" />
+                        <span className={CAIXA_NORMAL}>ADMINISTRADOR</span>
+                      </Badge>
+                    </div>
+                    <p className={`mk-fm__sub mt-1 ${CAIXA_NORMAL}`}>ACESSO TOTAL A MÓDULOS, TELAS, AÇÕES E MENU MOBILE</p>
                   </div>
-                  <p className="text-xs text-slate-600 mt-1 uppercase">ACESSO TOTAL A MÓDULOS, TELAS, AÇÕES E MENU MOBILE</p>
-                </div>
-              </label>
-            </div>
+                </label>
+              </div>
+            </section>
 
             {!formData.is_admin && (
               <ConfiguracaoPermissoesTelas formData={formData} onChange={handleChange} modules={MENU_MODULES} />
             )}
 
-            <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 space-y-1">
-              <p className="text-xs text-blue-800 uppercase">
+            <div className="space-y-1 rounded-2xl border border-[color:var(--ds-info-borda)] bg-[color:var(--ds-info-fundo)] px-4 py-3 text-[13px] text-[color:var(--ds-texto)]">
+              <p className={CAIXA_NORMAL}>
                 IMPORTANTE: NOVOS USUÁRIOS COMEÇAM COM TUDO BLOQUEADO.
               </p>
-              <p className="text-xs text-blue-800 uppercase">
+              <p className={CAIXA_NORMAL}>
                 DEPOIS VOCÊ LIBERA MÓDULOS, TELAS, AÇÕES E BOTÕES DO MENU MOBILE CONFORME PRECISAR.
               </p>
             </div>

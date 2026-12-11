@@ -22,13 +22,13 @@ import LotesDaConfirmacao from "@/components/financeiroGestao/LotesDaConfirmacao
 import { lotesDaConfirmacao } from "@/lib/estoqueLotesRegras";
 import SimNao from "@/components/common/SimNao";
 
-const CTL = "h-10 w-full min-w-0 rounded-md border border-[var(--mg-divider,#cbd5e1)] bg-white px-3 text-[14px] outline-none focus:border-emerald-500";
+const CTL = "h-10 w-full min-w-0 rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] px-3 text-[14px] outline-none focus:border-[var(--ds-acento)]";
 const BOTAO_PRIMARIO =
-  "ds-botao ds-botao--principal inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full bg-emerald-600 px-4 text-[13px] font-semibold text-white hover:bg-emerald-700 disabled:opacity-60";
+  "ds-botao ds-botao--principal inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full bg-[var(--ds-acento)] px-4 text-[13px] font-semibold text-[var(--ds-acento-sobre)] hover:bg-[var(--ds-acento-hover)] disabled:opacity-60";
 const BOTAO_PERIGO =
-  "ds-botao ds-botao--perigo inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full bg-red-600 px-4 text-[13px] font-semibold text-white hover:bg-red-700 disabled:opacity-60";
+  "ds-botao ds-botao--perigo inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border border-[var(--ds-erro-borda)] bg-[var(--ds-erro-fundo)] px-4 text-[13px] font-semibold text-[var(--ds-erro)] hover:border-[var(--ds-erro)] disabled:opacity-60";
 const BOTAO_SECUNDARIO =
-  "ds-botao ds-botao--secundario inline-flex min-h-10 items-center justify-center rounded-full border border-[var(--mg-divider,#cbd5e1)] bg-white px-4 text-[13px] font-medium hover:bg-slate-50 disabled:opacity-60";
+  "ds-botao ds-botao--secundario inline-flex min-h-10 items-center justify-center rounded-full border border-[var(--ds-borda)] bg-[var(--ds-superficie)] px-4 text-[13px] font-medium hover:bg-[var(--ds-superficie-2)] disabled:opacity-60";
 
 /**
  * Formas permitidas pelo perfil como escolha em botões (sem lista suspensa:
@@ -101,7 +101,7 @@ function useEnvioUnico(enviar, c, aoConcluir, mensagemDoErro = null) {
 function AvisoDoEnvio({ estado, onConsultar = null }) {
   if (estado.fase === "incerto") {
     return (
-      <div role="alert" data-testid="resultado-incerto" className="rounded-md border border-amber-300 bg-amber-50 p-3 text-[13px] text-amber-900">
+      <div role="alert" data-testid="resultado-incerto" className="rounded-[var(--ds-r-card)] border border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] p-3 text-[13px] text-[var(--ds-aviso-texto)]">
         <p className="flex items-center gap-1.5 font-semibold">
           <AlertTriangle size={16} aria-hidden /> Resultado incerto — consulte antes de repetir
         </p>
@@ -121,7 +121,7 @@ function AvisoDoEnvio({ estado, onConsultar = null }) {
     // Recusa com motivos (D-PROD-158): cada vínculo que impede numa linha própria.
     if (estado.motivos?.length) {
       return (
-        <div role="alert" data-testid="erro-envio" className="min-w-0 rounded-md border border-red-200 bg-red-50 p-3 text-[13px] text-red-800">
+        <div role="alert" data-testid="erro-envio" className="min-w-0 rounded-[var(--ds-r-card)] border border-[var(--ds-erro-borda)] bg-[var(--ds-erro-fundo)] p-3 text-[13px] text-[var(--ds-erro)]">
           <p className="break-words font-semibold">{estado.tituloMotivos}</p>
           <ul className="mt-1 list-disc space-y-1 pl-5">
             {estado.motivos.map((m, k) => (
@@ -135,7 +135,7 @@ function AvisoDoEnvio({ estado, onConsultar = null }) {
       );
     }
     return (
-      <p role="alert" data-testid="erro-envio" className="rounded-md border border-red-200 bg-red-50 p-3 text-[13px] text-red-800">
+      <p role="alert" data-testid="erro-envio" className="rounded-[var(--ds-r-card)] border border-[var(--ds-erro-borda)] bg-[var(--ds-erro-fundo)] p-3 text-[13px] text-[var(--ds-erro)]">
         {estado.mensagem}
       </p>
     );
@@ -235,14 +235,14 @@ export function DialogoConfirmacao({ aberto, registro, previa, perfil, hoje, fus
         ) : null}
         {Array.isArray(plano.avisos) && plano.avisos.length ? (
           // Aviso é INFORMATIVO (os bloqueios vêm à parte, em `bloqueios`).
-          <ul className="list-disc space-y-1 pl-5 text-[12px] text-[var(--mg-text-2,#475569)]" data-testid="previa-avisos">
+          <ul className="list-disc space-y-1 pl-5 text-[12px] text-[var(--ds-texto-2)]" data-testid="previa-avisos">
             {plano.avisos.map((/** @type {any} */ a, /** @type {number} */ k) => (
               <li key={k}>{mensagemDoAvisoDoPlano(a, { ...c, direcao: registro?.direcao, residuoTotal, semEstoque: nEstoque === 0 })}</li>
             ))}
           </ul>
         ) : null}
         {bloqueios.length ? (
-          <div role="alert" data-testid="previa-bloqueios" className="rounded-md border border-red-200 bg-red-50 p-3 text-[13px] text-red-800">
+          <div role="alert" data-testid="previa-bloqueios" className="rounded-[var(--ds-r-card)] border border-[var(--ds-erro-borda)] bg-[var(--ds-erro-fundo)] p-3 text-[13px] text-[var(--ds-erro)]">
             <p className="font-semibold">Não dá para confirmar agora:</p>
             <ul className="mt-1 list-disc space-y-1 pl-5">
               {bloqueios.map((/** @type {any} */ b, /** @type {number} */ k) => (
@@ -263,12 +263,12 @@ export function DialogoConfirmacao({ aberto, registro, previa, perfil, hoje, fus
           />
         ) : null}
         {aVista && podeLiquidar && !bloqueios.length ? (
-          <div className="rounded-md border border-[var(--mg-divider,#cbd5e1)] p-3 text-[13px]">
+          <div className="rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] p-3 text-[13px]">
             <label className="mk-simnao flex items-start gap-2">
-              <SimNao className="mt-0.5 shrink-0 accent-emerald-600" style={{ width: 20, height: 20 }} checked={baixa} disabled={!fusoConfigurado || enviando} onChange={setBaixa} testId="baixa-no-ato" />
+              <SimNao className="mt-0.5 shrink-0 accent-[var(--ds-acento-texto)]" style={{ width: 20, height: 20 }} checked={baixa} disabled={!fusoConfigurado || enviando} onChange={setBaixa} testId="baixa-no-ato" />
               <span>
                 {pagar ? "Registrar o pagamento agora" : "Registrar o recebimento agora"} (baixa do valor total — registro gerencial, sem conciliação bancária)
-                {!fusoConfigurado ? <span className="block text-[12px] text-amber-800">Exige o fuso horário da empresa configurado.</span> : null}
+                {!fusoConfigurado ? <span className="block text-[12px] text-[var(--ds-aviso-texto)]">Exige o fuso horário da empresa configurado.</span> : null}
               </span>
             </label>
             {baixa ? (
@@ -284,7 +284,7 @@ export function DialogoConfirmacao({ aberto, registro, previa, perfil, hoje, fus
                   Referência
                   <input type="text" className={CTL} value={referencia} maxLength={120} onChange={(e) => setReferencia(e.target.value)} aria-label="Referência da baixa" />
                 </label>
-                {erroBaixa ? <p className="text-[12px] text-red-700 sm:col-span-3">{erroBaixa}</p> : null}
+                {erroBaixa ? <p className="text-[12px] text-[var(--ds-erro)] sm:col-span-3">{erroBaixa}</p> : null}
               </div>
             ) : null}
           </div>
@@ -341,14 +341,14 @@ export function DialogoEscopoPorItem({ aberto, proporcional, onProporcional, onE
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-2 text-[13px]">
-          <div className="rounded-md border border-[var(--mg-divider,#cbd5e1)] p-3">
+          <div className="rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] p-3">
             <p className="font-semibold">Usar a classificação geral (proporcional)</p>
-            <p className="mt-1 text-[12px] text-[var(--mg-text-2,#475569)]">
+            <p className="mt-1 text-[12px] text-[var(--ds-texto-2)]">
               Cada item recebe as mesmas naturezas e centros do rateio geral, nas mesmas proporções, sobre o valor líquido do item (o arredondamento vai pelos
               maiores restos, ao centavo).
             </p>
             {!proporcional.possivel && proporcional.motivo ? (
-              <p className="mt-1 text-[12px] text-amber-800" data-testid="escopo-por-item-motivo">
+              <p className="mt-1 text-[12px] text-[var(--ds-aviso-texto)]" data-testid="escopo-por-item-motivo">
                 {proporcional.motivo}
               </p>
             ) : null}
@@ -356,9 +356,9 @@ export function DialogoEscopoPorItem({ aberto, proporcional, onProporcional, onE
               Usar a classificação geral
             </button>
           </div>
-          <div className="rounded-md border border-[var(--mg-divider,#cbd5e1)] p-3">
+          <div className="rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] p-3">
             <p className="font-semibold">Começar em branco</p>
-            <p className="mt-1 text-[12px] text-[var(--mg-text-2,#475569)]">Cada item começa com uma linha vazia para você escolher a natureza e os centros.</p>
+            <p className="mt-1 text-[12px] text-[var(--ds-texto-2)]">Cada item começa com uma linha vazia para você escolher a natureza e os centros.</p>
             <button type="button" className={`${BOTAO_SECUNDARIO} mt-2`} onClick={onEmBranco} data-testid="escopo-por-item-branco">
               Começar em branco
             </button>
@@ -419,11 +419,11 @@ export function DialogoLiquidacao({ aberto, titulo, registro, perfil, hoje, fuso
             Parcela {titulo?.numero_parcela}/{titulo?.total_parcelas}, vencimento {formatarDia(titulo?.vencimento, locale)} — saldo {formatarMoeda(titulo?.saldo, c)}.
           </DialogDescription>
         </DialogHeader>
-        <p className="rounded-md border border-sky-200 bg-sky-50 p-2 text-[12px] text-sky-900" data-testid="aviso-liquidacao-gerencial">
+        <p className="rounded-[var(--ds-r-card)] border border-[var(--ds-info-borda)] bg-[var(--ds-info-fundo)] p-2 text-[12px] text-[var(--ds-info)]" data-testid="aviso-liquidacao-gerencial">
           Registro gerencial: não há conciliação bancária. Isto não confirma o pagamento no banco.
         </p>
         {!fusoConfigurado ? (
-          <p role="alert" className="rounded-md border border-amber-300 bg-amber-50 p-2 text-[12px] text-amber-900">
+          <p role="alert" className="rounded-[var(--ds-r-card)] border border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] p-2 text-[12px] text-[var(--ds-aviso-texto)]">
             A empresa não tem fuso horário configurado: o registro de baixa exige o fuso (Administração › Empresa).
           </p>
         ) : null}
@@ -431,12 +431,12 @@ export function DialogoLiquidacao({ aberto, titulo, registro, perfil, hoje, fuso
           <label className="min-w-0 text-[12px]">
             Valor ({c.moeda})
             <input type="text" inputMode="decimal" className={CTL} value={valor} onChange={(e) => setValor(e.target.value)} aria-label="Valor da baixa" data-testid="liquidacao-valor" />
-            {erroValor ? <span className="text-red-700">{erroValor}</span> : null}
+            {erroValor ? <span className="text-[var(--ds-erro)]">{erroValor}</span> : null}
           </label>
           <label className="min-w-0 text-[12px]">
             Data
             <input type="date" className={CTL} value={data} max={hoje} onChange={(e) => setData(e.target.value)} aria-label="Data da baixa" data-testid="liquidacao-data" />
-            {erroData ? <span className="text-red-700">{erroData}</span> : null}
+            {erroData ? <span className="text-[var(--ds-erro)]">{erroData}</span> : null}
           </label>
           <div className="min-w-0 sm:col-span-2">
             <EscolhaSegmentada rotulo="Forma da baixa" testId="liquidacao-metodo" value={metodo} onChange={setMetodo} opcoes={opcoesDeMetodo(metodos)} />
@@ -600,7 +600,7 @@ export function DialogoAcao({
         {confirmacaoExplicita ? (
           <label className="mk-simnao flex min-w-0 items-start gap-2 text-[13px]">
             <SimNao
-              className="mt-0.5 shrink-0 accent-red-600"
+              className="mt-0.5 shrink-0 accent-[var(--ds-erro)]"
               style={{ width: 20, height: 20 }}
               checked={ciente}
               disabled={enviando}
@@ -619,7 +619,7 @@ export function DialogoAcao({
       <DialogContent data-permissao-explicita="" data-testid={testId} className="max-w-lg">
         {icone ? (
           <DialogHeader className="flex-row items-center gap-3 space-y-0 text-left">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border border-emerald-100 bg-emerald-50 text-emerald-600" aria-hidden>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[color-mix(in_srgb,var(--ds-acento)_35%,transparent)] bg-[color-mix(in_srgb,var(--ds-acento)_12%,transparent)] text-[var(--ds-acento-texto)]" aria-hidden>
               {icone}
             </span>
             <span className="flex min-w-0 flex-col gap-0.5">
@@ -650,7 +650,7 @@ export function DialogoAcao({
         {confirmacaoExplicita ? (
           <label className="mk-simnao flex min-w-0 items-start gap-2 text-[13px]">
             <SimNao
-              className="mt-0.5 shrink-0 accent-red-600"
+              className="mt-0.5 shrink-0 accent-[var(--ds-erro)]"
               style={{ width: 20, height: 20 }}
               checked={ciente}
               disabled={enviando}
@@ -708,7 +708,7 @@ export function DialogoMotivos({ aberto, titulo, descricao, motivos, contexto = 
           </DialogTitle>
           <DialogDescription>{descricao}</DialogDescription>
         </DialogHeader>
-        <ul role="alert" className="min-w-0 list-disc space-y-1.5 rounded-md border border-amber-300 bg-amber-50 p-3 pl-7 text-[13px] text-amber-900" data-testid="dialogo-bloqueio-motivos">
+        <ul role="alert" className="min-w-0 list-disc space-y-1.5 rounded-[var(--ds-r-card)] border border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] p-3 pl-7 text-[13px] text-[var(--ds-aviso-texto)]" data-testid="dialogo-bloqueio-motivos">
           {lista.length ? (
             lista.map((m, k) => (
               <li key={k} className="break-words" data-codigo={typeof m?.codigo === "string" ? m.codigo : undefined}>
@@ -719,7 +719,7 @@ export function DialogoMotivos({ aberto, titulo, descricao, motivos, contexto = 
             <li className="break-words">O servidor não liberou esta ação agora. Recarregue o lançamento e tente de novo.</li>
           )}
         </ul>
-        {rodape ? <div className="min-w-0 text-[12px] text-[var(--mg-text-2,#475569)]">{rodape}</div> : null}
+        {rodape ? <div className="min-w-0 text-[12px] text-[var(--ds-texto-2)]">{rodape}</div> : null}
         <DialogFooter className="gap-2 sm:gap-2">
           <button type="button" className={BOTAO_SECUNDARIO} onClick={onFechar} data-testid="dialogo-bloqueio-fechar">
             Entendi

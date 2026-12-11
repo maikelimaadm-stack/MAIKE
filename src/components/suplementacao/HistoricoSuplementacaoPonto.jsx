@@ -114,7 +114,7 @@ export default function HistoricoSuplementacaoPonto({ pontoId, pontoNome, ponto,
   const contagem = isLoading || falhou ? null : eventos.length;
   const noDialogo = useTituloDoHistorico("Histórico do Cocho", contagem);
   // Fora do diálogo (sem cabeçalho para o título), o título fica na barra.
-  const barra = noDialogo ? null : <h3 className="text-sm font-semibold text-slate-900">{`Histórico do Cocho${contagem != null ? ` (${contagem})` : ""}`}</h3>;
+  const barra = noDialogo ? null : <h3 className="text-sm font-semibold text-[color:var(--ds-texto)]">{`Histórico do Cocho${contagem != null ? ` (${contagem})` : ""}`}</h3>;
 
   if (isLoading) return <MolduraHistorico barra={barra} estado={<EstadoHistorico tipo="carregando" />} />;
 
@@ -123,7 +123,7 @@ export default function HistoricoSuplementacaoPonto({ pontoId, pontoNome, ponto,
   if (eventos.length === 0) return <MolduraHistorico barra={barra} estado={<EstadoHistorico />} />;
 
   const aviso = !CANCELAMENTO_COCHO_HABILITADO ? (
-    <div role="note" className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] text-amber-900">{MENSAGEM_ESTORNO_SUSPENSO}</div>
+    <div role="note" className="rounded-[var(--ds-r-campo)] border border-[color:var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] px-2 py-1.5 text-[11px] text-[color:var(--ds-aviso-texto)]">{MENSAGEM_ESTORNO_SUSPENSO}</div>
   ) : null;
 
   return (
@@ -166,7 +166,7 @@ export default function HistoricoSuplementacaoPonto({ pontoId, pontoNome, ponto,
             <CardMetricaEvento evento={evento} showProjecao={true} {...(nivel?.evento?.id != null && evento.id === nivel.evento.id ? projecaoDoCartaoDoNivel(nivel) : {})} />
 
             {evento.observacoes ? <LinhaHistorico rotulo="Observações">{evento.observacoes}</LinhaHistorico> : null}
-            {CANCELAMENTO_COCHO_HABILITADO && index === 0 && bloqueiosPorEvento[evento.id] && <div className="text-[10px] text-slate-400">O gado foi movimentado nas áreas deste cocho depois deste lançamento: ele não pode ser excluído.</div>}
+            {CANCELAMENTO_COCHO_HABILITADO && index === 0 && bloqueiosPorEvento[evento.id] && <div className="text-[10px] text-[color:var(--ds-texto-3)]">O gado foi movimentado nas áreas deste cocho depois deste lançamento: ele não pode ser excluído.</div>}
           </CartaoHistorico>
         );
       })}

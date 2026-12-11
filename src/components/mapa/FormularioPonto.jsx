@@ -90,7 +90,7 @@ export function ProdutoSuplementacaoSelect({ value, onChange }) {
       </SelectTrigger>
       <SelectContent>
         {produtos.map((produto) =>
-        <SelectItem key={produto.id} value={produto.nome_produto} className="text-xs">
+        <SelectItem key={produto.id} value={produto.nome_produto}>
             {produto.nome_produto}
           </SelectItem>
         )}
@@ -616,10 +616,10 @@ export default function FormularioPonto({
 
   return (
     <>
-      <div className={registro ? "w-full" : "bg-card text-card-foreground rounded-xl border shadow-sm border-slate-300"}>
+      <div className={registro ? "w-full" : "bg-card text-card-foreground rounded-[var(--ds-r-campo)] border shadow-[var(--ds-s1)] border-[var(--ds-borda)]"}>
         {registro ? null : (
-        <div className="flex flex-col space-y-1.5 p-6 bg-[#FAFCFE] border-b py-1 px-1">
-          <div className="text-sm font-semibold text-slate-900">{item ? 'Editar Ponto' : 'Novo Ponto'}</div>
+        <div className="flex flex-col space-y-1.5 p-6 bg-[var(--ds-superficie-2)] border-b py-1 px-1">
+          <div className="text-sm font-semibold text-[var(--ds-texto)]">{item ? 'Editar Ponto' : 'Novo Ponto'}</div>
         </div>
         )}
         <div className={registro ? "" : "p-1"}>
@@ -632,13 +632,13 @@ export default function FormularioPonto({
         <FL label="Tipo do ponto" required>
           <Select value={tipoSelecionado} onValueChange={(value) => {const opcao = tiposPonto.find((tipo) => tipo.valor === value);if (opcao) setFormData((prev) => ({ ...prev, configuracao_icone_id: opcao.iconeId, tipo: opcao.categoria }));}}>
             <SelectTrigger className="h-7 text-xs border-0 shadow-none focus:ring-0 bg-transparent"><SelectValue placeholder="Selecione o tipo do ponto" /></SelectTrigger>
-            <SelectContent>{tiposPonto.map((opcao) => <SelectItem key={opcao.valor} value={opcao.valor} className="text-xs">{opcao.categoria}</SelectItem>)}</SelectContent>
+            <SelectContent>{tiposPonto.map((opcao) => <SelectItem key={opcao.valor} value={opcao.valor}>{opcao.categoria}</SelectItem>)}</SelectContent>
           </Select>
         </FL>
 
         {ehCocho &&
             <div className="mk-mapa-form__secao space-y-3 border-t pt-3">
-            <div className="text-xs font-semibold text-slate-700">Dados do Cocho</div>
+            <div className="text-xs font-semibold text-[var(--ds-texto)]">Dados do Cocho</div>
 
             <div className="mk-mapa-form__grid grid grid-cols-1 lg:grid-cols-2 gap-3">
               <FL label="Setor" required>
@@ -649,18 +649,18 @@ export default function FormularioPonto({
                 }}>
                   <SelectTrigger className="h-7 text-xs border-0 shadow-none focus:ring-0 bg-transparent"><SelectValue placeholder="Selecione o setor" /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="__none__" className="text-xs">Selecione</SelectItem>
-                    {setores.map((setor) => <SelectItem key={setor.id} value={setor.id} className="text-xs">{setor.nome}</SelectItem>)}
+                    <SelectItem value="__none__">Selecione</SelectItem>
+                    {setores.map((setor) => <SelectItem key={setor.id} value={setor.id}>{setor.nome}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </FL>
               <div className="space-y-1 lg:col-span-2">
                 <Label className="text-xs">Pastos do cocho *</Label>
-                <div className="rounded-lg border border-slate-200 p-3 space-y-2">
+                <div className="rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] p-3 space-y-2">
                   <div className="flex items-center justify-end gap-2 flex-wrap">
                     <Button type="button" variant="outline" size="sm" className="h-7 text-xs" data-testid="ponto-selecionar-pastos" onClick={() => selecionarNoMapa("areas")}>{rotuloSelecionar("areas")}</Button>
                   </div>
-                  <div className="flex flex-col gap-1.5 max-h-20 overflow-y-auto pr-1">
+                  <div className="flex flex-col gap-1.5 max-h-48 overflow-y-auto pr-1">
                     {areasDoSetor.map((area) => {
                         const checked = formData.area_vinculada_ids?.includes(area.id);
                         const nomeArea = area.nome || area.area_vinculada_nome || `ÁREA ${area.numero_area || ''}`.trim();
@@ -669,7 +669,7 @@ export default function FormularioPonto({
                           <label key={area.id} className="flex items-start gap-2 py-1 text-xs cursor-pointer group">
                           <Checkbox checked={checked} onCheckedChange={(value) => toggleAreaVinculada(area.id, Boolean(value))} className="mt-0.5" />
                           <span className="flex flex-col leading-tight">
-                            <span className="font-medium text-slate-700 group-hover:text-emerald-700 transition-colors">{nomeArea}</span>
+                            <span className="font-medium text-[var(--ds-texto)] group-hover:text-[var(--ds-acento-texto)] transition-colors">{nomeArea}</span>
                             
                           </span>
                         </label>);
@@ -684,12 +684,12 @@ export default function FormularioPonto({
                   <Label className="text-xs">Depósito de onde sai o produto *</Label>
                   <Button type="button" variant="outline" size="sm" className="h-7 text-xs" data-testid="ponto-selecionar-deposito" onClick={() => selecionarNoMapa("deposito")}>{rotuloSelecionar("deposito")}</Button>
                 </div>
-                <div className="rounded-md border border-slate-300">
+                <div className="rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)]">
                   <Select value={formData.deposito_origem_id || "__none__"} onValueChange={(value) => setFormData((prev) => ({ ...prev, deposito_origem_id: value === "__none__" ? "" : value }))}>
                     <SelectTrigger className="h-7 text-xs border-0 shadow-none focus:ring-0 bg-transparent"><SelectValue placeholder="Selecione o depósito" /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="__none__" className="text-xs">{depositosDisponiveis.length ? "Selecione o depósito" : "Nenhum depósito cadastrado"}</SelectItem>
-                      {depositosDisponiveis.map((deposito) => <SelectItem key={deposito.id} value={deposito.id} className="text-xs">{deposito.nome_ponto}</SelectItem>)}
+                      <SelectItem value="__none__">{depositosDisponiveis.length ? "Selecione o depósito" : "Nenhum depósito cadastrado"}</SelectItem>
+                      {depositosDisponiveis.map((deposito) => <SelectItem key={deposito.id} value={deposito.id}>{deposito.nome_ponto}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
@@ -708,8 +708,8 @@ export default function FormularioPonto({
                 <Select value={formData.cobertura_cocho} onValueChange={(value) => setFormData((prev) => ({ ...prev, cobertura_cocho: value }))}>
                   <SelectTrigger className="h-7 text-xs border-0 shadow-none focus:ring-0 bg-transparent"><SelectValue placeholder="Selecione" /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="Coberto" className="text-xs">Coberto</SelectItem>
-                    <SelectItem value="Não Coberto" className="text-xs">Não Coberto</SelectItem>
+                    <SelectItem value="Coberto">Coberto</SelectItem>
+                    <SelectItem value="Não Coberto">Não Coberto</SelectItem>
                   </SelectContent>
                 </Select>
               </FL>
@@ -720,7 +720,7 @@ export default function FormularioPonto({
 
         {ehBebedouro &&
             <div className="mk-mapa-form__secao space-y-3 border-t pt-3">
-            <div className="text-xs font-semibold text-slate-700">Dados do Bebedouro</div>
+            <div className="text-xs font-semibold text-[var(--ds-texto)]">Dados do Bebedouro</div>
             <div className="mk-mapa-form__grid grid grid-cols-1 lg:grid-cols-2 gap-3">
               <FL label="Setor" required>
                 <Select value={formData.setor_id || '__none__'} onValueChange={(value) => {
@@ -730,25 +730,25 @@ export default function FormularioPonto({
                 }}>
                   <SelectTrigger className="h-7 text-xs border-0 shadow-none focus:ring-0 bg-transparent"><SelectValue placeholder="Selecione o setor" /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="__none__" className="text-xs">Selecione</SelectItem>
-                    {setores.map((setor) => <SelectItem key={setor.id} value={setor.id} className="text-xs">{setor.nome}</SelectItem>)}
+                    <SelectItem value="__none__">Selecione</SelectItem>
+                    {setores.map((setor) => <SelectItem key={setor.id} value={setor.id}>{setor.nome}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </FL>
               <div className="space-y-1 lg:col-span-2">
                 <Label className="text-xs">Pastos do bebedouro *</Label>
-                <div className="rounded-lg border border-slate-200 p-3 space-y-2">
+                <div className="rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] p-3 space-y-2">
                   <div className="flex items-center justify-end gap-2 flex-wrap">
                     <Button type="button" variant="outline" size="sm" className="h-7 text-xs" data-testid="ponto-selecionar-pastos" onClick={() => selecionarNoMapa("areas")}>{rotuloSelecionar("areas")}</Button>
                   </div>
-                  <div className="flex flex-col gap-1.5 max-h-20 overflow-y-auto pr-1">
+                  <div className="flex flex-col gap-1.5 max-h-48 overflow-y-auto pr-1">
                     {areasDoSetor.map((area) => {
                       const checked = formData.area_vinculada_ids?.includes(area.id);
                       const nomeArea = area.nome || area.area_vinculada_nome || `ÁREA ${area.numero_area || ''}`.trim();
                       return (
                         <label key={area.id} className="flex items-start gap-2 py-1 text-xs cursor-pointer group">
                           <Checkbox checked={checked} onCheckedChange={(value) => toggleAreaVinculada(area.id, Boolean(value))} className="mt-0.5" />
-                          <span className="font-medium text-slate-700 group-hover:text-emerald-700 transition-colors">{nomeArea}</span>
+                          <span className="font-medium text-[var(--ds-texto)] group-hover:text-[var(--ds-acento-texto)] transition-colors">{nomeArea}</span>
                         </label>
                       );
                     })}
@@ -759,7 +759,7 @@ export default function FormularioPonto({
                 <Select value={formData.tipo_bebedouro} onValueChange={(value) => setFormData((prev) => ({ ...prev, tipo_bebedouro: value }))}>
                   <SelectTrigger className="h-7 text-xs border-0 shadow-none focus:ring-0 bg-transparent"><SelectValue placeholder="Selecione" /></SelectTrigger>
                   <SelectContent>
-                    {["Caixa d’água", "Bebedouro australiano", "Concreto", "Tambor", "Natural", "Outro"].map((tipo) => <SelectItem key={tipo} value={tipo} className="text-xs">{tipo}</SelectItem>)}
+                    {["Caixa d’água", "Bebedouro australiano", "Concreto", "Tambor", "Natural", "Outro"].map((tipo) => <SelectItem key={tipo} value={tipo}>{tipo}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </FL>
@@ -770,7 +770,7 @@ export default function FormularioPonto({
                 <Select value={formData.origem_agua} onValueChange={(value) => setFormData((prev) => ({ ...prev, origem_agua: value }))}>
                   <SelectTrigger className="h-7 text-xs border-0 shadow-none focus:ring-0 bg-transparent"><SelectValue placeholder="Selecione" /></SelectTrigger>
                   <SelectContent>
-                    {["Poço", "Água encanada", "Mina", "Rio", "Represa", "Rede", "Outro"].map((origem) => <SelectItem key={origem} value={origem} className="text-xs">{origem}</SelectItem>)}
+                    {["Poço", "Água encanada", "Mina", "Rio", "Represa", "Rede", "Outro"].map((origem) => <SelectItem key={origem} value={origem}>{origem}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </FL>
@@ -786,14 +786,14 @@ export default function FormularioPonto({
 
         {ehDeposito &&
             <div className="mk-mapa-form__secao space-y-3 border-t pt-3">
-            <div className="text-xs font-semibold text-slate-700">Depósito de Suplementação</div>
+            <div className="text-xs font-semibold text-[var(--ds-texto)]">Depósito de Suplementação</div>
             <div className="mk-mapa-form__grid grid grid-cols-1 lg:grid-cols-2 gap-3">
               <FL label="Setor" required>
                 <Select value={formData.setor_id || '__none__'} onValueChange={(value) => setFormData((prev) => ({ ...prev, setor_id: value === '__none__' ? '' : value }))}>
                   <SelectTrigger className="h-7 text-xs border-0 shadow-none focus:ring-0 bg-transparent"><SelectValue placeholder="Selecione o setor" /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="__none__" className="text-xs">Selecione</SelectItem>
-                    {setores.map((setor) => <SelectItem key={setor.id} value={setor.id} className="text-xs">{setor.nome}</SelectItem>)}
+                    <SelectItem value="__none__">Selecione</SelectItem>
+                    {setores.map((setor) => <SelectItem key={setor.id} value={setor.id}>{setor.nome}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </FL>
@@ -826,9 +826,9 @@ export default function FormularioPonto({
 
       <Dialog open={progresso.show} onOpenChange={() => {}}>
         <DialogContent className="sm:max-w-md">
-          <DialogHeader><DialogTitle className="text-sm">Salvando...</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>Salvando...</DialogTitle></DialogHeader>
           <div className="space-y-2">
-            <p className="text-xs text-slate-600">{progresso.mensagem}</p>
+            <p className="text-xs text-[var(--ds-texto-2)]">{progresso.mensagem}</p>
             <Progress value={progresso.total ? progresso.atual / progresso.total * 100 : 0} className="w-full h-1.5" />
           </div>
         </DialogContent>
