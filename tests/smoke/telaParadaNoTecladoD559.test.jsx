@@ -17,6 +17,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { prenderTelaNoTeclado, focarSemRolar } from "@/lib/nativo/telaParadaNoTeclado";
 import BarraDePesquisaNoTeclado from "@/components/cadastro/base1/BarraDePesquisaNoTeclado";
+import CadastroBarraSelecao from "@/components/cadastro/base1/CadastroBarraSelecao";
 
 const RAIZ = path.resolve(__dirname, "../..");
 const ler = (/** @type {string} */ f) => fs.readFileSync(path.join(RAIZ, f), "utf8");
@@ -83,7 +84,7 @@ describe("T4: o Totais da tabela no lugar", () => {
   const css = ler("src/styles/base1-design-ajustes.css");
   it("folga 0 sem a barra de seleção e 64px com ela", () => {
     expect(css).toMatch(/\.mg-shell__body \.mg-grid-wrap \{\s*--mk-folga-grade: 0px;\s*\}/);
-    expect(css).toMatch(/body:has\(\.mk-selbar\)[^{]*\.mg-grid-wrap \{\s*--mk-folga-grade: 64px;\s*\}/);
+    expect(css).toMatch(/body\.mk-com-selbar [^{]*\.mg-grid-wrap \{\s*--mk-folga-grade: 64px;\s*\}/);
   });
   it("o Totais preso a essa mesma distância do fundo", () => {
     expect(css).toMatch(/\.mg-grid tfoot :is\(th, td\) \{\s*bottom: var\(--mk-folga-grade\);\s*\}/);
@@ -91,6 +92,15 @@ describe("T4: o Totais da tabela no lugar", () => {
   });
 });
 
+
+describe("T4b: a marca da barra de seleção", () => {
+  it("a barra de seleção marca o body enquanto aparece (sem body:has)", () => {
+    const { unmount } = render(<CadastroBarraSelecao texto="1 selecionado" acoes={[{ key: "x", label: "Excluir", icon: null, onSelect: () => {} }]} />);
+    expect(document.body.classList.contains("mk-com-selbar")).toBe(true);
+    unmount();
+    expect(document.body.classList.contains("mk-com-selbar")).toBe(false);
+  });
+});
 
 describe("T5: a pesquisa como no app de referência", () => {
   it("o Cancelar é um botão redondo com o X, separado da cápsula, e os dois são de vidro", () => {

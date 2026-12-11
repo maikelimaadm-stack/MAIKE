@@ -20,6 +20,7 @@
 - `ds-celular-d521.css`: cápsula de 52 px e botão redondo de 52 px.
 - `ds-vidro.css`: a cápsula e o X são de vidro (o desfoque só existe neste arquivo, D-PROD-479).
 - `base1-design-ajustes.css`: a folga vira `--mk-folga-grade` (0, ou 64 px com a barra de seleção), e o Totais usa o mesmo recuo.
+- `CadastroBarraSelecao.jsx`: põe `body.mk-com-selbar` enquanto a barra aparece (sem `body:has()`, D-PROD-166).
 
 ## Testes
 

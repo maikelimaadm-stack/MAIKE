@@ -2156,7 +2156,7 @@ body.b1-tela .b1-fr-sheet__limpar {
   .cadastro-b1 .mg-shell--join-table:has(> :is(.mk-v2-linha, .mk-ferr)) > .mg-shell__body .mg-grid-wrap {
     --mk-folga-grade: 0px;
   }
-  body:has(.mk-selbar) .cadastro-b1 .mg-shell--join-table:has(> :is(.mk-v2-linha, .mk-ferr)) > .mg-shell__body .mg-grid-wrap {
+  body.mk-com-selbar .cadastro-b1 .mg-shell--join-table:has(> :is(.mk-v2-linha, .mk-ferr)) > .mg-shell__body .mg-grid-wrap {
     --mk-folga-grade: 64px;
   }
   .cadastro-b1 .mg-shell--join-table:has(> :is(.mk-v2-linha, .mk-ferr)) > .mg-shell__body .mg-grid-wrap::after {
