@@ -9,6 +9,8 @@ import Capacitor
 //
 // D-PROD-488 — o Salvar é verde, com o ✓ escuro (a cor do botão da página). Com uma janela da página por cima, a
 // barra escurece junto com o fundo da janela e o toque nela vai para a página (fecha a janela), como no sistema.
+//
+// D-PROD-564 — o voltar é só a seta do sistema ("chevron.left"), sem texto, sempre à esquerda.
 
 /// Um item de menu, como a página o descreve. Com `filhos`, é um grupo (submenu ou seção em linha).
 struct ItemDoMenuDoTopo: Equatable {
@@ -49,11 +51,15 @@ struct BotaoDoTopo: Equatable {
     /// D-PROD-488 — a cor do símbolo dentro do botão de destaque (o ✓ escuro sobre o verde).
     let corDoIcone: String?
     let menu: [ItemDoMenuDoTopo]
+    /// D-PROD-564 — o botão de voltar da página: só a seta, à esquerda.
+    let voltar: Bool
 
     init?(_ bruto: JSValue) {
         guard let objeto = bruto as? JSObject, let id = objeto["id"] as? String else { return nil }
         self.id = id
-        self.simbolo = (objeto["simbolo"] as? String) ?? "circle"
+        let simbolo = (objeto["simbolo"] as? String) ?? "circle"
+        self.simbolo = simbolo
+        self.voltar = (objeto["voltar"] as? Bool) ?? false
         self.rotulo = (objeto["rotulo"] as? String) ?? ""
         self.desativado = (objeto["desativado"] as? Bool) ?? false
         self.destaque = (objeto["destaque"] as? Bool) ?? false
@@ -99,6 +105,8 @@ final class TopoDoSistema {
         barra.standardAppearance = aparencia
         barra.scrollEdgeAppearance = aparencia
         barra.compactAppearance = aparencia
+        // D-PROD-564: tela empurrada a partir desta barra mostra o voltar só com a seta.
+        item.backButtonDisplayMode = .minimal
         barra.setItems([item], animated: false)
 
         botaoDoTitulo.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -125,18 +133,29 @@ final class TopoDoSistema {
             || antes?.menuDoTitulo != nova.menuDoTitulo {
             montarTitulo(nova)
         }
-        if antes == nil || antes?.esquerda != nova.esquerda {
-            item.leftBarButtonItems = nova.esquerda.map { criar($0) }
+        // D-PROD-564: o voltar vai sempre para a esquerda, antes dos outros.
+        let lados = TopoDoSistema.lados(nova)
+        let ladosAntes = antes.map { TopoDoSistema.lados($0) }
+        if ladosAntes == nil || ladosAntes?.esquerda != lados.esquerda {
+            item.leftBarButtonItems = lados.esquerda.map { criar($0) }
         }
-        if antes == nil || antes?.direita != nova.direita {
+        if ladosAntes == nil || ladosAntes?.direita != lados.direita {
             // A lista do sistema começa pela borda direita; a da página, pela esquerda.
-            item.rightBarButtonItems = nova.direita.reversed().map { criar($0) }
+            item.rightBarButtonItems = lados.direita.reversed().map { criar($0) }
         }
         atual = nova
     }
 
     func mostrar(_ visivel: Bool) {
         barra.isHidden = !visivel
+    }
+
+    /// Os botões de cada lado, com o voltar sempre primeiro à esquerda (D-PROD-564).
+    private static func lados(_ descricao: DescricaoDoTopo) -> (esquerda: [BotaoDoTopo], direita: [BotaoDoTopo]) {
+        let voltar = (descricao.esquerda + descricao.direita).filter { $0.voltar }
+        let esquerda = voltar + descricao.esquerda.filter { !$0.voltar }
+        let direita = descricao.direita.filter { !$0.voltar }
+        return (esquerda, direita)
     }
 
     /// D-PROD-488 — uma janela da página está por cima: a barra escurece junto com o fundo dela (`quanto` é o
@@ -198,6 +217,16 @@ final class TopoDoSistema {
 
     private func criar(_ botao: BotaoDoTopo) -> UIBarButtonItem {
         let pronto: UIBarButtonItem
+        if botao.voltar && !botao.girando && botao.menu.isEmpty {
+            // D-PROD-564: o voltar do sistema — só a seta, sem texto.
+            let id = botao.id
+            let seta = UIImage(systemName: "chevron.left", withConfiguration: UIImage.SymbolConfiguration(weight: .semibold))
+            let toque = UIAction { [weak self] _ in self?.aoTocar?(id) }
+            let volta = UIBarButtonItem(title: nil, image: seta, primaryAction: toque, menu: nil)
+            volta.isEnabled = !botao.desativado
+            volta.accessibilityLabel = botao.rotulo.isEmpty ? "Voltar" : botao.rotulo
+            return volta
+        }
         let imagem = UIImage(systemName: botao.simbolo) ?? UIImage(systemName: "circle")
         if botao.girando {
             let giro = UIActivityIndicatorView(style: .medium)

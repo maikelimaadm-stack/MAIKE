@@ -19,6 +19,8 @@ import { cn } from "@/lib/utils";
  * @param {(item: { id: string; label: string; secondary?: string }) => void} [props.onPickSuggestion]
  * @param {boolean} [props.doSistema] D-PROD-491: o desenho do campo de busca do iPhone (lupa à esquerda e o ⓧ de
  *   limpar à direita), usado na lista do celular. A regra (Enter aplica, a lista de sugestões, Cancelar) é a mesma.
+ * @param {() => void} [props.onDone] D-PROD-564: depois do ✓ (ou do Enter) — a lista recolhe a pesquisa de volta à lupa.
+ *   O X de limpar fica só dentro do campo (o "Cancelar" de fora saiu; o Esc continua voltando ao que estava aplicado).
  */
 export default function CadastroSearchPill({
   value,
@@ -31,6 +33,7 @@ export default function CadastroSearchPill({
   suggestions = [],
   onPickSuggestion,
   doSistema = false,
+  onDone = undefined,
 }) {
   const listId = useId();
   const wrapRef = useRef(null);
@@ -51,6 +54,7 @@ export default function CadastroSearchPill({
   const aplicar = (texto) => {
     onApply?.(typeof texto === "string" ? texto : value);
     setOpen(false);
+    onDone?.();
   };
 
   useEffect(() => {
@@ -181,16 +185,6 @@ export default function CadastroSearchPill({
           </ul>
           <div className="mg-search-suggest__footer">
             <span style={{ flexGrow: 1 }} />
-            <button
-              type="button"
-              className="tb-btn tb-btn-icon tb-btn-sm shrink-0"
-              title="Cancelar"
-              aria-label="Cancelar"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={cancelar}
-            >
-              <X className="h-4 w-4" />
-            </button>
             <button
               type="button"
               className="tb-btn tb-btn-icon tb-btn-green tb-btn-sm shrink-0"

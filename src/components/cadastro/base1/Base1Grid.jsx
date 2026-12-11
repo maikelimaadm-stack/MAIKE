@@ -13,11 +13,20 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { cn } from "@/lib/utils";
 import { MIN_COL_WIDTH } from "@/lib/cadastroBase1ColumnPrefs";
 import { fonteDaCelula, medirLarguraColuna } from "@/lib/larguraColuna";
-import { B1Popover, MenuList, MgCheck } from "./Base1Ui";
-import { trocaJanela } from "./janelaUnica";
+import { MgCheck } from "./Base1Ui";
+import MenuSuspenso from "@/components/common/MenuSuspenso";
 import { selectClickOf, ehToqueDuplo, useBlockNativeTextSelection } from "./selectClick";
 import { usePortalComprasSkin } from "./portalComprasSkinContext";
 import { travarRolagemNumSentido } from "@/lib/nativo/rolagemNumSentido";
+
+/** O símbolo do sistema de cada linha do menu "…" do cabeçalho (o pop-up do iPhone desenha o ícone por ele). */
+const SIMBOLO_DO_MENU_DA_COLUNA = Object.freeze({
+  filter: "line.3.horizontal.decrease.circle",
+  "clear-filter": "xmark.circle",
+  fit: "arrow.left.and.right",
+  freeze: "pin",
+  hide: "eye.slash",
+});
 
 /** Caixa de marcar da grade: 18px, como no design (D-PROD-164). */
 const CAIXA_DA_GRADE = Object.freeze({ width: 18, height: 18 });
@@ -123,7 +132,6 @@ export default function Base1Grid({
   const ths = React.useRef({});
   const trs = React.useRef({});
   const [lefts, setLefts] = React.useState({});
-  const [menuFor, setMenuFor] = React.useState(null);
   let pinnedCount = 0;
   while (pinnedCount < columns.length && columns[pinnedCount]?.pinned === "left") pinnedCount++;
   // D-PROD-527: no celular, no máximo uma coluna fixa além da seleção; com mais, sobrava só uma faixa estreita para
@@ -198,8 +206,8 @@ export default function Base1Grid({
   };
 
   const escolherNoMenu = (k, c, i, fitOn, isAnchor) => {
-    setMenuFor(null);
     if (k === "filter") onFilter?.(c.key);
+    if (k === "clear-filter") onClearFilter?.(c.key);
     if (k === "fit") aplicarAutoAjuste(c, i, fitOn);
     if (k === "freeze") onFreeze?.(isAnchor ? 0 : i + 1);
     if (k === "hide") onHide?.(c.key);
@@ -431,7 +439,10 @@ export default function Base1Grid({
                   : "Congelar coluna";
               const itens = [
                 ...(onFilter
-                  ? [{ key: "filter", label: "Abrir filtro avançado", icon: <Filter className="h-4 w-4" /> }]
+                  ? [{ key: "filter", label: abrirFiltroDireto ? "Filtrar" : "Abrir filtro avançado", icon: <Filter className="h-4 w-4" /> }]
+                  : []),
+                ...(onFilter && filterOn && onClearFilter
+                  ? [{ key: "clear-filter", label: "Limpar filtro", icon: <FilterX className="h-4 w-4" /> }]
                   : []),
                 ...(onAutoFit
                   ? [
@@ -454,7 +465,18 @@ export default function Base1Grid({
                 ...(onHide && columns.length > 1
                   ? [{ key: "hide", label: "Ocultar coluna", icon: <EyeOff className="h-4 w-4" /> }]
                   : []),
-              ];
+              ].filter((it) => !abrirFiltroDireto || it.key === "filter" || it.key === "clear-filter");
+              /** @type {import("@/lib/nativo/topoNativoIos").ItemDeMenu[]} */
+              const menuDaColuna = itens.length
+                ? [
+                    {
+                      id: `col:${c.key}`,
+                      titulo: "",
+                      emLinha: true,
+                      filhos: itens.map((it) => ({ id: it.key, titulo: it.label, simbolo: SIMBOLO_DO_MENU_DA_COLUNA[it.key] })),
+                    },
+                  ]
+                : [];
               return (
                 <th
                   key={c.key}
@@ -538,39 +560,23 @@ export default function Base1Grid({
                         ) : null}
                       </span>
                     ) : null}
-                    {abrirFiltroDireto ? (
-                      <button
-                        type="button"
-                        data-b1-col-menu={c.key}
-                        aria-label={`Abrir filtro da coluna ${c.label}`}
-                        aria-haspopup="menu"
+                    {menuDaColuna.length ? (
+                      // D-PROD-564: o "…" do cabeçalho abre o menu suspenso padrão (o do "Mais opções"): no iPhone o
+                      // pop-up do sistema, no resto o da página. "Filtrar" abre a janela do filtro presa ao botão.
+                      <MenuSuspenso
+                        menu={{
+                          itens: menuDaColuna,
+                          aoEscolher: (id) => escolherNoMenu(id, c, i, fitOn, isAnchor),
+                          iconeDe: (id) => itens.find((it) => it.key === id)?.icon ?? null,
+                        }}
+                        rotulo={abrirFiltroDireto ? `Abrir filtro da coluna ${c.label}` : `Abrir menu da coluna ${c.label}`}
+                        titulo={c.label}
+                        alinhar="start"
                         className={cn("th-menu", filterOn && "is-on")}
-                        onClick={() => onFilter(c.key)}
-                      >
-                        <MoreHorizontal className="h-3 w-3" strokeWidth={2.25} />
-                      </button>
-                    ) : itens.length ? (
-                      <B1Popover
-                        className={cn("w-52 p-1", portalSkin && "b1-portal-compras")}
-                        align="start"
-                        open={menuFor === c.key}
-                        onOpenChange={(o) => setMenuFor((m) => trocaJanela(m, c.key, o))}
-                        trigger={
-                          <button
-                            type="button"
-                            data-b1-col-menu={c.key}
-                            aria-label={`Abrir menu da coluna ${c.label}`}
-                            className="th-menu"
-                          >
-                            <MoreHorizontal className="h-3 w-3" strokeWidth={2.25} />
-                          </button>
-                        }
-                      >
-                        <MenuList
-                          onPick={(k) => escolherNoMenu(k, c, i, fitOn, isAnchor)}
-                          items={itens}
-                        />
-                      </B1Popover>
+                        classeDoMenu={cn("b1-col-menu", portalSkin && "b1-portal-compras")}
+                        botaoProps={{ "data-b1-col-menu": c.key }}
+                        icone={<MoreHorizontal className="h-3 w-3" strokeWidth={2.25} />}
+                      />
                     ) : null}
                   </div>
                   <span

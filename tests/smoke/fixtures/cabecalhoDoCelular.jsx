@@ -78,7 +78,8 @@ export async function escolherNoMenuDoCabecalho(nome) {
   const lista = await abrirMenuDoCabecalho('menu-da-tela');
   const titulo = within(lista)
     .queryAllByText(nome)
-    .find((el) => el.classList.contains('mk-fm__nome'));
+    // D-PROD-564: o ⚡ é o menu suspenso padrão (`mk-ms__nome`); a folha de menu (`mk-fm__nome`) continua valendo.
+    .find((el) => el.classList.contains('mk-ms__nome') || el.classList.contains('mk-fm__nome'));
   const opcao = titulo?.closest('[role="menuitem"], [role="menuitemradio"]');
   if (!opcao) throw new Error(`O "⋯" do cabeçalho não tem a opção "${nome}".`);
   await act(async () => {

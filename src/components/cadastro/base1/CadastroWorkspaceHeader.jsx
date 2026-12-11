@@ -1,5 +1,5 @@
 import React from "react";
-import { ArrowLeft } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 
 /**
  * Cabeçalho de página cadastro alinhado ao chrome Base1.
@@ -9,13 +9,15 @@ export default function CadastroWorkspaceHeader({ title, subtitle, isDetail, onB
     <header className="mg-card flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between px-3 py-2.5">
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         {isDetail && onBack ? (
+          // D-PROD-564: o voltar é só o ‹, à esquerda, como em todas as telas.
           <button
             type="button"
-            className="tb-btn tb-btn-gray w-fit gap-1 -ml-1"
+            className="tb-btn tb-btn-gray tb-btn-icon w-fit -ml-1"
             onClick={onBack}
+            aria-label="Voltar"
+            title="Voltar"
           >
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
-            Voltar à lista
+            <ChevronLeft className="h-4 w-4" aria-hidden />
           </button>
         ) : null}
         <h1 className="text-base font-semibold text-[var(--mg-text-1)] truncate">{title}</h1>

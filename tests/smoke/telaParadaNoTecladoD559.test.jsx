@@ -17,7 +17,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { prenderTelaNoTeclado, focarSemRolar } from "@/lib/nativo/telaParadaNoTeclado";
 import BarraDePesquisaNoTeclado from "@/components/cadastro/base1/BarraDePesquisaNoTeclado";
-import CadastroBarraSelecao from "@/components/cadastro/base1/CadastroBarraSelecao";
 
 const RAIZ = path.resolve(__dirname, "../..");
 const ler = (/** @type {string} */ f) => fs.readFileSync(path.join(RAIZ, f), "utf8");
@@ -93,27 +92,23 @@ describe("T4: o Totais da tabela no lugar", () => {
 });
 
 
-describe("T4b: a marca da barra de seleção", () => {
-  it("a barra de seleção marca o body enquanto aparece (sem body:has)", () => {
-    const { unmount } = render(<CadastroBarraSelecao texto="1 selecionado" acoes={[{ key: "x", label: "Excluir", icon: null, onSelect: () => {} }]} />);
-    expect(document.body.classList.contains("mk-com-selbar")).toBe(true);
-    unmount();
-    expect(document.body.classList.contains("mk-com-selbar")).toBe(false);
+describe("T4b: D-PROD-564 — a barra do modo de seleção saiu", () => {
+  it("o componente não existe mais e a lista não marca o body", () => {
+    expect(fs.existsSync(path.join(RAIZ, "src/components/cadastro/base1/CadastroBarraSelecao.jsx"))).toBe(false);
+    expect(ler("src/components/cadastro/base1/CadastroListaChrome.jsx")).not.toMatch(/CadastroBarraSelecao|mk-com-selbar/);
   });
 });
 
-describe("T5: a pesquisa como no app de referência", () => {
-  it("o Cancelar é um botão redondo com o X, separado da cápsula, e os dois são de vidro", () => {
-    render(<BarraDePesquisaNoTeclado aberta aoFechar={() => {}} valor="" aoMudar={() => {}} />);
-    const cancelar = screen.getByTestId("mk-pesquisa-teclado-cancelar");
-    expect(cancelar.getAttribute("aria-label")).toBe("Cancelar");
-    expect(cancelar.textContent).toBe("");
-    expect(cancelar.querySelector("svg")).toBeTruthy();
-    expect(cancelar.closest(".mk-pesquisa-teclado__pilula")).toBeNull();
+describe("T5: a pesquisa como no app de referência (D-PROD-564: sem o X fora do campo)", () => {
+  it("só a cápsula com o campo; o ⓧ de limpar fica dentro dela; o Esc cancela", () => {
+    const aoFechar = vi.fn();
+    render(<BarraDePesquisaNoTeclado aberta aoFechar={aoFechar} valor="abc" aoMudar={() => {}} />);
+    expect(screen.queryByTestId("mk-pesquisa-teclado-cancelar")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Cancelar" })).toBeNull();
+    const limpar = screen.getByRole("button", { name: "Limpar pesquisa" });
+    expect(limpar.closest(".mk-pesquisa-teclado__pilula")).not.toBeNull();
     const cel = ler("src/styles/ds-celular-d521.css");
-    expect(cel).toMatch(/\.mk-pesquisa-teclado__cancelar:not\([^)]*\) \{[^}]*width: 52px;[^}]*height: 52px;[^}]*border-radius: var\(--ds-r-pill\);/);
     expect(cel).toMatch(/\.mk-pesquisa-teclado__pilula:not\([^)]*\) \{[^}]*height: 52px;/);
-    expect(ler("src/styles/ds-vidro.css")).toMatch(/:where\(\.mk-pesquisa-teclado__pilula, \.mk-pesquisa-teclado__cancelar\)[^{]*\{[^}]*backdrop-filter: var\(--ds-blur\)/);
   });
 });
 

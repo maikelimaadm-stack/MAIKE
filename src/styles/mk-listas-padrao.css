@@ -1,0 +1,416 @@
+/* D-PROD-564 — listas do Base1 num padrão só (computador, site no celular e app).
+ *
+ * Pedido do proprietário: toda janela que abre uma lista (menus suspensos, "Mais opções", "⋯" do cabeçalho da tabela,
+ * condição do filtro, janelas da faixa de filtros e as folhas do celular) fica com o mesmo jeito da folha da conta:
+ * fundo cinza agrupado (--ds-bg) com grupos brancos arredondados (--ds-superficie, --ds-r-card) e linhas finas entre os
+ * itens (--ds-linha). Sem vidro e sem desfoque. O tema escuro vem dos mesmos tokens.
+ * A tabela ganha a linha cinza suave entre as linhas e em volta, e a caixa de marcar tem um formato só em todo lugar.
+ * Só a largura decide o tamanho do texto (17px no celular, 14px no computador) — vale igual no app e no site (R14).
+ *
+ * Os seletores levam `:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp)` para passar por cima das camadas antigas
+ * (ds-navegacao, base1-design, base1-design-ajustes, base1-iphone-d503), que usam até cinco ids.
+ */
+
+:root {
+  --mk-lp-texto: 14px;
+  --mk-lp-linha: 36px;
+  --mk-lp-raio-grupo: 10px;
+}
+@media (max-width: 767px) {
+  :root {
+    --mk-lp-texto: 17px;
+    --mk-lp-linha: 44px;
+    --mk-lp-raio-grupo: var(--ds-r-card);
+  }
+}
+
+/* ── 1. A janela: cinza agrupado, sem vidro ─────────────────────────────────────────────────────────────────────── */
+:is(
+  .mk-ms-pop,
+  .mk-menu-preso,
+  .mk-sel-pop.b1-lista-pop.b1-fr-pop,
+  .mk-sheet.mk-base1-sheet,
+  .mk-sheet.mk-config-sheet
+):not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+  background: var(--ds-bg) !important;
+  background-color: var(--ds-bg) !important;
+  background-image: none !important;
+  color: var(--ds-texto) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+:is(.mk-ms-pop, .mk-menu-preso, .mk-sel-pop.b1-lista-pop.b1-fr-pop):not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+  border: 1px solid var(--ds-linha) !important;
+  border-radius: var(--ds-r-menu) !important;
+  box-shadow: var(--ds-s2) !important;
+}
+
+/* ── 2. Menu suspenso padrão (MenuSuspenso: "Mais opções", "⋯" do cabeçalho) ────────────────────────────────────── */
+.mk-ms:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: min(70vh, 34rem);
+  padding: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.mk-ms__titulo:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+  padding: 2px 12px 4px;
+  color: var(--ds-texto-2);
+  font-size: 12px;
+  font-weight: 500;
+}
+.mk-ms__grupo:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp),
+.mk-menu-preso > [role="menu"]:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+  overflow: hidden;
+  border-radius: var(--mk-lp-raio-grupo);
+  background: var(--ds-superficie);
+}
+.mk-ms__linha:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp),
+.mk-menu-preso .mg-b1-menuitem:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: var(--mk-lp-linha);
+  margin: 0;
+  padding: 0 12px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: var(--ds-texto) !important;
+  font-size: var(--mk-lp-texto) !important;
+  font-weight: 400;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+/* linha fina entre os itens, começando no texto */
+.mk-ms__linha + .mk-ms__linha:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp)::before,
+.mk-menu-preso .mg-b1-menuitem + .mg-b1-menuitem:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp)::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 40px;
+  height: 1px;
+  background: var(--ds-linha);
+  content: "";
+}
+.mk-menu-preso .mg-b1-menuitem + .mg-b1-menuitem:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp)::before {
+  left: 12px;
+}
+:is(.mk-ms__linha, .mk-menu-preso .mg-b1-menuitem):is(:focus-visible, :active):not(:disabled):not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+  background: var(--ds-superficie-2) !important;
+  outline: none !important;
+}
+@media (hover: hover) and (pointer: fine) {
+  :is(.mk-ms__linha, .mk-menu-preso .mg-b1-menuitem):hover:not(:disabled):not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+    background: var(--ds-superficie-2) !important;
+  }
+}
+.mk-ms__icone:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  align-items: center;
+  justify-content: center;
+  color: var(--ds-texto-2);
+}
+.mk-ms__icone:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) svg {
+  width: 17px;
+  height: 17px;
+}
+.mk-ms__nome:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* a marca do escolhido vai à direita */
+.mk-ms__marca:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  color: var(--ds-acento-texto) !important;
+}
+.mk-menu-preso .mg-b1-menuitem > span:first-child:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+  order: 3;
+  color: var(--ds-acento-texto);
+}
+.mk-menu-preso .mg-b1-menuitem > span:first-child:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) svg {
+  color: var(--ds-acento-texto) !important;
+}
+.mk-ms__linha.is-destrutivo:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp),
+.mk-ms__linha.is-destrutivo .mk-ms__icone:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+  color: var(--ds-erro) !important;
+}
+.mk-ms__linha:disabled:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+  color: var(--ds-texto-3) !important;
+  cursor: default;
+}
+
+/* ── 3. Janelas da faixa de filtros e do filtro da coluna ───────────────────────────────────────────────────────── */
+/* as opções num grupo branco com linhas finas; a marca à direita */
+:is(.mk-sel-pop.b1-fr-pop, .mk-sheet.mk-base1-sheet) .b1-fr-lista:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: var(--mk-lp-raio-grupo) !important;
+  background: var(--ds-superficie) !important;
+  box-shadow: none !important;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+:is(.mk-sel-pop.b1-fr-pop, .mk-sheet.mk-base1-sheet) .b1-fr-lista .mk-sel-op.b1-fr-op:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+  position: relative;
+  min-height: var(--mk-lp-linha);
+  border-radius: 0 !important;
+  background: transparent !important;
+  font-size: var(--mk-lp-texto) !important;
+}
+:is(.mk-sel-pop.b1-fr-pop, .mk-sheet.mk-base1-sheet) .b1-fr-lista .b1-fr-op__txt:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+  font-size: var(--mk-lp-texto) !important;
+}
+.mk-sel-pop.b1-fr-pop .b1-fr-lista .b1-fr-op + .b1-fr-op:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp)::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 12px;
+  height: 1px;
+  background: var(--ds-linha);
+  content: "";
+}
+:is(.mk-sel-pop.b1-fr-pop, .mk-sheet.mk-base1-sheet) .b1-fr-lista .mk-sel-op.b1-fr-op:active:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+  background: var(--ds-superficie-2) !important;
+}
+@media (hover: hover) and (pointer: fine) {
+  .mk-sel-pop.b1-fr-pop .b1-fr-lista .mk-sel-op.b1-fr-op:hover:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+    background: var(--ds-superficie-2) !important;
+  }
+}
+:is(.mk-sel-pop.b1-fr-pop, .mk-sheet.mk-base1-sheet) .b1-fr-lista .b1-fr-op .b1-fr-box:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+  order: 9;
+  margin-left: auto;
+}
+
+/* as listas das outras folhas do celular (escolha de um valor, marcar vários) no mesmo grupo branco */
+.mk-sheet.mk-base1-sheet :is(.mgs__lista, .mk-map-multi-options):not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+  overflow: hidden auto;
+  border: 0 !important;
+  border-radius: var(--mk-lp-raio-grupo) !important;
+  background: var(--ds-superficie) !important;
+  box-shadow: none !important;
+}
+
+/* pesquisa no jeito do sistema: cápsula cinza, lupa à esquerda, sem borda e sem sombra */
+:is(.mk-sel-pop.b1-fr-pop, .mk-sheet.mk-base1-sheet) .b1-pq:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+  position: relative;
+  min-height: 36px !important;
+  height: 36px !important;
+  padding: 0 8px 0 32px !important;
+  border: 0 !important;
+  border-radius: var(--ds-r-pill, 999px) !important;
+  background: var(--ds-busca-fundo) !important;
+  box-shadow: none !important;
+}
+:is(.mk-sel-pop.b1-fr-pop, .mk-sheet.mk-base1-sheet) .b1-pq:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp)::before {
+  /* a lupa (desenhada pelo CSS para valer em todas as janelas sem mudar o campo) */
+  position: absolute;
+  top: 50%;
+  left: 11px;
+  width: 15px;
+  height: 15px;
+  background-color: var(--ds-texto-3);
+  content: "";
+  transform: translateY(-50%);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") center / contain no-repeat;
+  pointer-events: none;
+}
+:is(.mk-sel-pop.b1-fr-pop, .mk-sheet.mk-base1-sheet) .b1-pq:focus-within:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+  background: var(--ds-busca-fundo) !important;
+  box-shadow: none !important;
+}
+:is(.mk-sel-pop.b1-fr-pop, .mk-sheet.mk-base1-sheet) .b1-pq .b1-pq__in:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+  font-size: var(--mk-lp-texto) !important;
+}
+@media (max-width: 767px) {
+  /* 16px ou mais no campo: o aparelho não aproxima a tela ao tocar */
+  :is(.mk-sel-pop.b1-fr-pop, .mk-sheet.mk-base1-sheet) .b1-pq:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+    min-height: 38px !important;
+    height: 38px !important;
+  }
+}
+
+/* pílula ligada: só o nome do filtro; com mais de um valor, a contagem num círculo */
+.b1-fr-chip__n:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+  display: inline-flex;
+  min-width: 18px;
+  height: 18px;
+  margin-left: 6px;
+  padding: 0 5px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--ds-acento-sobre);
+  color: var(--ds-acento);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* ── 4. Tabela: linha cinza suave entre as linhas e em volta ───────────────────────────────────────────────────── */
+:is(.cadastro-b1, body.b1-tela) .mg-grid-wrap:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+  border: 1px solid var(--ds-linha) !important;
+  border-radius: var(--mk-lp-raio-grupo);
+}
+:is(.cadastro-b1, body.b1-tela) .mg-grid tbody tr:not(.mg-grid-virt-spacer) > td:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+  border-bottom: 1px solid var(--ds-linha) !important;
+}
+:is(.cadastro-b1, body.b1-tela) .mg-grid thead th:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+  border-bottom: 1px solid var(--ds-linha) !important;
+}
+
+/* ── 5. Caixa de marcar: um formato só (quadrado arredondado; verde cheio com o ✓ escuro) ───────────────────────── */
+:is(.cadastro-b1, body.b1-tela) .mg-check:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+  width: 18px !important;
+  height: 18px !important;
+  min-width: 18px !important;
+  min-height: 18px !important;
+  border: 1.5px solid var(--ds-borda-hover) !important;
+  border-radius: 5px !important;
+  background: var(--ds-superficie) !important;
+}
+:is(.cadastro-b1, body.b1-tela) :is(.mg-check.is-checked, .mg-check.is-indeterminate):not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+  border-color: var(--ds-acento) !important;
+  background: var(--ds-acento) !important;
+}
+:is(.cadastro-b1, body.b1-tela) .mg-check:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) svg {
+  color: var(--ds-acento-sobre) !important;
+  stroke: var(--ds-acento-sobre) !important;
+}
+:is(.cadastro-b1, body.b1-tela) .mg-check__dash:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+  background: var(--ds-acento-sobre) !important;
+}
+@media (max-width: 767px) {
+  /* no celular a caixa continua do mesmo tamanho, mas o toque pega 44px em volta dela */
+  :is(.cadastro-b1, body.b1-tela) .mg-check .mg-check__input:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+    inset: -13px;
+    width: auto;
+    height: auto;
+  }
+}
+
+/* ── 6. Configuração dos campos da lista e dos cartões: seções agrupadas ────────────────────────────────────────── */
+.mk-cfg-grupos:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 18px;
+  margin: -4px;
+  padding: 12px;
+  overflow-y: auto;
+  border-radius: var(--ds-r-card);
+  background: var(--ds-bg);
+}
+.mk-sheet .mk-cfg-grupos:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.mk-cfg-secao__titulo:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 12px 6px;
+  color: var(--ds-texto-2);
+  font-size: 12px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.mk-cfg-secao__aviso:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+  text-transform: none;
+  letter-spacing: 0;
+}
+.mk-cfg-grupo:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+  overflow: hidden;
+  border: 0 !important;
+  border-radius: var(--mk-lp-raio-grupo) !important;
+  background: var(--ds-superficie) !important;
+  box-shadow: none !important;
+}
+.mk-cfg-linha:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp),
+.mk-cfg-vazio:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--mk-lp-linha);
+  padding: 0 14px;
+  color: var(--ds-texto);
+  font-size: var(--mk-lp-texto);
+  line-height: 1.25;
+}
+.mk-cfg-linha:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+  width: 100%;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.mk-cfg-vazio:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+  color: var(--ds-texto-3);
+}
+.mk-cfg-linha + .mk-cfg-linha:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp)::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 14px;
+  height: 1px;
+  background: var(--ds-linha);
+  content: "";
+}
+.mk-cfg-linha:active:not(.is-disabled):not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp),
+.mk-cfg-linha:focus-visible:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+  background: var(--ds-superficie-2);
+}
+.mk-cfg-linha.is-disabled:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+  color: var(--ds-texto-3);
+  cursor: default;
+}
+.mk-cfg-linha__nome:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mk-cfg-linha__aviso:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+  color: var(--ds-texto-3);
+  font-size: 12px;
+}
+.mk-cfg-linha__marca:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  align-items: center;
+  justify-content: center;
+  color: var(--ds-acento-texto);
+}
+.mk-cfg-linha__marca:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.4;
+}

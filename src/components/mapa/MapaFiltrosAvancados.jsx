@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { FilterX } from "lucide-react";
 import MapaFiltroSelecao from "./MapaFiltroSelecao";
 import Chave from "@/components/ui/chave";
+import { listaComChaveDisponivel, useListaDoSistema } from "@/lib/nativo/listaDoSistema";
 import { filtroSemRestricao } from "@/lib/mapaFiltroSelecao";
 import { MapaFiltrosHeaderRightCtx, MapaFiltrosLimparCtx } from "./MapaFiltrosPainel";
 import { LEGENDA_FORRAGEM, MARCA_OLHO } from "@/domain/pastagem/farolForragem";
@@ -155,6 +156,25 @@ export default function MapaFiltrosAvancados({
   const todasAsCamadas = camadasDoMapa({ showAreas, setShowAreas, showPontos, setShowPontos, showLinhas, setShowLinhas, showLotes, setShowLotes, showTarefas, setShowTarefas, showCochos, setShowCochos, showDepositos, setShowDepositos, showAlertas, setShowAlertas, showUserLocation, setShowUserLocation, showNomesAreas, setShowNomesAreas, showHectaresAreas, setShowHectaresAreas, permissions });
   const availableLayers = painel ? todasAsCamadas.filter((item) => /** @type {readonly string[]} */ (painel.camadas).includes(item.id)) : todasAsCamadas;
 
+  // D-PROD-564 (padrão do sistema): no app do iPhone que desenha a chave do sistema, "Mostrar no mapa" abre a lista
+  // do sistema com as mesmas camadas, cada uma com a chave liga/desliga do sistema; cada troca liga ou desliga a
+  // camada na hora. No site, no Android, num app sem a chave e se o sistema não abrir: as chaves da página.
+  const [camadasAbertas, setCamadasAbertas] = React.useState(false);
+  const camadasNoSistema = availableLayers.length > 0 && listaComChaveDisponivel();
+  const camadasNaLista = useListaDoSistema({
+    aberta: camadasAbertas && camadasNoSistema,
+    titulo: "Mostrar no mapa",
+    opcoes: availableLayers.map((item) => ({ id: item.id, rotulo: item.label, tipo: "chave", ligado: Boolean(item.checked) })),
+    aoChavear: (id, ligado) => {
+      const camada = availableLayers.find((item) => item.id === id);
+      if (camada && Boolean(camada.checked) !== ligado) camada.onChange();
+    },
+    aoFechar: () => setCamadasAbertas(false),
+  });
+  // O sistema recusou a lista: as chaves da página aparecem no lugar.
+  const chavesDaPagina = !camadasNoSistema || (camadasAbertas && !camadasNaLista);
+  const ligadas = availableLayers.filter((item) => item.checked).length;
+
   // O "limpar" e o aviso de filtro ligado olham só os filtros que a aba mostra.
   const filtroDeAreaLigado = !filtroSemRestricao(filtroTipoCultura) || !filtroSemRestricao(filtroTipoPastagem);
   const filtroDeLoteLigado =
@@ -239,8 +259,22 @@ export default function MapaFiltrosAvancados({
               <span>Mostrar no mapa</span>
             </div>
             <div className="mk-map-layer-list" role="group" aria-label="Camadas">
+              {!chavesDaPagina &&
+            <button
+              type="button"
+              className="mk-chave-linha mk-map-layer-row"
+              aria-haspopup="dialog"
+              aria-expanded={camadasAbertas}
+              data-testid="mapa-camadas-do-sistema"
+              onClick={() => setCamadasAbertas(true)}>
+                  <span className="mk-chave-linha__txt">
+                    <span className="mk-chave-linha__nome mk-map-layer-row__txt">Camadas</span>
+                  </span>
+                  <span className="mk-map-layer-row__txt">{`${ligadas} de ${availableLayers.length}`}</span>
+                </button>
+            }
               {/* D-PROD-564: cada camada é uma linha "nome · chave" (o interruptor único do sistema). */}
-              {availableLayers.map((item) =>
+              {chavesDaPagina && availableLayers.map((item) =>
             <Chave
               key={item.label}
               className="mk-map-layer-row"

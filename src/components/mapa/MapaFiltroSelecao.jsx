@@ -4,6 +4,8 @@ import { Root as Popover, Content as PopoverContent, Trigger as PopoverTrigger, 
 import { useCelular } from '@/components/common/MobileSheet';
 import { focoFicaOndeEsta } from '@/components/cadastro/base1/janelaUnica';
 import { abrirMenuDoSistema, menuDoSistemaLigado } from '@/lib/nativo/menuDoSistema';
+import { listaDoSistemaDisponivel } from '@/lib/nativo/abasNativasIos';
+import { useListaDoSistema } from '@/lib/nativo/listaDoSistema';
 import { filtroSemRestricao } from '@/lib/mapaFiltroSelecao';
 import { cn } from '@/lib/utils';
 import '@/styles/mk-chave.css';
@@ -19,6 +21,10 @@ const LIMITE_SEM_PESQUISA = 8;
  * marca ou desmarca uma opção e o campo mostra "N selecionados". No site, no Android, num app sem o pop-up e se o
  * sistema não abrir, abre o menu da página, com o ✓ à esquerda das marcadas; ele fica aberto enquanto se marca e
  * fecha ao tocar fora ou com Esc. A primeira opção ("Todos") é o filtro sem restrição: marcá-la limpa a escolha.
+ *
+ * D-PROD-564 (padrão do sistema) — no app do iPhone com a lista do sistema, o campo abre a lista do sistema que marca
+ * vários (as mesmas opções, na mesma ordem): pesquisa do sistema na lista longa, letras do sistema e a caixa de
+ * marcar do sistema; cada toque marca ou desmarca na hora e a folha fecha no Concluir. Sem ela, o pop-up acima.
  */
 export default function MapaFiltroSelecao({ value, onChange, children, className = '', 'aria-label': rotulo }) {
   const [busca, setBusca] = React.useState('');
@@ -54,6 +60,24 @@ export default function MapaFiltroSelecao({ value, onChange, children, className
     else marcar(valor);
   };
   const celular = useCelular();
+  // D-PROD-564: no app do iPhone com a lista do sistema, o menu do celular é a lista do sistema que marca vários.
+  const naLista = useListaDoSistema({
+    aberta: celular && aberta && listaDoSistemaDisponivel(),
+    titulo: rotulo || '',
+    opcoes: opcoes.map((o) => ({ id: o.value, rotulo: o.label })),
+    marcados: todas ? (padrao ? [padrao.value] : []) : selecionados,
+    multipla: true,
+    aoMarcar: (ids) => {
+      // "Todos" acabou de ser marcado: limpa. Senão, as marcadas sem o "Todos" (nenhuma: volta ao "Todos").
+      const semTodos = ids.filter((v) => v !== padrao?.value);
+      if (padrao && ids.includes(padrao.value) && !todas) onChange({ target: { value: padrao.value } });
+      else onChange({ target: { value: semTodos.length ? semTodos : padrao?.value } });
+    },
+    aoFechar: () => {
+      setAberta(false);
+      setBusca('');
+    },
+  });
   const pesquisavel = opcoes.length > LIMITE_SEM_PESQUISA;
   const termo = busca.toLocaleLowerCase('pt-BR');
   const visiveis = opcoes.slice(1).filter(o => o.label.toLocaleLowerCase('pt-BR').includes(termo));
@@ -64,7 +88,7 @@ export default function MapaFiltroSelecao({ value, onChange, children, className
       setBusca('');
     };
     const abrir = async () => {
-      if (!menuDoSistemaLigado()) {
+      if (listaDoSistemaDisponivel() || !menuDoSistemaLigado()) {
         setAberta(true);
         return;
       }
@@ -104,7 +128,7 @@ export default function MapaFiltroSelecao({ value, onChange, children, className
       </button>
     );
     return (
-      <Popover open={aberta} onOpenChange={(o) => (o ? abrir() : fechar())}>
+      <Popover open={aberta && !naLista} onOpenChange={(o) => (o ? abrir() : fechar())}>
         <PopoverTrigger asChild>
           <button ref={botao} type="button" role="combobox" aria-label={rotulo} aria-haspopup="menu" aria-expanded={aberta} className={cn(className, 'mk-mapa-menu__campo')}>
             <span>{texto || padrao?.label}</span><ChevronsUpDown aria-hidden size={14} />

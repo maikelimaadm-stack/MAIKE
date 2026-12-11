@@ -147,7 +147,7 @@ const semBarra = () => expect(screen.queryByTestId("mk-pesquisa-teclado")).toBeN
 const campo = () => /** @type {HTMLInputElement} */ (screen.getByTestId("mk-pesquisa-teclado-campo"));
 const digitar = (/** @type {string} */ texto) => fireEvent.change(campo(), { target: { value: texto } });
 
-/** Abre o ⚡ junto do Novo e devolve a folha dos itens. */
+/** Abre o ⚡ junto do Novo e devolve o menu dos itens. */
 async function abrirRaio() {
   await act(async () => {
     fireEvent.click(within(screen.getByTestId("mk-dial-extras")).getByTestId("menu-da-tela"));
@@ -182,7 +182,8 @@ describe("S2 — o Enter aplica; a lupa marcada; o \"Limpar pesquisa\" do ⚡", 
     expect(lupa().classList.contains("is-filter-on")).toBe(false);
     // sem pesquisa aplicada, o ⚡ não tem "Limpar pesquisa"
     expect(within(await abrirRaio()).queryByRole("menuitem", { name: /Limpar pesquisa/ })).toBeNull();
-    fireEvent.click(within(screen.getByRole("dialog", { name: "Mais opções" })).getByTestId("folha-concluido"));
+    // D-PROD-564: o ⚡ é um menu suspenso; o Esc fecha sem escolher
+    fireEvent.keyDown(screen.getByTestId("menu-da-tela-itens"), { key: "Escape" });
     await waitFor(() => expect(screen.queryByTestId("menu-da-tela-itens")).toBeNull());
 
     fireEvent.click(lupa());
@@ -223,7 +224,7 @@ describe("S3 — o \"Cancelar\" volta ao que estava aplicado", () => {
     fireEvent.click(lupa());
     expect(campo().value).toBe("angus");
     digitar("bra");
-    fireEvent.click(screen.getByTestId("mk-pesquisa-teclado-cancelar"));
+    fireEvent.keyDown(campo(), { key: "Escape" }); // D-PROD-564: sem o X redondo; o Esc cancela
     semBarra();
     expect(espioes.mudar).toHaveBeenLastCalledWith("angus");
     expect(espioes.aplicar).toHaveBeenLastCalledWith("angus");

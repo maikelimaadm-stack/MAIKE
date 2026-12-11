@@ -136,7 +136,7 @@ describe("L1 — celular: a busca atrás da lupa da pilha flutuante, em cima do 
     expect(ferramentas.classList.contains("is-com-busca")).toBe(false);
     expect(document.body.classList.contains("mk-busca-aberta")).toBe(false);
     expect(screen.queryByLabelText("Abrir pesquisa")).toBeNull();
-    fireEvent.click(within(barra).getByTestId("mk-pesquisa-teclado-cancelar"));
+    fireEvent.keyDown(within(barra).getByRole("searchbox"), { key: "Escape" }); // D-PROD-564: sem o X redondo; o Esc cancela
     await waitFor(() => expect(screen.queryByTestId("mk-pesquisa-teclado")).toBeNull());
     expect(screen.getByTestId("busca-da-tela").getAttribute("aria-expanded")).toBe("false");
     // nada estava aplicado: o "Cancelar" volta para o vazio
@@ -327,7 +327,7 @@ describe("L3 — o botão próprio da tela no celular", () => {
     expect(incluir).toHaveBeenCalledTimes(1);
   });
 
-  it("ação do registro marcado: vai para a barra do modo de seleção, ao lado de Excluir (D-PROD-503)", () => {
+  it("ação do registro marcado: fica no botão flutuante, ao lado de Excluir (D-PROD-564: sem a barra do modo de seleção)", () => {
     tela(true);
     const editarArea = vi.fn();
     montar({
@@ -338,12 +338,11 @@ describe("L3 — o botão próprio da tela no celular", () => {
       extraToolbarNoFlutuante: [{ key: "editar-mapa", label: "Editar área", icon: <span />, onSelect: editarArea }],
     });
     expect(screen.queryByRole("button", { name: "Editar ▾" })).toBeNull();
-    // o "+" sai; só a cápsula da troca e do ⚡ fica, acima da barra de seleção (D-PROD-522)
-    expect(document.querySelector(".mk-dial__fab")).toBeNull();
-    const barra = screen.getByTestId("mk-selbar");
-    const nomes = within(barra).queryAllByRole("button").map((b) => b.textContent?.trim());
-    expect(nomes).toEqual(["Editar área", "Excluir"]);
-    fireEvent.click(within(barra).getByRole("button", { name: "Editar área" }));
+    // D-PROD-564: a barra do modo de seleção saiu; a ação do marcado vai para o botão flutuante, junto do Excluir
+    expect(screen.queryByTestId("mk-selbar")).toBeNull();
+    const dial = screen.getByTestId("mk-dial");
+    expect(within(dial).getByRole("button", { name: "Excluir" })).toBeTruthy();
+    fireEvent.click(within(dial).getByRole("button", { name: "Editar área" }));
     expect(editarArea).toHaveBeenCalledTimes(1);
   });
 
@@ -425,12 +424,14 @@ describe("L5 — o ⚡ da linha das ferramentas", () => {
     expect(screen.queryByTestId("menu-da-tela")).toBeNull();
   });
 
-  it("em todo celular: a mesma folha abre na página, com o título da seção, o ✓ e o Concluído", () => {
+  it("em todo celular: o mesmo menu suspenso abre na página, preso ao botão, com o título da seção e o ✓ (D-PROD-564)", () => {
     const aoEscolher = vi.fn();
     render(<MenuDaTela menu={{ itens, aoEscolher }} />);
     const botao = screen.getByRole("button", { name: "Mais opções" });
+    expect(botao.getAttribute("aria-haspopup")).toBe("menu");
     fireEvent.click(botao);
     const menu = screen.getByTestId("menu-da-tela-itens");
+    expect(botao.getAttribute("aria-expanded")).toBe("true");
     expect(within(menu).getByText("Ver como")).toBeTruthy();
     const tabela = within(menu).getByRole("menuitemradio", { name: /Tabela/ });
     expect(tabela.getAttribute("aria-checked")).toBe("true");
@@ -438,16 +439,11 @@ describe("L5 — o ⚡ da linha das ferramentas", () => {
     fireEvent.click(within(menu).getByRole("menuitem", { name: /Exportar/ }));
     expect(aoEscolher).toHaveBeenCalledWith("item:export");
     expect(screen.queryByTestId("menu-da-tela-itens")).toBeNull();
-    // o cabeçalho da folha: o título à esquerda e o "Concluído" à direita (no lugar do ✕), que fecha
+    // não é mais uma folha: nada de "Concluído"; o Esc fecha sem escolher
     fireEvent.click(botao);
-    const folha = /** @type {HTMLElement} */ (screen.getByRole("dialog", { name: "Mais opções" }));
-    const cabecalhoDaFolha = /** @type {HTMLElement} */ (folha.querySelector(".mk-sheet__head--concluir"));
-    expect(cabecalhoDaFolha.firstElementChild?.textContent).toBe("Mais opções");
-    const concluido = within(cabecalhoDaFolha).getByTestId("folha-concluido");
-    expect(concluido.textContent).toBe("Concluído");
-    expect(cabecalhoDaFolha.lastElementChild).toBe(concluido);
-    expect(within(folha).queryByRole("button", { name: "Fechar" })).toBeNull();
-    fireEvent.click(concluido);
+    expect(screen.queryByRole("dialog", { name: "Mais opções" })).toBeNull();
+    expect(screen.queryByTestId("folha-concluido")).toBeNull();
+    fireEvent.keyDown(screen.getByTestId("menu-da-tela-itens"), { key: "Escape" });
     expect(screen.queryByTestId("menu-da-tela-itens")).toBeNull();
     expect(aoEscolher).toHaveBeenCalledTimes(1);
   });

@@ -118,6 +118,9 @@ function simboloDoBotao(botao) {
   return SIMBOLO_PADRAO;
 }
 
+/** D-PROD-564: o botão é o voltar da página (pelo nome que ele dá a quem ouve a tela)? */
+export const ehVoltar = (/** @type {string} */ rotulo) => /^\s*voltar\b/i.test(String(rotulo || ""));
+
 /** O botão está na tela (não escondido pelo estilo)? */
 function desenhado(/** @type {HTMLElement} */ no) {
   try {
@@ -160,10 +163,13 @@ export function lerTopo(ancora) {
     const selo = texto(botao.querySelector("[data-topo-selo]"));
     const corPropria = botao.hasAttribute("data-topo-cor") && icone ? corEmHex(getComputedStyle(icone).color) : undefined;
     const destaque = botao.classList.contains("mk-mhdr__round--salvar");
+    const rotulo = botao.getAttribute("aria-label") || botao.getAttribute("title") || texto(botao);
+    // D-PROD-564: o voltar da página é o voltar do sistema — só a seta, sempre à esquerda.
+    const voltar = !menu && ehVoltar(rotulo);
     const item = {
       id,
-      simbolo: simboloDoBotao(botao),
-      rotulo: botao.getAttribute("aria-label") || botao.getAttribute("title") || texto(botao),
+      simbolo: voltar ? "chevron.left" : simboloDoBotao(botao),
+      rotulo,
       desativado: Boolean(botao.disabled),
       destaque,
       girando,
@@ -172,9 +178,11 @@ export function lerTopo(ancora) {
       // D-PROD-488: o Salvar é o verde do botão da página, com o ✓ escuro (sem isso o sistema o pinta de azul).
       ...(destaque ? salvar : {}),
       ...(menu ? { menu: menu.itens } : {}),
+      ...(voltar ? { voltar: true } : {}),
     };
     const depoisDoCentro = centro ? Boolean(centro.compareDocumentPosition(botao) & Node.DOCUMENT_POSITION_FOLLOWING) : true;
-    (depoisDoCentro ? direita : esquerda).push(item);
+    if (voltar) esquerda.unshift(item);
+    else (depoisDoCentro ? direita : esquerda).push(item);
   }
 
   return {

@@ -118,7 +118,8 @@ describe("D-PROD-482 — o cabeçalho da página descrito para o sistema", () =>
     expect(descricao.titulo).toBe("Bebedouros");
     expect(descricao.subtitulo).toBe("Fazenda Boa Vista");
     expect(descricao.esquerda).toEqual([
-      { id: "b0", simbolo: "chevron.left", rotulo: "Voltar", desativado: false, destaque: false, girando: false },
+      // D-PROD-564: o voltar vai marcado — no sistema é só a seta, à esquerda.
+      { id: "b0", simbolo: "chevron.left", rotulo: "Voltar", desativado: false, destaque: false, girando: false, voltar: true },
     ]);
     expect(descricao.direita.map((b) => [b.id, b.simbolo, b.rotulo])).toEqual([
       ["b1", "icloud.and.arrow.up", "Sincronização: 3 aguardando envio"],

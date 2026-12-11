@@ -28,18 +28,16 @@ import {
 import { useCelular, useMediaQuery } from "@/components/common/MobileSheet";
 import { usePublishMobileShell } from "@/lib/mobileShellContext";
 import MenuDaTela from "@/components/common/MenuDaTela";
+import MenuSuspenso from "@/components/common/MenuSuspenso";
 import { pedirFiltroPorCampo } from "./filtroPorCampoBus";
 import CadastroSearchPill from "./CadastroSearchPill";
 import BarraDePesquisaNoTeclado from "./BarraDePesquisaNoTeclado";
 import CadastroMobileDial from "./CadastroMobileDial";
-import CadastroBarraSelecao from "./CadastroBarraSelecao";
-import { escolherNoMenuDaLista, itensDoMenuDaLista } from "./menuDaListaCelular";
+import { escolherNoMenuDaLista, itensDoMenuDaLista, itensDoMenuDoComputador } from "./menuDaListaCelular";
 import {
-  B1Popover,
   FluidSlot,
   IconBtn,
   IconeRaio,
-  MenuList,
   MgSelect,
   PillBtn,
   ViewSwitch,
@@ -51,6 +49,9 @@ import { ContagemNomesContext, FiltrosRapidosSlotContext } from "./FiltrosRapido
 import { NavegacaoDoRegistro, RegistroNavContext, temNavegacao } from "./registroNavBase1";
 import { trocaJanela } from "./janelaUnica";
 import { cn } from "@/lib/utils";
+
+/** O símbolo do sistema das ações dos marcados no menu "Mais opções" (D-PROD-564). */
+const SIMBOLO_DA_SELECAO = Object.freeze({ editar: "pencil", duplicar: "doc.on.doc", excluir: "trash" });
 
 /**
  * Chrome de listagem estilo Modelo Base1 (frota/equipamentos — CONTROLE-DE-ESTOQUE).
@@ -192,12 +193,20 @@ export default function CadastroListaChrome({
   const anySelected = selectedCount > 0;
   const [showChips, setShowChips] = useState(true);
   const [cardsPanel, setCardsPanel] = useState(null);
-  const [maisOpcoesOpen, setMaisOpcoesOpen] = useState(false);
   const [searchExpanded, setSearchExpanded] = useState(() => {
     if (joinTableToolbar) return false;
     return Boolean(searchValue);
   });
   const stripRef = useRef(null);
+  // Ações de quem está marcado (D-PROD-503). D-PROD-564: a barra de baixo do modo de seleção saiu ("não precisa, pode
+  // tirar pois já tem no botão de mais"): no celular elas ficam no botão flutuante, ao lado de "Novo" (como no
+  // registro em leitura), e no menu "Mais opções" (⚡), na seção dos marcados.
+  const acoesDaSelecao = /** @type {Array<{ key: string, label: string, icon: React.ReactNode, tone?: string, onSelect: () => void }>} */ ([
+    onEdit && oneSelected ? { key: "editar", label: "Editar", icon: <Pencil />, onSelect: onEdit } : null,
+    onDuplicate && oneSelected ? { key: "duplicar", label: "Duplicar", icon: <Copy />, onSelect: onDuplicate } : null,
+    ...(extraToolbarNoFlutuante ?? []),
+    onDelete && anySelected ? { key: "excluir", label: "Excluir", icon: <Trash2 />, tone: "red", onSelect: onDelete } : null,
+  ].filter(Boolean));
   // Lugar da faixa de filtros rápidos (a grade desenha nela por portal — D-PROD-164).
   const [filtrosRapidosSlot, setFiltrosRapidosSlot] = useState(/** @type {HTMLElement | null} */ (null));
   const [navNoFormulario, setNavNoFormulario] = useState(0);
@@ -358,10 +367,7 @@ export default function CadastroListaChrome({
     }
     if (k === "export") onExportCsv?.();
     if (k === "print") (onPrint ?? (() => window.print()))();
-    if (k === "cfg") {
-      setMaisOpcoesOpen(false);
-      onConfigureColumns?.();
-    }
+    if (k === "cfg") onConfigureColumns?.();
     if (k === "cards-layout") {
       setCardsPanel("layout");
     }
@@ -414,6 +420,17 @@ export default function CadastroListaChrome({
       : null,
   );
 
+  // D-PROD-564: o "Mais opções" do computador é o mesmo menu suspenso padrão do ⚡ do celular (`MenuSuspenso`).
+  const menuDoComputador = {
+    itens: itensDoMenuDoComputador(itensMenu),
+    aoEscolher: (/** @type {string} */ id) =>
+      escolherNoMenuDaLista(id, {
+        aoItem: (key) => {
+          if (itensMenu.some((i) => i.key === key && !i.disabled)) onMenu(key);
+        },
+      }),
+    iconeDe: (/** @type {string} */ id) => itensMenu.find((i) => `item:${i.key}` === id)?.icon ?? null,
+  };
   const maisOpcoesPopover = menuDisponivel ? (
     <div className="relative mg-toolbar__more">
       {onConfigureColumns ? (
@@ -424,28 +441,14 @@ export default function CadastroListaChrome({
           aria-hidden="true"
         />
       ) : null}
-      <B1Popover
-        open={maisOpcoesOpen}
-        onOpenChange={setMaisOpcoesOpen}
-        className={cn(
-          "mg-mais-opcoes flex w-64 min-w-[12rem] flex-col p-1.5",
-          skinAtivo && "b1-portal-compras",
-        )}
-        trigger={
-          <IconBtn aria-label="Mais opções" title="Mais opções">
-            <IconeRaio className="h-4 w-4" />
-          </IconBtn>
-        }
-      >
-        <MenuList
-          items={itensMenu}
-          onPick={(k) => {
-            setMaisOpcoesOpen(false);
-            onMenu(k);
-          }}
-        />
-      </B1Popover>
-      {celular && maisOpcoesOpen ? <div className="mg-mais-opcoes-scrim" aria-hidden /> : null}
+      <MenuSuspenso
+        menu={menuDoComputador}
+        rotulo="Mais opções"
+        className="tb-btn tb-btn-icon"
+        classeDoMenu={cn("mg-mais-opcoes", skinAtivo && "b1-portal-compras")}
+        botaoProps={{ "data-ds-interaction": "button" }}
+        icone={<IconeRaio className="h-4 w-4" />}
+      />
     </div>
   ) : null;
 
@@ -465,6 +468,7 @@ export default function CadastroListaChrome({
   const iconesDoMenu = {};
   for (const a of acoesDaTelaNoMenu) if (a.icon) iconesDoMenu[`tela:${a.key}`] = a.icon;
   for (const i of itensMenu) if (i.icon) iconesDoMenu[`item:${i.key}`] = i.icon;
+  for (const a of acoesDaSelecao) if (a.icon) iconesDoMenu[`sel:${a.key}`] = a.icon;
   // D-PROD-530 — no celular a lupa fica no alto da pilha flutuante, em cima da troca de visualização. O toque abre a
   // barra de pesquisa em cima do teclado (`BarraDePesquisaNoTeclado`): a lista filtra enquanto a pessoa digita. A lupa
   // fica marcada com uma pesquisa aplicada; o "Limpar pesquisa" do ⚡ e o ⓧ da barra a tiram.
@@ -483,6 +487,15 @@ export default function CadastroListaChrome({
             formas: null,
             acoesDaTela: acoesDaTelaNoMenu,
             itens: itensMenu,
+            selecao: recordMode
+              ? []
+              : acoesDaSelecao.map((a) => ({
+                  key: a.key,
+                  label: a.key === "excluir" && selectedCount > 1 ? `Excluir (${selectedCount})` : a.label,
+                  destrutivo: a.tone === "red",
+                  simbolo: SIMBOLO_DA_SELECAO[/** @type {keyof typeof SIMBOLO_DA_SELECAO} */ (a.key)],
+                })),
+            tituloDaSelecao: textoDaSelecao(selectedCount ?? 0),
           }),
           aoEscolher: (/** @type {string} */ id) =>
             escolherNoMenuDaLista(id, {
@@ -493,6 +506,7 @@ export default function CadastroListaChrome({
               aoItem: (key) => {
                 if (itensMenu.some((i) => i.key === key && !i.disabled)) onMenu(key);
               },
+              aoSelecao: (key) => acoesDaSelecao.find((a) => a.key === key)?.onSelect(),
             }),
           iconeDe: (/** @type {string} */ id) => iconesDoMenu[id] ?? null,
         }
@@ -576,12 +590,14 @@ export default function CadastroListaChrome({
           autoFocus
           suggestions={searchSuggestions}
           onPickSuggestion={onSearchSuggestionPick}
+          // D-PROD-564: o ✓ (ou o Enter) aplica e recolhe a pesquisa de volta à lupa, marcada se ficou pesquisa.
+          onDone={() => setSearchExpanded(false)}
         />
       ) : (
         <IconBtn
           aria-label="Abrir pesquisa"
           title="Pesquisar"
-          className={searchActive ? "is-filter-on" : undefined}
+          className={searchActive || searchCommittedValue ? "is-filter-on" : undefined}
           onClick={() => setSearchExpanded(true)}
         >
           <Search className="h-4 w-4" aria-hidden />
@@ -933,15 +949,6 @@ export default function CadastroListaChrome({
   const mostrados = filtrados ?? listados ?? 0;
   const textoTotal = textoDoTotal({ mostrados, totais: totais ?? mostrados, nomes: nomesContagem });
   const textoSelecao = textoDaSelecao(selectedCount ?? 0);
-  // Ações de quem está marcado (D-PROD-503). Na lista do celular elas vão para a barra de baixo do modo de seleção;
-  // no registro em leitura continuam no botão flutuante, ao lado de "Novo".
-  const acoesDaSelecao = [
-    onEdit && oneSelected ? { key: "editar", label: "Editar", icon: <Pencil />, onSelect: onEdit } : null,
-    onDuplicate && oneSelected ? { key: "duplicar", label: "Duplicar", icon: <Copy />, onSelect: onDuplicate } : null,
-    ...(extraToolbarNoFlutuante ?? []),
-    onDelete && anySelected ? { key: "excluir", label: "Excluir", icon: <Trash2 />, tone: "red", onSelect: onDelete } : null,
-  ].filter(Boolean);
-  const barraDeSelecao = !recordMode && acoesDaSelecao.length > 0;
   const listSummary = (recordMode && recordEditing) || celular || (recordMode && !desktop) ? null : (
     <div
       className="mg-summary no-print"
@@ -1040,14 +1047,10 @@ export default function CadastroListaChrome({
         </div>
       </div>
       {recordPager}
-      {/* D-PROD-530: com a barra de pesquisa aberta, a pilha flutuante sai (o teclado e a barra ocupam o pé) */}
-      {mobileV2 && buscaAberta ? null : mobileV2 && barraDeSelecao ? (
-        <>
-          <CadastroBarraSelecao texto={textoSelecao} acoes={acoesDaSelecao} />
-          {/* D-PROD-522: na seleção o "+" sai, mas a troca de visualização e o ⚡ ficam, acima da barra de seleção */}
-          {juntoDoNovo ? <CadastroMobileDial acoes={[]} extras={juntoDoNovo} acimaDaSelecao /> : null}
-        </>
-      ) : mobileV2 ? (
+      {/* D-PROD-530: com a barra de pesquisa aberta, a pilha flutuante sai (o teclado e a barra ocupam o pé).
+          D-PROD-564: sem barra do modo de seleção — na lista e no registro o mesmo botão flutuante, com as ações dos
+          marcados junto de "Novo". */}
+      {mobileV2 && buscaAberta ? null : mobileV2 ? (
         <CadastroMobileDial
           extras={juntoDoNovo}
           acoes={[
