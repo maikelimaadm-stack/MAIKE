@@ -824,7 +824,9 @@ export const BotaoFiltro = React.forwardRef(BotaoFiltroRender);
 BotaoFiltro.displayName = "BotaoFiltro";
 
 /**
- * @typedef {{ chave?: string, rotulo: string, icone?: IconeLucide | React.ComponentType<any>, onClick?: () => void, desabilitado?: boolean, title?: string, principal?: boolean }} Pilula
+ * @typedef {{ chave?: string, rotulo: string, icone?: IconeLucide | React.ComponentType<any>, onClick?: () => void, desabilitado?: boolean, title?: string, principal?: boolean, selo?: React.ReactNode, seloAlerta?: boolean, testId?: string }} Pilula
+ *   `selo` (D-PROD-540, opcional): o número ao lado do nome (ex.: etapas pendentes das Atividades); `seloAlerta` o
+ *   deixa vermelho (alguma atrasada). Sem selo, a pílula é a de sempre.
  */
 
 /**
@@ -846,6 +848,7 @@ export function RodapePilulas({ itens, rotulo = "Ações", className }) {
             disabled={off}
             title={p.title}
             onClick={off ? undefined : p.onClick}
+            data-testid={p.testId}
           >
             {Icone ? (
               <span className="mk-dp-pilula__ic" aria-hidden="true">
@@ -855,6 +858,7 @@ export function RodapePilulas({ itens, rotulo = "Ações", className }) {
             <span className="mk-dp-pilula__txt">
               <span className="mk-dp-pilula__nome">{p.rotulo}</span>
             </span>
+            {temBadgeAba(p.selo) ? <span className={cls("mk-dp-pilula__selo", p.seloAlerta && "is-alerta")} data-testid={p.testId ? `${p.testId}-selo` : undefined}>{p.selo}</span> : null}
           </button>
         );
       })}
