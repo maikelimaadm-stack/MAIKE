@@ -58,7 +58,7 @@ import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 import { useDiaCivil } from "@/hooks/useDiaCivil";
 import { useForragemDaFazenda } from "@/hooks/useForragemDaFazenda";
 import { listEmpresas } from "@/services/empresaService";
-import { lerFiltrosMapaGeral, salvarFiltrosMapaGeral, normalizarFiltrosMapa, camadasVisiveis, preferenciaAplicada } from "@/lib/mapaGeralFiltrosStorage";
+import { lerFiltrosMapaGeral, salvarFiltrosMapaGeral, normalizarFiltrosMapa, camadasVisiveis, preferenciaAplicada, tipoDeMapaSalvo } from "@/lib/mapaGeralFiltrosStorage";
 import { camadasDoFoco, focoEmVigor, focosPermitidos, painelDoFoco } from "@/lib/mapaFoco";
 import { useAuth } from "@/lib/AuthContext";
 import { useFiltroDoAssistente } from "@/hooks/useFiltroDoAssistente";
@@ -446,8 +446,10 @@ export default function MapaGeral({ ativo = true } = {}) {
     // Áreas e Lotes ligados). Nenhum valor do escopo anterior sobrevive; a
     // marca de carregado vai no MESMO lote de atualizações, então a gravação só
     // roda já com os valores deste escopo.
-    const st = normalizarFiltrosMapa(lerFiltrosMapaGeral(escopoFiltros));
-    setMapTypeState('satellite');
+    const salvo = lerFiltrosMapaGeral(escopoFiltros);
+    const st = normalizarFiltrosMapa(salvo);
+    // D-PROD-536: ruas/satélite como o usuário deixou (satélite sem preferência), no estado e no mapa base.
+    setMapType(tipoDeMapaSalvo(salvo));
     setShowAreas(st.showAreas);
     setShowNomesAreas(st.showNomesAreas);
     setShowHectaresAreas(st.showHectaresAreas);
@@ -477,7 +479,7 @@ export default function MapaGeral({ ativo = true } = {}) {
     setModoColoracao(st.modoColoracao);
     setEstiloPasto(st.estiloPasto);
     setFiltrosCarregados(escopoFiltros.chave);
-  }, [escopoFiltros]);
+  }, [escopoFiltros, setMapType]);
 
   useEffect(() => {
     // Só grava depois de a preferência DESTE usuário nesta empresa ter sido
