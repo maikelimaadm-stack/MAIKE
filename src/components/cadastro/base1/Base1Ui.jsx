@@ -128,7 +128,7 @@ export function ViewSwitch({ value, onChange, recordDisabled, cardsDisabled }) {
 
 /**
  * @param {object} props
- * @param {import('react').ReactNode} props.trigger
+ * @param {import('react').ReactNode} [props.trigger]
  * @param {boolean} [props.open]
  * @param {(o: boolean) => void} [props.onOpenChange]
  * @param {import('react').ReactNode} props.children
@@ -137,6 +137,10 @@ export function ViewSwitch({ value, onChange, recordDisabled, cardsDisabled }) {
  * @param {'start'|'center'|'end'} [props.align]
  * @param {string} [props.title]
  * @param {DOMRect | null} [props.anchorRect] âncora fixa (menu Mais opções) sem gatilho visível
+ * @param {{ current: Element | null } | null} [props.ancoraRef] D-PROD-535: âncora que acompanha um elemento da página
+ *   (o campo do `MenuPresoAoCampo`), sem gatilho visível
+ * @param {(e: Event) => void} [props.onOpenAutoFocus]
+ * @param {(e: Event) => void} [props.onCloseAutoFocus]
  */
 export function B1Popover({
   trigger,
@@ -148,10 +152,14 @@ export function B1Popover({
   align = "end",
   title,
   anchorRect = null,
+  ancoraRef = null,
+  onOpenAutoFocus = undefined,
+  onCloseAutoFocus = focoFicaOndeEsta,
 }) {
   const menuAnchored = Boolean(anchorRect);
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
+      {ancoraRef ? <PopoverAnchor virtualRef={/** @type {any} */ (ancoraRef)} /> : null}
       {menuAnchored ? (
         <PopoverAnchor asChild>
           <span
@@ -171,7 +179,8 @@ export function B1Popover({
       <PopoverContent
         align={align}
         sideOffset={6}
-        onCloseAutoFocus={focoFicaOndeEsta}
+        onOpenAutoFocus={onOpenAutoFocus}
+        onCloseAutoFocus={onCloseAutoFocus}
         className={cn(
           "cadastro-b1 mg-b1-glass-pop z-50 w-72 rounded-[14px] border-0 bg-transparent p-3 text-[12.5px] shadow-none outline-none",
           "data-[state=open]:animate-none data-[state=closed]:animate-none",

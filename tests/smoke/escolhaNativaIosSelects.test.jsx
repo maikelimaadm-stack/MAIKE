@@ -44,28 +44,31 @@ describe('B1Select', () => {
     return onChange;
   };
 
-  it('iOS: lista curta abre PELA METADE (D-PROD-501), nunca na folha de ações, e a escolha grava', async () => {
+  // D-PROD-535: a lista curta (sem pesquisa) abre presa ao campo, no pop-up da página (sem o pop-up do sistema).
+  it('celular: lista curta abre presa ao campo (D-PROD-535), nunca na folha, e a escolha grava', async () => {
     plataforma.v = 'ios';
     const onChange = await montar();
     await act(async () => {
       fireEvent.click(screen.getByRole('combobox'));
     });
-    expect(document.querySelector('.mk-sheet')?.getAttribute('data-detent')).toBe('medium');
-    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Alfa', 'Beta']);
-    fireEvent.click(screen.getByRole('option', { name: 'Beta' }));
+    expect(document.querySelector('.mk-sheet')).toBeNull();
+    expect(screen.getByRole('menu', { name: 'Campo' })).toBeTruthy();
+    expect(screen.getAllByRole('menuitemradio').map((o) => o.textContent)).toEqual(['Alfa', 'Beta']);
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Beta' }));
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ target: { value: 'b' } }));
-    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(screen.queryByRole('menu')).toBeNull();
   });
 
-  it('iOS: fechar sem escolher não muda nada', async () => {
+  it('celular: fechar sem escolher (Esc) não muda nada', async () => {
     plataforma.v = 'ios';
     const onChange = await montar();
     await act(async () => {
       fireEvent.click(screen.getByRole('combobox'));
     });
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+      fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
     });
+    expect(screen.queryByRole('menu')).toBeNull();
     expect(onChange).not.toHaveBeenCalled();
   });
 
@@ -78,13 +81,13 @@ describe('B1Select', () => {
     expect(screen.queryByRole('listbox')).toBeNull();
   });
 
-  it('web: o painel próprio abre, sem folha nativa', async () => {
+  it('web: o pop-up da página abre, sem folha nativa', async () => {
     plataforma.v = 'web';
     await montar();
     await act(async () => {
       fireEvent.click(screen.getByRole('combobox'));
     });
-    expect(screen.getByRole('listbox')).toBeTruthy();
+    expect(screen.getByRole('menu')).toBeTruthy();
   });
 });
 

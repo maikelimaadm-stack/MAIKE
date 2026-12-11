@@ -4,8 +4,8 @@
  *   C1: nem no app do iPhone a chave passa ao motor da página.
  *   C2: no iPhone, `ToggleSwitch` e `B1Switch` desenham o botão da web, com o mesmo valor, rótulo e troca.
  *   C3: desativada não troca; sem `onChange` só mostra o valor.
- *   C4: fora do iPhone nada muda: o botão da página, com as mesmas classes.
- *   C5: os estilos gerais de caixa de marcar não desenham por cima; só o arquivo liberado pergunta pela plataforma.
+ *   C4: fora do iPhone é a mesma peça: o interruptor único (D-PROD-536).
+ *   C5: a chave não pergunta pela plataforma; só o arquivo liberado pergunta.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -61,7 +61,7 @@ describe("D-PROD-521 — no iPhone a chave é a mesma da web", () => {
     render(<ToggleSwitch checked={false} onChange={aoMudar} ariaLabel="Mover todos?" />);
     const chave = screen.getByRole("switch", { name: "Mover todos?" });
     expect(chave.tagName).toBe("BUTTON");
-    expect(chave.className).toContain("mk-ios-switch");
+    expect(chave.className).toBe("mk-chave");
     expect(chave.getAttribute("aria-checked")).toBe("false");
     fireEvent.click(chave);
     expect(aoMudar).toHaveBeenCalledWith(true);
@@ -71,7 +71,7 @@ describe("D-PROD-521 — no iPhone a chave é a mesma da web", () => {
     render(<B1ChaveRow label="Ativo" checked onChange={aoMudarB1} showText />);
     const ativo = screen.getByRole("switch", { name: "Ativo" });
     expect(ativo.tagName).toBe("BUTTON");
-    expect(ativo.className).toBe("b1-switch");
+    expect(ativo.className).toBe("mk-chave");
     expect(screen.getByText("Sim")).toBeTruthy();
     expect(document.querySelector(".mk-chave-sistema")).toBeNull();
     fireEvent.click(ativo);
@@ -93,14 +93,14 @@ describe("D-PROD-521 — no iPhone a chave é a mesma da web", () => {
     expect(leitura.getAttribute("aria-checked")).toBe("true");
   });
 
-it("C4: fora do iPhone nada muda — o botão da página, com as mesmas classes", () => {
+it("C4: fora do iPhone é a mesma peça — o interruptor único (D-PROD-536)", () => {
     estado.plataforma = "web";
     const aoMudar = vi.fn();
     render(<ToggleSwitch checked onChange={aoMudar} ariaLabel="Mover todos?" />);
     const chave = screen.getByRole("switch", { name: "Mover todos?" });
     expect(chave.tagName).toBe("BUTTON");
-    expect(chave.className).toContain("mk-ios-switch");
-    expect(chave.className).toContain("is-on");
+    expect(chave.className).toBe("mk-chave");
+    expect(chave.getAttribute("aria-checked")).toBe("true");
     fireEvent.click(chave);
     expect(aoMudar).toHaveBeenCalledWith(false);
     cleanup();
@@ -108,20 +108,15 @@ it("C4: fora do iPhone nada muda — o botão da página, com as mesmas classes"
     render(<B1Switch checked={false} onChange={aoMudar} ariaLabel="Ativo" />);
     const ativo = screen.getByRole("switch", { name: "Ativo" });
     expect(ativo.tagName).toBe("BUTTON");
-    expect(ativo.className).toBe("b1-switch");
+    expect(ativo.className).toBe("mk-chave");
     expect(document.querySelector(".mk-chave-sistema")).toBeNull();
   });
 });
 
 describe("D-PROD-486 — o desenho e a paridade", () => {
-  it("C5: os estilos gerais de caixa de marcar saem de cima; só o arquivo liberado pergunta pela plataforma", () => {
-    const css = ler("src/styles/mk-toggles.css");
-    const regra = css.slice(css.indexOf('input[type="checkbox"].mk-chave-sistema:not(#mk-padrao),'));
-    expect(regra).toMatch(/appearance: auto;/);
-    expect(regra).toMatch(/width: auto;/);
-    expect(regra).toMatch(/background: none;/);
-    expect(regra).toContain('.mk-chave-sistema[aria-readonly="true"]:not(#mk-padrao) { pointer-events: none; }');
-
+  it("C5: a chave não pergunta pela plataforma; só o arquivo liberado pergunta", () => {
+    // D-PROD-536: a chave do motor da página (`input.mk-chave-sistema`) saiu; o estilo dela saiu junto.
+    expect(ler("src/styles/mk-toggles.css")).not.toContain("mk-chave-sistema");
     for (const arquivo of ["src/components/common/ChaveDoSistema.jsx", "src/components/common/ToggleSwitch.jsx", "src/components/cadastro/base1/B1Switch.jsx"]) {
       expect(ler(arquivo), arquivo).not.toMatch(/@capacitor\/core|getPlatform\s*\(|ehIos\s*\(|isAppNativo\s*\(/);
     }
