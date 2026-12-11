@@ -14311,19 +14311,7 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - Links: rodapé da entrada, menu da conta no computador e seção "Privacidade e ajuda" na folha da conta do celular e no pop-up do iPhone.
   - Rewrites: `/excluir-conta` e também `/Excluir-Conta` (cada palavra em maiúscula). Em produção, as quatro rotas davam 404 porque a branch ainda não estava na `main`.
 
-## D-PROD-533 — Celular: o voltar leva para a tela de onde a pessoa veio
-
-**Data:** 2026-12-11 · **Origem:** pedido do proprietário: "as telas não voltam no lugar certo" (testando a Minha conta e outras telas) · **Build novo do app:** não; chega pela atualização automática da página
-
-- **Decisão:**
-  1. O voltar do cabeçalho do celular (o mesmo do deslizar da borda e do voltar do Android) passa a olhar como a tela foi aberta. A tela aberta pela lista de Módulos continua voltando para as telas do módulo, como antes.
-  2. A tela aberta de outro lugar (o menu do usuário, outra tela, uma aba de baixo) volta para a tela de onde veio. Antes, a Minha conta e as Configurações Gerais abertas pelo menu do usuário voltavam para a lista de Módulos.
-  3. Sem tela anterior no app (um link aberto direto), o voltar abre os Módulos, como antes.
-  4. O `Layout` guarda as entradas do histórico abertas pela lista de Módulos (`location.key`); a escolha é feita na hora do toque.
-- **R14 (paridade):** o mesmo voltar no site no celular, no app do iPhone e no do Android.
-- **Não muda:** o voltar do registro (volta para a lista), o voltar dentro dos Módulos e o computador.
-- **Numeração:** a `main` indica `Próxima decisão: D-PROD-531`, que fica para a PR aberta #627; a D-PROD-532 é a da PR aberta #630 (tabela, registro e lançamento). Esta é a **D-PROD-533** e o marcador passa a D-PROD-534. Conferir de novo antes do merge (regra A5).
-- **Relatório:** [`MAIKE-VOLTAR-LUGAR-CERTO-D533-REPORT.md`](./MAIKE-VOLTAR-LUGAR-CERTO-D533-REPORT.md).
+<!-- Próxima decisão: D-PROD-534 -->
 
 ## D-PROD-530 — Celular: a pesquisa em cima do teclado e os botões fixos
 
