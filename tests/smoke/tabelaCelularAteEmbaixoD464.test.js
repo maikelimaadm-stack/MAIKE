@@ -60,7 +60,8 @@ function regras(css) {
 
 const TODAS = regras(CSS);
 const CELULAR = "@media (max-width: 639px)";
-const LISTA_V2 = ".cadastro-b1 .mg-shell--join-table:has(> .mk-v2-linha) >";
+// D-PROD-527: vale também para a barra de ferramentas atual (`.mk-ferr`).
+const LISTA_V2 = ".cadastro-b1 .mg-shell--join-table:has(> :is(.mk-v2-linha, .mk-ferr)) >";
 
 describe("D-PROD-464 — tabela do celular até embaixo, + por cima", () => {
   it("nenhuma regra põe padding embaixo no cartão da tabela da lista do celular", () => {
@@ -79,12 +80,12 @@ describe("D-PROD-464 — tabela do celular até embaixo, + por cima", () => {
     expect(r.corpo).toMatch(/padding-bottom:\s*96px\s*!important/);
   });
 
-  it("a tabela ganha a folga de 96px no fim da rolagem da grade, só no celular", () => {
+  it("a tabela ganha a folga do + com a cápsula (180px, D-PROD-527) no fim da rolagem da grade, só no celular", () => {
     const r = TODAS.find((x) => x.seletores.includes(`${LISTA_V2} .mg-shell__body .mg-grid-wrap::after`));
     expect(r, "regra da tabela").toBeTruthy();
     expect(r.media).toContain(CELULAR);
     expect(r.corpo).toMatch(/content:\s*""/);
     expect(r.corpo).toMatch(/display:\s*block/);
-    expect(r.corpo).toMatch(/height:\s*96px/);
+    expect(r.corpo).toMatch(/height:\s*180px/);
   });
 });

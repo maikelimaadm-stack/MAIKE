@@ -17,7 +17,6 @@ import { B1Popover, MenuList, MgCheck } from "./Base1Ui";
 import { trocaJanela } from "./janelaUnica";
 import { selectClickOf, ehToqueDuplo, useBlockNativeTextSelection } from "./selectClick";
 import { usePortalComprasSkin } from "./portalComprasSkinContext";
-import useTravaDeEixo from "@/hooks/useTravaDeEixo";
 
 /** Caixa de marcar da grade: 18px, como no design (D-PROD-164). */
 const CAIXA_DA_GRADE = Object.freeze({ width: 18, height: 18 });
@@ -119,7 +118,11 @@ export default function Base1Grid({
   const [menuFor, setMenuFor] = React.useState(null);
   let pinnedCount = 0;
   while (pinnedCount < columns.length && columns[pinnedCount]?.pinned === "left") pinnedCount++;
-  const frozenCount = Math.max(0, Math.min(Math.max(frozen, pinnedCount), columns.length));
+  // D-PROD-527: no celular, no máximo uma coluna fixa além da seleção; com mais, sobrava só uma faixa estreita para
+  // rolar para o lado e a tabela parecia travada.
+  const celular =
+    typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 639px)").matches;
+  const frozenCount = Math.max(0, Math.min(Math.max(frozen, pinnedCount), columns.length, celular ? 1 : columns.length));
   const selectCongelado = colunaSelecao && (selecaoSticky || frozenCount > 0);
   const comAcoes = colunaSelecao && typeof renderAcoesDaLinha === "function";
   const leftBase = selectCongelado ? (comAcoes ? SELECT_COLUMN_WIDTH_ACOES : SELECT_COLUMN_WIDTH) : 0;
@@ -272,8 +275,6 @@ export default function Base1Grid({
   const abrirFiltroDireto = referenceHeaders && onFilter && !referenceExtendedColumnMenu;
 
   const scrollRef = React.useRef(/** @type {HTMLDivElement|null} */ (null));
-  // D-PROD-524: no toque, o primeiro movimento decide o eixo (a tabela não escorrega para o lado ao rolar para baixo).
-  useTravaDeEixo(scrollRef);
   useBlockNativeTextSelection(scrollRef);
   const virtualizar = !loading && rows.length >= VIRTUALIZE_FROM && typeof renderDetalheDaLinha !== "function";
   const rowVirtualizer = useVirtualizer({
