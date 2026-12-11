@@ -1,7 +1,10 @@
 # MAIKE G4 — correção da entrega parcial
 
 Branch: `codex/maike-ds-g4-01-preview`. Base: `1ea005f2b87734ea4035a3a3de7869a55d5c7394`.
-Laboratório da branch: https://maike-git-codex-maik-43c54a-httpsgithubcommaikelimaadm-stackmak.vercel.app/designlab (confirmar após o deploy).
+Laboratório da branch: https://maike-git-codex-maik-43c54a-httpsgithubcommaikelimaadm-stackmak.vercel.app/designlab (verificado após o deploy).
+Prévia imutável verificada: https://maike-gcflsbteg-httpsgithubcommaikelimaadm-stackmak.vercel.app/designlab
+Código publicado: `f02574c1ace380bbdaab8f655a7c187a71de7cab`; deploy `dpl_AzRrC5jAF2ZgSuS7sqHtuBMWBGb7`, READY, ambiente Preview.
+Verificação publicada: login obrigatório, laboratório incluído no JS da prévia, API sem sessão = HTTP 401.
 Sem PR, merge, alteração de produção ou migration. Esta é uma fatia de fundação e comparação verificável,
 não uma declaração de migração de todos os componentes nem de certificação dos quatro sistemas operacionais.
 
@@ -79,6 +82,7 @@ descartável, com conta exclusiva de teste. Nenhuma conta ou base de produção 
 - Reteste das 13 suítes antes reprovadas: 267/268 passaram juntos; o único timeout foi no seletor com 1001 registros. O arquivo foi repetido isoladamente e seus 35 testes passaram, sem aumentar timeout. Resultado consolidado dessas suítes: 268 casos com observação de sucesso. Logs originais e retestes estão separados.
 - Backend: todos os 225 arquivos foram exercitados nos quatro shards oficiais, com PostgreSQL 16.13 descartável por cluster. Shards 1, 3 e 4: exit 0. Shard 2 teve 14 casos reprovados por alias de host local e allowlist ausente; as três suítes afetadas foram repetidas com o alias local e `FRONTEND_ORIGINS` da CI: 41 testes, 41 pass, exit 0. Consolidado: 2669 casos aprovados e 6 TODO preexistentes; nenhum TODO é apresentado como teste aprovado.
 - 38 testes direcionados de contratos/controlador/Lab passaram. Chromium: 19 verificações funcionais, inclusive login real no banco local, igualdade representativa de geometria em repouso, foco do modal, filtros, perfis e redução de movimento. A geometria espera o carregamento das fontes.
+- Checagem da hospedagem depois da correção da rota: PASS; 52 testes (38 G4 e 14 da regra de build), URL respondendo e login real obrigatório na publicação.
 - Build padrão sem laboratório: PASS, nenhum chunk/texto do Design Lab no bundle. O build de prévia habilita a rota apenas na branch autorizada.
 - Tipos do frontend: 196 diagnósticos herdados, sem regressão; backend: zero. Baselines e cobertura não foram alterados.
 - Não houve novo `verify:all` monolítico completo depois das correções. A evidência final é a matriz e os retestes acima; não é declarada certificação integral de release. Sem merge nem produção.

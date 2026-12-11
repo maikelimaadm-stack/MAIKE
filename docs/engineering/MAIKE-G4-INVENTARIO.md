@@ -1,6 +1,6 @@
 # G4 — inventário completo do checkout
 
-Base: `1ea005f2b87734ea4035a3a3de7869a55d5c7394`; 4100 arquivos rastreados, nenhum ausente.
+Código: `f02574c1ace380bbdaab8f655a7c187a71de7cab`; 4110 arquivos rastreados, nenhum ausente.
 
 Gerado por `scripts/dev/inventario-design-system.mjs`; JSON integral nas evidências da entrega. O inventário distingue existência de código de validação em aparelho.
 
@@ -66,7 +66,7 @@ Gerado por `scripts/dev/inventario-design-system.mjs`; JSON integral nas evidên
 | `src/styles/mk-toggles.css` | 147 | 114 | 42 |
 | `src/styles/mk-topnav.css` | 40 | 38 | 0 |
 | `src/styles/mk-unificado.css` | 689 | 350 | 85 |
-| `src/components/design-lab/design-lab.css` | 30 | 119 | 0 |
+| `src/components/design-lab/design-lab.css` | 32 | 129 | 0 |
 | `src/styles/ds-motion.css` | 17 | 7 | 5 |
 
 ## Componentes — todos os arquivos JSX de src/components
