@@ -6,7 +6,7 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, Responsi
 import { getMapaCachedData, refreshMapaCacheEntry } from "@/services/mapaCacheService";
 import { formatDateBR } from "../utils/pecuariaUtils";
 import { formatConsumoGramasCabDia, formatConsumoKgCabDia, formatQuantidadeTecnica } from "./formatters";
-import { calcularResumoHistorico, filtrarHistoricoPorMeses, montarSerieConsumoDiario, montarSerieMensal } from "./suplementacaoResumoUtils";
+import { calcularResumoHistorico, filtrarHistoricoPorMeses, juntarConsumoEsperado, montarSerieConsumoDiario, montarSerieMensal } from "./suplementacaoResumoUtils";
 import { linhasParaContar } from "@/domain/suplementacao/passagensDoCocho";
 function DesvioIndicador({ real, esperado }) {
   if (!esperado || esperado <= 0 || !real) return <span className="text-slate-400">-</span>;
@@ -54,18 +54,7 @@ export default function HistoricoSuplementacaoLote({ loteId, loteNome }) {
   const dadosGraficoMensal = useMemo(() => montarSerieMensal(historicoFiltrado), [historicoFiltrado]);
 
   // Enriquecer dados do gráfico com consumo esperado (quando disponível)
-  const dadosGraficoComEsperado = useMemo(() => {
-    return dadosGraficoConsumo.map((item) => {
-      const registro = historicoFiltrado.find(h => {
-        const dt = new Date(h.data_lancamento).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
-        return dt === item.data;
-      });
-      const esperado = registro?.consumo_esperado_pv_lote_kg && registro?.cabecas_na_area > 0
-        ? registro.consumo_esperado_pv_lote_kg / registro.cabecas_na_area
-        : 0;
-      return { ...item, esperado: esperado > 0 ? esperado : undefined };
-    });
-  }, [dadosGraficoConsumo, historicoFiltrado]);
+  const dadosGraficoComEsperado = useMemo(() => juntarConsumoEsperado(dadosGraficoConsumo, historicoFiltrado), [dadosGraficoConsumo, historicoFiltrado]);
 
   return (
     <div className="mk-hist">
