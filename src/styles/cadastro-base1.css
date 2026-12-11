@@ -1079,6 +1079,14 @@
   background: transparent;
 }
 
+/* D-PROD-527: no toque o ajuste de largura não funciona (só mouse) e o `touch-action: none` prendia o arrasto
+   para o lado começado no cabeçalho. */
+@media (pointer: coarse) {
+  .cadastro-b1 .mg-grid-resize-handle {
+    display: none;
+  }
+}
+
 /* Sem barra verde de arrasto — handle invisível (cursor col-resize permanece) */
 .cadastro-b1 .mg-grid thead th:hover .mg-grid-resize-handle,
 .cadastro-b1 .mg-grid-resize-handle:hover,

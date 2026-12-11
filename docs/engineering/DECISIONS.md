@@ -14311,6 +14311,20 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - Links: rodapé da entrada, menu da conta no computador e seção "Privacidade e ajuda" na folha da conta do celular e no pop-up do iPhone.
   - Rewrites: `/excluir-conta` e também `/Excluir-Conta` (cada palavra em maiúscula). Em produção, as quatro rotas davam 404 porque a branch ainda não estava na `main`.
 
+## D-PROD-527 — Celular: a tabela rola com o embalo do aparelho, sem a trava de eixo, e a última linha fica à vista
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: "minha tabela está bugada eu não gostei" · **Build novo do app:** não; chega pela atualização automática da página
+
+- **Decisão:**
+  1. Sai a trava de eixo em JS da D-PROD-524 (`useTravaDeEixo`). Ela reescrevia `scrollLeft`/`scrollTop` a cada evento de rolagem e brigava com o embalo nativo do iPhone e do Android: a tabela tremia e o arrasto rápido parava. A rolagem volta a ser só a do aparelho; o `overscroll-behavior: contain` da `.mg-grid-wrap` continua.
+  2. No celular (até 639 px), no máximo uma coluna fixa além da seleção, para as colunas presas não tomarem a largura da tela.
+  3. No toque (`pointer: coarse`), o puxador de largura da coluna some: ele só funciona com o mouse, e o `touch-action: none` dele prendia o arrasto começado no cabeçalho.
+  4. A folga embaixo da tabela e dos cartões vale também para as telas com a barra de ferramentas atual (`.mk-ferr`, D-PROD-521), e a da tabela passa a 180 px, a altura do + com a cápsula. Antes ela só existia com a barra antiga (`.mk-v2-linha`), e o + cobria as últimas linhas.
+- **R14 (paridade):** a mesma tabela no site no celular, no app do iPhone e no do Android.
+- **Não muda:** a medição das linhas (D-PROD-463), o voltar arrastando e o voltar do histórico desligado no iPhone (D-PROD-524).
+- **Numeração:** a `main` indica `Próxima decisão: D-PROD-526`, reservada pela PR aberta #623 (sincronização C3). Esta é a **D-PROD-527** e o marcador passa a D-PROD-528. Conferir de novo antes do merge (regra A5).
+- **Relatório:** [`MAIKE-CELULAR-TABELA-D527-REPORT.md`](./MAIKE-CELULAR-TABELA-D527-REPORT.md).
+
 ## D-PROD-525 — Celular: a linha da lista no modelo "Número em destaque" (ponto de cor, detalhe numa linha, número grande à direita)
 
 **Data:** 2026-12-11 · **Origem:** pedido do proprietário sobre os cartões ("modelo dos cards também não gostei, precisa melhorar"; "estão muito poluídas de informações… me dê modelos profissionais"); entre as três versões profissionais mostradas, ele escolheu a do número em destaque ("versão profissional, gostei do modelo B, pode implementar") · **Build novo do app:** não precisa (só página: chega pela atualização automática)
@@ -14413,4 +14427,4 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Não muda:** os lançamentos, o rebanho, o mapa e as FKs de autoria.
 - **Relatório:** [`MAIKE-EXCLUIR-CONTA-D512-REPORT.md`](./MAIKE-EXCLUIR-CONTA-D512-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-526 -->
+<!-- Próxima decisão: D-PROD-528 -->

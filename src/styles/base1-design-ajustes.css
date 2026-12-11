@@ -2145,7 +2145,7 @@ body.b1-tela .b1-fr-sheet__limpar {
   }
 
   /* Cards: a folga do + fica no fim da própria rolagem, para ele não cobrir o último card. */
-  .cadastro-b1 .mg-shell--join-table:has(> .mk-v2-linha) > .mg-shell__scroll {
+  .cadastro-b1 .mg-shell--join-table:has(> :is(.mk-v2-linha, .mk-ferr)) > .mg-shell__scroll {
     padding-bottom: 96px !important;
   }
 
@@ -2153,10 +2153,11 @@ body.b1-tela .b1-fr-sheet__limpar {
    * Tabela: a grade vai até embaixo e o + flutua por cima, como nos cards (D-PROD-464). A folga vai no fim da
    * rolagem da grade, não no cartão: com padding no cartão, a grade parava 96px antes e sobrava um vão branco.
    */
-  .cadastro-b1 .mg-shell--join-table:has(> .mk-v2-linha) > .mg-shell__body .mg-grid-wrap::after {
+  /* D-PROD-527: também com a barra .mk-ferr (D-PROD-521) e com a altura do + com a cápsula em cima (D-PROD-523). */
+  .cadastro-b1 .mg-shell--join-table:has(> :is(.mk-v2-linha, .mk-ferr)) > .mg-shell__body .mg-grid-wrap::after {
     content: "";
     display: block;
-    height: 96px;
+    height: 180px;
   }
 }
 
