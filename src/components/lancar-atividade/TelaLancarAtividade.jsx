@@ -214,6 +214,10 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
   const [maquinas, setMaquinas] = useState(maquinasFixas);
   const [pessoasFixas] = useState(() => maoDeObraInicial(apontamento));
   const [pessoas, setPessoas] = useState(pessoasFixas);
+  // D-PROD-565: só mostra o recurso que a etapa pede (o servidor recusa o resto); no editar, também o que já veio.
+  const pedeProdutos = etapa?.pede_produto === true || produtosFixos.length > 0;
+  const pedeMaquinas = etapa?.pede_maquina === true || maquinasFixas.length > 0;
+  const pedePessoas = etapa?.pede_mao_de_obra === true || pessoasFixas.length > 0;
   const [invalidos, setInvalidos] = useState(/** @type {string[]} */ ([]));
   const [erro, setErro] = useState(/** @type {string|null} */ (null));
   const [operationId] = useState(novaOperationId);
@@ -335,9 +339,9 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
 
   const repetir = () => {
     const r = montarRepeticao(lancamento.ultimo);
-    setProdutos(r.produtos.map((p) => ({ ...p, chave: novaChave("produto"), produto_id: String(p.produto_id), local_estoque_id: p.local_estoque_id ? String(p.local_estoque_id) : "", local_nome: "", lotes: null })));
-    setMaquinas(r.maquinas.map((m) => ({ ...m, chave: novaChave("maquina") })));
-    setPessoas(r.mao_de_obra.map((p) => ({ ...p, chave: novaChave("pessoa") })));
+    if (pedeProdutos) setProdutos(r.produtos.map((p) => ({ ...p, chave: novaChave("produto"), produto_id: String(p.produto_id), local_estoque_id: p.local_estoque_id ? String(p.local_estoque_id) : "", local_nome: "", lotes: null })));
+    if (pedeMaquinas) setMaquinas(r.maquinas.map((m) => ({ ...m, chave: novaChave("maquina") })));
+    if (pedePessoas) setPessoas(r.mao_de_obra.map((p) => ({ ...p, chave: novaChave("pessoa") })));
     setInvalidos([]);
   };
 
@@ -545,6 +549,7 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
         ) : null}
       </Cartao>
 
+      {pedeProdutos ? (
       <Cartao titulo={<>Produtos{produtos.length ? <span className="mk-ati__conta-tit">{produtos.length}</span> : null}</>} testId="atividade-produtos">
         {produtos.length ? (
           <div className="mk-ati__linhas">
@@ -570,7 +575,9 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
         )}
         <LancLoteAdicionar onClick={() => abrirItem("produtos", null)} testId="atividade-add-produto">Adicionar produto</LancLoteAdicionar>
       </Cartao>
+      ) : null}
 
+      {pedeMaquinas ? (
       <Cartao titulo={<>Máquinas{maquinas.length ? <span className="mk-ati__conta-tit">{maquinas.length}</span> : null}</>} testId="atividade-maquinas">
         {maquinas.length ? (
           <div className="mk-ati__linhas">
@@ -607,7 +614,9 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
         )}
         <LancLoteAdicionar onClick={() => abrirItem("maquinas", null)} disabled={maquinas.length >= MAQUINAS_MAX} testId="atividade-add-maquina">Adicionar máquina</LancLoteAdicionar>
       </Cartao>
+      ) : null}
 
+      {pedePessoas ? (
       <Cartao titulo={<>Mão de obra{pessoas.length ? <span className="mk-ati__conta-tit">{pessoas.length}</span> : null}</>} testId="atividade-pessoas">
         {pessoas.length ? (
           <div className="mk-ati__linhas">
@@ -635,6 +644,7 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
         )}
         <LancLoteAdicionar onClick={() => abrirItem("mao_de_obra", null)} disabled={pessoas.length >= MAO_DE_OBRA_MAX} testId="atividade-add-pessoa">Adicionar pessoa</LancLoteAdicionar>
       </Cartao>
+      ) : null}
 
       <CardObservacoes value={observacao} onChange={setObservacao} />
       {invalidos.length ? <LancLoteAviso tom="vermelho" role="alert" data-testid="atividade-faltando">Confira o que está marcado em vermelho.</LancLoteAviso> : null}

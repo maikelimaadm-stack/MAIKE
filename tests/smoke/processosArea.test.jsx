@@ -716,6 +716,28 @@ describe("ATIVIDADES-D — tela Processos: lançar, editar e excluir", () => {
     expect(telaAberta()).toBeTruthy();
   });
 
+  it("a tela cheia só mostra o recurso que a etapa pede (o servidor recusa o resto)", async () => {
+    montar();
+    await abrirProcesso();
+    fireEvent.click(screen.getByTestId("processo-etapa-1-lancar"));
+    await waitFor(() => expect(telaAberta()).toBeTruthy());
+    expect(screen.queryByTestId("atividade-produtos")).toBeNull();
+    expect(screen.queryByTestId("atividade-maquinas")).toBeNull();
+    expect(screen.queryByTestId("atividade-pessoas")).toBeNull();
+  });
+
+  it("a etapa que pede máquina mostra só Máquinas", async () => {
+    const comMaquina = comLancamentos();
+    comMaquina.etapas[1] = { ...comMaquina.etapas[1], pede_maquina: true };
+    montar([comMaquina]);
+    await abrirProcesso();
+    fireEvent.click(screen.getByTestId("processo-etapa-1-lancar"));
+    await waitFor(() => expect(telaAberta()).toBeTruthy());
+    expect(screen.getByTestId("atividade-maquinas")).toBeTruthy();
+    expect(screen.queryByTestId("atividade-produtos")).toBeNull();
+    expect(screen.queryByTestId("atividade-pessoas")).toBeNull();
+  });
+
   it("editar um lançamento manda o PATCH dele; excluir pede confirmação e chama a porta", async () => {
     servicos.editarApontamento.mockResolvedValue(PD);
     servicos.excluirApontamento.mockResolvedValue(PD);
