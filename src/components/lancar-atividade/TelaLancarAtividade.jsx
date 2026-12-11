@@ -41,7 +41,7 @@ import {
 } from "@/components/lancar-atividade/regrasDaTela";
 
 /**
- * D-PROD-531 — "Lançar atividade" no desenho aprovado: tela cheia (no computador, diálogo), com o cartão fixo do
+ * D-PROD-533 — "Lançar atividade" no desenho aprovado: tela cheia (no computador, diálogo), com o cartão fixo do
  * serviço (a etapa do planejamento ou o tipo da Nova atividade, travados), a Data no campo de calendário (no iPhone,
  * o do sistema), a Área feita (opcional) "de 🔒" com "Usar o que falta", "Terminou a etapa" (só do planejamento) e Produtos,
  * Máquinas e Mão de obra em linhas curtas numeradas; cada item abre a sua tela cheia por cima (‹ volta). Sem resumo
@@ -52,7 +52,7 @@ import {
 
 /**
  * Escolher o lote à mão ("Escolher lote"): a linha leva `lotes` (`[{ estoque_lote_nota_id, quantidade }]`, na unidade
- * de estoque) ao servidor, que tira exatamente desses lotes (D-PROD-530: a soma tem de fechar com a quantidade; o
+ * de estoque) ao servidor, que tira exatamente desses lotes (D-PROD-531: a soma tem de fechar com a quantidade; o
  * vencido entra sem confirmação). No automático nada vai e o servidor tira pelo vencimento.
  */
 export const ESCOLHA_DE_LOTE = true;
@@ -299,7 +299,7 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar }) {
     /** @type {string[]} */
     const faltando = [];
     if (!ehDiaValido(data)) faltando.push("data");
-    // A área é opcional (D-PROD-530): vazia vai `null`; digitada, tem de ser um número maior que zero.
+    // A área é opcional (D-PROD-531): vazia vai `null`; digitada, tem de ser um número maior que zero.
     if (String(quantidade).trim() && (numero === null || numero <= 0)) faltando.push("quantidade");
     produtos.forEach((l, k) => {
       if (faltandoNoItem({ lista: "produtos", rascunho: l }).length) faltando.push(`produtos.${k}`);
@@ -322,7 +322,7 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar }) {
         const estoque = p ? unidadeDeEstoqueDoProduto(p) : "";
         const unidade = l.unidade || estoque || "KG";
         const texto = quantidadeDaLinha(l, p, ha);
-        // D-PROD-530: na unidade convertida, vai como nos outros lançamentos (unidade de lançamento + a conta em estoque).
+        // D-PROD-531: na unidade convertida, vai como nos outros lançamentos (unidade de lançamento + a conta em estoque).
         const linha = p && unidade !== estoque
           ? { unidade_lancamento: unidade, quantidade_lancamento: texto, quantidade_estoque: emEstoque(texto, p, unidade) }
           : { unidade, quantidade: texto };

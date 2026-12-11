@@ -22,7 +22,7 @@ import AtividadesDaArea, { usePendentesDoPasto } from "./detalhes-area/Atividade
  * - D-PROD-383: as atividades saíram (para recomeçar do zero) e, com elas, as abas Manejos e Custos, os registros de campo
  *   ("Já feito") e a pílula "Manejos" que abria o Diário das atividades.
  *
- * - D-PROD-531: com `podeAtividades` (a tela Atividades do menu Manejo), a pílula "Atividades" (com o número de etapas
+ * - D-PROD-533: com `podeAtividades` (a tela Atividades do menu Manejo), a pílula "Atividades" (com o número de etapas
  *   pendentes do pasto; vermelho com alguma atrasada) empilha a tela "Atividades" do pasto (`AtividadesDaArea`): os
  *   quadros Do planejamento, Nova atividade e Histórico › Lançadas. Sem a permissão, a pílula não aparece.
  *
@@ -41,7 +41,7 @@ export default function DetalhesArea({ area, permissions, setorNome = "", ocupad
 
   if (!area?.id) return null;
 
-  // D-PROD-531: a tela "Atividades" do pasto, empilhada como as telas do detalhe (‹ volta aos Detalhes).
+  // D-PROD-533: a tela "Atividades" do pasto, empilhada como as telas do detalhe (‹ volta aos Detalhes).
   if (telaAtividades && podeAtividades) {
     return (
       <AtividadesDaArea

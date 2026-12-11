@@ -1,5 +1,5 @@
 /**
- * D-PROD-531 — as regras de TELA do lançamento de atividades (desenho aprovado): textos dos quadros, o depósito do
+ * D-PROD-533 — as regras de TELA do lançamento de atividades (desenho aprovado): textos dos quadros, o depósito do
  * produto, a barra do saldo, os lotes (automático pelo vencimento ou escolhidos), a unidade convertida e a lista das
  * lançadas por mês. Funções puras, sem React e sem rede: testadas em `tests/smoke`.
  *
@@ -129,7 +129,7 @@ export const quantidadeDaLancada = (item) => {
 
 /**
  * Os depósitos que TÊM registro do produto (mesmo com saldo zero), com o saldo em unidade de estoque. A regra é a de
- * toda lista de onde o produto sai (`src/lib/depositosDoProduto.js`, D-PROD-530): o registro vem do servidor no produto
+ * toda lista de onde o produto sai (`src/lib/depositosDoProduto.js`, D-PROD-531): o registro vem do servidor no produto
  * (`locais_estoque_ids`). O saldo vem da consulta do Estoque; sem ela (`saldos` nulo: sem permissão ou sem rede), os
  * mesmos depósitos, sem saldo. Produto sem a informação do registro (servidor de antes): os depósitos que têm linha de
  * saldo do produto; sem saldo também, todos.

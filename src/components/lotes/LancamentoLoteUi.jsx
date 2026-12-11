@@ -70,7 +70,7 @@ const escondido = (/** @type {Element} */ el) => Boolean(el.closest('[aria-hidde
  * pílula que o abriu), se ainda estiver na tela — o Radix, sem gatilho, o deixava
  * no <body>.
  *
- * `telaCheia` (D-PROD-531, opt-in): o lançamento abre em tela cheia no celular e como diálogo no computador, sem o
+ * `telaCheia` (D-PROD-533, opt-in): o lançamento abre em tela cheia no celular e como diálogo no computador, sem o
  * painel do mapa (D-PROD-462). É o lançamento de atividades, que empilha as telas dos itens; os outros não mudam.
  *
  * @param {{ open: boolean, onOpenChange: (v: boolean) => void, titulo: string, lotes?: Array<Record<string, any>>, largo?: boolean, amplo?: boolean, somenteLeitura?: boolean, folhaMobile?: boolean, popupDesde?: "desktop" | "tablet", focoInicial?: "corpo", telaCheia?: boolean, children: React.ReactNode }} props
