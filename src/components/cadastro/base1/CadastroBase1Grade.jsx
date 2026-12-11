@@ -361,6 +361,8 @@ export default function CadastroBase1Grade({
         label: c.label,
         sortable: c.sortable !== false,
         align: c.align,
+        // D-PROD-532: número à direita na tabela padrão, como nos cartões (alinhada à direita ou filtro de número).
+        numero: c.align === "right" || c.filterKind === "num",
         width: columnWidths[c.id] || c.width,
         text: (r) => textoDoTipoDeCelulaBase1(r, c) ?? getFieldValue(r, c.id),
         render: (r) => {
