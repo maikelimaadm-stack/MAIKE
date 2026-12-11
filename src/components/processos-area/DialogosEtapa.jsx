@@ -1,11 +1,11 @@
 import React, { useEffect, useLayoutEffect, useState } from "react";
-import { Loader2, Plus, Trash2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import B1Select from "@/components/cadastro/base1/B1Select";
 import B1Janela from "@/components/cadastro/base1/B1Janela";
-import B1Field, { B1_FIELD_CTL_CLS, DENSIDADE_BASE1 } from "@/components/cadastro/base1/B1Field";
 import LancField from "@/components/cadastro/base1/LancField";
-import { LancLoteDialogo, LancLoteForm, LancLoteRodape, LL_CTL, useLancLoteDialogo } from "@/components/lotes/LancamentoLoteUi";
-import { CardData } from "@/components/lotes/LancLotePadrao";
+import { LancLoteAdicionar, LancLoteAviso, LancLoteDialogo, LancLoteForm, LancLoteItem, LancLoteRodape, LL_CTL, useLancLoteDialogo } from "@/components/lotes/LancamentoLoteUi";
+import { Cartao, CardData, Nota } from "@/components/lotes/LancLotePadrao";
+import { Textarea } from "@/components/ui/textarea";
 import { ehDiaValido, hojeNoFuso } from "@/lib/diaCivil";
 import { parseDecimalPtBR } from "@/domain/numeroPtBR";
 import {
@@ -33,7 +33,6 @@ import { listarSaldoEstoque } from "@/services/estoqueConsultaService";
 export const FORMULARIO_LANCAR_ETAPA_ID = "formulario-lancar-etapa";
 
 const BOTAO = `tb-btn ${BOTAO_TOQUE}`;
-const CTL_NUMERO = `${B1_FIELD_CTL_CLS} text-center tabular-nums`;
 
 /** Número → texto pt-BR do campo ("12,5"); sem número, "". @param {unknown} valor */
 const textoDoNumero = (valor) => {
@@ -411,93 +410,82 @@ export function DialogoLancarEtapa({
             </label>
           )}
         </section>
-        <div className="b1 mg-b1-form-grid w-full min-w-0" data-densidade={DENSIDADE_BASE1}>
         {comProdutos ? (
-          <section className="col-span-12 min-w-0" aria-label="Produtos gastos" data-testid="lancar-etapa-produtos">
-            <p className="mb-1 text-[12px] font-semibold uppercase text-[var(--mg-text-2,#475569)]">Produtos gastos</p>
-            <p className="mb-2 text-[12px] text-[var(--mg-text-2,#475569)]">Cada produto sai do estoque ao gravar.</p>
-            {linhas.length === 0 ? (
-              <p className="text-[12px] text-[var(--mg-text-2,#475569)]">Nenhum produto.</p>
-            ) : (
-              <div className="space-y-2">
-                {linhas.map((l, k) => {
-                  const opcao = produtosPorId.get(String(l.produto_id));
-                  const unidadeLinha = l.unidade || opcao?.unidade_estoque || "KG";
-                  const opcoesProduto = produtosDaFazenda.map((p) => ({ value: String(p.id), label: String(p.nome || "").toUpperCase() }));
-                  if (l.produto_id && !opcao) opcoesProduto.unshift({ value: String(l.produto_id), label: String(l.produto_nome || "PRODUTO").toUpperCase() });
-                  return (
-                    <div key={l.chave} className="grid grid-cols-12 items-start gap-2 rounded-lg border border-[var(--mg-divider,#cbd5e1)] p-2" data-testid={`lancar-etapa-produto-${k}`}>
-                      <B1Field label="Produto" required span={12} hasValue={Boolean(l.produto_id)} disabled={enviando} error={invalidos.includes(`produtos.${k}.produto`) ? "Escolha o produto" : undefined}>
-                        <B1Select
-                          value={l.produto_id}
-                          onChange={(e) => {
-                            const p = produtosPorId.get(e.target.value);
-                            mudarLinha(k, { produto_id: e.target.value, produto_nome: p?.nome || "", unidade: p?.unidade_estoque || "KG", dose: null, manual: true });
-                          }}
-                          className={B1_FIELD_CTL_CLS}
-                          aria-label={`Produto ${k + 1}`}
-                          pesquisa="sempre"
-                          maiusculas
-                          disabled={enviando}
-                        >
-                          <option value="">SELECIONE</option>
-                          {opcoesProduto.map((o) => (
-                            <option key={o.value} value={o.value}>
-                              {o.label}
-                            </option>
-                          ))}
-                        </B1Select>
-                      </B1Field>
-                      <B1Field label="Depósito" required span={6} hasValue={Boolean(l.local_estoque_id)} disabled={enviando} error={invalidos.includes(`produtos.${k}.deposito`) ? "Escolha o depósito" : undefined}>
-                        <B1Select
-                          value={l.local_estoque_id}
-                          onChange={(e) => mudarLinha(k, { local_estoque_id: e.target.value })}
-                          className={B1_FIELD_CTL_CLS}
-                          aria-label={`Depósito do produto ${k + 1}`}
-                          disabled={enviando}
-                        >
-                          <option value="">SELECIONE</option>
-                          {depositos.map((d) => (
-                            <option key={d.id} value={String(d.id)}>
-                              {String(d.nome || "").toUpperCase()}
-                            </option>
-                          ))}
-                        </B1Select>
-                      </B1Field>
-                      <B1Field label={`Quantidade (${unidadeLinha})`} required span={5} hasValue={Boolean(quantidadeDaLinha(l))} disabled={enviando} error={invalidos.includes(`produtos.${k}.quantidade`) ? "Maior que zero" : undefined}>
-                        <input
-                          type="text"
-                          inputMode="decimal"
-                          value={quantidadeDaLinha(l)}
-                          onChange={(e) => mudarLinha(k, { quantidade: e.target.value.replace(/[^\d,]/g, ""), manual: true })}
-                          className={CTL_NUMERO}
-                          disabled={enviando}
-                          autoComplete="off"
-                          aria-label={`Quantidade do produto ${k + 1} (${unidadeLinha})`}
-                          data-testid={`lancar-etapa-produto-${k}-quantidade`}
-                        />
-                      </B1Field>
-                      <div className="col-span-1 flex items-end justify-end pt-5">
-                        <button
-                          type="button"
-                          className="ds-botao ds-botao--icone ds-botao--perigo inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-red-200 text-red-700 hover:bg-red-50 max-lg:h-11 max-lg:w-11"
-                          aria-label={`Tirar o produto ${k + 1}`}
-                          title="Tirar produto"
-                          disabled={enviando}
-                          onClick={() => setLinhas((lista) => lista.filter((_, j) => j !== k))}
-                        >
-                          <Trash2 size={16} aria-hidden />
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+          <Cartao titulo="Produtos gastos" testId="lancar-etapa-produtos">
+            <Nota>Cada produto sai do estoque ao gravar.</Nota>
+            {linhas.length === 0 ? <Nota>Nenhum produto.</Nota> : null}
+            {linhas.map((l, k) => {
+              const opcao = produtosPorId.get(String(l.produto_id));
+              const unidadeLinha = l.unidade || opcao?.unidade_estoque || "KG";
+              const opcoesProduto = produtosDaFazenda.map((p) => ({ value: String(p.id), label: String(p.nome || "").toUpperCase() }));
+              if (l.produto_id && !opcao) opcoesProduto.unshift({ value: String(l.produto_id), label: String(l.produto_nome || "PRODUTO").toUpperCase() });
+              return (
+                <LancLoteItem
+                  key={l.chave}
+                  testId={`lancar-etapa-produto-${k}`}
+                  titulo={String(opcao?.nome || l.produto_nome || `Produto ${k + 1}`).toUpperCase()}
+                  rotuloRemover={`Tirar o produto ${k + 1}`}
+                  onRemover={() => {
+                    if (enviando) return;
+                    setLinhas((lista) => lista.filter((_, j) => j !== k));
+                  }}
+                >
+                  <LancField label="Produto" required className="mk-ll__cheio" error={invalidos.includes(`produtos.${k}.produto`) ? "Escolha o produto" : undefined}>
+                    <B1Select
+                      value={l.produto_id}
+                      onChange={(e) => {
+                        const p = produtosPorId.get(e.target.value);
+                        mudarLinha(k, { produto_id: e.target.value, produto_nome: p?.nome || "", unidade: p?.unidade_estoque || "KG", dose: null, manual: true });
+                      }}
+                      className={LL_CTL}
+                      aria-label={`Produto ${k + 1}`}
+                      pesquisa="sempre"
+                      maiusculas
+                      disabled={enviando}
+                    >
+                      <option value="">SELECIONE</option>
+                      {opcoesProduto.map((o) => (
+                        <option key={o.value} value={o.value}>
+                          {o.label}
+                        </option>
+                      ))}
+                    </B1Select>
+                  </LancField>
+                  <LancField label="Depósito" required error={invalidos.includes(`produtos.${k}.deposito`) ? "Escolha o depósito" : undefined}>
+                    <B1Select
+                      value={l.local_estoque_id}
+                      onChange={(e) => mudarLinha(k, { local_estoque_id: e.target.value })}
+                      className={LL_CTL}
+                      aria-label={`Depósito do produto ${k + 1}`}
+                      disabled={enviando}
+                    >
+                      <option value="">SELECIONE</option>
+                      {depositos.map((d) => (
+                        <option key={d.id} value={String(d.id)}>
+                          {String(d.nome || "").toUpperCase()}
+                        </option>
+                      ))}
+                    </B1Select>
+                  </LancField>
+                  <LancField label={`Quantidade (${unidadeLinha})`} required error={invalidos.includes(`produtos.${k}.quantidade`) ? "Maior que zero" : undefined}>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={quantidadeDaLinha(l)}
+                      onChange={(e) => mudarLinha(k, { quantidade: e.target.value.replace(/[^\d,]/g, ""), manual: true })}
+                      className={`${LL_CTL} text-center tabular-nums`}
+                      disabled={enviando}
+                      autoComplete="off"
+                      aria-label={`Quantidade do produto ${k + 1} (${unidadeLinha})`}
+                      data-testid={`lancar-etapa-produto-${k}-quantidade`}
+                    />
+                  </LancField>
+                </LancLoteItem>
+              );
+            })}
             {etapa?.pede_produto === true ? (
-              <button
-                type="button"
-                className={`${BOTAO} mt-2`}
+              <LancLoteAdicionar
+                testId="lancar-etapa-produto-incluir"
                 disabled={enviando || linhas.length >= 20}
                 onClick={() =>
                   setLinhas((lista) => [
@@ -505,12 +493,11 @@ export function DialogoLancarEtapa({
                     { chave: novaChaveLinha(), produto_id: "", produto_nome: "", local_estoque_id: depositos.length === 1 ? String(depositos[0].id) : "", unidade: "KG", quantidade: "", dose: null, manual: true },
                   ])
                 }
-                data-testid="lancar-etapa-produto-incluir"
               >
-                <Plus size={16} aria-hidden /> Pôr produto
-              </button>
+                Pôr produto
+              </LancLoteAdicionar>
             ) : null}
-          </section>
+          </Cartao>
         ) : null}
         {comMaquinas ? (
           <SecaoMaquinas
@@ -526,11 +513,11 @@ export function DialogoLancarEtapa({
           />
         ) : null}
         {avisosHorimetro.length ? (
-          <ul className="col-span-12 space-y-1 rounded-lg border border-amber-300 bg-amber-50 p-2 text-[12px] text-amber-900" role="status" data-testid="lancar-etapa-avisos-horimetro">
+          <LancLoteAviso tom="ambar" role="status" data-testid="lancar-etapa-avisos-horimetro">
             {avisosHorimetro.map((texto) => (
-              <li key={texto}>{texto}</li>
+              <p key={texto}>{texto}</p>
             ))}
-          </ul>
+          </LancLoteAviso>
         ) : null}
         {comMaoDeObra ? (
           <SecaoMaoDeObra
@@ -543,27 +530,28 @@ export function DialogoLancarEtapa({
             limparInvalido={limparInvalido}
           />
         ) : null}
-        <B1Field label="Observação" span={12} hasValue={Boolean(observacao.trim())} disabled={enviando}>
-          <textarea
-            value={observacao}
-            onChange={(e) => setObservacao(e.target.value.toUpperCase())}
-            maxLength={2000}
-            rows={2}
-            className={`${B1_FIELD_CTL_CLS} uppercase min-h-[3rem] resize-y`}
-            disabled={enviando}
-            aria-label="Observação"
-            data-testid="lancar-etapa-observacao"
-          />
-        </B1Field>
-        </div>
+        <section className="mk-mv__card">
+          <LancField label="Observação">
+            <Textarea
+              value={observacao}
+              onChange={(e) => setObservacao(e.target.value.toUpperCase())}
+              maxLength={2000}
+              rows={2}
+              className={LL_CTL}
+              disabled={enviando}
+              aria-label="Observação"
+              data-testid="lancar-etapa-observacao"
+            />
+          </LancField>
+        </section>
         <LancLoteRodape onCancelar={onFechar} cancelarDesabilitado={enviando} textoAcao={editando ? "Gravar" : "Lançar"} textoEnviando="Gravando…" enviando={enviando} />
       </LancLoteForm>
       {avisosEstoque.length ? (
-        <ul className="mt-2 space-y-1 rounded-lg border border-red-300 bg-red-50 p-2 text-[13px] text-red-800" role="alert" data-testid="lancar-etapa-avisos-estoque">
+        <LancLoteAviso tom="vermelho" role="alert" data-testid="lancar-etapa-avisos-estoque">
           {avisosEstoque.map((texto) => (
-            <li key={texto}>{texto} Não foi gravado: ajuste a quantidade ou o depósito.</li>
+            <p key={texto}>{texto} Não foi gravado: ajuste a quantidade ou o depósito.</p>
           ))}
-        </ul>
+        </LancLoteAviso>
       ) : null}
       <ErroDoServidor erro={erro} testId="lancar-etapa-erro" />
     </LancLoteDialogo>

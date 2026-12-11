@@ -305,11 +305,11 @@ export function LancLoteItens({ className, children }) {
  * Um item do lançamento: cabeçalho de uma linha (título à esquerda, ✕ à direita)
  * e os campos em grade.
  *
- * @param {{ titulo: React.ReactNode, sub?: React.ReactNode, icone?: string, onRemover?: () => void, rotuloRemover?: string, children: React.ReactNode, rodape?: React.ReactNode }} props
+ * @param {{ titulo: React.ReactNode, sub?: React.ReactNode, icone?: string, onRemover?: () => void, rotuloRemover?: string, children: React.ReactNode, rodape?: React.ReactNode, testId?: string }} props
  */
-export function LancLoteItem({ titulo, sub, icone, onRemover, rotuloRemover = "Remover", children, rodape }) {
+export function LancLoteItem({ titulo, sub, icone, onRemover, rotuloRemover = "Remover", children, rodape, testId }) {
   return (
-    <section className="mk-ll__item">
+    <section className="mk-ll__item" data-testid={testId}>
       <header className="mk-ll__item-head">
         {icone ? <img src={icone} alt="" className="mk-ll__item-ic" /> : null}
         <div className="mk-ll__item-txt">
@@ -330,11 +330,11 @@ export function LancLoteItem({ titulo, sub, icone, onRemover, rotuloRemover = "R
 
 /**
  * "+ Adicionar categoria": largura dos campos, tracejado, ícone verde.
- * @param {{ onClick: () => void, children?: React.ReactNode, disabled?: boolean }} props
+ * @param {{ onClick: () => void, children?: React.ReactNode, disabled?: boolean, testId?: string }} props
  */
-export function LancLoteAdicionar({ onClick, children = "Adicionar Categoria", disabled }) {
+export function LancLoteAdicionar({ onClick, children = "Adicionar Categoria", disabled, testId }) {
   return (
-    <button type="button" className="mk-ll__add" onClick={onClick} disabled={disabled}>
+    <button type="button" className="mk-ll__add" onClick={onClick} disabled={disabled} data-testid={testId}>
       <Plus aria-hidden />
       <span>{children}</span>
     </button>

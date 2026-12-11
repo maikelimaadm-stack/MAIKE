@@ -1402,6 +1402,8 @@
 .mk-lt__cartao-cab > .mk-mv__card-tit { margin: 0; }
 .mk-lt__cartao-corpo { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .mk-lt__cartao-corpo > .mk-lt__grupo + .mk-lt__grupo { margin-top: 6px; }
+/* "Pôr produto / máquina / pessoa" dentro do cartão: largura toda, 44 px de toque, ícone e texto numa linha só. */
+.mk-lt__cartao .mk-ll__add { height: 44px; min-height: 44px; white-space: nowrap; }
 .mk-lt__nota { margin: 0 2px; font-size: 12px; line-height: 1.4; color: var(--ds-texto-2); overflow-wrap: anywhere; }
 .mk-lt__nota b, .mk-lt__nota strong { color: var(--ds-texto); font-weight: 600; }
 .mk-lt__nota--alerta { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--ds-aviso-fundo); color: var(--ds-aviso-texto); }

@@ -154,10 +154,10 @@ export function Cartao({ titulo, acao, className = "", testId, children }) {
 
 /**
  * D-PROD-451 — texto de apoio dentro do cartão (cinza, letra pequena); `alerta` deixa em amarelo.
- * @param {{ alerta?: boolean, testId?: string, children?: React.ReactNode }} props
+ * @param {{ alerta?: boolean, testId?: string, className?: string, children?: React.ReactNode }} props
  */
-export function Nota({ alerta = false, testId, children }) {
-  return <p className={`mk-lt__nota${alerta ? " mk-lt__nota--alerta" : ""}`} data-testid={testId}>{children}</p>;
+export function Nota({ alerta = false, testId, className = "", children }) {
+  return <p className={`mk-lt__nota${alerta ? " mk-lt__nota--alerta" : ""}${className ? ` ${className}` : ""}`} data-testid={testId}>{children}</p>;
 }
 
 /** Card de Observações (campo de uma linha, "Opcional"). */
