@@ -17,6 +17,7 @@ rollout pausado **D-PROD-41**)
 - Na venda do financeiro, o "Local de estoque" segue a mesma regra e a unidade é a do cadastro (SC, UN, LT...). O servidor ainda recusa no financeiro o produto fora de KG, SACO e L (UE-2 da D-PROD-371, pausada).
 - Só configuração, sem visual, sem banco. Igual no app e no site (R14) e no iPhone e no Android (R15).
 - Decisão: D-PROD-550. Relatório: [`MAIKE-ESTOQUE-LOTES-D550-REPORT.md`](./MAIKE-ESTOQUE-LOTES-D550-REPORT.md).
+- **Visual (D-PROD-555):** o campo Lote no desenho das atividades: caixa "Automático pelo vencimento" com uma linha por lote, vencido só com o nome em vermelho, e "Escolher lotes" com "X de 🔒saldo" e "Usando". Relatório: [`MAIKE-ESTOQUE-LOTES-VISUAL-D555-REPORT.md`](./MAIKE-ESTOQUE-LOTES-VISUAL-D555-REPORT.md).
 
 
 ## Missão ativa (2026-12-11) — MAIKE-CUSTO-CASAS: o custo unitário do estoque com 8 casas, para o total digitado ficar exato (D-PROD-552)

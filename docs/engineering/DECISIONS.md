@@ -14726,4 +14726,19 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `backend/tests/entradaEstoqueCustoCasas.test.mjs` (regras puras), `backend/tests/estoqueEntradas.test.mjs` (com banco: 333,33333333 × 3 grava total 1000,0000; o SACO com fator; 9 casas, 11 dígitos inteiros e quantidade com 5 casas recusam com 400), `scripts/tests/deploy/premerge-migrate.test.mjs` (B72a a B72c) e `scripts/tests/deploy/migrations.test.mjs` (B38).
 - **Relatório:** [`MAIKE-CUSTO-CASAS-D552-REPORT.md`](./MAIKE-CUSTO-CASAS-D552-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-554 -->
+## D-PROD-555 — Campo Lote no desenho das atividades (Estoque, venda, cocho e abastecimento)
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: organizar os lançamentos de estoque com lotes; ele viu o desenho do campo Lote ("ok vamos resolver isso logo") · **Tipo:** visual (a configuração foi a D-PROD-550) · **Migration:** nenhuma
+
+> **Numeração:** a `main` indica `Próxima decisão: D-PROD-554`, mas a PR #652 reserva a D-PROD-553 e a PR #653 a D-PROD-554; `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-555, que é esta (regra A5). O marcador passa a D-PROD-556. Conferir de novo antes do merge.
+
+- **Automático:** a caixa cinza "Automático pelo vencimento" com uma linha por lote usado (nome · quantidade na unidade do estoque), a mesma das atividades (D-PROD-540). O lote vencido entra só com o nome em vermelho, sem aviso.
+- **Escolher lotes:** uma linha por lote com o nome, "Vence dd/mm/aaaa" (vencido: "Vencido em dd/mm/aaaa", em vermelho), o campo da quantidade e o saldo travado ("X de 🔒Y"), e embaixo "Usando X de Y". O link troca para "Voltar para automático". Sai o aviso amarelo "Vence em N dias" do campo (fica na janela do Saldo por lote).
+- **Textos de apoio:** "Escolha o depósito para ver os lotes.", "Informe a quantidade para ver de qual lote sai.", "Sem a lista dos lotes agora (sem internet). Ao salvar, sai do lote que vence primeiro." no cinza das notas; "Nenhum lote com saldo neste depósito." e os erros da soma no amarelo das notas de alerta.
+- **Peças:** as classes que já existem (`mk-ati__auto`, `mk-ati__lote`, `mk-mv__cat`, `mk-mv__qtd-ed`, `mk-mv__qtd-max`, `mk-mv__resumo`, `mk-lt__nota`) e quatro regras novas `mk-lotes*` em `lancar-atividade.css`, só com tokens `--ds-*` (tema escuro junto).
+- **Onde vale:** em todo lugar que usa o `CampoLotes`: saída e transferência do Estoque, venda e retificação no financeiro, cocho e abastecimento. Mesmo comportamento, mesmos `data-testid`, mesmo corpo enviado.
+- **R14/R15:** igual no app (iPhone e Android) e no site, no computador e no celular. Sem build novo.
+- **Testes:** `estoqueLoteCampo` passa a conferir a linha do lote no desenho novo e o "Usando".
+- **Relatório:** [`MAIKE-ESTOQUE-LOTES-VISUAL-D555-REPORT.md`](./MAIKE-ESTOQUE-LOTES-VISUAL-D555-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-556 -->

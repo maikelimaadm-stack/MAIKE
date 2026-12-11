@@ -92,12 +92,13 @@ describe('CampoLotes — o campo "Lote" de qualquer tela que tira produto do est
     await waitFor(() => expect(ultimo.erroLote).toContain('A soma'));
   });
 
-  it('cabe em 390 px: lista empilhada, sem tabela, campo de quantidade com largura total no celular', async () => {
+  it('cabe em 390 px: lista empilhada, sem tabela, uma linha por lote no desenho das atividades (D-PROD-555)', async () => {
     comQuery(<Campo />);
     fireEvent.click(await screen.findByTestId('campo-alternar'));
     await screen.findByTestId('campo-manual');
     expect(screen.getByTestId('campo').querySelector('table')).toBeNull();
-    expect(screen.getByTestId('campo-qtd-cB').className).toContain('w-full');
+    expect(screen.getByTestId('campo-qtd-cB').className).toContain('mk-mv__qtd-ed');
+    expect(screen.getByTestId('campo-usando').textContent).toContain('Usando');
   });
 
   it('regras puras com a quantidade explícita (sem o formato da linha do Estoque)', () => {
