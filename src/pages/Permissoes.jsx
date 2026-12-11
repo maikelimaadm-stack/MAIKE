@@ -63,14 +63,32 @@ export default function Permissoes() {
     },
   });
 
-  const { data: permissoes = [] } = useQuery({
+  const {
+    data: permissoes = [],
+    status: permissoesStatus,
+    error: permissoesQueryError,
+    isFetching: permissoesFetching,
+    refetch: refetchPermissoes,
+  } = useQuery({
     queryKey: ["permissoes", sessaoKey],
     queryFn: () => listarPermissoes(),
   });
+  // D-PROD-539: sem a lista do servidor, `[]` faria a ficha abrir tudo bloqueado e o
+  // "Salvar" criar uma segunda permissão em vez de atualizar a existente.
+  const permissoesProntas = permissoesStatus === "success";
+  const AVISO_PERMISSOES_CARREGANDO = "Aguarde: as permissões ainda estão carregando.";
+  const avisarPermissoesNaoProntas = () => {
+    toast.error(
+      permissoesStatus === "error"
+        ? "Não foi possível carregar as permissões. Toque em Tentar novamente."
+        : AVISO_PERMISSOES_CARREGANDO,
+    );
+  };
 
   const updatePermissaoMutation = useMutation({
     /** @param {Record<string, unknown>} data */
     mutationFn: (data) => {
+      if (!permissoesProntas) throw new Error(AVISO_PERMISSOES_CARREGANDO);
       const existente = permissaoDoUsuario(permissoes, data.user_email);
       const usuario = usuarios.find((item) => item.email === data.user_email);
       const userNome = (data.user_nome || getPermissionDisplayName(existente, usuario) || getUserDisplayName(usuario)).trim();
@@ -118,6 +136,10 @@ export default function Permissoes() {
 
   /** @param {Record<string, unknown>} data */
   const handleSubmit = (data) => {
+    if (!permissoesProntas) {
+      avisarPermissoesNaoProntas();
+      return;
+    }
     updatePermissaoMutation.mutate(data);
   };
 
@@ -128,6 +150,10 @@ export default function Permissoes() {
   };
 
   const handleEdit = (usuario) => {
+    if (!permissoesProntas) {
+      avisarPermissoesNaoProntas();
+      return;
+    }
     const permissao = permissaoDoUsuario(permissoes, usuario.email);
     setEditingUsuario({
       ...usuario,
@@ -146,6 +172,10 @@ export default function Permissoes() {
   };
 
   const handleDelete = async (userEmail) => {
+    if (!permissoesProntas) {
+      avisarPermissoesNaoProntas();
+      return;
+    }
     if (currentUser?.email === userEmail) {
       toast.error("Você não pode remover suas próprias permissões.");
       return;
@@ -210,6 +240,14 @@ export default function Permissoes() {
         )
       : null;
 
+  const permissoesErrorMessage =
+    permissoesStatus === "error" && !permissoesFetching
+      ? getApiErrorMessage(
+          permissoesQueryError,
+          "Não foi possível carregar as permissões. Tente novamente em instantes.",
+        )
+      : null;
+
   return (
     <CadastroWorkspace mode="list" title="Permissões" {...BASE1_LISTA_INTEGRADA_VISUAL.workspace}>
       {!showForm ? (
@@ -241,6 +279,15 @@ export default function Permissoes() {
         <div className="cadastro-b1 mg-card p-3 text-xs text-amber-800 bg-amber-50 border border-amber-200 mb-2 flex flex-wrap items-center gap-2">
           <span>{listErrorMessage}</span>
           <button type="button" className="tb-btn tb-btn-gray" onClick={() => refetchUsuarios()}>
+            Tentar novamente
+          </button>
+        </div>
+      ) : null}
+
+      {permissoesErrorMessage ? (
+        <div className="cadastro-b1 mg-card p-3 text-xs text-amber-800 bg-amber-50 border border-amber-200 mb-2 flex flex-wrap items-center gap-2">
+          <span>{permissoesErrorMessage}</span>
+          <button type="button" className="tb-btn tb-btn-gray" onClick={() => refetchPermissoes()}>
             Tentar novamente
           </button>
         </div>
@@ -279,6 +326,10 @@ export default function Permissoes() {
         cardsModeAvailable
         cardsToolbar={listBindingsPerm.cardsToolbar}
         onNew={() => {
+          if (!permissoesProntas) {
+            avisarPermissoesNaoProntas();
+            return;
+          }
           setEditingUsuario(null);
           setShowForm(true);
           chromePerm.setViewMode("record");
@@ -294,7 +345,7 @@ export default function Permissoes() {
         filtersActive={chromePerm.filtersActive}
         viewMode={showForm ? "record" : chromePerm.viewMode}
         onViewModeChange={onViewModePerm}
-        filterRailHint="Permissões de menu e telas (perfil Base44 / email)."
+        filterRailHint="Permissões de menu e telas (por email)."
       >
         {!showForm ? (
           <TabelaUsuarios
@@ -309,7 +360,7 @@ export default function Permissoes() {
             onSelectionChange={chromePerm.onSelectionChange}
             onEdit={handleEdit}
             onDelete={handleDelete}
-            isLoading={isLoading}
+            isLoading={isLoading || permissoesStatus === "pending"}
             viewMode={chromePerm.viewMode === "cards" ? "cards" : "table"}
             displayLimit={listBindingsPerm.listFooter.gradePaging.displayLimit}
             onListMetrics={listBindingsPerm.listFooter.gradePaging.onListMetrics}
