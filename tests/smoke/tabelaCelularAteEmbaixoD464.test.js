@@ -80,12 +80,12 @@ describe("D-PROD-464 — tabela do celular até embaixo, + por cima", () => {
     expect(r.corpo).toMatch(/padding-bottom:\s*96px\s*!important/);
   });
 
-  it("a tabela ganha a folga do + com a cápsula (180px, D-PROD-527) no fim da rolagem da grade, só no celular", () => {
+  it("a tabela ganha a folga do + com a cápsula (226px, D-PROD-527/529: a cápsula com a lupa) no fim da rolagem da grade, só no celular", () => {
     const r = TODAS.find((x) => x.seletores.includes(`${LISTA_V2} .mg-shell__body .mg-grid-wrap::after`));
     expect(r, "regra da tabela").toBeTruthy();
     expect(r.media).toContain(CELULAR);
     expect(r.corpo).toMatch(/content:\s*""/);
     expect(r.corpo).toMatch(/display:\s*block/);
-    expect(r.corpo).toMatch(/height:\s*180px/);
+    expect(r.corpo).toMatch(/height:\s*226px/);
   });
 });

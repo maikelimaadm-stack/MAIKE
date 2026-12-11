@@ -1966,12 +1966,6 @@ body.b1-tela .b1-fr-sheet__limpar {
   transform: scale(0.88);
 }
 
-.mk-dial.is-recolhido .mk-dial__fab {
-  transform: translateY(96px) scale(0.6);
-  opacity: 0;
-  pointer-events: none;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .mk-dial__veu,
   .mk-dial__fab,
@@ -2153,11 +2147,12 @@ body.b1-tela .b1-fr-sheet__limpar {
    * Tabela: a grade vai até embaixo e o + flutua por cima, como nos cards (D-PROD-464). A folga vai no fim da
    * rolagem da grade, não no cartão: com padding no cartão, a grade parava 96px antes e sobrava um vão branco.
    */
-  /* D-PROD-527: também com a barra .mk-ferr (D-PROD-521) e com a altura do + com a cápsula em cima (D-PROD-523). */
+  /* D-PROD-527: também com a barra .mk-ferr (D-PROD-521) e com a altura do + com a cápsula em cima (D-PROD-523).
+     D-PROD-530: a cápsula ganhou a lupa e fica fixa ao rolar, então a folga cresce para 226px. */
   .cadastro-b1 .mg-shell--join-table:has(> :is(.mk-v2-linha, .mk-ferr)) > .mg-shell__body .mg-grid-wrap::after {
     content: "";
     display: block;
-    height: 180px;
+    height: 226px;
   }
 }
 

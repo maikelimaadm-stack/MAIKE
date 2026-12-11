@@ -1,5 +1,5 @@
 /**
- * D-PROD-530 — lançamento de atividade SEM planejamento (avulso), contra PostgreSQL real e HTTP autenticado (`app.inject`).
+ * D-PROD-531 — lançamento de atividade SEM planejamento (avulso), contra PostgreSQL real e HTTP autenticado (`app.inject`).
  *
  * - lançar, listar, editar e excluir (lógico) o avulso; recusas de pasto, data, quantidade e corpo;
  * - tenancy: outra conta não vê, não edita, não exclui e não lança na fazenda de outra; `cliente_id` no corpo recusa;
@@ -92,7 +92,7 @@ const cenario = async () => {
 
 const linha = (x, produto, quantidade, local = x.galpao) => ({ produto_id: produto.id, local_estoque_id: local.id, unidade: 'KG', quantidade });
 
-describe('D-PROD-530 — avulso: lançar, listar, editar e excluir', () => {
+describe('D-PROD-531 — avulso: lançar, listar, editar e excluir', () => {
   test('lançar sem produto grava o pasto e o tipo; a lista traz o avulso e filtra por pasto, tipo e período', async () => {
     const x = await cenario();
     const r = await x.lancarAvulso({ observacao: 'beira do córrego' });
@@ -189,7 +189,7 @@ describe('D-PROD-530 — avulso: lançar, listar, editar e excluir', () => {
   });
 });
 
-describe('D-PROD-530 — avulso: tenancy e o CHECK do banco', () => {
+describe('D-PROD-531 — avulso: tenancy e o CHECK do banco', () => {
   test('outra conta não vê, não edita, não exclui e não lança na fazenda de outra', async () => {
     const x = await cenario();
     const a = await x.ok(x.lancarAvulso(), 201);
@@ -216,7 +216,7 @@ describe('D-PROD-530 — avulso: tenancy e o CHECK do banco', () => {
   });
 });
 
-describe('D-PROD-530 — lote automático (FEFO) no lançamento da atividade', () => {
+describe('D-PROD-531 — lote automático (FEFO) no lançamento da atividade', () => {
   test('sem escolher lote, sai o que vence primeiro; o vencido vai primeiro e não pede confirmação nem recusa', async () => {
     const x = await cenario();
     await x.entrar(x.vermifugo, x.galpao, '10', '3', 'VELHO', '2027-01-10');
@@ -239,7 +239,7 @@ describe('D-PROD-530 — lote automático (FEFO) no lançamento da atividade', (
   });
 });
 
-describe('D-PROD-310 / D-PROD-530 — unidade de lançamento no produto da atividade', () => {
+describe('D-PROD-310 / D-PROD-531 — unidade de lançamento no produto da atividade', () => {
   test('avulso: 2 SACO = 50 KG; a linha mostra a unidade de lançamento; a conta divergente recusa', async () => {
     const x = await cenario();
     await x.entrar(x.ureia, x.galpao, '100', '2');
@@ -285,7 +285,7 @@ describe('D-PROD-310 / D-PROD-530 — unidade de lançamento no produto da ativi
   });
 });
 
-describe('D-PROD-530 — depósitos do produto nas opções: só os com registro, mesmo com saldo zero', () => {
+describe('D-PROD-531 — depósitos do produto nas opções: só os com registro, mesmo com saldo zero', () => {
   test('as opções de produto do Lançar, da entrada/saída do estoque e do financeiro mandam locais_estoque_ids', async () => {
     const x = await cenario();
     await x.entrar(x.ureia, x.galpao, '10', '2');
@@ -309,7 +309,7 @@ describe('D-PROD-530 — depósitos do produto nas opções: só os com registro
   });
 });
 
-describe('D-PROD-530 — escolher lote no produto da atividade (sem planejamento)', () => {
+describe('D-PROD-531 — escolher lote no produto da atividade (sem planejamento)', () => {
   /** Vermífugo com 3 lotes no Galpão (VELHO vencido, B e A) e 1 no Barracão (C); caixa de 10 kg. */
   const comLotes = async () => {
     const x = await cenario();
@@ -397,7 +397,7 @@ describe('D-PROD-530 — escolher lote no produto da atividade (sem planejamento
   });
 });
 
-describe('D-PROD-530 — área opcional no lançamento sem planejamento', () => {
+describe('D-PROD-531 — área opcional no lançamento sem planejamento', () => {
   test('sem quantidade (ou nula) grava nula; editar põe e tira; zero e mais que o pasto continuam recusados', async () => {
     const x = await cenario();
     const semCampo = await x.req('POST', '/processos-area/avulsos', { empresa_id: x.e.id, area_id: x.pasto.id, tipo_atividade_id: x.tipoRocada.id, data: '2027-06-10' });

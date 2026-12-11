@@ -260,7 +260,7 @@ export const opcoesProdutosFiltro = async (contexto, query = {}) => {
 };
 
 /**
- * A12: locais ATIVOS do produto NA empresa. D-PROD-530 (regra do dono para toda lista de depósitos de um produto): os
+ * A12: locais ATIVOS do produto NA empresa. D-PROD-531 (regra do dono para toda lista de depósitos de um produto): os
  * que têm REGISTRO de estoque do produto (`locaisComRegistroPorProduto`), MESMO COM SALDO ZERO; antes eram só os com
  * saldo > 0. O saldo mostrado continua o disponível (lotes Disponível), zero quando acabou.
  * `disponivel` está na unidade EFETIVA do estoque (`unidade`: L ou KG; SACO →

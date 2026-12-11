@@ -796,7 +796,7 @@ describe('P1-02 — lista, detalhe e opções', () => {
     const loc2 = await A.ok(A.opcoes(tok, 'locais', `empresa_id=${s.e2.id}&produto_id=${s.diesel2.id}`));
     assert.deepEqual(loc2.itens.map((l) => [l.local_estoque_id, l.disponivel]), [[s.local.id, '500.0000']]);
 
-    // D-PROD-530 — o depósito que já teve o produto e zerou continua na lista (com 0); o que nunca teve, não.
+    // D-PROD-531 — o depósito que já teve o produto e zerou continua na lista (com 0); o que nunca teve, não.
     await prisma().estoqueLoteNota.updateMany({ where: { produto_id: s.diesel.id, local_estoque_id: s.local2.id }, data: { quantidade_disponivel: '0', status: 'Esgotado' } });
     const zerado = await A.ok(A.opcoes(tok, 'locais', `${q}&produto_id=${s.diesel.id}`));
     assert.deepEqual(zerado.itens.map((l) => [l.local_estoque_id, l.disponivel]), [[s.local2.id, '0.0000'], [s.local.id, '70.0000']]);

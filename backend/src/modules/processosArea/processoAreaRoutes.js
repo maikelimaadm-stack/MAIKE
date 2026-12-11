@@ -110,7 +110,7 @@ const EXCLUIR_SCHEMA = { params: ID };
 /** Data pura do apontamento. "Não futura" e "não antes do início" são conferidos no serviço, com a frase clara (422). */
 const DATA_APONTAMENTO = DATA;
 /**
- * "Maior que zero" e o teto em ha são conferidos no serviço, com a frase clara (422). D-PROD-530 (área opcional): pode
+ * "Maior que zero" e o teto em ha são conferidos no serviço, com a frase clara (422). D-PROD-531 (área opcional): pode
  * faltar ou vir `null` (não informada; conta como 0 ha feitos). Na edição, `null` apaga a gravada.
  */
 const QUANTIDADE = Object.freeze({ type: ['number', 'null'] });
@@ -136,7 +136,7 @@ const ID_APONTAMENTO = Object.freeze({
 const PRODUTO_GASTO = Object.freeze({
   type: 'object',
   required: ['produto_id', 'local_estoque_id'],
-  // D-PROD-530: `unidade` + `quantidade` (como sempre) OU `unidade_lancamento` + `quantidade_lancamento` (a regra dos
+  // D-PROD-531: `unidade` + `quantidade` (como sempre) OU `unidade_lancamento` + `quantidade_lancamento` (a regra dos
   // outros lançamentos, D-PROD-310); neste formato a `quantidade`, se vier, é a conta na unidade de estoque (o servidor confere).
   anyOf: [{ required: ['unidade', 'quantidade'] }, { required: ['unidade_lancamento', 'quantidade_lancamento'] }],
   additionalProperties: false,
@@ -147,7 +147,7 @@ const PRODUTO_GASTO = Object.freeze({
     quantidade: { type: 'string', pattern: PADRAO_DECIMAL.source },
     unidade_lancamento: { type: ['string', 'null'], minLength: 1, maxLength: 64 },
     quantidade_lancamento: { anyOf: [{ type: 'string', pattern: PADRAO_DECIMAL.source }, { type: 'null' }] },
-    // D-PROD-530: os lotes escolhidos (D-PROD-282), na unidade de estoque; sem a lista, FEFO.
+    // D-PROD-531: os lotes escolhidos (D-PROD-282), na unidade de estoque; sem a lista, FEFO.
     lotes: LOTES_ESCOLHIDOS,
   },
 });
@@ -208,7 +208,7 @@ const recusarQuantidadeNumero = async (request) => {
       }
     }
   }
-  // D-PROD-530: a quantidade de cada lote escolhido também é texto decimal (na unidade de estoque).
+  // D-PROD-531: a quantidade de cada lote escolhido também é texto decimal (na unidade de estoque).
   for (const item of Array.isArray(corpo.produtos) ? corpo.produtos : []) {
     for (const l of item && typeof item === 'object' && Array.isArray(item.lotes) ? item.lotes : []) {
       if (l && typeof l === 'object' && l.quantidade !== undefined && l.quantidade !== null && typeof l.quantidade !== 'string') {

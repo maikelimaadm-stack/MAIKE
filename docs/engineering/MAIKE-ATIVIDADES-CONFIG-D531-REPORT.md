@@ -1,4 +1,4 @@
-# MAIKE-ATIVIDADES-CONFIG — Lançamento de atividades, só configuração (D-PROD-530)
+# MAIKE-ATIVIDADES-CONFIG — Lançamento de atividades, só configuração (D-PROD-531)
 
 Branch `claude/atividades-config` (de `origin/main`), PR em rascunho, **sem merge**. Nada visual: nenhuma tela `.jsx`,
 CSS, rota de página, menu ou `pages.config`. A parte visual vai na PR visual, empilhada nesta.
@@ -47,7 +47,7 @@ CSS, rota de página, menu ou `pages.config`. A parte visual vai na PR visual, e
    `quantidade_lancamento` (texto); `quantidade` opcional confere a conta (`quantidade_divergente`). Vale no
    planejamento e sem planejamento. A resposta traz `unidade_lancamento`, `quantidade_lancamento`, `fator_lancamento`.
    A porta manda o corpo novo quando a linha tem unidade de lançamento.
-6. **Docs:** D-PROD-530 em `DECISIONS.md`, `CURRENT-STATE.md` e este relatório.
+6. **Docs:** D-PROD-531 em `DECISIONS.md`, `CURRENT-STATE.md` e este relatório.
 7. **Escolher lote (desenho aprovado):** a linha de produto do lançamento (planejamento e sem planejamento) aceita
    `lotes: [{ estoque_lote_nota_id, quantidade }]` opcional, o mesmo formato e esquema das outras saídas
    (D-PROD-282, `LOTES_ESCOLHIDOS`), na unidade de estoque (também com unidade convertida). Sem `lotes`, o FEFO de hoje.

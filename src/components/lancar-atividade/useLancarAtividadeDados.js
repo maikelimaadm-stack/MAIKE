@@ -78,7 +78,7 @@ export function useLancarAtividadeDados(fazenda) {
   const grupos = useMemo(() => agruparEtapasPendentes(processos, hojeNoFuso(null) || ""), [processos]);
   const mostrarCusto = algumTemCusto(processos) || avulsos.some((a) => Boolean(a.custo));
 
-  // D-PROD-530: a lista de depósitos de cada linha de produto é a do PRODUTO (só os com registro de estoque dele, mesmo
+  // D-PROD-531: a lista de depósitos de cada linha de produto é a do PRODUTO (só os com registro de estoque dele, mesmo
   // com saldo zero). O formulário chama estas duas em vez de usar `depositos` inteiro.
   const produtosPorId = useMemo(() => new Map(produtos.map((/** @type {any} */ p) => [String(p.id), p])), [produtos]);
   const depositosDoProdutoDaFazenda = useCallback(

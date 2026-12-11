@@ -98,7 +98,7 @@ export const corpoDoApontamento = (dados) => {
   /** @type {Record<string, unknown>} */
   const corpo = {
     data: typeof dados?.data === 'string' ? dados.data : null,
-    // D-PROD-530: a área é opcional; vazia vai `null` (não informada).
+    // D-PROD-531: a área é opcional; vazia vai `null` (não informada).
     quantidade: numeroOuUndefined(dados?.quantidade) ?? null,
     concluiu_etapa: dados?.concluiu_etapa === true,
     observacao: textoOuNulo(dados?.observacao),
@@ -150,11 +150,11 @@ export const maoDeObraDeEnvio = (linhas) =>
  * ATIVIDADES-E1 — as linhas de produto gasto (cada uma é uma saída do estoque): produto, depósito, unidade e a
  * quantidade em TEXTO decimal com ponto (o servidor recusa número). Linha sem produto não vai.
  *
- * D-PROD-530: a linha com `unidade_lancamento` (o id ou a sigla de uma conversão do produto) vai no formato dos outros
+ * D-PROD-531: a linha com `unidade_lancamento` (o id ou a sigla de uma conversão do produto) vai no formato dos outros
  * lançamentos (D-PROD-310): `unidade_lancamento` + `quantidade_lancamento` e, se a tela mostrou a conta, `quantidade`
  * na unidade de estoque (`quantidade_estoque`), que o servidor confere. Sem ela, vai como sempre.
  *
- * D-PROD-530 (escolher lote): `lotes` só quando a linha traz a escolha manual (lista não vazia); sem ela, nada vai e o
+ * D-PROD-531 (escolher lote): `lotes` só quando a linha traz a escolha manual (lista não vazia); sem ela, nada vai e o
  * servidor tira pelo vencimento (FEFO). Ver `lotesDeEnvio`.
  * @param {unknown} linhas
  */
@@ -173,7 +173,7 @@ export const produtosDeEnvio = (linhas) =>
     });
 
 /**
- * D-PROD-530 — os lotes escolhidos de uma linha de produto, no formato das outras saídas do estoque (D-PROD-282):
+ * D-PROD-531 — os lotes escolhidos de uma linha de produto, no formato das outras saídas do estoque (D-PROD-282):
  * `[{ estoque_lote_nota_id, quantidade }]`, a quantidade em TEXTO decimal com ponto, na unidade de ESTOQUE. Aceita o id
  * do lote em `estoque_lote_nota_id`, `lote_id` ou `id`. Lotes zerados ou sem id saem; sem nenhum, `null` (FEFO).
  * @param {unknown} lista
@@ -189,7 +189,7 @@ export const lotesDeEnvio = (lista) => {
 
 /**
  * ATIVIDADES-D — corpo do PATCH do lançamento: só os campos que vieram (data, quantidade, terminou e observação).
- * D-PROD-530: a área é opcional; `quantidade` presente e vazia vai `null` (apaga a área gravada).
+ * D-PROD-531: a área é opcional; `quantidade` presente e vazia vai `null` (apaga a área gravada).
  * @param {Record<string, any>} dados
  */
 export const corpoDaEdicaoDoApontamento = (dados) => {

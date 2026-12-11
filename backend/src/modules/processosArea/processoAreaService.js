@@ -132,7 +132,7 @@ export const hojeParaMostrar = async (tx, clienteId, empresaId) => {
   return hojeNoFuso(empresa?.fuso_horario);
 };
 
-/** D-PROD-530. @param {Record<string, any>} l uma linha de produto do apontamento */
+/** D-PROD-531. @param {Record<string, any>} l uma linha de produto do apontamento */
 const unidadeDeLancamentoDaLinha = (l) => {
   const emConversao = l.unidade && l.produto && String(l.unidade).toUpperCase() !== unidadeEstoqueEfetiva(l.produto);
   const texto = (/** @type {any} */ v) => (v === null || v === undefined ? null : new Prisma.Decimal(v).toFixed(4));
@@ -164,7 +164,7 @@ const comoApontamentoSemCusto = (a) => ({
     quantidade: numeroOuNulo(l.quantidade),
     quantidade_estoque: numeroOuNulo(l.quantidade_estoque),
     unidade_estoque: l.produto?.unidade_principal_estoque ?? null,
-    // D-PROD-530: a unidade de lançamento no formato dos outros lançamentos (D-PROD-310): a sigla, a quantidade nela e
+    // D-PROD-531: a unidade de lançamento no formato dos outros lançamentos (D-PROD-310): a sigla, a quantidade nela e
     // o fator GRAVADO; nulos quando a linha foi lançada na própria unidade de estoque.
     ...unidadeDeLancamentoDaLinha(l),
     valor_total: numeroOuNulo(l.movimento?.valor_total),

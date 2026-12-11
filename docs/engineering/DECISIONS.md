@@ -14311,11 +14311,11 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - Links: rodapé da entrada, menu da conta no computador e seção "Privacidade e ajuda" na folha da conta do celular e no pop-up do iPhone.
   - Rewrites: `/excluir-conta` e também `/Excluir-Conta` (cada palavra em maiúscula). Em produção, as quatro rotas davam 404 porque a branch ainda não estava na `main`.
 
-## D-PROD-530 — Atividades (configuração, sem visual): o lançamento sem planejamento no servidor, os depósitos do produto só com registro, o lote automático e a unidade de lançamento (a migração aguarda o GO do dono)
+## D-PROD-531 — Atividades (configuração, sem visual): o lançamento sem planejamento no servidor, os depósitos do produto só com registro, o lote automático e a unidade de lançamento (a migração aguarda o GO do dono)
 
 **Data:** 2026-12-11 · **Origem:** pedido do dono: terminar a parte de configuração do lançamento de atividades (sem a parte visual, que vai em outra PR) · **Migration:** `20261219100000_atividades_avulsa` — **PENDENTE DO GO DO DONO, NÃO APLICADA em banco real** (só no PostgreSQL descartável dos testes) · **Servidor:** rotas `/processos-area/avulsos` e o campo `locais_estoque_ids` nas opções de produto · **Build novo do app:** não (nada visual nesta PR)
 
-> **Numeração:** a sessão principal deu a D-PROD-530 a esta PR (a D-PROD-529 é a da Conta no modelo A, PR #626; a D-PROD-531 fica reservada pela PR visual, #627). O marcador passa a D-PROD-531. Conferir de novo antes do merge (regra A5). O número não está no `migration.sql`.
+> **Numeração:** a sessão principal deu a D-PROD-530 a esta PR, mas a `main` usou a D-PROD-530 na PR #629 (pesquisa no teclado); esta passa a D-PROD-531 e a PR visual, #627, a D-PROD-532. O marcador passa a D-PROD-532. Conferir de novo antes do merge (regra A5). O número não está no `migration.sql`.
 >
 > **ATENÇÃO — o merge depende do GO do dono:** a barreira de deploy só aplica migration pinada em `scripts/deploy/premergeMigrateLib.mjs` (`MIGRATIONS_APROVADAS`). O pin **não foi feito** (pinar é aprovar a aplicação em produção). Por isso o teste da barreira (`premerge-migrate`, contagem de pastas e pin) fica vermelho nesta branch.
 
@@ -14327,7 +14327,22 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Decisão (6 — área opcional, pedido do dono "área não obrigatória"):** `quantidade` (os ha feitos, ou h/m/un) deixa de ser obrigatória no lançamento do planejamento e no sem planejamento: pode faltar ou vir `null` (não informada). Informada, continua maior que zero e com o teto (área trabalhada no planejamento, tamanho do pasto no sem planejamento). Na edição, `quantidade: null` apaga a gravada e o campo ausente mantém a gravada. Nula conta como **0 ha feitos**: o progresso da etapa (`feito_total`), o "o que falta" (`falta_ha`), o teto da área trabalhada, o "terminou a etapa" (pode terminar sem área), o custo (R$/ha é pela área trabalhada, não muda) e as listas seguem funcionando; carência não depende dela. No banco, `ApontamentoAtividade.quantidade` passa a anulável **na mesma migração pendente** `20261219100000_atividades_avulsa` (`DROP NOT NULL`, aditiva; a reversão preenche as nulas antes do `SET NOT NULL`). A porta manda `quantidade: null` quando a área vem vazia (no lançar e, com o campo presente, na edição).
 - **Fora desta PR (vai na PR visual):** telas, rotas de página, menu, CSS e a ligação dos helpers de depósito nos formulários (DialogosEtapa, Novo movimento do estoque, item do financeiro).
 - **Testes:** `backend/tests/atividadesAvulso.test.mjs` (lançar, editar, excluir, listar, tenancy, idempotência, CHECK, baixa e devolução, FEFO, unidade de lançamento, depósitos com registro; escolher lote — saída, unidade de estoque, recusas, editar e excluir; área opcional); `backend/tests/atividadesProdutoEstoque.test.mjs` (escolher lote no planejamento); `backend/tests/apontamentoAtividade.test.mjs` (área opcional no planejamento: feito, falta, terminou, editar); `tests/smoke/depositosDoProduto.test.js`; `tests/smoke/processosArea.test.jsx` (a porta: `lotes` e área nula).
-- **Relatório:** [`MAIKE-ATIVIDADES-CONFIG-D530-REPORT.md`](./MAIKE-ATIVIDADES-CONFIG-D530-REPORT.md).
+- **Relatório:** [`MAIKE-ATIVIDADES-CONFIG-D531-REPORT.md`](./MAIKE-ATIVIDADES-CONFIG-D531-REPORT.md).
+## D-PROD-530 — Celular: a pesquisa em cima do teclado e os botões fixos
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: "consegue deixar ela em cima do teclado igual do iphone", "a pesquisa ela pode ficar em cima do botão de tipo de visualização" e "eles tão andando pela tela toda" · **Build novo do app:** não; chega pela atualização automática da página
+
+- **Decisão:**
+  1. Nas listas do celular (até 767 px), a pilha flutuante embaixo à direita fica, de cima para baixo: a lupa, a troca de visualização, o ⚡ (menu da tela) e o + verde. A lupa sai da linha das ferramentas (`.mk-ferr`), que fica só com os filtros rápidos; com uma pesquisa aplicada a lupa fica marcada. No registro em leitura a linha só guardava a lupa e saiu; a lupa vai para a pilha.
+  2. A pilha fica fixa: sai o recolher ao rolar da `CadastroMobileDial` (o estado, o ouvinte de rolagem e a classe `is-recolhido`) e o CSS que escondia ou descia o + e a cápsula. A pilha continua só nas telas de lista.
+  3. A lupa não abre mais a folha "Pesquisar" (no app do iPhone, a folha do sistema). Abre a barra de pesquisa em cima do teclado, como no app de referência (`BarraDePesquisaNoTeclado`): a cápsula com a lupa, o campo (foco ao abrir, letra de 16 px para o iPhone não aproximar a tela), o ⓧ quando há texto e o "Cancelar" à direita. A lista filtra enquanto se digita, sem tela nova: cada tecla muda o texto e a pesquisa é aplicada 200 ms depois. O Enter aplica na hora e fecha (o teclado sai e a pesquisa fica). O "Cancelar" volta ao que estava aplicado quando a barra abriu e fecha. Com a barra aberta, a pilha sai.
+  4. A barra fica fixa logo acima do teclado: o pé é a altura que a janela visível perdeu embaixo (`innerHeight − visualViewport.height − visualViewport.offsetTop`), medida a cada mudança da janela visível. Sem teclado (ou quando a própria página já encolheu), fica acima da barra de baixo, na altura do + (`calc(74px + var(--mk-tabbar-fundo))`).
+  5. A folha `FolhaDePesquisa` sai do código (ninguém mais a usa). As sugestões de registro da pesquisa continuam no tablet e no computador.
+  6. A folga embaixo da tabela do celular passa de 180 para 226 px, a altura da pilha com a lupa, porque a pilha não sai mais ao rolar.
+- **R14 (paridade):** a mesma pilha e a mesma barra no site no celular, no app do iPhone e no do Android.
+- **Não muda:** o computador e o tablet; a edição do registro (barra própria, sem pilha); as telas com pesquisa própria (Permissões, Bebedouros) usam o mesmo cromo; o "Limpar pesquisa" do ⚡; o ciclo da troca de visualização (D-PROD-524).
+- **Numeração:** a `main` indica `Próxima decisão: D-PROD-530`, que é esta (a D-PROD-529 é a da conta, PR #626); o marcador passa a D-PROD-531. Conferir de novo antes do merge (regra A5).
+- **Relatório:** [`MAIKE-PESQUISA-NO-TECLADO-D530-REPORT.md`](./MAIKE-PESQUISA-NO-TECLADO-D530-REPORT.md).
 
 ## D-PROD-529 — Conta: o menu do usuário e a Minha conta no modelo A, em grupos, com os ícones sem fundo
 
@@ -14496,4 +14511,4 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Não muda:** os lançamentos, o rebanho, o mapa e as FKs de autoria.
 - **Relatório:** [`MAIKE-EXCLUIR-CONTA-D512-REPORT.md`](./MAIKE-EXCLUIR-CONTA-D512-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-531 -->
+<!-- Próxima decisão: D-PROD-532 -->

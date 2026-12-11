@@ -116,7 +116,7 @@ export const opcoesProdutos = async (contexto, query = {}) => {
         estoque_atual: texto(p.estoque_atual, CASAS_QUANTIDADE),
         // D-PROD-288: unidades de conversão ativas (compra e venda escolhem a unidade; o servidor converte).
         unidades_conversao: listarConversoesPublicas(p).filter((c) => c.ativa),
-        // D-PROD-530: os depósitos com registro de estoque do produto (mesmo com saldo zero): o local da VENDA só
+        // D-PROD-531: os depósitos com registro de estoque do produto (mesmo com saldo zero): o local da VENDA só
         // oferece estes; a compra (entrada) continua com todos.
         locais_estoque_ids: registros.get(p.id) ?? [],
       }));

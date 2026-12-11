@@ -89,7 +89,7 @@ export const listarDepositosDaEntrada = async (opts = {}) =>
   listOpcoesLocaisEntrada({ q: textoOuIndefinido(opts.q), cursor: textoOuIndefinido(opts.cursor), limit: opts.limit ?? 50 });
 
 /**
- * D-PROD-530 — os depósitos de onde o produto SAI (linha da saída manual): só os com registro de estoque do produto,
+ * D-PROD-531 — os depósitos de onde o produto SAI (linha da saída manual): só os com registro de estoque do produto,
  * mesmo com saldo zero (`src/lib/depositosDoProduto.js`). A entrada, o destino da transferência e o ajuste continuam
  * com `listarDepositosDaEntrada` (todos): é ali que o registro nasce.
  * @param {any} produto o produto da linha (com `locais_estoque_ids`) @param {{ q?: string, cursor?: string|null, limit?: number }} [opts]
@@ -97,7 +97,7 @@ export const listarDepositosDaEntrada = async (opts = {}) =>
 export const listarDepositosDaSaida = async (produto, opts = {}) => paginaDeDepositosDoProduto(await listarDepositosDaEntrada(opts), produto);
 
 /**
- * D-PROD-530 — a origem da transferência de vários produtos: só os depósitos com registro de estoque de TODOS os
+ * D-PROD-531 — a origem da transferência de vários produtos: só os depósitos com registro de estoque de TODOS os
  * produtos já escolhidos (nenhum escolhido: todos).
  * @param {any[]} produtos @param {{ q?: string, cursor?: string|null, limit?: number }} [opts]
  */

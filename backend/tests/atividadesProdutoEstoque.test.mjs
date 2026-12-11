@@ -260,7 +260,7 @@ describe('ATIVIDADES-E1 — lançar com produto (o estoque baixa)', () => {
   });
 });
 
-describe('D-PROD-530 — escolher lote no lançamento do planejamento', () => {
+describe('D-PROD-531 — escolher lote no lançamento do planejamento', () => {
   test('lançar com lotes sai deles (vencido sem confirmação); a soma tem de fechar; editar troca os lotes; excluir devolve', async () => {
     const x = await cenario();
     const vacina = await prisma().produto.create({ data: { cliente_id: x.c, empresa_id: x.e.id, numero_produto: String(++seq + 1000), nome_produto: 'Vacina', unidade_principal_estoque: 'KG' } });

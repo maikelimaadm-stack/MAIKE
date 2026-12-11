@@ -219,7 +219,7 @@ export const opcoesProdutos = async (contexto, query = {}) => {
       controla_lote: p.controla_lote === true, controla_validade: p.controla_validade === true,
       // D-PROD-288: as unidades de conversão ATIVAS do produto, com a equivalência ("1 SACO = 25 KG").
       unidades_conversao: listarConversoesPublicas(p).filter((c) => c.ativa),
-      // D-PROD-530: os depósitos com registro de estoque do produto (mesmo com saldo zero); a lista de depósitos da
+      // D-PROD-531: os depósitos com registro de estoque do produto (mesmo com saldo zero); a lista de depósitos da
       // saída e do lançamento de atividade mostra só estes (`src/lib/depositosDoProduto.js`).
       locais_estoque_ids: registros.get(p.id) ?? [],
       }));
