@@ -14615,7 +14615,7 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 
 **Data:** 2026-12-11 · **Origem:** pedido do proprietário: organizar os lançamentos de estoque (entrada, saída e movimentações) agora que as atividades usam lotes e FIFO (configuração, sem visual) · **Migration:** nenhuma
 
-> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-550 (da D-PROD-540 à D-PROD-549 estão na `main` ou reservadas por PRs abertas, regra A5). O marcador passa a D-PROD-551.
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-550 (da D-PROD-540 à D-PROD-549 estão na `main` ou reservadas por PRs abertas, regra A5). O marcador passa a D-PROD-551 (depois a `main` deu a D-PROD-551 à entrada de animais, PR #635, e passou a D-PROD-552).
 
 **Estoque (Novo movimento):**
 
@@ -14640,4 +14640,17 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `financeiroVendaDepositoD550.test.js` (lista da venda e da compra, troca de produto, produto guardado, unidade SC/UN/LT), `estoqueLotesDepositosD550.test.js` (edição da transferência, ajuste sem saldo, vencido sem pendência) e os testes de lote ajustados.
 - **Relatório:** [`MAIKE-ESTOQUE-LOTES-D550-REPORT.md`](./MAIKE-ESTOQUE-LOTES-D550-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-551 -->
+## D-PROD-551 — Entrada de animais sem duplicar e total da entrada de estoque às claras
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: revisar o sistema tela por tela e corrigir os bugs achados (configuração, sem visual) · **Migration:** nenhuma
+
+> **Numeração:** nasceu D-PROD-535. Antes do merge, a `main` deu a D-PROD-535 à lista curta presa ao campo (PR #646) e as PRs abertas reservam até a D-PROD-550; `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-551, que é esta (regra A5). O marcador passa a D-PROD-552.
+
+- Entrada de animais: se o anexo falha depois de criar a entrada, a entrada fica salva, o aviso diz que só o anexo não foi, e salvar de novo edita a mesma entrada (antes criava outra, com as cabeças em dobro).
+- Entrada de estoque: ao digitar o total, a tela mostra o total que será gravado (o servidor grava quantidade × unitário com 4 casas) e o total da entrada soma o gravado.
+- Total pequeno com quantidade grande tem aviso próprio, não mais "Valor zero".
+- Gravar o total digitado exato exige mais casas no custo (migration): fica para decisão do proprietário.
+- **R14/R15:** a mesma regra no app (iPhone e Android), no site no computador e no site no celular. Sem build novo.
+- **Relatório:** [`MAIKE-ENTRADA-TOTAL-D551-REPORT.md`](./MAIKE-ENTRADA-TOTAL-D551-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-552 -->
