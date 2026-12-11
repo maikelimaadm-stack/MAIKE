@@ -14315,7 +14315,7 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 
 **Data:** 2026-12-11 · **Origem:** pedido do proprietário: todo o sistema no mesmo padrão visual antes de publicar na loja de aplicativos ("não quero saber de sistema despadrão") · **Build novo do app:** não (só página) · **Banco/servidor:** não
 
-- **Decisão:** as telas da área Configurações (Configurações gerais, Permissões, Usuários, Empresa e o gerenciador de ícones) passam ao padrão do app de referência: listas de ajustes em grupos (cartão arredondado com linhas finas recuadas, cabeçalho do grupo em cinza e caixa normal), cores só dos tokens do tema (sem hex solto, funciona no escuro), botões principais com a cor de acento do tema e títulos limpos.
+- **Decisão:** as telas da área Configurações (Configurações gerais, gerenciador de ícones, Permissões, Usuários, Empresa, o painel Início e o Assistente da casca) passam ao padrão do app de referência: listas de ajustes em grupos (cartão arredondado com linhas finas recuadas, cabeçalho do grupo em cinza e caixa normal), cores só dos tokens do tema (sem hex solto, funciona no escuro), botões principais com a cor de acento do tema e títulos limpos.
 - **Não muda:** regras, permissões, salvamento, nomes de telas, menus e rótulos. As peças base (`src/components/ui/**`, seletores, folhas, interruptor) e o CSS global ficam com a tarefa visual iOS/Android.
 - **R14/R15:** só página e classes do próprio sistema; vale igual no site (computador e celular) e no app iPhone e Android.
 - **Relatório:** [`MAIKE-VISUAL-CONFIG-D547-REPORT.md`](./MAIKE-VISUAL-CONFIG-D547-REPORT.md).

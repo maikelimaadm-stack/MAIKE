@@ -213,9 +213,9 @@ export default function Permissoes() {
   return (
     <CadastroWorkspace mode="list" title="Permissões" {...BASE1_LISTA_INTEGRADA_VISUAL.workspace}>
       {!showForm ? (
-        <div className="cadastro-b1 mg-card p-3 mb-2 border-blue-200/80 bg-blue-50/90">
+        <div className="cadastro-b1 mg-card mb-2 rounded-2xl border border-[color:var(--ds-info-borda)] bg-[color:var(--ds-info-fundo)] px-4 py-3">
           <div className="flex gap-3">
-            <div className="text-blue-600 mt-0.5">
+            <div className="mt-0.5 text-[color:var(--ds-info)]">
               <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
                 <path
                   fillRule="evenodd"
@@ -225,8 +225,8 @@ export default function Permissoes() {
               </svg>
             </div>
             <div className="flex-1">
-              <h4 className="font-semibold text-sm text-blue-900 mb-1">Como funciona</h4>
-              <ul className="text-xs text-blue-800 space-y-1 list-disc pl-4">
+              <h4 className="mb-1 text-[15px] font-semibold text-[color:var(--ds-texto)]">Como funciona</h4>
+              <ul className="list-disc space-y-1 pl-4 text-[13px] text-[color:var(--ds-texto-2)]">
                 <li>Novos usuários começam com tudo bloqueado por padrão.</li>
                 <li>Libere primeiro os módulos do menu; depois tela por tela.</li>
                 <li>Escolha até 4 telas no menu inferior do mobile.</li>
@@ -238,7 +238,7 @@ export default function Permissoes() {
       ) : null}
 
       {listErrorMessage ? (
-        <div className="cadastro-b1 mg-card p-3 text-xs text-amber-800 bg-amber-50 border border-amber-200 mb-2 flex flex-wrap items-center gap-2">
+        <div className="cadastro-b1 mg-card mb-2 flex flex-wrap items-center gap-2 rounded-2xl border border-[color:var(--ds-aviso-borda)] bg-[color:var(--ds-aviso-fundo)] px-4 py-3 text-[13px] text-[color:var(--ds-aviso-texto)]">
           <span>{listErrorMessage}</span>
           <button type="button" className="tb-btn tb-btn-gray" onClick={() => refetchUsuarios()}>
             Tentar novamente

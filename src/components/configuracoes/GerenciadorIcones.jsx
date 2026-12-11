@@ -20,7 +20,6 @@ import { enviarArquivo } from "@/services/arquivoService";
 import { redimensionarParaIcone } from "@/lib/imagens/redimensionarIcone";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -233,101 +232,96 @@ export default function GerenciadorIcones() {
     return acc;
   }, {});
 
+  // D-PROD-547: os ícones ficam numa lista agrupada (um cartão por tipo, linhas finas), nas cores do tema;
+  // "Novo Ícone" é o botão principal em pílula e as ações da linha são botões redondos.
   return (
-    <div className="space-y-3">
-      <Card className="shadow-sm">
-        <CardHeader className="bg-[#FAFCFE] border-b py-3">
-          <div className="flex items-center justify-between">
-            <CardTitle className="text-sm font-semibold flex items-center gap-2">
-              <Image className="w-4 h-4" />
-              Gerenciamento de Ícones
-            </CardTitle>
-            <Button
-              onClick={() => setShowDialog(true)}
-              size="sm"
-              className="h-8 gap-1 text-xs bg-emerald-600 hover:bg-emerald-700"
-            >
-              <Plus className="w-3 h-3" />
-              Novo Ícone
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent className="p-4 space-y-4">
-          {TIPOS_ENTIDADE.map(tipo => {
-            const iconesDoTipo = iconesPorTipo[tipo.value] || [];
-            
-            return (
-              <div key={tipo.value}>
-                <div className="text-xs font-semibold text-slate-700 mb-2 flex items-center gap-2">
-                  <div className="w-2 h-2 rounded-full bg-emerald-500" />
-                  {tipo.label} ({iconesDoTipo.length})
-                </div>
-                
-                {iconesDoTipo.length === 0 ? (
-                  <div className="text-xs text-slate-500 italic ml-4">Nenhum ícone cadastrado</div>
-                ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
-                    {iconesDoTipo.map(icone => (
-                      <div key={icone.id} className="border rounded p-3 bg-white hover:bg-[#FAFCFE] transition-colors">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center gap-2 flex-1 min-w-0">
-                            {icone.icone_url ? (
-                              <img src={icone.icone_url} alt={icone.categoria} className="w-8 h-8 object-contain" />
-                            ) : (
-                              <div 
-                                className="w-8 h-8 rounded flex items-center justify-center text-white text-xs font-bold"
-                                style={{ backgroundColor: icone.cor_padrao || '#10b981' }}
-                              >
-                                {icone.categoria.substring(0, 2)}
-                              </div>
-                            )}
-                            <div className="flex-1 min-w-0">
-                              <div className="text-xs font-semibold truncate">{icone.categoria}</div>
-                              {icone.descricao && (
-                                <div className="text-[10px] text-slate-500 truncate">{icone.descricao}</div>
-                              )}
-                            </div>
-                          </div>
-                          <div className="flex gap-1">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => handleEdit(icone)}
-                              className="h-6 w-6 text-blue-600"
-                            >
-                              <Edit2 className="w-3 h-3" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={async () => {
-                                if (await confirmarExclusao(`Remover ícone ${icone.categoria}?`, { textoConfirmar: "Remover" })) {
-                                  deleteIconeMutation.mutate(icone.id);
-                                }
-                              }}
-                              className="ds-botao--perigo h-6 w-6 text-red-600"
-                            >
-                              <Trash2 className="w-3 h-3" />
-                            </Button>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            );
-          })}
+    <>
+      <div className="flex items-center justify-between gap-3 px-1">
+        <h2 className="flex min-w-0 items-center gap-2 text-[17px] font-semibold text-[color:var(--ds-texto)]">
+          <Image className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+          <span className="truncate">Gerenciamento de Ícones</span>
+        </h2>
+        <Button
+          onClick={() => setShowDialog(true)}
+          size="sm"
+          className="h-9 shrink-0 gap-1.5 rounded-full px-4 text-[13px] font-semibold"
+        >
+          <Plus className="w-4 h-4" />
+          Novo Ícone
+        </Button>
+      </div>
 
-          {iconesOferecidos.length === 0 && (
-            <div className="text-center py-12 text-slate-500">
-              <Image className="w-12 h-12 mx-auto mb-3 opacity-50" />
-              <p className="text-sm">Nenhum ícone cadastrado</p>
-              <p className="text-xs">Clique em "Novo Ícone" para começar</p>
+      {TIPOS_ENTIDADE.map(tipo => {
+        const iconesDoTipo = iconesPorTipo[tipo.value] || [];
+
+        return (
+          <section key={tipo.value} className="mk-fm__secao" aria-label={tipo.label}>
+            <div className="mk-fm__titulo">{tipo.label} ({iconesDoTipo.length})</div>
+            <div className="mk-fm__grupo">
+              {iconesDoTipo.length === 0 ? (
+                <div className="mk-fm__linha" style={{ cursor: "default" }}>
+                  <span className="mk-fm__textos">
+                    <span className="mk-fm__sub">Nenhum ícone cadastrado</span>
+                  </span>
+                </div>
+              ) : (
+                iconesDoTipo.map(icone => (
+                  <div key={icone.id} className="mk-fm__linha" style={{ cursor: "default" }}>
+                    <span className="mk-fm__icone" aria-hidden="true">
+                      {icone.icone_url ? (
+                        <img src={icone.icone_url} alt={icone.categoria} className="h-[26px] w-[26px] object-contain" />
+                      ) : (
+                        <span
+                          className="flex h-[26px] w-[26px] items-center justify-center rounded-full text-[10px] font-bold text-white"
+                          style={{ backgroundColor: icone.cor_padrao || CORES_PADRAO[0] }}
+                        >
+                          {icone.categoria.substring(0, 2)}
+                        </span>
+                      )}
+                    </span>
+                    <span className="mk-fm__textos">
+                      <span className="mk-fm__nome">{icone.categoria}</span>
+                      {icone.descricao && (
+                        <span className="mk-fm__sub truncate">{icone.descricao}</span>
+                      )}
+                    </span>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => handleEdit(icone)}
+                      aria-label={`Editar ícone ${icone.categoria}`}
+                      className="ds-botao--icone h-8 w-8 shrink-0 rounded-full text-[color:var(--ds-texto-2)]"
+                    >
+                      <Edit2 className="w-4 h-4" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={async () => {
+                        if (await confirmarExclusao(`Remover ícone ${icone.categoria}?`, { textoConfirmar: "Remover" })) {
+                          deleteIconeMutation.mutate(icone.id);
+                        }
+                      }}
+                      aria-label={`Remover ícone ${icone.categoria}`}
+                      className="ds-botao--perigo ds-botao--icone h-8 w-8 shrink-0 rounded-full text-[color:var(--ds-erro)]"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  </div>
+                ))
+              )}
             </div>
-          )}
-        </CardContent>
-      </Card>
+          </section>
+        );
+      })}
+
+      {iconesOferecidos.length === 0 && (
+        <div className="py-8 text-center text-[color:var(--ds-texto-2)]">
+          <Image className="w-10 h-10 mx-auto mb-3 opacity-50" aria-hidden="true" />
+          <p className="text-sm">Nenhum ícone cadastrado</p>
+          <p className="text-xs">Clique em "Novo Ícone" para começar</p>
+        </div>
+      )}
 
       <Dialog open={showDialog} onOpenChange={(open) => { if (!open) resetForm(); setShowDialog(open); }}>
         <DialogContent className="sm:max-w-md">
@@ -386,7 +380,7 @@ export default function GerenciadorIcones() {
             <>
               <div className="space-y-1">
                 <Label className="text-xs">Ícone Principal (Mapa)</Label>
-                <p className="text-xs text-slate-500">Imagens ou SVG vetorial estático (SVG até 512 KB).</p>
+                <p className="text-xs text-[color:var(--ds-texto-2)]">Imagens ou SVG vetorial estático (SVG até 512 KB).</p>
                 {formData.tipo_entidade === "Ponto" && formData.categoria.trim().toUpperCase() === "COCHO" && (
                   <Button type="button" variant="outline" size="sm" disabled={uploadingFile} onClick={usarCochoModelo}>
                     Usar modelo de cocho SVG
@@ -406,7 +400,7 @@ export default function GerenciadorIcones() {
                     disabled={uploadingFile}
                   />
                   {uploadingFile && (
-                    <div className="text-xs text-slate-500 flex items-center">
+                    <div className="text-xs text-[color:var(--ds-texto-2)] flex items-center">
                       <Upload className="w-3 h-3 mr-1 animate-pulse" />
                       Enviando...
                     </div>
@@ -414,7 +408,7 @@ export default function GerenciadorIcones() {
                 </div>
                 {formData.icone_url && (
                   <div className="flex items-center gap-2 mt-2">
-                    <img src={formData.icone_url} alt="Preview" className="w-10 h-10 object-contain border rounded" />
+                    <img src={formData.icone_url} alt="Preview" className="w-10 h-10 object-contain border border-[color:var(--ds-borda)] rounded-xl" />
                     <Button
                       type="button"
                       variant="outline"
@@ -430,7 +424,7 @@ export default function GerenciadorIcones() {
 
               <div className="space-y-1">
                 <Label className="text-xs">Sub Ícone (Informações/Detalhes)</Label>
-                <p className="text-xs text-slate-500">Imagens ou SVG vetorial estático (SVG até 512 KB).</p>
+                <p className="text-xs text-[color:var(--ds-texto-2)]">Imagens ou SVG vetorial estático (SVG até 512 KB).</p>
                 {formData.tipo_entidade === "Ponto" && formData.categoria.trim().toUpperCase() === "COCHO" && (
                   <Button type="button" variant="outline" size="sm" disabled={uploadingFile} onClick={usarCochoModelo}>
                     Usar modelo de cocho SVG
@@ -460,7 +454,7 @@ export default function GerenciadorIcones() {
                 </div>
                 {formData.sub_icone_url && (
                   <div className="flex items-center gap-2 mt-2">
-                    <img src={formData.sub_icone_url} alt="Preview Sub" className="w-10 h-10 object-contain border rounded" />
+                    <img src={formData.sub_icone_url} alt="Preview Sub" className="w-10 h-10 object-contain border border-[color:var(--ds-borda)] rounded-xl" />
                     <Button
                       type="button"
                       variant="outline"
@@ -490,7 +484,7 @@ export default function GerenciadorIcones() {
                       key={cor}
                       type="button"
                       onClick={() => setFormData({ ...formData, cor_padrao: cor })}
-                      className={`w-full h-7 rounded border-2 transition-all ${formData.cor_padrao === cor ? 'border-slate-900 scale-110' : 'border-slate-200'}`}
+                      className={`w-full h-7 rounded border-2 transition-all ${formData.cor_padrao === cor ? 'border-[color:var(--ds-texto)] scale-110' : 'border-[color:var(--ds-borda)]'}`}
                       style={{ backgroundColor: cor }}
                     />
                   ))}
@@ -510,16 +504,16 @@ export default function GerenciadorIcones() {
             </div>
 
             <div className="flex justify-end gap-2 pt-2 border-t">
-              <Button type="button" variant="outline" onClick={resetForm} size="sm" className="h-8 text-xs">
+              <Button type="button" variant="outline" onClick={resetForm} size="sm" className="h-9 rounded-full px-4 text-[13px]">
                 Cancelar
               </Button>
-              <Button type="submit" size="sm" className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700">
+              <Button type="submit" size="sm" className="h-9 rounded-full px-4 text-[13px] font-semibold">
                 Salvar
               </Button>
             </div>
           </form>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 }

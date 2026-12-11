@@ -206,7 +206,7 @@ export default function FormularioEmpresa({
     <div className="mg-b1-form-grid col-span-12 grid grid-cols-12 gap-x-3 gap-y-2">
       {readOnly && isExistingRecord ? (
         <B1Field label="Nº da Empresa" span={3} hasValue locked disabled>
-          <input type="text" readOnly value={numeroLabel()} className={`${B1_FIELD_CTL_CLS} bg-[#FAFCFE]`} />
+          <input type="text" readOnly value={numeroLabel()} className={`${B1_FIELD_CTL_CLS} bg-[color:var(--ds-superficie-2)]`} />
         </B1Field>
       ) : null}
       <B1Field
@@ -459,7 +459,7 @@ export default function FormularioEmpresa({
           </PillBtn>
         </div>
       ) : null}
-      <p className="col-span-12 text-xs text-slate-500">
+      <p className="col-span-12 text-xs text-[color:var(--ds-texto-2)]">
         O fuso define o &quot;hoje&quot; da fazenda: manejos com data posterior a hoje são recusados. Sem fuso, novos manejos ficam bloqueados.
         {isExistingRecord ? " Só o administrador altera; a troca fica registrada." : ""}
       </p>
@@ -485,7 +485,7 @@ export default function FormularioEmpresa({
         />
       </B1Field>
       <div className="col-span-12">
-        <span className="text-[11px] font-medium text-slate-600">Logotipo</span>
+        <span className="text-[11px] font-medium text-[color:var(--ds-texto-2)]">Logotipo</span>
         <div className="mt-1 flex flex-wrap items-center gap-3">
           {formData.logotipo_url ? (
             <img
