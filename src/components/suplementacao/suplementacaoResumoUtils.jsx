@@ -2,6 +2,8 @@
  * Animal-dia da linha: cabeças × dias do período; a linha de um ciclo com passagens (D-PROD-440, `passagem_chave`)
  * usa o `animal_dias_periodo` do rateio (quem saiu antes do fechamento não ficou o período todo).
  */
+const RE_DIA = /^(\d{4})-(\d{2})-(\d{2})/;
+
 export function animalDiasDaLinha(item) {
   const doRateio = Number(item?.animal_dias_periodo);
   if (item?.passagem_chave && Number.isFinite(doRateio) && doRateio > 0) return doRateio;
@@ -62,12 +64,55 @@ export function calcularResumoHistorico(registros = []) {
   };
 }
 
+/**
+ * D-PROD-538: o dia do lançamento lido pelos NÚMEROS do texto (AAAA-MM-DD), sem fuso. `new Date("2026-12-01")` é a
+ * meia-noite em UTC: no Brasil vira 30/11 e o dia 1 caía no mês anterior. Texto sem dia → "".
+ * @param {unknown} valor
+ */
+export function diaDoLancamento(valor) {
+  const m = RE_DIA.exec(String(valor ?? ""));
+  return m ? `${m[1]}-${m[2]}-${m[3]}` : "";
+}
+
+/** "dd/mm" do dia do lançamento, sem fuso. @param {unknown} valor */
+export function rotuloDiaMes(valor) {
+  const dia = diaDoLancamento(valor);
+  if (!dia) return new Date(String(valor)).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+  const [, mes, d] = dia.split("-");
+  return `${d}/${mes}`;
+}
+
+/** Mês curto do lançamento ("dez. de 26"), sem fuso. @param {unknown} valor */
+export function rotuloMesAno(valor) {
+  const dia = diaDoLancamento(valor);
+  if (!dia) return new Date(String(valor)).toLocaleDateString("pt-BR", { month: "short", year: "2-digit" });
+  const [ano, mes] = dia.split("-").map(Number);
+  return new Intl.DateTimeFormat("pt-BR", { month: "short", year: "2-digit", timeZone: "UTC" }).format(new Date(Date.UTC(ano, mes - 1, 1)));
+}
+
+/**
+ * D-PROD-538: o consumo esperado de cada ponto do gráfico vem do lançamento do MESMO dia (ano, mês e dia), e não do
+ * primeiro que tinha o mesmo "dd/mm" (de outro ano, ou de outro dia pelo fuso).
+ * @param {Array<{ dia: string }>} serie
+ * @param {any[]} registros
+ */
+export function juntarConsumoEsperado(serie = [], registros = []) {
+  return serie.map((item) => {
+    const registro = registros.find((h) => item.dia && diaDoLancamento(h.data_lancamento) === item.dia);
+    const esperado = registro?.consumo_esperado_pv_lote_kg && registro?.cabecas_na_area > 0
+      ? registro.consumo_esperado_pv_lote_kg / registro.cabecas_na_area
+      : 0;
+    return { ...item, esperado: esperado > 0 ? esperado : undefined };
+  });
+}
+
 export function montarSerieConsumoDiario(registros = []) {
   return [...registros]
     .filter((item) => item.data_lancamento)
     .sort((a, b) => new Date(a.data_lancamento) - new Date(b.data_lancamento))
     .map((item) => ({
-      data: new Date(item.data_lancamento).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }),
+      data: rotuloDiaMes(item.data_lancamento),
+      dia: diaDoLancamento(item.data_lancamento),
       consumo: Number(item.consumo_por_cabeca_dia_kg || 0),
       total: Number(item.consumo_total_lote_periodo_kg || 0),
       produto: item.produto || "-",
@@ -77,7 +122,7 @@ export function montarSerieConsumoDiario(registros = []) {
 export function montarSerieMensal(registros = []) {
   const agrupado = registros.reduce((acc, item) => {
     if (!item.data_lancamento) return acc;
-    const mes = new Date(item.data_lancamento).toLocaleDateString("pt-BR", { month: "short", year: "2-digit" });
+    const mes = rotuloMesAno(item.data_lancamento);
     if (!acc[mes]) {
       acc[mes] = { mes, totalKg: 0 };
     }

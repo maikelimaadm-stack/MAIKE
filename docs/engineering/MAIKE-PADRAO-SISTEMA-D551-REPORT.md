@@ -13,7 +13,7 @@ Aplicar no sistema todo o quadro aprovado "Padrão do sistema: cores, botões, l
 | Fundo | `#F5F5F5` | `#F2F2F7` (agrupado) |
 | Cartões | borda `#EEEEEA`, cantos 16px | sem borda, cantos 22px no celular |
 | Separador / textos secundários | `#ECEBE7`, `#6B6A63`, `#9A9990` | `#E5E5EA`, `#6D6D72`, `#8E8E93` |
-| Salvar, ✓, +, Aplicar, Lançar | verde com brilho | escuro `#1C1C1E`, desenho branco (no tema escuro, claro com desenho escuro) |
+| Salvar, ✓, +, Aplicar, Lançar | verde com brilho | verde liso, sem brilho, desenho escuro (escolha do proprietário: "Salvar verde") |
 | Redondos do topo e das folhas | brancos com borda | brancos translúcidos, sem borda, sombra suave |
 | Segmentados | branco com realce verde | trilho `#E3E3E8`, escolhido branco com sombra |
 | Interruptor | verde | verde (sem mudança); desligado `#E3E3E8` |

@@ -2,7 +2,7 @@
  *
  * Até 767px de largura (o mesmo corte dos tokens do celular) todo botão com rótulo tem a mesma altura, a mesma forma e
  * um de quatro papéis. O desenho é o que o proprietário já aprovou no par Cancelar/Salvar do cadastro:
- *   - principal: a cor do Salvar (--b1-btn-salvar-*: escura desde D-PROD-551), letra branca;
+ *   - principal: a cor do Salvar (--b1-btn-salvar-*: verde liso desde D-PROD-551), desenho escuro;
  *   - secundário: branco, borda fina, a sombra do Cancelar;
  *   - perigo: vermelho claro com letra e borda vermelhas;
  *   - texto: só a letra verde, sem caixa.

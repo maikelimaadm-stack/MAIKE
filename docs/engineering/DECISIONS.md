@@ -14311,13 +14311,13 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - Links: rodapé da entrada, menu da conta no computador e seção "Privacidade e ajuda" na folha da conta do celular e no pop-up do iPhone.
   - Rewrites: `/excluir-conta` e também `/Excluir-Conta` (cada palavra em maiúscula). Em produção, as quatro rotas davam 404 porque a branch ainda não estava na `main`.
 
-## D-PROD-551 — Padrão do sistema: fundo agrupado, cartões sem borda, ação principal escura e redondos que flutuam
+## D-PROD-551 — Padrão do sistema: fundo agrupado, cartões sem borda, ação principal verde e redondos que flutuam
 
 **Data:** 2026-12-11 · **Origem:** o proprietário aprovou o quadro "Padrão do sistema: cores, botões, listas e interruptor" e pediu para aplicar no sistema todo, com o interruptor verde (como está hoje) · **Build novo do app:** não; chega pela atualização automática da página
 
 - **Decisão:**
   1. **Cores (tokens, `ds-tokens.css`):** fundo agrupado `#F2F2F7`; cartões brancos sem borda (`--ds-borda-cartao: transparent`), com cantos de 22px no celular; separador `#E5E5EA`; textos secundários `#6D6D72` e `#8E8E93`; seta das linhas `#C7C7CC`; os cinzas de borda, campo travado, botão desligado e trilho do interruptor passam aos cinzas frios do sistema de referência. Como as telas já usam `--ds-*`, a troca vale no sistema todo de uma vez.
-  2. **Ação principal escura:** Salvar, ✓ do topo, + das listas, Aplicar dos filtros, Lançar e os botões verdes antigos passam a `--ds-primario` (`#1C1C1E`, letra e desenho brancos, sem brilho). No tema escuro inverte (`#F2F2F0` com letra escura). O + aberto vira o redondo branco com ✕ escuro. O topo nativo do iPhone lê a mesma cor (`coresDoSalvar`). Voltar ao verde é uma linha: `--ds-primario: var(--ds-acento)`.
+  2. **Ação principal verde (escolha do proprietário, "Salvar verde"):** Salvar, ✓ do topo, + das listas, Aplicar dos filtros, Lançar e os botões verdes antigos passam a `--ds-primario`, que aponta para o verde do sistema (`--ds-primario: var(--ds-acento)`, desenho escuro `--ds-acento-sobre`), liso e sem brilho, nos dois temas. O + aberto vira o redondo branco com ✕ escuro. O topo nativo do iPhone lê a mesma cor (`coresDoSalvar`). Trocar a cor da ação principal é uma linha em `--ds-primario`.
   3. **Redondos que flutuam:** os redondos do topo, das folhas e das janelas ficam brancos translúcidos, sem borda e sem desfoque (D-PROD-479), com a sombra suave do quadro.
   4. **Segmentados em pílula:** Registro/Tabela/Cards, as escolhas das telas de detalhe e as abas em pílula: trilho `#E3E3E8`, opção escolhida branca com sombra.
   5. **O verde continua** no interruptor ligado (escolha do proprietário), nas caixas marcadas, nos dias escolhidos e nos indicadores.
@@ -14616,5 +14616,16 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - A escolha entre ruas e satélite fica guardada e volta ao abrir o mapa.
 - **R14/R15:** a mesma regra no app (iPhone e Android), no site no computador e no site no celular. Sem build novo.
 - **Relatório:** [`MAIKE-MAPA-COR-FILTRO-D536-REPORT.md`](./MAIKE-MAPA-COR-FILTRO-D536-REPORT.md).
+
+## D-PROD-538 — Datas do dia certo e peso médio ponderado no manejo
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: revisar o sistema tela por tela e corrigir os bugs achados (configuração, sem visual) · **Migration:** nenhuma
+
+- O lançamento do bebedouro abre com a data de hoje no fuso da fazenda (antes, depois das 21h, abria com o dia seguinte).
+- Os históricos e o resumo da suplementação leem AAAA-MM-DD pelos números, sem fuso: não mostram mais o dia anterior nem jogam o dia 1 no mês anterior.
+- Movimentação de lote: o peso médio da categoria é a média ponderada pelas cabeças, e o campo de cabeças só aceita inteiro.
+- Mudança de categoria: linha marcada incompleta ou com quantidade não inteira é recusada com aviso, em vez de descartada em silêncio.
+- **R14/R15:** a mesma regra no app (iPhone e Android), no site no computador e no site no celular. Sem build novo.
+- **Relatório:** [`MAIKE-DATAS-PESO-D538-REPORT.md`](./MAIKE-DATAS-PESO-D538-REPORT.md).
 
 <!-- Próxima decisão: D-PROD-552 -->

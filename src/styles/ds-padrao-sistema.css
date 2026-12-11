@@ -2,7 +2,7 @@
  *
  * As cores vêm dos tokens (ds-tokens.css): fundo agrupado cinza claro, cartões brancos sem borda, separadores e textos
  * secundários do sistema. Esta folha só junta, num lugar, as peças que mudam de desenho:
- *   1. ação principal (Salvar, ✓ do topo, + das listas, Aplicar, Lançar): escura, letra e desenho brancos, sem brilho;
+ *   1. ação principal (Salvar, ✓ do topo, + das listas, Aplicar, Lançar): verde liso, sem brilho, desenho escuro;
  *      o + aberto vira o redondo branco com ✕ escuro;
  *   2. redondos do topo, das folhas e das janelas: brancos que flutuam, sem borda;
  *   3. segmentados (Registro/Tabela/Cards, escolhas das telas de detalhe, abas em pílula): trilho cinza,
@@ -68,7 +68,7 @@
     background-color: var(--ds-primario-hover) !important;
   }
 }
-/* o + aberto: redondo branco com ✕ escuro (o fechado já é o escuro) */
+/* o + aberto: redondo branco com ✕ escuro (o fechado é o verde) */
 :where(.mk-dial.is-open .mk-dial__fab):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   background: var(--b1-btn-redondo-bg) !important;
   color: var(--ds-texto) !important;

@@ -40,7 +40,7 @@
   /* —— busca da lista no celular (D-PROD-491): o cinza translúcido do campo de busca do iPhone —— */
   --ds-busca-fundo:rgba(118,118,128,.12);
   /* —— padrão do sistema (D-PROD-551): ação principal escura, redondos brancos que flutuam, abas em pílula —— */
-  --ds-primario:#1C1C1E; --ds-primario-hover:#2C2C2E; --ds-primario-sobre:#FFFFFF; --ds-primario-anel:rgba(28,28,30,.16);
+  --ds-primario:var(--ds-acento); --ds-primario-hover:var(--ds-acento-hover); --ds-primario-sobre:var(--ds-acento-sobre); --ds-primario-anel:var(--ds-acento-anel); /* Salvar, ✓ e + verdes, escolha do proprietário */
   --ds-redondo-fundo:rgba(255,255,255,.85); --ds-s-redondo:0 1px 6px rgba(0,0,0,.08);
   --ds-segmento-trilho:#E3E3E8; --ds-s-segmento:0 1px 4px rgba(0,0,0,.12);
   --ds-seta:#C7C7CC;             /* › das linhas */
@@ -92,7 +92,7 @@
   --ds-aviso-fundo:#2A2212; --ds-aviso-texto:#FBBF24; --ds-aviso-borda:#4A3A14; --ds-realce:transparent;
   --ds-info-fundo:#14202F; --ds-info-borda:#1E3A5F;
   --ds-busca-fundo:rgba(118,118,128,.24);
-  --ds-primario:#F2F2F0; --ds-primario-hover:#FFFFFF; --ds-primario-sobre:#141413; --ds-primario-anel:rgba(255,255,255,.16);
+  --ds-primario:var(--ds-acento); --ds-primario-hover:var(--ds-acento-hover); --ds-primario-sobre:var(--ds-acento-sobre); --ds-primario-anel:var(--ds-acento-anel);
   --ds-redondo-fundo:rgba(44,44,42,.85); --ds-s-redondo:0 1px 6px rgba(0,0,0,.40);
   --ds-segmento-trilho:#2C2C2A; --ds-s-segmento:0 1px 4px rgba(0,0,0,.50);
   --ds-seta:#4A4A45;

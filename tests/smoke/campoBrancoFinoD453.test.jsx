@@ -39,8 +39,8 @@ describe("(a) tokens D-PROD-453 existem com os valores pedidos", () => {
   it("raio de 14px (no lugar de 18px)", () => {
     expect(valor("b1-campo-raio")).toBe("14px");
   });
-  it("Salvar: a ação principal escura do padrão do sistema (D-PROD-551)", () => {
-    expect(valor("b1-btn-salvar-bg")).toBe("#1c1c1e");
+  it("Salvar: a ação principal verde do padrão do sistema (D-PROD-551)", () => {
+    expect(valor("b1-btn-salvar-bg")).toBe("var(--ds-acento)");
   });
   it("rótulo cinza com peso 600", () => {
     expect(valor("b1-rotulo-cor")).toBe("#6d6d72");

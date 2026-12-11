@@ -1,4 +1,4 @@
-// D-PROD-551 — padrão do sistema: o quadro aprovado (fundo agrupado, cartões brancos sem borda, ação principal escura,
+// D-PROD-551 — padrão do sistema: o quadro aprovado (fundo agrupado, cartões brancos sem borda, ação principal verde,
 // redondos brancos que flutuam, segmentados em pílula), igual na web, no iOS e no Android. O interruptor continua verde.
 import fs from "node:fs";
 import path from "node:path";
@@ -34,11 +34,12 @@ describe("P1: cores do quadro nos tokens", () => {
     expect(valor(claro, "--ds-acento")).toBe("#40DE63");
     expect(valor(claro, "--ds-trilho")).toBe("#E3E3E8");
   });
-  it("ação principal escura no claro e clara no escuro, para não sumir no fundo", () => {
-    expect(valor(claro, "--ds-primario")).toBe("#1C1C1E");
-    expect(valor(claro, "--ds-primario-sobre")).toBe("#FFFFFF");
-    expect(valor(escuro, "--ds-primario")).toBe("#F2F2F0");
-    expect(valor(escuro, "--ds-primario-sobre")).toBe("#141413");
+  it("ação principal (Salvar, ✓ e +) no verde do sistema, nos dois temas — escolha do proprietário", () => {
+    for (const tema of [claro, escuro]) {
+      expect(valor(tema, "--ds-primario")).toBe("var(--ds-acento)");
+      expect(valor(tema, "--ds-primario-sobre")).toBe("var(--ds-acento-sobre)");
+      expect(valor(tema, "--ds-primario-anel")).toBe("var(--ds-acento-anel)");
+    }
   });
 });
 
