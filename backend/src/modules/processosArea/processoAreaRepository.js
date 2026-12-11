@@ -6,6 +6,7 @@
  */
 
 import { getPrismaClient } from '../../database/prismaClient.js';
+import { SELECT_CONVERSOES } from '../produtos/produtoUnidadesConversao.js';
 
 const SELECAO_ETAPA = Object.freeze({
   id: true,
@@ -219,7 +220,11 @@ export const inserirProcessoArea = async (tx, dados, etapas) => {
 /** ATIVIDADES-E1: os produtos (ativos ou não) pelos ids, com a fazenda e a unidade. */
 export const buscarProdutosPorId = async (tx, clienteId, ids) =>
   ids.length
-    ? tx.produto.findMany({ where: { cliente_id: clienteId, id: { in: ids } }, select: { id: true, empresa_id: true, nome_produto: true, unidade_principal_estoque: true, ativo: true } })
+    ? tx.produto.findMany({
+        where: { cliente_id: clienteId, id: { in: ids } },
+        // As conversões conferem a unidade da dose prevista (a de estoque ou uma conversão com uso em saída).
+        select: { id: true, empresa_id: true, nome_produto: true, unidade_principal_estoque: true, peso_por_saco_kg: true, ativo: true, unidadesConversao: SELECT_CONVERSOES },
+      })
     : [];
 
 /**

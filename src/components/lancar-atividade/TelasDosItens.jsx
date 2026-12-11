@@ -73,7 +73,7 @@ function AvisoAdicionado({ texto }) {
 
 /**
  * @param {{ rascunho: any, mudar: (patch: Record<string, any>) => void, erros: string[], produtos: any[], depositos: any[],
- *   fazenda: string, ha: number|null, doses: Map<string, number>, devolve: Map<string, number>, outrosUsos: Map<string, number>,
+ *   fazenda: string, ha: number|null, doses: Map<string, { dose: number, unidade: string }>, devolve: Map<string, number>, outrosUsos: Map<string, number>,
  *   adicionando: boolean, avisoAdicionado: string|null, onIncluirOutro: () => void, onTirar: () => void, escolhaDeLote: boolean }} props
  */
 export function TelaProduto({ rascunho, mudar, erros, produtos, depositos, fazenda, ha, doses, devolve, outrosUsos, adicionando, avisoAdicionado, onIncluirOutro, onTirar, escolhaDeLote }) {
@@ -115,7 +115,7 @@ export function TelaProduto({ rascunho, mudar, erros, produtos, depositos, fazen
   const escolherProduto = (/** @type {string} */ id) => {
     const p = produtos.find((x) => String(x.id) === id);
     const d = doses.get(id) ?? null;
-    mudar({ produto_id: id, produto_nome: p?.nome || "", local_estoque_id: "", local_nome: "", unidade: p ? unidadeDeEstoqueDoProduto(p) : "", dose: d, manual: !d, quantidade: "", lotes: null });
+    mudar({ produto_id: id, produto_nome: p?.nome || "", local_estoque_id: "", local_nome: "", unidade: p ? unidadeDeEstoqueDoProduto(p) : "", dose: d?.dose ?? null, dose_unidade: d?.unidade ?? "", manual: !d, quantidade: "", lotes: null });
   };
 
   return (

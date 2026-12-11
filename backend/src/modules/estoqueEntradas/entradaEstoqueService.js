@@ -217,6 +217,9 @@ export const opcoesProdutos = async (contexto, query = {}) => {
       return linhas.map((p) => ({
       id: p.id, nome: p.nome_produto, codigo: p.codigo_interno ?? null,
       unidade_estoque: unidadeEstoqueEfetiva(p), peso_por_saco_kg: p.peso_por_saco_kg === null ? null : d4(p.peso_por_saco_kg),
+      // A unidade principal como está no cadastro (o SACO legado): o produto previsto do planejamento gravado nela é
+      // dose na unidade de estoque (`src/components/processos-area/unidadesDoProcesso.js`).
+      unidade_principal_estoque: p.unidade_principal_estoque ?? null,
       // D-PROD-282: a tela exige lote/validade na entrada e oferece a escolha de lote na saída.
       controla_lote: p.controla_lote === true, controla_validade: p.controla_validade === true,
       // D-PROD-288: as unidades de conversão ATIVAS do produto, com a equivalência ("1 SACO = 25 KG").

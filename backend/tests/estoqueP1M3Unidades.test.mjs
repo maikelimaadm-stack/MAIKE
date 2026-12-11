@@ -14,14 +14,17 @@
  *      para outra fora do domínio; troca para KG/SACO/L (sem histórico);
  *  D3. Central: item KG em Produto L, SACO sem peso, SACO em Produto KG, L em
  *      Produto KG → 422 OPERACAO_REFERENCIA_INVALIDA `unidade_invalida`
- *      (serviço, antes do plano); item KG em Produto legado ('UN', 'kg') →
- *      422 OPERACAO_VALORES_INVALIDOS `unidade_produto_invalida` (plano); KG
- *      em Produto SACO passa; nada gravado, nenhum recibo;
- *  D4. confirmar um rascunho cujo Produto virou legado → 422
- *      `unidade_produto_invalida`, sem efeito físico e SEM recibo: corrigida
+ *      (serviço, antes do plano); D-PROD-371 (UE-2): item KG em Produto em UN
+ *      sem a conversão KG → 422 OPERACAO_VALORES_INVALIDOS
+ *      `unidade_nao_cadastrada` (plano, pelo motor de conversão); KG em
+ *      Produto SACO e em Produto 'kg' (lido como KG, como no estoque) passam;
+ *      nada gravado, nenhum recibo;
+ *  D4. confirmar um rascunho cujo Produto passou a UN (sem a conversão KG) →
+ *      422 `unidade_nao_cadastrada`, sem efeito físico e SEM recibo: corrigida
  *      a unidade, a MESMA operation_id confirma de verdade (não é replay);
  *  D5. plano puro: as recusas próprias do plano (`unidade_incompativel`,
- *      `unidade_produto_invalida`) e as combinações aceitas.
+ *      `unidade_nao_cadastrada`, `unidade_produto_invalida` só para o Produto
+ *      sem unidade) e as combinações aceitas.
  */
 
 import { test, describe, before, after } from 'node:test';
@@ -128,7 +131,7 @@ describe('D2 — Produto legado (fora do domínio) continua editável', () => {
 });
 
 describe('D3 — Central: unidade do item × unidade do Produto', () => {
-  test('KG×L, SACO×SACO sem peso, SACO×KG, L×KG → 422 OPERACAO_REFERENCIA_INVALIDA unidade_invalida; KG×UN e KG×kg → 422 OPERACAO_VALORES_INVALIDOS unidade_produto_invalida; nada gravado, sem recibo; KG×SACO passa', async () => {
+  test('KG×L, SACO×SACO sem peso, SACO×KG, L×KG → 422 OPERACAO_REFERENCIA_INVALIDA unidade_invalida; KG×UN sem conversão → 422 OPERACAO_VALORES_INVALIDOS unidade_nao_cadastrada; nada gravado, sem recibo; KG×SACO e KG×kg passam', async () => {
     const s = await montarTenant(app);
     const e = s.e1;
     const litros = await produtoNoBanco(s, 'L');
@@ -140,8 +143,8 @@ describe('D3 — Central: unidade do item × unidade do Produto', () => {
       ['SACO em Produto SACO sem peso', sacoSemPeso, 'SACO', [422, 'OPERACAO_REFERENCIA_INVALIDA', 'unidade', 'unidade_invalida'], undefined],
       ['SACO em Produto KG', e.sal, 'SACO', [422, 'OPERACAO_REFERENCIA_INVALIDA', 'unidade', 'unidade_invalida'], undefined],
       ['L em Produto KG', e.sal, 'L', [422, 'OPERACAO_REFERENCIA_INVALIDA', 'unidade', 'unidade_invalida'], 'KG'],
-      ['KG em Produto legado UN', legadoUN, 'KG', [422, 'OPERACAO_VALORES_INVALIDOS', 'unidade', 'unidade_produto_invalida'], 'UN'],
-      ['KG em Produto legado kg', legadoMin, 'KG', [422, 'OPERACAO_VALORES_INVALIDOS', 'unidade', 'unidade_produto_invalida'], 'kg'],
+      // D-PROD-371 (UE-2): UN é unidade de estoque do cadastro; o item KG precisa da conversão KG do produto.
+      ['KG em Produto em UN sem a conversão KG', legadoUN, 'KG', [422, 'OPERACAO_VALORES_INVALIDOS', 'unidade', 'unidade_nao_cadastrada'], 'UN'],
     ];
     for (const [rotulo, produto, unidade, esperado, unidadeProduto] of casos) {
       const antes = await foto(s.c);
@@ -161,12 +164,15 @@ describe('D3 — Central: unidade do item × unidade do Produto', () => {
     assert.notEqual(await fotoEstoque(s.c), fisico);
     const lote = await prisma().estoqueLoteNota.findUnique({ where: { id: ok.itens[0].estoque_lote_nota_id } });
     assert.deepEqual([q4(lote.quantidade_entrada), lote.produto_id], ['45.0000', e.racao.id]);
+    // D-PROD-371 (UE-2): o 'kg' legado é lido como KG (a mesma leitura da entrada e da saída do estoque).
+    const rascunhoMin = await A.criar(s.token, docCom(e, s.local, [{ produto: legadoMin, unidade: 'KG', quantidade: '10', valor_unitario: '2' }]));
+    assert.equal(rascunhoMin.status, 'RASCUNHO');
     await conferirInvariantes(s, 'D3');
   });
 });
 
 describe('D4 — confirmar com Produto que virou legado', () => {
-  test('rascunho com Produto KG; a unidade vira UN no banco; confirmar → 422 unidade_produto_invalida, sem efeito físico e sem recibo; corrigida, a MESMA operation_id confirma (200, não replay) e só então é replay', async () => {
+  test('rascunho com Produto KG; a unidade vira UN no banco (sem a conversão KG); confirmar → 422 unidade_nao_cadastrada, sem efeito físico e sem recibo; corrigida, a MESMA operation_id confirma (200, não replay) e só então é replay', async () => {
     const s = await montarTenant(app);
     const e = s.e1;
     const rascunho = await A.criar(s.token, docCom(e, s.local, [{ produto: e.sal, quantidade: '10', valor_unitario: '2' }]));
@@ -175,7 +181,7 @@ describe('D4 — confirmar com Produto que virou legado', () => {
     const chave = opId();
     const corpo = { empresa_id: e.id, operation_id: chave, versao: rascunho.versao };
     const r = await A.req('POST', `/operacoes-financeiras/${rascunho.id}/confirmar`, s.token, corpo);
-    assert.deepEqual(erro(r), [422, 'OPERACAO_VALORES_INVALIDOS', 'unidade', 'unidade_produto_invalida'], r.body);
+    assert.deepEqual(erro(r), [422, 'OPERACAO_VALORES_INVALIDOS', 'unidade', 'unidade_nao_cadastrada'], r.body);
     assert.equal(await foto(s.c), antes, 'nada gravado (nem lote, nem movimento, nem cache, nem recibo)');
     assert.equal(await recibos(s, chave), 0);
 
@@ -209,16 +215,19 @@ const planoPuro = (unidadeItem, unidadeProduto, peso = null) => {
 };
 
 describe('D5 — plano puro: garantias próprias do plano', () => {
-  test('KG×L, L×KG, SACO×KG → unidade_incompativel; Produto fora do domínio (UN, kg, " KG", null) → unidade_produto_invalida; KG×KG, KG×SACO, SACO×SACO(peso), L×L passam; SACO sem peso → quantidade_estoque_zero (como antes)', () => {
+  test('KG×L, L×KG, SACO×KG → unidade_incompativel; Produto em UN sem conversão → unidade_nao_cadastrada; Produto sem unidade → unidade_produto_invalida; KG×KG, KG×SACO, SACO×SACO(peso), L×L, KG×kg, KG×" KG", UN×UN passam; SACO sem peso → quantidade_estoque_zero (como antes)', () => {
     const INC = ['OPERACAO_VALORES_INVALIDOS', 'unidade', 'unidade_incompativel'];
     const LEG = ['OPERACAO_VALORES_INVALIDOS', 'unidade', 'unidade_produto_invalida'];
+    const NAO = ['OPERACAO_VALORES_INVALIDOS', 'unidade', 'unidade_nao_cadastrada'];
     assert.deepEqual(planoPuro('KG', 'L'), INC);
     assert.deepEqual(planoPuro('L', 'KG'), INC);
     assert.deepEqual(planoPuro('SACO', 'KG', '30'), INC);
     assert.deepEqual(planoPuro('L', 'SACO', '30'), INC);
-    for (const legado of ['UN', 'kg', ' KG', null]) assert.deepEqual(planoPuro('KG', legado), LEG, `Produto ${JSON.stringify(legado)}`);
-    assert.deepEqual(planoPuro('L', 'UN'), LEG, 'o domínio do Produto vem antes da compatibilidade');
-    for (const [item, produto, peso] of [['KG', 'KG'], ['KG', 'SACO', '30'], ['SACO', 'SACO', '30'], ['L', 'L']]) {
+    // D-PROD-371 (UE-2): só o Produto sem unidade de estoque fica fora; UN é sigla do cadastro e vai pelo motor.
+    for (const vazio of [null, '']) assert.deepEqual(planoPuro('KG', vazio), LEG, `Produto ${JSON.stringify(vazio)}`);
+    assert.deepEqual(planoPuro('KG', 'UN'), NAO);
+    assert.deepEqual(planoPuro('L', 'UN'), NAO);
+    for (const [item, produto, peso] of [['KG', 'KG'], ['KG', 'SACO', '30'], ['SACO', 'SACO', '30'], ['L', 'L'], ['KG', 'kg'], ['KG', ' KG'], ['UN', 'UN']]) {
       assert.equal(planoPuro(item, produto, peso ?? null), 'ok', `${item}×${produto}`);
     }
     assert.deepEqual(planoPuro('SACO', 'SACO', null)?.[2], 'quantidade_estoque_zero');

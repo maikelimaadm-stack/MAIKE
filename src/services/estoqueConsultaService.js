@@ -95,7 +95,8 @@ export const detalharMovimentoEstoque = async (empresaId, id) => {
 export const listarProdutosDoFiltro = async (empresaId) => {
   if (!empresaId) return [];
   const r = await listOpcoesProdutosEstoque({ empresa_id: empresaId, limit: 100 });
-  return r.itens.map((p) => ({ id: String(p.id), nome: String(p.nome ?? '') }));
+  // D-PROD-531: os depósitos com registro do produto (o filtro de depósito acompanha o de produto).
+  return r.itens.map((p) => ({ id: String(p.id), nome: String(p.nome ?? ''), ...(Array.isArray(p.locais_estoque_ids) ? { locais_estoque_ids: p.locais_estoque_ids.map(String) } : {}) }));
 };
 
 /** Depósitos para o filtro (até 100, por nome). */

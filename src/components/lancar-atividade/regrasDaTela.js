@@ -236,14 +236,28 @@ export const fatorParaEstoque = (produto, unidade) => {
 };
 
 /**
+ * A unidade da dose prevista no planejamento: a de estoque quando gravada nela (ou na do cadastro, como o SACO legado
+ * de um produto em KG); senão, a sigla da conversão escolhida ao prever. Sem o produto, a gravada.
+ * @param {string|null|undefined} unidade a gravada @param {any} produto
+ */
+export const unidadeDaDosePrevista = (unidade, produto) => {
+  const u = String(unidade || "").trim().toUpperCase();
+  if (!produto) return u || "KG";
+  const estoque = unidadeDeEstoqueDoProduto(produto);
+  const doCadastro = String(produto.unidade_principal_estoque || "").trim().toUpperCase();
+  return !u || u === estoque || u === doCadastro ? estoque : u;
+};
+
+/**
  * A quantidade da linha (texto do campo) na unidade escolhida: a digitada; ou, enquanto a pessoa não mexe e o
- * planejamento traz a dose, dose × ha lançados (a dose é em unidade de estoque por ha).
- * @param {{ manual?: boolean, dose?: number|null, quantidade?: string, unidade?: string }} linha @param {any} produto
+ * planejamento traz a dose, dose × ha lançados. A dose está na unidade `dose_unidade` (a do produto previsto; sem ela,
+ * a de estoque) e vira unidade de estoque antes da conta.
+ * @param {{ manual?: boolean, dose?: number|null, dose_unidade?: string|null, quantidade?: string, unidade?: string }} linha @param {any} produto
  * @param {number|null} ha os hectares lançados
  */
 export const quantidadeDaLinha = (linha, produto, ha) => {
   if (linha?.manual || !(Number(linha?.dose) > 0) || !(Number(ha) > 0)) return String(linha?.quantidade ?? "");
-  const emEstoque = Number(linha.dose) * Number(ha);
+  const emEstoque = Number(linha.dose) * fatorParaEstoque(produto, unidadeDaDosePrevista(linha.dose_unidade, produto)) * Number(ha);
   return numeroNoCampo(emEstoque / fatorParaEstoque(produto, String(linha.unidade || "")));
 };
 

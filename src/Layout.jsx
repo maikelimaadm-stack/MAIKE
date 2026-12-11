@@ -10,6 +10,7 @@ import { useBootSplash } from "@/lib/bootSplashContext";
 import {
   EVENTO_EMPRESA_SELECIONADA,
   lerEmpresaSelecionadaIdArmazenada,
+  empresaParaGravar,
   persistirEmpresaSelecionada as gravarEmpresaSelecionada,
 } from "@/hooks/useEmpresaSelecionadaId";
 import {
@@ -18,6 +19,7 @@ import {
   CircleHelp, FileText, Hand, LifeBuoy, SunMoon, UserRound } from
 "lucide-react";
 import { useQuery } from "@tanstack/react-query";
+import { contadorDeCopiasDoAparelho } from "@/lib/offline/copiasDoAparelho";
 
 import {
   DropdownMenu,
@@ -220,6 +222,9 @@ function LayoutShell({ children, currentPageName }) {
     };
   }, [clienteId]);
 
+  // A última leitura da lista veio do servidor (com internet e sem a cópia do aparelho)? Só ela pode trocar a
+  // empresa guardada que sumiu da lista.
+  const [empresasDoServidor, setEmpresasDoServidor] = useState(false);
   const {
     data: empresas = [],
     isLoading: empresasLoading,
@@ -227,7 +232,18 @@ function LayoutShell({ children, currentPageName }) {
     isFetching: empresasBuscando,
   } = useQuery({
     queryKey: ['empresas'],
-    queryFn: () => listEmpresas(),
+    queryFn: async () => {
+      const copiasAntes = contadorDeCopiasDoAparelho();
+      try {
+        const lista = await listEmpresas();
+        const online = typeof navigator === "undefined" || navigator.onLine !== false;
+        setEmpresasDoServidor(online && contadorDeCopiasDoAparelho() === copiasAntes);
+        return lista;
+      } catch (erro) {
+        setEmpresasDoServidor(false);
+        throw erro;
+      }
+    },
     staleTime: 5 * 60 * 1000,
     refetchOnWindowFocus: false
   });
@@ -244,28 +260,20 @@ function LayoutShell({ children, currentPageName }) {
     return empresas.find((e) => e.id === empresaSelecionada) || null;
   }, [empresaSelecionada, empresas]);
 
-  // Selecionar a primeira empresa quando não há nenhuma guardada — e também quando a guardada
-  // sumiu da lista (excluída, ou id gravado sem internet), D-PROD-539. Só com a lista lida do
-  // servidor agora: sem internet a lista é a cópia do aparelho e não serve para trocar nada.
+  // Selecionar a empresa quando não há nenhuma guardada, e trocar a guardada que sumiu da lista (excluída, ou o
+  // clienteId gravado quando a lista veio vazia ou falhou), D-PROD-539. A troca só com a lista lida do servidor agora:
+  // carregando, com a leitura que falhou ou com a cópia do aparelho (sem rede), a guardada fica (`empresaParaGravar`).
   useEffect(() => {
-    if (empresas.length === 0 || isChangingEmpresa.current) return;
-    if (!empresaSelecionada) {
-      persistirEmpresaSelecionada(empresas[0].id);
-      return;
-    }
-    const online = typeof navigator === "undefined" || navigator.onLine !== false;
-    if (!online || !empresasLidas || empresasBuscando) return;
-    if (!empresas.some((empresa) => empresa.id === empresaSelecionada)) {
-      persistirEmpresaSelecionada(empresas[0].id);
-    }
-  }, [empresaSelecionada, empresas, empresasLidas, empresasBuscando, persistirEmpresaSelecionada]);
-
-  // Sem Base44 (ou lista vazia), cadastros nativos usam o tenant do JWT como empresa.
-  useEffect(() => {
-    if (empresaSelecionada || !clienteId || empresasLoading || empresas.length > 0) return;
     if (isChangingEmpresa.current) return;
-    persistirEmpresaSelecionada(clienteId);
-  }, [empresaSelecionada, clienteId, empresas.length, empresasLoading, persistirEmpresaSelecionada]);
+    const nova = empresaParaGravar({
+      guardada: empresaSelecionada,
+      empresas,
+      listaDoServidor: empresasLidas && !empresasBuscando && empresasDoServidor,
+      carregando: empresasLoading || (!empresas.length && empresasBuscando),
+      clienteId,
+    });
+    if (nova && nova !== empresaSelecionada) persistirEmpresaSelecionada(nova);
+  }, [empresaSelecionada, empresas, empresasLidas, empresasBuscando, empresasDoServidor, empresasLoading, clienteId, persistirEmpresaSelecionada]);
 
   const handleEmpresaChange = (empresaId) => {
     if (empresaId === empresaSelecionada) return;

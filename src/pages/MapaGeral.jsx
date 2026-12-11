@@ -327,6 +327,13 @@ export default function MapaGeral({ ativo = true } = {}) {
     [acessoTotalTelas, permissaoAtual]
   );
 
+  // A situação do capim grava no cadastro de Estações: a mesma regra do servidor (GUARDAS.estacao) — criar com "novo"
+  // ou "salvar", terminar/confirmar a de antes com "editar" ou "salvar", na tela pec-estacoes.
+  const podeSituacaoCapim = useMemo(() => {
+    const acao = (/** @type {string} */ a) => acessoTotalTelas || canPerformAction(permissaoAtual, 'pec-estacoes', 'manejo', a);
+    return { criar: acao('novo') || acao('salvar'), editar: acao('editar') || acao('salvar') };
+  }, [acessoTotalTelas, permissaoAtual]);
+
   // D-PROD-333: o "+" da aba Pontos abre o cadastro de pontos — só para quem pode cadastrar no Cadastro do Mapa.
   const podeCadastrarPonto = acessoTotalTelas || canPerformAction(permissaoAtual, 'pec-mapa-cadastro', 'mapa', 'novo');
   // D-PROD-385: o editor no mapa segue as ações do Cadastro do Mapa (novo, editar, excluir): o que a pessoa não pode
@@ -1993,7 +2000,7 @@ export default function MapaGeral({ ativo = true } = {}) {
           tiposPastagemCores={tiposPastagemCores}
           extra={modoColoracao === 'ocupacao' || modoColoracao === 'forragem' ?
           // D-PROD-490: a situação do capim (verde, mais ou menos, seco) que a capacidade dos pastos usa.
-          <SituacaoDoCapim empresaId={empresaSelecionadaId || null} hoje={hoje} /> :
+          <SituacaoDoCapim empresaId={empresaSelecionadaId || null} hoje={hoje} pode={podeSituacaoCapim} /> :
           null} />}
 
 

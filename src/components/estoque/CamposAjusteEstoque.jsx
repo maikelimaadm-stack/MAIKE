@@ -10,10 +10,11 @@ import TabelaProdutosMovimento from "@/components/estoque/TabelaProdutosMoviment
 import { formatarCustoUnitario, formatarDia, formatarQtd } from "@/lib/estoqueConsultaRegras";
 import { LIMITES_ENTRADA, LOCALE_ENTRADA, comProduto, custoPorUnidadeDeEstoque, equivalenciaDaLinha, unidadeEstoqueDe, unidadesDoProduto } from "@/lib/estoqueEntradasRegras";
 import { FALTA, MAX_ITENS_AJUSTE, ROTULO_TIPO_AJUSTE, SEM_DIFERENCA, SOBRA, diferencaDaLinha, formatarDiferenca, linhaVaziaAjuste, precisaCusto } from "@/lib/estoqueAjustesRegras";
-import { listarCentrosDaEntrada, listarDepositosDaEntrada, listarProdutosDaEntrada } from "@/services/estoqueEntradasService";
+import { listarCentrosDaEntrada, listarDepositosDaSaida, listarProdutosDaEntrada } from "@/services/estoqueEntradasService";
+import { depositoValeParaProduto } from "@/lib/depositosDoProduto";
 
 /** @param {any} o */
-const opcaoProduto = (o) => (o ? { id: String(o.id), rotulo: String(o.nome ?? ""), unidade_estoque: o.unidade_estoque, peso_por_saco_kg: o.peso_por_saco_kg ?? null, unidades_conversao: Array.isArray(o.unidades_conversao) ? o.unidades_conversao : [] } : null);
+const opcaoProduto = (o) => (o ? { id: String(o.id), rotulo: String(o.nome ?? ""), unidade_estoque: o.unidade_estoque, peso_por_saco_kg: o.peso_por_saco_kg ?? null, unidades_conversao: Array.isArray(o.unidades_conversao) ? o.unidades_conversao : [], ...(Array.isArray(o.locais_estoque_ids) ? { locais_estoque_ids: o.locais_estoque_ids.map(String) } : {}) } : null);
 /** @param {any} o */
 const opcaoSimples = (o) => (o ? { id: String(o.id), rotulo: String(o.nome ?? "") } : null);
 
@@ -62,7 +63,12 @@ function celulaDeAjuste({ linha, indice, empresaId, erros, saldo, onMudar }, col
           chave={["estoque", "entrada-produtos", empresaId]}
           buscar={({ q, cursor, limit }) => listarProdutosDaEntrada(empresaId, { q, cursor, limit })}
           value={linha.produto ? { id: linha.produto.id, rotulo: linha.produto.rotulo } : null}
-          onChange={(o) => onMudar(comProduto(linha, opcaoProduto(o)))}
+          onChange={(o) => {
+            // O ajuste mexe num saldo que já existe: trocar o produto tira o depósito sem registro dele.
+            const produto = opcaoProduto(o);
+            const nova = comProduto(linha, produto);
+            onMudar({ ...nova, deposito: depositoValeParaProduto(linha.deposito?.id, produto) ? linha.deposito : null });
+          }}
           detalheDaOpcao={(o) => (o?.codigo ? String(o.codigo) : null)}
           obrigatorio
           erro={e("produto")}
@@ -88,8 +94,9 @@ function celulaDeAjuste({ linha, indice, empresaId, erros, saldo, onMudar }, col
         <SeletorPaginadoGestao
           rotulo="Local de estoque"
           testId={`ajuste-linha-${indice}-deposito`}
-          chave={["estoque", "entrada-depositos"]}
-          buscar={({ q, cursor, limit }) => listarDepositosDaEntrada({ q, cursor, limit })}
+          // Só os depósitos com registro do produto da linha, mesmo com saldo zero (src/lib/depositosDoProduto.js).
+          chave={["estoque", "ajuste-depositos", linha.produto?.id ?? "", (linha.produto?.locais_estoque_ids ?? []).join(",")]}
+          buscar={({ q, cursor, limit }) => listarDepositosDaSaida(linha.produto, { q, cursor, limit })}
           value={linha.deposito}
           onChange={(o) => onMudar({ ...linha, deposito: opcaoSimples(o) })}
           obrigatorio

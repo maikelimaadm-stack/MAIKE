@@ -40,7 +40,7 @@ const { diasDePastejoNoAno, planoDoPasto } = await import("@/domain/pastagem/pla
 const { default: PlanoPastejoLinhas, textoOrigemDensidade } = await import("@/components/pastagem/PlanoPastejoLinhas");
 const { default: FormularioCultura, FORMULARIO_CULTURA_ID } = await import("@/components/culturas/FormularioCultura");
 const { confirmarSituacaoDoCapim, marcarSituacaoDoCapim } = await import("@/services/situacaoCapimService");
-const { default: SituacaoDoCapim } = await import("@/components/mapa/SituacaoDoCapim");
+const { default: SituacaoDoCapim, faltaPermissaoNosPassos } = await import("@/components/mapa/SituacaoDoCapim");
 
 afterEach(() => cleanup());
 beforeEach(() => {
@@ -557,14 +557,15 @@ describe("CAPIM — a lista de referência é o pré-cadastro da cultura (a faze
 
 describe("MAPA — o botão da situação do capim no mapa", () => {
   const HOJE = "2026-12-08";
-  const montar = (/** @type {any[]} */ estacoes) => {
+  const TUDO = Object.freeze({ criar: true, editar: true });
+  const montar = (/** @type {any[]} */ estacoes, /** @type {any} */ pode = TUDO) => {
     cacheDoMapa.estacoes = estacoes;
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const invalidar = vi.spyOn(queryClient, "invalidateQueries");
     render(
       <QueryClientProvider client={queryClient}>
         <MemoryRouter>
-          <SituacaoDoCapim empresaId="emp-1" hoje={HOJE} />
+          <SituacaoDoCapim empresaId="emp-1" hoje={HOJE} {...(pode ? { pode } : {})} />
         </MemoryRouter>
       </QueryClientProvider>,
     );
@@ -646,5 +647,41 @@ describe("MAPA — o botão da situação do capim no mapa", () => {
     await waitFor(() => expect(invalidar).toHaveBeenCalled());
     expect(screen.getByTestId("situacao-capim-janela")).toBeTruthy();
     expect(api.createEstacao.mock.calls[0][0]).toMatchObject({ nome: "MAIS OU MENOS 08/12/2026", tipo: "TRANSICAO" });
+  });
+
+  it("MAPA-5 — sem permissão de gravar em Estações: vê a situação, mas marcar e confirmar ficam desligados e nada grava", async () => {
+    montar([teste("2026-11-04")], null); // sem `pode`: o padrão do componente é não gravar
+    fireEvent.click(screen.getByTestId("situacao-capim"));
+    expect(screen.getByTestId("situacao-capim-atual").textContent).toBe("Marcado: verde desde 04/11/2026.");
+    expect(screen.getByTestId("situacao-capim-sem-permissao").textContent).toContain("Estações");
+    for (const s of ["AGUAS", "TRANSICAO", "SECA"]) expect(screen.getByTestId(`situacao-capim-${s}`).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByTestId("situacao-capim-continua").hasAttribute("disabled")).toBe(true);
+    fireEvent.click(screen.getByTestId("situacao-capim-SECA"));
+    fireEvent.click(screen.getByTestId("situacao-capim-continua"));
+    expect(api.createEstacao).not.toHaveBeenCalled();
+    expect(api.updateEstacao).not.toHaveBeenCalled();
+  });
+
+  it("MAPA-6 — só criar (sem editar): marca a primeira situação, mas não termina nem confirma a de antes", async () => {
+    montar([], { criar: true, editar: false });
+    fireEvent.click(screen.getByTestId("situacao-capim"));
+    expect(screen.queryByTestId("situacao-capim-sem-permissao")).toBeNull();
+    expect(screen.getByTestId("situacao-capim-AGUAS").hasAttribute("disabled")).toBe(false);
+    cleanup();
+    montar([teste(HOJE)], { criar: true, editar: false });
+    fireEvent.click(screen.getByTestId("situacao-capim"));
+    expect(screen.getByTestId("situacao-capim-sem-permissao")).toBeTruthy();
+    expect(screen.getByTestId("situacao-capim-SECA").hasAttribute("disabled")).toBe(true);
+    // Já confirmado hoje: "Continua" não grava nada, então fica ligado.
+    expect(screen.getByTestId("situacao-capim-continua").hasAttribute("disabled")).toBe(false);
+    cleanup();
+    montar([teste("2026-11-04")], { criar: true, editar: false });
+    fireEvent.click(screen.getByTestId("situacao-capim"));
+    expect(screen.getByTestId("situacao-capim-continua").hasAttribute("disabled")).toBe(true);
+    // Regra pura: cada passo pede a sua ação (CRIAR = criar; ATUALIZAR = editar); sem `pode`, nada.
+    expect(faltaPermissaoNosPassos([{ acao: "CRIAR", dados: {} }], { criar: true })).toBe(false);
+    expect(faltaPermissaoNosPassos([{ acao: "ATUALIZAR", id: "v", dados: {} }], { criar: true })).toBe(true);
+    expect(faltaPermissaoNosPassos([{ acao: "CRIAR", dados: {} }], null)).toBe(true);
+    expect(faltaPermissaoNosPassos([], null)).toBe(false);
   });
 });

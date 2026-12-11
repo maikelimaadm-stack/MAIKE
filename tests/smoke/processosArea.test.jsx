@@ -802,7 +802,7 @@ describe("ATIVIDADES-D — tela Processos: lançar, editar e excluir", () => {
     fireEvent.change(await screen.findByTestId("produtos-previstos-0-dose"), { target: { value: "2,5" } });
     fireEvent.click(screen.getByTestId("produtos-previstos-gravar"));
     await waitFor(() =>
-      expect(servicos.trocarProdutosPrevistos).toHaveBeenCalledWith({ processoId: "pa1", etapaId: "e2", produtos: [{ produto_id: "p1", dose_por_ha: "2,5" }] }),
+      expect(servicos.trocarProdutosPrevistos).toHaveBeenCalledWith({ processoId: "pa1", etapaId: "e2", produtos: [{ produto_id: "p1", dose_por_ha: "2,5", unidade: "KG" }] }),
     );
     await waitFor(() => expect(screen.queryByTestId("dialogo-produtos-previstos")).toBeNull());
     expect(avisos.success).toHaveBeenCalledWith("Sucesso", "Produtos previstos gravados");

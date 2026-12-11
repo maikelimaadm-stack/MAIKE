@@ -32,6 +32,7 @@ import { unidadeEstoqueEfetiva } from '../produtos/produtoUnidadesConversao.js';
 import { ORIGEM_SAIDA_ESTOQUE, TIPO_DOCUMENTO_POR_ORIGEM, loteVencido, lotesFifo, ordenarFefo } from '../estoqueFisico/estoqueFisicoMotor.js';
 import { hojeDaEmpresa } from '../rebanhoLedger/rebanhoLedgerTempo.js';
 import { MARCA_EXCLUSAO_RECALCULO } from '../estoqueRecalculo/estoqueReplay.js';
+import { locaisComRegistroPorProduto } from '../estoqueFisico/locaisComRegistro.js';
 import { exigirEmpresaDoTenant, invalido, textoDeBusca } from '../gestao/gestaoComum.js';
 import { ehDiaValido, paginacaoOpcoes, paginarPorNome } from '../patrimonio/patrimonioComum.js';
 import { escaparCuringasLike } from '../usuarios/usuarioRepository.js';
@@ -888,7 +889,12 @@ export const opcoesProdutos = async (contexto, query = {}) => {
     select: { id: true, nome_produto: true, codigo_interno: true },
     limit,
     cursor,
-    mapear: (linhas) => linhas.map((p) => ({ id: p.id, nome: p.nome_produto, codigo: p.codigo_interno ?? null })),
+    mapear: async (linhas) => {
+      // D-PROD-531: os depósitos com registro do produto (mesmo com saldo zero): com produto escolhido, o filtro de
+      // depósito dos Movimentos mostra só estes (`src/lib/depositosDoProduto.js`).
+      const registros = await locaisComRegistroPorProduto(prisma, cli, empresaId, linhas.map((p) => p.id));
+      return linhas.map((p) => ({ id: p.id, nome: p.nome_produto, codigo: p.codigo_interno ?? null, locais_estoque_ids: registros.get(p.id) ?? [] }));
+    },
   });
 };
 

@@ -7,6 +7,7 @@ import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { registrarEvento } from '../auditoria/auditService.js';
 import { documentoComoPublico, montarDocumento } from '../../shared/jsonDocument/jsonDocumentPublic.js';
+import { conferirVersaoDoDocumento, travarDocumento } from '../../shared/jsonDocument/versaoDoDocumento.js';
 import {
   listarRegistros,
   buscarRegistro,
@@ -66,9 +67,13 @@ export const atualizar = async (contexto, id, entrada) => {
   const auth = exigirAuthContext(contexto?.auth);
   const prisma = getPrismaClient();
   const atualizado = await prisma.$transaction(async (tx) => {
+    // A linha travada antes de ler: a versão conferida é a que vai ser sobrescrita.
+    await travarDocumento(tx, ENTIDADE, auth.clienteId, id);
     const existente = await buscarRegistro(auth.clienteId, id, tx);
     if (!existente) throw erroNaoEncontrado();
-    const patch = montarDocumento(auth.clienteId, { ...documentoComoPublico(existente), ...entrada }, { atualizacao: true, id, dadosAnteriores: existente.dados });
+    // `versao_esperada` (o `updated_date` que a pessoa viu): outra edição depois dela → 409, nada gravado.
+    const pedido = await conferirVersaoDoDocumento(tx, { clienteId: auth.clienteId, entidade: ENTIDADE, existente, entrada, rotulo: 'o manejo técnico' });
+    const patch = montarDocumento(auth.clienteId, { ...documentoComoPublico(existente), ...pedido }, { atualizacao: true, id, dadosAnteriores: existente.dados });
     await exigirLotesDosDocumentos(tx, auth.clienteId, [patch.dados], { origens: true });
     const registro = await atualizarRegistroPorId(tx, auth.clienteId, id, patch);
     await registrarEvento(
