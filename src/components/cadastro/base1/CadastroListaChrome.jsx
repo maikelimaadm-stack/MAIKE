@@ -30,7 +30,7 @@ import { usePublishMobileShell } from "@/lib/mobileShellContext";
 import MenuDaTela from "@/components/common/MenuDaTela";
 import { pedirFiltroPorCampo } from "./filtroPorCampoBus";
 import CadastroSearchPill from "./CadastroSearchPill";
-import FolhaDePesquisa from "./FolhaDePesquisa";
+import BarraDePesquisaNoTeclado from "./BarraDePesquisaNoTeclado";
 import CadastroMobileDial from "./CadastroMobileDial";
 import CadastroBarraSelecao from "./CadastroBarraSelecao";
 import { escolherNoMenuDaLista, itensDoMenuDaLista } from "./menuDaListaCelular";
@@ -465,11 +465,11 @@ export default function CadastroListaChrome({
   const iconesDoMenu = {};
   for (const a of acoesDaTelaNoMenu) if (a.icon) iconesDoMenu[`tela:${a.key}`] = a.icon;
   for (const i of itensMenu) if (i.icon) iconesDoMenu[`item:${i.key}`] = i.icon;
-  // D-PROD-507 / D-PROD-521 / D-PROD-524 — no celular a lupa fica na linha das ferramentas da lista, ao lado do
-  // filtro. O toque abre a folha "Pesquisar" no mesmo padrão do "Configurar colunas" (no iPhone, a folha do sistema
-  // com a barra de pesquisa da Apple): o campo padrão e os registros que casam. A lupa fica marcada com uma pesquisa
-  // aplicada; o "Limpar pesquisa" do ⚡ e o ⓧ da folha a tiram.
+  // D-PROD-530 — no celular a lupa fica no alto da pilha flutuante, em cima da troca de visualização. O toque abre a
+  // barra de pesquisa em cima do teclado (`BarraDePesquisaNoTeclado`): a lista filtra enquanto a pessoa digita. A lupa
+  // fica marcada com uma pesquisa aplicada; o "Limpar pesquisa" do ⚡ e o ⓧ da barra a tiram.
   const [buscaAberta, setBuscaAberta] = useState(false);
+  const [buscaAoAbrir, setBuscaAoAbrir] = useState("");
   const buscaNoCelular = mobileV2 && Boolean(onSearchChange);
   const buscaAplicada = Boolean(searchCommittedValue) || searchActive;
   // D-PROD-491 / D-PROD-521 / D-PROD-523 — o ⚡ da lista: as ações da tela e as da lista. A escolha da visualização
@@ -590,28 +590,31 @@ export default function CadastroListaChrome({
     </div>
   ) : null;
 
-  // D-PROD-521 / D-PROD-522 — no celular, a linha das ferramentas da lista: os filtros rápidos à esquerda e, à
-  // direita, só a lupa (pesquisa ao lado do filtro, como no app de referência). A troca de visualização e o ⚡ ficam
-  // junto do botão de Novo, embaixo (`juntoDoNovo`).
-  const ferramentasDoCelular = buscaNoCelular ? (
-    <div className="mk-ferr__btns">
-      <IconBtn
-        aria-label="Pesquisar"
-        title="Pesquisar"
-        aria-haspopup="dialog"
-        aria-expanded={buscaAberta}
-        className={buscaAplicada ? "is-filter-on" : undefined}
-        onClick={() => setBuscaAberta(true)}
-        data-testid="busca-da-tela"
-      >
-        <Search className="h-4 w-4" aria-hidden />
-      </IconBtn>
-    </div>
-  ) : null;
-  // D-PROD-523 / D-PROD-524 — em cima do botão de Novo, empilhados: a troca da visualização e o ⚡.
+  // D-PROD-530 — a lupa da pilha: na lista sempre que a tela pesquisa; no registro em leitura, só onde antes havia a
+  // linha das ferramentas (com o ⚡). A linha das ferramentas da lista fica só com os filtros rápidos.
+  const lupaNaPilha = buscaNoCelular && (!recordMode || Boolean(menuDaListaNoCelular));
+  const abrirBusca = () => {
+    setBuscaAoAbrir(searchCommittedValue || searchValue);
+    setBuscaAberta(true);
+  };
+  // D-PROD-523 / D-PROD-524 / D-PROD-530 — em cima do botão de Novo, empilhados: a lupa, a troca da visualização e
+  // o ⚡.
   const juntoDoNovo =
-    proximaForma || menuDaListaNoCelular ? (
+    lupaNaPilha || proximaForma || menuDaListaNoCelular ? (
       <>
+        {lupaNaPilha ? (
+          <button
+            type="button"
+            className={cn("mk-dial__extra", buscaAplicada && "is-filter-on")}
+            aria-label="Pesquisar"
+            title="Pesquisar"
+            aria-expanded={buscaAberta}
+            data-testid="busca-da-tela"
+            onClick={abrirBusca}
+          >
+            <Search aria-hidden="true" />
+          </button>
+        ) : null}
         {proximaForma ? (
           <button
             type="button"
@@ -1007,19 +1010,14 @@ export default function CadastroListaChrome({
         >
           {joinedShell && !barraNoCabecalho ? toolbarRow : null}
           {joinedShell ? pillsRail : null}
+          {/* D-PROD-530: a linha das ferramentas da lista só com os filtros rápidos; a lupa foi para a pilha. No
+              registro em leitura a linha só guardava a lupa, então saiu. */}
           {joinedShell && !recordMode && mobileV2 ? (
             <div className="mk-ferr no-print" data-testid="mk-ferramentas-da-lista">
               <div ref={setFiltrosRapidosSlot} className="b1-fr-slot" data-b1-fr-slot="" />
-              {ferramentasDoCelular}
             </div>
           ) : joinedShell && !recordMode ? (
             <div ref={setFiltrosRapidosSlot} className="b1-fr-slot" data-b1-fr-slot="" />
-          ) : null}
-          {joinedShell && recordMode && mobileV2 && menuDaListaNoCelular ? (
-            <div className="mk-ferr no-print" data-testid="mk-ferramentas-da-lista">
-              <span className="mk-ferr__vazio" aria-hidden />
-              {ferramentasDoCelular}
-            </div>
           ) : null}
           {extraNaLinhaDaBusca ? (
             <div className="mk-v2-linha mk-v2-linha--ios no-print">
@@ -1027,16 +1025,14 @@ export default function CadastroListaChrome({
             </div>
           ) : null}
           {buscaNoCelular ? (
-            <FolhaDePesquisa
+            <BarraDePesquisaNoTeclado
               aberta={buscaAberta}
               aoFechar={() => setBuscaAberta(false)}
               valor={searchValue}
               aoMudar={onSearchChange}
               aoAplicar={onSearchApply}
-              valorAplicado={searchCommittedValue}
+              valorAoAbrir={buscaAoAbrir}
               dica={searchPlaceholder}
-              sugestoes={searchSuggestions}
-              aoEscolherSugestao={onSearchSuggestionPick}
             />
           ) : null}
           {shellBody}
@@ -1044,7 +1040,8 @@ export default function CadastroListaChrome({
         </div>
       </div>
       {recordPager}
-      {mobileV2 && barraDeSelecao ? (
+      {/* D-PROD-530: com a barra de pesquisa aberta, a pilha flutuante sai (o teclado e a barra ocupam o pé) */}
+      {mobileV2 && buscaAberta ? null : mobileV2 && barraDeSelecao ? (
         <>
           <CadastroBarraSelecao texto={textoSelecao} acoes={acoesDaSelecao} />
           {/* D-PROD-522: na seleção o "+" sai, mas a troca de visualização e o ⚡ ficam, acima da barra de seleção */}

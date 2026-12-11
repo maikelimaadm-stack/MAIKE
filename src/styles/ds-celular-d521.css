@@ -1,9 +1,9 @@
 /*
  * D-PROD-521 — o celular num modelo só (app do iPhone, APK do Android e site no celular).
  *
- * 1. A linha das ferramentas da lista: os filtros rápidos à esquerda e, à direita, a lupa, a troca de visualização
- *    (lista ↔ cartões) e o ⚡. Saem do cabeçalho; o cabeçalho fica com voltar, título, sincronização e a conta.
- * 2. A pesquisa no topo, no lugar da linha do filtro, em cápsula, com o "Cancelar" ao lado (D-PROD-523).
+ * 1. A linha das ferramentas da lista: os filtros rápidos. A lupa, a troca de visualização e o ⚡ ficam na pilha em
+ *    cima do botão de Novo (D-PROD-522/529); o cabeçalho fica com voltar, título, sincronização e a conta.
+ * 2. A pesquisa em cima do teclado, em cápsula, com o "Cancelar" ao lado (D-PROD-530).
  * 3. As folhas de menu (a conta e o ⚡): título à esquerda, "Concluído" em cápsula à direita, pesquisa no alto e os
  *    grupos em cartões arredondados.
  * 4. A barra de baixo do site e do Android em cápsula flutuante, como a do sistema no iPhone. No iPhone ela continua
@@ -64,25 +64,91 @@
     background: var(--ds-superficie-2) !important;
   }
 
-  /* ── 2. Pesquisa em folha (D-PROD-524) ───────────────────────────────────────────────────────────────
-     A lupa abre a folha "Pesquisar" no padrão do "Configurar colunas": o campo padrão e os registros que casam. */
-  .mk-pesquisa__op:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  /* ── 2. Pesquisa em cima do teclado (D-PROD-530) ────────────────────────────────────────────────────
+     A lupa da pilha abre a barra fixa logo acima do teclado (o componente põe o `bottom` com a altura dele); sem
+     teclado, fica acima da barra de baixo, na altura do botão de Novo. A lista filtra enquanto se digita. */
+  .mk-pesquisa-teclado:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    position: fixed;
+    right: 12px;
+    bottom: calc(74px + var(--mk-tabbar-fundo));
+    left: 12px;
+    z-index: 60;
     display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 2px;
-    width: 100%;
-    min-height: 48px;
-    padding: 8px 12px;
-    text-align: left;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 0;
   }
-  .mk-pesquisa__rotulo:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-    color: var(--ds-texto);
-    font-size: 16px;
-  }
-  .mk-pesquisa__detalhe:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  .mk-pesquisa-teclado__pilula:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    height: 44px;
+    margin: 0;
+    padding: 0 6px 0 14px;
+    border: 1px solid var(--ds-vidro-borda);
+    border-radius: var(--ds-r-pill);
+    background: var(--ds-superficie);
+    box-shadow: var(--ds-s-barra-baixo);
     color: var(--ds-texto-2);
-    font-size: 13px;
+  }
+  .mk-pesquisa-teclado__lupa:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    stroke-width: 1.75;
+  }
+  /* 16px: o iPhone não aproxima a tela ao focar o campo */
+  .mk-pesquisa-teclado__campo:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ds-texto);
+    font: inherit;
+    font-size: 16px;
+    outline: none;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  .mk-pesquisa-teclado__campo:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)::-webkit-search-cancel-button {
+    display: none;
+  }
+  .mk-pesquisa-teclado__campo:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)::placeholder {
+    color: var(--ds-texto-2);
+  }
+  .mk-pesquisa-teclado__limpar:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--ds-r-pill);
+    background: var(--ds-busca-fundo);
+    color: var(--ds-texto-2);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .mk-pesquisa-teclado__limpar svg:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    width: 16px;
+    height: 16px;
+  }
+  .mk-pesquisa-teclado__cancelar:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    flex: none;
+    height: 44px;
+    padding: 0 4px;
+    border: 0;
+    background: transparent;
+    color: var(--ds-acento-texto);
+    font: inherit;
+    font-size: 16px;
+    font-weight: 600;
+    -webkit-tap-highlight-color: transparent;
   }
 
   /* ── 4. Barra de baixo em cápsula flutuante (site e Android) ───────────────────────────────────────── */
@@ -172,9 +238,9 @@
   appearance: none;
 }
 
-/* ── D-PROD-522 / D-PROD-523 — a visualização e o ⚡ em cima do botão de Novo ─────────────────────────────────────
-   Os dois botões redondos ficam numa cápsula em pé, logo acima do botão de Novo, embaixo à direita. A pesquisa abre
-   no topo (seção 2), então a barra de baixo fica onde está. Só tokens; botões de 44. */
+/* ── D-PROD-522 / D-PROD-523 / D-PROD-530 — a lupa, a visualização e o ⚡ em cima do botão de Novo ────────────────
+   Os botões redondos ficam numa cápsula em pé, logo acima do botão de Novo, embaixo à direita, fixos enquanto a lista
+   rola. A pesquisa abre em cima do teclado (seção 2) e, aberta, a pilha sai. Só tokens; botões de 44. */
 .mk-dial__base:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   display: flex;
   flex-direction: column;
@@ -220,9 +286,9 @@
 .mk-dial.is-open .mk-dial__extras:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   display: none;
 }
-.mk-dial.is-recolhido .mk-dial__extras:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  opacity: 0;
-  pointer-events: none;
+/* D-PROD-530: a lupa marcada quando há pesquisa aplicada. A pilha não some ao rolar (saiu o recolher). */
+.mk-dial__extra.is-filter-on:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  color: var(--ds-acento-texto);
 }
 /* na seleção a barra de seleção ocupa o pé (66px + 56 de altura): a cápsula fica 10px acima dela */
 .mk-dial.is-acima-da-selecao .mk-dial__pilha:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
