@@ -57,6 +57,11 @@ model Cliente {
   /// `ativo = false`; o MAIKE Admin não reativa uma organização excluída. Os dados
   /// da fazenda NÃO são apagados (expurgo físico é passo operacional futuro).
   excluido_em DateTime?
+  /// Dono da organização (MAIKE-DONO-ORGANIZACAO). Anulável (EXPAND), SEM FK no banco: a
+  /// allowlist EXPAND só aceita FK para tabela nova. É o `Usuario.id` de um usuário do MESMO
+  /// cliente, não excluído; a integridade é do service. NULL = dono efetivo é o primeiro
+  /// administrador ativo (por createdAt, desempate por id).
+  dono_usuario_id String? @db.VarChar(64)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

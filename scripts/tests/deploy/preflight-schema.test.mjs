@@ -155,6 +155,8 @@ const COLUNAS_OK = [
   // MAIKE-EXCLUIR-CONTA: a exclusão lógica da conta (usuário) e da organização (cliente).
   { table_name: 'Usuario', column_name: 'excluido_em' },
   { table_name: 'Cliente', column_name: 'excluido_em' },
+  // MAIKE-DONO-ORGANIZACAO: o dono da organização.
+  { table_name: 'Cliente', column_name: 'dono_usuario_id' },
   // ATIVIDADES-B: as etapas do modelo de processo.
   { table_name: 'ModeloProcessoEtapa', column_name: 'tipo_atividade_id' },
   // ATIVIDADES-C: o processo aplicado na área e as etapas dele.
