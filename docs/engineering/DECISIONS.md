@@ -14547,4 +14547,16 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Não muda:** os lançamentos, o rebanho, o mapa e as FKs de autoria.
 - **Relatório:** [`MAIKE-EXCLUIR-CONTA-D512-REPORT.md`](./MAIKE-EXCLUIR-CONTA-D512-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-535 -->
+## D-PROD-545 — Financeiro, Patrimônio, Abastecimento e Gestão: telas no padrão visual
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: o sistema todo no mesmo padrão visual antes de publicar o app ("não quero saber de sistema despadrão") · **Build novo do app:** não; só página
+
+- **Decisão:**
+  1. Nas telas do Financeiro (lançamentos, contas, consultas, resumos), do Patrimônio, do Abastecimento e da Gestão (centros, naturezas, parceiros), as cores fixas (Tailwind `red/amber/emerald/blue/orange/slate`, `bg-white`, hex solto e reservas frias `var(--mg-*,#…)`) passam aos tokens do Design System (`--ds-erro-*`, `--ds-aviso-*`, `--ds-info-*`, `--ds-acento-*`, `--ds-superficie*`, `--ds-texto*`, `--ds-borda`, `--ds-linha`): o mesmo cinza, a mesma linha e o mesmo aviso em todas as telas e no tema escuro.
+  2. Cartões e avisos dessas telas com o raio do cartão do DS (`--ds-r-card`); campos com o do campo (`--ds-r-campo`).
+  3. Lista curta (até 8 opções) nos campos de escolha da área abre sem "Pesquisar…"; lista longa mantém a pesquisa.
+- **Só visual:** mesmas telas, regras, cálculos, salvamento, rótulos e menus. As peças base (pop-up preso ao campo, interruptor) são de outra missão e não mudam aqui. Igual no app e no site (R14) e no iPhone e no Android (R15).
+- **Numeração:** número reservado para esta missão (a `main` indica `Próxima decisão: D-PROD-535` e as PRs abertas reservam da D-PROD-535 à D-PROD-544). O marcador passa a D-PROD-546. Conferir de novo antes do merge (regra A5).
+- **Relatório:** [`MAIKE-VISUAL-FINANCEIRO-D545-REPORT.md`](./MAIKE-VISUAL-FINANCEIRO-D545-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-546 -->

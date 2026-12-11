@@ -9,6 +9,13 @@ rollout pausado **D-PROD-41**)
 
 ---
 
+## Missão ativa (2026-12-11) — MAIKE-VISUAL-FINANCEIRO: Financeiro, Patrimônio, Abastecimento e Gestão no padrão visual (D-PROD-545)
+
+- Branch `claude/vis-financeiro`. Só visual: cores fixas viram tokens do Design System, raios do cartão e do campo, lista curta sem pesquisa.
+- Mesmas telas, regras e rótulos. Peças base (pop-up preso, interruptor) ficam com a missão do visual iOS/Android.
+- Igual no app e no site (R14) e no iPhone e no Android (R15). Sem build novo.
+- Decisão: D-PROD-545. Relatório: [`MAIKE-VISUAL-FINANCEIRO-D545-REPORT.md`](./MAIKE-VISUAL-FINANCEIRO-D545-REPORT.md).
+
 
 ## Missão (2026-12-11) — MAIKE-ATIVIDADES-CONFIG: lançamento de atividades, só configuração (D-PROD-531)
 
