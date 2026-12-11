@@ -15,6 +15,16 @@ rollout pausado **D-PROD-41**)
 - Decisão: D-PROD-542. Relatório: [`MAIKE-VISUAL-MANEJO-D542-REPORT.md`](./MAIKE-VISUAL-MANEJO-D542-REPORT.md).
 
 
+## Missão ativa (2026-12-11) — MAIKE-PERMISSOES: Permissões sem salvar em dobro e empresa guardada que sumiu (D-PROD-539)
+
+- Permissões: a ficha só abre e salva depois que a lista carregou; em erro, a mensagem com Tentar novamente (antes, com a lista vazia, Salvar tentava criar outra permissão).
+- Configurações Gerais mostra Carregando até o usuário chegar (sem o Acesso restrito piscando) e sai a consulta que não era usada.
+- A empresa guardada que não está mais na lista (com internet e lista do servidor) passa para a primeira da lista.
+- Sai o nome do provedor antigo do texto de Permissões.
+- Só configuração, sem visual, sem banco. Igual no app e no site (R14) e no iPhone e no Android (R15).
+- Decisão: D-PROD-539. Relatório: [`MAIKE-PERMISSOES-D539-REPORT.md`](./MAIKE-PERMISSOES-D539-REPORT.md).
+
+
 ## Missão (2026-12-11) — MAIKE-ATIVIDADES-CONFIG: lançamento de atividades, só configuração (D-PROD-531)
 
 - Branch `claude/atividades-config`, PR #628. Nada visual (as telas e a lógica da tela vão na PR visual, #627, empilhada nesta).
