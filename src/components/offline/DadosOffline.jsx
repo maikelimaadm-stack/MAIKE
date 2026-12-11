@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { CheckCircle2, AlertTriangle, RefreshCw, Wifi, WifiOff } from 'lucide-react';
+import { Check, AlertTriangle, WifiOff, CloudDownload, CloudUpload } from 'lucide-react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { Dialog, DialogContent as DialogContentUi } from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
+import MobileSheet, { useCelular } from '@/components/common/MobileSheet';
 import { useAuth } from '@/lib/AuthContext';
 import { useEmpresaSelecionadaId } from '@/hooks/useEmpresaSelecionadaId';
 import { isAppNativo } from '@/config/runtimeConfig';
@@ -13,6 +13,9 @@ import { ligarEnvioDaSessao } from '@/services/sincronizacaoService';
 import { ligarAvisoDeEnvio } from '@/lib/app/avisoDeEnvio';
 import { desligarAvisosDeTarefa, ligarAvisosDeTarefa } from '@/lib/app/avisoDeTarefas';
 import FilaDeEnvio from '@/components/offline/FilaDeEnvio';
+import { useFilaDeEnvio } from '@/hooks/useFilaDeEnvio';
+import { sincronizandoAgora, useProgressoDaSincronia } from '@/components/offline/SincroniaNoTopo';
+import '@/styles/mk-sincronia.css';
 
 /** @type {React.ComponentType<any>} */ const DialogContent = DialogContentUi;
 
@@ -56,6 +59,11 @@ export const haQuantoTempo = (ms, agora = Date.now()) => {
  * - D-PROD-301: virou a janela "Sincronização" (menu do usuário e ícone do
  *   topo): internet, o que espera envio, como veio cada parte da última baixa
  *   e "Sincronizar agora" (envia e baixa).
+ * - D-PROD-526 (modelo C3 aprovado pelo proprietário): no celular é a folha da página com "Concluído"; no computador,
+ *   a janela. Em cima, o cartão do estado com o anel da porcentagem e os três números (Para enviar · Última ·
+ *   Atenção); embaixo, a fila em dois grupos (`FilaDeEnvio`). Sem botão no pé e sem as etapas do que vem do servidor:
+ *   o andamento aparece no topo do app (`SincroniaNoTopo`), e tocar no cartão do estado é o "Sincronizar agora".
+ *   A janela fecha a qualquer momento; a sincronização continua por baixo.
  */
 export default function DadosOffline() {
   const { isAuthenticated, clienteId, user } = useAuth();
@@ -192,108 +200,177 @@ export default function DadosOffline() {
 
   if (!isAuthenticated) return null;
 
-  const percentual = progresso && progresso.total > 0 ? Math.round((progresso.feitas / progresso.total) * 100) : 0;
-
-  /** @type {Array<[string, string]>} */
-  const NOMES_DAS_PARTES = [
-    ['mapa', 'Mapa (áreas, lotes, cochos, depósitos, estoque)'],
-    ['cadastros', 'Cadastros'],
-    ['telas', 'Telas e formulários'],
-  ];
-
   return (
-    <Dialog open={aberto} onOpenChange={(v) => !baixando && setAberto(v)}>
+    <JanelaDaSincronizacao aberto={aberto} aoFechar={() => setAberto(false)}>
+      <PainelDaSincronizacao
+        baixando={baixando}
+        progresso={progresso}
+        resultado={resultado}
+        ultima={ultima}
+        ultimaLeve={ultimaLeve}
+        partes={partes}
+        semInternet={semInternet}
+        aoSincronizar={() => {
+          void sincronizarAgora();
+        }}
+      />
+    </JanelaDaSincronizacao>
+  );
+}
+
+/**
+ * No celular, a folha da página com "Concluído" (D-PROD-521); no computador, a janela.
+ * @param {{ aberto: boolean, aoFechar: () => void, children: React.ReactNode }} props
+ */
+function JanelaDaSincronizacao({ aberto, aoFechar, children }) {
+  const celular = useCelular();
+  if (celular) {
+    return (
+      <MobileSheet open={aberto} onClose={aoFechar} label="Sincronização" title="Sincronização" concluir>
+        {children}
+      </MobileSheet>
+    );
+  }
+  return (
+    <Dialog open={aberto} onOpenChange={(v) => !v && aoFechar()}>
       <DialogContent className="max-w-sm">
-        <div className="flex flex-col space-y-1.5 text-left">
-          <DialogPrimitive.Title className="flex items-center gap-2 text-lg font-semibold leading-none tracking-tight">
-            <RefreshCw className="h-5 w-5 text-emerald-600" aria-hidden="true" />
-            Sincronização
-          </DialogPrimitive.Title>
-          <DialogPrimitive.Description className="text-sm text-slate-500">
-            O que foi feito sem internet sobe sozinho quando o sinal volta. Aqui você vê o que falta e atualiza os dados do celular.
-          </DialogPrimitive.Description>
-        </div>
-
-        <p className={`flex items-center gap-1.5 text-sm font-medium ${semInternet ? 'text-slate-600' : 'text-emerald-700'}`} data-testid="sincronizacao-conexao">
-          {semInternet ? <WifiOff className="h-4 w-4" aria-hidden="true" /> : <Wifi className="h-4 w-4" aria-hidden="true" />}
-          {semInternet ? 'Sem internet agora: o app guarda tudo no celular.' : 'Com internet.'}
-        </p>
-
-        <div className="space-y-1.5 border-t border-slate-100 pt-3">
-          <p className="text-sm font-semibold text-slate-800">Envio</p>
-          <FilaDeEnvio />
-        </div>
-
-        <div className="space-y-1.5 border-t border-slate-100 pt-3">
-          <p className="text-sm font-semibold text-slate-800">Dados no celular</p>
-          {ultima ? (
-            <p className="text-sm text-slate-700" data-testid="sincronizacao-ultima">
-              Última sincronização: {haQuantoTempo(Math.max(ultima, ultimaLeve ?? 0))}
-            </p>
-          ) : null}
-          {!ultima ? (
-            <p className="text-sm text-slate-600">Os dados ainda não foram baixados neste aparelho.</p>
-          ) : (
-            <ul className="space-y-1" data-testid="sincronizacao-partes">
-              {NOMES_DAS_PARTES.map(([chave, nome]) => {
-                const parte = partes?.[/** @type {'mapa'|'cadastros'|'telas'} */ (chave)];
-                const ok = parte ? parte.falhas === 0 : true;
-                const quando = formatarQuando(parte?.em ?? ultima);
-                return (
-                  <li key={chave} className="flex items-start gap-1.5 text-sm text-slate-700">
-                    {ok ? (
-                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
-                    ) : (
-                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
-                    )}
-                    <span>
-                      {nome}
-                      <span className="block text-xs text-slate-500">
-                        {ok ? `Baixado em ${quando}` : `${parte?.falhas} de ${parte?.total} não vieram em ${quando}`}
-                      </span>
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
-
-        {baixando && progresso && (
-          <div className="space-y-1.5" aria-live="polite">
-            <p className="text-sm font-medium text-slate-800">
-              Baixando: {progresso.titulo} ({progresso.feitas}/{progresso.total})
-            </p>
-            <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percentual}>
-              <div className="h-full bg-emerald-600 transition-all" style={{ width: `${percentual}%` }} />
-            </div>
-          </div>
-        )}
-
-        {resultado && !baixando && (
-          <p className={`flex items-center gap-1.5 text-sm ${resultado.ok ? 'text-emerald-700' : 'text-amber-700'}`} role="status">
-            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-            {resultado.ok ? 'Pronto! Sincronizado.' : `Sincronizado, mas ${resultado.falhas} parte(s) não vieram. Tente de novo depois.`}
-          </p>
-        )}
-
-        <div className="flex justify-end gap-2 pt-1">
-          <Button type="button" variant="outline" disabled={baixando} onClick={() => setAberto(false)}>
-            Fechar
-          </Button>
-          <Button
-            type="button"
-            className="bg-emerald-600 hover:bg-emerald-700"
-            disabled={baixando || semInternet}
-            onClick={() => {
-              void sincronizarAgora();
-            }}
-            data-testid="sincronizar-agora"
-          >
-            {baixando ? 'Sincronizando…' : semInternet ? 'Sem internet' : 'Sincronizar agora'}
-          </Button>
-        </div>
+        <DialogPrimitive.Title className="text-lg font-semibold leading-none tracking-tight">Sincronização</DialogPrimitive.Title>
+        <DialogPrimitive.Description className="sr-only">O que espera envio e a situação dos dados no celular.</DialogPrimitive.Description>
+        {children}
       </DialogContent>
     </Dialog>
+  );
+}
+
+const RAIO = 26;
+const VOLTA = 2 * Math.PI * RAIO;
+
+/**
+ * O conteúdo da tela (D-PROD-526, modelo C3).
+ * @param {{
+ *   baixando: boolean,
+ *   progresso: null | {titulo: string, feitas: number, total: number},
+ *   resultado: null | {ok: boolean, falhas: number, em: number|null},
+ *   ultima: number|null,
+ *   ultimaLeve: number|null,
+ *   partes: ReturnType<typeof situacaoDaBaixa>,
+ *   semInternet: boolean,
+ *   aoSincronizar: () => void,
+ * }} props
+ */
+function PainelDaSincronizacao({ baixando, progresso, resultado, ultima, ultimaLeve, partes, semInternet, aoSincronizar }) {
+  const fila = useFilaDeEnvio();
+  const p = useProgressoDaSincronia();
+  const sincronizando = baixando || sincronizandoAgora(p);
+  const pctDaPessoa = progresso && progresso.total > 0 ? Math.round((progresso.feitas / progresso.total) * 100) : 0;
+  const percentual = sincronizandoAgora(p) ? p.percentual : pctDaPessoa;
+  const naoVieram = partes ? Object.values(partes).reduce((n, parte) => n + (parte?.falhas ?? 0), 0) : 0;
+  const ultimaVez = ultima ? haQuantoTempo(Math.max(ultima, ultimaLeve ?? 0)) : null;
+
+  /** @type {{ fase: string, centro: React.ReactNode, titulo: string, frase: string, arco: number }} */
+  let estado;
+  if (sincronizando) {
+    estado = {
+      fase: 'sincronizando',
+      centro: `${percentual}%`,
+      titulo: 'Sincronizando',
+      frase: 'Enviando o que você fez e atualizando os dados. Pode continuar usando o app.',
+      arco: percentual,
+    };
+  } else if (semInternet) {
+    estado = {
+      fase: 'sem-internet',
+      centro: <WifiOff size={22} aria-hidden />,
+      titulo: 'Sem internet',
+      frase: 'O que você fizer fica guardado no celular e sobe sozinho quando o sinal voltar.',
+      arco: 0,
+    };
+  } else if (!ultima) {
+    estado = {
+      fase: 'sem-dados',
+      centro: <CloudDownload size={22} aria-hidden />,
+      titulo: 'Dados ainda não baixados',
+      frase: 'Toque para baixar os dados para usar sem internet.',
+      arco: 0,
+    };
+  } else if ((resultado && !resultado.ok) || naoVieram > 0) {
+    estado = {
+      fase: 'incompleto',
+      centro: <AlertTriangle size={22} aria-hidden />,
+      titulo: 'Parte dos dados não veio',
+      frase: `Sincronizado ${ultimaVez}, mas ${naoVieram || resultado?.falhas || 1} item(ns) não vieram. Toque para tentar de novo.`,
+      arco: 100,
+    };
+  } else {
+    const falta = fila.aguardando + fila.atencao;
+    estado = {
+      fase: 'pronto',
+      centro: falta > 0 ? <CloudUpload size={22} aria-hidden /> : <Check size={24} aria-hidden />,
+      titulo: falta > 0 ? 'Falta enviar' : 'Tudo em dia',
+      frase: `Sincronizado ${ultimaVez}. Toque para sincronizar agora.`,
+      arco: falta > 0 ? 0 : 100,
+    };
+  }
+  const podeTocar = !sincronizando && !semInternet;
+  const Cabeca = podeTocar ? 'button' : 'div';
+
+  return (
+    <div className="mk-sinc">
+      <div className="mk-sinc__cartao">
+        <Cabeca
+          {...(podeTocar ? { type: 'button', onClick: aoSincronizar, 'aria-label': `${estado.titulo}. Sincronizar agora`, 'data-testid': 'sincronizar-agora' } : {})}
+          className="mk-sinc__estado"
+          data-fase={estado.fase}
+          aria-live="polite"
+        >
+          <span className="mk-sinc__anel">
+            <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true">
+              <circle className="mk-sinc__anel-trilho" cx="32" cy="32" r={RAIO} fill="none" strokeWidth="6" />
+              <circle
+                className="mk-sinc__anel-arco"
+                cx="32"
+                cy="32"
+                r={RAIO}
+                fill="none"
+                strokeWidth="6"
+                strokeLinecap="round"
+                strokeDasharray={VOLTA}
+                strokeDashoffset={VOLTA * (1 - estado.arco / 100)}
+                transform="rotate(-90 32 32)"
+              />
+            </svg>
+            <span className="mk-sinc__anel-centro" role={sincronizando ? 'progressbar' : undefined} aria-valuemin={sincronizando ? 0 : undefined} aria-valuemax={sincronizando ? 100 : undefined} aria-valuenow={sincronizando ? percentual : undefined}>
+              {estado.centro}
+            </span>
+          </span>
+          <span className="mk-sinc__textos">
+            <span className="mk-sinc__titulo" data-testid="sincronizacao-conexao">{estado.titulo}</span>
+            <span className="mk-sinc__frase">{estado.frase}</span>
+          </span>
+        </Cabeca>
+        <div className="mk-sinc__totais">
+          <span className="mk-sinc__total">
+            <span className="mk-sinc__total-rotulo">Para enviar</span>
+            <span className="mk-sinc__total-valor">{fila.aguardando}</span>
+          </span>
+          <span className="mk-sinc__total">
+            <span className="mk-sinc__total-rotulo">Última</span>
+            <span className="mk-sinc__total-valor" data-testid="sincronizacao-ultima">{ultimaVez ?? '—'}</span>
+          </span>
+          <span className="mk-sinc__total">
+            <span className="mk-sinc__total-rotulo">Atenção</span>
+            <span className="mk-sinc__total-valor" data-aviso={fila.atencao > 0 ? '' : undefined}>{fila.atencao}</span>
+          </span>
+        </div>
+      </div>
+
+      {resultado && !sincronizando ? (
+        <p className="mk-sinc__aviso" role="status" data-ok={resultado.ok ? '' : undefined} data-falhou={resultado.ok ? undefined : ''}>
+          {resultado.ok ? 'Pronto! Sincronizado.' : `Sincronizado, mas ${resultado.falhas} parte(s) não vieram. Tente de novo depois.`}
+        </p>
+      ) : null}
+
+      <FilaDeEnvio />
+    </div>
   );
 }

@@ -131,17 +131,20 @@ describe('D-PROD-301 — aviso quando sobe o que foi feito sem internet', () => 
 });
 
 describe('D-PROD-301 — janela "Sincronização"', () => {
-  it('SO-05 mostra internet, cada parte com quando veio, e "Sincronizar agora" chama uma vez a baixa (que envia antes)', async () => {
+  it('SO-05 (D-PROD-526) o cartão do estado mostra a situação, os três números, e tocar nele chama uma vez a baixa (que envia antes)', async () => {
     const { default: DadosOffline, abrirDadosOffline } = await import('@/components/offline/DadosOffline');
     baixar.mockResolvedValue({ ok: true, falhas: 0, em: Date.now() });
+    fila = { ...estadoDaFila, aguardando: 2, atencao: 1 };
     render(<DadosOffline />);
     act(() => abrirDadosOffline());
     expect(await screen.findByText('Sincronização')).toBeInTheDocument();
-    expect(screen.getByTestId('sincronizacao-conexao')).toHaveTextContent('Com internet.');
-    const partes = screen.getByTestId('sincronizacao-partes');
-    expect(partes).toHaveTextContent('Mapa');
-    expect(partes).toHaveTextContent('2 de 30 não vieram');
-    expect(screen.getByTestId('sincronizacao-ultima')).toHaveTextContent(/^Última sincronização: /);
+    // 2 de 30 cadastros não vieram na última: o cartão diz que parte não veio.
+    expect(screen.getByTestId('sincronizacao-conexao')).toHaveTextContent('Parte dos dados não veio');
+    expect(screen.getByText(/2 item\(ns\) não vieram/)).toBeInTheDocument();
+    expect(screen.getByTestId('sincronizacao-ultima')).toHaveTextContent(/^(agora mesmo|há .+|em .+)$/);
+    expect(screen.getByText('Para enviar').nextSibling).toHaveTextContent('2');
+    expect(screen.getByText('Atenção').nextSibling).toHaveTextContent('1');
+    expect(screen.queryByText(/Mapa \(áreas/), 'sem as etapas do que vem do servidor').toBeNull();
 
     fireEvent.click(screen.getByTestId('sincronizar-agora'));
     await waitFor(() => expect(baixar).toHaveBeenCalledTimes(1));
@@ -159,5 +162,15 @@ describe('D-PROD-301 — janela "Sincronização"', () => {
     expect(haQuantoTempo(agora - 5 * 60_000, agora)).toBe('há 5 min');
     expect(haQuantoTempo(agora - 3 * 3600_000, agora)).toBe('há 3 h');
     expect(haQuantoTempo(agora - 30 * 3600_000, agora)).toMatch(/^em \d{2}\/\d{2}/);
+  });
+});
+
+describe('D-PROD-526 — a confirmação fica acima da folha do celular', () => {
+  it('SO-08 a confirmação de excluir (ConfirmDialog) está numa camada acima da folha (MobileSheet, 90)', async () => {
+    const fs = await import('node:fs');
+    const fonte = fs.readFileSync('src/components/common/ConfirmDialog.jsx', 'utf8');
+    const camadas = [...fonte.matchAll(/mg-confirm-dialog__(?:fundo|camada) fixed inset-0 z-\[(\d+)\]/g)].map((m) => Number(m[1]));
+    expect(camadas).toHaveLength(2);
+    for (const z of camadas) expect(z).toBeGreaterThan(95);
   });
 });
