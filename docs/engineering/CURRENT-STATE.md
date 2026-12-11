@@ -10,6 +10,16 @@ rollout pausado **D-PROD-41**)
 ---
 
 
+## Missão ativa (2026-12-11) — MAIKE-ENTRADA-TOTAL: Entrada de animais sem duplicar e total da entrada de estoque às claras (D-PROD-551)
+
+- Entrada de animais: se o anexo falha depois de criar a entrada, a entrada fica salva, o aviso diz que só o anexo não foi, e salvar de novo edita a mesma entrada (antes criava outra, com as cabeças em dobro).
+- Entrada de estoque: ao digitar o total, a tela mostra o total que será gravado (o servidor grava quantidade × unitário com 4 casas) e o total da entrada soma o gravado.
+- Total pequeno com quantidade grande tem aviso próprio, não mais "Valor zero".
+- Gravar o total digitado exato exige mais casas no custo (migration): fica para decisão do proprietário.
+- Só configuração, sem visual, sem banco. Igual no app e no site (R14) e no iPhone e no Android (R15).
+- Decisão: D-PROD-551. Relatório: [`MAIKE-ENTRADA-TOTAL-D551-REPORT.md`](./MAIKE-ENTRADA-TOTAL-D551-REPORT.md).
+
+
 ## Missão ativa (2026-12-11) — MAIKE-DATAS-PESO: Datas do dia certo e peso médio ponderado no manejo (D-PROD-538)
 
 - O lançamento do bebedouro abre com a data de hoje no fuso da fazenda (antes, depois das 21h, abria com o dia seguinte).

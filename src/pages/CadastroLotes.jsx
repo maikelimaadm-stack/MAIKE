@@ -183,16 +183,28 @@ export default function CadastroLotes() {
       const { _isDuplicate, ...cleanData } = data;
       return criarLote(cleanData, { empresaId: empresaSelecionadaId });
     },
+    // D-PROD-551: daqui em diante a entrada JÁ EXISTE no servidor. Erro de anexo ou da releitura não pode
+    // cair no onError: o formulário ficaria como novo e o próximo salvar criaria outra entrada (cabeças em dobro).
     onSuccess: async (created) => {
-      if (pendingAttachments.length) {
-        await persistirAnexosPendentes({
-          entityName: "Lote",
-          recordId: created.id,
-          pendentes: pendingAttachments,
-        });
-        setPendingAttachments([]);
+      let anexoFalhou = false;
+      if (pendingAttachments.length && created?.id) {
+        try {
+          await persistirAnexosPendentes({
+            entityName: "Lote",
+            recordId: created.id,
+            pendentes: pendingAttachments,
+          });
+        } catch {
+          anexoFalhou = true;
+        }
       }
-      await invalidateLotesComMapa();
+      // Os pendentes saem de qualquer jeito: o registro agora existe e os anexos se refazem pelo "Anexos" dele.
+      setPendingAttachments([]);
+      try {
+        await invalidateLotesComMapa();
+      } catch {
+        // A releitura falhou; a entrada está salva e a lista se atualiza na próxima leitura.
+      }
       controller.recordHelpers.recordBeforeNewRef.current = null;
       if (created?.id) {
         controller.recordHelpers.setEditingItem(created);
@@ -202,6 +214,10 @@ export default function CadastroLotes() {
         controller.recordHelpers.chrome.onSelectionChange([String(created.id)]);
       } else {
         controller.recordHelpers.closeForm();
+      }
+      if (anexoFalhou) {
+        notifyWarning("Atenção", "Entrada salva, mas o anexo não foi enviado. Envie de novo pelo Anexos da entrada.");
+        return;
       }
       notifySuccess("Sucesso", "Entrada de animais cadastrada");
     },
