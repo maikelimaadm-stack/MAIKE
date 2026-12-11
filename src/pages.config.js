@@ -40,6 +40,8 @@ const Empresa = paginaSobDemanda(() => import('./pages/Empresa'));
 const Usuarios = paginaSobDemanda(() => import('./pages/Usuarios'));
 const Permissoes = paginaSobDemanda(() => import('./pages/Permissoes'));
 const ConfiguracoesGerais = paginaSobDemanda(() => import('./pages/ConfiguracoesGerais'));
+// D-PROD-512: Minha conta (excluir a própria conta ou a organização) — qualquer usuário logado, fora do menu.
+const MinhaConta = paginaSobDemanda(() => import('./pages/MinhaConta'));
 const Parceiros = paginaSobDemanda(() => import('./pages/Parceiros'));
 const CentrosCusto = paginaSobDemanda(() => import('./pages/CentrosCusto'));
 const CentrosResultado = paginaSobDemanda(() => import('./pages/CentrosResultado'));
@@ -79,6 +81,7 @@ export const PAGES = {
     "Usuarios": Usuarios,
     "Permissoes": Permissoes,
     "ConfiguracoesGerais": ConfiguracoesGerais,
+    "MinhaConta": MinhaConta,
     "Parceiros": Parceiros,
     "CentrosCusto": CentrosCusto,
     "CentrosResultado": CentrosResultado,

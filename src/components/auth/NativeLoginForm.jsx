@@ -31,6 +31,7 @@ import { getApiErrorMessage } from '@/apis/_core/ApiError';
 import ToggleSwitch from '@/components/common/ToggleSwitch';
 import TrocaSenhaObrigatoriaForm from '@/components/auth/TrocaSenhaObrigatoriaForm';
 import { isAppNativo } from '@/config/runtimeConfig';
+import { lerAvisoDeExclusao } from '@/services/contaService';
 
 /** Preferências da tela (não é sessão nem segredo): usuário e "Manter conectado". */
 const CHAVE_PREFERENCIAS = 'maike_login_preferencias';
@@ -76,7 +77,11 @@ const NativeLoginForm = ({ onAutenticado, entrar }) => {
   const [enviando, setEnviando] = useState(false);
   // S04-P2: senha temporária do primeiro acesso → troca obrigatória (sem sessão).
   const [trocaObrigatoria, setTrocaObrigatoria] = useState(false);
-  const [aviso, setAviso] = useState(/** @type {null | {texto: string, tom: 'info'|'aviso'}} */ (null));
+  // D-PROD-512: depois de excluir a conta, o login abre com o aviso.
+  const [aviso, setAviso] = useState(/** @type {() => null | {texto: string, tom: 'info'|'aviso'}} */ (() => {
+    const texto = lerAvisoDeExclusao();
+    return texto ? { texto, tom: 'info' } : null;
+  }));
   const campoLogin = useRef(/** @type {HTMLInputElement | null} */ (null));
   const campoSenha = useRef(/** @type {HTMLInputElement | null} */ (null));
 

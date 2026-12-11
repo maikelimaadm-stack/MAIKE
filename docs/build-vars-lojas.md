@@ -63,8 +63,8 @@ Outras variáveis de build (não são `VITE_*`):
 
 | # | Pendência | Motivo | Status |
 |---|---|---|---|
-| 1 | Em `.github/workflows/app-android.yml`, step "Frontend do app", acrescentar em `env`: `VITE_ASSISTENTE_LIGADO: ''`, `VITE_CANAL_APP: ''`, `VITE_CANAL_TESTE_URL: ''` | Defesa extra (hoje o workflow já não define as três) | **Pendente**: exige token com escopo `workflow`, que o agente não tem. Pelo mesmo motivo, o token também não conseguiu pôr `docs/android-aab/app-android-aab.yml` em `.github/workflows/`; o Maike precisa mover o arquivo (ou dar escopo `workflow` ao token) |
-| 2 | Workflow novo do AAB (`feat/android-aab`) já deve nascer com as três variáveis vazias | Evitar regressão | **Feito nessa branch**: `docs/android-aab/app-android-aab.yml` zera `VITE_ASSISTENTE_LIGADO`, `VITE_CANAL_APP` e `VITE_CANAL_TESTE_URL` no passo "Frontend do app" e falha no passo "Variáveis de loja" se alguma vier definida |
+| 1 | Em `.github/workflows/app-android.yml`, step "Frontend do app", acrescentar em `env`: `VITE_ASSISTENTE_LIGADO: ''`, `VITE_CANAL_APP: ''`, `VITE_CANAL_TESTE_URL: ''` | Defesa extra (hoje o workflow já não define as três) | **Feito**: as três vazias foram acrescentadas no step "Frontend do app" de `.github/workflows/app-android.yml` |
+| 2 | Workflow novo do AAB (`feat/android-aab`) já deve nascer com as três variáveis vazias | Evitar regressão | **Feito nessa branch**: `.github/workflows/app-android-aab.yml` (movido de `docs/android-aab/`) zera `VITE_ASSISTENTE_LIGADO`, `VITE_CANAL_APP` e `VITE_CANAL_TESTE_URL` no passo "Frontend do app" e falha no passo "Variáveis de loja" se alguma vier definida |
 
 ## Testes
 

@@ -13,6 +13,7 @@ const SELECAO_PUBLICA = Object.freeze({
   login: true,
   ativo: true,
   papel_tenant: true,
+  excluido_em: true,
   createdAt: true,
   updatedAt: true,
 });
@@ -23,7 +24,8 @@ const SELECAO_PUBLICA = Object.freeze({
 export const listarUsuarios = async (clienteId) => {
   const prisma = getPrismaClient();
   return prisma.usuario.findMany({
-    where: { cliente_id: clienteId },
+    // D-PROD-512: conta excluída (anonimizada) não aparece nas listagens.
+    where: { cliente_id: clienteId, excluido_em: null },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     select: SELECAO_PUBLICA,
   });
@@ -77,7 +79,7 @@ const clausulaKeysetDescIndexavel = (cursor) => ({
  */
 const whereUsuarios = (clienteId, filtro) => {
   /** @type {Record<string, unknown>} */
-  const where = { cliente_id: clienteId };
+  const where = { cliente_id: clienteId, excluido_em: null };
   if (filtro.ativo === true || filtro.ativo === false) where.ativo = filtro.ativo;
   const q = typeof filtro.q === 'string' ? filtro.q.trim() : '';
   /** @type {Record<string, unknown>[]} */
