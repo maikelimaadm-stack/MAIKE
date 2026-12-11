@@ -122,6 +122,16 @@ export const normalizarFiltrosMapa = (salvo) => {
   return out;
 };
 
+/** Tipos do mapa base do Mapa Geral: satélite (padrão) e ruas. */
+export const TIPOS_MAPA_VALIDOS = Object.freeze(['satellite', 'roadmap']);
+
+/**
+ * D-PROD-536 — o tipo do mapa base (ruas/satélite) salvo na preferência; satélite quando não há um válido.
+ * @param {Record<string, unknown>|null|undefined} salvo
+ * @returns {'satellite' | 'roadmap'}
+ */
+export const tipoDeMapaSalvo = (salvo) => (salvo && typeof salvo === 'object' && salvo.mapType === 'roadmap' ? 'roadmap' : 'satellite');
+
 /**
  * Campos que SÓ o painel "Filtros e camadas" edita (MapaFiltrosAvancados).
  * Fora daqui, de propósito: `showUserLocation` e `dragLotesEnabled` (têm botão

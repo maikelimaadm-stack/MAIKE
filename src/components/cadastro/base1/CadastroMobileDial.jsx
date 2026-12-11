@@ -24,11 +24,24 @@ export default function CadastroMobileDial({ acoes, rotulo = "Ações", extras =
     const onScroll = (e) => {
       const alvo = e.target instanceof Element ? e.target : document.scrollingElement;
       if (!alvo) return;
+      // A distância soma desde onde a rolagem mudou de sentido (âncora): rolar devagar, de pouco em pouco,
+      // também conta, e uma volta pequena no meio recomeça a conta.
       const atual = alvo.scrollTop;
-      const anterior = pos.get(alvo) ?? 0;
-      pos.set(alvo, atual);
-      if (atual - anterior > 6) setRecolhido(true);
-      else if (anterior - atual > 6 || atual <= 0) setRecolhido(false);
+      const { ancora, ultimo } = pos.get(alvo) ?? { ancora: 0, ultimo: 0 };
+      const virou = (atual - ultimo) * (ultimo - ancora) < 0;
+      const base = virou ? ultimo : ancora;
+      if (atual <= 0) {
+        pos.set(alvo, { ancora: 0, ultimo: 0 });
+        setRecolhido(false);
+      } else if (atual - base > 6) {
+        pos.set(alvo, { ancora: atual, ultimo: atual });
+        setRecolhido(true);
+      } else if (base - atual > 6) {
+        pos.set(alvo, { ancora: atual, ultimo: atual });
+        setRecolhido(false);
+      } else {
+        pos.set(alvo, { ancora: base, ultimo: atual });
+      }
     };
     document.addEventListener("scroll", onScroll, { capture: true, passive: true });
     return () => document.removeEventListener("scroll", onScroll, { capture: true });

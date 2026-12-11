@@ -5,6 +5,7 @@
  *  R2. Voltar ao topo mostra de novo.
  *  R3. Com o leque aberto, a pilha não recolhe.
  *  R4. O CSS desce e apaga a base, e sem movimento quando a pessoa pede menos movimento.
+ *  R5. Rolar devagar, de pouco em pouco, também conta: a distância soma desde a última troca.
  */
 import React from "react";
 import { describe, it, expect, afterEach } from "vitest";
@@ -45,6 +46,21 @@ describe("D-PROD-549 — botões somem ao rolar para baixo", () => {
     fireEvent.scroll(corpo);
     corpo.scrollTop = 0;
     fireEvent.scroll(corpo);
+    expect(dial.classList.contains("is-recolhido")).toBe(false);
+  });
+  it("R5: rolar devagar soma a distância nos dois sentidos", () => {
+    const { corpo, dial } = montarComCorpo();
+    const rolar = (/** @type {number} */ y) => {
+      corpo.scrollTop = y;
+      fireEvent.scroll(corpo);
+    };
+    rolar(4);
+    rolar(8);
+    expect(dial.classList.contains("is-recolhido")).toBe(true);
+    rolar(12);
+    rolar(16);
+    rolar(13);
+    rolar(9);
     expect(dial.classList.contains("is-recolhido")).toBe(false);
   });
   it("R3: com o leque aberto, nada some", () => {

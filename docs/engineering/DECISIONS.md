@@ -14348,6 +14348,37 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Não muda:** os botões, os nomes, o menu de baixo, a pesquisa em cima do teclado (D-PROD-530) e a posição da pilha.
 - **Numeração:** as PRs abertas usam até a D-PROD-548 (`node scripts/dev/proxima-decisao.mjs`); esta é a D-PROD-549. O marcador da `main` (D-PROD-535) fica. Conferir de novo antes do merge (regra A5).
 - **Relatório:** [`MAIKE-BOTOES-SOMEM-AO-ROLAR-D549-REPORT.md`](./MAIKE-BOTOES-SOMEM-AO-ROLAR-D549-REPORT.md).
+## D-PROD-535 — Lista curta presa ao campo, como o menu de escolha do sistema
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário, com a referência de um campo "Velocidade" que, tocado, abre logo junto do campo um pop-up pequeno com "Lenta / ✓ Normal / Rápida" · **Build novo do app:** não; chega pela atualização automática da página (o app instalado com o pop-up do sistema da D-PROD-505 já o usa)
+
+- **Decisão:**
+  1. **No celular**, a lista de escolha **curta** — sem pesquisa, até `LIMITE_SEM_PESQUISA` opções (7, o mesmo limite da lista do sistema, D-PROD-501) e sem `pesquisa="sempre"` — abre **presa ao campo**, e não mais na folha de baixo.
+  2. **App do iPhone com o pop-up do sistema** (D-PROD-505): abre o pop-up do sistema preso ao próprio campo, com a marca na opção atual. A escolha grava; cancelar não muda nada. Se o sistema não abrir, abre o pop-up da página.
+  3. **Site, Android e app sem o pop-up do sistema**: o pop-up da página, com o desenho do menu "⋯" das colunas (`B1Popover` + `.mg-b1-menuitem`, cantos arredondados do celular): preso ao campo, sobe se não couber embaixo, fecha ao tocar fora, com Esc ou no próprio campo; o ✓ à esquerda da opção marcada, que já abre com o foco; ↑ ↓ Home End andam; `role="menu"` e `menuitemradio`. Escolher fecha e grava.
+  4. O app do iPhone de build antigo, que tem a lista do sistema mas não o pop-up, continua na lista do sistema (no aparelho vale o componente nativo que existir).
+  5. **Lista longa** (com pesquisa) continua como está: a folha (ou a lista do sistema no iPhone). **Computador e tablet**: o painel de sempre (`PainelSelecao`).
+  6. Peça reutilizável: `src/components/common/MenuPresoAoCampo.jsx` (o pop-up da página) e `useMenuPresoAoCampo` (abre o do sistema e diz quando a página desenha o dela). O `B1Popover` ganhou `ancoraRef` (âncora que acompanha um elemento da página), `onOpenAutoFocus` e `onCloseAutoFocus`, opcionais; quem já o usava não muda.
+- **R14 (paridade):** o mesmo pop-up no site no celular e no Android; no iPhone, o do sistema.
+- **Não muda:** os menus de baixo (barra de abas), os botões e os nomes; as listas com pesquisa; o computador.
+- **Numeração:** a `main` (`b8c6f0c`, depois da D-PROD-534) indica `Próxima decisão: D-PROD-535`, que é esta; o marcador passa a D-PROD-536. Conferir de novo antes do merge (regra A5).
+- **Relatório:** [`MAIKE-MENU-PRESO-AO-CAMPO-D535-REPORT.md`](./MAIKE-MENU-PRESO-AO-CAMPO-D535-REPORT.md).
+## D-PROD-536 — Um interruptor só no sistema, com o visual e o movimento da chave do sistema de referência
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: os interruptores com o visual e o movimento do interruptor nativo do celular de referência, um só componente para o sistema todo · **Build novo do app:** não; chega pela atualização automática da página
+
+- **Decisão:**
+  1. **Um componente:** `src/components/common/ChaveDoSistema.jsx` é o interruptor único — um `<button role="switch">` com `aria-checked`, `data-ds-interaction="switch"` e a bolinha `.mk-chave__bola`. `ToggleSwitch`, `B1Switch` (e por ele `B1ChaveRow`, `B1Field` e o `SimNao` no celular) passam a desenhá-lo por dentro, com as mesmas props de antes. A chave do motor da página (`input switch`, D-PROD-486), que a D-PROD-521 já tinha desligado, saiu do código e do CSS.
+  2. **Visual** (`mk-toggles.css`, classe `.mk-chave`): trilho em pílula 51×31 (no computador a mesma forma em 40×24, D-PROD-502), bolinha branca redonda a 2 px da borda com sombra suave; alvo de toque de 44 px de altura.
+  3. **Movimento**, só em `transform`/`transition`: o trilho troca de cor com transição (0,25 s); a bolinha desliza com mola (`linear()` com volta de leve, `cubic-bezier` onde o motor não entende); pressionada, ela estica na horizontal (×1,26), presa ao lado em que está, e ganha um brilho de vidro (reflexo claro, bolinha um pouco translúcida com desfoque do trilho). Com `prefers-reduced-motion`, nada anda.
+  4. **Cores:** as de sempre — desligado `--ds-trilho`, ligado `--ds-acento`, bolinha `--ds-bola` (ds-selecao.css, que passa a mirar `.mk-chave`); o anel de foco é o `--ds-acento-anel` de antes. Nenhuma cor nova: a cor do ligado ainda vai ser decidida pelo proprietário no modelo.
+  5. **Acessível:** Espaço e Enter trocam (é um botão), foco visível; desativada não troca; sem `onChange` mostra o valor, sai da ordem do Tab e deixa o toque para a linha.
+- **R14 (paridade):** a mesma peça e o mesmo CSS no site, no app do iOS e no do Android; nada pergunta pela plataforma.
+- **Não muda:** caixas de marcar de verdade (listas de marcar vários, seleção de linhas, permissões, a caixa do `SimNao` no computador e no tablet); o menu de baixo, os botões e os rótulos.
+- **Fica para depois:** as regras antigas de `.b1-switch`/`.mk-ios-switch`/`button.mk-switch` em `maike-mobile-shell.css` (gerações D-PROD-95 a D-PROD-103) não alcançam mais nenhum elemento; a limpeza delas (e dos testes que as leem) é uma fatia à parte.
+- **Numeração:** a `main` indica `Próxima decisão: D-PROD-533`; as D-PROD-533 a D-PROD-535 ficam para as outras fatias abertas agora; esta é a **D-PROD-536** e o marcador passa a D-PROD-537. Conferir de novo antes do merge (regra A5).
+- **Relatório:** [`MAIKE-INTERRUPTOR-UNICO-D536-REPORT.md`](./MAIKE-INTERRUPTOR-UNICO-D536-REPORT.md).
+
 ## D-PROD-534 — Senha: o administrador redefine a senha em Usuários, e Alterar senha e Sair dos outros aparelhos na Minha conta
 
 **Data:** 2026-12-11 · **Origem:** pedido do proprietário: "a redefinição de senhas não está lá em usuários"; antes, na Minha conta, "Alterar senha" e "Sair dos outros aparelhos" (do modelo A melhorado, D-PROD-529) · **Build novo do app:** não; chega pela atualização automática da página (o servidor ganha três rotas novas)
@@ -14595,4 +14626,26 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R14/R15:** a mesma regra no app (iPhone e Android), no site no computador e no site no celular. Sem build novo.
 - **Relatório:** [`MAIKE-PERMISSOES-D539-REPORT.md`](./MAIKE-PERMISSOES-D539-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-540 -->
+## D-PROD-536 — Cor em lote sem apagar o desenho, filtro de responsável e ruas ou satélite lembrado
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: revisar o sistema tela por tela e corrigir os bugs achados (configuração, sem visual) · **Migration:** nenhuma
+
+- Definir cor em lote só manda a geometria quando ela é a gravada exata, com a versão vista; sem ela vai só a cor (antes podia gravar o desenho vazio).
+- Reatribuir códigos usa a ordem natural (PASTO 2 antes de PASTO 10) e para quando o código já existe fora da seleção.
+- O filtro Responsável do Mapa Geral olha todos os responsáveis da tarefa, pelo id, com uma opção por pessoa.
+- A escolha entre ruas e satélite fica guardada e volta ao abrir o mapa.
+- **R14/R15:** a mesma regra no app (iPhone e Android), no site no computador e no site no celular. Sem build novo.
+- **Relatório:** [`MAIKE-MAPA-COR-FILTRO-D536-REPORT.md`](./MAIKE-MAPA-COR-FILTRO-D536-REPORT.md).
+
+## D-PROD-538 — Datas do dia certo e peso médio ponderado no manejo
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: revisar o sistema tela por tela e corrigir os bugs achados (configuração, sem visual) · **Migration:** nenhuma
+
+- O lançamento do bebedouro abre com a data de hoje no fuso da fazenda (antes, depois das 21h, abria com o dia seguinte).
+- Os históricos e o resumo da suplementação leem AAAA-MM-DD pelos números, sem fuso: não mostram mais o dia anterior nem jogam o dia 1 no mês anterior.
+- Movimentação de lote: o peso médio da categoria é a média ponderada pelas cabeças, e o campo de cabeças só aceita inteiro.
+- Mudança de categoria: linha marcada incompleta ou com quantidade não inteira é recusada com aviso, em vez de descartada em silêncio.
+- **R14/R15:** a mesma regra no app (iPhone e Android), no site no computador e no site no celular. Sem build novo.
+- **Relatório:** [`MAIKE-DATAS-PESO-D538-REPORT.md`](./MAIKE-DATAS-PESO-D538-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-552 -->

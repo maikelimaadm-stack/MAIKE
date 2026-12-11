@@ -1,125 +1,116 @@
-/* D-PROD-502 — medidas da chave do iPhone: trilho 51×31, bolinha redonda de 27px a 2px da borda.
-   No computador, a mesma forma em escala menor. O alvo de toque mantém 44px de altura. */
+/* D-PROD-536 — o interruptor único do sistema (`ChaveDoSistema`): o mesmo visual e o mesmo movimento na web, no iOS
+   e no Android. Medidas da chave do sistema de referência (D-PROD-502): trilho 51×31, bolinha redonda de 27px a 2px
+   da borda. No computador, a mesma forma em escala menor. O alvo de toque mantém 44px de altura.
+   Movimento: o trilho troca de cor com transição; a bolinha desliza com mola; pressionada, ela estica na horizontal
+   (presa ao lado em que está) e ganha um brilho de vidro. Tudo em transform/transition; nada com movimento reduzido.
+   Cores: desligado --ds-trilho, ligado --ds-acento, bolinha --ds-bola; o anel de foco é o de ds-selecao.css. */
 :root { --mk-toggle-w: 51px; --mk-toggle-h: 31px; }
 @media (min-width: 1024px) { :root { --mk-toggle-w: 40px; --mk-toggle-h: 24px; } }
-.b1-switch:not(#mk-padrao), .mk-ios-switch:not(#mk-padrao) {
-  --mk-toggle-track: #e5e5e9;
+:root {
+  --mk-toggle-mola: cubic-bezier(0.3, 1.3, 0.5, 1);
+  --mk-toggle-tempo: 0.4s;
+}
+/* Mola de verdade onde o motor da página entende linear(): passa um pouco do ponto e volta. */
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --mk-toggle-mola: linear(0, 0.22 6%, 0.64 14%, 0.95 23%, 1.07 31%, 1.08 36%, 1.05 44%, 1.01 55%, 0.996 67%, 1 82%, 1);
+    --mk-toggle-tempo: 0.48s;
+  }
+}
+/* Dois ids de peso e `!important` nas medidas: as regras gerais de botão e de campo do cadastro não alcançam a chave. */
+button.mk-chave:not(#mk-padrao):not(#mk-b) {
+  --mk-toggle-track: var(--ds-trilho, #d6d5d0);
+  --mk-toggle-bola: var(--ds-bola, #ffffff);
   --mk-toggle-inset: 2px;
   --mk-toggle-thumb-w: calc(var(--mk-toggle-h) - var(--mk-toggle-inset) * 2);
+  --mk-toggle-thumb-press: calc(var(--mk-toggle-thumb-w) * 1.26);
+  --mk-toggle-bola-w: var(--mk-toggle-thumb-w);
   --mk-toggle-offset: 0px;
   position: relative;
   isolation: isolate;
   display: inline-flex;
   box-sizing: border-box;
   flex: 0 0 auto;
+  align-self: center;
   width: var(--mk-toggle-w) !important;
   min-width: var(--mk-toggle-w) !important;
   max-width: var(--mk-toggle-w) !important;
   height: var(--mk-toggle-h) !important;
   min-height: var(--mk-toggle-h) !important;
+  max-height: var(--mk-toggle-h) !important;
   padding: 0 !important;
   margin: 0;
   border: 0 !important;
-  border-radius: 999px;
+  border-radius: 999px !important;
   background: var(--mk-toggle-track) !important;
   overflow: visible !important;
   box-shadow: none;
-  transition: background-color 175ms ease;
+  -webkit-appearance: none;
+  appearance: none;
+  transition: background-color 0.25s ease !important;
   -webkit-tap-highlight-color: transparent;
-  touch-action: pan-y;
+  touch-action: manipulation;
   cursor: pointer;
 }
-.b1-switch[aria-checked="true"]:not(#mk-padrao), .mk-ios-switch.is-on:not(#mk-padrao) {
-  --mk-toggle-track: var(--mg-accent, #40de63);
-  --mk-toggle-offset: calc(var(--mk-toggle-w) - var(--mk-toggle-thumb-w) - var(--mk-toggle-inset) * 2);
+button.mk-chave[aria-checked="true"]:not(#mk-padrao):not(#mk-b) {
+  --mk-toggle-track: var(--ds-acento, #40de63);
+  --mk-toggle-offset: calc(var(--mk-toggle-w) - var(--mk-toggle-bola-w) - var(--mk-toggle-inset) * 2);
 }
-:is(.b1-switch, .mk-ios-switch):not(#mk-padrao)::before {
+/* Alvo de toque de 44px de altura, sem mudar o desenho. */
+button.mk-chave:not(#mk-padrao):not(#mk-b)::before {
   position: absolute; content: ""; inset: calc((var(--mk-toggle-h) - 44px) / 2) 0; border-radius: 999px;
 }
-.b1-switch:not(#mk-padrao) .b1-switch__thumb,
-.mk-ios-switch:not(#mk-padrao) .mk-ios-switch__thumb {
+button.mk-chave:not(#mk-padrao):not(#mk-b) > .mk-chave__bola {
   position: absolute;
   z-index: 1;
   top: var(--mk-toggle-inset) !important;
   left: var(--mk-toggle-inset) !important;
-  bottom: auto !important;
-  width: var(--mk-toggle-thumb-w) !important;
+  width: var(--mk-toggle-bola-w) !important;
   height: var(--mk-toggle-thumb-w) !important;
-  aspect-ratio: auto !important;
   border-radius: 999px;
-  background: var(--ds-superficie) !important;
-  box-shadow: 0 3px 8px rgba(0,0,0,.15), 0 3px 1px rgba(0,0,0,.06) !important;
+  background: var(--mk-toggle-bola) !important;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.15), 0 3px 1px rgba(0, 0, 0, 0.06) !important;
   transform: translateX(var(--mk-toggle-offset)) !important;
-  transform-origin: center !important;
-  scale: 1 !important;
-  animation: none !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-  transition: transform 185ms cubic-bezier(.22,.88,.27,1) !important;
+  transition:
+    transform var(--mk-toggle-tempo) var(--mk-toggle-mola),
+    width 0.24s cubic-bezier(0.25, 0.8, 0.3, 1),
+    background-color 0.18s ease,
+    box-shadow 0.18s ease !important;
   pointer-events: none;
 }
-:is(.b1-switch__thumb, .mk-ios-switch__thumb)::after {
-  content: ""; position: absolute; inset: -1px;
+/* O brilho de vidro: um reflexo claro por cima da bolinha, que só aparece durante o toque. */
+button.mk-chave:not(#mk-padrao):not(#mk-b) > .mk-chave__bola::after {
+  content: "";
+  position: absolute;
+  inset: 0;
   border-radius: inherit;
-  background: linear-gradient(160deg,var(--ds-superficie) 0%,var(--ds-superficie) 75%,var(--ds-superficie-suave) 100%);
-  box-shadow: 0 2px 5px rgba(0,0,0,.14),0 3px 8px rgba(0,0,0,.06);
-  opacity: 0; transform: scale(.94);
-  transition: transform 115ms cubic-bezier(.2,.87,.28,1), opacity 70ms ease;
+  background: linear-gradient(170deg, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0) 55%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6), inset 0 -1px 2px rgba(0, 0, 0, 0.05);
+  opacity: 0;
+  transition: opacity 0.18s ease;
 }
-:is(.b1-switch, .mk-ios-switch):active:not(:disabled):not([aria-readonly="true"]) > :is(.b1-switch__thumb, .mk-ios-switch__thumb)::after,
-.mk-vis__linha:active .mk-ios-switch__thumb::after { opacity: 1; transform: scale(1); }
-:is(.b1-switch, .mk-ios-switch):focus-visible:not(#mk-padrao) { outline: 2px solid var(--mkq-64748b, #64748b); outline-offset: 3px; }
-:is(.b1-switch, .mk-ios-switch):disabled:not(#mk-padrao) { opacity: .45; cursor: not-allowed; }
-:is(.b1-switch, .mk-ios-switch)[aria-readonly="true"]:not(#mk-padrao) { cursor: default; }
-@media (prefers-reduced-motion: reduce) {
-  :is(.b1-switch, .mk-ios-switch, .b1-switch__thumb, .mk-ios-switch__thumb):not(#mk-padrao),
-  :is(.b1-switch__thumb, .mk-ios-switch__thumb)::after { transition: none !important; animation: none !important; }
+/* Pressionada: estica na horizontal (a mola leva junto) e fica de vidro, deixando o trilho aparecer de leve. */
+button.mk-chave:active:not(:disabled):not([aria-readonly="true"]):not(#mk-padrao):not(#mk-b) {
+  --mk-toggle-bola-w: var(--mk-toggle-thumb-press);
 }
+button.mk-chave:active:not(:disabled):not([aria-readonly="true"]):not(#mk-padrao):not(#mk-b) > .mk-chave__bola {
+  background: color-mix(in srgb, var(--mk-toggle-bola) 80%, transparent) !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16), 0 2px 2px rgba(0, 0, 0, 0.06) !important;
+  -webkit-backdrop-filter: blur(2px) saturate(1.5);
+  backdrop-filter: blur(2px) saturate(1.5);
+}
+button.mk-chave:active:not(:disabled):not([aria-readonly="true"]):not(#mk-padrao):not(#mk-b) > .mk-chave__bola::after {
+  opacity: 1;
+}
+button.mk-chave:disabled:not(#mk-padrao):not(#mk-b) { opacity: 0.45; cursor: not-allowed; }
+/* Sem troca própria (só mostra o valor): o toque passa para a linha, que é quem troca. */
+button.mk-chave[aria-readonly="true"]:not(#mk-padrao):not(#mk-b) { cursor: default; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
-  :is(.b1-switch, .mk-ios-switch):not(#mk-padrao) :is(.b1-switch__thumb, .mk-ios-switch__thumb) { transition: none !important; }
+  button.mk-chave:not(#mk-padrao):not(#mk-b),
+  button.mk-chave:not(#mk-padrao):not(#mk-b) > .mk-chave__bola,
+  button.mk-chave:not(#mk-padrao):not(#mk-b) > .mk-chave__bola::after { transition: none !important; animation: none !important; }
 }
 
-/* ── A chave do sistema no iPhone (D-PROD-486) ─────────────────────────────────────────────
-   Quem desenha é o aparelho (o controle de chave do motor da página). Aqui só sai o que os estilos
-   gerais de caixa de marcar poriam por cima. A cor ligada é o acento (ds-selecao.css, accent-color). */
-input[type="checkbox"].mk-chave-sistema:not(#mk-padrao),
-input[type="checkbox"].mk-chave-sistema:not(#mk-padrao):checked {
-  -webkit-appearance: auto;
-  appearance: auto;
-  display: inline-block;
-  flex: 0 0 auto;
-  width: auto;
-  height: auto;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  vertical-align: middle;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-/* D-PROD-494 — dentro do campo do cadastro (`.mg-field__control`) as medidas de campo de digitar têm `!important`
-   (altura cheia, recuo de 10px e o recuo do rótulo flutuante de 17px/5px) e alcançavam a chave: o aparelho a
-   desenhava espremida, fora do modelo. A chave não é campo de digitar: nenhuma medida de campo vale para ela, em
-   tela nenhuma. Por isso as medidas daqui também são `!important`, com peso acima do das regras de campo. */
-input[type="checkbox"].mk-chave-sistema:not(#mk-padrao):not(#mk-b):not(#mk-c) {
-  box-sizing: content-box !important;
-  display: inline-block !important;
-  flex: 0 0 auto !important;
-  align-self: center !important;
-  width: auto !important;
-  min-width: 0 !important;
-  max-width: none !important;
-  height: auto !important;
-  min-height: 0 !important;
-  max-height: none !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  border: 0 !important;
-  transform: none !important;
-  transition: none !important;
-}
 /* D-PROD-494 — sim/não de formulário no celular (`SimNao`): o texto à esquerda e a chave à direita, na altura de
    toque. No computador e no tablet o rótulo fica como a tela o desenhou (a caixa de marcar à esquerda). */
 @media (max-width: 639px) {
@@ -141,6 +132,3 @@ input[type="checkbox"].mk-chave-sistema:not(#mk-padrao):not(#mk-b):not(#mk-c) {
     flex: 0 0 auto;
   }
 }
-/* Sem troca própria (só mostra o valor): o toque passa para a linha, que é quem troca. */
-input[type="checkbox"].mk-chave-sistema[aria-readonly="true"]:not(#mk-padrao) { pointer-events: none; }
-input[type="checkbox"].mk-chave-sistema:disabled:not(#mk-padrao) { cursor: not-allowed; }

@@ -7,24 +7,29 @@ import B1Select from "@/components/cadastro/base1/B1Select";
 import { atualizarArea, renumerarAreas } from "@/services/mapaService";
 import { mensagemErroRenumeracao } from "@/domain/areas/mensagemErroRenumeracao";
 import { CORES_DISPONIVEIS } from "@/domain/areas/regrasCadastroArea";
+import { buildColorBatchPayload, planRenumeracao } from "@/lib/maplibre/selecaoAreasMapa";
 
 const TITULOS = { setor: "Definir setor", cor: "Definir cor no mapa", renumerar: "Reatribuir códigos" };
 
 const navegadorOffline = () => typeof navigator !== "undefined" && navigator.onLine === false;
 
 /**
- * Ações em lote das áreas selecionadas (D-PROD-174), na janela do motor. Mesma gravação da tabela antiga:
- * setor (id e nome), cor (na área e na geometria) e códigos em sequência pela ordem do nome.
+ * Ações em lote das áreas selecionadas (D-PROD-174), na janela do motor: setor (id e nome), cor e códigos em
+ * sequência pela ordem natural do nome. D-PROD-536: cor e códigos usam os mesmos planos da seleção no mapa — a cor
+ * nunca manda um desenho que não seja o gravado inteiro (`buildColorBatchPayload`), e os códigos saem em ordem
+ * natural ("PASTO 2" antes de "PASTO 10") e param antes de gravar se colidirem com área fora da seleção
+ * (`planRenumeracao`).
  *
  * @param {{
  *   acao: 'setor' | 'cor' | 'renumerar' | null,
  *   areas: any[],
+ *   todasAreas?: any[],
  *   setores: any[],
  *   onFechar: () => void,
  *   onAplicado: () => void,
  * }} props
  */
-export default function AcoesEmLoteAreas({ acao, areas, setores, onFechar, onAplicado }) {
+export default function AcoesEmLoteAreas({ acao, areas, todasAreas = [], setores, onFechar, onAplicado }) {
   const [setorId, setSetorId] = useState("");
   const [cor, setCor] = useState(CORES_DISPONIVEIS[4].cor);
   const [inicio, setInicio] = useState("1");
@@ -52,18 +57,25 @@ export default function AcoesEmLoteAreas({ acao, areas, setores, onFechar, onApl
         }
         gravacoes = areas.map((a) => () => atualizarArea(a.id, { setor_id: setor.id, setor_nome: setor.nome }));
       } else if (acao === "cor") {
-        gravacoes = areas.map((a) => () => atualizarArea(a.id, { cor, coordenadas: { coords: a?.coordenadas?.coords || [], cor } }));
+        gravacoes = areas.map((a) => () => atualizarArea(a.id, buildColorBatchPayload(a, cor)));
       } else if (acao === "renumerar") {
         const primeiro = parseInt(inicio || "1", 10);
         if (Number.isNaN(primeiro)) {
           toast.error("Informe um número inicial válido");
           return;
         }
-        const ordenadas = [...areas].sort((a, b) => (a.nome || "").localeCompare(b.nome || ""));
+        // A colisão é com as áreas FORA da seleção: a lista inteira, com as selecionadas por cima (mais novas).
+        const porId = new Map((Array.isArray(todasAreas) ? todasAreas : []).filter(Boolean).map((a) => [String(a.id), a]));
+        for (const a of areas) porId.set(String(a.id), a);
+        const planejado = planRenumeracao([...porId.values()], areas.map((a) => String(a.id)), primeiro);
+        if (planejado.ok !== true) {
+          toast.error(planejado.reason || "Renumeração inválida");
+          return;
+        }
         // Uma operação só, atômica no servidor (POST /areas-pastagem/renumerar): troca 1↔2
         // entre áreas da seleção funciona, e uma recusa não deixa códigos pela metade.
         try {
-          await renumerarAreas(ordenadas.map((a, i) => ({ id: a.id, numero_area: String(primeiro + i) })));
+          await renumerarAreas(planejado.plan);
         } catch (erro) {
           toast.error(mensagemErroRenumeracao(erro));
           return;
