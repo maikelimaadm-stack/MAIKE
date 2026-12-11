@@ -3,11 +3,13 @@ import {
   Building2,
   Check,
   ChevronRight,
+  CircleHelp,
   CloudDownload,
   Columns3,
   Download,
   FileText,
   FilterX,
+  Hand,
   LayoutGrid,
   List,
   ListChecks,
@@ -33,7 +35,11 @@ import MobileSheet from "@/components/common/MobileSheet";
  * O menu chega descrito do jeito que as telas já o descrevem (`ItemDeMenu`): seções em linha, ✓, subtítulo, símbolo,
  * destrutivo e desativado.
  *
- * @typedef {import("@/lib/nativo/topoNativoIos").ItemDeMenu & { valor?: string, abre?: boolean }} ItemDaFolha
+ * D-PROD-529 — a linha também pode trazer `avatar` (a letra de quem está na conta, no lugar do ícone: a linha do
+ * perfil, no alto da folha da conta) e `centro` (o texto no meio da linha, sem ícone: o "Sair" sozinho no último
+ * grupo). Os ícones são de uma cor só: o desenho no tom do texto, sobre o fundo cinza claro.
+ *
+ * @typedef {import("@/lib/nativo/topoNativoIos").ItemDeMenu & { valor?: string, abre?: boolean, avatar?: string, centro?: boolean }} ItemDaFolha
  */
 
 /** O ícone da página de cada símbolo que os menus usam (o item que a tela deu com ícone usa o dela). */
@@ -56,6 +62,8 @@ export const ICONE_DO_SIMBOLO = Object.freeze({
   "circle.lefthalf.filled": SunMoon,
   "rectangle.portrait.and.arrow.right": LogOut,
   "building.2": Building2,
+  "hand.raised": Hand,
+  "questionmark.circle": CircleHelp,
 });
 
 /**
@@ -116,7 +124,9 @@ export default function FolhaDeMenu({ aberta, aoFechar, titulo, itens, aoEscolhe
   const secoes = gruposDaFolha(itens)
     .map((secao) => ({
       ...secao,
-      itens: filtro ? secao.itens.filter((item) => normalizar(String(item.titulo || "")).includes(filtro)) : secao.itens,
+      itens: filtro
+        ? secao.itens.filter((item) => normalizar(`${item.titulo || ""} ${item.subtitulo || ""}`).includes(filtro))
+        : secao.itens,
     }))
     .filter((secao) => secao.itens.length > 0);
   if (!aberta) return null;
@@ -176,14 +186,24 @@ export default function FolhaDeMenu({ aberta, aoFechar, titulo, itens, aoEscolhe
                       role={escolha ? "menuitemradio" : "menuitem"}
                       aria-checked={escolha ? Boolean(item.marcado) : undefined}
                       disabled={item.desativado}
-                      className={cn("mk-fm__linha", item.destrutivo && "is-destrutivo", item.marcado && "is-marcado")}
+                      className={cn(
+                        "mk-fm__linha",
+                        item.destrutivo && "is-destrutivo",
+                        item.marcado && "is-marcado",
+                        item.centro && "is-centro",
+                        item.avatar && "is-perfil",
+                      )}
                       data-item={item.id}
                       onClick={() => {
                         aoFechar();
                         aoEscolher(item.id);
                       }}
                     >
-                      {desenho ? (
+                      {item.avatar ? (
+                        <span className="mk-fm__avatar" aria-hidden="true">
+                          {item.avatar}
+                        </span>
+                      ) : desenho ? (
                         <span className="mk-fm__icone" aria-hidden="true">
                           {desenho}
                         </span>

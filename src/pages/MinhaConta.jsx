@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import * as CartaoUi from "@/components/ui/card";
+import { ArrowLeftRight, Briefcase, Mail, Trash2, UserRound } from "lucide-react";
 import * as DialogoUi from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,8 +16,7 @@ import {
   transferirPropriedade,
 } from "@/services/contaService";
 
-// Os componentes de `ui/` são JS sem tipos de props; aqui são usados como estão (só o tipo é aberto).
-const { Card, CardContent, CardHeader, CardTitle, CardDescription } = /** @type {Record<string, any>} */ (CartaoUi);
+// O diálogo de `ui/` é JS sem tipos de props; aqui é usado como está (só o tipo é aberto).
 const { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } = /** @type {Record<string, any>} */ (DialogoUi);
 
 /** Valor do campo "Novo dono" enquanto ninguém foi escolhido (não é id de usuário). */
@@ -37,7 +36,8 @@ const PAPEL_ADMINISTRADOR = "administrador";
  * transferir a propriedade ou excluir a organização (o servidor recusa com 409
  * `CONTA_DONO_NAO_EXCLUI`, e a tela mostra a mensagem dele).
  *
- * Igual no app, no site no computador e no site no celular (R14).
+ * Igual no app, no site no computador e no site no celular (R14). D-PROD-529: no modelo A, a lista em grupos da
+ * folha da conta (as mesmas peças `mk-fm__*`).
  */
 export default function MinhaConta() {
   const { user, logout } = useAuth();
@@ -131,33 +131,130 @@ export default function MinhaConta() {
   const nomeOk = nomeOrg.trim().length > 0;
   const transferenciaOk = destino !== null && nomeTransferencia.trim().length > 0;
 
-  return (
-    <div className="mx-auto w-full max-w-2xl space-y-4 p-4" data-testid="minha-conta">
-      <Card>
-        <CardHeader>
-          <CardTitle>Minha conta</CardTitle>
-          <CardDescription>{/** @type {any} */ (user)?.full_name || "Usuário"}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {dono ? (
-            <div className="space-y-1" data-testid="bloco-dono">
-              <p className="text-sm text-slate-800" data-testid="dono-organizacao">
-                Dono da organização: <span className="font-semibold">{dono.nome}</span>
-              </p>
-              {ehDono ? <p className="text-sm text-slate-600" data-testid="voce-e-dono">Você é o dono</p> : null}
-            </div>
-          ) : null}
-          {sucessoTransferencia ? (
-            <p className="rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800" role="status" data-testid="sucesso-transferencia">
-              {sucessoTransferencia}
-            </p>
-          ) : null}
+  const nome = /** @type {any} */ (user)?.full_name || "Usuário";
+  const email = /** @type {any} */ (user)?.email || "";
+  const funcao = situacao ? (situacao.administrador_fazenda === true ? "Administrador" : "Usuário") : null;
 
-          <h3 className="text-sm font-semibold text-slate-800">Excluir minha conta</h3>
-          <p className="text-sm text-slate-600">
-            Você perde o acesso, seus dados pessoais são anonimizados e os lançamentos que você fez continuam na organização,
-            com o autor “Usuário removido”.
+  // D-PROD-529 (modelo A final): a mesma lista em grupos da folha da conta, com os ícones só no desenho. Em cima, no
+  // meio, quem está na conta; depois o Perfil, a Organização (dono e, só para o dono, transferir propriedade) e, por
+  // último, as exclusões em vermelho num cartão só, com o que acontece escrito embaixo.
+  return (
+    <div className="mx-auto w-full max-w-lg px-4 pt-4" data-testid="minha-conta">
+      <div className="mk-fm mk-conta">
+        <div className="mk-fm__quem mk-fm__quem--centro">
+          <span className="mk-fm__avatar" aria-hidden="true">{nome.charAt(0).toUpperCase()}</span>
+          <span className="mk-fm__quem-nome">{nome}</span>
+          {email ? <span className="mk-fm__sub">{email}</span> : null}
+        </div>
+
+        {sucessoTransferencia ? (
+          <p className="rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800" role="status" data-testid="sucesso-transferencia">
+            {sucessoTransferencia}
           </p>
+        ) : null}
+
+        <section className="mk-fm__secao" aria-label="Perfil">
+          <div className="mk-fm__titulo">Perfil</div>
+          <div className="mk-fm__grupo">
+            <div className="mk-fm__linha">
+              <span className="mk-fm__icone" aria-hidden="true"><UserRound /></span>
+              <span className="mk-fm__textos"><span className="mk-fm__nome">Nome</span></span>
+              <span className="mk-fm__valor">{nome}</span>
+            </div>
+            {email ? (
+              <div className="mk-fm__linha">
+                <span className="mk-fm__icone" aria-hidden="true"><Mail /></span>
+                <span className="mk-fm__textos"><span className="mk-fm__nome">E-mail</span></span>
+                <span className="mk-fm__valor">{email}</span>
+              </div>
+            ) : null}
+            {funcao ? (
+              <div className="mk-fm__linha" data-testid="funcao-na-conta">
+                <span className="mk-fm__icone" aria-hidden="true"><Briefcase /></span>
+                <span className="mk-fm__textos"><span className="mk-fm__nome">Função</span></span>
+                <span className="mk-fm__valor">{funcao}</span>
+              </div>
+            ) : null}
+          </div>
+        </section>
+
+        {dono ? (
+          <section className="mk-fm__secao" aria-label="Organização" data-testid="bloco-dono">
+            <div className="mk-fm__titulo">Organização</div>
+            <div className="mk-fm__grupo">
+              <div className="mk-fm__linha">
+                <span className="mk-fm__textos">
+                  <span className="mk-fm__nome">Dono da organização</span>
+                  {ehDono ? <span className="mk-fm__sub" data-testid="voce-e-dono">Você é o dono</span> : null}
+                </span>
+                <span className="mk-fm__valor" data-testid="dono-organizacao">{dono.nome}</span>
+              </div>
+              {ehDono ? (
+                <>
+                  <div className="mk-fm__linha">
+                    <span className="mk-fm__icone" aria-hidden="true"><ArrowLeftRight /></span>
+                    <span className="mk-fm__textos"><span className="mk-fm__nome">Transferir propriedade</span></span>
+                  </div>
+                  {candidatos.length === 0 ? (
+                    <div className="mk-fm__form">
+                      <p className="mk-fm__sub" data-testid="sem-candidatos">Não há outro usuário ativo nesta organização para receber a propriedade.</p>
+                    </div>
+                  ) : (
+                    <div className="mk-fm__form">
+                      <B1Select
+                        value={destinoId}
+                        onChange={(/** @type {React.ChangeEvent<HTMLSelectElement>} */ e) => setDestinoId(e.target.value)}
+                        className="w-full"
+                        aria-label="Novo dono"
+                        data-testid="select-novo-dono"
+                        semOpcaoVazia
+                      >
+                        <option value={NENHUM_DESTINO}>Escolha um usuário</option>
+                        {candidatos.map((u) => (
+                          <option key={u.id} value={String(u.id)}>{u.nome}</option>
+                        ))}
+                      </B1Select>
+                      {destino && destino.papel_tenant !== PAPEL_ADMINISTRADOR ? (
+                        <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800" role="alert" data-testid="aviso-vira-administrador">
+                          {destino.nome} não é administrador. Ao receber a propriedade, passa a ser administrador desta organização.
+                        </p>
+                      ) : null}
+                      <Input
+                        value={nomeTransferencia}
+                        onChange={(e) => setNomeTransferencia(e.target.value)}
+                        aria-label="Nome da organização para transferir"
+                        placeholder={situacao?.organizacao_nome ?? "Nome da organização"}
+                        autoComplete="off"
+                        data-testid="campo-nome-transferencia"
+                      />
+                      <p className="text-xs text-slate-500">
+                        Para confirmar, digite o nome da organização{situacao?.organizacao_nome ? `: ${situacao.organizacao_nome}` : ""}.
+                      </p>
+                      {erroTransferencia ? (
+                        <p className="text-sm text-red-600" role="alert" data-testid="erro-transferencia">{erroTransferencia}</p>
+                      ) : null}
+                      <Button
+                        disabled={!transferenciaOk || enviandoTransferencia}
+                        onClick={confirmarTransferencia}
+                        data-testid="botao-transferir-propriedade"
+                      >
+                        {enviandoTransferencia ? "Transferindo…" : "Transferir propriedade"}
+                      </Button>
+                    </div>
+                  )}
+                </>
+              ) : null}
+            </div>
+            {ehDono ? (
+              <p className="mk-fm__explica">
+                O novo dono passa a responder pela organização. Se ele ainda não for administrador, passa a ser administrador.
+                Você continua administrador.
+              </p>
+            ) : null}
+          </section>
+        ) : null}
+
+        <section className="mk-fm__secao" aria-label="Excluir">
           {isError ? (
             <p className="text-sm text-red-600" role="alert">Não foi possível verificar a sua conta agora. Tente novamente mais tarde.</p>
           ) : null}
@@ -173,96 +270,41 @@ export default function MinhaConta() {
               outro usuário (peça ao suporte) ou exclua a organização inteira.
             </p>
           ) : null}
-          <Button
-            variant="destructive"
-            disabled={isLoading || isError || ultimoAdmin}
-            onClick={() => setEtapa("conta-1")}
-            data-testid="botao-excluir-conta"
-          >
-            Excluir minha conta
-          </Button>
-        </CardContent>
-      </Card>
-
-      {ehDono ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Transferir propriedade</CardTitle>
-            <CardDescription>Somente o dono da organização.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <p className="text-sm text-slate-600">
-              O novo dono passa a responder pela organização. Se ele ainda não for administrador, passa a ser administrador.
-              Você continua administrador.
+          <div className="mk-fm__grupo">
+            {ehDono ? (
+              <button
+                type="button"
+                className="mk-fm__linha is-destrutivo"
+                onClick={() => setEtapa("org")}
+                data-testid="botao-excluir-organizacao"
+              >
+                <span className="mk-fm__icone" aria-hidden="true"><Trash2 /></span>
+                <span className="mk-fm__textos"><span className="mk-fm__nome">Excluir organização</span></span>
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="mk-fm__linha is-destrutivo"
+              disabled={isLoading || isError || ultimoAdmin}
+              onClick={() => setEtapa("conta-1")}
+              data-testid="botao-excluir-conta"
+            >
+              <span className="mk-fm__icone" aria-hidden="true"><Trash2 /></span>
+              <span className="mk-fm__textos"><span className="mk-fm__nome">Excluir minha conta</span></span>
+            </button>
+          </div>
+          {ehDono ? (
+            <p className="mk-fm__explica">
+              Excluir a organização: ela fica inativa, todos os acessos são encerrados e todas as contas são anonimizadas. Os
+              registros da organização não são apagados agora.
             </p>
-            {candidatos.length === 0 ? (
-              <p className="text-sm text-slate-600" data-testid="sem-candidatos">
-                Não há outro usuário ativo nesta organização para receber a propriedade.
-              </p>
-            ) : (
-              <>
-                <B1Select
-                  value={destinoId}
-                  onChange={(/** @type {React.ChangeEvent<HTMLSelectElement>} */ e) => setDestinoId(e.target.value)}
-                  className="w-full"
-                  aria-label="Novo dono"
-                  data-testid="select-novo-dono"
-                  semOpcaoVazia
-                >
-                  <option value={NENHUM_DESTINO}>Escolha um usuário</option>
-                  {candidatos.map((u) => (
-                    <option key={u.id} value={String(u.id)}>{u.nome}</option>
-                  ))}
-                </B1Select>
-                {destino && destino.papel_tenant !== PAPEL_ADMINISTRADOR ? (
-                  <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800" role="alert" data-testid="aviso-vira-administrador">
-                    {destino.nome} não é administrador. Ao receber a propriedade, passa a ser administrador desta organização.
-                  </p>
-                ) : null}
-                <Input
-                  value={nomeTransferencia}
-                  onChange={(e) => setNomeTransferencia(e.target.value)}
-                  aria-label="Nome da organização para transferir"
-                  placeholder={situacao?.organizacao_nome ?? "Nome da organização"}
-                  autoComplete="off"
-                  data-testid="campo-nome-transferencia"
-                />
-                <p className="text-xs text-slate-500">
-                  Para confirmar, digite o nome da organização{situacao?.organizacao_nome ? `: ${situacao.organizacao_nome}` : ""}.
-                </p>
-                {erroTransferencia ? (
-                  <p className="text-sm text-red-600" role="alert" data-testid="erro-transferencia">{erroTransferencia}</p>
-                ) : null}
-                <Button
-                  disabled={!transferenciaOk || enviandoTransferencia}
-                  onClick={confirmarTransferencia}
-                  data-testid="botao-transferir-propriedade"
-                >
-                  {enviandoTransferencia ? "Transferindo…" : "Transferir propriedade"}
-                </Button>
-              </>
-            )}
-          </CardContent>
-        </Card>
-      ) : null}
-
-      {ehDono ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Excluir organização</CardTitle>
-            <CardDescription>Somente o dono da organização.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <p className="text-sm text-slate-600">
-              A organização fica inativa, todos os acessos são encerrados e todas as contas são anonimizadas. Os registros da
-              organização não são apagados agora.
-            </p>
-            <Button variant="destructive" onClick={() => setEtapa("org")} data-testid="botao-excluir-organizacao">
-              Excluir organização
-            </Button>
-          </CardContent>
-        </Card>
-      ) : null}
+          ) : null}
+          <p className="mk-fm__explica">
+            Excluir a sua conta: você perde o acesso, seus dados pessoais são anonimizados e os lançamentos que você fez
+            continuam na organização, com o autor “Usuário removido”.
+          </p>
+        </section>
+      </div>
 
       <Dialog open={etapa === "conta-1"} onOpenChange={(aberto) => { if (!aberto) fechar(); }}>
         <DialogContent>

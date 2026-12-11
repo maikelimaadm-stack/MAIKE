@@ -14311,6 +14311,25 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - Links: rodapé da entrada, menu da conta no computador e seção "Privacidade e ajuda" na folha da conta do celular e no pop-up do iPhone.
   - Rewrites: `/excluir-conta` e também `/Excluir-Conta` (cada palavra em maiúscula). Em produção, as quatro rotas davam 404 porque a branch ainda não estava na `main`.
 
+## D-PROD-529 — Conta: o menu do usuário e a Minha conta no modelo A, em grupos, com os ícones sem fundo
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário ("não gostei do modelo de quando eu clico em usuário", "minha conta precisa organizar"); escolheu o modelo A melhorado, com "os ícones não precisa ter cores" e "não quero icones de fundos coloridos" · **Build novo do app:** não; chega pela atualização automática da página
+
+- **Decisão:**
+  1. A folha da conta (celular) começa pela linha do perfil (a letra, o nome e "Minha conta e organização"), num cartão só dela, que leva à Minha conta. Sai o cabeçalho que não se tocava.
+  2. Depois vêm a empresa (Trocar empresa), o grupo **Sistema** (Configurações Gerais, Sincronização e Tema) e o grupo **Ajuda** (Política de Privacidade, Termos de Uso e Suporte). Toda linha tem ícone, só o desenho, no tom do texto e sem fundo (no vermelho, só o desenho fica vermelho).
+  3. O Tema vira uma linha com o tema atual à direita, que abre a escolha (Sistema, Claro, Escuro) numa folha própria.
+  4. O Sair fica sozinho no último cartão, em vermelho, no meio da linha e sem ícone. Embaixo, "Versão …".
+  5. "Excluir conta" sai do menu: fica dentro da Minha conta, onde já estava (a página pública `/excluir-conta` continua).
+  6. A Minha conta usa as mesmas peças da folha (`mk-fm__*`): em cima quem está na conta (letra, nome e e-mail); o grupo **Perfil** (Nome, E-mail, Função); **Organização** (dono da organização); **Transferir propriedade** (só o dono); e as exclusões em vermelho (Excluir organização, só o dono, e Excluir minha conta), com ícone, num cartão só, com o que acontece escrito embaixo. A letra fica no meio, grande, com o nome e o e-mail embaixo; Nome, E-mail, Função e Transferir propriedade têm ícone.
+  7. No computador, o menu do usuário ganha os mesmos grupos (Sistema, Ajuda) e os mesmos ícones.
+  8. A pesquisa da folha também procura no texto de baixo da linha ("minha conta" acha o perfil).
+  9. Na folha de ações (⚡) os ícones também ficam sem fundo, para as folhas serem iguais.
+- **R14 (paridade):** a mesma folha no site no celular, no app do iPhone e no do Android; a mesma Minha conta em todos.
+- **Não muda:** o que cada linha faz, as confirmações de exclusão e de transferência, as rotas e o servidor. "Alterar senha" e "Sair dos outros aparelhos" (do modelo A melhorado) não existem no servidor e ficam para uma PR própria, de funcionalidade.
+- **Numeração:** a `main` indica `Próxima decisão: D-PROD-529`, que é esta (a D-PROD-528 é a do lançamento com id seguro, PR #624); o marcador passa a D-PROD-530. Conferir de novo antes do merge (regra A5).
+- **Relatório:** [`MAIKE-CONTA-MODELO-A-D529-REPORT.md`](./MAIKE-CONTA-MODELO-A-D529-REPORT.md).
+
 ## D-PROD-528 — Lançamento com id seguro: ID Global por organização, id do aparelho nos cadastros e id da instalação
 
 **Data:** 2026-12-11 · **Origem:** pedido do proprietário: "conseguimos utilizar esse id para lançamentos? o id só iria aparecer depois de lançado no banco sendo assim evitaria duplicações e divergências e também teremos todo rastreio … isso seria por organização" · **Migration:** `20261218100000_registro_global` (aditiva: tabela nova `registro_global`) · **Build novo do app:** não precisa (chega pela atualização automática)
@@ -14459,4 +14478,4 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Não muda:** os lançamentos, o rebanho, o mapa e as FKs de autoria.
 - **Relatório:** [`MAIKE-EXCLUIR-CONTA-D512-REPORT.md`](./MAIKE-EXCLUIR-CONTA-D512-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-529 -->
+<!-- Próxima decisão: D-PROD-530 -->
