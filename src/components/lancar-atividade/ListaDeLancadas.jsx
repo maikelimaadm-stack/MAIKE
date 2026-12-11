@@ -1,18 +1,21 @@
 import React from "react";
 import { ChevronRight } from "lucide-react";
 import "@/styles/lancar-atividade.css";
+import "@/styles/atividades-sem-areas.css";
 import { Cartao, Nota } from "@/components/lotes/LancLotePadrao";
-import { LancLoteAviso } from "@/components/lotes/LancamentoLoteUi";
+import { LancLoteAdicionar, LancLoteAviso } from "@/components/lotes/LancamentoLoteUi";
 import { textoDaMaquina, textoDaPessoa } from "@/components/processos-area/SecoesRecursos";
 import {
   FILTROS_LANCADAS,
   diaBr,
-  filtrarPorOrigem,
+  etiquetaDaLancada,
+  filtrarLancadas,
   lancadasPorMes,
   mesCurto,
   numeroBr,
   origemDaLancada,
   quantidadeDaLancada,
+  temPasto,
 } from "@/components/lancar-atividade/regrasDaTela";
 
 /**
@@ -21,14 +24,20 @@ import {
  * quantidade. Tocar na linha abre o detalhe (Voltar / Excluir / Editar). `comPasto` mostra o pasto na linha (a tela do
  * menu, que lista todos os pastos).
  *
- * @param {{ itens: any[], filtro: string, onFiltro: (f: string) => void, onAbrir: (item: any) => void, comPasto?: boolean, carregando?: boolean }} props
+ *
+ * D-PROD-561: na lista de todos os pastos o filtro é Todas / Com áreas / Sem áreas (`FILTROS_LANCADAS`) e cada linha
+ * tem a etiqueta do pasto ou, sem áreas, do centro de custo. A lista de UM pasto passa `filtros={FILTROS_ORIGEM}`
+ * (Planejado / Sem planejamento). `onLancar` põe o "+ Lançar atividade" no fim da lista.
+ *
+ * @param {{ itens: any[], filtro: string, onFiltro: (f: string) => void, onAbrir: (item: any) => void, comPasto?: boolean, carregando?: boolean,
+ *   filtros?: ReadonlyArray<{ valor: string, rotulo: string }>, onLancar?: (() => void) | null }} props
  */
-export default function ListaDeLancadas({ itens, filtro, onFiltro, onAbrir, comPasto = false, carregando = false }) {
-  const meses = lancadasPorMes(filtrarPorOrigem(itens, filtro));
+export default function ListaDeLancadas({ itens, filtro, onFiltro, onAbrir, comPasto = false, carregando = false, filtros = FILTROS_LANCADAS, onLancar = null }) {
+  const meses = lancadasPorMes(filtrarLancadas(itens, filtro));
   return (
     <div className="mk-ati__lista" data-testid="atividade-lancadas">
       <div className="mk-mv__setores mk-lt__chips mk-ati__filtro" role="radiogroup" aria-label="Filtro das lançadas">
-        {FILTROS_LANCADAS.map((f) => (
+        {filtros.map((f) => (
           <button key={f.valor} type="button" role="radio" aria-checked={filtro === f.valor} className={`mk-mv__setor${filtro === f.valor ? " is-on" : ""}`} onClick={() => onFiltro(f.valor)}>
             {f.rotulo}
           </button>
@@ -50,7 +59,12 @@ export default function ListaDeLancadas({ itens, filtro, onFiltro, onAbrir, comP
               </span>
               <span className="mk-ati__linha-txt">
                 <span className="mk-ati__linha-nome">{String(i.tipo_nome || "Atividade").toUpperCase()}</span>
-                <span className="mk-ati__linha-sub">{[comPasto ? i.area_nome : null, origemDaLancada(i)].filter(Boolean).join(" · ")}</span>
+                <span className="mk-ati__linha-sub">
+                  {comPasto || !temPasto(i) ? (
+                    <span className={`mk-ati-sa__etiqueta${temPasto(i) ? "" : " is-centro"}`} data-testid="atividade-lancada-etiqueta">{etiquetaDaLancada(i)}</span>
+                  ) : null}
+                  {origemDaLancada(i)}
+                </span>
               </span>
               <span className="mk-ati__linha-qtd">{quantidadeDaLancada(i)}</span>
               <ChevronRight size={16} className="mk-ati__linha-chev" aria-hidden />
@@ -58,6 +72,7 @@ export default function ListaDeLancadas({ itens, filtro, onFiltro, onAbrir, comP
           ))}
         </section>
       ))}
+      {onLancar ? <LancLoteAdicionar onClick={onLancar} testId="atividade-lista-lancar">Lançar atividade</LancLoteAdicionar> : null}
     </div>
   );
 }
@@ -80,6 +95,7 @@ const textoDoProduto = (p) => {
 export function DetalheDaLancada({ item, erro = null }) {
   const linhas = [
     { rotulo: "Origem", valor: origemDaLancada(item) },
+    temPasto(item) ? { rotulo: "Pasto", valor: String(item.area_nome || "—").toUpperCase() } : { rotulo: "Centro de custo", valor: String(item.centro_custo_nome || "—").toUpperCase() },
     { rotulo: "Data", valor: diaBr(item.data) || "—" },
     { rotulo: "Área feita", valor: Number(item.quantidade) > 0 ? quantidadeDaLancada(item) : "Não informada" },
     { rotulo: "Produtos", valor: (item.produtos ?? []).map(textoDoProduto).join("\n") || "Nenhum" },

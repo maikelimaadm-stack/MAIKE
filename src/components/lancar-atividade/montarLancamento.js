@@ -32,16 +32,21 @@ export const lancamentoDoPlanejamento = (item) => ({
   ultimo: ultimoLancamentoDaEtapa(item.etapa),
 });
 
-/** Lançar sem planejamento: pasto + tipo escolhidos. @param {{ area: any, tipo: any }} escolha @param {any[]} avulsos */
-export const lancamentoSemPlanejamento = ({ area, tipo }, avulsos) => ({
+/**
+ * Lançar sem planejamento: o tipo e, se veio de um pasto, o pasto (a tela abre em "Com áreas" com ele). D-PROD-561:
+ * sem pasto, `onde` diz como a tela abre ("com_areas", sem pasto escolhido, ou "sem_areas", com o centro de custo).
+ * @param {{ area?: any, tipo: any, onde?: string }} escolha @param {any[]} avulsos
+ */
+export const lancamentoSemPlanejamento = ({ area = null, tipo, onde = "com_areas" }, avulsos) => ({
   tipo: "lancar",
   origem: "avulsa",
-  chave: `avulsa-${area.id}-${tipo.id}-${Date.now()}`,
-  processo: { area_nome: area.nome, hoje: hojeNoFuso(null) || "", area_trabalhada_ha: null },
+  chave: `avulsa-${area?.id ?? onde}-${tipo.id}-${Date.now()}`,
+  processo: { area_nome: area?.nome || "", hoje: hojeNoFuso(null) || "", area_trabalhada_ha: null },
   etapa: etapaAvulsa(tipo),
-  areaId: String(area.id),
+  areaId: area ? String(area.id) : "",
+  onde: area ? "com_areas" : onde,
   tipoId: String(tipo.id),
-  ultimo: ultimoAvulsoDoPastoETipo(avulsos, String(area.id), String(tipo.id)),
+  ultimo: area ? ultimoAvulsoDoPastoETipo(avulsos, String(area.id), String(tipo.id)) : null,
 });
 
 /** Editar um lançamento da lista (planejamento ou sem planejamento). @param {any} item @param {any[]} tipos */
@@ -67,5 +72,8 @@ export const lancamentoDeEdicao = (item, tipos) => {
     etapa: etapaAvulsa(tipo),
     apontamento: item.apontamento,
     apontamentoId: item.id,
+    // D-PROD-561: o sem áreas abre com o centro de custo travado (não troca, como o pasto).
+    onde: item.area_id ? "com_areas" : item.centro_custo_id ? "sem_areas" : "com_areas",
+    centroCusto: item.centro_custo_id ? { id: String(item.centro_custo_id), nome: item.centro_custo_nome || "" } : null,
   };
 };

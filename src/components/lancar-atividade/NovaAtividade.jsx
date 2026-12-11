@@ -1,0 +1,94 @@
+import React, { useState } from "react";
+import { Search, Sprout, X } from "lucide-react";
+import "@/styles/lancar-atividade.css";
+import "@/styles/atividades-sem-areas.css";
+import AcoesDoLote from "@/components/mapa/AcoesDoLote";
+import CascaDetalhe from "@/components/mapa/detalhes-lote/CascaDetalhe";
+import { Nota } from "@/components/lotes/LancLotePadrao";
+import { lancamentoSemPlanejamento } from "@/components/lancar-atividade/montarLancamento";
+import AtividadesNoPasto from "@/components/lancar-atividade/AtividadesNoPasto";
+import TelaLancarAtividade from "@/components/lancar-atividade/TelaLancarAtividade";
+import { ONDE_COM_AREAS, ONDE_SEM_AREAS, SegmentoOnde } from "@/components/lancar-atividade/OndeFoiFeita";
+import { fraseDoTipo, numeroBr, tiposEmOrdem } from "@/components/lancar-atividade/regrasDaTela";
+
+/**
+ * D-PROD-561 — "+ Nova" (página Atividades) e o "+" da aba Atividades do Mapa Geral: primeiro a escolha "Com áreas |
+ * Sem áreas".
+ *  - Com áreas, `pastoPrimeiro` (a página): a lista de pastos (com pesquisa) e, escolhido o pasto, os quadros dele
+ *    (o caminho de sempre). Sem `pastoPrimeiro` (o mapa): os tipos ativos, e o lançamento abre sem pasto escolhido.
+ *  - Sem áreas: os tipos ativos; o lançamento abre em "Sem áreas", com o centro de custo.
+ * @param {{ dados: any, fazenda: string, onFechar: () => void, pastoPrimeiro?: boolean }} props
+ */
+export default function NovaAtividade({ dados, fazenda, onFechar, pastoPrimeiro = true }) {
+  const [onde, setOnde] = useState(ONDE_COM_AREAS);
+  const [area, setArea] = useState(/** @type {any} */ (null));
+  const [busca, setBusca] = useState("");
+  const [lancamento, setLancamento] = useState(/** @type {any} */ (null));
+  if (area) return <AtividadesNoPasto area={area} dados={dados} fazenda={fazenda} onSair={() => setArea(null)} />;
+
+  const lancamentoAberto = lancamento ? <TelaLancarAtividade lancamento={lancamento} dados={dados} fazenda={fazenda} onFechar={() => setLancamento(null)} /> : null;
+  const comPastos = onde === ONDE_COM_AREAS && pastoPrimeiro;
+  const termo = busca.trim().toLowerCase();
+  const areas = (dados.areas ?? [])
+    .filter((/** @type {any} */ a) => a && a.ativo !== false)
+    .filter((/** @type {any} */ a) => !termo || String(a.nome || "").toLowerCase().includes(termo))
+    .sort((/** @type {any} */ a, /** @type {any} */ b) => String(a.nome || "").localeCompare(String(b.nome || ""), "pt-BR", { numeric: true }));
+  const tipos = tiposEmOrdem(dados.tipos);
+  const grupos = [
+    {
+      titulo: "Nova atividade",
+      itens: tipos.map((/** @type {any} */ t) => ({
+        chave: String(t.id),
+        nome: String(t.nome || "").toUpperCase(),
+        frase: fraseDoTipo(t),
+        Icone: Sprout,
+        onClick: () => setLancamento(lancamentoSemPlanejamento({ tipo: t, onde }, dados.avulsos)),
+        testId: "atividade-nova-tipo",
+      })),
+    },
+  ];
+  return (
+    <>
+      <CascaDetalhe
+        titulo="Nova atividade"
+        sub={comPastos ? "Escolha o pasto" : onde === ONDE_SEM_AREAS ? "Sem áreas · escolha a atividade" : "Com áreas · escolha a atividade"}
+        onVoltar={onFechar}
+        corpo="lista"
+        chaveTela="nova"
+        data-testid="lancar-atividade-pasto"
+      >
+        <div className="mk-ati-sa__nova-seg">
+          <SegmentoOnde valor={onde} onMudar={setOnde} />
+        </div>
+        {comPastos ? (
+          <>
+            <div className="mk-mv__filtros">
+              <div className="mk-mv__busca">
+                <Search size={20} aria-hidden />
+                <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar pasto…" aria-label="Pesquisar pasto" />
+                {busca ? <button type="button" aria-label="Limpar pesquisa" onClick={() => setBusca("")}><X size={18} /></button> : null}
+              </div>
+            </div>
+            <div className="mk-mv__pastos" role="listbox" aria-label="Pastos">
+              {!areas.length ? <div className="mk-mv__pastos-vazio">Nenhum pasto</div> : null}
+              {areas.map((/** @type {any} */ a) => (
+                <button key={a.id} type="button" role="option" aria-selected={false} className="mk-mv__pasto" onClick={() => setArea(a)} data-testid="lancar-atividade-escolher-pasto">
+                  <span className="mk-mv__radio" aria-hidden />
+                  <span className="mk-ati__opcao">
+                    <span className="mk-mv__pasto-nome">{a.nome}</span>
+                    {Number(a.tamanho_hectares) > 0 ? <span className="mk-ati__opcao-det">{numeroBr(Number(a.tamanho_hectares))} ha</span> : null}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </>
+        ) : tipos.length ? (
+          <AcoesDoLote grupos={grupos} />
+        ) : (
+          <Nota>Nenhum tipo de atividade ativo.</Nota>
+        )}
+      </CascaDetalhe>
+      {lancamentoAberto}
+    </>
+  );
+}

@@ -38,6 +38,7 @@ export {
   // ATIVIDADES-G1: lançamento avulso
   listarAtividadesAvulsas,
   lancarAtividadeAvulsa,
+  lancarAtividadeAvulsaLote,
   editarAtividadeAvulsa,
   excluirAtividadeAvulsa,
   editarApontamentoProcessoArea,

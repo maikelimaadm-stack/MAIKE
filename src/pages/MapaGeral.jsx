@@ -21,7 +21,9 @@ import MapaFiltrosPainel from "@/components/mapa/MapaFiltrosPainel";
 import { acaoDoCliqueNaArea, acaoDoCliqueNoLote, deveComecarToqueLongo } from "@/domain/mapa/cliqueArea";
 import { resolverPontoReferenciaDaSuplementacao } from "@/domain/mapa/ligacaoPontoReferencia";
 import { LancLoteDialogo } from "../components/lotes/LancamentoLoteUi";
-import { MODULO_LANCAR_ATIVIDADE, TELA_LANCAR_ATIVIDADE } from "@/components/lancar-atividade/permissaoLancar";
+import { MODULO_LANCAR_ATIVIDADE, TELA_LANCAR_ATIVIDADE, permiteLancarAtividade } from "@/components/lancar-atividade/permissaoLancar";
+import { BotaoListaDeAtividades, BotaoNovaAtividade, JanelasDasAtividades, LegendaDasAtividades, corDaFaixa, textoDoPastoNaAba, useUltimasAtividadesDoMapa } from "@/components/mapa/AtividadesNoMapa";
+import { faixaDoPasto } from "@/domain/atividades/ultimaAtividadePorPasto";
 import MapaControlesMobile, { MapaBotoesLocalizacao } from "../components/mapa/MapaControlesMobile";
 import { DesenhoNaTela, mapaDoEditorMapLibre } from "@/components/mapa/editorNoMapaLibre.jsx";
 import { Ruler } from "lucide-react";
@@ -307,6 +309,11 @@ export default function MapaGeral({ ativo = true } = {}) {
     () => acessoTotalTelas || canPerformAction(permissaoAtual, TELA_LANCAR_ATIVIDADE, MODULO_LANCAR_ATIVIDADE, "visualizar"),
     [acessoTotalTelas, permissaoAtual],
   );
+  // D-PROD-561: o "+" da aba Atividades (lançar) segue a ação "novo" da mesma tela.
+  const podeLancarAtividadeNoMapa = useMemo(
+    () => acessoTotalTelas || permiteLancarAtividade(permissaoAtual),
+    [acessoTotalTelas, permissaoAtual],
+  );
 
   // D-PROD-137 (BEB-01): o histórico do bebedouro não tem chave própria do
   // mapa; o servidor exige concessões de TELA (GUARDAS.bebedouroHistorico).
@@ -386,16 +393,23 @@ export default function MapaGeral({ ativo = true } = {}) {
   // Segmentos por permissão: Lotes sempre; Pastos com "Ver áreas"; Tarefas com
   // a mesma regra do antigo botão Tarefas. Perdeu a permissão do foco atual →
   // volta para Lotes (o desenho já usa o foco em vigor; o efeito acerta o estado).
+  // D-PROD-561: a aba Atividades com a permissão de ver atividades (e de ver áreas, que ela pinta).
   const focosDoMapa = useMemo(() => focosPermitidos({
     visualizarAreas: mapaGeralPermissions.visualizar_areas === true,
     usarTarefas: podeUsarTarefasMapa === true,
-  }), [mapaGeralPermissions.visualizar_areas, podeUsarTarefasMapa]);
+    verAtividades: podeAtividadesNoMapa === true,
+  }), [mapaGeralPermissions.visualizar_areas, podeUsarTarefasMapa, podeAtividadesNoMapa]);
   const focoAtivo = focoEmVigor(foco, focosDoMapa);
   useEffect(() => {
     if (focoAtivo !== foco) setFoco(focoAtivo);
   }, [foco, focoAtivo]);
   // Objeto constante por foco: serve de dependência dos `sync*` sem redesenhar à toa.
   const camadasFoco = camadasDoFoco(focoAtivo);
+  // D-PROD-561: aba Atividades — a última atividade de cada pasto (cor e texto) e as janelas da aba.
+  const naAbaAtividades = focoAtivo === 'atividades';
+  const naAbaAtividadesRef = useRef(false);
+  naAbaAtividadesRef.current = naAbaAtividades;
+  const [janelaAtividades, setJanelaAtividades] = useState(/** @type {any} */ (null));
 
   // ─── Preferências de camadas/filtros POR USUÁRIO (fazenda + conta + empresa) ───
   // O que o usuário escolheu (pref*) fica salvo; o que aparece no mapa é a
@@ -1279,6 +1293,11 @@ export default function MapaGeral({ ativo = true } = {}) {
       return;
     }
     if (acao !== 'abrir-detalhes') return;
+    // D-PROD-561: na aba Atividades, o toque no pasto abre o que foi feito nele.
+    if (naAbaAtividadesRef.current) {
+      setJanelaAtividades({ area });
+      return;
+    }
 
     setSelectedArea(area);
     setShowDetalhesArea(true);
@@ -1698,11 +1717,16 @@ export default function MapaGeral({ ativo = true } = {}) {
 
   // D-PROD-471: escolhendo os pastos do cocho no mapa (no editor), os já marcados ficam azuis
   const idsEscolhidos = editorAberto && escolhaNoEditor?.tipo === 'areas' ? escolhaNoEditor.ids : null;
+  const ultimasAtividades = useUltimasAtividadesDoMapa(naAbaAtividades, hoje);
   const corDaAreaNoMapa = useMemo(() => {
+    if (!idsEscolhidos && naAbaAtividades) {
+      const cores = { recente: corDaFaixa('recente'), media: corDaFaixa('media'), antiga: corDaFaixa('antiga') };
+      return (area) => cores[faixaDoPasto(ultimasAtividades, area?.id)];
+    }
     if (!idsEscolhidos) return getAreaColor;
     const marcados = new Set(idsEscolhidos);
     return (area) => (marcados.has(area?.id) ? COR_PASTO_ESCOLHIDO : getAreaColor(area));
-  }, [idsEscolhidos, getAreaColor]);
+  }, [idsEscolhidos, getAreaColor, naAbaAtividades, ultimasAtividades]);
 
   // ─── Renderização incremental ───
   useEffect(() => {if (mapReady) renderer.syncAreas(areasFiltradas, mapaGeralPermissions.visualizar_areas && showAreas, handleClickArea, handleRightClickArea, corDaAreaNoMapa);}, [areasFiltradas, showAreas, mapReady, corDaAreaNoMapa, handleClickArea, handleRightClickArea, mapaGeralPermissions.visualizar_areas]);
@@ -1739,6 +1763,7 @@ export default function MapaGeral({ ativo = true } = {}) {
     const marcados = new Set(idsEscolhidos);
     return (area) => (marcados.has(area?.id) ? '✓ Marcado' : null);
   }, [idsEscolhidos]);
+  const textoDasAtividades = useMemo(() => (naAbaAtividades ? textoDoPastoNaAba(ultimasAtividades) : null), [naAbaAtividades, ultimasAtividades]);
   useEffect(() => {
     // MapLibre ou, com o mapa do Google ligado, os nomes do Google (D-PROD-374): os mesmos argumentos
     const alvo = mapaGoogle ? marcadoresGoogle : mapReady ? renderer : null;
@@ -1746,10 +1771,10 @@ export default function MapaGeral({ ativo = true } = {}) {
     alvo.syncLabels(
       areasFiltradas,
       mapaGeralPermissions.visualizar_areas && mapaGeralPermissions.visualizar_nomes_areas && showNomesAreas && showAreas,
-      textoDoMarcado || (camadasFoco.textoNoRotulo && (modoColoracao === 'ua_ha' || modoColoracao === 'situacao_pasto') ? getLabelExtraText : null),
+      textoDoMarcado || textoDasAtividades || (camadasFoco.textoNoRotulo && (modoColoracao === 'ua_ha' || modoColoracao === 'situacao_pasto') ? getLabelExtraText : null),
       showHectaresAreas
     );
-  }, [areasFiltradas, showNomesAreas, showAreas, showHectaresAreas, mapReady, mapaGoogle, marcadoresGoogle, modoColoracao, camadasFoco, getLabelExtraText, textoDoMarcado, mapaGeralPermissions.visualizar_areas, mapaGeralPermissions.visualizar_nomes_areas]);
+  }, [areasFiltradas, showNomesAreas, showAreas, showHectaresAreas, mapReady, mapaGoogle, marcadoresGoogle, modoColoracao, camadasFoco, getLabelExtraText, textoDoMarcado, textoDasAtividades, mapaGeralPermissions.visualizar_areas, mapaGeralPermissions.visualizar_nomes_areas]);
   // Filtrar pontos de referência: ocultar tipo "Cocho" quando cochos/suplementação estão ocultos
   const pontosFiltrados = useMemo(() => {
     return pontos.filter((p) => {
@@ -1866,6 +1891,8 @@ export default function MapaGeral({ ativo = true } = {}) {
                 {podeNoEditor.novo ? <Plus size={30} strokeWidth={2.6} aria-hidden /> : <Pencil size={24} aria-hidden />}
               </button> :
             null}
+            {/* D-PROD-561: na aba Atividades, o "+" verde abre o lançamento sem pasto escolhido. */}
+            {naAbaAtividades && podeLancarAtividadeNoMapa ? <BotaoNovaAtividade onClick={() => setJanelaAtividades('nova')} /> : null}
           </>}
           onOpenFiltros={() => {if (!mapaGeralPermissions.visualizar_filtros_camadas) return;setShowFiltros(true);}}
           painel={
@@ -1958,7 +1985,8 @@ export default function MapaGeral({ ativo = true } = {}) {
 
         <BasemapAtribuicao atribuicao={basemap.atribuicao} status={basemap.status} mensagem={basemap.mensagem} onRetry={basemap.retry} />
 
-        {/* Legenda */}
+        {/* Legenda (D-PROD-561: na aba Atividades, a das três cores da última atividade) */}
+        {naAbaAtividades ? <LegendaDasAtividades /> :
         <MapaLegenda
           modoColoracao={modoColoracao}
           categoriasGadoCores={categoriasGadoCores}
@@ -1966,7 +1994,7 @@ export default function MapaGeral({ ativo = true } = {}) {
           extra={modoColoracao === 'ocupacao' || modoColoracao === 'forragem' ?
           // D-PROD-490: a situação do capim (verde, mais ou menos, seco) que a capacidade dos pastos usa.
           <SituacaoDoCapim empresaId={empresaSelecionadaId || null} hoje={hoje} /> :
-          null} />
+          null} />}
 
 
         {/* D-PROD-321: no foco Tarefas, o cartão de baixo resume as tarefas do mapa e abre a lista; "Nova tarefa"
@@ -1997,6 +2025,8 @@ export default function MapaGeral({ ativo = true } = {}) {
             <span>{buscandoPosicaoTarefa ? 'Localizando…' : 'Nova tarefa'}</span>
           </button>
         </> :
+        naAbaAtividades ?
+        <BotaoListaDeAtividades onAbrir={() => setJanelaAtividades('lista')} /> :
         <>
         {/* Resumo inferior (D-PROD-131): cartão único, números grandes e rótulos discretos */}
         {/* D-PROD-213: com permissão de ver lotes, o cartão abre o Resumo do Rebanho. */}
@@ -2140,6 +2170,9 @@ export default function MapaGeral({ ativo = true } = {}) {
             areaId={tarefasContext.areaId} areaNome={tarefasContext.areaNome} loteId={tarefasContext.loteId} loteNome={tarefasContext.loteNome} pontoSuplId={tarefasContext.pontoSuplId} initialCoordinates={tarefasContext.initialCoordinates} initialDraft={tarefasContext.initialDraft} onRequestSelectLocation={handleRequestSelectTaskLocation} onClose={() => {setShowTarefas(false);setShowDetalhesTarefa(false);setTarefasContext({});if (podeUsarTarefasMapa) refetchTarefas();}} />
           }
       </LancLoteDialogo>
+
+      {/* D-PROD-561: as janelas da aba Atividades (lista, nova atividade e o pasto tocado). */}
+      <JanelasDasAtividades aberto={janelaAtividades} onFechar={() => setJanelaAtividades(null)} />
 
       <LancLoteDialogo open={showInsights} onOpenChange={setShowInsights} titulo="Insights do Mapa" largo somenteLeitura>
 
