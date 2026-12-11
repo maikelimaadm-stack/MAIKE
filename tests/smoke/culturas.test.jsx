@@ -117,7 +117,7 @@ describe("CULT-FORM — formulário de cultura", () => {
     const { form } = montar();
     fireEvent.click(within(form).getByRole("combobox", { name: /Tipo/ }));
     const opcoes = (await screen.findAllByRole("option")).map((o) => o.textContent.trim());
-    expect(opcoes).toEqual(["SELECIONE", "PASTAGEM", "CAPINEIRA", "LAVOURA", "SILAGEM"]);
+    expect(opcoes).toEqual(["PASTAGEM", "CAPINEIRA", "LAVOURA", "SILAGEM"]);
   });
 
   it("CULT-FORM-3 — no novo, só nome e tipo são obrigatórios (o código é automático)", async () => {

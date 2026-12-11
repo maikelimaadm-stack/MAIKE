@@ -47,8 +47,8 @@ export default function CadastroMotivosEstoque({ titulo, explicacao, chave, list
   return (
     <div className="mg-b1-form-grid grid grid-cols-12 gap-x-3 gap-y-2" data-testid={testId}>
       <SecaoForm titulo={titulo} />
-      <p className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)]">{explicacao}</p>
-      <ul className="col-span-12 divide-y divide-[var(--mg-border,#e2e8f0)]" data-testid={`${testId}-lista`}>
+      <p className="col-span-12 text-[12px] text-[var(--ds-texto-2)]">{explicacao}</p>
+      <ul className="col-span-12 divide-y divide-[var(--ds-linha)]" data-testid={`${testId}-lista`}>
         {motivos.map((/** @type {any} */ m) => (
           <li key={m.id} className="flex flex-wrap items-center gap-2 py-1.5 text-[13px]" data-testid={`motivo-${m.id}`}>
             {editando?.id === m.id ? (
@@ -69,7 +69,7 @@ export default function CadastroMotivosEstoque({ titulo, explicacao, chave, list
             ) : (
               <>
                 <span className={`min-w-0 flex-1 ${m.ativo ? "" : "line-through opacity-60"}`}>{m.nome}</span>
-                {m.padrao ? <span className="text-[11px] text-[var(--mg-text-2,#475569)]">padrão</span> : null}
+                {m.padrao ? <span className="text-[11px] text-[var(--ds-texto-2)]">padrão</span> : null}
                 {!m.padrao ? (
                   <>
                     <button type="button" className="tb-btn" disabled={ocupado} onClick={() => setEditando({ id: m.id, nome: m.nome })} data-testid={`motivo-${m.id}-renomear`}>Renomear</button>

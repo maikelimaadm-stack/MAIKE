@@ -10,16 +10,20 @@ import { urlSubiconeLote } from "@/assets/icones/lotes";
  * mockup; quem precisa de pseudo-classe usa src/styles/mk-detalhes-lote.css.
  */
 
+/*
+ * D-PROD-555: as cores de interface vêm dos tokens do design system (claro e escuro); o valor antigo fica só de
+ * reserva. Destaque, linha e barra são cores de dado e continuam como estavam.
+ */
 export const COR = {
-  titulo: "#292a2d",
-  texto: "#374151",
-  meta: "#64748b",
-  borda: "#e2e8f0",
-  divisor: "#edf0f3",
-  marcador: "#cbd5e1",
+  titulo: "var(--ds-texto, #292a2d)",
+  texto: "var(--ds-texto-forte, #374151)",
+  meta: "var(--ds-texto-2, #64748b)",
+  borda: "var(--ds-borda, #e2e8f0)",
+  divisor: "var(--ds-linha, #edf0f3)",
+  marcador: "var(--ds-borda-forte, #cbd5e1)",
   destaque: "#e6f7fc",
-  fundo: "#FAFCFE",
-  ativo: "rgba(64, 222, 99, 0.14)",
+  fundo: "var(--ds-superficie-suave, #FAFCFE)",
+  ativo: "var(--ds-acento-anel, rgba(64, 222, 99, 0.14))",
   linha: "#16a34a",
   barra: "#5ACBE9",
 };

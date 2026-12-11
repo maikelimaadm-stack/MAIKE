@@ -39,7 +39,7 @@ export const MOTIVO_CONSUMO = Object.freeze(
 function Campo({ rotulo, children, testId = undefined, span = "sm:col-span-1" }) {
   return (
     <div className={`min-w-0 ${span}`}>
-      <dt className="text-[11px] font-semibold uppercase tracking-wide text-[var(--mg-text-2,#475569)]">{rotulo}</dt>
+      <dt className="text-[11px] font-semibold uppercase tracking-wide text-[var(--ds-texto-2)]">{rotulo}</dt>
       <dd className="min-w-0 break-words text-[13px]" data-testid={testId}>
         {children}
       </dd>
@@ -57,11 +57,11 @@ function Movimento({ titulo, mov, testId, unidade }) {
   const u = mov.unidade ?? unidade;
   const por = rotuloDaUnidade(u);
   return (
-    <div className="min-w-0 rounded-md border border-slate-200 p-2 text-[12px]" data-testid={testId}>
+    <div className="min-w-0 rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] p-2 text-[12px]" data-testid={testId}>
       <p className="font-semibold">
         {titulo} nº {mov.numero ?? "—"} · {mov.tipo_movimentacao ?? ""} · {mov.status ?? ""}
       </p>
-      <p className="text-[var(--mg-text-2,#475569)]">
+      <p className="text-[var(--ds-texto-2)]">
         {formatarQuantidade(mov.quantidade, u)} × {formatarCusto(mov.valor_unitario)}
         {por ? `/${por}` : ""} = {formatarCusto(mov.valor_total)}
       </p>
@@ -77,24 +77,24 @@ export function ConsumoDoAbastecimento({ consumo }) {
   if (!consumo || consumo.situacao !== "CALCULADO") {
     const naoAplica = consumo?.situacao === "NAO_APLICAVEL";
     return (
-      <div className="min-w-0 rounded-md border border-slate-200 bg-slate-50 p-2 text-[12px]" data-testid="abastecimento-consumo">
+      <div className="min-w-0 rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie-2)] p-2 text-[12px]" data-testid="abastecimento-consumo">
         <p className="font-semibold">{naoAplica ? "Consumo não se aplica" : "Dados insuficientes"}</p>
-        <p className="text-[var(--mg-text-2,#475569)]">
+        <p className="text-[var(--ds-texto-2)]">
           {MOTIVO_CONSUMO[String(consumo?.motivo ?? "")] ?? "não há dois tanques cheios consecutivos com leitura neste tanque"}.
         </p>
-        {consumo?.metodologia ? <p className="mt-1 text-[11px] text-[var(--mg-text-2,#475569)]">{consumo.metodologia}</p> : null}
+        {consumo?.metodologia ? <p className="mt-1 text-[11px] text-[var(--ds-texto-2)]">{consumo.metodologia}</p> : null}
       </div>
     );
   }
   return (
-    <div className="min-w-0 rounded-md border border-emerald-200 bg-emerald-50 p-2 text-[12px]" data-testid="abastecimento-consumo">
+    <div className="min-w-0 rounded-[var(--ds-r-card)] border border-[color-mix(in_srgb,var(--ds-acento)_35%,transparent)] bg-[color-mix(in_srgb,var(--ds-acento)_12%,transparent)] p-2 text-[12px]" data-testid="abastecimento-consumo">
       <p className="font-semibold">
         Consumo: {formatarLeitura(consumo.valor)} {consumo.unidade_metrica}
       </p>
-      <p className="text-[var(--mg-text-2,#475569)]">
+      <p className="text-[var(--ds-texto-2)]">
         {formatarQuantidade(consumo.quantidade, consumo.unidade)} em {formatarLeitura(consumo.intervalo)} {unidadeDoIntervalo(consumo.metrica)} desde o tanque cheio anterior.
       </p>
-      {consumo.metodologia ? <p className="mt-1 text-[11px] text-[var(--mg-text-2,#475569)]">{consumo.metodologia}</p> : null}
+      {consumo.metodologia ? <p className="mt-1 text-[11px] text-[var(--ds-texto-2)]">{consumo.metodologia}</p> : null}
     </div>
   );
 }
@@ -122,7 +122,7 @@ export default function ConsultaAbastecimento({ detalhe: d, podeCancelar, onCanc
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <SeloAbastecimento status={d.status} testId="abastecimento-consulta-situacao" />
         <span className="text-[13px] font-semibold">Abastecimento nº {d.numero}</span>
-        <span className="text-[12px] text-[var(--mg-text-2,#475569)]">{formatarDiaAbastecimento(d.data_operacional)}</span>
+        <span className="text-[12px] text-[var(--ds-texto-2)]">{formatarDiaAbastecimento(d.data_operacional)}</span>
       </div>
       <dl className="grid min-w-0 grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-3">
         <Campo rotulo="Máquina/Veículo" testId="consulta-bem">
@@ -179,10 +179,10 @@ export default function ConsultaAbastecimento({ detalhe: d, podeCancelar, onCanc
 
       {fatias.length ? (
         <div className="mt-3 min-w-0 overflow-x-auto">
-          <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--mg-text-2,#475569)]">Lotes consumidos (FIFO)</p>
+          <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--ds-texto-2)]">Lotes consumidos (FIFO)</p>
           <table className="w-full text-[12px]" data-testid="consulta-fatias">
             <thead>
-              <tr className="text-left text-[var(--mg-text-2,#475569)]">
+              <tr className="text-left text-[var(--ds-texto-2)]">
                 <th className="py-1 pr-2">Ordem</th>
                 <th className="py-1 pr-2">Lote de</th>
                 <th className="py-1 pr-2 text-right">{porUnidade ? `Quantidade (${porUnidade})` : "Quantidade"}</th>
@@ -192,7 +192,7 @@ export default function ConsultaAbastecimento({ detalhe: d, podeCancelar, onCanc
             </thead>
             <tbody>
               {fatias.map((/** @type {any} */ f) => (
-                <tr key={`${f.ordem}-${f.lote_id}`} className="border-t border-slate-100">
+                <tr key={`${f.ordem}-${f.lote_id}`} className="border-t border-[var(--ds-linha)]">
                   <td className="py-1 pr-2">{f.ordem}</td>
                   <td className="py-1 pr-2">{formatarDiaAbastecimento(f.data_lote)}</td>
                   <td className="py-1 pr-2 text-right tabular-nums">{formatarQuantidade(f.quantidade, null)}</td>
@@ -211,7 +211,7 @@ export default function ConsultaAbastecimento({ detalhe: d, podeCancelar, onCanc
       </div>
 
       {d.cancelamento ? (
-        <div className="mt-3 min-w-0 rounded-md border border-slate-300 bg-slate-50 p-2 text-[12px]" data-testid="consulta-cancelamento">
+        <div className="mt-3 min-w-0 rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie-2)] p-2 text-[12px]" data-testid="consulta-cancelamento">
           <p className="font-semibold">
             Cancelado {d.cancelamento.cancelado_em ? `em ${formatarInstante(d.cancelamento.cancelado_em, "pt-BR", fuso)}` : ""}
             {d.cancelamento.cancelado_por?.login ? ` por ${d.cancelamento.cancelado_por.login}` : ""}

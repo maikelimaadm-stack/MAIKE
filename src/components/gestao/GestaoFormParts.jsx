@@ -88,7 +88,7 @@ export function CampoTexto({
 
 /**
  * Seletor Base1 (`B1Select`: painel no desktop, folha no celular), no desenho do campo de escolha do motor
- * (D-PROD-172): "Pesquisar…" em toda lista, opções em MAIÚSCULAS e sem a opção vazia — o `placeholder` só diz
+ * (D-PROD-172): "Pesquisar…" só em lista longa (mais de 8; lista curta abre sem pesquisa, D-PROD-555), opções em MAIÚSCULAS e sem a opção vazia — o `placeholder` só diz
  * que o campo aceita ficar vazio, e quem limpa é o ✕ do campo.
  * @param {{ label: string, value: string, onChange: (v: string) => void, options: Array<{ value: string, label: string }>,
  *   readOnly?: boolean, required?: boolean, error?: string, span?: number, placeholder?: string, dica?: React.ReactNode }} props
@@ -103,7 +103,6 @@ export function CampoSelect({ label, value, onChange, options, readOnly = false,
         onChange={(e) => onChange(e.target.value)}
         disabled={readOnly}
         className={B1_FIELD_CTL_CLS}
-        pesquisa="sempre"
         semOpcaoVazia
         maiusculas
       >
@@ -122,8 +121,8 @@ export function CampoSelect({ label, value, onChange, options, readOnly = false,
 export function AvisoGestao({ children, tone = "amber", testId = undefined }) {
   const cls =
     tone === "blue"
-      ? "text-blue-900 bg-blue-50 border-blue-200"
-      : "text-amber-800 bg-amber-50 border-amber-200";
+      ? "text-[var(--ds-info)] bg-[var(--ds-info-fundo)] border-[var(--ds-info-borda)]"
+      : "text-[var(--ds-aviso-texto)] bg-[var(--ds-aviso-fundo)] border-[var(--ds-aviso-borda)]";
   return (
     <div role="status" data-testid={testId} className={`cadastro-b1 mg-card p-3 text-xs border mb-2 ${cls}`}>
       {children}

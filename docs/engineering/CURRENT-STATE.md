@@ -10,6 +10,15 @@ rollout pausado **D-PROD-41**)
 ---
 
 
+## Missão ativa (2026-12-11) — Visual das telas: Telas de todas as áreas no padrão visual (uma PR só) (D-PROD-555)
+
+- Junta numa PR só as 7 PRs visuais por área (Mapa, Manejo, Entradas, Estoque, Financeiro, Cadastros, Configurações), a pedido do proprietário para ter menos PRs abertas.
+- Só arquivos de tela: cores fixas trocadas pelos tokens do design system, cantos, sombras, espaçamentos, títulos, botões redondos e listas em grupos. Tokens, CSS global e peças base não mudam aqui.
+- Nenhuma regra, cálculo, salvamento, nome de tela, nome de menu ou menu de baixo muda.
+- Só visual das telas, sem configuração, sem banco. Igual no app e no site (R14) e no iPhone e no Android (R15).
+- Decisão: D-PROD-555. Relatório: [`MAIKE-VISUAL-TELAS-D555-REPORT.md`](./MAIKE-VISUAL-TELAS-D555-REPORT.md).
+
+
 ## Missão ativa (2026-12-11) — MAIKE-ESTOQUE-LOTES: lançamentos de estoque com depósito do produto, lote vencido sem confirmação e unidade real (D-PROD-550)
 
 - Saída e origem da transferência mostram só os depósitos com registro do produto, mesmo com saldo zero; entrada, destino e ajuste, todos. Trocar o produto tira o depósito que não vale mais.

@@ -111,7 +111,7 @@ export default function HistoricoTarefaPanel({ tarefaId, empresaId = null, taref
   // D-PROD-118: no diálogo padrão o título (com a contagem) vai para o cabeçalho.
   const noDialogo = useTituloDoHistorico("Histórico da Tarefa", contagem);
   // Fora do diálogo (sem cabeçalho para o título), o título fica na barra.
-  const barra = noDialogo ? null : <h3 className="text-sm font-semibold text-slate-900">{`Histórico da Tarefa${contagem != null ? ` (${contagem})` : ""}`}</h3>;
+  const barra = noDialogo ? null : <h3 className="text-sm font-semibold text-[var(--ds-texto)]">{`Histórico da Tarefa${contagem != null ? ` (${contagem})` : ""}`}</h3>;
 
   /**
    * Tira o evento excluído da lista do detalhe e do cache do mapa e relê o
@@ -228,8 +228,8 @@ export default function HistoricoTarefaPanel({ tarefaId, empresaId = null, taref
             <LinhaHistorico rotulo="Responsável">{item.responsavel || "-"}</LinhaHistorico>
             <LinhaHistorico rotulo="Descrição">{item.descricao || "-"}</LinhaHistorico>
             <LinhaHistorico rotulo="Hora">{formatDateTimeBR(quando).split(", ")[1] || "-"}</LinhaHistorico>
-            {podeExcluir && index !== 0 && <div className="text-[10px] text-slate-400">{SO_O_ULTIMO}</div>}
-            {podeExcluir && index === 0 && !online && <div className="text-[10px] text-slate-400">{SEM_CONEXAO}</div>}
+            {podeExcluir && index !== 0 && <div className="text-xs text-[var(--ds-texto-3)]">{SO_O_ULTIMO}</div>}
+            {podeExcluir && index === 0 && !online && <div className="text-xs text-[var(--ds-texto-3)]">{SEM_CONEXAO}</div>}
           </CartaoHistorico>
         );
       })}

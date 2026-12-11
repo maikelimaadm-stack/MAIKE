@@ -39,7 +39,7 @@ export default function GraficoCurvaGanho({ valores, className }) {
       aria-label={`Curva de ganho por mês. ${descricao}`}
       data-testid="grafico-curva-ganho"
     >
-      <line x1={0} x2={LARGURA} y1={zero} y2={zero} stroke="#B9B8B3" strokeWidth={1} />
+      <line x1={0} x2={LARGURA} y1={zero} y2={zero} strokeWidth={1} style={{ stroke: "var(--ds-borda-forte)" }} />
       {MESES.map((m, i) => {
         const v = numeros[i];
         const x = i * PASSO + (PASSO - BARRA) / 2;
@@ -50,7 +50,7 @@ export default function GraficoCurvaGanho({ valores, className }) {
             y={ALTURA - 4}
             textAnchor="middle"
             fontSize={10}
-            fill="#73726C"
+            style={{ fill: "var(--ds-texto-2)" }}
           >
             {m.curto}
           </text>
@@ -66,7 +66,7 @@ export default function GraficoCurvaGanho({ valores, className }) {
               width={BARRA}
               height={altura}
               rx={2}
-              fill={v < 0 ? "#D97757" : "#16a34a"}
+              style={{ fill: v < 0 ? "var(--ds-erro)" : "var(--ds-acento-texto)" }}
               data-testid={`barra-${m.campo}`}
             >
               <title>{`${m.nome}: ${formatarGmd(v)} kg/dia`}</title>

@@ -172,10 +172,10 @@ export default function AquisicaoDepreciacaoBem({ estado, alterarAquisicao, alte
         showText
       />
       {!proprio ? (
-        <p className="col-span-12 text-[11px] text-[var(--mg-text-2,#475569)] md:col-span-8">Só bens próprios são depreciados.</p>
+        <p className="col-span-12 text-[11px] text-[var(--ds-texto-2)] md:col-span-8">Só bens próprios são depreciados.</p>
       ) : null}
       {erros["depreciacao.depreciavel"] ? (
-        <p className="col-span-12 text-[11px] text-red-700" role="alert">
+        <p className="col-span-12 text-[11px] text-[var(--ds-erro)]" role="alert">
           {erros["depreciacao.depreciavel"]}
         </p>
       ) : null}
@@ -258,7 +258,7 @@ export default function AquisicaoDepreciacaoBem({ estado, alterarAquisicao, alte
                 type="button"
                 onClick={simular}
                 disabled={previaMutation.isPending || !empresaId}
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[var(--mg-divider,#cbd5e1)] bg-white px-4 text-[13px] font-medium disabled:opacity-50"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[var(--ds-borda)] bg-[var(--ds-superficie)] px-4 text-[13px] font-medium disabled:opacity-50"
               >
                 <Calculator aria-hidden size={14} />
                 {previaMutation.isPending ? "Simulando…" : "Simular depreciação"}

@@ -473,11 +473,11 @@ export default function TaskLocationPickerDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-[95vw] md:max-w-3xl">
         <DialogHeader>
-          <DialogTitle className="text-sm">Selecionar local da tarefa</DialogTitle>
+          <DialogTitle>Selecionar local da tarefa</DialogTitle>
           <DialogDescription className="sr-only">Selecione o local no mapa</DialogDescription>
         </DialogHeader>
         <div className="space-y-2">
-          <div className="flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+          <div className="flex items-center gap-2 rounded-[var(--ds-r-campo)] border border-[var(--ds-acento)] bg-[var(--ds-acento-anel)] px-3 py-2 text-xs text-[var(--ds-acento-texto)]">
             <MapPin className="w-3.5 h-3.5 shrink-0" />
             <span>
               Clique no ponto desejado no mapa para marcar e voltar ao formulário.
@@ -489,18 +489,18 @@ export default function TaskLocationPickerDialog({
           <div className="relative">
             <div
               ref={mapRef}
-              className="h-[55vh] min-h-[240px] w-full rounded-lg border border-slate-200 touch-manipulation"
+              className="h-[55vh] min-h-[240px] w-full rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] touch-manipulation"
             />
             {open && !mapReady && !mapError && (
-              <div className="absolute inset-0 flex items-center justify-center bg-white/70 rounded-lg">
-                <span className="text-sm font-semibold text-slate-700">Carregando mapa…</span>
+              <div className="absolute inset-0 flex items-center justify-center bg-white/70 rounded-[var(--ds-r-campo)]">
+                <span className="text-sm font-semibold text-[var(--ds-texto)]">Carregando mapa…</span>
               </div>
             )}
             {mapError && (
-              <div className="absolute inset-x-3 top-1/3 bg-white rounded-lg shadow-lg p-4 space-y-2 z-10">
-                <p className="text-sm font-semibold text-slate-900">Mapa indisponível</p>
-                <p className="text-xs text-slate-600">{mapError}</p>
-                <Button type="button" onClick={retryMap} className="w-full h-9 bg-emerald-600 hover:bg-emerald-700">
+              <div className="absolute inset-x-3 top-1/3 bg-[var(--ds-superficie)] rounded-[var(--ds-r-campo)] shadow-[var(--ds-s2)] p-4 space-y-2 z-10">
+                <p className="text-sm font-semibold text-[var(--ds-texto)]">Mapa indisponível</p>
+                <p className="text-xs text-[var(--ds-texto-2)]">{mapError}</p>
+                <Button type="button" onClick={retryMap} className="w-full">
                   Tentar novamente
                 </Button>
               </div>

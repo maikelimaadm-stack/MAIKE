@@ -1829,7 +1829,7 @@ export default function MapaGeral({ ativo = true } = {}) {
   const totalAlertas = lotesFiltrados.filter((l) => l.alertas.length > 0).length;
 
   return (
-    <div className={`mk-mapa mk-mapa--v13 relative flex h-full min-h-0 w-full flex-col overflow-hidden bg-white${editorAberto ? ' mk-mapa--editando' : ''}`} translate="no">
+    <div className={`mk-mapa mk-mapa--v13 relative flex h-full min-h-0 w-full flex-col overflow-hidden bg-[var(--ds-superficie)]${editorAberto ? ' mk-mapa--editando' : ''}`} translate="no">
         {/* Controles Mobile */}
         <MapaControlesMobile
           mapType={mapaGoogle ? mapType : mapTypeEfetivo} setMapType={setMapType}
@@ -1913,7 +1913,7 @@ export default function MapaGeral({ ativo = true } = {}) {
         {/* D-PROD-430 (2): no app, que arrasta, a faixa não aparece; só com um lote pego por toque (diz o pasto) */}
         {moverPorToque && !editorAberto &&
         <div role="status" data-testid="faixa-mover-lote" className="pointer-events-none absolute inset-x-0 top-14 z-30 flex justify-center px-4">
-            <div className="pointer-events-auto flex max-w-full items-center gap-3 rounded-full bg-slate-900/90 ds-cor-cheia max-md:bg-slate-900 py-2 pl-4 pr-2 text-sm font-medium text-white shadow-lg">
+            <div className="pointer-events-auto flex max-w-full items-center gap-3 rounded-full bg-slate-900/90 ds-cor-cheia max-md:bg-slate-900 py-2 pl-4 pr-2 text-sm font-medium text-white shadow-[var(--ds-s2)]">
               <span className="truncate">
                 {lotePego ? fraseDoLotePego(lotePego, areas.find((a) => String(a.id) === lotePego.areaId)?.nome || '') : fraseDoMoverLotes(Boolean(mapaGoogleWeb?.arrastaLotes))}
               </span>
@@ -1983,7 +1983,7 @@ export default function MapaGeral({ ativo = true } = {}) {
             </div>
             {tarefasAtrasadasNoMapa > 0 &&
             <div className="mk-mapa-resumo__item">
-                <span className="mk-mapa-resumo__num" style={{ color: '#dc2626' }}>{tarefasAtrasadasNoMapa.toLocaleString('pt-BR')}</span>
+                <span className="mk-mapa-resumo__num" style={{ color: 'var(--ds-erro)' }}>{tarefasAtrasadasNoMapa.toLocaleString('pt-BR')}</span>
                 <span className="mk-mapa-resumo__rot">{tarefasAtrasadasNoMapa === 1 ? 'atrasada' : 'atrasadas'}</span>
               </div>
             }
@@ -2030,18 +2030,18 @@ export default function MapaGeral({ ativo = true } = {}) {
         }
 
         {!mapaGoogle && !mapReady && mapLoadError &&
-        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 z-10 max-w-md bg-white px-6 py-4 rounded-lg shadow-2xl border border-amber-300">
-            <div className="font-semibold text-slate-800 text-sm mb-1">Mapa indisponível</div>
-            <p className="text-xs text-slate-600">{mapLoadError}</p>
-            <Button data-mk-map-action="" type="button" size="sm" className="mt-2 h-8 bg-emerald-600 hover:bg-emerald-700" onClick={retryMapa}>Tentar novamente</Button>
+        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 z-10 max-w-md bg-[var(--ds-superficie)] px-6 py-4 rounded-[var(--ds-r-painel)] shadow-[var(--ds-s2)]">
+            <div className="font-semibold text-[var(--ds-texto)] text-sm mb-1">Mapa indisponível</div>
+            <p className="text-xs text-[var(--ds-texto-2)]">{mapLoadError}</p>
+            <Button data-mk-map-action="" type="button" size="sm" className="mt-2" onClick={retryMapa}>Tentar novamente</Button>
           </div>
         }
 
         {!mapaGoogle && !mapReady && !mapLoadError &&
-        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 z-10 bg-white px-6 py-4 rounded-lg shadow-2xl">
+        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 z-10 bg-[var(--ds-superficie)] px-6 py-4 rounded-[var(--ds-r-painel)] shadow-[var(--ds-s2)]">
             <div className="flex items-center gap-3">
-              <div className="animate-spin w-6 h-6 border-4 border-emerald-600 border-t-transparent rounded-full" />
-              <span className="font-semibold text-slate-700 text-sm">Carregando mapa salvo...</span>
+              <div className="animate-spin w-6 h-6 border-4 border-[var(--ds-acento)] border-t-transparent rounded-full" />
+              <span className="font-semibold text-[var(--ds-texto-2)] text-sm">Carregando mapa salvo...</span>
             </div>
           </div>
         }

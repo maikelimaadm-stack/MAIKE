@@ -247,9 +247,9 @@ export default function TarefasMapaPanel({ areaId, areaNome, loteId, loteNome, p
 
   if (loadingTarefas) {
     return (
-      <div className="rounded-lg border border-slate-200 bg-white p-4 flex items-center gap-3">
-        <div className="animate-spin w-5 h-5 border-2 border-emerald-600 border-t-transparent rounded-full" />
-        <span className="text-xs font-medium text-slate-700">Carregando tarefas...</span>
+      <div className="rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-4 flex items-center gap-3">
+        <div className="animate-spin w-5 h-5 border-2 border-[var(--ds-acento)] border-t-transparent rounded-full" />
+        <span className="text-xs font-medium text-[var(--ds-texto)]">Carregando tarefas...</span>
       </div>
     );
   }

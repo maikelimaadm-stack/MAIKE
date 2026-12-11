@@ -372,8 +372,8 @@ export default function FormularioFormulacao({
 
       <section className="col-span-12" aria-labelledby="formulacao-regras-titulo" data-testid="formulacao-regras">
         <div className="mb-2 flex items-center justify-between gap-2">
-          <p id="formulacao-regras-titulo" className="text-[13px] font-medium text-[#3D3D3A]">
-            Regras por categoria <span className="text-[11px] font-normal text-[#73726C]">{emGramas ? "(exceções ao g/cab/dia padrão)" : "(exceções ao % PV padrão)"}</span>
+          <p id="formulacao-regras-titulo" className="text-[13px] font-medium text-[var(--ds-texto)]">
+            Regras por categoria <span className="text-[11px] font-normal text-[var(--ds-texto-2)]">{emGramas ? "(exceções ao g/cab/dia padrão)" : "(exceções ao % PV padrão)"}</span>
           </p>
           {readOnly ? null : (
             <button
@@ -388,7 +388,7 @@ export default function FormularioFormulacao({
           )}
         </div>
         {formData.regras.length === 0 ? (
-          <p className="text-[12px] text-[#73726C]" data-testid="formulacao-sem-regras">
+          <p className="text-[12px] text-[var(--ds-texto-2)]" data-testid="formulacao-sem-regras">
             {emGramas ? "Sem exceção: todas as categorias consomem o g/cab/dia padrão." : "Sem exceção: todas as categorias consomem o % PV padrão."}
           </p>
         ) : (
@@ -481,7 +481,7 @@ export default function FormularioFormulacao({
                     />
                   </B1Field>
                 ) : (
-                  <p className="col-span-12 md:col-span-3 self-center text-[12px] text-[#73726C]">Não consome esta formulação.</p>
+                  <p className="col-span-12 md:col-span-3 self-center text-[12px] text-[var(--ds-texto-2)]">Não consome esta formulação.</p>
                 )}
                 {readOnly ? null : (
                   <div className="col-span-12 md:col-span-1 self-center">
@@ -506,7 +506,7 @@ export default function FormularioFormulacao({
       {batelada ? (
         <section className="col-span-12" aria-labelledby="formulacao-ingredientes-titulo" data-testid="formulacao-ingredientes">
           <div className="mb-2 flex items-center justify-between gap-2">
-            <p id="formulacao-ingredientes-titulo" className="text-[13px] font-medium text-[#3D3D3A]">
+            <p id="formulacao-ingredientes-titulo" className="text-[13px] font-medium text-[var(--ds-texto)]">
               Ingredientes (kg por batida)
             </p>
             {readOnly ? null : (
@@ -579,7 +579,7 @@ export default function FormularioFormulacao({
                     aria-label={`kg do ingrediente ${n + 1}`}
                   />
                 </B1Field>
-                <p className="col-span-6 md:col-span-2 self-center text-[12px] tabular-nums text-[#3D3D3A]" data-testid={`formulacao-ingrediente-${n}-percentual`}>
+                <p className="col-span-6 md:col-span-2 self-center text-[12px] tabular-nums text-[var(--ds-texto)]" data-testid={`formulacao-ingrediente-${n}-percentual`}>
                   {batida.percentuais[n] === null ? "–" : `${formatarNumero(batida.percentuais[n], { casasMax: 2 })}%`}
                 </p>
                 {readOnly ? null : (
@@ -599,7 +599,7 @@ export default function FormularioFormulacao({
               </div>
             ))}
           </div>
-          <p className="mt-2 text-[13px] text-[#3D3D3A]">
+          <p className="mt-2 text-[13px] text-[var(--ds-texto)]">
             Total da batida:{" "}
             <span className="font-medium tabular-nums" data-testid="formulacao-total-batida">
               {formatarNumero(batida.totalKg, { casasMax: 3 })} kg

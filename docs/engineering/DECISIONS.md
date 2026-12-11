@@ -14775,4 +14775,14 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R14/R15:** a mesma regra no app (iPhone e Android), no site no computador e no site no celular. Sem build novo.
 - **Relatório:** [`MAIKE-ATIVIDADES-CORRECOES-D554-REPORT.md`](./MAIKE-ATIVIDADES-CORRECOES-D554-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-555 -->
+## D-PROD-555 — Telas de todas as áreas no padrão visual (uma PR só)
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: revisar o sistema tela por tela e corrigir os bugs achados (visual das telas, sem configuração) · **Migration:** nenhuma
+
+- Junta numa PR só as 7 PRs visuais por área (Mapa, Manejo, Entradas, Estoque, Financeiro, Cadastros, Configurações), a pedido do proprietário para ter menos PRs abertas.
+- Só arquivos de tela: cores fixas trocadas pelos tokens do design system, cantos, sombras, espaçamentos, títulos, botões redondos e listas em grupos. Tokens, CSS global e peças base não mudam aqui.
+- Nenhuma regra, cálculo, salvamento, nome de tela, nome de menu ou menu de baixo muda.
+- **R14/R15:** a mesma regra no app (iPhone e Android), no site no computador e no site no celular. Sem build novo.
+- **Relatório:** [`MAIKE-VISUAL-TELAS-D555-REPORT.md`](./MAIKE-VISUAL-TELAS-D555-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-556 -->

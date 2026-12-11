@@ -11,9 +11,11 @@ const SEXOS = Object.freeze([
   { id: "Misto", nome: "MISTO" },
 ]);
 
-const CELULA = "h-[24px] w-full rounded-[1.5px] border border-slate-300 bg-white px-1 text-xs outline-none focus:border-green-500";
-const CELULA_ERRO = "border-red-500 bg-red-50";
-const CELULA_LEITURA = "bg-[#FAFCFE] cursor-default";
+// D-PROD-555: as células com a cor, a linha e o raio do design system (antes cinza-azulado fixo, 24px e canto de 1,5px).
+const CELULA = "h-[var(--ds-h-compacto)] w-full rounded-[var(--ds-r-check)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] px-2 text-xs text-[var(--ds-texto)] outline-none focus:border-[var(--ds-acento)]";
+const CELULA_ERRO = "border-[var(--ds-erro-borda)] bg-[var(--ds-erro-fundo)]";
+const CELULA_LEITURA = "bg-[var(--ds-superficie-2)] cursor-default";
+const TITULO = "px-1 pb-2 text-[var(--ds-t-rotulo)] font-semibold text-[var(--ds-texto-2)]";
 
 /** @param {unknown} v */
 const fmt = (v) => (v === null || v === undefined || v === "" ? "—" : typeof v === "number" ? v.toLocaleString("pt-BR") : String(v));
@@ -77,13 +79,13 @@ export default function LinhasDaEntrada({
 
   return (
     <section className="b1-grupo" data-testid="linhas-da-entrada" aria-label="Animais da entrada (uma linha por categoria)">
-      <div className="px-1 pb-1 text-[12px] font-semibold text-slate-700">Animais da entrada (uma linha por categoria)</div>
+      <div className={TITULO}>Animais da entrada (uma linha por categoria)</div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[720px] border-separate border-spacing-x-1 border-spacing-y-0.5 text-xs" role="table">
           <thead>
             <tr>
               {colunas.map((c) => (
-                <th key={c} scope="col" className="px-1 text-left text-[11px] font-normal text-slate-600">
+                <th key={c} scope="col" className="px-1 text-left text-[var(--ds-t-mini)] font-normal text-[var(--ds-texto-2)]">
                   {c}
                 </th>
               ))}
@@ -111,7 +113,7 @@ export default function LinhasDaEntrada({
               return (
                 <tr key={l.chave ?? i} data-testid="linha-da-entrada" data-field={`linhas.${i}`}>
                   <td className="min-w-[170px] align-top">
-                    <div className={`rounded-[1.5px] border ${comErro(i, "categoria_manejo_id") ? CELULA_ERRO : "border-slate-300"}`}>
+                    <div className={`flex min-h-[var(--ds-h-compacto)] items-center rounded-[var(--ds-r-check)] border bg-[var(--ds-superficie)] ${comErro(i, "categoria_manejo_id") ? CELULA_ERRO : "border-[var(--ds-borda)]"}`}>
                     <AutocompleteGenerico
                       items={categoriasManejo}
                       value={l.categoria_manejo_id}
@@ -122,7 +124,7 @@ export default function LinhasDaEntrada({
                       displayField="nome"
                       searchFields={["nome", "sigla", "sexo", "especie"]}
                       className="w-full"
-                      inputClassName="border-0 shadow-none focus-visible:ring-0 bg-transparent h-[22px] text-xs px-1"
+                      inputClassName="border-0 shadow-none focus-visible:ring-0 bg-transparent h-[22px] text-xs px-2"
                     />
                     </div>
                     {/* D-PROD-191: o animal da categoria de manejo escolhida, vindo do código. */}
@@ -206,7 +208,7 @@ export default function LinhasDaEntrada({
                       title="Tirar esta categoria"
                       disabled={lista.length <= 1}
                       onClick={() => onChange(lista.filter((_, j) => j !== i))}
-                      className="h-[24px] w-[24px] rounded-[1.5px] border border-slate-300 text-slate-600 disabled:opacity-40"
+                      className="h-[var(--ds-h-compacto)] w-[var(--ds-h-compacto)] rounded-[var(--ds-r-pill)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] text-[var(--ds-texto-2)] hover:bg-[var(--ds-superficie-2)] disabled:opacity-40"
                     >
                       −
                     </button>
@@ -218,18 +220,18 @@ export default function LinhasDaEntrada({
         </table>
       </div>
       {somenteLeitura ? (
-        <p className="px-1 pt-1 text-[11px] text-slate-500">As categorias da entrada não mudam pela edição.</p>
+        <p className="px-1 pt-2 text-[var(--ds-t-mini)] text-[var(--ds-texto-3)]">As categorias da entrada não mudam pela edição.</p>
       ) : (
-        <div className="flex items-center gap-2 px-1 pt-1">
+        <div className="flex items-center gap-2 px-1 pt-2">
           <button
             type="button"
             onClick={() => onChange([...lista, linhaVazia()])}
             disabled={lista.length >= MAX_LINHAS_DA_ENTRADA}
-            className="ds-botao ds-botao--secundario h-[24px] rounded-[1.5px] border border-slate-300 bg-white px-2 max-md:px-4 text-xs text-slate-700 disabled:opacity-40"
+            className="ds-botao ds-botao--secundario h-8 rounded-[var(--ds-r-pill)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] px-3 max-md:px-4 text-xs text-[var(--ds-texto)] hover:bg-[var(--ds-superficie-2)] disabled:opacity-40"
           >
             + Incluir categoria
           </button>
-          <span className="text-[11px] text-slate-500">
+          <span className="text-[var(--ds-t-mini)] text-[var(--ds-texto-3)]">
             {lista.length} de {MAX_LINHAS_DA_ENTRADA} categorias
           </span>
         </div>

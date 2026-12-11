@@ -23,11 +23,11 @@ export default function PreviaDepreciacaoBem({ previa }) {
   const meses = Number.isInteger(previa.vida_util_meses) ? previa.vida_util_meses : null;
   return (
     <section
-      className="col-span-12 mt-1 rounded-md border border-blue-200 bg-blue-50/40 p-2"
+      className="col-span-12 mt-1 rounded-lg !rounded-[var(--ds-r-card)] border border-[var(--ds-info-borda)] bg-[var(--ds-info-fundo)] p-2"
       aria-label={ROTULO_PREVIA_DEPRECIACAO}
       data-testid="bem-previa-depreciacao"
     >
-      <h4 className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-blue-900">{ROTULO_PREVIA_DEPRECIACAO}</h4>
+      <h4 className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-[var(--ds-info)]">{ROTULO_PREVIA_DEPRECIACAO}</h4>
       <div className="mg-b1-form-grid grid grid-cols-12 gap-x-3 gap-y-2">
         <ValorCalculado label="Custo base" valor={moeda(previa.custo_base)} testId="bem-previa-custo-base" />
         <ValorCalculado label="Valor residual" valor={moeda(previa.valor_residual)} testId="bem-previa-residual" />
@@ -47,7 +47,7 @@ export default function PreviaDepreciacaoBem({ previa }) {
           testId="bem-previa-competencias"
         />
       </div>
-      <p className="mt-2 text-[11px] text-[var(--mg-text-2,#475569)]">
+      <p className="mt-2 text-[11px] text-[var(--ds-texto-2)]">
         Método linear, sem pró-rata: a primeira quota é a do mês de início e a diferença de arredondamento fica na última. Não gera lançamento,
         título, despesa nem movimento de estoque.
       </p>

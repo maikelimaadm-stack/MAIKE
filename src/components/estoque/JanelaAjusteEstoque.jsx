@@ -241,13 +241,13 @@ export default function JanelaAjusteEstoque({ ajuste, empresaId, podeAjuste, onF
               ) : null}
             </>
           ) : consulta.isLoading ? (
-            <p role="status" className="mt-2 text-[13px] text-[var(--mg-text-2,#475569)]" data-testid="ajuste-carregando">
+            <p role="status" className="mt-2 text-[13px] text-[var(--ds-texto-2)]" data-testid="ajuste-carregando">
               Carregando ajuste…
             </p>
           ) : null}
 
           {consulta.isError ? (
-            <p role="alert" className="mt-2 text-[13px] text-red-800" data-testid="ajuste-detalhe-erro">
+            <p role="alert" className="mt-2 text-[13px] text-[var(--ds-erro)]" data-testid="ajuste-detalhe-erro">
               {mensagemErroAjuste(consulta.error, "Não foi possível abrir o detalhe do ajuste.")}{" "}
               <button type="button" className="underline" onClick={() => consulta.refetch()}>Tentar novamente</button>
             </p>
@@ -258,7 +258,7 @@ export default function JanelaAjusteEstoque({ ajuste, empresaId, podeAjuste, onF
               <SecaoForm titulo="Editar observação" />
               <AreaTexto label="Observação" value={observacao} onChange={setObservacao} testId="ajuste-edicao-observacao" />
               <AreaTexto label="Motivo da edição" value={motivo} onChange={setMotivo} required testId="ajuste-edicao-motivo" />
-              <p className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)]">A contagem e os centros não mudam: para corrigir, exclua o ajuste e faça outra contagem.</p>
+              <p className="col-span-12 text-[12px] text-[var(--ds-texto-2)]">A contagem e os centros não mudam: para corrigir, exclua o ajuste e faça outra contagem.</p>
             </div>
           ) : null}
 
