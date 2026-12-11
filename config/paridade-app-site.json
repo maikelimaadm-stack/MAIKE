@@ -26,6 +26,7 @@
     { "arquivo": "src/lib/nativo/comportamentoNativoIos.js", "motivo": "D-PROD-461: ponto único que liga os controles do sistema no iPhone (área do relógio, data, vibração); D-PROD-486: diz se a chave liga/desliga é a desenhada pelo aparelho" },
     { "arquivo": "src/lib/nativo/dialogoNativo.js", "motivo": "D-PROD-461: caixas de aviso do sistema no app com o nome do app no título (o navegador do app mostraria 'localhost')" },
     { "arquivo": "src/lib/mapaNativo/religarMapaIos.js", "motivo": "D-PROD-461: o mapa nativo do iPhone é religado à tela ao voltar ao Mapa Geral" },
-    { "arquivo": "src/components/assistente/assistenteLigado.js", "motivo": "D-PROD-461: a IA fica desligada no app do iPhone por decisão do dono (loja do aparelho); no site e no Android segue a variável" }
+    { "arquivo": "src/components/assistente/assistenteLigado.js", "motivo": "D-PROD-461: a IA fica desligada no app do iPhone por decisão do dono (loja do aparelho); no site e no Android segue a variável" },
+    { "arquivo": "src/lib/site/ehContextoDoApp.js", "motivo": "D-PROD-511: decide se a raiz / mostra o site institucional. O site só aparece no navegador comum; o app nativo e o PWA instalado (coisa do aparelho) seguem direto para o login ou o sistema. A regra de negócio das telas não muda" }
   ]
 }

@@ -4,7 +4,7 @@
  */
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import RotaLegal, { paginaLegalDoPathname } from '@/pages/legais/RotaLegal';
 import { EMAIL_SUPORTE, RESPONSAVEL, CNPJ, ehMarcadorPendente } from '@/lib/legal/infoLegal';
@@ -92,12 +92,61 @@ describe('LEGAL — páginas sem login', () => {
     expect(screen.queryByText('Bem-vindo de volta')).toBeNull();
   });
 
-  it('a navegação entre as páginas existe', () => {
+  it('o menu do site leva às páginas legais, sem "Excluir conta"', () => {
     renderizar('/suporte');
-    const nav = screen.getByRole('navigation', { name: 'Páginas legais' });
-    expect(nav.querySelector('a[href="/privacidade"]')).toBeTruthy();
-    expect(nav.querySelector('a[href="/termos"]')).toBeTruthy();
-    expect(nav.querySelector('a[href="/excluir-conta"]')?.textContent).toBe('Excluir conta');
-    expect(nav.querySelector('a[aria-current="page"]').textContent).toBe('Suporte');
+    const menu = screen.getByRole('navigation', { name: 'Menu do site' });
+    expect(menu.querySelector('a[href="/privacidade"]')).toBeTruthy();
+    expect(menu.querySelector('a[href="/termos"]')).toBeTruthy();
+    expect(menu.querySelector('a[href="/suporte"]').getAttribute('aria-current')).toBe('page');
+    expect(menu.querySelector('a[href="/entrar"]')?.textContent).toBe('Entrar');
+    expect(within(menu).queryByText('Excluir conta')).toBeNull();
+  });
+
+  it('o rodapé tem o link discreto para /excluir-conta, junto dos links legais', () => {
+    renderizar('/termos');
+    const rodape = screen.getByRole('navigation', { name: 'Links do rodapé' });
+    expect(rodape.querySelector('a[href="/privacidade"]')).toBeTruthy();
+    expect(rodape.querySelector('a[href="/termos"]')).toBeTruthy();
+    expect(rodape.querySelector('a[href="/suporte"]')).toBeTruthy();
+    expect(document.querySelector('footer a[href="/excluir-conta"]')?.textContent).toBe('Excluir conta');
+  });
+
+  it('usa o layout do site (cabeçalho, rodapé e contêiner com rolagem)', () => {
+    renderizar('/privacidade');
+    const caixa = screen.getByTestId('layout-site');
+    expect(caixa.className).toContain('overflow-y-auto');
+    expect(caixa.className).toContain('fixed');
+    expect(screen.getByRole('navigation', { name: 'Menu do site' })).toBeTruthy();
+    expect(screen.getByRole('navigation', { name: 'Links do rodapé' })).toBeTruthy();
+  });
+
+  it('Privacidade e Termos têm índice de seções, e cada link aponta para uma seção que existe', () => {
+    const { unmount } = renderizar('/privacidade');
+    let indice = screen.getByRole('navigation', { name: 'Seções desta página' });
+    let links = [...indice.querySelectorAll('a')];
+    expect(links.length).toBe(9);
+    for (const link of links) {
+      const id = link.getAttribute('href').split('#')[1];
+      expect(link.getAttribute('href')).toBe(`/privacidade#${id}`);
+      expect(document.getElementById(id), id).toBeTruthy();
+    }
+    unmount();
+
+    renderizar('/termos');
+    indice = screen.getByRole('navigation', { name: 'Seções desta página' });
+    links = [...indice.querySelectorAll('a')];
+    expect(links.length).toBe(10);
+    for (const link of links) {
+      const id = link.getAttribute('href').split('#')[1];
+      expect(document.getElementById(id), id).toBeTruthy();
+    }
+  });
+
+  it('Suporte e Excluir conta não têm índice de seções', () => {
+    const { unmount } = renderizar('/suporte');
+    expect(screen.queryByRole('navigation', { name: 'Seções desta página' })).toBeNull();
+    unmount();
+    renderizar('/excluir-conta');
+    expect(screen.queryByRole('navigation', { name: 'Seções desta página' })).toBeNull();
   });
 });

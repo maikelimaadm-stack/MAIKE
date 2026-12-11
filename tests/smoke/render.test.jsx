@@ -197,7 +197,9 @@ describe('App — montagem completa', () => {
 
   it('P4R1-T06b — sem sessão e sem falha de validação, o login aparece', async () => {
     // Controle positivo: o ramo de indisponibilidade não pode ter engolido o
-    // caminho normal de "precisa entrar".
+    // caminho normal de "precisa entrar". A tela de login agora é /entrar: em `/`,
+    // no navegador comum, o site institucional aparece (SITE-01).
+    window.history.replaceState({}, '', '/entrar');
     await montarAppCom({ isAuthenticated: false, sessionValidationError: null });
 
     expect(await screen.findByLabelText('Usuário')).toBeInTheDocument();
@@ -205,6 +207,7 @@ describe('App — montagem completa', () => {
     expect(screen.getByLabelText('Senha')).toBeInTheDocument();
     expect(screen.queryByText('Não foi possível validar sua sessão.')).toBeNull();
 
+    window.history.replaceState({}, '', '/');
     vi.doUnmock('@/lib/AuthContext');
   });
 });

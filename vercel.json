@@ -615,6 +615,14 @@
       "destination": "/index.html"
     },
     {
+      "source": "/entrar/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Entrar/",
+      "destination": "/index.html"
+    },
+    {
       "source": "/inicio",
       "destination": "/index.html"
     },
@@ -636,6 +644,14 @@
     },
     {
       "source": "/Termos",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/entrar",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Entrar",
       "destination": "/index.html"
     }
   ],

@@ -15,4 +15,11 @@ describe('NativeLoginForm — links das páginas legais', () => {
     expect(nav.querySelector('a[href="/termos"]')).toBeTruthy();
     expect(nav.querySelector('a[href="/suporte"]')).toBeTruthy();
   });
+
+  it('LOG-LEGAL-02 o rodapé do login NÃO tem "Excluir conta" (fica só no site)', () => {
+    render(<NativeLoginForm entrar={vi.fn()} onAutenticado={vi.fn()} />);
+    const nav = screen.getByRole('navigation', { name: 'Documentos legais' });
+    expect(nav.querySelector('a[href="/excluir-conta"]')).toBeNull();
+    expect(screen.queryByText('Excluir conta')).toBeNull();
+  });
 });

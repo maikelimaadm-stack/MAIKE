@@ -8,9 +8,23 @@ import { Link } from 'react-router-dom';
 import PaginaLegal, { EmailSuporte, SecaoLegal, ValorLegal } from '@/pages/legais/PaginaLegal';
 import { CNPJ, NOME_PRODUTO, RESPONSAVEL } from '@/lib/legal/infoLegal';
 
+/** Seções do índice (mesmos ids do corpo abaixo). */
+const INDICE = [
+  { id: 'servico', titulo: '1. O serviço' },
+  { id: 'conta', titulo: '2. Conta e acesso' },
+  { id: 'responsabilidades', titulo: '3. Responsabilidades do usuário' },
+  { id: 'disponibilidade', titulo: '4. Disponibilidade' },
+  { id: 'mapas', titulo: '5. Mapas e localização' },
+  { id: 'propriedade', titulo: '6. Propriedade e dados' },
+  { id: 'limitacao', titulo: '7. Limitação de responsabilidade' },
+  { id: 'alteracoes', titulo: '8. Alterações destes termos' },
+  { id: 'encerramento', titulo: '9. Encerramento da conta' },
+  { id: 'lei-foro', titulo: '10. Lei aplicável e foro' },
+];
+
 /** @param {{ autenticado: boolean }} props */
 const Termos = ({ autenticado }) => (
-  <PaginaLegal atual="termos" titulo="Termos de Uso" autenticado={autenticado}>
+  <PaginaLegal atual="termos" titulo="Termos de Uso" autenticado={autenticado} indice={INDICE}>
     <p>
       Estes termos regulam o uso do {NOME_PRODUTO}, sistema de gestão rural. Ao criar ou usar uma conta, você concorda
       com eles. Se não concordar, não use o serviço.

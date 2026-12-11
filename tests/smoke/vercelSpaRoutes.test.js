@@ -162,9 +162,9 @@ describe('VERCEL-SPA — matriz das páginas', () => {
     expect(TODAS_PAGINAS_SPA).toHaveLength(33);
     expect([...TODAS_PAGINAS_SPA].sort()).toEqual([...scope.allowedPages].sort());
     // 2 rewrites da API nativa + 4 por página (minúsculas e PascalCase, com e sem barra final)
-    // + 4 por rota manual pública (privacidade, termos, suporte, excluir-conta — páginas legais)
+    // + 4 por rota manual pública (privacidade, termos, suporte, excluir-conta — páginas legais — e entrar, a tela de login)
     // + 2 para /Excluir-Conta (cada palavra em maiúscula, com e sem barra final).
-    expect(rewrites).toHaveLength(2 + 4 * 33 + 4 * 4 + 2);
+    expect(rewrites).toHaveLength(2 + 4 * 33 + 4 * 5 + 2);
   });
 
   it('as páginas removidas (as quatro da D-PROD-162, o Apontamentos de Atividade, D-PROD-200, e Lançamento de Atividades e Serviços, D-PROD-383) não têm rewrite (nem no vercel.json)', () => {
@@ -214,13 +214,15 @@ describe('MAP-LOOP — AppRouteContent: um Mapa Geral só, nunca em paralelo com
 
 describe('VERCEL-LEGAL — páginas legais públicas (rotas manuais)', () => {
   const LEGAIS = ['privacidade', 'termos', 'suporte', 'excluir-conta'];
+  // /entrar é a tela de login (D-PROD-511): rota manual pública, como as legais.
+  const ROTAS_MANUAIS = [...LEGAIS, 'entrar'];
 
-  it('o manifesto declara as quatro rotas manuais, e o gerador as emite', () => {
+  it('o manifesto declara as cinco rotas manuais (quatro legais e /entrar), e o gerador as emite', () => {
     const scope = JSON.parse(readFileSync('config/mapa-manejo-scope.json', 'utf8'));
-    expect([...scope.allowedManualRoutes].sort()).toEqual([...LEGAIS].sort());
+    expect([...scope.allowedManualRoutes].sort()).toEqual([...ROTAS_MANUAIS].sort());
   });
 
-  for (const nome of LEGAIS) {
+  for (const nome of ROTAS_MANUAIS) {
     const Nome = nome.charAt(0).toUpperCase() + nome.slice(1);
     for (const path of [`/${nome}`, `/${nome}/`, `/${Nome}`, `/${Nome}/`]) {
       it(`${path} → index.html (documento HTML)`, () => {
@@ -240,8 +242,8 @@ describe('VERCEL-LEGAL — páginas legais públicas (rotas manuais)', () => {
     });
   }
 
-  it('o vercel.json traz as rotas legais (sincronizado com o gerador)', () => {
-    for (const nome of LEGAIS) {
+  it('o vercel.json traz as rotas legais e /entrar (sincronizado com o gerador)', () => {
+    for (const nome of ROTAS_MANUAIS) {
       const source = `/${nome}`;
       expect(vercel.rewrites.find((r) => r.source === source && r.destination === '/index.html')).toBeTruthy();
     }

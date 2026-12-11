@@ -10,9 +10,22 @@ import { CNPJ, NOME_PRODUTO, RESPONSAVEL } from '@/lib/legal/infoLegal';
 
 const L = 'font-medium text-[#16a34a] underline underline-offset-2';
 
+/** Seções do índice (mesmos ids do corpo abaixo). */
+const INDICE = [
+  { id: 'responsavel', titulo: '1. Quem é o responsável' },
+  { id: 'dados', titulo: '2. Quais dados tratamos' },
+  { id: 'aparelho', titulo: '3. O que fica guardado no aparelho ou no navegador' },
+  { id: 'finalidade', titulo: '4. Para que usamos os dados' },
+  { id: 'operadores', titulo: '5. Quem trata os dados em nosso nome' },
+  { id: 'retencao', titulo: '6. Por quanto tempo guardamos' },
+  { id: 'direitos', titulo: '7. Seus direitos como titular' },
+  { id: 'exclusao', titulo: '8. Exclusão de conta' },
+  { id: 'alteracoes', titulo: '9. Alterações desta política' },
+];
+
 /** @param {{ autenticado: boolean }} props */
 const Privacidade = ({ autenticado }) => (
-  <PaginaLegal atual="privacidade" titulo="Política de Privacidade" autenticado={autenticado}>
+  <PaginaLegal atual="privacidade" titulo="Política de Privacidade" autenticado={autenticado} indice={INDICE}>
     <p>
       Esta política explica quais dados pessoais o {NOME_PRODUTO} trata, para que servem, com quem são compartilhados e
       quais são os seus direitos, conforme a Lei Geral de Proteção de Dados Pessoais (LGPD, Lei 13.709/2018). Está

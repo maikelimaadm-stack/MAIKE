@@ -41,7 +41,8 @@
     "privacidade",
     "termos",
     "suporte",
-    "excluir-conta"
+    "excluir-conta",
+    "entrar"
   ],
   "allowedBase44Entities": [
     "AplicacaoMedicamento",

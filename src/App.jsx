@@ -27,6 +27,8 @@ import SplashScreen from '@/components/common/SplashScreen';
 import { BootSplashProvider, useBootSplash } from '@/lib/bootSplashContext';
 import { normalizeAppPathname } from '@/lib/navigation/normalizeAppPathname';
 import RotaLegal, { paginaLegalDoPathname } from '@/pages/legais/RotaLegal';
+import InicioSite from '@/pages/site/InicioSite';
+import { deveMostrarSiteInstitucional } from '@/lib/site/ehContextoDoApp';
 
 const { Pages, Layout, openingPage } = pagesConfig;
 
@@ -155,6 +157,8 @@ const AuthenticatedApp = () => {
       {showMainApp && (
         <Routes>
           <Route path="/" element={<Navigate to={createPageUrl(openingPage)} replace />} />
+          {/* /entrar é a tela de login: quem já entrou cai na abertura do sistema. */}
+          <Route path="/entrar" element={<Navigate to={createPageUrl(openingPage)} replace />} />
           <Route element={<AppShell />}>
             {Object.entries(Pages).map(([path, Page]) => (
               <Route
@@ -182,13 +186,25 @@ const AuthenticatedApp = () => {
 
 
 /**
- * Primeira decisão do roteador: as páginas legais (/privacidade, /termos, /suporte)
- * são públicas. Elas abrem antes do fluxo de sessão, sem login e sem splash de boot;
- * o resto segue pelo `AuthenticatedApp`, sem mudança.
+ * Primeira decisão do roteador: as páginas legais (/privacidade, /termos, /suporte,
+ * /excluir-conta) são públicas. Elas abrem antes do fluxo de sessão, sem login e sem
+ * splash de boot.
+ *
+ * Depois, `/` para quem não entrou no navegador comum é o site institucional. No app
+ * nativo e no PWA instalado não: lá segue o fluxo de sessão (login ou sistema).
+ * Tudo o resto segue pelo `AuthenticatedApp`, sem mudança.
  */
 const EntradaDoRoteador = () => {
   const { pathname } = useLocation();
+  const { isAuthenticated, isLoadingAuth, isLoadingPublicSettings, sessionValidationError } = useAuth();
   if (paginaLegalDoPathname(pathname)) return <RotaLegal pathname={pathname} />;
+  const siteNaRaiz = deveMostrarSiteInstitucional({
+    caminho: normalizeAppPathname(pathname),
+    autenticado: isAuthenticated === true,
+    carregando: isLoadingAuth || isLoadingPublicSettings,
+    erroDeSessao: sessionValidationError,
+  });
+  if (siteNaRaiz) return <InicioSite />;
   return <AuthenticatedApp />;
 };
 

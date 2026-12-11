@@ -14311,5 +14311,20 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - Links: rodapé da entrada, menu da conta no computador e seção "Privacidade e ajuda" na folha da conta do celular e no pop-up do iPhone.
   - Rewrites: `/excluir-conta` e também `/Excluir-Conta` (cada palavra em maiúscula). Em produção, as quatro rotas davam 404 porque a branch ainda não estava na `main`.
 
-<!-- Próxima decisão: D-PROD-511 -->
+## D-PROD-511 — Site institucional em `/`, login em `/entrar`, layout próprio das páginas públicas
+
+**Data:** 2026-12-10 · **Origem:** o dono viu as páginas legais em produção e pediu uma página separada, no estilo de site, com o login depois; "Excluir conta" não pode ficar escancarado.
+
+- **Decisão:** `/` para quem não entrou, no navegador comum, é um site institucional (`src/pages/site/InicioSite.jsx`): o que é o MAK Gestão, com os botões **Entrar** (`/entrar`) e **Fale conosco** (`/suporte`). Só texto honesto, sem números, clientes, preços ou depoimentos.
+- **Login em `/entrar`:** mesma tela de hoje (`NativeLoginForm`). Quem já entrou e abre `/entrar` vai para a abertura do sistema. `/` com sessão aberta segue para o sistema, como antes.
+- **Layout do site** (`src/pages/site/LayoutSite.jsx`): cabeçalho com a marca e o menu (Início, Privacidade, Termos, Suporte, Entrar), sem "Excluir conta". Rodapé com os links legais, o ano e um "Excluir conta" pequeno e discreto. A rolagem é de um contêiner próprio (`fixed`, `overflow-y-auto`); a regra global de `index.css` não muda, e o app logado segue com `overflow: hidden`.
+- **Páginas legais** (`/privacidade`, `/termos`, `/suporte`, `/excluir-conta`) usam esse layout. Privacidade e Termos têm índice de seções com âncoras. `/excluir-conta` segue abrindo sozinha pelo link direto (exigência do Google Play).
+- **App nativo e PWA instalado nunca veem o site:** `src/lib/site/ehContextoDoApp.js` (Capacitor via `isAppNativo()`; PWA via `display-mode: standalone` ou `navigator.standalone`). Ali `/` deslogado segue para o login, como antes.
+- **Login sem "Excluir conta":** o rodapé de `NativeLoginForm` fica só com Privacidade, Termos e Suporte.
+- **Rotas:** `entrar` em `allowedManualRoutes` (`config/mapa-manejo-scope.json`). `vercel.json` regenerado com `scripts/vercel/sync-vercel-json.mjs` (152 → 156 rewrites; headers intactos).
+- **Exceção de paridade (R14):** `src/lib/site/ehContextoDoApp.js` entra em `config/paridade-app-site.json`, porque pergunta pelo aparelho (app ou PWA). Não muda regra de negócio nem tela do sistema.
+- **Sem fluxo de convite nem de recuperação de senha no frontend:** nada a redirecionar.
+
+<!-- Próxima decisão: D-PROD-512 -->
+
 

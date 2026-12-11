@@ -1,87 +1,44 @@
 /**
- * Casca das páginas legais públicas (/privacidade, /termos, /suporte).
+ * Casca das páginas legais públicas (/privacidade, /termos, /suporte, /excluir-conta).
  *
- * Renderizada SEM login e SEM o Layout autenticado: a App Store e a LGPD precisam
- * que o texto seja lido por qualquer pessoa, a qualquer momento. Visual do login
- * (fundo claro, marca, verde da entrada), em uma coluna de leitura.
+ * Renderizada SEM login e SEM o Layout autenticado. Usa o layout do site
+ * (`LayoutSite`): cabeçalho com o menu do site, rolagem própria e rodapé. Aqui
+ * ficam o título, o botão voltar, o índice das seções (quando o texto é longo) e
+ * o corpo do texto, em uma coluna de leitura.
  */
 
 import React from 'react';
-import { ArrowLeft, LogIn } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import { DATA_VIGENCIA, EMAIL_SUPORTE, NOME_PRODUTO, ehMarcadorPendente } from '@/lib/legal/infoLegal';
+import { DATA_VIGENCIA, EMAIL_SUPORTE, ehMarcadorPendente } from '@/lib/legal/infoLegal';
+import LayoutSite from '@/pages/site/LayoutSite';
 
-/** Ordem e rótulos da navegação entre as páginas. */
-export const PAGINAS_LEGAIS = [
-  { slug: 'privacidade', rotulo: 'Privacidade' },
-  { slug: 'termos', rotulo: 'Termos de uso' },
-  { slug: 'suporte', rotulo: 'Suporte' },
-  { slug: 'excluir-conta', rotulo: 'Excluir conta' },
-];
+/**
+ * @typedef {{ id: string, titulo: string }} SecaoDoIndice
+ */
 
 /**
  * @param {{
  *   atual: 'privacidade' | 'termos' | 'suporte' | 'excluir-conta',
  *   titulo: string,
  *   autenticado: boolean,
+ *   indice?: SecaoDoIndice[],
  *   children: React.ReactNode,
  * }} props
  */
-const PaginaLegal = ({ atual, titulo, autenticado, children }) => {
+const PaginaLegal = ({ atual, titulo, autenticado, indice = [], children }) => {
   const navigate = useNavigate();
-  const anoAtual = new Date().getFullYear();
 
   // Com histórico dentro do app, o voltar desfaz a navegação; sem histórico (página
-  // aberta direto pelo link público), leva para a entrada do app.
+  // aberta direto pelo link público), leva para a entrada do site.
   const voltar = () => {
     if (typeof window !== 'undefined' && window.history.state?.idx > 0) navigate(-1);
     else navigate('/');
   };
 
   return (
-    <div className="min-h-screen bg-[#FAFCFE] text-slate-800">
-      <header className="border-b border-slate-200/80 bg-white">
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
-          <Link to="/" aria-label={`${NOME_PRODUTO} — início`} className="shrink-0">
-            <img
-              src="/brand/mak-gestao-logo-horizontal.png"
-              alt={NOME_PRODUTO}
-              className="h-9 w-auto object-contain"
-            />
-          </Link>
-          <Link
-            to="/"
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-[#16a34a] transition hover:bg-green-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#40de63]"
-          >
-            <LogIn aria-hidden className="h-4 w-4" />
-            {autenticado ? 'Abrir o app' : 'Entrar'}
-          </Link>
-        </div>
-        <nav aria-label="Páginas legais" className="mx-auto max-w-3xl px-4 pb-3 sm:px-6">
-          <ul className="flex flex-wrap gap-2">
-            {PAGINAS_LEGAIS.map((pagina) => {
-              const ativa = pagina.slug === atual;
-              return (
-                <li key={pagina.slug}>
-                  <Link
-                    to={`/${pagina.slug}`}
-                    aria-current={ativa ? 'page' : undefined}
-                    className={`inline-flex h-8 items-center rounded-full px-3 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#40de63] ${
-                      ativa
-                        ? 'bg-[#16a34a] text-white'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-800'
-                    }`}
-                  >
-                    {pagina.rotulo}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
-      </header>
-
-      <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-10">
+    <LayoutSite autenticado={autenticado}>
+      <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-10">
         <button
           type="button"
           onClick={voltar}
@@ -96,16 +53,29 @@ const PaginaLegal = ({ atual, titulo, autenticado, children }) => {
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">{titulo}</h1>
             <p className="mt-2 text-sm text-slate-500">Vigência: {DATA_VIGENCIA}</p>
           </header>
-          <div className="legal-texto mt-6 space-y-5 text-[15px] leading-relaxed text-slate-700">
-            {children}
-          </div>
-        </article>
-      </main>
 
-      <footer className="mx-auto max-w-3xl px-4 pb-10 text-center text-xs text-slate-400 sm:px-6">
-        © {anoAtual} {NOME_PRODUTO}. Todos os direitos reservados.
-      </footer>
-    </div>
+          {indice.length > 0 ? (
+            <nav aria-label="Seções desta página" className="mt-6 rounded-2xl bg-slate-50 p-5">
+              <p className="text-sm font-semibold text-slate-800">Nesta página</p>
+              <ol className="mt-3 grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
+                {indice.map((secao) => (
+                  <li key={secao.id}>
+                    <Link
+                      className="text-[#16a34a] underline-offset-2 hover:underline"
+                      to={`/${atual}#${secao.id}`}
+                    >
+                      {secao.titulo}
+                    </Link>
+                  </li>
+                ))}
+              </ol>
+            </nav>
+          ) : null}
+
+          <div className="legal-texto mt-6 space-y-5 text-[15px] leading-relaxed text-slate-700">{children}</div>
+        </article>
+      </div>
+    </LayoutSite>
   );
 };
 
@@ -134,9 +104,9 @@ export const EmailSuporte = () =>
     </a>
   );
 
-/** Título de seção dentro do texto legal. */
+/** Título de seção dentro do texto legal. `scroll-mt` deixa o título visível ao abrir a âncora. */
 export const SecaoLegal = ({ id, titulo, children }) => (
-  <section id={id} className="space-y-3 pt-2">
+  <section id={id} className="scroll-mt-6 space-y-3 pt-2">
     <h2 className="text-lg font-semibold text-slate-900">{titulo}</h2>
     {children}
   </section>
