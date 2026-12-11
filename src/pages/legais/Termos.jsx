@@ -1,12 +1,12 @@
 /**
  * Termos de Uso do MAK Gestão.
- * Marcadores PREENCHER_* vêm de infoLegal.js e devem ser preenchidos antes da publicação.
+ * Dados do responsável vêm de infoLegal.js.
  */
 
 import React from 'react';
 import { Link } from 'react-router-dom';
 import PaginaLegal, { EmailSuporte, SecaoLegal, ValorLegal } from '@/pages/legais/PaginaLegal';
-import { CNPJ, NOME_PRODUTO, RESPONSAVEL } from '@/lib/legal/infoLegal';
+import { NOME_PRODUTO, RESPONSAVEL } from '@/lib/legal/infoLegal';
 
 /** @param {{ autenticado: boolean }} props */
 const Termos = ({ autenticado }) => (
@@ -105,9 +105,9 @@ const Termos = ({ autenticado }) => (
 
     <SecaoLegal id="lei-foro" titulo="10. Lei aplicável e foro">
       <p>
-        Estes termos são regidos pela legislação brasileira. Fica eleito o foro do domicílio de{' '}
-        <ValorLegal valor={RESPONSAVEL} /> (CNPJ <ValorLegal valor={CNPJ} />) para qualquer questão deles decorrente, sem prejuízo
-        das regras de proteção ao consumidor que forem aplicáveis. Dúvidas podem ser enviadas para{' '}
+        Estes termos são regidos pela legislação brasileira. Fica eleito o foro do domicílio{' '}
+        do responsável pelo {NOME_PRODUTO}, <ValorLegal valor={RESPONSAVEL} />, para qualquer questão deles decorrente,
+        sem prejuízo das regras de proteção ao consumidor que forem aplicáveis. Dúvidas podem ser enviadas para{' '}
         <EmailSuporte />
         .
       </p>

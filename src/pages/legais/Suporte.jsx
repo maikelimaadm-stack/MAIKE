@@ -6,7 +6,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import PaginaLegal, { EmailSuporte, SecaoLegal, ValorLegal } from '@/pages/legais/PaginaLegal';
-import { CNPJ, RESPONSAVEL, SITE_OFICIAL } from '@/lib/legal/infoLegal';
+import { RESPONSAVEL, SITE_OFICIAL } from '@/lib/legal/infoLegal';
 
 /** @param {{ autenticado: boolean }} props */
 const Suporte = ({ autenticado }) => (
@@ -24,7 +24,7 @@ const Suporte = ({ autenticado }) => (
           </a>
         </li>
         <li>
-          Responsável pelo serviço: <ValorLegal valor={RESPONSAVEL} />, CNPJ <ValorLegal valor={CNPJ} />.
+          Responsável pelo serviço: <ValorLegal valor={RESPONSAVEL} />.
         </li>
       </ul>
     </SecaoLegal>

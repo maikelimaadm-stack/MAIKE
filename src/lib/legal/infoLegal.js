@@ -1,10 +1,11 @@
 /**
- * Informações legais do MAK Gestão — ÚNICO arquivo de constantes preenchíveis das
- * páginas /privacidade, /termos e /suporte.
+ * Informações legais do MAK Gestão — ÚNICO arquivo de constantes das páginas
+ * /privacidade, /termos, /suporte e /excluir-conta.
  *
- * Os marcadores `PREENCHER_*` são literais de propósito: enquanto o responsável não
- * preencher, eles aparecem nas páginas. Troque-os pelos dados reais antes de publicar
- * na App Store. Não invente nome, CNPJ, e-mail, telefone ou comarca aqui.
+ * Dados reais, informados pelo responsável (Maike Lima, pessoa física: não há razão
+ * social nem CNPJ). Se um dado algum dia precisar ficar pendente, use um valor começando
+ * por `PREENCHER_`: a página o destaca (`ehMarcadorPendente`) em vez de mostrá-lo como
+ * texto comum. Nenhum marcador está ativo hoje. Não invente dados aqui.
  */
 
 /** Nome do produto (fato). */
@@ -16,14 +17,11 @@ export const SITE_OFICIAL = 'https://www.makgestao.com';
 /** Data de vigência desta versão das políticas e termos (fato). */
 export const DATA_VIGENCIA = '7 de dezembro de 2026';
 
-/** Razão social ou nome do responsável pelo tratamento de dados (controlador). */
-export const RESPONSAVEL = 'PREENCHER_RESPONSAVEL';
-
-/** CNPJ do responsável. */
-export const CNPJ = 'PREENCHER_CNPJ';
+/** Nome do responsável pelo MAK Gestão (controlador dos dados). Pessoa física. */
+export const RESPONSAVEL = 'Maike Lima';
 
 /** E-mail de suporte e de exercício dos direitos do titular. */
-export const EMAIL_SUPORTE = 'PREENCHER_EMAIL_SUPORTE';
+export const EMAIL_SUPORTE = 'maike.lima.adm@gmail.com';
 
 /**
  * Indica se um valor ainda é marcador de preenchimento pendente.

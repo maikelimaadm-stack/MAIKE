@@ -1,12 +1,12 @@
 /**
  * Política de Privacidade do MAK Gestão (LGPD, Lei 13.709/2018).
- * Texto descreve só o que o sistema faz hoje. Marcadores PREENCHER_* vêm de infoLegal.js.
+ * Texto descreve só o que o sistema faz hoje. Dados do responsável vêm de infoLegal.js.
  */
 
 import React from 'react';
 import { Link } from 'react-router-dom';
 import PaginaLegal, { EmailSuporte, SecaoLegal, ValorLegal } from '@/pages/legais/PaginaLegal';
-import { CNPJ, NOME_PRODUTO, RESPONSAVEL } from '@/lib/legal/infoLegal';
+import { NOME_PRODUTO, RESPONSAVEL } from '@/lib/legal/infoLegal';
 
 const L = 'font-medium text-[#16a34a] underline underline-offset-2';
 
@@ -21,8 +21,8 @@ const Privacidade = ({ autenticado }) => (
 
     <SecaoLegal id="responsavel" titulo="1. Quem é o responsável">
       <p>
-        O responsável pelo tratamento dos dados (controlador) é <ValorLegal valor={RESPONSAVEL} />, CNPJ{' '}
-        <ValorLegal valor={CNPJ} />. O encarregado pelo tratamento de dados pessoais (DPO) atende pelo canal{' '}
+        O responsável pelo tratamento dos dados (controlador) é o responsável pelo {NOME_PRODUTO},{' '}
+        <ValorLegal valor={RESPONSAVEL} />. O encarregado pelo tratamento de dados pessoais (DPO) atende pelo canal{' '}
         <EmailSuporte />. Para tratar de qualquer assunto sobre privacidade, escreva para esse e-mail.
       </p>
     </SecaoLegal>
