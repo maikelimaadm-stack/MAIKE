@@ -661,8 +661,9 @@ describe("D-PROD-494 — o sim/não dos formulários", () => {
     expect(fontes.filter((f) => f.endsWith(".jsx") && /type="checkbox"/.test(ler(f))).sort()).toEqual(COM_CAIXA);
     // e quem usa o `SimNao` marca o rótulo, para o texto ir à esquerda e a chave à direita no celular
     const usam = fontes.filter((f) => /<SimNao[\s\n]/.test(ler(f)));
-    expect(usam.length).toBeGreaterThanOrEqual(9);
-    for (const f of usam.filter((f) => f !== "src/components/estoque/CampoLotes.jsx")) expect(ler(f), f).toContain('className="mk-simnao ');
+    // D-PROD-550: o campo de lotes não pergunta mais pelo vencido (saiu o `SimNao` dele).
+    expect(usam.length).toBeGreaterThanOrEqual(8);
+    for (const f of usam) expect(ler(f), f).toContain('className="mk-simnao ');
   });
 
   it("I9f: estilo — no celular o texto vai para a esquerda e a chave para a direita, na altura de toque", () => {
