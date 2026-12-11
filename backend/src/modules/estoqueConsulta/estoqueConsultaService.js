@@ -477,6 +477,9 @@ const comoMovimentoResumo = (m, ajuste = null) => ({
   movimento_filho_id: m.movimento_filho_id ?? null,
   // D-PROD-382: o documento de origem (entrada, saída ou ajuste do estoque), para as ações da linha.
   lancamento_origem_id: m.lancamento_origem_id ?? null,
+  // D-PROD-550: a unidade de estoque e o lote do CADASTRO de hoje (a edição da transferência abre com eles; nulo no detalhe).
+  produto_unidade_estoque: m.produto_unidade_estoque ? unidadeDeEstoque(m.produto_unidade_estoque) : null,
+  produto_controla_lote: typeof m.produto_controla_lote === 'boolean' ? m.produto_controla_lote : null,
   // D-PROD-313: a unidade em que a quantidade foi digitada (D-PROD-310), a quantidade digitada e o fator; nulas = sem conversão.
   ...unidadePublica(m),
 });
@@ -491,7 +494,8 @@ const COLUNAS_RESUMO = Prisma.sql`m.id, m.numero_movimentacao, m.data_movimentac
   COALESCE(NULLIF(p.codigo_interno, ''), NULLIF(p.codigo_barras, ''), m.produto_codigo) AS produto_codigo,
   COALESCE(p.categoria, m.produto_categoria) AS produto_categoria, m.quantidade, m.unidade_medida, m.valor_unitario, m.valor_total,
   m.local_estoque_origem, m.local_origem, m.local_estoque_destino, m.local_destino, m.saldo_antes, m.saldo_depois,
-  m.movimento_pai_id, m.movimento_filho_id, m.lancamento_origem_id, m.unidade_lancamento, m.quantidade_lancamento, m.fator_lancamento, m."createdAt"`;
+  m.movimento_pai_id, m.movimento_filho_id, m.lancamento_origem_id, m.unidade_lancamento, m.quantidade_lancamento, m.fator_lancamento, m."createdAt",
+  p.unidade_principal_estoque AS produto_unidade_estoque, p.controla_lote AS produto_controla_lote`;
 
 /** D-PROD-390: o produto do movimento, pelo cadastro de hoje (mesmo tenant). */
 const JUNCAO_PRODUTO = Prisma.sql`LEFT JOIN "Produto" p ON p.cliente_id = m.cliente_id AND p.id = m.produto_id`;

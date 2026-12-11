@@ -10,12 +10,13 @@ rollout pausado **D-PROD-41**)
 ---
 
 
-## Missão ativa (2026-12-11) — MAIKE-VENDA-DEPOSITO: venda no financeiro só com os depósitos do produto e a unidade real do estoque (D-PROD-550)
+## Missão ativa (2026-12-11) — MAIKE-ESTOQUE-LOTES: lançamentos de estoque com depósito do produto, lote vencido sem confirmação e unidade real (D-PROD-550)
 
-- Na venda, o "Local de estoque" do item mostra só os depósitos com registro do produto, mesmo com saldo zero; na compra, todos. Trocar o produto na venda tira o local que não vale mais.
-- A unidade do item é a do cadastro (SC, UN, LT...), não mais KG fixo, e a frase do estoque usa a mesma sigla. O servidor ainda recusa no financeiro o produto fora de KG, SACO e L (UE-2 da D-PROD-371, pausada).
+- Saída e origem da transferência mostram só os depósitos com registro do produto, mesmo com saldo zero; entrada, destino e ajuste, todos. Trocar o produto tira o depósito que não vale mais.
+- Lote vencido entra sem confirmação, só em vermelho (saída, transferência, cocho, abastecimento, financeiro). A edição da transferência volta com a unidade e o lote do cadastro; o ajuste espera o saldo lido.
+- Na venda do financeiro, o "Local de estoque" segue a mesma regra e a unidade é a do cadastro (SC, UN, LT...). O servidor ainda recusa no financeiro o produto fora de KG, SACO e L (UE-2 da D-PROD-371, pausada).
 - Só configuração, sem visual, sem banco. Igual no app e no site (R14) e no iPhone e no Android (R15).
-- Decisão: D-PROD-550.
+- Decisão: D-PROD-550. Relatório: [`MAIKE-ESTOQUE-LOTES-D550-REPORT.md`](./MAIKE-ESTOQUE-LOTES-D550-REPORT.md).
 
 
 ## Missão (2026-12-11) — MAIKE-PERMISSOES: Permissões sem salvar em dobro e empresa guardada que sumiu (D-PROD-539)

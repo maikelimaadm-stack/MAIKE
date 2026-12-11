@@ -1,9 +1,7 @@
 import React, { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle } from "lucide-react";
 import { listarLotesDisponiveis } from "@/services/estoqueConsultaService";
-import { avisoDoLote, diaMes, erroDaEscolha, lotesUsadosNaEscolha, sugestaoFefo, usaLoteVencidoNaEscolha } from "@/lib/estoqueLotesRegras";
-import SimNao from "@/components/common/SimNao";
+import { avisoDoLote, diaMes, erroDaEscolha, sugestaoFefo, usaLoteVencidoNaEscolha } from "@/lib/estoqueLotesRegras";
 
 const fmt = (/** @type {unknown} */ v) => {
   const n = Number(v);
@@ -34,8 +32,8 @@ export const comDevolvidos = (lotes, devolvidos) => {
 /**
  * D-PROD-282 — campo "Lote" de QUALQUER tela que tira produto com lote do estoque (Saída e transferência do Estoque,
  * cocho, venda do financeiro, linha de produto da atividade, abastecimento). Mostra a sugestão FEFO (o lote que vence
- * primeiro; o servidor aplica a mesma sem a lista), deixa trocar e dividir entre lotes ("Escolher lotes") e avisa
- * "Lote vencido em dd/mm", pedindo a confirmação. Produto sem lote: não aparece e não lê nada.
+ * primeiro; o servidor aplica a mesma sem a lista) e deixa trocar e dividir entre lotes ("Escolher lotes"). D-PROD-550:
+ * o lote vencido entra sem pedir confirmação. Produto sem lote: não aparece e não lê nada.
  *
  * O estado vive em quem usa: `lotes` (null = FEFO; [{ id, quantidade }] = escolha manual) e `confirmaVencido`. O campo
  * devolve, por `onMudar`, o que só ele sabe: `loteVencido` (a escolha usa lote vencido) e `erroLote` (soma, saldo).
@@ -56,7 +54,7 @@ export const comDevolvidos = (lotes, devolvidos) => {
  * Sem a lista dos lotes (sem internet, ou a leitura falhou), o campo não acusa saldo: diz que o lote que vence primeiro
  * é aplicado no envio e deixa a conferência para o servidor (o registro sem internet vai para a fila).
  */
-export default function CampoLotes({ empresaId, produto, localId, quantidade, lotes: escolha, confirmaVencido, loteVencido, erroLote, onMudar, testId, className = "col-span-12", desabilitado = false, mantidos = null, devolvidos = null }) {
+export default function CampoLotes({ empresaId, produto, localId, quantidade, lotes: escolha, loteVencido, erroLote, onMudar, testId, className = "col-span-12", desabilitado = false, mantidos = null, devolvidos = null }) {
   const produtoId = produto?.id;
   const ativo = Boolean(produto?.controla_lote && produtoId && localId && empresaId);
   const { data, isLoading } = useQuery({
@@ -83,18 +81,17 @@ export default function CampoLotes({ empresaId, produto, localId, quantidade, lo
   if (!localId) {
     return <p className={`${className} text-[12px] text-[var(--mg-text-2,#475569)]`} data-testid={`${testId}-sem-deposito`}>Escolha o depósito para ver os lotes.</p>;
   }
-  const unidade = data?.unidade === "L" ? "L" : "kg";
+  // D-PROD-550: a unidade de estoque do cadastro (UN, SC, LT…), não só L ou kg.
+  const unidade = !data?.unidade || data.unidade === "KG" ? "kg" : String(data.unidade);
   const manual = Array.isArray(escolha);
   const sugestao = sugestaoFefo(lotes, total);
   const erro = mantem || semLista ? "" : erroDaEscolha(escolha, total, lotes);
-  const vencido = !mantem && !semLista && usaLoteVencidoNaEscolha(escolha, total, lotes);
   const rotulo = (/** @type {any} */ l) => `${l?.lote_fabricante ?? (l?._daLinha ? "Lote já usado nesta linha" : "Sem lote")}${l?.data_validade ? ` · vence ${diaMes(l.data_validade)}` : ""}`;
   const qtdManual = (/** @type {string} */ id) => escolha?.find((f) => f.id === id)?.quantidade ?? "";
   const mudarQtd = (/** @type {string} */ id, /** @type {string} */ valor) => {
     const outros = (escolha ?? []).filter((f) => f.id !== id);
     onMudar({ lotes: valor ? [...outros, { id, quantidade: valor }] : outros, confirmaVencido: false });
   };
-  const primeiroVencido = lotesUsadosNaEscolha(escolha, total, lotes).find((l) => l?.vencido);
   return (
     <div className={`${className} rounded border border-dashed border-[var(--mg-border,#e2e8f0)] p-2 text-[13px]`} data-testid={testId}>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -151,15 +148,6 @@ export default function CampoLotes({ empresaId, produto, localId, quantidade, lo
         </ul>
       ) : null}
       {erro ? <p className="mt-1 text-[12px] text-red-700" role="alert" data-testid={`${testId}-erro`}>{erro}</p> : null}
-      {vencido ? (
-        <label className="mt-2 flex items-start gap-2 rounded bg-amber-50 p-2 text-[12px] text-amber-900" data-testid={`${testId}-vencido`}>
-          <AlertTriangle size={14} aria-hidden className="mt-0.5 shrink-0" />
-          <span className="flex-1">
-            {primeiroVencido ? `Lote vencido em ${diaMes(primeiroVencido.data_validade)}` : "Lote vencido"}. Confirme para usar mesmo assim.
-          </span>
-          <SimNao checked={confirmaVencido === true} disabled={desabilitado} onChange={(v) => onMudar({ confirmaVencido: v })} ariaLabel="Confirmo usar o lote vencido" testId={`${testId}-confirma-vencido`} />
-        </label>
-      ) : null}
     </div>
   );
 }

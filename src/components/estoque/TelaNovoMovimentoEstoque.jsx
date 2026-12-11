@@ -15,6 +15,7 @@ import { codigoDoServidor, detalhesDoServidor, mensagemDaRecusaTransferencia } f
 import { cancelarTransferenciaEntreDepositos } from "@/services/suplementacaoEstoqueService";
 import { formatarReais } from "@/lib/estoqueConsultaRegras";
 import { lerNumeroLocal, somar } from "@/lib/dinheiroDecimal";
+import { depositoValeParaProduto } from "@/lib/depositosDoProduto";
 import {
   LIMITES_ENTRADA,
   LIMITES_TOTAL,
@@ -59,6 +60,8 @@ import {
   editarMotivoEntrada,
   listarCentrosDaEntrada,
   listarDepositosDaEntrada,
+  listarDepositosDaSaida,
+  listarOrigensDaTransferencia,
   listarFornecedoresDaEntrada,
   listarMotivosEntrada,
   listarProdutosDaEntrada,
@@ -118,7 +121,7 @@ function Observacao({ label, value, onChange, testId = undefined, required = fal
 
 /** @param {any} o */
 // D-PROD-282: o produto leva o controle de lote/validade (a entrada exige; a saída oferece a escolha de lote).
-const opcaoProduto = (o) => (o ? { id: String(o.id), rotulo: String(o.nome ?? ""), unidade_estoque: o.unidade_estoque, peso_por_saco_kg: o.peso_por_saco_kg ?? null, unidades_conversao: Array.isArray(o.unidades_conversao) ? o.unidades_conversao : [], controla_lote: o.controla_lote === true, controla_validade: o.controla_validade === true } : null);
+const opcaoProduto = (o) => (o ? { id: String(o.id), rotulo: String(o.nome ?? ""), unidade_estoque: o.unidade_estoque, peso_por_saco_kg: o.peso_por_saco_kg ?? null, unidades_conversao: Array.isArray(o.unidades_conversao) ? o.unidades_conversao : [], controla_lote: o.controla_lote === true, controla_validade: o.controla_validade === true, ...(Array.isArray(o.locais_estoque_ids) ? { locais_estoque_ids: o.locais_estoque_ids.map(String) } : {}) } : null);
 /** @param {any} o */
 const opcaoSimples = (o) => (o ? { id: String(o.id), rotulo: String(o.nome ?? "") } : null);
 
@@ -323,7 +326,12 @@ function celulaDeSaida({ linha, indice, empresaId, erros, onMudar }, coluna) {
           chave={["estoque", "entrada-produtos", empresaId]}
           buscar={({ q, cursor, limit }) => listarProdutosDaEntrada(empresaId, { q, cursor, limit })}
           value={linha.produto ? { id: linha.produto.id, rotulo: linha.produto.rotulo } : null}
-          onChange={(o) => onMudar({ ...comProduto(linha, opcaoProduto(o), "venda"), lotes: null, confirmaVencido: false })}
+          onChange={(o) => {
+            // D-PROD-550: trocar o produto tira o depósito que não tem registro dele (a lista é do produto).
+            const produto = opcaoProduto(o);
+            const nova = comProduto(linha, produto, "venda");
+            onMudar({ ...nova, deposito: depositoValeParaProduto(linha.deposito?.id, produto) ? linha.deposito : null, lotes: null, confirmaVencido: false });
+          }}
           detalheDaOpcao={(o) => (o?.codigo ? String(o.codigo) : null)}
           obrigatorio
           erro={e("produto")}
@@ -349,8 +357,9 @@ function celulaDeSaida({ linha, indice, empresaId, erros, onMudar }, coluna) {
         <SeletorPaginadoGestao
           rotulo="Local de estoque"
           testId={`saida-linha-${indice}-deposito`}
-          chave={["estoque", "entrada-depositos"]}
-          buscar={({ q, cursor, limit }) => listarDepositosDaEntrada({ q, cursor, limit })}
+          // D-PROD-550: só os depósitos com registro do produto, mesmo com saldo zero (D-PROD-531).
+          chave={["estoque", "saida-depositos", linha.produto?.id ?? "", (linha.produto?.locais_estoque_ids ?? []).join(",")]}
+          buscar={({ q, cursor, limit }) => listarDepositosDaSaida(linha.produto, { q, cursor, limit })}
           value={linha.deposito}
           onChange={(o) => onMudar({ ...linha, deposito: opcaoSimples(o), lotes: null, confirmaVencido: false })}
           obrigatorio
@@ -843,8 +852,9 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                 <SeletorPaginadoGestao
                   rotulo="Local de origem"
                   testId="transferencia-origem"
-                  chave={["estoque", "entrada-depositos"]}
-                  buscar={({ q, cursor, limit }) => listarDepositosDaEntrada({ q, cursor, limit })}
+                  // D-PROD-550: só os depósitos com registro de todos os produtos escolhidos (D-PROD-531).
+                  chave={["estoque", "transferencia-origens", transf.itens.map((l) => `${l.produto?.id ?? ""}:${(l.produto?.locais_estoque_ids ?? []).join(",")}`).join("|")]}
+                  buscar={({ q, cursor, limit }) => listarOrigensDaTransferencia(transf.itens.map((l) => l.produto), { q, cursor, limit })}
                   value={transf.origem}
                   onChange={(o) => mudarTransf({ origem: opcaoSimples(o), itens: transf.itens.map((l) => ({ ...l, lotes: null, confirmaVencido: false })) })}
                   obrigatorio
@@ -881,7 +891,13 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                         chave={["estoque", "entrada-produtos", empresaId]}
                         buscar={({ q, cursor, limit }) => listarProdutosDaEntrada(empresaId, { q, cursor, limit })}
                         value={linha.produto ? { id: linha.produto.id, rotulo: linha.produto.rotulo } : null}
-                        onChange={(o) => mudarLinha({ produto: opcaoProduto(o), unidade: "", lotes: null, confirmaVencido: false })}
+                        onChange={(o) => {
+                          // D-PROD-550: a origem que não tem registro do produto sai (a lista da origem é dos produtos).
+                          const produto = opcaoProduto(o);
+                          const origemVale = !transf.origem || depositoValeParaProduto(transf.origem.id, produto);
+                          if (origemVale) mudarLinha({ produto, unidade: "", lotes: null, confirmaVencido: false });
+                          else mudarTransf({ origem: null, itens: transf.itens.map((l) => (l.chave === linha.chave ? { ...l, produto, unidade: "", lotes: null, confirmaVencido: false } : { ...l, lotes: null, confirmaVencido: false })) });
+                        }}
                         obrigatorio
                         erro={erros[`linha-${k}-produto`] || undefined}
                         span={unidades.length > 1 ? 5 : 7}

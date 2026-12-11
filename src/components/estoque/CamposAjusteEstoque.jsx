@@ -7,7 +7,7 @@ import SeletorPaginadoGestao from "@/components/financeiroGestao/SeletorPaginado
 import { useCelular } from "@/components/common/MobileSheet";
 import TabelaProdutosMovimento from "@/components/estoque/TabelaProdutosMovimento";
 import { formatarCustoUnitario, formatarDia, formatarQtd } from "@/lib/estoqueConsultaRegras";
-import { LIMITES_ENTRADA, LOCALE_ENTRADA, comProduto, equivalenciaDaLinha, unidadeEstoqueDe, unidadesDoProduto } from "@/lib/estoqueEntradasRegras";
+import { LIMITES_ENTRADA, LOCALE_ENTRADA, comProduto, custoPorUnidadeDeEstoque, equivalenciaDaLinha, unidadeEstoqueDe, unidadesDoProduto } from "@/lib/estoqueEntradasRegras";
 import { FALTA, MAX_ITENS_AJUSTE, ROTULO_TIPO_AJUSTE, SEM_DIFERENCA, SOBRA, diferencaDaLinha, formatarDiferenca, linhaVaziaAjuste, precisaCusto } from "@/lib/estoqueAjustesRegras";
 import { listarCentrosDaEntrada, listarDepositosDaEntrada, listarProdutosDaEntrada } from "@/services/estoqueEntradasService";
 
@@ -152,7 +152,7 @@ function detalheDoAjuste({ linha, indice, erros, saldo, onMudar }) {
     return (
       <>
         <CampoNumero
-          label={`Custo da sobra (R$ por ${unidadeEstoque === "L" ? "litro" : "kg"})`}
+          label={`Custo da sobra (R$ por ${custoPorUnidadeDeEstoque(unidadeEstoque)})`}
           value={linha.custo}
           onChange={(v) => onMudar({ ...linha, custo: v })}
           locale={LOCALE_ENTRADA}
@@ -172,7 +172,7 @@ function detalheDoAjuste({ linha, indice, erros, saldo, onMudar }) {
   if (info?.custo_medio && dif && dif.tipo !== SEM_DIFERENCA) {
     return (
       <p className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)]" data-testid={`ajuste-linha-${indice}-custo-medio`}>
-        Valorizado pelo custo médio do depósito: {formatarCustoUnitario(info.custo_medio)} por {unidadeEstoque === "L" ? "litro" : "kg"}.
+        Valorizado pelo custo médio do depósito: {formatarCustoUnitario(info.custo_medio)} por {custoPorUnidadeDeEstoque(unidadeEstoque)}.
       </p>
     );
   }

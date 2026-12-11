@@ -136,14 +136,14 @@ export const corpoDosLotes = (linha) => {
 
 /**
  * Pendência da escolha de lote para o formulário bloquear o envio ('' sem pendência): o erro dos lotes (que o campo
- * devolve) ou o vencido sem confirmação. Produto sem lote: nunca pendente.
+ * devolve). Produto sem lote: nunca pendente. D-PROD-550: o vencido não pede mais confirmação.
  * @param {{ produto?: any, erroLote?: string, loteVencido?: boolean, confirmaVencido?: boolean }} estado
  */
-export const pendenciaDoLote = ({ produto, erroLote, loteVencido, confirmaVencido }) => {
+export const pendenciaDoLote = ({ produto, erroLote }) => {
   if (!produto?.controla_lote) return '';
-  if (erroLote) return erroLote;
-  if (loteVencido && confirmaVencido !== true) return 'Confirme o uso do lote vencido.';
-  return '';
+  // D-PROD-550: o lote vencido entra sem aviso nem confirmação (só fica em vermelho); `loteVencido` e
+  // `confirmaVencido` ainda chegam de quem usa, e não bloqueiam mais.
+  return erroLote || '';
 };
 
 /**
