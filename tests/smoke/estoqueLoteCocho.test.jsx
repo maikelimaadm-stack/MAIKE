@@ -115,16 +115,13 @@ describe("D-PROD-282 — lote no lançamento do cocho", () => {
     expect(lancCocho.mock.calls[0][0].saida.observacoes).toContain("[RATEIO_FIFO]");
   });
 
-  it("produto com lote: sugere FEFO; o vencido sem confirmação não grava; escolher A + B manda `lotes`", async () => {
+  it("produto com lote: sugere FEFO; o vencido entra sem confirmação (D-PROD-550); escolher A + B manda `lotes`", async () => {
     estado.produtos = [{ ...PRODUTO, controla_lote: true, controla_validade: true }];
     const form = await montar();
     await digitarKg(form, "20");
     const campo = await within(form).findByTestId("suplementacao-lotes");
     expect((await within(campo).findByTestId("suplementacao-lotes-sugestao")).textContent).toContain("VELHO");
-    expect(within(campo).getByTestId("suplementacao-lotes-vencido").textContent).toContain("Lote vencido em 01/11");
-    await salvar();
-    expect(lancCocho).not.toHaveBeenCalled();
-    expect(toast.error).toHaveBeenCalledWith("Confirme o uso do lote vencido.");
+    expect(within(campo).queryByTestId("suplementacao-lotes-vencido")).toBeNull();
 
     // Escolher lotes: 12 do A + 8 do B (sem o vencido).
     await act(async () => { fireEvent.click(within(campo).getByTestId("suplementacao-lotes-alternar")); });
@@ -158,14 +155,14 @@ describe("D-PROD-282 — lote no lançamento do cocho", () => {
     expect(toast.error).toHaveBeenCalledWith("A soma dos lotes tem de ser a quantidade da linha.");
   });
 
-  it("vencido confirmado: grava pelo FEFO (sem `lotes`) e o aviso da resposta vira alerta", async () => {
+  it("vencido sem confirmação (D-PROD-550): grava pelo FEFO (sem `lotes`) e o aviso da resposta vira alerta", async () => {
     estado.produtos = [{ ...PRODUTO, controla_lote: true }];
     lancCocho.mockImplementation(async ({ evento }) => ({ aguardandoEnvio: false, evento: { id: "ev-novo", ...evento }, fechamento: "nenhum", avisos: [{ tipo: "lote_vencido", lote_id: "cV", lote: "VELHO", validade: "2026-11-01" }] }));
     const form = await montar();
     await digitarKg(form, "20");
     const campo = await within(form).findByTestId("suplementacao-lotes");
-    await within(campo).findByTestId("suplementacao-lotes-vencido");
-    await act(async () => { fireEvent.click(within(campo).getByTestId("suplementacao-lotes-confirma-vencido")); });
+    await within(campo).findByTestId("suplementacao-lotes-sugestao");
+    await assentar();
     await salvar();
     expect(lancCocho).toHaveBeenCalledTimes(1);
     expect("lotes" in lancCocho.mock.calls[0][0].saida).toBe(false);

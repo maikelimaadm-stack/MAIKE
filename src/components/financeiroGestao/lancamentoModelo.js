@@ -25,6 +25,8 @@ import {
 } from '@/lib/dinheiroDecimal';
 import { ehDiaValido, somarDias } from '@/lib/diaCivil';
 import { dividirArredondar } from '@/lib/estoqueEntradasRegras';
+import { depositoValeParaProduto } from '@/lib/depositosDoProduto';
+import { rotuloDoEstoque, unidadeDeEstoqueDoProduto } from '@/lib/unidadeLancamentoRegras';
 import { mensagemDaLinhaDoRateio } from '@/lib/gestaoErros';
 import { ratearCabecalho } from '@/lib/rateioCabecalho';
 import { MAX_RATEIOS_ITENS_TOTAL, MAX_RATEIOS_POR_ITEM, distribuirProporcional, escopoDoRateio } from '@/lib/rateioPorItem';
@@ -447,8 +449,47 @@ export const produtoAceitaSaco = (produto) => produto?.unidade_principal_estoque
 /** D-PROD-162: o produto é controlado em litros? (só ele aceita — e exige — a unidade L). @param {any} produto */
 export const produtoEmLitros = (produto) => produto?.unidade_principal_estoque === 'L';
 
-/** D-PROD-162: unidade do item ao escolher o produto (Produto em L → L; os outros → KG, como antes). @param {any} produto */
-export const unidadeAoEscolherProduto = (produto) => (produtoEmLitros(produto) ? 'L' : 'KG');
+/**
+ * D-PROD-162 / D-PROD-550: unidade do item ao escolher o produto: a unidade de estoque do cadastro (Produto em L → L;
+ * KG, SACO legado e vazio → KG, como antes; SC, UN, LT... → a própria sigla, como nas telas do Estoque).
+ * @param {any} produto
+ */
+export const unidadeAoEscolherProduto = (produto) => unidadeDeEstoqueDoProduto(produto);
+
+/** D-PROD-550: a unidade de estoque do item na frase ("kg", "L", "SC"). @param {any} produto */
+export const rotuloDoEstoqueDoItem = (produto) => rotuloDoEstoque(produto);
+
+/**
+ * D-PROD-550: o produto guardado no item a partir da opção do seletor. Guarda também `locais_estoque_ids` (os
+ * depósitos com registro do produto, D-PROD-531) e `controla_lote`, quando a opção traz; sem eles, nada muda.
+ * @param {any} o a opção do seletor de produtos (ou nula)
+ */
+export const produtoDoItem = (o) =>
+  o
+    ? {
+        id: String(o.id),
+        rotulo: String(o.nome ?? ''),
+        unidade_principal_estoque: o.unidade_principal_estoque,
+        peso_por_saco_kg: o.peso_por_saco_kg == null ? null : String(o.peso_por_saco_kg),
+        unidades_conversao: Array.isArray(o.unidades_conversao) ? o.unidades_conversao : [],
+        ...(Array.isArray(o.locais_estoque_ids) ? { locais_estoque_ids: o.locais_estoque_ids.map(String) } : {}),
+        ...(typeof o.controla_lote === 'boolean' ? { controla_lote: o.controla_lote } : {}),
+      }
+    : null;
+
+/**
+ * D-PROD-550: o que muda no item ao escolher o produto. Na VENDA (`RECEBER`, o produto sai do estoque), o local já
+ * escolhido que não tem registro do novo produto sai (a lista de locais da venda só mostra os depósitos com registro
+ * dele). Na compra o local fica. Limpar o produto não mexe no local.
+ * @param {any} item @param {any} opcao @param {string} direcao
+ */
+export const alteracaoAoEscolherProduto = (item, opcao, direcao) => {
+  const produto = produtoDoItem(opcao);
+  /** @type {Record<string, unknown>} */
+  const patch = { produto, unidade: unidadeAoEscolherProduto(opcao) };
+  if (direcao === 'RECEBER' && produto && item?.local?.id && !depositoValeParaProduto(item.local.id, produto)) patch.local = null;
+  return patch;
+};
 
 // ─── Rateio POR ITEM (D-PROD-156) ────────────────────────────────────────
 
@@ -762,7 +803,11 @@ export const calcularResumo = (form, ctx) => {
       if (!item.local) e.local = 'Escolha o local de estoque';
       const conversao = conversaoDoProduto(item.produto, item.unidade);
       if (item.unidade === 'SACO' && !conversao && !produtoAceitaSaco(item.produto)) e.unidade = 'Este produto não é controlado em sacos';
-      if (item.unidade !== 'KG' && item.unidade !== 'SACO' && item.unidade !== 'L' && !conversao) e.unidade = 'Use KG ou uma unidade do cadastro do produto';
+      // D-PROD-550: produto com estoque fora de KG e L (SC, UN, LT...): a própria sigla ou uma conversão do cadastro.
+      const estoque = unidadeDeEstoqueDoProduto(item.produto);
+      if (estoque !== 'KG' && estoque !== 'L') {
+        if (item.unidade !== estoque && !conversao) e.unidade = `Use ${estoque} ou uma unidade do cadastro do produto`;
+      } else if (item.unidade !== 'KG' && item.unidade !== 'SACO' && item.unidade !== 'L' && !conversao) e.unidade = 'Use KG ou uma unidade do cadastro do produto';
       // D-PROD-162: Produto em L só com item L; item L só com Produto em L (o servidor confere igual).
       else if (produtoEmLitros(item.produto) && item.unidade !== 'L' && !conversao) e.unidade = 'Este produto é controlado em litros (L)';
       else if (!produtoEmLitros(item.produto) && item.unidade === 'L') e.unidade = 'Use KG ou SACO';
@@ -772,7 +817,7 @@ export const calcularResumo = (form, ctx) => {
         const emEstoque = emEstoqueDoItem(item, q.valor);
         if (emEstoque) {
           kg = emEstoque;
-          if (!ehPositivo(kg)) e.quantidade = item.unidade === 'L' ? 'A quantidade em L ficaria zero' : 'A quantidade em kg ficaria zero';
+          if (!ehPositivo(kg)) e.quantidade = `A quantidade em ${rotuloDoEstoque(item.produto)} ficaria zero`;
           else if (comparar(kg, LIMITE_ESTOQUE) > 0) e.quantidade = 'Acima do limite do estoque';
         }
       }

@@ -75,13 +75,12 @@ describe('D-PROD-282 — lote na confirmação do lançamento financeiro', () =>
     ]);
   });
 
-  it('venda: sugestão FEFO por item; vencido pede confirmação; escolher o A manda `lotes`', async () => {
+  it('venda: sugestão FEFO por item; o vencido entra sem confirmação (D-PROD-550); escolher o A manda `lotes`', async () => {
     const { dialogo, onConfirmar } = abrir({ direcao: 'RECEBER', efeitos: [efeito(1, 'pV', '10.0000', { controla_lote: true })] });
     const campo = await within(dialogo).findByTestId('confirmacao-lote-1');
     expect((await within(campo).findByTestId('confirmacao-lote-1-sugestao')).textContent).toContain('VELHO');
     const botao = within(dialogo).getByTestId('botao-confirmar-definitivo');
-    await waitFor(() => expect(botao).toBeDisabled());
-    expect(within(dialogo).getByTestId('confirmacao-lotes-pendencia').textContent).toContain('Confirme o uso do lote vencido');
+    expect(within(dialogo).queryByTestId('confirmacao-lotes-pendencia')).toBeNull();
     await clicar(within(campo).getByTestId('confirmacao-lote-1-alternar'));
     await digitar(within(campo).getByTestId('confirmacao-lote-1-qtd-cV'), '');
     await digitar(within(campo).getByTestId('confirmacao-lote-1-qtd-cA'), '10');

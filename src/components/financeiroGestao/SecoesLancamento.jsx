@@ -21,7 +21,8 @@ import {
   produtoAceitaSaco,
   conversoesDoItem,
   produtoEmLitros,
-  unidadeAoEscolherProduto,
+  alteracaoAoEscolherProduto,
+  rotuloDoEstoqueDoItem,
   rateioVazio,
   removerItemDoFormulario,
   temDadosPorItem,
@@ -30,7 +31,8 @@ import { LIMITES, comparar, formatarMoeda, formatarNumero, subtrair } from "@/li
 import { MAX_RATEIOS_POR_ITEM } from "@/lib/rateioPorItem";
 import { confirmar } from "@/lib/maikeConfirmar";
 import { formatarDia } from "@/lib/diaCivil";
-import { buscarOpcoesLancamento, listarSaldosProduto } from "@/services/operacaoFinanceiraService";
+import { buscarLocaisDoItem, buscarOpcoesLancamento, listarSaldosProduto } from "@/services/operacaoFinanceiraService";
+import { unidadeDeEstoqueDoProduto } from "@/lib/unidadeLancamentoRegras";
 import { notifyWarning } from "@/lib/maikeNotify";
 
 /**
@@ -69,9 +71,10 @@ function LinhaItem({ item, indice, total, resumoItem, direcao, ctx, alterar, rem
   const aceitaSaco = produtoAceitaSaco(item.produto);
   // D-PROD-288: as unidades de conversão do cadastro do produto (compra → uso compra; venda → uso saída).
   const conversoes = conversoesDoItem(item.produto, direcao === "RECEBER" ? "RECEBER" : "PAGAR");
-  // D-PROD-162: Produto em litros só aceita a unidade L, e o estoque dele é mostrado em L.
-  const emLitros = produtoEmLitros(item.produto);
-  const unidadeEstoque = emLitros ? "L" : "kg";
+  // D-PROD-162 / D-PROD-550: a unidade de estoque do cadastro do produto (KG, L, SC, UN...) é a primeira da lista e a
+  // da frase do saldo ("kg", "L", "SC"), como nas telas do Estoque.
+  const siglaEstoque = unidadeDeEstoqueDoProduto(item.produto);
+  const unidadeEstoque = rotuloDoEstoqueDoItem(item.produto);
   const base = `itens.${indice}`;
 
   return (
@@ -140,20 +143,16 @@ function LinhaItem({ item, indice, total, resumoItem, direcao, ctx, alterar, rem
                     ? "estoque em litros (L)"
                     : null
               }
-              onChange={(o) =>
-                alterar({
-                  produto: o ? { id: String(o.id), rotulo: rotuloProduto(o), unidade_principal_estoque: o.unidade_principal_estoque, peso_por_saco_kg: o.peso_por_saco_kg == null ? null : String(o.peso_por_saco_kg), unidades_conversao: Array.isArray(o.unidades_conversao) ? o.unidades_conversao : [] } : null,
-                  unidade: unidadeAoEscolherProduto(o),
-                })
-              }
+              onChange={(o) => alterar(alteracaoAoEscolherProduto(item, o, direcao))}
             />
             <SeletorPaginadoGestao
               rotulo="Local de estoque"
               obrigatorio
               span={6}
               testId={`seletor-local-${indice}`}
-              chave={["locais", empresaId]}
-              buscar={(a) => buscarOpcoesLancamento("locais", empresaId, a)}
+              // D-PROD-550: na venda, só os depósitos com registro do produto (mesmo com saldo zero); na compra, todos.
+              chave={["locais", empresaId, produtoId, direcao, item.produto?.locais_estoque_ids?.join(",") ?? null]}
+              buscar={(a) => buscarLocaisDoItem(empresaId, item.produto, direcao, a)}
               value={item.local}
               readOnly={readOnly}
               erro={erroDe(`${base}.local`)}
@@ -186,15 +185,13 @@ function LinhaItem({ item, indice, total, resumoItem, direcao, ctx, alterar, rem
             ) : null}
             <B1Field label="Unidade" span={4} hasValue locked={readOnly} disabled={readOnly} error={erroDe(`${base}.unidade`)}>
               <B1Select aria-label={`Unidade do item ${indice + 1}`} value={item.unidade} onChange={(e) => alterar({ unidade: e.target.value })} disabled={readOnly} className={B1_FIELD_CTL_CLS}>
-                {emLitros ? (
-                  <option value="L">L</option>
-                ) : (
+                <option value={siglaEstoque}>{siglaEstoque}</option>
+                {siglaEstoque !== "L" ? (
                   <>
-                    <option value="KG">KG</option>
                     {(aceitaSaco || item.unidade === "SACO") && !conversoes.some((c) => c.sigla === "SACO") ? <option value="SACO">SACO</option> : null}
-                    {item.unidade === "L" ? <option value="L">L</option> : null}
+                    {item.unidade === "L" && !conversoes.some((c) => c.sigla === "L") ? <option value="L">L</option> : null}
                   </>
-                )}
+                ) : null}
                 {conversoes.map((c) => (
                   <option key={c.sigla} value={c.sigla}>{c.equivalencia ? `${c.sigla} (${c.equivalencia})` : c.sigla}</option>
                 ))}

@@ -67,16 +67,16 @@ describe('D-PROD-282 — lote no abastecimento', () => {
     estado.controlaLote = true;
   });
 
-  it('com lote: sugestão FEFO; vencido sem confirmação recusa; escolher 30 NOVO + 20 VELHO manda `lotes` e muda a assinatura', async () => {
+  it('com lote: sugestão FEFO; o vencido entra sem confirmação (D-PROD-550); escolher 30 NOVO + 20 VELHO manda `lotes` e muda a assinatura', async () => {
     let ultimo = null;
     render(<Tela aoMudar={(f) => { ultimo = f; }} />);
     expect((await screen.findByTestId('abastecimento-lotes-sugestao')).textContent).toContain('VELHO');
-    await waitFor(() => expect(validarFormulario(ultimo).erros.lotes).toBe('Confirme o uso do lote vencido.'));
+    await waitFor(() => expect(ultimo?.loteVencido).toBe(true));
+    expect(validarFormulario(ultimo).erros.lotes).toBeUndefined();
     const antes = assinaturaDoFormulario(ultimo);
     await act(async () => { fireEvent.click(screen.getByTestId('abastecimento-lotes-alternar')); });
     await act(async () => { fireEvent.change(screen.getByTestId('abastecimento-lotes-qtd-cV'), { target: { value: '20' } }); });
     await act(async () => { fireEvent.change(screen.getByTestId('abastecimento-lotes-qtd-cN'), { target: { value: '30' } }); });
-    await act(async () => { fireEvent.click(screen.getByTestId('abastecimento-lotes-confirma-vencido')); });
     await waitFor(() => expect(validarFormulario(ultimo).erros.lotes).toBeUndefined());
     const corpo = montarCorpoPrevia('emp-1', ultimo);
     expect(corpo.lotes).toEqual([{ estoque_lote_nota_id: 'cV', quantidade: '20' }, { estoque_lote_nota_id: 'cN', quantidade: '30' }]);

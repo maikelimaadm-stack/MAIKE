@@ -10,6 +10,15 @@ rollout pausado **D-PROD-41**)
 ---
 
 
+## Missão ativa (2026-12-11) — MAIKE-ESTOQUE-LOTES: lançamentos de estoque com depósito do produto, lote vencido sem confirmação e unidade real (D-PROD-550)
+
+- Saída e origem da transferência mostram só os depósitos com registro do produto, mesmo com saldo zero; entrada, destino e ajuste, todos. Trocar o produto tira o depósito que não vale mais.
+- Lote vencido entra sem confirmação, só em vermelho (saída, transferência, cocho, abastecimento, financeiro). A edição da transferência volta com a unidade e o lote do cadastro; o ajuste espera o saldo lido.
+- Na venda do financeiro, o "Local de estoque" segue a mesma regra e a unidade é a do cadastro (SC, UN, LT...). O servidor ainda recusa no financeiro o produto fora de KG, SACO e L (UE-2 da D-PROD-371, pausada).
+- Só configuração, sem visual, sem banco. Igual no app e no site (R14) e no iPhone e no Android (R15).
+- Decisão: D-PROD-550. Relatório: [`MAIKE-ESTOQUE-LOTES-D550-REPORT.md`](./MAIKE-ESTOQUE-LOTES-D550-REPORT.md).
+
+
 ## Missão ativa (2026-12-11) — MAIKE-CUSTO-CASAS: o custo unitário do estoque com 8 casas, para o total digitado ficar exato (D-PROD-552)
 
 - Branch `claude/cfg-custo-casas`. Com 4 casas no custo unitário, 1000 ÷ 3 volta 999,9999; com 8, o total digitado fica gravado exato.
@@ -59,7 +68,7 @@ rollout pausado **D-PROD-41**)
 - Decisão: D-PROD-536. Relatório: [`MAIKE-MAPA-COR-FILTRO-D536-REPORT.md`](./MAIKE-MAPA-COR-FILTRO-D536-REPORT.md).
 
 
-## Missão ativa (2026-12-11) — MAIKE-PERMISSOES: Permissões sem salvar em dobro e empresa guardada que sumiu (D-PROD-539)
+## Missão (2026-12-11) — MAIKE-PERMISSOES: Permissões sem salvar em dobro e empresa guardada que sumiu (D-PROD-539)
 
 - Permissões: a ficha só abre e salva depois que a lista carregou; em erro, a mensagem com Tentar novamente (antes, com a lista vazia, Salvar tentava criar outra permissão).
 - Configurações Gerais mostra Carregando até o usuário chegar (sem o Acesso restrito piscando) e sai a consulta que não era usada.

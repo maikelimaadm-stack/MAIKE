@@ -198,7 +198,7 @@ describe('D-PROD-306 — lote na correção do lançamento confirmado', () => {
     expect(chamadas('POST', /\/retificar$/)).toHaveLength(0);
   });
 
-  it('RL-3 venda: o saldo conta o que a versão anterior baixou; vencido pede confirmação; escolher manda lotes', async () => {
+  it('RL-3 venda: o saldo conta o que a versão anterior baixou; o vencido entra sem confirmação (D-PROD-550); escolher manda lotes', async () => {
     const doc = semearDocumento(estado, vendaSimples(), { confirmar: true });
     // A venda anterior baixou 10 kg do A; o A ficou com 2. O estorno devolve os 10 antes da saída nova.
     doc.itens[0].consumos = [{ estoque_lote_nota_id: 'cA', quantidade: '10.0000', custo_unitario: '4.0000' }];
@@ -209,11 +209,10 @@ describe('D-PROD-306 — lote na correção do lançamento confirmado', () => {
     const dialogo = await corrigirQuantidade(doc, '12');
     expect(within(dialogo).getByTestId('confirmacao-lotes')).toHaveTextContent('Lote da venda');
     const campo = await within(dialogo).findByTestId('confirmacao-lote-1');
-    // FEFO: VELHO 5 + A 7 (só cabe porque o A volta a ter 12): sem "saldo insuficiente", mas o vencido pede confirmação.
+    // FEFO: VELHO 5 + A 7 (só cabe porque o A volta a ter 12): sem "saldo insuficiente" e sem pedir confirmação do vencido.
     expect((await within(campo).findByTestId('confirmacao-lote-1-sugestao')).textContent).toMatch(/VELHO.*5.*A.*7/);
     const salvar = within(dialogo).getByTestId('dialogo-retificacao-enviar');
-    await waitFor(() => expect(salvar).toBeDisabled());
-    expect(within(dialogo).getByTestId('confirmacao-lotes-pendencia')).toHaveTextContent('Confirme o uso do lote vencido');
+    expect(within(dialogo).queryByTestId('confirmacao-lotes-pendencia')).toBeNull();
     await clicar(within(campo).getByTestId('confirmacao-lote-1-alternar'));
     await digitar(within(campo).getByTestId('confirmacao-lote-1-qtd-cV'), '');
     await digitar(within(campo).getByTestId('confirmacao-lote-1-qtd-cA'), '12');

@@ -68,15 +68,14 @@ describe('CampoLotes — o campo "Lote" de qualquer tela que tira produto do est
     expect(screen.getByTestId('campo-sem-deposito').textContent).toContain('depósito');
   });
 
-  it('sugere FEFO, avisa o vencido e pede confirmação; "Escolher lotes" divide entre lotes; soma errada mostra o erro', async () => {
+  it('sugere FEFO, o vencido entra sem confirmação (D-PROD-550); "Escolher lotes" divide entre lotes; soma errada mostra o erro', async () => {
     let ultimo = null;
     comQuery(<Campo aoMudar={(e) => { ultimo = e; }} />);
     const sugestao = await screen.findByTestId('campo-sugestao');
     expect(sugestao.textContent).toContain('VELHO');
-    expect((await screen.findByTestId('campo-vencido')).textContent).toContain('Lote vencido em 01/06');
     await waitFor(() => expect(ultimo?.loteVencido).toBe(true));
-    fireEvent.click(screen.getByTestId('campo-confirma-vencido'));
-    await waitFor(() => expect(ultimo.confirmaVencido).toBe(true));
+    expect(screen.queryByTestId('campo-vencido')).toBeNull();
+    expect(screen.queryByTestId('campo-confirma-vencido')).toBeNull();
     expect(corpoDaEscolha(ultimo.lotes)).toBeNull();
 
     fireEvent.click(screen.getByTestId('campo-alternar'));

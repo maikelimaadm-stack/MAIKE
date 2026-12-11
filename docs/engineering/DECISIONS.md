@@ -14669,6 +14669,35 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R14/R15:** a mesma regra no app (iPhone e Android), no site no computador e no site no celular. Sem build novo.
 - **Relatório:** [`MAIKE-DATAS-PESO-D538-REPORT.md`](./MAIKE-DATAS-PESO-D538-REPORT.md).
 
+## D-PROD-550 — Lançamentos de estoque organizados: depósito só com registro do produto, lote vencido sem confirmação, unidade real do estoque (Estoque e venda no financeiro)
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: organizar os lançamentos de estoque (entrada, saída e movimentações) agora que as atividades usam lotes e FIFO (configuração, sem visual) · **Migration:** nenhuma
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-550 (da D-PROD-540 à D-PROD-549 estão na `main` ou reservadas por PRs abertas, regra A5). O marcador passa a D-PROD-551 (depois a `main` deu a D-PROD-551 à entrada de animais, PR #635, e passou a D-PROD-552).
+
+**Estoque (Novo movimento):**
+
+- **Saída:** a lista de depósitos mostra só os que têm registro do produto, mesmo com saldo zero (D-PROD-531, que já tinha a função e não estava ligada na tela). Trocar o produto tira o depósito que não tem registro do novo.
+- **Transferência:** a origem mostra só os depósitos com registro de todos os produtos escolhidos. Trocar um produto tira a origem que não tem registro dele (e limpa os lotes escolhidos). O destino continua com todos, porque o registro nasce ali.
+- **Entrada e ajuste:** todos os depósitos, como antes.
+- **Lote vencido:** entra sem aviso e sem confirmação, só em vermelho (regra do proprietário, a mesma das atividades). Sai o "Usar o lote vencido?" do campo de lotes e os erros "Confirme o uso do lote vencido" da saída e da transferência. Vale onde o campo de lotes é usado: saída, transferência, cocho, abastecimento e venda/retificação no financeiro. O lote automático continua o que vence primeiro (o servidor aplica o mesmo, vencido incluído).
+- **Edição da transferência:** o produto volta com a unidade de estoque e o controle de lote do cadastro (o servidor manda `produto_unidade_estoque` e `produto_controla_lote` na lista de movimentos). Antes só L ou KG, e o lote sumia.
+- **Campo de lotes:** a quantidade aparece na unidade do estoque (UN, SC, LT...), não só L ou kg.
+- **Ajuste:** não salva com o saldo do depósito ainda não lido ("O saldo deste depósito ainda não foi lido. Espere ou tente de novo."). O custo da sobra aparece por unidade do estoque.
+
+**Venda no financeiro:**
+
+- **Local de estoque do item:** na venda (A receber, o produto sai do estoque), a lista mostra só os depósitos com registro de estoque do produto, mesmo com saldo zero, a regra da D-PROD-531. Na compra (A pagar), todos, porque é ali que o registro nasce. A lista recarrega a cada produto e direção.
+- **Trocar o produto na venda** tira o local que não tem registro do novo produto. Na compra o local fica. Limpar o produto não mexe no local. O local não vem escolhido sozinho.
+- **O item guarda** os depósitos com registro do produto (`locais_estoque_ids`) e o `controla_lote` quando a opção traz.
+- **Edição de um lançamento gravado:** o detalhe do servidor não traz `locais_estoque_ids`, então a lista volta inteira até a pessoa escolher o produto de novo. O local gravado continua escolhido. O servidor confere o saldo ao confirmar.
+- **Unidade do item:** a primeira da lista é a unidade de estoque do cadastro (KG, L, SC, UN, LT...), como nas telas do Estoque, e a frase do saldo e do "Entra/Sai do estoque" usa essa sigla, e não "kg". A validação aceita a sigla real e recusa KG sem conversão num produto em SC ("Use SC ou uma unidade do cadastro do produto"). KG, SACO e L ficam como antes, com as mesmas mensagens.
+- **Servidor (sem mudança):** o corpo continua o mesmo, com `unidade` em texto. O servidor ainda recusa no financeiro o produto com estoque fora de KG, SACO e L (`unidade_produto_invalida`), e o item de mercadoria em UN (`unidade_invalida`), porque essa parte é a UE-2 da D-PROD-371, pausada pelo proprietário. Até ela, vender ou comprar esse produto pelo financeiro continua recusado ao salvar, agora com a unidade certa na tela.
+- **Não muda:** o visual (fica para a PR do visual), o corpo enviado ao servidor e a regra FEFO.
+- **R14/R15:** a mesma regra no app (iPhone e Android), no site no computador e no site no celular. Sem build novo.
+- **Testes:** `financeiroVendaDepositoD550.test.js` (lista da venda e da compra, troca de produto, produto guardado, unidade SC/UN/LT), `estoqueLotesDepositosD550.test.js` (edição da transferência, ajuste sem saldo, vencido sem pendência) e os testes de lote ajustados.
+- **Relatório:** [`MAIKE-ESTOQUE-LOTES-D550-REPORT.md`](./MAIKE-ESTOQUE-LOTES-D550-REPORT.md).
+
 ## D-PROD-551 — Entrada de animais sem duplicar e total da entrada de estoque às claras
 
 **Data:** 2026-12-11 · **Origem:** pedido do proprietário: revisar o sistema tela por tela e corrigir os bugs achados (configuração, sem visual) · **Migration:** nenhuma

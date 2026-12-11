@@ -443,7 +443,16 @@ export const transferenciaDaLinha = (form, linha) => ({ ...form, ...linha, itens
 export const formularioDaTransferencia = (m, dia) => {
   const deMovimento = (/** @type {any} */ x) => ({
     ...linhaVaziaTransferencia(),
-    produto: x?.produto_id ? { id: String(x.produto_id), rotulo: String(x.produto_nome ?? ''), unidade_estoque: String(x.unidade ?? '').toUpperCase().startsWith('L') ? 'L' : 'KG' } : null,
+    // D-PROD-550: a unidade de estoque e o lote do cadastro (UN, SC, LT…; antes só L ou KG, e o lote sumia na edição).
+    produto: x?.produto_id
+      ? {
+          id: String(x.produto_id),
+          rotulo: String(x.produto_nome ?? ''),
+          unidade_estoque: x?.produto_unidade_estoque ? siglaDeEstoque(x.produto_unidade_estoque) : String(x.unidade ?? '').toUpperCase().startsWith('L') ? 'L' : 'KG',
+          controla_lote: x?.produto_controla_lote === true,
+          unidades_conversao: [],
+        }
+      : null,
     quantidade: x?.quantidade ? paraCampo(String(x.quantidade)) : '',
   });
   // D-PROD-421: o documento (lista por documento) traz os produtos em `itens`; a linha da lista por produto, um só.
@@ -539,7 +548,6 @@ export const validarTransferencia = (form, hoje) => {
   }
   // D-PROD-282: produto com lote — a escolha tem de fechar e o lote vencido, ser confirmado.
   if (form.produto?.controla_lote && form.erroLote) erros.lotes = form.erroLote;
-  else if (form.produto?.controla_lote && form.loteVencido && !form.confirmaVencido) erros.lotes = 'Confirme o uso do lote vencido.';
   return { erros, ok: Object.keys(erros).length === 0 };
 };
 
