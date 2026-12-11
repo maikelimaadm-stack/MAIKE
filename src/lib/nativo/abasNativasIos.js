@@ -10,6 +10,7 @@
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { ehIos } from "./escolhaNativaIos.js";
 import { coresDoSalvar, corDoToken } from "./topoNativoIos.js";
+import { ICONE_DA_ABA } from "@/lib/icones/iconesDoSistema";
 
 const NOME = "NavegacaoNativa";
 
@@ -31,16 +32,10 @@ const NavegacaoNativa = new Proxy(
 );
 
 /**
- * O símbolo do sistema de cada aba (o mesmo desenho do ícone da barra da página). D-PROD-564: "Módulos" é a grade
- * (o ícone da página também) e "Entradas" usa as ripas da cerca (o ícone da tela Entrada de animais).
+ * O símbolo do sistema de cada aba (o mesmo desenho do ícone da barra da página), da biblioteca única
+ * (`ICONE_DA_ABA`, D-PROD-565).
  */
-export const SIMBOLO_DA_ABA = Object.freeze({
-  inicio: "house",
-  "pec-mapa-geral": "map",
-  __modulos: "square.grid.2x2",
-  "pec-lotes": "rectangle.split.3x1",
-  "pec-bebedouros": "drop",
-});
+export const SIMBOLO_DA_ABA = Object.freeze(Object.fromEntries(Object.entries(ICONE_DA_ABA).map(([id, c]) => [id, c.sf])));
 
 /** O app do iPhone instalado traz a barra do sistema? */
 export function abasNativasDisponiveis() {

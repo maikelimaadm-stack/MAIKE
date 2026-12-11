@@ -71,7 +71,8 @@ const escondido = (/** @type {Element} */ el) => Boolean(el.closest('[aria-hidde
  * no <body>.
  *
  * `telaCheia` (D-PROD-540, opt-in): o lançamento abre em tela cheia no celular e como diálogo no computador, sem o
- * painel do mapa (D-PROD-462). É o lançamento de atividades, que empilha as telas dos itens; os outros não mudam.
+ * painel do mapa (D-PROD-462). É o lançamento de atividades, que empilha as telas dos itens. D-PROD-565: no celular
+ * todos os lançamentos já abrem em tela cheia; `telaCheia` só muda o computador (diálogo em vez do painel).
  *
  * @param {{ open: boolean, onOpenChange: (v: boolean) => void, titulo: string, lotes?: Array<Record<string, any>>, largo?: boolean, amplo?: boolean, somenteLeitura?: boolean, folhaMobile?: boolean, popupDesde?: "desktop" | "tablet", focoInicial?: "corpo", telaCheia?: boolean, children: React.ReactNode }} props
  */
@@ -88,9 +89,11 @@ export function LancLoteDialogo({ open, onOpenChange, titulo, lotes, largo = fal
   }, [open]);
   const popup = useMediaQuery(popupDesde === "tablet" ? "(min-width: 768px)" : "(min-width: 1024px)");
   const folhaConsulta = useCelular() && folhaMobile;
+  // D-PROD-565: no celular e no tablet todo lançamento abre em tela cheia (como os Detalhes da Área), não mais na folha
+  // de baixo até a metade; o painel do mapa fica só no computador.
   // D-PROD-462 (fase 6): o lançamento (não o só leitura nem o amplo) é um painel do mapa (V2) — no computador, à
   // direita, abaixo da barra do mapa, sem escurecer o mapa; no celular, folha de baixo. Só desenho (ds-mapa.css).
-  const painel = !somenteLeitura && !amplo && !folhaConsulta && !telaCheia;
+  const painel = popup && !somenteLeitura && !amplo && !folhaConsulta && !telaCheia;
   usePainelDoMapa(open && painel, popup ? CLASSE_PAINEL_LADO : CLASSE_PAINEL_FOLHA);
   const formId = `mk-ll-${React.useId().replace(/:/g, "")}`;
   const [acao, setAcao] = React.useState(/** @type {any} */ (null));

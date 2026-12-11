@@ -12,7 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { iconeDaTela, iconeDoModulo } from "@/components/navigation/MobileModulesView";
+import { iconeDoModulo } from "@/components/navigation/MobileModulesView";
 
 /** O menu suspenso do ui não declara as props (como no `Layout`, D-PROD-294). */
 /** @type {React.ComponentType<any>} */ const Conteudo = DropdownMenuContent;
@@ -97,7 +97,6 @@ export default function NavegacaoLateral({
 
   /** @param {{ id: string, title: string, url: string }} tela */
   const linkDaTela = (tela) => {
-    const Icone = iconeDaTela(tela.url);
     const ativa = tela.url === paginaAtualUrl;
     const destino = createPageUrl(tela.url);
     return (
@@ -110,7 +109,6 @@ export default function NavegacaoLateral({
         aria-current={ativa ? "page" : undefined}
         data-tela={tela.url}
       >
-        <Icone aria-hidden="true" />
         <span>{tela.title}</span>
       </Link>
     );
@@ -200,7 +198,6 @@ export default function NavegacaoLateral({
                           {i > 0 ? <DropdownMenuSeparator /> : null}
                           {grupo.titulo ? <Rotulo className="text-[11px] text-slate-500 font-normal">{grupo.titulo}</Rotulo> : null}
                           {grupo.telas.map((tela) => {
-                            const IconeTela = iconeDaTela(tela.url);
                             const destino = createPageUrl(tela.url);
                             return (
                               <Item key={tela.id} asChild className="text-xs">
@@ -209,7 +206,6 @@ export default function NavegacaoLateral({
                                   onClick={(/** @type {any} */ event) => aoClicarMenu(event, destino)}
                                   aria-current={tela.url === paginaAtualUrl ? "page" : undefined}
                                 >
-                                  <IconeTela className="w-3.5 h-3.5 mr-2" aria-hidden="true" />
                                   {tela.title}
                                 </Link>
                               </Item>

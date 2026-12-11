@@ -14,7 +14,7 @@ import {
 } from "@/hooks/useEmpresaSelecionadaId";
 import {
   LogOut, CloudDownload, ChevronDown, ChevronLeft, Search, X,
-  Building2, Check, House, LayoutGrid, Loader2,
+  Building2, Check, Loader2,
   CircleHelp, FileText, Hand, LifeBuoy, SunMoon, UserRound } from
 "lucide-react";
 import { useQuery } from "@tanstack/react-query";
@@ -54,7 +54,8 @@ import {
 "@/components/ui/dialog";
 
 import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
-import MobileModulesView, { ICONE_TELA, iconeDaTela } from "@/components/navigation/MobileModulesView";
+import MobileModulesView from "@/components/navigation/MobileModulesView";
+import { ICONE_DA_ABA, sfDaAcao } from "@/lib/icones/iconesDoSistema";
 import NavegacaoLateral from "@/components/navigation/NavegacaoLateral";
 import { useVoltar } from "@/lib/app/botaoVoltar";
 import { MobileShellProvider, useMobileShellState } from "@/lib/mobileShellContext";
@@ -83,13 +84,13 @@ const PAGINA_INICIO = "Inicio";
 const TELAS_FORA_DO_MENU = /** @type {Record<string, { title: string, moduleTitle: string }>} */ ({
   MinhaConta: { title: "Minha conta", moduleTitle: "Conta" },
 });
-// D-PROD-564: as abas usam os mesmos ícones das telas (menu lateral, Módulos e busca); "Módulos" é a grade.
+// D-PROD-565: os ícones das abas vêm da biblioteca única (`ICONE_DA_ABA`), os mesmos da barra do sistema no iPhone.
 const FIXED_MOBILE_NAV_ITEMS = [
-{ id: "inicio", url: PAGINA_INICIO, label: "Início", full: "Início", Icon: House },
-{ id: "pec-mapa-geral", url: "MapaGeral", label: "Mapa", full: "Mapa Geral", Icon: ICONE_TELA.MapaGeral },
-{ id: "__modulos", url: null, label: "Módulos", full: "Módulos", Icon: LayoutGrid },
-{ id: "pec-lotes", url: "CadastroLotes", label: "Entradas", full: "Entrada de animais", Icon: ICONE_TELA.CadastroLotes },
-{ id: "pec-bebedouros", url: "Bebedouros", label: "Bebedouros", full: "Bebedouros", Icon: ICONE_TELA.Bebedouros }];
+{ id: "inicio", url: PAGINA_INICIO, label: "Início", full: "Início", Icon: ICONE_DA_ABA.inicio.web },
+{ id: "pec-mapa-geral", url: "MapaGeral", label: "Mapa", full: "Mapa Geral", Icon: ICONE_DA_ABA["pec-mapa-geral"].web },
+{ id: "__modulos", url: null, label: "Módulos", full: "Módulos", Icon: ICONE_DA_ABA.__modulos.web },
+{ id: "pec-lotes", url: "CadastroLotes", label: "Entradas", full: "Entrada de animais", Icon: ICONE_DA_ABA["pec-lotes"].web },
+{ id: "pec-bebedouros", url: "Bebedouros", label: "Bebedouros", full: "Bebedouros", Icon: ICONE_DA_ABA["pec-bebedouros"].web }];
 
 
 
@@ -574,7 +575,8 @@ function LayoutShell({ children, currentPageName }) {
   // Voltar: registro → lista; módulo → todos os módulos; tela → telas do módulo dela.
   let mobileBack = null;
   if (mobileMenuOpen && mobileModuloId) {
-    mobileBack = { label: 'Todos os módulos', run: () => setMobileModuloId(null) };
+    // D-PROD-565: o nome começa com "Voltar" para o iPhone desenhar o voltar do sistema (só a seta, à esquerda).
+    mobileBack = { label: 'Voltar para todos os módulos', run: () => setMobileModuloId(null) };
   } else if (mobileMenuOpen) {
     mobileBack = null;
   } else if (mobileRecord) {
@@ -677,7 +679,7 @@ function LayoutShell({ children, currentPageName }) {
           filhos: [{
             id: "empresa",
             titulo: "Trocar empresa",
-            simbolo: "building.2",
+            simbolo: sfDaAcao("trocarEmpresa"),
             valor: empresaNome,
             suspenso: {
               titulo: "Trocar empresa",
@@ -695,14 +697,14 @@ function LayoutShell({ children, currentPageName }) {
         {
           id: "sincronizacao",
           titulo: "Sincronização",
-          simbolo: "icloud.and.arrow.down",
+          simbolo: sfDaAcao("sincronizar"),
           valor: naoEnviados > 0 ? `${naoEnviados} aguardando envio` : undefined,
           abre: true,
         },
         {
           id: "tema",
           titulo: "Tema",
-          simbolo: "circle.lefthalf.filled",
+          simbolo: sfDaAcao("tema"),
           valor: rotuloDoTema,
           suspenso: {
             titulo: "Tema",
@@ -718,9 +720,9 @@ function LayoutShell({ children, currentPageName }) {
       emLinha: true,
       filhos: [
         // D-PROD-537: abrem a página pública no navegador interno do sistema, por cima da folha, que fica aberta.
-        { id: "legal:privacidade", titulo: "Política de Privacidade", simbolo: "hand.raised", abre: true, ficaAberta: true },
-        { id: "legal:termos", titulo: "Termos de Uso", simbolo: "doc.text", abre: true, ficaAberta: true },
-        { id: "legal:suporte", titulo: "Suporte", simbolo: "questionmark.circle", abre: true, ficaAberta: true },
+        { id: "legal:privacidade", titulo: "Política de Privacidade", simbolo: sfDaAcao("privacidade"), abre: true, ficaAberta: true },
+        { id: "legal:termos", titulo: "Termos de Uso", simbolo: sfDaAcao("verRegistro"), abre: true, ficaAberta: true },
+        { id: "legal:suporte", titulo: "Suporte", simbolo: sfDaAcao("ajuda"), abre: true, ficaAberta: true },
       ],
     },
     { id: "grupo-sair", titulo: "", emLinha: true, filhos: [{ id: "sair", titulo: "Sair", destrutivo: true, centro: true }] },
@@ -765,7 +767,7 @@ function LayoutShell({ children, currentPageName }) {
     variant="ghost"
     size="sm"
     className="ds-botao--icone h-11 gap-2 px-1.5"
-    data-topo-simbolo="person.crop.circle"
+    data-topo-simbolo={sfDaAcao("conta")}
     aria-label="Conta"
     title="Conta"
     aria-haspopup="dialog"
@@ -1051,8 +1053,7 @@ function LayoutShell({ children, currentPageName }) {
                       });
                     }}
                     className="flex items-center gap-3 px-3 py-2 text-sm hover:bg-[color:var(--ds-superficie-2)] rounded-md transition-colors">
-                          {/* D-PROD-564: o mesmo ícone da tela no menu lateral e nos Módulos do celular. */}
-                          {React.createElement(iconeDaTela(page.url), { className: "mk-busca-tela__icone", "aria-hidden": true })}
+                          {/* D-PROD-565: tela vai só com texto (ícone só em módulo, ação e status). */}
                           <span className="min-w-0">
                             <span className="block font-medium text-slate-900">{page.title}</span>
                             <span className="block text-xs text-slate-500">{categoria}</span>

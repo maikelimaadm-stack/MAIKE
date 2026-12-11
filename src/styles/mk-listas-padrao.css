@@ -414,3 +414,40 @@
   height: 18px;
   stroke-width: 2.4;
 }
+
+/* ── D-PROD-565: o "Voltar" de um passo dentro da janela, só o ícone, à esquerda (R16) ─────────────────────────── */
+.mk-voltar-icone:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  padding: 0;
+  margin-right: auto;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ds-bg);
+  color: var(--ds-texto);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.mk-voltar-icone:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp):hover:not(:disabled) {
+  background: var(--ds-linha);
+}
+.mk-voltar-icone:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp):focus-visible {
+  outline: 2px solid var(--ds-acento);
+  outline-offset: 2px;
+}
+.mk-voltar-icone:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp):disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+@media (pointer: coarse) {
+  .mk-voltar-icone:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+  }
+}

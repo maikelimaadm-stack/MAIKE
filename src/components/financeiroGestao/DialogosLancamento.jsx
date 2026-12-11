@@ -5,6 +5,7 @@ import B1Janela from "@/components/cadastro/base1/B1Janela";
 import { useCelular } from "@/components/common/MobileSheet";
 import { EscolhaSegmentada } from "@/components/financeiroGestao/CamposLancamento";
 import RateioItensLancamento, { nomesDasClassificacoes } from "@/components/financeiroGestao/RateioItensLancamento";
+import BotaoVoltar from "@/components/common/BotaoVoltar";
 
 // Os componentes de `ui/dialog` são forwardRef sem tipos: aqui valem como `any`.
 const Dialog = /** @type {any} */ (UiDialog.Dialog);
@@ -291,9 +292,7 @@ export function DialogoConfirmacao({ aberto, registro, previa, perfil, hoje, fus
         ) : null}
         <AvisoDoEnvio estado={estado} onConsultar={onConsultar} />
         <DialogFooter className="gap-2 sm:gap-2">
-          <button type="button" className={BOTAO_SECUNDARIO} onClick={onFechar} disabled={enviando}>
-            Voltar
-          </button>
+          <BotaoVoltar onClick={onFechar} disabled={enviando} />
           <button
             type="button"
             className={BOTAO_PRIMARIO}
@@ -452,9 +451,7 @@ export function DialogoLiquidacao({ aberto, titulo, registro, perfil, hoje, fuso
         </div>
         <AvisoDoEnvio estado={estado} onConsultar={onConsultar} />
         <DialogFooter className="gap-2 sm:gap-2">
-          <button type="button" className={BOTAO_SECUNDARIO} onClick={onFechar} disabled={enviando}>
-            Voltar
-          </button>
+          <BotaoVoltar onClick={onFechar} disabled={enviando} />
           <button
             type="button"
             className={BOTAO_PRIMARIO}
@@ -567,9 +564,7 @@ export function DialogoAcao({
         contentProps={{ "data-permissao-explicita": "", "data-celular": celular ? "" : undefined, className: celular ? "b1-janela__camada--tela-cheia" : undefined }}
         rodape={
           <>
-            <button type="button" className="tb-btn" onClick={onFechar} disabled={enviando} data-testid={`${testId}-voltar`}>
-              Voltar
-            </button>
+            <BotaoVoltar onClick={onFechar} disabled={enviando} testId={`${testId}-voltar`} />
             <button
               type="button"
               className={perigo ? "tb-btn tb-btn-red" : "tb-btn tb-btn-green"}
@@ -662,9 +657,7 @@ export function DialogoAcao({
         ) : null}
         <AvisoDoEnvio estado={estado} onConsultar={onConsultar} />
         <DialogFooter className="gap-2 sm:gap-2">
-          <button type="button" className={BOTAO_SECUNDARIO} onClick={onFechar} disabled={enviando}>
-            Voltar
-          </button>
+          <BotaoVoltar onClick={onFechar} disabled={enviando} />
           <button
             type="button"
             className={perigo ? BOTAO_PERIGO : BOTAO_PRIMARIO}

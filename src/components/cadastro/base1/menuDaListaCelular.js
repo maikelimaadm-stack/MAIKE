@@ -9,6 +9,8 @@
  * Não pergunta pela plataforma.
  */
 
+import { SF_DO_ICONE_WEB, sfDaAcao } from "@/lib/icones/iconesDoSistema";
+
 /** @typedef {import("@/lib/nativo/topoNativoIos").ItemDeMenu} ItemDeMenu */
 
 /**
@@ -16,9 +18,9 @@
  * D-PROD-497: no celular os cartões são desenhados em linhas, e o menu chama a forma pelo que ela é: "Lista".
  */
 export const FORMAS_DE_VER = Object.freeze([
-  { valor: "table", titulo: "Tabela", simbolo: "tablecells" },
-  { valor: "cards", titulo: "Lista", simbolo: "list.bullet" },
-  { valor: "record", titulo: "Registro", simbolo: "doc.text" },
+  { valor: "table", titulo: "Tabela", simbolo: sfDaAcao("verTabela") },
+  { valor: "cards", titulo: "Lista", simbolo: sfDaAcao("verLista") },
+  { valor: "record", titulo: "Registro", simbolo: sfDaAcao("verRegistro") },
 ]);
 
 /** O nome do item no menu do celular, quando é outro (D-PROD-497: os cartões do celular são a lista em linhas). */
@@ -26,29 +28,18 @@ export const ROTULO_NO_CELULAR = Object.freeze({
   "card-fields": "Campos da lista",
 });
 
-/** O símbolo do sistema de cada item que a lista põe no menu (pela chave do item). */
+/** O símbolo do sistema de cada item que a lista põe no menu (pela chave do item), da biblioteca única (D-PROD-565). */
 export const SIMBOLO_DO_ITEM = Object.freeze({
-  "attach-info": "paperclip",
-  "clear-filters": "xmark.circle",
-  export: "square.and.arrow.down",
-  print: "printer",
-  cfg: "rectangle.split.3x1",
-  "card-fields": "checklist",
+  "attach-info": sfDaAcao("anexar"),
+  "clear-filters": sfDaAcao("limparFiltros"),
+  export: sfDaAcao("exportar"),
+  print: sfDaAcao("imprimir"),
+  cfg: sfDaAcao("colunas"),
+  "card-fields": sfDaAcao("camposDaLista"),
 });
 
-/** O símbolo do sistema do ícone que a tela deu ao item (pelo nome do ícone da página). */
-export const SIMBOLO_DO_ICONE_DO_ITEM = Object.freeze({
-  Paperclip: "paperclip",
-  MapPinned: "mappin.and.ellipse",
-  Map: "map",
-  Settings2: "gearshape",
-  RefreshCw: "arrow.clockwise",
-  Download: "square.and.arrow.down",
-  Upload: "square.and.arrow.up",
-  FileSpreadsheet: "arrow.down.doc",
-  Pencil: "pencil",
-  ListPlus: "text.badge.plus",
-});
+/** O símbolo do sistema do ícone que a tela deu ao item (pelo nome do ícone da página), da biblioteca única. */
+export const SIMBOLO_DO_ICONE_DO_ITEM = SF_DO_ICONE_WEB;
 
 /**
  * @param {unknown} icone o ícone (elemento) que a tela deu ao item

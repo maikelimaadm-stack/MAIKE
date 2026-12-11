@@ -23,6 +23,7 @@ import {
 } from "@/lib/abastecimentoRegras";
 import { CODIGO_ENVIO_PENDENTE, codigoDoServidor, ehRecusaDefinitiva, ehResultadoIncerto } from "@/services/operacaoFinanceiraService";
 import SimNao from "@/components/common/SimNao";
+import BotaoVoltar from "@/components/common/BotaoVoltar";
 
 /** Campo de texto das janelas (motivo do cancelamento): o desenho do campo do motor Base1. */
 export const CTL_DIALOGO = "b1-janela__ctl";
@@ -363,9 +364,7 @@ export function DialogoPreviaAbastecimento({ aberto, previa, origem = null, cust
       contentProps={{ "data-permissao-explicita": "" }}
       rodape={
         <>
-          <button type="button" className={BOTAO_SECUNDARIO} onClick={onFechar} disabled={enviando}>
-            Voltar
-          </button>
+          <BotaoVoltar onClick={onFechar} disabled={enviando} />
           {podeConfirmar && !bloqueios.length && plano ? (
             <button type="button" className={BOTAO_PRIMARIO} disabled={enviando} data-testid="abastecimento-confirmar" onClick={() => disparar(null)}>
               {enviando ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
@@ -443,9 +442,7 @@ export function DialogoCancelarAbastecimento({ aberto, registro, onFechar, onEnv
       contentProps={{ "data-permissao-explicita": "" }}
       rodape={
         <>
-          <button type="button" className={BOTAO_SECUNDARIO} onClick={onFechar} disabled={enviando}>
-            Voltar
-          </button>
+          <BotaoVoltar onClick={onFechar} disabled={enviando} />
           <button type="button" className={BOTAO_PERIGO} disabled={enviando || bloqueado} data-testid="cancelamento-enviar" onClick={() => disparar(motivoLimpo)}>
             {enviando ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
             {enviando ? "Cancelando…" : estado.fase === "incerto" ? "Repetir o mesmo envio" : "Cancelar abastecimento"}

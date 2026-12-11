@@ -49,9 +49,10 @@ import { ContagemNomesContext, FiltrosRapidosSlotContext } from "./FiltrosRapido
 import { NavegacaoDoRegistro, RegistroNavContext, temNavegacao } from "./registroNavBase1";
 import { trocaJanela } from "./janelaUnica";
 import { cn } from "@/lib/utils";
+import { sfDaAcao } from "@/lib/icones/iconesDoSistema";
 
 /** O símbolo do sistema das ações dos marcados no menu "Mais opções" (D-PROD-564). */
-const SIMBOLO_DA_SELECAO = Object.freeze({ editar: "pencil", duplicar: "doc.on.doc", excluir: "trash" });
+const SIMBOLO_DA_SELECAO = Object.freeze({ editar: sfDaAcao("editar"), duplicar: sfDaAcao("duplicar"), excluir: sfDaAcao("excluir") }); // D-PROD-565
 
 /**
  * Chrome de listagem estilo Modelo Base1 (frota/equipamentos — CONTROLE-DE-ESTOQUE).

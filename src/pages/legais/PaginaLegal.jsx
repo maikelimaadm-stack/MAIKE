@@ -7,7 +7,7 @@
  */
 
 import React, { useEffect, useRef } from 'react';
-import { ArrowLeft, LogIn } from 'lucide-react';
+import { ChevronLeft, LogIn } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { DATA_VIGENCIA, EMAIL_SUPORTE, NOME_PRODUTO, ehMarcadorPendente } from '@/lib/legal/infoLegal';
 
@@ -110,10 +110,12 @@ const PaginaLegal = ({ atual, titulo, autenticado, children }) => {
         <button
           type="button"
           onClick={voltar}
-          className="mb-6 inline-flex h-9 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#40de63]"
+          aria-label="Voltar"
+          title="Voltar"
+          // D-PROD-565 (R16): voltar só com o ícone, à esquerda.
+          className="mb-6 inline-flex h-10 w-10 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#40de63]"
         >
-          <ArrowLeft aria-hidden className="h-4 w-4" />
-          Voltar
+          <ChevronLeft aria-hidden className="h-5 w-5" />
         </button>
 
         <article className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm shadow-slate-900/5 sm:p-10">

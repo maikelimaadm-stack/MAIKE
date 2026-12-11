@@ -41,8 +41,21 @@ const servicos = vi.hoisted(() => ({
   listarImplementosParaProcesso: async () => [],
   listarFuncionariosParaProcesso: async () => [],
   lerLeituraDaMaquina: async () => null,
+  // D-PROD-565: "Lançar etapa" abre a tela cheia de "Lançar atividade" (useLancarAtividadeDados).
+  listarTiposAtividade: async () => [],
+  listarAvulsos: async () => [],
+  listarCentrosDeCustoParaProcesso: async () => [],
+  lancarAvulso: vi.fn(),
+  lancarAvulsoLote: vi.fn(),
+  editarAvulso: vi.fn(),
+  excluirAvulso: vi.fn(),
 }));
 vi.mock("@/services/tarefaCadastroService", () => servicos);
+vi.mock("@/services/sessionService", async (orig) => ({
+  ...(await orig()),
+  getCurrentUser: vi.fn(async () => ({ login: "dono@exemplo.test", nome: "DONO", administrador_fazenda: true })),
+  carregarPermissaoEfetiva: vi.fn(async () => null),
+}));
 vi.mock("@/hooks/useGestaoSessao", () => ({ useEmpresaRealSelecionadaId: () => "emp-1" }));
 
 import FormularioProcessoArea from "@/components/processos-area/FormularioProcessoArea";
@@ -661,28 +674,30 @@ describe("ATIVIDADES-D — tela Processos: lançar, editar e excluir", () => {
     expect(screen.getAllByText("5 dias").length).toBeGreaterThan(0);
   });
 
-  it("um toque em Lançar da próxima etapa abre o formulário; gravar chama a porta e troca o processo", async () => {
+  // D-PROD-565: "Lançar etapa" abre a tela cheia de "Lançar atividade" (o mesmo formulário do pasto).
+  const telaAberta = () => screen.queryByTestId("atividade-lancar");
+  const gravarNaTela = () => fireEvent.submit(screen.getByTestId("atividade-lancar"));
+
+  it("um toque em Lançar da próxima etapa abre a tela cheia; gravar chama a porta e troca o processo", async () => {
     const depois = comLancamentos();
     depois.etapas[1] = { ...depois.etapas[1], situacao: "FEITA", data_conclusao: "2027-01-25", feito_total: 60, falta_ha: 0, pode: { ...SEM_PODER, reabrir: true } };
     servicos.lancarApontamento.mockResolvedValue(depois);
     montar();
     await abrirProcesso();
     fireEvent.click(screen.getByTestId("processo-lancar-proxima"));
-    await waitFor(() => expect(screen.getByTestId("dialogo-lancar-etapa")).toBeTruthy());
-    fireEvent.click(screen.getByTestId("lancar-etapa-gravar"));
+    await waitFor(() => expect(telaAberta()).toBeTruthy());
+    expect(screen.getByTestId("atividade-terminou")).toBeTruthy();
+    fireEvent.change(screen.getByTestId("atividade-area"), { target: { value: "40" } });
+    gravarNaTela();
     await waitFor(() => expect(servicos.lancarApontamento).toHaveBeenCalled());
-    expect(servicos.lancarApontamento).toHaveBeenCalledWith({
-      processoId: "pa1",
-      etapaId: "e2",
-      dados: { data: "2027-01-25", quantidade: 40, concluiu_etapa: true, observacao: null },
-    });
-    await waitFor(() => expect(screen.queryByTestId("dialogo-lancar-etapa")).toBeNull());
+    const chamada = servicos.lancarApontamento.mock.calls[0][0];
+    expect(chamada).toMatchObject({ processoId: "pa1", etapaId: "e2", dados: { quantidade: 40, observacao: null } });
+    await waitFor(() => expect(telaAberta()).toBeNull());
     expect(celula(1, "feito")).toBe("60 / 60 ha");
     expect(celula(1, "situacao")).toBe("Feita");
-    expect(avisos.success).toHaveBeenCalledWith("Sucesso", "Lançamento gravado");
   });
 
-  it("a recusa do servidor aparece na janela com a frase dele (diz a etapa e quanto falta)", async () => {
+  it("a recusa do servidor aparece na tela com a frase dele e a tela fica aberta", async () => {
     servicos.lancarApontamento.mockRejectedValue(
       new ApiError(API_ERROR_CODES.PROCESSO_AREA_INVALIDO, {
         cause: {
@@ -694,15 +709,11 @@ describe("ATIVIDADES-D — tela Processos: lançar, editar e excluir", () => {
     montar();
     await abrirProcesso();
     fireEvent.click(screen.getByTestId("processo-etapa-1-lancar"));
-    await waitFor(() => expect(screen.getByTestId("dialogo-lancar-etapa")).toBeTruthy());
-    fireEvent.change(screen.getByTestId("lancar-etapa-quantidade"), { target: { value: "60" } });
-    fireEvent.click(screen.getByTestId("lancar-etapa-gravar"));
-    await waitFor(() =>
-      expect(screen.getByTestId("lancar-etapa-erro").textContent).toBe(
-        "Etapa 2: a soma em ha passa da área trabalhada (60 ha): falta 20 ha. Nada foi gravado.",
-      ),
-    );
-    expect(screen.getByTestId("dialogo-lancar-etapa")).toBeTruthy();
+    await waitFor(() => expect(telaAberta()).toBeTruthy());
+    fireEvent.change(screen.getByTestId("atividade-area"), { target: { value: "60" } });
+    gravarNaTela();
+    await waitFor(() => expect(screen.getByTestId("atividade-erro").textContent).toMatch(/falta 20 ha/));
+    expect(telaAberta()).toBeTruthy();
   });
 
   it("editar um lançamento manda o PATCH dele; excluir pede confirmação e chama a porta", async () => {
@@ -711,17 +722,16 @@ describe("ATIVIDADES-D — tela Processos: lançar, editar e excluir", () => {
     montar();
     await abrirProcesso();
     fireEvent.click(screen.getByTestId("processo-etapa-0-apontamento-0-editar"));
-    await waitFor(() => expect(screen.getByTestId("lancar-etapa-quantidade")).toHaveProperty("value", "40"));
-    fireEvent.change(screen.getByTestId("lancar-etapa-quantidade"), { target: { value: "30" } });
-    fireEvent.click(screen.getByTestId("lancar-etapa-gravar"));
-    await waitFor(() =>
-      expect(servicos.editarApontamento).toHaveBeenCalledWith({
-        processoId: "pa1",
-        apontamentoId: "ap1",
-        dados: { data: "2027-01-06", quantidade: 30, concluiu_etapa: false, observacao: null },
-      }),
-    );
-    await waitFor(() => expect(screen.queryByTestId("dialogo-lancar-etapa")).toBeNull());
+    await waitFor(() => expect(screen.getByTestId("atividade-area")).toHaveProperty("value", "40"));
+    fireEvent.change(screen.getByTestId("atividade-area"), { target: { value: "30" } });
+    gravarNaTela();
+    await waitFor(() => expect(servicos.editarApontamento).toHaveBeenCalled());
+    expect(servicos.editarApontamento.mock.calls[0][0]).toMatchObject({
+      processoId: "pa1",
+      apontamentoId: "ap1",
+      dados: { data: "2027-01-06", quantidade: 30, concluiu_etapa: false, observacao: null },
+    });
+    await waitFor(() => expect(telaAberta()).toBeNull());
 
     fireEvent.click(screen.getByTestId("processo-etapa-1-apontamento-0-excluir"));
     await waitFor(() => expect(screen.getByTestId("dialogo-confirmar-etapa")).toBeTruthy());

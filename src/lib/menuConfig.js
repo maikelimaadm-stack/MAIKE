@@ -8,7 +8,7 @@ export const DEFAULT_MENU = [
   {
     id: "mapa",
     title: "Mapa",
-    icon: "MapPinned",
+    icon: "Map",
     submenu: [
       { id: "pec-mapa-geral", title: "Mapa Geral", url: "MapaGeral" },
       { id: "pec-mapa-cadastro", title: "Cadastro do Mapa", url: "MapaCadastro" },
@@ -18,7 +18,7 @@ export const DEFAULT_MENU = [
     // D-PROD-564: as telas do dia a dia primeiro ("Rotina"), depois os cadastros.
     id: "manejo",
     title: "Manejo",
-    icon: "PawPrint",
+    icon: "IconeGado",
     submenu: [
       { id: "pec-lotes", title: "Entrada de animais", url: "CadastroLotes", secao: "Rotina" },
       // D-PROD-540 — Atividades: as lançadas de todos os pastos, com "+ Nova" (pasto → os quadros do pasto).
@@ -42,7 +42,7 @@ export const DEFAULT_MENU = [
     // D-PROD-564: o estoque (a consulta primeiro) e, depois, o que descreve as atividades.
     id: "suporte-mapa",
     title: "Suporte do Mapa",
-    icon: "PackageOpen",
+    icon: "Boxes",
     submenu: [
       // D-PROD-255 — Estoque (Saldo e Movimentos, só consulta).
       { id: "sup-estoque", title: "Estoque", url: "Estoque", secao: "Estoque" },
@@ -63,7 +63,7 @@ export const DEFAULT_MENU = [
     // D-PROD-146 — Gestão Rural P1: cadastros. D-PROD-564: o lançamento (dia a dia) primeiro.
     id: "gestao-rural",
     title: "Gestão Rural",
-    icon: "Wallet",
+    icon: "Banknote",
     submenu: [
       // D-PROD-155 — Gestão Rural P3-01: Central Única de Lançamentos (documento gerencial nativo).
       { id: "ges-lancamentos-financeiros", title: "Lançamentos Financeiros", url: "LancamentosFinanceiros", secao: "Rotina" },

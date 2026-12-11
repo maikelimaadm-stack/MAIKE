@@ -8,21 +8,13 @@
  * Não pergunta em que aparelho está: quem liga é o `useTopoNativoIos`.
  */
 
-/** O símbolo do sistema de cada ícone que o cabeçalho usa (pelo nome da classe do ícone da página). */
-export const SIMBOLO_DO_ICONE = Object.freeze({
-  "lucide-x": "xmark",
-  "lucide-check": "checkmark",
-  "lucide-chevron-left": "chevron.left",
-  "lucide-arrow-left": "chevron.left",
-  "lucide-paperclip": "paperclip",
-  "lucide-map-pinned": "mappin.and.ellipse",
-  "lucide-cloud-upload": "icloud.and.arrow.up",
-  "lucide-cloud-off": "icloud.slash",
-  "lucide-triangle-alert": "exclamationmark.triangle",
-  "lucide-circle-check": "checkmark.circle",
-  "lucide-loader-circle": "arrow.triangle.2.circlepath",
-  "lucide-ellipsis": "ellipsis",
-});
+import { SF_DA_CLASSE } from "@/lib/icones/iconesDoSistema";
+
+/**
+ * O símbolo do sistema de cada ícone que o cabeçalho usa (pelo nome da classe do ícone da página). D-PROD-565: vem
+ * da biblioteca única de ícones (um conceito, o mesmo desenho na página e no iPhone).
+ */
+export const SIMBOLO_DO_ICONE = SF_DA_CLASSE;
 
 /** Sem ícone conhecido: um símbolo neutro (um teste cobra os ícones que o cabeçalho usa hoje). */
 export const SIMBOLO_PADRAO = "circle";

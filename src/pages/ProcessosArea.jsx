@@ -22,9 +22,9 @@ import TabelaProcessosArea, {
 import DialogoCancelarProcesso from "@/components/processos-area/DialogoCancelarProcesso";
 import DialogoCustoPorPasto from "@/components/processos-area/DialogoCustoPorPasto";
 import { DialogoProdutosPrevistos } from "@/components/processos-area/ProdutosPrevistos";
+import LancarEtapaNaTela from "@/components/processos-area/LancarEtapaNaTela";
 import {
   DialogoConfirmarEtapa,
-  DialogoLancarEtapa,
   DialogoPularEtapa,
   resumoDoApontamento,
 } from "@/components/processos-area/DialogosEtapa";
@@ -48,11 +48,6 @@ import {
   excluirProcessosArea,
   lancarApontamento,
   listarProdutosParaProcesso,
-  listarDepositosParaProcesso,
-  listarMaquinasParaProcesso,
-  listarImplementosParaProcesso,
-  listarFuncionariosParaProcesso,
-  lerLeituraDaMaquina,
   editarApontamento,
   excluirApontamento,
   pularEtapa,
@@ -102,43 +97,9 @@ export default function ProcessosArea() {
   // A janela da etapa aberta (lançar, editar ou excluir lançamento, pular, desfazer o pulo, reabrir) e a recusa do
   // servidor, mostrada nela como ele disse.
   const [dialogoEtapa, setDialogoEtapa] = useState(
-    /** @type {{ tipo: keyof typeof TEXTOS_DA_ACAO, processo: any, etapa: any, apontamento?: any } | null} */ (null),
+    /** @type {{ tipo: keyof typeof TEXTOS_DA_ACAO, processo: any, etapa: any, apontamento?: any, empresaId?: any } | null} */ (null),
   );
   const [erroDialogoEtapa, setErroDialogoEtapa] = useState(/** @type {string|null} */ (null));
-
-  // ATIVIDADES-E1: as opções das linhas de produto do Lançar (só quando a janela de lançar/editar está aberta).
-  const precisaOpcoesProduto = dialogoEtapa?.tipo === "lancar" || dialogoEtapa?.tipo === "editar";
-  const { data: depositos = [] } = useQuery({
-    queryKey: ["processos-area-opcoes-locais"],
-    queryFn: () => listarDepositosParaProcesso(),
-    enabled: precisaOpcoesProduto,
-    staleTime: 60_000,
-  });
-  // ATIVIDADES-E2: máquinas, implementos e funcionários (só quando a etapa da janela pede ou o lançamento já tem).
-  const etapaDoDialogo = dialogoEtapa?.etapa;
-  const apontamentoDoDialogo = dialogoEtapa?.apontamento;
-  const precisaMaquinas =
-    precisaOpcoesProduto && (etapaDoDialogo?.pede_maquina === true || (apontamentoDoDialogo?.maquinas ?? []).length > 0);
-  const precisaPessoas =
-    precisaOpcoesProduto && (etapaDoDialogo?.pede_mao_de_obra === true || (apontamentoDoDialogo?.mao_de_obra ?? []).length > 0);
-  const { data: maquinasDaFazenda = [] } = useQuery({
-    queryKey: ["processos-area-opcoes-maquinas", empresaId],
-    queryFn: () => listarMaquinasParaProcesso(String(empresaId)),
-    enabled: Boolean(empresaId) && precisaMaquinas,
-    staleTime: 60_000,
-  });
-  const { data: implementos = [] } = useQuery({
-    queryKey: ["processos-area-opcoes-implementos", empresaId],
-    queryFn: () => listarImplementosParaProcesso(String(empresaId)),
-    enabled: Boolean(empresaId) && precisaMaquinas,
-    staleTime: 60_000,
-  });
-  const { data: funcionarios = [] } = useQuery({
-    queryKey: ["processos-area-opcoes-funcionarios", empresaId],
-    queryFn: () => listarFuncionariosParaProcesso(String(empresaId)),
-    enabled: Boolean(empresaId) && precisaPessoas,
-    staleTime: 60_000,
-  });
 
   const chaveTodos = useMemo(() => [QUERY_RAIZ, empresaId, "todos"], [empresaId]);
   const lerTodos = useCallback(
@@ -209,14 +170,13 @@ export default function ProcessosArea() {
     onRequestDeleteMutation: (/** @type {string[]} */ ids) => deleteRef.current(ids),
   });
 
-  // ATIVIDADES-E1: os produtos ativos da fazenda, para as linhas de produto do Lançar. Planejamento: também para os
-  // produtos previstos (no "Novo" e na janela "Produtos previstos" da etapa).
+  // ATIVIDADES-E1: os produtos ativos da fazenda, para os produtos previstos (no "Novo" e na janela "Produtos previstos" da etapa).
   const formularioNovoAberto = Boolean(controller.showForm) && !controller.editingItem?.id;
   const precisaProdutosPrevistos = dialogoEtapa?.tipo === "produtos" || formularioNovoAberto;
   const { data: produtosDaFazenda = [] } = useQuery({
     queryKey: ["processos-area-opcoes-produtos", empresaId],
     queryFn: () => listarProdutosParaProcesso(String(empresaId)),
-    enabled: Boolean(empresaId) && (precisaOpcoesProduto || precisaProdutosPrevistos),
+    enabled: Boolean(empresaId) && precisaProdutosPrevistos,
     staleTime: 60_000,
   });
 
@@ -413,7 +373,8 @@ export default function ProcessosArea() {
   const abrirDialogoEtapa = (dialogo) => {
     if (etapaMutation.isPending) return;
     setErroDialogoEtapa(null);
-    setDialogoEtapa(dialogo);
+    // D-PROD-565: a fazenda em que a etapa abriu (a tela de lançar grava nela; trocou de fazenda, não troca o processo).
+    setDialogoEtapa({ ...dialogo, empresaId });
   };
   const fecharDialogoEtapa = () => {
     if (etapaMutation.isPending) return;
@@ -583,25 +544,24 @@ export default function ProcessosArea() {
 
   const dialogoDaEtapa = (() => {
     if (!dialogoEtapa) return null;
-    const { tipo, processo, etapa, apontamento } = dialogoEtapa;
+    const { tipo, processo, etapa, apontamento, empresaId: empresaDaEtapa } = dialogoEtapa;
     const chave = `${tipo}-${etapa?.id ?? ""}-${apontamento?.id ?? ""}`;
     const comum = { aberto: true, enviando: etapaMutation.isPending, erro: erroDialogoEtapa, onFechar: fecharDialogoEtapa };
     const nome = `etapa ${etapa?.ordem ?? ""} · ${etapa?.tipo_atividade_nome ?? ""}`.trim();
     if (tipo === "lancar" || tipo === "editar") {
+      // D-PROD-565: o mesmo "Lançar atividade" do mapa e da tela Atividades (tela cheia no celular), com a etapa travada.
       return (
-        <DialogoLancarEtapa
+        <LancarEtapaNaTela
           key={chave}
-          {...comum}
+          fazenda={String(empresaDaEtapa || "")}
           processo={processo}
           etapa={etapa}
           apontamento={tipo === "editar" ? apontamento : null}
-          produtosDaFazenda={produtosDaFazenda}
-          depositos={depositos}
-          maquinasDaFazenda={maquinasDaFazenda}
-          implementos={implementos}
-          funcionarios={funcionarios}
-          lerLeitura={lerLeituraDaMaquina}
-          onConfirmar={(dados) => enviarDialogoEtapa({ dados })}
+          onFechar={() => setDialogoEtapa(null)}
+          onGravado={(/** @type {any} */ atualizado) => {
+            if (!daEmpresaAtual(empresaDaEtapa)) return;
+            substituirProcesso(atualizado);
+          }}
         />
       );
     }

@@ -139,20 +139,22 @@ const assinaturaDosProdutos = (linhas, ha, porId) =>
   JSON.stringify(linhas.map((l) => [l.produto_id, l.local_estoque_id, l.unidade, parseDecimalPtBR(quantidadeDaLinha(l, porId.get(String(l.produto_id)), ha)), l.lotes ?? null]));
 
 /**
- * @param {{ lancamento: any, dados: ReturnType<typeof import("./useLancarAtividadeDados").useLancarAtividadeDados>, fazenda: string, onFechar: () => void }} props
- *   `lancamento`: o que `montarLancamento` devolve (do planejamento, sem planejamento ou editar).
+ * @param {{ lancamento: any, dados: ReturnType<typeof import("./useLancarAtividadeDados").useLancarAtividadeDados>, fazenda: string, onFechar: () => void, onGravado?: (resposta: any) => void }} props
+ *   `lancamento`: o que `montarLancamento` devolve (do planejamento, sem planejamento ou editar). `onGravado` (D-PROD-565):
+ *   recebe o que o servidor devolveu (no planejamento, o processo atualizado), antes de fechar — a tela Planejamento
+ *   troca o processo aberto por ele.
  */
-export default function TelaLancarAtividade({ lancamento, dados, fazenda, onFechar }) {
+export default function TelaLancarAtividade({ lancamento, dados, fazenda, onFechar, onGravado }) {
   const editando = lancamento?.tipo === "editar";
   return (
     <LancLoteDialogo open={Boolean(lancamento)} onOpenChange={(v) => (v ? null : onFechar())} titulo={editando ? "Editar lançamento" : "Lançar atividade"} telaCheia largo>
-      {lancamento ? <CorpoDoLancamento key={lancamento.chave} lancamento={lancamento} dados={dados} fazenda={fazenda} onFechar={onFechar} /> : null}
+      {lancamento ? <CorpoDoLancamento key={lancamento.chave} lancamento={lancamento} dados={dados} fazenda={fazenda} onFechar={onFechar} onGravado={onGravado} /> : null}
     </LancLoteDialogo>
   );
 }
 
-/** @param {{ lancamento: any, dados: any, fazenda: string, onFechar: () => void }} props */
-function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar }) {
+/** @param {{ lancamento: any, dados: any, fazenda: string, onFechar: () => void, onGravado?: (resposta: any) => void }} props */
+function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) {
   const dialogo = useLancLoteDialogo();
   const queryClient = useQueryClient();
   const editando = lancamento.tipo === "editar";
@@ -424,7 +426,10 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar }) {
     dados.salvar.mutate(
       { ...lancamento, ...onde_, dados: corpo },
       {
-        onSuccess: () => onFechar(),
+        onSuccess: (/** @type {any} */ resposta) => {
+          onGravado?.(resposta);
+          onFechar();
+        },
         onError: (/** @type {unknown} */ e) => {
           // D-PROD-561: o servidor recusa a hora inicial menor que a última lançada: a frase vai no campo da máquina.
           const det = /** @type {any} */ (e)?.details ?? null;

@@ -10,6 +10,7 @@ import { MOTIVO_ACAO_MINIMO, chaveDeOperacao, custoPorUnidadeDeEstoque, rotuloDo
 import { ROTULO_STATUS_SAIDA, mensagemErroSaida, quantidadeDaLinhaSaida } from "@/lib/estoqueSaidasRegras";
 import { detalharSaidaEstoque, editarSaidaEstoque, excluirSaidaEstoque } from "@/services/estoqueSaidasService";
 import PreviaRecalculoExclusao from "@/components/estoque/PreviaRecalculoExclusao";
+import BotaoVoltar from "@/components/common/BotaoVoltar";
 
 /** Chave do detalhe (prefixo `estoque`: o que invalida o estoque invalida o detalhe). */
 export const chaveDetalheSaida = (/** @type {string|null} */ empresaId, /** @type {string|null} */ id) => ["estoque", "saida", empresaId, id];
@@ -152,7 +153,7 @@ export default function JanelaSaidaEstoque({ saida, empresaId, podeSaida, onFech
   if (modo === "editar") {
     rodape = (
       <>
-        <button type="button" className="tb-btn" onClick={() => setModo("ver")} disabled={enviando}>Voltar</button>
+        <BotaoVoltar onClick={() => setModo("ver")} disabled={enviando} testId="saida-voltar" />
         <button type="button" className="tb-btn tb-btn-green" onClick={salvarEdicao} disabled={enviando} data-testid="saida-salvar-edicao">
           {enviando ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
           {enviando ? "Salvando…" : "Salvar"}
@@ -162,7 +163,7 @@ export default function JanelaSaidaEstoque({ saida, empresaId, podeSaida, onFech
   } else if (modo === "excluir") {
     rodape = (
       <>
-        <button type="button" className="tb-btn" onClick={() => setModo("ver")} disabled={enviando}>Voltar</button>
+        <BotaoVoltar onClick={() => setModo("ver")} disabled={enviando} testId="saida-voltar" />
         <button type="button" className="tb-btn tb-btn-red" onClick={confirmarExclusao} disabled={enviando} data-testid="saida-confirmar-exclusao">
           {enviando ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
           {enviando ? "Excluindo…" : "Excluir saída"}

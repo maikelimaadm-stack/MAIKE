@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronLeft } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import LancField from "@/components/cadastro/base1/LancField";
@@ -911,9 +912,10 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
         ) : (
           <>
             {/* Voltar ao passo 1 (o que encontrou no cocho), com o que foi informado nele. */}
-            <button type="button" className="mk-ll__opcao" aria-label="Voltar ao passo 1: o que encontrou no cocho" onClick={() => setPasso(1)} data-testid="suplementacao-voltar-passo1">
+            {/* D-PROD-565 (R16): o voltar do passo é só a seta, à esquerda, sem a palavra "Voltar". */}
+            <button type="button" className="mk-ll__opcao mk-ll__opcao--voltar" aria-label="Voltar ao passo 1: o que encontrou no cocho" onClick={() => setPasso(1)} data-testid="suplementacao-voltar-passo1">
+              <ChevronLeft size={18} aria-hidden className="mk-ll__opcao-seta" />
               <span>{textoDoPasso1(camposPasso1)}</span>
-              <span>Voltar</span>
             </button>
 
             {/* D-PROD-451: o mesmo desenho dos lançamentos de lote — campos em cartões brancos com título. */}
