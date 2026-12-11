@@ -13,6 +13,7 @@ import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { LIMITE_MAXIMO, LIMITE_PADRAO } from '../../shared/pagination/keysetCursor.js';
 import { listar, listarPagina, criar, atualizar } from './usuarioService.js';
 import { apenasAdminTenant } from '../../shared/auth/autorizacaoTela.js';
+import { SENHA_MAXIMA, SENHA_MINIMA, redefinirSenhaDeUsuario } from '../auth/senhaContaService.js';
 
 const CAMPOS_CRIAR = Object.freeze({
   nome: { type: 'string', minLength: 1, maxLength: 255, pattern: '\\S' },
@@ -68,6 +69,20 @@ const ATUALIZAR_SCHEMA = {
   },
 };
 
+/** D-PROD-534: a senha nova duas vezes; a regra de tamanho é a do cadastro. */
+const REDEFINIR_SENHA_SCHEMA = {
+  params: ATUALIZAR_SCHEMA.params,
+  body: {
+    type: 'object',
+    required: ['nova_senha', 'confirmacao_senha'],
+    additionalProperties: false,
+    properties: {
+      nova_senha: { type: 'string', minLength: SENHA_MINIMA, maxLength: SENHA_MAXIMA },
+      confirmacao_senha: { type: 'string', minLength: 1, maxLength: SENHA_MAXIMA },
+    },
+  },
+};
+
 /** @param {import('fastify').FastifyInstance} app */
 export const registrarUsuarioRoutes = async (app) => {
   app.get('/usuarios', { onRequest: [app.autenticar] }, async (request) => {
@@ -96,5 +111,14 @@ export const registrarUsuarioRoutes = async (app) => {
     exigirAuthContext(request.contexto.auth);
     const { id } = /** @type {{id: string}} */ (request.params);
     return atualizar(request.contexto, id, corpoValidado(request.body));
+  });
+
+  // D-PROD-534 — o administrador redefine a senha de outra conta da organização
+  // e todas as sessões dela caem. A resposta não traz senha nem hash.
+  app.post('/usuarios/:id/redefinir-senha', { onRequest: [app.autenticar], schema: REDEFINIR_SENHA_SCHEMA }, async (request, reply) => {
+    exigirAuthContext(request.contexto.auth);
+    const { id } = /** @type {{id: string}} */ (request.params);
+    const resultado = await redefinirSenhaDeUsuario(request.contexto, id, corpoValidado(request.body));
+    return reply.header('Cache-Control', 'no-store').status(200).send(resultado);
   });
 };
