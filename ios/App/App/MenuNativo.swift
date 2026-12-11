@@ -4,6 +4,8 @@ import UIKit
 //
 // A página manda as opções e onde está o botão (na tela). O sistema abre um pop-up preso a esse botão, com a marca
 // na opção escolhida, e devolve a escolha. Quem age continua sendo a página.
+//
+// D-PROD-564 — fundo cinza opaco do sistema (grupos e células), nunca transparente nem de vidro.
 
 /// Uma opção do pop-up, como a página a descreve.
 struct OpcaoDoMenu {
@@ -38,7 +40,8 @@ final class MenuDoBotao: UITableViewController, UIPopoverPresentationControllerD
         super.viewDidLoad()
         tableView.register(UITableViewCell.self, forCellReuseIdentifier: "op")
         tableView.rowHeight = alturaDaLinha
-        tableView.backgroundColor = .clear
+        view.backgroundColor = .systemGroupedBackground
+        tableView.backgroundColor = .systemGroupedBackground
         tableView.separatorInset = UIEdgeInsets(top: 0, left: 16, bottom: 0, right: 0)
         tableView.isScrollEnabled = false
         let linhas = CGFloat(opcoes.count) * alturaDaLinha
@@ -66,7 +69,7 @@ final class MenuDoBotao: UITableViewController, UIPopoverPresentationControllerD
             conteudo.imageProperties.tintColor = opcao.destrutivo ? .systemRed : .label
         }
         celula.contentConfiguration = conteudo
-        celula.backgroundColor = .clear
+        celula.backgroundColor = .secondarySystemGroupedBackground
         celula.accessoryType = opcao.marcado ? .checkmark : .none
         celula.tintColor = .label
         return celula
@@ -116,6 +119,8 @@ final class MenuDoBotao: UITableViewController, UIPopoverPresentationControllerD
             pop.sourceView = vista
             pop.sourceRect = alvo
             pop.permittedArrowDirections = [.up, .down]
+            // D-PROD-564: o pop-up também é opaco (no iOS 26 ele seria de vidro, transparente).
+            pop.backgroundColor = .secondarySystemGroupedBackground
         }
         dono.present(menu, animated: PoliticaMotionNativa.animar)
     }

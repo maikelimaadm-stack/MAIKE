@@ -14903,4 +14903,21 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 
 > **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-563, que é esta; o marcador passa a D-PROD-564. Conferir de novo antes do merge (regra A5).
 
-<!-- Próxima decisão: D-PROD-564 -->
+## D-PROD-564 — Conta, menu lateral, listas e filtros no padrão nativo do iPhone (R16)
+
+**Data:** 2026-12-11 · **Origem:** pedidos do proprietário em 2026-12-11 (desenho aprovado no quadro da Conta e do menu; "organizar da forma que falamos e também o menu lateral", "ícones melhores das minhas gestões", "a parte de conta", os pedidos das listas, filtros, chaves e "seguir esse modelo Swift + SwiftUI + UIKit, precisamos colocar regras para sempre seguir esse padrão") · **Migration:** nenhuma
+
+- **Minha conta:** no computador, só Perfil, Senha e segurança, Organização e Excluir, com os campos à vista (alterar senha, sair dos outros aparelhos e transferir propriedade sem janela por cima). No celular, uma lista: cada item abre a própria tela, com ✕ e ✓ no topo (D-PROD-467). Excluir conta e Excluir organização mostram o que acontece, pedem a marcação "Entendo e quero excluir" e a confirmação (EXCLUIR ou o nome da organização); o botão fica cinza até tudo estar certo. "Excluir minha conta" passa a "Excluir conta". O que o servidor recebe não muda.
+- **Conta no celular e menu do usuário no computador:** sai "Configurações Gerais" (fica em Administração). Trocar empresa e Tema abrem menus suspensos. No computador, o círculo do usuário abre Minha conta, Trocar empresa, Sincronização, Tema, Ajuda e Sair.
+- **Menu lateral no computador:** a barra de módulos de cima vira um menu lateral com troca de empresa, busca, Início e os módulos em grupos que abrem e fecham, cada um com ícone; recolhe para uma faixa só de ícones. Ícones novos e únicos para as gestões e telas (D-PROD-509), os mesmos no celular, no tablet, na busca e no iPhone. Nenhum `id` ou `url` de tela muda (as permissões continuam iguais).
+- **Listas e tabelas (todas as telas de cadastro):** fundo cinza agrupado igual ao da Conta nas janelas que abrem listas e nos menus (sem vidro transparente); o filtro ativo mostra só o nome do filtro; o seletor de condição, o "⋯" das colunas e o "Mais opções" viram o menu suspenso padrão (`MenuSuspenso`, menu do sistema no iPhone); sai a barra de seleção do celular (Editar, Duplicar e Excluir ficam no menu); a pesquisa recolhe ao confirmar e fica só o X de dentro do campo; linha cinza suave nas tabelas; a caixa de marcar é um quadrado arredondado em todo lugar; o voltar das listas é só o ícone, à esquerda.
+- **Mapa no celular:** os filtros de áreas são menus suspensos e o "Mostrar no mapa" usa chaves no padrão do iPhone (componente `Chave`).
+- **iPhone nativo (Swift/UIKit):** listas e menus do sistema com fundo cinza opaco; chaves de verdade (`UISwitch`) nas listas do sistema, usadas nas camadas do mapa; pesquisa e símbolos do sistema nas listas; caixa de marcar em quadrado; voltar só com a seta; toque leve ao escolher.
+- **R16 (nova regra):** "Padrão nativo do iPhone", em `CLAUDE.md`, `docs/engineering/APP-ANDROID-IOS.md`, `docs/constitution/07-DO-NOT-DO.md` (D28) e `08-REGRAS-DE-IA.md` (A17), pedida pelo proprietário. Revisão do sistema e pendências em [`MAIKE-PADRAO-NATIVO-D564-REPORT.md`](./MAIKE-PADRAO-NATIVO-D564-REPORT.md).
+- Nenhuma regra de negócio, cálculo ou salvamento muda.
+- **R14/R15/R16:** a mesma regra no app (iPhone e Android), no site no computador e no site no celular. O que é Swift (fundo cinza das listas do sistema, chaves nativas, voltar só com a seta) só aparece com um build novo do iOS no Codemagic; até lá o app usa as chaves da página. O resto chega pela web.
+- **Testes:** `minhaContaTelasD564`, `menuLateralContaD564`, `mapaFiltrosCelularD564`, `listasPadraoD564`, `nativoIosPadraoD564` (novos) e os antigos atualizados para as novas escolhas.
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-564 depois da PR #661 (D-PROD-563), que é esta; o marcador passa a D-PROD-565. Conferir de novo antes do merge (regra A5).
+
+<!-- Próxima decisão: D-PROD-565 -->

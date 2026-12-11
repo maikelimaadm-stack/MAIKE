@@ -59,35 +59,78 @@ const montar = () => {
   );
 };
 
+/** D-PROD-564: jsdom não tem matchMedia (= computador). No celular, só a consulta de 767px casa. */
+let midiaOriginal;
+const noCelular = () => {
+  window.matchMedia = /** @type {any} */ (
+    (/** @type {string} */ q) => ({ matches: q.includes("767px"), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} })
+  );
+};
+
+/** Computador: abre uma seção da coluna da esquerda. */
+const irPara = async (secao) => fireEvent.click(await screen.findByTestId(`secao-${secao}`));
+
+/** Marca "Entendo e quero excluir" e digita a confirmação da conta. */
+const prepararExclusaoDaConta = async (texto) => {
+  fireEvent.click(await screen.findByTestId("marcar-excluir-conta"));
+  fireEvent.change(screen.getByTestId("campo-confirmar-conta"), { target: { value: texto } });
+};
+
+/** Escolhe o novo dono e digita o nome da organização (computador). */
+const escolherDestino = async (nomeDestino) => {
+  const campo = await screen.findByRole("combobox", { name: "Novo dono" });
+  campo.focus();
+  fireEvent.keyDown(campo, { key: "ArrowDown" });
+  fireEvent.click(screen.getByRole("option", { name: nomeDestino }));
+};
+
 beforeEach(() => {
   logoutMock.mockReset();
   Object.values(rede).forEach((f) => f.mockReset());
   window.sessionStorage.clear();
+  midiaOriginal = window.matchMedia;
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  window.matchMedia = midiaOriginal;
+});
 
 describe("Minha conta (D-PROD-512)", () => {
   it("o botão aparece para usuário sem permissão nenhuma (nem administrador) e não há bloco de organização", async () => {
     rede.situacao.mockResolvedValue({ administrador_fazenda: false, ultimo_administrador: false, organizacao_nome: null, dono: DONO, eh_dono: false, usuarios_candidatos: [] });
     montar();
-    const botao = await screen.findByTestId("botao-excluir-conta");
-    await waitFor(() => expect(botao.disabled).toBe(false));
-    expect(screen.queryByTestId("botao-excluir-organizacao")).toBeNull();
+    await irPara("excluir");
+    expect(await screen.findByTestId("bloco-excluir-conta")).toBeTruthy();
+    expect(screen.queryByTestId("bloco-excluir-organizacao")).toBeNull();
+    await irPara("organizacao");
     expect(screen.queryByTestId("botao-transferir-propriedade")).toBeNull();
   });
 
-  it("confirma em duas etapas, exige a palavra, chama o servidor e sai como o Sair", async () => {
+  it("celular: a linha 'Excluir conta' abre a tela; sem organização para quem não é dono", async () => {
+    noCelular();
+    rede.situacao.mockResolvedValue({ administrador_fazenda: false, ultimo_administrador: false, organizacao_nome: null, dono: DONO, eh_dono: false, usuarios_candidatos: [] });
+    montar();
+    const linha = await screen.findByTestId("botao-excluir-conta");
+    await waitFor(() => expect(linha.disabled).toBe(false));
+    expect(screen.queryByTestId("botao-excluir-organizacao")).toBeNull();
+    expect(screen.queryByTestId("linha-transferir-propriedade")).toBeNull();
+    fireEvent.click(linha);
+    expect(await screen.findByTestId("tela-excluir-conta")).toBeTruthy();
+    expect(screen.getByTestId("confirmar-excluir-conta").disabled).toBe(true);
+  });
+
+  it("exige a marcação e a palavra, chama o servidor e sai como o Sair", async () => {
     rede.situacao.mockResolvedValue({ administrador_fazenda: false, ultimo_administrador: false, organizacao_nome: null });
     rede.conta.mockResolvedValue({ excluida: true });
     montar();
-    const botao = await screen.findByTestId("botao-excluir-conta");
-    await waitFor(() => expect(botao.disabled).toBe(false));
-    fireEvent.click(botao);
-    fireEvent.click(await screen.findByTestId("continuar-excluir-conta"));
+    await irPara("excluir");
     const confirmar = await screen.findByTestId("confirmar-excluir-conta");
     expect(confirmar.disabled).toBe(true);
     fireEvent.change(screen.getByTestId("campo-confirmar-conta"), { target: { value: "excluir" } });
-    expect(confirmar.disabled).toBe(false);
+    await waitFor(() => expect(rede.situacao).toHaveBeenCalled());
+    expect(confirmar.disabled).toBe(true); // falta marcar
+    fireEvent.click(screen.getByTestId("marcar-excluir-conta"));
+    await waitFor(() => expect(confirmar.disabled).toBe(false));
     fireEvent.click(confirmar);
     await waitFor(() => expect(logoutMock).toHaveBeenCalledTimes(1));
     expect(rede.conta).toHaveBeenCalledWith("excluir");
@@ -97,33 +140,46 @@ describe("Minha conta (D-PROD-512)", () => {
   it("último administrador: explica, bloqueia o botão e não chama o servidor", async () => {
     rede.situacao.mockResolvedValue(situacaoNaoDono({ ultimo_administrador: true, organizacao_nome: null, eh_dono: false }));
     montar();
+    await irPara("excluir");
+    expect(await screen.findByTestId("aviso-ultimo-admin")).toBeTruthy();
+    await prepararExclusaoDaConta("EXCLUIR");
+    const confirmar = screen.getByTestId("confirmar-excluir-conta");
+    expect(confirmar.disabled).toBe(true);
+    fireEvent.click(confirmar);
+    expect(rede.conta).not.toHaveBeenCalled();
+  });
+
+  it("último administrador no celular: o aviso fica na lista e a linha 'Excluir conta' fica desativada", async () => {
+    noCelular();
+    rede.situacao.mockResolvedValue(situacaoNaoDono({ ultimo_administrador: true }));
+    montar();
     expect(await screen.findByTestId("aviso-ultimo-admin")).toBeTruthy();
     expect(screen.getByTestId("botao-excluir-conta").disabled).toBe(true);
-    expect(rede.conta).not.toHaveBeenCalled();
   });
 
   it("erro do servidor (409) aparece na tela e não faz logout", async () => {
     rede.situacao.mockResolvedValue({ administrador_fazenda: false, ultimo_administrador: false, organizacao_nome: null });
     rede.conta.mockRejectedValue(new ApiError(API_ERROR_CODES.CONTA_ULTIMO_ADMINISTRADOR));
     montar();
-    const botao = await screen.findByTestId("botao-excluir-conta");
-    await waitFor(() => expect(botao.disabled).toBe(false));
-    fireEvent.click(botao);
-    fireEvent.click(await screen.findByTestId("continuar-excluir-conta"));
-    fireEvent.change(await screen.findByTestId("campo-confirmar-conta"), { target: { value: "EXCLUIR" } });
-    fireEvent.click(screen.getByTestId("confirmar-excluir-conta"));
+    await irPara("excluir");
+    await prepararExclusaoDaConta("EXCLUIR");
+    const confirmar = screen.getByTestId("confirmar-excluir-conta");
+    await waitFor(() => expect(confirmar.disabled).toBe(false));
+    fireEvent.click(confirmar);
     expect((await screen.findByTestId("erro-exclusao")).textContent).toMatch(/único administrador/);
     expect(logoutMock).not.toHaveBeenCalled();
   });
 
-  it("organização: só o dono vê; o nome é obrigatório; com o nome exclui e sai", async () => {
+  it("organização: só o dono vê; marcação e nome obrigatórios; com os dois exclui e sai", async () => {
     rede.situacao.mockResolvedValue(situacaoDono());
     rede.org.mockResolvedValue({ organizacao_excluida: true });
     montar();
-    fireEvent.click(await screen.findByTestId("botao-excluir-organizacao"));
+    await irPara("excluir");
     const confirmar = await screen.findByTestId("confirmar-excluir-organizacao");
     expect(confirmar.disabled).toBe(true);
     fireEvent.change(screen.getByTestId("campo-nome-organizacao"), { target: { value: "Fazenda Boa" } });
+    expect(confirmar.disabled).toBe(true);
+    fireEvent.click(screen.getByTestId("marcar-excluir-organizacao"));
     expect(confirmar.disabled).toBe(false);
     fireEvent.click(confirmar);
     await waitFor(() => expect(logoutMock).toHaveBeenCalledTimes(1));
@@ -133,57 +189,63 @@ describe("Minha conta (D-PROD-512)", () => {
   it("dono vê o dono, 'Você é o dono', transferir e excluir organização", async () => {
     rede.situacao.mockResolvedValue(situacaoDono());
     montar();
+    await irPara("organizacao");
     expect((await screen.findByTestId("dono-organizacao")).textContent).toBe("Maria");
     expect(screen.getByTestId("voce-e-dono").textContent).toBe("Você é o dono");
-    expect(await screen.findByTestId("botao-excluir-organizacao")).toBeTruthy();
     expect(screen.getByTestId("botao-transferir-propriedade")).toBeTruthy();
     expect(screen.getByRole("combobox", { name: "Novo dono" })).toBeTruthy();
+    await irPara("excluir");
+    expect(await screen.findByTestId("confirmar-excluir-organizacao")).toBeTruthy();
   });
 
   it("admin não-dono não vê excluir organização nem transferir, mas vê quem é o dono", async () => {
     rede.situacao.mockResolvedValue(situacaoNaoDono());
     montar();
+    await irPara("organizacao");
     expect((await screen.findByTestId("dono-organizacao")).textContent).toBe("Carlos");
     expect(screen.queryByTestId("voce-e-dono")).toBeNull();
-    expect(screen.queryByTestId("botao-excluir-organizacao")).toBeNull();
     expect(screen.queryByTestId("botao-transferir-propriedade")).toBeNull();
     expect(screen.queryByRole("combobox", { name: "Novo dono" })).toBeNull();
+    await irPara("excluir");
+    expect(screen.queryByTestId("confirmar-excluir-organizacao")).toBeNull();
   });
 
   it("dono: aviso na exclusão da própria conta; o 409 do dono mostra a mensagem do servidor e não sai", async () => {
     rede.situacao.mockResolvedValue(situacaoDono());
     rede.conta.mockRejectedValue(new ApiError(API_ERROR_CODES.CONTA_DONO_NAO_EXCLUI));
     montar();
+    await irPara("excluir");
     expect(await screen.findByTestId("aviso-dono")).toBeTruthy();
     expect(screen.queryByTestId("aviso-ultimo-admin")).toBeNull();
-    const botao = screen.getByTestId("botao-excluir-conta");
-    expect(botao.disabled).toBe(false);
-    fireEvent.click(botao);
-    fireEvent.click(await screen.findByTestId("continuar-excluir-conta"));
-    fireEvent.change(await screen.findByTestId("campo-confirmar-conta"), { target: { value: "EXCLUIR" } });
-    fireEvent.click(screen.getByTestId("confirmar-excluir-conta"));
+    await prepararExclusaoDaConta("EXCLUIR");
+    const confirmar = screen.getByTestId("confirmar-excluir-conta");
+    expect(confirmar.disabled).toBe(false);
+    fireEvent.click(confirmar);
     expect((await screen.findByTestId("erro-exclusao")).textContent).toMatch(/Você é o dono da organização/);
     expect(logoutMock).not.toHaveBeenCalled();
   });
 
-  it("transferência: avisa que o destino vira administrador, exige o nome, chama o servidor e recarrega", async () => {
+  it("transferência: avisa que o destino vira administrador, exige o nome, confirma no bloco, chama o servidor e recarrega", async () => {
     rede.situacao.mockResolvedValueOnce(situacaoDono());
     rede.situacao.mockResolvedValueOnce(situacaoNaoDono({ dono: { id: "u-ana", nome: "Ana" } }));
     rede.transf.mockResolvedValue({ transferida: true, dono: { id: "u-ana", nome: "Ana" }, destino_promovido_a_administrador: true });
     montar();
-    const campo = await screen.findByRole("combobox", { name: "Novo dono" });
-    const botao = screen.getByTestId("botao-transferir-propriedade");
+    await irPara("organizacao");
+    const botao = await screen.findByTestId("botao-transferir-propriedade");
     expect(botao.disabled).toBe(true);
 
-    campo.focus();
-    fireEvent.keyDown(campo, { key: "ArrowDown" });
-    fireEvent.click(screen.getByRole("option", { name: "Ana" }));
+    await escolherDestino("Ana");
     expect(screen.getByTestId("aviso-vira-administrador").textContent).toMatch(/Ana não é administrador/);
     expect(botao.disabled).toBe(true);
 
     fireEvent.change(screen.getByTestId("campo-nome-transferencia"), { target: { value: "Fazenda Boa" } });
     expect(botao.disabled).toBe(false);
     fireEvent.click(botao);
+    // Primeiro clique: confirma no próprio bloco, sem janela e sem chamar o servidor.
+    expect(screen.getByTestId("confirmacao-transferencia").textContent).toMatch(/para Ana/);
+    expect(document.querySelector("[role='dialog']")).toBeNull();
+    expect(rede.transf).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("confirmar-transferir-propriedade"));
 
     await waitFor(() => expect(rede.transf).toHaveBeenCalledWith("u-ana", "Fazenda Boa"));
     expect((await screen.findByTestId("sucesso-transferencia")).textContent).toMatch(/transferida para Ana/);
@@ -195,18 +257,18 @@ describe("Minha conta (D-PROD-512)", () => {
     rede.situacao.mockResolvedValue(situacaoDono());
     rede.transf.mockRejectedValue(new ApiError(API_ERROR_CODES.CONTA_DESTINO_INVALIDO));
     montar();
-    const campo = await screen.findByRole("combobox", { name: "Novo dono" });
-    campo.focus();
-    fireEvent.keyDown(campo, { key: "ArrowDown" });
-    fireEvent.click(screen.getByRole("option", { name: "Beto" }));
+    await irPara("organizacao");
+    await escolherDestino("Beto");
     fireEvent.change(screen.getByTestId("campo-nome-transferencia"), { target: { value: "Fazenda Boa" } });
     fireEvent.click(screen.getByTestId("botao-transferir-propriedade"));
+    fireEvent.click(screen.getByTestId("confirmar-transferir-propriedade"));
     expect((await screen.findByTestId("erro-transferencia")).textContent).toMatch(/Escolha outro usuário ativo/);
     expect(screen.queryByTestId("sucesso-transferencia")).toBeNull();
     expect(screen.getByTestId("botao-transferir-propriedade")).toBeTruthy();
   });
 
-  it("D-PROD-529: modelo A final — quem está na conta no meio, o perfil e a organização com ícones sem fundo e as duas exclusões em vermelho num cartão só", async () => {
+  it("D-PROD-529/563: no celular, a lista em grupos — quem está na conta no meio, o perfil, a segurança, a organização e as duas exclusões em vermelho num cartão só, com seta", async () => {
+    noCelular();
     rede.situacao.mockResolvedValue(situacaoDono());
     montar();
     await screen.findByTestId("voce-e-dono");
@@ -230,8 +292,9 @@ describe("Minha conta (D-PROD-512)", () => {
       expect(botao.classList.contains("is-destrutivo")).toBe(true);
       expect(botao.classList.contains("is-centro")).toBe(false);
       expect(botao.querySelector(".mk-fm__icone svg")).toBeTruthy();
+      expect(botao.querySelector(".mk-fm__seta")).toBeTruthy();
     }
-    expect(conta.closest(".mk-fm__secao")?.querySelectorAll(".mk-fm__explica")).toHaveLength(2);
+    expect(conta.textContent).toBe("Excluir conta");
   });
 
   it("o menu do usuário do Layout leva a Minha conta, sem depender de permissão", () => {
@@ -240,19 +303,38 @@ describe("Minha conta (D-PROD-512)", () => {
     expect(layout).toContain('id: "minha-conta"');
   });
 
-  it("falha ao carregar a situação (500/rede): mostra o alerta 'Não foi possível verificar a sua conta agora…', o botão 'Excluir minha conta' fica desabilitado e o servidor de exclusão NÃO é chamado", async () => {
+  it("falha ao carregar a situação (500/rede): mostra o alerta 'Não foi possível verificar a sua conta agora…', o botão 'Excluir conta' fica desabilitado e o servidor de exclusão NÃO é chamado", async () => {
     rede.situacao.mockRejectedValue(new Error("falha"));
     montar();
     const alerta = await screen.findByRole("alert");
     expect(alerta.textContent).toMatch(/Não foi possível verificar a sua conta agora/);
-    expect(screen.getByTestId("botao-excluir-conta").disabled).toBe(true);
+    await irPara("excluir");
+    await prepararExclusaoDaConta("EXCLUIR");
+    const confirmar = screen.getByTestId("confirmar-excluir-conta");
+    expect(confirmar.disabled).toBe(true);
+    fireEvent.click(confirmar);
     expect(rede.conta).not.toHaveBeenCalled();
     expect(rede.org).not.toHaveBeenCalled();
     expect(logoutMock).not.toHaveBeenCalled();
   });
 
-  it("usuário comum: nenhum texto visível da tela usa a palavra 'fazenda'", async () => {
+  it("falha ao carregar a situação no celular: a linha 'Excluir conta' fica desativada", async () => {
+    noCelular();
+    rede.situacao.mockRejectedValue(new Error("falha"));
+    montar();
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Não foi possível verificar a sua conta agora/);
+    expect(screen.getByTestId("botao-excluir-conta").disabled).toBe(true);
+  });
+
+  it("usuário comum: nenhum texto visível da tela usa a palavra 'fazenda' (em nenhuma seção, nas duas larguras)", async () => {
     rede.situacao.mockResolvedValue(situacaoNaoDono({ administrador_fazenda: false }));
+    montar();
+    for (const secao of ["perfil", "senha", "organizacao", "excluir"]) {
+      await irPara(secao);
+      expect(document.body.textContent).not.toMatch(/fazenda/i);
+    }
+    cleanup();
+    noCelular();
     montar();
     await screen.findByTestId("dono-organizacao");
     expect(document.body.textContent).not.toMatch(/fazenda/i);
@@ -261,7 +343,9 @@ describe("Minha conta (D-PROD-512)", () => {
   it("dono: nenhum texto visível usa 'fazenda' além do nome digitado da organização", async () => {
     rede.situacao.mockResolvedValue(situacaoDono({ organizacao_nome: "Sítio Boa" }));
     montar();
-    await screen.findByTestId("voce-e-dono");
-    expect(document.body.textContent).not.toMatch(/fazenda/i);
+    for (const secao of ["perfil", "senha", "organizacao", "excluir"]) {
+      await irPara(secao);
+      expect(document.body.textContent).not.toMatch(/fazenda/i);
+    }
   });
 });

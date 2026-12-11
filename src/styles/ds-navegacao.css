@@ -31,10 +31,9 @@
   }
 }
 
-/* ── 1. Cartão de menu: menu suspenso, popovers Base1, seletor, filtro, submenu do topo ──── */
+/* ── 1. Cartão de menu: menu suspenso, popovers Base1, seletor, filtro ──── */
 :where(
   .mk-menu,
-  .mk-topnav-sub,
   .mg-b1-glass-pop:not(.mg-pill-select-panel),
   .cmd-panel:not(.mg-pill-select-panel),
   .b1ref .fpop:not(.fpop--sheet),
@@ -52,15 +51,14 @@
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
-:where(.mk-menu, .mk-topnav-sub):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+:where(.mk-menu):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   padding: 6px !important;
 }
 
 /* itens */
 :where(
   .mk-menu :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]),
-  .mg-b1-menuitem,
-  .mk-topnav-sub__item
+  .mg-b1-menuitem
 ):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   border-radius: 10px !important;
   color: var(--ds-texto) !important;
@@ -75,23 +73,21 @@
 :where(
   .mk-menu :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"])[data-highlighted],
   .mk-menu [role="menuitem"][data-state="open"],
-  .mg-b1-menuitem:focus-visible,
-  .mk-topnav-sub__item:focus-visible
+  .mg-b1-menuitem:focus-visible
 ):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   background: var(--ds-superficie-2) !important;
   background-color: var(--ds-superficie-2) !important;
   outline: none !important;
 }
 @media (hover: hover) and (pointer: fine) {
-  :where(.mg-b1-menuitem, .mk-topnav-sub__item):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):hover:not(:disabled) {
+  :where(.mg-b1-menuitem):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):hover:not(:disabled) {
     background: var(--ds-superficie-2) !important;
     background-color: var(--ds-superficie-2) !important;
   }
 }
-/* escolhido (tema, tela atual no submenu): neutro em 650 — nunca verde */
+/* escolhido (tema, empresa atual): neutro em 650 — nunca verde */
 :where(
-  .mk-menu :is([role="menuitemcheckbox"], [role="menuitemradio"])[data-state="checked"],
-  .mk-topnav-sub__item.is-on
+  .mk-menu :is([role="menuitemcheckbox"], [role="menuitemradio"])[data-state="checked"]
 ):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   background: var(--ds-superficie-3) !important;
   background-color: var(--ds-superficie-3) !important;
@@ -117,19 +113,6 @@
 /* rótulo de grupo e separador */
 :where(.mk-menu [role="separator"]):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   background: var(--ds-linha) !important;
-}
-
-/* submenu do menu superior: itens no tamanho da folha (36px, 14/500) */
-:where(.mk-topnav-sub > div):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  padding: 0 !important;
-}
-:where(.mk-topnav-sub__item):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  display: flex !important;
-  align-items: center !important;
-  min-height: 36px;
-  padding: 0 12px !important;
-  font-size: var(--ds-t-corpo) !important;
-  font-weight: 500;
 }
 
 /* ── 2. Calendário (MgDatePicker e o calendário do sistema) ──────────────────────────────── */
@@ -200,45 +183,10 @@
   color: var(--ds-texto-2) !important;
 }
 
-/* ── 4. Menu superior (desktop) ───────────────────────────────────────────────────────────── */
-:where(header.mk-topnav-header, nav.mk-topnav):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+/* ── 4. Cabeçalho do computador (D-PROD-564: o menu de cima saiu; o menu lateral fica em mk-menu-lateral.css) ── */
+:where(header.mk-topnav-header):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   background-color: var(--ds-superficie);
   border-color: var(--ds-linha) !important;
-}
-:where(.mk-topnav .mk-topnav-item):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  background: transparent !important;
-  box-shadow: none !important;
-  color: var(--ds-texto-botao) !important;
-  font-size: var(--ds-t-botao) !important;
-  font-weight: 500 !important;
-}
-:where(.mk-topnav .mk-topnav-item) svg:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  color: var(--ds-texto-3);
-  opacity: 1;
-}
-@media (hover: hover) and (pointer: fine) {
-  :where(.mk-topnav .mk-topnav-item):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):hover {
-    color: var(--ds-texto) !important;
-  }
-}
-:where(.mk-topnav .mk-topnav-item[data-active="true"]):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  color: var(--ds-texto) !important;
-  font-weight: 600 !important;
-}
-:where(.mk-topnav .mk-topnav-item[data-active="true"]):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)::after {
-  content: "" !important;
-  position: absolute !important;
-  left: 12px !important;
-  right: 12px !important;
-  bottom: 3px !important;
-  height: 2px !important;
-  border-radius: 2px !important;
-  background: var(--ds-acento) !important;
-}
-:where(.mk-topnav .mk-topnav-item):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):focus-visible {
-  outline: 2px solid var(--ds-acento) !important;
-  outline-offset: -3px !important;
-  border-radius: var(--ds-r-pill) !important;
 }
 
 /* ── 5. Abas do formulário (Base1PanelTabs): cápsula, ativa neutra ────────────────────────── */

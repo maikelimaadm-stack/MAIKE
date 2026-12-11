@@ -315,8 +315,8 @@ describe('PREF-04 — controles só com a permissão que os faz funcionar', () =
     expect(screen.queryByRole('button', { name: 'Arrasto ativo' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Minha localização' })).toBeNull();
     const filtros = await abrirFiltros();
-    expect(filtros.getByRole('checkbox', { name: 'Lotes' }), 'controle: camada permitida aparece').toBeInTheDocument();
-    expect(filtros.queryByRole('checkbox', { name: 'Tarefas' })).toBeNull();
+    expect(filtros.getByRole('switch', { name: 'Lotes' }), 'controle: camada permitida aparece').toBeInTheDocument();
+    expect(filtros.queryByRole('switch', { name: 'Tarefas' })).toBeNull();
     const salvo = ler(chave('emp-1'));
     expect(salvo?.dragLotesEnabled).toBe(false);
     expect(salvo?.showUserLocation).toBe(false);
@@ -332,7 +332,7 @@ describe('PREF-04 — controles só com a permissão que os faz funcionar', () =
     // D-PROD-326: as tarefas não são mais uma chave do painel — têm a aba Tarefas na barra.
     expect(screen.getByRole('button', { name: 'Tarefas' })).toBeInTheDocument();
     const filtros = await abrirFiltros();
-    expect(filtros.queryByRole('checkbox', { name: 'Tarefas' })).toBeNull();
+    expect(filtros.queryByRole('switch', { name: 'Tarefas' })).toBeNull();
   });
 
   it('administrador da fazenda vê os três', async () => {
@@ -343,7 +343,7 @@ describe('PREF-04 — controles só com a permissão que os faz funcionar', () =
     // D-PROD-326: as tarefas não são mais uma chave do painel — têm a aba Tarefas na barra.
     expect(screen.getByRole('button', { name: 'Tarefas' })).toBeInTheDocument();
     const filtros = await abrirFiltros();
-    expect(filtros.queryByRole('checkbox', { name: 'Tarefas' })).toBeNull();
+    expect(filtros.queryByRole('switch', { name: 'Tarefas' })).toBeNull();
   });
 });
 

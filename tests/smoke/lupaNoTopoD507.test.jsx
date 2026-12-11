@@ -115,7 +115,7 @@ describe("P1–P3 — celular: a lupa da pilha abre a barra em cima do teclado (
     // a linha do filtro continua no lugar; a pilha sai enquanto a barra está aberta
     expect(screen.getByTestId("mk-ferramentas-da-lista")).toBeTruthy();
     expect(screen.queryByTestId("mk-dial")).toBeNull();
-    fireEvent.click(within(barra).getByTestId("mk-pesquisa-teclado-cancelar"));
+    fireEvent.keyDown(campo, { key: "Escape" }); // D-PROD-564: sem o X redondo; o Esc cancela
     expect(screen.queryByRole("search")).toBeNull();
     expect(screen.getByTestId("busca-da-tela").getAttribute("aria-expanded")).toBe("false");
     // o "Cancelar" volta ao que estava aplicado (nada): a busca continua vazia

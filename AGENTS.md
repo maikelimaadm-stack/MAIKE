@@ -133,6 +133,10 @@ Para adicionar uma página ou entidade:
 
 ## Armadilhas
 
+- **Padrão nativo do iPhone (R16).** Tela nova usa as pontes de `src/lib/nativo/*`
+  (topo, abas, menu suspenso, lista, chave, data, diálogo, vibração), nunca uma
+  imitação na web. Mudança em `ios/App/App/*.swift` só aparece com build novo do
+  iOS. Lista conferível em `docs/engineering/APP-ANDROID-IOS.md`.
 - **`base44/` é a especificação de origem.** Não altere o desenho de um schema
   preservado. Excluir schema fora do escopo é permitido por D-PROD-02.
 - **Nenhum schema ou function Base44 novo.** A Base44 só sai (D-PROD-04).

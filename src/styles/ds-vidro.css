@@ -1,8 +1,8 @@
 /* Design System G3 (D-PROD-462), fase 5 — vidro nas barras flutuantes.
  *
- * Vidro SÓ em três lugares (valores do G3, tokens em ds-tokens.css):
+ * Vidro SÓ nestes lugares (valores do G3, tokens em ds-tokens.css):
  *   1. cabeçalho do computador (header.mk-topnav-header, >= 1024px): --ds-vidro + --ds-blur, colado no topo;
- *   2. menu superior (nav.mk-topnav, >= 1024px): --ds-vidro + --ds-blur, raio --ds-r-nav, sombra --ds-s-barra;
+ *   2. (D-PROD-564: o menu superior saiu; o menu lateral é sólido, em mk-menu-lateral.css);
  *   3. celular (< 768px): cabeçalho .mk-mhdr (cartão de vidro --ds-vidro-barra + --ds-blur, raio
  *      --ds-r-header-cel) e barra de baixo da navegação (.mk-tabbar, --ds-vidro-baixo).
  * O par Cancelar/Salvar NÃO tem fundo atrás (pedido do proprietário: sem a pílula branca): no computador e no
@@ -70,7 +70,7 @@ html.ds-sem-vidro:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   }
 }
 
-/* ── 1 e 2. Computador: cabeçalho e menu superior de vidro, colados no topo e nas laterais (D-PROD-462 ajuste) ──────────────── */
+/* ── 1. Computador: cabeçalho de vidro, colado no topo e nas laterais (D-PROD-462 ajuste) ──────────────── */
 @media (min-width: 1024px) {
   /* D-PROD-462 (ajuste do topo): o cabeçalho encosta na borda de cima e nas laterais, como antes do DS. */
   :where(header.mk-topnav-header):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
@@ -82,26 +82,6 @@ html.ds-sem-vidro:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
     box-shadow: var(--ds-s-header) !important;
     -webkit-backdrop-filter: var(--ds-blur) !important;
     backdrop-filter: var(--ds-blur) !important;
-  }
-  /* D-PROD-462 (ajuste do topo): o menu fica colado embaixo do cabeçalho, cantos de cima retos e os de baixo
-     arredondados (--ds-r-nav = 18px): um bloco só, cabeçalho + menu, pendurado no topo. */
-  :where(nav.mk-topnav):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-    position: relative;
-    z-index: 20;
-    margin: 0 !important;
-    border: 0 solid var(--ds-vidro-borda) !important;
-    border-bottom-width: 1px !important;
-    border-radius: 0 0 var(--ds-r-nav) var(--ds-r-nav) !important;
-    background: var(--ds-vidro) !important;
-    box-shadow: var(--ds-s-barra) !important;
-    -webkit-backdrop-filter: var(--ds-blur) !important;
-    backdrop-filter: var(--ds-blur) !important;
-  }
-  /* menu escondido pelo olho: some de verdade (sem a cápsula vazia) */
-  :where(nav.mk-topnav.mk-topnav--oculto):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-    margin-top: 0 !important;
-    border-width: 0 !important;
-    box-shadow: none !important;
   }
 }
 

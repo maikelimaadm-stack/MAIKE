@@ -1,6 +1,7 @@
 import React from "react";
 import { Zap } from "lucide-react";
-import FolhaDeMenu, { ICONE_DO_SIMBOLO, secoesDoMenu } from "@/components/common/FolhaDeMenu";
+import { ICONE_DO_SIMBOLO, secoesDoMenu } from "@/components/common/FolhaDeMenu";
+import MenuSuspenso from "@/components/common/MenuSuspenso";
 
 /**
  * D-PROD-491 — o botão "⋯" do cabeçalho do celular, com o menu da tela aberta (hoje, o das listas).
@@ -18,6 +19,10 @@ import FolhaDeMenu, { ICONE_DO_SIMBOLO, secoesDoMenu } from "@/components/common
  *
  * D-PROD-523 — o mesmo botão serve para a escolha da visualização (Tabela, Lista, Registro), em cima do botão de Novo:
  * outro ícone, outro nome e outra folha, com as mesmas linhas e o mesmo ✓.
+ *
+ * D-PROD-564 — o proprietário: "botão de mais opções você vai colocar menu suspenso". O ⚡ abre o menu suspenso padrão
+ * (`MenuSuspenso`) preso a ele, não mais uma folha: no app do iPhone, o pop-up do sistema; no resto, o da página, com o
+ * fundo cinza agrupado e os grupos brancos da folha da conta.
  *
  * @typedef {import("@/lib/nativo/topoNativoIos").ItemDeMenu} ItemDeMenu
  */
@@ -42,32 +47,14 @@ export default function MenuDaTela({
   icone = null,
   testId = "menu-da-tela",
 }) {
-  const [aberto, setAberto] = React.useState(false);
-  if (!secoesDoMenu(menu.itens).length) return null;
-
   return (
-    <>
-      <button
-        type="button"
-        className={className}
-        aria-label={rotulo}
-        title={rotulo}
-        aria-haspopup="dialog"
-        aria-expanded={aberto}
-        data-testid={testId}
-        onClick={() => setAberto(true)}
-      >
-        {icone ?? <Zap aria-hidden="true" />}
-      </button>
-      <FolhaDeMenu
-        aberta={aberto}
-        aoFechar={() => setAberto(false)}
-        titulo={titulo}
-        itens={menu.itens}
-        aoEscolher={menu.aoEscolher}
-        iconeDe={menu.iconeDe}
-        testId={`${testId}-itens`}
-      />
-    </>
+    <MenuSuspenso
+      menu={menu}
+      rotulo={rotulo}
+      titulo={titulo}
+      className={className}
+      icone={icone ?? <Zap aria-hidden="true" />}
+      testId={testId}
+    />
   );
 }

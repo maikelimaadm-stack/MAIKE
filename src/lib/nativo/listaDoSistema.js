@@ -11,6 +11,12 @@
  * do build seguinte ao 1.0 (19) o sistema abre sempre pela metade e sobe inteiro ao tocar na pesquisa; no app
  * já instalado, lista curta abre pela metade e lista com pesquisa ainda abre inteira.
  *
+ * D-PROD-564 — o padrão do sistema nas linhas: `simbolo` (o símbolo do sistema à esquerda do nome) e `tipo: "chave"`
+ * com `ligado` (a chave liga/desliga do sistema; cada troca chama `aoChavear` na hora, sem fechar a folha; numa lista
+ * só de chaves a folha fecha no Concluir e não tem pesquisa). `pesquisa` força (true) ou tira (false) o campo de
+ * pesquisa do sistema; sem ela vale a regra da lista longa (os seletores não a mandam: D-PROD-494). Só o app que anuncia o recurso `chave` desenha a chave
+ * (`listaComChaveDisponivel`): quem a usa pergunta antes e, sem ela, fica com a chave da página.
+ *
  * Este arquivo não pergunta pela plataforma: quem sabe se o app instalado traz a lista é `abasNativasIos.js`.
  */
 import { isValidElement, useEffect, useRef, useState } from "react";
@@ -20,9 +26,12 @@ import {
   corDaAbaAtiva,
   coresDoSalvar,
   fecharListaNativa,
+  listaComChaveDisponivel,
   listaDoSistemaDisponivel,
   ouvirListaNativa,
 } from "./abasNativasIos.js";
+
+export { listaComChaveDisponivel };
 
 const calado = () => {};
 
@@ -31,7 +40,7 @@ export const LIMITE_SEM_PESQUISA = 7;
 
 /**
  * @typedef {{ id: string, rotulo: string, detalhe?: string | null, desativada?: boolean, grupo?: string | null,
- *   busca?: string | null }} OpcaoDoSistema
+ *   busca?: string | null, simbolo?: string | null, tipo?: "chave" | null, ligado?: boolean }} OpcaoDoSistema
  *
  * @typedef {object} PedidoDeLista
  * @property {boolean} aberta o seletor está aberto no celular
@@ -40,6 +49,8 @@ export const LIMITE_SEM_PESQUISA = 7;
  * @property {string[]} [marcados]
  * @property {boolean} [multipla] marca vários: cada toque chama `aoMarcar`; a folha só fecha no OK
  * @property {boolean} [remota] a pesquisa é da página (lista que vem do servidor aos poucos)
+ * @property {boolean} [pesquisa] D-PROD-564: com o campo de pesquisa do sistema (true) ou sem ele (false); sem
+ *   valor, só a lista longa ou do servidor tem pesquisa
  * @property {boolean} [carregando]
  * @property {boolean} [temMais]
  * @property {string} [dica] texto do campo de pesquisa
@@ -56,6 +67,7 @@ export const LIMITE_SEM_PESQUISA = 7;
  * @property {(termo: string) => void} [aoAcao]
  * @property {(texto: string) => void} [aoPesquisar]
  * @property {() => void} [aoPedirMais]
+ * @property {(id: string, ligado: boolean) => void} [aoChavear] D-PROD-564: a pessoa trocou a chave de uma linha
  * @property {() => void} aoFechar a folha fechou (com ou sem escolha): o seletor volta ao estado fechado
  */
 
@@ -81,6 +93,8 @@ function opcoesParaOSistema(opcoes) {
     ...(o.desativada ? { desativada: true } : {}),
     ...(o.grupo ? { grupo: String(o.grupo) } : {}),
     ...(o.busca ? { busca: String(o.busca) } : {}),
+    ...(o.simbolo ? { simbolo: String(o.simbolo) } : {}),
+    ...(o.tipo === "chave" ? { tipo: "chave", ligado: Boolean(o.ligado) } : {}),
   }));
 }
 
@@ -93,7 +107,9 @@ const idsParaOSistema = (ids) => (ids || []).map((v) => String(v ?? ""));
  */
 export function descreverLista(p) {
   // D-PROD-488: o Concluir da lista que marca vários é o verde do Salvar, com o ✓ escuro.
-  const salvar = p.multipla ? coresDoSalvar() : {};
+  // D-PROD-564: a lista só de chaves também fecha no Concluir.
+  const soChaves = (p.opcoes || []).length > 0 && (p.opcoes || []).every((o) => o.tipo === "chave");
+  const salvar = p.multipla || soChaves ? coresDoSalvar() : {};
   return {
     titulo: String(p.titulo || ""),
     opcoes: opcoesParaOSistema(p.opcoes),
@@ -101,7 +117,11 @@ export function descreverLista(p) {
     multipla: Boolean(p.multipla),
     // D-PROD-501: pesquisa só em lista longa ou que vem do servidor. O app instalado até o build 1.0 (19)
     // abria inteira toda lista com pesquisa; dali em diante a folha abre sempre pela metade.
-    pesquisa: Boolean(p.remota) || (p.opcoes || []).length > LIMITE_SEM_PESQUISA,
+    // D-PROD-564: `pesquisa` explícita manda (true força, false tira); a lista só de chaves não pesquisa.
+    pesquisa:
+      typeof p.pesquisa === "boolean"
+        ? p.pesquisa
+        : !soChaves && (Boolean(p.remota) || (p.opcoes || []).length > LIMITE_SEM_PESQUISA),
     remota: Boolean(p.remota),
     carregando: Boolean(p.carregando),
     temMais: Boolean(p.temMais),
@@ -168,6 +188,9 @@ export function useListaDoSistema(p) {
       },
       aoPedirMais: () => {
         if (vivo) agora().aoPedirMais?.();
+      },
+      aoChavear: (id, ligado) => {
+        if (vivo) agora().aoChavear?.(id, ligado);
       },
     })
       .then((desliga) => {

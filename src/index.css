@@ -16,6 +16,8 @@
 @import "./styles/mk-cartoes.css";
 @import "./styles/mk-unificado.css";
 @import "./styles/mk-topnav.css";
+/* D-PROD-564: menu lateral do computador, avatar da conta e os menus suspensos da folha da conta. */
+@import "./styles/mk-menu-lateral.css";
 @import "./styles/base1-design-tokens.css";
 @import "./styles/base1-design.css";
 @import "./styles/base1-paleta-tailwind.css";
@@ -47,6 +49,8 @@
 @import "./styles/ds-padrao-sistema.css";
 /* G4 (Tarefa B): aparência por plataforma, sempre sob html[data-ds-interacao-host]. */
 @import "./styles/ds-plataformas.css";
+/* D-PROD-564: listas do Base1 num padrão só (janelas cinzas com grupos brancos, menus suspensos, linhas da tabela, caixa de marcar). */
+@import "./styles/mk-listas-padrao.css";
 @import "./styles/ds-legado.css";
 
 @tailwind base;

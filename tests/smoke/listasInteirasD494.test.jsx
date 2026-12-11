@@ -516,7 +516,7 @@ describe("D-PROD-494 — travas de código", () => {
     // rápido (é um formulário: o teclado sobe). As folhas de menu escolhem a altura pelo tamanho (`initialLarge={...}`).
     const AINDA_GRANDES = [
       "src/components/common/CadastroRapidoSheet.jsx",
-      "src/components/mapa/MapaFiltroSelecao.jsx",
+      // D-PROD-564: os filtros do mapa no celular abrem num menu suspenso, sem folha.
       "src/components/mapa/MapaFiltrosPainel.jsx",
       "src/components/mapa/detalhes-lote/AbaHistorico.jsx",
       "src/components/mapa/detalhes-lote/FiltroHistorico.jsx",

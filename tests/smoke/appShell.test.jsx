@@ -196,24 +196,26 @@ describe('SHELL — a página do mapa vive dentro do shell', () => {
     expect(screen.getByRole('navigation', { name: /navegação inferior/i })).toBeInTheDocument();
   });
 
+  // D-PROD-564: o menu do computador é lateral; "oculto" agora recolhe o menu num trilho de ícones.
   it('SHELL4 — com menu visível, os módulos do desktop estão acessíveis', async () => {
     localStorage.setItem('menu_oculto', 'false');
     await renderShell();
-    const menuDesktop = await screen.findByRole('navigation', { name: /módulos/i });
-    expect(menuDesktop.className).not.toMatch(/md:h-0/);
+    const menuDesktop = await screen.findByRole('navigation', { name: /menu lateral/i });
+    expect(menuDesktop.closest('[data-testid="menu-lateral"]')?.getAttribute('data-recolhido')).toBe('false');
+    expect(within(menuDesktop).getAllByRole('button', { name: /Mapa|Manejo/ }).length).toBeGreaterThan(0);
   });
 
-  it('SHELL5 — com menu oculto, o botão de reabrir continua acessível', async () => {
+  it('SHELL5 — com menu recolhido, o botão de expandir continua acessível', async () => {
     localStorage.setItem('menu_oculto', 'true');
     await renderShell();
-    expect(await screen.findByRole('button', { name: /mostrar menu principal/i })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /expandir menu lateral/i })).toBeInTheDocument();
   });
 
   it('SHELL5b — valor inválido em menu_oculto cai no default seguro', async () => {
     localStorage.setItem('menu_oculto', 'talvez');
     await renderShell();
-    // Default seguro = menu visível, com o botão de ocultar disponível.
-    expect(await screen.findByRole('button', { name: /ocultar menu principal/i })).toBeInTheDocument();
+    // Default seguro = menu aberto, com o botão de recolher disponível.
+    expect(await screen.findByRole('button', { name: /recolher menu lateral/i })).toBeInTheDocument();
   });
 });
 

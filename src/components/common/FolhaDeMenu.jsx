@@ -3,6 +3,7 @@ import {
   Building2,
   Check,
   ChevronRight,
+  ChevronsUpDown,
   CircleHelp,
   CloudDownload,
   Columns3,
@@ -26,6 +27,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import MobileSheet from "@/components/common/MobileSheet";
+import MenuPresoAoCampo, { useMenuPresoAoCampo } from "@/components/common/MenuPresoAoCampo";
 
 /**
  * D-PROD-495 — o menu do celular é uma folha só, no modelo do Design System: cor cheia (sem vidro), as linhas em
@@ -42,7 +44,12 @@ import MobileSheet from "@/components/common/MobileSheet";
  * D-PROD-537 — `ficaAberta`: a linha não fecha a folha ao tocar (a página pública abre no navegador interno do sistema
  * por cima dela, e fechar o navegador volta a esta folha).
  *
- * @typedef {import("@/lib/nativo/topoNativoIos").ItemDeMenu & { valor?: string, abre?: boolean, avatar?: string, centro?: boolean, ficaAberta?: boolean }} ItemDaFolha
+ * D-PROD-564 — `suspenso`: a linha abre um menu suspenso preso a ela (no app do iPhone, o pop-up do sistema; no resto,
+ * o da página — `MenuPresoAoCampo`), com o ✓ na opção atual, sem trocar de folha. A folha fica aberta e a escolha
+ * chega em `aoEscolher` com o id da opção (ex.: "Trocar empresa" e "Tema" da folha da conta).
+ *
+ * @typedef {{ titulo?: string, opcoes: { id: string, rotulo: string, desativada?: boolean }[], marcado?: string | null }} SuspensoDaLinha
+ * @typedef {import("@/lib/nativo/topoNativoIos").ItemDeMenu & { valor?: string, abre?: boolean, avatar?: string, centro?: boolean, ficaAberta?: boolean, suspenso?: SuspensoDaLinha }} ItemDaFolha
  */
 
 /** O ícone da página de cada símbolo que os menus usam (o item que a tela deu com ícone usa o dela). */
@@ -68,6 +75,21 @@ export const ICONE_DO_SIMBOLO = Object.freeze({
   "hand.raised": Hand,
   "questionmark.circle": CircleHelp,
 });
+
+/**
+ * A linha pelo id, também dentro das seções.
+ * @param {ItemDaFolha[]} itens
+ * @param {string} id
+ * @returns {ItemDaFolha | null}
+ */
+function achar(itens, id) {
+  for (const item of itens ?? []) {
+    if (item.id === id) return item;
+    const dentro = item.filhos?.length ? achar(/** @type {ItemDaFolha[]} */ (item.filhos), id) : null;
+    if (dentro) return dentro;
+  }
+  return null;
+}
 
 /**
  * As seções do menu: cada item com filhos é uma seção (com o título dele); um item solto vira uma seção de um item só.
@@ -119,9 +141,31 @@ export function gruposDaFolha(itens) {
  */
 export default function FolhaDeMenu({ aberta, aoFechar, titulo, itens, aoEscolher, iconeDe = undefined, cabecalho = null, rodape = null, testId = undefined, pesquisa = undefined }) {
   const [termo, setTermo] = React.useState("");
+  const raizRef = React.useRef(/** @type {HTMLDivElement | null} */ (null));
+  const [suspensoId, setSuspensoId] = React.useState(/** @type {string | null} */ (null));
   React.useEffect(() => {
-    if (!aberta) setTermo("");
+    if (!aberta) {
+      setTermo("");
+      setSuspensoId(null);
+    }
   }, [aberta]);
+  /** @type {ItemDaFolha | null} */
+  const linhaDoSuspenso = suspensoId ? achar(itens, suspensoId) : null;
+  const suspenso = linhaDoSuspenso?.suspenso || null;
+  const linhaDoMenu = () =>
+    /** @type {HTMLElement | null} */ (
+      Array.from(raizRef.current?.querySelectorAll("[data-item]") ?? []).find((linha) => linha.getAttribute("data-item") === suspensoId) ?? null
+    );
+  const fecharSuspenso = () => setSuspensoId(null);
+  const suspensoNaPagina = useMenuPresoAoCampo({
+    aberto: Boolean(aberta && suspenso),
+    ancora: linhaDoMenu,
+    opcoes: suspenso?.opcoes ?? [],
+    marcado: suspenso?.marcado ?? null,
+    titulo: suspenso?.titulo || linhaDoSuspenso?.titulo || "",
+    aoEscolher: aoEscolher,
+    aoFechar: fecharSuspenso,
+  });
   const normalizar = (/** @type {string} */ t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const filtro = normalizar(termo.trim());
   const secoes = gruposDaFolha(itens)
@@ -156,7 +200,7 @@ export default function FolhaDeMenu({ aberta, aoFechar, titulo, itens, aoEscolhe
       initialLarge={pesquisa ? true : altura > 440}
       concluir
     >
-      <div className="mk-fm" role="menu" aria-label={titulo} data-testid={testId}>
+      <div ref={raizRef} className="mk-fm" role="menu" aria-label={titulo} data-testid={testId}>
         {pesquisa ? (
           <label className="mk-fm__pesquisa">
             <Search aria-hidden="true" />
@@ -197,7 +241,13 @@ export default function FolhaDeMenu({ aberta, aoFechar, titulo, itens, aoEscolhe
                         item.avatar && "is-perfil",
                       )}
                       data-item={item.id}
+                      aria-haspopup={item.suspenso ? "menu" : undefined}
+                      aria-expanded={item.suspenso ? suspensoId === item.id : undefined}
                       onClick={() => {
+                        if (item.suspenso) {
+                          setSuspensoId(suspensoId === item.id ? null : item.id);
+                          return;
+                        }
                         if (!item.ficaAberta) aoFechar();
                         aoEscolher(item.id);
                       }}
@@ -218,6 +268,8 @@ export default function FolhaDeMenu({ aberta, aoFechar, titulo, itens, aoEscolhe
                       {item.valor ? <span className="mk-fm__valor">{item.valor}</span> : null}
                       {item.marcado ? (
                         <Check className="mk-fm__marca" aria-hidden="true" />
+                      ) : item.suspenso ? (
+                        <ChevronsUpDown className="mk-fm__seta mk-fm__seta--suspenso" aria-hidden="true" />
                       ) : item.abre ? (
                         <ChevronRight className="mk-fm__seta" aria-hidden="true" />
                       ) : null}
@@ -230,6 +282,19 @@ export default function FolhaDeMenu({ aberta, aoFechar, titulo, itens, aoEscolhe
         })}
         {rodape}
       </div>
+      {suspenso ? (
+        <MenuPresoAoCampo
+          aberto={suspensoNaPagina}
+          aoFechar={fecharSuspenso}
+          ancora={linhaDoMenu}
+          rotulo={suspenso.titulo || linhaDoSuspenso?.titulo || ""}
+          opcoes={suspenso.opcoes}
+          marcado={suspenso.marcado ?? null}
+          aoEscolher={aoEscolher}
+          className="mk-fm__suspenso"
+          testId={`suspenso-${suspensoId}`}
+        />
+      ) : null}
     </MobileSheet>
   );
 }

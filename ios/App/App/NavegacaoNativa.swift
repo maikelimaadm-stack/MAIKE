@@ -352,14 +352,16 @@ public class NavegacaoNativaPlugin: CAPPlugin, CAPBridgedPlugin {
 
     /// D-PROD-485 — o que este build do app sabe fazer além das barras. A página pergunta uma vez, ao abrir.
     /// D-PROD-488 — `esmaecer`: as barras escurecem com o fundo de uma janela da página.
+    /// D-PROD-564 — `chave`: a lista desenha linhas com a chave liga/desliga do sistema (evento "listaChaveou").
     @objc func recursos(_ call: CAPPluginCall) {
-        call.resolve(["lista": 1, "esmaecer": 1, "menu": 1])
+        call.resolve(["lista": 1, "esmaecer": 1, "menu": 1, "chave": 1])
     }
 
     /// D-PROD-485 — abre a lista de opções do sistema e devolve a escolha.
-    /// `{ titulo, opcoes: [{ id, rotulo, detalhe, desativada, grupo, busca }], marcados, multipla, pesquisa, remota,
-    ///    carregando, temMais, dica, vazio, limpar, acao, rodape, maiusculas, cor, termo, focar }`
-    /// → `{ ids }` | `{ limpou }` | `{ acao, termo }` | `{ cancelou }`
+    /// `{ titulo, opcoes: [{ id, rotulo, detalhe, desativada, grupo, busca, tipo, ligado, simbolo }], marcados, multipla,
+    ///    pesquisa, remota, carregando, temMais, dica, vazio, limpar, acao, rodape, maiusculas, cor, termo, focar }`
+    /// → `{ ids }` | `{ limpou }` | `{ acao, termo }` | `{ cancelou }` | `{ fechou }` (lista só de chaves)
+    /// D-PROD-564: com a folha aberta, cada troca de chave avisa a página: "listaChaveou" `{ id, ligado }`.
     @objc func abrirLista(_ call: CAPPluginCall) {
         var pedido = PedidoDeLista()
         pedido.titulo = call.getString("titulo") ?? ""

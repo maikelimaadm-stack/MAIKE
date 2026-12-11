@@ -30,12 +30,15 @@ const NavegacaoNativa = new Proxy(
   },
 );
 
-/** O símbolo do sistema de cada aba (o mesmo desenho do ícone da barra da página). */
+/**
+ * O símbolo do sistema de cada aba (o mesmo desenho do ícone da barra da página). D-PROD-564: "Módulos" é a grade
+ * (o ícone da página também) e "Entradas" usa as ripas da cerca (o ícone da tela Entrada de animais).
+ */
 export const SIMBOLO_DA_ABA = Object.freeze({
   inicio: "house",
   "pec-mapa-geral": "map",
-  __modulos: "folder",
-  "pec-lotes": "square.grid.2x2",
+  __modulos: "square.grid.2x2",
+  "pec-lotes": "rectangle.split.3x1",
   "pec-bebedouros": "drop",
 });
 
@@ -225,10 +228,17 @@ let temLista = false;
 let temEsmaecer = false;
 /** D-PROD-505 — o app instalado abre o pop-up do sistema preso a um botão da página? */
 let temMenu = false;
+/** D-PROD-564 — a lista do app instalado desenha linhas com a chave liga/desliga do sistema? */
+let temChave = false;
 
 /** O app do iPhone instalado abre o pop-up do sistema preso a um botão (D-PROD-505)? */
 export function menuDoSistemaDisponivel() {
   return temMenu;
+}
+
+/** A lista do sistema do app instalado desenha linhas com a chave liga/desliga do sistema (D-PROD-564)? */
+export function listaComChaveDisponivel() {
+  return temLista && temChave;
 }
 
 /** O app do iPhone instalado traz a lista de opções do sistema? */
@@ -250,12 +260,14 @@ export function conferirRecursosNativos() {
       temLista = Number(r?.lista) >= 1;
       temEsmaecer = Number(r?.esmaecer) >= 1;
       temMenu = Number(r?.menu) >= 1;
+      temChave = Number(r?.chave) >= 1;
       return temLista;
     })
     .catch(() => {
       temLista = false;
       temEsmaecer = false;
       temMenu = false;
+      temChave = false;
       return false;
     });
 }
@@ -269,10 +281,11 @@ export const fecharListaNativa = () => NavegacaoNativa.fecharLista();
 export const abrirMenuNativo = (pedido) => NavegacaoNativa.abrirMenu(pedido);
 
 /**
- * @param {{ aoMarcar: (ids: string[]) => void, aoPesquisar: (texto: string) => void, aoPedirMais: () => void }} p
+ * @param {{ aoMarcar: (ids: string[]) => void, aoPesquisar: (texto: string) => void, aoPedirMais: () => void,
+ *   aoChavear?: (id: string, ligado: boolean) => void }} p `aoChavear`: D-PROD-564, a troca de uma chave da lista
  * @returns {Promise<() => void>} desliga
  */
-export async function ouvirListaNativa({ aoMarcar, aoPesquisar, aoPedirMais }) {
+export async function ouvirListaNativa({ aoMarcar, aoPesquisar, aoPedirMais, aoChavear }) {
   const marcou = await NavegacaoNativa.addListener("listaMarcou", (/** @type {any} */ e) => {
     if (e && Array.isArray(e.ids)) aoMarcar(e.ids.map(String));
   });
@@ -280,8 +293,13 @@ export async function ouvirListaNativa({ aoMarcar, aoPesquisar, aoPedirMais }) {
     aoPesquisar(typeof e?.texto === "string" ? e.texto : "");
   });
   const pediuMais = await NavegacaoNativa.addListener("listaPediuMais", () => aoPedirMais());
+  const chaveou = aoChavear
+    ? await NavegacaoNativa.addListener("listaChaveou", (/** @type {any} */ e) => {
+        if (e && typeof e.id === "string") aoChavear(e.id, Boolean(e.ligado));
+      })
+    : null;
   return () => {
-    for (const ouvinte of [marcou, pesquisou, pediuMais]) {
+    for (const ouvinte of [marcou, pesquisou, pediuMais, chaveou]) {
       try {
         ouvinte?.remove?.();
       } catch {

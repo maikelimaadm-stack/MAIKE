@@ -102,8 +102,8 @@ describe('D-PROD-326 — filtros e camadas por aba', () => {
     for (const campo of ['Setor', 'Situação', 'Prioridade', 'Responsável', 'Prazo']) expect(screen.getByRole('combobox', { name: campo }), campo).toBeTruthy();
     expect(screen.queryByRole('combobox', { name: 'Tipo de Cultura' })).toBeNull();
     expect(screen.queryByRole('combobox', { name: 'Categoria' })).toBeNull();
-    expect(screen.queryByRole('checkbox', { name: 'Lotes' })).toBeNull();
-    expect(screen.queryByRole('checkbox', { name: 'Cochos' })).toBeNull();
+    expect(screen.queryByRole('switch', { name: 'Lotes' })).toBeNull();
+    expect(screen.queryByRole('switch', { name: 'Cochos' })).toBeNull();
 
     // O filtro de lote ligado (BOI) não conta aqui; o de tarefa conta e o "limpar" só limpa os da aba.
     render(acao());
@@ -119,7 +119,7 @@ describe('D-PROD-326 — filtros e camadas por aba', () => {
   it('ABA-05b aba Pontos: só o filtro de lote ligado não acende o "limpar"', () => {
     const { acao } = montarPainel({ foco: 'pastos' });
     expect(screen.queryByText('Filtros de Categorias de Manejo')).toBeNull();
-    expect(screen.getByRole('checkbox', { name: 'Cochos' })).toBeTruthy();
+    expect(screen.getByRole('switch', { name: 'Cochos' })).toBeTruthy();
     render(acao());
     expect(screen.getByRole('button', { name: 'Limpar filtros' }).hasAttribute('disabled')).toBe(true);
   });
@@ -129,6 +129,6 @@ describe('D-PROD-326 — filtros e camadas por aba', () => {
     expect(screen.getByText('Filtros de Áreas')).toBeTruthy();
     expect(screen.getByText('Filtros de Categorias de Manejo')).toBeTruthy();
     expect(screen.queryByText('Filtros de Tarefas')).toBeNull();
-    expect(screen.getByRole('checkbox', { name: 'Tarefas' })).toBeTruthy();
+    expect(screen.getByRole('switch', { name: 'Tarefas' })).toBeTruthy();
   });
 });

@@ -51,7 +51,7 @@ describe("V1: arquivo e higiene", () => {
 describe("V2: vidro só nas barras flutuantes", () => {
   const PERMITIDOS = [
     "header.mk-topnav-header",
-    "nav.mk-topnav",
+    // D-PROD-564: o menu superior (nav.mk-topnav) saiu; o menu lateral é sólido.
     // D-PROD-524: o cabeçalho do celular saiu da lista; ficou sem cartão e sem desfoque, como a barra do iPhone.
     ".mk-tabbar",
     // D-PROD-559: a pesquisa em cima do teclado (a cápsula e o X redondo) também é barra flutuante de vidro.
@@ -67,11 +67,11 @@ describe("V2: vidro só nas barras flutuantes", () => {
   it("valores do G3: cabeçalho/menu --ds-vidro, cabeçalho do celular sem cartão (D-PROD-524); o par Cancelar/Salvar sem fundo atrás", () => {
     const corpo = (/** @type {string} */ trecho) => regras(limpo).find((r) => r.seletor.includes(trecho))?.corpo ?? "";
     expect(corpo(":where(header.mk-topnav-header)")).toContain("background: var(--ds-vidro) !important");
-    // D-PROD-462 (ajuste do topo): cabeçalho colado no topo e nas laterais (raio 0); menu colado embaixo,
-    // cantos de cima retos e os de baixo arredondados com --ds-r-nav.
+    // D-PROD-462 (ajuste do topo): cabeçalho colado no topo e nas laterais (raio 0). D-PROD-564: o menu de baixo
+    // dele (o menu superior) saiu — o menu do computador é lateral e sólido.
     expect(corpo(":where(header.mk-topnav-header)")).toContain("border-radius: 0 !important");
     expect(corpo(":where(header.mk-topnav-header)")).toContain("margin: 0 !important");
-    expect(corpo(":where(nav.mk-topnav)")).toContain("border-radius: 0 0 var(--ds-r-nav) var(--ds-r-nav) !important");
+    expect(limpo).not.toContain("nav.mk-topnav");
     // sem a pílula atrás do par Cancelar/Salvar no computador e no tablet (pedido do proprietário)
     expect(limpo).not.toContain(".ds-barra-acoes");
     expect(ler("src/components/cadastro/base1/CadastroListaChrome.jsx")).not.toContain("ds-barra-acoes");

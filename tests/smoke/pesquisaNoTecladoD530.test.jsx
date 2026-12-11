@@ -141,7 +141,7 @@ describe("T3 — a lupa abre a barra em cima do teclado", () => {
     expect(campo().getAttribute("placeholder")).toBe("Buscar…");
     expect(screen.queryByRole("dialog", { name: "Pesquisar" })).toBeNull();
     expect(screen.queryByTestId("mk-dial")).toBeNull();
-    fireEvent.click(screen.getByTestId("mk-pesquisa-teclado-cancelar"));
+    fireEvent.keyDown(campo(), { key: "Escape" }); // D-PROD-564: sem o X redondo; o Esc cancela
     expect(screen.queryByTestId("mk-pesquisa-teclado")).toBeNull();
     expect(screen.getByTestId("mk-dial")).toBeTruthy();
   });
@@ -187,7 +187,7 @@ describe("T5 — o \"Cancelar\"", () => {
       vi.advanceTimersByTime(ESPERA_DA_PESQUISA_MS);
     });
     expect(espioes.aplicar).toHaveBeenLastCalledWith("bra");
-    fireEvent.click(screen.getByTestId("mk-pesquisa-teclado-cancelar"));
+    fireEvent.keyDown(campo(), { key: "Escape" }); // D-PROD-564: sem o X redondo; o Esc cancela
     expect(espioes.mudar).toHaveBeenLastCalledWith("angus");
     expect(espioes.aplicar).toHaveBeenLastCalledWith("angus");
     expect(screen.queryByTestId("mk-pesquisa-teclado")).toBeNull();
@@ -204,7 +204,7 @@ describe("T5 — o \"Cancelar\"", () => {
     const espioes = montar();
     fireEvent.click(lupa());
     fireEvent.change(campo(), { target: { value: "can" } });
-    fireEvent.click(screen.getByTestId("mk-pesquisa-teclado-cancelar"));
+    fireEvent.keyDown(campo(), { key: "Escape" }); // D-PROD-564: sem o X redondo; o Esc cancela
     expect(espioes.mudar).toHaveBeenLastCalledWith("");
     expect(espioes.aplicar).toHaveBeenLastCalledWith("");
     expect(lupa().classList.contains("is-filter-on")).toBe(false);

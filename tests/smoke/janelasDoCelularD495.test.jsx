@@ -238,7 +238,7 @@ describe("J2 — o ⚡ da tela (D-PROD-521: na linha das ferramentas da lista)",
     { id: "item:export", titulo: "Exportar (CSV)", simbolo: "square.and.arrow.down" },
   ];
 
-  it("J2a (D-PROD-521): o ⚡ mora na linha das ferramentas da lista, sem menu do sistema; o toque abre a folha da página em todo celular", async () => {
+  it("J2a (D-PROD-521/564): o ⚡ mora na linha das ferramentas da lista, sem menu do sistema; o toque abre o menu suspenso da página em todo celular", async () => {
     const aoEscolher = vi.fn();
     const { container } = render(
       <div>
@@ -263,7 +263,8 @@ describe("J2 — o ⚡ da tela (D-PROD-521: na linha das ferramentas da lista)",
     // D-PROD-521: nada de menu do sistema (o pop-up da D-PROD-506 saiu)
     expect(botao.hasAttribute("data-topo-menu")).toBe(false);
     expect(botao.hasAttribute("data-topo-simbolo")).toBe(false);
-    expect(botao.getAttribute("aria-haspopup")).toBe("dialog");
+    // D-PROD-564: o ⚡ abre o menu suspenso padrão (não mais uma folha)
+    expect(botao.getAttribute("aria-haspopup")).toBe("menu");
     expect(botao.getAttribute("aria-expanded")).toBe("false");
 
     // a barra do sistema do iPhone só lê o cabeçalho: o ⚡ não vai para ela
@@ -274,10 +275,9 @@ describe("J2 — o ⚡ da tela (D-PROD-521: na linha das ferramentas da lista)",
     await clicar(botao);
     const menu = screen.getByTestId("menu-da-tela-itens");
     expect(botao.getAttribute("aria-expanded")).toBe("true");
-    // a folha no modelo único: título à esquerda e "Concluído" à direita
-    const folhaAberta = /** @type {HTMLElement} */ (document.querySelector('.mk-sheet[aria-label="Mais opções"]'));
-    expect(folhaAberta.querySelector(".mk-sheet__head--concluir .mk-sheet__title")?.textContent).toBe("Mais opções");
-    expect(within(folhaAberta).getByTestId("folha-concluido").textContent).toBe("Concluído");
+    // D-PROD-564: o menu suspenso preso ao botão, no cinza agrupado (sem folha e sem "Concluído")
+    expect(menu.closest(".mk-ms-pop")).not.toBeNull();
+    expect(document.querySelector('.mk-sheet[aria-label="Mais opções"]')).toBeNull();
     expect(within(menu).getByText("Ver como")).toBeTruthy();
     expect(within(menu).getByRole("menuitemradio", { name: "Tabela" }).getAttribute("aria-checked")).toBe("true");
     await clicar(within(menu).getByRole("menuitemradio", { name: "Cartões" }));
@@ -581,58 +581,102 @@ describe("J6 — filtros do Mapa Geral", () => {
     );
   }
 
-  it("J6c: no celular o campo abre a lista inteira, com a caixa à direita; o ✓ conclui e o campo mostra a escolha", async () => {
+  it("J6c: D-PROD-564 — no celular o campo abre um menu suspenso preso a ele: marca vários sem fechar, 'Todos' limpa", async () => {
     render(<Campo />);
     const campo = screen.getByRole("combobox", { name: "Setor" });
+    expect(campo.getAttribute("aria-haspopup")).toBe("menu");
     expect(campo.getAttribute("aria-expanded")).toBe("false");
     await clicar(campo);
-    const aberta = /** @type {HTMLElement} */ (folha("Setor"));
-    expect(aberta.getAttribute("data-detent")).toBe("large");
-    // a janelinha presa ao campo não abre no celular
-    expect(document.querySelector(".mk-map-multi-popup")).toBeNull();
-    const linhas = [...aberta.querySelectorAll(".mk-map-multi-options label")];
-    expect(linhas.map((l) => l.textContent)).toEqual(["Todos", "Setor A", "Setor B"]);
-    for (const l of linhas) expect(l.lastElementChild?.getAttribute("type")).toBe("checkbox");
-    expect(/** @type {HTMLInputElement} */ (within(aberta).getByRole("checkbox", { name: "Todos" })).checked).toBe(true);
-
-    await clicar(within(aberta).getByRole("checkbox", { name: "Setor A" }));
-    await clicar(within(aberta).getByRole("checkbox", { name: "Setor B" }));
-    expect(folha("Setor")).not.toBeNull(); // marcar não fecha
-    expect(campo.textContent).toContain("2 selecionados");
-    await clicar(within(/** @type {HTMLElement} */ (folha("Setor"))).getByRole("checkbox", { name: "Todos" }));
-    expect(campo.textContent).toContain("Todos");
-    await clicar(within(/** @type {HTMLElement} */ (folha("Setor"))).getByRole("button", { name: "Concluir" }));
+    // nem a folha inteira nem a janelinha do computador: o menu preso ao campo
     expect(folha("Setor")).toBeNull();
+    expect(document.querySelector(".mk-map-multi-popup")).toBeNull();
+    const menu = screen.getByRole("menu", { name: "Setor" });
+    expect(campo.getAttribute("aria-expanded")).toBe("true");
+    const itens = within(menu).getAllByRole("menuitemcheckbox");
+    expect(itens.map((l) => l.textContent)).toEqual(["Todos", "Setor A", "Setor B"]);
+    expect(within(menu).getByRole("menuitemcheckbox", { name: "Todos" }).getAttribute("aria-checked")).toBe("true");
+
+    await clicar(within(menu).getByRole("menuitemcheckbox", { name: "Setor A" }));
+    await clicar(within(screen.getByRole("menu", { name: "Setor" })).getByRole("menuitemcheckbox", { name: "Setor B" }));
+    expect(screen.getByRole("menu", { name: "Setor" })).toBeTruthy(); // marcar não fecha
+    expect(campo.textContent).toContain("2 selecionados");
+    expect(within(screen.getByRole("menu", { name: "Setor" })).getByRole("menuitemcheckbox", { name: "Setor A" }).getAttribute("aria-checked")).toBe("true");
+    await clicar(within(screen.getByRole("menu", { name: "Setor" })).getByRole("menuitemcheckbox", { name: "Todos" }));
+    expect(campo.textContent).toContain("Todos");
+    await act(async () => {
+      fireEvent.keyDown(screen.getByRole("menu", { name: "Setor" }), { key: "Escape" });
+    });
+    expect(screen.queryByRole("menu", { name: "Setor" })).toBeNull();
   });
 
-  it("J6d: no app do iPhone a lista é a do sistema: marca vários, e 'Todos' é a linha de limpar a escolha", async () => {
-    await listaDoSistema(true);
+  it("J6d: D-PROD-564 — no app do iPhone com o pop-up do sistema e sem a lista, o menu é o dele: cada toque marca, 'Todos' limpa", async () => {
+    estado.plataforma = "ios";
+    estado.plugin.recursos = vi.fn(async () => ({ menu: 1 }));
+    await conferirRecursosNativos();
+    const respostas = [{ id: "a" }, { id: "todos" }];
+    estado.plugin.abrirMenu = vi.fn(async () => respostas.shift());
     const aoMudar = vi.fn();
     render(<Campo aoMudar={aoMudar} />);
     await clicar(screen.getByRole("combobox", { name: "Setor" }));
+    expect(estado.plugin.abrirMenu).toHaveBeenCalledTimes(1);
+    const pedido = estado.plugin.abrirMenu.mock.calls[0][0];
+    expect(pedido.titulo).toBe("Setor");
+    expect(pedido.opcoes).toEqual([
+      { id: "todos", titulo: "Todos", marcado: true },
+      { id: "a", titulo: "Setor A" },
+      { id: "b", titulo: "Setor B" },
+    ]);
+    // nem a lista inteira do sistema nem o menu da página abrem junto
+    expect(estado.plugin.abrirLista).not.toHaveBeenCalled();
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(aoMudar).toHaveBeenLastCalledWith(["a"]);
+
+    await clicar(screen.getByRole("combobox", { name: "Setor" }));
+    expect(estado.plugin.abrirMenu.mock.calls[1][0].opcoes[1]).toEqual({ id: "a", titulo: "Setor A", marcado: true });
+    expect(aoMudar).toHaveBeenLastCalledWith("todos");
+
+    // o sistema não abriu: abre o menu da página
+    estado.plugin.abrirMenu = vi.fn(async () => {
+      throw new Error("falhou");
+    });
+    await clicar(screen.getByRole("combobox", { name: "Setor" }));
+    expect(screen.getByRole("menu", { name: "Setor" })).toBeTruthy();
+  });
+
+  it("J6d2: D-PROD-564 (padrão do sistema) — com a lista do sistema, o campo abre a lista que marca vários, sem o pop-up", async () => {
+    estado.plataforma = "ios";
+    estado.plugin.recursos = vi.fn(async () => ({ lista: 1, menu: 1 }));
+    await conferirRecursosNativos();
+    estado.plugin.abrirMenu = vi.fn(async () => ({ cancelou: true }));
+    const aoMudar = vi.fn();
+    render(<Campo aoMudar={aoMudar} />);
+    await clicar(screen.getByRole("combobox", { name: "Setor" }));
+    expect(estado.plugin.abrirMenu).not.toHaveBeenCalled();
     expect(estado.plugin.abrirLista).toHaveBeenCalledTimes(1);
     const pedido = estado.plugin.abrirLista.mock.calls[0][0];
-    expect(pedido).toMatchObject({ titulo: "Setor", multipla: true, limpar: "Todos", marcados: [] });
-    expect(pedido.opcoes).toEqual([
-      { id: "a", rotulo: "Setor A" },
-      { id: "b", rotulo: "Setor B" },
+    expect(pedido.titulo).toBe("Setor");
+    expect(pedido.multipla).toBe(true);
+    expect(pedido.opcoes.map((/** @type {any} */ o) => [o.id, o.rotulo])).toEqual([
+      ["todos", "Todos"],
+      ["a", "Setor A"],
+      ["b", "Setor B"],
     ]);
-    // a folha da página não abre junto
-    expect(folha("Setor")).toBeNull();
-
+    expect(pedido.marcados).toEqual(["todos"]);
+    expect(screen.queryByRole("menu")).toBeNull();
+    // marcar uma opção tira o "Todos"; marcar o "Todos" limpa
     await act(async () => {
-      ouvintes.listaMarcou?.({ ids: ["a", "b"] });
+      ouvintes.listaMarcou({ ids: ["todos", "a"] });
     });
-    expect(aoMudar).toHaveBeenLastCalledWith(["a", "b"]);
-    // a linha "Todos" do sistema desmarca tudo: o filtro volta a ficar sem restrição
+    expect(aoMudar).toHaveBeenLastCalledWith(["a"]);
     await act(async () => {
-      ouvintes.listaMarcou?.({ ids: [] });
+      ouvintes.listaMarcou({ ids: ["todos", "a"] });
     });
     expect(aoMudar).toHaveBeenLastCalledWith("todos");
+    // o Concluir fecha a folha e o campo volta ao normal
     await act(async () => {
-      fim.resolver({ ids: [], fechou: true });
+      fim.resolver({ ids: ["todos"], fechou: true });
     });
-    expect(screen.getByRole("combobox", { name: "Setor" }).getAttribute("aria-expanded")).toBe("false");
+    expect(screen.getByRole("combobox", { name: "Setor" }).textContent).toContain("Todos");
   });
 
   it("J6e: no computador o campo continua abrindo a janela presa a ele", async () => {
@@ -747,8 +791,9 @@ describe("J8 — travas de código", () => {
     // a troca de empresa é uma lista de opções: a do sistema no iPhone, a folha da página no resto (pela metade, D-PROD-501)
     expect(layout).toMatch(/useListaDoSistema\(\{\s*aberta: celular && empresaSheetOpen,/);
     expect(layout).toMatch(/<MobileSheet open=\{empresaSheetOpen && !empresaNoSistema\} onClose=/);
-    // os itens da conta
-    for (const id of ['id: "empresa"', 'id: "configuracoes"', 'id: "sincronizacao"', 'id: "tema"', 'id: "sair"']) expect(layout, id).toContain(id);
+    // os itens da conta (D-PROD-564: sem as Configurações Gerais, que ficam no módulo Administração)
+    for (const id of ['id: "empresa"', 'id: "sincronizacao"', 'id: "tema"', 'id: "sair"']) expect(layout, id).toContain(id);
+    expect(layout).not.toContain('id: "configuracoes"');
   });
 
   it("J8d: as telas que tinham a folha de ações do sistema abrem a folha de menu", () => {

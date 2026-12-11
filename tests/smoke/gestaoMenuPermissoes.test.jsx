@@ -82,12 +82,13 @@ describe('GES-M1 — SSOT de menu, páginas e escopo', () => {
   it('grupo gestao-rural com exatamente as cinco telas', () => {
     const grupo = DEFAULT_MENU.find((m) => m.id === 'gestao-rural');
     expect(grupo.title).toBe('Gestão Rural');
-    expect(grupo.submenu).toEqual([
+    // D-PROD-564: o lançamento (dia a dia) primeiro, depois os cadastros; o `secao` só agrupa no desenho.
+    expect(grupo.submenu.map(({ id, title, url }) => ({ id, title, url }))).toEqual([
+      { id: 'ges-lancamentos-financeiros', title: 'Lançamentos Financeiros', url: 'LancamentosFinanceiros' },
       { id: 'ges-parceiros', title: 'Parceiros', url: 'Parceiros' },
       { id: 'ges-centros-custo', title: 'Centros de Custo', url: 'CentrosCusto' },
       { id: 'ges-centros-resultado', title: 'Centros de Resultado', url: 'CentrosResultado' },
       { id: 'ges-naturezas-financeiras', title: 'Naturezas Financeiras', url: 'NaturezasFinanceiras' },
-      { id: 'ges-lancamentos-financeiros', title: 'Lançamentos Financeiros', url: 'LancamentosFinanceiros' },
     ]);
     for (const p of ['Parceiros', 'CentrosCusto', 'CentrosResultado', 'NaturezasFinanceiras', 'LancamentosFinanceiros']) expect(typeof PAGES[p]).toBe('function');
     expect(TELAS_GESTAO.NATUREZAS_FINANCEIRAS).toBe('ges-naturezas-financeiras');

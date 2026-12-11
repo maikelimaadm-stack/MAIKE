@@ -1,0 +1,365 @@
+/* D-PROD-564 — menu lateral do computador (lg+), avatar da conta, grupos das telas nos Módulos do celular e o menu
+ * suspenso das linhas da folha da conta. Só tokens do Design System (ds-tokens.css): claro e escuro iguais.
+ *
+ * Menu lateral: superfície sólida (vidro só nas barras flutuantes, D-PROD-462), linha à direita; cada módulo é um
+ * grupo que abre e fecha; a tela aberta usa a seleção do sistema (fundo --ds-superficie-3, texto 650, ícone verde de
+ * texto), como o item escolhido dos menus. Recolhido, vira um trilho de ícones.
+ */
+
+.mk-ml {
+  flex: 0 0 248px;
+  flex-direction: column;
+  width: 248px;
+  min-height: 0;
+  border-right: 1px solid var(--ds-linha);
+  background: var(--ds-superficie);
+  color: var(--ds-texto);
+  transition: flex-basis var(--ds-dur, 180ms) ease, width var(--ds-dur, 180ms) ease;
+}
+
+.mk-ml--recolhido {
+  flex-basis: 60px;
+  width: 60px;
+}
+
+.mk-ml__topo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 8px 6px;
+  border-bottom: 1px solid var(--ds-linha);
+}
+
+.mk-ml__nav {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  padding: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.mk-ml__pe {
+  padding: 6px 8px 10px;
+  border-top: 1px solid var(--ds-linha);
+}
+
+/* ── empresa (no alto) ─────────────────────────────────────────────────────────────────────── */
+.mk-ml__empresa {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--ds-r-campo);
+  background: transparent;
+  color: var(--ds-texto);
+  text-align: left;
+  cursor: pointer;
+}
+
+.mk-ml__empresa-icone {
+  display: inline-flex;
+  flex: 0 0 32px;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--ds-acento);
+  color: var(--ds-acento-sobre);
+}
+
+.mk-ml__empresa-icone svg {
+  width: 17px;
+  height: 17px;
+}
+
+.mk-ml__empresa-textos {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.mk-ml__empresa-rotulo {
+  color: var(--ds-texto-3);
+  font-size: var(--ds-t-mini, 11px);
+  line-height: 1.2;
+}
+
+.mk-ml__empresa-nome {
+  overflow: hidden;
+  font-size: var(--ds-t-corpo, 13px);
+  font-weight: 600;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mk-ml__empresa-seta {
+  flex: 0 0 auto;
+  width: 15px;
+  height: 15px;
+  color: var(--ds-texto-3);
+}
+
+/* ── linhas: Buscar, Início, módulos, recolher ─────────────────────────────────────────────── */
+.mk-ml__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--ds-r-campo);
+  background: transparent;
+  color: var(--ds-texto-botao, var(--ds-texto));
+  font-size: var(--ds-t-corpo, 13px);
+  font-weight: 500;
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.mk-ml__item > svg,
+.mk-ml__tela > svg {
+  flex: 0 0 auto;
+  width: 17px;
+  height: 17px;
+  color: var(--ds-texto-2);
+}
+
+.mk-ml__item > span,
+.mk-ml__tela > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mk-ml__grupo > span {
+  flex: 1 1 auto;
+}
+
+.mk-ml__chev {
+  transition: transform var(--ds-dur, 180ms) ease;
+}
+
+.mk-ml__item > .mk-ml__chev {
+  width: 14px;
+  height: 14px;
+  color: var(--ds-texto-3);
+}
+
+.mk-ml__grupo[aria-expanded="true"] > .mk-ml__chev {
+  transform: rotate(90deg);
+}
+
+.mk-ml__grupo[data-active="true"] {
+  color: var(--ds-texto);
+  font-weight: 600;
+}
+
+.mk-ml__grupo[data-active="true"] > svg:first-child {
+  color: var(--ds-acento-texto);
+}
+
+.mk-ml__rotulo {
+  padding: 12px 10px 4px;
+  color: var(--ds-texto-3);
+  font-size: var(--ds-t-mini, 11px);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.mk-ml__modulos {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* ── as telas de um módulo aberto ──────────────────────────────────────────────────────────── */
+.mk-ml__telas {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 2px 0 6px 18px;
+  padding-left: 8px;
+  border-left: 1px solid var(--ds-linha);
+}
+
+.mk-ml__secao {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.mk-ml__secao-titulo {
+  padding: 8px 8px 2px;
+  color: var(--ds-texto-3);
+  font-size: var(--ds-t-mini, 11px);
+  font-weight: 600;
+}
+
+.mk-ml__tela {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 32px;
+  padding: 0 8px;
+  border-radius: var(--ds-r-campo);
+  color: var(--ds-texto-2);
+  font-size: var(--ds-t-corpo, 13px);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.mk-ml__tela > svg {
+  width: 15px;
+  height: 15px;
+  color: var(--ds-texto-3);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .mk-ml__item:hover,
+  .mk-ml__tela:hover,
+  .mk-ml__empresa:hover {
+    background: var(--ds-superficie-2);
+    color: var(--ds-texto);
+  }
+}
+
+.mk-ml__item:focus-visible,
+.mk-ml__tela:focus-visible,
+.mk-ml__empresa:focus-visible {
+  outline: 2px solid var(--ds-acento);
+  outline-offset: -2px;
+}
+
+/* a tela aberta (e o Início): a seleção do sistema, neutra, com o ícone no verde de texto */
+.mk-ml__tela[data-active="true"],
+.mk-ml__nav > .mk-ml__item[data-active="true"] {
+  background: var(--ds-superficie-3);
+  color: var(--ds-texto);
+  font-weight: 650;
+}
+
+.mk-ml__tela[data-active="true"] > svg,
+.mk-ml__nav > .mk-ml__item[data-active="true"] > svg {
+  color: var(--ds-acento-texto);
+}
+
+/* ── recolhido: trilho de ícones (o nome no title) ─────────────────────────────────────────── */
+.mk-ml--recolhido .mk-ml__item,
+.mk-ml--recolhido .mk-ml__empresa {
+  justify-content: center;
+  padding: 0;
+}
+
+.mk-ml--recolhido .mk-ml__item > span,
+.mk-ml--recolhido .mk-ml__item > .mk-ml__chev,
+.mk-ml--recolhido .mk-ml__empresa-textos,
+.mk-ml--recolhido .mk-ml__empresa-seta,
+.mk-ml--recolhido .mk-ml__rotulo {
+  display: none;
+}
+
+.mk-ml--recolhido .mk-ml__item {
+  min-height: 40px;
+}
+
+.mk-ml--recolhido .mk-ml__grupo[data-active="true"] {
+  background: var(--ds-superficie-3);
+}
+
+/* ── avatar redondo da conta (computador e tablet) e botão de ícone do topo ───────────────────── */
+.mk-avatar-conta {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--ds-borda);
+  border-radius: 999px;
+  background: var(--ds-superficie-3);
+  color: var(--ds-texto-forte);
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.mk-avatar-conta--grande {
+  width: 34px;
+  height: 34px;
+  cursor: default;
+}
+
+button.mk-avatar-conta:focus-visible,
+.mk-topo-icone:focus-visible {
+  outline: 2px solid var(--ds-acento);
+  outline-offset: 2px;
+}
+
+.mk-topo-icone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ds-texto-2);
+  cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .mk-topo-icone:hover {
+    background: var(--ds-superficie-2);
+    color: var(--ds-texto);
+  }
+}
+
+/* ícone da tela nos resultados de "Buscar telas" */
+.mk-busca-tela__icone {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  color: var(--ds-texto-2);
+}
+
+/* ── Módulos do celular: os grupos das telas ("Rotina", "Cadastros") ────────────────────────── */
+.mk-mods__grupo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mk-mods__secao {
+  padding: 4px 4px 0;
+  color: var(--ds-texto-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* ── folha da conta: a linha que abre um menu suspenso e o menu ─────────────────────────────── */
+.mk-fm__seta--suspenso {
+  width: 15px;
+  height: 15px;
+}
+
+.mk-fm__suspenso {
+  min-width: 13rem;
+}

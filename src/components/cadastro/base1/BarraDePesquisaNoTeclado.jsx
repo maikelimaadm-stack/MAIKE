@@ -13,6 +13,12 @@ export const ESPERA_DA_PESQUISA_MS = 200;
  * nova). O Enter aplica e fecha (o teclado sai, a pesquisa fica); o "Cancelar" volta ao que estava aplicado quando a
  * barra abriu e fecha.
  *
+ * D-PROD-564 — o proprietário: "apertar o ✓ o botão de pesquisa tem que se recolher, e lá tem dois botões de X, um
+ * fora do campo da pesquisa e outro dentro, deixe o que está dentro". O X redondo de fora saiu: fica só o ⓧ de limpar,
+ * dentro do campo. O ✓ do teclado (que só tira o foco do campo), o Buscar/Enter e o toque fora aplicam a pesquisa e
+ * recolhem a barra de volta à lupa, que fica marcada quando sobra pesquisa aplicada. O Esc ainda volta ao que estava
+ * aplicado quando a barra abriu.
+ *
  * A barra fica fixa logo acima do teclado: a altura do teclado é o que a janela visível perdeu embaixo
  * (`innerHeight − visualViewport.height − visualViewport.offsetTop`). Sem teclado (ou quando a própria página já
  * encolheu), fica acima da barra de baixo, na altura do botão de Novo.
@@ -86,13 +92,17 @@ export default function BarraDePesquisaNoTeclado({
       aoAplicar?.(texto);
     }, ESPERA_DA_PESQUISA_MS);
   };
+  const fechando = { atual: false };
   const aplicarEFechar = () => {
+    if (fechando.atual) return;
+    fechando.atual = true;
     pararEspera();
     aoAplicar?.(valor);
     campo.current?.blur();
     aoFechar();
   };
   const cancelar = () => {
+    fechando.atual = true;
     pararEspera();
     aoMudar(valorAoAbrir);
     aoAplicar?.(valorAoAbrir);
@@ -128,6 +138,12 @@ export default function BarraDePesquisaNoTeclado({
           inputMode="search"
           enterKeyHint="search"
           onChange={(e) => mudar(e.target.value)}
+          onBlur={(e) => {
+            // o ⓧ de limpar não tira o foco (onMouseDown); qualquer outra saída do campo é o "pronto"
+            const destino = /** @type {Node | null} */ (e.relatedTarget);
+            if (destino && e.currentTarget.form?.contains(destino)) return;
+            aplicarEFechar();
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               e.preventDefault();
@@ -154,16 +170,6 @@ export default function BarraDePesquisaNoTeclado({
           </button>
         ) : null}
       </form>
-      <button
-        type="button"
-        className="mk-pesquisa-teclado__cancelar"
-        data-testid="mk-pesquisa-teclado-cancelar"
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={cancelar}
-        aria-label="Cancelar"
-      >
-        <X aria-hidden="true" />
-      </button>
     </div>,
     document.body,
   );

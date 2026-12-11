@@ -104,19 +104,17 @@ describe("B1 — celular: tabela, cards e registro em leitura com a mesma barra"
       expect(acoes().barraDaPesquisa).toBe(true);
       // aberta a barra, a pilha sai
       expect(acoes().dial).toBe(false);
-      fireEvent.click(screen.getByTestId("mk-pesquisa-teclado-cancelar"));
+      fireEvent.keyDown(screen.getByRole("searchbox"), { key: "Escape" }); // D-PROD-564: o Esc cancela
       await waitFor(() => expect(acoes().barraDaPesquisa).toBe(false));
       expect(cabecalho.busca).toBeNull();
       expect(cabecalho.menu).toBeNull();
       expect(a.naBarra).toEqual([]);
       if (lista) {
-        // Na lista, marcar mostra a barra do modo de seleção embaixo, e o "+" sai de cena (D-PROD-503); a troca de
-        // visualização e o ⚡ ficam, numa cápsula acima da barra (D-PROD-522).
-        expect(document.querySelector(".mk-dial__fab")).toBeNull();
-        expect(a.noDial).toEqual(["Pesquisar", "Visualização", "Mais opções"]);
-        expect(screen.getByTestId("mk-dial").classList.contains("is-acima-da-selecao")).toBe(true);
-        expect(a.naSelecao).toEqual(["Editar", "Duplicar", "Excluir"]);
-        expect(screen.getByTestId("mk-selbar").textContent).toContain("1 selecionado");
+        // D-PROD-564: a barra do modo de seleção saiu. Com uma linha marcada, Editar, Duplicar e Excluir ficam no
+        // botão flutuante (como no registro) e no ⚡ ("Mais opções"); o toque na linha continua abrindo o registro.
+        expect(screen.queryByTestId("mk-selbar")).toBeNull();
+        expect(a.naSelecao).toEqual([]);
+        expect(a.noDial).toEqual(["Excluir", "Duplicar", "Editar", "Novo", "Pesquisar", "Visualização", "Mais opções", "Ações"]);
       } else {
         expect(a.naSelecao).toEqual([]);
         expect(a.dial).toBe(true);
