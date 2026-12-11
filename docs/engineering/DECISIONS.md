@@ -14606,4 +14606,15 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R14/R15:** a mesma regra no app (iPhone e Android), no site no computador e no site no celular. Sem build novo.
 - **Relatório:** [`MAIKE-PERMISSOES-D539-REPORT.md`](./MAIKE-PERMISSOES-D539-REPORT.md).
 
+## D-PROD-536 — Cor em lote sem apagar o desenho, filtro de responsável e ruas ou satélite lembrado
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: revisar o sistema tela por tela e corrigir os bugs achados (configuração, sem visual) · **Migration:** nenhuma
+
+- Definir cor em lote só manda a geometria quando ela é a gravada exata, com a versão vista; sem ela vai só a cor (antes podia gravar o desenho vazio).
+- Reatribuir códigos usa a ordem natural (PASTO 2 antes de PASTO 10) e para quando o código já existe fora da seleção.
+- O filtro Responsável do Mapa Geral olha todos os responsáveis da tarefa, pelo id, com uma opção por pessoa.
+- A escolha entre ruas e satélite fica guardada e volta ao abrir o mapa.
+- **R14/R15:** a mesma regra no app (iPhone e Android), no site no computador e no site no celular. Sem build novo.
+- **Relatório:** [`MAIKE-MAPA-COR-FILTRO-D536-REPORT.md`](./MAIKE-MAPA-COR-FILTRO-D536-REPORT.md).
+
 <!-- Próxima decisão: D-PROD-552 -->
