@@ -10,6 +10,16 @@ rollout pausado **D-PROD-41**)
 ---
 
 
+## Missão ativa (2026-12-11) — MAIKE-DATAS-PESO: Datas do dia certo e peso médio ponderado no manejo (D-PROD-538)
+
+- O lançamento do bebedouro abre com a data de hoje no fuso da fazenda (antes, depois das 21h, abria com o dia seguinte).
+- Os históricos e o resumo da suplementação leem AAAA-MM-DD pelos números, sem fuso: não mostram mais o dia anterior nem jogam o dia 1 no mês anterior.
+- Movimentação de lote: o peso médio da categoria é a média ponderada pelas cabeças, e o campo de cabeças só aceita inteiro.
+- Mudança de categoria: linha marcada incompleta ou com quantidade não inteira é recusada com aviso, em vez de descartada em silêncio.
+- Só configuração, sem visual, sem banco. Igual no app e no site (R14) e no iPhone e no Android (R15).
+- Decisão: D-PROD-538. Relatório: [`MAIKE-DATAS-PESO-D538-REPORT.md`](./MAIKE-DATAS-PESO-D538-REPORT.md).
+
+
 ## Missão ativa (2026-12-11) — MAIKE-MAPA-COR-FILTRO: Cor em lote sem apagar o desenho, filtro de responsável e ruas ou satélite lembrado (D-PROD-536)
 
 - Definir cor em lote só manda a geometria quando ela é a gravada exata, com a versão vista; sem ela vai só a cor (antes podia gravar o desenho vazio).
