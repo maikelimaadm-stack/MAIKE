@@ -13,6 +13,7 @@ import { atorDoTenant, ehAdminTenantAtivo, exigirAdminTenant } from '../../share
 import { carregarAutorizacao, acessoTotal, telaPermite } from '../../shared/auth/autorizacaoTela.js';
 import { buscarUsuarioAtivoPorLogin } from '../auth/authRepository.js';
 import { registrarEvento } from '../auditoria/auditService.js';
+import { exigirQueNaoSejaODonoDeOutro } from '../auth/senhaContaService.js';
 import {
   usuarioLoginDuplicado,
   usuarioNotFound,
@@ -257,7 +258,11 @@ export const atualizar = async (contexto, id, entrada) => {
     if (Object.prototype.hasOwnProperty.call(entrada, 'nova_senha')) {
       const nova = typeof entrada.nova_senha === 'string' ? entrada.nova_senha : '';
       if (!nova) throw usuarioNotFound('senha inválida');
+      // D-PROD-534: a senha do dono só o próprio dono muda; e a senha que o
+      // administrador define para outra conta é provisória (troca no próximo acesso).
+      await exigirQueNaoSejaODonoDeOutro(tx, auth, id);
       dados.senha_hash = await gerarSenhaHash(nova);
+      if (!ehPropria) dados.troca_senha_pendente = true;
     }
 
     // S04-P1: troca de senha ou de `ativo` derruba todas as sessões DESTA conta

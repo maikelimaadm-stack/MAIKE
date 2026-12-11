@@ -43,6 +43,7 @@ import { API_ERROR_CODES } from '@/apis/_core/ApiError';
 import { confirmar } from '@/lib/maikeConfirmar';
 import { LOCALES_FINANCEIROS, comparar, ehCanonico } from '@/lib/dinheiroDecimal';
 import { exigirEmpresa, paginaVazia } from './gestaoCadastroComum.js';
+import { paginaDeDepositosDoProduto } from '@/lib/depositosDoProduto';
 
 const RESOURCE = 'OperacaoFinanceira';
 
@@ -566,6 +567,18 @@ export const buscarOpcoesLancamento = async (recurso, empresaId, opts = {}) => {
   if (recurso === 'parceiros') filtros.direcao = opts.direcao;
   if (recurso === 'naturezas') filtros.tipo = opts.tipo;
   return listOpcoesOperacaoFinanceira(recurso, filtros);
+};
+
+/**
+ * D-PROD-531 — o "Local de estoque" do item: na VENDA (o produto sai), só os locais com registro de estoque do produto
+ * (mesmo com saldo zero; `src/lib/depositosDoProduto.js`); na compra (o produto entra), todos.
+ * @param {string|null} empresaId @param {any} produto o produto do item (com `locais_estoque_ids`)
+ * @param {'PAGAR'|'RECEBER'} direcao
+ * @param {{ q?: string, cursor?: string|null, limit?: number }} [opts]
+ */
+export const buscarLocaisDoItem = async (empresaId, produto, direcao, opts = {}) => {
+  const pagina = await buscarOpcoesLancamento('locais', empresaId, opts);
+  return direcao === 'RECEBER' ? paginaDeDepositosDoProduto(pagina, produto) : pagina;
 };
 
 /**

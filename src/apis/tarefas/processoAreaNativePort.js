@@ -98,6 +98,7 @@ export const corpoDoApontamento = (dados) => {
   /** @type {Record<string, unknown>} */
   const corpo = {
     data: typeof dados?.data === 'string' ? dados.data : null,
+    // D-PROD-531: a área é opcional; vazia vai `null` (não informada).
     quantidade: numeroOuUndefined(dados?.quantidade) ?? null,
     concluiu_etapa: dados?.concluiu_etapa === true,
     observacao: textoOuNulo(dados?.observacao),
@@ -148,20 +149,47 @@ export const maoDeObraDeEnvio = (linhas) =>
 /**
  * ATIVIDADES-E1 — as linhas de produto gasto (cada uma é uma saída do estoque): produto, depósito, unidade e a
  * quantidade em TEXTO decimal com ponto (o servidor recusa número). Linha sem produto não vai.
+ *
+ * D-PROD-531: a linha com `unidade_lancamento` (o id ou a sigla de uma conversão do produto) vai no formato dos outros
+ * lançamentos (D-PROD-310): `unidade_lancamento` + `quantidade_lancamento` e, se a tela mostrou a conta, `quantidade`
+ * na unidade de estoque (`quantidade_estoque`), que o servidor confere. Sem ela, vai como sempre.
+ *
+ * D-PROD-531 (escolher lote): `lotes` só quando a linha traz a escolha manual (lista não vazia); sem ela, nada vai e o
+ * servidor tira pelo vencimento (FEFO). Ver `lotesDeEnvio`.
  * @param {unknown} linhas
  */
 export const produtosDeEnvio = (linhas) =>
   (Array.isArray(linhas) ? linhas : [])
     .filter((l) => l?.produto_id)
-    .map((l) => ({
-      produto_id: String(l.produto_id),
-      local_estoque_id: String(l.local_estoque_id ?? ''),
-      unidade: String(l.unidade ?? '').trim().toUpperCase(),
-      quantidade: decimalDeEnvio(l.quantidade),
-    }));
+    .map((l) => {
+      const lotes = lotesDeEnvio(l.lotes);
+      const base = { produto_id: String(l.produto_id), local_estoque_id: String(l.local_estoque_id ?? ''), ...(lotes ? { lotes } : {}) };
+      const unidadeLancamento = typeof l.unidade_lancamento === 'string' ? l.unidade_lancamento.trim() : '';
+      if (unidadeLancamento) {
+        const conta = l.quantidade_estoque === undefined || l.quantidade_estoque === null || l.quantidade_estoque === '' ? {} : { quantidade: decimalDeEnvio(l.quantidade_estoque) };
+        return { ...base, unidade_lancamento: unidadeLancamento, quantidade_lancamento: decimalDeEnvio(l.quantidade_lancamento ?? l.quantidade), ...conta };
+      }
+      return { ...base, unidade: String(l.unidade ?? '').trim().toUpperCase(), quantidade: decimalDeEnvio(l.quantidade) };
+    });
+
+/**
+ * D-PROD-531 — os lotes escolhidos de uma linha de produto, no formato das outras saídas do estoque (D-PROD-282):
+ * `[{ estoque_lote_nota_id, quantidade }]`, a quantidade em TEXTO decimal com ponto, na unidade de ESTOQUE. Aceita o id
+ * do lote em `estoque_lote_nota_id`, `lote_id` ou `id`. Lotes zerados ou sem id saem; sem nenhum, `null` (FEFO).
+ * @param {unknown} lista
+ * @returns {Array<{estoque_lote_nota_id: string, quantidade: string}>|null}
+ */
+export const lotesDeEnvio = (lista) => {
+  if (!Array.isArray(lista)) return null;
+  const lotes = lista
+    .map((x) => ({ estoque_lote_nota_id: String(x?.estoque_lote_nota_id ?? x?.lote_id ?? x?.id ?? ''), quantidade: decimalDeEnvio(x?.quantidade) }))
+    .filter((x) => x.estoque_lote_nota_id && x.quantidade && Number(x.quantidade) > 0);
+  return lotes.length ? lotes : null;
+};
 
 /**
  * ATIVIDADES-D — corpo do PATCH do lançamento: só os campos que vieram (data, quantidade, terminou e observação).
+ * D-PROD-531: a área é opcional; `quantidade` presente e vazia vai `null` (apaga a área gravada).
  * @param {Record<string, any>} dados
  */
 export const corpoDaEdicaoDoApontamento = (dados) => {
@@ -169,8 +197,7 @@ export const corpoDaEdicaoDoApontamento = (dados) => {
   /** @type {Record<string, unknown>} */
   const corpo = {};
   if (typeof dados?.data === 'string' && dados.data) corpo.data = dados.data;
-  const quantidade = numeroOuUndefined(dados?.quantidade);
-  if (quantidade !== undefined) corpo.quantidade = quantidade;
+  if (tem('quantidade')) corpo.quantidade = numeroOuUndefined(dados.quantidade) ?? null;
   if (tem('concluiu_etapa')) corpo.concluiu_etapa = dados.concluiu_etapa === true;
   if (tem('observacao')) corpo.observacao = textoOuNulo(dados.observacao);
   // ATIVIDADES-E1: com `produtos`, a lista inteira é trocada (estorno das linhas e saídas novas).
@@ -180,6 +207,27 @@ export const corpoDaEdicaoDoApontamento = (dados) => {
   if (tem('mao_de_obra')) corpo.mao_de_obra = maoDeObraDeEnvio(dados.mao_de_obra);
   if (tem('produtos') || tem('maquinas') || tem('mao_de_obra')) corpo.operation_id = dados?.operation_id ?? null;
   return corpo;
+};
+
+/**
+ * ATIVIDADES-G1 — o corpo do lançamento AVULSO: o do lançamento do planejamento, sem `concluiu_etapa` (o avulso não
+ * tem etapa) e com a fazenda, o pasto e o tipo.
+ * @param {Record<string, any>} dados
+ */
+export const corpoDoAvulso = (dados) => {
+  const { concluiu_etapa: _ignorado, ...resto } = corpoDoApontamento(dados);
+  return {
+    empresa_id: String(dados?.empresa_id ?? ''),
+    area_id: String(dados?.area_id ?? ''),
+    tipo_atividade_id: String(dados?.tipo_atividade_id ?? ''),
+    ...resto,
+  };
+};
+
+/** @param {Record<string, any>} dados */
+export const corpoDaEdicaoDoAvulso = (dados) => {
+  const { concluiu_etapa: _ignorado, ...resto } = corpoDaEdicaoDoApontamento(dados);
+  return resto;
 };
 
 export const processoAreaPort = Object.freeze({
@@ -300,4 +348,29 @@ export const processoAreaPort = Object.freeze({
       { method: 'POST', body: {}, autenticado: true },
       ctx('reabrirEtapaProcessoArea')
     ),
+
+  // ATIVIDADES-G1 — lançamento avulso (pasto + tipo, sem planejamento). Depende da migration 20261219100000_atividades_avulsa (D-PROD-531).
+  /** @param {{empresaId: string, area_id?: string, tipo_atividade_id?: string, de?: string, ate?: string, bem_id?: string, parceiro_id?: string}} filtros */
+  listAvulsos: (filtros) => {
+    const parametros = Object.entries({ empresa_id: filtros?.empresaId, area_id: filtros?.area_id, tipo_atividade_id: filtros?.tipo_atividade_id, de: filtros?.de, ate: filtros?.ate, bem_id: filtros?.bem_id, parceiro_id: filtros?.parceiro_id })
+      .filter(([, v]) => v !== undefined && v !== null && v !== '')
+      .map(([k, v]) => [k, String(v)]);
+    return nativeRequest(
+      `/processos-area/avulsos?${new URLSearchParams(parametros).toString()}`,
+      { autenticado: true },
+      ctx('listAvulsosAtividade')
+    );
+  },
+
+  /** @param {Record<string, any>} dados */
+  lancarAvulso: (dados) =>
+    nativeRequest('/processos-area/avulsos', { method: 'POST', body: corpoDoAvulso(dados), autenticado: true }, ctx('lancarAvulsoAtividade')),
+
+  /** @param {string} id @param {Record<string, any>} dados */
+  editarAvulso: (id, dados) =>
+    nativeRequest(`/processos-area/avulsos/${encodeURIComponent(id)}`, { method: 'PATCH', body: corpoDaEdicaoDoAvulso(dados), autenticado: true }, ctx('editarAvulsoAtividade')),
+
+  /** @param {string} id */
+  excluirAvulso: (id) =>
+    nativeRequest(`/processos-area/avulsos/${encodeURIComponent(id)}`, { method: 'DELETE', autenticado: true }, ctx('excluirAvulsoAtividade')),
 });

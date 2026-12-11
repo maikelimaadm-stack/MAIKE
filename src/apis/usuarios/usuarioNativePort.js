@@ -56,6 +56,19 @@ export const updateUsuarioNativo = async (id, dados) => {
 };
 
 /**
+ * D-PROD-534 — o administrador redefine a senha de outra conta. Só a senha nova
+ * e a confirmação vão no corpo; a resposta não traz senha.
+ * @param {string} id
+ * @param {{ nova_senha: string, confirmacao_senha: string }} dados
+ */
+export const redefinirSenhaUsuarioNativo = (id, dados) =>
+  nativeRequest(
+    `${CAMINHO}/${encodeURIComponent(id)}/redefinir-senha`,
+    { method: 'POST', body: { nova_senha: dados.nova_senha, confirmacao_senha: dados.confirmacao_senha }, autenticado: true },
+    ctx('redefinirSenhaUsuario'),
+  );
+
+/**
  * Compatibilidade com telas que ainda usam `email` (Permissao Base44).
  * `responsavel_elegivel` (D-PROD-137, GET-05) só vem para quem abre tarefas: o
  * servidor decide quem pode ser responsável — a matriz dos colegas não vem.

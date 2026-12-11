@@ -21,6 +21,8 @@ export {
   temSessaoLocal as temSessaoNativaLocal,
   concluirTrocaSenhaInicial as concluirTrocaSenhaInicialNativa,
   descartarTrocaSenhaPendente as descartarTrocaSenhaPendenteNativa,
+  alterarSenha as alterarSenhaNativa,
+  sairDosOutrosAparelhos as sairDosOutrosAparelhosNativo,
 } from './nativeSessionApi.js';
 
 export {
