@@ -169,6 +169,10 @@ export const limparBanco = async () => {
   // ATIVIDADES-E2: as máquinas e a mão de obra do apontamento apontam para o bem e o parceiro (RESTRICT): antes deles.
   await prisma.apontamentoAtividadeMaquina.deleteMany({});
   await prisma.apontamentoAtividadeMaoObra.deleteMany({});
+  // D-PROD-560: o avulso "Sem áreas" aponta para o centro de custo (RESTRICT): o apontamento (e a linha de produto,
+  // que aponta para ele) sai antes do bloco de Gestão.
+  await prisma.apontamentoAtividadeProduto.deleteMany({});
+  await prisma.apontamentoAtividade.deleteMany({});
   await prisma.abastecimentoBemConsumoLote.deleteMany({});
   await prisma.abastecimentoBem.deleteMany({});
   // D-PROD-157/161: Patrimônio e Frota simplificado (filhas antes das mães; sem

@@ -34,6 +34,8 @@ const dados = vi.hoisted(() => ({ porEmpresa: {}, local: {}, pedidas: [], forcad
 const mapa = vi.hoisted(() => ({ atual: null }));
 /** Última chamada de cada `sync*` do renderer: é o que aparece no mapa. */
 const desenho = vi.hoisted(() => ({ ultimo: {} }));
+/** D-PROD-561: os lançamentos de atividade "do servidor" (a aba Atividades). */
+const atividades = vi.hoisted(() => ({ processos: [], avulsos: [] }));
 
 vi.mock('@/lib/AuthContext', () => ({
   AuthProvider: ({ children }) => children,
@@ -49,6 +51,18 @@ vi.mock('@/services/sessionService', async (importOriginal) => {
     ),
   };
 });
+vi.mock('@/services/tarefaCadastroService', async (importOriginal) => ({
+  ...(await importOriginal()),
+  listarProcessosArea: vi.fn(async () => atividades.processos),
+  listarAvulsos: vi.fn(async () => atividades.avulsos),
+  listarAreasDaFazenda: vi.fn(async () => []),
+  listarTiposAtividade: vi.fn(async () => [{ id: 'tp1', nome: 'Roçada', ativo: true, medido_em: 'HA' }]),
+  listarDepositosParaProcesso: vi.fn(async () => []),
+  listarProdutosParaProcesso: vi.fn(async () => []),
+  listarMaquinasParaProcesso: vi.fn(async () => []),
+  listarImplementosParaProcesso: vi.fn(async () => []),
+  listarFuncionariosParaProcesso: vi.fn(async () => []),
+}));
 vi.mock('@/services/mapaCacheService', () => ({
   getMapaCachedData: () => Promise.resolve([]),
   // Como o serviço real dentro da janela de 60 s: sem `force`, uma chave já
@@ -288,7 +302,7 @@ afterEach(cleanup);
 
 describe('BARRA-1 — regra pura do foco (src/lib/mapaFoco.js)', () => {
   it('segmentos na ordem da tela; Lotes é o padrão', () => {
-    expect(FOCOS_MAPA.map((f) => [f.id, f.rotulo])).toEqual([['lotes', 'Lotes'], ['pastos', 'Pastos'], ['tarefas', 'Tarefas']]);
+    expect(FOCOS_MAPA.map((f) => [f.id, f.rotulo])).toEqual([['lotes', 'Lotes'], ['pastos', 'Pastos'], ['tarefas', 'Tarefas'], ['atividades', 'Atividades']]);
     expect(FOCO_PADRAO).toBe('lotes');
   });
 
@@ -298,6 +312,16 @@ describe('BARRA-1 — regra pura do foco (src/lib/mapaFoco.js)', () => {
     expect(focosPermitidos({ usarTarefas: true })).toEqual(['lotes', 'tarefas']);
     expect(focosPermitidos({ visualizarAreas: true, usarTarefas: true })).toEqual(['lotes', 'pastos', 'tarefas']);
     expect(focosPermitidos(/** @type {any} */ ({ visualizarAreas: 1, usarTarefas: 'sim' })), 'só true libera').toEqual(['lotes']);
+  });
+
+  it('D-PROD-561: a aba Atividades só com a permissão de ver atividades (e a de ver áreas, que ela pinta)', () => {
+    expect(focosPermitidos({ visualizarAreas: true, usarTarefas: true, verAtividades: true })).toEqual(['lotes', 'pastos', 'tarefas', 'atividades']);
+    expect(focosPermitidos({ visualizarAreas: true, verAtividades: true })).toEqual(['lotes', 'pastos', 'atividades']);
+    expect(focosPermitidos({ verAtividades: true }), 'sem ver áreas, não há o que pintar').toEqual(['lotes']);
+    expect(focosPermitidos({ visualizarAreas: true, usarTarefas: true }), 'sem a permissão').toEqual(['lotes', 'pastos', 'tarefas']);
+    expect(focosPermitidos(/** @type {any} */ ({ visualizarAreas: true, verAtividades: 1 })), 'só true libera').toEqual(['lotes', 'pastos']);
+    expect(focoEmVigor('atividades', ['lotes', 'pastos'])).toBe('lotes');
+    expect(focoEmVigor('atividades', ['lotes', 'pastos', 'atividades'])).toBe('atividades');
   });
 
   it('foco em vigor: sem a permissão (ou desconhecido) volta para Lotes', () => {
@@ -315,6 +339,8 @@ describe('BARRA-1 — regra pura do foco (src/lib/mapaFoco.js)', () => {
     expect(camadasDoFoco('outro')).toBe(camadasDoFoco('lotes'));
     expect(camadasDoFoco('pastos')).toBe(camadasDoFoco('pastos'));
     expect(Object.isFrozen(camadasDoFoco('tarefas'))).toBe(true);
+    // D-PROD-561: na aba Atividades, só os pastos (sem lotes, tarefas, cochos nem depósitos).
+    expect(camadasDoFoco('atividades')).toEqual({ lotes: false, suplementacao: false, tarefas: false, textoNoRotulo: false });
   });
 });
 
@@ -369,6 +395,17 @@ describe('BARRA-2 — barra do topo (MapaControlesMobile)', () => {
     expect(screen.queryByRole('button', { name: 'Atualizar mapa' })).toBeNull();
   });
 
+  it('D-PROD-561: com 4 abas a barra ganha a classe que a alarga (e a letra menor só no celular)', () => {
+    const p = montar({ focosPermitidos: ['lotes', 'pastos', 'tarefas', 'atividades'] });
+    expect(nomesDaBarra()).toEqual(['Filtros', 'Lotes', 'Pontos', 'Tarefas', 'Atividades', 'Visualização do mapa: Mapa']);
+    expect(screen.getByRole('toolbar', { name: 'Mapa' }).className).toContain('mk-mapa-barra--4');
+    fireEvent.click(barra().getByRole('button', { name: 'Atividades' }));
+    expect(p.onFoco).toHaveBeenLastCalledWith('atividades');
+    cleanup();
+    montar();
+    expect(screen.getByRole('toolbar', { name: 'Mapa' }).className).not.toContain('mk-mapa-barra--4');
+  });
+
   it('padrão fechado: sem focosPermitidos só existe Lotes; os chips antigos sumiram', () => {
     render(<MapaControlesMobile mapType="roadmap" setMapType={() => {}} onToggleDrag={() => {}} onOpenTarefas={() => {}} onOpenFiltros={() => {}} />);
     expect(nomesDaBarra()).toEqual(['Filtros', 'Lotes', 'Visualização do mapa: Mapa']);
@@ -397,7 +434,7 @@ describe('BARRA-2 — barra do topo (MapaControlesMobile)', () => {
 describe('BARRA-3 — MapaGeral real: o que cada foco desenha', () => {
   it('abre em Lotes (como hoje); Pastos tira lotes e tarefas; Tarefas (D-PROD-321) tira lotes e cochos, mostra o resumo das tarefas e abre a lista pelo cartão', async () => {
     await abrir();
-    expect(nomesDaBarra()).toEqual(['Filtros', 'Lotes', 'Pontos', 'Tarefas', 'Visualização do mapa: Satélite']);
+    expect(nomesDaBarra()).toEqual(['Filtros', 'Lotes', 'Pontos', 'Tarefas', 'Atividades', 'Visualização do mapa: Satélite']);
     expect(pressionado('Lotes')).toBe('true');
     expect(noMapa()).toEqual({ lotes: true, lotesNaLista: 2, cochos: false, tarefas: 0, textoNoRotulo: false });
 
@@ -451,6 +488,54 @@ describe('BARRA-3 — MapaGeral real: o que cada foco desenha', () => {
     await atualizarMapa();
     expect(dados.forcadas, 'vai ao servidor').toContain('movimentacoes');
     await waitFor(() => expect(rotulo(A3), 'e o rótulo usa o dado novo').toBe('Descanso 5d'));
+  });
+});
+
+describe('BARRA-13 — D-PROD-561: aba Atividades', () => {
+  beforeEach(() => {
+    atividades.processos = [];
+    atividades.avulsos = [
+      { id: 'av1', empresa_id: 'emp-1', area_id: 'a1', area_nome: 'A1', tipo_atividade_id: 'tp1', tipo_atividade_nome: 'Roçada', data: diaCivilAtras(5), quantidade: 2, medido_em: 'HA' },
+      { id: 'av2', empresa_id: 'emp-1', area_id: 'a2', area_nome: 'A2', tipo_atividade_id: 'tp1', tipo_atividade_nome: 'Adubação', data: diaCivilAtras(40), quantidade: 1, medido_em: 'HA' },
+      { id: 'av3', empresa_id: 'emp-1', area_id: null, centro_custo_id: 'cc1', centro_custo_nome: 'Oficina', tipo_atividade_id: 'tp1', tipo_atividade_nome: 'Roçada', data: diaCivilAtras(1), quantidade: null, medido_em: 'HA' },
+    ];
+  });
+
+  it('pinta cada pasto pela última atividade, mostra o texto, a legenda, "Lista de atividades" e o "+"; sem lotes, tarefas nem cochos', async () => {
+    await abrir();
+    expect(screen.queryByTestId('mapa-atividades-legenda')).toBeNull();
+    await tocar('Atividades');
+    expect(pressionado('Atividades')).toBe('true');
+    expect(noMapa()).toMatchObject({ lotes: false, cochos: false, tarefas: 0, textoNoRotulo: true });
+    await waitFor(() => expect(rotulo(A1)).toBe('ROÇADA · 5 dias'));
+    expect(rotulo(A2)).toBe('ADUBAÇÃO · 40 dias');
+    expect(rotulo(A3), 'o sem áreas não pinta pasto nenhum').toBe('Nada lançado');
+    const cor = desenho.ultimo.areas?.[4];
+    expect(cor(A1), 'até 30 dias: verde').toBe('#40DE63');
+    expect(cor(A2), 'de 31 a 90: amarelo').toBe('#D97706');
+    expect(cor(A3), 'nada: cinza').toBe('#8E8E93');
+    expect(screen.getByTestId('mapa-atividades-legenda').textContent).toContain('Até 30 dias');
+    expect(document.querySelector('.mk-mapa-legenda'), 'a legenda dos filtros sai').toBeNull();
+    expect(screen.getByTestId('mapa-atividades-nova')).toBeInTheDocument();
+    expect(screen.queryByTestId('abrir-editor-mapa'), 'o "+" do editor é só da aba Pontos').toBeNull();
+
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Lista de atividades' })); });
+    const janela = await screen.findByTestId('mapa-atividades-tela-lista');
+    await waitFor(() => expect(within(janela).getAllByTestId('atividade-lancada-etiqueta').map((e) => e.textContent)).toEqual(expect.arrayContaining(['A1', 'OFICINA'])));
+    expect(within(janela).getByTestId('atividade-lista-lancar')).toBeInTheDocument();
+    await act(async () => { fireEvent.keyDown(document.activeElement || document.body, { key: 'Escape' }); });
+    await assentar();
+
+    // Tocar no pasto abre o que foi feito nele (e não os Detalhes da Área).
+    await act(async () => { desenho.ultimo.areas[2](A1); });
+    expect(await screen.findByTestId('atividade-tela-quadros')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Detalhes da Área' })).toBeNull();
+    await act(async () => { fireEvent.keyDown(document.activeElement || document.body, { key: 'Escape' }); });
+    await assentar();
+
+    await tocar('Lotes');
+    expect(noMapa()).toEqual({ lotes: true, lotesNaLista: 2, cochos: false, tarefas: 0, textoNoRotulo: false });
+    expect(screen.queryByTestId('mapa-atividades-legenda')).toBeNull();
   });
 });
 

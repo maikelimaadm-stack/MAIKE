@@ -15,15 +15,16 @@ import {
   MAO_DE_OBRA_MAX,
   MAQUINAS_MAX,
   assinaturaDaMaoDeObra,
-  assinaturaDasMaquinas,
+  assinaturaDasMaquinasDoLancamento,
   contaDaMaquina,
   faltandoNaMaquina,
   faltandoNaPessoa,
   maoDeObraInicial,
-  maquinasIniciais,
+  maquinasDoLancamento,
   useLeiturasDasMaquinas,
 } from "@/components/processos-area/SecoesRecursos";
-import { RAIZ_ATIVIDADES } from "@/components/lancar-atividade/useLancarAtividadeDados";
+import { RAIZ_ATIVIDADES, useCentrosDeCustoDaAtividade } from "@/components/lancar-atividade/useLancarAtividadeDados";
+import OndeFoiFeita, { ONDE_COM_AREAS, ONDE_SEM_AREAS, haDoPasto } from "@/components/lancar-atividade/OndeFoiFeita";
 import { useSaldosDoProduto } from "@/components/lancar-atividade/useEstoqueDaAtividade";
 import { TelaMaquina, TelaPessoa, TelaProduto, CampoNumero, TotalTravado } from "@/components/lancar-atividade/TelasDosItens";
 import {
@@ -48,7 +49,19 @@ import {
  * no rodapé: o ✓ do cabeçalho lança. Grava pela mesma mutação da tela Atividades (`useLancarAtividadeDados`).
  *
  * Lote: no automático o servidor tira pelo vencimento (a tela não manda `lotes`); escolhido, a linha leva `lotes`.
+ *
+ * D-PROD-561 — no lançamento novo sem planejamento, o cartão "Onde foi feita" (Com áreas | Sem áreas) vem logo depois
+ * do cartão da atividade. Com 1 pasto, o POST de sempre; com 2 ou mais, o POST em lote (sem a escolha de lote à mão e
+ * com "Usar a área toda"). Sem áreas, o centro de custo (obrigatório; vem da primeira máquina que tem um). A hora da
+ * máquina é opcional: a inicial já vem com a última lançada e dá para trocar; sem a final, a linha fica "Sem horas".
  */
+
+/** Opções das contas da máquina nesta tela (D-PROD-561). */
+const CONTA_EDITAVEL = { inicialEditavel: true };
+const HORAS_OPCIONAIS = { horasOpcionais: true };
+
+/** A frase da hora inicial menor que a última lançada. @param {number|null} anterior */
+export const fraseDaInicialMenor = (anterior) => `A hora inicial não pode ser menor que a última lançada${anterior !== null && anterior !== undefined ? ` (${numeroBr(anterior)})` : ""}.`;
 
 /**
  * Escolher o lote à mão ("Escolher lote"): a linha leva `lotes` (`[{ estoque_lote_nota_id, quantidade }]`, na unidade
@@ -65,6 +78,8 @@ const CAMPO_DO_ERRO = {
   lotes: ["lote"],
   bem_id: ["bem"],
   leitura_inicial: ["inicial"],
+  inicial_mexida: [],
+  inicial_auto: [],
   leitura_final: ["final"],
   confirmar_salto: ["salto"],
   parceiro_id: ["pessoa"],
@@ -145,10 +160,42 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar }) {
   const etapa = lancamento.etapa ?? null;
   const processo = lancamento.processo ?? null;
   const apontamento = lancamento.apontamento ?? null;
-  const areaId = String(planejado ? processo?.area_id ?? "" : lancamento.areaId ?? apontamento?.area_id ?? "");
+  // D-PROD-561: onde foi feita (só sem planejamento). Novo: escolhe; editando: fica como foi gravado.
+  const novoSemPlano = !planejado && !editando;
+  const [onde, setOnde] = useState(() => (!planejado && lancamento.onde === ONDE_SEM_AREAS ? ONDE_SEM_AREAS : ONDE_COM_AREAS));
+  const [areaIds, setAreaIds] = useState(() => {
+    const id = String(planejado ? "" : lancamento.areaId ?? apontamento?.area_id ?? "");
+    return id ? [id] : [];
+  });
+  const [centro, setCentro] = useState(() => ({ id: String(lancamento.centroCusto?.id ?? ""), nome: lancamento.centroCusto?.nome || "" }));
+  const [centroDaMaquina, setCentroDaMaquina] = useState(/** @type {string|null} */ (null));
+  const semAreas = !planejado && onde === ONDE_SEM_AREAS;
+  const mostraOnde = novoSemPlano || (editando && semAreas);
+  const { centros, carregando: carregandoCentros } = useCentrosDeCustoDaAtividade(fazenda, novoSemPlano && semAreas);
+  const escolhidas = useMemo(
+    () => areaIds.map((id) => (dados.areas ?? []).find((/** @type {any} */ a) => String(a.id) === String(id))).filter(Boolean),
+    [areaIds, dados.areas],
+  );
+  const varios = novoSemPlano && !semAreas && areaIds.length >= 2;
+  const semTamanho = varios ? escolhidas.filter((/** @type {any} */ a) => haDoPasto(a) === null) : [];
+  const areaId = String(planejado ? processo?.area_id ?? "" : novoSemPlano ? (semAreas ? "" : areaIds[0] ?? "") : lancamento.areaId ?? apontamento?.area_id ?? "");
   const area = (dados.areas ?? []).find((/** @type {any} */ a) => String(a.id) === areaId) || null;
-  const nomeDoPasto = area?.nome || processo?.area_nome || apontamento?.area_nome || "";
-  const tamanhoHa = Number(area?.tamanho_hectares) > 0 ? Number(area.tamanho_hectares) : null;
+  const nomeDoPasto = semAreas
+    ? String(centro.nome || "Sem áreas").toUpperCase()
+    : varios
+      ? `${areaIds.length} pastos`
+      : novoSemPlano
+        ? area?.nome || ""
+        : area?.nome || processo?.area_nome || apontamento?.area_nome || "";
+  const tamanhoHa = semAreas
+    ? null
+    : varios
+      ? semTamanho.length
+        ? null
+        : q4(escolhidas.reduce((/** @type {number} */ t, /** @type {any} */ a) => t + (haDoPasto(a) ?? 0), 0))
+      : Number(area?.tamanho_hectares) > 0
+        ? Number(area.tamanho_hectares)
+        : null;
   const medidoEm = apontamento?.medido_em ?? etapa?.medido_em ?? "HA";
   const emHa = medidoEm === "HA";
   const falta = planejado && !editando && emHa && Number(etapa?.falta_ha) > 0 ? Number(etapa.falta_ha) : null;
@@ -161,7 +208,7 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar }) {
   const [observacao, setObservacao] = useState(() => (editando ? apontamento?.observacao || "" : ""));
   const [produtosFixos] = useState(() => produtosIniciais(lancamento));
   const [produtos, setProdutos] = useState(produtosFixos);
-  const [maquinasFixas] = useState(() => maquinasIniciais(apontamento));
+  const [maquinasFixas] = useState(() => maquinasDoLancamento(apontamento));
   const [maquinas, setMaquinas] = useState(maquinasFixas);
   const [pessoasFixas] = useState(() => maoDeObraInicial(apontamento));
   const [pessoas, setPessoas] = useState(pessoasFixas);
@@ -244,14 +291,14 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar }) {
       const texto = quantidadeDaLinha(r, p, ha);
       const q = parseDecimalPtBR(texto);
       if (q === null || q <= 0) f.push("quantidade");
-      if (Array.isArray(r.lotes) && p?.controla_lote) {
+      if (Array.isArray(r.lotes) && p?.controla_lote && !varios) {
         const lotes = queryClient.getQueryData([RAIZ_ATIVIDADES, "lotes", fazenda, String(r.produto_id), String(r.local_estoque_id)]);
         const conta = contaDosLotes({ lotes: Array.isArray(lotes) ? lotes : [], total: emEstoque(texto, p, r.unidade || unidadeDeEstoqueDoProduto(p)), escolha: r.lotes });
         if (conta.erro) f.push("lote");
       }
       return f;
     }
-    if (t.lista === "maquinas") return faltandoNaMaquina(r, 0, contaDaMaquina(r, leituras.get(String(r.bem_id)))).map((c) => c.replace("maquinas.0.", ""));
+    if (t.lista === "maquinas") return faltandoNaMaquina(r, 0, contaDaMaquina(r, leituras.get(String(r.bem_id)), CONTA_EDITAVEL), HORAS_OPCIONAIS).map((c) => c.replace("maquinas.0.", ""));
     return faltandoNaPessoa(r, 0).map((c) => c.replace("mao_de_obra.0.", ""));
   };
 
@@ -292,6 +339,30 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar }) {
     setInvalidos([]);
   };
 
+  /** O centro de custo da máquina (o primeiro que aparece), se o campo está vazio. @param {any} m */
+  const centroDaMaquinaSeVazio = (m) => {
+    if (!m?.centro_custo_id || editando) return false;
+    setCentro({ id: String(m.centro_custo_id), nome: m.centro_custo_nome || "" });
+    setCentroDaMaquina(String(m.nome || m.bem_nome || "").toUpperCase());
+    setInvalidos((p) => p.filter((c) => c !== "centro"));
+    return true;
+  };
+  /** Escolheu a máquina na tela dela: no Sem áreas, o centro vem dela se o campo está vazio. @param {any} m */
+  const centroDaPrimeiraMaquina = (m) => {
+    if (!semAreas || centro.id) return;
+    centroDaMaquinaSeVazio(m);
+  };
+  /** Trocou o segmento. Indo para Sem áreas com o campo vazio, o centro vem da primeira máquina que tem um. @param {string} v */
+  const trocarOnde = (v) => {
+    if (v === onde || editando) return;
+    setOnde(v);
+    setInvalidos((p) => p.filter((c) => c !== "pastos" && c !== "centro"));
+    if (v === ONDE_SEM_AREAS && !centro.id) {
+      const porId = new Map((dados.maquinas ?? []).map((/** @type {any} */ x) => [String(x.id), x]));
+      for (const linha of maquinas) if (centroDaMaquinaSeVazio(porId.get(String(linha.bem_id)))) break;
+    }
+  };
+
   const enviando = dados.salvar.isPending;
   const confirmar = () => {
     if (enviando) return;
@@ -299,6 +370,8 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar }) {
     /** @type {string[]} */
     const faltando = [];
     if (!ehDiaValido(data)) faltando.push("data");
+    if (novoSemPlano && semAreas && !centro.id) faltando.push("centro");
+    if (novoSemPlano && !semAreas && (!areaIds.length || semTamanho.length)) faltando.push("pastos");
     // A área é opcional (D-PROD-531): vazia vai `null`; digitada, tem de ser um número maior que zero.
     if (String(quantidade).trim() && (numero === null || numero <= 0)) faltando.push("quantidade");
     produtos.forEach((l, k) => {
@@ -306,9 +379,9 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar }) {
     });
     const mudouData = editando && data !== apontamento?.data;
     const vaiProdutos = editando ? assinaturaDosProdutos(produtos, ha, produtosPorId) !== assinaturaDosProdutos(produtosFixos, ha, produtosPorId) || (mudouData && produtos.length > 0) : produtos.length > 0;
-    const vaiMaquinas = editando ? assinaturaDasMaquinas(maquinas) !== assinaturaDasMaquinas(maquinasFixas) || (mudouData && maquinas.length > 0) : maquinas.length > 0;
+    const vaiMaquinas = editando ? assinaturaDasMaquinasDoLancamento(maquinas) !== assinaturaDasMaquinasDoLancamento(maquinasFixas) || (mudouData && maquinas.length > 0) : maquinas.length > 0;
     const vaiPessoas = editando ? assinaturaDaMaoDeObra(pessoas) !== assinaturaDaMaoDeObra(pessoasFixas) : pessoas.length > 0;
-    if (vaiMaquinas) maquinas.forEach((m, k) => faltandoNaMaquina(m, k, contaDaMaquina(m, leituras.get(String(m.bem_id)))).length && faltando.push(`maquinas.${k}`));
+    if (vaiMaquinas) maquinas.forEach((m, k) => faltandoNaMaquina(m, k, contaDaMaquina(m, leituras.get(String(m.bem_id)), CONTA_EDITAVEL), HORAS_OPCIONAIS).length && faltando.push(`maquinas.${k}`));
     if (vaiPessoas) pessoas.forEach((p, k) => faltandoNaPessoa(p, k).length && faltando.push(`mao_de_obra.${k}`));
     setInvalidos(faltando);
     if (faltando.length) return;
@@ -318,7 +391,8 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar }) {
     if (vaiProdutos) {
       corpo.produtos = produtos.map((l) => {
         const p = produtosPorId.get(String(l.produto_id));
-        const lotes = ESCOLHA_DE_LOTE && p?.controla_lote ? lotesDeEnvio(l.lotes) : null;
+        // Vários pastos: o lote sai sempre no automático (o servidor divide e tira pelo vencimento).
+        const lotes = ESCOLHA_DE_LOTE && p?.controla_lote && !varios ? lotesDeEnvio(l.lotes) : null;
         const estoque = p ? unidadeDeEstoqueDoProduto(p) : "";
         const unidade = l.unidade || estoque || "KG";
         const texto = quantidadeDaLinha(l, p, ha);
@@ -330,24 +404,41 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar }) {
       });
     }
     if (vaiMaquinas) {
+      // D-PROD-561: sem a hora final, só a máquina; com a final, a inicial vai junto (a digitada ou a última lançada).
       corpo.maquinas = maquinas.map((m) => {
-        const conta = contaDaMaquina(m, leituras.get(String(m.bem_id)));
+        const conta = contaDaMaquina(m, leituras.get(String(m.bem_id)), CONTA_EDITAVEL);
+        const base = { bem_id: m.bem_id, implemento_bem_id: m.implemento_bem_id || null };
+        if (conta.final === null) return base;
+        const inicial = String(m.leitura_inicial || "").trim() ? m.leitura_inicial : conta.inicial !== null ? numeroNoCampo(conta.inicial) : null;
         return {
-          bem_id: m.bem_id,
-          implemento_bem_id: m.implemento_bem_id || null,
+          ...base,
           leitura_final: m.leitura_final,
-          ...(conta.precisaInicial ? { leitura_inicial: m.leitura_inicial } : {}),
+          ...(inicial !== null ? { leitura_inicial: inicial } : {}),
           ...(m.confirmar_salto ? { confirmar_salto: true } : {}),
         };
       });
     }
     if (vaiPessoas) corpo.mao_de_obra = pessoas.map((p) => ({ parceiro_id: p.parceiro_id, unidade: p.unidade, quantidade: p.quantidade }));
-    if (corpo.produtos || corpo.maquinas || corpo.mao_de_obra) corpo.operation_id = operationId;
+    if (corpo.produtos || corpo.maquinas || corpo.mao_de_obra || varios) corpo.operation_id = operationId;
+    const onde_ = novoSemPlano ? { onde, areaId: semAreas ? "" : areaIds[0] ?? "", areaIds: semAreas ? [] : areaIds, centroCustoId: semAreas ? centro.id : null } : {};
     dados.salvar.mutate(
-      { ...lancamento, dados: corpo },
+      { ...lancamento, ...onde_, dados: corpo },
       {
         onSuccess: () => onFechar(),
-        onError: (/** @type {unknown} */ e) => setErro(getApiErrorMessage(e, "Não foi possível gravar. Confira e tente de novo.")),
+        onError: (/** @type {unknown} */ e) => {
+          // D-PROD-561: o servidor recusa a hora inicial menor que a última lançada: a frase vai no campo da máquina.
+          const det = /** @type {any} */ (e)?.details ?? null;
+          if (det?.reason === "leitura_inicial_menor_que_anterior") {
+            const k = Number.isInteger(Number(det.indice)) ? Number(det.indice) : maquinas.findIndex((m) => String(m.bem_id) === String(det.bem_id ?? ""));
+            const anterior = Number.isFinite(Number(det.leitura_anterior)) && det.leitura_anterior !== null ? Number(det.leitura_anterior) : null;
+            const linhas = k >= 0 ? [k] : maquinas.map((_, j) => j);
+            const conhecida = anterior ?? (linhas.length ? contaDaMaquina(maquinas[linhas[0]], leituras.get(String(maquinas[linhas[0]].bem_id)), CONTA_EDITAVEL).anterior : null);
+            setInvalidos(linhas.map((j) => `maquinas.${j}`));
+            setErro(fraseDaInicialMenor(conhecida));
+            return;
+          }
+          setErro(getApiErrorMessage(e, "Não foi possível gravar. Confira e tente de novo."));
+        },
       },
     );
   };
@@ -366,9 +457,9 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar }) {
     return (
       <LancLoteForm onSubmit={(e) => { e.preventDefault(); gravarItem(false); }} noValidate data-testid="atividade-item">
         {tela.lista === "produtos" ? (
-          <TelaProduto {...comuns} produtos={dados.produtos ?? []} depositos={dados.depositos ?? []} fazenda={fazenda} ha={ha} doses={doses} devolve={devolve} outrosUsos={usosDasOutras(tela.indice)} escolhaDeLote={ESCOLHA_DE_LOTE} />
+          <TelaProduto {...comuns} produtos={dados.produtos ?? []} depositos={dados.depositos ?? []} fazenda={fazenda} ha={ha} doses={doses} devolve={devolve} outrosUsos={usosDasOutras(tela.indice)} escolhaDeLote={ESCOLHA_DE_LOTE && !varios} />
         ) : tela.lista === "maquinas" ? (
-          <TelaMaquina {...comuns} maquinas={dados.maquinas ?? []} implementos={dados.implementos ?? []} leitura={leituras.get(String(tela.rascunho.bem_id))} data={data} />
+          <TelaMaquina {...comuns} maquinas={dados.maquinas ?? []} implementos={dados.implementos ?? []} leitura={leituras.get(String(tela.rascunho.bem_id))} data={data} onEscolherMaquina={centroDaPrimeiraMaquina} />
         ) : (
           <TelaPessoa {...comuns} funcionarios={dados.funcionarios ?? []} />
         )}
@@ -381,9 +472,11 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar }) {
   // ── formulário ──
   const sub = planejado
     ? ["Do planejamento", etapa?.ordem ? `Etapa ${etapa.ordem}` : null, emHa && (feitos > 0 || falta) ? `${numeroBr(q4(feitos))} de ${numeroBr(q4(feitos + (falta ?? 0)))} ha feitos` : null].filter(Boolean).join(" · ")
-    : "Sem planejamento";
+    : semAreas
+      ? "Sem planejamento · Sem áreas"
+      : "Sem planejamento";
   const alvo = falta ?? tamanhoHa;
-  const passaDoPasto = emHa && tamanhoHa !== null && numero !== null && numero > tamanhoHa + 1e-9;
+  const passaDoPasto = !semAreas && emHa && tamanhoHa !== null && numero !== null && numero > tamanhoHa + 1e-9;
   const sobra = falta !== null && numero !== null ? Math.max(0, q4(falta - numero)) : falta;
 
   return (
@@ -398,18 +491,44 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar }) {
           <span className="mk-ati__servico-sub">{sub}</span>
         </div>
       </Cartao>
+      {mostraOnde ? (
+        <OndeFoiFeita
+          onde={onde}
+          onOnde={trocarOnde}
+          travado={editando}
+          areas={dados.areas ?? []}
+          areaIds={areaIds}
+          onAreaIds={(ids) => {
+            setAreaIds(ids);
+            setInvalidos((p) => p.filter((c) => c !== "pastos"));
+          }}
+          centros={centros}
+          carregandoCentros={carregandoCentros}
+          centroId={centro.id}
+          centroNome={centro.nome}
+          onCentro={(c) => {
+            setCentro(c);
+            setCentroDaMaquina(null);
+            setInvalidos((p) => p.filter((x) => x !== "centro"));
+          }}
+          notaDaMaquina={semAreas ? centroDaMaquina : null}
+          erroPastos={invalidos.includes("pastos")}
+          erroCentro={invalidos.includes("centro")}
+          avisoPastos={semTamanho.length ? `${semTamanho.map((/** @type {any} */ a) => String(a.nome || "").toUpperCase()).join(", ")} sem o tamanho. Com vários pastos, cada um precisa do tamanho.` : null}
+        />
+      ) : null}
       <CardData rotulo="Data" value={data} onChange={(v) => { setData(v); setInvalidos((p) => p.filter((c) => c !== "data")); }} />
-      <Cartao titulo={emHa ? "Área feita (ha)" : "Quantidade feita"}>
+      <Cartao titulo={semAreas ? (emHa ? "Quantidade feita (ha)" : "Quantidade feita") : emHa ? "Área feita (ha)" : "Quantidade feita"}>
         <div className="mk-ati__de">
-          <CampoNumero rotulo={emHa ? "Área feita" : "Quantidade"} placeholder="Opcional" valor={quantidade} onMudar={(v) => { setQuantidade(v); setInvalidos((p) => p.filter((c) => c !== "quantidade")); }} erro={invalidos.includes("quantidade")} testId="atividade-area" />
-          {emHa && alvo ? <TotalTravado texto={`${numeroBr(alvo)} ha`} rotulo={falta !== null ? "Falta na etapa" : "Área do pasto"} /> : null}
+          <CampoNumero rotulo={emHa && !semAreas ? "Área feita" : "Quantidade"} placeholder="Opcional" valor={quantidade} onMudar={(v) => { setQuantidade(v); setInvalidos((p) => p.filter((c) => c !== "quantidade")); }} erro={invalidos.includes("quantidade")} testId="atividade-area" />
+          {emHa && alvo ? <TotalTravado texto={`${numeroBr(alvo)} ha`} rotulo={falta !== null ? "Falta na etapa" : varios ? "Área dos pastos" : "Área do pasto"} /> : null}
         </div>
         {emHa && alvo ? (
           <button type="button" className="mk-ati__link" onClick={() => { setQuantidade(numeroNoCampo(alvo)); setInvalidos((p) => p.filter((c) => c !== "quantidade")); }} data-testid="atividade-usar-falta">
-            {falta !== null ? `Usar o que falta: ${numeroBr(alvo)} ha` : `Usar o pasto todo: ${numeroBr(alvo)} ha`}
+            {falta !== null ? `Usar o que falta: ${numeroBr(alvo)} ha` : varios ? `Usar a área toda: ${numeroBr(alvo)} ha` : `Usar o pasto todo: ${numeroBr(alvo)} ha`}
           </button>
         ) : null}
-        {passaDoPasto ? <Nota alerta>Passa da área do pasto ({numeroBr(tamanhoHa)} ha).</Nota> : null}
+        {passaDoPasto ? <Nota alerta>{varios ? `Passa da área dos pastos (${numeroBr(tamanhoHa)} ha).` : `Passa da área do pasto (${numeroBr(tamanhoHa)} ha).`}</Nota> : null}
         {planejado ? (
           <div className="mk-ati__chave" data-testid="atividade-terminou">
             <span className="mk-ati__chave-txt">
@@ -451,16 +570,26 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar }) {
         {maquinas.length ? (
           <div className="mk-ati__linhas">
             {maquinas.map((m, k) => {
-              const conta = contaDaMaquina(m, leituras.get(String(m.bem_id)));
+              const conta = contaDaMaquina(m, leituras.get(String(m.bem_id)), CONTA_EDITAVEL);
               const marcado = invalidos.includes(`maquinas.${k}`);
-              const semFinal = conta.final === null || (conta.precisaInicial && conta.inicial === null);
+              const faltaHora = faltandoNaMaquina(m, k, conta, HORAS_OPCIONAIS).length > 0;
+              const implemento = m.implemento_bem_id ? ` · + ${String(m.implemento_nome || "implemento").toUpperCase()}` : "";
+              const sub = conta.menorQueAnterior
+                ? "Hora inicial menor que a última"
+                : faltaHora
+                  ? "Confira a hora"
+                  : conta.semHoras
+                    ? `Sem horas${implemento}`
+                    : m.implemento_bem_id
+                      ? `+ ${String(m.implemento_nome || "implemento").toUpperCase()}`
+                      : "Só a máquina";
               return (
                 <LinhaCurta
                   key={m.chave}
                   numero={k + 1}
                   nome={String(m.bem_nome || "Máquina").toUpperCase()}
-                  sub={semFinal ? "Falta o horímetro" : m.implemento_bem_id ? `+ ${String(m.implemento_nome || "implemento").toUpperCase()}` : "Só a máquina"}
-                  tom={semFinal ? (marcado ? "erro" : "falta") : marcado ? "erro" : ""}
+                  sub={sub}
+                  tom={marcado ? "erro" : faltaHora || conta.menorQueAnterior ? "falta" : ""}
                   quantidade={conta.uso !== null && conta.uso > 0 ? `${numeroBr(conta.uso)} ${conta.unidade || "h"}` : ""}
                   onAbrir={() => abrirItem("maquinas", k)}
                   testId="atividade-linha-maquina"

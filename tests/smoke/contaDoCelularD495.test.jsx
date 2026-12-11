@@ -171,9 +171,10 @@ describe("D-PROD-495 — a conta no celular", () => {
     }
     // D-PROD-529: excluir a conta fica dentro da Minha conta
     expect(within(menu).queryByRole("menuitem", { name: "Excluir conta" })).toBeNull();
-    // D-PROD-537: no site a página pública abre numa aba nova, e a folha fica aberta (fechar a página volta a ela)
+    // D-PROD-537: no site a página pública abre numa aba própria, e a folha fica aberta (fechar a página volta a ela)
+    // D-PROD-563: a aba tem nome fixo e é reaproveitada a cada clique
     await clicar(within(menu).getByRole("menuitem", { name: "Suporte" }));
-    expect(abrir).toHaveBeenCalledWith(`${window.location.origin}/suporte`, "_blank", "noopener,noreferrer");
+    expect(abrir).toHaveBeenCalledWith(`${window.location.origin}/suporte`, "mak-paginas-legais");
     expect(screen.getByTestId("folha-da-conta")).toBeTruthy();
     expect(screen.queryByTestId("pagina")).toBeTruthy();
     abrir.mockRestore();

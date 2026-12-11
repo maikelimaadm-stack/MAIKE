@@ -10,6 +10,10 @@
  *   em Tarefas (D-PROD-471): só em Lotes, com a cor "UA por Hectare" ou
  *   "Situação do Pasto" escolhida no filtro.
  * - Tarefas: sem marcadores de lote e sem cochos/depósitos; as tarefas ficam.
+ * - Atividades (D-PROD-561): sem lotes, tarefas, cochos e depósitos; os pastos
+ *   ganham a cor da última atividade lançada e o texto "TIPO · N dias" embaixo
+ *   do nome (quem pinta e escreve é o Mapa Geral, por
+ *   `src/domain/atividades/ultimaAtividadePorPasto.js`).
  *
  * D-PROD-326: cada aba com as suas coisas, sem misturar — o mapa e o painel
  * de filtros (camadas e filtros) mostram só o que é da aba.
@@ -18,7 +22,7 @@
  * Puro: sem React, sem mapa, sem storage.
  */
 
-/** @typedef {'lotes' | 'pastos' | 'tarefas'} FocoMapa */
+/** @typedef {'lotes' | 'pastos' | 'tarefas' | 'atividades'} FocoMapa */
 /** @typedef {{ lotes: boolean, suplementacao: boolean, tarefas: boolean, textoNoRotulo: boolean }} CamadasDoFoco */
 
 /** @type {FocoMapa} */
@@ -29,6 +33,7 @@ export const FOCOS_MAPA = Object.freeze([
   Object.freeze({ id: /** @type {FocoMapa} */ ('lotes'), rotulo: 'Lotes' }),
   Object.freeze({ id: /** @type {FocoMapa} */ ('pastos'), rotulo: 'Pastos' }),
   Object.freeze({ id: /** @type {FocoMapa} */ ('tarefas'), rotulo: 'Tarefas' }),
+  Object.freeze({ id: /** @type {FocoMapa} */ ('atividades'), rotulo: 'Atividades' }),
 ]);
 
 /**
@@ -41,27 +46,31 @@ const CAMADAS_POR_FOCO = Object.freeze({
   lotes: Object.freeze({ lotes: true, suplementacao: false, tarefas: false, textoNoRotulo: true }),
   pastos: Object.freeze({ lotes: false, suplementacao: true, tarefas: false, textoNoRotulo: false }),
   tarefas: Object.freeze({ lotes: false, suplementacao: false, tarefas: true, textoNoRotulo: false }),
+  atividades: Object.freeze({ lotes: false, suplementacao: false, tarefas: false, textoNoRotulo: false }),
 });
 
 /**
  * @param {unknown} valor
  * @returns {valor is FocoMapa}
  */
-export const ehFocoMapa = (valor) => valor === 'lotes' || valor === 'pastos' || valor === 'tarefas';
+export const ehFocoMapa = (valor) => valor === 'lotes' || valor === 'pastos' || valor === 'tarefas' || valor === 'atividades';
 
 /**
  * Focos que a conta pode usar (B2): Lotes sempre; Pastos só com "Ver áreas"
  * (sem áreas não há onde mostrar a lotação); Tarefas só com o uso das tarefas
- * no mapa (a mesma regra do antigo botão Tarefas, `podeUsarTarefasMapa`).
+ * no mapa (a mesma regra do antigo botão Tarefas, `podeUsarTarefasMapa`);
+ * Atividades (D-PROD-561) só com a permissão de ver a tela Atividades
+ * (`pec-lancar-atividade`, Visualizar) e com "Ver áreas" (a aba pinta os pastos).
  *
- * @param {{ visualizarAreas?: boolean, usarTarefas?: boolean }} [permissoes]
+ * @param {{ visualizarAreas?: boolean, usarTarefas?: boolean, verAtividades?: boolean }} [permissoes]
  * @returns {FocoMapa[]}
  */
-export function focosPermitidos({ visualizarAreas = false, usarTarefas = false } = {}) {
+export function focosPermitidos({ visualizarAreas = false, usarTarefas = false, verAtividades = false } = {}) {
   /** @type {FocoMapa[]} */
   const lista = [FOCO_PADRAO];
   if (visualizarAreas === true) lista.push('pastos');
   if (usarTarefas === true) lista.push('tarefas');
+  if (verAtividades === true && visualizarAreas === true) lista.push('atividades');
   return lista;
 }
 
@@ -121,6 +130,13 @@ const PAINEL_POR_FOCO = Object.freeze({
     filtrosDeArea: /** @type {'setor'} */ ('setor'),
     filtrosDeLote: false,
     filtrosDeTarefa: true,
+  }),
+  // D-PROD-561: só os pastos (com o setor para filtrar), as linhas, os pontos de referência e a localização.
+  atividades: Object.freeze({
+    camadas: Object.freeze(/** @type {CamadaDoPainel[]} */ (['areas', 'nomes', 'hectares', 'linhas', 'pontos', 'localizacao'])),
+    filtrosDeArea: /** @type {'setor'} */ ('setor'),
+    filtrosDeLote: false,
+    filtrosDeTarefa: false,
   }),
 });
 

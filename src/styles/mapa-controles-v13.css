@@ -285,3 +285,22 @@
 /* A atribuição do mapa fica à esquerda da coluna de botões. */
 .mk-mapa--v13 .mk-atrib:not(#mk13a):not(#mk13b) { right: calc(10px + var(--mk-mapa-botao) + 10px + env(safe-area-inset-right)); }
 .mk-mapa--v13 .maplibregl-ctrl-bottom-right:not(#mk13a) { right: calc(10px + var(--mk-mapa-botao) + 6px); }
+
+/* ── D-PROD-561: quatro abas (Lotes · Pontos · Tarefas · Atividades) ─────────
+ * A barra cresce para caber as quatro; no celular de 360 a 390 px ela já ocupa a largura toda e só a letra do
+ * segmento fica menor (só com quatro abas: com três, nada muda). */
+.mk-mapa--v13 .mk-mapa-faixa .mk-mapa-barra--4:not(#mk13a):not(#mk13b) { width: 400px; }
+.mk-mapa--v13 .mk-mapa-faixa .mk-mapa-barra--4 .mk-mapa-barra__seg:not(#mk13a):not(#mk13b) { padding: 0 6px; }
+@media (max-width: 767px) {
+  .mk-mapa--v13 .mk-mapa-faixa .mk-mapa-barra--4:not(#mk13a):not(#mk13b) { width: 100%; }
+  .mk-mapa--v13 .mk-mapa-faixa .mk-mapa-barra--4 .mk-mapa-barra__cfg:not(#mk13a):not(#mk13b) { width: 32px; }
+  .mk-mapa--v13 .mk-mapa-faixa .mk-mapa-barra--4 .mk-mapa-barra__seg:not(#mk13a):not(#mk13b) {
+    padding: 0 1px;
+    font-size: 12px;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+  }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .mk-mapa--v13 .mk-mapa-faixa .mk-mapa-barra--4:not(#mk13a):not(#mk13b) { width: 380px; }
+}

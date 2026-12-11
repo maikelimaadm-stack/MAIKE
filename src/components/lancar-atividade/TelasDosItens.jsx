@@ -268,18 +268,33 @@ export function LoteDoProduto({ fazenda, produtoId, localId, total, un, escolha,
 const nomeComFrota = (/** @type {any} */ b) => [b?.codigo_frota, b?.nome].filter(Boolean).join(" · ").toUpperCase();
 
 /**
+ * D-PROD-561 — o cartão "Horímetro" é opcional: a "Hora inicial" já vem com a última hora lançada da máquina e dá
+ * para trocar; a "Hora final" é opcional e as "Horas trabalhadas" saem da conta. A inicial não pode ser menor que a
+ * última lançada.
  * @param {{ rascunho: any, mudar: (patch: Record<string, any>) => void, erros: string[], maquinas: any[], implementos: any[],
  *   leitura: { carregando: boolean, info: any }|undefined, data: string, adicionando: boolean, avisoAdicionado: string|null,
- *   onIncluirOutro: () => void, onTirar: () => void }} props
+ *   onIncluirOutro: () => void, onTirar: () => void, onEscolherMaquina?: (maquina: any) => void }} props
  */
-export function TelaMaquina({ rascunho, mudar, erros, maquinas, implementos, leitura, data, adicionando, avisoAdicionado, onIncluirOutro, onTirar }) {
-  const conta = contaDaMaquina(rascunho, leitura);
+export function TelaMaquina({ rascunho, mudar, erros, maquinas, implementos, leitura, data, adicionando, avisoAdicionado, onIncluirOutro, onTirar, onEscolherMaquina }) {
+  const conta = contaDaMaquina(rascunho, leitura, { inicialEditavel: true });
   const unidade = conta.unidade || "h";
-  const aviso = avisoDoHorimetro({ inicial: conta.inicial, final: conta.final, dataAnterior: leitura?.info?.leitura_inicial?.data ?? null, data });
+  const aviso = conta.final !== null ? avisoDoHorimetro({ inicial: conta.inicial, final: conta.final, dataAnterior: conta.anteriorData, data }) : null;
+  // A última hora lançada entra no campo assim que chega, se a pessoa ainda não mexeu nele. Se a data muda, a última
+  // hora é a da data nova: o valor que veio sozinho é trocado; o digitado pela pessoa fica.
+  const anterior = conta.anterior;
+  useEffect(() => {
+    if (rascunho.inicial_mexida) return;
+    const novo = anterior === null ? "" : numeroNoCampo(anterior);
+    const atual = String(rascunho.leitura_inicial ?? "");
+    if (atual === novo) return;
+    if (atual.trim() && atual !== String(rascunho.inicial_auto ?? "")) return;
+    mudar({ leitura_inicial: novo, inicial_auto: novo });
+  }, [anterior, rascunho.inicial_mexida, rascunho.leitura_inicial, rascunho.inicial_auto, mudar]);
   const opcoesMaquina = maquinas.map((m) => ({ id: String(m.id), rotulo: nomeComFrota(m), detalhe: m.medidor_tipo === "ODOMETRO" ? "Odômetro" : m.medidor_tipo ? "Horímetro" : "Sem medidor" }));
   if (rascunho.bem_id && !opcoesMaquina.some((o) => o.id === String(rascunho.bem_id))) opcoesMaquina.unshift({ id: String(rascunho.bem_id), rotulo: String(rascunho.bem_nome || "—").toUpperCase(), detalhe: "Inativa" });
   const opcoesImplemento = [{ id: "", rotulo: "NENHUM", detalhe: "Só a máquina" }, ...implementos.map((i) => ({ id: String(i.id), rotulo: String(i.nome || "").toUpperCase(), detalhe: i.codigo_frota ? `Implemento · ${i.codigo_frota}` : "Implemento" }))];
   if (rascunho.implemento_bem_id && !opcoesImplemento.some((o) => o.id === String(rascunho.implemento_bem_id))) opcoesImplemento.push({ id: String(rascunho.implemento_bem_id), rotulo: String(rascunho.implemento_nome || "—").toUpperCase(), detalhe: "Inativo" });
+  const horas = conta.uso !== null && conta.uso > 0 ? `${numeroBr(conta.uso)} ${unidade}` : "—";
   return (
     <div className="mk-ati__corpo" data-testid="atividade-tela-maquina">
       <AvisoAdicionado texto={avisoAdicionado} />
@@ -289,7 +304,11 @@ export function TelaMaquina({ rascunho, mudar, erros, maquinas, implementos, lei
           obrigatorio
           valor={String(rascunho.bem_id || "")}
           opcoes={opcoesMaquina}
-          onEscolher={(id) => mudar({ bem_id: id, bem_nome: maquinas.find((m) => String(m.id) === id)?.nome || "", leitura_inicial: "", confirmar_salto: false })}
+          onEscolher={(id) => {
+            const m = maquinas.find((x) => String(x.id) === id);
+            mudar({ bem_id: id, bem_nome: m?.nome || "", leitura_inicial: "", inicial_auto: "", inicial_mexida: false, confirmar_salto: false });
+            onEscolherMaquina?.(m ?? null);
+          }}
           vazio="Escolher a máquina"
           erro={erros.includes("bem")}
           testId="atividade-maquina"
@@ -303,26 +322,36 @@ export function TelaMaquina({ rascunho, mudar, erros, maquinas, implementos, lei
           testId="atividade-implemento"
           dica="Pesquisar implemento…"
         />
-        {rascunho.bem_id && leitura?.carregando ? <Nota>Lendo o horímetro…</Nota> : null}
-        {conta.automatica !== null ? (
-          <CampoEscolha rotulo={`Inicial (${unidade})`} travado textoTravado={numeroBr(conta.automatica)} valor="" opcoes={[]} onEscolher={() => {}} testId="atividade-inicial-travada" />
-        ) : null}
-        {conta.precisaInicial ? (
-          <CampoNumero rotulo={`Inicial (${unidade})`} obrigatorio valor={rascunho.leitura_inicial || ""} onMudar={(v) => mudar({ leitura_inicial: v, confirmar_salto: false })} erro={erros.includes("inicial")} testId="atividade-inicial" />
-        ) : null}
-        <CampoNumero rotulo={`Final (${unidade})`} obrigatorio valor={rascunho.leitura_final || ""} onMudar={(v) => mudar({ leitura_final: v, confirmar_salto: false })} erro={erros.includes("final")} testId="atividade-final" />
-        {conta.uso !== null && conta.uso > 0 ? <Nota testId="atividade-uso">Uso: <b>{numeroBr(conta.uso)} {unidade}</b></Nota> : null}
-        {aviso ? <Nota alerta>{aviso}</Nota> : null}
-        {conta.saltoGrande ? (
-          <div className="mk-ati__chave">
-            <span className="mk-ati__chave-txt">
-              <span className="mk-ati__chave-nome">Confirmo o uso de {numeroBr(conta.uso)} {unidade}</span>
-              <span className="mk-ati__chave-nota">Passa do máximo do tipo da máquina ({numeroBr(conta.teto)} {unidade}).</span>
-            </span>
-            <ToggleSwitch checked={Boolean(rascunho.confirmar_salto)} onChange={(v) => mudar({ confirmar_salto: Boolean(v) })} ariaLabel="Confirmo o uso" />
-          </div>
-        ) : null}
       </Cartao>
+      {rascunho.bem_id ? (
+        <Cartao titulo={<>Horímetro <span className="mk-ati-sa__opcional">opcional</span></>} testId="atividade-horimetro">
+          {leitura?.carregando ? <Nota>Lendo o horímetro…</Nota> : null}
+          <CampoNumero
+            rotulo={`Hora inicial (${unidade})`}
+            valor={rascunho.leitura_inicial || ""}
+            onMudar={(v) => mudar({ leitura_inicial: v, inicial_mexida: true, confirmar_salto: false })}
+            erro={erros.includes("inicial") || conta.menorQueAnterior}
+            testId="atividade-inicial"
+          />
+          {conta.menorQueAnterior ? (
+            <Nota alerta testId="atividade-inicial-menor">A hora inicial não pode ser menor que a última lançada ({numeroBr(conta.anterior)}).</Nota>
+          ) : conta.anterior !== null && conta.anteriorData ? (
+            <Nota testId="atividade-inicial-nota">Última hora lançada desta máquina, em {diaBr(conta.anteriorData)}.</Nota>
+          ) : null}
+          <CampoNumero rotulo={`Hora final (${unidade})`} placeholder="Opcional" valor={rascunho.leitura_final || ""} onMudar={(v) => mudar({ leitura_final: v, confirmar_salto: false })} erro={erros.includes("final")} testId="atividade-final" />
+          <CampoEscolha rotulo="Horas trabalhadas" travado textoTravado={horas} valor="" opcoes={[]} onEscolher={() => {}} testId="atividade-horas-trabalhadas" />
+          {aviso ? <Nota alerta>{aviso}</Nota> : null}
+          {conta.saltoGrande ? (
+            <div className="mk-ati__chave">
+              <span className="mk-ati__chave-txt">
+                <span className="mk-ati__chave-nome">Confirmo o uso de {numeroBr(conta.uso)} {unidade}</span>
+                <span className="mk-ati__chave-nota">Passa do máximo do tipo da máquina ({numeroBr(conta.teto)} {unidade}).</span>
+              </span>
+              <ToggleSwitch checked={Boolean(rascunho.confirmar_salto)} onChange={(v) => mudar({ confirmar_salto: Boolean(v) })} ariaLabel="Confirmo o uso" />
+            </div>
+          ) : null}
+        </Cartao>
+      ) : null}
       <FimDoItem adicionando={adicionando} nome="outra máquina" onIncluirOutro={onIncluirOutro} onTirar={onTirar} testId="atividade-maquina" />
     </div>
   );

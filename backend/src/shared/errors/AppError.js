@@ -272,6 +272,15 @@ const MENSAGENS_PROCESSO_AREA_INVALIDO = Object.freeze({
   avulso_quantidade_passou_area: (o) => `a quantidade (${o.quantidade} ha) passa do tamanho do pasto (${o.tamanho_ha} ha)`,
   avulso_nao_encontrado: 'o lançamento avulso não foi encontrado ou já foi excluído',
   avulso_indisponivel: 'o lançamento avulso ainda não está liberado neste servidor: use Lançar pelo planejamento por enquanto',
+  // D-PROD-560 — "Com áreas" (um ou mais pastos) ou "Sem áreas" (o custo vai para um centro de custo).
+  avulso_onde_invalido: 'escolha onde foi feito: um pasto (Com áreas) ou um centro de custo (Sem áreas), só um dos dois',
+  avulso_centro_custo_nao_encontrado: 'o centro de custo não foi encontrado nesta fazenda: escolha outro',
+  avulso_centro_custo_inativo: 'o centro de custo está inativo: escolha outro',
+  avulso_sem_areas_indisponivel: 'o lançamento sem áreas ainda não está liberado neste servidor: escolha um pasto por enquanto',
+  avulso_areas_repetidas: 'o mesmo pasto aparece duas vezes: deixe cada pasto uma vez só',
+  avulso_area_sem_tamanho: 'o pasto não tem tamanho: informe o tamanho do pasto antes de lançar em vários pastos',
+  avulso_quantidade_passou_areas: (o) => `a quantidade (${numeroBr(o.quantidade)} ha) passa da soma dos pastos (${numeroBr(o.tamanho_ha)} ha)`,
+  lote_manual_varios_pastos: 'com vários pastos o lote não é escolhido à mão: tire a escolha de lote (sai pelo vencimento mais próximo)',
   modelo_nao_encontrado: 'o modelo de processo não foi encontrado: escolha outro',
   modelo_inativo: 'o modelo de processo está inativo: escolha um modelo ativo',
   modelo_sem_etapas: 'o modelo de processo não tem etapa: cadastre as etapas antes',
@@ -327,7 +336,8 @@ const MENSAGENS_PROCESSO_AREA_INVALIDO = Object.freeze({
   maquina_sem_medidor: 'a máquina não tem horímetro, hodômetro nem contador de ciclos no cadastro',
   implemento_invalido: 'o implemento não foi encontrado nesta fazenda ou está inativo: escolha outro',
   leitura_inicial_obrigatoria: 'a máquina ainda não tem leitura até esta data: informe a leitura inicial',
-  leitura_inicial_automatica: 'a leitura inicial vem da última leitura da máquina: não informe a inicial',
+  leitura_inicial_menor_que_anterior: (o) => `a leitura inicial não pode ficar abaixo da última leitura da máquina (${numeroBr(o.leitura_anterior)}, em ${dataBr(o.data_anterior)})`,
+  maquina_sem_horas_indisponivel: 'a máquina sem horas ainda não está liberada neste servidor: informe a leitura final',
   leitura_final_invalida: (o) => `a leitura final tem de ser maior que a inicial (${numeroBr(o.leitura_inicial)})`,
   leitura_passa_posterior: (o) => `a leitura final passa da leitura de ${dataBr(o.data_posterior)} (${numeroBr(o.leitura_posterior)}): confira o número`,
   salto_grande: (o) => `o uso (${numeroBr(o.uso)}) passa do salto máximo do medidor (${numeroBr(o.salto_maximo)}): confira e confirme`,
@@ -377,6 +387,14 @@ export const processoAreaInvalido = (reason, onde = {}) => {
                     ? 'data_inicio'
                     : reason.startsWith('produto') || reason === 'par_duplicado'
                       ? 'produtos'
+                      : reason === 'lote_manual_varios_pastos'
+                        ? 'produtos'
+                      : reason.startsWith('avulso_centro_custo') || reason === 'avulso_sem_areas_indisponivel'
+                        ? 'centro_custo_id'
+                      : reason === 'avulso_onde_invalido'
+                        ? 'area_id'
+                      : reason === 'avulso_area_sem_tamanho' || reason === 'avulso_areas_repetidas'
+                        ? 'area_ids'
                       : reason.startsWith('maquina') || reason.startsWith('leitura_') || reason === 'implemento_invalido' || reason === 'salto_grande'
                         ? 'maquinas'
                         : reason.startsWith('mao_de_obra') || reason.startsWith('pessoa_')

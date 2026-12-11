@@ -51,6 +51,9 @@ tenant(nome, ord) AS (
     -- D-PROD-272: os ajustes de inventário (evento e item antes do cabeçalho) saem ANTES dos centros de custo e de
     -- resultado, do lote, do movimento, do produto, do local e da fazenda que eles referenciam (FKs RESTRICT).
     'AjusteEstoqueEvento','AjusteEstoqueItem','AjusteEstoque',
+    -- D-PROD-560: o lançamento passou a referenciar o centro de custo (RESTRICT): o apontamento e os produtos dele
+    -- saem ANTES dos centros de custo.
+    'ApontamentoAtividadeProduto','ApontamentoAtividade',
     'CentroCustoResultado','CentroCusto','CentroResultado','NaturezaFinanceira',
     -- D-PROD-188: CADESTACOES (estações da fazenda) antes de Empresa, que ela referencia.
     'CADESTACOES',
@@ -63,7 +66,7 @@ tenant(nome, ord) AS (
     'MEDICAOFORRAGEM',
     -- ATIVIDADES-E1: os produtos previstos e gastos antes do apontamento, das etapas, do Produto, do LocalEstoque e da
     -- MovimentacaoEstoque (RESTRICT/CASCADE), que eles referenciam.
-    'ApontamentoAtividadeProduto','ProcessoAreaEtapaProduto','ModeloProcessoEtapaProduto',
+    'ProcessoAreaEtapaProduto','ModeloProcessoEtapaProduto',
     -- D-PROD-215: o Cadastro de Culturas referencia Empresa (RESTRICT). D-PROD-216: a Área passou a referenciar a
     -- cultura (RESTRICT): a CADCULTURAS sai logo DEPOIS de AreaPastagem, e a Empresa foi para o fim (antes de Cliente) —
     -- nenhuma tabela da lista a referencia depois dela, e ela só referencia Cliente.
@@ -75,7 +78,7 @@ tenant(nome, ord) AS (
     'ManejoTecnicoRebanho','Marca','MovimentacaoEstoque','MovimentacaoMapa','MovimentacaoPecuaria',
     'OperacaoIdempotente','Permissao','PontoReferencia','PontoSuplementacao','ProdutoUnidadeConversao','Produto','RegistroAnexo',
     'SuplementacaoEvento','SuplementacaoLote','UnidadeMedida','Usuario','CADANIMAISLINHA','CADANIMAIS',
-    'TipoTarefa','ApontamentoAtividade','ProcessoAreaEtapa','ProcessoArea','ModeloProcessoEtapa','ModeloProcesso','TipoAtividade','AreaPastagem','CADCULTURAS','GrupoAtividade','Setor','Empresa','Cliente'
+    'TipoTarefa','ProcessoAreaEtapa','ProcessoArea','ModeloProcessoEtapa','ModeloProcesso','TipoAtividade','AreaPastagem','CADCULTURAS','GrupoAtividade','Setor','Empresa','Cliente'
   ]::text[]) WITH ORDINALITY
 ),
 -- Preservadas: catálogo global + identidade do proprietário (nunca tocadas).

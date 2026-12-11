@@ -367,10 +367,18 @@ const com531Concluida = (h) => (h.some((l) => l.migration_name === CONTRACT_531)
 const CONTRACT_552 = '20261220100000_estoque_custo_oito_casas';
 /** O histórico com a D-PROD-552 concluída (se ele ainda não a cita). */
 const com552Concluida = (h) => (h.some((l) => l.migration_name === CONTRACT_552) ? h : [...h, concluida(CONTRACT_552)]);
+/**
+ * D-PROD-560 — a vigésima sétima CONTRACT (o lançamento "Sem áreas" num centro de custo e a máquina sem horas: aditiva),
+ * posterior à D-PROD-552. Os cenários anteriores (B11…B38) são de antes dela: `rodarBarreiraContract` a acrescenta como
+ * CONCLUÍDA, salvo com `sem560` (o B39).
+ */
+const CONTRACT_560 = '20261221100000_atividades_sem_areas';
+/** O histórico com a D-PROD-560 concluída (se ele ainda não a cita). */
+const com560Concluida = (h) => (h.some((l) => l.migration_name === CONTRACT_560) ? h : [...h, concluida(CONTRACT_560)]);
 const ALVO_REMOTO = `postgresql://ops:${SENHA_FIXTURE}@db.exemplo.invalido:5432/postgres`;
 const ALVO_LOCAL = 'postgresql://postgres@localhost:5432/maike_ci';
 const concluida = (n, extra = {}) => ({ migration_name: n, checksum: 'x', finished_at: new Date(), rolled_back_at: null, ...extra });
-const rodarBarreiraContract = async (env, lerHistorico, { sem210 = false, sem216 = false, sem217 = false, sem249 = false, sem259 = false, sem265 = false, sem279 = false, sem284 = false, sem371 = false, sem383 = false, sem411 = false, sem412 = false, sem415 = false, sem442 = false, sem531 = false, sem552 = false } = {}) => {
+const rodarBarreiraContract = async (env, lerHistorico, { sem210 = false, sem216 = false, sem217 = false, sem249 = false, sem259 = false, sem265 = false, sem279 = false, sem284 = false, sem371 = false, sem383 = false, sem411 = false, sem412 = false, sem415 = false, sem442 = false, sem531 = false, sem552 = false, sem560 = false } = {}) => {
   const saida = criarSaida();
   let leu = 0;
   const pode = await exigirContractAutorizado({
@@ -379,7 +387,8 @@ const rodarBarreiraContract = async (env, lerHistorico, { sem210 = false, sem216
     lerHistorico: async (url) => {
       leu++;
       assert.equal(url, env[VARIAVEL_DE_MIGRATION]);
-      const hBaseO = await lerHistorico();
+      const hBaseN = await lerHistorico();
+      const hBaseO = sem560 ? hBaseN : com560Concluida(hBaseN);
       const hBaseP = sem552 ? hBaseO : com552Concluida(hBaseO);
       const hBaseQ = sem531 ? hBaseP : com531Concluida(hBaseP);
       const hBaseR = sem442 ? hBaseQ : com442Concluida(hBaseQ);
@@ -471,7 +480,7 @@ describe('B11 (D-PROD-162) — o runner oficial não aplica um CONTRACT pendente
     const SID = '7692130048193495360';
     const env = { [VARIAVEL_DE_MIGRATION]: REMOTO, MIGRATION_EXPECTED_SYSTEM_IDENTIFIER: SID };
     let leu = 0;
-    const lerHistorico = async () => (leu++, com552Concluida(com531Concluida(com442Concluida(com415Concluida(com412Concluida(com411Concluida(com383Concluida(com369Concluida(com284Concluida(com279Concluida(com265Concluida(com259Concluida(com249Concluida(com217Concluida(com216Concluida(com210Concluida([...OUTRAS_CONCLUIDAS()])))))))))))))))));
+    const lerHistorico = async () => (leu++, com560Concluida(com552Concluida(com531Concluida(com442Concluida(com415Concluida(com412Concluida(com411Concluida(com383Concluida(com369Concluida(com284Concluida(com279Concluida(com265Concluida(com259Concluida(com249Concluida(com217Concluida(com216Concluida(com210Concluida([...OUTRAS_CONCLUIDAS()]))))))))))))))))));
     const silencio = { log: () => {}, erro: () => {}, resolverRuntime: async () => REMOTO, lerHistorico };
     assert.equal(await exigirAlvoConferido({ env, conferir: async () => ({ ok: false, falhas: ['x'], resumo: '' }), ...silencio }), false);
     assert.equal(leu, 0);
@@ -2387,6 +2396,56 @@ describe('B38 (D-PROD-552) — o CONTRACT do custo com 8 casas só passa pelo ru
       assertRecusa(await rodarBarreiraContract(remoto(undefined), () => [...PRODUCAO(), linha], SEM552), D552, 'pendente');
     }
     const r = await rodarBarreiraContract(remoto(undefined), () => [...PRODUCAO(), concluida(CONTRACT_552)], SEM552);
+    assert.equal(r.pode, true);
+    assert.equal(r.texto, '');
+  });
+});
+
+describe('B39 (D-PROD-560) — o CONTRACT do lançamento sem áreas só passa pelo runner com a própria decisão, e nunca junto de outra CONTRACT', () => {
+  const D560 = `${CONTRACT_560} (D-PROD-560)`;
+  const D552 = `${CONTRACT_552} (D-PROD-552)`;
+  const ANTERIORES = [CONTRACT_162, CONTRACT_183, CONTRACT_187, CONTRACT_194, CONTRACT_195, CONTRACT_196, CONTRACT_198, CONTRACT_208, CONTRACT_209, CONTRACT_210, CONTRACT_211, CONTRACT_216, CONTRACT_217, CONTRACT_249, CONTRACT_259, CONTRACT_265, CONTRACT_279, CONTRACT_284, CONTRACT_369, CONTRACT_383, CONTRACT_411, CONTRACT_412, CONTRACT_415, CONTRACT_442, CONTRACT_531, CONTRACT_552];
+  const PRODUCAO = () => ANTERIORES.map((n) => concluida(n));
+  const SEM560 = { sem560: true };
+  const remoto = (autorizado) => ({
+    [VARIAVEL_DE_MIGRATION]: ALVO_REMOTO,
+    ...(autorizado === undefined ? {} : { MIGRATION_CONTRACT_AUTORIZADO: autorizado }),
+  });
+  const assertRecusa = (r, citada, rotulo) => {
+    assert.equal(r.pode, false, rotulo);
+    assert.equal(r.leu, 1, rotulo);
+    assert.match(r.texto, /FALHOU \[DEPLOY-MIGRATION-CONTRACT-UNAUTHORIZED\]/, rotulo);
+    assert.ok(r.texto.includes(citada), `${rotulo}: deveria citar ${citada}:\n${r.texto}`);
+    assert.match(r.texto, /Nenhuma migration foi executada/, rotulo);
+    assert.ok(!r.texto.includes(SENHA_FIXTURE) && !r.texto.includes('@'), `${rotulo}: a saída expôs a URL:\n${r.texto}`);
+  };
+
+  test('B39-1 as vinte e seis CONTRACT anteriores concluídas e a D-PROD-560 pendente no alvo remoto, sem a decisão exata → recusa citando só a D-PROD-560', async () => {
+    for (const autorizado of [undefined, '', 'D-PROD-558', 'D-PROD-552', 'd-prod-560', ' D-PROD-560 ', 'D-PROD-5600']) {
+      const r = await rodarBarreiraContract(remoto(autorizado), PRODUCAO, SEM560);
+      assertRecusa(r, D560, String(autorizado));
+      for (const anterior of ANTERIORES) assert.ok(!r.texto.includes(anterior), `${anterior} já está concluída e não pode ser citada:\n${r.texto}`);
+    }
+  });
+
+  test('B39-2 com MIGRATION_CONTRACT_AUTORIZADO = D-PROD-560 → segue e registra a autorização', async () => {
+    const r = await rodarBarreiraContract(remoto('D-PROD-560'), PRODUCAO, SEM560);
+    assert.equal(r.pode, true);
+    assert.ok(r.texto.includes(`CONTRACT autorizado: ${D560}`), r.texto);
+  });
+
+  test('B39-3 D-PROD-560 pendente junto da D-PROD-552 → recusa com qualquer das duas decisões', async () => {
+    const historico = () => ANTERIORES.filter((x) => x !== CONTRACT_552).map((x) => concluida(x));
+    const opcoes = { sem552: true, sem560: true };
+    assertRecusa(await rodarBarreiraContract(remoto('D-PROD-560'), historico, opcoes), D552, 'D-PROD-560');
+    assertRecusa(await rodarBarreiraContract(remoto('D-PROD-552'), historico, opcoes), D560, 'D-PROD-552');
+  });
+
+  test('B39-4 D-PROD-560 com linha aberta ou revertida continua pendente; as vinte e sete concluídas → segue sem a variável', async () => {
+    for (const linha of [concluida(CONTRACT_560, { finished_at: null }), concluida(CONTRACT_560, { rolled_back_at: new Date() })]) {
+      assertRecusa(await rodarBarreiraContract(remoto(undefined), () => [...PRODUCAO(), linha], SEM560), D560, 'pendente');
+    }
+    const r = await rodarBarreiraContract(remoto(undefined), () => [...PRODUCAO(), concluida(CONTRACT_560)], SEM560);
     assert.equal(r.pode, true);
     assert.equal(r.texto, '');
   });
