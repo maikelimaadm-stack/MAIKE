@@ -14811,4 +14811,17 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R14/R15:** a mesma regra no app (iPhone e Android), no site no computador e no site no celular. Sem build novo.
 - **Relatório:** [`MAIKE-CONFIG-QUATRO-BUGS-D558-REPORT.md`](./MAIKE-CONFIG-QUATRO-BUGS-D558-REPORT.md).
 
+## D-PROD-557 — Sincronização: o aparelho tira o que não existe mais no servidor
+
+**Data:** 2026-12-11 · **Origem:** pedido do dono: depois de apagar pelo banco as atividades e os lançamentos de estoque, as tarefas continuaram no aparelho ("pelo aparelho ele deveria pegar a sincronização também") · **Migration:** nenhuma
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-557 (da D-PROD-554 à D-PROD-556 já estão na main, das PRs #653, #652 e #654). A D-PROD-558 é da PR #656, que entrou depois; o marcador passa a D-PROD-559. Conferir de novo antes do merge.
+
+- **Contexto:** a sincronização incremental (D-PROD-309/345) só vê exclusão pela linha `delete` no histórico; registro apagado direto no banco ficava para sempre na cópia do aparelho.
+- **Decisão (1 — servidor):** todo recurso com `GET /…/mudancas` ganha `POST /…/mudancas/conferir` (`{ ids }`, até 2000, padrão `[A-Za-z0-9_-]{1,64}`), que devolve `{ ausentes }`: os ids que não existem para o tenant de quem pede.
+- **Decisão (2 — aparelho):** a cada sincronização incremental, o aparelho confere só os ids que já vieram do servidor e tira os ausentes. O que ainda não subiu está na fila de pendências e nunca entra na conferência. Sem a rota, com erro ou sem rede, a lista fica como estava. Acima de 20000 itens, confere no máximo a cada 6 horas.
+- **R14/R15:** o mesmo cliente no app (iPhone e Android) e no site.
+- **Testes:** `tests/smoke/sincronizacaoIncremental.test.js` (SI-12, SI-13) e `backend/tests/sincronizacaoIncremental.test.mjs` (MU-10, MU-11).
+- **Relatório:** [`SYNC-TIRA-APAGADOS-D557-REPORT.md`](./SYNC-TIRA-APAGADOS-D557-REPORT.md).
+
 <!-- Próxima decisão: D-PROD-559 -->

@@ -14,6 +14,13 @@
  * foi gravada por uma leitura comum), as mesmas páginas trazem tudo.
  *
  * Tudo isto acontece dentro de `nativeRequest` (um ponto só): as três camadas ganham juntas.
+ *
+ * D-PROD-557: o servidor só conta as exclusões que passaram pelo histórico. O que saiu do banco
+ * por outro caminho (limpeza direta, restauração) ficava na cópia do aparelho para sempre. Por
+ * isso, depois de juntar as mudanças, o aparelho CONFERE os ids que já tinha guardados
+ * (`POST /…/mudancas/conferir`, em blocos) e tira os que não existem mais. A cópia guarda só o
+ * que veio do servidor: lançamento feito no aparelho que ainda não subiu fica na fila, não aqui,
+ * e nunca é tocado pela conferência.
  */
 
 /** Sobe quando a forma guardada muda: a cópia antiga é descartada e a lista vem toda. */
@@ -23,6 +30,13 @@ export const FORMATO_INCREMENTAL = 1;
 const LIMITE_POR_PAGINA = 1000;
 /** Segurança: uma sincronização nunca pede mais que isto de páginas (1 milhão de registros). */
 const MAX_PAGINAS = 1000;
+
+/** D-PROD-557: ids por pedido de conferência (o mesmo limite do servidor). */
+export const IDS_POR_CONFERENCIA = 2000;
+/** D-PROD-557: até este tamanho a lista é conferida em toda sincronização. */
+export const CONFERIR_SEMPRE_ATE = 20000;
+/** D-PROD-557: lista maior que isso é conferida no máximo uma vez neste intervalo. */
+export const INTERVALO_CONFERENCIA_LISTA_GRANDE_MS = 6 * 60 * 60 * 1000;
 
 /** @param {string} a @param {string} b */
 const desc = (a, b) => (a < b ? 1 : a > b ? -1 : 0);
@@ -81,12 +95,15 @@ export const incrementalDe = (caminho) => CAMINHOS_INCREMENTAIS.get(caminho) ?? 
  *
  * @param {{
  *   caminho: string,
- *   guardada?: {corpo: unknown, marca?: string|null, formato?: number|null},
+ *   guardada?: {corpo: unknown, marca?: string|null, formato?: number|null, conferido_em?: number|null},
  *   pedir: (caminho: string) => Promise<any>,
- * }} p `pedir`: GET na rede (sem cópia), com o timeout de quem chama.
- * @returns {Promise<{corpo: any[], marca: string}>}
+ *   conferir?: (caminho: string, ids: string[]) => Promise<any>,
+ *   agora?: () => number,
+ * }} p `pedir`: GET na rede (sem cópia), com o timeout de quem chama. `conferir` (D-PROD-557): POST na rede com
+ *   os ids guardados; sem ela, nada é conferido.
+ * @returns {Promise<{corpo: any[], marca: string, conferido_em: number|null}>}
  */
-export const lerIncremental = async ({ caminho, guardada, pedir }) => {
+export const lerIncremental = async ({ caminho, guardada, pedir, conferir, agora = () => Date.now() }) => {
   const inc = incrementalDe(caminho);
   if (!inc) throw new Error(`incremental: caminho sem registro "${caminho}"`);
   const podeContinuar =
@@ -126,7 +143,54 @@ export const lerIncremental = async ({ caminho, guardada, pedir }) => {
   if ('recarregar' in r) {
     const tudo = await sincronizar(null);
     if ('recarregar' in tudo) throw new Error(`incremental: o servidor pediu recarga sem "desde" em "${caminho}"`);
-    return tudo;
+    // A lista veio inteira do servidor: não há o que conferir.
+    return { ...tudo, conferido_em: agora() };
   }
-  return r;
+  if (!podeContinuar) return { ...r, conferido_em: agora() };
+  return conferirGuardados({ inc, resultado: r, guardada, conferir, agora });
+};
+
+/**
+ * D-PROD-557 — tira da lista os registros que o aparelho tinha guardados e o servidor não tem mais.
+ * Confere só os ids que já estavam na cópia (o que acabou de chegar existe). Falha na conferência
+ * (sem rede, servidor antigo sem a rota) não estraga a sincronização: a lista fica como estava e
+ * a conferência tenta de novo na próxima vez.
+ *
+ * @param {{
+ *   inc: {mudancas: string, ordem: (a: any, b: any) => number},
+ *   resultado: {corpo: any[], marca: string},
+ *   guardada?: {corpo: unknown, conferido_em?: number|null},
+ *   conferir?: (caminho: string, ids: string[]) => Promise<any>,
+ *   agora: () => number,
+ * }} p
+ * @returns {Promise<{corpo: any[], marca: string, conferido_em: number|null}>}
+ */
+const conferirGuardados = async ({ inc, resultado, guardada, conferir, agora }) => {
+  const anterior = Number.isFinite(Number(guardada?.conferido_em)) ? Number(guardada?.conferido_em) : null;
+  if (typeof conferir !== 'function') return { ...resultado, conferido_em: anterior };
+  const lista = resultado.corpo;
+  if (lista.length > CONFERIR_SEMPRE_ATE && anterior !== null && agora() - anterior < INTERVALO_CONFERENCIA_LISTA_GRANDE_MS) {
+    return { ...resultado, conferido_em: anterior };
+  }
+  const tinha = new Set();
+  for (const item of /** @type {any[]} */ (Array.isArray(guardada?.corpo) ? guardada.corpo : [])) if (item?.id != null) tinha.add(String(item.id));
+  const aConferir = lista.map((item) => String(item?.id)).filter((id) => tinha.has(id));
+  if (aConferir.length === 0) return { ...resultado, conferido_em: agora() };
+  /** @type {Set<string>} */
+  const ausentes = new Set();
+  try {
+    for (let i = 0; i < aConferir.length; i += IDS_POR_CONFERENCIA) {
+      const bloco = aConferir.slice(i, i + IDS_POR_CONFERENCIA);
+      const resposta = await conferir(`${inc.mudancas}/conferir`, bloco);
+      if (!resposta || typeof resposta !== 'object' || !Array.isArray(resposta.ausentes)) {
+        return { ...resultado, conferido_em: anterior };
+      }
+      const doBloco = new Set(bloco);
+      for (const id of resposta.ausentes) if (doBloco.has(String(id))) ausentes.add(String(id));
+    }
+  } catch {
+    return { ...resultado, conferido_em: anterior };
+  }
+  const corpo = ausentes.size === 0 ? lista : lista.filter((item) => !ausentes.has(String(item?.id)));
+  return { ...resultado, corpo, conferido_em: agora() };
 };
