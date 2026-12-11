@@ -14800,4 +14800,15 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `estoqueLoteCampo` passa a conferir a linha do lote no desenho novo e o "Usando".
 - **Relatório:** [`MAIKE-ESTOQUE-LOTES-VISUAL-D556-REPORT.md`](./MAIKE-ESTOQUE-LOTES-VISUAL-D556-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-557 -->
+## D-PROD-558 — Quatro bugs de configuração da revisão: símbolo do filtro, número da linha, situação do capim e Início sem internet
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: revisar o sistema tela por tela e corrigir os bugs achados (configuração, sem visual) · **Migration:** nenhuma
+
+- **(1) Filtro rápido:** o símbolo da condição usa as chaves dos operadores da lógica (com, ter, mai, maie, men, mene); antes mostrava •.
+- **(2) Linha nova:** o número é só do servidor (sequência por cliente); o aparelho não lê mais as linhas de todas as empresas.
+- **(3) Situação do capim:** se a criação da nova falha, a de antes volta ao fim que tinha (a fazenda não fica sem situação).
+- **(4) Início:** sem leitura (erro ou sem internet) e sem cópia, o cartão diz que não leu, nunca 0 ou Nenhum.
+- **R14/R15:** a mesma regra no app (iPhone e Android), no site no computador e no site no celular. Sem build novo.
+- **Relatório:** [`MAIKE-CONFIG-QUATRO-BUGS-D558-REPORT.md`](./MAIKE-CONFIG-QUATRO-BUGS-D558-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-559 -->

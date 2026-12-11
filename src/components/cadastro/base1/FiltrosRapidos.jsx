@@ -413,25 +413,22 @@ export function JanelaDoFiltro({ rotulo, tipo, comCondicao, corNomes, ehCor, val
 
   const ops = operadoresParaTipo(tipo);
   const rotuloOp = (/** @type {string} */ k) => (ops.find(([x]) => x === k) || ops[0])[1];
+  // D-PROD-558: as chaves são as dos operadores da lógica (cadastroColunaFiltroLogic: com, ter, mai, maie, men, mene);
+  // antes "Começa com", "Maior que" e afins mostravam "•" no botão.
   const SIMBOLO_OP = {
     cont: "⊃",
     ncont: "⊅",
     ig: "=",
     dif: "≠",
-    comeca: "A…",
-    termina: "…A",
-    vazio: "∅",
-    nvazio: "≠∅",
-    maior: ">",
-    maiorIg: "≥",
-    menor: "<",
-    menorIg: "≤",
+    com: "A…",
+    ter: "…A",
+    mai: ">",
+    maie: "≥",
+    men: "<",
+    mene: "≤",
     entre: "a–b",
-    depois: ">",
-    antes: "<",
   };
   const simboloOp = (/** @type {string} */ k) => SIMBOLO_OP[k] || "•";
-  const opPadrao = tipo === "texto" ? "cont" : "ig";
   // Um campo só: sem condição procura na lista; com condição é o valor dela.
   const usaValor = Boolean(op);
   const valorDoCampo = usaValor ? (ehData ? isoDeBr(rasc.v1) : rasc.v1) : busca;
