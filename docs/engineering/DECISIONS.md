@@ -14547,4 +14547,14 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Não muda:** os lançamentos, o rebanho, o mapa e as FKs de autoria.
 - **Relatório:** [`MAIKE-EXCLUIR-CONTA-D512-REPORT.md`](./MAIKE-EXCLUIR-CONTA-D512-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-535 -->
+## D-PROD-541 — Mapa: telas no padrão visual
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: publicar o app hoje com todas as telas no mesmo padrão visual, sem tela fora do padrão · **Migration:** nenhuma · **Build novo do app:** não; chega pela atualização da página
+
+- **Decisão:** as telas do Mapa (Mapa Geral, Mapa Cadastro, painéis, filtros, formulários e folhas do mapa) passam a usar só as cores, os raios e as sombras do design system (`--ds-*`): botões de ação em pílula com a cor de acento e o texto sobre o acento, botão de fechar redondo, cartões e avisos na superfície do tema (claro e escuro), sem cor fixa de interface nas telas. Só os arquivos de tela do mapa (`src/pages/Mapa*.jsx` e `src/components/mapa/**`).
+- **Não muda:** regras, cálculos, gravação, nomes de telas e de menus, rótulos, a barra de baixo, as peças base (`src/components/ui/**`, seletores, folhas), o CSS global e os tokens, e a lógica do mapa (`src/lib/maplibre/**`, `src/domain/mapa/**`). As cores de dado (cor do pasto, das categorias, dos gráficos) continuam as do registro.
+- **R14/R15:** igual no site no computador, no site no celular e nos apps do iPhone e do Android.
+- **Numeração:** número reservado para esta PR (D-PROD-541); `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-540 com as PRs abertas até a D-PROD-539, e as demais áreas visuais reservam os números vizinhos. O marcador passa a D-PROD-542. Conferir de novo antes do merge (regra A5).
+- **Relatório:** [`MAIKE-VISUAL-MAPA-D541-REPORT.md`](./MAIKE-VISUAL-MAPA-D541-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-542 -->

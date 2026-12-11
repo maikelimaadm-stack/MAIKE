@@ -9,6 +9,15 @@ rollout pausado **D-PROD-41**)
 
 ---
 
+## Missão ativa (2026-12-11) — MAIKE-VISUAL-MAPA: telas do Mapa no padrão visual (D-PROD-541)
+
+- Branch `claude/vis-mapa`. Só visual, nos arquivos de tela do mapa (`src/pages/Mapa*.jsx`, `src/components/mapa/**`).
+- Cores, raios e sombras só dos tokens do design system; botões de ação em pílula, fechar redondo, cartões e avisos na superfície do tema.
+- Sem mudança de regra, gravação, nomes ou rótulos; peças base, CSS global e lógica do mapa ficam como estão.
+- Igual no app e no site (R14) e no iPhone e no Android (R15).
+- Decisão: D-PROD-541. Relatório: [`MAIKE-VISUAL-MAPA-D541-REPORT.md`](./MAIKE-VISUAL-MAPA-D541-REPORT.md).
+
+
 
 ## Missão (2026-12-11) — MAIKE-ATIVIDADES-CONFIG: lançamento de atividades, só configuração (D-PROD-531)
 
