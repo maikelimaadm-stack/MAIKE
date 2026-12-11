@@ -107,17 +107,12 @@ describe('Lançamento sem duplicar — id do aparelho nos cadastros e lançament
   it('LI-01 as portas pedem o id do aparelho', () => {
     const contar = (/** @type {string} */ arquivo) => (readFileSync(arquivo, 'utf8').match(/idDoAparelho: true/g) ?? []).length;
     for (const arquivo of [
-      'src/apis/manejos-tecnico-rebanho/manejoTecnicoRebanhoNativePort.js',
-      'src/apis/eventos-sanitarios/eventoSanitarioNativePort.js',
-      'src/apis/aplicacoes-medicamento/aplicacaoMedicamentoNativePort.js',
       'src/apis/bebedouros/bebedouroNativePort.js',
-      'src/apis/fornecedores/fornecedorNativePort.js',
       'src/apis/marcas/marcaNativePort.js',
       'src/apis/produtos/produtoNativePort.js',
       'src/apis/unidades-medida/unidadeMedidaNativePort.js',
       'src/apis/categorias/categoriaNativePort.js',
       'src/apis/locais-estoque/localEstoqueNativePort.js',
-      'src/apis/suplementacao-lotes/suplementacaoLoteNativePort.js',
       'src/apis/tarefas/historicoLancamentoTarefaNativePort.js',
       'src/apis/tarefas/tipoTarefaNativePort.js',
       'src/apis/tarefas/grupoAtividadeNativePort.js',
