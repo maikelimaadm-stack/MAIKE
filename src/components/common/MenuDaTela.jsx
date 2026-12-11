@@ -16,15 +16,32 @@ import FolhaDeMenu, { ICONE_DO_SIMBOLO, secoesDoMenu } from "@/components/common
  * D-PROD-521 — o ⚡ sai do cabeçalho e vai para a linha das ferramentas da lista, ao lado do filtro, da lupa e da
  * troca de visualização. Abre a folha da página em todo celular (no iPhone também): um modelo só.
  *
+ * D-PROD-523 — o mesmo botão serve para a escolha da visualização (Tabela, Lista, Registro), em cima do botão de Novo:
+ * outro ícone, outro nome e outra folha, com as mesmas linhas e o mesmo ✓.
+ *
  * @typedef {import("@/lib/nativo/topoNativoIos").ItemDeMenu} ItemDeMenu
  */
 
 export { ICONE_DO_SIMBOLO, secoesDoMenu };
 
 /**
- * @param {{ menu: { itens: ItemDeMenu[], aoEscolher: (id: string) => void, iconeDe?: (id: string) => React.ReactNode }, className?: string }} props
+ * @param {{
+ *   menu: { itens: ItemDeMenu[], aoEscolher: (id: string) => void, iconeDe?: (id: string) => React.ReactNode },
+ *   className?: string,
+ *   rotulo?: string,
+ *   titulo?: string,
+ *   icone?: React.ReactNode,
+ *   testId?: string,
+ * }} props
  */
-export default function MenuDaTela({ menu, className = "mk-ferr__btn" }) {
+export default function MenuDaTela({
+  menu,
+  className = "mk-ferr__btn",
+  rotulo = "Mais opções",
+  titulo = "Mais opções",
+  icone = null,
+  testId = "menu-da-tela",
+}) {
   const [aberto, setAberto] = React.useState(false);
   if (!secoesDoMenu(menu.itens).length) return null;
 
@@ -33,23 +50,23 @@ export default function MenuDaTela({ menu, className = "mk-ferr__btn" }) {
       <button
         type="button"
         className={className}
-        aria-label="Mais opções"
-        title="Mais opções"
+        aria-label={rotulo}
+        title={rotulo}
         aria-haspopup="dialog"
         aria-expanded={aberto}
-        data-testid="menu-da-tela"
+        data-testid={testId}
         onClick={() => setAberto(true)}
       >
-        <Zap aria-hidden="true" />
+        {icone ?? <Zap aria-hidden="true" />}
       </button>
       <FolhaDeMenu
         aberta={aberto}
         aoFechar={() => setAberto(false)}
-        titulo="Mais opções"
+        titulo={titulo}
         itens={menu.itens}
         aoEscolher={menu.aoEscolher}
         iconeDe={menu.iconeDe}
-        testId="menu-da-tela-itens"
+        testId={`${testId}-itens`}
       />
     </>
   );

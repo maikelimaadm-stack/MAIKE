@@ -35,18 +35,24 @@ export async function carregarCabecalhoDoCelular() {
   };
 }
 
-/** Abre o "⋯" do cabeçalho (a folha de menu, D-PROD-495) e devolve a lista. */
-export async function abrirMenuDoCabecalho() {
-  const botao = await screen.findByTestId('menu-da-tela');
+/**
+ * Abre o "⋯" do cabeçalho (a folha de menu, D-PROD-495) e devolve a lista. D-PROD-523: as formas de ver (Tabela,
+ * Lista, Registro) moram no botão de visualização, em cima do botão de Novo (`menu-de-visualizacao`).
+ * @param {string} [testId]
+ */
+export async function abrirMenuDoCabecalho(testId = 'menu-da-tela') {
+  const botao = await screen.findByTestId(testId);
   await act(async () => {
     fireEvent.click(botao);
   });
-  return screen.findByTestId('menu-da-tela-itens');
+  return screen.findByTestId(`${testId}-itens`);
 }
 
-/** Abre o "⋯" do cabeçalho e escolhe a opção pelo nome, como o usuário faria. */
+const FORMAS_DE_VER = new Set(['Tabela', 'Lista', 'Cartões', 'Registro']);
+
+/** Abre o "⋯" do cabeçalho (ou o botão de visualização, para uma forma de ver) e escolhe a opção pelo nome. */
 export async function escolherNoMenuDoCabecalho(nome) {
-  const lista = await abrirMenuDoCabecalho();
+  const lista = await abrirMenuDoCabecalho(FORMAS_DE_VER.has(nome) ? 'menu-de-visualizacao' : 'menu-da-tela');
   const titulo = within(lista)
     .queryAllByText(nome)
     .find((el) => el.classList.contains('mk-fm__nome'));

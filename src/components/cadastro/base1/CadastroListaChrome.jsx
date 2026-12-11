@@ -21,12 +21,12 @@ import {
   ChevronsLeft,
   ChevronsRight,
   List,
-  X,
+  Table2,
+  FileText,
 } from "lucide-react";
 import { useCelular, useMediaQuery } from "@/components/common/MobileSheet";
 import { usePublishMobileShell } from "@/lib/mobileShellContext";
 import MenuDaTela from "@/components/common/MenuDaTela";
-import { useAlturaDoTeclado } from "@/hooks/useAlturaDoTeclado";
 import { pedirFiltroPorCampo } from "./filtroPorCampoBus";
 import CadastroSearchPill from "./CadastroSearchPill";
 import CadastroMobileDial from "./CadastroMobileDial";
@@ -463,14 +463,15 @@ export default function CadastroListaChrome({
     }
     setBuscaAberta(false);
   };
-  const alturaDoTeclado = useAlturaDoTeclado(campoDaBuscaAVista);
-  // D-PROD-491 / D-PROD-521 — o ⚡ da lista ("Ver como", as ações da tela e as da lista), na mesma linha.
+  // D-PROD-491 / D-PROD-521 / D-PROD-523 — o ⚡ da lista: as ações da tela e as da lista. A escolha da visualização
+  // (Tabela, Lista, Registro) saiu dele e tem o botão próprio, em cima do botão de Novo (`menuDeVisualizacao`).
+  const formasDeVer = onViewModeChange ? { table: true, cards: cardsModeAvailable, record: recordModeAvailable } : null;
   const menuDaListaNoCelular =
     mobileV2 && menuDisponivel
       ? {
           itens: itensDoMenuDaLista({
             formaDeVer: viewMode,
-            formas: onViewModeChange ? { table: true, cards: cardsModeAvailable, record: recordModeAvailable } : null,
+            formas: null,
             acoesDaTela: acoesDaTelaNoMenu,
             itens: itensMenu,
           }),
@@ -487,13 +488,25 @@ export default function CadastroListaChrome({
           iconeDe: (/** @type {string} */ id) => iconesDoMenu[id] ?? null,
         }
       : null;
-  // D-PROD-521 — a troca de visualização num toque: lista ↔ cartões (o ícone mostra para onde vai).
-  const trocaDeVisualizacao =
-    mobileV2 && onViewModeChange && cardsModeAvailable && !recordMode && (viewMode === "table" || viewMode === "cards")
-      ? viewMode === "cards"
-        ? { para: /** @type {'table'} */ ("table"), rotulo: "Ver em lista", Icone: List }
-        : { para: /** @type {'cards'} */ ("cards"), rotulo: "Ver em cartões", Icone: LayoutGrid }
-      : null;
+  // D-PROD-523 — a escolha da visualização: um botão (o ícone é o da forma atual) que abre a folha "Ver como" com
+  // Tabela, Lista e Registro, o ✓ na atual. Também no registro, para voltar à lista.
+  const itensDeVer = mobileV2 && formasDeVer
+    ? itensDoMenuDaLista({ formaDeVer: recordMode ? "record" : viewMode, formas: formasDeVer })
+    : [];
+  const IconeDaForma = recordMode || viewMode === "record" ? FileText : viewMode === "cards" ? List : Table2;
+  const menuDeVisualizacao = itensDeVer.length
+    ? {
+        itens: itensDeVer,
+        aoEscolher: (/** @type {string} */ id) =>
+          escolherNoMenuDaLista(id, {
+            aoVer: (forma) => {
+              if (forma !== (recordMode ? "record" : viewMode)) {
+                onViewModeChange?.(/** @type {'record'|'table'|'cards'} */ (forma));
+              }
+            },
+          }),
+      }
+    : null;
 
   const listBodyClass = recordMode
     ? "mg-form-scroll min-h-0 flex-1 overflow-auto p-3"
@@ -589,31 +602,23 @@ export default function CadastroListaChrome({
       </IconBtn>
     </div>
   ) : null;
+  // D-PROD-523 — em cima do botão de Novo, empilhados: a visualização e o ⚡.
   const juntoDoNovo =
-    trocaDeVisualizacao || menuDaListaNoCelular ? (
+    menuDeVisualizacao || menuDaListaNoCelular ? (
       <>
-        {trocaDeVisualizacao ? (
-          <button
-            type="button"
+        {menuDeVisualizacao ? (
+          <MenuDaTela
+            menu={menuDeVisualizacao}
             className="mk-dial__extra"
-            aria-label={trocaDeVisualizacao.rotulo}
-            title={trocaDeVisualizacao.rotulo}
-            onClick={() => onViewModeChange?.(trocaDeVisualizacao.para)}
-            data-testid="troca-de-visualizacao"
-          >
-            <trocaDeVisualizacao.Icone aria-hidden />
-          </button>
+            rotulo="Visualização"
+            titulo="Ver como"
+            icone={<IconeDaForma aria-hidden="true" />}
+            testId="menu-de-visualizacao"
+          />
         ) : null}
         {menuDaListaNoCelular ? <MenuDaTela menu={menuDaListaNoCelular} className="mk-dial__extra" /> : null}
       </>
     ) : null;
-  // D-PROD-522 — com a pesquisa à vista, a barra de baixo e o botão de Novo saem (no iPhone, a do sistema também,
-  // porque a âncora some), e a pesquisa fica sozinha embaixo, acima do teclado.
-  useEffect(() => {
-    if (!campoDaBuscaAVista || typeof document === "undefined") return undefined;
-    document.body.classList.add("mk-busca-aberta");
-    return () => document.body.classList.remove("mk-busca-aberta");
-  }, [campoDaBuscaAVista]);
 
   const barraNoCabecalho = Boolean(shellDoCelular && recordMode && recordEditing && secondaryToolsLocked);
 
@@ -994,7 +999,7 @@ export default function CadastroListaChrome({
           {joinedShell && !barraNoCabecalho ? toolbarRow : null}
           {joinedShell ? pillsRail : null}
           {joinedShell && !recordMode && mobileV2 ? (
-            <div className="mk-ferr no-print" data-testid="mk-ferramentas-da-lista">
+            <div className={cn("mk-ferr no-print", campoDaBuscaAVista && "is-com-busca")} data-testid="mk-ferramentas-da-lista">
               <div ref={setFiltrosRapidosSlot} className="b1-fr-slot" data-b1-fr-slot="" />
               {ferramentasDoCelular}
             </div>
@@ -1002,7 +1007,7 @@ export default function CadastroListaChrome({
             <div ref={setFiltrosRapidosSlot} className="b1-fr-slot" data-b1-fr-slot="" />
           ) : null}
           {joinedShell && recordMode && mobileV2 && menuDaListaNoCelular ? (
-            <div className="mk-ferr no-print" data-testid="mk-ferramentas-da-lista">
+            <div className={cn("mk-ferr no-print", campoDaBuscaAVista && "is-com-busca")} data-testid="mk-ferramentas-da-lista">
               <span className="mk-ferr__vazio" aria-hidden />
               {ferramentasDoCelular}
             </div>
@@ -1013,16 +1018,8 @@ export default function CadastroListaChrome({
             </div>
           ) : null}
           {campoDaBuscaAVista ? (
-            <div
-              className={cn(
-                "mk-busca-baixo no-print",
-                alturaDoTeclado > 0 && "is-teclado",
-                barraDeSelecao && "is-com-selecao",
-              )}
-              style={alturaDoTeclado > 0 ? { bottom: `${alturaDoTeclado + 10}px` } : undefined}
-              data-testid="mk-busca-da-lista"
-            >
-              <div className="mk-busca-baixo__campo">
+            <div className="mk-busca-topo no-print" data-testid="mk-busca-da-lista">
+              <div className="mk-busca-topo__campo">
                 <CadastroSearchPill
                   value={searchValue}
                   onChange={onSearchChange}
@@ -1038,13 +1035,11 @@ export default function CadastroListaChrome({
               </div>
               <button
                 type="button"
-                className="mk-busca-baixo__fechar"
+                className="mk-busca-topo__cancelar"
                 onClick={fecharBusca}
-                aria-label="Fechar pesquisa"
-                title="Fechar pesquisa"
                 data-testid="mk-busca-cancelar"
               >
-                <X aria-hidden="true" />
+                Cancelar
               </button>
             </div>
           ) : null}
