@@ -14311,6 +14311,25 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - Links: rodapé da entrada, menu da conta no computador e seção "Privacidade e ajuda" na folha da conta do celular e no pop-up do iPhone.
   - Rewrites: `/excluir-conta` e também `/Excluir-Conta` (cada palavra em maiúscula). Em produção, as quatro rotas davam 404 porque a branch ainda não estava na `main`.
 
+## D-PROD-553 — Padrão do sistema: fundo agrupado, cartões sem borda, ação principal verde e redondos que flutuam
+
+> **Numeração:** nasceu D-PROD-551 nesta branch. Antes do merge, a `main` deu a D-PROD-551 à entrada de animais sem duplicar (PR #635) e passou a indicar `Próxima decisão: D-PROD-552`; depois deu a D-PROD-552 ao custo com 8 casas (PR #650) e passou a indicar `Próxima decisão: D-PROD-553`, que é esta. O código, os testes e o relatório citam D-PROD-551 (D551); é a mesma decisão. O marcador passa a D-PROD-554.
+
+**Data:** 2026-12-11 · **Origem:** o proprietário aprovou o quadro "Padrão do sistema: cores, botões, listas e interruptor" e pediu para aplicar no sistema todo, com o interruptor verde (como está hoje) · **Build novo do app:** não; chega pela atualização automática da página
+
+- **Decisão:**
+  1. **Cores (tokens, `ds-tokens.css`):** fundo agrupado `#F2F2F7`; cartões brancos sem borda (`--ds-borda-cartao: transparent`), com cantos de 22px no celular; separador `#E5E5EA`; textos secundários `#6D6D72` e `#8E8E93`; seta das linhas `#C7C7CC`; os cinzas de borda, campo travado, botão desligado e trilho do interruptor passam aos cinzas frios do sistema de referência. Como as telas já usam `--ds-*`, a troca vale no sistema todo de uma vez.
+  2. **Ação principal verde (escolha do proprietário, "Salvar verde"):** Salvar, ✓ do topo, + das listas, Aplicar dos filtros, Lançar e os botões verdes antigos passam a `--ds-primario`, que aponta para o verde do sistema (`--ds-primario: var(--ds-acento)`, desenho escuro `--ds-acento-sobre`), liso e sem brilho, nos dois temas. O + aberto vira o redondo branco com ✕ escuro. O topo nativo do iPhone lê a mesma cor (`coresDoSalvar`). Trocar a cor da ação principal é uma linha em `--ds-primario`.
+  3. **Redondos que flutuam:** os redondos do topo, das folhas e das janelas ficam brancos translúcidos, sem borda e sem desfoque (D-PROD-479), com a sombra suave do quadro.
+  4. **Segmentados em pílula:** Registro/Tabela/Cards, as escolhas das telas de detalhe e as abas em pílula: trilho `#E3E3E8`, opção escolhida branca com sombra.
+  5. **O verde continua** no interruptor ligado (escolha do proprietário), nas caixas marcadas, nos dias escolhidos e nos indicadores.
+  6. As peças ficam numa folha só, `src/styles/ds-padrao-sistema.css`, carregada depois das antigas; sem cor literal fora de `ds-tokens.css`.
+- **R14 (paridade):** igual na web, no iOS e no Android; no iOS o topo nativo usa a mesma cor do Salvar.
+- **Não muda:** o menu de baixo (barra de abas), os nomes e os rótulos dos botões, as regras das telas.
+- **Testes antigos atualizados:** D-PROD-453, 462, 488 e 496 conferiam o Salvar verde e os cinzas quentes; agora conferem os tokens novos.
+- **Numeração:** D-PROD-541 a 550 estão em PRs abertas; esta é a **D-PROD-551**; o marcador passa a D-PROD-552. Conferir de novo antes do merge (regra A5).
+- **Relatório:** [`MAIKE-PADRAO-SISTEMA-D551-REPORT.md`](./MAIKE-PADRAO-SISTEMA-D551-REPORT.md).
+
 ## D-PROD-540 — Atividades no desenho aprovado: pílula no pasto, quadros, Lançadas e o lançamento em tela cheia
 
 **Data:** 2026-12-11 · **Origem:** pedido do proprietário: o lançamento de atividades no desenho aprovado (v7 a v16 do protótipo), com as peças e o jeito de gravar que o sistema já tem; empilhado sobre o PR de configuração (D-PROD-531) · **Build novo do app:** não precisa (só página: chega pela atualização automática)
@@ -14678,4 +14697,4 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `backend/tests/entradaEstoqueCustoCasas.test.mjs` (regras puras), `backend/tests/estoqueEntradas.test.mjs` (com banco: 333,33333333 × 3 grava total 1000,0000; o SACO com fator; 9 casas, 11 dígitos inteiros e quantidade com 5 casas recusam com 400), `scripts/tests/deploy/premerge-migrate.test.mjs` (B72a a B72c) e `scripts/tests/deploy/migrations.test.mjs` (B38).
 - **Relatório:** [`MAIKE-CUSTO-CASAS-D552-REPORT.md`](./MAIKE-CUSTO-CASAS-D552-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-553 -->
+<!-- Próxima decisão: D-PROD-554 -->

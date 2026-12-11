@@ -2,7 +2,7 @@
  *
  * Até 767px de largura (o mesmo corte dos tokens do celular) todo botão com rótulo tem a mesma altura, a mesma forma e
  * um de quatro papéis. O desenho é o que o proprietário já aprovou no par Cancelar/Salvar do cadastro:
- *   - principal: verde do sistema com o brilho do Salvar, letra escura (--ds-acento-sobre);
+ *   - principal: a cor do Salvar (--b1-btn-salvar-*: verde liso desde D-PROD-551), desenho escuro;
  *   - secundário: branco, borda fina, a sombra do Cancelar;
  *   - perigo: vermelho claro com letra e borda vermelhas;
  *   - texto: só a letra verde, sem caixa.
@@ -166,11 +166,11 @@
     border-color: transparent !important;
     color: var(--ds-acento-sobre) !important;
   }
-  /* o + e o ✓ verdes das folhas e dos filtros: desenho escuro sobre o verde, como o ✓ do topo */
+  /* o + e o ✓ das folhas e dos filtros: a cor do desenho é a do Salvar, como o ✓ do topo (D-PROD-551) */
   :where(.mk-sheet__new, .mk-btn-ok, .tb-btn.tb-btn-icon.tb-btn-green):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3),
   :where(.mk-sheet__new, .mk-btn-ok, .tb-btn.tb-btn-icon.tb-btn-green):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) :where(svg, svg *) {
-    color: var(--ds-acento-sobre) !important;
-    stroke: var(--ds-acento-sobre) !important;
+    color: var(--b1-btn-salvar-cor) !important;
+    stroke: var(--b1-btn-salvar-cor) !important;
   }
 
   /* ── 4. Escolhido (botão de liga/desliga): cinza do sistema, sem virar a ação principal ─── */
@@ -265,7 +265,7 @@
     .mk-ll-dlg__redondo--salvar,
     .mk-dial__fab
   ):active:not(:disabled):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-    box-shadow: 0 0 0 6px var(--ds-acento-anel), var(--b1-btn-salvar-sombra) !important;
+    box-shadow: 0 0 0 6px var(--ds-primario-anel), var(--b1-btn-salvar-sombra) !important;
   }
   :where(.ds-botao--perigo, .tb-btn.tb-btn-red:not(.mg-toolbar *), .mk-ll__btn--ambar):active:not(:disabled):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
     box-shadow: 0 0 0 6px var(--ds-erro-anel), var(--b1-btn-cancelar-sombra) !important;
@@ -274,7 +274,7 @@
     background-color: var(--ds-acento-anel) !important;
     box-shadow: none !important;
   }
-  /* o + das listas: o anel verde vem da regra dos verdes; aqui, só o brilho. Aberto (✕ escuro), o anel é o neutro */
+  /* o + das listas: o anel vem da regra da ação principal; aqui, só o brilho. Aberto (✕ escuro), o anel é o neutro */
   :where(.mk-dial__fab):active:not(:disabled):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
     filter: brightness(1.06) !important;
   }
