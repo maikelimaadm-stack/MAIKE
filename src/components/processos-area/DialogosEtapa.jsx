@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { Loader2, RotateCcw } from "lucide-react";
 import B1Select from "@/components/cadastro/base1/B1Select";
 import B1Janela from "@/components/cadastro/base1/B1Janela";
 import LancField from "@/components/cadastro/base1/LancField";
@@ -358,8 +358,16 @@ export function DialogoLancarEtapa({
       >
         {!editando && ultimoLancamento ? (
           <section className="mk-mv__card">
-            <button type="button" className={BOTAO} onClick={repetirUltimo} disabled={enviando} data-testid="lancar-etapa-repetir">
-              Repetir último lançamento
+            {/* Mesma família do "+ Pôr produto" (LancLoteAdicionar, mk-ll__add): largura total; 44px de toque até 1023px. */}
+            <button
+              type="button"
+              className="mk-ll__add max-lg:!h-11 max-lg:!min-h-[44px]"
+              onClick={repetirUltimo}
+              disabled={enviando}
+              data-testid="lancar-etapa-repetir"
+            >
+              <RotateCcw aria-hidden />
+              <span>Repetir último lançamento</span>
             </button>
             <p className="mt-1 text-[12px] text-[var(--mg-text-2,#475569)]">Copia máquina, funcionários e insumos do último. A data é hoje; a leitura você digita.</p>
           </section>
