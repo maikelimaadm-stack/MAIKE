@@ -59,6 +59,7 @@ import {
 } from './entradaEstoqueRegras.js';
 import { exigirMotivoAtivo } from './motivoEntradaEstoqueService.js';
 import { aplicarExclusaoComRecalculo, camadasPeloRecalculo, entradaIntocada, planejarExclusaoComRecalculo } from '../estoqueRecalculo/estoqueExclusaoRecalculo.js';
+import { locaisComRegistroPorProduto } from '../estoqueFisico/locaisComRegistro.js';
 
 const LEITURA = Object.freeze({ maxWait: 2000, timeout: 9000, isolationLevel: /** @type {const} */ ('RepeatableRead') });
 /** Teto da prova (contrato A8.3): acima dele a prova é INDETERMINADA e a exclusão é recusada (nunca varredura ilimitada). */
@@ -209,14 +210,20 @@ export const opcoesProdutos = async (contexto, query = {}) => {
     select: { id: true, nome_produto: true, codigo_interno: true, unidade_principal_estoque: true, peso_por_saco_kg: true, controla_lote: true, controla_validade: true, unidadesConversao: SELECT_CONVERSOES },
     limit,
     cursor,
-    mapear: (linhas) => linhas.map((p) => ({
+    mapear: async (linhas) => {
+      const registros = await locaisComRegistroPorProduto(prisma, cli, empresaId, linhas.map((p) => p.id));
+      return linhas.map((p) => ({
       id: p.id, nome: p.nome_produto, codigo: p.codigo_interno ?? null,
       unidade_estoque: unidadeEstoqueEfetiva(p), peso_por_saco_kg: p.peso_por_saco_kg === null ? null : d4(p.peso_por_saco_kg),
       // D-PROD-282: a tela exige lote/validade na entrada e oferece a escolha de lote na saída.
       controla_lote: p.controla_lote === true, controla_validade: p.controla_validade === true,
       // D-PROD-288: as unidades de conversão ATIVAS do produto, com a equivalência ("1 SACO = 25 KG").
       unidades_conversao: listarConversoesPublicas(p).filter((c) => c.ativa),
-    })),
+      // D-PROD-530: os depósitos com registro de estoque do produto (mesmo com saldo zero); a lista de depósitos da
+      // saída e do lançamento de atividade mostra só estes (`src/lib/depositosDoProduto.js`).
+      locais_estoque_ids: registros.get(p.id) ?? [],
+      }));
+    },
   });
 };
 
