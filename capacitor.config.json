@@ -6,6 +6,10 @@
     "allowMixedContent": false,
     "webContentsDebuggingEnabled": false
   },
+  "ios": {
+    "allowsLinkPreview": false,
+    "webContentsDebuggingEnabled": false
+  },
   "server": {
     "androidScheme": "https",
     "iosScheme": "capacitor"
@@ -21,8 +25,5 @@
       "channelUrl": "",
       "updateUrl": ""
     }
-  },
-  "ios": {
-    "webContentsDebuggingEnabled": false
   }
 }

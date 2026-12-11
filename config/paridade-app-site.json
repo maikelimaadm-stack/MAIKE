@@ -24,6 +24,7 @@
     { "arquivo": "src/lib/nativo/hapticaIos.js", "motivo": "D-PROD-461: vibração leve do aparelho ao salvar, excluir e marcar" },
     { "arquivo": "src/lib/nativo/abasNativasIos.js", "motivo": "D-PROD-480: no iPhone a barra de baixo é a do sistema (as mesmas abas, a mesma trava e os mesmos destinos, desenhadas pelo aparelho); D-PROD-482 e D-PROD-485: o topo e a lista de opções também, pelo mesmo plugin; D-PROD-488: as barras escurecem com o fundo de uma janela da página" },
     { "arquivo": "src/lib/nativo/comportamentoNativoIos.js", "motivo": "D-PROD-461: ponto único que liga os controles do sistema no iPhone (área do relógio, data, vibração); D-PROD-486: diz se a chave liga/desliga é a desenhada pelo aparelho" },
+    { "arquivo": "src/lib/nativo/linksExternosIos.js", "motivo": "D-PROD-461: no iPhone os links externos (http/https) abrem no navegador interno do sistema, sem sair do app; o link é o mesmo no site e no Android" },
     { "arquivo": "src/lib/nativo/dialogoNativo.js", "motivo": "D-PROD-461: caixas de aviso do sistema no app com o nome do app no título (o navegador do app mostraria 'localhost')" },
     { "arquivo": "src/lib/mapaNativo/religarMapaIos.js", "motivo": "D-PROD-461: o mapa nativo do iPhone é religado à tela ao voltar ao Mapa Geral" },
     { "arquivo": "src/components/assistente/assistenteLigado.js", "motivo": "D-PROD-461: a IA fica desligada no app do iPhone por decisão do dono (loja do aparelho); no site e no Android segue a variável" }
