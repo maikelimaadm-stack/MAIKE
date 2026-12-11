@@ -303,3 +303,10 @@ consumidores existentes). A evolução G4 não cria quatro bibliotecas nem condi
 
 Inventário: [varredura completa](MAIKE-G4-INVENTARIO.md). Evidências, testes e pendências:
 [correção G4](MAIKE-G4-CORRECAO-REPORT.md). O relatório do primeiro piloto permanece histórico, não prova do estado atual.
+
+## G4 — plataformas (`ds-plataformas.css`)
+
+Aparência por plataforma só em `html[data-ds-interacao-host="ios|android|windows|web"]` (marcador gravado por
+`ligarInteracoesAdaptativas`). Outras camadas por aparelho — em especial a branch `feat/ios-cara-nativa` — devem
+reutilizar esse marcador e não criar classe própria (`plataforma-ios`). Código de plataforma vive em
+`adaptadores.js` (voltar Android, theme-color, atalho "/"). Detalhes e pendências: `MAIKE-G4-CORRECAO-REPORT.md`.

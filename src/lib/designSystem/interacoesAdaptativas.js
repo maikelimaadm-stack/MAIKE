@@ -2,7 +2,7 @@
  * Apresentação compartilhada de toque/teclado. Não cria cliques, não muda valores,
  * não chama bridges e não escreve dados. Os hápticos existentes continuam com seu dono.
  */
-import { aplicarAdaptadorDs } from './adaptadores';
+import { aplicarAdaptadorDs, garantirThemeColor, ligarAtalhosDoHost } from './adaptadores';
 import { lerPerfilDeInteracaoDoHost } from '@/config/runtimeConfig';
 import { movimentoReduzido } from './movimento';
 
@@ -31,6 +31,8 @@ export function ligarInteracoesAdaptativas({
   const raiz = documento.documentElement;
   const restaurarTokens = aplicarAdaptadorDs(raiz, perfil);
   const anterior = raiz.getAttribute('data-ds-interacao-host');
+  const desfazerAtalhos = ligarAtalhosDoHost({ documento, perfil });
+  const desfazerThemeColor = perfil === 'android' ? garantirThemeColor(documento) : () => {};
   raiz.setAttribute('data-ds-interacao-host', perfil);
   const reduzido = janela.matchMedia('(prefers-reduced-motion: reduce)');
   const calmo = () => reduzido.matches || movimentoReduzido(janela);
@@ -180,6 +182,8 @@ export function ligarInteracoesAdaptativas({
     else reduzido.removeListener?.(cancelarTudo);
     if (anterior === null) raiz.removeAttribute('data-ds-interacao-host');
     else raiz.setAttribute('data-ds-interacao-host', anterior);
+    desfazerAtalhos();
+    desfazerThemeColor();
     restaurarTokens();
     instancias.delete(documento);
   };

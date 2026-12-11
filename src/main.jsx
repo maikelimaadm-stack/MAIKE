@@ -14,7 +14,7 @@ import { marcarTempoDeAbertura } from '@/lib/app/temposDeAbertura'
 import { armazenamentoPronto } from '@/lib/armazenamento/armazenamentoPronto'
 import { prenderTela } from '@/lib/app/telaPresa'
 import { ligarAlturaDaTela } from '@/lib/app/alturaDaTela'
-import { ligarBotaoVoltar } from '@/lib/app/botaoVoltar'
+import { ligarVoltarAndroidDs } from '@/lib/designSystem/adaptadores'
 import { App as AppNativo } from '@capacitor/app'
 import { ligarComportamentoNativoIos } from '@/lib/nativo/comportamentoNativoIos'
 
@@ -40,7 +40,7 @@ iniciarAtualizacaoAutomatica()
 if (!isAppNativo()) iniciarConferenciaDeVersaoDoSite()
 
 // D-PROD-427: no app, o voltar do Android fecha o que está aberto e volta um passo; no Mapa Geral, manda o app para o fundo.
-if (isAppNativo()) ligarBotaoVoltar({ App: AppNativo })
+if (isAppNativo()) ligarVoltarAndroidDs({ App: AppNativo })
 
 // iOS: seletor de data nativo e hápticos leves (fora do iOS não faz nada).
 ligarComportamentoNativoIos()

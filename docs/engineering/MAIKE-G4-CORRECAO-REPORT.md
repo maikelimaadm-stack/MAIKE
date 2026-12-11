@@ -194,3 +194,40 @@ Próximas validações: compilar iOS, testar UIKit/VoiceOver/Dynamic Type/Reduce
 em dispositivo; definir um host Windows antes de prometer controles WinUI. Fazer esses passos não autoriza merge
 nem produção. MotorBase1 de negócio, APIs, autenticação, permissões, offline, mapas, ícones e dados não foram
 migrados ou redesenhados. As únicas mudanças no movimento Base1 são de apresentação e propriedade da pressão.
+
+## Fechamento das pendências
+
+Tarefa B (visual por plataforma), sem mudar cores, ícones, posições nem regra de negócio. Tudo condicionado a
+`html[data-ds-interacao-host="ios|android|windows|web"]`; provas em `tests/smoke/plataformasG4.test.jsx`.
+
+**Feito**
+- `src/styles/ds-plataformas.css` (importado em `index.css`): iOS — curva spring-like (token do adaptador) na entrada
+  de folhas/janelas, opacidade no pressed, lista agrupada (raio do grupo e fio de 0,5px); Android — ripple por
+  `::after` com `currentColor` e opacidade por token, raios M3 via `--ds-r-menu/-campo/-check`, tokens de área segura;
+  Web/Windows — `:focus-visible` com anel de 2px em `--ds-acento-texto` (≥3:1 nos dois temas, testado) e `cursor`
+  só sob `(hover: hover)`; alvos de 44px (iOS) e 48px (Android) por `::before` absoluto, sem mover o repouso;
+  Reduce Motion zera transições e troca a curva por linear.
+- `adaptadores.js`: `ligarVoltarAndroidDs` (só host android; reaproveita `botaoVoltar.js`/D-PROD-427: Esc na camada de
+  cima → passo da tela → `history.back()` se o roteador tem histórico → minimiza só na raiz; `main.jsx` passou a
+  chamá-lo, sem segundo ouvinte), `garantirThemeColor` (só cria a meta se faltar; nunca troca a cor) e
+  `ligarAtalhosDoHost` ("/" foca a busca visível em web/windows; nunca em campo, com modificador, composição ou janela
+  aberta sem busca própria).
+- Swift: `PoliticaMotionNativa.transicionar` usa cross dissolve de 0,15s sob Reduce Motion em vez de cortar
+  (`NavegacaoNativa.swift`, `TopoNativo.swift`). Não compilado aqui.
+- Migração só com atributos: `input`/`textarea` (`data-ds-interaction="field"`), `select` (conteúdo), `sheet`,
+  `alert-dialog` e `tooltip` (`data-ds-surface`); contratos `field-ui`, `select-ui`, `sheet`, `alert-dialog`, `tooltip`.
+
+**Não migrado, e por quê**
+- `switch`, `tabs`, `radio-group`, `toggle`, `accordion` em `components/ui`: os arquivos não existem (o interruptor é
+  `B1Switch`/`ChaveDoSistema`, já cobertos).
+- Gatilho do `select`: abre no pointerdown; a pressão G4 não agregaria nada e mudaria o toque.
+- Raio da `.mk-sheet` e do menu no iOS: as regras G3 usam `!important` e ID-hack; não foram brigadas. Só os tokens do
+  Android e o grupo da lista (com o mesmo ID-hack, escopo iOS) foram sobrescritos.
+- Safe-area no Android: só tokens; as 54 ocorrências de `env(safe-area-inset-*)` já cobrem o layout (padding no `body`
+  duplicaria).
+- `.mk-sheet` não ganha fade sob Reduce Motion (não é `data-ds-surface`).
+- Não validado em aparelho: iOS/Android reais, Swift compilado, ripple e áreas de toque sobrepostas entre botões
+  vizinhos.
+
+**Coordenação com `feat/ios-cara-nativa`:** bounce, zoom, seleção, links externos e haptics ficam lá. Aquela branch
+deve usar `html[data-ds-interacao-host="ios"]` como escopo em vez de criar `html.plataforma-ios`.

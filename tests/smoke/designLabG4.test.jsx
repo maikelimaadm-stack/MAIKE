@@ -107,3 +107,18 @@ describe('contratos verificáveis e unidades dos tokens',()=>{
     expect(css).toContain('ds-fade-in');
   });
 });
+describe('plataformas: contratos novos e tokens por perfil',()=>{
+  it('contratos migrados do legado existem e têm atributos data-ds',()=>{
+    for(const id of ['field-ui','select-ui','sheet','alert-dialog','tooltip']){const c=CONTRATOS_DS.find(x=>x.id===id);expect(c,id).toBeTruthy();expect(Object.keys(c.atributos).length).toBeGreaterThan(0);}
+  });
+  it('ds-plataformas.css é importado em index.css e não declara cor literal',()=>{
+    expect(readFileSync('src/index.css','utf8')).toContain('ds-plataformas.css');
+    expect(readFileSync('src/styles/ds-plataformas.css','utf8').replace(/#ds-g3/g,'')).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(/);
+  });
+  it.each(['ios','android','windows','web'])('perfil %s grava curva e superfície por token e restaura',p=>{
+    const r=document.createElement('div');const stop=aplicarAdaptadorDs(r,p,1);
+    expect(r.style.getPropertyValue('--ds-motion-return-curve')).toBe(ADAPTADORES_DS[p].curva);
+    expect(r.style.getPropertyValue('--ds-motion-surface-duration')).toBe(`${ADAPTADORES_DS[p].superficie}ms`);
+    stop();expect(r.style.getPropertyValue('--ds-motion-return-curve')).toBe('');
+  });
+});

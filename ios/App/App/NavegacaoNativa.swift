@@ -6,6 +6,15 @@ import Capacitor
 enum PoliticaMotionNativa {
     static var animar: Bool { !UIAccessibility.isReduceMotionEnabled }
     static var duracao: TimeInterval { animar ? 0.2 : 0 }
+
+    /// Troca de estado visual: movimento normal, ou, com Reduce Motion, um fade curto (cross dissolve) em vez de cortar.
+    static func transicionar(_ vista: UIView, _ mudanca: @escaping () -> Void) {
+        if animar {
+            UIView.animate(withDuration: duracao, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction], animations: mudanca)
+        } else {
+            UIView.transition(with: vista, duration: 0.15, options: [.transitionCrossDissolve, .beginFromCurrentState, .allowUserInteraction], animations: mudanca)
+        }
+    }
 }
 
 
@@ -158,9 +167,7 @@ final class CasaViewController: UIViewController, UITabBarControllerDelegate {
         barra.tintAdjustmentMode = ligada ? .dimmed : .automatic
         let alvo: CGFloat = ligada ? max(0.15, 1 - min(quanto, 1)) : 1
         guard abs(barra.alpha - alvo) > 0.01 else { return }
-        UIView.animate(withDuration: PoliticaMotionNativa.duracao, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
-            barra.alpha = alvo
-        }
+        PoliticaMotionNativa.transicionar(barra) { barra.alpha = alvo }
     }
 
     /// O tema das barras: claro, escuro ou o do aparelho.
