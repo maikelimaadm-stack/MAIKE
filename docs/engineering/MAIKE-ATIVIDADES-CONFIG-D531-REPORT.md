@@ -1,30 +1,33 @@
 # MAIKE-ATIVIDADES-CONFIG — Lançamento de atividades, só configuração (D-PROD-531)
 
-Branch `claude/atividades-config` (de `origin/main`), PR em rascunho, **sem merge**. Nada visual: nenhuma tela `.jsx`,
+Branch `claude/atividades-config` (de `origin/main`), PR #628. Nada visual: nenhuma tela `.jsx`,
 CSS, rota de página, menu ou `pages.config`. A parte visual vai na PR visual, empilhada nesta.
 
-## 1. Migração pendente do GO do dono
+## 1. Migração (GO do dono em 11/12/2026: "Pode aplicar")
 
-- Pasta: `backend/prisma/migrations/20261219100000_atividades_avulsa` — **PENDENTE DO GO DO DONO.**
-- **Não aplicada em banco real.** Nenhum `deploy:migrate`, nenhuma ferramenta de banco ou de deploy. Ela só subiu no
-  PostgreSQL descartável dos testes (local, criado e apagado na máquina da sessão), com `prisma migrate deploy`.
+- Pasta: `backend/prisma/migrations/20261219100000_atividades_avulsa`.
 - Nasceu na PR #617 como `20261217100000_atividades_avulsa`. A `main` ganhou a `20261218100000_registro_global`
-  (D-PROD-528); para esta continuar a **última**, a pasta passou a `20261219100000_…` (conteúdo idêntico).
+  (D-PROD-528); para esta continuar a **última**, a pasta passou a `20261219100000_…`.
 - **Só aditiva:** a coluna da etapa e a `quantidade` (a área, item 2.7) passam a anuláveis; 4 colunas novas anuláveis
   (`area_id`, `area_nome`, `tipo_atividade_id`, `tipo_atividade_nome`); 2 índices tenant-first; 2 FKs compostas
   (RESTRICT); 1 CHECK (etapa OU pasto + tipo). Nenhuma coluna sai, nada é renomeado, nenhum DML.
-- Os dois `DROP NOT NULL` e o CHECK numa tabela que já existe podem não caber na lista de EXPAND puro da barreira: a
-  classificação fica para o GO.
-- **O pin** em `scripts/deploy/premergeMigrateLib.mjs` (`MIGRATIONS_APROVADAS`) **não foi feito** (pinar é aprovar a
-  aplicação em produção). Por isso o teste da barreira (`scripts/tests/deploy/premerge-migrate.test.mjs`: contagem de
-  pastas 105 → 106 e pin) fica vermelho. O GO do dono: pinar com o checksum, rodar a barreira e só então mergear.
+- **CONTRACT aditiva**, como a D-PROD-216 e a D-PROD-265: a allowlist EXPAND recusa, em tabela antiga, `ALTER COLUMN`,
+  CHECK e FK para tabela antiga. Por isso ganhou a guarda `DO $$` (trava consultiva do prisma, estado esperado,
+  `ApontamentoAtividade` em ACCESS EXCLUSIVE) e a vigésima quinta entrada de `MIGRATIONS_CONTRACT_APROVADAS`
+  (`D-PROD-531`, 9 instruções pinadas; no resto, só os 2 índices).
+- **Pin** em `scripts/deploy/premergeMigrateLib.mjs`: arquivo `18ec8661…19aa`, guarda `cbbb5276…0642`. Testes da
+  barreira: B71a/b/c em `premerge-migrate.test.mjs`, B37 em `migrations.test.mjs` e o AB-05 em `alvo-banco.test.mjs`.
+- **Aplicação:** release isolada, pelo runbook
+  [`MAIKE-ATIVIDADES-AVULSA-CONTRACT-RUNBOOK-RELEASE.md`](./MAIKE-ATIVIDADES-AVULSA-CONTRACT-RUNBOOK-RELEASE.md), logo
+  antes do merge desta PR. O servidor antigo não lê as colunas novas e continua gravando a etapa: nenhuma janela de risco.
 - Sem a migration, a rota responde `avulso_indisponivel` (422), nunca 500.
 
 ## 2. O que mudou
 
 1. **Sem planejamento no servidor** (da #617, sem as telas): `GET/POST /processos-area/avulsos`,
-   `PATCH/DELETE /processos-area/avulsos/:id` (exclusão lógica). Porta `src/apis/tarefas/processoAreaNativePort.js` e
-   lógica compartilhada (`src/domain/atividades/lancarAtividadeLogica.js`, `src/components/lancar-atividade/*.js`). O
+   `PATCH/DELETE /processos-area/avulsos/:id` (exclusão lógica) e a porta `src/apis/tarefas/processoAreaNativePort.js`.
+   A lógica da tela (`src/domain/atividades/lancarAtividadeLogica.js` e `src/components/lancar-atividade/*.js`) vai na
+   PR visual, junto com a tela que a importa (sem ela, o `gate:source-closure` a acusa como órfã). O
    lançamento ganha o ID Global da D-PROD-528 pelo gancho da auditoria. Os testes que listam as pastas posteriores
    ganharam a nova.
 2. **Testes do backend:** `backend/tests/atividadesAvulso.test.mjs` (11 casos): lançar, listar com filtros, editar,
@@ -38,8 +41,9 @@ CSS, rota de página, menu ou `pages.config`. A parte visual vai na PR visual, e
      `/processos-area/opcoes/produtos`, `/estoque/entradas/opcoes/produtos` e `/operacoes-financeiras-opcoes/produtos`;
      as opções de locais do abastecimento usam o mesmo helper.
    - App: helper único `src/lib/depositosDoProduto.js` (com teste `tests/smoke/depositosDoProduto.test.js`), usado por
-     `useLancarAtividadeDados` (`depositosDoProdutoDaFazenda`, `depositoInicialDaLinha`), `estoqueEntradasService`
-     (`listarDepositosDaSaida`, `listarOrigensDaTransferencia`) e `operacaoFinanceiraService` (`buscarLocaisDoItem`).
+     `estoqueEntradasService`
+     (`listarDepositosDaSaida`, `listarOrigensDaTransferencia`) e `operacaoFinanceiraService` (`buscarLocaisDoItem`); na
+     tela de lançar atividade, pela PR visual (`useLancarAtividadeDados`).
 4. **Lote automático:** sem escolha, o motor usa FEFO (vence primeiro sai primeiro; o vencido entra e sai primeiro; sem
    validade por último). O vencido só gera aviso: sem confirmação e sem recusa. Conferido no servidor e no teste. Não
    havia confirmação de vencido na lógica compartilhada; nada a tirar.
@@ -59,7 +63,7 @@ CSS, rota de página, menu ou `pages.config`. A parte visual vai na PR visual, e
 8. **Área opcional (desenho aprovado):** `quantidade` pode faltar ou vir `null` no lançar (planejamento e sem
    planejamento); na edição, `null` apaga e ausente mantém. Informada, maior que zero e com o teto de sempre. Nula conta
    0 ha: feito, "o que falta", teto da área trabalhada, "terminou" (pode terminar sem área), custo (R$/ha pela área
-   trabalhada) e listas seguem; carência não usa a quantidade. Coluna anulável na mesma migração pendente. A porta manda
+   trabalhada) e listas seguem; carência não usa a quantidade. Coluna anulável na mesma migração. A porta manda
    `null` com a área vazia.
 
 ## 3. Telas com a regra de depósito
@@ -94,12 +98,8 @@ O `verify:all` inteiro não foi rodado (ele chama `deploy:migrate`).
   `node --test --test-concurrency=1` no PostgreSQL descartável: tudo verde menos o `transporteNativo.test.mjs`
   (P4B, CORS: 3 casos), que falha igual na `main` neste ambiente (conferido num checkout limpo da `main`), e três
   arquivos de migração que caíram por um `prisma generate` rodado em paralelo; rodados de novo, passaram.
-- **Vermelhos esperados:**
-  - `test:gates` — 55 casos, todos em `premerge-migrate.test.mjs`: a pasta nova sem pin (106 pastas contra 105).
-    Pendente do GO do dono.
-  - `gate:source-closure` — a lógica compartilhada trazida da #617 (`montarLancamento.js`, `permissaoLancar.js`,
-    `useLancarAtividadeDados.js`, `lancarAtividadeLogica.js`) ainda não tem tela que a importe; as telas chegam na PR
-    visual. A lista de exceções precisa de aprovação humana e não foi mexida.
+- **Depois do GO (rodada 3):** pin e entrada CONTRACT; `node --test scripts/tests/deploy/*.test.mjs` (460, zero
+  falhas); a lógica da tela saiu desta PR e o `gate:source-closure` passa (927 de 927 alcançáveis).
 
 ## 5. Limites
 

@@ -41,6 +41,8 @@
 @import "./styles/ds-motion.css";
 /* D-PROD-521: o celular num modelo só (ferramentas da lista, pesquisa embaixo, folhas com "Concluído", barra em cápsula). */
 @import "./styles/ds-celular-d521.css";
+/* D-PROD-532: tabela padrão, registro e lançamento no modelo aprovado (a tabela em todas as larguras; campos em linhas agrupadas no celular). */
+@import "./styles/ds-tabela-registro-d532.css";
 /* G4 (Tarefa B): aparência por plataforma, sempre sob html[data-ds-interacao-host]. */
 @import "./styles/ds-plataformas.css";
 @import "./styles/ds-legado.css";

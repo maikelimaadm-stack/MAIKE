@@ -108,7 +108,7 @@ const NOME_EXCLUIR_CONTA = '20261217100000_excluir_conta';
 const NOME_DONO_ORGANIZACAO = '20261217200000_dono_organizacao';
 // ID Global (o número sequencial de cada lançamento por organização): EXPAND, depois do dono da organização.
 const NOME_REGISTRO_GLOBAL = '20261218100000_registro_global';
-// D-PROD-531 — o lançamento de atividade sem planejamento: EXPAND, depois do ID Global (PENDENTE DO GO DO DONO).
+// D-PROD-531 — o lançamento de atividade sem planejamento: CONTRACT aditiva, depois do ID Global.
 const NOME_ATIVIDADES_AVULSA = '20261219100000_atividades_avulsa';
 const BANCO = 'maike_eem_teste';
 const PAPEL_BACKEND = 'maike_vercel';

@@ -10,7 +10,7 @@
  * - unidade de lançamento (D-PROD-310): `unidade_lancamento` + `quantidade_lancamento` no avulso e no planejamento;
  * - opções do produto: `locais_estoque_ids` traz só os depósitos com registro do produto, mesmo com saldo zero.
  *
- * Depende da migration 20261219100000_atividades_avulsa (PENDENTE DO GO DO DONO): o banco de teste aplica todas.
+ * Depende da migration 20261219100000_atividades_avulsa (D-PROD-531): o banco de teste aplica todas.
  */
 import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
