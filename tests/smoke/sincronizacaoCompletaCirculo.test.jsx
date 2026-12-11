@@ -126,26 +126,23 @@ describe('D-PROD-329 — sincronização nos dois sentidos', () => {
     expect(chamadas).toEqual(['envio', 'baixa']);
   });
 
-  it('SC-05 o círculo mostra a porcentagem, ✓ no fim e abre a janela', async () => {
-    vi.doMock('@/components/offline/DadosOffline', () => ({ abrirDadosOffline: () => window.dispatchEvent(new Event('teste:abrir')) }));
-    const { default: Circulo } = await import('@/components/offline/CirculoDeSincronizacao');
-    render(<Circulo />);
-    expect(screen.queryByRole('button', { name: /Sincronização/ })).toBeNull();
+  it('SC-05 (D-PROD-526) o topo mostra "Sincronizando · 68%" e a linha; no fim os dois saem', async () => {
+    const { SubtituloDoTopo, LinhaDaSincronia } = await import('@/components/offline/SincroniaNoTopo');
+    render(<><SubtituloDoTopo><span>Fazenda</span></SubtituloDoTopo><LinhaDaSincronia /></>);
+    expect(screen.getByText('Fazenda')).toBeTruthy();
+    expect(screen.queryByTestId('topo-linha-sincronia')).toBeNull();
     resolverBaixa = undefined;
     let p;
     await act(async () => { p = svc.sincronizarNosDoisSentidos({ empresaId: 'emp-1' }); });
     await vi.waitFor(() => expect(resolverBaixa).toBeTypeOf('function'));
     await act(async () => {});
-    const botao = screen.getByRole('button', { name: /Sincronização: Baixando: Cadastros — 68%/ });
-    expect(screen.getByRole('progressbar').textContent).toBe('68%');
-    const abriu = vi.fn();
-    window.addEventListener('teste:abrir', abriu);
-    fireEvent.click(botao);
-    expect(abriu).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('topo-sincronizando').textContent).toBe('Sincronizando · 68%');
+    expect(screen.getByTestId('topo-linha-sincronia').getAttribute('aria-valuenow')).toBe('68');
+    expect(screen.queryByText('Fazenda')).toBeNull();
     await act(async () => { resolverBaixa(); await p; });
-    expect(screen.getByRole('button', { name: /Tudo sincronizado/ }).getAttribute('data-fase')).toBe('pronto');
-    window.removeEventListener('teste:abrir', abriu);
-    vi.doUnmock('@/components/offline/DadosOffline');
+    expect(screen.queryByTestId('topo-sincronizando')).toBeNull();
+    expect(screen.queryByTestId('topo-linha-sincronia')).toBeNull();
+    expect(screen.getByText('Fazenda')).toBeTruthy();
   });
 
   it('SC-06 ficou registro no celular: o fim diz quantos (nunca "Tudo sincronizado")', async () => {
@@ -165,25 +162,22 @@ describe('D-PROD-329 — sincronização nos dois sentidos', () => {
     expect(sincronizarTudo).toHaveBeenCalledWith({ jaEmVoltaDaRede: true });
   });
 
-  it('SC-07 a leve: só o que mudou, sem cartão; a pessoa pedindo no meio passa a ver a que está em curso', async () => {
-    vi.doMock('@/components/offline/DadosOffline', () => ({ abrirDadosOffline: () => {} }));
-    const { default: Circulo } = await import('@/components/offline/CirculoDeSincronizacao');
-    render(<Circulo />);
+  it('SC-07 a leve: só o que mudou; o topo também mostra que está sincronizando (D-PROD-526)', async () => {
+    const { SubtituloDoTopo } = await import('@/components/offline/SincroniaNoTopo');
+    render(<SubtituloDoTopo><span>Fazenda</span></SubtituloDoTopo>);
     resolverBaixa = undefined;
     let p;
     await act(async () => { p = svc.sincronizarNosDoisSentidos({ empresaId: 'emp-1', modo: 'leve', mostrar: false }); });
     await vi.waitFor(() => expect(resolverBaixa).toBeTypeOf('function'));
     expect(chamadas).toEqual(['envio', 'leve']);
     expect(svc.lerProgressoDaSincronia()).toMatchObject({ ativo: true, visivel: false });
-    expect(screen.queryByRole('button', { name: /Sincronização/ }), 'automática: sem o cartão').toBeNull();
-    // "Sincronizar agora" no meio: recebe a mesma e o cartão aparece.
+    expect(screen.getByTestId('topo-sincronizando').textContent).toMatch(/^Sincronizando · \d+%$/);
+    // "Sincronizar agora" no meio: recebe a mesma.
     let q;
     await act(async () => { q = svc.sincronizarNosDoisSentidos({ empresaId: 'emp-1' }); });
     expect(q).toBe(p);
-    expect(screen.getByRole('button', { name: /Sincronização/ })).toBeTruthy();
     await act(async () => { resolverBaixa(); await p; });
     expect(await p).toMatchObject({ ok: true, em: 456 });
     expect(chamadas).toEqual(['envio', 'leve']);
-    vi.doUnmock('@/components/offline/DadosOffline');
   });
 });

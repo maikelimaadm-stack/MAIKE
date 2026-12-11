@@ -18,7 +18,6 @@ import NativeLoginForm from '@/components/auth/NativeLoginForm';
 import NativeSessionUnavailable from '@/components/auth/NativeSessionUnavailable';
 import DadosOffline from '@/components/offline/DadosOffline';
 import AvisoDeSincronizacao from '@/components/offline/AvisoDeSincronizacao';
-import CirculoDeSincronizacao from '@/components/offline/CirculoDeSincronizacao';
 import AvisoDeVersao from '@/components/offline/AvisoDeVersao';
 import SeloDeTeste from '@/components/app/SeloDeTeste';
 import PreparoDoApp from '@/components/offline/PreparoDoApp';
@@ -160,7 +159,6 @@ const AuthenticatedApp = () => {
       {showMainApp && <DadosOffline />}
       {showMainApp && <AvisoDeSincronizacao />}
       {/* D-PROD-331/378: a sincronização pedida pela pessoa ("Sincronizar agora"), num cartão no meio da tela. */}
-      {showMainApp && <CirculoDeSincronizacao />}
       {showMainApp && <AvisoDeVersao />}
       {showMainApp && (
         <Routes>
