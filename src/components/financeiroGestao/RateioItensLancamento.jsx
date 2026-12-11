@@ -35,8 +35,8 @@ export const temRateioDoItem = (item) => lido(item?.valor_liquido) !== null;
 function Celula({ rotulo, testId = undefined, destaque = false, children }) {
   return (
     <div className="min-w-0">
-      <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--mg-text-3,#64748b)]">{rotulo}</p>
-      <p data-testid={testId} className={`break-words text-[13px] ${destaque ? "font-semibold text-[var(--mg-text-1,#0f172a)]" : "font-medium text-[var(--mg-text-1,#0f172a)]"}`}>
+      <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ds-texto-3)]">{rotulo}</p>
+      <p data-testid={testId} className={`break-words text-[13px] ${destaque ? "font-semibold text-[var(--ds-texto)]" : "font-medium text-[var(--ds-texto)]"}`}>
         {children}
       </p>
     </div>
@@ -98,8 +98,8 @@ export function TotaisRateioItens({ itens, valorTotal, c, testId }) {
   const confere = liquido !== null && total !== null && comparar(liquido, total) === 0;
   const dinheiro = (/** @type {string|null} */ v) => (v === null ? "—" : formatarMoeda(v, c));
   return (
-    <div className="min-w-0 rounded-md border border-[var(--mg-divider,#cbd5e1)] bg-slate-50 p-2" data-testid={testId}>
-      <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--mg-text-2,#475569)]">Totais dos itens</p>
+    <div className="min-w-0 rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie-2)] p-2" data-testid={testId}>
+      <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--ds-texto-2)]">Totais dos itens</p>
       <div className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-4">
         <Celula rotulo="Subtotal" testId={`${testId}-subtotal`}>
           {dinheiro(soma("valor_total"))}
@@ -114,7 +114,7 @@ export function TotaisRateioItens({ itens, valorTotal, c, testId }) {
           {dinheiro(liquido)}
         </Celula>
       </div>
-      <p className={`mt-1 break-words text-[12px] ${confere ? "text-emerald-800" : "font-semibold text-red-700"}`} role={confere ? undefined : "alert"}>
+      <p className={`mt-1 break-words text-[12px] ${confere ? "text-[var(--ds-acento-texto)]" : "font-semibold text-[var(--ds-erro)]"}`} role={confere ? undefined : "alert"}>
         {confere
           ? `Σ líquido confere com o total do documento (${formatarMoeda(/** @type {string} */ (total), c)}).`
           : `Σ líquido NÃO confere com o total do documento (${total === null ? "—" : formatarMoeda(total, c)}). Recarregue antes de confirmar.`}
@@ -131,7 +131,7 @@ export function TotaisRateioItens({ itens, valorTotal, c, testId }) {
  */
 export function NotaResiduoCusto({ testId, comLitros = false }) {
   return (
-    <p className="min-w-0 break-words text-[11px] text-[var(--mg-text-2,#475569)]" data-testid={testId}>
+    <p className="min-w-0 break-words text-[11px] text-[var(--ds-texto-2)]" data-testid={testId}>
       {comLitros ? (
         <>
           Diferença de arredondamento do custo = líquido − quantidade × custo unitário. O custo unitário do estoque tem 4 casas: essa diferença fica fora
@@ -194,7 +194,7 @@ function LinhaClassificacao({ l, nomes, c, rotuloPct, testId }) {
   const r = rotulosDaLinha(l, nomes);
   const pct = percentualCurto(l?.percentual, c.locale);
   return (
-    <div className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-1 rounded border border-[var(--mg-divider,#cbd5e1)] bg-slate-50 p-2 sm:grid-cols-4" data-testid={testId}>
+    <div className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-1 rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie-2)] p-2 sm:grid-cols-4" data-testid={testId}>
       <Celula rotulo="Natureza" testId={`${testId}-natureza`} destaque>
         <span className="uppercase">{r.natureza}</span>
       </Celula>
@@ -221,11 +221,11 @@ export function ClassificacaoDoItem({ linhas, nomes = undefined, c, testId }) {
   const ordenadas = [...(Array.isArray(linhas) ? linhas : [])].sort((a, b) => (a?.ordem ?? 0) - (b?.ordem ?? 0));
   return (
     <div className="min-w-0 space-y-1" data-testid={testId}>
-      <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--mg-text-3,#64748b)]">Classificação do item (% do líquido)</p>
+      <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ds-texto-3)]">Classificação do item (% do líquido)</p>
       {ordenadas.length ? (
         ordenadas.map((l, k) => <LinhaClassificacao key={l?.ordem ?? k} l={l} nomes={nomes} c={c} rotuloPct="% do item" testId={`${testId}-linha-${l?.ordem ?? k + 1}`} />)
       ) : (
-        <p className="text-[12px] text-[var(--mg-text-2,#475569)]">Sem classificação.</p>
+        <p className="text-[12px] text-[var(--ds-texto-2)]">Sem classificação.</p>
       )}
     </div>
   );
@@ -242,12 +242,12 @@ export function ResumoConsolidado({ linhas, valorTotal, nomes = undefined, c, te
   const total = lido(valorTotal);
   const confere = soma !== null && total !== null && comparar(soma, total) === 0;
   return (
-    <div className="min-w-0 space-y-1 rounded-md border border-[var(--mg-divider,#cbd5e1)] bg-white p-2" data-testid={testId}>
-      <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--mg-text-2,#475569)]">Resumo consolidado por natureza e centros</p>
+    <div className="min-w-0 space-y-1 rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-2" data-testid={testId}>
+      <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--ds-texto-2)]">Resumo consolidado por natureza e centros</p>
       {lista.map((l, k) => (
         <LinhaClassificacao key={k} l={l} nomes={nomes} c={c} rotuloPct="% do total" testId={`${testId}-linha-${k + 1}`} />
       ))}
-      <p className={`break-words text-[12px] ${confere ? "text-emerald-800" : "font-semibold text-red-700"}`} role={confere ? undefined : "alert"} data-testid={`${testId}-conferencia`}>
+      <p className={`break-words text-[12px] ${confere ? "text-[var(--ds-acento-texto)]" : "font-semibold text-[var(--ds-erro)]"}`} role={confere ? undefined : "alert"} data-testid={`${testId}-conferencia`}>
         {confere
           ? `Σ consolidado confere com o total do documento (${formatarMoeda(/** @type {string} */ (total), c)}): cada valor aparece uma vez só.`
           : `Σ consolidado NÃO confere com o total do documento (${total === null ? "—" : formatarMoeda(total, c)}). Recarregue antes de confirmar.`}
@@ -269,10 +269,10 @@ export default function RateioItensLancamento({ itens, nomes, valorTotal, c, tes
   const porItem = escopoDoRateio(escopo) === "POR_ITEM";
   return (
     <section className="min-w-0 space-y-2" data-testid={testId} aria-label={porItem ? "Valor líquido e classificação por item" : "Rateio do desconto e do acréscimo por item"}>
-      <p className="text-[12px] font-semibold text-[var(--mg-text-1,#0f172a)]">{porItem ? "Líquido e classificação por item" : "Desconto e acréscimo por item"}</p>
+      <p className="text-[12px] font-semibold text-[var(--ds-texto)]">{porItem ? "Líquido e classificação por item" : "Desconto e acréscimo por item"}</p>
       {ordenados.map((item) => (
-        <div key={item.ordem} className="min-w-0 space-y-2 rounded-md border border-[var(--mg-divider,#cbd5e1)] bg-white p-2" data-testid={`${testId}-item-${item.ordem}`}>
-          <p className="mb-1 break-words text-[12px] font-semibold uppercase text-[var(--mg-text-1,#0f172a)]">
+        <div key={item.ordem} className="min-w-0 space-y-2 rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-2" data-testid={`${testId}-item-${item.ordem}`}>
+          <p className="mb-1 break-words text-[12px] font-semibold uppercase text-[var(--ds-texto)]">
             Item {item.ordem}
             {nomes.get(item.ordem) ? ` · ${nomes.get(item.ordem)}` : ""}
           </p>

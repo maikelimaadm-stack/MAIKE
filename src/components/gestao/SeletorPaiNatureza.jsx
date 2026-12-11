@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { ChevronDown, Search, X } from "lucide-react";
+import { Check, ChevronDown, Search, X } from "lucide-react";
 import B1Field, { B1_FIELD_CTL_CLS } from "@/components/cadastro/base1/B1Field";
 import { listarOpcoesPaiNatureza } from "@/services/naturezaFinanceiraService";
 import { mensagemErroGestao } from "@/lib/gestaoErros";
@@ -101,9 +101,9 @@ export default function SeletorPaiNatureza({ empresaId, tipo, excluirId = null, 
         </button>
       </B1Field>
       {aberto && !bloqueado ? (
-        <div className="col-span-12 rounded-md border border-[var(--mg-divider,#cbd5e1)] bg-white p-2" data-testid="seletor-pai-natureza-painel">
-          <div className="flex items-center gap-2 rounded border border-[var(--mg-divider,#cbd5e1)] px-2">
-            <Search aria-hidden size={14} className="shrink-0 text-[var(--mg-text-3,#94a3b8)]" />
+        <div className="col-span-12 rounded-lg !rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-2" data-testid="seletor-pai-natureza-painel">
+          <div className="flex items-center gap-2 rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] px-2">
+            <Search aria-hidden size={14} className="shrink-0 text-[var(--ds-texto-3)]" />
             <input
               type="search"
               aria-label="Buscar natureza pai"
@@ -115,13 +115,14 @@ export default function SeletorPaiNatureza({ empresaId, tipo, excluirId = null, 
               maxLength={120}
               autoFocus
             />
-            <button type="button" aria-label="Fechar seleção de pai" onClick={() => setAberto(false)} className="inline-flex h-8 w-8 items-center justify-center">
+            <button type="button" aria-label="Fechar seleção de pai" onClick={() => setAberto(false)} className="inline-flex h-8 w-8 items-center justify-center rounded-full hover:bg-[var(--ds-superficie-2)]">
               <X aria-hidden size={14} />
             </button>
           </div>
           <ul id="seletor-pai-natureza-lista" role="listbox" aria-label="Opções de natureza pai" className="mt-2 max-h-64 overflow-y-auto">
             <li>
-              <button type="button" role="option" aria-selected={!value} onClick={() => escolher(null)} className="w-full rounded px-2 py-2 text-left text-[13px] hover:bg-slate-50">
+              <button type="button" role="option" aria-selected={!value} onClick={() => escolher(null)} className="flex w-full items-center gap-2 rounded-[10px] px-2 py-2 text-left text-[13px] hover:bg-[var(--ds-superficie-2)]">
+                {!value ? <Check aria-hidden size={16} className="shrink-0" /> : <span aria-hidden className="w-4 shrink-0" />}
                 — Nenhum (raiz) —
               </button>
             </li>
@@ -132,21 +133,22 @@ export default function SeletorPaiNatureza({ empresaId, tipo, excluirId = null, 
                   role="option"
                   aria-selected={value?.id === String(o.id)}
                   onClick={() => escolher(o)}
-                  className="w-full rounded px-2 py-2 text-left text-[13px] uppercase hover:bg-slate-50"
+                  className="flex w-full items-center gap-2 rounded-[10px] px-2 py-2 text-left text-[13px] uppercase hover:bg-[var(--ds-superficie-2)]"
                   title={o.caminho || o.nome}
                 >
-                  {o.numero != null ? <span className="mr-2 font-mono text-[var(--mg-text-3,#94a3b8)]">{String(o.numero)}</span> : null}
+                  {value?.id === String(o.id) ? <Check aria-hidden size={16} className="shrink-0" /> : <span aria-hidden className="w-4 shrink-0" />}
+                  {o.numero != null ? <span className="mr-2 font-mono text-[var(--ds-texto-3)]">{String(o.numero)}</span> : null}
                   {o.caminho || o.nome}
                 </button>
               </li>
             ))}
           </ul>
-          {consulta.isLoading ? <p className="px-2 py-1 text-xs text-[var(--mg-text-2,#475569)]">Carregando…</p> : null}
+          {consulta.isLoading ? <p className="px-2 py-1 text-xs text-[var(--ds-texto-2)]">Carregando…</p> : null}
           {consulta.isError ? (
             // R1: falha nunca passa por lista completa. Sem página nenhuma →
             // recarrega do início; com páginas → a lista é PARCIAL e "Tentar
             // novamente" repete o MESMO cursor (as já carregadas seguem escolhíveis).
-            <div role="alert" className="px-2 py-1 text-xs text-red-700">
+            <div role="alert" className="px-2 py-1 text-xs text-[var(--ds-erro)]">
               <p>
                 {temPaginas
                   ? "Lista incompleta: não foi possível carregar mais opções de pai."
@@ -157,21 +159,21 @@ export default function SeletorPaiNatureza({ empresaId, tipo, excluirId = null, 
                 type="button"
                 onClick={() => (temPaginas ? consulta.fetchNextPage() : consulta.refetch())}
                 disabled={consulta.isFetching}
-                className="ds-botao ds-botao--secundario mt-1 h-9 w-full rounded border border-red-300 font-medium"
+                className="ds-botao ds-botao--secundario mt-1 h-9 w-full rounded-full border border-[var(--ds-erro-borda)] font-medium"
               >
                 {consulta.isFetching ? "Carregando…" : "Tentar novamente"}
               </button>
             </div>
           ) : null}
           {!consulta.isLoading && !consulta.isError && opcoes.length === 0 ? (
-            <p className="px-2 py-1 text-xs text-[var(--mg-text-2,#475569)]">{q ? "Nenhuma natureza encontrada para a busca." : "Nenhuma natureza ativa deste tipo para ser pai."}</p>
+            <p className="px-2 py-1 text-xs text-[var(--ds-texto-2)]">{q ? "Nenhuma natureza encontrada para a busca." : "Nenhuma natureza ativa deste tipo para ser pai."}</p>
           ) : null}
           {consulta.hasNextPage && !consulta.isError ? (
             <button
               type="button"
               onClick={() => consulta.fetchNextPage()}
               disabled={consulta.isFetchingNextPage}
-              className="mt-1 h-9 w-full rounded border border-[var(--mg-divider,#cbd5e1)] text-xs font-medium"
+              className="mt-1 h-9 w-full rounded-full border border-[var(--ds-borda)] text-xs font-medium"
             >
               {consulta.isFetchingNextPage ? "Carregando…" : "Carregar mais"}
             </button>

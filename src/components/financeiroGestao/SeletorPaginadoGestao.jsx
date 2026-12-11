@@ -314,7 +314,7 @@ export default function SeletorPaginadoGestao({
                 e.stopPropagation();
                 escolher(null);
               }}
-              className="absolute right-8 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+              className="absolute right-8 top-1/2 -translate-y-1/2 text-[var(--ds-texto-3)] hover:text-[var(--ds-texto-2)]"
             >
               <X className="w-3.5 h-3.5" aria-hidden />
             </button>

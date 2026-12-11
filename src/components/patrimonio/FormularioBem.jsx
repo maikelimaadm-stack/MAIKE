@@ -138,7 +138,7 @@ function CadastroRapidoTipoBem({ pedido, onFechar, onEscolher }) {
             <div className="px-3 pb-3">
               <AvisoGestao testId="bem-catalogo-duplicado">
                 <p>Já existe um tipo com este nome neste Tipo de bem. Nada foi gravado.</p>
-                <button type="button" className="ds-botao ds-botao--secundario mt-1 min-h-8 rounded-full border border-amber-300 bg-white px-3 max-md:px-4 font-medium" onClick={usarExistente} disabled={procurando}>
+                <button type="button" className="ds-botao ds-botao--secundario mt-1 min-h-8 rounded-full border border-[var(--ds-aviso-borda)] bg-[var(--ds-superficie)] px-3 max-md:px-4 font-medium" onClick={usarExistente} disabled={procurando}>
                   {procurando ? "Procurando…" : "Usar o existente"}
                 </button>
               </AvisoGestao>
@@ -391,7 +391,7 @@ export default function FormularioBem({
         </div>
       ) : null}
       {form.natureza === "IMPLEMENTO" ? (
-        <div className="b1-form-embutido col-span-12 grid grid-cols-12 gap-x-3 gap-y-2 rounded-md border border-[var(--mg-divider,#e2e8f0)] p-3" data-testid="bem-produto">
+        <div className="b1-form-embutido col-span-12 grid grid-cols-12 gap-x-3 gap-y-2 rounded-lg !rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] p-3" data-testid="bem-produto">
           <EscolhaSegmentada
             rotulo="Leva produto (veneno, adubo)?"
             opcoes={OPCOES_USA_PRODUTO}
@@ -423,7 +423,7 @@ export default function FormularioBem({
                 span={6}
                 testId="bem-capacidade-unidade"
               />
-              <p className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)]" data-testid="bem-produto-dica">
+              <p className="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid="bem-produto-dica">
                 No lançamento, o produto é contado por implemento cheio (tanque cheio).
               </p>
             </>

@@ -39,10 +39,10 @@ import { notifyWarning } from "@/lib/maikeNotify";
  */
 
 const BOTAO_LINHA =
-  "ds-botao ds-botao--secundario inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[var(--mg-divider,#cbd5e1)] bg-white px-4 text-[13px] font-medium hover:bg-slate-50 disabled:opacity-50";
-const BOTAO_REMOVER = "ds-botao ds-botao--icone ds-botao--perigo inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-red-200 text-red-700 hover:bg-red-50";
+  "ds-botao ds-botao--secundario inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[var(--ds-borda)] bg-[var(--ds-superficie)] px-4 text-[13px] font-medium hover:bg-[var(--ds-superficie-2)] disabled:opacity-50";
+const BOTAO_REMOVER = "ds-botao ds-botao--icone ds-botao--perigo inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--ds-erro-borda)] text-[var(--ds-erro)] hover:bg-[var(--ds-erro-fundo)]";
 const BOTAO_ICONE =
-  "ds-botao ds-botao--icone ds-botao--secundario inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--mg-divider,#cbd5e1)] bg-white text-[var(--mg-text-2,#475569)] hover:bg-slate-50 disabled:opacity-40";
+  "ds-botao ds-botao--icone ds-botao--secundario inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--ds-borda)] bg-[var(--ds-superficie)] text-[var(--ds-texto-2)] hover:bg-[var(--ds-superficie-2)] disabled:opacity-40";
 
 /** @param {any} o */
 const rotuloProduto = (o) => String(o?.nome ?? "");
@@ -75,9 +75,9 @@ function LinhaItem({ item, indice, total, resumoItem, direcao, ctx, alterar, rem
   const base = `itens.${indice}`;
 
   return (
-    <div data-testid={`item-${indice}`} className="col-span-12 min-w-0 rounded-lg border border-[var(--mg-divider,#cbd5e1)] bg-white p-3">
+    <div data-testid={`item-${indice}`} className="col-span-12 min-w-0 rounded-lg !rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-3">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[12px] font-semibold uppercase text-[var(--mg-text-2,#475569)]">Item {indice + 1}</p>
+        <p className="text-[12px] font-semibold uppercase text-[var(--ds-texto-2)]">Item {indice + 1}</p>
         {!readOnly ? (
           <div className="flex flex-wrap items-center gap-1.5">
             {total > 1 ? (
@@ -160,9 +160,9 @@ function LinhaItem({ item, indice, total, resumoItem, direcao, ctx, alterar, rem
               onChange={(o) => alterar({ local: o ? { id: String(o.id), rotulo: String(o.nome ?? "") } : null })}
             />
             {venda && produtoId && !readOnly ? (
-              <div className="col-span-12 min-w-0 text-[12px] text-[var(--mg-text-2,#475569)]" data-testid={`saldos-item-${indice}`}>
+              <div className="col-span-12 min-w-0 text-[12px] text-[var(--ds-texto-2)]" data-testid={`saldos-item-${indice}`}>
                 {saldos.isLoading ? "Carregando saldo desta empresa…" : null}
-                {saldos.isError ? <span className="text-red-700">Não foi possível ler o saldo. A confirmação confere de novo.</span> : null}
+                {saldos.isError ? <span className="text-[var(--ds-erro)]">Não foi possível ler o saldo. A confirmação confere de novo.</span> : null}
                 {saldos.data ? (
                   saldos.data.length ? (
                     <span className="flex flex-wrap gap-1.5">
@@ -172,7 +172,7 @@ function LinhaItem({ item, indice, total, resumoItem, direcao, ctx, alterar, rem
                           key={s.local_estoque_id}
                           type="button"
                           onClick={() => alterar({ local: { id: String(s.local_estoque_id), rotulo: s.local_nome } })}
-                          className="rounded-full border border-[var(--mg-divider,#cbd5e1)] px-2 py-0.5 uppercase hover:bg-slate-50"
+                          className="rounded-full border border-[var(--ds-borda)] px-2 py-0.5 uppercase hover:bg-[var(--ds-superficie-2)]"
                         >
                           {s.local_nome}: {formatarNumero(s.disponivel_kg, { locale, casasMax: 4 })} {unidadeEstoque}
                         </button>
@@ -244,18 +244,18 @@ function LinhaItem({ item, indice, total, resumoItem, direcao, ctx, alterar, rem
           valor={resumoItem?.subtotal ? formatarMoeda(resumoItem.subtotal, { locale, moeda, casas }) : "—"}
           testId={`item-${indice}-subtotal`}
         />
-        {erroDe(`${base}.subtotal`) ? <p className="col-span-12 text-[12px] text-red-700">{erroDe(`${base}.subtotal`)}</p> : null}
+        {erroDe(`${base}.subtotal`) ? <p className="col-span-12 text-[12px] text-[var(--ds-erro)]">{erroDe(`${base}.subtotal`)}</p> : null}
         {erroDe(`${base}.liquido`) ? (
-          <p role="alert" className="col-span-12 min-w-0 break-words text-[12px] text-red-700" data-testid={`item-${indice}-liquido-erro`}>
+          <p role="alert" className="col-span-12 min-w-0 break-words text-[12px] text-[var(--ds-erro)]" data-testid={`item-${indice}-liquido-erro`}>
             {erroDe(`${base}.liquido`)}
           </p>
         ) : null}
         {mercadoria && resumoItem?.kg ? (
-          <p className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)]" data-testid={`item-${indice}-kg`}>
+          <p className="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid={`item-${indice}-kg`}>
             {direcao === "PAGAR" ? "Entra no estoque" : "Sai do estoque"}: {formatarNumero(resumoItem.kg, { locale, casasMax: 4 })} {unidadeEstoque}
             {item.unidade === "SACO" && !conversoes.some((c) => c.sigla === "SACO") ? " (convertido pelo peso do saco)" : ""}
             {conversoes.some((c) => c.sigla === item.unidade) && item.quantidade ? ` (${item.quantidade} ${item.unidade} = ${formatarNumero(resumoItem.kg, { locale, casasMax: 4 })} ${unidadeEstoque})` : ""}
-            {faltaSaldo ? <strong className="ml-1 text-amber-800">— acima do saldo deste local ({formatarNumero(saldoDoLocal.disponivel_kg, { locale, casasMax: 4 })} {unidadeEstoque})</strong> : null}
+            {faltaSaldo ? <strong className="ml-1 text-[var(--ds-aviso-texto)]">— acima do saldo deste local ({formatarNumero(saldoDoLocal.disponivel_kg, { locale, casasMax: 4 })} {unidadeEstoque})</strong> : null}
           </p>
         ) : null}
       </div>
@@ -293,7 +293,7 @@ export function SecaoItens({ form, resumo, ctx, setForm }) {
           mover={(delta) => moverItem(i, delta)}
         />
       ))}
-      {ctx.erroDe("itens") ? <p className="col-span-12 text-[12px] text-red-700">{ctx.erroDe("itens")}</p> : null}
+      {ctx.erroDe("itens") ? <p className="col-span-12 text-[12px] text-[var(--ds-erro)]">{ctx.erroDe("itens")}</p> : null}
       {!ctx.readOnly ? (
         <div className="col-span-12 flex flex-wrap gap-2">
           <button type="button" className={BOTAO_LINHA} onClick={() => adicionar("MERCADORIA")}>
@@ -377,9 +377,9 @@ export function SecaoRateio({ form, resumo, ctx, setForm }) {
         const base = `rateios.${i}`;
         const valorCalculado = resumo.rateio.valores[i];
         return (
-          <div key={r.chave} data-testid={`rateio-${i}`} className="col-span-12 min-w-0 rounded-lg border border-[var(--mg-divider,#cbd5e1)] bg-white p-3">
+          <div key={r.chave} data-testid={`rateio-${i}`} className="col-span-12 min-w-0 rounded-lg !rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-3">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <p className="text-[12px] font-semibold uppercase text-[var(--mg-text-2,#475569)]">Linha {i + 1}</p>
+              <p className="text-[12px] font-semibold uppercase text-[var(--ds-texto-2)]">Linha {i + 1}</p>
               {!readOnly && form.rateios.length > 1 ? (
                 <button type="button" className={BOTAO_REMOVER} aria-label={`Remover linha ${i + 1} do rateio`} title={`Remover linha ${i + 1} do rateio`} onClick={() => remover(i)}>
                   <Trash2 size={16} aria-hidden />
@@ -476,7 +476,7 @@ export function SecaoRateio({ form, resumo, ctx, setForm }) {
         );
       })}
       <IndicadorDiferenca testId="rateio-diferenca" estado={indicador.estado} texto={indicador.texto} />
-      {erroDe("rateio") && indicador.estado === "pendente" ? <p className="col-span-12 text-[12px] text-red-700">{erroDe("rateio")}</p> : null}
+      {erroDe("rateio") && indicador.estado === "pendente" ? <p className="col-span-12 text-[12px] text-[var(--ds-erro)]">{erroDe("rateio")}</p> : null}
       {!readOnly ? (
         <div className="col-span-12">
           <button type="button" className={BOTAO_LINHA} onClick={adicionar}>
@@ -621,7 +621,7 @@ export function SecaoRateioPorItem({ form, resumo, ctx, setForm, itemComErroServ
           { value: "PERCENTUAL", label: "Por percentual" },
         ]}
       />
-      <p className="col-span-12 min-w-0 break-words text-[11px] text-[var(--mg-text-2,#475569)]">
+      <p className="col-span-12 min-w-0 break-words text-[11px] text-[var(--ds-texto-2)]">
         Cada item é classificado sobre o seu valor líquido (subtotal − desconto rateado + acréscimo rateado). É só classificação gerencial: não cria
         título nem mexe no estoque.
       </p>
@@ -643,8 +643,8 @@ export function SecaoRateioPorItem({ form, resumo, ctx, setForm, itemComErroServ
         </div>
       ) : null}
       {painelTodos && !readOnly ? (
-        <div className="col-span-12 min-w-0 rounded-lg border border-dashed border-[var(--mg-divider,#cbd5e1)] bg-slate-50 p-3" data-testid="aplicar-todos-painel">
-          <p className="mb-2 text-[12px] font-semibold uppercase text-[var(--mg-text-2,#475569)]">Mesma classificação para todos os itens</p>
+        <div className="col-span-12 min-w-0 rounded-lg !rounded-[var(--ds-r-card)] border border-dashed border-[var(--ds-borda)] bg-[var(--ds-superficie-2)] p-3" data-testid="aplicar-todos-painel">
+          <p className="mb-2 text-[12px] font-semibold uppercase text-[var(--ds-texto-2)]">Mesma classificação para todos os itens</p>
           <div className="grid grid-cols-12 gap-3">
             <SeletorPaginadoGestao
               rotulo={rotuloNatureza}
@@ -683,7 +683,7 @@ export function SecaoRateioPorItem({ form, resumo, ctx, setForm, itemComErroServ
               <button type="button" className={BOTAO_LINHA} disabled={!todos.natureza} onClick={aplicarATodos} data-testid="aplicar-classificacao-todos">
                 Aplicar a todos os itens
               </button>
-              <span className="min-w-0 break-words text-[12px] text-[var(--mg-text-2,#475569)]">Cada item fica com uma linha de 100% (o líquido do item).</span>
+              <span className="min-w-0 break-words text-[12px] text-[var(--ds-texto-2)]">Cada item fica com uma linha de 100% (o líquido do item).</span>
             </div>
           </div>
         </div>
@@ -701,7 +701,7 @@ export function SecaoRateioPorItem({ form, resumo, ctx, setForm, itemComErroServ
         const erroRepetido = (indicador.estado === "falta" || indicador.estado === "sobra") && (erroItem === ERRO_SOMA_ITEM_VALOR || erroItem === ERRO_SOMA_ITEM_PERCENTUAL);
         const umaLinha = linhas.length === 1;
         return (
-          <div key={item.chave} data-testid={`rateio-item-${k}`} className="col-span-12 min-w-0 rounded-lg border border-[var(--mg-divider,#cbd5e1)] bg-white">
+          <div key={item.chave} data-testid={`rateio-item-${k}`} className="col-span-12 min-w-0 rounded-lg !rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)]">
             <button
               type="button"
               aria-expanded={aberto}
@@ -710,15 +710,15 @@ export function SecaoRateioPorItem({ form, resumo, ctx, setForm, itemComErroServ
               className="flex w-full min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 p-3 text-left"
               data-testid={`rateio-item-${k}-cabecalho`}
             >
-              <span className="min-w-0 break-words text-[12px] font-semibold uppercase text-[var(--mg-text-1,#0f172a)]">
+              <span className="min-w-0 break-words text-[12px] font-semibold uppercase text-[var(--ds-texto)]">
                 Item {k + 1} · {nome}
               </span>
-              <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-[var(--mg-text-2,#475569)]">
+              <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-[var(--ds-texto-2)]">
                 <span data-testid={`rateio-item-${k}-liquido`}>líquido {conf?.liquido ? formatarMoeda(conf.liquido, c) : "—"}</span>
                 <span
                   data-testid={`rateio-item-${k}-diferenca-curta`}
                   data-estado={indicador.estado}
-                  className={indicador.estado === "fechado" ? "text-emerald-800" : indicador.estado === "pendente" ? "" : "font-semibold text-amber-900"}
+                  className={indicador.estado === "fechado" ? "text-[var(--ds-acento-texto)]" : indicador.estado === "pendente" ? "" : "font-semibold text-[var(--ds-aviso-texto)]"}
                 >
                   · {indicador.curto}
                 </span>
@@ -726,15 +726,15 @@ export function SecaoRateioPorItem({ form, resumo, ctx, setForm, itemComErroServ
               </span>
             </button>
             {aberto ? (
-              <div id={`rateio-item-${item.chave}-corpo`} className="grid min-w-0 grid-cols-12 gap-3 border-t border-[var(--mg-divider,#cbd5e1)] px-3 pb-3 pt-2">
+              <div id={`rateio-item-${item.chave}-corpo`} className="grid min-w-0 grid-cols-12 gap-3 border-t border-[var(--ds-borda)] px-3 pb-3 pt-2">
                 {linhas.map((/** @type {any} */ r, /** @type {number} */ j) => {
                   const b = `${base}.rateios.${j}`;
                   const valorCalculado = conf?.valores[j] ?? null;
                   const prefixo = `rateio-item-${k}-linha-${j}`;
                   return (
-                    <div key={r.chave} data-testid={prefixo} className="col-span-12 min-w-0 rounded-md border border-[var(--mg-divider,#cbd5e1)] bg-slate-50/60 p-2">
+                    <div key={r.chave} data-testid={prefixo} className="col-span-12 min-w-0 rounded-lg !rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie-2)] p-2">
                       <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-[11px] font-semibold uppercase text-[var(--mg-text-2,#475569)]">Linha {j + 1}</p>
+                        <p className="text-[11px] font-semibold uppercase text-[var(--ds-texto-2)]">Linha {j + 1}</p>
                         {!readOnly && linhas.length > 1 ? (
                           <button
                             type="button"
@@ -843,7 +843,7 @@ export function SecaoRateioPorItem({ form, resumo, ctx, setForm, itemComErroServ
                 })}
                 <IndicadorDiferenca testId={`rateio-item-${k}-diferenca`} estado={indicador.estado} texto={indicador.texto} />
                 {erroItem && !erroRepetido ? (
-                  <p role="alert" className="col-span-12 min-w-0 break-words text-[12px] text-red-700" data-testid={`rateio-item-${k}-erro`}>
+                  <p role="alert" className="col-span-12 min-w-0 break-words text-[12px] text-[var(--ds-erro)]" data-testid={`rateio-item-${k}-erro`}>
                     {erroItem}
                   </p>
                 ) : null}
@@ -860,7 +860,7 @@ export function SecaoRateioPorItem({ form, resumo, ctx, setForm, itemComErroServ
         );
       })}
       <IndicadorDiferenca testId="rateio-itens-diferenca-total" estado={indicadorTotal.estado} texto={indicadorTotal.texto} />
-      {erroDe("rateio_itens") ? <p className="col-span-12 text-[12px] text-red-700">{erroDe("rateio_itens")}</p> : null}
+      {erroDe("rateio_itens") ? <p className="col-span-12 text-[12px] text-[var(--ds-erro)]">{erroDe("rateio_itens")}</p> : null}
     </>
   );
 }
@@ -878,7 +878,7 @@ export function SecaoParcelas({ form, resumo, ctx, setForm }) {
 
   if (form.condicao === "AVISTA") {
     return (
-      <div className="col-span-12 min-w-0 rounded-lg border border-[var(--mg-divider,#cbd5e1)] bg-white p-3 text-[13px]" data-testid="parcela-avista">
+      <div className="col-span-12 min-w-0 rounded-lg !rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-3 text-[13px]" data-testid="parcela-avista">
         1 parcela de <strong>{total}</strong>, vencendo na emissão ({formatarDia(form.data_emissao, locale)}).
       </div>
     );
@@ -935,8 +935,8 @@ export function SecaoParcelas({ form, resumo, ctx, setForm }) {
   return (
     <>
       {!readOnly ? (
-        <div className="col-span-12 min-w-0 rounded-lg border border-dashed border-[var(--mg-divider,#cbd5e1)] bg-slate-50 p-3" data-testid="gerador-parcelas">
-          <p className="mb-2 text-[12px] font-semibold uppercase text-[var(--mg-text-2,#475569)]">Gerar parcelas</p>
+        <div className="col-span-12 min-w-0 rounded-lg !rounded-[var(--ds-r-card)] border border-dashed border-[var(--ds-borda)] bg-[var(--ds-superficie-2)] p-3" data-testid="gerador-parcelas">
+          <p className="mb-2 text-[12px] font-semibold uppercase text-[var(--ds-texto-2)]">Gerar parcelas</p>
           <div className="grid grid-cols-12 gap-3">
             <CampoTexto label="Nº de parcelas" span={3} value={form.gerador.quantidade} onChange={(v) => setGerador("quantidade", v.replace(/\D/g, "").slice(0, 3))} inputMode="numeric" />
             <CampoDia label="1º vencimento" span={3} value={form.gerador.primeiro_vencimento} min={form.data_emissao} onChange={(v) => setGerador("primeiro_vencimento", v)} testId="gerador-primeiro-vencimento" />
@@ -955,10 +955,10 @@ export function SecaoParcelas({ form, resumo, ctx, setForm }) {
               <button type="button" className={BOTAO_LINHA} onClick={gerar}>
                 Gerar parcelas
               </button>
-              <span className="text-[12px] text-[var(--mg-text-2,#475569)]">A entrada vence na emissão; o resto do arredondamento fica na última parcela.</span>
+              <span className="text-[12px] text-[var(--ds-texto-2)]">A entrada vence na emissão; o resto do arredondamento fica na última parcela.</span>
             </div>
             {erroGerador ? (
-              <p role="alert" className="col-span-12 text-[12px] text-red-700">
+              <p role="alert" className="col-span-12 text-[12px] text-[var(--ds-erro)]">
                 {erroGerador}
               </p>
             ) : null}
@@ -966,9 +966,9 @@ export function SecaoParcelas({ form, resumo, ctx, setForm }) {
         </div>
       ) : null}
       {form.parcelas.map((/** @type {any} */ p, /** @type {number} */ i) => (
-        <div key={p.chave} data-testid={`parcela-${i}`} className="col-span-12 min-w-0 rounded-lg border border-[var(--mg-divider,#cbd5e1)] bg-white p-3">
+        <div key={p.chave} data-testid={`parcela-${i}`} className="col-span-12 min-w-0 rounded-lg !rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-3">
           <div className="grid grid-cols-12 items-end gap-3">
-            <p className="col-span-12 text-[12px] font-semibold uppercase text-[var(--mg-text-2,#475569)]">
+            <p className="col-span-12 text-[12px] font-semibold uppercase text-[var(--ds-texto-2)]">
               Parcela {i + 1}/{form.parcelas.length}
             </p>
             <CampoDia
@@ -1013,7 +1013,7 @@ export function SecaoParcelas({ form, resumo, ctx, setForm }) {
         </div>
       ) : null}
       <IndicadorDiferenca testId="parcelas-diferenca" {...estadoDiferenca(resumo.diferencaParcelas, c)} />
-      {erroDe("parcelas") ? <p className="col-span-12 text-[12px] text-red-700">{erroDe("parcelas")}</p> : null}
+      {erroDe("parcelas") ? <p className="col-span-12 text-[12px] text-[var(--ds-erro)]">{erroDe("parcelas")}</p> : null}
       {!readOnly ? (
         <div className="col-span-12">
           <button type="button" className={BOTAO_LINHA} onClick={adicionar}>

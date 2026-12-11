@@ -81,7 +81,7 @@ const quantidadeDoEstoque = (v) => {
 
 /** @param {{ texto: string|undefined }} props */
 function ErroDoCampo({ texto }) {
-  return texto ? <p className="col-span-12 -mt-1 text-[12px] text-red-700">{texto}</p> : null;
+  return texto ? <p className="col-span-12 -mt-1 text-[12px] text-[var(--ds-erro)]">{texto}</p> : null;
 }
 
 /**
@@ -192,7 +192,7 @@ export default function FormularioAbastecimento({
       );
     } else if (!respostaDoBem) {
       escolhaProduto = (
-        <p role="status" className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)]" data-testid="abastecimento-produtos-carregando">
+        <p role="status" className="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid="abastecimento-produtos-carregando">
           Carregando os Produtos deste bem…
         </p>
       );
@@ -274,7 +274,7 @@ export default function FormularioAbastecimento({
               maiusculas={false}
             />
             {indisponivel && !produto ? (
-              <p role="alert" className="col-span-12 rounded-md border border-amber-300 bg-amber-50 p-2 text-[12px] text-amber-900" data-testid="abastecimento-produto-indisponivel">
+              <p role="alert" className="col-span-12 rounded-lg !rounded-[var(--ds-r-card)] border border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] p-2 text-[12px] text-[var(--ds-aviso-texto)]" data-testid="abastecimento-produto-indisponivel">
                 O Produto escolhido deixou de estar disponível para este bem. Escolha de novo.
               </p>
             ) : null}
@@ -307,7 +307,7 @@ export default function FormularioAbastecimento({
               ]}
             />
             {externo ? (
-              <p className="col-span-12 -mt-1 min-w-0 break-words text-[11px] text-[var(--mg-text-2,#475569)]" data-testid="abastecimento-externo-nota">
+              <p className="col-span-12 -mt-1 min-w-0 break-words text-[11px] text-[var(--ds-texto-2)]" data-testid="abastecimento-externo-nota">
                 Posto externo: o combustível não sai do estoque da fazenda. Informe o valor total da nota do posto.
               </p>
             ) : null}
@@ -322,7 +322,7 @@ export default function FormularioAbastecimento({
                   </AvisoGestao>
                 </div>
               ) : locaisQuery.isLoading ? (
-                <p role="status" className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)]">
+                <p role="status" className="col-span-12 text-[12px] text-[var(--ds-texto-2)]">
                   Conferindo o saldo deste Produto…
                 </p>
               ) : !locais.length ? (
@@ -374,7 +374,7 @@ export default function FormularioAbastecimento({
               testId="abastecimento-quantidade"
             />
             {dicaDaUnidade ? (
-              <p role="note" className="col-span-12 -mt-1 min-w-0 break-words rounded-md border border-amber-300 bg-amber-50 p-2 text-[12px] text-amber-900" data-testid="abastecimento-dica-kg">
+              <p role="note" className="col-span-12 -mt-1 min-w-0 break-words rounded-lg !rounded-[var(--ds-r-card)] border border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] p-2 text-[12px] text-[var(--ds-aviso-texto)]" data-testid="abastecimento-dica-kg">
                 {dicaDaUnidade}
               </p>
             ) : null}
@@ -406,7 +406,7 @@ export default function FormularioAbastecimento({
                   error={erros.medidor_leitura}
                   testId="abastecimento-leitura"
                 />
-                <div className="col-span-12 min-w-0 self-center break-words text-[12px] text-[var(--mg-text-2,#475569)] md:col-span-6" data-testid="abastecimento-ultima-leitura">
+                <div className="col-span-12 min-w-0 self-center break-words text-[12px] text-[var(--ds-texto-2)] md:col-span-6" data-testid="abastecimento-ultima-leitura">
                   {leituraVigente?.leitura
                     ? `Última leitura: ${formatarLeitura(leituraVigente.leitura)} ${unidade} em ${formatarDiaAbastecimento(leituraVigente.data)}${
                         leituraVigente.origem === "CADASTRO" ? " (cadastro do bem)" : leituraVigente.numero ? ` (abastecimento nº ${leituraVigente.numero})` : ""
@@ -447,7 +447,7 @@ export default function FormularioAbastecimento({
                 { value: "nao", label: "Não" },
               ]}
             />
-            <p className="col-span-12 -mt-1 min-w-0 break-words text-[11px] text-[var(--mg-text-2,#475569)]">
+            <p className="col-span-12 -mt-1 min-w-0 break-words text-[11px] text-[var(--ds-texto-2)]">
               Responda Sim só se encheu o tanque até o limite: o consumo (km/L, L/h, km/kg ou kg/h) é calculado entre dois abastecimentos com tanque cheio.
             </p>
           </CartaoForm>
@@ -455,7 +455,7 @@ export default function FormularioAbastecimento({
             <div className="col-span-12 min-w-0">
               <button
                 type="button"
-                className="inline-flex min-h-10 items-center gap-1 rounded-md px-1 text-[13px] font-medium text-[var(--mg-text-1,#0f172a)] hover:bg-slate-50"
+                className="inline-flex min-h-10 items-center gap-1 rounded-full px-2 text-[13px] font-medium text-[var(--ds-texto)] hover:bg-[var(--ds-superficie-2)]"
                 aria-expanded={mostrarDetalhes}
                 onClick={() => setMaisDetalhes((v) => (detalhesComErro ? true : !v))}
                 data-testid="abastecimento-mais-detalhes"
@@ -480,7 +480,7 @@ export default function FormularioAbastecimento({
             ) : null}
           </CartaoForm>
           {situacaoPrevia === "invalidada" ? (
-            <p role="status" className="col-span-12 rounded-md border border-amber-300 bg-amber-50 p-2 text-[12px] text-amber-900" data-testid="abastecimento-previa-invalidada">
+            <p role="status" className="col-span-12 rounded-lg !rounded-[var(--ds-r-card)] border border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] p-2 text-[12px] text-[var(--ds-aviso-texto)]" data-testid="abastecimento-previa-invalidada">
               Os dados mudaram desde a revisão: revise de novo antes de confirmar.
             </p>
           ) : null}

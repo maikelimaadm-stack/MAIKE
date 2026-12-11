@@ -54,21 +54,21 @@ const rotuloDoEvento = (e) => {
 };
 
 const COR_STATUS = /** @type {Record<string, string>} */ ({
-  RASCUNHO: "bg-slate-100 text-slate-700 border-slate-300",
-  CONFIRMADO: "bg-emerald-50 text-emerald-800 border-emerald-300",
-  CANCELADO: "bg-red-50 text-red-800 border-red-300",
-  PREVISTO: "bg-slate-100 text-slate-700 border-slate-300",
-  ABERTO: "bg-amber-50 text-amber-900 border-amber-300",
-  PARCIAL: "bg-sky-50 text-sky-900 border-sky-300",
-  QUITADO: "bg-emerald-50 text-emerald-800 border-emerald-300",
-  EXCLUIDO: "bg-zinc-200 text-zinc-800 border-zinc-400",
-  SUBSTITUIDO: "bg-violet-50 text-violet-900 border-violet-300",
+  RASCUNHO: "bg-[var(--ds-superficie-2)] text-[var(--ds-texto-2)] border-[var(--ds-borda)]",
+  CONFIRMADO: "bg-[color-mix(in_srgb,var(--ds-acento)_12%,transparent)] text-[var(--ds-acento-texto)] border-[color-mix(in_srgb,var(--ds-acento)_35%,transparent)]",
+  CANCELADO: "bg-[var(--ds-erro-fundo)] text-[var(--ds-erro)] border-[var(--ds-erro-borda)]",
+  PREVISTO: "bg-[var(--ds-superficie-2)] text-[var(--ds-texto-2)] border-[var(--ds-borda)]",
+  ABERTO: "bg-[var(--ds-aviso-fundo)] text-[var(--ds-aviso-texto)] border-[var(--ds-aviso-borda)]",
+  PARCIAL: "bg-[var(--ds-info-fundo)] text-[var(--ds-info)] border-[var(--ds-info-borda)]",
+  QUITADO: "bg-[color-mix(in_srgb,var(--ds-acento)_12%,transparent)] text-[var(--ds-acento-texto)] border-[color-mix(in_srgb,var(--ds-acento)_35%,transparent)]",
+  EXCLUIDO: "bg-[var(--ds-superficie-3)] text-[var(--ds-texto-forte)] border-[var(--ds-borda-forte)]",
+  SUBSTITUIDO: "bg-[var(--ds-superficie-2)] text-[var(--ds-texto-2)] border-[var(--ds-borda)]",
 });
 
 /** @param {{ status: string, rotulo: string, testId?: string }} props */
 export function Selo({ status, rotulo, testId = undefined }) {
   return (
-    <span data-testid={testId} className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold uppercase ${COR_STATUS[status] ?? "bg-slate-50 border-slate-200"}`}>
+    <span data-testid={testId} className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold uppercase ${COR_STATUS[status] ?? "bg-[var(--ds-superficie-2)] border-[var(--ds-borda)]"}`}>
       {rotulo}
     </span>
   );
@@ -84,8 +84,8 @@ const ehLinhaDeEstorno = (l) => l?.tipo === "ESTORNO";
 function Dado({ rotulo, children, span = "col-span-6 md:col-span-3" }) {
   return (
     <div className={`${span} min-w-0`}>
-      <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--mg-text-3,#64748b)]">{rotulo}</p>
-      <div className="break-words text-[13px] font-medium text-[var(--mg-text-1,#0f172a)]">{children}</div>
+      <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ds-texto-3)]">{rotulo}</p>
+      <div className="break-words text-[13px] font-medium text-[var(--ds-texto)]">{children}</div>
     </div>
   );
 }
@@ -163,7 +163,7 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, acoes, on
   /** Link para outra versão do mesmo lançamento lógico. @param {string|null|undefined} id @param {string} rotulo @param {string} testId */
   const linkVersao = (id, rotulo, testId) =>
     id && onAbrirLancamento && String(id) !== String(d.id) ? (
-      <button type="button" className={`${BOTAO} mt-2 border-[var(--mg-divider,#cbd5e1)] bg-white text-[var(--mg-text-1,#0f172a)] hover:bg-slate-50`} onClick={() => onAbrirLancamento(String(id))} disabled={ocupado} data-testid={testId}>
+      <button type="button" className={`${BOTAO} mt-2 border-[var(--ds-borda)] bg-[var(--ds-superficie)] text-[var(--ds-texto)] hover:bg-[var(--ds-superficie-2)]`} onClick={() => onAbrirLancamento(String(id))} disabled={ocupado} data-testid={testId}>
         <History size={16} aria-hidden /> {rotulo}
       </button>
     ) : null;
@@ -174,7 +174,7 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, acoes, on
         <div className="b1 mg-b1-form-grid w-full min-h-0">
           <div className="col-span-12 flex flex-wrap items-center gap-2">
             <Selo status={situacao} rotulo={ROTULO_SITUACAO_REGISTRO[situacao] ?? d.status} testId="status-lancamento" />
-            <span className="text-[12px] font-medium uppercase text-[var(--mg-text-2,#475569)]">
+            <span className="text-[12px] font-medium uppercase text-[var(--ds-texto-2)]">
               {ROTULO_DIRECAO[/** @type {keyof typeof ROTULO_DIRECAO} */ (d.direcao)] ?? d.direcao} · {ROTULO_CONTEUDO[/** @type {keyof typeof ROTULO_CONTEUDO} */ (d.conteudo)] ?? d.conteudo} ·{" "}
               {ROTULO_CONDICAO[/** @type {keyof typeof ROTULO_CONDICAO} */ (d.condicao)] ?? d.condicao}
             </span>
@@ -183,7 +183,7 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, acoes, on
                 {acoes.excluir && onExcluir ? (
                   <button
                     type="button"
-                    className={`${BOTAO} ds-botao--perigo border-zinc-400 bg-white text-zinc-800 hover:bg-zinc-100`}
+                    className={`${BOTAO} ds-botao--perigo border-[var(--ds-erro-borda)] bg-[var(--ds-superficie)] text-[var(--ds-erro)] hover:bg-[var(--ds-erro-fundo)]`}
                     onClick={onExcluir}
                     disabled={ocupado}
                     data-testid="botao-excluir-lancamento"
@@ -195,7 +195,7 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, acoes, on
                 {acoes.cancelar ? (
                   <button
                     type="button"
-                    className={`${BOTAO} ds-botao--perigo border-red-300 bg-white text-red-700 hover:bg-red-50`}
+                    className={`${BOTAO} ds-botao--perigo border-[var(--ds-erro-borda)] bg-[var(--ds-superficie)] text-[var(--ds-erro)] hover:bg-[var(--ds-erro-fundo)]`}
                     onClick={onCancelar}
                     disabled={ocupado}
                     data-testid="botao-cancelar-lancamento"
@@ -279,7 +279,7 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, acoes, on
             <>
               <SecaoForm titulo="Itens e efeitos no estoque" />
               {itens.map((/** @type {any} */ i) => (
-                <div key={i.id ?? i.ordem} className="col-span-12 min-w-0 rounded-lg border border-[var(--mg-divider,#cbd5e1)] bg-white p-3" data-testid={`consulta-item-${i.ordem}`}>
+                <div key={i.id ?? i.ordem} className="col-span-12 min-w-0 rounded-lg !rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-3" data-testid={`consulta-item-${i.ordem}`}>
                   <div className="grid grid-cols-12 gap-3">
                     <Dado rotulo={`Item ${i.ordem}`} span="col-span-12 md:col-span-4">
                       <span className="uppercase">{i.tipo_item === "SERVICO" ? i.descricao || "Serviço" : i.produto_nome || "—"}</span>
@@ -335,7 +335,7 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, acoes, on
             </div>
           ) : null}
           {(porItem ? [] : rateios).map((/** @type {any} */ r) => (
-            <div key={r.ordem} className="col-span-12 min-w-0 rounded-lg border border-[var(--mg-divider,#cbd5e1)] bg-white p-3" data-testid={`consulta-rateio-${r.ordem}`}>
+            <div key={r.ordem} className="col-span-12 min-w-0 rounded-lg !rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-3" data-testid={`consulta-rateio-${r.ordem}`}>
               <div className="grid grid-cols-12 gap-3">
                 <Dado rotulo={`Natureza ${r.ordem}`} span="col-span-12 md:col-span-4">
                   <span className="uppercase">{r.natureza_nome || "—"}</span>
@@ -367,7 +367,7 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, acoes, on
           {titulos.map((/** @type {any} */ t) => {
             const liquidavel = confirmado && (t.status === "ABERTO" || t.status === "PARCIAL");
             return (
-              <div key={t.id} className="col-span-12 min-w-0 rounded-lg border border-[var(--mg-divider,#cbd5e1)] bg-white p-3" data-testid={`titulo-${t.numero_parcela}`}>
+              <div key={t.id} className="col-span-12 min-w-0 rounded-lg !rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-3" data-testid={`titulo-${t.numero_parcela}`}>
                 <div className="grid grid-cols-12 items-start gap-3">
                   <Dado rotulo="Parcela" span="col-span-6 md:col-span-2">
                     {t.numero_parcela}/{t.total_parcelas}
@@ -391,7 +391,7 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, acoes, on
                     <div className="col-span-12">
                       <button
                         type="button"
-                        className={`${BOTAO} ds-botao--principal border-emerald-600 bg-emerald-50 text-emerald-800 hover:bg-emerald-100`}
+                        className={`${BOTAO} ds-botao--principal border-[var(--ds-acento-texto)] bg-[color-mix(in_srgb,var(--ds-acento)_12%,transparent)] text-[var(--ds-acento-texto)] hover:bg-[color-mix(in_srgb,var(--ds-acento)_20%,transparent)]`}
                         onClick={() => onLiquidar(t)}
                         disabled={ocupado}
                         data-testid={`botao-liquidar-${t.numero_parcela}`}
@@ -407,7 +407,7 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, acoes, on
                           <li
                             key={l.id}
                             data-testid={`liquidacao-${l.id}`}
-                            className="flex flex-wrap items-center gap-2 rounded-md border border-amber-200 bg-amber-50/60 px-2 py-1.5 text-[12px] text-amber-900"
+                            className="flex flex-wrap items-center gap-2 rounded-[var(--ds-r-card)] border border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] px-2 py-1.5 text-[12px] text-[var(--ds-aviso-texto)]"
                           >
                             <Undo2 size={14} aria-hidden />
                             <span className="font-medium">Estorno de {dinheiro(l.valor)}</span>
@@ -419,7 +419,7 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, acoes, on
                           <li
                             key={l.id}
                             data-testid={`liquidacao-${l.id}`}
-                            className={`flex flex-wrap items-center gap-2 rounded-md border px-2 py-1.5 text-[12px] ${l.estornada ? "border-slate-200 bg-slate-50 text-slate-500" : "border-emerald-200 bg-emerald-50/40"}`}
+                            className={`flex flex-wrap items-center gap-2 rounded-[var(--ds-r-card)] border px-2 py-1.5 text-[12px] ${l.estornada ? "border-[var(--ds-borda)] bg-[var(--ds-superficie-2)] text-[var(--ds-texto-3)]" : "border-[color-mix(in_srgb,var(--ds-acento)_35%,transparent)] bg-[color-mix(in_srgb,var(--ds-acento)_12%,transparent)]"}`}
                           >
                             <span className={l.estornada ? "line-through" : "font-medium"}>{dinheiro(l.valor)}</span>
                             <span>em {formatarDia(l.data, locale)}</span>
@@ -431,7 +431,7 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, acoes, on
                             {!l.estornada && confirmado && acoes.estornar ? (
                               <button
                                 type="button"
-                                className={`${BOTAO} ds-botao--secundario ml-auto border-amber-300 bg-white text-amber-900 hover:bg-amber-50`}
+                                className={`${BOTAO} ds-botao--secundario ml-auto border-[var(--ds-aviso-borda)] bg-[var(--ds-superficie)] text-[var(--ds-aviso-texto)] hover:bg-[var(--ds-aviso-fundo)]`}
                                 onClick={() => onEstornar(l, t)}
                                 disabled={ocupado}
                                 data-testid={`botao-estornar-${l.id}`}
@@ -456,7 +456,7 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, acoes, on
                 {eventos.map((/** @type {any} */ e, /** @type {number} */ k) => (
                   <li
                     key={`${e.tipo}-${e.em}-${k}`}
-                    className="min-w-0 rounded-lg border border-[var(--mg-divider,#cbd5e1)] bg-white p-3 text-[12px]"
+                    className="min-w-0 rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-3 text-[12px]"
                     data-testid={`evento-revisao-${k}`}
                   >
                     <p className="break-words font-semibold">
@@ -485,11 +485,11 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, acoes, on
                 <li key={`${h.acao}-${h.em}-${k}`} className="flex flex-wrap gap-2">
                   <span className="font-medium">{ACOES_HISTORICO[h.acao] ?? h.acao}</span>
                   <span>{formatarInstante(h.em, locale, fuso)}</span>
-                  <span className="text-[var(--mg-text-2,#475569)]">{h.usuario_login || "sistema"}</span>
+                  <span className="text-[var(--ds-texto-2)]">{h.usuario_login || "sistema"}</span>
                 </li>
               ))
             ) : (
-              <li className="text-[var(--mg-text-2,#475569)]">Sem registros.</li>
+              <li className="text-[var(--ds-texto-2)]">Sem registros.</li>
             )}
           </ul>
         </div>
