@@ -20,9 +20,13 @@ import {
   Printer,
   ChevronsLeft,
   ChevronsRight,
+  List,
+  X,
 } from "lucide-react";
 import { useCelular, useMediaQuery } from "@/components/common/MobileSheet";
-import { usePublishBuscaDaTela, usePublishMenuDaTela, usePublishMobileShell } from "@/lib/mobileShellContext";
+import { usePublishMobileShell } from "@/lib/mobileShellContext";
+import MenuDaTela from "@/components/common/MenuDaTela";
+import { useAlturaDoTeclado } from "@/hooks/useAlturaDoTeclado";
 import { pedirFiltroPorCampo } from "./filtroPorCampoBus";
 import CadastroSearchPill from "./CadastroSearchPill";
 import CadastroMobileDial from "./CadastroMobileDial";
@@ -446,8 +450,9 @@ export default function CadastroListaChrome({
   const iconesDoMenu = {};
   for (const a of acoesDaTelaNoMenu) if (a.icon) iconesDoMenu[`tela:${a.key}`] = a.icon;
   for (const i of itensMenu) if (i.icon) iconesDoMenu[`item:${i.key}`] = i.icon;
-  // D-PROD-507 — no celular a busca fica atrás da lupa do cabeçalho (ao lado do ⚡), como no iPhone: o toque abre o
-  // campo no alto da lista, com o teclado; "Cancelar" limpa e fecha. Com uma busca aplicada o campo continua à vista.
+  // D-PROD-507 / D-PROD-521 — no celular a lupa fica na linha das ferramentas da lista, ao lado do filtro (não mais
+  // no cabeçalho). O toque abre a barra de pesquisa embaixo, acima do teclado, com o ✕ redondo que limpa e fecha.
+  // Com uma busca aplicada a barra continua à vista.
   const [buscaAberta, setBuscaAberta] = useState(false);
   const buscaNoCelular = mobileV2 && Boolean(onSearchChange);
   const campoDaBuscaAVista = buscaNoCelular && (buscaAberta || searchActive || Boolean(searchCommittedValue));
@@ -458,16 +463,9 @@ export default function CadastroListaChrome({
     }
     setBuscaAberta(false);
   };
-  usePublishBuscaDaTela(
-    buscaNoCelular
-      ? {
-          aberta: campoDaBuscaAVista,
-          ativa: Boolean(searchActive),
-          alternar: () => (campoDaBuscaAVista ? fecharBusca() : setBuscaAberta(true)),
-        }
-      : null,
-  );
-  usePublishMenuDaTela(
+  const alturaDoTeclado = useAlturaDoTeclado(campoDaBuscaAVista);
+  // D-PROD-491 / D-PROD-521 — o ⚡ da lista ("Ver como", as ações da tela e as da lista), na mesma linha.
+  const menuDaListaNoCelular =
     mobileV2 && menuDisponivel
       ? {
           itens: itensDoMenuDaLista({
@@ -476,7 +474,7 @@ export default function CadastroListaChrome({
             acoesDaTela: acoesDaTelaNoMenu,
             itens: itensMenu,
           }),
-          aoEscolher: (id) =>
+          aoEscolher: (/** @type {string} */ id) =>
             escolherNoMenuDaLista(id, {
               aoVer: (forma) => {
                 if (forma !== viewMode) onViewModeChange?.(/** @type {'record'|'table'|'cards'} */ (forma));
@@ -486,10 +484,16 @@ export default function CadastroListaChrome({
                 if (itensMenu.some((i) => i.key === key && !i.disabled)) onMenu(key);
               },
             }),
-          icones: iconesDoMenu,
+          iconeDe: (/** @type {string} */ id) => iconesDoMenu[id] ?? null,
         }
-      : null,
-  );
+      : null;
+  // D-PROD-521 — a troca de visualização num toque: lista ↔ cartões (o ícone mostra para onde vai).
+  const trocaDeVisualizacao =
+    mobileV2 && onViewModeChange && cardsModeAvailable && !recordMode && (viewMode === "table" || viewMode === "cards")
+      ? viewMode === "cards"
+        ? { para: /** @type {'table'} */ ("table"), rotulo: "Ver em lista", Icone: List }
+        : { para: /** @type {'cards'} */ ("cards"), rotulo: "Ver em cartões", Icone: LayoutGrid }
+      : null;
 
   const listBodyClass = recordMode
     ? "mg-form-scroll min-h-0 flex-1 overflow-auto p-3"
@@ -567,6 +571,37 @@ export default function CadastroListaChrome({
       )}
     </div>
   ) : null;
+
+  // D-PROD-521 — no celular, a linha das ferramentas da lista: os filtros rápidos à esquerda e, à direita, a lupa, a
+  // troca de visualização e o ⚡, como na lista do app de referência (pesquisa ao lado do filtro).
+  const ferramentasDoCelular =
+    buscaNoCelular || trocaDeVisualizacao || menuDaListaNoCelular ? (
+      <div className="mk-ferr__btns">
+        {buscaNoCelular ? (
+          <IconBtn
+            aria-label="Pesquisar"
+            title="Pesquisar"
+            aria-pressed={campoDaBuscaAVista}
+            className={searchActive ? "is-filter-on" : undefined}
+            onClick={() => (campoDaBuscaAVista ? fecharBusca() : setBuscaAberta(true))}
+            data-testid="busca-da-tela"
+          >
+            <Search className="h-4 w-4" aria-hidden />
+          </IconBtn>
+        ) : null}
+        {trocaDeVisualizacao ? (
+          <IconBtn
+            aria-label={trocaDeVisualizacao.rotulo}
+            title={trocaDeVisualizacao.rotulo}
+            onClick={() => onViewModeChange?.(trocaDeVisualizacao.para)}
+            data-testid="troca-de-visualizacao"
+          >
+            <trocaDeVisualizacao.Icone className="h-4 w-4" aria-hidden />
+          </IconBtn>
+        ) : null}
+        {menuDaListaNoCelular ? <MenuDaTela menu={menuDaListaNoCelular} className="mg-act-ic mk-ferr__btn" /> : null}
+      </div>
+    ) : null;
 
   const barraNoCabecalho = Boolean(shellDoCelular && recordMode && recordEditing && secondaryToolsLocked);
 
@@ -946,31 +981,59 @@ export default function CadastroListaChrome({
         >
           {joinedShell && !barraNoCabecalho ? toolbarRow : null}
           {joinedShell ? pillsRail : null}
-          {joinedShell && !recordMode ? (
+          {joinedShell && !recordMode && mobileV2 ? (
+            <div className="mk-ferr no-print" data-testid="mk-ferramentas-da-lista">
+              <div ref={setFiltrosRapidosSlot} className="b1-fr-slot" data-b1-fr-slot="" />
+              {ferramentasDoCelular}
+            </div>
+          ) : joinedShell && !recordMode ? (
             <div ref={setFiltrosRapidosSlot} className="b1-fr-slot" data-b1-fr-slot="" />
           ) : null}
-          {campoDaBuscaAVista || extraNaLinhaDaBusca ? (
-            <div className="mk-v2-linha mk-v2-linha--ios no-print" data-testid="mk-busca-da-lista">
-              {campoDaBuscaAVista ? (
-                <div className="mg-toolbar__row mg-toolbar__row--search">
-                  <CadastroSearchPill
-                    value={searchValue}
-                    onChange={onSearchChange}
-                    onApply={onSearchApply}
-                    committedValue={searchCommittedValue}
-                    active={searchActive}
-                    placeholder={searchPlaceholder}
-                    suggestions={searchSuggestions}
-                    onPickSuggestion={onSearchSuggestionPick}
-                    autoFocus={buscaAberta && !searchCommittedValue}
-                    doSistema
-                  />
-                  <button type="button" className="mk-busca-cancelar" onClick={fecharBusca} data-testid="mk-busca-cancelar">
-                    Cancelar
-                  </button>
-                </div>
-              ) : null}
-              {extraNaLinhaDaBusca ? <span className="mk-v2-linha__fim">{extraToolbar}</span> : null}
+          {joinedShell && recordMode && mobileV2 && menuDaListaNoCelular ? (
+            <div className="mk-ferr no-print" data-testid="mk-ferramentas-da-lista">
+              <span className="mk-ferr__vazio" aria-hidden />
+              {ferramentasDoCelular}
+            </div>
+          ) : null}
+          {extraNaLinhaDaBusca ? (
+            <div className="mk-v2-linha mk-v2-linha--ios no-print">
+              <span className="mk-v2-linha__fim">{extraToolbar}</span>
+            </div>
+          ) : null}
+          {campoDaBuscaAVista ? (
+            <div
+              className={cn(
+                "mk-busca-baixo no-print",
+                alturaDoTeclado > 0 && "is-teclado",
+                barraDeSelecao && "is-com-selecao",
+              )}
+              style={alturaDoTeclado > 0 ? { bottom: `${alturaDoTeclado + 10}px` } : undefined}
+              data-testid="mk-busca-da-lista"
+            >
+              <div className="mk-busca-baixo__campo">
+                <CadastroSearchPill
+                  value={searchValue}
+                  onChange={onSearchChange}
+                  onApply={onSearchApply}
+                  committedValue={searchCommittedValue}
+                  active={searchActive}
+                  placeholder={searchPlaceholder}
+                  suggestions={searchSuggestions}
+                  onPickSuggestion={onSearchSuggestionPick}
+                  autoFocus={buscaAberta && !searchCommittedValue}
+                  doSistema
+                />
+              </div>
+              <button
+                type="button"
+                className="mk-busca-baixo__fechar"
+                onClick={fecharBusca}
+                aria-label="Fechar pesquisa"
+                title="Fechar pesquisa"
+                data-testid="mk-busca-cancelar"
+              >
+                <X aria-hidden="true" />
+              </button>
             </div>
           ) : null}
           {shellBody}

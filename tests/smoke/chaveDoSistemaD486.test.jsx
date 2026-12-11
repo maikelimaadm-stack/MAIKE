@@ -1,8 +1,9 @@
 /**
- * D-PROD-486 — no iPhone, a chave liga/desliga é a desenhada pelo aparelho (o controle de chave do motor da página).
- *   C1: só no app do iPhone e só com o motor que traz o controle; site, Android e motor antigo ficam na chave da página.
- *   C2: `ToggleSwitch` e `B1Switch` desenham o controle do sistema, com o mesmo valor, rótulo e troca.
- *   C3: desativada não troca; sem `onChange` só mostra o valor e deixa o toque passar para a linha.
+ * D-PROD-486 → D-PROD-521 — a chave do motor da página no iPhone sumia ou saía em outro tamanho; agora o iPhone
+ * desenha a mesma chave da web (que já tem o desenho do sistema, D-PROD-502).
+ *   C1: nem no app do iPhone a chave passa ao motor da página.
+ *   C2: no iPhone, `ToggleSwitch` e `B1Switch` desenham o botão da web, com o mesmo valor, rótulo e troca.
+ *   C3: desativada não troca; sem `onChange` só mostra o valor.
  *   C4: fora do iPhone nada muda: o botão da página, com as mesmas classes.
  *   C5: os estilos gerais de caixa de marcar não desenham por cima; só o arquivo liberado pergunta pela plataforma.
  */
@@ -44,27 +45,23 @@ afterEach(() => {
   motorComChave(false);
 });
 
-describe("D-PROD-486 — quando a chave é a do sistema", () => {
-  it("C1: só no app do iPhone com o motor que traz o controle", () => {
-    expect(chaveDoSistemaDisponivel()).toBe(true);
+describe("D-PROD-521 — no iPhone a chave é a mesma da web", () => {
+  it("C1: nem no app do iPhone com o motor que traz o controle a chave passa ao motor da página", () => {
+    expect(chaveDoSistemaDisponivel()).toBe(false);
     motorComChave(false);
     expect(chaveDoSistemaDisponivel()).toBe(false);
-    motorComChave(true);
     estado.plataforma = "android";
     expect(chaveDoSistemaDisponivel()).toBe(false);
     estado.plataforma = "web";
     expect(chaveDoSistemaDisponivel()).toBe(false);
   });
 
-  it("C2: ToggleSwitch e B1Switch desenham o controle do sistema, com o mesmo valor, rótulo e troca", () => {
+  it("C2: no iPhone, ToggleSwitch e B1Switch desenham o botão da web, com o mesmo valor, rótulo e troca", () => {
     const aoMudar = vi.fn();
     render(<ToggleSwitch checked={false} onChange={aoMudar} ariaLabel="Mover todos?" />);
-    const chave = /** @type {HTMLInputElement} */ (screen.getByRole("switch", { name: "Mover todos?" }));
-    expect(chave.tagName).toBe("INPUT");
-    expect(chave.type).toBe("checkbox");
-    expect(chave.hasAttribute("switch")).toBe(true);
-    expect(chave.className).toContain("mk-chave-sistema");
-    expect(chave.checked).toBe(false);
+    const chave = screen.getByRole("switch", { name: "Mover todos?" });
+    expect(chave.tagName).toBe("BUTTON");
+    expect(chave.className).toContain("mk-ios-switch");
     expect(chave.getAttribute("aria-checked")).toBe("false");
     fireEvent.click(chave);
     expect(aoMudar).toHaveBeenCalledWith(true);
@@ -72,32 +69,31 @@ describe("D-PROD-486 — quando a chave é a do sistema", () => {
 
     const aoMudarB1 = vi.fn();
     render(<B1ChaveRow label="Ativo" checked onChange={aoMudarB1} showText />);
-    const ativo = /** @type {HTMLInputElement} */ (screen.getByRole("switch", { name: "Ativo" }));
-    expect(ativo.tagName).toBe("INPUT");
-    expect(ativo.checked).toBe(true);
+    const ativo = screen.getByRole("switch", { name: "Ativo" });
+    expect(ativo.tagName).toBe("BUTTON");
+    expect(ativo.className).toBe("b1-switch");
     expect(screen.getByText("Sim")).toBeTruthy();
-    expect(document.querySelector(".b1-switch")).toBeNull();
+    expect(document.querySelector(".mk-chave-sistema")).toBeNull();
     fireEvent.click(ativo);
     expect(aoMudarB1).toHaveBeenCalledWith(false);
   });
 
-  it("C3: desativada não troca; sem onChange só mostra o valor e não entra na ordem do teclado", () => {
+  it("C3: no iPhone, desativada não troca; sem onChange só mostra o valor", () => {
     const aoMudar = vi.fn();
     render(<ToggleSwitch checked disabled onChange={aoMudar} ariaLabel="Travada" />);
-    const travada = /** @type {HTMLInputElement} */ (screen.getByRole("switch", { name: "Travada" }));
+    const travada = /** @type {HTMLButtonElement} */ (screen.getByRole("switch", { name: "Travada" }));
     expect(travada.disabled).toBe(true);
     fireEvent.click(travada);
     expect(aoMudar).not.toHaveBeenCalled();
     cleanup();
 
     render(<B1Switch checked ariaLabel="Só leitura" />);
-    const leitura = /** @type {HTMLInputElement} */ (screen.getByRole("switch", { name: "Só leitura" }));
+    const leitura = screen.getByRole("switch", { name: "Só leitura" });
     expect(leitura.getAttribute("aria-readonly")).toBe("true");
-    expect(leitura.tabIndex).toBe(-1);
-    expect(leitura.checked).toBe(true);
+    expect(leitura.getAttribute("aria-checked")).toBe("true");
   });
 
-  it("C4: fora do iPhone nada muda — o botão da página, com as mesmas classes", () => {
+it("C4: fora do iPhone nada muda — o botão da página, com as mesmas classes", () => {
     estado.plataforma = "web";
     const aoMudar = vi.fn();
     render(<ToggleSwitch checked onChange={aoMudar} ariaLabel="Mover todos?" />);

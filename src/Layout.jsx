@@ -35,9 +35,7 @@ import { useTopoNativoIos } from "@/lib/nativo/useTopoNativoIos";
 import { useListaDoSistema } from "@/lib/nativo/listaDoSistema";
 import { abrirDadosOffline } from "@/components/offline/DadosOffline";
 import BotaoSincronizacao from "@/components/offline/BotaoSincronizacao";
-import MenuDaTelaNoTopo from "@/components/navigation/MenuDaTelaNoTopo";
 import FolhaDeMenu from "@/components/common/FolhaDeMenu";
-import { registrarMenuDoTopo } from "@/lib/nativo/topoNativoIos";
 import { EVENTO_APP_ATUALIZADO, versaoDoApp } from "@/lib/app/atualizacaoAutomatica";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -638,37 +636,9 @@ function LayoutShell({ children, currentPageName }) {
     // páginas legais públicas (privacidade, termos, suporte, excluir-conta)
     else if (id.startsWith("legal:")) navigate(`/${id.slice(6)}`);
   };
-  // D-PROD-506: no iPhone, o usuário abre o pop-up do sistema preso ao botão, com as mesmas linhas da folha.
-  const tituloDaConta = [user?.full_name || "Usuário", isAdminUser ? "Administrador" : ""].filter(Boolean).join(" · ");
-  // O menu de um botão da barra do sistema não leva título: quem está na conta vai como o título da seção em linha
-  // que abre o menu (no lugar do cabeçalho da folha).
-  const itensDaContaNoSistema = [
-    {
-      id: "grupo-quem",
-      titulo: tituloDaConta,
-      emLinha: true,
-      filhos: [
-        // o valor à direita da folha (a empresa, o que aguarda envio) vira o subtítulo da linha no sistema
-        ...itensDaConta.map((item) => (item.valor ? { ...item, subtitulo: item.valor } : item)),
-        ...(versaoApp ? [{ id: "versao", titulo: `Versão do app ${versaoApp.apk || "-"}`, desativado: true }] : []),
-      ],
-    },
-  ];
-  const chaveDaConta = JSON.stringify([tituloDaConta, itensDaContaNoSistema]);
-  const escolherNaContaRef = useRef(escolherNaConta);
-  escolherNaContaRef.current = escolherNaConta;
-  useEffect(
-    () => registrarMenuDoTopo("conta", {
-      titulo: tituloDaConta,
-      itens: itensDaContaNoSistema,
-      aoEscolher: (id) => escolherNaContaRef.current(id),
-    }),
-    [chaveDaConta]
-  );
-  // D-PROD-491: o menu "⋯" da tela aberta (a lista publica o dela).
-  const menuDaTela = !mobileMenuOpen && !mobileRecord?.editing && shellMobile.menu?.itens?.length ? shellMobile.menu : null;
-  // D-PROD-507 — a lupa da lista, no cabeçalho antes do ⚡ (no iPhone, na barra do sistema). O toque abre o campo.
-  const buscaDaTela = !mobileMenuOpen && !mobileRecord?.editing && shellMobile.busca ? shellMobile.busca : null;
+  // D-PROD-521: o usuário abre a folha da página em todo celular (no iPhone também, no lugar do pop-up do sistema da
+  // D-PROD-506), no modelo único: título à esquerda, "Concluído" à direita, pesquisa e grupos em cartões.
+  // D-PROD-521: a lupa e o ⚡ saem do cabeçalho do celular; ficam na linha das ferramentas da lista, ao lado do filtro.
   // Trocar empresa é uma lista de opções como as outras (D-PROD-494): no app do iPhone, a lista do sistema; no resto
   // dos celulares, a folha da página, inteira.
   const empresaNoSistema = useListaDoSistema({
@@ -694,7 +664,6 @@ function LayoutShell({ children, currentPageName }) {
     size="sm"
     className="ds-botao--icone h-11 gap-2 px-1.5"
     data-topo-simbolo="person.crop.circle"
-    data-topo-menu="conta"
     aria-label="Conta"
     title="Conta"
     aria-haspopup="dialog"
@@ -835,20 +804,6 @@ function LayoutShell({ children, currentPageName }) {
               {!mobileRecord?.editing && empresas.length > 0 ? <ChevronDown size={12} aria-hidden /> : null}
             </span>
           </button>
-          {buscaDaTela ?
-          <button
-            type="button"
-            className={`mk-mhdr__round mk-mhdr__acao${buscaDaTela.ativa ? ' is-filter-on' : ''}`}
-            data-topo-simbolo="magnifyingglass"
-            aria-label="Pesquisar"
-            title="Pesquisar"
-            aria-pressed={buscaDaTela.aberta}
-            data-testid="busca-da-tela"
-            onClick={buscaDaTela.alternar}>
-              <Search aria-hidden="true" />
-            </button> :
-          null}
-          {menuDaTela ? <MenuDaTelaNoTopo menu={menuDaTela} /> : null}
           <BotaoSincronizacao />
           {botaoDaConta}
         </div>}
@@ -1143,6 +1098,7 @@ function LayoutShell({ children, currentPageName }) {
         titulo="Conta"
         itens={itensDaConta}
         aoEscolher={escolherNaConta}
+        pesquisa="Pesquisar na conta"
         testId="folha-da-conta"
         cabecalho={
           <div className="mk-fm__quem">

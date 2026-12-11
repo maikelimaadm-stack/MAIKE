@@ -6,6 +6,8 @@
  *   C3: o título do cabeçalho se toca e abre a mesma lista.
  *   C4: escolher um tema na folha troca o tema e fecha a folha.
  *   C5: no computador a folha não existe: o menu de sempre, preso ao botão.
+ *   C6 (D-PROD-521): a folha da conta tem a pesquisa no alto, que filtra as linhas pelo nome, e o "Concluído".
+ * D-PROD-521: no iPhone a conta também abre a folha da página (sem o pop-up do sistema da D-PROD-506).
  */
 import { menuDoTopo } from "@/lib/nativo/topoNativoIos";
 import React from "react";
@@ -99,14 +101,10 @@ describe("D-PROD-495 — a conta no celular", () => {
     await montar();
     const botao = await screen.findByTestId("botao-da-conta");
     expect(botao.getAttribute("aria-haspopup")).toBe("dialog");
-    // D-PROD-506: no iPhone a barra do sistema abre o pop-up da conta; aqui (site) abre a folha
-    expect(botao.getAttribute("data-topo-menu")).toBe("conta");
-    // a barra do sistema não mostra o título do menu: quem está na conta vai como a seção em linha que o abre
-    const doSistema = menuDoTopo("conta");
-    expect(doSistema?.itens).toHaveLength(1);
-    expect(doSistema?.itens[0]).toMatchObject({ emLinha: true });
-    expect(doSistema?.itens[0].titulo).toBeTruthy();
-    expect(doSistema?.itens[0].filhos?.some((i) => i.id === "sair" || i.filhos?.some((f) => f.id === "sair"))).toBe(true);
+    // D-PROD-521: no iPhone também abre a folha da página — o botão não leva menu do sistema e nada é registrado
+    expect(botao.hasAttribute("data-topo-menu")).toBe(false);
+    expect(botao.getAttribute("data-topo-simbolo")).toBe("person.crop.circle");
+    expect(menuDoTopo("conta")).toBeNull();
     expect(screen.queryByTestId("folha-da-conta")).toBeNull();
     await clicar(botao);
 
@@ -130,21 +128,28 @@ describe("D-PROD-495 — a conta no celular", () => {
     const sair = within(menu).getByRole("menuitem", { name: "Sair" });
     expect(sair.classList.contains("is-destrutivo")).toBe(true);
     expect(sair.closest(".mk-fm__grupo")?.querySelectorAll(".mk-fm__linha")).toHaveLength(1);
-    // o ✕ fecha (a folha desce e sai)
-    await clicar(within(conta).getByRole("button", { name: /Fechar/ }));
+    // D-PROD-521: o cabeçalho é o modelo único — título à esquerda e "Concluído" à direita, no lugar do ✕
+    expect(conta.querySelector(".mk-sheet__head--concluir .mk-sheet__title")?.textContent).toBe("Conta");
+    expect(within(conta).queryByRole("button", { name: /Fechar/ })).toBeNull();
+    // o "Concluído" fecha (a folha desce e sai)
+    await clicar(within(conta).getByTestId("folha-concluido"));
     await waitFor(() => expect(screen.queryByTestId("folha-da-conta")).toBeNull());
   });
 
-  it("C1b: a folha traz 'Privacidade e ajuda' com os links legais, e escolher navega para a rota; o iPhone recebe os mesmos itens", async () => {
+  it("C1b: a folha traz 'Privacidade e ajuda' com os links legais, e escolher navega para a rota; o iPhone abre a mesma folha", async () => {
     await montar();
-    const doSistema = menuDoTopo("conta");
-    // No iPhone a lista da conta fica dentro da seção em linha "quem" (grupo-quem).
-    const doGrupo = doSistema?.itens.flatMap((i) => [i, ...(i.filhos ?? [])]) ?? [];
-    const secao = doGrupo.find((i) => i.id === "grupo-ajuda");
-    expect(secao).toMatchObject({ emLinha: true, titulo: "Privacidade e ajuda" });
-    expect(secao?.filhos?.map((f) => f.id)).toEqual(["legal:privacidade", "legal:termos", "legal:suporte", "legal:excluir-conta"]);
+    // D-PROD-521: o iPhone não recebe mais a lista por um menu do sistema — abre esta mesma folha
+    expect(menuDoTopo("conta")).toBeNull();
     await clicar(await screen.findByTestId("botao-da-conta"));
     const menu = screen.getByTestId("folha-da-conta");
+    const secao = /** @type {HTMLElement} */ (menu.querySelector('.mk-fm__secao[aria-label="Privacidade e ajuda"]'));
+    expect(secao).not.toBeNull();
+    expect([...secao.querySelectorAll(".mk-fm__linha")].map((b) => b.getAttribute("data-item"))).toEqual([
+      "legal:privacidade",
+      "legal:termos",
+      "legal:suporte",
+      "legal:excluir-conta",
+    ]);
     for (const nome of ["Política de Privacidade", "Termos de Uso", "Suporte", "Excluir conta"]) {
       expect(within(menu).getByRole("menuitem", { name: nome })).toBeTruthy();
     }
@@ -189,6 +194,69 @@ describe("D-PROD-495 — a conta no celular", () => {
     // aberta de novo, o ✓ está no Escuro
     await clicar(screen.getByTestId("botao-da-conta"));
     expect(within(screen.getByTestId("folha-da-conta")).getByRole("menuitemradio", { name: "Escuro" }).getAttribute("aria-checked")).toBe("true");
+  });
+});
+
+describe("D-PROD-521 — a pesquisa e o 'Concluído' da folha da conta", () => {
+  it("C6: a pesquisa no alto filtra as linhas pelo nome (sem acento), esconde quem está na conta e diz 'Nada encontrado.'", async () => {
+    await montar();
+    await clicar(await screen.findByTestId("botao-da-conta"));
+    const conta = /** @type {HTMLElement} */ (folha("Conta"));
+    const menu = screen.getByTestId("folha-da-conta");
+    const campo = /** @type {HTMLInputElement} */ (within(menu).getByTestId("folha-pesquisa"));
+    expect(campo.getAttribute("placeholder")).toBe("Pesquisar na conta");
+    expect(campo.getAttribute("aria-label")).toBe("Pesquisar na conta");
+    // a pesquisa vem antes de tudo, em cima de quem está na conta
+    expect(menu.firstElementChild?.contains(campo)).toBe(true);
+    expect(conta.querySelector(".mk-fm__quem-nome")).not.toBeNull();
+    // com a pesquisa, a folha já abre grande
+    expect(conta.getAttribute("data-detent")).toBe("large");
+
+    // "politica" (sem acento) acha "Política de Privacidade" e só ela
+    await act(async () => {
+      fireEvent.change(campo, { target: { value: "politica" } });
+    });
+    expect([...menu.querySelectorAll(".mk-fm__linha")].map((b) => b.textContent)).toEqual(["Política de Privacidade"]);
+    expect(conta.querySelector(".mk-fm__quem-nome")).toBeNull();
+    expect(within(menu).queryByText("Nada encontrado.")).toBeNull();
+
+    // nada casa
+    await act(async () => {
+      fireEvent.change(campo, { target: { value: "zzz-nada" } });
+    });
+    expect(menu.querySelectorAll(".mk-fm__linha")).toHaveLength(0);
+    expect(within(menu).getByText("Nada encontrado.")).toBeTruthy();
+
+    // limpar a pesquisa devolve tudo
+    await act(async () => {
+      fireEvent.change(campo, { target: { value: "" } });
+    });
+    expect(within(menu).getByRole("menuitem", { name: "Sair" })).toBeTruthy();
+    expect(conta.querySelector(".mk-fm__quem-nome")).not.toBeNull();
+
+    // escolher uma linha achada pela pesquisa age como sempre: fecha a folha
+    await act(async () => {
+      fireEvent.change(campo, { target: { value: "escuro" } });
+    });
+    await clicar(within(menu).getByRole("menuitemradio", { name: "Escuro" }));
+    expect(document.documentElement.getAttribute("data-tema")).toBe("escuro");
+    expect(screen.queryByTestId("folha-da-conta")).toBeNull();
+  });
+
+  it("C6b: o 'Concluído' fecha a folha, e ao abrir de novo a pesquisa volta vazia", async () => {
+    await montar();
+    await clicar(await screen.findByTestId("botao-da-conta"));
+    const campo = /** @type {HTMLInputElement} */ (screen.getByTestId("folha-pesquisa"));
+    await act(async () => {
+      fireEvent.change(campo, { target: { value: "sair" } });
+    });
+    const concluido = within(/** @type {HTMLElement} */ (folha("Conta"))).getByTestId("folha-concluido");
+    expect(concluido.textContent).toBe("Concluído");
+    await clicar(concluido);
+    await waitFor(() => expect(screen.queryByTestId("folha-da-conta")).toBeNull());
+    await clicar(screen.getByTestId("botao-da-conta"));
+    expect(/** @type {HTMLInputElement} */ (screen.getByTestId("folha-pesquisa")).value).toBe("");
+    expect(within(screen.getByTestId("folha-da-conta")).getByRole("menuitem", { name: /Trocar empresa/ })).toBeTruthy();
   });
 });
 

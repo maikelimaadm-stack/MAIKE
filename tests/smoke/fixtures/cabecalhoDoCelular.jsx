@@ -5,7 +5,7 @@
  * (Exportar, Imprimir, Gerenciar tipos…) saíram da página e moram no "⋯" do
  * cabeçalho, que o Layout desenha a partir do menu que a lista publica. Os
  * testes que montam só a PÁGINA usam este cabeçalho mínimo: o mesmo
- * MobileShellProvider do Layout e o mesmo MenuDaTelaNoTopo, sem o resto do
+ * MobileShellProvider do Layout e o mesmo MenuDaTela, sem o resto do
  * Layout. No computador a lista não publica menu, e nada aparece.
  */
 import React from 'react';
@@ -19,10 +19,10 @@ import { act, fireEvent, screen, within } from '@testing-library/react';
  */
 export async function carregarCabecalhoDoCelular() {
   const { MobileShellProvider, useMobileShellState } = await import('@/lib/mobileShellContext');
-  const { default: MenuDaTelaNoTopo } = await import('@/components/navigation/MenuDaTelaNoTopo');
+  const { default: MenuDaTela } = await import('@/components/common/MenuDaTela');
   function MenuDoCabecalho() {
     const { menu } = useMobileShellState();
-    return menu?.itens?.length ? <MenuDaTelaNoTopo menu={menu} /> : null;
+    return menu?.itens?.length ? <MenuDaTela menu={menu} /> : null;
   }
   /** Envolve a página como o Layout: o "⋯" do cabeçalho antes do conteúdo. */
   return function ComCabecalhoDoCelular({ children }) {

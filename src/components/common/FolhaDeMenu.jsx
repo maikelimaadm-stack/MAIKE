@@ -17,6 +17,7 @@ import {
   MapPinned,
   Paperclip,
   Printer,
+  Search,
   Settings,
   SunMoon,
   Table2,
@@ -98,10 +99,26 @@ export function gruposDaFolha(itens) {
  *   cabecalho?: React.ReactNode,
  *   rodape?: React.ReactNode,
  *   testId?: string,
+ *   pesquisa?: string,
  * }} props
+ *
+ * D-PROD-521 — toda folha de menu do celular segue um modelo só: o título à esquerda e o "Concluído" à direita
+ * (`MobileSheet concluir`), os grupos em cartões arredondados e, quando a tela pede (`pesquisa` = o texto de
+ * dentro do campo), uma pesquisa cinza no alto que filtra as linhas pelo nome. Igual no iPhone, no Android e no site.
  */
-export default function FolhaDeMenu({ aberta, aoFechar, titulo, itens, aoEscolher, iconeDe = undefined, cabecalho = null, rodape = null, testId = undefined }) {
-  const secoes = gruposDaFolha(itens);
+export default function FolhaDeMenu({ aberta, aoFechar, titulo, itens, aoEscolher, iconeDe = undefined, cabecalho = null, rodape = null, testId = undefined, pesquisa = undefined }) {
+  const [termo, setTermo] = React.useState("");
+  React.useEffect(() => {
+    if (!aberta) setTermo("");
+  }, [aberta]);
+  const normalizar = (/** @type {string} */ t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const filtro = normalizar(termo.trim());
+  const secoes = gruposDaFolha(itens)
+    .map((secao) => ({
+      ...secao,
+      itens: filtro ? secao.itens.filter((item) => normalizar(String(item.titulo || "")).includes(filtro)) : secao.itens,
+    }))
+    .filter((secao) => secao.itens.length > 0);
   if (!aberta) return null;
 
   /** @param {ItemDaFolha} item */
@@ -123,10 +140,26 @@ export default function FolhaDeMenu({ aberta, aoFechar, titulo, itens, aoEscolhe
       label={titulo}
       title={titulo}
       className="mk-fm-folha"
-      initialLarge={altura > 440}
+      initialLarge={pesquisa ? true : altura > 440}
+      concluir
     >
       <div className="mk-fm" role="menu" aria-label={titulo} data-testid={testId}>
-        {cabecalho}
+        {pesquisa ? (
+          <label className="mk-fm__pesquisa">
+            <Search aria-hidden="true" />
+            <input
+              type="search"
+              value={termo}
+              onChange={(event) => setTermo(event.target.value)}
+              placeholder={pesquisa}
+              aria-label={pesquisa}
+              enterKeyHint="search"
+              data-testid="folha-pesquisa"
+            />
+          </label>
+        ) : null}
+        {filtro ? null : cabecalho}
+        {filtro && secoes.length === 0 ? <div className="mk-fm__nota">Nada encontrado.</div> : null}
         {secoes.map((secao) => {
           // A seção com ✓ é uma escolha (como "Ver como" e "Tema"): os itens são de rádio, para o leitor de tela.
           const escolha = secao.itens.some((item) => typeof item.marcado === "boolean");

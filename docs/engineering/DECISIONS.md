@@ -14311,6 +14311,22 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - Links: rodapé da entrada, menu da conta no computador e seção "Privacidade e ajuda" na folha da conta do celular e no pop-up do iPhone.
   - Rewrites: `/excluir-conta` e também `/Excluir-Conta` (cada palavra em maiúscula). Em produção, as quatro rotas davam 404 porque a branch ainda não estava na `main`.
 
+## D-PROD-521 — Celular num modelo só: ferramentas na linha do filtro, pesquisa embaixo, folhas com "Concluído" e a chave da web no iPhone
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: o mesmo modelo visual da web no app Android e no iPhone (no iPhone com componentes do sistema), no modelo do app de referência; tirar a lupa e o ⚡ do topo, pesquisa ao lado do filtro abrindo embaixo, troca de visualização, aberturas de usuário e configurações; revisar o iOS do início ao fim (os toggles não apareciam) · **Build novo do app:** não precisa (só página: chega pela atualização automática)
+
+- **O que estava misturado:** no iPhone a lupa e o ⚡ ficavam no topo do sistema e o ⚡ e a conta abriam o pop-up do sistema (D-PROD-506/507); no Android e no site abriam folhas da página. A barra de baixo era reta na web e no Android e cápsula no iPhone. A chave liga/desliga do iPhone era a do motor da página (D-PROD-486), que podia sumir ou sair em outro tamanho.
+- **Decisão:**
+  1. O topo do celular fica só com voltar, título, sincronização e conta. A lupa e o ⚡ saem do topo em todo lugar (troca a D-PROD-507 e a parte do ⚡ da D-PROD-491).
+  2. Na lista, a linha do filtro ganha à direita a lupa, a troca lista ↔ cartões e o ⚡ (botões de 44). A lupa abre a pesquisa embaixo, numa cápsula acima do teclado, com o ✕ redondo para fechar e limpar.
+  3. A conta e o ⚡ abrem a folha da página em todo lugar, também no iPhone (troca a D-PROD-506): título à esquerda, "Concluído" à direita. A folha da conta tem a pesquisa no topo.
+  4. Na web e no Android a barra de baixo vira cápsula flutuante; no iPhone continua a do sistema (D-PROD-480).
+  5. A chave liga/desliga do iPhone volta a ser a da página, a mesma da web, que já tem o desenho do sistema (D-PROD-502). Troca a D-PROD-486.
+  6. Regra do proprietário, na CLAUDE.md (R15): tudo que mudar vale também no Android e no iPhone, com o mesmo modelo visual da web.
+- Só camada visual: mesmas telas, mesmas regras, mesmos itens nos menus. Cores e medidas do Design System. Igual no app e no site (R14).
+- Fica para um build novo do app: o selo com número no topo do iPhone só aparece no iOS 26 ou mais novo, e botão do topo sem `data-topo-simbolo` vira um círculo genérico.
+- Relatório: `MAIKE-CELULAR-MODELO-UNICO-D521-REPORT.md`.
+
 ## D-PROD-520 — Design Lab G4 em prévia protegida e contratos de apresentação
 
 **Data:** 2026-12-10 · **Origem:** solicitação explícita do proprietário: correção da entrega parcial G4, laboratório funcional, checkout completo, sem merge nem produção.
@@ -14341,4 +14357,4 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Não muda:** os lançamentos, o rebanho, o mapa e as FKs de autoria.
 - **Relatório:** [`MAIKE-EXCLUIR-CONTA-D512-REPORT.md`](./MAIKE-EXCLUIR-CONTA-D512-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-521 -->
+<!-- Próxima decisão: D-PROD-522 -->
