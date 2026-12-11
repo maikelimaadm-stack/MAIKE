@@ -14311,6 +14311,43 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - Links: rodapé da entrada, menu da conta no computador e seção "Privacidade e ajuda" na folha da conta do celular e no pop-up do iPhone.
   - Rewrites: `/excluir-conta` e também `/Excluir-Conta` (cada palavra em maiúscula). Em produção, as quatro rotas davam 404 porque a branch ainda não estava na `main`.
 
+## D-PROD-548 — Celular: o voltar leva para a tela de onde a pessoa veio
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: "as telas não voltam no lugar certo" (testando a Minha conta e outras telas) · **Build novo do app:** não; chega pela atualização automática da página
+
+- **Decisão:**
+  1. O voltar do cabeçalho do celular (o mesmo do deslizar da borda e do voltar do Android) passa a olhar como a tela foi aberta. A tela aberta pela lista de Módulos continua voltando para as telas do módulo, como antes.
+  2. A tela aberta de outro lugar (o menu do usuário, outra tela, uma aba de baixo) volta para a tela de onde veio. Antes, a Minha conta e as Configurações Gerais abertas pelo menu do usuário voltavam para a lista de Módulos.
+  3. Sem tela anterior no app (um link aberto direto), o voltar abre os Módulos, como antes.
+  4. O `Layout` guarda as entradas do histórico abertas pela lista de Módulos (`location.key`); a escolha é feita na hora do toque.
+- **R14 (paridade):** o mesmo voltar no site no celular, no app do iPhone e no do Android.
+- **Não muda:** o voltar do registro (volta para a lista), o voltar dentro dos Módulos e o computador.
+- **Numeração:** nasceu D-PROD-533, que a PR aberta #627 também cita; as PRs abertas usam até a D-PROD-547. Esta é a **D-PROD-548**; o marcador da `main` (D-PROD-535) fica como está. Conferir de novo antes do merge (regra A5).
+- **Relatório:** [`MAIKE-VOLTAR-LUGAR-CERTO-D548-REPORT.md`](./MAIKE-VOLTAR-LUGAR-CERTO-D548-REPORT.md).
+## D-PROD-537 — Termos, Privacidade e Suporte abrem como página web, no navegador interno do sistema
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: os itens Termos, Privacidade e Suporte abriam "tudo meio junto" dentro do app; ele quer profissional, como no app de referência, em que a página de privacidade abre como página web dentro do app, e não como tela do app · **Build novo do app:** não no iOS (o navegador interno já está no pacote, D-PROD-461); no Android o navegador interno entra no próximo build (o `cap sync` do CI registra o plugin) e, até lá, a página abre no navegador do aparelho
+
+- **Decisão:**
+  1. **Função única** `abrirPaginaPublica(pagina)` em `src/lib/nativo/abrirPaginaPublica.js`, para `privacidade`, `termos`, `suporte` e `excluir-conta`. No app (iOS e Android) abre o navegador interno do sistema (`Browser.open`): no iOS a folha do navegador do sistema, no Android a aba personalizada; fechar volta ao app. No site, abre numa aba nova (`window.open`, `noopener`). Sem o navegador interno (pacote antigo), a aba nova, que o sistema leva ao navegador.
+  2. **Endereço absoluto:** no app a origem é a do pacote (`capacitor://localhost` / `https://localhost`), então o endereço usa o site oficial, `SITE_OFICIAL` (`https://www.makgestao.com`, em `src/lib/legal/infoLegal.js`, o mesmo das notas da loja). No site vale a origem em que a pessoa está (produção ou prévia).
+  3. **Pontos de menu:** a folha da conta do celular (grupo "Ajuda"), o menu da conta no computador (grupo "Ajuda") e o rodapé da tela de entrada (com "Excluir conta"). Nenhum deles navega mais para a rota dentro do app. A Minha conta e as Configurações Gerais não têm esses itens.
+  4. **Volta ao menu:** na folha da conta, as linhas de Ajuda têm `ficaAberta` (novo no `FolhaDeMenu`): a folha não fecha ao tocar, o navegador abre por cima e fechar o navegador volta à mesma folha.
+  5. **Lista agrupada limpa:** as três linhas seguem no grupo "Ajuda" (ícone de contorno, título, › no fim); no menu do computador entra a › no fim das três.
+- **R14 (paridade):** o mesmo comportamento no site, no app do iPhone e no do Android; no aparelho, o componente do sistema.
+- **Não muda:** os nomes dos itens, o menu de baixo (barra de abas), as páginas públicas e as rotas `/privacidade`, `/termos`, `/suporte` e `/excluir-conta` (continuam abrindo direto pelo endereço), a troca de senha.
+- **Numeração:** a `main` indica `Próxima decisão: D-PROD-533`; esta é a **D-PROD-537**, pedida pela missão (as D-PROD-533 a 536 ficam para as PRs paralelas). O marcador passa a D-PROD-538. Conferir de novo antes do merge (regra A5).
+- **Relatório:** [`MAIKE-TERMOS-SUPORTE-NAVEGADOR-D537-REPORT.md`](./MAIKE-TERMOS-SUPORTE-NAVEGADOR-D537-REPORT.md).
+
+## D-PROD-549 — Celular: os botões das listas somem ao rolar para baixo e voltam ao rolar para cima
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: "nos menus de cadastros e lançamentos [...] os botões no mobile quando rolo para baixo eles tem que sumir igual antes" · **Build novo do app:** não; chega pela atualização automática da página
+
+- **Decisão:** nas listas de cadastros e lançamentos no celular, o botão de Novo (+) e a cápsula em cima dele (lupa, troca de visualização e ⚡) descem e somem quando a lista rola para baixo, e voltam quando a lista rola para cima ou chega ao topo. Com o leque de ações aberto, nada some. Volta o comportamento de antes da D-PROD-530, que tinha deixado a pilha fixa; agora vale para a base inteira (+ e cápsula juntos). Com "reduzir movimento" ligado, só apaga, sem descer.
+- **R14 (paridade):** o mesmo no site no celular e nos apps do iPhone e do Android. No computador não há pilha flutuante.
+- **Não muda:** os botões, os nomes, o menu de baixo, a pesquisa em cima do teclado (D-PROD-530) e a posição da pilha.
+- **Numeração:** as PRs abertas usam até a D-PROD-548 (`node scripts/dev/proxima-decisao.mjs`); esta é a D-PROD-549. O marcador da `main` (D-PROD-535) fica. Conferir de novo antes do merge (regra A5).
+- **Relatório:** [`MAIKE-BOTOES-SOMEM-AO-ROLAR-D549-REPORT.md`](./MAIKE-BOTOES-SOMEM-AO-ROLAR-D549-REPORT.md).
 ## D-PROD-553 — Padrão do sistema: fundo agrupado, cartões sem borda, ação principal verde e redondos que flutuam
 
 > **Numeração:** nasceu D-PROD-551 nesta branch. Antes do merge, a `main` deu a D-PROD-551 à entrada de animais sem duplicar (PR #635) e passou a indicar `Próxima decisão: D-PROD-552`; depois deu a D-PROD-552 ao custo com 8 casas (PR #650) e passou a indicar `Próxima decisão: D-PROD-553`, que é esta. O código, os testes e o relatório citam D-PROD-551 (D551); é a mesma decisão. O marcador passa a D-PROD-554.

@@ -4,7 +4,7 @@
  *
  *  T1. A pilha flutuante, de cima para baixo: a lupa, a troca de visualização, o ⚡ e o "+". A linha das ferramentas
  *      da lista fica só com os filtros rápidos.
- *  T2. A pilha fica fixa: rolar a lista não a recolhe (sem `is-recolhido`).
+ *  T2. (D-PROD-549) Rolar a lista para baixo recolhe a pilha; rolar para cima a traz de volta.
  *  T3. A lupa abre a barra de pesquisa em cima do teclado, com o foco no campo; a pilha sai enquanto ela está aberta.
  *  T4. Digitar filtra a lista direto: muda o texto a cada tecla e aplica depois da espera.
  *  T5. O "Cancelar" volta ao que estava aplicado quando a barra abriu e fecha.
@@ -112,19 +112,17 @@ describe("T1 — a pilha: lupa, visualização, ⚡ e +", () => {
   });
 });
 
-describe("T2 — a pilha fica fixa ao rolar", () => {
-  it("rolar a lista não recolhe a pilha", () => {
+describe("T2 — a pilha some ao rolar para baixo e volta ao rolar para cima (D-PROD-549)", () => {
+  it("rolar a lista para baixo recolhe a pilha e para cima a traz de volta", () => {
     montar();
     const corpo = screen.getByTestId("corpo-da-lista");
     corpo.scrollTop = 400;
     fireEvent.scroll(corpo);
-    fireEvent.scroll(document);
     const dial = screen.getByTestId("mk-dial");
+    expect(dial.classList.contains("is-recolhido")).toBe(true);
+    corpo.scrollTop = 200;
+    fireEvent.scroll(corpo);
     expect(dial.classList.contains("is-recolhido")).toBe(false);
-    expect(dial.className).toBe("mk-dial");
-    expect(ler("src/components/cadastro/base1/CadastroMobileDial.jsx")).not.toMatch(/recolhido|addEventListener\("scroll"/);
-    expect(ler("src/styles/ds-celular-d521.css")).not.toMatch(/is-recolhido/);
-    expect(ler("src/styles/base1-design-ajustes.css")).not.toMatch(/is-recolhido/);
   });
 });
 
