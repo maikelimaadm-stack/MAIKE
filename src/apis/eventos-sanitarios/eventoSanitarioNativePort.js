@@ -55,6 +55,8 @@ export const eventoSanitarioPort = offlineStorageDisponivel()
       enabled: true,
       // D-PROD-307: cache e fila por conta (antes, duas contas no mesmo celular se misturavam).
       tenantScoped: true,
+      // D-PROD-308: o registro novo nasce com o id do aparelho (com ou sem internet); a fila repete sem duplicar.
+      idDoAparelho: true,
       adotarFilaSemDono: true,
     })
   : operacoesNativas;
