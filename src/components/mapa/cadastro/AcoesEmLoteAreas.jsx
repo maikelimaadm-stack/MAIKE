@@ -130,7 +130,6 @@ export default function AcoesEmLoteAreas({ acao, areas, setores, onFechar, onApl
               value={setorId}
               onChange={(e) => setSetorId(e.target.value)}
               className={B1_FIELD_CTL_CLS}
-              pesquisa="sempre"
               semOpcaoVazia
               maiusculas
             >
@@ -153,7 +152,7 @@ export default function AcoesEmLoteAreas({ acao, areas, setores, onFechar, onApl
                 aria-label={c.nome}
                 title={c.nome}
                 onClick={() => setCor(c.cor)}
-                className={`h-9 rounded-lg border border-slate-300 ${cor === c.cor ? "ring-2 ring-emerald-600 ring-offset-1" : ""}`}
+                className={`h-9 rounded-[var(--ds-r-pill)] border border-[var(--ds-borda)] ${cor === c.cor ? "ring-2 ring-[var(--ds-acento)] ring-offset-2 ring-offset-[var(--ds-superficie)]" : ""}`}
                 style={{ backgroundColor: c.cor }}
               />
             ))}

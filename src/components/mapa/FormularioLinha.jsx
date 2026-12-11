@@ -20,6 +20,8 @@ const FL = LancField;
 
 const TIPOS_LINHA = ["Estrada", "Cerca", "Cerca Elétrica", "Rio", "Córrego", "Outro"];
 const CORES_DISPONIVEIS = ["#f59e0b", "#ef4444", "#10b981", "#3b82f6", "#8b5cf6", "#ec4899", "#06b6d4", "#84cc16", "#f97316", "#6366f1"];
+/** Nome de cada cor, para o leitor de tela e a dica (D-PROD-541). */
+const NOME_DA_COR = ["Âmbar", "Vermelho", "Verde", "Azul", "Roxo", "Rosa", "Ciano", "Verde-limão", "Laranja", "Anil"];
 
 export const FORMULARIO_LINHA_ID = "formulario-linha-b1";
 
@@ -49,7 +51,7 @@ export default function FormularioLinha({
     observacoes: item?.observacoes || "",
   });
 
-  const getFieldClassName = (field, baseClass = "") => `${baseClass} ${invalidFields.includes(field) ? 'border-red-500 bg-red-50 focus-visible:ring-red-500' : ''}`.trim();
+  const getFieldClassName = (field, baseClass = "") => `${baseClass} ${invalidFields.includes(field) ? 'border-[var(--ds-erro)] bg-[var(--ds-erro-fundo)] focus-visible:ring-red-500' : ''}`.trim();
   const handleChange = (field, value) => { setFormData((prev) => ({ ...prev, [field]: value })); setInvalidFields((prev) => prev.filter((item) => item !== field)); };
 
   const createLinhaMutation = useMutation({
@@ -110,10 +112,10 @@ export default function FormularioLinha({
 
   return (
     <div className={registro ? "" : "mt-4"}>
-      <div className={registro ? "" : "rounded-xl border bg-card text-card-foreground shadow-sm border-slate-300"}>
+      <div className={registro ? "" : "rounded-[var(--ds-r-painel)] bg-[var(--ds-superficie)] text-[var(--ds-texto)] shadow-[var(--ds-s1)]"}>
         {registro ? null : (
-        <div className="flex flex-col space-y-1.5 p-6 bg-[#FAFCFE] border-b py-1 px-1">
-          <div className="text-sm font-semibold text-slate-900">{item ? 'Editar Linha' : 'Nova Linha'}</div>
+        <div className="flex flex-col space-y-1.5 border-b border-[var(--ds-linha)] px-3 py-2">
+          <div className="text-base font-semibold text-[var(--ds-texto)]">{item ? 'Editar Linha' : 'Nova Linha'}</div>
         </div>
         )}
         <div className={registro ? "" : "p-1"}>
@@ -124,13 +126,13 @@ export default function FormularioLinha({
         <FL label="Sigla"><Input value={formData.sigla} onChange={(e) => handleChange('sigla', e.target.value)} placeholder="SIGLA" className="h-7 text-xs uppercase border-0 shadow-none focus-visible:ring-0 bg-transparent" maxLength={10} /></FL>
       </div>
       <div className="mk-mapa-form__grid grid grid-cols-1 lg:grid-cols-2 gap-3">
-        <FL label="Tipo" required><Select value={formData.tipo} onValueChange={(v) => handleChange('tipo', v)}><SelectTrigger className="h-7 text-xs border-0 shadow-none focus:ring-0 bg-transparent"><SelectValue /></SelectTrigger><SelectContent>{TIPOS_LINHA.map((tipo) => <SelectItem key={tipo} value={tipo} className="text-xs">{tipo}</SelectItem>)}</SelectContent></Select></FL>
+        <FL label="Tipo" required><Select value={formData.tipo} onValueChange={(v) => handleChange('tipo', v)}><SelectTrigger className="h-7 text-xs border-0 shadow-none focus:ring-0 bg-transparent"><SelectValue /></SelectTrigger><SelectContent>{TIPOS_LINHA.map((tipo) => <SelectItem key={tipo} value={tipo}>{tipo}</SelectItem>)}</SelectContent></Select></FL>
       </div>
-      <div className="border border-slate-200 bg-[#FAFCFE]/50 rounded-lg p-3 space-y-1"><span className="font-semibold text-xs text-slate-700">Cor da Linha</span><div className="grid grid-cols-5 gap-2">{CORES_DISPONIVEIS.map((cor) => <button key={cor} type="button" onClick={() => handleChange('cor', cor)} className={`w-full h-7 rounded border ${formData.cor === cor ? 'ring-2 ring-slate-900' : ''}`} style={{ backgroundColor: cor }} />)}</div></div>
+      <div className="space-y-2 rounded-[var(--ds-r-campo)] bg-[var(--ds-superficie-2)] p-3"><span className="text-xs font-semibold text-[var(--ds-texto-2)]">Cor da Linha</span><div className="grid grid-cols-5 gap-2">{CORES_DISPONIVEIS.map((cor, i) => <button key={cor} type="button" onClick={() => handleChange('cor', cor)} aria-label={NOME_DA_COR[i]} title={NOME_DA_COR[i]} aria-pressed={formData.cor === cor} className={`h-8 w-full rounded-[var(--ds-r-pill)] border border-[var(--ds-borda)] ${formData.cor === cor ? 'ring-2 ring-[var(--ds-acento)] ring-offset-2 ring-offset-[var(--ds-superficie-2)]' : ''}`} style={{ backgroundColor: cor }} />)}</div></div>
       <FL label="Observações"><Textarea value={formData.observacoes} onChange={(e) => handleChange('observacoes', e.target.value)} className="text-xs uppercase border-0 shadow-none focus-visible:ring-0 bg-transparent" rows={2} /></FL>
       </fieldset>
       {registro ? null : (
-      <div className="cadastro-b1 flex flex-col-reverse lg:flex-row justify-end gap-1 pt-1 border-t">
+      <div className="cadastro-b1 flex flex-col-reverse lg:flex-row justify-end gap-2 pt-2 border-t border-[var(--ds-linha)]">
         <button type="button" className="tb-btn tb-btn-gray" onClick={onCancel}>
           <X className="h-4 w-4" aria-hidden />
           Cancelar

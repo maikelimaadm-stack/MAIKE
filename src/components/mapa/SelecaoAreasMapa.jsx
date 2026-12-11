@@ -329,7 +329,7 @@ export default function SelecaoAreasMapa({
       if (typeof lat !== "number" || typeof lng !== "number") continue;
       const el = document.createElement("div");
       el.className =
-        "pointer-events-none whitespace-nowrap text-[11px] font-bold uppercase tracking-[0.02em] text-white";
+        "pointer-events-none whitespace-nowrap text-xs font-bold uppercase tracking-[0.02em] text-white";
       el.textContent = String(f.properties?.nome || "ÁREA");
       const marker = new maplibregl.Marker({ element: el, anchor: "center" })
         .setLngLat([lng, lat])
@@ -518,21 +518,21 @@ export default function SelecaoAreasMapa({
   const selectedCount = selecionadosRef.current.size;
 
   return (
-    <div className="fixed inset-0 z-50 bg-white">
+    <div className="fixed inset-0 z-50 bg-[var(--ds-bg)]">
       <div ref={mapRef} className="absolute inset-0 touch-manipulation" />
 
       {!mapReady && !mapError && (
         <div className="absolute inset-0 flex items-center justify-center bg-white/70 z-10 pointer-events-none">
-          <span className="text-sm font-semibold text-slate-700">Carregando mapa…</span>
+          <span className="text-sm font-semibold text-[var(--ds-texto-2)]">Carregando mapa…</span>
         </div>
       )}
 
       {mapError && (
-        <div className="absolute inset-x-4 top-1/3 z-30 bg-white rounded-lg shadow-lg p-4 space-y-2 max-w-md mx-auto">
-          <p className="text-sm font-semibold text-slate-900">Mapa indisponível</p>
-          <p className="text-xs text-slate-600">{mapError}</p>
-          {satNote ? <p className="text-[11px] text-slate-500">{satNote}</p> : null}
-          <Button type="button" onClick={retryMap} className="w-full h-9 bg-emerald-600 hover:bg-emerald-700">
+        <div className="absolute inset-x-4 top-1/3 z-30 mx-auto max-w-md space-y-2 rounded-[var(--ds-r-painel)] bg-[var(--ds-superficie)] p-4 shadow-[var(--ds-s2)]">
+          <p className="text-sm font-semibold text-[var(--ds-texto)]">Mapa indisponível</p>
+          <p className="text-xs text-[var(--ds-texto-2)]">{mapError}</p>
+          {satNote ? <p className="text-xs text-[var(--ds-texto-3)]">{satNote}</p> : null}
+          <Button type="button" onClick={retryMap} className="w-full">
             Tentar novamente
           </Button>
         </div>
@@ -543,17 +543,17 @@ export default function SelecaoAreasMapa({
         variant="secondary"
         size="icon"
         aria-label="Fechar"
-        className="ds-botao--mapa inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 text-secondary-foreground absolute top-1 left-1 z-20 h-7 w-7 rounded-full bg-white/90 backdrop-blur-sm shadow-lg hover:bg-white"
+        className="ds-botao--mapa inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 text-secondary-foreground absolute top-1 left-1 z-20 rounded-full bg-[var(--ds-superficie)] shadow-[var(--ds-s-flutuante)] hover:bg-[var(--ds-superficie-2)]"
       >
-        <X className="w-5 h-5 text-slate-700" />
+        <X className="w-5 h-5 text-[var(--ds-texto)]" />
       </Button>
 
       {selectionMode ? (
-        <div className="absolute top-4 right-4 z-20 rounded-lg border border-slate-200 bg-white/95 ds-cor-cheia max-md:bg-[var(--ds-superficie)] max-md:backdrop-blur-none px-3 py-2 text-xs text-slate-700 shadow-sm max-w-[min(90vw,18rem)]">
+        <div className="absolute top-4 right-4 z-20 rounded-[var(--ds-r-campo)] bg-white/95 ds-cor-cheia max-md:bg-[var(--ds-superficie)] max-md:backdrop-blur-none px-3 py-2 text-xs text-[var(--ds-texto)] shadow-[var(--ds-s-flutuante)] max-w-[min(90vw,18rem)]">
           Clique nas áreas do mapa para vincular ao cocho
           {selectedCount > 0 ? ` · ${selectedCount} selecionada(s)` : ""}
           {satNote ? (
-            <div className="mt-1 text-[10px] text-slate-500">
+            <div className="mt-1 text-xs text-[var(--ds-texto-3)]">
               Basemap: ruas (OpenFreeMap). Legado usava satélite.
             </div>
           ) : null}
@@ -563,7 +563,7 @@ export default function SelecaoAreasMapa({
           {/* D-PROD-495: no celular as ações abrem na folha de menu (igual no app e no site), com as mesmas ações. */}
           <DropdownMenu open={menuDeAcoes && !celular} onOpenChange={setMenuDeAcoes}>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" className="ds-botao--mapa h-8 text-xs bg-white/90 ds-cor-cheia max-md:bg-[var(--ds-superficie)] max-md:backdrop-blur-none">
+              <Button variant="outline" size="sm" className="ds-botao--mapa bg-white/90 ds-cor-cheia max-md:bg-[var(--ds-superficie)] max-md:backdrop-blur-none">
                 <Layers className="w-3.5 h-3.5 mr-2" /> Ações em Lote
                 {selectedCount > 0 ? ` (${selectedCount})` : ""}
               </Button>
@@ -571,8 +571,8 @@ export default function SelecaoAreasMapa({
             <DropdownMenuContent align="end">
               {ACOES_EM_LOTE.map((a) => (
                 <React.Fragment key={a.id}>
-                  <DropdownMenuItem onClick={() => acaoEmLote(a.id)} className="text-xs">
-                    <a.Icone className="w-3.5 h-3.5 mr-2" /> {a.rotulo}
+                  <DropdownMenuItem onClick={() => acaoEmLote(a.id)}>
+                    <a.Icone className="w-4 h-4 mr-2" /> {a.rotulo}
                   </DropdownMenuItem>
                 </React.Fragment>
               ))}
@@ -591,7 +591,7 @@ export default function SelecaoAreasMapa({
             testId="acoes-em-lote"
           />
           {satNote ? (
-            <div className="rounded bg-white/90 ds-cor-cheia max-md:bg-[var(--ds-superficie)] max-md:backdrop-blur-none px-2 py-1 text-[10px] text-slate-500 shadow max-w-[14rem] text-right">
+            <div className="rounded-[var(--ds-r-campo)] bg-white/90 ds-cor-cheia max-md:bg-[var(--ds-superficie)] max-md:backdrop-blur-none px-2 py-1 text-xs text-[var(--ds-texto-3)] shadow-[var(--ds-s-flutuante)] max-w-[14rem] text-right">
               Ruas (OpenFreeMap). {satNote}
             </div>
           ) : null}
@@ -600,13 +600,12 @@ export default function SelecaoAreasMapa({
 
       {selectionMode && (
         <div className="absolute bottom-4 right-4 z-20 flex items-center gap-2" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
-          <Button type="button" variant="outline" size="sm" className="ds-botao--mapa h-8 text-xs bg-white/95 ds-cor-cheia max-md:bg-[var(--ds-superficie)] max-md:backdrop-blur-none" onClick={onClose}>
+          <Button type="button" variant="outline" size="sm" className="ds-botao--mapa bg-white/95 ds-cor-cheia max-md:bg-[var(--ds-superficie)] max-md:backdrop-blur-none" onClick={onClose}>
             Cancelar
           </Button>
           <Button
             type="button"
             size="sm"
-            className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700"
             onClick={handleConfirmSelection}
           >
             Usar áreas selecionadas
@@ -625,7 +624,7 @@ export default function SelecaoAreasMapa({
       >
         <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle className="text-sm">
+            <DialogTitle>
               {batchType === "aproveitamento" && "Definir Aproveitamento"}
               {batchType === "uso" && "Definir Tipo de Uso"}
               {batchType === "cultura" && "Definir Tipo de Cultura"}
@@ -635,26 +634,25 @@ export default function SelecaoAreasMapa({
           </DialogHeader>
           {batchType === "aproveitamento" && (
             <div className="space-y-2">
-              <Label className="text-xs">Aproveitamento</Label>
+              <Label>Aproveitamento</Label>
               <Select value={batchValue} onValueChange={setBatchValue}>
-                <SelectTrigger className="h-8 text-xs">
+                <SelectTrigger>
                   <SelectValue placeholder="Selecione" />
                 </SelectTrigger>
                 <SelectContent>
                   {APROVEITAMENTO.map((v) => (
-                    <SelectItem key={v} value={v} className="text-xs">
+                    <SelectItem key={v} value={v}>
                       {v}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
               <div className="flex justify-end gap-2 pt-2">
-                <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setBatchType(null)}>
+                <Button variant="outline" size="sm" onClick={() => setBatchType(null)}>
                   Cancelar
                 </Button>
                 <Button
                   size="sm"
-                  className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700"
                   onClick={aplicarLote}
                   disabled={batchBusy}
                 >
@@ -665,26 +663,25 @@ export default function SelecaoAreasMapa({
           )}
           {batchType === "uso" && (
             <div className="space-y-2">
-              <Label className="text-xs">Tipo de Uso</Label>
+              <Label>Tipo de Uso</Label>
               <Select value={batchValue} onValueChange={setBatchValue}>
-                <SelectTrigger className="h-8 text-xs">
+                <SelectTrigger>
                   <SelectValue placeholder="Selecione" />
                 </SelectTrigger>
                 <SelectContent>
                   {TIPOS_USO.map((v) => (
-                    <SelectItem key={v} value={v} className="text-xs">
+                    <SelectItem key={v} value={v}>
                       {v}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
               <div className="flex justify-end gap-2 pt-2">
-                <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setBatchType(null)}>
+                <Button variant="outline" size="sm" onClick={() => setBatchType(null)}>
                   Cancelar
                 </Button>
                 <Button
                   size="sm"
-                  className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700"
                   onClick={aplicarLote}
                   disabled={batchBusy}
                 >
@@ -695,26 +692,25 @@ export default function SelecaoAreasMapa({
           )}
           {batchType === "cultura" && (
             <div className="space-y-2">
-              <Label className="text-xs">Tipo de Cultura</Label>
+              <Label>Tipo de Cultura</Label>
               <Select value={batchValue} onValueChange={setBatchValue}>
-                <SelectTrigger className="h-8 text-xs">
+                <SelectTrigger>
                   <SelectValue placeholder="Selecione" />
                 </SelectTrigger>
                 <SelectContent>
                   {TIPOS_CULTURAS.map((v) => (
-                    <SelectItem key={v} value={v} className="text-xs">
+                    <SelectItem key={v} value={v}>
                       {v}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
               <div className="flex justify-end gap-2 pt-2">
-                <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setBatchType(null)}>
+                <Button variant="outline" size="sm" onClick={() => setBatchType(null)}>
                   Cancelar
                 </Button>
                 <Button
                   size="sm"
-                  className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700"
                   onClick={aplicarLote}
                   disabled={batchBusy}
                 >
@@ -725,14 +721,14 @@ export default function SelecaoAreasMapa({
           )}
           {batchType === "cor" && (
             <div className="space-y-3">
-              <Label className="text-xs">Cor</Label>
+              <Label>Cor</Label>
               <div className="grid grid-cols-5 gap-2">
                 {CORES_DISPONIVEIS.map((c) => (
                   <button
                     key={c.cor}
                     type="button"
                     onClick={() => setBatchValue(c.cor)}
-                    className={`h-8 rounded border ${batchValue === c.cor ? "ring-2 ring-emerald-600" : ""}`}
+                    className={`h-8 rounded-[var(--ds-r-pill)] border border-[var(--ds-borda)] ${batchValue === c.cor ? "ring-2 ring-[var(--ds-acento)] ring-offset-2 ring-offset-[var(--ds-superficie)]" : ""}`}
                     style={{ backgroundColor: c.cor }}
                     title={c.nome}
                     aria-label={c.nome}
@@ -740,12 +736,11 @@ export default function SelecaoAreasMapa({
                 ))}
               </div>
               <div className="flex justify-end gap-2 pt-2">
-                <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setBatchType(null)}>
+                <Button variant="outline" size="sm" onClick={() => setBatchType(null)}>
                   Cancelar
                 </Button>
                 <Button
                   size="sm"
-                  className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700"
                   onClick={aplicarLote}
                   disabled={!batchValue || batchBusy}
                 >
@@ -756,24 +751,22 @@ export default function SelecaoAreasMapa({
           )}
           {batchType === "renumerar" && (
             <div className="space-y-2">
-              <Label className="text-xs">Iniciar numeração a partir de</Label>
+              <Label>Iniciar numeração a partir de</Label>
               <Input
                 value={startNumber}
                 onChange={(e) => setStartNumber(e.target.value.replace(/[^0-9]/g, ""))}
-                className="h-8 text-xs"
                 placeholder="1"
               />
-              <p className="text-[11px] text-slate-500">
+              <p className="text-xs text-[var(--ds-texto-3)]">
                 As áreas selecionadas serão ordenadas por Nome (A→Z) e receberão códigos sequenciais.
                 Conflitos com códigos existentes abortam sem aplicar.
               </p>
               <div className="flex justify-end gap-2 pt-2">
-                <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setBatchType(null)}>
+                <Button variant="outline" size="sm" onClick={() => setBatchType(null)}>
                   Cancelar
                 </Button>
                 <Button
                   size="sm"
-                  className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700"
                   onClick={aplicarRenumeracao}
                   disabled={!startNumber || batchBusy}
                 >

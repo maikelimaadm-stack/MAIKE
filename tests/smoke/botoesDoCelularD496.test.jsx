@@ -342,9 +342,7 @@ describe("F6: travas de tela", () => {
     expect(vermelhoSemPapel).toEqual({
       // o filtro ligado da barra antiga do registro (só no computador; no celular é o escolhido cinza)
       "src/components/lotes/LegacyRecordToolbar.jsx": 1,
-      // o ✕ pequeno sobre a miniatura da foto
-      "src/components/mapa/AcoesTarefa.jsx": 1,
-      "src/components/mapa/ComentariosTarefa.jsx": 1,
+      // D-PROD-541: o ✕ pequeno sobre a miniatura da foto (AcoesTarefa, ComentariosTarefa) passou ao token de erro.
     });
   });
 
@@ -354,11 +352,7 @@ describe("F6: travas de tela", () => {
       "src/components/dynamic/LayoutConfiguratorDialog.jsx": 2,
       // as abas da ficha antiga
       "src/components/lotes/LegacyTabs.jsx": 1,
-      // o ✕ pequeno sobre a miniatura da foto
-      "src/components/mapa/AcoesTarefa.jsx": 1,
-      "src/components/mapa/ComentariosTarefa.jsx": 1,
-      // o ✕ de dentro da etiqueta do responsável
-      "src/components/mapa/FormularioTarefaMapa.jsx": 1,
+      // D-PROD-541: o ✕ da miniatura da foto e o ✕ da etiqueta do responsável passaram aos tokens do tema.
     });
   });
 

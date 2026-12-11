@@ -423,7 +423,7 @@ export default function CancelarTransferenciaDeposito({ movimento, empresaId, es
       data-estado-cancelamento={cancelada ? "cancelada" : estado.habilitado ? (pendente ? "pendente" : "disponivel") : "sem-conexao"}
     >
       {semGatilho ? null : cancelada ? (
-        <p role="status" className="max-w-full text-[11px] leading-snug text-slate-600">
+        <p role="status" className="max-w-full text-xs leading-snug text-[var(--ds-texto-2)]">
           Transferência excluída.
         </p>
       ) : (
@@ -432,7 +432,7 @@ export default function CancelarTransferenciaDeposito({ movimento, empresaId, es
           type="button"
           variant="outline"
           size="sm"
-          className={`ds-botao--perigo h-8 text-xs ${estado.habilitado ? "text-red-700" : "text-slate-500"}`}
+          className={`ds-botao--perigo h-8 text-xs ${estado.habilitado ? "text-[var(--ds-erro)]" : "text-[var(--ds-texto-2)]"}`}
           disabled={!estado.habilitado}
           aria-describedby={estado.motivo ? idMotivo : undefined}
           onClick={(ev) => {
@@ -444,7 +444,7 @@ export default function CancelarTransferenciaDeposito({ movimento, empresaId, es
           Excluir transferência
         </Button>
         {estado.motivo ? (
-          <p id={idMotivo} className="max-w-full text-[11px] leading-snug text-slate-600">
+          <p id={idMotivo} className="max-w-full text-xs leading-snug text-[var(--ds-texto-2)]">
             {estado.motivo}
           </p>
         ) : null}
@@ -472,20 +472,20 @@ export default function CancelarTransferenciaDeposito({ movimento, empresaId, es
             </DialogDescription>
           </DialogHeader>
 
-          {!online ? <div role="alert" className="text-sm text-amber-800">{TEXTO_SEM_CONEXAO_TRANSFERENCIA}</div> : null}
-          {online && conferindo ? <div role="status" className="text-sm text-slate-500">Conferindo no servidor...</div> : null}
+          {!online ? <div role="alert" className="text-sm text-[var(--ds-aviso-texto)]">{TEXTO_SEM_CONEXAO_TRANSFERENCIA}</div> : null}
+          {online && conferindo ? <div role="status" className="text-sm text-[var(--ds-texto-2)]">Conferindo no servidor...</div> : null}
           {semPermissaoNoServidor ? (
-            <div role="alert" className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-xs text-amber-900">
+            <div role="alert" className="rounded-[var(--ds-r-campo)] border border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] px-2 py-1.5 text-xs text-[var(--ds-aviso-texto)]">
               {mensagemDaRecusaTransferencia("ACAO_NAO_PERMITIDA")}
             </div>
           ) : null}
           {naoEncontradaNoServidor && !desconhecido ? (
-            <div role="alert" data-testid="recusa-elegibilidade-transferencia" className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-xs text-amber-900">
+            <div role="alert" data-testid="recusa-elegibilidade-transferencia" className="rounded-[var(--ds-r-campo)] border border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] px-2 py-1.5 text-xs text-[var(--ds-aviso-texto)]">
               {mensagemDaRecusaTransferencia(ensaioErroCodigo)}
             </div>
           ) : null}
           {elegibilidade.isError && !semPermissaoNoServidor && !naoEncontradaNoServidor && !desconhecido ? (
-            <div role="alert" className="flex items-center justify-between gap-2 text-sm text-red-700">
+            <div role="alert" className="flex items-center justify-between gap-2 text-sm text-[var(--ds-erro)]">
               <span>Não foi possível conferir agora.</span>
               <Button type="button" variant="outline" size="sm" disabled={conferindo} onClick={() => elegibilidade.refetch()}>
                 Conferir de novo
@@ -493,14 +493,14 @@ export default function CancelarTransferenciaDeposito({ movimento, empresaId, es
             </div>
           ) : null}
           {e && !e.elegivel && !conferindo && !desconhecido ? (
-            <div role="alert" data-testid="recusa-elegibilidade-transferencia" className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-xs text-amber-900">
+            <div role="alert" data-testid="recusa-elegibilidade-transferencia" className="rounded-[var(--ds-r-campo)] border border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] px-2 py-1.5 text-xs text-[var(--ds-aviso-texto)]">
               {mensagemDaRecusaTransferencia(e.codigo, e.detalhes)}
             </div>
           ) : null}
 
           {(elegivelAgora || desconhecido) ? (
             <div className="space-y-2">
-              <div className="rounded-md border border-slate-200 bg-[#FAFCFE] px-2 py-1.5 text-xs text-slate-700">
+              <div className="rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] bg-[var(--ds-superficie-2)] px-2 py-1.5 text-xs text-[var(--ds-texto)]">
                 <div className="font-semibold">Efeito ao excluir</div>
                 <div>{`${origemNome}: +${fmtKg(quantidade)} ${unidade} (volta ao depósito de origem)`}</div>
                 <div>{`${destinoNome}: −${fmtKg(quantidade)} ${unidade} (sai do depósito de destino)`}</div>
@@ -512,12 +512,12 @@ export default function CancelarTransferenciaDeposito({ movimento, empresaId, es
                 </div>
               ) : null}
               {desconhecido ? (
-                <div role="alert" className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-xs text-amber-900">
+                <div role="alert" className="rounded-[var(--ds-r-campo)] border border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] px-2 py-1.5 text-xs text-[var(--ds-aviso-texto)]">
                   Sem confirmação do servidor. A exclusão pode ou não ter sido concluída. Reenvie: a MESMA operação é repetida e nunca é aplicada duas vezes.
                 </div>
               ) : null}
               {recusa ? (
-                <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-2 py-1.5 text-xs text-red-800">
+                <div role="alert" className="rounded-[var(--ds-r-campo)] border border-[var(--ds-erro-borda)] bg-[var(--ds-erro-fundo)] px-2 py-1.5 text-xs text-[var(--ds-erro)]">
                   {recusa}
                 </div>
               ) : null}
@@ -531,7 +531,7 @@ export default function CancelarTransferenciaDeposito({ movimento, empresaId, es
               </div>
             </div>
           ) : recusa && !(e && !e.elegivel && !conferindo) ? (
-            <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-2 py-1.5 text-xs text-red-800">
+            <div role="alert" className="rounded-[var(--ds-r-campo)] border border-[var(--ds-erro-borda)] bg-[var(--ds-erro-fundo)] px-2 py-1.5 text-xs text-[var(--ds-erro)]">
               {recusa}
             </div>
           ) : null}

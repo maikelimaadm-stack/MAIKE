@@ -574,9 +574,9 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
       // Mesma raiz da casca v12 (diálogo já no tamanho final, sem pular quando os dados chegam).
       <div className="mk-dp" translate="no">
         <div className="mk-dp__corpo mk-dp__corpo--cards">
-          <div className="rounded-lg border border-slate-200 bg-white p-4 flex items-center gap-3">
-            <div className="animate-spin w-5 h-5 border-2 border-emerald-600 border-t-transparent rounded-full" />
-            <span className="text-xs font-medium text-slate-700">Carregando detalhes do lote...</span>
+          <div className="rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-4 flex items-center gap-3">
+            <div className="animate-spin w-5 h-5 border-2 border-[var(--ds-acento)] border-t-transparent rounded-full" />
+            <span className="text-xs font-medium text-[var(--ds-texto)]">Carregando detalhes do lote...</span>
           </div>
         </div>
       </div>

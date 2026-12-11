@@ -6,6 +6,18 @@ import { fmtNum, fmtHa, fmtKg } from "../common/formatNumber";
 import { categoriaDoGrupo } from "@/domain/rebanho/nomeDoGrupo";
 import { TEXTO_UA, uaDoGrupo } from "@/domain/pastagem/unidadeAnimal";
 
+/**
+ * D-PROD-541 — cada insight tem um tom (positivo, erro, aviso, info, neutro): o cartão é a superfície do tema e só o
+ * ícone leva a cor do tom, sempre pelos tokens do design system (claro e escuro).
+ */
+const COR_DO_TOM = Object.freeze({
+  positivo: "text-[var(--ds-acento-texto)]",
+  erro: "text-[var(--ds-erro)]",
+  aviso: "text-[var(--ds-aviso-texto)]",
+  info: "text-[var(--ds-info)]",
+  neutro: "text-[var(--ds-texto-2)]",
+});
+
 export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplementacao, pontosReferencia = [], capacidades = null }) {
   const insights = useMemo(() => {
     const result = [];
@@ -33,7 +45,7 @@ export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplemen
     result.push({
       tipo: 'resumo',
       icone: BarChart3,
-      cor: 'text-emerald-700 bg-emerald-50 border-emerald-200',
+      cor: 'positivo',
       titulo: 'Resumo Geral',
       valores: [
         { label: 'Qtd. Animais', valor: totalCabecas },
@@ -46,7 +58,7 @@ export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplemen
     result.push({
       tipo: 'identificador',
       icone: TrendingUp,
-      cor: 'text-indigo-700 bg-indigo-50 border-indigo-200',
+      cor: 'info',
       titulo: 'Resumo por Identificador',
       lista: Object.entries(porIdentificador).sort((a, b) => b[1] - a[1]).map(([nome, qtd]) => `${nome}: ${qtd} cab`)
     });
@@ -54,7 +66,7 @@ export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplemen
     result.push({
       tipo: 'sexo',
       icone: Beef,
-      cor: 'text-sky-700 bg-sky-50 border-sky-200',
+      cor: 'info',
       titulo: 'Resumo por Sexo',
       lista: Object.entries(porSexo).sort((a, b) => b[1] - a[1]).map(([nome, qtd]) => `${nome}: ${qtd} cab`)
     });
@@ -62,7 +74,7 @@ export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplemen
     result.push({
       tipo: 'setor',
       icone: MapPin,
-      cor: 'text-violet-700 bg-violet-50 border-violet-200',
+      cor: 'info',
       titulo: 'Resumo por Setor',
       lista: Object.entries(porSetor).sort((a, b) => a[0].localeCompare(b[0])).map(([nome, qtd]) => `${nome}: ${qtd} cab`)
     });
@@ -94,7 +106,7 @@ export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplemen
       result.push({
         tipo: 'lotacao',
         icone: Beef,
-        cor: 'text-orange-700 bg-orange-50 border-orange-200',
+        cor: 'aviso',
         titulo: 'Lotação (cab/ha)',
         texto: `Média: ${fmtNum(lotacaoMediaRaw, 2)} cab/ha`,
         lista: areasMaisLotadas.map(a => `${a.nome}: ${a.lotacao} cab/ha (${a.cabecas} cab)`)
@@ -124,7 +136,7 @@ export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplemen
       result.push({
         tipo: 'alerta_lote_supl',
         icone: AlertTriangle,
-        cor: 'text-red-700 bg-red-50 border-red-200',
+        cor: 'erro',
         titulo: `Lotes Precisando de Suplementação (${lotesComAlertaSuplementacao.length})`,
         lista: lotesComAlertaSuplementacao.slice(0, 12)
       });
@@ -134,7 +146,7 @@ export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplemen
       result.push({
         tipo: 'alerta_supl',
         icone: Droplets,
-        cor: 'text-amber-700 bg-amber-50 border-amber-200',
+        cor: 'aviso',
         titulo: `Alertas de Cochos e Depósitos (${pontosComAlerta.length})`,
         lista: pontosComAlerta.slice(0, 12).map(p => `${p.nome}: ${p.descricao}`)
       });
@@ -155,7 +167,7 @@ export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplemen
     result.push({
       tipo: 'pontos_sem_suplementacao',
       icone: MapPin,
-      cor: 'text-slate-600 bg-[#FAFCFE] border-slate-200',
+      cor: 'neutro',
       titulo: `Pontos sem Suplementação (${pontosSemSuplementacao.length})`,
       lista: pontosSemSuplementacao.map((area) => area.nome)
     });
@@ -164,7 +176,7 @@ export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplemen
       result.push({
         tipo: 'pontos_alerta',
         icone: AlertTriangle,
-        cor: 'text-red-700 bg-red-50 border-red-200',
+        cor: 'erro',
         titulo: `Pontos de Alerta (${pontosComAlerta.length})`,
         lista: pontosComAlerta.map((p) => `${p.nome}: ${p.descricao}`)
       });
@@ -178,7 +190,7 @@ export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplemen
       result.push({
         tipo: 'depositos_saldo',
         icone: Droplets,
-        cor: 'text-amber-700 bg-amber-50 border-amber-200',
+        cor: 'aviso',
         titulo: `Atualização Saldo Depósitos (${depositosSaldo.length})`,
         lista: depositosSaldo.map((deposito) => deposito.nome_ponto || deposito.nome)
       });
@@ -201,7 +213,7 @@ export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplemen
       result.push({
         tipo: 'pesos',
         icone: TrendingUp,
-        cor: 'text-purple-700 bg-purple-50 border-purple-200',
+        cor: 'info',
         titulo: 'Peso Médio por Categoria',
         lista: pesosOrdenados.map(p => `${p.cat}: ${fmtNum(p.pesoMedio, 1)} kg (${fmtNum(p.cabecas)} cab)`)
       });
@@ -282,7 +294,7 @@ export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplemen
       result.push({
         tipo: 'ua_total',
         icone: Scale,
-        cor: 'text-violet-700 bg-violet-50 border-violet-200',
+        cor: 'info',
         titulo: `Unidade Animal (${TEXTO_UA})`,
         texto: `Taxa média: ${fmtNum(uaHaMedia, 2)} UA/ha${percentGeral !== null ? `  •  Utilização geral: ${fmtNum(percentGeral, 0)}%` : ''}`,
         valores: [
@@ -298,7 +310,7 @@ export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplemen
         result.push({
           tipo: 'lotacao',
           icone: Target,
-          cor: 'text-blue-700 bg-blue-50 border-blue-200',
+          cor: 'info',
           titulo: 'Lotação',
           valores: [
             { label: 'Lotação Ideal', valor: areasIdeais },
@@ -325,7 +337,7 @@ export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplemen
       result.push({
         tipo: 'ua_por_pasto',
         icone: Scale,
-        cor: 'text-violet-700 bg-violet-50 border-violet-200',
+        cor: 'info',
         titulo: 'UA por Pasto',
         lista: uaPorPastoSetor
       });
@@ -344,7 +356,7 @@ export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplemen
       result.push({
         tipo: 'categorias',
         icone: TrendingUp,
-        cor: 'text-blue-700 bg-blue-50 border-blue-200',
+        cor: 'info',
         titulo: 'Categorias de Manejo em Campo',
         lista: categoriasOrdenadas.map(([cat, qtd]) => `${cat}: ${qtd} cab`)
       });
@@ -358,33 +370,33 @@ export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplemen
       {insights.map((insight, idx) => {
         const Icon = insight.icone;
         return (
-          <Card key={idx} className={`border ${insight.cor.split(' ').slice(1).join(' ')} shadow-sm block`}>
+          <Card key={idx} className="block rounded-[var(--ds-r-card)] border-0 bg-[var(--ds-superficie)] shadow-[var(--ds-s1)]" data-tom={insight.cor}>
             <CardContent className="p-3">
               <div className="flex items-center gap-2 mb-2">
-                <Icon className={`w-4 h-4 ${insight.cor.split(' ')[0]}`} />
-                <span className="text-xs font-bold text-slate-900">{insight.titulo}</span>
+                <Icon className={`w-4 h-4 ${COR_DO_TOM[insight.cor] || COR_DO_TOM.neutro}`} />
+                <span className="text-sm font-semibold text-[var(--ds-texto)]">{insight.titulo}</span>
               </div>
 
               {insight.valores && (
                 <div className="grid grid-cols-2 gap-2">
                   {insight.valores.map((v, i) => (
-                    <div key={i} className="text-center p-1.5 bg-white/70 rounded">
-                      <div className="text-lg font-bold text-slate-900">{v.valor}</div>
-                      <div className="text-[10px] text-slate-600">{v.label}</div>
+                    <div key={i} className="rounded-[var(--ds-r-campo)] bg-[var(--ds-superficie-2)] p-1.5 text-center">
+                      <div className="text-lg font-bold text-[var(--ds-texto)]">{v.valor}</div>
+                      <div className="text-xs text-[var(--ds-texto-2)]">{v.label}</div>
                     </div>
                   ))}
                 </div>
               )}
 
               {insight.texto && (
-                <div className="text-xs font-semibold text-slate-700 mb-1">{insight.texto}</div>
+                <div className="text-xs font-semibold text-[var(--ds-texto-2)] mb-1">{insight.texto}</div>
               )}
 
               {insight.lista && (
                 <div className="space-y-1">
                   {insight.lista.map((item, i) => (
-                    <div key={i} className="text-[11px] text-slate-700 flex items-start gap-1.5">
-                      <span className="text-slate-400 mt-0.5">•</span>
+                    <div key={i} className="text-xs text-[var(--ds-texto)] flex items-start gap-1.5">
+                      <span className="text-[var(--ds-texto-3)] mt-0.5">•</span>
                       <span>{item}</span>
                     </div>
                   ))}
