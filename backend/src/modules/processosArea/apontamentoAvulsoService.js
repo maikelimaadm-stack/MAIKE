@@ -3,7 +3,7 @@
  *
  * - Fica na MESMA tabela do lançamento do planejamento (ApontamentoAtividade), com `processo_area_etapa_id` NULO e o
  *   pasto (`area_id`/`area_nome`) e o tipo (`tipo_atividade_id`/`tipo_atividade_nome`) gravados junto. Depende da migration
- *   20261219100000_atividades_avulsa — PENDENTE DO GO DO DONO. Antes dela, o banco não tem a coluna: a falha de coluna inexistente (P2022)
+ *   20261219100000_atividades_avulsa (D-PROD-531). Antes dela, o banco não tem a coluna: a falha de coluna inexistente (P2022)
  *   vira a recusa `avulso_indisponivel`, com frase clara (422), e nada é gravado.
  * - Não há processo nem etapa: não mexe em situação, conclusão nem CONCLUIDO/ABERTO, e o lançamento não tem data limite
  *   nem ordem. Por isso as regras de "terminou" e de ordem não se aplicam.
