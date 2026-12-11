@@ -14311,5 +14311,22 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - Links: rodapé da entrada, menu da conta no computador e seção "Privacidade e ajuda" na folha da conta do celular e no pop-up do iPhone.
   - Rewrites: `/excluir-conta` e também `/Excluir-Conta` (cada palavra em maiúscula). Em produção, as quatro rotas davam 404 porque a branch ainda não estava na `main`.
 
-<!-- Próxima decisão: D-PROD-511 -->
 
+## D-PROD-512 — Exclusão de conta e de organização dentro do app
+
+**Data:** 2026-12-10 · **Origem:** exigência das lojas de aplicativos: quem cria conta no app tem de poder excluí-la no app · **Migration:** `20261217100000_excluir_conta` (aditiva: `Usuario.excluido_em` e `Cliente.excluido_em`, anuláveis) · **Servidor:** novas rotas `/conta/*` · **Build novo do app:** não precisa (mesmo código do site)
+
+> **Nota de numeração:** a D-PROD-510 e a D-PROD-511 estão reservadas por outras sessões em paralelo; por isso esta decisão é a D-PROD-512 e o marcador abaixo fica em D-PROD-513.
+
+- **Decisão:**
+  1. **Autoexclusão:** qualquer usuário autenticado, mesmo sem permissão alguma, exclui a própria conta (`POST /conta/excluir`, corpo `{ confirmar: "EXCLUIR" }`). Não passa por `Permissao` nem por menu.
+  2. **Nada é apagado:** a linha do `Usuario` fica, anonimizada (nome "Usuário removido", login `removido-<id>`, senha inutilizável, `ativo=false`, `excluido_em`, sessões revogadas), porque os lançamentos apontam para ela por FK composta de autoria. Os lançamentos continuam, com o autor "Usuário removido". Só a `Permissao` individual da conta é apagada (preferência de menu da pessoa).
+  3. **Último administrador:** quem é o único administrador ativo da organização recebe 409 `CONTA_ULTIMO_ADMINISTRADOR`; precisa transferir a administração (pelo suporte, não há rota de papel — D-PROD-71) ou excluir a organização.
+  4. **Excluir a organização:** `POST /conta/organizacao/excluir`, só `papel_tenant='administrador'` (conferido no servidor), com o nome da organização digitado (espaços normalizados, caixa ignorada, acento confere). Marca `Cliente.excluido_em`, `ativo=false`, revoga as sessões e anonimiza todas as contas. Os dados da fazenda NÃO são apagados; o expurgo físico é passo operacional futuro, nunca automático.
+  5. **MAIKE Admin** não reativa organização excluída (409 `ADMIN_CLIENTE_EXCLUIDO`); a listagem mostra `excluido_em`.
+  6. **Idempotente:** repetir devolve sucesso sem efeito. Auditoria só com ids, ação e data.
+- **R14 (paridade):** a mesma tela "Minha conta" no app, no site no computador e no site no celular.
+- **Não muda:** os lançamentos, o rebanho, o mapa e as FKs de autoria.
+- **Relatório:** [`MAIKE-EXCLUIR-CONTA-D512-REPORT.md`](./MAIKE-EXCLUIR-CONTA-D512-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-513 -->

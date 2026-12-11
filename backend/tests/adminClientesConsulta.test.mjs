@@ -180,6 +180,7 @@ describe('lista e ficha', () => {
       'codigo',
       'criado_em',
       'empresas_total',
+      'excluido_em',
       'id',
       'nome',
       'usuarios_total',
@@ -243,7 +244,7 @@ describe('lista e ficha', () => {
     const r = await get(`/admin-maike/clientes/${a.cliente.id}`, headers);
     assert.equal(r.statusCode, 200);
     const corpo = r.json();
-    assert.deepEqual(Object.keys(corpo.cliente).sort(), ['ativo', 'atualizado_em', 'codigo', 'criado_em', 'id', 'nome']);
+    assert.deepEqual(Object.keys(corpo.cliente).sort(), ['ativo', 'atualizado_em', 'codigo', 'criado_em', 'excluido_em', 'id', 'nome']);
     assert.equal(corpo.cliente.codigo, 'fazenda-alfa');
     assert.deepEqual(corpo.contagens, { usuarios: 2, usuarios_ativos: 1, empresas: 1 });
     assert.equal(r.body.match(PROIBIDOS), null);

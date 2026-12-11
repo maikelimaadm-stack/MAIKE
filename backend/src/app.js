@@ -30,6 +30,7 @@ import { registrarAreaPastagemRoutes } from './modules/areas/areaPastagemRoutes.
 import { registrarAreaImportacaoRoutes } from './modules/areas/areaImportacaoRoutes.js';
 import { registrarMapGeographyRoutes } from './modules/mapGeography/mapGeographyRoutes.js';
 import { registrarUsuarioRoutes } from './modules/usuarios/usuarioRoutes.js';
+import { registrarContaRoutes } from './modules/conta/contaRoutes.js';
 import { registrarMarcaRoutes } from './modules/marcas/marcaRoutes.js';
 import { registrarUnidadeMedidaRoutes } from './modules/unidadesMedida/unidadeMedidaRoutes.js';
 import { registrarGrupoAtividadeRoutes } from './modules/gruposAtividade/grupoAtividadeRoutes.js';
@@ -212,6 +213,7 @@ export const construirApp = async (opcoes = {}) => {
   await app.register(registrarAreaImportacaoRoutes);
   await app.register(registrarMapGeographyRoutes);
   await app.register(registrarUsuarioRoutes);
+  await app.register(registrarContaRoutes);
   await app.register(registrarMarcaRoutes);
   await app.register(registrarUnidadeMedidaRoutes);
   await app.register(registrarGrupoAtividadeRoutes);

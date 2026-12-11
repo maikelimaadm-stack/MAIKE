@@ -312,6 +312,12 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // MAIKE-SITUACAO-CAPIM: EXPAND — 3 colunas anuláveis, sem DEFAULT, no CADCULTURAS (o crescimento do capim verde, mais
   // ou menos e seco: crescimento_aguas, crescimento_transicao e crescimento_seca). Nenhum ALTER COLUMN, CHECK, DROP ou DML.
   '20261216100000_cultura_situacao': '5a26f37b341f6ded351624e4dec182ba69f16ab9a5a1be011ffcf867d2808596',
+  // MAIKE-EXCLUIR-CONTA: EXPAND — 2 colunas anuláveis, sem DEFAULT, uma em cada tabela antiga ("Usuario"."excluido_em" e
+  // "Cliente"."excluido_em"). Nenhum ALTER COLUMN, CHECK, DROP, índice ou DML.
+  '20261217100000_excluir_conta': '0218b63db1d93e348e3b9dbb4e950d767183566809924bdb975de3fc71a49cab',
+  // MAIKE-DONO-ORGANIZACAO: EXPAND — 1 coluna anulável, sem DEFAULT e sem FK, na tabela antiga ("Cliente"."dono_usuario_id").
+  // Nenhum ALTER COLUMN, CHECK, DROP, índice ou DML (o dono efetivo, enquanto NULL, é resolvido no service).
+  '20261217200000_dono_organizacao': '27fbccd775a77802d3e38ee52af1425628a574c60c2d7fd9acf33b4722f84913',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
