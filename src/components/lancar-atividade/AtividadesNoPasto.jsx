@@ -15,7 +15,7 @@ import ListaDeLancadas, { DetalheDaLancada } from "@/components/lancar-atividade
 import { etapaComecada, fraseDaEtapa, fraseDoTipo, nomeDaEtapa, tiposEmOrdem } from "@/components/lancar-atividade/regrasDaTela";
 
 /**
- * D-PROD-535 — as Atividades de UM pasto (desenho aprovado), empilhadas nos Detalhes da Área (e na tela Atividades
+ * D-PROD-540 — as Atividades de UM pasto (desenho aprovado), empilhadas nos Detalhes da Área (e na tela Atividades
  * do menu, depois de escolher o pasto): os quadros no modelo dos Manejos do lote (`AcoesDoLote`) em três grupos —
  * "Do planejamento" (as etapas do pasto, pela data; frase em vermelho quando atrasada; Iniciar ou Continuar), "Nova
  * atividade" (os tipos ativos em ordem alfabética, cada um com a frase curta; abre o lançamento com o tipo e o pasto)

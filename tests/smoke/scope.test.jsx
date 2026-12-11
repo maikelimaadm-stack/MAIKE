@@ -77,7 +77,7 @@ describe('escopo do produto', () => {
     // +1 Formulações (D-PROD-203); +2 Funcionários e Serviços (D-PROD-207); −1 Funcionários (D-PROD-208: papel do parceiro);
     // +1 Culturas (D-PROD-215); +1 Estoque (D-PROD-255); −3 Tipos de Atividade, Lançamento de Atividades e Serviços
     // (D-PROD-383); +1 Tipos de Atividade (ATIVIDADES-A: voltou com cadastro novo); +1 Modelos de Processo (ATIVIDADES-B);
-    // +1 Processos (ATIVIDADES-C); +1 Início (D-PROD-504); +1 Minha conta (D-PROD-512); +1 Atividades (D-PROD-535).
+    // +1 Processos (ATIVIDADES-C); +1 Início (D-PROD-504); +1 Minha conta (D-PROD-512); +1 Atividades (D-PROD-540).
     expect(scope.allowedPages).toHaveLength(35);
   });
 

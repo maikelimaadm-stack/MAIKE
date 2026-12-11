@@ -33,7 +33,7 @@ const PAGINAS_COLISAO_HISTORICA = [
  * Atividade, D-PROD-190; trocado por Lançamento de Atividades, D-PROD-200; +1 Formulações, D-PROD-203;
  * +2 Funcionários e Serviços, D-PROD-207; −1 Funcionários, papel do parceiro, D-PROD-208;
  * +1 Culturas, D-PROD-215; +1 Estoque, D-PROD-255; −3 Tipos de Atividade, Lançamento de Atividades e Serviços,
- * D-PROD-383; +1 Tipos de Atividade, ATIVIDADES-A: voltou com cadastro novo; +1 Modelos de Processo, ATIVIDADES-B; +1 Processos, ATIVIDADES-C; +1 Início, D-PROD-504; +1 Minha conta, D-PROD-512; +1 Atividades, D-PROD-535: 35).
+ * D-PROD-383; +1 Tipos de Atividade, ATIVIDADES-A: voltou com cadastro novo; +1 Modelos de Processo, ATIVIDADES-B; +1 Processos, ATIVIDADES-C; +1 Início, D-PROD-504; +1 Minha conta, D-PROD-512; +1 Atividades, D-PROD-540: 35).
  */
 const TODAS_PAGINAS_SPA = [
   // D-PROD-512: Minha conta (excluir a conta), fora do menu.
@@ -65,7 +65,7 @@ const TODAS_PAGINAS_SPA = [
   'ModelosProcesso',
   // ATIVIDADES-C: Processos (o modelo aplicado nas áreas).
   'ProcessosArea',
-  // D-PROD-535: Atividades (menu Manejo).
+  // D-PROD-540: Atividades (menu Manejo).
   'LancarAtividade',
   'UnidadesMedida',
   'Usuarios',

@@ -16,7 +16,7 @@ import {
 } from "@/components/lancar-atividade/regrasDaTela";
 
 /**
- * D-PROD-535 — "Lançadas" (desenho aprovado): o filtro Todas / Planejado / Sem planejamento e as lançadas por mês,
+ * D-PROD-540 — "Lançadas" (desenho aprovado): o filtro Todas / Planejado / Sem planejamento e as lançadas por mês,
  * com o total de ha do mês. Cada linha: o dia, o tipo, a origem (Planejado · Etapa N ou Sem planejamento) e a
  * quantidade. Tocar na linha abre o detalhe (Voltar / Excluir / Editar). `comPasto` mostra o pasto na linha (a tela do
  * menu, que lista todos os pastos).

@@ -8,7 +8,7 @@ import AtividadesNoPasto from "@/components/lancar-atividade/AtividadesNoPasto";
 import { RAIZ_ATIVIDADES, useLancarAtividadeDados } from "@/components/lancar-atividade/useLancarAtividadeDados";
 
 /**
- * D-PROD-535 — a tela "Atividades" empilhada nos Detalhes da Área (pílula "Atividades"): os quadros do pasto, as
+ * D-PROD-540 — a tela "Atividades" empilhada nos Detalhes da Área (pílula "Atividades"): os quadros do pasto, as
  * lançadas e o lançamento por cima. Os dados do lançamento só são lidos quando a tela abre.
  * @param {{ area: { id: string|number, nome?: string }, onSair: () => void }} props
  */

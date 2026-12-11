@@ -301,7 +301,7 @@ export default function MapaGeral({ ativo = true } = {}) {
     );
   }, [acessoTotalTelas, permissaoAtual]);
 
-  // D-PROD-535: a pílula "Atividades" dos Detalhes da Área: quem vê a tela Atividades (menu Manejo). Lançar, editar e
+  // D-PROD-540: a pílula "Atividades" dos Detalhes da Área: quem vê a tela Atividades (menu Manejo). Lançar, editar e
   // excluir lá dentro seguem as ações da mesma tela.
   const podeAtividadesNoMapa = useMemo(
     () => acessoTotalTelas || canPerformAction(permissaoAtual, TELA_LANCAR_ATIVIDADE, MODULO_LANCAR_ATIVIDADE, "visualizar"),

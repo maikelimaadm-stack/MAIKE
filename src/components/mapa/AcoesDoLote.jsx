@@ -13,7 +13,7 @@ import "@/styles/acoes-lote-modulos.css";
  * no celular os quadros ficam 2 por linha, com o ícone num quadrado claro à
  * esquerda. A frase é só visual: o nome acessível continua `rotulo || nome`.
  *
- * D-PROD-535 (opcional, para as Atividades do pasto): `manterOrdem` no grupo deixa os quadros na ordem recebida (as
+ * D-PROD-540 (opcional, para as Atividades do pasto): `manterOrdem` no grupo deixa os quadros na ordem recebida (as
  * etapas do planejamento vêm pela data); `fraseAlerta` deixa a frase em vermelho (etapa atrasada); `chave` separa
  * dois quadros de mesmo nome; `testId` marca o quadro. Sem eles, nada muda nos lançamentos do lote.
  *

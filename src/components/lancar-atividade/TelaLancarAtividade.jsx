@@ -41,7 +41,7 @@ import {
 } from "@/components/lancar-atividade/regrasDaTela";
 
 /**
- * D-PROD-535 — "Lançar atividade" no desenho aprovado: tela cheia (no computador, diálogo), com o cartão fixo do
+ * D-PROD-540 — "Lançar atividade" no desenho aprovado: tela cheia (no computador, diálogo), com o cartão fixo do
  * serviço (a etapa do planejamento ou o tipo da Nova atividade, travados), a Data no campo de calendário (no iPhone,
  * o do sistema), a Área feita (opcional) "de 🔒" com "Usar o que falta", "Terminou a etapa" (só do planejamento) e Produtos,
  * Máquinas e Mão de obra em linhas curtas numeradas; cada item abre a sua tela cheia por cima (‹ volta). Sem resumo

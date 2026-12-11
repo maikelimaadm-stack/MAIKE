@@ -4,7 +4,7 @@ import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
 import { useListaDoSistema, LIMITE_SEM_PESQUISA } from "@/lib/nativo/listaDoSistema";
 
 /**
- * D-PROD-535 — o campo de escolha do lançamento de atividades (Produto, Depósito, Unidade, Máquina, Implemento,
+ * D-PROD-540 — o campo de escolha do lançamento de atividades (Produto, Depósito, Unidade, Máquina, Implemento,
  * Pessoa): o mesmo campo do pasto dos lançamentos de lote (`EscolhaPasto`: rótulo em cima, valor, chevron) que abre a
  * folha com a pesquisa e as linhas (nome e, embaixo, o detalhe). No iPhone a lista é a do sistema (D-PROD-485), com a
  * mesma pesquisa e o detalhe; no site e no Android, a folha da página. `travado` mostra o valor com o cadeado, sem

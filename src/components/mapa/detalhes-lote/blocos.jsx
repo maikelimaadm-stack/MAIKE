@@ -825,7 +825,7 @@ BotaoFiltro.displayName = "BotaoFiltro";
 
 /**
  * @typedef {{ chave?: string, rotulo: string, icone?: IconeLucide | React.ComponentType<any>, onClick?: () => void, desabilitado?: boolean, title?: string, principal?: boolean, selo?: React.ReactNode, seloAlerta?: boolean, testId?: string }} Pilula
- *   `selo` (D-PROD-535, opcional): o número ao lado do nome (ex.: etapas pendentes das Atividades); `seloAlerta` o
+ *   `selo` (D-PROD-540, opcional): o número ao lado do nome (ex.: etapas pendentes das Atividades); `seloAlerta` o
  *   deixa vermelho (alguma atrasada). Sem selo, a pílula é a de sempre.
  */
 

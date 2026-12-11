@@ -14311,11 +14311,11 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - Links: rodapé da entrada, menu da conta no computador e seção "Privacidade e ajuda" na folha da conta do celular e no pop-up do iPhone.
   - Rewrites: `/excluir-conta` e também `/Excluir-Conta` (cada palavra em maiúscula). Em produção, as quatro rotas davam 404 porque a branch ainda não estava na `main`.
 
-## D-PROD-535 — Atividades no desenho aprovado: pílula no pasto, quadros, Lançadas e o lançamento em tela cheia
+## D-PROD-540 — Atividades no desenho aprovado: pílula no pasto, quadros, Lançadas e o lançamento em tela cheia
 
 **Data:** 2026-12-11 · **Origem:** pedido do proprietário: o lançamento de atividades no desenho aprovado (v7 a v16 do protótipo), com as peças e o jeito de gravar que o sistema já tem; empilhado sobre o PR de configuração (D-PROD-531) · **Build novo do app:** não precisa (só página: chega pela atualização automática)
 
-> **Numeração:** nasceu D-PROD-531. A `main` deu a D-PROD-530 à pesquisa no teclado (PR #629), a config desta tela passou a D-PROD-531 e a D-PROD-532 está reservada pela PR #630 (outra sessão); depois foi D-PROD-533, que a PR #631 (voltar no celular) também usa e a `main` atribui a ela; a `main` deu a D-PROD-534 à PR #632 (senha). Esta é a **D-PROD-535** e o marcador passa a D-PROD-536.
+> **Numeração:** nasceu D-PROD-531. A `main` deu a D-PROD-530 à pesquisa no teclado (PR #629), a config desta tela passou a D-PROD-531 e a D-PROD-532 está reservada pela PR #630 (outra sessão); depois foi D-PROD-533, que a PR #631 (voltar no celular) também usa e a `main` atribui a ela; a `main` deu a D-PROD-534 à PR #632 (senha). Antes do merge, a D-PROD-535 a D-PROD-539 já estavam reservadas por PRs abertas (#633 a #638 e #646). Esta é a **D-PROD-540** e o marcador passa a D-PROD-541.
 
 - **Decisão:**
   1. **Mapa → Detalhes da Área:** nova pílula "Atividades" (só com a tela `pec-lancar-atividade`, ação Visualizar), com o número das etapas pendentes do pasto; o número fica vermelho quando alguma está atrasada. A pílula empilha a tela "Atividades do pasto" (`CascaDetalhe`), como as outras pílulas.
@@ -14348,7 +14348,7 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - A tela cheia valeria também para os lançamentos pecuários (não mudou aqui).
   - O "Lançar etapa" da tela Planejamento (`ProcessosArea`) continua no formulário antigo.
   - O saldo e os lotes vêm das consultas do Estoque: quem não tem permissão no Estoque vê os depósitos sem saldo, e o lote "sai pelo vencimento".
-- Relatório: `MAIKE-ATIVIDADES-VISUAL-D535-REPORT.md`.
+- Relatório: `MAIKE-ATIVIDADES-VISUAL-D540-REPORT.md`.
 
 ## D-PROD-534 — Senha: o administrador redefine a senha em Usuários, e Alterar senha e Sair dos outros aparelhos na Minha conta
 
@@ -14587,4 +14587,4 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Não muda:** os lançamentos, o rebanho, o mapa e as FKs de autoria.
 - **Relatório:** [`MAIKE-EXCLUIR-CONTA-D512-REPORT.md`](./MAIKE-EXCLUIR-CONTA-D512-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-536 -->
+<!-- Próxima decisão: D-PROD-541 -->

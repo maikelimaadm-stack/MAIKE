@@ -1,5 +1,5 @@
 /**
- * D-PROD-535 — as regras de tela do lançamento de atividades (desenho aprovado): frase da etapa, depósitos do produto,
+ * D-PROD-540 — as regras de tela do lançamento de atividades (desenho aprovado): frase da etapa, depósitos do produto,
  * barra do saldo, unidade convertida, lotes automáticos pelo vencimento e escolhidos, lançadas por mês. Dados sintéticos.
  */
 import { describe, expect, it } from "vitest";

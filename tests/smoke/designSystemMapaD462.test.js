@@ -56,7 +56,7 @@ describe("M1: arquivo e higiene", () => {
 describe("M2: o lançamento é o painel", () => {
   const ui = ler("src/components/lotes/LancamentoLoteUi.jsx");
   it("só o lançamento (não só leitura, não amplo, não a folha de consulta)", () => {
-    // D-PROD-535: o lançamento em tela cheia (atividades, opt-in `telaCheia`) também não é painel.
+    // D-PROD-540: o lançamento em tela cheia (atividades, opt-in `telaCheia`) também não é painel.
     expect(ui).toContain("const painel = !somenteLeitura && !amplo && !folhaConsulta && !telaCheia;");
     expect(ui).toContain('painel && "mk-ll-dlg--painel"');
     expect(ui).toContain('painel && "mk-ll-scrim--painel"');

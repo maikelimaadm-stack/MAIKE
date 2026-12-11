@@ -1,6 +1,6 @@
-# MAIKE-ATIVIDADES-VISUAL — o lançamento de atividades no desenho aprovado (D-PROD-535)
+# MAIKE-ATIVIDADES-VISUAL — o lançamento de atividades no desenho aprovado (D-PROD-540)
 
-**Data:** 2026-12-11 · **Decisão:** D-PROD-535 · **Base:** PR de configuração (D-PROD-531) · **Build novo do app:** não precisa
+**Data:** 2026-12-11 · **Decisão:** D-PROD-540 · **Base:** PR de configuração (D-PROD-531) · **Build novo do app:** não precisa
 
 ## Pedido
 
@@ -46,7 +46,7 @@ A gravação é a mesma mutação da tela Atividades (`useLancarAtividadeDados.s
 
 ## Testes
 
-- `tests/smoke/lancarAtividadeVisualD535.test.jsx` (17):
+- `tests/smoke/lancarAtividadeVisualD540.test.jsx` (17):
   - fluxo pasto → pílula → quadros → lançar (sem planejamento e da etapa);
   - unidade convertida (`= 750 kg no estoque` e o envio);
   - depósito só com o produto;
@@ -56,7 +56,7 @@ A gravação é a mesma mutação da tela Atividades (`useLancarAtividadeDados.s
   - "Adicionar e incluir outro";
   - Lançadas com filtro, Excluir e Editar;
   - tela do menu com "+ Nova".
-- `tests/smoke/lancarAtividadeRegrasD535.test.js` (19): as regras puras (frase da etapa, depósitos, saldo, unidade, lotes, lançadas por mês).
+- `tests/smoke/lancarAtividadeRegrasD540.test.js` (19): as regras puras (frase da etapa, depósitos, saldo, unidade, lotes, lançadas por mês).
 - `scope.test.jsx` e `vercelSpaRoutes.test.js` contam a página nova (35).
 
 ## Não muda
