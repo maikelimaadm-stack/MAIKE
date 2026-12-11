@@ -14554,7 +14554,8 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Decisão:**
   1. Nas telas do Financeiro (lançamentos, contas, consultas, resumos), do Patrimônio, do Abastecimento e da Gestão (centros, naturezas, parceiros), as cores fixas (Tailwind `red/amber/emerald/blue/orange/slate`, `bg-white`, hex solto e reservas frias `var(--mg-*,#…)`) passam aos tokens do Design System (`--ds-erro-*`, `--ds-aviso-*`, `--ds-info-*`, `--ds-acento-*`, `--ds-superficie*`, `--ds-texto*`, `--ds-borda`, `--ds-linha`): o mesmo cinza, a mesma linha e o mesmo aviso em todas as telas e no tema escuro.
   2. Cartões e avisos dessas telas com o raio do cartão do DS (`--ds-r-card`); campos com o do campo (`--ds-r-campo`).
-  3. Lista curta (até 8 opções) nos campos de escolha da área abre sem "Pesquisar…"; lista longa mantém a pesquisa.
+  3. Lista curta (até 8 opções) nos campos de escolha da área abre sem "Pesquisar…"; lista longa mantém a pesquisa. O `CampoSelect` (`GestaoFormParts.jsx`) deixa de forçar a pesquisa, o que troca a parte "Pesquisar… em toda lista" da D-PROD-172 e vale também para os campos do Estoque que usam a mesma peça.
+  4. Botão principal no verde do sistema com letra escura e botão de perigo no vermelho claro do DS também no computador, como já são no celular; Natureza pai com ✓ à esquerda.
 - **Só visual:** mesmas telas, regras, cálculos, salvamento, rótulos e menus. As peças base (pop-up preso ao campo, interruptor) são de outra missão e não mudam aqui. Igual no app e no site (R14) e no iPhone e no Android (R15).
 - **Numeração:** número reservado para esta missão (a `main` indica `Próxima decisão: D-PROD-535` e as PRs abertas reservam da D-PROD-535 à D-PROD-544). O marcador passa a D-PROD-546. Conferir de novo antes do merge (regra A5).
 - **Relatório:** [`MAIKE-VISUAL-FINANCEIRO-D545-REPORT.md`](./MAIKE-VISUAL-FINANCEIRO-D545-REPORT.md).
