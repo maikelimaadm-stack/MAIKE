@@ -1,0 +1,16 @@
+/* G4: somente propriedades temporais; dimensões, posições finais e identidade continuam no G3. */
+:root { --ds-motion-surface-duration: 160ms; }
+:root:not([data-ds-generation="g3"]) :where([data-ds-surface]) {
+  animation-duration: var(--ds-motion-surface-duration) !important;
+  transition-duration: var(--ds-motion-surface-duration);
+}
+:root[data-ds-motion="reduced"] :where([data-ds-surface], [data-ds-interaction], [data-ds-surface] *) {
+  animation-duration: .01ms !important;
+  transition-duration: 0s !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root :where([data-ds-surface], [data-ds-interaction], [data-ds-surface] *) {
+    animation-duration: .01ms !important;
+    transition-duration: 0s !important;
+  }
+}

@@ -1,3 +1,4 @@
+import { chavePodeMudar } from "@/lib/designSystem/contratos";
 import React from "react";
 
 /**
@@ -26,7 +27,7 @@ export default function ChaveDoSistema({ id = undefined, checked, disabled = fal
       disabled={disabled}
       data-testid={testId}
       onChange={(e) => {
-        if (!soLeitura && !disabled) onChange(e.target.checked);
+        if (chavePodeMudar(disabled, onChange)) onChange(e.target.checked);
       }}
     />
   );

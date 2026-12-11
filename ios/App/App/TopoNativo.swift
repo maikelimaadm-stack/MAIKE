@@ -147,7 +147,7 @@ final class TopoDoSistema {
         barra.tintAdjustmentMode = ligada ? .dimmed : .automatic
         let alvo: CGFloat = ligada ? max(0.15, 1 - min(quanto, 1)) : 1
         guard abs(barra.alpha - alvo) > 0.01 else { return }
-        UIView.animate(withDuration: 0.2, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
+        UIView.animate(withDuration: PoliticaMotionNativa.duracao, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
             self.barra.alpha = alvo
         }
     }

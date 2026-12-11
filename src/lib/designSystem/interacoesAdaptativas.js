@@ -2,6 +2,7 @@
  * Apresentação compartilhada de toque/teclado. Não cria cliques, não muda valores,
  * não chama bridges e não escreve dados. Os hápticos existentes continuam com seu dono.
  */
+import { aplicarAdaptadorDs } from './adaptadores';
 import { lerPerfilDeInteracaoDoHost } from '@/config/runtimeConfig';
 
 /** @typedef {'web'|'ios'|'android'|'windows'} PerfilInteracao */
@@ -27,6 +28,7 @@ export function ligarInteracoesAdaptativas({
   const janela = documento.defaultView;
   if (!janela || typeof janela.matchMedia !== 'function') return () => {};
   const raiz = documento.documentElement;
+  const restaurarTokens = aplicarAdaptadorDs(raiz, perfil);
   const anterior = raiz.getAttribute('data-ds-interacao-host');
   raiz.setAttribute('data-ds-interacao-host', perfil);
   const reduzido = janela.matchMedia('(prefers-reduced-motion: reduce)');
@@ -81,7 +83,7 @@ export function ligarInteracoesAdaptativas({
 
   /** @param {string} chave @param {HTMLElement} elemento @param {number} x @param {number} y */
   const iniciar = (chave, elemento, x, y) => {
-    if (encerrado || reduzido.matches || pressoes.has(chave)) return;
+    if (encerrado || reduzido.matches || raiz.dataset.dsMotion === 'reduced' || raiz.dataset.dsGeneration === 'g3' || pressoes.has(chave)) return;
     if (janela.CSS?.supports && !janela.CSS.supports('translate', '0 1px')) return;
     const estilo = janela.getComputedStyle(elemento);
     const duracao = parseFloat(estilo.getPropertyValue('--ds-motion-press-duration')) || 0;
@@ -153,8 +155,14 @@ export function ligarInteracoesAdaptativas({
     else reduzido.removeListener?.(cancelarTudo);
     if (anterior === null) raiz.removeAttribute('data-ds-interacao-host');
     else raiz.setAttribute('data-ds-interacao-host', anterior);
+    restaurarTokens();
     instancias.delete(documento);
   };
   instancias.set(documento, desligar);
   return desligar;
+}
+
+/** O Lab reinicia somente o controlador do seu documento isolado, nunca o host. @param {Document} documento */
+export function desligarInteracoesDoDocumento(documento) {
+  instancias.get(documento)?.();
 }

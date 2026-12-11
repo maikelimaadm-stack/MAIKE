@@ -351,7 +351,7 @@ final class ListaDeOpcoes: UIViewController, UITableViewDataSource, UITableViewD
     }
 
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
-        tableView.deselectRow(at: indexPath, animated: true)
+        tableView.deselectRow(at: indexPath, animated: PoliticaMotionNativa.animar)
         switch secoes[indexPath.section].linhas[indexPath.row] {
         case .aviso:
             return
@@ -390,9 +390,9 @@ final class ListaDeOpcoes: UIViewController, UITableViewDataSource, UITableViewD
         let folha: UIViewController = navigationController ?? self
         // Quem apresentou fecha a folha e o que estiver por cima dela (a pesquisa ativa).
         if let dono = folha.presentingViewController {
-            dono.dismiss(animated: true)
+            dono.dismiss(animated: PoliticaMotionNativa.animar)
         } else {
-            folha.dismiss(animated: true)
+            folha.dismiss(animated: PoliticaMotionNativa.animar)
         }
     }
 
@@ -418,6 +418,6 @@ enum FolhaDaLista {
             folha.prefersScrollingExpandsWhenScrolledToEdge = true
         }
         navegacao.presentationController?.delegate = lista
-        dono.present(navegacao, animated: true)
+        dono.present(navegacao, animated: PoliticaMotionNativa.animar)
     }
 }

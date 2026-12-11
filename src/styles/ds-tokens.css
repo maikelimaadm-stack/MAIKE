@@ -133,25 +133,6 @@
   --ds-motion-return-curve: ease-out;
   --ds-motion-drag-tolerance: 8px;
 }
-[data-ds-interacao-host="ios"] {
-  --ds-motion-press-duration: 110;
-  --ds-motion-return-duration: 220;
-  --ds-motion-press-offset: 1.25px;
-  --ds-motion-return-curve: cubic-bezier(.2,.9,.3,1.15);
-}
-[data-ds-interacao-host="android"] {
-  --ds-motion-press-duration: 75;
-  --ds-motion-return-duration: 150;
-  --ds-motion-press-offset: .8px;
-  --ds-motion-return-curve: cubic-bezier(.2,0,0,1);
-}
-/* Perfil de demonstração; não selecionado automaticamente em browser Windows. */
-[data-ds-interacao-host="windows"] {
-  --ds-motion-press-duration: 80;
-  --ds-motion-return-duration: 140;
-  --ds-motion-press-offset: .5px;
-  --ds-motion-return-curve: cubic-bezier(.1,.9,.2,1);
-}
 @media (prefers-reduced-motion: reduce) {
   :root {
     --ds-motion-press-duration: 0;

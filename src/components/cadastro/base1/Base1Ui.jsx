@@ -168,7 +168,6 @@ export function B1Popover({
         </PopoverAnchor>
       ) : null}
       {trigger ? <PopoverTrigger asChild>{trigger}</PopoverTrigger> : null}
-      {/* @ts-expect-error PopoverContent forwardRef sem props tipadas no ui/popover */}
       <PopoverContent
         align={align}
         sideOffset={6}

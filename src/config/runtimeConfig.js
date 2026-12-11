@@ -258,3 +258,7 @@ export const lerPerfilDeInteracaoDoHost = () => {
     return 'web';
   }
 };
+
+/** Build técnico isolado; nunca derivado de query string, storage ou user-agent. */
+export const DESIGN_LAB_BUILD = import.meta.env.MAIKE_DESIGN_LAB === true;
+export const designLabDisponivel = () => DESIGN_LAB_BUILD;

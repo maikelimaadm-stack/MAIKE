@@ -1,6 +1,14 @@
 import UIKit
 import Capacitor
 
+/// Política única das transições UIKit. A preferência é consultada a cada apresentação, não congelada no boot.
+/// Não cria animações web nem altera a ação ou a geometria dos controles.
+enum PoliticaMotionNativa {
+    static var animar: Bool { !UIAccessibility.isReduceMotionEnabled }
+    static var duracao: TimeInterval { animar ? 0.2 : 0 }
+}
+
+
 // D-PROD-480 — no iPhone, a barra de baixo é a do sistema.
 //
 // A página manda a lista de abas (as mesmas do site e do Android), qual está ativa e se a barra aparece.
@@ -150,7 +158,7 @@ final class CasaViewController: UIViewController, UITabBarControllerDelegate {
         barra.tintAdjustmentMode = ligada ? .dimmed : .automatic
         let alvo: CGFloat = ligada ? max(0.15, 1 - min(quanto, 1)) : 1
         guard abs(barra.alpha - alvo) > 0.01 else { return }
-        UIView.animate(withDuration: 0.2, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
+        UIView.animate(withDuration: PoliticaMotionNativa.duracao, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
             barra.alpha = alvo
         }
     }

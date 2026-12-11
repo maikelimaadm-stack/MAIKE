@@ -1,3 +1,4 @@
+import { chavePodeMudar } from "@/lib/designSystem/contratos";
 import React from "react";
 import { cn } from "@/lib/utils";
 import ChaveDoSistema from "@/components/common/ChaveDoSistema";
@@ -52,7 +53,7 @@ export default function B1Switch({
         className="b1-switch"
         data-testid={testId}
         onClick={() => {
-          if (!readOnly && !disabled) onChange(!checked);
+          if (chavePodeMudar(disabled, onChange)) onChange(!checked);
         }}
       >
         <span className="b1-switch__thumb" aria-hidden />

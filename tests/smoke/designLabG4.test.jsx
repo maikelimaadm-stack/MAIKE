@@ -1,0 +1,76 @@
+import React from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import DesignLab from '@/components/design-lab/DesignLab';
+import { ADAPTADORES_DS, aplicarAdaptadorDs, adaptadorDs } from '@/lib/designSystem/adaptadores';
+import { chavePodeMudar, pressaoDsTemDono } from '@/lib/designSystem/contratos';
+import { lerPerfilDeInteracaoDoHost } from '@/config/runtimeConfig';
+import { designLabDisponivel } from '@/lib/designSystem/laboratorio';
+import { desligarInteracoesDoDocumento } from '@/lib/designSystem/interacoesAdaptativas';
+
+beforeEach(() => {
+  window.history.replaceState({}, '', '/designlab');
+  vi.stubGlobal('matchMedia', vi.fn(() => ({matches:false,addEventListener:vi.fn(),removeEventListener:vi.fn()})));
+});
+afterEach(() => {cleanup();desligarInteracoesDoDocumento(document);vi.unstubAllGlobals();window.history.replaceState({},'','/');document.documentElement.removeAttribute('data-ds-motion');document.documentElement.removeAttribute('data-ds-generation');});
+
+function escolher(label,opcao) { fireEvent.click(screen.getByRole('combobox',{name:label,exact:true})); fireEvent.click(screen.getByRole('option',{name:opcao,exact:true})); }
+
+describe('Design Lab G4', () => {
+  it('é fechado por padrão no build comum', () => expect(designLabDisponivel()).toBe(false));
+  it('muda o perfil somente nos documentos de comparação, sem alterar o host real', () => {
+    render(<DesignLab/>);
+    escolher('Perfil de apresentação','Windows');
+    expect(screen.getByTitle('Comparação G4').getAttribute('src')).toContain('platform=windows');
+    expect(lerPerfilDeInteracaoDoHost()).toBe('web');
+    expect(document.documentElement.dataset.dsInteracaoHost).not.toBe('windows');
+    expect(screen.getByRole('button',{name:'Testar menu UIKit no host real'})).toBeDisabled();
+  });
+  it('mantém tema, redução e velocidade explícitos nos dois painéis', () => {
+    render(<DesignLab/>);
+    escolher('Tema do laboratório','Escuro');
+    escolher('Movimento','Reduzir movimento');
+    escolher('Velocidade da animação','Câmera lenta · ⅓×');
+    for(const g of ['G3','G4']) expect(screen.getByTitle('Comparação '+g).getAttribute('src')).toContain('theme=escuro&motion=reduced&speed=3');
+  });
+  it('usa os campos, filtros, chave e ações reais sem invocar persistência', () => {
+    window.history.replaceState({},'','/designlab?panel=g4&platform=ios');render(<DesignLab/>);
+    fireEvent.click(screen.getByRole('button',{name:'Ação principal'}));
+    expect(screen.getByText('Cliques únicos: 1')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('switch',{name:'Ativar amostra'}));
+    expect(screen.getByRole('switch',{name:'Ativar amostra'})).toHaveAttribute('aria-checked','true');
+    fireEvent.change(screen.getByRole('textbox',{name:'Filtrar pastos'}),{target:{value:'NORTE'}});
+    expect(screen.getByText('PASTO NORTE')).toBeInTheDocument();expect(screen.queryByText('PASTO SUL')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button',{name:'Mostrar erro'}));
+    expect(screen.getByRole('alert')).toHaveTextContent('Informe o nome');
+  });
+  it('limpa tokens e listeners ao desmontar a amostra e não aceita plataforma desconhecida', () => {
+    const antes=document.documentElement.style.getPropertyValue('--ds-motion-return-duration');
+    window.history.replaceState({},'','/designlab?panel=g4&platform=inexistente');
+    const {unmount}=render(<DesignLab/>);
+    expect(document.documentElement.dataset.dsInteracaoHost).toBe('web');unmount();
+    expect(document.documentElement.style.getPropertyValue('--ds-motion-return-duration')).toBe('130');
+    expect(document.documentElement.dataset.dsInteracaoHost).toBe('web');
+  });
+  it('G3 não instala o controlador G4 nem troca o resolver do host',()=>{
+    window.history.replaceState({},'','/designlab?panel=g3&platform=ios');render(<DesignLab/>);
+    expect(document.documentElement.dataset.dsGeneration).toBe('g3');expect(lerPerfilDeInteracaoDoHost()).toBe('web');
+  });
+});
+describe('adaptadores e contrato da chave',()=>{
+  it.each(Object.keys(ADAPTADORES_DS))('restaura tokens com perfil %s',p=>{
+    const r=document.createElement('div');r.style.setProperty('--ds-motion-press-duration','99','important');
+    const priority=r.style.getPropertyPriority('--ds-motion-press-duration');
+    const stop=aplicarAdaptadorDs(r,p,0);expect(r.style.getPropertyValue('--ds-motion-press-offset')).toBe('0px');
+    stop();expect(r.style.getPropertyValue('--ds-motion-press-duration')).toBe('99');expect(r.style.getPropertyPriority('--ds-motion-press-duration')).toBe(priority);expect(r.style.getPropertyValue('--ds-motion-return-duration')).toBe('');
+  });
+  it('cede a pressão marcada a um único dono e mantém o legado para G3 e controles não migrados',()=>{
+    const doc=document.implementation.createHTMLDocument();const button=doc.createElement('button');
+    button.dataset.dsInteraction='button';expect(pressaoDsTemDono(button,doc)).toBe(false);
+    doc.documentElement.dataset.dsInteracaoHost='web';expect(pressaoDsTemDono(button,doc)).toBe(true);
+    doc.documentElement.dataset.dsGeneration='g3';expect(pressaoDsTemDono(button,doc)).toBe(false);
+    delete doc.documentElement.dataset.dsGeneration;delete button.dataset.dsInteraction;expect(pressaoDsTemDono(button,doc)).toBe(false);
+  });
+  it('fallback não inventa uma plataforma nativa',()=>expect(adaptadorDs('desconhecido')).toBe(ADAPTADORES_DS.web));
+  it('ação de chave exige callback e estado habilitado',()=>{expect(chavePodeMudar(false,undefined)).toBe(false);expect(chavePodeMudar(true,vi.fn())).toBe(false);expect(chavePodeMudar(false,vi.fn())).toBe(true);});
+});

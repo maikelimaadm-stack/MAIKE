@@ -1,4 +1,5 @@
 import React from "react";
+import { pressaoDsTemDono } from "@/lib/designSystem/contratos";
 
 /**
  * Movimento do design "Cadastro de Lote" (proposta 6.32, D-PROD-165) — a parte que no design é feita
@@ -36,7 +37,7 @@ const FORA = ".maplibregl-map";
  */
 const painel = (el) => (el.matches(INVOLUCRO) ? el.firstElementChild : el);
 
-const calmo = () => Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+const calmo = () => document.documentElement.dataset.dsMotion === "reduced" || Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
 /**
  * @param {Element | null} el
@@ -258,6 +259,7 @@ export function iniciarMovimentoBase1() {
     const ap = /** @type {HTMLElement | null} */ (alvo.closest(".b1-fr-chip") || bt);
     if (
       ap &&
+      !pressaoDsTemDono(ap) &&
       !(/** @type {HTMLButtonElement} */ (ap).disabled) &&
       ap.getAttribute("aria-disabled") !== "true" &&
       !ap.classList.contains("b1-switch") &&

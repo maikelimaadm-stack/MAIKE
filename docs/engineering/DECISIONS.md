@@ -14287,4 +14287,16 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Próximas:** o build único no Codemagic (M2), com o pop-up do sistema (D-PROD-505 e D-PROD-508).
 - **Relatório:** [`MAIKE-MODULOS-ICONES-D509-REPORT.md`](./MAIKE-MODULOS-ICONES-D509-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-510 -->
+## D-PROD-510 — Design Lab G4 em prévia protegida e contratos de apresentação
+
+**Data:** 2026-12-10 · **Origem:** solicitação explícita do proprietário: correção da entrega parcial G4, laboratório funcional, checkout completo, sem merge nem produção.
+
+- Rota técnica `/designlab`, somente no build isolado da branch `codex/maike-ds-g4-01-preview`, depois da autenticação existente. Sem item no menu de domínio nem nova entidade.
+- Os dois painéis usam os componentes reais. G3 desliga a camada de movimento G4; não reconstrói uma versão antiga do produto. Comparação de políticas web, sem falsificar o host.
+- Contratos de componentes e adaptadores temporais centralizados; mesma geometria em repouso, ícones, handlers, regras, dados e MotorBase1.
+- iOS: aproveitar UIKit existente; centralizar Reduce Motion das transições UIKit. Sem introduzir SwiftUI sobre controles já atendidos. Compilação/aparelho pendentes, explicitamente.
+- Android e Windows: referências técnicas de comportamento; nesta fatia, renderização web e fallback existente. Não há certificação nativa nova.
+- Publicação de teste autorizada pelo proprietário; produção e merge continuam proibidos. O laboratório não autentica por conta própria nem remove a proteção da sessão.
+- Inventário e resultados em `MAIKE-G4-CORRECAO-REPORT.md`.
+
+<!-- Próxima decisão: D-PROD-511 -->
