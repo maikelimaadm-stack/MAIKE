@@ -12,7 +12,10 @@
  *   avulsa pede o que a pessoa fez. O movimento de estoque diz "Atividade avulsa" (origem `processo_area`, como o resto).
  * - O custo entra no "Custo por pasto" (a mesma conta: produtos + máquinas + mão de obra).
  * - Exclusão LÓGICA (`excluido_em`); as linhas nunca são apagadas. Estorno e recálculo do estoque como no planejamento.
- * - Travas: Empresa (FOR SHARE, em hojeDaEmpresa) → Bem (FOR UPDATE) → o estoque (helpers da E1).
+ * - Travas: o próprio avulso (FOR UPDATE, na edição e na exclusão) → Empresa (FOR SHARE, em hojeDaEmpresa) → Bem
+ *   (FOR UPDATE) → o estoque (helpers da E1). D-PROD-554: a trava do avulso vem ANTES de ler as linhas em vigor; sem
+ *   ela, duas edições ao mesmo tempo liam a mesma lista (vazia, por exemplo) e as duas davam baixa, sem uma estornar a
+ *   outra: o estoque saía em dobro. É o papel da trava do processo no planejamento.
  */
 
 import { Prisma } from '@prisma/client';
@@ -127,6 +130,15 @@ const shimDoAvulso = (lancamento, tipo) => ({
 });
 
 /** @param {any} tx @param {string} cli @param {string} id */
+/**
+ * Trava o avulso (FOR UPDATE) para a edição e a exclusão de um mesmo lançamento serem uma de cada vez: a segunda espera
+ * a primeira gravar e lê as linhas que ela deixou. Só o avulso (sem etapa) da conta.
+ * @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} cli @param {string} id
+ */
+const travarAvulso = async (tx, cli, id) => {
+  await tx.$queryRaw`SELECT id FROM "ApontamentoAtividade" WHERE cliente_id = ${cli} AND id = ${id} AND processo_area_etapa_id IS NULL FOR UPDATE`;
+};
+
 const buscarAvulso = (tx, cli, id) =>
   tx.apontamentoAtividade.findFirst({ where: { cliente_id: cli, id, processo_area_etapa_id: null }, select: SELECAO_AVULSO });
 
@@ -275,6 +287,7 @@ export const editarAvulso = async (contexto, apontamentoId, entrada) => {
     : null;
   return executarAvulso(auth, idempotencia, async (tx) => {
     const cli = auth.clienteId;
+    await travarAvulso(tx, cli, apontamentoId);
     const apontamento = await buscarAvulso(tx, cli, apontamentoId);
     if (!apontamento || apontamento.excluido_em) throw apontamentoAtividadeNotFound();
     const tipo = await tx.tipoAtividade.findFirst({ where: { cliente_id: cli, id: apontamento.tipo_atividade_id }, select: { id: true, nome: true, medido_em: true } });
@@ -383,6 +396,7 @@ export const excluirAvulso = async (contexto, apontamentoId) => {
   const auth = exigirAuthContext(contexto?.auth);
   return executarAvulso(auth, null, async (tx) => {
     const cli = auth.clienteId;
+    await travarAvulso(tx, cli, apontamentoId);
     const apontamento = await buscarAvulso(tx, cli, apontamentoId);
     if (!apontamento || apontamento.excluido_em) throw apontamentoAtividadeNotFound();
     const tipo = await tx.tipoAtividade.findFirst({ where: { cliente_id: cli, id: apontamento.tipo_atividade_id }, select: { id: true, nome: true, medido_em: true } });

@@ -156,6 +156,21 @@ export const doseDoUltimoLancamento = (quantidadeDoInsumoGasto, quantidadeLancad
 };
 
 /**
+ * D-PROD-554: o gasto de um insumo do lançamento em UNIDADE DE ESTOQUE, de onde sai a dose por ha (a dose é sempre em
+ * unidade de estoque por ha; a tela divide pelo fator da unidade escolhida). É `quantidade_estoque`; `quantidade` é na
+ * unidade do lançamento (2 SC, por exemplo) e só serve quando ela É a de estoque. Sem saber, nula: a linha vai como
+ * manual, com a quantidade na unidade do lançamento.
+ * @param {any} p linha de produto do lançamento (o que a API devolve)
+ * @returns {unknown}
+ */
+const gastoEmEstoque = (p) => {
+  if (p?.quantidade_estoque !== null && p?.quantidade_estoque !== undefined) return p.quantidade_estoque;
+  const unidade = String(p?.unidade || "").toUpperCase();
+  const deEstoque = String(p?.unidade_estoque || "").toUpperCase();
+  return !unidade || !deEstoque || unidade === deEstoque ? p?.quantidade : null;
+};
+
+/**
  * "Repetir último lançamento": os insumos (com a dose por ha quando dá para tirá-la do lançamento), a máquina e o
  * implemento (a leitura final e a inicial ficam em branco: são do dia), e os funcionários. A data é a de hoje, feita
  * pelo chamador. Devolve as listas no formato do formulário (sem chave).
@@ -167,7 +182,7 @@ export const montarRepeticao = (ultimo) => {
   const quantidadeLancada = Number(ultimo?.quantidade);
   return {
     produtos: (Array.isArray(ultimo?.produtos) ? ultimo.produtos : []).map((p) => {
-      const dose = doseDoUltimoLancamento(p.quantidade, quantidadeLancada, medidoEm);
+      const dose = doseDoUltimoLancamento(gastoEmEstoque(p), quantidadeLancada, medidoEm);
       return {
         produto_id: p.produto_id,
         produto_nome: p.produto_nome || "",

@@ -38,6 +38,15 @@ rollout pausado **D-PROD-41**)
 - Empilhado sobre o PR de configuração (D-PROD-531). "Escolher lote" ligado (os lotes escolhidos vão ao servidor; no automático, nada). A Área é opcional ("Opcional", com "de 🔒" e "Usar o que falta").
 - Decisão: D-PROD-540. Relatório: [`MAIKE-ATIVIDADES-VISUAL-D540-REPORT.md`](./MAIKE-ATIVIDADES-VISUAL-D540-REPORT.md).
 
+## Missão ativa (2026-12-11) — MAIKE-ATIVIDADES-CORRECOES: sem baixa em dobro na edição do avulso e dose certa no "Repetir último" (D-PROD-554)
+
+- Edição e exclusão do lançamento sem planejamento: o lançamento é travado antes de ler os produtos em vigor. Antes, duas edições ao mesmo tempo (ou editar e excluir) liam a mesma lista e as duas davam baixa no estoque, sem uma estornar a outra: o estoque saía em dobro. É o que a trava do processo já faz no planejamento.
+- "Repetir último lançamento": a dose por ha sai da quantidade em unidade de estoque. Antes saía da unidade do lançamento e a tela dividia de novo pelo fator (2 SC de 50 KG em 10 ha viravam 0,04 SC em vez de 2 SC). Sem a quantidade em estoque e com outra unidade, a linha vem como digitada, na unidade do lançamento.
+- Achados na revisão automática das PRs #628 e #627, depois do merge. Sem migration, sem visual.
+- Igual no app e no site (R14) e no iPhone e no Android (R15).
+- Decisão: D-PROD-554. Relatório: [`MAIKE-ATIVIDADES-CORRECOES-D554-REPORT.md`](./MAIKE-ATIVIDADES-CORRECOES-D554-REPORT.md).
+
+
 ## Missão ativa (2026-12-11) — MAIKE-ENTRADA-TOTAL: Entrada de animais sem duplicar e total da entrada de estoque às claras (D-PROD-551)
 
 - Entrada de animais: se o anexo falha depois de criar a entrada, a entrada fica salva, o aviso diz que só o anexo não foi, e salvar de novo edita a mesma entrada (antes criava outra, com as cabeças em dobro).
