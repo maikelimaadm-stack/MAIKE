@@ -9,9 +9,10 @@ import { Plus } from "lucide-react";
  * @param {{
  *   acoes: Array<{ key: string, label: string, icon: React.ReactNode, tone?: string, onSelect: () => void }>,
  *   rotulo?: string,
- * }} props
+ *   extras?: React.ReactNode,
+ * }} props `extras`: botões redondos ao lado do botão (troca de visualização e ⚡ da lista — D-PROD-522)
  */
-export default function CadastroMobileDial({ acoes, rotulo = "Ações" }) {
+export default function CadastroMobileDial({ acoes, rotulo = "Ações", extras = null }) {
   const [aberto, setAberto] = useState(false);
   const [recolhido, setRecolhido] = useState(false);
 
@@ -39,7 +40,7 @@ export default function CadastroMobileDial({ acoes, rotulo = "Ações" }) {
     return () => document.removeEventListener("scroll", onScroll, { capture: true });
   }, []);
 
-  if (!acoes?.length || typeof document === "undefined") return null;
+  if ((!acoes?.length && !extras) || typeof document === "undefined") return null;
 
   return createPortal(
     <div
@@ -54,7 +55,7 @@ export default function CadastroMobileDial({ acoes, rotulo = "Ações" }) {
     >
       <div className="mk-dial__veu" aria-hidden="true" onClick={() => setAberto(false)} />
       <div className="mk-dial__pilha">
-        {acoes.map((item, idx) => (
+        {(acoes ?? []).map((item, idx) => (
           <button
             key={item.key}
             type="button"
@@ -72,15 +73,24 @@ export default function CadastroMobileDial({ acoes, rotulo = "Ações" }) {
             </span>
           </button>
         ))}
-        <button
-          type="button"
-          className="mk-dial__fab"
-          aria-label={rotulo}
-          aria-expanded={aberto}
-          onClick={() => setAberto((v) => !v)}
-        >
-          <Plus aria-hidden="true" />
-        </button>
+        <div className="mk-dial__base">
+          {extras ? (
+            <div className="mk-dial__extras" data-testid="mk-dial-extras">
+              {extras}
+            </div>
+          ) : null}
+          {acoes?.length ? (
+            <button
+              type="button"
+              className="mk-dial__fab"
+              aria-label={rotulo}
+              aria-expanded={aberto}
+              onClick={() => setAberto((v) => !v)}
+            >
+              <Plus aria-hidden="true" />
+            </button>
+          ) : null}
+        </div>
       </div>
     </div>,
     document.body,

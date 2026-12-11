@@ -114,7 +114,7 @@ const item = (id) =>
   (entregue.menu?.itens ?? []).flatMap((/** @type {any} */ s) => s.filhos ?? [s]).find((/** @type {any} */ i) => i.id === id);
 
 describe("L1 — celular: a busca atrás da lupa da linha das ferramentas (D-PROD-507/521), na barra de baixo", () => {
-  it("o campo só aparece com a lupa; o ✕ fecha; sem Registro/Tabela/Cards na página e o ⚡ uma vez só, na linha", () => {
+  it("o campo só aparece com a lupa; o ✕ fecha; sem Registro/Tabela/Cards na página e o ⚡ uma vez só, junto do Novo", () => {
     tela(true);
     const { props } = montar();
     expect(screen.queryByTestId("mk-busca-da-lista")).toBeNull();
@@ -122,17 +122,23 @@ describe("L1 — celular: a busca atrás da lupa da linha das ferramentas (D-PRO
     fireEvent.click(within(ferramentas).getByTestId("busca-da-tela"));
     const barra = screen.getByTestId("mk-busca-da-lista");
     expect(within(barra).getByPlaceholderText("Buscar…")).toBeTruthy();
+    // D-PROD-522: com a pesquisa à vista, a barra de baixo e o botão de Novo saem (a pesquisa fica sozinha embaixo)
+    expect(document.body.classList.contains("mk-busca-aberta")).toBe(true);
     expect(within(ferramentas).getByTestId("busca-da-tela").getAttribute("aria-pressed")).toBe("true");
     expect(screen.queryByLabelText("Abrir pesquisa")).toBeNull();
     fireEvent.click(within(barra).getByRole("button", { name: "Fechar pesquisa" }));
     expect(screen.queryByTestId("mk-busca-da-lista")).toBeNull();
+    expect(document.body.classList.contains("mk-busca-aberta")).toBe(false);
     expect(props.onSearchApply).not.toHaveBeenCalled();
     for (const nome of ["Registro", "Tabela", "Lista", "Cartões", "Cards"]) {
       expect(screen.queryByRole("button", { name: nome })).toBeNull();
     }
     const raios = screen.getAllByRole("button", { name: "Mais opções" });
     expect(raios).toHaveLength(1);
-    expect(ferramentas.contains(raios[0])).toBe(true);
+    // D-PROD-522: o ⚡ e a troca de visualização ficam junto do botão de Novo, não na linha do filtro
+    expect(screen.getByTestId("mk-dial-extras").contains(raios[0])).toBe(true);
+    expect(ferramentas.contains(raios[0])).toBe(false);
+    expect(within(ferramentas).queryByTestId("troca-de-visualizacao")).toBeNull();
     // nada vai para o cabeçalho
     expect(cabecalho.busca).toBeNull();
     expect(cabecalho.menu).toBeNull();
@@ -140,10 +146,10 @@ describe("L1 — celular: a busca atrás da lupa da linha das ferramentas (D-PRO
     expect(screen.getByTestId("mk-dial")).toBeTruthy();
   });
 
-  it("a troca de visualização num toque: tabela ↔ cartões, na linha das ferramentas", () => {
+  it("a troca de visualização num toque: tabela ↔ cartões, junto do botão de Novo", () => {
     tela(true);
     const { props } = montar();
-    const troca = within(screen.getByTestId("mk-ferramentas-da-lista")).getByTestId("troca-de-visualizacao");
+    const troca = within(screen.getByTestId("mk-dial-extras")).getByTestId("troca-de-visualizacao");
     expect(troca.getAttribute("aria-label")).toBe("Ver em cartões");
     fireEvent.click(troca);
     expect(props.onViewModeChange).toHaveBeenCalledWith("cards");
@@ -163,8 +169,8 @@ describe("L1 — celular: a busca atrás da lupa da linha das ferramentas (D-PRO
     montar({ viewMode: "record", recordMode: true, recordEditing: false });
     const linha = screen.getByTestId("mk-ferramentas-da-lista");
     expect(linha.querySelector(".mk-ferr__vazio")).toBeTruthy();
-    expect(within(linha).queryByTestId("troca-de-visualizacao")).toBeNull();
-    expect(within(linha).getByTestId("menu-da-tela")).toBeTruthy();
+    expect(screen.queryByTestId("troca-de-visualizacao")).toBeNull();
+    expect(within(screen.getByTestId("mk-dial-extras")).getByTestId("menu-da-tela")).toBeTruthy();
   });
 
   it("a lupa fica à esquerda e o ⓧ de limpar à direita do texto, como no iPhone", () => {
@@ -206,8 +212,8 @@ describe("L2 — celular: o menu do ⚡ da lista, descrito na linha das ferramen
     expect(item("item:attach-info").subtitulo).toBeUndefined();
     // o menu é descrito só com texto (a folha desenha os ícones pelos símbolos)
     expect(JSON.parse(JSON.stringify(entregue.menu.itens))).toEqual(entregue.menu.itens);
-    // e o ⚡ da linha abre a folha com o ✓ na forma atual
-    fireEvent.click(within(screen.getByTestId("mk-ferramentas-da-lista")).getByTestId("menu-da-tela"));
+    // e o ⚡ junto do Novo abre a folha com o ✓ na forma atual
+    fireEvent.click(within(screen.getByTestId("mk-dial-extras")).getByTestId("menu-da-tela"));
     const folha = screen.getByTestId("menu-da-tela-itens");
     expect(within(folha).getByRole("menuitemradio", { name: /Tabela/ }).getAttribute("aria-checked")).toBe("true");
   });

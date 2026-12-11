@@ -14311,6 +14311,20 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - Links: rodapé da entrada, menu da conta no computador e seção "Privacidade e ajuda" na folha da conta do celular e no pop-up do iPhone.
   - Rewrites: `/excluir-conta` e também `/Excluir-Conta` (cada palavra em maiúscula). Em produção, as quatro rotas davam 404 porque a branch ainda não estava na `main`.
 
+## D-PROD-522 — Celular: a troca de visualização e o ⚡ junto do botão de Novo, e a pesquisa sozinha embaixo
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário depois da D-PROD-521: "na pesquisa … aparece com o menu junto … parece que ele afasta a tela" e "os tipos de visualizações … tem que tirar eles de lado … você vai deixar junto com o botão de novo" · **Build novo do app:** não precisa (só página: chega pela atualização automática)
+
+- **O que incomodava:** com a pesquisa aberta, a barra de baixo e o botão de Novo continuavam à vista, a pesquisa ficava acima deles e a página subia quando o teclado abria. A troca lista ↔ cartões e o ⚡ ficavam na linha do filtro, longe do Novo.
+- **Decisão:**
+  1. A troca de visualização e o ⚡ saem da linha do filtro e ficam numa cápsula à esquerda do botão de Novo, embaixo à direita (botões de 44). A linha do filtro fica só com o filtro e a lupa. Troca o item 2 da D-PROD-521 nessa parte.
+  2. A cápsula some junto com o "+" quando o leque de ações abre, quando a lista rola para baixo e no modo de seleção (a barra de seleção ocupa o lugar).
+  3. Com a pesquisa à vista, a barra de baixo e o botão de Novo saem (no iPhone a barra do sistema some junto, porque a âncora dela some). A pesquisa desce para o pé da tela e sobe com o teclado.
+  4. Quando o teclado abre, a página volta para a posição em que estava, para não ser empurrada para cima.
+- Só camada visual: mesmos botões, mesmos itens no ⚡. Cores e medidas do Design System. Igual no app e no site (R14) e no iPhone (R15).
+- A conferir num aparelho: o teclado do iPhone cobre a página (o app não tem o plugin de teclado), então o efeito do item 4 só se vê no aparelho.
+- Relatório: `MAIKE-CELULAR-ACOES-NOVO-D522-REPORT.md`.
+
 ## D-PROD-521 — Celular num modelo só: ferramentas na linha do filtro, pesquisa embaixo, folhas com "Concluído" e a chave da web no iPhone
 
 **Data:** 2026-12-11 · **Origem:** pedido do proprietário: o mesmo modelo visual da web no app Android e no iPhone (no iPhone com componentes do sistema), no modelo do app de referência; tirar a lupa e o ⚡ do topo, pesquisa ao lado do filtro abrindo embaixo, troca de visualização, aberturas de usuário e configurações; revisar o iOS do início ao fim (os toggles não apareciam) · **Build novo do app:** não precisa (só página: chega pela atualização automática)
@@ -14357,4 +14371,4 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Não muda:** os lançamentos, o rebanho, o mapa e as FKs de autoria.
 - **Relatório:** [`MAIKE-EXCLUIR-CONTA-D512-REPORT.md`](./MAIKE-EXCLUIR-CONTA-D512-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-522 -->
+<!-- Próxima decisão: D-PROD-523 -->
