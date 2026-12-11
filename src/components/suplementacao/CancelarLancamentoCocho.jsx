@@ -3,13 +3,7 @@ import React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button as ButtonUi } from "@/components/ui/button";
-import {
-  Dialog as DialogUi,
-  DialogContent as DialogContentUi,
-  DialogDescription as DialogDescriptionUi,
-  DialogHeader as DialogHeaderUi,
-  DialogTitle as DialogTitleUi,
-} from "@/components/ui/dialog";
+import B1Janela from "@/components/cadastro/base1/B1Janela";
 import { getCurrentUser, carregarPermissaoEfetiva } from "@/services/sessionService";
 import { podeCancelarLancamentosEstoque } from "@/lib/mapaGeralPermissions";
 import { cancelarLancamentoCocho, cancelarLancamentoCochoSemInternet, consultarElegibilidadeCancelamentoCocho } from "@/services/suplementacaoCancelamentoService";
@@ -22,11 +16,6 @@ import PreviaRecalculoExclusao from "@/components/estoque/PreviaRecalculoExclusa
 
 // Componentes de `ui/*` são forwardRef sem tipos de props: o checkJs não enxerga `children`.
 /** @type {React.ComponentType<any>} */ const Button = ButtonUi;
-/** @type {React.ComponentType<any>} */ const Dialog = DialogUi;
-/** @type {React.ComponentType<any>} */ const DialogContent = DialogContentUi;
-/** @type {React.ComponentType<any>} */ const DialogDescription = DialogDescriptionUi;
-/** @type {React.ComponentType<any>} */ const DialogHeader = DialogHeaderUi;
-/** @type {React.ComponentType<any>} */ const DialogTitle = DialogTitleUi;
 
 /**
  * Excluir lançamento do cocho — D-PROD-268 (o comando do servidor é o cancelamento com estorno
@@ -427,16 +416,18 @@ export default function CancelarLancamentoCocho({ evento, onCancelado, rotulo = 
           {estado.motivo}
         </p>
       ) : null}
-      <Dialog open={aberto} onOpenChange={fechar}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Excluir lançamento do cocho</DialogTitle>
-            <DialogDescription>
+      <B1Janela
+        aberto={aberto}
+        onFechar={() => fechar(false)}
+        titulo="Excluir lançamento do cocho"
+        descricao={
+          <>
               {evento.ponto_nome ? `${evento.ponto_nome} · ` : ""}
               {evento.produto || "Suplementação"}
               {evento.data_lancamento ? ` · ${diaBR(evento.data_lancamento)}` : ""}. O lançamento sai dos históricos do cocho, do pasto e do lote e o estoque volta ao depósito; o registro da exclusão fica na auditoria.
-            </DialogDescription>
-          </DialogHeader>
+          </>
+        }
+      >
           {!online ? <div role="alert" className="text-sm text-[color:var(--ds-aviso-texto)]">Sem conexão. A exclusão só é feita online.</div> : null}
           {online && elegibilidade.isFetching ? <div role="status" className="text-sm text-[color:var(--ds-texto-2)]">Conferindo no servidor...</div> : null}
           {elegivelAgora ? (
@@ -474,8 +465,7 @@ export default function CancelarLancamentoCocho({ evento, onCancelado, rotulo = 
               </Button>
             </div>
           </div>
-        </DialogContent>
-      </Dialog>
+      </B1Janela>
     </div>
   );
 }

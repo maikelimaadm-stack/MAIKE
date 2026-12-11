@@ -3,13 +3,7 @@ import React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button as ButtonUi } from "@/components/ui/button";
-import {
-  Dialog as DialogUi,
-  DialogContent as DialogContentUi,
-  DialogDescription as DialogDescriptionUi,
-  DialogHeader as DialogHeaderUi,
-  DialogTitle as DialogTitleUi,
-} from "@/components/ui/dialog";
+import B1Janela from "@/components/cadastro/base1/B1Janela";
 import { getCurrentUser, ehAdministrador, carregarPermissaoEfetiva } from "@/services/sessionService";
 import { podeExcluirMovimentacoesDoLote } from "@/lib/mapaGeralPermissions";
 import {
@@ -28,11 +22,6 @@ import SimNao from "@/components/common/SimNao";
 
 // Componentes de `ui/*` são forwardRef sem tipos de props: o checkJs não enxerga `children`.
 /** @type {React.ComponentType<any>} */ const Button = ButtonUi;
-/** @type {React.ComponentType<any>} */ const Dialog = DialogUi;
-/** @type {React.ComponentType<any>} */ const DialogContent = DialogContentUi;
-/** @type {React.ComponentType<any>} */ const DialogDescription = DialogDescriptionUi;
-/** @type {React.ComponentType<any>} */ const DialogHeader = DialogHeaderUi;
-/** @type {React.ComponentType<any>} */ const DialogTitle = DialogTitleUi;
 
 /**
  * Excluir movimentação — exclusão DEFINITIVA segura (D-PROD-110).
@@ -612,16 +601,18 @@ export default function ExcluirMovimentacao({ movimento, onExcluido }) {
           {estado.motivo}
         </p>
       )}
-      <Dialog open={aberto} onOpenChange={fechar}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Excluir movimentação</DialogTitle>
-            <DialogDescription>
+      <B1Janela
+        aberto={aberto}
+        onFechar={() => fechar(false)}
+        titulo="Excluir movimentação"
+        descricao={
+          <>
               {movimento.tipo} · {movimento.lote || "Sem lote"}
               {movimento.quantidade_animais ? ` · ${movimento.quantidade_animais} cab` : ""}
               {movimento.data_movimentacao ? ` · ${diaBR(movimento.data_movimentacao)}` : ""}. A exclusão é definitiva: o registro sai do histórico e os saldos voltam ao que eram. Para corrigir, lance depois a operação certa.
-            </DialogDescription>
-          </DialogHeader>
+          </>
+        }
+      >
 
           {!online && (
             <div role="alert" className="text-sm text-[color:var(--ds-aviso-texto)]">Sem conexão. A exclusão só é feita online e não entra na fila offline.</div>
@@ -680,8 +671,7 @@ export default function ExcluirMovimentacao({ movimento, onExcluido }) {
               </div>
             </div>
           )}
-        </DialogContent>
-      </Dialog>
+      </B1Janela>
     </div>
   );
 }
