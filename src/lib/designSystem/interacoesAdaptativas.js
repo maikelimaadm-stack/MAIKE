@@ -4,6 +4,7 @@
  */
 import { aplicarAdaptadorDs } from './adaptadores';
 import { lerPerfilDeInteracaoDoHost } from '@/config/runtimeConfig';
+import { movimentoReduzido } from './movimento';
 
 /** @typedef {'web'|'ios'|'android'|'windows'} PerfilInteracao */
 /** @typedef {{ elemento: HTMLElement, animacao: Animation, x: number, y: number, deslocamento: string, tolerancia: number }} Pressao */
@@ -13,7 +14,7 @@ const SELETOR = '[data-ds-interaction="button"],[data-ds-interaction="switch"]';
 
 /**
  * O perfil explícito serve à prévia local; o aplicativo usa o resolver central.
- * Windows só é selecionável pela prévia enquanto não existir host próprio.
+ * Windows vem do resolver (host Windows no navegador) ou da prévia; muda só hover/foco/atalhos.
  * @param {{documento?: Document|null, perfil?: PerfilInteracao, habilitado?: boolean}} [opcoes]
  * @returns {() => void}
  */
@@ -32,6 +33,24 @@ export function ligarInteracoesAdaptativas({
   const anterior = raiz.getAttribute('data-ds-interacao-host');
   raiz.setAttribute('data-ds-interacao-host', perfil);
   const reduzido = janela.matchMedia('(prefers-reduced-motion: reduce)');
+  const calmo = () => reduzido.matches || movimentoReduzido(janela);
+  /** Tokens lidos uma vez por perfil (cache); invalida se o perfil do host mudar. @type {{perfil: string|null, duracao: number, retorno: number, curva: string, deslocamento: string, tolerancia: number}|null} */
+  let cache = null;
+  const tokens = () => {
+    const atual = raiz.getAttribute('data-ds-interacao-host');
+    if (cache && cache.perfil === atual) return cache;
+    const estilo = janela.getComputedStyle(raiz);
+    const num = (nome, padrao) => { const n = parseFloat(estilo.getPropertyValue(nome)); return Number.isFinite(n) ? n : padrao; };
+    cache = {
+      perfil: atual,
+      duracao: num('--ds-motion-press-duration', 0),
+      retorno: num('--ds-motion-return-duration', 0),
+      curva: estilo.getPropertyValue('--ds-motion-return-curve').trim() || 'ease-out',
+      deslocamento: estilo.getPropertyValue('--ds-motion-press-offset').trim() || '0px',
+      tolerancia: num('--ds-motion-drag-tolerance', 8),
+    };
+    return cache;
+  };
   /** @type {Map<string, Pressao>} */
   const pressoes = new Map();
   /** @type {Set<Animation>} */
@@ -71,23 +90,20 @@ export function ligarInteracoesAdaptativas({
     pressoes.delete(chave);
     pressao.animacao.cancel();
     animacoes.delete(pressao.animacao);
-    if (!retornar || encerrado || reduzido.matches || !pressao.elemento.isConnected || !encontrar(pressao.elemento)) return;
-    const estilo = janela.getComputedStyle(pressao.elemento);
-    const duracao = parseFloat(estilo.getPropertyValue('--ds-motion-return-duration')) || 0;
-    if (duracao <= 0) return;
+    if (!retornar || encerrado || calmo() || !pressao.elemento.isConnected || !encontrar(pressao.elemento)) return;
+    const t = tokens();
+    if (t.retorno <= 0) return;
     animar(pressao.elemento, [{ translate: `0 ${pressao.deslocamento}` }, { translate: '0 0' }], {
-      duration: duracao,
-      easing: estilo.getPropertyValue('--ds-motion-return-curve').trim() || 'ease-out',
+      duration: t.retorno, easing: t.curva,
     });
   };
 
   /** @param {string} chave @param {HTMLElement} elemento @param {number} x @param {number} y */
   const iniciar = (chave, elemento, x, y) => {
-    if (encerrado || reduzido.matches || raiz.dataset.dsMotion === 'reduced' || raiz.dataset.dsGeneration === 'g3' || pressoes.has(chave)) return;
+    if (encerrado || calmo() || pressoes.has(chave)) return;
     if (janela.CSS?.supports && !janela.CSS.supports('translate', '0 1px')) return;
-    const estilo = janela.getComputedStyle(elemento);
-    const duracao = parseFloat(estilo.getPropertyValue('--ds-motion-press-duration')) || 0;
-    const deslocamento = estilo.getPropertyValue('--ds-motion-press-offset').trim() || '0px';
+    const t = tokens();
+    const { duracao, deslocamento } = t;
     if (duracao <= 0 || parseFloat(deslocamento) === 0) return;
     for (const [outra, pressao] of pressoes) if (pressao.elemento === elemento) terminar(outra);
     const animacao = animar(elemento, [{ translate: '0 0' }, { translate: `0 ${deslocamento}` }], {
@@ -95,7 +111,7 @@ export function ligarInteracoesAdaptativas({
     });
     if (animacao) pressoes.set(chave, {
       elemento, animacao, x, y, deslocamento,
-      tolerancia: parseFloat(estilo.getPropertyValue('--ds-motion-drag-tolerance')) || 0,
+      tolerancia: t.tolerancia,
     });
   };
 
@@ -118,6 +134,8 @@ export function ligarInteracoesAdaptativas({
   const aoTeclar = (evento) => {
     if (evento.repeat || (evento.key !== ' ' && evento.key !== 'Enter')) return;
     const elemento = encontrar(evento.target);
+    // Enter não alterna checkbox/switch Radix: só o Espaço aciona, então só ele anima.
+    if (elemento && evento.key === 'Enter' && elemento.matches('[role="checkbox"],[role="switch"][data-state]')) return;
     if (elemento) iniciar(`k:${evento.key}`, elemento, 0, 0);
   };
   /** @param {KeyboardEvent} evento */
@@ -134,7 +152,14 @@ export function ligarInteracoesAdaptativas({
   documento.addEventListener('pointercancel', aoCancelar, true);
   documento.addEventListener('keydown', aoTeclar, true);
   documento.addEventListener('keyup', aoSoltarTecla, true);
-  documento.addEventListener('scroll', cancelarTudo, { capture: true, passive: true });
+  /** Só cancela quando o scroll é do documento ou de um ancestral do alvo pressionado. @param {Event} evento */
+  const aoRolar = (evento) => {
+    const alvo = evento.target;
+    for (const [chave, pressao] of [...pressoes]) {
+      if (alvo === documento || (alvo instanceof Node && alvo.contains(pressao.elemento))) terminar(chave);
+    }
+  };
+  documento.addEventListener('scroll', aoRolar, { capture: true, passive: true });
   janela.addEventListener('blur', cancelarTudo);
   if (reduzido.addEventListener) reduzido.addEventListener('change', cancelarTudo);
   else reduzido.addListener?.(cancelarTudo);
@@ -149,7 +174,7 @@ export function ligarInteracoesAdaptativas({
     documento.removeEventListener('pointercancel', aoCancelar, true);
     documento.removeEventListener('keydown', aoTeclar, true);
     documento.removeEventListener('keyup', aoSoltarTecla, true);
-    documento.removeEventListener('scroll', cancelarTudo, true);
+    documento.removeEventListener('scroll', aoRolar, true);
     janela.removeEventListener('blur', cancelarTudo);
     if (reduzido.removeEventListener) reduzido.removeEventListener('change', cancelarTudo);
     else reduzido.removeListener?.(cancelarTudo);

@@ -125,18 +125,19 @@
 }
 
 /* G4: interação compartilhada; nenhuma medida ou cor em repouso é alterada.
-   Durações em milissegundos; só apresentação varia por perfil confirmado. */
+   Unidades: durações em ms COM unidade (ex.: 75ms), deslocamentos e tolerância em px COM unidade, curva é <easing-function>.
+   Só apresentação varia por perfil confirmado (adaptadores.js grava os mesmos tokens, nas mesmas unidades). */
 :root {
-  --ds-motion-press-duration: 75;
-  --ds-motion-return-duration: 130;
+  --ds-motion-press-duration: 75ms;
+  --ds-motion-return-duration: 130ms;
   --ds-motion-press-offset: .5px;
   --ds-motion-return-curve: ease-out;
   --ds-motion-drag-tolerance: 8px;
 }
 @media (prefers-reduced-motion: reduce) {
   :root {
-    --ds-motion-press-duration: 0;
-    --ds-motion-return-duration: 0;
+    --ds-motion-press-duration: 0ms;
+    --ds-motion-return-duration: 0ms;
     --ds-motion-press-offset: 0px;
   }
 }

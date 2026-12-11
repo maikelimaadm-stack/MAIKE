@@ -1,5 +1,6 @@
 import React from "react";
 import { pressaoDsTemDono } from "@/lib/designSystem/contratos";
+import { movimentoReduzido } from "@/lib/designSystem/movimento";
 
 /**
  * Movimento do design "Cadastro de Lote" (proposta 6.32, D-PROD-165) — a parte que no design é feita
@@ -37,7 +38,7 @@ const FORA = ".maplibregl-map";
  */
 const painel = (el) => (el.matches(INVOLUCRO) ? el.firstElementChild : el);
 
-const calmo = () => document.documentElement.dataset.dsMotion === "reduced" || Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+const calmo = () => movimentoReduzido();
 
 /**
  * @param {Element | null} el

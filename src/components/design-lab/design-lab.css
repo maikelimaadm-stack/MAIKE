@@ -29,3 +29,14 @@
 @media(max-width:700px) { .design-lab { padding:14px; } .lab-header { flex-direction:column; gap:6px; } .lab-comparison { grid-template-columns:1fr; } .lab-comparison--mobile { grid-template-columns:390px; justify-content:start; } .lab-comparison--tablet { grid-template-columns:768px; } .lab-header h1 { font-size:25px; } }
 
 .lab-motion-readout { min-height:34px; line-height:1.5; font-size:11px; color:var(--ds-acento-texto); margin:0 4px 14px; }
+
+/* Override de Reduce Motion exclusivo do Lab (data-ds-motion só existe aqui): mesmo fade curto da produção. */
+@keyframes ds-lab-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ds-lab-fade-out { from { opacity: 1; } to { opacity: 0; } }
+:root[data-ds-motion="reduced"] [data-ds-surface][data-state="open"]:not(.animate-spin, .animate-pulse) {
+  animation-name: ds-lab-fade-in; animation-duration: 120ms; animation-timing-function: linear; animation-fill-mode: both;
+}
+:root[data-ds-motion="reduced"] [data-ds-surface][data-state="closed"]:not(.animate-spin, .animate-pulse) {
+  animation-name: ds-lab-fade-out; animation-duration: 120ms; animation-timing-function: linear; animation-fill-mode: both;
+}
+:root[data-ds-motion="reduced"] [data-ds-surface="progress"] { transition-duration: 0s; }

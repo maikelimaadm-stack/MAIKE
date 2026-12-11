@@ -1,16 +1,24 @@
-/* G4: somente propriedades temporais; dimensões, posições finais e identidade continuam no G3. */
+/* G4: só a duração das animações de entrada/saída das superfícies Radix (data-state open/closed).
+   Sem prioridade forçada: a especificidade da regra vence as utilitárias do Tailwind. Animações infinitas
+   (spinner, animate-spin, animate-pulse) nunca são tocadas. Ativa só com o controlador ligado
+   (data-ds-interacao-host); o G3 do Lab o desliga. Dimensões, posições finais e identidade continuam as mesmas. */
 :root { --ds-motion-surface-duration: 160ms; }
-:root:not([data-ds-generation="g3"]) :where([data-ds-surface]) {
-  animation-duration: var(--ds-motion-surface-duration) !important;
-  transition-duration: var(--ds-motion-surface-duration);
+:root[data-ds-interacao-host] [data-ds-surface][data-state="open"]:not(.animate-spin, .animate-pulse),
+:root[data-ds-interacao-host] [data-ds-surface][data-state="closed"]:not(.animate-spin, .animate-pulse) {
+  animation-duration: var(--ds-motion-surface-duration);
 }
-:root[data-ds-motion="reduced"] :where([data-ds-surface], [data-ds-interaction], [data-ds-surface] *) {
-  animation-duration: .01ms !important;
-  transition-duration: 0s !important;
-}
+:root[data-ds-interacao-host] [data-ds-surface="progress"] { transition-duration: var(--ds-motion-surface-duration); }
+
+/* Reduce Motion (fonte: prefers-reduced-motion, espelhada em JS por movimento.js):
+   troca movimento por fade curto de opacidade, sem translate/scale. Spinners seguem intactos. */
+@keyframes ds-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ds-fade-out { from { opacity: 1; } to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  :root :where([data-ds-surface], [data-ds-interaction], [data-ds-surface] *) {
-    animation-duration: .01ms !important;
-    transition-duration: 0s !important;
+  :root[data-ds-interacao-host] [data-ds-surface][data-state="open"]:not(.animate-spin, .animate-pulse) {
+    animation-name: ds-fade-in; animation-duration: 120ms; animation-timing-function: linear; animation-fill-mode: both;
   }
+  :root[data-ds-interacao-host] [data-ds-surface][data-state="closed"]:not(.animate-spin, .animate-pulse) {
+    animation-name: ds-fade-out; animation-duration: 120ms; animation-timing-function: linear; animation-fill-mode: both;
+  }
+  :root[data-ds-interacao-host] [data-ds-surface="progress"] { transition-duration: 0s; }
 }

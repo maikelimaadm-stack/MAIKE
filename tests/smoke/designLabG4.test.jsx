@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import DesignLab from '@/components/design-lab/DesignLab';
 import { ADAPTADORES_DS, aplicarAdaptadorDs, adaptadorDs } from '@/lib/designSystem/adaptadores';
-import { chavePodeMudar, pressaoDsTemDono } from '@/lib/designSystem/contratos';
+import { CONTRATOS_DS, chavePodeMudar, pressaoDsTemDono, validarContrato } from '@/lib/designSystem/contratos';
 import { lerPerfilDeInteracaoDoHost } from '@/config/runtimeConfig';
 import { designLabDisponivel } from '@/lib/designSystem/laboratorio';
 import { desligarInteracoesDoDocumento } from '@/lib/designSystem/interacoesAdaptativas';
@@ -38,7 +38,7 @@ describe('Design Lab G4', () => {
     render(<DesignLab/>);
     escolher('Tema do laboratório','Escuro');
     escolher('Movimento','Reduzir movimento');
-    escolher('Velocidade da animação','Câmera lenta · ⅓×');
+    escolher('Velocidade da animação','Câmera lenta · 3× mais lento');
     for(const g of ['G3','G4']) expect(screen.getByTitle('Comparação '+g).getAttribute('src')).toContain('theme=escuro&motion=reduced&speed=3');
   });
   it('usa os campos, filtros, chave e ações reais sem invocar persistência', () => {
@@ -57,7 +57,7 @@ describe('Design Lab G4', () => {
     window.history.replaceState({},'','/designlab?panel=g4&platform=inexistente');
     const {unmount}=render(<DesignLab/>);
     expect(document.documentElement.dataset.dsInteracaoHost).toBe('web');unmount();
-    expect(document.documentElement.style.getPropertyValue('--ds-motion-return-duration')).toBe('130');
+    expect(document.documentElement.style.getPropertyValue('--ds-motion-return-duration')).toBe('130ms');
     expect(document.documentElement.dataset.dsInteracaoHost).toBe('web');
   });
   it('G3 não instala o controlador G4 nem troca o resolver do host',()=>{
@@ -76,9 +76,34 @@ describe('adaptadores e contrato da chave',()=>{
     const doc=document.implementation.createHTMLDocument();const button=doc.createElement('button');
     button.dataset.dsInteraction='button';expect(pressaoDsTemDono(button,doc)).toBe(false);
     doc.documentElement.dataset.dsInteracaoHost='web';expect(pressaoDsTemDono(button,doc)).toBe(true);
-    doc.documentElement.dataset.dsGeneration='g3';expect(pressaoDsTemDono(button,doc)).toBe(false);
-    delete doc.documentElement.dataset.dsGeneration;delete button.dataset.dsInteraction;expect(pressaoDsTemDono(button,doc)).toBe(false);
+    delete doc.documentElement.dataset.dsInteracaoHost;expect(pressaoDsTemDono(button,doc)).toBe(false);
+    doc.documentElement.dataset.dsInteracaoHost='web';delete button.dataset.dsInteraction;expect(pressaoDsTemDono(button,doc)).toBe(false);
   });
   it('fallback não inventa uma plataforma nativa',()=>expect(adaptadorDs('desconhecido')).toBe(ADAPTADORES_DS.web));
   it('ação de chave exige callback e estado habilitado',()=>{expect(chavePodeMudar(false,undefined)).toBe(false);expect(chavePodeMudar(true,vi.fn())).toBe(false);expect(chavePodeMudar(false,vi.fn())).toBe(true);});
+});
+describe('contratos verificáveis e unidades dos tokens',()=>{
+  it('cada contrato tem id, família, atributos data-ds e validarContrato',()=>{
+    for(const c of CONTRATOS_DS){expect(c.id).toBeTruthy();expect(c.familia).toBeTruthy();expect(typeof c.atributos).toBe('object');expect(typeof c.validarContrato).toBe('function');}
+  });
+  it('valida o elemento real e acusa atributo ausente',()=>{
+    const b=document.createElement('button');expect(validarContrato('button',b)).toEqual({ok:false,falhas:['data-ds-interaction="button" ausente']});
+    b.dataset.dsInteraction='button';expect(validarContrato('button',b).ok).toBe(true);
+    expect(validarContrato('button',null).ok).toBe(false);expect(validarContrato('nada',b).ok).toBe(false);
+    expect(validarContrato('field',b).ok).toBe(true);
+  });
+  it('tokens de duração e deslocamento sempre levam unidade',()=>{
+    const r=document.createElement('div');const stop=aplicarAdaptadorDs(r,'ios',1);
+    expect(r.style.getPropertyValue('--ds-motion-press-duration')).toBe('110ms');
+    expect(r.style.getPropertyValue('--ds-motion-return-duration')).toBe('220ms');
+    expect(r.style.getPropertyValue('--ds-motion-surface-duration')).toBe('240ms');
+    expect(r.style.getPropertyValue('--ds-motion-press-offset')).toBe('1.25px');stop();
+    const css=readFileSync('src/styles/ds-tokens.css','utf8');expect(css).toContain('--ds-motion-press-duration: 75ms');
+  });
+  it('ds-motion.css não usa !important nem .01ms e não toca descendentes das superfícies',()=>{
+    const css=readFileSync('src/styles/ds-motion.css','utf8');
+    expect(css).not.toMatch(/!important/);expect(css).not.toContain('.01ms');expect(css).not.toMatch(/\[data-ds-surface\]\s*\*/);
+    expect(css).not.toContain('data-ds-generation');expect(css).not.toContain('data-ds-motion');
+    expect(css).toContain('ds-fade-in');
+  });
 });

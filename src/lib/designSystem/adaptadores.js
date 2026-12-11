@@ -1,4 +1,6 @@
-/** Adaptadores de apresentação: nenhum deles altera domínio, rotas ou identificação do host. */
+/** Adaptadores de apresentação: nenhum deles altera domínio, rotas ou identificação do host.
+ * Unidades: pressionar/retornar/superficie em milissegundos (número); deslocar em px (string com unidade).
+ * Os tokens CSS gravados levam sempre unidade (ms/px), igual a ds-tokens.css. */
 /** @typedef {'web'|'ios'|'android'|'windows'} PlataformaDs */
 const perfil = (pressionar, retornar, deslocar, curva, superficie, referencia) => Object.freeze({
   pressionar, retornar, deslocar, curva, superficie, referencia,
@@ -19,8 +21,8 @@ export function aplicarAdaptadorDs(raiz, plataforma, velocidade = 1) {
   const a = adaptadorDs(plataforma);
   const fator = Number.isFinite(velocidade) ? Math.max(0, Math.min(4, velocidade)) : 1;
   const tokens = {
-    '--ds-motion-press-duration': String(a.pressionar * fator),
-    '--ds-motion-return-duration': String(a.retornar * fator),
+    '--ds-motion-press-duration': `${a.pressionar * fator}ms`,
+    '--ds-motion-return-duration': `${a.retornar * fator}ms`,
     '--ds-motion-press-offset': fator === 0 ? '0px' : a.deslocar,
     '--ds-motion-return-curve': a.curva,
     '--ds-motion-surface-duration': `${a.superficie * fator}ms`,
