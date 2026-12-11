@@ -14663,4 +14663,16 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R14/R15:** a mesma regra no app (iPhone e Android), no site no computador e no site no celular. Sem build novo.
 - **Relatório:** [`MAIKE-ENTRADA-TOTAL-D551-REPORT.md`](./MAIKE-ENTRADA-TOTAL-D551-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-552 -->
+## D-PROD-554 — Lançamento de atividade: sem baixa em dobro na edição e dose certa no "Repetir último"
+
+**Data:** 2026-12-11 · **Origem:** revisão das PRs #628 (D-PROD-531) e #627 (D-PROD-540) depois do merge · **Migration:** nenhuma
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-554 (a D-PROD-552 e a D-PROD-553 estão reservadas pelas PRs #650 e #652; regra A5). O marcador passa a D-PROD-555.
+
+- Edição e exclusão do lançamento sem planejamento: o lançamento é travado antes de ler os produtos em vigor. Antes, duas edições ao mesmo tempo (ou editar e excluir) liam a mesma lista e as duas davam baixa no estoque, sem uma estornar a outra: o estoque saía em dobro. É o que a trava do processo já faz no planejamento.
+- "Repetir último lançamento": a dose por ha sai da quantidade em unidade de estoque. Antes saía da unidade do lançamento e a tela dividia de novo pelo fator (2 SC de 50 KG em 10 ha viravam 0,04 SC em vez de 2 SC). Sem a quantidade em estoque e com outra unidade, a linha vem como digitada, na unidade do lançamento.
+- Achados na revisão automática das PRs #628 e #627, depois do merge. Sem migration, sem visual.
+- **R14/R15:** a mesma regra no app (iPhone e Android), no site no computador e no site no celular. Sem build novo.
+- **Relatório:** [`MAIKE-ATIVIDADES-CORRECOES-D554-REPORT.md`](./MAIKE-ATIVIDADES-CORRECOES-D554-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-555 -->

@@ -154,6 +154,19 @@ describe("Repetir último lançamento", () => {
     expect(r.produtos[0]).toMatchObject({ quantidade: "25", dose: null, manual: true });
   });
 
+  it("D-PROD-554: a dose sai da quantidade em unidade de estoque, não da unidade do lançamento", () => {
+    // 2 SC de 50 KG em 10 ha: 100 KG de estoque, dose 10 KG/ha (antes saía 0,2 e a tela mostrava 0,04 SC).
+    const emSaco = { ...ultimo, produtos: [{ ...ultimo.produtos[0], unidade: "SC", quantidade: 2, quantidade_estoque: 100, unidade_estoque: "KG" }] };
+    expect(montarRepeticao(emSaco).produtos[0]).toMatchObject({ unidade: "SC", dose: 10, manual: false });
+  });
+
+  it("D-PROD-554: sem a quantidade em estoque e com outra unidade, vai como manual na unidade do lançamento", () => {
+    const antigo = { ...ultimo, produtos: [{ ...ultimo.produtos[0], unidade: "SC", quantidade: 2, unidade_estoque: "KG" }] };
+    expect(montarRepeticao(antigo).produtos[0]).toMatchObject({ unidade: "SC", quantidade: "2", dose: null, manual: true });
+    const mesma = { ...ultimo, produtos: [{ ...ultimo.produtos[0], unidade_estoque: "KG" }] };
+    expect(montarRepeticao(mesma).produtos[0]).toMatchObject({ dose: 2.5, manual: false });
+  });
+
   it("acha o último lançamento da etapa e o último avulso do mesmo pasto e tipo", () => {
     expect(ultimoLancamentoDaEtapa({ apontamentos: [{ id: "x" }, { id: "y" }] })).toEqual({ id: "y" });
     expect(ultimoLancamentoDaEtapa({ apontamentos: [] })).toBeNull();

@@ -171,6 +171,37 @@ describe('D-PROD-531 — avulso: lançar, listar, editar e excluir', () => {
     await x.conferenciaLimpa();
   });
 
+  test('D-PROD-554: duas edições ao mesmo tempo num avulso sem produto não dão baixa em dobro (a segunda estorna a primeira)', async () => {
+    const x = await cenario();
+    await x.entrar(x.ureia, x.galpao, '100', '2');
+    const a = await x.ok(x.lancarAvulso(), 201);
+    const url = `/processos-area/avulsos/${a.id}`;
+    const [r1, r2] = await Promise.all([
+      x.req('PATCH', url, { operation_id: opId(), produtos: [linha(x, x.ureia, '30')] }),
+      x.req('PATCH', url, { operation_id: opId(), produtos: [linha(x, x.ureia, '30')] }),
+    ]);
+    assert.deepEqual([r1.statusCode, r2.statusCode], [200, 200], `${r1.body} | ${r2.body}`);
+    assert.equal(await x.saldo(x.ureia), 70, 'só a última lista vale: 30 de baixa, não 60');
+    const vigentes = await prisma().apontamentoAtividadeProduto.count({ where: { cliente_id: x.c, apontamento_atividade_id: a.id, movimentacao_estorno_id: null } });
+    assert.equal(vigentes, 1, 'uma linha em vigor; a outra estornada');
+    await x.conferenciaLimpa();
+  });
+
+  test('D-PROD-554: editar e excluir ao mesmo tempo devolvem tudo ao estoque (nada fica baixado sem lançamento)', async () => {
+    const x = await cenario();
+    await x.entrar(x.ureia, x.galpao, '100', '2');
+    const a = await x.ok(x.lancarAvulso(), 201);
+    const url = `/processos-area/avulsos/${a.id}`;
+    const [ed, del] = await Promise.all([
+      x.req('PATCH', url, { operation_id: opId(), produtos: [linha(x, x.ureia, '30')] }),
+      x.req('DELETE', url),
+    ]);
+    assert.equal(del.statusCode, 204, del.body);
+    assert.ok([200, 404].includes(ed.statusCode), ed.body);
+    assert.equal(await x.saldo(x.ureia), 100);
+    await x.conferenciaLimpa();
+  });
+
   test('excluir: lógico, devolve o estoque, some da lista; excluir de novo, 404', async () => {
     const x = await cenario();
     await x.entrar(x.ureia, x.galpao, '100', '2');
