@@ -6,6 +6,7 @@ import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { LIMITE_MAXIMO, LIMITE_PADRAO } from '../../shared/pagination/keysetCursor.js';
 import { listar, listarPagina, criar, atualizar, excluir } from './unidadeMedidaService.js';
 import { GUARDAS } from '../../shared/auth/guardasRotas.js';
+import { SCHEMA_ID_DO_APARELHO } from '../../shared/idempotency/idDoAparelho.js';
 
 const CAMPOS = Object.freeze({
   sigla: { type: 'string', minLength: 1, maxLength: 32, pattern: '\\S' },
@@ -18,7 +19,8 @@ const CRIAR_SCHEMA = {
     type: 'object',
     required: ['sigla', 'descricao'],
     additionalProperties: false,
-    properties: { ...CAMPOS },
+    // id gerado no aparelho (D-PROD-308): repetir a criação não duplica.
+    properties: { ...CAMPOS, id: SCHEMA_ID_DO_APARELHO },
   },
 };
 
