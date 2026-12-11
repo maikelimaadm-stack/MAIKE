@@ -3,6 +3,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
+  depositoInicialDoProduto,
   depositosDoProduto,
   depositosDosProdutos,
   depositoValeParaProduto,
@@ -66,5 +67,17 @@ describe("D-PROD-530 — depósitos do produto", () => {
     expect(depositoValeParaProduto("l2", p)).toBe(false);
     expect(depositoValeParaProduto("", p)).toBe(false);
     expect(depositoValeParaProduto("l2", { id: "antigo" })).toBe(true);
+  });
+
+  it("edição: o depósito gravado na linha continua, mesmo sem registro", () => {
+    expect(depositosDoProduto(TODOS, { locais_estoque_ids: ["l1"] }, { manter: "l3" })).toEqual([GALPAO, RETIRO]);
+    expect(depositosDoProduto(TODOS, null, { manter: "l2" })).toEqual([SEDE]);
+  });
+
+  it("um depósito só com registro já vem escolhido; com dois ou nenhum, vazio", () => {
+    expect(depositoInicialDoProduto(TODOS, { locais_estoque_ids: ["l2"] })).toBe("l2");
+    expect(depositoInicialDoProduto(TODOS, { locais_estoque_ids: ["l1", "l2"] })).toBe("");
+    expect(depositoInicialDoProduto(TODOS, { locais_estoque_ids: [] })).toBe("");
+    expect(depositoInicialDoProduto([GALPAO], { id: "antigo" })).toBe("l1");
   });
 });

@@ -5,6 +5,7 @@ import { notifyError, notifySuccess } from "@/lib/maikeNotify";
 import { hojeNoFuso } from "@/lib/diaCivil";
 import { algumTemCusto } from "@/components/processos-area/opcoesProcessoArea";
 import { agruparEtapasPendentes, historicoDeLancamentos } from "@/domain/atividades/lancarAtividadeLogica";
+import { depositoInicialDoProduto, depositosDoProduto } from "@/lib/depositosDoProduto";
 import {
   editarApontamento,
   editarAvulso,
@@ -77,6 +78,20 @@ export function useLancarAtividadeDados(fazenda) {
   const grupos = useMemo(() => agruparEtapasPendentes(processos, hojeNoFuso(null) || ""), [processos]);
   const mostrarCusto = algumTemCusto(processos) || avulsos.some((a) => Boolean(a.custo));
 
+  // D-PROD-530: a lista de depósitos de cada linha de produto é a do PRODUTO (só os com registro de estoque dele, mesmo
+  // com saldo zero). O formulário chama estas duas em vez de usar `depositos` inteiro.
+  const produtosPorId = useMemo(() => new Map(produtos.map((/** @type {any} */ p) => [String(p.id), p])), [produtos]);
+  const depositosDoProdutoDaFazenda = useCallback(
+    /** @param {string} produtoId @param {string|null} [manter] o depósito já gravado na linha (edição) */
+    (produtoId, manter = null) => depositosDoProduto(depositos, produtosPorId.get(String(produtoId)) ?? null, { manter }),
+    [depositos, produtosPorId]
+  );
+  const depositoInicialDaLinha = useCallback(
+    /** @param {string} produtoId */
+    (produtoId) => depositoInicialDoProduto(depositos, produtosPorId.get(String(produtoId)) ?? { id: produtoId }),
+    [depositos, produtosPorId]
+  );
+
   /** A lista de lançamentos (planejamento e sem planejamento), pelas mesmas consultas em cache. */
   const buscarHistorico = useCallback(async () => {
     const [procs, avuls] = await Promise.all([
@@ -116,6 +131,8 @@ export function useLancarAtividadeDados(fazenda) {
     areas,
     tipos,
     depositos,
+    depositosDoProdutoDaFazenda,
+    depositoInicialDaLinha,
     produtos,
     maquinas,
     implementos,

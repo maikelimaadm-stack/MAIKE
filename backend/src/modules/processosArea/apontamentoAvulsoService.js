@@ -3,7 +3,7 @@
  *
  * - Fica na MESMA tabela do lançamento do planejamento (ApontamentoAtividade), com `processo_area_etapa_id` NULO e o
  *   pasto (`area_id`/`area_nome`) e o tipo (`tipo_atividade_id`/`tipo_atividade_nome`) gravados junto. Depende da migration
- *   20261217100000 — PENDENTE DO GO DO MAIKE. Antes dela, o banco não tem a coluna: a falha de coluna inexistente (P2022)
+ *   20261218100000_atividades_avulsa — PENDENTE DO GO DO DONO. Antes dela, o banco não tem a coluna: a falha de coluna inexistente (P2022)
  *   vira a recusa `avulso_indisponivel`, com frase clara (422), e nada é gravado.
  * - Não há processo nem etapa: não mexe em situação, conclusão nem CONCLUIDO/ABERTO, e o lançamento não tem data limite
  *   nem ordem. Por isso as regras de "terminou" e de ordem não se aplicam.
@@ -64,7 +64,7 @@ const SELECAO_AVULSO = Object.freeze({
   excluido_em: true,
 });
 
-/** Erro do banco sem a coluna nova (a migration 20261217100000 ainda não foi aplicada): recusa clara, nunca 500. @param {unknown} erro */
+/** Erro do banco sem a coluna nova (a migration 20261218100000_atividades_avulsa ainda não foi aplicada): recusa clara, nunca 500. @param {unknown} erro */
 const tratarIndisponivel = (erro) => {
   if (erro instanceof Prisma.PrismaClientKnownRequestError && erro.code === 'P2022') {
     throw processoAreaInvalido('avulso_indisponivel');

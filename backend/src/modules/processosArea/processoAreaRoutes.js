@@ -305,7 +305,7 @@ const recusarDoseNumero = async (request) => {
 };
 
 // ---------------------------------------------------------------------------
-// ATIVIDADES-G1 — lançamento AVULSO (pasto + tipo, sem planejamento). Depende da migration 20261217100000 (PENDENTE DO GO).
+// ATIVIDADES-G1 — lançamento AVULSO (pasto + tipo, sem planejamento). Depende da migration 20261218100000_atividades_avulsa (PENDENTE DO GO).
 // ---------------------------------------------------------------------------
 
 const AVULSO_LISTAR_SCHEMA = {

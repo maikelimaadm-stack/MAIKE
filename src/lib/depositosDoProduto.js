@@ -29,17 +29,29 @@ const idDoDeposito = (deposito) => String(deposito?.id ?? deposito?.local_estoqu
 
 /**
  * Os depósitos do produto: só os com registro de estoque dele (mesmo com saldo zero), na ordem em que vieram. Sem
- * produto escolhido, nenhum (a lista é "do produto").
+ * produto escolhido, nenhum (a lista é "do produto"). `manter`: o depósito já gravado na linha (edição) continua na
+ * lista mesmo sem registro, para a tela não perder o que foi lançado.
  * @template T
  * @param {T[]} depositos @param {any} produto o produto escolhido (com `locais_estoque_ids`), ou nulo
+ * @param {{ manter?: string|null }} [opcoes]
  * @returns {T[]}
  */
-export const depositosDoProduto = (depositos, produto) => {
+export const depositosDoProduto = (depositos, produto, { manter = null } = {}) => {
   const lista = Array.isArray(depositos) ? depositos : [];
-  if (!produto) return [];
+  const fica = manter ? String(manter) : null;
+  if (!produto) return fica ? lista.filter((d) => idDoDeposito(d) === fica) : [];
   const ids = idsComRegistro(produto);
   if (!ids) return lista;
-  return lista.filter((d) => ids.has(idDoDeposito(d)));
+  return lista.filter((d) => ids.has(idDoDeposito(d)) || idDoDeposito(d) === fica);
+};
+
+/**
+ * O depósito que já vem escolhido para o produto: o único com registro dele; com mais de um (ou nenhum), vazio.
+ * @param {any[]} depositos @param {any} produto @returns {string}
+ */
+export const depositoInicialDoProduto = (depositos, produto) => {
+  const lista = depositosDoProduto(depositos, produto);
+  return lista.length === 1 ? idDoDeposito(lista[0]) : '';
 };
 
 /**

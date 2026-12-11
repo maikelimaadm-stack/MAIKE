@@ -1011,9 +1011,20 @@ describe("ATIVIDADES-F1 — custo (só com a permissão ver_custo, que o servido
       { area_id: "a3", area_nome: "SEM PERMISSÃO", area_tamanho_ha: 10, situacao: "ABERTO" },
     ]);
     expect(linhas).toEqual([
-      { area_id: "a1", area_nome: "PASTO 1", area_tamanho_ha: 40, processos: 2, produtos: 0.3, maquinas: 100, mao_de_obra: 0, total: 100.3, por_ha: 2.51, linhas_sem_custo: 2 },
-      { area_id: "a2", area_nome: "PASTO 2", area_tamanho_ha: null, processos: 1, produtos: 5, maquinas: 0, mao_de_obra: 0, total: 5, por_ha: null, linhas_sem_custo: 0 },
+      { area_id: "a1", area_nome: "PASTO 1", area_tamanho_ha: 40, processos: 2, avulsos: 0, produtos: 0.3, maquinas: 100, mao_de_obra: 0, total: 100.3, por_ha: 2.51, linhas_sem_custo: 2 },
+      { area_id: "a2", area_nome: "PASTO 2", area_tamanho_ha: null, processos: 1, avulsos: 0, produtos: 5, maquinas: 0, mao_de_obra: 0, total: 5, por_ha: null, linhas_sem_custo: 0 },
     ]);
+  });
+
+  it("o lançamento sem planejamento entra no total do pasto, sem contar como processo", () => {
+    const linhas = custoPorPasto(
+      [{ area_id: "a1", area_nome: "PASTO 1", area_tamanho_ha: 40, situacao: "ABERTO", custo: { produtos: 1, maquinas: 0, mao_de_obra: 0, total: 1, linhas_sem_custo: 0 } }],
+      [
+        { area_id: "a1", area_nome: "PASTO 1", custo: { produtos: 0, maquinas: 4, mao_de_obra: 0, total: 4, linhas_sem_custo: 0 } },
+        { area_id: "a1", area_nome: "PASTO 1" },
+      ],
+    );
+    expect(linhas[0]).toMatchObject({ processos: 1, avulsos: 1, maquinas: 4, total: 5 });
   });
 
   it("a janela Custo por pasto lista as áreas e avisa das linhas sem custo", () => {

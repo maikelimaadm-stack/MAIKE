@@ -628,7 +628,7 @@ model TipoAtividade {
   tiposTarefa  TipoTarefa[]
   etapasModeloProcesso ModeloProcessoEtapa[]
   etapasProcessoArea   ProcessoAreaEtapa[]
-  // ATIVIDADES-G1 — lançamentos avulsos deste tipo. Pendente do GO (migration 20261217100000).
+  // ATIVIDADES-G1 — lançamentos avulsos deste tipo. Pendente do GO (migration 20261218100000_atividades_avulsa).
   apontamentosAvulsos  ApontamentoAtividade[] @relation("ApontamentoAvulsoTipo")
 
   @@unique([cliente_id, id])
@@ -1304,7 +1304,7 @@ model AreaPastagem {
   medicoesForragem MedicaoForragem[]
   // ATIVIDADES-C — processos aplicados no pasto (RESTRICT: área com processo não sai).
   processosArea ProcessoArea[]
-  // ATIVIDADES-G1 — lançamentos avulsos no pasto (sem planejamento). Pendente do GO (migration 20261217100000).
+  // ATIVIDADES-G1 — lançamentos avulsos no pasto (sem planejamento). Pendente do GO (migration 20261218100000_atividades_avulsa).
   apontamentosAvulsos ApontamentoAtividade[] @relation("ApontamentoAvulsoArea")
   @@unique([cliente_id, numero_area])
   @@unique([cliente_id, id])
