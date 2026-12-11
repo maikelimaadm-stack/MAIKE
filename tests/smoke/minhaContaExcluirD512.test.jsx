@@ -214,6 +214,8 @@ describe("Minha conta (D-PROD-512)", () => {
     expect(tela.querySelector(".mk-fm__quem--centro .mk-fm__quem-nome")?.textContent).toBe("Maria");
     expect([...tela.querySelectorAll(".mk-fm__secao")].map((s) => s.getAttribute("aria-label"))).toEqual([
       "Perfil",
+      // D-PROD-534: Alterar senha e Sair dos outros aparelhos, logo depois do Perfil.
+      "Senha e segurança",
       "Organização",
       "Excluir",
     ]);

@@ -19,6 +19,7 @@ import {
 } from '../../shared/auth/trocaSenhaInicial.js';
 import { autenticar, ehAdministradorDaFazenda, montarPayloadDeSessao, ttlDaSessao } from './authService.js';
 import { concluirTrocaSenhaInicial } from './trocaSenhaInicialService.js';
+import { SENHA_MAXIMA, SENHA_MINIMA, alterarPropriaSenha, sairDosOutrosAparelhos } from './senhaContaService.js';
 
 const LOGIN_SCHEMA = {
   body: {
@@ -60,6 +61,27 @@ const TROCA_SENHA_INICIAL_SCHEMA = {
     },
   },
 };
+
+/**
+ * D-PROD-534 (Minha conta): a senha atual, a nova e a confirmação. `lembrar`
+ * só diz a validade do token novo deste aparelho, como no login e na renovação.
+ */
+const ALTERAR_SENHA_SCHEMA = {
+  body: {
+    type: 'object',
+    required: ['senha_atual', 'nova_senha', 'confirmacao_senha'],
+    additionalProperties: false,
+    properties: {
+      senha_atual: { type: 'string', minLength: 1, maxLength: SENHA_MAXIMA },
+      nova_senha: { type: 'string', minLength: SENHA_MINIMA, maxLength: SENHA_MAXIMA },
+      confirmacao_senha: { type: 'string', minLength: 1, maxLength: SENHA_MAXIMA },
+      lembrar: { type: 'boolean' },
+    },
+  },
+};
+
+/** D-PROD-534: nada de identidade no corpo; só a validade do token novo. */
+const SAIR_OUTROS_SCHEMA = RENOVAR_SCHEMA;
 
 /** @param {import('fastify').FastifyInstance} app */
 export const registrarAuthRoutes = async (app) => {
@@ -141,6 +163,48 @@ export const registrarAuthRoutes = async (app) => {
       { expiresIn: ttlDaSessao({ lembrar: lembrar === true }) }
     );
     return reply.header('Cache-Control', 'no-store').status(200).send({ token });
+  });
+
+  // D-PROD-534 — Minha conta. As outras sessões da conta caem (época +1); a
+  // deste aparelho continua com um token novo, assinado com a época nova e a
+  // MESMA época do cliente. Tenant e conta vêm do token, nunca do corpo.
+  /**
+   * @param {import('fastify').FastifyRequest} request
+   * @param {import('fastify').FastifyReply} reply
+   * @param {number} usuarioSessaoEpoca
+   */
+  const tokenDesteAparelho = async (request, reply, usuarioSessaoEpoca) => {
+    const auth = exigirAuthContext(request.contexto.auth);
+    const epocas = lerEpocasDaSessao(request.user);
+    const { lembrar = false } = /** @type {{ lembrar?: boolean }} */ (request.body ?? {});
+    return reply.jwtSign(
+      montarPayloadDeSessao({
+        clienteId: auth.clienteId,
+        usuarioId: auth.usuarioId,
+        login: auth.login,
+        clienteSessaoEpoca: epocas.cliente,
+        usuarioSessaoEpoca,
+      }),
+      { expiresIn: ttlDaSessao({ lembrar: lembrar === true }) }
+    );
+  };
+
+  app.post('/auth/alterar-senha', { schema: ALTERAR_SENHA_SCHEMA, onRequest: [app.autenticar] }, async (request, reply) => {
+    exigirAuthContext(request.contexto.auth);
+    const { usuarioSessaoEpoca } = await alterarPropriaSenha(
+      request.contexto,
+      lerEpocasDaSessao(request.user),
+      /** @type {Record<string, unknown>} */ (request.body)
+    );
+    const token = await tokenDesteAparelho(request, reply, usuarioSessaoEpoca);
+    return reply.header('Cache-Control', 'no-store').status(200).send({ senha_alterada: true, outras_sessoes_encerradas: true, token });
+  });
+
+  app.post('/auth/sair-outros-aparelhos', { schema: SAIR_OUTROS_SCHEMA, onRequest: [app.autenticar] }, async (request, reply) => {
+    exigirAuthContext(request.contexto.auth);
+    const { usuarioSessaoEpoca } = await sairDosOutrosAparelhos(request.contexto, lerEpocasDaSessao(request.user));
+    const token = await tokenDesteAparelho(request, reply, usuarioSessaoEpoca);
+    return reply.header('Cache-Control', 'no-store').status(200).send({ outras_sessoes_encerradas: true, token });
   });
 
   // Devolve o contexto derivado do token. Serve de prova viva de que o tenant
