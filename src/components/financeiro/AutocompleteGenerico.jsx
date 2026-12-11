@@ -178,7 +178,7 @@ export default function AutocompleteGenerico({
               e.stopPropagation();
               onChange("");
             }}
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 z-[2] inline-flex h-6 w-6 items-center justify-center rounded-full text-[#373733] hover:bg-slate-200/60"
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 z-[2] inline-flex h-6 w-6 items-center justify-center rounded-full text-[var(--ds-texto-forte)] hover:bg-[var(--ds-superficie-3)]"
           >
             <X className="w-4 h-4" aria-hidden />
           </button>
@@ -332,7 +332,7 @@ export default function AutocompleteGenerico({
               onChange("");
             }
           }}
-          className="absolute right-2.5 top-1/2 -translate-y-1/2 z-[2] inline-flex h-6 w-6 items-center justify-center rounded-full text-[#373733] hover:bg-slate-200/60">
+          className="absolute right-2.5 top-1/2 -translate-y-1/2 z-[2] inline-flex h-6 w-6 items-center justify-center rounded-full text-[var(--ds-texto-forte)] hover:bg-[var(--ds-superficie-3)]">
             <X className="w-4 h-4" aria-hidden />
           </button> :
         <Search className="mk-ac-chev" aria-hidden />}

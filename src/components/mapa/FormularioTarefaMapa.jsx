@@ -345,7 +345,7 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
   ];
 
   const getFieldClassName = (field, baseClass) => {
-    return `${baseClass} ${errors[field] ? "border-red-500 bg-red-50 focus-visible:ring-red-500" : ""}`.trim();
+    return `${baseClass} ${errors[field] ? "border-[var(--ds-erro)] bg-[var(--ds-erro-fundo)] focus-visible:ring-red-500" : ""}`.trim();
   };
 
   const validateForm = () => {
@@ -520,9 +520,9 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
         {formData.responsaveis?.length ?
           <div className="flex flex-wrap gap-1.5" data-mk-responsaveis="" aria-label="Responsáveis escolhidos">
             {formData.responsaveis.map((r) => (
-              <span key={r.usuario_id} className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 pl-3 pr-1 py-1 text-xs font-medium text-emerald-900 uppercase">
+              <span key={r.usuario_id} className="inline-flex items-center gap-1 rounded-full bg-[var(--ds-superficie-3)] pl-3 pr-1 py-1 text-xs font-medium text-[var(--ds-texto)] uppercase">
                 {nomeDoResponsavel(r)}
-                <button type="button" onClick={() => removerResponsavel(r.usuario_id)} aria-label={`Tirar ${nomeDoResponsavel(r)} dos responsáveis`} className="ml-0.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-emerald-600/10 text-emerald-900">
+                <button type="button" onClick={() => removerResponsavel(r.usuario_id)} aria-label={`Tirar ${nomeDoResponsavel(r)} dos responsáveis`} className="ml-0.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-[var(--ds-superficie)] text-[var(--ds-texto-2)]">
                   <X className="w-3.5 h-3.5" />
                 </button>
               </span>
@@ -552,32 +552,32 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
 
         {/* Seção de fotos */}
         <Cartao titulo="Fotos" testId="tarefa-cartao-fotos"
-          acao={isOffline ? <span className="flex items-center gap-1 text-[10px] text-amber-600"><WifiOff className="w-3 h-3" />Offline — fotos salvas localmente</span> : null}>
+          acao={isOffline ? <span className="flex items-center gap-1 text-xs text-[var(--ds-aviso-texto)]"><WifiOff className="w-3 h-3" />Offline — fotos salvas localmente</span> : null}>
           {/* D-PROD-324: toda foto abre em tela cheia ao tocar; o ✕ fica sempre visível (no celular não há "passar o
               mouse"); editando, as fotos tiradas sem internet e guardadas no celular aparecem com "Aguardando envio". */}
           <div className="flex flex-wrap gap-2">
             {miniaturas.map((m, idx) => (
-              <div key={m.chave} className={`relative w-16 h-16 rounded-md overflow-hidden border ${m.tipo === "nova" ? "border-2 border-emerald-400" : m.tipo === "guardada" ? "border-2 border-amber-400" : "border-slate-300"}`} data-mk-miniatura={m.tipo}>
+              <div key={m.chave} className={`relative w-16 h-16 rounded-[var(--ds-r-campo)] overflow-hidden border ${m.tipo === "nova" ? "border-2 border-[var(--ds-acento)]" : m.tipo === "guardada" ? "border-2 border-[var(--ds-aviso)]" : "border-[var(--ds-borda)]"}`} data-mk-miniatura={m.tipo}>
                 <button type="button" onClick={() => setFotoAberta(idx)} aria-label={`Abrir foto ${idx + 1}`} className="w-full h-full">
                   <img src={m.url} alt="" className="w-full h-full object-cover" />
                 </button>
                 <button type="button" onClick={m.remover} aria-label={`Remover foto ${idx + 1}`} className="absolute top-0.5 right-0.5 bg-black/60 text-white rounded-full w-5 h-5 flex items-center justify-center">
                   <X className="w-3 h-3" />
                 </button>
-                {m.tipo === "nova" ? <div className="pointer-events-none absolute bottom-0 left-0 right-0 bg-emerald-500/80 text-white text-[8px] text-center leading-tight py-0.5">NOVA</div> : null}
-                {m.tipo === "guardada" ? <div className="pointer-events-none absolute bottom-0 left-0 right-0 bg-amber-500/90 text-white text-[7px] text-center leading-tight py-0.5">{ROTULO_FOTO_GUARDADA.toUpperCase()}</div> : null}
+                {m.tipo === "nova" ? <div className="pointer-events-none absolute bottom-0 left-0 right-0 bg-[var(--ds-acento)] text-[var(--ds-acento-sobre)] text-xs font-semibold text-center leading-tight py-0.5">NOVA</div> : null}
+                {m.tipo === "guardada" ? <div className="pointer-events-none absolute bottom-0 left-0 right-0 bg-[var(--ds-aviso-fundo)] text-[var(--ds-aviso-texto)] text-xs font-semibold text-center leading-tight py-0.5">{ROTULO_FOTO_GUARDADA.toUpperCase()}</div> : null}
               </div>
             ))}
             {/* D-PROD-324: duas opções — tirar a foto na hora (câmera: `capture` abre a câmera do celular direto) ou
                 escolher uma já tirada (galeria). */}
-            <label className="w-16 h-16 rounded-md border-2 border-dashed border-slate-300 flex flex-col items-center justify-center cursor-pointer hover:border-emerald-400 hover:bg-emerald-50 transition-colors" data-mk-foto-camera="">
-              <Camera className="w-5 h-5 text-slate-400" />
-              <span className="text-[9px] text-slate-400 mt-0.5">Tirar foto</span>
+            <label className="w-16 h-16 rounded-[var(--ds-r-campo)] border-2 border-dashed border-[var(--ds-borda-forte)] flex flex-col items-center justify-center cursor-pointer hover:border-[var(--ds-acento)] hover:bg-[var(--ds-superficie-2)] transition-colors" data-mk-foto-camera="">
+              <Camera className="w-5 h-5 text-[var(--ds-texto-3)]" />
+              <span className="text-xs text-[var(--ds-texto-2)] mt-0.5">Tirar foto</span>
               <input type="file" accept="image/*" capture="environment" className="hidden" aria-label="Tirar foto com a câmera" onChange={handleImageSelect} />
             </label>
-            <label className="w-16 h-16 rounded-md border-2 border-dashed border-slate-300 flex flex-col items-center justify-center cursor-pointer hover:border-emerald-400 hover:bg-emerald-50 transition-colors" data-mk-foto-galeria="">
-              <ImagePlus className="w-5 h-5 text-slate-400" />
-              <span className="text-[9px] text-slate-400 mt-0.5">Galeria</span>
+            <label className="w-16 h-16 rounded-[var(--ds-r-campo)] border-2 border-dashed border-[var(--ds-borda-forte)] flex flex-col items-center justify-center cursor-pointer hover:border-[var(--ds-acento)] hover:bg-[var(--ds-superficie-2)] transition-colors" data-mk-foto-galeria="">
+              <ImagePlus className="w-5 h-5 text-[var(--ds-texto-3)]" />
+              <span className="text-xs text-[var(--ds-texto-2)] mt-0.5">Galeria</span>
               <input type="file" accept="image/*" multiple className="hidden" aria-label="Escolher fotos da galeria" onChange={handleImageSelect} />
             </label>
           </div>
@@ -589,7 +589,7 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
             onFechar={() => setFotoAberta(null)}
           />
           {pendingImageFiles.length > 0 && (
-            <p className="text-[10px] text-emerald-700 pl-1">{pendingImageFiles.length} foto(s) nova(s) {isOffline ? '— serão enviadas ao sincronizar' : '— serão enviadas ao salvar'}</p>
+            <p className="text-xs text-[var(--ds-acento-texto)] pl-1">{pendingImageFiles.length} foto(s) nova(s) {isOffline ? '— serão enviadas ao sincronizar' : '— serão enviadas ao salvar'}</p>
           )}
         </Cartao>
 

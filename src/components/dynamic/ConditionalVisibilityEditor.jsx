@@ -50,10 +50,10 @@ export default function ConditionalVisibilityEditor({ selectedField, fields = []
   };
 
   return (
-    <div className="flex items-center gap-2 text-[12px] text-slate-600">
+    <div className="flex items-center gap-2 text-[12px] text-[var(--ds-texto-2)]">
       <span>Exibir se:</span>
       <Select value={sourceValue} onValueChange={setSource} disabled={!selectedId || disabled}>
-        <SelectTrigger className="h-7 w-40 rounded-none text-xs bg-white">
+        <SelectTrigger className="h-7 w-40 rounded-[var(--ds-r-campo)] text-xs bg-[var(--ds-superficie)]">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -68,7 +68,7 @@ export default function ConditionalVisibilityEditor({ selectedField, fields = []
 
       {sourceField && (
         <Select value={rule?.value || EMPTY} onValueChange={setValue} disabled={!selectedId || disabled}>
-          <SelectTrigger className="h-7 w-32 rounded-none text-xs bg-white">
+          <SelectTrigger className="h-7 w-32 rounded-[var(--ds-r-campo)] text-xs bg-[var(--ds-superficie)]">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

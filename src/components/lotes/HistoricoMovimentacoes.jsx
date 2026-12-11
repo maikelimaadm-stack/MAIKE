@@ -50,23 +50,23 @@ const MolduraSimples = ({ children }) => <div className="mk-hist">{children}</di
 const CorpoSimples = ({ children }) => <div className="mk-hist__corpo">{children}</div>;
 
 const CORES_TIPO = {
-  "Transferência de Área": "bg-slate-100 text-slate-800 border-slate-300",
-  "Morte": "bg-slate-100 text-slate-800 border-slate-300",
-  "Nascimento": "bg-slate-100 text-slate-800 border-slate-300",
-  "Abate": "bg-slate-100 text-slate-800 border-slate-300",
-  "Mudança de Categoria": "bg-slate-100 text-slate-800 border-slate-300",
-  "Pesagem": "bg-slate-100 text-slate-800 border-slate-300",
-  "Renomear Lote": "bg-slate-100 text-slate-800 border-slate-300",
-  "Junção de Lotes": "bg-slate-100 text-slate-800 border-slate-300",
-  "Identificador": "bg-slate-100 text-slate-800 border-slate-300",
-  "Nutrição": "bg-slate-100 text-slate-800 border-slate-300",
-  "Medicamento": "bg-slate-100 text-slate-800 border-slate-300",
-  "Sanidade": "bg-slate-100 text-slate-800 border-slate-300",
-  "Vacinação": "bg-slate-100 text-slate-800 border-slate-300",
-  "Vermifugação": "bg-slate-100 text-slate-800 border-slate-300",
-  "Tratamento": "bg-slate-100 text-slate-800 border-slate-300",
-  "Inseminação": "bg-slate-100 text-slate-800 border-slate-300",
-  "Exame": "bg-slate-100 text-slate-800 border-slate-300",
+  "Transferência de Área": "bg-[var(--ds-superficie-suave)] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)]",
+  "Morte": "bg-[var(--ds-superficie-suave)] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)]",
+  "Nascimento": "bg-[var(--ds-superficie-suave)] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)]",
+  "Abate": "bg-[var(--ds-superficie-suave)] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)]",
+  "Mudança de Categoria": "bg-[var(--ds-superficie-suave)] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)]",
+  "Pesagem": "bg-[var(--ds-superficie-suave)] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)]",
+  "Renomear Lote": "bg-[var(--ds-superficie-suave)] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)]",
+  "Junção de Lotes": "bg-[var(--ds-superficie-suave)] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)]",
+  "Identificador": "bg-[var(--ds-superficie-suave)] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)]",
+  "Nutrição": "bg-[var(--ds-superficie-suave)] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)]",
+  "Medicamento": "bg-[var(--ds-superficie-suave)] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)]",
+  "Sanidade": "bg-[var(--ds-superficie-suave)] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)]",
+  "Vacinação": "bg-[var(--ds-superficie-suave)] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)]",
+  "Vermifugação": "bg-[var(--ds-superficie-suave)] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)]",
+  "Tratamento": "bg-[var(--ds-superficie-suave)] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)]",
+  "Inseminação": "bg-[var(--ds-superficie-suave)] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)]",
+  "Exame": "bg-[var(--ds-superficie-suave)] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)]",
 };
 
 
@@ -435,7 +435,7 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
       </p>
     </div>
   ) : (
-    <CardHeader className="bg-[#FAFCFE] border-b py-3">
+    <CardHeader className="bg-[var(--ds-superficie-suave)] border-b py-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <CardTitle className="text-sm font-semibold">
           {titulo}
@@ -443,7 +443,7 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
         </CardTitle>
         {seletorDeEscopo}
       </div>
-      <p className="text-[11px] text-slate-500">
+      <p className="text-[11px] text-[color:var(--ds-texto-2)]">
         {escopoEfetivo === ESCOPO_AREA
           ? 'Entradas, saídas e manejos registrados nesta área, inclusive de lotes que já saíram.'
           : 'Registros dos lotes desta área pelo identificador, em qualquer área por onde passaram.'}
@@ -452,7 +452,7 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
   );
 
   const avisoDeOrigem = origem === 'cache' && (
-    <div role="status" className="mx-2 mt-2 rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] text-amber-900">
+    <div role="status" className="mx-2 mt-2 rounded-[var(--ds-r-campo)] border border-[color:var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] px-2 py-1.5 text-[11px] text-[color:var(--ds-aviso-texto)]">
       {primeiraPagina?.falha
         ? `Não foi possível consultar o servidor (${primeiraPagina.falha}). `
         : 'Sem conexão. '}
@@ -468,7 +468,7 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
   );
 
   const avisoDeCobertura = historico.outrasFontes > 0 && (
-    <div role="note" data-testid="aviso-cobertura" className="mx-2 mt-2 rounded-md border border-slate-200 bg-[#FAFCFE] px-2 py-1.5 text-[11px] text-slate-600">
+    <div role="note" data-testid="aviso-cobertura" className="mx-2 mt-2 rounded-[var(--ds-r-campo)] border border-[color:var(--ds-linha)] bg-[var(--ds-superficie-suave)] px-2 py-1.5 text-[11px] text-[color:var(--ds-texto-2)]">
       Nutrição, medicamentos, sanidade e manejo técnico vêm dos registros salvos neste aparelho e são ordenados junto com as
       movimentações carregadas.
       {historico.adiados > 0
@@ -480,7 +480,7 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
   // Contagem e "Carregar mais": contam só o que aparece no mapa.
   const rodapeDaLista = (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-2 px-1 pt-2 text-[11px] text-slate-500">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1 pt-2 text-[11px] text-[color:var(--ds-texto-2)]">
         <span>
           {origem === 'servidor' && totalServidor !== null
             ? `Movimentações: ${movimentacoesVisiveis.length} de ${totalServidor}`
@@ -500,7 +500,7 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
         )}
       </div>
       {movimentacoesQuery.isFetchNextPageError && (
-        <div role="alert" className="px-1 pt-1 text-[11px] text-red-700">
+        <div role="alert" className="px-1 pt-1 text-[11px] text-[color:var(--ds-erro)]">
           Não foi possível carregar a próxima página. {getApiErrorMessage(movimentacoesQuery.error, '')}
         </div>
       )}
@@ -516,7 +516,7 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
         {cabecalho(null)}
         {noAparelho}
         <Corpo className="p-4">
-          <div role="status" className="text-center text-sm text-slate-500">Carregando histórico...</div>
+          <div role="status" className="text-center text-sm text-[color:var(--ds-texto-2)]">Carregando histórico...</div>
         </Corpo>
       </Moldura>
     );
@@ -528,9 +528,9 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
         {cabecalho(null)}
         {noAparelho}
         <Corpo className="p-4">
-          <div role="alert" className="space-y-2 py-6 text-center text-sm text-slate-600">
+          <div role="alert" className="space-y-2 py-6 text-center text-sm text-[color:var(--ds-texto-2)]">
             <div>Não foi possível carregar o histórico.</div>
-            <div className="text-[11px] text-slate-500">{getApiErrorMessage(movimentacoesQuery.error, 'Tente novamente em instantes.')}</div>
+            <div className="text-[11px] text-[color:var(--ds-texto-2)]">{getApiErrorMessage(movimentacoesQuery.error, 'Tente novamente em instantes.')}</div>
             <Button type="button" size="sm" variant="outline" className="h-8 text-xs" onClick={() => movimentacoesQuery.refetch()}>
               Tentar novamente
             </Button>
@@ -548,7 +548,7 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
         {noAparelho}
         {avisoDeOrigem}
         <Corpo className="p-4">
-          <div className="text-center py-8 text-slate-500 text-sm">
+          <div className="text-center py-8 text-[color:var(--ds-texto-2)] text-sm">
             {semCacheNoAparelho
               ? 'Este aparelho ainda não tem movimentações salvas para consulta sem conexão.'
               : 'Nenhum lançamento encontrado'}
@@ -575,29 +575,29 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
               const tipoFluxo = item.source === 'movimentacao' ? fluxoNaArea(item.raw, escopoEfetivo === ESCOPO_AREA ? areaId : null) : item.sourceLabel;
 
               return (
-                <div key={item.uniqueId} className="border rounded-lg p-2.5 space-y-1 border-slate-200 hover:bg-gray-50">
+                <div key={item.uniqueId} className="border rounded-[var(--ds-r-card)] p-2.5 space-y-1 border-[color:var(--ds-linha)] hover:bg-[var(--ds-superficie-suave)]">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex-1 min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-1">
-                        <span className="inline-flex items-center rounded-md border px-2.5 py-0.5 font-semibold text-[10px] text-slate-700 border-slate-300 bg-white">
+                        <span className="inline-flex items-center rounded-[var(--ds-r-pill)] border px-2.5 py-0.5 font-semibold text-[10px] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)] bg-[var(--ds-superficie)]">
                           {item.ocorrencia ? formatDateOnly(item.ocorrencia) : 'Sem data'}
                         </span>
-                        <Badge variant="outline" className="text-[10px] text-slate-700 border-slate-300 bg-white">
+                        <Badge variant="outline" className="text-[10px] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)] bg-[var(--ds-superficie)]">
                           {tipoExibicao}
                         </Badge>
-                        <Badge variant="outline" className="text-[10px] text-slate-700 border-slate-300 bg-white">
+                        <Badge variant="outline" className="text-[10px] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)] bg-[var(--ds-superficie)]">
                           {tipoFluxo}
                         </Badge>
                         {item.legado && (
-                          <Badge variant="outline" className="text-[10px] text-amber-800 border-amber-300 bg-amber-50" title="Registro antigo sem identificador de lote: vínculo feito pelo nome.">
+                          <Badge variant="outline" className="text-[10px] text-[color:var(--ds-aviso-texto)] border-[color:var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)]" title="Registro antigo sem identificador de lote: vínculo feito pelo nome.">
                             Vínculo pelo nome
                           </Badge>
                         )}
                       </div>
 
-                      <div className="text-xs font-semibold text-slate-900">{item.lote || 'Sem lote'}</div>
+                      <div className="text-xs font-semibold text-[color:var(--ds-texto)]">{item.lote || 'Sem lote'}</div>
 
-                      <div className="space-y-0.5 text-[10px] text-slate-600">
+                      <div className="space-y-0.5 text-[10px] text-[color:var(--ds-texto-2)]">
                         {!!item.quantidade && <div><strong>Quantidade:</strong> {item.quantidade} cab</div>}
                         <div data-testid="ocorrencia"><strong>Ocorrência:</strong> {textoDaOcorrencia(item.ocorrencia)}</div>
                         <div data-testid="registrado-em"><strong>Registrado em:</strong> {formatDateTime(item.registrado_em) || 'não informado'}</div>
@@ -617,17 +617,17 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
                         <div><strong>Origem:</strong> {item.sourceLabel}</div>
                         {!!item.observacoes && <div className="break-words"><strong>Detalhes:</strong> {formatHistoricoObservacoes(item)}</div>}
                         {item.source === 'suplementacao' && (
-                          <div className="text-[10px] text-slate-400">Nutrição: para excluir, use o histórico do cocho.</div>
+                          <div className="text-[10px] text-[color:var(--ds-texto-3)]">Nutrição: para excluir, use o histórico do cocho.</div>
                         )}
                         {item.source === 'movimentacao' && motivoSemExclusao(item.raw) && (
-                          <div className="text-[10px] text-slate-400">{motivoSemExclusao(item.raw)}</div>
+                          <div className="text-[10px] text-[color:var(--ds-texto-3)]">{motivoSemExclusao(item.raw)}</div>
                         )}
                       </div>
                     </div>
                   </div>
                   {/* Ação no rodapé do card: estado (verificando/bloqueada/elegível) e motivo visíveis antes do clique. */}
                   {item.source === 'movimentacao' && origem === 'servidor' && tipoTemExclusao(item.raw) && (
-                    <div className="border-t border-slate-100 pt-1.5">
+                    <div className="border-t border-[color:var(--ds-linha)] pt-1.5">
                       <ExcluirMovimentacao movimento={item.raw} />
                     </div>
                   )}

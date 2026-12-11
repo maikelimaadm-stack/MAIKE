@@ -7,7 +7,7 @@ import { getPermissionDisplayName } from "@/lib/userDisplayName";
 export const USUARIOS_LIST_COLUNAS = [
   { id: "usuario", label: "Usuário", default: true, sortable: true, width: 220 },
   { id: "email", label: "Email", default: true, sortable: true, width: 220 },
-  { id: "perfil", label: "Perfil Base44", default: true, sortable: true, width: 130 },
+  { id: "perfil", label: "Perfil", default: true, sortable: true, width: 130 },
   { id: "nivel", label: "Nível de Acesso", default: true, sortable: true, width: 160 },
   { id: "modulos", label: "Módulos", default: true, sortable: true, align: "center", width: 90 },
   { id: "telas", label: "Telas", default: true, sortable: true, align: "center", width: 80 },
@@ -56,7 +56,7 @@ export default function TabelaUsuarios({
     const resumo = getResumoAcesso(usuario.email);
     if (colId === "usuario") return getPermissionDisplayName(permissao, usuario);
     if (colId === "email") return usuario.email || "";
-    if (colId === "perfil") return usuario.role === "admin" ? "Admin Base44" : "Usuário";
+    if (colId === "perfil") return usuario.role === "admin" ? "Admin" : "Usuário";
     if (colId === "nivel") {
       if (permissao?.is_admin) return "Administrador";
       if (permissao) return "Restrito";
@@ -76,10 +76,10 @@ export default function TabelaUsuarios({
     if (colId === "usuario") {
       return (
         <div className="flex items-center gap-2">
-          <User className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+          <User className="w-3.5 h-3.5 shrink-0 text-[color:var(--ds-texto-3)]" />
           <span className="font-semibold">{getPermissionDisplayName(permissao, usuario)}</span>
           {isCurrentUser ? (
-            <Badge variant="outline" className="text-[10px] bg-blue-50 text-blue-700 border-blue-300">
+            <Badge variant="outline" tom="info">
               Você
             </Badge>
           ) : null}
@@ -91,31 +91,31 @@ export default function TabelaUsuarios({
       return (
         <Badge
           variant="outline"
-          className={`text-xs ${usuario.role === "admin" ? "bg-purple-100 text-purple-800 border-purple-300" : "bg-slate-100 text-slate-700 border-slate-300"}`}
+          tom={usuario.role === "admin" ? "info" : "neutro"}
         >
-          {usuario.role === "admin" ? "Admin Base44" : "Usuário"}
+          {usuario.role === "admin" ? "Admin" : "Usuário"}
         </Badge>
       );
     }
     if (colId === "nivel") {
       if (permissao?.is_admin) {
         return (
-          <Badge variant="secondary" className="bg-violet-100 text-violet-800 border-violet-300 text-xs">
-            <Shield className="w-3 h-3 mr-1 inline" />
+          <Badge variant="secondary" tom="info">
+            <Shield className="w-3 h-3" />
             Administrador
           </Badge>
         );
       }
       if (permissao) {
         return (
-          <Badge variant="outline" className="bg-emerald-100 text-emerald-800 border-emerald-300 text-xs">
-            <Lock className="w-3 h-3 mr-1 inline" />
+          <Badge variant="outline" tom="ok">
+            <Lock className="w-3 h-3" />
             Restrito
           </Badge>
         );
       }
       return (
-        <Badge variant="outline" className="bg-orange-100 text-orange-800 border-orange-300 text-xs">
+        <Badge variant="outline" tom="aviso">
           Acesso total padrão
         </Badge>
       );
@@ -192,27 +192,27 @@ export default function TabelaUsuarios({
     <div className="cadastro-grade-viewport relative w-full overflow-auto">
       <table className="w-full min-w-[900px] border-separate border-spacing-0 text-xs table-fixed">
         <thead>
-          <tr className="sticky top-0 z-40 bg-white">
-            <th className="h-7 w-[25px] border-r border-b border-gray-200 p-0" />
-            <th className="h-7 px-2 text-left font-medium border-r border-b border-gray-200">Usuário</th>
-            <th className="h-7 px-2 text-left font-medium border-r border-b border-gray-200">Email</th>
-            <th className="h-7 px-2 text-left font-medium border-r border-b border-gray-200">Perfil Base44</th>
-            <th className="h-7 px-2 text-left font-medium border-r border-b border-gray-200">Nível de Acesso</th>
-            <th className="h-7 px-2 text-center font-medium border-r border-b border-gray-200">Módulos</th>
-            <th className="h-7 px-2 text-center font-medium border-r border-b border-gray-200">Telas</th>
-            <th className="h-7 px-2 text-center font-medium border-r border-b border-gray-200">Mobile</th>
+          <tr className="sticky top-0 z-40 bg-[color:var(--ds-superficie)]">
+            <th className="h-7 w-[25px] border-r border-b border-[color:var(--ds-linha)] p-0" />
+            <th className="h-7 px-2 text-left font-medium border-r border-b border-[color:var(--ds-linha)]">Usuário</th>
+            <th className="h-7 px-2 text-left font-medium border-r border-b border-[color:var(--ds-linha)]">Email</th>
+            <th className="h-7 px-2 text-left font-medium border-r border-b border-[color:var(--ds-linha)]">Perfil</th>
+            <th className="h-7 px-2 text-left font-medium border-r border-b border-[color:var(--ds-linha)]">Nível de Acesso</th>
+            <th className="h-7 px-2 text-center font-medium border-r border-b border-[color:var(--ds-linha)]">Módulos</th>
+            <th className="h-7 px-2 text-center font-medium border-r border-b border-[color:var(--ds-linha)]">Telas</th>
+            <th className="h-7 px-2 text-center font-medium border-r border-b border-[color:var(--ds-linha)]">Mobile</th>
           </tr>
         </thead>
         <tbody>
           {isLoading ? (
             <tr>
-              <td colSpan={8} className="text-center py-8 text-slate-400 border border-gray-300">
+              <td colSpan={8} className="text-center py-8 text-[color:var(--ds-texto-3)] border border-[color:var(--ds-linha)]">
                 Carregando...
               </td>
             </tr>
           ) : usuarios.length === 0 ? (
             <tr>
-              <td colSpan={8} className="text-center py-8 text-slate-400 border border-gray-300">
+              <td colSpan={8} className="text-center py-8 text-[color:var(--ds-texto-3)] border border-[color:var(--ds-linha)]">
                 Nenhum usuário
               </td>
             </tr>
@@ -226,27 +226,27 @@ export default function TabelaUsuarios({
               return (
                 <tr
                   key={rowId}
-                  className="hover:bg-gray-100 border-b cursor-pointer"
+                  className="cursor-pointer border-b hover:bg-[color:var(--ds-superficie-2)]"
                   onDoubleClick={() => onEdit?.(usuario)}
                 >
-                  <td className="h-7 p-0 text-center border-r border-b border-gray-300" />
-                  <td className="h-7 px-2 font-semibold border-r border-b border-gray-300">
+                  <td className="h-7 p-0 text-center border-r border-b border-[color:var(--ds-linha)]" />
+                  <td className="h-7 px-2 font-semibold border-r border-b border-[color:var(--ds-linha)]">
                     <div className="flex items-center gap-2">
-                      <User className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                      <User className="w-3.5 h-3.5 shrink-0 text-[color:var(--ds-texto-3)]" />
                       {getPermissionDisplayName(permissao, usuario)}
                       {isCurrentUser ? (
-                        <Badge variant="outline" className="text-[10px] bg-blue-50 text-blue-700 border-blue-300">
+                        <Badge variant="outline" tom="info">
                           Você
                         </Badge>
                       ) : null}
                     </div>
                   </td>
-                  <td className="h-7 px-2 border-r border-b border-gray-300">{usuario.email}</td>
-                  <td className="h-7 px-2 border-r border-b border-gray-300">{renderCell(usuario, "perfil")}</td>
-                  <td className="h-7 px-2 border-r border-b border-gray-300">{renderCell(usuario, "nivel")}</td>
-                  <td className="h-7 px-2 text-center border-r border-b border-gray-300">{renderCell(usuario, "modulos")}</td>
-                  <td className="h-7 px-2 text-center border-r border-b border-gray-300">{renderCell(usuario, "telas")}</td>
-                  <td className="h-7 px-2 text-center border-r border-b border-gray-300">{renderCell(usuario, "mobile")}</td>
+                  <td className="h-7 px-2 border-r border-b border-[color:var(--ds-linha)]">{usuario.email}</td>
+                  <td className="h-7 px-2 border-r border-b border-[color:var(--ds-linha)]">{renderCell(usuario, "perfil")}</td>
+                  <td className="h-7 px-2 border-r border-b border-[color:var(--ds-linha)]">{renderCell(usuario, "nivel")}</td>
+                  <td className="h-7 px-2 text-center border-r border-b border-[color:var(--ds-linha)]">{renderCell(usuario, "modulos")}</td>
+                  <td className="h-7 px-2 text-center border-r border-b border-[color:var(--ds-linha)]">{renderCell(usuario, "telas")}</td>
+                  <td className="h-7 px-2 text-center border-r border-b border-[color:var(--ds-linha)]">{renderCell(usuario, "mobile")}</td>
                 </tr>
               );
             })
@@ -257,7 +257,7 @@ export default function TabelaUsuarios({
   );
 
   return (
-    <div className="cadastro-b1 rounded-md border border-slate-300 bg-white shadow-sm overflow-hidden">
+    <div className="cadastro-b1 overflow-hidden rounded-2xl border border-[color:var(--ds-borda-cartao)] bg-[color:var(--ds-superficie)]">
       {table}
     </div>
   );

@@ -145,7 +145,7 @@ export default function TanquesBem({ tanques, onChange, readOnly, erros, limparE
 
   return (
     <div className="mg-b1-form-grid col-span-12 grid grid-cols-12 gap-x-3 gap-y-2" data-testid="bem-tanques">
-      {tanques.length === 0 ? <p className="col-span-12 text-xs text-[var(--mg-text-2,#475569)]">Nenhum tanque.</p> : null}
+      {tanques.length === 0 ? <p className="col-span-12 text-xs text-[var(--ds-texto-2)]">Nenhum tanque.</p> : null}
       {tanques.map((t, i) => {
         const nome = nomeDoTanque(t, i);
         const travado = readOnly || !t.ativo;
@@ -154,18 +154,18 @@ export default function TanquesBem({ tanques, onChange, readOnly, erros, limparE
         const recusaDaLinha = recusa && recusa.indice === i ? recusa : null;
         const temKg = t.produtos.some((p) => unidadeEfetivaDoEstoque(p.unidade) === "KG");
         return (
-          <div key={t.chave} className="col-span-12 grid grid-cols-12 gap-x-3 gap-y-2 rounded-md border border-[var(--mg-divider,#cbd5e1)] p-2" data-testid={`bem-tanque-${i}`}>
+          <div key={t.chave} className="col-span-12 grid grid-cols-12 gap-x-3 gap-y-2 rounded-lg !rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] p-2" data-testid={`bem-tanque-${i}`}>
             <div className="col-span-12 flex min-h-8 flex-wrap items-center gap-2 text-[13px]">
               <span className="min-w-0 flex-1 break-words font-medium uppercase">
                 Tanque {i + 1}
-                {!t.ativo ? <span className="ml-2 normal-case text-[11px] text-amber-700">(inativo)</span> : null}
+                {!t.ativo ? <span className="ml-2 normal-case text-[11px] text-[var(--ds-aviso-texto)]">(inativo)</span> : null}
               </span>
               {!readOnly && t.id ? (
                 <button
                   type="button"
                   aria-label={`${t.ativo ? "Inativar" : "Reativar"} o tanque ${nome}`}
                   onClick={() => alternarSituacao(t)}
-                  className="min-h-8 rounded-full border border-[var(--mg-divider,#cbd5e1)] bg-white px-3 text-xs font-medium"
+                  className="min-h-8 rounded-full border border-[var(--ds-borda)] bg-[var(--ds-superficie)] px-3 text-xs font-medium"
                 >
                   {t.ativo ? "Inativar tanque" : "Reativar tanque"}
                 </button>
@@ -175,7 +175,7 @@ export default function TanquesBem({ tanques, onChange, readOnly, erros, limparE
                   type="button"
                   aria-label={`Tirar o tanque ${nome} (ainda não gravado)`}
                   onClick={() => tirar(t.chave)}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--mg-divider,#cbd5e1)]"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--ds-borda)]"
                 >
                   <X aria-hidden size={14} />
                 </button>
@@ -214,7 +214,7 @@ export default function TanquesBem({ tanques, onChange, readOnly, erros, limparE
             <CampoTexto label="Observação" span={4} value={t.observacao} onChange={(v) => alterar(t.chave, { observacao: v })} readOnly={travado} maxLength={255} />
 
             <div className="col-span-12 min-w-0" data-testid={`bem-tanque-produtos-${i}`}>
-              <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--mg-text-2,#475569)]">
+              <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--ds-texto-2)]">
                 Produtos aceitos <span className="font-normal normal-case">({t.produtos.length} de {LIMITE_PRODUTOS_POR_TANQUE})</span>
               </p>
               {t.produtos.length ? (
@@ -225,13 +225,13 @@ export default function TanquesBem({ tanques, onChange, readOnly, erros, limparE
                       <li
                         key={p.id}
                         className={`inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-full border px-3 text-[12px] ${
-                          motivo ? "border-amber-300 bg-amber-50 text-amber-900" : "border-[var(--mg-divider,#cbd5e1)] bg-white"
+                          motivo ? "border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] text-[var(--ds-aviso-texto)]" : "border-[var(--ds-borda)] bg-[var(--ds-superficie)]"
                         }`}
                         data-testid={`bem-tanque-${i}-produto-${p.id}`}
                         data-motivo={motivo ?? undefined}
                       >
                         <span className={`min-w-0 break-words uppercase ${motivo ? "line-through" : ""}`}>{p.rotulo || "Produto"}</span>
-                        <span className="rounded bg-slate-100 px-1 text-[10px] font-semibold normal-case text-slate-700">{seloDaUnidade(p.unidade)}</span>
+                        <span className="rounded-full bg-[var(--ds-superficie-2)] px-1 text-[10px] font-semibold normal-case text-[var(--ds-texto-2)]">{seloDaUnidade(p.unidade)}</span>
                         {motivo ? <span className="text-[11px] normal-case">({motivo})</span> : null}
                         {!travado ? (
                           <button
@@ -249,17 +249,17 @@ export default function TanquesBem({ tanques, onChange, readOnly, erros, limparE
                 </ul>
               ) : null}
               {!t.produtos.length && t.ativo ? (
-                <p className="mt-1 text-[11px] text-amber-800" role="status" data-testid={`bem-tanque-sem-produto-${i}`}>
+                <p className="mt-1 text-[11px] text-[var(--ds-aviso-texto)]" role="status" data-testid={`bem-tanque-sem-produto-${i}`}>
                   {AVISO_TANQUE_SEM_PRODUTO}
                 </p>
               ) : null}
               {temKg ? (
-                <p className="mt-1 text-[11px] text-[var(--mg-text-2,#475569)]" data-testid={`bem-tanque-aviso-kg-${i}`}>
+                <p className="mt-1 text-[11px] text-[var(--ds-texto-2)]" data-testid={`bem-tanque-aviso-kg-${i}`}>
                   {AVISO_PRODUTO_EM_KG}
                 </p>
               ) : null}
               {erros[`tanques.${i}.produtos`] ? (
-                <p className="mt-1 text-[11px] text-red-700" role="alert">
+                <p className="mt-1 text-[11px] text-[var(--ds-erro)]" role="alert">
                   {erros[`tanques.${i}.produtos`]}
                 </p>
               ) : null}
@@ -293,12 +293,12 @@ export default function TanquesBem({ tanques, onChange, readOnly, erros, limparE
               </>
             ) : null}
             {!travado && cheio ? (
-              <p className="col-span-12 text-[11px] text-[var(--mg-text-2,#475569)]" role="status">
+              <p className="col-span-12 text-[11px] text-[var(--ds-texto-2)]" role="status">
                 Limite de {LIMITE_PRODUTOS_POR_TANQUE} Produtos aceitos neste tanque: tire um para aceitar outro.
               </p>
             ) : null}
             {!travado && !podeListarProdutos ? (
-              <p className="col-span-12 text-[11px] text-[var(--mg-text-2,#475569)]" role="status">
+              <p className="col-span-12 text-[11px] text-[var(--ds-texto-2)]" role="status">
                 Você não tem permissão para escolher os Produtos aceitos (cadastrar ou editar bens).
               </p>
             ) : null}
@@ -306,7 +306,7 @@ export default function TanquesBem({ tanques, onChange, readOnly, erros, limparE
         );
       })}
       {erros.tanques ? (
-        <p className="col-span-12 text-[11px] text-red-700" role="alert">
+        <p className="col-span-12 text-[11px] text-[var(--ds-erro)]" role="alert">
           {erros.tanques}
         </p>
       ) : null}
@@ -322,7 +322,7 @@ export default function TanquesBem({ tanques, onChange, readOnly, erros, limparE
           <button
             type="button"
             onClick={adicionar}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[var(--mg-divider,#cbd5e1)] bg-white px-4 text-[13px] font-medium"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[var(--ds-borda)] bg-[var(--ds-superficie)] px-4 text-[13px] font-medium"
           >
             <Plus aria-hidden size={14} />
             Adicionar tanque

@@ -101,7 +101,7 @@ export default function MapaFiltroSelecao({ value, onChange, children, className
       </button>
     </PopoverTrigger>
     <Portal><PopoverContent align="end" sideOffset={5} collisionPadding={8} className="mk-map-multi-popup" aria-label={rotulo}>
-      <div className="mk-map-multi-title">{rotulo}</div>
+      {/* D-PROD-555: sem título cinza no pop-up (o rótulo já está no campo e no aria-label). */}
       {opcoes.length > 8 && <input type="search" aria-label={`Pesquisar ${rotulo}`} placeholder="Procurar opção..." value={busca} onChange={e => setBusca(e.target.value)} />}
       {linhas}
     </PopoverContent></Portal>

@@ -157,7 +157,7 @@ export function SeloAbastecimento({ status, testId = undefined }) {
     <span
       data-testid={testId}
       className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
-        cancelado ? "border-slate-300 bg-slate-100 text-slate-700" : "border-emerald-200 bg-emerald-50 text-emerald-800"
+        cancelado ? "border-[var(--ds-borda)] bg-[var(--ds-superficie-2)] text-[var(--ds-texto-2)]" : "border-[color-mix(in_srgb,var(--ds-acento)_35%,transparent)] bg-[color-mix(in_srgb,var(--ds-acento)_12%,transparent)] text-[var(--ds-acento-texto)]"
       }`}
     >
       {/** @type {Record<string, string>} */ (ROTULO_STATUS_ABASTECIMENTO)[status] ?? status}

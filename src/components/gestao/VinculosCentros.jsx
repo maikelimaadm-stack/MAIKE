@@ -112,7 +112,7 @@ export function VinculosCentroCusto({ empresaId, centroCustoId, podeEditar }) {
   return (
     <section className="cadastro-b1 mg-card mt-2 p-3" aria-label="Centros de Resultado vinculados" data-testid="vinculos-centro-custo">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-[11px] font-semibold uppercase tracking-wide text-[var(--mg-text-2,#475569)]">Centros de Resultado vinculados</h3>
+        <h3 className="text-[11px] font-semibold uppercase tracking-wide text-[var(--ds-texto-2)]">Centros de Resultado vinculados</h3>
         {podeEditar && !editando ? (
           <button type="button" className="tb-btn tb-btn-gray" disabled={!conjuntoReal} onClick={abrirEdicao}>
             Alterar vínculos
@@ -122,7 +122,7 @@ export function VinculosCentroCusto({ empresaId, centroCustoId, podeEditar }) {
       {vinculados.isLoading ? <p className="text-xs">Carregando vínculos…</p> : null}
       {vinculados.isError ? (
         <div className="flex flex-wrap items-center gap-2" role="alert">
-          <p className="text-xs text-amber-800">{mensagemErroGestao(vinculados.error, "Não foi possível carregar os vínculos.")}</p>
+          <p className="text-xs text-[var(--ds-aviso-texto)]">{mensagemErroGestao(vinculados.error, "Não foi possível carregar os vínculos.")}</p>
           <button type="button" className="tb-btn tb-btn-gray" onClick={() => vinculados.refetch()}>
             Tentar novamente
           </button>
@@ -133,14 +133,14 @@ export function VinculosCentroCusto({ empresaId, centroCustoId, podeEditar }) {
           atuais.length ? (
             <ul className="flex flex-wrap gap-1.5" data-testid="vinculos-atuais">
               {atuais.map((c) => (
-                <li key={c.id} className="rounded border px-2 py-0.5 text-xs uppercase">
+                <li key={c.id} className="rounded-full border border-[var(--ds-borda)] px-2.5 py-0.5 text-xs uppercase">
                   {rotuloCentro(c)}
                   {c.ativo === false ? " (inativo)" : ""}
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="text-xs text-[var(--mg-text-2,#475569)]">Nenhum centro de resultado vinculado.</p>
+            <p className="text-xs text-[var(--ds-texto-2)]">Nenhum centro de resultado vinculado.</p>
           )
         ) : null
       ) : (
@@ -148,7 +148,7 @@ export function VinculosCentroCusto({ empresaId, centroCustoId, podeEditar }) {
           {opcoes.isLoading ? <p className="text-xs">Carregando opções…</p> : null}
           {opcoes.isError ? (
             <div className="flex flex-wrap items-center gap-2" role="alert">
-              <p className="text-xs text-amber-800">{mensagemErroGestao(opcoes.error, "Não foi possível carregar as opções.")}</p>
+              <p className="text-xs text-[var(--ds-aviso-texto)]">{mensagemErroGestao(opcoes.error, "Não foi possível carregar as opções.")}</p>
               <button type="button" className="tb-btn tb-btn-gray" onClick={() => opcoes.refetch()}>
                 Tentar novamente
               </button>
@@ -169,7 +169,7 @@ export function VinculosCentroCusto({ empresaId, centroCustoId, podeEditar }) {
           </form>
           {opcoes.isSuccess && !lista.length ? <span className="text-xs">Nenhum centro de resultado ativo.</span> : null}
           {confirmarVazio ? (
-            <p className="mt-2 text-xs text-amber-800" role="alert" data-testid="vinculos-confirmar-vazio">
+            <p className="mt-2 text-xs text-[var(--ds-aviso-texto)]" role="alert" data-testid="vinculos-confirmar-vazio">
               Nenhum centro selecionado: salvar vai REMOVER todos os vínculos deste centro de custo. Clique em “Confirmar remoção” para seguir.
             </p>
           ) : null}
@@ -201,21 +201,21 @@ export function VinculosCentroResultado({ empresaId, centroResultadoId }) {
   const itens = /** @type {any[]} */ (q.data ?? []);
   return (
     <section className="cadastro-b1 mg-card mt-2 p-3" aria-label="Centros de Custo vinculados" data-testid="vinculos-centro-resultado">
-      <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-[var(--mg-text-2,#475569)]">Centros de Custo vinculados (somente leitura)</h3>
+      <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-[var(--ds-texto-2)]">Centros de Custo vinculados (somente leitura)</h3>
       {q.isLoading ? <p className="text-xs">Carregando vínculos…</p> : null}
-      {q.isError ? <p className="text-xs text-amber-800">{mensagemErroGestao(q.error, "Não foi possível carregar os vínculos.")}</p> : null}
+      {q.isError ? <p className="text-xs text-[var(--ds-aviso-texto)]">{mensagemErroGestao(q.error, "Não foi possível carregar os vínculos.")}</p> : null}
       {!q.isLoading && !q.isError ? (
         itens.length ? (
           <ul className="flex flex-wrap gap-1.5">
             {itens.map((c) => (
-              <li key={c.id} className="rounded border px-2 py-0.5 text-xs uppercase">
+              <li key={c.id} className="rounded-full border border-[var(--ds-borda)] px-2.5 py-0.5 text-xs uppercase">
                 {rotuloCentro(c)}
                 {c.ativo === false ? " (inativo)" : ""}
               </li>
             ))}
           </ul>
         ) : (
-          <p className="text-xs text-[var(--mg-text-2,#475569)]">Nenhum centro de custo vinculado. O vínculo é feito na tela Centros de Custo.</p>
+          <p className="text-xs text-[var(--ds-texto-2)]">Nenhum centro de custo vinculado. O vínculo é feito na tela Centros de Custo.</p>
         )
       ) : null}
     </section>

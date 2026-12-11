@@ -172,12 +172,12 @@ export default function FormularioParceiro({ onSubmit, initialData = null, readO
           </B1Field>
           <div className="col-span-12">
             {invalidos.includes("papeis") ? (
-              <p className="mt-1 text-[11px] text-red-700" role="alert" data-testid="parceiro-papeis-obrigatorio">
+              <p className="mt-1 text-[11px] text-[var(--ds-erro)]" role="alert" data-testid="parceiro-papeis-obrigatorio">
                 Escolha ao menos um papel (fornecedor, cliente, prestador de serviço, transportador, funcionário ou outros).
               </p>
             ) : null}
             {legados.length ? (
-              <p className="mt-1 text-[11px] text-[var(--mg-text-2,#475569)]" data-testid="parceiro-papeis-legados">
+              <p className="mt-1 text-[11px] text-[var(--ds-texto-2)]" data-testid="parceiro-papeis-legados">
                 Papéis antigos preservados: {legados.join(", ")}
               </p>
             ) : null}

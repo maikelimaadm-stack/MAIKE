@@ -1,7 +1,7 @@
 import React from "react";
 import CampoLotes from "@/components/estoque/CampoLotes";
 
-const CTL = "h-10 w-full min-w-0 rounded-md border border-[var(--mg-divider,#cbd5e1)] bg-white px-3 text-[14px] outline-none focus:border-emerald-500";
+const CTL = "h-10 w-full min-w-0 rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] px-3 text-[14px] outline-none focus:border-[var(--ds-acento)]";
 
 const quantidade = (/** @type {unknown} */ v) => {
   const n = Number(v);
@@ -28,14 +28,14 @@ export default function LotesDaConfirmacao({ empresaId, direcao, efeitos, estado
   if (!comLote.length) return null;
   const compra = direcao === "PAGAR";
   return (
-    <section className="space-y-2 rounded-md border border-[var(--mg-divider,#cbd5e1)] p-3 text-[13px]" data-testid="confirmacao-lotes">
+    <section className="space-y-2 rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] p-3 text-[13px]" data-testid="confirmacao-lotes">
       <p className="font-semibold">{compra ? "Lote da compra" : "Lote da venda"}</p>
-      {aviso ? <p className="text-[12px] text-[var(--mg-text-2,#475569)]" data-testid="confirmacao-lotes-aviso">{aviso}</p> : null}
+      {aviso ? <p className="text-[12px] text-[var(--ds-texto-2)]" data-testid="confirmacao-lotes-aviso">{aviso}</p> : null}
       {comLote.map((e) => {
         const n = e.item_ordem;
         const s = estado?.[n] ?? {};
         const titulo = (
-          <p className="text-[12px] text-[var(--mg-text-2,#475569)]">
+          <p className="text-[12px] text-[var(--ds-texto-2)]">
             Item {n} · {e.produto_nome || "Produto"} · {quantidade(e.kg)} em {e.local_nome || "depósito"}
           </p>
         );
@@ -95,7 +95,7 @@ export default function LotesDaConfirmacao({ empresaId, direcao, efeitos, estado
         );
       })}
       {pendencia ? (
-        <p className="text-[12px] text-red-700" role="alert" data-testid="confirmacao-lotes-pendencia">{pendencia}</p>
+        <p className="text-[12px] text-[var(--ds-erro)]" role="alert" data-testid="confirmacao-lotes-pendencia">{pendencia}</p>
       ) : null}
     </section>
   );

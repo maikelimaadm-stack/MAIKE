@@ -80,7 +80,7 @@ export function useEnvioAbastecimento(enviar, fallback) {
 export function AvisoEnvioAbastecimento({ estado, onRepetir = null, onConsultar = null, objeto }) {
   if (estado.fase === "incerto") {
     return (
-      <div role="alert" data-testid="resultado-incerto" className="min-w-0 rounded-md border border-amber-300 bg-amber-50 p-3 text-[13px] text-amber-900">
+      <div role="alert" data-testid="resultado-incerto" className="min-w-0 rounded-[var(--ds-r-card)] border border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] p-3 text-[13px] text-[var(--ds-aviso-texto)]">
         <p className="flex items-center gap-1.5 font-semibold">
           <AlertTriangle size={16} aria-hidden /> Resultado incerto — consulte antes de repetir
         </p>
@@ -110,7 +110,7 @@ export function AvisoEnvioAbastecimento({ estado, onRepetir = null, onConsultar 
   }
   if (estado.fase === "erro") {
     return (
-      <p role="alert" data-testid="erro-envio" className="min-w-0 break-words rounded-md border border-red-200 bg-red-50 p-3 text-[13px] text-red-800">
+      <p role="alert" data-testid="erro-envio" className="min-w-0 break-words rounded-[var(--ds-r-card)] border border-[var(--ds-erro-borda)] bg-[var(--ds-erro-fundo)] p-3 text-[13px] text-[var(--ds-erro)]">
         {estado.mensagem}
       </p>
     );
@@ -179,7 +179,7 @@ export function CorpoDaPreviaAbastecimento({ previa, origem = null, custoExterno
   return (
     <>
       {dicaDaUnidade ? (
-        <p role="note" className="min-w-0 break-words rounded-md border border-amber-300 bg-amber-50 p-2 text-[12px] text-amber-900" data-testid="previa-dica-kg">
+        <p role="note" className="min-w-0 break-words rounded-[var(--ds-r-card)] border border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] p-2 text-[12px] text-[var(--ds-aviso-texto)]" data-testid="previa-dica-kg">
           {dicaDaUnidade}
         </p>
       ) : null}
@@ -215,7 +215,7 @@ export function CorpoDaPreviaAbastecimento({ previa, origem = null, custoExterno
       <div className="min-w-0">
         <button
           type="button"
-          className="inline-flex min-h-10 items-center gap-1 rounded-md px-1 text-[13px] font-medium hover:bg-slate-50"
+          className="inline-flex min-h-10 items-center gap-1 rounded-full px-2 text-[13px] font-medium hover:bg-[var(--ds-superficie-2)]"
           aria-expanded={detalhesAbertos}
           onClick={() => setDetalhesAbertos((v) => !v)}
           data-testid="previa-detalhes-estoque"
@@ -223,7 +223,7 @@ export function CorpoDaPreviaAbastecimento({ previa, origem = null, custoExterno
           {detalhesAbertos ? <ChevronDown size={16} aria-hidden /> : <ChevronRight size={16} aria-hidden />} Detalhes do estoque
         </button>
         {detalhesAbertos ? (
-          <div className="mt-1 min-w-0 rounded-md border border-slate-200 p-2" data-testid="previa-detalhes-conteudo">
+          <div className="mt-1 min-w-0 rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] p-2" data-testid="previa-detalhes-conteudo">
             <dl className="min-w-0">
               <Linha
                 rotulo="Tanque"
@@ -255,7 +255,7 @@ export function CorpoDaPreviaAbastecimento({ previa, origem = null, custoExterno
                     <>
                       {formatarCusto(fifo.custo_total_estimado)}
                       {fifo.custo_unitario_estimado && porUnidade ? ` (${formatarCusto(fifo.custo_unitario_estimado)}/${porUnidade})` : ""}
-                      <span className="block text-[11px] font-normal text-[var(--mg-text-2,#475569)]">estimativa; o custo final é calculado na confirmação</span>
+                      <span className="block text-[11px] font-normal text-[var(--ds-texto-2)]">estimativa; o custo final é calculado na confirmação</span>
                     </>
                   ) : (
                     "—"
@@ -266,10 +266,10 @@ export function CorpoDaPreviaAbastecimento({ previa, origem = null, custoExterno
             </dl>
             {fatias.length ? (
               <div className="mt-2 min-w-0 overflow-x-auto">
-                <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--mg-text-2,#475569)]">Lotes consumidos (FIFO)</p>
+                <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--ds-texto-2)]">Lotes consumidos (FIFO)</p>
                 <table className="w-full text-[12px]" data-testid="previa-fatias">
                   <thead>
-                    <tr className="text-left text-[var(--mg-text-2,#475569)]">
+                    <tr className="text-left text-[var(--ds-texto-2)]">
                       <th className="py-1 pr-2">Lote de</th>
                       <th className="py-1 pr-2 text-right">{porUnidade ? `Quantidade (${porUnidade})` : "Quantidade"}</th>
                       <th className="py-1 pr-2 text-right">{porUnidade ? `Custo/${porUnidade}` : "Custo"}</th>
@@ -278,7 +278,7 @@ export function CorpoDaPreviaAbastecimento({ previa, origem = null, custoExterno
                   </thead>
                   <tbody>
                     {fatias.map((/** @type {any} */ f) => (
-                      <tr key={`${f.ordem}-${f.lote_id}`} className="border-t border-slate-100">
+                      <tr key={`${f.ordem}-${f.lote_id}`} className="border-t border-[var(--ds-linha)]">
                         <td className="py-1 pr-2">{formatarDiaAbastecimento(f.data_lote)}</td>
                         <td className="py-1 pr-2 text-right tabular-nums">{formatarQuantidade(f.quantidade, null)}</td>
                         <td className="py-1 pr-2 text-right tabular-nums">{formatarCusto(f.custo_unitario)}</td>
@@ -294,7 +294,7 @@ export function CorpoDaPreviaAbastecimento({ previa, origem = null, custoExterno
       </div>
       )}
       {bloqueios.length ? (
-        <div role="alert" data-testid="previa-bloqueios" className="min-w-0 rounded-md border border-red-200 bg-red-50 p-3 text-[13px] text-red-800">
+        <div role="alert" data-testid="previa-bloqueios" className="min-w-0 rounded-[var(--ds-r-card)] border border-[var(--ds-erro-borda)] bg-[var(--ds-erro-fundo)] p-3 text-[13px] text-[var(--ds-erro)]">
           <p className="font-semibold">Não dá para confirmar agora:</p>
           <ul className="mt-1 list-disc space-y-1 pl-5">
             {bloqueios.map((/** @type {any} */ b, /** @type {number} */ k) => (
@@ -459,7 +459,7 @@ export function DialogoCancelarAbastecimento({ aberto, registro, onFechar, onEnv
         </div>
       ) : null}
       {efeito?.muda ? (
-        <p role="status" data-testid="cancelamento-aviso-medidor" className="min-w-0 break-words rounded-md border border-amber-300 bg-amber-50 p-3 text-[13px] text-amber-900">
+        <p role="status" data-testid="cancelamento-aviso-medidor" className="min-w-0 break-words rounded-[var(--ds-r-card)] border border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] p-3 text-[13px] text-[var(--ds-aviso-texto)]">
           A leitura operacional do medidor passará de {antes ?? "—"} {textoDepois}.
         </p>
       ) : null}
@@ -475,10 +475,10 @@ export function DialogoCancelarAbastecimento({ aberto, registro, onFechar, onEnv
           disabled={enviando}
         />
       </label>
-      {motivoCurto ? <p className="text-[12px] text-red-700">Informe pelo menos 3 caracteres.</p> : null}
+      {motivoCurto ? <p className="text-[12px] text-[var(--ds-erro)]">Informe pelo menos 3 caracteres.</p> : null}
       <label className="mk-simnao flex min-w-0 items-start gap-2 text-[13px]">
         <SimNao
-          className="mt-0.5 shrink-0 accent-red-600"
+          className="mt-0.5 shrink-0 accent-[var(--ds-erro)]"
           style={{ width: 20, height: 20 }}
           checked={ciente}
           disabled={enviando}

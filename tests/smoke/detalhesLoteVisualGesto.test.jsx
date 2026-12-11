@@ -45,7 +45,8 @@ describe("Detalhes do Lote: visual (D-PROD-120)", () => {
     for (const f of [detalhes, pecas]) expect(f).not.toMatch(/yellow|amber/);
     // UI-DETALHES-LOTE-V8: pílula de título (texto #374151, 700), ainda usada pelo Resumo do Rebanho.
     expect(pecas).toMatch(/export function PilulaTitulo[\s\S]*?color: COR\.texto,[\s\S]*?fontWeight: 700,/);
-    expect(pecas).toMatch(/texto: "#374151"/);
+    // D-PROD-555: a cor do texto vem do token do tema, com o valor antigo de reserva.
+    expect(pecas).toMatch(/texto: "var\(--ds-texto-forte, #374151\)"/);
   });
 });
 

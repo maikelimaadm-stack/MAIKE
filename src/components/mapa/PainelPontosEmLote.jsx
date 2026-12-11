@@ -144,7 +144,7 @@ export default function PainelPontosEmLote({ lote, aoLado, onVoltarAoMapa = () =
                 <LancField label="Tipo do ponto">
                   <Select value={comum.valor} onValueChange={(valor) => setComum((c) => ({ ...c, valor }))} aria-label="Tipo para todos">
                     <SelectTrigger className="h-7 text-xs border-0 shadow-none focus:ring-0 bg-transparent"><SelectValue placeholder="Selecione o tipo" /></SelectTrigger>
-                    <SelectContent>{tiposPonto.map((t) => <SelectItem key={t.valor} value={t.valor} className="text-xs">{t.categoria}</SelectItem>)}</SelectContent>
+                    <SelectContent>{tiposPonto.map((t) => <SelectItem key={t.valor} value={t.valor}>{t.categoria}</SelectItem>)}</SelectContent>
                   </Select>
                 </LancField>
                 <div className="mk-editor-lote__dois">
@@ -162,8 +162,8 @@ export default function PainelPontosEmLote({ lote, aoLado, onVoltarAoMapa = () =
                         <Select value={dadosComuns.deposito_origem_id || "__none__"} onValueChange={(v) => mudarDado("deposito_origem_id", v === "__none__" ? "" : v)} aria-label="Depósito para todos">
                           <SelectTrigger className={CLS_SELECT}><SelectValue placeholder="O mais perto de cada ponto" /></SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="__none__" className="text-xs">O mais perto de cada ponto</SelectItem>
-                            {depositos.map((d) => <SelectItem key={d.id} value={d.id} className="text-xs">{d.nome_ponto}</SelectItem>)}
+                            <SelectItem value="__none__">O mais perto de cada ponto</SelectItem>
+                            {depositos.map((d) => <SelectItem key={d.id} value={d.id}>{d.nome_ponto}</SelectItem>)}
                           </SelectContent>
                         </Select>
                       </LancField>
@@ -195,8 +195,8 @@ export default function PainelPontosEmLote({ lote, aoLado, onVoltarAoMapa = () =
                         <Select value={dadosComuns.cobertura_cocho} onValueChange={(v) => mudarDado("cobertura_cocho", v)} aria-label="Cobertura para todos">
                           <SelectTrigger className={CLS_SELECT}><SelectValue placeholder="Selecione" /></SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="Coberto" className="text-xs">Coberto</SelectItem>
-                            <SelectItem value="Não Coberto" className="text-xs">Não Coberto</SelectItem>
+                            <SelectItem value="Coberto">Coberto</SelectItem>
+                            <SelectItem value="Não Coberto">Não Coberto</SelectItem>
                           </SelectContent>
                         </Select>
                       </LancField>
@@ -206,7 +206,7 @@ export default function PainelPontosEmLote({ lote, aoLado, onVoltarAoMapa = () =
                         <LancField label="Tipo do bebedouro" required>
                           <Select value={dadosComuns.tipo_bebedouro} onValueChange={(v) => mudarDado("tipo_bebedouro", v)} aria-label="Tipo do bebedouro para todos">
                             <SelectTrigger className={CLS_SELECT}><SelectValue placeholder="Selecione" /></SelectTrigger>
-                            <SelectContent>{TIPOS_BEBEDOURO.map((t) => <SelectItem key={t} value={t} className="text-xs">{t}</SelectItem>)}</SelectContent>
+                            <SelectContent>{TIPOS_BEBEDOURO.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
                           </Select>
                         </LancField>
                         <LancField label="Capacidade de água (litros)" required>
@@ -218,7 +218,7 @@ export default function PainelPontosEmLote({ lote, aoLado, onVoltarAoMapa = () =
                       <LancField label="Origem / tipo de água">
                         <Select value={dadosComuns.origem_agua} onValueChange={(v) => mudarDado("origem_agua", v)} aria-label="Origem da água para todos">
                           <SelectTrigger className={CLS_SELECT}><SelectValue placeholder="Selecione" /></SelectTrigger>
-                          <SelectContent>{ORIGENS_AGUA.map((o) => <SelectItem key={o} value={o} className="text-xs">{o}</SelectItem>)}</SelectContent>
+                          <SelectContent>{ORIGENS_AGUA.map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
                         </Select>
                       </LancField>
                     )}

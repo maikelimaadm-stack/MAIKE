@@ -13,7 +13,7 @@ const CTL_NUMERO = B1_FIELD_CTL_CLS.replace(" uppercase", " normal-case tabular-
 export function EscolhaSegmentada({ rotulo, opcoes, value, onChange, readOnly = false, testId = undefined, span = 12 }) {
   return (
     <div className={`col-span-12 min-w-0 ${span === 6 ? "md:col-span-6" : ""}`}>
-      <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--mg-text-2,#475569)]">{rotulo}</p>
+      <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--ds-texto-2)]">{rotulo}</p>
       <div role="radiogroup" aria-label={rotulo} data-testid={testId} className="flex flex-wrap gap-2">
         {opcoes.map((o) => {
           const ativo = o.value === value;
@@ -27,8 +27,8 @@ export function EscolhaSegmentada({ rotulo, opcoes, value, onChange, readOnly = 
               onClick={() => (readOnly || ativo ? undefined : onChange(o.value))}
               className={`min-h-10 rounded-full border px-4 text-[13px] font-medium transition-colors ${
                 ativo
-                  ? "border-emerald-600 bg-emerald-50 text-emerald-800"
-                  : "border-[var(--mg-divider,#cbd5e1)] bg-white text-[var(--mg-text-1,#0f172a)] hover:bg-slate-50 disabled:opacity-50"
+                  ? "border-[var(--ds-acento-texto)] bg-[color-mix(in_srgb,var(--ds-acento)_12%,transparent)] text-[var(--ds-acento-texto)]"
+                  : "border-[var(--ds-borda)] bg-[var(--ds-superficie)] text-[var(--ds-texto)] hover:bg-[var(--ds-superficie-2)] disabled:opacity-50"
               }`}
             >
               {o.label}
@@ -134,13 +134,13 @@ export function ValorCalculado({ label, valor, span = 4, testId = undefined, des
 export function IndicadorDiferenca({ testId, estado, texto }) {
   const cor =
     estado === "fechado"
-      ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+      ? "border-[color-mix(in_srgb,var(--ds-acento)_35%,transparent)] bg-[color-mix(in_srgb,var(--ds-acento)_12%,transparent)] text-[var(--ds-acento-texto)]"
       : estado === "pendente"
-        ? "border-slate-200 bg-slate-50 text-slate-700"
-        : "border-amber-300 bg-amber-50 text-amber-900";
+        ? "border-[var(--ds-borda)] bg-[var(--ds-superficie-2)] text-[var(--ds-texto-2)]"
+        : "border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] text-[var(--ds-aviso-texto)]";
   return (
     <div className="col-span-12 min-w-0">
-      <p role="status" aria-live="polite" data-testid={testId} data-estado={estado} className={`rounded-md border px-3 py-2 text-[13px] font-medium ${cor}`}>
+      <p role="status" aria-live="polite" data-testid={testId} data-estado={estado} className={`rounded-[var(--ds-r-card)] border px-3 py-2 text-[13px] font-medium ${cor}`}>
         {texto}
       </p>
     </div>

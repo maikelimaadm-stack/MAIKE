@@ -230,13 +230,13 @@ export default function JanelaSaidaEstoque({ saida, empresaId, podeSaida, onFech
               ) : null}
             </>
           ) : consulta.isLoading ? (
-            <p role="status" className="mt-2 text-[13px] text-[var(--mg-text-2,#475569)]" data-testid="saida-carregando">
+            <p role="status" className="mt-2 text-[13px] text-[var(--ds-texto-2)]" data-testid="saida-carregando">
               Carregando saída…
             </p>
           ) : null}
 
           {consulta.isError ? (
-            <p role="alert" className="mt-2 text-[13px] text-red-800" data-testid="saida-detalhe-erro">
+            <p role="alert" className="mt-2 text-[13px] text-[var(--ds-erro)]" data-testid="saida-detalhe-erro">
               {mensagemErroSaida(consulta.error, "Não foi possível abrir o detalhe da saída.")}{" "}
               <button type="button" className="underline" onClick={() => consulta.refetch()}>Tentar novamente</button>
             </p>
@@ -247,7 +247,7 @@ export default function JanelaSaidaEstoque({ saida, empresaId, podeSaida, onFech
               <SecaoForm titulo="Editar observação" />
               <AreaTexto label="Observação" value={observacao} onChange={setObservacao} testId="saida-edicao-observacao" />
               <AreaTexto label="Motivo da edição" value={motivo} onChange={setMotivo} required testId="saida-edicao-motivo" />
-              <p className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)]">Aqui só muda a observação. Para mudar o motivo, a data, os centros ou os produtos, use “Editar”.</p>
+              <p className="col-span-12 text-[12px] text-[var(--ds-texto-2)]">Aqui só muda a observação. Para mudar o motivo, a data, os centros ou os produtos, use “Editar”.</p>
             </div>
           ) : null}
 

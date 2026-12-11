@@ -1,7 +1,6 @@
 import React from "react";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { ACTION_KEYS, createRestrictedPagePermission, extraActionKeysOf, getPagePermission } from "@/lib/permissions";
 import { MAPA_GERAL_PERMISSION_GROUPS, normalizeMapaGeralPermissions } from "@/lib/mapaGeralPermissions";
@@ -56,6 +55,14 @@ const TITULO_DAS_ACOES_EXTRAS = {
   "pat-abastecimentos": "Ações do abastecimento",
 };
 const tituloDasAcoesExtras = (pageId) => TITULO_DAS_ACOES_EXTRAS[pageId] ?? "Ações do cadastro";
+
+/** Bloco de dentro do cartão da tela: a mesma linha fina das listas agrupadas (D-PROD-555). */
+const BLOCO = "border-t border-[color:var(--ds-linha)] px-4 py-3";
+/** Cada ação é uma pílula com a caixa de seleção, nas cores do tema. */
+const PILULA =
+  "inline-flex cursor-pointer items-center gap-2 rounded-full border border-[color:var(--ds-borda)] bg-[color:var(--ds-superficie)] px-3 py-1.5 text-[13px] text-[color:var(--ds-texto)]";
+/** Mostra o rótulo guardado em maiúsculas com só a primeira letra grande (o texto do rótulo não muda). */
+const CAIXA_NORMAL = "inline-block lowercase first-letter:uppercase";
 
 export default function ConfiguracaoPermissoesTelas({ formData, onChange, modules }) {
   const modulosPermitidos = formData.modulos_permitidos || [];
@@ -139,155 +146,142 @@ export default function ConfiguracaoPermissoesTelas({ formData, onChange, module
     })
   );
 
+  // D-PROD-555: cada bloco é um grupo da lista de ajustes (cartão arredondado com linhas finas), nas cores do tema,
+  // e o texto aparece em caixa normal (os rótulos guardados continuam os mesmos; só o desenho muda).
   return (
-    <div className="space-y-4">
-      <div className="border rounded-lg p-3 bg-[#FAFCFE]">
-        <Label className="text-xs font-semibold mb-3 block uppercase">Módulos Permitidos *</Label>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+    <div className="mk-fm">
+      <section className="mk-fm__secao" aria-label="Módulos Permitidos">
+        <div className="mk-fm__titulo">Módulos Permitidos *</div>
+        <div className="mk-fm__grupo">
           {modules.map((module) => (
-            <label
-              key={module.id}
-              className="flex items-center gap-2 p-2 rounded bg-white border cursor-pointer hover:bg-emerald-50 transition-colors"
-            >
+            <label key={module.id} className="mk-fm__linha">
+              <span className="mk-fm__textos">
+                <span className="mk-fm__nome">{module.title}</span>
+              </span>
+              {modulosPermitidos.includes(module.id) && (
+                <Badge variant="outline" tom="ok">
+                  Liberado
+                </Badge>
+              )}
               <Checkbox
                 checked={modulosPermitidos.includes(module.id)}
                 onCheckedChange={() => handleToggleModulo(module.id)}
               />
-              <span className="text-xs flex-1 uppercase">{module.title}</span>
-              {modulosPermitidos.includes(module.id) && (
-                <Badge variant="outline" className="text-[10px] bg-emerald-50 text-emerald-700 border-emerald-300">
-                  Liberado
-                </Badge>
-              )}
             </label>
           ))}
         </div>
-      </div>
+      </section>
 
       {modulesAtivos.length > 0 && (
-        <div className="border rounded-lg p-3 bg-[#FAFCFE]">
-          <Label className="text-xs font-semibold mb-3 block uppercase">Botões do menu mobile (até 4)</Label>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+        <section className="mk-fm__secao" aria-label="Botões do menu mobile">
+          <div className="mk-fm__titulo">Botões do menu mobile (até 4)</div>
+          <div className="mk-fm__grupo">
             {paginasMobile.map((page) => (
-              <label
-                key={page.id}
-                className="flex items-center gap-2 p-2 rounded bg-white border cursor-pointer hover:bg-blue-50 transition-colors"
-              >
+              <label key={page.id} className="mk-fm__linha">
+                <span className="mk-fm__textos">
+                  <span className="mk-fm__nome">{page.title}</span>
+                </span>
                 <Checkbox
                   checked={mobileMenuIds.includes(page.id)}
                   onCheckedChange={() => handleMobileToggle(page.id)}
                 />
-                <span className="text-xs flex-1 uppercase">{page.title}</span>
               </label>
             ))}
           </div>
-        </div>
+        </section>
       )}
 
       {modulesAtivos.map((module) => (
-        <div key={module.id} className="border rounded-lg p-3 bg-[#FAFCFE] space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <Label className="text-xs font-semibold uppercase">{module.title}</Label>
-            <Badge variant="outline" className="text-[10px]">{module.pages.length} TELAS</Badge>
+        <section key={module.id} className="mk-fm__secao" aria-label={module.title}>
+          <div className="mk-fm__titulo flex items-center justify-between gap-2">
+            <div>{module.title}</div>
+            <Badge variant="outline">{module.pages.length} TELAS</Badge>
           </div>
 
-          <div className="space-y-2">
-            {module.pages.map((page) => {
-              const permission = getPagePermission({ permissoes_telas: permissoesTelas }, page.id) || createRestrictedPagePermission(module.id, module.title, page);
+          {module.pages.map((page) => {
+            const permission = getPagePermission({ permissoes_telas: permissoesTelas }, page.id) || createRestrictedPagePermission(module.id, module.title, page);
+            const bloqueada = !permission.visualizar;
 
-              return (
-                <div key={page.id} className="rounded-lg border bg-white p-3 space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <p className="text-xs font-semibold uppercase text-slate-900">{page.title}</p>
-                      <p className="text-[11px] text-slate-500 uppercase">{page.url}</p>
-                    </div>
-                    <label className="flex items-center gap-2">
-                      <Checkbox
-                        checked={permission.visualizar}
-                        onCheckedChange={(checked) => handlePagePermission(module, page, "visualizar", checked)}
-                      />
-                      <span className="text-xs uppercase">Visualizar</span>
-                    </label>
-                  </div>
+            return (
+              <div key={page.id} className="mk-fm__grupo">
+                <label className="mk-fm__linha">
+                  <span className="mk-fm__textos">
+                    <span className="mk-fm__nome font-semibold">{page.title}</span>
+                    <span className="mk-fm__sub">{page.url}</span>
+                  </span>
+                  <span className="text-[15px] text-[color:var(--ds-texto-2)]">Visualizar</span>
+                  <Checkbox
+                    checked={permission.visualizar}
+                    onCheckedChange={(checked) => handlePagePermission(module, page, "visualizar", checked)}
+                  />
+                </label>
 
-                  <div className="grid grid-cols-2 md:grid-cols-6 gap-2">
+                <div className={`${BLOCO} ${bloqueada ? "opacity-50" : ""}`}>
+                  <div className="flex flex-wrap gap-2">
                     {ACTION_KEYS.filter((action) => action !== "visualizar").map((action) => (
-                      <label
-                        key={action}
-                        className={`flex items-center gap-2 rounded border px-2 py-1.5 ${permission.visualizar ? "bg-white" : "bg-slate-100 opacity-60"}`}
-                      >
+                      <label key={action} className={PILULA}>
                         <Checkbox
                           checked={permission[action]}
-                          disabled={!permission.visualizar}
+                          disabled={bloqueada}
                           onCheckedChange={(checked) => handlePagePermission(module, page, action, checked)}
                         />
-                        <span className="text-[11px] uppercase">{ACTION_LABELS[action]}</span>
+                        <span className={CAIXA_NORMAL}>{ACTION_LABELS[action]}</span>
                       </label>
                     ))}
                   </div>
+                </div>
 
-                  {extraActionKeysOf(page.id).length > 0 && (
-                    <div
-                      data-testid={`acoes-extras-${page.id}`}
-                      className={`rounded-lg border p-3 space-y-2 ${permission.visualizar ? "bg-sky-50 border-sky-200" : "bg-slate-100 border-slate-200 opacity-60"}`}
-                    >
-                      <div>
-                        <p className="text-xs font-semibold uppercase text-slate-900">{tituloDasAcoesExtras(page.id)}</p>
-                        <p className="text-[11px] text-slate-500 uppercase">Cada ação é liberada à parte; nenhuma vem ligada.</p>
-                      </div>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                        {extraActionKeysOf(page.id).map((action) => (
-                          <label
-                            key={action}
-                            className={`flex items-center gap-2 rounded border px-2 py-1.5 ${permission.visualizar ? "bg-white" : "bg-slate-100 opacity-60"}`}
-                          >
-                            <CheckboxAcaoExtra
-                              checked={permission[action] === true}
-                              disabled={!permission.visualizar}
-                              onCheckedChange={(checked) => handlePagePermission(module, page, action, checked)}
-                            />
-                            <span className="text-[11px] uppercase">{rotuloDaAcaoExtra(page.id, action)}</span>
-                          </label>
-                        ))}
-                      </div>
+                {extraActionKeysOf(page.id).length > 0 && (
+                  <div data-testid={`acoes-extras-${page.id}`} className={`${BLOCO} space-y-2 ${bloqueada ? "opacity-50" : ""}`}>
+                    <div>
+                      <p className="text-[15px] font-semibold text-[color:var(--ds-texto)]">{tituloDasAcoesExtras(page.id)}</p>
+                      <p className="mk-fm__sub">Cada ação é liberada à parte; nenhuma vem ligada.</p>
                     </div>
-                  )}
-
-                  {page.id === "pec-mapa-geral" && (
-                    <div className={`rounded-lg border p-3 space-y-3 ${permission.visualizar ? "bg-emerald-50 border-emerald-200" : "bg-slate-100 border-slate-200 opacity-60"}`}>
-                      <div>
-                        <p className="text-xs font-semibold uppercase text-slate-900">Permissões internas do Mapa Geral</p>
-                        <p className="text-[11px] text-slate-500 uppercase">Ao liberar a tela, tudo continua bloqueado; abaixo você escolhe o que ele vê e faz dentro dela.</p>
-                      </div>
-
-                      {MAPA_GERAL_PERMISSION_GROUPS.map((group) => (
-                        <div key={group.title} className="space-y-2">
-                          <p className="text-[11px] font-semibold uppercase text-slate-700">{group.title}</p>
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                            {group.items.map((item) => (
-                              <label
-                                key={item.key}
-                                className={`flex items-center gap-2 rounded border px-2 py-1.5 ${permission.visualizar ? "bg-white" : "bg-slate-100 opacity-60"}`}
-                              >
-                                <Checkbox
-                                  checked={mapaGeralPermissions[item.key]}
-                                  disabled={!permission.visualizar}
-                                  onCheckedChange={(checked) => handleMapaGeralPermission(item.key, checked)}
-                                />
-                                <span className="text-[11px] uppercase">{item.label}</span>
-                              </label>
-                            ))}
-                          </div>
-                        </div>
+                    <div className="flex flex-wrap gap-2">
+                      {extraActionKeysOf(page.id).map((action) => (
+                        <label key={action} className={PILULA}>
+                          <CheckboxAcaoExtra
+                            checked={permission[action] === true}
+                            disabled={bloqueada}
+                            onCheckedChange={(checked) => handlePagePermission(module, page, action, checked)}
+                          />
+                          <span className={CAIXA_NORMAL}>{rotuloDaAcaoExtra(page.id, action)}</span>
+                        </label>
                       ))}
                     </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
+                  </div>
+                )}
+
+                {page.id === "pec-mapa-geral" && (
+                  <div className={`${BLOCO} space-y-3 ${bloqueada ? "opacity-50" : ""}`}>
+                    <div>
+                      <p className="text-[15px] font-semibold text-[color:var(--ds-texto)]">Permissões internas do Mapa Geral</p>
+                      <p className="mk-fm__sub">Ao liberar a tela, tudo continua bloqueado; abaixo você escolhe o que ele vê e faz dentro dela.</p>
+                    </div>
+
+                    {MAPA_GERAL_PERMISSION_GROUPS.map((group) => (
+                      <div key={group.title} className="space-y-2">
+                        <p className="text-[13px] font-semibold text-[color:var(--ds-texto-2)]">{group.title}</p>
+                        <div className="flex flex-wrap gap-2">
+                          {group.items.map((item) => (
+                            <label key={item.key} className={PILULA}>
+                              <Checkbox
+                                checked={mapaGeralPermissions[item.key]}
+                                disabled={bloqueada}
+                                onCheckedChange={(checked) => handleMapaGeralPermission(item.key, checked)}
+                              />
+                              <span className={CAIXA_NORMAL}>{item.label}</span>
+                            </label>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </section>
       ))}
     </div>
   );
