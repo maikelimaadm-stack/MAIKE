@@ -14547,6 +14547,17 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Não muda:** os lançamentos, o rebanho, o mapa e as FKs de autoria.
 - **Relatório:** [`MAIKE-EXCLUIR-CONTA-D512-REPORT.md`](./MAIKE-EXCLUIR-CONTA-D512-REPORT.md).
 
+## D-PROD-539 — Permissões sem salvar em dobro e empresa guardada que sumiu
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: revisar o sistema tela por tela e corrigir os bugs achados (configuração, sem visual) · **Migration:** nenhuma
+
+- Permissões: a ficha só abre e salva depois que a lista carregou; em erro, a mensagem com Tentar novamente (antes, com a lista vazia, Salvar tentava criar outra permissão).
+- Configurações Gerais mostra Carregando até o usuário chegar (sem o Acesso restrito piscando) e sai a consulta que não era usada.
+- A empresa guardada que não está mais na lista (com internet e lista do servidor) passa para a primeira da lista.
+- Sai o nome do provedor antigo do texto de Permissões.
+- **R14/R15:** a mesma regra no app (iPhone e Android), no site no computador e no site no celular. Sem build novo.
+- **Relatório:** [`MAIKE-PERMISSOES-D539-REPORT.md`](./MAIKE-PERMISSOES-D539-REPORT.md).
+
 ## D-PROD-541 — Mapa: telas no padrão visual
 
 **Data:** 2026-12-11 · **Origem:** pedido do proprietário: publicar o app hoje com todas as telas no mesmo padrão visual, sem tela fora do padrão · **Migration:** nenhuma · **Build novo do app:** não; chega pela atualização da página
