@@ -82,6 +82,8 @@ const portaBase = offlineStorageDisponivel()
       operations: operacoesNativas,
       enabled: true,
       tenantScoped: true,
+      // D-PROD-308: o registro novo nasce com o id do aparelho (com ou sem internet); a fila repete sem duplicar.
+      idDoAparelho: true,
       // D-PROD-342: o motor grava esta entidade em passos (lançamento do cocho); sem resposta, ele tenta tudo de novo.
       edicaoSemResposta: 'erro',
     })
