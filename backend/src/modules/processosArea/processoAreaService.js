@@ -184,8 +184,10 @@ const comoApontamentoSemCusto = (a) => ({
     leitura_inicial: numeroOuNulo(l.leitura_inicial),
     leitura_final: numeroOuNulo(l.leitura_final),
     uso: numeroOuNulo(l.uso),
+    // D-PROD-560: a máquina lançada sem horas (sem leituras): custo 0, e não conta como linha sem custo.
+    sem_horas: l.leitura_final === null || l.leitura_final === undefined,
     custo_unitario: numeroOuNulo(l.custo_unitario),
-    custo: custoDaLinha(numeroOuNulo(l.uso), numeroOuNulo(l.custo_unitario)),
+    custo: l.leitura_final === null || l.leitura_final === undefined ? 0 : custoDaLinha(numeroOuNulo(l.uso), numeroOuNulo(l.custo_unitario)),
   })),
   mao_de_obra: (Array.isArray(a.maoObra) ? a.maoObra : []).map((l) => ({
     id: l.id,

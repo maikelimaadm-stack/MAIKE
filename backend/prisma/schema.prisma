@@ -829,6 +829,9 @@ model ApontamentoAtividade {
   area_nome              String?  @db.VarChar(255)
   tipo_atividade_id      String?  @db.VarChar(64)
   tipo_atividade_nome    String?  @db.VarChar(255)
+  /// D-PROD-560 — o centro de custo do lançamento AVULSO "Sem áreas" (nome gravado junto). Nulo com pasto e no planejamento.
+  centro_custo_id        String?  @db.VarChar(64)
+  centro_custo_nome      String?  @db.VarChar(255)
   data                   DateTime @db.Date
   /// D-PROD-531 — a área (ou h/m/un) do lançamento é opcional: nula = não informada (conta como 0 no feito). Pendente do GO.
   quantidade             Decimal? @db.Decimal(14, 4)
@@ -847,6 +850,7 @@ model ApontamentoAtividade {
   etapa    ProcessoAreaEtapa?            @relation(fields: [cliente_id, processo_area_etapa_id], references: [cliente_id, id], onDelete: Restrict)
   avulsoArea AreaPastagem?               @relation("ApontamentoAvulsoArea", fields: [cliente_id, area_id], references: [cliente_id, id], onDelete: Restrict)
   avulsoTipo TipoAtividade?              @relation("ApontamentoAvulsoTipo", fields: [cliente_id, tipo_atividade_id], references: [cliente_id, id], onDelete: Restrict)
+  avulsoCentroCusto CentroCusto?         @relation("ApontamentoAvulsoCentroCusto", fields: [cliente_id, empresa_id, centro_custo_id], references: [cliente_id, empresa_id, id], onDelete: Restrict)
   produtos ApontamentoAtividadeProduto[] // ATIVIDADES-E1
   maquinas ApontamentoAtividadeMaquina[] // ATIVIDADES-E2
   maoObra  ApontamentoAtividadeMaoObra[]
@@ -856,6 +860,7 @@ model ApontamentoAtividade {
   @@index([cliente_id, empresa_id])
   @@index([cliente_id, area_id])
   @@index([cliente_id, tipo_atividade_id])
+  @@index([cliente_id, centro_custo_id])
 }
 
 /// ATIVIDADES-E1 — produto previsto numa etapa do Modelo de processo, com a dose por hectare na unidade de estoque do produto.
@@ -950,10 +955,11 @@ model ApontamentoAtividadeMaquina {
   /// HORIMETRO | ODOMETRO | CICLOS, copiado do bem.
   medidor_tipo             String    @db.VarChar(16)
   medidor_unidade          String?   @db.VarChar(8)
-  leitura_inicial          Decimal   @db.Decimal(14, 4)
-  leitura_final            Decimal   @db.Decimal(14, 4)
-  /// leitura_final − leitura_inicial (CHECK), na unidade do medidor.
-  uso                      Decimal   @db.Decimal(14, 4)
+  /// D-PROD-560 — as 3 leituras nulas: a máquina lançada sem horas (fora da série do medidor e do custo).
+  leitura_inicial          Decimal?  @db.Decimal(14, 4)
+  leitura_final            Decimal?  @db.Decimal(14, 4)
+  /// leitura_final − leitura_inicial (CHECK), na unidade do medidor. Nulo sem horas.
+  uso                      Decimal?  @db.Decimal(14, 4)
   /// Custo de uso do cadastro do bem no dia do lançamento (a conta é da fatia F). Nulo sem custo cadastrado.
   custo_unitario           Decimal?  @db.Decimal(14, 4)
   excluido_em              DateTime?
@@ -3000,6 +3006,8 @@ model CentroCusto {
   // D-PROD-190 — snapshot do centro de custo no apontamento de atividade.
   // D-PROD-197 — centro de custo padrão dos tipos de atividade.
   // D-PROD-207 — centro de custo padrão do serviço.
+  // D-PROD-560 — o centro de custo do lançamento avulso "Sem áreas".
+  apontamentosAvulsos ApontamentoAtividade[] @relation("ApontamentoAvulsoCentroCusto")
 
   abastecimentos AbastecimentoBem[] // D-PROD-211
   entradasEstoque EntradaEstoque[] // D-PROD-259

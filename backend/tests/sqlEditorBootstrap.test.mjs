@@ -301,11 +301,11 @@ describe('SQL Editor — 02 reset + bootstrap (falha fechada)', () => {
   test('SE-07f (D-PROD-216) a área ligada à cultura: com a CADCULTURAS antes da AreaPastagem, ou a Empresa antes da CADCULTURAS, a conferência da árvore real de FKs recusa antes de apagar', async () => {
     await semear();
     const antes = await contar();
-    const FIM = "'TipoTarefa','ApontamentoAtividade','ProcessoAreaEtapa','ProcessoArea','ModeloProcessoEtapa','ModeloProcesso','TipoAtividade','AreaPastagem','CADCULTURAS','GrupoAtividade','Setor','Empresa'";
+    const FIM = "'TipoTarefa','ProcessoAreaEtapa','ProcessoArea','ModeloProcessoEtapa','ModeloProcesso','TipoAtividade','AreaPastagem','CADCULTURAS','GrupoAtividade','Setor','Empresa'";
     assert.equal(RESET.split(FIM).length, 2, 'a Área sai antes da cultura, e a cultura antes da Empresa (no fim)');
     for (const [ordemErrada, re] of [
-      [reset({ impressao: impressaoAtual() }).replace(FIM, "'TipoTarefa','ApontamentoAtividade','ProcessoAreaEtapa','ProcessoArea','ModeloProcessoEtapa','ModeloProcesso','TipoAtividade','CADCULTURAS','AreaPastagem','GrupoAtividade','Setor','Empresa'"), /ordem de FK inválida \(AreaPastagem → CADCULTURAS\)/],
-      [reset({ impressao: impressaoAtual() }).replace(FIM, "'TipoTarefa','ApontamentoAtividade','ProcessoAreaEtapa','ProcessoArea','ModeloProcessoEtapa','ModeloProcesso','TipoAtividade','AreaPastagem','Empresa','CADCULTURAS','GrupoAtividade','Setor'"), /ordem de FK inválida \(CADCULTURAS → Empresa\)/],
+      [reset({ impressao: impressaoAtual() }).replace(FIM, "'TipoTarefa','ProcessoAreaEtapa','ProcessoArea','ModeloProcessoEtapa','ModeloProcesso','TipoAtividade','CADCULTURAS','AreaPastagem','GrupoAtividade','Setor','Empresa'"), /ordem de FK inválida \(AreaPastagem → CADCULTURAS\)/],
+      [reset({ impressao: impressaoAtual() }).replace(FIM, "'TipoTarefa','ProcessoAreaEtapa','ProcessoArea','ModeloProcessoEtapa','ModeloProcesso','TipoAtividade','AreaPastagem','Empresa','CADCULTURAS','GrupoAtividade','Setor'"), /ordem de FK inválida \(CADCULTURAS → Empresa\)/],
     ]) {
       const r = psql(ordemErrada);
       assert.notEqual(r.status, 0);
