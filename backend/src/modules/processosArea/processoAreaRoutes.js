@@ -131,13 +131,18 @@ const ID_APONTAMENTO = Object.freeze({
  */
 const PRODUTO_GASTO = Object.freeze({
   type: 'object',
-  required: ['produto_id', 'local_estoque_id', 'unidade', 'quantidade'],
+  required: ['produto_id', 'local_estoque_id'],
+  // D-PROD-530: `unidade` + `quantidade` (como sempre) OU `unidade_lancamento` + `quantidade_lancamento` (a regra dos
+  // outros lançamentos, D-PROD-310); neste formato a `quantidade`, se vier, é a conta na unidade de estoque (o servidor confere).
+  anyOf: [{ required: ['unidade', 'quantidade'] }, { required: ['unidade_lancamento', 'quantidade_lancamento'] }],
   additionalProperties: false,
   properties: {
     produto_id: ID_TEXTO,
     local_estoque_id: ID_TEXTO,
     unidade: { type: 'string', minLength: 1, maxLength: 8 },
     quantidade: { type: 'string', pattern: PADRAO_DECIMAL.source },
+    unidade_lancamento: { type: ['string', 'null'], minLength: 1, maxLength: 64 },
+    quantidade_lancamento: { anyOf: [{ type: 'string', pattern: PADRAO_DECIMAL.source }, { type: 'null' }] },
   },
 });
 const PRODUTOS = Object.freeze({ type: 'array', maxItems: 50, items: PRODUTO_GASTO });
@@ -176,7 +181,7 @@ const MAO_DE_OBRA = Object.freeze({ type: 'array', maxItems: 50, items: MAO_DE_O
 
 /** Os decimais em texto de cada lista do corpo. */
 const DECIMAIS_DAS_LISTAS = Object.freeze({
-  produtos: ['quantidade'],
+  produtos: ['quantidade', 'quantidade_lancamento'],
   maquinas: ['leitura_final', 'leitura_inicial'],
   mao_de_obra: ['quantidade'],
 });

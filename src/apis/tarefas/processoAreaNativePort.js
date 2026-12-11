@@ -148,17 +148,24 @@ export const maoDeObraDeEnvio = (linhas) =>
 /**
  * ATIVIDADES-E1 — as linhas de produto gasto (cada uma é uma saída do estoque): produto, depósito, unidade e a
  * quantidade em TEXTO decimal com ponto (o servidor recusa número). Linha sem produto não vai.
+ *
+ * D-PROD-530: a linha com `unidade_lancamento` (o id ou a sigla de uma conversão do produto) vai no formato dos outros
+ * lançamentos (D-PROD-310): `unidade_lancamento` + `quantidade_lancamento` e, se a tela mostrou a conta, `quantidade`
+ * na unidade de estoque (`quantidade_estoque`), que o servidor confere. Sem ela, vai como sempre.
  * @param {unknown} linhas
  */
 export const produtosDeEnvio = (linhas) =>
   (Array.isArray(linhas) ? linhas : [])
     .filter((l) => l?.produto_id)
-    .map((l) => ({
-      produto_id: String(l.produto_id),
-      local_estoque_id: String(l.local_estoque_id ?? ''),
-      unidade: String(l.unidade ?? '').trim().toUpperCase(),
-      quantidade: decimalDeEnvio(l.quantidade),
-    }));
+    .map((l) => {
+      const base = { produto_id: String(l.produto_id), local_estoque_id: String(l.local_estoque_id ?? '') };
+      const unidadeLancamento = typeof l.unidade_lancamento === 'string' ? l.unidade_lancamento.trim() : '';
+      if (unidadeLancamento) {
+        const conta = l.quantidade_estoque === undefined || l.quantidade_estoque === null || l.quantidade_estoque === '' ? {} : { quantidade: decimalDeEnvio(l.quantidade_estoque) };
+        return { ...base, unidade_lancamento: unidadeLancamento, quantidade_lancamento: decimalDeEnvio(l.quantidade_lancamento ?? l.quantidade), ...conta };
+      }
+      return { ...base, unidade: String(l.unidade ?? '').trim().toUpperCase(), quantidade: decimalDeEnvio(l.quantidade) };
+    });
 
 /**
  * ATIVIDADES-D — corpo do PATCH do lançamento: só os campos que vieram (data, quantidade, terminou e observação).

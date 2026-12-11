@@ -21,6 +21,7 @@ import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { registrarEvento } from '../auditoria/auditService.js';
 import { processoAreaNotFound, processoAreaInvalido, processoAreaAbertoConflito, processoAreaDeleteBlocked } from '../../shared/errors/AppError.js';
 import { agoraDoServidor, diaNoFuso, normalizarFusoIana } from '../rebanhoLedger/rebanhoLedgerTempo.js';
+import { unidadeEstoqueEfetiva } from '../produtos/produtoUnidadesConversao.js';
 import {
   listarProcessosArea,
   buscarProcessoArea,
@@ -131,6 +132,15 @@ export const hojeParaMostrar = async (tx, clienteId, empresaId) => {
   return hojeNoFuso(empresa?.fuso_horario);
 };
 
+/** D-PROD-530. @param {Record<string, any>} l uma linha de produto do apontamento */
+const unidadeDeLancamentoDaLinha = (l) => {
+  const emConversao = l.unidade && l.produto && String(l.unidade).toUpperCase() !== unidadeEstoqueEfetiva(l.produto);
+  const texto = (/** @type {any} */ v) => (v === null || v === undefined ? null : new Prisma.Decimal(v).toFixed(4));
+  return emConversao
+    ? { unidade_lancamento: l.unidade, quantidade_lancamento: texto(l.quantidade), fator_lancamento: texto(l.fator) }
+    : { unidade_lancamento: null, quantidade_lancamento: null, fator_lancamento: null };
+};
+
 /** @param {Record<string, any>} a */
 const comoApontamentoSemCusto = (a) => ({
   id: a.id,
@@ -154,6 +164,9 @@ const comoApontamentoSemCusto = (a) => ({
     quantidade: numeroOuNulo(l.quantidade),
     quantidade_estoque: numeroOuNulo(l.quantidade_estoque),
     unidade_estoque: l.produto?.unidade_principal_estoque ?? null,
+    // D-PROD-530: a unidade de lançamento no formato dos outros lançamentos (D-PROD-310): a sigla, a quantidade nela e
+    // o fator GRAVADO; nulos quando a linha foi lançada na própria unidade de estoque.
+    ...unidadeDeLancamentoDaLinha(l),
     valor_total: numeroOuNulo(l.movimento?.valor_total),
     movimento_numero: l.movimento?.numero_movimentacao ?? null,
   })),

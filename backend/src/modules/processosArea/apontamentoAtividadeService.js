@@ -34,6 +34,7 @@ import { executarComIdempotencia, fingerprintDePayload } from '../../shared/idem
 import { MENSAGEM_CONFLITO_IDEMPOTENTE, TRANSACAO_LONGA, emTransacao } from '../../shared/prisma/transacaoConcorrente.js';
 import { CASAS_QUANTIDADE, paraBanco as decimalParaBanco } from '../financeiro/decimalFinanceiro.js';
 import { SELECT_CONVERSOES, resolverUnidade } from '../produtos/produtoUnidadesConversao.js';
+import { conferirQuantidadeDoCorpo, unidadeDoCorpo } from '../produtos/unidadeLancamento.js';
 import {
   aplicarSaidaDoProcesso,
   estornarSaidaDoProcesso,
@@ -261,8 +262,15 @@ const erroDeUnidade = (etapa, indice) => (reason, mensagem, extra = {}) =>
 
 /**
  * Confere as linhas pedidas (sem banco): tipo que pede produto, no máximo 20, um par produto × depósito por lançamento.
+ *
+ * D-PROD-530 (unidade de lançamento, a mesma regra da D-PROD-310 nos outros lançamentos): a linha vem em um de dois
+ * formatos.
+ *  - `unidade` + `quantidade`: a quantidade digitada nessa unidade (a de estoque ou a sigla de uma conversão), como
+ *    sempre;
+ *  - `unidade_lancamento` + `quantidade_lancamento` (o id ou a sigla da conversão e a quantidade nela): aí `quantidade`,
+ *    se vier, é a conta na unidade de estoque que a tela mostrou, e o servidor confere (`quantidade_divergente`).
  * @param {Record<string, any>} etapa @param {unknown} entrada
- * @returns {Array<{produto_id: string, local_estoque_id: string, unidade: string, quantidade: string}>}
+ * @returns {Array<{produto_id: string, local_estoque_id: string, unidade: string, quantidade: string, quantidade_estoque_conferir?: string}>}
  */
 export const linhasPedidas = (etapa, entrada) => {
   const lista = Array.isArray(entrada) ? entrada : [];
@@ -275,9 +283,21 @@ export const linhasPedidas = (etapa, entrada) => {
     const par = `${item.produto_id}|${item.local_estoque_id}`;
     if (pares.has(par)) throw processoAreaInvalido('par_duplicado', { ...onde, indice });
     pares.add(par);
+    const base = { produto_id: String(item.produto_id), local_estoque_id: String(item.local_estoque_id) };
+    const lancamento = unidadeDoCorpo(item, `produtos[${indice}].`);
+    if (lancamento) {
+      const conferir = item.quantidade === undefined || item.quantidade === null ? {} : { quantidade_estoque_conferir: String(item.quantidade) };
+      return { ...base, unidade: lancamento.unidade_lancamento, quantidade: lancamento.quantidade_lancamento, ...conferir };
+    }
     if (!(Number(item.quantidade) > 0)) throw processoAreaInvalido('produto_quantidade_invalida', { ...onde, indice });
-    return { produto_id: String(item.produto_id), local_estoque_id: String(item.local_estoque_id), unidade: String(item.unidade).trim().toUpperCase(), quantidade: String(item.quantidade) };
+    return { ...base, unidade: String(item.unidade).trim().toUpperCase(), quantidade: String(item.quantidade) };
   });
+};
+
+/** O id de uma conversão do produto vira a sigla dela; a sigla passa em maiúsculas. @param {any} produto @param {string} unidade */
+const siglaDaUnidade = (produto, unidade) => {
+  const porId = (produto?.unidadesConversao ?? []).find((/** @type {any} */ c) => c.id === unidade);
+  return porId ? String(porId.sigla).toUpperCase() : String(unidade).trim().toUpperCase();
 };
 
 /**
@@ -301,8 +321,18 @@ export const prepararEstoque = async (tx, cli, processo, etapa, novas, vigentes)
     const p = produtos.get(linha.produto_id);
     if (!p) throw processoAreaInvalido('produto_inexistente', { ...onde, indice });
     if (!p.ativo) throw processoAreaInvalido('produto_inativo', { ...onde, indice });
-    const r = resolverUnidade(p, linha.unidade, { uso: 'venda', erro: erroDeUnidade(etapa, indice) });
-    return { fator: r.fator, quantidadeEstoque: r.quantidadeEstoque(linha.quantidade) };
+    const unidade = siglaDaUnidade(p, linha.unidade);
+    const r = resolverUnidade(p, unidade, { uso: 'venda', erro: erroDeUnidade(etapa, indice) });
+    const quantidadeEstoque = r.quantidadeEstoque(linha.quantidade);
+    // D-PROD-530: no formato `unidade_lancamento`, a conta que a tela mostrou tem de bater com a do servidor.
+    if (linha.quantidade_estoque_conferir !== undefined) {
+      conferirQuantidadeDoCorpo(
+        linha.quantidade_estoque_conferir,
+        { unidade, quantidadeLancamento: String(linha.quantidade), fator: decimalParaBanco(r.fator, CASAS_QUANTIDADE), quantidadeEstoque },
+        { indice, etapa: etapa.ordem, etapa_id: etapa.id }
+      );
+    }
+    return { unidade, fator: r.fator, quantidadeEstoque };
   });
   return { locais, produtos, quantidades };
 };
@@ -342,7 +372,7 @@ export const lancarLinhas = async (tx, contexto, cli, { processo, etapa, apontam
       ordem: indice + 1,
       produto_id: p.id,
       local_estoque_id: local.id,
-      unidade: linha.unidade,
+      unidade: q.unidade ?? linha.unidade,
       quantidade: linha.quantidade,
       fator: decimalParaBanco(q.fator, CASAS_QUANTIDADE),
       quantidade_estoque: decimalParaBanco(q.quantidadeEstoque, CASAS_QUANTIDADE),
