@@ -9,6 +9,12 @@ rollout pausado **D-PROD-41**)
 
 ---
 
+## Missão ativa (2026-12-11) — MAIKE-VISUAL-ESTOQUE: telas do Estoque no padrão visual (D-PROD-544)
+
+- Branch `claude/vis-estoque`. Só visual: cores, raios e superfícies do Design System nas telas do Estoque e nos cadastros de Produtos, Categorias de produto, Unidades, Marcas e Locais.
+- Nada de regra, cálculo, salvamento, nome de tela ou menu. Igual no app e no site (R14) e no iPhone e no Android (R15).
+- Decisão: D-PROD-544. Relatório: [`MAIKE-VISUAL-ESTOQUE-D544-REPORT.md`](./MAIKE-VISUAL-ESTOQUE-D544-REPORT.md).
+
 
 ## Missão (2026-12-11) — MAIKE-ATIVIDADES-CONFIG: lançamento de atividades, só configuração (D-PROD-531)
 

@@ -14547,4 +14547,16 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Não muda:** os lançamentos, o rebanho, o mapa e as FKs de autoria.
 - **Relatório:** [`MAIKE-EXCLUIR-CONTA-D512-REPORT.md`](./MAIKE-EXCLUIR-CONTA-D512-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-535 -->
+## D-PROD-544 — Estoque: telas no padrão visual
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: sistema todo no mesmo padrão visual antes da publicação na loja de aplicativos · **Build novo do app:** não precisa (só página)
+
+- **Decisão:** as telas do Estoque (Novo movimento de saída, transferência e ajuste; Saldo; Movimentos; janelas de lotes, de exclusão e de detalhe; motivos) e as páginas de Produtos, Categorias de produto, Unidades, Marcas e Locais de estoque usam só as cores, raios e superfícies do Design System (`--ds-*`).
+  1. Sai a reserva fria (`#475569`, `#e2e8f0`, `#f8fafc`) e as variáveis que não existem (`--mg-border`, `--mg-surface-2`, `--mg-text`): texto secundário `--ds-texto-2`, linha `--ds-linha`, borda `--ds-borda`, fundo `--ds-superficie-2`.
+  2. Erro, aviso e sobra/falta usam `--ds-erro`, `--ds-aviso-*` e `--ds-acento-texto` (mudam no tema escuro); o verde fixo da quantidade do Saldo passa a `--ds-acento-texto`.
+  3. Cartões e avisos com o raio do cartão (`--ds-r-card`) e campos com o raio do campo (`--ds-r-campo`); sai a borda tracejada do lote e o fundo branco fixo.
+- **Não muda:** regras, cálculos, salvamento, nomes de telas e de menus, rótulos, menu de baixo, peças base e CSS global.
+- **R14/R15:** mesma página no site (computador e celular) e no app do iPhone e do Android.
+- **Relatório:** [`MAIKE-VISUAL-ESTOQUE-D544-REPORT.md`](./MAIKE-VISUAL-ESTOQUE-D544-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-545 -->
