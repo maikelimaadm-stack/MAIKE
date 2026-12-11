@@ -14547,4 +14547,13 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Não muda:** os lançamentos, o rebanho, o mapa e as FKs de autoria.
 - **Relatório:** [`MAIKE-EXCLUIR-CONTA-D512-REPORT.md`](./MAIKE-EXCLUIR-CONTA-D512-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-535 -->
+## D-PROD-543 — Entradas: telas no padrão visual
+
+**Data:** 2026-12-11 · **Origem:** pedido do proprietário: o sistema todo no mesmo padrão visual antes de publicar o app; esta parte é a área Entradas (entrada de animais e entrada de produtos no estoque).
+
+- **Decisão:** as telas de entrada (formulário da entrada de animais, linhas, anexos, resumo, lista de entradas e a janela da entrada de estoque) passam a usar só as cores, raios, sombras e títulos do design system: sem cor fixa, sem cinza próprio por tela, cartões e avisos com o raio padrão, listas curtas sem pesquisa quando a peça base já oferece essa opção.
+- **Só visual:** nenhuma regra, cálculo, salvamento, nome de tela, de menu ou de rótulo muda. Peças base, CSS global e a tela Novo movimento do Estoque ficam com os seus donos.
+- **R14/R15:** o mesmo visual no site (computador e celular) e no app do iPhone e do Android.
+- **Relatório:** [`MAIKE-VISUAL-ENTRADAS-D543-REPORT.md`](./MAIKE-VISUAL-ENTRADAS-D543-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-544 -->

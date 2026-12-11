@@ -9,6 +9,13 @@ rollout pausado **D-PROD-41**)
 
 ---
 
+## Missão ativa (2026-12-11) — MAIKE-VISUAL-ENTRADAS: telas de entrada no padrão visual (D-PROD-543)
+
+- Branch `claude/vis-entradas`. Só visual: entrada de animais (formulário, linhas, anexos, resumo, lista) e entrada de produtos no estoque.
+- Cores, raios, sombras e títulos só dos tokens do design system; listas curtas sem pesquisa onde a peça base já permite.
+- Sem mudar regra, salvamento, nomes de telas, menus ou rótulos. Igual no app e no site (R14) e no iPhone e no Android (R15).
+- Decisão: D-PROD-543. Relatório: [`MAIKE-VISUAL-ENTRADAS-D543-REPORT.md`](./MAIKE-VISUAL-ENTRADAS-D543-REPORT.md).
+
 
 ## Missão (2026-12-11) — MAIKE-ATIVIDADES-CONFIG: lançamento de atividades, só configuração (D-PROD-531)
 
