@@ -7,7 +7,7 @@ import { filtroDoSeletorDeArquivo } from "@/lib/nativo/seletorDeArquivoIos";
 import * as CampoUi from "@/components/ui/input";
 import * as TextoUi from "@/components/ui/textarea";
 import * as DialogoUi from "@/components/ui/dialog";
-import * as AlertaUi from "@/components/ui/alert-dialog";
+import { confirmar } from "@/lib/maikeConfirmar";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 import { listarSetoresAtivos } from "@/services/mapaService";
 import { refreshMapaCacheEntry } from "@/services/mapaCacheService";
@@ -39,7 +39,7 @@ import SeletorImportacao from "./SeletorImportacao";
 // Componentes shadcn (forwardRef sem tipos de props no checkJs legado): o
 // alias `any` evita dívida nova no gate:types sem mexer nos componentes base.
 /** @type {Record<string, any>} */
-const ui = { ...BotaoUi, ...CampoUi, ...TextoUi, ...DialogoUi, ...AlertaUi };
+const ui = { ...BotaoUi, ...CampoUi, ...TextoUi, ...DialogoUi };
 const {
   Button,
   Input,
@@ -49,14 +49,6 @@ const {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
 } = ui;
 
 /**
@@ -81,7 +73,7 @@ const arredondar2 = (n) => Math.round(n * 100) / 100;
 const formatarBytes = (n) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
 const selectClass =
-  "h-7 w-full min-w-[110px] rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] px-1 text-xs focus:border-[var(--ds-acento)] focus:outline-none";
+  "h-7 w-full min-w-[110px] rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] px-1 text-xs focus:border-[var(--ds-acento)] focus:outline-none max-md:h-11 max-md:text-sm";
 
 /** Linha editável a partir do item lido do arquivo. */
 const linhaDoItem = (item) => ({
@@ -134,7 +126,6 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
   const [operacao, setOperacao] = useState(/** @type {null | {id: string, assinatura: string}} */ (null));
   const [estado, setEstado] = useState(/** @type {'livre'|'conferindo'|'gravando'|'desconhecido'} */ ("livre"));
   const [mensagem, setMensagem] = useState(/** @type {null | {tipo: 'erro'|'aviso'|'ok', texto: string}} */ (null));
-  const [confirmando, setConfirmando] = useState(false);
   const [resultado, setResultado] = useState(/** @type {any} */ (null));
   const [online, setOnline] = useState(usoDoNavegadorOnline);
   // Pedido de gravação congelado (chave + empresa + itens exatos). Existe de
@@ -146,9 +137,6 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
   // Linhas já gravadas em lotes anteriores deste arquivo: ref → área criada.
   const [gravadas, setGravadas] = useState(() => /** @type {Map<string, any>} */ (new Map()));
   const [lotes, setLotes] = useState(/** @type {{numero: number, gravadas: number, replay: boolean}[]} */ ([]));
-  const [confirmarSaida, setConfirmarSaida] = useState(
-    /** @type {null | {tipo: 'desconhecido' | 'parcial', acao: 'fechar' | 'reiniciar'}} */ (null)
-  );
 
   useEffect(() => {
     const on = () => setOnline(true);
@@ -190,12 +178,10 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
     setOperacao(null);
     setEstado("livre");
     setMensagem(null);
-    setConfirmando(false);
     setResultado(null);
     setPendente(null);
     setGravadas(new Map());
     setLotes([]);
-    setConfirmarSaida(null);
     if (inputRef.current) inputRef.current.value = "";
   }, []);
 
@@ -212,16 +198,53 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
     onOpenChange(false);
   };
 
+  // As confirmações são as do sistema (R16: no iPhone, o aviso nativo). A resposta chega depois de um await, então
+  // quem age depois dela é sempre a versão da última renderização (refs), e uma só confirmação fica aberta por vez.
+  const confirmandoRef = useRef(false);
+  const sairRef = useRef(sair);
+  sairRef.current = sair;
+
+  /** Sair (ou trocar de arquivo) com algo em aberto: pergunta antes. */
+  const pedirSaida = (/** @type {'desconhecido' | 'parcial'} */ tipo, /** @type {'fechar' | 'reiniciar'} */ acao) => {
+    if (confirmandoRef.current) return;
+    confirmandoRef.current = true;
+    void confirmar(
+      tipo === "desconhecido"
+        ? {
+            titulo: "O resultado ainda é desconhecido",
+            descricao:
+              "O resultado ainda é desconhecido; áreas podem já ter sido criadas. Se sair agora, a verificação com a mesma chave se perde e esta tela não poderá confirmar o que aconteceu — confira a lista de áreas antes de importar de novo.",
+            textoConfirmar: "Sair sem confirmar",
+            textoCancelar: "Continuar verificando",
+            perigo: true,
+          }
+        : {
+            titulo: "Há áreas que ainda não foram importadas",
+            descricao: `${gravadas.size} área(s) de lotes anteriores já foram gravadas e continuam gravadas. ${restantesImportaveis} área(s) restantes ainda não foram gravadas e as edições delas serão perdidas.`,
+            textoConfirmar: "Sair mesmo assim",
+            textoCancelar: "Voltar",
+            perigo: true,
+          }
+    ).then((ok) => {
+      confirmandoRef.current = false;
+      if (!ok) return;
+      if (acao === "reiniciar") {
+        queryClient.invalidateQueries({ predicate: (q) => Array.isArray(q.queryKey) && q.queryKey[0] === "areas" });
+        reiniciar();
+      } else sairRef.current();
+    });
+  };
+
   /** Esc, clique fora, X e Cancelar passam por aqui. */
   const fechar = (aberto) => {
     if (aberto) return;
     if (estado === "gravando") return;
     if (estado === "desconhecido") {
-      setConfirmarSaida({ tipo: "desconhecido", acao: "fechar" });
+      pedirSaida("desconhecido", "fechar");
       return;
     }
     if (lotes.length > 0 && restantesImportaveis > 0) {
-      setConfirmarSaida({ tipo: "parcial", acao: "fechar" });
+      pedirSaida("parcial", "fechar");
       return;
     }
     sair();
@@ -231,7 +254,7 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
   const reiniciarSeguro = () => {
     if (operacaoEmAberto) return;
     if (lotes.length > 0 && restantesImportaveis > 0) {
-      setConfirmarSaida({ tipo: "parcial", acao: "reiniciar" });
+      pedirSaida("parcial", "reiniciar");
       return;
     }
     reiniciar();
@@ -552,7 +575,6 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
   };
 
   const enviarImportacao = async () => {
-    setConfirmando(false);
     if (!podeImportar) return;
     // A chave só muda quando o conteúdo muda: o mesmo conteúdo reaproveita a
     // chave (o servidor devolve o que já gravou); conteúdo novo, chave nova.
@@ -561,6 +583,24 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
     const pedido = { id: op.id, empresaId: /** @type {string} */ (empresaDoArquivo), itens: itensDaSelecao, assinatura: assinaturaAtual };
     setPendente(pedido);
     await executarGravacao(pedido, false);
+  };
+
+  /** O botão Importar: a confirmação do sistema e, com o sim, a gravação (a versão da última renderização). */
+  const enviarRef = useRef(enviarImportacao);
+  enviarRef.current = enviarImportacao;
+  const pedirGravacao = () => {
+    if (confirmandoRef.current) return;
+    confirmandoRef.current = true;
+    const qtd = selecionadas.size;
+    void confirmar({
+      titulo: `Gravar ${qtd} área(s)?`,
+      descricao: `A gravação é tudo ou nada: ou as ${qtd} áreas selecionadas são criadas, ou nenhuma é. Áreas não selecionadas, pontos e linhas do arquivo não são gravados. Nenhuma área existente é alterada.`,
+      textoConfirmar: "Gravar áreas",
+      textoCancelar: "Voltar",
+    }).then(async (ok) => {
+      confirmandoRef.current = false;
+      if (ok) await enviarRef.current();
+    });
   };
 
   const verificarEConcluir = async () => {
@@ -641,7 +681,7 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
                 </p>
               </div>
 
-              <button type="button" className="text-xs text-[var(--ds-acento-texto)] underline" onClick={() => setMostrarColar((v) => !v)}>
+              <button type="button" className="text-xs text-[var(--ds-acento-texto)] underline max-md:min-h-11 max-md:text-sm" onClick={() => setMostrarColar((v) => !v)}>
                 {mostrarColar ? "Esconder" : "Ou colar o conteúdo do arquivo"}
               </button>
               {mostrarColar && (
@@ -692,6 +732,13 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
                   </div>
                 </div>
               )}
+
+              {/* a saída visível da etapa 1 (no iPhone, tocar fora da janela não é óbvio) */}
+              <div data-testid="importacao-acoes-arquivo" className="flex justify-end border-t pt-2">
+                <Button type="button" variant="outline" size="sm" onClick={() => fechar(false)}>
+                  Cancelar
+                </Button>
+              </div>
             </div>
           )}
 
@@ -816,7 +863,7 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
                         {massa.area_pastejada && massa.area_pastejada !== "__total__" && (
                           <Input
                             aria-label="Valor da área pastejada em massa"
-                            className="h-7 w-24 text-xs"
+                            className="h-7 w-24 text-xs max-md:h-11 max-md:text-sm"
                             value={massa.area_pastejada}
                             onChange={(e) => setMassa((m) => ({ ...m, area_pastejada: e.target.value }))}
                           />
@@ -829,7 +876,7 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
                       Aplicar à seleção
                     </Button>
                     <span className="mx-1 text-xs text-[var(--ds-texto-2)]">Nomes vazios:</span>
-                    <Input aria-label="Prefixo para nomes vazios" className="h-7 w-24 text-xs uppercase" value={prefixoNome} onChange={(e) => setPrefixoNome(e.target.value)} />
+                    <Input aria-label="Prefixo para nomes vazios" className="h-7 w-24 text-xs uppercase max-md:h-11 max-md:text-sm" value={prefixoNome} onChange={(e) => setPrefixoNome(e.target.value)} />
                     <Button type="button" size="sm" variant="outline" className="h-7 text-xs" disabled={travado} onClick={numerarNomesVazios}>
                       Numerar
                     </Button>
@@ -955,7 +1002,7 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
                       size="sm"
                       disabled={!podeImportar}
                       title={bloqueios[0] ?? ""}
-                      onClick={() => setConfirmando(true)}
+                      onClick={pedirGravacao}
                     >
                       {estado === "gravando" ? "Gravando…" : `Importar ${selecionadas.size} área(s)`}
                     </Button>
@@ -1029,54 +1076,6 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
           )}
         </DialogContent>
       </Dialog>
-
-      <AlertDialog open={confirmando} onOpenChange={setConfirmando}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Gravar {selecionadas.size} área(s)?</AlertDialogTitle>
-            <AlertDialogDescription>
-              A gravação é tudo ou nada: ou as {selecionadas.size} áreas selecionadas são criadas, ou nenhuma é. Áreas não
-              selecionadas, pontos e linhas do arquivo não são gravados. Nenhuma área existente é alterada.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Voltar</AlertDialogCancel>
-            <AlertDialogAction onClick={enviarImportacao}>
-              Gravar áreas
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-      <AlertDialog open={confirmarSaida !== null} onOpenChange={(v) => !v && setConfirmarSaida(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {confirmarSaida?.tipo === "desconhecido" ? "O resultado ainda é desconhecido" : "Há áreas que ainda não foram importadas"}
-            </AlertDialogTitle>
-            <AlertDialogDescription data-testid="importacao-confirmar-saida">
-              {confirmarSaida?.tipo === "desconhecido"
-                ? "O resultado ainda é desconhecido; áreas podem já ter sido criadas. Se sair agora, a verificação com a mesma chave se perde e esta tela não poderá confirmar o que aconteceu — confira a lista de áreas antes de importar de novo."
-                : `${gravadas.size} área(s) de lotes anteriores já foram gravadas e continuam gravadas. ${restantesImportaveis} área(s) restantes ainda não foram gravadas e as edições delas serão perdidas.`}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{confirmarSaida?.tipo === "desconhecido" ? "Continuar verificando" : "Voltar"}</AlertDialogCancel>
-            <AlertDialogAction
-              className="mg-alerta__botao--perigo"
-              onClick={() => {
-                const acao = confirmarSaida?.acao;
-                setConfirmarSaida(null);
-                if (acao === "reiniciar") {
-                  queryClient.invalidateQueries({ predicate: (q) => Array.isArray(q.queryKey) && q.queryKey[0] === "areas" });
-                  reiniciar();
-                } else sair();
-              }}
-            >
-              {confirmarSaida?.tipo === "desconhecido" ? "Sair sem confirmar" : "Sair mesmo assim"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </>
   );
 }

@@ -506,6 +506,12 @@ export default function TaskLocationPickerDialog({
               </div>
             )}
           </div>
+          {/* a saída visível (no iPhone, tocar fora da janela não é óbvio) */}
+          <div className="flex justify-end">
+            <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)} data-testid="local-tarefa-cancelar">
+              Cancelar
+            </Button>
+          </div>
         </div>
       </DialogContent>
     </Dialog>
