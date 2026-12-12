@@ -1,4 +1,5 @@
 import React from "react";
+import DicaTocavel from "@/components/common/DicaTocavel";
 import { TextoCorrido } from "@/components/mapa/CampoDl";
 import { useMediaQuery } from "@/components/common/MobileSheet";
 import { TONS } from "@/components/mapa/detalhes-lote/catalogo";
@@ -151,7 +152,7 @@ export function PilulaSituacao({ situacao }) {
         border: `1px solid ${t.borda}`,
         background: t.fundo,
         color: t.texto,
-        fontSize: 10,
+        fontSize: "var(--ds-t-mini)",
         fontWeight: 700,
         lineHeight: 1.2,
         whiteSpace: "nowrap",
@@ -198,7 +199,7 @@ export function IconeCategoria({ figura, tamanho = 22, alt = "" }) {
 }
 
 /**
- * Título de seção (eyebrow 9px caixa alta) com a linha fina à direita.
+ * Título de seção (eyebrow no tamanho mínimo do tema, caixa alta) com a linha fina à direita.
  * @param {{ children?: React.ReactNode, direita?: React.ReactNode }} props
  */
 export function TituloSecao({ children, direita }) {
@@ -209,7 +210,7 @@ export function TituloSecao({ children, direita }) {
         alignItems: "center",
         gap: 6,
         marginBottom: 1,
-        fontSize: 9,
+        fontSize: "var(--ds-t-mini)",
         fontWeight: 700,
         color: COR.meta,
         textTransform: "uppercase",
@@ -254,7 +255,7 @@ export function GradeCampos({ campos, colunas, variante = "topico" }) {
               whiteSpace: quebra ? "normal" : "nowrap",
               overflowWrap: "anywhere",
               textOverflow: "ellipsis",
-              fontSize: 10.5,
+              fontSize: "var(--ds-t-mini)",
               lineHeight: 1.2,
               fontWeight: 600,
               color: c.cor || COR.texto,
@@ -262,25 +263,27 @@ export function GradeCampos({ campos, colunas, variante = "topico" }) {
           : {
               overflowWrap: "anywhere",
               whiteSpace: "normal",
-              fontSize: 10.5,
+              fontSize: "var(--ds-t-mini)",
               lineHeight: 1.25,
               fontWeight: 600,
               color: c.cor || COR.texto,
             };
         return (
-          <div key={i} title={c.dica || undefined} style={{ minWidth: 0, padding: "5px 0", borderTop: `1px solid ${i < cols ? "transparent" : COR.divisor}` }}>
+          <div key={i} style={{ minWidth: 0, padding: "5px 0", borderTop: `1px solid ${i < cols ? "transparent" : COR.divisor}` }}>
             <div
               style={{
                 overflow: info ? "hidden" : undefined,
                 whiteSpace: info && !ui.celular ? "nowrap" : "normal",
                 textOverflow: info ? "ellipsis" : undefined,
-                fontSize: 10.5,
+                fontSize: "var(--ds-t-mini)",
                 lineHeight: 1.15,
                 fontWeight: 500,
                 color: COR.meta,
               }}
             >
               {c.rotulo}
+              {/* D-PROD-568 (item 13): a explicação abre no toque (antes só no `title`, ao passar o mouse). */}
+              {c.dica ? <DicaTocavel titulo={typeof c.rotulo === "string" ? c.rotulo : c.dica} dica={c.dica} /> : null}
             </div>
             <div style={estiloValor}>
               {(() => {
@@ -323,13 +326,13 @@ export function NumerosDl({ itens }) {
     <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: "0 6px" }}>
       {lista.map((it, i) => (
         <div key={i} style={{ minWidth: 0, padding: "5px 0", borderTop: `1px solid ${COR.divisor}` }}>
-          <div style={{ fontSize: 9, fontWeight: 700, lineHeight: 1.2, letterSpacing: "0.05em", textTransform: "uppercase", color: COR.meta }}>{it.rotulo}</div>
+          <div style={{ fontSize: "var(--ds-t-mini)", fontWeight: 700, lineHeight: 1.2, letterSpacing: "0.05em", textTransform: "uppercase", color: COR.meta }}>{it.rotulo}</div>
           <div
             style={{
               overflow: "hidden",
               textOverflow: "ellipsis",
               whiteSpace: "nowrap",
-              fontSize: 10.5,
+              fontSize: "var(--ds-t-mini)",
               fontWeight: 600,
               lineHeight: 1.3,
               color: it.cor || COR.texto,

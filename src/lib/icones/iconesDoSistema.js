@@ -59,6 +59,7 @@ import {
   Settings2,
   SunMoon,
   Table2,
+  Tag,
   Trash2,
   TriangleAlert,
   Truck,
@@ -119,6 +120,10 @@ export const ICONE_DA_ACAO = Object.freeze({
   privacidade: { rotulo: "Privacidade", web: Hand, sf: "hand.raised" },
   ajuda: { rotulo: "Ajuda e suporte", web: CircleHelp, sf: "questionmark.circle" },
   conta: { rotulo: "Minha conta", web: CircleUser, sf: "person.crop.circle" },
+  // D-PROD-568 (item 14): a marca do grupo (etiqueta), separada do "Editar Informação".
+  identificador: { rotulo: "Identificador (marca do grupo)", web: Tag, sf: "tag" },
+  // D-PROD-568 (item 12): o relógio do campo de hora (como o calendário do campo de data).
+  escolherHora: { rotulo: "Escolher a hora", web: Clock, sf: "clock" },
 });
 
 /** Os status: sempre o mesmo ícone (e a cor vem do tom, não do ícone). */

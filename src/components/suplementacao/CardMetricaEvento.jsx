@@ -188,7 +188,7 @@ export default function CardMetricaEvento(props) {
       {metricas.secoes.map((secao) => (
         <React.Fragment key={secao.chave}>
           <div className="space-y-0.5" data-secao={secao.chave}>
-            <div className="text-[9px] font-bold uppercase tracking-wider text-[color:var(--ds-texto-2)]">{secao.titulo}</div>
+            <div className="text-[length:var(--ds-t-mini)] font-bold uppercase tracking-wider text-[color:var(--ds-texto-2)]">{secao.titulo}</div>
             {secao.celulas.map((celula) => (
               <LinhaHistorico key={celula.chave} rotulo={celula.rotulo} data-metrica={celula.chave}>
                 {celula.desvio ? (
@@ -206,7 +206,7 @@ export default function CardMetricaEvento(props) {
           {/* FECHAMENTO DO CONSUMO (D-PROD-206) - farol real × esperado, %PV e custo; só período fechado, depois do consumo real */}
           {secao.chave === "real" && fechamento ? (
             <div className="space-y-0.5">
-              <div className="text-[9px] font-bold uppercase tracking-wider text-[color:var(--ds-texto-2)]">Fechamento do consumo</div>
+              <div className="text-[length:var(--ds-t-mini)] font-bold uppercase tracking-wider text-[color:var(--ds-texto-2)]">Fechamento do consumo</div>
               {/* Em linhas "Rótulo: valor", como o resto do cartão (sem caixa dentro de caixa, D-PROD-222). */}
               <ResumoFechamentoConsumo resumo={fechamento} desenho="linhas" />
             </div>

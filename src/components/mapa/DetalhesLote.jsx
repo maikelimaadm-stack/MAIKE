@@ -25,6 +25,7 @@ import { escopoValido } from "@/components/mapa/detalhes-lote/preferencias";
 // tirá-lo mudaria a ordem da cascata daquele painel.
 import "@/styles/mk-detalhes-lote.css";
 import { IconeEditarInformacao, IconeHistoricoMovimentacao, IconeHistoricoSuplementacao, IconeMorte, IconeMoverAnimais, IconeMudarCategoria, IconeNascimento, IconePesar, IconeSaida } from "@/components/mapa/IconesManejo";
+import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
 import { corpoNascimento, corpoPesagem, corpoMudancaCategoria, corpoBaixa, corpoTransferenciaLedger, ehPosicaoDoLedger, ehGrupoPastoCategoria } from "@/domain/lotes/manejoRebanho";
 import { registrarComandoDoRebanho, mensagemDeGuardadoNoAparelho, mensagemDaTransferenciaLedger, codigoDoErro, MENSAGENS_MANEJO_REBANHO } from "@/services/manejoRebanhoService";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
@@ -45,6 +46,11 @@ const AVISO_GRUPO_SO_NO_APARELHO = 'Este grupo nasceu de um manejo feito sem int
 const recusarManejoSemLedger = () => {
   toast.error(MENSAGENS_MANEJO_REBANHO.REBANHO_LEDGER_INATIVO);
 };
+
+/** D-PROD-568 (item 14): o quadro "Identificador" com o ícone da etiqueta (R17), não o do "Editar Informação". */
+const IconeDaEtiqueta = ICONE_DA_ACAO.identificador.web;
+/** @param {{ className?: string }} props */
+const IconeIdentificador = ({ className = "" }) => <IconeDaEtiqueta className={`mk-al__img ${className}`.trim()} aria-hidden="true" focusable="false" />;
 
 /**
  * Detalhes do Lote v12 (D-PROD-218): a casca `PainelPasto` mostra o pasto
@@ -69,6 +75,7 @@ const recusarManejoSemLedger = () => {
  *   apenasMovimentacao?: null | { areaDestinoId?: string|null },
  * }} props
  */
+
 export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions = {}, setorNome = "", suplementacao = null, onAbrirCocho = null, apenasMovimentacao = null }) {
   /** Alvo dos manejos (ids das posições); `null` = o pasto inteiro. */
   const [alvoIds, setAlvoIds] = useState(/** @type {string[] | null} */ (null));
@@ -612,7 +619,7 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
           permissions.pesar_lotes !== false && { nome: 'Pesar', Icone: IconePesar, onClick: () => abrirManejo(setShowPesagem) },
           permissions.renomear_lotes !== false && { nome: 'Editar Informação', Icone: IconeEditarInformacao, onClick: abrirRenomear },
           // Etapa 4: nos grupos do modelo pasto × categoria.
-          permissions.renomear_lotes !== false && gruposPastoCategoria.length > 0 && { nome: 'Identificador', Icone: IconeEditarInformacao, onClick: () => abrirManejo(setShowIdentificador), frase: 'Marcar ou tirar a marca' },
+          permissions.renomear_lotes !== false && gruposPastoCategoria.length > 0 && { nome: 'Identificador', Icone: IconeIdentificador, onClick: () => abrirManejo(setShowIdentificador), frase: 'Marcar ou tirar a marca' },
         ].filter(Boolean);
         const historicos = [
           permissions.visualizar_historico_movimentacoes_lote !== false && { nome: 'Movimentação', rotulo: 'Histórico de Movimentação', Icone: IconeHistoricoMovimentacao, onClick: () => setShowHistorico(true) },

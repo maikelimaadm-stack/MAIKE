@@ -37,7 +37,7 @@ describe("D-PROD-434", () => {
     // D-PROD-567: o destino é obrigatório.
     await act(async () => { fireEvent.click(screen.getByLabelText(/^Destino/)); });
     await act(async () => { fireEvent.click(await screen.findByRole("option", { name: "Consumo Próprio" })); });
-    fireEvent.click(screen.getByRole("checkbox", { name: "Abater Boi 25 a 36 meses" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Saída de Boi 25 a 36 meses" }));
     fireEvent.change(screen.getByLabelText("Quantidade de Boi 25 a 36 meses"), { target: { value: "30" } });
     fireEvent.change(screen.getByLabelText(/Vivo total/), { target: { value: "16200" } });
     fireEvent.change(screen.getByLabelText(/Carcaça/), { target: { value: "8700" } });

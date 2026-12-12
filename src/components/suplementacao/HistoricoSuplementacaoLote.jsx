@@ -29,7 +29,7 @@ function DesvioIndicador({ real, esperado }) {
   if (!esperado || esperado <= 0 || !real) return <span className="text-[color:var(--ds-texto-3)]">-</span>;
   const desvio = ((real - esperado) / esperado) * 100;
   return (
-    <div className="inline-flex items-center px-1.5 py-0.5 rounded-[var(--ds-r-pill)] border border-[color:var(--ds-borda)] bg-[var(--ds-superficie-suave)] text-[10px] font-semibold text-[color:var(--ds-texto)]">
+    <div className="inline-flex items-center px-1.5 py-0.5 rounded-[var(--ds-r-pill)] border border-[color:var(--ds-borda)] bg-[var(--ds-superficie-suave)] text-[length:var(--ds-t-mini)] font-semibold text-[color:var(--ds-texto)]">
       {desvio > 0 ? "+" : ""}{desvio.toFixed(0)}%
     </div>
   );
@@ -107,7 +107,7 @@ export default function HistoricoSuplementacaoLote({ loteId, loteNome }) {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-2">
-        <div className="mk-hist__kpi lg:col-span-2"><div className="text-xs text-[color:var(--ds-texto-2)]">Consumo total do período</div><div className="text-2xl font-bold text-[color:var(--ds-texto)]">{formatQuantidadeTecnica(resumo.consumoTotalKg, 1)} kg</div><div className="text-[10px] text-[color:var(--ds-texto-2)]">Último lançamento: {resumo.ultimoLancamento ? formatDateBR(resumo.ultimoLancamento.data_lancamento) : '-'}</div></div>
+        <div className="mk-hist__kpi lg:col-span-2"><div className="text-xs text-[color:var(--ds-texto-2)]">Consumo total do período</div><div className="text-2xl font-bold text-[color:var(--ds-texto)]">{formatQuantidadeTecnica(resumo.consumoTotalKg, 1)} kg</div><div className="text-[length:var(--ds-t-mini)] text-[color:var(--ds-texto-2)]">Último lançamento: {resumo.ultimoLancamento ? formatDateBR(resumo.ultimoLancamento.data_lancamento) : '-'}</div></div>
         <div className="mk-hist__kpi"><div className="text-xs text-[color:var(--ds-texto-2)]">Último produto</div><div className="text-sm font-bold text-[color:var(--ds-texto)] break-words">{resumo.ultimoLancamento?.produto || '-'}</div></div>
       </div>
 
@@ -119,10 +119,10 @@ export default function HistoricoSuplementacaoLote({ loteId, loteNome }) {
               <ResponsiveContainer width="100%" height={250}>
                 <LineChart data={dadosGraficoComEsperado}>
                   <CartesianGrid strokeDasharray="3 3" stroke={cores.linha} />
-                  <XAxis dataKey="data" tick={{ fontSize: 10, fill: cores.texto2 }} />
-                  <YAxis tick={{ fontSize: 10, fill: cores.texto2 }} label={{ value: 'kg/cab/dia', angle: -90, position: 'insideLeft', fontSize: 10 }} />
+                  <XAxis dataKey="data" tick={{ fontSize: 11, fill: cores.texto2 }} />
+                  <YAxis tick={{ fontSize: 11, fill: cores.texto2 }} label={{ value: 'kg/cab/dia', angle: -90, position: 'insideLeft', fontSize: 11 }} />
                   <Tooltip contentStyle={DICA_GRAFICO} formatter={(value, name) => [`${Number(value).toFixed(3)} kg/cab/dia`, name]} />
-                  <Legend wrapperStyle={{ fontSize: 10 }} />
+                  <Legend wrapperStyle={{ fontSize: 11 }} />
                   <Line type="monotone" dataKey="consumo" stroke={cores.texto} strokeWidth={2} name="Consumo Real" />
                   <Line type="monotone" dataKey="esperado" stroke={cores.texto3} strokeWidth={2} strokeDasharray="5 5" name="Esperado (%PV)" connectNulls={false} />
                 </LineChart>
@@ -137,10 +137,10 @@ export default function HistoricoSuplementacaoLote({ loteId, loteNome }) {
                 <ResponsiveContainer width="100%" height={250}>
                   <BarChart data={dadosGraficoMensal}>
                     <CartesianGrid strokeDasharray="3 3" stroke={cores.linha} />
-                    <XAxis dataKey="mes" tick={{ fontSize: 10, fill: cores.texto2 }} />
-                    <YAxis tick={{ fontSize: 10, fill: cores.texto2 }} label={{ value: 'kg', angle: -90, position: 'insideLeft', fontSize: 10 }} />
+                    <XAxis dataKey="mes" tick={{ fontSize: 11, fill: cores.texto2 }} />
+                    <YAxis tick={{ fontSize: 11, fill: cores.texto2 }} label={{ value: 'kg', angle: -90, position: 'insideLeft', fontSize: 11 }} />
                     <Tooltip contentStyle={DICA_GRAFICO} formatter={(value) => [`${formatQuantidadeTecnica(value, 1)} kg`, 'Total']} />
-                    <Legend wrapperStyle={{ fontSize: 10 }} />
+                    <Legend wrapperStyle={{ fontSize: 11 }} />
                     <Bar dataKey="totalKg" fill={cores.texto2} name="Consumo Total (kg)" />
                   </BarChart>
                 </ResponsiveContainer>
@@ -158,11 +158,11 @@ export default function HistoricoSuplementacaoLote({ loteId, loteNome }) {
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <div className="text-xs font-semibold text-[color:var(--ds-texto)] break-words">{item.produto}</div>
-                          <div className="text-[10px] text-[color:var(--ds-texto-2)]">{item.lancamentos} lançamento(s)</div>
+                          <div className="text-[length:var(--ds-t-mini)] text-[color:var(--ds-texto-2)]">{item.lancamentos} lançamento(s)</div>
                         </div>
                         <Badge variant="outline" className="text-xs">{formatQuantidadeTecnica(item.totalKg, 1)} kg</Badge>
                       </div>
-                      <div className="text-[10px] text-[color:var(--ds-texto-2)] mt-1">Média: {formatConsumoKgCabDia(item.mediaKgCabDia)} kg/cab/dia</div>
+                      <div className="text-[length:var(--ds-t-mini)] text-[color:var(--ds-texto-2)] mt-1">Média: {formatConsumoKgCabDia(item.mediaKgCabDia)} kg/cab/dia</div>
                     </div>
                   ))}
                 </div>
@@ -194,19 +194,19 @@ export default function HistoricoSuplementacaoLote({ loteId, loteNome }) {
                     <div className="flex items-start justify-between gap-2 mb-2">
                       <div>
                         <div className="text-xs font-semibold text-[color:var(--ds-texto)]">{item.produto}</div>
-                        <div className="text-[10px] text-[color:var(--ds-texto-2)]">{formatDateBR(item.data_lancamento)}</div>
+                        <div className="text-[length:var(--ds-t-mini)] text-[color:var(--ds-texto-2)]">{formatDateBR(item.data_lancamento)}</div>
                       </div>
                       <div className="flex items-center gap-1.5">
                         {periodoFechado && consumoEsperado > 0 && (
                           <DesvioIndicador real={consumoReal} esperado={consumoEsperado} />
                         )}
-                        <Badge variant="outline" className="text-[10px] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)] bg-[var(--ds-superficie)]">
+                        <Badge variant="outline" className="text-[length:var(--ds-t-mini)] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)] bg-[var(--ds-superficie)]">
                           {periodoFechado ? 'Fechado' : 'Em aberto'}
                         </Badge>
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2 text-[10px]">
+                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2 text-[length:var(--ds-t-mini)]">
                       <div className="rounded-[var(--ds-r-campo)] border border-[color:var(--ds-linha)] bg-[var(--ds-superficie-suave)] p-1.5">
                         <div className="text-[color:var(--ds-texto-2)]">Cabeças</div>
                         <div className="font-bold text-[color:var(--ds-texto)]">{formatQuantidadeTecnica(item.cabecas_na_area || 0, 0)}</div>

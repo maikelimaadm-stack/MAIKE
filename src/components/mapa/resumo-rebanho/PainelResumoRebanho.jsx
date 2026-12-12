@@ -26,7 +26,7 @@ const num = (v, casas = 0) =>
 
 /** Rótulo eyebrow (o mesmo do NumerosDl). */
 const EYEBROW = /** @type {React.CSSProperties} */ ({
-  fontSize: 9, fontWeight: 700, lineHeight: 1.2, letterSpacing: "0.05em", textTransform: "uppercase", color: COR.meta,
+  fontSize: "var(--ds-t-mini)", fontWeight: 700, lineHeight: 1.2, letterSpacing: "0.05em", textTransform: "uppercase", color: COR.meta,
 });
 
 /**
@@ -113,7 +113,7 @@ function Painel({ posicoes, areas, categoriasManejo = [], hoje, abaInicial = "re
               <SeletorFazenda opcoes={opcoesFazenda} valor={fazenda} aoMudar={setFazenda} />
             ) : null}
             {aba === "rebanho" ? <AbaRebanho resumo={resumo} /> : <AbaPastos resumo={resumo} />}
-            <p style={{ margin: "2px 2px 0", fontSize: 10, lineHeight: 1.4, color: COR.meta }}>
+            <p style={{ margin: "2px 2px 0", fontSize: "var(--ds-t-mini)", lineHeight: 1.4, color: COR.meta }}>
               Peso de hoje e de {DIAS_HORIZONTE} dias projetados pela curva de ganho. O ganho real aparece depois da segunda pesagem.
               {resumo.cabecasSemProjecao > 0
                 ? ` ${num(resumo.cabecasSemProjecao)} ${resumo.cabecasSemProjecao === 1 ? "cabeça sem projeção usa" : "cabeças sem projeção usam"} o peso gravado.`
@@ -190,7 +190,7 @@ function AbaRebanho({ resumo }) {
           <CartaoDl key={c.rotulo} gap={2} padding="10px 12px">
             <span style={EYEBROW}>{c.rotulo}</span>
             <span style={{ fontSize: 18, fontWeight: 700, lineHeight: 1.25, color: c.cor || COR.titulo, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{c.valor}</span>
-            <span style={{ fontSize: 10.5, fontWeight: 600, color: COR.meta }}>{c.sub}</span>
+            <span style={{ fontSize: "var(--ds-t-mini)", fontWeight: 600, color: COR.meta }}>{c.sub}</span>
           </CartaoDl>
         ))}
       </div>
@@ -238,7 +238,7 @@ function AbaPastos({ resumo }) {
     <CartaoDl gap={0} padding="4px 10px">
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "6px 0 4px" }}>
         <PilulaTitulo>{`Pastos · ${resumo.pastos.length}`}</PilulaTitulo>
-        <span style={{ fontSize: 10, fontWeight: 600, color: COR.meta, whiteSpace: "nowrap" }}>{`Lotação em UA/ha · ${TEXTO_UA}`}</span>
+        <span style={{ fontSize: "var(--ds-t-mini)", fontWeight: 600, color: COR.meta, whiteSpace: "nowrap" }}>{`Lotação em UA/ha · ${TEXTO_UA}`}</span>
       </div>
       {resumo.pastos.length === 0 ? (
         <div style={{ padding: "8px 0", fontSize: 11, color: COR.meta }}>Nenhum animal no mapa.</div>
@@ -253,7 +253,7 @@ function AbaPastos({ resumo }) {
         >
           <span style={{ minWidth: 0 }}>
             <span style={{ ...umaLinha, fontSize: 11, fontWeight: 700, lineHeight: 1.25, color: COR.titulo }}>{p.nome}</span>
-            <span style={{ ...umaLinha, fontSize: 10, fontWeight: 600, lineHeight: 1.3, color: COR.meta }}>
+            <span style={{ ...umaLinha, fontSize: "var(--ds-t-mini)", fontWeight: 600, lineHeight: 1.3, color: COR.meta }}>
               {`${num(p.cabecas)} cab · peso ${num(p.pesoHoje)} kg${p.fazenda ? ` · ${p.fazenda}` : ""}`}
             </span>
           </span>

@@ -1,4 +1,5 @@
 import React from "react";
+import DicaTocavel from "@/components/common/DicaTocavel";
 import { Aviso, Cartao, Celula, Chip, Grade, Linha, SecaoDetalhe } from "@/components/mapa/detalhes-lote/blocos";
 import { IconeCategoria } from "@/components/mapa/detalhes-lote/pecas";
 import { VAZIO, camposDoLote, fmtDataCurta, fmtNum } from "@/components/mapa/detalhes-lote/catalogo";
@@ -124,7 +125,11 @@ export function GradeDoLote({ campos }) {
     <dl className="mk-dp-l13">
       {campos.map((c) => (
         <div key={c.chave ?? c.rotulo} className={`mk-dp-l13__c${c.quebra ? " is-larga" : ""}`} data-chave={c.chave || undefined}>
-          <dt className="mk-dp-l13__rot" title={c.dica || undefined}>{c.rotulo}</dt>
+          <dt className="mk-dp-l13__rot">
+            {c.rotulo}
+            {/* D-PROD-568 (item 13): a explicação abre no toque, não só ao passar o mouse. */}
+            {c.dica ? <DicaTocavel titulo={typeof c.rotulo === "string" ? c.rotulo : c.dica} dica={c.dica} /> : null}
+          </dt>
           <dd className="mk-dp-l13__val" style={c.cor ? { color: c.cor } : undefined}>
             {c.dot ? <span className="mk-dp-bolinha" style={{ background: c.dot }} aria-hidden="true" /> : null}
             {c.texto}
