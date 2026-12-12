@@ -62,16 +62,15 @@ export default function FiltroPorCampo({ colunas, filtros, ancora, onEscolher, o
   const conteudo = (
     <>
       <div className="mk-pill fpc__busca">
+        <span className="mk-pill__icon" aria-hidden>
+          <Search size={13} />
+        </span>
+        <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Procurar campo…" aria-label="Procurar campo" />
         {busca ? (
           <button type="button" className="mk-pill__clear" aria-label="Limpar" onClick={() => setBusca("")}>
             <X size={13} />
           </button>
-        ) : (
-          <span className="mk-pill__icon" aria-hidden>
-            <Search size={13} />
-          </span>
-        )}
-        <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Procurar campo…" aria-label="Procurar campo" />
+        ) : null}
       </div>
       <div className="fpc__lista">
         {vistas.map((c) => {

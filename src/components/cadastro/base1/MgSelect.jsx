@@ -174,15 +174,9 @@ function MgSelectSheet({ label, options, value, onPick, onClose }) {
       {pesquisavel ? (
         <>
           <div className="mk-pill mgs__busca">
-            {busca ? (
-              <button type="button" className="mk-pill__clear" aria-label="Limpar pesquisa" onClick={() => setBusca("")}>
-                <X size={14} />
-              </button>
-            ) : (
-              <span className="mk-pill__icon" aria-hidden>
-                <Search size={14} />
-              </span>
-            )}
+            <span className="mk-pill__icon" aria-hidden>
+              <Search size={14} />
+            </span>
             <input
               value={busca}
               onChange={(e) => setBusca(e.target.value)}
@@ -195,6 +189,11 @@ function MgSelectSheet({ label, options, value, onPick, onClose }) {
                 }
               }}
             />
+            {busca ? (
+              <button type="button" className="mk-pill__clear" aria-label="Limpar pesquisa" onClick={() => setBusca("")}>
+                <X size={14} />
+              </button>
+            ) : null}
           </div>
           {termo ? (
             <div className="mgs__count">

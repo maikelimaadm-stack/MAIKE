@@ -106,15 +106,9 @@ export default function MobileModulesView({ menuItems, moduloId, onModulo, modul
     <div ref={raizRef} className="mk-mods lg:hidden" role="dialog" aria-label="Módulos">
       <div className="mk-mods__inner">
         <div className="mk-pill" role="search">
-          {busca ? (
-            <button type="button" className="mk-pill__clear" aria-label="Limpar busca" onClick={() => setBusca("")}>
-              <X size={16} />
-            </button>
-          ) : (
-            <span className="mk-pill__icon" aria-hidden>
-              <Search size={16} />
-            </span>
-          )}
+          <span className="mk-pill__icon" aria-hidden>
+            <Search size={16} />
+          </span>
           <input
             type="text"
             inputMode="search"
@@ -126,6 +120,11 @@ export default function MobileModulesView({ menuItems, moduloId, onModulo, modul
             placeholder="Buscar tela"
             aria-label="Buscar tela"
           />
+          {busca ? (
+            <button type="button" className="mk-pill__clear" aria-label="Limpar busca" onClick={() => setBusca("")}>
+              <X size={16} />
+            </button>
+          ) : null}
         </div>
 
         {termo ? (

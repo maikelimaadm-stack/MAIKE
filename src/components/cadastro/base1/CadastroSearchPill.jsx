@@ -110,22 +110,7 @@ export default function CadastroSearchPill({
   return (
     <div className="mg-search-pill-wrap" ref={wrapRef}>
       <div className={cn("mg-search-pill", active && "is-active")} role="search">
-        {doSistema ? <Search className="mg-search-pill-icon" aria-hidden /> : value ? (
-          <button
-            type="button"
-            className="mg-search-pill-clear"
-            aria-label="Limpar busca"
-            onClick={() => {
-              onChange("");
-              onApply?.("");
-              setOpen(false);
-            }}
-          >
-            <X className="mg-search-pill-icon" aria-hidden />
-          </button>
-        ) : (
-          <Search className="mg-search-pill-icon" aria-hidden />
-        )}
+        <Search className="mg-search-pill-icon" aria-hidden />
         <input
           type="text"
           inputMode="search"
@@ -147,6 +132,20 @@ export default function CadastroSearchPill({
           aria-controls={showPanel ? listId : undefined}
           aria-expanded={showPanel}
         />
+        {!doSistema && value ? (
+          <button
+            type="button"
+            className="mg-search-pill-clear"
+            aria-label="Limpar busca"
+            onClick={() => {
+              onChange("");
+              onApply?.("");
+              setOpen(false);
+            }}
+          >
+            <X className="mg-search-pill-icon" aria-hidden />
+          </button>
+        ) : null}
         {doSistema && value ? (
           <button
             type="button"

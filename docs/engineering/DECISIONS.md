@@ -14994,4 +14994,19 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `lancamentosPadraoCadastroD569` (smoke, novo); `lancamentosLotePadraoD434` e `apple567Rebanho` escolhem a causa e o sexo pelo menu.
 - **Relatório:** [`MAIKE-LANCAMENTOS-PADRAO-CADASTRO-D569-REPORT.md`](./MAIKE-LANCAMENTOS-PADRAO-CADASTRO-D569-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-570 -->
+## D-PROD-570 — Lançamentos com os cartões do modelo Base1 e o modelo Base1 no padrão do iPhone (pesquisa, listas das folhas, ícones, campos de data e hora) (R14, R15, R16, R17)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-570 (a `main` `63bb084` indica `Próxima decisão: D-PROD-570`). O marcador passa a D-PROD-571. Conferir de novo antes do merge (regra A5).
+
+- **Contexto:** depois da D-PROD-569 os campos dos lançamentos do Mapa Geral e do Manejo já eram os do cadastro, mas no celular os cartões ainda eram os antigos (título dentro do cartão, borda e sombra próprias). O dono pediu que os lançamentos usem os campos e os cartões do modelo Base1 e que o próprio Base1 fique no padrão do iPhone; exemplos dele: configurar colunas, chaves, campos de filtro e campos de pesquisa dos lançamentos.
+- **Decisão (1) — cartões dos lançamentos:** no celular (≤ 767 px) o cartão do lançamento (`.mk-mv__card` dentro de `.mk-ll.cadastro-b1`) tem a borda e o canto do cartão do cadastro, sem sombra, e o título do grupo fica por cima do cartão em letras maiúsculas pequenas e cinza, como as seções do Base1 (D-PROD-532) e as listas agrupadas do iPhone. Só CSS; computador e tablet não mudam.
+- **Decisão (2) — pesquisa:** em toda pesquisa do Base1 (barra da lista, escolha de opção, configurar colunas, filtrar por campo, seletor paginado, módulos) a lupa fica sempre à esquerda e o ✕ de limpar aparece à direita, depois do texto. Antes o ✕ tomava o lugar da lupa. A pesquisa da folha "Entrando em" dos lançamentos passa a ser a pílula cinza do Base1, sem a caixa e o anel verde dentro do campo.
+- **Decisão (3) — listas das folhas:** no celular as linhas das folhas (colunas da tabela, filtrar por campo, valores do filtro, escolha de opção) usam o texto de corpo do campo (16 px), linha de 48 px e linha fina entre as linhas. Em "Colunas da tabela" a ordem é por arraste, como no iPhone; as setas ↑ ↓ saem da vista e continuam para o leitor de tela.
+- **Decisão (4) — auditoria do Base1 (`maike-auditoria-apple/08`):** item 8, a hora do prazo da tarefa usa o campo de hora do sistema (`B1HoraPicker`); o Parceiro já usava `B1DatePicker`. Item 14, as 28 peças de `src/components/cadastro/base1` pegam os ícones da biblioteca única (`iconesDoSistema.js`, novo grupo `ICONE_DO_CONTROLE` e entradas novas em `ICONE_DA_ACAO`/`ICONE_DO_STATUS`, cada um com o símbolo do iPhone); o desenho é o mesmo. Item 15, o "não" das confirmações deixa de ser "Voltar": "Cancelar" na importação de áreas e "Continuar aqui" na exclusão do cocho (a D-PROD-268 proíbe "cancelar" nessa tela). Item 11, as superfícies flutuantes perdem o desfoque de vidro (o fundo já era opaco pelo token).
+- **Chaves:** a chave do sistema (D-PROD-536) já segue o desenho do iPhone (51×31, verde, bolinha branca); nada muda nela. As linhas de chave dos lançamentos já foram alinhadas na D-PROD-569.
+- **Fora desta PR:** item 12 (um desenho só de caixa de marcar) — mexe em cascata de seletores fortes e em telas do mapa; itens 16, 17 e 18 são decisões do dono; a escolha de pasto em lista com bolinha (no iPhone já é a lista do sistema); botões e cores do próprio Mapa Geral.
+- **R14/R15/R16/R17:** o mesmo desenho no site, no Android e no iPhone; no iPhone as escolhas continuam pela lista e pelo menu do sistema já existentes; ícones só pela biblioteca única. Nenhum arquivo Swift mudou: **não precisa de build novo do iOS** (só React e CSS).
+- **Testes:** `lancamentosCardsBase1D570` e `base1IosPadraoD570` (smoke, novos).
+- **Relatório:** [`MAIKE-LANCAMENTOS-CARDS-BASE1-IOS-D570-REPORT.md`](./MAIKE-LANCAMENTOS-CARDS-BASE1-IOS-D570-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-571 -->

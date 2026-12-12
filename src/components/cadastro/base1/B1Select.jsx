@@ -316,16 +316,15 @@ export default function B1Select(props) {
         <MobileSheet open onClose={() => setAberto(false)} label={rotulo} title={rotulo} className={maiusculas ? "b1-maiusculas" : undefined}>
           {pesquisavel ? (
             <div className="mk-pill mgs__busca">
+              <span className="mk-pill__icon" aria-hidden>
+                <Search size={14} />
+              </span>
+              <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar…" aria-label={`Pesquisar ${rotulo}`} />
               {busca ? (
                 <button type="button" className="mk-pill__clear" aria-label="Limpar pesquisa" onClick={() => setBusca("")}>
                   <X size={14} />
                 </button>
-              ) : (
-                <span className="mk-pill__icon" aria-hidden>
-                  <Search size={14} />
-                </span>
-              )}
-              <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar…" aria-label={`Pesquisar ${rotulo}`} />
+              ) : null}
             </div>
           ) : null}
           <div className="mgs__lista" role="listbox" aria-label={rotulo}>

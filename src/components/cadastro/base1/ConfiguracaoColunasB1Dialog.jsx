@@ -193,16 +193,15 @@ export default function ConfiguracaoColunasB1Dialog({
         }
       >
         <div className="mk-pill mgs__busca">
+          <span className="mk-pill__icon" aria-hidden>
+            <Search size={14} />
+          </span>
+          <input value={qa} onChange={(e) => setQa(e.target.value)} placeholder="Pesquisar coluna…" aria-label="Pesquisar coluna" />
           {qa ? (
             <button type="button" className="mk-pill__clear" aria-label="Limpar pesquisa" onClick={() => setQa("")}>
               <X size={14} />
             </button>
-          ) : (
-            <span className="mk-pill__icon" aria-hidden>
-              <Search size={14} />
-            </span>
-          )}
-          <input value={qa} onChange={(e) => setQa(e.target.value)} placeholder="Pesquisar coluna…" aria-label="Pesquisar coluna" />
+          ) : null}
         </div>
         <DragDropContext dragHandleUsageInstructions="Pressione Espaço para levantar a coluna, use as setas para mover e Espaço para soltar. Escape cancela o arraste." onDragEnd={({ source, destination }) => {
           if (termo || !destination || source.index === destination.index) return;
