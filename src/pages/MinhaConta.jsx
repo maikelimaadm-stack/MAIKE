@@ -21,6 +21,8 @@ import {
 } from "@/services/contaService";
 import { alterarMinhaSenha, sairDosOutrosAparelhos } from "@/services/sessionService";
 import { resultadoIncerto } from "@/services/usuarioAdminService";
+import { pendentesAoSair } from "@/services/sairComPendencias";
+import { confirmar } from "@/lib/maikeConfirmar";
 import "@/styles/mk-minha-conta.css";
 
 /** Valor do campo "Novo dono" enquanto ninguém foi escolhido (não é id de usuário). */
@@ -53,6 +55,11 @@ const ITENS_EXCLUIR_ORGANIZACAO = [
   "Os registros da organização não são apagados agora.",
 ];
 
+/** D-PROD-567: o aviso antes de excluir com registros feitos neste aparelho que ainda não chegaram ao sistema. */
+export const avisoDeExcluirComPendencias = (/** @type {number} */ n) =>
+  `${n === 1 ? "1 registro feito neste aparelho ainda não chegou" : `${n} registros feitos neste aparelho ainda não chegaram`} ao sistema. ` +
+  "Se excluir agora, eles podem não chegar. Se puder, conecte-se à internet e espere enviar antes de excluir.";
+
 const CLASSE_SUCESSO = "rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800";
 const CLASSE_AVISO = "rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800";
 
@@ -67,7 +74,8 @@ const CLASSE_AVISO = "rounded-md border border-amber-200 bg-amber-50 p-3 text-sm
  * Dono da organização (passo 3 de D-PROD-512): só o dono vê "Excluir organização"
  * e "Transferir propriedade". O dono não exclui a própria conta antes de
  * transferir a propriedade ou excluir a organização (o servidor recusa com 409
- * `CONTA_DONO_NAO_EXCLUI`, e a tela mostra a mensagem dele).
+ * `CONTA_DONO_NAO_EXCLUI`). D-PROD-567: a tela não deixa nem tentar — mostra o motivo e
+ * leva a "Excluir organização"; antes de qualquer exclusão, confere a fila de envio.
  *
  * Senha e segurança (D-PROD-534): "Alterar senha" (a atual e a nova duas vezes) e "Sair dos outros aparelhos". Nos
  * dois casos o servidor encerra as outras sessões da conta e devolve um token novo para este aparelho, que continua
@@ -125,9 +133,12 @@ export default function MinhaConta() {
   const dono = situacao?.dono ?? null;
   const candidatos = Array.isArray(situacao?.usuarios_candidatos) ? situacao.usuarios_candidatos : [];
   const destino = candidatos.find((u) => String(u.id) === destinoId) ?? null;
-  // O dono é avisado pelo 409 do servidor (mensagem do dono); o aviso de "único administrador" só vale para quem não é dono.
+  // O aviso de "único administrador" só vale para quem não é dono.
   const ultimoAdmin = situacao?.ultimo_administrador === true && !ehDono;
-  const contaBloqueada = isLoading || isError || ultimoAdmin;
+  // D-PROD-567: o dono não exclui só a própria conta (o servidor recusaria com 409): a tela já diz o motivo e leva a
+  // "Excluir organização"; no celular a linha abre a tela com esse motivo.
+  const linhaContaBloqueada = isLoading || isError || ultimoAdmin;
+  const contaBloqueada = linhaContaBloqueada || ehDono;
   const palavraOk = palavra.trim().toLocaleUpperCase("pt-BR") === PALAVRA_DE_CONFIRMACAO;
   const nomeOk = nomeOrg.trim().length > 0;
   const transferenciaOk = destino !== null && nomeTransferencia.trim().length > 0;
@@ -190,6 +201,21 @@ export default function MinhaConta() {
     }
   };
 
+  /**
+   * D-PROD-567: antes de excluir, confere a fila de envio como o "Sair" (com internet, tenta enviar antes) e avisa se
+   * há registros que ainda não chegaram ao sistema. Devolve se a pessoa segue com a exclusão.
+   */
+  const seguirApesarDaFila = async () => {
+    const ficam = await pendentesAoSair();
+    if (ficam <= 0) return true;
+    return confirmar({
+      titulo: "Há registros não enviados",
+      descricao: avisoDeExcluirComPendencias(ficam),
+      textoConfirmar: "Excluir mesmo assim",
+      perigo: true,
+    });
+  };
+
   /** Mesmo que o "Sair": limpa sessão e caches locais e cai na tela de login, com o aviso. */
   const concluir = (tipo) => {
     guardarAvisoDeExclusao(tipo);
@@ -201,6 +227,10 @@ export default function MinhaConta() {
     setExcluindo("conta");
     setErroConta(null);
     try {
+      if (!(await seguirApesarDaFila())) {
+        setExcluindo(null);
+        return;
+      }
       await excluirMinhaConta(palavra.trim());
       concluir("conta");
     } catch (e) {
@@ -214,6 +244,10 @@ export default function MinhaConta() {
     setExcluindo("organizacao");
     setErroOrg(null);
     try {
+      if (!(await seguirApesarDaFila())) {
+        setExcluindo(null);
+        return;
+      }
       await excluirOrganizacao(nomeOrg);
       concluir("organizacao");
     } catch (e) {
@@ -467,14 +501,23 @@ export default function MinhaConta() {
 
   const avisoDono = ehDono ? (
     <p className={CLASSE_AVISO} role="alert" data-testid="aviso-dono">
-      Você é o dono desta organização. Antes de excluir a sua conta, transfira a propriedade para outro usuário ou
-      exclua a organização.
+      Você é o dono desta organização, por isso não exclui só a sua conta: o dono exclui a organização em
+      &quot;Excluir organização&quot;. Se quiser continuar com a organização sem você, transfira a propriedade para
+      outro usuário e depois exclua a sua conta.
     </p>
+  ) : null;
+  // Celular: da tela "Excluir conta" o dono vai direto para "Excluir organização" (no computador ela está logo acima).
+  const irParaExcluirOrganizacao = ehDono && celular && tela === "excluir-conta" ? (
+    <div className={classeAcoes}>
+      <Button variant="outline" onClick={() => abrirTela("excluir-organizacao")} data-testid="ir-excluir-organizacao">
+        Excluir organização
+      </Button>
+    </div>
   ) : null;
   const avisoUltimoAdmin = ultimoAdmin ? (
     <p className={CLASSE_AVISO} role="alert" data-testid="aviso-ultimo-admin">
-      Você é o único administrador desta organização. Antes de excluir a sua conta, transfira a administração para
-      outro usuário (peça ao suporte) ou exclua a organização inteira.
+      Você é o único administrador desta organização. Antes de excluir a sua conta, peça ao dono da organização para
+      transferir a propriedade a outro usuário (que passa a ser administrador) ou para excluir a organização.
     </p>
   ) : null;
 
@@ -505,7 +548,7 @@ export default function MinhaConta() {
   const blocoExcluirConta = (
     <BlocoExclusao
       titulo={celular ? null : "Excluir conta"}
-      avisos={<>{avisoDono}{avisoUltimoAdmin}</>}
+      avisos={<>{avisoDono}{irParaExcluirOrganizacao}{avisoUltimoAdmin}</>}
       itens={ITENS_EXCLUIR_CONTA}
       instrucao={`Para confirmar, digite ${PALAVRA_DE_CONFIRMACAO}.`}
       rotuloCampo="Confirmação"
@@ -514,7 +557,7 @@ export default function MinhaConta() {
       marcado={marcouConta}
       onMarcar={setMarcouConta}
       podeConfirmar={marcouConta && palavraOk && !enviando && !contaBloqueada}
-      enviando={enviando}
+      enviando={enviando || ehDono}
       enviandoEste={excluindo === "conta"}
       erro={erroConta}
       onConfirmar={confirmarConta}
@@ -618,7 +661,7 @@ export default function MinhaConta() {
                 icone={<Trash2 />}
                 texto="Excluir conta"
                 destrutivo
-                disabled={contaBloqueada}
+                disabled={linhaContaBloqueada}
                 onClick={() => abrirTela("excluir-conta")}
                 testId="botao-excluir-conta"
               />

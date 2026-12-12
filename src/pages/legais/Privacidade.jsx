@@ -71,15 +71,20 @@ const Privacidade = ({ autenticado }) => (
           <strong>Microfone:</strong> para gravar áudio em comentários de tarefas.
         </li>
         <li>
-          <strong>Notificações (Android):</strong> somente para um aviso local, no próprio aparelho, de registros
-          aguardando envio. Não usamos notificações enviadas por servidor.
+          <strong>Notificações (Android):</strong> para dois avisos mostrados pelo próprio aparelho: registros
+          aguardando envio e &quot;Nova tarefa para você&quot;. Para o aviso de tarefa, com &quot;Manter conectado&quot;,
+          o app consulta o servidor do {NOME_PRODUTO} de tempos em tempos (a cada 15 minutos, mesmo com o app fechado, e
+          a cada minuto com o app aberto) para saber se há tarefa nova com você como responsável. Sair da conta desliga
+          essa consulta. Não usamos notificações enviadas por servidor (push).
         </li>
       </ul>
 
       <p className="pt-2 font-semibold text-slate-800">O que não fazemos</p>
       <p>
-        O {NOME_PRODUTO} não usa ferramentas de análise de uso (analytics), de relatório de falhas nem de publicidade, e
-        não usa cookies de publicidade. Não rastreamos você entre aplicativos e sites de outras empresas.
+        O {NOME_PRODUTO} não tem ferramenta própria de análise de uso nem de publicidade. O mapa do app pode enviar ao
+        fornecedor do mapa dados técnicos de falhas, de desempenho e um identificador técnico do aparelho, conforme a
+        política dele. Não usamos cookies de publicidade e não rastreamos você entre aplicativos e sites de outras
+        empresas.
       </p>
     </SecaoLegal>
 
@@ -149,7 +154,9 @@ const Privacidade = ({ autenticado }) => (
     <SecaoLegal id="retencao" titulo="6. Por quanto tempo guardamos">
       <p>
         Guardamos os dados enquanto a conta e a organização estiverem ativas. Depois da exclusão da conta, vale o que está
-        descrito na seção 8.
+        descrito na seção 8. Depois da exclusão da organização, os dados dela ficam guardados, sem acesso de ninguém,
+        até o dono da organização pedir pelo canal de suporte que sejam apagados; a partir do pedido, são apagados em
+        até 30 dias.
       </p>
     </SecaoLegal>
 
@@ -172,8 +179,8 @@ const Privacidade = ({ autenticado }) => (
     <SecaoLegal id="exclusao" titulo="8. Exclusão de conta">
       <p>
         Qualquer usuário, mesmo sem nenhuma permissão no sistema, pode excluir a própria conta e, com isso, sai da
-        organização. Excluir a organização inteira (com todos os dados dela) só pode ser feito pelo
-        administrador da organização. O passo a passo está na página{' '}
+        organização. Excluir a organização inteira só pode ser feito pelo dono da organização. O passo a passo está na
+        página{' '}
         <Link className={L} to="/excluir-conta">
           Excluir conta
         </Link>
@@ -181,7 +188,9 @@ const Privacidade = ({ autenticado }) => (
       </p>
       <p className="font-semibold text-slate-800">O que acontece quando a conta é excluída:</p>
       <ul className="list-disc space-y-1.5 pl-5">
-        <li>Nome, login e senha (hash) da conta são apagados ou anonimizados. A conta deixa de servir para entrar.</li>
+        <li>
+          Na hora, nome, login e senha (hash) da conta são apagados ou anonimizados. A conta deixa de servir para entrar.
+        </li>
         <li>O vínculo com a organização termina.</li>
         <li>
           Os registros (rebanho, mapa, estoque, financeiro, tarefas e outros) pertencem à organização e
@@ -190,6 +199,15 @@ const Privacidade = ({ autenticado }) => (
         <li>
           Lançamentos financeiros e registros de auditoria são mantidos sem a identificação da pessoa, inclusive por
           exigência legal e fiscal e para o histórico da organização.
+        </li>
+      </ul>
+      <p className="font-semibold text-slate-800">O que acontece quando a organização é excluída:</p>
+      <ul className="list-disc space-y-1.5 pl-5">
+        <li>Na hora, a organização fica inativa, todos os acessos são encerrados e ninguém mais entra nela.</li>
+        <li>Na hora, os dados pessoais de todas as contas da organização são apagados ou anonimizados.</li>
+        <li>
+          Para apagar definitivamente os dados da organização, o dono da organização pede pelo canal de suporte,{' '}
+          <EmailSuporte />. Os dados são apagados em até 30 dias.
         </li>
       </ul>
     </SecaoLegal>

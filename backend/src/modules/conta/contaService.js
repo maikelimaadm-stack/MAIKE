@@ -15,8 +15,8 @@
  *    própria conta (409 `CONTA_DONO_NAO_EXCLUI`), e a organização só é excluída por ele (403 `CONTA_APENAS_DONO` para
  *    outro administrador); ele transfere a propriedade (`POST /conta/organizacao/transferir-propriedade`);
  *  - o ÚNICO administrador ativo da organização não exclui a própria conta
- *    (409 `CONTA_ULTIMO_ADMINISTRADOR`): transfere a administração (suporte —
- *    não há rota de papel, D-PROD-71) ou exclui a organização;
+ *    (409 `CONTA_ULTIMO_ADMINISTRADOR`): o dono transfere a propriedade a outro
+ *    usuário (que vira administrador) ou exclui a organização (não há rota de papel, D-PROD-71);
  *  - excluir a organização: só `papel_tenant = 'administrador'` (relido do banco
  *    na transação) e com o NOME da organização digitado (espaços normalizados,
  *    caixa ignorada, acentos conferem);
@@ -47,7 +47,7 @@ import {
 export const PALAVRA_DE_CONFIRMACAO = 'EXCLUIR';
 
 export const MENSAGEM_ULTIMO_ADMINISTRADOR =
-  'Você é o único administrador desta organização. Antes de excluir a sua conta, transfira a administração para outro usuário (peça ao suporte) ou exclua a organização inteira.';
+  'Você é o único administrador desta organização. Antes de excluir a sua conta, peça ao dono da organização para transferir a propriedade a outro usuário (que passa a ser administrador) ou para excluir a organização.';
 
 export const MENSAGEM_SO_DONO_EXCLUI = 'Só o dono da organização pode excluí-la.';
 export const MENSAGEM_SO_DONO_TRANSFERE = 'Só o dono da organização pode transferir a propriedade.';
