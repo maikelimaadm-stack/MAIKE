@@ -119,13 +119,17 @@ const compraSimples = (extra = {}) => ({
 let estado;
 let backend;
 
-const montar = async () => {
+/** `avisos`: monta o host dos avisos do sistema (o do App), onde aparece o aviso de bloqueio (D-PROD-568). */
+const montar = async ({ avisos = false } = {}) => {
   const { default: LancamentosFinanceiros } = await import('@/pages/LancamentosFinanceiros');
+  // Importado junto da tela: o mesmo `maikeConfirmar` que ela usa (os módulos são recarregados a cada teste).
+  const { default: MaikeAvisosHost } = await import('@/components/common/MaikeAvisosHost');
   const ComCabecalhoDoCelular = await carregarCabecalhoDoCelular();
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false }, mutations: { retry: false } } });
   render(
     <QueryClientProvider client={queryClient}>
       <Toaster />
+      {avisos ? <MaikeAvisosHost /> : null}
       <ComCabecalhoDoCelular>
         <LancamentosFinanceiros />
       </ComCabecalhoDoCelular>
@@ -134,6 +138,9 @@ const montar = async () => {
   return queryClient;
 };
 
+/** O aviso de bloqueio (correção/exclusão): o aviso do sistema, com "Entendi" (D-PROD-568). */
+const avisoDeBloqueio = () => screen.findByRole('alertdialog');
+const fecharAviso = (aviso) => clicar(within(aviso).getByRole('button', { name: 'Entendi' }));
 const chamadas = (method, re) => backend.chamadas.filter((c) => c.method === method && (typeof re === 'string' ? c.path === re : re.test(c.path)));
 const escritas = () => backend.chamadas.filter((c) => c.method !== 'GET');
 const clicar = async (el) => {
@@ -383,7 +390,7 @@ describe('DUP — Duplicar abre um formulário NOVO a partir do detalhe completo
     await clicar(barra('Editar'));
     await waitFor(() => expect(toasts().join(' | ')).toMatch(/Não foi possível verificar o lançamento agora\. Nada foi alterado\. Verifique a conexão/));
     expect(screen.queryByTestId('faixa-correcao')).toBeNull();
-    expect(screen.queryByTestId('dialogo-bloqueio')).toBeNull();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
   it('DUP-5 moeda do perfil diferente da origem: a cópia não converte valores (recusa, nada aberto)', async () => {
@@ -519,16 +526,16 @@ describe('EDT — Editar confirmado: elegibilidade antes, mesmo formulário, mot
     const doc = semearDocumento(estado, corpoServico(), { confirmar: true });
     const liq = await comando('POST', `/titulos-financeiros/${doc.titulos[0].id}/liquidacoes`, { empresa_id: 'emp-1', operation_id: 'op-liq-1', valor: '100.00', data: '2026-11-08', metodo: 'PIX' });
     await comando('POST', `/liquidacoes-financeiras/${liq.titulos[0].liquidacoes[0].id}/estorno`, { empresa_id: 'emp-1', operation_id: 'op-est-1', motivo: 'Errado' });
-    await montar();
+    await montar({ avisos: true });
     await abrir(doc.id);
     await clicar(barra('Editar'));
-    const dialogo = await screen.findByTestId('dialogo-bloqueio');
+    const dialogo = await avisoDeBloqueio();
     expect(dialogo).toHaveTextContent('Correção bloqueada');
-    expect(within(dialogo).getByTestId('dialogo-bloqueio-motivos')).toHaveTextContent(/A parcela nº 1 tem pagamento\/recebimento registrado \(já estornada/);
+    expect(dialogo).toHaveTextContent(/A parcela nº 1 tem pagamento\/recebimento registrado \(já estornada/);
     expect(dialogo).toHaveTextContent(/use Duplicar/);
     expect(screen.queryByTestId('faixa-correcao')).toBeNull();
     expect(chamadas('POST', /\/retificar$/)).toHaveLength(0);
-    await clicar(within(dialogo).getByTestId('dialogo-bloqueio-fechar'));
+    await fecharAviso(dialogo);
     expect(screen.getByTestId('consulta-lancamento')).toBeTruthy();
   });
 
@@ -536,10 +543,10 @@ describe('EDT — Editar confirmado: elegibilidade antes, mesmo formulário, mot
     sessao.permissao = permissaoCom({ ...TODAS, confirmar: false });
     estado.permissoes.confirmar = false;
     const doc = semearDocumento(estado, corpoServico(), { confirmar: true });
-    await montar();
+    await montar({ avisos: true });
     await abrir(doc.id);
     await clicar(barra('Editar'));
-    const dialogo = await screen.findByTestId('dialogo-bloqueio');
+    const dialogo = await avisoDeBloqueio();
     expect(dialogo).toHaveTextContent(/Você não tem a permissão “Confirmar”/);
     expect(dialogo).not.toHaveTextContent(/parcela/);
     cleanup();
@@ -729,10 +736,10 @@ describe('EXC — Excluir confirmado: elegibilidade, efeitos, motivo e confirma�
   it('EXC-2 bloqueado (baixa ativa): motivos legíveis, nenhum envio, nada muda', async () => {
     const doc = semearDocumento(estado, corpoServico(), { confirmar: true });
     await comando('POST', `/titulos-financeiros/${doc.titulos[0].id}/liquidacoes`, { empresa_id: 'emp-1', operation_id: 'op-liq-3', valor: '1000.00', data: '2026-11-08', metodo: 'PIX' });
-    await montar();
+    await montar({ avisos: true });
     await abrir(doc.id);
     await clicar(screen.getByTestId('botao-excluir-lancamento'));
-    const dialogo = await screen.findByTestId('dialogo-bloqueio');
+    const dialogo = await avisoDeBloqueio();
     expect(dialogo).toHaveTextContent('Exclusão bloqueada');
     expect(dialogo).toHaveTextContent(/A parcela nº 1 tem pagamento\/recebimento registrado/);
     expect(chamadas('POST', /\/excluir$/)).toHaveLength(0);
@@ -742,10 +749,10 @@ describe('EXC — Excluir confirmado: elegibilidade, efeitos, motivo e confirma�
   it('EXC-3 bloqueado por dependência física (compra consumida): o elo que impede aparece', async () => {
     const doc = semearDocumento(estado, compraSimples(), { confirmar: true });
     estado.dependencias[doc.id] = [{ codigo: 'lote_consumido', mensagem: 'x', entidade: 'OperacaoFinanceira', numero: '311', item_ordem: 1 }];
-    await montar();
+    await montar({ avisos: true });
     await abrir(doc.id);
     await clicar(screen.getByTestId('botao-excluir-lancamento'));
-    expect(await screen.findByTestId('dialogo-bloqueio')).toHaveTextContent(/A mercadoria do item 1 já foi usada no estoque \(lançamento nº 311\)/);
+    expect(await avisoDeBloqueio()).toHaveTextContent(/A mercadoria do item 1 já foi usada no estoque \(lançamento nº 311\)/);
     expect(chamadas('POST', /\/excluir$/)).toHaveLength(0);
   });
 
@@ -796,10 +803,10 @@ describe('EXC — Excluir confirmado: elegibilidade, efeitos, motivo e confirma�
     cleanup();
     sessao.permissao = permissaoCom({ ...TODAS, cancelar: false });
     estado.permissoes.cancelar = false;
-    await montar();
+    await montar({ avisos: true });
     await abrir(doc.id);
     await clicar(await screen.findByTestId('botao-excluir-lancamento'));
-    expect(await screen.findByTestId('dialogo-bloqueio')).toHaveTextContent(/Você não tem a permissão “Cancelar”/);
+    expect(await avisoDeBloqueio()).toHaveTextContent(/Você não tem a permissão “Cancelar”/);
   });
 });
 
@@ -896,10 +903,10 @@ describe('MOB — 390 px e 412 px sem rolagem horizontal', () => {
     semRolagemHorizontal(await screen.findByTestId('historico-revisoes'));
     semRolagemHorizontal(screen.getByTestId('aviso-substitui'));
     cleanup();
-    await montar();
+    await montar({ avisos: true });
     await abrirPeloCard('VETERINÁRIA SÃO JOSÉ');
     await clicar(screen.getByTestId('botao-excluir-lancamento'));
-    semRolagemHorizontal(await screen.findByTestId('dialogo-bloqueio'));
+    semRolagemHorizontal(await avisoDeBloqueio());
   });
 });
 
@@ -1071,13 +1078,13 @@ describe('REV — revisão: peso por saco gravado, motivos por direção, CAS da
     // Na tela: o diálogo de bloqueio e a faixa da correção conhecem a direção do documento.
     const venda = semearDocumento(estado, vendaSimples(), { confirmar: true });
     estado.dependencias[venda.id] = [loteDaVenda];
-    await montar();
+    await montar({ avisos: true });
     await abrir(venda.id);
     await clicar(screen.getByTestId('botao-excluir-lancamento'));
-    const bloqueio = await screen.findByTestId('dialogo-bloqueio');
+    const bloqueio = await avisoDeBloqueio();
     expect(bloqueio).toHaveTextContent(/venda do item 1/);
     expect(bloqueio).not.toHaveTextContent(/compra/);
-    await clicar(within(bloqueio).getByTestId('dialogo-bloqueio-fechar'));
+    await fecharAviso(bloqueio);
     await clicar(barra('Editar'));
     const aviso = await screen.findByTestId('faixa-correcao-sem-estoque');
     expect(aviso).toHaveTextContent(/venda do item 1/);

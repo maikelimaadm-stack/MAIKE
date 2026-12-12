@@ -164,7 +164,7 @@ describe('D-PROD-306 — lote na correção do lançamento confirmado', () => {
     expect(within(dialogo).getByTestId('confirmacao-lotes-aviso')).toHaveTextContent('vêm da versão anterior');
     const lote = within(dialogo).getByTestId('confirmacao-lote-1-lote');
     expect(lote).toHaveValue('NF-77');
-    expect(within(dialogo).getByTestId('confirmacao-lote-1-validade')).toHaveValue('2027-12-31');
+    expect(within(dialogo).getByTestId('confirmacao-lote-1-validade')).toHaveValue('31/12/2027');
     const salvar = within(dialogo).getByTestId('dialogo-retificacao-enviar');
     expect(salvar).not.toBeDisabled();
     // Sem o lote: bloqueia com a mesma regra da confirmação.

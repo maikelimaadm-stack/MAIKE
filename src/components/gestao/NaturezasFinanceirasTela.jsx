@@ -93,7 +93,11 @@ export default function NaturezasFinanceirasTela() {
   const daEmpresaAtual = (v) => Boolean(v) && v.empresaId === empresaAtual.current;
   const avisarEmpresaAnterior = () => notifyInfo("Gravação concluída", "A gravação feita na empresa anterior foi concluída.");
 
-  const invalidar = () => queryClient.invalidateQueries({ queryKey: [QUERY_RAIZ] });
+  const invalidar = () => {
+    queryClient.invalidateQueries({ queryKey: [QUERY_RAIZ] });
+    // As opções do campo "Natureza pai" (seletor paginado comum) também mudam com a gravação.
+    queryClient.invalidateQueries({ queryKey: ["lancamentos-financeiros-gestao", "opcoes", "naturezas-pais"] });
+  };
 
   const tratarErro = (err, fallback, v) => {
     if (ehNaoEncontradoGestao(err) && daEmpresaAtual(v)) {

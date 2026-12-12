@@ -5,11 +5,12 @@ import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1V
 import { getCadastroAtivoFieldValue } from "@/lib/cadastroAtivoStatus";
 
 export const CENTROS_COLUNAS = [
-  { id: "numero", label: "Nº", default: true, sortable: true, width: 70 },
-  { id: "caminho", label: "Hierarquia", default: true, sortable: true, width: 320 },
+  { id: "numero", label: "Nº", default: true, sortable: true, width: 60 },
+  { id: "caminho", label: "Hierarquia", default: true, sortable: true, width: 300 },
   { id: "nome", label: "Nome", default: false, sortable: true, width: 220 },
-  { id: "pai", label: "Pai", default: true, sortable: true, width: 200 },
-  { id: "descricao", label: "Descrição", default: true, sortable: true, width: 260 },
+  // D-PROD-568 (iPad): o pai já aparece na Hierarquia; a descrição fica opcional.
+  { id: "pai", label: "Pai", default: false, sortable: true, width: 200 },
+  { id: "descricao", label: "Descrição", default: false, sortable: true, width: 260 },
   { id: "ativo", label: "Ativo", default: true, sortable: true, align: "center", width: 80, cellKind: CADASTRO_BASE1_CELL_KIND.ATIVO_BADGE },
 ];
 

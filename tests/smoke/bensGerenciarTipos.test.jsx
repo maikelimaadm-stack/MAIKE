@@ -237,6 +237,8 @@ describe('Bens — "⋯ › Gerenciar tipos" (D-PROD-169)', () => {
   });
 
   it('renomear o tipo de um bem relê a lista de Bens: a grade mostra o nome novo depois de fechar o diálogo', async () => {
+    // D-PROD-568: a coluna Tipo ficou opcional (iPad); aqui a pessoa a ligou.
+    window.localStorage.setItem('colunas_bens_patrimoniais_v2_visiveis', JSON.stringify(['numero', 'codigo_frota', 'nome', 'natureza', 'tipo', 'ativo']));
     await montar();
     expect(await screen.findByTestId('bem-nome-b1')).toBeTruthy();
     expect(within(screen.getByTestId('bem-nome-b1').closest('tr')).getByText('Trator de pneus')).toBeTruthy();

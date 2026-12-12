@@ -7,17 +7,22 @@ import { ROTULO_CONDICAO, ROTULO_CONTEUDO, ROTULO_DIRECAO } from "@/services/ope
 import { ROTULO_SITUACAO_REGISTRO, Selo } from "@/components/financeiroGestao/ConsultaLancamento";
 import { situacaoNaLista } from "@/components/financeiroGestao/lancamentoModelo";
 
-export const LANCAMENTOS_STORAGE_KEY = "colunas_lancamentos_financeiros_v1";
+export const LANCAMENTOS_STORAGE_KEY = "colunas_lancamentos_financeiros_v2";
 
+/**
+ * Larguras (D-PROD-568, iPad): as colunas padrão somam 652 px, como no Abastecimentos (a grade do tablet tem ~660 px
+ * úteis tirando a seleção e a barra); Direção (já é pílula de filtro) e Emissão ficam opcionais. A versão da chave subiu
+ * para a preferência antiga (com as colunas largas) não voltar.
+ */
 export const LANCAMENTOS_COLUNAS = [
-  { id: "numero", label: "Nº", default: true, sortable: true, width: 80 },
-  { id: "status", label: "Situação", default: true, sortable: true, width: 110 },
-  { id: "direcao", label: "Direção", default: true, sortable: true, width: 100 },
-  { id: "parceiro", label: "Parceiro", default: true, sortable: true, width: 240 },
-  { id: "data_emissao", label: "Emissão", default: true, sortable: true, width: 100 },
-  { id: "valor_total", label: "Total", default: true, sortable: true, align: "right", width: 130 },
-  { id: "saldo_aberto", label: "Em aberto", default: true, sortable: true, align: "right", width: 130 },
-  { id: "proximo_vencimento", label: "Próx. vencimento", default: true, sortable: true, width: 120 },
+  { id: "numero", label: "Nº", default: true, sortable: true, width: 60 },
+  { id: "status", label: "Situação", default: true, sortable: true, width: 118 },
+  { id: "direcao", label: "Direção", default: false, sortable: true, width: 100 },
+  { id: "parceiro", label: "Parceiro", default: true, sortable: true, width: 150 },
+  { id: "data_emissao", label: "Emissão", default: false, sortable: true, width: 100 },
+  { id: "valor_total", label: "Total", default: true, sortable: true, align: "right", width: 110 },
+  { id: "saldo_aberto", label: "Em aberto", default: true, sortable: true, align: "right", width: 110 },
+  { id: "proximo_vencimento", label: "Próx. vencimento", default: true, sortable: true, width: 104 },
   { id: "condicao", label: "Condição", default: false, sortable: true, width: 100 },
   { id: "conteudo", label: "Conteúdo", default: false, sortable: true, width: 120 },
   { id: "tem_estoque", label: "Estoque", default: false, sortable: true, align: "center", width: 80 },

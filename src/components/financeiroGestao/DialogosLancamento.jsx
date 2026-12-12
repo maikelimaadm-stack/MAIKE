@@ -1,33 +1,34 @@
 import React, { useRef, useState } from "react";
-import { AlertTriangle, Ban, Loader2 } from "lucide-react";
-import * as UiDialog from "@/components/ui/dialog";
+import { AlertTriangle, Loader2 } from "lucide-react";
 import B1Janela from "@/components/cadastro/base1/B1Janela";
 import { useCelular } from "@/components/common/MobileSheet";
-import { EscolhaSegmentada } from "@/components/financeiroGestao/CamposLancamento";
+import { CampoDia, CampoNumero, EscolhaSegmentada } from "@/components/financeiroGestao/CamposLancamento";
+import { CampoTexto } from "@/components/gestao/GestaoFormParts";
+import { CampoTextoLongo } from "@/components/patrimonio/PatrimonioFormParts";
 import RateioItensLancamento, { nomesDasClassificacoes } from "@/components/financeiroGestao/RateioItensLancamento";
 import BotaoVoltar from "@/components/common/BotaoVoltar";
-
-// Os componentes de `ui/dialog` são forwardRef sem tipos: aqui valem como `any`.
-const Dialog = /** @type {any} */ (UiDialog.Dialog);
-const DialogContent = /** @type {any} */ (UiDialog.DialogContent);
-const DialogDescription = /** @type {any} */ (UiDialog.DialogDescription);
-const DialogFooter = /** @type {any} */ (UiDialog.DialogFooter);
-const DialogHeader = /** @type {any} */ (UiDialog.DialogHeader);
-const DialogTitle = /** @type {any} */ (UiDialog.DialogTitle);
 import { LIMITES, comparar, ehPositivo, formatarMoeda, lerNumeroLocal, naEscala, paraTextoDeEdicao, somar } from "@/lib/dinheiroDecimal";
 import { ehDiaValido, formatarDia } from "@/lib/diaCivil";
 import { lerErroGestao, mensagemDoAvisoDoPlano, mensagemDoBloqueio, mensagemDoMotivo, mensagemErroGestao, motivosDoErro } from "@/lib/gestaoErros";
+import { avisar } from "@/lib/maikeConfirmar";
 import { CODIGO_ENVIO_PENDENTE, ROTULO_METODO, ehRecusaDefinitiva, ehResultadoIncerto } from "@/services/operacaoFinanceiraService";
 import { mensagemNumero } from "@/components/financeiroGestao/lancamentoModelo";
 import LotesDaConfirmacao from "@/components/financeiroGestao/LotesDaConfirmacao";
 import { lotesDaConfirmacao } from "@/lib/estoqueLotesRegras";
 import SimNao from "@/components/common/SimNao";
 
-const CTL = "h-10 w-full min-w-0 rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] px-3 text-[14px] outline-none focus:border-[var(--ds-acento)]";
+/**
+ * As janelas do Financeiro (D-PROD-568): a janela padrão do motor (`B1Janela`) — no computador, a de 680px; no
+ * celular, a tela cheia, que sobe acima do teclado como as janelas de lançamento (a caixa centrada ficava atrás dele).
+ * @param {boolean} celular
+ */
+const propsDaJanela = (celular) => ({
+  className: celular ? "b1-janela--tela-cheia" : "",
+  contentProps: { "data-permissao-explicita": "", "data-celular": celular ? "" : undefined, className: celular ? "b1-janela__camada--tela-cheia" : undefined },
+});
+
 const BOTAO_PRIMARIO =
   "ds-botao ds-botao--principal inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full bg-[var(--ds-acento)] px-4 text-[13px] font-semibold text-[var(--ds-acento-sobre)] hover:bg-[var(--ds-acento-hover)] disabled:opacity-60";
-const BOTAO_PERIGO =
-  "ds-botao ds-botao--perigo inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border border-[var(--ds-erro-borda)] bg-[var(--ds-erro-fundo)] px-4 text-[13px] font-semibold text-[var(--ds-erro)] hover:border-[var(--ds-erro)] disabled:opacity-60";
 const BOTAO_SECUNDARIO =
   "ds-botao ds-botao--secundario inline-flex min-h-10 items-center justify-center rounded-full border border-[var(--ds-borda)] bg-[var(--ds-superficie)] px-4 text-[13px] font-medium hover:bg-[var(--ds-superficie-2)] disabled:opacity-60";
 
@@ -162,6 +163,7 @@ function AvisoDoEnvio({ estado, onConsultar = null }) {
  * }} props
  */
 export function DialogoConfirmacao({ aberto, registro, previa, perfil, hoje, fusoConfigurado, podeLiquidar, onFechar, onConfirmar, onConsultar }) {
+  const celular = useCelular();
   const c = { locale: perfil.locale, moeda: registro?.moeda || perfil.moeda, casas: Number.isInteger(registro?.moeda_casas) ? registro.moeda_casas : perfil.moeda_casas };
   const { estado, disparar } = useEnvioUnico(onConfirmar, c);
   const [baixa, setBaixa] = useState(false);
@@ -207,110 +209,112 @@ export function DialogoConfirmacao({ aberto, registro, previa, perfil, hoje, fus
     residuoTotal = null;
   }
 
+  const botaoConfirmar = (
+    <button
+      type="button"
+      className={BOTAO_PRIMARIO}
+      disabled={enviando || bloqueios.length > 0 || Boolean(erroBaixa) || Boolean(conferenciaLotes.pendencia)}
+      data-testid="botao-confirmar-definitivo"
+      onClick={() =>
+        disparar({
+          baixa_no_ato: baixa ? { metodo, data: dataBaixa, ...(referencia.trim() ? { referencia: referencia.trim() } : {}) } : null,
+          ...(conferenciaLotes.lotes_por_item.length ? { lotes_por_item: conferenciaLotes.lotes_por_item } : {}),
+        })
+      }
+    >
+      {enviando ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
+      {enviando ? "Confirmando…" : estado.fase === "incerto" ? "Repetir o mesmo envio" : "Confirmar lançamento"}
+    </button>
+  );
+
   return (
-    <Dialog open={aberto} onOpenChange={(o) => (!o && !enviando ? onFechar() : undefined)}>
-      <DialogContent data-permissao-explicita="" data-testid="dialogo-confirmacao" className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Confirmar lançamento {registro?.numero ? `nº ${registro.numero}` : ""}</DialogTitle>
-          <DialogDescription data-testid="previa-resumo">
-            {semPlano ? (
-              "Este lançamento ainda não pode ser confirmado: nada será criado enquanto houver a pendência abaixo."
-            ) : (
-              <>
-                Isto criará {nParcelas} {nParcelas === 1 ? "parcela" : "parcelas"}, movimentará {nEstoque} {nEstoque === 1 ? "item" : "itens"} no estoque e registrará{" "}
-                {formatarMoeda(valorTitulos, c)} em títulos {pagar ? "a pagar" : "a receber"}.
-              </>
-            )}
-          </DialogDescription>
-        </DialogHeader>
-        {itensDoPlano.length ? (
-          <RateioItensLancamento
-            itens={itensDoPlano}
-            nomes={nomes}
-            valorTotal={plano.valor_total ?? registro?.valor_total}
-            c={c}
-            escopo={escopoRateio}
-            consolidado={consolidado}
-            nomesRateio={nomesDasClassificacoes(registro)}
-          />
-        ) : null}
-        {Array.isArray(plano.avisos) && plano.avisos.length ? (
-          // Aviso é INFORMATIVO (os bloqueios vêm à parte, em `bloqueios`).
-          <ul className="list-disc space-y-1 pl-5 text-[12px] text-[var(--ds-texto-2)]" data-testid="previa-avisos">
-            {plano.avisos.map((/** @type {any} */ a, /** @type {number} */ k) => (
-              <li key={k}>{mensagemDoAvisoDoPlano(a, { ...c, direcao: registro?.direcao, residuoTotal, semEstoque: nEstoque === 0 })}</li>
+    <B1Janela
+      aberto={aberto}
+      onFechar={onFechar}
+      podeFechar={!enviando}
+      titulo={`Confirmar lançamento ${registro?.numero ? `nº ${registro.numero}` : ""}`.trim()}
+      descricao={
+      semPlano ? (
+        "Este lançamento ainda não pode ser confirmado: nada será criado enquanto houver a pendência abaixo."
+      ) : (
+        <>
+          Isto criará {nParcelas} {nParcelas === 1 ? "parcela" : "parcelas"}, movimentará {nEstoque} {nEstoque === 1 ? "item" : "itens"} no estoque e registrará{" "}
+          {formatarMoeda(valorTitulos, c)} em títulos {pagar ? "a pagar" : "a receber"}.
+        </>
+      )
+      }
+      descricaoProps={{ "data-testid": "previa-resumo" }}
+      testId="dialogo-confirmacao"
+      {...propsDaJanela(celular)}
+      rodape={
+      <>
+        <BotaoVoltar onClick={onFechar} disabled={enviando} />
+        {botaoConfirmar}
+      </>
+      }
+    >
+      {itensDoPlano.length ? (
+        <RateioItensLancamento
+          itens={itensDoPlano}
+          nomes={nomes}
+          valorTotal={plano.valor_total ?? registro?.valor_total}
+          c={c}
+          escopo={escopoRateio}
+          consolidado={consolidado}
+          nomesRateio={nomesDasClassificacoes(registro)}
+        />
+      ) : null}
+      {Array.isArray(plano.avisos) && plano.avisos.length ? (
+        // Aviso é INFORMATIVO (os bloqueios vêm à parte, em `bloqueios`).
+        <ul className="list-disc space-y-1 pl-5 text-[12px] text-[var(--ds-texto-2)]" data-testid="previa-avisos">
+          {plano.avisos.map((/** @type {any} */ a, /** @type {number} */ k) => (
+            <li key={k}>{mensagemDoAvisoDoPlano(a, { ...c, direcao: registro?.direcao, residuoTotal, semEstoque: nEstoque === 0 })}</li>
+          ))}
+        </ul>
+      ) : null}
+      {bloqueios.length ? (
+        <div role="alert" data-testid="previa-bloqueios" className="rounded-[var(--ds-r-card)] border border-[var(--ds-erro-borda)] bg-[var(--ds-erro-fundo)] p-3 text-[13px] text-[var(--ds-erro)]">
+          <p className="font-semibold">Não dá para confirmar agora:</p>
+          <ul className="mt-1 list-disc space-y-1 pl-5">
+            {bloqueios.map((/** @type {any} */ b, /** @type {number} */ k) => (
+              <li key={k}>{mensagemDoBloqueio(b, c)}</li>
             ))}
           </ul>
-        ) : null}
-        {bloqueios.length ? (
-          <div role="alert" data-testid="previa-bloqueios" className="rounded-[var(--ds-r-card)] border border-[var(--ds-erro-borda)] bg-[var(--ds-erro-fundo)] p-3 text-[13px] text-[var(--ds-erro)]">
-            <p className="font-semibold">Não dá para confirmar agora:</p>
-            <ul className="mt-1 list-disc space-y-1 pl-5">
-              {bloqueios.map((/** @type {any} */ b, /** @type {number} */ k) => (
-                <li key={k}>{mensagemDoBloqueio(b, c)}</li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-        {!bloqueios.length ? (
-          <LotesDaConfirmacao
-            empresaId={registro?.empresa_id}
-            direcao={registro?.direcao}
-            efeitos={efeitosDoLado}
-            estado={estadoLotes}
-            onMudar={mudarLote}
-            desabilitado={enviando}
-            pendencia={conferenciaLotes.pendencia}
-          />
-        ) : null}
-        {aVista && podeLiquidar && !bloqueios.length ? (
-          <div className="rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] p-3 text-[13px]">
-            <label className="mk-simnao flex items-start gap-2">
-              <SimNao className="mt-0.5 shrink-0 accent-[var(--ds-acento-texto)]" style={{ width: 20, height: 20 }} checked={baixa} disabled={!fusoConfigurado || enviando} onChange={setBaixa} testId="baixa-no-ato" />
-              <span>
-                {pagar ? "Registrar o pagamento agora" : "Registrar o recebimento agora"} (baixa do valor total — registro gerencial, sem conciliação bancária)
-                {!fusoConfigurado ? <span className="block text-[12px] text-[var(--ds-aviso-texto)]">Exige o fuso horário da empresa configurado.</span> : null}
-              </span>
-            </label>
-            {baixa ? (
-              <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <div className="min-w-0 sm:col-span-2">
-                  <EscolhaSegmentada rotulo="Forma da baixa" value={metodo} onChange={setMetodo} opcoes={opcoesDeMetodo(metodos)} />
-                </div>
-                <label className="min-w-0 text-[12px]">
-                  Data
-                  <input type="date" className={CTL} value={dataBaixa} max={hoje} onChange={(e) => setDataBaixa(e.target.value)} aria-label="Data da baixa" />
-                </label>
-                <label className="min-w-0 text-[12px]">
-                  Referência
-                  <input type="text" className={CTL} value={referencia} maxLength={120} onChange={(e) => setReferencia(e.target.value)} aria-label="Referência da baixa" />
-                </label>
-                {erroBaixa ? <p className="text-[12px] text-[var(--ds-erro)] sm:col-span-3">{erroBaixa}</p> : null}
-              </div>
-            ) : null}
-          </div>
-        ) : null}
-        <AvisoDoEnvio estado={estado} onConsultar={onConsultar} />
-        <DialogFooter className="gap-2 sm:gap-2">
-          <BotaoVoltar onClick={onFechar} disabled={enviando} />
-          <button
-            type="button"
-            className={BOTAO_PRIMARIO}
-            disabled={enviando || bloqueios.length > 0 || Boolean(erroBaixa) || Boolean(conferenciaLotes.pendencia)}
-            data-testid="botao-confirmar-definitivo"
-            onClick={() =>
-              disparar({
-                baixa_no_ato: baixa ? { metodo, data: dataBaixa, ...(referencia.trim() ? { referencia: referencia.trim() } : {}) } : null,
-                ...(conferenciaLotes.lotes_por_item.length ? { lotes_por_item: conferenciaLotes.lotes_por_item } : {}),
-              })
-            }
-          >
-            {enviando ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
-            {enviando ? "Confirmando…" : estado.fase === "incerto" ? "Repetir o mesmo envio" : "Confirmar lançamento"}
-          </button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </div>
+      ) : null}
+      {!bloqueios.length ? (
+        <LotesDaConfirmacao
+          empresaId={registro?.empresa_id}
+          direcao={registro?.direcao}
+          efeitos={efeitosDoLado}
+          estado={estadoLotes}
+          onMudar={mudarLote}
+          desabilitado={enviando}
+          pendencia={conferenciaLotes.pendencia}
+          hoje={hoje}
+        />
+      ) : null}
+      {aVista && podeLiquidar && !bloqueios.length ? (
+        <div className="rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] p-3 text-[13px]">
+          <label className="mk-simnao flex items-start gap-2">
+            <SimNao className="mt-0.5 shrink-0 accent-[var(--ds-acento-texto)]" style={{ width: 20, height: 20 }} checked={baixa} disabled={!fusoConfigurado || enviando} onChange={setBaixa} testId="baixa-no-ato" />
+            <span>
+              {pagar ? "Registrar o pagamento agora" : "Registrar o recebimento agora"} (baixa do valor total — registro gerencial, sem conciliação bancária)
+              {!fusoConfigurado ? <span className="block text-[12px] text-[var(--ds-aviso-texto)]">Exige o fuso horário da empresa configurado.</span> : null}
+            </span>
+          </label>
+          {baixa ? (
+            <div className="b1 mg-b1-form-grid mt-2">
+              <EscolhaSegmentada rotulo="Forma da baixa" value={metodo} onChange={setMetodo} opcoes={opcoesDeMetodo(metodos)} />
+              <CampoDia label="Data da baixa" required span={6} value={dataBaixa} max={hoje} onChange={setDataBaixa} testId="baixa-no-ato-data" />
+              <CampoTexto label="Referência" span={6} keepCase value={referencia} maxLength={120} onChange={setReferencia} testId="baixa-no-ato-referencia" />
+              {erroBaixa ? <p className="col-span-12 text-[12px] text-[var(--ds-erro)]">{erroBaixa}</p> : null}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+      <AvisoDoEnvio estado={estado} onConsultar={onConsultar} />
+    </B1Janela>
   );
 }
 
@@ -329,47 +333,51 @@ export function DialogoConfirmacao({ aberto, registro, previa, perfil, hoje, fus
  * }} props
  */
 export function DialogoEscopoPorItem({ aberto, proporcional, onProporcional, onEmBranco, onCancelar }) {
+  const celular = useCelular();
   return (
-    <Dialog open={aberto} onOpenChange={(o) => (!o ? onCancelar() : undefined)}>
-      <DialogContent data-permissao-explicita="" data-testid="dialogo-escopo-por-item" className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Rateio por item</DialogTitle>
-          <DialogDescription>
-            Como começar a classificação de cada item? O rateio geral continua guardado enquanto o rascunho não for salvo: se voltar para “Geral”
-            antes de salvar, ele volta como está. Ao salvar por item, o rateio geral deixa de existir no documento.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="space-y-2 text-[13px]">
-          <div className="rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] p-3">
-            <p className="font-semibold">Usar a classificação geral (proporcional)</p>
-            <p className="mt-1 text-[12px] text-[var(--ds-texto-2)]">
-              Cada item recebe as mesmas naturezas e centros do rateio geral, nas mesmas proporções, sobre o valor líquido do item (o arredondamento vai pelos
-              maiores restos, ao centavo).
-            </p>
-            {!proporcional.possivel && proporcional.motivo ? (
-              <p className="mt-1 text-[12px] text-[var(--ds-aviso-texto)]" data-testid="escopo-por-item-motivo">
-                {proporcional.motivo}
-              </p>
-            ) : null}
-            <button type="button" className={`${BOTAO_PRIMARIO} mt-2`} disabled={!proporcional.possivel} onClick={onProporcional} data-testid="escopo-por-item-proporcional">
-              Usar a classificação geral
-            </button>
-          </div>
-          <div className="rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] p-3">
-            <p className="font-semibold">Começar em branco</p>
-            <p className="mt-1 text-[12px] text-[var(--ds-texto-2)]">Cada item começa com uma linha vazia para você escolher a natureza e os centros.</p>
-            <button type="button" className={`${BOTAO_SECUNDARIO} mt-2`} onClick={onEmBranco} data-testid="escopo-por-item-branco">
-              Começar em branco
-            </button>
-          </div>
-        </div>
-        <DialogFooter className="gap-2 sm:gap-2">
-          <button type="button" className={BOTAO_SECUNDARIO} onClick={onCancelar} data-testid="escopo-por-item-cancelar">
-            Continuar no rateio geral
-          </button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <B1Janela
+      aberto={aberto}
+      onFechar={onCancelar}
+      titulo="Rateio por item"
+      descricao={
+        <>
+          Como começar a classificação de cada item? O rateio geral continua guardado enquanto o rascunho não for salvo: se voltar para “Geral” antes de
+          salvar, ele volta como está. Ao salvar por item, o rateio geral deixa de existir no documento.
+        </>
+      }
+      testId="dialogo-escopo-por-item"
+      {...propsDaJanela(celular)}
+      rodape={
+        <button type="button" className={BOTAO_SECUNDARIO} onClick={onCancelar} data-testid="escopo-por-item-cancelar">
+          Continuar no rateio geral
+        </button>
+      }
+    >
+      <div className="space-y-2 text-[13px]">
+      <div className="rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] p-3">
+        <p className="font-semibold">Usar a classificação geral (proporcional)</p>
+        <p className="mt-1 text-[12px] text-[var(--ds-texto-2)]">
+          Cada item recebe as mesmas naturezas e centros do rateio geral, nas mesmas proporções, sobre o valor líquido do item (o arredondamento vai pelos
+          maiores restos, ao centavo).
+        </p>
+        {!proporcional.possivel && proporcional.motivo ? (
+          <p className="mt-1 text-[12px] text-[var(--ds-aviso-texto)]" data-testid="escopo-por-item-motivo">
+            {proporcional.motivo}
+          </p>
+        ) : null}
+        <button type="button" className={`${BOTAO_PRIMARIO} mt-2`} disabled={!proporcional.possivel} onClick={onProporcional} data-testid="escopo-por-item-proporcional">
+          Usar a classificação geral
+        </button>
+      </div>
+      <div className="rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] p-3">
+        <p className="font-semibold">Começar em branco</p>
+        <p className="mt-1 text-[12px] text-[var(--ds-texto-2)]">Cada item começa com uma linha vazia para você escolher a natureza e os centros.</p>
+        <button type="button" className={`${BOTAO_SECUNDARIO} mt-2`} onClick={onEmBranco} data-testid="escopo-por-item-branco">
+          Começar em branco
+        </button>
+      </div>
+      </div>
+    </B1Janela>
   );
 }
 
@@ -389,6 +397,7 @@ export function DialogoEscopoPorItem({ aberto, proporcional, onProporcional, onE
  * }} props
  */
 export function DialogoLiquidacao({ aberto, titulo, registro, perfil, hoje, fusoConfigurado, onFechar, onRegistrar, onConsultar }) {
+  const celular = useCelular();
   const locale = perfil.locale;
   const casas = Number.isInteger(registro?.moeda_casas) ? registro.moeda_casas : perfil.moeda_casas;
   const c = { locale, moeda: registro?.moeda || perfil.moeda, casas };
@@ -410,47 +419,16 @@ export function DialogoLiquidacao({ aberto, titulo, registro, perfil, hoje, fuso
   const invalido = Boolean(erroValor || erroData || !metodo || !fusoConfigurado);
 
   return (
-    <Dialog open={aberto} onOpenChange={(o) => (!o && !enviando ? onFechar() : undefined)}>
-      <DialogContent data-permissao-explicita="" data-testid="dialogo-liquidacao" className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{pagar ? "Registrar pagamento" : "Registrar recebimento"}</DialogTitle>
-          <DialogDescription>
-            Parcela {titulo?.numero_parcela}/{titulo?.total_parcelas}, vencimento {formatarDia(titulo?.vencimento, locale)} — saldo {formatarMoeda(titulo?.saldo, c)}.
-          </DialogDescription>
-        </DialogHeader>
-        <p className="rounded-[var(--ds-r-card)] border border-[var(--ds-info-borda)] bg-[var(--ds-info-fundo)] p-2 text-[12px] text-[var(--ds-info)]" data-testid="aviso-liquidacao-gerencial">
-          Registro gerencial: não há conciliação bancária. Isto não confirma o pagamento no banco.
-        </p>
-        {!fusoConfigurado ? (
-          <p role="alert" className="rounded-[var(--ds-r-card)] border border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] p-2 text-[12px] text-[var(--ds-aviso-texto)]">
-            A empresa não tem fuso horário configurado: o registro de baixa exige o fuso (Administração › Empresa).
-          </p>
-        ) : null}
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <label className="min-w-0 text-[12px]">
-            Valor ({c.moeda})
-            <input type="text" inputMode="decimal" className={CTL} value={valor} onChange={(e) => setValor(e.target.value)} aria-label="Valor da baixa" data-testid="liquidacao-valor" />
-            {erroValor ? <span className="text-[var(--ds-erro)]">{erroValor}</span> : null}
-          </label>
-          <label className="min-w-0 text-[12px]">
-            Data
-            <input type="date" className={CTL} value={data} max={hoje} onChange={(e) => setData(e.target.value)} aria-label="Data da baixa" data-testid="liquidacao-data" />
-            {erroData ? <span className="text-[var(--ds-erro)]">{erroData}</span> : null}
-          </label>
-          <div className="min-w-0 sm:col-span-2">
-            <EscolhaSegmentada rotulo="Forma da baixa" testId="liquidacao-metodo" value={metodo} onChange={setMetodo} opcoes={opcoesDeMetodo(metodos)} />
-          </div>
-          <label className="min-w-0 text-[12px]">
-            Referência
-            <input type="text" className={CTL} value={referencia} maxLength={120} onChange={(e) => setReferencia(e.target.value)} aria-label="Referência" />
-          </label>
-          <label className="min-w-0 text-[12px] sm:col-span-2">
-            Observação
-            <textarea className={`${CTL} h-16 py-2`} value={observacao} maxLength={500} onChange={(e) => setObservacao(e.target.value)} aria-label="Observação" />
-          </label>
-        </div>
-        <AvisoDoEnvio estado={estado} onConsultar={onConsultar} />
-        <DialogFooter className="gap-2 sm:gap-2">
+    <B1Janela
+      aberto={aberto}
+      onFechar={onFechar}
+      podeFechar={!enviando}
+      titulo={pagar ? "Registrar pagamento" : "Registrar recebimento"}
+      descricao={`Parcela ${titulo?.numero_parcela}/${titulo?.total_parcelas}, vencimento ${formatarDia(titulo?.vencimento, locale)} — saldo ${formatarMoeda(titulo?.saldo, c)}.`}
+      testId="dialogo-liquidacao"
+      {...propsDaJanela(celular)}
+      rodape={
+        <>
           <BotaoVoltar onClick={onFechar} disabled={enviando} />
           <button
             type="button"
@@ -470,9 +448,38 @@ export function DialogoLiquidacao({ aberto, titulo, registro, perfil, hoje, fuso
             {enviando ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
             {enviando ? "Registrando…" : estado.fase === "incerto" ? "Repetir o mesmo envio" : pagar ? "Registrar pagamento" : "Registrar recebimento"}
           </button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </>
+      }
+    >
+      <p className="rounded-[var(--ds-r-card)] border border-[var(--ds-info-borda)] bg-[var(--ds-info-fundo)] p-2 text-[12px] text-[var(--ds-info)]" data-testid="aviso-liquidacao-gerencial">
+        Registro gerencial: não há conciliação bancária. Isto não confirma o pagamento no banco.
+      </p>
+      {!fusoConfigurado ? (
+        <p role="alert" className="rounded-[var(--ds-r-card)] border border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] p-2 text-[12px] text-[var(--ds-aviso-texto)]">
+          A empresa não tem fuso horário configurado: o registro de baixa exige o fuso (Administração › Empresa).
+        </p>
+      ) : null}
+      <div className="b1 mg-b1-form-grid">
+        <CampoNumero
+          label="Valor"
+          sufixo={c.moeda}
+          required
+          span={6}
+          value={valor}
+          onChange={setValor}
+          locale={locale}
+          limites={{ casas, inteiros: LIMITES.DINHEIRO.inteiros }}
+          casasMin={casas}
+          error={erroValor}
+          testId="liquidacao-valor"
+        />
+        <CampoDia label="Data" required span={6} value={data} max={hoje} onChange={setData} error={erroData} testId="liquidacao-data" />
+        <EscolhaSegmentada rotulo="Forma da baixa" testId="liquidacao-metodo" value={metodo} onChange={setMetodo} opcoes={opcoesDeMetodo(metodos)} />
+        <CampoTexto label="Referência" span={6} keepCase value={referencia} maxLength={120} onChange={setReferencia} testId="liquidacao-referencia" />
+        <CampoTextoLongo label="Observação" value={observacao} maxLength={500} onChange={setObservacao} />
+      </div>
+      <AvisoDoEnvio estado={estado} onConsultar={onConsultar} />
+    </B1Janela>
   );
 }
 
@@ -498,16 +505,15 @@ export function DialogoLiquidacao({ aberto, titulo, registro, perfil, hoje, fuso
  *   confirmacaoExplicita?: string | null,
  *   icone?: React.ReactNode,
  *   iconeBotao?: React.ReactNode,
- *   janelaBase1?: boolean,
  *   mensagemDoErro?: ((erro: unknown) => string) | null,
  *   rotuloEnviando?: string,
  *   rotuloMotivo?: string,
  *   bloqueio?: string,
  * }} props `bloqueio` (D-PROD-306): texto de uma pendência de quem abre o diálogo (o lote da correção); com ele, o botão
  *   de envio fica desabilitado (o texto aparece no próprio `conteudo`). `icone` (opcional): o selo ao lado do título (o "Concluir atividade" da D-PROD-232); `iconeBotao`: o ícone
- *   do botão de envio. Sem eles, o diálogo fica como sempre foi. `janelaBase1` (D-PROD-252, emenda 3): o diálogo vira a
- *   janela padrão do Base1 (`B1Janela`: 680px, corpo que rola, título e ✕ em cima, botões embaixo; tela cheia no
- *   celular), do mesmo tamanho das janelas de lançamento, em vez da caixa pequena do shadcn. Vocabulário da tela que
+ *   do botão de envio. Sem eles, o diálogo fica como sempre foi. A janela é sempre a padrão do Base1 (`B1Janela`: 680px,
+ *   corpo que rola, título e ✕ em cima, botões embaixo; tela cheia no celular, acima do teclado) — D-PROD-252, emenda 3,
+ *   e D-PROD-568 (antes, sem `janelaBase1`, era a caixa centrada da web). Vocabulário da tela que
  *   abre o diálogo (todos opcionais; sem eles, o diálogo fica como sempre foi): `mensagemDoErro` dá a frase da recusa
  *   definitiva no lugar de `mensagemErroGestao`; `rotuloEnviando` é o texto do botão durante o envio ("Enviando…");
  *   `rotuloMotivo` é o rótulo do campo de motivo ("Motivo", exibido como "<rótulo> (obrigatório)").
@@ -528,7 +534,6 @@ export function DialogoAcao({
   confirmacaoExplicita = null,
   icone = null,
   iconeBotao = null,
-  janelaBase1 = false,
   mensagemDoErro = null,
   rotuloEnviando = "Enviando…",
   rotuloMotivo = "Motivo",
@@ -540,127 +545,32 @@ export function DialogoAcao({
   const { estado, disparar } = useEnvioUnico(onEnviar, contexto, undefined, mensagemDoErro);
   const enviando = estado.fase === "enviando";
   const semMotivo = (comMotivo && !motivo.trim()) || (Boolean(confirmacaoExplicita) && !ciente) || Boolean(bloqueio);
-  if (janelaBase1) {
-    return (
-      <B1Janela
-        aberto={aberto}
-        onFechar={onFechar}
-        podeFechar={!enviando}
-        titulo={
-          icone ? (
-            <span className="b1-tipo-titulo">
-              <span className="b1-tipo-titulo__icone" aria-hidden>
-                {icone}
-              </span>
-              {titulo}
-            </span>
-          ) : (
-            titulo
-          )
-        }
-        descricao={descricao || null}
-        testId={testId}
-        className={celular ? "b1-janela--tela-cheia" : ""}
-        contentProps={{ "data-permissao-explicita": "", "data-celular": celular ? "" : undefined, className: celular ? "b1-janela__camada--tela-cheia" : undefined }}
-        rodape={
-          <>
-            <BotaoVoltar onClick={onFechar} disabled={enviando} testId={`${testId}-voltar`} />
-            <button
-              type="button"
-              className={perigo ? "tb-btn tb-btn-red" : "tb-btn tb-btn-green"}
-              disabled={enviando || semMotivo}
-              data-testid={`${testId}-enviar`}
-              onClick={() => disparar(motivo.trim())}
-            >
-              {enviando ? <Loader2 size={16} className="animate-spin" aria-hidden /> : iconeBotao}
-              {enviando ? rotuloEnviando : estado.fase === "incerto" ? "Repetir o mesmo envio" : rotuloBotao}
-            </button>
-          </>
-        }
-      >
-        {conteudo ? <div className="min-w-0 text-[13px]">{conteudo}</div> : null}
-        {comMotivo ? (
-          <label className="b1-janela__rotulo">
-            {rotuloMotivo} (obrigatório)
-            <textarea
-              className="b1-janela__ctl"
-              value={motivo}
-              maxLength={500}
-              onChange={(e) => setMotivo(e.target.value)}
-              aria-label={rotuloMotivo}
-              data-testid={`${testId}-motivo`}
-            />
-          </label>
-        ) : null}
-        {confirmacaoExplicita ? (
-          <label className="mk-simnao flex min-w-0 items-start gap-2 text-[13px]">
-            <SimNao
-              className="mt-0.5 shrink-0 accent-[var(--ds-erro)]"
-              style={{ width: 20, height: 20 }}
-              checked={ciente}
-              disabled={enviando}
-              onChange={setCiente}
-              testId={`${testId}-ciente`}
-            />
-            <span className="min-w-0 break-words">{confirmacaoExplicita}</span>
-          </label>
-        ) : null}
-        <AvisoDoEnvio estado={estado} onConsultar={onConsultar} />
-      </B1Janela>
-    );
-  }
   return (
-    <Dialog open={aberto} onOpenChange={(o) => (!o && !enviando ? onFechar() : undefined)}>
-      <DialogContent data-permissao-explicita="" data-testid={testId} className="max-w-lg">
-        {icone ? (
-          <DialogHeader className="flex-row items-center gap-3 space-y-0 text-left">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[color-mix(in_srgb,var(--ds-acento)_35%,transparent)] bg-[color-mix(in_srgb,var(--ds-acento)_12%,transparent)] text-[var(--ds-acento-texto)]" aria-hidden>
+    <B1Janela
+      aberto={aberto}
+      onFechar={onFechar}
+      podeFechar={!enviando}
+      titulo={
+        icone ? (
+          <span className="b1-tipo-titulo">
+            <span className="b1-tipo-titulo__icone" aria-hidden>
               {icone}
             </span>
-            <span className="flex min-w-0 flex-col gap-0.5">
-              <DialogTitle>{titulo}</DialogTitle>
-              <DialogDescription className="break-words">{descricao}</DialogDescription>
-            </span>
-          </DialogHeader>
+            {titulo}
+          </span>
         ) : (
-          <DialogHeader>
-            <DialogTitle>{titulo}</DialogTitle>
-            <DialogDescription>{descricao}</DialogDescription>
-          </DialogHeader>
-        )}
-        {conteudo ? <div className="min-w-0 text-[13px]">{conteudo}</div> : null}
-        {comMotivo ? (
-          <label className="min-w-0 text-[12px]">
-            {rotuloMotivo} (obrigatório)
-            <textarea
-              className={`${CTL} h-20 py-2`}
-              value={motivo}
-              maxLength={500}
-              onChange={(e) => setMotivo(e.target.value)}
-              aria-label={rotuloMotivo}
-              data-testid={`${testId}-motivo`}
-            />
-          </label>
-        ) : null}
-        {confirmacaoExplicita ? (
-          <label className="mk-simnao flex min-w-0 items-start gap-2 text-[13px]">
-            <SimNao
-              className="mt-0.5 shrink-0 accent-[var(--ds-erro)]"
-              style={{ width: 20, height: 20 }}
-              checked={ciente}
-              disabled={enviando}
-              onChange={setCiente}
-              testId={`${testId}-ciente`}
-            />
-            <span className="min-w-0 break-words">{confirmacaoExplicita}</span>
-          </label>
-        ) : null}
-        <AvisoDoEnvio estado={estado} onConsultar={onConsultar} />
-        <DialogFooter className="gap-2 sm:gap-2">
-          <BotaoVoltar onClick={onFechar} disabled={enviando} />
+          titulo
+        )
+      }
+      descricao={descricao || null}
+      testId={testId}
+      {...propsDaJanela(celular)}
+      rodape={
+        <>
+          <BotaoVoltar onClick={onFechar} disabled={enviando} testId={`${testId}-voltar`} />
           <button
             type="button"
-            className={perigo ? BOTAO_PERIGO : BOTAO_PRIMARIO}
+            className={perigo ? "tb-btn tb-btn-red" : "tb-btn tb-btn-green"}
             disabled={enviando || semMotivo}
             data-testid={`${testId}-enviar`}
             onClick={() => disparar(motivo.trim())}
@@ -668,57 +578,58 @@ export function DialogoAcao({
             {enviando ? <Loader2 size={16} className="animate-spin" aria-hidden /> : iconeBotao}
             {enviando ? rotuloEnviando : estado.fase === "incerto" ? "Repetir o mesmo envio" : rotuloBotao}
           </button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </>
+      }
+    >
+      {conteudo ? <div className="min-w-0 text-[13px]">{conteudo}</div> : null}
+      {comMotivo ? (
+        <label className="b1-janela__rotulo">
+          {rotuloMotivo} (obrigatório)
+          <textarea
+            className="b1-janela__ctl"
+            value={motivo}
+            maxLength={500}
+            onChange={(e) => setMotivo(e.target.value)}
+            aria-label={rotuloMotivo}
+            data-testid={`${testId}-motivo`}
+          />
+        </label>
+      ) : null}
+      {confirmacaoExplicita ? (
+        <label className="mk-simnao flex min-w-0 items-start gap-2 text-[13px]">
+          <SimNao
+            className="mt-0.5 shrink-0 accent-[var(--ds-erro)]"
+            style={{ width: 20, height: 20 }}
+            checked={ciente}
+            disabled={enviando}
+            onChange={setCiente}
+            testId={`${testId}-ciente`}
+          />
+          <span className="min-w-0 break-words">{confirmacaoExplicita}</span>
+        </label>
+      ) : null}
+      <AvisoDoEnvio estado={estado} onConsultar={onConsultar} />
+    </B1Janela>
   );
 }
 
 /**
- * Bloqueio de editar/excluir (D-PROD-158): os motivos LEGÍVEIS que a
- * elegibilidade do servidor devolveu — nada é aberto nem enviado. Sem
- * permissão aparece como sem permissão; vínculo aparece como vínculo.
+ * Bloqueio de editar/excluir (D-PROD-158): os motivos LEGÍVEIS que a elegibilidade do servidor devolveu — nada é
+ * aberto nem enviado. Sem permissão aparece como sem permissão; vínculo aparece como vínculo. Só informa, então é o
+ * aviso do sistema (`avisar()`, botão "Entendi"; caixa do sistema no iPhone, D-PROD-568): um motivo por linha.
  * @param {{
- *   aberto: boolean,
  *   titulo: string,
  *   descricao: string,
  *   motivos: any[],
  *   contexto?: { locale?: string, moeda?: string, casas?: number, direcao?: string|null },
- *   onFechar: () => void,
- *   rodape?: React.ReactNode,
- * }} props
+ *   rodape?: string | null,
+ * }} p
+ * @returns {Promise<void>}
  */
-export function DialogoMotivos({ aberto, titulo, descricao, motivos, contexto = {}, onFechar, rodape = null }) {
+export function avisarBloqueio({ titulo, descricao, motivos, contexto = {}, rodape = null }) {
   const lista = Array.isArray(motivos) ? motivos : [];
-  return (
-    <Dialog open={aberto} onOpenChange={(o) => (!o ? onFechar() : undefined)}>
-      <DialogContent data-permissao-explicita="" data-testid="dialogo-bloqueio" className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle>
-            <span className="inline-flex items-center gap-1.5">
-              <Ban size={18} aria-hidden /> {titulo}
-            </span>
-          </DialogTitle>
-          <DialogDescription>{descricao}</DialogDescription>
-        </DialogHeader>
-        <ul role="alert" className="min-w-0 list-disc space-y-1.5 rounded-[var(--ds-r-card)] border border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] p-3 pl-7 text-[13px] text-[var(--ds-aviso-texto)]" data-testid="dialogo-bloqueio-motivos">
-          {lista.length ? (
-            lista.map((m, k) => (
-              <li key={k} className="break-words" data-codigo={typeof m?.codigo === "string" ? m.codigo : undefined}>
-                {mensagemDoMotivo(m, contexto)}
-              </li>
-            ))
-          ) : (
-            <li className="break-words">O servidor não liberou esta ação agora. Recarregue o lançamento e tente de novo.</li>
-          )}
-        </ul>
-        {rodape ? <div className="min-w-0 text-[12px] text-[var(--ds-texto-2)]">{rodape}</div> : null}
-        <DialogFooter className="gap-2 sm:gap-2">
-          <button type="button" className={BOTAO_SECUNDARIO} onClick={onFechar} data-testid="dialogo-bloqueio-fechar">
-            Entendi
-          </button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
+  const linhas = lista.length
+    ? lista.map((m) => `• ${mensagemDoMotivo(m, contexto)}`)
+    : ["• O servidor não liberou esta ação agora. Recarregue o lançamento e tente de novo."];
+  return avisar(titulo, [descricao, linhas.join("\n"), rodape].filter(Boolean).join("\n\n"));
 }

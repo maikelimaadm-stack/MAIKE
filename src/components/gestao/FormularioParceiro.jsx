@@ -9,6 +9,8 @@ import { LIMITES, lerNumeroLocal, paraTextoDeEdicao } from "@/lib/dinheiroDecima
 import { CAMPOS_FUNCIONARIO_PARCEIRO, PAPEIS_PARCEIRO, PAPEL_FUNCIONARIO, TIPOS_FUNCIONARIO } from "@/services/parceiroService";
 import { CampoSelect, CampoTexto } from "@/components/gestao/GestaoFormParts";
 import { CampoNumero } from "@/components/financeiroGestao/CamposLancamento";
+import { CampoTextoLongo } from "@/components/patrimonio/PatrimonioFormParts";
+import { UFS } from "@/lib/patrimonioDominio";
 
 export const FORMULARIO_PARCEIRO_ID = "formulario-parceiro-base1";
 
@@ -18,6 +20,12 @@ const TIPOS_PESSOA = [
 ];
 
 const LOCALE = "pt-BR";
+
+/** As UFs como opções do Estado; um valor gravado fora da lista (cadastro antigo) entra no fim para não sumir. @param {string} atual */
+const opcoesUf = (atual) => {
+  const lista = UFS.map((uf) => ({ value: uf, label: uf }));
+  return atual && !UFS.includes(atual) ? [...lista, { value: atual, label: atual }] : lista;
+};
 /** O decimal da API (custo do funcionário): até 10 inteiros e 4 casas, não negativo. */
 const LIMITES_CUSTO = LIMITES.QUANTIDADE;
 
@@ -247,7 +255,8 @@ export default function FormularioParceiro({ onSubmit, initialData = null, readO
         <div className="mg-b1-form-grid w-full min-h-0">
           <CampoTexto label="Endereço" span={5} value={form.endereco} onChange={(v) => set("endereco", v)} readOnly={readOnly} maxLength={255} />
           <CampoTexto label="Cidade" span={3} value={form.cidade} onChange={(v) => set("cidade", v)} readOnly={readOnly} maxLength={128} />
-          <CampoTexto label="Estado" span={2} value={form.estado} onChange={(v) => set("estado", v)} readOnly={readOnly} maxLength={2} />
+          {/* D-PROD-568: Estado pela lista de UFs (lista do sistema no iPhone); um valor antigo fora da lista continua aparecendo. */}
+          <CampoSelect label="Estado" span={2} value={form.estado} onChange={(v) => set("estado", v)} readOnly={readOnly} placeholder="" options={opcoesUf(form.estado)} />
           <CampoTexto label="CEP" span={2} value={form.cep} onChange={(v) => set("cep", v)} readOnly={readOnly} inputMode="numeric" maxLength={16} />
         </div>
       );
@@ -256,7 +265,7 @@ export default function FormularioParceiro({ onSubmit, initialData = null, readO
     if (panelId === "observacoes") {
       return (
         <div className="mg-b1-form-grid w-full min-h-0">
-          <CampoTexto label="Observações" span={12} value={form.observacoes} onChange={(v) => set("observacoes", v)} readOnly={readOnly} maxLength={2000} />
+          <CampoTextoLongo label="Observações" span={12} value={form.observacoes} onChange={(v) => set("observacoes", v)} readOnly={readOnly} maxLength={2000} />
         </div>
       );
     }

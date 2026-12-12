@@ -14,7 +14,7 @@ import B1Select from "@/components/cadastro/base1/B1Select";
  */
 export function FiltroOpcoes({ rotulo, value, onChange, opcoes }) {
   return (
-    <div className="inline-flex h-8 min-w-[104px] items-center rounded-full border border-[var(--ds-borda)] bg-[var(--ds-superficie)] px-3 text-xs font-medium">
+    <div className="inline-flex h-8 min-w-[104px] items-center rounded-full border border-[var(--ds-borda)] bg-[var(--ds-superficie)] px-3 text-xs font-medium [@media(pointer:coarse)]:h-11">
       <B1Select
         aria-label={rotulo}
         value={value}
