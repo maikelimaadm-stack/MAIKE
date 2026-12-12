@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from "react";
-import { Check, ChevronRight, LayoutGrid, ListChecks } from "lucide-react";
+import { ICONE_DA_ACAO, ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
 import { cn } from "@/lib/utils";
 import { useCelular } from "@/components/common/MobileSheet";
 import { IconBtn, MgCheck } from "./Base1Ui";
@@ -8,6 +8,12 @@ import {
   ConfiguracaoCamposCardsB1Dialog,
   ConfiguracaoLayoutCardsB1Dialog,
 } from "./ConfiguracaoCardsB1Dialogs";
+
+// D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
+const Check = ICONE_DO_CONTROLE.marcado.web;
+const ChevronRight = ICONE_DO_CONTROLE.seguinte.web;
+const LayoutGrid = ICONE_DA_ACAO.layoutDosCartoes.web;
+const ListChecks = ICONE_DA_ACAO.camposDaLista.web;
 
 const initials = (s) =>
   String(s || "")

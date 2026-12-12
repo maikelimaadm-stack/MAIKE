@@ -1,6 +1,12 @@
 import React from "react";
-import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
+import { ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
 import { IconBtn } from "./Base1Ui";
+
+// D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
+const ChevronLeft = ICONE_DO_CONTROLE.anterior.web;
+const ChevronRight = ICONE_DO_CONTROLE.seguinte.web;
+const ChevronsLeft = ICONE_DO_CONTROLE.primeiro.web;
+const ChevronsRight = ICONE_DO_CONTROLE.ultimo.web;
 
 /**
  * Navegação entre registros dentro do formulário (D-PROD-164, proposta 6.24 do design):

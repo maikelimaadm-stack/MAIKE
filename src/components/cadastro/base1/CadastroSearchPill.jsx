@@ -1,6 +1,12 @@
 import React, { useEffect, useId, useRef, useState } from "react";
-import { Check, CircleX, Search, X } from "lucide-react";
+import { ICONE_DA_ACAO, ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
 import { cn } from "@/lib/utils";
+
+// D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
+const Check = ICONE_DA_ACAO.salvar.web;
+const CircleX = ICONE_DO_CONTROLE.limparCampo.web;
+const Search = ICONE_DA_ACAO.buscar.web;
+const X = ICONE_DA_ACAO.fechar.web;
 
 /**
  * Campo de busca em pílula (Modelo Base1).

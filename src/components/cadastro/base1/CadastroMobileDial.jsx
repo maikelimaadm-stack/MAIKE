@@ -1,6 +1,9 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Plus } from "lucide-react";
+import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
+
+// D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
+const Plus = ICONE_DA_ACAO.novo.web;
 
 /**
  * Botão flutuante de ações no celular (Speed Dial, `.mk-dial` do modelo visual de referência): abre leque de ações

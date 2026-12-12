@@ -1,7 +1,10 @@
 import React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { X } from "lucide-react";
+import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
 import { cn } from "@/lib/utils";
+
+// D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
+const X = ICONE_DA_ACAO.fechar.web;
 
 /**
  * Janela do motor Base1 sobre o Radix Dialog (D-PROD-169): o desenho de "Configurar colunas" (`b1ref .mdlc`) —

@@ -1,5 +1,8 @@
 import React from "react";
-import { ChevronLeft } from "lucide-react";
+import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
+
+// D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
+const ChevronLeft = ICONE_DA_ACAO.voltar.web;
 
 /**
  * Cabeçalho de página cadastro alinhado ao chrome Base1.

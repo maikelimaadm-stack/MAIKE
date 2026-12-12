@@ -1,9 +1,13 @@
 import React from "react";
 import * as Popover from "@radix-ui/react-popover";
-import { Check, ChevronDown } from "lucide-react";
+import { ICONE_DA_ACAO, ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
 import { focoFicaOndeEsta } from "./janelaUnica";
 import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
 import { useListaDoSistema } from "@/lib/nativo/listaDoSistema";
+
+// D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
+const Check = ICONE_DA_ACAO.salvar.web;
+const ChevronDown = ICONE_DO_CONTROLE.setaAbaixo.web;
 
 /**
  * Campo de marcar vários do motor Base1 (D-PROD-164): no lugar das pílulas, o

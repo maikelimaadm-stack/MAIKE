@@ -1,5 +1,9 @@
 import React from "react";
-import { Check, X } from "lucide-react";
+import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
+
+// D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
+const Check = ICONE_DA_ACAO.salvar.web;
+const X = ICONE_DA_ACAO.fechar.web;
 
 /**
  * Rodapé de formulário — botões pill Base1 (verde/cinza). Deve ficar dentro de `.cadastro-b1`.

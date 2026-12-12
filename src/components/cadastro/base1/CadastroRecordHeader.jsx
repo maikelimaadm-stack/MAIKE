@@ -1,7 +1,14 @@
 import React from "react";
-import { Bookmark, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
+import { ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
 import { IconBtn } from "./Base1Ui";
 import { cn } from "@/lib/utils";
+
+// D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
+const Bookmark = ICONE_DO_CONTROLE.marcaDoRegistro.web;
+const ChevronLeft = ICONE_DO_CONTROLE.anterior.web;
+const ChevronRight = ICONE_DO_CONTROLE.seguinte.web;
+const ChevronsLeft = ICONE_DO_CONTROLE.primeiro.web;
+const ChevronsRight = ICONE_DO_CONTROLE.ultimo.web;
 
 /**
  * Cabeçalho de registro Modelo Base1 (código • título + navegação entre registros).

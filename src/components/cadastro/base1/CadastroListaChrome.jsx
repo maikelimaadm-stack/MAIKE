@@ -1,30 +1,4 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  Plus,
-  Pencil,
-  Trash2,
-  FilterX,
-  Copy,
-  Paperclip,
-  Columns3,
-  LayoutGrid,
-  ListChecks,
-  ChevronsDown,
-  ListPlus,
-  ListX,
-  ChevronLeft,
-  ChevronRight,
-  Search,
-  SearchX,
-  Filter,
-  Download,
-  Printer,
-  ChevronsLeft,
-  ChevronsRight,
-  List,
-  Table2,
-  FileText,
-} from "lucide-react";
 import { useCelular, useMediaQuery } from "@/components/common/MobileSheet";
 import { usePublishMobileShell } from "@/lib/mobileShellContext";
 import MenuDaTela from "@/components/common/MenuDaTela";
@@ -49,8 +23,34 @@ import { ContagemNomesContext, FiltrosRapidosSlotContext } from "./FiltrosRapido
 import { NavegacaoDoRegistro, RegistroNavContext, temNavegacao } from "./registroNavBase1";
 import { trocaJanela } from "./janelaUnica";
 import { cn } from "@/lib/utils";
-import { sfDaAcao } from "@/lib/icones/iconesDoSistema";
+import { ICONE_DA_ACAO, ICONE_DO_CONTROLE, sfDaAcao } from "@/lib/icones/iconesDoSistema";
 import { podeImprimirEExportar } from "@/lib/nativo/imprimirEExportar";
+
+// D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
+const Plus = ICONE_DA_ACAO.novo.web;
+const Pencil = ICONE_DA_ACAO.editar.web;
+const Trash2 = ICONE_DA_ACAO.excluir.web;
+const FilterX = ICONE_DA_ACAO.limparFiltros.web;
+const Copy = ICONE_DA_ACAO.duplicar.web;
+const Paperclip = ICONE_DA_ACAO.anexar.web;
+const Columns3 = ICONE_DA_ACAO.colunas.web;
+const LayoutGrid = ICONE_DA_ACAO.layoutDosCartoes.web;
+const ListChecks = ICONE_DA_ACAO.camposDaLista.web;
+const ChevronsDown = ICONE_DA_ACAO.carregarMais.web;
+const ListPlus = ICONE_DA_ACAO.mostrarFiltros.web;
+const ListX = ICONE_DA_ACAO.recolherFiltros.web;
+const ChevronLeft = ICONE_DO_CONTROLE.anterior.web;
+const ChevronRight = ICONE_DO_CONTROLE.seguinte.web;
+const Search = ICONE_DA_ACAO.buscar.web;
+const SearchX = ICONE_DA_ACAO.limparBusca.web;
+const Filter = ICONE_DA_ACAO.filtrar.web;
+const Download = ICONE_DA_ACAO.exportar.web;
+const Printer = ICONE_DA_ACAO.imprimir.web;
+const ChevronsLeft = ICONE_DO_CONTROLE.primeiro.web;
+const ChevronsRight = ICONE_DO_CONTROLE.ultimo.web;
+const List = ICONE_DA_ACAO.verLista.web;
+const Table2 = ICONE_DA_ACAO.verTabela.web;
+const FileText = ICONE_DA_ACAO.verRegistro.web;
 
 /** O símbolo do sistema das ações dos marcados no menu "Mais opções" (D-PROD-564). */
 const SIMBOLO_DA_SELECAO = Object.freeze({ editar: sfDaAcao("editar"), duplicar: sfDaAcao("duplicar"), excluir: sfDaAcao("excluir") }); // D-PROD-565

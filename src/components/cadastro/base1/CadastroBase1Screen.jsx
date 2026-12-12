@@ -4,13 +4,17 @@ import CadastroListaChrome from "@/components/cadastro/base1/CadastroListaChrome
 import CadastroRecordHeader from "@/components/cadastro/base1/CadastroRecordHeader";
 import { Base1CardsToolbar } from "@/components/cadastro/base1/Base1Cards";
 import { PillBtn } from "@/components/cadastro/base1/Base1Ui";
-import { Check, X } from "lucide-react";
+import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
 import { OrdemDaListaContext } from "@/components/cadastro/base1/ordemDaListaBase1";
 import ImpressaoCadastroBase1, { textoFiltrosImpressaoCadastro } from "@/components/cadastro/base1/ImpressaoCadastroBase1";
 import { podeImprimirEExportar } from "@/lib/nativo/imprimirEExportar";
 import { caixaDoSistemaNoIphone, confirmarNoIphone } from "@/lib/nativo/dialogoNativo";
+
+// D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
+const Check = ICONE_DA_ACAO.salvar.web;
+const X = ICONE_DA_ACAO.fechar.web;
 
 /**
  * Composição compartilhada Motor Base1 — workspace + chrome + registro.

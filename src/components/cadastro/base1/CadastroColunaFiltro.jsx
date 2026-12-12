@@ -1,6 +1,6 @@
 import React from "react";
 import { createPortal } from "react-dom";
-import { Check } from "lucide-react";
+import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
 import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
 import { casaNoFiltroColuna } from "./cadastroColunaFiltroLogic";
 import { ContagemNomesContext, JanelaDoFiltro, semCondicao } from "./FiltrosRapidos";
@@ -9,6 +9,9 @@ import {
   deveFecharFiltroPorFora,
   haCamadaAninhadaDoFiltroAberta,
 } from "./cadastroColunaFiltroCamada";
+
+// D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
+const Check = ICONE_DA_ACAO.salvar.web;
 
 /** Altura máxima da janela, a mesma das janelas da faixa (`.mk-sel-pop`). */
 const ALTURA_MAX = 380;

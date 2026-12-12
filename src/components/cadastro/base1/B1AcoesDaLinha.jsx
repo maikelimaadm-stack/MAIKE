@@ -1,8 +1,12 @@
 import React from "react";
-import { ChevronDown, Zap } from "lucide-react";
+import { ICONE_DA_ACAO, ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
 import { cn } from "@/lib/utils";
 import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
 import { B1Popover } from "./Base1Ui";
+
+// D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
+const ChevronDown = ICONE_DO_CONTROLE.setaAbaixo.web;
+const Zap = ICONE_DA_ACAO.acoesRapidas.web;
 
 /**
  * Botão ⚡ das ações da LINHA (D-PROD-232): o raio e a setinha, na célula de seleção da grade (ao lado da caixa de

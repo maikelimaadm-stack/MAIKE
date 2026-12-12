@@ -1,23 +1,24 @@
 import React from "react";
 import { createPortal } from "react-dom";
 import { DragDropContext, Draggable, Droppable } from "@hello-pangea/dnd";
-import {
-  Check,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  ChevronUp,
-  ChevronsLeft,
-  ChevronsRight,
-  GripVertical,
-  RotateCcw,
-  Search,
-  X,
-} from "lucide-react";
+import { ICONE_DA_ACAO, ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
 import { cn } from "@/lib/utils";
 import { usePortalComprasSkin } from "./portalComprasSkinContext";
 import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
 import ToggleSwitch from "@/components/common/ToggleSwitch";
+
+// D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
+const Check = ICONE_DA_ACAO.salvar.web;
+const ChevronDown = ICONE_DO_CONTROLE.setaAbaixo.web;
+const ChevronLeft = ICONE_DO_CONTROLE.anterior.web;
+const ChevronRight = ICONE_DO_CONTROLE.seguinte.web;
+const ChevronUp = ICONE_DO_CONTROLE.setaAcima.web;
+const ChevronsLeft = ICONE_DO_CONTROLE.primeiro.web;
+const ChevronsRight = ICONE_DO_CONTROLE.ultimo.web;
+const GripVertical = ICONE_DO_CONTROLE.arrastar.web;
+const RotateCcw = ICONE_DA_ACAO.restaurarPadrao.web;
+const Search = ICONE_DA_ACAO.buscar.web;
+const X = ICONE_DA_ACAO.fechar.web;
 
 /**
  * Configurador de colunas — paridade `ColunasDosItens` (portal compras / CONTROLE-DE-ESTOQUE).

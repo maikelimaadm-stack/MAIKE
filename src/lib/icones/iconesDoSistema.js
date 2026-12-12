@@ -65,6 +65,31 @@ import {
   Truck,
   Upload,
   X,
+  ArrowDown,
+  ArrowDownAZ,
+  ArrowLeftToLine,
+  ArrowRightFromLine,
+  ArrowUp,
+  ArrowUpDown,
+  ArrowUpZA,
+  Bookmark,
+  Calendar,
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  ChevronsDown,
+  ChevronsLeft,
+  ChevronsRight,
+  CircleAlert,
+  CircleX,
+  GripVertical,
+  ListFilter,
+  ListX,
+  PanelLeft,
+  RotateCcw,
+  Scaling,
+  SearchX,
+  Zap,
 } from "lucide-react";
 import IconeGado from "@/lib/icones/IconeGado";
 
@@ -124,6 +149,25 @@ export const ICONE_DA_ACAO = Object.freeze({
   identificador: { rotulo: "Identificador (marca do grupo)", web: Tag, sf: "tag" },
   // D-PROD-568 (item 12): o relógio do campo de hora (como o calendário do campo de data).
   escolherHora: { rotulo: "Escolher a hora", web: Clock, sf: "clock" },
+  // D-PROD-570 (item 14): as ações das peças do cadastro Base1 (o desenho de sempre, agora daqui).
+  escolherData: { rotulo: "Escolher a data", web: Calendar, sf: "calendar" },
+  limparBusca: { rotulo: "Limpar a pesquisa", web: SearchX, sf: "xmark.circle" },
+  mostrarFiltros: { rotulo: "Mostrar a faixa de filtros", web: ListPlus, sf: "text.badge.plus" },
+  recolherFiltros: { rotulo: "Recolher a faixa de filtros", web: ListX, sf: "text.badge.xmark" },
+  carregarMais: { rotulo: "Carregar mais registros", web: ChevronsDown, sf: "arrow.down.circle" },
+  verCartoes: { rotulo: "Ver em cartões", web: LayoutGrid, sf: "square.grid.2x2" },
+  layoutDosCartoes: { rotulo: "Layout dos cartões", web: LayoutGrid, sf: "square.grid.2x2" },
+  autoAjustarColuna: { rotulo: "Auto ajustar a coluna", web: Scaling, sf: "arrow.up.left.and.arrow.down.right" },
+  congelarColunas: { rotulo: "Congelar colunas", web: PanelLeft, sf: "sidebar.left" },
+  restaurarPadrao: { rotulo: "Restaurar o padrão", web: RotateCcw, sf: "arrow.counterclockwise" },
+  acoesRapidas: { rotulo: "Ações rápidas da linha", web: Zap, sf: "bolt" },
+  recolherPainel: { rotulo: "Recolher o painel", web: ArrowLeftToLine, sf: "arrow.left.to.line" },
+  abrirPainel: { rotulo: "Abrir o painel", web: ArrowRightFromLine, sf: "arrow.right.to.line" },
+  ordenar: { rotulo: "Ordenar", web: ArrowUpDown, sf: "arrow.up.arrow.down" },
+  ordenarCrescente: { rotulo: "Ordem crescente", web: ArrowUp, sf: "arrow.up" },
+  ordenarDecrescente: { rotulo: "Ordem decrescente", web: ArrowDown, sf: "arrow.down" },
+  ordenarAZ: { rotulo: "Ordenar de A a Z", web: ArrowDownAZ, sf: "arrow.down" },
+  ordenarZA: { rotulo: "Ordenar de Z a A", web: ArrowUpZA, sf: "arrow.up" },
 });
 
 /** Os status: sempre o mesmo ícone (e a cor vem do tom, não do ícone). */
@@ -135,6 +179,27 @@ export const ICONE_DO_STATUS = Object.freeze({
   erro: { rotulo: "Erro / atenção", web: TriangleAlert, sf: "exclamationmark.triangle" },
   vencido: { rotulo: "Vencido", web: CalendarX, sf: "calendar.badge.exclamationmark" },
   pendente: { rotulo: "Pendente", web: Clock, sf: "clock" },
+  // D-PROD-570 (item 14): o aviso embaixo do campo com erro.
+  campoInvalido: { rotulo: "Campo com erro", web: CircleAlert, sf: "exclamationmark.circle" },
+});
+
+/**
+ * D-PROD-570 (item 14) — as peças dos próprios controles (não são ícone de tela): a seta que abre a lista, o ✓ da
+ * opção escolhida, anterior/seguinte, primeiro/último, a alça de arrastar, o ✕ dentro do campo. No iPhone o controle
+ * do sistema já desenha a sua; aqui fica o desenho da web/Android e o símbolo que condiz.
+ */
+export const ICONE_DO_CONTROLE = Object.freeze({
+  marcado: { rotulo: "Opção escolhida (✓)", web: Check, sf: "checkmark" },
+  setaAbaixo: { rotulo: "Abrir a lista / descer", web: ChevronDown, sf: "chevron.down" },
+  setaAcima: { rotulo: "Subir", web: ChevronUp, sf: "chevron.up" },
+  anterior: { rotulo: "Anterior", web: ChevronLeft, sf: "chevron.left" },
+  seguinte: { rotulo: "Seguinte / abrir", web: ChevronRight, sf: "chevron.right" },
+  primeiro: { rotulo: "Primeiro", web: ChevronsLeft, sf: "chevron.left.2" },
+  ultimo: { rotulo: "Último", web: ChevronsRight, sf: "chevron.right.2" },
+  arrastar: { rotulo: "Arrastar para reordenar", web: GripVertical, sf: "line.3.horizontal" },
+  limparCampo: { rotulo: "Limpar o campo", web: CircleX, sf: "xmark.circle.fill" },
+  regraDoFiltro: { rotulo: "Regra do filtro", web: ListFilter, sf: "line.3.horizontal.decrease" },
+  marcaDoRegistro: { rotulo: "Marca do registro aberto", web: Bookmark, sf: "bookmark" },
 });
 
 /**
@@ -158,6 +223,7 @@ const TODOS = /** @type {ConceitoDeIcone[]} */ ([
   ...Object.values(ICONE_DA_ACAO),
   ...Object.values(ICONE_DO_STATUS),
   ...Object.values(ICONE_DA_ABA),
+  ...Object.values(ICONE_DO_CONTROLE),
   ...LIDOS_COMO,
 ]);
 

@@ -1,8 +1,13 @@
 import React from "react";
 import { createPortal } from "react-dom";
-import { ChevronRight, Search, X } from "lucide-react";
+import { ICONE_DA_ACAO, ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
 import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
 import { ROTULO_OPERADOR } from "./cadastroColunaFiltroLogic";
+
+// D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
+const ChevronRight = ICONE_DO_CONTROLE.seguinte.web;
+const Search = ICONE_DA_ACAO.buscar.web;
+const X = ICONE_DA_ACAO.fechar.web;
 
 /** Resumo curto do filtro ativo: "> 100", "entre 1 e 3", "2 valores". */
 function resumoDoFiltro(f) {
