@@ -14978,4 +14978,20 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `apple568*` (smoke, novos) e os antigos ajustados às mudanças de propósito.
 - **Relatório:** [`MAIKE-APPLE-REVISAO-D567-REPORT.md`](./MAIKE-APPLE-REVISAO-D567-REPORT.md) (seção da D-PROD-568).
 
-<!-- Próxima decisão: D-PROD-569 -->
+## D-PROD-569 — Lançamentos do Mapa Geral e do Manejo no desenho dos cadastros: linhas agrupadas no celular, escolhas em menu e chave em linha própria (R14, R15, R16, R17)
+
+**Data:** 2026-12-12 · **Origem:** pedido do proprietário em 2026-12-12 ("campos de lançamentos do meu mapa geral manejo não deveria ser da mesma forma que dos outros de cadastro? Tem muitas coisas ruim ainda") · **Migration:** nenhuma · **Servidor:** nenhum · **Build novo do app:** **não** — só React e CSS; nenhum arquivo Swift ou Android mudou, o app pega pela publicação normal do site
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-569 (a `main` `965552a` indica `Próxima decisão: D-PROD-569`, sem PR aberta). O marcador passa a D-PROD-570. Conferir de novo antes do merge (regra A5).
+
+- **Causa:** a D-PROD-532 já desenha no celular os campos do cadastro e dos cartões de lançamento (`.mk-mv__card`) como linhas agrupadas (nome em cima, valor embaixo, linha fina entre elas, sem caixa), mas os seletores começam em `.cadastro-b1` e o formulário dos lançamentos (`LancLoteForm`, `form.mk-ll`) não estava nesse escopo — a classe só existia no invólucro de cada campo, e o diálogo abre fora da página. No celular os lançamentos ficavam com caixas e rótulo flutuante, o cadastro com linhas.
+- **Decisão (1):** `LancLoteForm` passa a ter `cadastro-b1` junto de `mk-ll`. Vale para todos os lançamentos que usam esse formulário: Pesagem, Morte, Nascimento, Saída (abate), Mudança de categoria, Mover, Identificador, tarefa e transferência do mapa, bebedouro, leitura de cocho, suplementação e medição de forragem. No computador e no tablet (≥ 768 px) o desenho não muda: caixas, como no cadastro.
+- **Decisão (2):** escolha com lista vira campo de escolha (`B1Select`, menu suspenso padrão; no iPhone o menu do sistema): Causa da morte, Sexo e Categoria da mãe do nascimento. Antes eram botões verdes. As escolhas de duas posições que já são controle segmentado (D-PROD-568) ficam como estão.
+- **Decisão (3):** no celular, "Mesmo peso para todos?" (Pesagem) e "Mover todos?" (Mover) são uma linha própria como a linha de chave do cadastro (nome à esquerda no tamanho do valor, chave à direita, linha fina em cima); antes o texto era pequeno e cinza, e no Mover a chave ficava ao lado da data. A regra geral de `<label>` do cadastro passou a valer dentro do formulário e foi superada só nessas duas linhas.
+- **Decisão (4):** no celular, Quantidade e Peso médio do nascimento ficam um embaixo do outro (`.mk-lt__par` em uma coluna), como os cadastros; placeholders "0" e "Opcional" nesses dois campos.
+- **Fora desta PR:** cores e botões do próprio Mapa Geral (outra tarefa); formulários de Ponto e Linha do editor do mapa (são cadastro do mapa, já no Base1); a escolha "Como conta" do Lançar atividade continua em botões.
+- **R14/R15/R16/R17:** o mesmo desenho no site e no Android; no iPhone o menu de escolha usa o menu do sistema pela ponte já existente (`B1Select`, D-PROD-535); nenhum ícone novo.
+- **Testes:** `lancamentosPadraoCadastroD569` (smoke, novo); `lancamentosLotePadraoD434` e `apple567Rebanho` escolhem a causa e o sexo pelo menu.
+- **Relatório:** [`MAIKE-LANCAMENTOS-PADRAO-CADASTRO-D569-REPORT.md`](./MAIKE-LANCAMENTOS-PADRAO-CADASTRO-D569-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-570 -->

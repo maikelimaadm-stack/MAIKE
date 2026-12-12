@@ -79,7 +79,9 @@ describe("R1 — data dos manejos no fuso da fazenda", () => {
     vi.setSystemTime(MEIA_NOITE_E_MEIA_BRASILIA);
     const onSubmit = vi.fn();
     comFazenda(<FormularioMorte lote={LOTES} onSubmit={onSubmit} onCancel={vi.fn()} />);
-    fireEvent.click(screen.getByRole("radio", { name: "Doença" }));
+    // D-PROD-569: a causa é campo de escolha (menu suspenso).
+    await act(async () => { fireEvent.click(screen.getByLabelText(/^Causa/)); });
+    await act(async () => { fireEvent.click(await screen.findByRole("option", { name: "Doença" })); });
     fireEvent.click(screen.getByRole("checkbox", { name: "Baixar Boi 25 a 36 meses" }));
     fireEvent.change(screen.getByLabelText("Quantidade de Boi 25 a 36 meses"), { target: { value: "2" } });
     await act(async () => { await Promise.resolve(); });
@@ -121,10 +123,12 @@ describe("R2 — Morte e Saída não cortam quantidade em silêncio", () => {
     expect(conferirQuantidadesMarcadas([g], () => "3").validos).toEqual([{ grupo: g, quantidade: 3 }]);
   });
 
-  it("Morte: digitar 2.5 não troca o campo; linha marcada vazia não envia", () => {
+  it("Morte: digitar 2.5 não troca o campo; linha marcada vazia não envia", async () => {
     const onSubmit = vi.fn();
     render(<FormularioMorte lote={LOTES} onSubmit={onSubmit} onCancel={vi.fn()} />);
-    fireEvent.click(screen.getByRole("radio", { name: "Doença" }));
+    // D-PROD-569: a causa é campo de escolha (menu suspenso).
+    await act(async () => { fireEvent.click(screen.getByLabelText(/^Causa/)); });
+    await act(async () => { fireEvent.click(await screen.findByRole("option", { name: "Doença" })); });
     fireEvent.click(screen.getByRole("checkbox", { name: "Baixar Boi 25 a 36 meses" }));
     const campo = screen.getByLabelText("Quantidade de Boi 25 a 36 meses");
     fireEvent.change(campo, { target: { value: "2.5" } });

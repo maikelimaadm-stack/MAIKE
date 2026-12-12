@@ -283,7 +283,7 @@ export const LancLoteForm = React.forwardRef(
   ({ className, children, ...props }, ref) => {
     const ctx = React.useContext(LancLoteCtx);
     return (
-      <form ref={ref} id={ctx?.formId} className={cn("mk-ll", className)} {...props}>
+      <form ref={ref} id={ctx?.formId} className={cn("mk-ll cadastro-b1", className)} {...props}>
         {children}
       </form>
     );

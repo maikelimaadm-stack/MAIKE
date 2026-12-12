@@ -17,13 +17,18 @@ const LOTES = [
   { id: "l2", categoria: "Vaca + 36 meses", sexo: "Fêmea", quantidade_cabecas: 40 },
 ];
 const enviar = () => fireEvent.submit(document.querySelector("form"));
+// D-PROD-569: causa, sexo e mãe são campos de escolha (menu suspenso), como nos cadastros.
+async function escolher(rotulo, opcao) {
+  await act(async () => { fireEvent.click(screen.getByLabelText(rotulo)); });
+  await act(async () => { fireEvent.click(await screen.findByRole("option", { name: opcao })); });
+}
 
 describe("D-PROD-434", () => {
-  it("LP1 Morte: causa única para as categorias marcadas; desmarcada mostra 'N cab'", () => {
+  it("LP1 Morte: causa única para as categorias marcadas; desmarcada mostra 'N cab'", async () => {
     const onSubmit = vi.fn();
     render(<FormularioMorte lote={LOTES} onSubmit={onSubmit} onCancel={vi.fn()} />);
     expect(screen.getByText("40 cab")).toBeTruthy();
-    fireEvent.click(screen.getByRole("radio", { name: "Doença" }));
+    await escolher(/^Causa/, "Doença");
     fireEvent.click(screen.getByRole("checkbox", { name: "Baixar Boi 25 a 36 meses" }));
     fireEvent.change(screen.getByLabelText("Quantidade de Boi 25 a 36 meses"), { target: { value: "2" } });
     expect(screen.getByTestId("morte-resumo").textContent).toBe("Baixa2 cab");
@@ -46,14 +51,15 @@ describe("D-PROD-434", () => {
     expect(onSubmit.mock.calls[0][0].linhas[0]).toMatchObject({ categoria: "Boi 25 a 36 meses", quantidade: 30, peso_vivo_total: 16200, peso_carcaca_total: 8700, destino: "Consumo Próprio" });
   });
 
-  it("LP3 Nascimento: sexo e mãe em botões; só matrizes viram opção de mãe", async () => {
+  it("LP3 Nascimento: sexo e mãe em campos de escolha; só matrizes viram opção de mãe", async () => {
     const onSubmit = vi.fn();
     render(<FormularioNascimento lote={LOTES} onSubmit={onSubmit} onCancel={vi.fn()} />);
-    expect(screen.queryByRole("radio", { name: "Boi 25 a 36 meses" })).toBeNull();
-    fireEvent.click(screen.getByRole("radio", { name: "Fêmea" }));
+    await act(async () => { fireEvent.click(screen.getByLabelText(/^Categoria da mãe/)); });
+    expect(screen.queryByRole("option", { name: "Boi 25 a 36 meses" })).toBeNull();
+    await act(async () => { fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" }); });
+    await escolher(/^Sexo/, "Fêmea");
     fireEvent.change(screen.getByLabelText(/^Quantidade/), { target: { value: "12" } });
     enviar();
-    await waitFor(() => expect(screen.getByRole("radio", { name: "Fêmea" })).toBeTruthy());
     await waitFor(() => expect(onSubmit).toHaveBeenCalled());
     expect(onSubmit.mock.calls[0][0].linhas).toEqual([{ categoria_mae: "Vaca + 36 meses", quantidade: 12, sexo: "Fêmea", peso_medio: null }]);
   });

@@ -1,7 +1,9 @@
 import React, { useState } from "react";
 import { useDataDoManejo, conferirDataDoManejo } from "@/components/lotes/hojeDaFazenda";
-import { LancLoteForm, LancLoteRodape } from "@/components/lotes/LancamentoLoteUi";
-import { agruparPorCategoria, idsDosGrupos, mesmaFaixaParcial, conferirQuantidadesMarcadas, CardData, Escolhas, LinhaCategoria, Resumo, CardObservacoes } from "@/components/lotes/LancLotePadrao";
+import { LancLoteForm, LancLoteRodape, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
+import LancField from "@/components/cadastro/base1/LancField";
+import B1Select from "@/components/cadastro/base1/B1Select";
+import { agruparPorCategoria, idsDosGrupos, mesmaFaixaParcial, conferirQuantidadesMarcadas, CardData, LinhaCategoria, Resumo, CardObservacoes } from "@/components/lotes/LancLotePadrao";
 import { notifyWarning } from "@/lib/maikeNotify";
 
 export const CAUSAS_MORTE = ["Doença", "Acidente", "Predador", "Natural", "Desconhecida", "Outra"];
@@ -49,8 +51,13 @@ export default function FormularioMorte({ lote, onSubmit, onCancel, enviando = f
   return (
     <LancLoteForm onSubmit={handleSubmit}>
       <CardData rotulo="Data da Ocorrência" value={data} onChange={setData} max={hoje} />
+      {/* D-PROD-569: a causa é campo de escolha, como nos cadastros (menu suspenso padrão), não botões. */}
       <section className="mk-mv__card">
-        <Escolhas titulo="Causa" opcoes={CAUSAS_MORTE} value={causa} onChange={setCausa} />
+        <LancField label="Causa" required>
+          <B1Select value={causa} onChange={(e) => setCausa(e.target.value)} className={LL_CTL}>
+            {CAUSAS_MORTE.map((c) => <option key={c} value={c}>{c}</option>)}
+          </B1Select>
+        </LancField>
       </section>
       <section className="mk-mv__card mk-mv__cats" data-testid="morte-categorias">
         <div className="mk-mv__card-tit">Categorias</div>

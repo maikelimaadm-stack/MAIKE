@@ -3,8 +3,9 @@ import { Input } from "@/components/ui/input";
 import { useDataDoManejo, conferirDataDoManejo } from "@/components/lotes/hojeDaFazenda";
 import { LancLoteForm, LancLoteRodape, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
 import LancField from "@/components/cadastro/base1/LancField";
+import B1Select from "@/components/cadastro/base1/B1Select";
 import { ehLoteDeMatriz } from "@/domain/lotes/manejoRebanho";
-import { agruparPorCategoria, CardData, Escolhas, CardObservacoes, positivo } from "@/components/lotes/LancLotePadrao";
+import { agruparPorCategoria, CardData, CardObservacoes, positivo } from "@/components/lotes/LancLotePadrao";
 import { notifyWarning } from "@/lib/maikeNotify";
 
 /** Campo flutuante Base1 (rótulo dentro) — D-PROD-88. */
@@ -13,8 +14,9 @@ const FL = LancField;
 /**
  * PR168-R2 (D-PROD-101): só lotes FÊMEA de categoria oficial de matriz.
  * R2B-P1: UMA confirmação = UM envio (o servidor grava tudo ou nada).
- * D-PROD-434: padrão visual do Mover — sexo e categoria da mãe em botões,
- * quantidade e peso médio lado a lado.
+ * D-PROD-434: padrão visual do Mover. D-PROD-569: sexo e categoria da mãe são
+ * campos de escolha, como nos cadastros; quantidade e peso médio lado a lado
+ * no computador e um embaixo do outro no celular.
  */
 export default function FormularioNascimento({ lote, onSubmit, onCancel }) {
   // D-PROD-435: as mães pelo nome do cadastro; o servidor recebe a categoria oficial delas.
@@ -51,18 +53,29 @@ export default function FormularioNascimento({ lote, onSubmit, onCancel }) {
     <LancLoteForm onSubmit={handleSubmit}>
       <CardData rotulo="Data do Nascimento" value={data} onChange={setData} max={hoje} />
       <section className="mk-mv__card">
-        <Escolhas titulo="Sexo" opcoes={["Macho", "Fêmea"]} value={sexo} onChange={setSexo} />
+        <FL label="Sexo" required>
+          <B1Select value={sexo} onChange={(e) => setSexo(e.target.value)} className={LL_CTL}>
+            <option value="Macho">Macho</option>
+            <option value="Fêmea">Fêmea</option>
+          </B1Select>
+        </FL>
         {maes.length > 0
-          ? <Escolhas titulo="Categoria da mãe" opcoes={maes.map((g) => ({ valor: g.chave, rotulo: g.nome }))} value={mae} onChange={setMae} />
+          ? (
+            <FL label="Categoria da mãe" required>
+              <B1Select value={mae} onChange={(e) => setMae(e.target.value)} className={LL_CTL}>
+                {maes.map((g) => <option key={g.chave} value={g.chave}>{g.nome}</option>)}
+              </B1Select>
+            </FL>
+          )
           : <p className="mk-lt__aviso">Nenhum lote de matriz (vaca ou novilha) neste pasto.</p>}
       </section>
       <section className="mk-mv__card">
         <div className="mk-lt__par">
           <FL label="Quantidade" required>
-            <Input type="number" inputMode="numeric" min="1" value={quantidade} onChange={(e) => setQuantidade(e.target.value)} className={LL_CTL} />
+            <Input type="number" inputMode="numeric" min="1" value={quantidade} onChange={(e) => setQuantidade(e.target.value)} className={LL_CTL} placeholder="0" />
           </FL>
           <FL label="Peso médio (kg)">
-            <Input type="number" inputMode="decimal" step="0.1" value={peso} onChange={(e) => setPeso(e.target.value)} className={LL_CTL} />
+            <Input type="number" inputMode="decimal" step="0.1" value={peso} onChange={(e) => setPeso(e.target.value)} className={LL_CTL} placeholder="Opcional" />
           </FL>
         </div>
       </section>
