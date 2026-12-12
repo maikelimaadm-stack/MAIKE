@@ -85,7 +85,7 @@ function EtapasComDatas({ etapas, dataInicio, comObservacao = false, previstos =
               const comPrevistos = Boolean(previstos) && etapa?.pede_produto === true;
               return (
                 <React.Fragment key={etapa?.id ?? `${etapa?.ordem}-${n}`}>
-                  <tr className="border-t border-slate-100" data-testid={`processo-area-etapa-${n}`}>
+                  <tr className="border-t border-[var(--ds-linha)]" data-testid={`processo-area-etapa-${n}`}>
                     <td className="py-1 pr-2 tabular-nums">{n + 1}</td>
                     <td className="py-1 pr-2 uppercase">{etapa?.tipo_atividade_nome || "—"}</td>
                     <td className="py-1 pr-2 tabular-nums" data-testid={`processo-area-etapa-${n}-data`}>

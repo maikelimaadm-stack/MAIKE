@@ -242,7 +242,7 @@ export default function ResumoTarefasMapa({ tarefas, onAbrir, onNova = null, pri
       : [
           { chave: "pendentes", rotulo: "Pendentes", valor: abertas.filter((x) => x.status === PENDENTE).length },
           { chave: "andamento", rotulo: "Andamento", valor: abertas.filter((x) => x.status === EM_ANDAMENTO || x.status === PAUSADA).length },
-          { chave: "atrasadas", rotulo: "Atrasadas", valor: abertas.filter((x) => x.atrasada).length, cor: "#dc2626" },
+          { chave: "atrasadas", rotulo: "Atrasadas", valor: abertas.filter((x) => x.atrasada).length, cor: "var(--ds-erro)" },
         ];
 
   const abas = Object.entries(ABAS).map(([id, def]) => ({ id, rotulo: <RotuloAba nome={def.rotulo} n={contagem[id]} /> }));
@@ -293,7 +293,7 @@ export default function ResumoTarefasMapa({ tarefas, onAbrir, onNova = null, pri
               <span className="inline-flex flex-wrap items-center gap-1.5">
                 {status === PAUSADA ? <Chip tom="neutro">Pausada</Chip> : <span>{status}</span>}
                 {atrasada ? (
-                  <Chip tom="atencao" style={{ background: "#fee2e2", color: "#b91c1c" }} data-mk-selo="atrasada">
+                  <Chip tom="atencao" style={{ background: "var(--ds-erro-fundo)", color: "var(--ds-erro)" }} data-mk-selo="atrasada">
                     ATRASADA
                   </Chip>
                 ) : null}
