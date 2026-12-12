@@ -232,6 +232,14 @@ export const opcoesProdutos = async (contexto, query = {}) => {
   });
 };
 
+/** D-PROD-567: até quantos produtos a lista de depósitos filtra de uma vez (o máximo de itens da transferência). */
+export const MAX_PRODUTOS_DOS_LOCAIS = 50;
+
+/**
+ * Depósitos ATIVOS para o formulário, por nome. D-PROD-567: com `produto_ids` (ids separados por vírgula) e
+ * `empresa_id`, só os depósitos com registro de estoque de TODOS esses produtos nesta fazenda (D-PROD-531, mesmo com
+ * saldo zero), filtrados AQUI, antes da página: a página não vem mais vazia com "Carregar mais".
+ */
 export const opcoesLocais = async (contexto, query = {}) => {
   const auth = exigirAuthContext(contexto?.auth);
   const prisma = getPrismaClient();
@@ -239,6 +247,19 @@ export const opcoesLocais = async (contexto, query = {}) => {
   /** @type {any[]} */
   const filtros = [{ cliente_id: auth.clienteId, ativo: true }];
   if (q) filtros.push({ nome: { contains: q, mode: 'insensitive' } });
+  const produtoIds = [...new Set(String(query.produto_ids ?? '').split(',').map((v) => v.trim()).filter(Boolean))];
+  if (produtoIds.length) {
+    if (produtoIds.length > MAX_PRODUTOS_DOS_LOCAIS) throw invalido(`no máximo ${MAX_PRODUTOS_DOS_LOCAIS} produtos`, { field: 'produto_ids', reason: 'produtos_demais' });
+    const empresaId = await exigirEmpresaDoTenant(prisma, auth.clienteId, query.empresa_id);
+    const registros = await locaisComRegistroPorProduto(prisma, auth.clienteId, empresaId, produtoIds);
+    /** @type {Set<string>|null} */
+    let comTodos = null;
+    for (const id of produtoIds) {
+      const doProduto = new Set(registros.get(id) ?? []);
+      comTodos = comTodos ? new Set([...comTodos].filter((l) => doProduto.has(l))) : doProduto;
+    }
+    filtros.push({ id: { in: [...(comTodos ?? [])] } });
+  }
   return paginarPorNome(prisma.localEstoque, {
     where: { AND: filtros }, campoNome: 'nome', select: { id: true, nome: true }, limit, cursor,
     mapear: (linhas) => linhas.map((l) => ({ id: l.id, nome: l.nome })),

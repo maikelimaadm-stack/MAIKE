@@ -565,6 +565,28 @@ describe('D-PROD-257 — documento e API do documento', () => {
     const l = (await chamar('GET', `/estoque/entradas/opcoes/locais`, x.token)).json();
     assert.deepEqual(l.itens.map((i) => i.nome), ['Galpão']);
   });
+
+  test('D-PROD-567: com produto_ids, o servidor lista só os depósitos com registro de TODOS esses produtos', async () => {
+    const x = await cenario();
+    const curral = await local(x.c, 'Curral');
+    await local(x.c, 'Tanque');
+    assert.equal((await criar(x, {}, { produto_id: x.ureia.id, local_estoque_id: x.galpao.id })).statusCode, 201);
+    assert.equal((await criar(x, {}, { produto_id: x.sal.id, local_estoque_id: curral.id })).statusCode, 201);
+    assert.equal((await criar(x, { motivo: 'COMPRA' }, { produto_id: x.ureia.id, local_estoque_id: curral.id })).statusCode, 201);
+    const nomes = async (filtros) => {
+      const r = await chamar('GET', `/estoque/entradas/opcoes/locais${qs(filtros)}`, x.token);
+      assert.equal(r.statusCode, 200, r.body);
+      return r.json().itens.map((i) => i.nome);
+    };
+    assert.deepEqual(await nomes({}), ['Curral', 'Galpão', 'Tanque']);
+    assert.deepEqual(await nomes({ empresa_id: x.e.id, produto_ids: x.ureia.id }), ['Curral', 'Galpão']);
+    assert.deepEqual(await nomes({ empresa_id: x.e.id, produto_ids: `${x.ureia.id},${x.sal.id}` }), ['Curral']);
+    assert.deepEqual(await nomes({ empresa_id: x.e.id, produto_ids: x.diesel.id }), []);
+    assert.deepEqual(await nomes({ empresa_id: x.e.id, produto_ids: x.ureia.id, q: 'gal' }), ['Galpão']);
+    // a fazenda é obrigatória com o filtro (o registro é por fazenda) e o formato do parâmetro é fechado
+    assert.equal((await chamar('GET', `/estoque/entradas/opcoes/locais${qs({ produto_ids: x.ureia.id })}`, x.token)).statusCode, 400);
+    assert.equal((await chamar('GET', `/estoque/entradas/opcoes/locais${qs({ empresa_id: x.e.id, produto_ids: 'a,,b' })}`, x.token)).statusCode, 400);
+  });
 });
 
 // ─── D-PROD-259 ─────────────────────────────────────────────────────────────
