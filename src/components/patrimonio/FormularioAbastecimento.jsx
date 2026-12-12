@@ -23,6 +23,7 @@ import {
   UNIDADE_MEDIDOR,
   dicaDaUnidadeDoProduto,
   ehExterno,
+  erroDaLeituraAbaixoDaVigente,
   formatarDiaAbastecimento,
   formatarLeitura,
   formatarLitrosCurto,
@@ -132,6 +133,7 @@ export default function FormularioAbastecimento({
   const externo = ehExterno(form);
   // "Abrir Bens Patrimoniais" só para quem vê a tela de Bens (onde ficam os Produtos aceitos do tanque).
   const acoesBens = useAcoesTelaPatrimonio(TELAS_PATRIMONIO.BENS);
+  const [leituraConferida, setLeituraConferida] = useState(false);
   const [maisDetalhes, setMaisDetalhes] = useState(() => Boolean(String(form.observacao ?? "").trim() || String(form.referencia_externa ?? "").trim()));
   // As opções do bem e dos locais, e as regras da escolha (um só Produto/local já vem escolhido; a que saiu é avisada).
   const { respostaDoBem, itens, resumo, completa, semProduto, produtosQuery, locaisQuery, locais, indisponivel, setIndisponivel } = useOpcoesDoAbastecimento({
@@ -158,6 +160,8 @@ export default function FormularioAbastecimento({
   const contador = medidorExigeLeitura(tipoMedidor);
   const unidade = UNIDADE_MEDIDOR[tipoMedidor] ?? "";
   const leituraVigente = respostaDoBem?.bem?.leitura_vigente ?? null;
+  // D-PROD-567: ao sair do campo, leitura menor que a última já aparece recusada (o servidor continua decidindo).
+  const erroLeituraAbaixo = contador && leituraConferida ? erroDaLeituraAbaixoDaVigente(form, leituraVigente, unidade) : null;
   const produto = form.produto ?? null;
   // Unidade EFETIVA do estoque (SACO guarda em kg) e a dica da unidade do Produto (KG ou SACO).
   const unidadeProduto = unidadeDoFormulario(form);
@@ -398,12 +402,16 @@ export default function FormularioAbastecimento({
                   label={ROTULO_LEITURA[tipoMedidor] ?? "Leitura do medidor"}
                   sufixo={unidade}
                   value={form.medidor_leitura}
-                  onChange={(v) => mudar({ medidor_leitura: v }, ["medidor_leitura"])}
+                  onChange={(v) => {
+                    setLeituraConferida(false);
+                    mudar({ medidor_leitura: v }, ["medidor_leitura"]);
+                  }}
+                  onSair={() => setLeituraConferida(true)}
                   locale={LOCALE_ABASTECIMENTO}
                   limites={LIMITES_ABASTECIMENTO.LEITURA}
                   required
                   span={6}
-                  error={erros.medidor_leitura}
+                  error={erros.medidor_leitura || erroLeituraAbaixo}
                   testId="abastecimento-leitura"
                 />
                 <div className="col-span-12 min-w-0 self-center break-words text-[12px] text-[var(--ds-texto-2)] md:col-span-6" data-testid="abastecimento-ultima-leitura">

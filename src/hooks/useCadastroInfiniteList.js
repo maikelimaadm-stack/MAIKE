@@ -76,5 +76,7 @@ export function useCadastroInfiniteList({
     loadMore,
     refetch: query.refetch,
     queryKey: key,
+    /** Primeira página como veio do serviço (campos extras da tela, ex.: totais do servidor). */
+    primeiraPagina: query.data?.pages?.[0] ?? null,
   };
 }

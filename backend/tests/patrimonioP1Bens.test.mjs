@@ -485,6 +485,8 @@ describe('B5 — aquisição, depreciação e prévia', () => {
     await nada({ depreciacao: { ...depreciacao, data_inicio_depreciacao: '2026-02-30' } }, [422, 'PATRIMONIO_DATA_INVALIDA', 'depreciacao.data_inicio_depreciacao', 'data_inexistente']);
     await nada({ depreciacao: { depreciavel: false, vida_util_meses: 120 } }, [422, 'DEPRECIACAO_PARAMETROS_INVALIDOS', 'depreciacao.vida_util_meses', 'nao_depreciavel']);
     await nada({ aquisicao: { ...aquisicao, data_disponibilidade: '2026-02-01' } }, [422, 'PATRIMONIO_DATA_INVALIDA', 'aquisicao.data_disponibilidade', 'antes_da_aquisicao']);
+    // D-PROD-567: a garantia não termina antes da aquisição.
+    await nada({ aquisicao: { ...aquisicao, garantia_ate: '2026-02-09' } }, [422, 'PATRIMONIO_DATA_INVALIDA', 'aquisicao.garantia_ate', 'antes_da_aquisicao']);
     await nada({ aquisicao: { ...aquisicao, data_aquisicao: '2026-02-30' } }, [422, 'PATRIMONIO_DATA_INVALIDA', 'aquisicao.data_aquisicao', 'data_inexistente']);
     await nada({ aquisicao: { ...aquisicao, fornecedor_parceiro_id: s.parceiro2.id } }, [422, 'BEM_REFERENCIA_INVALIDA', 'aquisicao.fornecedor_parceiro_id', 'inexistente']);
     for (const [corpo, rotulo] of [
