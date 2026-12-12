@@ -46,7 +46,8 @@ export function EscolhaSegmentada({ rotulo, opcoes, value, onChange, readOnly = 
  * texto é válido. A conta é feita por quem usa (sem float).
  * @param {{ label: string, value: string, onChange: (v: string) => void, locale: string,
  *   limites: { casas: number, inteiros: number }, casasMin?: number, readOnly?: boolean, required?: boolean,
- *   error?: string|null, span?: number, ajuda?: string|null, testId?: string, sufixo?: string|null }} props
+ *   error?: string|null, span?: number, ajuda?: string|null, testId?: string, sufixo?: string|null, onSair?: (() => void)|null }} props
+ *   `onSair` (D-PROD-567): chamado ao sair do campo, depois da reescrita no formato do locale.
  */
 export function CampoNumero({
   label,
@@ -62,6 +63,7 @@ export function CampoNumero({
   ajuda = null,
   testId = undefined,
   sufixo = null,
+  onSair = null,
 }) {
   const aoSair = () => {
     const r = lerNumeroLocal(value, locale, limites);
@@ -69,6 +71,7 @@ export function CampoNumero({
       const formatado = paraTextoDeEdicao(r.valor, locale, { casasMin, casasMax: limites.casas });
       if (formatado !== value) onChange(formatado);
     }
+    if (onSair) onSair();
   };
   return (
     <B1Field label={label} required={required} span={span} hasValue={Boolean(String(value ?? "").trim())} locked={readOnly} disabled={readOnly} error={error || undefined}>

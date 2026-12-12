@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FiltrosDaTelaContext } from "@/components/cadastro/base1/FiltrosRapidos";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   alterarSituacaoParceiro,
   atualizarParceiro,
@@ -23,6 +23,8 @@ import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
 import { useAcoesTelaGestao, useEmpresaRealSelecionadaId } from "@/hooks/useGestaoSessao";
 import { TELAS_GESTAO } from "@/lib/gestaoPermissions";
 import { ehNaoEncontradoGestao, mensagemErroGestao } from "@/lib/gestaoErros";
+import { useDiaCivil } from "@/hooks/useDiaCivil";
+import { listEmpresas } from "@/services/empresaService";
 
 const QUERY_RAIZ = "parceiros-gestao";
 
@@ -38,6 +40,20 @@ export default function Parceiros() {
   const [situacao, setSituacao] = useState("ativos");
   const submitRef = useRef(/** @type {(data: object) => void} */ (() => {}));
   const deleteRef = useRef(/** @type {(ids: string[]) => void} */ (() => {}));
+
+  // D-PROD-567: hoje da fazenda (mesma lista e mesmo dia do mapa), limite da data de nascimento.
+  const { data: empresas = [] } = useQuery({
+    queryKey: ["empresas"],
+    queryFn: () => listEmpresas(),
+    enabled: Boolean(empresaId),
+    staleTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: false,
+  });
+  const fusoDaFazenda = useMemo(() => {
+    const empresa = (Array.isArray(empresas) ? empresas : []).find((e) => String(e?.id) === String(empresaId));
+    return typeof empresa?.fuso_horario === "string" && empresa.fuso_horario ? empresa.fuso_horario : null;
+  }, [empresas, empresaId]);
+  const hoje = useDiaCivil(fusoDaFazenda);
   const podeGravar = Boolean(empresaId);
 
   const fetchPage = useCallback(
@@ -258,6 +274,7 @@ export default function Parceiros() {
             readOnly={!controller.isEditing}
             initialData={registroAtual}
             onSubmit={controller.handleSubmit}
+            hoje={hoje}
           />
         }
         listSlot={

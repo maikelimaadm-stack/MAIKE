@@ -68,9 +68,9 @@ const formInicial = (d) => ({
  * calcula só o que mudou (PATCH mínimo). Com o papel Funcionário (D-PROD-208),
  * a seção Funcionário: tipo (obrigatório), cargo, custo por hora e por diária.
  *
- * @param {{ onSubmit: (dados: object) => void, initialData?: any, readOnly?: boolean, variant?: string }} props
+ * @param {{ onSubmit: (dados: object) => void, initialData?: any, readOnly?: boolean, variant?: string, hoje?: string }} props
  */
-export default function FormularioParceiro({ onSubmit, initialData = null, readOnly = false, variant = "embedded" }) {
+export default function FormularioParceiro({ onSubmit, initialData = null, readOnly = false, variant = "embedded", hoje = undefined }) {
   const [form, setForm] = useState(() => formInicial(initialData));
   const [invalidos, setInvalidos] = useState(/** @type {string[]} */ ([]));
   const fisica = form.tipo_pessoa === "Física";
@@ -112,6 +112,12 @@ export default function FormularioParceiro({ onSubmit, initialData = null, readO
     }
     const hora = lerCusto(funcionario ? form.funcionario_custo_hora : "");
     const diaria = lerCusto(funcionario ? form.funcionario_custo_diaria : "");
+    // D-PROD-567: data de nascimento não pode ser futura (hoje da fazenda).
+    if (fisica && hoje && form.data_nascimento && form.data_nascimento > hoje) {
+      setInvalidos(["data_nascimento"]);
+      notifyWarning("Atenção", "A data de nascimento não pode ser futura.");
+      return;
+    }
     if (hora.erro || diaria.erro) {
       setErrosCusto({ ...(hora.erro ? { funcionario_custo_hora: hora.erro } : {}), ...(diaria.erro ? { funcionario_custo_diaria: diaria.erro } : {}) });
       notifyWarning("Atenção", "Confira os custos do funcionário.");
@@ -271,7 +277,16 @@ export default function FormularioParceiro({ onSubmit, initialData = null, readO
           <>
             <CampoTexto label="CPF" span={4} value={form.cpf} onChange={(v) => set("cpf", v)} readOnly={readOnly} inputMode="numeric" maxLength={32} />
             <CampoTexto label="RG" span={4} value={form.rg} onChange={(v) => set("rg", v)} readOnly={readOnly} maxLength={32} />
-            <CampoTexto label="Data de nascimento" span={4} type="date" value={form.data_nascimento} onChange={(v) => set("data_nascimento", v)} readOnly={readOnly} />
+            <CampoTexto
+              label="Data de nascimento"
+              span={4}
+              type="date"
+              value={form.data_nascimento}
+              onChange={(v) => set("data_nascimento", v)}
+              readOnly={readOnly}
+              max={hoje}
+              error={invalidos.includes("data_nascimento") ? "Não pode ser futura" : undefined}
+            />
           </>
         ) : (
           <>
