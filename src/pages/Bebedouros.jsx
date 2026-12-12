@@ -18,6 +18,7 @@ import { useCadastroPageListBindings } from "@/hooks/useCadastroPageListBindings
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 import { carregarPermissaoEfetiva, getCurrentUser } from "@/services/sessionService";
 import { podeExcluirLancamentoBebedouro, podeLancarNoBebedouro } from "@/lib/bebedouroPermissions";
+import { podeImprimirEExportar } from "@/lib/nativo/imprimirEExportar";
 
 const COLUNAS = [
   { id: "nome", label: "Nome", default: true, sortable: true, width: 180 },
@@ -252,7 +253,7 @@ export default function Bebedouros() {
         onNew={null}
         onEdit={handleEditSelected}
         onDelete={null}
-        onPrint={() => window.print()}
+        onPrint={podeImprimirEExportar() ? () => window.print() : undefined}
         cardsModeAvailable
         cardsToolbar={listBindings.cardsToolbar}
         searchValue={chrome.searchInput}

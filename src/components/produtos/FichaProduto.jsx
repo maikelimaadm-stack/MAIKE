@@ -8,6 +8,7 @@ import { Printer, X } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
+import { podeImprimirEExportar } from "@/lib/nativo/imprimirEExportar";
 
 const formatarNumero = (numero) => {
   if (!numero && numero !== 0) return "0,00";
@@ -47,10 +48,12 @@ export default function FichaProduto({ produto, open, onClose, empresa: empresaP
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="max-w-2xl p-0 print:max-w-full print:shadow-none print:border-0">
         <div className="print:hidden flex justify-end gap-2 p-4 border-b">
-          <Button onClick={handlePrint} size="sm" className="gap-2 bg-green-600 hover:bg-green-700">
-            <Printer className="w-4 h-4" />
-            Imprimir
-          </Button>
+          {podeImprimirEExportar() ? (
+            <Button onClick={handlePrint} size="sm" className="gap-2 bg-green-600 hover:bg-green-700">
+              <Printer className="w-4 h-4" />
+              Imprimir
+            </Button>
+          ) : null}
           <Button variant="outline" onClick={onClose} size="sm" className="gap-2">
             <X className="w-4 h-4" />
             Fechar

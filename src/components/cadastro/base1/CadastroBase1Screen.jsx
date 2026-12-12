@@ -9,6 +9,7 @@ import ConfirmDialog from "@/components/common/ConfirmDialog";
 import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
 import { OrdemDaListaContext } from "@/components/cadastro/base1/ordemDaListaBase1";
 import ImpressaoCadastroBase1, { textoFiltrosImpressaoCadastro } from "@/components/cadastro/base1/ImpressaoCadastroBase1";
+import { podeImprimirEExportar } from "@/lib/nativo/imprimirEExportar";
 
 /**
  * Composição compartilhada Motor Base1 — workspace + chrome + registro.
@@ -174,8 +175,8 @@ export default function CadastroBase1Screen({
           onEdit={showEdit ? c.handleEditSelected : undefined}
           onDuplicate={showDuplicate ? c.handleDuplicateSelected : undefined}
           onDelete={showDelete ? c.handleDeleteSelected : undefined}
-          onExportCsv={onExportCsv ?? c.exportCsv}
-          onPrint={onPrint ?? handlePrintPadrao}
+          onExportCsv={podeImprimirEExportar() ? onExportCsv ?? c.exportCsv : undefined}
+          onPrint={podeImprimirEExportar() ? onPrint ?? handlePrintPadrao : undefined}
           extraToolbar={extraToolbar}
           extraToolbarNoMenu={extraToolbarNoMenu}
           extraToolbarNoFlutuante={extraToolbarNoFlutuante}

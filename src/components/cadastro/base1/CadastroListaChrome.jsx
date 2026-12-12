@@ -50,6 +50,7 @@ import { NavegacaoDoRegistro, RegistroNavContext, temNavegacao } from "./registr
 import { trocaJanela } from "./janelaUnica";
 import { cn } from "@/lib/utils";
 import { sfDaAcao } from "@/lib/icones/iconesDoSistema";
+import { podeImprimirEExportar } from "@/lib/nativo/imprimirEExportar";
 
 /** O símbolo do sistema das ações dos marcados no menu "Mais opções" (D-PROD-564). */
 const SIMBOLO_DA_SELECAO = Object.freeze({ editar: sfDaAcao("editar"), duplicar: sfDaAcao("duplicar"), excluir: sfDaAcao("excluir") }); // D-PROD-565
@@ -301,8 +302,10 @@ export default function CadastroListaChrome({
         label: exportCsvLabel,
         icon: <Download className="h-4 w-4" />,
         disabled: !onExportCsv,
+        // D-PROD-567: o app do aparelho não baixa arquivo nem imprime; só no site.
+        hidden: !podeImprimirEExportar(),
       },
-      { key: "print", label: "Imprimir", icon: <Printer className="h-4 w-4" />, disabled: !onPrint },
+      { key: "print", label: "Imprimir", icon: <Printer className="h-4 w-4" />, disabled: !onPrint, hidden: !podeImprimirEExportar() },
       {
         key: "cfg",
         label: "Configurar colunas",
@@ -366,8 +369,8 @@ export default function CadastroListaChrome({
       onSearchChange?.("");
       onSearchApply?.("");
     }
-    if (k === "export") onExportCsv?.();
-    if (k === "print") (onPrint ?? (() => window.print()))();
+    if (k === "export" && podeImprimirEExportar()) onExportCsv?.();
+    if (k === "print" && podeImprimirEExportar()) (onPrint ?? (() => window.print()))();
     if (k === "cfg") onConfigureColumns?.();
     if (k === "cards-layout") {
       setCardsPanel("layout");

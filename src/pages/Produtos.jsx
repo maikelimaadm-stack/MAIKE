@@ -52,6 +52,7 @@ import FormularioProduto, { FORMULARIO_PRODUTO_ID } from "../components/produtos
 import FichaProduto from "../components/produtos/FichaProduto";
 import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
+import { podeImprimirEExportar } from "@/lib/nativo/imprimirEExportar";
 
 const PRODUTOS_STORAGE_KEY = "colunas_produtos_v2";
 
@@ -337,6 +338,8 @@ export default function Produtos() {
         label: "Exportar todos os produtos da empresa (CSV)",
         icon: <Download className="h-4 w-4" aria-hidden />,
         disabled: !empresaId,
+        // D-PROD-567: o app do aparelho não baixa arquivo; só no site.
+        hidden: !podeImprimirEExportar(),
         onSelect: () => {
           void handleExportEmpresaCompleta();
         },
@@ -345,6 +348,7 @@ export default function Produtos() {
         key: "produtos-template",
         label: "Baixar modelo CSV",
         icon: <FileSpreadsheet className="h-4 w-4" aria-hidden />,
+        hidden: !podeImprimirEExportar(),
         onSelect: downloadTemplate,
       },
       {
@@ -378,8 +382,8 @@ export default function Produtos() {
         recordCode={recordCode}
         additionalMoreActions={additionalMoreActions}
         exportCsvLabel="Exportar janela carregada (CSV)"
-        onExportCsv={controller.exportCsv}
-        onPrint={handlePrintFicha}
+        onExportCsv={podeImprimirEExportar() ? controller.exportCsv : undefined}
+        onPrint={podeImprimirEExportar() ? handlePrintFicha : undefined}
         deleteDialog={{
           title: "Confirmar exclusão",
           descriptionOne: "Excluir este produto? A ação fica registrada na auditoria.",
@@ -474,14 +478,18 @@ export default function Produtos() {
               </div>
             )}
             <div className="flex justify-between items-center gap-3">
-              <Button
-                variant="outline"
-                onClick={downloadErrosImportacao}
-                className="gap-2"
-              >
-                <Download className="w-4 h-4" />
-                Baixar Planilha de Erros
-              </Button>
+              {podeImprimirEExportar() ? (
+                <Button
+                  variant="outline"
+                  onClick={downloadErrosImportacao}
+                  className="gap-2"
+                >
+                  <Download className="w-4 h-4" />
+                  Baixar Planilha de Erros
+                </Button>
+              ) : (
+                <span aria-hidden="true" />
+              )}
               <div className="flex gap-3">
                 <Button variant="outline" onClick={cancelarImportacao} className="gap-2">
                   <X className="w-4 h-4" />
