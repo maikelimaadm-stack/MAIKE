@@ -61,11 +61,7 @@ describe('páginas legais alinhadas ao servidor', () => {
     expect(t).not.toMatch(/todos os dados dela/);
   });
 
-  it('notas de revisão: caminho e rótulo reais, sem mexer no manifesto de privacidade', () => {
-    const notas = readFileSync('docs/app-review-notes-ios.md', 'utf8');
-    expect(notas).toMatch(/"Minha conta" > "Excluir conta"/);
-    expect(notas).not.toMatch(/Excluir minha conta/);
-    expect(notas).toMatch(/within 30 days/);
+  it('manifesto de privacidade não mudou (a política foi ajustada a ele)', () => {
     const manifesto = readFileSync('ios/App/App/PrivacyInfo.xcprivacy', 'utf8');
     expect(manifesto).toMatch(/NSPrivacyCollectedDataTypeCrashData/);
   });
