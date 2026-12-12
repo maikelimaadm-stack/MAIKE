@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Input } from "@/components/ui/input";
-import { getTodayLocalDate } from "../utils/pecuariaUtils";
+import { useDataDoManejo, conferirDataDoManejo } from "@/components/lotes/hojeDaFazenda";
 import { LancLoteForm, LancLoteRodape, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
 import ToggleSwitch from "@/components/common/ToggleSwitch";
 import LancField from "@/components/cadastro/base1/LancField";
@@ -38,7 +38,8 @@ export default function FormularioPesagem({ lote, onSubmit, onCancel }) {
   const linhas = linhasPesagem(lotesArray);
   const categorias = [...new Set(linhas.map((l) => l.categoria))];
 
-  const [data, setData] = useState(getTodayLocalDate());
+  // D-PROD-567: abre em hoje da fazenda e não aceita dia futuro.
+  const { data, setData, hoje } = useDataDoManejo();
   const [mesmoPeso, setMesmoPeso] = useState(false);
   const [pesoGeral, setPesoGeral] = useState("");
   const [pesos, setPesos] = useState(/** @type {Record<string, string>} */ ({}));
@@ -54,6 +55,8 @@ export default function FormularioPesagem({ lote, onSubmit, onCancel }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (saving) return;
+    const erroData = conferirDataDoManejo(data, hoje);
+    if (erroData) { notifyWarning("Atenção", erroData); return; }
     let corpo;
     if (mesmoPeso) {
       const peso = numero(pesoGeral);
@@ -77,7 +80,7 @@ export default function FormularioPesagem({ lote, onSubmit, onCancel }) {
       <section className="mk-mv__card">
         <div className="mk-mv__data">
           <FL label="Data da Pesagem" required>
-            <B1DatePicker value={data} onChange={setData} className={LL_CTL} required />
+            <B1DatePicker value={data} onChange={setData} max={hoje} className={LL_CTL} required />
           </FL>
         </div>
         <label className="mk-pes__todos">

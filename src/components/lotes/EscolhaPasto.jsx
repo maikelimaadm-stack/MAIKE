@@ -4,6 +4,40 @@ import MobileSheet from "@/components/common/MobileSheet";
 
 const nomeArea = (area) => area?.nome || "";
 
+/** Grupo dos pastos cujo setor não está na lista (ex.: setor inativo) — D-PROD-567 (item 8). */
+export const SETOR_OUTROS = "__outros__";
+
+/**
+ * D-PROD-567 (item 8) — os pastos da folha. Com texto na pesquisa, procura em TODOS os pastos (de qualquer setor,
+ * inclusive os do grupo "Outros") e cada um leva o setor ao lado do nome; sem texto, só os do setor marcado. Antes a
+ * pesquisa só olhava o setor marcado ("Nenhum pasto" para um pasto de outro setor) e o pasto de setor inativo nunca
+ * aparecia.
+ * @param {{ setores: any[], areas: any[], setorId: string, busca: string }} p
+ * @returns {{ setoresDaFolha: Array<{ id: string, nome: string }>, lista: Array<{ area: any, rotulo: string }> }}
+ */
+export function pastosDaEscolha({ setores, areas, setorId, busca }) {
+  const listaSetores = Array.isArray(setores) ? setores : [];
+  const listaAreas = Array.isArray(areas) ? areas : [];
+  const conhecido = (/** @type {any} */ a) => listaSetores.some((s) => s.id === a.setor_id);
+  const semSetorNaLista = listaAreas.filter((a) => !conhecido(a));
+  const setoresDaFolha = [
+    ...listaSetores.filter((s) => listaAreas.some((a) => a.setor_id === s.id)),
+    ...(semSetorNaLista.length ? [{ id: SETOR_OUTROS, nome: "Outros" }] : []),
+  ];
+  const termo = String(busca || "").trim().toLowerCase();
+  if (termo) {
+    const nomeDoSetor = (/** @type {any} */ a) => listaSetores.find((s) => s.id === a.setor_id)?.nome || a.setor_nome || "Outros";
+    return {
+      setoresDaFolha,
+      lista: listaAreas
+        .filter((a) => nomeArea(a).toLowerCase().includes(termo))
+        .map((area) => ({ area, rotulo: `${nomeArea(area)} · ${nomeDoSetor(area)}` })),
+    };
+  }
+  const doSetor = setorId === SETOR_OUTROS ? semSetorNaLista : listaAreas.filter((a) => a.setor_id === setorId);
+  return { setoresDaFolha, lista: doSetor.map((area) => ({ area, rotulo: nomeArea(area) })) };
+}
+
 /**
  * D-PROD-432: escolha do pasto dos lançamentos de lote — um campo só, que abre a folha com a pesquisa, o setor
  * (um só, em botões) e os pastos do setor. A lista mostra só o nome do pasto: o setor já está escolhido em cima.
@@ -20,8 +54,8 @@ export default function EscolhaPasto({ setores, areas, setorInicial = "", value,
   const [aberto, setAberto] = useState(false);
   const [busca, setBusca] = useState("");
   const atual = areas.find((a) => a.id === value) || null;
-  const setoresComPasto = setores.filter((s) => areas.some((a) => a.setor_id === s.id));
   const [setorId, setSetorId] = useState("");
+  const { setoresDaFolha: setoresComPasto, lista } = pastosDaEscolha({ setores, areas, setorId, busca });
   const setorAtual = setores.find((s) => s.id === atual?.setor_id) || null;
 
   if (travado) {
@@ -38,15 +72,11 @@ export default function EscolhaPasto({ setores, areas, setorInicial = "", value,
   }
 
   const abrir = () => {
-    const inicial = atual?.setor_id || setorInicial;
+    const inicial = atual ? (setores.some((s) => s.id === atual.setor_id) ? atual.setor_id : SETOR_OUTROS) : setorInicial;
     setSetorId(setoresComPasto.some((s) => s.id === inicial) ? inicial : setoresComPasto[0]?.id || "");
     setBusca("");
     setAberto(true);
   };
-  const termo = busca.trim().toLowerCase();
-  const lista = areas
-    .filter((a) => a.setor_id === setorId)
-    .filter((a) => !termo || nomeArea(a).toLowerCase().includes(termo));
   return (
     <>
       <button type="button" className="mk-mv__campo mk-mv__escolha" aria-haspopup="dialog" aria-label={rotulo} onClick={abrir}>
@@ -79,10 +109,10 @@ export default function EscolhaPasto({ setores, areas, setorInicial = "", value,
               </button> :
             null}
             {!lista.length ? <div className="mk-mv__pastos-vazio">Nenhum pasto</div> : null}
-            {lista.map((a) =>
+            {lista.map(({ area: a, rotulo: textoDoPasto }) =>
             <button key={a.id} type="button" role="option" aria-selected={a.id === value} className={`mk-mv__pasto${a.id === value ? " is-on" : ""}`} onClick={() => { onChange(a); setAberto(false); }}>
                 <span className="mk-mv__radio" aria-hidden />
-                <span className="mk-mv__pasto-nome">{nomeArea(a)}</span>
+                <span className="mk-mv__pasto-nome">{textoDoPasto}</span>
               </button>
             )}
           </div>

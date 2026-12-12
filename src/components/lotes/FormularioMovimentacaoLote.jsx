@@ -1,11 +1,12 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { ArrowDown, Lock } from "lucide-react";
 import EscolhaPasto from "@/components/lotes/EscolhaPasto";
 import { listarTodosPontosSuplementacao } from "@/services/mapaService";
 import { listarEventosSuplementacao } from "@/services/loteManejoService";
 import useSetorAreas from "@/hooks/useSetorAreas";
-import { getTodayLocalDate } from "../utils/pecuariaUtils";
+import { useHojeDaFazenda, conferirDataDoManejo } from "@/components/lotes/hojeDaFazenda";
+import { hojeNoFuso } from "@/lib/diaCivil";
 import { LancLoteForm, LancLoteRodape, LancLoteAviso, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
 import B1Select from "@/components/cadastro/base1/B1Select";
 import ToggleSwitch from "@/components/common/ToggleSwitch";
@@ -103,6 +104,10 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
   /** Pontos e lançamentos de suplementação, só para o aviso do cocho do destino (null = não carregou). */
   const [cochosDaFazenda, setCochosDaFazenda] = useState(/** @type {{ pontos: any[], eventos: any[] } | null} */ (null));
   const { setores, areas, getAreasBySetor } = useSetorAreas(empresaSelecionadaId);
+  // D-PROD-567: a data abre em hoje da FAZENDA e o limite é esse dia (o servidor recusa dia futuro).
+  const { hoje, fuso } = useHojeDaFazenda(empresaSelecionadaId);
+  const dataEditada = useRef(false);
+  const padraoDoFusoAplicado = useRef(false);
 
   const [formData, setFormData] = useState(() => {
     const areaDestino = areaDestinoPreSelecionada;
@@ -122,7 +127,7 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
     const areaSaidaId = areaOrigem?.id || lotesOriginais[0]?.area_atual_id || '';
 
     return {
-      data_movimentacao: getTodayLocalDate(),
+      data_movimentacao: hoje,
       mover_todos: 'sim',
       setor_saida_id: areaOrigem?.setor_id || '',
       area_saida_id: areaSaidaId,
@@ -131,6 +136,15 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
       movimentacoes: movimentacoesPre,
     };
   });
+
+  // Como na suplementação: o padrão da fazenda entra UMA vez, quando o fuso chega; a data escolhida não é trocada.
+  useEffect(() => {
+    if (!fuso || padraoDoFusoAplicado.current) return;
+    padraoDoFusoAplicado.current = true;
+    if (dataEditada.current) return;
+    const hojeFazenda = hojeNoFuso(fuso);
+    setFormData((prev) => (prev.data_movimentacao === hojeFazenda ? prev : { ...prev, data_movimentacao: hojeFazenda }));
+  }, [fuso]);
 
   React.useEffect(() => {
     if (!areaDestinoPreSelecionada) return;
@@ -205,6 +219,12 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (loading) return;
+
+    const erroData = conferirDataDoManejo(formData.data_movimentacao, hoje);
+    if (erroData) {
+      notifyWarning("Atenção", erroData);
+      return;
+    }
 
     if (!formData.area_saida_id) {
       notifyWarning("Atenção", 'Selecione a área de saída');
@@ -304,7 +324,7 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
           <section className="mk-mv__card mk-mv__card--linha">
             <div className="mk-mv__data">
               <FL label="Data da Movimentação" required>
-                <B1DatePicker value={formData.data_movimentacao} onChange={(v) => setFormData((prev) => ({ ...prev, data_movimentacao: v }))} className={LL_CTL} required />
+                <B1DatePicker value={formData.data_movimentacao} max={hoje} onChange={(v) => { dataEditada.current = true; setFormData((prev) => ({ ...prev, data_movimentacao: v })); }} className={LL_CTL} required />
               </FL>
             </div>
             <label className="mk-mv__todos">

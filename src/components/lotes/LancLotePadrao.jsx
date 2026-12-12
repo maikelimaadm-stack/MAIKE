@@ -58,15 +58,52 @@ export const mesmaFaixaParcial = (grupos, quantidade) => {
 };
 
 /**
- * Card com a data (ícone de calendário) e, embaixo, o que vier em `children`.
- * @param {{ rotulo: string, value: string, onChange: (v: string) => void, children?: React.ReactNode }} props
+ * D-PROD-567 (item 2): o campo de cabeças da linha só aceita número INTEIRO, de 0 até o total — a mesma regra de
+ * `quantidadeDeCabecasDigitada` do Mover (D-PROD-538), sem importar o formulário do Mover para cá. "" limpa; decimal,
+ * negativo, "1e1" ou acima do total → null (o campo fica como estava).
+ * @param {string} texto @param {number} total @returns {string|null}
  */
-export function CardData({ rotulo, value, onChange, children }) {
+export const cabecasDigitadasNaLinha = (texto, total) => {
+  const v = String(texto ?? "").trim();
+  if (v === "") return "";
+  if (!/^\d+$/.test(v)) return null;
+  return Number(v) <= Number(total) ? String(Number(v)) : null;
+};
+
+/**
+ * D-PROD-567 (item 2, a D-PROD-538 nas linhas de Morte e Saída) — confere as quantidades das linhas marcadas antes de
+ * enviar: só número INTEIRO de cabeças, maior que zero e até o total da categoria. Linha marcada sem quantidade não é
+ * mais descartada em silêncio e "2,5" não vira 2: recusa com aviso e nada é enviado.
+ * @param {Array<{ chave: string, nome: string, total: number }>} marcados
+ * @param {(g: any) => unknown} textoDe  o que foi digitado na linha
+ * @returns {{ erro: string, validos: null } | { erro: null, validos: Array<{ grupo: any, quantidade: number }> }}
+ */
+export function conferirQuantidadesMarcadas(marcados, textoDe) {
+  if (!marcados.length) return { erro: "Marque pelo menos uma categoria com quantidade", validos: null };
+  const validos = [];
+  for (const g of marcados) {
+    const texto = String(textoDe(g) ?? "").trim();
+    if (texto === "") return { erro: `Informe a quantidade de ${g.nome}`, validos: null };
+    if (!/^\d+$/.test(texto)) return { erro: `A quantidade de ${g.nome} tem que ser um número inteiro de cabeças`, validos: null };
+    const quantidade = Number(texto);
+    if (quantidade <= 0) return { erro: `A quantidade de ${g.nome} tem que ser maior que zero`, validos: null };
+    if (quantidade > Number(g.total)) return { erro: `A quantidade de ${g.nome} passa do total da categoria (${g.total})`, validos: null };
+    validos.push({ grupo: g, quantidade });
+  }
+  return { erro: null, validos };
+}
+
+/**
+ * Card com a data (ícone de calendário) e, embaixo, o que vier em `children`.
+ * D-PROD-567: `max` = hoje da fazenda (sem dia futuro).
+ * @param {{ rotulo: string, value: string, onChange: (v: string) => void, max?: string, children?: React.ReactNode }} props
+ */
+export function CardData({ rotulo, value, onChange, max = undefined, children }) {
   return (
     <section className="mk-mv__card">
       <div className="mk-mv__data">
         <LancField label={rotulo} required>
-          <B1DatePicker value={value} onChange={onChange} className={LL_CTL} required />
+          <B1DatePicker value={value} onChange={onChange} max={max} className={LL_CTL} required />
         </LancField>
       </div>
       {children}
@@ -116,7 +153,7 @@ export function LinhaCategoria({ verbo, categoria, total, marcada, onMarcar, qua
         {marcada && !semQuantidade && (
           <span className="mk-mv__qtd">
             <input type="number" inputMode="numeric" min="1" max={total} aria-label={`Quantidade de ${categoria}`} className="mk-mv__qtd-ed" value={quantidade}
-              onChange={(e) => { const v = e.target.value; if (v === "" || parseFloat(v) <= total) onQuantidade(v); }} />
+              onChange={(e) => { const v = cabecasDigitadasNaLinha(e.target.value, total); if (v !== null) onQuantidade(v); }} />
             <span className="mk-mv__de">de</span>
             <span className="mk-mv__qtd-max" aria-readonly="true" aria-label={`total ${total}`}><Lock size={12} aria-hidden />{total}</span>
           </span>

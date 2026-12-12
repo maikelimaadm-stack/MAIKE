@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Input } from "@/components/ui/input";
-import { getTodayLocalDate } from "../utils/pecuariaUtils";
+import { useDataDoManejo, conferirDataDoManejo } from "@/components/lotes/hojeDaFazenda";
 import { LancLoteForm, LancLoteRodape, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
 import LancField from "@/components/cadastro/base1/LancField";
 import { ehLoteDeMatriz } from "@/domain/lotes/manejoRebanho";
@@ -19,7 +19,8 @@ const FL = LancField;
 export default function FormularioNascimento({ lote, onSubmit, onCancel }) {
   // D-PROD-435: as mães pelo nome do cadastro; o servidor recebe a categoria oficial delas.
   const maes = agruparPorCategoria(Array.isArray(lote) ? lote : [lote], ehLoteDeMatriz);
-  const [data, setData] = useState(getTodayLocalDate());
+  // D-PROD-567: abre em hoje da fazenda e não aceita dia futuro.
+  const { data, setData, hoje } = useDataDoManejo();
   const [sexo, setSexo] = useState("");
   const [mae, setMae] = useState(maes.length === 1 ? maes[0].chave : "");
   const [quantidade, setQuantidade] = useState("");
@@ -30,6 +31,8 @@ export default function FormularioNascimento({ lote, onSubmit, onCancel }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (saving) return;
+    const erroData = conferirDataDoManejo(data, hoje);
+    if (erroData) { notifyWarning("Atenção", erroData); return; }
     const qtd = Number(quantidade);
     const grupoMae = maes.find((g) => g.chave === mae);
     if (!sexo || !grupoMae || !(qtd > 0) || !Number.isInteger(qtd)) {
@@ -46,7 +49,7 @@ export default function FormularioNascimento({ lote, onSubmit, onCancel }) {
 
   return (
     <LancLoteForm onSubmit={handleSubmit}>
-      <CardData rotulo="Data do Nascimento" value={data} onChange={setData} />
+      <CardData rotulo="Data do Nascimento" value={data} onChange={setData} max={hoje} />
       <section className="mk-mv__card">
         <Escolhas titulo="Sexo" opcoes={["Macho", "Fêmea"]} value={sexo} onChange={setSexo} />
         {maes.length > 0
