@@ -72,6 +72,7 @@ import {
   substituirEntradaEstoque,
   excluirTransferenciaGrupo,
   transferirVariosEntreDepositos,
+  TEXTO_PRODUTO_SEM_DEPOSITO,
 } from "@/services/estoqueEntradasService";
 import {
   MAX_ITENS_SAIDA,
@@ -88,6 +89,7 @@ import { criarMotivoSaida, criarSaidaEstoque, editarMotivoSaida, listarMotivosSa
 import SimNao from "@/components/common/SimNao";
 import { formularioVazioAjuste, mensagemErroAjuste, montarCorpoAjuste, validarFormularioAjuste } from "@/lib/estoqueAjustesRegras";
 import { criarAjusteEstoque, saldoParaAjuste } from "@/services/estoqueAjustesService";
+import { confirmar } from "@/lib/maikeConfirmar";
 
 export const FORMULARIO_NOVO_MOVIMENTO_ID = "formulario-novo-movimento-estoque";
 
@@ -378,7 +380,8 @@ function celulaDeSaida({ linha, indice, empresaId, erros, onMudar }, coluna) {
           testId={`saida-linha-${indice}-deposito`}
           // D-PROD-550: só os depósitos com registro do produto, mesmo com saldo zero (D-PROD-531).
           chave={["estoque", "saida-depositos", linha.produto?.id ?? "", (linha.produto?.locais_estoque_ids ?? []).join(",")]}
-          buscar={({ q, cursor, limit }) => listarDepositosDaSaida(linha.produto, { q, cursor, limit })}
+          buscar={({ q, cursor, limit }) => listarDepositosDaSaida(linha.produto, { q, cursor, limit, empresaId })}
+          textoSemOpcoes={linha.produto ? TEXTO_PRODUTO_SEM_DEPOSITO : "Escolha o produto primeiro."}
           value={linha.deposito}
           onChange={(o) => onMudar({ ...linha, deposito: opcaoSimples(o), lotes: null, confirmaVencido: false })}
           obrigatorio
@@ -452,13 +455,16 @@ function detalheDaSaida({ linha, indice, empresaId, erros, onMudar }) {
  * cadastros Base1. Os produtos de Entrada, Saída e Ajuste ficam na tabela da `TabelaProdutosMovimento` (o desenho da
  * tabela "Áreas" da atividade; cartões no celular). Regras, validações e chamadas ao servidor não mudaram.
  * `onEnviando` avisa quem monta a tela quando um envio começa e termina (para travar o ✕/✓ da barra).
+ * D-PROD-567: `pedidoDeFecharRef` recebe o "fechar com cuidado" da tela, que o ✕ da barra chama: em "Motivos" ele só
+ * volta ao movimento; com algo preenchido, pergunta "Descartar lançamento?" antes de fechar. Em "Motivos", o ✓ da barra
+ * também volta ao movimento (o formulário do movimento não está na tela).
  * @param {{ empresaId: string, hoje: string, podeEntrada?: boolean, podeSaida?: boolean, podeAjuste?: boolean, onFechar: () => void,
- *   onEnviando?: (enviando: boolean) => void,
+ *   onEnviando?: (enviando: boolean) => void, pedidoDeFecharRef?: { current: null | (() => void) },
  *   edicao?: { tipo: 'entrada'|'saida'|'transferencia', documento: any } | null,
  *   copia?: { tipo: 'entrada'|'saida'|'transferencia', documento: any } | null,
  *   onLancado: (r: { tipo: string, entrada?: any, saida?: any, ajuste?: any, editada?: boolean }) => void }} props
  */
-export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada = true, podeSaida = false, podeAjuste = false, edicao = null, copia = null, onFechar, onLancado, onEnviando = undefined }) {
+export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada = true, podeSaida = false, podeAjuste = false, edicao = null, copia = null, onFechar, onLancado, onEnviando = undefined, pedidoDeFecharRef = undefined }) {
   const celular = useCelular();
   const tipos = tiposPermitidos({ entrada: podeEntrada, saida: podeSaida, ajuste: podeAjuste });
   const [tipo, setTipo] = useState(() => edicao?.tipo ?? copia?.tipo ?? tipos[0]?.value ?? TIPO_ENTRADA);
@@ -481,6 +487,9 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
   const [enviando, setEnviando] = useState(false);
   const [erroEnvio, setErroEnvio] = useState(/** @type {string|null} */ (null));
   const operacao = useRef(/** @type {{ conteudo: string, id: string } | null} */ (null));
+  // D-PROD-567: o que a tela tinha ao abrir; fechar com algo diferente disso pergunta antes de descartar.
+  const preenchido = JSON.stringify({ entrada, saida, ajuste, transf, motivoEdicao });
+  const inicial = useRef(preenchido);
 
   const editando = Boolean(edicao);
   const motivosQuery = useQuery({ queryKey: [...CHAVE_MOTIVOS, "ativos"], queryFn: () => listarMotivosEntrada({ ativos: true }), staleTime: 30 * 1000, enabled: podeEntrada && (!editando || tipo === TIPO_ENTRADA) });
@@ -617,11 +626,38 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
     onEnviando?.(enviando);
   }, [enviando, onEnviando]);
 
+  /** D-PROD-567: o ✕ (barra ou "Cancelar"): em Motivos, volta ao movimento; com algo preenchido, pergunta antes. */
+  const fecharComCuidado = async () => {
+    if (enviando) return;
+    if (modoMotivos) {
+      setModoMotivos(null);
+      return;
+    }
+    if (preenchido !== inicial.current) {
+      const descartar = await confirmar({
+        titulo: editando ? "Descartar edição?" : "Descartar lançamento?",
+        descricao: editando ? "As alterações feitas aqui serão perdidas." : "O que foi preenchido neste movimento será perdido.",
+        textoConfirmar: "Descartar",
+        textoCancelar: "Continuar editando",
+        perigo: true,
+      });
+      if (!descartar) return;
+    }
+    onFechar();
+  };
+  useEffect(() => {
+    if (!pedidoDeFecharRef) return undefined;
+    pedidoDeFecharRef.current = () => void fecharComCuidado();
+    return () => {
+      pedidoDeFecharRef.current = null;
+    };
+  });
+
   const totalEntrada = tipo === TIPO_ENTRADA ? totalDasLinhas(entrada.itens) : "";
 
   const rodape = modoMotivos ? null : (
     <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-[var(--ds-linha)] pt-3" data-testid="movimento-acoes">
-      <button type="button" className="tb-btn" onClick={onFechar} disabled={enviando} data-testid="movimento-cancelar">
+      <button type="button" className="tb-btn" onClick={() => void fecharComCuidado()} disabled={enviando} data-testid="movimento-cancelar">
         Cancelar
       </button>
       <button type="submit" form={FORMULARIO_NOVO_MOVIMENTO_ID} className="tb-btn tb-btn-green" disabled={enviando} data-testid="movimento-lancar">
@@ -643,6 +679,18 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
           <h2 className="mg-card-title" data-testid="movimento-titulo">{titulo}</h2>
         </div>
       )}
+      {/* D-PROD-567: em Motivos o formulário do movimento sai da tela; o ✓ da barra (submit deste id) volta ao movimento. */}
+      {modoMotivos ? (
+        <form
+          id={FORMULARIO_NOVO_MOVIMENTO_ID}
+          hidden
+          onSubmit={(e) => {
+            e.preventDefault();
+            setModoMotivos(null);
+          }}
+          data-testid="motivos-volta-ao-movimento"
+        />
+      ) : null}
       {modoMotivos === "entrada" ? (
         <CadastroMotivosEstoque
           titulo="Motivos de entrada"
@@ -873,7 +921,8 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                   testId="transferencia-origem"
                   // D-PROD-550: só os depósitos com registro de todos os produtos escolhidos (D-PROD-531).
                   chave={["estoque", "transferencia-origens", transf.itens.map((l) => `${l.produto?.id ?? ""}:${(l.produto?.locais_estoque_ids ?? []).join(",")}`).join("|")]}
-                  buscar={({ q, cursor, limit }) => listarOrigensDaTransferencia(transf.itens.map((l) => l.produto), { q, cursor, limit })}
+                  buscar={({ q, cursor, limit }) => listarOrigensDaTransferencia(transf.itens.map((l) => l.produto), { q, cursor, limit, empresaId })}
+                  textoSemOpcoes={transf.itens.filter((l) => l.produto).length > 1 ? "Nenhum depósito tem registro de todos estes produtos." : transf.itens.some((l) => l.produto) ? TEXTO_PRODUTO_SEM_DEPOSITO : undefined}
                   value={transf.origem}
                   onChange={(o) => mudarTransf({ origem: opcaoSimples(o), itens: transf.itens.map((l) => ({ ...l, lotes: null, confirmaVencido: false })) })}
                   obrigatorio
@@ -954,10 +1003,12 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                           = {Number(conta.quantidade).toLocaleString("pt-BR", { maximumFractionDigits: 4 })} {estoque}
                         </p>
                       ) : null}
-                      {/* D-PROD-282: a transferência leva o lote (e a validade) para o destino. D-PROD-310: os lotes são na unidade de estoque. */}
+                      {/* D-PROD-282: a transferência leva o lote (e a validade) para o destino. D-PROD-310: os lotes são na unidade de estoque.
+                          D-PROD-567: a quantidade já vai convertida, então a unidade é a de estoque do produto (nunca um "KG" fixo,
+                          que uma conversão "KG" do produto converteria de novo). */}
                       <CampoLotesSaida
                         empresaId={empresaId}
-                        linha={{ ...linha, deposito: transf.origem, unidade: "KG", quantidade: conta.unidade ? (conta.quantidade ? paraCampo(conta.quantidade) : "") : linha.quantidade }}
+                        linha={{ ...linha, deposito: transf.origem, unidade: sigla, quantidade: conta.unidade ? (conta.quantidade ? paraCampo(conta.quantidade) : "") : linha.quantidade }}
                         onMudar={(patch) => mudarLinha(patch)}
                         testId={`transferencia-lotes${sufixo}`}
                       />

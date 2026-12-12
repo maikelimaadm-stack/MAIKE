@@ -22,6 +22,7 @@ import {
 import { detalharEntradaEstoque, editarEntradaEstoque, excluirEntradaEstoque } from "@/services/estoqueEntradasService";
 import PreviaRecalculoExclusao from "@/components/estoque/PreviaRecalculoExclusao";
 import BotaoVoltar from "@/components/common/BotaoVoltar";
+import { invalidarEstoque } from "@/lib/invalidarEstoque";
 
 /** Chave do detalhe (prefixo `estoque`: o que invalida o estoque invalida o detalhe). */
 export const chaveDetalheEntrada = (/** @type {string|null} */ empresaId, /** @type {string|null} */ id) => ["estoque", "entrada", empresaId, id];
@@ -113,7 +114,7 @@ export default function JanelaEntradaEstoque({ entrada, empresaId, podeLancar, o
   }, [entrada?.acao, d, confirmada, podeLancar, id]);
 
   const atualizar = async () => {
-    await queryClient.invalidateQueries({ queryKey: ["estoque"] });
+    await invalidarEstoque(queryClient);
   };
 
   const abrirEdicao = () => {

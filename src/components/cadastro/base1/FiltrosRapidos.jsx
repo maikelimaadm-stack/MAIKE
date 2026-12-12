@@ -10,6 +10,7 @@ import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
 import MenuPresoAoCampo, { useMenuPresoAoCampo } from "@/components/common/MenuPresoAoCampo";
 import { useListaDoSistema } from "@/lib/nativo/listaDoSistema";
 import { listaDoSistemaDisponivel } from "@/lib/nativo/abasNativasIos";
+import { periodoDoAtalho } from "@/lib/periodoDosAtalhos";
 
 /**
  * Faixa de filtros rápidos do motor Base1 (D-PROD-164).
@@ -31,9 +32,10 @@ import { listaDoSistemaDisponivel } from "@/lib/nativo/abasNativasIos";
 /**
  * Filtro de PERÍODO que a tela controla (D-PROD-237): uma pílula só com "De" e "Até" (dias `aaaa-mm-dd`); a pílula
  * mostra o período escolhido ("Início 03/11 – 17/11"). A janela é rascunho até o ✓; período invertido avisa e não
- * aplica. `testId` prefixa os campos (`-de`, `-ate`) e o aviso (`-invertido`).
+ * aplica. `testId` prefixa os campos (`-de`, `-ate`) e o aviso (`-invertido`). `hoje` (D-PROD-567, opcional): o dia
+ * da fazenda (AAAA-MM-DD) de onde os atalhos "Hoje", "7 dias", "Este mês" e "Mês passado" contam; sem ele, o aparelho.
  * @typedef {{ id: string, tipo: 'periodo', rotulo: string, nome: string, de: string, ate: string,
- *   onChange: (periodo: { de: string, ate: string }) => void, coluna?: string, testId?: string }} FiltroDePeriodo
+ *   onChange: (periodo: { de: string, ate: string }) => void, coluna?: string, testId?: string, hoje?: string }} FiltroDePeriodo
  */
 /** @typedef {FiltroDeEscolha | FiltroDePeriodo} FiltroDaTela */
 /** @type {React.Context<FiltroDaTela[]>} */
@@ -645,32 +647,12 @@ export function JanelaDoPeriodo({ filtro, onAplicar, onCancelar, semRodape = fal
       />
     </label>
   );
+  // D-PROD-567: os atalhos contam do dia da FAZENDA (`filtro.hoje`), não do relógio do aparelho.
   const atalhoPeriodo = (/** @type {'hoje'|'7d'|'mes'|'mesPassado'} */ qual) => {
-    const hoje = new Date();
-    const iso = (/** @type {Date} */ d) => {
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, "0");
-      const day = String(d.getDate()).padStart(2, "0");
-      return `${y}-${m}-${day}`;
-    };
-    if (qual === "hoje") {
-      const h = iso(hoje);
-      setDe(h);
-      setAte(h);
-    } else if (qual === "7d") {
-      const ini = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - 6);
-      setDe(iso(ini));
-      setAte(iso(hoje));
-    } else if (qual === "mes") {
-      const ini = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
-      setDe(iso(ini));
-      setAte(iso(hoje));
-    } else if (qual === "mesPassado") {
-      const ini = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1);
-      const fim = new Date(hoje.getFullYear(), hoje.getMonth(), 0);
-      setDe(iso(ini));
-      setAte(iso(fim));
-    }
+    const periodo = periodoDoAtalho(qual, filtro.hoje);
+    if (!periodo) return;
+    setDe(periodo.de);
+    setAte(periodo.ate);
   };
   return (
     <>

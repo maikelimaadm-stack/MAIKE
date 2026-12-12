@@ -11,6 +11,22 @@ import { dividirArredondar, lerNumeroLocal, multiplicarArredondar } from './dinh
 const LOCALE_ENTRADA = 'pt-BR';
 const LIMITES_ENTRADA = Object.freeze({ inteiros: 10, casas: 4 });
 
+/**
+ * D-PROD-567 — o texto digitado na quantidade manual de um lote, no formato das quantidades de lote (pt-BR, vírgula
+ * decimal). O teclado do aparelho pode mandar ponto ou vírgula como decimal: os dois valem ("1.5" e "1,5" → "1,5"),
+ * e o ponto nunca some (antes "1.5" virava "15"). Com vírgula no texto, o ponto é o separador de milhar e sai
+ * ("1.234,5" → "1234,5"); só com pontos, um ponto é o decimal e dois ou mais são milhar ("1.234.567" → "1234567").
+ * Fora dígitos, ponto e vírgula, nada fica.
+ * @param {unknown} digitado @returns {string}
+ */
+export const textoDaQuantidadeDoLote = (digitado) => {
+  const limpo = String(digitado ?? '').replace(/[^0-9.,]/g, '');
+  if (limpo.includes(',')) return limpo.replace(/\./g, '');
+  const pontos = (limpo.match(/\./g) ?? []).length;
+  if (pontos === 1) return limpo.replace('.', ',');
+  return limpo.replace(/\./g, '');
+};
+
 /** Dias de antecedência do aviso "vence em N dias" (o mesmo do servidor). */
 export const DIAS_AVISO_VENCIMENTO = 30;
 

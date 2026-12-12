@@ -145,6 +145,8 @@ export const corpoDoCartaoSaldo = (item) => {
 
 /**
  * D-PROD-397: nos cartões, tocar duas vezes (ou Enter) NÃO abre nada; a tabela continua abrindo os Movimentos.
+ * D-PROD-567: os cartões (o padrão no celular) também levam o ⚡ da linha, com "Ver movimentos" e "Ver lotes e validade":
+ * sem ele, no celular não havia caminho para essas telas.
  * @param {any} props
  */
 export default function TabelaSaldoEstoque(props) {
@@ -169,7 +171,7 @@ export default function TabelaSaldoEstoque(props) {
       emptyText={props.emptyText}
       isLoading={props.isLoading}
       onOpen={emCartoes ? undefined : props.onOpen}
-      renderAcoesDaLinha={emCartoes ? undefined : props.renderAcoesDaLinha}
+      renderAcoesDaLinha={props.renderAcoesDaLinha}
       cardsBody={corpoDoCartaoSaldo}
       cardsSeparador={emCartoes ? separador : undefined}
       showConfigColunas={props.showConfigColunas}
