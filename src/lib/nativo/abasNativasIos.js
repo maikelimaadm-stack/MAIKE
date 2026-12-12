@@ -225,6 +225,13 @@ let temEsmaecer = false;
 let temMenu = false;
 /** D-PROD-564 — a lista do app instalado desenha linhas com a chave liga/desliga do sistema? */
 let temChave = false;
+/** D-PROD-568 — o app instalado tem a caixa de confirmação do sistema com o botão vermelho de excluir? */
+let temDialogo = false;
+
+/** O app do iPhone instalado tem a caixa de confirmação do sistema com o botão vermelho de excluir (D-PROD-568)? */
+export function dialogoDoSistemaDisponivel() {
+  return temDialogo;
+}
 
 /** O app do iPhone instalado abre o pop-up do sistema preso a um botão (D-PROD-505)? */
 export function menuDoSistemaDisponivel() {
@@ -256,6 +263,7 @@ export function conferirRecursosNativos() {
       temEsmaecer = Number(r?.esmaecer) >= 1;
       temMenu = Number(r?.menu) >= 1;
       temChave = Number(r?.chave) >= 1;
+      temDialogo = Number(r?.dialogo) >= 1;
       return temLista;
     })
     .catch(() => {
@@ -263,6 +271,7 @@ export function conferirRecursosNativos() {
       temEsmaecer = false;
       temMenu = false;
       temChave = false;
+      temDialogo = false;
       return false;
     });
 }
@@ -274,6 +283,12 @@ export const atualizarListaNativa = (troca) => NavegacaoNativa.atualizarLista(tr
 export const fecharListaNativa = () => NavegacaoNativa.fecharLista();
 /** @param {Record<string, unknown>} pedido `{ titulo, opcoes, x, y, largura, altura }` → `{ id }` | `{ cancelou }` */
 export const abrirMenuNativo = (pedido) => NavegacaoNativa.abrirMenu(pedido);
+/**
+ * D-PROD-568 — a caixa de confirmação (ou de aviso) do sistema.
+ * @param {{ titulo: string, mensagem: string, textoConfirmar: string, textoCancelar: string, destrutivo: boolean,
+ *   soInformar: boolean }} pedido → `{ confirmou }`
+ */
+export const confirmarNoSistema = (pedido) => NavegacaoNativa.confirmar(pedido);
 
 /**
  * @param {{ aoMarcar: (ids: string[]) => void, aoPesquisar: (texto: string) => void, aoPedirMais: () => void,
