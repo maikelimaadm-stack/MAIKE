@@ -18,6 +18,7 @@ import LancField from "@/components/cadastro/base1/LancField";
 import { Cartao, Nota } from "@/components/lotes/LancLotePadrao";
 import EscolhaPasto from "@/components/lotes/EscolhaPasto";
 import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
+import B1HoraPicker from "@/components/cadastro/base1/B1HoraPicker";
 import VisualizadorDeFotos from "@/components/tarefas/VisualizadorDeFotos";
 import { ROTULO_FOTO_GUARDADA } from "@/components/tarefas/FotosTarefaGaleria";
 import useFotosGuardadasDaTarefa from "@/hooks/useFotosGuardadasDaTarefa";
@@ -544,7 +545,7 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
         {/* D-PROD-398: a hora do prazo (opcional) só aparece com a data. */}
         {formData.data_prevista ?
           <FL label="Hora do prazo (opcional)" dataField="hora_prevista">
-            <Input type="time" value={formData.hora_prevista || ""} onChange={(e) => setFormData((prev) => ({ ...prev, hora_prevista: horaValida(e.target.value) }))} className={LL_CTL} aria-label="Hora do prazo" />
+            <B1HoraPicker value={formData.hora_prevista || ""} onChange={(valor) => setFormData((prev) => ({ ...prev, hora_prevista: horaValida(valor) }))} className={LL_CTL} aria-label="Hora do prazo" />
           </FL> : null
         }
         </div>
