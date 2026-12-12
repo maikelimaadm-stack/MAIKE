@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Plus } from "lucide-react";
 
@@ -6,6 +6,9 @@ import { Plus } from "lucide-react";
  * Botão flutuante de ações no celular (Speed Dial, `.mk-dial` do modelo visual de referência): abre leque de ações
  * com véu. D-PROD-549: ao rolar a lista para baixo, o botão de Novo e a cápsula em cima dele somem; ao rolar para cima
  * (ou voltar ao topo), aparecem de novo. Com o leque aberto, nada some.
+ * D-PROD-568: a altura real da pilha (cápsula + botão de Novo) vai para `--mk-altura-da-pilha` na raiz: a lista em
+ * cartões usa esse número como folga no fim da rolagem. Numa lista curta (que não rola, e onde a pilha nunca some) a
+ * pilha não cobre a quantidade e o valor à direita do último cartão.
  *
  * @param {{
  *   acoes: Array<{ key: string, label: string, icon: React.ReactNode, tone?: string, onSelect: () => void }>,
@@ -18,6 +21,28 @@ import { Plus } from "lucide-react";
 export default function CadastroMobileDial({ acoes, rotulo = "Ações", extras = null, acimaDaSelecao = false }) {
   const [aberto, setAberto] = useState(false);
   const [recolhido, setRecolhido] = useState(false);
+  const baseRef = useRef(/** @type {HTMLDivElement | null} */ (null));
+  const temPilha = Boolean(acoes?.length || extras);
+
+  // D-PROD-568: mede a pilha e publica a altura para a folga da lista (sem medida, a folga fica a de antes).
+  useLayoutEffect(() => {
+    const base = baseRef.current;
+    const raiz = typeof document === "undefined" ? null : document.documentElement;
+    if (!base || !raiz) return undefined;
+    const publicar = () => {
+      const altura = Math.ceil(base.getBoundingClientRect().height);
+      if (altura > 0) raiz.style.setProperty("--mk-altura-da-pilha", `${altura}px`);
+      else raiz.style.removeProperty("--mk-altura-da-pilha");
+    };
+    publicar();
+    const Observador = typeof window === "undefined" ? undefined : window.ResizeObserver;
+    const observador = Observador ? new Observador(publicar) : null;
+    observador?.observe(base);
+    return () => {
+      observador?.disconnect();
+      raiz.style.removeProperty("--mk-altura-da-pilha");
+    };
+  }, [temPilha]);
 
   useEffect(() => {
     const pos = new WeakMap();
@@ -90,7 +115,7 @@ export default function CadastroMobileDial({ acoes, rotulo = "Ações", extras =
             </span>
           </button>
         ))}
-        <div className="mk-dial__base">
+        <div className="mk-dial__base" ref={baseRef}>
           {extras ? (
             <div className="mk-dial__extras" data-testid="mk-dial-extras">
               {extras}
