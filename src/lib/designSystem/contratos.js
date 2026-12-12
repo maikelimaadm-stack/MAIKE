@@ -32,7 +32,6 @@ export const CONTRATOS_DS = Object.freeze([
   contrato('field-ui', 'entrada', 'Input / Textarea (ui)', 'src/components/ui/input.jsx e textarea.jsx', 'só marcação data-ds; valor, onChange e classes .ds-campo intactos', 'G4 marcação; sem pressão (campo)', { 'data-ds-interaction': 'field' }),
   contrato('select-ui', 'entrada', 'Select (ui) — conteúdo', 'src/components/ui/select.jsx', 'só marcação data-ds na lista; lista do sistema no celular intacta', 'G4 duração central', { 'data-ds-surface': 'overlay' }),
   contrato('sheet', 'superficie', 'Sheet (ui)', 'src/components/ui/sheet.jsx', 'focus trap, Escape e título; marcação no overlay e no conteúdo', 'G4 duração central e Reduce Motion', { 'data-ds-surface': 'overlay' }),
-  contrato('alert-dialog', 'superficie', 'Alert dialog (ui)', 'src/components/ui/alert-dialog.jsx', 'foco inicial, Escape e confirmação; marcação no overlay e no conteúdo', 'G4 duração central e Reduce Motion', { 'data-ds-surface': 'overlay' }),
   contrato('tooltip', 'superficie', 'Tooltip (ui)', 'src/components/ui/tooltip.jsx', 'só marcação data-ds no conteúdo', 'G4 duração central', { 'data-ds-surface': 'overlay' }),
   contrato('progress', 'estado', 'Estados / transições', 'src/components/ui/progress.jsx', 'carregando, erro, disabled; redução de movimento', 'G4 duração central', { 'data-ds-surface': 'progress' }),
 ]);

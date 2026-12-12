@@ -109,7 +109,7 @@ describe('contratos verificáveis e unidades dos tokens',()=>{
 });
 describe('plataformas: contratos novos e tokens por perfil',()=>{
   it('contratos migrados do legado existem e têm atributos data-ds',()=>{
-    for(const id of ['field-ui','select-ui','sheet','alert-dialog','tooltip']){const c=CONTRATOS_DS.find(x=>x.id===id);expect(c,id).toBeTruthy();expect(Object.keys(c.atributos).length).toBeGreaterThan(0);}
+    for(const id of ['field-ui','select-ui','sheet','tooltip']){const c=CONTRATOS_DS.find(x=>x.id===id);expect(c,id).toBeTruthy();expect(Object.keys(c.atributos).length).toBeGreaterThan(0);}
   });
   it('ds-plataformas.css é importado em index.css e não declara cor literal',()=>{
     expect(readFileSync('src/index.css','utf8')).toContain('ds-plataformas.css');
