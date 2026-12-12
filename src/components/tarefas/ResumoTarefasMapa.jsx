@@ -4,6 +4,7 @@ import { ClipboardList, MessageSquare, Paperclip, Plus } from "lucide-react";
 import CascaDetalhe from "@/components/mapa/detalhes-lote/CascaDetalhe";
 import { Abas, Busca, Chip, Item, Kpis, ListaItens, RodapePilulas, Segmentado, Vazio } from "@/components/mapa/detalhes-lote/blocos";
 import { STATUS_TAREFA, estaAtrasada, normalizarStatus, textoDoPrazo } from "@/lib/tarefas/regrasDaTarefa";
+import { hojeNoFuso } from "@/lib/diaCivil";
 import { ehMinhaTarefa } from "@/lib/tarefas/permissoesDaTarefa";
 
 /*
@@ -62,20 +63,43 @@ const gravarPreferencia = (pref) => {
 /** Texto sem acento e em minúsculas, para a busca. @param {unknown} v */
 const semAcento = (v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-/** O dia de hoje no aparelho (AAAA-MM-DD). */
-const hojeNoAparelho = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+/** O fuso quando a fazenda não diz o dela: o mesmo `FUSO_PADRAO_TAREFA` das regras da tarefa (e do servidor). */
+const FUSO_PADRAO = "America/Sao_Paulo";
+
+/**
+ * D-PROD-567 — o meio-dia de `dia` (AAAA-MM-DD) no fuso da fazenda, em ms (a mesma conta de hora de parede de
+ * `estaAtrasada`). Fuso inválido: o padrão das tarefas.
+ * @param {string} dia @param {string} fuso
+ */
+export const meioDiaNoFuso = (dia, fuso) => {
+  const base = Date.parse(`${dia}T12:00:00Z`);
+  if (Number.isNaN(base)) return NaN;
+  /** @param {string} timeZone */
+  const parede = (timeZone) => {
+    const p = Object.fromEntries(
+      new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" })
+        .formatToParts(new Date(base))
+        .map((x) => [x.type, x.value])
+    );
+    return Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day), Number(p.hour), Number(p.minute), Number(p.second));
+  };
+  let local;
+  try {
+    local = parede(fuso);
+  } catch {
+    local = parede(FUSO_PADRAO);
+  }
+  return base - (local - base);
 };
 
 /**
- * A hora usada para "atrasada". Com `hoje` igual ao dia do aparelho, vale o relógio (a hora do prazo conta); com
- * outro dia (a fazenda em outro fuso, ou um teste), vale o meio-dia desse dia.
- * @param {string | undefined} hoje @param {number} agoraMs
+ * A hora usada para "atrasada". Com `hoje` igual ao dia de agora NO FUSO DA FAZENDA, vale o relógio (a hora do prazo
+ * conta); com outro dia (um teste), vale o meio-dia desse dia no fuso da fazenda (D-PROD-567: antes, -03:00 fixo).
+ * @param {string | undefined} hoje @param {number} agoraMs @param {string} fuso
  */
-const momentoDeReferencia = (hoje, agoraMs) => {
-  if (!hoje || hoje === hojeNoAparelho()) return agoraMs;
-  const meioDia = Date.parse(`${hoje}T12:00:00-03:00`);
+const momentoDeReferencia = (hoje, agoraMs, fuso) => {
+  if (!hoje || hoje === hojeNoFuso(fuso, new Date(agoraMs))) return agoraMs;
+  const meioDia = meioDiaNoFuso(hoje, fuso);
   return Number.isNaN(meioDia) ? agoraMs : meioDia;
 };
 
@@ -91,12 +115,13 @@ const nomesDosResponsaveis = (t) => {
  * @param {any} t
  * @param {(p: string) => string} prioridadeDe
  * @param {number} agoraMs
+ * @param {string} fuso o fuso da fazenda (D-PROD-567)
  */
-const descrever = (t, prioridadeDe, agoraMs) => {
+const descrever = (t, prioridadeDe, agoraMs, fuso) => {
   const status = normalizarStatus(t?.status || PENDENTE) || PENDENTE;
   const aberta = status !== CONCLUIDA && status !== CANCELADA;
   const prazo = textoDoPrazo(t);
-  const atrasada = aberta && estaAtrasada(t, agoraMs);
+  const atrasada = aberta && estaAtrasada(t, agoraMs, fuso);
   const prioridade = prioridadeDe(t?.prioridade || "Média");
   // Prazo para ordenar: dia + hora (sem hora = fim do dia).
   const ordemPrazo = String(t?.data_prevista || "").slice(0, 10) ? `${String(t.data_prevista).slice(0, 10)} ${t?.hora_prevista || "99:99"}` : "";
@@ -147,6 +172,7 @@ function RotuloAba({ nome, n }) {
  *   onNova?: (() => void) | null,
  *   prioridadeDe: (p: string) => string,
  *   hoje?: string,
+ *   fuso?: string | null,
  *   agora?: number,
  *   usuarioId?: string | null,
  *   titulo?: string,
@@ -155,8 +181,9 @@ function RotuloAba({ nome, n }) {
  * }} props
  *   `usuarioId`: a conta de quem usa (para "Minhas tarefas"); sem ela, o filtro não aparece.
  *   `agora`: o relógio (ms) — só para testes; sem ele, o do aparelho (conferido a cada minuto).
+ *   `fuso`: o fuso da fazenda (`Empresa.fuso_horario`, D-PROD-567); sem ele, o padrão das tarefas (o do servidor).
  */
-export default function ResumoTarefasMapa({ tarefas, onAbrir, onNova = null, prioridadeDe, hoje, agora, usuarioId = null, titulo = "Tarefas", sub = "", anim = null }) {
+export default function ResumoTarefasMapa({ tarefas, onAbrir, onNova = null, prioridadeDe, hoje, fuso = null, agora, usuarioId = null, titulo = "Tarefas", sub = "", anim = null }) {
   const [pref, setPref] = React.useState(lerPreferencia);
   const [busca, setBusca] = React.useState("");
   const mudarPref = (/** @type {Partial<{ aba: string, quem: "minhas" | "todas" }>} */ parte) => {
@@ -176,11 +203,12 @@ export default function ResumoTarefasMapa({ tarefas, onAbrir, onNova = null, pri
     const id = window.setInterval(() => setRelogio(Date.now()), 60 * 1000);
     return () => window.clearInterval(id);
   }, [agora]);
-  const agoraMs = typeof agora === "number" ? agora : momentoDeReferencia(hoje, relogio);
+  const fusoDaFazenda = fuso || FUSO_PADRAO;
+  const agoraMs = typeof agora === "number" ? agora : momentoDeReferencia(hoje, relogio, fusoDaFazenda);
 
   const todas = React.useMemo(
-    () => (Array.isArray(tarefas) ? tarefas : []).map((t) => descrever(t, prioridadeDe, agoraMs)),
-    [tarefas, prioridadeDe, agoraMs]
+    () => (Array.isArray(tarefas) ? tarefas : []).map((t) => descrever(t, prioridadeDe, agoraMs, fusoDaFazenda)),
+    [tarefas, prioridadeDe, agoraMs, fusoDaFazenda]
   );
   // Filtros que valem para todas as abas (os números das abas contam o que a pessoa vê).
   const visiveis = React.useMemo(() => {

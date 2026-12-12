@@ -2169,10 +2169,10 @@ export default function MapaGeral({ ativo = true } = {}) {
         lotes={telaTarefa === 'lista' && localDasTarefas ? [{ nome: localDasTarefas }] : []}
         largo somenteLeitura={!(formularioTarefa && telaTarefa === 'lista')} popupDesde="tablet">
           {telaTarefa === 'detalhes' ?
-          selectedTarefa && <DetalhesTarefaMapa key={selectedTarefa.id} tarefa={selectedTarefa} hoje={hoje} anim={animTelaTarefa}
+          selectedTarefa && <DetalhesTarefaMapa key={selectedTarefa.id} tarefa={selectedTarefa} hoje={hoje} fuso={fusoFazenda} anim={animTelaTarefa}
             onVoltar={showTarefas ? () => {setAnimTelaTarefa('voltar');setShowDetalhesTarefa(false);if (podeUsarTarefasMapa) refetchTarefas();} : null}
             onExcluida={() => {setAnimTelaTarefa('voltar');setShowDetalhesTarefa(false);setSelectedTarefa(null);if (podeUsarTarefasMapa) refetchTarefas();}} onRequestSelectLocation={handleRequestSelectTaskLocation} onSaved={(updated) => {if (updated) setSelectedTarefa(updated);if (podeUsarTarefasMapa) refetchTarefas();}} /> :
-          <TarefasMapaPanel hoje={hoje} anim={animTelaTarefa} onAbrirTarefa={abrirTarefaDaLista} onNovaTarefa={novaTarefaAqui}
+          <TarefasMapaPanel hoje={hoje} fuso={fusoFazenda} anim={animTelaTarefa} onAbrirTarefa={abrirTarefaDaLista} onNovaTarefa={novaTarefaAqui}
             formulario={formularioTarefa} onFormularioChange={setFormularioTarefa}
             areaId={tarefasContext.areaId} areaNome={tarefasContext.areaNome} loteId={tarefasContext.loteId} loteNome={tarefasContext.loteNome} pontoSuplId={tarefasContext.pontoSuplId} initialCoordinates={tarefasContext.initialCoordinates} initialDraft={tarefasContext.initialDraft} onRequestSelectLocation={handleRequestSelectTaskLocation} onClose={() => {setShowTarefas(false);setShowDetalhesTarefa(false);setTarefasContext({});if (podeUsarTarefasMapa) refetchTarefas();}} />
           }

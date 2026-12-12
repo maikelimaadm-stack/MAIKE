@@ -162,7 +162,7 @@ function ListaDoMapa({ dados, fazenda, onFechar }) {
           anim={anim}
           onVoltar={() => ir("lista", "voltar")}
           onEditar={(item) => {
-            setEdicao(lancamentoDeEdicao(item, dados.tipos));
+            setEdicao(lancamentoDeEdicao(item, dados.tipos, dados.hoje));
             ir("lista", "voltar");
           }}
         />
@@ -180,6 +180,8 @@ function ListaDoMapa({ dados, fazenda, onFechar }) {
           onAbrir={(i) => ir({ lancada: i }, "empurrar")}
           comPasto
           carregando={dados.carregandoProcessos}
+          falhou={dados.falhouLancadas}
+          onTentarDeNovo={dados.tentarDeNovo}
           onLancar={permissoes.lancar ? () => ir("nova", "empurrar") : null}
         />
       </CascaDetalhe>

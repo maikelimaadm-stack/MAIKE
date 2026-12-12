@@ -52,7 +52,7 @@ export default function LancarAtividade() {
         ) : null}
       </div>
       <div className="mk-ll">
-        <ListaDeLancadas itens={itens} filtro={filtro} onFiltro={setFiltro} onAbrir={setLancada} comPasto carregando={dados.carregandoProcessos} onLancar={permissoes.lancar ? () => setNovaAberta(true) : null} />
+        <ListaDeLancadas itens={itens} filtro={filtro} onFiltro={setFiltro} onAbrir={setLancada} comPasto carregando={dados.carregandoProcessos} falhou={dados.falhouLancadas} onTentarDeNovo={dados.tentarDeNovo} onLancar={permissoes.lancar ? () => setNovaAberta(true) : null} />
       </div>
 
       <LancLoteDialogo open={Boolean(lancada)} onOpenChange={(v) => (v ? null : setLancada(null))} titulo="Lançamento" largo somenteLeitura popupDesde="tablet">
@@ -64,7 +64,7 @@ export default function LancarAtividade() {
             onVoltar={() => setLancada(null)}
             onEditar={(item) => {
               setLancada(null);
-              setEdicao(lancamentoDeEdicao(item, dados.tipos));
+              setEdicao(lancamentoDeEdicao(item, dados.tipos, dados.hoje));
             }}
           />
         ) : null}

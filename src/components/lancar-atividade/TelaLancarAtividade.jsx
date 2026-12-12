@@ -39,6 +39,8 @@ import {
   q4,
   quantidadeDaLinha,
   subDoProduto,
+  diaBr,
+  textosDoMedidor,
 } from "@/components/lancar-atividade/regrasDaTela";
 
 /**
@@ -206,7 +208,14 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
   const feitos = planejado ? (etapa?.apontamentos ?? []).reduce((/** @type {number} */ t, /** @type {any} */ a) => t + (Number(a.quantidade) || 0), 0) : 0;
   const tipoNome = String(etapa?.tipo_atividade_nome || lancamento.tipoNome || "Atividade").toUpperCase();
 
-  const [data, setData] = useState(() => (editando ? apontamento?.data : processo?.hoje || hojeNoFuso(null)) || "");
+  // D-PROD-567: "hoje" é o da fazenda (o fuso da empresa, o mesmo do servidor); a data começa nele e não passa dele.
+  const hoje = (dados.fuso ? dados.hoje : null) || processo?.hoje || dados.hoje || hojeNoFuso(null) || "";
+  const [data, setData] = useState(() => (editando ? apontamento?.data : hoje) || "");
+  const [dataMexida, setDataMexida] = useState(false);
+  useEffect(() => {
+    // O fuso da fazenda chegou depois (ou o dia virou): a data que a tela trouxe acompanha, se a pessoa não mexeu.
+    if (!editando && !dataMexida && hoje && data !== hoje) setData(hoje);
+  }, [editando, dataMexida, hoje, data]);
   const [quantidade, setQuantidade] = useState(() => (editando ? numeroNoCampo(apontamento?.quantidade) : falta ? numeroNoCampo(falta) : ""));
   const [terminouManual, setTerminouManual] = useState(/** @type {boolean|null} */ (editando ? apontamento?.concluiu_etapa === true : null));
   const [observacao, setObservacao] = useState(() => (editando ? apontamento?.observacao || "" : ""));
@@ -231,6 +240,7 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
   const numero = parseDecimalPtBR(quantidade);
   const terminouAuto = falta !== null && numero !== null && numero >= falta - 1e-9;
   const terminou = terminouManual ?? terminouAuto;
+  const passaDoPasto = !semAreas && emHa && tamanhoHa !== null && numero !== null && numero > tamanhoHa + 1e-9;
 
   // As doses previstas da etapa, com a unidade delas (para a conta dose × ha quando o produto é escolhido de novo).
   const doses = useMemo(
@@ -382,7 +392,11 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
     setErro(null);
     /** @type {string[]} */
     const faltando = [];
-    if (!ehDiaValido(data)) faltando.push("data");
+    // A data gravada do lançamento em edição fica como veio (quem confere é o servidor); escolher dia futuro não vale.
+    const dataFutura = ehDiaValido(data) && Boolean(hoje) && data > hoje && !(editando && data === apontamento?.data);
+    if (!ehDiaValido(data) || dataFutura) faltando.push("data");
+    // D-PROD-567: a área maior que o pasto (o servidor recusa) não deixa enviar; a nota vermelha diz o tamanho.
+    if (!planejado && passaDoPasto) faltando.push("quantidade");
     if (novoSemPlano && semAreas && !centro.id) faltando.push("centro");
     if (novoSemPlano && !semAreas && (!areaIds.length || semTamanho.length)) faltando.push("pastos");
     // A área é opcional (D-PROD-531): vazia vai `null`; digitada, tem de ser um número maior que zero.
@@ -397,6 +411,7 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
     if (vaiMaquinas) maquinas.forEach((m, k) => faltandoNaMaquina(m, k, contaDaMaquina(m, leituras.get(String(m.bem_id)), CONTA_EDITAVEL), HORAS_OPCIONAIS).length && faltando.push(`maquinas.${k}`));
     if (vaiPessoas) pessoas.forEach((p, k) => faltandoNaPessoa(p, k).length && faltando.push(`mao_de_obra.${k}`));
     setInvalidos(faltando);
+    if (dataFutura) setErro(`A data não pode ser depois de hoje (${diaBr(hoje)}).`);
     if (faltando.length) return;
     /** @type {Record<string, any>} */
     const corpo = { data, quantidade: numero, observacao: observacao.trim() ? observacao.trim().toUpperCase() : null };
@@ -432,7 +447,8 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
       });
     }
     if (vaiPessoas) corpo.mao_de_obra = pessoas.map((p) => ({ parceiro_id: p.parceiro_id, unidade: p.unidade, quantidade: p.quantidade }));
-    if (corpo.produtos || corpo.maquinas || corpo.mao_de_obra || varios) corpo.operation_id = operationId;
+    // D-PROD-567: a chave de repetição vai sempre (também sem recursos): a resposta perdida e o ✓ de novo não gravam duas vezes.
+    corpo.operation_id = operationId;
     const onde_ = novoSemPlano ? { onde, areaId: semAreas ? "" : areaIds[0] ?? "", areaIds: semAreas ? [] : areaIds, centroCustoId: semAreas ? centro.id : null } : {};
     dados.salvar.mutate(
       { ...lancamento, ...onde_, dados: corpo },
@@ -492,7 +508,6 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
       ? "Sem planejamento · Sem áreas"
       : "Sem planejamento";
   const alvo = falta ?? tamanhoHa;
-  const passaDoPasto = !semAreas && emHa && tamanhoHa !== null && numero !== null && numero > tamanhoHa + 1e-9;
   const sobra = falta !== null && numero !== null ? Math.max(0, q4(falta - numero)) : falta;
 
   return (
@@ -533,7 +548,7 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
           avisoPastos={semTamanho.length ? `${semTamanho.map((/** @type {any} */ a) => String(a.nome || "").toUpperCase()).join(", ")} sem o tamanho. Com vários pastos, cada um precisa do tamanho.` : null}
         />
       ) : null}
-      <CardData rotulo="Data" value={data} onChange={(v) => { setData(v); setInvalidos((p) => p.filter((c) => c !== "data")); }} />
+      <CardData rotulo="Data" value={data} max={hoje || undefined} onChange={(v) => { setData(v); setDataMexida(true); setInvalidos((p) => p.filter((c) => c !== "data")); }} />
       <Cartao titulo={semAreas ? (emHa ? "Quantidade feita (ha)" : "Quantidade feita") : emHa ? "Área feita (ha)" : "Quantidade feita"}>
         <div className="mk-ati__de">
           <CampoNumero rotulo={emHa && !semAreas ? "Área feita" : "Quantidade"} placeholder="Opcional" valor={quantidade} onMudar={(v) => { setQuantidade(v); setInvalidos((p) => p.filter((c) => c !== "quantidade")); }} erro={invalidos.includes("quantidade")} testId="atividade-area" />
@@ -590,6 +605,8 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
           <div className="mk-ati__linhas">
             {maquinas.map((m, k) => {
               const conta = contaDaMaquina(m, leituras.get(String(m.bem_id)), CONTA_EDITAVEL);
+              // D-PROD-567: "Sem horas" só no horímetro; odômetro e ciclos dizem "Sem leitura".
+              const medidor = textosDoMedidor(leituras.get(String(m.bem_id))?.info?.medidor_tipo || (dados.maquinas ?? []).find((/** @type {any} */ x) => String(x.id) === String(m.bem_id))?.medidor_tipo, conta.unidade);
               const marcado = invalidos.includes(`maquinas.${k}`);
               const faltaHora = faltandoNaMaquina(m, k, conta, HORAS_OPCIONAIS).length > 0;
               const implemento = m.implemento_bem_id ? ` · + ${String(m.implemento_nome || "implemento").toUpperCase()}` : "";
@@ -598,7 +615,7 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
                 : faltaHora
                   ? "Confira a hora"
                   : conta.semHoras
-                    ? `Sem horas${implemento}`
+                    ? `${medidor.sem}${implemento}`
                     : m.implemento_bem_id
                       ? `+ ${String(m.implemento_nome || "implemento").toUpperCase()}`
                       : "Só a máquina";

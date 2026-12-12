@@ -6,8 +6,12 @@ import { ultimoAvulsoDoPastoETipo, ultimoLancamentoDaEtapa } from "@/domain/ativ
  * lançamento). Funções puras: a tela e o fluxo reutilizável usam as mesmas.
  */
 
-/** O planejamento com o "hoje" da fazenda (o da lista; sem ele, o do aparelho). @param {any} processo */
-export const comHoje = (processo) => ({ ...processo, hoje: processo?.hoje || hojeNoFuso(null) || "" });
+/**
+ * O planejamento com o "hoje" da fazenda. D-PROD-567: `hoje` é o dia no fuso da fazenda (`useHojeDaFazenda`); sem ele,
+ * o da lista do servidor; sem os dois, o do aparelho.
+ * @param {any} processo @param {string|null} [hoje]
+ */
+export const comHoje = (processo, hoje = null) => ({ ...processo, hoje: hoje || processo?.hoje || hojeNoFuso(null) || "" });
 
 /** A etapa do formulário para um lançamento sem planejamento: não tem ordem nem terminou; pede produto, máquina e mão de obra. @param {{nome: string, medido_em?: string}} tipo */
 export const etapaAvulsa = (tipo) => ({
@@ -20,12 +24,12 @@ export const etapaAvulsa = (tipo) => ({
   produtos_previstos: [],
 });
 
-/** Lançar uma etapa pendente do planejamento. @param {any} item (uma linha de `agruparEtapasPendentes`) */
-export const lancamentoDoPlanejamento = (item) => ({
+/** Lançar uma etapa pendente do planejamento. @param {any} item (uma linha de `agruparEtapasPendentes`) @param {string|null} [hoje] o dia da fazenda */
+export const lancamentoDoPlanejamento = (item, hoje = null) => ({
   tipo: "lancar",
   origem: "planejamento",
   chave: `lancar-${item.chave}`,
-  processo: comHoje(item.processo),
+  processo: comHoje(item.processo, hoje),
   etapa: item.etapa,
   processoId: item.processo.id,
   etapaId: item.etapa.id,
@@ -35,13 +39,13 @@ export const lancamentoDoPlanejamento = (item) => ({
 /**
  * Lançar sem planejamento: o tipo e, se veio de um pasto, o pasto (a tela abre em "Com áreas" com ele). D-PROD-561:
  * sem pasto, `onde` diz como a tela abre ("com_areas", sem pasto escolhido, ou "sem_areas", com o centro de custo).
- * @param {{ area?: any, tipo: any, onde?: string }} escolha @param {any[]} avulsos
+ * @param {{ area?: any, tipo: any, onde?: string }} escolha @param {any[]} avulsos @param {string|null} [hoje] o dia da fazenda (D-PROD-567)
  */
-export const lancamentoSemPlanejamento = ({ area = null, tipo, onde = "com_areas" }, avulsos) => ({
+export const lancamentoSemPlanejamento = ({ area = null, tipo, onde = "com_areas" }, avulsos, hoje = null) => ({
   tipo: "lancar",
   origem: "avulsa",
   chave: `avulsa-${area?.id ?? onde}-${tipo.id}-${Date.now()}`,
-  processo: { area_nome: area?.nome || "", hoje: hojeNoFuso(null) || "", area_trabalhada_ha: null },
+  processo: { area_nome: area?.nome || "", hoje: hoje || hojeNoFuso(null) || "", area_trabalhada_ha: null },
   etapa: etapaAvulsa(tipo),
   areaId: area ? String(area.id) : "",
   onde: area ? "com_areas" : onde,
@@ -49,14 +53,14 @@ export const lancamentoSemPlanejamento = ({ area = null, tipo, onde = "com_areas
   ultimo: area ? ultimoAvulsoDoPastoETipo(avulsos, String(area.id), String(tipo.id)) : null,
 });
 
-/** Editar um lançamento da lista (planejamento ou sem planejamento). @param {any} item @param {any[]} tipos */
-export const lancamentoDeEdicao = (item, tipos) => {
+/** Editar um lançamento da lista (planejamento ou sem planejamento). @param {any} item @param {any[]} tipos @param {string|null} [hoje] o dia da fazenda (D-PROD-567) */
+export const lancamentoDeEdicao = (item, tipos, hoje = null) => {
   if (item.origem === "planejamento") {
     return {
       tipo: "editar",
       origem: "planejamento",
       chave: `editar-${item.chave}`,
-      processo: comHoje(item.processo),
+      processo: comHoje(item.processo, hoje),
       etapa: item.etapa,
       apontamento: item.apontamento,
       processoId: item.processo.id,
@@ -68,7 +72,7 @@ export const lancamentoDeEdicao = (item, tipos) => {
     tipo: "editar",
     origem: "avulsa",
     chave: `editar-${item.chave}`,
-    processo: { area_nome: item.area_nome, hoje: hojeNoFuso(null) || "", area_trabalhada_ha: null },
+    processo: { area_nome: item.area_nome, hoje: hoje || hojeNoFuso(null) || "", area_trabalhada_ha: null },
     etapa: etapaAvulsa(tipo),
     apontamento: item.apontamento,
     apontamentoId: item.id,

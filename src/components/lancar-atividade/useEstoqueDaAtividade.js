@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { listarLotesDisponiveis, listarSaldoEstoque } from "@/services/estoqueConsultaService";
 import { carregarPermissaoEfetiva, getCurrentUser } from "@/services/sessionService";
 import { canPerformAction } from "@/lib/permissions";
-import { MODULO_LANCAR_ATIVIDADE, TELA_LANCAR_ATIVIDADE } from "@/components/lancar-atividade/permissaoLancar";
+import { MODULO_LANCAR_ATIVIDADE, MODULO_PLANEJAMENTO, TELA_LANCAR_ATIVIDADE, TELA_PLANEJAMENTO } from "@/components/lancar-atividade/permissaoLancar";
 import { RAIZ_ATIVIDADES } from "@/components/lancar-atividade/useLancarAtividadeDados";
 
 /**
@@ -45,7 +45,12 @@ export function useLotesDoProduto(fazenda, produtoId, localId, ligado) {
  * D-PROD-540 — o que a conta pode fazer nas atividades: lançar, editar e excluir (a tela `pec-lancar-atividade`, a
  * mesma guarda do servidor). Chaves de consulta iguais às do Mapa Geral: reaproveita o que o mapa já leu.
  * Enquanto não sabe, nada liberado.
- * @returns {{ lancar: boolean, editar: boolean, excluir: boolean }}
+ *
+ * D-PROD-567 — `planejamento`: lançar, editar e excluir um lançamento DO PLANEJAMENTO vão às rotas
+ * `/processos-area/:id/...`, que o servidor guarda pela tela Planejamento (`pec-processos`, `GUARDAS.processoArea`:
+ * criar = novo|salvar, editar = editar|salvar, excluir = excluir). A tela usa estas para o "Do planejamento" e para o
+ * lançamento de origem planejamento.
+ * @returns {{ lancar: boolean, editar: boolean, excluir: boolean, planejamento: { lancar: boolean, editar: boolean, excluir: boolean } }}
  */
 export function usePermissoesDeAtividade() {
   const { data: usuario = null } = useQuery({ queryKey: ["mapa-geral-user"], queryFn: () => getCurrentUser(), staleTime: 5 * 60 * 1000 });
@@ -58,5 +63,20 @@ export function usePermissoesDeAtividade() {
     staleTime: 30 * 1000,
   });
   const pode = (/** @type {string} */ acao) => admin || canPerformAction(permissao, TELA_LANCAR_ATIVIDADE, MODULO_LANCAR_ATIVIDADE, acao);
-  return { lancar: pode("novo"), editar: pode("editar"), excluir: pode("excluir") };
+  const noPlano = (/** @type {string} */ acao) => admin || canPerformAction(permissao, TELA_PLANEJAMENTO, MODULO_PLANEJAMENTO, acao);
+  return {
+    lancar: pode("novo"),
+    editar: pode("editar"),
+    excluir: pode("excluir"),
+    planejamento: { lancar: noPlano("novo") || noPlano("salvar"), editar: noPlano("editar") || noPlano("salvar"), excluir: noPlano("excluir") },
+  };
 }
+
+/**
+ * D-PROD-567 — o que vale para UM lançamento da lista: do planejamento, a permissão da tela Planejamento; sem
+ * planejamento, a da tela Atividades (as guardas das rotas de cada um).
+ * @param {ReturnType<typeof usePermissoesDeAtividade>} permissoes @param {{ origem?: string }|null|undefined} item
+ * @returns {{ lancar: boolean, editar: boolean, excluir: boolean }}
+ */
+export const permissoesDoLancamento = (permissoes, item) =>
+  item?.origem === "planejamento" ? permissoes.planejamento : { lancar: permissoes.lancar, editar: permissoes.editar, excluir: permissoes.excluir };

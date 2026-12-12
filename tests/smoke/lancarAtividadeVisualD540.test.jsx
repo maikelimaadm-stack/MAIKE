@@ -23,6 +23,7 @@ const mocks = vi.hoisted(() => ({
   listarLotesDisponiveis: vi.fn(),
 }));
 
+vi.mock("@/lib/maikeConfirmar", async (orig) => ({ ...(await orig()), confirmarExclusao: vi.fn(async () => true) }));
 vi.mock("@/hooks/useGestaoSessao", async (orig) => ({ ...(await orig()), useEmpresaRealSelecionadaId: () => mocks.empresa }));
 vi.mock("@/services/sessionService", async (orig) => ({
   ...(await orig()),

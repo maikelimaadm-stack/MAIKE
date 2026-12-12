@@ -29,12 +29,12 @@ import { useAcessoATarefas } from "@/lib/tarefas/permissoesDaTarefa";
  *   areaId?: string, areaNome?: string, loteId?: string, loteNome?: string, pontoSuplId?: string,
  *   onClose?: () => void, initialCoordinates?: any, openCreateOnMount?: boolean, initialDraft?: any,
  *   onRequestSelectLocation?: (draft: any) => void, onAbrirTarefa?: ((t: any) => void) | null,
- *   onNovaTarefa?: (() => void) | null, hoje?: string,
+ *   onNovaTarefa?: (() => void) | null, hoje?: string, fuso?: string | null,
  *   formulario?: FormularioDaTarefa | null, onFormularioChange?: (f: FormularioDaTarefa | null) => void,
  *   anim?: "empurrar" | "voltar" | null,
  * }} props
  */
-export default function TarefasMapaPanel({ areaId, areaNome, loteId, loteNome, pontoSuplId, onClose, initialCoordinates, openCreateOnMount = false, initialDraft = null, onRequestSelectLocation, onAbrirTarefa = null, onNovaTarefa = null, hoje = undefined, formulario = undefined, onFormularioChange = undefined, anim = null }) {
+export default function TarefasMapaPanel({ areaId, areaNome, loteId, loteNome, pontoSuplId, onClose, initialCoordinates, openCreateOnMount = false, initialDraft = null, onRequestSelectLocation, onAbrirTarefa = null, onNovaTarefa = null, hoje = undefined, fuso = null, formulario = undefined, onFormularioChange = undefined, anim = null }) {
   const controlado = formulario !== undefined;
   const [interno, setInterno] = useState(/** @returns {FormularioDaTarefa | null} */ () => (openCreateOnMount ? { tarefa: initialDraft?.id ? initialDraft : null, voltarParaLista: false } : null));
   useEffect(() => {
@@ -260,6 +260,7 @@ export default function TarefasMapaPanel({ areaId, areaNome, loteId, loteNome, p
       titulo="Tarefas"
       sub={panelSubtitulo}
       hoje={hoje}
+      fuso={fuso}
       anim={anim}
       usuarioId={usuarioId}
       prioridadeDe={normalizeTaskPriority}

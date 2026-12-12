@@ -5,6 +5,7 @@ import "@/styles/atividades-sem-areas.css";
 import AcoesDoLote from "@/components/mapa/AcoesDoLote";
 import CascaDetalhe from "@/components/mapa/detalhes-lote/CascaDetalhe";
 import { Nota } from "@/components/lotes/LancLotePadrao";
+import ErroDeLeitura from "@/components/lancar-atividade/ErroDeLeitura";
 import { lancamentoSemPlanejamento } from "@/components/lancar-atividade/montarLancamento";
 import AtividadesNoPasto from "@/components/lancar-atividade/AtividadesNoPasto";
 import TelaLancarAtividade from "@/components/lancar-atividade/TelaLancarAtividade";
@@ -42,7 +43,7 @@ export default function NovaAtividade({ dados, fazenda, onFechar, pastoPrimeiro 
         nome: String(t.nome || "").toUpperCase(),
         frase: fraseDoTipo(t),
         Icone: Sprout,
-        onClick: () => setLancamento(lancamentoSemPlanejamento({ tipo: t, onde }, dados.avulsos)),
+        onClick: () => setLancamento(lancamentoSemPlanejamento({ tipo: t, onde }, dados.avulsos, dados.hoje)),
         testId: "atividade-nova-tipo",
       })),
     },
@@ -69,8 +70,9 @@ export default function NovaAtividade({ dados, fazenda, onFechar, pastoPrimeiro 
                 {busca ? <button type="button" aria-label="Limpar pesquisa" onClick={() => setBusca("")}><X size={18} /></button> : null}
               </div>
             </div>
+            {dados.falhouAreas ? <ErroDeLeitura texto="Não deu para ler os pastos. Confira a internet." onTentarDeNovo={dados.tentarDeNovo} /> : null}
             <div className="mk-mv__pastos" role="listbox" aria-label="Pastos">
-              {!areas.length ? <div className="mk-mv__pastos-vazio">Nenhum pasto</div> : null}
+              {!areas.length && !dados.falhouAreas ? <div className="mk-mv__pastos-vazio">Nenhum pasto</div> : null}
               {areas.map((/** @type {any} */ a) => (
                 <button key={a.id} type="button" role="option" aria-selected={false} className="mk-mv__pasto" onClick={() => setArea(a)} data-testid="lancar-atividade-escolher-pasto">
                   <span className="mk-mv__radio" aria-hidden />
@@ -82,6 +84,8 @@ export default function NovaAtividade({ dados, fazenda, onFechar, pastoPrimeiro 
               ))}
             </div>
           </>
+        ) : dados.falhouTipos && !tipos.length ? (
+          <ErroDeLeitura texto="Não deu para ler os tipos de atividade. Confira a internet." onTentarDeNovo={dados.tentarDeNovo} />
         ) : tipos.length ? (
           <AcoesDoLote grupos={grupos} />
         ) : (
