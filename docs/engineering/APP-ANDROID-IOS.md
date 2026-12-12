@@ -127,8 +127,8 @@ Sem Mac: o workflow `ios-testflight` de `codemagic.yaml` compila num Mac na nuve
 - A lista de abas é a de `FIXED_MOBILE_NAV_ITEMS` (`src/Layout.jsx`). Aba nova precisa de um símbolo do sistema em
   `SIMBOLO_DA_ABA`; um teste cobra.
 - Site, Android, iPad, iPhone com build antigo e qualquer falha continuam com a barra da página.
-- Mudança em `ios/**` só chega ao aparelho com build novo (`codemagic.yaml`, iniciado à mão). A atualização
-  automática leva só a página.
+- Mudança em `ios/**` só chega ao aparelho com build novo (`codemagic.yaml`, iniciado à mão). No iPhone não há
+  atualização automática: a página também só muda com build novo.
 - O workflow `app-ios-compila` compila o app sem assinar numa PR que mexe em `ios/**`: é a conferência do código
   nativo antes do build de verdade.
 
@@ -245,6 +245,8 @@ O Mapa Geral tem o mapa do Google pelo plugin oficial `@capacitor/google-maps`. 
 - **Precisa de APK novo** só para mudança nativa (plugin novo, permissão, ícone): suba `versionCode` em `app-version.json`; pacotes com `nativoMinimo` maior que o APK instalado não são aplicados.
 - D-PROD-346: quando o pacote novo também roda no APK anterior (o código confere se o plugin nativo existe), `nativoMinimo` em `app-version.json` fica no `versionCode` anterior. Assim quem ainda não instalou o APK novo continua recebendo as atualizações. Exemplo: 1.0.5 (código 6) com `nativoMinimo: 5`.
 - Plugin `@capgo/capacitor-updater` em modo manual, sem servidor da Capgo (estatística e canais desligados).
+- **iPhone/iPad: desligada.** O app da loja roda só o pacote que veio no build enviado; versão nova chega por build
+  novo no Codemagic. No iOS só o `notifyAppReady` continua (`src/lib/app/atualizacaoAutomatica.js`). O Android segue igual.
 
 ## Canal de teste (D-PROD-381)
 

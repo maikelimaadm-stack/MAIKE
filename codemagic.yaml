@@ -8,8 +8,9 @@
 #                          APP_STORE_CONNECT_PRIVATE_KEY (PEM completo do .p8),
 #                          CERTIFICATE_PRIVATE_KEY (RSA 2048 em PEM; o certificado de
 #                          distribuição criado fica ligado a ela). Todas secretas.
-#   mak_build_env          VITE_GOOGLE_MAPS_API_KEY, e opcionais VITE_MAPTILER_KEY e
-#                          VITE_GOOGLE_MAPS_IOS_KEY. (VITE_MAIKE_API_URL vai em `vars`.)
+#   mak_build_env          VITE_GOOGLE_MAPS_API_KEY e VITE_GOOGLE_MAPS_IOS_KEY (OBRIGATÓRIA: chave do mapa
+#                          nativo do iPhone; sem ela o build falha, para não sair com o mapa vazio), e
+#                          opcional VITE_MAPTILER_KEY. (VITE_MAIKE_API_URL vai em `vars`.)
 #                          NUNCA pôr aqui VITE_ASSISTENTE_LIGADO nem VITE_CANAL_APP: build de loja não liga a IA nem usa o
 #                          canal de teste (o passo do frontend as zera de qualquer jeito). Ver docs/build-vars-lojas.md.
 #
@@ -48,6 +49,11 @@ workflows:
           export VITE_ASSISTENTE_LIGADO=""
           export VITE_CANAL_APP=""
           export VITE_CANAL_TESTE_URL=""
+          # Chave do mapa nativo do iPhone: obrigatória (sem ela o Mapa Geral abre vazio). Nunca imprime o valor.
+          if [ -z "$VITE_GOOGLE_MAPS_IOS_KEY" ]; then
+            echo "ERRO: falta VITE_GOOGLE_MAPS_IOS_KEY no grupo mak_build_env do Codemagic (chave do mapa nativo do iPhone). Sem ela o mapa abre vazio; o build para aqui."
+            exit 1
+          fi
           npx -y node@20.19.0 ./node_modules/vite/bin/vite.js build || exit 1
           test -f dist/index.html
           node scripts/app/versao-do-pacote.mjs dist

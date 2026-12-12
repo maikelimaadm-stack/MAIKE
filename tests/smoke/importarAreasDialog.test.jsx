@@ -178,6 +178,17 @@ describe("Importar áreas — etapa 1 (arquivo)", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(/não é GeoJSON/);
     expect(screen.queryByTestId("importacao-resumo-arquivo")).toBeNull();
   });
+
+  it("D-PROD-567: arquivo de outra extensão (o iPhone abre o seletor sem filtro) avisa e não lê", async () => {
+    renderDialog();
+    const file = new File(["qualquer"], "foto.jpg");
+    const ler = vi.fn(async () => "qualquer");
+    file.text = ler;
+    fireEvent.change(screen.getByTestId("importacao-input-arquivo"), { target: { files: [file] } });
+    expect(await screen.findByRole("alert")).toHaveTextContent("Escolha um arquivo .kml, .kmz, .geojson ou .json");
+    expect(ler).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("importacao-resumo-arquivo")).toBeNull();
+  });
 });
 
 describe("Importar áreas — etapa 2 (conferência)", () => {
