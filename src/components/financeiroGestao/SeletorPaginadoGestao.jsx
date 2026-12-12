@@ -67,12 +67,14 @@ function CaixaDoCampo({ caixaRef, botao, extra = null, ...doCampo }) {
  *   obrigatorio?: boolean,
  *   permitirLimpar?: boolean,
  *   textoVazio?: string,
+ *   textoSemOpcoes?: string,
  *   erro?: string,
  *   span?: number,
  *   maiusculas?: boolean,
  *   onCriarNovo?: (busca: string) => void,
  *   rotuloCriarNovo?: string,
  * }} props `textoVazio` fica por compatibilidade: no desenho do motor o campo vazio não escreve nada.
+ * `textoSemOpcoes` (D-PROD-567): a frase da lista vazia sem busca (padrão "Nenhuma opção ativa disponível.").
  */
 export default function SeletorPaginadoGestao({
   rotulo,
@@ -88,6 +90,7 @@ export default function SeletorPaginadoGestao({
   obrigatorio = false,
   permitirLimpar = false,
   textoVazio = "",
+  textoSemOpcoes = "Nenhuma opção ativa disponível.",
   erro = undefined,
   span = 6,
   maiusculas = true,
@@ -195,7 +198,7 @@ export default function SeletorPaginadoGestao({
         </div>
       ) : null}
       {!consulta.isLoading && !consulta.isError && opcoes.length === 0 ? (
-        <div className="mk-sel-vazio">{q ? "Nada encontrado para a busca." : "Nenhuma opção ativa disponível."}</div>
+        <div className="mk-sel-vazio">{q ? "Nada encontrado para a busca." : textoSemOpcoes}</div>
       ) : null}
       {consulta.hasNextPage && !consulta.isError ? (
         <div className="mk-sel-mais">
@@ -258,7 +261,7 @@ export default function SeletorPaginadoGestao({
     remota: true,
     carregando: consulta.isLoading || consulta.isFetchingNextPage,
     temMais: Boolean(consulta.hasNextPage),
-    vazio: q ? "Nada encontrado para a busca." : "Nenhuma opção ativa disponível.",
+    vazio: q ? "Nada encontrado para a busca." : textoSemOpcoes,
     acao: onCriarNovo ? "Novo" : undefined,
     maiusculas,
     aoEscolher: (id) => {

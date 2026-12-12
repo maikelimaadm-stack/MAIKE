@@ -126,7 +126,8 @@ describe("R5 — setor e pasto da tarefa pela folha do Mover", () => {
     const pastos = screen.getByRole("listbox", { name: "Pastos" });
     expect(within(pastos).getAllByRole("option").map((o) => o.textContent)).toEqual(["PASTO 01", "PASTO 02"]);
     fireEvent.change(screen.getByLabelText("Pesquisar pasto"), { target: { value: "02" } });
-    fireEvent.click(within(pastos).getByRole("option", { name: "PASTO 02" }));
+    // D-PROD-567: com texto, a pesquisa procura em todos os setores e mostra o setor ao lado do nome.
+    fireEvent.click(within(pastos).getByRole("option", { name: "PASTO 02 · SETOR NORTE" }));
     expect(onChange).toHaveBeenCalledWith(areas[1]);
   });
 

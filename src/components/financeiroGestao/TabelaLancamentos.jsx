@@ -5,7 +5,7 @@ import { comparar, ehCanonico, formatarMoeda } from "@/lib/dinheiroDecimal";
 import { ehDiaValido, formatarDia } from "@/lib/diaCivil";
 import { ROTULO_CONDICAO, ROTULO_CONTEUDO, ROTULO_DIRECAO } from "@/services/operacaoFinanceiraService";
 import { ROTULO_SITUACAO_REGISTRO, Selo } from "@/components/financeiroGestao/ConsultaLancamento";
-import { situacaoDoLancamento } from "@/components/financeiroGestao/lancamentoModelo";
+import { situacaoNaLista } from "@/components/financeiroGestao/lancamentoModelo";
 
 export const LANCAMENTOS_STORAGE_KEY = "colunas_lancamentos_financeiros_v1";
 
@@ -56,11 +56,14 @@ export const compararLancamentosParaOrdenar = (a, b, colId) => {
 const dinheiroDa = (item, campo, locale) =>
   item?.[campo] == null ? "" : formatarMoeda(String(item[campo]), { locale, moeda: item.moeda || "BRL", casas: Number.isInteger(item.moeda_casas) ? item.moeda_casas : 2 });
 
-/** @param {string} locale */
-export const valorDoCampoLancamento = (locale) => (/** @type {any} */ item, /** @type {string} */ id) => {
+/**
+ * D-PROD-567: com `hoje` (dia da fazenda), lançamento com parcela vencida e saldo em aberto mostra "Vencido".
+ * @param {string} locale @param {string} [hoje]
+ */
+export const valorDoCampoLancamento = (locale, hoje = undefined) => (/** @type {any} */ item, /** @type {string} */ id) => {
   if (id === "numero") return item.numero != null ? String(item.numero) : "";
   // D-PROD-158: excluído e versão substituída por correção têm rótulo próprio (no servidor ficam CANCELADO).
-  if (id === "status") return ROTULO_SITUACAO_REGISTRO[situacaoDoLancamento(item)] ?? item.status ?? "";
+  if (id === "status") return ROTULO_SITUACAO_REGISTRO[situacaoNaLista(item, hoje)] ?? item.status ?? "";
   if (id === "direcao") return ROTULO_DIRECAO[/** @type {keyof typeof ROTULO_DIRECAO} */ (item.direcao)] ?? "";
   if (id === "parceiro") return item.parceiro_nome || "";
   if (id === "data_emissao") return item.data_emissao ? formatarDia(item.data_emissao, locale) : "";
@@ -79,16 +82,17 @@ export const valorDoCampoLancamento = (locale) => (/** @type {any} */ item, /** 
  */
 export default function TabelaLancamentos(props) {
   const locale = props.locale || "pt-BR";
-  const valorDoCampo = useCallback((/** @type {any} */ item, /** @type {string} */ id) => valorDoCampoLancamento(locale)(item, id), [locale]);
+  const hoje = props.hoje;
+  const valorDoCampo = useCallback((/** @type {any} */ item, /** @type {string} */ id) => valorDoCampoLancamento(locale, hoje)(item, id), [locale, hoje]);
   const renderCell = useCallback(
     (/** @type {any} */ item, /** @type {string} */ colId) => {
       if (colId === "numero") return <span className="font-mono" data-testid={`lancamento-numero-${item.id}`}>{item.numero ?? "–"}</span>;
-      if (colId === "status") return <Selo status={situacaoDoLancamento(item)} rotulo={valorDoCampo(item, "status")} testId={`lancamento-situacao-${item.id}`} />;
+      if (colId === "status") return <Selo status={situacaoNaLista(item, hoje)} rotulo={valorDoCampo(item, "status")} testId={`lancamento-situacao-${item.id}`} />;
       if (colId === "parceiro") return <span className="uppercase">{item.parceiro_nome || "–"}</span>;
       const v = valorDoCampo(item, colId);
       return v || "–";
     },
-    [valorDoCampo],
+    [valorDoCampo, hoje],
   );
   return (
     <CadastroBase1Grade

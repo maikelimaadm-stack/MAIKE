@@ -1,10 +1,10 @@
 import React, { useState } from "react";
 import { Input } from "@/components/ui/input";
-import { getTodayLocalDate } from "../utils/pecuariaUtils";
+import { useDataDoManejo, conferirDataDoManejo } from "@/components/lotes/hojeDaFazenda";
 import { LancLoteForm, LancLoteRodape, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
 import B1Select from "@/components/cadastro/base1/B1Select";
 import LancField from "@/components/cadastro/base1/LancField";
-import { agruparPorCategoria, idsDosGrupos, mesmaFaixaParcial, CardData, LinhaCategoria, Resumo, CardObservacoes, positivo } from "@/components/lotes/LancLotePadrao";
+import { agruparPorCategoria, idsDosGrupos, mesmaFaixaParcial, conferirQuantidadesMarcadas, CardData, LinhaCategoria, Resumo, CardObservacoes, Nota, positivo } from "@/components/lotes/LancLotePadrao";
 import { notifyWarning } from "@/lib/maikeNotify";
 
 /** Campo flutuante Base1 (rótulo dentro) — D-PROD-88. */
@@ -12,6 +12,33 @@ const FL = LancField;
 
 const DESTINOS = ["Frigorífico", "Açougue", "Consumo Próprio", "Venda Direta", "Outro"];
 const pedeNome = (d) => d === "Frigorífico" || d === "Açougue" || d === "Venda Direta" || d === "Outro";
+
+/** Carcaça maior que o peso vivo na linha (os dois digitados)? @param {{ vivo?: string, carcaca?: string }|undefined} l */
+export const carcacaMaiorQueVivo = (l) => {
+  const vivo = positivo(l?.vivo);
+  const carcaca = positivo(l?.carcaca);
+  return vivo !== null && carcaca !== null && carcaca > vivo;
+};
+
+/**
+ * D-PROD-567 (item 3) — rendimento da saída (%) só com as linhas que têm o peso vivo E a carcaça (e carcaça até o
+ * vivo). Antes o vivo de uma linha sem carcaça entrava no divisor e o percentual saía baixo; carcaça maior que o vivo
+ * passava de 100%. Nenhuma linha completa → null.
+ * @param {Array<{ vivo?: string, carcaca?: string }>} linhas
+ * @returns {number|null}
+ */
+export function rendimentoDaSaida(linhas) {
+  let vivo = 0;
+  let carcaca = 0;
+  for (const l of linhas || []) {
+    const v = positivo(l?.vivo);
+    const c = positivo(l?.carcaca);
+    if (v === null || c === null || c > v) continue;
+    vivo += v;
+    carcaca += c;
+  }
+  return vivo > 0 && carcaca > 0 ? (carcaca / vivo) * 100 : null;
+}
 
 /**
  * R2D-P1 (D-PROD-105): UMA confirmação = UM envio com todas as categorias
@@ -21,22 +48,32 @@ const pedeNome = (d) => d === "Frigorífico" || d === "Açougue" || d === "Venda
  */
 export default function FormularioAbate({ lote, onSubmit, onCancel, enviando = false }) {
   const grupos = agruparPorCategoria(Array.isArray(lote) ? lote : [lote]);
-  const [data, setData] = useState(getTodayLocalDate());
+  // D-PROD-567: abre em hoje da fazenda e não aceita dia futuro.
+  const { data, setData, hoje } = useDataDoManejo();
   const [destino, setDestino] = useState("");
   const [destinoNome, setDestinoNome] = useState("");
   const [linhas, setLinhas] = useState(/** @type {Record<string, {quantidade: string, vivo: string, carcaca: string}>} */ ({}));
   const [observacoes, setObservacoes] = useState("");
 
-  const validas = grupos.filter((g) => linhas[g.chave] && parseInt(linhas[g.chave].quantidade) > 0);
-  const total = validas.reduce((s, g) => s + parseInt(linhas[g.chave].quantidade), 0);
-  const vivo = validas.reduce((s, g) => s + (positivo(linhas[g.chave].vivo) ?? 0), 0);
-  const carcaca = validas.reduce((s, g) => s + (positivo(linhas[g.chave].carcaca) ?? 0), 0);
-  const rendimento = vivo > 0 && carcaca > 0 ? (carcaca / vivo) * 100 : null;
+  const marcados = grupos.filter((g) => linhas[g.chave]);
+  const total = marcados.reduce((s, g) => s + (/^\d+$/.test(String(linhas[g.chave].quantidade ?? "")) ? Number(linhas[g.chave].quantidade) : 0), 0);
+  const rendimento = rendimentoDaSaida(marcados.map((g) => linhas[g.chave]));
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (validas.length === 0) { notifyWarning("Atenção", "Marque pelo menos uma categoria com quantidade"); return; }
-    const juntas = mesmaFaixaParcial(validas, (g) => parseInt(linhas[g.chave].quantidade));
+    const erroData = conferirDataDoManejo(data, hoje);
+    if (erroData) { notifyWarning("Atenção", erroData); return; }
+    // D-PROD-567: o destino é obrigatório (e o nome, quando o destino pede).
+    if (!destino) { notifyWarning("Atenção", "Escolha o destino"); return; }
+    if (pedeNome(destino) && !destinoNome.trim()) { notifyWarning("Atenção", destino === "Frigorífico" ? "Informe o nome do frigorífico" : "Informe o nome do cliente"); return; }
+    // D-PROD-567 (D-PROD-538 aqui): quantidade só inteira, > 0 e até o total; nada é cortado em silêncio.
+    const conferido = conferirQuantidadesMarcadas(marcados, (g) => linhas[g.chave].quantidade);
+    if (conferido.erro) { notifyWarning("Atenção", conferido.erro); return; }
+    const validas = conferido.validos.map((v) => v.grupo);
+    const quantidadeDe = new Map(conferido.validos.map((v) => [v.grupo.chave, v.quantidade]));
+    const comCarcacaMaior = validas.find((g) => carcacaMaiorQueVivo(linhas[g.chave]));
+    if (comCarcacaMaior) { notifyWarning("Atenção", `Em ${comCarcacaMaior.nome}, a carcaça é maior que o peso vivo`); return; }
+    const juntas = mesmaFaixaParcial(validas, (g) => quantidadeDe.get(g.chave));
     if (juntas) { notifyWarning("Atenção", `Lance ${juntas.join(" e ")} em vezes separadas`); return; }
     if (enviando) return;
     onSubmit({
@@ -45,7 +82,7 @@ export default function FormularioAbate({ lote, onSubmit, onCancel, enviando = f
       lote_ids: idsDosGrupos(validas),
       linhas: validas.map((g) => ({
         categoria: g.categoria,
-        quantidade: parseInt(linhas[g.chave].quantidade),
+        quantidade: quantidadeDe.get(g.chave),
         peso_vivo_total: positivo(linhas[g.chave].vivo),
         peso_carcaca_total: positivo(linhas[g.chave].carcaca),
         destino,
@@ -59,9 +96,9 @@ export default function FormularioAbate({ lote, onSubmit, onCancel, enviando = f
 
   return (
     <LancLoteForm onSubmit={handleSubmit}>
-      <CardData rotulo="Data do Abate" value={data} onChange={setData}>
+      <CardData rotulo="Data do Abate" value={data} onChange={setData} max={hoje}>
         <div className="mk-lt__mais">
-          <FL label="Destino">
+          <FL label="Destino" required>
             <B1Select value={destino} onChange={(e) => setDestino(e.target.value)} className={LL_CTL}>
               <option value="">Escolha o destino</option>
               {DESTINOS.map((d) => <option key={d} value={d}>{d}</option>)}
@@ -89,6 +126,7 @@ export default function FormularioAbate({ lote, onSubmit, onCancel, enviando = f
                   <Input type="number" inputMode="decimal" step="0.1" value={l?.carcaca ?? ""} onChange={(e) => muda(g.chave, "carcaca", e.target.value)} className={LL_CTL} />
                 </FL>
               </div>
+              {carcacaMaiorQueVivo(l) ? <Nota alerta testId="abate-carcaca-maior">Carcaça maior que o peso vivo</Nota> : null}
             </LinhaCategoria>
           );
         })}

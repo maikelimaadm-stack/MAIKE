@@ -23,6 +23,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { isUsuariosListagemRestrita } from "@/lib/usuariosListQuery";
 import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
 import { confirmarExclusao } from "@/lib/maikeConfirmar";
+import { podeImprimirEExportar } from "@/lib/nativo/imprimirEExportar";
 
 export default function Permissoes() {
   const [showForm, setShowForm] = useState(false);
@@ -322,7 +323,7 @@ export default function Permissoes() {
         selectedCount={chromePerm.selectedIds.length}
         {...listBindingsPerm.listFooter.chromeFooter}
         createLabel="Permissões"
-        onPrint={() => window.print()}
+        onPrint={podeImprimirEExportar() ? () => window.print() : undefined}
         cardsModeAvailable
         cardsToolbar={listBindingsPerm.cardsToolbar}
         onNew={() => {

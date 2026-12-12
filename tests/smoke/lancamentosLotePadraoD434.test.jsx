@@ -5,7 +5,7 @@
  */
 import React from "react";
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent, waitFor, act } from "@testing-library/react";
 import FormularioMorte from "@/components/lotes/FormularioMorte";
 import FormularioAbate from "@/components/lotes/FormularioAbate";
 import FormularioNascimento from "@/components/lotes/FormularioNascimento";
@@ -31,16 +31,19 @@ describe("D-PROD-434", () => {
     expect(onSubmit.mock.calls[0][0].linhas).toEqual([{ categoria: "Boi 25 a 36 meses", quantidade: 2, causa_morte: "Doença" }]);
   });
 
-  it("LP2 Abate: pesos por categoria marcada e rendimento no resumo", () => {
+  it("LP2 Abate: pesos por categoria marcada e rendimento no resumo", async () => {
     const onSubmit = vi.fn();
     render(<FormularioAbate lote={LOTES} onSubmit={onSubmit} onCancel={vi.fn()} />);
+    // D-PROD-567: o destino é obrigatório.
+    await act(async () => { fireEvent.click(screen.getByLabelText(/^Destino/)); });
+    await act(async () => { fireEvent.click(await screen.findByRole("option", { name: "Consumo Próprio" })); });
     fireEvent.click(screen.getByRole("checkbox", { name: "Abater Boi 25 a 36 meses" }));
     fireEvent.change(screen.getByLabelText("Quantidade de Boi 25 a 36 meses"), { target: { value: "30" } });
     fireEvent.change(screen.getByLabelText(/Vivo total/), { target: { value: "16200" } });
     fireEvent.change(screen.getByLabelText(/Carcaça/), { target: { value: "8700" } });
     expect(screen.getByTestId("abate-rendimento").textContent).toBe("Rendimento53,7%");
     enviar();
-    expect(onSubmit.mock.calls[0][0].linhas[0]).toMatchObject({ categoria: "Boi 25 a 36 meses", quantidade: 30, peso_vivo_total: 16200, peso_carcaca_total: 8700 });
+    expect(onSubmit.mock.calls[0][0].linhas[0]).toMatchObject({ categoria: "Boi 25 a 36 meses", quantidade: 30, peso_vivo_total: 16200, peso_carcaca_total: 8700, destino: "Consumo Próprio" });
   });
 
   it("LP3 Nascimento: sexo e mãe em botões; só matrizes viram opção de mãe", async () => {

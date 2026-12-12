@@ -59,6 +59,7 @@ function DefaultControl({ field, value, onChange, readOnly, useBase1 = false }) 
       <B1DatePicker
         value={value || ""}
         onChange={(iso) => onChange(field.name, iso)}
+        max={field.max}
         disabled={readOnly || field.readOnly}
         className={CADASTRO_INPUT_CLS}
       />

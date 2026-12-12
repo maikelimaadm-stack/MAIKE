@@ -59,7 +59,7 @@ const ehObjeto = (valor) => Boolean(valor) && typeof valor === 'object' && !Arra
 
 /**
  * @typedef {{token: string, usuario: {id: string, login?: string, nome?: string}, cliente_id: string}} RespostaDeLogin
- * @typedef {{cliente_id: string, usuario_id: string, login: string, administrador_fazenda?: boolean, request_id?: string}} ContextoDeSessao
+ * @typedef {{cliente_id: string, usuario_id: string, login: string, nome?: string, administrador_fazenda?: boolean, request_id?: string}} ContextoDeSessao
  */
 
 /**
@@ -328,10 +328,14 @@ export const obterUsuarioAtualLegado = async () => {
   if (!hasNativeToken()) return null;
   const contexto = await obterContexto();
   const login = texto(contexto.login);
+  const nome = texto(contexto.nome);
   return {
     id: contexto.usuario_id,
     login,
     email: login,
+    // Nome de exibição (topo, folha da conta, Minha conta), relido do servidor.
+    nome,
+    full_name: nome,
     // Tenant da sessão, vindo do servidor (`/auth/contexto`): separa o cache
     // local de permissões por fazenda + conta (R2, PR #199).
     cliente_id: texto(contexto.cliente_id) || null,

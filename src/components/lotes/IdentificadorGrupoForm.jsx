@@ -8,7 +8,7 @@ import { LancLoteForm, LancLoteRodape, LancLoteSegmento, LL_CTL } from "@/compon
 import { Cartao } from "@/components/lotes/LancLotePadrao";
 import { CORES_DISPONIVEIS } from "@/domain/areas/regrasCadastroArea";
 import { corpoIdentificador } from "@/domain/lotes/manejoRebanho";
-import { getTodayLocalDate } from "../utils/pecuariaUtils";
+import { useDataDoManejo, conferirDataDoManejo } from "@/components/lotes/hojeDaFazenda";
 import { nomeDoGrupo } from "@/domain/rebanho/nomeDoGrupo";
 
 const FL = LancField;
@@ -40,7 +40,8 @@ export default function IdentificadorGrupoForm({ grupos, empresaSelecionadaId, o
   const [sigla, setSigla] = useState("");
   const [nome, setNome] = useState("");
   const [cor, setCor] = useState("");
-  const [data, setData] = useState(() => getTodayLocalDate());
+  // D-PROD-567: abre em hoje da fazenda e o limite é hoje da fazenda (antes, o dia do aparelho).
+  const { data, setData, hoje } = useDataDoManejo(empresaSelecionadaId);
   const [observacoes, setObservacoes] = useState("");
   const [erro, setErro] = useState(/** @type {string|null} */ (null));
   const [enviando, setEnviando] = useState(false);
@@ -59,7 +60,8 @@ export default function IdentificadorGrupoForm({ grupos, empresaSelecionadaId, o
     const q = Number(quantidade);
     if (!Number.isInteger(q) || q < 1) return "Informe quantos animais (número inteiro, 1 ou mais).";
     if (q > Number(grupo.quantidade_cabecas)) return `O grupo tem ${grupo.quantidade_cabecas} cabeças.`;
-    if (!data) return "Informe a data.";
+    const erroData = conferirDataDoManejo(data, hoje);
+    if (erroData) return `${erroData}.`;
     if (modo === POR && !sigla.trim() && !nome.trim()) return "Informe a sigla ou o nome do identificador.";
     return null;
   };
@@ -154,7 +156,7 @@ export default function IdentificadorGrupoForm({ grupos, empresaSelecionadaId, o
       ) : null}
 
       <FL label="Data" required>
-        <B1DatePicker value={data} max={getTodayLocalDate()} onChange={(v) => { setErro(null); setData(v); }} className={LL_CTL} aria-label="Data" />
+        <B1DatePicker value={data} max={hoje} onChange={(v) => { setErro(null); setData(v); }} className={LL_CTL} aria-label="Data" />
       </FL>
       </Cartao>
 

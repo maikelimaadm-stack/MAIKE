@@ -22,7 +22,9 @@ import {
   formatarQuantidade,
   formularioVazio,
   LIMITES_CUSTO_EXTERNO,
+  medidorDoFormulario,
   tanqueDoFormulario,
+  UNIDADE_MEDIDOR,
   unidadeDoFormulario,
   validarFormulario,
 } from '@/lib/abastecimentoRegras';
@@ -214,7 +216,17 @@ export function useFluxoAbastecimento({ empresaId, hoje, podeCriar, escopo, onCo
   const pedirPrevia = async (complemento = null) => {
     if (!empresaId || !podeCriar || previandoRef.current) return null;
     // Capacidade (litros) do tanque escolhido entre os que aceitam o Produto (opção do servidor): só vale para Produto em L.
-    const v = validarFormulario(form, { hoje, capacidadeLitros: tanqueDoFormulario(form)?.capacidade_litros ?? null, unidade: unidadeDoFormulario(form) });
+    // D-PROD-567: a última leitura do medidor (a que a tela mostra) já barra leitura menor antes da Revisão.
+    const bemIdForm = form?.bem?.id ? String(form.bem.id) : null;
+    const respostaBem = bemIdForm ? /** @type {any} */ (queryClient.getQueryData(chaveProdutosDoBem(empresaId, bemIdForm))) : null;
+    const leituraVigente = respostaBem && String(respostaBem.bem?.id ?? '') === bemIdForm ? (respostaBem.bem?.leitura_vigente ?? null) : null;
+    const v = validarFormulario(form, {
+      hoje,
+      capacidadeLitros: tanqueDoFormulario(form)?.capacidade_litros ?? null,
+      unidade: unidadeDoFormulario(form),
+      leituraVigente,
+      unidadeMedidor: UNIDADE_MEDIDOR[medidorDoFormulario(form)] ?? '',
+    });
     setErros(v.erros);
     if (Object.keys(v.erros).length) {
       notifyWarning('Atenção', 'Revise os campos destacados.');

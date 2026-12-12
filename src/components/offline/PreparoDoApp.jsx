@@ -4,6 +4,11 @@ import { Button } from '@/components/ui/button';
 import { useAuth } from '@/lib/AuthContext';
 import { baixarDadosParaOffline, estaSemInternet, garantirEmpresaSelecionada } from '@/services/dadosOfflineService';
 
+/** Baixando há este tempo, "Abrir assim mesmo" já aparece (rede lenta não prende a pessoa). */
+export const ABRIR_ASSIM_MESMO_APOS_MS = 12_000;
+/** Passado este tempo baixando, a tela passa para "parcial": tentar de novo ou abrir assim mesmo. */
+export const LIMITE_DO_PREPARO_MS = 60_000;
+
 const ETAPAS = [
   { id: 'mapa', titulo: 'Mapa, áreas e lotes' },
   { id: 'cadastros', titulo: 'Cadastros' },
@@ -15,6 +20,8 @@ const ETAPAS = [
  *
  * Tela cheia, com o andamento por etapa. Termina sozinha e abre o app. Sem
  * internet ou com falha, explica e deixa tentar de novo ou abrir assim mesmo.
+ * D-PROD-567: baixando há 12 s, "Abrir assim mesmo" já aparece; aos 60 s a tela passa para "parcial" (o que ainda
+ * está chegando continua por trás e, se terminar, abre o app sozinho).
  * Depois desta vez, o app abre direto e só sincroniza por baixo.
  *
  * @param {{ aoConcluir: () => void }} props
@@ -25,15 +32,23 @@ export default function PreparoDoApp({ aoConcluir }) {
   const [feitas, setFeitas] = useState({ feitas: 0, total: 0 });
   const [situacao, setSituacao] = useState(/** @type {'baixando'|'sem-internet'|'parcial'} */ ('baixando'));
   const [falhas, setFalhas] = useState(0);
+  const [demorou, setDemorou] = useState(false);
+  const [esgotou, setEsgotou] = useState(false);
   const rodando = useRef(false);
 
   const preparar = useCallback(async () => {
-    if (rodando.current) return;
+    if (rodando.current) {
+      // O preparo anterior ainda está chegando (passou do limite): volta a mostrar o andamento dele.
+      setEsgotou(false);
+      setSituacao('baixando');
+      return;
+    }
     if (estaSemInternet()) {
       setSituacao('sem-internet');
       return;
     }
     rodando.current = true;
+    setEsgotou(false);
     setSituacao('baixando');
     setEtapaAtual('mapa');
     try {
@@ -54,6 +69,7 @@ export default function PreparoDoApp({ aoConcluir }) {
         return;
       }
       setFalhas(r.falhas);
+      setEsgotou(false);
       setSituacao('parcial');
     } finally {
       rodando.current = false;
@@ -63,6 +79,20 @@ export default function PreparoDoApp({ aoConcluir }) {
   useEffect(() => {
     preparar();
   }, [preparar]);
+
+  useEffect(() => {
+    if (situacao !== 'baixando') return undefined;
+    setDemorou(false);
+    const mostrarAbrir = setTimeout(() => setDemorou(true), ABRIR_ASSIM_MESMO_APOS_MS);
+    const limite = setTimeout(() => {
+      setEsgotou(true);
+      setSituacao('parcial');
+    }, LIMITE_DO_PREPARO_MS);
+    return () => {
+      clearTimeout(mostrarAbrir);
+      clearTimeout(limite);
+    };
+  }, [situacao]);
 
   const indiceAtual = ETAPAS.findIndex((e) => e.id === etapaAtual);
   const percentualEtapa = feitas.total > 0 ? feitas.feitas / feitas.total : 0;
@@ -78,7 +108,7 @@ export default function PreparoDoApp({ aoConcluir }) {
 
       <ul className="mt-6 w-full max-w-xs space-y-2.5">
         {ETAPAS.map((etapa, i) => {
-          const feita = situacao !== 'sem-internet' && (i < indiceAtual || (situacao === 'parcial' && i <= indiceAtual));
+          const feita = situacao !== 'sem-internet' && (i < indiceAtual || (situacao === 'parcial' && !esgotou && i <= indiceAtual));
           const agora = situacao === 'baixando' && i === indiceAtual;
           return (
             <li key={etapa.id} className="flex items-center gap-2.5 text-sm">
@@ -119,8 +149,18 @@ export default function PreparoDoApp({ aoConcluir }) {
       )}
       {situacao === 'parcial' && (
         <p className="mt-6 max-w-xs text-center text-sm text-amber-700" role="status">
-          {falhas} parte(s) não vieram. Tente de novo ou abra assim mesmo.
+          {esgotou
+            ? 'O preparo está demorando mais que o normal. Tente de novo ou abra assim mesmo.'
+            : `${falhas === 1 ? '1 parte não veio' : `${falhas} partes não vieram`}. Tente de novo ou abra assim mesmo.`}
         </p>
+      )}
+
+      {situacao === 'baixando' && demorou && (
+        <div className="mt-4 flex w-full max-w-xs flex-col gap-2">
+          <Button type="button" variant="outline" onClick={aoConcluir}>
+            Abrir assim mesmo
+          </Button>
+        </div>
       )}
 
       {situacao !== 'baixando' && (

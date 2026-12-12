@@ -32,6 +32,11 @@ vi.mock("@/services/estacaoCadastroService", async (importOriginal) => ({
 }));
 
 const sessao = vi.hoisted(() => ({ empresaId: /** @type {string|null} */ ("emp-1") }));
+vi.mock("@/services/sessionService", async (importOriginal) => ({
+  ...(await importOriginal()),
+  getCurrentUser: vi.fn(async () => ({ login: "dono@exemplo.test", nome: "DONO", administrador_fazenda: true })),
+  carregarPermissaoEfetiva: vi.fn(async () => null),
+}));
 vi.mock("@/hooks/useGestaoSessao", async (importOriginal) => ({
   ...(await importOriginal()),
   useEmpresaRealSelecionadaId: () => sessao.empresaId,

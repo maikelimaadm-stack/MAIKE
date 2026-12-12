@@ -35,7 +35,8 @@ vi.mock("@/services/suplementacaoService", () => ({ fecharPeriodoSuplementacao: 
 // Referências estáveis (um array novo a cada render faria os efeitos do formulário rodarem sem parar).
 const SETOR_AREAS = vi.hoisted(() => ({ setores: [], areas: [{ id: "area-a", nome: "PASTO A" }, { id: "area-b", nome: "PASTO B" }, { id: "area-c", nome: "PASTO C" }], getAreasBySetor: () => [] }));
 vi.mock("@/hooks/useSetorAreas", () => ({ default: () => SETOR_AREAS }));
-vi.mock("../../src/components/utils/pecuariaUtils", async (importOriginal) => ({ ...(await importOriginal()), getTodayLocalDate: () => "2026-11-04" }));
+// D-PROD-567: o "hoje" do Mover é o da fazenda (`useHojeDaFazenda`), não mais o `getTodayLocalDate` do aparelho.
+vi.mock("@/components/lotes/hojeDaFazenda", async (importOriginal) => ({ ...(await importOriginal()), useHojeDaFazenda: () => ({ hoje: "2026-11-04", fuso: null }) }));
 
 import FormularioMovimentacaoLote from "@/components/lotes/FormularioMovimentacaoLote";
 

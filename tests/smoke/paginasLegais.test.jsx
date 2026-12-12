@@ -47,8 +47,9 @@ describe('LEGAL — páginas sem login', () => {
     expect(screen.getByText(/Lei 13\.709\/2018/)).toBeTruthy();
     expect(screen.getByRole('heading', { name: '8. Exclusão de conta' })).toBeTruthy();
     expect(screen.queryByText(/ainda está em preparação/)).toBeNull();
-    expect(screen.getByText(/apagados ou anonimizados/)).toBeTruthy();
-    expect(screen.getByText(/só pode ser feito pelo administrador da organização/)).toBeTruthy();
+    expect(screen.getAllByText(/apagados ou anonimizados/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/só pode ser feito pelo dono da organização/)).toBeTruthy();
+    expect(screen.queryByText(/todos os dados dela/)).toBeNull();
     expect(document.querySelector('a[href="/excluir-conta"]')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /excluir conta/i })).toBeNull();
   });
@@ -78,7 +79,8 @@ describe('LEGAL — páginas sem login', () => {
     renderizar('/Excluir-Conta/');
     expect(screen.getByRole('heading', { level: 1, name: 'Excluir conta' })).toBeTruthy();
     expect(screen.getByText('Qualquer usuário')).toBeTruthy();
-    expect(screen.getAllByText(/administrador da organização/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/dono da organização/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/administrador da organização/)).toBeNull();
     expect(screen.getAllByText(/em até 15 dias/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(EMAIL_SUPORTE).length).toBeGreaterThan(0);
     expect(document.querySelector('a[href="/privacidade"]')).toBeTruthy();

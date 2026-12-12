@@ -27,6 +27,7 @@ import {
 } from "@/services/culturaCadastroService";
 import { useCadastroBase1FullListController } from "@/hooks/useCadastroBase1FullListController";
 import { useEmpresaRealSelecionadaId } from "@/hooks/useGestaoSessao";
+import { useAcoesDaTela } from "@/components/processos-area/useAcoesDaTela";
 
 const QUERY_RAIZ = "culturas";
 
@@ -45,7 +46,12 @@ export default function Culturas() {
   const empresaId = useEmpresaRealSelecionadaId();
   const submitRef = useRef(/** @type {(data: object) => void} */ (() => {}));
   const deleteRef = useRef(/** @type {(ids: string[]) => void} */ (() => {}));
+  // D-PROD-567: os botões de gravar seguem a permissão da tela (`pec-culturas`, a mesma guarda do servidor).
+  const acoesDaConta = useAcoesDaTela("pec-culturas");
   const podeGravar = Boolean(empresaId);
+  const podeCriar = podeGravar && acoesDaConta.criar;
+  const podeEditar = podeGravar && acoesDaConta.editar;
+  const podeExcluir = podeGravar && acoesDaConta.excluir;
 
   const fetchAll = useCallback(() => listarCulturas(/** @type {string} */ (empresaId)), [empresaId]);
 
@@ -231,7 +237,8 @@ export default function Culturas() {
   const saving = createMutation.isPending || updateMutation.isPending;
 
   const botaoListaReferencia =
-    podeGravar && !controller.showForm ? (
+    // D-PROD-567: incluir a lista cria registros: exige criar (novo ou salvar), como o servidor.
+    podeCriar && !controller.showForm ? (
       <button
         type="button"
         className="tb-btn tb-btn-gray inline-flex items-center gap-1"
@@ -246,7 +253,7 @@ export default function Culturas() {
 
   // D-PROD-491: no celular o mesmo botão vai para o menu "⋯" do cabeçalho.
   const listaReferenciaNoMenu =
-    podeGravar && !controller.showForm
+    podeCriar && !controller.showForm
       ? [
           {
             key: "lista-referencia",
@@ -287,10 +294,11 @@ export default function Culturas() {
       recordCode={controller.showForm && /** @type {any} */ (controller.editingItem)?.codigo ? String(/** @type {any} */ (controller.editingItem).codigo) : undefined}
       extraToolbar={botaoListaReferencia}
       extraToolbarNoMenu={listaReferenciaNoMenu}
-      showCreate={podeGravar}
-      showDuplicate={podeGravar}
-      showEdit={podeGravar}
-      showDelete={podeGravar}
+      permissaoExplicita
+      showCreate={podeCriar}
+      showDuplicate={podeCriar}
+      showEdit={podeEditar}
+      showDelete={podeExcluir}
       deleteDialog={{
         title: "Confirmar exclusão",
         descriptionOne: "Deseja realmente excluir esta cultura?",

@@ -37,6 +37,8 @@ const SITUACAO_DONO = {
   eh_dono: true,
   usuarios_candidatos: [{ id: "u-ana", nome: "Ana", papel_tenant: "usuario" }],
 };
+/** Administrador que não é o dono: só ele (e quem não é administrador) exclui a própria conta (D-PROD-567). */
+const SITUACAO_ADMIN = { ...SITUACAO_DONO, eh_dono: false, organizacao_nome: null, dono: { id: "u-carlos", nome: "Carlos" }, usuarios_candidatos: [] };
 const SITUACAO_SEM_DONO = { administrador_fazenda: false, ultimo_administrador: false, organizacao_nome: null };
 
 /** Mostra o que a tela publicou para o topo do celular e deixa tocar no ✕ (o mesmo onBack do Layout). */
@@ -191,7 +193,7 @@ describe("D-PROD-564 celular: a lista e uma tela para cada linha", () => {
 
   it("sair de uma tela pela metade limpa o que foi digitado e marcado", async () => {
     noCelular();
-    rede.situacao.mockResolvedValue(SITUACAO_DONO);
+    rede.situacao.mockResolvedValue(SITUACAO_ADMIN);
     montar();
     await abrirExcluirConta();
     fireEvent.click(await screen.findByTestId("marcar-excluir-conta"));
@@ -226,10 +228,14 @@ describe("D-PROD-564 exclusões: desativadas até a marcação e a confirmação
   };
 
   it("computador", async () => {
-    rede.situacao.mockResolvedValue(SITUACAO_DONO);
+    rede.situacao.mockResolvedValue(SITUACAO_ADMIN);
     montar();
     fireEvent.click(await screen.findByTestId("secao-excluir"));
     await conferirConta();
+    cleanup();
+    rede.situacao.mockResolvedValue(SITUACAO_DONO);
+    montar();
+    fireEvent.click(await screen.findByTestId("secao-excluir"));
     await conferirOrganizacao();
     expect(rede.conta).not.toHaveBeenCalled();
     expect(rede.org).not.toHaveBeenCalled();
@@ -237,11 +243,13 @@ describe("D-PROD-564 exclusões: desativadas até a marcação e a confirmação
 
   it("celular", async () => {
     noCelular();
-    rede.situacao.mockResolvedValue(SITUACAO_DONO);
+    rede.situacao.mockResolvedValue(SITUACAO_ADMIN);
     montar();
     await abrirExcluirConta();
     await conferirConta();
-    fireEvent.click(screen.getByTestId("topo-fechar"));
+    cleanup();
+    rede.situacao.mockResolvedValue(SITUACAO_DONO);
+    montar();
     fireEvent.click(await screen.findByTestId("botao-excluir-organizacao"));
     await conferirOrganizacao();
     expect(rede.conta).not.toHaveBeenCalled();

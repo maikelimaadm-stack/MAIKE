@@ -4,6 +4,7 @@ import "@/styles/lancar-atividade.css";
 import "@/styles/atividades-sem-areas.css";
 import { Cartao, Nota } from "@/components/lotes/LancLotePadrao";
 import { LancLoteAdicionar, LancLoteAviso } from "@/components/lotes/LancamentoLoteUi";
+import ErroDeLeitura from "@/components/lancar-atividade/ErroDeLeitura";
 import { textoDaMaquina, textoDaPessoa } from "@/components/processos-area/SecoesRecursos";
 import {
   FILTROS_LANCADAS,
@@ -29,10 +30,12 @@ import {
  * tem a etiqueta do pasto ou, sem áreas, do centro de custo. A lista de UM pasto passa `filtros={FILTROS_ORIGEM}`
  * (Planejado / Sem planejamento). `onLancar` põe o "+ Lançar atividade" no fim da lista.
  *
+ * D-PROD-567: `falhou` (a leitura deu erro): no lugar de "Nada lançado ainda", a nota de erro com "Tentar de novo".
+ *
  * @param {{ itens: any[], filtro: string, onFiltro: (f: string) => void, onAbrir: (item: any) => void, comPasto?: boolean, carregando?: boolean,
- *   filtros?: ReadonlyArray<{ valor: string, rotulo: string }>, onLancar?: (() => void) | null }} props
+ *   filtros?: ReadonlyArray<{ valor: string, rotulo: string }>, onLancar?: (() => void) | null, falhou?: boolean, onTentarDeNovo?: (() => void) | null }} props
  */
-export default function ListaDeLancadas({ itens, filtro, onFiltro, onAbrir, comPasto = false, carregando = false, filtros = FILTROS_LANCADAS, onLancar = null }) {
+export default function ListaDeLancadas({ itens, filtro, onFiltro, onAbrir, comPasto = false, carregando = false, filtros = FILTROS_LANCADAS, onLancar = null, falhou = false, onTentarDeNovo = null }) {
   const meses = lancadasPorMes(filtrarLancadas(itens, filtro));
   return (
     <div className="mk-ati__lista" data-testid="atividade-lancadas">
@@ -44,7 +47,8 @@ export default function ListaDeLancadas({ itens, filtro, onFiltro, onAbrir, comP
         ))}
       </div>
       {carregando ? <Nota>Lendo os lançamentos…</Nota> : null}
-      {!carregando && !meses.length ? <p className="mk-ati__vazio">Nada lançado ainda.</p> : null}
+      {falhou ? <ErroDeLeitura texto="Não deu para ler as atividades. Confira a internet." onTentarDeNovo={onTentarDeNovo} /> : null}
+      {!carregando && !falhou && !meses.length ? <p className="mk-ati__vazio">Nada lançado ainda.</p> : null}
       {meses.map((m) => (
         <section key={m.chave} className="mk-mv__card" aria-label={m.titulo} data-testid="atividade-mes">
           <div className="mk-ati__mes">

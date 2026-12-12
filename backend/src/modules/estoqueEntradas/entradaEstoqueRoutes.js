@@ -118,6 +118,19 @@ const OPCOES = (req) => ({
   },
 });
 
+/** D-PROD-567: os depósitos do formulário; com `produto_ids` (e `empresa_id`), só os com registro desses produtos. */
+const OPCOES_LOCAIS = {
+  querystring: {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      empresa_id: ID, q: { type: 'string', maxLength: 120 }, cursor: { type: 'string', minLength: 1, maxLength: 2200 },
+      limit: { type: 'integer', minimum: 1, maximum: LIMITE_OPCOES_MAXIMO, default: LIMITE_OPCOES_PADRAO },
+      produto_ids: { type: 'string', minLength: 1, maxLength: 3300, pattern: '^[A-Za-z0-9_-]+(,[A-Za-z0-9_-]+)*$' },
+    },
+  },
+};
+
 const MOTIVOS_LISTAR = { querystring: { type: 'object', additionalProperties: false, properties: { ativos: { type: 'boolean' } } } };
 const NOME_MOTIVO = { type: 'string', minLength: 1, maxLength: NOME_MAXIMO + 40 };
 const MOTIVO_CRIAR = { body: { type: 'object', required: ['nome'], additionalProperties: false, properties: { nome: NOME_MOTIVO } } };
@@ -141,7 +154,7 @@ export const registrarEntradaEstoqueRoutes = async (app) => {
 
   app.get('/estoque/entradas', { ...autenticado, preHandler: [g.ver], schema: LISTAR }, async (request) => listar(ctx(request), consulta(request)));
   app.get('/estoque/entradas/opcoes/produtos', { ...autenticado, preHandler: [g.formulario], schema: OPCOES(['empresa_id']) }, async (request) => opcoesProdutos(ctx(request), consulta(request)));
-  app.get('/estoque/entradas/opcoes/locais', { ...autenticado, preHandler: [g.formulario], schema: OPCOES([]) }, async (request) => opcoesLocais(ctx(request), consulta(request)));
+  app.get('/estoque/entradas/opcoes/locais', { ...autenticado, preHandler: [g.formulario], schema: OPCOES_LOCAIS }, async (request) => opcoesLocais(ctx(request), consulta(request)));
   // D-PROD-259: fornecedor (parceiro com papel de fornecedor/prestador, como na compra) e centros ativos da fazenda.
   app.get('/estoque/entradas/opcoes/fornecedores', { ...autenticado, preHandler: [g.entrada], schema: OPCOES(['empresa_id']) }, async (request) =>
     opcoesParceiros(ctx(request), { ...consulta(request), direcao: 'PAGAR' }));

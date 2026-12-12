@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Lock } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { listarCategoriasManejoDaEmpresa } from "@/services/categoriaManejoService";
-import { getTodayLocalDate } from "../utils/pecuariaUtils";
+import { useDataDoManejo, conferirDataDoManejo } from "@/components/lotes/hojeDaFazenda";
 import { LancLoteForm, LancLoteRodape, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
 import { agruparPorCategoria, CardData, LinhaCategoria, Resumo } from "@/components/lotes/LancLotePadrao";
 import B1Select from "@/components/cadastro/base1/B1Select";
@@ -65,7 +65,8 @@ export default function FormularioMudancaCategoria({ lote, onSubmit, onCancel })
   });
 
   const grupos = agruparPorCategoria(Array.isArray(lote) ? lote : [lote]);
-  const [data, setData] = useState(getTodayLocalDate());
+  // D-PROD-567: abre em hoje da fazenda e não aceita dia futuro.
+  const { data, setData, hoje } = useDataDoManejo(empresaSelecionadaId);
   const [linhas, setLinhas] = useState(/** @type {Record<string, { quantidade: string, para: string }>} */ ({}));
   const [saving, setSaving] = useState(false);
 
@@ -76,6 +77,8 @@ export default function FormularioMudancaCategoria({ lote, onSubmit, onCancel })
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (saving) return;
+    const erroData = conferirDataDoManejo(data, hoje);
+    if (erroData) { notifyWarning("Atenção", erroData); return; }
     const conferido = conferirLinhasDaMudanca(marcados, linhas);
     if (conferido.erro) {
       notifyWarning("Atenção", conferido.erro);
@@ -114,7 +117,7 @@ export default function FormularioMudancaCategoria({ lote, onSubmit, onCancel })
 
   return (
     <LancLoteForm onSubmit={handleSubmit}>
-      <CardData rotulo="Data da Mudança" value={data} onChange={setData} />
+      <CardData rotulo="Data da Mudança" value={data} onChange={setData} max={hoje} />
       <section className="mk-mv__card mk-mv__cats" data-testid="mudanca-categorias">
         <div className="mk-mv__card-tit">Categorias</div>
         {grupos.map((g) => {

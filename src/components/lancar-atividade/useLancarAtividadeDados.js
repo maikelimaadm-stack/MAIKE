@@ -2,7 +2,7 @@ import { useCallback, useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { notifyError, notifySuccess } from "@/lib/maikeNotify";
-import { hojeNoFuso } from "@/lib/diaCivil";
+import { useHojeDaFazenda } from "@/components/lancar-atividade/useHojeDaFazenda";
 import { algumTemCusto } from "@/components/processos-area/opcoesProcessoArea";
 import { agruparEtapasPendentes, historicoDeLancamentos } from "@/domain/atividades/lancarAtividadeLogica";
 import { depositoInicialDoProduto, depositosDoProduto } from "@/lib/depositosDoProduto";
@@ -78,6 +78,8 @@ export function useCentrosDeCustoDaAtividade(fazenda, ligado) {
 export function useLancarAtividadeDados(fazenda) {
   const queryClient = useQueryClient();
   const habilitado = Boolean(fazenda);
+  // D-PROD-567: o "hoje" da fazenda (o fuso da empresa), o mesmo que o servidor usa para recusar a data futura.
+  const { hoje, fuso } = useHojeDaFazenda(fazenda);
 
   const processosQuery = useQuery({
     queryKey: [RAIZ_ATIVIDADES, "processos", fazenda],
@@ -90,11 +92,13 @@ export function useLancarAtividadeDados(fazenda) {
     enabled: habilitado,
     retry: false,
   });
-  const { data: areas = [] } = useQuery({ queryKey: [RAIZ_ATIVIDADES, "areas", fazenda], queryFn: () => listarAreasDaFazenda(fazenda), enabled: habilitado });
-  const { data: tipos = [] } = useQuery({
+  const areasQuery = useQuery({ queryKey: [RAIZ_ATIVIDADES, "areas", fazenda], queryFn: () => listarAreasDaFazenda(fazenda), enabled: habilitado });
+  const tiposQuery = useQuery({
     queryKey: [RAIZ_ATIVIDADES, "tipos"],
     queryFn: async () => ((await listarTiposAtividade()) ?? []).filter((t) => t.ativo !== false),
   });
+  const areas = useMemo(() => areasQuery.data ?? [], [areasQuery.data]);
+  const tipos = useMemo(() => tiposQuery.data ?? [], [tiposQuery.data]);
   const { data: depositos = [] } = useQuery({ queryKey: [RAIZ_ATIVIDADES, "depositos"], queryFn: () => listarDepositosParaProcesso(), enabled: habilitado });
   const { data: produtos = [] } = useQuery({ queryKey: [RAIZ_ATIVIDADES, "produtos", fazenda], queryFn: () => listarProdutosParaProcesso(fazenda), enabled: habilitado });
   const { data: maquinas = [] } = useQuery({ queryKey: [RAIZ_ATIVIDADES, "maquinas", fazenda], queryFn: () => listarMaquinasParaProcesso(fazenda), enabled: habilitado });
@@ -103,7 +107,7 @@ export function useLancarAtividadeDados(fazenda) {
 
   const processos = useMemo(() => processosQuery.data ?? [], [processosQuery.data]);
   const avulsos = useMemo(() => avulsosQuery.data ?? [], [avulsosQuery.data]);
-  const grupos = useMemo(() => agruparEtapasPendentes(processos, hojeNoFuso(null) || ""), [processos]);
+  const grupos = useMemo(() => agruparEtapasPendentes(processos, hoje || ""), [processos, hoje]);
   const mostrarCusto = algumTemCusto(processos) || avulsos.some((a) => Boolean(a.custo));
 
   // D-PROD-531: a lista de depósitos de cada linha de produto é a do PRODUTO (só os com registro de estoque dele, mesmo
@@ -128,6 +132,17 @@ export function useLancarAtividadeDados(fazenda) {
     ]);
     return historicoDeLancamentos(procs, avuls);
   }, [queryClient, fazenda]);
+
+  // D-PROD-567: a leitura que falhou não vira lista vazia: a tela diz que não leu e oferece "Tentar de novo".
+  const falhouLancadas = processosQuery.isError || avulsosQuery.isError;
+  const falhouTipos = tiposQuery.isError;
+  const falhouAreas = areasQuery.isError;
+  const tentarDeNovo = useCallback(() => {
+    if (processosQuery.isError) processosQuery.refetch();
+    if (avulsosQuery.isError) avulsosQuery.refetch();
+    if (tiposQuery.isError) tiposQuery.refetch();
+    if (areasQuery.isError) areasQuery.refetch();
+  }, [processosQuery, avulsosQuery, tiposQuery, areasQuery]);
 
   const invalidar = () => queryClient.invalidateQueries({ queryKey: [RAIZ_ATIVIDADES] });
 
@@ -155,6 +170,12 @@ export function useLancarAtividadeDados(fazenda) {
     processos,
     avulsos,
     carregandoProcessos: processosQuery.isLoading,
+    falhouLancadas,
+    falhouTipos,
+    falhouAreas,
+    tentarDeNovo,
+    hoje,
+    fuso,
     grupos,
     areas,
     tipos,

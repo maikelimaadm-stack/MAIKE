@@ -577,7 +577,17 @@ export const rotearAbastecimentos = async (e, { method, path, query, body }) => 
     const limit = e.paginaLista ?? Number(query.get('limit') || 100);
     const fatia = lista.slice(inicio, inicio + limit);
     const mais = inicio + limit < lista.length;
-    return { status: 200, body: { items: fatia.map((a) => resumoDe(e, a)), next_cursor: mais ? String(inicio + limit) : null, has_more: mais, total: lista.length, limit } };
+    const body = { items: fatia.map((a) => resumoDe(e, a)), next_cursor: mais ? String(inicio + limit) : null, has_more: mais, total: lista.length, limit };
+    // D-PROD-567: como o servidor, a 1ª página traz o total dos confirmados com os MESMOS filtros (todas as páginas).
+    if (!inicio && !e.semTotaisNaLista) {
+      const resumos = lista.filter((a) => a.status === 'CONFIRMADO').map((a) => resumoDe(e, a));
+      const totais = ['L', 'KG']
+        .map((unidade) => ({ unidade, valores: resumos.filter((r) => r.unidade === unidade).map((r) => r.quantidade) }))
+        .filter((t) => t.valores.length)
+        .map((t) => ({ unidade: t.unidade, total: somar(t.valores, 4) }));
+      body.totais = { quantidade: resumos.length, totais };
+    }
+    return { status: 200, body };
   }
   const mDetalhe = /^\/patrimonio-abastecimentos\/([^/]+)$/.exec(path);
   if (method === 'GET' && mDetalhe) {

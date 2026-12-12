@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Upload, FileText, AlertTriangle, CheckCircle2, XCircle, MinusCircle, RotateCcw } from "lucide-react";
 import * as BotaoUi from "@/components/ui/button";
 import { eKmz, kmlDoKmz } from "@/lib/geografia/kmz.js";
+import { filtroDoSeletorDeArquivo } from "@/lib/nativo/seletorDeArquivoIos";
 import * as CampoUi from "@/components/ui/input";
 import * as TextoUi from "@/components/ui/textarea";
 import * as DialogoUi from "@/components/ui/dialog";
@@ -73,6 +74,8 @@ const {
 
 const CAMPOS_EM_MASSA = ["setor_id", "tipo_cultura", "tipo_pastagem", "tipo_infraestrutura", "aproveitamento", "cor", "area_pastejada"];
 const CODIGOS_DUPLICIDADE = new Set(["AREA_DUPLICADA", "AREA_DUPLICADA_NO_ARQUIVO", "NOME_DUPLICADO_NO_SETOR", "NOME_DUPLICADO_NO_ARQUIVO"]);
+/** As extensões que a tela lê (o filtro do seletor e a conferência depois da escolha). */
+const EXTENSOES_DO_SELETOR = [".kml", ".kmz", ".geojson", ".json"];
 
 const arredondar2 = (n) => Math.round(n * 100) / 100;
 const formatarBytes = (n) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
@@ -262,6 +265,11 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
 
   const lerArquivo = async (file) => {
     if (!file) return;
+    // D-PROD-567: no iPhone o seletor abre sem filtro; a extensão é conferida aqui (igual em todo lugar).
+    if (!EXTENSOES_DO_SELETOR.some((ext) => String(file.name ?? "").toLowerCase().endsWith(ext))) {
+      setErroArquivo("Escolha um arquivo .kml, .kmz, .geojson ou .json");
+      return;
+    }
     if (file.size > LIMITES_ARQUIVO.maxBytes) {
       setErroArquivo(`Arquivo de ${formatarBytes(file.size)}: o máximo é ${formatarBytes(LIMITES_ARQUIVO.maxBytes)}. Divida o arquivo.`);
       return;
@@ -622,13 +630,13 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
                 <input
                   ref={inputRef}
                   type="file"
-                  accept=".kml,.kmz,.geojson,.json"
+                  accept={filtroDoSeletorDeArquivo(EXTENSOES_DO_SELETOR.join(","))}
                   className="hidden"
                   data-testid="importacao-input-arquivo"
                   onChange={(e) => lerArquivo(e.target.files?.[0])}
                 />
                 <p className="text-xs text-[var(--ds-texto-2)]">
-                  Aceita .kml e .kmz (Google Earth), .geojson e .json com GeoJSON. Até {formatarBytes(LIMITES_ARQUIVO.maxBytes)} e{" "}
+                  Aceita .kml e .kmz, .geojson e .json com GeoJSON. Até {formatarBytes(LIMITES_ARQUIVO.maxBytes)} e{" "}
                   {LIMITES_ARQUIVO.maxElementos} elementos. Só polígonos viram áreas; pontos e linhas são ignorados.
                 </p>
               </div>

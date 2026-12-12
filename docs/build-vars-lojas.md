@@ -16,7 +16,7 @@ Escopo: Google Play (Android), Apple (iOS) e Microsoft. Os valores secretos não
 | `VITE_MAIKE_API_URL` | `src/config/runtimeConfig.js` | `app-android.yml`, `app-ios-compila.yml`, `codemagic.yaml` (vars) | Literal (`https://www.makgestao.com`) | Sim |
 | `VITE_GOOGLE_MAPS_API_KEY` | `runtimeConfig.js`, `src/lib/googleMaps.js` | `app-android.yml`, `app-teste.yml` (secret); `codemagic.yaml` (grupo `mak_build_env`); painel da Vercel | Segredo | Sim |
 | `VITE_MAPTILER_KEY` | `runtimeConfig.js` | `app-android.yml`, `app-teste.yml` (secret); `codemagic.yaml` (grupo `mak_build_env`, opcional); painel da Vercel | Segredo | Sim |
-| `VITE_GOOGLE_MAPS_IOS_KEY` | `runtimeConfig.js` | `codemagic.yaml` (grupo `mak_build_env`, opcional) | Segredo | Sim (iOS) |
+| `VITE_GOOGLE_MAPS_IOS_KEY` | `runtimeConfig.js` | `codemagic.yaml` (grupo `mak_build_env`, **obrigatória**: o passo do frontend para o build se ela estiver vazia, sem imprimir o valor) | Segredo | Sim (iOS) |
 | `VITE_MAP_SATELLITE_STYLE_URL` | `runtimeConfig.js`, `src/lib/maplibre/basemap.js` | Nenhum yaml rastreado; só painel da Vercel (não auditável) | — | Só se definida |
 | `VITE_ASSISTENTE_LIGADO` | `runtimeConfig.js`, `src/components/assistente/assistenteLigado.js` | Nenhum yaml define. Zerada em `codemagic.yaml` e em `scripts/app/pacote-atualizacao.mjs` | Literal vazio na loja | **Não** (zerada) |
 | `VITE_CANAL_APP` | `runtimeConfig.js`, `src/lib/app/canalDoApp.js` | `app-teste.yml` = `teste` (só APK de teste). Zerada em `codemagic.yaml` e, fora da publicação de teste, em `pacote-atualizacao.mjs` | Literal | **Não** |

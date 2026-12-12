@@ -2,7 +2,7 @@ import React, { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { listarLotesDisponiveis } from "@/services/estoqueConsultaService";
 import { Lock } from "lucide-react";
-import { erroDaEscolha, sugestaoFefo, usaLoteVencidoNaEscolha } from "@/lib/estoqueLotesRegras";
+import { erroDaEscolha, sugestaoFefo, textoDaQuantidadeDoLote, usaLoteVencidoNaEscolha } from "@/lib/estoqueLotesRegras";
 import { API_ERROR_CODES, getApiErrorMessage, isApiError } from "@/apis/_core/ApiError";
 import "@/styles/lancar-atividade.css";
 
@@ -183,7 +183,7 @@ export default function CampoLotes({ empresaId, produto, localId, quantidade, lo
                   className="mk-mv__qtd-ed"
                   value={qtdManual(l.id)}
                   disabled={desabilitado}
-                  onChange={(e) => mudarQtd(l.id, e.target.value.replace(/[^0-9,]/g, ""))}
+                  onChange={(e) => mudarQtd(l.id, textoDaQuantidadeDoLote(e.target.value))}
                   placeholder="0"
                   aria-label={`Quantidade do lote ${l.lote_fabricante ?? ""}`.trim()}
                   data-testid={`${testId}-qtd-${l.id}`}

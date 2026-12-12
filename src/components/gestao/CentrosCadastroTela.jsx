@@ -306,6 +306,12 @@ export default function CentrosCadastroTela({ tipo }) {
               onSubmit={controller.handleSubmit}
               opcoesPai={/** @type {any[]} */ (opcoesPai.data ?? [])}
               carregandoPais={opcoesPai.isLoading && editandoForm}
+              erroPais={
+                // D-PROD-567: falha ao carregar os pais aparece no campo (antes ficava vazio, como se não houvesse centros).
+                opcoesPai.isError && editandoForm
+                  ? `Não foi possível carregar os centros pai. ${mensagemErroGestao(opcoesPai.error, "Feche e abra o registro para tentar de novo.")}`.trim()
+                  : null
+              }
             />
             {vinculos}
           </>

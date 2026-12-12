@@ -1,3 +1,4 @@
+/** Tela de conta sem acesso (hoje não é alcançada: as configurações públicas sempre respondem). D-PROD-567: em português. */
 import React from 'react';
 
 const UserNotRegisteredError = () => {
@@ -10,16 +11,16 @@ const UserNotRegisteredError = () => {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
             </svg>
           </div>
-          <h1 className="text-3xl font-bold text-slate-900 mb-4">Access Restricted</h1>
+          <h1 className="text-3xl font-bold text-slate-900 mb-4">Acesso restrito</h1>
           <p className="text-slate-600 mb-8">
-            You are not registered to use this application. Please contact the app administrator to request access.
+            Esta conta não tem acesso a este sistema. Peça acesso ao administrador da fazenda.
           </p>
           <div className="p-4 bg-[#FAFCFE] rounded-md text-sm text-slate-600">
-            <p>If you believe this is an error, you can:</p>
+            <p>Se você acha que é um engano:</p>
             <ul className="list-disc list-inside mt-2 space-y-1">
-              <li>Verify you are logged in with the correct account</li>
-              <li>Contact the app administrator for access</li>
-              <li>Try logging out and back in again</li>
+              <li>Confira se entrou com a conta certa</li>
+              <li>Peça acesso ao administrador da fazenda</li>
+              <li>Saia e entre de novo</li>
             </ul>
           </div>
         </div>

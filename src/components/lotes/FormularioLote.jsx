@@ -13,6 +13,8 @@ import {
   MOTIVOS_ENTRADA_CANONICOS,
 } from "@/services/loteCadastroService";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
+import { useHojeDaFazenda } from "@/components/lotes/hojeDaFazenda";
+import { hojeNoFuso } from "@/lib/diaCivil";
 import AutocompleteGenerico from "@/components/financeiro/AutocompleteGenerico";
 import CadastroRapidoSetor from "@/components/setores/CadastroRapidoSetor";
 import CadastroRapidoCategoriaManejo from "@/components/categorias-manejo/CadastroRapidoCategoriaManejo";
@@ -210,6 +212,10 @@ export default function FormularioLote({
   const quantidadesSomenteLeitura = !shouldPersistEntrySnapshot && !corrigindoEntrada;
   const [motivoCorrecao, setMotivoCorrecao] = useState("");
   const empresaSelecionadaId = useEmpresaSelecionadaId();
+  // D-PROD-567: a entrada nova abre em hoje da FAZENDA (fuso da empresa) e não aceita dia futuro, como o servidor.
+  const { hoje: hojeDaFazenda, fuso: fusoDaFazenda } = useHojeDaFazenda(empresaSelecionadaId);
+  const dataEntradaEditada = useRef(false);
+  const padraoDoFusoAplicado = useRef(false);
   const [errors, setErrors] = useState({});
   const [activeTab, setActiveTab] = useState("geral");
   const [layoutConfigOpen, setLayoutConfigOpen] = useState(false);
@@ -224,7 +230,7 @@ export default function FormularioLote({
   const [editMode, setEditMode] = useState(!isEditing || isDuplicating || embedded);
   // Função rápida para garantir que a data de edição vá para o formato AAAA-MM-DD
   const carregarDataEntrada = (data) => {
-    if (!data) return new Date().toLocaleDateString("sv-SE");
+    if (!data) return hojeDaFazenda;
     if (data.includes("/")) {
       const [dia, mes, ano] = data.split("/");
       return `${ano}-${mes}-${dia}`;
@@ -262,7 +268,7 @@ export default function FormularioLote({
     setor_id: "",
     area_destino_id: "",
     sistema_produtivo: [],
-    data_entrada: new Date().toLocaleDateString("sv-SE"),
+    data_entrada: hojeDaFazenda,
     tipo: "",
     fornecedor_id: "",
     fornecedor_nome: "",
@@ -304,6 +310,16 @@ export default function FormularioLote({
     setEditMode(!isEditing || !!initialData?._isDuplicate);
     setMotivoCorrecao("");
   }, [initialData?.id, initialData?.numero_entrada, initialData?._isDuplicate, isEditing]);
+
+  // Como na suplementação: o padrão da fazenda entra UMA vez, quando o fuso chega, só na entrada nova e se a pessoa
+  // não mexeu na data.
+  React.useEffect(() => {
+    if (!fusoDaFazenda || padraoDoFusoAplicado.current) return;
+    padraoDoFusoAplicado.current = true;
+    if (initialData || dataEntradaEditada.current) return;
+    const hojeFazenda = hojeNoFuso(fusoDaFazenda);
+    setFormData((prev) => (prev.data_entrada === hojeFazenda ? prev : { ...prev, data_entrada: hojeFazenda }));
+  }, [fusoDaFazenda]);
 
   const { setores, areas, getAreasBySetor } = useSetorAreas(empresaSelecionadaId);
 
@@ -486,6 +502,7 @@ export default function FormularioLote({
     if (isReadOnly) return;
     if (quantidadesSomenteLeitura && CAMPOS_DA_ENTRADA_EM_EDICAO.includes(field)) return;
     setIsDirty(true);
+    if (field === "data_entrada") dataEntradaEditada.current = true;
     const normalizedValue = UPPERCASE_FIELDS.includes(field) && typeof value === "string" ? value.toUpperCase() : value;
     const newData = { ...formData, [field]: normalizedValue };
 
@@ -553,9 +570,19 @@ export default function FormularioLote({
       nextErrors.motivo_outros = true;
     }
 
+    // D-PROD-567: entrada é fato realizado; dia depois de hoje da fazenda o servidor recusa (REBANHO_DATA_FUTURA).
+    const dataFutura = (shouldPersistEntrySnapshot || corrigindoEntrada) && !isEmptyValue(formData?.data_entrada)
+      && String(formData.data_entrada) > hojeDaFazenda;
+    if (dataFutura) nextErrors.data_entrada = true;
+
     setErrors(nextErrors);
 
     if (Object.keys(nextErrors).length === 0 && linhasComErro.length === 0) return true;
+
+    if (dataFutura) {
+      setNoticeDialog({ open: true, title: "Data futura", description: "A data de entrada não pode ser depois de hoje na fazenda. Nada foi salvo." });
+      return false;
+    }
 
     // Campo numérico VAZIO é obrigatório não preenchido (aviso "Campos obrigatórios", como no design — D-PROD-164);
     // "Número inválido" só quando há número digitado errado.
@@ -730,7 +757,7 @@ export default function FormularioLote({
   // Etapa 2 (pasto × categoria): ninguém digita nome de lote — o rótulo da entrada é automático e só de leitura.
   { id: "rotulo", name: "rotulo", span: 12, spanLg: 5, label: "Entrada", type: "text", readOnly: true, wide: true, getValue: () => rotuloAtual, render: () => <Input value={rotuloAtual} readOnly aria-label="Rótulo da entrada (automático)" title="Rótulo automático: tipo · fornecedor ou cidade/UF · data" data-testid="rotulo-da-entrada" className="h-[22px] text-xs border-0 rounded-none shadow-none focus-visible:ring-0 bg-transparent px-1" /> },
   { id: "numero_entrada", name: "numero_entrada", span: 4, spanLg: 2, label: "Nº da entrada", type: "text", compact: true, readOnly: true, getValue: (v) => v.numero_entrada || (isReadOnly ? "" : "Automático"), render: () => <Input value={formData.numero_entrada || (isReadOnly ? "" : "Automático")} readOnly className="h-[22px] text-xs text-left border-0 rounded-none shadow-none focus-visible:ring-0 bg-transparent px-1" /> },
-  { id: "data_entrada", name: "data_entrada", span: 4, spanLg: 3, label: "Data de Entrada", type: "date", required: true, compact: true, errorKey: "data_entrada" },
+  { id: "data_entrada", name: "data_entrada", span: 4, spanLg: 3, label: "Data de Entrada", type: "date", required: true, compact: true, errorKey: "data_entrada", max: hojeDaFazenda },
   // Em edição, setor e área de entrada são registro histórico: trocar o setor
   // apagaria a área de entrada (só leitura) e travaria o salvar.
   { id: "setor_id", name: "setor_id", span: 6, spanLg: 6, label: "Setor", type: "autocomplete", required: true, readOnly: quantidadesSomenteLeitura, errorKey: "setor_id", options: setores, placeholder: "BUSCAR SETOR...", displayField: "nome", searchFields: ["nome", "numero_setor"], render: ({ value }) => <AutocompleteGenerico items={setores} value={value} disabled={quantidadesSomenteLeitura} readOnly={quantidadesSomenteLeitura || isReadOnly} onChange={(nextValue) => {if (isReadOnly || quantidadesSomenteLeitura) return;setIsDirty(true);setFormData((prev) => ({ ...prev, setor_id: nextValue || "", area_destino_id: "" }));setErrors((prev) => ({ ...prev, setor_id: false, area_destino_id: false }));}} onCreateNew={quantidadesSomenteLeitura || isReadOnly ? undefined : (nome) => setCadastroRapido({ tipo: "setor", nome })} createNewLabel="Novo setor" placeholder="BUSCAR SETOR..." displayField="nome" searchFields={["nome", "numero_setor"]} className="w-full" inputClassName="border-0 shadow-none focus-visible:ring-0 bg-transparent h-[22px] text-xs px-1" /> },
@@ -783,7 +810,7 @@ export default function FormularioLote({
   { id: "identificador_sigla", name: "identificador_sigla", span: 6, spanLg: 3, label: "Identificador (Sigla)", type: "text", uppercase: true, placeholder: "EX: CF" },
   { id: "identificador_cor", name: "identificador_cor", span: 6, spanLg: 3, label: "Identificador (Cor)", type: "autocomplete", options: opcoesCores, placeholder: "BUSCAR COR...", displayField: "nome", searchFields: ["nome"], render: ({ value }) => <AutocompleteGenerico items={opcoesCores} value={value} onChange={(nextValue) => handleChange("identificador_cor", nextValue)} placeholder="BUSCAR COR..." displayField="nome" searchFields={["nome"]} className="w-full" inputClassName="border-0 shadow-none focus-visible:ring-0 bg-transparent h-[22px] text-xs px-1" renderItem={(item) => <div className="flex items-center gap-2 text-xs font-medium text-[var(--ds-texto)]"><span className="w-3 h-3 rounded-full border border-[var(--ds-borda)]" style={{ backgroundColor: item.cor }} />{item.nome}</div>} /> },
   { id: "observacoes", name: "observacoes", span: 12, spanLg: 12, label: "Observações", type: "textarea", wide: true, uppercase: true, placeholder: "OBSERVAÇÕES GERAIS..." }],
-  [setores, areasDoSetor, categoriasManejo, opcoesSexo, fornecedoresOpcoes, opcoesMotivoEntrada, opcoesFormaDePreco, opcoesCores, formData, errors, isReadOnly, quantidadesSomenteLeitura, initialData, useBase1Visual, rotuloAtual, contas]);
+  [setores, areasDoSetor, categoriasManejo, opcoesSexo, fornecedoresOpcoes, opcoesMotivoEntrada, opcoesFormaDePreco, opcoesCores, formData, errors, isReadOnly, quantidadesSomenteLeitura, initialData, useBase1Visual, rotuloAtual, contas, hojeDaFazenda]);
 
   const defaultLayout = {
     // Ordem e larguras do design (D-PROD-164): Entrada (rótulo automático) · Nº · Data numa linha só.

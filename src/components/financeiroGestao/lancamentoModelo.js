@@ -239,6 +239,34 @@ export const situacaoDoLancamento = (item) => {
   return typeof item?.status === 'string' ? item.status : '';
 };
 
+/**
+ * D-PROD-567: título em aberto (Aberto/Parcial) com vencimento antes de hoje da fazenda.
+ * Vencer hoje ainda não é atraso.
+ * @param {any} titulo @param {string|null|undefined} hoje AAAA-MM-DD
+ */
+export const tituloVencido = (titulo, hoje) =>
+  (titulo?.status === 'ABERTO' || titulo?.status === 'PARCIAL') &&
+  ehDiaValido(titulo?.vencimento) &&
+  ehDiaValido(hoje) &&
+  String(titulo.vencimento) < String(hoje);
+
+/**
+ * D-PROD-567: lançamento confirmado com saldo em aberto e próximo vencimento antes de hoje da fazenda.
+ * @param {any} item linha da listagem @param {string|null|undefined} hoje AAAA-MM-DD
+ */
+export const lancamentoVencido = (item, hoje) => {
+  if (situacaoDoLancamento(item) !== 'CONFIRMADO') return false;
+  if (!ehDiaValido(item?.proximo_vencimento) || !ehDiaValido(hoje) || !(String(item.proximo_vencimento) < String(hoje))) return false;
+  try {
+    return comparar(String(item?.saldo_aberto ?? '0'), '0') > 0;
+  } catch {
+    return false;
+  }
+};
+
+/** Situação da lista: "VENCIDO" no lugar de "CONFIRMADO" quando há parcela vencida. @param {any} item @param {string|null|undefined} [hoje] */
+export const situacaoNaLista = (item, hoje) => (lancamentoVencido(item, hoje) ? 'VENCIDO' : situacaoDoLancamento(item));
+
 /** Decimal canônico igual (escala livre: "100" = "100.0000"); ausente só é igual a ausente. @param {unknown} a @param {unknown} b */
 const mesmoDecimal = (a, b) => {
   const x = a == null || a === '' ? null : t(a);

@@ -348,3 +348,49 @@ export const subDoProduto = ({ deposito, quantidade, unidade, produto, faltaSald
   if (faltaSaldo) partes.push("saldo não dá");
   return { texto: partes.join(" · "), tom: faltaSaldo || marcado ? "erro" : "", quantidade: qtd };
 };
+
+// ─── dose prevista e medidor da máquina (D-PROD-567) ─────────────────────────
+
+/**
+ * D-PROD-567 — a conta da nota da dose prevista: a dose NA UNIDADE DELA (a do planejamento: a de estoque ou a da
+ * conversão, como "SC") e o resultado dose × ha na unidade da linha (a mesma conta de `quantidadeDaLinha`). Sem
+ * dose ou sem produto, null; sem a área, `resultado` null (a tela pede a área).
+ * @param {{ dose?: number|null, dose_unidade?: string|null, unidade?: string }} linha @param {any} produto @param {number|null} ha
+ * @returns {{ dose: string, unidadeDose: string, ha: string, resultado: string|null, unidadeResultado: string } | null}
+ */
+export const contaDaDose = (linha, produto, ha) => {
+  const dose = Number(linha?.dose);
+  if (!(dose > 0) || !produto) return null;
+  const estoque = unidadeDeEstoqueDoProduto(produto);
+  const rotulo = (/** @type {string} */ u) => (!u || u === estoque ? rotuloDoEstoque(produto) : u);
+  const texto = Number(ha) > 0 ? quantidadeDaLinha({ ...linha, manual: false }, produto, Number(ha)) : "";
+  const n = parseDecimalPtBR(texto);
+  return {
+    dose: numeroBr(dose),
+    unidadeDose: rotulo(unidadeDaDosePrevista(linha?.dose_unidade, produto)),
+    ha: Number(ha) > 0 ? numeroBr(Number(ha)) : "",
+    resultado: n === null ? null : numeroBr(n),
+    unidadeResultado: rotulo(String(linha?.unidade || "") || estoque),
+  };
+};
+
+/**
+ * D-PROD-567 — os textos do medidor da máquina pelo tipo (ou, sem ele, pela unidade da leitura): horímetro (horas),
+ * odômetro (km) ou contador (ciclos). Sem medidor conhecido, os do horímetro.
+ * @param {string|null|undefined} tipo `medidor_tipo` (HORIMETRO, ODOMETRO, CICLOS) @param {string|null|undefined} [unidade] a unidade da leitura
+ * @returns {{ cartao: string, lendo: string, inicial: string, final: string, uso: string, sem: string, unidade: string }}
+ */
+export const textosDoMedidor = (tipo, unidade = null) => {
+  const t = String(tipo || "").toUpperCase();
+  const u = String(unidade || "").toLowerCase();
+  if (t === "ODOMETRO" || (!t && u === "km")) {
+    const un = unidade || "km";
+    return { cartao: "Odômetro", lendo: "Lendo o odômetro…", inicial: `Leitura inicial (${un})`, final: `Leitura final (${un})`, uso: "Km rodados", sem: "Sem leitura", unidade: un };
+  }
+  if (t === "CICLOS" || (!t && u === "ciclos")) {
+    const un = unidade || "ciclos";
+    return { cartao: "Contador", lendo: "Lendo o contador…", inicial: `Leitura inicial (${un})`, final: `Leitura final (${un})`, uso: "Ciclos", sem: "Sem leitura", unidade: un };
+  }
+  const un = unidade || "h";
+  return { cartao: "Horímetro", lendo: "Lendo o horímetro…", inicial: `Hora inicial (${un})`, final: `Hora final (${un})`, uso: "Horas trabalhadas", sem: "Sem horas", unidade: un };
+};

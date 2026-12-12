@@ -11,6 +11,7 @@ import { ROTULO_STATUS_AJUSTE, ROTULO_TIPO_AJUSTE, SEM_DIFERENCA, formatarDifere
 import { detalharAjusteEstoque, editarAjusteEstoque, excluirAjusteEstoque } from "@/services/estoqueAjustesService";
 import PreviaRecalculoExclusao from "@/components/estoque/PreviaRecalculoExclusao";
 import BotaoVoltar from "@/components/common/BotaoVoltar";
+import { invalidarEstoque } from "@/lib/invalidarEstoque";
 
 /** Chave do detalhe (prefixo `estoque`: o que invalida o estoque invalida o detalhe). */
 export const chaveDetalheAjuste = (/** @type {string|null} */ empresaId, /** @type {string|null} */ id) => ["estoque", "ajuste", empresaId, id];
@@ -101,7 +102,7 @@ export default function JanelaAjusteEstoque({ ajuste, empresaId, podeAjuste, onF
   }, [ajuste?.acao, d, confirmado, podeAjuste, id]);
 
   const atualizar = async () => {
-    await queryClient.invalidateQueries({ queryKey: ["estoque"] });
+    await invalidarEstoque(queryClient);
   };
 
   const abrirEdicao = () => {

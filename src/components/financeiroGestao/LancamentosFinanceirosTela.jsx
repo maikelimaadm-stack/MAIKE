@@ -169,7 +169,7 @@ export default function LancamentosFinanceirosTela() {
     searchPlaceholder: "Buscar lançamentos…",
     exportFileName: "lancamentos-financeiros.csv",
     exportColumns: LANCAMENTOS_COLUNAS,
-    getExportFieldValue: valorDoCampoLancamento(perfilUi.locale),
+    getExportFieldValue: valorDoCampoLancamento(perfilUi.locale, hoje),
     getRecordTitle: (item) =>
       item?.id ? `${ROTULO_DIRECAO[/** @type {keyof typeof ROTULO_DIRECAO} */ (item.direcao)] ?? "Lançamento"} · ${item.parceiro_nome || "—"}` : "Novo lançamento",
     getRecordCode: (item) => (item?.id && item?.numero != null ? String(item.numero) : undefined),
@@ -846,6 +846,7 @@ export default function LancamentosFinanceirosTela() {
           detalhe={detalhe}
           perfil={perfilUi}
           fuso={fuso}
+          hoje={hoje}
           acoes={{ liquidar: acoes.liquidar, estornar: acoes.estornar, cancelar: acoes.cancelar, excluir: Boolean(acoes.excluir) && podeGravar }}
           ocupado={ocupado}
           onLiquidar={(titulo) => setDialogo({ tipo: "liquidar", registro: detalhe, titulo })}
@@ -945,6 +946,7 @@ export default function LancamentosFinanceirosTela() {
         listSlot={
           <TabelaLancamentos
             locale={perfilUi.locale}
+            hoje={hoje}
             rows={controller.visibleRows}
             onEdit={controller.handleEdit}
             isLoading={controller.isLoading}

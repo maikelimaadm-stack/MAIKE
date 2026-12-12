@@ -249,7 +249,16 @@ export default function AbastecimentosTela() {
     ) : null;
 
   const listaVazia = listEnabled && !controller.showForm && !controller.isLoading && !controller.listaErro && controller.visibleRows.length === 0;
-  const totais = !controller.showForm && controller.visibleRows.length ? totaisConfirmados(controller.visibleRows) : null;
+  // D-PROD-567: o total vem do servidor (todos os confirmados com estes filtros, não só as páginas carregadas);
+  // linha escolhida na busca ou servidor sem o campo: soma o que está na lista.
+  const totaisDoServidor = /** @type {any} */ (controller.lista)?.primeiraPagina?.totais ?? null;
+  const umaLinhaEscolhida = controller.visibleRows.length !== (/** @type {any} */ (controller.lista)?.items?.length ?? 0);
+  const totais =
+    !controller.showForm && controller.visibleRows.length
+      ? totaisDoServidor && !umaLinhaEscolhida
+        ? totaisDoServidor
+        : totaisConfirmados(controller.visibleRows)
+      : null;
 
   const banner = (
     <>

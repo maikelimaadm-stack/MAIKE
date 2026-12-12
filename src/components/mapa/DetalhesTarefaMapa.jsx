@@ -204,15 +204,17 @@ const coordenada = (v) => (typeof v === "number" && Number.isFinite(v) ? v.toFix
  *   onSaved?: (tarefa: any) => void,
  *   onRequestSelectLocation?: any,
  *   hoje?: string | null,
+ *   fuso?: string | null,
  * }} props
  *   `onClose`: aceito por compatibilidade (a tela não se fecha sozinha).
  *   `hoje`: dia civil da fazenda (AAAA-MM-DD), o mesmo do mapa, para o prazo
  *   vencido; sem ele, o dia do relógio do aparelho.
+ *   `fuso`: o fuso da fazenda (D-PROD-567), para a hora do prazo; sem ele, o padrão das tarefas.
  */
 /**
  * D-PROD-321: `onExcluida` — a tarefa foi excluída aqui (o "Excluir" saiu da grade antiga para os detalhes).
  */
-export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLocation, hoje = null, onExcluida = null, onVoltar = null, anim = null }) {
+export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLocation, hoje = null, fuso = null, onExcluida = null, onVoltar = null, anim = null }) {
   const queryClient = useQueryClient();
   const [currentTarefa, setCurrentTarefa] = useState(tarefa);
   const diaDoAparelho = useDiaCivil(null);
@@ -456,7 +458,7 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
   const horaDoPrazo = /^\d{2}:\d{2}$/.test(textoLimpo(currentTarefa.hora_prevista)) ? textoLimpo(currentTarefa.hora_prevista) : "";
   const diaDeHoje = hoje || diaDoAparelho;
   const prazoVencido =
-    Boolean(diaDoPrazo) && !encerrada && (diaDoPrazo < diaDeHoje || (diaDoPrazo === diaDeHoje && Boolean(horaDoPrazo) && estaAtrasada({ ...currentTarefa, status }, agora)));
+    Boolean(diaDoPrazo) && !encerrada && (diaDoPrazo < diaDeHoje || (diaDoPrazo === diaDeHoje && Boolean(horaDoPrazo) && estaAtrasada({ ...currentTarefa, status }, agora, fuso || undefined)));
   const textoPrazo = diaDoPrazo && horaDoPrazo ? `${dataBR(currentTarefa.data_prevista)} às ${horaDoPrazo}` : dataBR(currentTarefa.data_prevista);
   // D-PROD-398: tempo trabalhado (somado no servidor + o trecho aberto agora), depois que a tarefa começou.
   const comecou = Boolean(currentTarefa.data_inicio) || Number(currentTarefa.trabalhado_segundos) > 0 || Boolean(currentTarefa.em_andamento_desde);

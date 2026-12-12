@@ -235,15 +235,24 @@ export default function TabelaCategoriasProduto(props) {
     });
   }, [props.revealCategoriaId, indice]);
 
+  // D-PROD-567: nos cartões (o padrão no celular) não há o botão de abrir: todas as subcategorias aparecem, na ordem
+  // da árvore, cada uma logo depois da sua categoria-mãe. Na tabela continua o abrir/fechar.
+  const emCartoes = props.viewMode === "cards";
+  const tudoAberto = useMemo(() => {
+    /** @type {Record<string, boolean>} */
+    const todos = {};
+    for (const id of indice.keys()) todos[id] = true;
+    return todos;
+  }, [indice]);
   const flatRows = useMemo(
     () =>
       projectCategoriasGradeRows(props.categorias || [], {
-        expanded,
+        expanded: emCartoes ? tudoAberto : expanded,
         appliedSearch: props.searchQuery ?? "",
         searchPickId: props.searchPickId ?? null,
         revealRowIds: props.revealCategoriaId ? [props.revealCategoriaId] : [],
       }),
-    [props.categorias, expanded, props.searchQuery, props.searchPickId, props.revealCategoriaId],
+    [props.categorias, emCartoes, tudoAberto, expanded, props.searchQuery, props.searchPickId, props.revealCategoriaId],
   );
 
   const toggleExpand = (id) => setExpanded((p) => ({ ...p, [id]: !p[id] }));
@@ -267,6 +276,8 @@ export default function TabelaCategoriasProduto(props) {
                 e.stopPropagation();
                 toggleExpand(item.id);
               }}
+              aria-label={isExp ? "Esconder subcategorias" : "Mostrar subcategorias"}
+              aria-expanded={Boolean(isExp)}
               className="mr-1 p-0.5 rounded hover:bg-slate-200"
             >
               {isExp ? (

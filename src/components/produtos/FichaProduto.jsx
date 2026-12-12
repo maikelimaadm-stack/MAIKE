@@ -8,11 +8,8 @@ import { Printer, X } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
-
-const formatarNumero = (numero) => {
-  if (!numero && numero !== 0) return "0,00";
-  return numero.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-};
+import { podeImprimirEExportar } from "@/lib/nativo/imprimirEExportar";
+import { estoqueAbaixoDoMinimo, formatarEstoqueDoProduto, unidadeDeEstoqueDoProduto } from "@/lib/produtoEstoqueExibicao";
 
 export default function FichaProduto({ produto, open, onClose, empresa: empresaProp = null }) {
   const empresaSelecionadaId = useEmpresaSelecionadaId();
@@ -35,22 +32,21 @@ export default function FichaProduto({ produto, open, onClose, empresa: empresaP
     window.print();
   };
 
-  const estoqueAbaixoMinimo =
-    (produto.estoque_minimo || 0) > 0 && (produto.estoque_atual || 0) <= (produto.estoque_minimo || 0);
-  // D-PROD-162 (achado D5): Produto com estoque em litros mostra "L"; KG e SACO, a unidade de medida como antes.
-  const unidadeDoEstoque = produto.unidade_principal_estoque === 'L' ? 'L' : produto.unidade_medida;
-  const margemLucro = produto.preco_custo > 0 
-    ? (((produto.preco_venda - produto.preco_custo) / produto.preco_custo) * 100).toFixed(2) 
-    : 0;
+  // D-PROD-567: alerta só com mínimo cadastrado e saldo abaixo dele; o estoque na unidade de ESTOQUE (D-PROD-371) e com
+  // até 4 casas. Preços e margem saíram (os preços saíram do cadastro, D-PROD-288).
+  const estoqueAbaixoMinimo = estoqueAbaixoDoMinimo(produto);
+  const unidadeDoEstoque = unidadeDeEstoqueDoProduto(produto);
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="max-w-2xl p-0 print:max-w-full print:shadow-none print:border-0">
         <div className="print:hidden flex justify-end gap-2 p-4 border-b">
-          <Button onClick={handlePrint} size="sm" className="gap-2 bg-green-600 hover:bg-green-700">
-            <Printer className="w-4 h-4" />
-            Imprimir
-          </Button>
+          {podeImprimirEExportar() ? (
+            <Button onClick={handlePrint} size="sm" className="gap-2 bg-green-600 hover:bg-green-700">
+              <Printer className="w-4 h-4" />
+              Imprimir
+            </Button>
+          ) : null}
           <Button variant="outline" onClick={onClose} size="sm" className="gap-2">
             <X className="w-4 h-4" />
             Fechar
@@ -150,23 +146,11 @@ export default function FichaProduto({ produto, open, onClose, empresa: empresaP
             </div>
           )}
 
-          {/* Preços e Unidade */}
+          {/* Unidade */}
           <div className="grid grid-cols-4 gap-4 mb-6">
             <div>
               <p className="text-xs text-gray-600 uppercase">Unidade</p>
               <p className="font-bold text-lg border-b border-gray-300">{produto.unidade_medida}</p>
-            </div>
-            <div>
-              <p className="text-xs text-gray-600 uppercase">Preço de Custo</p>
-              <p className="font-bold text-lg border-b border-gray-300">R$ {formatarNumero(produto.preco_custo || 0)}</p>
-            </div>
-            <div>
-              <p className="text-xs text-gray-600 uppercase">Preço de Venda</p>
-              <p className="font-bold text-lg text-green-700 border-b border-gray-300">R$ {formatarNumero(produto.preco_venda || 0)}</p>
-            </div>
-            <div>
-              <p className="text-xs text-gray-600 uppercase">Margem de Lucro</p>
-              <p className="font-bold text-lg border-b border-gray-300">{margemLucro}%</p>
             </div>
           </div>
 
@@ -175,7 +159,7 @@ export default function FichaProduto({ produto, open, onClose, empresa: empresaP
             <div className={estoqueAbaixoMinimo ? 'bg-orange-100 p-3 rounded' : ''}>
               <p className="text-xs text-gray-600 uppercase">Estoque Atual</p>
               <p className={`font-bold text-2xl ${estoqueAbaixoMinimo ? 'text-orange-700' : 'text-slate-900'}`}>
-                {formatarNumero(produto.estoque_atual || 0)} {unidadeDoEstoque}
+                {formatarEstoqueDoProduto(produto.estoque_atual)} {unidadeDoEstoque}
               </p>
               {estoqueAbaixoMinimo && (
                 <p className="text-xs text-orange-700 font-semibold mt-1">⚠️ Estoque abaixo do mínimo!</p>
@@ -183,7 +167,7 @@ export default function FichaProduto({ produto, open, onClose, empresa: empresaP
             </div>
             <div>
               <p className="text-xs text-gray-600 uppercase">Estoque Mínimo</p>
-              <p className="font-bold text-2xl">{formatarNumero(produto.estoque_minimo || 0)} {unidadeDoEstoque}</p>
+              <p className="font-bold text-2xl">{formatarEstoqueDoProduto(produto.estoque_minimo)} {unidadeDoEstoque}</p>
             </div>
           </div>
 

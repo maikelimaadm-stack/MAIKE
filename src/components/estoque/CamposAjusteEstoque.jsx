@@ -10,7 +10,7 @@ import TabelaProdutosMovimento from "@/components/estoque/TabelaProdutosMoviment
 import { formatarCustoUnitario, formatarDia, formatarQtd } from "@/lib/estoqueConsultaRegras";
 import { LIMITES_ENTRADA, LOCALE_ENTRADA, comProduto, custoPorUnidadeDeEstoque, equivalenciaDaLinha, unidadeEstoqueDe, unidadesDoProduto } from "@/lib/estoqueEntradasRegras";
 import { FALTA, MAX_ITENS_AJUSTE, ROTULO_TIPO_AJUSTE, SEM_DIFERENCA, SOBRA, diferencaDaLinha, formatarDiferenca, linhaVaziaAjuste, precisaCusto } from "@/lib/estoqueAjustesRegras";
-import { listarCentrosDaEntrada, listarDepositosDaSaida, listarProdutosDaEntrada } from "@/services/estoqueEntradasService";
+import { TEXTO_PRODUTO_SEM_DEPOSITO, listarCentrosDaEntrada, listarDepositosDaSaida, listarProdutosDaEntrada } from "@/services/estoqueEntradasService";
 import { depositoValeParaProduto } from "@/lib/depositosDoProduto";
 
 /** @param {any} o */
@@ -96,7 +96,8 @@ function celulaDeAjuste({ linha, indice, empresaId, erros, saldo, onMudar }, col
           testId={`ajuste-linha-${indice}-deposito`}
           // Só os depósitos com registro do produto da linha, mesmo com saldo zero (src/lib/depositosDoProduto.js).
           chave={["estoque", "ajuste-depositos", linha.produto?.id ?? "", (linha.produto?.locais_estoque_ids ?? []).join(",")]}
-          buscar={({ q, cursor, limit }) => listarDepositosDaSaida(linha.produto, { q, cursor, limit })}
+          buscar={({ q, cursor, limit }) => listarDepositosDaSaida(linha.produto, { q, cursor, limit, empresaId })}
+          textoSemOpcoes={linha.produto ? TEXTO_PRODUTO_SEM_DEPOSITO : "Escolha o produto primeiro."}
           value={linha.deposito}
           onChange={(o) => onMudar({ ...linha, deposito: opcaoSimples(o) })}
           obrigatorio

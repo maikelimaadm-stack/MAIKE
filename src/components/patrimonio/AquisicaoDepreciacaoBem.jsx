@@ -58,9 +58,10 @@ const assinaturaDaPrevia = (e) =>
  *   erros: Record<string, string>,
  *   empresaId: string|null,
  *   previaGravada: any,
+ *   hoje?: string,
  * }} props
  */
-export default function AquisicaoDepreciacaoBem({ estado, alterarAquisicao, alterarDepreciacao, marcarErros, readOnly, erros, empresaId, previaGravada }) {
+export default function AquisicaoDepreciacaoBem({ estado, alterarAquisicao, alterarDepreciacao, marcarErros, readOnly, erros, empresaId, previaGravada, hoje = undefined }) {
   const aq = estado.aquisicao;
   const dp = estado.depreciacao;
   const proprio = estado.propriedade === "PROPRIO";
@@ -100,7 +101,15 @@ export default function AquisicaoDepreciacaoBem({ estado, alterarAquisicao, alte
 
   return (
     <div className="mg-b1-form-grid col-span-12 grid grid-cols-12 gap-x-3 gap-y-2" data-testid="bem-aquisicao-depreciacao">
-      <CampoDia label="Data de aquisição" value={aq.data_aquisicao} onChange={(v) => alterarAquisicao({ data_aquisicao: v })} readOnly={readOnly} span={4} />
+      <CampoDia
+        label="Data de aquisição"
+        value={aq.data_aquisicao}
+        onChange={(v) => alterarAquisicao({ data_aquisicao: v })}
+        readOnly={readOnly}
+        span={4}
+        max={hoje || undefined}
+        error={erros["aquisicao.data_aquisicao"] || null}
+      />
       <CampoDia
         label="Disponível desde"
         value={aq.data_disponibilidade}
@@ -110,7 +119,15 @@ export default function AquisicaoDepreciacaoBem({ estado, alterarAquisicao, alte
         min={aq.data_aquisicao || undefined}
         error={erros["aquisicao.data_disponibilidade"] || null}
       />
-      <CampoDia label="Garantia até" value={aq.garantia_ate} onChange={(v) => alterarAquisicao({ garantia_ate: v })} readOnly={readOnly} span={4} />
+      <CampoDia
+        label="Garantia até"
+        value={aq.garantia_ate}
+        onChange={(v) => alterarAquisicao({ garantia_ate: v })}
+        readOnly={readOnly}
+        span={4}
+        min={aq.data_aquisicao || undefined}
+        error={erros["aquisicao.garantia_ate"] || null}
+      />
       <CampoNumero
         label="Valor de aquisição"
         sufixo="R$"

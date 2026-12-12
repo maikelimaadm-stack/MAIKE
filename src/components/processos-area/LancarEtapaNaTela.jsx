@@ -18,9 +18,9 @@ export default function LancarEtapaNaTela({ fazenda, processo, etapa, apontament
     if (!processo || !etapa) return null;
     const chave = `planejamento-${processo.id}-${etapa.id}${apontamento?.id ? `-${apontamento.id}` : ""}`;
     if (apontamento?.id) {
-      return lancamentoDeEdicao({ origem: "planejamento", chave, processo, etapa, apontamento, id: apontamento.id }, dados.tipos ?? []);
+      return lancamentoDeEdicao({ origem: "planejamento", chave, processo, etapa, apontamento, id: apontamento.id }, dados.tipos ?? [], dados.hoje);
     }
-    return lancamentoDoPlanejamento({ chave, processo, etapa });
-  }, [processo, etapa, apontamento, dados.tipos]);
+    return lancamentoDoPlanejamento({ chave, processo, etapa }, dados.hoje);
+  }, [processo, etapa, apontamento, dados.tipos, dados.hoje]);
   return <TelaLancarAtividade lancamento={lancamento} dados={dados} fazenda={fazenda} onFechar={onFechar} onGravado={onGravado} />;
 }

@@ -89,20 +89,50 @@ export const listarDepositosDaEntrada = async (opts = {}) =>
   listOpcoesLocaisEntrada({ q: textoOuIndefinido(opts.q), cursor: textoOuIndefinido(opts.cursor), limit: opts.limit ?? 50 });
 
 /**
+ * D-PROD-567 — os depósitos com registro de estoque dos produtos, filtrados NO SERVIDOR (antes da página): com o filtro
+ * no aparelho, a página de 50 podia vir vazia com "Carregar mais". Sem a fazenda, a regra antiga sobre a página.
+ * @param {string[]} produtoIds @param {{ q?: string, cursor?: string|null, limit?: number, empresaId?: string|null }} opts
+ */
+const depositosComRegistro = async (produtoIds, opts) =>
+  listOpcoesLocaisEntrada({
+    q: textoOuIndefinido(opts.q),
+    cursor: textoOuIndefinido(opts.cursor),
+    limit: opts.limit ?? 50,
+    empresa_id: opts.empresaId,
+    produto_ids: produtoIds.join(','),
+  });
+
+/** O id do produto da linha (ou ''). @param {any} produto */
+const idDoProduto = (produto) => (produto?.id ? String(produto.id) : '');
+
+/**
  * D-PROD-531 — os depósitos de onde o produto SAI (linha da saída manual): só os com registro de estoque do produto,
  * mesmo com saldo zero (`src/lib/depositosDoProduto.js`). O ajuste de inventário usa a mesma lista (mexe num saldo que
  * já existe). A entrada e o destino da transferência continuam com `listarDepositosDaEntrada` (todos): é ali que o
- * registro nasce.
- * @param {any} produto o produto da linha (com `locais_estoque_ids`) @param {{ q?: string, cursor?: string|null, limit?: number }} [opts]
+ * registro nasce. D-PROD-567: com a fazenda (`opts.empresaId`), o servidor filtra; sem produto, nenhum depósito.
+ * @param {any} produto o produto da linha (com `locais_estoque_ids`) @param {{ q?: string, cursor?: string|null, limit?: number, empresaId?: string|null }} [opts]
  */
-export const listarDepositosDaSaida = async (produto, opts = {}) => paginaDeDepositosDoProduto(await listarDepositosDaEntrada(opts), produto);
+export const listarDepositosDaSaida = async (produto, opts = {}) => {
+  if (!produto) return VAZIA;
+  const id = idDoProduto(produto);
+  if (opts.empresaId && id) return depositosComRegistro([id], opts);
+  return paginaDeDepositosDoProduto(await listarDepositosDaEntrada(opts), produto);
+};
 
 /**
  * D-PROD-531 — a origem da transferência de vários produtos: só os depósitos com registro de estoque de TODOS os
- * produtos já escolhidos (nenhum escolhido: todos).
- * @param {any[]} produtos @param {{ q?: string, cursor?: string|null, limit?: number }} [opts]
+ * produtos já escolhidos (nenhum escolhido: todos). D-PROD-567: com a fazenda (`opts.empresaId`), o servidor filtra.
+ * @param {any[]} produtos @param {{ q?: string, cursor?: string|null, limit?: number, empresaId?: string|null }} [opts]
  */
-export const listarOrigensDaTransferencia = async (produtos, opts = {}) => paginaDeDepositosDosProdutos(await listarDepositosDaEntrada(opts), produtos);
+export const listarOrigensDaTransferencia = async (produtos, opts = {}) => {
+  const ids = [...new Set((Array.isArray(produtos) ? produtos : []).map(idDoProduto).filter(Boolean))];
+  if (!ids.length) return listarDepositosDaEntrada(opts);
+  if (opts.empresaId) return depositosComRegistro(ids, opts);
+  return paginaDeDepositosDosProdutos(await listarDepositosDaEntrada(opts), produtos);
+};
+
+/** D-PROD-567: o aviso da lista de depósitos do produto quando ela vem vazia (sem busca). */
+export const TEXTO_PRODUTO_SEM_DEPOSITO = "Este produto ainda não tem registro em nenhum depósito.";
 
 // ─── D-PROD-259 ─────────────────────────────────────────────────────────────
 

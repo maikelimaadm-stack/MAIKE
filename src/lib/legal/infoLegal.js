@@ -15,7 +15,7 @@ export const NOME_PRODUTO = 'MAK Gestão';
 export const SITE_OFICIAL = 'https://www.makgestao.com';
 
 /** Data de vigência desta versão das políticas e termos (fato). */
-export const DATA_VIGENCIA = '7 de dezembro de 2026';
+export const DATA_VIGENCIA = '12 de dezembro de 2026';
 
 /** Nome do responsável pelo MAK Gestão (controlador dos dados). Pessoa física. */
 export const RESPONSAVEL = 'Maike Lima';

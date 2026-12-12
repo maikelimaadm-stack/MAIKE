@@ -10,3 +10,10 @@ export const MODULO_LANCAR_ATIVIDADE = "manejo";
 
 /** @param {any} permissao a permissão efetiva do usuário (`permissaoAtual`) */
 export const permiteLancarAtividade = (permissao) => canPerformAction(permissao, TELA_LANCAR_ATIVIDADE, MODULO_LANCAR_ATIVIDADE, "novo");
+
+/**
+ * D-PROD-567 — a tela Planejamento (`pec-processos`): a guarda do servidor das rotas `/processos-area/:id/...` (lançar,
+ * editar e excluir um lançamento do planejamento).
+ */
+export const TELA_PLANEJAMENTO = "pec-processos";
+export const MODULO_PLANEJAMENTO = "manejo";

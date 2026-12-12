@@ -11,6 +11,7 @@ import CampoEscolha from "@/components/lancar-atividade/CampoEscolha";
 import { useLotesDoProduto, useSaldosDoProduto } from "@/components/lancar-atividade/useEstoqueDaAtividade";
 import {
   barraDoSaldo,
+  contaDaDose,
   contaDosLotes,
   converterQuantidade,
   depositoPadrao,
@@ -22,6 +23,7 @@ import {
   q4,
   quantidadeDaLinha,
   soDecimal,
+  textosDoMedidor,
   unidadeDoEstoque,
   unidadesDoProduto,
 } from "@/components/lancar-atividade/regrasDaTela";
@@ -105,6 +107,7 @@ export function TelaProduto({ rascunho, mudar, erros, produtos, depositos, fazen
   const disponivel = dep && dep.saldo !== null ? q4(dep.saldo + (devolve.get(chave) ?? 0) - (outrosUsos.get(chave) ?? 0)) : null;
   const barra = rascunho.local_estoque_id ? barraDoSaldo(disponivel, est, un) : null;
   const dose = Number(rascunho.dose) > 0 ? Number(rascunho.dose) : null;
+  const notaDose = contaDaDose({ ...rascunho, unidade }, produto, ha);
   const temLote = Boolean(produto?.controla_lote) && Boolean(rascunho.local_estoque_id);
 
   const opcoesProduto = produtos.map((p) => ({
@@ -154,9 +157,10 @@ export function TelaProduto({ rascunho, mudar, erros, produtos, depositos, fazen
           erro={erros.includes("quantidade")}
           testId="atividade-quantidade"
         />
-        {dose && produto ? (
+        {dose && produto && notaDose ? (
+          // D-PROD-567: a dose na unidade do planejamento (ex.: SC/ha) e o resultado na unidade da linha, pela mesma conta da quantidade.
           <Nota testId="atividade-dose">
-            {ha ? <>Dose {numeroBr(dose)} {un}/ha × {numeroBr(ha)} ha = <b>{numeroBr(q4(dose * ha))} {un}</b></> : <>Dose {numeroBr(dose)} {un}/ha: informe a área feita para fazer a conta</>}
+            {notaDose.resultado !== null ? <>Dose {notaDose.dose} {notaDose.unidadeDose}/ha × {notaDose.ha} ha = <b>{notaDose.resultado} {notaDose.unidadeResultado}</b></> : <>Dose {notaDose.dose} {notaDose.unidadeDose}/ha: informe a área feita para fazer a conta</>}
           </Nota>
         ) : null}
         {produto && unidade !== estoque && est !== null ? <p className="mk-ati__conta" data-testid="atividade-em-estoque">= {numeroBr(est)} {un} no estoque</p> : null}
@@ -277,7 +281,9 @@ const nomeComFrota = (/** @type {any} */ b) => [b?.codigo_frota, b?.nome].filter
  */
 export function TelaMaquina({ rascunho, mudar, erros, maquinas, implementos, leitura, data, adicionando, avisoAdicionado, onIncluirOutro, onTirar, onEscolherMaquina }) {
   const conta = contaDaMaquina(rascunho, leitura, { inicialEditavel: true });
-  const unidade = conta.unidade || "h";
+  // D-PROD-567: os textos pelo medidor da máquina (horímetro, odômetro ou contador de ciclos).
+  const medidor = textosDoMedidor(leitura?.info?.medidor_tipo || maquinas.find((m) => String(m.id) === String(rascunho.bem_id))?.medidor_tipo, conta.unidade);
+  const unidade = medidor.unidade;
   const aviso = conta.final !== null ? avisoDoHorimetro({ inicial: conta.inicial, final: conta.final, dataAnterior: conta.anteriorData, data }) : null;
   // A última hora lançada entra no campo assim que chega, se a pessoa ainda não mexeu nele. Se a data muda, a última
   // hora é a da data nova: o valor que veio sozinho é trocado; o digitado pela pessoa fica.
@@ -324,10 +330,10 @@ export function TelaMaquina({ rascunho, mudar, erros, maquinas, implementos, lei
         />
       </Cartao>
       {rascunho.bem_id ? (
-        <Cartao titulo={<>Horímetro <span className="mk-ati-sa__opcional">opcional</span></>} testId="atividade-horimetro">
-          {leitura?.carregando ? <Nota>Lendo o horímetro…</Nota> : null}
+        <Cartao titulo={<>{medidor.cartao} <span className="mk-ati-sa__opcional">opcional</span></>} testId="atividade-horimetro">
+          {leitura?.carregando ? <Nota>{medidor.lendo}</Nota> : null}
           <CampoNumero
-            rotulo={`Hora inicial (${unidade})`}
+            rotulo={medidor.inicial}
             valor={rascunho.leitura_inicial || ""}
             onMudar={(v) => mudar({ leitura_inicial: v, inicial_mexida: true, confirmar_salto: false })}
             erro={erros.includes("inicial") || conta.menorQueAnterior}
@@ -338,8 +344,8 @@ export function TelaMaquina({ rascunho, mudar, erros, maquinas, implementos, lei
           ) : conta.anterior !== null && conta.anteriorData ? (
             <Nota testId="atividade-inicial-nota">Última hora lançada desta máquina, em {diaBr(conta.anteriorData)}.</Nota>
           ) : null}
-          <CampoNumero rotulo={`Hora final (${unidade})`} placeholder="Opcional" valor={rascunho.leitura_final || ""} onMudar={(v) => mudar({ leitura_final: v, confirmar_salto: false })} erro={erros.includes("final")} testId="atividade-final" />
-          <CampoEscolha rotulo="Horas trabalhadas" travado textoTravado={horas} valor="" opcoes={[]} onEscolher={() => {}} testId="atividade-horas-trabalhadas" />
+          <CampoNumero rotulo={medidor.final} placeholder="Opcional" valor={rascunho.leitura_final || ""} onMudar={(v) => mudar({ leitura_final: v, confirmar_salto: false })} erro={erros.includes("final")} testId="atividade-final" />
+          <CampoEscolha rotulo={medidor.uso} travado textoTravado={horas} valor="" opcoes={[]} onEscolher={() => {}} testId="atividade-horas-trabalhadas" />
           {aviso ? <Nota alerta>{aviso}</Nota> : null}
           {conta.saltoGrande ? (
             <div className="mk-ati__chave">

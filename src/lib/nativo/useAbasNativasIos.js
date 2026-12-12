@@ -42,6 +42,10 @@ export function useAbasNativasIos({ ligada, itens, ativa, tema, ancoraRef, aoToc
   const ativaRef = useRef(ativa);
   ativaRef.current = ativa;
   const chave = JSON.stringify(itens);
+  const chaveRef = useRef(chave);
+  chaveRef.current = chave;
+  /** Se a barra do sistema está à vista agora (o último pedido do passo 4). */
+  const visivelRef = useRef(false);
 
   // 1. A lista de abas (nasce escondida: quem mostra é o passo 4, com a âncora na tela).
   useEffect(() => {
@@ -109,6 +113,7 @@ export function useAbasNativasIos({ ligada, itens, ativa, tema, ancoraRef, aoToc
       const chave = JSON.stringify(pedido);
       if (chave === ultimo) return;
       ultimo = chave;
+      visivelRef.current = pedido.visivel;
       mostrarAbasNativas(pedido).catch(() => setNativa(false));
     };
     const pedir = () => {
@@ -134,6 +139,32 @@ export function useAbasNativasIos({ ligada, itens, ativa, tema, ancoraRef, aoToc
       mostrarAbasNativas(false).catch(calado);
     };
   }, [nativa, ancoraRef]);
+
+  // 5. D-PROD-567: a cor da aba ativa segue o tema. Ela só ia com a lista de abas; ao trocar o tema (pela escolha da
+  //    pessoa ou pelo aparelho, com "sistema") o `data-tema` do <html> muda e a cor é mandada de novo, com as mesmas
+  //    abas, a mesma ativa e a mesma visibilidade (o sistema não refaz a barra quando a lista é a mesma).
+  useEffect(() => {
+    if (!nativa) return undefined;
+    let quadro = 0;
+    const reenviar = () => {
+      quadro = 0;
+      definirAbasNativas({
+        itens: JSON.parse(chaveRef.current),
+        ativa: ativaRef.current,
+        cor: corDaAbaAtiva(),
+        visivel: visivelRef.current,
+      }).catch(calado);
+    };
+    const pedir = () => {
+      if (!quadro) quadro = requestAnimationFrame(reenviar);
+    };
+    const olho = new MutationObserver(pedir);
+    olho.observe(document.documentElement, { attributes: true, attributeFilter: ["data-tema"] });
+    return () => {
+      olho.disconnect();
+      if (quadro) cancelAnimationFrame(quadro);
+    };
+  }, [nativa]);
 
   return nativa;
 }

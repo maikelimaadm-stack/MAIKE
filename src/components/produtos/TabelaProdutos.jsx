@@ -4,6 +4,7 @@ import { CADASTRO_BASE1_CELL_KIND } from "@/components/cadastro/base1/cadastroBa
 import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
 import { getCadastroAtivoFieldValue } from "@/lib/cadastroAtivoStatus";
 import { useCelular } from "@/components/common/MobileSheet";
+import { estoqueAbaixoDoMinimo, formatarEstoqueDoProduto, unidadeDeEstoqueDoProduto } from "@/lib/produtoEstoqueExibicao";
 
 export const PRODUTOS_COLUNAS = [
   { id: "numero", label: "Nº", default: true, sortable: true, width: 70 },
@@ -13,8 +14,9 @@ export const PRODUTOS_COLUNAS = [
   { id: "categoria", label: "Categoria", default: true, sortable: true, width: 140 },
   { id: "marca", label: "Marca", default: true, sortable: true, width: 140 },
   { id: "unidade", label: "Unidade", default: true, sortable: true, width: 80 },
-  { id: "preco_custo", label: "Preço Custo", default: true, sortable: true, align: "right", width: 110 },
-  { id: "preco_venda", label: "Preço Venda", default: true, sortable: true, align: "right", width: 110 },
+  // D-PROD-567: os preços saíram do cadastro (D-PROD-288) e o servidor não os grava mais: fora da lista por padrão.
+  { id: "preco_custo", label: "Preço Custo", default: false, sortable: true, align: "right", width: 110 },
+  { id: "preco_venda", label: "Preço Venda", default: false, sortable: true, align: "right", width: 110 },
   { id: "estoque", label: "Estoque Atual", default: true, sortable: true, align: "right", width: 110 },
   { id: "estoque_min", label: "Estoque Mínimo", default: false, sortable: true, align: "right", width: 110 },
   { id: "barras", label: "Cód. Barras", default: false, sortable: true, width: 140 },
@@ -56,7 +58,8 @@ export function getProdutoFieldValue(item, colunaId) {
 }
 
 function renderCell(produto, colunaId) {
-  const estoqueAbaixoMinimo = Number(produto.estoque_atual || 0) <= Number(produto.estoque_minimo || 0);
+  // D-PROD-567: vermelho só com mínimo cadastrado e saldo abaixo dele (mínimo 0 e saldo 0 não é alerta).
+  const estoqueAbaixoMinimo = estoqueAbaixoDoMinimo(produto);
   if (colunaId === "numero") return <span className="font-mono">{produto.numero_produto || "–"}</span>;
   if (colunaId === "nome")
     return (
@@ -74,10 +77,10 @@ function renderCell(produto, colunaId) {
   if (colunaId === "estoque")
     return (
       <span className={estoqueAbaixoMinimo ? "text-red-600 font-semibold" : "font-semibold"}>
-        {formatarNumero(produto.estoque_atual || 0)}
+        {formatarEstoqueDoProduto(produto.estoque_atual)}
       </span>
     );
-  if (colunaId === "estoque_min") return formatarNumero(produto.estoque_minimo || 0);
+  if (colunaId === "estoque_min") return formatarEstoqueDoProduto(produto.estoque_minimo);
   if (colunaId === "barras") return produto.codigo_barras || "–";
   if (colunaId === "local") return produto.local_estoque || "–";
   if (colunaId === "tipo_consumo") return produto.tipo_consumo || "–";
@@ -86,9 +89,8 @@ function renderCell(produto, colunaId) {
 
 function statusEstoqueProduto(item) {
   const atual = Number(item.estoque_atual || 0);
-  const min = Number(item.estoque_minimo || 0);
   if (atual <= 0) return "zerado";
-  if (min > 0 && atual <= min) return "baixo";
+  if (estoqueAbaixoDoMinimo(item)) return "baixo";
   return "ok";
 }
 
@@ -100,12 +102,12 @@ function statusEstoqueProduto(item) {
 function ProdutoLinhaCelular(item) {
   const status = statusEstoqueProduto(item);
   const nome = item.nome_produto || "–";
-  const unidade = item.unidade_medida || "";
+  // D-PROD-567: a unidade de ESTOQUE (D-PROD-371) e sem o preço de custo antigo (saiu do cadastro, D-PROD-288).
+  const unidade = unidadeDeEstoqueDoProduto(item);
   const partes = [
     item.categoria,
     item.marca,
     item.tipo_uso,
-    Number(item.preco_custo) > 0 ? `Custo\u00A0R$\u00A0${formatarNumero(item.preco_custo)}` : "",
     item.numero_produto ? `Nº\u00A0${item.numero_produto}` : "",
   ]
     .map((parte) => String(parte ?? "").trim())
@@ -123,7 +125,7 @@ function ProdutoLinhaCelular(item) {
       </span>
       <span className="ds-linha__valor">
         <span className={`ds-linha__numero${status === "ok" ? "" : " is-falta"}`} data-testid="produto-estoque-celular">
-          {formatarNumero(item.estoque_atual || 0)}
+          {formatarEstoqueDoProduto(item.estoque_atual)}
           {unidade ? <small>{unidade}</small> : null}
         </span>
         <span className="ds-linha__rotulo">Estoque</span>

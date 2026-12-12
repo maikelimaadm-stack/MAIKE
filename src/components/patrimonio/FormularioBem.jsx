@@ -616,6 +616,7 @@ export default function FormularioBem({
           erros={erros}
           empresaId={empresaId}
           previaGravada={editando ? (detalhe.depreciacao?.previa ?? null) : null}
+          hoje={hoje}
         />
       );
     }

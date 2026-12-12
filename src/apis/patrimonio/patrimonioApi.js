@@ -19,6 +19,7 @@ import { runProviderCall, assertArgument } from '../_core/normalizeApiError.js';
 import { CAMINHOS_CATALOGO, RECURSOS_OPCOES_ABASTECIMENTO, operacoesNativas } from './patrimonioNativePort.js';
 import { LIMITE_PADRAO, normalizarEnvelopePagina } from '@/lib/cadastroListaScale';
 import { UNIDADES_ESTOQUE_TANQUE, ehNatureza } from '@/lib/patrimonioDominio';
+import { totaisDaListagem } from '@/lib/abastecimentoRegras';
 
 /**
  * Recursos de opções (A3): `tipos` (catálogo do tenant) não pede empresa; os
@@ -302,7 +303,10 @@ export const listAbastecimentosPage = async (filtros = {}) => {
   const contexto = ctx('listAbastecimentosPage', RESOURCE_ABASTECIMENTO);
   assertArgument(isId(filtros.empresa_id), 'empresa_id', contexto);
   const bruto = await runProviderCall(() => operacoesNativas.abastecimentosListPage(filtros), contexto);
-  return normalizarEnvelopePagina(bruto, Number(filtros.limit) || LIMITE_PADRAO);
+  const pagina = normalizarEnvelopePagina(bruto, Number(filtros.limit) || LIMITE_PADRAO);
+  // D-PROD-567: total dos confirmados com os mesmos filtros (só na 1ª página).
+  const totais = totaisDaListagem(/** @type {any} */ (bruto)?.totais);
+  return totais ? { ...pagina, totais } : pagina;
 };
 
 /** @param {string} id @param {string} empresaId */

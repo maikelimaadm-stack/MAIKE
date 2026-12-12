@@ -55,10 +55,13 @@ export default function FilaDeEnvio() {
     return <p className="mk-sinc__vazio">Tudo enviado: nenhum registro esperando.</p>;
   }
 
+  /** Uma falha nunca fica muda: a pessoa vê o aviso e a fila é relida. */
   const executar = async (acao) => {
     setOcupado(true);
     try {
       await acao();
+    } catch {
+      notifyError('Não foi possível concluir agora', 'Tente de novo em instantes. O registro continua guardado neste celular.');
     } finally {
       setOcupado(false);
       fila.recarregar();
@@ -68,7 +71,13 @@ export default function FilaDeEnvio() {
   const excluir = async (item) => {
     // D-PROD-311: só o último da sequência sai — com um registro posterior que depende deste,
     // a pessoa exclui primeiro o mais recente.
-    const dependentes = await dependentesDoRegistro(item.id);
+    let dependentes;
+    try {
+      dependentes = await dependentesDoRegistro(item.id);
+    } catch {
+      notifyError('Não foi possível excluir agora', 'Tente de novo em instantes. O registro continua guardado neste celular.');
+      return;
+    }
     if (dependentes.length) {
       notifyError('Exclua primeiro o mais recente', `Este registro tem outro depois dele que depende dele. Exclua antes: ${dependentes.map((d) => d.rotulo).join('; ')}.`);
       return;

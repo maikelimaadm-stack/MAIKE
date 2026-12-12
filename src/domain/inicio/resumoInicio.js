@@ -7,6 +7,7 @@
  */
 
 import { somarUa } from '@/domain/pastagem/unidadeAnimal';
+import { diasEntre } from '@/lib/diaCivil';
 
 const num = (/** @type {unknown} */ v) => {
   const n = typeof v === 'number' ? v : Number.parseFloat(String(v ?? ''));
@@ -66,12 +67,16 @@ export const datasDaSerie = (agora = new Date()) => [30, 25, 20, 15, 10, 5, 0].m
 
 /**
  * A linha do rebanho: os pontos (data, total) viram coordenadas do desenho.
+ * D-PROD-567 (item 5): o X é pela DATA (`diasEntre`), não pela posição na lista: uma leitura que falhou deixa o
+ * espaço dela, em vez de juntar os vizinhos e esticar o tempo. Sem datas válidas, volta ao espaço igual.
  * @param {{ data: string, total: number }[]} pontos
  * @param {{ largura: number, altura: number }} caixa
  */
 export const caminhoDaSerie = (pontos, { largura, altura }) => {
   const validos = (Array.isArray(pontos) ? pontos : []).filter((p) => Number.isFinite(p?.total));
   if (validos.length < 2) return null;
+  const vao = diasEntre(validos[0].data, validos[validos.length - 1].data);
+  const pelaData = vao != null && vao > 0 && validos.every((p) => diasEntre(validos[0].data, p.data) != null);
   const valores = validos.map((p) => p.total);
   let min = Math.min(...valores);
   let max = Math.max(...valores);
@@ -84,11 +89,33 @@ export const caminhoDaSerie = (pontos, { largura, altura }) => {
   max += folga;
   const passo = largura / (validos.length - 1);
   const coords = validos.map((p, i) => ({
-    x: Number((i * passo).toFixed(1)),
+    x: Number((pelaData ? (/** @type {number} */ (diasEntre(validos[0].data, p.data)) / /** @type {number} */ (vao)) * largura : i * passo).toFixed(1)),
     y: Number((altura - ((p.total - min) / (max - min)) * altura).toFixed(1)),
   }));
   const linha = coords.map((c, i) => `${i ? 'L' : 'M'}${c.x} ${c.y}`).join(' ');
-  return { linha, area: `${linha} L${largura} ${altura} L0 ${altura} Z`, ultimo: coords[coords.length - 1] };
+  return { linha, area: `${linha} L${largura} ${altura} L0 ${altura} Z`, ultimo: coords[coords.length - 1], coords };
+};
+
+/**
+ * D-PROD-567 (item 5): o rótulo do último ponto da linha — "hoje" só se ele É o dia de hoje; senão, o dia real dele
+ * (a leitura de hoje pode ter falhado).
+ * @param {{ data: string }|undefined} ultimo
+ * @param {string} hoje AAAA-MM-DD
+ */
+export const rotuloDoUltimoPonto = (ultimo, hoje) => (ultimo?.data && ultimo.data === hoje ? 'hoje' : diaCurto(ultimo?.data ?? null));
+
+/**
+ * D-PROD-567 (item 5): o intervalo real da variação do rebanho — " no mês" quando vai de 30 dias atrás até hoje;
+ * com leituras que falharam nas pontas, " em N dias". Menos de 2 pontos → null.
+ * @param {{ data: string }[]} pontos
+ * @returns {string|null}
+ */
+export const periodoDaVariacao = (pontos) => {
+  if (!Array.isArray(pontos) || pontos.length < 2) return null;
+  const dias = diasEntre(pontos[0].data, pontos[pontos.length - 1].data);
+  if (dias == null) return null;
+  if (dias >= 30) return ' no mês';
+  return dias === 1 ? ' em 1 dia' : ` em ${dias} dias`;
 };
 
 /** As quatro faixas do pasto, na ordem da barra, com o nome que a pessoa lê. */
@@ -226,6 +253,27 @@ export const pesoPorCategoria = (itens, limite = 4) => {
     }))
     .sort((a, b) => b.cabecas - a.cabecas || ordemPt(a.nome, b.nome))
     .slice(0, limite);
+};
+
+/**
+ * D-PROD-567 (item 4): GMD médio do rebanho, com TODOS os grupos (não só as 4 maiores categorias do cartão),
+ * ponderado pelas cabeças que TÊM GMD: Σ (gmd_hoje_kg × cabeças) ÷ Σ cabeças com GMD. Mesmos grupos de
+ * `pesoPorCategoria` (projeção disponível, cabeças e peso). Nenhum com GMD → null.
+ * @param {any[]} itens grupos de `GET /rebanho/posicoes`
+ * @returns {number|null}
+ */
+export const gmdMedioDoRebanho = (itens) => {
+  let cabecas = 0;
+  let soma = 0;
+  for (const item of Array.isArray(itens) ? itens : []) {
+    const p = item?.projecao_peso;
+    const cab = num(item?.quantidade_cabecas);
+    if (!p?.disponivel || cab <= 0 || num(p.peso_kg) <= 0) continue;
+    if (p.gmd_hoje_kg == null || !Number.isFinite(Number(p.gmd_hoje_kg))) continue;
+    cabecas += cab;
+    soma += num(p.gmd_hoje_kg) * cab;
+  }
+  return cabecas > 0 ? soma / cabecas : null;
 };
 
 const ESTADOS_FECHADOS = ['concluida', 'concluída', 'cancelada'];

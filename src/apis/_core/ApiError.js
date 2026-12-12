@@ -398,7 +398,7 @@ const MENSAGENS = Object.freeze({
   [API_ERROR_CODES.CONTA_CONFIRMACAO_INVALIDA]: 'Digite EXCLUIR para confirmar. Nada foi alterado.',
   [API_ERROR_CODES.CONTA_ORGANIZACAO_NOME_INVALIDO]: 'O nome digitado não confere com o nome da organização. Nada foi alterado.',
   [API_ERROR_CODES.CONTA_ULTIMO_ADMINISTRADOR]:
-    'Você é o único administrador desta organização. Antes de excluir a sua conta, transfira a administração para outro usuário (peça ao suporte) ou exclua a organização inteira.',
+    'Você é o único administrador desta organização. Antes de excluir a sua conta, peça ao dono da organização para transferir a propriedade a outro usuário (que passa a ser administrador) ou para excluir a organização.',
   [API_ERROR_CODES.CONTA_APENAS_DONO]: 'Só o dono da organização pode fazer isso. Nada foi alterado.',
   // Mesmo texto do servidor (`MENSAGEM_DONO_NAO_EXCLUI_CONTA`).
   [API_ERROR_CODES.CONTA_DONO_NAO_EXCLUI]:

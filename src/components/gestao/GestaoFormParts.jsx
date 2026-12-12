@@ -40,7 +40,7 @@ export function SecaoForm({ titulo, children = null }) {
  * Campo de texto Base1.
  * @param {{ label: string, value: string, onChange: (v: string) => void, readOnly?: boolean, required?: boolean,
  *   error?: string, span?: number, type?: string, placeholder?: string, maxLength?: number, inputMode?: string, keepCase?: boolean,
- *   dica?: React.ReactNode, testId?: string }} props `dica` (D-PROD-274): a linha de ajuda embaixo do campo (sem erro).
+ *   dica?: React.ReactNode, testId?: string, min?: string, max?: string }} props `dica` (D-PROD-274): a linha de ajuda embaixo do campo (sem erro).
  */
 export function CampoTexto({
   label,
@@ -57,6 +57,8 @@ export function CampoTexto({
   keepCase = false,
   dica = undefined,
   testId = undefined,
+  min = undefined,
+  max = undefined,
 }) {
   return (
     <B1Field label={label} required={required} span={span} hasValue={Boolean(String(value ?? "").trim())} locked={readOnly} disabled={readOnly} error={error} dica={dica}>
@@ -65,6 +67,8 @@ export function CampoTexto({
           value={value ?? ""}
           onChange={onChange}
           disabled={readOnly}
+          min={min}
+          max={max}
           className={B1_FIELD_CTL_CLS}
           data-testid={testId}
         />

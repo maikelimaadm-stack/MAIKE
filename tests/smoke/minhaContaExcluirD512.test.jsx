@@ -210,18 +210,18 @@ describe("Minha conta (D-PROD-512)", () => {
     expect(screen.queryByTestId("confirmar-excluir-organizacao")).toBeNull();
   });
 
-  it("dono: aviso na exclusão da própria conta; o 409 do dono mostra a mensagem do servidor e não sai", async () => {
+  it("dono: a exclusão da própria conta não fica liberada (D-PROD-567): mostra o motivo e não chama o servidor", async () => {
     rede.situacao.mockResolvedValue(situacaoDono());
-    rede.conta.mockRejectedValue(new ApiError(API_ERROR_CODES.CONTA_DONO_NAO_EXCLUI));
     montar();
     await irPara("excluir");
-    expect(await screen.findByTestId("aviso-dono")).toBeTruthy();
+    expect((await screen.findByTestId("aviso-dono")).textContent).toMatch(/Excluir organização/);
     expect(screen.queryByTestId("aviso-ultimo-admin")).toBeNull();
-    await prepararExclusaoDaConta("EXCLUIR");
+    expect(screen.getByTestId("campo-confirmar-conta").disabled).toBe(true);
+    fireEvent.change(screen.getByTestId("campo-confirmar-conta"), { target: { value: "EXCLUIR" } });
     const confirmar = screen.getByTestId("confirmar-excluir-conta");
-    expect(confirmar.disabled).toBe(false);
+    expect(confirmar.disabled).toBe(true);
     fireEvent.click(confirmar);
-    expect((await screen.findByTestId("erro-exclusao")).textContent).toMatch(/Você é o dono da organização/);
+    expect(rede.conta).not.toHaveBeenCalled();
     expect(logoutMock).not.toHaveBeenCalled();
   });
 

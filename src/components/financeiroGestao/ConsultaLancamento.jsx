@@ -3,7 +3,7 @@ import { Ban, HandCoins, History, Trash2, Undo2 } from "lucide-react";
 import CadastroFormShell from "@/components/cadastro/base1/CadastroFormShell";
 import { AvisoGestao, SecaoForm } from "@/components/gestao/GestaoFormParts";
 import { formatarMoeda, formatarNumero, percentualDe } from "@/lib/dinheiroDecimal";
-import { formatarDia, formatarInstante } from "@/lib/diaCivil";
+import { formatarDia, formatarInstante, hojeNoFuso } from "@/lib/diaCivil";
 import {
   ClassificacaoDoItem,
   NotaResiduoCusto,
@@ -13,7 +13,7 @@ import {
   temRateioDoItem,
 } from "@/components/financeiroGestao/RateioItensLancamento";
 import { consolidarRateio, escopoDoRateio } from "@/lib/rateioPorItem";
-import { situacaoDoLancamento } from "@/components/financeiroGestao/lancamentoModelo";
+import { situacaoDoLancamento, tituloVencido } from "@/components/financeiroGestao/lancamentoModelo";
 import {
   ROTULO_CONDICAO,
   ROTULO_CONTEUDO,
@@ -43,6 +43,7 @@ export const ROTULO_SITUACAO_REGISTRO = /** @type {Record<string, string>} */ ({
   ...ROTULO_STATUS,
   EXCLUIDO: "Excluído",
   SUBSTITUIDO: "Substituído",
+  VENCIDO: "Vencido",
 });
 
 /** Tipo/modo de um evento de revisão. @param {any} e */
@@ -64,6 +65,8 @@ const COR_STATUS = /** @type {Record<string, string>} */ ({
   EXCLUIDO: "bg-[var(--ds-superficie-3)] text-[var(--ds-texto-forte)] border-[var(--ds-borda-forte)]",
   SUBSTITUIDO: "bg-[var(--ds-superficie-2)] text-[var(--ds-texto-2)] border-[var(--ds-borda)]",
 });
+// D-PROD-567: parcela vencida usa o selo de erro que já existe (o mesmo do Cancelado).
+COR_STATUS.VENCIDO = COR_STATUS.CANCELADO;
 
 /** @param {{ status: string, rotulo: string, testId?: string }} props */
 export function Selo({ status, rotulo, testId = undefined }) {
@@ -131,6 +134,7 @@ const consolidadoDoDetalhe = (d, casas) => {
  *   detalhe: any,
  *   perfil: { locale: string, moeda: string, moeda_casas: number },
  *   fuso: string|null,
+ *   hoje?: string,
  *   acoes: { liquidar?: boolean, estornar?: boolean, cancelar?: boolean, excluir?: boolean },
  *   onLiquidar: (titulo: any) => void,
  *   onEstornar: (liquidacao: any, titulo: any) => void,
@@ -140,8 +144,10 @@ const consolidadoDoDetalhe = (d, casas) => {
  *   ocupado?: boolean,
  * }} props
  */
-export default function ConsultaLancamento({ detalhe: d, perfil, fuso, acoes, onLiquidar, onEstornar, onCancelar, onExcluir = null, onAbrirLancamento = null, ocupado = false }) {
+export default function ConsultaLancamento({ detalhe: d, perfil, fuso, hoje: hojeDaTela = undefined, acoes, onLiquidar, onEstornar, onCancelar, onExcluir = null, onAbrirLancamento = null, ocupado = false }) {
   const locale = perfil.locale;
+  // D-PROD-567: hoje da fazenda, para marcar a parcela vencida.
+  const hoje = hojeDaTela || hojeNoFuso(fuso);
   // O documento guarda a SUA moeda e escala (copiadas do perfil na criação).
   const c = { locale, moeda: d.moeda || perfil.moeda, casas: Number.isInteger(d.moeda_casas) ? d.moeda_casas : perfil.moeda_casas };
   const dinheiro = (/** @type {unknown} */ v) => formatarMoeda(v, c);
@@ -385,7 +391,11 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, acoes, on
                     <span data-testid={`titulo-${t.numero_parcela}-saldo`}>{dinheiro(t.saldo)}</span>
                   </Dado>
                   <Dado rotulo="Situação" span="col-span-6 md:col-span-2">
-                    <Selo status={t.status} rotulo={ROTULO_STATUS_TITULO[/** @type {keyof typeof ROTULO_STATUS_TITULO} */ (t.status)] ?? t.status} testId={`titulo-${t.numero_parcela}-status`} />
+                    {tituloVencido(t, hoje) ? (
+                      <Selo status="VENCIDO" rotulo="Vencido" testId={`titulo-${t.numero_parcela}-status`} />
+                    ) : (
+                      <Selo status={t.status} rotulo={ROTULO_STATUS_TITULO[/** @type {keyof typeof ROTULO_STATUS_TITULO} */ (t.status)] ?? t.status} testId={`titulo-${t.numero_parcela}-status`} />
+                    )}
                   </Dado>
                   {liquidavel && acoes.liquidar ? (
                     <div className="col-span-12">

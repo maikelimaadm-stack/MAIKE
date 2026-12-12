@@ -9,10 +9,12 @@ import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { hojeNoFuso } from "@/lib/diaCivil";
 import { historicoDeLancamentos, pendentesDoPasto } from "@/domain/atividades/lancarAtividadeLogica";
 import { lancamentoDeEdicao, lancamentoDoPlanejamento, lancamentoSemPlanejamento } from "@/components/lancar-atividade/montarLancamento";
-import { usePermissoesDeAtividade } from "@/components/lancar-atividade/useEstoqueDaAtividade";
+import { permissoesDoLancamento, usePermissoesDeAtividade } from "@/components/lancar-atividade/useEstoqueDaAtividade";
+import ErroDeLeitura from "@/components/lancar-atividade/ErroDeLeitura";
+import { confirmarExclusao } from "@/lib/maikeConfirmar";
 import TelaLancarAtividade from "@/components/lancar-atividade/TelaLancarAtividade";
 import ListaDeLancadas, { DetalheDaLancada } from "@/components/lancar-atividade/ListaDeLancadas";
-import { FILTROS_ORIGEM, etapaComecada, fraseDaEtapa, fraseDoTipo, nomeDaEtapa, tiposEmOrdem } from "@/components/lancar-atividade/regrasDaTela";
+import { FILTROS_ORIGEM, diaBr, etapaComecada, fraseDaEtapa, fraseDoTipo, nomeDaEtapa, tiposEmOrdem } from "@/components/lancar-atividade/regrasDaTela";
 
 /**
  * D-PROD-540 — as Atividades de UM pasto (desenho aprovado), empilhadas nos Detalhes da Área (e na tela Atividades
@@ -29,7 +31,8 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
   const [anim, setAnim] = useState(/** @type {"empurrar" | "voltar" | null} */ (animInicial));
   const [lancamento, setLancamento] = useState(/** @type {any} */ (null));
   const [filtro, setFiltro] = useState("todas");
-  const hoje = hojeNoFuso(null) || "";
+  // D-PROD-567: o "hoje" da fazenda (o do servidor), não o do aparelho.
+  const hoje = dados.hoje || hojeNoFuso(null) || "";
   const areaId = String(area.id);
 
   const lancadas = useMemo(
@@ -55,7 +58,7 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
           anim={anim}
           onVoltar={() => ir("lancadas", "voltar")}
           onEditar={(item) => {
-            setLancamento(lancamentoDeEdicao(item, dados.tipos));
+            setLancamento(lancamentoDeEdicao(item, dados.tipos, hoje));
             ir("lancadas", "voltar");
           }}
         />
@@ -68,7 +71,7 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
     return (
       <>
         <CascaDetalhe titulo="Lançadas" sub={nome} onVoltar={() => ir("quadros", "voltar")} chaveTela="lancadas" anim={anim} data-testid="atividade-tela-lancadas">
-          <ListaDeLancadas itens={lancadas} filtro={filtro} onFiltro={setFiltro} onAbrir={(i) => ir({ lancada: i }, "empurrar")} carregando={dados.carregandoProcessos} filtros={FILTROS_ORIGEM} />
+          <ListaDeLancadas itens={lancadas} filtro={filtro} onFiltro={setFiltro} onAbrir={(i) => ir({ lancada: i }, "empurrar")} carregando={dados.carregandoProcessos} filtros={FILTROS_ORIGEM} falhou={dados.falhouLancadas} onTentarDeNovo={dados.tentarDeNovo} />
         </CascaDetalhe>
         {lancamentoAberto}
       </>
@@ -76,7 +79,8 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
   }
 
   const grupos = [];
-  if (permissoes.lancar && etapas.length) {
+  // D-PROD-567: o lançamento do planejamento é guardado no servidor pela tela Planejamento (`pec-processos`).
+  if (permissoes.planejamento.lancar && etapas.length) {
     grupos.push({
       titulo: "Do planejamento",
       manterOrdem: true,
@@ -89,7 +93,7 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
           frase: `${etapaComecada(i.etapa) ? "Continuar" : "Iniciar"} · ${f.texto}`,
           fraseAlerta: f.atrasada,
           Icone: CalendarCheck,
-          onClick: () => setLancamento(lancamentoDoPlanejamento(i)),
+          onClick: () => setLancamento(lancamentoDoPlanejamento(i, hoje)),
           testId: "atividade-quadro-etapa",
         };
       }),
@@ -103,7 +107,7 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
         nome: String(t.nome || "").toUpperCase(),
         frase: fraseDoTipo(t),
         Icone: Sprout,
-        onClick: () => setLancamento(lancamentoSemPlanejamento({ area: { id: areaId, nome, tamanho_hectares: /** @type {any} */ (area).tamanho_hectares }, tipo: t }, dados.avulsos)),
+        onClick: () => setLancamento(lancamentoSemPlanejamento({ area: { id: areaId, nome, tamanho_hectares: /** @type {any} */ (area).tamanho_hectares }, tipo: t }, dados.avulsos, hoje)),
         testId: "atividade-quadro-tipo",
       })),
     });
@@ -113,7 +117,7 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
     itens: [
       {
         nome: "Lançadas",
-        frase: lancadas.length ? `${lancadas.length} ${lancadas.length === 1 ? "lançamento" : "lançamentos"}` : "Nada lançado ainda",
+        frase: lancadas.length ? `${lancadas.length} ${lancadas.length === 1 ? "lançamento" : "lançamentos"}` : dados.falhouLancadas ? "Não deu para ler" : "Nada lançado ainda",
         Icone: History,
         onClick: () => ir("lancadas", "empurrar"),
         testId: "atividade-quadro-lancadas",
@@ -125,6 +129,7 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
     <>
       <CascaDetalhe titulo="Atividades" sub={nome} onVoltar={onSair} corpo="lista" chaveTela="atividades" anim={anim} data-testid="atividade-tela-quadros">
         {dados.carregandoProcessos ? <Nota>Lendo o planejamento…</Nota> : null}
+        {dados.falhouLancadas ? <ErroDeLeitura texto="Não deu para ler as atividades. Confira a internet." onTentarDeNovo={dados.tentarDeNovo} /> : null}
         <AcoesDoLote grupos={grupos} />
       </CascaDetalhe>
       {lancamentoAberto}
@@ -138,7 +143,8 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
  * @param {{ item: any, dados: any, sub: string, anim?: "empurrar" | "voltar" | null, onVoltar: () => void, onEditar: (item: any) => void }} props
  */
 export function TelaDaLancada({ item, dados, sub, anim = null, onVoltar, onEditar }) {
-  const permissoes = usePermissoesDeAtividade();
+  // D-PROD-567: a lançada do planejamento segue a permissão da tela Planejamento (a guarda da rota dela).
+  const permissoes = permissoesDoLancamento(usePermissoesDeAtividade(), item);
   const [erro, setErro] = useState(/** @type {string|null} */ (null));
   const excluindo = dados.excluir.isPending;
   /** @type {import("@/components/mapa/detalhes-lote/blocos").BotaoRodape[]} */
@@ -149,7 +155,12 @@ export function TelaDaLancada({ item, dados, sub, anim = null, onVoltar, onEdita
       rotulo: excluindo ? "Excluindo…" : "Excluir",
       tom: "branco",
       desabilitado: excluindo,
-      onClick: () => {
+      onClick: async () => {
+        // D-PROD-567: excluir devolve os produtos ao estoque: pergunta antes (a caixa do sistema no iPhone).
+        const tipo = String(item?.tipo_nome || "atividade").toUpperCase();
+        const produtos = Array.isArray(item?.produtos) && item.produtos.length ? " Os produtos voltam para o estoque." : "";
+        const ok = await confirmarExclusao(`Excluir o lançamento de ${tipo}${item?.data ? ` de ${diaBr(item.data)}` : ""}?${produtos}`);
+        if (!ok) return;
         setErro(null);
         dados.excluir.mutate(item, { onSuccess: onVoltar, onError: (/** @type {unknown} */ e) => setErro(getApiErrorMessage(e, "Não foi possível excluir.")) });
       },
