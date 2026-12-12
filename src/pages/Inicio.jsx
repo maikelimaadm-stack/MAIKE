@@ -26,13 +26,16 @@ import {
   caminhoDaSerie,
   diaCurto,
   diaIsoAtras,
+  gmdMedioDoRebanho,
   gruposEPastos,
   inteiro,
   ocupacaoDosPastos,
+  periodoDaVariacao,
   pesoPorCategoria,
   reaisCurto,
   rebanhoPorCategoria,
   resumoDoEstoque,
+  rotuloDoUltimoPonto,
   tarefasDeHoje,
   totalDeCabecas,
 } from '@/domain/inicio/resumoInicio';
@@ -81,7 +84,9 @@ function LinhaDoRebanho({ pontos }) {
   const altura = 64;
   const desenho = caminhoDaSerie(pontos, { largura, altura });
   if (!desenho) return null;
-  const meio = pontos[Math.floor(pontos.length / 2)];
+  // D-PROD-567: o rótulo do meio fica no X do próprio ponto (o X é pela data), e o do fim só diz "hoje" se for hoje.
+  const indiceMeio = Math.floor(pontos.length / 2);
+  const meio = pontos[indiceMeio];
   return (
     <svg
       className="mk-inicio__serie"
@@ -93,8 +98,8 @@ function LinhaDoRebanho({ pontos }) {
       <path d={desenho.area} className="mk-inicio__serie-area" />
       <path d={desenho.linha} className="mk-inicio__serie-linha" vectorEffect="non-scaling-stroke" />
       <text x="0" y={altura + 15} className="mk-inicio__eixo-txt">{diaCurto(pontos[0].data)}</text>
-      <text x={largura / 2} y={altura + 15} textAnchor="middle" className="mk-inicio__eixo-txt">{diaCurto(meio.data)}</text>
-      <text x={largura} y={altura + 15} textAnchor="end" className="mk-inicio__eixo-txt">hoje</text>
+      <text x={desenho.coords[indiceMeio]?.x ?? largura / 2} y={altura + 15} textAnchor="middle" className="mk-inicio__eixo-txt">{diaCurto(meio.data)}</text>
+      <text x={largura} y={altura + 15} textAnchor="end" className="mk-inicio__eixo-txt">{rotuloDoUltimoPonto(pontos[pontos.length - 1], diaIsoAtras(0))}</text>
     </svg>
   );
 }
@@ -148,10 +153,8 @@ export default function Inicio() {
 
   // —— Peso ——
   const pesos = pesoPorCategoria(itens);
-  const gmds = pesos.filter((p) => p.gmd != null);
-  const gmdMedio = gmds.length
-    ? gmds.reduce((t, p) => t + /** @type {number} */ (p.gmd) * p.cabecas, 0) / gmds.reduce((t, p) => t + p.cabecas, 0)
-    : null;
+  // D-PROD-567 (item 4): o GMD médio é de TODO o rebanho, não só das 4 categorias que o cartão desenha.
+  const gmdMedio = gmdMedioDoRebanho(itens);
 
   // —— Hoje ——
   const hoje = Array.isArray(tarefas.data) ? tarefasDeHoje(tarefas.data, empresaId, diaIsoAtras(0), (t) => estaAtrasada(t)) : null;
@@ -177,7 +180,7 @@ export default function Inicio() {
                       {variacao > 0 ? '+' : '−'}
                       {inteiro(Math.abs(variacao))}
                     </em>
-                    {' no mês · '}
+                    {`${periodoDaVariacao(pontos) ?? ' no mês'} · `}
                   </>
                 ) : null}
                 {grupos === 1 ? '1 lote' : `${inteiro(grupos)} lotes`} em {pastos === 1 ? '1 pasto' : `${inteiro(pastos)} pastos`}
