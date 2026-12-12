@@ -340,13 +340,19 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
               const marcada = mov.selecionada !== false;
               return (
                 <div key={mov.categoria} className={`mk-mv__cat${!todos && !marcada ? ' mk-mv__cat--fora' : ''}`} data-testid="mov-categoria">
-                  {!todos &&
-                  <input type="checkbox" className="mk-mv__check" aria-label={`Mover ${mov.categoria}`} checked={marcada} onChange={(e) => handleMovimentacaoChange(index, 'selecionada', e.target.checked)} />
-                  }
+                  {/* D-PROD-568 (item 9): com a caixa, ela e o nome são um alvo de toque só, de 44 pt. */}
+                  {todos ?
                   <span className="mk-mv__cat-txt">
-                    <span className="mk-mv__cat-nome">{mov.categoria}</span>
-                    {!todos && !marcada && <span className="mk-mv__cat-sub">{mov.quantidade_maxima} cab</span>}
-                  </span>
+                      <span className="mk-mv__cat-nome">{mov.categoria}</span>
+                    </span> :
+                  <label className="mk-mv__cat-toque">
+                      <input type="checkbox" className="mk-mv__check" aria-label={`Mover ${mov.categoria}`} checked={marcada} onChange={(e) => handleMovimentacaoChange(index, 'selecionada', e.target.checked)} />
+                      <span className="mk-mv__cat-txt">
+                        <span className="mk-mv__cat-nome">{mov.categoria}</span>
+                        {!marcada && <span className="mk-mv__cat-sub">{mov.quantidade_maxima} cab</span>}
+                      </span>
+                    </label>
+                  }
                   {todos && <span className="mk-mv__cat-total">{mov.quantidade_maxima} cab</span>}
                   {!todos && marcada &&
                   <span className="mk-mv__qtd">

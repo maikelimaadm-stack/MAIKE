@@ -68,7 +68,8 @@ function Barras({ linhas, formatar, tom = 'verde', larguraValor = undefined }) {
     <ul className={`mk-inicio__barras mk-inicio__barras--${tom}`} style={larguraValor ? /** @type {React.CSSProperties} */ ({ ['--mk-inicio-valor']: larguraValor }) : undefined}>
       {linhas.map((l) => (
         <li key={l.nome}>
-          <span className="mk-inicio__rot" title={l.nome}>{l.nome}</span>
+          {/* D-PROD-568 (item 13): o nome longo quebra em duas linhas (antes cortava e o nome inteiro ficava só no `title`). */}
+          <span className="mk-inicio__rot">{l.nome}</span>
           <span className="mk-inicio__trilho" aria-hidden>
             <i style={{ width: `${Math.max(2, (l.valor / max) * 100)}%` }} />
           </span>
@@ -87,20 +88,28 @@ function LinhaDoRebanho({ pontos }) {
   // D-PROD-567: o rótulo do meio fica no X do próprio ponto (o X é pela data), e o do fim só diz "hoje" se for hoje.
   const indiceMeio = Math.floor(pontos.length / 2);
   const meio = pontos[indiceMeio];
+  // D-PROD-568 (item 6): os rótulos saem do SVG (que estica na largura do cartão) e ficam numa linha de texto abaixo,
+  // com a fonte do tema; o do meio vai na mesma posição horizontal do ponto, em porcentagem da largura.
+  const xMeio = desenho.coords[indiceMeio]?.x ?? largura / 2;
+  const posicaoMeio = Math.min(85, Math.max(15, (xMeio / largura) * 100));
   return (
-    <svg
-      className="mk-inicio__serie"
-      viewBox={`0 0 ${largura} ${altura + 18}`}
-      preserveAspectRatio="none"
-      role="img"
-      aria-label={`Cabeças nos últimos 30 dias: de ${inteiro(pontos[0].total)} para ${inteiro(pontos[pontos.length - 1].total)}`}>
-      <line x1="0" x2={largura} y1={altura} y2={altura} className="mk-inicio__eixo" />
-      <path d={desenho.area} className="mk-inicio__serie-area" />
-      <path d={desenho.linha} className="mk-inicio__serie-linha" vectorEffect="non-scaling-stroke" />
-      <text x="0" y={altura + 15} className="mk-inicio__eixo-txt">{diaCurto(pontos[0].data)}</text>
-      <text x={desenho.coords[indiceMeio]?.x ?? largura / 2} y={altura + 15} textAnchor="middle" className="mk-inicio__eixo-txt">{diaCurto(meio.data)}</text>
-      <text x={largura} y={altura + 15} textAnchor="end" className="mk-inicio__eixo-txt">{rotuloDoUltimoPonto(pontos[pontos.length - 1], diaIsoAtras(0))}</text>
-    </svg>
+    <figure className="mk-inicio__serie-fig" data-testid="inicio-serie">
+      <svg
+        className="mk-inicio__serie"
+        viewBox={`0 0 ${largura} ${altura}`}
+        preserveAspectRatio="none"
+        role="img"
+        aria-label={`Cabeças nos últimos 30 dias: de ${inteiro(pontos[0].total)} para ${inteiro(pontos[pontos.length - 1].total)}`}>
+        <line x1="0" x2={largura} y1={altura} y2={altura} className="mk-inicio__eixo" vectorEffect="non-scaling-stroke" />
+        <path d={desenho.area} className="mk-inicio__serie-area" />
+        <path d={desenho.linha} className="mk-inicio__serie-linha" vectorEffect="non-scaling-stroke" />
+      </svg>
+      <figcaption className="mk-inicio__eixo-txt" aria-hidden>
+        <span>{diaCurto(pontos[0].data)}</span>
+        <span className="mk-inicio__eixo-meio" style={{ left: `${posicaoMeio}%` }}>{diaCurto(meio.data)}</span>
+        <span>{rotuloDoUltimoPonto(pontos[pontos.length - 1], diaIsoAtras(0))}</span>
+      </figcaption>
+    </figure>
   );
 }
 
