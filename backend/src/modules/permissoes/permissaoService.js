@@ -8,6 +8,7 @@ import { registrarEvento } from '../auditoria/auditService.js';
 import { exigirSomenteColunasGravaveis } from '../../shared/prisma/colunasGravaveis.js';
 import { exigirAdminTenant } from '../../shared/auth/exigirAdminTenant.js';
 import { carregarAutorizacao, acessoTotal } from '../../shared/auth/autorizacaoTela.js';
+import { normalizarLoginDaPermissao } from '../../shared/auth/loginDaPermissao.js';
 import {
   listarRegistros,
   buscarRegistro,
@@ -37,7 +38,7 @@ export const listar = async (contexto, filtros = {}) => {
   void filtros;
   const [registros, aut] = await Promise.all([listarRegistros(auth.clienteId), carregarAutorizacao(contexto)]);
   if (aut.adminReal) return registros.map(comoPublico);
-  const propria = (r) => r.user_email === auth.login;
+  const propria = (r) => normalizarLoginDaPermissao(r.user_email) === normalizarLoginDaPermissao(auth.login);
   // D-PROD-137 (USR-01): sem acesso total ninguém abre tarefas — basta a PRÓPRIA
   // linha (menu/mapa; `carregarPermissaoEfetiva`). Antes `user_email` (= login,
   // a credencial) e o nome de todos os colegas saíam para quem só vê o mapa.
@@ -55,7 +56,14 @@ export const listar = async (contexto, filtros = {}) => {
  * `cliente_id` → 400; identidade e carimbos do servidor são descartados.
  * @param {Record<string, unknown>} entrada
  */
-const semCamposDoServidor = (entrada) => exigirSomenteColunasGravaveis('Permissao', entrada);
+const semCamposDoServidor = (entrada) => {
+  const dados = exigirSomenteColunasGravaveis('Permissao', entrada);
+  // D-PROD-567: o login da permissão é gravado como o da conta (aparado, minúsculas).
+  if (dados && Object.prototype.hasOwnProperty.call(dados, 'user_email')) {
+    dados.user_email = normalizarLoginDaPermissao(dados.user_email);
+  }
+  return dados;
+};
 
 /** @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto */
 export const criar = async (contexto, entrada) => {

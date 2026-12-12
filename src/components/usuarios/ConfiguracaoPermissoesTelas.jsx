@@ -15,6 +15,13 @@ const ACTION_LABELS = {
   exportar: "EXPORTAR",
 };
 
+/**
+ * D-PROD-567: "Botões do menu mobile (até 4)" fica escondido. A barra de baixo do celular é fixa (Início, Mapa,
+ * Módulos, Entradas, Bebedouros) e nada lê `mobile_menu_ids` para montá-la: um ajuste sem efeito parecia função
+ * quebrada. O campo continua guardado como está (nada é apagado); ligar de verdade é outra missão.
+ */
+const BOTOES_DO_MENU_MOBILE_LIGADOS = false;
+
 /** Checkbox das ações extras (o componente de `ui/checkbox` não tem tipos). */
 const CheckboxAcaoExtra = /** @type {any} */ (Checkbox);
 
@@ -172,7 +179,7 @@ export default function ConfiguracaoPermissoesTelas({ formData, onChange, module
         </div>
       </section>
 
-      {modulesAtivos.length > 0 && (
+      {BOTOES_DO_MENU_MOBILE_LIGADOS && modulesAtivos.length > 0 && (
         <section className="mk-fm__secao" aria-label="Botões do menu mobile">
           <div className="mk-fm__titulo">Botões do menu mobile (até 4)</div>
           <div className="mk-fm__grupo">

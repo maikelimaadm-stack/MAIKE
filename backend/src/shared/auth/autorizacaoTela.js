@@ -222,9 +222,17 @@ export const carregarAutorizacao = async (contexto, tx) => {
   const ator = await atorDoTenant(contexto, tx);
   if (!ator?.ativo) return { ativo: false, adminReal: false, registro: null };
   if (ehAdminTenantAtivo(ator)) return { ativo: true, adminReal: true, registro: null };
-  const registro = await (tx ?? getPrismaClient()).permissao.findUnique({
+  const cliente = tx ?? getPrismaClient();
+  const exata = await cliente.permissao.findUnique({
     where: { cliente_id_user_email: { cliente_id: auth.clienteId, user_email: auth.login } },
   });
+  // D-PROD-567: linha antiga gravada com outra caixa ou espaços (antes da normalização na entrada) ainda vale.
+  const registro =
+    exata ??
+    (await cliente.permissao.findFirst({
+      where: { cliente_id: auth.clienteId, user_email: { equals: String(auth.login ?? '').trim(), mode: 'insensitive' } },
+      orderBy: { id: 'asc' },
+    }));
   return { ativo: true, adminReal: false, registro };
 };
 

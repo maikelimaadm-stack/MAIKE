@@ -306,27 +306,18 @@ describe('INERTE-4 — gerenciador de permissões', () => {
     expect(linhas).toHaveLength(LINHAS_ANTIGAS.length + 2);
   });
 
-  it('um id antigo em mobile_menu_ids não conta no limite de 4 botões (e fica guardado, sem efeito)', async () => {
-    // Três botões visíveis já escolhidos + um id antigo; a 4ª tela visível ainda cabe.
+  it('D-PROD-567: "Botões do menu mobile" fica escondido (sem efeito na barra de baixo) e mobile_menu_ids fica guardado como está', async () => {
     const visiveis = [['mapa', 'pec-mapa-geral'], ['mapa', 'pec-mapa-cadastro'], ['manejo', 'pec-lotes']];
-    const extra = { modulo: 'manejo', id: 'pec-setores', title: 'Setores' };
-    const linhas = [...visiveis, [extra.modulo, extra.id]].map(([modulo, id]) => tela(modulo, id, { visualizar: true }));
-    const modulosUsados = ['mapa', 'manejo'];
+    const linhas = visiveis.map(([modulo, id]) => tela(modulo, id, { visualizar: true }));
+    const guardados = ['pat-combustiveis', ...visiveis.map(([, id]) => id)];
     const estado = await montarGerenciador({
-      modulos_permitidos: modulosUsados,
+      modulos_permitidos: ['mapa', 'manejo'],
       permissoes_telas: [...linhas, ...LINHAS_ANTIGAS],
-      mobile_menu_ids: ['pat-combustiveis', ...visiveis.map(([, id]) => id)],
+      mobile_menu_ids: guardados,
       mapa_geral_permissoes: {},
     });
-    const blocoMobile = screen.getByText(/Botões do menu mobile/i).closest('section');
-    // A tela antiga não aparece entre os botões; as três visíveis aparecem marcadas.
-    expect(within(blocoMobile).queryByText('Combustíveis')).toBeNull();
-    const caixa = within(blocoMobile).getByText(extra.title).closest('label').querySelector('[role="checkbox"]');
-    expect(caixa.getAttribute('aria-checked')).toBe('false');
-    await act(async () => {
-      caixa.click();
-    });
+    expect(screen.queryByText(/Botões do menu mobile/i)).toBeNull();
+    expect(estado.atual.mobile_menu_ids).toEqual(guardados);
     expect(avisos.erros).toEqual([]);
-    expect(estado.atual.mobile_menu_ids).toEqual(['pat-combustiveis', ...visiveis.map(([, id]) => id), extra.id]);
   });
 });

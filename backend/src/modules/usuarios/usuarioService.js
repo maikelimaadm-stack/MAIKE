@@ -14,6 +14,7 @@ import { carregarAutorizacao, acessoTotal, telaPermite } from '../../shared/auth
 import { buscarUsuarioAtivoPorLogin } from '../auth/authRepository.js';
 import { registrarEvento } from '../auditoria/auditService.js';
 import { exigirQueNaoSejaODonoDeOutro } from '../auth/senhaContaService.js';
+import { normalizarLoginDaPermissao } from '../../shared/auth/loginDaPermissao.js';
 import {
   usuarioLoginDuplicado,
   usuarioNotFound,
@@ -106,7 +107,12 @@ export const listar = async (contexto) => {
     listarUsuarios(auth.clienteId),
     listarPermissoesParaElegibilidade(auth.clienteId),
   ]);
-  const permissaoPorLogin = new Map(permissoes.map((p) => [p.user_email, p]));
+  // D-PROD-567: a chave é o login normalizado (linha antiga com outra caixa ainda vale); a linha exata tem prioridade.
+  const permissaoPorLogin = new Map();
+  for (const p of permissoes) {
+    const chave = normalizarLoginDaPermissao(p.user_email);
+    if (!permissaoPorLogin.has(chave) || p.user_email === chave) permissaoPorLogin.set(chave, p);
+  }
   const elegivel = (r) => elegivelResponsavel(/** @type {any} */ (r), permissaoPorLogin);
   if (aut.adminReal) return registros.map((r) => ({ ...comoUsuarioParaAdmin(r), responsavel_elegivel: elegivel(r) }));
   return registros

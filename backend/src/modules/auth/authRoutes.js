@@ -17,7 +17,7 @@ import {
   lerSessaoTrocaSenha,
   montarPayloadTrocaSenha,
 } from '../../shared/auth/trocaSenhaInicial.js';
-import { autenticar, ehAdministradorDaFazenda, montarPayloadDeSessao, ttlDaSessao } from './authService.js';
+import { autenticar, dadosDaContaNoContexto, montarPayloadDeSessao, ttlDaSessao } from './authService.js';
 import { concluirTrocaSenhaInicial } from './trocaSenhaInicialService.js';
 import { SENHA_MAXIMA, SENHA_MINIMA, alterarPropriaSenha, sairDosOutrosAparelhos } from './senhaContaService.js';
 
@@ -211,12 +211,14 @@ export const registrarAuthRoutes = async (app) => {
   // vem da sessão: nada no corpo ou na query influencia esta resposta.
   app.get('/auth/contexto', { onRequest: [app.autenticar] }, async (request) => {
     const auth = exigirAuthContext(request.contexto.auth);
+    // Papel (só para o menu) e nome de exibição: relidos do banco a cada chamada, nunca do token.
+    const conta = await dadosDaContaNoContexto(auth);
     return {
       cliente_id: auth.clienteId,
       usuario_id: auth.usuarioId,
       login: auth.login,
-      // Só para o menu: relido do banco a cada chamada, nunca do token.
-      administrador_fazenda: await ehAdministradorDaFazenda(auth),
+      nome: conta.nome,
+      administrador_fazenda: conta.administrador_fazenda,
       request_id: request.contexto.requestId,
     };
   });
