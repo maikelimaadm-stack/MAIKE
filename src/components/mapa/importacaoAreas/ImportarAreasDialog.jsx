@@ -222,7 +222,7 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
             titulo: "Há áreas que ainda não foram importadas",
             descricao: `${gravadas.size} área(s) de lotes anteriores já foram gravadas e continuam gravadas. ${restantesImportaveis} área(s) restantes ainda não foram gravadas e as edições delas serão perdidas.`,
             textoConfirmar: "Sair mesmo assim",
-            textoCancelar: "Voltar",
+            textoCancelar: "Cancelar",
             perigo: true,
           }
     ).then((ok) => {
@@ -596,7 +596,7 @@ export default function ImportarAreasDialog({ open, onOpenChange, maxPorLote = M
       titulo: `Gravar ${qtd} área(s)?`,
       descricao: `A gravação é tudo ou nada: ou as ${qtd} áreas selecionadas são criadas, ou nenhuma é. Áreas não selecionadas, pontos e linhas do arquivo não são gravados. Nenhuma área existente é alterada.`,
       textoConfirmar: "Gravar áreas",
-      textoCancelar: "Voltar",
+      textoCancelar: "Cancelar",
     }).then(async (ok) => {
       confirmandoRef.current = false;
       if (ok) await enviarRef.current();
