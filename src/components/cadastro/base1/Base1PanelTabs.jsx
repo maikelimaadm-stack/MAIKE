@@ -1,8 +1,13 @@
 import React from "react";
-import { ArrowLeftToLine, ArrowRightFromLine, Search } from "lucide-react";
+import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
 import { cn } from "@/lib/utils";
 import { useCelular } from "@/components/common/MobileSheet";
 import { NavegacaoDoRegistro, temNavegacao, useNavegacaoDoRegistro } from "./registroNavBase1";
+
+// D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
+const ArrowLeftToLine = ICONE_DA_ACAO.recolherPainel.web;
+const ArrowRightFromLine = ICONE_DA_ACAO.abrirPainel.web;
+const Search = ICONE_DA_ACAO.buscar.web;
 
 const SYSTEM_PANEL_IDS = new Set([
   "geral",

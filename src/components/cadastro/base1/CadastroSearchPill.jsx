@@ -1,6 +1,12 @@
 import React, { useEffect, useId, useRef, useState } from "react";
-import { Check, CircleX, Search, X } from "lucide-react";
+import { ICONE_DA_ACAO, ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
 import { cn } from "@/lib/utils";
+
+// D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
+const Check = ICONE_DA_ACAO.salvar.web;
+const CircleX = ICONE_DO_CONTROLE.limparCampo.web;
+const Search = ICONE_DA_ACAO.buscar.web;
+const X = ICONE_DA_ACAO.fechar.web;
 
 /**
  * Campo de busca em pílula (Modelo Base1).
@@ -104,22 +110,7 @@ export default function CadastroSearchPill({
   return (
     <div className="mg-search-pill-wrap" ref={wrapRef}>
       <div className={cn("mg-search-pill", active && "is-active")} role="search">
-        {doSistema ? <Search className="mg-search-pill-icon" aria-hidden /> : value ? (
-          <button
-            type="button"
-            className="mg-search-pill-clear"
-            aria-label="Limpar busca"
-            onClick={() => {
-              onChange("");
-              onApply?.("");
-              setOpen(false);
-            }}
-          >
-            <X className="mg-search-pill-icon" aria-hidden />
-          </button>
-        ) : (
-          <Search className="mg-search-pill-icon" aria-hidden />
-        )}
+        <Search className="mg-search-pill-icon" aria-hidden />
         <input
           type="text"
           inputMode="search"
@@ -141,6 +132,20 @@ export default function CadastroSearchPill({
           aria-controls={showPanel ? listId : undefined}
           aria-expanded={showPanel}
         />
+        {!doSistema && value ? (
+          <button
+            type="button"
+            className="mg-search-pill-clear"
+            aria-label="Limpar busca"
+            onClick={() => {
+              onChange("");
+              onApply?.("");
+              setOpen(false);
+            }}
+          >
+            <X className="mg-search-pill-icon" aria-hidden />
+          </button>
+        ) : null}
         {doSistema && value ? (
           <button
             type="button"

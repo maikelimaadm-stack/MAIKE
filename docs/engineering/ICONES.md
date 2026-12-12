@@ -16,6 +16,7 @@ conceito ao desenho da web/Android (Lucide, o do shadcn) e ao símbolo do iPhone
 | Ações padrão (novo, salvar, editar, excluir, filtrar, voltar…) | Sim, sempre o mesmo em todo o sistema | `ICONE_DA_ACAO` |
 | Status (sincronizado, erro, vencido, pendente…) | Sim; a cor vem do tom, não do ícone | `ICONE_DO_STATUS` |
 | Abas da barra de baixo do celular | Sim (padrão Apple de barra de abas) | `ICONE_DA_ABA` |
+| Peças dos controles (seta da lista, ✓ da escolha, anterior/seguinte, alça de arrastar) | Sim, o desenho do próprio controle | `ICONE_DO_CONTROLE` (D-PROD-570) |
 | Telas e submenus | **Não. Só texto** | — |
 
 ## Os módulos

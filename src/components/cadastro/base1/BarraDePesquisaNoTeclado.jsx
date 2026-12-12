@@ -1,7 +1,11 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Search, X } from "lucide-react";
+import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
 import { focarSemRolar, prenderTelaNoTeclado } from "@/lib/nativo/telaParadaNoTeclado";
+
+// D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
+const Search = ICONE_DA_ACAO.buscar.web;
+const X = ICONE_DA_ACAO.fechar.web;
 
 /** Espera entre a digitação e a pesquisa aplicada na lista (D-PROD-530). */
 export const ESPERA_DA_PESQUISA_MS = 200;

@@ -1,10 +1,16 @@
 import React from "react";
 import { createPortal } from "react-dom";
-import { Check, RotateCcw, X } from "lucide-react";
+import { ICONE_DA_ACAO, ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
 import { cn } from "@/lib/utils";
 import { usePortalComprasSkin } from "./portalComprasSkinContext";
 import { RadioRow } from "./Base1Ui";
 import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
+
+// D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
+const Check = ICONE_DA_ACAO.salvar.web;
+const RotateCcw = ICONE_DA_ACAO.restaurarPadrao.web;
+const X = ICONE_DA_ACAO.fechar.web;
+const Marcado = ICONE_DO_CONTROLE.marcado.web;
 
 const PER_ROW = [
   { n: 1, hint: "Até 5 campos por linha no card" },
@@ -202,7 +208,7 @@ function LinhaDeCampo({ campo, marcado, desativado, aoMarcar }) {
       <span className="mk-cfg-linha__nome">{campo.label}</span>
       {desativado ? <span className="mk-cfg-linha__aviso">{`Máximo ${MAX_CARD_FIELDS}`}</span> : null}
       <span className="mk-cfg-linha__marca" aria-hidden="true">
-        {marcado ? <Check /> : null}
+        {marcado ? <Marcado /> : null}
       </span>
     </button>
   );

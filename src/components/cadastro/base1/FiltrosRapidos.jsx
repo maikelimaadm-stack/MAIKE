@@ -1,6 +1,6 @@
 import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowUpDown, Check, ChevronDown, ChevronLeft, ChevronRight, ListFilter, Plus, X } from "lucide-react";
+import { ICONE_DA_ACAO, ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
 import * as Popover from "@radix-ui/react-popover";
 import { focoFicaOndeEsta, trocaJanela } from "./janelaUnica";
 import { casaNoFiltroColuna, operadoresParaTipo, tipoFiltroDaColuna } from "./cadastroColunaFiltroLogic";
@@ -12,6 +12,16 @@ import { useListaDoSistema } from "@/lib/nativo/listaDoSistema";
 import { listaDoSistemaDisponivel } from "@/lib/nativo/abasNativasIos";
 import { periodoDoAtalho } from "@/lib/periodoDosAtalhos";
 import { B1DatePicker } from "./MgDatePicker";
+
+// D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
+const ArrowUpDown = ICONE_DA_ACAO.ordenar.web;
+const Check = ICONE_DA_ACAO.salvar.web;
+const ChevronDown = ICONE_DO_CONTROLE.setaAbaixo.web;
+const ChevronLeft = ICONE_DO_CONTROLE.anterior.web;
+const ChevronRight = ICONE_DO_CONTROLE.seguinte.web;
+const ListFilter = ICONE_DO_CONTROLE.regraDoFiltro.web;
+const Plus = ICONE_DA_ACAO.novo.web;
+const X = ICONE_DA_ACAO.fechar.web;
 
 /**
  * Faixa de filtros rápidos do motor Base1 (D-PROD-164).

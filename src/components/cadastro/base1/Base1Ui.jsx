@@ -1,5 +1,5 @@
 import React from "react";
-import { Check, FileText, Table2, LayoutGrid } from "lucide-react";
+import { ICONE_DA_ACAO, ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
 
 /** Ícone ⚡ do Mais opções (decisão 353 — paridade `IconeRaio` / Central). @param {{ className?: string }} props */
 export function IconeRaio({ className = undefined }) {
@@ -29,6 +29,12 @@ export { default as B1ChaveRow } from "./B1ChaveRow";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { focoFicaOndeEsta } from "./janelaUnica";
+
+// D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
+const Check = ICONE_DO_CONTROLE.marcado.web;
+const FileText = ICONE_DA_ACAO.verRegistro.web;
+const Table2 = ICONE_DA_ACAO.verTabela.web;
+const LayoutGrid = ICONE_DA_ACAO.verCartoes.web;
 
 /** @typedef {import('react').ComponentPropsWithoutRef<'button'> & { active?: boolean; size?: 'sm'|'md'; danger?: boolean; title?: string; }} IconBtnProps */
 /** @type {import('react').ForwardRefRenderFunction<HTMLButtonElement, IconBtnProps>} */

@@ -334,7 +334,7 @@ export default function CancelarLancamentoCocho({ evento, onCancelado, rotulo = 
         titulo: "Exclusão sem confirmação",
         descricao: "O servidor ainda não confirmou esta exclusão. A operação fica guardada e será reenviada com a mesma chave quando você abrir de novo. Fechar mesmo assim?",
         textoConfirmar: "Fechar",
-        textoCancelar: "Voltar",
+        textoCancelar: "Continuar aqui",
       }).then((ok) => {
         if (ok) setAberto(false);
       });

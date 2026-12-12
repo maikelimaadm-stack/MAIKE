@@ -1,14 +1,4 @@
 import React from "react";
-import {
-  MoreHorizontal,
-  ArrowUp,
-  ArrowDown,
-  Filter,
-  FilterX,
-  Scaling,
-  PanelLeft,
-  EyeOff,
-} from "lucide-react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { cn } from "@/lib/utils";
 import { MIN_COL_WIDTH } from "@/lib/cadastroBase1ColumnPrefs";
@@ -18,7 +8,17 @@ import MenuSuspenso from "@/components/common/MenuSuspenso";
 import { selectClickOf, ehToqueDuplo, useBlockNativeTextSelection } from "./selectClick";
 import { usePortalComprasSkin } from "./portalComprasSkinContext";
 import { travarRolagemNumSentido } from "@/lib/nativo/rolagemNumSentido";
-import { sfDaAcao } from "@/lib/icones/iconesDoSistema";
+import { ICONE_DA_ACAO, sfDaAcao } from "@/lib/icones/iconesDoSistema";
+
+// D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
+const MoreHorizontal = ICONE_DA_ACAO.maisOpcoes.web;
+const ArrowUp = ICONE_DA_ACAO.ordenarCrescente.web;
+const ArrowDown = ICONE_DA_ACAO.ordenarDecrescente.web;
+const Filter = ICONE_DA_ACAO.filtrar.web;
+const FilterX = ICONE_DA_ACAO.limparFiltros.web;
+const Scaling = ICONE_DA_ACAO.autoAjustarColuna.web;
+const PanelLeft = ICONE_DA_ACAO.congelarColunas.web;
+const EyeOff = ICONE_DA_ACAO.ocultarColuna.web;
 
 /** O símbolo do sistema de cada linha do menu "…" do cabeçalho (o pop-up do iPhone desenha o ícone por ele). */
 const SIMBOLO_DO_MENU_DA_COLUNA = Object.freeze({

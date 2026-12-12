@@ -171,3 +171,33 @@
     flex: 0 0 var(--mk-action-height);
   }
 }
+
+/* D-PROD-570 (R14/R16): toda pesquisa no padrão do iPhone — a lupa fica sempre à esquerda e o ✕ de limpar
+   aparece à direita, depois do texto (antes o ✕ tomava o lugar da lupa). */
+:is(.mk-pill__clear, .mg-search-pill-clear):not(#mk-padrao):not(#mk-b) {
+  margin: 0 0 0 6px;
+}
+
+/* D-PROD-570: listas das folhas do celular (colunas, filtrar por campo, valores do filtro, escolha de opção) no
+   tamanho das listas do iPhone — texto de corpo e linha alta de toque —, como os campos dos cadastros. */
+@media (max-width: 767px) {
+  .mk-sheet :is(.mgs__op, .fpc__item, .b1-fr-op):not(#mk-padrao):not(#mk-b) {
+    min-height: 48px;
+  }
+  .mk-sheet :is(.mgs__op, .mk-colcfg__nome, .fpc__nome, .b1-fr-op__txt):not(#mk-padrao):not(#mk-b) {
+    font-size: var(--ds-t-campo-mobile) !important;
+  }
+  /* Linha fina entre as linhas da lista, como no iPhone */
+  .mk-sheet :is(.mgs__op, .fpc__item):not(#mk-padrao):not(#mk-b) + :is(.mgs__op, .fpc__item) {
+    box-shadow: inset 0 1px 0 var(--ds-linha);
+  }
+  /* Ordem das colunas por arraste, como na lista do iPhone: as setas ↑ ↓ saem da vista (seguem para o leitor de tela). */
+  .mk-colcfg__ordem:not(#mk-padrao) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

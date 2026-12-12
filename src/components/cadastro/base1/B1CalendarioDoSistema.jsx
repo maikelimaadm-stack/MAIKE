@@ -1,5 +1,9 @@
 import React, { useRef, useState } from "react";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
+
+// D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
+const ChevronDown = ICONE_DO_CONTROLE.setaAbaixo.web;
+const ChevronUp = ICONE_DO_CONTROLE.setaAcima.web;
 
 const MESES = [
   "janeiro",

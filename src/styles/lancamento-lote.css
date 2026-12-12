@@ -1527,3 +1527,41 @@
   .mk-ll.cadastro-b1 :is(.mk-pes__todos, .mk-mv__todos):not(#mk-padrao) { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; margin: 0; padding: 4px 2px; border-top: 1px solid var(--ds-linha); font-size: var(--ds-t-campo-mobile) !important; font-weight: 400; color: var(--ds-texto) !important; white-space: normal; }
   .mk-lt__par { grid-template-columns: minmax(0, 1fr); gap: 0; }
 }
+
+/* D-PROD-570: a pesquisa da folha "Entrando em" igual à do modelo Base1 — pílula cinza, lupa à esquerda,
+   ✕ à direita e nenhuma caixa (borda/anel de foco) dentro do campo. */
+.mk-mv__busca:not(#mk-padrao) { height: 44px; padding: 0 14px; border-radius: 999px; background: var(--mg-gray-fill, var(--ds-superficie-2)); }
+.mk-mv__busca:not(#mk-padrao) input:not(#mk-b):not(#mk-c) { height: 100%; padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; outline: none !important; font-size: var(--ds-t-campo-mobile); }
+
+/* D-PROD-570: no celular os cartões dos lançamentos do Mapa Geral e do Manejo no estilo dos cartões do modelo Base1
+   (D-PROD-532): grupo branco com a borda e o canto do cartão do cadastro, sem sombra, e o título do grupo por cima
+   do cartão, em letras maiúsculas pequenas e cinza — como as seções dos cadastros e as listas agrupadas do iPhone. */
+@media (max-width: 767px) {
+  .mk-ll.cadastro-b1 .mk-mv__card:not(#mk-padrao):not(#mk-b) {
+    border: 1px solid var(--ds-borda-cartao);
+    border-radius: var(--ds-r-card);
+    background: var(--ds-superficie);
+    box-shadow: none;
+  }
+  .mk-ll.cadastro-b1 .mk-mv__card:has(> .mk-mv__card-tit, > .mk-lt__cartao-cab):not(#mk-padrao):not(#mk-b) {
+    position: relative;
+    margin-top: 28px;
+  }
+  .mk-ll.cadastro-b1 .mk-mv__card > :is(.mk-mv__card-tit, .mk-lt__cartao-cab):not(#mk-padrao):not(#mk-b) {
+    position: absolute;
+    right: 4px;
+    bottom: 100%;
+    left: 4px;
+    margin: 0;
+    padding: 0 0 6px;
+  }
+  .mk-ll.cadastro-b1 :is(.mk-mv__card > .mk-mv__card-tit, .mk-mv__card > .mk-lt__cartao-cab > .mk-mv__card-tit):not(#mk-padrao):not(#mk-b) {
+    margin: 0;
+    color: var(--ds-texto-2);
+    font-size: var(--ds-t-botao);
+    font-weight: var(--ds-peso-rotulo);
+    letter-spacing: 0.03em;
+    line-height: 1.3;
+    text-transform: uppercase;
+  }
+}

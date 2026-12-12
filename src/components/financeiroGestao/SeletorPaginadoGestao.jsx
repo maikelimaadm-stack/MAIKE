@@ -335,15 +335,9 @@ export default function SeletorPaginadoGestao({
           <MobileSheet open onClose={fechar} label={rotulo} title={rotulo} className={cn("mk-base1-sheet", maiusculas && "b1-maiusculas")}>
             <div data-testid={`${testId}-painel`} className="contents">
               <div className="mk-pill mgs__busca">
-                {busca ? (
-                  <button type="button" className="mk-pill__clear" aria-label="Limpar pesquisa" onClick={() => setBusca("")}>
-                    <X size={14} aria-hidden />
-                  </button>
-                ) : (
-                  <span className="mk-pill__icon" aria-hidden>
-                    <Search size={14} />
-                  </span>
-                )}
+                <span className="mk-pill__icon" aria-hidden>
+                  <Search size={14} />
+                </span>
                 <input
                   type="search"
                   value={busca}
@@ -353,6 +347,11 @@ export default function SeletorPaginadoGestao({
                   autoComplete="off"
                   maxLength={120}
                 />
+                {busca ? (
+                  <button type="button" className="mk-pill__clear" aria-label="Limpar pesquisa" onClick={() => setBusca("")}>
+                    <X size={14} aria-hidden />
+                  </button>
+                ) : null}
                 {botaoCriar}
               </div>
               {lista}

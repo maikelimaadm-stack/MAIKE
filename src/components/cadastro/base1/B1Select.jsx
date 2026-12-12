@@ -1,11 +1,17 @@
 import React from "react";
-import { Check, ChevronDown, Search, X } from "lucide-react";
+import { ICONE_DA_ACAO, ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
 import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
 import PainelSelecao from "@/components/common/PainelSelecao";
 import MenuPresoAoCampo, { useMenuPresoAoCampo } from "@/components/common/MenuPresoAoCampo";
 import { LIMITE_SEM_PESQUISA, useListaDoSistema } from "@/lib/nativo/listaDoSistema";
 import { listaDoSistemaDisponivel } from "@/lib/nativo/abasNativasIos";
 import { menuDoSistemaLigado } from "@/lib/nativo/menuDoSistema";
+
+// D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
+const Check = ICONE_DO_CONTROLE.marcado.web;
+const ChevronDown = ICONE_DO_CONTROLE.setaAbaixo.web;
+const Search = ICONE_DA_ACAO.buscar.web;
+const X = ICONE_DA_ACAO.fechar.web;
 
 /** Texto de um nó React (filhos de `<option>`). */
 function textoDe(no) {
@@ -310,16 +316,15 @@ export default function B1Select(props) {
         <MobileSheet open onClose={() => setAberto(false)} label={rotulo} title={rotulo} className={maiusculas ? "b1-maiusculas" : undefined}>
           {pesquisavel ? (
             <div className="mk-pill mgs__busca">
+              <span className="mk-pill__icon" aria-hidden>
+                <Search size={14} />
+              </span>
+              <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar…" aria-label={`Pesquisar ${rotulo}`} />
               {busca ? (
                 <button type="button" className="mk-pill__clear" aria-label="Limpar pesquisa" onClick={() => setBusca("")}>
                   <X size={14} />
                 </button>
-              ) : (
-                <span className="mk-pill__icon" aria-hidden>
-                  <Search size={14} />
-                </span>
-              )}
-              <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar…" aria-label={`Pesquisar ${rotulo}`} />
+              ) : null}
             </div>
           ) : null}
           <div className="mgs__lista" role="listbox" aria-label={rotulo}>
