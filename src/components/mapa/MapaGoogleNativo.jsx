@@ -13,8 +13,10 @@ import {
   chaveDaVistaSalva,
   circuloDaLocalizacao,
   configDoMapaGoogle,
+  CONTROLES_SOBRE_O_MAPA,
   ehMapaGoogleNativo,
   escalaDoMapaGoogle,
+  folgaDoLogo,
   limparMapaGoogleOrfao,
   marcadorDaLocalizacao,
   APK_MARCADORES_NATIVOS,
@@ -218,6 +220,16 @@ export function marcadoresDasMedidas(pontos, fechado, comMeios = false) {
 
 /** D-PROD-384: a cor do fundo enquanto o mapa do app abre. */
 export const COR_MAPA_CARREGANDO = "#1f2937";
+
+/**
+ * D-PROD-567: as linhas do mapa. Marcando o local da tarefa (`marcandoLocal`), nenhuma pega o toque: o toque cai no
+ * mapa, que sempre traz o lugar do dedo (o toque na linha do iPhone não traz).
+ * @param {any[]} lista @param {number} escala @param {boolean} marcandoLocal
+ */
+export function linhasDoMapa(lista, escala, marcandoLocal) {
+  const polilinhas = polilinhasDasLinhas(lista, escala);
+  return marcandoLocal ? polilinhas.map((p) => ({ ...p, clickable: false })) : polilinhas;
+}
 
 /** D-PROD-384: a câmera parou girada ou inclinada (mais do que um resto de arredondamento)? @param {any} e */
 export function precisaEndireitar(e) {
@@ -609,6 +621,52 @@ export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregada
     };
   }, [pronto, ativo]);
 
+  // D-PROD-567 (licença do Google): o logo e os termos do mapa nativo ficam à vista, fora do resumo e da coluna de
+  // botões. A folga acompanha o tamanho do mapa e dos controles (e quando eles aparecem ou somem); os controles não mudam.
+  useEffect(() => {
+    if (!pronto || !ativo || !ehMapaGoogleNativo()) return undefined;
+    const mapa = /** @type {any} */ (mapaRef.current);
+    const el = elRef.current;
+    if (!mapa || !el || typeof mapa.setPadding !== "function") return undefined;
+    const raiz = el.closest(".mk-mapa") || el.parentElement?.parentElement || el;
+    let ultima = "";
+    let quadro = 0;
+    /** @type {ResizeObserver | null} */
+    const tamanhos = typeof ResizeObserver === "function" ? new ResizeObserver(() => agendar()) : null;
+    const observados = new Set();
+    const aplicar = () => {
+      quadro = 0;
+      if (mapaRef.current !== mapa) return;
+      const controles = Array.from(raiz.querySelectorAll(CONTROLES_SOBRE_O_MAPA));
+      for (const c of controles) {
+        if (tamanhos && !observados.has(c)) {
+          observados.add(c);
+          tamanhos.observe(c);
+        }
+      }
+      const folga = folgaDoLogo(el.getBoundingClientRect(), controles.map((c) => c.getBoundingClientRect()), escalaDoMapaGoogle());
+      if (!folga) return;
+      const chave = JSON.stringify(folga);
+      if (chave === ultima) return;
+      ultima = chave;
+      mapa.setPadding(folga)?.catch?.(() => {});
+    };
+    function agendar() {
+      if (!quadro) quadro = requestAnimationFrame(aplicar);
+    }
+    tamanhos?.observe(el);
+    const mudancas = typeof MutationObserver === "function" ? new MutationObserver(agendar) : null;
+    mudancas?.observe(raiz, { childList: true, subtree: true });
+    window.addEventListener("resize", agendar);
+    aplicar();
+    return () => {
+      if (quadro) cancelAnimationFrame(quadro);
+      tamanhos?.disconnect();
+      mudancas?.disconnect();
+      window.removeEventListener("resize", agendar);
+    };
+  }, [pronto, ativo]);
+
   // D-PROD-385: com o editor aberto, o app pede a câmera a cada quadro (só então: fora do editor ela não é pedida,
   // para o mapa não pagar por isso). No site a câmera já chega no arrasto.
   useEffect(() => {
@@ -675,12 +733,15 @@ export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregada
   }, [pronto, areas, mostrarAreas, corDaArea, estiloPasto]);
 
   // linhas (D-PROD-375): refeitas quando mudam (a fila é a mesma dos polígonos)
+  // D-PROD-567: marcando o local da tarefa, a linha não pega o toque: ele vai para o mapa com o lugar do dedo (no
+  // iPhone o toque na linha não traz o lugar, e o local não era marcado)
+  const marcandoLocal = Boolean(onTocarMapa);
   useEffect(() => {
     const mapa = mapaRef.current;
     if (!pronto || !mapa || typeof mapa.addPolylines !== "function") return undefined;
     let superada = false;
     const lista = linhas || [];
-    const polilinhas = polilinhasDasLinhas(lista, escalaDoMapaGoogle());
+    const polilinhas = linhasDoMapa(lista, escalaDoMapaGoogle(), marcandoLocal);
     filaRef.current = filaRef.current.then(async () => {
       if (mapaRef.current !== mapa) return;
       if (superada) return;
@@ -702,7 +763,7 @@ export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregada
     return () => {
       superada = true;
     };
-  }, [pronto, linhas]);
+  }, [pronto, linhas, marcandoLocal]);
 
   // D-PROD-385: o rascunho do editor no mapa — a linha que liga os pontos, o preenchimento da área (3 pontos ou mais),
   // os pontos como marcadores (bolinha branca de borda laranja) e, com `medidas`, a metragem de cada lado. Na mesma fila dos polígonos: o novo entra, o velho sai.
