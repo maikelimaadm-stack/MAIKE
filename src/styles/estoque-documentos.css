@@ -1,13 +1,13 @@
 /* D-PROD-418 — Movimentos por documento: a seta que abre a linha e a subtabela dos produtos, no visual da grade Base1
    (linhas finas e claras, letras um ponto menores que a grade, sem cores novas). */
-.b1-abrir-linha{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border:0;border-radius:6px;background:transparent;color:var(--mg-text-2,#475569);cursor:pointer}
+.b1-abrir-linha{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border:0;border-radius:6px;background:transparent;color:var(--ds-texto-2);cursor:pointer}
 .b1-abrir-linha:hover{background:var(--mg-row-alt,var(--ds-superficie-2))}
 .b1-abrir-linha:focus-visible{outline:2px solid var(--mg-accent,var(--ds-acento));outline-offset:1px}
 .mg-grid tr.b1-row-detalhe > td.b1-row-detalhe__td{padding:0 12px 10px 56px;background:var(--mg-row-alt,var(--ds-superficie-suave));white-space:normal}
 .b1-subtabela{max-width:100%;overflow-x:auto}
 .b1-subtabela table{width:100%;border-collapse:collapse;font-size:12px;table-layout:auto}
 .b1-subtabela th{font-weight:500;color:var(--mg-text-3,var(--ds-texto-3));text-align:left;padding:7px 10px;border-bottom:1px solid var(--mg-divider,var(--ds-linha));white-space:nowrap}
-.b1-subtabela td{padding:7px 10px;border-bottom:1px solid var(--ds-borda-cartao);color:var(--mg-text-1,var(--ds-texto));white-space:nowrap}
+.b1-subtabela td{padding:7px 10px;border-bottom:1px solid var(--ds-linha);color:var(--mg-text-1,var(--ds-texto));white-space:nowrap}
 .b1-subtabela tr:last-child td{border-bottom:0}
 .b1-subtabela__n{text-align:right !important;font-variant-numeric:tabular-nums}
 .b1-subtabela__cod{margin-left:8px;color:var(--mg-text-3,var(--ds-texto-3));font-size:11px}

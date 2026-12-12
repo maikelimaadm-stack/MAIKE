@@ -165,7 +165,7 @@ export default function TanquesBem({ tanques, onChange, readOnly, erros, limparE
                   type="button"
                   aria-label={`${t.ativo ? "Inativar" : "Reativar"} o tanque ${nome}`}
                   onClick={() => alternarSituacao(t)}
-                  className="min-h-8 rounded-full border border-[var(--ds-borda)] bg-[var(--ds-superficie)] px-3 text-xs font-medium"
+                  className="min-h-8 rounded-full border border-[var(--ds-borda)] bg-[var(--ds-superficie)] px-3 text-xs font-medium [@media(pointer:coarse)]:min-h-11"
                 >
                   {t.ativo ? "Inativar tanque" : "Reativar tanque"}
                 </button>
@@ -175,7 +175,7 @@ export default function TanquesBem({ tanques, onChange, readOnly, erros, limparE
                   type="button"
                   aria-label={`Tirar o tanque ${nome} (ainda não gravado)`}
                   onClick={() => tirar(t.chave)}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--ds-borda)]"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--ds-borda)] [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
                 >
                   <X aria-hidden size={14} />
                 </button>
@@ -238,7 +238,8 @@ export default function TanquesBem({ tanques, onChange, readOnly, erros, limparE
                             type="button"
                             aria-label={`Tirar ${p.rotulo || "o Produto"} dos Produtos aceitos do tanque ${nome}`}
                             onClick={() => retirar(t, i, p.id)}
-                            className="inline-flex h-6 w-6 items-center justify-center rounded-full"
+                            // D-PROD-568: o desenho fica em 24 px; a área de toque (o ::after) chega a 44 px.
+                            className="relative inline-flex h-6 w-6 items-center justify-center rounded-full after:absolute after:-inset-2.5 after:content-['']"
                           >
                             <X aria-hidden size={12} />
                           </button>

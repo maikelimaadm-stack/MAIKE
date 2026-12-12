@@ -16,6 +16,7 @@ import {
   numeroBr,
   origemDaLancada,
   quantidadeDaLancada,
+  rotuloDaQuantidadeFeita,
   temPasto,
 } from "@/components/lancar-atividade/regrasDaTela";
 
@@ -101,7 +102,7 @@ export function DetalheDaLancada({ item, erro = null }) {
     { rotulo: "Origem", valor: origemDaLancada(item) },
     temPasto(item) ? { rotulo: "Pasto", valor: String(item.area_nome || "—").toUpperCase() } : { rotulo: "Centro de custo", valor: String(item.centro_custo_nome || "—").toUpperCase() },
     { rotulo: "Data", valor: diaBr(item.data) || "—" },
-    { rotulo: "Área feita", valor: Number(item.quantidade) > 0 ? quantidadeDaLancada(item) : "Não informada" },
+    { rotulo: rotuloDaQuantidadeFeita(item, temPasto(item)), valor: Number(item.quantidade) > 0 ? quantidadeDaLancada(item) : "Não informada" },
     { rotulo: "Produtos", valor: (item.produtos ?? []).map(textoDoProduto).join("\n") || "Nenhum" },
     { rotulo: "Máquinas", valor: (item.maquinas ?? []).map(textoDaMaquina).join("\n") || "Nenhuma" },
     { rotulo: "Mão de obra", valor: (item.mao_de_obra ?? []).map(textoDaPessoa).join("\n") || "Ninguém" },

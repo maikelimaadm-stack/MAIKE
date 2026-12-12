@@ -9,7 +9,6 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
-import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const css = readFileSync('src/styles/ds-plataformas.css', 'utf8');
@@ -176,16 +175,12 @@ describe('migração do legado: atributos G4 presentes', () => {
     const { container } = render(<><Input /><Textarea /></>);
     for (const el of container.querySelectorAll('input,textarea')) expect(validarContrato('field-ui', el).ok).toBe(true);
   });
-  it('tooltip, sheet, alert-dialog e select', () => {
+  it('tooltip, sheet e select', () => {
     render(<TooltipProvider><Tooltip open><TooltipTrigger>t</TooltipTrigger><TooltipContent>dica</TooltipContent></Tooltip></TooltipProvider>);
     expect(validarContrato('tooltip', document.body).ok).toBe(true);
     cleanup();
     render(<Sheet open><SheetContent><SheetTitle>t</SheetTitle><SheetDescription>d</SheetDescription></SheetContent></Sheet>);
     expect(validarContrato('sheet', document.body).ok).toBe(true);
-    expect(document.querySelector('[data-ds-surface="backdrop"]')).not.toBeNull();
-    cleanup();
-    render(<AlertDialog open><AlertDialogContent><AlertDialogTitle>t</AlertDialogTitle><AlertDialogDescription>d</AlertDialogDescription></AlertDialogContent></AlertDialog>);
-    expect(validarContrato('alert-dialog', document.body).ok).toBe(true);
     expect(document.querySelector('[data-ds-surface="backdrop"]')).not.toBeNull();
     cleanup();
     render(<Select open><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="a">A</SelectItem></SelectContent></Select>);

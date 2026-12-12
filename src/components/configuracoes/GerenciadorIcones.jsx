@@ -25,7 +25,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { Image, Upload, Edit2, Trash2, Plus } from "lucide-react";
+import { Image } from "lucide-react";
+import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -35,6 +36,12 @@ import {
 } from "@/components/ui/dialog";
 import { COCHO_DESCOBERTO_SVG } from "@/assets/icones/cocho-descoberto";
 import { confirmarExclusao } from "@/lib/maikeConfirmar";
+
+/** Ações padrão com o ícone da biblioteca única (R17): Editar é o lápis de todo o sistema. */
+const IconeNovo = ICONE_DA_ACAO.novo.web;
+const IconeEditar = ICONE_DA_ACAO.editar.web;
+const IconeExcluir = ICONE_DA_ACAO.excluir.web;
+const IconeImportar = ICONE_DA_ACAO.importar.web;
 
 const TIPOS_ENTIDADE = [
   { value: "Ponto", label: "Ponto de Referência" },
@@ -246,7 +253,7 @@ export default function GerenciadorIcones() {
           size="sm"
           className="h-9 shrink-0 gap-1.5 rounded-full px-4 text-[13px] font-semibold"
         >
-          <Plus className="w-4 h-4" />
+          <IconeNovo className="w-4 h-4" />
           Novo Ícone
         </Button>
       </div>
@@ -292,7 +299,7 @@ export default function GerenciadorIcones() {
                       aria-label={`Editar ícone ${icone.categoria}`}
                       className="ds-botao--icone h-8 w-8 shrink-0 rounded-full text-[color:var(--ds-texto-2)]"
                     >
-                      <Edit2 className="w-4 h-4" />
+                      <IconeEditar className="w-4 h-4" />
                     </Button>
                     <Button
                       variant="ghost"
@@ -305,7 +312,7 @@ export default function GerenciadorIcones() {
                       aria-label={`Remover ícone ${icone.categoria}`}
                       className="ds-botao--perigo ds-botao--icone h-8 w-8 shrink-0 rounded-full text-[color:var(--ds-erro)]"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <IconeExcluir className="w-4 h-4" />
                     </Button>
                   </div>
                 ))
@@ -401,7 +408,7 @@ export default function GerenciadorIcones() {
                   />
                   {uploadingFile && (
                     <div className="text-xs text-[color:var(--ds-texto-2)] flex items-center">
-                      <Upload className="w-3 h-3 mr-1 animate-pulse" />
+                      <IconeImportar className="w-3 h-3 mr-1 animate-pulse" />
                       Enviando...
                     </div>
                   )}

@@ -59,7 +59,7 @@ describe('PL-1 — formulário do Produto (D-PROD-371: um campo só)', () => {
   };
   const abrirGuiaEstoque = () => fireEvent.click(screen.getByRole('tab', { name: 'Estoque' }));
   const escolherUnidade = async (nome) => {
-    fireEvent.click(screen.getByPlaceholderText('BUSCAR UNIDADE...'));
+    fireEvent.click(screen.getByPlaceholderText('Pesquisar unidade'));
     fireEvent.click(await screen.findByRole('option', { name: nome }));
   };
 
@@ -100,7 +100,7 @@ describe('PL-1 — formulário do Produto (D-PROD-371: um campo só)', () => {
     r.unmount();
     const onNovo = vi.fn();
     await renderizar({ initialData: null, isEditing: false, onSubmit: onNovo });
-    fireEvent.change(screen.getByPlaceholderText('NOME DO PRODUTO'), { target: { value: 'Milho em saca' } });
+    fireEvent.change(screen.getByPlaceholderText('Ex.: Sal mineral'), { target: { value: 'Milho em saca' } });
     await escolherUnidade('SC - SACA');
     abrirGuiaEstoque();
     expect(screen.getByTestId('produto-estoque-atual').value).toBe('0 SC');

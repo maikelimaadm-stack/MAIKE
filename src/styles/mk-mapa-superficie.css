@@ -160,7 +160,7 @@ button[data-mk-map-action]:not(#mk-padrao) svg {
 .mk-vis__linha:not(#mk-padrao) { min-height: 44px; }
 .mk-vis__linha-ic { width: 16px; height: 16px; }
 .mk-map-legend:not(#mk-padrao) { background: var(--ds-superficie); border-radius: 14px; box-shadow: var(--mk-btn-sombra); }
-.mk-map-legend > button { min-height: 36px; }
+.mk-map-legend > button { min-height: 44px; }
 .mk-map-legend > button svg { width: 16px; height: 16px; }
 .mk-mapa-pilha .mk-mapa-btn + .mk-mapa-btn { border-top: 0; }
 

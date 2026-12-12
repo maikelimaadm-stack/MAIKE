@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Search, Sprout, X } from "lucide-react";
+import { ChevronRight, Search, Sprout, X } from "lucide-react";
 import "@/styles/lancar-atividade.css";
 import "@/styles/atividades-sem-areas.css";
 import AcoesDoLote from "@/components/mapa/AcoesDoLote";
@@ -71,15 +71,16 @@ export default function NovaAtividade({ dados, fazenda, onFechar, pastoPrimeiro 
               </div>
             </div>
             {dados.falhouAreas ? <ErroDeLeitura texto="Não deu para ler os pastos. Confira a internet." onTentarDeNovo={dados.tentarDeNovo} /> : null}
-            <div className="mk-mv__pastos" role="listbox" aria-label="Pastos">
+            {/* D-PROD-568: lista de navegação (o toque abre o pasto), não de escolha: a setinha › à direita, sem círculo. */}
+            <div className="mk-mv__pastos" role="list" aria-label="Pastos">
               {!areas.length && !dados.falhouAreas ? <div className="mk-mv__pastos-vazio">Nenhum pasto</div> : null}
               {areas.map((/** @type {any} */ a) => (
-                <button key={a.id} type="button" role="option" aria-selected={false} className="mk-mv__pasto" onClick={() => setArea(a)} data-testid="lancar-atividade-escolher-pasto">
-                  <span className="mk-mv__radio" aria-hidden />
-                  <span className="mk-ati__opcao">
+                <button key={a.id} type="button" role="listitem" className="mk-mv__pasto" onClick={() => setArea(a)} data-testid="lancar-atividade-escolher-pasto">
+                  <span className="mk-ati__opcao flex-1">
                     <span className="mk-mv__pasto-nome">{a.nome}</span>
                     {Number(a.tamanho_hectares) > 0 ? <span className="mk-ati__opcao-det">{numeroBr(Number(a.tamanho_hectares))} ha</span> : null}
                   </span>
+                  <ChevronRight size={20} className="shrink-0 text-[var(--ds-texto-3)]" aria-hidden />
                 </button>
               ))}
             </div>

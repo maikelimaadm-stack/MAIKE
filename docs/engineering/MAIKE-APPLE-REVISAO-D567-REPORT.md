@@ -34,3 +34,7 @@ Remendos Swift do mapa, plugin de localização, FEFO × lote mais antigo, bebed
 1. Conferir que `VITE_GOOGLE_MAPS_IOS_KEY` está no grupo `mak_build_env` do Codemagic (chave com "Maps SDK for iOS" e restrita ao bundle `com.makgestao.app`). Sem ela o build para de propósito.
 2. Rodar o workflow `ios-testflight` na `main` depois dos merges.
 3. Reenviar a versão no App Store Connect.
+
+## Parte visual (D-PROD-568)
+
+Caixas e menus do sistema no iPhone, letra do sistema no topo e nos menus, toque de 44 pt, cores do tema e as telas das 7 áreas. Ver a D-PROD-568. Precisa do mesmo build iOS novo (Swift).

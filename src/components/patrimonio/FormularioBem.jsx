@@ -138,7 +138,7 @@ function CadastroRapidoTipoBem({ pedido, onFechar, onEscolher }) {
             <div className="px-3 pb-3">
               <AvisoGestao testId="bem-catalogo-duplicado">
                 <p>Já existe um tipo com este nome neste Tipo de bem. Nada foi gravado.</p>
-                <button type="button" className="ds-botao ds-botao--secundario mt-1 min-h-8 rounded-full border border-[var(--ds-aviso-borda)] bg-[var(--ds-superficie)] px-3 max-md:px-4 font-medium" onClick={usarExistente} disabled={procurando}>
+                <button type="button" className="ds-botao ds-botao--secundario mt-1 min-h-8 rounded-full border border-[var(--ds-aviso-borda)] bg-[var(--ds-superficie)] px-3 max-md:px-4 font-medium [@media(pointer:coarse)]:min-h-11" onClick={usarExistente} disabled={procurando}>
                   {procurando ? "Procurando…" : "Usar o existente"}
                 </button>
               </AvisoGestao>

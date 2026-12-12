@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from "react";
 import { Search, X } from "lucide-react";
 import "@/styles/atividades-sem-areas.css";
-import MobileSheet from "@/components/common/MobileSheet";
+import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
+import { useListaDoSistema } from "@/lib/nativo/listaDoSistema";
 import { LancLoteAdicionar } from "@/components/lotes/LancamentoLoteUi";
 import { Cartao, Nota } from "@/components/lotes/LancLotePadrao";
 import CampoEscolha from "@/components/lancar-atividade/CampoEscolha";
@@ -144,9 +145,16 @@ export default function OndeFoiFeita({
   );
 }
 
+/** "SETOR · 12 ha" (o detalhe da linha na lista do sistema; a pesquisa do sistema acha pelo setor). @param {any} a */
+export const detalheDoPasto = (a) => {
+  const setor = a?.setor_id ? String(a.setor_nome || "Setor").toUpperCase() : "Sem setor";
+  return haDoPasto(a) !== null ? `${setor} · ${numeroBr(haDoPasto(a))} ha` : setor;
+};
+
 /**
  * A folha dos pastos: pesquisa, o setor em botões (Todos e cada setor) e os pastos com a caixa de marcar. Cada toque
- * marca ou desmarca; "Pronto" fecha.
+ * marca ou desmarca; "Pronto" fecha. No iPhone (app), no celular, é a lista do sistema que marca vários, com o setor
+ * e o tamanho no detalhe da linha (D-PROD-568).
  * @param {{ areas: any[], marcados: string[], onMarcados: (ids: string[]) => void, onFechar: () => void }} props
  */
 function FolhaDosPastos({ areas, marcados, onMarcados, onFechar }) {
@@ -171,6 +179,22 @@ function FolhaDosPastos({ areas, marcados, onMarcados, onFechar }) {
     if (marcado(a)) onMarcados(marcados.filter((id) => String(id) !== String(a.id)));
     else if (!noLimite) onMarcados([...marcados, String(a.id)]);
   };
+  const celular = useCelular();
+  const noSistema = useListaDoSistema({
+    aberta: celular,
+    titulo: "Pastos",
+    multipla: true,
+    dica: "Pesquisar pasto…",
+    vazio: "Nenhum pasto",
+    opcoes: [...ativas]
+      .sort((x, y) => String(x.nome || "").localeCompare(String(y.nome || ""), "pt-BR", { numeric: true }))
+      .map((a) => ({ id: String(a.id), rotulo: String(a.nome || "").toUpperCase(), detalhe: detalheDoPasto(a), desativada: noLimite && !marcado(a) })),
+    marcados: marcados.map(String),
+    rodape: noLimite ? `Dá para escolher até ${PASTOS_POR_VEZ_MAX} pastos de uma vez.` : undefined,
+    aoMarcar: (ids) => onMarcados(ids.slice(0, PASTOS_POR_VEZ_MAX)),
+    aoFechar: onFechar,
+  });
+  if (noSistema) return null;
   return (
     <MobileSheet open onClose={onFechar} label="Pastos" title="Pastos">
       <div className="mk-mv__filtros">

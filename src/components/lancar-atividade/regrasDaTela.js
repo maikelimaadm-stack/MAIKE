@@ -143,12 +143,15 @@ export const lancadasPorMes = (itens) => {
 /** "Planejado · Etapa 2" / "Sem planejamento". @param {any} item */
 export const origemDaLancada = (item) => (item?.origem === "planejamento" ? ["Planejado", item?.etapa?.ordem ? `Etapa ${item.etapa.ordem}` : ""].filter(Boolean).join(" · ") : "Sem planejamento");
 
-/** "12,5 ha" / "—". @param {any} item */
+/** "12,5 ha" (medida em ha) / "12,5" (outra medida ou sem medida) / "—". D-PROD-568: "ha" só quando é em ha. @param {any} item */
 export const quantidadeDaLancada = (item) => {
   const n = Number(item?.quantidade);
   if (!Number.isFinite(n) || n <= 0) return "—";
-  return item?.medido_em === "HA" || !item?.medido_em ? `${numeroBr(n)} ha` : numeroBr(n);
+  return item?.medido_em === "HA" ? `${numeroBr(n)} ha` : numeroBr(n);
 };
+
+/** "Área feita" só com pasto e medida em ha; senão "Quantidade feita" (D-PROD-568). @param {any} item @param {boolean} comPasto */
+export const rotuloDaQuantidadeFeita = (item, comPasto) => (comPasto && item?.medido_em === "HA" ? "Área feita" : "Quantidade feita");
 
 // ─── produto: depósito, saldo e unidade ──────────────────────────────────────
 

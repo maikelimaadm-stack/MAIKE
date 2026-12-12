@@ -13,6 +13,7 @@ import { hojeNoFuso } from "@/lib/diaCivil";
 import B1Select from "@/components/cadastro/base1/B1Select";
 import LancField from "@/components/cadastro/base1/LancField";
 import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
+import B1HoraPicker from "@/components/cadastro/base1/B1HoraPicker";
 import { LancLoteForm, LancLoteGrade, LancLoteRodape, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
 import { Cartao } from "@/components/lotes/LancLotePadrao";
 
@@ -129,7 +130,8 @@ export default function FormularioLancamentoBebedouro({ bebedouro, onSaved, onCa
           <B1DatePicker value={form.data_lancamento} onChange={(v) => setForm((f) => ({ ...f, data_lancamento: v }))} className={LL_CTL} required />
         </LancField>
         <LancField label="Hora">
-          <Input type="time" value={form.hora_lancamento} onChange={(e) => setForm({ ...form, hora_lancamento: e.target.value })} className={LL_CTL} />
+          {/* D-PROD-568 (item 12): o campo de hora no desenho do campo de data; no iPhone abre a roda do sistema. */}
+          <B1HoraPicker value={form.hora_lancamento} onChange={(v) => setForm((f) => ({ ...f, hora_lancamento: v }))} className={LL_CTL} />
         </LancField>
         <LancField label="Tipo" required>
           <B1Select value={form.tipo_lancamento} onChange={(e) => setForm({ ...form, tipo_lancamento: e.target.value })} className={LL_CTL}>
@@ -151,7 +153,7 @@ export default function FormularioLancamentoBebedouro({ bebedouro, onSaved, onCa
             <Input value={form.produto_utilizado} onChange={(e) => setForm({ ...form, produto_utilizado: e.target.value })} className={`${LL_CTL} uppercase`} />
           </LancField>
           <LancField label="Quantidade">
-            <Input type="number" step="0.01" value={form.quantidade_utilizada} onChange={(e) => setForm({ ...form, quantidade_utilizada: e.target.value })} className={LL_CTL} />
+            <Input type="number" step="0.01" inputMode="decimal" value={form.quantidade_utilizada} onChange={(e) => setForm({ ...form, quantidade_utilizada: e.target.value })} className={LL_CTL} />
           </LancField>
         </LancLoteGrade>
         </Cartao>
@@ -162,7 +164,7 @@ export default function FormularioLancamentoBebedouro({ bebedouro, onSaved, onCa
         <Cartao titulo="Água">
         <LancLoteGrade>
           <LancField label="Escore da água">
-            <Input type="number" step="0.1" value={form.escore_agua} onChange={(e) => setForm({ ...form, escore_agua: e.target.value })} className={LL_CTL} />
+            <Input type="number" step="0.1" inputMode="decimal" value={form.escore_agua} onChange={(e) => setForm({ ...form, escore_agua: e.target.value })} className={LL_CTL} />
           </LancField>
           <LancField label="Qualidade da água">
             <B1Select value={form.qualidade_agua} onChange={(e) => setForm({ ...form, qualidade_agua: e.target.value })} className={LL_CTL}>
@@ -176,7 +178,7 @@ export default function FormularioLancamentoBebedouro({ bebedouro, onSaved, onCa
       <Cartao>
       {showCusto ? (
         <LancField label="Custo">
-          <Input type="number" step="0.01" value={form.custo} onChange={(e) => setForm({ ...form, custo: e.target.value })} className={LL_CTL} />
+          <Input type="number" step="0.01" inputMode="decimal" value={form.custo} onChange={(e) => setForm({ ...form, custo: e.target.value })} className={LL_CTL} />
         </LancField>
       ) : null}
 

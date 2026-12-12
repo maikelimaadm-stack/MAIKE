@@ -1,20 +1,17 @@
 import React, { useRef, useState } from "react";
 import { toast } from "sonner";
-import { Button as ButtonUi } from "@/components/ui/button";
-import * as DialogUi from "@/components/ui/dialog";
+import B1Janela from "@/components/cadastro/base1/B1Janela";
 import { codigoDoServidor, detalhesDoServidor, mensagemDaRecusaTransferencia } from "@/components/mapa/deposito/CancelarTransferenciaDeposito";
 import { chaveDeOperacao } from "@/lib/estoqueEntradasRegras";
 import { excluirTransferenciaGrupo } from "@/services/estoqueEntradasService";
-
-/** @type {any} */
-const Button = ButtonUi;
-/** @type {any} */
-const { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } = /** @type {any} */ (DialogUi);
+import { quantidadeComDigitada } from "@/lib/estoqueConsultaRegras";
 
 /**
  * D-PROD-421 — "Excluir" da transferência de VÁRIOS produtos (o documento inteiro): todos os produtos voltam ao
  * depósito de origem numa operação só (o servidor recusa tudo se um deles não puder). Reenvio depois de uma falha de
  * rede usa a MESMA chave (o servidor responde o resultado guardado).
+ * D-PROD-568 (R16): a janela do sistema (B1Janela), não o diálogo web: cada produto com a quantidade que volta à
+ * origem e os botões com alvo de 44 pt.
  * @param {{ documento: any, empresaId: string, onFechar: () => void, onExcluido: () => void }} props
  */
 export default function JanelaExcluirTransferenciaGrupo({ documento, empresaId, onFechar, onExcluido }) {
@@ -39,30 +36,38 @@ export default function JanelaExcluirTransferenciaGrupo({ documento, empresaId, 
     }
   };
   return (
-    <Dialog open onOpenChange={(aberto) => (!aberto && !enviando ? onFechar() : undefined)}>
-      <DialogContent className="max-w-md" data-testid="janela-excluir-transferencia-grupo">
-        <DialogHeader>
-          <DialogTitle>Excluir transferência nº {documento?.numero ?? ""}</DialogTitle>
-          <DialogDescription>
-            {itens.length} {itens.length === 1 ? "produto" : "produtos"} · {documento?.local_origem ?? "origem"} → {documento?.local_destino ?? "destino"}. Ao excluir, todos
-            os produtos voltam ao depósito de origem. Se um deles não puder voltar, nada é excluído.
-          </DialogDescription>
-        </DialogHeader>
-        <ul className="max-h-48 overflow-auto text-[13px]">
-          {itens.map((/** @type {any} */ i) => (
-            <li key={i.id} className="flex justify-between gap-3 border-b border-[var(--ds-linha)] py-1.5">
-              <span className="min-w-0 truncate">{i.produto_nome}</span>
-            </li>
-          ))}
-        </ul>
-        {recusa ? <div role="alert" className="rounded-[var(--ds-r-campo)] border border-[var(--ds-erro-borda)] bg-[var(--ds-erro-fundo)] px-3 py-2 text-[12px] text-[var(--ds-erro)]">{recusa}</div> : null}
-        <DialogFooter>
-          <Button type="button" variant="outline" size="sm" onClick={onFechar} disabled={enviando}>Cancelar</Button>
-          <Button type="button" variant="destructive" size="sm" onClick={() => void excluir()} disabled={enviando} data-testid="transferencia-grupo-confirmar">
+    <B1Janela
+      aberto
+      onFechar={onFechar}
+      podeFechar={!enviando}
+      titulo={`Excluir transferência nº ${documento?.numero ?? ""}`}
+      testId="janela-excluir-transferencia-grupo"
+      descricao={
+        <>
+          {itens.length} {itens.length === 1 ? "produto" : "produtos"} · {documento?.local_origem ?? "origem"} → {documento?.local_destino ?? "destino"}. Ao excluir, todos
+          os produtos voltam ao depósito de origem. Se um deles não puder voltar, nada é excluído.
+        </>
+      }
+      rodape={
+        <>
+          <button type="button" className="tb-btn min-h-11" onClick={onFechar} disabled={enviando}>
+            Cancelar
+          </button>
+          <button type="button" className="tb-btn tb-btn-red min-h-11" onClick={() => void excluir()} disabled={enviando} data-testid="transferencia-grupo-confirmar">
             {enviando ? "Excluindo..." : "Excluir transferência"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          </button>
+        </>
+      }
+    >
+      <ul className="max-h-60 overflow-auto text-[14px]">
+        {itens.map((/** @type {any} */ i) => (
+          <li key={i.id} className="flex min-h-11 items-center justify-between gap-3 border-b border-[var(--ds-linha)] py-1.5 last:border-b-0">
+            <span className="min-w-0 truncate">{i.produto_nome}</span>
+            <span className="shrink-0 whitespace-nowrap tabular-nums text-[var(--ds-texto-2)]">{quantidadeComDigitada(i) || "–"}</span>
+          </li>
+        ))}
+      </ul>
+      {recusa ? <div role="alert" className="rounded-[var(--ds-r-campo)] border border-[var(--ds-erro-borda)] bg-[var(--ds-erro-fundo)] px-3 py-2 text-[12px] text-[var(--ds-erro)]">{recusa}</div> : null}
+    </B1Janela>
   );
 }

@@ -20,10 +20,10 @@ import { cn } from "@/lib/utils";
 
 /** @type {Record<Exclude<TomSelo, "data">, string>} */
 const TOM_DO_SELO = {
-  neutro: "text-[10px] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)] bg-[var(--ds-superficie)]",
-  verde: "text-[10px] text-[color:var(--ds-acento-texto)] border-[color:var(--ds-acento-anel)] bg-[var(--ds-acento-anel)]",
-  vermelho: "text-[10px] text-[color:var(--ds-erro)] border-[color:var(--ds-erro-borda)] bg-[var(--ds-erro-fundo)]",
-  ambar: "text-[10px] text-[color:var(--ds-aviso-texto)] border-[color:var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)]",
+  neutro: "text-[length:var(--ds-t-mini)] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)] bg-[var(--ds-superficie)]",
+  verde: "text-[length:var(--ds-t-mini)] text-[color:var(--ds-acento-texto)] border-[color:var(--ds-acento-anel)] bg-[var(--ds-acento-anel)]",
+  vermelho: "text-[length:var(--ds-t-mini)] text-[color:var(--ds-erro)] border-[color:var(--ds-erro-borda)] bg-[var(--ds-erro-fundo)]",
+  ambar: "text-[length:var(--ds-t-mini)] text-[color:var(--ds-aviso-texto)] border-[color:var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)]",
 };
 
 /**
@@ -35,7 +35,7 @@ const TOM_DO_SELO = {
 export function SeloHistorico({ tom = "neutro", className, children, ...props }) {
   if (tom === "data") {
     return (
-      <span className={cn("inline-flex items-center rounded-[var(--ds-r-pill)] border px-2.5 py-0.5 font-semibold text-[10px] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)] bg-[var(--ds-superficie)]", className)} {...props}>
+      <span className={cn("inline-flex items-center rounded-[var(--ds-r-pill)] border px-2.5 py-0.5 font-semibold text-[length:var(--ds-t-mini)] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)] bg-[var(--ds-superficie)]", className)} {...props}>
         {children}
       </span>
     );
@@ -92,7 +92,7 @@ export default function CartaoHistorico({ selos, titulo, rodape, cancelado = fal
         <div className="flex-1 min-w-0 space-y-1">
           {selos ? <div className="flex flex-wrap items-center gap-1">{selos}</div> : null}
           {titulo ? <div className="text-xs font-semibold text-[color:var(--ds-texto)]">{titulo}</div> : null}
-          {children ? <div className="space-y-0.5 text-[10px] text-[color:var(--ds-texto-2)]">{children}</div> : null}
+          {children ? <div className="space-y-0.5 text-[length:var(--ds-t-mini)] text-[color:var(--ds-texto-2)]">{children}</div> : null}
         </div>
       </div>
       {rodape ? <div className="border-t border-[color:var(--ds-linha)] pt-1.5">{rodape}</div> : null}

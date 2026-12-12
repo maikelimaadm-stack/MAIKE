@@ -77,6 +77,7 @@
 }
 .mk-ati-sa__pilula-ha { font-weight: 500; color: var(--ds-texto-2); }
 .mk-ati-sa__pilula-tirar {
+  position: relative;
   display: grid;
   place-items: center;
   width: 22px;
@@ -88,6 +89,8 @@
   color: var(--ds-texto-2);
   cursor: pointer;
 }
+/* D-PROD-568: o ✕ continua com 22px, mas o toque pega 44px em volta dele. */
+.mk-ati-sa__pilula-tirar::before { content: ""; position: absolute; inset: -11px; }
 .mk-ati-sa__pilulas.is-erro .mk-ati-sa__pilula,
 .mk-ati-sa__vazio.is-erro { border-color: var(--ds-erro); color: var(--ds-erro); }
 .mk-ati-sa__vazio {

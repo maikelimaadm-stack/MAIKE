@@ -5,8 +5,8 @@
  *   1. ação principal (Salvar, ✓ do topo, + das listas, Aplicar, Lançar): verde liso, sem brilho, desenho escuro;
  *      o + aberto vira o redondo branco com ✕ escuro;
  *   2. redondos do topo, das folhas e das janelas: brancos que flutuam, sem borda;
- *   3. segmentados (Registro/Tabela/Cards, escolhas das telas de detalhe, abas em pílula): trilho cinza,
- *      opção escolhida branca com sombra.
+ *   3. segmentados (Registro/Tabela/Cards, escolhas das telas de detalhe, abas em pílula e `.ds-segmentado`, o
+ *      controle segmentado das telas — D-PROD-568): trilho cinza, opção escolhida branca com sombra.
  * O verde (--ds-acento) continua no interruptor ligado, nas caixas marcadas, nos dias escolhidos e nos indicadores.
  * O menu de baixo, os nomes e os rótulos não mudam.
  *
@@ -96,7 +96,8 @@
 :where(
   .cadastro-b1 .view-seg,
   .mk-dp .mk-dp-seg,
-  .cadastro-b1 .b1-form--abas-fora .b1-panel-tabs-strip
+  .cadastro-b1 .b1-form--abas-fora .b1-panel-tabs-strip,
+  .ds-segmentado
 ):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   padding: 3px !important;
   border: 0 !important;
@@ -107,7 +108,8 @@
 :where(
   .cadastro-b1 .view-seg button,
   .mk-dp .mk-dp-seg__op,
-  .cadastro-b1 .b1-form--abas-fora .b1-panel-tab
+  .cadastro-b1 .b1-form--abas-fora .b1-panel-tab,
+  .ds-segmentado > button
 ):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   border: 0 !important;
   border-radius: var(--ds-r-pill) !important;
@@ -118,11 +120,19 @@
 :where(
   .cadastro-b1 .view-seg button:is([aria-pressed="true"], .is-active),
   .mk-dp .mk-dp-seg__op.is-on,
-  .cadastro-b1 .b1-form--abas-fora .b1-panel-tab.is-active
+  .cadastro-b1 .b1-form--abas-fora .b1-panel-tab.is-active,
+  .ds-segmentado > button:is(.is-active, [aria-checked="true"])
 ):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   background: var(--ds-superficie) !important;
   background-color: var(--ds-superficie) !important;
   box-shadow: var(--ds-s-segmento) !important;
   color: var(--ds-texto) !important;
   font-weight: 600 !important;
+}
+/* `.ds-segmentado` (D-PROD-568): a faixa ocupa só o tamanho das opções, e não a linha inteira. */
+:where(.ds-segmentado):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  display: inline-flex !important;
+  flex: 0 1 auto !important;
+  gap: 2px !important;
+  max-width: 100%;
 }

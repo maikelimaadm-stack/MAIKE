@@ -63,7 +63,7 @@ function renderCell(produto, colunaId) {
   if (colunaId === "numero") return <span className="font-mono">{produto.numero_produto || "–"}</span>;
   if (colunaId === "nome")
     return (
-      <span className={`uppercase ${produto.ativo === false ? "text-slate-400 line-through" : ""}`}>
+      <span className={`uppercase ${produto.ativo === false ? "text-[var(--ds-texto-3)] line-through" : ""}`}>
         {produto.nome_produto || "–"}
       </span>
     );

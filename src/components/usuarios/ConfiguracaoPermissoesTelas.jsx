@@ -67,7 +67,7 @@ const tituloDasAcoesExtras = (pageId) => TITULO_DAS_ACOES_EXTRAS[pageId] ?? "Aç
 const BLOCO = "border-t border-[color:var(--ds-linha)] px-4 py-3";
 /** Cada ação é uma pílula com a caixa de seleção, nas cores do tema. */
 const PILULA =
-  "inline-flex cursor-pointer items-center gap-2 rounded-full border border-[color:var(--ds-borda)] bg-[color:var(--ds-superficie)] px-3 py-1.5 text-[13px] text-[color:var(--ds-texto)]";
+  "inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-[color:var(--ds-borda)] bg-[color:var(--ds-superficie)] px-3 py-1.5 text-[13px] text-[color:var(--ds-texto)]";
 /** Mostra o rótulo guardado em maiúsculas com só a primeira letra grande (o texto do rótulo não muda). */
 const CAIXA_NORMAL = "inline-block lowercase first-letter:uppercase";
 
@@ -214,7 +214,6 @@ export default function ConfiguracaoPermissoesTelas({ formData, onChange, module
                 <label className="mk-fm__linha">
                   <span className="mk-fm__textos">
                     <span className="mk-fm__nome font-semibold">{page.title}</span>
-                    <span className="mk-fm__sub">{page.url}</span>
                   </span>
                   <span className="text-[15px] text-[color:var(--ds-texto-2)]">Visualizar</span>
                   <Checkbox
@@ -263,7 +262,7 @@ export default function ConfiguracaoPermissoesTelas({ formData, onChange, module
                   <div className={`${BLOCO} space-y-3 ${bloqueada ? "opacity-50" : ""}`}>
                     <div>
                       <p className="text-[15px] font-semibold text-[color:var(--ds-texto)]">Permissões internas do Mapa Geral</p>
-                      <p className="mk-fm__sub">Ao liberar a tela, tudo continua bloqueado; abaixo você escolhe o que ele vê e faz dentro dela.</p>
+                      <p className="mk-fm__sub">Ao liberar a tela, tudo continua bloqueado; abaixo você escolhe o que o usuário vê e faz dentro dela.</p>
                     </div>
 
                     {MAPA_GERAL_PERMISSION_GROUPS.map((group) => (

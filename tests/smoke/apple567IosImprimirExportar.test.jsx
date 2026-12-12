@@ -115,7 +115,8 @@ describe("D-PROD-567 — Imprimir e Exportar CSV só no site", () => {
     const produtos = ler("src/pages/Produtos.jsx");
     // exportar todos, baixar modelo e a planilha de erros da importação
     expect(produtos.match(/hidden: !podeImprimirEExportar\(\)/g)?.length).toBe(2);
-    expect(produtos).toMatch(/podeImprimirEExportar\(\) \? \(\s*<Button[^]*?downloadErrosImportacao/);
+    // D-PROD-568: a janela dos erros é a do sistema (B1Janela), com o botão do motor (`<button className="tb-btn">`).
+    expect(produtos).toMatch(/podeImprimirEExportar\(\) \? \(\s*<[Bb]utton[^]*?downloadErrosImportacao/);
     // a regra é a única pergunta pela plataforma (R14) e está na lista da paridade
     const lista = JSON.parse(ler("config/paridade-app-site.json")).permitidos.map((/** @type {any} */ i) => i.arquivo);
     expect(lista).toContain("src/lib/nativo/imprimirEExportar.js");

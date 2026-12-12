@@ -8,7 +8,7 @@ import { Loader2 } from "lucide-react";
 export default function SplashScreen({ visible, logoUrl }) {
   return (
     <div
-      className={`fixed inset-0 z-[1000] flex items-center justify-center bg-white ${
+      className={`fixed inset-0 z-[1000] flex items-center justify-center bg-[var(--ds-bg)] ${
         visible ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none transition-opacity duration-500"
       }`}
     >
@@ -20,7 +20,7 @@ export default function SplashScreen({ visible, logoUrl }) {
             className="h-40 w-40 object-contain"
           />
         </div>
-        <div className="flex items-center gap-2 text-emerald-600">
+        <div className="flex items-center gap-2 text-[var(--ds-acento-texto)]">
           <Loader2 className="w-5 h-5 animate-spin" />
           <span className="text-sm">Carregando...</span>
         </div>

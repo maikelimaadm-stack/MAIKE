@@ -70,8 +70,8 @@ export default function FormularioLocalEstoque({
           type="text"
           value={form.nome}
           onChange={(e) => handleChange("nome", e.target.value)}
-          placeholder="GALPÃO 1"
-          className={`${B1_FIELD_CTL_CLS} uppercase`}
+          placeholder="Ex.: Galpão 1"
+          className={`${B1_FIELD_CTL_CLS} uppercase placeholder:normal-case`}
           autoComplete="off"
           readOnly={readOnly}
         />
@@ -81,8 +81,8 @@ export default function FormularioLocalEstoque({
           type="text"
           value={form.capacidade}
           onChange={(e) => handleChange("capacidade", e.target.value)}
-          placeholder="500 SACAS"
-          className={`${B1_FIELD_CTL_CLS} uppercase`}
+          placeholder="Ex.: 500 sacas"
+          className={`${B1_FIELD_CTL_CLS} uppercase placeholder:normal-case`}
           autoComplete="off"
           readOnly={readOnly}
         />
@@ -91,7 +91,6 @@ export default function FormularioLocalEstoque({
         <textarea
           value={form.descricao}
           onChange={(e) => handleChange("descricao", e.target.value)}
-          placeholder="DESCRIÇÃO"
           className={`${B1_FIELD_CTL_CLS} uppercase min-h-[2.5rem] resize-y`}
           rows={2}
           readOnly={readOnly}

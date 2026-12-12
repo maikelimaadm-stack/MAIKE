@@ -29,6 +29,8 @@ vi.mock("@/hooks/useEmpresaSelecionadaId", () => ({ useEmpresaSelecionadaId: () 
 vi.mock("@/components/common/ConfirmDialog", () => ({ default: (p) => (p.open ? <button type="button" data-testid="confirmar-exclusao" onClick={() => { p.onConfirm(); p.onOpenChange(false); }}>{p.title}</button> : null) }));
 
 import EditorNoMapa from "@/components/mapa/EditorNoMapa.jsx";
+// as confirmações do editor são as do sistema (`confirmar()`, R16): na web quem mostra é o MaikeAvisosHost
+import MaikeAvisosHost from "@/components/common/MaikeAvisosHost";
 
 const AREA = { id: "a1", nome: "PASTO 01", tamanho_hectares: 18.4, area_pastejada: 18.4, updated_date: "2026-11-29T10:00:00Z", coordenadas: { cor: "#0d67ad", coords: [[-15, -47], [-15, -46.99], [-15.01, -46.99], [-15.01, -47]] } };
 
@@ -52,7 +54,7 @@ function montar(props = {}) {
   const onDesenho = vi.fn();
   const toqueNoPontoRef = { current: null };
   const qc = new QueryClient();
-  const util = render(<QueryClientProvider client={qc}><EditorNoMapa mapa={mapa} onFechar={vi.fn()} onDesenho={onDesenho} toqueNoDesenhoRef={toqueNoPontoRef} {...props} /></QueryClientProvider>);
+  const util = render(<QueryClientProvider client={qc}><EditorNoMapa mapa={mapa} onFechar={vi.fn()} onDesenho={onDesenho} toqueNoDesenhoRef={toqueNoPontoRef} {...props} /><MaikeAvisosHost /></QueryClientProvider>);
   return { mapa, onDesenho, toqueNoPontoRef, qc, ...util };
 }
 const item = (texto) => screen.getByRole("menuitem", { name: texto });
@@ -412,7 +414,7 @@ describe("E10 — revisão da lógica do editor", () => {
     expect(onDesenho.mock.calls.at(-1)[0].selecionado).toBeNull();
   });
 
-  it("o ✕ com um ponto em mãos só cancela o ponto; com mudanças pede confirmação; sem mudanças sai direto", () => {
+  it("o ✕ com um ponto em mãos só cancela o ponto; com mudanças pede confirmação; sem mudanças sai direto", async () => {
     const { mapa, onDesenho, toqueNoPontoRef } = montar({ itemTocado: { tipo: "area", item: AREA } });
     fireEvent.click(screen.getByText("Editar forma"));
     act(() => toqueNoPontoRef.current({ tipo: "ponto", i: 2 }));
@@ -432,7 +434,7 @@ describe("E10 — revisão da lógica do editor", () => {
     expect(screen.getByTestId("confirmar-exclusao").textContent).toBe("Descartar as mudanças?");
     expect(screen.getByTestId("editor-concluir")).toBeTruthy();
     fireEvent.click(screen.getByTestId("confirmar-exclusao"));
-    expect(screen.queryByTestId("editor-concluir")).toBeNull();
+    await waitFor(() => expect(screen.queryByTestId("editor-concluir")).toBeNull());
   });
 
   it("desenho novo: o ✕ com pontos no mapa pede confirmação; sem pontos sai direto", () => {

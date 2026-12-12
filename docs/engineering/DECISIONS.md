@@ -14965,4 +14965,17 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `apple567*` (smoke, novos), `estoqueEntradas`, `patrimonioP1Abastecimentos`, `patrimonioP1Bens` (backend) e os antigos ajustados ao comportamento novo.
 - **Relatório:** [`MAIKE-APPLE-REVISAO-D567-REPORT.md`](./MAIKE-APPLE-REVISAO-D567-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-568 -->
+## D-PROD-568 — Revisão para a Apple, parte visual: caixas e menus do sistema no iPhone, letra do sistema, toque de 44 pt, cores do tema e telas de 7 áreas (R14, R15, R16, R17)
+
+**Data:** 2026-12-12 · **Origem:** mesmo pedido da D-PROD-567 (revisão completa para a Apple); esta é a PR de visual, separada da de configuração · **Migration:** nenhuma · **Servidor:** nenhum · **Build novo do app:** **sim (iOS)** — `NavegacaoNativa.swift` (método `confirmar`, caixa do sistema com botão vermelho), `MenuNativo.swift`, `TopoNativo.swift` e `ListaNativa.swift`
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-568 depois da PR #665 (D-PROD-567). O marcador passa a D-PROD-569. Conferir de novo antes do merge (regra A5).
+
+- **Decisão (1 — padrão nativo):** no iPhone, `confirmar()` e os avisos de exclusão bloqueada usam a caixa do sistema (botão vermelho quando exclui; app antigo cai no diálogo do plugin, sem o vermelho); web e Android seguem com a janela da página, mesmo texto. Menu e topo nativos com a letra do sistema (Dynamic Type, com teto para caber), ✓ à esquerda nos menus — **inverte a D-PROD-564 (✓ à direita)**, igual na web —, linha de opção com 44 pt no celular, chave sem vidro, vibração de erro e de atenção, X das janelas lido como "Fechar".
+- **Decisão (2 — por área):** Conta e menu (toque de 44 pt, "Sincronizar agora" à vista, cores do tema no login e no preparo, 404 sem número, textos sem gênero presumido, sem coluna Mobile e abas sem permissão fora da barra); Mapa (legenda e Nova tarefa escondidas no editor, sem folga dobrada, confirmações do sistema, Cancelar visível, cores do tema — layout dos botões do Mapa Geral intocado, é outra tarefa); Rebanho (gráfico do Início sem esticar, pasto na lista do sistema, categoria tocável, entrada em cartões no celular, hora do bebedouro, letras mínimas de 11 px e dica tocável, textos da Saída); Estoque (folga dos botões flutuantes, área segura em tela cheia, rodapé só no computador, janelas do sistema, período com seletor de data, Categorias, Motivos pelo ⚡, documentos em cartões, controle segmentado); Financeiro e Patrimônio (seletor de data, janelas padrão, Natureza pai em lista, tabelas que cabem no iPad, toque de 44 pt, Estado em lista); Planejamento e Atividades (pastos na lista do sistema, + no topo do celular, confirmações do sistema, etapas e custo em lista no celular, cores do tema, foto com área segura).
+- **Fora desta PR:** caixa de marcar maior (tamanho a decidir), peça de hora no lugar dos campos soltos, os imports diretos de ícones restantes, cores do resumo e da coluna do Mapa Geral (outra tarefa).
+- **R14/R15/R16/R17:** o mesmo desenho no site e no Android; no iPhone pelas pontes nativas; ícones novos (`identificador`, `escolherHora`) em `iconesDoSistema.js`.
+- **Testes:** `apple568*` (smoke, novos) e os antigos ajustados às mudanças de propósito.
+- **Relatório:** [`MAIKE-APPLE-REVISAO-D567-REPORT.md`](./MAIKE-APPLE-REVISAO-D567-REPORT.md) (seção da D-PROD-568).
+
+<!-- Próxima decisão: D-PROD-569 -->

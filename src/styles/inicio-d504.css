@@ -53,9 +53,12 @@
 .mk-inicio__vazio { font-size: 14px; color: var(--ds-texto-2); margin: 4px 0 0; }
 
 /* Linha dos 30 dias */
-.mk-inicio__serie { display: block; width: 100%; height: 82px; margin-top: 10px; overflow: visible; }
+.mk-inicio__serie-fig { margin: 10px 0 0; }
+.mk-inicio__serie { display: block; width: 100%; height: 64px; overflow: visible; }
 .mk-inicio__eixo { stroke: var(--ds-borda-cartao); }
-.mk-inicio__eixo-txt { font-size: 11.5px; fill: var(--ds-texto-3); }
+/* D-PROD-568: rótulos do eixo em HTML (não esticam com o SVG) */
+.mk-inicio__eixo-txt { position: relative; display: flex; justify-content: space-between; margin-top: 4px; font-size: var(--ds-t-rotulo); line-height: 1.3; color: var(--ds-texto-3); font-variant-numeric: tabular-nums; }
+.mk-inicio__eixo-meio { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
 .mk-inicio__serie-area { fill: var(--ds-acento); opacity: 0.16; }
 .mk-inicio__serie-linha { fill: none; stroke: var(--mk-inicio-linha); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 
@@ -69,7 +72,7 @@
   min-height: 30px;
   font-size: 14px;
 }
-.mk-inicio__rot { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-inicio__rot { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; line-height: 1.25; }
 .mk-inicio__num { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mk-inicio__trilho { display: block; height: 10px; background: var(--mk-inicio-trilho); border-radius: 0 4px 4px 0; }
 .mk-inicio__trilho i { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--ds-acento); }

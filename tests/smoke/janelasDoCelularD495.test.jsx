@@ -776,7 +776,8 @@ describe("J8 — travas de código", () => {
     const layout = ler("src/Layout.jsx");
     expect(layout).toMatch(/data-testid="botao-da-conta"/);
     // D-PROD-521: o cabeçalho do celular é voltar · título · sincronização · conta — sem a lupa e sem o ⚡
-    expect(layout).toMatch(/<span className="mk-mhdr__sub">[\s\S]*?<\/button>\s*<BotaoSincronizacao \/>\s*\{botaoDaConta\}/);
+    // D-PROD-568: entre o título e a sincronização, só o botão de ação que a tela publica (ex.: "+" de Atividades).
+    expect(layout).toMatch(/<span className="mk-mhdr__sub">[\s\S]*?<\/button>\s*(?:\{acaoDoTopo\}\s*)?<BotaoSincronizacao \/>\s*\{botaoDaConta\}/);
     expect(layout).not.toMatch(/<MenuDaTela|import MenuDaTela/);
     expect(layout).not.toContain('data-topo-simbolo="magnifyingglass"');
     expect(layout).not.toMatch(/shellMobile\.(menu|busca)/);

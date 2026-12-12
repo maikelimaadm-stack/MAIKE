@@ -251,7 +251,7 @@ function celulaDeEntrada({ linha, indice, empresaId, erros, onMudar }, coluna) {
         />
         {/* D-PROD-288: "10 SACO = 250 kg". */}
         {equivalenciaDaLinha(linha) ? (
-          <p className="mt-1 text-[12px] text-[var(--mg-text-2,#475569)]" role="status" data-testid={`entrada-linha-${indice}-equivalencia`}>{equivalenciaDaLinha(linha)}</p>
+          <p className="mt-1 text-[12px] text-[var(--ds-texto-2)]" role="status" data-testid={`entrada-linha-${indice}-equivalencia`}>{equivalenciaDaLinha(linha)}</p>
         ) : null}
         </>
       );
@@ -287,7 +287,7 @@ function celulaDeEntrada({ linha, indice, empresaId, erros, onMudar }, coluna) {
         />
         {/* D-PROD-551: o total digitado não cabe em quantidade × unitário de 4 casas: diz o que será gravado. */}
         {avisoDoTotalDaLinha(linha) ? (
-          <p className="mt-1 text-[12px] text-[var(--mg-text-2,#475569)]" role="status" data-testid={`entrada-linha-${indice}-total-gravado`}>{avisoDoTotalDaLinha(linha)}</p>
+          <p className="mt-1 text-[12px] text-[var(--ds-texto-2)]" role="status" data-testid={`entrada-linha-${indice}-total-gravado`}>{avisoDoTotalDaLinha(linha)}</p>
         ) : null}
         </>
       );
@@ -655,7 +655,8 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
 
   const totalEntrada = tipo === TIPO_ENTRADA ? totalDasLinhas(entrada.itens) : "";
 
-  const rodape = modoMotivos ? null : (
+  // D-PROD-568 (D-PROD-467): no celular, Cancelar e Lançar ficam só no topo (o ✕ e o ✓ da barra); o rodapé é do computador.
+  const rodape = modoMotivos || celular ? null : (
     <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-[var(--ds-linha)] pt-3" data-testid="movimento-acoes">
       <button type="button" className="tb-btn" onClick={() => void fecharComCuidado()} disabled={enviando} data-testid="movimento-cancelar">
         Cancelar
@@ -725,6 +726,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
               <EscolhaSegmentada
                 rotulo="Tipo de movimento"
                 testId="movimento-tipo"
+                segmentado
                 opcoes={tipos.map((t) => ({ value: t.value, label: t.label }))}
                 value={tipo}
                 onChange={(v) => {
@@ -992,7 +994,8 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                         testId={`transferencia-quantidade${sufixo}`}
                       />
                       {transf.itens.length > 1 ? (
-                        <div className="col-span-2 flex items-end">
+                        // D-PROD-568: no celular o "Remover" fica numa linha só dele, alinhado à direita (não espremido).
+                        <div className="col-span-12 flex items-end justify-end md:col-span-2 md:justify-start">
                           <button type="button" className="tb-btn" onClick={() => mudarTransf({ itens: transf.itens.filter((l) => l.chave !== linha.chave) })} data-testid={`transferencia-remover${sufixo}`}>
                             Remover
                           </button>

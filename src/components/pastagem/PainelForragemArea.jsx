@@ -12,14 +12,14 @@ import { confirmarExclusao } from "@/lib/maikeConfirmar";
 import { notifyError, notifySuccess } from "@/lib/maikeNotify";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { ROTULO_SITUACAO, parametrosDoPasto } from "@/domain/pastagem/medicaoForragem";
-import { DIAS_VALIDADE_FORRAGEM, estimativaDoPasto, farolDaMedicao, farolQueVale } from "@/domain/pastagem/farolForragem";
+import { COR_SITUACAO_FORRAGEM, DIAS_VALIDADE_FORRAGEM, estimativaDoPasto, farolDaMedicao, farolQueVale } from "@/domain/pastagem/farolForragem";
 import { Acao, Cartao, Linha, TituloBloco } from "@/components/mapa/detalhes-lote/blocos";
 import { massaDaMedicao } from "@/domain/pastagem/massaDeForragem";
 import { usePlanoDoPasto } from "@/hooks/usePlanoDoPasto";
 import PlanoPastejoLinhas from "./PlanoPastejoLinhas";
 
-/** Cores das bolinhas da situação no desenho v12 (as mesmas do 🔴🟡🟢🟣 do formulário). */
-const COR_SITUACAO = Object.freeze({ RAPADO: "#dc2626", DESCANSO: "#f59e0b", PRONTO: "#16a34a", PASSOU: "#7c3aed" });
+/** Cores das bolinhas da situação: as do farol do mapa (uma fonte só, D-PROD-568). */
+const COR_SITUACAO = COR_SITUACAO_FORRAGEM;
 
 const CHAVE = "medicoesForragem";
 /** D-PROD-223: ocupação e última saída de lote por pasto (farol estimado). */

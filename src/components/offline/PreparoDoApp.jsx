@@ -99,10 +99,10 @@ export default function PreparoDoApp({ aoConcluir }) {
   const percentual = Math.round(((Math.max(indiceAtual, 0) + percentualEtapa) / ETAPAS.length) * 100);
 
   return (
-    <div className="fixed inset-0 z-[2000] flex flex-col items-center justify-center bg-white px-6" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+    <div className="fixed inset-0 z-[2000] flex flex-col items-center justify-center bg-[var(--ds-bg)] px-6" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
       <img src="/brand/mak-gestao-logo.png" alt="MAK Gestão" className="mb-6 h-24 w-auto" />
-      <h1 className="text-center text-lg font-semibold text-slate-900">Preparando o app para usar no campo</h1>
-      <p className="mt-1 max-w-xs text-center text-sm text-slate-500">
+      <h1 className="text-center text-lg font-semibold text-[var(--ds-texto)]">Preparando o app para usar no campo</h1>
+      <p className="mt-1 max-w-xs text-center text-sm text-[var(--ds-texto-2)]">
         Só desta vez: baixando os dados para o app funcionar também sem internet.
       </p>
 
@@ -113,13 +113,13 @@ export default function PreparoDoApp({ aoConcluir }) {
           return (
             <li key={etapa.id} className="flex items-center gap-2.5 text-sm">
               {feita ? (
-                <CheckCircle2 className="h-5 w-5 text-emerald-600" aria-hidden="true" />
+                <CheckCircle2 className="h-5 w-5 text-[var(--ds-acento-texto)]" aria-hidden="true" />
               ) : agora ? (
-                <Loader2 className="h-5 w-5 animate-spin text-emerald-600" aria-hidden="true" />
+                <Loader2 className="h-5 w-5 animate-spin text-[var(--ds-acento-texto)]" aria-hidden="true" />
               ) : (
-                <Circle className="h-5 w-5 text-slate-300" aria-hidden="true" />
+                <Circle className="h-5 w-5 text-[var(--ds-texto-3)]" aria-hidden="true" />
               )}
-              <span className={agora ? 'font-semibold text-slate-900' : 'text-slate-600'}>
+              <span className={agora ? 'font-semibold text-[var(--ds-texto)]' : 'text-[var(--ds-texto-2)]'}>
                 {etapa.titulo}
                 {agora && feitas.total > 0 ? ` (${feitas.feitas}/${feitas.total})` : ''}
               </span>
@@ -130,25 +130,25 @@ export default function PreparoDoApp({ aoConcluir }) {
 
       {situacao === 'baixando' && (
         <div
-          className="mt-6 h-2 w-full max-w-xs overflow-hidden rounded-full bg-slate-200"
+          className="mt-6 h-2 w-full max-w-xs overflow-hidden rounded-full bg-[var(--ds-trilho)]"
           role="progressbar"
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={percentual}
           aria-label="Andamento do preparo"
         >
-          <div className="h-full bg-emerald-600 transition-all" style={{ width: `${percentual}%` }} />
+          <div className="h-full bg-[var(--ds-acento)] transition-all" style={{ width: `${percentual}%` }} />
         </div>
       )}
 
       {situacao === 'sem-internet' && (
-        <p className="mt-6 flex max-w-xs items-center gap-2 text-sm text-amber-700" role="status">
+        <p className="mt-6 flex max-w-xs items-center gap-2 text-sm text-[var(--ds-aviso-texto)]" role="status">
           <WifiOff className="h-4 w-4 shrink-0" aria-hidden="true" />
           Sem internet. Conecte para preparar o app.
         </p>
       )}
       {situacao === 'parcial' && (
-        <p className="mt-6 max-w-xs text-center text-sm text-amber-700" role="status">
+        <p className="mt-6 max-w-xs text-center text-sm text-[var(--ds-aviso-texto)]" role="status">
           {esgotou
             ? 'O preparo está demorando mais que o normal. Tente de novo ou abra assim mesmo.'
             : `${falhas === 1 ? '1 parte não veio' : `${falhas} partes não vieram`}. Tente de novo ou abra assim mesmo.`}
@@ -165,7 +165,7 @@ export default function PreparoDoApp({ aoConcluir }) {
 
       {situacao !== 'baixando' && (
         <div className="mt-4 flex w-full max-w-xs flex-col gap-2">
-          <Button type="button" className="bg-emerald-600 hover:bg-emerald-700" onClick={() => preparar()}>
+          <Button type="button" className="bg-[var(--ds-primario)] text-[var(--ds-primario-sobre)] hover:bg-[var(--ds-primario-hover)]" onClick={() => preparar()}>
             Tentar de novo
           </Button>
           <Button type="button" variant="outline" onClick={aoConcluir}>

@@ -25,9 +25,9 @@ const UPPERCASE_FIELDS = ["nome", "descricao"];
 
 /** Botões redondos de ícone das linhas de item (os mesmos dos itens do lançamento financeiro). */
 const BOTAO_REMOVER =
-  "ds-botao ds-botao--icone ds-botao--perigo inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-red-200 text-red-700 hover:bg-red-50";
+  "ds-botao ds-botao--icone ds-botao--perigo inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--ds-erro-borda)] text-[var(--ds-erro)] hover:bg-[var(--ds-erro-fundo)] max-lg:h-11 max-lg:w-11";
 const BOTAO_ICONE =
-  "ds-botao ds-botao--icone ds-botao--secundario inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--mg-divider,#cbd5e1)] bg-white text-[var(--mg-text-2,#475569)] hover:bg-slate-50 disabled:opacity-40";
+  "ds-botao ds-botao--icone ds-botao--secundario inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--ds-borda)] bg-[var(--ds-superficie)] text-[var(--ds-texto-2)] hover:bg-[var(--ds-superficie-2)] disabled:opacity-40 max-lg:h-11 max-lg:w-11";
 
 const CTL_NUMERO = `${B1_FIELD_CTL_CLS} text-center tabular-nums`;
 
@@ -305,7 +305,7 @@ export default function FormularioModeloProcesso({
                 <div
                   key={etapa.chave}
                   data-testid={`modelo-processo-etapa-${n}`}
-                  className="min-w-0 rounded-lg border border-[var(--mg-divider,#cbd5e1)] bg-white p-3"
+                  className="min-w-0 rounded-lg border border-[var(--ds-linha)] bg-[var(--ds-superficie)] p-3"
                 >
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                     <p className="text-[12px] font-semibold uppercase text-[var(--mg-text-2,#475569)]">

@@ -3,13 +3,7 @@ import React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button as ButtonUi } from "@/components/ui/button";
-import {
-  Dialog as DialogUi,
-  DialogContent as DialogContentUi,
-  DialogDescription as DialogDescriptionUi,
-  DialogHeader as DialogHeaderUi,
-  DialogTitle as DialogTitleUi,
-} from "@/components/ui/dialog";
+import B1Janela from "@/components/cadastro/base1/B1Janela";
 import { cancelarTransferenciaEntreDepositos, cancelarTransferenciaSemInternet, consultarCancelamentoTransferencia } from "@/services/suplementacaoEstoqueService";
 import { confirmar as pedirConfirmacaoSemInternet } from "@/lib/maikeConfirmar";
 import { refreshMapaCacheEntry } from "@/services/mapaCacheService";
@@ -20,11 +14,6 @@ import BotaoVoltar from "@/components/common/BotaoVoltar";
 
 // Componentes de `ui/*` são forwardRef sem tipos de props: o checkJs não enxerga `children`.
 /** @type {React.ComponentType<any>} */ const Button = ButtonUi;
-/** @type {React.ComponentType<any>} */ const Dialog = DialogUi;
-/** @type {React.ComponentType<any>} */ const DialogContent = DialogContentUi;
-/** @type {React.ComponentType<any>} */ const DialogDescription = DialogDescriptionUi;
-/** @type {React.ComponentType<any>} */ const DialogHeader = DialogHeaderUi;
-/** @type {React.ComponentType<any>} */ const DialogTitle = DialogTitleUi;
 
 /*
  * "Excluir transferência" no Histórico do depósito do mapa (D-PROD-268): o estorno EXATO da transferência
@@ -451,91 +440,99 @@ export default function CancelarTransferenciaDeposito({ movimento, empresaId, es
         ) : null}
       </div>
       )}
-      <Dialog open={aberto} onOpenChange={fechar}>
-        <DialogContent
-          className="max-w-md"
-          onCloseAutoFocus={(ev) => {
+      {/* D-PROD-568 (R16): a janela do sistema (B1Janela), não o diálogo web; Voltar (só o ícone) e Excluir no rodapé,
+          com alvo de 44 pt. */}
+      <B1Janela
+        aberto={aberto}
+        onFechar={() => fechar(false)}
+        podeFechar={!enviando}
+        titulo="Excluir transferência"
+        descricao={
+          <>
+            {movimento?.produto_nome || "Produto"} · {fmtKg(quantidade)} {unidade} · {origemNome} → {destinoNome}
+            {movimento?.numero_movimentacao ? ` · nº ${movimento.numero_movimentacao}` : ""}. Ao excluir, o produto volta ao depósito de origem e
+            sai do de destino, e a transferência sai do histórico do depósito. Se o produto teve outros movimentos depois dela nesses depósitos,
+            o custo médio deles é recalculado.
+          </>
+        }
+        contentProps={{
+          onCloseAutoFocus: (/** @type {Event} */ ev) => {
             // Depois do sucesso o botão e o cartão somem: o foco vai ao histórico, não ao <body>.
             const alvo = focoAposFecharRef.current;
             if (!alvo || !alvo.isConnected) return;
             ev.preventDefault();
             focoAposFecharRef.current = null;
             alvo.focus();
-          }}
-        >
-          <DialogHeader>
-            <DialogTitle>Excluir transferência</DialogTitle>
-            <DialogDescription>
-              {movimento?.produto_nome || "Produto"} · {fmtKg(quantidade)} {unidade} · {origemNome} → {destinoNome}
-              {movimento?.numero_movimentacao ? ` · nº ${movimento.numero_movimentacao}` : ""}. Ao excluir, o produto volta ao depósito de origem e
-              sai do de destino, e a transferência sai do histórico do depósito. Se o produto teve outros movimentos depois dela nesses depósitos,
-              o custo médio deles é recalculado.
-            </DialogDescription>
-          </DialogHeader>
+          },
+        }}
+        rodape={
+          elegivelAgora || desconhecido ? (
+            <>
+              <BotaoVoltar onClick={() => fechar(false)} disabled={enviando} />
+              <span className="flex-1" aria-hidden />
+              <button type="button" className="tb-btn tb-btn-red min-h-11" disabled={!podeEnviar} onClick={confirmar}>
+                {enviando ? "Excluindo..." : desconhecido ? "Tentar de novo" : "Excluir transferência"}
+              </button>
+            </>
+          ) : null
+        }
+      >
+        {!online ? <div role="alert" className="text-sm text-[var(--ds-aviso-texto)]">{TEXTO_SEM_CONEXAO_TRANSFERENCIA}</div> : null}
+        {online && conferindo ? <div role="status" className="text-sm text-[var(--ds-texto-2)]">Conferindo no servidor...</div> : null}
+        {semPermissaoNoServidor ? (
+          <div role="alert" className="rounded-[var(--ds-r-campo)] border border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] px-2 py-1.5 text-xs text-[var(--ds-aviso-texto)]">
+            {mensagemDaRecusaTransferencia("ACAO_NAO_PERMITIDA")}
+          </div>
+        ) : null}
+        {naoEncontradaNoServidor && !desconhecido ? (
+          <div role="alert" data-testid="recusa-elegibilidade-transferencia" className="rounded-[var(--ds-r-campo)] border border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] px-2 py-1.5 text-xs text-[var(--ds-aviso-texto)]">
+            {mensagemDaRecusaTransferencia(ensaioErroCodigo)}
+          </div>
+        ) : null}
+        {elegibilidade.isError && !semPermissaoNoServidor && !naoEncontradaNoServidor && !desconhecido ? (
+          <div role="alert" className="flex items-center justify-between gap-2 text-sm text-[var(--ds-erro)]">
+            <span>Não foi possível conferir agora.</span>
+            <button type="button" className="tb-btn min-h-11" disabled={conferindo} onClick={() => elegibilidade.refetch()}>
+              Conferir de novo
+            </button>
+          </div>
+        ) : null}
+        {e && !e.elegivel && !conferindo && !desconhecido ? (
+          <div role="alert" data-testid="recusa-elegibilidade-transferencia" className="rounded-[var(--ds-r-campo)] border border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] px-2 py-1.5 text-xs text-[var(--ds-aviso-texto)]">
+            {mensagemDaRecusaTransferencia(e.codigo, e.detalhes)}
+          </div>
+        ) : null}
 
-          {!online ? <div role="alert" className="text-sm text-[var(--ds-aviso-texto)]">{TEXTO_SEM_CONEXAO_TRANSFERENCIA}</div> : null}
-          {online && conferindo ? <div role="status" className="text-sm text-[var(--ds-texto-2)]">Conferindo no servidor...</div> : null}
-          {semPermissaoNoServidor ? (
-            <div role="alert" className="rounded-[var(--ds-r-campo)] border border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] px-2 py-1.5 text-xs text-[var(--ds-aviso-texto)]">
-              {mensagemDaRecusaTransferencia("ACAO_NAO_PERMITIDA")}
+        {(elegivelAgora || desconhecido) ? (
+          <div className="space-y-2">
+            <div className="rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] bg-[var(--ds-superficie-2)] px-2 py-1.5 text-xs text-[var(--ds-texto)]">
+              <div className="font-semibold">Efeito ao excluir</div>
+              <div>{`${origemNome}: +${fmtKg(quantidade)} ${unidade} (volta ao depósito de origem)`}</div>
+              <div>{`${destinoNome}: −${fmtKg(quantidade)} ${unidade} (sai do depósito de destino)`}</div>
+              {valor ? <div>{`Valor devolvido à origem: ${valor}`}</div> : null}
             </div>
-          ) : null}
-          {naoEncontradaNoServidor && !desconhecido ? (
-            <div role="alert" data-testid="recusa-elegibilidade-transferencia" className="rounded-[var(--ds-r-campo)] border border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] px-2 py-1.5 text-xs text-[var(--ds-aviso-texto)]">
-              {mensagemDaRecusaTransferencia(ensaioErroCodigo)}
-            </div>
-          ) : null}
-          {elegibilidade.isError && !semPermissaoNoServidor && !naoEncontradaNoServidor && !desconhecido ? (
-            <div role="alert" className="flex items-center justify-between gap-2 text-sm text-[var(--ds-erro)]">
-              <span>Não foi possível conferir agora.</span>
-              <Button type="button" variant="outline" size="sm" disabled={conferindo} onClick={() => elegibilidade.refetch()}>
-                Conferir de novo
-              </Button>
-            </div>
-          ) : null}
-          {e && !e.elegivel && !conferindo && !desconhecido ? (
-            <div role="alert" data-testid="recusa-elegibilidade-transferencia" className="rounded-[var(--ds-r-campo)] border border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] px-2 py-1.5 text-xs text-[var(--ds-aviso-texto)]">
-              {mensagemDaRecusaTransferencia(e.codigo, e.detalhes)}
-            </div>
-          ) : null}
-
-          {(elegivelAgora || desconhecido) ? (
-            <div className="space-y-2">
-              <div className="rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] bg-[var(--ds-superficie-2)] px-2 py-1.5 text-xs text-[var(--ds-texto)]">
-                <div className="font-semibold">Efeito ao excluir</div>
-                <div>{`${origemNome}: +${fmtKg(quantidade)} ${unidade} (volta ao depósito de origem)`}</div>
-                <div>{`${destinoNome}: −${fmtKg(quantidade)} ${unidade} (sai do depósito de destino)`}</div>
-                {valor ? <div>{`Valor devolvido à origem: ${valor}`}</div> : null}
+            {elegivelAgora && efeitos?.recalculo ? (
+              <div className="grid grid-cols-12">
+                <PreviaRecalculoExclusao empresaId={empresaId} movimentoIds={[id]} />
               </div>
-              {elegivelAgora && efeitos?.recalculo ? (
-                <div className="grid grid-cols-12">
-                  <PreviaRecalculoExclusao empresaId={empresaId} movimentoIds={[id]} />
-                </div>
-              ) : null}
-              {desconhecido ? (
-                <div role="alert" className="rounded-[var(--ds-r-campo)] border border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] px-2 py-1.5 text-xs text-[var(--ds-aviso-texto)]">
-                  Sem confirmação do servidor. A exclusão pode ou não ter sido concluída. Reenvie: a MESMA operação é repetida e nunca é aplicada duas vezes.
-                </div>
-              ) : null}
-              {recusa ? (
-                <div role="alert" className="rounded-[var(--ds-r-campo)] border border-[var(--ds-erro-borda)] bg-[var(--ds-erro-fundo)] px-2 py-1.5 text-xs text-[var(--ds-erro)]">
-                  {recusa}
-                </div>
-              ) : null}
-              <div className="flex justify-end gap-2">
-                <BotaoVoltar onClick={() => fechar(false)} disabled={enviando} />
-                <Button type="button" variant="destructive" size="sm" disabled={!podeEnviar} onClick={confirmar}>
-                  {enviando ? "Excluindo..." : desconhecido ? "Tentar de novo" : "Excluir transferência"}
-                </Button>
+            ) : null}
+            {desconhecido ? (
+              <div role="alert" className="rounded-[var(--ds-r-campo)] border border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] px-2 py-1.5 text-xs text-[var(--ds-aviso-texto)]">
+                Sem confirmação do servidor. A exclusão pode ou não ter sido concluída. Reenvie: a MESMA operação é repetida e nunca é aplicada duas vezes.
               </div>
-            </div>
-          ) : recusa && !(e && !e.elegivel && !conferindo) ? (
-            <div role="alert" className="rounded-[var(--ds-r-campo)] border border-[var(--ds-erro-borda)] bg-[var(--ds-erro-fundo)] px-2 py-1.5 text-xs text-[var(--ds-erro)]">
-              {recusa}
-            </div>
-          ) : null}
-        </DialogContent>
-      </Dialog>
+            ) : null}
+            {recusa ? (
+              <div role="alert" className="rounded-[var(--ds-r-campo)] border border-[var(--ds-erro-borda)] bg-[var(--ds-erro-fundo)] px-2 py-1.5 text-xs text-[var(--ds-erro)]">
+                {recusa}
+              </div>
+            ) : null}
+          </div>
+        ) : recusa && !(e && !e.elegivel && !conferindo) ? (
+          <div role="alert" className="rounded-[var(--ds-r-campo)] border border-[var(--ds-erro-borda)] bg-[var(--ds-erro-fundo)] px-2 py-1.5 text-xs text-[var(--ds-erro)]">
+            {recusa}
+          </div>
+        ) : null}
+      </B1Janela>
     </div>
   );
 }

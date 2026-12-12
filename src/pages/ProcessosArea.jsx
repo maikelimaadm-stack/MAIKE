@@ -23,11 +23,8 @@ import DialogoCancelarProcesso from "@/components/processos-area/DialogoCancelar
 import DialogoCustoPorPasto from "@/components/processos-area/DialogoCustoPorPasto";
 import { DialogoProdutosPrevistos } from "@/components/processos-area/ProdutosPrevistos";
 import LancarEtapaNaTela from "@/components/processos-area/LancarEtapaNaTela";
-import {
-  DialogoConfirmarEtapa,
-  DialogoPularEtapa,
-  resumoDoApontamento,
-} from "@/components/processos-area/DialogosEtapa";
+import { DialogoPularEtapa, resumoDoApontamento } from "@/components/processos-area/DialogosEtapa";
+import { avisar, confirmar } from "@/lib/maikeConfirmar";
 import {
   ATRASO_FILTRO_OPCOES,
   FILTRO_TODOS,
@@ -73,6 +70,33 @@ const TEXTOS_DA_ACAO = Object.freeze({
   reabrir: { ok: "Etapa reaberta", falha: "Não foi possível reabrir a etapa." },
   produtos: { ok: "Produtos previstos gravados", falha: "Não foi possível gravar os produtos previstos." },
 });
+
+/** As ações da etapa que só pedem um sim: confirmadas na caixa do sistema (R16), sem janela da página. */
+const CONFIRMACAO_SIMPLES = Object.freeze(["reabrir", "desfazer", "excluir"]);
+
+/**
+ * O título, o texto e o botão da confirmação de reabrir, desfazer o pulo ou excluir um lançamento.
+ * @param {{ tipo: string, etapa: any, apontamento?: any }} dialogo
+ * @returns {{ titulo: string, texto: string, rotulo: string, perigo: boolean }}
+ */
+const textosDaConfirmacao = ({ tipo, etapa, apontamento }) => {
+  const nome = `etapa ${etapa?.ordem ?? ""} · ${etapa?.tipo_atividade_nome ?? ""}`.trim();
+  if (tipo === "reabrir") {
+    return { titulo: "Reabrir etapa", texto: `Reabrir a ${nome}? Ela volta a aceitar lançamento; os lançamentos feitos ficam.`, rotulo: "Reabrir etapa", perigo: false };
+  }
+  if (tipo === "desfazer") {
+    return { titulo: "Desfazer pulo", texto: `Desfazer o pulo da ${nome}? Ela volta a ficar pendente.`, rotulo: "Desfazer pulo", perigo: false };
+  }
+  const resumo = resumoDoApontamento(apontamento, etapa);
+  return {
+    titulo: "Excluir lançamento",
+    texto: (apontamento?.produtos ?? []).length
+      ? `Excluir o lançamento ${resumo} da ${nome}? Os produtos gastos voltam para o estoque. Não dá para desfazer.`
+      : `Excluir o lançamento ${resumo} da ${nome}? Não dá para desfazer.`,
+    rotulo: "Excluir lançamento",
+    perigo: true,
+  };
+};
 
 /**
  * ATIVIDADES-C — Processos: um Modelo de processo aplicado nas áreas da fazenda selecionada no topo, com a data de
@@ -371,14 +395,33 @@ export default function ProcessosArea() {
       setDialogoEtapa(null);
       notifySuccess("Sucesso", TEXTOS_DA_ACAO[vars.tipo].ok);
     },
-    // A recusa do servidor ("etapa 3: a soma em ha passa da área trabalhada…") aparece na janela, como ele disse.
-    onError: (err, vars) => setErroDialogoEtapa(getApiErrorMessage(err, TEXTOS_DA_ACAO[vars.tipo].falha)),
+    // A recusa do servidor ("etapa 3: a soma em ha passa da área trabalhada…") aparece na janela, como ele disse. A
+    // confirmação simples (reabrir, desfazer o pulo, excluir) é a caixa do sistema: a recusa vem num aviso.
+    onError: (err, vars) => {
+      const mensagem = getApiErrorMessage(err, TEXTOS_DA_ACAO[vars.tipo].falha);
+      if (CONFIRMACAO_SIMPLES.includes(vars.tipo)) avisar(TEXTOS_DA_ACAO[vars.tipo].falha, mensagem);
+      else setErroDialogoEtapa(mensagem);
+    },
   });
 
   /** @param {{ tipo: keyof typeof TEXTOS_DA_ACAO, processo: any, etapa: any, apontamento?: any }} dialogo */
-  const abrirDialogoEtapa = (dialogo) => {
+  const abrirDialogoEtapa = async (dialogo) => {
     if (etapaMutation.isPending) return;
     setErroDialogoEtapa(null);
+    // D-PROD-568 (R16): reabrir, desfazer o pulo e excluir um lançamento pedem só um sim: a caixa do sistema.
+    if (CONFIRMACAO_SIMPLES.includes(dialogo.tipo)) {
+      const pedido = textosDaConfirmacao(dialogo);
+      const ok = await confirmar({ titulo: pedido.titulo, descricao: pedido.texto, textoConfirmar: pedido.rotulo, perigo: pedido.perigo });
+      if (!ok || !empresaId) return;
+      etapaMutation.mutate({
+        tipo: dialogo.tipo,
+        processoId: String(dialogo.processo.id),
+        etapaId: dialogo.etapa?.id ? String(dialogo.etapa.id) : undefined,
+        apontamentoId: dialogo.apontamento?.id ? String(dialogo.apontamento.id) : undefined,
+        empresaId,
+      });
+      return;
+    }
     // D-PROD-565: a fazenda em que a etapa abriu (a tela de lançar grava nela; trocou de fazenda, não troca o processo).
     setDialogoEtapa({ ...dialogo, empresaId });
   };
@@ -563,7 +606,6 @@ export default function ProcessosArea() {
     const { tipo, processo, etapa, apontamento, empresaId: empresaDaEtapa } = dialogoEtapa;
     const chave = `${tipo}-${etapa?.id ?? ""}-${apontamento?.id ?? ""}`;
     const comum = { aberto: true, enviando: etapaMutation.isPending, erro: erroDialogoEtapa, onFechar: fecharDialogoEtapa };
-    const nome = `etapa ${etapa?.ordem ?? ""} · ${etapa?.tipo_atividade_nome ?? ""}`.trim();
     if (tipo === "lancar" || tipo === "editar") {
       // D-PROD-565: o mesmo "Lançar atividade" do mapa e da tela Atividades (tela cheia no celular), com a etapa travada.
       return (
@@ -598,39 +640,7 @@ export default function ProcessosArea() {
         <DialogoPularEtapa key={chave} {...comum} processo={processo} etapa={etapa} onConfirmar={(motivo) => enviarDialogoEtapa({ motivo })} />
       );
     }
-    const textos = {
-      reabrir: {
-        titulo: "Reabrir etapa",
-        texto: `Reabrir a ${nome}? Ela volta a aceitar lançamento; os lançamentos feitos ficam.`,
-        rotulo: "Reabrir etapa",
-        perigo: false,
-      },
-      desfazer: {
-        titulo: "Desfazer pulo",
-        texto: `Desfazer o pulo da ${nome}? Ela volta a ficar pendente.`,
-        rotulo: "Desfazer pulo",
-        perigo: false,
-      },
-      excluir: {
-        titulo: "Excluir lançamento",
-        texto: (apontamento?.produtos ?? []).length
-          ? `Excluir o lançamento ${resumoDoApontamento(apontamento, etapa)} da ${nome}? Os produtos gastos voltam para o estoque. Não dá para desfazer.`
-          : `Excluir o lançamento ${resumoDoApontamento(apontamento, etapa)} da ${nome}? Não dá para desfazer.`,
-        rotulo: "Excluir lançamento",
-        perigo: true,
-      },
-    }[tipo];
-    return (
-      <DialogoConfirmarEtapa
-        key={chave}
-        {...comum}
-        titulo={textos.titulo}
-        texto={textos.texto}
-        rotuloConfirmar={textos.rotulo}
-        perigo={textos.perigo}
-        onConfirmar={() => enviarDialogoEtapa()}
-      />
-    );
+    return null;
   })();
 
   const screenController = { ...controller, saving, handleEditSelected: editarSelecionado };

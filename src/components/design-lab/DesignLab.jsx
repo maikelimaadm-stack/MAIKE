@@ -26,8 +26,12 @@ import { abrirMenuDoSistema, menuDoSistemaLigado } from '@/lib/nativo/menuDoSist
 import { useMovimentoBase1 } from '@/components/cadastro/base1/movimentoBase1';
 import { definirOverrideMovimentoDoLab } from '@/lib/designSystem/movimento';
 import { DESIGN_LAB_PATH } from '@/lib/designSystem/laboratorio';
-import { MoreHorizontal, Search } from 'lucide-react';
+import { ICONE_DA_ACAO } from '@/lib/icones/iconesDoSistema';
 import './design-lab.css';
+
+/** Ícones das ações padrão, da biblioteca única (R17). */
+const IconeMaisOpcoes = ICONE_DA_ACAO.maisOpcoes.web;
+const IconeBuscar = ICONE_DA_ACAO.buscar.web;
 
 function Amostras() {
   useMovimentoBase1();
@@ -70,7 +74,7 @@ function Amostras() {
         onBack={() => setEvento('Voltar acionado')}
         toolbar={
           <IconBtn aria-label="Pesquisar" onClick={() => document.getElementById('lab-busca')?.focus()}>
-            <Search size={16} />
+            <IconeBuscar size={16} />
           </IconBtn>
         }
       />
@@ -133,7 +137,7 @@ function Amostras() {
           <Popover open={menu} onOpenChange={setMenu}>
             <PopoverTrigger asChild>
               <IconBtn aria-label="Mais opções">
-                <MoreHorizontal size={18} />
+                <IconeMaisOpcoes size={18} />
               </IconBtn>
             </PopoverTrigger>
             <PopoverContent>

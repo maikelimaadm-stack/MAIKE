@@ -52,7 +52,7 @@ export function FarolConsumoSelo({ farol, motivo, faixa }) {
     : typeof faixa === "number" ? ` (±${fmt(faixa, 0) ?? faixa}%)` : "";
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-[var(--ds-r-pill)] border px-1.5 py-0.5 text-[10px] font-semibold ${COR_SELO[info.cor]}`}
+      className={`inline-flex items-center gap-1 rounded-[var(--ds-r-pill)] border px-1.5 py-0.5 text-[length:var(--ds-t-mini)] font-semibold ${COR_SELO[info.cor]}`}
       data-testid="farol-consumo"
       data-farol={farol}
     >
@@ -91,7 +91,7 @@ function Celula({ label, value }) {
 
 /** Onde as células ficam, por desenho. @type {Record<DesenhoDoResumo, string>} */
 const GRADE_DO_DESENHO = {
-  caixas: "grid grid-cols-2 md:grid-cols-4 gap-1 text-[10px]",
+  caixas: "grid grid-cols-2 md:grid-cols-4 gap-1 text-[length:var(--ds-t-mini)]",
   linhas: "space-y-0.5",
   kpis: "grid grid-cols-2 gap-x-3 gap-y-1.5 sm:grid-cols-4",
 };
@@ -117,9 +117,9 @@ export function ResumoFechamentoConsumo({ resumo, previa = false, desenho = "cai
     <div className="space-y-1" data-testid={previa ? "fechamento-consumo-previa" : "fechamento-consumo"}>
       <div className="flex flex-wrap items-center gap-1">
         <FarolConsumoSelo farol={resumo.farol_consumo} motivo={resumo.farol_consumo_motivo} faixa={resumo.faixa_tolerancia_aplicada} />
-        {relacaoPct !== null && <span className="text-[10px] text-[color:var(--ds-texto-2)]">{fmt(relacaoPct, 0)}% do esperado</span>}
+        {relacaoPct !== null && <span className="text-[length:var(--ds-t-mini)] text-[color:var(--ds-texto-2)]">{fmt(relacaoPct, 0)}% do esperado</span>}
         {resumo.sobra_informada === false && (
-          <span className="text-[10px] font-semibold text-[color:var(--ds-aviso-texto)]" data-testid="fechamento-aproximado">Aproximado — sobra não informada</span>
+          <span className="text-[length:var(--ds-t-mini)] font-semibold text-[color:var(--ds-aviso-texto)]" data-testid="fechamento-aproximado">Aproximado — sobra não informada</span>
         )}
       </div>
       <DesenhoCtx.Provider value={desenho}>
@@ -158,7 +158,7 @@ export function ResumoFechamentoConsumo({ resumo, previa = false, desenho = "cai
         </Grade>
       </DesenhoCtx.Provider>
       {typeof resumo.sobra_herdada_kg === "number" && resumo.sobra_herdada_kg > 0 && typeof resumo.custo_sobra_herdada_kg === "number" && (
-        <div className="text-[10px] text-[color:var(--ds-texto-2)]" data-testid="custo-sobra-herdada">
+        <div className="text-[length:var(--ds-t-mini)] text-[color:var(--ds-texto-2)]" data-testid="custo-sobra-herdada">
           Sobra antiga primeiro: {fmt(resumo.sobra_herdada_kg, 2)} kg a {reais(resumo.custo_sobra_herdada_kg)}/kg
           {resumo.custo_sobra_aproximado ? <span className="ml-1 font-semibold text-[color:var(--ds-aviso-texto)]">(custo da sobra aproximado)</span> : null}
         </div>

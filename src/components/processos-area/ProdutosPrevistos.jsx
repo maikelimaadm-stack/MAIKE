@@ -210,7 +210,7 @@ export function EditorProdutosPrevistos({
                 <div className="col-span-1 flex items-start justify-end pt-1">
                   <button
                     type="button"
-                    className="ds-botao ds-botao--icone ds-botao--perigo inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-red-200 text-red-700 hover:bg-red-50 max-lg:h-11 max-lg:w-11"
+                    className="ds-botao ds-botao--icone ds-botao--perigo inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--ds-erro-borda)] text-[var(--ds-erro)] hover:bg-[var(--ds-erro-fundo)] max-lg:h-11 max-lg:w-11"
                     aria-label={`Tirar o produto previsto ${k + 1}`}
                     title="Tirar produto"
                     disabled={enviando}
@@ -282,7 +282,7 @@ export function DialogoProdutosPrevistos({ aberto, processo, etapa, produtosDaFa
       rodape={
         <>
           <button type="button" className={BOTAO} onClick={onFechar} disabled={enviando}>
-            Voltar
+            Cancelar
           </button>
           <button
             type="button"
@@ -323,7 +323,7 @@ export function DialogoProdutosPrevistos({ aberto, processo, etapa, produtosDaFa
         </section>
       </form>
       {erro ? (
-        <p role="alert" className="mt-2 text-[13px] text-red-800" data-testid="produtos-previstos-erro">
+        <p role="alert" className="mt-2 text-[13px] text-[var(--ds-erro)]" data-testid="produtos-previstos-erro">
           {erro}
         </p>
       ) : null}

@@ -178,7 +178,8 @@ describe('Naturezas — lista, filtros e empresa', () => {
     const sal = await celula('n3');
     expect(sal.getAttribute('title')).toBe('INSUMOS / RAÇÃO / SAL MINERAL');
     expect(sal.getAttribute('style')).toMatch(/padding-left: 24px/);
-    expect(within(sal.closest('tr')).getByText('RAÇÃO')).toBeTruthy();
+    // D-PROD-568 (iPad): a coluna Pai ficou opcional — o pai já está no caminho (title acima).
+    expect(within(sal.closest('tr')).queryByText('RAÇÃO')).toBeNull();
     expect(within(sal.closest('tr')).getByText('Despesa')).toBeTruthy();
     expect(screen.queryByText('VENDA DE GADO')).toBeNull();
     expect(listagens().length).toBeGreaterThan(0);
@@ -314,7 +315,8 @@ describe('Naturezas — criação', () => {
     fireEvent.click(await within(listaPais()).findByRole('option', { name: /^1\s*INSUMOS$/ }));
     expect(screen.getByTestId('seletor-pai-natureza')).toHaveTextContent('INSUMOS');
     await escolherOpcao(within(form).getByRole('combobox', { name: 'Tipo' }), 'Receita');
-    expect(screen.getByTestId('seletor-pai-natureza')).toHaveTextContent('— Nenhum (raiz) —');
+    // sem pai = raiz: o campo fica vazio (D-PROD-568, seletor paginado comum)
+    expect(screen.getByTestId('seletor-pai-natureza')).not.toHaveTextContent('INSUMOS');
     fireEvent.change(within(form).getByLabelText(/^Nome/), { target: { value: 'arrendamento' } });
     salvar();
     await screen.findByText('Natureza financeira criada');
@@ -408,8 +410,8 @@ describe('Naturezas — edição, inativação e reativação', () => {
     await montar();
     await abrirRegistro('n2');
     editar();
-    abrirSeletorPai();
-    fireEvent.click(await within(listaPais()).findByRole('option', { name: '— Nenhum (raiz) —' }));
+    // virar raiz = o ✕ de limpar do campo (D-PROD-568)
+    fireEvent.click(screen.getByRole('button', { name: 'Limpar' }));
     salvar();
     await screen.findByText('Natureza financeira atualizada');
     const patch = backend.chamadas.find((c) => c.method === 'PATCH');
@@ -581,7 +583,7 @@ describe('Naturezas — R1: duplicar e falha nas opções de pai', () => {
     let falhar = true;
     opcoesPaisFalha = () => (falhar ? erroServidor(503, 'SERVICE_UNAVAILABLE') : null);
     abrirSeletorPai();
-    expect(await screen.findByRole('alert')).toHaveTextContent(/opções de pai|tente/i);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/carregar as opções|tente/i);
     expect(within(listaPais()).queryByRole('option', { name: /INSUMOS/ })).toBeNull();
     falhar = false;
     fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));

@@ -152,7 +152,7 @@ describe("P3 — a condição no menu suspenso padrão", () => {
 });
 
 describe("P4 — o ⚡ abre o menu suspenso padrão", () => {
-  it("sem o do aparelho: o menu da página, preso ao botão, com seções, ✓ à direita e destrutivo em vermelho", async () => {
+  it("sem o do aparelho: o menu da página, preso ao botão, com seções, ✓ à esquerda (D-PROD-568) e destrutivo em vermelho", async () => {
     const aoEscolher = vi.fn();
     render(<MenuDaTela menu={{ itens: ITENS, aoEscolher }} />);
     const botao = screen.getByRole("button", { name: "Mais opções" });
@@ -163,7 +163,7 @@ describe("P4 — o ⚡ abre o menu suspenso padrão", () => {
     expect(menu.closest(".mk-ms-pop")).not.toBeNull();
     expect(document.querySelector(".mk-sheet")).toBeNull();
     const tabela = within(menu).getByRole("menuitemradio", { name: "Tabela" });
-    expect(tabela.lastElementChild?.classList.contains("mk-ms__marca")).toBe(true);
+    expect(tabela.firstElementChild?.querySelector(".mk-ms__marca")).not.toBeNull();
     expect(within(menu).getByRole("menuitem", { name: "Excluir" }).classList.contains("is-destrutivo")).toBe(true);
     fireEvent.click(within(menu).getByRole("menuitem", { name: "Exportar" }));
     expect(aoEscolher).toHaveBeenCalledWith("item:export");

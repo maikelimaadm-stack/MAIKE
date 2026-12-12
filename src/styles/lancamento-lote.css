@@ -1340,7 +1340,9 @@
 .mk-mv__cat--fora .mk-mv__cat-nome, .mk-mv__cat--fora .mk-mv__cat-sub { color: var(--ds-texto-3); }
 .mk-mv__cat .mk-mv__check:not(#mk-padrao) { appearance: none; -webkit-appearance: none; width: 22px; height: 22px; flex: none; margin: 0; border: 2px solid var(--ds-borda-forte); border-radius: 6px; background: var(--ds-superficie); display: grid; place-content: center; cursor: pointer; }
 .mk-mv__cat .mk-mv__check:not(#mk-padrao):checked { background: var(--ds-acento); border-color: var(--ds-acento); }
-.mk-mv__cat .mk-mv__check:not(#mk-padrao):checked::after { content: ""; width: 9px; height: 5px; border-left: 2px solid #fff; border-bottom: 2px solid #fff; transform: rotate(-45deg) translate(1px, -1px); }
+.mk-mv__cat .mk-mv__check:not(#mk-padrao):checked::after { content: ""; width: 9px; height: 5px; border-left: 2px solid var(--ds-acento-sobre); border-bottom: 2px solid var(--ds-acento-sobre); transform: rotate(-45deg) translate(1px, -1px); }
+/* D-PROD-568 (item 9): caixa + nome num alvo de toque de 44 pt, até o campo da quantidade */
+.mk-mv__cat-toque { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 12px; margin: 0; cursor: pointer; }
 .mk-mv__cat-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .mk-mv__cat-nome { font-size: 14px; font-weight: 600; color: var(--ds-texto); overflow-wrap: anywhere; line-height: 1.25; }
 .mk-mv__cat-sub { font-size: 13px; }
@@ -1491,3 +1493,25 @@
     grid-column: span 2 / span 2 !important;
   }
 }
+
+/* D-PROD-568 (item 10): entrada de animais no celular — cada linha é um cartão empilhado (sem tabela de 720 px) */
+.mk-entrada__cartoes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.mk-entrada__cartao { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--ds-linha); border-radius: var(--ds-r-campo); background: var(--ds-superficie); }
+.mk-entrada__cab { display: flex; align-items: flex-end; gap: 8px; }
+.mk-entrada__par { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.mk-entrada__campo { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.mk-entrada__campo--largo { flex: 1; }
+.mk-entrada__rot { font-size: var(--ds-t-mini); color: var(--ds-texto-2); }
+.mk-entrada__tirar { flex: none; display: grid; place-items: center; min-width: 44px; min-height: 44px; }
+
+/* D-PROD-568 (item 13): o "i" das explicações — círculo pequeno, alvo de toque de 44 pt por fora */
+.mk-dica { position: relative; display: inline-grid; place-items: center; flex: none; width: 16px; height: 16px; margin: 0 0 0 4px; padding: 0; border: 1px solid var(--ds-borda-forte); border-radius: var(--ds-r-pill); background: var(--ds-superficie); color: var(--ds-texto-2); font-size: var(--ds-t-mini); font-weight: 700; font-style: italic; line-height: 1; vertical-align: middle; cursor: pointer; }
+.mk-dica::before { content: ""; position: absolute; inset: -14px; }
+.mk-dica::after { content: "i"; }
+
+/* D-PROD-568 (item 12): campo de hora no desenho do campo de data (sem o controle do navegador) */
+.mg-hora__campo { flex: 1; min-width: 0; width: 100%; height: 100%; margin: 0; padding: 0 28px 0 0; border: 0; background: transparent; color: var(--ds-texto); font: inherit; text-align: left; -webkit-appearance: none; appearance: none; }
+.mg-hora__campo::-webkit-calendar-picker-indicator { display: none; }
+.mg-hora__campo::-webkit-date-and-time-value { margin: 0; text-align: left; }
+.mg-hora__icone { position: absolute; top: 50%; right: 4px; display: grid; place-items: center; width: 24px; height: 24px; margin-top: -12px; padding: 0; border: 0; background: transparent; color: var(--ds-texto-3); cursor: pointer; }
+.mg-hora__icone svg { width: 16px; height: 16px; }

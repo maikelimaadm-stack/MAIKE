@@ -12,7 +12,7 @@
   /* acima dos controles do mapa (35) e abaixo das janelas e confirmações (50+) */
   z-index: 40;
   pointer-events: none;
-  color: #0f172a;
+  color: var(--ds-texto);
   font-family: inherit;
 }
 .mk-editor-mapa button { font-family: inherit; }
@@ -69,7 +69,7 @@
 }
 .mk-editor-mapa__medida div + div { margin-top: 6px; }
 .mk-editor-mapa__medida span { display: block; color: var(--ds-texto-2); }
-.mk-editor-mapa__medida small { display: block; margin-top: 1px; font-size: 12px; font-weight: 600; color: #475569; }
+.mk-editor-mapa__medida small { display: block; margin-top: 1px; font-size: 12px; font-weight: 600; color: var(--ds-texto-2); }
 .mk-editor-mapa__medida b { display: block; font-size: 17px; font-weight: 700; margin-top: 2px; white-space: nowrap; }
 
 /* A mira fixa no meio da área do mapa (entre o cabeçalho e a barra de baixo fica o mapa; o centro do mapa é o da tela
@@ -88,7 +88,7 @@
 .mk-editor-mapa__coluna {
   position: absolute;
   right: 12px;
-  bottom: calc(76px + env(safe-area-inset-bottom));
+  bottom: calc(76px + var(--mk-area-baixo-livre, env(safe-area-inset-bottom)));
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -156,7 +156,7 @@
   bottom: 0;
   display: flex;
   gap: 8px;
-  padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+  padding: 8px 10px calc(8px + var(--mk-area-baixo-livre, env(safe-area-inset-bottom)));
   background: var(--ds-superficie);
   border-top: 1px solid var(--ds-linha);
   box-shadow: 0 -2px 10px rgba(15, 23, 42, 0.08);
@@ -170,7 +170,7 @@
   min-height: 60px;
   font-size: 14px;
   font-weight: 500;
-  color: #475569;
+  color: var(--ds-texto-2);
   text-align: center;
 }
 .mk-editor-mapa__bt {
@@ -196,7 +196,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  padding: 8px 12px calc(16px + env(safe-area-inset-bottom));
+  padding: 8px 12px calc(16px + var(--mk-area-baixo-livre, env(safe-area-inset-bottom)));
   border-radius: 20px 20px 0 0;
   background: var(--ds-superficie);
   box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.25);
@@ -275,11 +275,11 @@
    computador o mapa já fica à vista ao lado dela (a faixa só avisa); no celular a folha de baixo encolhe para a faixa
    e o mapa aparece inteiro — o formulário continua montado, com tudo o que já foi digitado (o véu que tampa o mapa
    sai em ds-mapa.css, pela classe .ds-painel-escolhendo). */
-.mk-editor-escolha { flex: none; display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: #eff6ff; border-bottom: 1px solid #bfdbfe; color: #1e3a8a; }
+.mk-editor-escolha { flex: none; display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--ds-info-fundo); border-bottom: 1px solid var(--ds-info-borda); color: var(--ds-texto); }
 .mk-editor-escolha__texto { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
 .mk-editor-escolha__texto strong { font-size: 14px; font-weight: 700; }
-.mk-editor-escolha__texto small { font-size: 12.5px; color: #1d4ed8; }
-.mk-editor-escolha__ok { flex: none; height: 40px; padding: 0 16px; display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 999px; background: #2563eb; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }
+.mk-editor-escolha__texto small { font-size: 12.5px; color: var(--ds-info); }
+.mk-editor-escolha__ok { flex: none; height: 40px; padding: 0 16px; display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 999px; background: var(--ds-info); color: var(--ds-superficie); font-size: 14px; font-weight: 600; cursor: pointer; }
 @media (max-width: 899.98px) {
   .mk-editor-janela--escolhendo { animation: none; }
   .mk-editor-janela--escolhendo .mk-editor-escolha { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
@@ -288,12 +288,14 @@
   .mk-editor-janela--escolhendo .mk-editor-escolha { border-bottom: 0; }
 }
 
-/* Com o editor aberto, os controles do Mapa Geral saem da frente (a barra de cima, o resumo e a coluna da direita). */
+/* Com o editor aberto, os controles do Mapa Geral saem da frente (a barra de cima, o resumo, a coluna da direita, a
+   legenda das cores e o "Nova tarefa"). */
 .mk-mapa--editando .mk-mapa-faixa { visibility: hidden; }
 /* só a localização fica: no alto do mapa, a mesma do Mapa Geral */
 .mk-mapa--editando .mk-mapa-dir,
 .mk-mapa--editando .mk-mapa-resumo,
-.mk-mapa--editando .mk-mapa-legenda { display: none !important; }
+.mk-mapa--editando .mk-map-legend,
+.mk-mapa--editando .mk-mapa-nova-tarefa { display: none !important; }
 
 /* O rascunho no mapa do site sem o Google (DesenhoNaTela): por cima do mapa e abaixo do editor; só os pontos e os
    pontinhos do meio pegam o toque (o resto deixa arrastar o mapa). */
@@ -334,7 +336,7 @@
 @media (min-width: 900px) {
   .mk-editor-mapa--lote-lado .mk-editor-mapa__rodape:not(.mk-editor-mapa__rodape--aviso) { left: calc(50% + 206px); width: min(420px, calc(100% - 460px)); }
 }
-.mk-editor-lote__vazio { margin: 4px 2px 12px; font-size: 13.5px; color: #475569; line-height: 1.4; }
+.mk-editor-lote__vazio { margin: 4px 2px 12px; font-size: 13.5px; color: var(--ds-texto-2); line-height: 1.4; }
 .mk-editor-lote__comum { margin: 0 0 12px; padding: 10px; border: 1px solid var(--ds-borda); border-radius: 12px; display: grid; gap: 8px; }
 .mk-editor-lote__comum legend { padding: 0 4px; font-size: 12px; font-weight: 700; color: var(--ds-texto-forte); }
 .mk-editor-lote__comum .mk-editor-janela__outra { margin-top: 0; height: 36px !important; min-height: 36px !important; font-size: 13.5px; }
@@ -344,7 +346,7 @@
 .mk-editor-lote__lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .mk-editor-lote__item { display: flex; align-items: stretch; gap: 4px; border: 1px solid var(--ds-borda); border-radius: 10px; background: var(--ds-superficie); }
 .mk-editor-lote__item.is-pronto { border-left: 4px solid var(--ds-acento); }
-.mk-editor-lote__item.is-pendente { border-left: 4px solid #f59e0b; }
+.mk-editor-lote__item.is-pendente { border-left: 4px solid var(--ds-aviso); }
 .mk-editor-lote__abrir { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 0; background: none; text-align: left; cursor: pointer; color: var(--ds-texto-forte); }
 .mk-editor-lote__abrir:hover { background: var(--ds-superficie-suave); }
 .mk-editor-lote__num { flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 999px; background: var(--ds-superficie-2); font-size: 12px; }

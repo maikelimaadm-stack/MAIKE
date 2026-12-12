@@ -1,5 +1,6 @@
 import React from "react";
 import CampoLotes from "@/components/estoque/CampoLotes";
+import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
 
 const CTL = "h-10 w-full min-w-0 rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] px-3 text-[14px] outline-none focus:border-[var(--ds-acento)]";
 
@@ -18,12 +19,14 @@ const quantidade = (/** @type {unknown} */ v) => {
  * @param {{
  *   empresaId: string|null|undefined, direcao: string, efeitos: any[], estado: Record<string|number, any>,
  *   onMudar: (itemOrdem: number, patch: Record<string, unknown>) => void, desabilitado?: boolean, pendencia?: string,
- *   aviso?: string,
+ *   aviso?: string, hoje?: string,
  * }} props
  * D-PROD-306 (retificação por substituição): `aviso` é uma linha sob o título (de onde vieram os campos); na venda,
  * `efeito.devolvidos` (`[{ lote_id, quantidade }]`) são as fatias que a versão anterior baixou e o estorno devolve.
+ * D-PROD-568: a validade é o seletor de data padrão (dd/mm/aaaa; data do sistema no iPhone). Com `hoje` (dia da fazenda),
+ * a validade já passada ganha um aviso embaixo — só aviso: quem decide é o servidor.
  */
-export default function LotesDaConfirmacao({ empresaId, direcao, efeitos, estado, onMudar, desabilitado = false, pendencia = "", aviso = "" }) {
+export default function LotesDaConfirmacao({ empresaId, direcao, efeitos, estado, onMudar, desabilitado = false, pendencia = "", aviso = "", hoje = "" }) {
   const comLote = (efeitos ?? []).filter((e) => e?.controla_lote);
   if (!comLote.length) return null;
   const compra = direcao === "PAGAR";
@@ -59,15 +62,19 @@ export default function LotesDaConfirmacao({ empresaId, direcao, efeitos, estado
                 </label>
                 <label className="min-w-0 text-[12px]">
                   Validade{e.controla_validade ? " *" : ""}
-                  <input
-                    type="date"
+                  <B1DatePicker
                     className={CTL}
                     value={s.validade ?? ""}
                     disabled={desabilitado}
-                    onChange={(ev) => onMudar(n, { validade: ev.target.value })}
+                    onChange={(iso) => onMudar(n, { validade: iso })}
                     aria-label={`Validade do item ${n}`}
                     data-testid={`confirmacao-lote-${n}-validade`}
                   />
+                  {hoje && s.validade && s.validade < hoje ? (
+                    <span className="mt-1 block text-[var(--ds-aviso-texto)]" role="status" data-testid={`confirmacao-lote-${n}-validade-vencida`}>
+                      Esta validade já passou.
+                    </span>
+                  ) : null}
                 </label>
               </div>
             </div>

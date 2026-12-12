@@ -166,7 +166,7 @@ export default function HistoricoSuplementacaoPonto({ pontoId, pontoNome, ponto,
             <CardMetricaEvento evento={evento} showProjecao={true} {...(nivel?.evento?.id != null && evento.id === nivel.evento.id ? projecaoDoCartaoDoNivel(nivel) : {})} />
 
             {evento.observacoes ? <LinhaHistorico rotulo="Observações">{evento.observacoes}</LinhaHistorico> : null}
-            {CANCELAMENTO_COCHO_HABILITADO && index === 0 && bloqueiosPorEvento[evento.id] && <div className="text-[10px] text-[color:var(--ds-texto-3)]">O gado foi movimentado nas áreas deste cocho depois deste lançamento: ele não pode ser excluído.</div>}
+            {CANCELAMENTO_COCHO_HABILITADO && index === 0 && bloqueiosPorEvento[evento.id] && <div className="text-[length:var(--ds-t-mini)] text-[color:var(--ds-texto-3)]">O gado foi movimentado nas áreas deste cocho depois deste lançamento: ele não pode ser excluído.</div>}
           </CartaoHistorico>
         );
       })}

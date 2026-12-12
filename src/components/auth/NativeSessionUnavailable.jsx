@@ -28,14 +28,14 @@ import React from 'react';
  * }} props
  */
 const NativeSessionUnavailable = ({ mensagem, aoTentarNovamente, aoIrParaLogin, tentando = false }) => (
-  <div className="fixed inset-0 flex items-center justify-center bg-[#FAFCFE] p-4">
+  <div className="fixed inset-0 flex items-center justify-center bg-[var(--ds-bg)] p-4">
     <div
       role="status"
-      className="w-full max-w-sm space-y-4 rounded-lg border border-slate-200 bg-white p-6 text-center shadow-sm"
+      className="w-full max-w-sm space-y-4 rounded-lg border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-6 text-center shadow-sm"
     >
-      <h1 className="text-lg font-semibold text-slate-900">Não foi possível validar sua sessão.</h1>
+      <h1 className="text-lg font-semibold text-[var(--ds-texto)]">Não foi possível validar sua sessão.</h1>
 
-      <p className="text-sm text-slate-600">
+      <p className="text-sm text-[var(--ds-texto-2)]">
         {mensagem || 'Verifique sua conexão ou tente novamente.'}
       </p>
 
@@ -43,7 +43,7 @@ const NativeSessionUnavailable = ({ mensagem, aoTentarNovamente, aoIrParaLogin, 
         type="button"
         onClick={aoTentarNovamente}
         disabled={tentando}
-        className="ds-botao ds-botao--principal w-full rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white disabled:opacity-60"
+        className="ds-botao ds-botao--principal min-h-[44px] w-full rounded-md bg-[var(--ds-primario)] px-3 py-2 text-sm font-medium text-[var(--ds-primario-sobre)] disabled:opacity-60"
       >
         {tentando ? 'Validando…' : 'Tentar novamente'}
       </button>
@@ -52,7 +52,7 @@ const NativeSessionUnavailable = ({ mensagem, aoTentarNovamente, aoIrParaLogin, 
           type="button"
           onClick={aoIrParaLogin}
           disabled={tentando}
-          className="ds-botao ds-botao--secundario w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-800 disabled:opacity-60"
+          className="ds-botao ds-botao--secundario min-h-[44px] w-full rounded-md border border-[var(--ds-borda-forte)] bg-[var(--ds-superficie)] px-3 py-2 text-sm font-medium text-[var(--ds-texto-botao)] disabled:opacity-60"
         >
           Entrar com usuário e senha
         </button>

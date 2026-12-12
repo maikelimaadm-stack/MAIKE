@@ -47,6 +47,8 @@ vi.mock("@/components/mapa/importacaoAreas/PreviaImportacaoMapa", () => ({
 
 const { ApiError, API_ERROR_CODES } = await import("@/apis/_core/ApiError");
 const { default: ImportarAreasDialog } = await import("@/components/mapa/importacaoAreas/ImportarAreasDialog");
+// As confirmações da tela são as do sistema (`confirmar()`, R16): na web quem mostra é o MaikeAvisosHost.
+const { default: MaikeAvisosHost } = await import("@/components/common/MaikeAvisosHost");
 
 const KML = readFileSync(resolve(process.cwd(), "tests/smoke/fixtures/importacaoAreas/fazenda-google-earth.kml"), "utf8");
 
@@ -58,6 +60,7 @@ const renderDialog = (props = {}) => {
   const utils = render(
     <QueryClientProvider client={queryClient}>
       <ImportarAreasDialog open onOpenChange={onOpenChange} {...props} />
+      <MaikeAvisosHost />
     </QueryClientProvider>
   );
   return { ...utils, onOpenChange };
@@ -106,6 +109,12 @@ const gravarNaConfirmacao = async () => {
   });
 };
 const mensagem = () => screen.getByTestId("importacao-mensagem");
+/** O texto da confirmação de saída aberta (o aviso do sistema), ou null. */
+const confirmacaoDeSaida = () => document.querySelector('[role="alertdialog"] #mg-confirm-desc');
+const esperarConfirmacaoDeSaida = async () => {
+  await waitFor(() => expect(confirmacaoDeSaida()).not.toBeNull());
+  return /** @type {HTMLElement} */ (confirmacaoDeSaida());
+};
 
 const preencherEmMassa = async (campos) => {
   for (const [rotulo, opcao] of Object.entries(campos)) {
@@ -303,7 +312,7 @@ describe("Importar áreas — etapa 3 (gravação)", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Importar 3 área(s)" }));
     fireEvent.click(await screen.findByRole("button", { name: "Gravar áreas" }));
-    expect(await screen.findByTestId("importacao-mensagem")).toHaveTextContent(/Nenhuma área foi gravada/);
+    await waitFor(() => expect(screen.getByTestId("importacao-mensagem")).toHaveTextContent(/Nenhuma área foi gravada/));
     expect(screen.getByTestId("situacao-f2").textContent).toMatch(/Contorno idêntico/);
     expect(contador("Possíveis duplicadas")).toBe("1");
     expect(screen.getByRole("button", { name: "Importar 3 área(s)" })).toBeDisabled();
@@ -319,7 +328,7 @@ describe("Importar áreas — etapa 3 (gravação)", () => {
     apis.importarAreas.mockRejectedValueOnce(new ApiError(API_ERROR_CODES.PROVIDER_UNAVAILABLE));
     fireEvent.click(screen.getByRole("button", { name: "Importar 3 área(s)" }));
     fireEvent.click(await screen.findByRole("button", { name: "Gravar áreas" }));
-    expect(await screen.findByTestId("importacao-mensagem")).toHaveTextContent(/Resultado desconhecido/);
+    await waitFor(() => expect(screen.getByTestId("importacao-mensagem")).toHaveTextContent(/Resultado desconhecido/));
     expect(within(linha("f1")).getByLabelText(/^Nome/)).toBeDisabled();
 
     apis.importarAreas.mockResolvedValueOnce(respostaGravacao(["f1", "f2", "f3"], { replay: true }));
@@ -446,17 +455,17 @@ describe("R1 — resultado desconhecido não pode ser descartado sem querer", ()
 
     // Esc
     fireEvent.keyDown(document.activeElement || document.body, { key: "Escape" });
-    expect(await screen.findByTestId("importacao-confirmar-saida")).toHaveTextContent(/áreas podem já ter sido criadas/);
+    expect(await esperarConfirmacaoDeSaida()).toHaveTextContent(/áreas podem já ter sido criadas/);
     fireEvent.click(screen.getByRole("button", { name: "Continuar verificando" }));
-    await waitFor(() => expect(screen.queryByTestId("importacao-confirmar-saida")).toBeNull());
+    await waitFor(() => expect(confirmacaoDeSaida()).toBeNull());
     expect(onOpenChange).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Verificar e concluir" })).toBeEnabled();
 
     // Cancelar
     fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
-    expect(await screen.findByTestId("importacao-confirmar-saida")).toBeInTheDocument();
+    await esperarConfirmacaoDeSaida();
     fireEvent.click(screen.getByRole("button", { name: "Continuar verificando" }));
-    await waitFor(() => expect(screen.queryByTestId("importacao-confirmar-saida")).toBeNull());
+    await waitFor(() => expect(confirmacaoDeSaida()).toBeNull());
 
     // Outro arquivo, edição e seleção travados
     expect(screen.getByRole("button", { name: /Outro arquivo/ })).toBeDisabled();
@@ -471,10 +480,10 @@ describe("R1 — resultado desconhecido não pode ser descartado sem querer", ()
     const overlay = document.querySelector("[data-state='open'].fixed.inset-0");
     expect(overlay).not.toBeNull();
     fireEvent.pointerDown(/** @type {Element} */ (overlay));
-    expect(await screen.findByTestId("importacao-confirmar-saida")).toBeInTheDocument();
+    await esperarConfirmacaoDeSaida();
     expect(onOpenChange).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Sair sem confirmar" }));
-    expect(onOpenChange).toHaveBeenCalledWith(false);
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
     expect(queryClient.invalidateQueries).toHaveBeenCalled();
   });
 
@@ -545,7 +554,7 @@ describe("R1 — resultado desconhecido não pode ser descartado sem querer", ()
       })
     );
     fireEvent.click(screen.getByRole("button", { name: "Verificar e concluir" }));
-    expect(await screen.findByTestId("importacao-mensagem")).toHaveTextContent(/Nenhuma área deste lote foi gravada/);
+    await waitFor(() => expect(screen.getByTestId("importacao-mensagem")).toHaveTextContent(/Nenhuma área deste lote foi gravada/));
     expect(within(linha("f3")).getByLabelText(/^Nome/)).toBeEnabled();
     fireEvent.change(within(linha("f3")).getByLabelText(/^Nome/), { target: { value: "Outro pasto" } });
     apis.conferirImportacaoAreas.mockResolvedValue(respostaConferencia(["f1", "f2", "f3"]));
@@ -564,7 +573,7 @@ describe("R1 — resultado desconhecido não pode ser descartado sem querer", ()
     const chave1 = apis.importarAreas.mock.calls[0][0].operationId;
     apis.importarAreas.mockRejectedValueOnce(new ApiError(API_ERROR_CODES.IDEMPOTENCY_CONFLICT));
     fireEvent.click(screen.getByRole("button", { name: "Verificar e concluir" }));
-    expect(await screen.findByTestId("importacao-mensagem")).toHaveTextContent(/Nenhuma área deste lote foi gravada/);
+    await waitFor(() => expect(screen.getByTestId("importacao-mensagem")).toHaveTextContent(/Nenhuma área deste lote foi gravada/));
     apis.importarAreas.mockResolvedValueOnce(respostaGravacao(["f1", "f2", "f3"]));
     fireEvent.click(screen.getByRole("button", { name: "Importar 3 área(s)" }));
     fireEvent.click(await screen.findByRole("button", { name: "Gravar áreas" }));
@@ -708,11 +717,11 @@ describe("R1 — arquivo maior que o lote continua em lotes no mesmo assistente"
     await gravarNaConfirmacao();
     await screen.findByTestId("importacao-resultado");
     fireEvent.click(screen.getByRole("button", { name: "Ver áreas cadastradas" }));
-    expect(await screen.findByTestId("importacao-confirmar-saida")).toHaveTextContent(
+    expect(await esperarConfirmacaoDeSaida()).toHaveTextContent(
       /10 área\(s\) de lotes anteriores já foram gravadas e continuam gravadas. 5 área\(s\) restantes ainda não foram gravadas/
     );
     expect(onOpenChange).not.toHaveBeenCalled();
     fireEvent.click(within(/** @type {HTMLElement} */ (document.querySelector('[role="alertdialog"]'))).getByRole("button", { name: "Sair mesmo assim" }));
-    expect(onOpenChange).toHaveBeenCalledWith(false);
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
   }, 60000);
 });

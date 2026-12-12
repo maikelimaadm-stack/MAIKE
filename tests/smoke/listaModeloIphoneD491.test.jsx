@@ -488,6 +488,7 @@ describe("L6 — o desenho e o lugar", () => {
     expect(layout).not.toMatch(/<MenuDaTela/);
     expect(layout).not.toMatch(/registrarMenuDoTopo/);
     expect(layout).not.toMatch(/shellMobile\.(menu|busca)/);
-    expect(layout).toMatch(/className="mk-mhdr__main"[\s\S]*?<\/button>\s*<BotaoSincronizacao \/>\s*\{botaoDaConta\}/);
+    // D-PROD-568: entre o título e a sincronização, só o botão de ação que a tela publica (ex.: "+" de Atividades).
+    expect(layout).toMatch(/className="mk-mhdr__main"[\s\S]*?<\/button>\s*(?:\{acaoDoTopo\}\s*)?<BotaoSincronizacao \/>\s*\{botaoDaConta\}/);
   });
 });

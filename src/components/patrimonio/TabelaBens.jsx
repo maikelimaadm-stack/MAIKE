@@ -8,11 +8,12 @@ import { ROTULO_MEDIDOR, ROTULO_NATUREZA, ROTULO_PROPRIEDADE } from "@/lib/patri
  * (uma preferência antiga de coluna com "familia" é ignorada: o id não existe mais).
  */
 export const BENS_COLUNAS = [
-  { id: "numero", label: "Nº patrimonial", default: true, sortable: true, width: 110 },
-  { id: "codigo_frota", label: "Código de frota", default: true, sortable: true, width: 130 },
-  { id: "nome", label: "Bem", default: true, sortable: true, width: 260 },
-  { id: "natureza", label: "Tipo de bem", default: true, sortable: true, width: 130 },
-  { id: "tipo", label: "Tipo", default: true, sortable: true, width: 200 },
+  { id: "numero", label: "Nº patrimonial", default: true, sortable: true, width: 90 },
+  { id: "codigo_frota", label: "Código de frota", default: true, sortable: true, width: 110 },
+  { id: "nome", label: "Bem", default: true, sortable: true, width: 200 },
+  { id: "natureza", label: "Tipo de bem", default: true, sortable: true, width: 110 },
+  // D-PROD-568 (iPad): as colunas padrão cabem em 660 px; o Tipo fica opcional.
+  { id: "tipo", label: "Tipo", default: false, sortable: true, width: 200 },
   { id: "propriedade", label: "Propriedade", default: false, sortable: true, width: 120 },
   { id: "medidor", label: "Medidor", default: false, sortable: true, width: 140 },
   { id: "ativo", label: "Ativo", default: true, sortable: true, align: "center", width: 80, cellKind: CADASTRO_BASE1_CELL_KIND.ATIVO_BADGE },
@@ -40,7 +41,7 @@ export function getBemFieldValue(item, id) {
 /** @type {import('./GradePatrimonio').DefinicaoGradePatrimonio} */
 export const GRADE_BENS = Object.freeze({
   colunas: BENS_COLUNAS,
-  storageKey: "colunas_bens_patrimoniais_v1",
+  storageKey: "colunas_bens_patrimoniais_v2",
   droppableId: "colunas-bens-patrimoniais",
   getFieldValue: getBemFieldValue,
   testIdPrefix: "bem",

@@ -58,7 +58,7 @@ import {
 
 import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
 import MobileModulesView from "@/components/navigation/MobileModulesView";
-import { ICONE_DA_ABA, sfDaAcao } from "@/lib/icones/iconesDoSistema";
+import { ICONE_DA_ABA, iconeDaAcao, sfDaAcao } from "@/lib/icones/iconesDoSistema";
 import NavegacaoLateral from "@/components/navigation/NavegacaoLateral";
 import { useVoltar } from "@/lib/app/botaoVoltar";
 import { MobileShellProvider, useMobileShellState } from "@/lib/mobileShellContext";
@@ -98,6 +98,18 @@ const FIXED_MOBILE_NAV_ITEMS = [
 { id: "pec-bebedouros", url: "Bebedouros", label: "Bebedouros", full: "Bebedouros", Icon: ICONE_DA_ABA["pec-bebedouros"].web }];
 
 
+
+/**
+ * D-PROD-568: as abas que aparecem na barra de baixo (e no trilho do tablet): Início e Módulos sempre; as outras só
+ * com permissão para a tela.
+ * @template {{ id: string, url: string | null }} T
+ * @param {T[]} abas
+ * @param {(url: string) => boolean} temAcesso
+ * @returns {T[]}
+ */
+export function abasVisiveis(abas, temAcesso) {
+  return abas.filter((aba) => !aba.url || aba.id === "inicio" || temAcesso(aba.url));
+}
 
 /** D-PROD-294: item do menu tipado (o DropdownMenuItem do ui não declara props). */
 /** @type {React.ComponentType<any>} */ const ItemDoMenu = DropdownMenuItem;
@@ -632,16 +644,21 @@ function LayoutShell({ children, currentPageName }) {
 
   const mobileHeaderBorder = mobileMenuOpen || !shellMobile.listChrome || Boolean(mobileRecord?.editing);
   const mostrarNavInferior = !mobileRecord;
+  // D-PROD-568: aba de tela sem permissão some da barra (Início e Módulos ficam sempre), como no app de referência.
+  const abasDaBarra = React.useMemo(
+    () => abasVisiveis(FIXED_MOBILE_NAV_ITEMS, (url) => allowedMobilePageUrls.has(url)),
+    [allowedMobilePageUrls]
+  );
   // D-PROD-480: no iPhone a barra de baixo é a do sistema, com as mesmas abas, a mesma trava e os mesmos destinos.
   const navInferiorRef = useRef(null);
   const abasDoSistema = React.useMemo(
-    () => abasParaOSistema(FIXED_MOBILE_NAV_ITEMS, (url) => allowedMobilePageUrls.has(url)),
-    [allowedMobilePageUrls]
+    () => abasParaOSistema(abasDaBarra, (url) => allowedMobilePageUrls.has(url)),
+    [abasDaBarra, allowedMobilePageUrls]
   );
   // Fora das telas da barra (uma tela de um módulo), a marca fica em Módulos: a barra do sistema sempre marca uma aba.
   const abaAtivaDoSistema = mobileMenuOpen ?
   "__modulos" :
-  FIXED_MOBILE_NAV_ITEMS.find((page) => page.url && location.pathname === createPageUrl(page.url))?.id ?? "__modulos";
+  abasDaBarra.find((page) => page.url && location.pathname === createPageUrl(page.url))?.id ?? "__modulos";
   const tocarAbaDoSistema = (id) => {
     const page = FIXED_MOBILE_NAV_ITEMS.find((item) => item.id === id);
     if (!page) return;
@@ -796,6 +813,23 @@ function LayoutShell({ children, currentPageName }) {
     },
     aoFechar: () => setEmpresaSheetOpen(false),
   });
+
+  // D-PROD-568: o botão de ação da tela aberta (ex.: "+" de Nova atividade), na lista da tela, fora do registro e dos
+  // Módulos. No iPhone a barra do sistema o desenha pelo símbolo.
+  const acaoPublicada = !mobileMenuOpen && !shellMobile.record ? shellMobile.acaoDoTopo : null;
+  const IconeDaAcaoDoTopo = acaoPublicada ? iconeDaAcao(acaoPublicada.acao) : null;
+  const acaoDoTopo = acaoPublicada ?
+  <button
+    type="button"
+    className="relative inline-flex h-11 w-11 items-center justify-center rounded-md"
+    data-topo-simbolo={sfDaAcao(acaoPublicada.acao)}
+    aria-label={acaoPublicada.rotulo}
+    title={acaoPublicada.rotulo}
+    data-testid="topo-acao-da-tela"
+    onClick={() => acaoPublicada.aoTocar()}>
+      {IconeDaAcaoDoTopo ? <IconeDaAcaoDoTopo size={22} aria-hidden /> : null}
+    </button> :
+  null;
 
   // Celular: o botão do usuário abre a folha da conta (D-PROD-495). No tablet e no computador, o menu de sempre.
   const botaoDaConta =
@@ -978,6 +1012,7 @@ function LayoutShell({ children, currentPageName }) {
               {!mobileRecord?.editing && empresas.length > 0 ? <ChevronDown size={12} aria-hidden /> : null}</SubtituloDoTopo>
             </span>
           </button>
+          {acaoDoTopo}
           <BotaoSincronizacao />
           {botaoDaConta}
         </div>}
@@ -1124,7 +1159,7 @@ function LayoutShell({ children, currentPageName }) {
         aoClicarMenu={aoClicarMenu} />
       {/* Tablet: barra lateral com os mesmos destinos da barra inferior do celular */}
       <nav aria-label="Navegação lateral" className="mk-rail hidden md:flex lg:hidden">
-        {FIXED_MOBILE_NAV_ITEMS.map((page) => {
+        {abasDaBarra.map((page) => {
           const Icon = page.Icon;
           if (!page.url) {
             return (
@@ -1240,7 +1275,7 @@ function LayoutShell({ children, currentPageName }) {
         aria-label="Navegação inferior"
         aria-hidden={barraDoSistema ? true : undefined}
         className={`fixed bottom-0 inset-x-0 md:hidden z-[45] mk-tabbar${barraDoSistema ? " mk-tabbar--nativa" : ""}`}>
-          {FIXED_MOBILE_NAV_ITEMS.map((page) => {
+          {abasDaBarra.map((page) => {
           const Icon = page.Icon;
           if (!page.url) {
             return (

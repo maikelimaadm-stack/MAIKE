@@ -78,37 +78,17 @@ button.mk-chave:not(#mk-padrao):not(#mk-b) > .mk-chave__bola {
     box-shadow 0.18s ease !important;
   pointer-events: none;
 }
-/* O brilho de vidro: um reflexo claro por cima da bolinha, que só aparece durante o toque. */
-button.mk-chave:not(#mk-padrao):not(#mk-b) > .mk-chave__bola::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: linear-gradient(170deg, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0) 55%);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6), inset 0 -1px 2px rgba(0, 0, 0, 0.05);
-  opacity: 0;
-  transition: opacity 0.18s ease;
-}
-/* Pressionada: estica na horizontal (a mola leva junto) e fica de vidro, deixando o trilho aparecer de leve. */
+/* Pressionada: estica na horizontal (a mola leva junto), como a chave do sistema. D-PROD-568 (R16): sem o brilho de
+   vidro nem o desfoque no toque, efeito só da web (no Android e no iPhone antigo também aparecia). */
 button.mk-chave:active:not(:disabled):not([aria-readonly="true"]):not(#mk-padrao):not(#mk-b) {
   --mk-toggle-bola-w: var(--mk-toggle-thumb-press);
-}
-button.mk-chave:active:not(:disabled):not([aria-readonly="true"]):not(#mk-padrao):not(#mk-b) > .mk-chave__bola {
-  background: color-mix(in srgb, var(--mk-toggle-bola) 80%, transparent) !important;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16), 0 2px 2px rgba(0, 0, 0, 0.06) !important;
-  -webkit-backdrop-filter: blur(2px) saturate(1.5);
-  backdrop-filter: blur(2px) saturate(1.5);
-}
-button.mk-chave:active:not(:disabled):not([aria-readonly="true"]):not(#mk-padrao):not(#mk-b) > .mk-chave__bola::after {
-  opacity: 1;
 }
 button.mk-chave:disabled:not(#mk-padrao):not(#mk-b) { opacity: 0.45; cursor: not-allowed; }
 /* Sem troca própria (só mostra o valor): o toque passa para a linha, que é quem troca. */
 button.mk-chave[aria-readonly="true"]:not(#mk-padrao):not(#mk-b) { cursor: default; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
   button.mk-chave:not(#mk-padrao):not(#mk-b),
-  button.mk-chave:not(#mk-padrao):not(#mk-b) > .mk-chave__bola,
-  button.mk-chave:not(#mk-padrao):not(#mk-b) > .mk-chave__bola::after { transition: none !important; animation: none !important; }
+  button.mk-chave:not(#mk-padrao):not(#mk-b) > .mk-chave__bola { transition: none !important; animation: none !important; }
 }
 
 /* D-PROD-494 — sim/não de formulário no celular (`SimNao`): o texto à esquerda e a chave à direita, na altura de

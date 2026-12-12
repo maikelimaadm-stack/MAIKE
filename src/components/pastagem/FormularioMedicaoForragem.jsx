@@ -195,16 +195,16 @@ export default function FormularioMedicaoForragem({ area, cultura = null, hoje, 
               type="button"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => adicionarLeitura({ manterFoco: true })}
-              className="ds-botao ds-botao--icone ds-botao--principal shrink-0 self-center w-14 rounded-xl bg-[#40de63] text-white text-2xl font-semibold leading-none active:opacity-80"
+              className="ds-botao ds-botao--icone ds-botao--principal shrink-0 self-center w-14 rounded-xl bg-[var(--ds-acento)] text-[var(--ds-acento-sobre)] text-2xl font-semibold leading-none active:opacity-80"
               aria-label="Adicionar leitura" data-testid="medicao-adicionar-leitura"
             >+</button>
           </div>
           {form.leituras.length ? (
             <div className="flex flex-wrap gap-1.5" data-testid="medicao-lista-leituras">
               {form.leituras.map((v, i) => (
-                <span key={`${i}-${v}`} className="inline-flex items-center gap-1 rounded-full pl-2.5 pr-1 py-1 text-xs font-medium" style={{ background: "#F0FDF4", border: "1px solid #BBF7D0", color: "#14532D" }}>
+                <span key={`${i}-${v}`} className="inline-flex items-center gap-1 rounded-full border border-[var(--ds-borda)] bg-[var(--ds-superficie-2)] pl-2.5 pr-1 py-1 text-xs font-medium text-[var(--ds-texto)]">
                   {fmt(v)}
-                  <button type="button" onClick={() => removerLeitura(i)} className="w-5 h-5 rounded-full" style={{ color: "#166534" }} aria-label={`Remover a leitura ${fmt(v)} cm`}>×</button>
+                  <button type="button" onClick={() => removerLeitura(i)} className="relative w-5 h-5 rounded-full text-[var(--ds-texto-2)] before:absolute before:-inset-3 before:content-['']" aria-label={`Remover a leitura ${fmt(v)} cm`}>×</button>
                 </span>
               ))}
             </div>
@@ -244,8 +244,8 @@ export default function FormularioMedicaoForragem({ area, cultura = null, hoje, 
                   ["Massa seca", fmtInt(contas.massa_seca_kg_ha), "kg MS/ha"],
                 ].map(([r, v, u]) => (
                   <div key={r}>
-                    <div style={{ fontSize: 11, color: "#4B5563" }}>{r}</div>
-                    <div style={{ fontSize: 18, fontWeight: 700, color: "#14532D" }}>{v} <span style={{ fontSize: 11, fontWeight: 500 }}>{u}</span></div>
+                    <div style={{ fontSize: 11, color: "var(--ds-texto-2)" }}>{r}</div>
+                    <div style={{ fontSize: 18, fontWeight: 700, color: "var(--ds-texto)" }}>{v} <span style={{ fontSize: 11, fontWeight: 500 }}>{u}</span></div>
                   </div>
                 ))}
               </div>

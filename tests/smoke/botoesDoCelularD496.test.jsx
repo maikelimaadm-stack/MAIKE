@@ -358,7 +358,7 @@ describe("F6: travas de tela", () => {
 
   it.each([
     ["src/components/financeiroGestao/DialogosLancamento.jsx", "BOTAO_PRIMARIO", "ds-botao ds-botao--principal"],
-    ["src/components/financeiroGestao/DialogosLancamento.jsx", "BOTAO_PERIGO", "ds-botao ds-botao--perigo"],
+    // D-PROD-568: o BOTAO_PERIGO saiu — o diálogo de ação do Financeiro é sempre a janela do motor (botões `tb-btn`).
     ["src/components/financeiroGestao/DialogosLancamento.jsx", "BOTAO_SECUNDARIO", "ds-botao ds-botao--secundario"],
     ["src/components/financeiroGestao/SecoesLancamento.jsx", "BOTAO_LINHA", "ds-botao ds-botao--secundario"],
     ["src/components/financeiroGestao/SecoesLancamento.jsx", "BOTAO_REMOVER", "ds-botao ds-botao--icone ds-botao--perigo"],

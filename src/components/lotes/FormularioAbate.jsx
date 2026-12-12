@@ -96,7 +96,7 @@ export default function FormularioAbate({ lote, onSubmit, onCancel, enviando = f
 
   return (
     <LancLoteForm onSubmit={handleSubmit}>
-      <CardData rotulo="Data do Abate" value={data} onChange={setData} max={hoje}>
+      <CardData rotulo="Data da Saída" value={data} onChange={setData} max={hoje}>
         <div className="mk-lt__mais">
           <FL label="Destino" required>
             <B1Select value={destino} onChange={(e) => setDestino(e.target.value)} className={LL_CTL}>
@@ -116,7 +116,7 @@ export default function FormularioAbate({ lote, onSubmit, onCancel, enviando = f
         {grupos.map((g) => {
           const l = linhas[g.chave];
           return (
-            <LinhaCategoria key={g.chave} verbo="Abater" categoria={g.nome} total={g.total} marcada={!!l}
+            <LinhaCategoria key={g.chave} verbo="Saída de" categoria={g.nome} total={g.total} marcada={!!l}
               onMarcar={(sim) => marcar(g.chave, sim)} quantidade={l?.quantidade ?? ""} onQuantidade={(v) => muda(g.chave, "quantidade", v)}>
               <div className="mk-lt__par">
                 <FL label="Vivo total (kg)">
@@ -130,11 +130,11 @@ export default function FormularioAbate({ lote, onSubmit, onCancel, enviando = f
             </LinhaCategoria>
           );
         })}
-        <Resumo rotulo="Abatendo" testId="abate-resumo">{total} cab</Resumo>
+        <Resumo rotulo="Saindo" testId="abate-resumo">{total} cab</Resumo>
         {rendimento !== null && <Resumo rotulo="Rendimento" testId="abate-rendimento">{(Math.round(rendimento * 10) / 10).toLocaleString("pt-BR")}%</Resumo>}
       </section>
       <CardObservacoes value={observacoes} onChange={setObservacoes} />
-      <LancLoteRodape onCancelar={onCancel} textoAcao="Registrar Abates" textoEnviando="Registrando…" enviando={enviando} />
+      <LancLoteRodape onCancelar={onCancel} textoAcao="Registrar Saída" textoEnviando="Registrando…" enviando={enviando} />
     </LancLoteForm>
   );
 }

@@ -35,6 +35,7 @@ import { confirmar } from "@/lib/maikeConfirmar";
 import { notifyInfo, notifyWarning } from "@/lib/maikeNotify";
 import { ROTULO_METODO, buscarOpcoesLancamento } from "@/services/operacaoFinanceiraService";
 import SimNao from "@/components/common/SimNao";
+import { useCelular } from "@/components/common/MobileSheet";
 
 export const FORMULARIO_LANCAMENTO_ID = "formulario-lancamento-financeiro-base1";
 
@@ -133,6 +134,8 @@ export default function FormularioLancamento({
     return initialData?.id ? formularioDoDetalhe(initialData, { locale, casas, hoje }) : formularioVazio({ hoje });
   });
   const [tentou, setTentou] = useState(false);
+  // No celular, Salvar fica só no topo (D-PROD-467): o "Salvar alterações" do corpo some (D-PROD-568).
+  const celular = useCelular();
   // Correção de confirmado: produto já recebido em SACO usa o peso GRAVADO, como o servidor (D-PROD-158, revisão TELA-01).
   const resumo = useMemo(
     () => calcularResumo(corrigindo ? comPesoGravado(form, initialData) : form, { locale, casas, hoje, moeda }),
@@ -630,16 +633,18 @@ export default function FormularioLancamento({
                   : "Esta correção não muda o estoque: lotes e movimentos continuam os mesmos."}{" "}
                 Quem decide é o servidor, na gravação.
               </p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                <button
-                  type="submit"
-                  disabled={ocupado || readOnly}
-                  data-testid="botao-salvar-correcao"
-                  className="ds-botao ds-botao--principal inline-flex min-h-10 items-center gap-1.5 rounded-full bg-[var(--ds-acento)] px-4 text-[13px] font-semibold text-[var(--ds-acento-sobre)] hover:bg-[var(--ds-acento-hover)] disabled:opacity-60"
-                >
-                  <Save size={16} aria-hidden /> Salvar alterações
-                </button>
-              </div>
+              {!celular ? (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <button
+                    type="submit"
+                    disabled={ocupado || readOnly}
+                    data-testid="botao-salvar-correcao"
+                    className="ds-botao ds-botao--principal inline-flex min-h-10 items-center gap-1.5 rounded-full bg-[var(--ds-acento)] px-4 text-[13px] font-semibold text-[var(--ds-acento-sobre)] hover:bg-[var(--ds-acento-hover)] disabled:opacity-60"
+                  >
+                    <Save size={16} aria-hidden /> Salvar alterações
+                  </button>
+                </div>
+              ) : null}
             </>
           ) : (
             <p className="mt-1 text-[12px] text-[var(--ds-texto-2)]">

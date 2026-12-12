@@ -3,8 +3,8 @@
  *   U1: `ChaveDoSistema` é um botão `role="switch"` com `aria-checked`, que troca no toque, no Espaço e no Enter.
  *   U2: `ToggleSwitch`, `B1Switch`, `B1ChaveRow` e `SimNao` (celular) desenham a mesma peça, com as props de antes.
  *   U3: desativada não troca; sem `onChange` só mostra o valor e sai da ordem do Tab.
- *   U4: o desenho: trilho 51×31, bolinha que estica pressionada e desliza com mola, trilho com transição, vidro no
- *       toque, nada com movimento reduzido; cor ligada = a de sempre (--ds-acento).
+ *   U4: o desenho: trilho 51×31, bolinha que estica pressionada e desliza com mola, trilho com transição, sem vidro no
+ *       toque (D-PROD-568), nada com movimento reduzido; cor ligada = a de sempre (--ds-acento).
  *   U5: nenhuma outra peça desenha chave: as classes antigas não aparecem em componente nenhum.
  */
 import fs from "node:fs";
@@ -113,14 +113,14 @@ describe("D-PROD-536 — interruptor único", () => {
     expect(bola).toMatch(/transform var\(--mk-toggle-tempo\) var\(--mk-toggle-mola\)/);
     expect(bola).toMatch(/width [\d.]+s/);
     expect(TOGGLES).toMatch(/@supports \(transition-timing-function: linear\(0, 1\)\) \{\s*:root \{\s*--mk-toggle-mola: linear\(/);
-    // pressionada: estica e fica de vidro
+    // pressionada: só estica, como a chave do sistema (D-PROD-568: sem o brilho de vidro nem o desfoque no toque)
     const apertada = "button.mk-chave:active:not(:disabled):not([aria-readonly=\"true\"]):not(#mk-padrao):not(#mk-b)";
     expect(corpo(TOGGLES, apertada)).toContain("--mk-toggle-bola-w: var(--mk-toggle-thumb-press)");
-    expect(corpo(TOGGLES, `${apertada} > .mk-chave__bola`)).toMatch(/backdrop-filter: blur/);
-    expect(corpo(TOGGLES, `${apertada} > .mk-chave__bola::after`)).toContain("opacity: 1");
+    expect(TOGGLES).not.toMatch(/backdrop-filter/);
+    expect(TOGGLES).not.toContain(".mk-chave__bola::after");
     // movimento reduzido: nada anda
     const reduzido = TOGGLES.slice(TOGGLES.indexOf("@media (prefers-reduced-motion: reduce)"));
-    expect(reduzido).toMatch(/\.mk-chave__bola::after \{ transition: none !important; animation: none !important; \}/);
+    expect(reduzido).toMatch(/\.mk-chave__bola \{ transition: none !important; animation: none !important; \}/);
     // cores e foco pelos tokens do Design System; nenhuma regra pergunta pela plataforma
     expect(SELECAO).toContain(':where(.mk-chave[aria-checked="true"]):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {\n  --mk-toggle-track: var(--ds-acento);');
     expect(SELECAO).toMatch(/:where\(\.mk-chave\):not\([^)]*\):focus-visible \{\s*box-shadow: 0 0 0 3px var\(--ds-acento-anel\) !important;/);

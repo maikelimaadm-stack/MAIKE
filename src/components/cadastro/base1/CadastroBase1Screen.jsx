@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import CadastroWorkspace from "@/components/cadastro/CadastroWorkspace";
 import CadastroListaChrome from "@/components/cadastro/base1/CadastroListaChrome";
 import CadastroRecordHeader from "@/components/cadastro/base1/CadastroRecordHeader";
@@ -10,6 +10,7 @@ import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1V
 import { OrdemDaListaContext } from "@/components/cadastro/base1/ordemDaListaBase1";
 import ImpressaoCadastroBase1, { textoFiltrosImpressaoCadastro } from "@/components/cadastro/base1/ImpressaoCadastroBase1";
 import { podeImprimirEExportar } from "@/lib/nativo/imprimirEExportar";
+import { caixaDoSistemaNoIphone, confirmarNoIphone } from "@/lib/nativo/dialogoNativo";
 
 /**
  * Composição compartilhada Motor Base1 — workspace + chrome + registro.
@@ -100,6 +101,35 @@ export default function CadastroBase1Screen({
       geradoEm: new Date().toISOString(),
     });
   }, [c, workspaceTitle, recordCode]);
+
+  // D-PROD-568 (R16): no app do iPhone a exclusão confirma na caixa do sistema (botão vermelho), com o mesmo texto da
+  // janela da página; na web e no Android fica a janela da página.
+  const noIphone = caixaDoSistemaNoIphone();
+  const textoDaExclusao = {
+    titulo: deleteDialog.title,
+    descricao:
+      c.deleteState.ids.length > 1 ? deleteDialog.descriptionMany(c.deleteState.ids.length) : deleteDialog.descriptionOne,
+    textoConfirmar: deleteDialog.confirmText ?? "Excluir",
+    textoCancelar: "Cancelar",
+    perigo: true,
+  };
+  const exclusaoAtual = useRef({ pedido: textoDaExclusao, confirmar: c.handleConfirmDelete, fechar: c.setDeleteState });
+  exclusaoAtual.current = { pedido: textoDaExclusao, confirmar: c.handleConfirmDelete, fechar: c.setDeleteState };
+  useEffect(() => {
+    if (!c.deleteState.open || !noIphone) return undefined;
+    const { pedido, confirmar, fechar } = exclusaoAtual.current;
+    const resposta = confirmarNoIphone(pedido);
+    if (!resposta) return undefined;
+    let viva = true;
+    resposta.then((ok) => {
+      if (!viva) return;
+      if (ok) confirmar();
+      else fechar({ open: false, ids: [] });
+    });
+    return () => {
+      viva = false;
+    };
+  }, [c.deleteState.open, noIphone]);
 
   return (
     <>
@@ -207,15 +237,11 @@ export default function CadastroBase1Screen({
       </CadastroWorkspace>
 
       <ConfirmDialog
-        open={c.deleteState.open}
+        open={c.deleteState.open && !noIphone}
         onOpenChange={(open) => c.setDeleteState((prev) => ({ ...prev, open }))}
-        title={deleteDialog.title}
-        description={
-          c.deleteState.ids.length > 1
-            ? deleteDialog.descriptionMany(c.deleteState.ids.length)
-            : deleteDialog.descriptionOne
-        }
-        confirmText={deleteDialog.confirmText ?? "Excluir"}
+        title={textoDaExclusao.titulo}
+        description={textoDaExclusao.descricao}
+        confirmText={textoDaExclusao.textoConfirmar}
         cancelText="Cancelar"
         variant="destructive"
         onConfirm={c.handleConfirmDelete}

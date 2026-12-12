@@ -1,5 +1,8 @@
 import React from "react";
-import { ChevronLeft } from "lucide-react";
+import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
+
+/** O ícone da ação Voltar, da biblioteca única (R17). */
+const IconeVoltar = ICONE_DA_ACAO.voltar.web;
 
 /**
  * D-PROD-565 (R16) — o "Voltar" de um passo dentro de uma janela (editar → ver, excluir → ver, revisão → formulário):
@@ -20,7 +23,7 @@ export default function BotaoVoltar({ onClick, disabled = false, rotulo = "Volta
       title={rotulo}
       data-testid={testId}
     >
-      <ChevronLeft size={20} aria-hidden />
+      <IconeVoltar size={20} aria-hidden />
     </button>
   );
 }

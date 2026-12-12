@@ -145,11 +145,14 @@ export function LinhaCategoria({ verbo, categoria, total, marcada, onMarcar, qua
   return (
     <div className={`mk-mv__cat-bloco${marcada ? "" : " mk-mv__cat--fora"}`} data-testid="lt-linha">
       <div className={`mk-mv__cat${marcada ? "" : " mk-mv__cat--fora"}`}>
-        <input type="checkbox" className="mk-mv__check" aria-label={`${verbo} ${categoria}`} checked={marcada} onChange={(e) => onMarcar(e.target.checked)} />
-        <span className="mk-mv__cat-txt">
-          <span className="mk-mv__cat-nome">{categoria}</span>
-          {!marcada && <span className="mk-mv__cat-sub">{total} cab</span>}
-        </span>
+        {/* D-PROD-568 (item 9): a caixa e o nome num alvo de toque só, de 44 pt — tocar no nome também marca. */}
+        <label className="mk-mv__cat-toque">
+          <input type="checkbox" className="mk-mv__check" aria-label={`${verbo} ${categoria}`} checked={marcada} onChange={(e) => onMarcar(e.target.checked)} />
+          <span className="mk-mv__cat-txt">
+            <span className="mk-mv__cat-nome">{categoria}</span>
+            {!marcada && <span className="mk-mv__cat-sub">{total} cab</span>}
+          </span>
+        </label>
         {marcada && !semQuantidade && (
           <span className="mk-mv__qtd">
             <input type="number" inputMode="numeric" min="1" max={total} aria-label={`Quantidade de ${categoria}`} className="mk-mv__qtd-ed" value={quantidade}

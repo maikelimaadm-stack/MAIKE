@@ -695,7 +695,7 @@ describe('LANC-5 — baixas, estorno e cancelamento', () => {
     expect(dialogo).toHaveAttribute('data-permissao-explicita');
     expect(within(dialogo).getByTestId('aviso-liquidacao-gerencial')).toHaveTextContent(/não há conciliação bancária/);
     expect(within(dialogo).getByTestId('liquidacao-valor')).toHaveValue('1.000,00');
-    expect(within(dialogo).getByTestId('liquidacao-data')).toHaveValue('2026-11-08');
+    expect(within(dialogo).getByTestId('liquidacao-data')).toHaveValue('08/11/2026');
     fireEvent.change(within(dialogo).getByTestId('liquidacao-valor'), { target: { value: '1.000,01' } });
     expect(within(dialogo).getByText(/Maior que o saldo/)).toBeTruthy();
     expect(within(dialogo).getByTestId('botao-registrar-liquidacao')).toBeDisabled();
@@ -851,6 +851,11 @@ describe('LANC-1b — ordenação da lista pelo valor canônico (não pelo texto
     semearDocumento(estado, doc('200.00', '2026-11-20'), { confirmar: true });
     semearDocumento(estado, doc('1000.00', '2027-01-15'), { confirmar: true });
     semearDocumento(estado, doc('50.00', '2026-12-01'), { confirmar: true });
+    // D-PROD-568: Emissão ficou opcional (iPad); aqui a pessoa a ligou.
+    window.localStorage.setItem(
+      'colunas_lancamentos_financeiros_v2_visiveis',
+      JSON.stringify(['numero', 'status', 'parceiro', 'data_emissao', 'valor_total', 'saldo_aberto', 'proximo_vencimento']),
+    );
     await montar();
     await screen.findAllByText(/R\$\s1\.000,00/);
     const th = (nome) => screen.getAllByRole('columnheader').find((c) => c.textContent.trim().startsWith(nome));

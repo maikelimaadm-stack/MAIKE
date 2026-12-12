@@ -147,7 +147,7 @@ describe("R3 — Saída: rendimento, destino e carcaça", () => {
   it("sem destino não envia; carcaça maior que o vivo aparece na linha e não envia", () => {
     const onSubmit = vi.fn();
     render(<FormularioAbate lote={LOTES} onSubmit={onSubmit} onCancel={vi.fn()} />);
-    fireEvent.click(screen.getByRole("checkbox", { name: "Abater Boi 25 a 36 meses" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Saída de Boi 25 a 36 meses" }));
     fireEvent.change(screen.getByLabelText("Quantidade de Boi 25 a 36 meses"), { target: { value: "2" } });
     enviar();
     expect(onSubmit).not.toHaveBeenCalled();

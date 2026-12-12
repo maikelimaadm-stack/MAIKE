@@ -7,14 +7,15 @@ const CTL_NUMERO = B1_FIELD_CTL_CLS.replace(" uppercase", " normal-case tabular-
 
 /**
  * Escolha exclusiva em botões (rádio acessível). Quebra linha no celular.
+ * `segmentado` (D-PROD-568): mostra no controle segmentado padrão (`ds-segmentado`: trilho cinza, escolhida em branco).
  * @param {{ rotulo: string, opcoes: Array<{ value: string, label: string }>, value: string, onChange: (v: string) => void,
- *   readOnly?: boolean, testId?: string, span?: 6 | 12 }} props
+ *   readOnly?: boolean, testId?: string, span?: 6 | 12, segmentado?: boolean }} props
  */
-export function EscolhaSegmentada({ rotulo, opcoes, value, onChange, readOnly = false, testId = undefined, span = 12 }) {
+export function EscolhaSegmentada({ rotulo, opcoes, value, onChange, readOnly = false, testId = undefined, span = 12, segmentado = false }) {
   return (
     <div className={`col-span-12 min-w-0 ${span === 6 ? "md:col-span-6" : ""}`}>
       <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--ds-texto-2)]">{rotulo}</p>
-      <div role="radiogroup" aria-label={rotulo} data-testid={testId} className="flex flex-wrap gap-2">
+      <div role="radiogroup" aria-label={rotulo} data-testid={testId} className={segmentado ? "ds-segmentado" : "flex flex-wrap gap-2"}>
         {opcoes.map((o) => {
           const ativo = o.value === value;
           return (
@@ -25,11 +26,15 @@ export function EscolhaSegmentada({ rotulo, opcoes, value, onChange, readOnly = 
               aria-checked={ativo}
               disabled={readOnly && !ativo}
               onClick={() => (readOnly || ativo ? undefined : onChange(o.value))}
-              className={`min-h-10 rounded-full border px-4 text-[13px] font-medium transition-colors ${
-                ativo
-                  ? "border-[var(--ds-acento-texto)] bg-[color-mix(in_srgb,var(--ds-acento)_12%,transparent)] text-[var(--ds-acento-texto)]"
-                  : "border-[var(--ds-borda)] bg-[var(--ds-superficie)] text-[var(--ds-texto)] hover:bg-[var(--ds-superficie-2)] disabled:opacity-50"
-              }`}
+              className={
+                segmentado
+                  ? "min-h-9 min-w-0 flex-1 truncate px-3 text-[13px] font-medium disabled:opacity-50"
+                  : `min-h-10 rounded-full border px-4 text-[13px] font-medium transition-colors ${
+                      ativo
+                        ? "border-[var(--ds-acento-texto)] bg-[color-mix(in_srgb,var(--ds-acento)_12%,transparent)] text-[var(--ds-acento-texto)]"
+                        : "border-[var(--ds-borda)] bg-[var(--ds-superficie)] text-[var(--ds-texto)] hover:bg-[var(--ds-superficie-2)] disabled:opacity-50"
+                    }`
+              }
             >
               {o.label}
             </button>

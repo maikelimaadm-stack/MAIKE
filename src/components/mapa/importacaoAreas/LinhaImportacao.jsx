@@ -32,7 +32,7 @@ export const ROTULOS = Object.freeze({
 });
 
 const selectClass =
-  "h-7 w-full min-w-[110px] rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] px-1 text-xs focus:border-[var(--ds-acento)] focus:outline-none";
+  "h-7 w-full min-w-[110px] rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] px-1 text-xs focus:border-[var(--ds-acento)] focus:outline-none max-md:h-11 max-md:text-sm";
 const invalidoClass = "border-[var(--ds-erro)] bg-[var(--ds-erro-fundo)]";
 const arredondar2 = (n) => Math.round(n * 100) / 100;
 /** Lista vazia estável: linha sem pendência do servidor não muda de props. */
@@ -96,7 +96,10 @@ function LinhaImportacao({
           onClick={() => onFocar(l.ref)}
         >
           <td className="p-1">
-            <input type="checkbox" aria-label={`Selecionar ${l.origem}`} checked={selecionada} disabled={bloqueada} onChange={() => onAlternar(l.ref)} />
+            {/* no celular, a área de toque da caixa tem 44 px (R17/HIG) */}
+            <label className="flex items-center justify-center max-md:min-h-11 max-md:min-w-11">
+              <input type="checkbox" aria-label={`Selecionar ${l.origem}`} checked={selecionada} disabled={bloqueada} onChange={() => onAlternar(l.ref)} />
+            </label>
           </td>
           <td className="whitespace-nowrap p-1 text-[var(--ds-texto-2)]">{l.origem}</td>
           <td className="p-1">
@@ -105,7 +108,7 @@ function LinhaImportacao({
               value={l.nome}
               disabled={bloqueada}
               onChange={(e) => onAlterar(l.ref, "nome", e.target.value)}
-              className={`h-7 min-w-[140px] text-xs uppercase ${invalida("nome") ? invalidoClass : ""}`}
+              className={`h-7 min-w-[140px] text-xs uppercase max-md:h-11 max-md:text-sm ${invalida("nome") ? invalidoClass : ""}`}
             />
             {l.nomeOrigem === "sugerido" && <div className="text-xs text-[var(--ds-aviso-texto)]">Nome sugerido — confira</div>}
           </td>
@@ -139,7 +142,7 @@ function LinhaImportacao({
                 disabled={bloqueada}
                 placeholder={l.tipo_cultura === "Reserva" || l.tipo_cultura === "APP" ? "0 se não houver" : "ha"}
                 onChange={(e) => onAlterar(l.ref, "area_pastejada", e.target.value)}
-                className={`h-7 w-24 text-xs ${invalida("area_pastejada") ? invalidoClass : ""}`}
+                className={`h-7 w-24 text-xs max-md:h-11 max-md:text-sm ${invalida("area_pastejada") ? invalidoClass : ""}`}
               />
             )}
           </td>

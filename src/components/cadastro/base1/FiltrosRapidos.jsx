@@ -11,6 +11,7 @@ import MenuPresoAoCampo, { useMenuPresoAoCampo } from "@/components/common/MenuP
 import { useListaDoSistema } from "@/lib/nativo/listaDoSistema";
 import { listaDoSistemaDisponivel } from "@/lib/nativo/abasNativasIos";
 import { periodoDoAtalho } from "@/lib/periodoDosAtalhos";
+import { B1DatePicker } from "./MgDatePicker";
 
 /**
  * Faixa de filtros rápidos do motor Base1 (D-PROD-164).
@@ -625,22 +626,20 @@ export function JanelaDoPeriodo({ filtro, onAplicar, onCancelar, semRodape = fal
   };
   if (controleRef) controleRef.current = { aplicar };
   const tid = filtro.testId;
-  /** @param {string} rotulo @param {string} valor @param {(v: string) => void} mudar @param {string} sufixo */
+  /**
+   * D-PROD-568 (R16): o campo de data é o do sistema (`B1DatePicker`, com o seletor de data nativo no iPhone e o
+   * calendário do motor nos outros lugares), não o `<input type="date">` do navegador. O valor continua AAAA-MM-DD.
+   * @param {string} rotulo @param {string} valor @param {(v: string) => void} mudar @param {string} sufixo
+   */
   const campo = (rotulo, valor, mudar, sufixo) => (
     <label className="b1-fr-periodo__campo">
       <span className="b1-fr-periodo__rot">{rotulo}</span>
-      <input
-        type="date"
-        className="b1-fr-periodo__in b1-fr-campo"
+      <B1DatePicker
+        className="b1-fr-periodo__in"
         value={valor}
+        onChange={mudar}
         max={sufixo === "de" && ate ? ate : undefined}
         min={sufixo === "ate" && de ? de : undefined}
-        onChange={(e) => mudar(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key !== "Enter") return;
-          e.preventDefault();
-          aplicar();
-        }}
         aria-label={`${filtro.rotulo}: ${rotulo.toLowerCase()}`}
         aria-invalid={invertido || undefined}
         data-testid={tid ? `${tid}-${sufixo}` : undefined}

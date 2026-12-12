@@ -71,7 +71,7 @@ COR_STATUS.VENCIDO = COR_STATUS.CANCELADO;
 /** @param {{ status: string, rotulo: string, testId?: string }} props */
 export function Selo({ status, rotulo, testId = undefined }) {
   return (
-    <span data-testid={testId} className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold uppercase ${COR_STATUS[status] ?? "bg-[var(--ds-superficie-2)] border-[var(--ds-borda)]"}`}>
+    <span data-testid={testId} className={`inline-flex items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold uppercase ${COR_STATUS[status] ?? "bg-[var(--ds-superficie-2)] border-[var(--ds-borda)]"}`}>
       {rotulo}
     </span>
   );

@@ -111,6 +111,8 @@ final class TopoDoSistema {
 
         botaoDoTitulo.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         botaoDoTitulo.addAction(UIAction { [weak self] _ in self?.aoTocar?("titulo") }, for: .touchUpInside)
+        // D-PROD-568: com letra grande, o toque longo no título mostra o visor de conteúdo grande do sistema.
+        botaoDoTitulo.addInteraction(UILargeContentViewerInteraction())
 
         vista.addSubview(barra)
         let meio = barra.centerYAnchor.constraint(equalTo: vista.topAnchor, constant: 80)
@@ -185,19 +187,21 @@ final class TopoDoSistema {
         forma.subtitleLineBreakMode = .byTruncatingTail
         forma.baseForegroundColor = .label
         forma.contentInsets = NSDirectionalEdgeInsets(top: 2, leading: 6, bottom: 2, trailing: 6)
+        // D-PROD-568: letra do sistema com o tamanho de texto do aparelho (título e subtítulo), com teto para caber na
+        // barra; a letra inteira aparece no toque longo (visor de conteúdo grande do sistema).
         forma.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { entrada in
             var saida = entrada
-            saida.font = UIFont.systemFont(ofSize: 16, weight: .semibold)
+            saida.font = TopoDoSistema.letra(.headline, teto: 20)
             return saida
         }
         forma.subtitleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { entrada in
             var saida = entrada
-            saida.font = UIFont.systemFont(ofSize: 12, weight: .regular)
+            saida.font = TopoDoSistema.letra(.caption1, teto: 14)
             saida.foregroundColor = UIColor.secondaryLabel
             return saida
         }
         if tocavel {
-            let traco = UIImage.SymbolConfiguration(pointSize: 9, weight: .semibold)
+            let traco = UIImage.SymbolConfiguration(textStyle: .caption2).applying(UIImage.SymbolConfiguration(weight: .semibold))
             forma.image = UIImage(systemName: "chevron.down", withConfiguration: traco)
             forma.imagePlacement = .trailing
             forma.imagePadding = 4
@@ -211,8 +215,16 @@ final class TopoDoSistema {
         botaoDoTitulo.accessibilityLabel = descricao.subtitulo.isEmpty
             ? descricao.titulo
             : "\(descricao.titulo), \(descricao.subtitulo)"
+        botaoDoTitulo.showsLargeContentViewer = true
+        botaoDoTitulo.largeContentTitle = botaoDoTitulo.accessibilityLabel
         botaoDoTitulo.sizeToFit()
         item.titleView = botaoDoTitulo
+    }
+
+    /// A letra do sistema no estilo pedido, no tamanho de texto do aparelho, até `teto` pontos.
+    nonisolated static func letra(_ estilo: UIFont.TextStyle, teto: CGFloat) -> UIFont {
+        let padrao = UIFont.preferredFont(forTextStyle: estilo, compatibleWith: UITraitCollection(preferredContentSizeCategory: .large))
+        return UIFontMetrics(forTextStyle: estilo).scaledFont(for: padrao, maximumPointSize: teto)
     }
 
     private func criar(_ botao: BotaoDoTopo) -> UIBarButtonItem {

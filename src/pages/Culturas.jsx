@@ -8,6 +8,7 @@ import {
   notifyWarning,
 } from "@/lib/maikeNotify";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
+import { confirmar } from "@/lib/maikeConfirmar";
 import CadastroBase1Screen from "@/components/cadastro/base1/CadastroBase1Screen";
 import { AvisoGestao } from "@/components/gestao/GestaoFormParts";
 import FormularioCultura, { FORMULARIO_CULTURA_ID } from "@/components/culturas/FormularioCultura";
@@ -236,6 +237,17 @@ export default function Culturas() {
 
   const saving = createMutation.isPending || updateMutation.isPending;
 
+  // D-PROD-568: o toque grava em lote, então pergunta antes e diz o que faz (a explicação não fica só no passar do mouse).
+  const pedirListaReferencia = async () => {
+    if (listaReferenciaMutation.isPending || !empresaId) return;
+    const ok = await confirmar({
+      titulo: "Incluir lista de referência",
+      descricao: "Inclui as forrageiras de referência que ainda não estão cadastradas nesta fazenda.",
+      textoConfirmar: "Incluir",
+    });
+    if (ok) listaReferenciaMutation.mutate({ empresaId: /** @type {string} */ (empresaId) });
+  };
+
   const botaoListaReferencia =
     // D-PROD-567: incluir a lista cria registros: exige criar (novo ou salvar), como o servidor.
     podeCriar && !controller.showForm ? (
@@ -244,8 +256,7 @@ export default function Culturas() {
         className="tb-btn tb-btn-gray inline-flex items-center gap-1"
         data-testid="culturas-lista-referencia"
         disabled={listaReferenciaMutation.isPending}
-        title="Inclui as forrageiras de referência que ainda não estão cadastradas nesta fazenda"
-        onClick={() => listaReferenciaMutation.mutate({ empresaId: /** @type {string} */ (empresaId) })}
+        onClick={pedirListaReferencia}
       >
         {listaReferenciaMutation.isPending ? "Incluindo…" : "Incluir lista de referência"}
       </button>
@@ -260,7 +271,7 @@ export default function Culturas() {
             label: listaReferenciaMutation.isPending ? "Incluindo…" : "Incluir lista de referência",
             simbolo: "text.badge.plus",
             disabled: listaReferenciaMutation.isPending,
-            onSelect: () => listaReferenciaMutation.mutate({ empresaId: /** @type {string} */ (empresaId) }),
+            onSelect: pedirListaReferencia,
           },
         ]
       : [];

@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { ChevronDown, Lock, Search, X } from "lucide-react";
 import MobileSheet from "@/components/common/MobileSheet";
+import { useListaDoSistema } from "@/lib/nativo/listaDoSistema";
 
 const nomeArea = (area) => area?.nome || "";
 
@@ -39,6 +40,25 @@ export function pastosDaEscolha({ setores, areas, setorId, busca }) {
 }
 
 /**
+ * D-PROD-568 (item 7) — as opções da lista do sistema (iPhone): todos os pastos, cada um no grupo do seu setor (na
+ * ordem da folha; os de setor fora da lista em "Outros"). A pesquisa do sistema procura em todas as opções, então o
+ * nome de um pasto de outro setor também é achado (a mesma regra da D-PROD-567, item 8); o setor entra na busca.
+ * @param {{ setores: any[], areas: any[] }} p
+ * @returns {Array<{ id: string, rotulo: string, grupo: string, busca: string }>}
+ */
+export function opcoesDaListaDoSistema({ setores, areas }) {
+  const { setoresDaFolha } = pastosDaEscolha({ setores, areas, setorId: "", busca: "" });
+  return setoresDaFolha.flatMap((setor) =>
+    pastosDaEscolha({ setores, areas, setorId: setor.id, busca: "" }).lista.map(({ area }) => ({
+      id: String(area.id),
+      rotulo: nomeArea(area),
+      grupo: setor.nome,
+      busca: `${nomeArea(area)} ${setor.nome}`,
+    })),
+  );
+}
+
+/**
  * D-PROD-432: escolha do pasto dos lançamentos de lote — um campo só, que abre a folha com a pesquisa, o setor
  * (um só, em botões) e os pastos do setor. A lista mostra só o nome do pasto: o setor já está escolhido em cima.
  *
@@ -57,6 +77,23 @@ export default function EscolhaPasto({ setores, areas, setorInicial = "", value,
   const [setorId, setSetorId] = useState("");
   const { setoresDaFolha: setoresComPasto, lista } = pastosDaEscolha({ setores, areas, setorId, busca });
   const setorAtual = setores.find((s) => s.id === atual?.setor_id) || null;
+  // D-PROD-568 (item 7, R16): no iPhone a escolha é a lista do sistema, com a pesquisa e os setores como seções;
+  // no site, no Android e se a ponte falhar, a folha da página continua igual.
+  const noSistema = useListaDoSistema({
+    aberta: aberto && !travado,
+    titulo: rotulo,
+    opcoes: aberto && !travado ? opcoesDaListaDoSistema({ setores, areas }) : [],
+    marcados: value ? [String(value)] : [],
+    dica: "Pesquisar pasto",
+    vazio: "Nenhum pasto",
+    ...(onLimpar && atual ? { limpar: "Sem pasto" } : {}),
+    aoEscolher: (id) => {
+      const area = areas.find((a) => String(a.id) === id);
+      if (area) onChange(area);
+    },
+    aoLimpar: () => onLimpar?.(),
+    aoFechar: () => setAberto(false),
+  });
 
   if (travado) {
     const setor = textoTravado?.setor ?? setorAtual?.nome ?? "";
@@ -86,7 +123,7 @@ export default function EscolhaPasto({ setores, areas, setorInicial = "", value,
         </span>
         <ChevronDown size={18} className="mk-mv__chev" aria-hidden />
       </button>
-      {aberto ?
+      {aberto && !noSistema ?
       <MobileSheet open onClose={() => setAberto(false)} label={rotulo} title={rotulo}>
           <div className="mk-mv__filtros">
           <div className="mk-mv__busca">

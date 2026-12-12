@@ -29,7 +29,7 @@
 
 /* Link de texto dentro do cartão ("Usar o que falta", "Escolher lote", "Repetir último"). */
 .mk-ati__link {
-  align-self: flex-start; min-height: 32px; padding: 4px 2px; border: 0; background: transparent;
+  align-self: flex-start; min-height: 44px; padding: 4px 2px; border: 0; background: transparent;
   font: inherit; font-size: 13px; font-weight: 600; color: var(--ds-acento-texto); cursor: pointer; text-align: left;
 }
 .mk-ati__link:disabled { color: var(--ds-texto-3); cursor: default; }

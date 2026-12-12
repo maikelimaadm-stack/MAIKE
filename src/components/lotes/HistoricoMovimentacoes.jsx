@@ -1,4 +1,5 @@
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
+import DicaTocavel from "@/components/common/DicaTocavel";
 import { descreverLinhasDoMovimento, idsDeLotesDoMovimento, idsDeMatrizesDoMovimento } from "@/domain/lotes/manejoRebanho";
 import React from "react";
 import {
@@ -579,25 +580,29 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex-1 min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-1">
-                        <span className="inline-flex items-center rounded-[var(--ds-r-pill)] border px-2.5 py-0.5 font-semibold text-[10px] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)] bg-[var(--ds-superficie)]">
+                        <span className="inline-flex items-center rounded-[var(--ds-r-pill)] border px-2.5 py-0.5 font-semibold text-[length:var(--ds-t-mini)] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)] bg-[var(--ds-superficie)]">
                           {item.ocorrencia ? formatDateOnly(item.ocorrencia) : 'Sem data'}
                         </span>
-                        <Badge variant="outline" className="text-[10px] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)] bg-[var(--ds-superficie)]">
+                        <Badge variant="outline" className="text-[length:var(--ds-t-mini)] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)] bg-[var(--ds-superficie)]">
                           {tipoExibicao}
                         </Badge>
-                        <Badge variant="outline" className="text-[10px] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)] bg-[var(--ds-superficie)]">
+                        <Badge variant="outline" className="text-[length:var(--ds-t-mini)] text-[color:var(--ds-texto)] border-[color:var(--ds-borda)] bg-[var(--ds-superficie)]">
                           {tipoFluxo}
                         </Badge>
                         {item.legado && (
-                          <Badge variant="outline" className="text-[10px] text-[color:var(--ds-aviso-texto)] border-[color:var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)]" title="Registro antigo sem identificador de lote: vínculo feito pelo nome.">
-                            Vínculo pelo nome
-                          </Badge>
+                          <span className="inline-flex items-center">
+                            <Badge variant="outline" className="text-[length:var(--ds-t-mini)] text-[color:var(--ds-aviso-texto)] border-[color:var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)]">
+                              Vínculo pelo nome
+                            </Badge>
+                            {/* D-PROD-568 (item 13): a explicação abre no toque (antes só no `title`). */}
+                            <DicaTocavel titulo="Vínculo pelo nome" dica="Registro antigo sem identificador de lote: vínculo feito pelo nome." />
+                          </span>
                         )}
                       </div>
 
                       <div className="text-xs font-semibold text-[color:var(--ds-texto)]">{item.lote || 'Sem lote'}</div>
 
-                      <div className="space-y-0.5 text-[10px] text-[color:var(--ds-texto-2)]">
+                      <div className="space-y-0.5 text-[length:var(--ds-t-mini)] text-[color:var(--ds-texto-2)]">
                         {!!item.quantidade && <div><strong>Quantidade:</strong> {item.quantidade} cab</div>}
                         <div data-testid="ocorrencia"><strong>Ocorrência:</strong> {textoDaOcorrencia(item.ocorrencia)}</div>
                         <div data-testid="registrado-em"><strong>Registrado em:</strong> {formatDateTime(item.registrado_em) || 'não informado'}</div>
@@ -617,10 +622,10 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
                         <div><strong>Origem:</strong> {item.sourceLabel}</div>
                         {!!item.observacoes && <div className="break-words"><strong>Detalhes:</strong> {formatHistoricoObservacoes(item)}</div>}
                         {item.source === 'suplementacao' && (
-                          <div className="text-[10px] text-[color:var(--ds-texto-3)]">Nutrição: para excluir, use o histórico do cocho.</div>
+                          <div className="text-[length:var(--ds-t-mini)] text-[color:var(--ds-texto-3)]">Nutrição: para excluir, use o histórico do cocho.</div>
                         )}
                         {item.source === 'movimentacao' && motivoSemExclusao(item.raw) && (
-                          <div className="text-[10px] text-[color:var(--ds-texto-3)]">{motivoSemExclusao(item.raw)}</div>
+                          <div className="text-[length:var(--ds-t-mini)] text-[color:var(--ds-texto-3)]">{motivoSemExclusao(item.raw)}</div>
                         )}
                       </div>
                     </div>

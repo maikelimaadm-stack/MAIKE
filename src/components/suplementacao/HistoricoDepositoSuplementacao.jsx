@@ -219,8 +219,8 @@ export default function HistoricoDepositoSuplementacao({ deposito }) {
             <LinhaHistorico rotulo="Valor total">{moeda(movimentacao.valor_total)}</LinhaHistorico>
             <LinhaHistorico rotulo="Custo médio">{moeda(movimentacao.custo_medio_depois)}</LinhaHistorico>
             {movimentacao.observacoes ? <LinhaHistorico rotulo="Observações">{formatObsKgPtBR(movimentacao.observacoes)}</LinhaHistorico> : null}
-            {CANCELAMENTO_TRANSFERENCIA_DEPOSITO_HABILITADO && index !== 0 && <div className="text-[10px] text-[color:var(--ds-texto-3)]">Somente o último lançamento pode ser excluído.</div>}
-            {ehNutricao && <div className="text-[10px] text-[color:var(--ds-texto-3)]">Lançamento de nutrição: consulta apenas; a exclusão é feita no cocho.</div>}
+            {CANCELAMENTO_TRANSFERENCIA_DEPOSITO_HABILITADO && index !== 0 && <div className="text-[length:var(--ds-t-mini)] text-[color:var(--ds-texto-3)]">Somente o último lançamento pode ser excluído.</div>}
+            {ehNutricao && <div className="text-[length:var(--ds-t-mini)] text-[color:var(--ds-texto-3)]">Lançamento de nutrição: consulta apenas; a exclusão é feita no cocho.</div>}
           </CartaoHistorico>
         );
       })}

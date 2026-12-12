@@ -224,6 +224,21 @@ body.b1-tela .b1-fr-op .b1-fr-box:not(.b1-fr-box--unica):not(#mk-a):not(#mk-b):n
   flex: 1 1 auto;
   padding: 12px 14px;
 }
+/* D-PROD-568 — tela cheia com `viewport-fit=cover`: o título e o ✕ descem da barra de status (e da ilha do iPhone) e
+   os botões do rodapé sobem do indicador de início. Sem rodapé, quem sobe é o fim do corpo. Fora do iPhone, 0. */
+.b1ref .mdlc.b1-janela.b1-janela--tela-cheia .mdl-h:not(#mk-a) {
+  height: auto;
+  min-height: calc(60px + env(safe-area-inset-top, 0px));
+  padding-top: calc(8px + env(safe-area-inset-top, 0px));
+  padding-left: max(12px, env(safe-area-inset-left, 0px));
+  padding-right: max(12px, env(safe-area-inset-right, 0px));
+}
+.b1ref .mdlc.b1-janela.b1-janela--tela-cheia .mdl-f:not(#mk-a) {
+  padding-bottom: max(11px, env(safe-area-inset-bottom, 0px));
+}
+.b1ref .mdlc.b1-janela.b1-janela--tela-cheia:not(.b1-aberto-janela) > .b1-janela__corpo:last-child:not(#mk-a) {
+  padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
+}
 /* Linhas "rótulo · valor" das janelas (prévia do abastecimento): rótulo 13px, valor 14px. */
 .b1-janela__linha {
   display: flex;
@@ -2138,9 +2153,12 @@ body.b1-tela .b1-fr-sheet__limpar {
     margin-right: 2px;
   }
 
-  /* Cards: a folga do + fica no fim da própria rolagem, para ele não cobrir o último card. */
+  /* Cards: a folga do + fica no fim da própria rolagem, para ele não cobrir o último card.
+     D-PROD-568: a folga é a altura real da pilha (cápsula + botão de Novo, medida em `--mk-altura-da-pilha` pelo
+     CadastroMobileDial) mais 16px (a pilha fica 16px acima do fim da rolagem: 74px contra os 58px da barra de baixo)
+     e 12px de respiro. Sem a pilha na tela, 68px + 28px = os 96px de antes. */
   .cadastro-b1 .mg-shell--join-table:has(> :is(.mk-v2-linha, .mk-ferr)) > .mg-shell__scroll {
-    padding-bottom: 96px !important;
+    padding-bottom: calc(var(--mk-altura-da-pilha, 68px) + 28px) !important;
   }
 
   /*
