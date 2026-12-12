@@ -3641,10 +3641,11 @@ body.b1-tela .b1-fr-periodo .b1-fr-periodo__in:not(#mk-a):not(#mk-b) {
   font: inherit;
   outline: 0;
 }
-body.b1-tela .b1-fr-periodo .b1-fr-periodo__in:focus:not(#mk-a):not(#mk-b) {
-  border-color: #5acbe9 !important;
+/* D-PROD-568: o campo é o B1DatePicker (a caixa é o contêiner dele, com o texto e o ícone do calendário dentro). */
+body.b1-tela .b1-fr-periodo .b1-fr-periodo__in:focus-within:not(#mk-a):not(#mk-b) {
+  border-color: var(--ds-acento) !important;
 }
-body.b1-tela .b1-fr-periodo .b1-fr-periodo__in[aria-invalid="true"]:not(#mk-a):not(#mk-b) {
+body.b1-tela .b1-fr-periodo .b1-fr-periodo__in:has([aria-invalid="true"]):not(#mk-a):not(#mk-b) {
   border-color: var(--ds-erro) !important;
 }
 body.b1-tela .b1-fr-periodo__erro {

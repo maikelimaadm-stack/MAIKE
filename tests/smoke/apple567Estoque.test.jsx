@@ -213,10 +213,11 @@ describe('item 11 — atalhos do período no dia da fazenda', () => {
     const onAplicar = vi.fn();
     render(<JanelaDoPeriodo filtro={{ id: 'periodo', tipo: 'periodo', rotulo: 'Data', nome: 'Data', de: '', ate: '', onChange: () => {}, testId: 'f', hoje: '2026-01-01' }} onAplicar={onAplicar} onCancelar={() => {}} />);
     fireEvent.click(screen.getByText('Mês passado'));
-    expect(screen.getByTestId('f-de').value).toBe('2025-12-01');
-    expect(screen.getByTestId('f-ate').value).toBe('2025-12-31');
+    // D-PROD-568: o campo é o B1DatePicker (mostra dd/mm/aaaa; o filtro continua AAAA-MM-DD).
+    expect(screen.getByTestId('f-de').value).toBe('01/12/2025');
+    expect(screen.getByTestId('f-ate').value).toBe('31/12/2025');
     fireEvent.click(screen.getByText('Hoje'));
-    expect(screen.getByTestId('f-de').value).toBe('2026-01-01');
+    expect(screen.getByTestId('f-de').value).toBe('01/01/2026');
     expect(ler('src/components/cadastro/base1/FiltrosRapidos.jsx')).not.toMatch(/const hoje = new Date\(\)/);
     expect(ler('src/components/estoque/MovimentosEstoque.jsx')).toMatch(/testId: "estoque-filtro-data",[\s\S]{0,120}hoje,/);
   });

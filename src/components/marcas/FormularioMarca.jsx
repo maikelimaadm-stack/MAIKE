@@ -66,7 +66,6 @@ export default function FormularioMarca({
           type="text"
           value={form.nome}
           onChange={(e) => handleChange("nome", e.target.value)}
-          placeholder="NOME DA MARCA"
           className={B1_FIELD_CTL_CLS}
           autoComplete="off"
           readOnly={readOnly}
@@ -83,7 +82,6 @@ export default function FormularioMarca({
           type="text"
           value={form.descricao}
           onChange={(e) => handleChange("descricao", e.target.value)}
-          placeholder="DESCRIÇÃO"
           className={B1_FIELD_CTL_CLS}
           autoComplete="off"
           readOnly={readOnly}

@@ -79,12 +79,12 @@ export default function UnidadesConversaoProduto({ linhas, onChange, unidadeEsto
   const bloqueado = readOnly || disabled;
   return (
     <section className="col-span-12 min-w-0" data-testid="produto-unidades-conversao" aria-label="Conversão de unidades">
-      <p className="mb-2 text-[12px] text-[var(--mg-text-2,#475569)]">
+      <p className="mb-2 text-[12px] text-[var(--ds-texto-2)]">
         Saldo e custo ficam sempre em <strong>{unidadeEstoque}</strong>. Aqui você cadastra as outras unidades usadas nos lançamentos, por
         exemplo SACO que multiplica 25 (1 SACO = 25 KG) num produto em KG, ou KG que divide 25 (1 KG = 0,04 SC) num produto em SC.
       </p>
       {linhas.length === 0 ? (
-        <p className="mb-2 text-[12px] text-slate-600" data-testid="produto-unidades-vazio">Nenhuma unidade de conversão.</p>
+        <p className="mb-2 text-[12px] text-[var(--ds-texto-2)]" data-testid="produto-unidades-vazio">Nenhuma unidade de conversão.</p>
       ) : null}
       <ul className="flex flex-col gap-3">
         {linhas.map((l, i) => {
@@ -157,7 +157,7 @@ export default function UnidadesConversaoProduto({ linhas, onChange, unidadeEsto
               <div className="mt-2 flex items-center justify-between gap-2">
                 <p className="min-w-0 text-[13px] font-semibold text-[var(--mg-text,#0f172a)]" role="status" data-testid={`produto-unidade-${i}-previa`}>
                   {previa || "—"}
-                  {l.ativa === false ? <span className="ml-2 font-normal text-amber-800">(desativada: já usada em lançamento)</span> : null}
+                  {l.ativa === false ? <span className="ml-2 font-normal text-[var(--ds-aviso-texto)]">(desativada: já usada em lançamento)</span> : null}
                 </p>
                 {!bloqueado ? (
                   <button type="button" className="tb-btn" onClick={() => onChange(linhas.filter((_, k) => k !== i))} aria-label={`Remover a unidade ${i + 1}`} data-testid={`produto-unidade-${i}-remover`}>

@@ -33,7 +33,7 @@ function renderCell(item, colId) {
   if (colId === "numero") return item.numero_local || "–";
   if (colId === "nome") {
     return (
-      <span className={`uppercase font-medium ${item.ativo === false ? "text-slate-400 line-through" : ""}`}>
+      <span className={`uppercase font-medium ${item.ativo === false ? "text-[var(--ds-texto-3)] line-through" : ""}`}>
         {item.nome || "–"}
       </span>
     );

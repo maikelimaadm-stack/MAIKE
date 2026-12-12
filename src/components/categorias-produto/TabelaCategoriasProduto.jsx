@@ -278,19 +278,16 @@ export default function TabelaCategoriasProduto(props) {
               }}
               aria-label={isExp ? "Esconder subcategorias" : "Mostrar subcategorias"}
               aria-expanded={Boolean(isExp)}
-              className="mr-1 p-0.5 rounded hover:bg-slate-200"
+              // D-PROD-568: alvo de 44 pt (as margens negativas não crescem a linha da tabela) e cores pelos tokens.
+              className="-my-2.5 -ml-3 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--ds-texto-2)] hover:bg-[var(--ds-superficie-2)]"
             >
-              {isExp ? (
-                <ChevronDown className="w-3.5 h-3.5 text-slate-500" />
-              ) : (
-                <ChevronRight className="w-3.5 h-3.5 text-slate-500" />
-              )}
+              {isExp ? <ChevronDown className="h-4 w-4" aria-hidden /> : <ChevronRight className="h-4 w-4" aria-hidden />}
             </button>
           ) : (
-            <span className="w-5" />
+            <span className="w-8 shrink-0" />
           )}
           <span
-            className={`uppercase ${item.ativo === false ? "text-slate-400 line-through" : ""} ${!item.categoria_pai_id || item._hierarquiaAnomala ? "font-semibold" : ""} ${destacar ? "ring-2 ring-emerald-400 rounded px-0.5" : ""}`}
+            className={`uppercase ${item.ativo === false ? "text-[var(--ds-texto-3)] line-through" : ""} ${!item.categoria_pai_id || item._hierarquiaAnomala ? "font-semibold" : ""} ${destacar ? "rounded px-0.5 ring-2 ring-[var(--ds-acento)]" : ""}`}
             title={item._hierarquiaAnomala ? "Hierarquia inconsistente — exibido como raiz" : undefined}
           >
             {item.nome || "–"}
@@ -303,6 +300,25 @@ export default function TabelaCategoriasProduto(props) {
   };
 
   const renderCell = composeCadastroBase1RenderCell(CATEGORIAS_PRODUTO_COLUNAS, renderCellCustom);
+
+  /**
+   * D-PROD-568 — o cartão da categoria (cartões, o padrão no celular): a subcategoria entra com recuo (16 px por nível)
+   * logo abaixo da mãe, para a árvore se ler na lista; embaixo, o número e a descrição. Cores pelos tokens.
+   * @param {any} item
+   */
+  const corpoDoCartao = (item) => {
+    const inativa = item.ativo === false;
+    const detalhe = [item._numero ? `Nº ${item._numero}` : "", item.descricao || ""].filter(Boolean).join(" · ");
+    return (
+      <div className="flex min-w-0 flex-col gap-0.5" style={{ paddingLeft: `${(item._depth || 0) * 16}px` }} data-testid="categoria-cartao" data-nivel={item._depth || 0}>
+        <span className="ds-linha__titulo">
+          <span className={`ds-linha__nome${inativa ? " is-inativo line-through" : ""}${item._depth ? "" : " font-semibold"}`}>{item.nome || "–"}</span>
+          {inativa ? <span className="b1-tag-inativo">Inativo</span> : null}
+        </span>
+        {detalhe ? <span className="ds-linha__detalhe">{detalhe}</span> : null}
+      </div>
+    );
+  };
 
   return (
     <CadastroBase1Grade
@@ -324,6 +340,7 @@ export default function TabelaCategoriasProduto(props) {
       viewMode={props.viewMode}
       cardFields={props.cardFields}
       cardsPerRow={props.cardsPerRow}
+      cardsBody={emCartoes ? corpoDoCartao : undefined}
       cardsTitleColId="nome"
       cardsCodeColId="numero"
       configureColumnsAnchorRef={props.configureColumnsAnchorRef}
