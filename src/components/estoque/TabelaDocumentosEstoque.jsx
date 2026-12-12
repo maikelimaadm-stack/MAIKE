@@ -138,8 +138,64 @@ export function ProdutosDoDocumento({ documento }) {
   );
 }
 
+/**
+ * D-PROD-568 — o corpo do cartão do documento (cartões, o padrão no celular): o produto (ou "Ureia e mais 2") com o
+ * valor, a linha de apoio (data · tipo · situação) e, com mais de um produto, o toque "Ver os N produtos", que abre os
+ * itens numa lista agrupada (fundo cinza, linhas separadas por `--ds-linha`), cada um com a quantidade à direita.
+ * Na tabela continua a subtabela debaixo da linha.
+ * @param {{ documento: any, aberto: boolean, onAlternar: () => void }} props
+ */
+export function CartaoDoDocumento({ documento: d, aberto, onAlternar }) {
+  const itens = Array.isArray(d?.itens) ? d.itens : [];
+  const valor = valorDoCampoDocumento(d, "valor_total");
+  const apoio = [valorDoCampoDocumento(d, "data"), valorDoCampoDocumento(d, "tipo")].filter(Boolean).join(" · ");
+  const parar = (/** @type {React.SyntheticEvent} */ e) => e.stopPropagation();
+  return (
+    <div className="flex min-w-0 flex-col gap-1" data-testid={`documento-cartao-${d.id}`}>
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="ds-linha__nome min-w-0 text-[15px] font-semibold text-[var(--ds-texto)]">{produtosDoDocumento(d) || "–"}</span>
+        {valor ? <span className="shrink-0 whitespace-nowrap text-[14px] font-semibold tabular-nums text-[var(--ds-texto)]">{valor}</span> : null}
+      </div>
+      <div className="flex min-w-0 items-center gap-1.5 text-[13px] text-[var(--ds-texto-2)]">
+        <span className="min-w-0 truncate">{apoio || "–"}</span>
+        {d?.excluido === true ? <EtiquetaExcluido item={d} /> : null}
+      </div>
+      {itens.length > 1 ? (
+        <button
+          type="button"
+          className="-ml-1 inline-flex min-h-11 items-center gap-1 self-start px-1 text-[13px] font-semibold text-[var(--ds-acento-texto)]"
+          aria-expanded={aberto}
+          data-testid={`documento-cartao-abrir-${d.id}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            onAlternar();
+          }}
+          onDoubleClick={parar}
+        >
+          {aberto ? <ChevronDown size={16} aria-hidden /> : <ChevronRight size={16} aria-hidden />}
+          {aberto ? "Esconder os produtos" : `Ver os ${itens.length} produtos`}
+        </button>
+      ) : null}
+      {aberto && itens.length > 1 ? (
+        <ul className="mt-0.5 divide-y divide-[var(--ds-linha)] rounded-[var(--ds-r-campo)] bg-[var(--ds-bg)] px-3" data-testid={`documento-produtos-${d.id}`} onClick={parar} onDoubleClick={parar}>
+          {itens.map((/** @type {any} */ i) => (
+            <li key={i.id} className="flex min-h-11 items-center justify-between gap-3 py-1.5" data-testid="documento-produto">
+              <span className="min-w-0">
+                <span className="block truncate text-[14px] text-[var(--ds-texto)]">{i.produto_nome ?? "–"}</span>
+                <span className="block truncate text-[12px] text-[var(--ds-texto-2)]">{depositoDoMovimento(i) || "–"}</span>
+              </span>
+              <span className="shrink-0 whitespace-nowrap text-right text-[14px] tabular-nums text-[var(--ds-texto)]">{quantidadeComDigitada(i) || "–"}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
 /** @param {any} props */
 export default function TabelaDocumentosEstoque(props) {
+  const emCartoes = props.viewMode === "cards";
   const [abertos, setAbertos] = useState(() => /** @type {Set<string>} */ (new Set()));
   const alternar = useCallback((/** @type {string} */ id) => {
     setAbertos((s) => {
@@ -180,6 +236,10 @@ export default function TabelaDocumentosEstoque(props) {
     (/** @type {any} */ d) => (abertos.has(String(d.id)) ? <ProdutosDoDocumento documento={d} /> : null),
     [abertos],
   );
+  const corpoDoCartao = useCallback(
+    (/** @type {any} */ d) => <CartaoDoDocumento documento={d} aberto={abertos.has(String(d.id))} onAlternar={() => alternar(String(d.id))} />,
+    [abertos, alternar],
+  );
   return (
     <CadastroBase1Grade
       rows={props.rows}
@@ -196,6 +256,7 @@ export default function TabelaDocumentosEstoque(props) {
       isLoading={props.isLoading}
       onOpen={props.onOpen}
       renderAcoesDaLinha={props.renderAcoesDaLinha}
+      cardsBody={emCartoes ? corpoDoCartao : undefined}
       showConfigColunas={props.showConfigColunas}
       setShowConfigColunas={props.setShowConfigColunas}
       searchQuery=""

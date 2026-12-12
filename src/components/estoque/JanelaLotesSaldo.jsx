@@ -10,7 +10,7 @@ const dataBr = (/** @type {string|null} */ d) => (d ? `${d.slice(8, 10)}/${d.sli
 
 /**
  * D-PROD-282 — detalhe do saldo POR LOTE (produto que controla lote) num depósito: lote, validade, saldo, custo do lote
- * e o aviso de vencido / vencendo em até 30 dias. Lista empilhada (cabe em 390 px), já na ordem FEFO.
+ * e o aviso de vencido / vencendo em até 30 dias. Lista agrupada (cabe em 390 px), já na ordem FEFO.
  * @param {{ empresaId: string, alvo: null | { produto_id: string, produto_nome: string, local_estoque_id: string, local_estoque_nome: string }, onFechar: () => void }} props
  */
 export default function JanelaLotesSaldo({ empresaId, alvo, onFechar }) {
@@ -34,9 +34,10 @@ export default function JanelaLotesSaldo({ empresaId, alvo, onFechar }) {
         <p className="mb-2 text-[12px] text-[var(--ds-texto-2)]">{alvo?.local_estoque_nome} · o que vence primeiro aparece primeiro</p>
         {isLoading ? <p>Carregando…</p> : null}
         {!isLoading && !lotes.length ? <p>Nenhum lote com saldo.</p> : null}
-        <ul className="space-y-2">
+        {/* D-PROD-568: lista agrupada do sistema (fundo cinza, linha cinza suave entre os lotes), não caixas com borda. */}
+        <ul className={lotes.length ? "divide-y divide-[var(--ds-linha)] rounded-[var(--ds-r-campo)] bg-[var(--ds-bg)] px-3" : ""}>
           {lotes.map((l) => (
-            <li key={l.id} className="rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] p-3" data-testid={`lote-saldo-${l.id}`}>
+            <li key={l.id} className="py-2.5" data-testid={`lote-saldo-${l.id}`}>
               <div className="flex flex-wrap justify-between gap-x-2 font-semibold">
                 <span>Lote {l.lote_fabricante ?? "—"}</span>
                 <span className="tabular-nums">{formatarQtd(l.quantidade_disponivel, data?.unidade)}</span>
