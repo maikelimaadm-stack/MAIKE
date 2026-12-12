@@ -1,30 +1,6 @@
 import React from "react";
-import {
-  Building2,
-  Check,
-  ChevronRight,
-  ChevronsUpDown,
-  CircleHelp,
-  CloudDownload,
-  Columns3,
-  Download,
-  FileText,
-  FilterX,
-  Hand,
-  LayoutGrid,
-  List,
-  ListChecks,
-  ListPlus,
-  LogOut,
-  Map as IconeMapa,
-  MapPinned,
-  Paperclip,
-  Printer,
-  Search,
-  Settings,
-  SunMoon,
-  Table2,
-} from "lucide-react";
+import { Check, ChevronRight, ChevronsUpDown, Search } from "lucide-react";
+import { ICONE_WEB_DO_SF } from "@/lib/icones/iconesDoSistema";
 import { cn } from "@/lib/utils";
 import MobileSheet from "@/components/common/MobileSheet";
 import MenuPresoAoCampo, { useMenuPresoAoCampo } from "@/components/common/MenuPresoAoCampo";
@@ -53,28 +29,7 @@ import MenuPresoAoCampo, { useMenuPresoAoCampo } from "@/components/common/MenuP
  */
 
 /** O ícone da página de cada símbolo que os menus usam (o item que a tela deu com ícone usa o dela). */
-export const ICONE_DO_SIMBOLO = Object.freeze({
-  tablecells: Table2,
-  "square.grid.2x2": LayoutGrid,
-  "list.bullet": List,
-  "doc.text": FileText,
-  "xmark.circle": FilterX,
-  "square.and.arrow.down": Download,
-  printer: Printer,
-  "rectangle.split.3x1": Columns3,
-  checklist: ListChecks,
-  paperclip: Paperclip,
-  map: IconeMapa,
-  "mappin.and.ellipse": MapPinned,
-  "text.badge.plus": ListPlus,
-  gearshape: Settings,
-  "icloud.and.arrow.down": CloudDownload,
-  "circle.lefthalf.filled": SunMoon,
-  "rectangle.portrait.and.arrow.right": LogOut,
-  "building.2": Building2,
-  "hand.raised": Hand,
-  "questionmark.circle": CircleHelp,
-});
+export const ICONE_DO_SIMBOLO = ICONE_WEB_DO_SF; // D-PROD-565: da biblioteca única de ícones
 
 /**
  * A linha pelo id, também dentro das seções.

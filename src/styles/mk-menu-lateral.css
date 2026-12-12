@@ -332,14 +332,6 @@ button.mk-avatar-conta:focus-visible,
   }
 }
 
-/* ícone da tela nos resultados de "Buscar telas" */
-.mk-busca-tela__icone {
-  flex: 0 0 auto;
-  width: 16px;
-  height: 16px;
-  color: var(--ds-texto-2);
-}
-
 /* ── Módulos do celular: os grupos das telas ("Rotina", "Cadastros") ────────────────────────── */
 .mk-mods__grupo {
   display: flex;

@@ -18,14 +18,16 @@ import MenuSuspenso from "@/components/common/MenuSuspenso";
 import { selectClickOf, ehToqueDuplo, useBlockNativeTextSelection } from "./selectClick";
 import { usePortalComprasSkin } from "./portalComprasSkinContext";
 import { travarRolagemNumSentido } from "@/lib/nativo/rolagemNumSentido";
+import { sfDaAcao } from "@/lib/icones/iconesDoSistema";
 
 /** O símbolo do sistema de cada linha do menu "…" do cabeçalho (o pop-up do iPhone desenha o ícone por ele). */
 const SIMBOLO_DO_MENU_DA_COLUNA = Object.freeze({
-  filter: "line.3.horizontal.decrease.circle",
-  "clear-filter": "xmark.circle",
-  fit: "arrow.left.and.right",
-  freeze: "pin",
-  hide: "eye.slash",
+  // D-PROD-565: da biblioteca única de ícones.
+  filter: sfDaAcao("filtrar"),
+  "clear-filter": sfDaAcao("limparFiltros"),
+  fit: sfDaAcao("ajustarColuna"),
+  freeze: sfDaAcao("fixarColuna"),
+  hide: sfDaAcao("ocultarColuna"),
 });
 
 /** Caixa de marcar da grade: 18px, como no design (D-PROD-164). */

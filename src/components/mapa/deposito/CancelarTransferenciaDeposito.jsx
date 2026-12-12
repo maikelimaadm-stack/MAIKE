@@ -16,6 +16,7 @@ import { refreshMapaCacheEntry } from "@/services/mapaCacheService";
 import { invalidarCachesDoMapa } from "@/components/mapa/invalidarCachesMapa";
 import PreviaRecalculoExclusao from "@/components/estoque/PreviaRecalculoExclusao";
 import { mensagemRecalculoDaExclusao } from "@/lib/gestaoErros";
+import BotaoVoltar from "@/components/common/BotaoVoltar";
 
 // Componentes de `ui/*` são forwardRef sem tipos de props: o checkJs não enxerga `children`.
 /** @type {React.ComponentType<any>} */ const Button = ButtonUi;
@@ -522,9 +523,7 @@ export default function CancelarTransferenciaDeposito({ movimento, empresaId, es
                 </div>
               ) : null}
               <div className="flex justify-end gap-2">
-                <Button type="button" variant="outline" size="sm" disabled={enviando} onClick={() => fechar(false)}>
-                  Voltar
-                </Button>
+                <BotaoVoltar onClick={() => fechar(false)} disabled={enviando} />
                 <Button type="button" variant="destructive" size="sm" disabled={!podeEnviar} onClick={confirmar}>
                   {enviando ? "Excluindo..." : desconhecido ? "Tentar de novo" : "Excluir transferência"}
                 </Button>

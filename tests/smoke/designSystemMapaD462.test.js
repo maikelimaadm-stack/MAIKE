@@ -57,7 +57,8 @@ describe("M2: o lançamento é o painel", () => {
   const ui = ler("src/components/lotes/LancamentoLoteUi.jsx");
   it("só o lançamento (não só leitura, não amplo, não a folha de consulta)", () => {
     // D-PROD-540: o lançamento em tela cheia (atividades, opt-in `telaCheia`) também não é painel.
-    expect(ui).toContain("const painel = !somenteLeitura && !amplo && !folhaConsulta && !telaCheia;");
+    // D-PROD-565: painel só no desktop (popup); no celular/tablet é tela cheia.
+    expect(ui).toContain("const painel = popup && !somenteLeitura && !amplo && !folhaConsulta && !telaCheia;");
     expect(ui).toContain('painel && "mk-ll-dlg--painel"');
     expect(ui).toContain('painel && "mk-ll-scrim--painel"');
     expect(ui).toContain("usePainelDoMapa(open && painel, popup ? CLASSE_PAINEL_LADO : CLASSE_PAINEL_FOLHA);");

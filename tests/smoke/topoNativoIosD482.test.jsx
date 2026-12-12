@@ -385,7 +385,7 @@ describe("D-PROD-482 — o código nativo, o projeto e a página falam os mesmos
     // (nada de data-topo-menu no Layout), só o símbolo; o código nativo segue aceitando data-topo-menu.
     expect(layout).not.toContain("data-topo-menu");
     expect(layout).not.toContain("registrarMenuDoTopo");
-    expect(layout).toContain('data-topo-simbolo="person.crop.circle"');
+    expect(layout).toContain('data-topo-simbolo={sfDaAcao("conta")}'); // D-PROD-565: da biblioteca de ícones
     expect(layout).toMatch(/data-topo-toque=\{!mobileRecord\?\.editing && empresas\.length > 0 \? "" : undefined\}/);
     const botao = ler("src/components/offline/BotaoSincronizacao.jsx");
     expect(botao).toContain("data-topo-cor");

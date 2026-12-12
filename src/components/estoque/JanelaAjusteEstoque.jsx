@@ -10,6 +10,7 @@ import { MOTIVO_ACAO_MINIMO, chaveDeOperacao } from "@/lib/estoqueEntradasRegras
 import { ROTULO_STATUS_AJUSTE, ROTULO_TIPO_AJUSTE, SEM_DIFERENCA, formatarDiferenca, mensagemErroAjuste } from "@/lib/estoqueAjustesRegras";
 import { detalharAjusteEstoque, editarAjusteEstoque, excluirAjusteEstoque } from "@/services/estoqueAjustesService";
 import PreviaRecalculoExclusao from "@/components/estoque/PreviaRecalculoExclusao";
+import BotaoVoltar from "@/components/common/BotaoVoltar";
 
 /** Chave do detalhe (prefixo `estoque`: o que invalida o estoque invalida o detalhe). */
 export const chaveDetalheAjuste = (/** @type {string|null} */ empresaId, /** @type {string|null} */ id) => ["estoque", "ajuste", empresaId, id];
@@ -151,7 +152,7 @@ export default function JanelaAjusteEstoque({ ajuste, empresaId, podeAjuste, onF
   if (modo === "editar") {
     rodape = (
       <>
-        <button type="button" className="tb-btn" onClick={() => setModo("ver")} disabled={enviando}>Voltar</button>
+        <BotaoVoltar onClick={() => setModo("ver")} disabled={enviando} testId="ajuste-voltar" />
         <button type="button" className="tb-btn tb-btn-green" onClick={salvarEdicao} disabled={enviando} data-testid="ajuste-salvar-edicao">
           {enviando ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
           {enviando ? "Salvando…" : "Salvar"}
@@ -161,7 +162,7 @@ export default function JanelaAjusteEstoque({ ajuste, empresaId, podeAjuste, onF
   } else if (modo === "excluir") {
     rodape = (
       <>
-        <button type="button" className="tb-btn" onClick={() => setModo("ver")} disabled={enviando}>Voltar</button>
+        <BotaoVoltar onClick={() => setModo("ver")} disabled={enviando} testId="ajuste-voltar" />
         <button type="button" className="tb-btn tb-btn-red" onClick={confirmarExclusao} disabled={enviando} data-testid="ajuste-confirmar-exclusao">
           {enviando ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
           {enviando ? "Excluindo…" : "Excluir ajuste"}

@@ -2,111 +2,25 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { useVoltar } from "@/lib/app/botaoVoltar";
 import { prenderTelaNoTeclado } from "@/lib/nativo/telaParadaNoTeclado";
-import {
-  BadgeCheck,
-  Boxes,
-  Building2,
-  CalendarRange,
-  ChartPie,
-  ChevronRight,
-  ClipboardCheck,
-  CloudSun,
-  Coins,
-  Droplet,
-  Fence,
-  FlaskConical,
-  Folder,
-  FolderTree,
-  Fuel,
-  Handshake,
-  LandPlot,
-  Layers,
-  ListChecks,
-  ListTree,
-  Map as IconeMapa,
-  MapPinned,
-  Package,
-  PackageOpen,
-  PawPrint,
-  PencilRuler,
-  ReceiptText,
-  Ruler,
-  Search,
-  Settings,
-  ShieldCheck,
-  SlidersHorizontal,
-  Sprout,
-  Tags,
-  Tractor,
-  TrendingUp,
-  Truck,
-  Users,
-  Wallet,
-  Warehouse,
-  Workflow,
-  Wrench,
-  X,
-} from "lucide-react";
+import { ChevronRight, Folder, Search, X } from "lucide-react";
+import { ICONE_DO_MODULO } from "@/lib/icones/iconesDoSistema";
 import { createPageUrl } from "@/utils";
 import { flattenMenuPages, gruposDeTelas } from "@/lib/menuConfig";
 
 /**
- * Ícone de cada módulo (id do `menuConfig`). D-PROD-509: cada módulo e cada tela com um ícone só dele — nenhum
- * ícone repetido entre módulos e telas. O nome do ícone no `menuConfig` é o mesmo (site e app iguais, R14).
- * D-PROD-564: ícones mais claros para cada gestão — Manejo com a pegada (animais), Gestão Rural com a carteira
- * (o financeiro). O mesmo mapa serve o menu lateral do computador, os Módulos do celular, a busca e o tablet.
+ * Ícone de cada módulo (id do `menuConfig`), da biblioteca única (`@/lib/icones/iconesDoSistema`, D-PROD-565). O mesmo
+ * mapa serve o menu lateral do computador, os Módulos do celular e o tablet. D-PROD-565: telas e submenus vão só com
+ * texto (ícone só nos módulos, nas ações padrão e nos status); substitui os ícones por tela da D-PROD-509.
  */
-export const ICONE_MODULO = {
-  mapa: MapPinned,
-  manejo: PawPrint,
-  "suporte-mapa": PackageOpen,
-  "gestao-rural": Wallet,
-  patrimonio: Truck,
-  administracao: Settings,
-};
+export const ICONE_MODULO = Object.freeze(
+  Object.fromEntries(Object.entries(ICONE_DO_MODULO).map(([id, c]) => [id, c.web])),
+);
 
-/** Ícone de cada tela (url do `menuConfig`). */
-export const ICONE_TELA = {
-  MapaGeral: IconeMapa,
-  MapaCadastro: PencilRuler,
-  CadastroLotes: Fence,
-  LancarAtividade: ClipboardCheck, // D-PROD-540
-  ProcessosArea: CalendarRange, // ATIVIDADES-C
-  Bebedouros: Droplet,
-  CadastroSetores: LandPlot,
-  CategoriasManejo: Layers,
-  Estacoes: CloudSun, // D-PROD-188
-  Culturas: Sprout, // D-PROD-215
-  CurvasGanho: TrendingUp, // D-PROD-189
-  Formulacoes: FlaskConical, // D-PROD-203
-  Estoque: Boxes, // D-PROD-255
-  Produtos: Package,
-  LocaisEstoque: Warehouse,
-  Categorias: Tags,
-  Marcas: BadgeCheck,
-  UnidadesMedida: Ruler,
-  TiposAtividade: Wrench, // ATIVIDADES-A
-  ModelosProcesso: Workflow, // ATIVIDADES-B
-  GruposAtividades: FolderTree,
-  TiposTarefa: ListChecks,
-  LancamentosFinanceiros: ReceiptText,
-  Parceiros: Handshake,
-  CentrosCusto: Coins,
-  CentrosResultado: ChartPie,
-  NaturezasFinanceiras: ListTree,
-  // D-PROD-157/159/162 — Patrimônio e Frota: Abastecimentos (a bomba de combustível) e Bens.
-  Abastecimentos: Fuel,
-  BensPatrimoniais: Tractor,
-  Empresa: Building2,
-  Usuarios: Users,
-  Permissoes: ShieldCheck,
-  ConfiguracoesGerais: SlidersHorizontal,
-};
-
-/** Ícone de uma tela pela url (sem ícone próprio, a pasta). */
-export const iconeDaTela = (/** @type {string | null | undefined} */ url) => (url && ICONE_TELA[/** @type {keyof typeof ICONE_TELA} */ (url)]) || Folder;
 /** Ícone de um módulo pelo id (sem ícone próprio, a pasta). */
-export const iconeDoModulo = (/** @type {string | null | undefined} */ id) => (id && ICONE_MODULO[/** @type {keyof typeof ICONE_MODULO} */ (id)]) || Folder;
+export const iconeDoModulo = (/** @type {string | null | undefined} */ id) =>
+  /** @type {React.ComponentType<{ size?: number | string, className?: string }>} */ (
+    (id && ICONE_MODULO[/** @type {keyof typeof ICONE_MODULO} */ (id)]) || Folder
+  );
 
 const contarTelas = (n) => `${n} ${n === 1 ? "tela" : "telas"}`;
 
@@ -167,7 +81,6 @@ export default function MobileModulesView({ menuItems, moduloId, onModulo, modul
     : [];
 
   const linhaTela = (page, sub = null) => {
-    const Icon = iconeDaTela(page.url);
     const aberta = page.url === paginaAtualUrl;
     return (
       <Link
@@ -177,9 +90,6 @@ export default function MobileModulesView({ menuItems, moduloId, onModulo, modul
         aria-current={aberta ? "page" : undefined}
         className="mk-mods__row"
       >
-        <span className="mk-mods__row-icon" aria-hidden>
-          <Icon size={16} />
-        </span>
         <span className="mk-mods__row-label">
           {page.title}
           {sub ? <span className="mk-mods__row-sub">{sub}</span> : null}

@@ -141,20 +141,22 @@ const assinaturaDosProdutos = (linhas, ha, porId) =>
   JSON.stringify(linhas.map((l) => [l.produto_id, l.local_estoque_id, l.unidade, parseDecimalPtBR(quantidadeDaLinha(l, porId.get(String(l.produto_id)), ha)), l.lotes ?? null]));
 
 /**
- * @param {{ lancamento: any, dados: ReturnType<typeof import("./useLancarAtividadeDados").useLancarAtividadeDados>, fazenda: string, onFechar: () => void }} props
- *   `lancamento`: o que `montarLancamento` devolve (do planejamento, sem planejamento ou editar).
+ * @param {{ lancamento: any, dados: ReturnType<typeof import("./useLancarAtividadeDados").useLancarAtividadeDados>, fazenda: string, onFechar: () => void, onGravado?: (resposta: any) => void }} props
+ *   `lancamento`: o que `montarLancamento` devolve (do planejamento, sem planejamento ou editar). `onGravado` (D-PROD-565):
+ *   recebe o que o servidor devolveu (no planejamento, o processo atualizado), antes de fechar — a tela Planejamento
+ *   troca o processo aberto por ele.
  */
-export default function TelaLancarAtividade({ lancamento, dados, fazenda, onFechar }) {
+export default function TelaLancarAtividade({ lancamento, dados, fazenda, onFechar, onGravado }) {
   const editando = lancamento?.tipo === "editar";
   return (
     <LancLoteDialogo open={Boolean(lancamento)} onOpenChange={(v) => (v ? null : onFechar())} titulo={editando ? "Editar lançamento" : "Lançar atividade"} telaCheia largo>
-      {lancamento ? <CorpoDoLancamento key={lancamento.chave} lancamento={lancamento} dados={dados} fazenda={fazenda} onFechar={onFechar} /> : null}
+      {lancamento ? <CorpoDoLancamento key={lancamento.chave} lancamento={lancamento} dados={dados} fazenda={fazenda} onFechar={onFechar} onGravado={onGravado} /> : null}
     </LancLoteDialogo>
   );
 }
 
-/** @param {{ lancamento: any, dados: any, fazenda: string, onFechar: () => void }} props */
-function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar }) {
+/** @param {{ lancamento: any, dados: any, fazenda: string, onFechar: () => void, onGravado?: (resposta: any) => void }} props */
+function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) {
   const dialogo = useLancLoteDialogo();
   const queryClient = useQueryClient();
   const editando = lancamento.tipo === "editar";
@@ -214,6 +216,10 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar }) {
   const [maquinas, setMaquinas] = useState(maquinasFixas);
   const [pessoasFixas] = useState(() => maoDeObraInicial(apontamento));
   const [pessoas, setPessoas] = useState(pessoasFixas);
+  // D-PROD-565: só mostra o recurso que a etapa pede (o servidor recusa o resto); no editar, também o que já veio.
+  const pedeProdutos = etapa?.pede_produto === true || produtosFixos.length > 0;
+  const pedeMaquinas = etapa?.pede_maquina === true || maquinasFixas.length > 0;
+  const pedePessoas = etapa?.pede_mao_de_obra === true || pessoasFixas.length > 0;
   const [invalidos, setInvalidos] = useState(/** @type {string[]} */ ([]));
   const [erro, setErro] = useState(/** @type {string|null} */ (null));
   const [operationId] = useState(novaOperationId);
@@ -340,9 +346,9 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar }) {
 
   const repetir = () => {
     const r = montarRepeticao(lancamento.ultimo);
-    setProdutos(r.produtos.map((p) => ({ ...p, chave: novaChave("produto"), produto_id: String(p.produto_id), local_estoque_id: p.local_estoque_id ? String(p.local_estoque_id) : "", local_nome: "", lotes: null })));
-    setMaquinas(r.maquinas.map((m) => ({ ...m, chave: novaChave("maquina") })));
-    setPessoas(r.mao_de_obra.map((p) => ({ ...p, chave: novaChave("pessoa") })));
+    if (pedeProdutos) setProdutos(r.produtos.map((p) => ({ ...p, chave: novaChave("produto"), produto_id: String(p.produto_id), local_estoque_id: p.local_estoque_id ? String(p.local_estoque_id) : "", local_nome: "", lotes: null })));
+    if (pedeMaquinas) setMaquinas(r.maquinas.map((m) => ({ ...m, chave: novaChave("maquina") })));
+    if (pedePessoas) setPessoas(r.mao_de_obra.map((p) => ({ ...p, chave: novaChave("pessoa") })));
     setInvalidos([]);
   };
 
@@ -431,7 +437,10 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar }) {
     dados.salvar.mutate(
       { ...lancamento, ...onde_, dados: corpo },
       {
-        onSuccess: () => onFechar(),
+        onSuccess: (/** @type {any} */ resposta) => {
+          onGravado?.(resposta);
+          onFechar();
+        },
         onError: (/** @type {unknown} */ e) => {
           // D-PROD-561: o servidor recusa a hora inicial menor que a última lançada: a frase vai no campo da máquina.
           const det = /** @type {any} */ (e)?.details ?? null;
@@ -547,6 +556,7 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar }) {
         ) : null}
       </Cartao>
 
+      {pedeProdutos ? (
       <Cartao titulo={<>Produtos{produtos.length ? <span className="mk-ati__conta-tit">{produtos.length}</span> : null}</>} testId="atividade-produtos">
         {produtos.length ? (
           <div className="mk-ati__linhas">
@@ -572,7 +582,9 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar }) {
         )}
         <LancLoteAdicionar onClick={() => abrirItem("produtos", null)} testId="atividade-add-produto">Adicionar produto</LancLoteAdicionar>
       </Cartao>
+      ) : null}
 
+      {pedeMaquinas ? (
       <Cartao titulo={<>Máquinas{maquinas.length ? <span className="mk-ati__conta-tit">{maquinas.length}</span> : null}</>} testId="atividade-maquinas">
         {maquinas.length ? (
           <div className="mk-ati__linhas">
@@ -609,7 +621,9 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar }) {
         )}
         <LancLoteAdicionar onClick={() => abrirItem("maquinas", null)} disabled={maquinas.length >= MAQUINAS_MAX} testId="atividade-add-maquina">Adicionar máquina</LancLoteAdicionar>
       </Cartao>
+      ) : null}
 
+      {pedePessoas ? (
       <Cartao titulo={<>Mão de obra{pessoas.length ? <span className="mk-ati__conta-tit">{pessoas.length}</span> : null}</>} testId="atividade-pessoas">
         {pessoas.length ? (
           <div className="mk-ati__linhas">
@@ -637,6 +651,7 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar }) {
         )}
         <LancLoteAdicionar onClick={() => abrirItem("mao_de_obra", null)} disabled={pessoas.length >= MAO_DE_OBRA_MAX} testId="atividade-add-pessoa">Adicionar pessoa</LancLoteAdicionar>
       </Cartao>
+      ) : null}
 
       <CardObservacoes value={observacao} onChange={setObservacao} />
       {invalidos.length ? <LancLoteAviso tom="vermelho" role="alert" data-testid="atividade-faltando">Confira o que está marcado em vermelho.</LancLoteAviso> : null}

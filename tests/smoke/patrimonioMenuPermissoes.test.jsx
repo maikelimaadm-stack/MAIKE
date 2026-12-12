@@ -61,7 +61,8 @@ import {
 } from '@/lib/patrimonioPermissions';
 import { criarEstadoAbastecimentos, rotearAbastecimentos } from './fixtures/abastecimentosFakeCore.js';
 import { preencherTrator } from './fixtures/abastecimentosTela.jsx';
-import { ICONE_MODULO, ICONE_TELA } from '@/components/navigation/MobileModulesView';
+import { ICONE_MODULO } from '@/components/navigation/MobileModulesView';
+import { nomeDoIcone } from '@/lib/icones/iconesDoSistema';
 
 /** As duas telas na ordem do menu: [id, título, página]. D-PROD-564: o abastecimento (dia a dia) primeiro. */
 const TELAS = [
@@ -218,30 +219,20 @@ describe('PAT-M1 — SSOT de menu, páginas, escopo e ícones', () => {
       expect(idsDoMenu, id).not.toContain(id);
       expect(existsSync(`src/pages/${pagina}.jsx`), pagina).toBe(false);
     }
-    // Ícone do grupo no menu é um nome real do lucide (o mesmo componente do celular).
+    // D-PROD-565: o ícone do grupo vem da biblioteca única; o nome no menu é o do componente.
     expect(lucide[grupo.icon]).toBeTruthy();
-    expect(ICONE_MODULO[MODULO_PATRIMONIO]).toBe(lucide[grupo.icon]);
+    expect(nomeDoIcone(ICONE_MODULO[MODULO_PATRIMONIO])).toBe(grupo.icon);
     // Nenhuma outra seção do menu leva as telas de patrimônio.
     const fora = DEFAULT_MENU.filter((m) => m.id !== MODULO_PATRIMONIO).flatMap((m) => m.submenu.map((t) => t.id));
     expect(fora.some((id) => id.startsWith('pat-'))).toBe(false);
   });
 
-  it('ícones próprios no celular: grupo e as duas telas, distintos entre si e diferentes de Package', () => {
+  it('ícone próprio do grupo no celular; as telas ficam só com texto (D-PROD-565)', () => {
     expect(ICONE_MODULO[MODULO_PATRIMONIO]).toBeTruthy();
     expect(ICONE_MODULO[MODULO_PATRIMONIO]).not.toBe(lucide.Package);
     const outrosModulos = Object.entries(ICONE_MODULO).filter(([id]) => id !== MODULO_PATRIMONIO).map(([, icone]) => icone);
     expect(outrosModulos).not.toContain(ICONE_MODULO[MODULO_PATRIMONIO]);
-    for (const url of PAGINAS) {
-      expect(ICONE_TELA[url], url).toBeTruthy();
-      expect(ICONE_TELA[url], url).not.toBe(lucide.Package);
-      expect(ICONE_TELA[url], url).not.toBe(lucide.Folder);
-    }
-    expect(new Set(PAGINAS.map((u) => ICONE_TELA[u])).size).toBe(2);
-    // As telas removidas não têm ícone (nada sobra no celular).
-    for (const [, , pagina] of TELAS_REMOVIDAS) expect(ICONE_TELA[pagina], pagina).toBeUndefined();
-    // Abastecimentos: D-PROD-564 — a bomba de combustível (≠ a gota dos Bebedouros).
-    expect(ICONE_TELA.Abastecimentos).toBe(lucide.Fuel);
-    expect(ICONE_TELA.Abastecimentos).not.toBe(ICONE_TELA.Bebedouros);
+    expect(ICONE_MODULO[MODULO_PATRIMONIO]).toBe(lucide.Truck);
   });
 
   it('manifesto: as duas páginas permitidas, as quatro antigas fora; forbiddenDomains e entidades Base44 proibidas continuam intactos', () => {

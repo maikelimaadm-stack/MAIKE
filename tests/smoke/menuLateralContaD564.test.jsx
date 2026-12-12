@@ -10,7 +10,7 @@
  *   C1: a folha da conta do celular não tem Configurações Gerais; Trocar empresa e Tema abrem menus suspensos.
  *   D1: o menu do avatar do computador: nome e e-mail, Minha conta, Trocar empresa (submenu com ✓), Sincronização,
  *       Tema e Ajuda (submenus), Sair em vermelho; sem Configurações Gerais.
- *   I1: ícones únicos entre módulos e telas; toda tela do menu tem ícone próprio; o nome no menu é o do mapa.
+ *   I1: ícones únicos nos módulos (D-PROD-565: telas só com texto); o nome no menu é o do componente da biblioteca.
  */
 import React from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -20,7 +20,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as lucide from "lucide-react";
 import { DEFAULT_MENU, flattenMenuPages, gruposDeTelas } from "@/lib/menuConfig";
 import NavegacaoLateral from "@/components/navigation/NavegacaoLateral";
-import { ICONE_MODULO, ICONE_TELA } from "@/components/navigation/MobileModulesView";
+import { ICONE_MODULO } from "@/components/navigation/MobileModulesView";
+import { nomeDoIcone } from "@/lib/icones/iconesDoSistema";
+import IconeGado from "@/lib/icones/IconeGado";
 
 const estado = vi.hoisted(() => ({ largura: 390 }));
 
@@ -154,7 +156,7 @@ describe("D-PROD-564 — menu lateral do computador", () => {
     expect([...telas.querySelectorAll('[role="group"]')].map((g) => g.getAttribute("aria-label"))).toEqual(["Rotina", "Cadastros"]);
     const rotina = /** @type {HTMLElement} */ (telas.querySelector('[role="group"][aria-label="Rotina"]'));
     expect([...rotina.querySelectorAll("a")].map((a) => a.textContent)).toEqual(["Entrada de animais", "Atividades", "Planejamento", "Bebedouros"]);
-    for (const link of telas.querySelectorAll("a")) expect(link.querySelector("svg")).not.toBeNull();
+    for (const link of telas.querySelectorAll("a")) expect(link.querySelector("svg")).toBeNull(); // D-PROD-565: tela só com texto
     // abrir e fechar
     const mapa = /** @type {HTMLElement} */ (nav.querySelector('[data-modulo="mapa"]'));
     await clicar(mapa);
@@ -285,21 +287,16 @@ describe("D-PROD-564 — a conta", () => {
 });
 
 describe("D-PROD-564 — ícones e ordem do menu", () => {
-  it("I1: ícones únicos; toda tela do menu tem o seu; o nome no menu é o mesmo componente", () => {
+  // D-PROD-565: ícone só nos módulos, nas ações e nos status (biblioteca única); telas só com texto.
+  it("I1: ícones únicos nos módulos; o nome no menu é o mesmo componente; o gado no Manejo", () => {
     const modulos = Object.values(ICONE_MODULO);
-    const telas = Object.values(ICONE_TELA);
-    expect(new Set([...modulos, ...telas]).size).toBe(modulos.length + telas.length);
-    for (const pagina of flattenMenuPages(DEFAULT_MENU)) {
-      expect(ICONE_TELA[/** @type {keyof typeof ICONE_TELA} */ (pagina.url)], pagina.url).toBeTruthy();
-      expect(ICONE_TELA[/** @type {keyof typeof ICONE_TELA} */ (pagina.url)], pagina.url).not.toBe(lucide.Folder);
-    }
+    expect(new Set(modulos).size).toBe(modulos.length);
     for (const modulo of DEFAULT_MENU) {
-      expect(ICONE_MODULO[/** @type {keyof typeof ICONE_MODULO} */ (modulo.id)]).toBe(lucide[/** @type {keyof typeof lucide} */ (modulo.icon)]);
+      expect(nomeDoIcone(ICONE_MODULO[/** @type {keyof typeof ICONE_MODULO} */ (modulo.id)])).toBe(modulo.icon);
     }
-    // ícones mais claros das gestões
-    expect(ICONE_MODULO.manejo).toBe(lucide.PawPrint);
-    expect(ICONE_MODULO["gestao-rural"]).toBe(lucide.Wallet);
-    expect(ICONE_TELA.Abastecimentos).toBe(lucide.Fuel);
+    expect(ICONE_MODULO.manejo).toBe(IconeGado);
+    expect(ICONE_MODULO["gestao-rural"]).toBe(lucide.Banknote);
+    expect(ICONE_MODULO.mapa).toBe(lucide.Map);
   });
 
   it("I2: as telas do dia a dia primeiro, os grupos contíguos; ids e urls continuam os mesmos", () => {

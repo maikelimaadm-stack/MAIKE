@@ -1,8 +1,7 @@
 /**
  * D-PROD-509 — o proprietário: os Módulos continuam em cards, "mas os ícones tem que ser diferente".
  *
- *  I1. Cada módulo tem um ícone só dele, e nenhum módulo repete o ícone de uma tela.
- *  I2. Cada tela tem um ícone só dele.
+ *  I1. Cada módulo tem um ícone só dele (D-PROD-565: as telas vão só com texto).
  *  I3. O nome do ícone no menu é o mesmo componente do celular (site e app iguais, R14).
  *  I4. Os Módulos continuam em cards: a grade mostra o ícone novo de cada módulo.
  */
@@ -10,23 +9,20 @@ import React from "react";
 import { describe, expect, it } from "vitest";
 import { render } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import * as lucide from "lucide-react";
-import MobileModulesView, { ICONE_MODULO, ICONE_TELA } from "@/components/navigation/MobileModulesView";
+import MobileModulesView, { ICONE_MODULO } from "@/components/navigation/MobileModulesView";
+import { nomeDoIcone } from "@/lib/icones/iconesDoSistema";
 import { DEFAULT_MENU } from "@/lib/menuConfig";
 
 describe("D-PROD-509 — ícones dos Módulos", () => {
-  it("I1/I2: nenhum ícone repetido entre módulos e telas", () => {
+  // D-PROD-565: ícone só nos módulos (as telas vão só com texto); cada módulo continua com um ícone só dele.
+  it("I1: nenhum ícone repetido entre os módulos", () => {
     const modulos = Object.values(ICONE_MODULO);
-    const telas = Object.values(ICONE_TELA);
     expect(new Set(modulos).size).toBe(modulos.length);
-    expect(new Set(telas).size).toBe(telas.length);
-    for (const icone of modulos) expect(telas).not.toContain(icone);
   });
 
-  it("I3: o ícone de cada módulo no menu é o mesmo do celular", () => {
+  it("I3: o nome do ícone no menu é o do componente da biblioteca", () => {
     for (const modulo of DEFAULT_MENU) {
-      expect(lucide[/** @type {keyof typeof lucide} */ (modulo.icon)], modulo.id).toBeTruthy();
-      expect(ICONE_MODULO[/** @type {keyof typeof ICONE_MODULO} */ (modulo.id)], modulo.id).toBe(lucide[/** @type {keyof typeof lucide} */ (modulo.icon)]);
+      expect(nomeDoIcone(ICONE_MODULO[/** @type {keyof typeof ICONE_MODULO} */ (modulo.id)]), modulo.id).toBe(modulo.icon);
     }
   });
 

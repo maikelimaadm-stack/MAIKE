@@ -500,6 +500,19 @@
   font-size: 12px;
 }
 
+/* D-PROD-565 (R16): o voltar ao passo 1 da suplementação — a seta à esquerda, o resumo do passo ao lado. */
+.mk-ll__opcao--voltar {
+  justify-content: flex-start;
+}
+.mk-ll__opcao--voltar > span:last-child {
+  color: var(--mkq-334155, var(--ds-texto-forte));
+  font-size: 13px;
+}
+.mk-ll__opcao-seta {
+  flex: 0 0 auto;
+  color: var(--ds-texto-2);
+}
+
 /* Opção com explicação longa (D-PROD-222, sobra do ciclo anterior): o título em cima e a explicação
    embaixo, quebrando linha — nunca mais larga que o diálogo. */
 .mk-ll__opcao--coluna {
