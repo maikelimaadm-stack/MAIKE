@@ -39,6 +39,7 @@ import { useTema } from "@/lib/tema";
 import { abasParaOSistema } from "@/lib/nativo/abasNativasIos";
 import { useAbasNativasIos } from "@/lib/nativo/useAbasNativasIos";
 import { useTopoNativoIos } from "@/lib/nativo/useTopoNativoIos";
+import { definirGuardaDoMenuDoTopo } from "@/lib/nativo/topoNativoIos";
 import { useListaDoSistema } from "@/lib/nativo/listaDoSistema";
 import { abrirDadosOffline } from "@/components/offline/DadosOffline";
 import BotaoSincronizacao from "@/components/offline/BotaoSincronizacao";
@@ -521,8 +522,23 @@ function LayoutShell({ children, currentPageName }) {
       openPermissionDialog("Ação bloqueada", `Você não tem permissão para ${ACTION_LABELS[action]} nesta tela.`);
     };
 
+    // D-PROD-567: a escolha no menu "⋯" da barra do sistema (iPhone) não é um clique na página: a mesma conferência,
+    // pelo título do item.
+    const guardaDoTopo = (/** @type {string} */ rotulo, /** @type {HTMLElement | null} */ botao) => {
+      if (botao?.closest?.("[data-permissao-explicita]")) return true;
+      const action = detectPermissionAction(rotulo || "");
+      if (!action) return true;
+      if (canPerformAction(normalizedPermissions, currentMenuPage.id, currentMenuPage.moduleId, action)) return true;
+      openPermissionDialog("Ação bloqueada", `Você não tem permissão para ${ACTION_LABELS[action]} nesta tela.`);
+      return false;
+    };
+    const desfazerGuardaDoTopo = definirGuardaDoMenuDoTopo(guardaDoTopo);
+
     document.addEventListener("click", handleBlockedActions, true);
-    return () => document.removeEventListener("click", handleBlockedActions, true);
+    return () => {
+      document.removeEventListener("click", handleBlockedActions, true);
+      desfazerGuardaDoTopo();
+    };
   }, [currentMenuPage, normalizedPermissions]);
 
   const allPages = getAllPages(menuItemsFiltered);

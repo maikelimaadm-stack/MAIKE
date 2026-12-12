@@ -218,14 +218,49 @@ export function acionar(alvo) {
 }
 
 /**
- * A escolha num menu da barra do sistema.
+ * D-PROD-567 — a guarda das escolhas no menu da barra do sistema. A escolha não passa por um clique na página (vai
+ * direto a `aoEscolher`), então a guarda de permissão da página não a vê: quem cuida da permissão (o `Layout`)
+ * registra aqui a mesma conferência. Ela recebe o título do item e o botão da página que abriu o menu, e devolve
+ * `false` para barrar (e avisar).
+ * @typedef {(rotulo: string, botao: HTMLElement | null) => boolean} GuardaDoMenuDoTopo
+ */
+/** @type {GuardaDoMenuDoTopo | null} */
+let guardaDoMenu = null;
+
+/**
+ * Registra a guarda das escolhas do menu da barra do sistema.
+ * @param {GuardaDoMenuDoTopo} guarda
+ * @returns {() => void} desfaz
+ */
+export function definirGuardaDoMenuDoTopo(guarda) {
+  guardaDoMenu = guarda;
+  return () => {
+    if (guardaDoMenu === guarda) guardaDoMenu = null;
+  };
+}
+
+/** O item do menu (também num submenu), pelo id. @param {ItemDeMenu[] | undefined} itens @param {string} id @returns {ItemDeMenu | null} */
+const itemDoMenu = (itens, id) => {
+  for (const i of Array.isArray(itens) ? itens : []) {
+    if (i.id === id) return i;
+    const filho = itemDoMenu(i.filhos, id);
+    if (filho) return filho;
+  }
+  return null;
+};
+
+/**
+ * A escolha num menu da barra do sistema. D-PROD-567: passa antes pela guarda de permissão (a mesma da página).
  * @param {Map<string, HTMLElement>} alvos
  * @param {string} botao id do botão (ou "titulo")
  * @param {string} item id do item
  */
 export function escolher(alvos, botao, item) {
-  const menu = menuDoTopo(alvos.get(botao)?.getAttribute("data-topo-menu"));
+  const alvo = alvos.get(botao) ?? null;
+  const menu = menuDoTopo(alvo?.getAttribute("data-topo-menu"));
   if (!menu) return false;
+  const escolhido = itemDoMenu(menu.itens, item);
+  if (guardaDoMenu && escolhido && guardaDoMenu(escolhido.titulo, alvo) === false) return true;
   menu.aoEscolher(item);
   return true;
 }

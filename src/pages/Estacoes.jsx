@@ -25,6 +25,7 @@ import {
 } from "@/services/estacaoCadastroService";
 import { useCadastroBase1FullListController } from "@/hooks/useCadastroBase1FullListController";
 import { useEmpresaRealSelecionadaId } from "@/hooks/useGestaoSessao";
+import { useAcoesDaTela } from "@/components/processos-area/useAcoesDaTela";
 import { invalidarCachesDoMapa } from "@/components/mapa/invalidarCachesMapa";
 import { useCacheDoMapa } from "@/hooks/useForragemDaFazenda";
 import { useDiaCivil } from "@/hooks/useDiaCivil";
@@ -45,7 +46,12 @@ export default function Estacoes() {
   const empresaId = useEmpresaRealSelecionadaId();
   const submitRef = useRef(/** @type {(data: object) => void} */ (() => {}));
   const deleteRef = useRef(/** @type {(ids: string[]) => void} */ (() => {}));
+  // D-PROD-567: os botões de gravar seguem a permissão da tela (`pec-estacoes`, a mesma guarda do servidor).
+  const acoesDaConta = useAcoesDaTela("pec-estacoes");
   const podeGravar = Boolean(empresaId);
+  const podeCriar = podeGravar && acoesDaConta.criar;
+  const podeEditar = podeGravar && acoesDaConta.editar;
+  const podeExcluir = podeGravar && acoesDaConta.excluir;
 
   // D-PROD-490: a marcação que vale hoje, pela mesma lista e o mesmo dia da fazenda que o mapa usa.
   const { data: empresas = [] } = useQuery({
@@ -245,10 +251,11 @@ export default function Estacoes() {
       controller={screenController}
       listErrorMessage={listErrorMessage}
       listBanner={aviso}
-      showCreate={podeGravar}
-      showDuplicate={podeGravar}
-      showEdit={podeGravar}
-      showDelete={podeGravar}
+      permissaoExplicita
+      showCreate={podeCriar}
+      showDuplicate={podeCriar}
+      showEdit={podeEditar}
+      showDelete={podeExcluir}
       deleteDialog={{
         title: "Confirmar exclusão",
         descriptionOne: "Deseja realmente excluir esta estação?",

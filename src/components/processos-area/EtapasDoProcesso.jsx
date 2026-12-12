@@ -26,13 +26,14 @@ const naOrdem = (etapas) =>
   [...(Array.isArray(etapas) ? etapas : [])].sort((a, b) => Number(a?.ordem ?? 0) - Number(b?.ordem ?? 0));
 
 /**
+ * D-PROD-567: cada ação é opcional — sem o manipulador, o botão dela não aparece (a permissão da conta).
  * @typedef {{
- *   onLancar: (etapa: any) => void,
- *   onPular: (etapa: any) => void,
- *   onReabrir: (etapa: any) => void,
- *   onDesfazerPulo: (etapa: any) => void,
- *   onEditarApontamento: (etapa: any, apontamento: any) => void,
- *   onExcluirApontamento: (etapa: any, apontamento: any) => void,
+ *   onLancar?: (etapa: any) => void,
+ *   onPular?: (etapa: any) => void,
+ *   onReabrir?: (etapa: any) => void,
+ *   onDesfazerPulo?: (etapa: any) => void,
+ *   onEditarApontamento?: (etapa: any, apontamento: any) => void,
+ *   onExcluirApontamento?: (etapa: any, apontamento: any) => void,
  *   onProdutosPrevistos?: (etapa: any) => void,
  * }} AcoesDasEtapas
  */
@@ -127,8 +128,9 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
   const ehProxima = (/** @type {any} */ etapa) =>
     proximaId !== null ? String(etapa?.id) === String(proximaId) : proximaOrdem !== null && Number(etapa?.ordem) === Number(proximaOrdem);
   const proxima = etapas.find(ehProxima) ?? null;
-  const podeEditar = Boolean(acoes) && processo?.pode_editar_apontamentos === true;
-  const podeExcluir = Boolean(acoes) && processo?.pode_excluir_apontamentos === true;
+  // D-PROD-567: cada ação só aparece com o seu manipulador (a tela tira o que a permissão da conta não deixa).
+  const podeEditar = Boolean(acoes?.onEditarApontamento) && processo?.pode_editar_apontamentos === true;
+  const podeExcluir = Boolean(acoes?.onExcluirApontamento) && processo?.pode_excluir_apontamentos === true;
   const areaTrabalhada = processo?.area_trabalhada_ha;
   // ATIVIDADES-F1 — o servidor só manda os valores a quem pode ver custo.
   const comCusto = Boolean(processo?.custo && typeof processo.custo === "object");
@@ -146,13 +148,13 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
   return (
     <section className="col-span-12 min-w-0" aria-label="Etapas do planejamento" data-testid="processo-area-etapas">
       {comCusto ? <ResumoDoCusto custo={processo.custo} /> : null}
-      {acoes && proxima?.pode?.lancar ? (
+      {acoes?.onLancar && proxima?.pode?.lancar ? (
         <div className="mb-2 flex min-w-0 flex-wrap items-center gap-2">
           <button
             type="button"
             className={`tb-btn tb-btn-green ${BOTAO_TOQUE} max-lg:w-full`}
             disabled={ocupado}
-            onClick={() => acoes.onLancar(proxima)}
+            onClick={() => acoes.onLancar?.(proxima)}
             data-testid="processo-lancar-proxima"
           >
             Lançar {proxima.tipo_atividade_nome || "próxima etapa"}
@@ -238,34 +240,34 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
                     {acoes ? (
                       <td className="py-1">
                         <div className="flex flex-wrap justify-end gap-1">
-                          {pode.lancar ? (
+                          {pode.lancar && acoes.onLancar ? (
                             <button
                               type="button"
                               className={`${BOTAO_LINHA} tb-btn-green`}
                               disabled={ocupado}
-                              onClick={() => acoes.onLancar(etapa)}
+                              onClick={() => acoes.onLancar?.(etapa)}
                               data-testid={`processo-etapa-${n}-lancar`}
                             >
                               Lançar
                             </button>
                           ) : null}
-                          {pode.pular ? (
+                          {pode.pular && acoes.onPular ? (
                             <button
                               type="button"
                               className={BOTAO_LINHA}
                               disabled={ocupado}
-                              onClick={() => acoes.onPular(etapa)}
+                              onClick={() => acoes.onPular?.(etapa)}
                               data-testid={`processo-etapa-${n}-pular`}
                             >
                               Pular
                             </button>
                           ) : null}
-                          {pode.reabrir ? (
+                          {pode.reabrir && acoes.onReabrir ? (
                             <button
                               type="button"
                               className={BOTAO_LINHA}
                               disabled={ocupado}
-                              onClick={() => acoes.onReabrir(etapa)}
+                              onClick={() => acoes.onReabrir?.(etapa)}
                               data-testid={`processo-etapa-${n}-reabrir`}
                             >
                               Reabrir
@@ -282,12 +284,12 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
                               Produtos previstos
                             </button>
                           ) : null}
-                          {pode.desfazer_pulo ? (
+                          {pode.desfazer_pulo && acoes.onDesfazerPulo ? (
                             <button
                               type="button"
                               className={BOTAO_LINHA}
                               disabled={ocupado}
-                              onClick={() => acoes.onDesfazerPulo(etapa)}
+                              onClick={() => acoes.onDesfazerPulo?.(etapa)}
                               data-testid={`processo-etapa-${n}-desfazer-pulo`}
                             >
                               Desfazer pulo
@@ -357,7 +359,7 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
                                           type="button"
                                           className={BOTAO_LINHA}
                                           disabled={ocupado}
-                                          onClick={() => acoes?.onEditarApontamento(etapa, a)}
+                                          onClick={() => acoes?.onEditarApontamento?.(etapa, a)}
                                           data-testid={`processo-etapa-${n}-apontamento-${k}-editar`}
                                         >
                                           Editar
@@ -368,7 +370,7 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
                                           type="button"
                                           className={`${BOTAO_LINHA} tb-btn-red`}
                                           disabled={ocupado}
-                                          onClick={() => acoes?.onExcluirApontamento(etapa, a)}
+                                          onClick={() => acoes?.onExcluirApontamento?.(etapa, a)}
                                           data-testid={`processo-etapa-${n}-apontamento-${k}-excluir`}
                                         >
                                           Excluir
