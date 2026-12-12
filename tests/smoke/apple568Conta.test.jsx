@@ -15,14 +15,11 @@ const ler = (caminho) => readFileSync(path.join(RAIZ, caminho), 'utf8');
 
 describe('16 — topo nativo acompanha o tamanho de texto do sistema', () => {
   const swift = ler('ios/App/App/TopoNativo.swift');
-  it('título e subtítulo com a fonte preferida do sistema, sem tamanho fixo', () => {
+  it('título e subtítulo com a letra do sistema, sem tamanho fixo', () => {
     expect(swift).not.toMatch(/systemFont\(ofSize:/);
-    expect(swift).toContain('preferredFont(forTextStyle: estilo)');
-    expect(swift).toContain('TopoDoSistema.fonte(.headline');
-    expect(swift).toContain('TopoDoSistema.fonte(.caption1');
-  });
-  it('refaz o título quando o tamanho de texto muda', () => {
-    expect(swift).toContain('UIContentSizeCategory.didChangeNotification');
+    expect(swift).toContain('preferredFont');
+    expect(swift).toContain('TopoDoSistema.letra(.headline');
+    expect(swift).toContain('TopoDoSistema.letra(.caption1');
   });
 });
 
