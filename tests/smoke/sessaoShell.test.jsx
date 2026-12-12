@@ -18,8 +18,8 @@
  * ausência de fallback.
  *
  * O que **não** mudou: as configurações públicas continuam vindo do provider
- * (dados que ainda não migraram), e `PageNotFound` continua lendo o usuário
- * pelo service.
+ * (dados que ainda não migraram). Desde a D-PROD-568 a `PageNotFound` não lê
+ * mais o usuário: a nota de administrador saiu.
  */
 
 import React from 'react';
@@ -522,30 +522,18 @@ describe('P404 — página não encontrada', () => {
     expect(document.body.textContent).not.toMatch(/\bAI\b|Go Home/);
   });
 
-  it('P404-2 — o botão leva ao Mapa Geral', async () => {
+  it('P404-2 — o botão volta ao início', async () => {
     montar404();
-    expect(await screen.findByRole('button', { name: /Mapa Geral/i })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Voltar ao início' })).toBeInTheDocument();
   });
 
-  it('P404-3 — a checagem de sessão passa pelo service', async () => {
-    montar404();
-    await waitFor(() => expect(sessionService.verificarAutenticacao).toHaveBeenCalled());
-  });
-
-  it('P404-4 — nota de administrador só aparece para admin autenticado', async () => {
+  it('P404-3 (D-PROD-568) — sem o número do erro e sem nota de administrador', async () => {
     sessionService.verificarAutenticacao.mockResolvedValue({
       autenticado: true, usuario: { role: 'admin' }, precisaAutenticar: false,
     });
     montar404();
-    expect(await screen.findByText('Nota para o administrador')).toBeInTheDocument();
-  });
-
-  it('P404-5 — usuário comum não vê a nota', async () => {
-    sessionService.verificarAutenticacao.mockResolvedValue({
-      autenticado: true, usuario: { role: 'user' }, precisaAutenticar: false,
-    });
-    montar404();
     await screen.findByText('Página não encontrada');
+    expect(document.body.textContent).not.toMatch(/404/);
     expect(screen.queryByText('Nota para o administrador')).toBeNull();
   });
 });

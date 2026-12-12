@@ -265,7 +265,7 @@ export default function MinhaConta() {
       const novoDono = resposta?.dono?.nome || "o novo dono";
       setSucessoTransferencia(
         resposta?.destino_promovido_a_administrador
-          ? `A propriedade da organização foi transferida para ${novoDono}. Ele passou a ser administrador.`
+          ? `A propriedade da organização foi transferida para ${novoDono}, que passou a ser administrador.`
           : `A propriedade da organização foi transferida para ${novoDono}.`
       );
       setDestinoId(NENHUM_DESTINO);
@@ -419,7 +419,7 @@ export default function MinhaConta() {
 
   const textoTransferir = (
     <p className="mk-fm__explica">
-      O novo dono passa a responder pela organização. Se ele ainda não for administrador, passa a ser administrador.
+      O novo dono passa a responder pela organização. Se a pessoa ainda não for administradora, passa a ser.
       Você continua administrador.
     </p>
   );

@@ -83,7 +83,7 @@ const PaginaLegal = ({ atual, titulo, autenticado, children }) => {
           </Link>
         </div>
         <nav aria-label="Páginas legais" className="mx-auto max-w-3xl px-4 pb-3 sm:px-6">
-          <ul className="flex flex-wrap gap-2">
+          <ul className="flex flex-wrap gap-x-2 gap-y-3">
             {PAGINAS_LEGAIS.map((pagina) => {
               const ativa = pagina.slug === atual;
               return (
@@ -91,7 +91,7 @@ const PaginaLegal = ({ atual, titulo, autenticado, children }) => {
                   <Link
                     to={`/${pagina.slug}`}
                     aria-current={ativa ? 'page' : undefined}
-                    className={`inline-flex h-8 items-center rounded-full px-3 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#40de63] ${
+                    className={`relative inline-flex h-8 items-center rounded-full px-3 after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-[''] text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#40de63] ${
                       ativa
                         ? 'bg-[#16a34a] text-white'
                         : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-800'

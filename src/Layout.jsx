@@ -99,6 +99,18 @@ const FIXED_MOBILE_NAV_ITEMS = [
 
 
 
+/**
+ * D-PROD-568: as abas que aparecem na barra de baixo (e no trilho do tablet): Início e Módulos sempre; as outras só
+ * com permissão para a tela.
+ * @template {{ id: string, url: string | null }} T
+ * @param {T[]} abas
+ * @param {(url: string) => boolean} temAcesso
+ * @returns {T[]}
+ */
+export function abasVisiveis(abas, temAcesso) {
+  return abas.filter((aba) => !aba.url || aba.id === "inicio" || temAcesso(aba.url));
+}
+
 /** D-PROD-294: item do menu tipado (o DropdownMenuItem do ui não declara props). */
 /** @type {React.ComponentType<any>} */ const ItemDoMenu = DropdownMenuItem;
 /** D-PROD-462: grupo e opção do seletor de tema, tipados como o ItemDoMenu. */
@@ -632,16 +644,21 @@ function LayoutShell({ children, currentPageName }) {
 
   const mobileHeaderBorder = mobileMenuOpen || !shellMobile.listChrome || Boolean(mobileRecord?.editing);
   const mostrarNavInferior = !mobileRecord;
+  // D-PROD-568: aba de tela sem permissão some da barra (Início e Módulos ficam sempre), como no app de referência.
+  const abasDaBarra = React.useMemo(
+    () => abasVisiveis(FIXED_MOBILE_NAV_ITEMS, (url) => allowedMobilePageUrls.has(url)),
+    [allowedMobilePageUrls]
+  );
   // D-PROD-480: no iPhone a barra de baixo é a do sistema, com as mesmas abas, a mesma trava e os mesmos destinos.
   const navInferiorRef = useRef(null);
   const abasDoSistema = React.useMemo(
-    () => abasParaOSistema(FIXED_MOBILE_NAV_ITEMS, (url) => allowedMobilePageUrls.has(url)),
-    [allowedMobilePageUrls]
+    () => abasParaOSistema(abasDaBarra, (url) => allowedMobilePageUrls.has(url)),
+    [abasDaBarra, allowedMobilePageUrls]
   );
   // Fora das telas da barra (uma tela de um módulo), a marca fica em Módulos: a barra do sistema sempre marca uma aba.
   const abaAtivaDoSistema = mobileMenuOpen ?
   "__modulos" :
-  FIXED_MOBILE_NAV_ITEMS.find((page) => page.url && location.pathname === createPageUrl(page.url))?.id ?? "__modulos";
+  abasDaBarra.find((page) => page.url && location.pathname === createPageUrl(page.url))?.id ?? "__modulos";
   const tocarAbaDoSistema = (id) => {
     const page = FIXED_MOBILE_NAV_ITEMS.find((item) => item.id === id);
     if (!page) return;
@@ -1124,7 +1141,7 @@ function LayoutShell({ children, currentPageName }) {
         aoClicarMenu={aoClicarMenu} />
       {/* Tablet: barra lateral com os mesmos destinos da barra inferior do celular */}
       <nav aria-label="Navegação lateral" className="mk-rail hidden md:flex lg:hidden">
-        {FIXED_MOBILE_NAV_ITEMS.map((page) => {
+        {abasDaBarra.map((page) => {
           const Icon = page.Icon;
           if (!page.url) {
             return (
@@ -1240,7 +1257,7 @@ function LayoutShell({ children, currentPageName }) {
         aria-label="Navegação inferior"
         aria-hidden={barraDoSistema ? true : undefined}
         className={`fixed bottom-0 inset-x-0 md:hidden z-[45] mk-tabbar${barraDoSistema ? " mk-tabbar--nativa" : ""}`}>
-          {FIXED_MOBILE_NAV_ITEMS.map((page) => {
+          {abasDaBarra.map((page) => {
           const Icon = page.Icon;
           if (!page.url) {
             return (

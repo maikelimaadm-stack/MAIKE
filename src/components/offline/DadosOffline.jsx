@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, AlertTriangle, WifiOff, CloudDownload, CloudUpload } from 'lucide-react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { Dialog, DialogContent as DialogContentUi } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
 import MobileSheet, { useCelular } from '@/components/common/MobileSheet';
 import { useAuth } from '@/lib/AuthContext';
 import { useEmpresaSelecionadaId } from '@/hooks/useEmpresaSelecionadaId';
@@ -62,7 +63,8 @@ export const haQuantoTempo = (ms, agora = Date.now()) => {
  * - D-PROD-526 (modelo C3 aprovado pelo proprietário): no celular é a folha da página com "Concluído"; no computador,
  *   a janela. Em cima, o cartão do estado com o anel da porcentagem e os três números (Para enviar · Última ·
  *   Atenção); embaixo, a fila em dois grupos (`FilaDeEnvio`). Sem botão no pé e sem as etapas do que vem do servidor:
- *   o andamento aparece no topo do app (`SincroniaNoTopo`), e tocar no cartão do estado é o "Sincronizar agora".
+ *   o andamento aparece no topo do app (`SincroniaNoTopo`).
+ * - D-PROD-568: "Sincronizar agora" é um botão à vista, logo abaixo do cartão (antes só tocando no cartão).
  *   A janela fecha a qualquer momento; a sincronização continua por baixo.
  */
 export default function DadosOffline() {
@@ -290,7 +292,7 @@ function PainelDaSincronizacao({ baixando, progresso, resultado, ultima, ultimaL
       fase: 'sem-dados',
       centro: <CloudDownload size={22} aria-hidden />,
       titulo: 'Dados ainda não baixados',
-      frase: 'Toque para baixar os dados para usar sem internet.',
+      frase: 'Baixe os dados para usar sem internet.',
       arco: 0,
     };
   } else if ((resultado && !resultado.ok) || naoVieram > 0) {
@@ -298,7 +300,7 @@ function PainelDaSincronizacao({ baixando, progresso, resultado, ultima, ultimaL
       fase: 'incompleto',
       centro: <AlertTriangle size={22} aria-hidden />,
       titulo: 'Parte dos dados não veio',
-      frase: `Sincronizado ${ultimaVez}, mas ${naoVieram || resultado?.falhas || 1} item(ns) não vieram. Toque para tentar de novo.`,
+      frase: `Sincronizado ${ultimaVez}, mas ${naoVieram || resultado?.falhas || 1} item(ns) não vieram.`,
       arco: 100,
     };
   } else {
@@ -307,18 +309,23 @@ function PainelDaSincronizacao({ baixando, progresso, resultado, ultima, ultimaL
       fase: 'pronto',
       centro: falta > 0 ? <CloudUpload size={22} aria-hidden /> : <Check size={24} aria-hidden />,
       titulo: falta > 0 ? 'Falta enviar' : 'Tudo em dia',
-      frase: `Sincronizado ${ultimaVez}. Toque para sincronizar agora.`,
+      frase: `Sincronizado ${ultimaVez}.`,
       arco: falta > 0 ? 0 : 100,
     };
   }
-  const podeTocar = !sincronizando && !semInternet;
-  const Cabeca = podeTocar ? 'button' : 'div';
+  const podeSincronizar = !sincronizando && !semInternet;
+  const rotuloDoBotao = sincronizando
+    ? 'Sincronizando…'
+    : estado.fase === 'sem-dados'
+      ? 'Baixar dados'
+      : estado.fase === 'incompleto'
+        ? 'Tentar de novo'
+        : 'Sincronizar agora';
 
   return (
     <div className="mk-sinc">
       <div className="mk-sinc__cartao">
-        <Cabeca
-          {...(podeTocar ? { type: 'button', onClick: aoSincronizar, 'aria-label': `${estado.titulo}. Sincronizar agora`, 'data-testid': 'sincronizar-agora' } : {})}
+        <div
           className="mk-sinc__estado"
           data-fase={estado.fase}
           aria-live="polite"
@@ -347,7 +354,7 @@ function PainelDaSincronizacao({ baixando, progresso, resultado, ultima, ultimaL
             <span className="mk-sinc__titulo" data-testid="sincronizacao-conexao">{estado.titulo}</span>
             <span className="mk-sinc__frase">{estado.frase}</span>
           </span>
-        </Cabeca>
+        </div>
         <div className="mk-sinc__totais">
           <span className="mk-sinc__total">
             <span className="mk-sinc__total-rotulo">Para enviar</span>
@@ -363,6 +370,16 @@ function PainelDaSincronizacao({ baixando, progresso, resultado, ultima, ultimaL
           </span>
         </div>
       </div>
+
+      <Button
+        type="button"
+        className="w-full min-h-[44px]"
+        disabled={!podeSincronizar}
+        onClick={aoSincronizar}
+        data-testid="sincronizar-agora"
+      >
+        {rotuloDoBotao}
+      </Button>
 
       {resultado && !sincronizando ? (
         <p className="mk-sinc__aviso" role="status" data-ok={resultado.ok ? '' : undefined} data-falhou={resultado.ok ? undefined : ''}>

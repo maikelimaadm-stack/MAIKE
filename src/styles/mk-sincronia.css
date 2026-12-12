@@ -55,8 +55,6 @@
   text-align: left;
   font: inherit;
 }
-button.mk-sinc__estado { cursor: pointer; }
-button.mk-sinc__estado:active { background: var(--ds-superficie-2); }
 .mk-sinc__anel {
   position: relative;
   flex: 0 0 64px;
@@ -137,6 +135,7 @@ button.mk-sinc__estado:active { background: var(--ds-superficie-2); }
 .mk-sinc__grupo-seta { color: var(--ds-texto-3); transition: transform 200ms ease; }
 .mk-sinc__grupo-abre[aria-expanded="true"] .mk-sinc__grupo-seta { transform: rotate(180deg); }
 .mk-sinc__enviar {
+  position: relative;
   flex: 0 0 auto;
   height: 32px;
   padding: 0 12px;
@@ -148,6 +147,17 @@ button.mk-sinc__estado:active { background: var(--ds-superficie-2); }
   font-weight: 600;
 }
 .mk-sinc__enviar:disabled { color: var(--ds-botao-off-texto); }
+/* Alvo de toque de 44px (D-PROD-568): o botão fica do mesmo tamanho, a área que recebe o toque cresce. */
+.mk-sinc__enviar::after,
+.mk-sinc__acao::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 44px;
+  transform: translateY(-50%);
+}
 
 .mk-sinc__lista { list-style: none; margin: 0; padding: 0; }
 .mk-sinc__item { border-top: 1px solid var(--ds-linha); }
@@ -200,6 +210,7 @@ button.mk-sinc__estado:active { background: var(--ds-superficie-2); }
 .mk-sinc__detalhes dd { margin: 0; color: var(--ds-texto); overflow-wrap: anywhere; }
 .mk-sinc__acoes { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 0 12px 12px 66px; }
 .mk-sinc__acao {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;

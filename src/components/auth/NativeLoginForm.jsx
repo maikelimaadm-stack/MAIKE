@@ -60,7 +60,7 @@ const gravarPreferencias = ({ login, lembrar }) => {
 };
 
 const CAMPO_CLASSE =
-  'peer h-12 w-full rounded-xl border border-slate-300 bg-white pl-11 pr-3 text-base text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-slate-400 focus:border-[#22c55e] focus:ring-2 focus:ring-[#40de63]/20 aria-[invalid=true]:border-red-400 aria-[invalid=true]:focus:border-red-400 aria-[invalid=true]:focus:ring-red-400/15';
+  'peer h-12 w-full rounded-xl border border-slate-300 bg-[var(--ds-superficie)] pl-11 pr-3 text-base text-[var(--ds-texto)] shadow-sm outline-none transition placeholder:text-slate-400 hover:border-slate-400 focus:border-[#22c55e] focus:ring-2 focus:ring-[#40de63]/20 aria-[invalid=true]:border-red-400 aria-[invalid=true]:focus:border-red-400 aria-[invalid=true]:focus:ring-red-400/15';
 
 /**
  * @param {{onAutenticado: (sessao: {usuario: object, clienteId: string}) => void,
@@ -165,7 +165,7 @@ const NativeLoginForm = ({ onAutenticado, entrar }) => {
   }
 
   return (
-    <div className="mk-login fixed inset-0 overflow-y-auto bg-[#FAFCFE]">
+    <div className="mk-login fixed inset-0 overflow-y-auto bg-[var(--ds-bg)]">
       <div className="flex min-h-[calc(100*var(--mk-dvh,1dvh))] w-full">
         {/* Painel da marca — só a partir do notebook. */}
         <aside
@@ -187,12 +187,12 @@ const NativeLoginForm = ({ onAutenticado, entrar }) => {
         </aside>
 
         {/* Formulário */}
-        <main className="flex w-full flex-1 flex-col items-center justify-center px-4 py-8 sm:px-6 lg:max-w-[560px] lg:flex-none lg:bg-white lg:px-12 xl:max-w-[640px]">
+        <main className="flex w-full flex-1 flex-col items-center justify-center px-4 py-8 sm:px-6 lg:max-w-[560px] lg:flex-none lg:bg-[var(--ds-superficie)] lg:px-12 xl:max-w-[640px]">
           <form
             onSubmit={submeter}
             noValidate
             aria-labelledby="login-titulo"
-            className="w-full max-w-[400px] rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xl shadow-slate-900/5 sm:p-8 lg:border-0 lg:p-0 lg:shadow-none"
+            className="w-full max-w-[400px] rounded-3xl border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-6 shadow-xl shadow-slate-900/5 sm:p-8 lg:border-0 lg:p-0 lg:shadow-none"
             style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}
           >
             <img
@@ -304,7 +304,7 @@ const NativeLoginForm = ({ onAutenticado, entrar }) => {
                 onClick={(evento) => {
                   if (!(evento.target instanceof Element) || !evento.target.closest('[role="switch"]')) setLembrar((v) => !v);
                 }}
-                className="flex min-h-[56px] cursor-pointer select-none items-center justify-between gap-3 rounded-xl bg-[#FAFCFE] px-3.5 py-2.5 transition hover:bg-slate-100"
+                className="flex min-h-[56px] cursor-pointer select-none items-center justify-between gap-3 rounded-xl bg-[var(--ds-superficie-2)] px-3.5 py-2.5 transition hover:bg-[var(--ds-superficie-3)]"
               >
                 <div className="min-w-0">
                   <p id="login-lembrar" className="text-sm font-semibold text-slate-800">
@@ -322,7 +322,7 @@ const NativeLoginForm = ({ onAutenticado, entrar }) => {
                 role="status"
                 data-tom={aviso.tom}
                 className={`mt-4 flex items-start gap-2 rounded-xl border px-3.5 py-3 text-sm ${
-                  aviso.tom === 'aviso' ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-green-200 bg-green-50 text-green-800'
+                  aviso.tom === 'aviso' ? 'border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] text-[var(--ds-aviso-texto)]' : 'border-green-200 bg-green-50 text-green-800'
                 }`}
               >
                 <AlertCircle aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
@@ -333,7 +333,7 @@ const NativeLoginForm = ({ onAutenticado, entrar }) => {
             {erro ? (
               <div
                 role="alert"
-                className="mt-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-sm text-red-700"
+                className="mt-4 flex items-start gap-2 rounded-xl border border-[var(--ds-erro-borda)] bg-[var(--ds-erro-fundo)] px-3.5 py-3 text-sm text-[var(--ds-erro)]"
               >
                 <AlertCircle aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>{erro}</span>
@@ -353,14 +353,14 @@ const NativeLoginForm = ({ onAutenticado, entrar }) => {
               <p className="lg:hidden">© {anoAtual} MAK Gestão</p>
               {/* Links públicos (<a>, não <Link>): a tela renderiza também fora do Router nos testes. Ao tocar, a página
                   pública abre como página web: no app, no navegador interno do sistema; no site, numa aba nova (D-PROD-537). */}
-              <nav aria-label="Documentos legais" className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
-                <a href="/privacidade" onClick={abrirDocumento("privacidade")} className="underline-offset-2 hover:text-slate-600 hover:underline">Privacidade</a>
+              <nav aria-label="Documentos legais" className="mt-1 flex flex-wrap items-center justify-center gap-x-2">
+                <a href="/privacidade" onClick={abrirDocumento("privacidade")} className="inline-flex min-h-[44px] items-center px-1 underline-offset-2 hover:text-slate-600 hover:underline">Privacidade</a>
                 <span aria-hidden>·</span>
-                <a href="/termos" onClick={abrirDocumento("termos")} className="underline-offset-2 hover:text-slate-600 hover:underline">Termos</a>
+                <a href="/termos" onClick={abrirDocumento("termos")} className="inline-flex min-h-[44px] items-center px-1 underline-offset-2 hover:text-slate-600 hover:underline">Termos</a>
                 <span aria-hidden>·</span>
-                <a href="/suporte" onClick={abrirDocumento("suporte")} className="underline-offset-2 hover:text-slate-600 hover:underline">Suporte</a>
+                <a href="/suporte" onClick={abrirDocumento("suporte")} className="inline-flex min-h-[44px] items-center px-1 underline-offset-2 hover:text-slate-600 hover:underline">Suporte</a>
                 <span aria-hidden>·</span>
-                <a href="/excluir-conta" onClick={abrirDocumento("excluir-conta")} className="underline-offset-2 hover:text-slate-600 hover:underline">Excluir conta</a>
+                <a href="/excluir-conta" onClick={abrirDocumento("excluir-conta")} className="inline-flex min-h-[44px] items-center px-1 underline-offset-2 hover:text-slate-600 hover:underline">Excluir conta</a>
               </nav>
             </div>
           </form>

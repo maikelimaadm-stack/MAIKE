@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Shield, User, Lock, Smartphone } from "lucide-react";
+import { Shield, User, Lock } from "lucide-react";
 import CadastroBase1Grade from "@/components/cadastro/base1/CadastroBase1Grade";
 import { getPermissionDisplayName } from "@/lib/userDisplayName";
 
@@ -11,7 +11,6 @@ export const USUARIOS_LIST_COLUNAS = [
   { id: "nivel", label: "Nível de Acesso", default: true, sortable: true, width: 160 },
   { id: "modulos", label: "Módulos", default: true, sortable: true, align: "center", width: 90 },
   { id: "telas", label: "Telas", default: true, sortable: true, align: "center", width: 80 },
-  { id: "mobile", label: "Mobile", default: true, sortable: true, align: "center", width: 90 },
 ];
 
 export default function TabelaUsuarios({
@@ -38,16 +37,15 @@ export default function TabelaUsuarios({
   const getResumoAcesso = (userEmail) => {
     const permissao = getPermissaoUsuario(userEmail);
     if (!permissao) {
-      return { modulos: "Todos", telas: "Todas", mobile: "Padrão" };
+      return { modulos: "Todos", telas: "Todas" };
     }
     if (permissao.is_admin) {
-      return { modulos: "Todos", telas: "Todas", mobile: "Livre" };
+      return { modulos: "Todos", telas: "Todas" };
     }
     const telasVisiveis = (permissao.permissoes_telas || []).filter((item) => item.visualizar !== false).length;
     return {
       modulos: String(permissao.modulos_permitidos?.length || 0),
       telas: String(telasVisiveis),
-      mobile: String(permissao.mobile_menu_ids?.length || 0),
     };
   };
 
@@ -64,7 +62,6 @@ export default function TabelaUsuarios({
     }
     if (colId === "modulos") return resumo.modulos;
     if (colId === "telas") return resumo.telas;
-    if (colId === "mobile") return resumo.mobile;
     return "";
   };
 
@@ -134,14 +131,6 @@ export default function TabelaUsuarios({
         </Badge>
       );
     }
-    if (colId === "mobile") {
-      return (
-        <Badge variant="outline" className="text-xs font-mono inline-flex items-center gap-1">
-          <Smartphone className="w-3 h-3" />
-          {resumo.mobile}
-        </Badge>
-      );
-    }
     return "–";
   };
 
@@ -200,19 +189,18 @@ export default function TabelaUsuarios({
             <th className="h-7 px-2 text-left font-medium border-r border-b border-[color:var(--ds-linha)]">Nível de Acesso</th>
             <th className="h-7 px-2 text-center font-medium border-r border-b border-[color:var(--ds-linha)]">Módulos</th>
             <th className="h-7 px-2 text-center font-medium border-r border-b border-[color:var(--ds-linha)]">Telas</th>
-            <th className="h-7 px-2 text-center font-medium border-r border-b border-[color:var(--ds-linha)]">Mobile</th>
           </tr>
         </thead>
         <tbody>
           {isLoading ? (
             <tr>
-              <td colSpan={8} className="text-center py-8 text-[color:var(--ds-texto-3)] border border-[color:var(--ds-linha)]">
+              <td colSpan={7} className="text-center py-8 text-[color:var(--ds-texto-3)] border border-[color:var(--ds-linha)]">
                 Carregando...
               </td>
             </tr>
           ) : usuarios.length === 0 ? (
             <tr>
-              <td colSpan={8} className="text-center py-8 text-[color:var(--ds-texto-3)] border border-[color:var(--ds-linha)]">
+              <td colSpan={7} className="text-center py-8 text-[color:var(--ds-texto-3)] border border-[color:var(--ds-linha)]">
                 Nenhum usuário
               </td>
             </tr>
@@ -246,7 +234,6 @@ export default function TabelaUsuarios({
                   <td className="h-7 px-2 border-r border-b border-[color:var(--ds-linha)]">{renderCell(usuario, "nivel")}</td>
                   <td className="h-7 px-2 text-center border-r border-b border-[color:var(--ds-linha)]">{renderCell(usuario, "modulos")}</td>
                   <td className="h-7 px-2 text-center border-r border-b border-[color:var(--ds-linha)]">{renderCell(usuario, "telas")}</td>
-                  <td className="h-7 px-2 text-center border-r border-b border-[color:var(--ds-linha)]">{renderCell(usuario, "mobile")}</td>
                 </tr>
               );
             })
