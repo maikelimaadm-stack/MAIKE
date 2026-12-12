@@ -58,7 +58,7 @@ import {
 
 import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
 import MobileModulesView from "@/components/navigation/MobileModulesView";
-import { ICONE_DA_ABA, sfDaAcao } from "@/lib/icones/iconesDoSistema";
+import { ICONE_DA_ABA, iconeDaAcao, sfDaAcao } from "@/lib/icones/iconesDoSistema";
 import NavegacaoLateral from "@/components/navigation/NavegacaoLateral";
 import { useVoltar } from "@/lib/app/botaoVoltar";
 import { MobileShellProvider, useMobileShellState } from "@/lib/mobileShellContext";
@@ -814,6 +814,23 @@ function LayoutShell({ children, currentPageName }) {
     aoFechar: () => setEmpresaSheetOpen(false),
   });
 
+  // D-PROD-568: o botão de ação da tela aberta (ex.: "+" de Nova atividade), na lista da tela, fora do registro e dos
+  // Módulos. No iPhone a barra do sistema o desenha pelo símbolo.
+  const acaoPublicada = !mobileMenuOpen && !shellMobile.record ? shellMobile.acaoDoTopo : null;
+  const IconeDaAcaoDoTopo = acaoPublicada ? iconeDaAcao(acaoPublicada.acao) : null;
+  const acaoDoTopo = acaoPublicada ?
+  <button
+    type="button"
+    className="relative inline-flex h-11 w-11 items-center justify-center rounded-md"
+    data-topo-simbolo={sfDaAcao(acaoPublicada.acao)}
+    aria-label={acaoPublicada.rotulo}
+    title={acaoPublicada.rotulo}
+    data-testid="topo-acao-da-tela"
+    onClick={() => acaoPublicada.aoTocar()}>
+      {IconeDaAcaoDoTopo ? <IconeDaAcaoDoTopo size={22} aria-hidden /> : null}
+    </button> :
+  null;
+
   // Celular: o botão do usuário abre a folha da conta (D-PROD-495). No tablet e no computador, o menu de sempre.
   const botaoDaConta =
   <Button
@@ -995,6 +1012,7 @@ function LayoutShell({ children, currentPageName }) {
               {!mobileRecord?.editing && empresas.length > 0 ? <ChevronDown size={12} aria-hidden /> : null}</SubtituloDoTopo>
             </span>
           </button>
+          {acaoDoTopo}
           <BotaoSincronizacao />
           {botaoDaConta}
         </div>}

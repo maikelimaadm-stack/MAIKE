@@ -1,5 +1,6 @@
 import React from "react";
 import B1Janela from "@/components/cadastro/base1/B1Janela";
+import { useCelular } from "@/components/common/MobileSheet";
 import { custoPorPasto, formatarHectares, formatarReais } from "@/components/processos-area/opcoesProcessoArea";
 
 /**
@@ -7,10 +8,14 @@ import { custoPorPasto, formatarHectares, formatarReais } from "@/components/pro
  * o R$/ha pelo tamanho da área e o rateio produto · máquina · mão de obra. Só abre para quem pode ver custo (o servidor
  * não manda os valores aos outros).
  *
+ * D-PROD-568: no celular, uma lista agrupada (um bloco, uma linha por área: o total em destaque e o R$/ha embaixo),
+ * sem a tabela de 7 colunas com rolagem para o lado.
+ *
  * @param {{ aberto: boolean, processos: readonly any[], onFechar: () => void }} props
  */
 export default function DialogoCustoPorPasto({ aberto, processos, onFechar }) {
   const linhas = custoPorPasto(processos);
+  const celular = useCelular();
   return (
     <B1Janela
       aberto={aberto}
@@ -30,6 +35,31 @@ export default function DialogoCustoPorPasto({ aberto, processos, onFechar }) {
         </p>
       ) : (
         <div className="min-w-0 overflow-x-auto">
+          {celular ? (
+            <div className="ds-lista" data-testid="custo-por-pasto-celular">
+              <div className="ds-lista__bloco">
+                {linhas.map((l, n) => (
+                  <div key={l.area_id} className="ds-linha" data-testid={`custo-por-pasto-celular-${n}`}>
+                    <span className="ds-linha__texto">
+                      <span className="ds-linha__titulo">
+                        <span className="ds-linha__nome uppercase">{l.area_nome || "—"}</span>
+                      </span>
+                      <span className="ds-linha__detalhe">
+                        {[l.area_tamanho_ha ? formatarHectares(l.area_tamanho_ha) : null, `${l.processos} ${l.processos === 1 ? "planejamento" : "planejamentos"}`].filter(Boolean).join(" · ")}
+                      </span>
+                      <span className="ds-linha__detalhe tabular-nums">
+                        Produtos {formatarReais(l.produtos)} · Máquinas {formatarReais(l.maquinas)} · Mão de obra {formatarReais(l.mao_de_obra)}
+                      </span>
+                    </span>
+                    <span className="ds-linha__valor">
+                      <span className="ds-linha__numero">{formatarReais(l.total)}</span>
+                      <span className="ds-linha__rotulo">{l.por_ha === null ? "— /ha" : `${formatarReais(l.por_ha)}/ha`}</span>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
           <table className="w-full text-[12px]">
             <thead>
               <tr className="text-left text-[var(--mg-text-2,#475569)]">
@@ -44,7 +74,7 @@ export default function DialogoCustoPorPasto({ aberto, processos, onFechar }) {
             </thead>
             <tbody>
               {linhas.map((l, n) => (
-                <tr key={l.area_id} className="border-t border-slate-100 align-top" data-testid={`custo-por-pasto-${n}`}>
+                <tr key={l.area_id} className="border-t border-[var(--ds-linha)] align-top" data-testid={`custo-por-pasto-${n}`}>
                   <td className="py-1 pr-2 uppercase">
                     {l.area_nome || "—"}
                     {l.area_tamanho_ha ? (
@@ -65,8 +95,9 @@ export default function DialogoCustoPorPasto({ aberto, processos, onFechar }) {
               ))}
             </tbody>
           </table>
+          )}
           {linhas.some((l) => l.linhas_sem_custo > 0) ? (
-            <p className="mt-2 text-[11px] text-amber-700" data-testid="custo-por-pasto-aviso">
+            <p className="mt-2 text-[11px] text-[var(--ds-aviso-texto)]" data-testid="custo-por-pasto-aviso">
               Há lançamentos com máquina, pessoa ou produto sem custo cadastrado; eles não entram na soma.
             </p>
           ) : null}

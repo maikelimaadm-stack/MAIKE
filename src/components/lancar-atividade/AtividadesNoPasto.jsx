@@ -138,8 +138,8 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
 }
 
 /**
- * O detalhe de uma lançada (tela empilhada): os dados e o rodapé Voltar / Excluir / Editar (cada um com a ação da
- * tela Atividades). Excluir volta à lista; Editar abre o lançamento por cima.
+ * O detalhe de uma lançada (tela empilhada): os dados e o rodapé Excluir / Editar (cada um com a ação da tela
+ * Atividades). A volta é a seta do topo (D-PROD-568). Excluir volta à lista; Editar abre o lançamento por cima.
  * @param {{ item: any, dados: any, sub: string, anim?: "empurrar" | "voltar" | null, onVoltar: () => void, onEditar: (item: any) => void }} props
  */
 export function TelaDaLancada({ item, dados, sub, anim = null, onVoltar, onEditar }) {
@@ -148,7 +148,7 @@ export function TelaDaLancada({ item, dados, sub, anim = null, onVoltar, onEdita
   const [erro, setErro] = useState(/** @type {string|null} */ (null));
   const excluindo = dados.excluir.isPending;
   /** @type {import("@/components/mapa/detalhes-lote/blocos").BotaoRodape[]} */
-  const botoes = [{ chave: "voltar", rotulo: "Voltar", tom: "branco", onClick: onVoltar, desabilitado: excluindo }];
+  const botoes = [];
   if (permissoes.excluir) {
     botoes.push({
       chave: "excluir",
@@ -168,7 +168,7 @@ export function TelaDaLancada({ item, dados, sub, anim = null, onVoltar, onEdita
   }
   if (permissoes.editar) botoes.push({ chave: "editar", rotulo: "Editar", tom: "verde", desabilitado: excluindo, onClick: () => onEditar(item) });
   return (
-    <CascaDetalhe titulo="Lançamento" sub={sub} onVoltar={onVoltar} chaveTela={`lancada-${item.chave}`} anim={anim} rodape={<RodapeBotoes itens={botoes} />} data-testid="atividade-tela-lancada">
+    <CascaDetalhe titulo="Lançamento" sub={sub} onVoltar={onVoltar} chaveTela={`lancada-${item.chave}`} anim={anim} rodape={botoes.length ? <RodapeBotoes itens={botoes} /> : null} data-testid="atividade-tela-lancada">
       <DetalheDaLancada item={item} erro={erro} />
     </CascaDetalhe>
   );

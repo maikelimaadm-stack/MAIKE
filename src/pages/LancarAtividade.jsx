@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from "react";
-import { Plus } from "lucide-react";
 import "@/styles/lancar-atividade.css";
 import { useEmpresaRealSelecionadaId } from "@/hooks/useGestaoSessao";
+import { usePublishAcaoDoTopo } from "@/lib/mobileShellContext";
+import { iconeDaAcao } from "@/lib/icones/iconesDoSistema";
 import { LancLoteDialogo } from "@/components/lotes/LancamentoLoteUi";
 import { BOTAO_TOQUE } from "@/components/processos-area/opcoesProcessoArea";
 import { historicoDeLancamentos } from "@/domain/atividades/lancarAtividadeLogica";
@@ -21,6 +22,8 @@ import TelaLancarAtividade from "@/components/lancar-atividade/TelaLancarAtivida
  *
  * D-PROD-561: o filtro é Todas / Com áreas / Sem áreas (a linha mostra o pasto ou o centro de custo) e o "+ Nova"
  * começa pela escolha Com áreas | Sem áreas (`NovaAtividade`).
+ *
+ * D-PROD-568: no celular o título é o do topo do sistema (sem o `h1` repetido) e o "Nova" é o "+" do topo.
  */
 export default function LancarAtividade() {
   const empresaId = useEmpresaRealSelecionadaId();
@@ -32,6 +35,8 @@ export default function LancarAtividade() {
   const [edicao, setEdicao] = useState(/** @type {any} */ (null));
   const [novaAberta, setNovaAberta] = useState(false);
   const itens = useMemo(() => historicoDeLancamentos(dados.processos, dados.avulsos), [dados.processos, dados.avulsos]);
+  usePublishAcaoDoTopo(fazenda && permissoes.lancar ? { rotulo: "Nova atividade", acao: "novo", aoTocar: () => setNovaAberta(true) } : null);
+  const IconeNovo = iconeDaAcao("novo");
 
   if (!fazenda) {
     return (
@@ -43,11 +48,11 @@ export default function LancarAtividade() {
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 p-3" data-testid="lancar-atividade">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2 max-md:hidden">
         <h1 className="text-[18px] font-bold">Atividades</h1>
         {permissoes.lancar ? (
           <button type="button" className={`tb-btn tb-btn-green ${BOTAO_TOQUE}`} onClick={() => setNovaAberta(true)} data-testid="lancar-atividade-nova">
-            <Plus size={16} aria-hidden /> Nova
+            {IconeNovo ? <IconeNovo size={16} aria-hidden /> : null} Nova
           </button>
         ) : null}
       </div>

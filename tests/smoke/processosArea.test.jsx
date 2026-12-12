@@ -755,11 +755,26 @@ describe("ATIVIDADES-D — tela Processos: lançar, editar e excluir", () => {
     });
     await waitFor(() => expect(telaAberta()).toBeNull());
 
-    fireEvent.click(screen.getByTestId("processo-etapa-1-apontamento-0-excluir"));
-    await waitFor(() => expect(screen.getByTestId("dialogo-confirmar-etapa")).toBeTruthy());
-    expect(servicos.excluirApontamento).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByTestId("confirmar-etapa-confirmar"));
-    await waitFor(() => expect(servicos.excluirApontamento).toHaveBeenCalledWith({ processoId: "pa1", apontamentoId: "ap3" }));
+    // D-PROD-568: a confirmação é a caixa do sistema (sem o host do App, o `window.confirm`).
+    const confirmarOriginal = window.confirm;
+    const perguntas = /** @type {string[]} */ ([]);
+    let resposta = false;
+    window.confirm = (/** @type {string} */ texto) => {
+      perguntas.push(String(texto));
+      return resposta;
+    };
+    try {
+      fireEvent.click(screen.getByTestId("processo-etapa-1-apontamento-0-excluir"));
+      await waitFor(() => expect(perguntas.length).toBe(1));
+      expect(perguntas[0]).toContain("Excluir o lançamento");
+      expect(servicos.excluirApontamento).not.toHaveBeenCalled();
+      resposta = true;
+      fireEvent.click(screen.getByTestId("processo-etapa-1-apontamento-0-excluir"));
+      await waitFor(() => expect(servicos.excluirApontamento).toHaveBeenCalledWith({ processoId: "pa1", apontamentoId: "ap3" }));
+      expect(screen.queryByTestId("dialogo-confirmar-etapa")).toBeNull();
+    } finally {
+      window.confirm = confirmarOriginal;
+    }
   });
 
   it("pular pela tela manda o motivo; reabrir e desfazer o pulo pedem confirmação", async () => {
@@ -774,14 +789,24 @@ describe("ATIVIDADES-D — tela Processos: lançar, editar e excluir", () => {
     await waitFor(() => expect(servicos.pularEtapa).toHaveBeenCalledWith({ processoId: "pa1", etapaId: "e3", motivo: "CHUVA" }));
     await waitFor(() => expect(screen.queryByTestId("dialogo-pular-etapa")).toBeNull());
 
-    fireEvent.click(screen.getByTestId("processo-etapa-0-reabrir"));
-    fireEvent.click(await screen.findByTestId("confirmar-etapa-confirmar"));
-    await waitFor(() => expect(servicos.reabrirEtapa).toHaveBeenCalledWith({ processoId: "pa1", etapaId: "e1" }));
-    await waitFor(() => expect(screen.queryByTestId("dialogo-confirmar-etapa")).toBeNull());
+    // D-PROD-568: reabrir e desfazer o pulo perguntam na caixa do sistema (sem o host do App, o `window.confirm`).
+    const confirmarOriginal = window.confirm;
+    const perguntas = /** @type {string[]} */ ([]);
+    window.confirm = (/** @type {string} */ texto) => {
+      perguntas.push(String(texto));
+      return true;
+    };
+    try {
+      fireEvent.click(screen.getByTestId("processo-etapa-0-reabrir"));
+      await waitFor(() => expect(servicos.reabrirEtapa).toHaveBeenCalledWith({ processoId: "pa1", etapaId: "e1" }));
+      expect(perguntas[0]).toContain("Reabrir a etapa 1");
 
-    fireEvent.click(screen.getByTestId("processo-etapa-3-desfazer-pulo"));
-    fireEvent.click(await screen.findByTestId("confirmar-etapa-confirmar"));
-    await waitFor(() => expect(servicos.desfazerPuloEtapa).toHaveBeenCalledWith({ processoId: "pa1", etapaId: "e4" }));
+      fireEvent.click(screen.getByTestId("processo-etapa-3-desfazer-pulo"));
+      await waitFor(() => expect(servicos.desfazerPuloEtapa).toHaveBeenCalledWith({ processoId: "pa1", etapaId: "e4" }));
+      expect(perguntas[1]).toContain("Desfazer o pulo");
+    } finally {
+      window.confirm = confirmarOriginal;
+    }
   });
 
   it("planejamento: Produtos previstos da etapa que pede produto abre a janela e grava a lista pela porta", async () => {

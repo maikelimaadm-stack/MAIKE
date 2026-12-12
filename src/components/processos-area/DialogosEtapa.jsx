@@ -129,7 +129,7 @@ const janelaDoAparelho = (celular) =>
 function ErroDoServidor({ erro, testId }) {
   if (!erro) return null;
   return (
-    <p role="alert" className="mt-2 text-[13px] text-red-800" data-testid={testId}>
+    <p role="alert" className="mt-2 text-[13px] text-[var(--ds-erro)]" data-testid={testId}>
       {erro}
     </p>
   );
@@ -580,7 +580,7 @@ export function DialogoPularEtapa({ aberto, processo, etapa, enviando = false, e
       rodape={
         <>
           <button type="button" className={BOTAO} onClick={onFechar} disabled={enviando}>
-            Voltar
+            Cancelar
           </button>
           <button
             type="button"
@@ -608,60 +608,11 @@ export function DialogoPularEtapa({ aberto, processo, etapa, enviando = false, e
         />
       </label>
       {tentou && semMotivo ? (
-        <p className="text-[12px] text-red-700" role="alert" data-testid="pular-etapa-motivo-erro">
+        <p className="text-[12px] text-[var(--ds-erro)]" role="alert" data-testid="pular-etapa-motivo-erro">
           Informe o motivo do pulo.
         </p>
       ) : null}
       <ErroDoServidor erro={erro} testId="pular-etapa-erro" />
-    </B1Janela>
-  );
-}
-
-/**
- * ATIVIDADES-D — confirmação simples (reabrir a etapa, desfazer o pulo, excluir um lançamento).
- * @param {{
- *   aberto: boolean, titulo: string, texto: React.ReactNode, rotuloConfirmar: string, perigo?: boolean,
- *   enviando?: boolean, erro?: string|null, onFechar: () => void, onConfirmar: () => void,
- * }} props
- */
-export function DialogoConfirmarEtapa({
-  aberto,
-  titulo,
-  texto,
-  rotuloConfirmar,
-  perigo = false,
-  enviando = false,
-  erro = null,
-  onFechar,
-  onConfirmar,
-}) {
-  return (
-    <B1Janela
-      aberto={aberto}
-      onFechar={onFechar}
-      podeFechar={!enviando}
-      titulo={titulo}
-      descricao={texto}
-      testId="dialogo-confirmar-etapa"
-      rodape={
-        <>
-          <button type="button" className={BOTAO} onClick={onFechar} disabled={enviando}>
-            Voltar
-          </button>
-          <button
-            type="button"
-            className={`${BOTAO} ${perigo ? "tb-btn-red" : "tb-btn-green"}`}
-            disabled={enviando}
-            onClick={onConfirmar}
-            data-testid="confirmar-etapa-confirmar"
-          >
-            {enviando ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
-            {enviando ? "Gravando…" : rotuloConfirmar}
-          </button>
-        </>
-      }
-    >
-      <ErroDoServidor erro={erro} testId="confirmar-etapa-erro" />
     </B1Janela>
   );
 }

@@ -170,7 +170,8 @@ describe("P5 — o cabeçalho do celular sem a lupa e sem o ⚡", () => {
     expect(layout).not.toMatch(/data-topo-simbolo="magnifyingglass"/);
     expect(layout).not.toMatch(/buscaDaTela/);
     expect(layout).not.toMatch(/<MenuDaTela/);
-    expect(layout).toMatch(/className="mk-mhdr__main"[\s\S]*?<\/button>\s*<BotaoSincronizacao \/>\s*\{botaoDaConta\}/);
+    // D-PROD-568: entre o título e a sincronização, só o botão de ação que a tela publica (ex.: "+" de Atividades).
+    expect(layout).toMatch(/className="mk-mhdr__main"[\s\S]*?<\/button>\s*(?:\{acaoDoTopo\}\s*)?<BotaoSincronizacao \/>\s*\{botaoDaConta\}/);
   });
 
   it("a lista não publica a busca nem o menu para o cabeçalho", () => {
