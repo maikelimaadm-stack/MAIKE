@@ -1515,3 +1515,15 @@
 .mg-hora__campo::-webkit-date-and-time-value { margin: 0; text-align: left; }
 .mg-hora__icone { position: absolute; top: 50%; right: 4px; display: grid; place-items: center; width: 24px; height: 24px; margin-top: -12px; padding: 0; border: 0; background: transparent; color: var(--ds-texto-3); cursor: pointer; }
 .mg-hora__icone svg { width: 16px; height: 16px; }
+
+/*
+ * D-PROD-569: no celular os lançamentos seguem as linhas agrupadas do cadastro (D-PROD-532).
+ * A chave ("Mesmo peso para todos?", "Mover todos?") é uma linha própria, como a linha de chave do cadastro:
+ * nome à esquerda no tamanho do valor, chave à direita, linha fina em cima. Campos em par ficam um embaixo do outro.
+ */
+@media (max-width: 767px) {
+  .mk-mv__card--linha { flex-direction: column; align-items: stretch; gap: 0; }
+  /* Dentro do formulário (.cadastro-b1) a regra geral de <label> do cadastro deixava o texto pequeno e cinza. */
+  .mk-ll.cadastro-b1 :is(.mk-pes__todos, .mk-mv__todos):not(#mk-padrao) { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; margin: 0; padding: 4px 2px; border-top: 1px solid var(--ds-linha); font-size: var(--ds-t-campo-mobile) !important; font-weight: 400; color: var(--ds-texto) !important; white-space: normal; }
+  .mk-lt__par { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
