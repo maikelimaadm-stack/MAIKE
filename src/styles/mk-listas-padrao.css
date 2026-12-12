@@ -131,7 +131,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* a marca do escolhido vai à direita */
+/* a marca do escolhido: na coluna da esquerda, como no menu do sistema do iPhone (D-PROD-568) */
 .mk-ms__marca:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
   width: 16px;
   height: 16px;
@@ -139,7 +139,6 @@
   color: var(--ds-acento-texto) !important;
 }
 .mk-menu-preso .mg-b1-menuitem > span:first-child:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
-  order: 3;
   color: var(--ds-acento-texto);
 }
 .mk-menu-preso .mg-b1-menuitem > span:first-child:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) svg {
@@ -302,6 +301,20 @@
     inset: -13px;
     width: auto;
     height: auto;
+  }
+}
+
+@media (pointer: coarse) {
+  /* D-PROD-568: o ✕ que limpa a escolha (28px) e o da pesquisa no teclado (32px) guardam o desenho, mas o toque pega
+     44px em volta deles, o alvo de toque do sistema */
+  .cadastro-b1 .mg-field__control button:is([aria-label="Limpar"], [aria-label="Limpar pesquisa"]):not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp)::after,
+  .mk-pesquisa-teclado__limpar:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp)::after {
+    position: absolute;
+    inset: calc((100% - 44px) / 2);
+    content: "";
+  }
+  .mk-pesquisa-teclado__limpar:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+    position: relative;
   }
 }
 

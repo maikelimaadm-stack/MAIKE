@@ -11,8 +11,9 @@ import { abrirMenuDoSistema, menuDoSistemaLigado } from "@/lib/nativo/menuDoSist
  * preso ao botão que o abriu, nunca uma folha. No app do iPhone com o pop-up do sistema (`menuDoSistema`) é ele que
  * abre, com as mesmas linhas, a mesma ordem, o ✓ e o vermelho do destrutivo; no site, no Android, num app sem o pop-up
  * ou se o sistema não abrir (`null`), abre o da página: fundo cinza agrupado (`--ds-bg`), os grupos em cartões brancos
- * com a linha fina entre as linhas, o ícone à esquerda e o ✓ à direita — o mesmo desenho da folha da conta. Igual no
- * computador, no site do celular e no app (R14).
+ * com a linha fina entre as linhas e o ícone à esquerda. Igual no computador, no site do celular e no app (R14).
+ * D-PROD-568: menu com opção marcada fica como o menu do sistema do iPhone — o ✓ na coluna da esquerda (as outras
+ * linhas guardam o espaço) e o ícone à direita.
  *
  * O menu chega descrito como as telas já o descrevem (`ItemDeMenu`, com seções em `filhos`).
  *
@@ -136,6 +137,7 @@ export function MenuSuspensoNaPagina({ aberto, aoFechar, ancora, rotulo, itens, 
   };
 
   const secoes = secoesDoMenu(itens);
+  const temMarca = secoes.some((secao) => secao.itens.some((item) => item.marcado === true));
   return (
     <B1Popover
       open
@@ -181,10 +183,14 @@ export function MenuSuspensoNaPagina({ aberto, aoFechar, ancora, rotulo, itens, 
                       }}
                     >
                       <span className="mk-ms__icone" aria-hidden="true">
-                        {desenho}
+                        {temMarca ? item.marcado ? <Check className="mk-ms__marca" aria-hidden="true" /> : null : desenho}
                       </span>
                       <span className="mk-ms__nome">{item.titulo}</span>
-                      {item.marcado ? <Check className="mk-ms__marca" aria-hidden="true" /> : null}
+                      {temMarca && desenho ? (
+                        <span className="mk-ms__icone" aria-hidden="true">
+                          {desenho}
+                        </span>
+                      ) : null}
                     </button>
                   );
                 })}

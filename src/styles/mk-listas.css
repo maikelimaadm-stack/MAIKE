@@ -36,6 +36,8 @@
 /* Densidade única para listas de opções, filtros e configurações. */
 :root { --mk-list-row-height: 40px; }
 @media (min-width: 1024px) { :root { --mk-list-row-height: 36px; } }
+/* D-PROD-568: no celular, a linha de opção tem 44px, o alvo de toque do sistema (o mesmo das listas novas). */
+@media (max-width: 767px) { :root { --mk-list-row-height: 44px; } }
 :is(.mgs__op, .fpc__item, .mk-co__item, .cmd-option, .mk-sel-op, .mk-ac-op, .mk-select-item, .mg-b1-menuitem, .mk-config-options .mg-b1-row, .mk-colcfg__row, .mk-config-dialog .dlin):not(#mk-padrao) {
   min-height: var(--mk-list-row-height);
   padding: 8px 10px;

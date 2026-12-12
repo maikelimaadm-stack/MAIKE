@@ -422,6 +422,7 @@ final class ListaDeOpcoes: UIViewController, UITableViewDataSource, UITableViewD
             var conteudo = UIListContentConfiguration.cell()
             conteudo.text = rotulo
             conteudo.textProperties.font = .preferredFont(forTextStyle: .body)
+            conteudo.textProperties.adjustsFontForContentSizeCategory = true
             conteudo.textProperties.color = .systemRed
             celula.contentConfiguration = conteudo
             celula.selectionStyle = .default
@@ -429,6 +430,7 @@ final class ListaDeOpcoes: UIViewController, UITableViewDataSource, UITableViewD
             var conteudo = UIListContentConfiguration.cell()
             conteudo.text = mensagem
             conteudo.textProperties.font = .preferredFont(forTextStyle: .body)
+            conteudo.textProperties.adjustsFontForContentSizeCategory = true
             conteudo.textProperties.color = .secondaryLabel
             conteudo.textProperties.alignment = .center
             celula.contentConfiguration = conteudo
