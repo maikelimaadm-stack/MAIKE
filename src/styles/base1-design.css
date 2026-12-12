@@ -90,7 +90,7 @@ body.b1-tela header.mk-topnav-header{border-color:var(--mk-sup-borda, var(--ds-b
 
 /* Proposta (desktop): listas de seleção no MESMO modelo da lista do celular — vidro claro, pesquisa limpa (branca,
    sem borda nem anel verde) e uma lista só: "Novo" na primeira linha e as opções logo abaixo, na mesma lista */
-body.b1-tela .mk-sel-pop.b1-lista-pop:not(#mk-padrao){padding:6px;gap:6px;border:1px solid var(--mk-glass-border, rgba(255, 255, 255, .8));border-radius:14px;background:var(--mk-glass-bg, var(--ds-superficie-suave));-webkit-backdrop-filter:blur(22px) saturate(135%);backdrop-filter:blur(22px) saturate(135%);box-shadow:0 8px 28px rgba(20, 20, 19, .1), inset 0 1px 0 var(--ds-realce)}
+body.b1-tela .mk-sel-pop.b1-lista-pop:not(#mk-padrao){padding:6px;gap:6px;border:1px solid var(--mk-glass-border, rgba(255, 255, 255, .8));border-radius:14px;background:var(--mk-glass-bg, var(--ds-superficie-suave));-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:0 8px 28px rgba(20, 20, 19, .1), inset 0 1px 0 var(--ds-realce)}
 body.b1-tela .b1-lista-pop .mk-sel-busca.b1-lista-busca:not(#mk-padrao),
 body.b1-tela .b1-lista-pop .mk-sel-busca.b1-lista-busca:focus-within:not(#mk-padrao){flex:0 0 auto;height:34px;margin:0;padding:0 12px;gap:8px;border:0;border-radius:999px;background:var(--ds-superficie);box-shadow:0 1px 2px rgba(20, 20, 19, .05)}
 body.b1-tela .b1-lista-pop .b1-lista-busca input::placeholder{color:var(--ds-texto-3);opacity:1}
