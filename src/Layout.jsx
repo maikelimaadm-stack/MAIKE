@@ -73,6 +73,8 @@ import { deveBloquearCliqueMenu } from "@/lib/menuNavigation";
 import { useFilaDeEnvio } from "@/hooks/useFilaDeEnvio";
 import { avisoDeSairComPendencias, pendentesAoSair } from "@/services/sairComPendencias";
 import { confirmar } from "@/lib/maikeConfirmar";
+import { notifyInfo } from "@/lib/maikeNotify";
+import ErroDaTela from "@/components/common/ErroDaTela";
 
 const PRIMARY_PAGE = "MapaGeral";
 
@@ -369,19 +371,29 @@ function LayoutShell({ children, currentPageName }) {
     return () => { vivo = false; window.removeEventListener(EVENTO_APP_ATUALIZADO, recarregar); };
   }, []);
   const naoEnviados = filaEnvio.aguardando + filaEnvio.atencao;
+  // Toques repetidos em "Sair" enquanto a fila é conferida não abrem uma segunda conferência.
+  const saindoRef = useRef(false);
   const handleLogout = React.useCallback(async () => {
-    // D-PROD-350: confere a fila na hora (com internet, tenta enviar antes) e só então avisa o que ficou.
-    const ficam = naoEnviados > 0 ? await pendentesAoSair() : 0;
-    if (ficam > 0) {
-      const ok = await confirmar({
-        titulo: "Há registros não enviados",
-        descricao: avisoDeSairComPendencias(ficam),
-        textoConfirmar: "Sair mesmo assim",
-        perigo: true,
-      });
-      if (!ok) return;
+    if (saindoRef.current) return;
+    saindoRef.current = true;
+    try {
+      // D-PROD-350: confere a fila na hora (com internet, tenta enviar antes, no máximo alguns segundos) e só então
+      // avisa o que ficou. A pessoa sabe que está enviando: sem retorno, parecia travado.
+      if (naoEnviados > 0 && navigator.onLine !== false) notifyInfo("Enviando registros antes de sair…");
+      const ficam = naoEnviados > 0 ? await pendentesAoSair() : 0;
+      if (ficam > 0) {
+        const ok = await confirmar({
+          titulo: "Há registros não enviados",
+          descricao: avisoDeSairComPendencias(ficam),
+          textoConfirmar: "Sair mesmo assim",
+          perigo: true,
+        });
+        if (!ok) return;
+      }
+      sairDaConta();
+    } finally {
+      saindoRef.current = false;
     }
-    sairDaConta();
   }, [naoEnviados, sairDaConta]);
 
   const normalizedPermissions = React.useMemo(() => normalizePermissionRecord(userPermissions), [userPermissions]);
@@ -1138,7 +1150,7 @@ function LayoutShell({ children, currentPageName }) {
       </nav>
       <main ref={mainRef} className={`${telaMapa ? "" : "max-w-[1600px] "}mx-auto flex-1 min-h-0 w-full min-w-0 overflow-hidden md:pb-0 ${mostrarNavInferior ? "mk-main--nav pb-[calc(58px+var(--mk-tabbar-fundo))]" : "pb-0"}`}>
         <div className="relative h-full min-h-0 overflow-hidden">
-          {paginaLiberada ? children : permissoesCarregadas ?
+          {paginaLiberada ? <ErroDaTela>{children}</ErroDaTela> : permissoesCarregadas ?
           <div role="alert" data-testid="acesso-sem-tela" className="mx-auto max-w-md p-6 text-center text-sm text-slate-700">
               {firstAllowedPage ?
             "Você não tem permissão para visualizar esta tela." :

@@ -1,6 +1,7 @@
 /** Serviço de exclusão de conta (D-PROD-512): fala com `/conta/*` e deixa o aviso para a tela de login. */
 
 import { getSituacaoDaExclusao, excluirMinhaConta, excluirOrganizacao, transferirPropriedade } from '@/apis/conta';
+import { TEXTO_SESSAO_ENCERRADA } from '@/lib/auth/sessaoEncerrada';
 
 export { getSituacaoDaExclusao, excluirMinhaConta, excluirOrganizacao, transferirPropriedade };
 
@@ -16,6 +17,15 @@ export const guardarAvisoDeExclusao = (tipo) => {
       CHAVE_AVISO,
       tipo === 'organizacao' ? 'A organização foi excluída e todos os acessos foram encerrados.' : 'Sua conta foi excluída. Você não tem mais acesso.'
     );
+  } catch {
+    // Sem storage a tela de login só não mostra o aviso.
+  }
+};
+
+/** D-PROD-567: o servidor encerrou a sessão; o login abre com o aviso (mesma chave do aviso de exclusão). */
+export const guardarAvisoDeSessaoEncerrada = () => {
+  try {
+    window.sessionStorage.setItem(CHAVE_AVISO, TEXTO_SESSAO_ENCERRADA);
   } catch {
     // Sem storage a tela de login só não mostra o aviso.
   }

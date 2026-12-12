@@ -26,6 +26,7 @@ import SplashScreen from '@/components/common/SplashScreen';
 import { BootSplashProvider, useBootSplash } from '@/lib/bootSplashContext';
 import { normalizeAppPathname } from '@/lib/navigation/normalizeAppPathname';
 import RotaLegal, { paginaLegalDoPathname } from '@/pages/legais/RotaLegal';
+import ErroDaTela from '@/components/common/ErroDaTela';
 
 import { DESIGN_LAB_BUILD } from '@/config/runtimeConfig';
 import { DESIGN_LAB_PATH, designLabDisponivel } from '@/lib/designSystem/laboratorio';
@@ -161,6 +162,7 @@ const AuthenticatedApp = () => {
       {/* D-PROD-331/378: a sincronização pedida pela pessoa ("Sincronizar agora"), num cartão no meio da tela. */}
       {showMainApp && <AvisoDeVersao />}
       {showMainApp && (
+        <ErroDaTela>
         <Routes>
           <Route path="/" element={<Navigate to={createPageUrl(openingPage)} replace />} />
           <Route element={<AppShell />}>
@@ -183,6 +185,7 @@ const AuthenticatedApp = () => {
           ))}
           <Route path="*" element={<PageNotFound />} />
         </Routes>
+        </ErroDaTela>
       )}
     </>
   );

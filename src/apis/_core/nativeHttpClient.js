@@ -35,6 +35,7 @@ import { FORMATO_INCREMENTAL, incrementalDe, lerIncremental } from '@/lib/offlin
 import { registrarCopiaServida } from '@/lib/offline/copiasDoAparelho';
 import { registrarHoraDaResposta } from '@/lib/offline/horaDasRespostas';
 import { idDaInstalacao } from '@/lib/app/idDaInstalacao';
+import { avisarSessaoEncerrada } from '@/lib/auth/sessaoEncerrada';
 
 /** Requisição sem resposta em 20 s é tratada como indisponibilidade. */
 const TIMEOUT_MS = 20000;
@@ -230,6 +231,20 @@ const traduzirCodigo = (codigo) => {
 };
 
 /**
+ * D-PROD-567 — o servidor recusou a sessão (401 `TENANT_CONTEXT_REQUIRED`) numa chamada autenticada comum: avisa o
+ * app para sair neste aparelho e mostrar "Sua sessão terminou". Fora ficam `/auth/*` (entrar, confirmar, renovar e
+ * trocar senha têm regra própria em `nativeSessionApi`), o token de etapa e a resposta de uma sessão que já não é a
+ * atual (saiu ou trocou de conta enquanto o pedido viajava). Sem rede nunca chega aqui: não há resposta do servidor.
+ * @param {string} caminho @param {number} status @param {string} codigo @param {string|null} tokenUsado
+ */
+const conferirSessaoRecusada = (caminho, status, codigo, tokenUsado) => {
+  if (status !== 401 || codigo !== API_ERROR_CODES.TENANT_CONTEXT_REQUIRED) return;
+  if (!tokenUsado || caminho.startsWith('/auth/')) return;
+  if (getNativeToken() !== tokenUsado) return;
+  avisarSessaoEncerrada();
+};
+
+/**
  * Monta a URL final.
  *
  * O caminho é sempre relativo e literal, definido pelo código — nunca vem de
@@ -305,8 +320,11 @@ const requisitarNaRedeSemDividir = async (caminho, opcoes, contexto) => {
   headers[CABECALHO_APARELHO] = idDaInstalacao();
   if (body !== null) headers['Content-Type'] = 'application/json';
 
+  /** O Bearer da sessão que foi neste pedido (para saber, na volta, se ela ainda é a atual). */
+  let tokenDaSessao = null;
   if (autenticado) {
     const token = getNativeToken();
+    tokenDaSessao = token || null;
     if (!token) {
       // Sem token, a requisição autenticada não sai. Mandá-la assim renderia
       // um 401 do servidor com o mesmo significado e uma ida à rede a mais.
@@ -379,6 +397,7 @@ const requisitarNaRedeSemDividir = async (caminho, opcoes, contexto) => {
   }
 
   const codigo = traduzirCodigo(ehObjeto(corpo) ? corpo.code : null);
+  conferirSessaoRecusada(caminho, resposta.status, codigo, tokenDaSessao);
 
   throw new ApiError(codigo, {
     operation: contexto.operation,
@@ -663,8 +682,10 @@ export const nativeStream = async (caminho, opcoes, contexto, aoEvento) => {
     if (resposta.status === 502 || resposta.status === 503 || resposta.status === 504) {
       throw marcar(erroDeIndisponibilidade(contexto, new Error(`HTTP ${resposta.status}`)), false);
     }
+    const codigo = traduzirCodigo(ehObjeto(corpo) ? corpo.code : null);
+    conferirSessaoRecusada(caminho, resposta.status, codigo, token);
     throw marcar(
-      new ApiError(traduzirCodigo(ehObjeto(corpo) ? corpo.code : null), { operation: contexto.operation, resource: contexto.resource, details: detalhesSeguros(corpo, contexto.details), cause: corpo }),
+      new ApiError(codigo, { operation: contexto.operation, resource: contexto.resource, details: detalhesSeguros(corpo, contexto.details), cause: corpo }),
       true,
     );
   }

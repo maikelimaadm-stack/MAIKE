@@ -7,8 +7,11 @@
  */
 import { enviarAgora, lerFilaDeEnvio } from '@/services/sincronizacaoService';
 
-/** Quanto esperar o envio antes de perguntar (o sinal pode estar fraco). */
-export const ESPERA_DO_ENVIO_AO_SAIR_MS = 20_000;
+/**
+ * Quanto esperar o envio antes de perguntar (o sinal pode estar fraco). Curto de propósito: passado o prazo, a pessoa
+ * decide e sai neste aparelho; o que não subiu continua guardado na fila.
+ */
+export const ESPERA_DO_ENVIO_AO_SAIR_MS = 8_000;
 
 const contar = async () => {
   try {

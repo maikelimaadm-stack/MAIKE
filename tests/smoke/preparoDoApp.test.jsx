@@ -49,7 +49,7 @@ describe('PreparoDoApp', () => {
     servico.baixarDadosParaOffline.mockResolvedValue({ ok: false, falhas: 2, em: Date.now() });
     const aoConcluir = vi.fn();
     render(<PreparoDoApp aoConcluir={aoConcluir} />);
-    expect(await screen.findByText(/2 parte\(s\) não vieram/)).toBeInTheDocument();
+    expect(await screen.findByText(/2 partes não vieram/)).toBeInTheDocument();
     expect(aoConcluir).not.toHaveBeenCalled();
     servico.baixarDadosParaOffline.mockResolvedValue({ ok: true, falhas: 0, em: Date.now() });
     await act(async () => { screen.getByRole('button', { name: 'Tentar de novo' }).click(); });

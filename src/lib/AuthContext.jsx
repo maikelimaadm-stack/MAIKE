@@ -38,6 +38,8 @@ import { clearNativeToken } from '@/lib/auth/nativeTokenStorage';
 import { isAppNativo } from '@/config/runtimeConfig';
 import { resetAppQueryCache } from '@/lib/query-client';
 import { limparEmpresaSelecionadaSessao } from '@/hooks/useEmpresaSelecionadaId';
+import { EVENTO_SESSAO_ENCERRADA } from '@/lib/auth/sessaoEncerrada';
+import { guardarAvisoDeSessaoEncerrada } from '@/services/contaService';
 
 /**
  * Estados possíveis da sessão nativa (P4.0-R1).
@@ -96,12 +98,12 @@ const AuthContext = createContext(/** @type {ValorDoAuthContext|null} */ (null))
  * `error.message`.
  */
 const MENSAGEM_POR_RAZAO = Object.freeze({
-  [RAZOES_DE_SESSAO_DO_PRODUTO.AUTH_REQUIRED]: 'Authentication required',
-  [RAZOES_DE_SESSAO_DO_PRODUTO.USER_NOT_REGISTERED]: 'User not registered for this app',
-  [RAZOES_DE_SESSAO_DO_PRODUTO.UNKNOWN]: 'Failed to load app',
+  [RAZOES_DE_SESSAO_DO_PRODUTO.AUTH_REQUIRED]: 'Entre na sua conta para continuar.',
+  [RAZOES_DE_SESSAO_DO_PRODUTO.USER_NOT_REGISTERED]: 'Esta conta não tem acesso a este sistema.',
+  [RAZOES_DE_SESSAO_DO_PRODUTO.UNKNOWN]: 'Não foi possível abrir o sistema.',
 });
 
-const MENSAGEM_PADRAO = 'Failed to load app';
+const MENSAGEM_PADRAO = 'Não foi possível abrir o sistema.';
 
 /** D-PROD-426: as primeiras novas tentativas de confirmar a sessão, contadas desde a abertura sem servidor (ms). */
 export const TENTATIVAS_RAPIDAS_MS = Object.freeze([3_000, 8_000, 15_000, 30_000]);
@@ -125,6 +127,9 @@ export const AuthProvider = ({ children }) => {
   const semServidorRef = useRef(false);
   /** A revalidação em segundo plano, para a abertura com a sessão guardada chamá-la (é definida mais abaixo). */
   const revalidarRef = useRef(/** @type {(() => Promise<void>) | null} */ (null));
+  /** D-PROD-567: o estado atual, para o aviso de sessão encerrada valer só com a sessão aberta. */
+  const sessionStateRef = useRef(sessionState);
+  sessionStateRef.current = sessionState;
   const [isLoadingPublicSettings, setIsLoadingPublicSettings] = useState(true);
   const [authError, setAuthError] = useState(null);
   const [appPublicSettings, setAppPublicSettings] = useState(null); // Contains only { id, public_settings }
@@ -170,7 +175,8 @@ export const AuthProvider = ({ children }) => {
     const guardada = isAppNativo() ? sessaoNativaGuardada() : null;
     if (guardada) {
       const login = guardada.login ?? '';
-      setUser({ id: guardada.usuario_id, login, email: login });
+      const nome = guardada.nome ?? '';
+      setUser({ id: guardada.usuario_id, login, email: login, nome, full_name: nome });
       setClienteId(guardada.cliente_id);
       setSessaoOffline(true);
       setSessionState(ESTADOS_DE_SESSAO.AUTENTICADA);
@@ -187,7 +193,8 @@ export const AuthProvider = ({ children }) => {
 
       if (veredito.autenticado && veredito.contexto) {
         const login = veredito.contexto.login ?? '';
-        setUser({ id: veredito.contexto.usuario_id, login, email: login });
+        const nome = veredito.contexto.nome ?? '';
+        setUser({ id: veredito.contexto.usuario_id, login, email: login, nome, full_name: nome });
         setClienteId(veredito.contexto.cliente_id);
         setSessaoOffline(veredito.offline === true);
         setSessionState(ESTADOS_DE_SESSAO.AUTENTICADA);
@@ -261,7 +268,8 @@ export const AuthProvider = ({ children }) => {
           if (!agora || agora.usuario_id !== veredito.contexto.usuario_id) return;
         }
         const login = veredito.contexto.login ?? '';
-        setUser({ id: veredito.contexto.usuario_id, login, email: login });
+        const nome = veredito.contexto.nome ?? '';
+        setUser({ id: veredito.contexto.usuario_id, login, email: login, nome, full_name: nome });
         setClienteId(veredito.contexto.cliente_id);
         setSessaoOffline(false);
         renovarSessaoNativaAtual();
@@ -272,6 +280,9 @@ export const AuthProvider = ({ children }) => {
         }
         return;
       }
+      // O servidor recusou a sessão (a camada de sessão já descartou o token; a fila de envio continua guardada).
+      // Com a sessão ainda aberta na tela, o login explica o motivo (D-PROD-567); quem já saiu não vê aviso.
+      if (sessionStateRef.current === ESTADOS_DE_SESSAO.AUTENTICADA) guardarAvisoDeSessaoEncerrada();
       resetAppQueryCache();
       setUser(null);
       setClienteId(null);
@@ -323,6 +334,7 @@ export const AuthProvider = ({ children }) => {
     setUser({
       ...sessao.usuario,
       email: login || sessao.usuario?.email,
+      full_name: sessao.usuario?.nome ?? '',
     });
     resetAppQueryCache();
     setClienteId(sessao.clienteId);
@@ -350,6 +362,23 @@ export const AuthProvider = ({ children }) => {
     setSessionValidationError(null);
     setSessionState(ESTADOS_DE_SESSAO.NAO_AUTENTICADA);
   }, []);
+
+  /**
+   * D-PROD-567: uma chamada comum voltou com a sessão recusada pelo servidor (`nativeHttpClient`). Sai neste aparelho
+   * (só o local: a fila de envio continua guardada para subir no próximo login) e o login mostra "Sua sessão terminou.
+   * Entre de novo.". Só com a sessão aberta: vários 401 juntos saem uma vez.
+   */
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const aoEncerrar = () => {
+      if (sessionStateRef.current !== ESTADOS_DE_SESSAO.AUTENTICADA) return;
+      sessionStateRef.current = ESTADOS_DE_SESSAO.NAO_AUTENTICADA;
+      guardarAvisoDeSessaoEncerrada();
+      logout();
+    };
+    window.addEventListener(EVENTO_SESSAO_ENCERRADA, aoEncerrar);
+    return () => window.removeEventListener(EVENTO_SESSAO_ENCERRADA, aoEncerrar);
+  }, [logout]);
 
   return (
     <AuthContext.Provider
