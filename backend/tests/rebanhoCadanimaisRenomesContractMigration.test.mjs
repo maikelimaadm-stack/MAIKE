@@ -71,7 +71,7 @@ const NOME_ATIVIDADES_SEM_AREAS = '20261221100000_atividades_sem_areas';
 // D-PROD-574 — o mesmo produto em várias linhas da entrada e da saída: CONTRACT que tira 2 índices.
 const NOME_ESTOQUE_LINHAS_REPETIDAS = '20261223100000_estoque_linhas_repetidas';
 // D-PROD-575 — o lote operacional independente: EXPAND da tabela LoteOperacional, depois das linhas repetidas do estoque (D-PROD-574).
-const NOME_LOTE_OPERACIONAL = '20261224100000_lote_operacional_independente';
+const NOME_LOTE_OPERACIONAL = '20261225100000_lote_operacional_independente';
 /** D-PROD-437: as pastas posteriores a esta; sobem só antes do `migrate diff` (o schema do repositório já as tem). */
 const POSTERIORES = Object.freeze(PASTAS.filter((n) => n > NOME_CONTRACT));
 const BANCO = 'maike_ren_teste';

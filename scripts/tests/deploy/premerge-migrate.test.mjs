@@ -711,7 +711,7 @@ const CONTRACT_ELR = {
  * tabela nova LoteOperacional (com RLS) + 3 colunas anuláveis (PosicaoRebanho.lote_operacional_id,
  * CADANIMAIS.lote_operacional_id e Empresa.visualizacao_rebanho).
  */
-const NOME_LOTE_OP = '20261224100000_lote_operacional_independente';
+const NOME_LOTE_OP = '20261225100000_lote_operacional_independente';
 const COLUNAS_UAF = [
   'CADCATEGORIA.ua_cabeca', 'CADCULTURAS.crescimento_abr', 'CADCULTURAS.crescimento_ago', 'CADCULTURAS.crescimento_dez', 'CADCULTURAS.crescimento_fev',
   'CADCULTURAS.crescimento_jan', 'CADCULTURAS.crescimento_jul', 'CADCULTURAS.crescimento_jun', 'CADCULTURAS.crescimento_mai', 'CADCULTURAS.crescimento_mar',

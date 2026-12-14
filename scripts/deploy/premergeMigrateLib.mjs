@@ -342,7 +342,7 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // D-PROD-575 (MAIKE-REBANHO-LOTES-01): EXPAND — tabela nova LoteOperacional (com RLS, índices tenant-first e CHECK
   // de nome não vazio) e 3 colunas anuláveis sem DEFAULT (Empresa.visualizacao_rebanho, PosicaoRebanho.lote_operacional_id
   // e CADANIMAIS.lote_operacional_id) com índices não-únicos e FKs compostas para LoteOperacional. Nenhum dado alterado.
-  '20261224100000_lote_operacional_independente': '253883ec2c75720a9df0d3fc136b1619536ced1e940841a23da53a0d48b431fe',
+  '20261225100000_lote_operacional_independente': '253883ec2c75720a9df0d3fc136b1619536ced1e940841a23da53a0d48b431fe',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
