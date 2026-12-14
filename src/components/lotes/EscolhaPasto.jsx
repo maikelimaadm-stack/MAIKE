@@ -117,11 +117,6 @@ export default function EscolhaPasto({ setores, areas, setorInicial = "", value,
     setBusca("");
     setAberto(true);
   };
-  const termo = busca.trim().toLowerCase();
-  const lista = areas
-    .filter((a) => a.setor_id === setorId)
-    .filter((a) => !termo || nomeArea(a).toLowerCase().includes(termo));
-
   const gatilho = (
     <button
       ref={campoRef}
@@ -143,7 +138,7 @@ export default function EscolhaPasto({ setores, areas, setorInicial = "", value,
   if (!ehCelular) {
     const itensPainel = [
       ...(onLimpar && atual ? [{ value: "", label: "Sem pasto", texto: "Sem pasto" }] : []),
-      ...lista.map((a) => ({ value: a.id, label: nomeArea(a), texto: nomeArea(a) })),
+      ...lista.map(({ area, rotulo: rot }) => ({ value: area.id, label: rot, texto: rot })),
     ];
     const filtroSetor = setoresComPasto.length > 0 ? (
       <div className="mk-mv__setores mk-mv__setores-painel" role="radiogroup" aria-label="Setor">

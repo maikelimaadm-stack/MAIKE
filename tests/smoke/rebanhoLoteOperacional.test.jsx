@@ -564,7 +564,7 @@ describe("D-PROD-508 — UI: RenomearLoteForm, VistaResumo (3 modos) e Responsiv
 
     const cfgSrc = readFileSync("src/pages/ConfiguracoesGerais.jsx", "utf8");
     expect(cfgSrc).toContain("Organização do rebanho no mapa");
-    expect(cfgSrc).toContain("dark:border-slate-800");
+    expect(cfgSrc).toContain("dark:border-slate-700");
     expect(cfgSrc).toContain("config-visualizacao-offline");
 
     // Garante que QueryClientProvider e os hooks de Configurações estão saudáveis no bundle
