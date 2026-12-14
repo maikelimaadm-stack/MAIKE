@@ -120,11 +120,12 @@ const mexeNoEstoque = (plano) => plano.efeitos_estoque.entradas.length + plano.e
  * D-PROD-261 (R-DEDUPE): um lançamento COM produtos não confirma com o documento de uma entrada
  * manual CONFIRMADA da fazenda (a compra entraria no estoque duas vezes). Sem produtos, passa.
  * Mesma trava do documento que a entrada manual toma (`documentoDeEstoque.js`).
+ * D-PROD-579: só a entrada do mesmo fornecedor (o parceiro do lançamento) ou sem fornecedor conflita.
  */
-const exigirDocumentoForaDeEntradaManual = async (tx, cli, empresaId, documento, plano) => {
+const exigirDocumentoForaDeEntradaManual = async (tx, cli, empresaId, documento, plano, parceiroId = null) => {
   if (!documento || !mexeNoEstoque(plano)) return;
   await travarDocumentoDeEstoque(tx, cli, empresaId, documento);
-  const entrada = await entradaManualComDocumento(tx, cli, empresaId, documento);
+  const entrada = await entradaManualComDocumento(tx, cli, empresaId, documento, null, parceiroId);
   if (entrada) throw documentoDeEntradaManual(entrada);
 };
 const jaEstornada = (liquidacaoId) => new AppError('LIQUIDACAO_JA_ESTORNADA', 'esta liquidação já foi estornada; nada foi gravado', { details: { liquidacao_id: liquidacaoId } });
@@ -1359,7 +1360,7 @@ export const previa = async (contexto, id, corpo) => {
         select: { id: true, numero: true },
       });
       if (dup) bloqueios.push(comoBloqueio(documentoDuplicado({ operacao_id: dup.id, numero: dup.numero })));
-      const entrada = mexeNoEstoque(plano) ? await entradaManualComDocumento(tx, cli, empresaId, doc.documento_referencia) : null;
+      const entrada = mexeNoEstoque(plano) ? await entradaManualComDocumento(tx, cli, empresaId, doc.documento_referencia, null, doc.parceiro_id) : null;
       if (entrada) bloqueios.push(comoBloqueio(documentoDeEntradaManual(entrada)));
     }
     const simulacao = simularEfeitosEstoque(plano, await estadoDeEstoque(tx, cli, empresaId, plano, refs));
@@ -1561,7 +1562,7 @@ export const confirmarNaTransacao = async (tx, contexto, id, corpo, lotesPorItem
       select: { id: true, numero: true },
     });
     if (dup) throw documentoDuplicado({ operacao_id: dup.id, numero: dup.numero });
-    await exigirDocumentoForaDeEntradaManual(tx, cli, empresaId, op.documento_referencia, plano);
+    await exigirDocumentoForaDeEntradaManual(tx, cli, empresaId, op.documento_referencia, plano, op.parceiro_id);
   }
   // Sequência de movimentos SÓ no fim (§8.4 item 5): `numerarMovimentos`.
   const { movimentos, lotes, comEfeito, avisos } = await aplicarEfeitosDoPlano(tx, contexto, {
@@ -2610,7 +2611,7 @@ export const retificar = async (contexto, id, corpo) => {
           const eleg = await avaliarElegibilidade(tx, cli, empresaId, op, { aut: await carregarAutorizacao(contexto, tx), mercadorias });
           if (!eleg.editar.permitido) throw retificacaoBloqueada(eleg.editar.motivos);
           await exigirDocumentoUnico(tx, cli, empresaId, doc, id);
-          await exigirDocumentoForaDeEntradaManual(tx, cli, empresaId, doc.documento_referencia, plano);
+          await exigirDocumentoForaDeEntradaManual(tx, cli, empresaId, doc.documento_referencia, plano, doc.parceiro_id);
           const snapshot = await montarSnapshot(tx, cli, empresaId, op);
           const modo = assinaturaFisica(op.direcao, diaDe(op.data_operacional), itens) === assinaturaFisica(doc.direcao, doc.data_operacional, plano.itens)
             ? 'NO_LUGAR'

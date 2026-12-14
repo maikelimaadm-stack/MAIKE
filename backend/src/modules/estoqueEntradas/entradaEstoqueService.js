@@ -314,22 +314,23 @@ const exigirImplantacaoElegivel = async (tx, cli, produtoIds) => {
 };
 
 /**
- * Documento (identidade = número normalizado na fazenda): outra entrada CONFIRMADA ou lançamento
+ * Documento (identidade = número normalizado na fazenda + fornecedor, D-PROD-579): outra entrada CONFIRMADA ou lançamento
  * da Central CONFIRMADO COM mercadoria (D-PROD-261: só o que mexe no estoque) com o mesmo documento
  * recusa a entrada (nunca dupla contagem de estoque). O mesmo documento num lançamento sem produtos
  * (só o pagamento) não conflita. A trava do documento é a mesma da Central.
  * D-PROD-271: na edição, a própria entrada (`ignorarEntradaId`) não conflita consigo mesma.
- * @param {any} tx @param {string} cli @param {string} empresaId @param {string|null} documento @param {string|null} [ignorarEntradaId]
+ * D-PROD-579: o mesmo número de outro fornecedor passa; sem fornecedor de um dos lados, vale só o número.
+ * @param {any} tx @param {string} cli @param {string} empresaId @param {string|null} documento @param {string|null} [ignorarEntradaId] @param {string|null} [fornecedorId]
  */
-const exigirDocumentoLivre = async (tx, cli, empresaId, documento, ignorarEntradaId = null) => {
+const exigirDocumentoLivre = async (tx, cli, empresaId, documento, ignorarEntradaId = null, fornecedorId = null) => {
   const chave = chaveDoDocumento(documento);
   if (!chave) return;
   await travarDocumentoDeEstoque(tx, cli, empresaId, chave);
-  const outra = await entradaManualComDocumento(tx, cli, empresaId, chave, ignorarEntradaId);
+  const outra = await entradaManualComDocumento(tx, cli, empresaId, chave, ignorarEntradaId, fornecedorId);
   if (outra) {
-    throw new AppError('ENTRADA_ESTOQUE_DOCUMENTO_CONFLITANTE', 'já existe uma entrada confirmada com este documento nesta fazenda; nada foi gravado', { details: { field: 'documento_numero', reason: 'documento_duplicado', entrada_numero: outra.numero } });
+    throw new AppError('ENTRADA_ESTOQUE_DOCUMENTO_CONFLITANTE', 'já existe uma entrada confirmada com este documento deste fornecedor nesta fazenda; nada foi gravado', { details: { field: 'documento_numero', reason: 'documento_duplicado', entrada_numero: outra.numero } });
   }
-  const financeiro = await lancamentoComEstoqueComDocumento(tx, cli, empresaId, chave);
+  const financeiro = await lancamentoComEstoqueComDocumento(tx, cli, empresaId, chave, null, fornecedorId);
   if (financeiro) {
     throw new AppError('ENTRADA_ESTOQUE_DOCUMENTO_CONFLITANTE', 'este documento já está em um lançamento confirmado com produtos; a mercadoria entra por ele, não por entrada manual; nada foi gravado', {
       details: { field: 'documento_numero', reason: financeiro.direcao === 'RECEBER' ? 'documento_de_venda' : 'documento_de_compra', lancamento_numero: financeiro.numero },
@@ -447,7 +448,7 @@ export const criar = async (contexto, corpo) => {
             if (!p.ativo) throw invalida('produto_id', 'produto_inativo', 'o produto está inativo');
           }
           if (natureza === MOTIVO_IMPLANTACAO) await exigirImplantacaoElegivel(tx, cli, produtoIds);
-          await exigirDocumentoLivre(tx, cli, empresaId, entrada.documento_numero);
+          await exigirDocumentoLivre(tx, cli, empresaId, entrada.documento_numero, null, entrada.fornecedor_id ?? null);
           const despesas = entrada.despesas ?? [];
           await exigirDespesasValidas(tx, cli, empresaId, despesas, natureza);
           const efeitos = entrada.itens.map((item) => efeitoDoItem(item, /** @type {any} */ (produtos.get(item.produto_id))));
@@ -743,7 +744,7 @@ const substituir = async (tx, contexto, e) => {
     if (!p.ativo) throw invalida('produto_id', 'produto_inativo', 'o produto está inativo');
   }
   // A trava do documento na mesma posição da criação (depois dos produtos, antes das camadas); a própria entrada não conflita.
-  await exigirDocumentoLivre(tx, cli, empresaId, nova.documento_numero, e.id);
+  await exigirDocumentoLivre(tx, cli, empresaId, nova.documento_numero, e.id, nova.fornecedor_id ?? null);
   // D-PROD-576: despesas ausentes no corpo → as vigentes ficam (rateadas de novo sobre as linhas novas); [] → nenhuma.
   const despesasAntes = await despesasVigentes(tx, cli, e.id);
   const despesas = nova.despesas ?? despesasAntes;

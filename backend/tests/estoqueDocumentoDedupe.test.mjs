@@ -146,3 +146,53 @@ describe('D-PROD-261 — corrida: entrada manual e compra com produtos com o mes
     }
   });
 });
+
+/**
+ * D-PROD-579 — o documento é o número junto com o fornecedor: a NF 10 de um fornecedor não conflita com a NF 10
+ * de outro. Sem fornecedor de um dos lados, vale só o número (não dá para saber se é o mesmo documento).
+ */
+describe('D-PROD-579 — documento repetido: número + fornecedor', () => {
+  test('entrada manual: mesmo número de OUTRO fornecedor passa; do mesmo fornecedor ou sem fornecedor é recusado', async () => {
+    const x = await cenario();
+    const a = await entradaReq(x, 'NF-500', { fornecedor_id: x.e.forn.id });
+    assert.equal(a.statusCode, 201, a.body);
+    const outro = await entradaReq(x, ' nf-500 ', { fornecedor_id: x.e.prest.id });
+    assert.equal(outro.statusCode, 201, outro.body);
+    const mesmo = await entradaReq(x, 'NF-500', { fornecedor_id: x.e.forn.id });
+    assert.equal(mesmo.statusCode, 409, mesmo.body);
+    assert.equal(motivo(mesmo), 'documento_duplicado');
+    const sem = await entradaReq(x, 'NF-500');
+    assert.equal(sem.statusCode, 409, sem.body);
+    assert.equal(motivo(sem), 'documento_duplicado');
+  });
+
+  test('entrada sem fornecedor segura o número para qualquer fornecedor', async () => {
+    const x = await cenario();
+    assert.equal((await entradaReq(x, 'NF-501')).statusCode, 201);
+    const r = await entradaReq(x, 'NF-501', { fornecedor_id: x.e.prest.id });
+    assert.equal(r.statusCode, 409, r.body);
+    assert.equal(motivo(r), 'documento_duplicado');
+  });
+
+  test('Central com produtos: o mesmo número numa entrada de OUTRO fornecedor não bloqueia; do mesmo parceiro bloqueia', async () => {
+    const x = await cenario();
+    assert.equal((await entradaReq(x, 'NF-502', { fornecedor_id: x.e.prest.id })).statusCode, 201);
+    const ok = await A.criarConfirmar(x.s.token, compraCom(x, 'NF-502'));
+    assert.equal(ok.status, 'CONFIRMADO', 'a compra é de outro parceiro (o fornecedor do cenário)');
+    assert.equal((await entradaReq(x, 'NF-503', { fornecedor_id: x.e.forn.id })).statusCode, 201);
+    const rascunho = await A.criar(x.s.token, compraCom(x, 'NF-503'));
+    const r = await A.confirmarReq(x.s.token, rascunho, x.e.id);
+    assert.equal(r.statusCode, 409, r.body);
+    assert.equal(motivo(r), 'documento_de_entrada_manual');
+  });
+
+  test('entrada manual: compra da Central com produtos de OUTRO parceiro não bloqueia; do mesmo parceiro bloqueia', async () => {
+    const x = await cenario();
+    await A.criarConfirmar(x.s.token, compraCom(x, 'NF-504'));
+    const outro = await entradaReq(x, 'NF-504', { fornecedor_id: x.e.prest.id });
+    assert.equal(outro.statusCode, 201, outro.body);
+    const mesmo = await entradaReq(x, 'NF-504', { fornecedor_id: x.e.forn.id });
+    assert.equal(mesmo.statusCode, 409, mesmo.body);
+    assert.equal(motivo(mesmo), 'documento_de_compra');
+  });
+});
