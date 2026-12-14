@@ -6,7 +6,8 @@ import B1Select from "@/components/cadastro/base1/B1Select";
 import LancField from "@/components/cadastro/base1/LancField";
 import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
 import { LancLoteForm, LancLoteRodape, LancLoteSegmento, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
-import { Cartao, Nota } from "@/components/lotes/LancLotePadrao";
+import { Cartao, LinhaCategoria, Nota } from "@/components/lotes/LancLotePadrao";
+import SimNao from "@/components/common/SimNao";
 import {
   NOME_LOTE_MAX,
   SEM_LOTE_ROTULO,
@@ -386,34 +387,22 @@ export default function RenomearLoteForm({
 
         {modoCategorias === SELECIONADAS ? (
           <div className="space-y-1.5" role="group" aria-label="Categorias selecionadas">
-            {categoriasDisponiveis.map((cat) => {
-              const marcada = categoriasMarcadas.includes(cat.categoriaIdentidade);
-              return (
-                <label
-                  key={cat.categoriaIdentidade}
-                  className="flex cursor-pointer items-start justify-between gap-2 rounded-lg border border-[var(--ds-linha)] bg-[var(--ds-superficie)] px-3 py-2 text-xs text-[var(--ds-texto)]"
-                >
-                  <span className="flex items-start gap-2">
-                    <input
-                      type="checkbox"
-                      checked={marcada}
-                      onChange={() => alternarCategoria(cat.categoriaIdentidade)}
-                      aria-label={cat.rotulo}
-                      className="mt-0.5 accent-[var(--ds-acento)]"
-                    />
-                    <span>
-                      <strong className="block font-semibold">{cat.rotulo}</strong>
-                      {cat.subdivisoes.length > 0 ? (
-                        <span className="block text-[11px] text-[var(--ds-texto-2)]">
-                          {cat.subdivisoes.join(" · ")}
-                        </span>
-                      ) : null}
-                    </span>
-                  </span>
-                  <span className="shrink-0 font-semibold tabular-nums">{cat.cabecas} cab</span>
-                </label>
-              );
-            })}
+            {/* D-PROD-494: a lista de marcar vários usa a linha de categoria dos lançamentos de lote (LinhaCategoria). */}
+            {categoriasDisponiveis.map((cat) => (
+              <LinhaCategoria
+                key={cat.categoriaIdentidade}
+                verbo="Renomear"
+                categoria={cat.rotulo}
+                total={cat.cabecas}
+                marcada={categoriasMarcadas.includes(cat.categoriaIdentidade)}
+                onMarcar={() => alternarCategoria(cat.categoriaIdentidade)}
+                semQuantidade
+              >
+                <span className="block text-[11px] text-[var(--ds-texto-2)]">
+                  {cat.cabecas} cab{cat.subdivisoes.length > 0 ? ` · ${cat.subdivisoes.join(" · ")}` : ""}
+                </span>
+              </LinhaCategoria>
+            ))}
           </div>
         ) : null}
 
@@ -426,15 +415,14 @@ export default function RenomearLoteForm({
               Por padrão, somente o pasto atual é alterado.
             </p>
             {modoCategorias === TODAS ? (
-              <label className="flex cursor-pointer items-start gap-2">
-                <input
-                  type="checkbox"
+              <label className="mk-simnao flex cursor-pointer items-start gap-2">
+                <SimNao
                   checked={escopoGlobal}
-                  onChange={(e) => {
+                  onChange={(v) => {
                     resetarIntencao();
-                    setEscopoGlobal(e.target.checked);
+                    setEscopoGlobal(v);
                   }}
-                  aria-label="Aplicar em toda a fazenda"
+                  ariaLabel="Aplicar em toda a fazenda"
                   className="mt-0.5 accent-[var(--ds-acento)]"
                 />
                 <span>
@@ -502,15 +490,14 @@ export default function RenomearLoteForm({
               {typeof previa.loteExistente.cabecas_ativas === "number" ? ` (${previa.loteExistente.cabecas_ativas} cab ativas)` : ""}.
               Não há fusão silenciosa: confirme abaixo se deseja atribuir estes animais ao lote existente ou escolha outro nome.
             </p>
-            <label className="flex cursor-pointer items-start gap-2 font-medium">
-              <input
-                type="checkbox"
+            <label className="mk-simnao flex cursor-pointer items-start gap-2 font-medium">
+              <SimNao
                 checked={confirmarExistente}
-                onChange={(e) => {
+                onChange={(v) => {
                   resetarIntencao();
-                  setConfirmarExistente(e.target.checked);
+                  setConfirmarExistente(v);
                 }}
-                aria-label="Confirmar atribuição ao lote existente"
+                ariaLabel="Confirmar atribuição ao lote existente"
                 className="mt-0.5 accent-[var(--ds-acento)]"
               />
               <span>Confirmo atribuir estes animais ao lote existente {previa.loteExistente.nome}.</span>

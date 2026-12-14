@@ -776,7 +776,7 @@ test('B1: as migrations do manifesto passam (pinadas + estrutura): só tabelas n
     'Atividade', 'AtividadeApontamento', 'AtividadeApontamentoMaoObra', 'AtividadeApontamentoMaquina', 'AtividadeApontamentoProduto', 'AtividadeApontamentoProdutoConsumoLote',
     'AtividadeApontamentoServico', 'AtividadeArea', 'AtividadeMistura', 'AtividadeMisturaItem', 'AtividadeMisturaMovimento', 'AtividadePlantio', 'BemPatrimonial', 'CADANIMAISLINHA', 'CADCULTURAS', 'CADCURVAGANHO', 'CADESTACOES', 'CADFORMULACAO', 'CADFORMULACAOINGREDIENTE', 'CADFORMULACAOREGRA', 'CentroCusto', 'CentroCustoResultado', 'CentroResultado',
     'ComentarioTarefa', 'ConversaoCombustivelProduto', 'EntradaEstoque', 'EntradaEstoqueEvento', 'EntradaEstoqueItem', 'EventoRebanho', 'FamiliaPatrimonial', 'Funcionario', 'LEITURACOCHO',
-    'LiquidacaoFinanceira', 'LiquidacaoFinanceiraEstorno', 'MEDICAOFORRAGEM', 'MedicaoBem', 'ModeloProcesso', 'ModeloProcessoEtapa', 'ModeloProcessoEtapaProduto', 'MotivoEntradaEstoque', 'MotivoSaidaEstoque', 'NaturezaFinanceira', 'OperacaoFinanceira', 'OperacaoFinanceiraConsumoLote',
+    'LiquidacaoFinanceira', 'LiquidacaoFinanceiraEstorno', 'LoteOperacional', 'MEDICAOFORRAGEM', 'MedicaoBem', 'ModeloProcesso', 'ModeloProcessoEtapa', 'ModeloProcessoEtapaProduto', 'MotivoEntradaEstoque', 'MotivoSaidaEstoque', 'NaturezaFinanceira', 'OperacaoFinanceira', 'OperacaoFinanceiraConsumoLote',
     'OperacaoFinanceiraEvento', 'OperacaoFinanceiraItem', 'OperacaoFinanceiraItemRateio', 'OperacaoFinanceiraRateio', 'PartidaRebanho', 'PerfilFinanceiroEmpresa', 'PerfilMedicao',
     'PesoRebanho', 'Planejamento', 'PlanejamentoArea', 'PosicaoRebanho', 'ProcessoArea', 'ProcessoAreaEtapa', 'ProcessoAreaEtapaProduto', 'ProdutoUnidadeConversao', 'RebanhoLedgerAtivacao', 'RebanhoMigracaoItem', 'RebanhoMigracaoModelo', 'RebanhoPosicaoMigrada', 'SaidaEstoque', 'SaidaEstoqueEvento', 'SaidaEstoqueItem', 'Servico', 'TanqueBem', 'TanqueBemCombustivel', 'TanqueBemProduto', 'TarefaResponsavel', 'TipoAtividade', 'TipoCombustivel',
     'TipoCombustivelProduto', 'TipoPatrimonial', 'TipoPatrimonialPerfil', 'TituloFinanceiro',
@@ -792,7 +792,7 @@ test('B1: as migrations do manifesto passam (pinadas + estrutura): só tabelas n
   // é criada no próprio lote; sozinha, B46a, a migration declara as 6).
   // MAIKE-UA-FORRAGEM: das 16 colunas, só as 2 da Empresa e a da CADCATEGORIA entram aqui (a CADCULTURAS é criada no
   // próprio lote, D-PROD-215; sozinha, B61a, a migration declara as 16).
-  assert.deepEqual([...c.colunas_novas_em_tabelas_antigas].sort(), ['AreaPastagem.altura_entrada_cm', 'AreaPastagem.altura_saida_cm', 'AreaPastagem.dias_descanso', 'CADCATEGORIA.peso_objetivo_kg', 'CADCATEGORIA.ua_cabeca', 'CADFORMULACAO.consumo_maximo_pv', 'CADFORMULACAO.consumo_minimo_pv', 'Cliente.dono_usuario_id', 'Cliente.excluido_em', 'Cliente.sessao_epoca', 'Empresa.fuso_horario', 'Empresa.ua_modelo', 'Empresa.ua_percentual_pv', 'EntradaEstoque.motivo_id', 'HistoricoLancamentoTarefa.autor_id', 'HistoricoLancamentoTarefa.autor_nome', 'LancamentoTarefa.em_andamento_desde', 'LancamentoTarefa.hora_prevista', 'LancamentoTarefa.posicao_id', 'LancamentoTarefa.trabalhado_segundos', 'Lote.divisor_arroba', 'Lote.nascimento_evento_id', 'Lote.operacao_financeira_id', 'Lote.peso_chegada_total_kg', 'Lote.peso_origem_total_kg', 'Lote.preco_forma', 'Lote.preco_valor', 'Lote.valor_comissao', 'Lote.valor_outras_despesas', 'MovimentacaoEstoque.fator_lancamento', 'MovimentacaoEstoque.quantidade_lancamento', 'MovimentacaoEstoque.unidade_lancamento', 'Produto.carencia_dias', 'Produto.quantidade_padrao', 'Produto.quantidade_padrao_unidade', 'TipoTarefa.tipo_atividade_id', 'TipoTarefa.tipo_atividade_nome', 'Usuario.excluido_em', 'Usuario.sessao_epoca', 'Usuario.troca_senha_pendente']);
+  assert.deepEqual([...c.colunas_novas_em_tabelas_antigas].sort(), ['AreaPastagem.altura_entrada_cm', 'AreaPastagem.altura_saida_cm', 'AreaPastagem.dias_descanso', 'CADANIMAIS.lote_operacional_id', 'CADCATEGORIA.peso_objetivo_kg', 'CADCATEGORIA.ua_cabeca', 'CADFORMULACAO.consumo_maximo_pv', 'CADFORMULACAO.consumo_minimo_pv', 'Cliente.dono_usuario_id', 'Cliente.excluido_em', 'Cliente.sessao_epoca', 'Empresa.fuso_horario', 'Empresa.ua_modelo', 'Empresa.ua_percentual_pv', 'Empresa.visualizacao_rebanho', 'EntradaEstoque.motivo_id', 'HistoricoLancamentoTarefa.autor_id', 'HistoricoLancamentoTarefa.autor_nome', 'LancamentoTarefa.em_andamento_desde', 'LancamentoTarefa.hora_prevista', 'LancamentoTarefa.posicao_id', 'LancamentoTarefa.trabalhado_segundos', 'Lote.divisor_arroba', 'Lote.nascimento_evento_id', 'Lote.operacao_financeira_id', 'Lote.peso_chegada_total_kg', 'Lote.peso_origem_total_kg', 'Lote.preco_forma', 'Lote.preco_valor', 'Lote.valor_comissao', 'Lote.valor_outras_despesas', 'MovimentacaoEstoque.fator_lancamento', 'MovimentacaoEstoque.quantidade_lancamento', 'MovimentacaoEstoque.unidade_lancamento', 'Produto.carencia_dias', 'Produto.quantidade_padrao', 'Produto.quantidade_padrao_unidade', 'TipoTarefa.tipo_atividade_id', 'TipoTarefa.tipo_atividade_nome', 'Usuario.excluido_em', 'Usuario.sessao_epoca', 'Usuario.troca_senha_pendente']);
   // As sete CONTRACT, na ordem do manifesto: as colunas removidas não viram "coluna nova em tabela antiga", o RENAME
   // da D-PROD-187 não cria tabela nova, a CADCURVAGANHO recriada pela D-PROD-194 não aparece duas vezes em tabelas_novas,
   // as colunas que o texto pinado acrescenta — a NOT NULL da D-PROD-195 e as 13 da D-PROD-197 — ficam no descritor de
@@ -4612,7 +4612,7 @@ test('B31a (D-PROD-215): o Cadastro de Culturas classificado SOZINHO, como na re
   assert.equal(MIGRATIONS_APROVADAS[NOME_CU], '37a71c46f138f457022fbab8316d645eb4f39a6e2a3ddfe4c8a3394e19665715');
   assert.equal(Object.prototype.hasOwnProperty.call(MIGRATIONS_CONTRACT_APROVADAS, NOME_CU), false, 'EXPAND: sem entrada CONTRACT');
   assert.ok(DO_RLS_APROVADOS.includes(DO_CU), 'o RLS da nova é corpo pinado');
-  assert.equal(NOMES.at(-46), NOME_CU, 'a décima quarta a contar do fim do manifesto (D-PROD-274: os campos por tipo também; D-PROD-272: o ajuste de inventário também; D-PROD-265: a data de término do apontamento também; D-PROD-264: a saída manual do Estoque também; D-PROD-259: os motivos das Entradas também; depois dela vieram a Área ligada à Cultura, D-PROD-216, o reforço, D-PROD-217, a Medição de Forragem, D-PROD-219, os dias de descanso, D-PROD-223, as áreas da atividade, D-PROD-249, e as Entradas do Estoque, D-PROD-257)');
+  assert.equal(NOMES.at(-47), NOME_CU, 'a décima quarta a contar do fim do manifesto (D-PROD-274: os campos por tipo também; D-PROD-272: o ajuste de inventário também; D-PROD-265: a data de término do apontamento também; D-PROD-264: a saída manual do Estoque também; D-PROD-259: os motivos das Entradas também; depois dela vieram a Área ligada à Cultura, D-PROD-216, o reforço, D-PROD-217, a Medição de Forragem, D-PROD-219, os dias de descanso, D-PROD-223, as áreas da atividade, D-PROD-249, e as Entradas do Estoque, D-PROD-257)');
 });
 
 test('B31b (D-PROD-215): o mesmo arquivo com DDL em tabela antiga (coluna da cultura em AreaPastagem, CHECK em Empresa, UNIQUE em Cliente), a lista de referência como DML de semente ou o RLS citando tabela antiga é recusado (a allowlist EXPAND não afrouxou)', () => {
@@ -4691,7 +4691,7 @@ test('B32a (D-PROD-216): a Área ligada à Cultura classificada SOZINHA, como na
   assert.deepEqual([...k.alter_antigas], [...ALTER_AC]);
   assert.equal(k.conversao, undefined);
   assert.equal(k.drop_no_fim, undefined);
-  assert.equal(NOMES.at(-45), NOME_AC, 'a décima terceira a contar do fim do manifesto (D-PROD-274: os campos por tipo também; D-PROD-272: o ajuste de inventário também; D-PROD-265: a data de término do apontamento também; D-PROD-264: a saída manual do Estoque também; D-PROD-259: os motivos das Entradas também; D-PROD-217: o reforço, D-PROD-219: a Medição de Forragem, D-PROD-223: os dias de descanso, D-PROD-249: as áreas da atividade e D-PROD-257: as Entradas do Estoque, depois dela)');
+  assert.equal(NOMES.at(-46), NOME_AC, 'a décima terceira a contar do fim do manifesto (D-PROD-274: os campos por tipo também; D-PROD-272: o ajuste de inventário também; D-PROD-265: a data de término do apontamento também; D-PROD-264: a saída manual do Estoque também; D-PROD-259: os motivos das Entradas também; D-PROD-217: o reforço, D-PROD-219: a Medição de Forragem, D-PROD-223: os dias de descanso, D-PROD-249: as áreas da atividade e D-PROD-257: as Entradas do Estoque, depois dela)');
 });
 
 test('B32b (D-PROD-216): o mesmo arquivo com a coluna NOT NULL, a FK por SET NULL/CASCADE ou só pelo tenant, o UNIQUE trocado, DML (backfill) ou DROP é recusado; guarda alterada ou ausente também; o contrato é do NOME', () => {
@@ -5210,8 +5210,8 @@ test('B34a (D-PROD-219): a Medição de Forragem classificada SOZINHA, como na r
   assert.equal(MIGRATIONS_APROVADAS[NOME_MF], '66f5fb51b3d2c92419bd8d2320f33b7c632b03edf29a0b598686622e92e7b62f');
   assert.equal(Object.prototype.hasOwnProperty.call(MIGRATIONS_CONTRACT_APROVADAS, NOME_MF), false, 'EXPAND: sem entrada CONTRACT');
   assert.ok(DO_RLS_APROVADOS.includes(DO_MF), 'o RLS da nova é corpo pinado');
-  assert.equal(NOMES.at(-43), NOME_MF, 'a décima primeira a contar do fim do manifesto (D-PROD-274: os campos por tipo também; D-PROD-272: o ajuste de inventário também; D-PROD-265: a data de término do apontamento também; D-PROD-264: a saída manual do Estoque também; D-PROD-259: os motivos das Entradas também; D-PROD-223: os dias de descanso, D-PROD-249: as áreas da atividade e D-PROD-257: as Entradas do Estoque vieram depois)');
-  assert.equal(NOMES.at(-44), NOME_FA, 'depois do reforço (D-PROD-217)');
+  assert.equal(NOMES.at(-44), NOME_MF, 'a décima primeira a contar do fim do manifesto (D-PROD-274: os campos por tipo também; D-PROD-272: o ajuste de inventário também; D-PROD-265: a data de término do apontamento também; D-PROD-264: a saída manual do Estoque também; D-PROD-259: os motivos das Entradas também; D-PROD-223: os dias de descanso, D-PROD-249: as áreas da atividade e D-PROD-257: as Entradas do Estoque vieram depois)');
+  assert.equal(NOMES.at(-45), NOME_FA, 'depois do reforço (D-PROD-217)');
 });
 
 test('B34b (D-PROD-219): o mesmo arquivo com DDL em tabela antiga (coluna NOT NULL em AreaPastagem, CHECK em CADCULTURAS, UNIQUE em AreaPastagem), DML (semente ou backfill) ou o RLS citando tabela antiga é recusado (a allowlist EXPAND não afrouxou)', () => {
@@ -5280,8 +5280,8 @@ test('B35a (D-PROD-223): os dias de descanso e os parâmetros do pasto classific
   assert.equal(MIGRATIONS_APROVADAS[NOME_DD], sha256(readFileSync(`backend/prisma/migrations/${NOME_DD}/migration.sql`, 'utf8')));
   assert.equal(MIGRATIONS_APROVADAS[NOME_DD], 'c391e4b0c28dbefdafa8d0819d948efde952bf8ee5adc20ff58aa930239b477e');
   assert.equal(Object.prototype.hasOwnProperty.call(MIGRATIONS_CONTRACT_APROVADAS, NOME_DD), false, 'EXPAND: sem entrada CONTRACT');
-  assert.equal(NOMES.at(-42), NOME_DD, 'a décima a contar do fim do manifesto (D-PROD-274: os campos por tipo também; D-PROD-272: o ajuste de inventário também; D-PROD-265: a data de término do apontamento também; D-PROD-264: a saída manual do Estoque também; D-PROD-259: os motivos das Entradas também; D-PROD-249: as áreas da atividade e D-PROD-257: as Entradas do Estoque vieram depois)');
-  assert.equal(NOMES.at(-43), NOME_MF, 'depois da Medição de Forragem (D-PROD-219)');
+  assert.equal(NOMES.at(-43), NOME_DD, 'a décima a contar do fim do manifesto (D-PROD-274: os campos por tipo também; D-PROD-272: o ajuste de inventário também; D-PROD-265: a data de término do apontamento também; D-PROD-264: a saída manual do Estoque também; D-PROD-259: os motivos das Entradas também; D-PROD-249: as áreas da atividade e D-PROD-257: as Entradas do Estoque vieram depois)');
+  assert.equal(NOMES.at(-44), NOME_MF, 'depois da Medição de Forragem (D-PROD-219)');
 });
 
 test('B35b (D-PROD-223): o mesmo arquivo com CHECK em CADCULTURAS ou AreaPastagem, coluna NOT NULL ou semente dos dias (UPDATE) é recusado; byte diferente do pinado diverge', () => {
@@ -5355,14 +5355,14 @@ test('B36a (D-PROD-249): as áreas da atividade classificadas SOZINHAS, como na 
   assert.deepEqual([...k.alter_antigas], ['ALTER TABLE "AtividadeApontamento" ADD COLUMN "atividade_area_id" VARCHAR(64)']);
   assert.equal(k.conversao.length, 3);
   assert.ok(DO_RLS_APROVADOS.includes('7121f5a6d09747d8c3479411ef0be47cc92eb9a11cf59865429134b18fdd6984'), 'o RLS da nova é corpo pinado');
-  assert.equal(NOMES.at(-41), NOME_ARA, 'a nona a contar do fim do manifesto (D-PROD-257: as Entradas do Estoque, D-PROD-259: os motivos delas, D-PROD-264: a saída manual, D-PROD-265: a data de término, D-PROD-272: o ajuste de inventário e D-PROD-274: os campos por tipo vieram depois)');
-  assert.equal(NOMES.at(-40), '20261119100000_estoque_entradas', 'a oitava a contar do fim do manifesto: as Entradas do Estoque (D-PROD-257), EXPAND');
-  assert.equal(NOMES.at(-39), '20261119200000_estoque_entradas_motivos', 'a sétima a contar do fim do manifesto: os motivos das Entradas (D-PROD-259), CONTRACT');
-  assert.equal(NOMES.at(-38), '20261120100000_estoque_saidas', 'a sexta a contar do fim do manifesto: a saída manual do Estoque (D-PROD-264), EXPAND');
-  assert.equal(NOMES.at(-37), '20261120200000_apontamento_data_termino', 'a quinta a contar do fim do manifesto: a data de término do apontamento (D-PROD-265), CONTRACT');
-  assert.equal(NOMES.at(-36), '20261120300000_estoque_ajustes', 'a quarta a contar do fim do manifesto: o ajuste de inventário (D-PROD-272), EXPAND');
-  assert.equal(NOMES.at(-35), '20261121100000_atividade_campos_por_tipo', 'a antepenúltima do manifesto: os campos por tipo (D-PROD-274), EXPAND');
-  assert.equal(NOMES.at(-42), NOME_DD, 'depois dos dias de descanso (D-PROD-223)');
+  assert.equal(NOMES.at(-42), NOME_ARA, 'a nona a contar do fim do manifesto (D-PROD-257: as Entradas do Estoque, D-PROD-259: os motivos delas, D-PROD-264: a saída manual, D-PROD-265: a data de término, D-PROD-272: o ajuste de inventário e D-PROD-274: os campos por tipo vieram depois)');
+  assert.equal(NOMES.at(-41), '20261119100000_estoque_entradas', 'a oitava a contar do fim do manifesto: as Entradas do Estoque (D-PROD-257), EXPAND');
+  assert.equal(NOMES.at(-40), '20261119200000_estoque_entradas_motivos', 'a sétima a contar do fim do manifesto: os motivos das Entradas (D-PROD-259), CONTRACT');
+  assert.equal(NOMES.at(-39), '20261120100000_estoque_saidas', 'a sexta a contar do fim do manifesto: a saída manual do Estoque (D-PROD-264), EXPAND');
+  assert.equal(NOMES.at(-38), '20261120200000_apontamento_data_termino', 'a quinta a contar do fim do manifesto: a data de término do apontamento (D-PROD-265), CONTRACT');
+  assert.equal(NOMES.at(-37), '20261120300000_estoque_ajustes', 'a quarta a contar do fim do manifesto: o ajuste de inventário (D-PROD-272), EXPAND');
+  assert.equal(NOMES.at(-36), '20261121100000_atividade_campos_por_tipo', 'a antepenúltima do manifesto: os campos por tipo (D-PROD-274), EXPAND');
+  assert.equal(NOMES.at(-43), NOME_DD, 'depois dos dias de descanso (D-PROD-223)');
 });
 
 test('B36b (D-PROD-249): o mesmo arquivo sem a FK na cauda, com a FK no resto, com o backfill trocado, com DML a mais, com DROP ou com a guarda mexida é recusado; byte diferente do pinado diverge', () => {
@@ -5431,11 +5431,11 @@ test('B37a (D-PROD-259): os motivos das Entradas classificados SOZINHOS, como na
   assert.equal(MIGRATIONS_APROVADAS[NOME_EEM], sha256(ler(NOME_EEM).sql));
   assert.equal(MIGRATIONS_CONTRACT_APROVADAS[NOME_EEM].guarda_sha256, 'a6db1e3e10a7cef99976c687b88c46ad7555528a3bbcce9a41fed61ac841a0b1');
   assert.ok(DO_RLS_APROVADOS.includes('82d403a361510ea74e0216379f21912e5a4b68493eac13786fbbb9334f8c0f70'));
-  assert.equal(NOMES.at(-39), NOME_EEM, 'a sétima a contar do fim do manifesto (D-PROD-264: a saída manual do Estoque, D-PROD-265: a data de término, D-PROD-272: o ajuste de inventário e D-PROD-274: os campos por tipo vieram depois)');
-  assert.equal(NOMES.at(-38), NOME_SAI, 'a sexta a contar do fim do manifesto: a saída manual do Estoque (D-PROD-264), EXPAND');
-  assert.equal(NOMES.at(-37), NOME_DT, 'a quinta a contar do fim do manifesto: a data de término do apontamento (D-PROD-265), CONTRACT');
-  assert.equal(NOMES.at(-36), NOME_AJU, 'a quarta a contar do fim do manifesto: o ajuste de inventário (D-PROD-272), EXPAND');
-  assert.equal(NOMES.at(-35), NOME_CPT, 'a antepenúltima do manifesto: os campos por tipo (D-PROD-274), EXPAND');
+  assert.equal(NOMES.at(-40), NOME_EEM, 'a sétima a contar do fim do manifesto (D-PROD-264: a saída manual do Estoque, D-PROD-265: a data de término, D-PROD-272: o ajuste de inventário e D-PROD-274: os campos por tipo vieram depois)');
+  assert.equal(NOMES.at(-39), NOME_SAI, 'a sexta a contar do fim do manifesto: a saída manual do Estoque (D-PROD-264), EXPAND');
+  assert.equal(NOMES.at(-38), NOME_DT, 'a quinta a contar do fim do manifesto: a data de término do apontamento (D-PROD-265), CONTRACT');
+  assert.equal(NOMES.at(-37), NOME_AJU, 'a quarta a contar do fim do manifesto: o ajuste de inventário (D-PROD-272), EXPAND');
+  assert.equal(NOMES.at(-36), NOME_CPT, 'a antepenúltima do manifesto: os campos por tipo (D-PROD-274), EXPAND');
 });
 
 test('B37b (D-PROD-259): o mesmo arquivo com a guarda mexida, um CHECK diferente, uma FK com CASCADE ou a FK do motivo para tabela antiga é recusado', () => {
@@ -5485,11 +5485,11 @@ test('B38a (D-PROD-264): a saída manual do Estoque classificada SOZINHA, como n
   assert.equal(MIGRATIONS_APROVADAS[NOME_SAI], '3cc70cddeb743261344ea1641f2e81e6294ed31d077fbef812f55444888114e0');
   assert.equal(Object.prototype.hasOwnProperty.call(MIGRATIONS_CONTRACT_APROVADAS, NOME_SAI), false, 'EXPAND: sem entrada CONTRACT');
   assert.ok(DO_RLS_APROVADOS.includes(DO_SAI), 'o RLS das novas é corpo pinado');
-  assert.equal(NOMES.at(-38), NOME_SAI, 'a sexta a contar do fim do manifesto (D-PROD-265: a data de término, D-PROD-272: o ajuste de inventário e D-PROD-274: os campos por tipo vieram depois)');
-  assert.equal(NOMES.at(-37), NOME_DT, 'a quinta a contar do fim do manifesto: a data de término do apontamento (D-PROD-265), CONTRACT');
-  assert.equal(NOMES.at(-36), NOME_AJU, 'a quarta a contar do fim do manifesto: o ajuste de inventário (D-PROD-272), EXPAND');
-  assert.equal(NOMES.at(-35), NOME_CPT, 'a antepenúltima do manifesto: os campos por tipo (D-PROD-274), EXPAND');
-  assert.equal(NOMES.at(-39), NOME_EEM, 'depois dos motivos das Entradas (D-PROD-259)');
+  assert.equal(NOMES.at(-39), NOME_SAI, 'a sexta a contar do fim do manifesto (D-PROD-265: a data de término, D-PROD-272: o ajuste de inventário e D-PROD-274: os campos por tipo vieram depois)');
+  assert.equal(NOMES.at(-38), NOME_DT, 'a quinta a contar do fim do manifesto: a data de término do apontamento (D-PROD-265), CONTRACT');
+  assert.equal(NOMES.at(-37), NOME_AJU, 'a quarta a contar do fim do manifesto: o ajuste de inventário (D-PROD-272), EXPAND');
+  assert.equal(NOMES.at(-36), NOME_CPT, 'a antepenúltima do manifesto: os campos por tipo (D-PROD-274), EXPAND');
+  assert.equal(NOMES.at(-40), NOME_EEM, 'depois dos motivos das Entradas (D-PROD-259)');
 });
 
 test('B38b (D-PROD-264): o mesmo arquivo com DDL em tabela antiga (coluna NOT NULL em MovimentacaoEstoque, CHECK em Produto, UNIQUE em LocalEstoque), DML (semente dos motivos ou backfill) ou o RLS citando tabela antiga é recusado (a allowlist EXPAND não afrouxou); byte diferente do pinado diverge', () => {
@@ -5566,10 +5566,10 @@ test('B39a (D-PROD-265): a data de término do apontamento classificada SOZINHA,
   assert.deepEqual([...k.alter_antigas], [...ALTER_DT]);
   assert.equal(k.conversao, undefined);
   assert.equal(k.drop_no_fim, undefined);
-  assert.equal(NOMES.at(-37), NOME_DT, 'a quinta a contar do fim do manifesto (D-PROD-272: o ajuste de inventário e D-PROD-274: os campos por tipo vieram depois)');
-  assert.equal(NOMES.at(-36), NOME_AJU, 'a quarta a contar do fim do manifesto: o ajuste de inventário (D-PROD-272), EXPAND');
-  assert.equal(NOMES.at(-35), NOME_CPT, 'a antepenúltima do manifesto: os campos por tipo (D-PROD-274), EXPAND');
-  assert.equal(NOMES.at(-38), NOME_SAI, 'depois da saída manual do Estoque (D-PROD-264)');
+  assert.equal(NOMES.at(-38), NOME_DT, 'a quinta a contar do fim do manifesto (D-PROD-272: o ajuste de inventário e D-PROD-274: os campos por tipo vieram depois)');
+  assert.equal(NOMES.at(-37), NOME_AJU, 'a quarta a contar do fim do manifesto: o ajuste de inventário (D-PROD-272), EXPAND');
+  assert.equal(NOMES.at(-36), NOME_CPT, 'a antepenúltima do manifesto: os campos por tipo (D-PROD-274), EXPAND');
+  assert.equal(NOMES.at(-39), NOME_SAI, 'depois da saída manual do Estoque (D-PROD-264)');
 });
 
 test('B39b (D-PROD-265): o mesmo arquivo com a coluna NOT NULL ou com DEFAULT, o CHECK trocado ou NOT VALID, DML (backfill), índice único ou DROP é recusado; guarda alterada ou ausente também; o contrato é do NOME; sozinho no caminho EXPAND, DATE e CHECK em tabela antiga continuam recusados', () => {
@@ -5661,10 +5661,10 @@ test('B40a (D-PROD-272): o ajuste de inventário classificado SOZINHO, como na r
   assert.equal(MIGRATIONS_APROVADAS[NOME_AJU], 'ac836ddf1b4830c4cd73ca1894e9925a77a8ea6c2bda735ad1859c830f26ccc9');
   assert.equal(Object.prototype.hasOwnProperty.call(MIGRATIONS_CONTRACT_APROVADAS, NOME_AJU), false, 'EXPAND: sem entrada CONTRACT');
   assert.ok(DO_RLS_APROVADOS.includes(DO_AJU), 'o RLS das novas é corpo pinado');
-  assert.equal(NOMES.at(-36), NOME_AJU, 'a quarta a contar do fim do manifesto (D-PROD-274: os campos por tipo vieram depois)');
-  assert.equal(NOMES.at(-35), NOME_CPT, 'a antepenúltima do manifesto: os campos por tipo (D-PROD-274), EXPAND');
-  assert.equal(NOMES.at(-37), NOME_DT, 'depois da data de término do apontamento (D-PROD-265)');
-  assert.equal(NOMES.at(-38), NOME_SAI, 'e da saída manual do Estoque (D-PROD-264)');
+  assert.equal(NOMES.at(-37), NOME_AJU, 'a quarta a contar do fim do manifesto (D-PROD-274: os campos por tipo vieram depois)');
+  assert.equal(NOMES.at(-36), NOME_CPT, 'a antepenúltima do manifesto: os campos por tipo (D-PROD-274), EXPAND');
+  assert.equal(NOMES.at(-38), NOME_DT, 'depois da data de término do apontamento (D-PROD-265)');
+  assert.equal(NOMES.at(-39), NOME_SAI, 'e da saída manual do Estoque (D-PROD-264)');
 });
 
 test('B40b (D-PROD-272): o mesmo arquivo com DDL em tabela antiga (coluna NOT NULL em MovimentacaoEstoque, CHECK em EstoqueLoteNota, UNIQUE em LocalEstoque), DML (semente ou acerto de saldo no lote) ou o RLS citando tabela antiga é recusado (a allowlist EXPAND não afrouxou); byte diferente do pinado diverge', () => {
@@ -5738,9 +5738,9 @@ test('B41a (D-PROD-274): os campos por tipo classificados SOZINHOS, como na rele
   assert.equal(MIGRATIONS_APROVADAS[NOME_CPT], '9e6487ffddb92a35945c675c1924f363c3396e97dac52e56e8d3c94c20a32a58');
   assert.equal(Object.prototype.hasOwnProperty.call(MIGRATIONS_CONTRACT_APROVADAS, NOME_CPT), false, 'EXPAND: sem entrada CONTRACT');
   assert.ok(DO_RLS_APROVADOS.includes(DO_CPT), 'o RLS da nova é corpo pinado');
-  assert.equal(NOMES.at(-35), NOME_CPT, 'a antepenúltima do manifesto (D-PROD-276: a reforma veio depois)');
-  assert.equal(NOMES.at(-36), NOME_AJU, 'depois do ajuste de inventário (D-PROD-272)');
-  assert.equal(NOMES.at(-37), NOME_DT, 'e da data de término do apontamento (D-PROD-265)');
+  assert.equal(NOMES.at(-36), NOME_CPT, 'a antepenúltima do manifesto (D-PROD-276: a reforma veio depois)');
+  assert.equal(NOMES.at(-37), NOME_AJU, 'depois do ajuste de inventário (D-PROD-272)');
+  assert.equal(NOMES.at(-38), NOME_DT, 'e da data de término do apontamento (D-PROD-265)');
 });
 
 test('B41b (D-PROD-274): o mesmo arquivo com coluna NOT NULL ou com DEFAULT em tabela antiga, CHECK em tabela antiga (a faixa do VC ou da carência), UNIQUE em tabela antiga, DML (backfill do capim ou da safra) ou o RLS citando tabela antiga é recusado (a allowlist EXPAND não afrouxou); byte diferente do pinado diverge', () => {
@@ -5820,9 +5820,9 @@ test('B42a (D-PROD-276): a reforma classificada SOZINHA, como na release: ok, EX
   assert.equal(MIGRATIONS_APROVADAS[NOME_RF], '27f16e1d44df673e97a62ef2122199c94d8d6adcdd07d006180ef0f90b873a10');
   assert.equal(Object.prototype.hasOwnProperty.call(MIGRATIONS_CONTRACT_APROVADAS, NOME_RF), false, 'EXPAND: sem entrada CONTRACT');
   assert.ok(DO_RLS_APROVADOS.includes(DO_RF), 'o RLS das novas é corpo pinado');
-  assert.equal(NOMES.at(-34), NOME_RF, 'a penúltima do manifesto (D-PROD-282: o produto do implemento veio depois)');
-  assert.equal(NOMES.at(-35), NOME_CPT, 'depois dos campos por tipo (D-PROD-274)');
-  assert.equal(NOMES.at(-36), NOME_AJU, 'e do ajuste de inventário (D-PROD-272)');
+  assert.equal(NOMES.at(-35), NOME_RF, 'a penúltima do manifesto (D-PROD-282: o produto do implemento veio depois)');
+  assert.equal(NOMES.at(-36), NOME_CPT, 'depois dos campos por tipo (D-PROD-274)');
+  assert.equal(NOMES.at(-37), NOME_AJU, 'e do ajuste de inventário (D-PROD-272)');
 });
 
 test('B42b (D-PROD-276): o mesmo arquivo com a coluna NOT NULL, com DEFAULT ou DATE em tabela antiga, a FK pela fazenda (3 colunas) ou para tabela antiga, CHECK ou UNIQUE em tabela antiga, DML (ligar as atividades que já existem) ou o RLS citando tabela antiga é recusado (a allowlist EXPAND não afrouxou); byte diferente do pinado diverge', () => {
@@ -5903,9 +5903,9 @@ test('B43a (D-PROD-279): o produto do implemento classificado SOZINHO, como na r
   assert.equal(MIGRATIONS_APROVADAS[NOME_TIP], sha256(readFileSync(`backend/prisma/migrations/${NOME_TIP}/migration.sql`, 'utf8')));
   assert.equal(MIGRATIONS_APROVADAS[NOME_TIP], 'a18362400ec4345487bca6bb4b6c94c62991cb120bb36786448a46c39a64ae45');
   assert.equal(Object.prototype.hasOwnProperty.call(MIGRATIONS_CONTRACT_APROVADAS, NOME_TIP), false, 'EXPAND: sem entrada CONTRACT');
-  assert.equal(NOMES.at(-33), NOME_TIP, 'a última do manifesto no dia dele (depois vieram o controle de lote e o insumo por jato)');
-  assert.equal(NOMES.at(-34), NOME_RF, 'depois da reforma (D-PROD-276)');
-  assert.equal(NOMES.at(-35), NOME_CPT, 'e dos campos por tipo (D-PROD-274)');
+  assert.equal(NOMES.at(-34), NOME_TIP, 'a última do manifesto no dia dele (depois vieram o controle de lote e o insumo por jato)');
+  assert.equal(NOMES.at(-35), NOME_RF, 'depois da reforma (D-PROD-276)');
+  assert.equal(NOMES.at(-36), NOME_CPT, 'e dos campos por tipo (D-PROD-274)');
 });
 
 test('B43b (D-PROD-279): o mesmo arquivo com coluna NOT NULL ou com DEFAULT, CHECK (a forma, a unidade ou a faixa da capacidade), UNIQUE em TipoPatrimonial ou DML (preencher os tipos que já existem) é recusado (a allowlist EXPAND não afrouxou); byte diferente do pinado diverge', () => {
@@ -5984,8 +5984,8 @@ test('B43m (D-PROD-282): o controle de lote classificado SOZINHO, como na releas
   assert.deepEqual([...k.alter_antigas], [...ALTER_LOTE]);
   assert.equal(k.conversao, undefined);
   assert.equal(k.drop_no_fim, undefined);
-  assert.equal(NOMES.at(-32), NOME_LOTE, 'a última do manifesto no dia dele (depois veio o insumo por jato, D-PROD-283)');
-  assert.equal(NOMES.at(-33), NOME_TIP, 'depois do produto do implemento (D-PROD-279)');
+  assert.equal(NOMES.at(-33), NOME_LOTE, 'a última do manifesto no dia dele (depois veio o insumo por jato, D-PROD-283)');
+  assert.equal(NOMES.at(-34), NOME_TIP, 'depois do produto do implemento (D-PROD-279)');
 });
 
 test('B43n (D-PROD-282): o mesmo arquivo com o Sim/Não sem DEFAULT ou true, o CHECK trocado, DML (marcar produtos), índice único, DROP ou índice sem o tenant na frente é recusado; guarda alterada ou ausente também; o contrato é do NOME', () => {
@@ -6063,8 +6063,8 @@ test('B43o (D-PROD-283): o insumo por jato classificado SOZINHO, como na release
   assert.equal(MIGRATIONS_APROVADAS[NOME_JATO], sha256(readFileSync(`backend/prisma/migrations/${NOME_JATO}/migration.sql`, 'utf8')));
   assert.equal(MIGRATIONS_APROVADAS[NOME_JATO], '725a8c5ac873ad19d0c191cd7c2f303dc84ef97170b74c0bb2133479c76d3551');
   assert.equal(Object.prototype.hasOwnProperty.call(MIGRATIONS_CONTRACT_APROVADAS, NOME_JATO), false, 'EXPAND: sem entrada CONTRACT');
-  assert.equal(NOMES.at(-31), NOME_JATO, 'a última do manifesto');
-  assert.equal(NOMES.at(-32), NOME_LOTE, 'depois do controle de lote (D-PROD-282)');
+  assert.equal(NOMES.at(-32), NOME_JATO, 'a última do manifesto');
+  assert.equal(NOMES.at(-33), NOME_LOTE, 'depois do controle de lote (D-PROD-282)');
 });
 
 test('B43p (D-PROD-283): o mesmo arquivo com a coluna NOT NULL ou com DEFAULT, CHECK da faixa, UNIQUE por jato ou DML (numerar as linhas antigas) é recusado; byte diferente do pinado diverge', () => {
@@ -6135,8 +6135,8 @@ test('B44a (D-PROD-288): as unidades de conversão classificadas SOZINHAS, como 
   assert.ok(k.conversao[0].startsWith('INSERT INTO "ProdutoUnidadeConversao"') && k.conversao[0].includes('\'SACO\', \'MULTIPLICA\', p."peso_por_saco_kg"'));
   assert.ok(k.conversao[0].includes('p."unidade_principal_estoque" <> \'L\''), 'produto de litros não ganha SACO');
   assert.ok(k.conversao[1].startsWith('UPDATE "CADFORMULACAO" AS f SET "consumo_minimo_pv"'));
-  assert.equal(NOMES.at(-30), NOME_UNID, 'a última do manifesto');
-  assert.equal(NOMES.at(-31), NOME_JATO, 'depois do insumo por jato (D-PROD-283)');
+  assert.equal(NOMES.at(-31), NOME_UNID, 'a última do manifesto');
+  assert.equal(NOMES.at(-32), NOME_JATO, 'depois do insumo por jato (D-PROD-283)');
 });
 
 test('B44n (D-PROD-288): o mesmo arquivo com CHECK trocado, cópia alterada (sem o filtro de litros), DML no resto, único sem o tenant na frente, DROP ou guarda alterada/ausente é recusado; o contrato é do NOME', () => {
@@ -6206,8 +6206,8 @@ test('B45a (D-PROD-297): o produto do implemento no bem classificado SOZINHO, co
   assert.equal(MIGRATIONS_APROVADAS[NOME_BEMP], sha256(readFileSync(`backend/prisma/migrations/${NOME_BEMP}/migration.sql`, 'utf8')));
   assert.equal(MIGRATIONS_APROVADAS[NOME_BEMP], '330d9318d1658720ffd0871eff4577d7367e5fca58d765fb50b7ab0dde6defbe');
   assert.equal(Object.prototype.hasOwnProperty.call(MIGRATIONS_CONTRACT_APROVADAS, NOME_BEMP), false, 'EXPAND: sem entrada CONTRACT');
-  assert.equal(NOMES.at(-29), NOME_BEMP, 'a penúltima do manifesto (D-PROD-310: a unidade convertida veio depois)');
-  assert.equal(NOMES.at(-30), NOME_UNID, 'depois das unidades de conversão (D-PROD-288)');
+  assert.equal(NOMES.at(-30), NOME_BEMP, 'a penúltima do manifesto (D-PROD-310: a unidade convertida veio depois)');
+  assert.equal(NOMES.at(-31), NOME_UNID, 'depois das unidades de conversão (D-PROD-288)');
 });
 
 test('B45b (D-PROD-297): o mesmo arquivo com coluna NOT NULL ou com DEFAULT, CHECK do domínio ou DML (marcar os bens antigos) é recusado; byte diferente do pinado diverge', () => {
@@ -6273,8 +6273,8 @@ test('B46a (D-PROD-310): a unidade convertida classificada SOZINHA, como na rele
   assert.equal(MIGRATIONS_APROVADAS[NOME_UCL], sha256(readFileSync(`backend/prisma/migrations/${NOME_UCL}/migration.sql`, 'utf8')));
   assert.equal(MIGRATIONS_APROVADAS[NOME_UCL], '3644b7fd9aef0362ecfb8584904aaee6c3844cd1ca981c9691c3db8a1ccbf169');
   assert.equal(Object.prototype.hasOwnProperty.call(MIGRATIONS_CONTRACT_APROVADAS, NOME_UCL), false, 'EXPAND: sem entrada CONTRACT');
-  assert.equal(NOMES.at(-28), NOME_UCL, 'a penúltima do manifesto (D-PROD-315: os índices da sincronização vieram depois)');
-  assert.equal(NOMES.at(-29), NOME_BEMP, 'depois do produto do implemento no bem (D-PROD-297)');
+  assert.equal(NOMES.at(-29), NOME_UCL, 'a penúltima do manifesto (D-PROD-315: os índices da sincronização vieram depois)');
+  assert.equal(NOMES.at(-30), NOME_BEMP, 'depois do produto do implemento no bem (D-PROD-297)');
 });
 
 test('B46b (D-PROD-310): o mesmo arquivo com coluna NOT NULL ou com DEFAULT, CHECK da unidade ou DML (converter os movimentos antigos) é recusado; byte diferente do pinado diverge', () => {
@@ -6364,8 +6364,8 @@ test('B47a (D-PROD-315): os índices da sincronização classificados SOZINHOS, 
   assert.equal(MIGRATIONS_APROVADAS[NOME_SII], sha256(sql));
   assert.equal(MIGRATIONS_APROVADAS[NOME_SII], 'a1cdcd2f6f4b21499f5d1b1b5a905abeb1ef84e426d85c460bb03a8edb5ffc3c');
   assert.equal(Object.prototype.hasOwnProperty.call(MIGRATIONS_CONTRACT_APROVADAS, NOME_SII), false, 'EXPAND: sem entrada CONTRACT');
-  assert.equal(NOMES.at(-27), NOME_SII, 'a última do manifesto');
-  assert.equal(NOMES.at(-28), NOME_UCL, 'depois da unidade convertida (D-PROD-310)');
+  assert.equal(NOMES.at(-28), NOME_SII, 'a última do manifesto');
+  assert.equal(NOMES.at(-29), NOME_UCL, 'depois da unidade convertida (D-PROD-310)');
 });
 
 test('B47b (D-PROD-315): o mesmo arquivo com índice ÚNICO em tabela antiga ou com DML é recusado; byte diferente do pinado diverge', () => {
@@ -6429,8 +6429,8 @@ test('B49a (D-PROD-371): o estoque na unidade do cadastro classificado SOZINHO, 
   assert.equal(novos.length, 6);
   for (const a of novos) assert.ok(!a.includes('<> \'UN\'') && !a.includes('NOT IN') && !a.includes('IN (\'L\', \'KG\')'), a);
   assert.ok(novos[4].includes('"tipo_item" = \'SERVICO\'') && novos[4].includes('"unidade" = \'UN\''), 'o serviço continua em UN');
-  assert.equal(NOMES.at(-25), NOME_EUC, 'a penúltima do manifesto (D-PROD-383: o domínio das atividades saiu depois)');
-  assert.equal(NOMES.at(-26), NOME_DM, 'depois do diário da máquina (D-PROD-323)');
+  assert.equal(NOMES.at(-26), NOME_EUC, 'a penúltima do manifesto (D-PROD-383: o domínio das atividades saiu depois)');
+  assert.equal(NOMES.at(-27), NOME_DM, 'depois do diário da máquina (D-PROD-323)');
 });
 
 test('B49b (D-PROD-371): o mesmo arquivo com CHECK trocado (ainda recusando UN), DML (mudar a unidade dos produtos), DROP, coluna nova ou guarda alterada/ausente é recusado; o contrato é do NOME', () => {
@@ -6526,8 +6526,8 @@ test('B50a (D-PROD-383): o domínio das atividades classificado SOZINHO, como na
   // Nada de CASCADE, IF EXISTS, NOT VALID, DEFAULT, criação ou DML fora da guarda.
   const semGuarda = semComent.slice(semComent.indexOf('END $$;'));
   assert.doesNotMatch(semGuarda, /CASCADE|IF EXISTS|NOT VALID|\bDEFAULT\b|\bCREATE\b|\bADD\b|\bINSERT\b|\bUPDATE\b|\bDELETE\b|\bTRUNCATE\b/);
-  assert.equal(NOMES.at(-24), NOME_RA, 'a penúltima do manifesto (D-PROD-392: as tarefas no padrão de campo vieram depois)');
-  assert.equal(NOMES.at(-25), NOME_EUC, 'depois do estoque na unidade do cadastro (D-PROD-371)');
+  assert.equal(NOMES.at(-25), NOME_RA, 'a penúltima do manifesto (D-PROD-392: as tarefas no padrão de campo vieram depois)');
+  assert.equal(NOMES.at(-26), NOME_EUC, 'depois do estoque na unidade do cadastro (D-PROD-371)');
 });
 
 test('B50b (D-PROD-383): o mesmo arquivo com uma das 7 instruções em AbastecimentoBem trocada, faltando ou fora de ordem, um DROP com CASCADE, IF EXISTS, fora de ordem, faltando, de outra tabela ou com instrução depois, DML no resto, a guarda alterada, ausente ou citando outra tabela é recusado; sem `drop_no_fim` o arquivo real não casa; o contrato é do NOME', () => {
@@ -6629,8 +6629,8 @@ test('B51a (D-PROD-392): as tarefas no padrão de campo classificadas SOZINHAS, 
     assert.match(sql, new RegExp(`ALTER TABLE "${t}" ADD COLUMN\\s+"${nome}" (VARCHAR\\(\\d+\\)|INTEGER|TIMESTAMP\\(3\\));`), col);
   }
   for (const fk of sql.matchAll(/FOREIGN KEY \(([^)]*)\)/g)) assert.ok(fk[1].startsWith('"cliente_id"'), fk[0]);
-  assert.equal(NOMES.at(-23), NOME_TPC, 'a antepenúltima do manifesto (D-PROD-396: as linhas da entrada de animais e D-PROD-400: o modelo pasto × categoria vieram depois)');
-  assert.equal(NOMES.at(-24), NOME_RA, 'depois do domínio das atividades (D-PROD-383)');
+  assert.equal(NOMES.at(-24), NOME_TPC, 'a antepenúltima do manifesto (D-PROD-396: as linhas da entrada de animais e D-PROD-400: o modelo pasto × categoria vieram depois)');
+  assert.equal(NOMES.at(-25), NOME_RA, 'depois do domínio das atividades (D-PROD-383)');
 });
 
 test('B51b (D-PROD-392): o mesmo arquivo com DML (copiar os responsáveis na migration), coluna NOT NULL com DEFAULT em tabela antiga, UNIQUE em tabela antiga ou RLS citando tabela antiga é recusado; byte diferente do pinado diverge', () => {
@@ -6679,8 +6679,8 @@ test('B51c (D-PROD-392/D-PROD-383): ordem de produção — alvo com as 85 da ma
 });
 
 test('B52a (D-PROD-396): as linhas da entrada de animais classificadas SOZINHAS, como na release: ok, EXPAND puro, a tabela nova CADANIMAISLINHA e as 8 colunas anuláveis no Lote, nenhum CONTRACT; checksum e RLS pinados; a penúltima do manifesto', () => {
-  assert.equal(NOMES.at(-22), NOME_EA, 'a penúltima do manifesto (D-PROD-400: o modelo pasto × categoria veio depois)');
-  assert.equal(NOMES.at(-23), NOME_TPC, 'depois das tarefas no padrão de campo (D-PROD-392)');
+  assert.equal(NOMES.at(-23), NOME_EA, 'a penúltima do manifesto (D-PROD-400: o modelo pasto × categoria veio depois)');
+  assert.equal(NOMES.at(-24), NOME_TPC, 'depois das tarefas no padrão de campo (D-PROD-392)');
   const sql = readFileSync(`backend/prisma/migrations/${NOME_EA}/migration.sql`, 'utf8');
   assert.equal(sha256(sql), MIGRATIONS_APROVADAS[NOME_EA]);
   const c = classificarMigrations([{ nome: NOME_EA, sql }]);
@@ -6721,8 +6721,8 @@ test('B52c (D-PROD-396/D-PROD-392): ordem de produção — alvo com as 86 da ma
 });
 
 test('B53a (D-PROD-400): o modelo pasto × categoria do rebanho classificado SOZINHO, como na release: ok, EXPAND puro, as 3 tabelas novas com RLS, as 7 colunas anuláveis em tabelas antigas (uma DATE), nenhum CONTRACT; checksum e RLS pinados; a última do manifesto', () => {
-  assert.equal(NOMES.at(-21), NOME_RMPC, 'a última do manifesto');
-  assert.equal(NOMES.at(-22), NOME_EA, 'depois das linhas da entrada de animais (D-PROD-396)');
+  assert.equal(NOMES.at(-22), NOME_RMPC, 'a última do manifesto');
+  assert.equal(NOMES.at(-23), NOME_EA, 'depois das linhas da entrada de animais (D-PROD-396)');
   const sql = readFileSync(`backend/prisma/migrations/${NOME_RMPC}/migration.sql`, 'utf8');
   assert.equal(sha256(sql), MIGRATIONS_APROVADAS[NOME_RMPC]);
   assert.equal(MIGRATIONS_APROVADAS[NOME_RMPC], '2b5e34d81081c5664ca08635b6d5511ca3a605e5abc855c687496033efb265b0');
@@ -6923,8 +6923,8 @@ test('B55a (D-PROD-413): o CONTRACT da etapa 3C classificado SOZINHO, como na re
     'ALTER TABLE "LancamentoTarefa" DROP COLUMN "lote_nome"',
   ]);
   assert.ok(k.alter_antigas.every((a) => !/\bCASCADE\b/.test(a) && !/IF (NOT )?EXISTS/.test(a)));
-  assert.equal(NOMES.at(-19), NOME_CAB, 'a penúltima do manifesto (D-PROD-415: os renomes da etapa 3D vieram depois)');
-  assert.equal(NOMES.at(-20), NOME_CAD, 'depois do CONTRACT da etapa 3B-2 (D-PROD-411)');
+  assert.equal(NOMES.at(-20), NOME_CAB, 'a penúltima do manifesto (D-PROD-415: os renomes da etapa 3D vieram depois)');
+  assert.equal(NOMES.at(-21), NOME_CAD, 'depois do CONTRACT da etapa 3B-2 (D-PROD-411)');
 });
 
 test('B55b (D-PROD-413): fora do contrato → recusa — instrução pinada alterada, trocada de ordem ou com CASCADE; ativação de toda fazenda; guarda alterada; instrução a mais depois (o resto é EXPAND e recusa DML e DROP COLUMN); o mesmo SQL com outro nome', () => {
@@ -7008,8 +7008,8 @@ test('B56a (D-PROD-415): o CONTRACT da etapa 3D classificado SOZINHO, como na re
     'ALTER TABLE "CADANIMAIS" RENAME CONSTRAINT "CADANIMAIS_cliente_id_area_entrada_id_fkey" TO "CADANIMAIS_cliente_id_area_destino_id_fkey"',
   ]);
   assert.ok(k.alter_antigas.every((a) => !/\bCASCADE\b/.test(a) && !/IF (NOT )?EXISTS/.test(a) && !/\bDROP\b/.test(a)), 'nada é apagado');
-  assert.equal(NOMES.at(-18), NOME_REN, 'a penúltima do manifesto (D-PROD-437: a leitura de cocho com a sobra veio depois)');
-  assert.equal(NOMES.at(-19), NOME_CAB, 'depois do CONTRACT da etapa 3C (D-PROD-413)');
+  assert.equal(NOMES.at(-19), NOME_REN, 'a penúltima do manifesto (D-PROD-437: a leitura de cocho com a sobra veio depois)');
+  assert.equal(NOMES.at(-20), NOME_CAB, 'depois do CONTRACT da etapa 3C (D-PROD-413)');
 });
 
 test('B56b (D-PROD-415): fora do contrato → recusa — RENAME para outro nome, trocado de ordem ou com CASCADE; guarda alterada; instrução a mais depois (o resto é EXPAND e recusa RENAME, DML e DROP COLUMN); o mesmo SQL com outro nome', () => {
@@ -7082,8 +7082,8 @@ test('B57a (D-PROD-437): a leitura de cocho com a sobra classificada SOZINHA, co
   assert.equal(MIGRATIONS_APROVADAS[NOME_LCS], sha256(m.sql));
   assert.equal(MIGRATIONS_APROVADAS[NOME_LCS], '323e6faab3786cb214dc9537195a5af94767e189bbce917c7bee9ffa944e1b2f');
   assert.equal(Object.prototype.hasOwnProperty.call(MIGRATIONS_CONTRACT_APROVADAS, NOME_LCS), false, 'EXPAND: sem entrada CONTRACT');
-  assert.equal(NOMES.at(-17), NOME_LCS, 'a penúltima do manifesto (D-PROD-438: o fator de consumo do grupo veio depois)');
-  assert.equal(NOMES.at(-18), NOME_REN, 'depois do CONTRACT da etapa 3D (D-PROD-415)');
+  assert.equal(NOMES.at(-18), NOME_LCS, 'a penúltima do manifesto (D-PROD-438: o fator de consumo do grupo veio depois)');
+  assert.equal(NOMES.at(-19), NOME_REN, 'depois do CONTRACT da etapa 3D (D-PROD-415)');
 });
 
 test('B57b (D-PROD-437): o mesmo arquivo com ALTER COLUMN (escore anulável), CHECK em tabela antiga, DEFAULT ou DML é recusado; byte diferente do pinado diverge', () => {
@@ -7145,8 +7145,8 @@ test('B58a (D-PROD-438): o fator de consumo do grupo classificado SOZINHO, como 
   assert.equal(MIGRATIONS_APROVADAS[NOME_FCN], sha256(m.sql));
   assert.equal(MIGRATIONS_APROVADAS[NOME_FCN], '2d6ec9875b1b099a1968f8e5a8b1329ecc327085c9f8b803e1d2c60ddfb1ea89');
   assert.equal(Object.prototype.hasOwnProperty.call(MIGRATIONS_CONTRACT_APROVADAS, NOME_FCN), false, 'EXPAND: sem entrada CONTRACT');
-  assert.equal(NOMES.at(-16), NOME_FCN, 'a penúltima do manifesto (D-PROD-442: o CONTRACT do acesso da leitura de cocho veio depois)');
-  assert.equal(NOMES.at(-17), NOME_LCS, 'depois da leitura de cocho com a sobra (D-PROD-437)');
+  assert.equal(NOMES.at(-17), NOME_FCN, 'a penúltima do manifesto (D-PROD-442: o CONTRACT do acesso da leitura de cocho veio depois)');
+  assert.equal(NOMES.at(-18), NOME_LCS, 'depois da leitura de cocho com a sobra (D-PROD-437)');
 });
 
 test('B58b (D-PROD-438): o mesmo arquivo com DEFAULT, NOT NULL, CHECK em tabela antiga ou DML (preencher 1,00) é recusado; byte diferente do pinado diverge', () => {
@@ -7220,9 +7220,9 @@ test('B59a (D-PROD-442): o CONTRACT da coluna "acesso" da leitura de cocho class
   assert.ok(k.alter_antigas.every((a) => !/\bCASCADE\b/.test(a) && !/IF (NOT )?EXISTS/.test(a)), 'sem CASCADE e sem IF EXISTS');
   const semComentarios = m.sql.replace(/^--.*$/gm, '');
   assert.doesNotMatch(semComentarios, /\b(DROP TABLE|CREATE|UPDATE|INSERT|DELETE|RENAME)\b/, 'só o CHECK e a coluna saem; nada é criado nem reescrito');
-  assert.equal(NOMES.at(-14), NOME_LCA, 'a penúltima do manifesto (MAIKE-UA-FORRAGEM: a UA e a forragem vieram depois)');
-  assert.equal(NOMES.at(-15), NOME_TAC, 'depois do tipo de atividade (ATIVIDADES-A)');
-  assert.equal(NOMES.at(-16), NOME_FCN, 'e antes dele o fator de consumo do grupo (D-PROD-438)');
+  assert.equal(NOMES.at(-15), NOME_LCA, 'a penúltima do manifesto (MAIKE-UA-FORRAGEM: a UA e a forragem vieram depois)');
+  assert.equal(NOMES.at(-16), NOME_TAC, 'depois do tipo de atividade (ATIVIDADES-A)');
+  assert.equal(NOMES.at(-17), NOME_FCN, 'e antes dele o fator de consumo do grupo (D-PROD-438)');
 });
 
 test('B59b (D-PROD-442): fora do contrato → recusa — CASCADE, IF EXISTS, outra coluna, ordem trocada, sem o DROP do CHECK; guarda alterada; instrução a mais depois (o resto é EXPAND e recusa DROP COLUMN e DML); o mesmo SQL com outro nome; byte diferente do pinado diverge', () => {
@@ -7303,9 +7303,9 @@ test('B60a (ATIVIDADES-A): o tipo de atividade classificado SOZINHO, como na rel
   assert.equal(MIGRATIONS_APROVADAS[NOME_TAC], sha256(m.sql));
   assert.equal(MIGRATIONS_APROVADAS[NOME_TAC], '262a31e7b1f1ba0ecd65a0af63e0c3aa3b63304cd67634e0eaed58aa8b54d43d');
   assert.equal(Object.prototype.hasOwnProperty.call(MIGRATIONS_CONTRACT_APROVADAS, NOME_TAC), false, 'EXPAND: sem entrada CONTRACT');
-  assert.equal(NOMES.at(-15), NOME_TAC, 'a penúltima do manifesto');
-  assert.equal(NOMES.at(-14), NOME_LCA, 'depois dela, o CONTRACT do acesso da leitura de cocho (D-PROD-442)');
-  assert.equal(NOMES.at(-16), NOME_FCN, 'antes dela, o fator de consumo (D-PROD-438)');
+  assert.equal(NOMES.at(-16), NOME_TAC, 'a penúltima do manifesto');
+  assert.equal(NOMES.at(-15), NOME_LCA, 'depois dela, o CONTRACT do acesso da leitura de cocho (D-PROD-442)');
+  assert.equal(NOMES.at(-17), NOME_FCN, 'antes dela, o fator de consumo (D-PROD-438)');
 });
 
 test('B60b (ATIVIDADES-A): o mesmo arquivo com DEFAULT ou NOT NULL nas colunas do TipoTarefa, CHECK ou UNIQUE na tabela antiga, ou DML (ligar os tipos existentes) é recusado; byte diferente do pinado diverge', () => {
@@ -7370,8 +7370,8 @@ test('B61a (MAIKE-UA-FORRAGEM): a UA e a forragem classificadas SOZINHAS, como n
   assert.equal(MIGRATIONS_APROVADAS[NOME_UAF], sha256(m.sql));
   assert.equal(MIGRATIONS_APROVADAS[NOME_UAF], 'd0f90b0e0b714694d3e96262389c781fb6af9ecc119930132bac43af4000dacb');
   assert.equal(Object.prototype.hasOwnProperty.call(MIGRATIONS_CONTRACT_APROVADAS, NOME_UAF), false, 'EXPAND: sem entrada CONTRACT');
-  assert.equal(NOMES.at(-13), NOME_UAF, 'a penúltima do manifesto (ATIVIDADES-B: o modelo de processo veio depois)');
-  assert.equal(NOMES.at(-14), NOME_LCA, 'depois do CONTRACT do acesso da leitura de cocho (D-PROD-442)');
+  assert.equal(NOMES.at(-14), NOME_UAF, 'a penúltima do manifesto (ATIVIDADES-B: o modelo de processo veio depois)');
+  assert.equal(NOMES.at(-15), NOME_LCA, 'depois do CONTRACT do acesso da leitura de cocho (D-PROD-442)');
 });
 
 test('B61b (MAIKE-UA-FORRAGEM): o mesmo arquivo com DEFAULT, NOT NULL, ALTER COLUMN, CHECK em tabela antiga ou DML (preencher o modelo da UA) é recusado; byte diferente do pinado diverge', () => {
@@ -7437,9 +7437,9 @@ test('B62a (ATIVIDADES-B): o modelo de processo classificado SOZINHO, como na re
   assert.equal(MIGRATIONS_APROVADAS[NOME_MPC], sha256(m.sql));
   assert.equal(MIGRATIONS_APROVADAS[NOME_MPC], '4d5d92e4cc32b513a7883d37c2e534bef937f1a691e4f5c6f9630079cfcae34f');
   assert.equal(Object.prototype.hasOwnProperty.call(MIGRATIONS_CONTRACT_APROVADAS, NOME_MPC), false, 'EXPAND: sem entrada CONTRACT');
-  assert.equal(NOMES.at(-12), NOME_MPC, 'a penúltima do manifesto (ATIVIDADES-C: o processo na área veio depois)');
-  assert.equal(NOMES.at(-13), NOME_UAF, 'antes dela, a UA e a forragem (MAIKE-UA-FORRAGEM)');
-  assert.equal(NOMES.at(-14), NOME_LCA, 'e o CONTRACT do acesso da leitura de cocho (D-PROD-442)');
+  assert.equal(NOMES.at(-13), NOME_MPC, 'a penúltima do manifesto (ATIVIDADES-C: o processo na área veio depois)');
+  assert.equal(NOMES.at(-14), NOME_UAF, 'antes dela, a UA e a forragem (MAIKE-UA-FORRAGEM)');
+  assert.equal(NOMES.at(-15), NOME_LCA, 'e o CONTRACT do acesso da leitura de cocho (D-PROD-442)');
 });
 
 test('B62b (ATIVIDADES-B): o mesmo arquivo com coluna NOT NULL, CHECK, UNIQUE ou DML em tabela antiga, ou sem o RLS pinado, é recusado; byte diferente do pinado diverge', () => {
@@ -7508,9 +7508,9 @@ test('B63a (ATIVIDADES-C): o processo na área classificado SOZINHO, como na rel
   assert.equal(MIGRATIONS_APROVADAS[NOME_PA], sha256(m.sql));
   assert.equal(MIGRATIONS_APROVADAS[NOME_PA], '558ef3f0561da82072cd53191e10a9d82c19e9ca15f7715ba31a90b938e7b1ce');
   assert.equal(Object.prototype.hasOwnProperty.call(MIGRATIONS_CONTRACT_APROVADAS, NOME_PA), false, 'EXPAND: sem entrada CONTRACT');
-  assert.equal(NOMES.at(-11), NOME_PA, 'a penúltima do manifesto (ATIVIDADES-D: o lançamento da etapa veio depois)');
-  assert.equal(NOMES.at(-12), NOME_MPC, 'antes dela, o modelo de processo (ATIVIDADES-B)');
-  assert.equal(NOMES.at(-13), NOME_UAF, 'e a UA e a forragem (MAIKE-UA-FORRAGEM)');
+  assert.equal(NOMES.at(-12), NOME_PA, 'a penúltima do manifesto (ATIVIDADES-D: o lançamento da etapa veio depois)');
+  assert.equal(NOMES.at(-13), NOME_MPC, 'antes dela, o modelo de processo (ATIVIDADES-B)');
+  assert.equal(NOMES.at(-14), NOME_UAF, 'e a UA e a forragem (MAIKE-UA-FORRAGEM)');
 });
 
 test('B63b (ATIVIDADES-C): o mesmo arquivo com coluna NOT NULL, CHECK, UNIQUE ou DML em tabela antiga, ou sem o RLS pinado, é recusado; byte diferente do pinado diverge', () => {
@@ -7577,9 +7577,9 @@ test('B64a (ATIVIDADES-D): o lançamento da etapa classificado SOZINHO, como na 
   assert.equal(MIGRATIONS_APROVADAS[NOME_AA], sha256(m.sql));
   assert.equal(MIGRATIONS_APROVADAS[NOME_AA], '6f510c33a771a20a0b24a99f1ff937fe7c1e70a4c5da538b16014fb7e07b29b7');
   assert.equal(Object.prototype.hasOwnProperty.call(MIGRATIONS_CONTRACT_APROVADAS, NOME_AA), false, 'EXPAND: sem entrada CONTRACT');
-  assert.equal(NOMES.at(-10), NOME_AA, 'a última do manifesto');
-  assert.equal(NOMES.at(-11), NOME_PA, 'antes dela, o processo na área (ATIVIDADES-C)');
-  assert.equal(NOMES.at(-12), NOME_MPC, 'e o modelo de processo (ATIVIDADES-B)');
+  assert.equal(NOMES.at(-11), NOME_AA, 'a última do manifesto');
+  assert.equal(NOMES.at(-12), NOME_PA, 'antes dela, o processo na área (ATIVIDADES-C)');
+  assert.equal(NOMES.at(-13), NOME_MPC, 'e o modelo de processo (ATIVIDADES-B)');
 });
 
 test('B64b (ATIVIDADES-D): o mesmo arquivo com coluna NOT NULL, CHECK, UNIQUE ou DML em tabela antiga, ou com o RLS citando tabela antiga, é recusado; byte diferente do pinado diverge', () => {
@@ -7643,8 +7643,8 @@ test('B65a (ATIVIDADES-E1): os produtos na atividade classificados SOZINHOS, com
   assert.match(semComentarios, /ADD COLUMN\s+"excluido_em" TIMESTAMP\(3\);/, 'a exclusão lógica é anulável e sem padrão');
   assert.match(semComentarios, /REFERENCES "MovimentacaoEstoque"\("cliente_id", "id"\) ON DELETE RESTRICT/, 'o movimento do estoque com produto gasto não sai');
   assert.match(semComentarios, /CHECK \("dose_por_ha" > 0\)/, 'a dose é positiva');
-  assert.equal(NOMES.at(-9), NOME_E1, 'a penúltima do manifesto (a máquina e a mão de obra, ATIVIDADES-E2, veio depois)');
-  assert.equal(NOMES.at(-10), NOME_AA, 'antes dela, o lançamento da etapa (ATIVIDADES-D)');
+  assert.equal(NOMES.at(-10), NOME_E1, 'a penúltima do manifesto (a máquina e a mão de obra, ATIVIDADES-E2, veio depois)');
+  assert.equal(NOMES.at(-11), NOME_AA, 'antes dela, o lançamento da etapa (ATIVIDADES-D)');
   assert.equal(MIGRATIONS_APROVADAS[NOME_E1], sha256(m.sql));
   assert.equal(MIGRATIONS_APROVADAS[NOME_E1], '3d47e5b42f69728f65efd1b8e6bb9b3e9abcc10f508872c13c0952e8d7d1d77f');
   assert.equal(Object.prototype.hasOwnProperty.call(MIGRATIONS_CONTRACT_APROVADAS, NOME_E1), false, 'EXPAND: sem entrada CONTRACT');
@@ -7710,8 +7710,8 @@ test('B66a (ATIVIDADES-E2): a máquina e a mão de obra no lançamento classific
   assert.match(semComentarios, /REFERENCES "ApontamentoAtividade"\("cliente_id", "id"\) ON DELETE RESTRICT/, 'o apontamento com linha de custo não sai');
   assert.match(semComentarios, /CHECK \("leitura_inicial" >= 0 AND "leitura_final" > "leitura_inicial"/, 'a leitura final passa a inicial');
   assert.match(semComentarios, /"unidade" IN \('HORA', 'DIARIA'\)/, 'a mão de obra é em horas ou diárias');
-  assert.equal(NOMES.at(-8), NOME_E2, 'a penúltima do manifesto (o crescimento por situação do capim, MAIKE-SITUACAO-CAPIM, veio depois)');
-  assert.equal(NOMES.at(-9), NOME_E1, 'antes dela, os produtos na atividade (ATIVIDADES-E1)');
+  assert.equal(NOMES.at(-9), NOME_E2, 'a penúltima do manifesto (o crescimento por situação do capim, MAIKE-SITUACAO-CAPIM, veio depois)');
+  assert.equal(NOMES.at(-10), NOME_E1, 'antes dela, os produtos na atividade (ATIVIDADES-E1)');
   assert.equal(MIGRATIONS_APROVADAS[NOME_E2], sha256(m.sql));
   assert.equal(MIGRATIONS_APROVADAS[NOME_E2], 'e2445c700f5d37d9f718d037df6e2ccefd6115555e3b7ea0d5de891747abec4e');
   assert.equal(Object.prototype.hasOwnProperty.call(MIGRATIONS_CONTRACT_APROVADAS, NOME_E2), false, 'EXPAND: sem entrada CONTRACT');
@@ -7776,8 +7776,8 @@ test('B67a (MAIKE-SITUACAO-CAPIM): o crescimento por situação do capim classif
   for (const coluna of ['crescimento_aguas', 'crescimento_transicao', 'crescimento_seca']) {
     assert.match(semComentarios, new RegExp(`ADD COLUMN\\s+"${coluna}" DECIMAL\\(6,1\\);`), `${coluna} anulável, como o crescimento por mês`);
   }
-  assert.equal(NOMES.at(-7), NOME_CS, 'a penúltima do manifesto (a última é a exclusão de conta, MAIKE-EXCLUIR-CONTA)');
-  assert.equal(NOMES.at(-8), NOME_E2, 'antes dela, a máquina e a mão de obra no lançamento (ATIVIDADES-E2)');
+  assert.equal(NOMES.at(-8), NOME_CS, 'a penúltima do manifesto (a última é a exclusão de conta, MAIKE-EXCLUIR-CONTA)');
+  assert.equal(NOMES.at(-9), NOME_E2, 'antes dela, a máquina e a mão de obra no lançamento (ATIVIDADES-E2)');
   assert.equal(MIGRATIONS_APROVADAS[NOME_CS], sha256(m.sql));
   assert.equal(MIGRATIONS_APROVADAS[NOME_CS], '5a26f37b341f6ded351624e4dec182ba69f16ab9a5a1be011ffcf867d2808596');
   assert.equal(Object.prototype.hasOwnProperty.call(MIGRATIONS_CONTRACT_APROVADAS, NOME_CS), false, 'EXPAND: sem entrada CONTRACT');
@@ -7837,8 +7837,8 @@ test('B68a (MAIKE-EXCLUIR-CONTA): a exclusão de conta classificada SOZINHA, com
   assert.deepEqual(c.contract, []);
   const semComentarios = m.sql.replace(/^--.*$/gm, '');
   assert.doesNotMatch(semComentarios, /\bDROP (TABLE|COLUMN)\b|\bRENAME\b|^\s*(UPDATE|INSERT|DELETE)\b|ALTER COLUMN|NOT NULL|DEFAULT|CHECK/m, 'nada sai, nada muda de valor, sem padrão nem CHECK');
-  assert.equal(NOMES.at(-6), NOME_EC, 'a penúltima do manifesto (a última é o dono da organização, MAIKE-DONO-ORGANIZACAO)');
-  assert.equal(NOMES.at(-7), NOME_CS, 'antes dela, o crescimento do capim por situação (MAIKE-SITUACAO-CAPIM)');
+  assert.equal(NOMES.at(-7), NOME_EC, 'a penúltima do manifesto (a última é o dono da organização, MAIKE-DONO-ORGANIZACAO)');
+  assert.equal(NOMES.at(-8), NOME_CS, 'antes dela, o crescimento do capim por situação (MAIKE-SITUACAO-CAPIM)');
   assert.equal(MIGRATIONS_APROVADAS[NOME_EC], sha256(m.sql));
   assert.equal(Object.prototype.hasOwnProperty.call(MIGRATIONS_CONTRACT_APROVADAS, NOME_EC), false, 'EXPAND: sem entrada CONTRACT');
 });
@@ -7899,8 +7899,8 @@ test('B69a (MAIKE-DONO-ORGANIZACAO): o dono da organização classificado SOZINH
   assert.deepEqual(c.contract, []);
   const semComentarios = m.sql.replace(/^--.*$/gm, '');
   assert.doesNotMatch(semComentarios, /\bDROP (TABLE|COLUMN)\b|\bRENAME\b|^\s*(UPDATE|INSERT|DELETE)\b|ALTER COLUMN|NOT NULL|DEFAULT|CHECK|FOREIGN KEY|REFERENCES/m, 'nada sai, nada muda de valor, sem padrão, CHECK nem FK');
-  assert.equal(NOMES.at(-5), NOME_DO, 'a penúltima do manifesto (o ID Global, MAIKE-ID-GLOBAL, veio depois)');
-  assert.equal(NOMES.at(-6), NOME_EC, 'antes dela, a exclusão de conta (MAIKE-EXCLUIR-CONTA)');
+  assert.equal(NOMES.at(-6), NOME_DO, 'a penúltima do manifesto (o ID Global, MAIKE-ID-GLOBAL, veio depois)');
+  assert.equal(NOMES.at(-7), NOME_EC, 'antes dela, a exclusão de conta (MAIKE-EXCLUIR-CONTA)');
   assert.equal(MIGRATIONS_APROVADAS[NOME_DO], sha256(m.sql));
   assert.equal(Object.prototype.hasOwnProperty.call(MIGRATIONS_CONTRACT_APROVADAS, NOME_DO), false, 'EXPAND: sem entrada CONTRACT');
 });
@@ -7959,8 +7959,8 @@ test('B70a (MAIKE-ID-GLOBAL): o ID Global classificado SOZINHO, como na release:
   const semComentarios = m.sql.replace(/^--.*$/gm, '');
   assert.doesNotMatch(semComentarios, /\bDROP (TABLE|COLUMN)\b|\bRENAME\b|^\s*(UPDATE|INSERT|DELETE)\b|ALTER COLUMN/m, 'nada sai, nada muda de nome ou de valor');
   assert.ok(DO_RLS_APROVADOS.includes(DO_RG), 'o RLS da nova é corpo pinado');
-  assert.equal(NOMES.at(-4), NOME_RG, 'a antepenúltima do manifesto (D-PROD-531 e D-PROD-552 vieram depois)');
-  assert.equal(NOMES.at(-5), NOME_DO, 'antes dela, o dono da organização (MAIKE-DONO-ORGANIZACAO)');
+  assert.equal(NOMES.at(-5), NOME_RG, 'a antepenúltima do manifesto (D-PROD-531 e D-PROD-552 vieram depois)');
+  assert.equal(NOMES.at(-6), NOME_DO, 'antes dela, o dono da organização (MAIKE-DONO-ORGANIZACAO)');
   assert.equal(MIGRATIONS_APROVADAS[NOME_RG], sha256(m.sql));
   assert.equal(MIGRATIONS_APROVADAS[NOME_RG], 'b8df7723cd7db8bb724b7814a73de19b2e6cd9ad083018999353965913cf5558');
   assert.equal(Object.prototype.hasOwnProperty.call(MIGRATIONS_CONTRACT_APROVADAS, NOME_RG), false, 'EXPAND: sem entrada CONTRACT');
@@ -8021,8 +8021,8 @@ test('B71a (D-PROD-531): o lançamento avulso de atividade classificado SOZINHO,
   assert.deepEqual(c.contract, [CONTRACT_AVU]);
   const semComentarios = m.sql.replace(/^--.*$/gm, '');
   assert.doesNotMatch(semComentarios, /\bDROP (TABLE|COLUMN|CONSTRAINT)\b|\bRENAME\b|^\s*(UPDATE|INSERT|DELETE)\b/m, 'nada sai, nada muda de nome ou de valor');
-  assert.equal(NOMES.at(-3), NOME_AVU, 'a penúltima do manifesto (D-PROD-552: o custo com 8 casas veio depois)');
-  assert.equal(NOMES.at(-4), NOME_RG, 'antes dela, o ID Global (MAIKE-ID-GLOBAL)');
+  assert.equal(NOMES.at(-4), NOME_AVU, 'a penúltima do manifesto (D-PROD-552: o custo com 8 casas veio depois)');
+  assert.equal(NOMES.at(-5), NOME_RG, 'antes dela, o ID Global (MAIKE-ID-GLOBAL)');
   assert.equal(MIGRATIONS_APROVADAS[NOME_AVU], sha256(m.sql));
   assert.equal(MIGRATIONS_APROVADAS[NOME_AVU], '18ec8661c2c704c95ada504fff678bd5eacb280ba5ec1ef8dab8ba84c54919aa');
   const k = MIGRATIONS_CONTRACT_APROVADAS[NOME_AVU];
@@ -8093,8 +8093,8 @@ test('B72a (D-PROD-552): o custo com 8 casas classificado SOZINHO, como na relea
   assert.deepEqual(c.contract, [CONTRACT_CCO]);
   const semComentarios = m.sql.replace(/^--.*$/gm, '');
   assert.doesNotMatch(semComentarios, /\bDROP\b|\bRENAME\b|\bADD\b|^\s*(UPDATE|INSERT|DELETE)\b/m, 'nada sai, nada entra, nada muda de nome ou de valor');
-  assert.equal(NOMES.at(-2), NOME_CCO, 'a penúltima do manifesto (D-PROD-560: o lançamento sem áreas veio depois)');
-  assert.equal(NOMES.at(-3), NOME_AVU, 'antes dela, o lançamento avulso de atividade (D-PROD-531)');
+  assert.equal(NOMES.at(-3), NOME_CCO, 'a penúltima do manifesto (D-PROD-560: o lançamento sem áreas veio depois)');
+  assert.equal(NOMES.at(-4), NOME_AVU, 'antes dela, o lançamento avulso de atividade (D-PROD-531)');
   assert.equal(MIGRATIONS_APROVADAS[NOME_CCO], sha256(m.sql));
   assert.equal(MIGRATIONS_APROVADAS[NOME_CCO], '67cdd4027ba2b46f6e5420580b4af4ddceb9c2b2645d4467346251d1240f3b74');
   const k = MIGRATIONS_CONTRACT_APROVADAS[NOME_CCO];
