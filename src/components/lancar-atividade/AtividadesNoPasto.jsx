@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from "react";
-import { CalendarCheck, History, Sprout } from "lucide-react";
+import { CalendarCheck, History, Plus, Sprout } from "lucide-react";
 import "@/styles/lancar-atividade.css";
 import AcoesDoLote from "@/components/mapa/AcoesDoLote";
 import CascaDetalhe from "@/components/mapa/detalhes-lote/CascaDetalhe";
-import { RodapeBotoes } from "@/components/mapa/detalhes-lote/blocos";
+import { RodapeBotoes, RodapePilulas } from "@/components/mapa/detalhes-lote/blocos";
+import AbaDetalhesDaArea from "@/components/mapa/detalhes-area/AbaDetalhesDaArea";
 import { Nota } from "@/components/lotes/LancLotePadrao";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { hojeNoFuso } from "@/lib/diaCivil";
@@ -29,7 +30,7 @@ import { FILTROS_ORIGEM, diaBr, etapaComecada, fraseDaEtapa, fraseDoTipo, nomeDa
  */
 export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animInicial = "empurrar" }) {
   const permissoes = usePermissoesDeAtividade();
-  const [tela, setTela] = useState(/** @type {"quadros" | "lancadas" | { lancada: any }} */ ("quadros"));
+  const [tela, setTela] = useState(/** @type {"quadros" | "nova" | "lancadas" | { lancada: any }} */ ("quadros"));
   const [anim, setAnim] = useState(/** @type {"empurrar" | "voltar" | null} */ (animInicial));
   const [lancamento, setLancamento] = useState(/** @type {any} */ (null));
   const [filtro, setFiltro] = useState("todas");
@@ -46,7 +47,7 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
   const emAndamento = useMemo(() => emAndamentoDoPasto(dados.processos, dados.avulsos, areaId), [dados.processos, dados.avulsos, areaId]);
   const comecadas = useMemo(() => new Set(emAndamento.planejamento.map((i) => i.chave)), [emAndamento]);
   const etapas = [...pendentes.atrasadas, ...pendentes.hoje, ...pendentes.proximas].filter((i) => !comecadas.has(i.chave));
-  const ir = (/** @type {"quadros" | "lancadas" | { lancada: any }} */ t, /** @type {"empurrar" | "voltar"} */ a) => {
+  const ir = (/** @type {"quadros" | "nova" | "lancadas" | { lancada: any }} */ t, /** @type {"empurrar" | "voltar"} */ a) => {
     setAnim(a);
     setTela(t);
   };
@@ -101,6 +102,29 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
     );
   }
 
+  if (tela === "nova") {
+    // Nova atividade (como nos lotes): os tipos ativos em ordem alfabética; cada um abre o lançamento com o pasto.
+    const tipos = [{
+      titulo: "Nova atividade",
+      itens: tiposEmOrdem(dados.tipos).map((/** @type {any} */ t) => ({
+        chave: String(t.id),
+        nome: String(t.nome || "").toUpperCase(),
+        frase: fraseDoTipo(t),
+        Icone: Sprout,
+        onClick: () => setLancamento(lancamentoSemPlanejamento({ area: { id: areaId, nome, tamanho_hectares: /** @type {any} */ (area).tamanho_hectares }, tipo: t }, dados.avulsos, hoje)),
+        testId: "atividade-quadro-tipo",
+      })),
+    }];
+    return (
+      <>
+        <CascaDetalhe titulo="Nova atividade" sub={nome} onVoltar={() => ir("quadros", "voltar")} corpo="lista" chaveTela="nova" anim={anim} data-testid="atividade-tela-nova">
+          <AcoesDoLote grupos={tipos} />
+        </CascaDetalhe>
+        {lancamentoAberto}
+      </>
+    );
+  }
+
   const grupos = [];
   // D-PROD-567: o lançamento do planejamento é guardado no servidor pela tela Planejamento (`pec-processos`).
   if (permissoes.planejamento.lancar && etapas.length) {
@@ -122,19 +146,6 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
       }),
     });
   }
-  if (permissoes.lancar) {
-    grupos.push({
-      titulo: "Nova atividade",
-      itens: tiposEmOrdem(dados.tipos).map((t) => ({
-        chave: String(t.id),
-        nome: String(t.nome || "").toUpperCase(),
-        frase: fraseDoTipo(t),
-        Icone: Sprout,
-        onClick: () => setLancamento(lancamentoSemPlanejamento({ area: { id: areaId, nome, tamanho_hectares: /** @type {any} */ (area).tamanho_hectares }, tipo: t }, dados.avulsos, hoje)),
-        testId: "atividade-quadro-tipo",
-      })),
-    });
-  }
   grupos.push({
     titulo: "Histórico",
     itens: [
@@ -150,7 +161,17 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
 
   return (
     <>
-      <CascaDetalhe titulo="Atividades" sub={nome} onVoltar={onSair} corpo="lista" chaveTela="atividades" anim={anim} data-testid="atividade-tela-quadros">
+      <CascaDetalhe
+        titulo="Atividades"
+        sub={nome}
+        onVoltar={onSair}
+        corpo="lista"
+        chaveTela="atividades"
+        anim={anim}
+        rodape={permissoes.lancar ? <RodapePilulas itens={[{ chave: "nova", rotulo: "Nova atividade", icone: Plus, principal: true, onClick: () => ir("nova", "empurrar"), testId: "atividade-botao-nova" }]} rotulo="Ações do pasto" /> : null}
+        data-testid="atividade-tela-quadros"
+      >
+        <AbaDetalhesDaArea area={area} />
         {dados.carregandoProcessos ? <Nota>Lendo o planejamento…</Nota> : null}
         {dados.falhouLancadas ? <ErroDeLeitura texto="Não deu para ler as atividades. Confira a internet." onTentarDeNovo={dados.tentarDeNovo} /> : null}
         {permissoes.lancar ? (
