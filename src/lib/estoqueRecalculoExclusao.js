@@ -40,7 +40,7 @@ const rotuloDoMovimento = (m) => {
   if (m?.origem_sistema === 'abastecimento_patrimonio') return 'Abastecimento';
   if (m?.origem_sistema === 'apontamento_atividade') return 'Atividade';
   if (m?.origem_sistema === 'processo_area') return 'Planejamento';
-  if (typeof m?.tipo_detalhado === 'string' && m.tipo_detalhado.startsWith('estorno_')) return 'Estorno';
+  if (typeof m?.tipo_detalhado === 'string' && m.tipo_detalhado.startsWith('estorno_')) return 'Exclusão';
   return m?.tipo === 'Entrada' ? 'Entrada' : 'Saída';
 };
 
@@ -74,7 +74,7 @@ export const resumoDaPrevia = (previas, o = {}) => {
   for (const p of lista) for (const m of p.movimentos ?? []) if (!excluidos.has(m.id) && m.antes?.valor_total !== m.depois?.valor_total) porId.set(m.id, m);
   const mudam = [...porId.values()].sort((a, b) => Number(a.numero) - Number(b.numero));
   const posteriores = Math.max(0, ...lista.map((p) => Number(p.movimentos_posteriores) || 0));
-  if (!mudam.length) return { estado: 'exato', mensagem: posteriores ? 'Os movimentos lançados depois não mudam de custo.' : 'Nada foi lançado depois: o estorno devolve o valor exato.', posteriores, linhas: [], mais: 0 };
+  if (!mudam.length) return { estado: 'exato', mensagem: posteriores ? 'Os movimentos lançados depois não mudam de custo.' : 'Nada foi lançado depois: a exclusão devolve o valor exato.', posteriores, linhas: [], mais: 0 };
   const max = o.maxLinhas ?? 5;
   const linhas = mudam.slice(0, max).map((m) => ({ id: m.id, numero: m.numero, tipo: rotuloDoMovimento(m), antes: reais(m.antes?.valor_total), depois: reais(m.depois?.valor_total) }));
   const n = mudam.length;

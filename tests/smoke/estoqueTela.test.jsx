@@ -170,7 +170,7 @@ describe('D-PROD-255 — Movimentos e a janela do movimento', () => {
   /** D-PROD-273 (fatia 2): liga "Mostrar excluídos" na faixa e espera o par excluído voltar. */
   const mostrarExcluidos = async () => {
     await escolherOpcao(screen.getByRole('combobox', { name: 'Mostrar excluídos' }), 'Sim');
-    await screen.findByText('Estorno da compra');
+    await screen.findByTestId('movimento-excluido-m2');
   };
 
   it('o kardex mostra tipo, quantidade com sinal, saldo e situação; o par excluído não aparece por padrão', async () => {
@@ -184,20 +184,21 @@ describe('D-PROD-255 — Movimentos e a janela do movimento', () => {
     expect(chamadasDe('/estoque/movimentos')[0].query).toEqual({ empresa_id: 'emp-1', limit: expect.any(String) });
   });
 
-  it('"Mostrar excluídos" pede incluir_excluidos ao servidor e marca o original "Excluído" e o estorno "Estorno da exclusão"; desligar tira de novo', async () => {
+  it('"Mostrar excluídos" pede incluir_excluidos ao servidor e marca o excluído "Excluído", sem nenhuma linha de estorno (D-PROD-581); desligar tira de novo', async () => {
     await abrirMovimentos();
     backend.chamadas.length = 0;
     await mostrarExcluidos();
     expect(chamadasDe('/estoque/movimentos').at(-1).query).toMatchObject({ empresa_id: 'emp-1', incluir_excluidos: 'true' });
     expect(screen.getByTestId('movimento-excluido-m2').textContent).toBe('Excluído');
-    expect(screen.getByTestId('movimento-excluido-m3').textContent).toBe('Estorno da exclusão');
+    expect(screen.queryByTestId('movimento-excluido-m3')).toBeNull();
+    expect(screen.queryByText(/Estorno/)).toBeNull();
     expect(screen.queryByTestId('movimento-excluido-m5')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Tirar filtro de Mostrar excluídos' }));
-    await waitFor(() => expect(screen.queryByText('Estorno da compra')).toBeNull());
+    await waitFor(() => expect(screen.queryByTestId('movimento-excluido-m2')).toBeNull());
     expect(chamadasDe('/estoque/movimentos').at(-1).query.incluir_excluidos).toBeUndefined();
   });
 
-  it('no celular o filtro "Mostrar excluídos" também traz o par, com a etiqueta no cartão', async () => {
+  it('no celular o filtro "Mostrar excluídos" também traz o excluído, com a etiqueta no cartão', async () => {
     celular(true);
     await montar();
     fireEvent.click(await screen.findByTestId('estoque-aba-movimentos'));
@@ -250,13 +251,14 @@ describe('D-PROD-255 — Movimentos e a janela do movimento', () => {
     expect(within(outra).queryByTestId('movimento-digitado')).toBeNull();
   });
 
-  it('o estorno (com "Mostrar excluídos") mostra o movimento original no detalhe e a situação "Estorno da exclusão"', async () => {
+  it('o excluído (com "Mostrar excluídos") abre com a situação "Excluído" e a data da exclusão, sem falar em estorno (D-PROD-581)', async () => {
     await abrirMovimentos();
     await mostrarExcluidos();
-    fireEvent.doubleClick(screen.getByText('103').closest('tr'));
+    fireEvent.doubleClick(screen.getByText('102').closest('tr'));
     const janela = await screen.findByTestId('janela-movimento-estoque');
-    expect((await within(janela).findByTestId('movimento-pai')).textContent).toContain('Nº 102 — Compra (500 kg)');
-    expect(within(janela).getByTestId('movimento-situacao').textContent).toBe('Estorno da exclusão');
+    expect((await within(janela).findByTestId('movimento-excluido-em')).textContent).toContain('08/11/2026');
+    expect(within(janela).getByTestId('movimento-situacao').textContent).toBe('Excluído');
+    expect(within(janela).queryByText(/[Ee]storn/)).toBeNull();
   });
 
   it('no celular a janela ocupa a tela (b1-janela--tela-cheia)', async () => {

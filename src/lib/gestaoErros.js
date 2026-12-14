@@ -431,7 +431,7 @@ const mensagemLancamento = (code, field, reason, details, c) => {
 
 const INVIAVEL_RECALCULO = /** @type {Record<string, string>} */ ({
   movimento_ja_excluido: 'Este movimento já foi excluído.',
-  movimento_e_estorno: 'Este movimento é o estorno de outro; exclua o original.',
+  movimento_e_estorno: 'Este registro faz parte de uma exclusão; exclua o movimento original.',
   origem_nao_suportada: 'A exclusão com recálculo deste tipo de movimento ainda não está disponível.',
   historico_nao_reproduzivel: 'O histórico deste produto tem movimentos que o sistema não sabe recalcular (saldo importado ou lançamento antigo).',
   replay_diverge_do_gravado: 'Os valores gravados deste produto não batem com o recálculo; a exclusão foi bloqueada por segurança.',
@@ -474,8 +474,8 @@ export const mensagemRecalculoDaExclusao = (code, reason, details = {}) => {
   // D-PROD-282 (revisão): o controle de lote do produto mudou depois do movimento — estorno e exclusão recusados.
   if (code === 'ESTOQUE_ESTORNO_MODO_LOTE_DIVERGENTE') {
     return reason === 'movimento_com_lote'
-      ? 'Este movimento foi lançado quando o produto controlava lote, e o produto não controla mais. Ele não pode ser excluído nem estornado. Para corrigir, lance um ajuste ou um movimento novo. Nada foi alterado.'
-      : 'Este movimento foi lançado quando o produto não controlava lote, e agora o produto controla. Ele não pode ser excluído nem estornado. Para corrigir, lance um ajuste ou um movimento novo. Nada foi alterado.';
+      ? 'Este movimento foi lançado quando o produto controlava lote, e o produto não controla mais. Ele não pode ser excluído. Para corrigir, lance um ajuste ou um movimento novo. Nada foi alterado.'
+      : 'Este movimento foi lançado quando o produto não controlava lote, e agora o produto controla. Ele não pode ser excluído. Para corrigir, lance um ajuste ou um movimento novo. Nada foi alterado.';
   }
   // D-PROD-314 — só o último: há registro lançado depois, no mesmo produto e depósito, que ainda vale.
   if (code === 'ESTOQUE_EXCLUSAO_REGISTRO_POSTERIOR') {

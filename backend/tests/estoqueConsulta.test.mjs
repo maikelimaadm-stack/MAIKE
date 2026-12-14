@@ -306,7 +306,7 @@ describe('D-PROD-255 — Movimentos (E2, P1-04)', () => {
     assert.equal((await get(`/estoque/movimentos${qs({ empresa_id: x.e.id, limit: 100000 })}`, x.token)).statusCode, 400);
   });
 
-  test('resumo: campos públicos, decimais como texto, sem tenant; par estorno aparece com pai e filho (com incluir_excluidos, D-PROD-273)', async () => {
+  test('resumo: campos públicos, decimais como texto, sem tenant; o excluído volta marcado com incluir_excluidos e o estorno nunca aparece (D-PROD-273/581)', async () => {
     const x = await cenario();
     const original = await movimento(x.c, x.e.id, x.diesel, { quantidade: '20', unidade_medida: 'L', valor_unitario: '5', valor_total: '100', saldo_antes: '130', saldo_depois: '150', status: 'Estornada', local_estoque_destino: x.tanque.id, local_destino: x.tanque.nome, tipo_detalhado: 'compra_financeiro' });
     const estorno = await movimento(x.c, x.e.id, x.diesel, {
@@ -317,12 +317,10 @@ describe('D-PROD-255 — Movimentos (E2, P1-04)', () => {
     // D-PROD-273 (fatia 2): o par excluído some por padrão e volta, marcado, com incluir_excluidos=true.
     assert.deepEqual((await get(`/estoque/movimentos${qs({ empresa_id: x.e.id })}`, x.token)).json().items, []);
     const lista = (await get(`/estoque/movimentos${qs({ empresa_id: x.e.id, incluir_excluidos: true })}`, x.token)).json().items;
-    const e = lista.find((i) => i.id === estorno.id);
     const o = lista.find((i) => i.id === original.id);
-    assert.equal(e.excluido, true);
+    // D-PROD-581: o estorno (o registro que desfaz o saldo) nunca aparece; só o original, marcado excluído
+    assert.equal(lista.find((i) => i.id === estorno.id), undefined);
     assert.equal(o.excluido, true);
-    assert.equal(e.estorno, true);
-    assert.equal(e.movimento_pai_id, original.id);
     assert.equal(o.estorno, false);
     assert.equal(o.movimento_filho_id, estorno.id);
     assert.equal(o.quantidade, '20.0000');

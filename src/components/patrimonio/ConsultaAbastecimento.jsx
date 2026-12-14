@@ -207,7 +207,7 @@ export default function ConsultaAbastecimento({ detalhe: d, podeCancelar, onCanc
 
       <div className="mt-3 grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
         <Movimento titulo="Saída de estoque" mov={d.movimentacao} testId="consulta-movimento" unidade={d.unidade ?? null} />
-        <Movimento titulo="Estorno" mov={d.estorno} testId="consulta-estorno" unidade={d.unidade ?? null} />
+        <Movimento titulo="Exclusão" mov={d.estorno} testId="consulta-estorno" unidade={d.unidade ?? null} />
       </div>
 
       {d.cancelamento ? (
