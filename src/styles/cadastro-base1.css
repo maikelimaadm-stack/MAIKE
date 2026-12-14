@@ -4293,3 +4293,286 @@ body.b1-tela .mk-sheet .b1-fr-periodo .b1-fr-periodo__in:not(#mk-a):not(#mk-b) {
 .cadastro-b1 .b1-mov-tabela tr.b1-mov-tabela__detalhe td {
   padding-top: 0;
 }
+
+/* ─── D-PROD-583: a tabela de produtos da entrada no desenho da grade de itens do app de referência ───
+   Computador: barra de botões redondos, grade compacta (cabeçalho 30px, linhas 26px, zebra, linha cinza suave), só a
+   linha marcada vira campos sem moldura, linha com falta em vermelho claro, rodapé "Itens (N)" e o total.
+   Celular (iPhone e Android): lista agrupada sobre fundo cinza; a linha tocada abre os campos logo abaixo. */
+.cadastro-b1 .b1-grade {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--ds-linha);
+  border-radius: 10px;
+  background: var(--ds-superficie);
+  overflow: hidden;
+}
+.cadastro-b1 .b1-grade__barra {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--ds-linha);
+}
+.cadastro-b1 .b1-grade__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 25px;
+  height: 25px;
+  border: 0;
+  border-radius: 999px;
+  background: #f1f3f4;
+  color: var(--ds-texto-forte);
+  box-shadow: 0 2px 6px rgba(34, 197, 94, 0.3);
+  cursor: pointer;
+}
+.cadastro-b1 .b1-grade__btn:hover:not(:disabled) {
+  background: #e8ebed;
+}
+.cadastro-b1 .b1-grade__btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+  box-shadow: none;
+}
+.cadastro-b1 .b1-grade__rolagem {
+  min-width: 0;
+  overflow-x: auto;
+}
+.cadastro-b1 .b1-grade__tabela {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  color: var(--ds-texto-forte);
+}
+.cadastro-b1 .b1-grade__tabela th {
+  height: 30px;
+  padding: 0 9px;
+  border-right: 1px solid #e7eaee;
+  border-bottom: 1px solid #e7eaee;
+  background: var(--ds-superficie-suave);
+  color: #52514e;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+.cadastro-b1 .b1-grade__tabela td {
+  height: 26px;
+  padding: 0 9px;
+  border-right: 1px solid #e7eaee;
+  border-bottom: 1px solid #e7eaee;
+  white-space: nowrap;
+  vertical-align: middle;
+  cursor: default;
+}
+.cadastro-b1 .b1-grade__tabela th:last-child,
+.cadastro-b1 .b1-grade__tabela td:last-child {
+  border-right: 0;
+}
+.cadastro-b1 .b1-grade__tabela .is-numero {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.cadastro-b1 .b1-grade__tabela tbody tr:nth-child(even) td {
+  background: #fafbfc;
+}
+.cadastro-b1 .b1-grade__tabela tbody tr:hover td {
+  background: #eef6ff;
+}
+.cadastro-b1 .b1-grade__tabela tbody tr.tem-erro td {
+  background: #fff7f7;
+}
+.cadastro-b1 .b1-grade__tabela tbody tr.is-marcada td {
+  background: rgba(64, 222, 99, 0.07);
+  padding: 0 2px;
+  vertical-align: top;
+}
+.cadastro-b1 .b1-grade__tabela tbody tr.is-marcada td:first-child {
+  box-shadow: inset 3px 0 0 #22a85c;
+}
+.cadastro-b1 .b1-grade__texto {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Os campos da linha marcada: sem moldura, da altura da linha; o rótulo fica no DOM e sai da vista. */
+.cadastro-b1 .b1-grade__entrada {
+  --mg-field-h: 26px;
+  min-width: 0;
+}
+.cadastro-b1 .b1-grade__entrada > * {
+  grid-column: auto;
+}
+.cadastro-b1 .b1-grade__entrada .mg-field {
+  border-color: transparent;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.cadastro-b1 .b1-grade__entrada .mg-field:focus-within {
+  background: var(--ds-superficie);
+  box-shadow: inset 0 0 0 1px var(--ds-acento);
+}
+.cadastro-b1 .b1-grade__entrada .mg-field__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+.cadastro-b1 .b1-grade__entrada .mg-field__control :is(input, select, textarea, .cmd-display, .mg-dp-field, .mg-input),
+.cadastro-b1 .b1-grade__entrada .mg-field.mg-has-value .mg-field__control :is(input, select, textarea, .cmd-display, .mg-dp-field, .mg-input),
+.cadastro-b1 .b1-grade__entrada .mg-field:focus-within .mg-field__control :is(input, select, textarea, .cmd-display, .mg-dp-field, .mg-input) {
+  padding: 0 7px !important;
+  align-items: center;
+  font-size: 12px;
+}
+.cadastro-b1 .b1-grade__entrada .mg-b1-field-msg {
+  display: none;
+}
+.cadastro-b1 .b1-grade__entrada p[role="status"] {
+  margin: 0 7px 4px;
+  font-size: 11px;
+  white-space: normal;
+}
+.cadastro-b1 .b1-grade__entrada .mk-simnao {
+  min-height: 26px;
+  padding: 0 7px;
+}
+.cadastro-b1 .b1-grade__erros {
+  margin: 0;
+  padding: 6px 10px;
+  border-top: 1px solid #e7eaee;
+  list-style: none;
+  color: var(--ds-erro);
+  font-size: 12px;
+}
+.cadastro-b1 .b1-grade__erros button,
+.cadastro-b1 .b1-grade-lista .b1-grade__erros button {
+  border: 0;
+  padding: 1px 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cadastro-b1 .b1-grade__rodape {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 32px;
+  padding: 0 10px;
+  border-top: 1px solid #e7eaee;
+  background: var(--ds-superficie-suave);
+  font-size: 12px;
+  font-weight: 600;
+}
+.cadastro-b1 .b1-grade__rodape b {
+  font-variant-numeric: tabular-nums;
+}
+
+.cadastro-b1 .b1-grade-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.cadastro-b1 .b1-grade-lista__grupo {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: var(--ds-r-card, 12px);
+  background: var(--ds-superficie-2);
+  overflow: hidden;
+}
+.cadastro-b1 .b1-grade-lista__item + .b1-grade-lista__item {
+  border-top: 1px solid var(--ds-linha);
+}
+.cadastro-b1 .b1-grade-lista__item.tem-erro .b1-grade-lista__titulo {
+  color: var(--ds-erro);
+}
+.cadastro-b1 .b1-grade-lista__linha {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 14px;
+  border: 0;
+  background: none;
+  color: var(--ds-texto-forte);
+  font-size: 15px;
+  text-align: left;
+}
+.cadastro-b1 .b1-grade-lista__textos {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+.cadastro-b1 .b1-grade-lista__titulo {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cadastro-b1 .b1-grade-lista__sub {
+  color: var(--ds-texto-2);
+  font-size: 13px;
+}
+.cadastro-b1 .b1-grade-lista__valor {
+  flex: none;
+  color: var(--ds-texto-2);
+  font-variant-numeric: tabular-nums;
+}
+.cadastro-b1 .b1-grade-lista__seta {
+  flex: none;
+  color: var(--ds-texto-3);
+  transition: transform 0.2s;
+}
+.cadastro-b1 .b1-grade-lista__item.is-aberta .b1-grade-lista__seta {
+  transform: rotate(90deg);
+}
+.cadastro-b1 .b1-grade-lista__campos {
+  padding: 4px 14px 12px;
+}
+.cadastro-b1 .b1-grade-lista__acoes {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.cadastro-b1 .b1-grade-lista__acoes button {
+  display: inline-flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--ds-superficie);
+  color: var(--ds-acento-texto);
+  font-size: 14px;
+}
+.cadastro-b1 .b1-grade-lista__acoes button.is-perigo {
+  color: var(--ds-erro);
+}
+.cadastro-b1 .b1-grade-lista__adicionar {
+  color: var(--ds-acento-texto);
+  font-size: 15px;
+}
+.cadastro-b1 .b1-grade-lista__total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-radius: var(--ds-r-card, 12px);
+  background: var(--ds-superficie-2);
+  font-size: 14px;
+  font-weight: 600;
+}

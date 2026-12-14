@@ -15161,4 +15161,14 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **O que não muda:** nenhum dado é apagado; sem migration.
 - **Testes:** `backend/tests/estoqueEntradas.test.mjs` (saída excluída libera; saída ativa bloqueia).
 
-<!-- Próxima decisão: D-PROD-583 -->
+## D-PROD-583 — Entrada do Estoque: a tabela de produtos no desenho da grade de itens
+
+**Data:** 2026-12-14 · **Tipo:** visual (sem regra, dado ou banco)
+
+- **Contexto:** o proprietário aprovou o modelo da tabela de produtos da entrada no desenho da grade de itens do app de referência dele (só a tabela; o resto da tela segue o MAIKE). A tabela antiga tinha um campo com moldura em cada célula de cada linha.
+- **Decisão (1 — computador):** `GradeProdutosEntrada` troca a `TabelaProdutosMovimento` só na Entrada: barra com três botões redondos (Adicionar, Duplicar e Remover a linha marcada), grade compacta (cabeçalho 30px, linhas 26px, zebra, linha cinza suave entre células), as linhas mostram só o texto e SÓ a linha marcada vira campos, sem moldura; clicar numa célula marca a linha e põe o foco no campo dela. Colunas: Local de estoque, Código, Produto, Unidade, Quantidade, Valor unitário, Total, Sem custo, Lote, Validade. Linha com falta fica em vermelho claro e a lista "Item N: ..." aparece embaixo; recusada a entrada, a grade marca a primeira linha com falta. Rodapé: "Itens (N)" e o total da entrada (o "Valor total da entrada" separado saiu).
+- **Decisão (2 — celular, iPhone e Android):** lista agrupada sobre fundo cinza; cada produto é uma linha (nome, quantidade e local, total) e a linha tocada abre os campos logo abaixo, com Duplicar e Remover; "Adicionar produto" fecha a lista; total no fim. Os campos são os mesmos componentes do formulário, então no iPhone seguem as pontes nativas (R16).
+- **O que não muda:** cálculo, validação, corpo enviado ao servidor, despesas e rateio da entrada (D-PROD-576/580). Saída e Ajuste continuam na `TabelaProdutosMovimento`.
+- **Testes:** `tests/smoke/estoqueNovoMovimento.test.jsx`.
+
+<!-- Próxima decisão: D-PROD-584 -->

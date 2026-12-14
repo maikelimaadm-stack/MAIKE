@@ -8,9 +8,10 @@ import CamposAjusteEstoque from "@/components/estoque/CamposAjusteEstoque";
 import CamposDespesasEntrada from "@/components/estoque/CamposDespesasEntrada";
 import CampoLotesSaida from "@/components/estoque/CampoLotesSaida";
 import TabelaProdutosMovimento from "@/components/estoque/TabelaProdutosMovimento";
+import GradeProdutosEntrada from "@/components/estoque/GradeProdutosEntrada";
 import { AvisoGestao, CampoSelect, CampoTexto, CartaoForm } from "@/components/gestao/GestaoFormParts";
 import CampoEscolhaCurta from "@/components/estoque/CampoEscolhaCurta";
-import { CampoDia, CampoNumero, EscolhaSegmentada, ValorCalculado } from "@/components/financeiroGestao/CamposLancamento";
+import { CampoDia, CampoNumero, EscolhaSegmentada } from "@/components/financeiroGestao/CamposLancamento";
 import SeletorPaginadoGestao from "@/components/financeiroGestao/SeletorPaginadoGestao";
 import { useCelular } from "@/components/common/MobileSheet";
 import { codigoDoServidor, detalhesDoServidor, mensagemDaRecusaTransferencia } from "@/components/mapa/deposito/CancelarTransferenciaDeposito";
@@ -128,7 +129,7 @@ function Observacao({ label, value, onChange, testId = undefined, required = fal
 
 /** @param {any} o */
 // D-PROD-282: o produto leva o controle de lote/validade (a entrada exige; a saída oferece a escolha de lote).
-const opcaoProduto = (o) => (o ? { id: String(o.id), rotulo: String(o.nome ?? ""), unidade_estoque: o.unidade_estoque, peso_por_saco_kg: o.peso_por_saco_kg ?? null, unidades_conversao: Array.isArray(o.unidades_conversao) ? o.unidades_conversao : [], controla_lote: o.controla_lote === true, controla_validade: o.controla_validade === true, ...(Array.isArray(o.locais_estoque_ids) ? { locais_estoque_ids: o.locais_estoque_ids.map(String) } : {}) } : null);
+const opcaoProduto = (o) => (o ? { id: String(o.id), rotulo: String(o.nome ?? ""), ...(o.codigo != null && o.codigo !== "" ? { codigo: String(o.codigo) } : {}), unidade_estoque: o.unidade_estoque, peso_por_saco_kg: o.peso_por_saco_kg ?? null, unidades_conversao: Array.isArray(o.unidades_conversao) ? o.unidades_conversao : [], controla_lote: o.controla_lote === true, controla_validade: o.controla_validade === true, ...(Array.isArray(o.locais_estoque_ids) ? { locais_estoque_ids: o.locais_estoque_ids.map(String) } : {}) } : null);
 /** @param {any} o */
 const opcaoSimples = (o) => (o ? { id: String(o.id), rotulo: String(o.nome ?? "") } : null);
 
@@ -169,17 +170,59 @@ const totalDasLinhas = (itens) => {
 /** "Total · 2 produtos". @param {number} n */
 const rotuloTotal = (n) => `Total · ${n} ${n === 1 ? "produto" : "produtos"}`;
 
+// D-PROD-583: a ordem da grade de itens do app de referência (local, código, produto, unidade, números, lote, validade).
 const COLUNAS_ENTRADA = [
+  { id: "deposito", titulo: "Local de estoque", largura: 170 },
+  { id: "codigo", titulo: "Código", largura: 72 },
   { id: "produto", titulo: "Produto", largura: 220 },
-  { id: "unidade", titulo: "Unidade", largura: 100 },
-  { id: "deposito", titulo: "Local de estoque", largura: 190 },
-  { id: "quantidade", titulo: "Quantidade", numero: true, largura: 110 },
-  { id: "custo", titulo: "Valor unitário (R$)", numero: true, largura: 130 },
-  { id: "total", titulo: "Valor total (R$)", numero: true, largura: 130 },
-  { id: "sem_custo", titulo: "Sem custo", largura: 90 },
-  { id: "lote", titulo: "Lote", largura: 120 },
-  { id: "validade", titulo: "Validade", largura: 150 },
+  { id: "unidade", titulo: "Unidade", largura: 110 },
+  { id: "quantidade", titulo: "Quantidade", numero: true, largura: 100 },
+  { id: "custo", titulo: "Valor unitário", numero: true, largura: 110 },
+  { id: "total", titulo: "Total", numero: true, largura: 110 },
+  { id: "sem_custo", titulo: "Sem custo", largura: 84 },
+  { id: "lote", titulo: "Lote", largura: 100 },
+  { id: "validade", titulo: "Validade", largura: 130 },
 ];
+
+/** "2027-03-31" → "31/03/2027". @param {string} dia */
+const diaBr = (dia) => (/^\d{4}-\d{2}-\d{2}$/.test(String(dia ?? "")) ? `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}` : String(dia ?? ""));
+
+/** O nome de cada campo da linha na lista "Item N: ..." da grade (D-PROD-583). */
+const NOME_DO_CAMPO_ENTRADA = { produto: "produto", deposito: "local de estoque", unidade: "unidade", quantidade: "quantidade", custo: "valor unitário", total: "total", lote: "lote", validade: "validade" };
+
+/**
+ * O texto de uma célula da linha da ENTRADA quando ela não está marcada (D-PROD-583): o que foi digitado ou escolhido.
+ * @param {any} linha @param {string} coluna
+ */
+function textoDeEntrada(linha, coluna) {
+  switch (coluna) {
+    case "codigo":
+      return linha.produto?.codigo ?? "";
+    case "produto":
+      return linha.produto?.rotulo ?? "";
+    case "unidade": {
+      if (!linha.unidade) return "";
+      const u = unidadesDoProduto(linha.produto, "compra").find((o) => o.value === linha.unidade);
+      return u ? String(u.label) : String(linha.unidade);
+    }
+    case "deposito":
+      return linha.deposito?.rotulo ?? "";
+    case "quantidade":
+      return String(linha.quantidade ?? "");
+    case "custo":
+      return linha.custo_zero ? "" : String(linha.custo ?? "");
+    case "total":
+      return linha.custo_zero ? "" : String(linha.total ?? "");
+    case "sem_custo":
+      return linha.custo_zero ? "Sim" : "";
+    case "lote":
+      return String(linha.lote ?? "");
+    case "validade":
+      return diaBr(linha.validade);
+    default:
+      return "";
+  }
+}
 
 /**
  * Uma célula da linha de produto da ENTRADA: produto, unidade, depósito, quantidade, valor unitário, valor total (um
@@ -193,6 +236,8 @@ function celulaDeEntrada({ linha, indice, empresaId, erros, onMudar }, coluna) {
   const unidades = unidadesDoProduto(linha.produto, "compra");
   const por = linha.unidade === "SACO" ? "saco" : linha.unidade === "L" ? "litro" : linha.unidade && linha.unidade !== "KG" ? linha.unidade : "kg";
   switch (coluna) {
+    case "codigo":
+      return <span className="b1-grade__texto" data-testid={`entrada-linha-${indice}-codigo`}>{linha.produto?.codigo ?? ""}</span>;
     case "produto":
       return (
         <SeletorPaginadoGestao
@@ -485,6 +530,8 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
   const idDaExclusao = useRef(/** @type {string|null} */ (null));
   // D-PROD-310: as unidades do produto da transferência e a conta da quantidade para a unidade de estoque.
   const [erros, setErros] = useState(/** @type {Record<string, string>} */ ({}));
+  // D-PROD-583: a linha marcada da grade de produtos da entrada (só ela vira campos).
+  const [linhaEntrada, setLinhaEntrada] = useState(0);
   const [enviando, setEnviando] = useState(false);
   const [erroEnvio, setErroEnvio] = useState(/** @type {string|null} */ (null));
   const operacao = useRef(/** @type {{ conteudo: string, id: string } | null} */ (null));
@@ -522,6 +569,37 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
   };
   /** @param {number} i @param {any} linha */
   const mudarLinha = (i, linha) => mudarEntrada({ itens: entrada.itens.map((l, j) => (j === i ? linha : l)) });
+  const marcadaEntrada = Math.min(linhaEntrada, entrada.itens.length - 1);
+  const adicionarLinhaEntrada = () => {
+    mudarEntrada({ itens: [...entrada.itens, linhaVaziaEntrada()] });
+    setLinhaEntrada(entrada.itens.length);
+  };
+  /** @param {number} i */
+  const duplicarLinhaEntrada = (i) => {
+    const copiaDaLinha = { ...entrada.itens[i], chave: linhaVaziaEntrada().chave };
+    mudarEntrada({ itens: [...entrada.itens.slice(0, i + 1), copiaDaLinha, ...entrada.itens.slice(i + 1)] });
+    setLinhaEntrada(i + 1);
+  };
+  /** @param {number} i */
+  const removerLinhaEntrada = (i) => {
+    mudarEntrada({ itens: entrada.itens.filter((_, j) => j !== i) });
+    setLinhaEntrada(Math.max(0, Math.min(i, entrada.itens.length - 2)));
+  };
+  /** @param {number} i @returns {string[]} */
+  const errosDaLinhaEntrada = (i) =>
+    Object.entries(erros)
+      .filter(([k, v]) => v && k.startsWith(`itens.${i}.`))
+      .map(([k, v]) => {
+        const campo = k.slice(`itens.${i}.`.length);
+        const nome = NOME_DO_CAMPO_ENTRADA[/** @type {keyof typeof NOME_DO_CAMPO_ENTRADA} */ (campo)];
+        return nome ? `${nome}: ${v}` : String(v);
+      });
+  // Recusada a entrada, a grade marca a primeira linha com falta (se a marcada não tiver nenhuma).
+  useEffect(() => {
+    if (tipo !== TIPO_ENTRADA) return;
+    const comFalta = entrada.itens.map((_, i) => i).filter((i) => Object.keys(erros).some((k) => erros[k] && k.startsWith(`itens.${i}.`)));
+    if (comFalta.length && !comFalta.includes(marcadaEntrada)) setLinhaEntrada(comFalta[0]);
+  }, [erros]);
   /** @param {Record<string, any>} mudanca */
   const mudarSaida = (mudanca) => {
     setSaida((f) => ({ ...f, ...mudanca }));
@@ -806,29 +884,24 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
               </CartaoForm>
 
               <CartaoForm titulo="Produtos" testId="entrada-cartao-produtos">
-                <TabelaProdutosMovimento
+                <GradeProdutosEntrada
                   prefixo="entrada"
                   linhas={entrada.itens}
                   colunas={COLUNAS_ENTRADA}
                   celula={(linha, i, coluna) => celulaDeEntrada({ linha, indice: i, empresaId, erros, onMudar: (l) => mudarLinha(i, l) }, coluna)}
-                  podeRemover={entrada.itens.length > 1}
-                  onRemover={(i) => mudarEntrada({ itens: entrada.itens.filter((_, j) => j !== i) })}
-                  total={{ rotulo: rotuloTotal(entrada.itens.length), porColuna: { total: totalEntrada ? formatarReais(totalEntrada) : "—" } }}
+                  texto={(linha, _i, coluna) => textoDeEntrada(linha, coluna)}
+                  selecionada={marcadaEntrada}
+                  onSelecionar={setLinhaEntrada}
+                  onAdicionar={adicionarLinhaEntrada}
+                  onDuplicar={duplicarLinhaEntrada}
+                  onRemover={removerLinhaEntrada}
+                  podeAdicionar={entrada.itens.length < MAX_ITENS_ENTRADA}
+                  errosDaLinha={errosDaLinhaEntrada}
+                  total={totalEntrada ? formatarReais(totalEntrada) : "—"}
+                  rotuloTotal="Total da entrada"
                   celular={celular}
                 />
                 {erros.itens ? <p className="col-span-12 text-[12px] text-[var(--ds-erro)]">{erros.itens}</p> : null}
-                <div className="col-span-12 flex flex-wrap items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    className="tb-btn"
-                    disabled={entrada.itens.length >= MAX_ITENS_ENTRADA}
-                    onClick={() => mudarEntrada({ itens: [...entrada.itens, linhaVaziaEntrada()] })}
-                    data-testid="entrada-adicionar-produto"
-                  >
-                    <Plus size={14} aria-hidden /> Adicionar produto
-                  </button>
-                </div>
-                <ValorCalculado label="Valor total da entrada" valor={totalEntrada ? formatarReais(totalEntrada) : "—"} span={12} testId="entrada-valor-total" destaque />
               </CartaoForm>
 
               {/* D-PROD-580: as despesas da entrada (D-PROD-576); o saldo de implantação não tem despesas. */}
