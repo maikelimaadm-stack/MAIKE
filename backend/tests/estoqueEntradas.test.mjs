@@ -294,6 +294,22 @@ describe('D-PROD-257 — implantação ativa única e sem histórico', () => {
     assert.equal(await estoqueAtual(x.ureia), 80);
   });
 
+  test('D-PROD-582: saída excluída (com o par que a desfaz) não conta como histórico; saída ativa continua bloqueando', async () => {
+    const x = await cenario();
+    const base = { cliente_id: x.c, empresa_id: x.e.id, produto_id: x.ureia.id, produto_nome: 'Ureia', quantidade: '25', unidade_medida: 'KG', data_movimentacao: new Date(), origem_sistema: 'processo_area' };
+    const saida = await prisma().movimentacaoEstoque.create({ data: { ...base, numero_movimentacao: '98001', tipo_movimentacao: 'Saída', tipo_detalhado: 'saida_processo_area', status: 'Estornada' } });
+    await prisma().movimentacaoEstoque.create({ data: { ...base, numero_movimentacao: '98002', tipo_movimentacao: 'Entrada', tipo_detalhado: 'estorno_saida_processo_area', status: 'Ativa', movimento_pai_id: saida.id } });
+    const ok = await criar(x, {}, { quantidade: '40' });
+    assert.equal(ok.statusCode, 201, ok.body);
+    assert.equal(await estoqueAtual(x.ureia), 40);
+
+    const y = await cenario();
+    await prisma().movimentacaoEstoque.create({ data: { ...base, cliente_id: y.c, empresa_id: y.e.id, produto_id: y.ureia.id, numero_movimentacao: '98003', tipo_movimentacao: 'Saída', tipo_detalhado: 'saida_processo_area', status: 'Ativa' } });
+    const r = await criar(y);
+    assert.equal(r.statusCode, 409, r.body);
+    assert.equal(razao(r), 'movimentos_existentes');
+  });
+
   test('duas implantações do mesmo produto em paralelo: uma vence (201), a outra 409; o estoque é de uma só', async () => {
     const x = await cenario();
     const [a, b] = await Promise.all([criar(x), criar(x)]);
