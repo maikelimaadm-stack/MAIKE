@@ -15113,4 +15113,18 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `backend/tests/estoqueReposicao.test.mjs` e as listas de migrations dos testes de barreira.
 - **Relatório:** [`MAIKE-ESTOQUE-REPOSICAO-D578-REPORT.md`](./MAIKE-ESTOQUE-REPOSICAO-D578-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-579 -->
+## D-PROD-579 — Documento repetido no estoque: o número da nota junto com o fornecedor
+
+**Data:** 2026-12-14 · **Origem:** item 4 do plano de estoque aprovado pelo dono depois da D-PROD-574 · **Migration:** nenhuma · **Build novo do app:** não
+
+> **Numeração:** a `main` (`eb0fa86`) indica `Próxima decisão: D-PROD-579`, que é esta; o marcador passa a D-PROD-580. Conferir de novo antes do merge (regra A5).
+
+- **Decisão (1 — identidade):** a trava de documento da D-PROD-261 passa a olhar o número normalizado **e** o fornecedor. A NF 10 de um fornecedor não conflita com a NF 10 de outro, nem na entrada manual nem entre a entrada e a Central com produtos.
+- **Decisão (2 — sem fornecedor):** quando um dos lados não tem fornecedor, vale só o número, como antes (não dá para saber se é o mesmo documento, então bloqueia).
+- **Decisão (3 — Central):** o lançamento com produtos compara o seu parceiro com o fornecedor da entrada; a regra da Central entre lançamentos (`direcao + parceiro + documento`) não muda.
+- **Decisão (4 — trava):** a trava consultiva continua por número na fazenda (mais larga que a regra; só serializa).
+- **Fora:** nada de tela; a mensagem de erro diz "deste fornecedor".
+- **Testes:** `backend/tests/estoqueDocumentoDedupe.test.mjs` (4 casos novos).
+- **Relatório:** [`MAIKE-ESTOQUE-DOCUMENTO-FORNECEDOR-D579-REPORT.md`](./MAIKE-ESTOQUE-DOCUMENTO-FORNECEDOR-D579-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-580 -->

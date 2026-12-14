@@ -58,6 +58,13 @@ rollout pausado **D-PROD-41**)
 - Igual no app e no site (R14) e no iPhone e no Android (R15). Sem build novo.
 - Decisão: D-PROD-561. Relatório: [`MAIKE-ATIVIDADES-SEM-AREAS-VISUAL-D561-REPORT.md`](./MAIKE-ATIVIDADES-SEM-AREAS-VISUAL-D561-REPORT.md).
 
+## Missão ativa (2026-12-14) — MAIKE-ESTOQUE-DOCUMENTO-FORNECEDOR: documento repetido = número + fornecedor (D-PROD-579)
+
+- Branch `claude/estoque-documento-fornecedor`. Só configuração: servidor, testes e documentos. Sem migration.
+- A mesma nota de fornecedores diferentes passa; do mesmo fornecedor (ou sem fornecedor de um dos lados) continua recusada, na entrada manual e na Central com produtos.
+- Sem tela nova. Sem build novo.
+- Decisão: D-PROD-579. Relatório: [`MAIKE-ESTOQUE-DOCUMENTO-FORNECEDOR-D579-REPORT.md`](./MAIKE-ESTOQUE-DOCUMENTO-FORNECEDOR-D579-REPORT.md).
+
 ## Missão ativa (2026-12-14) — MAIKE-ESTOQUE-REPOSICAO: ponto de reposição por depósito (D-PROD-578)
 
 - Branch `claude/estoque-reposicao-deposito`. Só configuração: banco, servidor, testes e documentos.
