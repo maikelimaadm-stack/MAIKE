@@ -26,13 +26,16 @@ import {
   caminhoDaSerie,
   diaCurto,
   diaIsoAtras,
+  gmdMedioDoRebanho,
   gruposEPastos,
   inteiro,
   ocupacaoDosPastos,
+  periodoDaVariacao,
   pesoPorCategoria,
   reaisCurto,
   rebanhoPorCategoria,
   resumoDoEstoque,
+  rotuloDoUltimoPonto,
   tarefasDeHoje,
   totalDeCabecas,
 } from '@/domain/inicio/resumoInicio';
@@ -65,7 +68,8 @@ function Barras({ linhas, formatar, tom = 'verde', larguraValor = undefined }) {
     <ul className={`mk-inicio__barras mk-inicio__barras--${tom}`} style={larguraValor ? /** @type {React.CSSProperties} */ ({ ['--mk-inicio-valor']: larguraValor }) : undefined}>
       {linhas.map((l) => (
         <li key={l.nome}>
-          <span className="mk-inicio__rot" title={l.nome}>{l.nome}</span>
+          {/* D-PROD-568 (item 13): o nome longo quebra em duas linhas (antes cortava e o nome inteiro ficava só no `title`). */}
+          <span className="mk-inicio__rot">{l.nome}</span>
           <span className="mk-inicio__trilho" aria-hidden>
             <i style={{ width: `${Math.max(2, (l.valor / max) * 100)}%` }} />
           </span>
@@ -81,21 +85,31 @@ function LinhaDoRebanho({ pontos }) {
   const altura = 64;
   const desenho = caminhoDaSerie(pontos, { largura, altura });
   if (!desenho) return null;
-  const meio = pontos[Math.floor(pontos.length / 2)];
+  // D-PROD-567: o rótulo do meio fica no X do próprio ponto (o X é pela data), e o do fim só diz "hoje" se for hoje.
+  const indiceMeio = Math.floor(pontos.length / 2);
+  const meio = pontos[indiceMeio];
+  // D-PROD-568 (item 6): os rótulos saem do SVG (que estica na largura do cartão) e ficam numa linha de texto abaixo,
+  // com a fonte do tema; o do meio vai na mesma posição horizontal do ponto, em porcentagem da largura.
+  const xMeio = desenho.coords[indiceMeio]?.x ?? largura / 2;
+  const posicaoMeio = Math.min(85, Math.max(15, (xMeio / largura) * 100));
   return (
-    <svg
-      className="mk-inicio__serie"
-      viewBox={`0 0 ${largura} ${altura + 18}`}
-      preserveAspectRatio="none"
-      role="img"
-      aria-label={`Cabeças nos últimos 30 dias: de ${inteiro(pontos[0].total)} para ${inteiro(pontos[pontos.length - 1].total)}`}>
-      <line x1="0" x2={largura} y1={altura} y2={altura} className="mk-inicio__eixo" />
-      <path d={desenho.area} className="mk-inicio__serie-area" />
-      <path d={desenho.linha} className="mk-inicio__serie-linha" vectorEffect="non-scaling-stroke" />
-      <text x="0" y={altura + 15} className="mk-inicio__eixo-txt">{diaCurto(pontos[0].data)}</text>
-      <text x={largura / 2} y={altura + 15} textAnchor="middle" className="mk-inicio__eixo-txt">{diaCurto(meio.data)}</text>
-      <text x={largura} y={altura + 15} textAnchor="end" className="mk-inicio__eixo-txt">hoje</text>
-    </svg>
+    <figure className="mk-inicio__serie-fig" data-testid="inicio-serie">
+      <svg
+        className="mk-inicio__serie"
+        viewBox={`0 0 ${largura} ${altura}`}
+        preserveAspectRatio="none"
+        role="img"
+        aria-label={`Cabeças nos últimos 30 dias: de ${inteiro(pontos[0].total)} para ${inteiro(pontos[pontos.length - 1].total)}`}>
+        <line x1="0" x2={largura} y1={altura} y2={altura} className="mk-inicio__eixo" vectorEffect="non-scaling-stroke" />
+        <path d={desenho.area} className="mk-inicio__serie-area" />
+        <path d={desenho.linha} className="mk-inicio__serie-linha" vectorEffect="non-scaling-stroke" />
+      </svg>
+      <figcaption className="mk-inicio__eixo-txt" aria-hidden>
+        <span>{diaCurto(pontos[0].data)}</span>
+        <span className="mk-inicio__eixo-meio" style={{ left: `${posicaoMeio}%` }}>{diaCurto(meio.data)}</span>
+        <span>{rotuloDoUltimoPonto(pontos[pontos.length - 1], diaIsoAtras(0))}</span>
+      </figcaption>
+    </figure>
   );
 }
 
@@ -126,6 +140,10 @@ export default function Inicio() {
 
   const itens = Array.isArray(posicoes.data) ? posicoes.data : [];
   const carregando = (q) => ligado && q.isLoading;
+  // D-PROD-558: sem internet (a leitura fica parada) ou com erro, e sem cópia guardada, o cartão diz que não leu —
+  // nunca "0 cabeças" ou "Nenhum pasto" como se fosse dado real.
+  const semLeitura = (q) => ligado && q.data === undefined && (q.isError || q.fetchStatus === 'paused');
+  const SEM_LEITURA = 'Sem conexão: não foi possível ler agora.';
 
   // —— Rebanho ——
   const total = totalDeCabecas(itens);
@@ -144,10 +162,8 @@ export default function Inicio() {
 
   // —— Peso ——
   const pesos = pesoPorCategoria(itens);
-  const gmds = pesos.filter((p) => p.gmd != null);
-  const gmdMedio = gmds.length
-    ? gmds.reduce((t, p) => t + /** @type {number} */ (p.gmd) * p.cabecas, 0) / gmds.reduce((t, p) => t + p.cabecas, 0)
-    : null;
+  // D-PROD-567 (item 4): o GMD médio é de TODO o rebanho, não só das 4 categorias que o cartão desenha.
+  const gmdMedio = gmdMedioDoRebanho(itens);
 
   // —— Hoje ——
   const hoje = Array.isArray(tarefas.data) ? tarefasDeHoje(tarefas.data, empresaId, diaIsoAtras(0), (t) => estaAtrasada(t)) : null;
@@ -158,6 +174,8 @@ export default function Inicio() {
         <Cartao titulo="Rebanho" legenda="últimos 30 dias" testId="inicio-rebanho">
           {carregando(posicoes) ? (
             <Vazio>Carregando…</Vazio>
+          ) : semLeitura(posicoes) ? (
+            <Vazio>{SEM_LEITURA}</Vazio>
           ) : (
             <>
               <p className="mk-inicio__heroi">
@@ -171,7 +189,7 @@ export default function Inicio() {
                       {variacao > 0 ? '+' : '−'}
                       {inteiro(Math.abs(variacao))}
                     </em>
-                    {' no mês · '}
+                    {`${periodoDaVariacao(pontos) ?? ' no mês'} · `}
                   </>
                 ) : null}
                 {grupos === 1 ? '1 lote' : `${inteiro(grupos)} lotes`} em {pastos === 1 ? '1 pasto' : `${inteiro(pastos)} pastos`}
@@ -185,7 +203,7 @@ export default function Inicio() {
           {categorias.length ? (
             <Barras linhas={categorias.map((c) => ({ nome: c.nome, valor: c.cabecas }))} formatar={inteiro} />
           ) : (
-            <Vazio>{carregando(posicoes) ? 'Carregando…' : 'Nenhum animal no rebanho.'}</Vazio>
+            <Vazio>{carregando(posicoes) ? 'Carregando…' : semLeitura(posicoes) ? SEM_LEITURA : 'Nenhum animal no rebanho.'}</Vazio>
           )}
         </Cartao>
 
@@ -226,7 +244,7 @@ export default function Inicio() {
               ) : null}
             </>
           ) : (
-            <Vazio>{carregando(areas) ? 'Carregando…' : 'Nenhum pasto cadastrado.'}</Vazio>
+            <Vazio>{carregando(areas) ? 'Carregando…' : semLeitura(areas) ? SEM_LEITURA : 'Nenhum pasto cadastrado.'}</Vazio>
           )}
         </Cartao>
 
@@ -309,7 +327,7 @@ export default function Inicio() {
               ))}
             </ul>
           ) : (
-            <Vazio>{carregando(tarefas) ? 'Carregando…' : 'Nenhuma tarefa para hoje.'}</Vazio>
+            <Vazio>{carregando(tarefas) ? 'Carregando…' : semLeitura(tarefas) ? SEM_LEITURA : 'Nenhuma tarefa para hoje.'}</Vazio>
           )}
         </Cartao>
       </div>

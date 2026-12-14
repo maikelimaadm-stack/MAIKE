@@ -68,9 +68,8 @@ export const validarFormularioSaida = (form, hoje) => {
     const quantidade = lerDecimal(l.quantidade);
     if (!quantidade.ok) erros[`${p}quantidade`] = quantidade.motivo === 'vazio' ? 'Informe a quantidade.' : 'Quantidade inválida (até 4 casas decimais).';
     else if (ehZeroCanonico(quantidade.valor)) erros[`${p}quantidade`] = 'A quantidade deve ser maior que zero.';
-    // D-PROD-282: produto com lote — a escolha tem de fechar e o lote vencido, ser confirmado.
+    // D-PROD-282: produto com lote — a escolha tem de fechar. D-PROD-550: o lote vencido entra sem confirmação.
     if (l.produto?.controla_lote && l.erroLote) erros[`${p}lotes`] = l.erroLote;
-    else if (l.produto?.controla_lote && l.loteVencido && !l.confirmaVencido) erros[`${p}lotes`] = 'Confirme o uso do lote vencido.';
     if (l.produto?.id && l.deposito?.id) {
       const chave = `${l.produto.id}|${l.deposito.id}`;
       if (pares.has(chave)) erros[`${p}produto`] = 'Este produto já está neste depósito em outra linha: some as quantidades.';

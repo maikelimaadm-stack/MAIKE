@@ -216,13 +216,16 @@ const somarReais = (valores) => valores.reduce((t, v) => t + Math.round(Number(v
  * ATIVIDADES-F1 — o custo por pasto: soma o custo de todos os processos de cada área (abertos, concluídos e
  * cancelados — o que foi gasto num processo cancelado foi gasto do mesmo jeito). O R$/ha usa o tamanho da área.
  * Processo sem `custo` (sem permissão) fica de fora. Ordem: maior custo primeiro.
- * @param {readonly any[]} processos
- * @returns {Array<{area_id: string, area_nome: string, area_tamanho_ha: number|null, processos: number, produtos: number, maquinas: number, mao_de_obra: number, total: number, por_ha: number|null, linhas_sem_custo: number}>}
+ * ATIVIDADES-G1 — os lançamentos AVULSOS (pasto + tipo, sem planejamento) entram no mesmo total do pasto, com o custo
+ * que o servidor mandou (sem "ver custos", não vem custo e ficam de fora).
+ * @param {readonly any[]} processos @param {readonly any[]} [avulsos]
+ * @returns {Array<{area_id: string, area_nome: string, area_tamanho_ha: number|null, processos: number, avulsos: number, produtos: number, maquinas: number, mao_de_obra: number, total: number, por_ha: number|null, linhas_sem_custo: number}>}
  */
-export const custoPorPasto = (processos) => {
+export const custoPorPasto = (processos, avulsos = []) => {
   /** @type {Map<string, any[]>} */
   const porArea = new Map();
-  for (const p of processos ?? []) {
+  const doAvulso = (avulsos ?? []).map((a) => ({ ...a, avulso: true }));
+  for (const p of [...(processos ?? []), ...doAvulso]) {
     if (!p?.custo || typeof p.custo !== "object" || !p.area_id) continue;
     const chave = String(p.area_id);
     if (!porArea.has(chave)) porArea.set(chave, []);
@@ -237,7 +240,8 @@ export const custoPorPasto = (processos) => {
         area_id: areaId,
         area_nome: String(lista[0].area_nome ?? ""),
         area_tamanho_ha: tamanho,
-        processos: lista.length,
+        processos: lista.filter((p) => !p.avulso).length,
+        avulsos: lista.filter((p) => p.avulso).length,
         produtos: somarReais(custos.map((c) => c.produtos)),
         maquinas: somarReais(custos.map((c) => c.maquinas)),
         mao_de_obra: somarReais(custos.map((c) => c.mao_de_obra)),

@@ -116,7 +116,7 @@ describe("D-PROD-488 — o Salvar verde", () => {
     const tokens = ler("src/styles/ds-tokens.css");
     expect(tokens).toMatch(/--ds-acento:\s*#40DE63/);
     expect(tokens).toMatch(/--ds-acento-sobre:\s*#0B2412/);
-    expect(ler("src/styles/base1-design-tokens.css")).toMatch(/--b1-btn-salvar-bg:\s*var\(--ds-acento\)/);
+    expect(ler("src/styles/base1-design-tokens.css")).toMatch(/--b1-btn-salvar-bg:\s*var\(--ds-primario\)/);
     expect(ler("src/styles/base1-design-ajustes.css")).toMatch(/mk-mhdr__round--salvar[\s\S]{0,200}background: var\(--b1-btn-salvar-bg\)/);
   });
 

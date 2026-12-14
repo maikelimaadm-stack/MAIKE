@@ -1,8 +1,13 @@
 import React, { useEffect, useRef, useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
-import { Calendar, ChevronLeft, ChevronRight } from "lucide-react";
+import { ICONE_DA_ACAO, ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
 import { cn } from "@/lib/utils";
 import { painelCalendarioCentralVendas } from "./B1CalendarioDoSistema";
+
+// D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
+const Calendar = ICONE_DA_ACAO.escolherData.web;
+const ChevronLeft = ICONE_DO_CONTROLE.anterior.web;
+const ChevronRight = ICONE_DO_CONTROLE.seguinte.web;
 
 const MONTHS = [
   "janeiro",

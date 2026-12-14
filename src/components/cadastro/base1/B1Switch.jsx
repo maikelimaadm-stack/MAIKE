@@ -1,10 +1,10 @@
 import React from "react";
 import { cn } from "@/lib/utils";
 import ChaveDoSistema from "@/components/common/ChaveDoSistema";
-import { chaveDoSistemaDisponivel } from "@/lib/nativo/comportamentoNativoIos";
 
 /**
  * Sim/Não estilo central de vendas (`ChaveSimNao` — CONTROLE-DE-ESTOQUE).
+ * Desde a D-PROD-536 a chave é o interruptor único do sistema (`ChaveDoSistema`); aqui só fica o texto opcional.
  *
  * @param {object} props
  * @param {boolean} props.checked
@@ -26,36 +26,9 @@ export default function B1Switch({
   showText = false,
   testId = undefined,
 }) {
-  const readOnly = !onChange;
-  // iPhone (app): a chave é a desenhada pelo aparelho (D-PROD-486). O valor e a troca são os mesmos.
-  if (chaveDoSistemaDisponivel()) {
-    return (
-      <span className={cn("b1-switch-wrap", className)}>
-        <ChaveDoSistema id={id} checked={checked} disabled={disabled} onChange={onChange} ariaLabel={ariaLabel} testId={testId} />
-        {showText ? (
-          <span className="b1-switch__text" data-parte="valor">{checked ? "Sim" : "Não"}</span>
-        ) : null}
-      </span>
-    );
-  }
   return (
     <span className={cn("b1-switch-wrap", className)}>
-      <button
-        id={id}
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        aria-label={ariaLabel}
-        aria-readonly={readOnly || undefined}
-        disabled={disabled}
-        className="b1-switch"
-        data-testid={testId}
-        onClick={() => {
-          if (!readOnly && !disabled) onChange(!checked);
-        }}
-      >
-        <span className="b1-switch__thumb" aria-hidden />
-      </button>
+      <ChaveDoSistema id={id} checked={checked} disabled={disabled} onChange={onChange} ariaLabel={ariaLabel} testId={testId} />
       {showText ? (
         <span className="b1-switch__text" data-parte="valor">{checked ? "Sim" : "Não"}</span>
       ) : null}

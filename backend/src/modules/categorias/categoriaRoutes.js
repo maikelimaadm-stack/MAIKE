@@ -5,6 +5,7 @@
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { listar, criar, atualizar, excluir } from './categoriaService.js';
 import { GUARDAS } from '../../shared/auth/guardasRotas.js';
+import { SCHEMA_ID_DO_APARELHO } from '../../shared/idempotency/idDoAparelho.js';
 
 const CAMPOS = Object.freeze({
   nome: { type: 'string', minLength: 1, maxLength: 255, pattern: '\\S' },
@@ -19,7 +20,8 @@ const CRIAR_SCHEMA = {
     type: 'object',
     required: ['nome'],
     additionalProperties: false,
-    properties: { ...CAMPOS },
+    // id gerado no aparelho (D-PROD-308): repetir a criação não duplica.
+    properties: { ...CAMPOS, id: SCHEMA_ID_DO_APARELHO },
   },
 };
 

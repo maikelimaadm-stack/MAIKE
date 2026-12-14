@@ -1,11 +1,17 @@
 import React, { useEffect, useRef, useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
-import { Check, ChevronDown, Search, X } from "lucide-react";
+import { ICONE_DA_ACAO, ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
 import { cn } from "@/lib/utils";
 import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
 import PainelSelecao from "@/components/common/PainelSelecao";
 import { useListaDoSistema } from "@/lib/nativo/listaDoSistema";
 import { usePortalComprasSkin } from "./portalComprasSkinContext";
+
+// D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
+const Check = ICONE_DO_CONTROLE.marcado.web;
+const ChevronDown = ICONE_DO_CONTROLE.setaAbaixo.web;
+const Search = ICONE_DA_ACAO.buscar.web;
+const X = ICONE_DA_ACAO.fechar.web;
 
 /**
  * @param {object} props
@@ -168,15 +174,9 @@ function MgSelectSheet({ label, options, value, onPick, onClose }) {
       {pesquisavel ? (
         <>
           <div className="mk-pill mgs__busca">
-            {busca ? (
-              <button type="button" className="mk-pill__clear" aria-label="Limpar pesquisa" onClick={() => setBusca("")}>
-                <X size={14} />
-              </button>
-            ) : (
-              <span className="mk-pill__icon" aria-hidden>
-                <Search size={14} />
-              </span>
-            )}
+            <span className="mk-pill__icon" aria-hidden>
+              <Search size={14} />
+            </span>
             <input
               value={busca}
               onChange={(e) => setBusca(e.target.value)}
@@ -189,6 +189,11 @@ function MgSelectSheet({ label, options, value, onPick, onClose }) {
                 }
               }}
             />
+            {busca ? (
+              <button type="button" className="mk-pill__clear" aria-label="Limpar pesquisa" onClick={() => setBusca("")}>
+                <X size={14} />
+              </button>
+            ) : null}
           </div>
           {termo ? (
             <div className="mgs__count">

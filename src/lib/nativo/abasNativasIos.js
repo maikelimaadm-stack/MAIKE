@@ -10,6 +10,7 @@
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { ehIos } from "./escolhaNativaIos.js";
 import { coresDoSalvar, corDoToken } from "./topoNativoIos.js";
+import { ICONE_DA_ABA } from "@/lib/icones/iconesDoSistema";
 
 const NOME = "NavegacaoNativa";
 
@@ -30,14 +31,11 @@ const NavegacaoNativa = new Proxy(
   },
 );
 
-/** O símbolo do sistema de cada aba (o mesmo desenho do ícone da barra da página). */
-export const SIMBOLO_DA_ABA = Object.freeze({
-  inicio: "house",
-  "pec-mapa-geral": "map",
-  __modulos: "folder",
-  "pec-lotes": "square.grid.2x2",
-  "pec-bebedouros": "drop",
-});
+/**
+ * O símbolo do sistema de cada aba (o mesmo desenho do ícone da barra da página), da biblioteca única
+ * (`ICONE_DA_ABA`, D-PROD-565).
+ */
+export const SIMBOLO_DA_ABA = Object.freeze(Object.fromEntries(Object.entries(ICONE_DA_ABA).map(([id, c]) => [id, c.sf])));
 
 /** O app do iPhone instalado traz a barra do sistema? */
 export function abasNativasDisponiveis() {
@@ -225,10 +223,24 @@ let temLista = false;
 let temEsmaecer = false;
 /** D-PROD-505 — o app instalado abre o pop-up do sistema preso a um botão da página? */
 let temMenu = false;
+/** D-PROD-564 — a lista do app instalado desenha linhas com a chave liga/desliga do sistema? */
+let temChave = false;
+/** D-PROD-568 — o app instalado tem a caixa de confirmação do sistema com o botão vermelho de excluir? */
+let temDialogo = false;
+
+/** O app do iPhone instalado tem a caixa de confirmação do sistema com o botão vermelho de excluir (D-PROD-568)? */
+export function dialogoDoSistemaDisponivel() {
+  return temDialogo;
+}
 
 /** O app do iPhone instalado abre o pop-up do sistema preso a um botão (D-PROD-505)? */
 export function menuDoSistemaDisponivel() {
   return temMenu;
+}
+
+/** A lista do sistema do app instalado desenha linhas com a chave liga/desliga do sistema (D-PROD-564)? */
+export function listaComChaveDisponivel() {
+  return temLista && temChave;
 }
 
 /** O app do iPhone instalado traz a lista de opções do sistema? */
@@ -250,12 +262,16 @@ export function conferirRecursosNativos() {
       temLista = Number(r?.lista) >= 1;
       temEsmaecer = Number(r?.esmaecer) >= 1;
       temMenu = Number(r?.menu) >= 1;
+      temChave = Number(r?.chave) >= 1;
+      temDialogo = Number(r?.dialogo) >= 1;
       return temLista;
     })
     .catch(() => {
       temLista = false;
       temEsmaecer = false;
       temMenu = false;
+      temChave = false;
+      temDialogo = false;
       return false;
     });
 }
@@ -267,12 +283,19 @@ export const atualizarListaNativa = (troca) => NavegacaoNativa.atualizarLista(tr
 export const fecharListaNativa = () => NavegacaoNativa.fecharLista();
 /** @param {Record<string, unknown>} pedido `{ titulo, opcoes, x, y, largura, altura }` → `{ id }` | `{ cancelou }` */
 export const abrirMenuNativo = (pedido) => NavegacaoNativa.abrirMenu(pedido);
+/**
+ * D-PROD-568 — a caixa de confirmação (ou de aviso) do sistema.
+ * @param {{ titulo: string, mensagem: string, textoConfirmar: string, textoCancelar: string, destrutivo: boolean,
+ *   soInformar: boolean }} pedido → `{ confirmou }`
+ */
+export const confirmarNoSistema = (pedido) => NavegacaoNativa.confirmar(pedido);
 
 /**
- * @param {{ aoMarcar: (ids: string[]) => void, aoPesquisar: (texto: string) => void, aoPedirMais: () => void }} p
+ * @param {{ aoMarcar: (ids: string[]) => void, aoPesquisar: (texto: string) => void, aoPedirMais: () => void,
+ *   aoChavear?: (id: string, ligado: boolean) => void }} p `aoChavear`: D-PROD-564, a troca de uma chave da lista
  * @returns {Promise<() => void>} desliga
  */
-export async function ouvirListaNativa({ aoMarcar, aoPesquisar, aoPedirMais }) {
+export async function ouvirListaNativa({ aoMarcar, aoPesquisar, aoPedirMais, aoChavear }) {
   const marcou = await NavegacaoNativa.addListener("listaMarcou", (/** @type {any} */ e) => {
     if (e && Array.isArray(e.ids)) aoMarcar(e.ids.map(String));
   });
@@ -280,8 +303,13 @@ export async function ouvirListaNativa({ aoMarcar, aoPesquisar, aoPedirMais }) {
     aoPesquisar(typeof e?.texto === "string" ? e.texto : "");
   });
   const pediuMais = await NavegacaoNativa.addListener("listaPediuMais", () => aoPedirMais());
+  const chaveou = aoChavear
+    ? await NavegacaoNativa.addListener("listaChaveou", (/** @type {any} */ e) => {
+        if (e && typeof e.id === "string") aoChavear(e.id, Boolean(e.ligado));
+      })
+    : null;
   return () => {
-    for (const ouvinte of [marcou, pesquisou, pediuMais]) {
+    for (const ouvinte of [marcou, pesquisou, pediuMais, chaveou]) {
       try {
         ouvinte?.remove?.();
       } catch {

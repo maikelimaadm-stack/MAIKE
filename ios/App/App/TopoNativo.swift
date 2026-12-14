@@ -9,6 +9,8 @@ import Capacitor
 //
 // D-PROD-488 — o Salvar é verde, com o ✓ escuro (a cor do botão da página). Com uma janela da página por cima, a
 // barra escurece junto com o fundo da janela e o toque nela vai para a página (fecha a janela), como no sistema.
+//
+// D-PROD-564 — o voltar é só a seta do sistema ("chevron.left"), sem texto, sempre à esquerda.
 
 /// Um item de menu, como a página o descreve. Com `filhos`, é um grupo (submenu ou seção em linha).
 struct ItemDoMenuDoTopo: Equatable {
@@ -49,11 +51,15 @@ struct BotaoDoTopo: Equatable {
     /// D-PROD-488 — a cor do símbolo dentro do botão de destaque (o ✓ escuro sobre o verde).
     let corDoIcone: String?
     let menu: [ItemDoMenuDoTopo]
+    /// D-PROD-564 — o botão de voltar da página: só a seta, à esquerda.
+    let voltar: Bool
 
     init?(_ bruto: JSValue) {
         guard let objeto = bruto as? JSObject, let id = objeto["id"] as? String else { return nil }
         self.id = id
-        self.simbolo = (objeto["simbolo"] as? String) ?? "circle"
+        let simbolo = (objeto["simbolo"] as? String) ?? "circle"
+        self.simbolo = simbolo
+        self.voltar = (objeto["voltar"] as? Bool) ?? false
         self.rotulo = (objeto["rotulo"] as? String) ?? ""
         self.desativado = (objeto["desativado"] as? Bool) ?? false
         self.destaque = (objeto["destaque"] as? Bool) ?? false
@@ -99,10 +105,14 @@ final class TopoDoSistema {
         barra.standardAppearance = aparencia
         barra.scrollEdgeAppearance = aparencia
         barra.compactAppearance = aparencia
+        // D-PROD-564: tela empurrada a partir desta barra mostra o voltar só com a seta.
+        item.backButtonDisplayMode = .minimal
         barra.setItems([item], animated: false)
 
         botaoDoTitulo.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         botaoDoTitulo.addAction(UIAction { [weak self] _ in self?.aoTocar?("titulo") }, for: .touchUpInside)
+        // D-PROD-568: com letra grande, o toque longo no título mostra o visor de conteúdo grande do sistema.
+        botaoDoTitulo.addInteraction(UILargeContentViewerInteraction())
 
         vista.addSubview(barra)
         let meio = barra.centerYAnchor.constraint(equalTo: vista.topAnchor, constant: 80)
@@ -125,18 +135,29 @@ final class TopoDoSistema {
             || antes?.menuDoTitulo != nova.menuDoTitulo {
             montarTitulo(nova)
         }
-        if antes == nil || antes?.esquerda != nova.esquerda {
-            item.leftBarButtonItems = nova.esquerda.map { criar($0) }
+        // D-PROD-564: o voltar vai sempre para a esquerda, antes dos outros.
+        let lados = TopoDoSistema.lados(nova)
+        let ladosAntes = antes.map { TopoDoSistema.lados($0) }
+        if ladosAntes == nil || ladosAntes?.esquerda != lados.esquerda {
+            item.leftBarButtonItems = lados.esquerda.map { criar($0) }
         }
-        if antes == nil || antes?.direita != nova.direita {
+        if ladosAntes == nil || ladosAntes?.direita != lados.direita {
             // A lista do sistema começa pela borda direita; a da página, pela esquerda.
-            item.rightBarButtonItems = nova.direita.reversed().map { criar($0) }
+            item.rightBarButtonItems = lados.direita.reversed().map { criar($0) }
         }
         atual = nova
     }
 
     func mostrar(_ visivel: Bool) {
         barra.isHidden = !visivel
+    }
+
+    /// Os botões de cada lado, com o voltar sempre primeiro à esquerda (D-PROD-564).
+    private static func lados(_ descricao: DescricaoDoTopo) -> (esquerda: [BotaoDoTopo], direita: [BotaoDoTopo]) {
+        let voltar = (descricao.esquerda + descricao.direita).filter { $0.voltar }
+        let esquerda = voltar + descricao.esquerda.filter { !$0.voltar }
+        let direita = descricao.direita.filter { !$0.voltar }
+        return (esquerda, direita)
     }
 
     /// D-PROD-488 — uma janela da página está por cima: a barra escurece junto com o fundo dela (`quanto` é o
@@ -147,9 +168,7 @@ final class TopoDoSistema {
         barra.tintAdjustmentMode = ligada ? .dimmed : .automatic
         let alvo: CGFloat = ligada ? max(0.15, 1 - min(quanto, 1)) : 1
         guard abs(barra.alpha - alvo) > 0.01 else { return }
-        UIView.animate(withDuration: 0.2, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
-            self.barra.alpha = alvo
-        }
+        PoliticaMotionNativa.transicionar(barra) { self.barra.alpha = alvo }
     }
 
     func tema(_ estilo: UIUserInterfaceStyle) {
@@ -168,19 +187,21 @@ final class TopoDoSistema {
         forma.subtitleLineBreakMode = .byTruncatingTail
         forma.baseForegroundColor = .label
         forma.contentInsets = NSDirectionalEdgeInsets(top: 2, leading: 6, bottom: 2, trailing: 6)
+        // D-PROD-568: letra do sistema com o tamanho de texto do aparelho (título e subtítulo), com teto para caber na
+        // barra; a letra inteira aparece no toque longo (visor de conteúdo grande do sistema).
         forma.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { entrada in
             var saida = entrada
-            saida.font = UIFont.systemFont(ofSize: 16, weight: .semibold)
+            saida.font = TopoDoSistema.letra(.headline, teto: 20)
             return saida
         }
         forma.subtitleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { entrada in
             var saida = entrada
-            saida.font = UIFont.systemFont(ofSize: 12, weight: .regular)
+            saida.font = TopoDoSistema.letra(.caption1, teto: 14)
             saida.foregroundColor = UIColor.secondaryLabel
             return saida
         }
         if tocavel {
-            let traco = UIImage.SymbolConfiguration(pointSize: 9, weight: .semibold)
+            let traco = UIImage.SymbolConfiguration(textStyle: .caption2).applying(UIImage.SymbolConfiguration(weight: .semibold))
             forma.image = UIImage(systemName: "chevron.down", withConfiguration: traco)
             forma.imagePlacement = .trailing
             forma.imagePadding = 4
@@ -194,12 +215,30 @@ final class TopoDoSistema {
         botaoDoTitulo.accessibilityLabel = descricao.subtitulo.isEmpty
             ? descricao.titulo
             : "\(descricao.titulo), \(descricao.subtitulo)"
+        botaoDoTitulo.showsLargeContentViewer = true
+        botaoDoTitulo.largeContentTitle = botaoDoTitulo.accessibilityLabel
         botaoDoTitulo.sizeToFit()
         item.titleView = botaoDoTitulo
     }
 
+    /// A letra do sistema no estilo pedido, no tamanho de texto do aparelho, até `teto` pontos.
+    nonisolated static func letra(_ estilo: UIFont.TextStyle, teto: CGFloat) -> UIFont {
+        let padrao = UIFont.preferredFont(forTextStyle: estilo, compatibleWith: UITraitCollection(preferredContentSizeCategory: .large))
+        return UIFontMetrics(forTextStyle: estilo).scaledFont(for: padrao, maximumPointSize: teto)
+    }
+
     private func criar(_ botao: BotaoDoTopo) -> UIBarButtonItem {
         let pronto: UIBarButtonItem
+        if botao.voltar && !botao.girando && botao.menu.isEmpty {
+            // D-PROD-564: o voltar do sistema — só a seta, sem texto.
+            let id = botao.id
+            let seta = UIImage(systemName: "chevron.left", withConfiguration: UIImage.SymbolConfiguration(weight: .semibold))
+            let toque = UIAction { [weak self] _ in self?.aoTocar?(id) }
+            let volta = UIBarButtonItem(title: nil, image: seta, primaryAction: toque, menu: nil)
+            volta.isEnabled = !botao.desativado
+            volta.accessibilityLabel = botao.rotulo.isEmpty ? "Voltar" : botao.rotulo
+            return volta
+        }
         let imagem = UIImage(systemName: botao.simbolo) ?? UIImage(systemName: "circle")
         if botao.girando {
             let giro = UIActivityIndicatorView(style: .medium)

@@ -38,7 +38,7 @@ export default function CochoNivel({ percent = 0, label = "Nível estimado do co
         )}
         <path d={forma.corpo} fill="none" stroke={COCHO_APARENCIA.subicone.cor} strokeWidth={COCHO_APARENCIA.subicone.espessura} strokeLinejoin="round" strokeLinecap="round" />
       </svg>
-      <span className={neutro ? "text-xs font-medium text-slate-500" : "text-xs font-semibold text-slate-700"}>{textoValor}</span>
+      <span className={neutro ? "text-xs font-medium text-[var(--ds-texto-2)]" : "text-xs font-semibold text-[var(--ds-texto)]"}>{textoValor}</span>
     </div>
   );
 }

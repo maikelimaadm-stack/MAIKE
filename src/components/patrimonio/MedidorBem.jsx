@@ -101,7 +101,7 @@ export default function MedidorBem({ medidor, onChange, regra, comLeituraAtual, 
         </>
       ) : null}
       {contador && unidade ? (
-        <p className="col-span-12 text-[11px] text-[var(--mg-text-2,#475569)]">
+        <p className="col-span-12 text-[11px] text-[var(--ds-texto-2)]">
           Leituras em {unidade === "h" ? "horas (h)" : unidade === "km" ? "quilômetros (km)" : "ciclos"}.
           {comLeituraAtual && !readOnly ? " Ao mudar a leitura atual, informe a data dessa leitura (não pode ser futura nem anterior à última)." : ""}
         </p>

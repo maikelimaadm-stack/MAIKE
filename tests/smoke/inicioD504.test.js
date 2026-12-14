@@ -159,6 +159,7 @@ describe('D-PROD-504 — tela Início', () => {
     expect(tela).toContain('!estoqueSemAcesso');
     const css = ler('src/styles/inicio-d504.css');
     expect(css).toContain('[data-tema="escuro"] .mk-inicio');
-    expect(ler('src/styles/maike-mobile-shell.css')).toMatch(/\.mk-tabbar \{\s*display: grid;\s*grid-template-columns: repeat\(5, minmax\(0, 1fr\)\);/);
+    // D-PROD-568: até 5 abas (as sem permissão somem), dividindo a largura.
+    expect(ler('src/styles/maike-mobile-shell.css')).toMatch(/\.mk-tabbar \{\s*display: grid;[^}]*grid-auto-flow: column;\s*grid-auto-columns: minmax\(0, 1fr\);/);
   });
 });

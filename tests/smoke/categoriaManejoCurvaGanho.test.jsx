@@ -3,7 +3,7 @@
  * fazenda (CADCATEGORIA.curva_ganho_id → CADCURVAGANHO).
  *
  * No front este arquivo prova:
- *  (a) o 6º campo "Curva de ganho": obrigatório, select com pesquisa, opções =
+ *  (a) o 6º campo "Curva de ganho": obrigatório, select (pesquisa só acima de 8), opções =
  *      curvas ATIVAS da fazenda + a gravada (mesmo inativa, com "(INATIVA)");
  *      somente leitura mostra o nome; dica quando a fazenda não tem curva;
  *  (b) porta, API e service: rota própria de opções
@@ -104,18 +104,16 @@ afterEach(() => {
 });
 
 describe("(a) campo Curva de ganho no formulário", () => {
-  it("CMC-1 — opções: só as curvas ATIVAS, em ordem de nome, com pesquisa; inativa não gravada fica fora", async () => {
+  it("CMC-1 — opções: só as curvas ATIVAS, em ordem de nome, sem pesquisa em lista curta; inativa não gravada fica fora", async () => {
     const { default: Form, opcoesCurvaGanho } = await import("@/components/categorias-manejo/FormularioCategoriaManejo");
     expect(opcoesCurvaGanho(CURVAS, null).map((o) => o.label)).toEqual(["CURVA PADRÃO", "SECA PROTEINADO"]);
     wrap(<Form onSubmit={vi.fn()} onCancel={() => {}} curvasGanho={CURVAS} />);
     expect(await opcoesDoSelect(/^Curva de ganho/)).toEqual(["CURVA PADRÃO", "SECA PROTEINADO"]);
-    // Com pesquisa mesmo com duas opções: desde a #339 a pesquisa é digitada no próprio campo aberto
-    // (não mais numa caixa "Pesquisar…" dentro do painel) e filtra as opções.
-    const pesquisa = screen.getByRole("textbox", { name: /^Pesquisar Curva de ganho/ });
-    await act(async () => {
-      fireEvent.change(pesquisa, { target: { value: "seca" } });
-    });
-    await waitFor(() => expect(screen.getAllByRole("option").map((o) => o.textContent.trim())).toEqual(["SECA PROTEINADO"]));
+    // D-PROD-555: lista curta (até 8) sem pesquisa forçada, como as outras listas: o campo aberto mostra a
+    // setinha, não a lupa; acima de 8 opções o B1Select liga a pesquisa sozinho.
+    const campo = screen.getByTestId("categoria-curva-ganho");
+    expect(campo.querySelector(".lucide-search")).toBeNull();
+    expect(campo.querySelector(".lucide-chevron-down")).toBeTruthy();
   });
 
   it("CMC-2 — a curva gravada que foi inativada continua escolhível, com \"(INATIVA)\"; salvar sem trocar a mantém", async () => {

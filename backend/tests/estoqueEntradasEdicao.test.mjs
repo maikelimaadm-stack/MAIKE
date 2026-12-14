@@ -110,7 +110,7 @@ describe('D-PROD-271 — substituição: quantidade, custo, produto, depósito e
     assert.deepEqual([d.id, d.numero, d.status, d.versao, d.revisao, d.replay], [b.id, b.numero, 'CONFIRMADA', 2, 2, false]);
     assert.equal(d.itens.length, 1);
     const [nova] = d.itens;
-    assert.deepEqual([nova.ordem, nova.quantidade_estoque, nova.custo_kg, nova.valor_total, nova.revisao_inicio, nova.revisao_fim], [1, '50.0000', '5.0000', '250.0000', 2, null]);
+    assert.deepEqual([nova.ordem, nova.quantidade_estoque, nova.custo_kg, nova.valor_total, nova.revisao_inicio, nova.revisao_fim], [1, '50.0000', '5.00000000', '250.0000', 2, null]);
     assert.notEqual(nova.movimentacao_estoque_id, antiga.movimentacao_estoque_id);
     assert.equal(d.itens_historico.length, 1);
     const [hist] = d.itens_historico;
@@ -139,8 +139,8 @@ describe('D-PROD-271 — substituição: quantidade, custo, produto, depósito e
     const ev = await prisma().entradaEstoqueEvento.findFirst({ where: { entrada_id: b.id, tipo: 'EDICAO' } });
     assert.equal(ev.motivo, 'conferência da nota');
     assert.deepEqual(ev.snapshot_anterior.itens.map((i) => [i.id, i.quantidade, i.custo_unitario, i.movimentacao_estoque_id, i.estoque_lote_nota_id, i.movimentacao_estorno_id, i.revisao_fim]),
-      [[antiga.id, '100.0000', '3.0000', antiga.movimentacao_estoque_id, antiga.estoque_lote_nota_id, hist.movimentacao_estorno_id, 1]]);
-    assert.deepEqual(ev.snapshot_novo.itens.map((i) => [i.quantidade, i.custo_unitario, i.movimentacao_estoque_id, i.estoque_lote_nota_id]), [['50.0000', '5.0000', nova.movimentacao_estoque_id, nova.estoque_lote_nota_id]]);
+      [[antiga.id, '100.0000', '3.00000000', antiga.movimentacao_estoque_id, antiga.estoque_lote_nota_id, hist.movimentacao_estorno_id, 1]]);
+    assert.deepEqual(ev.snapshot_novo.itens.map((i) => [i.quantidade, i.custo_unitario, i.movimentacao_estoque_id, i.estoque_lote_nota_id]), [['50.0000', '5.00000000', nova.movimentacao_estoque_id, nova.estoque_lote_nota_id]]);
     assert.deepEqual(ev.snapshot_novo.estornos, [hist.movimentacao_estorno_id]);
     assert.deepEqual([ev.snapshot_anterior.cabecalho.versao, ev.snapshot_novo.cabecalho.versao], [1, 2]);
     const audit = await prisma().auditLog.findFirst({ where: { cliente_id: x.c, acao: 'entrada_estoque.editar' } });
@@ -158,7 +158,7 @@ describe('D-PROD-271 — substituição: quantidade, custo, produto, depósito e
     assert.equal(r.statusCode, 200, r.body);
     const d = r.json();
     assert.equal(d.data_entrada, ontem());
-    assert.deepEqual(d.itens.map((i) => [i.ordem, i.produto_id, i.local_estoque_id, i.quantidade_estoque, i.custo_kg]), [[1, x.sal.id, x.barracao.id, '100.0000', '2.0000'], [2, x.ureia.id, x.barracao.id, '10.0000', '3.0000']]);
+    assert.deepEqual(d.itens.map((i) => [i.ordem, i.produto_id, i.local_estoque_id, i.quantidade_estoque, i.custo_kg]), [[1, x.sal.id, x.barracao.id, '100.0000', '2.00000000'], [2, x.ureia.id, x.barracao.id, '10.0000', '3.00000000']]);
     assert.deepEqual([await estoqueAtual(x.ureia), await estoqueAtual(x.sal)], [10, 100]);
     assert.deepEqual([await disponivel(x.ureia, x.galpao), await disponivel(x.ureia, x.barracao), await disponivel(x.sal, x.barracao)], [0, 10, 100]);
     const m = await movimento(d.itens[0].movimentacao_estoque_id);

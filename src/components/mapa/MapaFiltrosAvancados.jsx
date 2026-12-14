@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { FilterX } from "lucide-react";
 import MapaFiltroSelecao from "./MapaFiltroSelecao";
+import Chave from "@/components/ui/chave";
+import { listaComChaveDisponivel, useListaDoSistema } from "@/lib/nativo/listaDoSistema";
 import { filtroSemRestricao } from "@/lib/mapaFiltroSelecao";
 import { MapaFiltrosHeaderRightCtx, MapaFiltrosLimparCtx } from "./MapaFiltrosPainel";
 import { LEGENDA_FORRAGEM, MARCA_OLHO } from "@/domain/pastagem/farolForragem";
@@ -154,6 +156,25 @@ export default function MapaFiltrosAvancados({
   const todasAsCamadas = camadasDoMapa({ showAreas, setShowAreas, showPontos, setShowPontos, showLinhas, setShowLinhas, showLotes, setShowLotes, showTarefas, setShowTarefas, showCochos, setShowCochos, showDepositos, setShowDepositos, showAlertas, setShowAlertas, showUserLocation, setShowUserLocation, showNomesAreas, setShowNomesAreas, showHectaresAreas, setShowHectaresAreas, permissions });
   const availableLayers = painel ? todasAsCamadas.filter((item) => /** @type {readonly string[]} */ (painel.camadas).includes(item.id)) : todasAsCamadas;
 
+  // D-PROD-564 (padrão do sistema): no app do iPhone que desenha a chave do sistema, "Mostrar no mapa" abre a lista
+  // do sistema com as mesmas camadas, cada uma com a chave liga/desliga do sistema; cada troca liga ou desliga a
+  // camada na hora. No site, no Android, num app sem a chave e se o sistema não abrir: as chaves da página.
+  const [camadasAbertas, setCamadasAbertas] = React.useState(false);
+  const camadasNoSistema = availableLayers.length > 0 && listaComChaveDisponivel();
+  const camadasNaLista = useListaDoSistema({
+    aberta: camadasAbertas && camadasNoSistema,
+    titulo: "Mostrar no mapa",
+    opcoes: availableLayers.map((item) => ({ id: item.id, rotulo: item.label, tipo: "chave", ligado: Boolean(item.checked) })),
+    aoChavear: (id, ligado) => {
+      const camada = availableLayers.find((item) => item.id === id);
+      if (camada && Boolean(camada.checked) !== ligado) camada.onChange();
+    },
+    aoFechar: () => setCamadasAbertas(false),
+  });
+  // O sistema recusou a lista: as chaves da página aparecem no lugar.
+  const chavesDaPagina = !camadasNoSistema || (camadasAbertas && !camadasNaLista);
+  const ligadas = availableLayers.filter((item) => item.checked).length;
+
   // O "limpar" e o aviso de filtro ligado olham só os filtros que a aba mostra.
   const filtroDeAreaLigado = !filtroSemRestricao(filtroTipoCultura) || !filtroSemRestricao(filtroTipoPastagem);
   const filtroDeLoteLigado =
@@ -238,17 +259,30 @@ export default function MapaFiltrosAvancados({
               <span>Mostrar no mapa</span>
             </div>
             <div className="mk-map-layer-list" role="group" aria-label="Camadas">
-              {availableLayers.map((item) =>
+              {!chavesDaPagina &&
             <button
-              key={item.label}
               type="button"
-              role="checkbox"
-              aria-checked={item.checked}
-              aria-label={item.label}
-              className="mk-map-layer-row mk-check-row"
-              onClick={() => item.onChange()}>
-                  <span className="mk-map-layer-row__txt">{item.label}</span>
+              className="mk-chave-linha mk-map-layer-row"
+              aria-haspopup="dialog"
+              aria-expanded={camadasAbertas}
+              data-testid="mapa-camadas-do-sistema"
+              onClick={() => setCamadasAbertas(true)}>
+                  <span className="mk-chave-linha__txt">
+                    <span className="mk-chave-linha__nome mk-map-layer-row__txt">Camadas</span>
+                  </span>
+                  <span className="mk-map-layer-row__txt">{`${ligadas} de ${availableLayers.length}`}</span>
                 </button>
+            }
+              {/* D-PROD-564: cada camada é uma linha "nome · chave" (o interruptor único do sistema). */}
+              {chavesDaPagina && availableLayers.map((item) =>
+            <Chave
+              key={item.label}
+              className="mk-map-layer-row"
+              checked={Boolean(item.checked)}
+              onCheckedChange={() => item.onChange()}
+              aria-label={item.label}
+              data-testid={`mapa-camada-${item.id}`}
+              label={<span className="mk-map-layer-row__txt">{item.label}</span>} />
             )}
             </div>
           </div>
@@ -259,7 +293,7 @@ export default function MapaFiltrosAvancados({
       {mostrarCores && permissions?.visualizar_areas !== false &&
       <div className="mk-map-filter-section mk-map-filter-section--colors">
           <div className="mb-3">
-            <span className="text-xs font-bold text-slate-800 uppercase">DEMARCAR ÁREAS POR</span>
+            <span className="text-xs font-bold text-[var(--ds-texto)] uppercase">DEMARCAR ÁREAS POR</span>
           </div>
           <div className="grid grid-cols-2 gap-1">
             {MODOS_COLORACAO.map((modo) => {
@@ -271,7 +305,7 @@ export default function MapaFiltrosAvancados({
                 aria-pressed={ativo}
                 size="sm"
                 onClick={() => setModoColoracao(modo.id)}
-                className={`mk-map-color-button h-8 text-[10px] justify-start ${ativo ? 'bg-emerald-600 hover:bg-emerald-700' : ''}`}>
+                className="mk-map-color-button justify-start">
 
                   <span className="truncate">{modo.label}</span>
                 </Button>);
@@ -281,23 +315,23 @@ export default function MapaFiltrosAvancados({
 
           {/* Legenda do modo ativo */}
           {modoColoracao !== 'padrao' &&
-        <div className="mt-3 bg-[#FAFCFE] rounded-lg p-2.5 space-y-1">
-              <div className="text-[10px] font-bold text-slate-600 uppercase mb-1">Legenda</div>
+        <div className="mt-3 rounded-[var(--ds-r-campo)] bg-[var(--ds-superficie-2)] p-2.5 space-y-1">
+              <div className="text-xs font-bold text-[var(--ds-texto-2)] uppercase mb-1">Legenda</div>
               {modoColoracao === 'tipo_cultura' && Object.entries(CORES_TIPO_CULTURA).map(([k, c]) => <LegendaItem key={k} cor={c} label={k} />)}
               {modoColoracao === 'aproveitamento' && Object.entries(CORES_APROVEITAMENTO).map(([k, c]) => <LegendaItem key={k} cor={c} label={k} />)}
               {modoColoracao === 'ocupacao' && Object.entries(CORES_OCUPACAO).map(([k, c]) => <LegendaItem key={k} cor={c} label={k} />)}
-              {modoColoracao === 'categoria_gado' && <div className="text-[10px] text-slate-500">Cada categoria de manejo terá uma cor distinta</div>}
-              {modoColoracao === 'tipo_pastagem' && <div className="text-[10px] text-slate-500">Cada tipo de pastagem terá uma cor distinta</div>}
+              {modoColoracao === 'categoria_gado' && <div className="text-xs text-[var(--ds-texto-3)]">Cada categoria de manejo terá uma cor distinta</div>}
+              {modoColoracao === 'tipo_pastagem' && <div className="text-xs text-[var(--ds-texto-3)]">Cada tipo de pastagem terá uma cor distinta</div>}
               {modoColoracao === 'ua_ha' &&
           <>
                   {Object.entries(CORES_UA_HA).map(([k, c]) => <LegendaItem key={k} cor={c} label={k} />)}
-                  <div className="text-[9px] text-slate-500 mt-1 italic">* Usa área efetiva (pastejada) e a UA como a fazenda calcula (Categorias de Manejo)</div>
+                  <div className="text-xs text-[var(--ds-texto-3)] mt-1 italic">* Usa área efetiva (pastejada) e a UA como a fazenda calcula (Categorias de Manejo)</div>
                 </>
           }
               {modoColoracao === 'situacao_pasto' && Object.entries(CORES_SITUACAO_PASTO).map(([k, c]) => <LegendaItem key={k} cor={c} label={k} />)}
               {modoColoracao === 'forragem' && Object.entries(LEGENDA_FORRAGEM).map(([k, c]) => <LegendaItem key={k} cor={c} label={k} />)}
-              {modoColoracao === 'forragem' && <div className="text-[10px] text-slate-500">{MARCA_OLHO} Tom mais claro: avaliado no olho</div>}
-              {modoColoracao === 'forragem' && <div className="text-[10px] text-slate-500">(estimado) Tom bem claro: sem medição recente, pelos dias de descanso da cultura</div>}
+              {modoColoracao === 'forragem' && <div className="text-xs text-[var(--ds-texto-3)]">{MARCA_OLHO} Tom mais claro: avaliado no olho</div>}
+              {modoColoracao === 'forragem' && <div className="text-xs text-[var(--ds-texto-3)]">(estimado) Tom bem claro: sem medição recente, pelos dias de descanso da cultura</div>}
             </div>
         }
         </div>
@@ -459,8 +493,8 @@ export default function MapaFiltrosAvancados({
 function LegendaItem({ cor, label }) {
   return (
     <div className="flex items-center gap-2">
-      <div className="w-3 h-3 rounded-sm border border-white/50" style={{ backgroundColor: cor }} />
-      <span className="text-[11px] text-slate-700">{label}</span>
+      <div className="w-3 h-3 rounded-full border border-[var(--ds-borda)]" style={{ backgroundColor: cor }} />
+      <span className="text-xs text-[var(--ds-texto)]">{label}</span>
     </div>);
 
 }

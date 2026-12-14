@@ -36,7 +36,7 @@ export default function DialogoCancelarProcesso({ aberto, processo, enviando = f
       rodape={
         <>
           <button type="button" className="tb-btn" onClick={onFechar} disabled={enviando}>
-            Voltar
+            Cancelar
           </button>
           <button
             type="button"
@@ -64,7 +64,7 @@ export default function DialogoCancelarProcesso({ aberto, processo, enviando = f
         />
       </label>
       {tentou && semMotivo ? (
-        <p className="text-[12px] text-red-700" role="alert" data-testid="cancelar-processo-motivo-erro">
+        <p className="text-[12px] text-[var(--ds-erro)]" role="alert" data-testid="cancelar-processo-motivo-erro">
           Informe o motivo do cancelamento.
         </p>
       ) : null}

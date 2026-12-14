@@ -8,6 +8,7 @@ import CamposAjusteEstoque from "@/components/estoque/CamposAjusteEstoque";
 import CampoLotesSaida from "@/components/estoque/CampoLotesSaida";
 import TabelaProdutosMovimento from "@/components/estoque/TabelaProdutosMovimento";
 import { AvisoGestao, CampoSelect, CampoTexto, CartaoForm } from "@/components/gestao/GestaoFormParts";
+import CampoEscolhaCurta from "@/components/estoque/CampoEscolhaCurta";
 import { CampoDia, CampoNumero, EscolhaSegmentada, ValorCalculado } from "@/components/financeiroGestao/CamposLancamento";
 import SeletorPaginadoGestao from "@/components/financeiroGestao/SeletorPaginadoGestao";
 import { useCelular } from "@/components/common/MobileSheet";
@@ -15,7 +16,9 @@ import { codigoDoServidor, detalhesDoServidor, mensagemDaRecusaTransferencia } f
 import { cancelarTransferenciaEntreDepositos } from "@/services/suplementacaoEstoqueService";
 import { formatarReais } from "@/lib/estoqueConsultaRegras";
 import { lerNumeroLocal, somar } from "@/lib/dinheiroDecimal";
+import { depositoValeParaProduto } from "@/lib/depositosDoProduto";
 import {
+  LIMITES_CUSTO,
   LIMITES_ENTRADA,
   LIMITES_TOTAL,
   LOCALE_ENTRADA,
@@ -50,6 +53,8 @@ import {
   unidadeEstoqueDe,
   nomeDaUnidadeDeEstoque,
   equivalenciaDaLinha,
+  avisoDoTotalDaLinha,
+  totalGravadoDaLinha,
   validarFormularioEntrada,
   validarTransferenciaVarios,
 } from "@/lib/estoqueEntradasRegras";
@@ -59,12 +64,15 @@ import {
   editarMotivoEntrada,
   listarCentrosDaEntrada,
   listarDepositosDaEntrada,
+  listarDepositosDaSaida,
+  listarOrigensDaTransferencia,
   listarFornecedoresDaEntrada,
   listarMotivosEntrada,
   listarProdutosDaEntrada,
   substituirEntradaEstoque,
   excluirTransferenciaGrupo,
   transferirVariosEntreDepositos,
+  TEXTO_PRODUTO_SEM_DEPOSITO,
 } from "@/services/estoqueEntradasService";
 import {
   MAX_ITENS_SAIDA,
@@ -81,6 +89,7 @@ import { criarMotivoSaida, criarSaidaEstoque, editarMotivoSaida, listarMotivosSa
 import SimNao from "@/components/common/SimNao";
 import { formularioVazioAjuste, mensagemErroAjuste, montarCorpoAjuste, validarFormularioAjuste } from "@/lib/estoqueAjustesRegras";
 import { criarAjusteEstoque, saldoParaAjuste } from "@/services/estoqueAjustesService";
+import { confirmar } from "@/lib/maikeConfirmar";
 
 export const FORMULARIO_NOVO_MOVIMENTO_ID = "formulario-novo-movimento-estoque";
 
@@ -118,7 +127,7 @@ function Observacao({ label, value, onChange, testId = undefined, required = fal
 
 /** @param {any} o */
 // D-PROD-282: o produto leva o controle de lote/validade (a entrada exige; a saída oferece a escolha de lote).
-const opcaoProduto = (o) => (o ? { id: String(o.id), rotulo: String(o.nome ?? ""), unidade_estoque: o.unidade_estoque, peso_por_saco_kg: o.peso_por_saco_kg ?? null, unidades_conversao: Array.isArray(o.unidades_conversao) ? o.unidades_conversao : [], controla_lote: o.controla_lote === true, controla_validade: o.controla_validade === true } : null);
+const opcaoProduto = (o) => (o ? { id: String(o.id), rotulo: String(o.nome ?? ""), unidade_estoque: o.unidade_estoque, peso_por_saco_kg: o.peso_por_saco_kg ?? null, unidades_conversao: Array.isArray(o.unidades_conversao) ? o.unidades_conversao : [], controla_lote: o.controla_lote === true, controla_validade: o.controla_validade === true, ...(Array.isArray(o.locais_estoque_ids) ? { locais_estoque_ids: o.locais_estoque_ids.map(String) } : {}) } : null);
 /** @param {any} o */
 const opcaoSimples = (o) => (o ? { id: String(o.id), rotulo: String(o.nome ?? "") } : null);
 
@@ -131,11 +140,20 @@ const opcoesDeMotivo = (motivos, atual) => {
   return atual?.id && !opcoes.some((o) => o.value === atual.id) ? [{ value: atual.id, label: atual.nome }, ...opcoes] : opcoes;
 };
 
-/** Soma dos totais das linhas (texto canônico), ou "" se faltar algum. @param {any[]} itens */
+/**
+ * Soma dos totais das linhas (texto canônico), ou "" se faltar algum. D-PROD-551: o total de cada linha é o que o
+ * servidor GRAVA (quantidade × unitário de 4 casas), não o digitado; sem unitário ainda, o digitado.
+ * @param {any[]} itens
+ */
 const totalDasLinhas = (itens) => {
   const valores = [];
   for (const l of itens) {
     if (l.custo_zero) continue;
+    const gravado = totalGravadoDaLinha(l);
+    if (gravado != null) {
+      valores.push(gravado);
+      continue;
+    }
     const t = lerNumeroLocal(l.total, LOCALE_ENTRADA, LIMITES_TOTAL);
     if (!t.ok) return "";
     valores.push(t.valor);
@@ -233,7 +251,7 @@ function celulaDeEntrada({ linha, indice, empresaId, erros, onMudar }, coluna) {
         />
         {/* D-PROD-288: "10 SACO = 250 kg". */}
         {equivalenciaDaLinha(linha) ? (
-          <p className="mt-1 text-[12px] text-[var(--mg-text-2,#475569)]" role="status" data-testid={`entrada-linha-${indice}-equivalencia`}>{equivalenciaDaLinha(linha)}</p>
+          <p className="mt-1 text-[12px] text-[var(--ds-texto-2)]" role="status" data-testid={`entrada-linha-${indice}-equivalencia`}>{equivalenciaDaLinha(linha)}</p>
         ) : null}
         </>
       );
@@ -244,7 +262,7 @@ function celulaDeEntrada({ linha, indice, empresaId, erros, onMudar }, coluna) {
           value={linha.custo_zero ? "" : linha.custo}
           onChange={(v) => onMudar(comValor(linha, "custo", v))}
           locale={LOCALE_ENTRADA}
-          limites={LIMITES_ENTRADA}
+          limites={LIMITES_CUSTO}
           casasMin={2}
           readOnly={linha.custo_zero}
           required={!linha.custo_zero}
@@ -255,6 +273,7 @@ function celulaDeEntrada({ linha, indice, empresaId, erros, onMudar }, coluna) {
       );
     case "total":
       return (
+        <>
         <CampoNumero
           label="Valor total (R$)"
           value={linha.custo_zero ? "" : linha.total}
@@ -266,6 +285,11 @@ function celulaDeEntrada({ linha, indice, empresaId, erros, onMudar }, coluna) {
           span={4}
           testId={`entrada-linha-${indice}-total`}
         />
+        {/* D-PROD-551: o total digitado não cabe em quantidade × unitário de 4 casas: diz o que será gravado. */}
+        {avisoDoTotalDaLinha(linha) ? (
+          <p className="mt-1 text-[12px] text-[var(--ds-texto-2)]" role="status" data-testid={`entrada-linha-${indice}-total-gravado`}>{avisoDoTotalDaLinha(linha)}</p>
+        ) : null}
+        </>
       );
     case "sem_custo":
       return (
@@ -323,7 +347,12 @@ function celulaDeSaida({ linha, indice, empresaId, erros, onMudar }, coluna) {
           chave={["estoque", "entrada-produtos", empresaId]}
           buscar={({ q, cursor, limit }) => listarProdutosDaEntrada(empresaId, { q, cursor, limit })}
           value={linha.produto ? { id: linha.produto.id, rotulo: linha.produto.rotulo } : null}
-          onChange={(o) => onMudar({ ...comProduto(linha, opcaoProduto(o), "venda"), lotes: null, confirmaVencido: false })}
+          onChange={(o) => {
+            // D-PROD-550: trocar o produto tira o depósito que não tem registro dele (a lista é do produto).
+            const produto = opcaoProduto(o);
+            const nova = comProduto(linha, produto, "venda");
+            onMudar({ ...nova, deposito: depositoValeParaProduto(linha.deposito?.id, produto) ? linha.deposito : null, lotes: null, confirmaVencido: false });
+          }}
           detalheDaOpcao={(o) => (o?.codigo ? String(o.codigo) : null)}
           obrigatorio
           erro={e("produto")}
@@ -332,7 +361,7 @@ function celulaDeSaida({ linha, indice, empresaId, erros, onMudar }, coluna) {
       );
     case "unidade":
       return (
-        <CampoSelect
+        <CampoEscolhaCurta
           label="Unidade"
           value={linha.unidade}
           onChange={(v) => onMudar({ ...linha, unidade: v })}
@@ -349,8 +378,10 @@ function celulaDeSaida({ linha, indice, empresaId, erros, onMudar }, coluna) {
         <SeletorPaginadoGestao
           rotulo="Local de estoque"
           testId={`saida-linha-${indice}-deposito`}
-          chave={["estoque", "entrada-depositos"]}
-          buscar={({ q, cursor, limit }) => listarDepositosDaEntrada({ q, cursor, limit })}
+          // D-PROD-550: só os depósitos com registro do produto, mesmo com saldo zero (D-PROD-531).
+          chave={["estoque", "saida-depositos", linha.produto?.id ?? "", (linha.produto?.locais_estoque_ids ?? []).join(",")]}
+          buscar={({ q, cursor, limit }) => listarDepositosDaSaida(linha.produto, { q, cursor, limit, empresaId })}
+          textoSemOpcoes={linha.produto ? TEXTO_PRODUTO_SEM_DEPOSITO : "Escolha o produto primeiro."}
           value={linha.deposito}
           onChange={(o) => onMudar({ ...linha, deposito: opcaoSimples(o), lotes: null, confirmaVencido: false })}
           obrigatorio
@@ -374,7 +405,7 @@ function celulaDeSaida({ linha, indice, empresaId, erros, onMudar }, coluna) {
         />
         {/* D-PROD-288: "10 SACO = 250 kg". */}
         {equivalenciaDaLinha(linha) ? (
-          <p className="mt-1 text-[12px] text-[var(--mg-text-2,#475569)]" role="status" data-testid={`saida-linha-${indice}-equivalencia`}>{equivalenciaDaLinha(linha)}</p>
+          <p className="mt-1 text-[12px] text-[var(--ds-texto-2)]" role="status" data-testid={`saida-linha-${indice}-equivalencia`}>{equivalenciaDaLinha(linha)}</p>
         ) : null}
         </>
       );
@@ -394,7 +425,7 @@ function detalheDaSaida({ linha, indice, empresaId, erros, onMudar }) {
   return (
     <>
       <CampoLotesSaida empresaId={empresaId} linha={linha} onMudar={(patch) => onMudar({ ...linha, ...patch })} testId={`saida-linha-${indice}-lotes`} />
-      {erroLotes ? <p className="col-span-12 text-[12px] text-red-700" role="alert">{erroLotes}</p> : null}
+      {erroLotes ? <p className="col-span-12 text-[12px] text-[var(--ds-erro)]" role="alert">{erroLotes}</p> : null}
     </>
   );
 }
@@ -424,13 +455,16 @@ function detalheDaSaida({ linha, indice, empresaId, erros, onMudar }) {
  * cadastros Base1. Os produtos de Entrada, Saída e Ajuste ficam na tabela da `TabelaProdutosMovimento` (o desenho da
  * tabela "Áreas" da atividade; cartões no celular). Regras, validações e chamadas ao servidor não mudaram.
  * `onEnviando` avisa quem monta a tela quando um envio começa e termina (para travar o ✕/✓ da barra).
+ * D-PROD-567: `pedidoDeFecharRef` recebe o "fechar com cuidado" da tela, que o ✕ da barra chama: em "Motivos" ele só
+ * volta ao movimento; com algo preenchido, pergunta "Descartar lançamento?" antes de fechar. Em "Motivos", o ✓ da barra
+ * também volta ao movimento (o formulário do movimento não está na tela).
  * @param {{ empresaId: string, hoje: string, podeEntrada?: boolean, podeSaida?: boolean, podeAjuste?: boolean, onFechar: () => void,
- *   onEnviando?: (enviando: boolean) => void,
+ *   onEnviando?: (enviando: boolean) => void, pedidoDeFecharRef?: { current: null | (() => void) },
  *   edicao?: { tipo: 'entrada'|'saida'|'transferencia', documento: any } | null,
  *   copia?: { tipo: 'entrada'|'saida'|'transferencia', documento: any } | null,
  *   onLancado: (r: { tipo: string, entrada?: any, saida?: any, ajuste?: any, editada?: boolean }) => void }} props
  */
-export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada = true, podeSaida = false, podeAjuste = false, edicao = null, copia = null, onFechar, onLancado, onEnviando = undefined }) {
+export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada = true, podeSaida = false, podeAjuste = false, edicao = null, copia = null, onFechar, onLancado, onEnviando = undefined, pedidoDeFecharRef = undefined }) {
   const celular = useCelular();
   const tipos = tiposPermitidos({ entrada: podeEntrada, saida: podeSaida, ajuste: podeAjuste });
   const [tipo, setTipo] = useState(() => edicao?.tipo ?? copia?.tipo ?? tipos[0]?.value ?? TIPO_ENTRADA);
@@ -453,6 +487,9 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
   const [enviando, setEnviando] = useState(false);
   const [erroEnvio, setErroEnvio] = useState(/** @type {string|null} */ (null));
   const operacao = useRef(/** @type {{ conteudo: string, id: string } | null} */ (null));
+  // D-PROD-567: o que a tela tinha ao abrir; fechar com algo diferente disso pergunta antes de descartar.
+  const preenchido = JSON.stringify({ entrada, saida, ajuste, transf, motivoEdicao });
+  const inicial = useRef(preenchido);
 
   const editando = Boolean(edicao);
   const motivosQuery = useQuery({ queryKey: [...CHAVE_MOTIVOS, "ativos"], queryFn: () => listarMotivosEntrada({ ativos: true }), staleTime: 30 * 1000, enabled: podeEntrada && (!editando || tipo === TIPO_ENTRADA) });
@@ -589,11 +626,39 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
     onEnviando?.(enviando);
   }, [enviando, onEnviando]);
 
+  /** D-PROD-567: o ✕ (barra ou "Cancelar"): em Motivos, volta ao movimento; com algo preenchido, pergunta antes. */
+  const fecharComCuidado = async () => {
+    if (enviando) return;
+    if (modoMotivos) {
+      setModoMotivos(null);
+      return;
+    }
+    if (preenchido !== inicial.current) {
+      const descartar = await confirmar({
+        titulo: editando ? "Descartar edição?" : "Descartar lançamento?",
+        descricao: editando ? "As alterações feitas aqui serão perdidas." : "O que foi preenchido neste movimento será perdido.",
+        textoConfirmar: "Descartar",
+        textoCancelar: "Continuar editando",
+        perigo: true,
+      });
+      if (!descartar) return;
+    }
+    onFechar();
+  };
+  useEffect(() => {
+    if (!pedidoDeFecharRef) return undefined;
+    pedidoDeFecharRef.current = () => void fecharComCuidado();
+    return () => {
+      pedidoDeFecharRef.current = null;
+    };
+  });
+
   const totalEntrada = tipo === TIPO_ENTRADA ? totalDasLinhas(entrada.itens) : "";
 
-  const rodape = modoMotivos ? null : (
-    <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-[var(--mg-divider,#E8E7E2)] pt-3" data-testid="movimento-acoes">
-      <button type="button" className="tb-btn" onClick={onFechar} disabled={enviando} data-testid="movimento-cancelar">
+  // D-PROD-568 (D-PROD-467): no celular, Cancelar e Lançar ficam só no topo (o ✕ e o ✓ da barra); o rodapé é do computador.
+  const rodape = modoMotivos || celular ? null : (
+    <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-[var(--ds-linha)] pt-3" data-testid="movimento-acoes">
+      <button type="button" className="tb-btn" onClick={() => void fecharComCuidado()} disabled={enviando} data-testid="movimento-cancelar">
         Cancelar
       </button>
       <button type="submit" form={FORMULARIO_NOVO_MOVIMENTO_ID} className="tb-btn tb-btn-green" disabled={enviando} data-testid="movimento-lancar">
@@ -615,6 +680,18 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
           <h2 className="mg-card-title" data-testid="movimento-titulo">{titulo}</h2>
         </div>
       )}
+      {/* D-PROD-567: em Motivos o formulário do movimento sai da tela; o ✓ da barra (submit deste id) volta ao movimento. */}
+      {modoMotivos ? (
+        <form
+          id={FORMULARIO_NOVO_MOVIMENTO_ID}
+          hidden
+          onSubmit={(e) => {
+            e.preventDefault();
+            setModoMotivos(null);
+          }}
+          data-testid="motivos-volta-ao-movimento"
+        />
+      ) : null}
       {modoMotivos === "entrada" ? (
         <CadastroMotivosEstoque
           titulo="Motivos de entrada"
@@ -649,6 +726,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
               <EscolhaSegmentada
                 rotulo="Tipo de movimento"
                 testId="movimento-tipo"
+                segmentado
                 opcoes={tipos.map((t) => ({ value: t.value, label: t.label }))}
                 value={tipo}
                 onChange={(v) => {
@@ -664,7 +742,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
             <>
               <CartaoForm titulo="Entrada" testId="entrada-cartao">
                 <CampoDia label="Data de entrada" value={entrada.data_entrada} onChange={(v) => mudarEntrada({ data_entrada: v })} max={hoje} required error={erros.data_entrada} span={4} testId="entrada-data" />
-                <CampoSelect
+                <CampoEscolhaCurta
                   label="Motivo"
                   value={entrada.motivo?.id ?? ""}
                   onChange={(v) => {
@@ -684,7 +762,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                   </button>
                 </div>
                 {implantacao ? (
-                  <p className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)]" data-testid="entrada-aviso-implantacao">
+                  <p className="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid="entrada-aviso-implantacao">
                     Saldo de implantação: o estoque que já existia quando o produto passou a ser controlado aqui. Sem fornecedor e sem documento; só para produto que ainda não tem movimento.
                   </p>
                 ) : (
@@ -737,7 +815,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                   total={{ rotulo: rotuloTotal(entrada.itens.length), porColuna: { total: totalEntrada ? formatarReais(totalEntrada) : "—" } }}
                   celular={celular}
                 />
-                {erros.itens ? <p className="col-span-12 text-[12px] text-red-800">{erros.itens}</p> : null}
+                {erros.itens ? <p className="col-span-12 text-[12px] text-[var(--ds-erro)]">{erros.itens}</p> : null}
                 <div className="col-span-12 flex flex-wrap items-center justify-between gap-2">
                   <button
                     type="button"
@@ -756,7 +834,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
             <>
               <CartaoForm titulo="Saída" testId="saida-cartao">
                 <CampoDia label="Data de saída" value={saida.data_saida} onChange={(v) => mudarSaida({ data_saida: v })} max={hoje} required error={erros.data_saida} span={4} testId="saida-data" />
-                <CampoSelect
+                <CampoEscolhaCurta
                   label="Motivo"
                   value={saida.motivo?.id ?? ""}
                   onChange={(v) => {
@@ -809,7 +887,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                   total={{ rotulo: rotuloTotal(saida.itens.length) }}
                   celular={celular}
                 />
-                {erros.itens ? <p className="col-span-12 text-[12px] text-red-800">{erros.itens}</p> : null}
+                {erros.itens ? <p className="col-span-12 text-[12px] text-[var(--ds-erro)]">{erros.itens}</p> : null}
                 <div className="col-span-12 flex flex-wrap items-center justify-between gap-2">
                   <button
                     type="button"
@@ -821,7 +899,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                     <Plus size={14} aria-hidden /> Adicionar produto
                   </button>
                 </div>
-                <p className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)]" data-testid="saida-aviso-custo">
+                <p className="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid="saida-aviso-custo">
                   Não se digita valor: a saída é valorizada pelo custo médio do produto no depósito. O servidor confere se há saldo suficiente.
                 </p>
               </CartaoForm>
@@ -843,8 +921,10 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                 <SeletorPaginadoGestao
                   rotulo="Local de origem"
                   testId="transferencia-origem"
-                  chave={["estoque", "entrada-depositos"]}
-                  buscar={({ q, cursor, limit }) => listarDepositosDaEntrada({ q, cursor, limit })}
+                  // D-PROD-550: só os depósitos com registro de todos os produtos escolhidos (D-PROD-531).
+                  chave={["estoque", "transferencia-origens", transf.itens.map((l) => `${l.produto?.id ?? ""}:${(l.produto?.locais_estoque_ids ?? []).join(",")}`).join("|")]}
+                  buscar={({ q, cursor, limit }) => listarOrigensDaTransferencia(transf.itens.map((l) => l.produto), { q, cursor, limit, empresaId })}
+                  textoSemOpcoes={transf.itens.filter((l) => l.produto).length > 1 ? "Nenhum depósito tem registro de todos estes produtos." : transf.itens.some((l) => l.produto) ? TEXTO_PRODUTO_SEM_DEPOSITO : undefined}
                   value={transf.origem}
                   onChange={(o) => mudarTransf({ origem: opcaoSimples(o), itens: transf.itens.map((l) => ({ ...l, lotes: null, confirmaVencido: false })) })}
                   obrigatorio
@@ -874,21 +954,27 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                   const sigla = unidadeEstoqueDe(linha.produto);
                   const estoque = sigla === "KG" ? "kg" : sigla;
                   return (
-                    <div key={linha.chave} className="col-span-12 grid grid-cols-12 gap-3 border-b border-[var(--mg-divider,#E8E7E2)] pb-3" data-testid={`transferencia-linha-${k}`}>
+                    <div key={linha.chave} className="col-span-12 grid grid-cols-12 gap-3 border-b border-[var(--ds-linha)] pb-3" data-testid={`transferencia-linha-${k}`}>
                       <SeletorPaginadoGestao
                         rotulo="Produto"
                         testId={`transferencia-produto${sufixo}`}
                         chave={["estoque", "entrada-produtos", empresaId]}
                         buscar={({ q, cursor, limit }) => listarProdutosDaEntrada(empresaId, { q, cursor, limit })}
                         value={linha.produto ? { id: linha.produto.id, rotulo: linha.produto.rotulo } : null}
-                        onChange={(o) => mudarLinha({ produto: opcaoProduto(o), unidade: "", lotes: null, confirmaVencido: false })}
+                        onChange={(o) => {
+                          // D-PROD-550: a origem que não tem registro do produto sai (a lista da origem é dos produtos).
+                          const produto = opcaoProduto(o);
+                          const origemVale = !transf.origem || depositoValeParaProduto(transf.origem.id, produto);
+                          if (origemVale) mudarLinha({ produto, unidade: "", lotes: null, confirmaVencido: false });
+                          else mudarTransf({ origem: null, itens: transf.itens.map((l) => (l.chave === linha.chave ? { ...l, produto, unidade: "", lotes: null, confirmaVencido: false } : { ...l, lotes: null, confirmaVencido: false })) });
+                        }}
                         obrigatorio
                         erro={erros[`linha-${k}-produto`] || undefined}
                         span={unidades.length > 1 ? 5 : 7}
                       />
                       {/* D-PROD-310: a unidade ao lado da quantidade — a de estoque e as conversões ATIVAS do produto. */}
                       {unidades.length > 1 ? (
-                        <CampoSelect
+                        <CampoEscolhaCurta
                           label="Unidade"
                           value={conta.unidade ?? unidades[0].value}
                           onChange={(v) => mudarLinha({ unidade: v, lotes: null, confirmaVencido: false })}
@@ -908,34 +994,37 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                         testId={`transferencia-quantidade${sufixo}`}
                       />
                       {transf.itens.length > 1 ? (
-                        <div className="col-span-2 flex items-end">
+                        // D-PROD-568: no celular o "Remover" fica numa linha só dele, alinhado à direita (não espremido).
+                        <div className="col-span-12 flex items-end justify-end md:col-span-2 md:justify-start">
                           <button type="button" className="tb-btn" onClick={() => mudarTransf({ itens: transf.itens.filter((l) => l.chave !== linha.chave) })} data-testid={`transferencia-remover${sufixo}`}>
                             Remover
                           </button>
                         </div>
                       ) : null}
                       {conta.unidade && conta.quantidade ? (
-                        <p className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)]" data-testid={`transferencia-conversao${sufixo}`}>
+                        <p className="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid={`transferencia-conversao${sufixo}`}>
                           = {Number(conta.quantidade).toLocaleString("pt-BR", { maximumFractionDigits: 4 })} {estoque}
                         </p>
                       ) : null}
-                      {/* D-PROD-282: a transferência leva o lote (e a validade) para o destino. D-PROD-310: os lotes são na unidade de estoque. */}
+                      {/* D-PROD-282: a transferência leva o lote (e a validade) para o destino. D-PROD-310: os lotes são na unidade de estoque.
+                          D-PROD-567: a quantidade já vai convertida, então a unidade é a de estoque do produto (nunca um "KG" fixo,
+                          que uma conversão "KG" do produto converteria de novo). */}
                       <CampoLotesSaida
                         empresaId={empresaId}
-                        linha={{ ...linha, deposito: transf.origem, unidade: "KG", quantidade: conta.unidade ? (conta.quantidade ? paraCampo(conta.quantidade) : "") : linha.quantidade }}
+                        linha={{ ...linha, deposito: transf.origem, unidade: sigla, quantidade: conta.unidade ? (conta.quantidade ? paraCampo(conta.quantidade) : "") : linha.quantidade }}
                         onMudar={(patch) => mudarLinha(patch)}
                         testId={`transferencia-lotes${sufixo}`}
                       />
                       {conta.unidade && linha.produto?.controla_lote ? (
-                        <p className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)]" data-testid={`transferencia-lotes-em-estoque${sufixo}`}>
+                        <p className="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid={`transferencia-lotes-em-estoque${sufixo}`}>
                           As quantidades dos lotes são em {estoque} (a unidade de estoque).
                         </p>
                       ) : null}
-                      {erros[`linha-${k}-lotes`] ? <p className="col-span-12 text-[12px] text-red-700" role="alert">{erros[`linha-${k}-lotes`]}</p> : null}
+                      {erros[`linha-${k}-lotes`] ? <p className="col-span-12 text-[12px] text-[var(--ds-erro)]" role="alert">{erros[`linha-${k}-lotes`]}</p> : null}
                     </div>
                   );
                 })}
-                {erros.itens ? <p className="col-span-12 text-[12px] text-red-800">{erros.itens}</p> : null}
+                {erros.itens ? <p className="col-span-12 text-[12px] text-[var(--ds-erro)]">{erros.itens}</p> : null}
                 <div className="col-span-12">
                   <button
                     type="button"
@@ -950,7 +1039,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
               </CartaoForm>
               <CartaoForm testId="transferencia-cartao-observacao">
                 <Observacao label="Observação" value={transf.observacao} onChange={(v) => mudarTransf({ observacao: v })} testId="transferencia-observacao" />
-                <p className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)]">
+                <p className="col-span-12 text-[12px] text-[var(--ds-texto-2)]">
                   O saldo sai do local de origem e entra no de destino com o mesmo custo médio. O servidor confere se há saldo suficiente.
                 </p>
               </CartaoForm>
@@ -958,7 +1047,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
           )}
 
           {editando && tipo === TIPO_TRANSFERENCIA ? (
-            <p className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)]" data-testid="transferencia-aviso-edicao">
+            <p className="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid="transferencia-aviso-edicao">
               Ao salvar, a transferência antiga é excluída (o produto volta ao depósito de origem) e a nova é lançada com estes dados.
             </p>
           ) : editando ? (
@@ -975,7 +1064,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                   erro={erros.motivo_edicao || undefined}
                   testId="movimento-motivo-edicao"
                 />
-                <p className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)]" data-testid="movimento-aviso-edicao">
+                <p className="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid="movimento-aviso-edicao">
                   {tipo === TIPO_SAIDA
                     ? "Ao salvar, os lançamentos de estoque desta saída são estornados e refeitos com os dados novos. Só é possível se o produto não teve outro movimento naquele depósito depois dela."
                     : "Ao salvar, os lançamentos de estoque desta entrada são estornados e refeitos com os dados novos. Só é possível se nada mexeu no estoque dela depois."}{" "}

@@ -35,6 +35,8 @@ import {
   renovarSessaoNativa,
   concluirTrocaSenhaInicialNativa,
   descartarTrocaSenhaPendenteNativa,
+  alterarSenhaNativa,
+  sairDosOutrosAparelhosNativo,
   logoutNativo,
 } from '@/apis/session';
 import { ApiError, API_ERROR_CODES } from '@/apis/_core/ApiError';
@@ -222,7 +224,7 @@ export const restaurarSessaoNativaAtual = () => restaurarSessaoNativa();
  * A sessão guardada no aparelho que o app pode usar para abrir a tela antes de o servidor responder (D-PROD-401),
  * ou `null`. Não substitui a confirmação: quem abre com ela chama `restaurarSessaoNativaAtual` em seguida.
  *
- * @returns {{usuario_id: string, cliente_id: string, login?: string}|null}
+ * @returns {{usuario_id: string, cliente_id: string, login?: string, nome?: string}|null}
  */
 export const sessaoNativaGuardada = () => sessaoNativaGuardadaUtilizavel();
 
@@ -232,6 +234,16 @@ export const sessaoNativaGuardada = () => sessaoNativaGuardadaUtilizavel();
  * @returns {Promise<boolean>}
  */
 export const renovarSessaoNativaAtual = () => renovarSessaoNativa();
+
+/**
+ * D-PROD-534 — Minha conta: troca a própria senha; as outras sessões caem e
+ * esta segue com um token novo (`tokenTrocado`).
+ * @param {{senhaAtual: string, novaSenha: string, confirmacao: string}} dados
+ */
+export const alterarMinhaSenha = (dados) => alterarSenhaNativa(dados);
+
+/** D-PROD-534 — Minha conta: encerra as sessões dos outros aparelhos; esta segue. */
+export const sairDosOutrosAparelhos = () => sairDosOutrosAparelhosNativo();
 
 /**
  * Encerra a sessão nativa.

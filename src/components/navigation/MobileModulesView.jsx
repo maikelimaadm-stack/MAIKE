@@ -1,86 +1,26 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { useVoltar } from "@/lib/app/botaoVoltar";
-import {
-  Boxes,
-  Briefcase,
-  Building2,
-  CalendarRange,
-  ChevronRight,
-  ClipboardCheck,
-  CloudSun,
-  Sprout,
-  Coins,
-  Droplet,
-  Droplets,
-  FlaskConical,
-  Folder,
-  Layers,
-  LayoutGrid,
-  ListChecks,
-  ListOrdered,
-  ListTree,
-  Map,
-  Package,
-  Pen,
-  PieChart,
-  ReceiptText,
-  Ruler,
-  Search,
-  Shield,
-  SlidersHorizontal,
-  Tag,
-  Tractor,
-  TrendingUp,
-  Truck,
-  Users,
-  Warehouse,
-  Wrench,
-  X,
-} from "lucide-react";
+import { prenderTelaNoTeclado } from "@/lib/nativo/telaParadaNoTeclado";
+import { ChevronRight, Folder, Search, X } from "lucide-react";
+import { ICONE_DO_MODULO } from "@/lib/icones/iconesDoSistema";
 import { createPageUrl } from "@/utils";
-import { flattenMenuPages } from "@/lib/menuConfig";
+import { flattenMenuPages, gruposDeTelas } from "@/lib/menuConfig";
 
-/** Ícone de cada módulo (id do `menuConfig`). */
-export const ICONE_MODULO = { mapa: Map, manejo: LayoutGrid, "suporte-mapa": Package, "gestao-rural": Briefcase, patrimonio: Truck, administracao: Shield };
+/**
+ * Ícone de cada módulo (id do `menuConfig`), da biblioteca única (`@/lib/icones/iconesDoSistema`, D-PROD-565). O mesmo
+ * mapa serve o menu lateral do computador, os Módulos do celular e o tablet. D-PROD-565: telas e submenus vão só com
+ * texto (ícone só nos módulos, nas ações padrão e nos status); substitui os ícones por tela da D-PROD-509.
+ */
+export const ICONE_MODULO = Object.freeze(
+  Object.fromEntries(Object.entries(ICONE_DO_MODULO).map(([id, c]) => [id, c.web])),
+);
 
-/** Ícone de cada tela (url do `menuConfig`). */
-export const ICONE_TELA = {
-  MapaGeral: Map,
-  MapaCadastro: Pen,
-  CadastroLotes: LayoutGrid,
-  CadastroSetores: Layers,
-  CategoriasManejo: Tag,
-  Estacoes: CloudSun, // D-PROD-188
-  Culturas: Sprout, // D-PROD-215
-  CurvasGanho: TrendingUp, // D-PROD-189
-  Formulacoes: FlaskConical, // D-PROD-203
-  Bebedouros: Droplet,
-  Produtos: Package,
-  Categorias: Tag,
-  Marcas: Tag,
-  UnidadesMedida: Ruler,
-  LocaisEstoque: Warehouse,
-  Estoque: Boxes, // D-PROD-255
-  TiposTarefa: ListChecks,
-  TiposAtividade: Wrench, // ATIVIDADES-A
-  ModelosProcesso: ListOrdered, // ATIVIDADES-B
-  ProcessosArea: CalendarRange, // ATIVIDADES-C
-  GruposAtividades: Folder,
-  Empresa: Building2,
-  Usuarios: Users,
-  Permissoes: Shield,
-  ConfiguracoesGerais: SlidersHorizontal,
-  Parceiros: Users,
-  CentrosCusto: Coins,
-  CentrosResultado: PieChart,
-  NaturezasFinanceiras: ListTree,
-  LancamentosFinanceiros: ReceiptText,
-  // D-PROD-157 — Patrimônio e Frota (D-PROD-162: só Bens e Abastecimentos).
-  BensPatrimoniais: Tractor,
-  // D-PROD-159 — Abastecimentos (Droplets ≠ Droplet dos Bebedouros).
-  Abastecimentos: Droplets,
-};
+/** Ícone de um módulo pelo id (sem ícone próprio, a pasta). */
+export const iconeDoModulo = (/** @type {string | null | undefined} */ id) =>
+  /** @type {React.ComponentType<{ size?: number | string, className?: string }>} */ (
+    (id && ICONE_MODULO[/** @type {keyof typeof ICONE_MODULO} */ (id)]) || Folder
+  );
 
 const contarTelas = (n) => `${n} ${n === 1 ? "tela" : "telas"}`;
 
@@ -89,7 +29,7 @@ const contarTelas = (n) => `${n} ${n === 1 ? "tela" : "telas"}`;
  * pelo voltar de uma tela. Grade com os módulos; ao tocar, as telas do módulo.
  *
  * @param {{
- *   menuItems: Array<{ id: string, title: string, submenu?: Array<{ id: string, title: string, url?: string }> }>,
+ *   menuItems: Array<{ id: string, title: string, submenu?: Array<{ id: string, title: string, url?: string, secao?: string }> }>,
  *   moduloId: string | null,
  *   onModulo: (id: string | null) => void,
  *   moduloAtualId: string | null,
@@ -101,17 +41,35 @@ const contarTelas = (n) => `${n} ${n === 1 ? "tela" : "telas"}`;
 export default function MobileModulesView({ menuItems, moduloId, onModulo, moduloAtualId, paginaAtualUrl, onAbrirTela, onVoltar = null }) {
   const [busca, setBusca] = React.useState("");
   const raizRef = React.useRef(/** @type {HTMLDivElement | null} */ (null));
+  // D-PROD-559: com o teclado aberto na busca, a página não sobe.
+  const soltarTela = React.useRef(/** @type {(() => void) | null} */ (null));
+  const prenderTela = () => {
+    soltarTela.current?.();
+    soltarTela.current = prenderTelaNoTeclado();
+  };
+  const liberarTela = () => {
+    soltarTela.current?.();
+    soltarTela.current = null;
+  };
+  React.useEffect(() => liberarTela, []);
   // D-PROD-427: o voltar do Android: de um módulo para todos os módulos; de todos os módulos, fecha.
   useVoltar(() => onVoltar?.(), { ativo: Boolean(onVoltar), camada: raizRef });
   const termo = busca.trim().toLowerCase();
 
   const modulos = React.useMemo(
     () =>
-      menuItems.map((item) => ({
-        id: item.id,
-        title: item.title,
-        pages: flattenMenuPages(/** @type {any} */ (item.submenu?.length ? item.submenu : [item])),
-      })),
+      menuItems.map((item) => {
+        // D-PROD-564: o grupo de cada tela ("Rotina", "Cadastros") vem do menu; a lista não muda por ele.
+        const secaoDe = new Map((item.submenu || []).map((sub) => [sub.id, sub.secao || ""]));
+        return {
+          id: item.id,
+          title: item.title,
+          pages: flattenMenuPages(/** @type {any} */ (item.submenu?.length ? item.submenu : [item])).map((page) => ({
+            ...page,
+            secao: secaoDe.get(page.id) || "",
+          })),
+        };
+      }),
     [menuItems],
   );
 
@@ -123,7 +81,6 @@ export default function MobileModulesView({ menuItems, moduloId, onModulo, modul
     : [];
 
   const linhaTela = (page, sub = null) => {
-    const Icon = ICONE_TELA[page.url] || Folder;
     const aberta = page.url === paginaAtualUrl;
     return (
       <Link
@@ -133,9 +90,6 @@ export default function MobileModulesView({ menuItems, moduloId, onModulo, modul
         aria-current={aberta ? "page" : undefined}
         className="mk-mods__row"
       >
-        <span className="mk-mods__row-icon" aria-hidden>
-          <Icon size={16} />
-        </span>
         <span className="mk-mods__row-label">
           {page.title}
           {sub ? <span className="mk-mods__row-sub">{sub}</span> : null}
@@ -152,24 +106,25 @@ export default function MobileModulesView({ menuItems, moduloId, onModulo, modul
     <div ref={raizRef} className="mk-mods lg:hidden" role="dialog" aria-label="Módulos">
       <div className="mk-mods__inner">
         <div className="mk-pill" role="search">
-          {busca ? (
-            <button type="button" className="mk-pill__clear" aria-label="Limpar busca" onClick={() => setBusca("")}>
-              <X size={16} />
-            </button>
-          ) : (
-            <span className="mk-pill__icon" aria-hidden>
-              <Search size={16} />
-            </span>
-          )}
+          <span className="mk-pill__icon" aria-hidden>
+            <Search size={16} />
+          </span>
           <input
             type="text"
             inputMode="search"
             autoComplete="off"
             value={busca}
             onChange={(event) => setBusca(event.target.value)}
+            onFocus={prenderTela}
+            onBlur={liberarTela}
             placeholder="Buscar tela"
             aria-label="Buscar tela"
           />
+          {busca ? (
+            <button type="button" className="mk-pill__clear" aria-label="Limpar busca" onClick={() => setBusca("")}>
+              <X size={16} />
+            </button>
+          ) : null}
         </div>
 
         {termo ? (
@@ -181,7 +136,7 @@ export default function MobileModulesView({ menuItems, moduloId, onModulo, modul
           <>
             <div className="mk-mods__head">
               <span className="mk-mods__badge" aria-hidden>
-                {React.createElement(ICONE_MODULO[modulo.id] || Folder, { size: 19 })}
+                {React.createElement(iconeDoModulo(modulo.id), { size: 19 })}
               </span>
               <div className="min-w-0 flex-1">
                 <div className="mk-mods__head-eyebrow">Módulo</div>
@@ -189,13 +144,18 @@ export default function MobileModulesView({ menuItems, moduloId, onModulo, modul
               </div>
               <span className="mk-mods__count">{contarTelas(modulo.pages.length)}</span>
             </div>
-            <div className="mk-mods__list">{modulo.pages.map((page) => linhaTela(page))}</div>
+            {gruposDeTelas(modulo.pages).map((grupo) => (
+              <div key={grupo.titulo || "telas"} className="mk-mods__grupo" role="group" aria-label={grupo.titulo || undefined}>
+                {grupo.titulo ? <div className="mk-mods__secao">{grupo.titulo}</div> : null}
+                <div className="mk-mods__list">{grupo.telas.map((page) => linhaTela(page))}</div>
+              </div>
+            ))}
           </>
         ) : (
           <>
             <div className="mk-mods__grid">
               {modulos.map((m) => {
-                const Icon = ICONE_MODULO[m.id] || Folder;
+                const Icon = iconeDoModulo(m.id);
                 return (
                   <button
                     key={m.id}

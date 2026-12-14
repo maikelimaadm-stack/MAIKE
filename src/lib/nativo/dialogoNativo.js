@@ -10,6 +10,7 @@
  */
 import { Capacitor } from "@capacitor/core";
 import { Dialog } from "@capacitor/dialog";
+import { ehIos } from "./escolhaNativaIos.js";
 
 export const TITULO_PADRAO = "MAK Gestão";
 
@@ -83,4 +84,62 @@ export async function perguntarNativo({ titulo, mensagem, valorInicial } = /** @
     return window.prompt(String(mensagem ?? ""), valorInicial ?? "");
   }
   return null;
+}
+
+/**
+ * D-PROD-568 — no app do iPhone, a confirmação e o aviso da página (`confirmar()`, `avisar()`, a exclusão do motor e
+ * o aviso de exclusão bloqueada) abrem na caixa do sistema, com o mesmo texto da janela da página. Na web e no
+ * Android segue a janela da página (`MaikeAvisosHost`).
+ * @returns {boolean}
+ */
+export function caixaDoSistemaNoIphone() {
+  return ehAppNativo() && ehIos();
+}
+
+/**
+ * Abre o pedido na caixa do sistema do iPhone. Fora do app do iPhone devolve `null`: quem chamou mostra a janela da
+ * página. O botão de confirmar fica vermelho quando a ação exclui (`perigo`), pelo plugin do app; o app instalado
+ * antes dele abre a caixa do plugin de diálogo, sem o vermelho. Se tudo falhar, resolve como cancelado.
+ * @param {{ titulo?: string, descricao: string, textoConfirmar?: string, textoCancelar?: string, perigo?: boolean, soInformar?: boolean }} pedido
+ * @returns {Promise<boolean> | null}
+ */
+export function confirmarNoIphone(pedido) {
+  if (!caixaDoSistemaNoIphone()) return null;
+  return caixaDoIphone(pedido);
+}
+
+/** @param {{ titulo?: string, descricao: string, textoConfirmar?: string, textoCancelar?: string, perigo?: boolean, soInformar?: boolean }} pedido */
+async function caixaDoIphone(pedido) {
+  // Os mesmos textos padrão da janela da página (`MaikeAvisosHost`).
+  const titulo = pedido.titulo || (pedido.perigo ? "Confirme a exclusão" : "Confirmação");
+  const mensagem = String(pedido.descricao ?? "");
+  const textoConfirmar = pedido.textoConfirmar || (pedido.perigo ? "Excluir" : "Confirmar");
+  const textoCancelar = pedido.textoCancelar || "Cancelar";
+  const soInformar = pedido.soInformar === true;
+  try {
+    // Carregado só no iPhone: a ponte do plugin do app (fora dele, nada é registrado).
+    const ponte = await import("./abasNativasIos.js");
+    if (ponte.dialogoDoSistemaDisponivel()) {
+      const r = await ponte.confirmarNoSistema({
+        titulo,
+        mensagem,
+        textoConfirmar,
+        textoCancelar,
+        destrutivo: pedido.perigo === true,
+        soInformar,
+      });
+      return r?.confirmou === true;
+    }
+  } catch {
+    // segue na caixa do plugin de diálogo
+  }
+  if (soInformar) {
+    try {
+      await Dialog.alert({ title: titulo, message: mensagem, buttonTitle: textoConfirmar });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  return confirmarNativo({ titulo, mensagem, textoConfirmar, textoCancelar });
 }

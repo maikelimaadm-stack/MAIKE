@@ -7,7 +7,7 @@
  * Só camadas **abertas**: `.cmd-panel` solto na página (ex.: page-size) não pode impedir fechar o filtro.
  */
 export const SELETOR_CAMADA_ANINHADA_DO_FILTRO =
-  "[data-filtro-camada], [data-radix-select-content][data-state='open'], .fsell, .foperadores, .cmd-panel[data-state='open'], .mg-dp-panel[data-state='open']";
+  "[data-filtro-camada], .b1-fr-regra__menu, [data-radix-select-content][data-state='open'], .fsell, .foperadores, .cmd-panel[data-state='open'], .mg-dp-panel[data-state='open']";
 
 /** @param {EventTarget | null} alvo */
 export function ehCamadaAninhadaDoFiltro(alvo) {

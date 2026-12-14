@@ -1,39 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  Plus,
-  Pencil,
-  Trash2,
-  FilterX,
-  Copy,
-  Paperclip,
-  Columns3,
-  LayoutGrid,
-  ListChecks,
-  ChevronsDown,
-  ListPlus,
-  ListX,
-  ChevronLeft,
-  ChevronRight,
-  Search,
-  Filter,
-  Download,
-  Printer,
-  ChevronsLeft,
-  ChevronsRight,
-} from "lucide-react";
 import { useCelular, useMediaQuery } from "@/components/common/MobileSheet";
-import { usePublishBuscaDaTela, usePublishMenuDaTela, usePublishMobileShell } from "@/lib/mobileShellContext";
+import { usePublishMobileShell } from "@/lib/mobileShellContext";
+import MenuDaTela from "@/components/common/MenuDaTela";
+import MenuSuspenso from "@/components/common/MenuSuspenso";
 import { pedirFiltroPorCampo } from "./filtroPorCampoBus";
 import CadastroSearchPill from "./CadastroSearchPill";
+import BarraDePesquisaNoTeclado from "./BarraDePesquisaNoTeclado";
 import CadastroMobileDial from "./CadastroMobileDial";
-import CadastroBarraSelecao from "./CadastroBarraSelecao";
-import { escolherNoMenuDaLista, itensDoMenuDaLista } from "./menuDaListaCelular";
+import { escolherNoMenuDaLista, itensDoMenuDaLista, itensDoMenuDoComputador } from "./menuDaListaCelular";
 import {
-  B1Popover,
   FluidSlot,
   IconBtn,
   IconeRaio,
-  MenuList,
   MgSelect,
   PillBtn,
   ViewSwitch,
@@ -45,6 +23,37 @@ import { ContagemNomesContext, FiltrosRapidosSlotContext } from "./FiltrosRapido
 import { NavegacaoDoRegistro, RegistroNavContext, temNavegacao } from "./registroNavBase1";
 import { trocaJanela } from "./janelaUnica";
 import { cn } from "@/lib/utils";
+import { ICONE_DA_ACAO, ICONE_DO_CONTROLE, sfDaAcao } from "@/lib/icones/iconesDoSistema";
+import { podeImprimirEExportar } from "@/lib/nativo/imprimirEExportar";
+
+// D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
+const Plus = ICONE_DA_ACAO.novo.web;
+const Pencil = ICONE_DA_ACAO.editar.web;
+const Trash2 = ICONE_DA_ACAO.excluir.web;
+const FilterX = ICONE_DA_ACAO.limparFiltros.web;
+const Copy = ICONE_DA_ACAO.duplicar.web;
+const Paperclip = ICONE_DA_ACAO.anexar.web;
+const Columns3 = ICONE_DA_ACAO.colunas.web;
+const LayoutGrid = ICONE_DA_ACAO.layoutDosCartoes.web;
+const ListChecks = ICONE_DA_ACAO.camposDaLista.web;
+const ChevronsDown = ICONE_DA_ACAO.carregarMais.web;
+const ListPlus = ICONE_DA_ACAO.mostrarFiltros.web;
+const ListX = ICONE_DA_ACAO.recolherFiltros.web;
+const ChevronLeft = ICONE_DO_CONTROLE.anterior.web;
+const ChevronRight = ICONE_DO_CONTROLE.seguinte.web;
+const Search = ICONE_DA_ACAO.buscar.web;
+const SearchX = ICONE_DA_ACAO.limparBusca.web;
+const Filter = ICONE_DA_ACAO.filtrar.web;
+const Download = ICONE_DA_ACAO.exportar.web;
+const Printer = ICONE_DA_ACAO.imprimir.web;
+const ChevronsLeft = ICONE_DO_CONTROLE.primeiro.web;
+const ChevronsRight = ICONE_DO_CONTROLE.ultimo.web;
+const List = ICONE_DA_ACAO.verLista.web;
+const Table2 = ICONE_DA_ACAO.verTabela.web;
+const FileText = ICONE_DA_ACAO.verRegistro.web;
+
+/** O símbolo do sistema das ações dos marcados no menu "Mais opções" (D-PROD-564). */
+const SIMBOLO_DA_SELECAO = Object.freeze({ editar: sfDaAcao("editar"), duplicar: sfDaAcao("duplicar"), excluir: sfDaAcao("excluir") }); // D-PROD-565
 
 /**
  * Chrome de listagem estilo Modelo Base1 (frota/equipamentos — CONTROLE-DE-ESTOQUE).
@@ -186,12 +195,20 @@ export default function CadastroListaChrome({
   const anySelected = selectedCount > 0;
   const [showChips, setShowChips] = useState(true);
   const [cardsPanel, setCardsPanel] = useState(null);
-  const [maisOpcoesOpen, setMaisOpcoesOpen] = useState(false);
   const [searchExpanded, setSearchExpanded] = useState(() => {
     if (joinTableToolbar) return false;
     return Boolean(searchValue);
   });
   const stripRef = useRef(null);
+  // Ações de quem está marcado (D-PROD-503). D-PROD-564: a barra de baixo do modo de seleção saiu ("não precisa, pode
+  // tirar pois já tem no botão de mais"): no celular elas ficam no botão flutuante, ao lado de "Novo" (como no
+  // registro em leitura), e no menu "Mais opções" (⚡), na seção dos marcados.
+  const acoesDaSelecao = /** @type {Array<{ key: string, label: string, icon: React.ReactNode, tone?: string, onSelect: () => void }>} */ ([
+    onEdit && oneSelected ? { key: "editar", label: "Editar", icon: <Pencil />, onSelect: onEdit } : null,
+    onDuplicate && oneSelected ? { key: "duplicar", label: "Duplicar", icon: <Copy />, onSelect: onDuplicate } : null,
+    ...(extraToolbarNoFlutuante ?? []),
+    onDelete && anySelected ? { key: "excluir", label: "Excluir", icon: <Trash2 />, tone: "red", onSelect: onDelete } : null,
+  ].filter(Boolean));
   // Lugar da faixa de filtros rápidos (a grade desenha nela por portal — D-PROD-164).
   const [filtrosRapidosSlot, setFiltrosRapidosSlot] = useState(/** @type {HTMLElement | null} */ (null));
   const [navNoFormulario, setNavNoFormulario] = useState(0);
@@ -275,12 +292,20 @@ export default function CadastroListaChrome({
         hidden: !celular || !onClearFilters || !filtersActive || recordMode,
       },
       {
+        key: "clear-search",
+        label: "Limpar pesquisa",
+        icon: <SearchX className="h-4 w-4" />,
+        hidden: !celular || !onSearchChange || !(searchCommittedValue || searchActive) || recordMode,
+      },
+      {
         key: "export",
         label: exportCsvLabel,
         icon: <Download className="h-4 w-4" />,
         disabled: !onExportCsv,
+        // D-PROD-567: o app do aparelho não baixa arquivo nem imprime; só no site.
+        hidden: !podeImprimirEExportar(),
       },
-      { key: "print", label: "Imprimir", icon: <Printer className="h-4 w-4" />, disabled: !onPrint },
+      { key: "print", label: "Imprimir", icon: <Printer className="h-4 w-4" />, disabled: !onPrint, hidden: !podeImprimirEExportar() },
       {
         key: "cfg",
         label: "Configurar colunas",
@@ -317,6 +342,9 @@ export default function CadastroListaChrome({
       onConfigureColumns,
       cardsToolsInMenu,
       viewMode,
+      onSearchChange,
+      searchCommittedValue,
+      searchActive,
     ],
   );
 
@@ -337,12 +365,13 @@ export default function CadastroListaChrome({
       return;
     }
     if (k === "clear-filters") onClearFilters?.();
-    if (k === "export") onExportCsv?.();
-    if (k === "print") (onPrint ?? (() => window.print()))();
-    if (k === "cfg") {
-      setMaisOpcoesOpen(false);
-      onConfigureColumns?.();
+    if (k === "clear-search") {
+      onSearchChange?.("");
+      onSearchApply?.("");
     }
+    if (k === "export" && podeImprimirEExportar()) onExportCsv?.();
+    if (k === "print" && podeImprimirEExportar()) (onPrint ?? (() => window.print()))();
+    if (k === "cfg") onConfigureColumns?.();
     if (k === "cards-layout") {
       setCardsPanel("layout");
     }
@@ -395,6 +424,17 @@ export default function CadastroListaChrome({
       : null,
   );
 
+  // D-PROD-564: o "Mais opções" do computador é o mesmo menu suspenso padrão do ⚡ do celular (`MenuSuspenso`).
+  const menuDoComputador = {
+    itens: itensDoMenuDoComputador(itensMenu),
+    aoEscolher: (/** @type {string} */ id) =>
+      escolherNoMenuDaLista(id, {
+        aoItem: (key) => {
+          if (itensMenu.some((i) => i.key === key && !i.disabled)) onMenu(key);
+        },
+      }),
+    iconeDe: (/** @type {string} */ id) => itensMenu.find((i) => `item:${i.key}` === id)?.icon ?? null,
+  };
   const maisOpcoesPopover = menuDisponivel ? (
     <div className="relative mg-toolbar__more">
       {onConfigureColumns ? (
@@ -405,28 +445,14 @@ export default function CadastroListaChrome({
           aria-hidden="true"
         />
       ) : null}
-      <B1Popover
-        open={maisOpcoesOpen}
-        onOpenChange={setMaisOpcoesOpen}
-        className={cn(
-          "mg-mais-opcoes flex w-64 min-w-[12rem] flex-col p-1.5",
-          skinAtivo && "b1-portal-compras",
-        )}
-        trigger={
-          <IconBtn aria-label="Mais opções" title="Mais opções">
-            <IconeRaio className="h-4 w-4" />
-          </IconBtn>
-        }
-      >
-        <MenuList
-          items={itensMenu}
-          onPick={(k) => {
-            setMaisOpcoesOpen(false);
-            onMenu(k);
-          }}
-        />
-      </B1Popover>
-      {celular && maisOpcoesOpen ? <div className="mg-mais-opcoes-scrim" aria-hidden /> : null}
+      <MenuSuspenso
+        menu={menuDoComputador}
+        rotulo="Mais opções"
+        className="tb-btn tb-btn-icon"
+        classeDoMenu={cn("mg-mais-opcoes", skinAtivo && "b1-portal-compras")}
+        botaoProps={{ "data-ds-interaction": "button" }}
+        icone={<IconeRaio className="h-4 w-4" />}
+      />
     </div>
   ) : null;
 
@@ -446,37 +472,36 @@ export default function CadastroListaChrome({
   const iconesDoMenu = {};
   for (const a of acoesDaTelaNoMenu) if (a.icon) iconesDoMenu[`tela:${a.key}`] = a.icon;
   for (const i of itensMenu) if (i.icon) iconesDoMenu[`item:${i.key}`] = i.icon;
-  // D-PROD-507 — no celular a busca fica atrás da lupa do cabeçalho (ao lado do ⚡), como no iPhone: o toque abre o
-  // campo no alto da lista, com o teclado; "Cancelar" limpa e fecha. Com uma busca aplicada o campo continua à vista.
+  for (const a of acoesDaSelecao) if (a.icon) iconesDoMenu[`sel:${a.key}`] = a.icon;
+  // D-PROD-530 — no celular a lupa fica no alto da pilha flutuante, em cima da troca de visualização. O toque abre a
+  // barra de pesquisa em cima do teclado (`BarraDePesquisaNoTeclado`): a lista filtra enquanto a pessoa digita. A lupa
+  // fica marcada com uma pesquisa aplicada; o "Limpar pesquisa" do ⚡ e o ⓧ da barra a tiram.
   const [buscaAberta, setBuscaAberta] = useState(false);
+  const [buscaAoAbrir, setBuscaAoAbrir] = useState("");
   const buscaNoCelular = mobileV2 && Boolean(onSearchChange);
-  const campoDaBuscaAVista = buscaNoCelular && (buscaAberta || searchActive || Boolean(searchCommittedValue));
-  const fecharBusca = () => {
-    if (searchValue || searchCommittedValue) {
-      onSearchChange?.("");
-      onSearchApply?.("");
-    }
-    setBuscaAberta(false);
-  };
-  usePublishBuscaDaTela(
-    buscaNoCelular
-      ? {
-          aberta: campoDaBuscaAVista,
-          ativa: Boolean(searchActive),
-          alternar: () => (campoDaBuscaAVista ? fecharBusca() : setBuscaAberta(true)),
-        }
-      : null,
-  );
-  usePublishMenuDaTela(
+  const buscaAplicada = Boolean(searchCommittedValue) || searchActive;
+  // D-PROD-491 / D-PROD-521 / D-PROD-523 — o ⚡ da lista: as ações da tela e as da lista. A escolha da visualização
+  // (Tabela, Lista, Registro) saiu dele e tem o botão próprio, em cima do botão de Novo (`juntoDoNovo`).
+  const formasDeVer = onViewModeChange ? { table: true, cards: cardsModeAvailable, record: recordModeAvailable } : null;
+  const menuDaListaNoCelular =
     mobileV2 && menuDisponivel
       ? {
           itens: itensDoMenuDaLista({
             formaDeVer: viewMode,
-            formas: onViewModeChange ? { table: true, cards: cardsModeAvailable, record: recordModeAvailable } : null,
+            formas: null,
             acoesDaTela: acoesDaTelaNoMenu,
             itens: itensMenu,
+            selecao: recordMode
+              ? []
+              : acoesDaSelecao.map((a) => ({
+                  key: a.key,
+                  label: a.key === "excluir" && selectedCount > 1 ? `Excluir (${selectedCount})` : a.label,
+                  destrutivo: a.tone === "red",
+                  simbolo: SIMBOLO_DA_SELECAO[/** @type {keyof typeof SIMBOLO_DA_SELECAO} */ (a.key)],
+                })),
+            tituloDaSelecao: textoDaSelecao(selectedCount ?? 0),
           }),
-          aoEscolher: (id) =>
+          aoEscolher: (/** @type {string} */ id) =>
             escolherNoMenuDaLista(id, {
               aoVer: (forma) => {
                 if (forma !== viewMode) onViewModeChange?.(/** @type {'record'|'table'|'cards'} */ (forma));
@@ -485,11 +510,26 @@ export default function CadastroListaChrome({
               aoItem: (key) => {
                 if (itensMenu.some((i) => i.key === key && !i.disabled)) onMenu(key);
               },
+              aoSelecao: (key) => acoesDaSelecao.find((a) => a.key === key)?.onSelect(),
             }),
-          icones: iconesDoMenu,
+          iconeDe: (/** @type {string} */ id) => iconesDoMenu[id] ?? null,
         }
-      : null,
-  );
+      : null;
+  // D-PROD-524 — a troca da visualização: um botão (o ícone é o da forma atual) que, a cada toque, vai direto para a
+  // forma seguinte, sem abrir lista: Lista (cartões) → Tabela → Registro → Lista… No celular a lista sempre abre em
+  // cartões (`formaInicialDaLista`). Só entram as formas que a tela tem.
+  const formaAtual = recordMode ? "record" : viewMode;
+  const cicloDeVer = mobileV2 && formasDeVer
+    ? /** @type {Array<'cards'|'table'|'record'>} */ (["cards", "table", "record"]).filter((f) => formasDeVer[f])
+    : [];
+  const NOME_DA_FORMA = { cards: "Lista", table: "Tabela", record: "Registro" };
+  const IconeDaForma = formaAtual === "record" ? FileText : formaAtual === "cards" ? List : Table2;
+  const proximaForma = cicloDeVer.length > 1
+    ? cicloDeVer[(cicloDeVer.indexOf(/** @type {any} */ (formaAtual)) + 1) % cicloDeVer.length]
+    : null;
+  const trocarVisualizacao = () => {
+    if (proximaForma && proximaForma !== formaAtual) onViewModeChange?.(proximaForma);
+  };
 
   const listBodyClass = recordMode
     ? "mg-form-scroll min-h-0 flex-1 overflow-auto p-3"
@@ -554,12 +594,14 @@ export default function CadastroListaChrome({
           autoFocus
           suggestions={searchSuggestions}
           onPickSuggestion={onSearchSuggestionPick}
+          // D-PROD-564: o ✓ (ou o Enter) aplica e recolhe a pesquisa de volta à lupa, marcada se ficou pesquisa.
+          onDone={() => setSearchExpanded(false)}
         />
       ) : (
         <IconBtn
           aria-label="Abrir pesquisa"
           title="Pesquisar"
-          className={searchActive ? "is-filter-on" : undefined}
+          className={searchActive || searchCommittedValue ? "is-filter-on" : undefined}
           onClick={() => setSearchExpanded(true)}
         >
           <Search className="h-4 w-4" aria-hidden />
@@ -567,6 +609,48 @@ export default function CadastroListaChrome({
       )}
     </div>
   ) : null;
+
+  // D-PROD-530 — a lupa da pilha: na lista sempre que a tela pesquisa; no registro em leitura, só onde antes havia a
+  // linha das ferramentas (com o ⚡). A linha das ferramentas da lista fica só com os filtros rápidos.
+  const lupaNaPilha = buscaNoCelular && (!recordMode || Boolean(menuDaListaNoCelular));
+  const abrirBusca = () => {
+    setBuscaAoAbrir(searchCommittedValue || searchValue);
+    setBuscaAberta(true);
+  };
+  // D-PROD-523 / D-PROD-524 / D-PROD-530 — em cima do botão de Novo, empilhados: a lupa, a troca da visualização e
+  // o ⚡.
+  const juntoDoNovo =
+    lupaNaPilha || proximaForma || menuDaListaNoCelular ? (
+      <>
+        {lupaNaPilha ? (
+          <button
+            type="button"
+            className={cn("mk-dial__extra", buscaAplicada && "is-filter-on")}
+            aria-label="Pesquisar"
+            title="Pesquisar"
+            aria-expanded={buscaAberta}
+            data-testid="busca-da-tela"
+            onClick={abrirBusca}
+          >
+            <Search aria-hidden="true" />
+          </button>
+        ) : null}
+        {proximaForma ? (
+          <button
+            type="button"
+            className="mk-dial__extra"
+            aria-label={`Visualização: ${NOME_DA_FORMA[/** @type {'cards'|'table'|'record'} */ (formaAtual)] ?? "Tabela"}. Tocar troca para ${NOME_DA_FORMA[proximaForma]}`}
+            title={`Ver como ${NOME_DA_FORMA[proximaForma]}`}
+            data-forma={formaAtual}
+            data-testid="troca-de-visualizacao"
+            onClick={trocarVisualizacao}
+          >
+            <IconeDaForma aria-hidden="true" />
+          </button>
+        ) : null}
+        {menuDaListaNoCelular ? <MenuDaTela menu={menuDaListaNoCelular} className="mk-dial__extra" /> : null}
+      </>
+    ) : null;
 
   const barraNoCabecalho = Boolean(shellDoCelular && recordMode && recordEditing && secondaryToolsLocked);
 
@@ -869,15 +953,6 @@ export default function CadastroListaChrome({
   const mostrados = filtrados ?? listados ?? 0;
   const textoTotal = textoDoTotal({ mostrados, totais: totais ?? mostrados, nomes: nomesContagem });
   const textoSelecao = textoDaSelecao(selectedCount ?? 0);
-  // Ações de quem está marcado (D-PROD-503). Na lista do celular elas vão para a barra de baixo do modo de seleção;
-  // no registro em leitura continuam no botão flutuante, ao lado de "Novo".
-  const acoesDaSelecao = [
-    onEdit && oneSelected ? { key: "editar", label: "Editar", icon: <Pencil />, onSelect: onEdit } : null,
-    onDuplicate && oneSelected ? { key: "duplicar", label: "Duplicar", icon: <Copy />, onSelect: onDuplicate } : null,
-    ...(extraToolbarNoFlutuante ?? []),
-    onDelete && anySelected ? { key: "excluir", label: "Excluir", icon: <Trash2 />, tone: "red", onSelect: onDelete } : null,
-  ].filter(Boolean);
-  const barraDeSelecao = !recordMode && acoesDaSelecao.length > 0;
   const listSummary = (recordMode && recordEditing) || celular || (recordMode && !desktop) ? null : (
     <div
       className="mg-summary no-print"
@@ -946,42 +1021,42 @@ export default function CadastroListaChrome({
         >
           {joinedShell && !barraNoCabecalho ? toolbarRow : null}
           {joinedShell ? pillsRail : null}
-          {joinedShell && !recordMode ? (
+          {/* D-PROD-530: a linha das ferramentas da lista só com os filtros rápidos; a lupa foi para a pilha. No
+              registro em leitura a linha só guardava a lupa, então saiu. */}
+          {joinedShell && !recordMode && mobileV2 ? (
+            <div className="mk-ferr no-print" data-testid="mk-ferramentas-da-lista">
+              <div ref={setFiltrosRapidosSlot} className="b1-fr-slot" data-b1-fr-slot="" />
+            </div>
+          ) : joinedShell && !recordMode ? (
             <div ref={setFiltrosRapidosSlot} className="b1-fr-slot" data-b1-fr-slot="" />
           ) : null}
-          {campoDaBuscaAVista || extraNaLinhaDaBusca ? (
-            <div className="mk-v2-linha mk-v2-linha--ios no-print" data-testid="mk-busca-da-lista">
-              {campoDaBuscaAVista ? (
-                <div className="mg-toolbar__row mg-toolbar__row--search">
-                  <CadastroSearchPill
-                    value={searchValue}
-                    onChange={onSearchChange}
-                    onApply={onSearchApply}
-                    committedValue={searchCommittedValue}
-                    active={searchActive}
-                    placeholder={searchPlaceholder}
-                    suggestions={searchSuggestions}
-                    onPickSuggestion={onSearchSuggestionPick}
-                    autoFocus={buscaAberta && !searchCommittedValue}
-                    doSistema
-                  />
-                  <button type="button" className="mk-busca-cancelar" onClick={fecharBusca} data-testid="mk-busca-cancelar">
-                    Cancelar
-                  </button>
-                </div>
-              ) : null}
-              {extraNaLinhaDaBusca ? <span className="mk-v2-linha__fim">{extraToolbar}</span> : null}
+          {extraNaLinhaDaBusca ? (
+            <div className="mk-v2-linha mk-v2-linha--ios no-print">
+              <span className="mk-v2-linha__fim">{extraToolbar}</span>
             </div>
+          ) : null}
+          {buscaNoCelular ? (
+            <BarraDePesquisaNoTeclado
+              aberta={buscaAberta}
+              aoFechar={() => setBuscaAberta(false)}
+              valor={searchValue}
+              aoMudar={onSearchChange}
+              aoAplicar={onSearchApply}
+              valorAoAbrir={buscaAoAbrir}
+              dica={searchPlaceholder}
+            />
           ) : null}
           {shellBody}
           {listSummary}
         </div>
       </div>
       {recordPager}
-      {mobileV2 && barraDeSelecao ? (
-        <CadastroBarraSelecao texto={textoSelecao} acoes={acoesDaSelecao} />
-      ) : mobileV2 ? (
+      {/* D-PROD-530: com a barra de pesquisa aberta, a pilha flutuante sai (o teclado e a barra ocupam o pé).
+          D-PROD-564: sem barra do modo de seleção — na lista e no registro o mesmo botão flutuante, com as ações dos
+          marcados junto de "Novo". */}
+      {mobileV2 && buscaAberta ? null : mobileV2 ? (
         <CadastroMobileDial
+          extras={juntoDoNovo}
           acoes={[
             ...acoesDaSelecao.filter((a) => a.key === "excluir").map((a) => ({
               ...a,

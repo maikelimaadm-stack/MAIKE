@@ -1,9 +1,13 @@
 import React, { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle } from "lucide-react";
 import { listarLotesDisponiveis } from "@/services/estoqueConsultaService";
-import { avisoDoLote, diaMes, erroDaEscolha, lotesUsadosNaEscolha, sugestaoFefo, usaLoteVencidoNaEscolha } from "@/lib/estoqueLotesRegras";
-import SimNao from "@/components/common/SimNao";
+import { Lock } from "lucide-react";
+import { erroDaEscolha, sugestaoFefo, textoDaQuantidadeDoLote, usaLoteVencidoNaEscolha } from "@/lib/estoqueLotesRegras";
+import { API_ERROR_CODES, getApiErrorMessage, isApiError } from "@/apis/_core/ApiError";
+import "@/styles/lancar-atividade.css";
+
+/** AAAA-MM-DD → dd/mm/aaaa. @param {string} dia */
+const diaBr = (dia) => (/^\d{4}-\d{2}-\d{2}/.test(dia) ? `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}` : dia);
 
 const fmt = (/** @type {unknown} */ v) => {
   const n = Number(v);
@@ -31,11 +35,32 @@ export const comDevolvidos = (lotes, devolvidos) => {
   return [...somados, ...faltam.map(([id, q]) => ({ id, lote_fabricante: null, data_validade: null, quantidade_disponivel: q4(q), vencido: false, _daLinha: true }))];
 };
 
+/** Tamanho máximo da frase do servidor mostrada no aviso (uma linha, sem marcação). */
+const MAX_FRASE_SERVIDOR = 200;
+
+/**
+ * O aviso de quando a lista dos lotes não veio, pelo tipo do erro: sem internet (sem resposta, ou o aparelho sem rede)
+ * ou recusa/erro do servidor — com a frase do servidor quando ela serve para a tela (uma linha, curta, sem marcação),
+ * senão a mensagem do catálogo do app. Nos dois casos o envio sai do lote que vence primeiro (o servidor confere).
+ * @param {unknown} erro @param {boolean} [online]
+ * @returns {{ tipo: "sem-internet" | "servidor", texto: string }}
+ */
+export const avisoSemLista = (erro, online = typeof navigator === "undefined" || navigator.onLine !== false) => {
+  const fim = "Ao salvar, sai do lote que vence primeiro.";
+  const e = /** @type {any} */ (erro);
+  const semRede = !online || !erro || e?.code === API_ERROR_CODES.PROVIDER_UNAVAILABLE || (!isApiError(erro) && e instanceof TypeError);
+  if (semRede) return { tipo: "sem-internet", texto: `Sem a lista dos lotes agora (sem internet). ${fim}` };
+  const bruta = typeof e?.cause?.message === "string" ? e.cause.message.trim() : "";
+  const frase = bruta && bruta.length <= MAX_FRASE_SERVIDOR && !/[\r\n<>]/.test(bruta) ? bruta : getApiErrorMessage(erro, "Erro no servidor.");
+  const motivo = `${frase.charAt(0).toUpperCase()}${frase.slice(1)}`.replace(/[.\s]+$/, "");
+  return { tipo: "servidor", texto: `O servidor não mandou a lista dos lotes: ${motivo}. ${fim}` };
+};
+
 /**
  * D-PROD-282 — campo "Lote" de QUALQUER tela que tira produto com lote do estoque (Saída e transferência do Estoque,
  * cocho, venda do financeiro, linha de produto da atividade, abastecimento). Mostra a sugestão FEFO (o lote que vence
- * primeiro; o servidor aplica a mesma sem a lista), deixa trocar e dividir entre lotes ("Escolher lotes") e avisa
- * "Lote vencido em dd/mm", pedindo a confirmação. Produto sem lote: não aparece e não lê nada.
+ * primeiro; o servidor aplica a mesma sem a lista) e deixa trocar e dividir entre lotes ("Escolher lotes"). D-PROD-550:
+ * o lote vencido entra sem pedir confirmação. Produto sem lote: não aparece e não lê nada.
  *
  * O estado vive em quem usa: `lotes` (null = FEFO; [{ id, quantidade }] = escolha manual) e `confirmaVencido`. O campo
  * devolve, por `onMudar`, o que só ele sabe: `loteVencido` (a escolha usa lote vencido) e `erroLote` (soma, saldo).
@@ -54,12 +79,14 @@ export const comDevolvidos = (lotes, devolvidos) => {
  * quantidade }]`). O servidor estorna a saída antes de baixar de novo, então essas quantidades voltam ao saldo de cada
  * lote para conferir e escolher (um lote que a linha esgotou volta à lista).
  * Sem a lista dos lotes (sem internet, ou a leitura falhou), o campo não acusa saldo: diz que o lote que vence primeiro
- * é aplicado no envio e deixa a conferência para o servidor (o registro sem internet vai para a fila).
+ * é aplicado no envio e deixa a conferência para o servidor (o registro sem internet vai para a fila). O aviso diz o
+ * motivo pelo tipo do erro (`avisoSemLista`: sem internet ou erro do servidor, com a frase dele) e "Tentar de novo"
+ * relê a lista (o mesmo link de texto do "Escolher lotes").
  */
-export default function CampoLotes({ empresaId, produto, localId, quantidade, lotes: escolha, confirmaVencido, loteVencido, erroLote, onMudar, testId, className = "col-span-12", desabilitado = false, mantidos = null, devolvidos = null }) {
+export default function CampoLotes({ empresaId, produto, localId, quantidade, lotes: escolha, loteVencido, erroLote, onMudar, testId, className = "col-span-12", desabilitado = false, mantidos = null, devolvidos = null }) {
   const produtoId = produto?.id;
   const ativo = Boolean(produto?.controla_lote && produtoId && localId && empresaId);
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ["estoque", "lotes-disponiveis", empresaId, produtoId, localId],
     queryFn: () => listarLotesDisponiveis(/** @type {string} */ (empresaId), produtoId, localId),
     enabled: ativo,
@@ -81,85 +108,101 @@ export default function CampoLotes({ empresaId, produto, localId, quantidade, lo
   }, [vencidoAgora, erroAgora, produto?.controla_lote]);
   if (!produto?.controla_lote) return null;
   if (!localId) {
-    return <p className={`${className} text-[12px] text-[var(--mg-text-2,#475569)]`} data-testid={`${testId}-sem-deposito`}>Escolha o depósito para ver os lotes.</p>;
+    return <p className={`${className} mk-lt__nota`} data-testid={`${testId}-sem-deposito`}>Escolha o depósito para ver os lotes.</p>;
   }
-  const unidade = data?.unidade === "L" ? "L" : "kg";
+  // D-PROD-550: a unidade de estoque do cadastro (UN, SC, LT…), não só L ou kg.
+  const unidade = !data?.unidade || data.unidade === "KG" ? "kg" : String(data.unidade);
   const manual = Array.isArray(escolha);
   const sugestao = sugestaoFefo(lotes, total);
   const erro = mantem || semLista ? "" : erroDaEscolha(escolha, total, lotes);
-  const vencido = !mantem && !semLista && usaLoteVencidoNaEscolha(escolha, total, lotes);
-  const rotulo = (/** @type {any} */ l) => `${l?.lote_fabricante ?? (l?._daLinha ? "Lote já usado nesta linha" : "Sem lote")}${l?.data_validade ? ` · vence ${diaMes(l.data_validade)}` : ""}`;
+  const nome = (/** @type {any} */ l) => l?.lote_fabricante ?? (l?._daLinha ? "Lote já usado nesta linha" : "Sem lote");
   const qtdManual = (/** @type {string} */ id) => escolha?.find((f) => f.id === id)?.quantidade ?? "";
   const mudarQtd = (/** @type {string} */ id, /** @type {string} */ valor) => {
     const outros = (escolha ?? []).filter((f) => f.id !== id);
     onMudar({ lotes: valor ? [...outros, { id, quantidade: valor }] : outros, confirmaVencido: false });
   };
-  const primeiroVencido = lotesUsadosNaEscolha(escolha, total, lotes).find((l) => l?.vencido);
+  const soma = (escolha ?? []).reduce((t, f) => t + (Number(String(f.quantidade).replace(",", ".")) || 0), 0);
+  // D-PROD-556: o desenho do lote das atividades (D-PROD-540). Automático = caixa cinza com uma linha por lote usado;
+  // o vencido só com o nome em vermelho, sem aviso. "Escolher lotes" = uma linha por lote, "X de 🔒saldo" e "Usando".
   return (
-    <div className={`${className} rounded border border-dashed border-[var(--mg-border,#e2e8f0)] p-2 text-[13px]`} data-testid={testId}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-semibold">Lote</span>
+    <div className={`${className} mk-lotes`} data-testid={testId}>
+      <div className="mk-lotes__topo">
+        <span className="mk-lotes__tit">Lote</span>
         <button
           type="button"
-          className="tb-btn"
+          className="mk-ati__link"
           disabled={desabilitado || (semLista && !manual)}
           onClick={() => onMudar({ lotes: manual ? null : sugestao.fatias.map((f) => ({ id: f.id, quantidade: String(f.quantidade).replace(".", ",") })), confirmaVencido: false })}
           data-testid={`${testId}-alternar`}
         >
-          {manual ? "Usar a sugestão (vence primeiro)" : "Escolher lotes"}
+          {manual ? "Voltar para automático" : "Escolher lotes"}
         </button>
       </div>
-      {isLoading ? <p className="mt-1 text-[12px]">Carregando lotes…</p> : null}
+      {isLoading ? <p className="mk-lt__nota">Lendo os lotes…</p> : null}
       {semLista ? (
-        <p className="mt-1 text-[12px] text-[var(--mg-text-2,#475569)]" data-testid={`${testId}-sem-lista`}>Lista de lotes indisponível agora (sem internet). Ao enviar, sai do lote que vence primeiro.</p>
+        <>
+          <p className="mk-lt__nota" data-testid={`${testId}-sem-lista`} data-tipo={avisoSemLista(error).tipo}>{avisoSemLista(error).texto}</p>
+          <button type="button" className="mk-ati__link" disabled={isFetching} onClick={() => { refetch(); }} data-testid={`${testId}-tentar-de-novo`}>
+            {isFetching ? "Lendo os lotes…" : "Tentar de novo"}
+          </button>
+        </>
       ) : null}
-      {!isLoading && !semLista && !lotes.length ? <p className="mt-1 text-[12px]" data-testid={`${testId}-vazio`}>Nenhum lote com saldo neste depósito.</p> : null}
+      {!isLoading && !semLista && !lotes.length ? <p className="mk-lt__nota mk-lt__nota--alerta" data-testid={`${testId}-vazio`}>Nenhum lote com saldo neste depósito.</p> : null}
       {mantem ? (
-        <p className="mt-1 text-[12px] text-[var(--mg-text-2,#475569)]" data-testid={`${testId}-mantidos`}>{mantidos}</p>
+        <p className="mk-lt__nota" data-testid={`${testId}-mantidos`}>{mantidos}</p>
       ) : null}
       {!manual && !mantem && lotes.length ? (
-        <ul className="mt-1 space-y-1" data-testid={`${testId}-sugestao`}>
-          {sugestao.fatias.length ? sugestao.fatias.map((f) => (
-            <li key={f.id} className="flex flex-wrap justify-between gap-x-2">
-              <span>{rotulo(lotes.find((x) => x.id === f.id))}</span>
-              <span className="tabular-nums">{fmt(f.quantidade)} {unidade}</span>
-            </li>
-          )) : <li className="text-[12px] text-[var(--mg-text-2,#475569)]">Informe a quantidade para ver a sugestão.</li>}
-        </ul>
+        sugestao.fatias.length ? (
+          <div className="mk-ati__auto" data-testid={`${testId}-sugestao`}>
+            <span className="mk-ati__auto-tit">Automático pelo vencimento</span>
+            {sugestao.fatias.map((f) => {
+              const l = lotes.find((x) => x.id === f.id);
+              return (
+                <span key={f.id} className="mk-ati__auto-lin">
+                  <b className={l?.vencido ? "is-vencido" : undefined}>{nome(l)}</b> · {fmt(f.quantidade)} {unidade}
+                </span>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="mk-lt__nota" data-testid={`${testId}-sugestao`}>Informe a quantidade para ver de qual lote sai.</p>
+        )
       ) : null}
       {manual ? (
-        <ul className="mt-1 space-y-2" data-testid={`${testId}-manual`}>
+        <div className="mk-lotes__lista" data-testid={`${testId}-manual`}>
           {lotes.map((l) => (
-            <li key={l.id} className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-              <span>
-                {rotulo(l)} <span className="text-[12px] text-[var(--mg-text-2,#475569)]">(saldo {fmt(l.quantidade_disponivel)} {unidade})</span>
-                {avisoDoLote(l) ? <span className="ml-1 text-[12px] font-semibold text-amber-700">{avisoDoLote(l)}</span> : null}
+            <div key={l.id} className="mk-mv__cat mk-ati__lote">
+              <span className="mk-mv__cat-txt">
+                <span className="mk-mv__cat-nome">{nome(l)}</span>
+                <span className={`mk-ati__lote-venc${l.vencido ? " is-vencido" : ""}`}>{l.data_validade ? `${l.vencido ? "Vencido em" : "Vence"} ${diaBr(l.data_validade)}` : "Sem validade"}</span>
               </span>
-              <input
-                type="text"
-                inputMode="decimal"
-                className="w-full rounded border border-[var(--mg-border,#e2e8f0)] px-2 py-1 text-right tabular-nums sm:w-28"
-                value={qtdManual(l.id)}
-                disabled={desabilitado}
-                onChange={(e) => mudarQtd(l.id, e.target.value.replace(/[^0-9,]/g, ""))}
-                placeholder="0"
-                aria-label={`Quantidade do lote ${l.lote_fabricante ?? ""}`}
-                data-testid={`${testId}-qtd-${l.id}`}
-              />
-            </li>
+              <span className="mk-mv__qtd">
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  className="mk-mv__qtd-ed"
+                  value={qtdManual(l.id)}
+                  disabled={desabilitado}
+                  onChange={(e) => mudarQtd(l.id, textoDaQuantidadeDoLote(e.target.value))}
+                  placeholder="0"
+                  aria-label={`Quantidade do lote ${l.lote_fabricante ?? ""}`.trim()}
+                  data-testid={`${testId}-qtd-${l.id}`}
+                />
+                <span className="mk-mv__de">de</span>
+                <span className="mk-mv__qtd-max" aria-readonly="true" aria-label={`saldo do lote ${fmt(l.quantidade_disponivel)} ${unidade}`}>
+                  <Lock size={12} aria-hidden />
+                  {fmt(l.quantidade_disponivel)}
+                </span>
+              </span>
+            </div>
           ))}
-        </ul>
+          <div className="mk-mv__resumo" data-testid={`${testId}-usando`}>
+            <span>Usando</span>
+            <strong>{`${fmt(soma)} de ${fmt(total)} ${unidade}`}</strong>
+          </div>
+        </div>
       ) : null}
-      {erro ? <p className="mt-1 text-[12px] text-red-700" role="alert" data-testid={`${testId}-erro`}>{erro}</p> : null}
-      {vencido ? (
-        <label className="mt-2 flex items-start gap-2 rounded bg-amber-50 p-2 text-[12px] text-amber-900" data-testid={`${testId}-vencido`}>
-          <AlertTriangle size={14} aria-hidden className="mt-0.5 shrink-0" />
-          <span className="flex-1">
-            {primeiroVencido ? `Lote vencido em ${diaMes(primeiroVencido.data_validade)}` : "Lote vencido"}. Confirme para usar mesmo assim.
-          </span>
-          <SimNao checked={confirmaVencido === true} disabled={desabilitado} onChange={(v) => onMudar({ confirmaVencido: v })} ariaLabel="Confirmo usar o lote vencido" testId={`${testId}-confirma-vencido`} />
-        </label>
-      ) : null}
+      {erro ? <p className="mk-lt__nota mk-lt__nota--alerta" role="alert" data-testid={`${testId}-erro`}>{erro}</p> : null}
     </div>
   );
 }

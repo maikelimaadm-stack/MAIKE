@@ -5,15 +5,16 @@ import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1V
 import { getCadastroAtivoFieldValue } from "@/lib/cadastroAtivoStatus";
 import { rotuloPapel } from "@/services/parceiroService";
 
-export const PARCEIROS_STORAGE_KEY = "colunas_parceiros_v1";
+export const PARCEIROS_STORAGE_KEY = "colunas_parceiros_v2";
 
 export const PARCEIROS_COLUNAS = [
-  { id: "numero", label: "Nº", default: true, sortable: true, width: 70 },
-  { id: "nome", label: "Nome", default: true, sortable: true, width: 260 },
-  { id: "tipo_pessoa", label: "Tipo", default: true, sortable: true, width: 90 },
-  { id: "documento", label: "CPF/CNPJ", default: true, sortable: true, width: 150 },
-  { id: "papeis", label: "Papéis", default: true, sortable: false, width: 220 },
-  { id: "cidade", label: "Cidade/UF", default: true, sortable: true, width: 160 },
+  { id: "numero", label: "Nº", default: true, sortable: true, width: 60 },
+  { id: "nome", label: "Nome", default: true, sortable: true, width: 220 },
+  // D-PROD-568 (iPad): as colunas padrão cabem em 660 px; Tipo e Papéis ficam opcionais.
+  { id: "tipo_pessoa", label: "Tipo", default: false, sortable: true, width: 90 },
+  { id: "documento", label: "CPF/CNPJ", default: true, sortable: true, width: 140 },
+  { id: "papeis", label: "Papéis", default: false, sortable: false, width: 220 },
+  { id: "cidade", label: "Cidade/UF", default: true, sortable: true, width: 140 },
   { id: "telefone", label: "Telefone", default: false, sortable: true, width: 130 },
   { id: "ativo", label: "Ativo", default: true, sortable: true, align: "center", width: 80, cellKind: CADASTRO_BASE1_CELL_KIND.ATIVO_BADGE },
 ];

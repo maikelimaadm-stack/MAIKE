@@ -60,7 +60,8 @@ function regras(css) {
 
 const TODAS = regras(CSS);
 const CELULAR = "@media (max-width: 639px)";
-const LISTA_V2 = ".cadastro-b1 .mg-shell--join-table:has(> .mk-v2-linha) >";
+// D-PROD-527: vale também para a barra de ferramentas atual (`.mk-ferr`).
+const LISTA_V2 = ".cadastro-b1 .mg-shell--join-table:has(> :is(.mk-v2-linha, .mk-ferr)) >";
 
 describe("D-PROD-464 — tabela do celular até embaixo, + por cima", () => {
   it("nenhuma regra põe padding embaixo no cartão da tabela da lista do celular", () => {
@@ -72,19 +73,20 @@ describe("D-PROD-464 — tabela do celular até embaixo, + por cima", () => {
     expect(culpadas.map((r) => r.seletores.join(", "))).toEqual([]);
   });
 
-  it("os cards continuam com a folga de 96px no fim da própria rolagem", () => {
+  // D-PROD-568: a folga segue a altura medida da pilha de botões flutuantes (68px sem medida + 28px = os 96px de antes).
+  it("os cards continuam com a folga no fim da própria rolagem (altura da pilha + 28px)", () => {
     const r = TODAS.find((x) => x.seletores.includes(`${LISTA_V2} .mg-shell__scroll`));
     expect(r, "regra dos cards").toBeTruthy();
     expect(r.media).toContain(CELULAR);
-    expect(r.corpo).toMatch(/padding-bottom:\s*96px\s*!important/);
+    expect(r.corpo).toMatch(/padding-bottom:\s*calc\(var\(--mk-altura-da-pilha, 68px\) \+ 28px\)\s*!important/);
   });
 
-  it("a tabela ganha a folga de 96px no fim da rolagem da grade, só no celular", () => {
+  it("a tabela tem a folga no fim da rolagem da grade (D-PROD-559: --mk-folga-grade, 0 sem a barra de seleção), só no celular", () => {
     const r = TODAS.find((x) => x.seletores.includes(`${LISTA_V2} .mg-shell__body .mg-grid-wrap::after`));
     expect(r, "regra da tabela").toBeTruthy();
     expect(r.media).toContain(CELULAR);
     expect(r.corpo).toMatch(/content:\s*""/);
     expect(r.corpo).toMatch(/display:\s*block/);
-    expect(r.corpo).toMatch(/height:\s*96px/);
+    expect(r.corpo).toMatch(/height:\s*var\(--mk-folga-grade\)/);
   });
 });

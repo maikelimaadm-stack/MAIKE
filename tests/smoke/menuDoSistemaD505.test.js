@@ -14,10 +14,13 @@ describe("D-PROD-505 — pop-up do sistema preso ao botão", () => {
   });
 
   it("M2: o botão de condição do filtro pergunta pelo pop-up do sistema e cai no da página", () => {
+    // D-PROD-564: a condição usa o menu suspenso padrão preso ao campo (que pergunta primeiro pelo do sistema)
     const src = ler("src/components/cadastro/base1/FiltrosRapidos.jsx");
-    expect(src).toContain("abrirMenuDoSistema(botao");
-    expect(src).toMatch(/if \(r === null\) setOpAberto\(true\)/);
-    expect(src).toContain("onClick={() => escolherCondicao(k)}");
+    expect(src).toContain("useMenuPresoAoCampo({");
+    expect(src).toMatch(/aoEscolher: \(id\) => escolherCondicao\(/);
+    const menu = ler("src/components/common/MenuPresoAoCampo.jsx");
+    expect(menu).toContain("abrirMenuDoSistema(");
+    expect(menu).toMatch(/if \(r === null\)/);
   });
 
   it("M3: o app anuncia o recurso, o plugin tem abrirMenu e o arquivo entra no projeto", () => {

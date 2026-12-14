@@ -72,7 +72,8 @@ describe('Seleção no celular — tocar na opção escolhe', () => {
       </B1Select>,
     );
     await tocar(screen.getByRole('combobox', { name: 'Tipo de Uso' }));
-    await tocar(await screen.findByRole('option', { name: 'REVENDA' }));
+    // D-PROD-535: lista curta, presa ao campo.
+    await tocar(await screen.findByRole('menuitemradio', { name: 'REVENDA' }));
     expect(onChange).toHaveBeenCalled();
     expect(onChange.mock.calls[0][0].target.value).toBe('revenda');
   });

@@ -112,7 +112,7 @@ export default function JanelaMovimentoEstoque({ movimento, empresaId, onFechar,
           </Grupo>
 
           {consulta.isError ? (
-            <p role="alert" className="mt-2 text-[13px] text-red-800" data-testid="movimento-erro">
+            <p role="alert" className="mt-2 text-[13px] text-[var(--ds-erro)]" data-testid="movimento-erro">
               {getApiErrorMessage(consulta.error, "Não foi possível abrir o detalhe do movimento.")}
               {" "}
               <button type="button" className="underline" onClick={() => consulta.refetch()}>
@@ -184,7 +184,7 @@ export default function JanelaMovimentoEstoque({ movimento, empresaId, onFechar,
 
             </>
           ) : consulta.isLoading ? (
-            <p role="status" className="mt-2 text-[13px] text-[var(--mg-text-2,#475569)]" data-testid="movimento-carregando">
+            <p role="status" className="mt-2 text-[13px] text-[var(--ds-texto-2)]" data-testid="movimento-carregando">
               Carregando detalhe…
             </p>
           ) : null}

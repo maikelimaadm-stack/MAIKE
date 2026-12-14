@@ -24,10 +24,10 @@ export default function PreviaRecalculoExclusao({ empresaId, movimentoIds, class
     retry: false,
   });
   if (!empresaId || !ids.length) return null;
-  const base = `col-span-12 min-w-0 rounded-md border border-[var(--mg-border,#e2e8f0)] bg-[var(--mg-surface-2,#f8fafc)] px-3 py-2 text-[13px] ${className}`;
+  const base = `col-span-12 min-w-0 rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] bg-[var(--ds-superficie-2)] px-3 py-2 text-[13px] ${className}`;
   if (consulta.isLoading) {
     return (
-      <div role="status" className={`${base} flex items-center gap-2 text-[var(--mg-text-2,#475569)]`} data-testid="previa-recalculo-carregando">
+      <div role="status" className={`${base} flex items-center gap-2 text-[var(--ds-texto-2)]`} data-testid="previa-recalculo-carregando">
         <Loader2 size={14} className="animate-spin" aria-hidden /> Calculando o efeito da exclusão nos movimentos seguintes…
       </div>
     );
@@ -35,7 +35,7 @@ export default function PreviaRecalculoExclusao({ empresaId, movimentoIds, class
   if (consulta.isError) {
     const recusa = mensagemRecusaRecalculo(consulta.error);
     return (
-      <div role="alert" className={`${base} text-red-800`} data-testid="previa-recalculo-erro">
+      <div role="alert" className={`${base} text-[var(--ds-erro)]`} data-testid="previa-recalculo-erro">
         {recusa ?? "Não foi possível calcular o efeito da exclusão agora. Ao confirmar, o servidor confere tudo de novo."}
       </div>
     );
@@ -43,13 +43,13 @@ export default function PreviaRecalculoExclusao({ empresaId, movimentoIds, class
   const r = resumoDaPrevia(/** @type {any[]} */ (consulta.data ?? []));
   return (
     <div className={base} data-testid="previa-recalculo" data-estado={r.estado}>
-      <p className={r.estado === "recusa" ? "text-red-800 font-medium" : "font-medium"} data-testid="previa-recalculo-mensagem">{r.mensagem}</p>
+      <p className={r.estado === "recusa" ? "text-[var(--ds-erro)] font-medium" : "font-medium"} data-testid="previa-recalculo-mensagem">{r.mensagem}</p>
       {r.estado === "recalcula" ? (
         <>
-          <p className="mt-1 text-[12px] text-[var(--mg-text-2,#475569)]">
+          <p className="mt-1 text-[12px] text-[var(--ds-texto-2)]">
             O custo médio é refeito na ordem em que os movimentos foram lançados; quantidades e preços de venda não mudam.
           </p>
-          <ul className="mt-2 divide-y divide-[var(--mg-border,#e2e8f0)]" data-testid="previa-recalculo-linhas">
+          <ul className="mt-2 divide-y divide-[var(--ds-linha)]" data-testid="previa-recalculo-linhas">
             {r.linhas.map((l) => (
               <li key={l.id} className="flex flex-wrap items-baseline justify-between gap-x-3 py-1" data-testid="previa-recalculo-linha">
                 <span className="min-w-0 break-words">Nº {l.numero} · {l.tipo}</span>
@@ -57,7 +57,7 @@ export default function PreviaRecalculoExclusao({ empresaId, movimentoIds, class
               </li>
             ))}
           </ul>
-          {r.mais ? <p className="mt-1 text-[12px] text-[var(--mg-text-2,#475569)]">e mais {r.mais}.</p> : null}
+          {r.mais ? <p className="mt-1 text-[12px] text-[var(--ds-texto-2)]">e mais {r.mais}.</p> : null}
         </>
       ) : null}
     </div>

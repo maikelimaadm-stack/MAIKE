@@ -36,7 +36,7 @@ export default function PainelConsumoBem({ aberto, empresaId, bem, onFechar }) {
   if (consulta.isLoading) corpo = <p role="status">Carregando consumo…</p>;
   else if (consulta.isError) {
     corpo = (
-      <div role="alert" className="text-red-800">
+      <div role="alert" className="text-[var(--ds-erro)]">
         <p>{mensagemErroAbastecimento(consulta.error, "Não foi possível ler o consumo do bem.")}</p>
         <button type="button" className={`${BOTAO_SECUNDARIO} mt-2`} onClick={() => consulta.refetch()}>
           Tentar novamente
@@ -50,7 +50,7 @@ export default function PainelConsumoBem({ aberto, empresaId, bem, onFechar }) {
       <div className="min-w-0 overflow-x-auto">
         <table className="w-full text-[12px]" data-testid="consumo-intervalos">
           <thead>
-            <tr className="text-left text-[var(--mg-text-2,#475569)]">
+            <tr className="text-left text-[var(--ds-texto-2)]">
               <th className="py-1 pr-2">Tanque</th>
               <th className="py-1 pr-2">De → até</th>
               <th className="py-1 pr-2 text-right">Intervalo</th>
@@ -60,7 +60,7 @@ export default function PainelConsumoBem({ aberto, empresaId, bem, onFechar }) {
           </thead>
           <tbody>
             {intervalos.map((/** @type {any} */ it) => (
-              <tr key={it.abastecimento_id} className="border-t border-slate-100" data-testid={`consumo-intervalo-${it.abastecimento_id}`}>
+              <tr key={it.abastecimento_id} className="border-t border-[var(--ds-linha)]" data-testid={`consumo-intervalo-${it.abastecimento_id}`}>
                 <td className="py-1 pr-2">{it.tanque?.identificador ?? "—"}</td>
                 <td className="py-1 pr-2">
                   {it.data_inicial ? formatarDiaAbastecimento(it.data_inicial) : "—"} → {formatarDiaAbastecimento(it.data_final)}
@@ -73,7 +73,7 @@ export default function PainelConsumoBem({ aberto, empresaId, bem, onFechar }) {
                       {formatarLeitura(it.valor)} {it.unidade_metrica}
                     </span>
                   ) : (
-                    <span className="text-[var(--mg-text-2,#475569)]" title={MOTIVO_CONSUMO[String(it.motivo ?? "")] ?? undefined}>
+                    <span className="text-[var(--ds-texto-2)]" title={MOTIVO_CONSUMO[String(it.motivo ?? "")] ?? undefined}>
                       dados insuficientes
                     </span>
                   )}

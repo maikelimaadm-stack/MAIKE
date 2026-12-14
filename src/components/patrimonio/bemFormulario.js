@@ -434,6 +434,9 @@ export const validarBem = (e, ctx) => {
   if (!lerDecimal(aq.valor_aquisicao, LIMITES_BEM.DINHEIRO).ok) erros['aquisicao.valor_aquisicao'] = 'Valor em reais, até 2 casas decimais';
   if (!lerDecimal(aq.custo_incorporacao, LIMITES_BEM.DINHEIRO).ok) erros['aquisicao.custo_incorporacao'] = 'Valor em reais, até 2 casas decimais';
   if (diaAntes(aq.data_disponibilidade, aq.data_aquisicao)) erros['aquisicao.data_disponibilidade'] = 'Não pode ser antes da aquisição';
+  // D-PROD-567: aquisição não é futura (hoje da fazenda) e a garantia não termina antes dela.
+  if (diaAntes(ctx?.hoje, aq.data_aquisicao)) erros['aquisicao.data_aquisicao'] = 'Não pode ser futura';
+  if (diaAntes(aq.garantia_ate, aq.data_aquisicao)) erros['aquisicao.garantia_ate'] = 'Garantia antes da aquisição';
 
   if (e.depreciacao.depreciavel) {
     if (e.propriedade !== 'PROPRIO') erros['depreciacao.depreciavel'] = 'Só bens próprios são depreciados: ajuste a propriedade ou desligue a depreciação';

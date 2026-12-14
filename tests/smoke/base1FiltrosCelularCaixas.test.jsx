@@ -171,20 +171,23 @@ describe("caixa de marcar à direita", () => {
     expect(onChange).toHaveBeenCalledWith(["fornecedor", "cliente", "outros"]);
   });
 
-  it("filtros do mapa: o texto vem antes e a caixa fica à direita", () => {
+  it("filtros do mapa (D-PROD-564): menu suspenso, o ✓ à esquerda das marcadas e o texto depois", () => {
     render(
-      <MapaFiltroSelecao value="todos" onChange={() => {}} aria-label="Sistema">
+      <MapaFiltroSelecao value={["cria"]} onChange={() => {}} aria-label="Sistema">
         <option value="todos">Todos</option>
         <option value="cria">Cria</option>
         <option value="recria">Recria</option>
       </MapaFiltroSelecao>,
     );
     fireEvent.click(screen.getByRole("combobox", { name: "Sistema" }));
-    const linhas = [...document.querySelectorAll(".mk-map-multi-options label")];
+    const linhas = within(screen.getByRole("menu", { name: "Sistema" })).getAllByRole("menuitemcheckbox");
     expect(linhas).toHaveLength(3);
     for (const l of linhas) {
-      expect(l.firstElementChild?.tagName).toBe("SPAN");
-      expect(l.lastElementChild).toHaveAttribute("type", "checkbox");
+      expect(l.firstElementChild).toHaveClass("mk-mapa-menu__marca");
+      expect(l.lastElementChild).toHaveClass("mk-mapa-menu__txt");
     }
+    expect(linhas.map((l) => l.getAttribute("aria-checked"))).toEqual(["false", "true", "false"]);
+    expect(linhas[1].querySelector(".mk-mapa-menu__marca svg")).not.toBeNull();
+    expect(linhas[0].querySelector(".mk-mapa-menu__marca svg")).toBeNull();
   });
 });

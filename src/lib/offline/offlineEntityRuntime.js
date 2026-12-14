@@ -30,6 +30,7 @@ import {
 } from "@/components/offline/IndexedDBManager";
 import { ApiError, API_ERROR_CODES, getApiErrorMessage } from "@/apis/_core/ApiError";
 import { classificarFalhaDeEnvio } from "@/lib/offline/sincronizacao/motorDeSincronizacao";
+import { naVezDaSincronia } from "@/lib/offline/sincronizacao/vezDaSincronia";
 import { eIdDoAparelho, novoIdDoAparelho } from "@/lib/offline/idDoAparelho";
 import { getOfflineTenant } from "@/lib/offline/offlineTenant";
 import { contadorDeCopiasDoAparelho } from "@/lib/offline/copiasDoAparelho";
@@ -972,7 +973,7 @@ export const createOfflineEntityAdapter = ({
               data: dados,
             });
             emitirMudancaDeFila();
-            if (estaOnline()) syncOfflineEntityQueue().catch(() => undefined);
+            if (estaOnline()) pedirPassadaNaVez();
             return registro;
           }
         }
@@ -1002,7 +1003,7 @@ export const createOfflineEntityAdapter = ({
             data: dados,
           });
           emitirMudancaDeFila();
-          syncOfflineEntityQueue().catch(() => undefined);
+          pedirPassadaNaVez();
         } else if (atualizacaoPendente?.ja_tentado || (atualizacaoPendente && doisEventos(dados, atualizacaoPendente.data))) {
           // D-PROD-387: as duas edições levam um evento do histórico: somadas, o evento da primeira sumiria.
           // D-PROD-342: a edição na fila já foi ao servidor sem resposta (pode já estar lá, mudando a versão). Juntar a
@@ -1211,6 +1212,17 @@ let pedidaDuranteAPassada = false;
  *
  * @param {(p: {current: number, total: number, item: object}) => void} [onProgress]
  */
+/**
+ * Passada da fila pedida POR FORA da sincronização (a edição que entrou atrás de outra ainda indo ao servidor, a
+ * volta da internet): entra na vez (`naVezDaSincronia`), como as passadas do motor e de `sincronizarTudo`. Antes ia
+ * direto e podia rodar no meio de uma baixa de dados: a baixa lia do servidor ANTES do envio e gravava a resposta
+ * DEPOIS dele, e o registro recém-enviado sumia do aparelho até a baixa seguinte (o defeito que a vez existe para
+ * evitar). Não espera a passada (quem pede não pode ficar preso atrás de uma baixa) e nunca lança.
+ */
+const pedirPassadaNaVez = () => {
+  naVezDaSincronia(() => syncOfflineEntityQueue()).catch(() => undefined);
+};
+
 export const syncOfflineEntityQueue = (onProgress) => {
   if (passadaDaFila) {
     pedidaDuranteAPassada = true;
@@ -1282,6 +1294,9 @@ const passarPelaFilaDeEntidades = async (onProgress) => {
     emOrdem
       .filter((item) => {
         if (item.operation !== "create") return false;
+        // Criação já retida numa passada anterior (qualquer motivo, menos a recusa do servidor): continua segurando
+        // quem a cita, mesmo que o motivo original não se repita nesta passada.
+        if (item.quarentena && item.quarentena.codigo !== CODIGO_RECUSADO_PELO_SERVIDOR) return true;
         const entrada = CATALOGO.get(item.entity_name);
         return Boolean(entrada) && (entrada.criacaoSomenteOnline || typeof entrada.operations.create !== "function");
       })
@@ -1363,6 +1378,17 @@ const passarPelaFilaDeEntidades = async (onProgress) => {
       await storage.removerDaFila(item.id);
       descartados += 1;
       emitirMudancaDeFila();
+      continue;
+    }
+
+    if (item.quarentena) {
+      // Já retido numa passada anterior (exclusão só com internet, operação que a porta não tem, criação só online,
+      // dependência de uma criação retida): espera a pessoa ("Excluir" na janela Sincronização) e NUNCA é enviado.
+      // Antes cada passada refazia as contas do zero: quando a condição sumia (ex.: a pessoa excluiu a criação retida
+      // da qual ele dependia), o item retido subia citando um registro que não existe.
+      if (item.operation === "update") edicoesRecusadas.add(chaveDaEdicao(item));
+      if (item.quarentena.codigo === API_ERROR_CODES.OFFLINE_DELETE_QUARANTINED) quarentenados += 1;
+      else retidos += 1;
       continue;
     }
 
@@ -1776,7 +1802,7 @@ export const instalarSincronizacaoAoVoltarOnline = () => {
   listenerInstalado = true;
   window.addEventListener("online", () => {
     window.setTimeout(() => {
-      syncOfflineEntityQueue();
+      pedirPassadaNaVez();
     }, 1000);
   });
 };

@@ -404,21 +404,21 @@ export default function SelecaoDepositoMapa({ cochoCoords, depositoSelecionadoId
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-white">
+    <div className="fixed inset-0 z-50 bg-[var(--ds-superficie)]">
       <div className="relative h-full w-full">
-        <div ref={mapRef} data-testid="deposito-map" className="absolute inset-0 bg-slate-200 touch-manipulation" />
+        <div ref={mapRef} data-testid="deposito-map" className="absolute inset-0 bg-[var(--ds-superficie-3)] touch-manipulation" />
 
         {!mapReady && !mapError && (
           <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/70 pointer-events-none">
-            <span className="text-sm font-semibold text-slate-700">Carregando mapa…</span>
+            <span className="text-sm font-semibold text-[var(--ds-texto)]">Carregando mapa…</span>
           </div>
         )}
 
         {mapError && (
-          <div role="alert" className="absolute inset-x-4 top-1/3 z-30 mx-auto max-w-md space-y-2 rounded-lg bg-white p-4 shadow-lg">
-            <p className="text-sm font-semibold text-slate-900">Mapa indisponível</p>
-            <p className="text-xs text-slate-600">{mapError}</p>
-            <Button type="button" onClick={retryMap} className="h-9 w-full bg-emerald-600 hover:bg-emerald-700">
+          <div role="alert" className="absolute inset-x-4 top-1/3 z-30 mx-auto max-w-md space-y-2 rounded-[var(--ds-r-campo)] bg-[var(--ds-superficie)] p-4 shadow-[var(--ds-s2)]">
+            <p className="text-sm font-semibold text-[var(--ds-texto)]">Mapa indisponível</p>
+            <p className="text-xs text-[var(--ds-texto-2)]">{mapError}</p>
+            <Button type="button" onClick={retryMap} className="w-full">
               Tentar novamente
             </Button>
           </div>
@@ -429,35 +429,35 @@ export default function SelecaoDepositoMapa({ cochoCoords, depositoSelecionadoId
           variant="secondary"
           size="icon"
           aria-label="Fechar seleção de depósito"
-          className="ds-botao--mapa absolute left-4 z-20 h-12 w-12 rounded-full bg-white/90 shadow-lg backdrop-blur-sm hover:bg-white ds-cor-cheia max-md:bg-[var(--ds-superficie)] max-md:backdrop-blur-none"
+          className="ds-botao--mapa absolute left-4 z-20 h-12 w-12 rounded-full bg-white/90 shadow-[var(--ds-s2)] backdrop-blur-sm hover:bg-[var(--ds-superficie)] ds-cor-cheia max-md:bg-[var(--ds-superficie)] max-md:backdrop-blur-none"
           style={{ top: "max(1rem, env(safe-area-inset-top))" }}
         >
-          <X className="h-6 w-6 text-slate-700" />
+          <X className="h-6 w-6 text-[var(--ds-texto)]" />
         </Button>
 
         <div
-          className="absolute right-4 z-20 w-[min(280px,calc(100vw-6rem))] max-h-[50vh] space-y-2 overflow-y-auto rounded-xl border bg-white/95 p-3 shadow-xl backdrop-blur-sm ds-cor-cheia max-md:bg-[var(--ds-superficie)] max-md:backdrop-blur-none"
+          className="absolute right-4 z-20 w-[min(280px,calc(100vw-6rem))] max-h-[50vh] space-y-2 overflow-y-auto rounded-[var(--ds-r-campo)] border bg-white/95 p-3 shadow-[var(--ds-s2)] backdrop-blur-sm ds-cor-cheia max-md:bg-[var(--ds-superficie)] max-md:backdrop-blur-none"
           style={{ top: "max(1rem, env(safe-area-inset-top))" }}
         >
           <div>
-            <p className="text-xs font-bold uppercase text-slate-900">Selecionar depósito no mapa</p>
-            <p className="text-[11px] text-slate-600">Toque em um depósito para vincular ao cocho.</p>
+            <p className="text-xs font-bold uppercase text-[var(--ds-texto)]">Selecionar depósito no mapa</p>
+            <p className="text-xs text-[var(--ds-texto-2)]">Toque em um depósito para vincular ao cocho.</p>
           </div>
 
-          <div className="space-y-1 rounded-lg border border-slate-200 bg-[#FAFCFE] p-2 text-xs">
-            <div className="flex items-center gap-2 text-slate-700"><span className="h-2 w-2 rounded-full bg-emerald-600" /> Cocho</div>
-            <div className="flex items-center gap-2 text-slate-700"><span className="h-2 w-2 rounded-full bg-red-600" /> Depósitos</div>
-            <div className="flex items-center gap-2 text-slate-700"><span className="h-2 w-2 rounded-full bg-blue-600" /> Selecionado</div>
+          <div className="space-y-1 rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] bg-[var(--ds-superficie-2)] p-2 text-xs">
+            <div className="flex items-center gap-2 text-[var(--ds-texto)]"><span className="h-2 w-2 rounded-full bg-emerald-600" /> Cocho</div>
+            <div className="flex items-center gap-2 text-[var(--ds-texto)]"><span className="h-2 w-2 rounded-full bg-red-600" /> Depósitos</div>
+            <div className="flex items-center gap-2 text-[var(--ds-texto)]"><span className="h-2 w-2 rounded-full bg-blue-600" /> Selecionado</div>
           </div>
 
           {!cochoEstavel && (
-            <p className="text-[11px] text-amber-800">Cocho sem coordenada válida — distância indisponível.</p>
+            <p className="text-xs text-[var(--ds-aviso-texto)]">Cocho sem coordenada válida — distância indisponível.</p>
           )}
 
-          {carregandoDados && <p className="text-[11px] text-slate-600">Carregando depósitos…</p>}
+          {carregandoDados && <p className="text-xs text-[var(--ds-texto-2)]">Carregando depósitos…</p>}
 
           {erroDados && (
-            <div role="alert" className="space-y-1 rounded-lg border border-red-200 bg-red-50 p-2 text-xs text-red-800">
+            <div role="alert" className="space-y-1 rounded-[var(--ds-r-campo)] border border-[var(--ds-erro-borda)] bg-[var(--ds-erro-fundo)] p-2 text-xs text-[var(--ds-erro)]">
               <p>Falha ao carregar depósitos.</p>
               <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={retryDados}>
                 Tentar novamente
@@ -466,37 +466,36 @@ export default function SelecaoDepositoMapa({ cochoCoords, depositoSelecionadoId
           )}
 
           {!carregandoDados && !erroDados && depositos.length === 0 && (
-            <p className="text-[11px] text-slate-600">Nenhum depósito ativo com coordenadas nesta empresa.</p>
+            <p className="text-xs text-[var(--ds-texto-2)]">Nenhum depósito ativo com coordenadas nesta empresa.</p>
           )}
 
           {depositoSelecionadoId != null && depositoSelecionadoId !== "" && !depositoSelecionado && !carregandoDados && !erroDados && (
-            <p data-testid="deposito-obsoleto" className="text-[11px] text-amber-800">
+            <p data-testid="deposito-obsoleto" className="text-xs text-[var(--ds-aviso-texto)]">
               O depósito vinculado não está disponível nesta empresa. Selecione um depósito no mapa.
             </p>
           )}
 
           {depositoEmDestaque && (
-            <div data-testid="deposito-destaque" className="space-y-1 rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs">
-              <div className="font-semibold text-amber-900">{depositoEmDestaque.nome_ponto}</div>
+            <div data-testid="deposito-destaque" className="space-y-1 rounded-[var(--ds-r-campo)] border border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] p-2 text-xs">
+              <div className="font-semibold text-[var(--ds-aviso-texto)]">{depositoEmDestaque.nome_ponto}</div>
               {distanciaMetros !== null && (
-                <div className="text-amber-800">Distância: {formatDistanciaMetros(distanciaMetros)}</div>
+                <div className="text-[var(--ds-aviso-texto)]">Distância: {formatDistanciaMetros(distanciaMetros)}</div>
               )}
             </div>
           )}
 
-          {satNote ? <p className="text-[10px] text-slate-500">{satNote}</p> : null}
+          {satNote ? <p className="text-xs text-[var(--ds-texto-2)]">{satNote}</p> : null}
         </div>
 
         <div
-          className="absolute left-1/2 z-20 -translate-x-1/2 rounded-full border bg-white/95 px-3 py-2 shadow-xl backdrop-blur-sm ds-cor-cheia max-md:bg-[var(--ds-superficie)] max-md:backdrop-blur-none"
+          className="absolute left-1/2 z-20 -translate-x-1/2 rounded-full border bg-white/95 px-3 py-2 shadow-[var(--ds-s2)] backdrop-blur-sm ds-cor-cheia max-md:bg-[var(--ds-superficie)] max-md:backdrop-blur-none"
           style={{ bottom: "max(1.5rem, env(safe-area-inset-bottom))" }}
         >
           <div className="flex items-center gap-2">
-            <Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={onClose}>Cancelar</Button>
+            <Button type="button" variant="outline" size="sm" onClick={onClose}>Cancelar</Button>
             <Button
               type="button"
               size="sm"
-              className="h-8 bg-emerald-600 text-xs text-white hover:bg-emerald-700"
               disabled={!depositoSelecionado || carregandoDados || erroDados}
               onClick={onClose}
             >

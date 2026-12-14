@@ -1,7 +1,8 @@
 import React from "react";
 import CampoLotes from "@/components/estoque/CampoLotes";
+import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
 
-const CTL = "h-10 w-full min-w-0 rounded-md border border-[var(--mg-divider,#cbd5e1)] bg-white px-3 text-[14px] outline-none focus:border-emerald-500";
+const CTL = "h-10 w-full min-w-0 rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] px-3 text-[14px] outline-none focus:border-[var(--ds-acento)]";
 
 const quantidade = (/** @type {unknown} */ v) => {
   const n = Number(v);
@@ -18,24 +19,26 @@ const quantidade = (/** @type {unknown} */ v) => {
  * @param {{
  *   empresaId: string|null|undefined, direcao: string, efeitos: any[], estado: Record<string|number, any>,
  *   onMudar: (itemOrdem: number, patch: Record<string, unknown>) => void, desabilitado?: boolean, pendencia?: string,
- *   aviso?: string,
+ *   aviso?: string, hoje?: string,
  * }} props
  * D-PROD-306 (retificação por substituição): `aviso` é uma linha sob o título (de onde vieram os campos); na venda,
  * `efeito.devolvidos` (`[{ lote_id, quantidade }]`) são as fatias que a versão anterior baixou e o estorno devolve.
+ * D-PROD-568: a validade é o seletor de data padrão (dd/mm/aaaa; data do sistema no iPhone). Com `hoje` (dia da fazenda),
+ * a validade já passada ganha um aviso embaixo — só aviso: quem decide é o servidor.
  */
-export default function LotesDaConfirmacao({ empresaId, direcao, efeitos, estado, onMudar, desabilitado = false, pendencia = "", aviso = "" }) {
+export default function LotesDaConfirmacao({ empresaId, direcao, efeitos, estado, onMudar, desabilitado = false, pendencia = "", aviso = "", hoje = "" }) {
   const comLote = (efeitos ?? []).filter((e) => e?.controla_lote);
   if (!comLote.length) return null;
   const compra = direcao === "PAGAR";
   return (
-    <section className="space-y-2 rounded-md border border-[var(--mg-divider,#cbd5e1)] p-3 text-[13px]" data-testid="confirmacao-lotes">
+    <section className="space-y-2 rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] p-3 text-[13px]" data-testid="confirmacao-lotes">
       <p className="font-semibold">{compra ? "Lote da compra" : "Lote da venda"}</p>
-      {aviso ? <p className="text-[12px] text-[var(--mg-text-2,#475569)]" data-testid="confirmacao-lotes-aviso">{aviso}</p> : null}
+      {aviso ? <p className="text-[12px] text-[var(--ds-texto-2)]" data-testid="confirmacao-lotes-aviso">{aviso}</p> : null}
       {comLote.map((e) => {
         const n = e.item_ordem;
         const s = estado?.[n] ?? {};
         const titulo = (
-          <p className="text-[12px] text-[var(--mg-text-2,#475569)]">
+          <p className="text-[12px] text-[var(--ds-texto-2)]">
             Item {n} · {e.produto_nome || "Produto"} · {quantidade(e.kg)} em {e.local_nome || "depósito"}
           </p>
         );
@@ -59,15 +62,19 @@ export default function LotesDaConfirmacao({ empresaId, direcao, efeitos, estado
                 </label>
                 <label className="min-w-0 text-[12px]">
                   Validade{e.controla_validade ? " *" : ""}
-                  <input
-                    type="date"
+                  <B1DatePicker
                     className={CTL}
                     value={s.validade ?? ""}
                     disabled={desabilitado}
-                    onChange={(ev) => onMudar(n, { validade: ev.target.value })}
+                    onChange={(iso) => onMudar(n, { validade: iso })}
                     aria-label={`Validade do item ${n}`}
                     data-testid={`confirmacao-lote-${n}-validade`}
                   />
+                  {hoje && s.validade && s.validade < hoje ? (
+                    <span className="mt-1 block text-[var(--ds-aviso-texto)]" role="status" data-testid={`confirmacao-lote-${n}-validade-vencida`}>
+                      Esta validade já passou.
+                    </span>
+                  ) : null}
                 </label>
               </div>
             </div>
@@ -95,7 +102,7 @@ export default function LotesDaConfirmacao({ empresaId, direcao, efeitos, estado
         );
       })}
       {pendencia ? (
-        <p className="text-[12px] text-red-700" role="alert" data-testid="confirmacao-lotes-pendencia">{pendencia}</p>
+        <p className="text-[12px] text-[var(--ds-erro)]" role="alert" data-testid="confirmacao-lotes-pendencia">{pendencia}</p>
       ) : null}
     </section>
   );

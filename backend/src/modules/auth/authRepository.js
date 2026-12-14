@@ -112,3 +112,15 @@ export const buscarPapelTenant = async (clienteId, usuarioId) => {
   });
   return usuario?.papel_tenant ?? null;
 };
+
+/**
+ * Papel e nome da conta ativa, para `/auth/contexto` (a interface mostra o nome no topo e em Minha conta).
+ * Mesmo filtro de `buscarPapelTenant`: tenant e usuário vêm do token.
+ */
+export const buscarPapelENomeTenant = async (clienteId, usuarioId) => {
+  const prisma = getPrismaClient();
+  return prisma.usuario.findFirst({
+    where: { id: usuarioId, cliente_id: clienteId, ativo: true },
+    select: { papel_tenant: true, nome: true },
+  });
+};

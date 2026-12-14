@@ -1,22 +1,34 @@
 import React from "react";
-import {
-  MoreHorizontal,
-  ArrowUp,
-  ArrowDown,
-  Filter,
-  FilterX,
-  Scaling,
-  PanelLeft,
-  EyeOff,
-} from "lucide-react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { cn } from "@/lib/utils";
 import { MIN_COL_WIDTH } from "@/lib/cadastroBase1ColumnPrefs";
 import { fonteDaCelula, medirLarguraColuna } from "@/lib/larguraColuna";
-import { B1Popover, MenuList, MgCheck } from "./Base1Ui";
-import { trocaJanela } from "./janelaUnica";
+import { MgCheck } from "./Base1Ui";
+import MenuSuspenso from "@/components/common/MenuSuspenso";
 import { selectClickOf, ehToqueDuplo, useBlockNativeTextSelection } from "./selectClick";
 import { usePortalComprasSkin } from "./portalComprasSkinContext";
+import { travarRolagemNumSentido } from "@/lib/nativo/rolagemNumSentido";
+import { ICONE_DA_ACAO, sfDaAcao } from "@/lib/icones/iconesDoSistema";
+
+// D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
+const MoreHorizontal = ICONE_DA_ACAO.maisOpcoes.web;
+const ArrowUp = ICONE_DA_ACAO.ordenarCrescente.web;
+const ArrowDown = ICONE_DA_ACAO.ordenarDecrescente.web;
+const Filter = ICONE_DA_ACAO.filtrar.web;
+const FilterX = ICONE_DA_ACAO.limparFiltros.web;
+const Scaling = ICONE_DA_ACAO.autoAjustarColuna.web;
+const PanelLeft = ICONE_DA_ACAO.congelarColunas.web;
+const EyeOff = ICONE_DA_ACAO.ocultarColuna.web;
+
+/** O símbolo do sistema de cada linha do menu "…" do cabeçalho (o pop-up do iPhone desenha o ícone por ele). */
+const SIMBOLO_DO_MENU_DA_COLUNA = Object.freeze({
+  // D-PROD-565: da biblioteca única de ícones.
+  filter: sfDaAcao("filtrar"),
+  "clear-filter": sfDaAcao("limparFiltros"),
+  fit: sfDaAcao("ajustarColuna"),
+  freeze: sfDaAcao("fixarColuna"),
+  hide: sfDaAcao("ocultarColuna"),
+});
 
 /** Caixa de marcar da grade: 18px, como no design (D-PROD-164). */
 const CAIXA_DA_GRADE = Object.freeze({ width: 18, height: 18 });
@@ -34,6 +46,13 @@ const estiloLinhaVazia = (altura) =>
 const VIRTUALIZE_FROM = 80;
 
 export const SELECT_COLUMN_WIDTH = 36;
+
+/**
+ * Coluna de número (D-PROD-532): alinhada à direita ou marcada como número. Ganha `b1-td--num`/`b1-th--num`, que a
+ * tabela padrão (ds-tabela-registro-d532.css) põe à direita com algarismos de mesma largura.
+ * @param {{ align?: string; numero?: boolean }} c
+ */
+export const ehColunaDeNumero = (c) => Boolean(c.numero) || c.align === "right";
 /** Célula de seleção com o botão ⚡ das ações da linha (D-PROD-232): caixa + botão (cabeçalho: caixa + "Ações"). */
 export const SELECT_COLUMN_WIDTH_ACOES = 84;
 
@@ -41,7 +60,7 @@ export const SELECT_COLUMN_WIDTH_ACOES = 84;
  * Grade Modelo Base1 (referência CONTROLE-DE-ESTOQUE / frota equipamentos).
  *
  * @param {object} props
- * @param {Array<{ key: string; label: string; sortable?: boolean; align?: string; width?: number; pinned?: 'left'; papel?: 'titulo' | 'codigo'; render?: (r: object) => import('react').ReactNode; text?: (r: object) => string }>} props.columns
+ * @param {Array<{ key: string; label: string; sortable?: boolean; align?: string; width?: number; pinned?: 'left'; papel?: 'titulo' | 'codigo'; numero?: boolean; render?: (r: object) => import('react').ReactNode; text?: (r: object) => string }>} props.columns
  * @param {object[]} props.rows
  * @param {boolean} [props.loading]
  * @param {{ key: string; dir: 'asc'|'desc' }} [props.sort]
@@ -115,10 +134,13 @@ export default function Base1Grid({
   const ths = React.useRef({});
   const trs = React.useRef({});
   const [lefts, setLefts] = React.useState({});
-  const [menuFor, setMenuFor] = React.useState(null);
   let pinnedCount = 0;
   while (pinnedCount < columns.length && columns[pinnedCount]?.pinned === "left") pinnedCount++;
-  const frozenCount = Math.max(0, Math.min(Math.max(frozen, pinnedCount), columns.length));
+  // D-PROD-527: no celular, no máximo uma coluna fixa além da seleção; com mais, sobrava só uma faixa estreita para
+  // rolar para o lado e a tabela parecia travada.
+  const celular =
+    typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 639px)").matches;
+  const frozenCount = Math.max(0, Math.min(Math.max(frozen, pinnedCount), columns.length, celular ? 1 : columns.length));
   const selectCongelado = colunaSelecao && (selecaoSticky || frozenCount > 0);
   const comAcoes = colunaSelecao && typeof renderAcoesDaLinha === "function";
   const leftBase = selectCongelado ? (comAcoes ? SELECT_COLUMN_WIDTH_ACOES : SELECT_COLUMN_WIDTH) : 0;
@@ -186,8 +208,8 @@ export default function Base1Grid({
   };
 
   const escolherNoMenu = (k, c, i, fitOn, isAnchor) => {
-    setMenuFor(null);
     if (k === "filter") onFilter?.(c.key);
+    if (k === "clear-filter") onClearFilter?.(c.key);
     if (k === "fit") aplicarAutoAjuste(c, i, fitOn);
     if (k === "freeze") onFreeze?.(isAnchor ? 0 : i + 1);
     if (k === "hide") onHide?.(c.key);
@@ -265,13 +287,15 @@ export default function Base1Grid({
     window.addEventListener("mouseup", up);
   };
 
-  const stickyBg = (on, ri) =>
-    on ? "var(--mg-selection-bg)" : ri % 2 === 1 ? "var(--mg-row-alt)" : "#fff";
+  // D-PROD-532: sem listras; a coluna presa tem o fundo da linha (branco, ou o verde claro quando marcada).
+  const stickyBg = (on) => (on ? "var(--mg-selection-bg)" : "var(--ds-superficie)");
 
   const abrirFiltroDireto = referenceHeaders && onFilter && !referenceExtendedColumnMenu;
 
   const scrollRef = React.useRef(/** @type {HTMLDivElement|null} */ (null));
   useBlockNativeTextSelection(scrollRef);
+  // D-PROD-559: no celular, arrastar para o lado não sobe nem desce a tabela (um sentido por toque).
+  React.useEffect(() => travarRolagemNumSentido(scrollRef.current), []);
   const virtualizar = !loading && rows.length >= VIRTUALIZE_FROM && typeof renderDetalheDaLinha !== "function";
   const rowVirtualizer = useVirtualizer({
     count: virtualizar ? rows.length : 0,
@@ -328,7 +352,7 @@ export default function Base1Grid({
         {colunaSelecao ? (
           <td
             className={cn("td-select", comAcoes && "td-select--acoes", selectCongelado && "sticky left-0 z-[2]")}
-            style={selectCongelado ? { background: stickyBg(on, ri) } : undefined}
+            style={selectCongelado ? { background: stickyBg(on) } : undefined}
             onClick={(e) => e.stopPropagation()}
             onDoubleClick={(e) => e.stopPropagation()}
           >
@@ -352,7 +376,7 @@ export default function Base1Grid({
               style={{
                 ...(c.width ? { width: c.width, minWidth: c.width, maxWidth: c.width } : {}),
                 ...(isFrozen
-                  ? { left: lefts[c.key] ?? leftBase, zIndex: 2, background: stickyBg(on, ri) }
+                  ? { left: lefts[c.key] ?? leftBase, zIndex: 2, background: stickyBg(on) }
                   : {}),
               }}
               className={cn(
@@ -360,6 +384,7 @@ export default function Base1Grid({
                 isFrozen && "is-frozen",
                 i === frozenCount - 1 && frozenCount > 0 && "is-frozen-anchor",
                 c.align === "right" && "!text-right tabular-nums",
+                ehColunaDeNumero(c) && "b1-td--num",
                 c.align === "center" && "text-center",
                 c.papel === "titulo" && "b1-td--nome",
                 c.papel === "codigo" && "b1-td--cod",
@@ -416,7 +441,10 @@ export default function Base1Grid({
                   : "Congelar coluna";
               const itens = [
                 ...(onFilter
-                  ? [{ key: "filter", label: "Abrir filtro avançado", icon: <Filter className="h-4 w-4" /> }]
+                  ? [{ key: "filter", label: abrirFiltroDireto ? "Filtrar" : "Abrir filtro avançado", icon: <Filter className="h-4 w-4" /> }]
+                  : []),
+                ...(onFilter && filterOn && onClearFilter
+                  ? [{ key: "clear-filter", label: "Limpar filtro", icon: <FilterX className="h-4 w-4" /> }]
                   : []),
                 ...(onAutoFit
                   ? [
@@ -439,7 +467,18 @@ export default function Base1Grid({
                 ...(onHide && columns.length > 1
                   ? [{ key: "hide", label: "Ocultar coluna", icon: <EyeOff className="h-4 w-4" /> }]
                   : []),
-              ];
+              ].filter((it) => !abrirFiltroDireto || it.key === "filter" || it.key === "clear-filter");
+              /** @type {import("@/lib/nativo/topoNativoIos").ItemDeMenu[]} */
+              const menuDaColuna = itens.length
+                ? [
+                    {
+                      id: `col:${c.key}`,
+                      titulo: "",
+                      emLinha: true,
+                      filhos: itens.map((it) => ({ id: it.key, titulo: it.label, simbolo: SIMBOLO_DO_MENU_DA_COLUNA[it.key] })),
+                    },
+                  ]
+                : [];
               return (
                 <th
                   key={c.key}
@@ -455,6 +494,7 @@ export default function Base1Grid({
                     isFrozen && "is-frozen",
                     isAnchor && "is-frozen-anchor",
                     c.align === "right" && "!text-right",
+                    ehColunaDeNumero(c) && "b1-th--num",
                   )}
                 >
                   <div className="flex h-[30px] items-center gap-1">
@@ -522,39 +562,23 @@ export default function Base1Grid({
                         ) : null}
                       </span>
                     ) : null}
-                    {abrirFiltroDireto ? (
-                      <button
-                        type="button"
-                        data-b1-col-menu={c.key}
-                        aria-label={`Abrir filtro da coluna ${c.label}`}
-                        aria-haspopup="menu"
+                    {menuDaColuna.length ? (
+                      // D-PROD-564: o "…" do cabeçalho abre o menu suspenso padrão (o do "Mais opções"): no iPhone o
+                      // pop-up do sistema, no resto o da página. "Filtrar" abre a janela do filtro presa ao botão.
+                      <MenuSuspenso
+                        menu={{
+                          itens: menuDaColuna,
+                          aoEscolher: (id) => escolherNoMenu(id, c, i, fitOn, isAnchor),
+                          iconeDe: (id) => itens.find((it) => it.key === id)?.icon ?? null,
+                        }}
+                        rotulo={abrirFiltroDireto ? `Abrir filtro da coluna ${c.label}` : `Abrir menu da coluna ${c.label}`}
+                        titulo={c.label}
+                        alinhar="start"
                         className={cn("th-menu", filterOn && "is-on")}
-                        onClick={() => onFilter(c.key)}
-                      >
-                        <MoreHorizontal className="h-3 w-3" strokeWidth={2.25} />
-                      </button>
-                    ) : itens.length ? (
-                      <B1Popover
-                        className={cn("w-52 p-1", portalSkin && "b1-portal-compras")}
-                        align="start"
-                        open={menuFor === c.key}
-                        onOpenChange={(o) => setMenuFor((m) => trocaJanela(m, c.key, o))}
-                        trigger={
-                          <button
-                            type="button"
-                            data-b1-col-menu={c.key}
-                            aria-label={`Abrir menu da coluna ${c.label}`}
-                            className="th-menu"
-                          >
-                            <MoreHorizontal className="h-3 w-3" strokeWidth={2.25} />
-                          </button>
-                        }
-                      >
-                        <MenuList
-                          onPick={(k) => escolherNoMenu(k, c, i, fitOn, isAnchor)}
-                          items={itens}
-                        />
-                      </B1Popover>
+                        classeDoMenu={cn("b1-col-menu", portalSkin && "b1-portal-compras")}
+                        botaoProps={{ "data-b1-col-menu": c.key }}
+                        icone={<MoreHorizontal className="h-3 w-3" strokeWidth={2.25} />}
+                      />
                     ) : null}
                   </div>
                   <span

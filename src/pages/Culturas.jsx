@@ -8,6 +8,7 @@ import {
   notifyWarning,
 } from "@/lib/maikeNotify";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
+import { confirmar } from "@/lib/maikeConfirmar";
 import CadastroBase1Screen from "@/components/cadastro/base1/CadastroBase1Screen";
 import { AvisoGestao } from "@/components/gestao/GestaoFormParts";
 import FormularioCultura, { FORMULARIO_CULTURA_ID } from "@/components/culturas/FormularioCultura";
@@ -27,6 +28,7 @@ import {
 } from "@/services/culturaCadastroService";
 import { useCadastroBase1FullListController } from "@/hooks/useCadastroBase1FullListController";
 import { useEmpresaRealSelecionadaId } from "@/hooks/useGestaoSessao";
+import { useAcoesDaTela } from "@/components/processos-area/useAcoesDaTela";
 
 const QUERY_RAIZ = "culturas";
 
@@ -45,7 +47,12 @@ export default function Culturas() {
   const empresaId = useEmpresaRealSelecionadaId();
   const submitRef = useRef(/** @type {(data: object) => void} */ (() => {}));
   const deleteRef = useRef(/** @type {(ids: string[]) => void} */ (() => {}));
+  // D-PROD-567: os botões de gravar seguem a permissão da tela (`pec-culturas`, a mesma guarda do servidor).
+  const acoesDaConta = useAcoesDaTela("pec-culturas");
   const podeGravar = Boolean(empresaId);
+  const podeCriar = podeGravar && acoesDaConta.criar;
+  const podeEditar = podeGravar && acoesDaConta.editar;
+  const podeExcluir = podeGravar && acoesDaConta.excluir;
 
   const fetchAll = useCallback(() => listarCulturas(/** @type {string} */ (empresaId)), [empresaId]);
 
@@ -230,15 +237,26 @@ export default function Culturas() {
 
   const saving = createMutation.isPending || updateMutation.isPending;
 
+  // D-PROD-568: o toque grava em lote, então pergunta antes e diz o que faz (a explicação não fica só no passar do mouse).
+  const pedirListaReferencia = async () => {
+    if (listaReferenciaMutation.isPending || !empresaId) return;
+    const ok = await confirmar({
+      titulo: "Incluir lista de referência",
+      descricao: "Inclui as forrageiras de referência que ainda não estão cadastradas nesta fazenda.",
+      textoConfirmar: "Incluir",
+    });
+    if (ok) listaReferenciaMutation.mutate({ empresaId: /** @type {string} */ (empresaId) });
+  };
+
   const botaoListaReferencia =
-    podeGravar && !controller.showForm ? (
+    // D-PROD-567: incluir a lista cria registros: exige criar (novo ou salvar), como o servidor.
+    podeCriar && !controller.showForm ? (
       <button
         type="button"
         className="tb-btn tb-btn-gray inline-flex items-center gap-1"
         data-testid="culturas-lista-referencia"
         disabled={listaReferenciaMutation.isPending}
-        title="Inclui as forrageiras de referência que ainda não estão cadastradas nesta fazenda"
-        onClick={() => listaReferenciaMutation.mutate({ empresaId: /** @type {string} */ (empresaId) })}
+        onClick={pedirListaReferencia}
       >
         {listaReferenciaMutation.isPending ? "Incluindo…" : "Incluir lista de referência"}
       </button>
@@ -246,14 +264,14 @@ export default function Culturas() {
 
   // D-PROD-491: no celular o mesmo botão vai para o menu "⋯" do cabeçalho.
   const listaReferenciaNoMenu =
-    podeGravar && !controller.showForm
+    podeCriar && !controller.showForm
       ? [
           {
             key: "lista-referencia",
             label: listaReferenciaMutation.isPending ? "Incluindo…" : "Incluir lista de referência",
             simbolo: "text.badge.plus",
             disabled: listaReferenciaMutation.isPending,
-            onSelect: () => listaReferenciaMutation.mutate({ empresaId: /** @type {string} */ (empresaId) }),
+            onSelect: pedirListaReferencia,
           },
         ]
       : [];
@@ -287,10 +305,11 @@ export default function Culturas() {
       recordCode={controller.showForm && /** @type {any} */ (controller.editingItem)?.codigo ? String(/** @type {any} */ (controller.editingItem).codigo) : undefined}
       extraToolbar={botaoListaReferencia}
       extraToolbarNoMenu={listaReferenciaNoMenu}
-      showCreate={podeGravar}
-      showDuplicate={podeGravar}
-      showEdit={podeGravar}
-      showDelete={podeGravar}
+      permissaoExplicita
+      showCreate={podeCriar}
+      showDuplicate={podeCriar}
+      showEdit={podeEditar}
+      showDelete={podeExcluir}
       deleteDialog={{
         title: "Confirmar exclusão",
         descriptionOne: "Deseja realmente excluir esta cultura?",

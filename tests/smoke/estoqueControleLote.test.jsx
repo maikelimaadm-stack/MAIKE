@@ -48,20 +48,17 @@ function Linha({ inicial, aoMudar }) {
 }
 
 describe('D-PROD-282 — campo "Lote" da saída', () => {
-  it('sugere o que vence primeiro (o vencido entra), avisa "Lote vencido em 01/06" e pede confirmação; escolher e dividir monta o corpo', async () => {
+  it('sugere o que vence primeiro (o vencido entra sem confirmação, D-PROD-550); escolher e dividir monta o corpo', async () => {
     let ultima = null;
     comQuery(<Linha inicial={{ produto: PRODUTO, deposito: { id: 'l1' }, unidade: 'KG', quantidade: '20', lotes: null }} aoMudar={(l) => { ultima = l; }} />);
     const sugestao = await screen.findByTestId('lotes-sugestao');
     expect(sugestao.textContent).toContain('VELHO');
     expect(sugestao.textContent).toContain('B');
-    expect((await screen.findByTestId('lotes-vencido')).textContent).toContain('Lote vencido em 01/06');
     await waitFor(() => expect(ultima?.loteVencido).toBe(true));
-    // Sem confirmar, o formulário recusa.
+    expect(screen.queryByTestId('lotes-vencido')).toBeNull();
+    // D-PROD-550: o vencido não bloqueia o formulário.
     const form = { motivo: { id: 'm' }, data_saida: '2027-06-15', itens: [ultima] };
-    expect(validarFormularioSaida(form, '2027-06-15').erros['itens.0.lotes']).toBe('Confirme o uso do lote vencido.');
-    fireEvent.click(screen.getByTestId('lotes-confirma-vencido'));
-    await waitFor(() => expect(ultima.confirmaVencido).toBe(true));
-    expect(validarFormularioSaida({ ...form, itens: [ultima] }, '2027-06-15').erros['itens.0.lotes']).toBeUndefined();
+    expect(validarFormularioSaida(form, '2027-06-15').erros['itens.0.lotes']).toBeUndefined();
     // Sem escolha manual, o corpo não leva `lotes` (o servidor aplica o FEFO).
     expect(corpoDosLotes(ultima)).toEqual({});
 

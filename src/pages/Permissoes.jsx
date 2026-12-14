@@ -23,6 +23,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { isUsuariosListagemRestrita } from "@/lib/usuariosListQuery";
 import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
 import { confirmarExclusao } from "@/lib/maikeConfirmar";
+import { podeImprimirEExportar } from "@/lib/nativo/imprimirEExportar";
 
 export default function Permissoes() {
   const [showForm, setShowForm] = useState(false);
@@ -63,14 +64,32 @@ export default function Permissoes() {
     },
   });
 
-  const { data: permissoes = [] } = useQuery({
+  const {
+    data: permissoes = [],
+    status: permissoesStatus,
+    error: permissoesQueryError,
+    isFetching: permissoesFetching,
+    refetch: refetchPermissoes,
+  } = useQuery({
     queryKey: ["permissoes", sessaoKey],
     queryFn: () => listarPermissoes(),
   });
+  // D-PROD-539: sem a lista do servidor, `[]` faria a ficha abrir tudo bloqueado e o
+  // "Salvar" criar uma segunda permissão em vez de atualizar a existente.
+  const permissoesProntas = permissoesStatus === "success";
+  const AVISO_PERMISSOES_CARREGANDO = "Aguarde: as permissões ainda estão carregando.";
+  const avisarPermissoesNaoProntas = () => {
+    toast.error(
+      permissoesStatus === "error"
+        ? "Não foi possível carregar as permissões. Toque em Tentar novamente."
+        : AVISO_PERMISSOES_CARREGANDO,
+    );
+  };
 
   const updatePermissaoMutation = useMutation({
     /** @param {Record<string, unknown>} data */
     mutationFn: (data) => {
+      if (!permissoesProntas) throw new Error(AVISO_PERMISSOES_CARREGANDO);
       const existente = permissaoDoUsuario(permissoes, data.user_email);
       const usuario = usuarios.find((item) => item.email === data.user_email);
       const userNome = (data.user_nome || getPermissionDisplayName(existente, usuario) || getUserDisplayName(usuario)).trim();
@@ -118,6 +137,10 @@ export default function Permissoes() {
 
   /** @param {Record<string, unknown>} data */
   const handleSubmit = (data) => {
+    if (!permissoesProntas) {
+      avisarPermissoesNaoProntas();
+      return;
+    }
     updatePermissaoMutation.mutate(data);
   };
 
@@ -128,6 +151,10 @@ export default function Permissoes() {
   };
 
   const handleEdit = (usuario) => {
+    if (!permissoesProntas) {
+      avisarPermissoesNaoProntas();
+      return;
+    }
     const permissao = permissaoDoUsuario(permissoes, usuario.email);
     setEditingUsuario({
       ...usuario,
@@ -146,6 +173,10 @@ export default function Permissoes() {
   };
 
   const handleDelete = async (userEmail) => {
+    if (!permissoesProntas) {
+      avisarPermissoesNaoProntas();
+      return;
+    }
     if (currentUser?.email === userEmail) {
       toast.error("Você não pode remover suas próprias permissões.");
       return;
@@ -210,12 +241,20 @@ export default function Permissoes() {
         )
       : null;
 
+  const permissoesErrorMessage =
+    permissoesStatus === "error" && !permissoesFetching
+      ? getApiErrorMessage(
+          permissoesQueryError,
+          "Não foi possível carregar as permissões. Tente novamente em instantes.",
+        )
+      : null;
+
   return (
     <CadastroWorkspace mode="list" title="Permissões" {...BASE1_LISTA_INTEGRADA_VISUAL.workspace}>
       {!showForm ? (
-        <div className="cadastro-b1 mg-card p-3 mb-2 border-blue-200/80 bg-blue-50/90">
+        <div className="cadastro-b1 mg-card mb-2 rounded-2xl border border-[color:var(--ds-info-borda)] bg-[color:var(--ds-info-fundo)] px-4 py-3">
           <div className="flex gap-3">
-            <div className="text-blue-600 mt-0.5">
+            <div className="mt-0.5 text-[color:var(--ds-info)]">
               <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
                 <path
                   fillRule="evenodd"
@@ -225,8 +264,8 @@ export default function Permissoes() {
               </svg>
             </div>
             <div className="flex-1">
-              <h4 className="font-semibold text-sm text-blue-900 mb-1">Como funciona</h4>
-              <ul className="text-xs text-blue-800 space-y-1 list-disc pl-4">
+              <h4 className="mb-1 text-[15px] font-semibold text-[color:var(--ds-texto)]">Como funciona</h4>
+              <ul className="list-disc space-y-1 pl-4 text-[13px] text-[color:var(--ds-texto-2)]">
                 <li>Novos usuários começam com tudo bloqueado por padrão.</li>
                 <li>Libere primeiro os módulos do menu; depois tela por tela.</li>
                 <li>Escolha até 4 telas no menu inferior do mobile.</li>
@@ -238,9 +277,18 @@ export default function Permissoes() {
       ) : null}
 
       {listErrorMessage ? (
-        <div className="cadastro-b1 mg-card p-3 text-xs text-amber-800 bg-amber-50 border border-amber-200 mb-2 flex flex-wrap items-center gap-2">
+        <div className="cadastro-b1 mg-card mb-2 flex flex-wrap items-center gap-2 rounded-2xl border border-[color:var(--ds-aviso-borda)] bg-[color:var(--ds-aviso-fundo)] px-4 py-3 text-[13px] text-[color:var(--ds-aviso-texto)]">
           <span>{listErrorMessage}</span>
           <button type="button" className="tb-btn tb-btn-gray" onClick={() => refetchUsuarios()}>
+            Tentar novamente
+          </button>
+        </div>
+      ) : null}
+
+      {permissoesErrorMessage ? (
+        <div className="cadastro-b1 mg-card p-3 text-xs text-amber-800 bg-amber-50 border border-amber-200 mb-2 flex flex-wrap items-center gap-2">
+          <span>{permissoesErrorMessage}</span>
+          <button type="button" className="tb-btn tb-btn-gray" onClick={() => refetchPermissoes()}>
             Tentar novamente
           </button>
         </div>
@@ -275,10 +323,14 @@ export default function Permissoes() {
         selectedCount={chromePerm.selectedIds.length}
         {...listBindingsPerm.listFooter.chromeFooter}
         createLabel="Permissões"
-        onPrint={() => window.print()}
+        onPrint={podeImprimirEExportar() ? () => window.print() : undefined}
         cardsModeAvailable
         cardsToolbar={listBindingsPerm.cardsToolbar}
         onNew={() => {
+          if (!permissoesProntas) {
+            avisarPermissoesNaoProntas();
+            return;
+          }
           setEditingUsuario(null);
           setShowForm(true);
           chromePerm.setViewMode("record");
@@ -294,7 +346,7 @@ export default function Permissoes() {
         filtersActive={chromePerm.filtersActive}
         viewMode={showForm ? "record" : chromePerm.viewMode}
         onViewModeChange={onViewModePerm}
-        filterRailHint="Permissões de menu e telas (perfil Base44 / email)."
+        filterRailHint="Permissões de menu e telas (por email)."
       >
         {!showForm ? (
           <TabelaUsuarios
@@ -309,7 +361,7 @@ export default function Permissoes() {
             onSelectionChange={chromePerm.onSelectionChange}
             onEdit={handleEdit}
             onDelete={handleDelete}
-            isLoading={isLoading}
+            isLoading={isLoading || permissoesStatus === "pending"}
             viewMode={chromePerm.viewMode === "cards" ? "cards" : "table"}
             displayLimit={listBindingsPerm.listFooter.gradePaging.displayLimit}
             onListMetrics={listBindingsPerm.listFooter.gradePaging.onListMetrics}

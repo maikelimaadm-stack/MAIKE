@@ -384,7 +384,7 @@ export const previaDoEstado = (estado) => {
 
 /**
  * Aquisição e depreciação sobre o ESTADO FINAL (A6), antes de gravar:
- *  - disponibilidade ≥ aquisição; início da depreciação ≥ (disponibilidade ?? aquisição);
+ *  - disponibilidade ≥ aquisição; garantia ≥ aquisição; início da depreciação ≥ (disponibilidade ?? aquisição);
  *  - depreciável exige bem PROPRIO (`DEPRECIACAO_BEM_NAO_PROPRIO`, sem limpeza
  *    automática), vida útil, início, valor de aquisição e o residual em UMA
  *    forma (`DEPRECIACAO_PARAMETROS_INVALIDOS`); vida fora de 1..1200 e
@@ -395,6 +395,10 @@ export const previaDoEstado = (estado) => {
 export const validarAquisicaoEDepreciacao = (estado) => {
   if (estado.data_aquisicao && estado.data_disponibilidade && estado.data_disponibilidade < estado.data_aquisicao) {
     throw dataInvalida('a data de disponibilidade não pode ser anterior à data de aquisição', 'aquisicao.data_disponibilidade', 'antes_da_aquisicao');
+  }
+  // D-PROD-567: a garantia não termina antes da aquisição.
+  if (estado.data_aquisicao && estado.garantia_ate && estado.garantia_ate < estado.data_aquisicao) {
+    throw dataInvalida('a garantia não pode terminar antes da data de aquisição', 'aquisicao.garantia_ate', 'antes_da_aquisicao');
   }
   if (!estado.depreciavel) return null;
   if (estado.propriedade !== 'PROPRIO') {

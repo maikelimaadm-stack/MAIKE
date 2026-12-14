@@ -69,8 +69,8 @@ export default function FormularioUnidadeMedida({
           type="text"
           value={form.sigla}
           onChange={(e) => handleChange("sigla", e.target.value)}
-          placeholder="UN, KG, L"
-          className={`${B1_FIELD_CTL_CLS} uppercase font-mono`}
+          placeholder="Ex.: KG"
+          className={`${B1_FIELD_CTL_CLS} uppercase font-mono placeholder:normal-case`}
           autoComplete="off"
           readOnly={readOnly}
         />
@@ -88,8 +88,8 @@ export default function FormularioUnidadeMedida({
           type="text"
           value={form.descricao}
           onChange={(e) => handleChange("descricao", e.target.value)}
-          placeholder="UNIDADE, QUILOGRAMA"
-          className={`${B1_FIELD_CTL_CLS} uppercase`}
+          placeholder="Ex.: Quilograma"
+          className={`${B1_FIELD_CTL_CLS} uppercase placeholder:normal-case`}
           autoComplete="off"
           readOnly={readOnly}
         />

@@ -143,11 +143,11 @@ describe('D-PROD-288 — lançamentos convertem para a unidade de estoque; o pas
     const e1 = await entrar(x, p, 'SACO', '10', '100');
     assert.equal(e1.statusCode, 201, e1.body);
     const i1 = e1.json().itens[0];
-    assert.deepEqual([i1.unidade, i1.quantidade, i1.fator_kg, i1.quantidade_estoque, i1.custo_kg], ['SACO', '10.0000', '25.0000', '250.0000', '4.0000']);
+    assert.deepEqual([i1.unidade, i1.quantidade, i1.fator_kg, i1.quantidade_estoque, i1.custo_kg], ['SACO', '10.0000', '25.0000', '250.0000', '4.00000000']);
     const e2 = await entrar(x, p, 'G', '500', '0.004');
     assert.equal(e2.statusCode, 201, e2.body);
     const i2 = e2.json().itens[0];
-    assert.deepEqual([i2.unidade, i2.fator_kg, i2.quantidade_estoque, i2.custo_kg], ['G', '0.0010', '0.5000', '4.0000']);
+    assert.deepEqual([i2.unidade, i2.fator_kg, i2.quantidade_estoque, i2.custo_kg], ['G', '0.0010', '0.5000', '4.00000000']);
     assert.equal(await estoqueAtual(p), '250.5000');
     const s = await sair(x, p, 'SACO', '2');
     assert.equal(s.statusCode, 201, s.body);
@@ -199,7 +199,7 @@ describe('D-PROD-288 — lançamentos convertem para a unidade de estoque; o pas
     const diesel = await criarProduto(x, { nome_produto: 'Diesel', unidade_principal_estoque: 'L', unidades_conversao: [{ sigla: 'GL 20', operacao: 'MULTIPLICA', fator: 20 }] });
     const g = await entrar(x, diesel, 'GL 20', '3', '120');
     assert.equal(g.statusCode, 201, g.body);
-    assert.deepEqual([g.json().itens[0].quantidade_estoque, g.json().itens[0].custo_kg], ['60.0000', '6.0000']);
+    assert.deepEqual([g.json().itens[0].quantidade_estoque, g.json().itens[0].custo_kg], ['60.0000', '6.00000000']);
     const outro = await cenario();
     const alheio = await chamar('PATCH', `/produtos/${p.id}`, outro.token, { unidades_conversao: [] });
     assert.equal(alheio.statusCode, 404);

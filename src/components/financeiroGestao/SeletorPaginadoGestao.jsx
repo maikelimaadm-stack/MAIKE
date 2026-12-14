@@ -67,12 +67,14 @@ function CaixaDoCampo({ caixaRef, botao, extra = null, ...doCampo }) {
  *   obrigatorio?: boolean,
  *   permitirLimpar?: boolean,
  *   textoVazio?: string,
+ *   textoSemOpcoes?: string,
  *   erro?: string,
  *   span?: number,
  *   maiusculas?: boolean,
  *   onCriarNovo?: (busca: string) => void,
  *   rotuloCriarNovo?: string,
  * }} props `textoVazio` fica por compatibilidade: no desenho do motor o campo vazio não escreve nada.
+ * `textoSemOpcoes` (D-PROD-567): a frase da lista vazia sem busca (padrão "Nenhuma opção ativa disponível.").
  */
 export default function SeletorPaginadoGestao({
   rotulo,
@@ -88,6 +90,7 @@ export default function SeletorPaginadoGestao({
   obrigatorio = false,
   permitirLimpar = false,
   textoVazio = "",
+  textoSemOpcoes = "Nenhuma opção ativa disponível.",
   erro = undefined,
   span = 6,
   maiusculas = true,
@@ -195,7 +198,7 @@ export default function SeletorPaginadoGestao({
         </div>
       ) : null}
       {!consulta.isLoading && !consulta.isError && opcoes.length === 0 ? (
-        <div className="mk-sel-vazio">{q ? "Nada encontrado para a busca." : "Nenhuma opção ativa disponível."}</div>
+        <div className="mk-sel-vazio">{q ? "Nada encontrado para a busca." : textoSemOpcoes}</div>
       ) : null}
       {consulta.hasNextPage && !consulta.isError ? (
         <div className="mk-sel-mais">
@@ -258,7 +261,7 @@ export default function SeletorPaginadoGestao({
     remota: true,
     carregando: consulta.isLoading || consulta.isFetchingNextPage,
     temMais: Boolean(consulta.hasNextPage),
-    vazio: q ? "Nada encontrado para a busca." : "Nenhuma opção ativa disponível.",
+    vazio: q ? "Nada encontrado para a busca." : textoSemOpcoes,
     acao: onCriarNovo ? "Novo" : undefined,
     maiusculas,
     aoEscolher: (id) => {
@@ -314,7 +317,7 @@ export default function SeletorPaginadoGestao({
                 e.stopPropagation();
                 escolher(null);
               }}
-              className="absolute right-8 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+              className="absolute right-8 top-1/2 -translate-y-1/2 text-[var(--ds-texto-3)] hover:text-[var(--ds-texto-2)]"
             >
               <X className="w-3.5 h-3.5" aria-hidden />
             </button>
@@ -332,15 +335,9 @@ export default function SeletorPaginadoGestao({
           <MobileSheet open onClose={fechar} label={rotulo} title={rotulo} className={cn("mk-base1-sheet", maiusculas && "b1-maiusculas")}>
             <div data-testid={`${testId}-painel`} className="contents">
               <div className="mk-pill mgs__busca">
-                {busca ? (
-                  <button type="button" className="mk-pill__clear" aria-label="Limpar pesquisa" onClick={() => setBusca("")}>
-                    <X size={14} aria-hidden />
-                  </button>
-                ) : (
-                  <span className="mk-pill__icon" aria-hidden>
-                    <Search size={14} />
-                  </span>
-                )}
+                <span className="mk-pill__icon" aria-hidden>
+                  <Search size={14} />
+                </span>
                 <input
                   type="search"
                   value={busca}
@@ -350,6 +347,11 @@ export default function SeletorPaginadoGestao({
                   autoComplete="off"
                   maxLength={120}
                 />
+                {busca ? (
+                  <button type="button" className="mk-pill__clear" aria-label="Limpar pesquisa" onClick={() => setBusca("")}>
+                    <X size={14} aria-hidden />
+                  </button>
+                ) : null}
                 {botaoCriar}
               </div>
               {lista}

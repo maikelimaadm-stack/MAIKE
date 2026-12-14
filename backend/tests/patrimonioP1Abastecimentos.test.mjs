@@ -714,6 +714,12 @@ describe('P1-02 — lista, detalhe e opções', () => {
     assert.equal(typeof p1.next_cursor, 'string');
     const p2 = await A.ok(A.lista(s.leitor.token, s.e1.id, `&limit=2&cursor=${encodeURIComponent(p1.next_cursor)}`));
     assert.deepEqual([p2.total, p2.has_more, p2.next_cursor, p2.items.map((i) => i.id)], [4, false, null, [a2.id, a1.id]]);
+    // D-PROD-567: a 1ª página traz o total dos CONFIRMADOS com os mesmos filtros (todas as páginas); as seguintes, não.
+    assert.deepEqual(p1.totais, { quantidade: 3, totais: [{ unidade: 'L', total: '60.0000' }] });
+    assert.equal(p2.totais, undefined);
+    assert.deepEqual((await A.ok(A.lista(s.leitor.token, s.e1.id, `&bem_id=${s.trator.id}&limit=1`))).totais, { quantidade: 1, totais: [{ unidade: 'L', total: '20.0000' }] });
+    assert.deepEqual((await A.ok(A.lista(s.leitor.token, s.e1.id, '&status=CANCELADO'))).totais, { quantidade: 0, totais: [] });
+    assert.deepEqual((await A.ok(A.lista(s.leitor.token, s.e1.id, '&q=NF-'))).totais, { quantidade: 1, totais: [{ unidade: 'L', total: '20.0000' }] });
 
     assert.deepEqual(erro(await A.lista(s.leitor.token, s.e1.id, '&data_de=2027-02-30')), [422, 'PATRIMONIO_DATA_INVALIDA', 'data_de', 'data_inexistente']);
     assert.deepEqual(erro(await A.lista(s.leitor.token, s.e1.id, '&data_de=2027-06-10&data_ate=2027-06-09')), [400, 'REQUEST_VALIDATION_FAILED', 'data_ate', 'periodo_invertido']);
@@ -795,6 +801,12 @@ describe('P1-02 — lista, detalhe e opções', () => {
     assert.deepEqual(erro(await A.opcoes(tok, 'locais', `${q}&produto_id=${s.diesel2.id}`)), [404, 'PRODUTO_NOT_FOUND', 'produto_id', 'produto_nao_encontrado']);
     const loc2 = await A.ok(A.opcoes(tok, 'locais', `empresa_id=${s.e2.id}&produto_id=${s.diesel2.id}`));
     assert.deepEqual(loc2.itens.map((l) => [l.local_estoque_id, l.disponivel]), [[s.local.id, '500.0000']]);
+
+    // D-PROD-531 — o depósito que já teve o produto e zerou continua na lista (com 0); o que nunca teve, não.
+    await prisma().estoqueLoteNota.updateMany({ where: { produto_id: s.diesel.id, local_estoque_id: s.local2.id }, data: { quantidade_disponivel: '0', status: 'Esgotado' } });
+    const zerado = await A.ok(A.opcoes(tok, 'locais', `${q}&produto_id=${s.diesel.id}`));
+    assert.deepEqual(zerado.itens.map((l) => [l.local_estoque_id, l.disponivel]), [[s.local2.id, '0.0000'], [s.local.id, '70.0000']]);
+    assert.deepEqual(locKg.itens.map((l) => l.local_estoque_id), [s.local.id], 'depósito sem registro do produto fica fora');
   });
 });
 

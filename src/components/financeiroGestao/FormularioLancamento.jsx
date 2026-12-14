@@ -35,6 +35,7 @@ import { confirmar } from "@/lib/maikeConfirmar";
 import { notifyInfo, notifyWarning } from "@/lib/maikeNotify";
 import { ROTULO_METODO, buscarOpcoesLancamento } from "@/services/operacaoFinanceiraService";
 import SimNao from "@/components/common/SimNao";
+import { useCelular } from "@/components/common/MobileSheet";
 
 export const FORMULARIO_LANCAMENTO_ID = "formulario-lancamento-financeiro-base1";
 
@@ -133,6 +134,8 @@ export default function FormularioLancamento({
     return initialData?.id ? formularioDoDetalhe(initialData, { locale, casas, hoje }) : formularioVazio({ hoje });
   });
   const [tentou, setTentou] = useState(false);
+  // No celular, Salvar fica só no topo (D-PROD-467): o "Salvar alterações" do corpo some (D-PROD-568).
+  const celular = useCelular();
   // Correção de confirmado: produto já recebido em SACO usa o peso GRAVADO, como o servidor (D-PROD-158, revisão TELA-01).
   const resumo = useMemo(
     () => calcularResumo(corrigindo ? comPesoGravado(form, initialData) : form, { locale, casas, hoje, moeda }),
@@ -494,9 +497,9 @@ export default function FormularioLancamento({
                 testId="data-operacional"
               />
               <div className="col-span-12 min-w-0 md:col-span-6">
-                <label className="mk-simnao flex min-h-10 items-start gap-2 rounded-md border border-[var(--mg-divider,#cbd5e1)] bg-white p-2 text-[13px]">
+                <label className="mk-simnao flex min-h-10 items-start gap-2 rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-2 text-[13px]">
                   <SimNao
-                    className="mt-0.5 shrink-0 accent-emerald-600"
+                    className="mt-0.5 shrink-0 accent-[var(--ds-acento-texto)]"
                     style={{ width: 20, height: 20 }}
                     checked={form.efeito_fisico_confirmado === true}
                     disabled={readOnly}
@@ -507,7 +510,7 @@ export default function FormularioLancamento({
                     {pagar ? "A mercadoria já foi recebida" : "A mercadoria já foi entregue"} (a confirmação mexe no estoque nesta data).
                   </span>
                 </label>
-                {erroDe("efeito_fisico_confirmado") ? <p className="mt-1 text-[11px] text-red-700">{erroDe("efeito_fisico_confirmado")}</p> : null}
+                {erroDe("efeito_fisico_confirmado") ? <p className="mt-1 text-[11px] text-[var(--ds-erro)]">{erroDe("efeito_fisico_confirmado")}</p> : null}
               </div>
             </CartaoForm>
           ) : null}
@@ -566,9 +569,9 @@ export default function FormularioLancamento({
               testId="valor-acrescimo"
             />
             <ValorCalculado label={`Total (${moeda})`} span={12} destaque valor={resumo.total ? formatarMoeda(resumo.total, c) : "—"} testId="total-lancamento" />
-            {erroDe("total") ? <p className="col-span-12 text-[12px] text-red-700">{erroDe("total")}</p> : null}
+            {erroDe("total") ? <p className="col-span-12 text-[12px] text-[var(--ds-erro)]">{erroDe("total")}</p> : null}
             {comProdutos ? (
-              <p className="col-span-12 text-[11px] text-[var(--mg-text-2,#475569)]">
+              <p className="col-span-12 text-[11px] text-[var(--ds-texto-2)]">
                 Desconto e acréscimo são rateados entre os itens proporcionalmente ao subtotal. Na compra, o custo do lote é o valor líquido da mercadoria
                 (a prévia mostra o rateio por item).
               </p>
@@ -624,25 +627,27 @@ export default function FormularioLancamento({
           </p>
           {corrigindo ? (
             <>
-              <p className="mt-1 text-[12px] text-[var(--mg-text-2,#475569)]" data-testid="previsao-correcao">
+              <p className="mt-1 text-[12px] text-[var(--ds-texto-2)]" data-testid="previsao-correcao">
                 {fisico?.muda
                   ? `Esta correção muda o estoque (${descreverMudancasFisicas(fisico.diferencas)}): a entrada/saída anterior será estornada e uma nova será registrada.`
                   : "Esta correção não muda o estoque: lotes e movimentos continuam os mesmos."}{" "}
                 Quem decide é o servidor, na gravação.
               </p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                <button
-                  type="submit"
-                  disabled={ocupado || readOnly}
-                  data-testid="botao-salvar-correcao"
-                  className="ds-botao ds-botao--principal inline-flex min-h-10 items-center gap-1.5 rounded-full bg-emerald-600 px-4 text-[13px] font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
-                >
-                  <Save size={16} aria-hidden /> Salvar alterações
-                </button>
-              </div>
+              {!celular ? (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <button
+                    type="submit"
+                    disabled={ocupado || readOnly}
+                    data-testid="botao-salvar-correcao"
+                    className="ds-botao ds-botao--principal inline-flex min-h-10 items-center gap-1.5 rounded-full bg-[var(--ds-acento)] px-4 text-[13px] font-semibold text-[var(--ds-acento-sobre)] hover:bg-[var(--ds-acento-hover)] disabled:opacity-60"
+                  >
+                    <Save size={16} aria-hidden /> Salvar alterações
+                  </button>
+                </div>
+              ) : null}
             </>
           ) : (
-            <p className="mt-1 text-[12px] text-[var(--mg-text-2,#475569)]">
+            <p className="mt-1 text-[12px] text-[var(--ds-texto-2)]">
               O rascunho não gera título nem mexe no estoque. Ao confirmar, a prévia mostra exatamente o que será criado. Pagamento e recebimento são
               registros gerenciais: não há conciliação bancária.
             </p>
@@ -655,7 +660,7 @@ export default function FormularioLancamento({
                   onClick={pedirConfirmacao}
                   disabled={ocupado || confirmarBloqueado}
                   data-testid="botao-confirmar-lancamento"
-                  className="ds-botao ds-botao--principal inline-flex min-h-10 items-center gap-1.5 rounded-full bg-emerald-600 px-4 text-[13px] font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                  className="ds-botao ds-botao--principal inline-flex min-h-10 items-center gap-1.5 rounded-full bg-[var(--ds-acento)] px-4 text-[13px] font-semibold text-[var(--ds-acento-sobre)] hover:bg-[var(--ds-acento-hover)] disabled:opacity-60"
                 >
                   <CheckCircle2 size={16} aria-hidden /> Confirmar lançamento
                 </button>
@@ -666,7 +671,7 @@ export default function FormularioLancamento({
                   onClick={onDescartar}
                   disabled={ocupado}
                   data-testid="botao-descartar-rascunho"
-                  className="ds-botao ds-botao--perigo inline-flex min-h-10 items-center gap-1.5 rounded-full border border-red-300 bg-white px-4 text-[13px] font-medium text-red-700 hover:bg-red-50 disabled:opacity-60"
+                  className="ds-botao ds-botao--perigo inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[var(--ds-erro-borda)] bg-[var(--ds-superficie)] px-4 text-[13px] font-medium text-[var(--ds-erro)] hover:bg-[var(--ds-erro-fundo)] disabled:opacity-60"
                 >
                   <Trash2 size={16} aria-hidden /> Descartar rascunho
                 </button>
@@ -674,7 +679,7 @@ export default function FormularioLancamento({
             </div>
           ) : null}
           {!corrigindo && onConfirmar && confirmarBloqueado ? (
-            <p role="status" className="mt-2 min-w-0 break-words text-[12px] text-amber-900" data-testid="confirmar-bloqueado-rateio-item">
+            <p role="status" className="mt-2 min-w-0 break-words text-[12px] text-[var(--ds-aviso-texto)]" data-testid="confirmar-bloqueado-rateio-item">
               Confirmar fica bloqueado até o rateio por item fechar
               {primeiroProblema ? ` — ${rotuloDoErro(primeiroProblema.chave)}: ${primeiroProblema.mensagem}.` : ": preencha os itens e as linhas de rateio."}
             </p>
@@ -714,7 +719,7 @@ export default function FormularioLancamento({
                 </p>
               ) : null}
               {fisicoBloqueado && fisico ? (
-                <p role="alert" className="mt-1 break-words font-semibold text-red-800" data-testid="correcao-bloqueio-fisico">
+                <p role="alert" className="mt-1 break-words font-semibold text-[var(--ds-erro)]" data-testid="correcao-bloqueio-fisico">
                   Esta correção mexeria no estoque ({descreverMudancasFisicas(fisico.diferencas)}). Volte esses campos ao valor original para salvar.
                 </p>
               ) : null}

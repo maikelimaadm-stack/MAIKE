@@ -291,7 +291,16 @@ const normalizar = (valor, logins) => {
     if (typeof v === 'string') return logins.reduce((t, l) => t.split(l).join('<login>'), v).replace(ID, token);
     if (typeof v === 'bigint') return v.toString();
     if (Array.isArray(v)) return v.map((x) => rec(x, chave));
-    if (typeof v === 'object') return Object.fromEntries(Object.keys(v).sort().map((k) => [k, rec(v[k], k)]));
+    if (typeof v === 'object') {
+      // D-PROD-371 (UE-2): o detalhe passou a trazer a unidade de estoque do produto em cada item; aqui é KG (o SACO
+      // legado guarda kg) ou null (serviço), e sai da comparação com o HEAD de antes (o resto continua byte a byte).
+      const chaves = Object.keys(v).filter((k) => {
+        if (k !== 'produto_unidade_estoque') return true;
+        assert.ok(v[k] === 'KG' || v[k] === null, `produto_unidade_estoque inesperado: ${v[k]}`);
+        return false;
+      });
+      return Object.fromEntries(chaves.sort().map((k) => [k, rec(v[k], k)]));
+    }
     return v;
   };
   return JSON.stringify(rec(valor, ''));
@@ -355,11 +364,16 @@ describe('U5 — mensagens com a unidade do item', () => {
     assert.equal(limiteKg?.message, 'mercadoria acima do limite das colunas de estoque (9.999.999.999,9999 em kg, custo por kg e valor)');
     const limiteSaco = caso('SACO', { quantidade: '9999999999', valor_unitario: '0.01', peso_por_saco_kg: '2' }).erro;
     assert.equal(limiteSaco?.message, 'mercadoria acima do limite das colunas de estoque (9.999.999.999,9999 em kg, custo por kg e valor)');
-    // Resíduo de custo de um item L fala em L; mercadoria em UN cita as 3 unidades aceitas.
+    // Resíduo de custo de um item L fala em L.
     const residuoL = caso('L', { quantidade: '100000', valor_unitario: '0.00001' }).erro;
     assert.deepEqual([residuoL?.details?.reason, residuoL?.message], ['custo_kg_nao_representavel', 'o custo por L com 4 casas não representa o valor líquido desta linha (o resíduo passa de 0,1% do líquido da linha, mínimo 1 unidade da moeda); revise quantidade, unidade ou valores']);
-    const un = caso('UN', { quantidade: '1', valor_unitario: '10' }).erro;
-    assert.deepEqual([un?.details?.reason, un?.message], ['unidade_invalida', 'mercadoria usa a unidade de estoque (KG ou L) ou uma unidade de conversão do produto']); // D-PROD-288
+    // D-PROD-371 (UE-2): mercadoria em UN de Produto em UN passa (fator 1, estoque em UN); só a unidade vazia é recusada no formato.
+    const un = caso('UN', { quantidade: '1', valor_unitario: '10' }).ok;
+    assert.deepEqual([un?.itens[0].unidade, un?.itens[0].fator_kg.toFixed(4), un?.itens[0].quantidade_estoque.toFixed(4)], ['UN', '1.0000', '1.0000']);
+    const vazia = caso(' ', { quantidade: '1', valor_unitario: '10' }).erro;
+    assert.deepEqual([vazia?.details?.reason, vazia?.message], ['unidade_invalida', 'mercadoria usa a unidade de estoque do produto ou uma unidade de conversão dele']);
+    const zeroUn = caso('UN', { quantidade: '1', quantidade_bruta: '0.00001', valor_unitario: '100000' }).erro;
+    assert.equal(zeroUn?.message, 'a quantidade em UN (arredondada a 4 casas) é zero');
     // Plano de um item L: fator 1 e quantidade em estoque = a quantidade (4 casas).
     const okL = caso('L', { quantidade: '1000', valor_unitario: '6' }).ok;
     assert.deepEqual([okL?.itens[0].unidade, okL?.itens[0].fator_kg.toString(), okL?.itens[0].quantidade_estoque.toFixed(4)], ['L', '1', '1000.0000']);

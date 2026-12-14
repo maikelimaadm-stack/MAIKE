@@ -20,17 +20,10 @@ import {
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { emitDeleteDialog } from "@/lib/deleteDialogBus";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Button } from "@/components/ui/button";
-import { Download, Upload, FileSpreadsheet, Loader2, AlertCircle, X, RefreshCw } from "lucide-react";
+import { Download, Upload, FileSpreadsheet, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
+import B1Janela from "@/components/cadastro/base1/B1Janela";
 import { Progress } from "@/components/ui/progress";
 import {
   Table,
@@ -52,6 +45,7 @@ import FormularioProduto, { FORMULARIO_PRODUTO_ID } from "../components/produtos
 import FichaProduto from "../components/produtos/FichaProduto";
 import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
+import { podeImprimirEExportar } from "@/lib/nativo/imprimirEExportar";
 
 const PRODUTOS_STORAGE_KEY = "colunas_produtos_v2";
 
@@ -337,6 +331,8 @@ export default function Produtos() {
         label: "Exportar todos os produtos da empresa (CSV)",
         icon: <Download className="h-4 w-4" aria-hidden />,
         disabled: !empresaId,
+        // D-PROD-567: o app do aparelho não baixa arquivo; só no site.
+        hidden: !podeImprimirEExportar(),
         onSelect: () => {
           void handleExportEmpresaCompleta();
         },
@@ -345,6 +341,7 @@ export default function Produtos() {
         key: "produtos-template",
         label: "Baixar modelo CSV",
         icon: <FileSpreadsheet className="h-4 w-4" aria-hidden />,
+        hidden: !podeImprimirEExportar(),
         onSelect: downloadTemplate,
       },
       {
@@ -378,8 +375,8 @@ export default function Produtos() {
         recordCode={recordCode}
         additionalMoreActions={additionalMoreActions}
         exportCsvLabel="Exportar janela carregada (CSV)"
-        onExportCsv={controller.exportCsv}
-        onPrint={handlePrintFicha}
+        onExportCsv={podeImprimirEExportar() ? controller.exportCsv : undefined}
+        onPrint={podeImprimirEExportar() ? handlePrintFicha : undefined}
         deleteDialog={{
           title: "Confirmar exclusão",
           descriptionOne: "Excluir este produto? A ação fica registrada na auditoria.",
@@ -431,97 +428,85 @@ export default function Produtos() {
 
       <FichaProduto produto={fichaProduto} open={!!fichaProduto} onClose={() => setFichaProduto(null)} />
 
-      <Dialog open={showErrorDialog} onOpenChange={setShowErrorDialog}>
-        <DialogContent className="sm:max-w-3xl max-h-[80vh] overflow-hidden flex flex-col">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-orange-700">
-              <AlertCircle className="w-6 h-6" />
-              Erros Encontrados na Importação
-            </DialogTitle>
-            <DialogDescription>
-              Foram encontrados {importErrors.length} erro(s) no arquivo.
-              {validRecordsToImport.length > 0 &&
-                ` ${validRecordsToImport.length} registro(s) estão válidos e podem ser importados.`}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex-1 overflow-auto border rounded-lg">
-            <Table>
-              <TableHeader className="sticky top-0 bg-white z-10">
-                <TableRow>
-                  <TableHead className="w-20">Linha</TableHead>
-                  <TableHead>Erro</TableHead>
-                  <TableHead>Dados</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {importErrors.map((erro, idx) => (
-                  <TableRow key={idx}>
-                    <TableCell className="font-bold text-orange-700">{erro.linha}</TableCell>
-                    <TableCell className="text-red-600">{erro.erro}</TableCell>
-                    <TableCell className="font-mono text-xs text-slate-600">{erro.dados}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-          <div className="flex flex-col gap-3 pt-4 border-t">
+      {/* D-PROD-568 (R16): as janelas da importação são a janela do sistema (B1Janela), não o diálogo web: título só com
+          texto, botões com alvo de 44 pt; a lista de erros continua em tabela. */}
+      <B1Janela
+        aberto={showErrorDialog}
+        onFechar={() => setShowErrorDialog(false)}
+        titulo="Erros encontrados na importação"
+        testId="produtos-erros-importacao"
+        descricao={
+          <>
+            Foram encontrados {importErrors.length} erro(s) no arquivo.
+            {validRecordsToImport.length > 0 && ` ${validRecordsToImport.length} registro(s) estão válidos e podem ser importados.`}
+          </>
+        }
+        rodape={
+          <>
+            {podeImprimirEExportar() ? (
+              <button type="button" className="tb-btn min-h-11" onClick={downloadErrosImportacao}>
+                Baixar planilha de erros
+              </button>
+            ) : null}
+            <span className="flex-1" aria-hidden />
+            <button type="button" className="tb-btn min-h-11" onClick={cancelarImportacao}>
+              Cancelar e corrigir
+            </button>
             {validRecordsToImport.length > 0 && (
-              <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
-                <p className="text-sm text-blue-800">
-                  <strong>{validRecordsToImport.length} registro(s) válido(s)</strong> podem ser importados mesmo com
-                  os erros acima.
-                </p>
-              </div>
+              <button type="button" className="tb-btn tb-btn-green min-h-11" onClick={confirmarImportacaoComErros}>
+                Importar {validRecordsToImport.length} válido(s)
+              </button>
             )}
-            <div className="flex justify-between items-center gap-3">
-              <Button
-                variant="outline"
-                onClick={downloadErrosImportacao}
-                className="gap-2 border-orange-300 text-orange-700 hover:bg-orange-50"
-              >
-                <Download className="w-4 h-4" />
-                Baixar Planilha de Erros
-              </Button>
-              <div className="flex gap-3">
-                <Button variant="outline" onClick={cancelarImportacao} className="gap-2">
-                  <X className="w-4 h-4" />
-                  Cancelar e Corrigir
-                </Button>
-                {validRecordsToImport.length > 0 && (
-                  <Button onClick={confirmarImportacaoComErros} className="bg-orange-600 hover:bg-orange-700 gap-2">
-                    <Upload className="w-4 h-4" />
-                    Importar {validRecordsToImport.length} Válido(s)
-                  </Button>
-                )}
-              </div>
-            </div>
+          </>
+        }
+      >
+        <div className="min-h-0 flex-1 overflow-auto rounded-[var(--ds-r-campo)] border border-[var(--ds-linha)]">
+          <Table>
+            <TableHeader className="sticky top-0 z-10 bg-[var(--ds-superficie)]">
+              <TableRow>
+                <TableHead className="w-20">Linha</TableHead>
+                <TableHead>Erro</TableHead>
+                <TableHead>Dados</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {importErrors.map((erro, idx) => (
+                <TableRow key={idx}>
+                  <TableCell className="font-semibold text-[var(--ds-aviso-texto)]">{erro.linha}</TableCell>
+                  <TableCell className="text-[var(--ds-erro)]">{erro.erro}</TableCell>
+                  <TableCell className="font-mono text-xs text-[var(--ds-texto-2)]">{erro.dados}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+        {validRecordsToImport.length > 0 && (
+          <div className="rounded-[var(--ds-r-campo)] border border-[var(--ds-info-borda)] bg-[var(--ds-info-fundo)] p-3">
+            <p className="text-sm text-[var(--ds-texto)]">
+              <strong>{validRecordsToImport.length} registro(s) válido(s)</strong> podem ser importados mesmo com os erros acima.
+            </p>
           </div>
-        </DialogContent>
-      </Dialog>
+        )}
+      </B1Janela>
 
-      <Dialog open={showImportProgress} onOpenChange={setShowImportProgress}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Loader2 className="w-5 h-5 animate-spin text-green-600" />
-              Importando Produtos
-            </DialogTitle>
-            <DialogDescription>Aguarde enquanto importamos os registros…</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <div className="flex justify-between text-sm">
-                <span className="text-slate-600">Progresso</span>
-                <span className="font-semibold text-slate-900">
-                  {importProgress.current} de {importProgress.total}
-                </span>
-              </div>
-              <Progress value={progressPercentage} className="h-3" />
-              <p className="text-center text-sm font-medium text-green-600">{progressPercentage}%</p>
-            </div>
+      <B1Janela
+        aberto={showImportProgress}
+        onFechar={() => setShowImportProgress(false)}
+        titulo="Importando produtos"
+        testId="produtos-importando"
+        descricao="Aguarde enquanto importamos os registros…"
+      >
+        <div className="space-y-2 py-2">
+          <div className="flex justify-between text-sm">
+            <span className="text-[var(--ds-texto-2)]">Progresso</span>
+            <span className="font-semibold text-[var(--ds-texto)]">
+              {importProgress.current} de {importProgress.total}
+            </span>
           </div>
-        </DialogContent>
-      </Dialog>
+          <Progress value={progressPercentage} className="h-3" />
+          <p className="text-center text-sm font-medium text-[var(--ds-acento-texto)]">{progressPercentage}%</p>
+        </div>
+      </B1Janela>
     </>
   );
 }

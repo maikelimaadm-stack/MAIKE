@@ -5,7 +5,7 @@
 
 import { SCHEMA_ID_DO_APARELHO } from '../../shared/idempotency/idDoAparelho.js';
 import { SCHEMA_VERSAO_ESPERADA } from '../../shared/sincronizacao/versaoDoRegistro.js';
-import { schemaMudancas } from '../../shared/sincronizacao/mudancasIncrementais.js';
+import { schemaMudancas, schemaConferencia, conferirExistentes } from '../../shared/sincronizacao/mudancasIncrementais.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import {
   listar as listarIcones,
@@ -287,6 +287,11 @@ export const registrarMapGeographyRoutes = async (app) => {
     exigirAuthContext(request.contexto.auth);
     return mudancasDosPontos(request.contexto, /** @type {any} */ (request.query ?? {}));
   });
+  // D-PROD-557: dos ids que o aparelho guardou, quais não existem mais (saíram sem passar pelo histórico).
+  app.post('/pontos-referencia/mudancas/conferir', { onRequest: [app.autenticar], schema: schemaConferencia() }, async (request) => {
+    const auth = exigirAuthContext(request.contexto.auth);
+    return conferirExistentes({ clienteId: auth.clienteId, modelo: 'pontoReferencia', ids: /** @type {any} */ (request.body ?? {}).ids });
+  });
 
   app.post(
     '/pontos-referencia',
@@ -328,6 +333,11 @@ export const registrarMapGeographyRoutes = async (app) => {
   app.get('/linhas-geograficas/mudancas', { onRequest: [app.autenticar], schema: schemaMudancas() }, async (request) => {
     exigirAuthContext(request.contexto.auth);
     return mudancasDasLinhas(request.contexto, /** @type {any} */ (request.query ?? {}));
+  });
+  // D-PROD-557: dos ids que o aparelho guardou, quais não existem mais (saíram sem passar pelo histórico).
+  app.post('/linhas-geograficas/mudancas/conferir', { onRequest: [app.autenticar], schema: schemaConferencia() }, async (request) => {
+    const auth = exigirAuthContext(request.contexto.auth);
+    return conferirExistentes({ clienteId: auth.clienteId, modelo: 'linhaGeografica', ids: /** @type {any} */ (request.body ?? {}).ids });
   });
 
   app.post(

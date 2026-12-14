@@ -7,6 +7,7 @@ import {
   listUsuariosPaginaNativo,
   createUsuarioNativo,
   updateUsuarioNativo,
+  redefinirSenhaUsuarioNativo,
   comoUsuarioLegado,
 } from './usuarioNativePort.js';
 
@@ -56,4 +57,17 @@ export const updateUsuario = async (id, dados) => {
     details: { id },
   });
   return comoUsuarioLegado(atualizado);
+};
+
+/**
+ * D-PROD-534 — o administrador redefine a senha de outra conta (as sessões dela caem).
+ * @param {string} id
+ * @param {{ nova_senha: string, confirmacao_senha: string }} dados
+ * @returns {Promise<{ senha_redefinida?: boolean, sessoes_encerradas?: boolean }>}
+ */
+export const redefinirSenhaUsuario = async (id, dados) => {
+  const contexto = ctx('redefinirSenhaUsuario');
+  assertArgument(isId(id), 'id', contexto);
+  assertArgument(isObjeto(dados) && typeof dados.nova_senha === 'string' && typeof dados.confirmacao_senha === 'string', 'dados', contexto);
+  return runProviderCall(() => redefinirSenhaUsuarioNativo(id, dados), { ...contexto, details: { id } });
 };

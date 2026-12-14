@@ -1,0 +1,131 @@
+/* D-PROD-564 — Mapa Geral no celular: "mostrar no mapa" em chaves e os filtros em menus suspensos.
+   Importado pelos componentes (`ui/chave.jsx` e `mapa/MapaFiltroSelecao.jsx`), como mapa-controles-v13.css.
+   A chave em si (trilho, bolinha, mola, estica ao pressionar, movimento reduzido) é a do interruptor único do
+   sistema, em mk-toggles.css (D-PROD-536); aqui só a linha "nome · chave" e o menu preso ao campo.
+   Só tokens do Design System: --ds-texto, --ds-texto-2, --ds-texto-3, --ds-acento-texto, --ds-superficie-2,
+   --ds-t-campo-mobile, --ds-t-corpo, --ds-r-campo. */
+
+/* ── Linha "nome · chave": o nome é o <label> da chave; a linha inteira é o alvo de toque (44px no mínimo). ── */
+.mk-chave-linha:not(#mk-chave) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.15s ease;
+}
+.mk-chave-linha .mk-chave-linha__txt:not(#mk-chave) {
+  display: flex;
+  align-self: stretch;
+  align-items: center;
+  gap: 12px;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  color: inherit;
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.mk-chave-linha .mk-chave-linha__nome:not(#mk-chave) {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.mk-chave-linha.is-desativada .mk-chave-linha__txt:not(#mk-chave) {
+  color: var(--ds-texto-3);
+  cursor: not-allowed;
+}
+
+/* ── Menu suspenso dos filtros do mapa no celular (o cartão é o .mk-menu de ds-navegacao.css). ── */
+.mk-mapa-menu:not(#mk-chave) {
+  box-sizing: border-box;
+  min-width: max(13rem, var(--radix-popover-trigger-width, 0px));
+  max-width: min(calc(100vw - 16px), 22rem);
+  outline: none;
+}
+.mk-mapa-menu .mk-mapa-menu__lista:not(#mk-chave) {
+  display: flex;
+  flex-direction: column;
+  max-height: min(320px, calc(50 * var(--mk-dvh, 1dvh)));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.mk-mapa-menu .mk-mapa-menu__item:not(#mk-chave) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 14px 0 8px;
+  border: 0;
+  background: transparent;
+  font-size: var(--ds-t-campo-mobile);
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.12s ease;
+}
+.mk-mapa-menu .mk-mapa-menu__item:active:not(#mk-chave) {
+  background: var(--ds-superficie-2);
+}
+/* o ✓ à esquerda das marcadas, como no menu do sistema */
+.mk-mapa-menu .mk-mapa-menu__marca:not(#mk-chave) {
+  display: inline-flex;
+  flex: 0 0 20px;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  color: var(--ds-acento-texto);
+}
+.mk-mapa-menu .mk-mapa-menu__txt:not(#mk-chave) {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.mk-mapa-menu .mk-mapa-menu__busca:not(#mk-chave) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  margin: 0 0 6px;
+  padding: 0 10px;
+  border-radius: var(--ds-r-campo);
+  background: var(--ds-superficie-2);
+  color: var(--ds-texto-2);
+}
+.mk-mapa-menu .mk-mapa-menu__busca input:not(#mk-chave) {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 40px;
+  border: 0;
+  background: transparent;
+  color: var(--ds-texto);
+  font-size: var(--ds-t-campo-mobile);
+  outline: none;
+}
+.mk-mapa-menu .mk-mapa-menu__busca button:not(#mk-chave) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ds-texto-2);
+}
+
+/* Movimento reduzido: nada anda (a chave já para em mk-toggles.css). */
+@media (prefers-reduced-motion: reduce) {
+  .mk-chave-linha:not(#mk-chave),
+  .mk-mapa-menu .mk-mapa-menu__item:not(#mk-chave) {
+    transition: none;
+  }
+}

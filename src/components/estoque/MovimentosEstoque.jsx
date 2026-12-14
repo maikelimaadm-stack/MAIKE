@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
@@ -34,11 +34,13 @@ import TabelaMovimentosEstoque, {
 } from "@/components/estoque/TabelaMovimentosEstoque";
 import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
 import { hojeNoFuso } from "@/lib/diaCivil";
+import { depositosDoFiltro, depositoValeParaProduto } from "@/lib/depositosDoProduto";
 import { listEmpresas } from "@/services/empresaService";
 import { OPCOES_EXCLUIDOS, OPCOES_ORIGEM, OPCOES_TIPO, documentoDaLinha, ehDia, rotuloDoMovimento } from "@/lib/estoqueConsultaRegras";
 import { detalharEntradaEstoque } from "@/services/estoqueEntradasService";
 import { detalharSaidaEstoque } from "@/services/estoqueSaidasService";
 import { listarDepositosDoFiltro, listarDocumentosEstoque, listarMovimentosEstoque, listarProdutosDoFiltro } from "@/services/estoqueConsultaService";
+import { invalidarEstoque } from "@/lib/invalidarEstoque";
 
 const NO_OP = () => {};
 
@@ -143,6 +145,10 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
     const nome = inicial?.deposito?.id === depositoId ? inicial.deposito.nome : depositoId;
     return [{ id: depositoId, nome }, ...depositos];
   }, [depositos, depositoId, inicial]);
+  // Com produto escolhido, o filtro de depósito mostra só os depósitos com registro dele, mesmo com saldo zero
+  // (src/lib/depositosDoProduto.js); sem produto, todos. O depósito já filtrado continua na lista.
+  const produtoDoFiltro = useMemo(() => (produto ? produtos.find((p) => p.id === produto.id) ?? produto : null), [produtos, produto]);
+  const depositosDoFiltroAtual = useMemo(() => depositosDoFiltro(depositosComAtual, produtoDoFiltro, { manter: depositoId || null }), [depositosComAtual, produtoDoFiltro, depositoId]);
 
   const fetchPage = useCallback(
     ({ limit, cursor, q }) =>
@@ -317,9 +323,14 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
         valor: produto?.id ?? "",
         padrao: "",
         coluna: "produto",
-        onChange: (/** @type {string} */ id) => setProduto(id ? { id, nome: (produtos.find((p) => p.id === id) ?? produto)?.nome ?? "" } : null),
+        onChange: (/** @type {string} */ id) => {
+          const novo = id ? produtos.find((p) => p.id === id) ?? null : null;
+          setProduto(id ? { id, nome: (novo ?? produto)?.nome ?? "" } : null);
+          // Trocar o produto tira o depósito filtrado que não tem registro dele.
+          if (novo && depositoId && !depositoValeParaProduto(depositoId, novo)) setDepositoId("");
+        },
       },
-      { id: "deposito", rotulo: "Depósito", nome: "Filtrar por depósito", opcoes: opcoesDeDeposito(depositosComAtual), valor: depositoId, padrao: "", onChange: setDepositoId, coluna: "deposito" },
+      { id: "deposito", rotulo: "Depósito", nome: "Filtrar por depósito", opcoes: opcoesDeDeposito(depositosDoFiltroAtual), valor: depositoId, padrao: "", onChange: setDepositoId, coluna: "deposito" },
       { id: "origem", rotulo: "Origem", nome: "Filtrar por origem", opcoes: OPCOES_ORIGEM, valor: origem, padrao: "", onChange: setOrigem, coluna: "origem" },
       { id: "tipo", rotulo: "Tipo", nome: "Filtrar por tipo", opcoes: OPCOES_TIPO, valor: tipo, padrao: "", onChange: setTipo, coluna: "tipo" },
       {
@@ -331,6 +342,8 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
         ate,
         coluna: "data",
         testId: "estoque-filtro-data",
+        // D-PROD-567: os atalhos "Hoje"/"Este mês" no dia da fazenda.
+        hoje,
         onChange: (/** @type {{ de: string, ate: string }} */ p) => {
           setDe(p.de);
           setAte(p.ate);
@@ -340,7 +353,7 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
       { id: "visao", rotulo: "Ver", nome: "Ver por documento ou por produto", opcoes: OPCOES_VISAO, valor: visao, padrao: "documento", onChange: setVisao, ocultarPadrao: false },
       { id: "excluidos", rotulo: "Mostrar excluídos", nome: "Mostrar excluídos", opcoes: OPCOES_EXCLUIDOS, valor: excluidos, padrao: "", onChange: setExcluidos, ocultarPadrao: true },
     ]),
-    [produtos, produto, depositosComAtual, depositoId, origem, tipo, de, ate, excluidos, visao, setVisao],
+    [produtos, produto, depositosDoFiltroAtual, depositoId, origem, tipo, de, ate, excluidos, visao, setVisao, hoje],
   );
 
   const listErrorMessage = useMemo(
@@ -364,6 +377,9 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
     } else if (copiando) setCopiando(null);
     else setLancando(false);
   };
+  // D-PROD-567: o ✕ da barra pede à tela que feche (em Motivos volta ao movimento; preenchida, pergunta antes).
+  const pedidoDeFecharTela = useRef(/** @type {null | (() => void)} */ (null));
+  const cancelarTela = () => (pedidoDeFecharTela.current ? pedidoDeFecharTela.current() : fecharTela());
   const controllerDaTela = telaAberta
     ? {
         ...controller,
@@ -374,7 +390,7 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
         editingItem: null,
         recordNavRows: [],
         recordIndex: 0,
-        cancelForm: fecharTela,
+        cancelForm: cancelarTela,
         onViewModeChange: (/** @type {any} */ modo) => {
           if (enviandoTela) return;
           fecharTela();
@@ -395,7 +411,7 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
     setLancando(false);
     setEditando(null);
     setCopiando(null);
-    await queryClient.invalidateQueries({ queryKey: ["estoque"] });
+    await invalidarEstoque(queryClient);
     // Edição: o detalhe reabre já com a versão nova (a resposta do PATCH é o detalhe completo).
     if (r?.editada && r.entrada?.id) queryClient.setQueryData(chaveDetalheEntrada(empresaId, String(r.entrada.id)), r.entrada);
     if (r?.editada && r.saida?.id) queryClient.setQueryData(chaveDetalheSaida(empresaId, String(r.saida.id)), r.saida);
@@ -444,6 +460,7 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
               onFechar={fecharTela}
               onEnviando={setEnviandoTela}
               onLancado={aoLancar}
+              pedidoDeFecharRef={pedidoDeFecharTela}
             />
           ) : null
         }
@@ -538,7 +555,7 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
         documento={grupoExcluindo}
         empresaId={empresaId}
         onFechar={() => setGrupoExcluindo(null)}
-        onExcluido={() => void queryClient.invalidateQueries({ queryKey: ["estoque"] })}
+        onExcluido={() => void invalidarEstoque(queryClient)}
       />
     ) : null}
     {transferenciaExcluindo && empresaId ? (
@@ -548,7 +565,7 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
         empresaId={empresaId}
         escopo={escopoDoUsuario}
         semGatilho
-        onCancelado={() => void queryClient.invalidateQueries({ queryKey: ["estoque"] })}
+        onCancelado={() => void invalidarEstoque(queryClient)}
         onFechado={() => setTransferenciaExcluindo(null)}
       />
     ) : null}

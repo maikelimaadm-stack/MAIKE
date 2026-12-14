@@ -793,7 +793,10 @@ describe('D-PROD-264 — Saída: formulário', () => {
     await waitFor(() => expect(posts('/estoque/motivos-saida')).toHaveLength(1));
     expect(posts('/estoque/motivos-saida')[0].body).toEqual({ nome: 'Furto' });
     expect(posts('/estoque/motivos-entrada')).toHaveLength(0);
-    await act(async () => fireEvent.click(within(motivos).getByTestId('motivo-ms-perda-ativo')));
+    // D-PROD-568: Desativar fica no ⚡ da linha (o menu das ações da linha do sistema).
+    fireEvent.click(within(motivos).getByTestId('motivo-ms-perda-acoes'));
+    const menuDaLinha = await screen.findByRole('menu');
+    await act(async () => fireEvent.click(within(menuDaLinha).getByRole('menuitem', { name: 'Desativar' })));
     await waitFor(() => expect(backend.chamadas.filter((c) => c.method === 'PATCH' && c.path === '/estoque/motivos-saida/ms-perda')).toHaveLength(1));
     expect(backend.chamadas.find((c) => c.method === 'PATCH' && c.path === '/estoque/motivos-saida/ms-perda').body).toEqual({ ativo: false });
     fireEvent.click(within(janela).getByTestId('motivos-voltar'));

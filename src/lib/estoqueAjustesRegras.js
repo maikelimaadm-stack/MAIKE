@@ -106,6 +106,8 @@ export const validarFormularioAjuste = (form, saldos = []) => {
     if (!l.unidade) erros[`${p}unidade`] = 'Escolha a unidade.';
     const contado = lerDecimal(l.contado);
     if (!contado.ok) erros[`${p}contado`] = contado.motivo === 'vazio' ? 'Informe o saldo contado (pode ser 0).' : 'Quantidade inválida (até 4 casas decimais).';
+    // D-PROD-550: sem o saldo do depósito lido, a pessoa não viu a diferença (nem se pede o custo da sobra).
+    if (l.produto?.id && l.deposito?.id && !saldos[i]) erros[`${p}deposito`] = 'O saldo deste depósito ainda não foi lido. Espere ou tente de novo.';
     if (precisaCusto(l, saldos[i])) {
       const custo = lerDecimal(l.custo);
       if (!custo.ok) erros[`${p}custo`] = custo.motivo === 'vazio' ? 'Este depósito não tem saldo: informe o custo da sobra.' : 'Valor inválido (até 4 casas decimais).';

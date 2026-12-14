@@ -1,10 +1,11 @@
 /**
- * D-PROD-486 — no iPhone, a chave liga/desliga é a desenhada pelo aparelho (o controle de chave do motor da página).
- *   C1: só no app do iPhone e só com o motor que traz o controle; site, Android e motor antigo ficam na chave da página.
- *   C2: `ToggleSwitch` e `B1Switch` desenham o controle do sistema, com o mesmo valor, rótulo e troca.
- *   C3: desativada não troca; sem `onChange` só mostra o valor e deixa o toque passar para a linha.
- *   C4: fora do iPhone nada muda: o botão da página, com as mesmas classes.
- *   C5: os estilos gerais de caixa de marcar não desenham por cima; só o arquivo liberado pergunta pela plataforma.
+ * D-PROD-486 → D-PROD-521 — a chave do motor da página no iPhone sumia ou saía em outro tamanho; agora o iPhone
+ * desenha a mesma chave da web (que já tem o desenho do sistema, D-PROD-502).
+ *   C1: nem no app do iPhone a chave passa ao motor da página.
+ *   C2: no iPhone, `ToggleSwitch` e `B1Switch` desenham o botão da web, com o mesmo valor, rótulo e troca.
+ *   C3: desativada não troca; sem `onChange` só mostra o valor.
+ *   C4: fora do iPhone é a mesma peça: o interruptor único (D-PROD-536).
+ *   C5: a chave não pergunta pela plataforma; só o arquivo liberado pergunta.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -44,27 +45,23 @@ afterEach(() => {
   motorComChave(false);
 });
 
-describe("D-PROD-486 — quando a chave é a do sistema", () => {
-  it("C1: só no app do iPhone com o motor que traz o controle", () => {
-    expect(chaveDoSistemaDisponivel()).toBe(true);
+describe("D-PROD-521 — no iPhone a chave é a mesma da web", () => {
+  it("C1: nem no app do iPhone com o motor que traz o controle a chave passa ao motor da página", () => {
+    expect(chaveDoSistemaDisponivel()).toBe(false);
     motorComChave(false);
     expect(chaveDoSistemaDisponivel()).toBe(false);
-    motorComChave(true);
     estado.plataforma = "android";
     expect(chaveDoSistemaDisponivel()).toBe(false);
     estado.plataforma = "web";
     expect(chaveDoSistemaDisponivel()).toBe(false);
   });
 
-  it("C2: ToggleSwitch e B1Switch desenham o controle do sistema, com o mesmo valor, rótulo e troca", () => {
+  it("C2: no iPhone, ToggleSwitch e B1Switch desenham o botão da web, com o mesmo valor, rótulo e troca", () => {
     const aoMudar = vi.fn();
     render(<ToggleSwitch checked={false} onChange={aoMudar} ariaLabel="Mover todos?" />);
-    const chave = /** @type {HTMLInputElement} */ (screen.getByRole("switch", { name: "Mover todos?" }));
-    expect(chave.tagName).toBe("INPUT");
-    expect(chave.type).toBe("checkbox");
-    expect(chave.hasAttribute("switch")).toBe(true);
-    expect(chave.className).toContain("mk-chave-sistema");
-    expect(chave.checked).toBe(false);
+    const chave = screen.getByRole("switch", { name: "Mover todos?" });
+    expect(chave.tagName).toBe("BUTTON");
+    expect(chave.className).toBe("mk-chave");
     expect(chave.getAttribute("aria-checked")).toBe("false");
     fireEvent.click(chave);
     expect(aoMudar).toHaveBeenCalledWith(true);
@@ -72,39 +69,38 @@ describe("D-PROD-486 — quando a chave é a do sistema", () => {
 
     const aoMudarB1 = vi.fn();
     render(<B1ChaveRow label="Ativo" checked onChange={aoMudarB1} showText />);
-    const ativo = /** @type {HTMLInputElement} */ (screen.getByRole("switch", { name: "Ativo" }));
-    expect(ativo.tagName).toBe("INPUT");
-    expect(ativo.checked).toBe(true);
+    const ativo = screen.getByRole("switch", { name: "Ativo" });
+    expect(ativo.tagName).toBe("BUTTON");
+    expect(ativo.className).toBe("mk-chave");
     expect(screen.getByText("Sim")).toBeTruthy();
-    expect(document.querySelector(".b1-switch")).toBeNull();
+    expect(document.querySelector(".mk-chave-sistema")).toBeNull();
     fireEvent.click(ativo);
     expect(aoMudarB1).toHaveBeenCalledWith(false);
   });
 
-  it("C3: desativada não troca; sem onChange só mostra o valor e não entra na ordem do teclado", () => {
+  it("C3: no iPhone, desativada não troca; sem onChange só mostra o valor", () => {
     const aoMudar = vi.fn();
     render(<ToggleSwitch checked disabled onChange={aoMudar} ariaLabel="Travada" />);
-    const travada = /** @type {HTMLInputElement} */ (screen.getByRole("switch", { name: "Travada" }));
+    const travada = /** @type {HTMLButtonElement} */ (screen.getByRole("switch", { name: "Travada" }));
     expect(travada.disabled).toBe(true);
     fireEvent.click(travada);
     expect(aoMudar).not.toHaveBeenCalled();
     cleanup();
 
     render(<B1Switch checked ariaLabel="Só leitura" />);
-    const leitura = /** @type {HTMLInputElement} */ (screen.getByRole("switch", { name: "Só leitura" }));
+    const leitura = screen.getByRole("switch", { name: "Só leitura" });
     expect(leitura.getAttribute("aria-readonly")).toBe("true");
-    expect(leitura.tabIndex).toBe(-1);
-    expect(leitura.checked).toBe(true);
+    expect(leitura.getAttribute("aria-checked")).toBe("true");
   });
 
-  it("C4: fora do iPhone nada muda — o botão da página, com as mesmas classes", () => {
+it("C4: fora do iPhone é a mesma peça — o interruptor único (D-PROD-536)", () => {
     estado.plataforma = "web";
     const aoMudar = vi.fn();
     render(<ToggleSwitch checked onChange={aoMudar} ariaLabel="Mover todos?" />);
     const chave = screen.getByRole("switch", { name: "Mover todos?" });
     expect(chave.tagName).toBe("BUTTON");
-    expect(chave.className).toContain("mk-ios-switch");
-    expect(chave.className).toContain("is-on");
+    expect(chave.className).toBe("mk-chave");
+    expect(chave.getAttribute("aria-checked")).toBe("true");
     fireEvent.click(chave);
     expect(aoMudar).toHaveBeenCalledWith(false);
     cleanup();
@@ -112,20 +108,15 @@ describe("D-PROD-486 — quando a chave é a do sistema", () => {
     render(<B1Switch checked={false} onChange={aoMudar} ariaLabel="Ativo" />);
     const ativo = screen.getByRole("switch", { name: "Ativo" });
     expect(ativo.tagName).toBe("BUTTON");
-    expect(ativo.className).toBe("b1-switch");
+    expect(ativo.className).toBe("mk-chave");
     expect(document.querySelector(".mk-chave-sistema")).toBeNull();
   });
 });
 
 describe("D-PROD-486 — o desenho e a paridade", () => {
-  it("C5: os estilos gerais de caixa de marcar saem de cima; só o arquivo liberado pergunta pela plataforma", () => {
-    const css = ler("src/styles/mk-toggles.css");
-    const regra = css.slice(css.indexOf('input[type="checkbox"].mk-chave-sistema:not(#mk-padrao),'));
-    expect(regra).toMatch(/appearance: auto;/);
-    expect(regra).toMatch(/width: auto;/);
-    expect(regra).toMatch(/background: none;/);
-    expect(regra).toContain('.mk-chave-sistema[aria-readonly="true"]:not(#mk-padrao) { pointer-events: none; }');
-
+  it("C5: a chave não pergunta pela plataforma; só o arquivo liberado pergunta", () => {
+    // D-PROD-536: a chave do motor da página (`input.mk-chave-sistema`) saiu; o estilo dela saiu junto.
+    expect(ler("src/styles/mk-toggles.css")).not.toContain("mk-chave-sistema");
     for (const arquivo of ["src/components/common/ChaveDoSistema.jsx", "src/components/common/ToggleSwitch.jsx", "src/components/cadastro/base1/B1Switch.jsx"]) {
       expect(ler(arquivo), arquivo).not.toMatch(/@capacitor\/core|getPlatform\s*\(|ehIos\s*\(|isAppNativo\s*\(/);
     }

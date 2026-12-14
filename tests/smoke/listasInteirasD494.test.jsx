@@ -180,7 +180,9 @@ describe("D-PROD-494 — sem a lista do sistema, a folha da página abre na altu
       </B1Select>,
     );
     fireEvent.click(screen.getByRole("combobox"));
-    expect(folhaAberta()?.getAttribute("data-detent")).toBe("medium");
+    // D-PROD-535: a lista curta do B1Select abre presa ao campo, não na folha.
+    expect(folhaAberta()).toBeFalsy();
+    expect(screen.getByRole("menuitemradio", { name: "Sim" }).getAttribute("aria-checked")).toBe("true");
     tirarB1();
 
     const { unmount: tirarMg } = render(<MgSelect value="a" onChange={() => {}} ariaLabel="Tipo" options={[{ value: "a", label: "Alfa" }, { value: "b", label: "Beta" }]} />);
@@ -514,7 +516,7 @@ describe("D-PROD-494 — travas de código", () => {
     // rápido (é um formulário: o teclado sobe). As folhas de menu escolhem a altura pelo tamanho (`initialLarge={...}`).
     const AINDA_GRANDES = [
       "src/components/common/CadastroRapidoSheet.jsx",
-      "src/components/mapa/MapaFiltroSelecao.jsx",
+      // D-PROD-564: os filtros do mapa no celular abrem num menu suspenso, sem folha.
       "src/components/mapa/MapaFiltrosPainel.jsx",
       "src/components/mapa/detalhes-lote/AbaHistorico.jsx",
       "src/components/mapa/detalhes-lote/FiltroHistorico.jsx",
@@ -650,7 +652,6 @@ describe("D-PROD-494 — o sim/não dos formulários", () => {
       "src/components/cadastro/base1/B1MultiSelecao.jsx", // marcar vários
       "src/components/cadastro/base1/Base1Ui.jsx", // linhas de marcar das configurações e a caixa da grade
       "src/components/cadastro/base1/ConfiguracaoColunasLegacyDialog.jsx", // colunas visíveis
-      "src/components/common/ChaveDoSistema.jsx", // a própria chave do aparelho
       "src/components/common/SimNao.jsx", // a caixa do computador
       "src/components/lotes/FormularioMovimentacaoLote.jsx", // quais categorias mover
       "src/components/lotes/LancLotePadrao.jsx", // quais categorias lançar
@@ -661,8 +662,9 @@ describe("D-PROD-494 — o sim/não dos formulários", () => {
     expect(fontes.filter((f) => f.endsWith(".jsx") && /type="checkbox"/.test(ler(f))).sort()).toEqual(COM_CAIXA);
     // e quem usa o `SimNao` marca o rótulo, para o texto ir à esquerda e a chave à direita no celular
     const usam = fontes.filter((f) => /<SimNao[\s\n]/.test(ler(f)));
-    expect(usam.length).toBeGreaterThanOrEqual(9);
-    for (const f of usam.filter((f) => f !== "src/components/estoque/CampoLotes.jsx")) expect(ler(f), f).toContain('className="mk-simnao ');
+    // D-PROD-550: o campo de lotes não pergunta mais pelo vencido (saiu o `SimNao` dele).
+    expect(usam.length).toBeGreaterThanOrEqual(8);
+    for (const f of usam) expect(ler(f), f).toContain('className="mk-simnao ');
   });
 
   it("I9f: estilo — no celular o texto vai para a esquerda e a chave para a direita, na altura de toque", () => {
@@ -690,12 +692,11 @@ describe("D-PROD-494 — travas de estilo", () => {
     return css.slice(abre + 1, css.indexOf("}", abre));
   };
 
-  it("I8: a chave do aparelho não recebe medida de campo — as dela são `!important`, com peso acima das do cadastro", () => {
+  it("I8: a chave não recebe medida de campo — as dela são `!important`, com peso acima das do cadastro (D-PROD-536)", () => {
     const css = ler("src/styles/mk-toggles.css");
-    const seletor = 'input[type="checkbox"].mk-chave-sistema:not(#mk-padrao):not(#mk-b):not(#mk-c)';
-    const corpo = regra(css, seletor);
+    const corpo = regra(css, "button.mk-chave:not(#mk-padrao):not(#mk-b) {");
     expect(corpo).not.toBe("");
-    for (const medida of ["width: auto", "height: auto", "min-height: 0", "padding: 0", "border: 0", "box-sizing: content-box", "display: inline-block"]) {
+    for (const medida of ["width: var(--mk-toggle-w)", "height: var(--mk-toggle-h)", "min-height: var(--mk-toggle-h)", "padding: 0", "border: 0"]) {
       expect(corpo, medida).toContain(`${medida} !important`);
     }
     // o motivo: as regras de campo do cadastro alcançam qualquer `input` dentro do campo, com `!important`

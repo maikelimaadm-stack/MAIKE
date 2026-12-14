@@ -6,6 +6,7 @@ import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { registrarEvento } from '../auditoria/auditService.js';
 import { exigirSomenteColunasGravaveis } from '../../shared/prisma/colunasGravaveis.js';
+import { criarComIdDoAparelho, foiExcluidoNoHistorico, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
 import {
   listarRegistros,
   buscarRegistro,
@@ -47,15 +48,39 @@ export const listar = async (contexto, filtros = {}) => {
   return registros.map(comoPublico);
 };
 
-/** @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto */
+/**
+ * Id gerado no aparelho (D-PROD-308): repetir a MESMA criação (resposta perdida com o sinal fraco) devolve o bebedouro
+ * já criado. Sem id do aparelho (ou com id que não é UUID, descartado como eco do servidor), o servidor gera o id.
+ * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto @param {Record<string, unknown>} entrada
+ */
 export const criar = async (contexto, entrada) => {
   const auth = exigirAuthContext(contexto?.auth);
+  const { registro } = await criarComIdDoAparelho({
+    id: idDoAparelhoDe(entrada?.id),
+    clienteId: auth.clienteId,
+    entidade: 'Bebedouro',
+    buscar: async (id) => {
+      const existente = await getPrismaClient().bebedouro.findUnique({ where: { id } });
+      if (existente) return { cliente_id: existente.cliente_id, registro: existente.cliente_id === auth.clienteId ? comoPublico(existente) : null };
+      return (await foiExcluidoNoHistorico(auth.clienteId, 'Bebedouro', id)) ? { cliente_id: auth.clienteId, excluido: true, registro: null } : null;
+    },
+    criar: (id) => criarComId(contexto, auth, entrada, id),
+  });
+  return registro;
+};
+
+/**
+ * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
+ * @param {import('../../shared/auth/authContext.js').AuthContext} auth
+ * @param {Record<string, unknown>} entrada @param {string|null} idDoAparelho
+ */
+const criarComId = async (contexto, auth, entrada, idDoAparelho) => {
   const prisma = getPrismaClient();
   const criado = await prisma.$transaction(async (tx) => {
     /** @type {Record<string, unknown>} */
     const dados = { ...exigirSomenteColunasGravaveis('Bebedouro', entrada), cliente_id: auth.clienteId };
 
-    const registro = await inserirRegistro(tx, dados);
+    const registro = await inserirRegistro(tx, idDoAparelho ? { ...dados, id: idDoAparelho } : dados);
     await registrarEvento(
       contexto,
       { acao: 'create', entidade: 'Bebedouro', entidadeId: registro.id, dadosNovos: comoPublico(registro) },

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Toaster } from "@/components/ui/toaster"
 import MaikeSonnerToaster from "@/components/common/MaikeSonnerToaster";
 import GlobalRequiredFieldsGuard from '@/components/common/GlobalRequiredFieldsGuard';
@@ -18,7 +18,6 @@ import NativeLoginForm from '@/components/auth/NativeLoginForm';
 import NativeSessionUnavailable from '@/components/auth/NativeSessionUnavailable';
 import DadosOffline from '@/components/offline/DadosOffline';
 import AvisoDeSincronizacao from '@/components/offline/AvisoDeSincronizacao';
-import CirculoDeSincronizacao from '@/components/offline/CirculoDeSincronizacao';
 import AvisoDeVersao from '@/components/offline/AvisoDeVersao';
 import SeloDeTeste from '@/components/app/SeloDeTeste';
 import PreparoDoApp from '@/components/offline/PreparoDoApp';
@@ -26,6 +25,12 @@ import { appPrecisaPreparar } from '@/services/dadosOfflineService';
 import SplashScreen from '@/components/common/SplashScreen';
 import { BootSplashProvider, useBootSplash } from '@/lib/bootSplashContext';
 import { normalizeAppPathname } from '@/lib/navigation/normalizeAppPathname';
+import RotaLegal, { paginaLegalDoPathname } from '@/pages/legais/RotaLegal';
+import ErroDaTela from '@/components/common/ErroDaTela';
+
+import { DESIGN_LAB_BUILD } from '@/config/runtimeConfig';
+import { DESIGN_LAB_PATH, designLabDisponivel } from '@/lib/designSystem/laboratorio';
+const DesignLab = DESIGN_LAB_BUILD ? lazy(() => import('@/components/design-lab/DesignLab')) : null;
 
 const { Pages, Layout, openingPage } = pagesConfig;
 
@@ -66,6 +71,7 @@ const AppShell = () => {
 };
 
 const AuthenticatedApp = () => {
+  const labLocation = useLocation();
   const {
     isLoadingAuth,
     isLoadingPublicSettings,
@@ -127,6 +133,11 @@ const AuthenticatedApp = () => {
     return <NativeLoginForm entrar={entrar} onAutenticado={() => {}} />;
   }
 
+  // Laboratório isolado, depois da validação de sessão e antes do shell de domínio.
+  if (isAuthenticated && !authError && designLabDisponivel() && DesignLab && labLocation.pathname === DESIGN_LAB_PATH) {
+    return <Suspense fallback={<p role="status">Carregando Design Lab…</p>}><DesignLab /></Suspense>;
+  }
+
   // D-PROD-294: primeira entrada no app — prepara antes de abrir (sem splash por cima).
   if (precisaPreparar) {
     return <PreparoDoApp aoConcluir={concluirPreparo} />;
@@ -149,9 +160,9 @@ const AuthenticatedApp = () => {
       {showMainApp && <DadosOffline />}
       {showMainApp && <AvisoDeSincronizacao />}
       {/* D-PROD-331/378: a sincronização pedida pela pessoa ("Sincronizar agora"), num cartão no meio da tela. */}
-      {showMainApp && <CirculoDeSincronizacao />}
       {showMainApp && <AvisoDeVersao />}
       {showMainApp && (
+        <ErroDaTela>
         <Routes>
           <Route path="/" element={<Navigate to={createPageUrl(openingPage)} replace />} />
           <Route element={<AppShell />}>
@@ -174,11 +185,23 @@ const AuthenticatedApp = () => {
           ))}
           <Route path="*" element={<PageNotFound />} />
         </Routes>
+        </ErroDaTela>
       )}
     </>
   );
 };
 
+
+/**
+ * Primeira decisão do roteador: as páginas legais (/privacidade, /termos, /suporte)
+ * são públicas. Elas abrem antes do fluxo de sessão, sem login e sem splash de boot;
+ * o resto segue pelo `AuthenticatedApp`, sem mudança.
+ */
+const EntradaDoRoteador = () => {
+  const { pathname } = useLocation();
+  if (paginaLegalDoPathname(pathname)) return <RotaLegal pathname={pathname} />;
+  return <AuthenticatedApp />;
+};
 
 function App() {
   // Manejo do rebanho feito em OUTRA aba deste navegador: esta aba relê e atualiza
@@ -192,7 +215,7 @@ function App() {
         <GlobalRequiredFieldsGuard />
         <MaikeAvisosHost />
         <Router>
-          <AuthenticatedApp />
+          <EntradaDoRoteador />
         </Router>
         <Toaster />
         <MaikeSonnerToaster />

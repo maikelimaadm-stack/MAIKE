@@ -33,7 +33,7 @@ vi.mock('@/apis/session', async (importOriginal) => ({
 }));
 
 import { usePublishMobileShell } from '@/lib/mobileShellContext';
-import { ICONE_MODULO, ICONE_TELA } from '@/components/navigation/MobileModulesView';
+import { ICONE_MODULO } from '@/components/navigation/MobileModulesView';
 import { PARCEIROS_CAMPOS_CARD } from '@/components/gestao/TabelaParceiros';
 import { CENTROS_CAMPOS_CARD } from '@/components/gestao/TabelaCentros';
 import { NATUREZAS_CAMPOS_CARD } from '@/components/gestao/TabelaNaturezas';
@@ -123,12 +123,9 @@ describe('R5 e Ativo nos cards', () => {
     expect(NATUREZAS_CAMPOS_CARD.filter((k) => !noTopo.has(k)).slice(0, 3)).toEqual(['tipo', 'pai', 'ativo']);
   });
 
-  it('as cinco telas de Gestão Rural têm ícone próprio no celular (P2: Naturezas; P3-01: Lançamentos Financeiros)', () => {
-    for (const url of ['Parceiros', 'CentrosCusto', 'CentrosResultado', 'NaturezasFinanceiras', 'LancamentosFinanceiros']) {
-      expect(ICONE_TELA[url], url).toBeTruthy();
-      expect(ICONE_TELA[url]).not.toBe(Package);
-    }
-    expect(new Set(['CentrosCusto', 'CentrosResultado', 'NaturezasFinanceiras', 'LancamentosFinanceiros'].map((u) => ICONE_TELA[u])).size).toBe(4);
+  it('D-PROD-565: Gestão Rural usa a cédula da biblioteca; as telas ficam só com texto', async () => {
+    const { Banknote } = await import('lucide-react');
+    expect(ICONE_MODULO['gestao-rural']).toBe(Banknote);
   });
 
   it('R3: mensagem do teto de centros ativos', () => {

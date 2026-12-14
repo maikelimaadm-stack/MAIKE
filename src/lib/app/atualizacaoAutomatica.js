@@ -14,12 +14,18 @@
  *
  * Plugin: `@capgo/capacitor-updater`, modo manual, sem servidor da Capgo
  * (estatística e canais desligados em `capacitor.config.json`).
+ *
+ * iPhone/iPad: a atualização pelo ar fica DESLIGADA. O app da loja roda só o
+ * pacote que veio no build enviado; versão nova chega por build novo. Só o
+ * `notifyAppReady` continua, para um aparelho que ainda roda um pacote baixado
+ * antes não voltar sozinho ao anterior. O Android segue igual.
  */
 import { CapacitorUpdater } from '@capgo/capacitor-updater';
 import { App } from '@capacitor/app';
 import { getOrigemDasAtualizacoesDoApp, isAppNativo } from '@/config/runtimeConfig';
 import { canalDoApp, urlDasAtualizacoesDeTeste } from '@/lib/app/canalDoApp';
 import { lerVersaoPublicada } from '@/lib/app/versaoPublicada';
+import { ehIos } from '@/lib/nativo/escolhaNativaIos';
 
 let conferindo = false;
 let iniciado = false;
@@ -63,6 +69,8 @@ const avisar = (nome, detalhe) => {
 
 /** Versão baixada esperando a próxima abertura (para a tela mostrar de novo), ou `null`. */
 export const versaoBaixadaEsperando = () => {
+  // iPhone/iPad: nada baixado pelo ar para oferecer (sobra de um pacote antigo não vira aviso).
+  if (ehIos()) return null;
   try {
     const v = JSON.parse(lerLocal(CHAVE_BAIXADA) || 'null');
     return v && typeof v.versao === 'string' && typeof v.id === 'string' ? v : null;
@@ -73,6 +81,7 @@ export const versaoBaixadaEsperando = () => {
 
 /** "Atualizar agora": troca para a versão baixada na hora (o app recarrega). */
 export const aplicarVersaoBaixada = async () => {
+  if (ehIos()) return false;
   const baixada = versaoBaixadaEsperando();
   if (!baixada) return false;
   try {
@@ -162,6 +171,7 @@ const lerUltima = async () => {
 };
 
 export const conferirAtualizacao = async () => {
+  if (ehIos()) return 'atual';
   const temCanal = canalDoApp() === 'teste' ? Boolean(urlDasAtualizacoesDeTeste()) : Boolean(getOrigemDasAtualizacoesDoApp());
   if (!temCanal || conferindo) return 'atual';
   if (semInternet()) return 'sem-internet';
@@ -199,6 +209,8 @@ export const iniciarAtualizacaoAutomatica = () => {
   iniciado = true;
   // Primeiro: este pacote abriu. Sem isso o plugin volta ao anterior.
   CapacitorUpdater.notifyAppReady().catch(() => {});
+  // iPhone/iPad: sem atualização pelo ar (o app da loja roda só o pacote do build).
+  if (ehIos()) return;
   // D-PROD-304: dá tempo da tela montar (quem mostra o aviso escuta o evento).
   setTimeout(() => {
     conferirSeAtualizou();

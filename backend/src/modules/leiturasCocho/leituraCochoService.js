@@ -40,6 +40,8 @@
  *    tolerância (|desvio| > 15) exige `motivo_desvio` (400 `required`) da lista do lado certo (desvio < 0 →
  *    menos sal; > 0 → mais sal; senão 400 `enum`) — `leituraComoAjuste.js`, o espelho da conta da tela. Leitura
  *    antiga (sem kg ou sem desvio) continua valendo igual.
+ *  - excluir a leitura marca o recibo da criação como EXCLUIDO (o reenvio do mesmo `operation_id` recebe 409
+ *    `IDEMPOTENCY_EFEITO_EXCLUIDO`, nunca a leitura apagada de volta);
  *  - D-PROD-440: excluir a leitura que reajustou desfaz o reajuste (consumo e fator) com o ciclo aberto e refaz as
  *    passagens; com o ciclo já fechado, 409 `LEITURA_COCHO_REAJUSTE_EM_CICLO_FECHADO` e nada é apagado.
  */
@@ -48,7 +50,7 @@ import { getPrismaClient } from '../../database/prismaClient.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { consultarMudancas } from '../../shared/sincronizacao/mudancasIncrementais.js';
 import { AppError } from '../../shared/errors/AppError.js';
-import { executarComIdempotencia, fingerprintDePayload } from '../../shared/idempotency/operacaoIdempotenteService.js';
+import { STATUS_EXCLUIDO, executarComIdempotencia, fingerprintDePayload } from '../../shared/idempotency/operacaoIdempotenteService.js';
 import { registrarEvento } from '../auditoria/auditService.js';
 import { leituraCochoNotFound } from '../../shared/errors/AppError.js';
 import { exigirEmpresaDoTenant, invalido, textoDoCorpo } from '../gestao/gestaoComum.js';
@@ -383,6 +385,13 @@ export const excluir = async (contexto, id) => {
     await travarCocho(tx, auth.clienteId, existente.empresa_id, existente.ponto_suplementacao_id);
     await desfazerReajusteDaLeitura(tx, contexto, { leituraId: id });
     await excluirLeituraPorId(tx, auth.clienteId, id);
+    // O recibo da criação (o mesmo `operation_id` que o aparelho repete quando a resposta se perdeu) vira marcador
+    // EXCLUIDO na mesma transação (D-PROD-110): o reenvio responde 409 `IDEMPOTENCY_EFEITO_EXCLUIDO` em vez de
+    // devolver o corpo de uma leitura apagada, que voltava a aparecer no aparelho como se existisse.
+    await tx.operacaoIdempotente.updateMany({
+      where: { cliente_id: auth.clienteId, tipo_operacao: TIPO_OPERACAO_CRIAR, status: 'committed', response_json: { path: ['id'], equals: id } },
+      data: { status: STATUS_EXCLUIDO },
+    });
     await registrarEvento(contexto, { acao: 'delete', entidade: ENTIDADE, entidadeId: id, dadosAnteriores: comoLeituraPublica(existente) }, tx);
     // Sem a medição, as passagens do ciclo aberto voltam ao saldo estimado (e o ponto do nível, ao anterior).
     if (existente.sobra_estimada_kg !== null && existente.sobra_estimada_kg !== undefined) {

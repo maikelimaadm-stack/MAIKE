@@ -31,6 +31,8 @@ const TiposAtividade = paginaSobDemanda(() => import('./pages/TiposAtividade'));
 const ModelosProcesso = paginaSobDemanda(() => import('./pages/ModelosProcesso'));
 // ATIVIDADES-C: Processos (o modelo aplicado nas áreas).
 const ProcessosArea = paginaSobDemanda(() => import('./pages/ProcessosArea'));
+// D-PROD-540: Atividades (as lançadas de todos os pastos e "+ Nova").
+const LancarAtividade = paginaSobDemanda(() => import('./pages/LancarAtividade'));
 const Estacoes = paginaSobDemanda(() => import('./pages/Estacoes'));
 const Culturas = paginaSobDemanda(() => import('./pages/Culturas'));
 const CurvasGanho = paginaSobDemanda(() => import('./pages/CurvasGanho'));
@@ -40,6 +42,8 @@ const Empresa = paginaSobDemanda(() => import('./pages/Empresa'));
 const Usuarios = paginaSobDemanda(() => import('./pages/Usuarios'));
 const Permissoes = paginaSobDemanda(() => import('./pages/Permissoes'));
 const ConfiguracoesGerais = paginaSobDemanda(() => import('./pages/ConfiguracoesGerais'));
+// D-PROD-512: Minha conta (excluir a própria conta ou a organização) — qualquer usuário logado, fora do menu.
+const MinhaConta = paginaSobDemanda(() => import('./pages/MinhaConta'));
 const Parceiros = paginaSobDemanda(() => import('./pages/Parceiros'));
 const CentrosCusto = paginaSobDemanda(() => import('./pages/CentrosCusto'));
 const CentrosResultado = paginaSobDemanda(() => import('./pages/CentrosResultado'));
@@ -48,6 +52,9 @@ const LancamentosFinanceiros = paginaSobDemanda(() => import('./pages/Lancamento
 const BensPatrimoniais = paginaSobDemanda(() => import('./pages/BensPatrimoniais'));
 const Abastecimentos = paginaSobDemanda(() => import('./pages/Abastecimentos'));
 
+
+// Páginas legais públicas (/privacidade, /termos, /suporte) NÃO entram aqui: ficam em
+// src/pages/legais e são rotas manuais em config/mapa-manejo-scope.json (allowedManualRoutes).
 
 export const PAGES = {
     "Inicio": Inicio,
@@ -67,6 +74,7 @@ export const PAGES = {
     "TiposAtividade": TiposAtividade,
     "ModelosProcesso": ModelosProcesso,
     "ProcessosArea": ProcessosArea,
+    "LancarAtividade": LancarAtividade,
     "Estacoes": Estacoes,
     "Culturas": Culturas,
     "CurvasGanho": CurvasGanho,
@@ -76,6 +84,7 @@ export const PAGES = {
     "Usuarios": Usuarios,
     "Permissoes": Permissoes,
     "ConfiguracoesGerais": ConfiguracoesGerais,
+    "MinhaConta": MinhaConta,
     "Parceiros": Parceiros,
     "CentrosCusto": CentrosCusto,
     "CentrosResultado": CentrosResultado,

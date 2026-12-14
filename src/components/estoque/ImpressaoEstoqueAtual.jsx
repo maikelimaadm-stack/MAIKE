@@ -13,6 +13,7 @@ import {
   textoProdutos,
 } from "@/lib/estoqueRelatorioRegras";
 import "@/styles/estoque-relatorio.css";
+import { podeImprimirEExportar } from "@/lib/nativo/imprimirEExportar";
 
 /** As colunas da folha, as mesmas em todas as categorias (por isso alinham). */
 const Colunas = () => (
@@ -155,6 +156,11 @@ export function FolhaEstoqueAtual({ r }) {
  */
 export default function ImpressaoEstoqueAtual({ relatorio, onFim }) {
   useEffect(() => {
+    // D-PROD-567: o app do aparelho não imprime; a folha não fica montada à espera.
+    if (!podeImprimirEExportar()) {
+      onFim();
+      return undefined;
+    }
     const fim = () => onFim();
     // A classe (e não um seletor :has, que recalcula a página inteira) esconde o resto da tela no papel.
     const alvos = [document.documentElement, document.body];

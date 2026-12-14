@@ -175,7 +175,7 @@ describe("CG-FORM — formulário de curva de ganho", () => {
     expect(screen.getByTestId("curva-ganho-ano").textContent).toBe(`${formatarKg(GANHO_ANO)} kg`);
     expect(screen.getByTestId("curva-media-dia").textContent).toMatch(/^0,\d{1,3} kg\/dia$/);
     expect(screen.getAllByTestId(/^barra-gmd_/)).toHaveLength(12);
-    expect(screen.getByTestId("barra-gmd_ago").getAttribute("fill")).not.toBe(screen.getByTestId("barra-gmd_jan").getAttribute("fill"));
+    expect(screen.getByTestId("barra-gmd_ago").getAttribute("style")).not.toBe(screen.getByTestId("barra-gmd_jan").getAttribute("style"));
   });
 
   it("CG-FORM-5 — \"repetir →\" copia o GMD do mês para todos os seguintes até dezembro, sem tocar nos anteriores; dezembro não tem o atalho", () => {

@@ -94,11 +94,11 @@ export default function MovimentacoesNoAparelho({ areaId = null, lotesIds = [] }
   };
 
   return (
-    <div data-testid="movimentacoes-no-aparelho" className="mx-2 mt-2 space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-2">
-      <div className="text-xs font-semibold text-amber-900">Ainda neste aparelho (não chegaram ao sistema)</div>
+    <div data-testid="movimentacoes-no-aparelho" className="mx-2 mt-2 space-y-2 rounded-[var(--ds-r-card)] border border-[color:var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] p-2">
+      <div className="text-xs font-semibold text-[color:var(--ds-aviso-texto)]">Ainda neste aparelho (não chegaram ao sistema)</div>
       {itens.map((item) => (
-        <div key={item.id} className="rounded-md border border-amber-200 bg-white p-2 text-[11px] text-slate-700 space-y-1">
-          <div className="font-semibold text-slate-900">{item.rotulo}</div>
+        <div key={item.id} className="rounded-[var(--ds-r-campo)] border border-[color:var(--ds-aviso-borda)] bg-[var(--ds-superficie)] p-2 text-[11px] text-[color:var(--ds-texto)] space-y-1">
+          <div className="font-semibold text-[color:var(--ds-texto)]">{item.rotulo}</div>
           <div>
             <strong>Situação:</strong> {situacaoDoRegistro(item)}
             {item.motivo ? <> · {item.motivo}</> : null}
@@ -107,7 +107,7 @@ export default function MovimentacoesNoAparelho({ areaId = null, lotesIds = [] }
             <Button type="button" size="sm" variant="outline" className="h-7 text-[11px]" disabled={ocupado} onClick={() => executar(() => tentarEnviarDeNovo(item.id))}>
               Enviar agora
             </Button>
-            <Button type="button" size="sm" variant="outline" className="ds-botao--perigo h-7 text-[11px] text-red-700 border-red-300" disabled={ocupado} onClick={() => excluir(item)}>
+            <Button type="button" size="sm" variant="outline" className="ds-botao--perigo h-7 text-[11px] text-[color:var(--ds-erro)] border-[color:var(--ds-erro-borda)]" disabled={ocupado} onClick={() => excluir(item)}>
               Excluir
             </Button>
           </div>

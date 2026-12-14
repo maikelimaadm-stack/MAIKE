@@ -19,8 +19,9 @@ import { Prisma } from '@prisma/client';
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { registrarEvento } from '../auditoria/auditService.js';
-import { processoAreaNotFound, processoAreaInvalido, processoAreaAbertoConflito, processoAreaDeleteBlocked } from '../../shared/errors/AppError.js';
+import { AppError, processoAreaNotFound, processoAreaInvalido, processoAreaAbertoConflito, processoAreaDeleteBlocked } from '../../shared/errors/AppError.js';
 import { agoraDoServidor, diaNoFuso, normalizarFusoIana } from '../rebanhoLedger/rebanhoLedgerTempo.js';
+import { resolverUnidade, unidadeEstoqueEfetiva } from '../produtos/produtoUnidadesConversao.js';
 import {
   listarProcessosArea,
   buscarProcessoArea,
@@ -131,6 +132,15 @@ export const hojeParaMostrar = async (tx, clienteId, empresaId) => {
   return hojeNoFuso(empresa?.fuso_horario);
 };
 
+/** D-PROD-531. @param {Record<string, any>} l uma linha de produto do apontamento */
+const unidadeDeLancamentoDaLinha = (l) => {
+  const emConversao = l.unidade && l.produto && String(l.unidade).toUpperCase() !== unidadeEstoqueEfetiva(l.produto);
+  const texto = (/** @type {any} */ v) => (v === null || v === undefined ? null : new Prisma.Decimal(v).toFixed(4));
+  return emConversao
+    ? { unidade_lancamento: l.unidade, quantidade_lancamento: texto(l.quantidade), fator_lancamento: texto(l.fator) }
+    : { unidade_lancamento: null, quantidade_lancamento: null, fator_lancamento: null };
+};
+
 /** @param {Record<string, any>} a */
 const comoApontamentoSemCusto = (a) => ({
   id: a.id,
@@ -154,6 +164,9 @@ const comoApontamentoSemCusto = (a) => ({
     quantidade: numeroOuNulo(l.quantidade),
     quantidade_estoque: numeroOuNulo(l.quantidade_estoque),
     unidade_estoque: l.produto?.unidade_principal_estoque ?? null,
+    // D-PROD-531: a unidade de lançamento no formato dos outros lançamentos (D-PROD-310): a sigla, a quantidade nela e
+    // o fator GRAVADO; nulos quando a linha foi lançada na própria unidade de estoque.
+    ...unidadeDeLancamentoDaLinha(l),
     valor_total: numeroOuNulo(l.movimento?.valor_total),
     movimento_numero: l.movimento?.numero_movimentacao ?? null,
   })),
@@ -171,8 +184,10 @@ const comoApontamentoSemCusto = (a) => ({
     leitura_inicial: numeroOuNulo(l.leitura_inicial),
     leitura_final: numeroOuNulo(l.leitura_final),
     uso: numeroOuNulo(l.uso),
+    // D-PROD-560: a máquina lançada sem horas (sem leituras): custo 0, e não conta como linha sem custo.
+    sem_horas: l.leitura_final === null || l.leitura_final === undefined,
     custo_unitario: numeroOuNulo(l.custo_unitario),
-    custo: custoDaLinha(numeroOuNulo(l.uso), numeroOuNulo(l.custo_unitario)),
+    custo: l.leitura_final === null || l.leitura_final === undefined ? 0 : custoDaLinha(numeroOuNulo(l.uso), numeroOuNulo(l.custo_unitario)),
   })),
   mao_de_obra: (Array.isArray(a.maoObra) ? a.maoObra : []).map((l) => ({
     id: l.id,
@@ -202,7 +217,7 @@ const custoDoApontamento = (a) => {
 };
 
 /** @param {Record<string, any>} a */
-const comoApontamentoPublico = (a) => {
+export const comoApontamentoPublico = (a) => {
   const publico = comoApontamentoSemCusto(a);
   return { ...publico, custo: custoDoApontamento(publico) };
 };
@@ -308,6 +323,27 @@ export const comoProcessoAreaPublico = (registro, hoje = null) => {
 };
 
 /**
+ * A unidade da dose prevista. Sem unidade no pedido (cliente de antes), a gravada ou a de estoque, como sempre. A de
+ * estoque (a efetiva ou a do cadastro, como o SACO legado) grava a do cadastro: dose na unidade de estoque. A mesma
+ * unidade já gravada fica. Outra é a sigla de uma conversão ativa com uso em saída (as regras do lançamento); a dose
+ * fica nessa unidade e o lançamento da etapa converte.
+ * @param {any} produto com as conversões @param {string|null} unidade do pedido, em maiúsculas
+ * @param {Record<string, any>|undefined} gravado @param {{ etapa?: number, etapa_id?: string, indice: number }} onde
+ */
+const unidadeDaDosePrevista = (produto, unidade, gravado, onde) => {
+  const doCadastro = produto.unidade_principal_estoque || 'KG';
+  if (!unidade) return gravado?.unidade ?? doCadastro;
+  if (unidade === doCadastro || unidade === unidadeEstoqueEfetiva(produto)) return doCadastro;
+  if (gravado?.unidade && unidade === gravado.unidade) return gravado.unidade;
+  const erro = (/** @type {string} */ reason, /** @type {string} */ mensagem, extra = {}) =>
+    new AppError('PROCESSO_AREA_INVALIDO', `${onde.etapa ? `etapa ${onde.etapa}: ` : ''}${String(mensagem).replace('do lançamento', 'da dose prevista')}`, {
+      details: { field: 'produtos', reason, ...extra, ...onde },
+    });
+  resolverUnidade(produto, unidade, { uso: 'venda', erro });
+  return unidade;
+};
+
+/**
  * Os produtos previstos de UMA etapa do planejamento, conferidos: o tipo de atividade pede produto; no máximo 20;
  * dose maior que zero com até 4 casas (texto decimal); o mesmo produto uma vez só; produto deste cliente e da fazenda
  * do processo (outro cliente ou outra fazenda = "não encontrado", sem oráculo) e ativo. Um produto que JÁ estava
@@ -315,7 +351,7 @@ export const comoProcessoAreaPublico = (registro, hoje = null) => {
  * unidade que tinha. A recusa diz QUAL etapa e a linha (`indice`).
  * @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} clienteId @param {string} empresaId
  * @param {{ordem: number, id?: string, pede_produto: boolean}} etapa
- * @param {unknown} entrada lista de `{produto_id, dose_por_ha}`
+ * @param {unknown} entrada lista de `{produto_id, dose_por_ha, unidade?}`
  * @param {Array<Record<string, any>>} [jaPrevistos] os produtos previstos gravados na etapa (na troca)
  * @returns {Promise<Array<{ordem: number, produto_id: string, produto_nome: string, unidade: string, dose_por_ha: string}>>}
  */
@@ -332,11 +368,12 @@ export const conferirProdutosPrevistos = async (tx, clienteId, empresaId, etapa,
     if (!PADRAO_DOSE_PREVISTA.test(dose) || !(Number(dose) > 0)) throw processoAreaInvalido('produto_dose_invalida', { ...onde, indice });
     if (vistos.has(produtoId)) throw processoAreaInvalido('produto_repetido', { ...onde, indice });
     vistos.add(produtoId);
-    return { produtoId, dose, indice };
+    const unidade = typeof item?.unidade === 'string' && item.unidade.trim() ? item.unidade.trim().toUpperCase() : null;
+    return { produtoId, dose, unidade, indice };
   });
   const porId = new Map((await buscarProdutosPorId(tx, clienteId, [...vistos])).map((p) => [p.id, p]));
   const gravados = new Map(jaPrevistos.map((p) => [p.produto_id, p]));
-  return pedidas.map(({ produtoId, dose, indice }, posicao) => {
+  return pedidas.map(({ produtoId, dose, unidade, indice }, posicao) => {
     const produto = porId.get(produtoId);
     if (!produto || produto.empresa_id !== empresaId) throw processoAreaInvalido('produto_inexistente', { ...onde, indice });
     const gravado = gravados.get(produtoId);
@@ -346,7 +383,7 @@ export const conferirProdutosPrevistos = async (tx, clienteId, empresaId, etapa,
       produto_id: produto.id,
       // O que já estava previsto guarda o nome e a unidade de quando foi previsto (nada é recalculado).
       produto_nome: gravado?.produto_nome ?? produto.nome_produto,
-      unidade: gravado?.unidade ?? (produto.unidade_principal_estoque || 'KG'),
+      unidade: unidadeDaDosePrevista(produto, unidade, gravado, { ...onde, indice }),
       dose_por_ha: dose,
     };
   });

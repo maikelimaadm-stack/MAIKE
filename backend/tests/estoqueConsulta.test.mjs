@@ -438,6 +438,8 @@ describe('D-PROD-255 — opções dos filtros', () => {
     const p = (await get(`/estoque/opcoes/produtos${qs({ empresa_id: x.e.id })}`, x.token)).json();
     assert.deepEqual(p.itens.map((i) => i.nome), ['Diesel S10', 'Sal mineral', 'Ureia']);
     assert.equal(p.has_more, false);
+    // D-PROD-531: cada produto traz os depósitos com registro dele (o filtro de depósito dos Movimentos usa).
+    assert.ok(p.itens.every((i) => Array.isArray(i.locais_estoque_ids)));
     const busca = (await get(`/estoque/opcoes/produtos${qs({ empresa_id: x.e.id, q: 'ure' })}`, x.token)).json();
     assert.deepEqual(busca.itens.map((i) => i.nome), ['Ureia']);
     const l = (await get('/estoque/opcoes/locais', x.token)).json();

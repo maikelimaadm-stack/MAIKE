@@ -127,13 +127,13 @@ export default function FormularioTipoTarefa({
           <input type="text" readOnly value={grupoLabel.toUpperCase()} className={B1_FIELD_CTL_CLS} />
         ) : (
           <B1Select
-            value={formData.grupo_atividade_id || SELECT_EMPTY}
+            value={formData.grupo_atividade_id || ""}
             onChange={(e) =>
               handleChange("grupo_atividade_id", e.target.value === SELECT_EMPTY ? "" : e.target.value)
             }
             className={B1_FIELD_CTL_CLS}
           >
-            <option value={SELECT_EMPTY}>SELECIONE</option>
+            <option value="">SELECIONE</option>
             {grupos.map((grupo) => (
               <option key={grupo.id} value={grupo.id}>
                 {String(grupo.nome_grupo || "").toUpperCase()}

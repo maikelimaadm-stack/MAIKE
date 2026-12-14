@@ -7,14 +7,15 @@ const CTL_NUMERO = B1_FIELD_CTL_CLS.replace(" uppercase", " normal-case tabular-
 
 /**
  * Escolha exclusiva em botões (rádio acessível). Quebra linha no celular.
+ * `segmentado` (D-PROD-568): mostra no controle segmentado padrão (`ds-segmentado`: trilho cinza, escolhida em branco).
  * @param {{ rotulo: string, opcoes: Array<{ value: string, label: string }>, value: string, onChange: (v: string) => void,
- *   readOnly?: boolean, testId?: string, span?: 6 | 12 }} props
+ *   readOnly?: boolean, testId?: string, span?: 6 | 12, segmentado?: boolean }} props
  */
-export function EscolhaSegmentada({ rotulo, opcoes, value, onChange, readOnly = false, testId = undefined, span = 12 }) {
+export function EscolhaSegmentada({ rotulo, opcoes, value, onChange, readOnly = false, testId = undefined, span = 12, segmentado = false }) {
   return (
     <div className={`col-span-12 min-w-0 ${span === 6 ? "md:col-span-6" : ""}`}>
-      <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--mg-text-2,#475569)]">{rotulo}</p>
-      <div role="radiogroup" aria-label={rotulo} data-testid={testId} className="flex flex-wrap gap-2">
+      <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--ds-texto-2)]">{rotulo}</p>
+      <div role="radiogroup" aria-label={rotulo} data-testid={testId} className={segmentado ? "ds-segmentado" : "flex flex-wrap gap-2"}>
         {opcoes.map((o) => {
           const ativo = o.value === value;
           return (
@@ -25,11 +26,15 @@ export function EscolhaSegmentada({ rotulo, opcoes, value, onChange, readOnly = 
               aria-checked={ativo}
               disabled={readOnly && !ativo}
               onClick={() => (readOnly || ativo ? undefined : onChange(o.value))}
-              className={`min-h-10 rounded-full border px-4 text-[13px] font-medium transition-colors ${
-                ativo
-                  ? "border-emerald-600 bg-emerald-50 text-emerald-800"
-                  : "border-[var(--mg-divider,#cbd5e1)] bg-white text-[var(--mg-text-1,#0f172a)] hover:bg-slate-50 disabled:opacity-50"
-              }`}
+              className={
+                segmentado
+                  ? "min-h-9 min-w-0 flex-1 truncate px-3 text-[13px] font-medium disabled:opacity-50"
+                  : `min-h-10 rounded-full border px-4 text-[13px] font-medium transition-colors ${
+                      ativo
+                        ? "border-[var(--ds-acento-texto)] bg-[color-mix(in_srgb,var(--ds-acento)_12%,transparent)] text-[var(--ds-acento-texto)]"
+                        : "border-[var(--ds-borda)] bg-[var(--ds-superficie)] text-[var(--ds-texto)] hover:bg-[var(--ds-superficie-2)] disabled:opacity-50"
+                    }`
+              }
             >
               {o.label}
             </button>
@@ -46,7 +51,8 @@ export function EscolhaSegmentada({ rotulo, opcoes, value, onChange, readOnly = 
  * texto é válido. A conta é feita por quem usa (sem float).
  * @param {{ label: string, value: string, onChange: (v: string) => void, locale: string,
  *   limites: { casas: number, inteiros: number }, casasMin?: number, readOnly?: boolean, required?: boolean,
- *   error?: string|null, span?: number, ajuda?: string|null, testId?: string, sufixo?: string|null }} props
+ *   error?: string|null, span?: number, ajuda?: string|null, testId?: string, sufixo?: string|null, onSair?: (() => void)|null }} props
+ *   `onSair` (D-PROD-567): chamado ao sair do campo, depois da reescrita no formato do locale.
  */
 export function CampoNumero({
   label,
@@ -62,6 +68,7 @@ export function CampoNumero({
   ajuda = null,
   testId = undefined,
   sufixo = null,
+  onSair = null,
 }) {
   const aoSair = () => {
     const r = lerNumeroLocal(value, locale, limites);
@@ -69,6 +76,7 @@ export function CampoNumero({
       const formatado = paraTextoDeEdicao(r.valor, locale, { casasMin, casasMax: limites.casas });
       if (formatado !== value) onChange(formatado);
     }
+    if (onSair) onSair();
   };
   return (
     <B1Field label={label} required={required} span={span} hasValue={Boolean(String(value ?? "").trim())} locked={readOnly} disabled={readOnly} error={error || undefined}>
@@ -134,13 +142,13 @@ export function ValorCalculado({ label, valor, span = 4, testId = undefined, des
 export function IndicadorDiferenca({ testId, estado, texto }) {
   const cor =
     estado === "fechado"
-      ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+      ? "border-[color-mix(in_srgb,var(--ds-acento)_35%,transparent)] bg-[color-mix(in_srgb,var(--ds-acento)_12%,transparent)] text-[var(--ds-acento-texto)]"
       : estado === "pendente"
-        ? "border-slate-200 bg-slate-50 text-slate-700"
-        : "border-amber-300 bg-amber-50 text-amber-900";
+        ? "border-[var(--ds-borda)] bg-[var(--ds-superficie-2)] text-[var(--ds-texto-2)]"
+        : "border-[var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] text-[var(--ds-aviso-texto)]";
   return (
     <div className="col-span-12 min-w-0">
-      <p role="status" aria-live="polite" data-testid={testId} data-estado={estado} className={`rounded-md border px-3 py-2 text-[13px] font-medium ${cor}`}>
+      <p role="status" aria-live="polite" data-testid={testId} data-estado={estado} className={`rounded-[var(--ds-r-card)] border px-3 py-2 text-[13px] font-medium ${cor}`}>
         {texto}
       </p>
     </div>

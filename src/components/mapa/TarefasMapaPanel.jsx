@@ -29,12 +29,12 @@ import { useAcessoATarefas } from "@/lib/tarefas/permissoesDaTarefa";
  *   areaId?: string, areaNome?: string, loteId?: string, loteNome?: string, pontoSuplId?: string,
  *   onClose?: () => void, initialCoordinates?: any, openCreateOnMount?: boolean, initialDraft?: any,
  *   onRequestSelectLocation?: (draft: any) => void, onAbrirTarefa?: ((t: any) => void) | null,
- *   onNovaTarefa?: (() => void) | null, hoje?: string,
+ *   onNovaTarefa?: (() => void) | null, hoje?: string, fuso?: string | null,
  *   formulario?: FormularioDaTarefa | null, onFormularioChange?: (f: FormularioDaTarefa | null) => void,
  *   anim?: "empurrar" | "voltar" | null,
  * }} props
  */
-export default function TarefasMapaPanel({ areaId, areaNome, loteId, loteNome, pontoSuplId, onClose, initialCoordinates, openCreateOnMount = false, initialDraft = null, onRequestSelectLocation, onAbrirTarefa = null, onNovaTarefa = null, hoje = undefined, formulario = undefined, onFormularioChange = undefined, anim = null }) {
+export default function TarefasMapaPanel({ areaId, areaNome, loteId, loteNome, pontoSuplId, onClose, initialCoordinates, openCreateOnMount = false, initialDraft = null, onRequestSelectLocation, onAbrirTarefa = null, onNovaTarefa = null, hoje = undefined, fuso = null, formulario = undefined, onFormularioChange = undefined, anim = null }) {
   const controlado = formulario !== undefined;
   const [interno, setInterno] = useState(/** @returns {FormularioDaTarefa | null} */ () => (openCreateOnMount ? { tarefa: initialDraft?.id ? initialDraft : null, voltarParaLista: false } : null));
   useEffect(() => {
@@ -247,9 +247,9 @@ export default function TarefasMapaPanel({ areaId, areaNome, loteId, loteNome, p
 
   if (loadingTarefas) {
     return (
-      <div className="rounded-lg border border-slate-200 bg-white p-4 flex items-center gap-3">
-        <div className="animate-spin w-5 h-5 border-2 border-emerald-600 border-t-transparent rounded-full" />
-        <span className="text-xs font-medium text-slate-700">Carregando tarefas...</span>
+      <div className="rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-4 flex items-center gap-3">
+        <div className="animate-spin w-5 h-5 border-2 border-[var(--ds-acento)] border-t-transparent rounded-full" />
+        <span className="text-xs font-medium text-[var(--ds-texto)]">Carregando tarefas...</span>
       </div>
     );
   }
@@ -260,6 +260,7 @@ export default function TarefasMapaPanel({ areaId, areaNome, loteId, loteNome, p
       titulo="Tarefas"
       sub={panelSubtitulo}
       hoje={hoje}
+      fuso={fuso}
       anim={anim}
       usuarioId={usuarioId}
       prioridadeDe={normalizeTaskPriority}

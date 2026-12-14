@@ -23,8 +23,14 @@ import {
   normalizeFrozenCount,
   persistCadastroBase1ColumnPrefs,
 } from "@/lib/cadastroBase1ColumnPrefs";
-import { ArrowDownAZ, ArrowUpZA, Check, X } from "lucide-react";
+import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
 import { composeCadastroBase1RenderCell, papeisDasColunasBase1, textoDoTipoDeCelulaBase1 } from "@/components/cadastro/base1/cadastroBase1CellKind";
+
+// D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
+const ArrowDownAZ = ICONE_DA_ACAO.ordenarAZ.web;
+const ArrowUpZA = ICONE_DA_ACAO.ordenarZA.web;
+const Check = ICONE_DA_ACAO.salvar.web;
+const X = ICONE_DA_ACAO.fechar.web;
 
 /** Referência estável para listas vazias — evita ciclo de reconciliação de seleção. */
 const EMPTY_ROWS = [];
@@ -361,6 +367,8 @@ export default function CadastroBase1Grade({
         label: c.label,
         sortable: c.sortable !== false,
         align: c.align,
+        // D-PROD-532: número à direita na tabela padrão, como nos cartões (alinhada à direita ou filtro de número).
+        numero: c.align === "right" || c.filterKind === "num",
         width: columnWidths[c.id] || c.width,
         text: (r) => textoDoTipoDeCelulaBase1(r, c) ?? getFieldValue(r, c.id),
         render: (r) => {
@@ -606,7 +614,6 @@ export default function CadastroBase1Grade({
         <PopoverTrigger asChild>
           <span className="sr-only">Filtro {colLabel}</span>
         </PopoverTrigger>
-        {/* @ts-expect-error PopoverContent sem props tipadas */}
         <PopoverContent
           align="end"
           side="bottom"

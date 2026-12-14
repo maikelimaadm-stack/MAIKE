@@ -1,13 +1,27 @@
 import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowUpDown, Check, ChevronDown, ChevronLeft, ChevronRight, ListFilter, Plus, X } from "lucide-react";
+import { ICONE_DA_ACAO, ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
 import * as Popover from "@radix-ui/react-popover";
 import { focoFicaOndeEsta, trocaJanela } from "./janelaUnica";
 import { casaNoFiltroColuna, operadoresParaTipo, tipoFiltroDaColuna } from "./cadastroColunaFiltroLogic";
 import { cn } from "@/lib/utils";
 import { nomesDaContagem, textoDoTotal } from "./contagemBase1";
 import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
-import { abrirMenuDoSistema, menuDoSistemaLigado } from "@/lib/nativo/menuDoSistema";
+import MenuPresoAoCampo, { useMenuPresoAoCampo } from "@/components/common/MenuPresoAoCampo";
+import { useListaDoSistema } from "@/lib/nativo/listaDoSistema";
+import { listaDoSistemaDisponivel } from "@/lib/nativo/abasNativasIos";
+import { periodoDoAtalho } from "@/lib/periodoDosAtalhos";
+import { B1DatePicker } from "./MgDatePicker";
+
+// D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
+const ArrowUpDown = ICONE_DA_ACAO.ordenar.web;
+const Check = ICONE_DA_ACAO.salvar.web;
+const ChevronDown = ICONE_DO_CONTROLE.setaAbaixo.web;
+const ChevronLeft = ICONE_DO_CONTROLE.anterior.web;
+const ChevronRight = ICONE_DO_CONTROLE.seguinte.web;
+const ListFilter = ICONE_DO_CONTROLE.regraDoFiltro.web;
+const Plus = ICONE_DA_ACAO.novo.web;
+const X = ICONE_DA_ACAO.fechar.web;
 
 /**
  * Faixa de filtros rápidos do motor Base1 (D-PROD-164).
@@ -29,9 +43,10 @@ import { abrirMenuDoSistema, menuDoSistemaLigado } from "@/lib/nativo/menuDoSist
 /**
  * Filtro de PERÍODO que a tela controla (D-PROD-237): uma pílula só com "De" e "Até" (dias `aaaa-mm-dd`); a pílula
  * mostra o período escolhido ("Início 03/11 – 17/11"). A janela é rascunho até o ✓; período invertido avisa e não
- * aplica. `testId` prefixa os campos (`-de`, `-ate`) e o aviso (`-invertido`).
+ * aplica. `testId` prefixa os campos (`-de`, `-ate`) e o aviso (`-invertido`). `hoje` (D-PROD-567, opcional): o dia
+ * da fazenda (AAAA-MM-DD) de onde os atalhos "Hoje", "7 dias", "Este mês" e "Mês passado" contam; sem ele, o aparelho.
  * @typedef {{ id: string, tipo: 'periodo', rotulo: string, nome: string, de: string, ate: string,
- *   onChange: (periodo: { de: string, ate: string }) => void, coluna?: string, testId?: string }} FiltroDePeriodo
+ *   onChange: (periodo: { de: string, ate: string }) => void, coluna?: string, testId?: string, hoje?: string }} FiltroDePeriodo
  */
 /** @typedef {FiltroDeEscolha | FiltroDePeriodo} FiltroDaTela */
 /** @type {React.Context<FiltroDaTela[]>} */
@@ -50,6 +65,9 @@ const rotuloDoFiltro = (/** @type {{ label: string; cellKind?: string } | undefi
 const LIMITE_OPCOES = 100;
 const MAX_AUTOMATICOS = 4;
 const COLLATOR = new Intl.Collator("pt-BR", { numeric: true, sensitivity: "base" });
+
+/** O id da opção "Sem condição" no menu da condição (a chave dela é vazia). */
+const SEM_CONDICAO = "#sem";
 
 /** Aviso do período invertido (o mesmo texto que as telas usavam fora da faixa). */
 export const TEXTO_PERIODO_INVERTIDO = "A data final do período é anterior à inicial.";
@@ -85,6 +103,19 @@ const limparFiltroDaTela = (f) => {
 
 /** @param {string} v */
 const rotuloDoValor = (v) => (v === "" || v === "-" || v === "–" ? "Sem informação" : v);
+
+/**
+ * D-PROD-564 — o proprietário: "não precisa aparecer o que está sendo filtrado, tipo [...] 'Categoria manejo: Bezerra'".
+ * A pílula diz só o nome do filtro; ligada, fica cheia e, com mais de um valor marcado, ganha a contagem.
+ * @param {{ quantos?: number }} props
+ */
+function ContaDaPilula({ quantos = 0 }) {
+  return quantos > 1 ? (
+    <span className="b1-fr-chip__n" aria-hidden="true">
+      {quantos}
+    </span>
+  ) : null;
+}
 
 /**
  * Opções de ordenação em palavras simples, derivadas das colunas.
@@ -223,6 +254,36 @@ function JanelaDaFaixa({ open, onOpenChange, trigger, rotulo, children }) {
       </Popover.Portal>
     </Popover.Root>
   );
+}
+
+/**
+ * D-PROD-524 — no iPhone, o botão de filtro abre a lista do sistema (a folha da Apple, com a pesquisa da Apple em
+ * lista longa), no mesmo padrão da pesquisa e do "Configurar colunas". Se o sistema recusar, abre a folha da página.
+ * @param {{ pedido: { titulo: string, opcoes: Array<{ id: string, rotulo: string }>, marcados: string[],
+ *   aoEscolher: (id: string) => void, acao?: string, aoAcao?: () => void, naPagina: () => void },
+ *   onFechar: () => void }} props
+ */
+function ListaDoFiltroNoSistema({ pedido, onFechar }) {
+  const falhou = useRef(false);
+  const noSistema = useListaDoSistema({
+    aberta: true,
+    titulo: pedido.titulo,
+    opcoes: pedido.opcoes,
+    marcados: pedido.marcados,
+    ...(pedido.acao ? { acao: pedido.acao } : {}),
+    aoEscolher: (id) => pedido.aoEscolher(id),
+    aoAcao: () => pedido.aoAcao?.(),
+    aoFechar: () => {
+      if (!falhou.current) onFechar();
+    },
+  });
+  useEffect(() => {
+    if (noSistema) return;
+    falhou.current = true;
+    onFechar();
+    pedido.naPagina();
+  }, [noSistema]);
+  return null;
 }
 
 /** Caixa de marcar da linha (✓ desenhado; `unica` = só o visto, sem caixa — Ordenar). @param {{ unica?: boolean }} props */
@@ -381,32 +442,28 @@ export function JanelaDoFiltro({ rotulo, tipo, comCondicao, corNomes, ehCor, val
 
   const ops = operadoresParaTipo(tipo);
   const rotuloOp = (/** @type {string} */ k) => (ops.find(([x]) => x === k) || ops[0])[1];
+  // D-PROD-558: as chaves são as dos operadores da lógica (cadastroColunaFiltroLogic: com, ter, mai, maie, men, mene);
+  // antes "Começa com", "Maior que" e afins mostravam "•" no botão.
   const SIMBOLO_OP = {
     cont: "⊃",
     ncont: "⊅",
     ig: "=",
     dif: "≠",
-    comeca: "A…",
-    termina: "…A",
-    vazio: "∅",
-    nvazio: "≠∅",
-    maior: ">",
-    maiorIg: "≥",
-    menor: "<",
-    menorIg: "≤",
+    com: "A…",
+    ter: "…A",
+    mai: ">",
+    maie: "≥",
+    men: "<",
+    mene: "≤",
     entre: "a–b",
-    depois: ">",
-    antes: "<",
   };
   const simboloOp = (/** @type {string} */ k) => SIMBOLO_OP[k] || "•";
-  const opPadrao = tipo === "texto" ? "cont" : "ig";
   // Um campo só: sem condição procura na lista; com condição é o valor dela.
   const usaValor = Boolean(op);
   const valorDoCampo = usaValor ? (ehData ? isoDeBr(rasc.v1) : rasc.v1) : busca;
 
   /** @param {string} k */
   const escolherCondicao = (k) => {
-    setOpAberto(false);
     if (!k) {
       setRasc((r) => ({ ...r, op: "", v1: "", v2: "" }));
       return;
@@ -417,31 +474,32 @@ export function JanelaDoFiltro({ rotulo, tipo, comCondicao, corNomes, ehCor, val
     if (escrito) setBusca("");
   };
 
-  // D-PROD-505 — no iPhone, o pop-up da condição é o do sistema, preso ao botão. Sem ele, abre o da página.
-  /** @param {HTMLElement} botao */
-  const abrirCondicoes = (botao) => {
-    if (opAberto || !menuDoSistemaLigado()) {
-      setOpAberto((a) => !a);
-      return;
-    }
-    abrirMenuDoSistema(botao, {
-      titulo: "Condição",
-      opcoes: ops.map(([k, rot], i) => ({ id: k, titulo: rot, marcado: op === k, grupo: i === 1 })),
-    }).then((r) => {
-      if (r === null) setOpAberto(true);
-      else if ("id" in r) escolherCondicao(r.id);
-    });
-  };
+  // D-PROD-505 / D-PROD-564 — a condição é o menu suspenso padrão, preso ao botão (o mesmo das outras escolhas curtas,
+  // `MenuPresoAoCampo`): no iPhone o pop-up do sistema; no resto, o da página. Sem a lista embutida na janela e sem a
+  // faixa verde "Condição: …" (o proprietário: "sem aquela linha grossa"); "Sem condição" tira a condição.
+  const botaoDaCondicao = useRef(/** @type {HTMLButtonElement | null} */ (null));
+  const fecharCondicoes = useCallback(() => setOpAberto(false), []);
+  const condicoesNaPagina = useMenuPresoAoCampo({
+    aberto: opAberto,
+    ancora: () => botaoDaCondicao.current,
+    opcoes: ops.map(([k, rot]) => ({ id: k || SEM_CONDICAO, rotulo: rot })),
+    marcado: op || SEM_CONDICAO,
+    titulo: "Condição",
+    aoEscolher: (id) => escolherCondicao(id === SEM_CONDICAO ? "" : id),
+    aoFechar: fecharCondicoes,
+  });
 
   const condicao = comCondicao ? (
     <button
+      ref={botaoDaCondicao}
       type="button"
       role="combobox"
       aria-label="Condição"
+      aria-haspopup="menu"
       title={op ? `Condição: ${rotuloOp(op)}` : "Condição"}
       aria-expanded={opAberto}
       className={cn("b1-pq__cond b1-fr-regra__sel", op && "is-on")}
-      onClick={(e) => abrirCondicoes(e.currentTarget)}
+      onClick={() => setOpAberto((a) => !a)}
     >
       <ListFilter className="b1-fr-regra__sel-ic" size={14} aria-hidden />
       {op ? <span className="b1-pq__cond-simb" aria-hidden>{simboloOp(op)}</span> : null}
@@ -470,24 +528,19 @@ export function JanelaDoFiltro({ rotulo, tipo, comCondicao, corNomes, ehCor, val
       </div>
     ) : null;
 
-  const listaDeCondicoes =
-    comCondicao && opAberto ? (
-      <div className="b1-fr-regra__lista" role="listbox" aria-label="Condição">
-        {ops.map(([k, rot]) => (
-          <button
-            key={k || "sem"}
-            type="button"
-            role="option"
-            aria-selected={op === k}
-            className={cn("mk-sel-op b1-fr-op b1-fr-regra__opt", op === k && "is-on")}
-            onClick={() => escolherCondicao(k)}
-          >
-            <span className="b1-fr-op__txt">{rot}</span>
-            {op === k ? <Check className="mk-sel-op__check" size={15} aria-hidden /> : null}
-          </button>
-        ))}
-      </div>
-    ) : null;
+  const listaDeCondicoes = comCondicao ? (
+    <MenuPresoAoCampo
+      aberto={condicoesNaPagina}
+      aoFechar={fecharCondicoes}
+      ancora={() => botaoDaCondicao.current}
+      rotulo="Condição"
+      opcoes={ops.map(([k, rot]) => ({ id: k || SEM_CONDICAO, rotulo: rot }))}
+      marcado={op || SEM_CONDICAO}
+      aoEscolher={(id) => escolherCondicao(id === SEM_CONDICAO ? "" : id)}
+      className="b1-fr-regra__menu"
+      testId="b1-fr-condicoes"
+    />
+  ) : null;
 
   const pesquisavel = comCondicao || valores.length > 8;
   const filtrandoPorRegra = comRegra;
@@ -517,20 +570,6 @@ export function JanelaDoFiltro({ rotulo, tipo, comCondicao, corNomes, ehCor, val
           depois={
             <>
               {segundoValor}
-              {op ? (
-                <div className="b1-fr-cond-ativa">
-                  <span>Condição: <b>{rotuloOp(op)}</b></span>
-                  <button
-                    type="button"
-                    className="b1-fr-cond-ativa__x"
-                    aria-label="Limpar condição"
-                    title="Limpar condição"
-                    onClick={() => setRasc((r) => ({ ...r, op: "", v1: "", v2: "" }))}
-                  >
-                    <X size={12} aria-hidden />
-                  </button>
-                </div>
-              ) : null}
               {listaDeCondicoes}
             </>
           }
@@ -597,54 +636,32 @@ export function JanelaDoPeriodo({ filtro, onAplicar, onCancelar, semRodape = fal
   };
   if (controleRef) controleRef.current = { aplicar };
   const tid = filtro.testId;
-  /** @param {string} rotulo @param {string} valor @param {(v: string) => void} mudar @param {string} sufixo */
+  /**
+   * D-PROD-568 (R16): o campo de data é o do sistema (`B1DatePicker`, com o seletor de data nativo no iPhone e o
+   * calendário do motor nos outros lugares), não o `<input type="date">` do navegador. O valor continua AAAA-MM-DD.
+   * @param {string} rotulo @param {string} valor @param {(v: string) => void} mudar @param {string} sufixo
+   */
   const campo = (rotulo, valor, mudar, sufixo) => (
     <label className="b1-fr-periodo__campo">
       <span className="b1-fr-periodo__rot">{rotulo}</span>
-      <input
-        type="date"
-        className="b1-fr-periodo__in b1-fr-campo"
+      <B1DatePicker
+        className="b1-fr-periodo__in"
         value={valor}
+        onChange={mudar}
         max={sufixo === "de" && ate ? ate : undefined}
         min={sufixo === "ate" && de ? de : undefined}
-        onChange={(e) => mudar(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key !== "Enter") return;
-          e.preventDefault();
-          aplicar();
-        }}
         aria-label={`${filtro.rotulo}: ${rotulo.toLowerCase()}`}
         aria-invalid={invertido || undefined}
         data-testid={tid ? `${tid}-${sufixo}` : undefined}
       />
     </label>
   );
+  // D-PROD-567: os atalhos contam do dia da FAZENDA (`filtro.hoje`), não do relógio do aparelho.
   const atalhoPeriodo = (/** @type {'hoje'|'7d'|'mes'|'mesPassado'} */ qual) => {
-    const hoje = new Date();
-    const iso = (/** @type {Date} */ d) => {
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, "0");
-      const day = String(d.getDate()).padStart(2, "0");
-      return `${y}-${m}-${day}`;
-    };
-    if (qual === "hoje") {
-      const h = iso(hoje);
-      setDe(h);
-      setAte(h);
-    } else if (qual === "7d") {
-      const ini = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - 6);
-      setDe(iso(ini));
-      setAte(iso(hoje));
-    } else if (qual === "mes") {
-      const ini = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
-      setDe(iso(ini));
-      setAte(iso(hoje));
-    } else if (qual === "mesPassado") {
-      const ini = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1);
-      const fim = new Date(hoje.getFullYear(), hoje.getMonth(), 0);
-      setDe(iso(ini));
-      setAte(iso(fim));
-    }
+    const periodo = periodoDoAtalho(qual, filtro.hoje);
+    if (!periodo) return;
+    setDe(periodo.de);
+    setAte(periodo.ate);
   };
   return (
     <>
@@ -876,6 +893,10 @@ export default function FiltrosRapidos({
     return /** @type {typeof columns} */ (base).filter((c) => !cobertas.has(c.id));
   }, [camposDaFaixa, columns, porId, cobertas]);
 
+  const [listaNoSistema, setListaNoSistema] = useState(
+    /** @type {null | { titulo: string, opcoes: Array<{ id: string, rotulo: string }>, marcados: string[], aoEscolher: (id: string) => void, acao?: string, aoAcao?: () => void, naPagina: () => void }} */ (null),
+  );
+
   if (!slot) return null;
 
   const ordemAtual =
@@ -942,7 +963,9 @@ export default function FiltrosRapidos({
     const ativo = Boolean(f) && (n > 0 || Boolean(regra));
     const marcados = n === 1 ? txtValor([.../** @type {Set<string>} */ (f.valores)][0]) : n > 1 ? `${n} escolhidos` : "";
     const valor = ativo ? [marcados, regra].filter(Boolean).join(" · ") : "";
-    return { col, rotulo, tipo, ehCor, f, ativo, valor };
+    // D-PROD-564: a pílula ligada mostra só o nome do filtro (cheia) e, com mais de um valor marcado, quantos.
+    const quantos = ativo ? n + (regra ? 1 : 0) : 0;
+    return { col, rotulo, tipo, ehCor, f, ativo, valor, quantos };
   };
 
   /**
@@ -980,7 +1003,7 @@ export default function FiltrosRapidos({
 
   /** @param {string} id */
   const chipDoFiltro = (id) => {
-    const { rotulo, ativo, valor } = infoDoFiltro(id);
+    const { rotulo, ativo, valor, quantos } = infoDoFiltro(id);
     const aberta = aberto === id;
     return (
       <span key={id} className={cn("b1-fr-chip", ativo && "is-on", aberta && "is-open")}>
@@ -989,9 +1012,16 @@ export default function FiltrosRapidos({
           onOpenChange={(o) => setAberto((a) => trocaJanela(a, id, o))}
           rotulo={rotulo || id}
           trigger={
-            <button type="button" className="b1-fr-chip__btn" aria-haspopup="dialog" aria-expanded={aberta}>
+            <button
+              type="button"
+              className="b1-fr-chip__btn"
+              aria-haspopup="dialog"
+              aria-expanded={aberta}
+              aria-label={ativo ? `${rotulo}: filtrado` : rotulo || id}
+              title={ativo && valor ? `${rotulo}: ${valor}` : rotulo || id}
+            >
               <span className="b1-fr-chip__rot">{rotulo}</span>
-              {valor ? <span className="b1-fr-chip__val">{valor}</span> : null}
+              <ContaDaPilula quantos={quantos} />
               {!ativo ? <ChevronDown className="b1-fr-chip__seta" size={14} aria-hidden /> : null}
             </button>
           }
@@ -1032,9 +1062,6 @@ export default function FiltrosRapidos({
     const idJanela = `#tela:${f.id}`;
     const aberta = aberto === idJanela;
     const ativo = filtroDaTelaAtivo(f);
-    const periodo = f.tipo === "periodo";
-    // Período sem datas e escolha com `ocultarPadrao` no padrão: só o rótulo ("Início ⌄").
-    const semValor = !ativo && (periodo || Boolean(f.ocultarPadrao));
     return (
       <span key={idJanela} className={cn("b1-fr-chip", ativo && "is-on", aberta && "is-open")} data-filtro-tela={f.id}>
         <JanelaDaFaixa
@@ -1052,10 +1079,9 @@ export default function FiltrosRapidos({
               aria-haspopup="dialog"
               aria-expanded={aberta}
               aria-label={f.nome}
-              title={f.nome}
+              title={`${f.rotulo}: ${rotuloAtual(f)}`}
             >
               <span className="b1-fr-chip__rot">{f.rotulo}</span>
-              {semValor ? null : <span className={cn("b1-fr-chip__val", !ativo && "b1-fr-chip__val--padrao")}>{rotuloAtual(f)}</span>}
               {!ativo ? <ChevronDown className="b1-fr-chip__seta" size={14} aria-hidden /> : null}
             </button>
           }
@@ -1113,6 +1139,62 @@ export default function FiltrosRapidos({
     setFolha(null);
     onMenuCelularChange?.(false);
   };
+  // D-PROD-524 — um modelo só nos botões de filtro, o mesmo da pesquisa e do "Configurar colunas": a folha. No iPhone
+  // (app instalado) a escolha simples é a lista do sistema, a folha da Apple; período, data, condição e várias
+  // marcas, e qualquer recusa do sistema, abrem a folha da página. Um toque abre uma folha só.
+  /**
+   * @param {{ titulo: string, opcoes: Array<{ id: string, rotulo: string }>, marcados: string[], aoEscolher: (id: string) => void,
+   *   acao?: string, aoAcao?: () => void }} pedido
+   * @param {() => void} naPagina a folha da página, no lugar da do sistema
+   */
+  const abrirEscolha = (pedido, naPagina) => {
+    if (listaNoSistema || folha) return;
+    if (!listaDoSistemaDisponivel()) return naPagina();
+    setListaNoSistema({ ...pedido, naPagina });
+  };
+  /** @param {FiltroDaTela} f */
+  const tocarNaTela = (f) => {
+    const folhaDoFiltro = () => abrirFolha({ tela: f.id }, false);
+    if (f.tipo === "periodo") return folhaDoFiltro();
+    abrirEscolha(
+      {
+        titulo: f.rotulo,
+        opcoes: f.opcoes.map((o) => ({ id: o.value, rotulo: o.label })),
+        marcados: f.valor != null && f.valor !== "" ? [String(f.valor)] : [],
+        aoEscolher: (escolhido) => {
+          if (escolhido !== f.valor) f.onChange(escolhido);
+        },
+      },
+      folhaDoFiltro,
+    );
+  };
+  /** @param {string} id */
+  const tocarNaColuna = (id) => {
+    const folhaDoFiltro = () => abrirFolha({ fr: id }, false);
+    const { tipo, ehCor, col, f } = infoDoFiltro(id);
+    const unicos = [...new Set(valoresDaColuna(id))];
+    if (tipo === "data" || unicos.length === 0) return folhaDoFiltro();
+    const vazio = (/** @type {string} */ v) => v === "" || v === "-" || v === "–";
+    // Vazio vira "Sem informação" antes do nome da cor, como na `JanelaDoFiltro`: nenhuma linha sem nome na lista.
+    const txt = (/** @type {string} */ v) => (vazio(v) ? rotuloDoValor(v) : ehCor ? col?.corNomes?.[v.toLowerCase()] ?? v : v);
+    unicos.sort((a, b) => Number(vazio(a)) - Number(vazio(b)) || COLLATOR.compare(txt(a), txt(b)));
+    const so = f && !f.op && f.valores?.size === 1 ? [...f.valores][0] : null;
+    abrirEscolha(
+      {
+        titulo: rotuloDoFiltro(col) || id,
+        opcoes: [{ id: "#todos", rotulo: "Todos" }, ...unicos.map((v) => ({ id: `v:${v}`, rotulo: txt(v) }))],
+        marcados: [f ? (so !== null ? `v:${so}` : "") : "#todos"].filter(Boolean),
+        acao: "Mais opções",
+        aoAcao: folhaDoFiltro,
+        aoEscolher: (escolhido) => {
+          if (escolhido === "#todos") onFilterChange(id, null);
+          else onFilterChange(id, { op: "", v1: "", v2: "", valores: new Set([escolhido.slice(2)]) });
+        },
+      },
+      folhaDoFiltro,
+    );
+  };
+
   // D-PROD-495: a folha de um filtro aberta pela faixa fecha de volta na lista; aberta pelo menu "Filtros", volta a ele.
   /** @param {'ordem' | 'mais' | { fr: string } | { tela: string }} alvo @param {boolean} peloMenu */
   const abrirFolha = (alvo, peloMenu) => {
@@ -1305,6 +1387,7 @@ export default function FiltrosRapidos({
   return (
     <>
     {folhaCelular}
+    {celular && listaNoSistema ? <ListaDoFiltroNoSistema pedido={listaNoSistema} onFechar={() => setListaNoSistema(null)} /> : null}
     {createPortal(
     <div className="b1-fr no-print" data-testid="b1-filtros-rapidos">
       {celular ? (
@@ -1330,7 +1413,6 @@ export default function FiltrosRapidos({
               .sort((a, b) => Number(filtroDaTelaAtivo(b)) - Number(filtroDaTelaAtivo(a)))
               .map((f) => {
                 const ativo = filtroDaTelaAtivo(f);
-                const semValor = !ativo && (f.tipo === "periodo" || Boolean(f.ocultarPadrao));
                 return (
                   <span
                     key={`#tela:${f.id}`}
@@ -1342,10 +1424,9 @@ export default function FiltrosRapidos({
                       className="b1-fr-chip__btn"
                       aria-haspopup="dialog"
                       aria-label={f.nome}
-                      onClick={() => abrirFolha({ tela: f.id }, false)}
+                      onClick={() => tocarNaTela(f)}
                     >
                       <span className="b1-fr-chip__rot">{f.rotulo}</span>
-                      {semValor ? null : <span className="b1-fr-chip__val">{rotuloAtual(f)}</span>}
                       {ativo ? null : <ChevronDown className="b1-fr-chip__seta" size={14} aria-hidden />}
                     </button>
                     {ativo ? (
@@ -1364,17 +1445,18 @@ export default function FiltrosRapidos({
             {[...naFaixa]
               .sort((a, b) => Number(infoDoFiltro(b).ativo) - Number(infoDoFiltro(a).ativo))
               .map((id) => {
-                const { rotulo, ativo, valor } = infoDoFiltro(id);
+                const { rotulo, ativo, quantos } = infoDoFiltro(id);
                 return (
                   <span key={id} className={cn("b1-fr-chip", ativo && "is-on")}>
                     <button
                       type="button"
                       className="b1-fr-chip__btn"
                       aria-haspopup="dialog"
-                      onClick={() => abrirFolha({ fr: id }, false)}
+                      aria-label={ativo ? `${rotulo}: filtrado` : rotulo}
+                      onClick={() => tocarNaColuna(id)}
                     >
                       <span className="b1-fr-chip__rot">{rotulo}</span>
-                      {ativo && valor ? <span className="b1-fr-chip__val">{valor}</span> : null}
+                      <ContaDaPilula quantos={quantos} />
                       {ativo ? null : <ChevronDown className="b1-fr-chip__seta" size={14} aria-hidden />}
                     </button>
                     {ativo ? (
@@ -1438,10 +1520,11 @@ export default function FiltrosRapidos({
                     aria-haspopup="dialog"
                     aria-expanded={ordemAberta}
                     aria-label="Ordenar"
-                    title="Ordenar"
+                    title={ordemAtual ? `Ordenar: ${ordemAtual}` : "Ordenar"}
                   >
                     <ArrowUpDown className="b1-fr-chip__ic" size={14} aria-hidden />
-                    <span className="b1-fr-chip__val">{ordemAtual}</span>
+                    {/* D-PROD-564: a pílula diz só o nome; a ordem escolhida fica no título e no ✓ da janela */}
+                    <span className="b1-fr-chip__rot">Ordenar</span>
                     <ChevronDown className="b1-fr-chip__seta" size={14} aria-hidden />
                   </button>
                 }

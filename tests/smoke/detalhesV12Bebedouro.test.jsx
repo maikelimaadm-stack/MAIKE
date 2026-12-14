@@ -453,15 +453,15 @@ describe("Histórico por cima do detalhe, nos cartões do manejo (D-PROD-222)", 
     expect(linhas(cs[2])).toEqual(["Hora: 07:00", "Descrição: Limpeza completa.", "Registrado por: João", "Custo: R$ 1.240,00", "Produto: CLORO", "Quantidade: 2"]);
     expect(linhas(cs[3])).toEqual(["Descrição: —"]);
     // Tom do selo do status: pendente em âmbar, emergencial em vermelho (como os selos do manejo).
-    expect(partes(cs[1]).fileira.children[2].className).toContain("text-amber-800");
-    expect(partes(cs[3]).fileira.children[2].className).toContain("text-red-800");
+    expect(partes(cs[1]).fileira.children[2].className).toContain("text-[color:var(--ds-aviso-texto)]");
+    expect(partes(cs[3]).fileira.children[2].className).toContain("text-[color:var(--ds-erro)]");
     // O "Excluir" no rodapé de cada cartão; só o mais recente (índice 0 do servidor) liga.
     const pes = cs.map(excluirDe);
     expect(pes.map((b) => b?.textContent)).toEqual(["Excluir", "Excluir", "Excluir", "Excluir"]);
     expect(pes.map((b) => b?.disabled)).toEqual([false, true, true, true]);
     expect(pes.map((b) => b?.getAttribute("title") ?? null)).toEqual([null, SO_O_ULTIMO, SO_O_ULTIMO, SO_O_ULTIMO]);
     expect(pes.every((b) => b?.closest("[data-permissao-explicita]"))).toBe(true);
-    expect(pes[0]?.className).toContain("text-red-700");
+    expect(pes[0]?.className).toContain("text-[color:var(--ds-erro)]");
     // Sem rolagem própria: o diálogo é quem rola.
     expect(ultimoDialogo().querySelector('[class*="max-h-"]')).toBeNull();
   });
@@ -621,7 +621,7 @@ describe("Lançar por cima do detalhe, no desenho do manejo (D-PROD-222)", () =>
     expect(painel.classList.contains("mk-sel-lista")).toBe(true);
     expect(within(painel).getByRole("option", { name: "Inspeção" }).getAttribute("aria-selected")).toBe("true");
     // Nada do desenho antigo: sem cartão, faixa de título, caixa interna, rodapé de botões nem "Salvar lançamento".
-    expect(form.querySelector(".mk-ll__rodape, .tb-btn, .rounded-md.border")).toBeNull();
+    expect(form.querySelector(".mk-ll__rodape, .tb-btn, .border[class*='rounded-[var(--ds-r-campo)]']")).toBeNull();
     expect(within(lanc).queryByRole("button", { name: /Salvar lançamento/ })).toBeNull();
     expect(within(lanc).queryByText("Lançamento do bebedouro")).toBeNull();
     expect(within(lanc).queryByRole("button", { name: "Voltar" })).toBeNull();
@@ -640,18 +640,19 @@ describe("Lançar por cima do detalhe, no desenho do manejo (D-PROD-222)", () =>
     expect(esquerda.getAttribute("aria-label")).toBe("Cancelar");
     expect(meio.querySelector(".mk-ll-dlg__titulo")?.textContent).toBe("Lançamento no Bebedouro");
     expect(direita.getAttribute("aria-label")).toBe("Registrar Lançamento");
-    // As listas do Tipo, Status e Qualidade são a folha dos manejos, DENTRO deste diálogo (D-PROD-161).
+    // As listas curtas (Status, Qualidade) abrem presas ao campo, por cima deste diálogo (D-PROD-535).
     await clicar(within(lanc).getByRole("combobox", { name: /^Status/ }));
-    const opcao = await screen.findByRole("option", { name: "Pendente" });
-    expect(opcao.closest(".mk-sheet")).toBeTruthy();
-    expect(opcao.closest(".mk-ll-dlg")).toBe(lanc);
+    const opcao = await screen.findByRole("menuitemradio", { name: "Pendente" });
+    expect(opcao.closest(".mk-sheet")).toBeNull();
     await clicar(opcao);
     expect(within(lanc).getByRole("combobox", { name: /^Status/ })).toHaveTextContent("Pendente");
 
     // Com a lista aberta, o Esc fecha só a lista (o Lançar fica, com o que foi escolhido); o segundo
     // Esc fecha o Lançar, como nos demais manejos (D-PROD-161: a regra é do LancLoteDialogo).
     await clicar(within(lanc).getByRole("combobox", { name: /^Tipo/ }));
-    expect(await screen.findByRole("option", { name: "Limpeza" })).toBeTruthy();
+    // O Tipo (12 opções) continua na folha DENTRO deste diálogo (D-PROD-161).
+    const limpeza = await screen.findByRole("option", { name: "Limpeza" });
+    expect(limpeza.closest(".mk-ll-dlg")).toBe(lanc);
     await esc();
     await waitFor(() => expect(screen.queryByRole("option", { name: "Limpeza" })).toBeNull());
     expect(lanc.isConnected).toBe(true);

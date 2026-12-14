@@ -2,9 +2,22 @@ apply plugin: 'com.android.application'
 
 // Versão única do app (Android e atualização automática): app-version.json na raiz.
 def versaoDoApp = new groovy.json.JsonSlurper().parse(rootProject.file('../app-version.json'))
-// Assinatura fixa: a chave e a senha vêm do ambiente e nunca entram no repositório.
+// Assinatura: a chave e as senhas vêm do ambiente e nunca entram no repositório.
+//   MAKGESTAO_KEYSTORE           caminho do .jks (o workflow decodifica o segredo base64 num arquivo temporário)
+//   MAKGESTAO_KEYSTORE_PASSWORD  senha do .jks
+//   MAKGESTAO_KEY_ALIAS          (opcional) alias da chave; padrão `makgestao` (o APK de uso, chave fixa)
+//   MAKGESTAO_KEY_PASSWORD       (opcional) senha da chave; padrão = a senha do .jks
+// O APK de uso (app-android.yml) usa a chave fixa; o AAB da Google Play (app-android-aab.yml) usa a chave de UPLOAD,
+// passada pelas mesmas variáveis. Sem chave (ou com o arquivo ausente), o release sai SEM assinatura: o build não
+// quebra, mas o arquivo não serve para publicar (a Play e o Android recusam).
 def chaveDoApp = System.getenv('MAKGESTAO_KEYSTORE')
 def senhaDoApp = System.getenv('MAKGESTAO_KEYSTORE_PASSWORD')
+def aliasDaChave = System.getenv('MAKGESTAO_KEY_ALIAS') ?: 'makgestao'
+def senhaDaChave = System.getenv('MAKGESTAO_KEY_PASSWORD') ?: senhaDoApp
+def assinaturaPronta = chaveDoApp && senhaDoApp && file(chaveDoApp).isFile()
+if (chaveDoApp && !assinaturaPronta) {
+    logger.warn('MAKGESTAO_KEYSTORE aponta para um arquivo inexistente ou falta MAKGESTAO_KEYSTORE_PASSWORD: o release sai SEM assinatura.')
+}
 // D-PROD-366: chave do Google Maps SDK for Android (mapa nativo). Sem ela o mapa do Google não carrega (fica cinza);
 // o workflow não publica APK sem a chave.
 def chaveDoMapaGoogle = System.getenv('GOOGLE_MAPS_ANDROID_KEY') ?: ''
@@ -28,17 +41,17 @@ android {
     }
     signingConfigs {
         release {
-            if (chaveDoApp) {
+            if (assinaturaPronta) {
                 storeFile file(chaveDoApp)
                 storePassword senhaDoApp
-                keyAlias 'makgestao'
-                keyPassword senhaDoApp
+                keyAlias aliasDaChave
+                keyPassword senhaDaChave
             }
         }
     }
     buildTypes {
         release {
-            if (chaveDoApp) {
+            if (assinaturaPronta) {
                 signingConfig signingConfigs.release
             }
             minifyEnabled false

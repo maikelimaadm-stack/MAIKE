@@ -500,6 +500,19 @@
   font-size: 12px;
 }
 
+/* D-PROD-565 (R16): o voltar ao passo 1 da suplementação — a seta à esquerda, o resumo do passo ao lado. */
+.mk-ll__opcao--voltar {
+  justify-content: flex-start;
+}
+.mk-ll__opcao--voltar > span:last-child {
+  color: var(--mkq-334155, var(--ds-texto-forte));
+  font-size: 13px;
+}
+.mk-ll__opcao-seta {
+  flex: 0 0 auto;
+  color: var(--ds-texto-2);
+}
+
 /* Opção com explicação longa (D-PROD-222, sobra do ciclo anterior): o título em cima e a explicação
    embaixo, quebrando linha — nunca mais larga que o diálogo. */
 .mk-ll__opcao--coluna {
@@ -1327,7 +1340,9 @@
 .mk-mv__cat--fora .mk-mv__cat-nome, .mk-mv__cat--fora .mk-mv__cat-sub { color: var(--ds-texto-3); }
 .mk-mv__cat .mk-mv__check:not(#mk-padrao) { appearance: none; -webkit-appearance: none; width: 22px; height: 22px; flex: none; margin: 0; border: 2px solid var(--ds-borda-forte); border-radius: 6px; background: var(--ds-superficie); display: grid; place-content: center; cursor: pointer; }
 .mk-mv__cat .mk-mv__check:not(#mk-padrao):checked { background: var(--ds-acento); border-color: var(--ds-acento); }
-.mk-mv__cat .mk-mv__check:not(#mk-padrao):checked::after { content: ""; width: 9px; height: 5px; border-left: 2px solid #fff; border-bottom: 2px solid #fff; transform: rotate(-45deg) translate(1px, -1px); }
+.mk-mv__cat .mk-mv__check:not(#mk-padrao):checked::after { content: ""; width: 9px; height: 5px; border-left: 2px solid var(--ds-acento-sobre); border-bottom: 2px solid var(--ds-acento-sobre); transform: rotate(-45deg) translate(1px, -1px); }
+/* D-PROD-568 (item 9): caixa + nome num alvo de toque de 44 pt, até o campo da quantidade */
+.mk-mv__cat-toque { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 12px; margin: 0; cursor: pointer; }
 .mk-mv__cat-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .mk-mv__cat-nome { font-size: var(--ds-t-corpo, 14px); font-weight: 600; color: var(--ds-texto); overflow-wrap: anywhere; line-height: 1.25; }
 .mk-mv__cat-sub { font-size: var(--ds-t-rotulo, 12px); }
@@ -1486,5 +1501,77 @@
 @media (min-width: 768px) {
   .cadastro-b1 .mk-gf__cartao-grade > div:has(> [role="radiogroup"]):not(#mk-padrao):not(#mk-b) {
     grid-column: span 2 / span 2 !important;
+  }
+}
+
+/* D-PROD-568 (item 10): entrada de animais no celular — cada linha é um cartão empilhado (sem tabela de 720 px) */
+.mk-entrada__cartoes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.mk-entrada__cartao { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--ds-linha); border-radius: var(--ds-r-campo); background: var(--ds-superficie); }
+.mk-entrada__cab { display: flex; align-items: flex-end; gap: 8px; }
+.mk-entrada__par { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.mk-entrada__campo { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.mk-entrada__campo--largo { flex: 1; }
+.mk-entrada__rot { font-size: var(--ds-t-mini); color: var(--ds-texto-2); }
+.mk-entrada__tirar { flex: none; display: grid; place-items: center; min-width: 44px; min-height: 44px; }
+
+/* D-PROD-568 (item 13): o "i" das explicações — círculo pequeno, alvo de toque de 44 pt por fora */
+.mk-dica { position: relative; display: inline-grid; place-items: center; flex: none; width: 16px; height: 16px; margin: 0 0 0 4px; padding: 0; border: 1px solid var(--ds-borda-forte); border-radius: var(--ds-r-pill); background: var(--ds-superficie); color: var(--ds-texto-2); font-size: var(--ds-t-mini); font-weight: 700; font-style: italic; line-height: 1; vertical-align: middle; cursor: pointer; }
+.mk-dica::before { content: ""; position: absolute; inset: -14px; }
+.mk-dica::after { content: "i"; }
+
+/* D-PROD-568 (item 12): campo de hora no desenho do campo de data (sem o controle do navegador) */
+.mg-hora__campo { flex: 1; min-width: 0; width: 100%; height: 100%; margin: 0; padding: 0 28px 0 0; border: 0; background: transparent; color: var(--ds-texto); font: inherit; text-align: left; -webkit-appearance: none; appearance: none; }
+.mg-hora__campo::-webkit-calendar-picker-indicator { display: none; }
+.mg-hora__campo::-webkit-date-and-time-value { margin: 0; text-align: left; }
+.mg-hora__icone { position: absolute; top: 50%; right: 4px; display: grid; place-items: center; width: 24px; height: 24px; margin-top: -12px; padding: 0; border: 0; background: transparent; color: var(--ds-texto-3); cursor: pointer; }
+.mg-hora__icone svg { width: 16px; height: 16px; }
+
+/*
+ * D-PROD-569: no celular os lançamentos seguem as linhas agrupadas do cadastro (D-PROD-532).
+ * A chave ("Mesmo peso para todos?", "Mover todos?") é uma linha própria, como a linha de chave do cadastro:
+ * nome à esquerda no tamanho do valor, chave à direita, linha fina em cima. Campos em par ficam um embaixo do outro.
+ */
+@media (max-width: 767px) {
+  .mk-mv__card--linha { flex-direction: column; align-items: stretch; gap: 0; }
+  /* Dentro do formulário (.cadastro-b1) a regra geral de <label> do cadastro deixava o texto pequeno e cinza. */
+  .mk-ll.cadastro-b1 :is(.mk-pes__todos, .mk-mv__todos):not(#mk-padrao) { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; margin: 0; padding: 4px 2px; border-top: 1px solid var(--ds-linha); font-size: var(--ds-t-campo-mobile) !important; font-weight: 400; color: var(--ds-texto) !important; white-space: normal; }
+  .mk-lt__par { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
+
+/* D-PROD-570: a pesquisa da folha "Entrando em" igual à do modelo Base1 — pílula cinza, lupa à esquerda,
+   ✕ à direita e nenhuma caixa (borda/anel de foco) dentro do campo. */
+.mk-mv__busca:not(#mk-padrao) { height: 44px; padding: 0 14px; border-radius: 999px; background: var(--mg-gray-fill, var(--ds-superficie-2)); }
+.mk-mv__busca:not(#mk-padrao) input:not(#mk-b):not(#mk-c) { height: 100%; padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; outline: none !important; font-size: var(--ds-t-campo-mobile); }
+
+/* D-PROD-570: no celular os cartões dos lançamentos do Mapa Geral e do Manejo no estilo dos cartões do modelo Base1
+   (D-PROD-532): grupo branco com a borda e o canto do cartão do cadastro, sem sombra, e o título do grupo por cima
+   do cartão, em letras maiúsculas pequenas e cinza — como as seções dos cadastros e as listas agrupadas do iPhone. */
+@media (max-width: 767px) {
+  .mk-ll.cadastro-b1 .mk-mv__card:not(#mk-padrao):not(#mk-b) {
+    border: 1px solid var(--ds-borda-cartao);
+    border-radius: var(--ds-r-card);
+    background: var(--ds-superficie);
+    box-shadow: none;
+  }
+  .mk-ll.cadastro-b1 .mk-mv__card:has(> .mk-mv__card-tit, > .mk-lt__cartao-cab):not(#mk-padrao):not(#mk-b) {
+    position: relative;
+    margin-top: 28px;
+  }
+  .mk-ll.cadastro-b1 .mk-mv__card > :is(.mk-mv__card-tit, .mk-lt__cartao-cab):not(#mk-padrao):not(#mk-b) {
+    position: absolute;
+    right: 4px;
+    bottom: 100%;
+    left: 4px;
+    margin: 0;
+    padding: 0 0 6px;
+  }
+  .mk-ll.cadastro-b1 :is(.mk-mv__card > .mk-mv__card-tit, .mk-mv__card > .mk-lt__cartao-cab > .mk-mv__card-tit):not(#mk-padrao):not(#mk-b) {
+    margin: 0;
+    color: var(--ds-texto-2);
+    font-size: var(--ds-t-botao);
+    font-weight: var(--ds-peso-rotulo);
+    letter-spacing: 0.03em;
+    line-height: 1.3;
+    text-transform: uppercase;
   }
 }

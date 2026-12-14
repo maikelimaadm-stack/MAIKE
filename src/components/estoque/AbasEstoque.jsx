@@ -7,13 +7,14 @@ export const ABAS_ESTOQUE = Object.freeze([
 ]);
 
 /**
- * Abas no desenho Base1 (as mesmas da atividade aberta: `b1-panel-tabs-strip`/`b1-panel-tab`).
+ * Abas no desenho Base1 (as mesmas da atividade aberta: `b1-panel-tabs-strip`/`b1-panel-tab`), no controle
+ * segmentado padrão (`ds-segmentado`, D-PROD-568): trilho cinza e a aba escolhida em branco.
  * @param {{ aba: 'saldo'|'movimentos', onChange: (aba: 'saldo'|'movimentos') => void }} props
  */
 export default function AbasEstoque({ aba, onChange }) {
   return (
     <div className="cadastro-b1 b1-panel-tabs-rail b1-aberta-abas" data-testid="estoque-abas">
-      <div role="tablist" aria-label="Estoque" className="b1-panel-tabs-strip b1-aberta-abas__lista">
+      <div role="tablist" aria-label="Estoque" className="b1-panel-tabs-strip b1-aberta-abas__lista ds-segmentado">
         {ABAS_ESTOQUE.map((a, i) => (
           <button
             key={a.id}

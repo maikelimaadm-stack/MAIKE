@@ -36,10 +36,16 @@ const API = (process.env.APP_MAIKE_API_URL || 'https://www.makgestao.com').repla
 
 const versao = process.env.PACOTE_VERSAO || versaoDoCommit();
 rmSync(SAIDA_APP, { recursive: true, force: true });
-execSync(`npx vite build --outDir ${SAIDA_APP} --emptyOutDir`, {
-  stdio: 'inherit',
-  env: { ...process.env, NODE_ENV: 'production', VITE_MAIKE_API_URL: API },
-});
+// Pacote do app (o que as lojas e o APK carregam): a IA fica DESLIGADA na v1, mesmo que `VITE_ASSISTENTE_LIGADO` exista
+// no ambiente do build (na Vercel o mesmo ambiente monta o site). O canal de teste só vale na publicação de teste
+// (`PACOTE_PUBLICACAO`, workflow `app-teste`); no pacote oficial `VITE_CANAL_APP`/`VITE_CANAL_TESTE_URL` ficam vazias.
+const pacoteDeTeste = Boolean(process.env.PACOTE_PUBLICACAO);
+const envDoBuild = { ...process.env, NODE_ENV: 'production', VITE_MAIKE_API_URL: API, VITE_ASSISTENTE_LIGADO: '' };
+if (!pacoteDeTeste) {
+  envDoBuild.VITE_CANAL_APP = '';
+  envDoBuild.VITE_CANAL_TESTE_URL = '';
+}
+execSync(`npx vite build --outDir ${SAIDA_APP} --emptyOutDir`, { stdio: 'inherit', env: envDoBuild });
 writeFileSync(join(SAIDA_APP, 'app-versao.json'), `${JSON.stringify({ versao, nativoMinimo: nativoMinimo() })}\n`);
 
 /** @type {Record<string, Uint8Array>} */

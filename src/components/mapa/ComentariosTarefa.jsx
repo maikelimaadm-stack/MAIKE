@@ -309,7 +309,7 @@ export default function ComentariosTarefa({ tarefa, acesso, onComentou }) {
         disabled={!online || excluindo != null}
         title={!online ? SEM_INTERNET_EXCLUIR : undefined}
         aria-label={anexo.tipo === "audio" ? "Excluir áudio" : "Excluir foto"}
-        className="ds-botao ds-botao--icone ds-botao--perigo flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-red-600 disabled:opacity-40"
+        className="ds-botao ds-botao--icone ds-botao--perigo flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--ds-superficie)] text-[var(--ds-erro)] shadow-[var(--ds-s1)] disabled:opacity-40"
       >
         {excluindo === String(anexo.id) ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Trash2 className="h-4 w-4" aria-hidden />}
       </button>
@@ -321,21 +321,21 @@ export default function ComentariosTarefa({ tarefa, acesso, onComentou }) {
   let lista;
   if (isLoading) {
     lista = (
-      <p role="status" className="px-1 py-2 text-sm text-slate-500">
+      <p role="status" className="px-1 py-2 text-sm text-[var(--ds-texto-3)]">
         Carregando comentários...
       </p>
     );
   } else if (isError && !comentarios.length) {
     lista = (
-      <div role="alert" className="flex items-center justify-between gap-2 px-1 py-2 text-sm text-slate-600">
+      <div role="alert" className="flex items-center justify-between gap-2 px-1 py-2 text-sm text-[var(--ds-texto-2)]">
         <span>Não foi possível carregar os comentários.</span>
-        <button type="button" onClick={() => refetch()} className="font-semibold text-emerald-700 underline">
+        <button type="button" onClick={() => refetch()} className="font-semibold text-[var(--ds-acento-texto)] underline">
           Tentar de novo
         </button>
       </div>
     );
   } else if (!comentarios.length) {
-    lista = <p className="px-1 py-2 text-sm text-slate-500">Nenhum comentário ainda.</p>;
+    lista = <p className="px-1 py-2 text-sm text-[var(--ds-texto-3)]">Nenhum comentário ainda.</p>;
   } else {
     lista = (
       <ul className="flex flex-col gap-2" aria-label="Comentários da tarefa">
@@ -344,15 +344,15 @@ export default function ComentariosTarefa({ tarefa, acesso, onComentou }) {
           const fotos = anexosDoComentario.filter((a) => a?.tipo === "foto" && a?.url);
           const audios = anexosDoComentario.filter((a) => a?.tipo === "audio" && a?.url);
           return (
-            <li key={c?.id ?? `c-${i}`} className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm" data-mk-comentario="" data-aguardando={c?._aguardando ? "" : undefined}>
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
-                <span className="text-sm font-semibold text-slate-800">{nomeDoAutor(c)}</span>
+            <li key={c?.id ?? `c-${i}`} className="rounded-[var(--ds-r-card)] bg-[var(--ds-superficie)] p-3 shadow-[var(--ds-s1)]" data-mk-comentario="" data-aguardando={c?._aguardando ? "" : undefined}>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--ds-texto-3)]">
+                <span className="text-sm font-semibold text-[var(--ds-texto)]">{nomeDoAutor(c)}</span>
                 <span>{quando(c?.created_date || c?.createdAt)}</span>
                 {c?._aguardando || c?._atencao ? (
-                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">{c?._atencao ? "Precisa de atenção" : "Aguardando envio"}</span>
+                  <span className="rounded-full bg-[var(--ds-aviso-fundo)] px-2 py-0.5 text-xs font-semibold text-[var(--ds-aviso-texto)]">{c?._atencao ? "Precisa de atenção" : "Aguardando envio"}</span>
                 ) : null}
               </div>
-              {c?.texto ? <p className="mt-1 whitespace-pre-line break-words text-[15px] text-slate-800">{c.texto}</p> : null}
+              {c?.texto ? <p className="mt-1 whitespace-pre-line break-words text-[15px] text-[var(--ds-texto)]">{c.texto}</p> : null}
               {fotos.length ? (
                 <div className="mt-2 grid grid-cols-3 gap-2">
                   {fotos.map((f, j) => (
@@ -361,7 +361,7 @@ export default function ComentariosTarefa({ tarefa, acesso, onComentou }) {
                         type="button"
                         onClick={() => setFotosAbertas({ fotos: fotos.map((x) => x.url), indice: j })}
                         aria-label={`Abrir foto ${j + 1} do comentário`}
-                        className="h-full w-full overflow-hidden rounded-md border border-slate-200 bg-slate-100"
+                        className="h-full w-full overflow-hidden rounded-[var(--ds-r-campo)] bg-[var(--ds-superficie-2)]"
                       >
                         <img src={f.url} alt={f.nome || `Foto ${j + 1}`} className="h-full w-full object-cover" />
                       </button>
@@ -375,7 +375,7 @@ export default function ComentariosTarefa({ tarefa, acesso, onComentou }) {
                   <audio controls preload="none" src={a.url} className="h-10 min-w-0 flex-1" aria-label={`Áudio${a.duracao_segundos ? ` de ${relogio(a.duracao_segundos)}` : ""}`}>
                     <track kind="captions" />
                   </audio>
-                  {a.duracao_segundos ? <span className="text-xs text-slate-500">{relogio(a.duracao_segundos)}</span> : null}
+                  {a.duracao_segundos ? <span className="text-xs text-[var(--ds-texto-3)]">{relogio(a.duracao_segundos)}</span> : null}
                   {botaoExcluir(a, c)}
                 </div>
               ))}
@@ -394,14 +394,14 @@ export default function ComentariosTarefa({ tarefa, acesso, onComentou }) {
       {lista}
 
       {podeEscrever ? (
-        <div className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white p-2 shadow-sm">
+        <div className="flex flex-col gap-2 rounded-[var(--ds-r-card)] bg-[var(--ds-superficie)] p-2 shadow-[var(--ds-s1)]">
           <textarea
             value={texto}
             onChange={(e) => setTexto(e.target.value)}
             rows={2}
             aria-label="Escreva um comentário"
             placeholder="Escreva aqui"
-            className="w-full resize-y rounded-md border border-slate-200 p-2 text-base text-slate-800 focus:border-emerald-500 focus:outline-none"
+            className="w-full resize-y rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-2 text-base text-[var(--ds-texto)] focus:border-[var(--ds-acento)] focus:outline-none"
           />
 
           {anexos.length ? (
@@ -409,9 +409,9 @@ export default function ComentariosTarefa({ tarefa, acesso, onComentou }) {
               {anexos.map((a) => (
                 <li key={a.chave} className="relative">
                   {a.tipo === "foto" ? (
-                    <img src={a.previa || undefined} alt="Foto para enviar" className="h-16 w-16 rounded-md border border-slate-200 object-cover" />
+                    <img src={a.previa || undefined} alt="Foto para enviar" className="h-16 w-16 rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] object-cover" />
                   ) : (
-                    <span className="flex h-16 items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-3 text-sm text-slate-700">
+                    <span className="flex h-16 items-center gap-1 rounded-[var(--ds-r-campo)] bg-[var(--ds-superficie-2)] px-3 text-sm text-[var(--ds-texto)]">
                       <Mic className="h-4 w-4" aria-hidden />
                       {`Áudio ${relogio(a.duracao_segundos ?? 0)}`}
                     </span>
@@ -423,7 +423,7 @@ export default function ComentariosTarefa({ tarefa, acesso, onComentou }) {
                       setAnexos((antes) => antes.filter((x) => x.chave !== a.chave));
                     }}
                     aria-label={a.tipo === "foto" ? "Tirar a foto" : "Tirar o áudio"}
-                    className="absolute -right-1.5 -top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-red-600 text-white shadow"
+                    className="absolute -right-1.5 -top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-[var(--ds-erro)] text-[var(--ds-superficie)] shadow-[var(--ds-s1)]"
                   >
                     <X className="h-4 w-4" aria-hidden />
                   </button>
@@ -433,7 +433,7 @@ export default function ComentariosTarefa({ tarefa, acesso, onComentou }) {
           ) : null}
 
           {gravador.erro ? (
-            <p role="alert" className="text-sm font-medium text-red-700">
+            <p role="alert" className="text-sm font-medium text-[var(--ds-erro)]">
               {gravador.erro}
             </p>
           ) : null}
@@ -446,7 +446,7 @@ export default function ComentariosTarefa({ tarefa, acesso, onComentou }) {
               onClick={() => entradaFoto.current?.click()}
               disabled={enviando || gravador.gravando || cheio}
               aria-label="Foto"
-              className="ds-botao--icone h-14 w-14 shrink-0 rounded-xl border border-slate-300 [&_svg]:size-6"
+              className="ds-botao--icone h-14 w-14 shrink-0 rounded-full [&_svg]:size-6"
             >
               <Camera aria-hidden />
             </Button>
@@ -459,8 +459,8 @@ export default function ComentariosTarefa({ tarefa, acesso, onComentou }) {
               aria-pressed={gravador.gravando}
               className={
                 gravador.gravando
-                  ? "ds-botao--perigo h-14 shrink-0 rounded-xl border border-red-600 bg-red-600 px-4 text-base font-bold text-white hover:bg-red-700 hover:text-white [&_svg]:size-5"
-                  : "ds-botao--icone h-14 w-14 shrink-0 rounded-xl border border-slate-300 [&_svg]:size-6"
+                  ? "ds-botao--perigo h-14 shrink-0 rounded-[var(--ds-r-pill)] px-4 text-base font-bold [&_svg]:size-5"
+                  : "ds-botao--icone h-14 w-14 shrink-0 rounded-full [&_svg]:size-6"
               }
             >
               {gravador.gravando ? (
@@ -476,16 +476,16 @@ export default function ComentariosTarefa({ tarefa, acesso, onComentou }) {
               type="button"
               onClick={enviar}
               disabled={!podeEnviar}
-              className="h-14 flex-1 rounded-xl bg-emerald-600 text-lg font-bold text-white hover:bg-emerald-700 [&_svg]:size-5"
+              className="h-14 flex-1 rounded-[var(--ds-r-pill)] text-lg font-bold [&_svg]:size-5"
             >
               {enviando ? <Loader2 className="animate-spin" aria-hidden /> : <Send aria-hidden />}
               <span>Enviar</span>
             </Button>
           </div>
           {gravador.gravando ? (
-            <div className="flex items-center justify-between text-sm text-slate-600">
+            <div className="flex items-center justify-between text-sm text-[var(--ds-texto-2)]">
               <span>Gravando... toque no quadrado para parar.</span>
-              <button type="button" onClick={gravador.cancelar} className="font-semibold text-slate-500 underline">
+              <button type="button" onClick={gravador.cancelar} className="font-semibold text-[var(--ds-texto-3)] underline">
                 Descartar
               </button>
             </div>

@@ -3,6 +3,7 @@ import { AlertTriangle, CloudOff, CloudUpload, Loader2, CheckCircle2 } from 'luc
 import { useFilaDeEnvio } from '@/hooks/useFilaDeEnvio';
 import { abrirDadosOffline } from '@/components/offline/DadosOffline';
 import { isAppNativo } from '@/config/runtimeConfig';
+import { sincronizandoAgora, useProgressoDaSincronia } from '@/components/offline/SincroniaNoTopo';
 
 /** @returns {boolean} */
 const semInternetAgora = () => typeof navigator !== 'undefined' && navigator.onLine === false;
@@ -30,14 +31,16 @@ function useSemInternet() {
  *  - esperando envio: nuvem com o número;
  *  - sem internet (nada esperando): nuvem cortada;
  *  - tudo certo: ✓ (só no app; no navegador, sem nada a enviar, não aparece).
+ * D-PROD-526: sincronizando (a pedida ou a automática), também gira, junto com o subtítulo e a linha do topo.
  *
  * @param {{ className?: string }} props
  */
 export default function BotaoSincronizacao({ className = '' }) {
   const fila = useFilaDeEnvio();
   const semInternet = useSemInternet();
+  const sincronizando = sincronizandoAgora(useProgressoDaSincronia());
   const pendentes = fila.aguardando + fila.atencao;
-  if (!isAppNativo() && pendentes === 0 && !fila.enviando) return null;
+  if (!isAppNativo() && pendentes === 0 && !fila.enviando && !sincronizando) return null;
 
   let Icone = CheckCircle2;
   let cor = 'text-emerald-600';
@@ -46,6 +49,10 @@ export default function BotaoSincronizacao({ className = '' }) {
     Icone = Loader2;
     cor = 'text-sky-600 animate-spin';
     rotulo = `Sincronização: enviando ${pendentes} registro(s)`;
+  } else if (sincronizando) {
+    Icone = Loader2;
+    cor = 'text-sky-600 animate-spin';
+    rotulo = 'Sincronização: sincronizando';
   } else if (fila.atencao > 0) {
     Icone = AlertTriangle;
     cor = 'text-amber-600';

@@ -52,12 +52,24 @@ model Cliente {
   /// anterior deixa de valer para sempre (mesmo após reativar). Só cresce.
   /// Anulável (EXPAND, D-PROD-107): NULL vale 0; só se grava `COALESCE(..,0)+1`.
   sessao_epoca Int?
+  /// Exclusão da organização pelo administrador da fazenda (D-PROD-512).
+  /// Anulável (EXPAND): NULL = organização existente. Preenchido junto com
+  /// `ativo = false`; o MAIKE Admin não reativa uma organização excluída. Os dados
+  /// da fazenda NÃO são apagados (expurgo físico é passo operacional futuro).
+  excluido_em DateTime?
+  /// Dono da organização (MAIKE-DONO-ORGANIZACAO). Anulável (EXPAND), SEM FK no banco: a
+  /// allowlist EXPAND só aceita FK para tabela nova. É o `Usuario.id` de um usuário do MESMO
+  /// cliente, não excluído; a integridade é do service. NULL = dono efetivo é o primeiro
+  /// administrador ativo (por createdAt, desempate por id).
+  dono_usuario_id String? @db.VarChar(64)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   usuarios      Usuario[]
   auditLogs     AuditLog[]
   sequencias    EntidadeCodigoSequencia[]
+  // ID Global — o número de cada lançamento na organização (MAIKE-ID-GLOBAL).
+  registrosGlobais RegistroGlobal[]
   operacoesIdempotentes OperacaoIdempotente[]
   anexos        RegistroAnexo[]
   setores            Setor[]
@@ -215,11 +227,18 @@ model Usuario {
   /// normalmente). Só a criação de fazenda pelo MAIKE Admin grava `true`; só a
   /// conclusão da troca (`POST /auth/troca-senha-inicial`) grava `false`.
   troca_senha_pendente Boolean?
+  /// Exclusão da conta pelo próprio usuário ou da organização (D-PROD-512).
+  /// Anulável (EXPAND): NULL = conta existente. A linha NUNCA é apagada: as FKs
+  /// de autoria dos lançamentos continuam apontando para ela, anonimizada
+  /// (nome "Usuário removido", login `removido-<id>`, senha inutilizável, ativo=false).
+  excluido_em DateTime?
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
   cliente   Cliente    @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
   auditLogs AuditLog[]
+  // ID Global (MAIKE-ID-GLOBAL): quem gravou o lançamento numerado.
+  registrosGlobais RegistroGlobal[]
   operadorProdutoMaike OperadorProdutoMaike[]
   // D-PROD-155 — autoria dos lançamentos (FK composta por tenant).
   operacoesFinanceirasCriadas     OperacaoFinanceira[]          @relation("OperacaoFinanceiraCriadoPor")
@@ -338,6 +357,48 @@ model EntidadeCodigoSequencia {
 
   @@unique([cliente_id, entidade, escopo_tipo, escopo_id])
   @@index([cliente_id, entidade])
+}
+
+// ---------------------------------------------------------------------------
+// RegistroGlobal — o "ID Global" de cada lançamento (MAIKE-ID-GLOBAL).
+//
+// Todo lançamento (movimentação, leitura, evento, operação…) ganha um número
+// sequencial por organização (Cliente), reservado pela sequência atômica
+// (`EntidadeCodigoSequencia`, entidade `IdGlobal`, escopo `tenant`) na MESMA
+// transação do INSERT do registro: um create desfeito não deixa linha aqui.
+//
+// Duas uniques, duas garantias:
+//   [cliente_id, id_global]             nunca dois lançamentos com o mesmo número;
+//   [cliente_id, entidade, registro_id] nunca dois números para o mesmo lançamento
+//                                       (o reenvio da mesma criação não consome outro).
+//
+// Rastreabilidade: quem (usuario_id, da sessão), de qual aparelho (aparelho_id,
+// do cabeçalho `X-Maike-Aparelho`, só UUID; senão NULL) e em qual requisição
+// (request_id). O aparelho NÃO é tenant (R11): o tenant vem só do auth_context.
+// Buraco na numeração é aceito (reserva gasta numa corrida perdida); número
+// repetido, nunca.
+// ---------------------------------------------------------------------------
+model RegistroGlobal {
+  id          String   @id @default(cuid())
+  cliente_id  String   @db.VarChar(64)
+  id_global   Int
+  entidade    String   @db.VarChar(128)
+  registro_id String   @db.VarChar(128)
+  usuario_id  String?  @db.VarChar(64)
+  aparelho_id String?  @db.VarChar(64)
+  request_id  String   @db.VarChar(64)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  cliente Cliente @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  // FK composta, como a do AuditLog: o autor é sempre um Usuario do MESMO tenant.
+  // `usuario_id` nulo (MATCH SIMPLE) dispensa a verificação.
+  usuario Usuario? @relation(fields: [cliente_id, usuario_id], references: [cliente_id, id], onDelete: Restrict)
+
+  @@unique([cliente_id, id_global])
+  @@unique([cliente_id, entidade, registro_id])
+  @@index([cliente_id, createdAt])
+  @@map("registro_global")
 }
 
 // ---------------------------------------------------------------------------
@@ -614,6 +675,8 @@ model TipoAtividade {
   tiposTarefa  TipoTarefa[]
   etapasModeloProcesso ModeloProcessoEtapa[]
   etapasProcessoArea   ProcessoAreaEtapa[]
+  // ATIVIDADES-G1 — lançamentos avulsos deste tipo. Pendente do GO (migration 20261219100000_atividades_avulsa).
+  apontamentosAvulsos  ApontamentoAtividade[] @relation("ApontamentoAvulsoTipo")
 
   @@unique([cliente_id, id])
   @@unique([cliente_id, grupo_atividade_id, nome])
@@ -760,9 +823,19 @@ model ApontamentoAtividade {
   id                     String   @id @default(cuid())
   cliente_id             String   @db.VarChar(64)
   empresa_id             String   @db.VarChar(64)
-  processo_area_etapa_id String   @db.VarChar(64)
+  /// ATIVIDADES-G1 — nulo no lançamento AVULSO (sem planejamento): aí vale o pasto + o tipo abaixo. Pendente do GO.
+  processo_area_etapa_id String?  @db.VarChar(64)
+  /// ATIVIDADES-G1 — o pasto e o tipo do lançamento AVULSO, com os nomes gravados. Nulos no lançamento do planejamento.
+  area_id                String?  @db.VarChar(64)
+  area_nome              String?  @db.VarChar(255)
+  tipo_atividade_id      String?  @db.VarChar(64)
+  tipo_atividade_nome    String?  @db.VarChar(255)
+  /// D-PROD-560 — o centro de custo do lançamento AVULSO "Sem áreas" (nome gravado junto). Nulo com pasto e no planejamento.
+  centro_custo_id        String?  @db.VarChar(64)
+  centro_custo_nome      String?  @db.VarChar(255)
   data                   DateTime @db.Date
-  quantidade             Decimal  @db.Decimal(14, 4)
+  /// D-PROD-531 — a área (ou h/m/un) do lançamento é opcional: nula = não informada (conta como 0 no feito). Pendente do GO.
+  quantidade             Decimal? @db.Decimal(14, 4)
   medido_em              String   @db.VarChar(16)
   concluiu_etapa         Boolean  @default(false)
   observacao             String?  @db.VarChar(2000)
@@ -775,7 +848,10 @@ model ApontamentoAtividade {
 
   cliente  Cliente                       @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
   empresa  Empresa                       @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
-  etapa    ProcessoAreaEtapa             @relation(fields: [cliente_id, processo_area_etapa_id], references: [cliente_id, id], onDelete: Restrict)
+  etapa    ProcessoAreaEtapa?            @relation(fields: [cliente_id, processo_area_etapa_id], references: [cliente_id, id], onDelete: Restrict)
+  avulsoArea AreaPastagem?               @relation("ApontamentoAvulsoArea", fields: [cliente_id, area_id], references: [cliente_id, id], onDelete: Restrict)
+  avulsoTipo TipoAtividade?              @relation("ApontamentoAvulsoTipo", fields: [cliente_id, tipo_atividade_id], references: [cliente_id, id], onDelete: Restrict)
+  avulsoCentroCusto CentroCusto?         @relation("ApontamentoAvulsoCentroCusto", fields: [cliente_id, empresa_id, centro_custo_id], references: [cliente_id, empresa_id, id], onDelete: Restrict)
   produtos ApontamentoAtividadeProduto[] // ATIVIDADES-E1
   maquinas ApontamentoAtividadeMaquina[] // ATIVIDADES-E2
   maoObra  ApontamentoAtividadeMaoObra[]
@@ -783,6 +859,9 @@ model ApontamentoAtividade {
   @@unique([cliente_id, id])
   @@index([cliente_id, processo_area_etapa_id, data])
   @@index([cliente_id, empresa_id])
+  @@index([cliente_id, area_id])
+  @@index([cliente_id, tipo_atividade_id])
+  @@index([cliente_id, centro_custo_id])
 }
 
 /// ATIVIDADES-E1 — produto previsto numa etapa do Modelo de processo, com a dose por hectare na unidade de estoque do produto.
@@ -877,10 +956,11 @@ model ApontamentoAtividadeMaquina {
   /// HORIMETRO | ODOMETRO | CICLOS, copiado do bem.
   medidor_tipo             String    @db.VarChar(16)
   medidor_unidade          String?   @db.VarChar(8)
-  leitura_inicial          Decimal   @db.Decimal(14, 4)
-  leitura_final            Decimal   @db.Decimal(14, 4)
-  /// leitura_final − leitura_inicial (CHECK), na unidade do medidor.
-  uso                      Decimal   @db.Decimal(14, 4)
+  /// D-PROD-560 — as 3 leituras nulas: a máquina lançada sem horas (fora da série do medidor e do custo).
+  leitura_inicial          Decimal?  @db.Decimal(14, 4)
+  leitura_final            Decimal?  @db.Decimal(14, 4)
+  /// leitura_final − leitura_inicial (CHECK), na unidade do medidor. Nulo sem horas.
+  uso                      Decimal?  @db.Decimal(14, 4)
   /// Custo de uso do cadastro do bem no dia do lançamento (a conta é da fatia F). Nulo sem custo cadastrado.
   custo_unitario           Decimal?  @db.Decimal(14, 4)
   excluido_em              DateTime?
@@ -1278,6 +1358,8 @@ model AreaPastagem {
   medicoesForragem MedicaoForragem[]
   // ATIVIDADES-C — processos aplicados no pasto (RESTRICT: área com processo não sai).
   processosArea ProcessoArea[]
+  // ATIVIDADES-G1 — lançamentos avulsos no pasto (sem planejamento). Pendente do GO (migration 20261219100000_atividades_avulsa).
+  apontamentosAvulsos ApontamentoAtividade[] @relation("ApontamentoAvulsoArea")
   @@unique([cliente_id, numero_area])
   @@unique([cliente_id, id])
   @@index([cliente_id, empresa_id])
@@ -2218,7 +2300,7 @@ model EstoqueLoteNota {
   data_documento          DateTime? @db.Date
   fornecedor_id           String?   @db.VarChar(64)
   fornecedor_nome         String?   @db.VarChar(255)
-  custo_unitario          Decimal   @db.Decimal(14, 4)
+  custo_unitario          Decimal   @db.Decimal(18, 8)
   quantidade_entrada      Decimal   @db.Decimal(14, 4)
   quantidade_disponivel   Decimal   @db.Decimal(14, 4)
   movimentacao_entrada_id String?   @db.VarChar(64)
@@ -2263,14 +2345,14 @@ model MovimentacaoEstoque {
   produto_categoria           String?   @db.VarChar(255)
   quantidade                  Decimal   @db.Decimal(14, 4)
   unidade_medida              String    @db.VarChar(32)
-  valor_unitario              Decimal?  @db.Decimal(14, 4)
+  valor_unitario              Decimal?  @db.Decimal(18, 8)
   valor_total                 Decimal?  @db.Decimal(14, 4)
   local_origem                String?   @db.VarChar(255)
   local_destino               String?   @db.VarChar(255)
   local_estoque_origem        String?   @db.VarChar(255)
   local_estoque_destino       String?   @db.VarChar(255)
-  custo_medio_antes           Decimal?  @db.Decimal(14, 4)
-  custo_medio_depois          Decimal?  @db.Decimal(14, 4)
+  custo_medio_antes           Decimal?  @db.Decimal(18, 8)
+  custo_medio_depois          Decimal?  @db.Decimal(18, 8)
   saldo_antes                 Decimal?  @db.Decimal(14, 4)
   saldo_depois                Decimal?  @db.Decimal(14, 4)
   fornecedor_id               String?   @db.VarChar(64)
@@ -2963,6 +3045,8 @@ model CentroCusto {
   // D-PROD-190 — snapshot do centro de custo no apontamento de atividade.
   // D-PROD-197 — centro de custo padrão dos tipos de atividade.
   // D-PROD-207 — centro de custo padrão do serviço.
+  // D-PROD-560 — o centro de custo do lançamento avulso "Sem áreas".
+  apontamentosAvulsos ApontamentoAtividade[] @relation("ApontamentoAvulsoCentroCusto")
 
   abastecimentos AbastecimentoBem[] // D-PROD-211
   entradasEstoque EntradaEstoque[] // D-PROD-259
@@ -3249,7 +3333,7 @@ model OperacaoFinanceiraConsumoLote {
   item_id              String   @db.VarChar(64)
   estoque_lote_nota_id String   @db.VarChar(64)
   quantidade           Decimal  @db.Decimal(14, 4)
-  custo_unitario       Decimal  @db.Decimal(14, 4)
+  custo_unitario       Decimal  @db.Decimal(18, 8)
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
 
@@ -3787,7 +3871,7 @@ model AbastecimentoBemConsumoLote {
   estoque_lote_nota_id String   @db.VarChar(64)
   ordem                Int
   quantidade           Decimal  @db.Decimal(14, 4)
-  custo_unitario       Decimal  @db.Decimal(14, 4)
+  custo_unitario       Decimal  @db.Decimal(18, 8)
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
 
@@ -3899,8 +3983,8 @@ model EntradaEstoqueItem {
   fator_kg                Decimal  @db.Decimal(14, 4)
   quantidade_estoque      Decimal  @db.Decimal(14, 4)
   /// Custo por unidade informada; `custo_kg` por unidade de estoque (o da camada).
-  custo_unitario          Decimal  @db.Decimal(14, 4)
-  custo_kg                Decimal  @db.Decimal(14, 4)
+  custo_unitario          Decimal  @db.Decimal(18, 8)
+  custo_kg                Decimal  @db.Decimal(18, 8)
   valor_total             Decimal  @db.Decimal(18, 4)
   custo_zero              Boolean  @default(false)
   /// D-PROD-259: lote do fabricante e data de validade, informativos (não mudam saldo nem custo).
@@ -4033,7 +4117,7 @@ model SaidaEstoqueItem {
   quantidade              Decimal  @db.Decimal(14, 4)
   fator_kg                Decimal  @db.Decimal(14, 4)
   quantidade_estoque      Decimal  @db.Decimal(14, 4)
-  custo_unitario          Decimal  @db.Decimal(14, 4)
+  custo_unitario          Decimal  @db.Decimal(18, 8)
   valor_total             Decimal  @db.Decimal(18, 4)
   movimentacao_estoque_id String   @db.VarChar(64)
   movimentacao_estorno_id String?  @db.VarChar(64)
@@ -4135,7 +4219,7 @@ model AjusteEstoqueItem {
   diferenca               Decimal  @db.Decimal(14, 4)
   /// SOBRA | FALTA | SEM_DIFERENCA
   tipo                    String   @db.VarChar(16)
-  custo_unitario          Decimal  @db.Decimal(14, 4)
+  custo_unitario          Decimal  @db.Decimal(18, 8)
   custo_informado         Boolean  @default(false)
   valor_total             Decimal  @db.Decimal(18, 4)
   estoque_lote_nota_id    String?  @db.VarChar(64)

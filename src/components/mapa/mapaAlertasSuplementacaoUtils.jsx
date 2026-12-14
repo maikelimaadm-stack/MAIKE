@@ -8,11 +8,11 @@
  * estimativa não há "Cocho sem produto".
  *
  * Os alertas de LOTE (`suplementacao_pendente`) ficam como estavam — fora do
- * escopo da D-PROD-178 — e DIVERGEM conscientemente do SSOT em dois pontos:
- *  - sem `consumo_esperado_pv_kg` no evento, usam como taxa o MAIOR %PV entre
- *    todos os produtos da empresa aplicado às cabeças da área;
- *  - contam dias em blocos de 24 h a partir da meia-noite UTC da data, e não
- *    em dias civis no fuso da fazenda.
+ * escopo da D-PROD-178 — e DIVERGEM conscientemente do SSOT num ponto: sem
+ * `consumo_esperado_pv_kg` no evento, usam como taxa o MAIOR %PV entre todos os
+ * produtos da empresa aplicado às cabeças da área. Os dias contam em dias civis
+ * contra o mesmo `hoje` dos alertas de ponto (antes, blocos de 24 h desde a
+ * meia-noite UTC da data: no Brasil, o lançamento de hoje já contava 1 dia às 21h).
  * O fallback do "maior %PV" só considera produtos ATIVOS: o mapa passa o
  * cadastro inteiro (inativos inclusive), porque a unidade de um lote de
  * estoque não depende de o produto estar ativo (P-11), e os alertas de lote
@@ -21,20 +21,26 @@
 import { consumoEsperadoGrupoDia } from "../suplementacao/consumoPVUtils";
 import { normalizeText } from "../suplementacao/estoqueSuplementacaoUtils";
 import { calcularNivelCocho, calcularNivelDeposito, consumoDiarioDosRebanhos } from "@/domain/suplementacao/nivelSuplementacao";
-import { hojeNoFuso } from "@/lib/diaCivil";
+import { diasEntre, ehDiaValido, hojeNoFuso } from "@/lib/diaCivil";
 
-const DIA_MS = 86400000;
-
-const parseDate = (value) => {
-  if (!value) return null;
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? null : parsed;
+/**
+ * O dia civil (AAAA-MM-DD) da data do lançamento, pelos números do texto (sem fuso). Sem dia válido → null.
+ * @param {unknown} value
+ */
+const diaDaData = (value) => {
+  const dia = /^(\d{4}-\d{2}-\d{2})/.exec(String(value ?? ""))?.[1] ?? "";
+  return ehDiaValido(dia) ? dia : null;
 };
 
-const diffDays = (from, to = new Date()) => {
-  const start = parseDate(from);
-  if (!start) return Infinity;
-  return Math.max(0, Math.floor((to.getTime() - start.getTime()) / DIA_MS));
+/**
+ * Dias civis passados desde a data até `hoje` (AAAA-MM-DD, o dia da fazenda). Antes eram blocos de 24 h desde a
+ * meia-noite UTC: no Brasil, o lançamento de hoje já contava 1 dia depois das 21h. Sem data → Infinity (como antes).
+ * @param {unknown} from @param {string} hoje
+ */
+const diffDays = (from, hoje) => {
+  const dia = diaDaData(from);
+  const n = dia ? diasEntre(dia, hoje) : null;
+  return n === null ? Infinity : Math.max(0, n);
 };
 
 const getAreaIdsFromPonto = (ponto) => {
@@ -84,13 +90,13 @@ const buildAreaConsumoMap = (lotes = [], produtos = []) => {
   return areaMap;
 };
 
-const buildEventoCobertura = (evento, fallbackConsumoDiario) => {
+const buildEventoCobertura = (evento, fallbackConsumoDiario, hoje) => {
   const quantidade = Number(evento.quantidade_total_kg || 0);
   const sobra = Number(evento.sobra_kg || 0);
   const consumo = Number(evento.consumo_esperado_pv_kg || fallbackConsumoDiario || 0);
   const total = quantidade + sobra;
   const diasCobertura = consumo > 0 ? total / consumo : 0;
-  const diasPassados = diffDays(evento.data_lancamento);
+  const diasPassados = diffDays(evento.data_lancamento, hoje);
   const diasRestantes = Math.max(0, diasCobertura - diasPassados);
 
   return {
@@ -110,7 +116,7 @@ const formatarDias = (dias) => dias.toLocaleString("pt-BR", { minimumFractionDig
 /**
  * @param {{ lotes?: any[], pontosSuplementacao?: any[], eventosSupl?: any[], estoqueLotes?: any[], produtos?: any[], hoje?: string }} entrada
  *   `hoje`: dia civil AAAA-MM-DD no fuso da fazenda (padrão: `hojeNoFuso(null)`,
- *   o relógio do navegador). Os alertas de ponto usam este dia.
+ *   o relógio do navegador). Os alertas de ponto e os de lote usam este dia.
  * @returns {{ alertasLote: Map<any, any[]>, alertasPonto: Map<any, any> }}
  */
 export function buildMapaAlertasSuplementacao({
@@ -135,11 +141,11 @@ export function buildMapaAlertasSuplementacao({
       .sort((a, b) => new Date(b.data_lancamento).getTime() - new Date(a.data_lancamento).getTime());
 
     const ultimoEvento = eventosDaArea[0] || null;
-    const cobertura = ultimoEvento ? buildEventoCobertura(ultimoEvento, areaInfo.consumoDiarioEstimadoKg) : null;
+    const cobertura = ultimoEvento ? buildEventoCobertura(ultimoEvento, areaInfo.consumoDiarioEstimadoKg, hoje) : null;
     const semCocho = cochosDaArea.length === 0;
     const semHistorico = !ultimoEvento;
     const semCobertura = cobertura ? cobertura.diasRestantes <= 0 : true;
-    const semLancamentoRecente = ultimoEvento ? diffDays(ultimoEvento.data_lancamento) >= 2 : true;
+    const semLancamentoRecente = ultimoEvento ? diffDays(ultimoEvento.data_lancamento, hoje) >= 2 : true;
     const precisaSuplementacao = semCocho || semHistorico || (semCobertura && semLancamentoRecente);
 
     areaInfo.lotes.forEach((lote) => {
@@ -153,8 +159,8 @@ export function buildMapaAlertasSuplementacao({
             ? "O lote está em uma área sem cocho cadastrado."
             : semHistorico
               ? "O lote precisa de suplementação e ainda não possui lançamento registrado."
-              : `A cobertura estimada acabou há ${Math.max(0, diffDays(ultimoEvento?.data_lancamento) - Math.floor(cobertura?.diasCobertura || 0))} dia(s).`,
-          diasSemLancamento: ultimoEvento ? diffDays(ultimoEvento.data_lancamento) : null,
+              : `A cobertura estimada acabou há ${Math.max(0, diffDays(ultimoEvento?.data_lancamento, hoje) - Math.floor(cobertura?.diasCobertura || 0))} dia(s).`,
+          diasSemLancamento: ultimoEvento ? diffDays(ultimoEvento.data_lancamento, hoje) : null,
           diasCoberturaRestante: cobertura?.diasRestantes ?? 0,
         });
       }

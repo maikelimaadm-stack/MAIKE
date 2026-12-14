@@ -39,12 +39,16 @@ const comTravaEntreAbas = (fazer) => {
   const travas = typeof navigator !== 'undefined' ? /** @type {any} */ (navigator).locks : undefined;
   if (!travas || typeof travas.request !== 'function') return fazer();
   let rodou = false;
-  return Promise.resolve(
-    travas.request(TRAVA_ENTRE_ABAS, { mode: 'exclusive' }, () => {
-      rodou = true;
-      return fazer();
-    })
-  ).catch((erro) => {
+  // `new Promise`: um `request` que LANÇA na hora (em vez de devolver a promessa recusada) cai no mesmo `catch` e a
+  // sincronização roda sem a trava. Antes o erro escapava antes do `catch` e toda sincronização da aba falhava.
+  return new Promise((resolver) => {
+    resolver(
+      travas.request(TRAVA_ENTRE_ABAS, { mode: 'exclusive' }, () => {
+        rodou = true;
+        return fazer();
+      })
+    );
+  }).catch((erro) => {
     // A trava em si falhou (navegador recusou): roda sem ela — sincronizar vale mais que a trava.
     // Erro de `fazer` sobe como sempre.
     if (rodou) throw erro;

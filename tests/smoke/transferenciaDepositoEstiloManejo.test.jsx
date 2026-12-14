@@ -166,7 +166,8 @@ const escolherLocal = async (dialogo, rotuloCampo, nome) => {
  */
 const escolherNoSelect = async (dialogo, rotuloCampo, opcao, conferir = (/** @type {HTMLElement} */ _o) => {}) => {
   await tocarCampo(within(dialogo).getByRole('combobox', { name: rotuloCampo }));
-  const alvo = await screen.findByRole('option', { name: opcao });
+  // D-PROD-535: lista curta abre presa ao campo (menuitemradio); a longa, na folha (option).
+  const alvo = await waitFor(() => screen.queryByRole('menuitemradio', { name: opcao }) ?? screen.getByRole('option', { name: opcao }));
   conferir(alvo);
   await clicar(alvo);
 };
@@ -351,10 +352,11 @@ describe('TM-6 — o ✓ grava como antes', () => {
     try {
       const { dialogo, invalidar } = await montar('Entrada', 390);
       await escolherLocal(dialogo, /^Local de Origem/, LOCAL_CENTRAL.nome);
-      // No celular as listas de Produto e Unidade também são folhas DENTRO deste diálogo (D-PROD-161).
+      // No celular as listas curtas de Produto e Unidade abrem presas ao campo (D-PROD-535), por cima deste
+      // diálogo e sem a folha (antes, folhas DENTRO do diálogo, D-PROD-161).
       const naFolhaDoDialogo = (opcao) => {
-        expect(opcao.closest('.mk-sheet')).toBeTruthy();
-        expect(opcao.closest('.mk-ll-dlg')).toBe(dialogo);
+        expect(opcao.closest('.mk-sheet')).toBeNull();
+        expect(opcao.closest('[role="menu"]')).toBeTruthy();
       };
       await escolherNoSelect(dialogo, /^Produto de Suplementação/, 'PROTEINADO 40 (KG)', naFolhaDoDialogo);
       await escolherNoSelect(dialogo, /^Unidade/, 'SACO (1 SACO = 30 KG)', naFolhaDoDialogo);
@@ -442,16 +444,16 @@ describe('TM-6 — o ✓ grava como antes', () => {
   });
 });
 
-describe('TM-8 — celular: Esc com a folha do Produto aberta fecha só a folha (D-PROD-161, como a do Local)', () => {
-  it('o primeiro Esc fecha a folha e mantém o diálogo; o segundo fecha o diálogo sem gravar', async () => {
+describe('TM-8 — celular: Esc com a lista do Produto aberta fecha só a lista (D-PROD-161, como a do Local)', () => {
+  it('o primeiro Esc fecha a lista e mantém o diálogo; o segundo fecha o diálogo sem gravar', async () => {
     const { dialogo } = await montar('Saída', 390);
     await tocarCampo(within(dialogo).getByRole('combobox', { name: /^Produto de Suplementação/ }));
-    const opcao = await screen.findByRole('option', { name: 'SAL MINERAL 80 (KG)' });
-    expect(opcao.closest('.mk-ll-dlg')).toBe(dialogo);
+    // D-PROD-535: lista curta, presa ao campo.
+    const opcao = await screen.findByRole('menuitemradio', { name: 'SAL MINERAL 80 (KG)' });
     await act(async () => {
       fireEvent.keyDown(opcao, { key: 'Escape' });
     });
-    expect(screen.queryByRole('option', { name: 'SAL MINERAL 80 (KG)' })).toBeNull();
+    expect(screen.queryByRole('menuitemradio', { name: 'SAL MINERAL 80 (KG)' })).toBeNull();
     expect(screen.getByRole('dialog', { name: TITULO['Saída'] })).toBe(dialogo);
     await act(async () => {
       fireEvent.keyDown(document.activeElement || document.body, { key: 'Escape' });

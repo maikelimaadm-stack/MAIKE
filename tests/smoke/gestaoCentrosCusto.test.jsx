@@ -120,7 +120,8 @@ describe('Centros de Custo — lista e empresa', () => {
     expect(mat.closest('[title]')?.getAttribute('title')).toBe('PECUÁRIA / CRIA / MATERNIDADE');
     expect(mat.closest('[title]')?.getAttribute('style')).toMatch(/padding-left: 24px/);
     const linha = mat.closest('tr');
-    expect(within(linha).getByText('CRIA')).toBeTruthy();
+    // D-PROD-568 (iPad): a coluna Pai ficou opcional — o pai já está na hierarquia (title acima).
+    expect(within(linha).queryByText('CRIA')).toBeNull();
   });
 
   it('sem empresa real (fallback clienteId) avisa e não lista', async () => {

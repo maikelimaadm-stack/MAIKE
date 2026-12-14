@@ -306,11 +306,11 @@ export default function FormularioCategoriaManejo({
           <input type="text" readOnly value={formData.sexo || ""} className={B1_FIELD_CTL_CLS} />
         ) : (
           <B1Select
-            value={formData.sexo || SELECT_EMPTY}
+            value={formData.sexo || ""}
             onChange={(e) => handleChange("sexo", e.target.value === SELECT_EMPTY ? "" : e.target.value)}
             className={B1_FIELD_CTL_CLS}
           >
-            <option value={SELECT_EMPTY}>SELECIONE</option>
+            <option value="">SELECIONE</option>
             <option value="Macho">Macho</option>
             <option value="Fêmea">Fêmea</option>
           </B1Select>
@@ -368,7 +368,6 @@ export default function FormularioCategoriaManejo({
             value={curvaValor}
             onChange={(e) => handleChange("curva_ganho_id", e.target.value)}
             className={B1_FIELD_CTL_CLS}
-            pesquisa="sempre"
             data-testid="categoria-curva-ganho"
           >
             {/* D-PROD-195: obrigatória e da mesma fazenda; "SELECIONE" é só o marcador. */}

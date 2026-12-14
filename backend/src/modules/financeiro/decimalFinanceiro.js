@@ -29,6 +29,12 @@ export const CASAS_QUANTIDADE = 4;
 export const CASAS_PRECO = 6;
 export const CASAS_PERCENTUAL = 6;
 export const CASAS_CUSTO = 4;
+/**
+ * D-PROD-552: o custo UNITÁRIO do estoque (linha da entrada, camada e valor unitário do movimento de entrada) tem 8
+ * casas, nas colunas DECIMAL(18,8), para o total digitado na entrada ser gravado exato (1.000,00 ÷ 3 kg =
+ * 333,33333333/kg, e 3 × 333,33333333 volta a 1.000,0000). Totais e custo médio continuam em `CASAS_CUSTO`.
+ */
+export const CASAS_CUSTO_UNITARIO = 8;
 /** Resíduo do custo por kg: líquido (≤ 4 casas) − kg (4) × custo (4) é exato em 8 casas. */
 export const CASAS_RESIDUO = 8;
 /**

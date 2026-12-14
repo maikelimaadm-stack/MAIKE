@@ -1,11 +1,12 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { ArrowDown, Lock } from "lucide-react";
 import EscolhaPasto from "@/components/lotes/EscolhaPasto";
 import { listarTodosPontosSuplementacao } from "@/services/mapaService";
 import { listarEventosSuplementacao } from "@/services/loteManejoService";
 import useSetorAreas from "@/hooks/useSetorAreas";
-import { getTodayLocalDate } from "../utils/pecuariaUtils";
+import { useHojeDaFazenda, conferirDataDoManejo } from "@/components/lotes/hojeDaFazenda";
+import { hojeNoFuso } from "@/lib/diaCivil";
 import { LancLoteForm, LancLoteRodape, LancLoteAviso, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
 import B1Select from "@/components/cadastro/base1/B1Select";
 import ToggleSwitch from "@/components/common/ToggleSwitch";
@@ -39,6 +40,57 @@ export function avisoDoCochoNoDestino({ areaId, empresaId, pontos, eventos, hoje
 }
 
 /**
+ * D-PROD-538: peso médio da categoria = média PONDERADA pelas cabeças entre os grupos COM peso
+ * (Σ peso × cabeças ÷ Σ cabeças). Antes ficava o peso do PRIMEIRO grupo da categoria. Grupo sem peso não entra
+ * (não puxa a média para zero); nenhum com peso → 0. Duas casas decimais.
+ * @param {any[]} lotes
+ */
+export function pesoMedioPonderadoDaCategoria(lotes) {
+  let cabecas = 0;
+  let soma = 0;
+  for (const lote of lotes || []) {
+    const peso = Number(lote?.peso_medio_kg);
+    const cab = Number(lote?.quantidade_cabecas);
+    if (!(Number.isFinite(peso) && peso > 0) || !(Number.isFinite(cab) && cab > 0)) continue;
+    cabecas += cab;
+    soma += peso * cab;
+  }
+  return cabecas > 0 ? Math.round((soma / cabecas) * 100) / 100 : 0;
+}
+
+/**
+ * Os grupos por categoria do cadastro (D-PROD-435), com o total de cabeças e o peso médio ponderado (D-PROD-538).
+ * @param {any[]} lotesOriginais
+ * @returns {Record<string, { categoria: string, quantidade_total: number, peso_medio: number, lotes: any[] }>}
+ */
+export function agruparCategoriasParaMover(lotesOriginais) {
+  const grupos = (lotesOriginais || []).reduce((acc, lote) => {
+    const cat = categoriaDoGrupo(lote).toUpperCase(); // D-PROD-435: a categoria do cadastro
+    if (!acc[cat]) acc[cat] = { categoria: cat, quantidade_total: 0, peso_medio: 0, lotes: [] };
+    acc[cat].quantidade_total += lote.quantidade_cabecas || 0;
+    acc[cat].lotes.push(lote);
+    return acc;
+  }, /** @type {Record<string, any>} */ ({}));
+  for (const grupo of Object.values(grupos)) grupo.peso_medio = pesoMedioPonderadoDaCategoria(grupo.lotes);
+  return grupos;
+}
+
+/**
+ * D-PROD-538: a quantidade de cabeças só aceita número INTEIRO (de 0 até o máximo). "" limpa o campo; decimal,
+ * negativo ou acima do máximo → null (o campo fica como estava).
+ * @param {string} texto
+ * @param {number} maximo
+ * @returns {number | "" | null}
+ */
+export function quantidadeDeCabecasDigitada(texto, maximo) {
+  const v = String(texto ?? "").trim();
+  if (v === "") return "";
+  if (!/^\d+$/.test(v)) return null;
+  const n = Number(v);
+  return n <= Number(maximo) ? n : null;
+}
+
+/**
  * Mover o gado (D-PROD-432). D-PROD-440 (fatia 4): a movimentação NÃO pergunta nada sobre o cocho. Saíram a pergunta
  * "Deseja fechar o consumo antes de mover?" (com a etapa que fechava o ciclo pedindo a sobra) e a de "aproveitar sobra
  * no destino": o servidor abre e fecha as passagens do cocho na mesma transação da movimentação, e o gado que entra
@@ -53,25 +105,16 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
   /** Pontos e lançamentos de suplementação, só para o aviso do cocho do destino (null = não carregou). */
   const [cochosDaFazenda, setCochosDaFazenda] = useState(/** @type {{ pontos: any[], eventos: any[] } | null} */ (null));
   const { setores, areas, getAreasBySetor } = useSetorAreas(empresaSelecionadaId);
+  // D-PROD-567: a data abre em hoje da FAZENDA e o limite é esse dia (o servidor recusa dia futuro).
+  const { hoje, fuso } = useHojeDaFazenda(empresaSelecionadaId);
+  const dataEditada = useRef(false);
+  const padraoDoFusoAplicado = useRef(false);
 
   const [formData, setFormData] = useState(() => {
     const areaDestino = areaDestinoPreSelecionada;
 
     // Agrupar lotes por categoria e pré-preencher movimentações
-    const categoriasPorLote = lotesOriginais.reduce((acc, lote) => {
-      const cat = categoriaDoGrupo(lote).toUpperCase(); // D-PROD-435: a categoria do cadastro
-      if (!acc[cat]) {
-        acc[cat] = {
-          categoria: cat,
-          quantidade_total: 0,
-          peso_medio: lote.peso_medio_kg || 0,
-          lotes: []
-        };
-      }
-      acc[cat].quantidade_total += lote.quantidade_cabecas || 0;
-      acc[cat].lotes.push(lote);
-      return acc;
-    }, {});
+    const categoriasPorLote = agruparCategoriasParaMover(lotesOriginais);
 
     const movimentacoesPre = Object.values(categoriasPorLote).map((cat) => ({
       categoria: cat.categoria,
@@ -85,7 +128,7 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
     const areaSaidaId = areaOrigem?.id || lotesOriginais[0]?.area_atual_id || '';
 
     return {
-      data_movimentacao: getTodayLocalDate(),
+      data_movimentacao: hoje,
       mover_todos: 'sim',
       setor_saida_id: areaOrigem?.setor_id || '',
       area_saida_id: areaSaidaId,
@@ -94,6 +137,15 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
       movimentacoes: movimentacoesPre,
     };
   });
+
+  // Como na suplementação: o padrão da fazenda entra UMA vez, quando o fuso chega; a data escolhida não é trocada.
+  useEffect(() => {
+    if (!fuso || padraoDoFusoAplicado.current) return;
+    padraoDoFusoAplicado.current = true;
+    if (dataEditada.current) return;
+    const hojeFazenda = hojeNoFuso(fuso);
+    setFormData((prev) => (prev.data_movimentacao === hojeFazenda ? prev : { ...prev, data_movimentacao: hojeFazenda }));
+  }, [fuso]);
 
   React.useEffect(() => {
     if (!areaDestinoPreSelecionada) return;
@@ -140,27 +192,14 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
   }), [formData.area_entrada_id, formData.data_movimentacao, empresaSelecionadaId, cochosDaFazenda]);
 
   // Agrupar lotes por categoria
-  const categoriasPorLote = lotesOriginais.reduce((acc, lote) => {
-    const cat = categoriaDoGrupo(lote).toUpperCase(); // D-PROD-435: a categoria do cadastro
-    if (!acc[cat]) {
-      acc[cat] = {
-        categoria: cat,
-        quantidade_total: 0,
-        peso_medio: lote.peso_medio_kg || 0,
-        lotes: []
-      };
-    }
-    acc[cat].quantidade_total += lote.quantidade_cabecas || 0;
-    acc[cat].lotes.push(lote);
-    return acc;
-  }, {});
+  const categoriasPorLote = agruparCategoriasParaMover(lotesOriginais);
 
   const handleMovimentacaoChange = (index, field, value) => {
     setFormData((prev) => {
       const novasMovimentacoes = [...prev.movimentacoes];
       novasMovimentacoes[index] = {
         ...novasMovimentacoes[index],
-        [field]: field === 'quantidade' || field === 'peso_medio' ? value === '' ? '' : parseFloat(value) || 0 : value
+        [field]: field === 'peso_medio' ? value === '' ? '' : parseFloat(value) || 0 : value
       };
       return { ...prev, movimentacoes: novasMovimentacoes };
     });
@@ -181,6 +220,12 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (loading) return;
+
+    const erroData = conferirDataDoManejo(formData.data_movimentacao, hoje);
+    if (erroData) {
+      notifyWarning("Atenção", erroData);
+      return;
+    }
 
     if (!formData.area_saida_id) {
       notifyWarning("Atenção", 'Selecione a área de saída');
@@ -280,7 +325,7 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
           <section className="mk-mv__card mk-mv__card--linha">
             <div className="mk-mv__data">
               <FL label="Data da Movimentação" required>
-                <B1DatePicker value={formData.data_movimentacao} onChange={(v) => setFormData((prev) => ({ ...prev, data_movimentacao: v }))} min={minDataDosLotes(lotesOriginais)} className={LL_CTL} required />
+                <B1DatePicker value={formData.data_movimentacao} min={minDataDosLotes(lotesOriginais)} max={hoje} onChange={(v) => { dataEditada.current = true; setFormData((prev) => ({ ...prev, data_movimentacao: v })); }} className={LL_CTL} required />
               </FL>
             </div>
             <label className="mk-mv__todos">
@@ -296,18 +341,24 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
               const marcada = mov.selecionada !== false;
               return (
                 <div key={mov.categoria} className={`mk-mv__cat${!todos && !marcada ? ' mk-mv__cat--fora' : ''}`} data-testid="mov-categoria">
-                  {!todos &&
-                  <input type="checkbox" className="mk-mv__check" aria-label={`Mover ${mov.categoria}`} checked={marcada} onChange={(e) => handleMovimentacaoChange(index, 'selecionada', e.target.checked)} />
-                  }
+                  {/* D-PROD-568 (item 9): com a caixa, ela e o nome são um alvo de toque só, de 44 pt. */}
+                  {todos ?
                   <span className="mk-mv__cat-txt">
-                    <span className="mk-mv__cat-nome">{mov.categoria}</span>
-                    {!todos && !marcada && <span className="mk-mv__cat-sub">{mov.quantidade_maxima} cab</span>}
-                  </span>
+                      <span className="mk-mv__cat-nome">{mov.categoria}</span>
+                    </span> :
+                  <label className="mk-mv__cat-toque">
+                      <input type="checkbox" className="mk-mv__check" aria-label={`Mover ${mov.categoria}`} checked={marcada} onChange={(e) => handleMovimentacaoChange(index, 'selecionada', e.target.checked)} />
+                      <span className="mk-mv__cat-txt">
+                        <span className="mk-mv__cat-nome">{mov.categoria}</span>
+                        {!marcada && <span className="mk-mv__cat-sub">{mov.quantidade_maxima} cab</span>}
+                      </span>
+                    </label>
+                  }
                   {todos && <span className="mk-mv__cat-total">{mov.quantidade_maxima} cab</span>}
                   {!todos && marcada &&
                   <span className="mk-mv__qtd">
                       <input type="number" inputMode="numeric" min="1" max={mov.quantidade_maxima} aria-label={`Quantidade de ${mov.categoria}`} className="mk-mv__qtd-ed" value={mov.quantidade}
-                        onChange={(e) => { const v = e.target.value; if (v === '' || parseFloat(v) <= mov.quantidade_maxima) handleMovimentacaoChange(index, 'quantidade', v); }} />
+                        onChange={(e) => { const v = quantidadeDeCabecasDigitada(e.target.value, mov.quantidade_maxima); if (v !== null) handleMovimentacaoChange(index, 'quantidade', v); }} />
                       <span className="mk-mv__de">de</span>
                       <span className="mk-mv__qtd-max" aria-readonly="true" aria-label={`total ${mov.quantidade_maxima}`}><Lock size={12} aria-hidden />{mov.quantidade_maxima}</span>
                     </span>

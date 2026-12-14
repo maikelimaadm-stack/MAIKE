@@ -654,6 +654,32 @@ const camposDeHistorico = (entrada) => {
  */
 export const criarHistorico = async (contexto, entrada) => {
   const auth = exigirAuthContext(contexto?.auth);
+  // Id gerado no aparelho (D-PROD-308): repetir a mesma linha (resposta perdida com o sinal fraco) devolve a linha já
+  // gravada em vez de outra igual no histórico. Sem id do aparelho, o servidor gera o id, como antes.
+  const { registro } = await criarComIdDoAparelho({
+    id: idDoAparelhoDe(entrada?.id),
+    clienteId: auth.clienteId,
+    entidade: 'HistoricoLancamentoTarefa',
+    buscar: async (id) => {
+      const existente = await getPrismaClient().historicoLancamentoTarefa.findUnique({ where: { id } });
+      if (existente) {
+        return { cliente_id: existente.cliente_id, registro: existente.cliente_id === auth.clienteId ? comoHistoricoPublico(existente) : null };
+      }
+      return (await foiExcluidoNoHistorico(auth.clienteId, 'HistoricoLancamentoTarefa', id))
+        ? { cliente_id: auth.clienteId, excluido: true, registro: null }
+        : null;
+    },
+    criar: (id) => criarHistoricoComId(contexto, auth, entrada, id),
+  });
+  return registro;
+};
+
+/**
+ * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
+ * @param {import('../../shared/auth/authContext.js').AuthContext} auth
+ * @param {Record<string, unknown>} entrada @param {string|null} idDoAparelho
+ */
+const criarHistoricoComId = async (contexto, auth, entrada, idDoAparelho) => {
   const prisma = getPrismaClient();
   const campos = camposDeHistorico(entrada);
 
@@ -669,6 +695,7 @@ export const criarHistorico = async (contexto, entrada) => {
     // evento sumia do painel da tarefa (cache por empresa) e aparecia como
     // vínculo de outra empresa. D-PROD-392: o autor vem do auth_context.
     const registro = await inserirHistorico(tx, {
+      ...(idDoAparelho ? { id: idDoAparelho } : {}),
       ...campos,
       cliente_id: auth.clienteId,
       tarefa_id: tarefa.id,

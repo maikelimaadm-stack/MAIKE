@@ -26,6 +26,7 @@ import {
   montarEnvelopeKeyset,
 } from '../../shared/pagination/keysetCursor.js';
 import { AppError } from '../../shared/errors/AppError.js';
+import { criarComIdDoAparelho, foiExcluidoNoHistorico, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
 
 export const ENTIDADE_SEQUENCIA = 'UnidadeMedida';
 
@@ -121,9 +122,33 @@ export const listarPagina = async (contexto, query = {}) => {
   });
 };
 
-/** @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto @param {Record<string, unknown>} entrada */
+/**
+ * Id gerado no aparelho (D-PROD-308): repetir a MESMA criação (resposta perdida com o sinal fraco) devolve o registro
+ * já criado — e não `UNIDADE_MEDIDA_SIGLA_CONFLICT` com ele mesmo. Sem id do aparelho, o servidor gera o id, como antes.
+ * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto @param {Record<string, unknown>} entrada
+ */
 export const criar = async (contexto, entrada) => {
   const auth = exigirAuthContext(contexto?.auth);
+  const { registro } = await criarComIdDoAparelho({
+    id: idDoAparelhoDe(entrada?.id),
+    clienteId: auth.clienteId,
+    entidade: 'UnidadeMedida',
+    buscar: async (id) => {
+      const existente = await getPrismaClient().unidadeMedida.findUnique({ where: { id } });
+      if (existente) return { cliente_id: existente.cliente_id, registro: existente.cliente_id === auth.clienteId ? comoUnidadePublica(existente) : null };
+      return (await foiExcluidoNoHistorico(auth.clienteId, 'UnidadeMedida', id)) ? { cliente_id: auth.clienteId, excluido: true, registro: null } : null;
+    },
+    criar: (id) => criarComId(contexto, auth, entrada, id),
+  });
+  return registro;
+};
+
+/**
+ * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
+ * @param {import('../../shared/auth/authContext.js').AuthContext} auth
+ * @param {Record<string, unknown>} entrada @param {string|null} idDoAparelho
+ */
+const criarComId = async (contexto, auth, entrada, idDoAparelho) => {
   const prisma = getPrismaClient();
   const campos = camposDe(entrada);
 
@@ -140,6 +165,7 @@ export const criar = async (contexto, entrada) => {
     });
 
     const registro = await inserirUnidade(tx, {
+      ...(idDoAparelho ? { id: idDoAparelho } : {}),
       ...campos,
       cliente_id: auth.clienteId,
       numero_unidade: String(numero),

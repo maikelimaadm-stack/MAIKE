@@ -173,8 +173,8 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
           data-testid="assistente-botao"
           aria-label="Abrir o assistente"
           onClick={() => setAberto(true)}
-          className={`ds-botao ds-botao--icone ds-botao--principal ds-botao--grande fixed right-4 md:bottom-6 md:right-6 ${baseBotao} z-[44] flex h-14 w-14 items-center justify-center rounded-full text-white shadow-lg`}
-          style={{ background: '#16A34A' }}>
+          className={`ds-botao ds-botao--icone ds-botao--principal ds-botao--grande fixed right-4 md:bottom-6 md:right-6 ${baseBotao} z-[44] flex h-14 w-14 items-center justify-center rounded-full shadow-lg`}
+          style={{ background: 'var(--ds-acento)', color: 'var(--ds-acento-sobre)' }}>
           <MessageCircle size={26} aria-hidden />
         </button>
       ) : null}
@@ -184,13 +184,13 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
           role="dialog"
           aria-label="Assistente"
           data-testid="assistente-painel"
-          className="fixed inset-x-0 bottom-0 z-[60] flex max-h-[80vh] flex-col rounded-t-2xl border bg-white shadow-2xl md:inset-x-auto md:bottom-0 md:right-0 md:top-0 md:max-h-none md:w-[400px] md:rounded-none md:border-l">
-          <header className="flex items-center justify-between border-b px-4 py-3">
+          className="fixed inset-x-0 bottom-0 z-[60] flex max-h-[80vh] flex-col rounded-t-[28px] border border-[color:var(--ds-borda-cartao)] bg-[color:var(--ds-superficie)] text-[color:var(--ds-texto)] [box-shadow:var(--ds-s-folha)] md:inset-x-auto md:bottom-0 md:right-0 md:top-0 md:max-h-none md:w-[400px] md:rounded-none md:border-l md:[box-shadow:var(--ds-s3)]">
+          <header className="flex items-center justify-between border-b border-[color:var(--ds-linha)] px-4 py-3">
             <div>
-              <h2 className="text-base font-semibold text-slate-900">Assistente</h2>
-              <p className="text-xs text-slate-500">Só consulta os dados da fazenda. Não altera nada.</p>
+              <h2 className="text-[17px] font-semibold text-[color:var(--ds-texto)]">Assistente</h2>
+              <p className="text-xs text-[color:var(--ds-texto-2)]">Só consulta os dados da fazenda. Não altera nada.</p>
             </div>
-            <button type="button" aria-label="Fechar o assistente" data-testid="assistente-fechar" onClick={() => setAberto(false)} className="ds-botao ds-botao--icone ds-botao--secundario rounded-full p-2 text-slate-600 hover:bg-slate-100">
+            <button type="button" aria-label="Fechar o assistente" data-testid="assistente-fechar" onClick={() => setAberto(false)} className="ds-botao ds-botao--icone ds-botao--secundario rounded-full p-2 text-[color:var(--ds-texto-2)]">
               <X size={20} aria-hidden />
             </button>
           </header>
@@ -198,9 +198,9 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
           <div className="flex-1 space-y-3 overflow-y-auto px-4 py-3" data-testid="assistente-falas">
             {falas.length === 0 ? (
               <div className="space-y-2">
-                <p className="text-sm text-slate-600">Pergunte sobre pastos, rebanho, medições ou cocho. Exemplos:</p>
+                <p className="text-sm text-[color:var(--ds-texto-2)]">Pergunte sobre pastos, rebanho, medições ou cocho. Exemplos:</p>
                 {SUGESTOES.map((s) => (
-                  <button key={s} type="button" onClick={() => enviar(s)} className="block w-full rounded-lg border px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50">
+                  <button key={s} type="button" onClick={() => enviar(s)} className="block w-full rounded-2xl border border-[color:var(--ds-borda)] bg-[color:var(--ds-superficie)] px-3 py-2 text-left text-sm text-[color:var(--ds-texto)] hover:bg-[color:var(--ds-superficie-2)]">
                     {s}
                   </button>
                 ))}
@@ -213,25 +213,25 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
                   className="max-w-[85%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm"
                   style={
                     f.papel === 'usuario'
-                      ? { background: '#16A34A', color: '#fff' }
+                      ? { background: 'var(--ds-acento)', color: 'var(--ds-acento-sobre)' }
                       : f.erro
-                        ? { background: '#FEF2F2', color: '#991B1B', border: '1px solid #FECACA' }
-                        : { background: '#F1F5F9', color: '#0F172A' }
+                        ? { background: 'var(--ds-erro-fundo)', color: 'var(--ds-erro)', border: '1px solid var(--ds-erro-borda)' }
+                        : { background: 'var(--ds-superficie-2)', color: 'var(--ds-texto)' }
                   }>
                   {f.papel === 'assistente' && !f.erro ? <TextoAssistente texto={f.texto} /> : f.texto}
                   {f.acoes?.length ? (
                     <div className="mt-2 space-y-2" data-testid="assistente-acoes">
                       {f.acoes.map((acao, j) =>
                         f.aplicada === j ? (
-                          <div key={j} className="rounded-lg border bg-white px-2 py-1.5 text-xs text-slate-700" data-testid="assistente-filtro-aplicado">
+                          <div key={j} className="rounded-xl border border-[color:var(--ds-borda)] bg-[color:var(--ds-superficie)] px-2 py-1.5 text-xs text-[color:var(--ds-texto)]" data-testid="assistente-filtro-aplicado">
                             <p>
                               <strong>Filtro aplicado em {acao.nome_tela}:</strong> {acao.resumo}
                             </p>
                             <div className="mt-1 flex gap-2">
-                              <button type="button" data-testid="assistente-filtro-reaplicar" onClick={() => aplicar(i, j)} className="inline-flex items-center gap-1 font-medium" style={{ color: '#15803D' }}>
+                              <button type="button" data-testid="assistente-filtro-reaplicar" onClick={() => aplicar(i, j)} className="inline-flex items-center gap-1 font-medium" style={{ color: 'var(--ds-acento-texto)' }}>
                                 <Filter size={12} aria-hidden /> Abrir de novo
                               </button>
-                              <button type="button" data-testid="assistente-filtro-limpar" onClick={() => irPara({ tela: acao.tela, filtros: {} })} className="inline-flex items-center gap-1 font-medium text-slate-600">
+                              <button type="button" data-testid="assistente-filtro-limpar" onClick={() => irPara({ tela: acao.tela, filtros: {} })} className="inline-flex items-center gap-1 font-medium text-[color:var(--ds-texto-2)]">
                                 <FilterX size={12} aria-hidden /> Limpar
                               </button>
                             </div>
@@ -243,8 +243,8 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
                             data-testid="assistente-aplicar-filtro"
                             onClick={() => aplicar(i, j)}
                             title={acao.resumo}
-                            className="ds-botao ds-botao--principal flex w-full items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-white"
-                            style={{ background: '#16A34A' }}>
+                            className="ds-botao ds-botao--principal flex w-full items-center justify-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold"
+                            style={{ background: 'var(--ds-acento)', color: 'var(--ds-acento-sobre)' }}>
                             <Filter size={14} aria-hidden /> {ROTULO_APLICAR[acao.tela] ?? `Abrir ${acao.nome_tela}`}
                           </button>
                         ),
@@ -260,14 +260,14 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
                   data-testid="assistente-fala-parcial"
                   aria-live="polite"
                   className="max-w-[85%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm"
-                  style={{ background: '#F1F5F9', color: '#0F172A' }}>
+                  style={{ background: 'var(--ds-superficie-2)', color: 'var(--ds-texto)' }}>
                   <TextoAssistente texto={parcial} />
-                  <span className="ml-0.5 inline-block h-4 w-1.5 animate-pulse rounded-sm align-middle" style={{ background: '#16A34A' }} aria-hidden />
+                  <span className="ml-0.5 inline-block h-4 w-1.5 animate-pulse rounded-sm align-middle" style={{ background: 'var(--ds-acento)' }} aria-hidden />
                 </div>
               </div>
             ) : null}
             {carregando && !parcial ? (
-              <div className="flex items-center gap-2 text-sm text-slate-500" data-testid="assistente-carregando" aria-live="polite">
+              <div className="flex items-center gap-2 text-sm text-[color:var(--ds-texto-2)]" data-testid="assistente-carregando" aria-live="polite">
                 <Loader2 size={16} className="animate-spin" aria-hidden /> <span data-testid="assistente-status">{status || 'Consultando os dados…'}</span>
               </div>
             ) : null}
@@ -275,7 +275,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
           </div>
 
           <form
-            className="flex items-end gap-2 border-t px-3 py-3 pb-[calc(12px+env(safe-area-inset-bottom))]"
+            className="flex items-end gap-2 border-t border-[color:var(--ds-linha)] px-3 py-3 pb-[calc(12px+env(safe-area-inset-bottom))]"
             onSubmit={(e) => {
               e.preventDefault();
               enviar(texto);
@@ -294,7 +294,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
                 }
               }}
               placeholder="Escreva sua pergunta"
-              className="min-h-[44px] flex-1 resize-none rounded-xl border px-3 py-2 text-base"
+              className="min-h-[44px] flex-1 resize-none rounded-[22px] border border-[color:var(--ds-borda)] bg-[color:var(--ds-superficie)] px-4 py-2 text-base text-[color:var(--ds-texto)]"
             />
             {carregando ? (
               <button
@@ -302,7 +302,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
                 data-testid="assistente-parar"
                 aria-label="Parar a resposta"
                 onClick={parar}
-                className="ds-botao ds-botao--icone ds-botao--secundario flex h-11 w-11 items-center justify-center rounded-full border text-slate-700 hover:bg-slate-50">
+                className="ds-botao ds-botao--icone ds-botao--secundario flex h-11 w-11 items-center justify-center rounded-full border text-[color:var(--ds-texto)]">
                 <Square size={16} aria-hidden />
               </button>
             ) : (
@@ -311,8 +311,8 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
                 data-testid="assistente-enviar"
                 aria-label="Enviar"
                 disabled={!texto.trim()}
-                className="ds-botao ds-botao--icone ds-botao--principal flex h-11 w-11 items-center justify-center rounded-full text-white disabled:opacity-50"
-                style={{ background: '#16A34A' }}>
+                className="ds-botao ds-botao--icone ds-botao--principal flex h-11 w-11 items-center justify-center rounded-full disabled:opacity-50"
+                style={{ background: 'var(--ds-acento)', color: 'var(--ds-acento-sobre)' }}>
                 <Send size={18} aria-hidden />
               </button>
             )}

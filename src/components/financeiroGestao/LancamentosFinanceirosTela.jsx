@@ -13,7 +13,7 @@ import TabelaLancamentos, {
 import FormularioLancamento, { FORMULARIO_LANCAMENTO_ID } from "@/components/financeiroGestao/FormularioLancamento";
 import ConsultaLancamento from "@/components/financeiroGestao/ConsultaLancamento";
 import PerfilFinanceiroPainel from "@/components/financeiroGestao/PerfilFinanceiroPainel";
-import { DialogoAcao, DialogoConfirmacao, DialogoLiquidacao, DialogoMotivos } from "@/components/financeiroGestao/DialogosLancamento";
+import { DialogoAcao, DialogoConfirmacao, DialogoLiquidacao, avisarBloqueio } from "@/components/financeiroGestao/DialogosLancamento";
 import DialogoRetificacao from "@/components/financeiroGestao/DialogoRetificacao";
 import PreviaRecalculoExclusao from "@/components/estoque/PreviaRecalculoExclusao";
 import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
@@ -169,7 +169,7 @@ export default function LancamentosFinanceirosTela() {
     searchPlaceholder: "Buscar lançamentos…",
     exportFileName: "lancamentos-financeiros.csv",
     exportColumns: LANCAMENTOS_COLUNAS,
-    getExportFieldValue: valorDoCampoLancamento(perfilUi.locale),
+    getExportFieldValue: valorDoCampoLancamento(perfilUi.locale, hoje),
     getRecordTitle: (item) =>
       item?.id ? `${ROTULO_DIRECAO[/** @type {keyof typeof ROTULO_DIRECAO} */ (item.direcao)] ?? "Lançamento"} · ${item.parceiro_nome || "—"}` : "Novo lançamento",
     getRecordCode: (item) => (item?.id && item?.numero != null ? String(item.numero) : undefined),
@@ -624,13 +624,29 @@ export default function LancamentosFinanceirosTela() {
     }
   };
 
+  /**
+   * Correção ou exclusão bloqueada (D-PROD-158): os motivos do servidor no aviso do sistema (D-PROD-568). Nada é aberto.
+   * @param {"editar"|"excluir"} acao @param {any[]} motivos @param {any} registro
+   */
+  const avisarBloqueioDe = (acao, motivos, registro) =>
+    void avisarBloqueio({
+      titulo: acao === "editar" ? "Correção bloqueada" : "Exclusão bloqueada",
+      descricao:
+        acao === "editar"
+          ? `O lançamento ${numeroDe(registro)} não pode ser corrigido agora. Nada foi aberto nem alterado:`
+          : `O lançamento ${numeroDe(registro)} não pode ser excluído agora. Nada foi alterado:`,
+      motivos,
+      contexto: { ...contextoMoeda, direcao: registro?.direcao ?? null },
+      rodape: acoes.criar ? "Para lançar de novo a partir deste documento, use Duplicar: a cópia é um rascunho novo e independente." : null,
+    });
+
   /** Editar: rascunho como hoje; confirmado só depois da elegibilidade. @param {string} id */
   const iniciarCorrecao = async (id) => {
     const lido = await lerElegibilidade(id);
     if (!lido) return;
     const { eleg, det, emp } = lido;
     if (!eleg.editar.permitido) {
-      setDialogo({ tipo: "bloqueio", acao: "editar", motivos: eleg.editar.motivos, registro: det });
+      avisarBloqueioDe("editar", eleg.editar.motivos, det);
       return;
     }
     if (eleg.editar.modo === "RASCUNHO" && det.status === "RASCUNHO") {
@@ -660,7 +676,7 @@ export default function LancamentosFinanceirosTela() {
     if (!lido) return;
     const { eleg, det } = lido;
     if (!eleg.excluir.permitido) {
-      setDialogo({ tipo: "bloqueio", acao: "excluir", motivos: eleg.excluir.motivos, registro: det });
+      avisarBloqueioDe("excluir", eleg.excluir.motivos, det);
       return;
     }
     if (eleg.excluir.modo === "DESCARTE" && det.status === "RASCUNHO") {
@@ -818,7 +834,7 @@ export default function LancamentosFinanceirosTela() {
       );
     } else if (idAberto && !detalhe) {
       conteudoRegistro = (
-        <p className="p-3 text-[13px] text-[var(--mg-text-2,#475569)]" data-testid="carregando-lancamento">
+        <p className="p-3 text-[13px] text-[var(--ds-texto-2)]" data-testid="carregando-lancamento">
           {detalheQuery.isError ? "Não foi possível abrir o lançamento." : "Carregando lançamento…"}
         </p>
       );
@@ -846,6 +862,7 @@ export default function LancamentosFinanceirosTela() {
           detalhe={detalhe}
           perfil={perfilUi}
           fuso={fuso}
+          hoje={hoje}
           acoes={{ liquidar: acoes.liquidar, estornar: acoes.estornar, cancelar: acoes.cancelar, excluir: Boolean(acoes.excluir) && podeGravar }}
           ocupado={ocupado}
           onLiquidar={(titulo) => setDialogo({ tipo: "liquidar", registro: detalhe, titulo })}
@@ -945,6 +962,7 @@ export default function LancamentosFinanceirosTela() {
         listSlot={
           <TabelaLancamentos
             locale={perfilUi.locale}
+            hoje={hoje}
             rows={controller.visibleRows}
             onEdit={controller.handleEdit}
             isLoading={controller.isLoading}
@@ -1066,21 +1084,6 @@ export default function LancamentosFinanceirosTela() {
               throw err;
             }
           }}
-        />
-      ) : null}
-      {dialogo?.tipo === "bloqueio" ? (
-        <DialogoMotivos
-          aberto
-          titulo={dialogo.acao === "editar" ? "Correção bloqueada" : "Exclusão bloqueada"}
-          descricao={
-            dialogo.acao === "editar"
-              ? `O lançamento ${numeroDe(dialogo.registro)} não pode ser corrigido agora. Nada foi aberto nem alterado:`
-              : `O lançamento ${numeroDe(dialogo.registro)} não pode ser excluído agora. Nada foi alterado:`
-          }
-          motivos={dialogo.motivos}
-          contexto={{ ...contextoMoeda, direcao: dialogo.registro?.direcao ?? null }}
-          onFechar={fecharDialogo}
-          rodape={acoes.criar ? "Para lançar de novo a partir deste documento, use Duplicar: a cópia é um rascunho novo e independente." : null}
         />
       ) : null}
       {dialogo?.tipo === "retificar" ? (

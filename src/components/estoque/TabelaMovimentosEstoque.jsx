@@ -50,7 +50,7 @@ export function EtiquetaExcluido({ item }) {
   return (
     <span
       data-testid={`movimento-excluido-${item.id}`}
-      className="inline-flex items-center whitespace-nowrap rounded-full border border-zinc-400 bg-zinc-200 px-2 py-0.5 text-[11px] font-semibold text-zinc-800"
+      className="inline-flex items-center whitespace-nowrap rounded-full border border-[var(--ds-borda)] bg-[var(--ds-superficie-3)] px-2 py-0.5 text-[11px] font-semibold text-[var(--ds-texto-forte)]"
     >
       {rotuloSituacao(item)}
     </span>

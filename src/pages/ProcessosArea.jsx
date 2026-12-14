@@ -22,12 +22,9 @@ import TabelaProcessosArea, {
 import DialogoCancelarProcesso from "@/components/processos-area/DialogoCancelarProcesso";
 import DialogoCustoPorPasto from "@/components/processos-area/DialogoCustoPorPasto";
 import { DialogoProdutosPrevistos } from "@/components/processos-area/ProdutosPrevistos";
-import {
-  DialogoConfirmarEtapa,
-  DialogoLancarEtapa,
-  DialogoPularEtapa,
-  resumoDoApontamento,
-} from "@/components/processos-area/DialogosEtapa";
+import LancarEtapaNaTela from "@/components/processos-area/LancarEtapaNaTela";
+import { DialogoPularEtapa, resumoDoApontamento } from "@/components/processos-area/DialogosEtapa";
+import { avisar, confirmar } from "@/lib/maikeConfirmar";
 import {
   ATRASO_FILTRO_OPCOES,
   FILTRO_TODOS,
@@ -48,11 +45,6 @@ import {
   excluirProcessosArea,
   lancarApontamento,
   listarProdutosParaProcesso,
-  listarDepositosParaProcesso,
-  listarMaquinasParaProcesso,
-  listarImplementosParaProcesso,
-  listarFuncionariosParaProcesso,
-  lerLeituraDaMaquina,
   editarApontamento,
   excluirApontamento,
   pularEtapa,
@@ -62,6 +54,7 @@ import {
 } from "@/services/tarefaCadastroService";
 import { useCadastroBase1FullListController } from "@/hooks/useCadastroBase1FullListController";
 import { useEmpresaRealSelecionadaId } from "@/hooks/useGestaoSessao";
+import { useAcoesDaTela } from "@/components/processos-area/useAcoesDaTela";
 
 const QUERY_RAIZ = "processos-area";
 /** A lista inteira da fazenda serve à lista filtrada, aos filtros e às áreas com processo aberto: lida uma vez. */
@@ -78,6 +71,33 @@ const TEXTOS_DA_ACAO = Object.freeze({
   produtos: { ok: "Produtos previstos gravados", falha: "Não foi possível gravar os produtos previstos." },
 });
 
+/** As ações da etapa que só pedem um sim: confirmadas na caixa do sistema (R16), sem janela da página. */
+const CONFIRMACAO_SIMPLES = Object.freeze(["reabrir", "desfazer", "excluir"]);
+
+/**
+ * O título, o texto e o botão da confirmação de reabrir, desfazer o pulo ou excluir um lançamento.
+ * @param {{ tipo: string, etapa: any, apontamento?: any }} dialogo
+ * @returns {{ titulo: string, texto: string, rotulo: string, perigo: boolean }}
+ */
+const textosDaConfirmacao = ({ tipo, etapa, apontamento }) => {
+  const nome = `etapa ${etapa?.ordem ?? ""} · ${etapa?.tipo_atividade_nome ?? ""}`.trim();
+  if (tipo === "reabrir") {
+    return { titulo: "Reabrir etapa", texto: `Reabrir a ${nome}? Ela volta a aceitar lançamento; os lançamentos feitos ficam.`, rotulo: "Reabrir etapa", perigo: false };
+  }
+  if (tipo === "desfazer") {
+    return { titulo: "Desfazer pulo", texto: `Desfazer o pulo da ${nome}? Ela volta a ficar pendente.`, rotulo: "Desfazer pulo", perigo: false };
+  }
+  const resumo = resumoDoApontamento(apontamento, etapa);
+  return {
+    titulo: "Excluir lançamento",
+    texto: (apontamento?.produtos ?? []).length
+      ? `Excluir o lançamento ${resumo} da ${nome}? Os produtos gastos voltam para o estoque. Não dá para desfazer.`
+      : `Excluir o lançamento ${resumo} da ${nome}? Não dá para desfazer.`,
+    rotulo: "Excluir lançamento",
+    perigo: true,
+  };
+};
+
 /**
  * ATIVIDADES-C — Processos: um Modelo de processo aplicado nas áreas da fazenda selecionada no topo, com a data de
  * início. As datas previstas são calculadas. Só com internet. A lista abre nos processos abertos; filtros de Situação,
@@ -90,7 +110,12 @@ const TEXTOS_DA_ACAO = Object.freeze({
 export default function ProcessosArea() {
   const queryClient = useQueryClient();
   const empresaId = useEmpresaRealSelecionadaId();
+  // D-PROD-567: os botões de gravar seguem a permissão da tela (`pec-processos`, a guarda do servidor).
+  const acoesDaConta = useAcoesDaTela("pec-processos");
   const podeGravar = Boolean(empresaId);
+  const podeCriar = podeGravar && acoesDaConta.criar;
+  const podeEditar = podeGravar && acoesDaConta.editar;
+  const podeExcluir = podeGravar && acoesDaConta.excluir;
   const submitRef = useRef(/** @type {(data: object) => void} */ (() => {}));
   const deleteRef = useRef(/** @type {(ids: string[]) => void} */ (() => {}));
   const [situacao, setSituacao] = useState(SITUACAO_FILTRO_PADRAO);
@@ -102,43 +127,9 @@ export default function ProcessosArea() {
   // A janela da etapa aberta (lançar, editar ou excluir lançamento, pular, desfazer o pulo, reabrir) e a recusa do
   // servidor, mostrada nela como ele disse.
   const [dialogoEtapa, setDialogoEtapa] = useState(
-    /** @type {{ tipo: keyof typeof TEXTOS_DA_ACAO, processo: any, etapa: any, apontamento?: any } | null} */ (null),
+    /** @type {{ tipo: keyof typeof TEXTOS_DA_ACAO, processo: any, etapa: any, apontamento?: any, empresaId?: any } | null} */ (null),
   );
   const [erroDialogoEtapa, setErroDialogoEtapa] = useState(/** @type {string|null} */ (null));
-
-  // ATIVIDADES-E1: as opções das linhas de produto do Lançar (só quando a janela de lançar/editar está aberta).
-  const precisaOpcoesProduto = dialogoEtapa?.tipo === "lancar" || dialogoEtapa?.tipo === "editar";
-  const { data: depositos = [] } = useQuery({
-    queryKey: ["processos-area-opcoes-locais"],
-    queryFn: () => listarDepositosParaProcesso(),
-    enabled: precisaOpcoesProduto,
-    staleTime: 60_000,
-  });
-  // ATIVIDADES-E2: máquinas, implementos e funcionários (só quando a etapa da janela pede ou o lançamento já tem).
-  const etapaDoDialogo = dialogoEtapa?.etapa;
-  const apontamentoDoDialogo = dialogoEtapa?.apontamento;
-  const precisaMaquinas =
-    precisaOpcoesProduto && (etapaDoDialogo?.pede_maquina === true || (apontamentoDoDialogo?.maquinas ?? []).length > 0);
-  const precisaPessoas =
-    precisaOpcoesProduto && (etapaDoDialogo?.pede_mao_de_obra === true || (apontamentoDoDialogo?.mao_de_obra ?? []).length > 0);
-  const { data: maquinasDaFazenda = [] } = useQuery({
-    queryKey: ["processos-area-opcoes-maquinas", empresaId],
-    queryFn: () => listarMaquinasParaProcesso(String(empresaId)),
-    enabled: Boolean(empresaId) && precisaMaquinas,
-    staleTime: 60_000,
-  });
-  const { data: implementos = [] } = useQuery({
-    queryKey: ["processos-area-opcoes-implementos", empresaId],
-    queryFn: () => listarImplementosParaProcesso(String(empresaId)),
-    enabled: Boolean(empresaId) && precisaMaquinas,
-    staleTime: 60_000,
-  });
-  const { data: funcionarios = [] } = useQuery({
-    queryKey: ["processos-area-opcoes-funcionarios", empresaId],
-    queryFn: () => listarFuncionariosParaProcesso(String(empresaId)),
-    enabled: Boolean(empresaId) && precisaPessoas,
-    staleTime: 60_000,
-  });
 
   const chaveTodos = useMemo(() => [QUERY_RAIZ, empresaId, "todos"], [empresaId]);
   const lerTodos = useCallback(
@@ -209,14 +200,13 @@ export default function ProcessosArea() {
     onRequestDeleteMutation: (/** @type {string[]} */ ids) => deleteRef.current(ids),
   });
 
-  // ATIVIDADES-E1: os produtos ativos da fazenda, para as linhas de produto do Lançar. Planejamento: também para os
-  // produtos previstos (no "Novo" e na janela "Produtos previstos" da etapa).
+  // ATIVIDADES-E1: os produtos ativos da fazenda, para os produtos previstos (no "Novo" e na janela "Produtos previstos" da etapa).
   const formularioNovoAberto = Boolean(controller.showForm) && !controller.editingItem?.id;
   const precisaProdutosPrevistos = dialogoEtapa?.tipo === "produtos" || formularioNovoAberto;
   const { data: produtosDaFazenda = [] } = useQuery({
     queryKey: ["processos-area-opcoes-produtos", empresaId],
     queryFn: () => listarProdutosParaProcesso(String(empresaId)),
-    enabled: Boolean(empresaId) && (precisaOpcoesProduto || precisaProdutosPrevistos),
+    enabled: Boolean(empresaId) && precisaProdutosPrevistos,
     staleTime: 60_000,
   });
 
@@ -405,15 +395,35 @@ export default function ProcessosArea() {
       setDialogoEtapa(null);
       notifySuccess("Sucesso", TEXTOS_DA_ACAO[vars.tipo].ok);
     },
-    // A recusa do servidor ("etapa 3: a soma em ha passa da área trabalhada…") aparece na janela, como ele disse.
-    onError: (err, vars) => setErroDialogoEtapa(getApiErrorMessage(err, TEXTOS_DA_ACAO[vars.tipo].falha)),
+    // A recusa do servidor ("etapa 3: a soma em ha passa da área trabalhada…") aparece na janela, como ele disse. A
+    // confirmação simples (reabrir, desfazer o pulo, excluir) é a caixa do sistema: a recusa vem num aviso.
+    onError: (err, vars) => {
+      const mensagem = getApiErrorMessage(err, TEXTOS_DA_ACAO[vars.tipo].falha);
+      if (CONFIRMACAO_SIMPLES.includes(vars.tipo)) avisar(TEXTOS_DA_ACAO[vars.tipo].falha, mensagem);
+      else setErroDialogoEtapa(mensagem);
+    },
   });
 
   /** @param {{ tipo: keyof typeof TEXTOS_DA_ACAO, processo: any, etapa: any, apontamento?: any }} dialogo */
-  const abrirDialogoEtapa = (dialogo) => {
+  const abrirDialogoEtapa = async (dialogo) => {
     if (etapaMutation.isPending) return;
     setErroDialogoEtapa(null);
-    setDialogoEtapa(dialogo);
+    // D-PROD-568 (R16): reabrir, desfazer o pulo e excluir um lançamento pedem só um sim: a caixa do sistema.
+    if (CONFIRMACAO_SIMPLES.includes(dialogo.tipo)) {
+      const pedido = textosDaConfirmacao(dialogo);
+      const ok = await confirmar({ titulo: pedido.titulo, descricao: pedido.texto, textoConfirmar: pedido.rotulo, perigo: pedido.perigo });
+      if (!ok || !empresaId) return;
+      etapaMutation.mutate({
+        tipo: dialogo.tipo,
+        processoId: String(dialogo.processo.id),
+        etapaId: dialogo.etapa?.id ? String(dialogo.etapa.id) : undefined,
+        apontamentoId: dialogo.apontamento?.id ? String(dialogo.apontamento.id) : undefined,
+        empresaId,
+      });
+      return;
+    }
+    // D-PROD-565: a fazenda em que a etapa abriu (a tela de lançar grava nela; trocou de fazenda, não troca o processo).
+    setDialogoEtapa({ ...dialogo, empresaId });
   };
   const fecharDialogoEtapa = () => {
     if (etapaMutation.isPending) return;
@@ -480,7 +490,7 @@ export default function ProcessosArea() {
           (/** @type {any} */ e) => String(e?.id) === String(alvo.proxima_etapa.id),
         ) ?? null
       : null;
-  if (podeGravar && etapaProximaDoAlvo?.pode?.lancar && !controller.isEditing) {
+  if (podeCriar && etapaProximaDoAlvo?.pode?.lancar && !controller.isEditing) {
     acoesDoMenu.push({
       key: "lancar-proxima-etapa",
       label: `Lançar ${etapaProximaDoAlvo.tipo_atividade_nome || "próxima etapa"}`,
@@ -488,7 +498,7 @@ export default function ProcessosArea() {
       onSelect: () => abrirDialogoEtapa({ tipo: "lancar", processo: alvo, etapa: etapaProximaDoAlvo }),
     });
   }
-  if (podeGravar && alvoAberto && !controller.isEditing) {
+  if (podeEditar && alvoAberto && !controller.isEditing) {
     acoesDoMenu.push({
       key: "cancelar-processo",
       label: "Cancelar planejamento",
@@ -565,43 +575,51 @@ export default function ProcessosArea() {
 
   /** As ações das etapas na consulta do processo aberto no registro (com fazenda; o servidor libera cada uma). */
   const processoDoRegistro = /** @type {any} */ (controller.editingItem);
+  // D-PROD-567: lançar = criar; pular, reabrir, desfazer o pulo, produtos previstos e editar lançamento = editar;
+  // excluir lançamento = excluir (as guardas das rotas). Sem nenhuma, a consulta fica só leitura.
   const acoesEtapas =
-    podeGravar && processoDoRegistro?.id
+    (podeCriar || podeEditar || podeExcluir) && processoDoRegistro?.id
       ? {
-          onLancar: (/** @type {any} */ etapa) => abrirDialogoEtapa({ tipo: "lancar", processo: processoDoRegistro, etapa }),
-          onPular: (/** @type {any} */ etapa) => abrirDialogoEtapa({ tipo: "pular", processo: processoDoRegistro, etapa }),
-          onReabrir: (/** @type {any} */ etapa) => abrirDialogoEtapa({ tipo: "reabrir", processo: processoDoRegistro, etapa }),
-          onDesfazerPulo: (/** @type {any} */ etapa) =>
-            abrirDialogoEtapa({ tipo: "desfazer", processo: processoDoRegistro, etapa }),
-          onEditarApontamento: (/** @type {any} */ etapa, /** @type {any} */ apontamento) =>
-            abrirDialogoEtapa({ tipo: "editar", processo: processoDoRegistro, etapa, apontamento }),
-          onExcluirApontamento: (/** @type {any} */ etapa, /** @type {any} */ apontamento) =>
-            abrirDialogoEtapa({ tipo: "excluir", processo: processoDoRegistro, etapa, apontamento }),
-          onProdutosPrevistos: (/** @type {any} */ etapa) => abrirDialogoEtapa({ tipo: "produtos", processo: processoDoRegistro, etapa }),
+          ...(podeCriar ? { onLancar: (/** @type {any} */ etapa) => abrirDialogoEtapa({ tipo: "lancar", processo: processoDoRegistro, etapa }) } : {}),
+          ...(podeEditar
+            ? {
+                onPular: (/** @type {any} */ etapa) => abrirDialogoEtapa({ tipo: "pular", processo: processoDoRegistro, etapa }),
+                onReabrir: (/** @type {any} */ etapa) => abrirDialogoEtapa({ tipo: "reabrir", processo: processoDoRegistro, etapa }),
+                onDesfazerPulo: (/** @type {any} */ etapa) =>
+                  abrirDialogoEtapa({ tipo: "desfazer", processo: processoDoRegistro, etapa }),
+                onEditarApontamento: (/** @type {any} */ etapa, /** @type {any} */ apontamento) =>
+                  abrirDialogoEtapa({ tipo: "editar", processo: processoDoRegistro, etapa, apontamento }),
+                onProdutosPrevistos: (/** @type {any} */ etapa) => abrirDialogoEtapa({ tipo: "produtos", processo: processoDoRegistro, etapa }),
+              }
+            : {}),
+          ...(podeExcluir
+            ? {
+                onExcluirApontamento: (/** @type {any} */ etapa, /** @type {any} */ apontamento) =>
+                  abrirDialogoEtapa({ tipo: "excluir", processo: processoDoRegistro, etapa, apontamento }),
+              }
+            : {}),
         }
       : null;
 
   const dialogoDaEtapa = (() => {
     if (!dialogoEtapa) return null;
-    const { tipo, processo, etapa, apontamento } = dialogoEtapa;
+    const { tipo, processo, etapa, apontamento, empresaId: empresaDaEtapa } = dialogoEtapa;
     const chave = `${tipo}-${etapa?.id ?? ""}-${apontamento?.id ?? ""}`;
     const comum = { aberto: true, enviando: etapaMutation.isPending, erro: erroDialogoEtapa, onFechar: fecharDialogoEtapa };
-    const nome = `etapa ${etapa?.ordem ?? ""} · ${etapa?.tipo_atividade_nome ?? ""}`.trim();
     if (tipo === "lancar" || tipo === "editar") {
+      // D-PROD-565: o mesmo "Lançar atividade" do mapa e da tela Atividades (tela cheia no celular), com a etapa travada.
       return (
-        <DialogoLancarEtapa
+        <LancarEtapaNaTela
           key={chave}
-          {...comum}
+          fazenda={String(empresaDaEtapa || "")}
           processo={processo}
           etapa={etapa}
           apontamento={tipo === "editar" ? apontamento : null}
-          produtosDaFazenda={produtosDaFazenda}
-          depositos={depositos}
-          maquinasDaFazenda={maquinasDaFazenda}
-          implementos={implementos}
-          funcionarios={funcionarios}
-          lerLeitura={lerLeituraDaMaquina}
-          onConfirmar={(dados) => enviarDialogoEtapa({ dados })}
+          onFechar={() => setDialogoEtapa(null)}
+          onGravado={(/** @type {any} */ atualizado) => {
+            if (!daEmpresaAtual(empresaDaEtapa)) return;
+            substituirProcesso(atualizado);
+          }}
         />
       );
     }
@@ -622,39 +640,7 @@ export default function ProcessosArea() {
         <DialogoPularEtapa key={chave} {...comum} processo={processo} etapa={etapa} onConfirmar={(motivo) => enviarDialogoEtapa({ motivo })} />
       );
     }
-    const textos = {
-      reabrir: {
-        titulo: "Reabrir etapa",
-        texto: `Reabrir a ${nome}? Ela volta a aceitar lançamento; os lançamentos feitos ficam.`,
-        rotulo: "Reabrir etapa",
-        perigo: false,
-      },
-      desfazer: {
-        titulo: "Desfazer pulo",
-        texto: `Desfazer o pulo da ${nome}? Ela volta a ficar pendente.`,
-        rotulo: "Desfazer pulo",
-        perigo: false,
-      },
-      excluir: {
-        titulo: "Excluir lançamento",
-        texto: (apontamento?.produtos ?? []).length
-          ? `Excluir o lançamento ${resumoDoApontamento(apontamento, etapa)} da ${nome}? Os produtos gastos voltam para o estoque. Não dá para desfazer.`
-          : `Excluir o lançamento ${resumoDoApontamento(apontamento, etapa)} da ${nome}? Não dá para desfazer.`,
-        rotulo: "Excluir lançamento",
-        perigo: true,
-      },
-    }[tipo];
-    return (
-      <DialogoConfirmarEtapa
-        key={chave}
-        {...comum}
-        titulo={textos.titulo}
-        texto={textos.texto}
-        rotuloConfirmar={textos.rotulo}
-        perigo={textos.perigo}
-        onConfirmar={() => enviarDialogoEtapa()}
-      />
-    );
+    return null;
   })();
 
   const screenController = { ...controller, saving, handleEditSelected: editarSelecionado };
@@ -669,10 +655,11 @@ export default function ProcessosArea() {
         controller={screenController}
         listErrorMessage={listErrorMessage}
         listBanner={aviso}
-        showCreate={podeGravar}
+        permissaoExplicita
+        showCreate={podeCriar}
         showDuplicate={false}
-        showEdit={podeGravar && (!alvo || alvoAberto)}
-        showDelete={podeGravar}
+        showEdit={podeEditar && (!alvo || alvoAberto)}
+        showDelete={podeExcluir}
         additionalMoreActions={acoesDoMenu.length ? acoesDoMenu : null}
         deleteDialog={{
           title: "Confirmar exclusão",

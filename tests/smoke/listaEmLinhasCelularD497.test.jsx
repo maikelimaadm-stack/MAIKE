@@ -3,7 +3,7 @@
  * O proprietário: "ajustar minha tabela no modelo do iPhone".
  *
  *   L1. Até 639px os registros são linhas: o nome, o detalhe embaixo, o valor à direita e a setinha; sem selo e sem
- *       caixa de marcar.
+ *       caixa de marcar; à esquerda, o ponto na cor do registro, que vira o visto quando a linha é marcada (D-PROD-525).
  *   L2. O detalhe: os campos escolhidos com "·"; vazio fica de fora; número, data e Sim/Não vão com o rótulo; o
  *       código vai por último; a célula que a tela desenha (a etiqueta de situação) entra desenhada.
  *   L3. O valor à direita: a primeira coluna de número entre os campos escolhidos, com o rótulo dela; não repete no
@@ -122,6 +122,21 @@ describe("L1 — celular: os registros em linhas", () => {
     expect(screen.queryByLabelText(/^Selecionar /)).toBeNull();
     expect(container.querySelector(".b1-card")).toBeNull();
     expect(container.querySelector(".mg-b1-card__fields")).toBeNull();
+  });
+
+  it("D-PROD-525: a marca à esquerda é o ponto na cor do registro; marcada, vira o visto verde", () => {
+    tela(true);
+    montar({ avatar: (/** @type {any} */ r) => (r.id === "a" ? { texto: "R", cor: "rgb(37, 99, 235)" } : null) }, ["b"]);
+    const [primeira, segunda] = linhas();
+    const marca = within(primeira).getByTestId("b1-linha-marca");
+    expect(marca.getAttribute("aria-hidden")).toBe("true");
+    expect(primeira.firstElementChild).toBe(marca);
+    const ponto = /** @type {HTMLElement} */ (marca.querySelector(".ds-linha__ponto"));
+    expect(ponto.style.backgroundColor).toBe("rgb(37, 99, 235)");
+    expect(marca.querySelector(".ds-linha__visto")).toBeNull();
+    const marcaB = within(segunda).getByTestId("b1-linha-marca");
+    expect(marcaB.querySelector(".ds-linha__visto svg")).toBeTruthy();
+    expect(marcaB.querySelector(".ds-linha__ponto")).toBeNull();
   });
 
   it("a etiqueta de inativo fica ao lado do nome", () => {
@@ -606,20 +621,22 @@ describe("L9 — a folha das linhas", () => {
     expect(fio?.corpo).toMatch(/background: var\(--ds-linha\)/);
   });
 
-  it("marcada: fundo verde claro cheio e a barra verde à esquerda; apertada: o cinza do sistema", () => {
+  it("marcada: fundo verde claro cheio e o visto verde na marca (D-PROD-525); apertada: o cinza do sistema", () => {
     expect(regra(`:where(.ds-linha.is-selected)${CINCO_IDS}`)?.corpo).toMatch(/background: var\(--ds-acento-anel\)/);
-    const barra = regra(`:where(.ds-linha.is-selected)${CINCO_IDS}::after`);
-    expect(barra?.corpo).toMatch(/width: 3px/);
-    expect(barra?.corpo).toMatch(/background: var\(--ds-acento\)/);
+    expect(regra(`:where(.ds-linha.is-selected)${CINCO_IDS}::after`)).toBeUndefined();
+    const visto = regra(`:where(.ds-linha__visto)${CINCO_IDS}`);
+    expect(visto?.corpo).toMatch(/background: var\(--ds-acento\)/);
+    expect(visto?.corpo).toMatch(/color: var\(--ds-acento-sobre\)/);
+    expect(regra(`:where(.ds-linha__ponto)${CINCO_IDS}`)?.corpo).toMatch(/width: 10px/);
     expect(regra(`:where(.ds-linha):active:not(.is-selected)${CINCO_IDS}`)?.corpo).toMatch(/background: var\(--ds-superficie-2\)/);
   });
 
-  it("o nome numa linha só; o detalhe em até duas; o valor não espreme o nome", () => {
+  it("o nome numa linha só; o detalhe numa linha só (D-PROD-525); o valor não espreme o nome", () => {
     const nome = regra(`:where(.ds-linha__nome)${CINCO_IDS}`);
     expect(nome?.corpo).toMatch(/text-overflow: ellipsis/);
     expect(nome?.corpo).toMatch(/white-space: nowrap/);
     const detalhe = regra(`:where(.ds-linha__detalhe)${CINCO_IDS}`);
-    expect(detalhe?.corpo).toMatch(/-webkit-line-clamp: 2/);
+    expect(detalhe?.corpo).toMatch(/-webkit-line-clamp: 1/);
     expect(detalhe?.corpo).toMatch(/color: var\(--ds-texto-2\)/);
     const valor = regra(`:where(.ds-linha__valor)${CINCO_IDS}`);
     expect(valor?.corpo).toMatch(/max-width: 46%/);

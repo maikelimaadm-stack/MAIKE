@@ -1,6 +1,6 @@
 /**
  * D-PROD-503 — Base1 no jeito do iPhone, peça 3: barra do modo de seleção, folhas e pílulas de filtro, lista de
- * condições, caixa de marcar redonda e "⋯" no cabeçalho da tabela. Vale no app, no site do celular e no Android: só
+ * condições, caixa de marcar (redonda até a D-PROD-564, que deixou um formato só) e "⋯" no cabeçalho da tabela. Vale no app, no site do celular e no Android: só
  * a largura decide (R14).
  */
 import fs from "node:fs";
@@ -52,10 +52,11 @@ describe("S3 — folhas de filtro no modelo da folha de menu", () => {
     expect(regra(".mk-sheet .b1-fr-lista .mk-sel-op.b1-fr-op:not(")).toMatch(/min-height: 48px/);
     expect(regra(".mk-sheet .b1-fr-lista .b1-fr-op__txt:not(")).toMatch(/font-size: var\(--ds-t-campo-mobile\)/);
   });
-  it("a marca vai para a direita, redonda", () => {
+  it("a marca vai para a direita, no quadrado arredondado de todas as caixas (D-PROD-564)", () => {
     const r = regra(".mk-sheet .b1-fr-lista .b1-fr-op .b1-fr-box:not(");
     expect(r).toMatch(/order: 3/);
-    expect(r).toMatch(/border-radius: 50%/);
+    expect(r).toMatch(/border-radius: 6px/);
+    expect(r).not.toMatch(/50%/);
   });
   it("pesquisa cinza sem borda", () => {
     const r = regra(".mk-sheet .b1-fr-campos > .b1-pq:not(");
@@ -84,8 +85,8 @@ describe("S4 — pílulas da faixa", () => {
 });
 
 describe("S5 — tabela", () => {
-  it("caixa de marcar redonda só no celular", () => {
-    expect(CSS).toMatch(/@media \(max-width: 767px\)\s*\{[^}]*\.mg-check[^{]*\{[^}]*border-radius: 50% !important/);
+  it("D-PROD-564: a caixa de marcar da tabela é a mesma no celular e no computador (a redonda saiu)", () => {
+    expect(CSS).not.toMatch(/\.mg-check[^{]*\{[^}]*border-radius: 50%/);
   });
   it("o menu da coluna usa o ⋯ deitado", () => {
     const grid = ler("src/components/cadastro/base1/Base1Grid.jsx");

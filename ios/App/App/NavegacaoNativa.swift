@@ -1,6 +1,23 @@
 import UIKit
 import Capacitor
 
+/// Política única das transições UIKit. A preferência é consultada a cada apresentação, não congelada no boot.
+/// Não cria animações web nem altera a ação ou a geometria dos controles.
+enum PoliticaMotionNativa {
+    static var animar: Bool { !UIAccessibility.isReduceMotionEnabled }
+    static var duracao: TimeInterval { animar ? 0.2 : 0 }
+
+    /// Troca de estado visual: movimento normal, ou, com Reduce Motion, um fade curto (cross dissolve) em vez de cortar.
+    static func transicionar(_ vista: UIView, _ mudanca: @escaping () -> Void) {
+        if animar {
+            UIView.animate(withDuration: duracao, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction], animations: mudanca)
+        } else {
+            UIView.transition(with: vista, duration: 0.15, options: [.transitionCrossDissolve, .beginFromCurrentState, .allowUserInteraction], animations: mudanca)
+        }
+    }
+}
+
+
 // D-PROD-480 — no iPhone, a barra de baixo é a do sistema.
 //
 // A página manda a lista de abas (as mesmas do site e do Android), qual está ativa e se a barra aparece.
@@ -116,7 +133,9 @@ final class CasaViewController: UIViewController, UITabBarControllerDelegate {
                 let vazia = UIViewController()
                 vazia.view.backgroundColor = .clear
                 vazia.view.isUserInteractionEnabled = false
-                vazia.tabBarItem = UITabBarItem(title: aba.titulo, image: UIImage(systemName: aba.simbolo), tag: indice)
+                // D-PROD-559: ícones menores na barra de baixo, como no desenho aprovado (o nome fica embaixo).
+                let simboloMenor = UIImage.SymbolConfiguration(pointSize: 17, weight: .medium)
+                vazia.tabBarItem = UITabBarItem(title: aba.titulo, image: UIImage(systemName: aba.simbolo, withConfiguration: simboloMenor), tag: indice)
                 return vazia
             }
             abas.setViewControllers(telas, animated: false)
@@ -150,9 +169,7 @@ final class CasaViewController: UIViewController, UITabBarControllerDelegate {
         barra.tintAdjustmentMode = ligada ? .dimmed : .automatic
         let alvo: CGFloat = ligada ? max(0.15, 1 - min(quanto, 1)) : 1
         guard abs(barra.alpha - alvo) > 0.01 else { return }
-        UIView.animate(withDuration: 0.2, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
-            barra.alpha = alvo
-        }
+        PoliticaMotionNativa.transicionar(barra) { barra.alpha = alvo }
     }
 
     /// O tema das barras: claro, escuro ou o do aparelho.
@@ -197,7 +214,8 @@ public class NavegacaoNativaPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "abrirLista", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "atualizarLista", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "fecharLista", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "abrirMenu", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "abrirMenu", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "confirmar", returnType: CAPPluginReturnPromise)
     ]
 
     /// D-PROD-485 — a lista aberta agora (uma por vez).
@@ -335,14 +353,17 @@ public class NavegacaoNativaPlugin: CAPPlugin, CAPBridgedPlugin {
 
     /// D-PROD-485 — o que este build do app sabe fazer além das barras. A página pergunta uma vez, ao abrir.
     /// D-PROD-488 — `esmaecer`: as barras escurecem com o fundo de uma janela da página.
+    /// D-PROD-564 — `chave`: a lista desenha linhas com a chave liga/desliga do sistema (evento "listaChaveou").
+    /// D-PROD-568 — `dialogo`: a caixa de confirmação e de aviso do sistema, com o botão vermelho ao excluir.
     @objc func recursos(_ call: CAPPluginCall) {
-        call.resolve(["lista": 1, "esmaecer": 1, "menu": 1])
+        call.resolve(["lista": 1, "esmaecer": 1, "menu": 1, "chave": 1, "dialogo": 1])
     }
 
     /// D-PROD-485 — abre a lista de opções do sistema e devolve a escolha.
-    /// `{ titulo, opcoes: [{ id, rotulo, detalhe, desativada, grupo, busca }], marcados, multipla, pesquisa, remota,
-    ///    carregando, temMais, dica, vazio, limpar, acao, rodape, maiusculas, cor }`
-    /// → `{ ids }` | `{ limpou }` | `{ acao, termo }` | `{ cancelou }`
+    /// `{ titulo, opcoes: [{ id, rotulo, detalhe, desativada, grupo, busca, tipo, ligado, simbolo }], marcados, multipla,
+    ///    pesquisa, remota, carregando, temMais, dica, vazio, limpar, acao, rodape, maiusculas, cor, termo, focar }`
+    /// → `{ ids }` | `{ limpou }` | `{ acao, termo }` | `{ cancelou }` | `{ fechou }` (lista só de chaves)
+    /// D-PROD-564: com a folha aberta, cada troca de chave avisa a página: "listaChaveou" `{ id, ligado }`.
     @objc func abrirLista(_ call: CAPPluginCall) {
         var pedido = PedidoDeLista()
         pedido.titulo = call.getString("titulo") ?? ""
@@ -359,6 +380,8 @@ public class NavegacaoNativaPlugin: CAPPlugin, CAPBridgedPlugin {
         pedido.acao = call.getString("acao")
         pedido.rodape = call.getString("rodape")
         pedido.maiusculas = call.getBool("maiusculas") ?? false
+        pedido.termo = call.getString("termo") ?? ""
+        pedido.focar = call.getBool("focar") ?? false
         pedido.cor = call.getString("cor")
         pedido.corDoConcluir = call.getString("corDoConcluir")
         pedido.corDoIconeDoConcluir = call.getString("corDoIconeDoConcluir")
@@ -462,6 +485,45 @@ public class NavegacaoNativaPlugin: CAPPlugin, CAPBridgedPlugin {
                 if let id = id { call.resolve(["id": id]) } else { call.resolve(["cancelou": true]) }
             }
             MenuDoBotao.abrir(menu, de: dono, em: web, alvo: alvo, estilo: self.casa?.estilo ?? .unspecified)
+        }
+    }
+
+    /// D-PROD-568 — a caixa de confirmação (ou de aviso) do sistema. O botão de confirmar fica vermelho quando a ação
+    /// exclui (`destrutivo`); no aviso (`soInformar`) há um botão só.
+    /// `{ titulo, mensagem, textoConfirmar, textoCancelar, destrutivo, soInformar }` → `{ confirmou }`
+    @objc func confirmar(_ call: CAPPluginCall) {
+        let titulo = call.getString("titulo") ?? ""
+        let mensagem = call.getString("mensagem") ?? ""
+        let textoConfirmar = call.getString("textoConfirmar") ?? "OK"
+        let textoCancelar = call.getString("textoCancelar") ?? "Cancelar"
+        let destrutivo = call.getBool("destrutivo") ?? false
+        let soInformar = call.getBool("soInformar") ?? false
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self, let dono = self.bridge?.viewController else {
+                call.reject("A caixa do sistema não está disponível.")
+                return
+            }
+            // Abre por cima do que estiver aberto (uma folha da página, por exemplo).
+            var topo: UIViewController = dono
+            while let aberta = topo.presentedViewController, !aberta.isBeingDismissed { topo = aberta }
+            let caixa = UIAlertController(
+                title: titulo.isEmpty ? nil : titulo,
+                message: mensagem.isEmpty ? nil : mensagem,
+                preferredStyle: .alert
+            )
+            if !soInformar {
+                caixa.addAction(UIAlertAction(title: textoCancelar, style: .cancel) { _ in
+                    call.resolve(["confirmou": false])
+                })
+            }
+            let sim = UIAlertAction(title: textoConfirmar, style: destrutivo ? .destructive : .default) { _ in
+                call.resolve(["confirmou": true])
+            }
+            caixa.addAction(sim)
+            // O sistema destaca a ação principal; a que exclui fica só vermelha, sem destaque.
+            if !destrutivo && !soInformar { caixa.preferredAction = sim }
+            caixa.overrideUserInterfaceStyle = self.casa?.estilo ?? .unspecified
+            topo.present(caixa, animated: PoliticaMotionNativa.animar)
         }
     }
 

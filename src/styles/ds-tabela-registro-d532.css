@@ -1,0 +1,380 @@
+/*
+ * D-PROD-532 — tabela padrão, registro e lançamento no modelo aprovado (site no celular, app do iPhone e APK do Android).
+ *
+ * 1. Tabela padrão (Base1Grid, `.mg-grid`), em todas as larguras: cabeçalho cinza claro de 40px (12px, peso 600, texto
+ *    secundário, fio embaixo); linhas de 46px no toque (até 1023px; o computador fica nos 35px de hoje) com 14px no
+ *    celular; só o fio entre as linhas (sem listras nem linhas verticais); a linha marcada no verde claro do acento;
+ *    colunas de número à direita com algarismos de mesma largura (`b1-td--num`/`b1-th--num`); a primeira coluna presa
+ *    continua presa, com a sombra suave à direita; o nome em peso 600; o total embaixo no mesmo cinza do cabeçalho e
+ *    em negrito. No celular (até 767px) a tabela fica num cartão de cantos de 16px, como os blocos da lista.
+ * 2. Lançamento (até 767px): os campos viram linhas agrupadas, como na Minha conta. Cada grupo é um cartão branco de
+ *    16px; em cada linha o nome do campo em cima (12px, peso 600, secundário) e o valor embaixo em 16px (sem zoom no
+ *    iPhone); fio entre as linhas no lugar das caixas; seta e calendário continuam à direita; campo com erro: nome
+ *    vermelho e a mensagem embaixo da linha; títulos de seção em letra pequena maiúscula acima do cartão.
+ * 3. Registro aberto (até 767px): os mesmos cartões agrupados para os campos só de leitura (nome em cima, valor
+ *    embaixo, sem caixa).
+ *
+ * Não muda: menus de baixo, botões (voltar, fechar, salvar, flutuantes) e os nomes das coisas.
+ * Só tokens do Design System (claro e escuro). Cinco ids num :not() vencem os CSS antigos, como nas outras folhas.
+ */
+
+/* ── 1. Tabela padrão (todas as larguras) ─────────────────────────────────────────────────────────────────────── */
+:is(.cadastro-b1, body.b1-tela) .mg-grid thead th:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  height: 40px !important;
+  background: var(--ds-superficie-2) !important;
+  color: var(--ds-texto-2) !important;
+  font-size: var(--ds-t-rotulo) !important;
+  font-weight: var(--ds-peso-rotulo) !important;
+  border-right: 0 !important;
+  border-bottom: 1px solid var(--ds-linha) !important;
+}
+
+:is(.cadastro-b1, body.b1-tela) .mg-grid thead th .th-menu:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  color: var(--ds-texto-2) !important;
+}
+
+:is(.cadastro-b1, body.b1-tela) .mg-grid tbody td:not([colspan]):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background: var(--ds-superficie) !important;
+  color: var(--ds-texto);
+  border-right: 0 !important;
+  border-bottom: 1px solid var(--ds-borda-cartao) !important;
+}
+
+/* passar o mouse: o mesmo cinza suave de hoje */
+@media (hover: hover) {
+  :is(.cadastro-b1, body.b1-tela) .mg-grid tbody tr:not(.selected):hover td:not([colspan]):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    background: var(--ds-superficie-suave) !important;
+  }
+}
+
+/* a linha marcada: o verde claro do acento sobre o branco (opaco, para a coluna presa não deixar ver o que rola) */
+:is(.cadastro-b1, body.b1-tela) .mg-grid tbody tr.selected td:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3),
+:is(.cadastro-b1, body.b1-tela) .mg-grid tbody tr.selected:hover td:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background: linear-gradient(var(--ds-acento-anel), var(--ds-acento-anel)), var(--ds-superficie) !important;
+}
+
+/* números à direita, com algarismos de mesma largura */
+:is(.cadastro-b1, body.b1-tela) .mg-grid :is(td.b1-td--num, th.b1-th--num):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+}
+
+:is(.cadastro-b1, body.b1-tela) .mg-grid th.b1-th--num > div > button:first-child:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  justify-content: flex-end;
+  text-align: right;
+}
+
+/* a primeira coluna de texto (o nome) em peso 600 */
+:is(.cadastro-b1, body.b1-tela) .mg-grid tbody td.b1-td--nome:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  font-weight: var(--ds-peso-rotulo);
+  color: var(--ds-texto);
+}
+
+/* a coluna presa: sem a linha vertical; fica só a sombra suave à direita, a da regra da coluna presa (cadastro-base1.css) */
+:is(.cadastro-b1, body.b1-tela) .mg-grid :is(td, th).is-frozen-anchor:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  border-right: 0 !important;
+}
+
+/* o total embaixo: o mesmo cinza do cabeçalho, valores em negrito */
+:is(.cadastro-b1, body.b1-tela) .mg-grid tfoot :is(td, th):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  height: 40px;
+  background: var(--ds-superficie-2) !important;
+  color: var(--ds-texto);
+  font-weight: var(--ds-peso-salvar) !important;
+  border-right: 0 !important;
+  border-top: 1px solid var(--ds-linha) !important;
+  border-bottom: 0 !important;
+}
+
+/* no toque (até 1023px): linhas de 46px */
+@media (max-width: 1023px) {
+  :is(.cadastro-b1, body.b1-tela) .mg-grid tbody tr:not(.mg-grid-virt-spacer) > td:not([colspan]):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    height: 46px !important;
+  }
+}
+
+/* ── Celular (até 767px) ──────────────────────────────────────────────────────────────────────────────────────── */
+@media (max-width: 767px) {
+  /* 1. A tabela: 14px e o cartão de cantos de 16px, com a mesma margem lateral dos blocos da lista */
+  :is(.cadastro-b1, body.b1-tela) .mg-grid tbody td:not([colspan]):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    font-size: var(--ds-t-corpo) !important;
+  }
+
+  .cadastro-b1 .mg-shell--join-table > .mg-shell__body:has(.mg-grid-wrap):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    overflow: hidden;
+    border: 1px solid var(--ds-borda-cartao) !important;
+    border-radius: var(--ds-r-card) !important;
+    background: var(--ds-superficie) !important;
+    box-shadow: var(--ds-s1) !important;
+  }
+
+  .cadastro-b1--full-page .mg-shell--join-table > .mg-shell__body:has(.mg-grid-wrap):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    margin-right: 12px;
+    margin-left: 12px;
+  }
+
+  /* 2 e 3. Lançamento e registro aberto: o cartão de fora some e cada grade de campos vira o cartão do grupo */
+  .cadastro-b1 :is(.b1-aba-cartao, .b1-secao__cartao, .b1-cartao-campos):has(.mg-b1-form-grid):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3),
+  .cadastro-b1 .mk-gf__cartao:has(> .mk-gf__cartao-grade):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  /* títulos de seção: letra pequena maiúscula acima do cartão */
+  .cadastro-b1 :is(.b1-aba-cartao__titulo, .b1-secao__titulo, .mk-gf__cartao > .mk-lt__cartao-cab > .mk-mv__card-tit, .b1-secao-form > .b1-grupo__titulo):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    margin: 0;
+    color: var(--ds-texto-2) !important;
+    font-size: var(--ds-t-botao) !important;
+    font-weight: var(--ds-peso-rotulo) !important;
+    line-height: 1.3;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+
+  .cadastro-b1 :is(.b1-aba-cartao:has(.mg-b1-form-grid) > .b1-aba-cartao__cab, .b1-secao__cartao:has(.mg-b1-form-grid) .b1-secao__cab, .mk-gf__cartao > .mk-lt__cartao-cab):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    margin: 0 !important;
+    padding: 14px 4px 6px !important;
+    border: 0 !important;
+  }
+
+  .cadastro-b1 .b1-secao-form > .b1-grupo__linha:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    display: none;
+  }
+
+  /* a grade de campos sem títulos dentro: ela é o cartão, com o fio entre as linhas */
+  .cadastro-b1 .mg-b1-form-grid:not(.mk-gf__cartoes):not(:has(> .b1-secao-form)):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    gap: 0 !important;
+    padding: 0 !important;
+    border: 1px solid var(--ds-borda-cartao) !important;
+    border-radius: var(--ds-r-card) !important;
+    background: var(--ds-superficie) !important;
+    box-shadow: none !important;
+  }
+
+  .cadastro-b1 .mg-b1-form-grid:not(.mk-gf__cartoes):not(:has(> .b1-secao-form)) > * + *:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    border-top: 1px solid var(--ds-linha);
+  }
+
+  /* a grade com títulos de seção dentro: cada trecho entre títulos vira um cartão */
+  .cadastro-b1 .mg-b1-form-grid:not(.mk-gf__cartoes):has(> .b1-secao-form):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    gap: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  .cadastro-b1 .mg-b1-form-grid:not(.mk-gf__cartoes):has(> .b1-secao-form) > :not(.b1-secao-form):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    border-right: 1px solid var(--ds-borda-cartao);
+    border-left: 1px solid var(--ds-borda-cartao);
+    background: var(--ds-superficie);
+  }
+
+  .cadastro-b1 .mg-b1-form-grid:not(.mk-gf__cartoes):has(> .b1-secao-form) > :not(.b1-secao-form) + :not(.b1-secao-form):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    border-top: 1px solid var(--ds-linha);
+  }
+
+  .cadastro-b1 .mg-b1-form-grid:not(.mk-gf__cartoes):has(> .b1-secao-form) > :is(:first-child, .b1-secao-form + *):not(.b1-secao-form):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    border-top: 1px solid var(--ds-borda-cartao);
+    border-top-left-radius: var(--ds-r-card);
+    border-top-right-radius: var(--ds-r-card);
+  }
+
+  .cadastro-b1 .mg-b1-form-grid:not(.mk-gf__cartoes):has(> .b1-secao-form) > :is(:last-child, :has(+ .b1-secao-form)):not(.b1-secao-form):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    border-bottom: 1px solid var(--ds-borda-cartao);
+    border-bottom-right-radius: var(--ds-r-card);
+    border-bottom-left-radius: var(--ds-r-card);
+  }
+
+  .cadastro-b1 .mg-b1-form-grid:not(.mk-gf__cartoes) > .b1-secao-form:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    margin: 0 !important;
+    padding: 18px 4px 6px;
+  }
+
+  .cadastro-b1 .mg-b1-form-grid:not(.mk-gf__cartoes) > .b1-secao-form:first-child:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    padding-top: 4px;
+  }
+
+  /* grade dentro de grade (editor embutido, cartão de campos): fica lisa dentro do cartão de fora */
+  .cadastro-b1 .mg-b1-form-grid:not(.mk-gf__cartoes) .mg-b1-form-grid:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+  }
+
+  /* o que não é campo dentro do cartão (avisos, botões, listas) ganha o mesmo recuo da linha */
+  .cadastro-b1 .mg-b1-form-grid:not(.mk-gf__cartoes) > :not(:has(> .mg-field)):not(.mg-field):not(.b1-secao-form):not(.mg-b1-form-grid):not(.b1-cartao-campos):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    padding: 10px 14px;
+  }
+
+  /* lançamento de lote: os campos do cartão em linhas, com o fio entre elas */
+  .mk-mv__card:not(.mk-gf__cartao) .mk-lanc + .mk-lanc:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    margin-top: 0;
+    border-top: 1px solid var(--ds-linha);
+  }
+
+  /* ── A linha do campo: nome em cima, valor embaixo ─────────────────────────────────────────────────────────── */
+  .cadastro-b1 :is(.mg-b1-form-grid, .mk-mv__card) .mg-field:not(.mg-field--switch):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: auto auto !important;
+    row-gap: 2px !important;
+    align-content: center;
+    position: relative;
+    min-height: 60px !important;
+    height: auto !important;
+    padding: 8px 14px !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    transition: background-color var(--ds-dur) ease, box-shadow var(--ds-dur) ease !important;
+  }
+
+  .mk-mv__card:not(.mk-gf__cartao) .mg-field:not(.mg-field--switch):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    padding-right: 2px !important;
+    padding-left: 2px !important;
+  }
+
+  .cadastro-b1 :is(.mg-b1-form-grid, .mk-mv__card) .mg-field:not(.mg-field--switch) .mg-field__label:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    grid-row: 1 !important;
+    grid-column: 1 !important;
+    align-self: end !important;
+    justify-self: start !important;
+    max-width: 100% !important;
+    padding: 0 !important;
+    color: var(--ds-texto-2) !important;
+    font-size: var(--ds-t-rotulo) !important;
+    font-weight: var(--ds-peso-rotulo) !important;
+    line-height: 16px !important;
+    transition: none !important;
+  }
+
+  .cadastro-b1 :is(.mg-b1-form-grid, .mk-mv__card) .mg-field:not(.mg-field--switch) .mg-field__control:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    grid-row: 2 !important;
+    grid-column: 1 !important;
+    align-items: center !important;
+    height: auto !important;
+    min-height: 24px;
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  .cadastro-b1 :is(.mg-b1-form-grid, .mk-mv__card) .mg-field:not(.mg-field--switch) .mg-field__control :is(input, select, .cmd-display, .mg-dp-field, .mg-input, .b1-select-btn, button[role="combobox"]):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    height: 24px !important;
+    min-height: 24px !important;
+    padding: 0 !important;
+    align-items: center !important;
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: var(--ds-texto) !important;
+    -webkit-text-fill-color: currentColor;
+    font-size: var(--ds-t-campo-mobile) !important;
+    line-height: 24px !important;
+    opacity: 1;
+  }
+
+  /* a data deixa lugar para o calendário à direita */
+  .cadastro-b1 :is(.mg-b1-form-grid, .mk-mv__card) .mg-field .mg-field__control input.mg-dp-field:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    padding-right: 32px !important;
+  }
+
+  .cadastro-b1 :is(.mg-b1-form-grid, .mk-mv__card) .mg-field--multiline .mg-field__control textarea:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    min-height: 72px !important;
+    height: auto !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: var(--ds-texto) !important;
+    font-size: var(--ds-t-campo-mobile) !important;
+    line-height: 1.4 !important;
+  }
+
+  /* sem valor: o texto de apoio aparece apagado embaixo do nome */
+  .cadastro-b1 :is(.mg-b1-form-grid, .mk-mv__card) .mg-field .mg-field__control :is(input, textarea):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)::placeholder {
+    color: var(--ds-texto-3) !important;
+    -webkit-text-fill-color: var(--ds-texto-3);
+  }
+
+  .cadastro-b1 :is(.mg-b1-form-grid, .mk-mv__card) .mg-field:not(.mg-has-value) .mg-field__control button[role="combobox"] > span:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3),
+  .cadastro-b1 :is(.mg-b1-form-grid, .mk-mv__card) .mg-field .b1-select-btn[data-placeholder]:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    color: var(--ds-texto-3) !important;
+  }
+
+  /* foco: o fundo suave e a barra do acento à esquerda (por cima da linha), sem mexer no tamanho da linha */
+  .cadastro-b1 :is(.mg-b1-form-grid, .mk-mv__card) .mg-field:not(.mg-field--switch):is(:focus-within, .is-open):not(.mg-field--disabled):not(.mg-field--locked):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    background: var(--ds-superficie-suave) !important;
+  }
+
+  .cadastro-b1 :is(.mg-b1-form-grid, .mk-mv__card) .mg-field:not(.mg-field--switch):is(:focus-within, .is-open):not(.mg-field--disabled):not(.mg-field--locked):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)::before {
+    content: "";
+    position: absolute;
+    top: 8px;
+    bottom: 8px;
+    left: 0;
+    width: 3px;
+    border-radius: var(--ds-r-pill);
+    background: var(--ds-acento);
+    pointer-events: none;
+  }
+
+  .cadastro-b1 :is(.mg-b1-form-grid, .mk-mv__card) .mg-field:not(.mg-field--switch):is(:focus-within, .is-open):not(.mg-field--disabled):not(.mg-field--locked) .mg-field__label:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    color: var(--ds-acento-texto) !important;
+  }
+
+  /* erro: o nome em vermelho e a mensagem embaixo da linha */
+  .cadastro-b1 :is(.mg-b1-form-grid, .mk-mv__card) .mg-field.is-invalid .mg-field__label:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    color: var(--ds-erro) !important;
+  }
+
+  .cadastro-b1 :is(.mg-b1-form-grid, .mk-mv__card) :is(.mg-b1-field-msg, .b1-campo-dica):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    margin: 0 !important;
+    padding: 0 14px 8px;
+    font-size: var(--ds-t-rotulo);
+  }
+
+  .cadastro-b1 :is(.mg-b1-form-grid, .mk-mv__card) .mg-b1-field-msg:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    color: var(--ds-erro) !important;
+  }
+
+  .mk-mv__card:not(.mk-gf__cartao) :is(.mg-b1-field-msg, .b1-campo-dica):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    padding-right: 2px;
+    padding-left: 2px;
+  }
+
+  /* Sim/Não: o nome à esquerda e a chave à direita, numa linha de 52px */
+  .cadastro-b1 .mg-b1-form-grid .mg-field--switch:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 52px !important;
+    padding: 4px 14px !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  .cadastro-b1 .mg-b1-form-grid .mg-field--switch .mg-field__label:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    padding: 0 !important;
+    color: var(--ds-texto) !important;
+    font-size: var(--ds-t-campo-mobile) !important;
+    font-weight: 400 !important;
+    white-space: normal;
+  }
+
+  .cadastro-b1 .mg-b1-form-grid .mg-field--switch .mg-field__control:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    flex: none;
+    height: auto !important;
+    margin-left: auto;
+    padding: 0 !important;
+    box-shadow: none !important;
+  }
+}

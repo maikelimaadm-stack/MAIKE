@@ -225,6 +225,40 @@ export const deleteProcessoArea = async (id) => {
 
 // ── ATIVIDADES-D: lançar a etapa (só com internet, sem fila). Toda escrita devolve o processo inteiro. ──
 
+// ── ATIVIDADES-G1: lançamento avulso (pasto + tipo, sem planejamento). Só com internet, sem fila. ──
+
+export const listarAtividadesAvulsas = async (filtros) => {
+  const contexto = ctx('listarAtividadesAvulsas');
+  assertArgument(isId(filtros?.empresaId), 'empresaId', contexto);
+  return comoLista(await runProviderCall(() => processoAreaPort.listAvulsos(filtros), { ...contexto, details: { empresaId: filtros.empresaId } }));
+};
+
+export const lancarAtividadeAvulsa = async (dados) => {
+  const contexto = ctx('lancarAtividadeAvulsa');
+  assertArgument(isObjeto(dados), 'dados', contexto);
+  return runProviderCall(() => processoAreaPort.lancarAvulso(dados), contexto);
+};
+
+/** D-PROD-561: o lançamento sem planejamento em vários pastos de uma vez. */
+export const lancarAtividadeAvulsaLote = async (dados) => {
+  const contexto = ctx('lancarAtividadeAvulsaLote');
+  assertArgument(isObjeto(dados), 'dados', contexto);
+  return runProviderCall(() => processoAreaPort.lancarAvulsoLote(dados), contexto);
+};
+
+export const editarAtividadeAvulsa = async (id, dados) => {
+  const contexto = ctx('editarAtividadeAvulsa');
+  assertArgument(isId(id), 'id', contexto);
+  assertArgument(isObjeto(dados), 'dados', contexto);
+  return runProviderCall(() => processoAreaPort.editarAvulso(id, dados), { ...contexto, details: { id } });
+};
+
+export const excluirAtividadeAvulsa = async (id) => {
+  const contexto = ctx('excluirAtividadeAvulsa');
+  assertArgument(isId(id), 'id', contexto);
+  return runProviderCall(() => processoAreaPort.excluirAvulso(id), { ...contexto, details: { id } });
+};
+
 export const lancarApontamentoProcessoArea = async (id, etapaId, dados) => {
   const contexto = ctx('lancarApontamentoProcessoArea');
   assertArgument(isId(id), 'id', contexto);
@@ -299,10 +333,10 @@ export const listarOpcoesProdutosProcesso = async (empresaId) => {
 
 const PAGINAS_MAXIMAS_RECURSOS = 20;
 
-/** @param {'maquinas'|'implementos'|'funcionarios'} lista @param {string} empresaId */
+/** @param {'maquinas'|'implementos'|'funcionarios'|'centros-custo'} lista @param {string} empresaId */
 export const listarOpcoesRecursosProcesso = async (lista, empresaId) => {
   const contexto = ctx('opcoesRecursosProcessoArea');
-  assertArgument(['maquinas', 'implementos', 'funcionarios'].includes(lista), 'lista', contexto);
+  assertArgument(['maquinas', 'implementos', 'funcionarios', 'centros-custo'].includes(lista), 'lista', contexto);
   assertArgument(isId(empresaId), 'empresaId', contexto);
   // As listas da janela filtram só o que chegou: segue o cursor até o fim (até 20 páginas de 100).
   /** @type {any[]} */

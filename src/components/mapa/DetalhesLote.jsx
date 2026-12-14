@@ -26,6 +26,7 @@ import { escopoValido } from "@/components/mapa/detalhes-lote/preferencias";
 // tirá-lo mudaria a ordem da cascata daquele painel.
 import "@/styles/mk-detalhes-lote.css";
 import { IconeEditarInformacao, IconeHistoricoMovimentacao, IconeHistoricoSuplementacao, IconeMorte, IconeMoverAnimais, IconeMudarCategoria, IconeNascimento, IconePesar, IconeSaida } from "@/components/mapa/IconesManejo";
+import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
 import { corpoNascimento, corpoPesagem, corpoMudancaCategoria, corpoBaixa, corpoTransferenciaLedger, ehPosicaoDoLedger, ehGrupoPastoCategoria } from "@/domain/lotes/manejoRebanho";
 import { registrarComandoDoRebanho, mensagemDeGuardadoNoAparelho, mensagemDaTransferenciaLedger, codigoDoErro, MENSAGENS_MANEJO_REBANHO } from "@/services/manejoRebanhoService";
 import { listarLotesOperacionais, registrarLoteOperacional } from "@/services/loteManejoService";
@@ -48,6 +49,11 @@ const AVISO_GRUPO_SO_NO_APARELHO = 'Este grupo nasceu de um manejo feito sem int
 const recusarManejoSemLedger = () => {
   toast.error(MENSAGENS_MANEJO_REBANHO.REBANHO_LEDGER_INATIVO);
 };
+
+/** D-PROD-568 (item 14): o quadro "Identificador" com o ícone da etiqueta (R17), não o do "Editar Informação". */
+const IconeDaEtiqueta = ICONE_DA_ACAO.identificador.web;
+/** @param {{ className?: string }} props */
+const IconeIdentificador = ({ className = "" }) => <IconeDaEtiqueta className={`mk-al__img ${className}`.trim()} aria-hidden="true" focusable="false" />;
 
 /**
  * Detalhes do Lote v12 (D-PROD-218): a casca `PainelPasto` mostra o pasto
@@ -645,9 +651,9 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
       // Mesma raiz da casca v12 (diálogo já no tamanho final, sem pular quando os dados chegam).
       <div className="mk-dp" translate="no">
         <div className="mk-dp__corpo mk-dp__corpo--cards">
-          <div className="rounded-lg border border-slate-200 bg-white p-4 flex items-center gap-3">
-            <div className="animate-spin w-5 h-5 border-2 border-emerald-600 border-t-transparent rounded-full" />
-            <span className="text-xs font-medium text-slate-700">Carregando detalhes do lote...</span>
+          <div className="rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-4 flex items-center gap-3">
+            <div className="animate-spin w-5 h-5 border-2 border-[var(--ds-acento)] border-t-transparent rounded-full" />
+            <span className="text-xs font-medium text-[var(--ds-texto)]">Carregando detalhes do lote...</span>
           </div>
         </div>
       </div>
@@ -685,7 +691,7 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
             ? { nome: tituloAcaoLote, Icone: IconeEditarInformacao, onClick: () => abrirManejo(setShowRenomear) }
             : { nome: 'Editar Informação', Icone: IconeEditarInformacao, onClick: abrirRenomear }),
           // Etapa 4: nos grupos do modelo pasto × categoria.
-          permissions.renomear_lotes !== false && gruposPastoCategoria.length > 0 && { nome: 'Identificador', Icone: IconeEditarInformacao, onClick: () => abrirManejo(setShowIdentificador), frase: 'Marcar ou tirar a marca' },
+          permissions.renomear_lotes !== false && gruposPastoCategoria.length > 0 && { nome: 'Identificador', Icone: IconeIdentificador, onClick: () => abrirManejo(setShowIdentificador), frase: 'Marcar ou tirar a marca' },
         ].filter(Boolean);
         const historicos = [
           permissions.visualizar_historico_movimentacoes_lote !== false && { nome: 'Movimentação', rotulo: 'Histórico de Movimentação', Icone: IconeHistoricoMovimentacao, onClick: () => setShowHistorico(true) },

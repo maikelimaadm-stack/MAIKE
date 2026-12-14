@@ -5,14 +5,15 @@ import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1V
 import { getCadastroAtivoFieldValue } from "@/lib/cadastroAtivoStatus";
 import { ROTULO_TIPO_NATUREZA } from "@/services/naturezaFinanceiraService";
 
-export const NATUREZAS_STORAGE_KEY = "colunas_naturezas_financeiras_v1";
+export const NATUREZAS_STORAGE_KEY = "colunas_naturezas_financeiras_v2";
 
 export const NATUREZAS_COLUNAS = [
-  { id: "numero", label: "Código", default: true, sortable: true, width: 80 },
-  { id: "tipo", label: "Tipo", default: true, sortable: true, width: 100 },
-  { id: "caminho", label: "Natureza", default: true, sortable: true, width: 340 },
+  { id: "numero", label: "Código", default: true, sortable: true, width: 70 },
+  { id: "tipo", label: "Tipo", default: true, sortable: true, width: 90 },
+  { id: "caminho", label: "Natureza", default: true, sortable: true, width: 300 },
   { id: "nome", label: "Nome", default: false, sortable: true, width: 220 },
-  { id: "pai", label: "Pai", default: true, sortable: true, width: 220 },
+  // D-PROD-568 (iPad): o pai já aparece no caminho da Natureza.
+  { id: "pai", label: "Pai", default: false, sortable: true, width: 220 },
   { id: "descricao", label: "Descrição", default: false, sortable: true, width: 260 },
   { id: "ativo", label: "Ativo", default: true, sortable: true, align: "center", width: 80, cellKind: CADASTRO_BASE1_CELL_KIND.ATIVO_BADGE },
 ];
@@ -48,7 +49,7 @@ function renderCell(item, colId) {
     const nivel = nivelDe(item);
     return (
       <span data-testid={`natureza-caminho-${item.id}`} className="uppercase" style={{ paddingLeft: `${nivel * 12}px` }} title={item.caminho || item.nome}>
-        {nivel ? <span aria-hidden className="text-[var(--mg-text-3,#94a3b8)]">└ </span> : null}
+        {nivel ? <span aria-hidden className="text-[var(--ds-texto-3)]">└ </span> : null}
         {item.nome || "–"}
       </span>
     );

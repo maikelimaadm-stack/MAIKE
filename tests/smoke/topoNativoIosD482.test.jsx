@@ -118,7 +118,8 @@ describe("D-PROD-482 — o cabeçalho da página descrito para o sistema", () =>
     expect(descricao.titulo).toBe("Bebedouros");
     expect(descricao.subtitulo).toBe("Fazenda Boa Vista");
     expect(descricao.esquerda).toEqual([
-      { id: "b0", simbolo: "chevron.left", rotulo: "Voltar", desativado: false, destaque: false, girando: false },
+      // D-PROD-564: o voltar vai marcado — no sistema é só a seta, à esquerda.
+      { id: "b0", simbolo: "chevron.left", rotulo: "Voltar", desativado: false, destaque: false, girando: false, voltar: true },
     ]);
     expect(descricao.direita.map((b) => [b.id, b.simbolo, b.rotulo])).toEqual([
       ["b1", "icloud.and.arrow.up", "Sincronização: 3 aguardando envio"],
@@ -380,8 +381,11 @@ describe("D-PROD-482 — o código nativo, o projeto e a página falam os mesmos
     expect(layout.match(/data-topo-nativo=\{topoDoSistema \? "" : undefined\}/g)?.length).toBe(2);
     // D-PROD-495: a conta e a troca de empresa abrem na página (folha de menu e lista de opções); a barra do
     // sistema só mostra o botão da conta e o título que se toca, e devolve o toque.
-    expect(layout).toContain('data-topo-menu="conta"');
-    expect(layout).toContain('data-topo-simbolo="person.crop.circle"');
+    // D-PROD-521: a conta volta a abrir a folha da página também no iPhone — o botão não leva menu do sistema
+    // (nada de data-topo-menu no Layout), só o símbolo; o código nativo segue aceitando data-topo-menu.
+    expect(layout).not.toContain("data-topo-menu");
+    expect(layout).not.toContain("registrarMenuDoTopo");
+    expect(layout).toContain('data-topo-simbolo={sfDaAcao("conta")}'); // D-PROD-565: da biblioteca de ícones
     expect(layout).toMatch(/data-topo-toque=\{!mobileRecord\?\.editing && empresas\.length > 0 \? "" : undefined\}/);
     const botao = ler("src/components/offline/BotaoSincronizacao.jsx");
     expect(botao).toContain("data-topo-cor");

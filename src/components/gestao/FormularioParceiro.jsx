@@ -9,6 +9,8 @@ import { LIMITES, lerNumeroLocal, paraTextoDeEdicao } from "@/lib/dinheiroDecima
 import { CAMPOS_FUNCIONARIO_PARCEIRO, PAPEIS_PARCEIRO, PAPEL_FUNCIONARIO, TIPOS_FUNCIONARIO } from "@/services/parceiroService";
 import { CampoSelect, CampoTexto } from "@/components/gestao/GestaoFormParts";
 import { CampoNumero } from "@/components/financeiroGestao/CamposLancamento";
+import { CampoTextoLongo } from "@/components/patrimonio/PatrimonioFormParts";
+import { UFS } from "@/lib/patrimonioDominio";
 
 export const FORMULARIO_PARCEIRO_ID = "formulario-parceiro-base1";
 
@@ -18,6 +20,12 @@ const TIPOS_PESSOA = [
 ];
 
 const LOCALE = "pt-BR";
+
+/** As UFs como opções do Estado; um valor gravado fora da lista (cadastro antigo) entra no fim para não sumir. @param {string} atual */
+const opcoesUf = (atual) => {
+  const lista = UFS.map((uf) => ({ value: uf, label: uf }));
+  return atual && !UFS.includes(atual) ? [...lista, { value: atual, label: atual }] : lista;
+};
 /** O decimal da API (custo do funcionário): até 10 inteiros e 4 casas, não negativo. */
 const LIMITES_CUSTO = LIMITES.QUANTIDADE;
 
@@ -68,9 +76,9 @@ const formInicial = (d) => ({
  * calcula só o que mudou (PATCH mínimo). Com o papel Funcionário (D-PROD-208),
  * a seção Funcionário: tipo (obrigatório), cargo, custo por hora e por diária.
  *
- * @param {{ onSubmit: (dados: object) => void, initialData?: any, readOnly?: boolean, variant?: string }} props
+ * @param {{ onSubmit: (dados: object) => void, initialData?: any, readOnly?: boolean, variant?: string, hoje?: string }} props
  */
-export default function FormularioParceiro({ onSubmit, initialData = null, readOnly = false, variant = "embedded" }) {
+export default function FormularioParceiro({ onSubmit, initialData = null, readOnly = false, variant = "embedded", hoje = undefined }) {
   const [form, setForm] = useState(() => formInicial(initialData));
   const [invalidos, setInvalidos] = useState(/** @type {string[]} */ ([]));
   const fisica = form.tipo_pessoa === "Física";
@@ -112,6 +120,12 @@ export default function FormularioParceiro({ onSubmit, initialData = null, readO
     }
     const hora = lerCusto(funcionario ? form.funcionario_custo_hora : "");
     const diaria = lerCusto(funcionario ? form.funcionario_custo_diaria : "");
+    // D-PROD-567: data de nascimento não pode ser futura (hoje da fazenda).
+    if (fisica && hoje && form.data_nascimento && form.data_nascimento > hoje) {
+      setInvalidos(["data_nascimento"]);
+      notifyWarning("Atenção", "A data de nascimento não pode ser futura.");
+      return;
+    }
     if (hora.erro || diaria.erro) {
       setErrosCusto({ ...(hora.erro ? { funcionario_custo_hora: hora.erro } : {}), ...(diaria.erro ? { funcionario_custo_diaria: diaria.erro } : {}) });
       notifyWarning("Atenção", "Confira os custos do funcionário.");
@@ -172,12 +186,12 @@ export default function FormularioParceiro({ onSubmit, initialData = null, readO
           </B1Field>
           <div className="col-span-12">
             {invalidos.includes("papeis") ? (
-              <p className="mt-1 text-[11px] text-red-700" role="alert" data-testid="parceiro-papeis-obrigatorio">
+              <p className="mt-1 text-[11px] text-[var(--ds-erro)]" role="alert" data-testid="parceiro-papeis-obrigatorio">
                 Escolha ao menos um papel (fornecedor, cliente, prestador de serviço, transportador, funcionário ou outros).
               </p>
             ) : null}
             {legados.length ? (
-              <p className="mt-1 text-[11px] text-[var(--mg-text-2,#475569)]" data-testid="parceiro-papeis-legados">
+              <p className="mt-1 text-[11px] text-[var(--ds-texto-2)]" data-testid="parceiro-papeis-legados">
                 Papéis antigos preservados: {legados.join(", ")}
               </p>
             ) : null}
@@ -241,7 +255,8 @@ export default function FormularioParceiro({ onSubmit, initialData = null, readO
         <div className="mg-b1-form-grid w-full min-h-0">
           <CampoTexto label="Endereço" span={5} value={form.endereco} onChange={(v) => set("endereco", v)} readOnly={readOnly} maxLength={255} />
           <CampoTexto label="Cidade" span={3} value={form.cidade} onChange={(v) => set("cidade", v)} readOnly={readOnly} maxLength={128} />
-          <CampoTexto label="Estado" span={2} value={form.estado} onChange={(v) => set("estado", v)} readOnly={readOnly} maxLength={2} />
+          {/* D-PROD-568: Estado pela lista de UFs (lista do sistema no iPhone); um valor antigo fora da lista continua aparecendo. */}
+          <CampoSelect label="Estado" span={2} value={form.estado} onChange={(v) => set("estado", v)} readOnly={readOnly} placeholder="" options={opcoesUf(form.estado)} />
           <CampoTexto label="CEP" span={2} value={form.cep} onChange={(v) => set("cep", v)} readOnly={readOnly} inputMode="numeric" maxLength={16} />
         </div>
       );
@@ -250,7 +265,7 @@ export default function FormularioParceiro({ onSubmit, initialData = null, readO
     if (panelId === "observacoes") {
       return (
         <div className="mg-b1-form-grid w-full min-h-0">
-          <CampoTexto label="Observações" span={12} value={form.observacoes} onChange={(v) => set("observacoes", v)} readOnly={readOnly} maxLength={2000} />
+          <CampoTextoLongo label="Observações" span={12} value={form.observacoes} onChange={(v) => set("observacoes", v)} readOnly={readOnly} maxLength={2000} />
         </div>
       );
     }
@@ -271,7 +286,16 @@ export default function FormularioParceiro({ onSubmit, initialData = null, readO
           <>
             <CampoTexto label="CPF" span={4} value={form.cpf} onChange={(v) => set("cpf", v)} readOnly={readOnly} inputMode="numeric" maxLength={32} />
             <CampoTexto label="RG" span={4} value={form.rg} onChange={(v) => set("rg", v)} readOnly={readOnly} maxLength={32} />
-            <CampoTexto label="Data de nascimento" span={4} type="date" value={form.data_nascimento} onChange={(v) => set("data_nascimento", v)} readOnly={readOnly} />
+            <CampoTexto
+              label="Data de nascimento"
+              span={4}
+              type="date"
+              value={form.data_nascimento}
+              onChange={(v) => set("data_nascimento", v)}
+              readOnly={readOnly}
+              max={hoje}
+              error={invalidos.includes("data_nascimento") ? "Não pode ser futura" : undefined}
+            />
           </>
         ) : (
           <>

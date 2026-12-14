@@ -1,0 +1,110 @@
+/* G4 / Tarefa B — aparência por plataforma. TUDO sob html[data-ds-interacao-host="..."] (marcador gravado por
+   ligarInteracoesAdaptativas; outras camadas por aparelho devem reutilizá-lo). Sem cor nova, ícone novo ou posição
+   movida: só tokens existentes (--ds-*) e os tokens de movimento dos adaptadores (adaptadores.js).
+   Teste: tests/smoke/plataformasG4.test.jsx valida cada seletor deste arquivo. */
+
+/* ───────── Tokens por plataforma ───────── */
+html[data-ds-interacao-host="ios"] {
+  --ds-plat-pressed-opacity: .6;
+  --ds-plat-grupo-raio: 12px;
+  --ds-plat-fio: .5px;
+  --ds-plat-alvo-min: 44px;
+}
+html[data-ds-interacao-host="android"] {
+  --ds-plat-m3-xs: 4px; --ds-plat-m3-md: 12px;
+  --ds-plat-ripple-opacity: .12;
+  --ds-plat-alvo-min: 48px;
+  --ds-plat-area-segura-topo: env(safe-area-inset-top, 0px);
+  --ds-plat-area-segura-baixo: env(safe-area-inset-bottom, 0px);
+  /* raios M3 sobre os tokens que o resto do sistema já consome */
+  --ds-r-menu: var(--ds-plat-m3-md);
+  --ds-r-campo: var(--ds-plat-m3-md);
+  --ds-r-check: 2px;
+}
+html[data-ds-interacao-host="windows"] { --ds-plat-anel: var(--ds-acento-texto); }
+html[data-ds-interacao-host="web"] { --ds-plat-anel: var(--ds-acento-texto); }
+
+/* ───────── iOS (UIKit) ───────── */
+/* Entrada/saída de folhas e janelas: a curva spring-like e a duração vêm dos adaptadores (tokens). */
+html[data-ds-interacao-host="ios"] [data-ds-surface="overlay"][data-state],
+html[data-ds-interacao-host="ios"] .mk-sheet {
+  animation-timing-function: var(--ds-motion-return-curve);
+}
+/* Feedback de toque do sistema: opacidade no pressed (a pressão G4 já faz o deslocamento). */
+html[data-ds-interacao-host="ios"] [data-ds-interaction="button"]:not(:disabled, [aria-disabled="true"]) {
+  transition: opacity var(--ds-motion-return-duration) var(--ds-motion-return-curve);
+}
+html[data-ds-interacao-host="ios"] [data-ds-interaction="button"]:not(:disabled, [aria-disabled="true"]):active {
+  opacity: var(--ds-plat-pressed-opacity);
+  transition-duration: var(--ds-motion-press-duration);
+}
+/* Listas agrupadas (inset grouped): raio do grupo e fio fino; as cores são as de sempre. */
+@media (max-width: 639px) {
+  html[data-ds-interacao-host="ios"] .ds-lista__bloco:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    border-radius: var(--ds-plat-grupo-raio);
+  }
+  html[data-ds-interacao-host="ios"] .ds-linha + .ds-linha:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)::before {
+    height: var(--ds-plat-fio);
+  }
+}
+
+/* ───────── Android (Material 3) ───────── */
+/* Ripple: círculo sólido em currentColor (a cor do próprio controle), cresce por scale e some por opacidade (token). Sem gradiente. */
+html[data-ds-interacao-host="android"] [data-ds-interaction="button"]:not(:disabled, [aria-disabled="true"])::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0;
+  transform: scale(.4);
+  pointer-events: none;
+  transition: opacity var(--ds-motion-return-duration) var(--ds-motion-return-curve), transform var(--ds-motion-return-duration) var(--ds-motion-return-curve);
+}
+html[data-ds-interacao-host="android"] [data-ds-interaction="button"]:not(:disabled, [aria-disabled="true"]):active::after {
+  opacity: var(--ds-plat-ripple-opacity);
+  transform: scale(1);
+  transition-duration: var(--ds-motion-press-duration);
+}
+
+/* ───────── Web e Windows ───────── */
+/* Foco visível: anel de 2px na cor existente do tema (--ds-acento-texto, ≥3:1 sobre as superfícies; ver o teste). */
+html[data-ds-interacao-host="web"] :where(a[href], button, [role="button"], [role="checkbox"], [role="switch"], [role="tab"], [role="menuitem"], [role="option"], input, select, textarea, summary, [tabindex]):focus-visible,
+html[data-ds-interacao-host="windows"] :where(a[href], button, [role="button"], [role="checkbox"], [role="switch"], [role="tab"], [role="menuitem"], [role="option"], input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--ds-plat-anel);
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  html[data-ds-interacao-host="web"] [data-ds-interaction="button"]:not(:disabled, [aria-disabled="true"]),
+  html[data-ds-interacao-host="windows"] [data-ds-interaction="button"]:not(:disabled, [aria-disabled="true"]) {
+    cursor: pointer;
+  }
+}
+
+/* ───────── Alvos de toque (só controles de ui/*, sem mover o layout em repouso) ───────── */
+/* O elemento só vira referência da área clicável; position:relative com especificidade zero cede a qualquer regra própria. */
+:where(html[data-ds-interacao-host="ios"], html[data-ds-interacao-host="android"]) :where([data-ds-interaction="button"]) {
+  position: relative;
+}
+html[data-ds-interacao-host="ios"] [data-ds-interaction="button"]::before,
+html[data-ds-interacao-host="android"] [data-ds-interaction="button"]::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, var(--ds-plat-alvo-min));
+  height: max(100%, var(--ds-plat-alvo-min));
+  transform: translate(-50%, -50%);
+}
+
+/* ───────── Reduce Motion ───────── */
+@media (prefers-reduced-motion: reduce) {
+  html[data-ds-interacao-host="ios"] [data-ds-interaction="button"],
+  html[data-ds-interacao-host="android"] [data-ds-interaction="button"]::after {
+    transition-duration: 0s;
+  }
+  html[data-ds-interacao-host="ios"] [data-ds-surface="overlay"][data-state],
+  html[data-ds-interacao-host="ios"] .mk-sheet {
+    animation-timing-function: linear;
+  }
+}

@@ -147,7 +147,7 @@ describe('U2 — produto em SC: a entrada em KG converte; saldo, custo e rótulo
     const e = await entrar(x, p, 'KG', '500', '2');
     assert.equal(e.statusCode, 201, e.body);
     const i = corpo(e).itens[0];
-    assert.deepEqual([i.unidade, i.fator_kg, i.quantidade_estoque, i.custo_kg, i.unidade_estoque], ['KG', '0.0400', '20.0000', '50.0000', 'SC']);
+    assert.deepEqual([i.unidade, i.fator_kg, i.quantidade_estoque, i.custo_kg, i.unidade_estoque], ['KG', '0.0400', '20.0000', '50.00000000', 'SC']);
     assert.equal((await lido(p)).estoque_atual.toFixed(4), '20.0000');
     const mov = await prisma().movimentacaoEstoque.findFirst({ where: { cliente_id: x.c, produto_id: p.id } });
     assert.deepEqual([mov.unidade_medida, mov.quantidade.toFixed(4)], ['SC', '20.0000'], 'o rótulo é a unidade de estoque real');

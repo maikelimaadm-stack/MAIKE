@@ -1,0 +1,80 @@
+/*
+ * Só comportamento de aparelho no app do iPhone (D-PROD-461, R14). TODA regra começa por `html.plataforma-ios`
+ * (classe posta pelo index.html e por ligarComportamentoNativoIos): no site e no Android nada disto vale.
+ * Nenhum visual novo de componente.
+ */
+
+/* Sem menu de toque longo em links, imagens e botões; sem realce cinza ao tocar */
+html.plataforma-ios,
+html.plataforma-ios body,
+html.plataforma-ios a,
+html.plataforma-ios img,
+html.plataforma-ios button,
+html.plataforma-ios [role="button"] {
+  -webkit-touch-callout: none;
+}
+
+html.plataforma-ios,
+html.plataforma-ios * {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Sem zoom por duplo toque (a pinça continua) e sem esticar além da borda */
+html.plataforma-ios,
+html.plataforma-ios body {
+  touch-action: manipulation;
+  overscroll-behavior: none;
+}
+
+/* Texto não selecionável, exceto onde digitar/copiar faz sentido */
+html.plataforma-ios body {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+html.plataforma-ios input,
+html.plataforma-ios textarea,
+html.plataforma-ios select,
+html.plataforma-ios [contenteditable],
+html.plataforma-ios [data-selecionavel] {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* Sem arrastar imagem */
+html.plataforma-ios img,
+html.plataforma-ios svg {
+  -webkit-user-drag: none;
+}
+
+/* 16px mínimo nos campos, em qualquer largura: o iOS não dá zoom ao focar (mesma regra de src/index.css, sem limite) */
+html.plataforma-ios input,
+html.plataforma-ios textarea,
+html.plataforma-ios select,
+html.plataforma-ios button[role="combobox"],
+html.plataforma-ios [data-radix-select-trigger] {
+  font-size: 16px !important;
+}
+
+/* Sem barra de rolagem de navegador nas áreas rolantes */
+html.plataforma-ios,
+html.plataforma-ios * {
+  scrollbar-width: none;
+}
+
+html.plataforma-ios *::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* Fundo desde o primeiro desenho, conforme o tema (claro: fundo de Layout.jsx; escuro: --ds-bg de ds-tokens.css) */
+html.plataforma-ios,
+html.plataforma-ios body {
+  background-color: #fafcfe;
+}
+
+html.plataforma-ios[data-tema="escuro"],
+html.plataforma-ios[data-tema="escuro"] body {
+  background-color: #0f0f0e;
+}

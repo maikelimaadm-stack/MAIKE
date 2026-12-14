@@ -9,6 +9,7 @@ import {
   toGeoJsonPolygon,
   toPersistedCoords,
 } from "@/lib/geografia/coords.js";
+import { versaoVista } from "@/lib/offline/versaoVista";
 import { corExibidaNoMapa } from "./estiloAreas.js";
 import { safeCentroid } from "./taskLocationPicker.js";
 
@@ -61,21 +62,39 @@ export function clonePersistedCoordsExact(raw) {
 }
 
 /**
- * Payload de cor em lote: preserva coords; sincroniza `cor` e `coordenadas.cor`.
- * @param {{ coordenadas?: { coords?: unknown, cor?: string }, cor?: string }} area
+ * As coords gravadas da área são um desenho inteiro e legível? Só então elas podem voltar ao servidor junto com a
+ * cor (D-PROD-536): registro sem coords carregadas, ou com algum vértice que não se lê, NUNCA manda `coordenadas`
+ * — o servidor grava `coordenadas` inteiro e apagaria (ou cortaria) o desenho do pasto.
+ * @param {unknown} raw
+ */
+const coordsGravadasInteiras = (raw) => Array.isArray(raw) && raw.length > 0 && parseVertices(raw).length === raw.length;
+
+/** Cópia profunda do JSON gravado (sem reformatar vértice nenhum). @param {unknown} v */
+const copiaDoGravado = (v) => JSON.parse(JSON.stringify(v));
+
+/**
+ * Payload de cor em lote (D-PROD-536). De preferência só a cor. Quando a área tem o desenho gravado inteiro, ele
+ * volta EXATAMENTE como veio (mesmo formato de vértice, demais chaves de `coordenadas` preservadas), só com
+ * `coordenadas.cor` trocada — é ela que o mapa pinta — e com a versão vista (`versao_esperada`): se outra pessoa
+ * mexeu no desenho depois da leitura, o servidor recusa em vez de gravar o desenho velho por cima.
+ * @param {{ coordenadas?: { coords?: unknown, cor?: string } | null, cor?: string, updated_date?: string, _isOffline?: boolean }} area
  * @param {string} novaCor
- * @returns {{ cor: string, coordenadas: { coords: [number, number][], cor: string } }}
+ * @returns {{ cor: string, coordenadas?: Record<string, unknown> & { coords: unknown[], cor: string }, versao_esperada?: string }}
  */
 export function buildColorBatchPayload(area, novaCor) {
-  const coords = clonePersistedCoordsExact(area?.coordenadas?.coords);
+  const gravadas = area?.coordenadas;
+  if (!gravadas || typeof gravadas !== "object" || !coordsGravadasInteiras(gravadas.coords)) {
+    return { cor: novaCor };
+  }
   return {
     cor: novaCor,
-    coordenadas: { coords, cor: novaCor },
+    coordenadas: { ...copiaDoGravado(gravadas), cor: novaCor },
+    ...versaoVista(area),
   };
 }
 
 /**
- * Planeja renumeração A→Z por nome. Fail-fast se código colidir com área NÃO selecionada.
+ * Planeja renumeração A→Z por nome, em ordem natural ("PASTO 2" antes de "PASTO 10", D-PROD-536). Fail-fast se código colidir com área NÃO selecionada.
  * @param {Array<{ id?: string, nome?: string, numero_area?: string|number }>} areas
  * @param {Iterable<string>} selectedIds
  * @param {number} start
@@ -97,7 +116,7 @@ export function planRenumeracao(areas, selectedIds, start) {
 
   const selecionadas = (areas || [])
     .filter((a) => a && ids.has(String(a.id)))
-    .sort((a, b) => String(a.nome || "").localeCompare(String(b.nome || ""), "pt-BR"));
+    .sort((a, b) => String(a.nome || "").localeCompare(String(b.nome || ""), "pt-BR", { numeric: true }));
 
   /** @type {Array<{ id: string, numero_area: string }>} */
   const plan = [];

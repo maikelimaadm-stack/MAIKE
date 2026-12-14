@@ -1,7 +1,10 @@
 import React from "react";
-import { CircleAlert } from "lucide-react";
+import { ICONE_DO_STATUS } from "@/lib/icones/iconesDoSistema";
 import { cn } from "@/lib/utils";
 import B1Switch from "./B1Switch";
+
+// D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
+const CircleAlert = ICONE_DO_STATUS.campoInvalido.web;
 
 const SPAN = {
   1: "md:col-span-1",

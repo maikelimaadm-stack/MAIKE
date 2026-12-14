@@ -6,6 +6,7 @@ import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { registrarEvento } from '../auditoria/auditService.js';
 import { exigirSomenteColunasGravaveis } from '../../shared/prisma/colunasGravaveis.js';
+import { exigirVersaoEsperada, separarVersaoEsperada } from '../../shared/sincronizacao/versaoDoRegistro.js';
 import { carregarAutorizacao, acessoTotal } from '../../shared/auth/autorizacaoTela.js';
 import { reservarNumero, ESCOPO_TENANT } from '../sequencias/entidadeCodigoService.js';
 import {
@@ -136,13 +137,17 @@ export const atualizar = async (contexto, id, entrada) => {
     await tx.$queryRaw`SELECT id FROM "Fornecedor" WHERE cliente_id = ${auth.clienteId} AND id = ${id} FOR UPDATE`;
     const existente = await buscarRegistro(auth.clienteId, id, tx);
     if (!existente) throw erroNaoEncontrado();
-    const dados = exigirSomenteColunasGravaveis('Fornecedor', entrada);
+    // `versao_esperada` (o `updated_date` que a pessoa viu; a linha já está travada): outra edição depois dela → 409
+    // `REGISTRO_VERSAO_CONFLITO`, nada gravado. Sem ela, grava como antes. Nunca é coluna.
+    const { versaoEsperada, resto } = separarVersaoEsperada(entrada);
+    const dados = exigirSomenteColunasGravaveis('Fornecedor', resto);
+    await exigirVersaoEsperada(tx, { clienteId: auth.clienteId, entidade: 'Fornecedor', registro: existente, versaoEsperada, rotulo: 'o fornecedor', pedido: dados });
     // B2/R2: identidade e empresa são imutáveis aqui. O mesmo valor atual é
     // aceito como no-op (compatibilidade); mover o fornecedor de empresa ou
     // trocar número/id nunca (deixaria Lote/nota/movimentação apontando para
     // um fornecedor de outra empresa).
     const imutavel = (field) => new AppError('REQUEST_VALIDATION_FAILED', `${field} não pode ser alterado`, { details: { field, reason: 'imutavel' } });
-    if (entrada && typeof entrada === 'object' && 'id' in entrada && entrada.id !== id) throw imutavel('id');
+    if (resto && typeof resto === 'object' && 'id' in resto && resto.id !== id) throw imutavel('id');
     if ('empresa_id' in dados) {
       if (dados.empresa_id !== existente.empresa_id) throw imutavel('empresa_id');
       delete dados.empresa_id;

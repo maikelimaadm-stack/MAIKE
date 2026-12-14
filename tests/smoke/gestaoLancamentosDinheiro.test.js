@@ -85,7 +85,8 @@ describe('DIN-2 — leitura localizada com formatToParts (latn)', () => {
 
   it.each([
     ['pt-BR', '1,234.56', 'formato'],
-    ['pt-BR', '1.5', 'formato'],
+    // D-PROD-567: "1.5" em pt-BR passou a ser aceito (ponto do teclado do aparelho, sem ambiguidade); ver apple567Financeiro.
+    ['pt-BR', '1.5.0', 'formato'],
     ['pt-BR', '12.34,5', 'formato'],
     ['en-US', '1.234,56', 'formato'],
     ['pt-BR', '-5', 'formato'],

@@ -122,7 +122,8 @@ describe("Cadastro de Lotes — filtro do Assistente", () => {
     expect(ultimaGrade().rows.length).toBe(2);
     expect(avisos.alerta).toEqual([]);
 
-    // "Limpar" também tira a pesquisa.
+    // "Limpar" também tira a pesquisa. D-PROD-564: o Enter aplica e recolhe a pesquisa de volta à lupa; reabre.
+    fireEvent.click(screen.getByLabelText("Abrir pesquisa"));
     fireEvent.change(await screen.findByPlaceholderText("Buscar entradas…"), { target: { value: "LOTE B" } });
     fireEvent.keyDown(screen.getByPlaceholderText("Buscar entradas…"), { key: "Enter" });
     await waitFor(() => expect(ultimaGrade().rows.length).toBe(1));

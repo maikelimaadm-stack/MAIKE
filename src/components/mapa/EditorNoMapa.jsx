@@ -6,7 +6,7 @@ import { X, Plus, Check, Hexagon, MapPin, Spline, Undo2, Package, Flag, PenLine,
 import { toast } from "sonner";
 
 import { MobileSheetPortalCtx } from "@/components/common/MobileSheet";
-import ConfirmDialog from "@/components/common/ConfirmDialog";
+import { confirmar, confirmarExclusao } from "@/lib/maikeConfirmar";
 import FormularioArea, { FORMULARIO_AREA_ID } from "./FormularioArea";
 import FormularioPonto, { FORMULARIO_PONTO_ID } from "./FormularioPonto";
 import FormularioLinha, { FORMULARIO_LINHA_ID } from "./FormularioLinha";
@@ -149,13 +149,11 @@ export default function EditorNoMapa({
   const [escolha, setEscolha] = useState(/** @type {null | "areas" | "deposito"} */ (null));
   const [idsDaEscolha, setIdsDaEscolha] = useState(/** @type {string[]} */ ([]));
   const [toqueDaEscolha, setToqueDaEscolha] = useState(/** @type {null | { n: number, tipo: "area" | "deposito", item: any }} */ (null));
-  const [excluindo, setExcluindo] = useState(/** @type {null | { tipo: "area" | "ponto" | "linha", item: any }} */ (null));
   const [salvando, setSalvando] = useState(false);
   const [ima, setIma] = useState(true);
   /** como o desenho estava antes de cada mudança (o Desfazer volta uma): na forma e, desde a D-PROD-402, no desenho novo */
   const [historico, setHistorico] = useState(/** @type {Array<Array<{ lat: number, lng: number }>>} */ ([]));
   /** pedido de confirmação antes de jogar fora o que foi desenhado */
-  const [descartando, setDescartando] = useState(false);
   /** o mapa já chegou ao ponto selecionado: dali em diante a mira é o lugar do ponto */
   const armadoRef = useRef(false);
   const [alvoFolha, setAlvoFolha] = useState(/** @type {HTMLElement | null} */ (null));
@@ -358,7 +356,6 @@ export default function EditorNoMapa({
     setPontos([]);
     setJanela(null);
     setHistorico([]);
-    setDescartando(false);
   }, [soRegua, pedido, limparLote]);
 
   /** O registro mais novo do item (a lista do mapa se atualiza depois de cada gravação): é a versão dele que o
@@ -413,6 +410,8 @@ export default function EditorNoMapa({
     if (ok) sairDoDesenho();
     else if (!loteAoLado) setListaDoLote(true);
   };
+  /** uma confirmação do sistema por vez (descartar ou excluir) */
+  const confirmandoRef = useRef(false);
   const minimo = modo?.tipo === "area" ? 3 : 2;
   const podeSalvar = Boolean(modo && (modo.tipo === "area" || modo.tipo === "linha") && pontos.length >= minimo);
   /** Salvar do desenho novo: confere o desenho ANTES de abrir os dados (e não depois de a pessoa preencher tudo). */
@@ -733,8 +732,34 @@ export default function EditorNoMapa({
       return;
     }
     const temTrabalho = forma ? historico.length > 0 : emLote ? lote.itens.length > 0 : modo?.tipo !== "medir" && modo?.tipo !== "ponto" && pontos.length > 0;
-    if (temTrabalho) setDescartando(true);
-    else sairDoDesenho();
+    if (!temTrabalho) {
+      sairDoDesenho();
+      return;
+    }
+    // R16: a confirmação é a do sistema (no iPhone, o aviso nativo); um toque a mais no ✕ não abre outra
+    if (confirmandoRef.current) return;
+    confirmandoRef.current = true;
+    void confirmar({
+      titulo: forma ? "Descartar as mudanças?" : emLote ? "Descartar os pontos do lote?" : "Descartar o desenho?",
+      descricao: forma ? "As mudanças no desenho ainda não foram salvas e serão perdidas." : emLote ? "Os pontos marcados no lote ainda não foram salvos e serão perdidos." : "Os pontos que você colocou no mapa serão perdidos.",
+      textoConfirmar: "Descartar",
+      textoCancelar: "Continuar editando",
+      perigo: true,
+    }).then((ok) => {
+      confirmandoRef.current = false;
+      if (ok) sairDoDesenho();
+    });
+  };
+  /** Excluir o item tocado: confirmação do sistema (R16) e a exclusão de sempre. */
+  const pedirExclusao = (/** @type {{ tipo: "area" | "ponto" | "linha", item: any }} */ alvo) => {
+    if (confirmandoRef.current) return;
+    confirmandoRef.current = true;
+    const nome = alvo.item?.nome || alvo.item?.nome_ponto || "item";
+    const oQue = alvo.tipo === "linha" ? "esta linha" : alvo.tipo === "ponto" ? "este ponto" : "esta área";
+    void confirmarExclusao(`Tem certeza que deseja excluir ${oQue}? Esta ação não pode ser desfeita.`, { titulo: `Excluir "${nome}"?` }).then((ok) => {
+      confirmandoRef.current = false;
+      if (ok) void excluir(alvo);
+    });
   };
   const rotuloDoVoltar = passoAtras ? "Cancelar" : parado ? "Fechar editor" : soRegua ? "Fechar régua" : pedido?.acao === "lote" && !lote.itens.length ? "Fechar" : "Descartar";
   // D-PROD-427: o voltar do Android é o mesmo ✕ do cabeçalho do editor (um passo de cada vez); com a janela dos dados
@@ -974,7 +999,7 @@ export default function EditorNoMapa({
             <Bloco icone={<PenLine size={24} aria-hidden />} texto={tocado.tipo === "area" ? "Editar forma" : "Editar traçado"} onClick={() => { const t = tocado; onLimparItemTocado(); editarForma(t.tipo, t.item); }} />
           ))}
           {pode?.excluir && (
-            <Bloco icone={<Trash2 size={24} aria-hidden />} texto="Excluir" perigo onClick={() => { const t = tocado; onLimparItemTocado(); setExcluindo({ tipo: t.tipo, item: maisNovo(t.tipo, t.item) }); }} />
+            <Bloco icone={<Trash2 size={24} aria-hidden />} texto="Excluir" perigo onClick={() => { const t = tocado; onLimparItemTocado(); pedirExclusao({ tipo: t.tipo, item: maisNovo(t.tipo, t.item) }); }} />
           )}
         </Folha>
       )}
@@ -1126,24 +1151,6 @@ export default function EditorNoMapa({
         document.body
       )}
 
-      <ConfirmDialog
-        open={Boolean(excluindo)}
-        onOpenChange={(aberto) => { if (!aberto) setExcluindo(null); }}
-        title={`Excluir "${excluindo?.item?.nome || excluindo?.item?.nome_ponto || "item"}"?`}
-        description={`Tem certeza que deseja excluir ${excluindo?.tipo === "linha" ? "esta linha" : excluindo?.tipo === "ponto" ? "este ponto" : "esta área"}? Esta ação não pode ser desfeita.`}
-        variant="destructive"
-        onConfirm={() => { const e = excluindo; if (e) void excluir(e); }}
-      />
-      <ConfirmDialog
-        open={descartando}
-        onOpenChange={(aberto) => { if (!aberto) setDescartando(false); }}
-        title={forma ? "Descartar as mudanças?" : emLote ? "Descartar os pontos do lote?" : "Descartar o desenho?"}
-        description={forma ? "As mudanças no desenho ainda não foram salvas e serão perdidas." : emLote ? "Os pontos marcados no lote ainda não foram salvos e serão perdidos." : "Os pontos que você colocou no mapa serão perdidos."}
-        confirmText="Descartar"
-        cancelText="Continuar editando"
-        variant="destructive"
-        onConfirm={sairDoDesenho}
-      />
     </div>
   );
 }

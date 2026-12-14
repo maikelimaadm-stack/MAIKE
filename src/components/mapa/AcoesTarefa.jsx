@@ -225,8 +225,8 @@ export default function AcoesTarefa({ tarefa, acesso, onFeito, pedidoDeCancelar 
         onClick={() => tocar(acao)}
         className={
           grande
-            ? "h-14 flex-1 rounded-xl bg-emerald-600 text-lg font-bold text-white hover:bg-emerald-700 [&_svg]:size-6"
-            : "h-14 min-w-[7.5rem] rounded-xl border border-slate-300 text-base font-semibold text-slate-800 [&_svg]:size-5"
+            ? "h-14 flex-1 rounded-[var(--ds-r-pill)] text-lg font-bold [&_svg]:size-6"
+            : "h-14 min-w-[7.5rem] rounded-[var(--ds-r-pill)] text-base font-semibold text-[var(--ds-texto)] [&_svg]:size-5"
         }
       >
         {enviando === acao ? <Loader2 className="animate-spin" aria-hidden /> : <Icone aria-hidden />}
@@ -241,7 +241,7 @@ export default function AcoesTarefa({ tarefa, acesso, onFeito, pedidoDeCancelar 
   return (
     <>
       {/* A regra de quem pode é a do servidor (responsável ou quem gerencia), fora da leitura do texto do botão. */}
-      <div className="flex flex-col gap-1 border-t border-slate-200 bg-white px-3 pb-1 pt-2" role="group" aria-label="Andamento da tarefa" data-permissao-explicita="" data-mk-acoes-tarefa="">
+      <div className="flex flex-col gap-1 border-t border-[var(--ds-borda)] bg-[var(--ds-superficie)] px-3 pb-1 pt-2" role="group" aria-label="Andamento da tarefa" data-permissao-explicita="" data-mk-acoes-tarefa="">
         {principal || outras.length ? (
           <div className="flex items-stretch gap-2">
             {principal ? botao(principal, true) : null}
@@ -253,7 +253,7 @@ export default function AcoesTarefa({ tarefa, acesso, onFeito, pedidoDeCancelar 
             type="button"
             onClick={() => tocar("cancelar")}
             disabled={ocupado}
-            className="self-center px-3 py-1.5 text-sm text-slate-500 underline underline-offset-2 disabled:opacity-50"
+            className="self-center px-3 py-1.5 text-sm text-[var(--ds-texto-2)] underline underline-offset-2 disabled:opacity-50"
           >
             Cancelar tarefa
           </button>
@@ -283,7 +283,7 @@ export default function AcoesTarefa({ tarefa, acesso, onFeito, pedidoDeCancelar 
                 />
               </LancField>
               {faltaTexto ? (
-                <p role="alert" className="text-sm font-medium text-red-700">
+                <p role="alert" className="text-sm font-medium text-[var(--ds-erro)]">
                   {aberta === "concluir" ? "Escreva o que foi feito." : "Escreva o motivo."}
                 </p>
               ) : null}
@@ -291,7 +291,7 @@ export default function AcoesTarefa({ tarefa, acesso, onFeito, pedidoDeCancelar 
               {aberta === "concluir" ? (
                 <div className="flex flex-col gap-2">
                   <input ref={entradaFoto} type="file" accept="image/*" multiple className="hidden" onChange={escolherFotos} aria-label="Escolher foto" />
-                  <Button type="button" variant="outline" disabled={ocupado} onClick={() => entradaFoto.current?.click()} className="h-12 rounded-xl border border-slate-300 text-base font-semibold [&_svg]:size-5">
+                  <Button type="button" variant="outline" disabled={ocupado} onClick={() => entradaFoto.current?.click()} className="h-12 rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] text-base font-semibold [&_svg]:size-5">
                     <Camera aria-hidden />
                     <span>Foto</span>
                   </Button>
@@ -299,14 +299,14 @@ export default function AcoesTarefa({ tarefa, acesso, onFeito, pedidoDeCancelar 
                     <div className="grid grid-cols-4 gap-2">
                       {previas.map((url, i) => (
                         <div key={`${i}-${url}`} className="relative aspect-square">
-                          <button type="button" onClick={() => setFotoAberta(i)} aria-label={`Abrir foto ${i + 1}`} className="h-full w-full overflow-hidden rounded-md border border-slate-200 bg-slate-100">
+                          <button type="button" onClick={() => setFotoAberta(i)} aria-label={`Abrir foto ${i + 1}`} className="h-full w-full overflow-hidden rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] bg-[var(--ds-superficie-2)]">
                             {url ? <img src={url} alt={`Foto nova ${i + 1}`} className="h-full w-full object-cover" /> : null}
                           </button>
                           <button
                             type="button"
                             onClick={() => tirarFoto(i)}
                             aria-label={`Tirar a foto ${i + 1}`}
-                            className="absolute -right-1.5 -top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-red-600 text-white shadow"
+                            className="absolute -right-1.5 -top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-[var(--ds-erro)] text-[var(--ds-superficie)] shadow-[var(--ds-s1)]"
                           >
                             <X className="h-4 w-4" aria-hidden />
                           </button>
@@ -322,8 +322,8 @@ export default function AcoesTarefa({ tarefa, acesso, onFeito, pedidoDeCancelar 
                 disabled={ocupado}
                 className={
                   aberta === "cancelar"
-                    ? "ds-botao--perigo h-14 rounded-xl bg-red-600 text-lg font-bold text-white hover:bg-red-700 [&_svg]:size-6"
-                    : "h-14 rounded-xl bg-emerald-600 text-lg font-bold text-white hover:bg-emerald-700 [&_svg]:size-6"
+                    ? "ds-botao--perigo h-14 rounded-[var(--ds-r-pill)] text-lg font-bold [&_svg]:size-6"
+                    : "h-14 rounded-[var(--ds-r-pill)] text-lg font-bold [&_svg]:size-6"
                 }
               >
                 {ocupado ? <Loader2 className="animate-spin" aria-hidden /> : <Check aria-hidden />}

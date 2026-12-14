@@ -19,13 +19,13 @@ export default function DesvioConsumoTag({ real, esperado }) {
 
   if (abs <= 5) {
     Icon = CheckCircle2;
-    colorClass = "text-emerald-600";
+    colorClass = "text-[color:var(--ds-acento-texto)]";
   } else if (abs <= 10) {
     Icon = AlertTriangle;
-    colorClass = "text-yellow-600";
+    colorClass = "text-[color:var(--ds-aviso-texto)]";
   } else {
     Icon = AlertCircle;
-    colorClass = "text-red-600";
+    colorClass = "text-[color:var(--ds-erro)]";
   }
 
   return <Icon className={`w-3.5 h-3.5 shrink-0 inline-block ${colorClass}`} />;

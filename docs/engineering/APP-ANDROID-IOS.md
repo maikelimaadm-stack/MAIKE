@@ -41,6 +41,79 @@ cd android && ./gradlew assembleRelease
 
 O APK sai em `android/app/build/outputs/apk/release/app-release.apk` e instala por arquivo no Android, por cima da versão anterior assinada com a mesma chave.
 
+## Regra: tudo vale no iOS (R15, D-PROD-521)
+
+Toda mudança de tela, componente ou visual vale também no app do iPhone e no do Android, com o mesmo modelo visual da
+web. No iPhone, componentes do sistema quando já existem (topo, barra de baixo, data, listas). Uma peça que só o iPhone
+desenha tem de aparecer igual no aparelho; se não der para garantir, vale a da web (por isso a chave liga/desliga do
+iPhone voltou a ser a da página). No topo do iPhone só aparecem botões, e cada um precisa de `data-topo-simbolo`; o selo
+com número só aparece no iOS 26 ou mais novo até um build novo.
+
+## Regra: padrão nativo do iPhone (R16, D-PROD-564)
+
+O proprietário: "precisamos colocar regras para sempre seguir esse padrão" (Swift + SwiftUI + UIKit). A regra soma
+com a R14 e a R15. Cada item abaixo se confere olhando o código ou a tela. A auditoria que deu origem a ela está em
+[`MAIKE-PADRAO-NATIVO-D564-REPORT.md`](./MAIKE-PADRAO-NATIVO-D564-REPORT.md).
+
+### 1. No iPhone, o controle é o do sistema
+
+Todo controle que tem um igual do sistema é desenhado pelo aparelho, pelas nossas pontes (`src/lib/nativo/*`):
+
+| Controle | Ponte | Peça nativa |
+|---|---|---|
+| Barra de cima (título, botões, menus) | `topoNativoIos.js`, `useTopoNativoIos.js` | `TopoNativo.swift` |
+| Barra de baixo (abas) | `abasNativasIos.js`, `useAbasNativasIos.js` | `NavegacaoNativa.swift` |
+| Menu suspenso preso a um botão ou campo (menu do sistema) | `menuDoSistema.js` (via `MenuPresoAoCampo`) | `MenuNativo.swift` |
+| Lista de escolha, com a pesquisa do sistema e os símbolos do sistema | `listaDoSistema.js` (via `B1Select`, `MgSelect`, `ui/select`) | `ListaNativa.swift` |
+| Chave liga/desliga | nas listas nativas, a chave do sistema; nas telas da página, a chave única (D-PROD-536) | `ListaNativa.swift` |
+| Data | `dataNativaIos.js` (via `MgDatePicker`/`B1DatePicker`) | seletor de data do sistema |
+| Diálogo de aviso e de confirmação | `dialogoNativo.js` (via `maikeConfirmar.js`) | caixa do sistema |
+| Retorno tátil | `hapticaIos.js` | vibração do sistema |
+
+- Tela nova usa essas peças. Nunca uma imitação feita na web, no iPhone.
+- Campo de data é sempre `MgDatePicker`/`B1DatePicker`. Escolha é sempre `B1Select`, `MgSelect` ou `ui/select`.
+  Menu de ações é sempre `MenuPresoAoCampo`/`FolhaDeMenu`. Confirmação é sempre `confirmar()`/`avisar()`.
+- Se a peça nativa falhar, ou o app instalado ainda não tiver a peça, vale a da página, com o mesmo desenho (R15).
+- Ícone usado no topo, na barra de baixo ou num menu tem o seu símbolo da biblioteca de símbolos do sistema na tabela
+  da ponte (`SIMBOLO_DO_ICONE`, `SIMBOLO_DA_ABA`). Nenhum cai no símbolo neutro (`circle`).
+
+### 2. A web espelha o mesmo visual
+
+No computador, no site no celular e no Android, a tela fica igual à do iPhone:
+
+- Menu suspenso padrão (preso ao botão ou ao campo), com o ✓ na opção atual.
+- Listas, menus e folhas com o fundo cinza agrupado (`--ds-bg`), como a folha da Conta. Sem vidro transparente em
+  lista, menu, folha ou pop-up. Vidro só nas barras que já o têm (`ds-vidro.css`).
+- Caixa de marcar quadrada, de cantos arredondados (`--ds-r-check`), em todo lugar, também no `input` comum.
+- Tabela com as linhas cinza suaves (`--ds-linha`).
+- Voltar só com o ícone, à esquerda. Sem a palavra "Voltar" ao lado.
+- No celular, Salvar e Cancelar só no topo (D-PROD-467).
+- Botões nas famílias da D-PROD-496 e da D-PROD-553 (no código, D551).
+- Ícones de um conjunto só, um ícone por módulo e por tela (D-PROD-509).
+- Chave com o mesmo desenho da do sistema (D-PROD-536).
+- Fonte e cores pelos tokens (`ds-tokens.css`), com o tema escuro (`ds-tema-escuro.css`). Sem cor literal de
+  interface (`rgba(255,255,255,…)`, `#fff`) numa superfície.
+
+### 3. O código nativo
+
+- Swift com UIKit. SwiftUI só em tela nova e fechada (que não depende das telas da página).
+- Fonte do sistema com o tamanho de texto do aparelho (`preferredFont(forTextStyle:)`). Sem tamanho fixo em pontos.
+- Cores do sistema (`.label`, `.secondaryLabel`, `.systemBackground`, `.systemGroupedBackground`, `.separator`): o
+  tema escuro vem sozinho. A cor de destaque vem da página, no tema claro e no escuro.
+- Símbolos da biblioteca de símbolos do sistema (`UIImage(systemName:)`).
+- Animação pelo sistema (`UIView.animate`, `present`/`dismiss`, `animateChanges`), parada com "Reduzir movimento"
+  (`PoliticaMotionNativa`). No iPhone, sem efeito só da web (brilho, desfoque no toque, subida própria) numa peça que
+  tem igual no sistema.
+- Retorno tátil pelo sistema: seleção ao escolher, leve ao salvar e ao excluir, sucesso e erro ao avisar.
+- Seguir as diretrizes de interface do iPhone: alvo de toque de 44 pt, texto legível, voltar à esquerda.
+
+### 4. Na PR
+
+- Toda PR que mexe em tela diz, na entrada da `DECISIONS.md`, como cumpre a R16: quais pontes usa, o que fica na web
+  e por quê.
+- Mudança em `ios/App/App/*.swift` só aparece no aparelho depois de um build novo do iOS (Codemagic). A PR diz
+  "precisa de build novo do iOS: sim/não".
+
 ## iOS
 
 `npm run app:build` atualiza `ios/`. O build do iOS (IPA) só roda num Mac com Xcode: abrir `ios/App/App.xcworkspace`, escolher a equipe de assinatura e rodar no aparelho ou exportar.
@@ -54,8 +127,8 @@ Sem Mac: o workflow `ios-testflight` de `codemagic.yaml` compila num Mac na nuve
 - A lista de abas é a de `FIXED_MOBILE_NAV_ITEMS` (`src/Layout.jsx`). Aba nova precisa de um símbolo do sistema em
   `SIMBOLO_DA_ABA`; um teste cobra.
 - Site, Android, iPad, iPhone com build antigo e qualquer falha continuam com a barra da página.
-- Mudança em `ios/**` só chega ao aparelho com build novo (`codemagic.yaml`, iniciado à mão). A atualização
-  automática leva só a página.
+- Mudança em `ios/**` só chega ao aparelho com build novo (`codemagic.yaml`, iniciado à mão). No iPhone não há
+  atualização automática: a página também só muda com build novo.
 - O workflow `app-ios-compila` compila o app sem assinar numa PR que mexe em `ios/**`: é a conferência do código
   nativo antes do build de verdade.
 
@@ -172,6 +245,8 @@ O Mapa Geral tem o mapa do Google pelo plugin oficial `@capacitor/google-maps`. 
 - **Precisa de APK novo** só para mudança nativa (plugin novo, permissão, ícone): suba `versionCode` em `app-version.json`; pacotes com `nativoMinimo` maior que o APK instalado não são aplicados.
 - D-PROD-346: quando o pacote novo também roda no APK anterior (o código confere se o plugin nativo existe), `nativoMinimo` em `app-version.json` fica no `versionCode` anterior. Assim quem ainda não instalou o APK novo continua recebendo as atualizações. Exemplo: 1.0.5 (código 6) com `nativoMinimo: 5`.
 - Plugin `@capgo/capacitor-updater` em modo manual, sem servidor da Capgo (estatística e canais desligados).
+- **iPhone/iPad: desligada.** O app da loja roda só o pacote que veio no build enviado; versão nova chega por build
+  novo no Codemagic. No iOS só o `notifyAppReady` continua (`src/lib/app/atualizacaoAutomatica.js`). O Android segue igual.
 
 ## Canal de teste (D-PROD-381)
 

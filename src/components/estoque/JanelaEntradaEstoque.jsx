@@ -21,6 +21,8 @@ import {
 } from "@/lib/estoqueEntradasRegras";
 import { detalharEntradaEstoque, editarEntradaEstoque, excluirEntradaEstoque } from "@/services/estoqueEntradasService";
 import PreviaRecalculoExclusao from "@/components/estoque/PreviaRecalculoExclusao";
+import BotaoVoltar from "@/components/common/BotaoVoltar";
+import { invalidarEstoque } from "@/lib/invalidarEstoque";
 
 /** Chave do detalhe (prefixo `estoque`: o que invalida o estoque invalida o detalhe). */
 export const chaveDetalheEntrada = (/** @type {string|null} */ empresaId, /** @type {string|null} */ id) => ["estoque", "entrada", empresaId, id];
@@ -112,7 +114,7 @@ export default function JanelaEntradaEstoque({ entrada, empresaId, podeLancar, o
   }, [entrada?.acao, d, confirmada, podeLancar, id]);
 
   const atualizar = async () => {
-    await queryClient.invalidateQueries({ queryKey: ["estoque"] });
+    await invalidarEstoque(queryClient);
   };
 
   const abrirEdicao = () => {
@@ -163,7 +165,7 @@ export default function JanelaEntradaEstoque({ entrada, empresaId, podeLancar, o
   if (modo === "editar") {
     rodape = (
       <>
-        <button type="button" className="tb-btn" onClick={() => setModo("ver")} disabled={enviando}>Voltar</button>
+        <BotaoVoltar onClick={() => setModo("ver")} disabled={enviando} testId="entrada-voltar" />
         <button type="button" className="tb-btn tb-btn-green" onClick={salvarEdicao} disabled={enviando} data-testid="entrada-salvar-edicao">
           {enviando ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
           {enviando ? "Salvando…" : "Salvar"}
@@ -173,7 +175,7 @@ export default function JanelaEntradaEstoque({ entrada, empresaId, podeLancar, o
   } else if (modo === "excluir") {
     rodape = (
       <>
-        <button type="button" className="tb-btn" onClick={() => setModo("ver")} disabled={enviando}>Voltar</button>
+        <BotaoVoltar onClick={() => setModo("ver")} disabled={enviando} testId="entrada-voltar" />
         <button type="button" className="tb-btn tb-btn-red" onClick={confirmarExclusao} disabled={enviando} data-testid="entrada-confirmar-exclusao">
           {enviando ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
           {enviando ? "Excluindo…" : "Excluir entrada"}
@@ -235,10 +237,10 @@ export default function JanelaEntradaEstoque({ entrada, empresaId, podeLancar, o
 
           {anteriores.length ? (
             <details className="mt-2 min-w-0" data-testid="entrada-versoes-anteriores">
-              <summary className="cursor-pointer text-[13px] font-semibold text-[var(--mg-text-2,#475569)]">Versões anteriores ({anteriores.length})</summary>
+              <summary className="cursor-pointer text-[13px] font-semibold text-[var(--ds-texto-2)]">Versões anteriores ({anteriores.length})</summary>
               {anteriores.map((v) => (
                 <div key={v.revisao} className="min-w-0" data-testid={`entrada-versao-${v.revisao}`}>
-                  <p className="mt-2 text-[12px] font-semibold text-[var(--mg-text-2,#475569)]">Versão {v.revisao}</p>
+                  <p className="mt-2 text-[12px] font-semibold text-[var(--ds-texto-2)]">Versão {v.revisao}</p>
                   <dl className="min-w-0">
                     {v.itens.map((/** @type {any} */ i) => (
                       <Linha
@@ -254,7 +256,7 @@ export default function JanelaEntradaEstoque({ entrada, empresaId, podeLancar, o
           ) : null}
 
           {consulta.isError ? (
-            <p role="alert" className="mt-2 text-[13px] text-red-800" data-testid="entrada-detalhe-erro">
+            <p role="alert" className="mt-2 text-[13px] text-[var(--ds-erro)]" data-testid="entrada-detalhe-erro">
               {getApiErrorMessage(consulta.error, "Não foi possível abrir o detalhe da entrada.")}{" "}
               <button type="button" className="underline" onClick={() => consulta.refetch()}>Tentar novamente</button>
             </p>
@@ -273,7 +275,7 @@ export default function JanelaEntradaEstoque({ entrada, empresaId, podeLancar, o
               <SecaoForm titulo="Editar observação" />
               <AreaTexto label="Observação" value={observacao} onChange={setObservacao} testId="entrada-edicao-observacao" />
               <AreaTexto label="Motivo da edição" value={motivo} onChange={setMotivo} required testId="entrada-edicao-motivo" />
-              <p className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)]">Aqui só muda a observação. Para mudar o motivo, a data, o fornecedor, o documento, os centros ou os produtos, use “Editar”.</p>
+              <p className="col-span-12 text-[12px] text-[var(--ds-texto-2)]">Aqui só muda a observação. Para mudar o motivo, a data, o fornecedor, o documento, os centros ou os produtos, use “Editar”.</p>
             </div>
           ) : null}
 

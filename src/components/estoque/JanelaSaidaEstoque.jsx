@@ -10,6 +10,8 @@ import { MOTIVO_ACAO_MINIMO, chaveDeOperacao, custoPorUnidadeDeEstoque, rotuloDo
 import { ROTULO_STATUS_SAIDA, mensagemErroSaida, quantidadeDaLinhaSaida } from "@/lib/estoqueSaidasRegras";
 import { detalharSaidaEstoque, editarSaidaEstoque, excluirSaidaEstoque } from "@/services/estoqueSaidasService";
 import PreviaRecalculoExclusao from "@/components/estoque/PreviaRecalculoExclusao";
+import BotaoVoltar from "@/components/common/BotaoVoltar";
+import { invalidarEstoque } from "@/lib/invalidarEstoque";
 
 /** Chave do detalhe (prefixo `estoque`: o que invalida o estoque invalida o detalhe). */
 export const chaveDetalheSaida = (/** @type {string|null} */ empresaId, /** @type {string|null} */ id) => ["estoque", "saida", empresaId, id];
@@ -101,7 +103,7 @@ export default function JanelaSaidaEstoque({ saida, empresaId, podeSaida, onFech
   }, [saida?.acao, d, confirmada, podeSaida, id]);
 
   const atualizar = async () => {
-    await queryClient.invalidateQueries({ queryKey: ["estoque"] });
+    await invalidarEstoque(queryClient);
   };
 
   const abrirEdicao = () => {
@@ -152,7 +154,7 @@ export default function JanelaSaidaEstoque({ saida, empresaId, podeSaida, onFech
   if (modo === "editar") {
     rodape = (
       <>
-        <button type="button" className="tb-btn" onClick={() => setModo("ver")} disabled={enviando}>Voltar</button>
+        <BotaoVoltar onClick={() => setModo("ver")} disabled={enviando} testId="saida-voltar" />
         <button type="button" className="tb-btn tb-btn-green" onClick={salvarEdicao} disabled={enviando} data-testid="saida-salvar-edicao">
           {enviando ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
           {enviando ? "Salvando…" : "Salvar"}
@@ -162,7 +164,7 @@ export default function JanelaSaidaEstoque({ saida, empresaId, podeSaida, onFech
   } else if (modo === "excluir") {
     rodape = (
       <>
-        <button type="button" className="tb-btn" onClick={() => setModo("ver")} disabled={enviando}>Voltar</button>
+        <BotaoVoltar onClick={() => setModo("ver")} disabled={enviando} testId="saida-voltar" />
         <button type="button" className="tb-btn tb-btn-red" onClick={confirmarExclusao} disabled={enviando} data-testid="saida-confirmar-exclusao">
           {enviando ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
           {enviando ? "Excluindo…" : "Excluir saída"}
@@ -230,13 +232,13 @@ export default function JanelaSaidaEstoque({ saida, empresaId, podeSaida, onFech
               ) : null}
             </>
           ) : consulta.isLoading ? (
-            <p role="status" className="mt-2 text-[13px] text-[var(--mg-text-2,#475569)]" data-testid="saida-carregando">
+            <p role="status" className="mt-2 text-[13px] text-[var(--ds-texto-2)]" data-testid="saida-carregando">
               Carregando saída…
             </p>
           ) : null}
 
           {consulta.isError ? (
-            <p role="alert" className="mt-2 text-[13px] text-red-800" data-testid="saida-detalhe-erro">
+            <p role="alert" className="mt-2 text-[13px] text-[var(--ds-erro)]" data-testid="saida-detalhe-erro">
               {mensagemErroSaida(consulta.error, "Não foi possível abrir o detalhe da saída.")}{" "}
               <button type="button" className="underline" onClick={() => consulta.refetch()}>Tentar novamente</button>
             </p>
@@ -247,7 +249,7 @@ export default function JanelaSaidaEstoque({ saida, empresaId, podeSaida, onFech
               <SecaoForm titulo="Editar observação" />
               <AreaTexto label="Observação" value={observacao} onChange={setObservacao} testId="saida-edicao-observacao" />
               <AreaTexto label="Motivo da edição" value={motivo} onChange={setMotivo} required testId="saida-edicao-motivo" />
-              <p className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)]">Aqui só muda a observação. Para mudar o motivo, a data, os centros ou os produtos, use “Editar”.</p>
+              <p className="col-span-12 text-[12px] text-[var(--ds-texto-2)]">Aqui só muda a observação. Para mudar o motivo, a data, os centros ou os produtos, use “Editar”.</p>
             </div>
           ) : null}
 

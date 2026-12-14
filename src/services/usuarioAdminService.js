@@ -5,7 +5,7 @@
  * na UI usa login/email; o backend recusa com USUARIO_SELF_DEACTIVATE.
  */
 
-import { listUsuarios, listUsuariosPage, createUsuario, updateUsuario } from '@/apis/usuarios';
+import { listUsuarios, listUsuariosPage, createUsuario, updateUsuario, redefinirSenhaUsuario } from '@/apis/usuarios';
 import { ApiError, API_ERROR_CODES, isApiError } from '@/apis/_core/ApiError';
 
 /**
@@ -107,6 +107,14 @@ export const listarContasAcessoPagina = (opts = {}) =>
 export const criarContaAcesso = (dados) => createUsuario(dados);
 
 export const atualizarContaAcesso = (id, dados) => updateUsuario(id, dados);
+
+/**
+ * D-PROD-534 — o administrador redefine a senha de outra conta da organização.
+ * O servidor encerra as sessões daquela conta; a resposta não traz senha.
+ * @param {string} id
+ * @param {{ nova_senha: string, confirmacao_senha: string }} dados
+ */
+export const redefinirSenhaContaAcesso = (id, dados) => redefinirSenhaUsuario(id, dados);
 
 /**
  * @param {{ id?: string, email?: string, login?: string } | null | undefined} usuarioAtual

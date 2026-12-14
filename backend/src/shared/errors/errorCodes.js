@@ -354,7 +354,7 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   },
   PROCESSO_AREA_INVALIDO: {
     http: 422,
-    meaning: 'regra do processo na área recusada (details.reason: modelo_nao_encontrado | modelo_inativo | modelo_sem_etapas | tipo_inativo | area_nao_encontrada | area_inativa | area_outra_empresa | area_incompativel | area_sem_tamanho | area_trabalhada_invalida | area_trabalhada_varias | motivo_obrigatorio | cancelado; ATIVIDADES-D: concluido | data_futura | data_antes_inicio | quantidade_invalida | quantidade_passou_area (details.falta_ha) | etapa_feita | etapa_pulada | concluinte_duplicado | concluinte_nao_ultimo | pular_nao_pendente | motivo_pulo_obrigatorio | etapa_nao_feita | etapa_nao_pulada | inicio_depois_apontamento | area_trabalhada_abaixo_lancado; ATIVIDADES-E1: produto_nao_pedido | produtos_demais | produto_inexistente | produto_inativo | produto_quantidade_invalida | par_duplicado | operation_id_obrigatorio | data_com_produto | unidade (as da saída manual, details.indice); produtos previstos do planejamento, details.field produtos: produto_etapa_inexistente | produtos_previstos_demais | produto_repetido | produto_dose_invalida | produtos_etapa_feita | produtos_etapa_pulada (e produto_nao_pedido | produto_inexistente | produto_inativo, details.indice); ATIVIDADES-E2, details.field maquinas: maquina_nao_pedida | maquinas_demais | maquina_repetida | maquina_inexistente | maquina_inativa | maquina_natureza | maquina_sem_medidor | implemento_invalido | leitura_inicial_obrigatoria | leitura_inicial_automatica | leitura_final_invalida | leitura_passa_posterior (details.leitura_posterior, details.data_posterior) | salto_grande (details.uso, details.salto_maximo; confirmar_salto) | data_com_maquina; details.field mao_de_obra: mao_de_obra_nao_pedida | mao_de_obra_demais | pessoa_repetida | pessoa_inexistente | pessoa_inativa | pessoa_nao_funcionario | mao_de_obra_quantidade_invalida; details.etapa ou details.area dizem qual); nada foi gravado',
+    meaning: 'regra do processo na área recusada (details.reason: modelo_nao_encontrado | modelo_inativo | modelo_sem_etapas | tipo_inativo | area_nao_encontrada | area_inativa | area_outra_empresa | area_incompativel | area_sem_tamanho | area_trabalhada_invalida | area_trabalhada_varias | motivo_obrigatorio | cancelado; ATIVIDADES-D: concluido | data_futura | data_antes_inicio | quantidade_invalida | quantidade_passou_area (details.falta_ha) | etapa_feita | etapa_pulada | concluinte_duplicado | concluinte_nao_ultimo | pular_nao_pendente | motivo_pulo_obrigatorio | etapa_nao_feita | etapa_nao_pulada | inicio_depois_apontamento | area_trabalhada_abaixo_lancado; ATIVIDADES-E1: produto_nao_pedido | produtos_demais | produto_inexistente | produto_inativo | produto_quantidade_invalida | par_duplicado | operation_id_obrigatorio | data_com_produto | unidade (as da saída manual, details.indice); produtos previstos do planejamento, details.field produtos: produto_etapa_inexistente | produtos_previstos_demais | produto_repetido | produto_dose_invalida | produtos_etapa_feita | produtos_etapa_pulada (e produto_nao_pedido | produto_inexistente | produto_inativo, details.indice); ATIVIDADES-E2, details.field maquinas: maquina_nao_pedida | maquinas_demais | maquina_repetida | maquina_inexistente | maquina_inativa | maquina_natureza | maquina_sem_medidor | implemento_invalido | leitura_inicial_obrigatoria | leitura_inicial_menor_que_anterior (D-PROD-560: details.leitura_anterior, details.data_anterior) | maquina_sem_horas_indisponivel | leitura_final_invalida | leitura_passa_posterior (details.leitura_posterior, details.data_posterior) | salto_grande (details.uso, details.salto_maximo; confirmar_salto) | data_com_maquina; details.field mao_de_obra: mao_de_obra_nao_pedida | mao_de_obra_demais | pessoa_repetida | pessoa_inexistente | pessoa_inativa | pessoa_nao_funcionario | mao_de_obra_quantidade_invalida; D-PROD-560 (avulso Com áreas ou Sem áreas e em vários pastos): avulso_onde_invalido | avulso_centro_custo_nao_encontrado | avulso_centro_custo_inativo | avulso_sem_areas_indisponivel | avulso_areas_repetidas | avulso_area_sem_tamanho | avulso_quantidade_passou_areas | lote_manual_varios_pastos; details.etapa ou details.area dizem qual); nada foi gravado',
   },
   PROCESSO_AREA_ABERTO_CONFLITO: {
     http: 409,
@@ -888,6 +888,14 @@ export const BACKEND_ONLY_CODES = Object.freeze({
     meaning: 'ação restrita ao administrador da fazenda (Usuario.papel_tenant server-owned, ativo)',
   },
   USUARIO_INATIVO: { http: 403, meaning: 'conta desativada não altera dados (JWT antigo não basta)' },
+  // D-PROD-512 — exclusão de conta e de organização dentro do app.
+  CONTA_CONFIRMACAO_INVALIDA: { http: 422, meaning: 'confirmação da exclusão de conta ausente ou diferente da pedida; nada foi alterado' },
+  CONTA_ORGANIZACAO_NOME_INVALIDO: { http: 422, meaning: 'o nome da organização digitado não confere com o cadastrado; nada foi alterado' },
+  CONTA_ULTIMO_ADMINISTRADOR: { http: 409, meaning: 'único administrador ativo da organização não exclui a própria conta: transferir a administração ou excluir a organização' },
+  CONTA_APENAS_DONO: { http: 403, meaning: 'só o dono da organização pode excluí-la ou transferir a propriedade; nada foi alterado' },
+  CONTA_DONO_NAO_EXCLUI: { http: 409, meaning: 'o dono da organização não exclui a própria conta: transferir a propriedade ou excluir a organização' },
+  CONTA_DESTINO_INVALIDO: { http: 400, meaning: 'destino da transferência de propriedade inválido (a própria conta, inativa ou excluída); nada foi alterado' },
+  ADMIN_CLIENTE_EXCLUIDO: { http: 409, meaning: 'organização excluída pelo dono da organização não pode ser reativada pelo MAIKE Admin' },
   USUARIO_SENHA_ATUAL_INVALIDA: { http: 403, meaning: 'senha atual ausente ou incorreta para trocar a própria senha' },
   ADMIN_INDISPONIVEL: { http: 503, meaning: 'MAIKE Admin indisponível: configuração do servidor incompleta' },
   ADMIN_SESSAO_REQUIRED: { http: 401, meaning: 'sessão do MAIKE Admin ausente, expirada ou revogada' },
@@ -912,7 +920,12 @@ export const BACKEND_ONLY_CODES = Object.freeze({
     http: 400,
     meaning: 'asset visual reprovado (mime, tamanho ou conteúdo)',
   },
+  // MAIKE-ID-GLOBAL — leitura do número do lançamento (por número ou por entidade + id).
+  REGISTRO_GLOBAL_NOT_FOUND: { http: 404, meaning: 'número ou lançamento sem ID Global neste tenant' },
   INTERNAL_ERROR: { http: 500, meaning: 'erro não previsto' },
+  // Segurança HTTP: bloqueio de robôs/scrapers por User-Agent e limite de taxa.
+  ROBOT_BLOCKED: { http: 403, meaning: 'User-Agent de robô de IA ou scraper; a API é de uso interno do app' },
+  RATE_LIMITED: { http: 429, meaning: 'limite de requisições por minuto excedido (details.retry_after_segundos)' },
 });
 
 /**

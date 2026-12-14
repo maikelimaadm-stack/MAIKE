@@ -30,6 +30,7 @@ import { registrarAreaPastagemRoutes } from './modules/areas/areaPastagemRoutes.
 import { registrarAreaImportacaoRoutes } from './modules/areas/areaImportacaoRoutes.js';
 import { registrarMapGeographyRoutes } from './modules/mapGeography/mapGeographyRoutes.js';
 import { registrarUsuarioRoutes } from './modules/usuarios/usuarioRoutes.js';
+import { registrarContaRoutes } from './modules/conta/contaRoutes.js';
 import { registrarMarcaRoutes } from './modules/marcas/marcaRoutes.js';
 import { registrarUnidadeMedidaRoutes } from './modules/unidadesMedida/unidadeMedidaRoutes.js';
 import { registrarGrupoAtividadeRoutes } from './modules/gruposAtividade/grupoAtividadeRoutes.js';
@@ -82,22 +83,39 @@ import { registrarBebedouroHistoricoRoutes } from './modules/bebedourosHistorico
 import { registrarBebedouroSanidadeRoutes } from './modules/bebedourosSanidade/bebedouroSanidadeRoutes.js';
 import { registrarBebedouroAlertaRoutes } from './modules/bebedourosAlertas/bebedouroAlertaRoutes.js';
 import { registrarRegistroAnexoRoutes } from './modules/registrosAnexo/registroAnexoRoutes.js';
+import { registrarIdGlobalRoutes } from './modules/idGlobal/idGlobalRoutes.js';
 import { registrarArquivoUploadRoutes } from './modules/arquivos/arquivoUploadRoutes.js';
 import { registrarReferenciasRoutes } from './modules/referencias/referenciasRoutes.js';
 import { registrarCatalogoGlobalRoutes } from './modules/catalogoGlobal/catalogoGlobalRoutes.js';
 import { registrarAdminMaikeRoutes } from './modules/adminMaike/adminRoutes.js';
+import { registrarBloqueioDeRobos, registrarCabecalhosDeSeguranca, registrarLimiteDeTaxa } from './shared/http/segurancaHttp.js';
 import { reescreverUrlApiNativa } from '../../config/nativeApiPath.js';
 
+const CAMINHOS_CENSURADOS = [
+  'req.headers.authorization', 'req.headers.cookie', 'res.headers["set-cookie"]',
+  'req.body.senha', 'req.body.nova_senha', 'req.body.senha_atual', 'req.body.password', 'req.body.token',
+];
+const comRedacao = (logger) =>
+  logger === true ? { redact: { paths: CAMINHOS_CENSURADOS, censor: '[oculto]' } } : logger;
+
 /**
- * @param {{logger?: boolean|object}} [opcoes]
+ * @param {{logger?: boolean|object, limiteDeTaxa?: boolean, limiteDeTaxaGlobal?: number}} [opcoes]
  * @returns {Promise<import('fastify').FastifyInstance>}
  */
 export const construirApp = async (opcoes = {}) => {
   const app = Fastify({
-    logger: opcoes.logger ?? (env.nodeEnv !== 'test'),
+    // Nada de segredo em log: Authorization, cookies e senha saem censurados
+    // mesmo que alguém passe a registrar headers/corpo no futuro.
+    logger: comRedacao(opcoes.logger ?? (env.nodeEnv !== 'test')),
     // O `x-request-id` da requisição já é normalizado pelo requestContext; o
     // id interno do Fastify não é usado como correlation id de auditoria.
     disableRequestLogging: env.nodeEnv === 'test',
+    // Limite de corpo explícito (1 MiB, o padrão do Fastify); rotas que precisam
+    // de mais (upload, importação de áreas, ícones, tarefas) declaram `bodyLimit`.
+    bodyLimit: 1024 * 1024,
+    // Atrás da Vercel o IP do cliente vem em `x-forwarded-for` (a Vercel o
+    // sobrescreve); sem isso o limite de taxa veria só o IP do proxy.
+    trustProxy: true,
     // R4: strip de `/api/native` antes do lookup de rota (onRequest é tarde demais).
     rewriteUrl: (req) => reescreverUrlApiNativa(req.url),
     ajv: {
@@ -116,6 +134,15 @@ export const construirApp = async (opcoes = {}) => {
   });
 
   app.setErrorHandler(errorHandler);
+
+  // Segurança HTTP (antes de CORS e de qualquer rota): cabeçalhos, bloqueio de
+  // robôs de IA/scrapers por User-Agent e limite de taxa. Ver `segurancaHttp.js`.
+  registrarCabecalhosDeSeguranca(app);
+  registrarBloqueioDeRobos(app);
+  await registrarLimiteDeTaxa(app, {
+    ativo: opcoes.limiteDeTaxa ?? env.nodeEnv !== 'test',
+    maxGlobal: opcoes.limiteDeTaxaGlobal,
+  });
 
   // CORS antes de qualquer rota: o preflight precisa ser respondido mesmo em
   // caminho que exige autenticação — `OPTIONS` não carrega `Authorization`, e
@@ -212,6 +239,7 @@ export const construirApp = async (opcoes = {}) => {
   await app.register(registrarAreaImportacaoRoutes);
   await app.register(registrarMapGeographyRoutes);
   await app.register(registrarUsuarioRoutes);
+  await app.register(registrarContaRoutes);
   await app.register(registrarMarcaRoutes);
   await app.register(registrarUnidadeMedidaRoutes);
   await app.register(registrarGrupoAtividadeRoutes);
@@ -280,6 +308,7 @@ export const construirApp = async (opcoes = {}) => {
   await app.register(registrarBebedouroSanidadeRoutes);
   await app.register(registrarBebedouroAlertaRoutes);
   await app.register(registrarRegistroAnexoRoutes);
+  await app.register(registrarIdGlobalRoutes); // MAIKE-ID-GLOBAL: leitura do número de cada lançamento
   await app.register(registrarArquivoUploadRoutes);
   await app.register(registrarReferenciasRoutes);
   await app.register(registrarCatalogoGlobalRoutes);

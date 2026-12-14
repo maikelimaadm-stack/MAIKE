@@ -16,7 +16,8 @@ import React from "react";
  * @typedef {import("@/lib/nativo/topoNativoIos").ItemDeMenu} ItemDeMenu
  * @typedef {{ itens: ItemDeMenu[], aoEscolher: (id: string) => void, iconeDe?: (id: string) => React.ReactNode }} MobileShellMenu
  * @typedef {{ aberta: boolean, ativa: boolean, alternar: () => void }} MobileShellBusca
- * @typedef {{ listChrome: boolean, record: MobileShellRecord | null, menu?: MobileShellMenu | null, busca?: MobileShellBusca | null }} MobileShellState
+ * @typedef {{ rotulo: string, acao: "novo", aoTocar: () => void }} MobileShellAcaoDoTopo
+ * @typedef {{ listChrome: boolean, record: MobileShellRecord | null, menu?: MobileShellMenu | null, busca?: MobileShellBusca | null, acaoDoTopo?: MobileShellAcaoDoTopo | null }} MobileShellState
  */
 
 const noop = () => {};
@@ -34,7 +35,7 @@ export function MobileShellProvider({ children }) {
   const publish = React.useCallback((patch) => {
     setState((prev) => {
       const next = { ...prev, ...patch };
-      if (next.listChrome === prev.listChrome && next.record === prev.record && next.menu === prev.menu && next.busca === prev.busca) return prev;
+      if (next.listChrome === prev.listChrome && next.record === prev.record && next.menu === prev.menu && next.busca === prev.busca && next.acaoDoTopo === prev.acaoDoTopo) return prev;
       return next;
     });
   }, []);
@@ -142,4 +143,25 @@ export function usePublishBuscaDaTela(busca) {
     publish({ busca: { aberta, ativa, alternar: () => atual.current?.alternar() } });
     return () => publish({ busca: null });
   }, [publish, existe, aberta, ativa]);
+}
+
+/**
+ * D-PROD-568 — o botão de ação da tela aberta no cabeçalho do celular (ex.: o "+" de "Nova atividade" na tela
+ * Atividades, que não é uma lista do motor). No iPhone a barra do sistema o desenha pelo `data-topo-simbolo`.
+ * `null` = a tela não tem o botão agora. O toque lê a versão atual pelo ref.
+ *
+ * @param {{ rotulo: string, acao: "novo", aoTocar: () => void } | null} acao
+ */
+export function usePublishAcaoDoTopo(acao) {
+  const { publish } = React.useContext(MobileShellContext);
+  const atual = React.useRef(acao);
+  atual.current = acao;
+  const rotulo = acao?.rotulo ?? "";
+  const tipo = acao?.acao ?? "novo";
+
+  React.useEffect(() => {
+    if (!rotulo) return undefined;
+    publish({ acaoDoTopo: { rotulo, acao: tipo, aoTocar: () => atual.current?.aoTocar() } });
+    return () => publish({ acaoDoTopo: null });
+  }, [publish, rotulo, tipo]);
 }

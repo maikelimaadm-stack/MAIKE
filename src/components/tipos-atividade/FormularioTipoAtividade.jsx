@@ -140,14 +140,14 @@ export default function FormularioTipoAtividade({
           <input type="text" readOnly value={grupoLabel.toUpperCase()} className={B1_FIELD_CTL_CLS} />
         ) : (
           <B1Select
-            value={formData.grupo_atividade_id || SELECT_EMPTY}
+            value={formData.grupo_atividade_id || ""}
             onChange={(e) =>
               handleChange("grupo_atividade_id", e.target.value === SELECT_EMPTY ? "" : e.target.value)
             }
             className={B1_FIELD_CTL_CLS}
             aria-label="Grupo"
           >
-            <option value={SELECT_EMPTY}>SELECIONE</option>
+            <option value="">SELECIONE</option>
             {grupos.map((grupo) => (
               <option key={grupo.id} value={grupo.id}>
                 {String(grupo.nome_grupo || "").toUpperCase()}
@@ -225,7 +225,7 @@ export default function FormularioTipoAtividade({
           locked={readOnly}
           disabled={readOnly || isSubmitting}
           error={invalidFields.includes("dias_carencia") ? erroDosDiasDeCarencia(formData.dias_carencia) || undefined : undefined}
-          dica={<p className="mt-1 px-1 text-[12px] text-[var(--mg-text-2,#475569)]">de 1 a 365 dias</p>}
+          dica={<p className="mt-1 px-1 text-[12px] text-[var(--ds-texto-2)]">de 1 a 365 dias</p>}
         >
           <input
             type="text"

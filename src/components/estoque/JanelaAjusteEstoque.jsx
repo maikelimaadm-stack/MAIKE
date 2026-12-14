@@ -10,6 +10,8 @@ import { MOTIVO_ACAO_MINIMO, chaveDeOperacao } from "@/lib/estoqueEntradasRegras
 import { ROTULO_STATUS_AJUSTE, ROTULO_TIPO_AJUSTE, SEM_DIFERENCA, formatarDiferenca, mensagemErroAjuste } from "@/lib/estoqueAjustesRegras";
 import { detalharAjusteEstoque, editarAjusteEstoque, excluirAjusteEstoque } from "@/services/estoqueAjustesService";
 import PreviaRecalculoExclusao from "@/components/estoque/PreviaRecalculoExclusao";
+import BotaoVoltar from "@/components/common/BotaoVoltar";
+import { invalidarEstoque } from "@/lib/invalidarEstoque";
 
 /** Chave do detalhe (prefixo `estoque`: o que invalida o estoque invalida o detalhe). */
 export const chaveDetalheAjuste = (/** @type {string|null} */ empresaId, /** @type {string|null} */ id) => ["estoque", "ajuste", empresaId, id];
@@ -100,7 +102,7 @@ export default function JanelaAjusteEstoque({ ajuste, empresaId, podeAjuste, onF
   }, [ajuste?.acao, d, confirmado, podeAjuste, id]);
 
   const atualizar = async () => {
-    await queryClient.invalidateQueries({ queryKey: ["estoque"] });
+    await invalidarEstoque(queryClient);
   };
 
   const abrirEdicao = () => {
@@ -151,7 +153,7 @@ export default function JanelaAjusteEstoque({ ajuste, empresaId, podeAjuste, onF
   if (modo === "editar") {
     rodape = (
       <>
-        <button type="button" className="tb-btn" onClick={() => setModo("ver")} disabled={enviando}>Voltar</button>
+        <BotaoVoltar onClick={() => setModo("ver")} disabled={enviando} testId="ajuste-voltar" />
         <button type="button" className="tb-btn tb-btn-green" onClick={salvarEdicao} disabled={enviando} data-testid="ajuste-salvar-edicao">
           {enviando ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
           {enviando ? "Salvando…" : "Salvar"}
@@ -161,7 +163,7 @@ export default function JanelaAjusteEstoque({ ajuste, empresaId, podeAjuste, onF
   } else if (modo === "excluir") {
     rodape = (
       <>
-        <button type="button" className="tb-btn" onClick={() => setModo("ver")} disabled={enviando}>Voltar</button>
+        <BotaoVoltar onClick={() => setModo("ver")} disabled={enviando} testId="ajuste-voltar" />
         <button type="button" className="tb-btn tb-btn-red" onClick={confirmarExclusao} disabled={enviando} data-testid="ajuste-confirmar-exclusao">
           {enviando ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
           {enviando ? "Excluindo…" : "Excluir ajuste"}
@@ -241,13 +243,13 @@ export default function JanelaAjusteEstoque({ ajuste, empresaId, podeAjuste, onF
               ) : null}
             </>
           ) : consulta.isLoading ? (
-            <p role="status" className="mt-2 text-[13px] text-[var(--mg-text-2,#475569)]" data-testid="ajuste-carregando">
+            <p role="status" className="mt-2 text-[13px] text-[var(--ds-texto-2)]" data-testid="ajuste-carregando">
               Carregando ajuste…
             </p>
           ) : null}
 
           {consulta.isError ? (
-            <p role="alert" className="mt-2 text-[13px] text-red-800" data-testid="ajuste-detalhe-erro">
+            <p role="alert" className="mt-2 text-[13px] text-[var(--ds-erro)]" data-testid="ajuste-detalhe-erro">
               {mensagemErroAjuste(consulta.error, "Não foi possível abrir o detalhe do ajuste.")}{" "}
               <button type="button" className="underline" onClick={() => consulta.refetch()}>Tentar novamente</button>
             </p>
@@ -258,7 +260,7 @@ export default function JanelaAjusteEstoque({ ajuste, empresaId, podeAjuste, onF
               <SecaoForm titulo="Editar observação" />
               <AreaTexto label="Observação" value={observacao} onChange={setObservacao} testId="ajuste-edicao-observacao" />
               <AreaTexto label="Motivo da edição" value={motivo} onChange={setMotivo} required testId="ajuste-edicao-motivo" />
-              <p className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)]">A contagem e os centros não mudam: para corrigir, exclua o ajuste e faça outra contagem.</p>
+              <p className="col-span-12 text-[12px] text-[var(--ds-texto-2)]">A contagem e os centros não mudam: para corrigir, exclua o ajuste e faça outra contagem.</p>
             </div>
           ) : null}
 

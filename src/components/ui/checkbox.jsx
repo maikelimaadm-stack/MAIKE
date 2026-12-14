@@ -4,8 +4,9 @@ import { Check } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
-const Checkbox = React.forwardRef(({ className, ...props }, ref) => (
+const Checkbox = React.forwardRef(/** @param {React.ComponentPropsWithoutRef<typeof CheckboxPrimitive.Root>} props @param {React.ForwardedRef<React.ElementRef<typeof CheckboxPrimitive.Root>>} ref */ ({ className, ...props }, ref) => (
   <CheckboxPrimitive.Root
+    data-ds-interaction="button"
     ref={ref}
     className={cn(
       "ds-check peer h-4 w-4 shrink-0 rounded-sm border border-primary shadow focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground",

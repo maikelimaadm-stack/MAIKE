@@ -47,8 +47,11 @@ const METODOS = Object.freeze(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS
  *
  * `Authorization` é obrigatório: sem ele o preflight recusa a sessão nativa
  * inteira e o sintoma aparece como "erro de rede" na tela, sem pista nenhuma.
+ *
+ * `x-maike-aparelho` (MAIKE-ID-GLOBAL): o UUID do aparelho, só rastreabilidade
+ * do lançamento; não é tenant nem credencial (ver `shared/request/requestContext.js`).
  */
-const HEADERS_PERMITIDOS = Object.freeze(['Content-Type', 'Authorization', 'Accept', 'x-request-id']);
+const HEADERS_PERMITIDOS = Object.freeze(['Content-Type', 'Authorization', 'Accept', 'x-request-id', 'x-maike-aparelho']);
 
 /**
  * A origin está na allowlist?

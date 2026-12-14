@@ -173,14 +173,14 @@ export default function FormularioEstacao({
           <input type="text" readOnly value={rotuloTipoEstacao(formData.tipo)} className={B1_FIELD_CTL_CLS} />
         ) : (
           <B1Select
-            value={formData.tipo || SELECT_EMPTY}
+            value={formData.tipo || ""}
             onChange={(/** @type {React.ChangeEvent<HTMLSelectElement>} */ e) =>
               handleChange("tipo", e.target.value === SELECT_EMPTY ? "" : e.target.value)
             }
             className={B1_FIELD_CTL_CLS}
             aria-label="Situação do capim"
           >
-            <option value={SELECT_EMPTY}>SELECIONE</option>
+            <option value="">SELECIONE</option>
             {TIPOS_ESTACAO.map((t) => (
               <option key={t.value} value={t.value}>
                 {t.label}

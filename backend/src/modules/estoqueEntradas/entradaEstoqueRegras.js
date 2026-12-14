@@ -7,7 +7,7 @@
  */
 import { resolverUnidade } from '../produtos/produtoUnidadesConversao.js';
 import { AppError } from '../../shared/errors/AppError.js';
-import { CASAS_CUSTO, CASAS_QUANTIDADE, arredondar, dec } from '../financeiro/decimalFinanceiro.js';
+import { CASAS_CUSTO, CASAS_CUSTO_UNITARIO, CASAS_QUANTIDADE, arredondar, dec } from '../financeiro/decimalFinanceiro.js';
 import { invalido, textoDoCorpo } from '../gestao/gestaoComum.js';
 import { diaDoCorpo } from '../patrimonio/patrimonioComum.js';
 
@@ -42,6 +42,8 @@ const TAMANHO_LOTE = 64;
 export const MAX_ITENS = 50;
 
 export const PADRAO_DECIMAL = /^\d{1,10}(\.\d{1,4})?$/;
+/** D-PROD-552: o custo unitário aceita até 8 casas (DECIMAL(18,8)); a quantidade continua com 4 (`PADRAO_DECIMAL`). */
+export const PADRAO_CUSTO = /^\d{1,10}(\.\d{1,8})?$/;
 export const PADRAO_OPERATION_ID = /^[A-Za-z0-9_.:-]{8,128}$/;
 const DECIMAIS_DO_CORPO = Object.freeze(['quantidade', 'custo_unitario']);
 
@@ -87,11 +89,11 @@ export const conferirCustoZero = (p) => {
   }
 };
 
-const decimalDoCorpo = (valor, campo, indice) => {
-  if (typeof valor !== 'string' || !PADRAO_DECIMAL.test(valor)) {
+const decimalDoCorpo = (valor, campo, indice, padrao = PADRAO_DECIMAL, casas = CASAS_QUANTIDADE) => {
+  if (typeof valor !== 'string' || !padrao.test(valor)) {
     throw invalido(`${campo} tem formato inválido`, { field: campo, reason: 'formato', indice });
   }
-  return dec(valor).toFixed(CASAS_QUANTIDADE);
+  return dec(valor).toFixed(casas);
 };
 
 const idOpcional = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
@@ -119,7 +121,7 @@ export const normalizarCriacao = (corpo) => {
     it.unidade = it.unidade.trim().toUpperCase();
     const quantidade = decimalDoCorpo(it.quantidade, 'quantidade', indice);
     if (!dec(quantidade).gt(0)) throw new AppError('ENTRADA_ESTOQUE_INVALIDA', 'a quantidade deve ser maior que zero; nada foi gravado', { details: { field: 'quantidade', reason: 'quantidade_zero', indice } });
-    const custo = decimalDoCorpo(it.custo_unitario, 'custo_unitario', indice);
+    const custo = decimalDoCorpo(it.custo_unitario, 'custo_unitario', indice, PADRAO_CUSTO, CASAS_CUSTO_UNITARIO);
     const custo_zero = it.custo_zero === true;
     conferirCustoZero({ custo_unitario: custo, custo_zero });
     const lote = textoDoCorpo(it.lote_fabricante, 'lote_fabricante') ?? null;
@@ -227,7 +229,8 @@ export const mesmaVersaoFisica = (atual, linhas, nova) => {
 
 /**
  * Quantidade e custo na unidade de ESTOQUE do Produto (kg, ou L). SACO usa o peso do saco do Produto;
- * o custo da camada é o custo por unidade informada ÷ fator, em `CASAS_CUSTO`.
+ * o custo da camada é o custo por unidade informada ÷ fator, em `CASAS_CUSTO_UNITARIO` (8, D-PROD-552); o total da
+ * linha continua em `CASAS_CUSTO` (4).
  * @param {{ unidade: string, quantidade: string, custo_unitario: string }} item
  * @param {{ unidade_principal_estoque: string, peso_por_saco_kg: any }} produto
  */
@@ -239,7 +242,7 @@ export const efeitoDoItem = (item, produto) => {
   });
   const fator = r.fator;
   const quantidadeEstoque = r.quantidadeEstoque(item.quantidade);
-  const custoKg = r.custoEstoque(item.custo_unitario, CASAS_CUSTO);
+  const custoKg = r.custoEstoque(item.custo_unitario, CASAS_CUSTO_UNITARIO);
   const valorTotal = arredondar(dec(item.quantidade).times(dec(item.custo_unitario)), CASAS_CUSTO);
   return { fator, quantidadeEstoque, custoKg, valorTotal };
 };

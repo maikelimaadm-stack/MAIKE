@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
-import { getCurrentUser, listarPermissoes, permissaoDoUsuario, ehAdministrador } from "@/services/sessionService";
+import { getCurrentUser, ehAdministrador } from "@/services/sessionService";
 import { listEmpresas, configurarVisualizacaoRebanhoEmpresa } from "@/services/empresaService";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Info, Layers, Lock } from "lucide-react";
 import { toast } from "sonner";
 import GerenciadorIcones from "../components/configuracoes/GerenciadorIcones";
 import CadastroWorkspace from "@/components/cadastro/CadastroWorkspace";
@@ -36,15 +36,9 @@ export default function ConfiguracoesGerais() {
     };
   }, []);
 
-  const { data: currentUser = null } = useQuery({
+  const { data: currentUser = null, isPending: usuarioCarregando } = useQuery({
     queryKey: ['configuracoes-gerais-user'],
     queryFn: () => getCurrentUser(),
-    staleTime: 5 * 60 * 1000
-  });
-
-  const { data: permissoes = [] } = useQuery({
-    queryKey: ['configuracoes-gerais-permissoes'],
-    queryFn: () => listarPermissoes(),
     staleTime: 5 * 60 * 1000
   });
 
@@ -55,12 +49,6 @@ export default function ConfiguracoesGerais() {
   });
 
   // A regra de admin vive no service: era a mesma linha aqui e no Layout.
-  const permissaoAtual = useMemo(
-    () => permissaoDoUsuario(permissoes, currentUser?.email),
-    [permissoes, currentUser?.email]
-  );
-  void permissaoAtual;
-
   const isAdmin = ehAdministrador(currentUser);
 
   const empresaAtual = useMemo(() => {
@@ -94,6 +82,15 @@ export default function ConfiguracoesGerais() {
     },
   });
 
+  // D-PROD-539: enquanto o usuário não chega, nada de "Acesso restrito" piscando para o administrador.
+  if (usuarioCarregando) {
+    return (
+      <CadastroWorkspace mode="list" title="Configurações Gerais" subtitle="Carregando…">
+        {null}
+      </CadastroWorkspace>
+    );
+  }
+
   if (!isAdmin) {
     return (
       <CadastroWorkspace
@@ -101,14 +98,20 @@ export default function ConfiguracoesGerais() {
         title="Configurações Gerais"
         subtitle="Acesso restrito a administradores."
       >
-        <Card className="shadow-sm border-amber-200 bg-amber-50">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm text-amber-900">Acesso restrito</CardTitle>
-            <CardDescription className="text-xs text-amber-700">
-              As configurações do sistema são exibidas apenas para administrador.
-            </CardDescription>
-          </CardHeader>
-        </Card>
+        {/* D-PROD-555: aviso numa linha da lista agrupada, nas cores do tema (sem caixa âmbar). */}
+        <div className="mk-fm mx-auto w-full max-w-2xl">
+          <section className="mk-fm__secao" aria-label="Acesso restrito">
+            <div className="mk-fm__grupo">
+              <div className="mk-fm__linha" style={{ cursor: "default" }}>
+                <span className="mk-fm__icone" aria-hidden="true"><Lock /></span>
+                <span className="mk-fm__textos">
+                  <span className="mk-fm__nome">Acesso restrito</span>
+                  <span className="mk-fm__sub">As configurações do sistema são exibidas apenas para administrador.</span>
+                </span>
+              </div>
+            </div>
+          </section>
+        </div>
       </CadastroWorkspace>
     );
   }
@@ -119,22 +122,20 @@ export default function ConfiguracoesGerais() {
       title="Configurações Gerais"
       subtitle="Ícones e parâmetros do Mapa Geral."
     >
-      <div className="space-y-4 h-full overflow-y-auto">
+      {/* D-PROD-555: a tela é uma lista de ajustes em grupos (cartão arredondado, linhas finas), nas cores do tema. */}
+      <div className="mk-fm mx-auto h-full w-full max-w-2xl overflow-y-auto">
         <section
-          className="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-950"
+          className="mk-fm__secao"
+          aria-label="Organização do rebanho no mapa"
           data-testid="config-visualizacao-rebanho"
         >
-          <div className="space-y-1 p-4 pb-3">
-            <h2 className="text-sm font-semibold leading-none tracking-tight text-slate-900 dark:text-slate-100">
-              Organização do rebanho no mapa
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+          <div className="mk-fm__titulo">Organização do rebanho no mapa</div>
+          <div className="mk-fm__grupo p-3 space-y-2">
+            <p className="text-xs text-[var(--ds-texto-fraco)]">
               Define como os animais de cada pasto são agrupados na consulta do mapa
               {empresaAtual?.apelido || empresaAtual?.nome ? ` (${empresaAtual.apelido || empresaAtual.nome})` : ""}.
               Altera somente a apresentação visual, sem mudar saldos ou registros.
             </p>
-          </div>
-          <div className="space-y-2 p-4 pt-0">
             {!online ? (
               <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/30 dark:text-amber-100" data-testid="config-visualizacao-offline">
                 Sem internet: a visualização atual sincronizada continua valendo para consulta; conecte-se para alterar.
@@ -179,32 +180,35 @@ export default function ConfiguracoesGerais() {
           </div>
         </section>
 
-        <GerenciadorIcones />
+      <GerenciadorIcones />
 
-        <Card className="shadow-sm">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm">Regras de Ícones Mistos</CardTitle>
-            <CardDescription className="text-xs">Configure ícones para áreas com múltiplas categorias</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="bg-amber-50 border border-amber-200 rounded p-3 mb-3">
-              <div className="text-xs font-semibold text-amber-900 mb-1">Como funciona</div>
-              <div className="text-[10px] text-amber-700 space-y-1">
-                <p>Quando há múltiplos lotes de categorias diferentes na mesma área, o sistema agrupa e mostra o total de cabeças.</p>
-                <p>O ícone exibido será o configurado com a categoria <strong>MISTO</strong> na seção Gerenciar Ícones acima.</p>
-                <p>No gerenciador acima, adicione um ícone do tipo Lote com categoria MISTO.</p>
-              </div>
+      <section className="mk-fm__secao" aria-label="Regras de Ícones Mistos">
+        <div className="mk-fm__titulo">Regras de Ícones Mistos</div>
+        <div className="mk-fm__grupo">
+          <div className="mk-fm__linha" style={{ cursor: "default", alignItems: "flex-start" }}>
+            <span className="mk-fm__icone" aria-hidden="true"><Info /></span>
+            <div className="mk-fm__textos">
+              <span className="mk-fm__nome">Como funciona</span>
+            <div className="mk-fm__sub mt-1 space-y-1">
+              <p>Quando há múltiplos lotes de categorias diferentes na mesma área, o sistema agrupa e mostra o total de cabeças.</p>
+              <p>O ícone <strong>MISTO</strong> sai pronto do próprio sistema, pelo sexo e pela faixa de idade da Categoria de Manejo de cada lote.</p>
+              <p>Não é preciso cadastrar nada no gerenciador acima: o ícone do lote não é mais cadastrado lá.</p>
             </div>
-
-            <div className="bg-blue-50 border border-blue-200 rounded p-3">
-              <div className="text-xs font-semibold text-blue-900 mb-2">Exemplo de uso</div>
-              <div className="text-[10px] text-blue-700 space-y-1">
+            </div>
+          </div>
+          <div className="mk-fm__linha" style={{ cursor: "default", alignItems: "flex-start" }}>
+            <span className="mk-fm__icone" aria-hidden="true"><Layers /></span>
+            <div className="mk-fm__textos">
+              <span className="mk-fm__nome">Exemplo de uso</span>
+              <div className="mk-fm__sub mt-1 space-y-1">
                 <p>Área com 50 Bezerros + 30 Vacas = mostra 80 cabeças com ícone MISTO.</p>
                 <p>Área com apenas 100 Bois = mostra 100 cabeças com o ícone específico de Boi.</p>
               </div>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </div>
+        <p className="mk-fm__explica">Configure ícones para áreas com múltiplas categorias</p>
+      </section>
       </div>
     </CadastroWorkspace>
   );

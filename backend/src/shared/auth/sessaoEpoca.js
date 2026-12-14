@@ -34,6 +34,25 @@ export const revogarSessoesUsuario = async (tx, clienteId, usuarioId) => {
 };
 
 /**
+ * D-PROD-534 — avança a época da conta SÓ se ela ainda é a do token que pediu
+ * (CAS) e a conta está ativa. Serve para encerrar as OUTRAS sessões e assinar,
+ * com a época devolvida, o token deste aparelho. Se outra revogação passou na
+ * frente, devolve `null`: quem chama recusa (401) e nenhum token novo nasce de
+ * uma sessão que já morreu. Chamar DENTRO da transação.
+ * @param {{ $queryRaw: Function }} tx
+ * @param {string} clienteId
+ * @param {string} usuarioId
+ * @param {number} epocaDaSessao a época que o token carrega
+ * @returns {Promise<number|null>} época nova, ou null
+ */
+export const avancarEpocaDaSessaoAtual = async (tx, clienteId, usuarioId, epocaDaSessao) => {
+  const linhas = await tx.$queryRaw`UPDATE "Usuario" SET "sessao_epoca" = COALESCE("sessao_epoca", 0) + 1
+    WHERE "id" = ${usuarioId} AND "cliente_id" = ${clienteId} AND "ativo" = true
+      AND COALESCE("sessao_epoca", 0) = ${epocaDaSessao} RETURNING "sessao_epoca"`;
+  return linhas.length === 1 ? linhas[0].sessao_epoca : null;
+};
+
+/**
  * Encerra todas as sessões da fazenda. Chamar DENTRO da transação da suspensão.
  * @param {{ $queryRaw: Function }} tx
  * @param {string} clienteId

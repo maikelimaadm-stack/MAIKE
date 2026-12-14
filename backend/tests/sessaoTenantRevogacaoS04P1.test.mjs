@@ -254,6 +254,12 @@ describe('S04-P1 mudanças sensíveis da conta', () => {
     assert.equal(await statusDe(f.tokAdm), 200, 'admin não perde a própria sessão');
     assert.equal(await statusDe(tokOutro), 200, 'outro tenant segue');
 
+    // D-PROD-534: a senha definida pelo administrador é provisória (troca no próximo acesso).
+    const etapa = await login({ login: f.comum.login, senha: 'definida-pelo-admin-1' });
+    assert.equal(etapa.json().troca_senha_obrigatoria, true);
+    // Aqui o caso é o script de reset: a pendência sai pelo banco para ter uma sessão normal antes dele.
+    await prisma().usuario.update({ where: { id: f.comum.id }, data: { troca_senha_pendente: false } });
+
     // Script operacional de reset (núcleo exportado, banco local).
     const tokAntesReset = await tokenDe({ login: f.comum.login, senha: 'definida-pelo-admin-1' });
     await redefinirSenhaPorLogin(prisma(), { login: f.comum.login, novaSenha: 'via-script-reset-1' });

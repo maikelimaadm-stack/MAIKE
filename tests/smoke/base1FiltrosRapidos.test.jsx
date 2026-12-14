@@ -69,17 +69,23 @@ describe("FiltrosRapidos", () => {
     expect(filtro.op).toBe("");
   });
 
-  it("pílula ativa mostra o valor e o ✕ tira o filtro", () => {
+  it("pílula ativa mostra só o nome do filtro (D-PROD-564) e o ✕ tira o filtro", () => {
     const onFilterChange = vi.fn();
     render(<Tela onFilterChange={onFilterChange} filters={{ sexo: { op: "", v1: "", v2: "", valores: new Set(["Macho"]) } }} />);
-    expect(screen.getByText("Macho")).toBeTruthy();
+    const pilula = screen.getByRole("button", { name: "Sexo: filtrado" });
+    expect(pilula.textContent).toBe("Sexo");
+    expect(screen.queryByText("Macho")).toBeNull();
+    // o valor continua ao passar o mouse
+    expect(pilula.getAttribute("title")).toBe("Sexo: Macho");
     fireEvent.click(screen.getByRole("button", { name: "Tirar filtro de Sexo" }));
     expect(onFilterChange).toHaveBeenCalledWith("sexo", null);
   });
 
-  it("coluna filtrada por outro caminho também ganha pílula, com a condição em palavras", () => {
+  it("coluna filtrada por outro caminho também ganha pílula; a condição em palavras fica no título (D-PROD-564)", () => {
     render(<Tela filters={{ peso: { op: "mai", v1: "15", v2: "", valores: null } }} />);
-    expect(screen.getByText("é maior do que 15")).toBeTruthy();
+    const pilula = screen.getByRole("button", { name: "Peso: filtrado" });
+    expect(pilula.textContent).toBe("Peso");
+    expect(pilula.getAttribute("title")).toBe("Peso: é maior do que 15");
   });
 
   it("a condição fica dentro da janela do filtro: escolher, digitar e aplicar (D-PROD-164)", () => {
@@ -89,7 +95,8 @@ describe("FiltrosRapidos", () => {
     fireEvent.click(screen.getByRole("option", { name: "Peso" }));
     fireEvent.click(screen.getByRole("button", { name: /^Peso/ }));
     fireEvent.click(screen.getByRole("combobox", { name: "Condição" }));
-    fireEvent.click(screen.getByRole("option", { name: "É maior do que" }));
+    // D-PROD-564: a condição abre o menu suspenso padrão
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "É maior do que" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Pesquisar" }), { target: { value: "15" } });
     expect(screen.getByText("2 de 3 registros")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Aplicar" }));

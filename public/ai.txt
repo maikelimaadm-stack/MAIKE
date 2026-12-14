@@ -1,0 +1,3 @@
+# Uso por IA: não permitido (treino, indexação para IA, resumo, extração).
+User-Agent: *
+Disallow: /

@@ -1079,6 +1079,14 @@
   background: transparent;
 }
 
+/* D-PROD-527: no toque o ajuste de largura não funciona (só mouse) e o `touch-action: none` prendia o arrasto
+   para o lado começado no cabeçalho. */
+@media (pointer: coarse) {
+  .cadastro-b1 .mg-grid-resize-handle {
+    display: none;
+  }
+}
+
 /* Sem barra verde de arrasto — handle invisível (cursor col-resize permanece) */
 .cadastro-b1 .mg-grid thead th:hover .mg-grid-resize-handle,
 .cadastro-b1 .mg-grid-resize-handle:hover,
@@ -1818,9 +1826,11 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  /* D-PROD-524: a rolagem da tabela não passa para a página nem para o voltar do navegador (a tela "saía para o lado"). */
   .cadastro-b1--full-page .mg-shell--fill > .mg-shell__body .mg-grid-wrap,
   .cadastro-b1--full-page .mg-grid-wrap {
     overflow-x: auto;
+    overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
   }
 
@@ -3631,10 +3641,11 @@ body.b1-tela .b1-fr-periodo .b1-fr-periodo__in:not(#mk-a):not(#mk-b) {
   font: inherit;
   outline: 0;
 }
-body.b1-tela .b1-fr-periodo .b1-fr-periodo__in:focus:not(#mk-a):not(#mk-b) {
-  border-color: #5acbe9 !important;
+/* D-PROD-568: o campo é o B1DatePicker (a caixa é o contêiner dele, com o texto e o ícone do calendário dentro). */
+body.b1-tela .b1-fr-periodo .b1-fr-periodo__in:focus-within:not(#mk-a):not(#mk-b) {
+  border-color: var(--ds-acento) !important;
 }
-body.b1-tela .b1-fr-periodo .b1-fr-periodo__in[aria-invalid="true"]:not(#mk-a):not(#mk-b) {
+body.b1-tela .b1-fr-periodo .b1-fr-periodo__in:has([aria-invalid="true"]):not(#mk-a):not(#mk-b) {
   border-color: var(--ds-erro) !important;
 }
 body.b1-tela .b1-fr-periodo__erro {

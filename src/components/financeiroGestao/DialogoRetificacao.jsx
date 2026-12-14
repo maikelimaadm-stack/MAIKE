@@ -105,10 +105,10 @@ export default function DialogoRetificacao({ empresaId, direcao, mudaEstoque, me
         <div className="min-w-0 space-y-3">
           {conteudo}
           {ativo && carregando ? (
-            <p className="text-[12px] text-[var(--mg-text-2,#475569)]" data-testid="retificacao-lotes-carregando">Carregando os lotes dos produtos…</p>
+            <p className="text-[12px] text-[var(--ds-texto-2)]" data-testid="retificacao-lotes-carregando">Carregando os lotes dos produtos…</p>
           ) : null}
           {ativo && !carregando && falhou ? (
-            <p className="text-[12px] text-amber-800" role="status" data-testid="retificacao-lotes-falhou">
+            <p className="text-[12px] text-[var(--ds-aviso-texto)]" role="status" data-testid="retificacao-lotes-falhou">
               Não foi possível ler os lotes agora. Ao salvar, o servidor confere: produto com lote precisa do lote na correção.
             </p>
           ) : null}

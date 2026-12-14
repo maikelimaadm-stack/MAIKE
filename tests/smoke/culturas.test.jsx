@@ -9,7 +9,7 @@
  * chama o comando idempotente do servidor.
  */
 import React from "react";
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach, onTestFinished } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, fireEvent, waitFor, cleanup, within } from "@testing-library/react";
 
@@ -34,6 +34,11 @@ vi.mock("@/services/culturaCadastroService", async (importOriginal) => ({
 }));
 
 const sessao = vi.hoisted(() => ({ empresaId: /** @type {string|null} */ ("emp-1") }));
+vi.mock("@/services/sessionService", async (importOriginal) => ({
+  ...(await importOriginal()),
+  getCurrentUser: vi.fn(async () => ({ login: "dono@exemplo.test", nome: "DONO", administrador_fazenda: true })),
+  carregarPermissaoEfetiva: vi.fn(async () => null),
+}));
 vi.mock("@/hooks/useGestaoSessao", async (importOriginal) => ({
   ...(await importOriginal()),
   useEmpresaRealSelecionadaId: () => sessao.empresaId,
@@ -117,7 +122,7 @@ describe("CULT-FORM — formulário de cultura", () => {
     const { form } = montar();
     fireEvent.click(within(form).getByRole("combobox", { name: /Tipo/ }));
     const opcoes = (await screen.findAllByRole("option")).map((o) => o.textContent.trim());
-    expect(opcoes).toEqual(["SELECIONE", "PASTAGEM", "CAPINEIRA", "LAVOURA", "SILAGEM"]);
+    expect(opcoes).toEqual(["PASTAGEM", "CAPINEIRA", "LAVOURA", "SILAGEM"]);
   });
 
   it("CULT-FORM-3 — no novo, só nome e tipo são obrigatórios (o código é automático)", async () => {
@@ -266,8 +271,20 @@ describe("CULT-PAGE — tela de culturas", () => {
   it("CULT-PAGE-2 — \"Incluir lista de referência\" chama o comando da fazenda e avisa quantas entraram", async () => {
     servico.listarCulturas.mockResolvedValue([]);
     servico.incluirListaReferencia.mockResolvedValue({ criadas: 11, ja_existiam: 0, culturas: [] });
+    // D-PROD-568: o toque pergunta antes (sem o host do App, o `window.confirm`); "não" não grava.
+    const confirmarOriginal = window.confirm;
+    let resposta = false;
+    window.confirm = () => resposta;
+    onTestFinished(() => {
+      window.confirm = confirmarOriginal;
+    });
     await renderizar();
-    fireEvent.click(await screen.findByTestId("culturas-lista-referencia"));
+    expect((await screen.findByTestId("culturas-lista-referencia")).getAttribute("title")).toBeNull();
+    fireEvent.click(screen.getByTestId("culturas-lista-referencia"));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(servico.incluirListaReferencia).not.toHaveBeenCalled();
+    resposta = true;
+    fireEvent.click(screen.getByTestId("culturas-lista-referencia"));
     await waitFor(() => expect(servico.incluirListaReferencia).toHaveBeenCalledWith("emp-1"));
     await waitFor(() =>
       expect(notify.notifySuccess).toHaveBeenCalledWith("Lista de referência incluída", "11 culturas incluídas."),

@@ -83,11 +83,11 @@ export default function PerfilFinanceiroPainel({ catalogo, perfilAtual = null, p
             onChange={setLocale}
             options={catalogo.locales.map((l) => ({ value: l, label: ROTULO_LOCALE[/** @type {keyof typeof ROTULO_LOCALE} */ (l)] ?? l }))}
           />
-          <p className="col-span-12 text-[13px] text-[var(--mg-text-2,#475569)]" data-testid="perfil-exemplo">
+          <p className="col-span-12 text-[13px] text-[var(--ds-texto-2)]" data-testid="perfil-exemplo">
             Exemplo: {exemplo}. {pais === "BR" && moeda === "BRL" ? "Pix fica disponível como forma de pagamento." : "Pix só existe para Brasil com Real."}
           </p>
           {erro ? (
-            <p role="alert" className="col-span-12 rounded-md border border-red-200 bg-red-50 p-2 text-[13px] text-red-800">
+            <p role="alert" className="col-span-12 rounded-lg !rounded-[var(--ds-r-card)] border border-[var(--ds-erro-borda)] bg-[var(--ds-erro-fundo)] p-2 text-[13px] text-[var(--ds-erro)]">
               {erro}
             </p>
           ) : null}

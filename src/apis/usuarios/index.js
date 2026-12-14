@@ -1,1 +1,1 @@
-export { listUsuarios, listUsuariosPage, createUsuario, updateUsuario } from './usuariosApi.js';
+export { listUsuarios, listUsuariosPage, createUsuario, updateUsuario, redefinirSenhaUsuario } from './usuariosApi.js';

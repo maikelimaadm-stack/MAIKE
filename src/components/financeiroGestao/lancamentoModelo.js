@@ -25,6 +25,8 @@ import {
 } from '@/lib/dinheiroDecimal';
 import { ehDiaValido, somarDias } from '@/lib/diaCivil';
 import { dividirArredondar } from '@/lib/estoqueEntradasRegras';
+import { depositoValeParaProduto } from '@/lib/depositosDoProduto';
+import { rotuloDoEstoque, unidadeDeEstoqueDoProduto } from '@/lib/unidadeLancamentoRegras';
 import { mensagemDaLinhaDoRateio } from '@/lib/gestaoErros';
 import { ratearCabecalho } from '@/lib/rateioCabecalho';
 import { MAX_RATEIOS_ITENS_TOTAL, MAX_RATEIOS_POR_ITEM, distribuirProporcional, escopoDoRateio } from '@/lib/rateioPorItem';
@@ -101,6 +103,26 @@ export const formularioVazio = ({ hoje }) => ({
 const t = (v) => (typeof v === 'string' ? v : v == null ? '' : String(v));
 
 /**
+ * D-PROD-371 (UE-2): a unidade de estoque do produto que vem no detalhe do servidor (`produto_unidade_estoque`), quando
+ * é uma sigla do cadastro fora de KG e L (SC, UN, LT...); senão null (KG, L e o servidor antigo seguem como antes).
+ * @param {unknown} u
+ */
+export const siglaDeEstoqueDoCadastro = (u) => {
+  const sigla = typeof u === 'string' ? u.trim().toUpperCase() : '';
+  return sigla && sigla !== 'KG' && sigla !== 'L' && sigla !== 'SACO' ? sigla : null;
+};
+
+/**
+ * D-PROD-371 (UE-2): o produto do item gravado com estoque numa sigla do cadastro: a unidade de estoque e, quando o
+ * item veio noutra unidade, essa unidade como conversão no fator GRAVADO (o passado não muda com o cadastro).
+ * @param {any} i item do detalhe @param {string} sigla a unidade de estoque
+ */
+const produtoDoCadastroGravado = (i, sigla) => ({
+  unidade_principal_estoque: sigla,
+  unidades_conversao: i.unidade && i.unidade !== sigla && i.fator_kg != null ? [{ sigla: String(i.unidade), operacao: 'MULTIPLICA', fator: t(i.fator_kg), ativa: true }] : [],
+});
+
+/**
  * Formulário a partir do DETALHE do servidor (rascunho a editar ou consultar).
  * @param {any} d
  * @param {{ locale: string, casas: number, hoje: string }} ctx
@@ -117,9 +139,13 @@ export const formularioDoDetalhe = (d, ctx) => {
     produto: ref(
       i.produto_id,
       i.produto_nome,
-      i.unidade === 'SACO' ? { unidade_principal_estoque: 'SACO', peso_por_saco_kg: t(i.fator_kg) } : i.unidade === 'L' ? { unidade_principal_estoque: 'L' }
+      // D-PROD-371 (UE-2): produto com estoque numa sigla do cadastro (SC, UN, LT...): volta com essa unidade de estoque
+      // e, se o item veio noutra unidade, com ela como conversão no fator GRAVADO.
+      siglaDeEstoqueDoCadastro(i.produto_unidade_estoque) ? produtoDoCadastroGravado(i, siglaDeEstoqueDoCadastro(i.produto_unidade_estoque))
+        : i.unidade === 'SACO' ? { unidade_principal_estoque: 'SACO', peso_por_saco_kg: t(i.fator_kg) } : i.unidade === 'L' ? { unidade_principal_estoque: 'L' }
         // D-PROD-288: item numa unidade de conversão volta com o fator GRAVADO (editar o fator não muda o passado).
-        : ehSiglaDeConversao(i.unidade) && i.fator_kg != null ? { unidades_conversao: [{ sigla: String(i.unidade), operacao: 'MULTIPLICA', fator: t(i.fator_kg), ativa: true }] } : {},
+        // D-PROD-371 (UE-2): UN também, quando é conversão de uma mercadoria (ex.: "1 UN = 50 KG").
+        : (ehSiglaDeConversao(i.unidade) || (i.unidade === 'UN' && i.tipo_item === 'MERCADORIA')) && i.fator_kg != null ? { unidades_conversao: [{ sigla: String(i.unidade), operacao: 'MULTIPLICA', fator: t(i.fator_kg), ativa: true }] } : {},
     ),
     local: ref(i.local_estoque_id, i.local_estoque_nome),
     descricao: t(i.descricao),
@@ -213,6 +239,34 @@ export const situacaoDoLancamento = (item) => {
   return typeof item?.status === 'string' ? item.status : '';
 };
 
+/**
+ * D-PROD-567: título em aberto (Aberto/Parcial) com vencimento antes de hoje da fazenda.
+ * Vencer hoje ainda não é atraso.
+ * @param {any} titulo @param {string|null|undefined} hoje AAAA-MM-DD
+ */
+export const tituloVencido = (titulo, hoje) =>
+  (titulo?.status === 'ABERTO' || titulo?.status === 'PARCIAL') &&
+  ehDiaValido(titulo?.vencimento) &&
+  ehDiaValido(hoje) &&
+  String(titulo.vencimento) < String(hoje);
+
+/**
+ * D-PROD-567: lançamento confirmado com saldo em aberto e próximo vencimento antes de hoje da fazenda.
+ * @param {any} item linha da listagem @param {string|null|undefined} hoje AAAA-MM-DD
+ */
+export const lancamentoVencido = (item, hoje) => {
+  if (situacaoDoLancamento(item) !== 'CONFIRMADO') return false;
+  if (!ehDiaValido(item?.proximo_vencimento) || !ehDiaValido(hoje) || !(String(item.proximo_vencimento) < String(hoje))) return false;
+  try {
+    return comparar(String(item?.saldo_aberto ?? '0'), '0') > 0;
+  } catch {
+    return false;
+  }
+};
+
+/** Situação da lista: "VENCIDO" no lugar de "CONFIRMADO" quando há parcela vencida. @param {any} item @param {string|null|undefined} [hoje] */
+export const situacaoNaLista = (item, hoje) => (lancamentoVencido(item, hoje) ? 'VENCIDO' : situacaoDoLancamento(item));
+
 /** Decimal canônico igual (escala livre: "100" = "100.0000"); ausente só é igual a ausente. @param {unknown} a @param {unknown} b */
 const mesmoDecimal = (a, b) => {
   const x = a == null || a === '' ? null : t(a);
@@ -240,16 +294,33 @@ const mesmoDecimal = (a, b) => {
 export const comPesoGravado = (form, d) => {
   /** @type {Map<string, string>} */
   const gravado = new Map();
+  /** D-PROD-371 (UE-2): produto com estoque numa sigla do cadastro: cada unidade fora da de estoque, com o fator GRAVADO. */
+  /** @type {Map<string, Map<string, string>>} */
+  const siglas = new Map();
   const antigos = (Array.isArray(d?.itens) ? [...d.itens] : []).sort((/** @type {any} */ a, /** @type {any} */ b) => (Number(a?.ordem) || 0) - (Number(b?.ordem) || 0));
   for (const i of antigos) {
     if (i?.tipo_item === 'MERCADORIA' && i.unidade === 'SACO' && i.produto_id && i.fator_kg != null && !gravado.has(String(i.produto_id))) {
       gravado.set(String(i.produto_id), t(i.fator_kg));
     }
+    const estoque = i?.tipo_item === 'MERCADORIA' ? siglaDeEstoqueDoCadastro(i.produto_unidade_estoque) : null;
+    if (estoque && i.produto_id && i.fator_kg != null && i.unidade && i.unidade !== estoque) {
+      const m = siglas.get(String(i.produto_id)) ?? new Map();
+      if (!m.has(String(i.unidade))) m.set(String(i.unidade), t(i.fator_kg));
+      siglas.set(String(i.produto_id), m);
+    }
   }
-  if (!gravado.size || !Array.isArray(form?.itens)) return form;
+  if ((!gravado.size && !siglas.size) || !Array.isArray(form?.itens)) return form;
   return {
     ...form,
     itens: form.itens.map((/** @type {any} */ item) => {
+      if (item?.tipo_item === 'MERCADORIA' && item.produto?.id && siglaDeEstoqueDoCadastro(unidadeDeEstoqueDoProduto(item.produto))) {
+        // D-PROD-371 (UE-2): o SACO desse produto é conversão como as outras (nunca vira o SACO legado em kg).
+        const m = siglas.get(String(item.produto.id));
+        if (!m) return item;
+        const outras = (Array.isArray(item.produto.unidades_conversao) ? item.produto.unidades_conversao : []).filter((/** @type {any} */ c) => !m.has(String(c?.sigla)));
+        const fixas = [...m].map(([sigla, fator]) => ({ sigla, operacao: 'MULTIPLICA', fator, ativa: true }));
+        return { ...item, produto: { ...item.produto, unidades_conversao: [...outras, ...fixas] } };
+      }
       const fator = item?.tipo_item === 'MERCADORIA' && item.produto?.id ? gravado.get(String(item.produto.id)) : undefined;
       return fator === undefined ? item : { ...item, produto: { ...item.produto, unidade_principal_estoque: 'SACO', peso_por_saco_kg: fator } };
     }),
@@ -447,8 +518,47 @@ export const produtoAceitaSaco = (produto) => produto?.unidade_principal_estoque
 /** D-PROD-162: o produto é controlado em litros? (só ele aceita — e exige — a unidade L). @param {any} produto */
 export const produtoEmLitros = (produto) => produto?.unidade_principal_estoque === 'L';
 
-/** D-PROD-162: unidade do item ao escolher o produto (Produto em L → L; os outros → KG, como antes). @param {any} produto */
-export const unidadeAoEscolherProduto = (produto) => (produtoEmLitros(produto) ? 'L' : 'KG');
+/**
+ * D-PROD-162 / D-PROD-550: unidade do item ao escolher o produto: a unidade de estoque do cadastro (Produto em L → L;
+ * KG, SACO legado e vazio → KG, como antes; SC, UN, LT... → a própria sigla, como nas telas do Estoque).
+ * @param {any} produto
+ */
+export const unidadeAoEscolherProduto = (produto) => unidadeDeEstoqueDoProduto(produto);
+
+/** D-PROD-550: a unidade de estoque do item na frase ("kg", "L", "SC"). @param {any} produto */
+export const rotuloDoEstoqueDoItem = (produto) => rotuloDoEstoque(produto);
+
+/**
+ * D-PROD-550: o produto guardado no item a partir da opção do seletor. Guarda também `locais_estoque_ids` (os
+ * depósitos com registro do produto, D-PROD-531) e `controla_lote`, quando a opção traz; sem eles, nada muda.
+ * @param {any} o a opção do seletor de produtos (ou nula)
+ */
+export const produtoDoItem = (o) =>
+  o
+    ? {
+        id: String(o.id),
+        rotulo: String(o.nome ?? ''),
+        unidade_principal_estoque: o.unidade_principal_estoque,
+        peso_por_saco_kg: o.peso_por_saco_kg == null ? null : String(o.peso_por_saco_kg),
+        unidades_conversao: Array.isArray(o.unidades_conversao) ? o.unidades_conversao : [],
+        ...(Array.isArray(o.locais_estoque_ids) ? { locais_estoque_ids: o.locais_estoque_ids.map(String) } : {}),
+        ...(typeof o.controla_lote === 'boolean' ? { controla_lote: o.controla_lote } : {}),
+      }
+    : null;
+
+/**
+ * D-PROD-550: o que muda no item ao escolher o produto. Na VENDA (`RECEBER`, o produto sai do estoque), o local já
+ * escolhido que não tem registro do novo produto sai (a lista de locais da venda só mostra os depósitos com registro
+ * dele). Na compra o local fica. Limpar o produto não mexe no local.
+ * @param {any} item @param {any} opcao @param {string} direcao
+ */
+export const alteracaoAoEscolherProduto = (item, opcao, direcao) => {
+  const produto = produtoDoItem(opcao);
+  /** @type {Record<string, unknown>} */
+  const patch = { produto, unidade: unidadeAoEscolherProduto(opcao) };
+  if (direcao === 'RECEBER' && produto && item?.local?.id && !depositoValeParaProduto(item.local.id, produto)) patch.local = null;
+  return patch;
+};
 
 // ─── Rateio POR ITEM (D-PROD-156) ────────────────────────────────────────
 
@@ -762,7 +872,11 @@ export const calcularResumo = (form, ctx) => {
       if (!item.local) e.local = 'Escolha o local de estoque';
       const conversao = conversaoDoProduto(item.produto, item.unidade);
       if (item.unidade === 'SACO' && !conversao && !produtoAceitaSaco(item.produto)) e.unidade = 'Este produto não é controlado em sacos';
-      if (item.unidade !== 'KG' && item.unidade !== 'SACO' && item.unidade !== 'L' && !conversao) e.unidade = 'Use KG ou uma unidade do cadastro do produto';
+      // D-PROD-550: produto com estoque fora de KG e L (SC, UN, LT...): a própria sigla ou uma conversão do cadastro.
+      const estoque = unidadeDeEstoqueDoProduto(item.produto);
+      if (estoque !== 'KG' && estoque !== 'L') {
+        if (item.unidade !== estoque && !conversao) e.unidade = `Use ${estoque} ou uma unidade do cadastro do produto`;
+      } else if (item.unidade !== 'KG' && item.unidade !== 'SACO' && item.unidade !== 'L' && !conversao) e.unidade = 'Use KG ou uma unidade do cadastro do produto';
       // D-PROD-162: Produto em L só com item L; item L só com Produto em L (o servidor confere igual).
       else if (produtoEmLitros(item.produto) && item.unidade !== 'L' && !conversao) e.unidade = 'Este produto é controlado em litros (L)';
       else if (!produtoEmLitros(item.produto) && item.unidade === 'L') e.unidade = 'Use KG ou SACO';
@@ -772,7 +886,7 @@ export const calcularResumo = (form, ctx) => {
         const emEstoque = emEstoqueDoItem(item, q.valor);
         if (emEstoque) {
           kg = emEstoque;
-          if (!ehPositivo(kg)) e.quantidade = item.unidade === 'L' ? 'A quantidade em L ficaria zero' : 'A quantidade em kg ficaria zero';
+          if (!ehPositivo(kg)) e.quantidade = `A quantidade em ${rotuloDoEstoque(item.produto)} ficaria zero`;
           else if (comparar(kg, LIMITE_ESTOQUE) > 0) e.quantidade = 'Acima do limite do estoque';
         }
       }

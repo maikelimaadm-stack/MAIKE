@@ -12,6 +12,8 @@ const plugin = {
 const app = { getInfo: vi.fn(async () => ({ build: '4' })), addListener: vi.fn(async () => ({})) };
 vi.mock('@capgo/capacitor-updater', () => ({ CapacitorUpdater: plugin }));
 vi.mock('@capacitor/app', () => ({ App: app }));
+// D-PROD-567: estes casos são o app do Android (no iPhone a atualização pelo ar fica desligada; ver apple567IosOta).
+vi.mock('@/lib/nativo/escolhaNativaIos', () => ({ ehIos: () => false }));
 
 const ORIGEM = 'https://servidor.exemplo.invalido';
 const respostas = (ultima, local = { versao: 'v1' }) =>

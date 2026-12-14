@@ -164,13 +164,13 @@
   color: var(--ds-texto-3);
   font-size: 15px;
 }
-/* a marca vai para a direita: círculo vazio; marcado, círculo cheio com o ✓ */
+/* a marca vai para a direita: o quadrado arredondado de todas as caixas de marcar (D-PROD-564); marcado, cheio com o ✓ */
 .mk-sheet .b1-fr-lista .b1-fr-op .b1-fr-box:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   order: 3;
   width: 22px;
   height: 22px;
   flex: 0 0 22px;
-  border-radius: 50%;
+  border-radius: 6px;
 }
 .mk-sheet .b1-fr-lista .b1-fr-op .b1-fr-box--unica:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   border-color: transparent;
@@ -207,15 +207,8 @@
   font-size: var(--ds-t-campo-mobile) !important;
 }
 
-/* Caixa de marcar das linhas da tabela no celular: redonda, como o modo de seleção das listas do aparelho
-   (D-PROD-503). No computador continua quadrada. Só a largura decide (R14). */
-@media (max-width: 767px) {
-  :is(.cadastro-b1, body.b1-tela) .mg-grid :is(td.td-select, th.th-select) .mg-check:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-    width: 22px !important;
-    height: 22px !important;
-    border-radius: 50% !important;
-  }
-}
+/* Caixa de marcar das linhas da tabela: a mesma no celular e no computador (quadrado arredondado, D-PROD-564).
+   A regra redonda do celular (D-PROD-503) saiu; o tamanho e a área de toque estão em mk-listas-padrao.css. */
 
 /* ── Pílulas da faixa de filtros no celular (D-PROD-503) ───────────────────────────────────────────────────────────
    "+ Filtro", "Limpar" e as pílulas de cada filtro no modelo dos filtros do aparelho: cápsula cinza sem borda e sem

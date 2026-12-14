@@ -67,7 +67,7 @@ import {
   fingerprintDoCancelamento, normalizarCancelamento, normalizarConfirmacao, normalizarPrevia, paraAuditoria, planejarAbastecimento,
 } from './abastecimentoPlano.js';
 import { atualizarComVersao, comoData, diaDe, diaDoCorpo, listarKeyset, termoDeBusca, versaoConflito } from './patrimonioComum.js';
-import { UNIDADE_DO_MEDIDOR, unidadeEfetivaDoEstoque } from './patrimonioDominio.js';
+import { UNIDADES_ABASTECIMENTO, UNIDADE_DO_MEDIDOR, unidadeEfetivaDoEstoque } from './patrimonioDominio.js';
 
 /** Leitura consistente sem trava (prévia, detalhe). */
 const LEITURA = Object.freeze({ maxWait: 2000, timeout: 9000, isolationLevel: /** @type {const} */ ('RepeatableRead') });
@@ -131,7 +131,7 @@ const semFuso = (empresaId) =>
 // ─── formas públicas ────────────────────────────────────────────────────────
 
 const t4 = (v) => (v === null || v === undefined ? null : dec(v).toFixed(CASAS_QUANTIDADE));
-const usuarioPublico = (u) => (u ? { id: u.id, login: u.login } : null);
+const usuarioPublico = (u) => (u ? { id: u.id, login: u.excluido_em ? 'Usuário removido' : u.login } : null);
 const MOVIMENTO = Object.freeze({
   select: {
     id: true, numero_movimentacao: true, status: true, tipo_movimentacao: true, tipo_detalhado: true, data_movimentacao: true, quantidade: true, unidade_medida: true,
@@ -213,8 +213,8 @@ const INCLUIR_DETALHE = Object.freeze({
   movimentacao: MOVIMENTO,
   movimentacaoEstorno: MOVIMENTO,
   consumos: { orderBy: { ordem: /** @type {const} */ ('asc') }, select: { ordem: true, estoque_lote_nota_id: true, quantidade: true, custo_unitario: true, lote: { select: { data_documento: true } } } },
-  criadoPor: { select: { id: true, login: true } },
-  canceladoPor: { select: { id: true, login: true } },
+  criadoPor: { select: { id: true, login: true, excluido_em: true } },
+  canceladoPor: { select: { id: true, login: true, excluido_em: true } },
   ...INCLUIR_VINCULO,
 });
 
@@ -343,7 +343,35 @@ export const listar = async (contexto, query = {}) => {
   if (de || ate) where.data_operacional = { ...(de ? { gte: comoData(de) } : {}), ...(ate ? { lte: comoData(ate) } : {}) };
   const q = termoDeBusca(query.q);
   const busca = q ? [{ numero: { contains: q } }, { referencia_externa: { contains: q, mode: 'insensitive' } }] : [];
-  return listarKeyset(prisma.abastecimentoBem, { where, busca, query, include: INCLUIR_RESUMO, mapItem: comoAbastecimentoResumo });
+  const pagina = await listarKeyset(prisma.abastecimentoBem, { where, busca, query, include: INCLUIR_RESUMO, mapItem: comoAbastecimentoResumo });
+  // D-PROD-567: total dos confirmados com os MESMOS filtros (todas as páginas), só na primeira página.
+  if (typeof query.cursor === 'string' && query.cursor) return pagina;
+  return { ...pagina, totais: await totaisConfirmadosDaListagem(prisma, where, busca) };
+};
+
+/**
+ * Quantidade e soma (por unidade, L antes de KG) dos abastecimentos CONFIRMADOS que atendem aos filtros da listagem.
+ * @param {any} prisma @param {Record<string, any>} where @param {any[]} busca
+ * @returns {Promise<{ quantidade: number, totais: Array<{ unidade: string, total: string }> }>}
+ */
+const totaisConfirmadosDaListagem = async (prisma, where, busca) => {
+  if (where.status && where.status !== 'CONFIRMADO') return { quantidade: 0, totais: [] };
+  const grupos = await prisma.abastecimentoBem.groupBy({
+    by: ['unidade'],
+    where: { ...where, status: 'CONFIRMADO', ...(busca.length ? { AND: [{ OR: busca }] } : {}) },
+    _sum: { quantidade: true },
+    _count: { _all: true },
+  });
+  let quantidade = 0;
+  /** @type {Array<{ unidade: string, total: string }>} */
+  const totais = [];
+  for (const unidade of UNIDADES_ABASTECIMENTO) {
+    const g = grupos.find((/** @type {any} */ x) => x.unidade === unidade);
+    if (!g) continue;
+    quantidade += g._count?._all ?? 0;
+    totais.push({ unidade, total: /** @type {string} */ (t4(g._sum?.quantidade ?? 0)) });
+  }
+  return { quantidade, totais };
 };
 
 /** Detalhe (A2), numa leitura consistente. @param {any} contexto @param {string} id @param {Record<string, any>} [query] */

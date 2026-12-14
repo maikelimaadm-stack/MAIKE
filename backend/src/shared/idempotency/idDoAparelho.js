@@ -14,7 +14,9 @@
  *  - existe em OUTRO tenant → 409 `ID_DO_APARELHO_EM_USO` (sem dizer de quem);
  *  - existe mas foi excluído → 409 `ID_DO_APARELHO_EXCLUIDO` (não recria);
  *  - duas criações simultâneas com o mesmo id: a do banco (PK) decide; a que
- *    perde relê e devolve o registro da que ganhou.
+ *    perde relê e devolve o registro da que ganhou. Vale também quando a que
+ *    perde cai antes, na conferência de nome do próprio serviço (marca, produto,
+ *    sigla…: o nome já é o da que ganhou) — qualquer falha relê pelo id.
  */
 
 import { getPrismaClient } from '../../database/prismaClient.js';
@@ -42,12 +44,20 @@ export const idDoAparelhoDe = (valor) => {
 };
 
 /**
- * Violação de unique (P2002). O alvo do erro NÃO é lido (D-PROD-253: sob o papel da
- * aplicação ele pode não vir): quem decide é a releitura pelo id — se o registro com este
- * id existe, foi a criação concorrente; se não existe, o erro era de outra unique e sobe.
- * @param {unknown} erro
+ * A criação falhou: o registro com este id existe agora? O erro NÃO é lido (nem o alvo de um
+ * P2002 — D-PROD-253: sob o papel da aplicação ele pode não vir): quem decide é a releitura
+ * pelo id. Se o registro existe, a nossa transação foi desfeita e ele é o da criação
+ * concorrente com o mesmo id (o P2002 da PK, ou o conflito de nome que o serviço confere
+ * antes de gravar); se não existe — ou a releitura também falha —, o erro original sobe.
+ * @param {(id: string) => Promise<Existente|null>} buscar @param {string} id
  */
-const violacaoDeUnique = (erro) => /** @type {{code?: string}} */ (erro)?.code === 'P2002';
+const releituraDepoisDaFalha = async (buscar, id) => {
+  try {
+    return await buscar(id);
+  } catch {
+    return null;
+  }
+};
 
 /**
  * @typedef {{ cliente_id: string, excluido?: boolean, registro: unknown }} Existente
@@ -92,8 +102,7 @@ export const criarComIdDoAparelho = async ({ id, clienteId, entidade, buscar, cr
   try {
     return { registro: await criar(id), repetido: false };
   } catch (erro) {
-    if (!violacaoDeUnique(erro)) throw erro;
-    const depois = await buscar(id);
+    const depois = await releituraDepoisDaFalha(buscar, id);
     if (!depois) throw erro;
     return resolverExistente(depois, clienteId, id, entidade);
   }

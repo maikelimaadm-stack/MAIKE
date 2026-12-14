@@ -1,8 +1,13 @@
 import React from "react";
 import { createPortal } from "react-dom";
-import { ChevronRight, Search, X } from "lucide-react";
+import { ICONE_DA_ACAO, ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
 import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
 import { ROTULO_OPERADOR } from "./cadastroColunaFiltroLogic";
+
+// D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
+const ChevronRight = ICONE_DO_CONTROLE.seguinte.web;
+const Search = ICONE_DA_ACAO.buscar.web;
+const X = ICONE_DA_ACAO.fechar.web;
 
 /** Resumo curto do filtro ativo: "> 100", "entre 1 e 3", "2 valores". */
 function resumoDoFiltro(f) {
@@ -57,16 +62,15 @@ export default function FiltroPorCampo({ colunas, filtros, ancora, onEscolher, o
   const conteudo = (
     <>
       <div className="mk-pill fpc__busca">
+        <span className="mk-pill__icon" aria-hidden>
+          <Search size={13} />
+        </span>
+        <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Procurar campo…" aria-label="Procurar campo" />
         {busca ? (
           <button type="button" className="mk-pill__clear" aria-label="Limpar" onClick={() => setBusca("")}>
             <X size={13} />
           </button>
-        ) : (
-          <span className="mk-pill__icon" aria-hidden>
-            <Search size={13} />
-          </span>
-        )}
-        <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Procurar campo…" aria-label="Procurar campo" />
+        ) : null}
       </div>
       <div className="fpc__lista">
         {vistas.map((c) => {

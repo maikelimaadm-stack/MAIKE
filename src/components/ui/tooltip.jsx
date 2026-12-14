@@ -14,6 +14,7 @@ const TooltipTrigger = TooltipPrimitive.Trigger
 const TooltipContent = React.forwardRef(({ className, sideOffset = 4, ...props }, ref) => (
   <TooltipPrimitive.Portal>
     <TooltipPrimitive.Content
+      data-ds-surface="overlay"
       ref={ref}
       sideOffset={sideOffset}
       className={cn(

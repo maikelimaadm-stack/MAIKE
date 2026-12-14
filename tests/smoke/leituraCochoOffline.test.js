@@ -3,6 +3,9 @@
  *
  * Cadeia real `leituraCochoService → motor → fila (IndexedDB em memória) →
  * porta → nativeHttpClient`, com `fetch` substituído.
+ *
+ * LO-08: leitura excluída no servidor depois de ter chegado (o recibo fica marcado como excluído) — o reenvio
+ * recusado vai para "precisa de atenção" com o motivo claro, sem voltar sozinho.
  */
 
 import 'fake-indexeddb/auto';
@@ -158,5 +161,26 @@ describe('D-PROD-296 — leitura de cocho sem internet', () => {
     await motor.sincronizar();
     const enviado = JSON.parse(fetchMock.mock.calls[0][1].body);
     expect(enviado).toMatchObject({ acesso: 'RUIM', operation_id: antiga.operationId });
+  });
+  it('LO-08 a leitura chegou ao servidor e foi excluída lá: o reenvio é recusado e a fila diz o que houve (pede atenção, não volta)', async () => {
+    const { servico, motor } = await carregar();
+    online = false;
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    await servico.registrarLeituraCocho(corpo());
+
+    online = true;
+    fetchMock.mockResolvedValue(respostaJson(409, { code: 'IDEMPOTENCY_EFEITO_EXCLUIDO', message: 'O registro desta operação foi excluído.' }));
+    await motor.sincronizar();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const r = await motor.resumoDaFila();
+    expect(r.atencao).toBe(1);
+    expect(r.itens[0].estado).toBe('atencao');
+    expect(r.itens[0].ultimo_erro.codigo).toBe('IDEMPOTENCY_EFEITO_EXCLUIDO');
+    expect(r.itens[0].ultimo_erro.mensagem).toMatch(/foi excluída lá\. Pode excluir daqui\./);
+
+    // outra passada: não reenvia sozinha
+    await motor.sincronizar();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

@@ -212,6 +212,13 @@ export const COLUNAS_EXIGIDAS = Object.freeze([
   ['CADCULTURAS', 'crescimento_aguas'],
   ['CADCULTURAS', 'crescimento_transicao'],
   ['CADCULTURAS', 'crescimento_seca'],
+  // MAIKE-EXCLUIR-CONTA: o login e a autenticação leem `Usuario.excluido_em`, e o MAIKE Admin lê `Cliente.excluido_em`;
+  // sem a migration `20261217100000_excluir_conta`, o login e a lista de clientes do admin respondem 500.
+  ['Usuario', 'excluido_em'],
+  ['Cliente', 'excluido_em'],
+  // MAIKE-DONO-ORGANIZACAO: o dono da organização (`Cliente.dono_usuario_id`) é lido junto com a organização; sem a
+  // migration `20261217200000_dono_organizacao`, a leitura da organização responde 500.
+  ['Cliente', 'dono_usuario_id'],
   // ATIVIDADES-B (Modelo de processo): a exclusão do tipo de atividade conta as etapas; sem a migration
   // `20261211100000_modelo_processo_cadastro`, excluir tipo de atividade e `/modelos-processo` respondem 500.
   ['ModeloProcessoEtapa', 'tipo_atividade_id'],
@@ -232,8 +239,11 @@ export const COLUNAS_EXIGIDAS = Object.freeze([
   // apontamento; sem a migration `20261215100000_atividades_maquina_mao_de_obra`, `/processos-area` responde 500.
   ['ApontamentoAtividadeMaquina', 'leitura_final'],
   ['ApontamentoAtividadeMaoObra', 'parceiro_id'],
-  // MAIKE-REBANHO-LOTES-01: leitura de posições, entradas, empresas e lotes operacionais lê as colunas
-  // novas e a tabela LoteOperacional; sem a migration `20261217100000_lote_operacional_independente`, respondem 500.
+  // MAIKE-ID-GLOBAL: toda criação de lançamento grava o número na `registro_global`, na mesma transação; sem a
+  // migration `20261218100000_registro_global`, criar qualquer lançamento responde 500.
+  ['registro_global', 'id_global'],
+  // D-PROD-571 (MAIKE-REBANHO-LOTES-01): leitura de posições, entradas, empresas e lotes operacionais lê as colunas
+  // novas e a tabela LoteOperacional; sem a migration `20261222100000_lote_operacional_independente`, respondem 500.
   ['LoteOperacional', 'nome_normalizado'],
   ['Empresa', 'visualizacao_rebanho'],
   ['PosicaoRebanho', 'lote_operacional_id'],

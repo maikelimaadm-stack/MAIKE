@@ -1,6 +1,7 @@
 /*
  * GUIA DE EDIÇÃO — BOTÕES DO MAPA: ordem, ícones e ações.
- * - Faixa branca acima do mapa (D-PROD-285): trilho filtro (ícone) · Lotes · Pontos · Visualização (ícone).
+ * - Faixa branca acima do mapa (D-PROD-285): trilho filtro (ícone) · Lotes · Pontos · Tarefas · Atividades · Visualização (ícone).
+ *   Com quatro abas a barra leva .mk-mapa-barra--4 (mais larga e com a letra menor no celular, D-PROD-561).
  *   Os segmentos e o que cada foco mostra vêm de src/lib/mapaFoco.js.
  * - Visualização fica no fim da barra escura (D-PROD-235).
  * - Canto de baixo à direita: a ação da aba (régua, "+") e Mover lotes (só na aba Lotes), verde quando ligado.
@@ -96,7 +97,7 @@ export default function MapaControlesMobile({
           Filtro · Lotes · Pontos · Visualização no estilo segmentado. */}
       <div className="mk-mapa-faixa">
       <div
-        className={`mk-mapa-barra${showFiltrosButton ? "" : " mk-mapa-barra--sem-cfg"}`}
+        className={`mk-mapa-barra${showFiltrosButton ? "" : " mk-mapa-barra--sem-cfg"}${segmentos.length >= 4 ? " mk-mapa-barra--4" : ""}`}
         role="toolbar"
         aria-label="Mapa"
         onKeyDown={andarNaBarra}>

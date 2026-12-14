@@ -41,8 +41,21 @@ const servicos = vi.hoisted(() => ({
   listarImplementosParaProcesso: async () => [],
   listarFuncionariosParaProcesso: async () => [],
   lerLeituraDaMaquina: async () => null,
+  // D-PROD-565: "Lançar etapa" abre a tela cheia de "Lançar atividade" (useLancarAtividadeDados).
+  listarTiposAtividade: async () => [],
+  listarAvulsos: async () => [],
+  listarCentrosDeCustoParaProcesso: async () => [],
+  lancarAvulso: vi.fn(),
+  lancarAvulsoLote: vi.fn(),
+  editarAvulso: vi.fn(),
+  excluirAvulso: vi.fn(),
 }));
 vi.mock("@/services/tarefaCadastroService", () => servicos);
+vi.mock("@/services/sessionService", async (orig) => ({
+  ...(await orig()),
+  getCurrentUser: vi.fn(async () => ({ login: "dono@exemplo.test", nome: "DONO", administrador_fazenda: true })),
+  carregarPermissaoEfetiva: vi.fn(async () => null),
+}));
 vi.mock("@/hooks/useGestaoSessao", () => ({ useEmpresaRealSelecionadaId: () => "emp-1" }));
 
 import FormularioProcessoArea from "@/components/processos-area/FormularioProcessoArea";
@@ -74,6 +87,10 @@ import {
   corpoDeEdicao,
   corpoDoApontamento,
   corpoDaEdicaoDoApontamento,
+  corpoDoAvulso,
+  corpoDaEdicaoDoAvulso,
+  lotesDeEnvio,
+  produtosDeEnvio,
 } from "@/apis/tarefas/processoAreaNativePort.js";
 import { ApiError, API_ERROR_CODES, getApiErrorMessage } from "@/apis/_core/ApiError";
 import ProcessosArea from "@/pages/ProcessosArea";
@@ -657,28 +674,30 @@ describe("ATIVIDADES-D — tela Processos: lançar, editar e excluir", () => {
     expect(screen.getAllByText("5 dias").length).toBeGreaterThan(0);
   });
 
-  it("um toque em Lançar da próxima etapa abre o formulário; gravar chama a porta e troca o processo", async () => {
+  // D-PROD-565: "Lançar etapa" abre a tela cheia de "Lançar atividade" (o mesmo formulário do pasto).
+  const telaAberta = () => screen.queryByTestId("atividade-lancar");
+  const gravarNaTela = () => fireEvent.submit(screen.getByTestId("atividade-lancar"));
+
+  it("um toque em Lançar da próxima etapa abre a tela cheia; gravar chama a porta e troca o processo", async () => {
     const depois = comLancamentos();
     depois.etapas[1] = { ...depois.etapas[1], situacao: "FEITA", data_conclusao: "2027-01-25", feito_total: 60, falta_ha: 0, pode: { ...SEM_PODER, reabrir: true } };
     servicos.lancarApontamento.mockResolvedValue(depois);
     montar();
     await abrirProcesso();
     fireEvent.click(screen.getByTestId("processo-lancar-proxima"));
-    await waitFor(() => expect(screen.getByTestId("dialogo-lancar-etapa")).toBeTruthy());
-    fireEvent.click(screen.getByTestId("lancar-etapa-gravar"));
+    await waitFor(() => expect(telaAberta()).toBeTruthy());
+    expect(screen.getByTestId("atividade-terminou")).toBeTruthy();
+    fireEvent.change(screen.getByTestId("atividade-area"), { target: { value: "40" } });
+    gravarNaTela();
     await waitFor(() => expect(servicos.lancarApontamento).toHaveBeenCalled());
-    expect(servicos.lancarApontamento).toHaveBeenCalledWith({
-      processoId: "pa1",
-      etapaId: "e2",
-      dados: { data: "2027-01-25", quantidade: 40, concluiu_etapa: true, observacao: null },
-    });
-    await waitFor(() => expect(screen.queryByTestId("dialogo-lancar-etapa")).toBeNull());
+    const chamada = servicos.lancarApontamento.mock.calls[0][0];
+    expect(chamada).toMatchObject({ processoId: "pa1", etapaId: "e2", dados: { quantidade: 40, observacao: null } });
+    await waitFor(() => expect(telaAberta()).toBeNull());
     expect(celula(1, "feito")).toBe("60 / 60 ha");
     expect(celula(1, "situacao")).toBe("Feita");
-    expect(avisos.success).toHaveBeenCalledWith("Sucesso", "Lançamento gravado");
   });
 
-  it("a recusa do servidor aparece na janela com a frase dele (diz a etapa e quanto falta)", async () => {
+  it("a recusa do servidor aparece na tela com a frase dele e a tela fica aberta", async () => {
     servicos.lancarApontamento.mockRejectedValue(
       new ApiError(API_ERROR_CODES.PROCESSO_AREA_INVALIDO, {
         cause: {
@@ -690,15 +709,33 @@ describe("ATIVIDADES-D — tela Processos: lançar, editar e excluir", () => {
     montar();
     await abrirProcesso();
     fireEvent.click(screen.getByTestId("processo-etapa-1-lancar"));
-    await waitFor(() => expect(screen.getByTestId("dialogo-lancar-etapa")).toBeTruthy());
-    fireEvent.change(screen.getByTestId("lancar-etapa-quantidade"), { target: { value: "60" } });
-    fireEvent.click(screen.getByTestId("lancar-etapa-gravar"));
-    await waitFor(() =>
-      expect(screen.getByTestId("lancar-etapa-erro").textContent).toBe(
-        "Etapa 2: a soma em ha passa da área trabalhada (60 ha): falta 20 ha. Nada foi gravado.",
-      ),
-    );
-    expect(screen.getByTestId("dialogo-lancar-etapa")).toBeTruthy();
+    await waitFor(() => expect(telaAberta()).toBeTruthy());
+    fireEvent.change(screen.getByTestId("atividade-area"), { target: { value: "60" } });
+    gravarNaTela();
+    await waitFor(() => expect(screen.getByTestId("atividade-erro").textContent).toMatch(/falta 20 ha/));
+    expect(telaAberta()).toBeTruthy();
+  });
+
+  it("a tela cheia só mostra o recurso que a etapa pede (o servidor recusa o resto)", async () => {
+    montar();
+    await abrirProcesso();
+    fireEvent.click(screen.getByTestId("processo-etapa-1-lancar"));
+    await waitFor(() => expect(telaAberta()).toBeTruthy());
+    expect(screen.queryByTestId("atividade-produtos")).toBeNull();
+    expect(screen.queryByTestId("atividade-maquinas")).toBeNull();
+    expect(screen.queryByTestId("atividade-pessoas")).toBeNull();
+  });
+
+  it("a etapa que pede máquina mostra só Máquinas", async () => {
+    const comMaquina = comLancamentos();
+    comMaquina.etapas[1] = { ...comMaquina.etapas[1], pede_maquina: true };
+    montar([comMaquina]);
+    await abrirProcesso();
+    fireEvent.click(screen.getByTestId("processo-etapa-1-lancar"));
+    await waitFor(() => expect(telaAberta()).toBeTruthy());
+    expect(screen.getByTestId("atividade-maquinas")).toBeTruthy();
+    expect(screen.queryByTestId("atividade-produtos")).toBeNull();
+    expect(screen.queryByTestId("atividade-pessoas")).toBeNull();
   });
 
   it("editar um lançamento manda o PATCH dele; excluir pede confirmação e chama a porta", async () => {
@@ -707,23 +744,37 @@ describe("ATIVIDADES-D — tela Processos: lançar, editar e excluir", () => {
     montar();
     await abrirProcesso();
     fireEvent.click(screen.getByTestId("processo-etapa-0-apontamento-0-editar"));
-    await waitFor(() => expect(screen.getByTestId("lancar-etapa-quantidade")).toHaveProperty("value", "40"));
-    fireEvent.change(screen.getByTestId("lancar-etapa-quantidade"), { target: { value: "30" } });
-    fireEvent.click(screen.getByTestId("lancar-etapa-gravar"));
-    await waitFor(() =>
-      expect(servicos.editarApontamento).toHaveBeenCalledWith({
-        processoId: "pa1",
-        apontamentoId: "ap1",
-        dados: { data: "2027-01-06", quantidade: 30, concluiu_etapa: false, observacao: null },
-      }),
-    );
-    await waitFor(() => expect(screen.queryByTestId("dialogo-lancar-etapa")).toBeNull());
+    await waitFor(() => expect(screen.getByTestId("atividade-area")).toHaveProperty("value", "40"));
+    fireEvent.change(screen.getByTestId("atividade-area"), { target: { value: "30" } });
+    gravarNaTela();
+    await waitFor(() => expect(servicos.editarApontamento).toHaveBeenCalled());
+    expect(servicos.editarApontamento.mock.calls[0][0]).toMatchObject({
+      processoId: "pa1",
+      apontamentoId: "ap1",
+      dados: { data: "2027-01-06", quantidade: 30, concluiu_etapa: false, observacao: null },
+    });
+    await waitFor(() => expect(telaAberta()).toBeNull());
 
-    fireEvent.click(screen.getByTestId("processo-etapa-1-apontamento-0-excluir"));
-    await waitFor(() => expect(screen.getByTestId("dialogo-confirmar-etapa")).toBeTruthy());
-    expect(servicos.excluirApontamento).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByTestId("confirmar-etapa-confirmar"));
-    await waitFor(() => expect(servicos.excluirApontamento).toHaveBeenCalledWith({ processoId: "pa1", apontamentoId: "ap3" }));
+    // D-PROD-568: a confirmação é a caixa do sistema (sem o host do App, o `window.confirm`).
+    const confirmarOriginal = window.confirm;
+    const perguntas = /** @type {string[]} */ ([]);
+    let resposta = false;
+    window.confirm = (/** @type {string} */ texto) => {
+      perguntas.push(String(texto));
+      return resposta;
+    };
+    try {
+      fireEvent.click(screen.getByTestId("processo-etapa-1-apontamento-0-excluir"));
+      await waitFor(() => expect(perguntas.length).toBe(1));
+      expect(perguntas[0]).toContain("Excluir o lançamento");
+      expect(servicos.excluirApontamento).not.toHaveBeenCalled();
+      resposta = true;
+      fireEvent.click(screen.getByTestId("processo-etapa-1-apontamento-0-excluir"));
+      await waitFor(() => expect(servicos.excluirApontamento).toHaveBeenCalledWith({ processoId: "pa1", apontamentoId: "ap3" }));
+      expect(screen.queryByTestId("dialogo-confirmar-etapa")).toBeNull();
+    } finally {
+      window.confirm = confirmarOriginal;
+    }
   });
 
   it("pular pela tela manda o motivo; reabrir e desfazer o pulo pedem confirmação", async () => {
@@ -738,14 +789,24 @@ describe("ATIVIDADES-D — tela Processos: lançar, editar e excluir", () => {
     await waitFor(() => expect(servicos.pularEtapa).toHaveBeenCalledWith({ processoId: "pa1", etapaId: "e3", motivo: "CHUVA" }));
     await waitFor(() => expect(screen.queryByTestId("dialogo-pular-etapa")).toBeNull());
 
-    fireEvent.click(screen.getByTestId("processo-etapa-0-reabrir"));
-    fireEvent.click(await screen.findByTestId("confirmar-etapa-confirmar"));
-    await waitFor(() => expect(servicos.reabrirEtapa).toHaveBeenCalledWith({ processoId: "pa1", etapaId: "e1" }));
-    await waitFor(() => expect(screen.queryByTestId("dialogo-confirmar-etapa")).toBeNull());
+    // D-PROD-568: reabrir e desfazer o pulo perguntam na caixa do sistema (sem o host do App, o `window.confirm`).
+    const confirmarOriginal = window.confirm;
+    const perguntas = /** @type {string[]} */ ([]);
+    window.confirm = (/** @type {string} */ texto) => {
+      perguntas.push(String(texto));
+      return true;
+    };
+    try {
+      fireEvent.click(screen.getByTestId("processo-etapa-0-reabrir"));
+      await waitFor(() => expect(servicos.reabrirEtapa).toHaveBeenCalledWith({ processoId: "pa1", etapaId: "e1" }));
+      expect(perguntas[0]).toContain("Reabrir a etapa 1");
 
-    fireEvent.click(screen.getByTestId("processo-etapa-3-desfazer-pulo"));
-    fireEvent.click(await screen.findByTestId("confirmar-etapa-confirmar"));
-    await waitFor(() => expect(servicos.desfazerPuloEtapa).toHaveBeenCalledWith({ processoId: "pa1", etapaId: "e4" }));
+      fireEvent.click(screen.getByTestId("processo-etapa-3-desfazer-pulo"));
+      await waitFor(() => expect(servicos.desfazerPuloEtapa).toHaveBeenCalledWith({ processoId: "pa1", etapaId: "e4" }));
+      expect(perguntas[1]).toContain("Desfazer o pulo");
+    } finally {
+      window.confirm = confirmarOriginal;
+    }
   });
 
   it("planejamento: Produtos previstos da etapa que pede produto abre a janela e grava a lista pela porta", async () => {
@@ -766,7 +827,7 @@ describe("ATIVIDADES-D — tela Processos: lançar, editar e excluir", () => {
     fireEvent.change(await screen.findByTestId("produtos-previstos-0-dose"), { target: { value: "2,5" } });
     fireEvent.click(screen.getByTestId("produtos-previstos-gravar"));
     await waitFor(() =>
-      expect(servicos.trocarProdutosPrevistos).toHaveBeenCalledWith({ processoId: "pa1", etapaId: "e2", produtos: [{ produto_id: "p1", dose_por_ha: "2,5" }] }),
+      expect(servicos.trocarProdutosPrevistos).toHaveBeenCalledWith({ processoId: "pa1", etapaId: "e2", produtos: [{ produto_id: "p1", dose_por_ha: "2,5", unidade: "KG" }] }),
     );
     await waitFor(() => expect(screen.queryByTestId("dialogo-produtos-previstos")).toBeNull());
     expect(avisos.success).toHaveBeenCalledWith("Sucesso", "Produtos previstos gravados");
@@ -1011,9 +1072,20 @@ describe("ATIVIDADES-F1 — custo (só com a permissão ver_custo, que o servido
       { area_id: "a3", area_nome: "SEM PERMISSÃO", area_tamanho_ha: 10, situacao: "ABERTO" },
     ]);
     expect(linhas).toEqual([
-      { area_id: "a1", area_nome: "PASTO 1", area_tamanho_ha: 40, processos: 2, produtos: 0.3, maquinas: 100, mao_de_obra: 0, total: 100.3, por_ha: 2.51, linhas_sem_custo: 2 },
-      { area_id: "a2", area_nome: "PASTO 2", area_tamanho_ha: null, processos: 1, produtos: 5, maquinas: 0, mao_de_obra: 0, total: 5, por_ha: null, linhas_sem_custo: 0 },
+      { area_id: "a1", area_nome: "PASTO 1", area_tamanho_ha: 40, processos: 2, avulsos: 0, produtos: 0.3, maquinas: 100, mao_de_obra: 0, total: 100.3, por_ha: 2.51, linhas_sem_custo: 2 },
+      { area_id: "a2", area_nome: "PASTO 2", area_tamanho_ha: null, processos: 1, avulsos: 0, produtos: 5, maquinas: 0, mao_de_obra: 0, total: 5, por_ha: null, linhas_sem_custo: 0 },
     ]);
+  });
+
+  it("o lançamento sem planejamento entra no total do pasto, sem contar como processo", () => {
+    const linhas = custoPorPasto(
+      [{ area_id: "a1", area_nome: "PASTO 1", area_tamanho_ha: 40, situacao: "ABERTO", custo: { produtos: 1, maquinas: 0, mao_de_obra: 0, total: 1, linhas_sem_custo: 0 } }],
+      [
+        { area_id: "a1", area_nome: "PASTO 1", custo: { produtos: 0, maquinas: 4, mao_de_obra: 0, total: 4, linhas_sem_custo: 0 } },
+        { area_id: "a1", area_nome: "PASTO 1" },
+      ],
+    );
+    expect(linhas[0]).toMatchObject({ processos: 1, avulsos: 1, maquinas: 4, total: 5 });
   });
 
   it("a janela Custo por pasto lista as áreas e avisa das linhas sem custo", () => {
@@ -1073,5 +1145,31 @@ describe("ATIVIDADES-F1 — preferências dos cartões seguem a chave da tela", 
     expect(result.current.cardsPerRow).toBe(2);
     localStorage.removeItem("chave_teste_custo_cardFields");
     localStorage.removeItem("chave_teste_custo_cardsPerRow");
+  });
+});
+
+describe("D-PROD-531 — a porta: lotes escolhidos e área opcional", () => {
+  it("manda `lotes` só com a escolha manual (formato das outras saídas); sem ela, nada (FEFO)", () => {
+    const linha = { produto_id: "p1", local_estoque_id: "d1", unidade: "KG", quantidade: "20" };
+    expect(produtosDeEnvio([linha])[0]).not.toHaveProperty("lotes");
+    expect(produtosDeEnvio([{ ...linha, lotes: null }])[0]).not.toHaveProperty("lotes");
+    expect(produtosDeEnvio([{ ...linha, lotes: [] }])[0]).not.toHaveProperty("lotes");
+    expect(
+      produtosDeEnvio([{ ...linha, lotes: [{ id: "l1", quantidade: "12,5" }, { lote_id: "l2", quantidade: "7.5" }, { estoque_lote_nota_id: "l3", quantidade: "0" }] }])[0].lotes,
+    ).toEqual([
+      { estoque_lote_nota_id: "l1", quantidade: "12.5" },
+      { estoque_lote_nota_id: "l2", quantidade: "7.5" },
+    ]);
+    const convertida = produtosDeEnvio([{ ...linha, unidade_lancamento: "CX", quantidade_lancamento: "2", quantidade_estoque: "20", lotes: [{ id: "l1", quantidade: "20" }] }])[0];
+    expect(convertida).toEqual({ produto_id: "p1", local_estoque_id: "d1", unidade_lancamento: "CX", quantidade_lancamento: "2", quantidade: "20", lotes: [{ estoque_lote_nota_id: "l1", quantidade: "20" }] });
+    expect(lotesDeEnvio([{ id: "", quantidade: "3" }])).toBeNull();
+  });
+
+  it("área vazia vai nula no lançar e na edição (apaga); sem o campo, a edição não manda", () => {
+    expect(corpoDoApontamento({ data: "2027-01-10", quantidade: "" }).quantidade).toBeNull();
+    expect(corpoDoAvulso({ data: "2027-01-10", empresa_id: "e", area_id: "a", tipo_atividade_id: "t" }).quantidade).toBeNull();
+    expect(corpoDaEdicaoDoApontamento({ quantidade: "" })).toEqual({ quantidade: null });
+    expect(corpoDaEdicaoDoAvulso({ quantidade: null })).toEqual({ quantidade: null });
+    expect(corpoDaEdicaoDoApontamento({ observacao: "x" })).not.toHaveProperty("quantidade");
   });
 });

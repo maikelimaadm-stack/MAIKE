@@ -28,11 +28,12 @@ export default function VisualizadorDeFotos({ fotos, indice, onMudar, onFechar, 
       tabIndex={-1}
       ref={(el) => el?.focus()}
     >
-      <button type="button" onClick={onFechar} aria-label="Fechar foto" className="absolute top-4 right-4 z-10 bg-white/10 hover:bg-white/20 text-white rounded-full p-2 transition-colors">
+      <button type="button" onClick={onFechar} aria-label="Fechar foto" className="absolute right-4 z-10 bg-white/10 hover:bg-white/20 text-white rounded-full p-3 transition-colors"
+        style={{ top: "calc(env(safe-area-inset-top, 0px) + 8px)" }}>
         <X className="w-5 h-5" />
       </button>
 
-      <div className="absolute top-4 left-1/2 -translate-x-1/2 text-white/70 text-sm">
+      <div className="absolute left-1/2 -translate-x-1/2 text-white/70 text-sm leading-[44px]" style={{ top: "calc(env(safe-area-inset-top, 0px) + 8px)" }}>
         {atual + 1} / {total}
       </div>
 
@@ -54,7 +55,7 @@ export default function VisualizadorDeFotos({ fotos, indice, onMudar, onFechar, 
       )}
 
       {total > 1 && (
-        <div className="absolute bottom-4 left-0 right-0 flex justify-center gap-2 px-4 overflow-x-auto">
+        <div className="absolute left-0 right-0 flex justify-center gap-2 px-4 overflow-x-auto" style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 8px)" }}>
           {fotos.map((url, idx) => (
             <button
               key={idx}

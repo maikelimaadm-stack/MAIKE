@@ -8,21 +8,13 @@
  * Não pergunta em que aparelho está: quem liga é o `useTopoNativoIos`.
  */
 
-/** O símbolo do sistema de cada ícone que o cabeçalho usa (pelo nome da classe do ícone da página). */
-export const SIMBOLO_DO_ICONE = Object.freeze({
-  "lucide-x": "xmark",
-  "lucide-check": "checkmark",
-  "lucide-chevron-left": "chevron.left",
-  "lucide-arrow-left": "chevron.left",
-  "lucide-paperclip": "paperclip",
-  "lucide-map-pinned": "mappin.and.ellipse",
-  "lucide-cloud-upload": "icloud.and.arrow.up",
-  "lucide-cloud-off": "icloud.slash",
-  "lucide-triangle-alert": "exclamationmark.triangle",
-  "lucide-circle-check": "checkmark.circle",
-  "lucide-loader-circle": "arrow.triangle.2.circlepath",
-  "lucide-ellipsis": "ellipsis",
-});
+import { SF_DA_CLASSE } from "@/lib/icones/iconesDoSistema";
+
+/**
+ * O símbolo do sistema de cada ícone que o cabeçalho usa (pelo nome da classe do ícone da página). D-PROD-565: vem
+ * da biblioteca única de ícones (um conceito, o mesmo desenho na página e no iPhone).
+ */
+export const SIMBOLO_DO_ICONE = SF_DA_CLASSE;
 
 /** Sem ícone conhecido: um símbolo neutro (um teste cobra os ícones que o cabeçalho usa hoje). */
 export const SIMBOLO_PADRAO = "circle";
@@ -85,13 +77,15 @@ export function corDoToken(nome, doc = typeof document === "undefined" ? null : 
 }
 
 /**
- * D-PROD-488 — as cores do Salvar: o verde do botão da página e o ✓ escuro por cima dele (escolha do proprietário).
+ * D-PROD-488 — as cores do Salvar: as do botão da página (um lugar só). Desde D-PROD-551 é a ação principal escura
+ * (--ds-primario) com o ✓ branco (--ds-primario-sobre); sem esses tokens, o verde de antes.
  * @param {Document | null} [doc]
  * @returns {{ cor?: string, corDoIcone?: string }}
  */
 export function coresDoSalvar(doc = typeof document === "undefined" ? null : document) {
-  const cor = corDoToken("--ds-acento", doc);
-  const corDoIcone = corDoToken("--ds-acento-sobre", doc);
+  const primario = corDoToken("--ds-primario", doc);
+  const cor = primario || corDoToken("--ds-acento", doc);
+  const corDoIcone = primario ? corDoToken("--ds-primario-sobre", doc) : corDoToken("--ds-acento-sobre", doc);
   return { ...(cor ? { cor } : {}), ...(cor && corDoIcone ? { corDoIcone } : {}) };
 }
 
@@ -115,6 +109,9 @@ function simboloDoBotao(botao) {
   }
   return SIMBOLO_PADRAO;
 }
+
+/** D-PROD-564: o botão é o voltar da página (pelo nome que ele dá a quem ouve a tela)? */
+export const ehVoltar = (/** @type {string} */ rotulo) => /^\s*voltar\b/i.test(String(rotulo || ""));
 
 /** O botão está na tela (não escondido pelo estilo)? */
 function desenhado(/** @type {HTMLElement} */ no) {
@@ -158,10 +155,13 @@ export function lerTopo(ancora) {
     const selo = texto(botao.querySelector("[data-topo-selo]"));
     const corPropria = botao.hasAttribute("data-topo-cor") && icone ? corEmHex(getComputedStyle(icone).color) : undefined;
     const destaque = botao.classList.contains("mk-mhdr__round--salvar");
+    const rotulo = botao.getAttribute("aria-label") || botao.getAttribute("title") || texto(botao);
+    // D-PROD-564: o voltar da página é o voltar do sistema — só a seta, sempre à esquerda.
+    const voltar = !menu && ehVoltar(rotulo);
     const item = {
       id,
-      simbolo: simboloDoBotao(botao),
-      rotulo: botao.getAttribute("aria-label") || botao.getAttribute("title") || texto(botao),
+      simbolo: voltar ? "chevron.left" : simboloDoBotao(botao),
+      rotulo,
       desativado: Boolean(botao.disabled),
       destaque,
       girando,
@@ -170,9 +170,11 @@ export function lerTopo(ancora) {
       // D-PROD-488: o Salvar é o verde do botão da página, com o ✓ escuro (sem isso o sistema o pinta de azul).
       ...(destaque ? salvar : {}),
       ...(menu ? { menu: menu.itens } : {}),
+      ...(voltar ? { voltar: true } : {}),
     };
     const depoisDoCentro = centro ? Boolean(centro.compareDocumentPosition(botao) & Node.DOCUMENT_POSITION_FOLLOWING) : true;
-    (depoisDoCentro ? direita : esquerda).push(item);
+    if (voltar) esquerda.unshift(item);
+    else (depoisDoCentro ? direita : esquerda).push(item);
   }
 
   return {
@@ -216,14 +218,49 @@ export function acionar(alvo) {
 }
 
 /**
- * A escolha num menu da barra do sistema.
+ * D-PROD-567 — a guarda das escolhas no menu da barra do sistema. A escolha não passa por um clique na página (vai
+ * direto a `aoEscolher`), então a guarda de permissão da página não a vê: quem cuida da permissão (o `Layout`)
+ * registra aqui a mesma conferência. Ela recebe o título do item e o botão da página que abriu o menu, e devolve
+ * `false` para barrar (e avisar).
+ * @typedef {(rotulo: string, botao: HTMLElement | null) => boolean} GuardaDoMenuDoTopo
+ */
+/** @type {GuardaDoMenuDoTopo | null} */
+let guardaDoMenu = null;
+
+/**
+ * Registra a guarda das escolhas do menu da barra do sistema.
+ * @param {GuardaDoMenuDoTopo} guarda
+ * @returns {() => void} desfaz
+ */
+export function definirGuardaDoMenuDoTopo(guarda) {
+  guardaDoMenu = guarda;
+  return () => {
+    if (guardaDoMenu === guarda) guardaDoMenu = null;
+  };
+}
+
+/** O item do menu (também num submenu), pelo id. @param {ItemDeMenu[] | undefined} itens @param {string} id @returns {ItemDeMenu | null} */
+const itemDoMenu = (itens, id) => {
+  for (const i of Array.isArray(itens) ? itens : []) {
+    if (i.id === id) return i;
+    const filho = itemDoMenu(i.filhos, id);
+    if (filho) return filho;
+  }
+  return null;
+};
+
+/**
+ * A escolha num menu da barra do sistema. D-PROD-567: passa antes pela guarda de permissão (a mesma da página).
  * @param {Map<string, HTMLElement>} alvos
  * @param {string} botao id do botão (ou "titulo")
  * @param {string} item id do item
  */
 export function escolher(alvos, botao, item) {
-  const menu = menuDoTopo(alvos.get(botao)?.getAttribute("data-topo-menu"));
+  const alvo = alvos.get(botao) ?? null;
+  const menu = menuDoTopo(alvo?.getAttribute("data-topo-menu"));
   if (!menu) return false;
+  const escolhido = itemDoMenu(menu.itens, item);
+  if (guardaDoMenu && escolhido && guardaDoMenu(escolhido.titulo, alvo) === false) return true;
   menu.aoEscolher(item);
   return true;
 }

@@ -1,7 +1,11 @@
+import { hojeNoFuso } from "@/lib/diaCivil";
+
 /**
  * Animal-dia da linha: cabeças × dias do período; a linha de um ciclo com passagens (D-PROD-440, `passagem_chave`)
  * usa o `animal_dias_periodo` do rateio (quem saiu antes do fechamento não ficou o período todo).
  */
+const RE_DIA = /^(\d{4})-(\d{2})-(\d{2})/;
+
 export function animalDiasDaLinha(item) {
   const doRateio = Number(item?.animal_dias_periodo);
   if (item?.passagem_chave && Number.isFinite(doRateio) && doRateio > 0) return doRateio;
@@ -62,12 +66,55 @@ export function calcularResumoHistorico(registros = []) {
   };
 }
 
+/**
+ * D-PROD-538: o dia do lançamento lido pelos NÚMEROS do texto (AAAA-MM-DD), sem fuso. `new Date("2026-12-01")` é a
+ * meia-noite em UTC: no Brasil vira 30/11 e o dia 1 caía no mês anterior. Texto sem dia → "".
+ * @param {unknown} valor
+ */
+export function diaDoLancamento(valor) {
+  const m = RE_DIA.exec(String(valor ?? ""));
+  return m ? `${m[1]}-${m[2]}-${m[3]}` : "";
+}
+
+/** "dd/mm" do dia do lançamento, sem fuso. @param {unknown} valor */
+export function rotuloDiaMes(valor) {
+  const dia = diaDoLancamento(valor);
+  if (!dia) return new Date(String(valor)).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+  const [, mes, d] = dia.split("-");
+  return `${d}/${mes}`;
+}
+
+/** Mês curto do lançamento ("dez. de 26"), sem fuso. @param {unknown} valor */
+export function rotuloMesAno(valor) {
+  const dia = diaDoLancamento(valor);
+  if (!dia) return new Date(String(valor)).toLocaleDateString("pt-BR", { month: "short", year: "2-digit" });
+  const [ano, mes] = dia.split("-").map(Number);
+  return new Intl.DateTimeFormat("pt-BR", { month: "short", year: "2-digit", timeZone: "UTC" }).format(new Date(Date.UTC(ano, mes - 1, 1)));
+}
+
+/**
+ * D-PROD-538: o consumo esperado de cada ponto do gráfico vem do lançamento do MESMO dia (ano, mês e dia), e não do
+ * primeiro que tinha o mesmo "dd/mm" (de outro ano, ou de outro dia pelo fuso).
+ * @param {Array<{ dia: string }>} serie
+ * @param {any[]} registros
+ */
+export function juntarConsumoEsperado(serie = [], registros = []) {
+  return serie.map((item) => {
+    const registro = registros.find((h) => item.dia && diaDoLancamento(h.data_lancamento) === item.dia);
+    const esperado = registro?.consumo_esperado_pv_lote_kg && registro?.cabecas_na_area > 0
+      ? registro.consumo_esperado_pv_lote_kg / registro.cabecas_na_area
+      : 0;
+    return { ...item, esperado: esperado > 0 ? esperado : undefined };
+  });
+}
+
 export function montarSerieConsumoDiario(registros = []) {
   return [...registros]
     .filter((item) => item.data_lancamento)
     .sort((a, b) => new Date(a.data_lancamento) - new Date(b.data_lancamento))
     .map((item) => ({
-      data: new Date(item.data_lancamento).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }),
+      data: rotuloDiaMes(item.data_lancamento),
+      dia: diaDoLancamento(item.data_lancamento),
       consumo: Number(item.consumo_por_cabeca_dia_kg || 0),
       total: Number(item.consumo_total_lote_periodo_kg || 0),
       produto: item.produto || "-",
@@ -77,7 +124,7 @@ export function montarSerieConsumoDiario(registros = []) {
 export function montarSerieMensal(registros = []) {
   const agrupado = registros.reduce((acc, item) => {
     if (!item.data_lancamento) return acc;
-    const mes = new Date(item.data_lancamento).toLocaleDateString("pt-BR", { month: "short", year: "2-digit" });
+    const mes = rotuloMesAno(item.data_lancamento);
     if (!acc[mes]) {
       acc[mes] = { mes, totalKg: 0 };
     }
@@ -88,8 +135,18 @@ export function montarSerieMensal(registros = []) {
   return Object.values(agrupado).reverse();
 }
 
-export function filtrarHistoricoPorMeses(registros = [], meses = 3) {
-  const dataLimite = new Date();
-  dataLimite.setMonth(dataLimite.getMonth() - Number(meses || 3));
-  return registros.filter((item) => new Date(item.data_lancamento) >= dataLimite);
+/**
+ * Os lançamentos dos últimos `meses`, contados em dias civis: o dia do lançamento (pelos números do texto) contra
+ * hoje no relógio do aparelho menos os meses. Antes, `new Date("AAAA-MM-DD")` (meia-noite UTC, 21h do dia anterior
+ * no Brasil) era comparado com o instante de agora: o lançamento do dia da borda entrava ou saía conforme a hora.
+ * @param {any[]} registros @param {number|string} [meses] @param {string} [hoje] AAAA-MM-DD
+ */
+export function filtrarHistoricoPorMeses(registros = [], meses = 3, hoje = hojeNoFuso(null)) {
+  const [ano, mes, dia] = hoje.split("-").map(Number);
+  // Date.UTC com o mês negativo ou o dia além do fim do mês faz a mesma volta que o `setMonth` de antes.
+  const limite = new Date(Date.UTC(ano, mes - 1 - Number(meses || 3), dia)).toISOString().slice(0, 10);
+  return registros.filter((item) => {
+    const d = diaDoLancamento(item.data_lancamento);
+    return Boolean(d) && d >= limite;
+  });
 }

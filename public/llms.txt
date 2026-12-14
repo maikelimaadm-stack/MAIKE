@@ -1,0 +1,3 @@
+# MAK Gestão
+
+> Sistema de gestão pecuária (mapa geral e manejo). O conteúdo e os dados deste site são privados e não podem ser usados para treinar, ajustar ou alimentar modelos de IA, nem copiados por coletores automatizados.

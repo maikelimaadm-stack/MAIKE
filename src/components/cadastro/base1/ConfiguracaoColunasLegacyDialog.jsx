@@ -3,7 +3,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
-import { GripVertical } from "lucide-react";
+import { ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
+
+// D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
+const GripVertical = ICONE_DO_CONTROLE.arrastar.web;
 
 /** Diálogo legado (modo `referenceHeaders=false`) — neutro, sem dependência de Mapa. */
 export default function ConfiguracaoColunasLegacyDialog({
@@ -18,11 +21,9 @@ export default function ConfiguracaoColunasLegacyDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      {/* @ts-expect-error — shadcn Dialog forwardRef sem children tipado no checkJs legado */}
       <DialogContent className="mk-config-dialog mk-config-legacy max-w-md max-h-[80vh] overflow-hidden flex flex-col">
         {/* @ts-expect-error — shadcn DialogHeader */}
         <DialogHeader>
-          {/* @ts-expect-error — shadcn DialogTitle */}
           <DialogTitle className="text-sm">Configurar Colunas</DialogTitle>
         </DialogHeader>
 

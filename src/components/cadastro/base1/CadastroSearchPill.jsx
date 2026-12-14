@@ -1,6 +1,12 @@
 import React, { useEffect, useId, useRef, useState } from "react";
-import { Check, CircleX, Search, X } from "lucide-react";
+import { ICONE_DA_ACAO, ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
 import { cn } from "@/lib/utils";
+
+// D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
+const Check = ICONE_DA_ACAO.salvar.web;
+const CircleX = ICONE_DO_CONTROLE.limparCampo.web;
+const Search = ICONE_DA_ACAO.buscar.web;
+const X = ICONE_DA_ACAO.fechar.web;
 
 /**
  * Campo de busca em pílula (Modelo Base1).
@@ -19,6 +25,8 @@ import { cn } from "@/lib/utils";
  * @param {(item: { id: string; label: string; secondary?: string }) => void} [props.onPickSuggestion]
  * @param {boolean} [props.doSistema] D-PROD-491: o desenho do campo de busca do iPhone (lupa à esquerda e o ⓧ de
  *   limpar à direita), usado na lista do celular. A regra (Enter aplica, a lista de sugestões, Cancelar) é a mesma.
+ * @param {() => void} [props.onDone] D-PROD-564: depois do ✓ (ou do Enter) — a lista recolhe a pesquisa de volta à lupa.
+ *   O X de limpar fica só dentro do campo (o "Cancelar" de fora saiu; o Esc continua voltando ao que estava aplicado).
  */
 export default function CadastroSearchPill({
   value,
@@ -31,6 +39,7 @@ export default function CadastroSearchPill({
   suggestions = [],
   onPickSuggestion,
   doSistema = false,
+  onDone = undefined,
 }) {
   const listId = useId();
   const wrapRef = useRef(null);
@@ -51,6 +60,7 @@ export default function CadastroSearchPill({
   const aplicar = (texto) => {
     onApply?.(typeof texto === "string" ? texto : value);
     setOpen(false);
+    onDone?.();
   };
 
   useEffect(() => {
@@ -100,22 +110,7 @@ export default function CadastroSearchPill({
   return (
     <div className="mg-search-pill-wrap" ref={wrapRef}>
       <div className={cn("mg-search-pill", active && "is-active")} role="search">
-        {doSistema ? <Search className="mg-search-pill-icon" aria-hidden /> : value ? (
-          <button
-            type="button"
-            className="mg-search-pill-clear"
-            aria-label="Limpar busca"
-            onClick={() => {
-              onChange("");
-              onApply?.("");
-              setOpen(false);
-            }}
-          >
-            <X className="mg-search-pill-icon" aria-hidden />
-          </button>
-        ) : (
-          <Search className="mg-search-pill-icon" aria-hidden />
-        )}
+        <Search className="mg-search-pill-icon" aria-hidden />
         <input
           type="text"
           inputMode="search"
@@ -137,6 +132,20 @@ export default function CadastroSearchPill({
           aria-controls={showPanel ? listId : undefined}
           aria-expanded={showPanel}
         />
+        {!doSistema && value ? (
+          <button
+            type="button"
+            className="mg-search-pill-clear"
+            aria-label="Limpar busca"
+            onClick={() => {
+              onChange("");
+              onApply?.("");
+              setOpen(false);
+            }}
+          >
+            <X className="mg-search-pill-icon" aria-hidden />
+          </button>
+        ) : null}
         {doSistema && value ? (
           <button
             type="button"
@@ -181,16 +190,6 @@ export default function CadastroSearchPill({
           </ul>
           <div className="mg-search-suggest__footer">
             <span style={{ flexGrow: 1 }} />
-            <button
-              type="button"
-              className="tb-btn tb-btn-icon tb-btn-sm shrink-0"
-              title="Cancelar"
-              aria-label="Cancelar"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={cancelar}
-            >
-              <X className="h-4 w-4" />
-            </button>
             <button
               type="button"
               className="tb-btn tb-btn-icon tb-btn-green tb-btn-sm shrink-0"

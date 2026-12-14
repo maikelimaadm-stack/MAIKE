@@ -34,6 +34,17 @@ import { executarPassosDaSituacao } from "@/services/situacaoCapimService";
 /** A cor de cada situação (o ponto do botão e o botão escolhido). */
 export const COR_SITUACAO_CAPIM = Object.freeze({ AGUAS: "#16a34a", TRANSICAO: "#ca8a04", SECA: "#b45309" });
 
+/** Sem permissão de gravar em Estações (o padrão). */
+const SEM_PERMISSAO = Object.freeze({ criar: false, editar: false });
+
+/**
+ * Os passos pedem uma ação que a pessoa não tem? (ATUALIZAR = editar a estação de antes; CRIAR = a nova.)
+ * @param {import('@/domain/pastagem/situacaoDoCapim').PassoDaMarcacao[]} passos
+ * @param {{ criar?: boolean, editar?: boolean }|null|undefined} pode
+ */
+export const faltaPermissaoNosPassos = (passos, pode) =>
+  (Array.isArray(passos) ? passos : []).some((p) => (p.acao === "CRIAR" ? pode?.criar !== true : pode?.editar !== true));
+
 /** @param {unknown} s @returns {string} */
 const rotuloDe = (s) => ROTULO_SITUACAO_CAPIM[/** @type {"AGUAS"|"TRANSICAO"|"SECA"} */ (s)] ?? "";
 
@@ -42,9 +53,14 @@ const rotuloDe = (s) => ROTULO_SITUACAO_CAPIM[/** @type {"AGUAS"|"TRANSICAO"|"SE
  * do ano: a capacidade usa o crescimento do cadastro da cultura para a situação marcada, até a fazenda marcar outra.
  * Cada marcação é uma estação do cadastro de Estações (o histórico). Passou de 30 dias sem mudar nem confirmar, o botão
  * pede para confirmar. Gravar precisa de internet; a leitura vem da cópia do mapa (também sem internet).
- * @param {{ empresaId: string|null, hoje: string|null, ligado?: boolean }} props
+ *
+ * Permissão: gravar é escrever no cadastro de Estações, e o servidor exige a ação da tela `pec-estacoes` em cada
+ * passo (criar: "novo" ou "salvar"; terminar ou confirmar a de antes: "editar" ou "salvar"). `pode` traz essas duas,
+ * calculadas por quem monta com a mesma regra; o que a pessoa não pode gravar fica desligado (padrão: nada). A
+ * situação marcada continua visível para todos.
+ * @param {{ empresaId: string|null, hoje: string|null, ligado?: boolean, pode?: { criar?: boolean, editar?: boolean } }} props
  */
-export default function SituacaoDoCapim({ empresaId, hoje, ligado = true }) {
+export default function SituacaoDoCapim({ empresaId, hoje, ligado = true, pode = SEM_PERMISSAO }) {
   const queryClient = useQueryClient();
   const { data: estacoesLidas = [] } = useCacheDoMapa("estacoes", empresaId, Boolean(empresaId) && ligado);
   const estacoes = useMemo(() => (Array.isArray(estacoesLidas) ? estacoesLidas : []), [estacoesLidas]);
@@ -66,13 +82,17 @@ export default function SituacaoDoCapim({ empresaId, hoje, ligado = true }) {
       setAberto(false);
       return;
     }
+    if (faltaPermissaoNosPassos(passos, pode)) {
+      notifyWarning("Sem permissão", "Para marcar a situação do capim, é preciso poder gravar em Estações.");
+      return;
+    }
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
       notifyWarning("Sem internet", "Para marcar a situação do capim, conecte o aparelho à internet.");
       return;
     }
     setGravando(true);
     try {
-      await executarPassosDaSituacao(passos, { empresaId });
+      await executarPassosDaSituacao(passos, { empresaId, estacoes });
       notifySuccess("Situação do capim", mensagem);
       setAberto(false);
     } catch (erro) {
@@ -89,6 +109,10 @@ export default function SituacaoDoCapim({ empresaId, hoje, ligado = true }) {
     aplicar(passosParaMarcar({ estacoes, situacao, hoje }), `Capim marcado como ${rotuloDe(situacao).toLowerCase()}.`);
   const confirmar = () =>
     aplicar(passosParaConfirmar({ estacoes, hoje }), `O capim continua ${rotuloAtual.toLowerCase()}.`);
+  /** @param {string} situacao */
+  const semPermissaoPara = (situacao) => faltaPermissaoNosPassos(passosParaMarcar({ estacoes, situacao, hoje }), pode);
+  const semPermissaoConfirmar = faltaPermissaoNosPassos(passosParaConfirmar({ estacoes, hoje }), pode);
+  const algumaSemPermissao = SITUACOES_CAPIM.some(semPermissaoPara) || (Boolean(resumo.situacao) && semPermissaoConfirmar);
 
   return (
     <>
@@ -97,8 +121,8 @@ export default function SituacaoDoCapim({ empresaId, hoje, ligado = true }) {
         data-testid="situacao-capim"
         data-situacao={resumo.situacao ?? ""}
         data-lembrar={resumo.lembrar ? "sim" : "nao"}
-        className={`w-full flex items-center gap-1.5 px-3 py-1.5 text-[10px] font-semibold border-t border-slate-200 text-left ${
-          resumo.lembrar ? "bg-amber-50 text-amber-800" : "text-slate-700"
+        className={`w-full flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border-t border-[var(--ds-linha)] text-left ${
+          resumo.lembrar ? "bg-[var(--ds-aviso-fundo)] text-[var(--ds-aviso-texto)]" : "text-[var(--ds-texto)]"
         }`}
         title="Marcar a situação do capim (verde, mais ou menos ou seco)"
         onClick={() => setAberto(true)}
@@ -124,7 +148,7 @@ export default function SituacaoDoCapim({ empresaId, hoje, ligado = true }) {
             </DialogDescription>
           </DialogHeader>
 
-          <p className="text-sm text-slate-700" data-testid="situacao-capim-atual">
+          <p className="text-sm text-[var(--ds-texto-2)]" data-testid="situacao-capim-atual">
             {resumo.situacao
               ? `Marcado: ${rotuloAtual.toLowerCase()} desde ${formatarDia(resumo.desde)}${
                 resumo.confirmadaAte && resumo.confirmadaAte !== resumo.desde ? `, confirmado em ${formatarDia(resumo.confirmadaAte)}` : ""
@@ -132,8 +156,14 @@ export default function SituacaoDoCapim({ empresaId, hoje, ligado = true }) {
               : "Nenhuma situação marcada ainda: sem ela, a capacidade estimada não aparece."}
           </p>
           {pedeConfirmacao ? (
-            <p className="text-sm text-amber-800 bg-amber-50 rounded px-2 py-1" data-testid="situacao-capim-lembrete">
+            <p className="text-sm text-[var(--ds-aviso-texto)] bg-[var(--ds-aviso-fundo)] rounded-[var(--ds-r-campo)] px-3 py-2" data-testid="situacao-capim-lembrete">
               {`Faz ${resumo.dias} dias sem confirmar (o app pergunta a cada ${DIAS_LEMBRETE_SITUACAO}). O capim continua ${rotuloAtual.toLowerCase()}?`}
+            </p>
+          ) : null}
+
+          {algumaSemPermissao ? (
+            <p className="text-sm text-[var(--ds-texto-2)]" data-testid="situacao-capim-sem-permissao">
+              Você só pode ver a situação: marcar ou confirmar precisa da permissão de gravar em Estações.
             </p>
           ) : null}
 
@@ -147,9 +177,9 @@ export default function SituacaoDoCapim({ empresaId, hoje, ligado = true }) {
                   type="button"
                   data-testid={`situacao-capim-${s}`}
                   aria-pressed={escolhida}
-                  disabled={gravando}
+                  disabled={gravando || semPermissaoPara(s)}
                   onClick={() => marcar(s)}
-                  className="rounded-md border-2 px-2 py-3 text-sm font-semibold disabled:opacity-60"
+                  className="min-h-11 rounded-[var(--ds-r-pill)] border-2 px-2 py-2 text-sm font-semibold disabled:opacity-60"
                   style={escolhida ? { borderColor: cor, backgroundColor: cor, color: "#fff" } : { borderColor: cor, color: cor }}
                 >
                   {rotuloDe(s)}
@@ -162,7 +192,7 @@ export default function SituacaoDoCapim({ empresaId, hoje, ligado = true }) {
             <button
               type="button"
               data-testid="situacao-capim-continua"
-              disabled={gravando}
+              disabled={gravando || semPermissaoConfirmar}
               onClick={confirmar}
               className="tb-btn tb-btn-gray w-full justify-center disabled:opacity-60"
             >
@@ -172,7 +202,7 @@ export default function SituacaoDoCapim({ empresaId, hoje, ligado = true }) {
 
           <Link
             to={createPageUrl("Estacoes")}
-            className="text-xs text-slate-500 underline-offset-2 hover:underline"
+            className="text-xs text-[var(--ds-texto-3)] underline-offset-2 hover:underline"
             data-testid="situacao-capim-historico"
             onClick={() => setAberto(false)}
           >

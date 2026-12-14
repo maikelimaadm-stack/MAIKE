@@ -383,7 +383,7 @@ export default function BensPatrimoniaisTela() {
   if (controller.showForm) {
     if (idDetalhe && !detalhe) {
       conteudoRegistro = (
-        <p className="p-3 text-[13px] text-[var(--mg-text-2,#475569)]" data-testid="bem-carregando" role="status">
+        <p className="p-3 text-[13px] text-[var(--ds-texto-2)]" data-testid="bem-carregando" role="status">
           {detalheQuery.isError ? "Não foi possível abrir o bem patrimonial." : "Carregando bem patrimonial…"}
         </p>
       );

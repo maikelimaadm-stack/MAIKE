@@ -1,4 +1,5 @@
 import React from "react";
+import DicaTocavel from "@/components/common/DicaTocavel";
 import { TituloBloco } from "@/components/mapa/detalhes-lote/blocos";
 import { TONS, VAZIO, colunasPorChave, fmtInt, ordenarLotes } from "@/components/mapa/detalhes-lote/catalogo";
 import { usePasto } from "@/components/mapa/detalhes-lote/pastoContexto";
@@ -170,12 +171,14 @@ function CabecalhoColuna({ chave, rotulo, dica, ordem, onOrdenar, className }) {
   const crescente = ordem.dir > 0;
   return (
     <div role="columnheader" aria-sort={ativa ? (crescente ? "ascending" : "descending") : undefined} className={cls("mk-dp-tabela__th", ativa && "is-on", className)}>
-      <button type="button" className="mk-dp-tabela__ordenar" title={dica || undefined} onClick={() => onOrdenar(chave)} onFocus={mostrarInteiro}>
+      <button type="button" className="mk-dp-tabela__ordenar" onClick={() => onOrdenar(chave)} onFocus={mostrarInteiro}>
         <span>{rotulo}</span>
         <span className="mk-dp-tabela__seta" aria-hidden="true">
           {ativa ? (crescente ? "▲" : "▼") : ""}
         </span>
       </button>
+      {/* D-PROD-568 (item 13): a explicação da coluna abre no toque (antes só no `title`). */}
+      {dica ? <DicaTocavel titulo={typeof rotulo === "string" ? rotulo : dica} dica={dica} /> : null}
     </div>
   );
 }

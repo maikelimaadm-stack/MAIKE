@@ -84,6 +84,8 @@ const SELECAO_LINHA = Object.freeze({ id: true, apontamento_atividade_id: true, 
 
 /**
  * Linhas de máquina EM VIGOR do bem, do mesmo tipo de medidor (a linha e o apontamento sem `excluido_em`).
+ * D-PROD-560: só as que têm leitura — a máquina lançada sem horas (leituras nulas) fica fora da série (e o PostgreSQL
+ * poria o nulo primeiro no `orderBy desc`).
  * @param {string} clienteId @param {string} bemId @param {string} medidorTipo
  * @param {{ exceto?: string[], data?: Record<string, Date> }} [opcoes]
  */
@@ -92,6 +94,7 @@ const ondeLinhasEmVigor = (clienteId, bemId, medidorTipo, { exceto = [], data } 
   bem_id: bemId,
   medidor_tipo: medidorTipo,
   excluido_em: null,
+  leitura_final: { not: null },
   apontamento: { excluido_em: null, ...(data ? { data } : {}) },
   ...(exceto.length ? { id: { notIn: exceto } } : {}),
 });

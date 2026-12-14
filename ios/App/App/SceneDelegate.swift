@@ -12,18 +12,19 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window?.rootViewController = CasaViewController()
         window?.makeKeyAndVisible()
 
-        // Gesto de voltar da borda esquerda: navega no histórico do SPA (BrowserRouter).
-        ativarGestoDeVoltar()
+        // D-PROD-524: o gesto de voltar da borda esquerda é o da página (registro → lista; tela → módulos). O do
+        // WKWebView (voltar no histórico) disputava o mesmo arrasto e voltava duas vezes ou para o lugar errado.
+        desligarVoltarDoHistorico()
         NotificationCenter.default.addObserver(forName: .capacitorViewDidAppear, object: nil, queue: .main) { [weak self] _ in
-            self?.ativarGestoDeVoltar()
+            self?.desligarVoltarDoHistorico()
         }
 
         SceneDelegateProxy.shared.scene(scene, willConnectTo: session, options: connectionOptions)
     }
 
-    private func ativarGestoDeVoltar() {
+    private func desligarVoltarDoHistorico() {
         let webView = (window?.rootViewController as? CasaViewController)?.ponte.bridge?.webView
-        webView?.allowsBackForwardNavigationGestures = true
+        webView?.allowsBackForwardNavigationGestures = false
     }
 
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {

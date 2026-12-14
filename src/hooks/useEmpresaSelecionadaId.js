@@ -67,6 +67,31 @@ export const persistirEmpresaSelecionada = (empresaId, clienteId) => {
 };
 
 /**
+ * Qual empresa gravar como a selecionada agora, ou `null` para manter a guardada (D-PROD-539, completada aqui).
+ *
+ * - Lista ainda carregando: nada muda.
+ * - Nenhuma guardada: a primeira da lista (a padrão, na ordem do módulo); sem lista (vazia ou leitura que falhou), o
+ *   tenant do login (`clienteId`), que os cadastros nativos usam como empresa.
+ * - Guardada que não está na lista: só com a lista LIDA DO SERVIDOR agora (`listaDoServidor`: leitura que deu certo,
+ *   com internet e sem a cópia do aparelho). Aí vai para a primeira da lista; se o servidor diz que não há empresa,
+ *   para o `clienteId`. Com a lista do aparelho, ou com a leitura que falhou (sem rede), a guardada fica: a cópia pode
+ *   estar velha e trocar a empresa sem querer é pior do que esperar a próxima leitura.
+ * Vale para a empresa excluída e para o `clienteId` gravado quando a lista veio vazia ou falhou.
+ * @param {{ guardada: string|null|undefined, empresas: Array<{ id: string }>|null|undefined, listaDoServidor: boolean,
+ *   carregando: boolean, clienteId?: string|null }} p
+ * @returns {string|null}
+ */
+export const empresaParaGravar = ({ guardada, empresas, listaDoServidor, carregando, clienteId = null }) => {
+  if (carregando) return null;
+  const lista = (Array.isArray(empresas) ? empresas : []).filter((e) => e && e.id);
+  if (!guardada) return lista.length ? String(lista[0].id) : clienteId || null;
+  if (!listaDoServidor) return null;
+  if (lista.some((e) => String(e.id) === String(guardada))) return null;
+  const nova = lista.length ? String(lista[0].id) : clienteId || null;
+  return nova && nova !== String(guardada) ? nova : null;
+};
+
+/**
  * @returns {string|null}
  */
 export const useEmpresaSelecionadaId = () => {

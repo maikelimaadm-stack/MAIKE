@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronLeft } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import LancField from "@/components/cadastro/base1/LancField";
@@ -30,7 +31,7 @@ import {
 import { toast } from "sonner";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { updateMapaCachedData, refreshMapaCacheEntry } from "@/services/mapaCacheService";
-import { normalizeText, obterSaldoProdutoLocal, parseNumber, validarBaixaFIFO } from "./estoqueSuplementacaoUtils";
+import { formulacoesDoCocho, normalizeText, obterSaldoProdutoLocal, parseNumber, validarBaixaFIFO } from "./estoqueSuplementacaoUtils";
 import { montarCorpoDaSaidaSuplementacao } from "@/services/suplementacaoEstoqueService";
 import { idDoAnteriorCitado } from "@/services/lancamentoCochoAguardandoService";
 import { formatDecimal } from "./formatters";
@@ -298,15 +299,18 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
     enabled: !!(pontoFresh && (depositoOrigemId || depositoOrigemNome)),
   });
 
-  const { data: lotesNota = [] } = useQuery({
-    queryKey: ["lotes-nota-suplementacao", empresaSelecionadaId, opEmEdicao],
+  // As camadas da fazenda: as disponíveis fazem o saldo; com as esgotadas, dizem quais produtos têm registro no
+  // depósito do cocho (a lista de formulações mostra o produto com saldo zero, D-PROD-531).
+  const { data: lotesComRegistro = [] } = useQuery({
+    queryKey: ["lotes-nota-suplementacao", empresaSelecionadaId, opEmEdicao, "com-registro"],
     queryFn: async () => {
       // D-PROD-298: editando, o saldo não desconta a baixa do próprio lançamento em edição.
       const all = await listarLotesNotaDaEmpresa(empresaSelecionadaId, { ignorar: opEmEdicao });
-      return all.filter((lote) => lote.status === "Disponivel");
+      return all.filter((lote) => lote.status === "Disponivel" || lote.status === "Esgotado");
     },
     enabled: !!empresaSelecionadaId,
   });
+  const lotesNota = useMemo(() => lotesComRegistro.filter((lote) => lote.status === "Disponivel"), [lotesComRegistro]);
 
   // D-PROD-439: os últimos abastecimentos do cocho fazem o padrão do "Volto ao cocho em quantos dias?".
   const { data: eventosRecentes = [] } = useQuery({
@@ -390,22 +394,22 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
   );
   const ritmoKgDia = ritmoDoCocho(gruposDoRitmo);
 
-  // Formulações disponíveis: com depósito vinculado, só as cujo produto tem saldo nele (ou é o
-  // produto padrão do cocho), com saldo primeiro — o mesmo filtro que valia para os produtos.
+  // Formulações disponíveis: com depósito vinculado, as cujo produto tem registro nele, mesmo com saldo zero (ou é o
+  // produto padrão do cocho), com saldo primeiro. A já escolhida (a do lançamento em edição) continua na lista.
   const nomeDoProdutoDaFormulacao = (/** @type {any} */ f) => produtoDaFormulacao(f)?.nome_produto || f.produto_nome || "";
-  const formulacoesDisponiveis = useMemo(() => {
-    if (!depositoVinculado?.local_estoque_id) return formulacoes;
-    const saldo = (/** @type {any} */ f) => obterSaldoProdutoLocal(lotesNota, f.produto_id, depositoVinculado.local_estoque_id);
-    return formulacoes
-      .filter((f) => saldo(f) > 0 || normalizeText(nomeDoProdutoDaFormulacao(f)) === normalizeText(ponto?.produto_padrao || ""))
-      .sort((a, b) => {
-        const saldoA = saldo(a);
-        const saldoB = saldo(b);
-        if (saldoA > 0 && saldoB <= 0) return -1;
-        if (saldoB > 0 && saldoA <= 0) return 1;
-        return String(a.nome || "").localeCompare(String(b.nome || ""));
-      });
-  }, [depositoVinculado, formulacoes, produtosDaEmpresa, lotesNota, ponto]);
+  const formulacoesDisponiveis = useMemo(
+    () =>
+      formulacoesDoCocho({
+        formulacoes,
+        localEstoqueId: depositoVinculado?.local_estoque_id ?? null,
+        lotesNota,
+        lotesComRegistro,
+        produtoPadraoNome: ponto?.produto_padrao ?? null,
+        nomeDoProduto: nomeDoProdutoDaFormulacao,
+        atualId: formData.formulacao_id || null,
+      }),
+    [depositoVinculado, formulacoes, produtosDaEmpresa, lotesNota, lotesComRegistro, ponto, formData.formulacao_id],
+  );
 
   const saldoNoDeposito = useMemo(() => {
     if (!depositoVinculado?.local_estoque_id || !produtoSelecionado) return 0;
@@ -881,7 +885,7 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
               <span role="status" aria-live="polite">
                 <strong className="font-semibold">Salvando...</strong> {progresso.mensagem}
               </span>
-              <span className="text-[11px] text-slate-500">{progresso.atual}/{progresso.total}</span>
+              <span className="text-[11px] text-[color:var(--ds-texto-2)]">{progresso.atual}/{progresso.total}</span>
             </div>
             <div
               role="progressbar"
@@ -889,9 +893,9 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={Math.round(percentualProgresso)}
-              className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200"
+              className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--ds-superficie-2)]"
             >
-              <div className="h-full rounded-full bg-[#40de63] transition-all duration-300" style={{ width: `${percentualProgresso}%` }} />
+              <div className="h-full rounded-full bg-[var(--ds-acento)] transition-all duration-300" style={{ width: `${percentualProgresso}%` }} />
             </div>
           </LancLoteAviso>
         </div>
@@ -911,9 +915,10 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
         ) : (
           <>
             {/* Voltar ao passo 1 (o que encontrou no cocho), com o que foi informado nele. */}
-            <button type="button" className="mk-ll__opcao" aria-label="Voltar ao passo 1: o que encontrou no cocho" onClick={() => setPasso(1)} data-testid="suplementacao-voltar-passo1">
+            {/* D-PROD-565 (R16): o voltar do passo é só a seta, à esquerda, sem a palavra "Voltar". */}
+            <button type="button" className="mk-ll__opcao mk-ll__opcao--voltar" aria-label="Voltar ao passo 1: o que encontrou no cocho" onClick={() => setPasso(1)} data-testid="suplementacao-voltar-passo1">
+              <ChevronLeft size={18} aria-hidden className="mk-ll__opcao-seta" />
               <span>{textoDoPasso1(camposPasso1)}</span>
-              <span>Voltar</span>
             </button>
 
             {/* D-PROD-451: o mesmo desenho dos lançamentos de lote — campos em cartões brancos com título. */}
@@ -975,7 +980,7 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
                   </span>
                   <button type="button" className="mk-ll__btn mk-ll__btn--cinza" onClick={usarSugestao}>Usar sugestão</button>
                 </div>
-                <div className="text-[11px] text-slate-500" data-testid="suplementacao-sugestao-origem">{textoOrigemDaSugestao(sugestao)}</div>
+                <div className="text-[11px] text-[color:var(--ds-texto-2)]" data-testid="suplementacao-sugestao-origem">{textoOrigemDaSugestao(sugestao)}</div>
                 {sugestao.aviso ? <div data-testid="suplementacao-sugestao-aviso">{sugestao.aviso}</div> : null}
               </LancLoteAviso>
             ) : null}

@@ -59,7 +59,7 @@ const ehObjeto = (valor) => Boolean(valor) && typeof valor === 'object' && !Arra
 
 /**
  * @typedef {{token: string, usuario: {id: string, login?: string, nome?: string}, cliente_id: string}} RespostaDeLogin
- * @typedef {{cliente_id: string, usuario_id: string, login: string, administrador_fazenda?: boolean, request_id?: string}} ContextoDeSessao
+ * @typedef {{cliente_id: string, usuario_id: string, login: string, nome?: string, administrador_fazenda?: boolean, request_id?: string}} ContextoDeSessao
  */
 
 /**
@@ -328,10 +328,14 @@ export const obterUsuarioAtualLegado = async () => {
   if (!hasNativeToken()) return null;
   const contexto = await obterContexto();
   const login = texto(contexto.login);
+  const nome = texto(contexto.nome);
   return {
     id: contexto.usuario_id,
     login,
     email: login,
+    // Nome de exibição (topo, folha da conta, Minha conta), relido do servidor.
+    nome,
+    full_name: nome,
     // Tenant da sessão, vindo do servidor (`/auth/contexto`): separa o cache
     // local de permissões por fazenda + conta (R2, PR #199).
     cliente_id: texto(contexto.cliente_id) || null,
@@ -463,6 +467,54 @@ export const renovar = async () => {
   } catch {
     return false;
   }
+};
+
+/**
+ * D-PROD-534 — grava o token novo DESTE aparelho, que o servidor devolve depois
+ * de encerrar as outras sessões da conta. Mantém o "Manter conectado" que já
+ * valia. Se a sessão local mudou no meio (saiu, entrou outra conta), descarta.
+ * @param {unknown} corpo
+ * @param {boolean} lembrar
+ * @param {number} geracaoDoPedido
+ * @returns {boolean} se o token foi trocado
+ */
+const gravarTokenDesteAparelho = (corpo, lembrar, geracaoDoPedido) => {
+  if (!ehObjeto(corpo) || texto(corpo.token) === '') return false;
+  if (geracaoDoToken() !== geracaoDoPedido) return false;
+  setNativeToken(/** @type {string} */ (corpo.token), { lembrar });
+  return true;
+};
+
+/**
+ * D-PROD-534 — Minha conta: troca a própria senha (a atual é conferida no
+ * servidor). As outras sessões da conta caem; esta continua com um token novo.
+ * `tokenTrocado: false` quer dizer que esta sessão também precisa entrar de novo.
+ * Erros sobem como vieram (quem chama decide a mensagem).
+ *
+ * @param {{senhaAtual: string, novaSenha: string, confirmacao: string}} dados
+ * @returns {Promise<{tokenTrocado: boolean}>}
+ */
+export const alterarSenha = async ({ senhaAtual, novaSenha, confirmacao }) => {
+  const lembrar = tokenLembrado();
+  const geracao = geracaoDoToken();
+  const corpo = await nativeRequest(
+    '/auth/alterar-senha',
+    { method: 'POST', body: { senha_atual: senhaAtual, nova_senha: novaSenha, confirmacao_senha: confirmacao, lembrar }, autenticado: true },
+    ctx('alterarSenha')
+  );
+  return { tokenTrocado: gravarTokenDesteAparelho(corpo, lembrar, geracao) };
+};
+
+/**
+ * D-PROD-534 — Minha conta: encerra as sessões dos outros aparelhos; esta
+ * continua com um token novo.
+ * @returns {Promise<{tokenTrocado: boolean}>}
+ */
+export const sairDosOutrosAparelhos = async () => {
+  const lembrar = tokenLembrado();
+  const geracao = geracaoDoToken();
+  const corpo = await nativeRequest('/auth/sair-outros-aparelhos', { method: 'POST', body: { lembrar }, autenticado: true }, ctx('sairDosOutrosAparelhos'));
+  return { tokenTrocado: gravarTokenDesteAparelho(corpo, lembrar, geracao) };
 };
 
 /**

@@ -163,7 +163,7 @@ export default function FormularioCurvaGanho({
       </B1Field>
 
       <section className="col-span-12" aria-labelledby="curva-gmd-titulo" data-testid="curva-meses">
-        <p id="curva-gmd-titulo" className="mb-2 text-[13px] font-medium text-[#3D3D3A]">
+        <p id="curva-gmd-titulo" className="mb-2 text-[13px] font-medium text-[var(--ds-texto)]">
           GMD por mês (kg/dia)
         </p>
         <div className="grid grid-cols-12 gap-3">
@@ -189,7 +189,7 @@ export default function FormularioCurvaGanho({
                         <button
                           type="button"
                           onClick={() => repetirNosSeguintes(i)}
-                          className="text-[#0E7490] hover:underline focus-visible:underline"
+                          className="font-medium text-[var(--ds-acento-texto)] underline-offset-2 hover:underline focus-visible:underline"
                           title={`Repetir o GMD de ${mes.nome} até Dezembro`}
                           aria-label={`Repetir o GMD de ${mes.nome} nos meses seguintes`}
                           data-testid={`repetir-${campo}`}
@@ -219,15 +219,15 @@ export default function FormularioCurvaGanho({
           })}
         </div>
         <div className="mt-3 flex flex-col gap-2 md:flex-row md:items-center md:gap-6" data-testid="curva-resumo">
-          <dl className="flex gap-6 text-[13px] text-[#3D3D3A]">
+          <dl className="flex gap-6 text-[13px] text-[var(--ds-texto)]">
             <div>
-              <dt className="text-[11px] text-[#73726C]">Ganho estimado no ano</dt>
+              <dt className="text-[11px] text-[var(--ds-texto-2)]">Ganho estimado no ano</dt>
               <dd className="font-medium tabular-nums" data-testid="curva-ganho-ano">
                 {resumo ? `${formatarKg(resumo.ganhoAno)} kg` : "–"}
               </dd>
             </div>
             <div>
-              <dt className="text-[11px] text-[#73726C]">Média por dia</dt>
+              <dt className="text-[11px] text-[var(--ds-texto-2)]">Média por dia</dt>
               <dd className="font-medium tabular-nums" data-testid="curva-media-dia">
                 {resumo ? `${formatarGmd(resumo.mediaDia)} kg/dia` : "–"}
               </dd>

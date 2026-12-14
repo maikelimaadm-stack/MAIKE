@@ -61,12 +61,13 @@ import {
 } from '@/lib/patrimonioPermissions';
 import { criarEstadoAbastecimentos, rotearAbastecimentos } from './fixtures/abastecimentosFakeCore.js';
 import { preencherTrator } from './fixtures/abastecimentosTela.jsx';
-import { ICONE_MODULO, ICONE_TELA } from '@/components/navigation/MobileModulesView';
+import { ICONE_MODULO } from '@/components/navigation/MobileModulesView';
+import { nomeDoIcone } from '@/lib/icones/iconesDoSistema';
 
-/** As duas telas na ordem do menu: [id, título, página]. */
+/** As duas telas na ordem do menu: [id, título, página]. D-PROD-564: o abastecimento (dia a dia) primeiro. */
 const TELAS = [
-  ['pat-bens-patrimoniais', 'Bens Patrimoniais', 'BensPatrimoniais'],
   ['pat-abastecimentos', 'Abastecimentos', 'Abastecimentos'],
+  ['pat-bens-patrimoniais', 'Bens Patrimoniais', 'BensPatrimoniais'],
 ];
 /** D-PROD-162: as quatro telas que saíram (página, menu, rota, escopo e Vercel). */
 const TELAS_REMOVIDAS = [
@@ -218,30 +219,20 @@ describe('PAT-M1 — SSOT de menu, páginas, escopo e ícones', () => {
       expect(idsDoMenu, id).not.toContain(id);
       expect(existsSync(`src/pages/${pagina}.jsx`), pagina).toBe(false);
     }
-    // Ícone do grupo no menu é um nome real do lucide (o mesmo componente do celular).
+    // D-PROD-565: o ícone do grupo vem da biblioteca única; o nome no menu é o do componente.
     expect(lucide[grupo.icon]).toBeTruthy();
-    expect(ICONE_MODULO[MODULO_PATRIMONIO]).toBe(lucide[grupo.icon]);
+    expect(nomeDoIcone(ICONE_MODULO[MODULO_PATRIMONIO])).toBe(grupo.icon);
     // Nenhuma outra seção do menu leva as telas de patrimônio.
     const fora = DEFAULT_MENU.filter((m) => m.id !== MODULO_PATRIMONIO).flatMap((m) => m.submenu.map((t) => t.id));
     expect(fora.some((id) => id.startsWith('pat-'))).toBe(false);
   });
 
-  it('ícones próprios no celular: grupo e as duas telas, distintos entre si e diferentes de Package', () => {
+  it('ícone próprio do grupo no celular; as telas ficam só com texto (D-PROD-565)', () => {
     expect(ICONE_MODULO[MODULO_PATRIMONIO]).toBeTruthy();
     expect(ICONE_MODULO[MODULO_PATRIMONIO]).not.toBe(lucide.Package);
     const outrosModulos = Object.entries(ICONE_MODULO).filter(([id]) => id !== MODULO_PATRIMONIO).map(([, icone]) => icone);
     expect(outrosModulos).not.toContain(ICONE_MODULO[MODULO_PATRIMONIO]);
-    for (const url of PAGINAS) {
-      expect(ICONE_TELA[url], url).toBeTruthy();
-      expect(ICONE_TELA[url], url).not.toBe(lucide.Package);
-      expect(ICONE_TELA[url], url).not.toBe(lucide.Folder);
-    }
-    expect(new Set(PAGINAS.map((u) => ICONE_TELA[u])).size).toBe(2);
-    // As telas removidas não têm ícone (nada sobra no celular).
-    for (const [, , pagina] of TELAS_REMOVIDAS) expect(ICONE_TELA[pagina], pagina).toBeUndefined();
-    // Abastecimentos: gotas (≠ a gota dos Bebedouros).
-    expect(ICONE_TELA.Abastecimentos).toBe(lucide.Droplets);
-    expect(ICONE_TELA.Abastecimentos).not.toBe(ICONE_TELA.Bebedouros);
+    expect(ICONE_MODULO[MODULO_PATRIMONIO]).toBe(lucide.Truck);
   });
 
   it('manifesto: as duas páginas permitidas, as quatro antigas fora; forbiddenDomains e entidades Base44 proibidas continuam intactos', () => {
@@ -509,7 +500,7 @@ describe('PAT-M3 — menu do shell real', () => {
     await renderShell();
     expect((await screen.findAllByText('Patrimônio e Frota')).length).toBeGreaterThan(0);
     expect(screen.getAllByText('Bens Patrimoniais').length).toBeGreaterThan(0);
-    for (const t of TITULOS.slice(1)) expect(screen.queryByText(t), t).toBeNull();
+    for (const t of TITULOS.filter((x) => x !== 'Bens Patrimoniais')) expect(screen.queryByText(t), t).toBeNull();
   });
 
   it('quem tem só Abastecimentos vê o grupo só com ela', async () => {
@@ -632,11 +623,11 @@ describe('PAT-M4 — tela Permissões lista as duas telas com as ações e a ext
       caixaModulo.click();
     });
     // Só as duas telas no cartão do módulo; nenhuma das quatro antigas.
-    const cartaoModulo = screen.getByText('Patrimônio e Frota', { selector: 'label.text-xs' }).closest('.rounded-lg');
+    const cartaoModulo = screen.getByText('Patrimônio e Frota', { selector: '.mk-fm__titulo > div' }).closest('section');
     expect(within(cartaoModulo).getByText('2 TELAS')).toBeTruthy();
-    for (const [, t] of TELAS_REMOVIDAS) expect(screen.queryByText(t, { selector: 'p.font-semibold' }), t).toBeNull();
+    for (const [, t] of TELAS_REMOVIDAS) expect(screen.queryByText(t, { selector: 'span.font-semibold' }), t).toBeNull();
     for (const t of CADASTROS.map(([, titulo]) => titulo)) {
-      const cartao = screen.getByText(t, { selector: 'p.font-semibold' }).closest('.rounded-lg');
+      const cartao = screen.getByText(t, { selector: 'span.font-semibold' }).closest('.mk-fm__grupo');
       const caixas = within(cartao).getAllByRole('checkbox');
       // visualizar + 6 ações + a extra "inativar" (inativar e reativar), todas desligadas.
       expect(caixas, t).toHaveLength(8);
@@ -650,7 +641,7 @@ describe('PAT-M4 — tela Permissões lista as duas telas com as ações e a ext
       expect(within(cartao).queryByText('CANCELAR/ESTORNAR ABASTECIMENTO')).toBeNull();
     }
     // Abastecimentos: visualizar + 6 ações + cancelar/estornar, todas desligadas (o fator kg/L saiu).
-    const cartao = screen.getByText('Abastecimentos', { selector: 'p.font-semibold' }).closest('.rounded-lg');
+    const cartao = screen.getByText('Abastecimentos', { selector: 'span.font-semibold' }).closest('.mk-fm__grupo');
     const caixas = within(cartao).getAllByRole('checkbox');
     expect(caixas).toHaveLength(8);
     expect(caixas.every((c) => c.getAttribute('aria-checked') === 'false')).toBe(true);

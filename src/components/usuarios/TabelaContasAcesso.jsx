@@ -29,9 +29,9 @@ function renderCell(conta, colId) {
   if (colId === "nome") return conta.nome || conta.full_name || "—";
   if (colId === "status") {
     return conta.ativo === false ? (
-      <span className="ds-selo ds-selo--neutro inline-block px-2 py-0.5 rounded border text-[10px] text-slate-600">Inativa</span>
+      <span className="ds-selo ds-selo--neutro">Inativa</span>
     ) : (
-      <span className="ds-selo ds-selo--ok inline-block px-2 py-0.5 rounded bg-emerald-600 text-white text-[10px]">Ativa</span>
+      <span className="ds-selo ds-selo--ok">Ativa</span>
     );
   }
   return "—";
@@ -106,7 +106,7 @@ export default function TabelaContasAcesso({
   }
 
   return (
-    <div className="cadastro-b1 rounded-md border border-slate-300 bg-white shadow-sm overflow-hidden mb-4">
+    <div className="cadastro-b1 mb-4 overflow-hidden rounded-2xl border border-[color:var(--ds-borda-cartao)] bg-[color:var(--ds-superficie)]">
       {grade}
     </div>
   );

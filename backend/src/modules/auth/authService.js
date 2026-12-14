@@ -19,7 +19,7 @@ import bcrypt from 'bcryptjs';
 import { env } from '../../config/env.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { PAPEL_ADMIN_TENANT } from '../../shared/auth/exigirAdminTenant.js';
-import { buscarPapelTenant, buscarUsuarioAtivoPorLogin } from './authRepository.js';
+import { buscarPapelENomeTenant, buscarPapelTenant, buscarUsuarioAtivoPorLogin } from './authRepository.js';
 import { epocaDe } from '../../shared/auth/sessaoEpoca.js';
 
 /** Custo do bcrypt. 10 é o equilíbrio usual entre segurança e latência. */
@@ -122,3 +122,18 @@ export const ttlDaSessao = (opcoes = {}) => (opcoes?.lembrar === true ? env.auth
  */
 export const ehAdministradorDaFazenda = async ({ clienteId, usuarioId }) =>
   (await buscarPapelTenant(clienteId, usuarioId)) === PAPEL_ADMIN_TENANT;
+
+/**
+ * O que `/auth/contexto` diz da conta além do token: o papel (só para o menu) e o nome de exibição.
+ * Relido do banco a cada chamada; conta inativa ou inexistente não tem papel nem nome.
+ *
+ * @param {{clienteId: string, usuarioId: string}} auth
+ * @returns {Promise<{administrador_fazenda: boolean, nome: string}>}
+ */
+export const dadosDaContaNoContexto = async ({ clienteId, usuarioId }) => {
+  const usuario = await buscarPapelENomeTenant(clienteId, usuarioId);
+  return {
+    administrador_fazenda: usuario?.papel_tenant === PAPEL_ADMIN_TENANT,
+    nome: typeof usuario?.nome === 'string' ? usuario.nome : '',
+  };
+};

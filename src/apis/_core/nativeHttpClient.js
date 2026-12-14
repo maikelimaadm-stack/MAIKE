@@ -34,9 +34,18 @@ import { guardarResposta, lerResposta, lerRespostaDaMesmaLista } from '@/lib/off
 import { FORMATO_INCREMENTAL, incrementalDe, lerIncremental } from '@/lib/offline/sincronizacaoIncremental';
 import { registrarCopiaServida } from '@/lib/offline/copiasDoAparelho';
 import { registrarHoraDaResposta } from '@/lib/offline/horaDasRespostas';
+import { idDaInstalacao } from '@/lib/app/idDaInstalacao';
+import { avisarSessaoEncerrada } from '@/lib/auth/sessaoEncerrada';
 
 /** Requisição sem resposta em 20 s é tratada como indisponibilidade. */
 const TIMEOUT_MS = 20000;
+
+/**
+ * Cabeçalho com o id desta instalação (`src/lib/app/idDaInstalacao.js`). Vai só nos pedidos montados aqui, que
+ * sempre vão à base do MAIKE (`montarUrl`); nunca a outro endereço. Não é tenant nem credencial: o servidor só o
+ * guarda para saber de qual aparelho veio a gravação.
+ */
+const CABECALHO_APARELHO = 'X-Maike-Aparelho';
 
 /**
  * Códigos do backend que o frontend entende **como eles são**.
@@ -150,6 +159,14 @@ const CODIGOS_PRESERVADOS = Object.freeze({
   ACAO_NAO_PERMITIDA: API_ERROR_CODES.ACAO_NAO_PERMITIDA,
   USUARIO_SENHA_ATUAL_INVALIDA: API_ERROR_CODES.USUARIO_SENHA_ATUAL_INVALIDA,
   USUARIO_INATIVO: API_ERROR_CODES.USUARIO_INATIVO,
+  // D-PROD-512 — exclusão de conta e de organização.
+  CONTA_CONFIRMACAO_INVALIDA: API_ERROR_CODES.CONTA_CONFIRMACAO_INVALIDA,
+  CONTA_ORGANIZACAO_NOME_INVALIDO: API_ERROR_CODES.CONTA_ORGANIZACAO_NOME_INVALIDO,
+  CONTA_ULTIMO_ADMINISTRADOR: API_ERROR_CODES.CONTA_ULTIMO_ADMINISTRADOR,
+  CONTA_APENAS_DONO: API_ERROR_CODES.CONTA_APENAS_DONO,
+  CONTA_DONO_NAO_EXCLUI: API_ERROR_CODES.CONTA_DONO_NAO_EXCLUI,
+  CONTA_DESTINO_INVALIDO: API_ERROR_CODES.CONTA_DESTINO_INVALIDO,
+  ADMIN_CLIENTE_EXCLUIDO: API_ERROR_CODES.ADMIN_CLIENTE_EXCLUIDO,
   // D-PROD-90 — importação de áreas.
   AREA_IMPORT_VALIDATION_FAILED: API_ERROR_CODES.AREA_IMPORT_VALIDATION_FAILED,
   AREA_IMPORT_LIMIT_EXCEEDED: API_ERROR_CODES.AREA_IMPORT_LIMIT_EXCEEDED,
@@ -211,6 +228,20 @@ const traduzirCodigo = (codigo) => {
   return (
     CODIGOS_PRESERVADOS[codigo] ?? TRADUCAO_BACKEND_ONLY[codigo] ?? API_ERROR_CODES.OPERATION_FAILED
   );
+};
+
+/**
+ * D-PROD-567 — o servidor recusou a sessão (401 `TENANT_CONTEXT_REQUIRED`) numa chamada autenticada comum: avisa o
+ * app para sair neste aparelho e mostrar "Sua sessão terminou". Fora ficam `/auth/*` (entrar, confirmar, renovar e
+ * trocar senha têm regra própria em `nativeSessionApi`), o token de etapa e a resposta de uma sessão que já não é a
+ * atual (saiu ou trocou de conta enquanto o pedido viajava). Sem rede nunca chega aqui: não há resposta do servidor.
+ * @param {string} caminho @param {number} status @param {string} codigo @param {string|null} tokenUsado
+ */
+const conferirSessaoRecusada = (caminho, status, codigo, tokenUsado) => {
+  if (status !== 401 || codigo !== API_ERROR_CODES.TENANT_CONTEXT_REQUIRED) return;
+  if (!tokenUsado || caminho.startsWith('/auth/')) return;
+  if (getNativeToken() !== tokenUsado) return;
+  avisarSessaoEncerrada();
 };
 
 /**
@@ -286,10 +317,14 @@ const requisitarNaRedeSemDividir = async (caminho, opcoes, contexto) => {
 
   /** @type {Record<string, string>} */
   const headers = { Accept: 'application/json' };
+  headers[CABECALHO_APARELHO] = idDaInstalacao();
   if (body !== null) headers['Content-Type'] = 'application/json';
 
+  /** O Bearer da sessão que foi neste pedido (para saber, na volta, se ela ainda é a atual). */
+  let tokenDaSessao = null;
   if (autenticado) {
     const token = getNativeToken();
+    tokenDaSessao = token || null;
     if (!token) {
       // Sem token, a requisição autenticada não sai. Mandá-la assim renderia
       // um 401 do servidor com o mesmo significado e uma ida à rede a mais.
@@ -362,6 +397,7 @@ const requisitarNaRedeSemDividir = async (caminho, opcoes, contexto) => {
   }
 
   const codigo = traduzirCodigo(ehObjeto(corpo) ? corpo.code : null);
+  conferirSessaoRecusada(caminho, resposta.status, codigo, tokenDaSessao);
 
   throw new ApiError(codigo, {
     operation: contexto.operation,
@@ -530,7 +566,7 @@ export const nativeRequest = async (caminho, opcoes, contexto) => {
         // D-PROD-318: a hora da 1ª página (esta sincronização pode ter esperado a anterior na fila).
         /** @type {number|null} */
         let saiuEm = null;
-        const { corpo, marca } = await lerIncremental({
+        const { corpo, marca, conferido_em: conferidoEm } = await lerIncremental({
           caminho,
           guardada: comMarca,
           pedir: (c) => {
@@ -540,10 +576,20 @@ export const nativeRequest = async (caminho, opcoes, contexto) => {
             saiuEm ??= Date.now();
             return requisitarNaRede(c, opcoesCompartilhadas, contexto);
           },
+          // D-PROD-557: confere os ids guardados e tira os que o servidor não tem mais.
+          conferir: (c, ids) => {
+            if (contaTrocou()) throw new Error('incremental: a conta trocou durante a sincronização');
+            return requisitarNaRede(c, { ...opcoesCompartilhadas, method: 'POST', body: { ids } }, contexto);
+          },
         });
         if (contaTrocou()) throw new Error('incremental: a conta trocou durante a sincronização');
         const de = saiuEm ?? comMarca?.pedido_em ?? null;
-        await guardarResposta(tenant, caminho, corpo, { marca, formato: FORMATO_INCREMENTAL, ...(de === null ? {} : { pedido_em: de }) }).catch(() => {});
+        await guardarResposta(tenant, caminho, corpo, {
+          marca,
+          formato: FORMATO_INCREMENTAL,
+          ...(de === null ? {} : { pedido_em: de }),
+          ...(conferidoEm === null ? {} : { conferido_em: conferidoEm }),
+        }).catch(() => {});
         registrarHoraDaResposta(tenant, caminho, de);
         return corpo;
       });
@@ -613,7 +659,7 @@ export const nativeStream = async (caminho, opcoes, contexto, aoEvento) => {
   try {
     resposta = await fetch(montarUrl(base, caminho), {
       method: 'POST',
-      headers: { Accept: 'text/event-stream', 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      headers: { Accept: 'text/event-stream', 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, [CABECALHO_APARELHO]: idDaInstalacao() },
       body: JSON.stringify(opcoes.body),
       signal: opcoes.signal,
       credentials: 'omit',
@@ -636,8 +682,10 @@ export const nativeStream = async (caminho, opcoes, contexto, aoEvento) => {
     if (resposta.status === 502 || resposta.status === 503 || resposta.status === 504) {
       throw marcar(erroDeIndisponibilidade(contexto, new Error(`HTTP ${resposta.status}`)), false);
     }
+    const codigo = traduzirCodigo(ehObjeto(corpo) ? corpo.code : null);
+    conferirSessaoRecusada(caminho, resposta.status, codigo, token);
     throw marcar(
-      new ApiError(traduzirCodigo(ehObjeto(corpo) ? corpo.code : null), { operation: contexto.operation, resource: contexto.resource, details: detalhesSeguros(corpo, contexto.details), cause: corpo }),
+      new ApiError(codigo, { operation: contexto.operation, resource: contexto.resource, details: detalhesSeguros(corpo, contexto.details), cause: corpo }),
       true,
     );
   }

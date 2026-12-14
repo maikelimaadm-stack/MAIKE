@@ -101,11 +101,21 @@ registrarTipoDeEnvio({
   // D-PROD-441: a leitura fora da tolerância vira o ponto medido do nível (`saldo_ponto` do evento) e, no pasto vazio,
   // pode reajustar a passagem de quem saiu: as telas releem também o evento e as linhas do cocho.
   atualiza: ['leiturasCocho', 'eventosSuplementacao', 'suplementacaoLote'],
-  enviar: (p, { operationId }) =>
-    nativeRequest(
-      CAMINHO,
-      { method: 'POST', body: { ...corpoDaLeituraDaFila(p), operation_id: operationId }, autenticado: true },
-      ctx('createLeituraCocho')
-    ),
+  enviar: async (p, { operationId }) => {
+    try {
+      return await nativeRequest(
+        CAMINHO,
+        { method: 'POST', body: { ...corpoDaLeituraDaFila(p), operation_id: operationId }, autenticado: true },
+        ctx('createLeituraCocho')
+      );
+    } catch (erro) {
+      // A leitura chegou ao servidor (a resposta se perdeu) e depois foi excluída lá: o recibo dela está marcado como
+      // excluído e o reenvio é recusado de vez. A fila diz o que houve; a pessoa só exclui o item daqui.
+      if (/** @type {any} */ (erro)?.cause?.code === 'IDEMPOTENCY_EFEITO_EXCLUIDO') {
+        /** @type {any} */ (erro).mensagemDaFila = 'Esta leitura já tinha chegado ao sistema e foi excluída lá. Pode excluir daqui.';
+      }
+      throw erro;
+    }
+  },
 });
 

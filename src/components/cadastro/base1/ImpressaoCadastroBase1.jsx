@@ -2,6 +2,7 @@ import React, { useEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { cabecalhoDaEmpresa, formatarDataHora } from "@/lib/estoqueRelatorioRegras";
 import { useEmpresaDaFolhaImpressa } from "@/hooks/useEmpresaDaFolhaImpressa";
+import { podeImprimirEExportar } from "@/lib/nativo/imprimirEExportar";
 
 /**
  * Monta o texto da linha de filtros no topo da folha impressa.
@@ -166,6 +167,11 @@ export default function ImpressaoCadastroBase1({
 
   useEffect(() => {
     if (!pronto) return undefined;
+    // D-PROD-567: o app do aparelho não imprime; a folha não fica montada à espera.
+    if (!podeImprimirEExportar()) {
+      onFim();
+      return undefined;
+    }
     const fim = () => onFim();
     const alvos = [document.documentElement, document.body];
     for (const el of alvos) el.classList.add("er-imprimindo");

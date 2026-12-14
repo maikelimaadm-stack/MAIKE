@@ -6,6 +6,7 @@ import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { registrarEvento } from '../auditoria/auditService.js';
 import { documentoComoPublico, montarDocumento } from '../../shared/jsonDocument/jsonDocumentPublic.js';
+import { conferirVersaoDoDocumento } from '../../shared/jsonDocument/versaoDoDocumento.js';
 import { exigirNumerosOuNulo, exigirSomenteCamposPermitidos, movimentoExigeCancelamento } from '../../shared/operacional/protecaoOperacional.js';
 import { TRANSACAO_CURTA, emTransacao, MENSAGEM_CONFLITO_SEM_CHAVE } from '../../shared/prisma/transacaoConcorrente.js';
 import {
@@ -135,15 +136,18 @@ export const atualizar = async (contexto, id, entrada) => {
     if (!existente) throw erroNaoEncontrado();
     if (textoOuNulo(existente.dados?.suplementacao_evento_id) !== paiId) throw new AppError('CONCURRENCY_CONFLICT', MENSAGEM_CONFLITO_SEM_CHAVE);
     if (documentoCancelado(existente.dados)) throw registroCancelado(ENTIDADE, id);
-    exigirCamposDoPatchDoLote(existente, entrada);
-    const fechando = Object.prototype.hasOwnProperty.call(entrada, 'dias_periodo') && !nulo(entrada.dias_periodo) && nulo(existente.dados?.dias_periodo);
+    // `versao_esperada` (o `updated_date` que a pessoa viu), conferida com a linha já travada: outra edição depois
+    // dela → 409 `REGISTRO_VERSAO_CONFLITO`, nada gravado. Ela nunca entra na lista fechada nem no documento.
+    const pedido = await conferirVersaoDoDocumento(tx, { clienteId: cli, entidade: ENTIDADE, existente, entrada, rotulo: 'o lote do período' });
+    exigirCamposDoPatchDoLote(existente, pedido);
+    const fechando = Object.prototype.hasOwnProperty.call(pedido, 'dias_periodo') && !nulo(pedido.dias_periodo) && nulo(existente.dados?.dias_periodo);
     // Lote sem evento-pai de cocho (legado) fecha como antes: não há cadeia de períodos a proteger.
     if (fechando && pai && textoOuNulo(pai.dados?.ponto_suplementacao_id) && nulo(pai.dados?.dias_periodo)) {
       throw new AppError('LANCAMENTO_DESATUALIZADO', 'o lote só fecha depois do evento do período; recarregue; nada foi gravado', {
         details: { field: 'dias_periodo', reason: 'evento_aberto', suplementacao_evento_id: paiId },
       });
     }
-    return gravarPatchDoLote(tx, contexto, cli, existente, entrada);
+    return gravarPatchDoLote(tx, contexto, cli, existente, pedido);
   }, {}, MENSAGEM_CONFLITO_SEM_CHAVE);
   return documentoComoPublico(atualizado);
 };

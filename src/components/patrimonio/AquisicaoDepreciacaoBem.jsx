@@ -58,9 +58,10 @@ const assinaturaDaPrevia = (e) =>
  *   erros: Record<string, string>,
  *   empresaId: string|null,
  *   previaGravada: any,
+ *   hoje?: string,
  * }} props
  */
-export default function AquisicaoDepreciacaoBem({ estado, alterarAquisicao, alterarDepreciacao, marcarErros, readOnly, erros, empresaId, previaGravada }) {
+export default function AquisicaoDepreciacaoBem({ estado, alterarAquisicao, alterarDepreciacao, marcarErros, readOnly, erros, empresaId, previaGravada, hoje = undefined }) {
   const aq = estado.aquisicao;
   const dp = estado.depreciacao;
   const proprio = estado.propriedade === "PROPRIO";
@@ -100,7 +101,15 @@ export default function AquisicaoDepreciacaoBem({ estado, alterarAquisicao, alte
 
   return (
     <div className="mg-b1-form-grid col-span-12 grid grid-cols-12 gap-x-3 gap-y-2" data-testid="bem-aquisicao-depreciacao">
-      <CampoDia label="Data de aquisição" value={aq.data_aquisicao} onChange={(v) => alterarAquisicao({ data_aquisicao: v })} readOnly={readOnly} span={4} />
+      <CampoDia
+        label="Data de aquisição"
+        value={aq.data_aquisicao}
+        onChange={(v) => alterarAquisicao({ data_aquisicao: v })}
+        readOnly={readOnly}
+        span={4}
+        max={hoje || undefined}
+        error={erros["aquisicao.data_aquisicao"] || null}
+      />
       <CampoDia
         label="Disponível desde"
         value={aq.data_disponibilidade}
@@ -110,7 +119,15 @@ export default function AquisicaoDepreciacaoBem({ estado, alterarAquisicao, alte
         min={aq.data_aquisicao || undefined}
         error={erros["aquisicao.data_disponibilidade"] || null}
       />
-      <CampoDia label="Garantia até" value={aq.garantia_ate} onChange={(v) => alterarAquisicao({ garantia_ate: v })} readOnly={readOnly} span={4} />
+      <CampoDia
+        label="Garantia até"
+        value={aq.garantia_ate}
+        onChange={(v) => alterarAquisicao({ garantia_ate: v })}
+        readOnly={readOnly}
+        span={4}
+        min={aq.data_aquisicao || undefined}
+        error={erros["aquisicao.garantia_ate"] || null}
+      />
       <CampoNumero
         label="Valor de aquisição"
         sufixo="R$"
@@ -172,10 +189,10 @@ export default function AquisicaoDepreciacaoBem({ estado, alterarAquisicao, alte
         showText
       />
       {!proprio ? (
-        <p className="col-span-12 text-[11px] text-[var(--mg-text-2,#475569)] md:col-span-8">Só bens próprios são depreciados.</p>
+        <p className="col-span-12 text-[11px] text-[var(--ds-texto-2)] md:col-span-8">Só bens próprios são depreciados.</p>
       ) : null}
       {erros["depreciacao.depreciavel"] ? (
-        <p className="col-span-12 text-[11px] text-red-700" role="alert">
+        <p className="col-span-12 text-[11px] text-[var(--ds-erro)]" role="alert">
           {erros["depreciacao.depreciavel"]}
         </p>
       ) : null}
@@ -258,7 +275,7 @@ export default function AquisicaoDepreciacaoBem({ estado, alterarAquisicao, alte
                 type="button"
                 onClick={simular}
                 disabled={previaMutation.isPending || !empresaId}
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[var(--mg-divider,#cbd5e1)] bg-white px-4 text-[13px] font-medium disabled:opacity-50"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[var(--ds-borda)] bg-[var(--ds-superficie)] px-4 text-[13px] font-medium disabled:opacity-50"
               >
                 <Calculator aria-hidden size={14} />
                 {previaMutation.isPending ? "Simulando…" : "Simular depreciação"}

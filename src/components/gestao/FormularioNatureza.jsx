@@ -5,8 +5,8 @@ import Base1PanelTabs from "@/components/cadastro/base1/Base1PanelTabs";
 import CadastroFormShell from "@/components/cadastro/base1/CadastroFormShell";
 import { notifyWarning } from "@/lib/maikeNotify";
 import { AvisoGestao, CampoSelect, CampoTexto } from "@/components/gestao/GestaoFormParts";
-import SeletorPaiNatureza from "@/components/gestao/SeletorPaiNatureza";
-import { ROTULO_TIPO_NATUREZA, caminhoDoPai, ehTipoNatureza } from "@/services/naturezaFinanceiraService";
+import SeletorPaginadoGestao from "@/components/financeiroGestao/SeletorPaginadoGestao";
+import { ROTULO_TIPO_NATUREZA, caminhoDoPai, ehTipoNatureza, listarOpcoesPaiNatureza } from "@/services/naturezaFinanceiraService";
 
 export const FORMULARIO_NATUREZA_ID = "formulario-natureza-financeira-base1";
 
@@ -44,6 +44,8 @@ export default function FormularioNatureza({ empresaId, onSubmit, initialData = 
   const abas = useMemo(() => [{ id: "identificacao", label: "Identificação" }], []);
 
   const set = (campo, valor) => setForm((prev) => ({ ...prev, [campo]: valor }));
+  const tipoPai = ehTipoNatureza(form.tipo) ? form.tipo : null;
+  const excluirIdPai = editando ? String(initialData.id) : null;
 
   const trocarTipo = (tipo) => {
     // Pai precisa ser do mesmo tipo: trocar o tipo apaga a escolha anterior.
@@ -106,13 +108,20 @@ export default function FormularioNatureza({ empresaId, onSubmit, initialData = 
                   error={erros.nome ? "Obrigatório" : undefined}
                   placeholder="NOME"
                 />
-                <SeletorPaiNatureza
-                  empresaId={empresaId}
-                  tipo={ehTipoNatureza(form.tipo) ? form.tipo : null}
-                  excluirId={editando ? String(initialData.id) : null}
+                {/* Natureza pai (D-PROD-153): paginada e pesquisada no servidor, na lista do sistema no iPhone; sem pai = raiz
+                    (o ✕ do campo limpa). Só ativas do tipo do formulário; na edição o servidor tira o nó e a subárvore. */}
+                <SeletorPaginadoGestao
+                  rotulo="Natureza pai"
+                  testId="seletor-pai-natureza"
+                  chave={["naturezas-pais", empresaId, tipoPai, excluirIdPai]}
+                  buscar={(a) => listarOpcoesPaiNatureza(empresaId, { tipo: tipoPai, excluirId: excluirIdPai, ...a })}
                   value={form.pai}
-                  onChange={(pai) => set("pai", pai)}
+                  onChange={(o) => set("pai", o ? { id: String(o.id), rotulo: o.caminho || o.nome } : null)}
+                  rotuloDaOpcao={(o) => String(o?.caminho || o?.nome || "")}
                   readOnly={readOnly}
+                  bloqueadoMotivo={!readOnly && (!tipoPai || !empresaId) ? "Escolha o tipo antes" : null}
+                  permitirLimpar
+                  textoSemOpcoes="Nenhuma natureza ativa deste tipo para ser pai."
                   span={12}
                 />
                 <CampoTexto label="Descrição" span={12} value={form.descricao} onChange={(v) => set("descricao", v)} readOnly={readOnly} maxLength={500} />

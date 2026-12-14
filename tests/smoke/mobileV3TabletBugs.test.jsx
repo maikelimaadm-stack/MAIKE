@@ -62,6 +62,7 @@ describe('V3 — tablet', () => {
     const layout = readFileSync('src/Layout.jsx', 'utf8');
     expect(layout).toMatch(/className="mk-thdr hidden md:flex lg:hidden"/);
     expect(layout).toMatch(/aria-label="Navegação lateral" className="mk-rail hidden md:flex lg:hidden"/);
-    expect(layout).toMatch(/max-w-\[1600px\] mx-auto px-4 py-2 hidden lg:block/);
+    // D-PROD-564: o cabeçalho do computador ocupa a largura toda (o menu lateral fica embaixo dele, à esquerda).
+    expect(layout).toMatch(/className="px-4 py-2 hidden lg:block"/);
   });
 });

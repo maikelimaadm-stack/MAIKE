@@ -32,6 +32,11 @@ vi.mock("@/services/estacaoCadastroService", async (importOriginal) => ({
 }));
 
 const sessao = vi.hoisted(() => ({ empresaId: /** @type {string|null} */ ("emp-1") }));
+vi.mock("@/services/sessionService", async (importOriginal) => ({
+  ...(await importOriginal()),
+  getCurrentUser: vi.fn(async () => ({ login: "dono@exemplo.test", nome: "DONO", administrador_fazenda: true })),
+  carregarPermissaoEfetiva: vi.fn(async () => null),
+}));
 vi.mock("@/hooks/useGestaoSessao", async (importOriginal) => ({
   ...(await importOriginal()),
   useEmpresaRealSelecionadaId: () => sessao.empresaId,
@@ -95,7 +100,7 @@ describe("EST-FORM — formulário de estação", () => {
     const { form } = montar();
     fireEvent.click(within(form).getByRole("combobox", { name: /Situação do capim/ }));
     const opcoes = (await screen.findAllByRole("option")).map((o) => o.textContent.trim());
-    expect(opcoes).toEqual(["SELECIONE", "VERDE", "MAIS OU MENOS", "SECO"]);
+    expect(opcoes).toEqual(["VERDE", "MAIS OU MENOS", "SECO"]);
   });
 
   it("EST-FORM-3 — nome, situação do capim e as duas datas são obrigatórios", async () => {

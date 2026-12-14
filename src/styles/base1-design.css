@@ -7,16 +7,7 @@
  * Não edite à mão: os acertos do app ficam em base1-design-ajustes.css.
  */
 /*mk-topnav*/
-body.b1-tela .mk-topnav-header{border-color:var(--mk-sup-borda, var(--ds-borda-cartao))}
-body.b1-tela .mk-topnav{border-bottom:1px solid var(--mk-sup-borda, var(--ds-borda-cartao));box-shadow:none}
-body.b1-tela .mk-topnav .mk-topnav-item{position:relative;display:inline-flex;align-items:center;justify-content:center;align-self:stretch;gap:6px;min-height:40px;padding:0 12px;border:0;border-radius:0;background:transparent;box-shadow:none;color:var(--ds-texto-forte);font-weight:500;white-space:nowrap;cursor:pointer;transition:color 120ms ease}
-body.b1-tela .mk-topnav .mk-topnav-item:hover{color:var(--ds-texto)}
-body.b1-tela .mk-topnav .mk-topnav-item[data-active="true"]{color:var(--ds-acento-texto)}
-body.b1-tela .mk-topnav .mk-topnav-item[data-active="true"]::after{content:'';position:absolute;left:10px;right:10px;bottom:-1px;height:2px;background:var(--ds-acento);border-radius:2px 2px 0 0}
-body.b1-tela .mk-topnav .mk-topnav-item:focus-visible{outline:2px solid #5acbe9;outline-offset:-3px}
-body.b1-tela .mk-topnav .relative.group{align-self:stretch;display:flex}
 body.b1-tela header.mk-topnav-header{border-color:var(--mk-sup-borda, var(--ds-borda-cartao))}
-body.b1-tela .mk-topnav .relative.group > .absolute{top:100%;margin-top:0}
 /* Proposta (celular/tablet): sem abas — cada aba do desktop vira um cartão.
    No celular os campos ficam um embaixo do outro (regra do próprio sistema: .mg-b1-form-grid > * 1 / -1). */
 .cadastro-b1 .mg-shell--join-table > .mg-form-scroll.b1-form--secoes:not(#mk-padrao){padding:0;background:transparent;border-radius:0;box-shadow:none}
@@ -99,7 +90,7 @@ body.b1-tela .mk-topnav .relative.group > .absolute{top:100%;margin-top:0}
 
 /* Proposta (desktop): listas de seleção no MESMO modelo da lista do celular — vidro claro, pesquisa limpa (branca,
    sem borda nem anel verde) e uma lista só: "Novo" na primeira linha e as opções logo abaixo, na mesma lista */
-body.b1-tela .mk-sel-pop.b1-lista-pop:not(#mk-padrao){padding:6px;gap:6px;border:1px solid var(--mk-glass-border, rgba(255, 255, 255, .8));border-radius:14px;background:var(--mk-glass-bg, var(--ds-superficie-suave));-webkit-backdrop-filter:blur(22px) saturate(135%);backdrop-filter:blur(22px) saturate(135%);box-shadow:0 8px 28px rgba(20, 20, 19, .1), inset 0 1px 0 var(--ds-realce)}
+body.b1-tela .mk-sel-pop.b1-lista-pop:not(#mk-padrao){padding:6px;gap:6px;border:1px solid var(--mk-glass-border, rgba(255, 255, 255, .8));border-radius:14px;background:var(--mk-glass-bg, var(--ds-superficie-suave));-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:0 8px 28px rgba(20, 20, 19, .1), inset 0 1px 0 var(--ds-realce)}
 body.b1-tela .b1-lista-pop .mk-sel-busca.b1-lista-busca:not(#mk-padrao),
 body.b1-tela .b1-lista-pop .mk-sel-busca.b1-lista-busca:focus-within:not(#mk-padrao){flex:0 0 auto;height:34px;margin:0;padding:0 12px;gap:8px;border:0;border-radius:999px;background:var(--ds-superficie);box-shadow:0 1px 2px rgba(20, 20, 19, .05)}
 body.b1-tela .b1-lista-pop .b1-lista-busca input::placeholder{color:var(--ds-texto-3);opacity:1}
@@ -125,7 +116,7 @@ body.b1-tela .mk-mhdr.mk-mhdr--edit:not(#mk-padrao){background:transparent !impo
   /* D-PROD-466: com o botão da sincronização (sempre no app; no site quando algo espera envio) o topo tem 4 itens e o
      avatar caía sozinho numa 2ª linha. Os dois da direita ficam na mesma linha; a coluna da esquerda tem a largura
      deles (36 + 10 + 44), para o título continuar no meio. */
-  body.b1-tela .mk-mhdr:has(> [data-testid="botao-sincronizacao"] ~ [aria-haspopup="menu"]):not(#mk-padrao){grid-template-columns:90px minmax(0, 1fr) auto auto}
+  body.b1-tela .mk-mhdr:has(> [data-testid="botao-sincronizacao"] ~ [data-testid="botao-da-conta"]):not(#mk-padrao){grid-template-columns:90px minmax(0, 1fr) auto auto}
   body.b1-tela .mk-mhdr > [data-testid="botao-sincronizacao"]:not(#mk-padrao){width:36px;min-width:36px}
   /* D-PROD-491: com o "⋯" da tela (as listas), os botões da direita ficam lado a lado na mesma linha, quantos forem;
      o título fica no espaço do meio, centralizado nele. */
@@ -140,9 +131,9 @@ body.b1-tela .mk-mhdr__center:not(#mk-padrao){align-items:center;text-align:cent
   body.b1-tela :is(.mk-mhdr__round:not(.mk-mhdr__round--salvar), .mk-mhdr__back > span):not(#mk-padrao){background:var(--ds-superficie) !important;color:var(--ds-texto-forte) !important}
   body.b1-tela :is(.mk-mhdr__round:not(.mk-mhdr__round--salvar), .mk-mhdr__back > span):not(#mk-padrao) svg{color:var(--ds-texto-forte) !important}
   /* avatar do usuário: o mesmo botão redondo, com a inicial */
-  body.b1-tela .mk-mhdr > [aria-haspopup="menu"]:not(#mk-padrao){width:44px;height:44px;min-width:44px;padding:0 !important;border-radius:999px;background:var(--ds-superficie);box-shadow:var(--mk-btn-sombra)}
-  body.b1-tela .mk-mhdr > [aria-haspopup="menu"] > div:not(#mk-padrao){width:auto;height:auto;background:transparent}
-  body.b1-tela .mk-mhdr > [aria-haspopup="menu"] > div > span:not(#mk-padrao){color:var(--ds-texto-forte);font-weight:600}
+  body.b1-tela .mk-mhdr > [data-testid="botao-da-conta"]:not(#mk-padrao){width:44px;height:44px;min-width:44px;padding:0 !important;border-radius:999px;background:var(--ds-superficie);box-shadow:var(--mk-btn-sombra)}
+  body.b1-tela .mk-mhdr > [data-testid="botao-da-conta"] > div:not(#mk-padrao){width:auto;height:auto;background:transparent}
+  body.b1-tela .mk-mhdr > [data-testid="botao-da-conta"] > div > span:not(#mk-padrao){color:var(--ds-texto-forte);font-weight:600}
   /* barra de ações logo abaixo: os mesmos ícones grafite dos botões do topo (Excluir segue vermelho, Novo verde) */
   body.b1-tela .cadastro-b1--portal-compras:not(#mk-padrao){--portal-acao-fg:var(--ds-texto-forte)}
 }
@@ -657,7 +648,7 @@ body.b1-tela :is(.tb-btn, .view-seg button, .b1-fr-acoes__x, .b1-fr-acoes__aplic
 }
 @media (max-width: 639px){
   body.b1-tela :is(.tb-btn, .view-seg button, .b1-fr-acoes__x, .b1-fr-acoes__aplicar, .mk-sheet__close, .mk-sheet__new, .mk-mhdr__round, .mk-mhdr__back, .mg-rec-pager__btn):not(#mk-a):not(#mk-b) svg{width:22px !important;height:22px !important}
-  body.b1-tela .mk-tabbar__item:not(#mk-a):not(#mk-b) svg{width:22px;height:22px}
+  body.b1-tela .mk-tabbar__item:not(#mk-a):not(#mk-b) svg{width:18px;height:18px}
 }
 
 /* 6.28 LISTAS E PESQUISA no modelo do Claude (referência enviada):

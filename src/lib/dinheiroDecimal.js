@@ -66,6 +66,23 @@ export const separadoresDoLocale = (locale = 'pt-BR') => {
 const escaparRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
+ * D-PROD-567: o teclado decimal do aparelho mostra a vírgula ou o ponto da região, não a do perfil. O OUTRO
+ * sinal vale como decimal só sem ambiguidade: o texto não tem o decimal do perfil, tem o outro sinal uma vez
+ * só, com 1 até `casas` dígitos depois e nunca 3 (que pode ser milhar: "1.234" segue a regra do perfil).
+ * @param {string} bruto @param {string} decimal @param {number} casas
+ */
+const comSeparadorDoLocale = (bruto, decimal, casas) => {
+  const outro = decimal === ',' ? '.' : decimal === '.' ? ',' : null;
+  if (!outro || bruto.includes(decimal)) return bruto;
+  const pedacos = bruto.split(outro);
+  if (pedacos.length !== 2) return bruto;
+  const [antes, depois] = pedacos;
+  if (!/^\d*$/.test(antes) || !/^\d+$/.test(depois)) return bruto;
+  if (depois.length > casas || depois.length === 3) return bruto;
+  return `${antes}${decimal}${depois}`;
+};
+
+/**
  * Lê um número digitado no formato do locale e devolve a string canônica.
  * Nunca arredonda: casa a mais é recusada (`casas`), dígito inteiro a mais
  * também (`limite`).
@@ -82,7 +99,7 @@ export const lerNumeroLocal = (texto, locale = 'pt-BR', limites = {}) => {
   if (!bruto) return { ok: false, motivo: 'vazio' };
   const { decimal, grupo } = separadoresDoLocale(locale);
   const grupoSemEspaco = grupo.trim();
-  const partes = bruto.split(decimal);
+  const partes = comSeparadorDoLocale(bruto, decimal, casas).split(decimal);
   if (partes.length > 2) return { ok: false, motivo: 'formato' };
   const [parteInteira, parteFracao = ''] = partes;
   if (!/^\d*$/.test(parteFracao)) return { ok: false, motivo: 'formato' };

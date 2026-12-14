@@ -83,7 +83,9 @@ describe('D-PROD-367 — KMZ', () => {
   it('EK-03: a tela de importação aceita .kmz', async () => {
     const { readFileSync } = await import('node:fs');
     const tela = readFileSync('src/components/mapa/importacaoAreas/ImportarAreasDialog.jsx', 'utf8');
-    expect(tela).toContain('accept=".kml,.kmz,.geojson,.json"');
+    // D-PROD-567: o filtro vem de uma lista única (no iPhone o seletor abre sem filtro e a tela confere depois).
+    expect(tela).toContain('const EXTENSOES_DO_SELETOR = [".kml", ".kmz", ".geojson", ".json"];');
+    expect(tela).toContain('accept={filtroDoSeletorDeArquivo(EXTENSOES_DO_SELETOR.join(","))}');
     expect(tela).toContain('kmlDoKmz(');
   });
 });

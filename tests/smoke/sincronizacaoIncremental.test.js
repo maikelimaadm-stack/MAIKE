@@ -13,6 +13,9 @@
  * SI-09 a tela que acabou de salvar vê o que salvou (não pega carona numa sincronização de antes)
  * SI-10 com cópia, a tela espera no máximo 6 s no total (não por página); a sincronização termina por trás
  * SI-11 a conta trocou no meio das páginas: nada é gravado na cópia da conta anterior
+ * D-PROD-557:
+ * SI-12 o que saiu do banco sem passar pelo histórico: a conferência tira da cópia do aparelho
+ * SI-13 servidor sem a rota de conferência: a lista fica como estava (nada some por engano)
  */
 import 'fake-indexeddb/auto';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -36,6 +39,8 @@ const servidor = ({ semRotaDeMudancas = false } = {}) => {
     lotes: new Map(),
     apagados: [],
     chamadas: [],
+    conferencias: [],
+    semConferencia: false,
     recarregar: false,
     avancar: (ms = 1000) => {
       relogio += ms;
@@ -49,11 +54,21 @@ const servidor = ({ semRotaDeMudancas = false } = {}) => {
       s.lotes.delete(id);
       s.apagados.push({ id, em: relogio });
     },
+    /** Some do banco sem ficar no histórico (limpeza direta, restauração). */
+    sumir: (id) => {
+      s.lotes.delete(id);
+    },
   };
   const publico = ({ updated_ms: _u, ...l }) => l;
-  s.fetch = vi.fn(async (url) => {
+  s.fetch = vi.fn(async (url, init) => {
     const u = new URL(String(url));
     const caminho = u.pathname.replace('/api/native', '');
+    if (caminho === '/lotes/mudancas/conferir') {
+      const ids = JSON.parse(String(init?.body ?? '{}')).ids ?? [];
+      s.conferencias.push(ids);
+      if (s.semConferencia || semRotaDeMudancas) return respostaJson(404, { code: 'ROUTE_NOT_FOUND', message: 'não encontrada' });
+      return respostaJson(200, { ausentes: ids.filter((id) => !s.lotes.has(id)) });
+    }
     s.chamadas.push(`${caminho}${u.search}`);
     if (caminho === '/lotes') return respostaJson(200, [...s.lotes.values()].sort((a, b) => (a.created_date < b.created_date ? 1 : -1)).map(publico));
     if (caminho === '/lotes/mudancas') {
@@ -148,6 +163,41 @@ describe('D-PROD-309 — leitura incremental', () => {
     ]);
     expect(srv.chamadas).toHaveLength(1);
     expect(srv.chamadas[0]).toMatch(/^\/lotes\/mudancas\?desde=/);
+  });
+
+  it('SI-12 sumiu do banco sem histórico: a conferência tira da cópia', async () => {
+    const srv = servidor();
+    srv.gravar({ id: 'a', nome: 'A' });
+    srv.gravar({ id: 'b', nome: 'B' });
+    srv.gravar({ id: 'c', nome: 'C' });
+    vi.stubGlobal('fetch', srv.fetch);
+    const { ler } = await carregar();
+    await ler();
+    expect(srv.conferencias).toEqual([]); // primeira leitura: veio tudo do servidor
+    srv.avancar(10 * 60 * 1000);
+    srv.sumir('a');
+    srv.sumir('c');
+    srv.gravar({ id: 'd', nome: 'D' });
+    const lista = await ler();
+    expect(lista.map((l) => l.id)).toEqual(['d', 'b']);
+    // Só os ids que já estavam guardados vão para a conferência (o que acabou de chegar existe).
+    expect(srv.conferencias).toHaveLength(1);
+    expect([...srv.conferencias[0]].sort()).toEqual(['a', 'b', 'c']);
+    const { lerResposta } = await import('@/lib/offline/respostasOffline');
+    expect((await lerResposta(contaDoTeste, '/lotes')).corpo.map((l) => l.id)).toEqual(['d', 'b']);
+  });
+
+  it('SI-13 servidor sem a rota de conferência: a lista fica como estava', async () => {
+    const srv = servidor();
+    srv.gravar({ id: 'a', nome: 'A' });
+    srv.gravar({ id: 'b', nome: 'B' });
+    vi.stubGlobal('fetch', srv.fetch);
+    const { ler } = await carregar();
+    await ler();
+    srv.avancar(10 * 60 * 1000);
+    srv.sumir('a');
+    srv.semConferencia = true;
+    expect((await ler()).map((l) => l.id)).toEqual(['b', 'a']);
   });
 
   it('SI-03 sem internet: a cópia guardada', async () => {
@@ -258,9 +308,9 @@ describe('D-PROD-309 — leitura incremental', () => {
     srv.gravar({ id: 'b', nome: 'B' });
     let soltar;
     const original = srv.fetch.getMockImplementation();
-    srv.fetch.mockImplementation(async (url) => {
-      await new Promise((r) => (soltar = r)); // rede muito lenta
-      return original(url);
+    srv.fetch.mockImplementation(async (url, init) => {
+      if (!String(url).endsWith('/conferir')) await new Promise((r) => (soltar = r)); // rede muito lenta
+      return original(url, init);
     });
     const inicio = Date.now();
     const lista = await ler();
@@ -277,9 +327,9 @@ describe('D-PROD-309 — leitura incremental', () => {
     const original = srv.fetch.getMockImplementation();
     let paginas = 0;
     const { setOfflineTenant } = await import('@/lib/offline/offlineTenant');
-    srv.fetch.mockImplementation(async (url) => {
+    srv.fetch.mockImplementation(async (url, init) => {
       paginas += 1;
-      const r = await original(url);
+      const r = await original(url, init);
       if (paginas === 1) setOfflineTenant('outra_conta'); // saiu e outra conta entrou
       return r;
     });

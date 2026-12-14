@@ -5,19 +5,24 @@ import { comparar, ehCanonico, formatarMoeda } from "@/lib/dinheiroDecimal";
 import { ehDiaValido, formatarDia } from "@/lib/diaCivil";
 import { ROTULO_CONDICAO, ROTULO_CONTEUDO, ROTULO_DIRECAO } from "@/services/operacaoFinanceiraService";
 import { ROTULO_SITUACAO_REGISTRO, Selo } from "@/components/financeiroGestao/ConsultaLancamento";
-import { situacaoDoLancamento } from "@/components/financeiroGestao/lancamentoModelo";
+import { situacaoNaLista } from "@/components/financeiroGestao/lancamentoModelo";
 
-export const LANCAMENTOS_STORAGE_KEY = "colunas_lancamentos_financeiros_v1";
+export const LANCAMENTOS_STORAGE_KEY = "colunas_lancamentos_financeiros_v2";
 
+/**
+ * Larguras (D-PROD-568, iPad): as colunas padrão somam 652 px, como no Abastecimentos (a grade do tablet tem ~660 px
+ * úteis tirando a seleção e a barra); Direção (já é pílula de filtro) e Emissão ficam opcionais. A versão da chave subiu
+ * para a preferência antiga (com as colunas largas) não voltar.
+ */
 export const LANCAMENTOS_COLUNAS = [
-  { id: "numero", label: "Nº", default: true, sortable: true, width: 80 },
-  { id: "status", label: "Situação", default: true, sortable: true, width: 110 },
-  { id: "direcao", label: "Direção", default: true, sortable: true, width: 100 },
-  { id: "parceiro", label: "Parceiro", default: true, sortable: true, width: 240 },
-  { id: "data_emissao", label: "Emissão", default: true, sortable: true, width: 100 },
-  { id: "valor_total", label: "Total", default: true, sortable: true, align: "right", width: 130 },
-  { id: "saldo_aberto", label: "Em aberto", default: true, sortable: true, align: "right", width: 130 },
-  { id: "proximo_vencimento", label: "Próx. vencimento", default: true, sortable: true, width: 120 },
+  { id: "numero", label: "Nº", default: true, sortable: true, width: 60 },
+  { id: "status", label: "Situação", default: true, sortable: true, width: 118 },
+  { id: "direcao", label: "Direção", default: false, sortable: true, width: 100 },
+  { id: "parceiro", label: "Parceiro", default: true, sortable: true, width: 150 },
+  { id: "data_emissao", label: "Emissão", default: false, sortable: true, width: 100 },
+  { id: "valor_total", label: "Total", default: true, sortable: true, align: "right", width: 110 },
+  { id: "saldo_aberto", label: "Em aberto", default: true, sortable: true, align: "right", width: 110 },
+  { id: "proximo_vencimento", label: "Próx. vencimento", default: true, sortable: true, width: 104 },
   { id: "condicao", label: "Condição", default: false, sortable: true, width: 100 },
   { id: "conteudo", label: "Conteúdo", default: false, sortable: true, width: 120 },
   { id: "tem_estoque", label: "Estoque", default: false, sortable: true, align: "center", width: 80 },
@@ -56,11 +61,14 @@ export const compararLancamentosParaOrdenar = (a, b, colId) => {
 const dinheiroDa = (item, campo, locale) =>
   item?.[campo] == null ? "" : formatarMoeda(String(item[campo]), { locale, moeda: item.moeda || "BRL", casas: Number.isInteger(item.moeda_casas) ? item.moeda_casas : 2 });
 
-/** @param {string} locale */
-export const valorDoCampoLancamento = (locale) => (/** @type {any} */ item, /** @type {string} */ id) => {
+/**
+ * D-PROD-567: com `hoje` (dia da fazenda), lançamento com parcela vencida e saldo em aberto mostra "Vencido".
+ * @param {string} locale @param {string} [hoje]
+ */
+export const valorDoCampoLancamento = (locale, hoje = undefined) => (/** @type {any} */ item, /** @type {string} */ id) => {
   if (id === "numero") return item.numero != null ? String(item.numero) : "";
   // D-PROD-158: excluído e versão substituída por correção têm rótulo próprio (no servidor ficam CANCELADO).
-  if (id === "status") return ROTULO_SITUACAO_REGISTRO[situacaoDoLancamento(item)] ?? item.status ?? "";
+  if (id === "status") return ROTULO_SITUACAO_REGISTRO[situacaoNaLista(item, hoje)] ?? item.status ?? "";
   if (id === "direcao") return ROTULO_DIRECAO[/** @type {keyof typeof ROTULO_DIRECAO} */ (item.direcao)] ?? "";
   if (id === "parceiro") return item.parceiro_nome || "";
   if (id === "data_emissao") return item.data_emissao ? formatarDia(item.data_emissao, locale) : "";
@@ -79,16 +87,17 @@ export const valorDoCampoLancamento = (locale) => (/** @type {any} */ item, /** 
  */
 export default function TabelaLancamentos(props) {
   const locale = props.locale || "pt-BR";
-  const valorDoCampo = useCallback((/** @type {any} */ item, /** @type {string} */ id) => valorDoCampoLancamento(locale)(item, id), [locale]);
+  const hoje = props.hoje;
+  const valorDoCampo = useCallback((/** @type {any} */ item, /** @type {string} */ id) => valorDoCampoLancamento(locale, hoje)(item, id), [locale, hoje]);
   const renderCell = useCallback(
     (/** @type {any} */ item, /** @type {string} */ colId) => {
       if (colId === "numero") return <span className="font-mono" data-testid={`lancamento-numero-${item.id}`}>{item.numero ?? "–"}</span>;
-      if (colId === "status") return <Selo status={situacaoDoLancamento(item)} rotulo={valorDoCampo(item, "status")} testId={`lancamento-situacao-${item.id}`} />;
+      if (colId === "status") return <Selo status={situacaoNaLista(item, hoje)} rotulo={valorDoCampo(item, "status")} testId={`lancamento-situacao-${item.id}`} />;
       if (colId === "parceiro") return <span className="uppercase">{item.parceiro_nome || "–"}</span>;
       const v = valorDoCampo(item, colId);
       return v || "–";
     },
-    [valorDoCampo],
+    [valorDoCampo, hoje],
   );
   return (
     <CadastroBase1Grade

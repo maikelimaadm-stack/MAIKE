@@ -1,5 +1,8 @@
 import React from "react";
 import { cn } from "@/lib/utils";
+import { useCelular } from "@/components/common/MobileSheet";
+import MenuSuspenso from "@/components/common/MenuSuspenso";
+import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
 import { textoDaMaquina, textoDaPessoa } from "@/components/processos-area/SecoesRecursos";
 import { textoDoTotalPrevisto } from "@/components/processos-area/ProdutosPrevistos";
 import {
@@ -26,13 +29,14 @@ const naOrdem = (etapas) =>
   [...(Array.isArray(etapas) ? etapas : [])].sort((a, b) => Number(a?.ordem ?? 0) - Number(b?.ordem ?? 0));
 
 /**
+ * D-PROD-567: cada ação é opcional — sem o manipulador, o botão dela não aparece (a permissão da conta).
  * @typedef {{
- *   onLancar: (etapa: any) => void,
- *   onPular: (etapa: any) => void,
- *   onReabrir: (etapa: any) => void,
- *   onDesfazerPulo: (etapa: any) => void,
- *   onEditarApontamento: (etapa: any, apontamento: any) => void,
- *   onExcluirApontamento: (etapa: any, apontamento: any) => void,
+ *   onLancar?: (etapa: any) => void,
+ *   onPular?: (etapa: any) => void,
+ *   onReabrir?: (etapa: any) => void,
+ *   onDesfazerPulo?: (etapa: any) => void,
+ *   onEditarApontamento?: (etapa: any, apontamento: any) => void,
+ *   onExcluirApontamento?: (etapa: any, apontamento: any) => void,
  *   onProdutosPrevistos?: (etapa: any) => void,
  * }} AcoesDasEtapas
  */
@@ -80,7 +84,7 @@ export function ResumoDoCusto({ custo }) {
   const semCusto = textoSemCusto(custo.linhas_sem_custo);
   return (
     <div
-      className="mb-2 flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1 rounded border border-slate-200 px-2 py-1.5 text-[12px]"
+      className="mb-2 flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1 rounded border border-[var(--ds-linha)] px-2 py-1.5 text-[12px]"
       data-testid="processo-custo"
     >
       <span>
@@ -94,10 +98,169 @@ export function ResumoDoCusto({ custo }) {
         {formatarReais(custo.mao_de_obra) || "R$ 0,00"}
       </span>
       {semCusto ? (
-        <span className="text-[11px] text-amber-700" data-testid="processo-custo-sem-custo">
+        <span className="text-[11px] text-[var(--ds-aviso-texto)]" data-testid="processo-custo-sem-custo">
           {semCusto}
         </span>
       ) : null}
+    </div>
+  );
+}
+
+/** As ações padrão dos menus "⋯" do celular: o símbolo do sistema e o ícone da web (R17). */
+const ACAO_DO_MENU = Object.freeze({
+  lancar: ICONE_DA_ACAO.novo,
+  editar: ICONE_DA_ACAO.editar,
+  excluir: ICONE_DA_ACAO.excluir,
+});
+/** @param {string} id */
+const iconeDoMenu = (id) => {
+  const Icone = ACAO_DO_MENU[/** @type {keyof typeof ACAO_DO_MENU} */ (id)]?.web;
+  return Icone ? <Icone size={18} aria-hidden /> : null;
+};
+const IconeMais = ICONE_DA_ACAO.maisOpcoes.web;
+
+/**
+ * D-PROD-568 — o "⋯" de uma linha do celular: o menu suspenso padrão (no iPhone, o pop-up do sistema).
+ * @param {{ itens: { id: string, titulo: string, destrutivo?: boolean, rodar: () => void }[], rotulo: string, desativado?: boolean, testId: string }} props
+ */
+function MenuDaLinha({ itens, rotulo, desativado = false, testId }) {
+  if (!itens.length) return null;
+  return (
+    <span className="ds-linha__acoes">
+      <MenuSuspenso
+        menu={{
+          itens: itens.map((i) => ({
+            id: i.id,
+            titulo: i.titulo,
+            ...(ACAO_DO_MENU[/** @type {keyof typeof ACAO_DO_MENU} */ (i.id)]?.sf ? { simbolo: ACAO_DO_MENU[/** @type {keyof typeof ACAO_DO_MENU} */ (i.id)].sf } : {}),
+            ...(i.destrutivo ? { destrutivo: true } : {}),
+          })),
+          aoEscolher: (id) => itens.find((i) => i.id === id)?.rodar(),
+          iconeDe: iconeDoMenu,
+        }}
+        rotulo={rotulo}
+        titulo={rotulo}
+        className="ds-linha__abrir"
+        desativado={desativado}
+        icone={<IconeMais size={20} aria-hidden />}
+        testId={testId}
+      />
+    </span>
+  );
+}
+
+/**
+ * D-PROD-568 — as etapas no celular: em vez da tabela de 8 colunas com rolagem para o lado, uma lista agrupada (um
+ * bloco por etapa, no fundo cinza): "Nº · TIPO", embaixo "situação · data prevista · feito", o atraso em vermelho e o
+ * "⋯" com as ações da etapa. Os lançamentos da etapa vêm logo abaixo, no mesmo bloco, cada um com o "⋯" (Editar,
+ * Excluir). As mesmas ações e permissões da tabela do computador.
+ * @param {{ processo: any, etapas: any[], acoes: AcoesDasEtapas | null, ocupado: boolean, datasCalculadas: Array<string|null>,
+ *   ehProxima: (etapa: any) => boolean, podeEditar: boolean, podeExcluir: boolean, comCusto: boolean }} props
+ */
+function EtapasNoCelular({ processo, etapas, acoes, ocupado, datasCalculadas, ehProxima, podeEditar, podeExcluir, comCusto }) {
+  const areaTrabalhada = processo?.area_trabalhada_ha;
+  return (
+    <div className="ds-lista" data-testid="processo-etapas-celular">
+      {etapas.map((etapa, n) => {
+        const pode = etapa?.pode ?? {};
+        const apontamentos = Array.isArray(etapa?.apontamentos) ? etapa.apontamentos : [];
+        const destaque = ehProxima(etapa);
+        const atraso = textoDoAtraso(etapa?.atraso_dias);
+        const resumo = [
+          rotuloSituacaoEtapa(etapa?.situacao),
+          formatarData(etapa?.data_prevista ?? datasCalculadas[n]) || null,
+          textoDoFeito(etapa, areaTrabalhada) || null,
+        ]
+          .filter(Boolean)
+          .join(" · ");
+        /** @type {{ id: string, titulo: string, destrutivo?: boolean, rodar: () => void }[]} */
+        const doMenu = [];
+        if (acoes) {
+          if (pode.lancar && acoes.onLancar) doMenu.push({ id: "lancar", titulo: "Lançar", rodar: () => acoes.onLancar?.(etapa) });
+          if (pode.pular && acoes.onPular) doMenu.push({ id: "pular", titulo: "Pular etapa", rodar: () => acoes.onPular?.(etapa) });
+          if (pode.reabrir && acoes.onReabrir) doMenu.push({ id: "reabrir", titulo: "Reabrir etapa", rodar: () => acoes.onReabrir?.(etapa) });
+          if (acoes.onProdutosPrevistos && podeMudarProdutosPrevistos(processo, etapa)) {
+            doMenu.push({ id: "produtos", titulo: "Produtos previstos", rodar: () => acoes.onProdutosPrevistos?.(etapa) });
+          }
+          if (pode.desfazer_pulo && acoes.onDesfazerPulo) doMenu.push({ id: "desfazer", titulo: "Desfazer pulo", rodar: () => acoes.onDesfazerPulo?.(etapa) });
+        }
+        const previstos = Array.isArray(etapa?.produtos_previstos) ? etapa.produtos_previstos : [];
+        return (
+          <div key={etapa?.id ?? `${etapa?.ordem}-${n}`} className="ds-lista__bloco" data-testid={`processo-etapa-celular-${n}`}>
+            <div className={cn("ds-linha", destaque && "is-selected")} aria-current={destaque ? "step" : undefined}>
+              <span className="ds-linha__texto">
+                <span className="ds-linha__titulo">
+                  <span className="ds-linha__nome uppercase">
+                    {etapa?.ordem ?? n + 1} · {etapa?.tipo_atividade_nome || "—"}
+                  </span>
+                </span>
+                <span className="ds-linha__detalhe" data-testid={`processo-etapa-celular-${n}-resumo`}>{resumo}</span>
+                {atraso ? (
+                  <span className="ds-linha__detalhe !text-[var(--ds-erro)]" data-testid={`processo-etapa-celular-${n}-atraso`}>
+                    Atrasada {atraso}
+                  </span>
+                ) : null}
+                {etapa?.situacao === ETAPA_PULADA && etapa?.motivo_pulo ? (
+                  <span className="ds-linha__detalhe uppercase">{etapa.motivo_pulo}</span>
+                ) : null}
+                {previstos.length ? (
+                  <span className="ds-linha__detalhe">Previsto: {previstos.map((/** @type {any} */ p) => textoDoPrevisto(p, areaTrabalhada)).join(" · ")}</span>
+                ) : etapa?.pede_produto === true ? (
+                  <span className="ds-linha__detalhe">Nenhum produto previsto</span>
+                ) : null}
+                {comCusto && apontamentos.length && etapa?.custo ? (
+                  <span className="ds-linha__detalhe tabular-nums">Custo da etapa: {formatarReais(etapa.custo.total) || "R$ 0,00"}</span>
+                ) : null}
+              </span>
+              <MenuDaLinha
+                itens={doMenu}
+                rotulo={`Ações da etapa ${etapa?.ordem ?? n + 1}`}
+                desativado={ocupado}
+                testId={`processo-etapa-celular-${n}-menu`}
+              />
+            </div>
+            {apontamentos.map((/** @type {any} */ a, /** @type {number} */ k) => {
+              const recursos = [
+                ...(Array.isArray(a?.produtos) ? a.produtos.map(textoDoGasto) : []),
+                ...(Array.isArray(a?.maquinas) ? a.maquinas.map(textoDaMaquina) : []),
+                ...(Array.isArray(a?.mao_de_obra) ? a.mao_de_obra.map(textoDaPessoa) : []),
+              ];
+              /** @type {{ id: string, titulo: string, destrutivo?: boolean, rodar: () => void }[]} */
+              const doLancamento = [];
+              if (podeEditar) doLancamento.push({ id: "editar", titulo: "Editar", rodar: () => acoes?.onEditarApontamento?.(etapa, a) });
+              if (podeExcluir) doLancamento.push({ id: "excluir", titulo: "Excluir", destrutivo: true, rodar: () => acoes?.onExcluirApontamento?.(etapa, a) });
+              return (
+                <div key={a?.id ?? k} className="ds-linha !pl-8" data-testid={`processo-etapa-celular-${n}-apontamento-${k}`}>
+                  <span className="ds-linha__texto">
+                    <span className="ds-linha__titulo">
+                      <span className="ds-linha__nome tabular-nums">
+                        {formatarData(a?.data) || "—"} · {formatarQuantidade(a?.quantidade, a?.medido_em ?? etapa?.medido_em) || "—"}
+                        {a?.concluiu_etapa ? " (terminou)" : ""}
+                      </span>
+                    </span>
+                    <span className="ds-linha__detalhe">
+                      {[a?.usuario_nome, a?.observacao ? String(a.observacao).toUpperCase() : null].filter(Boolean).join(" · ") || "—"}
+                    </span>
+                    {recursos.length ? <span className="ds-linha__detalhe">{recursos.join(" · ")}</span> : null}
+                    {comCusto ? (
+                      <span className="ds-linha__detalhe tabular-nums">
+                        Custo {formatarReais(a?.custo?.total) || "—"}
+                        {Number(a?.custo?.linhas_sem_custo ?? 0) > 0 ? ` · ${textoSemCusto(a.custo.linhas_sem_custo)}` : ""}
+                      </span>
+                    ) : null}
+                  </span>
+                  <MenuDaLinha
+                    itens={doLancamento}
+                    rotulo={`Ações do lançamento de ${formatarData(a?.data) || "—"}`}
+                    desativado={ocupado}
+                    testId={`processo-etapa-celular-${n}-apontamento-${k}-menu`}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -121,14 +284,16 @@ export function ResumoDoCusto({ custo }) {
  *   `datasCalculadas`: a data prevista do app, só quando a etapa não trouxe a do servidor.
  */
 export default function EtapasDoProcesso({ processo, acoes = null, ocupado = false, datasCalculadas = [] }) {
+  const celular = useCelular();
   const etapas = naOrdem(processo?.etapas);
   const proximaId = processo?.proxima_etapa?.id ?? null;
   const proximaOrdem = processo?.proxima_etapa?.ordem ?? null;
   const ehProxima = (/** @type {any} */ etapa) =>
     proximaId !== null ? String(etapa?.id) === String(proximaId) : proximaOrdem !== null && Number(etapa?.ordem) === Number(proximaOrdem);
   const proxima = etapas.find(ehProxima) ?? null;
-  const podeEditar = Boolean(acoes) && processo?.pode_editar_apontamentos === true;
-  const podeExcluir = Boolean(acoes) && processo?.pode_excluir_apontamentos === true;
+  // D-PROD-567: cada ação só aparece com o seu manipulador (a tela tira o que a permissão da conta não deixa).
+  const podeEditar = Boolean(acoes?.onEditarApontamento) && processo?.pode_editar_apontamentos === true;
+  const podeExcluir = Boolean(acoes?.onExcluirApontamento) && processo?.pode_excluir_apontamentos === true;
   const areaTrabalhada = processo?.area_trabalhada_ha;
   // ATIVIDADES-F1 — o servidor só manda os valores a quem pode ver custo.
   const comCusto = Boolean(processo?.custo && typeof processo.custo === "object");
@@ -146,19 +311,32 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
   return (
     <section className="col-span-12 min-w-0" aria-label="Etapas do planejamento" data-testid="processo-area-etapas">
       {comCusto ? <ResumoDoCusto custo={processo.custo} /> : null}
-      {acoes && proxima?.pode?.lancar ? (
+      {acoes?.onLancar && proxima?.pode?.lancar ? (
         <div className="mb-2 flex min-w-0 flex-wrap items-center gap-2">
           <button
             type="button"
             className={`tb-btn tb-btn-green ${BOTAO_TOQUE} max-lg:w-full`}
             disabled={ocupado}
-            onClick={() => acoes.onLancar(proxima)}
+            onClick={() => acoes.onLancar?.(proxima)}
             data-testid="processo-lancar-proxima"
           >
             Lançar {proxima.tipo_atividade_nome || "próxima etapa"}
           </button>
         </div>
       ) : null}
+      {celular ? (
+        <EtapasNoCelular
+          processo={processo}
+          etapas={etapas}
+          acoes={acoes}
+          ocupado={ocupado}
+          datasCalculadas={datasCalculadas}
+          ehProxima={ehProxima}
+          podeEditar={podeEditar}
+          podeExcluir={podeExcluir}
+          comCusto={comCusto}
+        />
+      ) : (
       <div className="min-w-0 overflow-x-auto">
         <table className="w-full text-[12px]">
           <thead>
@@ -182,7 +360,7 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
               return (
                 <React.Fragment key={etapa?.id ?? `${etapa?.ordem}-${n}`}>
                   <tr
-                    className={cn("border-t border-slate-100 align-top", destaque && REALCE_PROXIMA)}
+                    className={cn("border-t border-[var(--ds-linha)] align-top", destaque && REALCE_PROXIMA)}
                     data-testid={`processo-area-etapa-${n}`}
                     data-proxima={destaque ? "true" : undefined}
                     aria-current={destaque ? "step" : undefined}
@@ -238,34 +416,34 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
                     {acoes ? (
                       <td className="py-1">
                         <div className="flex flex-wrap justify-end gap-1">
-                          {pode.lancar ? (
+                          {pode.lancar && acoes.onLancar ? (
                             <button
                               type="button"
                               className={`${BOTAO_LINHA} tb-btn-green`}
                               disabled={ocupado}
-                              onClick={() => acoes.onLancar(etapa)}
+                              onClick={() => acoes.onLancar?.(etapa)}
                               data-testid={`processo-etapa-${n}-lancar`}
                             >
                               Lançar
                             </button>
                           ) : null}
-                          {pode.pular ? (
+                          {pode.pular && acoes.onPular ? (
                             <button
                               type="button"
                               className={BOTAO_LINHA}
                               disabled={ocupado}
-                              onClick={() => acoes.onPular(etapa)}
+                              onClick={() => acoes.onPular?.(etapa)}
                               data-testid={`processo-etapa-${n}-pular`}
                             >
                               Pular
                             </button>
                           ) : null}
-                          {pode.reabrir ? (
+                          {pode.reabrir && acoes.onReabrir ? (
                             <button
                               type="button"
                               className={BOTAO_LINHA}
                               disabled={ocupado}
-                              onClick={() => acoes.onReabrir(etapa)}
+                              onClick={() => acoes.onReabrir?.(etapa)}
                               data-testid={`processo-etapa-${n}-reabrir`}
                             >
                               Reabrir
@@ -282,12 +460,12 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
                               Produtos previstos
                             </button>
                           ) : null}
-                          {pode.desfazer_pulo ? (
+                          {pode.desfazer_pulo && acoes.onDesfazerPulo ? (
                             <button
                               type="button"
                               className={BOTAO_LINHA}
                               disabled={ocupado}
-                              onClick={() => acoes.onDesfazerPulo(etapa)}
+                              onClick={() => acoes.onDesfazerPulo?.(etapa)}
                               data-testid={`processo-etapa-${n}-desfazer-pulo`}
                             >
                               Desfazer pulo
@@ -316,7 +494,7 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
                           </thead>
                           <tbody>
                             {apontamentos.map((/** @type {any} */ a, /** @type {number} */ k) => (
-                              <tr key={a?.id ?? k} className="border-t border-slate-100 align-top" data-testid={`processo-etapa-${n}-apontamento-${k}`}>
+                              <tr key={a?.id ?? k} className="border-t border-[var(--ds-linha)] align-top" data-testid={`processo-etapa-${n}-apontamento-${k}`}>
                                 <td className="py-0.5 pr-2 tabular-nums">{formatarData(a?.data) || "—"}</td>
                                 <td className="py-0.5 pr-2 tabular-nums whitespace-nowrap">
                                   {formatarQuantidade(a?.quantidade, a?.medido_em ?? etapa?.medido_em) || "—"}
@@ -345,7 +523,7 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
                                   <td className="py-0.5 pr-2 text-right tabular-nums whitespace-nowrap" data-testid={`processo-etapa-${n}-apontamento-${k}-custo`}>
                                     {formatarReais(a?.custo?.total) || "—"}
                                     {Number(a?.custo?.linhas_sem_custo ?? 0) > 0 ? (
-                                      <span className="block text-[11px] text-amber-700">{textoSemCusto(a.custo.linhas_sem_custo)}</span>
+                                      <span className="block text-[11px] text-[var(--ds-aviso-texto)]">{textoSemCusto(a.custo.linhas_sem_custo)}</span>
                                     ) : null}
                                   </td>
                                 ) : null}
@@ -357,7 +535,7 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
                                           type="button"
                                           className={BOTAO_LINHA}
                                           disabled={ocupado}
-                                          onClick={() => acoes?.onEditarApontamento(etapa, a)}
+                                          onClick={() => acoes?.onEditarApontamento?.(etapa, a)}
                                           data-testid={`processo-etapa-${n}-apontamento-${k}-editar`}
                                         >
                                           Editar
@@ -368,7 +546,7 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
                                           type="button"
                                           className={`${BOTAO_LINHA} tb-btn-red`}
                                           disabled={ocupado}
-                                          onClick={() => acoes?.onExcluirApontamento(etapa, a)}
+                                          onClick={() => acoes?.onExcluirApontamento?.(etapa, a)}
                                           data-testid={`processo-etapa-${n}-apontamento-${k}-excluir`}
                                         >
                                           Excluir
@@ -390,6 +568,7 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
           </tbody>
         </table>
       </div>
+      )}
     </section>
   );
 }

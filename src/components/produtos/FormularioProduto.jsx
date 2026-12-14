@@ -330,7 +330,7 @@ export default function FormularioProduto({
             return (
               <div className="mg-b1-form-grid w-full min-h-0">
                 {estoqueEmOutraUnidade ? (
-                  <p className="col-span-12 text-[11px] text-amber-800 bg-amber-50 rounded px-2 py-1" role="status" data-testid="aviso-estoque-outra-unidade">
+                  <p className="col-span-12 rounded px-2 py-1 text-[11px] text-[var(--ds-aviso-texto)] bg-[var(--ds-aviso-fundo)]" role="status" data-testid="aviso-estoque-outra-unidade">
                     O estoque deste produto está em {unidadeEstoque}. Trocar a Unidade de Medida troca a unidade de estoque, o que só é possível sem estoque, lotes, movimentos ou lançamentos.
                   </p>
                 ) : null}
@@ -354,7 +354,7 @@ export default function FormularioProduto({
                   locked={readOnly}
                   disabled={locked}
                   error={invalidFields.includes("carencia_dias") ? erroDaCarencia(formData.carencia_dias) || undefined : undefined}
-                  dica={<p className="mt-1 px-1 text-[12px] text-[var(--mg-text-2,#475569)]">da bula: dias sem gado no pasto depois de aplicar</p>}
+                  dica={<p className="mt-1 px-1 text-[12px] text-[var(--ds-texto-2)]">da bula: dias sem gado no pasto depois de aplicar</p>}
                 >
                   <input
                     type="text"
@@ -378,7 +378,7 @@ export default function FormularioProduto({
                   disabled={locked}
                   fieldClassName="b1-campo--num"
                   error={invalidFields.includes("quantidade_padrao") ? "Informe um número maior que zero, ou deixe vazio." : undefined}
-                  dica={<p className="mt-1 px-1 text-[12px] text-[var(--mg-text-2,#475569)]">opcional: o diário da máquina preenche a mistura com este valor</p>}
+                  dica={<p className="mt-1 px-1 text-[12px] text-[var(--ds-texto-2)]">opcional: o diário da máquina preenche a mistura com este valor</p>}
                 >
                   <input
                     type="text"
@@ -419,7 +419,6 @@ export default function FormularioProduto({
                   <textarea
                     value={formData.observacoes}
                     onChange={(e) => handleChange("observacoes", e.target.value)}
-                    placeholder="OBSERVAÇÕES GERAIS..."
                     className={`${B1_FIELD_CTL_CLS} uppercase min-h-[3rem] resize-y`}
                     rows={2}
                     readOnly={readOnly}
@@ -474,8 +473,8 @@ export default function FormularioProduto({
           type="text"
           value={formData.nome_produto}
           onChange={(e) => handleChange("nome_produto", e.target.value)}
-          placeholder="NOME DO PRODUTO"
-          className={`${B1_FIELD_CTL_CLS} uppercase`}
+          placeholder="Ex.: Sal mineral"
+          className={`${B1_FIELD_CTL_CLS} uppercase placeholder:normal-case`}
           autoComplete="off"
           readOnly={readOnly}
           aria-invalid={invalidFields.includes("nome_produto")}
@@ -536,7 +535,7 @@ export default function FormularioProduto({
           items={categoriasItems}
           value={findItemId(categoriasItems, formData.categoria)}
           onChange={(id) => handleChange("categoria", id || "")}
-          placeholder="BUSCAR CATEGORIA..."
+          placeholder="Pesquisar categoria"
           displayField="nome"
           searchFields={["nome", "nome_busca"]}
           className="w-full"
@@ -554,17 +553,17 @@ export default function FormularioProduto({
         locked={readOnly}
         disabled={locked}
         error={invalidFields.includes("unidade_medida") ? "Obrigatório" : undefined}
-        dica={<p className="mt-1 px-1 text-[12px] text-[var(--mg-text-2,#475569)]">é a unidade do estoque: saldo e custo ficam nela</p>}
+        dica={<p className="mt-1 px-1 text-[12px] text-[var(--ds-texto-2)]">é a unidade do estoque: saldo e custo ficam nela</p>}
       >
         <AutocompleteGenerico
           items={unidadesItems}
           value={findItemId(unidadesItems, formData.unidade_medida)}
           onChange={(id) => handleChange("unidade_medida", id || "")}
-          placeholder="BUSCAR UNIDADE..."
+          placeholder="Pesquisar unidade"
           displayField="nome"
           searchFields={["sigla", "descricao", "nome"]}
           renderItem={(u) => (
-            <div className="text-xs text-slate-900">
+            <div className="text-[13px] text-[var(--ds-texto)]">
               {u.sigla} - {u.descricao}
             </div>
           )}
@@ -581,7 +580,7 @@ export default function FormularioProduto({
           items={marcasItems}
           value={findItemId(marcasItems, formData.marca)}
           onChange={(id) => handleChange("marca", id || "")}
-          placeholder="BUSCAR MARCA..."
+          placeholder="Pesquisar marca"
           displayField="nome"
           searchFields={["nome"]}
           className="w-full"
@@ -609,7 +608,7 @@ export default function FormularioProduto({
       <p
         role="note"
         data-testid="aviso-estoque-cadastro"
-        className="col-span-12 text-xs text-slate-700 bg-slate-100 rounded px-2 py-1"
+        className="col-span-12 rounded px-2 py-1 text-xs text-[var(--ds-texto-2)] bg-[var(--ds-superficie-2)]"
       >
         {AVISO_ESTOQUE_CADASTRO}
       </p>
@@ -618,7 +617,6 @@ export default function FormularioProduto({
         <textarea
           value={formData.descricao}
           onChange={(e) => handleChange("descricao", e.target.value)}
-          placeholder="DESCRIÇÃO DETALHADA DO PRODUTO..."
           className={`${B1_FIELD_CTL_CLS} uppercase min-h-[3rem] resize-y`}
           rows={2}
           readOnly={readOnly}
@@ -626,7 +624,7 @@ export default function FormularioProduto({
       </B1Field>
 
       {formData.tipo_uso === "Nutrição Animal" ? (
-        <p role="note" className="col-span-12 text-xs text-slate-700 bg-slate-100 rounded px-2 py-1" data-testid="aviso-consumo-formulacao">
+        <p role="note" className="col-span-12 rounded px-2 py-1 text-xs text-[var(--ds-texto-2)] bg-[var(--ds-superficie-2)]" data-testid="aviso-consumo-formulacao">
           O consumo (%PV padrão, mínimo e máximo) fica na Formulação do produto, não no cadastro.
         </p>
       ) : null}

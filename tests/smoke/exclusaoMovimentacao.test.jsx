@@ -771,7 +771,7 @@ describe("Histórico de Abate do Curral", () => {
     // Rodapé (o traço e o "Excluir movimentação") só no abate que tem exclusão; o antigo fica sem
     // a faixa vazia no pé do cartão, como no Histórico de Movimentação.
     const rodapeDe = (lote) => {
-      const cartao = /** @type {HTMLElement} */ (screen.getAllByText(lote).find((el) => el.classList.contains("font-semibold"))?.closest(".rounded-lg"));
+      const cartao = /** @type {HTMLElement} */ (screen.getAllByText(lote).find((el) => el.classList.contains("font-semibold"))?.closest("[class*='rounded-[var(--ds-r-card)]']"));
       return cartao.querySelector(":scope > .border-t");
     };
     expect(rodapeDe("NELORE")).toBeTruthy();

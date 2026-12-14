@@ -1,10 +1,14 @@
 /**
  * ATIVIDADES-E2 — máquina e mão de obra no apontamento do processo.
  *
- * Máquina: a pessoa digita só a leitura FINAL; a INICIAL é a maior leitura do bem até a data do apontamento (cadastro
- * com data até o dia, abastecimentos confirmados e as finais das outras máquinas em vigor). Sem nenhuma leitura até
- * a data, a inicial é digitada. A final não passa da primeira leitura que vem depois da data; um uso acima do salto
- * máximo do tipo do bem volta para a pessoa confirmar (`confirmar_salto`).
+ * Máquina: a pessoa digita a leitura FINAL; a INICIAL, quando não é digitada, é a maior leitura do bem até a data do
+ * apontamento (cadastro com data até o dia, abastecimentos confirmados e as finais das outras máquinas em vigor). Sem
+ * nenhuma leitura até a data, a inicial é digitada. A final não passa da primeira leitura que vem depois da data; um
+ * uso acima do salto máximo do tipo do bem volta para a pessoa confirmar (`confirmar_salto`).
+ *
+ * D-PROD-560 — a hora da máquina não é obrigatória: sem a final, a linha é gravada SEM leituras (inicial, final e uso
+ * nulos; a inicial que vier é ignorada), não entra na série do medidor e o custo dela é 0. Com a final, a inicial pode
+ * ser digitada mesmo havendo leitura anterior, desde que não fique abaixo dela (`leitura_inicial_menor_que_anterior`).
  *
  * Mão de obra: parceiro com o papel Funcionário, da fazenda do processo, em horas ou diárias.
  *
@@ -23,6 +27,7 @@ import { PAPEL_FUNCIONARIO, lerPapeis } from '../fornecedores/fornecedorDominio.
 import { exigirEmpresaDoTenant } from '../gestao/gestaoComum.js';
 import { ehContador, maiorPonto, menorPonto, pisoOperacional, pontoDoCadastro, pontosVizinhos } from '../patrimonio/abastecimentoMedidor.js';
 import { paginacaoOpcoes, paginarPorNome } from '../patrimonio/patrimonioComum.js';
+import { bancoTemSemAreas } from './semAreasBanco.js';
 
 export const MAQUINAS_POR_APONTAMENTO_MAX = 10;
 export const MAO_DE_OBRA_POR_APONTAMENTO_MAX = 20;
@@ -40,7 +45,7 @@ const texto4 = (v) => (v === null || v === undefined ? null : dec(/** @type {any
 /**
  * As máquinas pedidas: tipo que pede máquina, no máximo 10, cada bem uma vez.
  * @param {Record<string, any>} etapa @param {unknown} entrada
- * @returns {Array<{bem_id: string, implemento_bem_id: string|null, leitura_final: string, leitura_inicial: string|null, confirmar_salto: boolean}>}
+ * @returns {Array<{bem_id: string, implemento_bem_id: string|null, leitura_final: string|null, leitura_inicial: string|null, confirmar_salto: boolean}>}
  */
 export const maquinasPedidas = (etapa, entrada) => {
   const lista = Array.isArray(entrada) ? entrada : [];
@@ -56,7 +61,8 @@ export const maquinasPedidas = (etapa, entrada) => {
     return {
       bem_id: bemId,
       implemento_bem_id: item.implemento_bem_id ? String(item.implemento_bem_id) : null,
-      leitura_final: String(item.leitura_final),
+      // D-PROD-560: sem a final, a máquina vai sem horas.
+      leitura_final: item.leitura_final === undefined || item.leitura_final === null ? null : String(item.leitura_final),
       leitura_inicial: item.leitura_inicial === undefined || item.leitura_inicial === null ? null : String(item.leitura_inicial),
       confirmar_salto: item.confirmar_salto === true,
     };
@@ -147,14 +153,33 @@ export const prepararMaquinas = async (tx, cli, processo, etapa, dia, novas, exc
       if (!impl || !impl.ativo || impl.natureza !== NATUREZA_IMPLEMENTO) throw processoAreaInvalido('implemento_invalido', aqui);
     }
 
+    const linha = {
+      ordem: indice + 1,
+      bem_id: bem.id,
+      implemento_bem_id: m.implemento_bem_id,
+      medidor_tipo: bem.medidor_tipo,
+      medidor_unidade: bem.medidor_unidade ?? null,
+      custo_unitario: texto4(bem.custo_uso_unitario),
+    };
+    if (m.leitura_final === null) {
+      // D-PROD-560: a máquina sem horas. Antes da migration, o banco não aceita a linha sem leitura: recusa clara.
+      if (!(await bancoTemSemAreas(tx))) throw processoAreaInvalido('maquina_sem_horas_indisponivel', aqui);
+      prontas.push({ ...linha, leitura_inicial: null, leitura_final: null, uso: null });
+      continue;
+    }
+
     const { anterior, posterior } = await leiturasDoDia(tx, cli, bem, dia, excetoLinhas);
     let inicial;
-    if (anterior) {
-      if (m.leitura_inicial !== null) throw processoAreaInvalido('leitura_inicial_automatica', { ...aqui, leitura_inicial: anterior.leitura });
+    if (m.leitura_inicial !== null) {
+      // D-PROD-560: a inicial digitada vale mesmo com leitura anterior, desde que não fique abaixo dela.
+      inicial = dec(m.leitura_inicial);
+      if (anterior && inicial.lt(dec(anterior.leitura))) {
+        throw processoAreaInvalido('leitura_inicial_menor_que_anterior', { ...aqui, leitura_anterior: anterior.leitura, data_anterior: anterior.data, origem_anterior: anterior.origem });
+      }
+    } else if (anterior) {
       inicial = dec(anterior.leitura);
     } else {
-      if (m.leitura_inicial === null) throw processoAreaInvalido('leitura_inicial_obrigatoria', aqui);
-      inicial = dec(m.leitura_inicial);
+      throw processoAreaInvalido('leitura_inicial_obrigatoria', aqui);
     }
     const final = dec(m.leitura_final);
     if (!final.gt(inicial)) throw processoAreaInvalido('leitura_final_invalida', { ...aqui, leitura_inicial: inicial.toFixed(CASAS) });
@@ -171,17 +196,7 @@ export const prepararMaquinas = async (tx, cli, processo, etapa, dia, novas, exc
     if (teto !== null && teto !== undefined && uso.gt(dec(teto)) && !m.confirmar_salto) {
       throw processoAreaInvalido('salto_grande', { ...aqui, uso: uso.toFixed(CASAS), salto_maximo: texto4(teto) });
     }
-    prontas.push({
-      ordem: indice + 1,
-      bem_id: bem.id,
-      implemento_bem_id: m.implemento_bem_id,
-      medidor_tipo: bem.medidor_tipo,
-      medidor_unidade: bem.medidor_unidade ?? null,
-      leitura_inicial: inicial.toFixed(CASAS),
-      leitura_final: final.toFixed(CASAS),
-      uso: uso.toFixed(CASAS),
-      custo_unitario: texto4(bem.custo_uso_unitario),
-    });
+    prontas.push({ ...linha, leitura_inicial: inicial.toFixed(CASAS), leitura_final: final.toFixed(CASAS), uso: uso.toFixed(CASAS) });
   }
   return prontas;
 };
@@ -195,7 +210,7 @@ const travarBens = async (tx, cli, empresaId, ids) => {
 
 /**
  * "Só o último": as linhas em vigor só saem (troca ou exclusão) se o bem não tem leitura maior que a final delas
- * fora deste apontamento. Trava os bens antes de olhar.
+ * fora deste apontamento. Trava os bens antes de olhar. D-PROD-560: a linha sem horas não tem leitura e sai sempre.
  * @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} cli @param {Record<string, any>} processo
  * @param {Array<Record<string, any>>} vigentes linhas de máquina em vigor do apontamento
  */
@@ -204,6 +219,7 @@ export const exigirMaquinasSemLeituraDepois = async (tx, cli, processo, vigentes
   await travarBens(tx, cli, processo.empresa_id, vigentes.map((l) => l.bem_id));
   const ids = vigentes.map((l) => l.id);
   for (const linha of vigentes) {
+    if (linha.leitura_final === null || linha.leitura_final === undefined) continue;
     const piso = await pisoOperacional(tx, cli, linha.bem_id, linha.medidor_tipo, { excetoLinhas: ids });
     if (piso && dec(piso.leitura).gt(dec(linha.leitura_final))) {
       throw apontamentoMaquinaLeituraPosterior({
@@ -297,6 +313,27 @@ export const retratoDaMaoDeObra = (linhas) => linhas.map((l) => ({ parceiro_id: 
 
 // ─── as listas da tela (só com login) ────────────────────────────────────────
 
+/**
+ * D-PROD-560 — centros de custo ATIVOS da fazenda, `{id, numero, nome}`, para o "Sem áreas" do avulso. Leitura para
+ * qualquer usuário logado, como as outras opções do Lançar: escolhe sem a tela de Gestão.
+ */
+export const opcoesCentrosCusto = async (contexto, query = {}) => {
+  const auth = exigirAuthContext(contexto?.auth);
+  const prisma = getPrismaClient();
+  const empresaId = await exigirEmpresaDoTenant(prisma, auth.clienteId, query.empresa_id);
+  const { limit, cursor, q } = paginacaoOpcoes(query);
+  /** @type {any[]} */
+  const filtros = [{ cliente_id: auth.clienteId, empresa_id: empresaId, ativo: true }];
+  if (q) filtros.push({ OR: [{ nome: { contains: q, mode: 'insensitive' } }, { numero: { contains: q } }] });
+  return paginarPorNome(prisma.centroCusto, {
+    where: { AND: filtros },
+    select: { id: true, numero: true, nome: true },
+    limit,
+    cursor,
+    mapear: (linhas) => linhas.map((c) => ({ id: c.id, numero: c.numero, nome: c.nome })),
+  });
+};
+
 /** Máquinas e veículos ativos da fazenda, com o medidor. */
 export const opcoesMaquinas = async (contexto, query = {}) => {
   const auth = exigirAuthContext(contexto?.auth);
@@ -308,7 +345,16 @@ export const opcoesMaquinas = async (contexto, query = {}) => {
   if (q) filtros.push({ OR: [{ nome: { contains: q, mode: 'insensitive' } }, { codigo_frota: { contains: q, mode: 'insensitive' } }] });
   return paginarPorNome(prisma.bemPatrimonial, {
     where: { AND: filtros },
-    select: { id: true, nome: true, codigo_frota: true, natureza: true, medidor_tipo: true, medidor_unidade: true },
+    select: {
+      id: true,
+      nome: true,
+      codigo_frota: true,
+      natureza: true,
+      medidor_tipo: true,
+      medidor_unidade: true,
+      centro_custo_id: true,
+      centroCusto: { select: { nome: true } },
+    },
     limit,
     cursor,
     mapear: (linhas) =>
@@ -319,6 +365,9 @@ export const opcoesMaquinas = async (contexto, query = {}) => {
         natureza: b.natureza,
         medidor_tipo: ehContador(b.medidor_tipo) ? b.medidor_tipo : null,
         medidor_unidade: b.medidor_unidade ?? null,
+        // D-PROD-560: o centro de custo do bem (a tela "Sem áreas" o sugere).
+        centro_custo_id: b.centro_custo_id ?? null,
+        centro_custo_nome: b.centroCusto?.nome ?? null,
       })),
   });
 };

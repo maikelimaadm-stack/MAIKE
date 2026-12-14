@@ -42,7 +42,7 @@ import { AppError } from '../../shared/errors/AppError.js';
 import { executarComIdempotencia, fingerprintDePayload } from '../../shared/idempotency/operacaoIdempotenteService.js';
 import { TRANSACAO_CURTA, TRANSACAO_LONGA, emTransacao } from '../../shared/prisma/transacaoConcorrente.js';
 import { registrarEvento } from '../auditoria/auditService.js';
-import { CASAS_CUSTO, CASAS_QUANTIDADE, dec, paraBanco } from '../financeiro/decimalFinanceiro.js';
+import { CASAS_CUSTO, CASAS_CUSTO_UNITARIO, CASAS_QUANTIDADE, dec, paraBanco } from '../financeiro/decimalFinanceiro.js';
 import {
   aplicarEntradaDocumentada, estornarEntradaDocumentada, exigirLocaisEstoque, numerarMovimentos, numeroMovimentoProvisorio, travarProdutosEstoque,
 } from '../estoqueFisico/estoqueFisicoMotor.js';
@@ -59,6 +59,7 @@ import {
 } from './entradaEstoqueRegras.js';
 import { exigirMotivoAtivo } from './motivoEntradaEstoqueService.js';
 import { aplicarExclusaoComRecalculo, camadasPeloRecalculo, entradaIntocada, planejarExclusaoComRecalculo } from '../estoqueRecalculo/estoqueExclusaoRecalculo.js';
+import { locaisComRegistroPorProduto } from '../estoqueFisico/locaisComRegistro.js';
 
 const LEITURA = Object.freeze({ maxWait: 2000, timeout: 9000, isolationLevel: /** @type {const} */ ('RepeatableRead') });
 /** Teto da prova (contrato A8.3): acima dele a prova é INDETERMINADA e a exclusão é recusada (nunca varredura ilimitada). */
@@ -87,6 +88,8 @@ const INCLUIR_CABECALHO = {
 };
 const d4 = (v) => dec(v).toFixed(CASAS_QUANTIDADE);
 const c4 = (v) => dec(v).toFixed(CASAS_CUSTO);
+/** D-PROD-552: o custo unitário (na unidade digitada e por kg) com 8 casas; o total da linha continua com 4. */
+const c8 = (v) => dec(v).toFixed(CASAS_CUSTO_UNITARIO);
 const iso = (d) => (d instanceof Date ? d.toISOString() : d ?? null);
 
 const comoItem = (i) => ({
@@ -102,8 +105,8 @@ const comoItem = (i) => ({
   fator_kg: d4(i.fator_kg),
   quantidade_estoque: d4(i.quantidade_estoque),
   unidade_estoque: unidadeEstoqueEfetiva(i.produto),
-  custo_unitario: c4(i.custo_unitario),
-  custo_kg: c4(i.custo_kg),
+  custo_unitario: c8(i.custo_unitario),
+  custo_kg: c8(i.custo_kg),
   valor_total: c4(i.valor_total),
   custo_zero: i.custo_zero,
   estoque_lote_nota_id: i.estoque_lote_nota_id,
@@ -209,17 +212,34 @@ export const opcoesProdutos = async (contexto, query = {}) => {
     select: { id: true, nome_produto: true, codigo_interno: true, unidade_principal_estoque: true, peso_por_saco_kg: true, controla_lote: true, controla_validade: true, unidadesConversao: SELECT_CONVERSOES },
     limit,
     cursor,
-    mapear: (linhas) => linhas.map((p) => ({
+    mapear: async (linhas) => {
+      const registros = await locaisComRegistroPorProduto(prisma, cli, empresaId, linhas.map((p) => p.id));
+      return linhas.map((p) => ({
       id: p.id, nome: p.nome_produto, codigo: p.codigo_interno ?? null,
       unidade_estoque: unidadeEstoqueEfetiva(p), peso_por_saco_kg: p.peso_por_saco_kg === null ? null : d4(p.peso_por_saco_kg),
+      // A unidade principal como está no cadastro (o SACO legado): o produto previsto do planejamento gravado nela é
+      // dose na unidade de estoque (`src/components/processos-area/unidadesDoProcesso.js`).
+      unidade_principal_estoque: p.unidade_principal_estoque ?? null,
       // D-PROD-282: a tela exige lote/validade na entrada e oferece a escolha de lote na saída.
       controla_lote: p.controla_lote === true, controla_validade: p.controla_validade === true,
       // D-PROD-288: as unidades de conversão ATIVAS do produto, com a equivalência ("1 SACO = 25 KG").
       unidades_conversao: listarConversoesPublicas(p).filter((c) => c.ativa),
-    })),
+      // D-PROD-531: os depósitos com registro de estoque do produto (mesmo com saldo zero); a lista de depósitos da
+      // saída e do lançamento de atividade mostra só estes (`src/lib/depositosDoProduto.js`).
+      locais_estoque_ids: registros.get(p.id) ?? [],
+      }));
+    },
   });
 };
 
+/** D-PROD-567: até quantos produtos a lista de depósitos filtra de uma vez (o máximo de itens da transferência). */
+export const MAX_PRODUTOS_DOS_LOCAIS = 50;
+
+/**
+ * Depósitos ATIVOS para o formulário, por nome. D-PROD-567: com `produto_ids` (ids separados por vírgula) e
+ * `empresa_id`, só os depósitos com registro de estoque de TODOS esses produtos nesta fazenda (D-PROD-531, mesmo com
+ * saldo zero), filtrados AQUI, antes da página: a página não vem mais vazia com "Carregar mais".
+ */
 export const opcoesLocais = async (contexto, query = {}) => {
   const auth = exigirAuthContext(contexto?.auth);
   const prisma = getPrismaClient();
@@ -227,6 +247,19 @@ export const opcoesLocais = async (contexto, query = {}) => {
   /** @type {any[]} */
   const filtros = [{ cliente_id: auth.clienteId, ativo: true }];
   if (q) filtros.push({ nome: { contains: q, mode: 'insensitive' } });
+  const produtoIds = [...new Set(String(query.produto_ids ?? '').split(',').map((v) => v.trim()).filter(Boolean))];
+  if (produtoIds.length) {
+    if (produtoIds.length > MAX_PRODUTOS_DOS_LOCAIS) throw invalido(`no máximo ${MAX_PRODUTOS_DOS_LOCAIS} produtos`, { field: 'produto_ids', reason: 'produtos_demais' });
+    const empresaId = await exigirEmpresaDoTenant(prisma, auth.clienteId, query.empresa_id);
+    const registros = await locaisComRegistroPorProduto(prisma, auth.clienteId, empresaId, produtoIds);
+    /** @type {Set<string>|null} */
+    let comTodos = null;
+    for (const id of produtoIds) {
+      const doProduto = new Set(registros.get(id) ?? []);
+      comTodos = comTodos ? new Set([...comTodos].filter((l) => doProduto.has(l))) : doProduto;
+    }
+    filtros.push({ id: { in: [...(comTodos ?? [])] } });
+  }
   return paginarPorNome(prisma.localEstoque, {
     where: { AND: filtros }, campoNome: 'nome', select: { id: true, nome: true }, limit, cursor,
     mapear: (linhas) => linhas.map((l) => ({ id: l.id, nome: l.nome })),
@@ -399,7 +432,7 @@ export const criar = async (contexto, corpo) => {
                 cliente_id: cli, empresa_id: empresaId, entrada_id: id, ordem: indice + 1, produto_id: p.id, local_estoque_id: local.id,
                 unidade: item.unidade, quantidade: item.quantidade, fator_kg: paraBanco(ef.fator, CASAS_QUANTIDADE),
                 quantidade_estoque: paraBanco(ef.quantidadeEstoque, CASAS_QUANTIDADE), custo_unitario: item.custo_unitario,
-                custo_kg: paraBanco(ef.custoKg, CASAS_CUSTO), valor_total: paraBanco(ef.valorTotal, CASAS_CUSTO), custo_zero: item.custo_zero,
+                custo_kg: paraBanco(ef.custoKg, CASAS_CUSTO_UNITARIO), valor_total: paraBanco(ef.valorTotal, CASAS_CUSTO), custo_zero: item.custo_zero,
                 lote_fabricante: item.lote_fabricante, data_validade: item.data_validade ? comoData(item.data_validade) : null,
                 estoque_lote_nota_id: r.lote.id, movimentacao_estoque_id: r.movimento.id, revisao_inicio: 1,
               },
@@ -569,7 +602,7 @@ export const excluir = async (contexto, id, corpo) => {
 const linhaDoSnapshot = (i) => ({
   id: i.id, ordem: i.ordem, produto_id: i.produto_id, local_estoque_id: i.local_estoque_id, unidade: i.unidade,
   quantidade: d4(i.quantidade), fator_kg: d4(i.fator_kg), quantidade_estoque: d4(i.quantidade_estoque),
-  custo_unitario: c4(i.custo_unitario), custo_kg: c4(i.custo_kg), valor_total: c4(i.valor_total), custo_zero: i.custo_zero,
+  custo_unitario: c8(i.custo_unitario), custo_kg: c8(i.custo_kg), valor_total: c4(i.valor_total), custo_zero: i.custo_zero,
   lote_fabricante: i.lote_fabricante ?? null, data_validade: i.data_validade ? diaDe(i.data_validade) : null,
   estoque_lote_nota_id: i.estoque_lote_nota_id, movimentacao_estoque_id: i.movimentacao_estoque_id, movimentacao_estorno_id: i.movimentacao_estorno_id ?? null,
   revisao_inicio: i.revisao_inicio, revisao_fim: i.revisao_fim ?? null,
@@ -713,7 +746,7 @@ const substituir = async (tx, contexto, e) => {
         cliente_id: cli, empresa_id: empresaId, entrada_id: e.id, ordem: indice + 1, produto_id: p.id, local_estoque_id: local.id,
         unidade: item.unidade, quantidade: item.quantidade, fator_kg: paraBanco(ef.fator, CASAS_QUANTIDADE),
         quantidade_estoque: paraBanco(ef.quantidadeEstoque, CASAS_QUANTIDADE), custo_unitario: item.custo_unitario,
-        custo_kg: paraBanco(ef.custoKg, CASAS_CUSTO), valor_total: paraBanco(ef.valorTotal, CASAS_CUSTO), custo_zero: item.custo_zero,
+        custo_kg: paraBanco(ef.custoKg, CASAS_CUSTO_UNITARIO), valor_total: paraBanco(ef.valorTotal, CASAS_CUSTO), custo_zero: item.custo_zero,
         lote_fabricante: item.lote_fabricante, data_validade: item.data_validade ? comoData(item.data_validade) : null,
         estoque_lote_nota_id: r.lote.id, movimentacao_estoque_id: r.movimento.id, revisao_inicio: revisaoNova,
       },

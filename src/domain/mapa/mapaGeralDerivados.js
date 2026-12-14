@@ -114,6 +114,7 @@ export const filtrarTarefasPorArea = (tarefas, { filtroSetor, filtroTipoCultura,
 /**
  * D-PROD-326 — filtros da aba Tarefas: situação (Pendente / Em Andamento), prioridade, responsável e prazo
  * ("atrasadas" = o dia do prazo já passou; vencer hoje ainda não é atraso). Sem restrição, nada sai.
+ * D-PROD-536: o responsável vale para QUALQUER um dos responsáveis da tarefa (até 10), pelo id do usuário.
  *
  * @param {any[]} tarefas
  * @param {{ filtroTarefaStatus?: any, filtroTarefaPrioridade?: any, filtroTarefaResponsavel?: any, filtroTarefaPrazo?: any, hoje?: string | null }} filtros
@@ -124,7 +125,7 @@ export const filtrarTarefasDoMapa = (tarefas, { filtroTarefaStatus, filtroTarefa
   return tarefas.filter((t) => {
     if (!filtroInclui(filtroTarefaStatus, String(t?.status || 'Pendente'))) return false;
     if (!filtroInclui(filtroTarefaPrioridade, normalizarPrioridadeTarefa(t?.prioridade || 'Média'))) return false;
-    if (!filtroInclui(filtroTarefaResponsavel, String(t?.responsavel || '').trim() || SEM_RESPONSAVEL)) return false;
+    if (!filtroSemRestricao(filtroTarefaResponsavel) && !valoresDeResponsavelDaTarefa(t).some((v) => filtroInclui(filtroTarefaResponsavel, v))) return false;
     if (soAtrasadas) {
       const prazo = String(t?.data_prevista ?? '').slice(0, 10);
       if (!prazo || !hoje || !(prazo < hoje)) return false;
@@ -137,19 +138,75 @@ export const filtrarTarefasDoMapa = (tarefas, { filtroTarefaStatus, filtroTarefa
 export const SEM_RESPONSAVEL = '__sem_responsavel__';
 
 /**
+ * D-PROD-536 — os responsáveis da tarefa, pelo id do usuário: a lista (`responsaveis`, como o servidor devolve), os ids
+ * que a tela acabou de gravar (`responsaveis_ids`, a cópia sem internet) ou o responsável antigo (`responsavel_id`).
+ * Tarefa sem id nenhum (antiga) fica com o nome (`responsavel`) como valor, como antes.
+ * @param {any} t
+ * @returns {{ valor: string, nome: string }[]}
+ */
+const responsaveisDaTarefa = (t) => {
+  const nomeAntigo = String(t?.responsavel || '').trim();
+  /** @type {Map<string, string>} */
+  const porId = new Map();
+  if (Array.isArray(t?.responsaveis)) {
+    for (const r of t.responsaveis) {
+      const id = String(r?.usuario_id || '').trim();
+      if (id && !porId.has(id)) porId.set(id, String(r?.nome || '').trim());
+    }
+  }
+  if (!porId.size && Array.isArray(t?.responsaveis_ids)) {
+    for (const bruto of t.responsaveis_ids) {
+      const id = String(bruto || '').trim();
+      if (id && !porId.has(id)) porId.set(id, '');
+    }
+  }
+  if (!porId.size && t?.responsavel_id) porId.set(String(t.responsavel_id).trim(), nomeAntigo);
+  if (porId.size) {
+    // O nome do campo antigo é o do primeiro (`responsavel_id`).
+    const primeiro = String(t?.responsavel_id || '').trim();
+    if (primeiro && porId.has(primeiro) && !porId.get(primeiro) && nomeAntigo) porId.set(primeiro, nomeAntigo);
+    return [...porId].map(([valor, nome]) => ({ valor, nome }));
+  }
+  return nomeAntigo ? [{ valor: nomeAntigo, nome: nomeAntigo }] : [];
+};
+
+/**
+ * Valores que a tarefa satisfaz no filtro de responsável: os ids (e os nomes, para a preferência salva antes de
+ * D-PROD-536, que guardava o nome), ou "sem responsável".
+ * @param {any} t
+ */
+const valoresDeResponsavelDaTarefa = (t) => {
+  const lista = responsaveisDaTarefa(t);
+  if (!lista.length) return [SEM_RESPONSAVEL];
+  const valores = new Set();
+  for (const r of lista) {
+    valores.add(r.valor);
+    if (r.nome) valores.add(r.nome);
+  }
+  return [...valores];
+};
+
+/**
  * Responsáveis das tarefas do mapa, em ordem alfabética (opções do filtro); "Sem responsável" no fim, se houver.
+ * D-PROD-536: todos os responsáveis de cada tarefa, um por usuário (valor = id; o nome é o rótulo). O nome que falta
+ * numa tarefa (só com os ids) vem de outra tarefa do mesmo usuário.
  * @param {any[]} tarefas
  * @returns {{ valor: string, rotulo: string }[]}
  */
 export const responsaveisDasTarefas = (tarefas) => {
-  const nomes = new Set();
+  /** @type {Map<string, string>} */
+  const rotulos = new Map();
   let semResponsavel = false;
   for (const t of tarefas || []) {
-    const nome = String(t?.responsavel || '').trim();
-    if (nome) nomes.add(nome);
-    else semResponsavel = true;
+    const lista = responsaveisDaTarefa(t);
+    if (!lista.length) semResponsavel = true;
+    for (const { valor, nome } of lista) {
+      if (!rotulos.get(valor)) rotulos.set(valor, nome);
+    }
   }
-  const lista = [...nomes].sort((a, b) => a.localeCompare(b, 'pt-BR')).map((n) => ({ valor: n, rotulo: n }));
+  const lista = [...rotulos]
+    .map(([valor, nome]) => ({ valor, rotulo: nome || 'Responsável sem nome' }))
+    .sort((a, b) => a.rotulo.localeCompare(b.rotulo, 'pt-BR') || a.valor.localeCompare(b.valor));
   if (semResponsavel) lista.push({ valor: SEM_RESPONSAVEL, rotulo: 'Sem responsável' });
   return lista;
 };

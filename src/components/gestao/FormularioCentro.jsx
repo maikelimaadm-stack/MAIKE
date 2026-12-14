@@ -19,9 +19,10 @@ import { CampoSelect, CampoTexto } from "@/components/gestao/GestaoFormParts";
  *   readOnly?: boolean,
  *   opcoesPai: Array<{ id: string, caminho?: string, nome: string }>,
  *   carregandoPais?: boolean,
+ *   erroPais?: string|null,
  * }} props
  */
-export default function FormularioCentro({ formId, rotulo, onSubmit, initialData = null, readOnly = false, opcoesPai, carregandoPais = false }) {
+export default function FormularioCentro({ formId, rotulo, onSubmit, initialData = null, readOnly = false, opcoesPai, carregandoPais = false, erroPais = null }) {
   const [form, setForm] = useState(() => ({
     nome: initialData?.nome || "",
     descricao: initialData?.descricao || "",
@@ -94,6 +95,7 @@ export default function FormularioCentro({ formId, rotulo, onSubmit, initialData
                   options={opcoes}
                   readOnly={readOnly}
                   placeholder="— Nenhum (raiz) —"
+                  error={!readOnly && erroPais ? erroPais : undefined}
                 />
                 <CampoTexto label="Descrição" span={12} value={form.descricao} onChange={(v) => set("descricao", v)} readOnly={readOnly} maxLength={500} />
                 <B1ChaveRow label="Ativo" span={6} checked={form.ativo} onChange={readOnly || !initialData?.id ? undefined : (v) => set("ativo", v)} disabled={readOnly || !initialData?.id} ariaLabel={`${rotulo} ativo`} />

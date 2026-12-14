@@ -210,9 +210,9 @@ describe("F3: quem entra na família", () => {
     expect(grande?.corpo).toMatch(/height: var\(--ds-h-botao-grande\) !important/);
   });
 
-  it("o desenho sobre o verde é escuro (o + e o ✓ das folhas)", () => {
+  it("o desenho do + e do ✓ das folhas leva a cor do Salvar (D-PROD-551)", () => {
     const verde = todas.find((r) => r.seletor.includes(".mk-sheet__new, .mk-btn-ok, .tb-btn.tb-btn-icon.tb-btn-green"));
-    expect(verde?.corpo).toMatch(/color: var\(--ds-acento-sobre\) !important/);
+    expect(verde?.corpo).toMatch(/color: var\(--b1-btn-salvar-cor\) !important/);
   });
 });
 
@@ -227,7 +227,7 @@ describe("F4: ao tocar e desativado", () => {
       expect(base?.seletor).toContain(classe);
     }
     for (const r of apertado) expect(r.corpo, r.seletor).not.toMatch(/opacity|backdrop-filter/);
-    const verde = apertado.find((r) => /var\(--ds-acento-anel\), var\(--b1-btn-salvar-sombra\)/.test(r.corpo));
+    const verde = apertado.find((r) => /var\(--ds-primario-anel\), var\(--b1-btn-salvar-sombra\)/.test(r.corpo));
     expect(verde?.seletor).toContain(".ds-botao--principal");
     const vermelho = apertado.find((r) => /var\(--ds-erro-anel\)/.test(r.corpo));
     expect(vermelho?.seletor).toContain(".ds-botao--perigo");
@@ -242,7 +242,7 @@ describe("F4: ao tocar e desativado", () => {
     const comTransicao = todas.filter((r) => /(?<![\w-])transition(-duration|-timing-function)?:/.test(r.corpo));
     expect(comTransicao.length).toBeGreaterThanOrEqual(3);
     for (const r of comTransicao) expect(r.seletor, r.seletor).not.toContain(".mk-dial__fab");
-    const verde = apertado.find((r) => /var\(--ds-acento-anel\), var\(--b1-btn-salvar-sombra\)/.test(r.corpo));
+    const verde = apertado.find((r) => /var\(--ds-primario-anel\), var\(--b1-btn-salvar-sombra\)/.test(r.corpo));
     expect(verde?.seletor).toContain(".mk-dial__fab");
     const brilho = apertado.find((r) => r.seletor.startsWith(":where(.mk-dial__fab):active"));
     expect(brilho?.corpo.trim()).toBe("filter: brightness(1.06) !important;");
@@ -342,29 +342,23 @@ describe("F6: travas de tela", () => {
     expect(vermelhoSemPapel).toEqual({
       // o filtro ligado da barra antiga do registro (só no computador; no celular é o escolhido cinza)
       "src/components/lotes/LegacyRecordToolbar.jsx": 1,
-      // o ✕ pequeno sobre a miniatura da foto
-      "src/components/mapa/AcoesTarefa.jsx": 1,
-      "src/components/mapa/ComentariosTarefa.jsx": 1,
+      // D-PROD-555: o ✕ pequeno sobre a miniatura da foto (AcoesTarefa, ComentariosTarefa) passou ao token de erro.
     });
   });
 
   it("<button> solto com cor fixa leva `ds-botao`; a lista só diminui", () => {
     expect(soltoComCorFora).toEqual({
-      // a chave e a aba do configurador de layout (computador)
-      "src/components/dynamic/LayoutConfiguratorDialog.jsx": 2,
+      // a chave do configurador de layout (computador); a aba já usa os tokens (D-PROD-555)
+      "src/components/dynamic/LayoutConfiguratorDialog.jsx": 1,
       // as abas da ficha antiga
       "src/components/lotes/LegacyTabs.jsx": 1,
-      // o ✕ pequeno sobre a miniatura da foto
-      "src/components/mapa/AcoesTarefa.jsx": 1,
-      "src/components/mapa/ComentariosTarefa.jsx": 1,
-      // o ✕ de dentro da etiqueta do responsável
-      "src/components/mapa/FormularioTarefaMapa.jsx": 1,
+      // D-PROD-555: o ✕ da miniatura da foto e o ✕ da etiqueta do responsável passaram aos tokens do tema.
     });
   });
 
   it.each([
     ["src/components/financeiroGestao/DialogosLancamento.jsx", "BOTAO_PRIMARIO", "ds-botao ds-botao--principal"],
-    ["src/components/financeiroGestao/DialogosLancamento.jsx", "BOTAO_PERIGO", "ds-botao ds-botao--perigo"],
+    // D-PROD-568: o BOTAO_PERIGO saiu — o diálogo de ação do Financeiro é sempre a janela do motor (botões `tb-btn`).
     ["src/components/financeiroGestao/DialogosLancamento.jsx", "BOTAO_SECUNDARIO", "ds-botao ds-botao--secundario"],
     ["src/components/financeiroGestao/SecoesLancamento.jsx", "BOTAO_LINHA", "ds-botao ds-botao--secundario"],
     ["src/components/financeiroGestao/SecoesLancamento.jsx", "BOTAO_REMOVER", "ds-botao ds-botao--icone ds-botao--perigo"],

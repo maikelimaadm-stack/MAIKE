@@ -152,6 +152,11 @@ const COLUNAS_OK = [
   { table_name: 'CADCULTURAS', column_name: 'crescimento_aguas' },
   { table_name: 'CADCULTURAS', column_name: 'crescimento_transicao' },
   { table_name: 'CADCULTURAS', column_name: 'crescimento_seca' },
+  // MAIKE-EXCLUIR-CONTA: a exclusão lógica da conta (usuário) e da organização (cliente).
+  { table_name: 'Usuario', column_name: 'excluido_em' },
+  { table_name: 'Cliente', column_name: 'excluido_em' },
+  // MAIKE-DONO-ORGANIZACAO: o dono da organização.
+  { table_name: 'Cliente', column_name: 'dono_usuario_id' },
   // ATIVIDADES-B: as etapas do modelo de processo.
   { table_name: 'ModeloProcessoEtapa', column_name: 'tipo_atividade_id' },
   // ATIVIDADES-C: o processo aplicado na área e as etapas dele.
@@ -167,7 +172,9 @@ const COLUNAS_OK = [
   // ATIVIDADES-E2: as máquinas e a mão de obra do apontamento.
   { table_name: 'ApontamentoAtividadeMaquina', column_name: 'leitura_final' },
   { table_name: 'ApontamentoAtividadeMaoObra', column_name: 'parceiro_id' },
-  // MAIKE-REBANHO-LOTES-01: lote operacional independente da categoria e do identificador.
+  // MAIKE-ID-GLOBAL: o número de cada lançamento.
+  { table_name: 'registro_global', column_name: 'id_global' },
+  // D-PROD-571 (MAIKE-REBANHO-LOTES-01): lote operacional independente da categoria e do identificador.
   { table_name: 'LoteOperacional', column_name: 'nome_normalizado' },
   { table_name: 'PosicaoRebanho', column_name: 'lote_operacional_id' },
   { table_name: 'CADANIMAIS', column_name: 'lote_operacional_id' },

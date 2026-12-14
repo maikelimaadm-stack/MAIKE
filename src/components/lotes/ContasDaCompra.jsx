@@ -26,12 +26,12 @@ export default function ContasDaCompra({ contas }) {
   ];
   return (
     <section className="b1-grupo" data-testid="contas-da-compra" aria-label="Contas da compra">
-      <div className="px-1 pb-1 text-[12px] font-semibold text-slate-700">Contas da compra (calculadas)</div>
+      <div className="px-1 pb-2 text-[var(--ds-t-rotulo)] font-semibold text-[var(--ds-texto-2)]">Contas da compra (calculadas)</div>
       <dl className="grid grid-cols-1 gap-x-4 gap-y-0.5 px-1 text-xs md:grid-cols-2">
         {itens.map(([rotulo, valor, chave]) => (
-          <div key={chave} className="flex items-baseline justify-between gap-2 border-b border-slate-100 py-0.5" data-conta={chave}>
-            <dt className="text-slate-600">{rotulo}</dt>
-            <dd className="tabular-nums text-slate-900">{valor}</dd>
+          <div key={chave} className="flex items-baseline justify-between gap-2 border-b border-[var(--ds-linha)] py-1" data-conta={chave}>
+            <dt className="text-[var(--ds-texto-2)]">{rotulo}</dt>
+            <dd className="tabular-nums text-[var(--ds-texto)]">{valor}</dd>
           </div>
         ))}
       </dl>

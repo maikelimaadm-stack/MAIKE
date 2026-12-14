@@ -237,6 +237,8 @@ describe('Bens — "⋯ › Gerenciar tipos" (D-PROD-169)', () => {
   });
 
   it('renomear o tipo de um bem relê a lista de Bens: a grade mostra o nome novo depois de fechar o diálogo', async () => {
+    // D-PROD-568: a coluna Tipo ficou opcional (iPad); aqui a pessoa a ligou.
+    window.localStorage.setItem('colunas_bens_patrimoniais_v2_visiveis', JSON.stringify(['numero', 'codigo_frota', 'nome', 'natureza', 'tipo', 'ativo']));
     await montar();
     expect(await screen.findByTestId('bem-nome-b1')).toBeTruthy();
     expect(within(screen.getByTestId('bem-nome-b1').closest('tr')).getByText('Trator de pneus')).toBeTruthy();
@@ -424,14 +426,13 @@ describe('Gerenciar tipos — celular (folha das escolhas dentro do diálogo)', 
     return dialogo;
   };
 
-  it('o filtro "Tipo de bem" abre a folha DENTRO do diálogo, com toque; tocar na opção filtra; Escape fecha só a folha', async () => {
+  it('o filtro "Tipo de bem" abre a lista presa ao campo (D-PROD-535), com toque; tocar na opção filtra; Escape fecha só a lista', async () => {
     await montar();
     const dialogo = await abrirGerenciarNoCelular();
     await tocar(within(dialogo).getByRole('combobox', { name: 'Filtrar por tipo de bem' }));
-    const opcao = await screen.findByRole('option', { name: 'Máquina', hidden: true });
-    const folha = opcao.closest('.mk-sheet-root');
-    expect(folha).toBeTruthy();
-    expect(dialogo.contains(folha)).toBe(true);
+    // D-PROD-535: lista curta, presa ao campo (camada do Radix por cima do diálogo, sem a folha).
+    const opcao = await screen.findByRole('menuitemradio', { name: 'Máquina', hidden: true });
+    expect(opcao.closest('.mk-sheet-root')).toBeNull();
     expect(opcao.closest('[aria-hidden="true"]')).toBeNull();
     expect(peHerdado(opcao)).not.toBe('none');
     await tocar(opcao);
@@ -439,25 +440,27 @@ describe('Gerenciar tipos — celular (folha das escolhas dentro do diálogo)', 
     await waitFor(() => expect(within(dialogo).queryByTestId('gerenciar-tipos-t1')).toBeNull());
 
     await tocar(within(dialogo).getByRole('combobox', { name: 'Filtrar por tipo de bem' }));
-    await screen.findByRole('option', { name: 'Veículo', hidden: true });
+    await screen.findByRole('menuitemradio', { name: 'Veículo', hidden: true });
     await act(async () => {
       fireEvent.keyDown(document.activeElement || document.body, { key: 'Escape' });
     });
-    await waitFor(() => expect(screen.queryByRole('option', { name: 'Veículo', hidden: true })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('menuitemradio', { name: 'Veículo', hidden: true })).toBeNull());
     expect(dialogo.isConnected).toBe(true);
     expect(screen.getByTestId('gerenciar-tipos')).toBeTruthy();
   });
 
-  it('"+ Novo tipo": o "Tipo de bem" do formulário também abre a folha dentro do diálogo', async () => {
+  it('"+ Novo tipo": o "Tipo de bem" do formulário é lista curta, presa ao campo e com toque (D-PROD-555)', async () => {
     await montar();
     const dialogo = await abrirGerenciarNoCelular();
     fireEvent.click(within(dialogo).getByTestId('gerenciar-novo'));
     const form = within(dialogo).getByTestId('gerenciar-form');
     await tocar(within(form).getByRole('combobox', { name: 'Tipo de bem' }));
-    const opcao = await screen.findByRole('option', { name: 'Equipamento', hidden: true });
-    expect(dialogo.contains(opcao.closest('.mk-sheet-root'))).toBe(true);
+    // D-PROD-555: lista curta abre sem pesquisa, presa ao campo (sem a folha), por cima do diálogo.
+    const opcao = await screen.findByRole('menuitemradio', { name: /Equipamento/i, hidden: true });
+    expect(opcao.closest('.mk-sheet-root')).toBeNull();
+    expect(opcao.closest('[aria-hidden="true"]')).toBeNull();
     expect(peHerdado(opcao)).not.toBe('none');
     await tocar(opcao);
-    await waitFor(() => expect(within(form).getByRole('combobox', { name: 'Tipo de bem' })).toHaveTextContent('Equipamento'));
+    await waitFor(() => expect(within(form).getByRole('combobox', { name: 'Tipo de bem' })).toHaveTextContent(/Equipamento/i));
   });
 });

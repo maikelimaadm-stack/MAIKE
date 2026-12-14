@@ -11,6 +11,22 @@ import { dividirArredondar, lerNumeroLocal, multiplicarArredondar } from './dinh
 const LOCALE_ENTRADA = 'pt-BR';
 const LIMITES_ENTRADA = Object.freeze({ inteiros: 10, casas: 4 });
 
+/**
+ * D-PROD-567 — o texto digitado na quantidade manual de um lote, no formato das quantidades de lote (pt-BR, vírgula
+ * decimal). O teclado do aparelho pode mandar ponto ou vírgula como decimal: os dois valem ("1.5" e "1,5" → "1,5"),
+ * e o ponto nunca some (antes "1.5" virava "15"). Com vírgula no texto, o ponto é o separador de milhar e sai
+ * ("1.234,5" → "1234,5"); só com pontos, um ponto é o decimal e dois ou mais são milhar ("1.234.567" → "1234567").
+ * Fora dígitos, ponto e vírgula, nada fica.
+ * @param {unknown} digitado @returns {string}
+ */
+export const textoDaQuantidadeDoLote = (digitado) => {
+  const limpo = String(digitado ?? '').replace(/[^0-9.,]/g, '');
+  if (limpo.includes(',')) return limpo.replace(/\./g, '');
+  const pontos = (limpo.match(/\./g) ?? []).length;
+  if (pontos === 1) return limpo.replace('.', ',');
+  return limpo.replace(/\./g, '');
+};
+
 /** Dias de antecedência do aviso "vence em N dias" (o mesmo do servidor). */
 export const DIAS_AVISO_VENCIMENTO = 30;
 
@@ -136,14 +152,14 @@ export const corpoDosLotes = (linha) => {
 
 /**
  * Pendência da escolha de lote para o formulário bloquear o envio ('' sem pendência): o erro dos lotes (que o campo
- * devolve) ou o vencido sem confirmação. Produto sem lote: nunca pendente.
+ * devolve). Produto sem lote: nunca pendente. D-PROD-550: o vencido não pede mais confirmação.
  * @param {{ produto?: any, erroLote?: string, loteVencido?: boolean, confirmaVencido?: boolean }} estado
  */
-export const pendenciaDoLote = ({ produto, erroLote, loteVencido, confirmaVencido }) => {
+export const pendenciaDoLote = ({ produto, erroLote }) => {
   if (!produto?.controla_lote) return '';
-  if (erroLote) return erroLote;
-  if (loteVencido && confirmaVencido !== true) return 'Confirme o uso do lote vencido.';
-  return '';
+  // D-PROD-550: o lote vencido entra sem aviso nem confirmação (só fica em vermelho); `loteVencido` e
+  // `confirmaVencido` ainda chegam de quem usa, e não bloqueiam mais.
+  return erroLote || '';
 };
 
 /**

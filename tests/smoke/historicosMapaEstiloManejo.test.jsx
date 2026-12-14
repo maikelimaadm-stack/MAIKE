@@ -79,7 +79,7 @@ const linhas = (cartao) =>
     `${forte.textContent} ${forte.parentElement?.textContent?.slice(forte.textContent?.length ?? 0).trim()}`.replace(/\u00a0/g, " "),
   );
 /** Os cartões da lista do histórico. */
-const cartoes = () => [...document.querySelectorAll(".mk-hist__lista > .rounded-lg")];
+const cartoes = () => [...document.querySelectorAll(".mk-hist__lista > [class*='rounded-[var(--ds-r-card)]']")];
 
 describe("Histórico do cocho no desenho do manejo (D-PROD-222)", () => {
   it("título com a contagem no cabeçalho do diálogo, o cocho no subtítulo, sem cartão nem título por dentro", async () => {
@@ -105,7 +105,7 @@ describe("Histórico do cocho no desenho do manejo (D-PROD-222)", () => {
     expect(selos).toEqual(["09/11/2026", "Em aberto"]);
     // A fileira de selos do cartão é a primeira; a do farol do fechamento fica dentro das linhas.
     expect([.../** @type {Element} */ (fechado.querySelector(".flex-wrap")).children].map((s) => s.textContent)).toEqual(["27/10/2026", "Fechado"]);
-    expect(within(aberto).getByText("SAL MINERAL 80").className).toBe("text-xs font-semibold text-slate-900");
+    expect(within(aberto).getByText("SAL MINERAL 80").className).toBe("text-xs font-semibold text-[color:var(--ds-texto)]");
     const doAberto = linhas(aberto);
     expect(doAberto.slice(0, 4)).toEqual(["Áreas: Pasto 07", "Cabeças: 314", "Peso médio: 216,8 kg", "Unidade: SACO"]);
     expect(doAberto).toContain("Quantidade kg: 400,00 kg");
@@ -128,7 +128,7 @@ describe("Histórico do cocho no desenho do manejo (D-PROD-222)", () => {
       "Custo do período: R$ 273,00 · R$ 0,70/kg",
     ]);
     // Nada de caixinha com borda (as células da grade antiga) dentro do cartão; o farol continua um selo.
-    expect(fechado.querySelector("div.rounded.border")).toBeNull();
+    expect(fechado.querySelector("div.border[class*='rounded-[var(--ds-r-campo)]']")).toBeNull();
     expect(within(bloco).getByTestId("farol-consumo").textContent).toBe("🟢Dentro (±15%)");
     expect(bloco.querySelector('[data-desenho="linhas"]')).toBeTruthy();
   });
@@ -193,8 +193,8 @@ describe("Histórico da tarefa no desenho do manejo (D-PROD-222)", () => {
     expect(excluir.map((b) => b.disabled)).toEqual([false, true]);
     // O botão do "Excluir movimentação" do manejo: contorno, 32 px, vermelho quando ligado.
     expect(excluir[0].className).toMatch(/\bh-8\b/);
-    expect(excluir[0].className).toMatch(/text-red-700/);
-    expect(excluir[1].className).toMatch(/text-slate-500/);
+    expect(excluir[0].className).toContain("text-[color:var(--ds-erro)]");
+    expect(excluir[1].className).toContain("text-[color:var(--ds-texto-2)]");
     expect(within(/** @type {HTMLElement} */ (antigo)).getByText("Somente o último histórico pode ser excluído.")).toBeTruthy();
   });
 });

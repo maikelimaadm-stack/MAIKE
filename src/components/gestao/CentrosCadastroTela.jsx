@@ -30,7 +30,7 @@ export const CONFIG_CENTROS = Object.freeze({
     titulo: "Centros de Custo",
     rotulo: "centro de custo",
     plural: "centros de custo",
-    storageKey: "colunas_centros_custo_v1",
+    storageKey: "colunas_centros_custo_v2",
     droppableId: "colunas-centros-custo",
     formId: "formulario-centro-custo-base1",
     exportFileName: "centros-custo.csv",
@@ -41,7 +41,7 @@ export const CONFIG_CENTROS = Object.freeze({
     titulo: "Centros de Resultado",
     rotulo: "centro de resultado",
     plural: "centros de resultado",
-    storageKey: "colunas_centros_resultado_v1",
+    storageKey: "colunas_centros_resultado_v2",
     droppableId: "colunas-centros-resultado",
     formId: "formulario-centro-resultado-base1",
     exportFileName: "centros-resultado.csv",
@@ -306,6 +306,12 @@ export default function CentrosCadastroTela({ tipo }) {
               onSubmit={controller.handleSubmit}
               opcoesPai={/** @type {any[]} */ (opcoesPai.data ?? [])}
               carregandoPais={opcoesPai.isLoading && editandoForm}
+              erroPais={
+                // D-PROD-567: falha ao carregar os pais aparece no campo (antes ficava vazio, como se não houvesse centros).
+                opcoesPai.isError && editandoForm
+                  ? `Não foi possível carregar os centros pai. ${mensagemErroGestao(opcoesPai.error, "Feche e abra o registro para tentar de novo.")}`.trim()
+                  : null
+              }
             />
             {vinculos}
           </>

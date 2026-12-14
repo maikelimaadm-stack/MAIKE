@@ -87,8 +87,9 @@ describe("D-PROD-480 — as abas da página no formato do sistema", () => {
   it("A1: mesma ordem, título e trava; um símbolo do sistema para cada aba da barra", () => {
     expect(ITENS).toEqual([
       { id: "pec-mapa-geral", titulo: "Mapa", simbolo: "map", travada: false },
-      { id: "__modulos", titulo: "Módulos", simbolo: "folder", travada: false },
-      { id: "pec-lotes", titulo: "Entradas", simbolo: "square.grid.2x2", travada: false },
+      // D-PROD-564: "Módulos" é a grade e "Entradas" as ripas da cerca (os ícones novos da página).
+      { id: "__modulos", titulo: "Módulos", simbolo: "square.grid.2x2", travada: false },
+      { id: "pec-lotes", titulo: "Entradas", simbolo: "rectangle.split.3x1", travada: false },
       { id: "pec-bebedouros", titulo: "Bebedouros", simbolo: "drop", travada: true },
     ]);
     // toda aba fixa da barra da página tem símbolo

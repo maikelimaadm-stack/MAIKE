@@ -21,6 +21,13 @@
  * LITROS: os nomes das colunas antigas não mudam. Para KG, SACO e UN o plano é
  * byte a byte o de antes (teste `gestaoP3UnidadeLitros`).
  *
+ * D-PROD-371 (UE-2): Produto com estoque numa sigla do cadastro de Unidades (SC,
+ * UN, LT...) entra no financeiro como no estoque: o item vem na unidade de
+ * estoque do Produto (fator 1) ou numa conversão dele, e o motor de conversão
+ * (`resolverUnidade`) dá o fator e a quantidade de estoque. `quantidade_estoque`,
+ * `kg` e `custo_kg` ficam na unidade de estoque do Produto. Produto em KG, SACO
+ * ou L segue o caminho de antes, byte a byte.
+ *
  * Escopo do rateio gerencial (D-PROD-156, P3-02), EXCLUSIVO por documento:
  *  - GERAL (padrão; NULL no banco = GERAL): `rateios` do documento, como na
  *    P3-01, sobre `valor_total`; nenhum item traz linhas;
@@ -42,7 +49,7 @@
  * da saída continua FIFO).
  */
 
-import { resolverUnidade } from '../produtos/produtoUnidadesConversao.js';
+import { resolverUnidade, unidadeEstoqueEfetiva } from '../produtos/produtoUnidadesConversao.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { invalido, textoDoCorpo } from '../gestao/gestaoComum.js';
 import { consumirCustoMedio, consumirPorLote } from '../estoqueFisico/estoqueFisicoMotor.js';
@@ -65,14 +72,30 @@ export const TIPOS_ITEM = Object.freeze(['MERCADORIA', 'SERVICO']);
  * `quantidade_estoque` em LITROS (as colunas antigas mantêm o nome).
  */
 export const UNIDADES = Object.freeze(['KG', 'SACO', 'UN', 'L']);
-/** Unidade de estoque do item (nas mensagens): `L` para item em litros; kg para KG e SACO. */
-const unidadeDeEstoqueDoItem = (it) => (it?.unidade === 'L' ? 'L' : 'kg');
+/**
+ * Unidade de estoque do item (nas mensagens): `L` para item em litros; kg para KG e SACO. D-PROD-371 (UE-2): com o
+ * Produto em outra sigla do cadastro (SC, UN, LT...), a própria sigla.
+ * @param {any} it @param {any} [produto]
+ */
+const unidadeDeEstoqueDoItem = (it, produto = null) => {
+  if (produto && estoqueNoCadastro(produto)) return unidadeEstoqueEfetiva(produto);
+  return it?.unidade === 'L' ? 'L' : 'kg';
+};
 /**
  * D-PROD-177 (Estoque P1-02, contrato §5 C1): unidades de estoque do PRODUTO
  * que geram movimento físico. `UN` (só de serviço) e qualquer outro texto do
  * cadastro legado, não. Espelho de `UNIDADES_ESTOQUE` (produtos/produtoService.js).
  */
 const UNIDADES_ESTOQUE_PRODUTO = Object.freeze(['KG', 'SACO', 'L']);
+/**
+ * D-PROD-371 (UE-2): o Produto tem estoque numa sigla do cadastro de Unidades fora de KG, SACO e L (SC, UN, LT...,
+ * ou o texto legado que o estoque já lê como sigla: `unidadeEstoqueEfetiva`)? Vazio não conta (cadastro sem unidade).
+ * @param {any} produto
+ */
+export const estoqueNoCadastro = (produto) => {
+  const u = produto?.unidade_principal_estoque;
+  return typeof u === 'string' && u.trim() !== '' && !UNIDADES_ESTOQUE_PRODUTO.includes(u);
+};
 /** Unidades do PRODUTO compatíveis com cada unidade do item de mercadoria (sem conversão L ↔ KG). */
 const PRODUTO_ACEITA_ITEM = Object.freeze({ KG: ['KG', 'SACO'], SACO: ['SACO'], L: ['L'] });
 export const MAX_ITENS = 200;
@@ -210,8 +233,9 @@ const normalizarItem = (it, indice) => {
   if (it.tipo_item === 'MERCADORIA') {
     if (!presente(it.produto_id)) throw invalido('produto_id é obrigatório para mercadoria', { field: 'produto_id', reason: 'obrigatorio', ...extra });
     if (!presente(it.local_estoque_id)) throw invalido('local_estoque_id é obrigatório para mercadoria', { field: 'local_estoque_id', reason: 'obrigatorio', ...extra });
-    // D-PROD-288: a de estoque (KG/L), SACO ou a sigla de uma conversão do produto (conferida no plano); nunca UN.
-    if (typeof it.unidade !== 'string' || !it.unidade.trim() || it.unidade === 'UN') throw invalido('mercadoria usa a unidade de estoque (KG ou L) ou uma unidade de conversão do produto', { field: 'unidade', reason: 'unidade_invalida', ...extra });
+    // D-PROD-288 / D-PROD-371 (UE-2): a unidade de estoque do produto (KG, L, SC, UN...), SACO ou a sigla de uma
+    // conversão dele; quem confere é o plano, com o produto (`exigirUnidadeCompativel`).
+    if (typeof it.unidade !== 'string' || !it.unidade.trim()) throw invalido('mercadoria usa a unidade de estoque do produto ou uma unidade de conversão dele', { field: 'unidade', reason: 'unidade_invalida', ...extra });
     return { ...base, produto_id: it.produto_id, local_estoque_id: it.local_estoque_id, descricao: textoLinha(it.descricao, 'descricao', {}, extra) };
   }
   if (presente(it.produto_id)) throw invalido('serviço não tem produto', { field: 'produto_id', reason: 'nao_permitido_em_servico', ...extra });
@@ -324,7 +348,7 @@ export const planejarOperacao = (doc, referencias) => {
   if (!valorTotal.gt(0)) throw valoresInvalidos('o total (bruto − desconto + acréscimo) deve ser maior que zero', { field: 'valor_total', reason: 'total_nao_positivo' });
   if (valorTotal.gt(LIMITE_DINHEIRO)) throw valoresInvalidos('o total está acima do limite (99.999.999.999.999,9999)', { field: 'valor_total', reason: 'valor_excede_limite' });
   exigirEscopoDoRateio(doc);
-  const liquidos = planejarCustoLiquido(doc, brutos, casas);
+  const liquidos = planejarCustoLiquido(doc, brutos, casas, referencias.produtos);
   const porItem = doc.rateio_escopo === 'POR_ITEM';
   // GERAL: o rateio do documento, intacto (P3-01); POR_ITEM: depois do líquido (é a base de cada item).
   const rateios = porItem ? [] : planejarRateio(doc, valorTotal, casas);
@@ -362,8 +386,9 @@ export const planejarOperacao = (doc, referencias) => {
     const total = texto(somar(comCusto.map((i) => i.residuo_custo)), CASAS_RESIDUO);
     avisos.push({
       codigo: 'residuo_custo_estoque',
-      // D-PROD-162: com item em L o texto não fala em kg; sem item em L, o de antes.
-      mensagem: comCusto.some((i) => i.unidade === 'L')
+      // D-PROD-162: com item em L o texto não fala em kg; sem item em L, o de antes. D-PROD-371 (UE-2): nem com o
+      // produto em outra sigla do cadastro (SC, UN, LT...).
+      mensagem: comCusto.some((i) => i.unidade === 'L' || estoqueNoCadastro(referencias.produtos.get(i.produto_id)))
         ? `o custo unitário do lote tem 4 casas; a diferença de arredondamento entre o valor líquido e quantidade × custo unitário (resíduo total ${total}) não entra no custo FIFO do estoque`
         : `o custo por kg do lote tem 4 casas; a diferença de arredondamento entre o valor líquido e kg × custo (resíduo total ${total}) não entra no custo FIFO do estoque`,
       residuo_total: total,
@@ -408,9 +433,9 @@ const planejarItem = (it, indice, referencias, casas, uso = 'compra') => {
   const fator = conv ? conv.fator : it.unidade === 'KG' || it.unidade === 'L' ? UM : dec(produto?.peso_por_saco_kg ?? 0);
   // kg UMA vez, 4 casas: o mesmo valor no item, lote, movimento, estoque_atual, consumo e estorno.
   const kg = conv ? conv.quantidadeEstoque(it.quantidade) : arredondar(it.quantidade.times(fator), CASAS_QUANTIDADE);
-  if (!kg.gt(0)) throw valoresInvalidos(`a quantidade em ${unidadeDeEstoqueDoItem(it)} (arredondada a 4 casas) é zero`, { field: 'quantidade', reason: 'quantidade_estoque_zero', ...extra });
+  if (!kg.gt(0)) throw valoresInvalidos(`a quantidade em ${unidadeDeEstoqueDoItem(it, produto)} (arredondada a 4 casas) é zero`, { field: 'quantidade', reason: 'quantidade_estoque_zero', ...extra });
   const acima = [['valor_total', valorTotal], ['quantidade', kg]].find(([, v]) => dec(v).gt(LIMITE_ESTOQUE));
-  if (acima) throw excedeLimiteEstoque(acima[0], extra, it);
+  if (acima) throw excedeLimiteEstoque(acima[0], extra, it, produto);
   return { ...it, valor_total: valorTotal, fator_kg: fator, quantidade_estoque: kg };
 };
 
@@ -427,12 +452,22 @@ const planejarItem = (it, indice, referencias, casas, uso = 'compra') => {
  * Produto SACO com peso e o L × não-L (`OPERACAO_REFERENCIA_INVALIDA`/
  * `unidade_invalida`); aqui é a garantia do próprio plano. Produto ausente do
  * mapa é recusa de referência do serviço, não daqui.
+ *
+ * D-PROD-371 (UE-2): Produto com estoque numa sigla do cadastro (SC, UN, LT...,
+ * `estoqueNoCadastro`) vai inteiro pelo motor de conversão, como a entrada e a
+ * saída do estoque: o item na unidade de estoque do Produto (fator 1) ou numa
+ * conversão ativa com o uso da direção. KG ↔ L continua recusado. Só o Produto
+ * sem unidade de estoque (vazio) segue recusado como `unidade_produto_invalida`.
  * @param {any} it @param {any} produto @param {Record<string, unknown>} extra @param {'compra'|'venda'} [uso]
  */
 const exigirUnidadeCompativel = (it, produto, extra, uso = 'compra') => {
   const unidadeProduto = produto.unidade_principal_estoque ?? null;
+  const erroDoMotor = (reason, mensagem, det = {}) => valoresInvalidos(mensagem.replace('do lançamento', 'do item'), {
+    field: 'unidade', reason, ...extra, unidade: it.unidade, unidade_produto: unidadeProduto, ...det,
+  });
+  if (estoqueNoCadastro(produto)) return resolverUnidade(produto, it.unidade, { uso, erro: erroDoMotor });
   if (!UNIDADES_ESTOQUE_PRODUTO.includes(unidadeProduto)) {
-    throw valoresInvalidos('o produto tem unidade de estoque fora de KG, SACO ou L (cadastro legado) e não movimenta estoque; procure o administrador antes de lançar este produto; nada foi gravado', {
+    throw valoresInvalidos('o produto está sem unidade de estoque no cadastro e não movimenta estoque; escolha a Unidade de Medida do produto antes de lançar; nada foi gravado', {
       field: 'unidade', reason: 'unidade_produto_invalida', ...extra, unidade_produto: unidadeProduto, permitidos: [...UNIDADES_ESTOQUE_PRODUTO],
     });
   }
@@ -442,12 +477,7 @@ const exigirUnidadeCompativel = (it, produto, extra, uso = 'compra') => {
   // SACO sem a conversão SACO cadastrada: o caminho de antes (produto SACO com o peso), byte a byte.
   const legadoSaco = it.unidade === 'SACO' && !temConversao;
   if (!legadoSaco && (it.unidade !== 'KG' || unidadeProduto === 'L')) {
-    return resolverUnidade(produto, it.unidade, {
-      uso,
-      erro: (reason, mensagem, det = {}) => valoresInvalidos(mensagem.replace('do lançamento', 'do item'), {
-        field: 'unidade', reason: reason === 'unidade_incompativel' ? 'unidade_incompativel' : reason, ...extra, unidade: it.unidade, unidade_produto: unidadeProduto, ...det,
-      }),
-    });
+    return resolverUnidade(produto, it.unidade, { uso, erro: erroDoMotor });
   }
   if (!aceitas.includes(unidadeProduto)) {
     throw valoresInvalidos('unidade do item incompatível com a do produto (KG: produto em KG ou SACO; SACO: produto em SACO; L: só produto em L); nada foi gravado', {
@@ -456,8 +486,8 @@ const exigirUnidadeCompativel = (it, produto, extra, uso = 'compra') => {
   }
 };
 
-const excedeLimiteEstoque = (field, extra, it) => {
-  const u = unidadeDeEstoqueDoItem(it);
+const excedeLimiteEstoque = (field, extra, it, produto = null) => {
+  const u = unidadeDeEstoqueDoItem(it, produto);
   return valoresInvalidos(`mercadoria acima do limite das colunas de estoque (9.999.999.999,9999 em ${u}, custo por ${u} e valor)`, { field, reason: 'valor_excede_limite_estoque', ...extra });
 };
 
@@ -524,7 +554,8 @@ export const distribuirPercentuais = (total, percentuais, casas) => {
  * mercadoria, custo por kg do líquido + resíduo (representabilidade).
  * SEM_PRODUTOS não tem linhas: nada a fazer.
  */
-const planejarCustoLiquido = (doc, itens, casas) => {
+/** @param {any} doc @param {any[]} itens @param {number} casas @param {Map<string, any>} [produtos] (D-PROD-371: a sigla de estoque nas mensagens) */
+const planejarCustoLiquido = (doc, itens, casas, produtos = new Map()) => {
   if (!itens.length) return [];
   const subtotais = itens.map((i) => i.valor_total);
   const descontos = ratearCabecalho(doc.valor_desconto, subtotais, casas);
@@ -544,21 +575,22 @@ const planejarCustoLiquido = (doc, itens, casas) => {
     const linha = { ...it, valor_desconto_rateado: d, valor_acrescimo_rateado: a, valor_liquido: liquido, custo_kg: null, residuo_custo: null };
     if (doc.direcao !== 'PAGAR' || it.tipo_item !== 'MERCADORIA') return linha;
     const kg = it.quantidade_estoque;
+    const produto = produtos.get(it.produto_id) ?? null;
     const custoKg = arredondar(liquido.dividedBy(kg), CASAS_CUSTO);
     // D-PROD-177 (P1-02, M4): o custo por unidade do lote nunca é negativo (as
     // tabelas de consumo têm CHECK custo_unitario >= 0 e o banco não confere a
     // camada). Líquido > 0 e kg > 0 já o garantem; a recusa é explícita.
     if (custoKg.lt(0)) {
-      throw valoresInvalidos(`o custo por ${unidadeDeEstoqueDoItem(it)} desta linha, depois do rateio do desconto e do acréscimo, é negativo; nada foi gravado`, {
+      throw valoresInvalidos(`o custo por ${unidadeDeEstoqueDoItem(it, produto)} desta linha, depois do rateio do desconto e do acréscimo, é negativo; nada foi gravado`, {
         field: 'valor_unitario', reason: 'custo_negativo', ...extra, valor_liquido: texto(liquido, casas), quantidade_estoque: texto(kg, CASAS_QUANTIDADE), custo_kg: texto(custoKg, CASAS_CUSTO),
       });
     }
     const acima = [['valor_total', liquido], ['valor_unitario', custoKg]].find(([, v]) => v.gt(LIMITE_ESTOQUE));
-    if (acima) throw excedeLimiteEstoque(acima[0], { colecao: 'itens', indice }, it);
+    if (acima) throw excedeLimiteEstoque(acima[0], { colecao: 'itens', indice }, it, produto);
     const bruto = liquido.minus(kg.times(custoKg));
     const residuo = bruto.isZero() ? ZERO : bruto;
     if (residuo.abs().gt(Dec.max(u, liquido.times(LIMITE_RESIDUO_RELATIVO)))) {
-      throw valoresInvalidos(`o custo por ${unidadeDeEstoqueDoItem(it)} com 4 casas não representa o valor líquido desta linha (o resíduo passa de 0,1% do líquido da linha, mínimo 1 unidade da moeda); revise quantidade, unidade ou valores`, {
+      throw valoresInvalidos(`o custo por ${unidadeDeEstoqueDoItem(it, produto)} com 4 casas não representa o valor líquido desta linha (o resíduo passa de 0,1% do líquido da linha, mínimo 1 unidade da moeda); revise quantidade, unidade ou valores`, {
         field: 'valor_unitario', reason: 'custo_kg_nao_representavel', ...extra,
         valor_liquido: texto(liquido, casas), quantidade_estoque: texto(kg, CASAS_QUANTIDADE), custo_kg: texto(custoKg, CASAS_CUSTO), residuo_custo: texto(residuo, CASAS_RESIDUO),
       });

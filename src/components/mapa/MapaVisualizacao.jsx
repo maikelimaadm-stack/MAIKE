@@ -4,6 +4,7 @@ import {
 } from "lucide-react";
 import { ESTILOS_PASTO } from "@/lib/maplibre/mapaGeralRender";
 import { MODOS_COLORACAO } from "./MapaFiltrosAvancados";
+import Chave from "@/components/ui/chave";
 
 const TIPOS_MAPA = [
   { id: "roadmap", label: "Mapa" },
@@ -116,10 +117,14 @@ export default function MapaVisualizacao({ mapType, setMapType, estiloPasto, set
               const Icone = ui.Icone;
               return (
                 <li key={c.id}>
-                  <button type="button" role="checkbox" aria-checked={c.checked} className="mk-vis__linha mk-check-row" onClick={c.onChange}>
-                    <Icone size={14} aria-hidden className="mk-vis__linha-ic" />
-                    <span className="mk-vis__linha-txt">{ui.label}</span>
-                  </button>
+                  {/* D-PROD-564: "nome · chave", o interruptor único do sistema. */}
+                  <Chave
+                    className="mk-vis__linha"
+                    checked={Boolean(c.checked)}
+                    onCheckedChange={() => c.onChange()}
+                    aria-label={ui.label}
+                    icone={<Icone size={14} aria-hidden className="mk-vis__linha-ic" />}
+                    label={<span className="mk-vis__linha-txt">{ui.label}</span>} />
                 </li>
               );
             })}

@@ -17,6 +17,7 @@ import TabelaSaldoEstoque, {
 } from "@/components/estoque/TabelaSaldoEstoque";
 import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
 import { listarDepositosDoFiltro, listarSaldoEstoque, obterRelatorioEstoqueAtual } from "@/services/estoqueConsultaService";
+import { podeImprimirEExportar } from "@/lib/nativo/imprimirEExportar";
 
 const OPCOES_SALDO = [
   { value: "COM", label: "Com saldo" },
@@ -141,7 +142,7 @@ export default function SaldoEstoque({ empresaId, aba, onAba, onAbrirMovimentos 
         controller={{ ...controller, saving: false }}
         listErrorMessage={listErrorMessage}
         listBanner={<AbasEstoque aba={aba} onChange={onAba} />}
-        onPrint={() => void imprimir()}
+        onPrint={podeImprimirEExportar() ? () => void imprimir() : undefined}
         showCreate={false}
         showEdit={false}
         showDuplicate={false}

@@ -1,4 +1,5 @@
 import React from "react";
+import DicaTocavel from "@/components/common/DicaTocavel";
 import { TextoCorrido } from "@/components/mapa/CampoDl";
 import { useMediaQuery } from "@/components/common/MobileSheet";
 import { TONS } from "@/components/mapa/detalhes-lote/catalogo";
@@ -10,16 +11,20 @@ import { urlSubiconeLote } from "@/assets/icones/lotes";
  * mockup; quem precisa de pseudo-classe usa src/styles/mk-detalhes-lote.css.
  */
 
+/*
+ * D-PROD-555: as cores de interface vêm dos tokens do design system (claro e escuro); o valor antigo fica só de
+ * reserva. Destaque, linha e barra são cores de dado e continuam como estavam.
+ */
 export const COR = {
-  titulo: "#292a2d",
-  texto: "#374151",
-  meta: "#64748b",
-  borda: "#e2e8f0",
-  divisor: "#edf0f3",
-  marcador: "#cbd5e1",
+  titulo: "var(--ds-texto, #292a2d)",
+  texto: "var(--ds-texto-forte, #374151)",
+  meta: "var(--ds-texto-2, #64748b)",
+  borda: "var(--ds-borda, #e2e8f0)",
+  divisor: "var(--ds-linha, #edf0f3)",
+  marcador: "var(--ds-borda-forte, #cbd5e1)",
   destaque: "#e6f7fc",
-  fundo: "#FAFCFE",
-  ativo: "rgba(64, 222, 99, 0.14)",
+  fundo: "var(--ds-superficie-suave, #FAFCFE)",
+  ativo: "var(--ds-acento-anel, rgba(64, 222, 99, 0.14))",
   linha: "#16a34a",
   barra: "#5ACBE9",
 };
@@ -147,7 +152,7 @@ export function PilulaSituacao({ situacao }) {
         border: `1px solid ${t.borda}`,
         background: t.fundo,
         color: t.texto,
-        fontSize: 10,
+        fontSize: "var(--ds-t-mini)",
         fontWeight: 700,
         lineHeight: 1.2,
         whiteSpace: "nowrap",
@@ -194,7 +199,7 @@ export function IconeCategoria({ figura, tamanho = 22, alt = "" }) {
 }
 
 /**
- * Título de seção (eyebrow 9px caixa alta) com a linha fina à direita.
+ * Título de seção (eyebrow no tamanho mínimo do tema, caixa alta) com a linha fina à direita.
  * @param {{ children?: React.ReactNode, direita?: React.ReactNode }} props
  */
 export function TituloSecao({ children, direita }) {
@@ -205,7 +210,7 @@ export function TituloSecao({ children, direita }) {
         alignItems: "center",
         gap: 6,
         marginBottom: 1,
-        fontSize: 9,
+        fontSize: "var(--ds-t-mini)",
         fontWeight: 700,
         color: COR.meta,
         textTransform: "uppercase",
@@ -250,7 +255,7 @@ export function GradeCampos({ campos, colunas, variante = "topico" }) {
               whiteSpace: quebra ? "normal" : "nowrap",
               overflowWrap: "anywhere",
               textOverflow: "ellipsis",
-              fontSize: 10.5,
+              fontSize: "var(--ds-t-mini)",
               lineHeight: 1.2,
               fontWeight: 600,
               color: c.cor || COR.texto,
@@ -258,25 +263,27 @@ export function GradeCampos({ campos, colunas, variante = "topico" }) {
           : {
               overflowWrap: "anywhere",
               whiteSpace: "normal",
-              fontSize: 10.5,
+              fontSize: "var(--ds-t-mini)",
               lineHeight: 1.25,
               fontWeight: 600,
               color: c.cor || COR.texto,
             };
         return (
-          <div key={i} title={c.dica || undefined} style={{ minWidth: 0, padding: "5px 0", borderTop: `1px solid ${i < cols ? "transparent" : COR.divisor}` }}>
+          <div key={i} style={{ minWidth: 0, padding: "5px 0", borderTop: `1px solid ${i < cols ? "transparent" : COR.divisor}` }}>
             <div
               style={{
                 overflow: info ? "hidden" : undefined,
                 whiteSpace: info && !ui.celular ? "nowrap" : "normal",
                 textOverflow: info ? "ellipsis" : undefined,
-                fontSize: 10.5,
+                fontSize: "var(--ds-t-mini)",
                 lineHeight: 1.15,
                 fontWeight: 500,
                 color: COR.meta,
               }}
             >
               {c.rotulo}
+              {/* D-PROD-568 (item 13): a explicação abre no toque (antes só no `title`, ao passar o mouse). */}
+              {c.dica ? <DicaTocavel titulo={typeof c.rotulo === "string" ? c.rotulo : c.dica} dica={c.dica} /> : null}
             </div>
             <div style={estiloValor}>
               {(() => {
@@ -319,13 +326,13 @@ export function NumerosDl({ itens }) {
     <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: "0 6px" }}>
       {lista.map((it, i) => (
         <div key={i} style={{ minWidth: 0, padding: "5px 0", borderTop: `1px solid ${COR.divisor}` }}>
-          <div style={{ fontSize: 9, fontWeight: 700, lineHeight: 1.2, letterSpacing: "0.05em", textTransform: "uppercase", color: COR.meta }}>{it.rotulo}</div>
+          <div style={{ fontSize: "var(--ds-t-mini)", fontWeight: 700, lineHeight: 1.2, letterSpacing: "0.05em", textTransform: "uppercase", color: COR.meta }}>{it.rotulo}</div>
           <div
             style={{
               overflow: "hidden",
               textOverflow: "ellipsis",
               whiteSpace: "nowrap",
-              fontSize: 10.5,
+              fontSize: "var(--ds-t-mini)",
               fontWeight: 600,
               lineHeight: 1.3,
               color: it.cor || COR.texto,

@@ -13,6 +13,8 @@ import { atorDoTenant, ehAdminTenantAtivo, exigirAdminTenant } from '../../share
 import { carregarAutorizacao, acessoTotal, telaPermite } from '../../shared/auth/autorizacaoTela.js';
 import { buscarUsuarioAtivoPorLogin } from '../auth/authRepository.js';
 import { registrarEvento } from '../auditoria/auditService.js';
+import { exigirQueNaoSejaODonoDeOutro } from '../auth/senhaContaService.js';
+import { normalizarLoginDaPermissao } from '../../shared/auth/loginDaPermissao.js';
 import {
   usuarioLoginDuplicado,
   usuarioNotFound,
@@ -105,7 +107,12 @@ export const listar = async (contexto) => {
     listarUsuarios(auth.clienteId),
     listarPermissoesParaElegibilidade(auth.clienteId),
   ]);
-  const permissaoPorLogin = new Map(permissoes.map((p) => [p.user_email, p]));
+  // D-PROD-567: a chave é o login normalizado (linha antiga com outra caixa ainda vale); a linha exata tem prioridade.
+  const permissaoPorLogin = new Map();
+  for (const p of permissoes) {
+    const chave = normalizarLoginDaPermissao(p.user_email);
+    if (!permissaoPorLogin.has(chave) || p.user_email === chave) permissaoPorLogin.set(chave, p);
+  }
   const elegivel = (r) => elegivelResponsavel(/** @type {any} */ (r), permissaoPorLogin);
   if (aut.adminReal) return registros.map((r) => ({ ...comoUsuarioParaAdmin(r), responsavel_elegivel: elegivel(r) }));
   return registros
@@ -230,7 +237,8 @@ export const atualizar = async (contexto, id, entrada) => {
     const ator = ehPropria ? await atorDoTenant(contexto, tx) : await exigirAdminTenant(contexto, tx);
     if (!ator?.ativo) throw new AppError('USUARIO_INATIVO', 'conta desativada');
     const anterior = await buscarUsuario(auth.clienteId, id, tx);
-    if (!anterior) throw usuarioNotFound();
+    // D-PROD-512: conta excluída não é editada nem reativada por rota nenhuma.
+    if (!anterior || anterior.excluido_em) throw usuarioNotFound();
 
     if (ehPropria && Object.prototype.hasOwnProperty.call(entrada, 'nova_senha')) {
       if (!(await senhaConfereComHash(entrada.senha_atual, ator.senha_hash))) {
@@ -256,7 +264,11 @@ export const atualizar = async (contexto, id, entrada) => {
     if (Object.prototype.hasOwnProperty.call(entrada, 'nova_senha')) {
       const nova = typeof entrada.nova_senha === 'string' ? entrada.nova_senha : '';
       if (!nova) throw usuarioNotFound('senha inválida');
+      // D-PROD-534: a senha do dono só o próprio dono muda; e a senha que o
+      // administrador define para outra conta é provisória (troca no próximo acesso).
+      await exigirQueNaoSejaODonoDeOutro(tx, auth, id);
       dados.senha_hash = await gerarSenhaHash(nova);
+      if (!ehPropria) dados.troca_senha_pendente = true;
     }
 
     // S04-P1: troca de senha ou de `ativo` derruba todas as sessões DESTA conta

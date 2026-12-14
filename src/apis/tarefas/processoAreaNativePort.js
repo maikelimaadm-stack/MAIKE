@@ -36,14 +36,19 @@ const numeroOuUndefined = (valor) => {
 };
 
 /**
- * Os produtos previstos de uma etapa do planejamento: produto e dose/ha em TEXTO decimal com ponto (o servidor recusa
- * número). Linha sem produto não vai.
+ * Os produtos previstos de uma etapa do planejamento: produto, dose/ha em TEXTO decimal com ponto (o servidor recusa
+ * número) e a unidade da dose. Linha sem produto não vai.
  * @param {unknown} linhas
  */
 export const produtosPrevistosDeEnvio = (linhas) =>
   (Array.isArray(linhas) ? linhas : [])
     .filter((l) => l?.produto_id)
-    .map((l) => ({ produto_id: String(l.produto_id), dose_por_ha: decimalDeEnvio(l.dose_por_ha) }));
+    .map((l) => ({
+      produto_id: String(l.produto_id),
+      dose_por_ha: decimalDeEnvio(l.dose_por_ha),
+      // A unidade da dose (a de estoque ou uma conversão do produto), quando a tela mandou.
+      ...(typeof l.unidade === 'string' && l.unidade.trim() ? { unidade: l.unidade.trim().toUpperCase() } : {}),
+    }));
 
 /**
  * Corpo do POST: só o que o servidor aceita (`additionalProperties: false`). A área trabalhada só vai com UMA área.
@@ -98,6 +103,7 @@ export const corpoDoApontamento = (dados) => {
   /** @type {Record<string, unknown>} */
   const corpo = {
     data: typeof dados?.data === 'string' ? dados.data : null,
+    // D-PROD-531: a área é opcional; vazia vai `null` (não informada).
     quantidade: numeroOuUndefined(dados?.quantidade) ?? null,
     concluiu_etapa: dados?.concluiu_etapa === true,
     observacao: textoOuNulo(dados?.observacao),
@@ -113,9 +119,14 @@ export const corpoDoApontamento = (dados) => {
   return corpo;
 };
 
+/** Tem texto (não nulo e não vazio)? @param {unknown} valor */
+const temTexto = (valor) => valor !== null && valor !== undefined && String(valor).trim() !== '';
+
 /**
  * ATIVIDADES-E2 — as máquinas: bem, implemento (opcional), leitura final em TEXTO decimal e, quando o bem não tem
  * leitura até a data, a inicial. `confirmar_salto` só quando a pessoa confirmou o salto grande. Linha sem bem não vai.
+ *
+ * D-PROD-561: a hora é opcional. Sem a final, a linha vai só com a máquina (e o implemento): nem final, nem inicial.
  * @param {unknown} linhas
  */
 export const maquinasDeEnvio = (linhas) =>
@@ -123,7 +134,12 @@ export const maquinasDeEnvio = (linhas) =>
     .filter((l) => l?.bem_id)
     .map((l) => {
       /** @type {Record<string, unknown>} */
-      const linha = { bem_id: String(l.bem_id), leitura_final: decimalDeEnvio(l.leitura_final) };
+      const linha = { bem_id: String(l.bem_id) };
+      if (!temTexto(l.leitura_final)) {
+        if (l.implemento_bem_id) linha.implemento_bem_id = String(l.implemento_bem_id);
+        return linha;
+      }
+      linha.leitura_final = decimalDeEnvio(l.leitura_final);
       if (l.implemento_bem_id) linha.implemento_bem_id = String(l.implemento_bem_id);
       if (l.leitura_inicial !== null && l.leitura_inicial !== undefined && String(l.leitura_inicial).trim() !== "") {
         linha.leitura_inicial = decimalDeEnvio(l.leitura_inicial);
@@ -148,20 +164,47 @@ export const maoDeObraDeEnvio = (linhas) =>
 /**
  * ATIVIDADES-E1 — as linhas de produto gasto (cada uma é uma saída do estoque): produto, depósito, unidade e a
  * quantidade em TEXTO decimal com ponto (o servidor recusa número). Linha sem produto não vai.
+ *
+ * D-PROD-531: a linha com `unidade_lancamento` (o id ou a sigla de uma conversão do produto) vai no formato dos outros
+ * lançamentos (D-PROD-310): `unidade_lancamento` + `quantidade_lancamento` e, se a tela mostrou a conta, `quantidade`
+ * na unidade de estoque (`quantidade_estoque`), que o servidor confere. Sem ela, vai como sempre.
+ *
+ * D-PROD-531 (escolher lote): `lotes` só quando a linha traz a escolha manual (lista não vazia); sem ela, nada vai e o
+ * servidor tira pelo vencimento (FEFO). Ver `lotesDeEnvio`.
  * @param {unknown} linhas
  */
 export const produtosDeEnvio = (linhas) =>
   (Array.isArray(linhas) ? linhas : [])
     .filter((l) => l?.produto_id)
-    .map((l) => ({
-      produto_id: String(l.produto_id),
-      local_estoque_id: String(l.local_estoque_id ?? ''),
-      unidade: String(l.unidade ?? '').trim().toUpperCase(),
-      quantidade: decimalDeEnvio(l.quantidade),
-    }));
+    .map((l) => {
+      const lotes = lotesDeEnvio(l.lotes);
+      const base = { produto_id: String(l.produto_id), local_estoque_id: String(l.local_estoque_id ?? ''), ...(lotes ? { lotes } : {}) };
+      const unidadeLancamento = typeof l.unidade_lancamento === 'string' ? l.unidade_lancamento.trim() : '';
+      if (unidadeLancamento) {
+        const conta = l.quantidade_estoque === undefined || l.quantidade_estoque === null || l.quantidade_estoque === '' ? {} : { quantidade: decimalDeEnvio(l.quantidade_estoque) };
+        return { ...base, unidade_lancamento: unidadeLancamento, quantidade_lancamento: decimalDeEnvio(l.quantidade_lancamento ?? l.quantidade), ...conta };
+      }
+      return { ...base, unidade: String(l.unidade ?? '').trim().toUpperCase(), quantidade: decimalDeEnvio(l.quantidade) };
+    });
+
+/**
+ * D-PROD-531 — os lotes escolhidos de uma linha de produto, no formato das outras saídas do estoque (D-PROD-282):
+ * `[{ estoque_lote_nota_id, quantidade }]`, a quantidade em TEXTO decimal com ponto, na unidade de ESTOQUE. Aceita o id
+ * do lote em `estoque_lote_nota_id`, `lote_id` ou `id`. Lotes zerados ou sem id saem; sem nenhum, `null` (FEFO).
+ * @param {unknown} lista
+ * @returns {Array<{estoque_lote_nota_id: string, quantidade: string}>|null}
+ */
+export const lotesDeEnvio = (lista) => {
+  if (!Array.isArray(lista)) return null;
+  const lotes = lista
+    .map((x) => ({ estoque_lote_nota_id: String(x?.estoque_lote_nota_id ?? x?.lote_id ?? x?.id ?? ''), quantidade: decimalDeEnvio(x?.quantidade) }))
+    .filter((x) => x.estoque_lote_nota_id && x.quantidade && Number(x.quantidade) > 0);
+  return lotes.length ? lotes : null;
+};
 
 /**
  * ATIVIDADES-D — corpo do PATCH do lançamento: só os campos que vieram (data, quantidade, terminou e observação).
+ * D-PROD-531: a área é opcional; `quantidade` presente e vazia vai `null` (apaga a área gravada).
  * @param {Record<string, any>} dados
  */
 export const corpoDaEdicaoDoApontamento = (dados) => {
@@ -169,8 +212,7 @@ export const corpoDaEdicaoDoApontamento = (dados) => {
   /** @type {Record<string, unknown>} */
   const corpo = {};
   if (typeof dados?.data === 'string' && dados.data) corpo.data = dados.data;
-  const quantidade = numeroOuUndefined(dados?.quantidade);
-  if (quantidade !== undefined) corpo.quantidade = quantidade;
+  if (tem('quantidade')) corpo.quantidade = numeroOuUndefined(dados.quantidade) ?? null;
   if (tem('concluiu_etapa')) corpo.concluiu_etapa = dados.concluiu_etapa === true;
   if (tem('observacao')) corpo.observacao = textoOuNulo(dados.observacao);
   // ATIVIDADES-E1: com `produtos`, a lista inteira é trocada (estorno das linhas e saídas novas).
@@ -180,6 +222,52 @@ export const corpoDaEdicaoDoApontamento = (dados) => {
   if (tem('mao_de_obra')) corpo.mao_de_obra = maoDeObraDeEnvio(dados.mao_de_obra);
   if (tem('produtos') || tem('maquinas') || tem('mao_de_obra')) corpo.operation_id = dados?.operation_id ?? null;
   return corpo;
+};
+
+/**
+ * ATIVIDADES-G1 — o corpo do lançamento AVULSO: o do lançamento do planejamento, sem `concluiu_etapa` (o avulso não
+ * tem etapa) e com a fazenda, o pasto e o tipo.
+ *
+ * D-PROD-561: onde foi feita é o pasto (`area_id`) OU o centro de custo (`centro_custo_id`), exatamente um. Com o
+ * centro de custo o pasto não vai.
+ * @param {Record<string, any>} dados
+ */
+export const corpoDoAvulso = (dados) => {
+  const { concluiu_etapa: _ignorado, ...resto } = corpoDoApontamento(dados);
+  const onde = temTexto(dados?.centro_custo_id) ? { centro_custo_id: String(dados.centro_custo_id) } : { area_id: String(dados?.area_id ?? '') };
+  return {
+    empresa_id: String(dados?.empresa_id ?? ''),
+    ...onde,
+    tipo_atividade_id: String(dados?.tipo_atividade_id ?? ''),
+    ...resto,
+  };
+};
+
+/**
+ * D-PROD-561 — o corpo do lançamento sem planejamento em VÁRIOS pastos (`POST /processos-area/avulsos/lote`): os
+ * pastos (2 a 20), o tipo, a data, a quantidade TOTAL (opcional), a observação e os itens com a quantidade total de
+ * cada um. Os produtos vão sem `lotes` (com vários pastos o lote é sempre o automático). O `operation_id` vai sempre.
+ * @param {Record<string, any>} dados
+ */
+export const corpoDoAvulsoLote = (dados) => {
+  const { concluiu_etapa: _ignorado, operation_id: _op, ...resto } = corpoDoApontamento({
+    ...dados,
+    produtos: (Array.isArray(dados?.produtos) ? dados.produtos : []).map((/** @type {any} */ l) => ({ ...l, lotes: null })),
+  });
+  const areaIds = [...new Set((Array.isArray(dados?.area_ids) ? dados.area_ids : []).map(String).filter(Boolean))];
+  return {
+    empresa_id: String(dados?.empresa_id ?? ''),
+    area_ids: areaIds,
+    tipo_atividade_id: String(dados?.tipo_atividade_id ?? ''),
+    ...resto,
+    operation_id: dados?.operation_id ?? null,
+  };
+};
+
+/** @param {Record<string, any>} dados */
+export const corpoDaEdicaoDoAvulso = (dados) => {
+  const { concluiu_etapa: _ignorado, ...resto } = corpoDaEdicaoDoApontamento(dados);
+  return resto;
 };
 
 export const processoAreaPort = Object.freeze({
@@ -250,7 +338,7 @@ export const processoAreaPort = Object.freeze({
 
   // ── ATIVIDADES-E2: máquinas, implementos e funcionários da fazenda; a leitura inicial da máquina na data. ──
 
-  /** @param {'maquinas'|'implementos'|'funcionarios'} lista @param {string} empresaId @param {string|null} [cursor] */
+  /** @param {'maquinas'|'implementos'|'funcionarios'|'centros-custo'} lista @param {string} empresaId @param {string|null} [cursor] */
   opcoesRecursos: (lista, empresaId, cursor = null) =>
     nativeRequest(
       `${CAMINHO}/opcoes/${lista}?${new URLSearchParams({ empresa_id: String(empresaId), limit: '100', ...(cursor ? { cursor: String(cursor) } : {}) }).toString()}`,
@@ -300,4 +388,37 @@ export const processoAreaPort = Object.freeze({
       { method: 'POST', body: {}, autenticado: true },
       ctx('reabrirEtapaProcessoArea')
     ),
+
+  // ATIVIDADES-G1 — lançamento avulso (pasto + tipo, sem planejamento). Depende da migration 20261219100000_atividades_avulsa (D-PROD-531).
+  /**
+   * D-PROD-561: `onde` (opcional) filtra `com_areas` ou `sem_areas`.
+   * @param {{empresaId: string, area_id?: string, tipo_atividade_id?: string, de?: string, ate?: string, bem_id?: string, parceiro_id?: string, onde?: 'com_areas'|'sem_areas'}} filtros
+   */
+  listAvulsos: (filtros) => {
+    const onde = filtros?.onde === 'com_areas' || filtros?.onde === 'sem_areas' ? filtros.onde : undefined;
+    const parametros = Object.entries({ empresa_id: filtros?.empresaId, area_id: filtros?.area_id, tipo_atividade_id: filtros?.tipo_atividade_id, de: filtros?.de, ate: filtros?.ate, bem_id: filtros?.bem_id, parceiro_id: filtros?.parceiro_id, onde })
+      .filter(([, v]) => v !== undefined && v !== null && v !== '')
+      .map(([k, v]) => [k, String(v)]);
+    return nativeRequest(
+      `/processos-area/avulsos?${new URLSearchParams(parametros).toString()}`,
+      { autenticado: true },
+      ctx('listAvulsosAtividade')
+    );
+  },
+
+  /** @param {Record<string, any>} dados */
+  lancarAvulso: (dados) =>
+    nativeRequest('/processos-area/avulsos', { method: 'POST', body: corpoDoAvulso(dados), autenticado: true }, ctx('lancarAvulsoAtividade')),
+
+  /** D-PROD-561: o mesmo lançamento em vários pastos (2 a 20); devolve `{ apontamentos }`. @param {Record<string, any>} dados */
+  lancarAvulsoLote: (dados) =>
+    nativeRequest('/processos-area/avulsos/lote', { method: 'POST', body: corpoDoAvulsoLote(dados), autenticado: true }, ctx('lancarAvulsoLoteAtividade')),
+
+  /** @param {string} id @param {Record<string, any>} dados */
+  editarAvulso: (id, dados) =>
+    nativeRequest(`/processos-area/avulsos/${encodeURIComponent(id)}`, { method: 'PATCH', body: corpoDaEdicaoDoAvulso(dados), autenticado: true }, ctx('editarAvulsoAtividade')),
+
+  /** @param {string} id */
+  excluirAvulso: (id) =>
+    nativeRequest(`/processos-area/avulsos/${encodeURIComponent(id)}`, { method: 'DELETE', autenticado: true }, ctx('excluirAvulsoAtividade')),
 });

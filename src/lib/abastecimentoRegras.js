@@ -244,11 +244,31 @@ const mensagemDoNumero = (motivo) =>
   motivo === 'casas' ? 'No máximo 4 casas decimais.' : motivo === 'limite' ? 'Número grande demais.' : 'Número inválido (use vírgula para decimais, ex.: 80,5).';
 
 /**
+ * D-PROD-567: leitura digitada menor que a última leitura do medidor (a vigente que a tela mostra), num dia igual
+ * ou posterior ao dela. O servidor recusaria na Revisão (leitura regressiva); a tela já avisa no campo. Sem
+ * leitura vigente, dia anterior a ela ou leitura que não converte: null (o servidor continua decidindo).
+ * @param {any} form @param {{ leitura?: unknown, data?: unknown } | null | undefined} vigente @param {string} [unidade] "h" ou "km"
+ * @returns {string|null}
+ */
+export const erroDaLeituraAbaixoDaVigente = (form, vigente, unidade = '') => {
+  const referencia = vigente && typeof vigente === 'object' ? String(vigente.leitura ?? '') : '';
+  const diaReferencia = vigente && typeof vigente === 'object' ? String(vigente.data ?? '') : '';
+  if (!ehCanonico(referencia) || !ehDiaValido(diaReferencia)) return null;
+  const dia = texto(form?.data_operacional);
+  if (!ehDiaValido(dia) || dia < diaReferencia) return null;
+  const lida = lerNumeroLocal(form?.medidor_leitura, LOCALE_ABASTECIMENTO, LIMITES_ABASTECIMENTO.LEITURA);
+  if (!lida.ok || comparar(/** @type {string} */ (lida.valor), referencia) >= 0) return null;
+  const sufixo = unidade ? ` ${unidade}` : '';
+  return `Menor que a última leitura (${formatarLeitura(referencia)}${sufixo} em ${formatarDiaAbastecimento(diaReferencia)}).`;
+};
+
+/**
  * Validação LOCAL (o servidor confere tudo de novo, sob trava). Mensagens em
  * pt-BR. A capacidade (em litros) só é conferida quando a unidade é `L`; a
  * unidade vem de `ctx.unidade` ou do Produto do formulário (SACO conta como kg).
  * @param {any} form
- * @param {{ hoje?: string|null, capacidadeLitros?: string|null, unidade?: string|null }} [ctx]
+ * @param {{ hoje?: string|null, capacidadeLitros?: string|null, unidade?: string|null,
+ *   leituraVigente?: { leitura?: unknown, data?: unknown } | null, unidadeMedidor?: string }} [ctx]
  * @returns {{ erros: Record<string, string> }}
  */
 export const validarFormulario = (form, ctx = {}) => {
@@ -286,6 +306,10 @@ export const validarFormulario = (form, ctx = {}) => {
   if (medidorExigeLeitura(medidorDoFormulario(form))) {
     const leitura = lerNumeroLocal(form?.medidor_leitura, LOCALE_ABASTECIMENTO, LIMITES_ABASTECIMENTO.LEITURA);
     if (!leitura.ok) erros.medidor_leitura = leitura.motivo === 'vazio' ? 'Informe a leitura do medidor.' : mensagemDoNumero(String(leitura.motivo));
+    else if (ctx.leituraVigente) {
+      const abaixo = erroDaLeituraAbaixoDaVigente(form, ctx.leituraVigente, ctx.unidadeMedidor);
+      if (abaixo) erros.medidor_leitura = abaixo;
+    }
   }
   if (texto(form?.observacao).length > 500) erros.observacao = 'No máximo 500 caracteres.';
   if (texto(form?.referencia_externa).length > 64) erros.referencia_externa = 'No máximo 64 caracteres.';
@@ -471,6 +495,26 @@ export const totaisConfirmados = (itens) => {
     if (valores.length) totais.push({ unidade, total: somar(valores, 4) });
   }
   return { quantidade: confirmados.length, totais };
+};
+
+/**
+ * D-PROD-567: `totais` que o servidor devolve na 1ª página da listagem (todos os confirmados que atendem
+ * aos filtros, não só as páginas carregadas), no mesmo formato de `totaisConfirmados`. Fora do formato: null.
+ * @param {unknown} bruto
+ * @returns {{ quantidade: number, totais: Array<{ unidade: 'L'|'KG', total: string }> } | null}
+ */
+export const totaisDaListagem = (bruto) => {
+  const b = /** @type {any} */ (bruto);
+  if (!b || typeof b !== 'object' || !Number.isInteger(b.quantidade) || b.quantidade < 0 || !Array.isArray(b.totais)) return null;
+  /** @type {Array<{ unidade: 'L'|'KG', total: string }>} */
+  const totais = [];
+  for (const unidade of /** @type {Array<'L'|'KG'>} */ (UNIDADES_ABASTECIMENTO)) {
+    const t = b.totais.find((/** @type {any} */ x) => x && x.unidade === unidade);
+    if (!t) continue;
+    if (!ehCanonico(t.total)) return null;
+    totais.push({ unidade, total: String(t.total) });
+  }
+  return { quantidade: b.quantidade, totais };
 };
 
 // ─── Conferência das respostas (§6.1) ───────────────────────────────────

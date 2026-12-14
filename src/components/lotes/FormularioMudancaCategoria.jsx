@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Lock } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { listarCategoriasManejoDaEmpresa } from "@/services/categoriaManejoService";
-import { getTodayLocalDate } from "../utils/pecuariaUtils";
+import { useDataDoManejo, conferirDataDoManejo } from "@/components/lotes/hojeDaFazenda";
 import { LancLoteForm, LancLoteRodape, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
 import { agruparPorCategoria, idsDosGrupos, minDataDosLotes, CardData, LinhaCategoria, Resumo } from "@/components/lotes/LancLotePadrao";
 import B1Select from "@/components/cadastro/base1/B1Select";
@@ -28,6 +28,30 @@ export const destinosDaMudanca = (categorias, grupo) =>
     .sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR"));
 
 /**
+ * D-PROD-538 — confere as linhas marcadas antes de enviar. Linha marcada sem "Para" ou sem quantidade não é mais
+ * descartada em silêncio, e quantidade com casa decimal (2,5) não é mais cortada para 2: os dois casos recusam com
+ * aviso e nada é enviado. Quantidade acima do total da categoria também recusa.
+ * @param {Array<{ chave: string, nome: string, total: number }>} marcados
+ * @param {Record<string, { quantidade: string, para: string }>} linhas
+ * @returns {{ erro: string, validos: null } | { erro: null, validos: Array<{ grupo: any, quantidade: number }> }}
+ */
+export function conferirLinhasDaMudanca(marcados, linhas) {
+  if (!marcados.length) return { erro: "Marque pelo menos uma categoria, escolha para qual vai e informe a quantidade", validos: null };
+  const validos = [];
+  for (const g of marcados) {
+    const linha = linhas[g.chave] || { quantidade: "", para: "" };
+    const texto = String(linha.quantidade ?? "").trim();
+    if (!linha.para || texto === "") return { erro: `Complete a linha de ${g.nome}: escolha para qual vai e informe a quantidade`, validos: null };
+    if (!/^\d+$/.test(texto)) return { erro: `A quantidade de ${g.nome} tem que ser um número inteiro de cabeças`, validos: null };
+    const quantidade = Number(texto);
+    if (quantidade <= 0) return { erro: `A quantidade de ${g.nome} tem que ser maior que zero`, validos: null };
+    if (quantidade > Number(g.total)) return { erro: `A quantidade de ${g.nome} passa do total da categoria (${g.total})`, validos: null };
+    validos.push({ grupo: g, quantidade });
+  }
+  return { erro: null, validos };
+}
+
+/**
  * Mudança de Categoria no padrão do Mover (D-PROD-434): uma linha por categoria
  * do cadastro (D-PROD-435); marcada, escolhe "Para" (outra categoria do
  * cadastro) e a quantidade.
@@ -41,7 +65,8 @@ export default function FormularioMudancaCategoria({ lote, onSubmit, onCancel })
   });
 
   const grupos = agruparPorCategoria(Array.isArray(lote) ? lote : [lote]);
-  const [data, setData] = useState(getTodayLocalDate());
+  // D-PROD-567: abre em hoje da fazenda e não aceita dia futuro.
+  const { data, setData, hoje } = useDataDoManejo(empresaSelecionadaId);
   const [linhas, setLinhas] = useState(/** @type {Record<string, { quantidade: string, para: string }>} */ ({}));
   const [saving, setSaving] = useState(false);
 
@@ -52,9 +77,11 @@ export default function FormularioMudancaCategoria({ lote, onSubmit, onCancel })
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (saving) return;
-    const validos = marcados.filter((g) => linhas[g.chave].para && parseInt(linhas[g.chave].quantidade) > 0);
-    if (validos.length === 0) {
-      notifyWarning("Atenção", "Marque pelo menos uma categoria, escolha para qual vai e informe a quantidade");
+    const erroData = conferirDataDoManejo(data, hoje);
+    if (erroData) { notifyWarning("Atenção", erroData); return; }
+    const conferido = conferirLinhasDaMudanca(marcados, linhas);
+    if (conferido.erro) {
+      notifyWarning("Atenção", conferido.erro);
       return;
     }
     setSaving(true);
@@ -62,8 +89,8 @@ export default function FormularioMudancaCategoria({ lote, onSubmit, onCancel })
       await onSubmit({
         data_mudanca: data,
         observacoes: "",
-        lotes_selecionados: idsDosGrupos(validos),
-        mudancas: validos.map((g) => {
+        lotes_selecionados: idsDosGrupos(conferido.validos.map((v) => v.grupo)),
+        mudancas: conferido.validos.map(({ grupo: g, quantidade }) => {
           const cm = categoriasManejo.find((c) => String(c.id) === linhas[g.chave].para);
           const nova = categoriaOficialDaCategoriaManejo(cm);
           // De onde sai: necessário quando outra categoria do cadastro tem a mesma oficial no pasto
@@ -76,7 +103,7 @@ export default function FormularioMudancaCategoria({ lote, onSubmit, onCancel })
             sexo_novo: cm?.sexo || undefined,
             categoria_manejo_id_novo: String(cm?.id ?? ""),
             categoria_manejo_nome_novo: cm?.nome || undefined,
-            quantidade: parseInt(linhas[g.chave].quantidade),
+            quantidade,
             peso_medio: null,
           };
         }),
@@ -91,7 +118,7 @@ export default function FormularioMudancaCategoria({ lote, onSubmit, onCancel })
 
   return (
     <LancLoteForm onSubmit={handleSubmit}>
-      <CardData rotulo="Data da Mudança" value={data} onChange={setData} min={minDataDosLotes(grupos.flatMap((g) => g.lotes))} />
+      <CardData rotulo="Data da Mudança" value={data} onChange={setData} min={minDataDosLotes(grupos.flatMap((g) => g.lotes))} max={hoje} />
       <section className="mk-mv__card mk-mv__cats" data-testid="mudanca-categorias">
         <div className="mk-mv__card-tit">Categorias</div>
         {grupos.map((g) => {

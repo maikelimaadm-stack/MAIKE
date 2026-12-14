@@ -24,7 +24,8 @@ vi.mock('@/services/estoqueConsultaService', () => {
   return { listarLotesDisponiveis: fn };
 });
 
-import CampoLotes, { comDevolvidos } from '@/components/estoque/CampoLotes';
+import CampoLotes, { avisoSemLista, comDevolvidos } from '@/components/estoque/CampoLotes';
+import { ApiError, API_ERROR_CODES } from '@/apis/_core/ApiError';
 import { corpoDaEscolha, erroDaEscolha, usaLoteVencidoNaEscolha } from '@/lib/estoqueLotesRegras';
 
 afterEach(() => cleanup());
@@ -68,15 +69,14 @@ describe('CampoLotes — o campo "Lote" de qualquer tela que tira produto do est
     expect(screen.getByTestId('campo-sem-deposito').textContent).toContain('depósito');
   });
 
-  it('sugere FEFO, avisa o vencido e pede confirmação; "Escolher lotes" divide entre lotes; soma errada mostra o erro', async () => {
+  it('sugere FEFO, o vencido entra sem confirmação (D-PROD-550); "Escolher lotes" divide entre lotes; soma errada mostra o erro', async () => {
     let ultimo = null;
     comQuery(<Campo aoMudar={(e) => { ultimo = e; }} />);
     const sugestao = await screen.findByTestId('campo-sugestao');
     expect(sugestao.textContent).toContain('VELHO');
-    expect((await screen.findByTestId('campo-vencido')).textContent).toContain('Lote vencido em 01/06');
     await waitFor(() => expect(ultimo?.loteVencido).toBe(true));
-    fireEvent.click(screen.getByTestId('campo-confirma-vencido'));
-    await waitFor(() => expect(ultimo.confirmaVencido).toBe(true));
+    expect(screen.queryByTestId('campo-vencido')).toBeNull();
+    expect(screen.queryByTestId('campo-confirma-vencido')).toBeNull();
     expect(corpoDaEscolha(ultimo.lotes)).toBeNull();
 
     fireEvent.click(screen.getByTestId('campo-alternar'));
@@ -93,12 +93,13 @@ describe('CampoLotes — o campo "Lote" de qualquer tela que tira produto do est
     await waitFor(() => expect(ultimo.erroLote).toContain('A soma'));
   });
 
-  it('cabe em 390 px: lista empilhada, sem tabela, campo de quantidade com largura total no celular', async () => {
+  it('cabe em 390 px: lista empilhada, sem tabela, uma linha por lote no desenho das atividades (D-PROD-556)', async () => {
     comQuery(<Campo />);
     fireEvent.click(await screen.findByTestId('campo-alternar'));
     await screen.findByTestId('campo-manual');
     expect(screen.getByTestId('campo').querySelector('table')).toBeNull();
-    expect(screen.getByTestId('campo-qtd-cB').className).toContain('w-full');
+    expect(screen.getByTestId('campo-qtd-cB').className).toContain('mk-mv__qtd-ed');
+    expect(screen.getByTestId('campo-usando').textContent).toContain('Usando');
   });
 
   it('regras puras com a quantidade explícita (sem o formato da linha do Estoque)', () => {
@@ -121,6 +122,30 @@ describe('CampoLotes — o campo "Lote" de qualquer tela que tira produto do est
     expect(screen.queryByTestId('campo-vazio')).toBeNull();
     expect(ultimo?.erroLote ?? '').toBe('');
     expect(screen.getByTestId('campo-alternar').hasAttribute('disabled')).toBe(true);
+    expect(screen.getByTestId('campo-sem-lista').textContent).toContain('sem internet');
+  });
+
+  it('erro do servidor (não sem internet): diz que foi o servidor, com a frase dele; "Tentar de novo" relê a lista', async () => {
+    const recusa = new ApiError(API_ERROR_CODES.OPERATION_FAILED, { cause: { code: 'DEPOSITO_INVALIDO', message: 'o depósito não é desta fazenda' } });
+    leitura.listarLotesDisponiveis.mockRejectedValueOnce(recusa);
+    comQuery(<Campo produto={{ id: 'p-500', controla_lote: true }} />);
+    const aviso = await screen.findByTestId('campo-sem-lista');
+    expect(aviso.getAttribute('data-tipo')).toBe('servidor');
+    expect(aviso.textContent).toBe('O servidor não mandou a lista dos lotes: O depósito não é desta fazenda. Ao salvar, sai do lote que vence primeiro.');
+    expect(aviso.textContent).not.toContain('sem internet');
+    fireEvent.click(screen.getByTestId('campo-tentar-de-novo'));
+    expect(await screen.findByTestId('campo-sugestao')).toBeTruthy();
+    expect(screen.queryByTestId('campo-sem-lista')).toBeNull();
+    expect(screen.queryByTestId('campo-tentar-de-novo')).toBeNull();
+  });
+
+  it('o aviso pelo tipo do erro: sem resposta ou aparelho sem rede = sem internet; recusa sem frase = a do catálogo', () => {
+    expect(avisoSemLista(new ApiError(API_ERROR_CODES.PROVIDER_UNAVAILABLE), true).tipo).toBe('sem-internet');
+    expect(avisoSemLista(new TypeError('Failed to fetch'), true).tipo).toBe('sem-internet');
+    expect(avisoSemLista(new ApiError(API_ERROR_CODES.OPERATION_FAILED), false).tipo).toBe('sem-internet');
+    const semFrase = avisoSemLista(new ApiError(API_ERROR_CODES.OPERATION_FAILED, { cause: { message: '<html>erro</html>' } }), true);
+    expect(semFrase).toEqual({ tipo: 'servidor', texto: 'O servidor não mandou a lista dos lotes: Não foi possível concluir a operação. Ao salvar, sai do lote que vence primeiro.' });
+    expect(avisoSemLista(new Error('x'), true).texto).toContain('Erro no servidor');
   });
 
   it('edição: o que a própria linha baixou volta ao saldo de cada lote (o servidor estorna antes); lote esgotado volta à lista', async () => {

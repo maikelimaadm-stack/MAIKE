@@ -16,6 +16,8 @@
 @import "./styles/mk-cartoes.css";
 @import "./styles/mk-unificado.css";
 @import "./styles/mk-topnav.css";
+/* D-PROD-564: menu lateral do computador, avatar da conta e os menus suspensos da folha da conta. */
+@import "./styles/mk-menu-lateral.css";
 @import "./styles/base1-design-tokens.css";
 @import "./styles/base1-design.css";
 @import "./styles/base1-paleta-tailwind.css";
@@ -38,6 +40,17 @@
 /* D-PROD-462 (fase 7): tema escuro nas classes de cor do Tailwind (só com data-tema="escuro"). */
 @import "./styles/ds-tema-escuro.css";
 /* D-PROD-462: ponte dos tokens antigos para os --ds-* (por último). */
+@import "./styles/ds-motion.css";
+/* D-PROD-521: o celular num modelo só (ferramentas da lista, pesquisa embaixo, folhas com "Concluído", barra em cápsula). */
+@import "./styles/ds-celular-d521.css";
+/* D-PROD-532: tabela padrão, registro e lançamento no modelo aprovado (a tabela em todas as larguras; campos em linhas agrupadas no celular). */
+@import "./styles/ds-tabela-registro-d532.css";
+/* D-PROD-551: padrão do sistema (ação principal escura, redondos brancos que flutuam, segmentados em pílula). */
+@import "./styles/ds-padrao-sistema.css";
+/* G4 (Tarefa B): aparência por plataforma, sempre sob html[data-ds-interacao-host]. */
+@import "./styles/ds-plataformas.css";
+/* D-PROD-564: listas do Base1 num padrão só (janelas cinzas com grupos brancos, menus suspensos, linhas da tabela, caixa de marcar). */
+@import "./styles/mk-listas-padrao.css";
 @import "./styles/ds-legado.css";
 
 @tailwind base;

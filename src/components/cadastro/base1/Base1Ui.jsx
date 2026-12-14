@@ -1,5 +1,5 @@
 import React from "react";
-import { Check, FileText, Table2, LayoutGrid } from "lucide-react";
+import { ICONE_DA_ACAO, ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
 
 /** Ícone ⚡ do Mais opções (decisão 353 — paridade `IconeRaio` / Central). @param {{ className?: string }} props */
 export function IconeRaio({ className = undefined }) {
@@ -30,11 +30,18 @@ import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/compon
 import { cn } from "@/lib/utils";
 import { focoFicaOndeEsta } from "./janelaUnica";
 
+// D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
+const Check = ICONE_DO_CONTROLE.marcado.web;
+const FileText = ICONE_DA_ACAO.verRegistro.web;
+const Table2 = ICONE_DA_ACAO.verTabela.web;
+const LayoutGrid = ICONE_DA_ACAO.verCartoes.web;
+
 /** @typedef {import('react').ComponentPropsWithoutRef<'button'> & { active?: boolean; size?: 'sm'|'md'; danger?: boolean; title?: string; }} IconBtnProps */
 /** @type {import('react').ForwardRefRenderFunction<HTMLButtonElement, IconBtnProps>} */
 const IconBtnRender = ({ className, active, size = "md", danger, children, title, ...p }, ref) => {
   return (
     <button
+      data-ds-interaction="button"
       ref={ref}
       type="button"
       title={title ?? p["aria-label"]}
@@ -78,7 +85,7 @@ const PillBtnRender = ({ className, tone = "green", children, title, ...p }, ref
     { green: "tb-btn-green", gray: "tb-btn-gray", red: "tb-btn-red", outline: "tb-btn-outline" }[tone] ??
     "tb-btn-green";
   return (
-    <button ref={ref} type="button" title={title} className={cn("tb-btn", toneClass, className, apenasFechar && "mk-close-icon")} {...p}>
+    <button data-ds-interaction="button" ref={ref} type="button" title={title} className={cn("tb-btn", toneClass, className, apenasFechar && "mk-close-icon")} {...p}>
       {children}
       {!apenasFechar && className?.split(" ").includes("mg-act-ic") && (p["aria-label"] || title) ? (
         <span className="mk-desktop-action-label" aria-hidden="true">{p["aria-label"] || title}</span>
@@ -127,7 +134,7 @@ export function ViewSwitch({ value, onChange, recordDisabled, cardsDisabled }) {
 
 /**
  * @param {object} props
- * @param {import('react').ReactNode} props.trigger
+ * @param {import('react').ReactNode} [props.trigger]
  * @param {boolean} [props.open]
  * @param {(o: boolean) => void} [props.onOpenChange]
  * @param {import('react').ReactNode} props.children
@@ -136,6 +143,10 @@ export function ViewSwitch({ value, onChange, recordDisabled, cardsDisabled }) {
  * @param {'start'|'center'|'end'} [props.align]
  * @param {string} [props.title]
  * @param {DOMRect | null} [props.anchorRect] âncora fixa (menu Mais opções) sem gatilho visível
+ * @param {{ current: Element | null } | null} [props.ancoraRef] D-PROD-535: âncora que acompanha um elemento da página
+ *   (o campo do `MenuPresoAoCampo`), sem gatilho visível
+ * @param {(e: Event) => void} [props.onOpenAutoFocus]
+ * @param {(e: Event) => void} [props.onCloseAutoFocus]
  */
 export function B1Popover({
   trigger,
@@ -147,10 +158,14 @@ export function B1Popover({
   align = "end",
   title,
   anchorRect = null,
+  ancoraRef = null,
+  onOpenAutoFocus = undefined,
+  onCloseAutoFocus = focoFicaOndeEsta,
 }) {
   const menuAnchored = Boolean(anchorRect);
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
+      {ancoraRef ? <PopoverAnchor virtualRef={/** @type {any} */ (ancoraRef)} /> : null}
       {menuAnchored ? (
         <PopoverAnchor asChild>
           <span
@@ -167,11 +182,11 @@ export function B1Popover({
         </PopoverAnchor>
       ) : null}
       {trigger ? <PopoverTrigger asChild>{trigger}</PopoverTrigger> : null}
-      {/* @ts-expect-error PopoverContent forwardRef sem props tipadas no ui/popover */}
       <PopoverContent
         align={align}
         sideOffset={6}
-        onCloseAutoFocus={focoFicaOndeEsta}
+        onOpenAutoFocus={onOpenAutoFocus}
+        onCloseAutoFocus={onCloseAutoFocus}
         className={cn(
           "cadastro-b1 mg-b1-glass-pop z-50 w-72 rounded-[14px] border-0 bg-transparent p-3 text-[12.5px] shadow-none outline-none",
           "data-[state=open]:animate-none data-[state=closed]:animate-none",

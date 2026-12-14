@@ -32,7 +32,7 @@ function renderCell(item, colId) {
   if (colId === "sigla") {
     return (
       <span
-        className={`uppercase font-mono font-semibold ${item.ativo === false ? "text-slate-400 line-through" : ""}`}
+        className={`uppercase font-mono font-semibold ${item.ativo === false ? "text-[var(--ds-texto-3)] line-through" : ""}`}
       >
         {item.sigla || "–"}
       </span>

@@ -372,7 +372,6 @@ export default function FormularioArea({
               handleChange("setor_nome", setor?.nome || "");
             }}
             className={B1_FIELD_CTL_CLS}
-            pesquisa="sempre"
             semOpcaoVazia
             maiusculas
           >
@@ -402,7 +401,6 @@ export default function FormularioArea({
               }));
             }}
             className={B1_FIELD_CTL_CLS}
-            pesquisa="sempre"
             semOpcaoVazia
             maiusculas
           >
@@ -432,7 +430,6 @@ export default function FormularioArea({
               value={formData.tipo_infraestrutura || ""}
               onChange={(e) => handleChange("tipo_infraestrutura", e.target.value)}
               className={B1_FIELD_CTL_CLS}
-              pesquisa="sempre"
               semOpcaoVazia
               maiusculas
             >
@@ -467,7 +464,6 @@ export default function FormularioArea({
                   setInvalidFields((prev) => prev.filter((campo) => campo !== "tipo_pastagem"));
                 }}
                 className={B1_FIELD_CTL_CLS}
-                pesquisa="sempre"
                 semOpcaoVazia={Boolean(formData.cultura_id)}
                 maiusculas
               >
@@ -484,7 +480,6 @@ export default function FormularioArea({
                 value={formData.tipo_pastagem || ""}
                 onChange={(e) => handleChange("tipo_pastagem", e.target.value)}
                 className={B1_FIELD_CTL_CLS}
-                pesquisa="sempre"
                 semOpcaoVazia
                 maiusculas
               >
@@ -507,7 +502,6 @@ export default function FormularioArea({
                 value={formData.aproveitamento}
                 onChange={(e) => handleChange("aproveitamento", e.target.value)}
                 className={B1_FIELD_CTL_CLS}
-                pesquisa="sempre"
                 semOpcaoVazia
                 maiusculas
               >
@@ -522,7 +516,7 @@ export default function FormularioArea({
 
           {usoExploraArea(formData.tipo_cultura) ? (
             <>
-              <div className="col-span-12 pt-1 text-[11px] font-semibold text-slate-700" data-testid="parametros-do-pasto-titulo">
+              <div className="col-span-12 pt-1 text-xs font-semibold text-[var(--ds-texto-2)]" data-testid="parametros-do-pasto-titulo">
                 Parâmetros do pasto (opcional — vazio usa os da cultura)
               </div>
               <B1Field
@@ -592,7 +586,7 @@ export default function FormularioArea({
 
       <B1Field label="Cor no mapa" span={larg(4)} hasValue={Boolean(formData.cor)} locked={readOnly}>
         <div className="flex w-full min-w-0 items-center gap-2">
-          <span aria-hidden className="inline-block h-3 w-3 shrink-0 rounded-full border border-slate-300" style={{ backgroundColor: formData.cor }} />
+          <span aria-hidden className="inline-block h-3 w-3 shrink-0 rounded-full border border-[var(--ds-borda)]" style={{ backgroundColor: formData.cor }} />
           {readOnly ? (
             <input
               type="text"
@@ -606,7 +600,6 @@ export default function FormularioArea({
               value={formData.cor}
               onChange={(e) => handleChange("cor", e.target.value)}
               className={B1_FIELD_CTL_CLS}
-              pesquisa="sempre"
               semOpcaoVazia
               maiusculas
             >

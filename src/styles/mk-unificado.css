@@ -148,13 +148,14 @@ input[type="checkbox"]:not(.mg-check__input) { accent-color: var(--ds-acento); }
   font-size: var(--mk-font-search) !important;
 }
 
-/* Vidro discreto nas superfícies flutuantes; cards de dados permanecem opacos. */
+/* Superfícies flutuantes: fundo opaco pelo token. D-PROD-570 (item 11): sem o desfoque de vidro, efeito só da web que
+   imitava o sistema (o fundo já é opaco, então nada muda na cor; some o custo e a imitação no Android e no iPhone). */
 :is(.mk-sheet, .mk-ll-dlg, .mk-config-dialog, .fpc--pop, .b1ref .fpop,
  .mg-b1-glass-pop, .cmd-panel, .mk-select, .mk-map-multi-popup,
  .mk-map-filter-sheet):not(#mk-padrao) {
   background: var(--mk-glass-bg);
-  -webkit-backdrop-filter: blur(22px) saturate(135%);
-  backdrop-filter: blur(22px) saturate(135%);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   border: 1px solid var(--mk-glass-border);
   box-shadow: 0 8px 28px rgba(var(--mkq-rgb-15-23-42, 15, 23, 42), .1), inset 0 1px 0 var(--ds-realce);
 }

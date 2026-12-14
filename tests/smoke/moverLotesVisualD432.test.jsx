@@ -70,7 +70,8 @@ describe("D-PROD-432 — escolher o pasto de entrada", () => {
     expect(screen.getByRole("radio", { name: "SETOR 1" }).getAttribute("aria-checked")).toBe("true");
     expect(screen.queryByRole("option", { name: "PASTO A" })).toBeNull();
     fireEvent.change(screen.getByLabelText("Pesquisar pasto"), { target: { value: "b" } });
-    fireEvent.click(screen.getByRole("option", { name: "PASTO B" }));
+    // D-PROD-567: com texto, a pesquisa procura em todos os setores e mostra o setor ao lado do nome.
+    fireEvent.click(screen.getByRole("option", { name: "PASTO B · SETOR 1" }));
     expect(screen.getByRole("button", { name: "Entrando em" }).textContent).toContain("PASTO B");
   });
 

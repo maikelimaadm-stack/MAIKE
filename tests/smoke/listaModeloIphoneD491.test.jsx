@@ -1,32 +1,57 @@
 /**
  * D-PROD-491 — o proprietário: "á vários botões ainda lista filtros etc que não estão no modelo do iphone […]
  * organize tudo todo o meu sistema". Escolha A ("Celular inteiro"): o celular todo (app do iPhone, Android e site no
- * celular) no modelo do iPhone; o computador fica como está. Entrega 1: a barra das listas.
+ * celular) num modelo só; o computador fica como está. Entrega 1: a barra das listas.
  *
- *  L1. Celular: a busca fica larga e sempre à vista (sem a lupa que abre), acima dos filtros; sem Registro/Tabela/Cards
- *      e sem o ⚡ na linha da busca.
- *  L2. Celular: a lista publica um menu "⋯" para o cabeçalho: "Ver como" (Tabela, Lista, Registro, ✓ na atual; os
- *      cartões do celular são a lista em linhas, D-PROD-497), as ações da tela e as da lista; a escolha chama o mesmo
- *      código de antes.
+ * D-PROD-521 — a lupa e o ⚡ saem do cabeçalho e vão para a linha das ferramentas da lista, ao lado do filtro (como
+ * no app de referência); a busca abre embaixo, acima do teclado; o ⚡ abre a folha da página em todo celular.
+ *
+ *  L1. Celular: a busca fica atrás da lupa da pilha flutuante e abre em cima do teclado (D-PROD-530); sem Registro/
+ *      Tabela/Cards soltos na página; o ⚡ uma vez só, junto do Novo, com o botão de visualização em cima.
+ *  L2. Celular: a lista entrega ao ⚡ um menu com as ações da tela e as da lista, sem "Ver como" (os cartões do
+ *      celular são a lista em linhas, D-PROD-497); a escolha chama o mesmo código de antes. Nada vai para o cabeçalho.
  *  L3. O botão próprio da tela vai para o menu (ou para o botão flutuante) quando a tela o descreve; sem a descrição,
- *      continua na linha da busca.
- *  L4. Computador e edição: nada muda (sem menu no cabeçalho; Registro/Tabela/Cards e ⚡ na barra).
- *  L5. Cabeçalho: o "⋯" abre a folha de menu da página, igual no app do iPhone, no Android e no site (D-PROD-495: a
- *      barra do sistema do iPhone só mostra o botão e devolve o toque; o menu do aparelho saiu), com o mesmo ✓.
- *  L6. O desenho: busca cinza em cápsula, ⓧ à direita, antes dos filtros; o Layout põe o "⋯" no cabeçalho.
+ *      continua numa linha própria da lista.
+ *  L4. Computador e edição: nada muda (sem a linha das ferramentas; Registro/Tabela/Cards e ⚡ na barra).
+ *  L5. O ⚡: abre a folha de menu da página, igual no app do iPhone, no Android e no site (D-PROD-521: sem o pop-up
+ *      do sistema), com o mesmo ✓ e o "Concluído" à direita do título.
+ *  L6. O desenho: busca em cápsula, ⓧ à direita; a barra de baixo fixa; o cabeçalho sem a lupa e sem o ⚡.
+ *
+ * D-PROD-524 — a troca de visualização é um botão que vai direto para a forma seguinte a cada toque (Lista → Tabela →
+ * Registro → Lista…), sem abrir lista.
+ *
+ * D-PROD-530 — a lupa vai para o alto da pilha flutuante, em cima da troca de visualização, e abre a barra em cima do
+ * teclado (a folha "Pesquisar" saiu). A linha das ferramentas fica só com os filtros rápidos.
  */
 import fs from "node:fs";
 import path from "node:path";
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Paperclip } from "lucide-react";
 import CadastroListaChrome from "@/components/cadastro/base1/CadastroListaChrome";
 import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
 import { MobileShellProvider, useMobileShellState } from "@/lib/mobileShellContext";
 import { escolherNoMenuDaLista, itensDoMenuDaLista } from "@/components/cadastro/base1/menuDaListaCelular";
-import MenuDaTelaNoTopo, { secoesDoMenu } from "@/components/navigation/MenuDaTelaNoTopo";
-import { SIMBOLO_DO_ICONE, acionar, lerTopo, escolher } from "@/lib/nativo/topoNativoIos";
+import MenuDaTela, { secoesDoMenu } from "@/components/common/MenuDaTela";
+
+/**
+ * O menu que a lista entrega ao ⚡ da linha das ferramentas (D-PROD-521): o ⚡ continua o de verdade; a sonda só
+ * guarda o que ele recebeu, para conferir a descrição do menu (seções, ✓, símbolos) sem depender do desenho.
+ */
+const entregue = vi.hoisted(() => ({ menu: /** @type {any} */ (null) }));
+vi.mock("@/components/common/MenuDaTela", async (importOriginal) => {
+  const real = /** @type {any} */ (await importOriginal());
+  const { createElement } = await import("react");
+  return {
+    ...real,
+    default: (/** @type {any} */ props) => {
+      // D-PROD-524: o ⚡ é o único menu junto do Novo (a troca de visualização é um botão simples)
+      entregue.menu = props.menu;
+      return createElement(real.default, props);
+    },
+  };
+});
 
 const RAIZ = path.resolve(__dirname, "../..");
 const ler = (/** @type {string} */ f) => fs.readFileSync(path.join(RAIZ, f), "utf8");
@@ -45,14 +70,15 @@ const tela = (celular) =>
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  entregue.menu = null;
 });
 
-/** O menu "⋯" que a lista publica para o cabeçalho. */
-const publicado = { menu: /** @type {any} */ (null), busca: /** @type {any} */ (null) };
-function LeMenu() {
+/** O que a lista deixaria para o cabeçalho (D-PROD-521: nada — a lupa e o ⚡ ficam na linha das ferramentas). */
+const cabecalho = { menu: /** @type {any} */ (null), busca: /** @type {any} */ (null) };
+function LeCabecalho() {
   const estado = useMobileShellState();
-  publicado.menu = estado.menu ?? null;
-  publicado.busca = estado.busca ?? null;
+  cabecalho.menu = estado.menu ?? null;
+  cabecalho.busca = estado.busca ?? null;
   return null;
 }
 
@@ -80,7 +106,7 @@ function montar(extra = {}) {
   };
   const r = render(
     <MobileShellProvider>
-      <LeMenu />
+      <LeCabecalho />
       <CadastroListaChrome {...BASE1_LISTA_INTEGRADA_VISUAL.chrome} {...props}>
         <div>conteúdo</div>
       </CadastroListaChrome>
@@ -89,60 +115,117 @@ function montar(extra = {}) {
   return { ...r, props };
 }
 
+/** O botão de visualização junto do Novo (D-PROD-524). */
+const troca = () => within(screen.getByTestId("mk-dial-extras")).getByTestId("troca-de-visualizacao");
 /** @param {string} id */
 const item = (id) =>
-  (publicado.menu?.itens ?? []).flatMap((/** @type {any} */ s) => s.filhos ?? [s]).find((/** @type {any} */ i) => i.id === id);
+  (entregue.menu?.itens ?? []).flatMap((/** @type {any} */ s) => s.filhos ?? [s]).find((/** @type {any} */ i) => i.id === id);
 
-describe("L1 — celular: a busca atrás da lupa do cabeçalho (D-PROD-507), acima dos filtros", () => {
-  it("o campo só aparece com a lupa do cabeçalho; Cancelar limpa e fecha; sem Registro/Tabela/Cards e sem o ⚡ na página", () => {
+describe("L1 — celular: a busca atrás da lupa da pilha flutuante, em cima do teclado (D-PROD-507/521/529)", () => {
+  it("o campo só aparece com a lupa, em cima do teclado; o \"Cancelar\" fecha; sem Registro/Tabela/Cards na página e o ⚡ uma vez só, junto do Novo", async () => {
     tela(true);
     const { props } = montar();
-    expect(screen.queryByTestId("mk-busca-da-lista")).toBeNull();
-    expect(publicado.busca).toMatchObject({ aberta: false, ativa: false });
-    act(() => publicado.busca.alternar());
-    const linha = screen.getByTestId("mk-busca-da-lista");
-    expect(within(linha).getByPlaceholderText("Buscar…")).toBeTruthy();
-    expect(publicado.busca.aberta).toBe(true);
+    expect(screen.queryByTestId("mk-pesquisa-teclado")).toBeNull();
+    const ferramentas = screen.getByTestId("mk-ferramentas-da-lista");
+    expect(within(ferramentas).queryByTestId("busca-da-tela")).toBeNull();
+    fireEvent.click(within(screen.getByTestId("mk-dial-extras")).getByTestId("busca-da-tela"));
+    // D-PROD-530: a pesquisa abre em cima do teclado, sem folha; a linha do filtro fica onde está
+    const barra = screen.getByTestId("mk-pesquisa-teclado");
+    expect(within(barra).getByPlaceholderText("Buscar…")).toBeTruthy();
+    expect(screen.queryByRole("dialog", { name: "Pesquisar" })).toBeNull();
+    expect(ferramentas.classList.contains("is-com-busca")).toBe(false);
+    expect(document.body.classList.contains("mk-busca-aberta")).toBe(false);
     expect(screen.queryByLabelText("Abrir pesquisa")).toBeNull();
-    fireEvent.click(within(linha).getByRole("button", { name: "Cancelar" }));
-    expect(screen.queryByTestId("mk-busca-da-lista")).toBeNull();
-    expect(props.onSearchApply).not.toHaveBeenCalled();
-    for (const nome of ["Registro", "Tabela", "Lista", "Cartões", "Cards", "Mais opções"]) {
+    fireEvent.keyDown(within(barra).getByRole("searchbox"), { key: "Escape" }); // D-PROD-564: sem o X redondo; o Esc cancela
+    await waitFor(() => expect(screen.queryByTestId("mk-pesquisa-teclado")).toBeNull());
+    expect(screen.getByTestId("busca-da-tela").getAttribute("aria-expanded")).toBe("false");
+    // nada estava aplicado: o "Cancelar" volta para o vazio
+    expect(props.onSearchApply).toHaveBeenLastCalledWith("");
+    for (const nome of ["Registro", "Tabela", "Lista", "Cartões", "Cards"]) {
       expect(screen.queryByRole("button", { name: nome })).toBeNull();
     }
+    const raios = screen.getAllByRole("button", { name: "Mais opções" });
+    expect(raios).toHaveLength(1);
+    // D-PROD-522/524: o ⚡ e o botão de visualização ficam em cima do botão de Novo, não na linha do filtro
+    const extras = screen.getByTestId("mk-dial-extras");
+    expect(extras.contains(raios[0])).toBe(true);
+    expect(ferramentas.contains(raios[0])).toBe(false);
+    const ver = troca();
+    expect(ver.classList.contains("mk-dial__extra")).toBe(true);
+    // D-PROD-530: a lupa em cima, depois a visualização, o ⚡ por último
+    const botoes = Array.from(extras.querySelectorAll("button"));
+    expect(botoes.indexOf(within(extras).getByTestId("busca-da-tela"))).toBe(0);
+    expect(botoes.indexOf(ver)).toBe(1);
+    expect(within(ferramentas).queryByTestId("troca-de-visualizacao")).toBeNull();
+    expect(screen.queryByTestId("menu-de-visualizacao")).toBeNull();
+    // nada vai para o cabeçalho
+    expect(cabecalho.busca).toBeNull();
+    expect(cabecalho.menu).toBeNull();
     // o + flutuante continua (D-PROD-464)
     expect(screen.getByTestId("mk-dial")).toBeTruthy();
   });
 
-  it("a lupa fica à esquerda e o ⓧ de limpar à direita do texto, como no iPhone", () => {
+  it("o botão de visualização troca direto para a forma seguinte, sem abrir lista (D-PROD-524)", () => {
+    tela(true);
+    const { props } = montar();
+    const ver = troca();
+    expect(ver.getAttribute("data-forma")).toBe("table");
+    expect(ver.getAttribute("aria-label")).toBe("Visualização: Tabela. Tocar troca para Registro");
+    fireEvent.click(ver);
+    expect(props.onViewModeChange).toHaveBeenCalledWith("record");
+    expect(props.onViewModeChange).toHaveBeenCalledTimes(1);
+    // nenhuma folha "Ver como"
+    expect(screen.queryByTestId("troca-de-visualizacao-itens")).toBeNull();
+    expect(screen.queryByRole("dialog", { name: /Ver como|Visualização/ })).toBeNull();
+  });
+
+  it("sem os cartões: Tabela e Registro; no registro, o botão em Registro e o toque volta para a Tabela", () => {
+    tela(true);
+    const naLista = montar({ cardsModeAvailable: false });
+    expect(troca().getAttribute("data-forma")).toBe("table");
+    fireEvent.click(troca());
+    expect(naLista.props.onViewModeChange).toHaveBeenCalledWith("record");
+    cleanup();
+    const noRegistro = montar({ viewMode: "record", recordMode: true, recordEditing: false });
+    // D-PROD-530: no registro a linha das ferramentas só guardava a lupa, que foi para a pilha
+    expect(screen.queryByTestId("mk-ferramentas-da-lista")).toBeNull();
+    const extras = screen.getByTestId("mk-dial-extras");
+    expect(within(extras).getByTestId("menu-da-tela")).toBeTruthy();
+    expect(within(extras).getByTestId("busca-da-tela")).toBeTruthy();
+    expect(troca().getAttribute("data-forma")).toBe("record");
+    fireEvent.click(troca());
+    // com os cartões, o registro volta para a Lista (o ciclo recomeça)
+    expect(noRegistro.props.onViewModeChange).toHaveBeenCalledWith("cards");
+  });
+
+  it("o campo da barra é a cápsula em cima do teclado (D-PROD-530); o ⓧ limpa o texto e a lista volta inteira", async () => {
     tela(true);
     const { props } = montar({ searchValue: "lote 7", searchCommittedValue: "lote 7", searchActive: true });
-    const campo = screen.getByRole("search");
-    const filhos = Array.from(campo.children);
-    expect(filhos[0].tagName.toLowerCase()).toBe("svg");
-    expect(filhos[1].tagName.toLowerCase()).toBe("input");
-    expect(/** @type {HTMLInputElement} */ (filhos[1]).getAttribute("enterkeyhint")).toBe("search");
-    const limpar = within(campo).getByRole("button", { name: "Limpar busca" });
-    expect(filhos.indexOf(limpar)).toBe(2);
+    fireEvent.click(screen.getByTestId("busca-da-tela"));
+    const barra = screen.getByTestId("mk-pesquisa-teclado");
+    expect(barra.querySelector(".mk-pesquisa-teclado__pilula")).toBeTruthy();
+    const entrada = /** @type {HTMLInputElement} */ (screen.getByTestId("mk-pesquisa-teclado-campo"));
+    expect(entrada.value).toBe("lote 7");
+    expect(entrada.getAttribute("enterkeyhint")).toBe("search");
+    const limpar = within(barra).getByRole("button", { name: "Limpar pesquisa" });
+    expect(limpar.classList.contains("mk-pesquisa-teclado__limpar")).toBe(true);
     fireEvent.click(limpar);
     expect(props.onSearchChange).toHaveBeenCalledWith("");
-    expect(props.onSearchApply).toHaveBeenCalledWith("");
+    // a lista filtra direto: depois da espera o vazio é aplicado
+    await waitFor(() => expect(props.onSearchApply).toHaveBeenCalledWith(""));
   });
 });
 
-describe("L2 — celular: o menu '⋯' da lista, descrito para o cabeçalho", () => {
-  it("tabela: Ver como (✓ Tabela), exportar, imprimir e configurar colunas; anexos por último", () => {
+describe("L2 — celular: o menu do ⚡ da lista, descrito na linha das ferramentas", () => {
+  it("tabela: o ⚡ sem os tipos de visualização; exportar, imprimir e configurar colunas; anexos por último", () => {
     tela(true);
     montar();
-    const secoes = publicado.menu.itens;
-    expect(secoes.map((/** @type {any} */ s) => s.id)).toEqual(["secao:ver", "secao:lista"]);
-    expect(secoes[0]).toMatchObject({ titulo: "Ver como", emLinha: true });
-    expect(secoes[0].filhos).toEqual([
-      { id: "ver:table", titulo: "Tabela", simbolo: "tablecells", marcado: true },
-      { id: "ver:cards", titulo: "Lista", simbolo: "list.bullet", marcado: false },
-      { id: "ver:record", titulo: "Registro", simbolo: "doc.text", marcado: false },
-    ]);
-    expect(secoes[1].filhos.map((/** @type {any} */ i) => i.titulo)).toEqual([
+    expect(cabecalho.menu).toBeNull();
+    const secoes = entregue.menu.itens;
+    // D-PROD-523: os tipos de visualização saíram do ⚡ (ficam no botão de visualização)
+    expect(secoes.map((/** @type {any} */ s) => s.id)).toEqual(["secao:lista"]);
+    expect(item("ver:table")).toBeUndefined();
+    expect(secoes[0].filhos.map((/** @type {any} */ i) => i.titulo)).toEqual([
       "Exportar (CSV)",
       "Imprimir",
       "Configurar colunas",
@@ -150,35 +233,35 @@ describe("L2 — celular: o menu '⋯' da lista, descrito para o cabeçalho", ()
     ]);
     expect(item("item:attach-info")).toMatchObject({ desativado: true, simbolo: "paperclip" });
     expect(item("item:attach-info").subtitulo).toBeUndefined();
-    // o menu vai para a barra do sistema: nada que não seja texto
-    expect(JSON.parse(JSON.stringify(publicado.menu.itens))).toEqual(publicado.menu.itens);
+    // o menu é descrito só com texto (a folha desenha os ícones pelos símbolos)
+    expect(JSON.parse(JSON.stringify(entregue.menu.itens))).toEqual(entregue.menu.itens);
+    // e o ⚡ junto do Novo abre a folha sem "Ver como"
+    fireEvent.click(within(screen.getByTestId("mk-dial-extras")).getByTestId("menu-da-tela"));
+    const folha = screen.getByTestId("menu-da-tela-itens");
+    expect(within(folha).queryByRole("menuitemradio", { name: /Tabela/ })).toBeNull();
   });
 
-  it("a escolha chama o mesmo código: forma de ver, exportar, imprimir, colunas", () => {
+  it("a escolha chama o mesmo código: exportar, imprimir, colunas", () => {
     tela(true);
     const { props } = montar();
-    act(() => publicado.menu.aoEscolher("ver:cards"));
-    expect(props.onViewModeChange).toHaveBeenCalledWith("cards");
-    act(() => publicado.menu.aoEscolher("ver:table"));
-    expect(props.onViewModeChange).toHaveBeenCalledTimes(1);
-    act(() => publicado.menu.aoEscolher("item:export"));
+    act(() => entregue.menu.aoEscolher("item:export"));
     expect(props.onExportCsv).toHaveBeenCalledTimes(1);
-    act(() => publicado.menu.aoEscolher("item:print"));
+    act(() => entregue.menu.aoEscolher("item:print"));
     expect(props.onPrint).toHaveBeenCalledTimes(1);
-    act(() => publicado.menu.aoEscolher("item:cfg"));
+    act(() => entregue.menu.aoEscolher("item:cfg"));
     expect(props.onConfigureColumns).toHaveBeenCalledTimes(1);
     // item desativado não age
-    act(() => publicado.menu.aoEscolher("item:attach-info"));
+    act(() => entregue.menu.aoEscolher("item:attach-info"));
   });
 
-  it("lista em linhas (D-PROD-497): ✓ em Lista; 'Campos da lista' no lugar de 'Configurar colunas'", () => {
+  it("lista em linhas (D-PROD-497): o botão de visualização em Lista; 'Campos da lista' no lugar de 'Configurar colunas'", () => {
     tela(true);
     /** A barra dos cartões da tela (recebe do chrome o aberto/fechado das janelas). */
     function BarraDosCartoes() {
       return null;
     }
     montar({ viewMode: "cards", cardsToolbar: <BarraDosCartoes /> });
-    expect(item("ver:cards").marcado).toBe(true);
+    expect(troca().getAttribute("data-forma")).toBe("cards");
     expect(item("item:cfg")).toBeUndefined();
     expect(item("item:card-fields")).toMatchObject({ titulo: "Campos da lista", simbolo: "checklist" });
   });
@@ -195,15 +278,15 @@ describe("L2 — celular: o menu '⋯' da lista, descrito para o cabeçalho", ()
         { key: "oculto", label: "Oculto", hidden: true, onSelect: vi.fn() },
       ],
     });
-    const tela_ = publicado.menu.itens.find((/** @type {any} */ s) => s.id === "secao:tela");
+    const tela_ = entregue.menu.itens.find((/** @type {any} */ s) => s.id === "secao:tela");
     expect(tela_.filhos).toEqual([
       { id: "item:anexos", titulo: "Anexos do lote", simbolo: "paperclip" },
       { id: "item:reativar", titulo: "Reativar parceiro" },
     ]);
     expect(item("item:clear-filters")).toMatchObject({ titulo: "Limpar filtros", simbolo: "xmark.circle" });
-    act(() => publicado.menu.aoEscolher("item:anexos"));
+    act(() => entregue.menu.aoEscolher("item:anexos"));
     expect(anexos).toHaveBeenCalledTimes(1);
-    act(() => publicado.menu.aoEscolher("item:clear-filters"));
+    act(() => entregue.menu.aoEscolher("item:clear-filters"));
     expect(props.onClearFilters).toHaveBeenCalledTimes(1);
   });
 
@@ -212,17 +295,17 @@ describe("L2 — celular: o menu '⋯' da lista, descrito para o cabeçalho", ()
     expect(escolherNoMenuDaLista("outro", {})).toBe(false);
   });
 
-  it("registro em leitura: ✓ em Registro; Tabela volta para a lista", () => {
+  it("registro em leitura: o ⚡ sem 'Ver como'", () => {
     tela(true);
-    const { props } = montar({ viewMode: "record", recordMode: true, recordEditing: false });
-    expect(item("ver:record").marcado).toBe(true);
-    act(() => publicado.menu.aoEscolher("ver:table"));
-    expect(props.onViewModeChange).toHaveBeenCalledWith("table");
+    montar({ viewMode: "record", recordMode: true, recordEditing: false });
+    expect(item("ver:record")).toBeUndefined();
+    expect(item("ver:table")).toBeUndefined();
+    expect(troca().getAttribute("data-forma")).toBe("record");
   });
 });
 
 describe("L3 — o botão próprio da tela no celular", () => {
-  it("descrito: sai da linha da busca e vai para o menu; desativado não age", () => {
+  it("descrito: sai da página e vai para o menu do ⚡; desativado não age", () => {
     tela(true);
     const incluir = vi.fn();
     montar({
@@ -238,13 +321,13 @@ describe("L3 — o botão próprio da tela no celular", () => {
       titulo: "Incluir lista de referência",
       simbolo: "text.badge.plus",
     });
-    act(() => publicado.menu.aoEscolher("tela:outra"));
+    act(() => entregue.menu.aoEscolher("tela:outra"));
     expect(incluir).not.toHaveBeenCalled();
-    act(() => publicado.menu.aoEscolher("tela:lista-referencia"));
+    act(() => entregue.menu.aoEscolher("tela:lista-referencia"));
     expect(incluir).toHaveBeenCalledTimes(1);
   });
 
-  it("ação do registro marcado: vai para a barra do modo de seleção, ao lado de Excluir (D-PROD-503)", () => {
+  it("ação do registro marcado: fica no botão flutuante, ao lado de Excluir (D-PROD-564: sem a barra do modo de seleção)", () => {
     tela(true);
     const editarArea = vi.fn();
     montar({
@@ -255,18 +338,23 @@ describe("L3 — o botão próprio da tela no celular", () => {
       extraToolbarNoFlutuante: [{ key: "editar-mapa", label: "Editar área", icon: <span />, onSelect: editarArea }],
     });
     expect(screen.queryByRole("button", { name: "Editar ▾" })).toBeNull();
-    expect(screen.queryByTestId("mk-dial")).toBeNull();
-    const barra = screen.getByTestId("mk-selbar");
-    const nomes = within(barra).queryAllByRole("button").map((b) => b.textContent?.trim());
-    expect(nomes).toEqual(["Editar área", "Excluir"]);
-    fireEvent.click(within(barra).getByRole("button", { name: "Editar área" }));
+    // D-PROD-564: a barra do modo de seleção saiu; a ação do marcado vai para o botão flutuante, junto do Excluir
+    expect(screen.queryByTestId("mk-selbar")).toBeNull();
+    const dial = screen.getByTestId("mk-dial");
+    expect(within(dial).getByRole("button", { name: "Excluir" })).toBeTruthy();
+    fireEvent.click(within(dial).getByRole("button", { name: "Editar área" }));
     expect(editarArea).toHaveBeenCalledTimes(1);
   });
 
-  it("sem a descrição: o botão continua na linha da busca (nada some)", () => {
+  it("sem a descrição: o botão continua numa linha própria da lista (nada some)", () => {
     tela(true);
     montar({ extraToolbar: <button type="button">Cadastrar no mapa</button> });
-    expect(within(screen.getByTestId("mk-busca-da-lista")).getByRole("button", { name: "Cadastrar no mapa" })).toBeTruthy();
+    const linha = /** @type {HTMLElement} */ (document.querySelector(".mk-v2-linha"));
+    expect(linha).toBeTruthy();
+    expect(within(linha).getByRole("button", { name: "Cadastrar no mapa" })).toBeTruthy();
+    // não entra na linha das ferramentas nem na barra da busca
+    expect(within(screen.getByTestId("mk-ferramentas-da-lista")).queryByRole("button", { name: "Cadastrar no mapa" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Pesquisar" })).toBeNull();
   });
 
   it("as três telas com botão próprio o descrevem", () => {
@@ -278,80 +366,86 @@ describe("L3 — o botão próprio da tela no celular", () => {
 });
 
 describe("L4 — computador e edição: nada muda", () => {
-  it("computador: Registro/Tabela/Cards e o ⚡ na barra; nenhum menu para o cabeçalho", () => {
+  it("computador: Registro/Tabela/Cards e o ⚡ na barra; sem a linha das ferramentas do celular", () => {
     tela(false);
     montar();
     expect(screen.getByRole("button", { name: "Registro" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Mais opções" })).toBeTruthy();
-    expect(screen.queryByTestId("mk-busca-da-lista")).toBeNull();
-    expect(publicado.menu).toBeNull();
+    expect(screen.queryByTestId("troca-de-visualizacao")).toBeNull();
+    expect(screen.queryByTestId("busca-da-tela")).toBeNull();
+    expect(screen.queryByTestId("mk-ferramentas-da-lista")).toBeNull();
+    expect(screen.queryByTestId("menu-da-tela")).toBeNull();
+    expect(entregue.menu).toBeNull();
+    expect(cabecalho.menu).toBeNull();
   });
 
-  it("celular, edição do registro: sem menu no cabeçalho (lá ficam ✕ e ✓)", () => {
+  it("celular, edição do registro: sem o ⚡ e sem a linha das ferramentas (no cabeçalho ficam ✕ e ✓)", () => {
     tela(true);
     montar({ viewMode: "record", recordMode: true, recordEditing: true, secondaryToolsLocked: true });
-    expect(publicado.menu).toBeNull();
+    expect(entregue.menu).toBeNull();
+    expect(cabecalho.menu).toBeNull();
+    expect(screen.queryByTestId("mk-ferramentas-da-lista")).toBeNull();
+    expect(screen.queryByTestId("menu-da-tela")).toBeNull();
   });
 
-  it("o menu sai do cabeçalho quando a lista fecha", () => {
+  it("o ⚡ sai com a lista; nada fica no cabeçalho", () => {
     tela(true);
     const { unmount } = montar();
-    expect(publicado.menu).not.toBeNull();
-    function Sonda() {
-      publicado.menu = useMobileShellState().menu ?? null;
-      return null;
-    }
+    expect(screen.getByTestId("menu-da-tela")).toBeTruthy();
+    expect(cabecalho.menu).toBeNull();
     unmount();
-    render(
-      <MobileShellProvider>
-        <Sonda />
-      </MobileShellProvider>,
-    );
-    expect(publicado.menu).toBeNull();
+    expect(screen.queryByTestId("menu-da-tela")).toBeNull();
+    expect(screen.queryByTestId("mk-ferramentas-da-lista")).toBeNull();
   });
 });
 
-describe("L5 — o '⋯' do cabeçalho", () => {
+describe("L5 — o ⚡ da linha das ferramentas", () => {
   const itens = itensDoMenuDaLista({
     formaDeVer: "table",
     formas: { table: true, cards: true, record: true },
     itens: [{ key: "export", label: "Exportar (CSV)" }],
   });
 
-  it("no iPhone: o ⚡ leva o símbolo e o menu do sistema; a escolha volta para a página (D-PROD-506)", async () => {
+  it("um modelo só (D-PROD-521): sem o pop-up do sistema do iPhone; a classe da linha das ferramentas", () => {
     const aoEscolher = vi.fn();
-    const { container } = render(
-      <div className="mk-mhdr">
-        <button type="button" className="mk-mhdr__main">
-          <span className="mk-mhdr__title">Lotes</span>
-          <span className="mk-mhdr__sub">Fazenda</span>
-        </button>
-        <MenuDaTelaNoTopo menu={{ itens, aoEscolher }} />
-      </div>,
-    );
-    const ancora = /** @type {HTMLElement} */ (container.querySelector(".mk-mhdr"));
+    const { rerender } = render(<MenuDaTela menu={{ itens, aoEscolher }} />);
     const botao = screen.getByRole("button", { name: "Mais opções" });
-    expect(botao.getAttribute("data-topo-menu")).toBe("acoes-da-tela");
-    expect(botao.getAttribute("data-topo-simbolo")).toBe("bolt.fill");
-    const { descricao, alvos } = lerTopo(ancora);
-    expect(descricao.direita).toHaveLength(1);
-    expect(descricao.direita[0]).toMatchObject({ simbolo: "bolt.fill", rotulo: "Mais opções", menu: itens });
-    expect(escolher(alvos, descricao.direita[0].id, "ver:cards")).toBe(true);
-    expect(aoEscolher).toHaveBeenCalledWith("ver:cards");
+    expect(botao.getAttribute("data-testid")).toBe("menu-da-tela");
+    expect(botao.hasAttribute("data-topo-menu")).toBe(false);
+    expect(botao.hasAttribute("data-topo-simbolo")).toBe(false);
+    expect(botao.className).toBe("mk-ferr__btn");
+    rerender(<MenuDaTela menu={{ itens, aoEscolher }} className="mg-act-ic mk-ferr__btn" />);
+    expect(screen.getByTestId("menu-da-tela").className).toBe("mg-act-ic mk-ferr__btn");
+    expect(ler("src/components/common/MenuDaTela.jsx")).not.toMatch(/registrarMenuDoTopo/);
   });
 
-  it("no site e no Android: a mesma folha abre na página, com o título da seção e o ✓", () => {
+  it("sem itens: sem o ⚡", () => {
+    render(<MenuDaTela menu={{ itens: [], aoEscolher: vi.fn() }} />);
+    expect(screen.queryByTestId("menu-da-tela")).toBeNull();
+  });
+
+  it("em todo celular: o mesmo menu suspenso abre na página, preso ao botão, com o título da seção e o ✓ (D-PROD-564)", () => {
     const aoEscolher = vi.fn();
-    render(<MenuDaTelaNoTopo menu={{ itens, aoEscolher }} />);
+    render(<MenuDaTela menu={{ itens, aoEscolher }} />);
     const botao = screen.getByRole("button", { name: "Mais opções" });
+    expect(botao.getAttribute("aria-haspopup")).toBe("menu");
     fireEvent.click(botao);
     const menu = screen.getByTestId("menu-da-tela-itens");
+    expect(botao.getAttribute("aria-expanded")).toBe("true");
     expect(within(menu).getByText("Ver como")).toBeTruthy();
     const tabela = within(menu).getByRole("menuitemradio", { name: /Tabela/ });
     expect(tabela.getAttribute("aria-checked")).toBe("true");
     expect(within(menu).getByRole("menuitemradio", { name: /Lista/ }).getAttribute("aria-checked")).toBe("false");
     fireEvent.click(within(menu).getByRole("menuitem", { name: /Exportar/ }));
     expect(aoEscolher).toHaveBeenCalledWith("item:export");
+    expect(screen.queryByTestId("menu-da-tela-itens")).toBeNull();
+    // não é mais uma folha: nada de "Concluído"; o Esc fecha sem escolher
+    fireEvent.click(botao);
+    expect(screen.queryByRole("dialog", { name: "Mais opções" })).toBeNull();
+    expect(screen.queryByTestId("folha-concluido")).toBeNull();
+    fireEvent.keyDown(screen.getByTestId("menu-da-tela-itens"), { key: "Escape" });
+    expect(screen.queryByTestId("menu-da-tela-itens")).toBeNull();
+    expect(aoEscolher).toHaveBeenCalledTimes(1);
   });
 
   it("seções: cada grupo em linha vira uma seção; item solto, seção de um item", () => {
@@ -377,20 +471,24 @@ describe("L6 — o desenho e o lugar", () => {
     expect(tokens).toMatch(/\[data-tema="escuro"\]\{[\s\S]*--ds-busca-fundo:rgba\(118,118,128,\.24\);/);
   });
 
-  it("a busca vem antes dos filtros", () => {
-    expect(css).toMatch(/\.mg-shell--join-table > \.mk-v2-linha \{\s*order: 1;/);
-    expect(css).toMatch(/\.b1-fr__faixa--cel:not\(#mk-a\) \{\s*order: 2;/);
+  it("a linha das ferramentas e a barra de pesquisa, no Design System do celular", () => {
+    const d521 = ler("src/styles/ds-celular-d521.css");
+    expect(ler("src/index.css")).toMatch(/@import "\.\/styles\/ds-celular-d521\.css";/);
+    expect(d521).toMatch(/\.cadastro-b1 \.mk-ferr:not\(/);
+    expect(d521).toMatch(/\.mk-ferr__btns:not\(/);
+    // D-PROD-530: a barra em cima do teclado; a folha "Pesquisar" e a pesquisa no topo saíram
+    expect(d521).toMatch(/\.mk-pesquisa-teclado:not\([^)]*\) \{/);
+    expect(d521).not.toMatch(/\.mk-pesquisa__op/);
+    expect(d521).not.toMatch(/mk-busca-topo/);
   });
 
-  it("no cabeçalho do celular os botões da direita ficam na mesma linha, quantos forem", () => {
-    expect(ler("src/styles/base1-design.css")).toMatch(/body\.b1-tela \.mk-mhdr:has\(> \.mk-mhdr__acao\):not\(#mk-padrao\):not\(#mk-a\)\{grid-template-columns:44px minmax\(0, 1fr\);grid-auto-flow:column;grid-auto-columns:auto\}/);
-  });
-
-  it("o Layout põe o '⋯' no cabeçalho do celular, antes da sincronização e do usuário, sem menu do sistema (D-PROD-495)", () => {
+  it("o cabeçalho do celular sem a lupa e sem o ⚡: voltar, título, sincronização e a conta (D-PROD-521)", () => {
     const layout = ler("src/Layout.jsx");
     expect(layout).not.toMatch(/useMenuDoTopo\(/);
-    expect(layout).toMatch(/\{menuDaTela \? <MenuDaTelaNoTopo menu=\{menuDaTela\} \/> : null\}\s*<BotaoSincronizacao \/>\s*\{botaoDaConta\}/);
-    // não aparece com Módulos aberto nem na edição do registro
-    expect(layout).toMatch(/const menuDaTela = !mobileMenuOpen && !mobileRecord\?\.editing && shellMobile\.menu\?\.itens\?\.length/);
+    expect(layout).not.toMatch(/<MenuDaTela/);
+    expect(layout).not.toMatch(/registrarMenuDoTopo/);
+    expect(layout).not.toMatch(/shellMobile\.(menu|busca)/);
+    // D-PROD-568: entre o título e a sincronização, só o botão de ação que a tela publica (ex.: "+" de Atividades).
+    expect(layout).toMatch(/className="mk-mhdr__main"[\s\S]*?<\/button>\s*(?:\{acaoDoTopo\}\s*)?<BotaoSincronizacao \/>\s*\{botaoDaConta\}/);
   });
 });

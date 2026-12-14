@@ -131,6 +131,47 @@ export function escalaDoMapaGoogle() {
 }
 
 /**
+ * D-PROD-567: os controles do Mapa Geral que ficam por cima dos cantos de baixo do mapa (o resumo à esquerda e a
+ * coluna de botões à direita). Cobrem o logo e os termos do Google; a folga do mapa nativo os afasta deles.
+ */
+export const CONTROLES_SOBRE_O_MAPA = ".mk-mapa-resumo, .mk-mapa-dir";
+/** Espaço entre o controle e o logo/termos (px da página). */
+const ESPACO_DO_LOGO = 4;
+/** A folga nunca passa desta fração do mapa (o mapa continua usável com um controle grande). */
+const FOLGA_MAXIMA = 0.4;
+
+/**
+ * D-PROD-567: a folga (`setPadding`) do mapa nativo para o logo e os termos do Google ficarem à vista. Embaixo: a
+ * altura dos controles do lado esquerdo (o logo fica embaixo à esquerda); à direita: a largura dos controles do lado
+ * direito (os termos ficam embaixo à direita). Só contam os controles da metade de baixo do mapa.
+ *
+ * A folga é SIMÉTRICA (em cima = embaixo, à esquerda = à direita): o centro da câmera continua no meio da tela, onde
+ * ficam a mira do editor e a conta das posições dos ícones e dos nomes. Sem mapa à vista (tamanho zero), null.
+ *
+ * @param {{ left: number, top: number, right: number, bottom: number, width: number, height: number }} mapa
+ * @param {Array<{ left: number, top: number, right: number, bottom: number, width: number, height: number }>} controles
+ * @param {number} [escala] `escalaDoMapaGoogle()`: o Android lê em pixels físicos
+ * @returns {{ top: number, bottom: number, left: number, right: number } | null}
+ */
+export function folgaDoLogo(mapa, controles, escala = 1) {
+  if (!mapa || !(mapa.width > 0) || !(mapa.height > 0)) return null;
+  const meioX = mapa.left + mapa.width / 2;
+  const meioY = mapa.top + mapa.height / 2;
+  let embaixo = 0;
+  let direita = 0;
+  for (const r of controles || []) {
+    if (!r || !(r.width > 0) || !(r.height > 0)) continue;
+    // fora do mapa ou na metade de cima: não cobre o logo nem os termos
+    if (r.bottom <= meioY || r.top >= mapa.bottom || r.right <= mapa.left || r.left >= mapa.right) continue;
+    if (r.left < meioX) embaixo = Math.max(embaixo, mapa.bottom - r.top + ESPACO_DO_LOGO);
+    else direita = Math.max(direita, mapa.right - r.left + ESPACO_DO_LOGO);
+  }
+  const vertical = Math.round(Math.min(embaixo, mapa.height * FOLGA_MAXIMA) * escala);
+  const lateral = Math.round(Math.min(direita, mapa.width * FOLGA_MAXIMA) * escala);
+  return { top: vertical, bottom: vertical, left: lateral, right: lateral };
+}
+
+/**
  * Polígonos do Google para as áreas do Mapa Geral. Área sem contorno válido (menos de 3 vértices) fica de fora, como
  * no MapLibre. `tag` = id da área: o toque no polígono devolve a área. A cor é a mesma do MapLibre: a da coloração
  * escolhida ou, sem ela (modo padrão), a cor salva da área, com o mesmo clareamento de 5%, sempre `#rrggbb` (o

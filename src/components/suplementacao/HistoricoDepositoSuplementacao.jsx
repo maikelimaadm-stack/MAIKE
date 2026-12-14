@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { excluirTransferenciaDeposito } from "@/services/suplementacaoHistoricoService";
 import { formatKg } from "./formatters";
+import { formatDateBR } from "@/components/utils/pecuariaUtils";
 import { getMapaCachedData, refreshMapaCacheEntry } from "@/services/mapaCacheService";
 import { CANCELAMENTO_TRANSFERENCIA_DEPOSITO_HABILITADO, MENSAGEM_ESTORNO_SUSPENSO } from "@/domain/estornos/politicaEstorno";
 import { confirmarExclusao } from "@/lib/maikeConfirmar";
@@ -163,7 +164,7 @@ export default function HistoricoDepositoSuplementacao({ deposito }) {
   const contagem = isLoading || falhou ? null : movimentacoes.length;
   const noDialogo = useTituloDoHistorico("Histórico do Depósito", contagem);
   // Fora do diálogo (sem cabeçalho para o título), o título fica na barra.
-  const barra = noDialogo ? null : <h3 className="text-sm font-semibold text-slate-900">{`Histórico do Depósito${contagem != null ? ` (${contagem})` : ""}`}</h3>;
+  const barra = noDialogo ? null : <h3 className="text-sm font-semibold text-[color:var(--ds-texto)]">{`Histórico do Depósito${contagem != null ? ` (${contagem})` : ""}`}</h3>;
 
   if (isLoading) return <MolduraHistorico barra={barra} estado={<EstadoHistorico tipo="carregando" />} />;
 
@@ -172,7 +173,7 @@ export default function HistoricoDepositoSuplementacao({ deposito }) {
   if (movimentacoes.length === 0) return <MolduraHistorico barra={barra} estado={<EstadoHistorico>Nenhum registro encontrado</EstadoHistorico>} />;
 
   const aviso = !CANCELAMENTO_TRANSFERENCIA_DEPOSITO_HABILITADO ? (
-    <div role="note" className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] text-amber-900">{MENSAGEM_ESTORNO_SUSPENSO}</div>
+    <div role="note" className="rounded-[var(--ds-r-campo)] border border-[color:var(--ds-aviso-borda)] bg-[var(--ds-aviso-fundo)] px-2 py-1.5 text-[11px] text-[color:var(--ds-aviso-texto)]">{MENSAGEM_ESTORNO_SUSPENSO}</div>
   ) : null;
 
   return (
@@ -182,10 +183,8 @@ export default function HistoricoDepositoSuplementacao({ deposito }) {
         // D-PROD-301: o que espera envio não está no servidor: corrige-se em "Aguardando envio" no depósito.
         const ehMovimentoDeposito = !movimentacao._aguardandoEnvio && (movimentacao.origem_sistema === "deposito" || movimentacao.exclusao_somente_em === "deposito" || ["transferencia_recebida", "transferencia_enviada"].includes(movimentacao.tipo_detalhado));
 
-        const dataRaw = movimentacao.data_movimentacao || "";
-        const dataDisplay = dataRaw.includes("T")
-          ? dataRaw.split("T")[0].split("-").reverse().join("/")
-          : new Date(dataRaw).toLocaleDateString("pt-BR");
+        // D-PROD-538: o dia pelos números do texto (sem fuso); `new Date("AAAA-MM-DD")` mostrava o dia anterior no Brasil.
+        const dataDisplay = formatDateBR(movimentacao.data_movimentacao);
 
         const destinoLabel = movimentacao.tipo_detalhado === "suplementacao"
           ? "Suplementação"
@@ -220,8 +219,8 @@ export default function HistoricoDepositoSuplementacao({ deposito }) {
             <LinhaHistorico rotulo="Valor total">{moeda(movimentacao.valor_total)}</LinhaHistorico>
             <LinhaHistorico rotulo="Custo médio">{moeda(movimentacao.custo_medio_depois)}</LinhaHistorico>
             {movimentacao.observacoes ? <LinhaHistorico rotulo="Observações">{formatObsKgPtBR(movimentacao.observacoes)}</LinhaHistorico> : null}
-            {CANCELAMENTO_TRANSFERENCIA_DEPOSITO_HABILITADO && index !== 0 && <div className="text-[10px] text-slate-400">Somente o último lançamento pode ser excluído.</div>}
-            {ehNutricao && <div className="text-[10px] text-slate-400">Lançamento de nutrição: consulta apenas; a exclusão é feita no cocho.</div>}
+            {CANCELAMENTO_TRANSFERENCIA_DEPOSITO_HABILITADO && index !== 0 && <div className="text-[length:var(--ds-t-mini)] text-[color:var(--ds-texto-3)]">Somente o último lançamento pode ser excluído.</div>}
+            {ehNutricao && <div className="text-[length:var(--ds-t-mini)] text-[color:var(--ds-texto-3)]">Lançamento de nutrição: consulta apenas; a exclusão é feita no cocho.</div>}
           </CartaoHistorico>
         );
       })}

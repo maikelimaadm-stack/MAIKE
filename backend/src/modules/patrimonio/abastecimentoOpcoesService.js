@@ -23,6 +23,7 @@ import { ehContador, leituraVigente, pisoOperacional, pontoDoCadastro } from './
 import { NATUREZAS_COM_TANQUE, unidadeDoAbastecimento } from './abastecimentoPlano.js';
 import { paginacaoOpcoes, paginarPorNome } from './patrimonioComum.js';
 import { UNIDADES_PRODUTO_TANQUE, unidadeEfetivaDoEstoque } from './patrimonioDominio.js';
+import { locaisComRegistroPorProduto } from '../estoqueFisico/locaisComRegistro.js';
 
 const bemNaoEncontrado = () =>
   new AppError('BEM_PATRIMONIAL_NAO_ENCONTRADO', 'bem patrimonial não encontrado nesta fazenda', { details: { field: 'bem_id', reason: 'bem_inexistente' } });
@@ -259,7 +260,9 @@ export const opcoesProdutosFiltro = async (contexto, query = {}) => {
 };
 
 /**
- * A12: locais ATIVOS com saldo (lotes Disponível > 0) do produto NA empresa.
+ * A12: locais ATIVOS do produto NA empresa. D-PROD-531 (regra do dono para toda lista de depósitos de um produto): os
+ * que têm REGISTRO de estoque do produto (`locaisComRegistroPorProduto`), MESMO COM SALDO ZERO; antes eram só os com
+ * saldo > 0. O saldo mostrado continua o disponível (lotes Disponível), zero quando acabou.
  * `disponivel` está na unidade EFETIVA do estoque (`unidade`: L ou KG; SACO →
  * KG, D-PROD-169); `unidade_principal_estoque` é a do cadastro do Produto.
  */
@@ -274,7 +277,7 @@ export const opcoesLocais = async (contexto, query = {}) => {
     where: { cliente_id: cli, empresa_id: empresaId, produto_id: produto.id, status: 'Disponivel', quantidade_disponivel: { gt: 0 } },
     _sum: { quantidade_disponivel: true },
   });
-  const ids = grupos.map((g) => g.local_estoque_id).filter((v) => typeof v === 'string');
+  const ids = (await locaisComRegistroPorProduto(prisma, cli, empresaId, [produto.id])).get(produto.id) ?? [];
   const locais = ids.length
     ? await prisma.localEstoque.findMany({ where: { cliente_id: cli, id: { in: ids }, ativo: true }, select: { id: true, nome: true } })
     : [];
