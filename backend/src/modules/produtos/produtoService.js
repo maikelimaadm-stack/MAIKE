@@ -755,6 +755,8 @@ export const excluir = async (contexto, id) => {
 
     // D-PROD-288: as conversões são do cadastro (o produto sem lançamento não tem histórico delas): saem junto.
     await tx.produtoUnidadeConversao.deleteMany({ where: { cliente_id: auth.clienteId, produto_id: id } });
+    // D-PROD-578: o ponto de reposição por depósito também é do cadastro: sai junto.
+    await tx.produtoReposicaoLocal.deleteMany({ where: { cliente_id: auth.clienteId, produto_id: id } });
     await excluirProdutoPorId(tx, auth.clienteId, id);
     await registrarEvento(
       contexto,

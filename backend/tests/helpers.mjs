@@ -100,6 +100,8 @@ const ORDEM_DE_LIMPEZA = [
   'empresa',
   // D-PROD-288: as unidades de conversão do produto saem antes dele (FK composta, Restrict).
   'produtoUnidadeConversao',
+  // D-PROD-578: o ponto de reposição por depósito aponta para o produto e o local (RESTRICT): sai antes deles.
+  'produtoReposicaoLocal',
   'produto',
   'localEstoque',
   'categoria',

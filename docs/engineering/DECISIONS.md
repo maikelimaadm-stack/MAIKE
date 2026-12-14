@@ -15098,4 +15098,19 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `backend/tests/estoqueReservas.test.mjs`.
 - **Relatório:** [`MAIKE-ESTOQUE-RESERVA-D577-REPORT.md`](./MAIKE-ESTOQUE-RESERVA-D577-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-578 -->
+## D-PROD-578 — Ponto de reposição por depósito: quanto manter de cada produto em cada depósito e quanto comprar
+
+**Data:** 2026-12-14 · **Origem:** item 3 do plano de estoque aprovado pelo dono depois da D-PROD-574 · **Migration:** `20261226100000_estoque_reposicao_local` — EXPAND (tabela nova; aplicar só com o GO escrito do dono) · **Build novo do app:** não
+
+> **Numeração:** a `main` (`de72739`) indica `Próxima decisão: D-PROD-578`, que é esta; o marcador passa a D-PROD-579. O número não está no `migration.sql`. Conferir de novo antes do merge (regra A5).
+
+- **Decisão (1 — onde fica):** tabela nova `ProdutoReposicaoLocal` (RLS padrão): por empresa, produto e depósito, o ponto de reposição e o estoque máximo opcional. Um registro por par; o `Produto.estoque_minimo` geral continua como está.
+- **Decisão (2 — regra do depósito):** só se configura o par em depósito que já tem o produto (lote no depósito, mesmo com saldo zero). Fora disso, 400 `deposito_sem_o_produto`. O máximo, quando vem, tem que ser maior que o ponto (CHECK no banco e 400 `maximo_menor_ou_igual_ao_ponto`).
+- **Decisão (3 — leitura):** `GET /estoque/reposicao?empresa_id=…` devolve cada par com o saldo do depósito, `pede_reposicao` (saldo ≤ ponto) e `repor` (até o máximo, ou até o ponto quando não há máximo). Filtros `produto_id`, `local_estoque_id` e `so_pedindo`; os que pedem vêm primeiro.
+- **Decisão (4 — gravar):** `PUT /estoque/reposicao` cria ou edita; `DELETE /estoque/reposicao/:id` apaga. Guarda `estoque.ajuste`; auditoria `reposicao_local.criar|editar|excluir`. Excluir o produto ou o depósito apaga as configurações dele.
+- **Decisão (5 — barreira):** EXPAND só com tabela nova; entra em `MIGRATIONS_APROVADAS`, `DO_RLS_APROVADOS` e nas colunas exigidas do preflight.
+- **Fora:** a tela (web, iPhone e Android) vem na PR visual separada.
+- **Testes:** `backend/tests/estoqueReposicao.test.mjs` e as listas de migrations dos testes de barreira.
+- **Relatório:** [`MAIKE-ESTOQUE-REPOSICAO-D578-REPORT.md`](./MAIKE-ESTOQUE-REPOSICAO-D578-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-579 -->

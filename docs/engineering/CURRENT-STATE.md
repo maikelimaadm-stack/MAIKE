@@ -58,6 +58,14 @@ rollout pausado **D-PROD-41**)
 - Igual no app e no site (R14) e no iPhone e no Android (R15). Sem build novo.
 - Decisão: D-PROD-561. Relatório: [`MAIKE-ATIVIDADES-SEM-AREAS-VISUAL-D561-REPORT.md`](./MAIKE-ATIVIDADES-SEM-AREAS-VISUAL-D561-REPORT.md).
 
+## Missão ativa (2026-12-14) — MAIKE-ESTOQUE-REPOSICAO: ponto de reposição por depósito (D-PROD-578)
+
+- Branch `claude/estoque-reposicao-deposito`. Só configuração: banco, servidor, testes e documentos.
+- **Migration `20261226100000_estoque_reposicao_local`:** EXPAND com a tabela `ProdutoReposicaoLocal`. Aplicar só com o GO escrito do dono.
+- `GET/PUT /estoque/reposicao` e `DELETE /estoque/reposicao/:id`: ponto e máximo por produto e depósito, só em depósito que tem o produto; a lista diz quem pede reposição e quanto repor.
+- A tela vem numa PR visual separada. Igual no app e no site (R14) e no iPhone e no Android (R15). Sem build novo.
+- Decisão: D-PROD-578. Relatório: [`MAIKE-ESTOQUE-REPOSICAO-D578-REPORT.md`](./MAIKE-ESTOQUE-REPOSICAO-D578-REPORT.md).
+
 ## Missão ativa (2026-12-14) — MAIKE-ESTOQUE-RESERVA: reserva de insumos pelo planejamento das atividades (D-PROD-577)
 
 - Branch `claude/estoque-reserva-insumos`. Só configuração: servidor, testes e documentos. Sem migration.

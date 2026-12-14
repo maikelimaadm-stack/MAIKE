@@ -248,6 +248,9 @@ export const COLUNAS_EXIGIDAS = Object.freeze([
   ['Empresa', 'visualizacao_rebanho'],
   ['PosicaoRebanho', 'lote_operacional_id'],
   ['CADANIMAIS', 'lote_operacional_id'],
+  // D-PROD-578 (ponto de reposição por depósito): a exclusão de produto e a de depósito apagam a configuração de
+  // reposição; sem a migration `20261226100000_estoque_reposicao_local`, excluir e `/estoque/reposicao` respondem 500.
+  ['ProdutoReposicaoLocal', 'ponto_reposicao'],
 ]);
 
 /**

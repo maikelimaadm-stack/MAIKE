@@ -178,6 +178,7 @@ const COLUNAS_OK = [
   { table_name: 'LoteOperacional', column_name: 'nome_normalizado' },
   { table_name: 'PosicaoRebanho', column_name: 'lote_operacional_id' },
   { table_name: 'CADANIMAIS', column_name: 'lote_operacional_id' },
+  { table_name: 'ProdutoReposicaoLocal', column_name: 'ponto_reposicao' },
   { table_name: 'Empresa', column_name: 'visualizacao_rebanho' },
 ];
 const TABELAS_OK = TABELAS_PROTEGIDAS.map((tabela) => ({ tabela, rls: true }));

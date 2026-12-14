@@ -207,6 +207,8 @@ export const excluir = async (contexto, id) => {
       throw localEstoqueDeleteBlocked(motivo, { details: { id } });
     }
 
+    // D-PROD-578: o ponto de reposição dos produtos neste depósito é do cadastro: sai junto.
+    await tx.produtoReposicaoLocal.deleteMany({ where: { cliente_id: auth.clienteId, local_estoque_id: id } });
     await excluirLocalPorId(tx, auth.clienteId, id);
     await registrarEvento(
       contexto,
