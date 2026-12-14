@@ -17,6 +17,9 @@
  * pesquisa do sistema; sem ela vale a regra da lista longa (os seletores não a mandam: D-PROD-494). Só o app que anuncia o recurso `chave` desenha a chave
  * (`listaComChaveDisponivel`): quem a usa pergunta antes e, sem ela, fica com a chave da página.
  *
+ * D-PROD-571 — cada abertura leva uma `sessao`: abrir, atualizar, fechar e os avisos do sistema vêm com ela, e o
+ * sistema ignora comando (e a página ignora aviso) de uma abertura que já acabou.
+ *
  * Este arquivo não pergunta pela plataforma: quem sabe se o app instalado traz a lista é `abasNativasIos.js`.
  */
 import { isValidElement, useEffect, useRef, useState } from "react";
@@ -28,6 +31,7 @@ import {
   fecharListaNativa,
   listaComChaveDisponivel,
   listaDoSistemaDisponivel,
+  novaSessaoNativa,
   ouvirListaNativa,
 } from "./abasNativasIos.js";
 
@@ -153,6 +157,8 @@ export function useListaDoSistema(p) {
   const noSistema = aberta && !falhou && listaDoSistemaDisponivel();
   /** O que o sistema já tem (para só mandar o que mudou). */
   const enviado = useRef({ opcoes: "", marcados: "", estado: "" });
+  /** D-PROD-571 — a sessão da abertura no sistema agora. */
+  const sessaoRef = useRef(/** @type {string | null} */ (null));
 
   // Fechou: a próxima abertura tenta o sistema de novo.
   useEffect(() => {
@@ -165,7 +171,9 @@ export function useListaDoSistema(p) {
     /** @type {null | (() => void)} */
     let semOuvir = null;
     const agora = () => ref.current;
-    const descricao = descreverLista(agora());
+    const sessao = novaSessaoNativa();
+    sessaoRef.current = sessao;
+    const descricao = { ...descreverLista(agora()), sessao };
     enviado.current = {
       opcoes: JSON.stringify(descricao.opcoes),
       marcados: JSON.stringify(descricao.marcados),
@@ -192,6 +200,7 @@ export function useListaDoSistema(p) {
       aoChavear: (id, ligado) => {
         if (vivo) agora().aoChavear?.(id, ligado);
       },
+      sessao,
     })
       .then((desliga) => {
         if (vivo) semOuvir = desliga;
@@ -201,7 +210,7 @@ export function useListaDoSistema(p) {
 
     abrirListaNativa(descricao)
       .then((/** @type {any} */ r) => {
-        if (!vivo) return;
+        if (!vivo || (typeof r?.sessao === "string" && r.sessao !== sessao)) return;
         const a = agora();
         if (r?.limpou) a.aoLimpar?.();
         else if (r?.acao) a.aoAcao?.(String(r.termo || ""));
@@ -215,8 +224,9 @@ export function useListaDoSistema(p) {
 
     return () => {
       vivo = false;
+      if (sessaoRef.current === sessao) sessaoRef.current = null;
       semOuvir?.();
-      fecharListaNativa().catch(calado);
+      fecharListaNativa(sessao).catch(calado);
     };
   }, [noSistema]);
 
@@ -245,6 +255,7 @@ export function useListaDoSistema(p) {
     }
     if (!Object.keys(troca).length) return;
     enviado.current = descricaoViva;
+    if (sessaoRef.current) troca.sessao = sessaoRef.current;
     atualizarListaNativa(troca).catch(calado);
   }, [noSistema, chaveViva]);
 

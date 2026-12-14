@@ -165,6 +165,12 @@ final class MenuDoBotao: UITableViewController, UIPopoverPresentationControllerD
         responder(nil)
     }
 
+    /// D-PROD-571 — fecha sem escolha (a página saiu da tela).
+    func fecharPelaPagina() {
+        responder(nil)
+        dismiss(animated: PoliticaMotionNativa.animar)
+    }
+
     private func responder(_ id: String?) {
         guard !respondeu else { return }
         respondeu = true
