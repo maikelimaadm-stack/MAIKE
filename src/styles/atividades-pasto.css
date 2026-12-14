@@ -1,0 +1,43 @@
+/* Atividades do pasto: seções no mesmo desenho (título pequeno em caixa alta, cartões brancos com borda leve). */
+.mk-atv-pasto { display: flex; flex-direction: column; gap: 20px; padding: 12px 0 0; }
+.mk-atv-pasto .mk-al:not(#mk-padrao) { padding-top: 0; }
+
+/* Detalhes da área: um cartão como os demais. */
+.mk-atv-pasto > .mk-dp-area-organizada {
+  margin: 0 12px;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.mk-atv-pasto > .mk-dp-area-organizada > * { margin: 0; border-radius: 12px; box-shadow: 0 2px 3px rgba(20, 20, 19, 0.07); }
+
+/* Cartões (Em andamento e avisos vazios): sem a sombra/borda cheia herdada, título igual aos grupos. */
+.mk-atv-pasto .mk-lt__cartao:not(#mk-padrao) {
+  margin: 0 12px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.mk-atv-pasto .mk-lt__cartao-cab:not(#mk-padrao) { margin: 0; padding: 0 2px 8px; }
+.mk-atv-pasto .mk-lt__cartao .mk-mv__card-tit {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--mkq-64748b, var(--ds-texto-2));
+}
+.mk-atv-pasto .mk-lt__cartao-corpo {
+  padding: 4px 16px;
+  background: var(--ds-superficie);
+  border-radius: 12px;
+  box-shadow: 0 2px 3px rgba(20, 20, 19, 0.07);
+}
+.mk-atv-pasto .mk-lt__cartao-corpo > :only-child:not(.mk-ati__aberto) { padding: 10px 0; color: var(--ds-texto-2); }
+
+/* Linha em andamento: botões compactos e iguais. */
+.mk-atv-pasto .mk-ati__aberto { padding: 12px 0; }
+.mk-atv-pasto .mk-ati__aberto-acoes .tb-btn { min-width: 96px; border-radius: 999px; justify-content: center; text-align: center; }
+
+/* Grupos de quadros: mesma distância entre seções. */
+.mk-atv-pasto .mk-al { gap: 20px; }

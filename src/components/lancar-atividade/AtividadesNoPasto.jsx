@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { CalendarCheck, History, Plus, Sprout } from "lucide-react";
 import "@/styles/lancar-atividade.css";
+import "@/styles/atividades-pasto.css";
 import AcoesDoLote from "@/components/mapa/AcoesDoLote";
 import CascaDetalhe from "@/components/mapa/detalhes-lote/CascaDetalhe";
 import { RodapeBotoes, RodapePilulas } from "@/components/mapa/detalhes-lote/blocos";
@@ -171,6 +172,7 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
         rodape={permissoes.lancar ? <RodapePilulas itens={[{ chave: "nova", rotulo: "Nova atividade", icone: Plus, principal: true, onClick: () => ir("nova", "empurrar"), testId: "atividade-botao-nova" }]} rotulo="Ações do pasto" /> : null}
         data-testid="atividade-tela-quadros"
       >
+        <div className="mk-atv-pasto">
         <AbaDetalhesDaArea area={area} />
         {dados.carregandoProcessos ? <Nota>Lendo o planejamento…</Nota> : null}
         {dados.falhouLancadas ? <ErroDeLeitura texto="Não deu para ler as atividades. Confira a internet." onTentarDeNovo={dados.tentarDeNovo} /> : null}
@@ -185,6 +187,7 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
           <Cartao titulo="Do planejamento" testId="atividade-planejamento-vazio"><Nota>Nenhuma etapa planejada para este pasto.</Nota></Cartao>
         ) : null}
         <AcoesDoLote grupos={grupos} />
+        </div>
       </CascaDetalhe>
       {lancamentoAberto}
     </>
