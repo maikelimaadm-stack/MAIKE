@@ -15084,4 +15084,18 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `backend/tests/estoqueEntradaDespesas.test.mjs` e as listas de migrations dos testes de barreira.
 - **Relatório:** [`MAIKE-ESTOQUE-ENTRADA-DESPESAS-D576-REPORT.md`](./MAIKE-ESTOQUE-ENTRADA-DESPESAS-D576-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-577 -->
+## D-PROD-577 — Reserva de insumos pelo planejamento das atividades (somente leitura)
+
+**Data:** 2026-12-14 · **Origem:** item 2 do plano de estoque aprovado pelo dono depois da D-PROD-576 · **Migration:** nenhuma · **Build novo do app:** não
+
+> **Numeração:** a `main` (`b4facd8`) indica `Próxima decisão: D-PROD-577`, que é esta; o marcador passa a D-PROD-578. Conferir de novo antes do merge (regra A5).
+
+- **Decisão (1 — conta):** a reserva de um produto é o que falta gastar nas etapas em aberto (`PENDENTE` ou `EM_ANDAMENTO`, vazia = `PENDENTE`) dos processos `ABERTO` da fazenda: dose por ha × área trabalhada, levada à unidade de estoque pela mesma conversão do lançamento, menos a quantidade das linhas de produto em vigor dos apontamentos não excluídos da etapa. Nunca abaixo de zero.
+- **Decisão (2 — disponível):** o planejamento não escolhe depósito, então a reserva é do produto na fazenda. Disponível = saldo da fazenda (camadas disponíveis dos depósitos dela) − reservado; `falta` diz quanto vai faltar.
+- **Decisão (3 — rota):** `GET /estoque/reservas?empresa_id=…[&produto_id=…][&ate=AAAA-MM-DD]`, guarda `estoque.ver`. `ate` corta pela data prevista do andamento (a mesma da tela do planejamento). Itens ordenados pela falta, maior primeiro.
+- **Decisão (4 — conversão perdida):** dose numa unidade que não converte mais fica fora da conta e volta com `sem_conversao: true`, para a tela avisar.
+- **Fora:** nada é gravado nem bloqueado; a tela (web, iPhone e Android) vem numa PR visual separada.
+- **Testes:** `backend/tests/estoqueReservas.test.mjs`.
+- **Relatório:** [`MAIKE-ESTOQUE-RESERVA-D577-REPORT.md`](./MAIKE-ESTOQUE-RESERVA-D577-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-578 -->

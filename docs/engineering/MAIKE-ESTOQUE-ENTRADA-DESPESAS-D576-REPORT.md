@@ -28,7 +28,7 @@ Item 1 do plano de estoque aprovado pelo dono: ratear frete, seguro, imposto e d
 | `backend/src/modules/estoqueEntradas/entradaEstoqueService.js` | gravar, editar e reavaliar as despesas |
 | `backend/src/modules/estoqueRecalculo/estoqueExclusaoRecalculo.js`, `estoqueReplay.js` | reavaliação do custo de entradas já gravadas |
 | `scripts/deploy/premergeMigrateLib.mjs` | checksum e hash do bloco RLS |
-| `scripts/ops/sql-editor/*.sql` | tabela nova nas listas (116 tabelas) |
+| `scripts/ops/sql-editor/*.sql` | tabela nova nas listas (117 tabelas, com a do lote operacional) |
 | `backend/tests/estoqueEntradaDespesas.test.mjs` | testes novos |
 
 ## Fora desta missão

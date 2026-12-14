@@ -58,6 +58,13 @@ rollout pausado **D-PROD-41**)
 - Igual no app e no site (R14) e no iPhone e no Android (R15). Sem build novo.
 - Decisão: D-PROD-561. Relatório: [`MAIKE-ATIVIDADES-SEM-AREAS-VISUAL-D561-REPORT.md`](./MAIKE-ATIVIDADES-SEM-AREAS-VISUAL-D561-REPORT.md).
 
+## Missão ativa (2026-12-14) — MAIKE-ESTOQUE-RESERVA: reserva de insumos pelo planejamento das atividades (D-PROD-577)
+
+- Branch `claude/estoque-reserva-insumos`. Só configuração: servidor, testes e documentos. Sem migration.
+- `GET /estoque/reservas`: por produto, saldo da fazenda, reservado pelas etapas em aberto, disponível e falta.
+- A tela vem numa PR visual separada. Igual no app e no site (R14) e no iPhone e no Android (R15). Sem build novo.
+- Decisão: D-PROD-577. Relatório: [`MAIKE-ESTOQUE-RESERVA-D577-REPORT.md`](./MAIKE-ESTOQUE-RESERVA-D577-REPORT.md).
+
 ## Missão ativa (2026-12-14) — MAIKE-ESTOQUE-ENTRADA-DESPESAS: rateio de frete, seguro, imposto e descarga no custo da entrada (D-PROD-576)
 
 - Branch `claude/estoque-entrada-rateio-despesas`. Só configuração: banco, servidor, testes e documentos.

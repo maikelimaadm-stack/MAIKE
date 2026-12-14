@@ -17,6 +17,7 @@
  *  GET /estoque/opcoes/produtos     filtro de produto (por nome, keyset)
  *  GET /estoque/opcoes/locais       filtro de depósito (por nome, keyset)
  *  GET /estoque/relatorio/estoque-atual  relatório do estoque atual por categoria, com o cabeçalho da empresa (D-PROD-386)
+ *  GET /estoque/reservas            reserva de insumos pelo planejamento: saldo, reservado e disponível por produto (D-PROD-577)
  *
  * Entrada/ajuste (escrita) NÃO existem aqui: a chave futura é uma ação extra da
  * mesma tela (`entrada`/`ajuste`, D-PROD-255), separada de `visualizar`.
@@ -27,6 +28,7 @@ import { LIMITE_MAXIMO, LIMITE_PADRAO } from '../../shared/pagination/keysetCurs
 import { LIMITE_OPCOES_MAXIMO, LIMITE_OPCOES_PADRAO } from '../patrimonio/patrimonioComum.js';
 import { TAMANHO_MAXIMO_CURSOR } from './estoqueConsultaCursor.js';
 import { documentos, lotesDisponiveis, movimento, movimentos, opcoesLocais, opcoesProdutos, relatorioEstoqueAtual, saldo } from './estoqueConsultaService.js';
+import { reservas } from './estoqueReservas.js';
 
 const ID = { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' };
 const DIA = { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' };
@@ -105,6 +107,16 @@ const RELATORIO = {
   },
 };
 
+/** D-PROD-577: reserva de insumos pelo planejamento (só a fazenda; produto e data limite opcionais). */
+const RESERVAS = {
+  querystring: {
+    type: 'object',
+    required: ['empresa_id'],
+    additionalProperties: false,
+    properties: { empresa_id: ID, produto_id: ID, ate: DIA },
+  },
+};
+
 /** @param {import('fastify').FastifyInstance} app */
 export const registrarEstoqueConsultaRoutes = async (app) => {
   const guarda = { onRequest: [app.autenticar], preHandler: [GUARDAS.estoque.ver] };
@@ -151,5 +163,11 @@ export const registrarEstoqueConsultaRoutes = async (app) => {
   app.get('/estoque/relatorio/estoque-atual', { ...guarda, schema: RELATORIO }, async (request) => {
     exigirAuthContext(request.contexto.auth);
     return relatorioEstoqueAtual(request.contexto, /** @type {any} */ (request.query));
+  });
+
+  // D-PROD-577: a reserva de insumos pelo planejamento (o que as etapas em aberto ainda vão gastar).
+  app.get('/estoque/reservas', { ...guarda, schema: RESERVAS }, async (request) => {
+    exigirAuthContext(request.contexto.auth);
+    return reservas(request.contexto, /** @type {any} */ (request.query));
   });
 };
