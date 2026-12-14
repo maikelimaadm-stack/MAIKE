@@ -1,6 +1,7 @@
 import React from "react";
 import { IconeCulturaForragem } from "@/components/mapa/IconesManejo";
 import { Cartao, Celula, Chip, Grade } from "@/components/mapa/detalhes-lote/blocos";
+import EmAndamentoDaArea from "./EmAndamentoDaArea";
 
 import "@/styles/mk-dp-detalhes-v13.css";
 import "@/styles/mk-dp-area-v13.css";
@@ -29,12 +30,13 @@ export const tipoDaAreaTexto = (area) => {
   return "Pasto";
 };
 
-/** @param {{ area: any, ocupada?: boolean | null }} props */
-export default function AbaDetalhesDaArea({ area, ocupada = null }) {
+/** @param {{ area: any, ocupada?: boolean | null, emAndamento?: { planejamento: any[], avulsos: any[], total: number } | null, onVerAtividades?: ((item: any) => void) | null }} props */
+export default function AbaDetalhesDaArea({ area, ocupada = null, emAndamento = null, onVerAtividades = null }) {
   const cultura = texto(area.tipo_cultura) !== "Infraestrutura" ? texto(area.cultura?.nome || area.tipo_pastagem) : "";
   const situacao = ocupada === null ? null : ocupada ? "OCUPADO" : "VAZIO";
   return (
     <div className="mk-dp-area-organizada mk-dp-d13">
+      {onVerAtividades ? <EmAndamentoDaArea itens={/** @type {any} */ (emAndamento)} onAbrir={onVerAtividades} /> : null}
       <Cartao
         icone={IconeCulturaForragem}
         titulo={cultura || area.nome}

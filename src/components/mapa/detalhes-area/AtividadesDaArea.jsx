@@ -3,7 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useEmpresaRealSelecionadaId } from "@/hooks/useGestaoSessao";
 import { hojeNoFuso } from "@/lib/diaCivil";
 import { agruparEtapasPendentes, pendentesDoPasto } from "@/domain/atividades/lancarAtividadeLogica";
-import { listarProcessosArea } from "@/services/tarefaCadastroService";
+import { emAndamentoDoPasto } from "@/domain/atividades/atividadesEmAndamento";
+import { listarAvulsos, listarProcessosArea } from "@/services/tarefaCadastroService";
 import AtividadesNoPasto from "@/components/lancar-atividade/AtividadesNoPasto";
 import { RAIZ_ATIVIDADES, useLancarAtividadeDados } from "@/components/lancar-atividade/useLancarAtividadeDados";
 
@@ -36,4 +37,32 @@ export function usePendentesDoPasto(areaId, ligado) {
   });
   const grupos = pendentesDoPasto(agruparEtapasPendentes(Array.isArray(processos) ? processos : [], hojeNoFuso(null) || ""), areaId);
   return { pendentes: grupos.atrasadas.length + grupos.hoje.length + grupos.proximas.length, atrasada: grupos.atrasadas.length > 0 };
+}
+
+/**
+ * O que está EM ANDAMENTO no pasto (D-PROD-573), pelas mesmas consultas em cache da tela Atividades: as etapas
+ * começadas do planejamento dele e os avulsos abertos nele. Só lê com `ligado` (quem pode ver as atividades).
+ * @param {string|number} areaId @param {boolean} ligado
+ * @returns {{ planejamento: any[], avulsos: any[], total: number }}
+ */
+export function useEmAndamentoDoPasto(areaId, ligado) {
+  const empresaId = useEmpresaRealSelecionadaId();
+  const fazenda = empresaId ? String(empresaId) : "";
+  const pode = Boolean(ligado && fazenda && areaId);
+  const { data: processos = [] } = useQuery({
+    queryKey: [RAIZ_ATIVIDADES, "processos", fazenda],
+    queryFn: () => listarProcessosArea(fazenda),
+    enabled: pode,
+    retry: false,
+  });
+  const { data: avulsos = [] } = useQuery({
+    queryKey: [RAIZ_ATIVIDADES, "avulsos", fazenda],
+    queryFn: () => listarAvulsos({ empresaId: fazenda }),
+    enabled: pode,
+    retry: false,
+  });
+  return React.useMemo(
+    () => emAndamentoDoPasto(Array.isArray(processos) ? processos : [], Array.isArray(avulsos) ? avulsos : [], areaId),
+    [processos, avulsos, areaId],
+  );
 }

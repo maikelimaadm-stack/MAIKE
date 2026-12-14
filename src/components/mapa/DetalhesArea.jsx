@@ -9,7 +9,7 @@ import CascaDetalhe from "./detalhes-lote/CascaDetalhe";
 import AbaDetalhesDaArea from "./detalhes-area/AbaDetalhesDaArea";
 import PainelForragemArea from "@/components/pastagem/PainelForragemArea";
 import { Abas, RodapePilulas, idsDaAba } from "./detalhes-lote/blocos";
-import AtividadesDaArea, { usePendentesDoPasto } from "./detalhes-area/AtividadesDaArea";
+import AtividadesDaArea, { useEmAndamentoDoPasto, usePendentesDoPasto } from "./detalhes-area/AtividadesDaArea";
 
 /**
  * Detalhes da área no Mapa Geral (D-PROD-94a, D-PROD-220, D-PROD-254), no desenho do Detalhes do Lote: cabeçalho com o
@@ -38,6 +38,8 @@ export default function DetalhesArea({ area, permissions, setorNome = "", ocupad
   const [completoAberto, setCompletoAberto] = React.useState(false);
   const [telaAtividades, setTelaAtividades] = React.useState(false);
   const pendentes = usePendentesDoPasto(area?.id ?? "", podeAtividades && Boolean(area?.id));
+  // D-PROD-573: o que está em andamento no pasto aparece já nos Detalhes, assim que a área é tocada.
+  const emAndamento = useEmAndamentoDoPasto(area?.id ?? "", podeAtividades && Boolean(area?.id));
 
   if (!area?.id) return null;
 
@@ -110,7 +112,22 @@ export default function DetalhesArea({ area, permissions, setorNome = "", ocupad
   let corpo;
   if (abaAtual === "forragem") corpo = <PainelForragemArea area={area} />;
   else if (abaAtual === "abate") corpo = <HistoricoAbateCurral areaId={area.id} />;
-  else corpo = <AbaDetalhesDaArea area={area} ocupada={ocupada} />;
+  else
+    corpo = (
+      <AbaDetalhesDaArea
+        area={area}
+        ocupada={ocupada}
+        emAndamento={emAndamento}
+        onVerAtividades={
+          podeAtividades
+            ? () => {
+                setAnim("empurrar");
+                setTelaAtividades(true);
+              }
+            : null
+        }
+      />
+    );
 
   return (
     <>

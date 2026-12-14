@@ -11,6 +11,8 @@ import { historicoDeLancamentos, pendentesDoPasto } from "@/domain/atividades/la
 import { lancamentoDeEdicao, lancamentoDoPlanejamento, lancamentoSemPlanejamento } from "@/components/lancar-atividade/montarLancamento";
 import { permissoesDoLancamento, usePermissoesDeAtividade } from "@/components/lancar-atividade/useEstoqueDaAtividade";
 import ErroDeLeitura from "@/components/lancar-atividade/ErroDeLeitura";
+import EmAndamento from "@/components/lancar-atividade/EmAndamento";
+import { emAndamentoDoPasto } from "@/domain/atividades/atividadesEmAndamento";
 import { confirmarExclusao } from "@/lib/maikeConfirmar";
 import TelaLancarAtividade from "@/components/lancar-atividade/TelaLancarAtividade";
 import ListaDeLancadas, { DetalheDaLancada } from "@/components/lancar-atividade/ListaDeLancadas";
@@ -40,13 +42,34 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
     [dados.processos, dados.avulsos, areaId],
   );
   const pendentes = pendentesDoPasto(dados.grupos, areaId);
-  const etapas = [...pendentes.atrasadas, ...pendentes.hoje, ...pendentes.proximas];
+  // D-PROD-573: o que está em andamento neste pasto vem no topo, com Continuar e Finalizar.
+  const emAndamento = useMemo(() => emAndamentoDoPasto(dados.processos, dados.avulsos, areaId), [dados.processos, dados.avulsos, areaId]);
+  const comecadas = useMemo(() => new Set(emAndamento.planejamento.map((i) => i.chave)), [emAndamento]);
+  const etapas = [...pendentes.atrasadas, ...pendentes.hoje, ...pendentes.proximas].filter((i) => !comecadas.has(i.chave));
   const ir = (/** @type {"quadros" | "lancadas" | { lancada: any }} */ t, /** @type {"empurrar" | "voltar"} */ a) => {
     setAnim(a);
     setTela(t);
   };
   const nome = area.nome || "";
   const lancamentoAberto = lancamento ? <TelaLancarAtividade lancamento={lancamento} dados={dados} fazenda={fazenda} onFechar={() => setLancamento(null)} /> : null;
+  /** Continuar (D-PROD-573): reabre o lançamento da etapa ou do avulso, com o pasto e o tipo. @param {any} item */
+  const continuarEmAndamento = (item) => {
+    if (item.origem === "planejamento") {
+      setLancamento(lancamentoDoPlanejamento(item, hoje));
+      return;
+    }
+    const tipo = (dados.tipos ?? []).find((/** @type {any} */ t) => String(t.id) === String(item.tipo_atividade_id));
+    if (!tipo) return;
+    setLancamento(lancamentoSemPlanejamento({ area: { id: areaId, nome, tamanho_hectares: /** @type {any} */ (area).tamanho_hectares }, tipo, onde: "com_areas" }, dados.avulsos, hoje));
+  };
+  /** Finalizar (D-PROD-573): a etapa abre com "Terminou a etapa"; o avulso é marcado como finalizado. @param {any} item */
+  const finalizarEmAndamento = (item) => {
+    if (item.origem === "planejamento") {
+      setLancamento({ ...lancamentoDoPlanejamento(item, hoje), terminou: true });
+      return;
+    }
+    dados.finalizar.mutate(item.ids);
+  };
 
   if (tela !== "quadros" && typeof tela === "object") {
     return (
@@ -130,6 +153,9 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
       <CascaDetalhe titulo="Atividades" sub={nome} onVoltar={onSair} corpo="lista" chaveTela="atividades" anim={anim} data-testid="atividade-tela-quadros">
         {dados.carregandoProcessos ? <Nota>Lendo o planejamento…</Nota> : null}
         {dados.falhouLancadas ? <ErroDeLeitura texto="Não deu para ler as atividades. Confira a internet." onTentarDeNovo={dados.tentarDeNovo} /> : null}
+        {permissoes.lancar ? (
+          <EmAndamento itens={emAndamento} onContinuar={continuarEmAndamento} onFinalizar={finalizarEmAndamento} finalizando={dados.finalizar.isPending} />
+        ) : null}
         <AcoesDoLote grupos={grupos} />
       </CascaDetalhe>
       {lancamentoAberto}

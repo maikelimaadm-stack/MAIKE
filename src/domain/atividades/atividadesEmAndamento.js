@@ -74,3 +74,18 @@ export const atividadesEmAndamento = (processos, avulsos) => {
   const abertos = avulsosEmAndamento(avulsos);
   return { planejamento, avulsos: abertos, total: planejamento.length + abertos.length };
 };
+
+/**
+ * O que está em andamento em UM pasto: as etapas começadas do planejamento daquele pasto e os avulsos abertos nele.
+ * É o que o toque na área mostra (Detalhes da Área e Atividades do pasto).
+ * @param {any[]} processos @param {any[]} avulsos @param {string|number} areaId
+ * @returns {{ planejamento: any[], avulsos: any[], total: number }}
+ */
+export const emAndamentoDoPasto = (processos, avulsos, areaId) => {
+  const tudo = atividadesEmAndamento(processos, avulsos);
+  /** @param {unknown} id */
+  const doPasto = (id) => String(id ?? "") === String(areaId);
+  const planejamento = tudo.planejamento.filter((i) => doPasto(i.processo?.area_id));
+  const abertos = tudo.avulsos.filter((i) => doPasto(i.area_id));
+  return { planejamento, avulsos: abertos, total: planejamento.length + abertos.length };
+};
