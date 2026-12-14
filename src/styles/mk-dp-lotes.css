@@ -520,3 +520,17 @@
 .mk-dp .mk-dp-l13__aviso-ident {
   margin: 6px 0 0;
 }
+
+/* MAIKE-REBANHO-LOTES-01: seções agrupadas por lote / categoria / identificador na Vista Resumo */
+.mk-dp .mk-dp-resumo-grupos {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mk-dp .mk-dp-resumo-pasto-total {
+  margin: 2px 2px 0;
+  color: var(--ds-texto-2);
+  font-size: 12px;
+  font-weight: 600;
+}

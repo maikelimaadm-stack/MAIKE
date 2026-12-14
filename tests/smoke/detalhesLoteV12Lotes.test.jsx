@@ -304,7 +304,7 @@ describe("aba Lotes › Lote", () => {
     expect(within(painel).getAllByText("Peso médio (kg)")).toHaveLength(1);
     expect(within(painel).queryByText("Sexo", { exact: true })).toBeNull();
     expect(within(painel).queryByText("Categoria", { exact: true })).toBeNull();
-    expect(Object.keys(grade(ident))).toEqual(["Sist. Rep.", "Identificador", "Sigla", "Entrada", "Cat. de manejo"]);
+    expect(Object.keys(grade(ident))).toEqual(["Lote", "Sist. Rep.", "Identificador", "Sigla", "Entrada", "Cat. de manejo"]);
     expect(grade(ident)).toMatchObject({ Identificador: "VERMELHO", "Cat. de manejo": "CRIA" });
     const identificador = [...ident.querySelectorAll(".mk-dp-l13__c")].find((c) => c.querySelector("dt").textContent === "Identificador");
     expect(identificador.querySelector(".mk-dp-bolinha").style.background).toBe("rgb(239, 68, 68)");
@@ -508,7 +508,7 @@ describe("Configurar tabela", () => {
     expect(document.querySelector(".mk-dp-info").textContent).toBe("Marque as colunas que a tabela mostra.As colunas ficam agrupadas por seção: Alertas, Lotação, Pesagem e Identificação.");
     expect(screen.getByRole("searchbox", { name: "Filtrar colunas" }).getAttribute("placeholder")).toBe("Filtrar");
     const grupos = [...document.querySelectorAll(".mk-dp-grupo")].map((g) => [g.getAttribute("aria-label"), g.querySelector(".mk-dp-grupo__n").textContent]);
-    expect(grupos).toEqual([["Alertas", "3/3"], ["Lotação", "10/10"], ["Pesagem", "15/15"], ["Identificação", "0/6"]]);
+    expect(grupos).toEqual([["Alertas", "3/3"], ["Lotação", "10/10"], ["Pesagem", "15/15"], ["Identificação", "0/7"]]);
     const rodape = document.querySelector(".mk-dp__rodape");
     expect([...rodape.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Redefinir", "Aplicar"]);
     expect(rodape.querySelector(".mk-dp-rodape--pilulas")).toBeNull();

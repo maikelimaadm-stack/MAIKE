@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { listarCategoriasManejoDaEmpresa } from "@/services/categoriaManejoService";
 import { useDataDoManejo, conferirDataDoManejo } from "@/components/lotes/hojeDaFazenda";
 import { LancLoteForm, LancLoteRodape, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
-import { agruparPorCategoria, CardData, LinhaCategoria, Resumo } from "@/components/lotes/LancLotePadrao";
+import { agruparPorCategoria, idsDosGrupos, minDataDosLotes, CardData, LinhaCategoria, Resumo } from "@/components/lotes/LancLotePadrao";
 import B1Select from "@/components/cadastro/base1/B1Select";
 import LancField from "@/components/cadastro/base1/LancField";
 import { notifyWarning } from "@/lib/maikeNotify";
@@ -89,6 +89,7 @@ export default function FormularioMudancaCategoria({ lote, onSubmit, onCancel })
       await onSubmit({
         data_mudanca: data,
         observacoes: "",
+        lotes_selecionados: idsDosGrupos(conferido.validos.map((v) => v.grupo)),
         mudancas: conferido.validos.map(({ grupo: g, quantidade }) => {
           const cm = categoriasManejo.find((c) => String(c.id) === linhas[g.chave].para);
           const nova = categoriaOficialDaCategoriaManejo(cm);
@@ -117,7 +118,7 @@ export default function FormularioMudancaCategoria({ lote, onSubmit, onCancel })
 
   return (
     <LancLoteForm onSubmit={handleSubmit}>
-      <CardData rotulo="Data da Mudança" value={data} onChange={setData} max={hoje} />
+      <CardData rotulo="Data da Mudança" value={data} onChange={setData} min={minDataDosLotes(grupos.flatMap((g) => g.lotes))} max={hoje} />
       <section className="mk-mv__card mk-mv__cats" data-testid="mudanca-categorias">
         <div className="mk-mv__card-tit">Categorias</div>
         {grupos.map((g) => {

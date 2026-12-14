@@ -200,3 +200,11 @@ html[data-tema="escuro"] body.b1-tela:not(#mk-padrao):not(#mk-a):not(#mk-b) {
   --mkq-tw-gray-900: var(--ds-tw-900);
   --mkq-tw-gray-950: var(--ds-tw-950);
 }
+
+
+@media (min-width: 1024px) {
+  header.mk-topnav-header:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    border-bottom-width: 0 !important;
+    box-shadow: none !important;
+  }
+}

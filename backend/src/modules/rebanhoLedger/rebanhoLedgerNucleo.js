@@ -160,6 +160,8 @@ export const comoPosicaoPublica = (p, areaNome = null) => ({
   quantidade_cabecas: p.quantidade_cabecas,
   area_atual_id: p.area_id,
   area_atual_nome: areaNome ?? p.area?.nome ?? null,
+  lote_operacional_id: p.lote_operacional_id ?? null,
+  lote_operacional_nome: p.lote_operacional_id ? (p.loteOperacional?.nome ?? null) : null,
   categoria: p.categoria ?? null,
   categoria_manejo_id: p.categoria_manejo_id ?? null,
   categoria_manejo_nome: p.categoria_manejo_nome ?? null,

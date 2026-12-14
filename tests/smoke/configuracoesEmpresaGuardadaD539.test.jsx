@@ -74,10 +74,14 @@ describe("D-PROD-539 — Configurações Gerais", () => {
   it("mostra Carregando… até o usuário chegar, sem Acesso restrito piscando", async () => {
     resolverUsuario = { atual: null };
     const { default: ConfiguracoesGerais } = await import("@/pages/ConfiguracoesGerais");
+    // D-PROD-575: a tela lê a fazenda selecionada (useEmpresaSelecionadaId → useAuth), como no app, dentro do AuthProvider.
+    const { AuthProvider } = await import("@/lib/AuthContext");
     await act(async () => {
       render(
         <QueryClientProvider client={novoClient()}>
-          <ConfiguracoesGerais />
+          <AuthProvider>
+            <ConfiguracoesGerais />
+          </AuthProvider>
         </QueryClientProvider>,
       );
     });

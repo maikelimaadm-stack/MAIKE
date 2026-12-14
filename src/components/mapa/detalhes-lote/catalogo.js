@@ -109,6 +109,7 @@ const DIA_MS = 86400000;
  * textos.meta = "38 cb · 38,0 UA · VACA"; textos.pesoKg = "449,5 kg" (item do Resumo).
  * @typedef {{
  *   id: string, nome: string, categoria: string, sexo: string, sub: string,
+ *   loteOperacionalId: string|null, loteOperacionalNome: string,
  *   subicone: string|null,
  *   cab: number, peso: number|null, pesoTotal: number|null, ua: number|null, uaHa: number|null, kgPvHa: number|null,
  *   partCab: number|null, partUA: number|null, diasPastejo: number|null,
@@ -495,6 +496,7 @@ export const CAMPOS_LOTE = [
   campo('semPesar', 'Pesagem', 'Dias sem pesar', 'desde a última pesagem (ou da entrada, sem pesagem)', (l) => cel(fmtInt(l.pesagem.diasSemPesar), ordemNum(l.pesagem.diasSemPesar))),
 
   // Identificação
+  campo('loteOp', 'Identificação', 'Lote', 'lote operacional do grupo', (l) => cel(l.loteOperacionalNome, l.loteOperacionalId ? ordemTxt(l.loteOperacionalNome) : '')),
   campo('sexo', 'Identificação', 'Sexo', '', (l) => cel(l.ident.sexo, ordemTxt(l.ident.sexo))),
   campo('sist', 'Identificação', 'Sist. Rep.', '', (l) => cel(l.ident.sistema, ordemTxt(l.ident.sistema))),
   campo('ident', 'Identificação', 'Identificador', '', (l) => cel(l.ident.identificador, ordemTxt(l.ident.identificador), l.ident.identificadorCor ? { dot: l.ident.identificadorCor } : {})),
@@ -933,6 +935,13 @@ const montarLote = (raw, ctx) => {
   const situacao = gravidade >= 2 ? { rotulo: 'Atenção', tom: 'atencao' } : { rotulo: 'Em dia', tom: 'ok' };
   const kgPvHa = pesoTotal !== null && ctx.ha !== null ? pesoTotal / ctx.ha : null;
 
+  const loteOperacionalId = typeof raw?.lote_operacional_id === 'string' && raw.lote_operacional_id.trim()
+    ? raw.lote_operacional_id.trim()
+    : null;
+  const loteOperacionalNome = loteOperacionalId && typeof raw?.lote_operacional_nome === 'string' && raw.lote_operacional_nome.trim()
+    ? raw.lote_operacional_nome.trim()
+    : 'Sem lote';
+
   /** @type {LoteVm} */
   const vm = {
     id: String(raw?.id ?? ''),
@@ -940,6 +949,8 @@ const montarLote = (raw, ctx) => {
     categoria,
     sexo,
     sub: juntar([categoria, sexo]) || VAZIO,
+    loteOperacionalId,
+    loteOperacionalNome,
     // D-PROD-191: o animal desta posição, na cor do sexo dela (nunca misto).
     subicone: figuraDaPosicao(raw, ctx.categoriasPorId)?.figura ?? null,
     cab,

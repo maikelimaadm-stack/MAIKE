@@ -12,6 +12,7 @@ import B1Select from "@/components/cadastro/base1/B1Select";
 import ToggleSwitch from "@/components/common/ToggleSwitch";
 import LancField from "@/components/cadastro/base1/LancField";
 import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
+import { minDataDosLotes } from "@/components/lotes/LancLotePadrao";
 import { notifyWarning } from "@/lib/maikeNotify";
 import { categoriaDoGrupo } from "@/domain/rebanho/nomeDoGrupo";
 import { cochosDoPasto } from "@/components/mapa/detalhes-lote/suplementacaoDoPasto";
@@ -324,7 +325,7 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
           <section className="mk-mv__card mk-mv__card--linha">
             <div className="mk-mv__data">
               <FL label="Data da Movimentação" required>
-                <B1DatePicker value={formData.data_movimentacao} max={hoje} onChange={(v) => { dataEditada.current = true; setFormData((prev) => ({ ...prev, data_movimentacao: v })); }} className={LL_CTL} required />
+                <B1DatePicker value={formData.data_movimentacao} min={minDataDosLotes(lotesOriginais)} max={hoje} onChange={(v) => { dataEditada.current = true; setFormData((prev) => ({ ...prev, data_movimentacao: v })); }} className={LL_CTL} required />
               </FL>
             </div>
             <label className="mk-mv__todos">

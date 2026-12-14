@@ -5,7 +5,7 @@ import { LancLoteForm, LancLoteRodape, LL_CTL } from "@/components/lotes/Lancame
 import LancField from "@/components/cadastro/base1/LancField";
 import B1Select from "@/components/cadastro/base1/B1Select";
 import { ehLoteDeMatriz } from "@/domain/lotes/manejoRebanho";
-import { agruparPorCategoria, CardData, CardObservacoes, positivo } from "@/components/lotes/LancLotePadrao";
+import { agruparPorCategoria, minDataDosLotes, CardData, CardObservacoes, positivo } from "@/components/lotes/LancLotePadrao";
 import { notifyWarning } from "@/lib/maikeNotify";
 
 /** Campo flutuante Base1 (rótulo dentro) — D-PROD-88. */
@@ -16,7 +16,8 @@ const FL = LancField;
  * R2B-P1: UMA confirmação = UM envio (o servidor grava tudo ou nada).
  * D-PROD-434: padrão visual do Mover. D-PROD-569: sexo e categoria da mãe são
  * campos de escolha, como nos cadastros; quantidade e peso médio lado a lado
- * no computador e um embaixo do outro no celular.
+ * no computador e um embaixo do outro no celular. Bloqueia no calendário datas
+ * anteriores à entrada das matrizes no pasto (`min`) e futuras (`max`).
  */
 export default function FormularioNascimento({ lote, onSubmit, onCancel }) {
   // D-PROD-435: as mães pelo nome do cadastro; o servidor recebe a categoria oficial delas.
@@ -25,6 +26,9 @@ export default function FormularioNascimento({ lote, onSubmit, onCancel }) {
   const { data, setData, hoje } = useDataDoManejo();
   const [sexo, setSexo] = useState("");
   const [mae, setMae] = useState(maes.length === 1 ? maes[0].chave : "");
+  const grupoMae = maes.find((g) => g.chave === mae);
+  const minData = minDataDosLotes(grupoMae ? grupoMae.lotes : maes.flatMap((g) => g.lotes));
+
   const [quantidade, setQuantidade] = useState("");
   const [peso, setPeso] = useState("");
   const [observacoes, setObservacoes] = useState("");
@@ -35,15 +39,22 @@ export default function FormularioNascimento({ lote, onSubmit, onCancel }) {
     if (saving) return;
     const erroData = conferirDataDoManejo(data, hoje);
     if (erroData) { notifyWarning("Atenção", erroData); return; }
+    if (minData && data < minData) {
+      notifyWarning("Atenção", "A data do nascimento não pode ser anterior à entrada das matrizes neste pasto");
+      return;
+    }
     const qtd = Number(quantidade);
-    const grupoMae = maes.find((g) => g.chave === mae);
     if (!sexo || !grupoMae || !(qtd > 0) || !Number.isInteger(qtd)) {
       notifyWarning("Atenção", "Escolha o sexo e a categoria da mãe e informe a quantidade inteira maior que zero");
       return;
     }
     setSaving(true);
     try {
-      await onSubmit({ data_nascimento: data, observacoes, linhas: [{ categoria_mae: grupoMae.categoria, quantidade: qtd, sexo, peso_medio: positivo(peso) }] });
+      await onSubmit({
+        data_nascimento: data,
+        observacoes,
+        linhas: [{ categoria_mae: grupoMae.categoria, quantidade: qtd, sexo, peso_medio: positivo(peso) }],
+      });
     } finally {
       setSaving(false);
     }
@@ -51,7 +62,7 @@ export default function FormularioNascimento({ lote, onSubmit, onCancel }) {
 
   return (
     <LancLoteForm onSubmit={handleSubmit}>
-      <CardData rotulo="Data do Nascimento" value={data} onChange={setData} max={hoje} />
+      <CardData rotulo="Data do Nascimento" value={data} onChange={setData} min={minData} max={hoje} />
       <section className="mk-mv__card">
         <FL label="Sexo" required>
           <B1Select value={sexo} onChange={(e) => setSexo(e.target.value)} className={LL_CTL}>
@@ -70,6 +81,7 @@ export default function FormularioNascimento({ lote, onSubmit, onCancel }) {
           : <p className="mk-lt__aviso">Nenhum lote de matriz (vaca ou novilha) neste pasto.</p>}
       </section>
       <section className="mk-mv__card">
+        <div className="mk-mv__card-tit">Filhotes nascidos</div>
         <div className="mk-lt__par">
           <FL label="Quantidade" required>
             <Input type="number" inputMode="numeric" min="1" value={quantidade} onChange={(e) => setQuantidade(e.target.value)} className={LL_CTL} placeholder="0" />

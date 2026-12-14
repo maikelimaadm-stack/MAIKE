@@ -21,6 +21,8 @@ export const SELECAO = Object.freeze({
   identificador_nome: true,
   identificador_sigla: true,
   identificador_cor: true,
+  lote_operacional_id: true,
+  loteOperacional: { select: { id: true, nome: true } },
   setor_id: true,
   setor_nome: true,
   area_destino_id: true,

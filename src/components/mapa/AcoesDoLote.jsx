@@ -21,6 +21,7 @@ import "@/styles/acoes-lote-modulos.css";
  */
 /** Frase simples de cada manejo/histórico, pelo nome do quadro. */
 export const FRASES_DOS_QUADROS = Object.freeze({
+  "Atribuir lote": "Organizar animais em um lote",
   "Editar Informação": "Corrigir dados do lote",
   "Juntar Lotes": "Unir dois lotes em um",
   Morte: "Animal que morreu",
@@ -28,6 +29,7 @@ export const FRASES_DOS_QUADROS = Object.freeze({
   "Mudar Categoria": "Ex.: bezerro virou garrote",
   Nascimento: "Bezerro que nasceu",
   Pesar: "Anotar o peso",
+  "Renomear lote": "Trocar ou organizar o lote",
   Saída: "Venda ou saída",
   Movimentação: "O que já foi lançado",
   Suplementação: "Trato do cocho",

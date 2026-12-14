@@ -12,6 +12,8 @@ export {
   executarManejoRebanho,
   executarBaixaRebanho,
   listarPosicoesRebanho,
+  listarLotesOperacionais,
+  executarLoteOperacional,
   consultarCabecasNoPeriodo,
   consultarSaldosRebanho,
   executarTransferenciaLedger,

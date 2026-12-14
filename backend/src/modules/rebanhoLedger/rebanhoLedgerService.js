@@ -404,14 +404,17 @@ export const saldosNaData = async (contexto, { empresa_id: empresaId, data, area
   if (!(await ativacaoParaLeitura(prisma, auth.clienteId, empresaId))) throw recusa('REBANHO_LEDGER_INATIVO', 'o ledger de posições não está ativo nesta empresa');
   // Etapa 3B-2: a posição não tem mais entrada própria (a origem mora em cada partida); `lote_entrada_id` fica nulo na
   // resposta, para o contrato de sempre.
-  const linhas = /** @type {Array<{posicao_id: string, area_id: string, area_nome: string, nome: string, categoria: string|null, sexo: string|null, lote_entrada_id: string|null, saldo: number, peso: any}>} */ (
+  const linhas = /** @type {Array<{posicao_id: string, area_id: string, area_nome: string, nome: string, lote_operacional_id: string|null, lote_operacional_nome: string|null, categoria: string|null, sexo: string|null, lote_entrada_id: string|null, saldo: number, peso: any}>} */ (
     await prisma.$queryRaw`
-      SELECT p.id AS posicao_id, p.area_id, a.nome AS area_nome, p.nome, p.categoria, p.sexo, NULL::text AS lote_entrada_id,
+      SELECT p.id AS posicao_id, p.area_id, a.nome AS area_nome, p.nome,
+             p.lote_operacional_id, lo.nome AS lote_operacional_nome,
+             p.categoria, p.sexo, NULL::text AS lote_entrada_id,
              COALESCE((SELECT SUM(x.delta) FROM "PartidaRebanho" x WHERE x.cliente_id = p.cliente_id AND x.posicao_id = p.id AND x.ativa AND x.data_operacional <= ${data}::date), 0)::int AS saldo,
              (SELECT w.peso_medio_kg FROM "PesoRebanho" w WHERE w.cliente_id = p.cliente_id AND w.posicao_id = p.id AND w.ativa AND w.data_operacional <= ${data}::date
                ORDER BY w.data_operacional DESC, w."createdAt" DESC, w.id DESC LIMIT 1) AS peso
         FROM "PosicaoRebanho" p
         JOIN "AreaPastagem" a ON a.cliente_id = p.cliente_id AND a.id = p.area_id
+        LEFT JOIN "LoteOperacional" lo ON lo.cliente_id = p.cliente_id AND lo.empresa_id = p.empresa_id AND lo.id = p.lote_operacional_id
        WHERE p.cliente_id = ${auth.clienteId} AND p.empresa_id = ${empresaId}
          ${areaId ? Prisma.sql`AND p.area_id = ${areaId}` : Prisma.empty}
        ORDER BY p.area_id, p.id`

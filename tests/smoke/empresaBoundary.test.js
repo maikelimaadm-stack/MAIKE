@@ -325,6 +325,7 @@ describe('empresaApi — adaptador de dados', () => {
     expect(Object.keys(modulo).sort()).toEqual([
       'EMPRESA_DEFAULT_ORDER',
       'configurarFusoHorarioEmpresa',
+      'configurarVisualizacaoRebanhoEmpresa',
       'createEmpresa',
       'deleteEmpresa',
       'listEmpresas',

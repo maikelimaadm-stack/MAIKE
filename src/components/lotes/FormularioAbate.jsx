@@ -4,7 +4,7 @@ import { useDataDoManejo, conferirDataDoManejo } from "@/components/lotes/hojeDa
 import { LancLoteForm, LancLoteRodape, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
 import B1Select from "@/components/cadastro/base1/B1Select";
 import LancField from "@/components/cadastro/base1/LancField";
-import { agruparPorCategoria, idsDosGrupos, mesmaFaixaParcial, conferirQuantidadesMarcadas, CardData, LinhaCategoria, Resumo, CardObservacoes, Nota, positivo } from "@/components/lotes/LancLotePadrao";
+import { agruparPorCategoria, idsDosGrupos, mesmaFaixaParcial, minDataDosLotes, conferirQuantidadesMarcadas, CardData, LinhaCategoria, Resumo, CardObservacoes, Nota, positivo } from "@/components/lotes/LancLotePadrao";
 import { notifyWarning } from "@/lib/maikeNotify";
 
 /** Campo flutuante Base1 (rótulo dentro) — D-PROD-88. */
@@ -48,6 +48,7 @@ export function rendimentoDaSaida(linhas) {
  */
 export default function FormularioAbate({ lote, onSubmit, onCancel, enviando = false }) {
   const grupos = agruparPorCategoria(Array.isArray(lote) ? lote : [lote]);
+  const minData = minDataDosLotes(grupos.flatMap((g) => g.lotes));
   // D-PROD-567: abre em hoje da fazenda e não aceita dia futuro.
   const { data, setData, hoje } = useDataDoManejo();
   const [destino, setDestino] = useState("");
@@ -96,7 +97,7 @@ export default function FormularioAbate({ lote, onSubmit, onCancel, enviando = f
 
   return (
     <LancLoteForm onSubmit={handleSubmit}>
-      <CardData rotulo="Data da Saída" value={data} onChange={setData} max={hoje}>
+      <CardData rotulo="Data da Saída" value={data} onChange={setData} min={minData} max={hoje}>
         <div className="mk-lt__mais">
           <FL label="Destino" required>
             <B1Select value={destino} onChange={(e) => setDestino(e.target.value)} className={LL_CTL}>

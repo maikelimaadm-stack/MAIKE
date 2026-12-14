@@ -33,7 +33,7 @@ describe("colunas da Lista por chave", () => {
   it("padrão = Alertas + Lotação + Pesagem (28 colunas), na ordem do catálogo", () => {
     expect(COLUNAS_PADRAO).toHaveLength(28);
     expect(COLUNAS_PADRAO).toEqual(CAMPOS_LOTE.filter((c) => c.secao !== "Identificação").map((c) => c.chave));
-    expect(SECOES_LOTE.map((s) => camposDaSecao(s).length)).toEqual([3, 10, 15, 6]);
+    expect(SECOES_LOTE.map((s) => camposDaSecao(s).length)).toEqual([3, 10, 15, 7]);
   });
 
   it("colunasPorChave segue a ordem do catálogo e ignora chave desconhecida", () => {
@@ -46,7 +46,7 @@ describe("colunas da Lista por chave", () => {
     expect(normalizarColunas([])).toEqual([]);
     expect(normalizarColunas("cab")).toBeNull();
     expect(normalizarColunas(undefined)).toBeNull();
-    expect(CHAVES_LOTE).toHaveLength(34);
+    expect(CHAVES_LOTE).toHaveLength(35);
   });
 
   it("larguras do v12: nome à parte; projeção do mês 172, tipo de alerta e atinge 128, pesado × previsto e base 116; o resto cresce de 84", () => {
@@ -178,7 +178,7 @@ describe("blocos do lote", () => {
 
   it("Identificação começa por Categoria (que não é coluna da tabela)", () => {
     const ident = camposDoLote(vaca, "Identificação");
-    expect(rotulos(ident)).toEqual(["Categoria", "Sexo", "Sist. Rep.", "Identificador", "Sigla", "Entrada", "Cat. de manejo"]);
+    expect(rotulos(ident)).toEqual(["Categoria", "Lote", "Sexo", "Sist. Rep.", "Identificador", "Sigla", "Entrada", "Cat. de manejo"]);
     expect(ident[0].texto).toBe("VACA");
     expect(ident.find((c) => c.rotulo === "Identificador")).toMatchObject({ texto: "VERMELHO", dot: "#ef4444" });
     expect(CHAVES_LOTE).not.toContain("categoria");

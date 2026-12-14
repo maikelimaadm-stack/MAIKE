@@ -219,6 +219,10 @@ export default function MapaGeral({ ativo = true } = {}) {
     () => (typeof empresaDoMapa?.fuso_horario === 'string' && empresaDoMapa.fuso_horario ? empresaDoMapa.fuso_horario : null),
     [empresaDoMapa]
   );
+  const visualizacaoRebanho = useMemo(
+    () => (typeof empresaDoMapa?.visualizacao_rebanho === 'string' && empresaDoMapa.visualizacao_rebanho ? empresaDoMapa.visualizacao_rebanho : 'por_lote'),
+    [empresaDoMapa]
+  );
   const hoje = useDiaCivil(fusoFazenda);
 
   const mapRef = useRef(null);
@@ -2127,7 +2131,7 @@ export default function MapaGeral({ ativo = true } = {}) {
 
       {/* ─── Dialogs ─── */}
       <LancLoteDialogo open={showDetalhesLote} onOpenChange={(open) => {setShowDetalhesLote(open);if (!open) refetchLotes();}} titulo={areaDoDetalhe || "Detalhes do Lote"} lotes={setorDoDetalhe ? [{ nome: setorDoDetalhe }] : undefined} largo somenteLeitura popupDesde="tablet">
-          {selectedLote && <DetalhesLote lotes={Array.isArray(selectedLote) ? selectedLote : [selectedLote]} permissions={mapaGeralPermissions} setorNome={setorDoDetalhe} suplementacao={{ pontos: pontosSuplementacaoDecorados, eventos: eventosSupl, hoje }} onAbrirCocho={handleClickPontoSupl} onClose={() => {setShowDetalhesLote(false);refetchLotes();}} />}
+          {selectedLote && <DetalhesLote lotes={Array.isArray(selectedLote) ? selectedLote : [selectedLote]} posicoesFazenda={lotes} visualizacaoRebanho={visualizacaoRebanho} permissions={mapaGeralPermissions} setorNome={setorDoDetalhe} suplementacao={{ pontos: pontosSuplementacaoDecorados, eventos: eventosSupl, hoje }} onAbrirCocho={handleClickPontoSupl} onClose={() => {setShowDetalhesLote(false);refetchLotes();}} />}
       </LancLoteDialogo>
 
       {/* D-PROD-430 (3): a movimentação do arrastar e dos dois toques, sozinha */}

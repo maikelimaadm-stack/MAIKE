@@ -16,6 +16,7 @@ import { avaliarExclusaoLote, MOTIVO_CONTA_A_PAGAR, TIPO_BLOQUEADO, TIPO_FISICA,
 import { origemDerivadaDeManejo, recusarLoteFabricadoPorManejo } from './loteOrigem.js';
 import { criarComIdDoAparelho, foiExcluidoNoHistorico, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
 import { cancelarEntradaParaExclusao, registrarEntrada, travarAreasDoLoteNoLedger } from '../rebanhoLedger/rebanhoLedgerService.js';
+import { resolverOuCriarLoteOperacionalNaTransacao } from '../rebanhoLedger/rebanhoLedgerLoteOperacional.js';
 import { buscarSetor } from '../setores/setorRepository.js';
 import { contasDaCompra, rotuloDaEntrada, FORMAS_DE_PRECO } from './compraDaEntrada.js';
 import { resumoDasLinhas } from './entradaDasLinhas.js';
@@ -116,6 +117,8 @@ const comoLotePublicoDe = (registro) => ({
   identificador_nome: registro.identificador_nome ?? null,
   identificador_sigla: registro.identificador_sigla ?? null,
   identificador_cor: registro.identificador_cor ?? null,
+  lote_operacional_id: registro.lote_operacional_id ?? null,
+  lote_operacional_nome: registro.lote_operacional_id ? (registro.loteOperacional?.nome ?? null) : null,
   quantidade_entrada: registro.quantidade_entrada,
   categoria_entrada: registro.categoria_entrada ?? null,
   categoria_manejo_entrada_id: registro.categoria_manejo_entrada_id ?? null,
@@ -471,6 +474,10 @@ export const criar = async (contexto, corpo) => {
   const campos = camposDe(entrada);
   const areaAtualDoCorpo = textoOuNulo(entrada?.area_atual_id);
   if (areaAtualDoCorpo) campos.area_atual_do_corpo = areaAtualDoCorpo;
+  const loteOperacionalIdDoCorpo = textoOuNulo(entrada?.lote_operacional_id);
+  const loteOperacionalNomeDoCorpo = textoOuNulo(entrada?.lote_operacional_nome);
+  if (loteOperacionalIdDoCorpo) campos.lote_operacional_id_do_corpo = loteOperacionalIdDoCorpo;
+  if (loteOperacionalNomeDoCorpo) campos.lote_operacional_nome_do_corpo = loteOperacionalNomeDoCorpo;
   // Etapa 2: o sistema produtivo da entrada é o da primeira linha.
   if (doCorpo.length) campos.sistema_produtivo = doCorpo[0].sistema_produtivo;
   // Etapa 3B-2: o que entrou mora nas linhas. Corpo sem `linhas` (app antigo ou fila offline antiga): a categoria das
@@ -532,6 +539,12 @@ const criarNaTransacao = async (contexto, auth, prisma, campos, idDoAparelho, li
 
     const setor = await resolverSetor(tx, auth.clienteId, setorId);
     const areaEntrada = await resolverArea(tx, auth.clienteId, areaEntradaId);
+    const loteOpResolvido = await resolverOuCriarLoteOperacionalNaTransacao(tx, contexto, {
+      clienteId: auth.clienteId,
+      empresaId,
+      loteId: typeof campos.lote_operacional_id_do_corpo === 'string' ? campos.lote_operacional_id_do_corpo : null,
+      loteNome: typeof campos.lote_operacional_nome_do_corpo === 'string' ? campos.lote_operacional_nome_do_corpo : null,
+    });
     // B4/R2 (D-PROD-146): vínculo novo só com fornecedor ativo, da empresa, com papel fornecedor.
     if (campos.fornecedor_id) await exigirFornecedorAssociavel(tx, auth.clienteId, empresaId, String(campos.fornecedor_id));
 
@@ -562,6 +575,7 @@ const criarNaTransacao = async (contexto, auth, prisma, campos, idDoAparelho, li
       identificador_nome: campos.identificador_nome ?? null,
       identificador_sigla: campos.identificador_sigla ?? null,
       identificador_cor: campos.identificador_cor ?? null,
+      lote_operacional_id: loteOpResolvido.lote?.id ?? null,
       setor_id: setor.setor_id,
       setor_nome: setor.setor_nome,
       area_destino_id: areaEntrada.id,

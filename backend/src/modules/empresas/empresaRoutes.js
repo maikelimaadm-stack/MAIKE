@@ -2,7 +2,8 @@
  * Rotas de Empresa (P5.4).
  */
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
-import { listar, criar, atualizar, excluir, configurarFusoHorario } from './empresaService.js';
+import { listar, criar, atualizar, excluir, configurarFusoHorario, configurarVisualizacaoRebanho } from './empresaService.js';
+import { VISUALIZACOES_REBANHO } from '../rebanhoLedger/loteOperacionalRegras.js';
 import { porTela, TELAS } from '../../shared/auth/autorizacaoTela.js';
 
 const CAMPOS = Object.freeze({
@@ -72,6 +73,19 @@ const FUSO_SCHEMA = {
   },
 };
 
+/** MAIKE-REBANHO-LOTES-01: organização visual padrão do rebanho no mapa — só administrador, auditada. */
+const VISUALIZACAO_REBANHO_SCHEMA = {
+  params: ID_SCHEMA.params,
+  body: {
+    type: 'object',
+    required: ['visualizacao_rebanho'],
+    additionalProperties: false,
+    properties: {
+      visualizacao_rebanho: { type: 'string', enum: [...VISUALIZACOES_REBANHO] },
+    },
+  },
+};
+
 const LISTAR_SCHEMA = {
   querystring: {
     type: 'object',
@@ -106,6 +120,12 @@ export const registrarEmpresaRoutes = async (app) => {
     exigirAuthContext(request.contexto.auth);
     const { id } = /** @type {{id: string}} */ (request.params);
     return configurarFusoHorario(request.contexto, id, /** @type {Record<string, unknown>} */ (request.body));
+  });
+
+  app.put('/empresas/:id/visualizacao-rebanho', { onRequest: [app.autenticar], schema: VISUALIZACAO_REBANHO_SCHEMA }, async (request) => {
+    exigirAuthContext(request.contexto.auth);
+    const { id } = /** @type {{id: string}} */ (request.params);
+    return configurarVisualizacaoRebanho(request.contexto, id, /** @type {Record<string, unknown>} */ (request.body));
   });
 
   app.delete('/empresas/:id', { onRequest: [app.autenticar], preHandler: [porTela(TELAS.EMPRESA, 'excluir')], schema: ID_SCHEMA }, async (request, reply) => {

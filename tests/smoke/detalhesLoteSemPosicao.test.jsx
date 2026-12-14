@@ -173,7 +173,8 @@ describe("DetalhesLote não grava efeito de manejo em Lote (fonte)", () => {
   });
   it("todo manejo passa pela recusa quando não há posição do ledger (sem cutover)", () => {
     expect(codigo).toMatch(/toast\.error\(MENSAGENS_MANEJO_REBANHO\.REBANHO_LEDGER_INATIVO\)/);
-    expect(codigo).not.toMatch(/CUTOVER|RenomearLoteForm/);
+    // MAIKE-REBANHO-LOTES-01: RenomearLoteForm voltou exclusivamente sobre o ledger (comando /rebanho/comandos/lote-operacional).
+    expect(codigo).not.toMatch(/CUTOVER/);
     for (const fn of ["const executarBaixa = async", "const executarManejoRebanho = async", "const handlePesagem = async"]) {
       const i = codigo.indexOf(fn);
       expect(i).toBeGreaterThan(-1);

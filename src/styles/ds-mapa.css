@@ -38,28 +38,19 @@ html:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
 }
 
 /* ── 1. Painel do lançamento ───────────────────────────────────────────────────────────────── */
-/* o mapa continua à vista: o véu não escurece (e segue pegando o clique fora, como antes) */
-:where(.mk-ll-scrim--painel):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  background: transparent !important;
-  background-color: transparent !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-}
 :where(.mk-ll-dlg.mk-ll-dlg--painel):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  background: var(--ds-superficie) !important;
-  background-color: var(--ds-superficie) !important;
+  background: var(--ds-bg) !important;
+  background-color: var(--ds-bg) !important;
   background-image: none !important;
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
   border: 1px solid var(--ds-borda) !important;
   overflow: hidden !important;
-  transform: none !important;
-  translate: none !important;
   margin: 0 !important;
 }
 :where(.mk-ll-dlg--painel > .mk-ll-dlg__head):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  background: var(--ds-superficie) !important;
-  border-bottom: 1px solid var(--ds-linha) !important;
+  background: var(--ds-bg) !important;
+  border-bottom: 0 !important;
 }
 :where(.mk-ll-dlg--painel > .mk-ll):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   background: var(--ds-bg) !important;
@@ -69,15 +60,18 @@ html:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   padding-bottom: 0 !important;
 }
 
-/* computador: à direita, abaixo da barra do mapa */
+/* computador: centralizado na tela, com largura e altura máxima padronizadas */
 :where(.mk-ll-dlg.mk-ll-dlg--painel.is-desktop):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   position: fixed !important;
-  inset: var(--ds-painel-topo, var(--ds-painel-margem)) var(--ds-painel-margem) auto auto !important;
-  width: min(var(--ds-painel-largura), calc(100vw - 2 * var(--ds-painel-margem))) !important;
+  inset: auto !important;
+  left: 50% !important;
+  top: 50% !important;
+  transform: translate(-50%, -50%) !important;
+  width: min(600px, calc(100vw - 48px)) !important;
   max-width: none !important;
   height: auto !important;
-  max-height: calc(100vh - var(--ds-painel-topo, var(--ds-painel-margem)) - var(--ds-painel-margem)) !important;
-  max-height: calc(100 * var(--mk-dvh, 1dvh) - var(--ds-painel-topo, var(--ds-painel-margem)) - var(--ds-painel-margem)) !important;
+  max-height: calc(100vh - 64px) !important;
+  max-height: calc(100 * var(--mk-dvh, 1dvh) - 64px) !important;
   border-radius: var(--ds-r-card) !important;
   box-shadow: var(--ds-s3) !important;
 }
@@ -90,6 +84,8 @@ html:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
 :where(.mk-ll-dlg.mk-ll-dlg--painel.is-tela):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   position: fixed !important;
   inset: auto 0 0 0 !important;
+  transform: none !important;
+  translate: none !important;
   width: 100% !important;
   max-width: 100% !important;
   height: auto !important;
@@ -135,8 +131,14 @@ html:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
 }
 @media (min-width: 900px) {
   :where(.mk-editor-janela):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-    inset: var(--ds-painel-topo, var(--ds-painel-margem)) var(--ds-painel-margem) var(--ds-painel-margem) auto !important;
-    width: min(var(--ds-painel-largura-editor), calc(100vw - 2 * var(--ds-painel-margem))) !important;
+    inset: auto !important;
+    left: 50% !important;
+    top: 50% !important;
+    transform: translate(-50%, -50%) !important;
+    width: min(600px, calc(100vw - 48px)) !important;
+    height: auto !important;
+    max-height: calc(100vh - 64px) !important;
+    max-height: calc(100 * var(--mk-dvh, 1dvh) - 64px) !important;
     border-radius: var(--ds-r-card) !important;
     box-shadow: var(--ds-s3) !important;
   }
@@ -174,26 +176,9 @@ html:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   }
 }
 
-/* ── 3. Botões do mapa saem de baixo do painel ─────────────────────────────────────────────── */
-:where(.mk-mapa--v13 :is(.mk-mapa-dir, .mk-mapa-local, .mk-atrib), .mk-editor-mapa__coluna):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  transition: right var(--ds-dur) ease-out;
-}
-:where(html.ds-painel-lado .mk-mapa--v13 :is(.mk-mapa-dir, .mk-mapa-local)):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  right: calc(var(--ds-painel-margem) + var(--ds-painel-largura) + var(--ds-painel-folga)) !important;
-}
-:where(html.ds-painel-lado .mk-mapa--v13 .mk-atrib):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  right: calc(var(--ds-painel-margem) + var(--ds-painel-largura) + 2 * var(--ds-painel-folga) + var(--mk-mapa-botao, 52px)) !important;
-}
-:where(html.ds-painel-lado .mk-mapa--v13 .maplibregl-ctrl-bottom-right):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  right: calc(var(--ds-painel-margem) + var(--ds-painel-largura) + 2 * var(--ds-painel-folga) + var(--mk-mapa-botao, 52px)) !important;
-}
+/* ── 3. Folha no celular: esconde botões do mapa para não ficarem por baixo ─────────────────── */
 :where(html.ds-painel-folha .mk-mapa--v13 :is(.mk-mapa-dir, .mk-mapa-resumo, .mk-atrib, .maplibregl-ctrl-bottom-right)):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   visibility: hidden !important;
-}
-@media (min-width: 900px) {
-  :where(html.ds-painel-editor :is(.mk-mapa--v13 .mk-mapa-local, .mk-editor-mapa__coluna)):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-    right: calc(var(--ds-painel-margem) + var(--ds-painel-largura-editor) + var(--ds-painel-folga)) !important;
-  }
 }
 
 /* ── 4. Cromo do mapa em tokens (claro = o mesmo desenho; escuro funciona) ──────────────────── */
@@ -202,9 +187,14 @@ html:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   --mk13-sombra: var(--ds-s-flutuante);
   background-color: var(--ds-superficie) !important;
 }
-:where(.mk-mapa--v13 .mk-mapa-faixa, .mk-editor-mapa__cab):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+:where(.mk-editor-mapa__cab):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   background: var(--ds-superficie) !important;
   border-bottom-color: var(--ds-linha) !important;
+  color: var(--ds-texto);
+}
+:where(.mk-mapa--v13 .mk-mapa-faixa):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background: transparent !important;
+  border-bottom: 0 !important;
   color: var(--ds-texto);
 }
 /* ícones do trilho (Filtro, Visualização): cápsula branca com borda fina, como no G3 */

@@ -42,7 +42,7 @@ describe("Detalhes do Lote v12: colunas da Lista por usuário", () => {
     for (const c of ["Sexo", "Sist. Rep.", "Identificador", "Sigla", "Entrada", "Cat. de manejo"]) expect(colunas()).not.toContain(c);
     await abrirConfigurar();
     const contadores = [...document.querySelectorAll(".mk-dp-grupo__n")].map((n) => n.textContent);
-    expect(contadores).toEqual(["3/3", "10/10", "15/15", "0/6"]);
+    expect(contadores).toEqual(["3/3", "10/10", "15/15", "0/7"]);
   });
 
   it("o que o usuário aplica fica salvo para ELE e volta na próxima abertura; outro usuário começa no padrão", async () => {
@@ -52,7 +52,7 @@ describe("Detalhes do Lote v12: colunas da Lista por usuário", () => {
     await clicar(screen.getByRole("checkbox", { name: "Situação" }));
     await clicar(screen.getByRole("button", { name: "Aplicar" }));
 
-    const esperado = [...COLUNAS_PADRAO.filter((k) => k !== "alNivel"), "sexo", "sist", "ident", "sigla", "entrada", "manejo"];
+    const esperado = [...COLUNAS_PADRAO.filter((k) => k !== "alNivel"), "loteOp", "sexo", "sist", "ident", "sigla", "entrada", "manejo"];
     expect(salvo(ANA)).toEqual({ colunasLote: esperado });
     expect(colunas()).toContain("Sexo");
     expect(colunas()).not.toContain("Situação");

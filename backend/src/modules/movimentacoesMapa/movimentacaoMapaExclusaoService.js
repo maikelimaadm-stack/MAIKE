@@ -52,6 +52,9 @@ const recusarAusente = async (tx, clienteId, id) => {
 
 /** Recusas de estado que valem para o comando e para a elegibilidade. */
 const exigirExcluivel = (mov) => {
+  if (mov.dados?.tipo === 'Renomeação de Lote' || mov.dados?.efeito_servidor?.sem_movimento_cabecas === true) {
+    throw recusa('REBANHO_LOTE_RENOMEACAO_NAO_CANCELAVEL', 'renomeação de lote não altera saldos e não pode ser excluída; para voltar ao nome anterior, use Renomear lote', { movimentacao_id: mov.id });
+  }
   if (!ehMovimentoDoLedger(mov)) {
     throw recusa('EXCLUSAO_MOVIMENTO_LEGADO', 'movimento sem evento certificado do ledger não é excluído; o histórico antigo fica como está', { movimentacao_id: mov.id });
   }

@@ -339,9 +339,15 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // produto+depósito da linha da entrada e da saída, para o mesmo produto vir em várias linhas. Nenhuma coluna, tabela,
   // constraint ou linha muda, nenhum DML.
   '20261223100000_estoque_linhas_repetidas': 'd25ffc2ad9ade2ddb4c31e6716c484a21d7bcdff72b46317b3bab91bb39b2797',
+  // D-PROD-575 (MAIKE-REBANHO-LOTES-01): EXPAND — tabela nova LoteOperacional (com RLS, índices tenant-first e CHECK
+  // de nome não vazio) e 3 colunas anuláveis sem DEFAULT (Empresa.visualizacao_rebanho, PosicaoRebanho.lote_operacional_id
+  // e CADANIMAIS.lote_operacional_id) com índices não-únicos e FKs compostas para LoteOperacional. Nenhum dado alterado.
+  '20261225100000_lote_operacional_independente': '253883ec2c75720a9df0d3fc136b1619536ced1e940841a23da53a0d48b431fe',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
+  // D-PROD-575 (MAIKE-REBANHO-LOTES-01): RLS/REVOKE da tabela nova LoteOperacional (mesmo corpo, lista nova).
+  '3cc126f9bc255b9394ef978491ae3cb358edda068bdeb2258c9ef54f6726e5a4',
   // MAIKE-ID-GLOBAL: RLS/REVOKE da tabela nova registro_global (mesmo corpo, lista nova).
   'a8dfa2a7cb8bb81da8990a1477e060edb3f1c7a97ed1d766d4e87db1627fd836',
   // ATIVIDADES-E2 (Máquina e mão de obra no lançamento): RLS/REVOKE das 2 tabelas novas (mesmo corpo, lista nova).

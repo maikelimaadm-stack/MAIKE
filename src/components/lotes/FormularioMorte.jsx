@@ -3,7 +3,7 @@ import { useDataDoManejo, conferirDataDoManejo } from "@/components/lotes/hojeDa
 import { LancLoteForm, LancLoteRodape, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
 import LancField from "@/components/cadastro/base1/LancField";
 import B1Select from "@/components/cadastro/base1/B1Select";
-import { agruparPorCategoria, idsDosGrupos, mesmaFaixaParcial, conferirQuantidadesMarcadas, CardData, LinhaCategoria, Resumo, CardObservacoes } from "@/components/lotes/LancLotePadrao";
+import { agruparPorCategoria, idsDosGrupos, mesmaFaixaParcial, minDataDosLotes, conferirQuantidadesMarcadas, CardData, LinhaCategoria, Resumo, CardObservacoes } from "@/components/lotes/LancLotePadrao";
 import { notifyWarning } from "@/lib/maikeNotify";
 
 export const CAUSAS_MORTE = ["Doença", "Acidente", "Predador", "Natural", "Desconhecida", "Outra"];
@@ -15,6 +15,7 @@ export const CAUSAS_MORTE = ["Doença", "Acidente", "Predador", "Natural", "Desc
  */
 export default function FormularioMorte({ lote, onSubmit, onCancel, enviando = false }) {
   const grupos = agruparPorCategoria(Array.isArray(lote) ? lote : [lote]);
+  const minData = minDataDosLotes(grupos.flatMap((g) => g.lotes));
   // D-PROD-567: abre em hoje da fazenda e não aceita dia futuro.
   const { data, setData, hoje } = useDataDoManejo();
   const [causa, setCausa] = useState("");
@@ -50,7 +51,7 @@ export default function FormularioMorte({ lote, onSubmit, onCancel, enviando = f
 
   return (
     <LancLoteForm onSubmit={handleSubmit}>
-      <CardData rotulo="Data da Ocorrência" value={data} onChange={setData} max={hoje} />
+      <CardData rotulo="Data da Ocorrência" value={data} onChange={setData} min={minData} max={hoje} />
       {/* D-PROD-569: a causa é campo de escolha, como nos cadastros (menu suspenso padrão), não botões. */}
       <section className="mk-mv__card">
         <LancField label="Causa" required>

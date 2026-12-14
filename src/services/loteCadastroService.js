@@ -28,6 +28,7 @@ import {
   listSuplementacaoLotes,
 } from '@/apis/lotes';
 import { listAreas } from '@/apis/mapa';
+import { listarLotesOperacionais as listarLotesOperacionaisApi } from '@/apis/movimentacoes-mapa';
 import { listLancamentos } from '@/apis/tarefas';
 import { listManejosTecnicos } from '@/apis/rebanho';
 import { API_ERROR_CODES } from '@/apis/_core/ApiError';
@@ -106,6 +107,27 @@ export const listarLotes = async ({ empresaId, incluirSistema = true } = {}) => 
 export const listarAreasAtivas = async (empresaId) => {
   const todas = await listAreas();
   return daEmpresa(todas, empresaId).filter((area) => area.ativo !== false);
+};
+
+/**
+ * MAIKE-REBANHO-LOTES-01: lotes operacionais da fazenda para sugestão opcional na tela de Entrada de animais.
+ * Em ambiente offline ou sem resposta da rede, devolve lista vazia para não travar a digitação da entrada.
+ * @param {string} empresaId
+ * @returns {Promise<{ empresa_id: string, itens: Array<{ id: string, empresa_id: string, nome: string, cabecas_total?: number, posicoes_ativas?: number }> }>}
+ */
+export const listarLotesOperacionais = async (empresaId) => {
+  if (!empresaId) return { empresa_id: '', itens: [] };
+  if (!estaOnline()) return { empresa_id: empresaId, itens: [] };
+  try {
+    const resp = /** @type {{ empresa_id?: string, itens?: Array<{ id: string, empresa_id: string, nome: string, cabecas_total?: number, posicoes_ativas?: number }> } | null} */ (
+      await listarLotesOperacionaisApi(empresaId)
+    );
+    return resp && Array.isArray(resp.itens)
+      ? { empresa_id: resp.empresa_id || empresaId, itens: resp.itens }
+      : { empresa_id: empresaId, itens: [] };
+  } catch {
+    return { empresa_id: empresaId, itens: [] };
+  }
 };
 
 /**

@@ -197,7 +197,7 @@ function LinhaDaTabela({ lote, cols, onAbrir, zebra = false }) {
         <button type="button" className="mk-dp-tabela__abrir" onClick={onAbrir}>
           <span className="mk-dp-tabela__bolinha" style={{ background: corSituacao }} aria-hidden="true" />
           <span className="mk-dp-tabela__nome-txt">
-            <strong>{lote.nome}</strong>
+            <strong>{lote.loteOperacionalId ? `${lote.loteOperacionalNome} · ${lote.nome}` : lote.nome}</strong>
             {/* D-PROD-435: o nome do grupo já é a categoria; embaixo, só o que falta. */}
             <small>{String(lote.nome).startsWith(lote.categoria) && lote.sexo !== VAZIO ? lote.sexo : lote.sub}</small>
             {lote.grupo?.avisoIdentificador ? <small className="mk-dp-aviso-ident" data-testid="aviso-identificador">{lote.grupo.avisoIdentificador}</small> : null}
