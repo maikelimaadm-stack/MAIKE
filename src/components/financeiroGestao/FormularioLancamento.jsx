@@ -629,7 +629,7 @@ export default function FormularioLancamento({
             <>
               <p className="mt-1 text-[12px] text-[var(--ds-texto-2)]" data-testid="previsao-correcao">
                 {fisico?.muda
-                  ? `Esta correção muda o estoque (${descreverMudancasFisicas(fisico.diferencas)}): a entrada/saída anterior será estornada e uma nova será registrada.`
+                  ? `Esta correção muda o estoque (${descreverMudancasFisicas(fisico.diferencas)}): a entrada/saída anterior será desfeita e uma nova será registrada.`
                   : "Esta correção não muda o estoque: lotes e movimentos continuam os mesmos."}{" "}
                 Quem decide é o servidor, na gravação.
               </p>
@@ -708,7 +708,7 @@ export default function FormularioLancamento({
               <p className="break-words font-semibold">Correção de lançamento confirmado{initialData?.numero != null ? ` — nº ${initialData.numero}` : ""}</p>
               <p className="mt-1 break-words">
                 Ao salvar, informe o motivo. As parcelas (títulos sem baixa) são recriadas com os valores e vencimentos novos; a versão anterior fica
-                guardada no histórico. Se a correção mudar o estoque, a entrada/saída anterior é estornada e uma nova é registrada, com o MESMO número
+                guardada no histórico. Se a correção mudar o estoque, a entrada/saída anterior é desfeita e uma nova é registrada, com o MESMO número
                 de lançamento.
               </p>
               {retificacao && !retificacao.efeitoFisicoPermitido ? (

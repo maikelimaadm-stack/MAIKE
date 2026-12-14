@@ -89,7 +89,7 @@ describe('FE6 — cancelamento', () => {
     await waitFor(() => expect(screen.queryByTestId('dialogo-cancelamento-abastecimento')).toBeNull());
     const consulta = await screen.findByTestId('abastecimento-consulta');
     expect(within(consulta).getByTestId('abastecimento-consulta-situacao')).toHaveTextContent('Cancelado');
-    expect(within(consulta).getByTestId('consulta-estorno')).toHaveTextContent(/Estorno nº 42 · Entrada/);
+    expect(within(consulta).getByTestId('consulta-estorno')).toHaveTextContent(/Exclusão nº 42 · Entrada/);
     expect(within(consulta).getByTestId('consulta-cancelamento')).toHaveTextContent('Motivo: Lançado em duplicidade');
     expect(within(consulta).queryByTestId('abastecimento-cancelar')).toBeNull();
     expect(amb.estado.lotes.filter((l) => l.produto === 'p1').map((l) => l.disponivel)).toEqual(['50.0000', '100.0000']);

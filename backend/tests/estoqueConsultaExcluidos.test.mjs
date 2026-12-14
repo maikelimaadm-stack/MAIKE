@@ -5,7 +5,8 @@
  *  - o PAR excluído (original 'Estornada' + o estorno dele, `movimento_pai_id` = o original) some por padrão:
  *    saída manual excluída, entrada excluída e transferência excluída (as quatro pernas); a linha de produto do
  *    apontamento saiu com as atividades (D-PROD-383);
- *  - `incluir_excluidos=true` devolve tudo, cada item com `excluido` (o original e o estorno marcados);
+ *  - `incluir_excluidos=true` devolve o original marcado `excluido`; o lado que desfaz o saldo (o estorno) nunca vem
+ *    (D-PROD-581: excluir é excluir);
  *  - movimento ativo nunca some; 'Estornada' sem estorno e estorno sem pai 'Estornada' aparecem normalmente;
  *  - o `total`, o keyset e o cursor continuam corretos (e o cursor é amarrado ao filtro);
  *  - o saldo exibido de um movimento ativo desconta os excluídos do mesmo produto e depósito lançados antes dele;
@@ -130,15 +131,13 @@ describe('D-PROD-273 fatia 2 — o par excluído some do kardex', () => {
     assert.deepEqual(padrao.items.map((i) => [i.id, i.excluido]), [[ent.itens[0].movimentacao_estoque_id, false]]);
 
     const tudo = await kardex(x, { incluir_excluidos: true });
-    assert.equal(tudo.total, 3);
+    assert.equal(tudo.total, 2);
     const m = porId(tudo.items);
     assert.equal(m[original.id].excluido, true);
-    assert.equal(m[estorno.id].excluido, true);
-    assert.equal(m[estorno.id].estorno, true);
+    assert.equal(m[estorno.id], undefined, 'D-PROD-581: o estorno nunca aparece');
     assert.equal(m[ent.itens[0].movimentacao_estoque_id].excluido, false);
-    // os excluídos mostrados ficam com o saldo gravado
+    // o excluído mostrado fica com o saldo gravado
     assert.deepEqual([m[original.id].saldo_antes, m[original.id].saldo_depois], ['100.0000', '70.0000']);
-    assert.deepEqual([m[estorno.id].saldo_antes, m[estorno.id].saldo_depois], ['70.0000', '100.0000']);
     assert.equal((await kardex(x, { incluir_excluidos: false })).total, 1);
     // a consulta não grava nada
     assert.deepEqual(await movimentosDoTenant(x), todos);
@@ -161,12 +160,13 @@ describe('D-PROD-273 fatia 2 — o par excluído some do kardex', () => {
     assert.equal((await kardex(x, { origem_sistema: 'deposito' })).total, 0);
 
     const tudo = await kardex(x, { incluir_excluidos: true });
-    assert.equal(tudo.total, 5);
+    assert.equal(tudo.total, 3);
     const m = porId(tudo.items);
-    assert.deepEqual(pernas.map((id) => m[id].excluido), [true, true, true, true]);
+    assert.deepEqual([t.s.id, t.r.id].map((id) => m[id].excluido), [true, true]);
+    assert.deepEqual([r.estornoDestino.id, r.estornoOrigem.id].map((id) => m[id]), [undefined, undefined], 'D-PROD-581: os estornos nunca aparecem');
     assert.equal(m[ent.itens[0].movimentacao_estoque_id].excluido, false);
-    // no destino: S e R (as duas pernas gravam origem e destino) e o estorno do destino; o da origem só toca o Galpão
-    assert.equal((await kardex(x, { incluir_excluidos: true, local_estoque_id: x.barracao.id })).total, 3);
+    // no destino: S e R (as duas pernas gravam origem e destino)
+    assert.equal((await kardex(x, { incluir_excluidos: true, local_estoque_id: x.barracao.id })).total, 2);
     for (const id of pernas) assert.equal((await detalhe(x, id)).excluido, true);
     assert.equal((await detalhe(x, ent.itens[0].movimentacao_estoque_id)).excluido, false);
   });
@@ -202,9 +202,9 @@ describe('D-PROD-273 fatia 2 — o par excluído some do kardex', () => {
     assert.equal(padrao.total, 7);
     assert.ok(padrao.items.every((i) => i.excluido === false));
     const tudo = porId((await kardex(x, { incluir_excluidos: true })).items);
-    assert.equal(Object.keys(tudo).length, 9);
+    assert.equal(Object.keys(tudo).length, 8);
     for (const id of visiveis) assert.equal(tudo[id].excluido, false, id);
-    assert.deepEqual([tudo[original.id].excluido, tudo[estorno.id].excluido], [true, true]);
+    assert.deepEqual([tudo[original.id].excluido, tudo[estorno.id]], [true, undefined]);
   });
 });
 
@@ -243,8 +243,10 @@ describe('D-PROD-273 fatia 2 — paginação e cursor sem os excluídos', () => 
     assert.deepEqual([...padrao.vistos].sort(), [...ativos].sort());
     assert.equal(new Set(padrao.vistos).size, padrao.vistos.length);
     const tudo = await percorrer({ incluir_excluidos: true });
-    assert.equal(tudo.total, 12);
-    assert.deepEqual([...tudo.vistos].sort(), [...ativos, ...excluidos].sort());
+    // D-PROD-581: só os 4 originais excluídos voltam; os 4 estornos nunca aparecem
+    const originais = (await movimentosDoTenant(x)).filter((m) => m.status === 'Estornada').map((m) => m.id);
+    assert.equal(tudo.total, 8);
+    assert.deepEqual([...tudo.vistos].sort(), [...ativos, ...originais].sort());
     // a mesma ordem do servidor (data desc, id desc) nos dois modos: tirar os excluídos da lista completa dá a lista padrão
     assert.deepEqual(tudo.vistos.filter((id) => !excluidos.includes(id)), padrao.vistos);
 
@@ -293,10 +295,8 @@ describe('D-PROD-273 fatia 2 — saldo exibido sem os excluídos', () => {
     const tudo = porId((await kardex(x, { produto_id: x.p.id, incluir_excluidos: true })).items);
     assert.deepEqual([tudo[idA].excluido, tudo[idA].saldo_antes, tudo[idA].saldo_depois], [true, '0.0000', '100.0000']);
     assert.deepEqual([tudo[idB].excluido, tudo[idB].saldo_antes, tudo[idB].saldo_depois], [true, '100.0000', '150.0000']);
-    const estornos = Object.values(tudo).filter((i) => i.tipo_detalhado === 'estorno_entrada_exclusao');
-    const estornoDe = (id) => estornos.find((i) => gravados.find((m) => m.id === i.id).movimento_pai_id === id);
-    assert.deepEqual([estornoDe(idB).excluido, estornoDe(idB).saldo_antes, estornoDe(idB).saldo_depois], [true, '150.0000', '100.0000']);
-    assert.deepEqual([estornoDe(idA).excluido, estornoDe(idA).saldo_antes, estornoDe(idA).saldo_depois], [true, '100.0000', '0.0000']);
+    // D-PROD-581: os estornos não aparecem nem com incluir_excluidos
+    assert.equal(Object.values(tudo).filter((i) => i.tipo_detalhado === 'estorno_entrada_exclusao').length, 0);
 
     // uma entrada nova depois dos dois pares: o saldo exibido é o gravado (os pares inteiros antes somam zero)
     const c = await entrar(x, '20', '4');

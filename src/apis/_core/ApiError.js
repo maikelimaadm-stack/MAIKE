@@ -359,7 +359,7 @@ const MENSAGENS = Object.freeze({
   [API_ERROR_CODES.ATIVIDADE_SALTO_MEDIDOR]:
     'O uso da máquina passa do teto de salto do medidor: informe a justificativa (3 a 500 caracteres) e envie de novo. Nada foi gravado.',
   [API_ERROR_CODES.ATIVIDADE_ESTORNO_BLOQUEADO]:
-    'O estorno exato do produto não é seguro agora (o lote de origem já foi consumido, transferido ou mudou). Nada foi alterado.',
+    'A exclusão do produto não é segura agora (o lote de origem já foi consumido, transferido ou mudou). Nada foi alterado.',
   [API_ERROR_CODES.ATIVIDADE_DATA_COM_LINHAS]:
     'A data do apontamento não muda com linha de produto ou de máquina confirmada: cancele o apontamento e lance de novo. Nada foi gravado.',
   [API_ERROR_CODES.CULTURA_NOT_FOUND]: 'Esta cultura não foi encontrada. Atualize a lista e tente novamente.',

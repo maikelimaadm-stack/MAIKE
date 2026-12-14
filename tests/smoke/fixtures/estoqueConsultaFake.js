@@ -39,6 +39,9 @@ export const MOVIMENTOS = [
 ];
 
 const DETALHES = {
+  m2: {
+    filho: { id: 'm3', numero: '103', tipo: 'Saída', tipo_detalhado: 'estorno_compra', status: 'Ativa', data: '2026-11-08', quantidade: '500.0000', unidade: 'KG' },
+  },
   m5: {
     custo_medio_antes: '5.9200', custo_medio_depois: '5.9200', motivo: 'Baixa por abastecimento', observacoes: 'Trator 7230', responsavel: 'maria',
     fornecedor_nome: null, tipo_documento: null, numero_documento: null, data_documento: null, vinculos: { area: null, lote: null, maquina: 'Trator 7230', centro_custo: null, safra: null },
@@ -77,8 +80,9 @@ export const rotearEstoque = async (req) => {
   if (path === '/estoque/movimentos') {
     const q = (filtro(query, 'q') || '').toLowerCase();
     // D-PROD-273 (fatia 2): o par excluído (m2 'Estornada' + o estorno m3) só vem com incluir_excluidos=true, marcado.
+    // D-PROD-581: o estorno (o registro que desfaz o saldo) nunca vem, nem com incluir_excluidos.
     const incluir = query.get('incluir_excluidos') === 'true';
-    const items = MOVIMENTOS.filter((m) => (incluir || !m.excluido)
+    const items = MOVIMENTOS.filter((m) => (!m.excluido || (incluir && !m.estorno))
       && (!filtro(query, 'produto_id') || m.produto_id === query.get('produto_id'))
       && (!filtro(query, 'local_estoque_id') || [m.local_origem_id, m.local_destino_id].includes(query.get('local_estoque_id')))
       && (!filtro(query, 'origem_sistema') || m.origem_sistema === query.get('origem_sistema'))

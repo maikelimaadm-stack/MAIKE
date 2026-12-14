@@ -1066,8 +1066,8 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                 />
                 <p className="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid="movimento-aviso-edicao">
                   {tipo === TIPO_SAIDA
-                    ? "Ao salvar, os lançamentos de estoque desta saída são estornados e refeitos com os dados novos. Só é possível se o produto não teve outro movimento naquele depósito depois dela."
-                    : "Ao salvar, os lançamentos de estoque desta entrada são estornados e refeitos com os dados novos. Só é possível se nada mexeu no estoque dela depois."}{" "}
+                    ? "Ao salvar, os lançamentos de estoque desta saída são desfeitos e refeitos com os dados novos. Só é possível se o produto não teve outro movimento naquele depósito depois dela."
+                    : "Ao salvar, os lançamentos de estoque desta entrada são desfeitos e refeitos com os dados novos. Só é possível se nada mexeu no estoque dela depois."}{" "}
                   O número continua o mesmo.
                 </p>
               </CartaoForm>

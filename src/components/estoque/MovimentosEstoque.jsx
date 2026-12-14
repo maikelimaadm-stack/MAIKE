@@ -74,7 +74,7 @@ export const opcoesDeProduto = (/** @type {Array<{ id: string, nome: string }>} 
  * cabeçalho do registro e o ✕/✓ da barra, como os outros cadastros Base1). Fechar (ou lançar) volta para a lista.
  * D-PROD-273 (fatia 2): o movimento excluído e o estorno dele somem da lista (o servidor tira o par, com a paginação
  * certa); o filtro "Mostrar excluídos" (desligado por padrão) os traz de volta, com a etiqueta "Excluído" no original e
- * "Estorno da exclusão" no estorno. O saldo de cada movimento ativo vem do servidor já sem os excluídos.
+ * "exclusão" no estorno. O saldo de cada movimento ativo vem do servidor já sem os excluídos.
  * D-PROD-382: o ⚡ da linha de uma entrada ou saída do estoque tem "Editar", "Duplicar" e "Excluir" (o ajuste, só
  * "Excluir"), cada um com a ação da tela que o servidor exige; movimento de outra origem só tem "Ver detalhes" (ele se
  * corrige no lançamento de origem). "Duplicar" também está no detalhe da entrada e da saída. Os botões Editar,

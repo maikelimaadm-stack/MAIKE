@@ -595,7 +595,7 @@ describe('EDT — Editar confirmado: elegibilidade antes, mesmo formulário, mot
     expect(screen.getByTestId('previsao-correcao')).toHaveTextContent(/muda o estoque \(item 1: quantidade; item 1: custo/);
     await clicar(screen.getByTestId('botao-salvar-correcao'));
     const dialogo = await screen.findByTestId('dialogo-retificacao');
-    expect(within(dialogo).getByTestId('dialogo-retificacao-estoque')).toHaveTextContent(/O estoque muda: a entrada anterior é estornada e uma nova entrada é registrada/);
+    expect(within(dialogo).getByTestId('dialogo-retificacao-estoque')).toHaveTextContent(/O estoque muda: a entrada anterior é desfeita e uma nova entrada é registrada/);
     fireEvent.change(within(dialogo).getByTestId('dialogo-retificacao-motivo'), { target: { value: 'Chegaram 120 kg' } });
     await clicar(within(dialogo).getByTestId('dialogo-retificacao-enviar'));
     await waitFor(() => expect(screen.queryByTestId('dialogo-retificacao')).toBeNull());
@@ -700,7 +700,7 @@ describe('EXC — Excluir confirmado: elegibilidade, efeitos, motivo e confirma�
     expect(chamadas('GET', `/operacoes-financeiras/${doc.id}/elegibilidade`)).toHaveLength(1);
     expect(escritas(), 'o primeiro clique não chama o endpoint').toEqual([]);
     expect(within(dialogo).getByTestId('dialogo-exclusao-efeitos')).toHaveTextContent(/A parcela é cancelada/);
-    expect(within(dialogo).getByTestId('dialogo-exclusao-efeitos')).toHaveTextContent(/A entrada da mercadoria no estoque é estornada/);
+    expect(within(dialogo).getByTestId('dialogo-exclusao-efeitos')).toHaveTextContent(/A entrada da mercadoria sai do estoque como excluída/);
     expect(dialogo).toHaveTextContent(/Não é Cancelar/);
     const enviar = within(dialogo).getByTestId('dialogo-exclusao-enviar');
     expect(enviar).toBeDisabled();
