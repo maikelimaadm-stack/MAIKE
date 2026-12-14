@@ -433,46 +433,57 @@ describe('D-PROD-285 — tela cheia Base1', () => {
     expect(backend.chamadas.filter((c) => c.method === 'POST')).toHaveLength(0);
   });
 
-  it('no celular (390px) os produtos viram cartões com os campos rotulados e o ✕', async () => {
+  it('no celular (390px) os produtos viram uma lista: a linha nova abre os campos rotulados, com Duplicar e Remover (D-PROD-582)', async () => {
     celular(true);
     const tela = await abrirNovoMovimento();
     fireEvent.click(within(tela).getByTestId('entrada-adicionar-produto'));
     const cartao = within(tela).getByTestId('entrada-linha-1');
     expect(cartao.tagName).toBe('LI');
     expect(within(cartao).getByText('Produto 2')).toBeTruthy();
+    expect(within(cartao).getByTestId('entrada-linha-1-produto')).toBeTruthy();
+    expect(within(cartao).getByTestId('entrada-linha-1-duplicar')).toBeTruthy();
     expect(within(cartao).getByTestId('entrada-linha-1-remover')).toBeTruthy();
+    expect(within(tela).queryByTestId('entrada-linha-0-produto')).toBeNull();
     expect(within(tela).queryByRole('table')).toBeNull();
   });
 });
 
 describe('D-PROD-259 — Entrada', () => {
-  it('D-PROD-285: os produtos ficam na tabela das Áreas (linha por produto, ✕ no fim, total no rodapé)', async () => {
+  it('D-PROD-582: os produtos ficam na grade (barra Adicionar/Duplicar/Remover, só a linha marcada tem campos, "Item N" das faltas, "Itens (N)" no rodapé)', async () => {
     const janela = await abrirNovoMovimento();
+    const tabela = within(janela).getByTestId('entrada-tabela');
+    expect(tabela.className).toContain('b1-grade__tabela');
+    expect([...tabela.querySelectorAll('th')].map((th) => th.textContent)).toEqual(['Local de estoque', 'Código', 'Produto', 'Unidade', 'Quantidade', 'Valor unitário', 'Total', 'Sem custo', 'Lote', 'Validade']);
+    expect(within(janela).getByTestId('entrada-remover-produto')).toHaveProperty('disabled', true);
+    await escolher(janela, 'entrada-linha-0-produto', 'Ureia');
+    digitar(within(janela).getByTestId('entrada-linha-0-quantidade'), '100');
+    // Adicionar marca a linha nova: só ela tem campos; a outra mostra o texto.
     fireEvent.click(within(janela).getByTestId('entrada-adicionar-produto'));
-    for (const i of [0, 1]) {
-      // D-PROD-285: cada produto é uma linha da tabela no desenho das Áreas (b1-tipo-tabela), com os campos nas células.
-      const linha = within(janela).getByTestId(`entrada-linha-${i}`);
-      expect(linha.tagName).toBe('TR');
-      expect(linha.closest('table')?.className).toContain('b1-tipo-tabela');
-      expect(within(linha).getByTestId(`entrada-linha-${i}-produto`)).toBeTruthy();
-      expect(within(linha).getByTestId(`entrada-linha-${i}-remover`)).toBeTruthy();
-    }
-    expect(within(janela).getByTestId('entrada-tabela-total').textContent).toContain('Total · 2 produtos');
-    fireEvent.click(within(janela).getByTestId('entrada-linha-1-remover'));
-    expect(within(janela).queryByTestId('entrada-linha-1')).toBeNull();
-    expect(within(janela).queryByTestId('entrada-linha-0-remover')).toBeNull();
-  });
-
-  it('no celular a folha de uma lista nasce DENTRO da janela (senão a janela modal cobre a folha e as opções não recebem o toque)', async () => {
-    celular(true);
-    const janela = await abrirNovoMovimento();
-    await act(async () => fireEvent.click(within(janela).getByTestId('entrada-linha-0-produto')));
-    const folha = await waitFor(() => {
-      const f = document.querySelector('.mk-sheet-root');
-      expect(f).not.toBeNull();
-      return /** @type {HTMLElement} */ (f);
-    });
-    expect(folha).toBeTruthy();
+    const linha0 = within(janela).getByTestId('entrada-linha-0');
+    const linha1 = within(janela).getByTestId('entrada-linha-1');
+    expect(linha1.getAttribute('aria-selected')).toBe('true');
+    expect(within(linha0).queryByTestId('entrada-linha-0-produto')).toBeNull();
+    expect(linha0.textContent).toContain('Ureia');
+    expect(linha0.textContent).toContain('100');
+    expect(within(linha1).getByTestId('entrada-linha-1-produto')).toBeTruthy();
+    expect(within(janela).getByTestId('entrada-tabela-total').textContent).toContain('Itens (2)');
+    // Clicar numa linha a marca; Duplicar copia a marcada logo abaixo.
+    fireEvent.click(linha0);
+    expect(within(janela).getByTestId('entrada-linha-0').getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(within(janela).getByTestId('entrada-duplicar-produto'));
+    expect(within(janela).getByTestId('entrada-linha-1').getAttribute('aria-selected')).toBe('true');
+    expect(within(janela).getByTestId('entrada-linha-1-quantidade').value).toBe('100');
+    expect(within(janela).getByTestId('entrada-tabela-total').textContent).toContain('Itens (3)');
+    // Remover tira a marcada.
+    fireEvent.click(within(janela).getByTestId('entrada-remover-produto'));
+    expect(within(janela).getByTestId('entrada-tabela-total').textContent).toContain('Itens (2)');
+    // Lançar com faltas: a linha fica vermelha e a lista diz o item.
+    await act(async () => fireEvent.click(within(janela).getByTestId('movimento-lancar')));
+    const faltas = await within(janela).findByTestId('entrada-grade-erros');
+    expect(faltas.textContent).toContain('Item 1');
+    expect(faltas.textContent).toContain('Item 2');
+    expect(within(janela).getByTestId('entrada-linha-0').className).toContain('tem-erro');
+    expect(posts('/estoque/entradas')).toHaveLength(0);
   });
 
   it('enviar vazio mostra o que falta e NÃO chama o servidor', async () => {
