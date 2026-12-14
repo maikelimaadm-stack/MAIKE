@@ -285,8 +285,10 @@ export const opcoesLocais = async (contexto, query = {}) => {
 
 /**
  * Implantação (contrato A3): o histórico físico do produto tem de estar VAZIO em todos os locais e
- * sem implantação ativa. As únicas exceções são os fatos (camada, movimento de entrada e de estorno)
- * ligados por FK a linhas JÁ ESTORNADAS de entrada manual. Chamar depois de `travarProdutosEstoque`.
+ * sem implantação ativa. As exceções são os fatos (camada, movimento de entrada e de estorno)
+ * ligados por FK a linhas JÁ ESTORNADAS de entrada manual e, desde a D-PROD-582, qualquer movimento
+ * EXCLUÍDO com o par que o desfaz (saída de atividade, abastecimento, transferência…): excluído não é
+ * histórico. Chamar depois de `travarProdutosEstoque`.
  * @param {any} tx @param {string} cli @param {string[]} produtoIds
  */
 const exigirImplantacaoElegivel = async (tx, cli, produtoIds) => {
@@ -302,7 +304,11 @@ const exigirImplantacaoElegivel = async (tx, cli, produtoIds) => {
       AND NOT EXISTS (SELECT 1 FROM "EntradaEstoqueItem" i WHERE i.cliente_id = l.cliente_id AND i.estoque_lote_nota_id = l.id AND i.movimentacao_estorno_id IS NOT NULL)`);
     const movimentos = /** @type {any[]} */ (await tx.$queryRaw`SELECT count(*)::int AS n FROM "MovimentacaoEstoque" m WHERE m.cliente_id = ${cli} AND m.produto_id = ${produtoId}
       AND NOT EXISTS (SELECT 1 FROM "EntradaEstoqueItem" i WHERE i.cliente_id = m.cliente_id AND i.movimentacao_estorno_id IS NOT NULL
-        AND (i.movimentacao_estoque_id = m.id OR i.movimentacao_estorno_id = m.id))`);
+        AND (i.movimentacao_estoque_id = m.id OR i.movimentacao_estorno_id = m.id))
+      AND NOT (m.status = 'Estornada' AND EXISTS (SELECT 1 FROM "MovimentacaoEstoque" e WHERE e.cliente_id = m.cliente_id
+        AND e.movimento_pai_id = m.id AND e.produto_id = m.produto_id AND left(COALESCE(e.tipo_detalhado, ''), 8) = 'estorno_'))
+      AND NOT (left(COALESCE(m.tipo_detalhado, ''), 8) = 'estorno_' AND EXISTS (SELECT 1 FROM "MovimentacaoEstoque" o WHERE o.cliente_id = m.cliente_id
+        AND o.id = m.movimento_pai_id AND o.produto_id = m.produto_id AND o.status = 'Estornada'))`);
     const cache = /** @type {any[]} */ (await tx.$queryRaw`SELECT estoque_atual FROM "Produto" WHERE cliente_id = ${cli} AND id = ${produtoId}`);
     const reason = lotes[0].n > 0 ? 'camadas_existentes' : movimentos[0].n > 0 ? 'movimentos_existentes' : cache[0] && !dec(cache[0].estoque_atual).eq(0) ? 'estoque_atual_nao_zero' : null;
     if (reason) {
