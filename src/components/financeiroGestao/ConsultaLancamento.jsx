@@ -193,7 +193,7 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, hoje: hoj
                     onClick={onExcluir}
                     disabled={ocupado}
                     data-testid="botao-excluir-lancamento"
-                    title="Lançado por engano: estorna títulos e estoque e tira o lançamento da lista operacional (fica no filtro Excluídos)"
+                    title="Lançado por engano: cancela os títulos, desfaz o estoque e tira o lançamento da lista operacional (fica no filtro Excluídos)"
                   >
                     <Trash2 size={16} aria-hidden /> Excluir lançamento
                   </button>
@@ -221,8 +221,7 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, hoje: hoj
                   {exclusao?.motivo || d.motivo_cancelamento || "—"}.
                 </p>
                 <p className="mt-1 break-words">
-                  Lançamento lançado por engano: os títulos foram cancelados e os efeitos no estoque, estornados (movimento original e estorno ficam no
-                  histórico). Ele não aparece na lista operacional — só no filtro “Excluídos”.
+                  Lançamento lançado por engano: os títulos foram cancelados e os efeitos no estoque, desfeitos. Ele não aparece na lista operacional — só no filtro “Excluídos”.
                 </p>
               </AvisoGestao>
             </div>
@@ -232,7 +231,7 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, hoje: hoj
                 <p className="break-words">
                   Versão anterior, substituída por correção em {formatarInstante(d.retificado_em, locale, fuso)}
                   {substituidoPor?.numero != null ? `: o lançamento atual é o nº ${substituidoPor.numero}` : ""}. Os títulos desta versão foram cancelados e
-                  os efeitos no estoque, estornados.
+                  os efeitos no estoque, desfeitos.
                 </p>
                 {linkVersao(substituidoPor?.id, "Ver lançamento atual", "link-lancamento-atual")}
               </AvisoGestao>
@@ -241,7 +240,7 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, hoje: hoj
             <div className="col-span-12">
               <AvisoGestao testId="aviso-cancelado">
                 Cancelado em {formatarInstante(d.cancelado_em, locale, fuso)} por {quem(d.cancelado_por)}. Motivo: {d.motivo_cancelamento || "—"}. Os títulos foram
-                cancelados e os efeitos de estoque, estornados.
+                cancelados e os efeitos de estoque, desfeitos.
               </AvisoGestao>
             </div>
           ) : null}
@@ -250,7 +249,7 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, hoje: hoj
               <AvisoGestao tone="blue" testId="aviso-substitui">
                 <p className="break-words">
                   Este lançamento é a versão {d.versao ?? "—"}, corrigida: substitui a versão anterior{substitui.numero != null ? ` (nº ${substitui.numero})` : ""}, cujos
-                  efeitos foram estornados.
+                  efeitos foram desfeitos.
                 </p>
                 {linkVersao(substitui.id, "Ver versão anterior", "link-versao-anterior")}
               </AvisoGestao>
@@ -311,7 +310,7 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, hoje: hoj
                         <span className="text-[12px] font-normal">
                           {i.movimentacao_estoque_id ? `${pagar ? "Entrada" : "Saída"} registrada (movimento ${i.movimentacao_estoque_id})` : "Sem movimento"}
                           {i.estoque_lote_nota_id ? ` · lote ${i.estoque_lote_nota_id}` : ""}
-                          {i.movimentacao_estorno_id ? ` · estornado (movimento ${i.movimentacao_estorno_id})` : ""}
+                          {i.movimentacao_estorno_id ? " · excluído do estoque" : ""}
                           {Array.isArray(i.consumos) && i.consumos.length
                             ? ` · FIFO: ${i.consumos
                                 .map((/** @type {any} */ k) => `lote ${k.estoque_lote_nota_id} ${formatarNumero(k.quantidade, { locale, casasMax: 4 })} ${unidadeDoEstoque(i)} a ${formatarNumero(k.custo_unitario, { locale, casasMin: 2, casasMax: 4 })}/${unidadeDoEstoque(i)}`)

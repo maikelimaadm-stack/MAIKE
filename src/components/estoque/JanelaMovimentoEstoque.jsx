@@ -48,7 +48,12 @@ function Grupo({ titulo, children }) {
   );
 }
 
-/** Parente do estorno (original ↔ estorno): "Nº 12 — Compra (20 L)". @param {any} p */
+/** D-PROD-581: o movimento (ou parente) é o registro interno que desfaz o saldo de uma exclusão? @param {any} p */
+const ehDesfazimento = (p) => Boolean(p) && typeof p.tipo_detalhado === "string" && p.tipo_detalhado.startsWith("estorno_");
+/** A outra perna da transferência (nunca o registro da exclusão). @param {any} p */
+const parPelaTransferencia = (p) => (p && !ehDesfazimento(p) ? p : null);
+
+/** Parente do movimento: "Nº 12 — Compra (20 L)". @param {any} p */
 const textoDoParente = (p) => (p ? `Nº ${p.numero} — ${rotuloDoMovimento({ tipo_detalhado: p.tipo_detalhado, tipo: p.tipo })} (${formatarQtd(p.quantidade, p.unidade)})` : "");
 
 /**
@@ -175,10 +180,20 @@ export default function JanelaMovimentoEstoque({ movimento, empresaId, onFechar,
                 </Grupo>
               ) : null}
 
-              {d.pai || d.filho ? (
-                <Grupo titulo={d.pai ? "Estorno de" : "Estornado por"}>
-                  <Linha rotulo="Movimento original" valor={textoDoParente(d.pai)} testId="movimento-pai" />
-                  <Linha rotulo={d.origem_sistema === "deposito" ? "Movimento par" : "Estorno"} valor={textoDoParente(d.filho)} testId="movimento-filho" />
+              {/* D-PROD-581: excluir é excluir — o registro interno que desfaz o saldo não aparece como "estorno". */}
+              {ehDesfazimento(d.filho) ? (
+                <Grupo titulo="Exclusão">
+                  <Linha rotulo="Excluído em" valor={formatarDia(d.filho.data)} testId="movimento-excluido-em" />
+                </Grupo>
+              ) : null}
+              {ehDesfazimento(d) && d.pai ? (
+                <Grupo titulo="Exclusão">
+                  <Linha rotulo="Movimento excluído" valor={textoDoParente(d.pai)} testId="movimento-pai" />
+                </Grupo>
+              ) : null}
+              {d.origem_sistema === "deposito" && !ehDesfazimento(d) && (parPelaTransferencia(d.pai) || parPelaTransferencia(d.filho)) ? (
+                <Grupo titulo="Transferência">
+                  <Linha rotulo="Movimento par" valor={textoDoParente(parPelaTransferencia(d.filho) ?? parPelaTransferencia(d.pai))} testId="movimento-filho" />
                 </Grupo>
               ) : null}
 

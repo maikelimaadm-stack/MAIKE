@@ -37,7 +37,7 @@ export const MOVIMENTOS_ESTOQUE_COLUNAS = [
 /**
  * Além dos filtros da tela, só a Situação fica na faixa (sobre as linhas carregadas). Por padrão o servidor já tira o
  * par excluído (D-PROD-273), então ela mostra Ativa (e, raro, Estornada/Estorno sem par); com "Mostrar excluídos",
- * também Excluído e Estorno da exclusão.
+ * também Excluído e exclusão.
  */
 const FILTROS_AUTOMATICOS = ["situacao"];
 

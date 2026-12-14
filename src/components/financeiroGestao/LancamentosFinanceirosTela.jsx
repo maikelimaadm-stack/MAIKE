@@ -726,7 +726,7 @@ export default function LancamentosFinanceirosTela() {
     abrirRegistro(r, emp);
     setDialogo(null);
     const mensagem = substituiu
-      ? `Lançamento ${numeroDe(r)} corrigido: a versão anterior foi estornada e os efeitos novos foram registrados (versão ${r?.versao ?? "—"})`
+      ? `Lançamento ${numeroDe(r)} corrigido: a versão anterior foi desfeita e os efeitos novos foram registrados (versão ${r?.versao ?? "—"})`
       : `Lançamento ${numeroDe(r)} corrigido (versão ${r?.versao ?? "—"}); o estoque não mudou`;
     notifySuccess("Sucesso", r?.replay ? `${mensagem} (envio repetido: nada foi duplicado)` : mensagem);
   };
@@ -1058,7 +1058,7 @@ export default function LancamentosFinanceirosTela() {
           aberto
           testId="dialogo-cancelamento"
           titulo="Cancelar lançamento"
-          descricao="Cancela os títulos e estorna os efeitos no estoque. Só é possível sem baixas ativas e com a mercadoria ainda disponível. Informe o motivo."
+          descricao="Cancela os títulos e desfaz os efeitos no estoque. Só é possível sem baixas ativas e com a mercadoria ainda disponível. Informe o motivo."
           rotuloBotao="Cancelar lançamento"
           contexto={contextoMoeda}
           conteudo={
@@ -1102,7 +1102,7 @@ export default function LancamentosFinanceirosTela() {
               <li className="break-words">As parcelas (títulos, todas sem baixa) são recriadas com os valores e vencimentos novos.</li>
               {dialogo.mudaEstoque ? (
                 <li className="break-words font-medium" data-testid="dialogo-retificacao-estoque">
-                  O estoque muda: {dialogo.registro?.direcao === "PAGAR" ? "a entrada anterior é estornada e uma nova entrada" : "a saída anterior é estornada e uma nova saída"} é
+                  O estoque muda: {dialogo.registro?.direcao === "PAGAR" ? "a entrada anterior é desfeita e uma nova entrada" : "a saída anterior é desfeita e uma nova saída"} é
                   registrada. O lançamento continua com o MESMO número, numa versão nova; a versão anterior fica no histórico.
                 </li>
               ) : (
@@ -1155,7 +1155,7 @@ export default function LancamentosFinanceirosTela() {
               </li>
               {temMercadoria(dialogo.registro) ? (
                 <li className="break-words font-medium">
-                  {dialogo.registro?.direcao === "PAGAR" ? "A entrada" : "A saída"} da mercadoria no estoque é estornada (o movimento original e o estorno ficam no histórico).
+                  {dialogo.registro?.direcao === "PAGAR" ? "A entrada" : "A saída"} da mercadoria sai do estoque como excluída.
                 </li>
               ) : (
                 <li className="break-words">Sem mercadoria: o estoque não muda.</li>
@@ -1173,7 +1173,7 @@ export default function LancamentosFinanceirosTela() {
               if (!daEmpresaAtual({ empresaId: emp })) return avisarEmpresaAnterior();
               abrirRegistro(r, emp);
               setDialogo(null);
-              notifySuccess("Sucesso", r?.replay ? "Lançamento excluído (envio repetido: nada foi duplicado)" : "Lançamento excluído: títulos cancelados e estoque estornado");
+              notifySuccess("Sucesso", r?.replay ? "Lançamento excluído (envio repetido: nada foi duplicado)" : "Lançamento excluído: títulos cancelados e estoque desfeito");
             } catch (err) {
               reagirAoErro(err, emp);
               throw err;

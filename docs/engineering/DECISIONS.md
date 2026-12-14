@@ -15140,4 +15140,16 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R14/R15/R16:** as telas usam só componentes compartilhados (CadastroBase1Screen, B1Janela em tela cheia no celular, CampoEscolhaCurta → menu nativo, `confirmar()` → diálogo do sistema no iPhone, voltar só com ícone), lista cinza agrupada com linha cinza suave e cabem em 390 px. Ícones de `iconesDoSistema` (R17). Funciona igual na web, no iPhone e no Android; nenhum Swift novo, então não precisa de build novo do app.
 - **Testes:** `tests/smoke/estoqueReposicaoReservasD580.test.jsx` (7 casos) e os ajustes em `estoqueTela.test.jsx` e `estoqueNovoMovimento.test.jsx`.
 
-<!-- Próxima decisão: D-PROD-581 -->
+## D-PROD-581 — Estoque: excluir é excluir (nada de "estorno" na tela)
+
+**Data:** 2026-12-14 · **Origem:** pedido do dono ("a exclusão fica marcado como estorno e eu quero a exclusão, não estornos") · **Migration:** nenhuma · **Build novo do app:** não
+
+> **Numeração:** a `main` (`60600b6`) indica `Próxima decisão: D-PROD-580`, reservada pela PR #678 (telas do estoque); esta é a **D-PROD-581** e o marcador passa a D-PROD-582. Conferir de novo antes do merge (regra A5).
+
+- **Contexto:** desde a D-PROD-273 a exclusão grava um registro interno (`estorno_*`) que desfaz o saldo, as camadas e o custo, e o par some da lista por padrão. Mas o filtro "Mostrar excluídos", o detalhe do movimento, o diálogo de excluir, as mensagens e as telas do financeiro e do abastecimento ainda falavam em "estorno".
+- **Decisão (1 — lista):** o lado `estorno_*` do par excluído nunca vem em `GET /estoque/movimentos` nem em `/estoque/movimentos/documentos`, nem com `incluir_excluidos`; com o filtro volta só o movimento excluído, marcado "Excluído".
+- **Decisão (2 — palavras):** a situação passa a ser "Ativa" ou "Excluído" (nunca "Estornada"/"Estorno"); o detalhe mostra "Exclusão · Excluído em"; o diálogo de excluir, a edição da entrada e da saída, o cancelamento e a correção do financeiro e a consulta do abastecimento dizem "excluído"/"desfeito". O "Estornar baixa" do financeiro (pagamento) não muda: é outra coisa.
+- **Decisão (3 — o que não muda):** o motor, o recálculo e a auditoria seguem iguais (o registro interno continua no banco, como manda a Constituição: nada se apaga fisicamente). Saldo, lotes e custo já ficavam certos. Nenhum dado de produção é apagado.
+- **Testes:** `backend/tests/estoqueConsulta.test.mjs`, `backend/tests/estoqueConsultaExcluidos.test.mjs` e `tests/smoke/estoqueTela.test.jsx`.
+
+<!-- Próxima decisão: D-PROD-582 -->

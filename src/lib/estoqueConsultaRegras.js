@@ -42,30 +42,30 @@ const ROTULO_DETALHADO = Object.freeze(
   /** @type {Record<string, string>} */ ({
     compra_financeiro: 'Compra',
     venda_financeiro: 'Venda',
-    estorno_compra: 'Estorno da compra',
-    estorno_venda: 'Estorno da venda',
+    estorno_compra: 'Exclusão da compra',
+    estorno_venda: 'Exclusão da venda',
     abastecimento_patrimonio: 'Abastecimento',
-    estorno_abastecimento: 'Estorno do abastecimento',
+    estorno_abastecimento: 'Exclusão do abastecimento',
     apontamento_atividade: 'Atividade',
-    estorno_apontamento_atividade: 'Estorno da atividade',
+    estorno_apontamento_atividade: 'Exclusão da atividade',
     suplementacao: 'Suplementação',
     transferencia_enviada: 'Transferência (saída)',
     transferencia_recebida: 'Transferência (entrada)',
     // D-PROD-268
-    estorno_suplementacao: 'Estorno do lançamento do cocho',
-    estorno_transferencia_enviada: 'Estorno da transferência (volta à origem)',
-    estorno_transferencia_recebida: 'Estorno da transferência (saída do destino)',
-    estorno_entrada_revisao: 'Estorno da entrada (revisão)',
-    estorno_entrada_exclusao: 'Estorno da entrada (exclusão)',
+    estorno_suplementacao: 'Exclusão do lançamento do cocho',
+    estorno_transferencia_enviada: 'Exclusão da transferência (volta à origem)',
+    estorno_transferencia_recebida: 'Exclusão da transferência (saída do destino)',
+    estorno_entrada_revisao: 'Correção da entrada',
+    estorno_entrada_exclusao: 'Exclusão da entrada',
     saida_manual: 'Saída manual',
-    estorno_saida_manual: 'Estorno da saída (exclusão)',
+    estorno_saida_manual: 'Exclusão da saída',
     ajuste_sobra: 'Ajuste: sobra',
     ajuste_falta: 'Ajuste: falta',
-    estorno_ajuste_sobra: 'Estorno do ajuste (sobra)',
-    estorno_ajuste_falta: 'Estorno do ajuste (falta)',
+    estorno_ajuste_sobra: 'Exclusão do ajuste (sobra)',
+    estorno_ajuste_falta: 'Exclusão do ajuste (falta)',
     // ATIVIDADES-E1
     saida_processo_area: 'Planejamento',
-    estorno_saida_processo_area: 'Estorno do planejamento (apontamento)',
+    estorno_saida_processo_area: 'Exclusão do planejamento',
   }),
 );
 
@@ -82,17 +82,16 @@ export const rotuloDoMovimento = (m) => {
  * "Mostrar excluídos" os traz de volta, marcados pelo servidor (`excluido`). Sem par completo, a situação de sempre.
  */
 export const ROTULO_EXCLUIDO = "Excluído";
-export const ROTULO_ESTORNO_DA_EXCLUSAO = "Estorno da exclusão";
 export const OPCOES_EXCLUIDOS = Object.freeze([
   { value: "", label: "Não" },
   { value: "sim", label: "Sim" },
 ]);
 
-/** Situação do movimento: Excluído / Estorno da exclusão (par excluído), Estornada, Estorno ou Ativa. @param {any} m */
-export const rotuloSituacao = (m) => {
-  if (m?.excluido === true) return m?.estorno ? ROTULO_ESTORNO_DA_EXCLUSAO : ROTULO_EXCLUIDO;
-  return m?.status === "Estornada" ? "Estornada" : m?.estorno ? "Estorno" : "Ativa";
-};
+/**
+ * Situação do movimento. D-PROD-581: para quem usa, excluir é excluir — o movimento excluído (e o registro interno que
+ * desfaz o saldo, que nem chega à lista) lê "Excluído", nunca "Estornada" ou "Estorno". @param {any} m
+ */
+export const rotuloSituacao = (m) => (m?.excluido === true || m?.status === "Estornada" || m?.estorno ? ROTULO_EXCLUIDO : "Ativa");
 
 /** @param {string|null|undefined} dia AAAA-MM-DD → DD/MM/AAAA */
 export const formatarDia = (dia) => {

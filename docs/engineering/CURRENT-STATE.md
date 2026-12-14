@@ -58,6 +58,11 @@ rollout pausado **D-PROD-41**)
 - Igual no app e no site (R14) e no iPhone e no Android (R15). Sem build novo.
 - Decisão: D-PROD-561. Relatório: [`MAIKE-ATIVIDADES-SEM-AREAS-VISUAL-D561-REPORT.md`](./MAIKE-ATIVIDADES-SEM-AREAS-VISUAL-D561-REPORT.md).
 
+## Missão ativa (2026-12-14) — MAIKE-ESTOQUE-EXCLUSAO: excluir é excluir, sem "estorno" na tela (D-PROD-581)
+
+- Branch `claude/estoque-exclusao-sem-estorno`. Servidor (lista) e textos. Sem migration, sem build novo, nada apagado.
+- Decisão: D-PROD-581.
+
 ## Missão ativa (2026-12-14) — MAIKE-ESTOQUE-VISUAL: despesas, reservas e reposição nas telas (D-PROD-580)
 
 - Branch `claude/estoque-visual-despesas-reserva-reposicao`. Só tela (web, iPhone e Android). Sem migration, sem build novo.

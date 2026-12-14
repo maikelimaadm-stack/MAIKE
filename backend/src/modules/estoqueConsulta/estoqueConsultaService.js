@@ -366,6 +366,8 @@ const paresExcluidosCte = (cli, empresaId, produtoId = null) => Prisma.sql`WITH 
        AND left(COALESCE(e.tipo_detalhado, ''), 8) = 'estorno_')`;
 /** Ids do par excluído (os dois lados), sobre a CTE `pares`. */
 const IDS_EXCLUIDOS = Prisma.sql`(SELECT o_id FROM pares UNION ALL SELECT e_id FROM pares)`;
+/** D-PROD-581 — só o lado que desfaz o saldo (o 'estorno_*'), que a tela nunca mostra. */
+const IDS_ESTORNOS_DA_EXCLUSAO = Prisma.sql`(SELECT e_id FROM pares)`;
 
 /** Número do motor (numérico) para a ordem canônica; legado não numérico desempata por `createdAt`, `id`. */
 const NUMERO_CANONICO = /^\d{1,18}$/;
@@ -553,7 +555,9 @@ export const movimentos = async (contexto, query = {}) => {
     const padrao = `%${q}%`;
     filtros.push(Prisma.sql`(m.numero_movimentacao ILIKE ${padrao} OR m.produto_nome ILIKE ${padrao} OR p.nome_produto ILIKE ${padrao} OR m.numero_documento ILIKE ${padrao} OR m.motivo_movimentacao ILIKE ${padrao})`);
   }
-  if (!incluirExcluidos) filtros.push(Prisma.sql`m.id NOT IN ${IDS_EXCLUIDOS}`);
+  // D-PROD-581: o registro interno que desfaz o saldo (o lado 'estorno_*' do par) nunca aparece, nem com
+  // "Mostrar excluídos": ali só volta o movimento excluído, marcado "Excluído".
+  filtros.push(incluirExcluidos ? Prisma.sql`m.id NOT IN ${IDS_ESTORNOS_DA_EXCLUSAO}` : Prisma.sql`m.id NOT IN ${IDS_EXCLUIDOS}`);
   const where = Prisma.join(filtros, ' AND ');
   const depoisDoCursor = cursorData
     ? Prisma.sql`AND (m.data_movimentacao, m.id) < (${comoTimestamp(cursorData)}, ${/** @type {string} */ (posicao?.[1])})`
@@ -655,7 +659,7 @@ export const documentos = async (contexto, query = {}) => {
     filtros.push(Prisma.sql`(m.numero_movimentacao ILIKE ${padrao} OR m.produto_nome ILIKE ${padrao} OR p.nome_produto ILIKE ${padrao} OR m.numero_documento ILIKE ${padrao} OR m.motivo_movimentacao ILIKE ${padrao})`);
   }
   const passa = filtros.length ? Prisma.join(filtros, ' AND ') : Prisma.sql`TRUE`;
-  const semExcluidos = incluirExcluidos ? Prisma.empty : Prisma.sql`AND m.id NOT IN ${IDS_EXCLUIDOS}`;
+  const semExcluidos = incluirExcluidos ? Prisma.sql`AND m.id NOT IN ${IDS_ESTORNOS_DA_EXCLUSAO}` : Prisma.sql`AND m.id NOT IN ${IDS_EXCLUIDOS}`; // D-PROD-581
   const pares = paresExcluidosCte(cli, empresaId, null);
   const base = Prisma.sql`base AS (
       SELECT m.id, m.data_movimentacao, ${CHAVE_DOCUMENTO} AS chave, (${passa}) AS passa
