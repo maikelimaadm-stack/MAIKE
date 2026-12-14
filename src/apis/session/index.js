@@ -13,6 +13,7 @@
 
 export {
   login as loginNativo,
+  loginDePreview as loginDePreviewNativo,
   obterContexto as obterContextoNativo,
   restaurarSessao as restaurarSessaoNativa,
   sessaoGuardadaUtilizavel as sessaoNativaGuardadaUtilizavel,

@@ -179,6 +179,41 @@ export const login = async (credenciais) => {
 };
 
 /**
+ * Sandbox de preview (Base44): pede ao backend uma sessão já pronta — ele
+ * autentica a conta de bootstrap e devolve o JWT, sem credencial nenhuma
+ * saindo do servidor. A rota só existe com BASE44_PREVIEW_MODE=1; fora do
+ * sandbox o backend responde erro e o login normal continua na tela.
+ *
+ * @returns {Promise<{usuario: {id: string, login: string, nome: string}, clienteId: string}>}
+ */
+export const loginDePreview = async () => {
+  const corpo = await nativeRequest('/auth/preview', { method: 'POST', body: {} }, ctx('loginDePreview'));
+
+  if (!respostaDeLoginValida(corpo)) {
+    descartarSessaoLocal();
+    throw new ApiError(API_ERROR_CODES.OPERATION_FAILED, ctx('loginDePreview'));
+  }
+
+  setNativeToken(corpo.token, { lembrar: false });
+
+  try {
+    await obterContexto({ reaproveitar: false });
+  } catch (erro) {
+    descartarSessaoLocal();
+    throw isApiError(erro) ? erro : new ApiError(API_ERROR_CODES.OPERATION_FAILED, ctx('loginDePreview'));
+  }
+
+  return {
+    usuario: {
+      id: corpo.usuario.id,
+      login: texto(corpo.usuario.login),
+      nome: texto(corpo.usuario.nome),
+    },
+    clienteId: corpo.cliente_id,
+  };
+};
+
+/**
  * ─── Troca obrigatória de senha no primeiro acesso (S04-P2, D-PROD-144) ────
  *
  * A resposta do login com a senha temporária traz só `token_troca_senha`: um

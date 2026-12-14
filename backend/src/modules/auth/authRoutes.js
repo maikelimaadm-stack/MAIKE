@@ -118,6 +118,40 @@ export const registrarAuthRoutes = async (app) => {
     });
   });
 
+  // Sandbox de preview (Base44): abre o aplicativo sem pedir a senha,
+  // autenticando com a conta de bootstrap que já existe no banco. A rota só é
+  // registrada com BASE44_PREVIEW_MODE=1 — em qualquer outro valor ela nem
+  // existe. A senha fica no servidor: o navegador recebe só o JWT, como no
+  // login normal.
+  if (process.env.BASE44_PREVIEW_MODE === '1') {
+    app.post('/auth/preview', async (_request, reply) => {
+      const login = process.env.BOOTSTRAP_USUARIO_LOGIN ?? '';
+      const senha = process.env.BOOTSTRAP_USUARIO_SENHA ?? '';
+      if (!login || !senha) {
+        return reply.status(503).send({ code: 'AUTH_PREVIEW_INDISPONIVEL', message: 'conta de preview não configurada' });
+      }
+
+      const identidade = await autenticar({ login, senha });
+      if (identidade.trocaSenhaPendente) {
+        return reply.status(503).send({ code: 'AUTH_PREVIEW_INDISPONIVEL', message: 'conta de preview exige troca de senha' });
+      }
+
+      const token = await reply.jwtSign(montarPayloadDeSessao(identidade), {
+        expiresIn: ttlDaSessao({ lembrar: false }),
+      });
+
+      return reply.header('Cache-Control', 'no-store').status(200).send({
+        token,
+        usuario: {
+          id: identidade.usuarioId,
+          login: identidade.login,
+          nome: identidade.nome,
+        },
+        cliente_id: identidade.clienteId,
+      });
+    });
+  }
+
   // S04-P2: conclusão da troca obrigatória. Aceita SÓ o token restrito
   // (chave própria + escopo); a conta é relida no service. Nunca emite sessão.
   app.post(

@@ -28,6 +28,7 @@ import { getApiErrorMessage } from '@/apis/_core/ApiError';
 import {
   carregarConfiguracoesPublicas,
   entrarComSessaoNativa,
+  entrarNoPreview,
   restaurarSessaoNativaAtual,
   renovarSessaoNativaAtual,
   sairDaSessaoNativa,
@@ -35,7 +36,7 @@ import {
   sessaoNativaGuardada,
 } from '@/services/sessionService';
 import { clearNativeToken } from '@/lib/auth/nativeTokenStorage';
-import { isAppNativo } from '@/config/runtimeConfig';
+import { isAppNativo, previewAutologinLigado } from '@/config/runtimeConfig';
 import { resetAppQueryCache } from '@/lib/query-client';
 import { limparEmpresaSelecionadaSessao } from '@/hooks/useEmpresaSelecionadaId';
 import { EVENTO_SESSAO_ENCERRADA } from '@/lib/auth/sessaoEncerrada';
@@ -209,6 +210,23 @@ export const AuthProvider = ({ children }) => {
       setClienteId(null);
       setSessaoOffline(false);
       setSessionState(ESTADOS_DE_SESSAO.NAO_AUTENTICADA);
+
+      // Sandbox de preview (Base44): sem sessão guardada, o backend autentica a
+      // conta de bootstrap e o aplicativo abre direto. Só com
+      // VITE_PREVIEW_AUTOLOGIN=1 — fora do sandbox o login normal continua.
+      if (previewAutologinLigado()) {
+        try {
+          const sessao = await entrarNoPreview();
+          const login = sessao.usuario.login ?? '';
+          const nome = sessao.usuario.nome ?? '';
+          setUser({ id: sessao.usuario.id, login, email: login, nome, full_name: nome });
+          setClienteId(sessao.clienteId);
+          setSessaoOffline(false);
+          setSessionState(ESTADOS_DE_SESSAO.AUTENTICADA);
+        } catch {
+          // Sem a conta de preview, a tela de login continua sendo o caminho.
+        }
+      }
     } catch (erro) {
       // Não conseguimos validar. O token continua guardado — pode estar
       // perfeitamente válido, ninguém perguntou ao servidor ainda.

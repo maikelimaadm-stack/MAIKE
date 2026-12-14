@@ -30,6 +30,7 @@ import {
   getCapacidadesDeSessao,
   RAZOES_DE_SESSAO,
   loginNativo,
+  loginDePreviewNativo,
   restaurarSessaoNativa,
   sessaoNativaGuardadaUtilizavel,
   renovarSessaoNativa,
@@ -158,6 +159,19 @@ export const RAZOES_DE_SESSAO_DO_PRODUTO = RAZOES_DE_SESSAO;
  */
 export const entrarComSessaoNativa = async (credenciais) => {
   const resultado = await loginNativo(credenciais);
+  if (resultado?.usuario && resultado?.clienteId) await trocarDonoDasCopias(resultado.clienteId, resultado.usuario).catch(() => {});
+  return resultado;
+};
+
+/**
+ * Sandbox de preview (Base44): o backend devolve a sessão da conta de bootstrap
+ * já autenticada, e o aplicativo abre sem a tela de login. Sem a rota do lado
+ * do servidor, o erro sobe e quem chamou volta ao login normal.
+ *
+ * @returns {Promise<{usuario: object, clienteId: string}>}
+ */
+export const entrarNoPreview = async () => {
+  const resultado = await loginDePreviewNativo();
   if (resultado?.usuario && resultado?.clienteId) await trocarDonoDasCopias(resultado.clienteId, resultado.usuario).catch(() => {});
   return resultado;
 };

@@ -118,6 +118,23 @@ const lerAssistenteLigado = () => {
 };
 
 /**
+ * Sandbox de preview (Base44): `VITE_PREVIEW_AUTOLOGIN=1` abre o aplicativo sem
+ * a tela de login, com a conta de bootstrap autenticada no servidor. A variável
+ * só existe no compose do sandbox; sem ela (ou com qualquer outro valor) o
+ * login normal continua sendo o único caminho.
+ */
+const lerPreviewAutologin = () => {
+  try {
+    return normalizarEnv(import.meta.env.VITE_PREVIEW_AUTOLOGIN);
+  } catch {
+    return null;
+  }
+};
+
+/** @returns {boolean} */
+export const previewAutologinLigado = () => lerPreviewAutologin() === '1';
+
+/**
  * Chave da MapTiler (satélite do app Android/iOS que fica no aparelho para usar
  * sem internet, D-PROD-294). Pública por definição, como a do Google: a
  * proteção é a restrição de origem no painel da MapTiler.
