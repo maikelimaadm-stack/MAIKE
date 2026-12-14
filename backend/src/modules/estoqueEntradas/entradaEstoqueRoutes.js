@@ -11,6 +11,8 @@
  *  PATCH /estoque/entradas/:id                  (entrada) observação (METADADOS) ou a versão nova completa
  *                                                         (SUBSTITUICAO, D-PROD-271), com CAS de versão
  *  POST  /estoque/entradas/:id/excluir          (entrada) exclusão lógica com estorno integral
+ *  POST  /estoque/entradas/:id/despesas         (entrada) D-PROD-575: fatura que chega depois (frete, seguro…) —
+ *                                                         troca as despesas e refaz o custo das linhas
  *  GET   /estoque/entradas/opcoes/{produtos,locais,fornecedores,centros-custo,centros-resultado}  (entrada) seletores
  *        (D-PROD-264: produtos, locais e centros também com `saida`, pelo formulário da saída manual)
  *
@@ -24,8 +26,8 @@ import { GUARDAS } from '../../shared/auth/guardasRotas.js';
 import { LIMITE_MAXIMO, LIMITE_PADRAO } from '../../shared/pagination/keysetCursor.js';
 import { opcoesCentros, opcoesParceiros } from '../financeiro/operacaoFinanceiraOpcoesService.js';
 import { LIMITE_OPCOES_MAXIMO, LIMITE_OPCOES_PADRAO } from '../patrimonio/patrimonioComum.js';
-import { criar, detalhar, editar, excluir, listar, opcoesLocais, opcoesProdutos } from './entradaEstoqueService.js';
-import { MAX_ITENS, NATUREZAS, PADRAO_CUSTO, PADRAO_DECIMAL, PADRAO_OPERATION_ID, recusarCoercaoEntrada } from './entradaEstoqueRegras.js';
+import { criar, detalhar, editar, excluir, listar, opcoesLocais, opcoesProdutos, reavaliarDespesas } from './entradaEstoqueService.js';
+import { CRITERIOS_RATEIO, MAX_DESPESAS, MAX_ITENS, NATUREZAS, PADRAO_CUSTO, PADRAO_DECIMAL, PADRAO_OPERATION_ID, TIPOS_DESPESA, recusarCoercaoEntrada } from './entradaEstoqueRegras.js';
 import { NOME_MAXIMO, criarMotivo, editarMotivo, listarMotivos } from './motivoEntradaEstoqueService.js';
 
 const ID = { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' };
@@ -67,6 +69,17 @@ const ITEM = {
     lote_fabricante: TEXTO_NULO(64), data_validade: { type: ['string', 'null'], pattern: '^\\d{4}-\\d{2}-\\d{2}$' },
   },
 };
+/** D-PROD-575: uma despesa da entrada (rateada entre as linhas por valor ou por quantidade). */
+const DESPESA = {
+  type: 'object',
+  required: ['tipo', 'valor'],
+  additionalProperties: false,
+  properties: {
+    tipo: { type: 'string', enum: [...TIPOS_DESPESA] }, descricao: TEXTO_NULO(120), valor: DECIMAL,
+    criterio: { type: 'string', enum: [...CRITERIOS_RATEIO] }, fornecedor_id: { anyOf: [ID, { type: 'null' }] }, documento_numero: TEXTO_NULO(64),
+  },
+};
+const DESPESAS = { type: 'array', maxItems: MAX_DESPESAS, items: DESPESA };
 const CRIAR = {
   body: {
     type: 'object',
@@ -77,6 +90,7 @@ const CRIAR = {
       fornecedor_id: { anyOf: [ID, { type: 'null' }] }, documento_numero: TEXTO_NULO(64),
       centro_custo_id: { anyOf: [ID, { type: 'null' }] }, centro_resultado_id: { anyOf: [ID, { type: 'null' }] }, observacao: TEXTO_NULO(500),
       itens: { type: 'array', minItems: 1, maxItems: MAX_ITENS, items: ITEM },
+      despesas: DESPESAS,
     },
   },
 };
@@ -104,6 +118,16 @@ const EXCLUIR = {
     required: ['empresa_id', 'versao', 'motivo', 'operation_id'],
     additionalProperties: false,
     properties: { empresa_id: ID, versao: { type: 'integer', minimum: 1 }, motivo: { type: 'string', minLength: 1, maxLength: 500 }, operation_id: OPERATION_ID },
+  },
+};
+/** D-PROD-575: a lista NOVA e completa de despesas (vazia tira todas). */
+const DESPESAS_DEPOIS = {
+  params: PARAMS,
+  body: {
+    type: 'object',
+    required: ['empresa_id', 'versao', 'motivo', 'operation_id', 'despesas'],
+    additionalProperties: false,
+    properties: { empresa_id: ID, versao: { type: 'integer', minimum: 1 }, motivo: { type: 'string', minLength: 1, maxLength: 500 }, operation_id: OPERATION_ID, despesas: DESPESAS },
   },
 };
 const OPCOES = (req) => ({
@@ -178,6 +202,10 @@ export const registrarEntradaEstoqueRoutes = async (app) => {
   });
   app.post('/estoque/entradas/:id/excluir', { ...autenticado, preHandler: [g.entrada], schema: EXCLUIR }, async (request, reply) => {
     const r = await excluir(ctx(request), idDe(request), corpo(request));
+    return reply.status(r.status).send(r.body);
+  });
+  app.post('/estoque/entradas/:id/despesas', { ...autenticado, preHandler: [g.entrada], schema: DESPESAS_DEPOIS }, async (request, reply) => {
+    const r = await reavaliarDespesas(ctx(request), idDe(request), corpo(request));
     return reply.status(r.status).send(r.body);
   });
 };

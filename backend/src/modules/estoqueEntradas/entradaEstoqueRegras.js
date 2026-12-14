@@ -7,7 +7,7 @@
  */
 import { resolverUnidade } from '../produtos/produtoUnidadesConversao.js';
 import { AppError } from '../../shared/errors/AppError.js';
-import { CASAS_CUSTO, CASAS_CUSTO_UNITARIO, CASAS_QUANTIDADE, arredondar, dec } from '../financeiro/decimalFinanceiro.js';
+import { CASAS_CUSTO, CASAS_CUSTO_UNITARIO, CASAS_QUANTIDADE, Dec, ZERO, arredondar, dec, piso, somar, unidadeMinima } from '../financeiro/decimalFinanceiro.js';
 import { invalido, textoDoCorpo } from '../gestao/gestaoComum.js';
 import { diaDoCorpo } from '../patrimonio/patrimonioComum.js';
 
@@ -21,7 +21,17 @@ export const TIPO_EDITAR = 'estoque_entrada_editar';
 export const MODO_METADADOS = 'METADADOS';
 export const MODO_SUBSTITUICAO = 'SUBSTITUICAO';
 /** D-PROD-271: qualquer um destes no corpo do PATCH faz da edição uma SUBSTITUIÇÃO (o corpo é a versão nova completa). */
-export const CAMPOS_FISICOS = Object.freeze(['motivo_id', 'data_entrada', 'fornecedor_id', 'documento_numero', 'centro_custo_id', 'centro_resultado_id', 'itens']);
+export const CAMPOS_FISICOS = Object.freeze(['motivo_id', 'data_entrada', 'fornecedor_id', 'documento_numero', 'centro_custo_id', 'centro_resultado_id', 'itens', 'despesas']);
+
+/** D-PROD-575: os tipos de despesa da entrada e os critérios do rateio (o mesmo domínio do CHECK de `EntradaEstoqueDespesa`). */
+export const TIPOS_DESPESA = Object.freeze(['FRETE', 'SEGURO', 'IMPOSTO', 'DESCARGA', 'OUTRA']);
+export const CRITERIO_VALOR = 'VALOR';
+export const CRITERIO_QUANTIDADE = 'QUANTIDADE';
+export const CRITERIOS_RATEIO = Object.freeze([CRITERIO_VALOR, CRITERIO_QUANTIDADE]);
+export const MAX_DESPESAS = 20;
+const TAMANHO_DESCRICAO_DESPESA = 120;
+/** D-PROD-575: a fatura que chega depois (POST /estoque/entradas/:id/despesas) é idempotente por `operation_id`. */
+export const TIPO_DESPESAS = 'estoque_entrada_despesas';
 
 export const STATUS_CONFIRMADA = 'CONFIRMADA';
 export const STATUS_EXCLUIDA = 'EXCLUIDA';
@@ -66,6 +76,15 @@ export const recusarCoercaoEntrada = (corpo) => {
       }
     }
   }
+  // D-PROD-575: o valor da despesa também só como texto.
+  for (const d of Array.isArray(c.despesas) ? c.despesas : []) {
+    if (!ehObjeto(d)) continue;
+    if (d.valor !== undefined && d.valor !== null && typeof d.valor !== 'string') {
+      throw new AppError('REQUEST_VALIDATION_FAILED', 'valor deve ser texto decimal (ex.: "80.5"), nunca número', {
+        details: { field: 'valor', reason: 'valor_deve_ser_texto', campo: 'valor' },
+      });
+    }
+  }
 };
 
 /** Chave de identidade do documento: aparada e em maiúsculas (a normalização da P3). @param {string|null|undefined} t */
@@ -97,6 +116,88 @@ const decimalDoCorpo = (valor, campo, indice, padrao = PADRAO_DECIMAL, casas = C
 };
 
 const idOpcional = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+
+/**
+ * D-PROD-575 — despesas da entrada (frete, seguro, imposto, descarga, outra) → lista normalizada, na ordem. Ausente →
+ * `undefined` (na criação vale nenhuma; na edição, as vigentes ficam); `[]` → nenhuma. O critério padrão é o VALOR.
+ * @param {unknown} bruto
+ * @returns {Array<{ tipo: string, descricao: string|null, valor: string, criterio: string, fornecedor_id: string|null, documento_numero: string|null }>|undefined}
+ */
+export const normalizarDespesas = (bruto) => {
+  if (bruto === undefined) return undefined;
+  if (bruto === null) return [];
+  if (!Array.isArray(bruto) || bruto.length > MAX_DESPESAS) throw invalido(`informe até ${MAX_DESPESAS} despesas`, { field: 'despesas', reason: 'quantidade_de_despesas' });
+  return bruto.map((d, indice) => {
+    const x = /** @type {Record<string, any>} */ (ehObjeto(d) ? d : {});
+    const tipo = typeof x.tipo === 'string' ? x.tipo.trim().toUpperCase() : '';
+    if (!TIPOS_DESPESA.includes(tipo)) throw invalido('tipo de despesa inválido (frete, seguro, imposto, descarga ou outra)', { field: 'tipo', reason: 'tipo_despesa', indice });
+    const criterio = x.criterio === undefined || x.criterio === null ? CRITERIO_VALOR : typeof x.criterio === 'string' ? x.criterio.trim().toUpperCase() : '';
+    if (!CRITERIOS_RATEIO.includes(criterio)) throw invalido('critério do rateio inválido (por valor ou por quantidade)', { field: 'criterio', reason: 'criterio', indice });
+    const valor = decimalDoCorpo(x.valor, 'valor', indice, PADRAO_DECIMAL, CASAS_CUSTO);
+    if (!dec(valor).gt(0)) throw new AppError('ENTRADA_ESTOQUE_INVALIDA', 'o valor da despesa deve ser maior que zero; nada foi gravado', { details: { field: 'valor', reason: 'despesa_zero', indice } });
+    const descricao = textoDoCorpo(x.descricao, 'descricao') ?? null;
+    if (descricao && tamanho(descricao) > TAMANHO_DESCRICAO_DESPESA) throw invalido(`a descrição da despesa passa de ${TAMANHO_DESCRICAO_DESPESA} caracteres`, { field: 'descricao', reason: 'tamanho', indice });
+    if (tipo === 'OUTRA' && !descricao) throw invalido('descreva a despesa do tipo "outra"', { field: 'descricao', reason: 'obrigatorio', indice });
+    const documento = textoDoCorpo(x.documento_numero, 'documento_numero') ?? null;
+    if (documento && tamanho(documento) > 64) throw invalido('o documento da despesa passa de 64 caracteres', { field: 'documento_numero', reason: 'tamanho', indice });
+    return { tipo, descricao, valor, criterio, fornecedor_id: idOpcional(x.fornecedor_id), documento_numero: documento };
+  });
+};
+
+/** D-PROD-575: as duas listas de despesas são iguais (na ordem)? */
+export const mesmasDespesas = (a, b) => a.length === b.length && a.every((x, i) => {
+  const y = b[i];
+  return x.tipo === y.tipo && (x.descricao ?? null) === (y.descricao ?? null) && dec(x.valor).eq(dec(y.valor)) && x.criterio === y.criterio
+    && (x.fornecedor_id ?? null) === (y.fornecedor_id ?? null) && (x.documento_numero ?? null) === (y.documento_numero ?? null);
+});
+
+/**
+ * D-PROD-575 — RATEIO das despesas entre as linhas: cada despesa é dividida pelo peso de cada linha — o valor da linha
+ * (`valor_total`, o digitado) no critério VALOR, a quantidade na unidade de estoque no critério QUANTIDADE. Se no VALOR
+ * todas as linhas valem zero (todas "sem custo"), divide pela quantidade. Em 4 casas, sem sobra nem falta: cada parte
+ * é truncada e os centésimos de centavo que faltam vão, um a um, às linhas de maior resto (empate: a primeira).
+ * Devolve a parte de cada linha (soma de todas as despesas), na ordem das linhas.
+ * @param {Array<{ valor_total: any, quantidade_estoque: any }>} linhas
+ * @param {Array<{ valor: any, criterio: string }>} despesas
+ * @returns {import('decimal.js').default[]}
+ */
+export const ratearDespesas = (linhas, despesas) => {
+  const partes = linhas.map(() => ZERO);
+  if (!linhas.length) return partes;
+  const unidade = unidadeMinima(CASAS_CUSTO);
+  for (const d of despesas) {
+    let pesos = linhas.map((l) => dec(d.criterio === CRITERIO_QUANTIDADE ? l.quantidade_estoque : l.valor_total));
+    let total = somar(pesos);
+    if (!total.gt(0)) {
+      pesos = linhas.map((l) => dec(l.quantidade_estoque));
+      total = somar(pesos);
+    }
+    const valor = dec(d.valor);
+    const exatas = pesos.map((p) => valor.times(p).dividedBy(total));
+    const baixas = exatas.map((x) => piso(x, CASAS_CUSTO));
+    const faltam = valor.minus(somar(baixas)).dividedBy(unidade).toDecimalPlaces(0, Dec.ROUND_HALF_UP).toNumber();
+    const ordem = exatas.map((x, i) => ({ i, resto: x.minus(baixas[i]) })).sort((a, b) => b.resto.comparedTo(a.resto) || a.i - b.i);
+    for (let k = 0; k < faltam; k += 1) {
+      const i = ordem[k % ordem.length].i;
+      baixas[i] = baixas[i].plus(unidade);
+    }
+    for (const [i, b] of baixas.entries()) partes[i] = partes[i].plus(b);
+  }
+  return partes;
+};
+
+/**
+ * D-PROD-575 — o efeito da linha COM a parte das despesas: o valor que entra no estoque (`valorMovimento` = valor digitado
+ * + parte) e o custo da camada (`custoKg` = valorMovimento ÷ quantidade na unidade de estoque, 8 casas). Sem despesa, o
+ * custo é o de sempre (`efeitoDoItem`), sem nenhuma conta nova.
+ * @param {{ quantidadeEstoque: any, custoKg: any, valorTotal: any }} ef @param {any} parte
+ */
+export const efeitoComDespesas = (ef, parte) => {
+  const p = dec(parte ?? 0);
+  if (!p.gt(0)) return { custoKg: dec(ef.custoKg), valorMovimento: dec(ef.valorTotal), parte: null };
+  const valorMovimento = dec(ef.valorTotal).plus(p);
+  return { custoKg: arredondar(valorMovimento.dividedBy(dec(ef.quantidadeEstoque)), CASAS_CUSTO_UNITARIO), valorMovimento, parte: p };
+};
 
 /** Corpo da criação → entrada normalizada (texto higienizado, decimais canônicos). @param {unknown} corpo */
 export const normalizarCriacao = (corpo) => {
@@ -137,8 +238,31 @@ export const normalizarCriacao = (corpo) => {
   return {
     empresa_id: c.empresa_id, operation_id: c.operation_id, motivo_id: motivoId, data_entrada: dataEntrada, documento_numero: documento, observacao,
     fornecedor_id: idOpcional(c.fornecedor_id), centro_custo_id: idOpcional(c.centro_custo_id), centro_resultado_id: idOpcional(c.centro_resultado_id), itens,
+    despesas: normalizarDespesas(c.despesas), // D-PROD-575
   };
 };
+
+/**
+ * D-PROD-575 — corpo da fatura que chega depois (POST /estoque/entradas/:id/despesas): a lista NOVA e completa de despesas
+ * (pode ser vazia, para tirar todas), a versão lida e o motivo.
+ * @param {string} id @param {unknown} corpo
+ */
+export const normalizarDespesasDepois = (id, corpo) => {
+  const c = /** @type {Record<string, any>} */ (corpo ?? {});
+  if (typeof c.operation_id !== 'string' || !PADRAO_OPERATION_ID.test(c.operation_id)) throw invalido('operation_id inválido', { field: 'operation_id', reason: 'formato' });
+  const motivo = textoDoCorpo(c.motivo, 'motivo');
+  if (!motivo) throw invalido('informe o motivo da mudança nas despesas', { field: 'motivo', reason: 'obrigatorio' });
+  if (tamanho(motivo) < MOTIVO_ACAO_MINIMO) throw invalido(`o motivo deve ter ao menos ${MOTIVO_ACAO_MINIMO} caracteres`, { field: 'motivo', reason: 'motivo_curto' });
+  const despesas = normalizarDespesas(c.despesas);
+  if (despesas === undefined) throw invalido('informe a lista de despesas', { field: 'despesas', reason: 'obrigatorio' });
+  return { id, empresa_id: c.empresa_id, versao: c.versao, operation_id: c.operation_id, motivo, despesas };
+};
+
+/** Canônico das despesas para o fingerprint (ordem fixa). */
+const despesasDoFingerprint = (despesas) => despesas.map((d) => [d.tipo, d.descricao, d.valor, d.criterio, d.fornecedor_id, d.documento_numero]);
+
+/** @param {ReturnType<typeof normalizarDespesasDepois>} e */
+export const fingerprintDasDespesasDepois = (e) => ({ v: 1, id: e.id, empresa_id: e.empresa_id, versao: e.versao, motivo: e.motivo, despesas: despesasDoFingerprint(e.despesas) });
 
 /** Corpo da exclusão. @param {string} id @param {unknown} corpo */
 export const normalizarExclusao = (id, corpo) => {
@@ -185,6 +309,8 @@ export const fingerprintDaCriacao = (e) => ({
   centro_resultado_id: e.centro_resultado_id,
   observacao: e.observacao,
   itens: e.itens.map((i) => [i.produto_id, i.local_estoque_id, i.unidade, i.quantidade, i.custo_unitario, i.custo_zero, i.lote_fabricante, i.data_validade]),
+  // D-PROD-575: só quando o corpo traz despesas (o fingerprint de um corpo sem elas é o mesmo de antes).
+  ...(e.despesas !== undefined ? { despesas: despesasDoFingerprint(e.despesas) } : {}),
 });
 /**
  * D-PROD-271 — fingerprint canônico da edição com substituição (ordem FIXA de chaves): a entrada, a versão
@@ -211,9 +337,11 @@ export const fingerprintDaExclusao = (e) => ({ v: 1, id: e.id, empresa_id: e.emp
  *   custo_zero: boolean, lote_fabricante: string|null, data_validade: string|null }>} linhas linhas vigentes, por ordem
  * @param {ReturnType<typeof normalizarCriacao>} nova
  */
-export const mesmaVersaoFisica = (atual, linhas, nova) => {
+export const mesmaVersaoFisica = (atual, linhas, nova, despesasAtuais = []) => {
   const cab = ['motivo_id', 'data_entrada', 'fornecedor_id', 'documento_numero', 'centro_custo_id', 'centro_resultado_id'];
   if (cab.some((k) => (atual[k] ?? null) !== (nova[k] ?? null))) return false;
+  // D-PROD-575: as despesas mudam o custo das linhas (ausentes no corpo = as vigentes ficam).
+  if (nova.despesas !== undefined && !mesmasDespesas(despesasAtuais, nova.despesas)) return false;
   if (linhas.length !== nova.itens.length) return false;
   return nova.itens.every((n, i) => {
     const a = linhas[i];

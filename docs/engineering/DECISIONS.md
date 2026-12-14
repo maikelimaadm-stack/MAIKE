@@ -15057,4 +15057,19 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `backend/tests/estoqueEntradaLinhasRepetidas.test.mjs`, `backend/tests/estoqueSaidas.test.mjs` (D-PROD-574), `backend/tests/depositoCancelarTransferencia.test.mjs`, `tests/smoke/estoqueNovoMovimento.test.jsx`, `scripts/tests/deploy/premerge-migrate.test.mjs` (B74a a B74c) e `scripts/tests/deploy/migrations.test.mjs` (B40).
 - **Relatório:** [`MAIKE-ESTOQUE-LINHAS-REPETIDAS-D574-REPORT.md`](./MAIKE-ESTOQUE-LINHAS-REPETIDAS-D574-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-575 -->
+## D-PROD-575 — Rateio de despesas na entrada de estoque: frete, seguro, imposto e descarga, também com a fatura que chega depois
+
+**Data:** 2026-12-14 · **Origem:** item 1 do plano de estoque aprovado pelo dono depois da D-PROD-574 · **Migration:** `20261224100000_estoque_entrada_despesas` — EXPAND (tabela nova e 1 coluna anulável; aplicar só com o GO escrito do dono) · **Build novo do app:** não
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-575. O marcador passa a D-PROD-576. Conferir de novo antes do merge (regra A5).
+
+- **Decisão (1 — despesas):** a entrada aceita até 20 despesas (`FRETE`, `SEGURO`, `IMPOSTO`, `DESCARGA`, `OUTRA` com descrição), cada uma com valor, critério (`VALOR` ou `QUANTIDADE`), fornecedor e número do documento opcionais. Ficam na tabela `EntradaEstoqueDespesa`. Implantação de saldo não aceita despesas.
+- **Decisão (2 — rateio):** cada despesa é dividida entre as linhas pelo valor da linha ou pela quantidade, com 4 casas e o resto pelo maior resto. Se todas as linhas valem zero, o critério valor cai para quantidade. A parte de cada linha vai para `EntradaEstoqueItem.custo_despesas`, o custo por kg passa a `(valor_total + parte) / quantidade` (8 casas) e o movimento grava esse valor.
+- **Decisão (3 — editar):** editar a entrada sem mandar `despesas` mantém as despesas e refaz o rateio sobre as linhas novas.
+- **Decisão (4 — fatura depois):** `POST /estoque/entradas/:id/despesas` troca as despesas de uma entrada já gravada (com versão, motivo e `operation_id`). O custo das linhas e dos movimentos é refeito e o custo médio dos produtos é recalculado pela mesma reconstrução da exclusão com recálculo (D-PROD-273). Se o produto controla lote e já teve saída com custo gravado do lote, a troca é recusada (409 `custo_gravado_reavaliado`) e nada muda.
+- **Decisão (5 — barreira):** EXPAND só com tabela nova (RLS padrão) e `ADD COLUMN` anulável; entra em `MIGRATIONS_APROVADAS` e `DO_RLS_APROVADOS`.
+- **Fora:** a tela (web, iPhone e Android) vem numa PR visual separada.
+- **Testes:** `backend/tests/estoqueEntradaDespesas.test.mjs` e as listas de migrations dos testes de barreira.
+- **Relatório:** [`MAIKE-ESTOQUE-ENTRADA-DESPESAS-D575-REPORT.md`](./MAIKE-ESTOQUE-ENTRADA-DESPESAS-D575-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-576 -->

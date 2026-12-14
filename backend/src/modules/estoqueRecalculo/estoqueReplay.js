@@ -223,14 +223,21 @@ export const fatiaComoTexto = (f) => ({
 
 /**
  * Consome `fatias` (lote_id, quantidade) das camadas de `local`; a camada tem de estar viva no local e ter o disponível.
+ * D-PROD-575: `conferirCusto` (só na reavaliação de uma entrada): a saída que segue as fatias gravadas (de lote ou
+ * legada) guarda o custo delas e nunca é refeita; se o custo da camada mudou, o replay para (`custo_gravado_reavaliado`)
+ * em vez de deixar a saída no custo velho.
  * @returns {void}
  */
-const consumir = (estado, local, fatias, m) => {
+const consumir = (estado, local, fatias, m, conferirCusto = false) => {
   for (const f of fatias) {
     const l = estado.camadas.get(f.lote_id);
     // D-PROD-282: a saída de lote escolheu ESTA camada; se a entrada dela saiu da sequência, a exclusão é recusada.
     if (m.modo_saida_fifo === MODO_LOTE && l && l.status === 'Estornado') {
       throw new Parada({ reason: 'lote_consumido', movimento_id: m.id, movimento_numero: m.numero_movimentacao, lote_id: f.lote_id });
+    }
+    if (conferirCusto && l && f.custo_unitario !== null && f.custo_unitario !== undefined
+      && dec(l.custo).toFixed(CASAS_CUSTO) !== dec(f.custo_unitario).toFixed(CASAS_CUSTO)) {
+      throw new Parada({ reason: 'custo_gravado_reavaliado', movimento_id: m.id, movimento_numero: m.numero_movimentacao, lote_id: f.lote_id });
     }
     if (!l || l.local !== local || l.status !== 'Disponivel' || l.disp.lt(f.quantidade)) {
       throw new Parada({ reason: 'fatia_gravada_inaplicavel', movimento_id: m.id, movimento_numero: m.numero_movimentacao, lote_id: f.lote_id });
@@ -368,8 +375,11 @@ const paresMarcados = (ordem, porId, problemas) => {
  * é o replay "sem exclusão" que tem de reproduzir o gravado.
  * `opcoes.novoIdCamada(r, k)`: id da camada de destino que a transferência `r` precisa criar na posição `k` (a escrita
  * da fatia 4 passa ids reais; a prévia usa `simulada:…`).
+ * D-PROD-575: `opcoes.reavaliar`: ids de ENTRADAS cujo custo gravado no movimento mudou (o rateio de despesas da entrada).
+ * As saídas pelo médio depois delas já são refeitas; a que segue fatias gravadas (de lote ou legada) e consome uma camada
+ * com custo diferente do da fatia para o replay (`custo_gravado_reavaliado`): a reavaliação é recusada.
  * @param {{ movimentos: any[], camadas: any[], cutover?: Date|number|null, ajustes?: Array<{ movimentacao_estoque_id: string|null, custo_informado: boolean }> }} historico
- * @param {{ excluir?: string[], novoIdCamada?: (r: any, k: number) => string }} [opcoes]
+ * @param {{ excluir?: string[], novoIdCamada?: (r: any, k: number) => string, reavaliar?: string[] }} [opcoes]
  * @returns {{ resultados: Map<string, any>, camadas: Map<string, any>, problemas: any[], parada: any|null,
  *   afetados: Set<string>, ordem: any[], reproduzivel: boolean, marcados: Set<string> }}
  */
@@ -380,6 +390,9 @@ export const reproduzir = (historico, opcoes = {}) => {
   const marcados = paresMarcados(ordem, porId, problemas);
   const excluir = new Set([...(opcoes.excluir ?? []), ...marcados]);
   const novoIdCamada = opcoes.novoIdCamada ?? ((r, k) => `simulada:${r.id}:${k + 1}`);
+  const reavaliar = new Set(opcoes.reavaliar ?? []);
+  /** D-PROD-575: liga na primeira entrada reavaliada; antes dela nada mudou de custo. */
+  let conferirCusto = false;
   const fatos = new Map(historico.camadas.map((l) => [l.id, l]));
   /** D-PROD-272: movimento da sobra/falta do ajuste → a linha diz se o custo foi informado. */
   const linhasDeAjuste = new Map((historico.ajustes ?? []).filter((x) => x.movimentacao_estoque_id).map((x) => [x.movimentacao_estoque_id, x]));
@@ -435,7 +448,7 @@ export const reproduzir = (historico, opcoes = {}) => {
         fatias = plano.fatias;
         reconstruidas = true;
       }
-      consumir(estado, local, fatias, m);
+      consumir(estado, local, fatias, m, conferirCusto);
       registrar(m, {
         regra: lote ? 'lote' : 'legado', local, saldo_antes: saldoAntes, saldo_depois: saldoAntes.minus(kg),
         valor_unitario: m.valor_unitario === null ? null : dec(m.valor_unitario), valor_total: m.valor_total === null ? null : dec(m.valor_total),
@@ -459,6 +472,7 @@ export const reproduzir = (historico, opcoes = {}) => {
     const ids = camadasDaEntrada.get(m.id) ?? [];
     if (ids.length !== 1) throw new Parada({ reason: 'entrada_sem_camada', movimento_id: m.id, movimento_numero: m.numero_movimentacao });
     exigirSemAjusteAlcancado(m, local);
+    if (reavaliar.has(m.id)) conferirCusto = true;
     const fato = /** @type {any} */ (fatos.get(ids[0]));
     const saldoAntes = estado.saldo(local);
     let valorUnitario = m.valor_unitario === null ? null : dec(m.valor_unitario);
@@ -506,7 +520,7 @@ export const reproduzir = (historico, opcoes = {}) => {
     if (legadoOrigem) {
       fatias = gravadas;
       if (!fatias) throw new Parada({ reason: 'transferencia_legada_sem_fatias', movimento_id: s.id, movimento_numero: s.numero_movimentacao });
-      consumir(estado, origem, fatias, s);
+      consumir(estado, origem, fatias, s, conferirCusto);
       valorTotal = dec(s.valor_total ?? 0);
       valorUnitario = dec(s.valor_unitario ?? 0);
     } else {

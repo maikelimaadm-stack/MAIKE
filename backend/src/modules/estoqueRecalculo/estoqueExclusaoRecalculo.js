@@ -38,7 +38,7 @@ import { randomUUID } from 'node:crypto';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { registrarEventosEmLote } from '../auditoria/auditService.js';
-import { CASAS_CUSTO, CASAS_QUANTIDADE, dec, paraBanco } from '../financeiro/decimalFinanceiro.js';
+import { CASAS_CUSTO, CASAS_CUSTO_UNITARIO, CASAS_QUANTIDADE, dec, paraBanco } from '../financeiro/decimalFinanceiro.js';
 import { camadaEmModoLote, controleDeLote, exigirModoLoteDoCadastro, saidaEmModoLote, travarProdutosEstoque } from '../estoqueFisico/estoqueFisicoMotor.js';
 import { buscarMovimentoPosterior, buscarParesExcluidosDepois, buscarRegistroPosteriorValendo, recusaRegistroPosterior } from '../estoqueFisico/movimentoPosterior.js';
 import { recomporRateio } from '../estoqueFisico/rateioObservacoes.js';
@@ -525,11 +525,33 @@ const aplicarUm = async (tx, contexto, cli, plano, a) => {
       });
       if (o.count !== 1 || e.count !== 1) throw conflito({ movimento_id: originalId });
     }
+    return refazerSequencia(tx, contexto, cli, {
+      empresaId: a.empresaId, produtoId: plano.produtoId,
+      comum: { motivo: a.motivo, origem: a.origem, movimentos_excluidos: plano.excluirIds },
+      resumo: { movimentos_posteriores: plano.posteriores },
+    });
+  }
+};
+
+/**
+ * Passos 2 a 7 do recálculo de UM produto, já sob a trava dele: relê o histórico, refaz a sequência, grava só o que
+ * mudou (camadas, movimentos, dependentes), registra a trilha e exige, relido tudo, replay = gravado. Usado pela exclusão
+ * (depois de marcar o par) e, D-PROD-575, pela reavaliação de uma entrada (depois de gravar o custo novo no movimento
+ * dela; `reavaliar` = os movimentos de entrada reavaliados).
+ * @param {any} tx @param {any} contexto @param {string} cli
+ * @param {{ empresaId: string, produtoId: string, comum: Record<string, any>, resumo: Record<string, any>, reavaliar?: string[] }} r
+ * @returns {Promise<{ movimentos: number, camadas: number, dependentes: number }>}
+ */
+const refazerSequencia = async (tx, contexto, cli, r) => {
+  const a = { empresaId: r.empresaId };
+  const plano = { produtoId: r.produtoId };
+  {
     // 2. A sequência refeita (ids reais para as camadas de destino que uma transferência recalculada precisa criar).
     const historico = await lerHistoricoDoProduto(tx, cli, a.empresaId, plano.produtoId, { teto: TETO_MOVIMENTOS_PRODUTO });
     /** @type {Map<string, { r: any, k: number }>} */
     const novas = new Map();
     const sim = reproduzir(historico, {
+      reavaliar: r.reavaliar,
       // Como o cuid do Prisma: o instante na frente, para a camada nova ordenar depois das antigas no desempate FIFO por id.
       novoIdCamada: (r, k) => {
         const id = `c${Date.now().toString(36)}${String(novas.size).padStart(4, '0')}${randomUUID().replace(/-/g, '').slice(0, 12)}`;
@@ -543,6 +565,7 @@ const aplicarUm = async (tx, contexto, cli, plano, a) => {
       throw saldoNegativo(detalhes);
     }
     if (sim.parada?.reason === 'lote_consumido') throw loteConsumido(sim.parada);
+    if (sim.parada?.reason === 'custo_gravado_reavaliado') throw custoGravadoReavaliado(sim.parada);
     if (!sim.reproduzivel) {
       throw recalculoInviavel('historico_nao_reproduzivel', { problemas: [...sim.problemas, ...(sim.parada ? [sim.parada] : [])].slice(0, AMOSTRA) },
         'o recálculo não conseguiu refazer a sequência deste produto; nada foi alterado');
@@ -553,7 +576,7 @@ const aplicarUm = async (tx, contexto, cli, plano, a) => {
     const porId = new Map(historico.movimentos.map((m) => [m.id, m]));
     const fatos = new Map(historico.camadas.map((l) => [l.id, l]));
     const auditoria = [];
-    const comum = { motivo: a.motivo, origem: a.origem, movimentos_excluidos: plano.excluirIds };
+    const comum = r.comum;
 
     // 3. Camadas: as que mudam (CAS sobre o lido) e as novas (procedência da camada de origem).
     const procedencia = (loteId, guarda = 0) => {
@@ -593,7 +616,8 @@ const aplicarUm = async (tx, contexto, cli, plano, a) => {
       const r = await tx.estoqueLoteNota.updateMany({
         where: { cliente_id: cli, id: c.id, status: fato.status, quantidade_disponivel: fato.quantidade_disponivel, custo_unitario: fato.custo_unitario, quantidade_entrada: fato.quantidade_entrada },
         data: {
-          quantidade_disponivel: paraBanco(c.disp, CASAS_QUANTIDADE), custo_unitario: paraBanco(c.custo, CASAS_CUSTO), status: c.status,
+          // D-PROD-575: com as 8 casas da camada (D-PROD-552): o custo de uma entrada reavaliada vem do movimento dela.
+          quantidade_disponivel: paraBanco(c.disp, CASAS_QUANTIDADE), custo_unitario: paraBanco(c.custo, CASAS_CUSTO_UNITARIO), status: c.status,
           quantidade_entrada: paraBanco(c.entrada, CASAS_QUANTIDADE),
         },
       });
@@ -647,7 +671,7 @@ const aplicarUm = async (tx, contexto, cli, plano, a) => {
     }));
     eventos.push({
       acao: ACAO_AUDITORIA_RECALCULO, entidade: 'Produto', entidadeId: plano.produtoId, dadosAnteriores: undefined,
-      dadosNovos: { ...comum, movimentos_posteriores: plano.posteriores, movimentos_reescritos: auditoria.filter((x) => x.entidade === 'MovimentacaoEstoque').length,
+      dadosNovos: { ...comum, ...r.resumo, movimentos_reescritos: auditoria.filter((x) => x.entidade === 'MovimentacaoEstoque').length,
         camadas_reescritas: auditoria.filter((x) => x.entidade === 'EstoqueLoteNota').length, dependentes_reescritos: dependentes.length },
     });
     await registrarEventosEmLote(contexto, eventos, tx);
@@ -665,4 +689,35 @@ const aplicarUm = async (tx, contexto, cli, plano, a) => {
       dependentes: dependentes.length,
     };
   }
+};
+
+/**
+ * D-PROD-575 — a saída (de lote ou legada) que segue as fatias gravadas consumiu a camada reavaliada: ela guarda o custo
+ * velho e não é refeita. 409 `ESTOQUE_EXCLUSAO_RECALCULO_INVIAVEL`, `reason: 'custo_gravado_reavaliado'`.
+ * @param {{ movimento_id?: string, movimento_numero?: string, lote_id?: string }} p
+ */
+export const custoGravadoReavaliado = (p) =>
+  recalculoInviavel('custo_gravado_reavaliado', { movimento_id: p.movimento_id, movimento_numero: p.movimento_numero, lote_id: p.lote_id },
+    `este lote já teve saída pelo custo dele (movimento nº ${p.movimento_numero}); o custo da entrada não pode mudar depois; nada foi alterado`);
+
+/**
+ * D-PROD-575 — REAVALIAÇÃO de entradas de UM produto (o rateio de despesas que chega depois): o serviço da entrada já
+ * gravou o custo novo no movimento de cada entrada (`valor_unitario`, `valor_total`); aqui, sob a trava do produto, a
+ * sequência é refeita a partir do gravado e o custo novo chega à camada, às saídas pelo médio depois dela (em todos os
+ * depósitos, a transferência leva o custo ao destino) e aos dependentes, com a trilha (`estoque.recalculo`) e a prova
+ * final (replay = gravado). Quantidades não mudam. A saída que segue fatias gravadas (de lote ou legada) e consumiu a
+ * camada reavaliada recusa tudo (409 `custo_gravado_reavaliado`).
+ * @param {any} tx @param {any} contexto
+ * @param {{ empresaId: string, produtoId: string, entradas: string[], motivo: string, origem: string }} a
+ * @returns {Promise<{ movimentos: number, camadas: number, dependentes: number }>}
+ */
+export const aplicarReavaliacaoDeEntradas = async (tx, contexto, a) => {
+  const auth = exigirAuthContext(contexto?.auth);
+  const cli = auth.clienteId;
+  await travarProdutosEstoque(tx, cli, a.empresaId, [a.produtoId]);
+  return refazerSequencia(tx, contexto, cli, {
+    empresaId: a.empresaId, produtoId: a.produtoId, reavaliar: a.entradas,
+    comum: { motivo: a.motivo, origem: a.origem, movimentos_reavaliados: a.entradas },
+    resumo: {},
+  });
 };

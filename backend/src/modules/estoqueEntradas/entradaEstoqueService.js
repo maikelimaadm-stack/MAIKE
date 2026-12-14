@@ -25,6 +25,11 @@
  *    prova fail-closed de que a camada nunca foi tocada (`provaDeCamadaIntocada`). D-PROD-273 (fatia 5): com movimento
  *    depois, a exclusão recalcula o custo médio de tudo que veio depois (`estoqueExclusaoRecalculo`); saldo negativo
  *    em qualquer ponto → 409 `ESTOQUE_EXCLUSAO_SALDO_NEGATIVO`. A edição com substituição continua exigindo a prova.
+ *  - Despesas (D-PROD-575): frete, seguro, imposto, descarga ou outra, rateadas entre as linhas por valor ou por
+ *    quantidade (`ratearDespesas`): a parte de cada linha entra no custo da camada (custo_kg) e no valor do movimento;
+ *    `custo_despesas` guarda a parte. A fatura que chega depois (`reavaliarDespesas`) troca as despesas e refaz o custo
+ *    das linhas e de tudo que veio depois pelo recálculo (`aplicarReavaliacaoDeEntradas`); uma saída que gravou o
+ *    custo do lote (lote/legado) já consumido → 409, nada muda.
  *  - Documento (D-PROD-261, R-DEDUPE): a entrada é recusada se outra entrada confirmada ou um
  *    lançamento da Central CONFIRMADO com mercadoria da fazenda já tem o mesmo documento; a Central
  *    faz a consulta recíproca (`documentoDeEstoque.js`), sob a mesma trava do documento.
@@ -53,12 +58,14 @@ import { comoData, diaDe, diaDoCorpo, listarKeyset, paginacaoOpcoes, paginarPorN
 import { hojeDaEmpresa } from '../rebanhoLedger/rebanhoLedgerTempo.js';
 import { ESCOPO_TENANT, reservarNumero } from '../sequencias/entidadeCodigoService.js';
 import {
-  ENTIDADE, MODO_METADADOS, MODO_SUBSTITUICAO, MOTIVO_IMPLANTACAO, ROTULOS_DA_NATUREZA, STATUS_CONFIRMADA, STATUS_EXCLUIDA, TIPO_CRIAR, TIPO_EDITAR, TIPO_EXCLUIR,
-  chaveDoDocumento, efeitoDoItem, fingerprintDaCriacao, fingerprintDaExclusao, fingerprintDaSubstituicao, mesmaVersaoFisica, normalizarCriacao, normalizarEdicao,
-  normalizarExclusao,
+  ENTIDADE, MODO_METADADOS, MODO_SUBSTITUICAO, MOTIVO_IMPLANTACAO, ROTULOS_DA_NATUREZA, STATUS_CONFIRMADA, STATUS_EXCLUIDA, TIPO_CRIAR, TIPO_DESPESAS, TIPO_EDITAR,
+  TIPO_EXCLUIR, chaveDoDocumento, efeitoComDespesas, efeitoDoItem, fingerprintDaCriacao, fingerprintDaExclusao, fingerprintDaSubstituicao, fingerprintDasDespesasDepois,
+  mesmaVersaoFisica, mesmasDespesas, normalizarCriacao, normalizarDespesasDepois, normalizarEdicao, normalizarExclusao, ratearDespesas,
 } from './entradaEstoqueRegras.js';
 import { exigirMotivoAtivo } from './motivoEntradaEstoqueService.js';
-import { aplicarExclusaoComRecalculo, camadasPeloRecalculo, entradaIntocada, planejarExclusaoComRecalculo } from '../estoqueRecalculo/estoqueExclusaoRecalculo.js';
+import {
+  aplicarExclusaoComRecalculo, aplicarReavaliacaoDeEntradas, camadasPeloRecalculo, entradaIntocada, planejarExclusaoComRecalculo,
+} from '../estoqueRecalculo/estoqueExclusaoRecalculo.js';
 import { locaisComRegistroPorProduto } from '../estoqueFisico/locaisComRegistro.js';
 
 const LEITURA = Object.freeze({ maxWait: 2000, timeout: 9000, isolationLevel: /** @type {const} */ ('RepeatableRead') });
@@ -108,6 +115,7 @@ const comoItem = (i) => ({
   custo_unitario: c8(i.custo_unitario),
   custo_kg: c8(i.custo_kg),
   valor_total: c4(i.valor_total),
+  custo_despesas: i.custo_despesas === null || i.custo_despesas === undefined ? null : c4(i.custo_despesas), // D-PROD-575
   custo_zero: i.custo_zero,
   estoque_lote_nota_id: i.estoque_lote_nota_id,
   movimentacao_estoque_id: i.movimentacao_estoque_id,
@@ -142,6 +150,11 @@ const comoResumo = (e) => ({
   itens: (e.itens ?? []).map(comoItem),
 });
 
+/** D-PROD-575: a despesa gravada → a forma do corpo (decimal canônico em 4 casas). */
+const comoDespesa = (d) => ({
+  tipo: d.tipo, descricao: d.descricao ?? null, valor: c4(d.valor), criterio: d.criterio, fornecedor_id: d.fornecedor_id ?? null, documento_numero: d.documento_numero ?? null,
+});
+
 /** Detalhe: cabeçalho, linhas (todas as revisões) e eventos. */
 export const carregarDetalhe = async (db, cli, empresaId, id) => {
   const e = await db.entradaEstoque.findFirst({
@@ -150,11 +163,13 @@ export const carregarDetalhe = async (db, cli, empresaId, id) => {
       ...INCLUIR_CABECALHO,
       itens: { orderBy: [{ ordem: 'asc' }, { revisao_inicio: 'asc' }], include: INCLUIR_ITENS.include },
       eventos: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
+      despesas: { orderBy: [{ ordem: 'asc' }], include: { fornecedor: { select: { nome: true } } } }, // D-PROD-575
     },
   });
   if (!e) throw naoEncontrada();
   return {
     ...comoResumo({ ...e, itens: e.itens.filter((i) => i.revisao_fim === null) }),
+    despesas: e.despesas.map((d) => ({ ...comoDespesa(d), fornecedor_nome: d.fornecedor?.nome ?? null })),
     confirmada_em: iso(e.confirmada_em),
     excluida_por_usuario_id: e.excluida_por_usuario_id,
     motivo_exclusao: e.motivo_exclusao,
@@ -350,6 +365,49 @@ const exigirVinculosDoCabecalho = async (tx, cli, empresaId, entrada, natureza) 
   }
 };
 
+// ─── despesas (D-PROD-575) ──────────────────────────────────────────────────
+
+/** As despesas vigentes da entrada, na ordem, na forma do corpo. */
+const despesasVigentes = async (tx, cli, entradaId) =>
+  (await tx.entradaEstoqueDespesa.findMany({ where: { cliente_id: cli, entrada_id: entradaId }, orderBy: [{ ordem: 'asc' }] })).map(comoDespesa);
+
+/**
+ * As despesas valem só na entrada comum (a implantação não tem custo de compra). O fornecedor de cada despesa (a
+ * transportadora do frete, por exemplo) segue as regras do fornecedor do cabeçalho: da fazenda, ativo, com o papel.
+ */
+const exigirDespesasValidas = async (tx, cli, empresaId, despesas, natureza) => {
+  if (!despesas.length) return;
+  if (natureza === MOTIVO_IMPLANTACAO) throw invalida('despesas', 'implantacao_sem_despesas', 'o saldo de implantação não tem despesas');
+  for (const [indice, d] of despesas.entries()) {
+    if (!d.fornecedor_id) continue;
+    try {
+      await exigirVinculosDoCabecalho(tx, cli, empresaId, { fornecedor_id: d.fornecedor_id }, 'ENTRADA');
+    } catch (erro) {
+      const x = /** @type {any} */ (erro);
+      if (x?.details?.field === 'fornecedor_id') x.details = { ...x.details, indice, despesa: true };
+      throw erro;
+    }
+  }
+};
+
+/** O custo de cada linha com a parte das despesas (sem despesa, o de sempre). */
+const efeitosComDespesas = (efeitos, despesas) => {
+  const partes = ratearDespesas(efeitos.map((ef) => ({ valor_total: ef.valorTotal, quantidade_estoque: ef.quantidadeEstoque })), despesas);
+  return efeitos.map((ef, i) => efeitoComDespesas(ef, partes[i]));
+};
+
+/** Troca as despesas da entrada pelas novas (apaga e grava de novo; o histórico fica nos eventos). */
+const gravarDespesas = async (tx, cli, empresaId, entradaId, despesas) => {
+  await tx.entradaEstoqueDespesa.deleteMany({ where: { cliente_id: cli, entrada_id: entradaId } });
+  if (!despesas.length) return;
+  await tx.entradaEstoqueDespesa.createMany({
+    data: despesas.map((d, k) => ({
+      cliente_id: cli, empresa_id: empresaId, entrada_id: entradaId, ordem: k + 1, tipo: d.tipo, descricao: d.descricao, valor: d.valor, criterio: d.criterio,
+      fornecedor_id: d.fornecedor_id, documento_numero: d.documento_numero,
+    })),
+  });
+};
+
 // ─── criar (confirmar) ──────────────────────────────────────────────────────
 
 const paraAuditoria = (e, itens) => ({
@@ -390,7 +448,10 @@ export const criar = async (contexto, corpo) => {
           }
           if (natureza === MOTIVO_IMPLANTACAO) await exigirImplantacaoElegivel(tx, cli, produtoIds);
           await exigirDocumentoLivre(tx, cli, empresaId, entrada.documento_numero);
+          const despesas = entrada.despesas ?? [];
+          await exigirDespesasValidas(tx, cli, empresaId, despesas, natureza);
           const efeitos = entrada.itens.map((item) => efeitoDoItem(item, /** @type {any} */ (produtos.get(item.produto_id))));
+          const custos = efeitosComDespesas(efeitos, despesas); // D-PROD-575
 
           const id = randomUUID();
           const numero = String(await reservarNumero(tx, { clienteId: cli, entidade: ENTIDADE, escopoTipo: ESCOPO_TENANT }));
@@ -411,13 +472,14 @@ export const criar = async (contexto, corpo) => {
             const p = /** @type {any} */ (produtos.get(item.produto_id));
             const local = /** @type {any} */ (locais.get(item.local_estoque_id));
             const ef = efeitos[indice];
+            const custo = custos[indice];
             const r = await aplicarEntradaDocumentada(tx, contexto, {
               empresaId,
               produto: p,
               local: { id: local.id, nome: local.nome },
               quantidadeKg: ef.quantidadeEstoque,
-              custoUnitarioKg: ef.custoKg,
-              valorTotal: ef.valorTotal,
+              custoUnitarioKg: custo.custoKg,
+              valorTotal: custo.valorMovimento,
               dia: entrada.data_entrada,
               documento: { numero: entrada.documento_numero, data: entrada.data_entrada },
               motivoSlug: rotulo.slug,
@@ -432,21 +494,23 @@ export const criar = async (contexto, corpo) => {
                 cliente_id: cli, empresa_id: empresaId, entrada_id: id, ordem: indice + 1, produto_id: p.id, local_estoque_id: local.id,
                 unidade: item.unidade, quantidade: item.quantidade, fator_kg: paraBanco(ef.fator, CASAS_QUANTIDADE),
                 quantidade_estoque: paraBanco(ef.quantidadeEstoque, CASAS_QUANTIDADE), custo_unitario: item.custo_unitario,
-                custo_kg: paraBanco(ef.custoKg, CASAS_CUSTO_UNITARIO), valor_total: paraBanco(ef.valorTotal, CASAS_CUSTO), custo_zero: item.custo_zero,
+                custo_kg: paraBanco(custo.custoKg, CASAS_CUSTO_UNITARIO), valor_total: paraBanco(ef.valorTotal, CASAS_CUSTO), custo_zero: item.custo_zero,
+                custo_despesas: custo.parte ? paraBanco(custo.parte, CASAS_CUSTO) : null,
                 lote_fabricante: item.lote_fabricante, data_validade: item.data_validade ? comoData(item.data_validade) : null,
                 estoque_lote_nota_id: r.lote.id, movimentacao_estoque_id: r.movimento.id, revisao_inicio: 1,
               },
             }));
           }
           await numerarMovimentos(tx, cli, movimentosIds);
+          await gravarDespesas(tx, cli, empresaId, id, despesas);
           await tx.entradaEstoqueEvento.create({
             data: {
               cliente_id: cli, empresa_id: empresaId, entrada_id: id, tipo: 'CONFIRMACAO', revisao_anterior: 0, revisao_nova: 1, versao_anterior: 0, versao_nova: 1,
               motivo: `Entrada ${rotulo.texto.toLowerCase()}`, usuario_id: auth.usuarioId ?? null,
-              snapshot_novo: { cabecalho: paraAuditoria(cabecalho, linhas), motivo_nome: motivo.nome, observacao: entrada.observacao },
+              snapshot_novo: { cabecalho: paraAuditoria(cabecalho, linhas), motivo_nome: motivo.nome, observacao: entrada.observacao, ...(despesas.length ? { despesas } : {}) },
             },
           });
-          await registrarEvento(contexto, { acao: 'entrada_estoque.confirmar', entidade: ENTIDADE, entidadeId: id, dadosNovos: paraAuditoria(cabecalho, linhas) }, tx);
+          await registrarEvento(contexto, { acao: 'entrada_estoque.confirmar', entidade: ENTIDADE, entidadeId: id, dadosNovos: { ...paraAuditoria(cabecalho, linhas), ...(despesas.length ? { despesas } : {}) } }, tx);
           return { httpStatus: 201, body: await carregarDetalhe(tx, cli, empresaId, id) };
         },
       }),
@@ -603,6 +667,7 @@ const linhaDoSnapshot = (i) => ({
   id: i.id, ordem: i.ordem, produto_id: i.produto_id, local_estoque_id: i.local_estoque_id, unidade: i.unidade,
   quantidade: d4(i.quantidade), fator_kg: d4(i.fator_kg), quantidade_estoque: d4(i.quantidade_estoque),
   custo_unitario: c8(i.custo_unitario), custo_kg: c8(i.custo_kg), valor_total: c4(i.valor_total), custo_zero: i.custo_zero,
+  custo_despesas: i.custo_despesas === null || i.custo_despesas === undefined ? null : c4(i.custo_despesas), // D-PROD-575
   lote_fabricante: i.lote_fabricante ?? null, data_validade: i.data_validade ? diaDe(i.data_validade) : null,
   estoque_lote_nota_id: i.estoque_lote_nota_id, movimentacao_estoque_id: i.movimentacao_estoque_id, movimentacao_estorno_id: i.movimentacao_estorno_id ?? null,
   revisao_inicio: i.revisao_inicio, revisao_fim: i.revisao_fim ?? null,
@@ -679,13 +744,18 @@ const substituir = async (tx, contexto, e) => {
   }
   // A trava do documento na mesma posição da criação (depois dos produtos, antes das camadas); a própria entrada não conflita.
   await exigirDocumentoLivre(tx, cli, empresaId, nova.documento_numero, e.id);
+  // D-PROD-575: despesas ausentes no corpo → as vigentes ficam (rateadas de novo sobre as linhas novas); [] → nenhuma.
+  const despesasAntes = await despesasVigentes(tx, cli, e.id);
+  const despesas = nova.despesas ?? despesasAntes;
+  await exigirDespesasValidas(tx, cli, empresaId, despesas, natureza);
   const efeitos = nova.itens.map((item) => efeitoDoItem(item, /** @type {any} */ (produtos.get(item.produto_id))));
+  const custos = efeitosComDespesas(efeitos, despesas);
   const fisicoAtual = {
     motivo_id: atual.motivo_id ?? null, data_entrada: diaDe(atual.data_entrada), fornecedor_id: atual.fornecedor_id ?? null, documento_numero: atual.documento_numero ?? null,
     centro_custo_id: atual.centro_custo_id ?? null, centro_resultado_id: atual.centro_resultado_id ?? null,
   };
   const linhasAtuais = vigentes.map(linhaDoSnapshot);
-  if (mesmaVersaoFisica(fisicoAtual, linhasAtuais, nova)) {
+  if (mesmaVersaoFisica(fisicoAtual, linhasAtuais, nova, despesasAntes)) {
     await gravarMetadados(tx, contexto, { cli, empresaId, atual, motivoEdicao: e.motivo_edicao, observacao: nova.observacao });
     return { httpStatus: 200, body: await carregarDetalhe(tx, cli, empresaId, e.id) };
   }
@@ -725,13 +795,14 @@ const substituir = async (tx, contexto, e) => {
     const p = /** @type {any} */ (produtos.get(item.produto_id));
     const local = /** @type {any} */ (locais.get(item.local_estoque_id));
     const ef = efeitos[indice];
+    const custo = custos[indice];
     const r = await aplicarEntradaDocumentada(tx, contexto, {
       empresaId,
       produto: p,
       local: { id: local.id, nome: local.nome },
       quantidadeKg: ef.quantidadeEstoque,
-      custoUnitarioKg: ef.custoKg,
-      valorTotal: ef.valorTotal,
+      custoUnitarioKg: custo.custoKg,
+      valorTotal: custo.valorMovimento,
       dia: nova.data_entrada,
       documento: { numero: nova.documento_numero, data: nova.data_entrada },
       motivoSlug: rotulo.slug,
@@ -746,7 +817,8 @@ const substituir = async (tx, contexto, e) => {
         cliente_id: cli, empresa_id: empresaId, entrada_id: e.id, ordem: indice + 1, produto_id: p.id, local_estoque_id: local.id,
         unidade: item.unidade, quantidade: item.quantidade, fator_kg: paraBanco(ef.fator, CASAS_QUANTIDADE),
         quantidade_estoque: paraBanco(ef.quantidadeEstoque, CASAS_QUANTIDADE), custo_unitario: item.custo_unitario,
-        custo_kg: paraBanco(ef.custoKg, CASAS_CUSTO_UNITARIO), valor_total: paraBanco(ef.valorTotal, CASAS_CUSTO), custo_zero: item.custo_zero,
+        custo_kg: paraBanco(custo.custoKg, CASAS_CUSTO_UNITARIO), valor_total: paraBanco(ef.valorTotal, CASAS_CUSTO), custo_zero: item.custo_zero,
+        custo_despesas: custo.parte ? paraBanco(custo.parte, CASAS_CUSTO) : null,
         lote_fabricante: item.lote_fabricante, data_validade: item.data_validade ? comoData(item.data_validade) : null,
         estoque_lote_nota_id: r.lote.id, movimentacao_estoque_id: r.movimento.id, revisao_inicio: revisaoNova,
       },
@@ -754,6 +826,7 @@ const substituir = async (tx, contexto, e) => {
   }
   // Estornos primeiro, novos depois: a sequência segue a ordem real dos fatos.
   await numerarMovimentos(tx, cli, [...estornos, ...novosMovimentos]);
+  if (!mesmasDespesas(despesasAntes, despesas)) await gravarDespesas(tx, cli, empresaId, e.id, despesas);
   const depois = await tx.entradaEstoque.update({
     where: { cliente_id_id: { cliente_id: cli, id: e.id } },
     data: {
@@ -767,8 +840,8 @@ const substituir = async (tx, contexto, e) => {
     data: {
       cliente_id: cli, empresa_id: empresaId, entrada_id: e.id, tipo: 'EDICAO', modo: MODO_SUBSTITUICAO, revisao_anterior: atual.revisao, revisao_nova: revisaoNova,
       versao_anterior: atual.versao, versao_nova: atual.versao + 1, motivo: e.motivo_edicao, usuario_id: auth.usuarioId ?? null,
-      snapshot_anterior: { cabecalho: cabecalhoDoSnapshot(atual), itens: encerradas },
-      snapshot_novo: { cabecalho: cabecalhoDoSnapshot(depois), motivo_nome: motivo.nome, itens: linhas.map(linhaDoSnapshot), estornos },
+      snapshot_anterior: { cabecalho: cabecalhoDoSnapshot(atual), itens: encerradas, ...(despesasAntes.length ? { despesas: despesasAntes } : {}) },
+      snapshot_novo: { cabecalho: cabecalhoDoSnapshot(depois), motivo_nome: motivo.nome, itens: linhas.map(linhaDoSnapshot), estornos, ...(despesas.length ? { despesas } : {}) },
     },
   });
   await registrarEvento(contexto, {
@@ -812,6 +885,114 @@ export const editar = async (contexto, id, corpo) => {
         erro: () => new AppError('ENTRADA_ESTOQUE_VERSAO_CONFLITO', 'outra operação alterou os mesmos registros; tente de novo com a mesma operation_id'),
         conferir: (tx) =>
           tx.operacaoIdempotente.findFirst({ where: { cliente_id: cli, operation_key: sub.entrada.operation_id, tipo_operacao: TIPO_EDITAR }, select: { id: true } }),
+      },
+    },
+  );
+  return { status: 200, body: { ...r.body, replay: r.replay } };
+};
+
+// ─── despesas que chegam depois (D-PROD-575) ────────────────────────────────
+
+/**
+ * O custo por unidade de estoque da linha SEM despesas: o gravado quando ela não tinha despesa; senão, o da conta da
+ * criação (`efeitoDoItem`) se a conversão do produto ainda dá a mesma quantidade; senão, valor ÷ quantidade.
+ */
+const custoSemDespesas = (item, produto) => {
+  if (item.custo_despesas === null || item.custo_despesas === undefined || !dec(item.custo_despesas).gt(0)) return dec(item.custo_kg);
+  try {
+    const ef = efeitoDoItem({ unidade: item.unidade, quantidade: d4(item.quantidade), custo_unitario: c8(item.custo_unitario) }, produto);
+    if (dec(ef.quantidadeEstoque).eq(dec(item.quantidade_estoque))) return dec(ef.custoKg);
+  } catch {
+    // a unidade deixou de valer no produto: a conta de reserva abaixo
+  }
+  return dec(item.valor_total).dividedBy(dec(item.quantidade_estoque)).toDecimalPlaces(CASAS_CUSTO_UNITARIO);
+};
+
+/**
+ * D-PROD-575 — a fatura que chega depois (POST /estoque/entradas/:id/despesas): troca as despesas da entrada (a lista
+ * nova e completa; vazia tira todas), refaz o custo de cada linha (camada, movimento e linha) e, pelo recálculo, o
+ * custo médio de tudo que veio depois no depósito (saídas, transferências, dependentes). Idempotente por
+ * `operation_id`, com CAS de versão. Uma saída por lote (ou legada) que já gravou o custo do lote desta entrada →
+ * 409 `custo_gravado_reavaliado`, nada muda.
+ * @param {any} contexto @param {string} id @param {Record<string, any>} corpo
+ */
+export const reavaliarDespesas = async (contexto, id, corpo) => {
+  const auth = exigirAuthContext(contexto?.auth);
+  const cli = auth.clienteId;
+  const e = normalizarDespesasDepois(id, corpo);
+  const fingerprint = fingerprintDePayload(fingerprintDasDespesasDepois(e));
+  const r = await emTransacao(
+    TRANSACAO_LONGA,
+    (tx) =>
+      executarComIdempotencia(tx, {
+        clienteId: cli,
+        operationKey: e.operation_id,
+        tipoOperacao: TIPO_DESPESAS,
+        fingerprint,
+        executar: async () => {
+          const empresaId = await exigirEmpresaDoTenant(tx, cli, e.empresa_id);
+          const atual = await travarCabecalhoEditavel(tx, cli, empresaId, id, e.versao);
+          await exigirDespesasValidas(tx, cli, empresaId, e.despesas, atual.motivo);
+          const antes = await despesasVigentes(tx, cli, id);
+          if (mesmasDespesas(antes, e.despesas)) throw invalida('despesas', 'nada_a_alterar', 'nada mudou nas despesas');
+          const vigentes = await tx.entradaEstoqueItem.findMany({ where: { cliente_id: cli, entrada_id: id, revisao_fim: null }, orderBy: [{ ordem: 'asc' }] });
+          if (!vigentes.length) throw statusInvalido('sem_linhas_vigentes');
+          const produtoIds = await travarProdutosEstoque(tx, cli, empresaId, vigentes.map((i) => i.produto_id));
+          const produtos = new Map((await tx.produto.findMany({ where: { cliente_id: cli, empresa_id: empresaId, id: { in: produtoIds } }, include: { unidadesConversao: SELECT_CONVERSOES } })).map((p) => [p.id, p]));
+          const efeitos = vigentes.map((i) => ({ quantidadeEstoque: dec(i.quantidade_estoque), valorTotal: dec(i.valor_total), custoKg: custoSemDespesas(i, produtos.get(i.produto_id)) }));
+          const custos = efeitosComDespesas(efeitos, e.despesas);
+
+          /** @type {Map<string, string[]>} os movimentos de entrada que mudam de custo, por produto */
+          const porProduto = new Map();
+          const linhasAntes = vigentes.map(linhaDoSnapshot);
+          for (const [k, item] of vigentes.entries()) {
+            const custo = custos[k];
+            const custoKg = paraBanco(custo.custoKg, CASAS_CUSTO_UNITARIO);
+            const parte = custo.parte ? paraBanco(custo.parte, CASAS_CUSTO) : null;
+            const mov = await tx.movimentacaoEstoque.findFirst({ where: { cliente_id: cli, id: item.movimentacao_estoque_id }, select: { id: true, valor_unitario: true, valor_total: true } });
+            if (!mov) throw dependencias('movimento_inexistente', { item_ordem: item.ordem }, 'mudança das despesas');
+            const valorMovimento = paraBanco(custo.valorMovimento, CASAS_CUSTO);
+            const igual = dec(mov.valor_unitario).eq(dec(custoKg)) && dec(mov.valor_total).eq(dec(valorMovimento)) && dec(item.custo_kg).eq(dec(custoKg));
+            const parteIgual = (item.custo_despesas === null ? null : c4(item.custo_despesas)) === (parte === null ? null : c4(parte));
+            if (!parteIgual || !igual) {
+              await tx.entradaEstoqueItem.update({ where: { cliente_id_id: { cliente_id: cli, id: item.id } }, data: { custo_kg: custoKg, custo_despesas: parte } });
+            }
+            if (igual) continue;
+            const u = await tx.movimentacaoEstoque.updateMany({
+              where: { cliente_id: cli, id: mov.id, valor_unitario: mov.valor_unitario, valor_total: mov.valor_total },
+              data: { valor_unitario: custoKg, valor_total: valorMovimento },
+            });
+            if (u.count !== 1) throw versaoConflito();
+            porProduto.set(item.produto_id, [...(porProduto.get(item.produto_id) ?? []), mov.id]);
+          }
+          const motivoRecalculo = `Despesas da entrada ${atual.numero}: ${e.motivo}`.slice(0, 255);
+          const recalculo = [];
+          for (const [produtoId, entradas] of porProduto) {
+            recalculo.push(await aplicarReavaliacaoDeEntradas(tx, contexto, { empresaId, produtoId, entradas, motivo: motivoRecalculo, origem: 'entrada_documentada' }));
+          }
+          await gravarDespesas(tx, cli, empresaId, id, e.despesas);
+          const depois = await tx.entradaEstoque.update({ where: { cliente_id_id: { cliente_id: cli, id } }, data: { versao: atual.versao + 1, revisao: atual.revisao + 1 } });
+          const linhasDepois = (await tx.entradaEstoqueItem.findMany({ where: { cliente_id: cli, entrada_id: id, revisao_fim: null }, orderBy: [{ ordem: 'asc' }] })).map(linhaDoSnapshot);
+          await tx.entradaEstoqueEvento.create({
+            data: {
+              cliente_id: cli, empresa_id: empresaId, entrada_id: id, tipo: 'EDICAO', modo: MODO_SUBSTITUICAO, revisao_anterior: atual.revisao, revisao_nova: atual.revisao + 1,
+              versao_anterior: atual.versao, versao_nova: atual.versao + 1, motivo: e.motivo, usuario_id: auth.usuarioId ?? null,
+              snapshot_anterior: { reavaliacao_despesas: true, despesas: antes, itens: linhasAntes },
+              snapshot_novo: { reavaliacao_despesas: true, despesas: e.despesas, itens: linhasDepois },
+            },
+          });
+          await registrarEvento(contexto, {
+            acao: 'entrada_estoque.despesas', entidade: ENTIDADE, entidadeId: id,
+            dadosAnteriores: { versao: atual.versao, revisao: atual.revisao, despesas: antes },
+            dadosNovos: { versao: depois.versao, revisao: depois.revisao, despesas: e.despesas, motivo_informado: true, movimentos_reavaliados: [...porProduto.values()].flat() },
+          }, tx);
+          return { httpStatus: 200, body: { ...(await carregarDetalhe(tx, cli, empresaId, id)), recalculo } };
+        },
+      }),
+    {
+      operation_id: {
+        erro: () => new AppError('ENTRADA_ESTOQUE_VERSAO_CONFLITO', 'outra operação alterou os mesmos registros; tente de novo com a mesma operation_id'),
+        conferir: (tx) => tx.operacaoIdempotente.findFirst({ where: { cliente_id: cli, operation_key: e.operation_id, tipo_operacao: TIPO_DESPESAS }, select: { id: true } }),
       },
     },
   );
