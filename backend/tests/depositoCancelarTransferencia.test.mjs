@@ -437,7 +437,7 @@ describe('D-PROD-421 — transferência de vários produtos (um documento)', () 
     assert.equal(await prisma().movimentacaoEstoque.count({ where: { cliente_id: x.c, lancamento_origem_id: corpo.grupo_id } }), 4);
   });
 
-  test('tudo ou nada: um produto sem saldo recusa a transferência inteira; produto repetido é recusado', async () => {
+  test('tudo ou nada: um produto sem saldo recusa a transferência inteira; produto repetido (D-PROD-574) passa linha a linha e a soma acima do saldo volta inteira', async () => {
     const x = await cenario();
     await entrar(x, '100', '2');
     const antes = await retrato(x);
@@ -446,8 +446,16 @@ describe('D-PROD-421 — transferência de vários produtos (um documento)', () 
     const depois = await retrato(x);
     assert.deepEqual(depois.movimentos, antes.movimentos);
     assert.deepEqual(depois.lotes, antes.lotes);
+    const demais = await transferirVarios(x, [{ produto_id: x.p.id, quantidade: 60 }, { produto_id: x.p.id, quantidade: 60 }]);
+    assert.equal(demais.statusCode >= 400 && demais.statusCode < 500, true, demais.body);
+    assert.deepEqual((await retrato(x)).movimentos, antes.movimentos);
     const rep = await transferirVarios(x, [{ produto_id: x.p.id, quantidade: 1 }, { produto_id: x.p.id, quantidade: 2 }]);
-    erro(rep, 400, 'REQUEST_VALIDATION_FAILED', 'produto_repetido');
+    assert.equal(rep.statusCode, 201, rep.body);
+    assert.equal(await prisma().movimentacaoEstoque.count({ where: { cliente_id: x.c, lancamento_origem_id: rep.json().grupo_id } }), 4, 'um par de movimentos por linha');
+    const desfaz = await chamar('POST', `/movimentacoes-estoque/transferencias/${rep.json().grupo_id}/cancelar`, x.token, { empresa_id: x.e.id, motivo: 'lançada errada', operation_id: opId() });
+    assert.equal(desfaz.statusCode, 200, desfaz.body);
+    assert.equal(desfaz.json().pares.length, 2);
+    await reconciliacaoLimpa(x);
   });
 
   test('excluir o grupo estorna todos os pares numa operação; reconciliação limpa; segunda vez é 404', async () => {

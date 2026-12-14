@@ -594,7 +594,7 @@ describe('D-PROD-259 — Transferência', () => {
 });
 
 describe('D-PROD-421 — Transferência com vários produtos', () => {
-  it('"Adicionar produto" põe outra linha; lança os dois produtos num comando só; o mesmo produto em duas linhas é recusado', async () => {
+  it('"Adicionar produto" põe outra linha; lança os dois produtos num comando só; o mesmo produto em duas linhas também vai (D-PROD-574)', async () => {
     const janela = await abrirNovoMovimento();
     fireEvent.click(within(janela).getByRole('radio', { name: 'Transferência' }));
     await escolher(janela, 'transferencia-origem', 'Galpão insumos');
@@ -605,12 +605,9 @@ describe('D-PROD-421 — Transferência com vários produtos', () => {
     await escolher(janela, 'transferencia-produto-1', 'Ureia');
     digitar(within(janela).getByTestId('transferencia-quantidade-1'), '5');
     await act(async () => fireEvent.click(within(janela).getByTestId('movimento-lancar')));
-    expect(await within(janela).findByText('Este produto já está em outra linha: some as quantidades numa linha só.')).toBeTruthy();
-    expect(posts('/movimentacoes-estoque/comandos/transferencia-locais-varios')).toHaveLength(0);
-    await escolher(janela, 'transferencia-produto-1', 'Sal mineral');
-    await act(async () => fireEvent.click(within(janela).getByTestId('movimento-lancar')));
     await waitFor(() => expect(posts('/movimentacoes-estoque/comandos/transferencia-locais-varios')).toHaveLength(1));
-    expect(posts('/movimentacoes-estoque/comandos/transferencia-locais-varios')[0].body.itens.map((i) => [i.produto_id, i.quantidade])).toEqual([['p-ureia', 10], ['p-sal', 5]]);
+    expect(within(janela).queryByText('Este produto já está em outra linha: some as quantidades numa linha só.')).toBeNull();
+    expect(posts('/movimentacoes-estoque/comandos/transferencia-locais-varios')[0].body.itens.map((i) => [i.produto_id, i.quantidade])).toEqual([['p-ureia', 10], ['p-ureia', 5]]);
   });
 });
 

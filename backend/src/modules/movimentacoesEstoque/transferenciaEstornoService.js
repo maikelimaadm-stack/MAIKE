@@ -307,8 +307,10 @@ export const cancelarTransferenciaGrupo = async (contexto, grupoId, corpo) => {
         }
         const tempo = await hojeDaEmpresa(tx, cli, empresaId);
         const feitos = [];
-        for (const s of saidas) {
-          feitos.push(await cancelarNaTransacao(tx, contexto, {
+        // D-PROD-574: o mesmo produto pode vir em vários pares do grupo; desfaz do mais recente para o mais antigo, para
+        // que um par irmão nunca conte como "registro depois". O recibo segue na ordem do lançamento.
+        for (const s of [...saidas].reverse()) {
+          feitos.unshift(await cancelarNaTransacao(tx, contexto, {
             empresaId, movimentoId: s.id, dia: tempo.hoje, motivo: e.motivo,
             numeros: { destino: numeroMovimentoProvisorio(), origem: numeroMovimentoProvisorio() },
           }));
