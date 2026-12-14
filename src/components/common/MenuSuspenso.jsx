@@ -66,13 +66,15 @@ export function useMenuSuspenso(p) {
     }
     if (!menuDoSistemaLigado()) return undefined;
     let vivo = true;
+    // D-PROD-571: fechou por fora ou saiu da tela com o pop-up do sistema aberto → ele fecha também.
+    const desistencia = new AbortController();
     const agora = ref.current;
     const opcoes = opcoesDoSistema(agora.itens);
     if (!opcoes.length) {
       agora.aoFechar();
       return undefined;
     }
-    abrirMenuDoSistema(/** @type {HTMLElement | null} */ (agora.ancora()), { titulo: agora.titulo || "", opcoes }).then((r) => {
+    abrirMenuDoSistema(/** @type {HTMLElement | null} */ (agora.ancora()), { titulo: agora.titulo || "", opcoes }, { sinal: desistencia.signal }).then((r) => {
       if (!vivo) return;
       if (r === null) {
         setNaPagina(true);
@@ -83,6 +85,7 @@ export function useMenuSuspenso(p) {
     });
     return () => {
       vivo = false;
+      desistencia.abort();
     };
   }, [aberto]);
 

@@ -32,10 +32,13 @@ export default function MapaFiltroSelecao({ value, onChange, children, className
   const botao = React.useRef(/** @type {HTMLButtonElement | null} */ (null));
   const listaRef = React.useRef(/** @type {HTMLDivElement | null} */ (null));
   const vivo = React.useRef(true);
+  // D-PROD-571: saiu da tela com o pop-up do sistema aberto → ele fecha também.
+  const desistencia = React.useRef(/** @type {AbortController | null} */ (null));
   React.useEffect(() => {
     vivo.current = true;
     return () => {
       vivo.current = false;
+      desistencia.current?.abort();
     };
   }, []);
   const opcoes = [];
@@ -92,10 +95,14 @@ export default function MapaFiltroSelecao({ value, onChange, children, className
         setAberta(true);
         return;
       }
+      desistencia.current?.abort();
+      const esta = new AbortController();
+      desistencia.current = esta;
       const r = await abrirMenuDoSistema(botao.current, {
         titulo: rotulo || '',
         opcoes: opcoes.map((o, i) => ({ id: o.value, titulo: o.label, marcado: i === 0 ? todas : selecionados.includes(o.value) })),
-      });
+      }, { sinal: esta.signal });
+      if (desistencia.current === esta) desistencia.current = null;
       if (!vivo.current) return;
       // `null`: o sistema não abriu; abre o menu da página.
       if (r === null) setAberta(true);

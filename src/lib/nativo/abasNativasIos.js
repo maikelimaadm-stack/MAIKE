@@ -280,9 +280,20 @@ export function conferirRecursosNativos() {
 export const abrirListaNativa = (pedido) => NavegacaoNativa.abrirLista(pedido);
 /** @param {Record<string, unknown>} troca só o que mudou: `opcoes`, `marcados`, `carregando`, `temMais`, `rodape` */
 export const atualizarListaNativa = (troca) => NavegacaoNativa.atualizarLista(troca);
-export const fecharListaNativa = () => NavegacaoNativa.fecharLista();
-/** @param {Record<string, unknown>} pedido `{ titulo, opcoes, x, y, largura, altura }` → `{ id }` | `{ cancelou }` */
+/** D-PROD-571 — com `sessao`, fecha só a lista dessa abertura (o app antigo ignora e fecha a que estiver aberta). */
+export const fecharListaNativa = (/** @type {string | undefined} */ sessao) =>
+  NavegacaoNativa.fecharLista(sessao ? { sessao } : {});
+/** @param {Record<string, unknown>} pedido `{ titulo, opcoes, x, y, largura, altura, sessao }` → `{ id }` | `{ cancelou }` */
 export const abrirMenuNativo = (pedido) => NavegacaoNativa.abrirMenu(pedido);
+/** D-PROD-571 — fecha o pop-up desta abertura sem escolha. O app de antes não tem: a falha é ignorada por quem chama. */
+export const fecharMenuNativo = (/** @type {string} */ sessao) => NavegacaoNativa.fecharMenu({ sessao });
+
+/** D-PROD-571 — um número para cada abertura da lista ou do pop-up do sistema. */
+let ultimaSessao = 0;
+export function novaSessaoNativa() {
+  ultimaSessao += 1;
+  return `s${Date.now().toString(36)}-${ultimaSessao}`;
+}
 /**
  * D-PROD-568 — a caixa de confirmação (ou de aviso) do sistema.
  * @param {{ titulo: string, mensagem: string, textoConfirmar: string, textoCancelar: string, destrutivo: boolean,
@@ -292,20 +303,24 @@ export const confirmarNoSistema = (pedido) => NavegacaoNativa.confirmar(pedido);
 
 /**
  * @param {{ aoMarcar: (ids: string[]) => void, aoPesquisar: (texto: string) => void, aoPedirMais: () => void,
- *   aoChavear?: (id: string, ligado: boolean) => void }} p `aoChavear`: D-PROD-564, a troca de uma chave da lista
+ *   aoChavear?: (id: string, ligado: boolean) => void, sessao?: string }} p `aoChavear`: D-PROD-564, a troca de uma
+ *   chave da lista. `sessao`: D-PROD-571, só valem os avisos desta abertura (o app de antes manda sem sessão: valem)
  * @returns {Promise<() => void>} desliga
  */
-export async function ouvirListaNativa({ aoMarcar, aoPesquisar, aoPedirMais, aoChavear }) {
+export async function ouvirListaNativa({ aoMarcar, aoPesquisar, aoPedirMais, aoChavear, sessao }) {
+  const desta = (/** @type {any} */ e) => !sessao || typeof e?.sessao !== "string" || e.sessao === sessao;
   const marcou = await NavegacaoNativa.addListener("listaMarcou", (/** @type {any} */ e) => {
-    if (e && Array.isArray(e.ids)) aoMarcar(e.ids.map(String));
+    if (e && desta(e) && Array.isArray(e.ids)) aoMarcar(e.ids.map(String));
   });
   const pesquisou = await NavegacaoNativa.addListener("listaPesquisou", (/** @type {any} */ e) => {
-    aoPesquisar(typeof e?.texto === "string" ? e.texto : "");
+    if (desta(e)) aoPesquisar(typeof e?.texto === "string" ? e.texto : "");
   });
-  const pediuMais = await NavegacaoNativa.addListener("listaPediuMais", () => aoPedirMais());
+  const pediuMais = await NavegacaoNativa.addListener("listaPediuMais", (/** @type {any} */ e) => {
+    if (desta(e)) aoPedirMais();
+  });
   const chaveou = aoChavear
     ? await NavegacaoNativa.addListener("listaChaveou", (/** @type {any} */ e) => {
-        if (e && typeof e.id === "string") aoChavear(e.id, Boolean(e.ligado));
+        if (e && desta(e) && typeof e.id === "string") aoChavear(e.id, Boolean(e.ligado));
       })
     : null;
   return () => {

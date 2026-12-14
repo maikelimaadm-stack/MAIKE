@@ -10,6 +10,13 @@ import { campoEmFoco, escolherDetente, useAbrirGrandeAoFocar } from "@/component
 const FRACAO_MEDIA = 0.62;
 const FOLGA_TOPO = 10;
 
+/**
+ * D-PROD-571 — as folhas abertas, da mais antiga à de cima. O Esc fecha só a de cima (antes cada folha aberta
+ * ouvia o Esc na janela e um Esc fechava todas).
+ * @type {object[]}
+ */
+const pilhaDeFolhas = [];
+
 /** Alvos que nunca começam o arraste da folha (digitar, rolar horizontal…). */
 const NAO_ARRASTA = "input, textarea, select, [contenteditable='true'], [data-no-sheet-drag]";
 
@@ -89,18 +96,35 @@ export default function MobileSheet({
   fecharRef.current = onClose;
   const grandeRef = React.useRef(grande);
   grandeRef.current = grande;
+  /** D-PROD-571 — o relógio da saída animada (200 ms). Cancelado ao fechar por fora, ao reabrir e ao desmontar. */
+  const saidaRef = React.useRef(/** @type {ReturnType<typeof setTimeout> | null} */ (null));
+  const cancelarSaida = React.useCallback(() => {
+    if (saidaRef.current !== null) {
+      clearTimeout(saidaRef.current);
+      saidaRef.current = null;
+    }
+  }, []);
 
   const fecharAnimado = React.useCallback(() => {
     const folha = sheetRef.current;
     // Com tela Base1 aberta, a saída é a do design (D-PROD-165): a folha sai na hora e a cópia deixada
     // pelo movimento desce (`mk-folha-sai`), partindo de onde o dedo largou.
     if (!folha || !window.matchMedia?.("(max-width: 639px)").matches || movimentoBase1Ligado()) {
+      cancelarSaida();
       fecharRef.current?.();
       return;
     }
+    // Já saindo (dois toques no ✕, ✕ e fundo): uma saída só.
+    if (saidaRef.current !== null) return;
     setSaindo(true);
-    window.setTimeout(() => fecharRef.current?.(), 200);
-  }, []);
+    saidaRef.current = setTimeout(() => {
+      saidaRef.current = null;
+      fecharRef.current?.();
+    }, 200);
+  }, [cancelarSaida]);
+
+  // Desmontou com a saída correndo: o relógio não fecha mais nada.
+  React.useEffect(() => cancelarSaida, [cancelarSaida]);
 
   // Celular: campo focado dentro da folha abre em "grande" (o teclado cobriria a média).
   useAbrirGrandeAoFocar(sheetRef, open, setGrande);
@@ -109,17 +133,27 @@ export default function MobileSheet({
   useVoltar(fecharAnimado, { ativo: open, camada: sheetRef });
 
   React.useEffect(() => {
+    // Fechou (ou reabriu): a saída de uma abertura anterior não fecha esta.
+    cancelarSaida();
     if (!open) {
       setGrande(initialLarge);
       setSaindo(false);
       return undefined;
     }
+    setSaindo(false);
+    const esta = {};
+    pilhaDeFolhas.push(esta);
     const onKey = (event) => {
-      if (event.key === "Escape") fecharRef.current?.();
+      // D-PROD-571: o Esc fecha só a folha de cima.
+      if (event.key === "Escape" && pilhaDeFolhas[pilhaDeFolhas.length - 1] === esta) fecharRef.current?.();
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, initialLarge]);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      const i = pilhaDeFolhas.indexOf(esta);
+      if (i >= 0) pilhaDeFolhas.splice(i, 1);
+    };
+  }, [open, initialLarge, cancelarSaida]);
 
   // Arraste por toque/caneta/mouse em qualquer ponto da folha (D-PROD-96):
   // durante o arraste só `transform` muda (sem recalcular layout a cada
@@ -134,6 +168,19 @@ export default function MobileSheet({
 
     /** @type {null | { y0: number, x0: number, h0: number, max: number, base: number, desloc: number, decidido: boolean, arrastando: boolean, ultimoY: number, ultimoT: number, vel: number, noCorpo: boolean, quadro: number }} */
     let g = null;
+    // D-PROD-571 — relógios e ouvintes deste arraste: tudo sai quando a folha fecha ou desmonta, para nada de uma
+    // abertura antiga mexer (ou fechar) a próxima.
+    /** @type {Set<ReturnType<typeof setTimeout>>} */
+    const relogios = new Set();
+    /** @type {Set<() => void>} */
+    const desligar = new Set();
+    const depoisDe = (ms, fn) => {
+      const id = setTimeout(() => {
+        relogios.delete(id);
+        fn();
+      }, ms);
+      relogios.add(id);
+    };
 
     const pintar = () => {
       if (!g) return;
@@ -217,14 +264,19 @@ export default function MobileSheet({
       folha.style.transition = `${CURVA}, clip-path 0.34s cubic-bezier(0.32, 0.72, 0, 1)`;
       folha.style.transform = `translate3d(0, ${alvo}px, 0)`;
       let feito = false;
+      const tirar = () => {
+        folha.removeEventListener("transitionend", fim);
+        desligar.delete(tirar);
+      };
       const fim = () => {
         if (feito) return;
         feito = true;
-        folha.removeEventListener("transitionend", fim);
+        tirar();
         depois();
       };
       folha.addEventListener("transitionend", fim);
-      window.setTimeout(fim, 380);
+      desligar.add(tirar);
+      depoisDe(380, fim);
     };
 
     const limpar = () => {
@@ -254,7 +306,12 @@ export default function MobileSheet({
         e.preventDefault();
       };
       folha.addEventListener("click", engolir, { capture: true, once: true });
-      window.setTimeout(() => folha.removeEventListener("click", engolir, { capture: true }), 350);
+      const semEngolir = () => {
+        folha.removeEventListener("click", engolir, { capture: true });
+        desligar.delete(semEngolir);
+      };
+      desligar.add(semEngolir);
+      depoisDe(350, semEngolir);
 
       const media = alturaMedia();
       const visivel = estado.max - Math.max(0, estado.desloc);
@@ -278,13 +335,18 @@ export default function MobileSheet({
       if (e.pointerType === "touch" || e.button !== 0) return;
       iniciar(e.clientX, e.clientY, e.target);
       const pm = (ev) => mover(ev.clientX, ev.clientY, ev);
-      const pu = () => {
+      const tirar = () => {
         window.removeEventListener("pointermove", pm);
         window.removeEventListener("pointerup", pu);
+        desligar.delete(tirar);
+      };
+      const pu = () => {
+        tirar();
         soltar();
       };
       window.addEventListener("pointermove", pm);
       window.addEventListener("pointerup", pu);
+      desligar.add(tirar);
     };
 
     folha.addEventListener("touchstart", onTouchStart, { passive: true });
@@ -298,6 +360,11 @@ export default function MobileSheet({
       folha.removeEventListener("touchend", onTouchEnd);
       folha.removeEventListener("touchcancel", onTouchEnd);
       folha.removeEventListener("pointerdown", onPointerDown);
+      if (g?.quadro) cancelAnimationFrame(g.quadro);
+      g = null;
+      for (const id of relogios) clearTimeout(id);
+      relogios.clear();
+      for (const tirar of [...desligar]) tirar();
     };
   }, [open, fecharAnimado]);
 
