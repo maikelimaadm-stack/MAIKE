@@ -15127,4 +15127,17 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `backend/tests/estoqueDocumentoDedupe.test.mjs` (4 casos novos).
 - **Relatório:** [`MAIKE-ESTOQUE-DOCUMENTO-FORNECEDOR-D579-REPORT.md`](./MAIKE-ESTOQUE-DOCUMENTO-FORNECEDOR-D579-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-580 -->
+## D-PROD-580 — Telas do estoque: despesas da entrada, reserva de insumos e ponto de reposição
+
+**Data:** 2026-12-14 · **Origem:** pedido do dono ("VISUAL") depois das D-PROD-576, D-PROD-577 e D-PROD-578 · **Migration:** nenhuma · **Build novo do app:** não (sem Swift novo)
+
+> **Numeração:** a `main` (`60600b6`) indica `Próxima decisão: D-PROD-580`, que é esta; o marcador passa a D-PROD-581. Conferir de novo antes do merge (regra A5).
+
+- **Decisão (1 — despesas da entrada):** o formulário de entrada ganha o cartão **Despesas** (frete, seguro, imposto, descarga, outra), com valor, rateio (pelo valor ou pela quantidade), fornecedor e documento da fatura, até 20 linhas e o total. O saldo de implantação não tem despesas. Na edição a lista vai sempre (vazia tira as que havia).
+- **Decisão (2 — fatura depois):** o detalhe da entrada mostra a parte das despesas em cada item e o grupo Despesas; o botão **Despesas** abre o mesmo formulário para lançar a fatura que chegou depois (`POST /estoque/entradas/:id/despesas`), com motivo.
+- **Decisão (3 — Reposição):** nova aba com a lista agrupada (produto, depósito, saldo, ponto, máximo) e o aviso "Pede reposição: repor X". Tocar na linha edita; o ⚡ tem Editar e Tirar o ponto (confirmação do sistema). O Novo ponto escolhe o depósito só entre os que têm o produto (mesmo com saldo zero). Gravar pede a ação `ajuste`.
+- **Decisão (4 — Reservas):** nova aba com disponível, saldo, reservado, próxima etapa e "Vai faltar X"; tocar abre as etapas do planejamento que reservam o produto, com a atrasada marcada. Só consulta.
+- **R14/R15/R16:** as telas usam só componentes compartilhados (CadastroBase1Screen, B1Janela em tela cheia no celular, CampoEscolhaCurta → menu nativo, `confirmar()` → diálogo do sistema no iPhone, voltar só com ícone), lista cinza agrupada com linha cinza suave e cabem em 390 px. Ícones de `iconesDoSistema` (R17). Funciona igual na web, no iPhone e no Android; nenhum Swift novo, então não precisa de build novo do app.
+- **Testes:** `tests/smoke/estoqueReposicaoReservasD580.test.jsx` (7 casos) e os ajustes em `estoqueTela.test.jsx` e `estoqueNovoMovimento.test.jsx`.
+
+<!-- Próxima decisão: D-PROD-581 -->

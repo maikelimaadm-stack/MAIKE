@@ -1,15 +1,20 @@
 import React from "react";
 
-/** Abas da tela Estoque: Saldo e Movimentos (D-PROD-259: o lançamento fica em Movimentos, "Novo movimento"). */
+/**
+ * Abas da tela Estoque: Saldo e Movimentos (D-PROD-259: o lançamento fica em Movimentos, "Novo movimento").
+ * D-PROD-580: e Reposição (ponto de reposição por depósito) e Reservas (o que o planejamento ainda vai gastar).
+ */
 export const ABAS_ESTOQUE = Object.freeze([
   { id: "saldo", rotulo: "Saldo" },
   { id: "movimentos", rotulo: "Movimentos" },
+  { id: "reposicao", rotulo: "Reposição" },
+  { id: "reservas", rotulo: "Reservas" },
 ]);
 
 /**
  * Abas no desenho Base1 (as mesmas da atividade aberta: `b1-panel-tabs-strip`/`b1-panel-tab`), no controle
  * segmentado padrão (`ds-segmentado`, D-PROD-568): trilho cinza e a aba escolhida em branco.
- * @param {{ aba: 'saldo'|'movimentos', onChange: (aba: 'saldo'|'movimentos') => void }} props
+ * @param {{ aba: string, onChange: (aba: any) => void }} props
  */
 export default function AbasEstoque({ aba, onChange }) {
   return (
@@ -25,12 +30,12 @@ export default function AbasEstoque({ aba, onChange }) {
             tabIndex={aba === a.id ? 0 : -1}
             className={`b1-panel-tab${aba === a.id ? " is-active" : ""}`}
             data-testid={`estoque-aba-${a.id}`}
-            onClick={() => onChange(/** @type {'saldo'|'movimentos'} */ (a.id))}
+            onClick={() => onChange(a.id)}
             onKeyDown={(e) => {
               if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
               e.preventDefault();
               const outra = ABAS_ESTOQUE[(i + (e.key === "ArrowRight" ? 1 : ABAS_ESTOQUE.length - 1)) % ABAS_ESTOQUE.length].id;
-              onChange(/** @type {'saldo'|'movimentos'} */ (outra));
+              onChange(outra);
               document.getElementById(`estoque-aba-${outra}`)?.focus();
             }}
           >

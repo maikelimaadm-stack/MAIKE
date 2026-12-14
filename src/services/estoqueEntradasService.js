@@ -7,6 +7,7 @@ import {
   getEntradaEstoque,
   createEntradaEstoque,
   updateEntradaEstoque,
+  updateDespesasEntradaEstoque,
   deleteEntradaEstoque,
   listOpcoesProdutosEntrada,
   listOpcoesLocaisEntrada,
@@ -68,6 +69,21 @@ export const editarEntradaEstoque = async (empresaId, entrada, dados) =>
  * completa + `empresa_id`, `versao`, `motivo_edicao` e `operation_id`). @param {string} id @param {Record<string, unknown>} corpo
  */
 export const substituirEntradaEstoque = async (id, corpo) => updateEntradaEstoque(id, corpo);
+
+/**
+ * D-PROD-580 — a fatura que chega depois (frete, seguro…): a lista NOVA e completa de despesas da entrada, com o motivo
+ * da mudança; o servidor refaz o custo das linhas e de tudo que veio depois.
+ * @param {string|null} empresaId @param {{ id: string, versao: number }} entrada
+ * @param {{ motivo: string, operationId: string, despesas: any[] }} dados `despesas` já no formato do corpo
+ */
+export const lancarDespesasDaEntrada = async (empresaId, entrada, dados) =>
+  updateDespesasEntradaEstoque(entrada.id, {
+    empresa_id: exigirEmpresa(empresaId, 'lancarDespesasDaEntrada', RESOURCE),
+    versao: entrada.versao,
+    motivo: dados.motivo,
+    operation_id: dados.operationId,
+    despesas: dados.despesas,
+  });
 
 /** @param {string|null} empresaId @param {{ id: string, versao: number }} entrada @param {{ motivo: string, operationId: string }} dados */
 export const excluirEntradaEstoque = async (empresaId, entrada, dados) =>

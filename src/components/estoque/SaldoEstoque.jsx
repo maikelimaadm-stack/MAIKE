@@ -34,7 +34,7 @@ const NO_OP = () => {};
  * (depósito; com saldo) e busca no servidor. Clicar numa linha abre os Movimentos daquele produto e depósito.
  * D-PROD-388: o "Imprimir" (Mais opções) imprime a folha "Estoque atual" COM OS FILTROS DA TABELA (depósito, saldo e a
  * busca aplicada): por categoria principal, com a subcategoria, o resumo por categoria e o total.
- * @param {{ empresaId: string|null, aba: 'saldo'|'movimentos', onAba: (a: 'saldo'|'movimentos') => void,
+ * @param {{ empresaId: string|null, aba: string, onAba: (a: any) => void,
  *   onAbrirMovimentos: (alvo: { produto: { id: string, nome: string }, deposito: { id: string, nome: string } }) => void }} props
  */
 export default function SaldoEstoque({ empresaId, aba, onAba, onAbrirMovimentos }) {

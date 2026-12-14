@@ -85,7 +85,7 @@ describe('D-PROD-255 — abas e Saldo', () => {
   it('as abas Saldo e Movimentos (D-PROD-259: sem Entradas nem Inventário) e o Saldo lista produto × depósito com unidade, custo e valor', async () => {
     await montar();
     const abas = await screen.findByTestId('estoque-abas');
-    expect(within(abas).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Saldo', 'Movimentos']);
+    expect(within(abas).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Saldo', 'Movimentos', 'Reposição', 'Reservas']); // D-PROD-580
     expect(screen.queryByRole('tab', { name: /Inventário/ })).toBeNull();
     expect(within(abas).getByTestId('estoque-aba-saldo').getAttribute('aria-selected')).toBe('true');
 

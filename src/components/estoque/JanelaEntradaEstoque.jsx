@@ -9,6 +9,7 @@ import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { formatarCustoUnitario, formatarDia, formatarInstante, formatarQtd, formatarReais } from "@/lib/estoqueConsultaRegras";
 import {
   MOTIVO_ACAO_MINIMO,
+  MOTIVO_IMPLANTACAO,
   ROTULO_STATUS_ENTRADA,
   chaveDeOperacao,
   formatarValidade,
@@ -19,7 +20,10 @@ import {
   versoesDaEntrada,
   custoPorUnidadeDeEstoque,
 } from "@/lib/estoqueEntradasRegras";
-import { detalharEntradaEstoque, editarEntradaEstoque, excluirEntradaEstoque } from "@/services/estoqueEntradasService";
+import { detalharEntradaEstoque, editarEntradaEstoque, excluirEntradaEstoque, lancarDespesasDaEntrada } from "@/services/estoqueEntradasService";
+import CamposDespesasEntrada from "@/components/estoque/CamposDespesasEntrada";
+import { corpoDasDespesas, despesasDaEntrada, rotuloDoCriterio, rotuloDoTipoDespesa, totalDasDespesasGravadas, validarDespesas } from "@/lib/estoqueDespesasRegras";
+import { lerErroGestao } from "@/lib/gestaoErros";
 import PreviaRecalculoExclusao from "@/components/estoque/PreviaRecalculoExclusao";
 import BotaoVoltar from "@/components/common/BotaoVoltar";
 import { invalidarEstoque } from "@/lib/invalidarEstoque";
@@ -77,7 +81,10 @@ export default function JanelaEntradaEstoque({ entrada, empresaId, podeLancar, o
   const celular = useCelular();
   const queryClient = useQueryClient();
   const id = entrada?.id ? String(entrada.id) : null;
-  const [modo, setModo] = useState(/** @type {'ver'|'editar'|'excluir'} */ ("ver"));
+  const [modo, setModo] = useState(/** @type {'ver'|'editar'|'excluir'|'despesas'} */ ("ver"));
+  // D-PROD-580: a fatura de despesas que chega depois (frete, seguro…): a lista nova e completa.
+  const [despesas, setDespesas] = useState(/** @type {any[]} */ ([]));
+  const [errosDespesas, setErrosDespesas] = useState(/** @type {Record<string, string>} */ ({}));
   const [motivo, setMotivo] = useState("");
   const [observacao, setObservacao] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -143,6 +150,37 @@ export default function JanelaEntradaEstoque({ entrada, empresaId, podeLancar, o
     }
   };
 
+  const abrirDespesas = () => {
+    setDespesas(despesasDaEntrada(d));
+    setErrosDespesas({});
+    setMotivo("");
+    setErro(null);
+    setModo("despesas");
+  };
+
+  const salvarDespesas = async () => {
+    if (enviando || !d) return;
+    const achados = validarDespesas(despesas);
+    setErrosDespesas(achados);
+    if (Object.keys(achados).length) return setErro("Confira as despesas marcadas.");
+    if (tamanho(motivo) < MOTIVO_ACAO_MINIMO) return setErro(`Informe o motivo da mudança (ao menos ${MOTIVO_ACAO_MINIMO} caracteres).`);
+    const corpo = corpoDasDespesas(despesas);
+    const conteudo = JSON.stringify([d.id, d.versao, motivo.trim(), corpo]);
+    if (!operacao.current || operacao.current.conteudo !== conteudo) operacao.current = { conteudo, id: chaveDeOperacao("desp") };
+    setEnviando(true);
+    setErro(null);
+    try {
+      await lancarDespesasDaEntrada(empresaId, { id: d.id, versao: d.versao }, { motivo: motivo.trim(), operationId: operacao.current.id, despesas: corpo });
+      await atualizar();
+      setModo("ver");
+    } catch (falha) {
+      const { reason } = lerErroGestao(falha);
+      setErro(reason === "nada_a_alterar" ? "Nada mudou nas despesas." : mensagemErroEntrada(falha, "Não foi possível salvar as despesas."));
+    } finally {
+      setEnviando(false);
+    }
+  };
+
   const confirmarExclusao = async () => {
     if (enviando || !d) return;
     if (tamanho(motivo) < MOTIVO_ACAO_MINIMO) return setErro(`Informe o motivo da exclusão (ao menos ${MOTIVO_ACAO_MINIMO} caracteres).`);
@@ -172,6 +210,16 @@ export default function JanelaEntradaEstoque({ entrada, empresaId, podeLancar, o
         </button>
       </>
     );
+  } else if (modo === "despesas") {
+    rodape = (
+      <>
+        <BotaoVoltar onClick={() => setModo("ver")} disabled={enviando} testId="entrada-voltar" />
+        <button type="button" className="tb-btn tb-btn-green" onClick={salvarDespesas} disabled={enviando} data-testid="entrada-salvar-despesas">
+          {enviando ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
+          {enviando ? "Salvando…" : "Salvar despesas"}
+        </button>
+      </>
+    );
   } else if (modo === "excluir") {
     rodape = (
       <>
@@ -191,6 +239,9 @@ export default function JanelaEntradaEstoque({ entrada, empresaId, podeLancar, o
         ) : null}
         {onDuplicar ? (
           <button type="button" className="tb-btn" onClick={() => onDuplicar(d)} data-testid="entrada-duplicar">Duplicar</button>
+        ) : null}
+        {d?.motivo !== MOTIVO_IMPLANTACAO ? (
+          <button type="button" className="tb-btn" onClick={abrirDespesas} data-testid="entrada-despesas">Despesas</button>
         ) : null}
         <button type="button" className="tb-btn tb-btn-red" onClick={() => { setMotivo(""); setErro(null); setModo("excluir"); }} data-testid="entrada-excluir">Excluir entrada</button>
       </>
@@ -229,11 +280,31 @@ export default function JanelaEntradaEstoque({ entrada, empresaId, podeLancar, o
                 {i.unidade === "SACO" ? <Linha rotulo="Informado em" valor={`${formatarQtd(i.quantidade, "KG").replace(/ kg$/, "")} sacos de ${formatarQtd(i.fator_kg, "KG")}`} /> : null}
                 <Linha rotulo="Custo" valor={i.custo_zero ? "Custo zero" : `${formatarCustoUnitario(i.custo_kg)} por ${custoPorUnidadeDeEstoque(i.unidade_estoque)}`} testId="entrada-detalhe-custo" />
                 <Linha rotulo="Valor" valor={i.custo_zero ? "" : formatarReais(i.valor_total)} />
+                {/* D-PROD-580: a parte das despesas que entrou no custo desta linha. */}
+                <Linha rotulo="Parte das despesas" valor={i.custo_despesas && /[1-9]/.test(String(i.custo_despesas)) ? formatarReais(i.custo_despesas) : ""} testId="entrada-detalhe-parte-despesas" />
                 <Linha rotulo="Lote" valor={i.lote_fabricante} testId="entrada-detalhe-lote" />
                 <Linha rotulo="Validade" valor={formatarValidade(i.data_validade)} testId="entrada-detalhe-validade" />
               </React.Fragment>
             ))}
           </Grupo>
+
+          {Array.isArray(e.despesas) && e.despesas.length ? (
+            <Grupo titulo="Despesas">
+              {e.despesas.map((/** @type {any} */ x, /** @type {number} */ k) => (
+                <React.Fragment key={`${k}-${x.tipo}`}>
+                  <Linha
+                    rotulo={x.descricao ? `${rotuloDoTipoDespesa(x.tipo)} · ${x.descricao}` : rotuloDoTipoDespesa(x.tipo)}
+                    valor={`${formatarReais(x.valor)} · ${rotuloDoCriterio(x.criterio)}`}
+                    testId="entrada-detalhe-despesa"
+                  />
+                  {x.fornecedor_nome || x.documento_numero ? (
+                    <Linha rotulo="Fatura" valor={[x.fornecedor_nome, x.documento_numero ? `doc. ${x.documento_numero}` : null].filter(Boolean).join(" · ")} />
+                  ) : null}
+                </React.Fragment>
+              ))}
+              <Linha rotulo="Total das despesas" valor={formatarReais(totalDasDespesasGravadas(e))} testId="entrada-detalhe-despesas-total" />
+            </Grupo>
+          ) : null}
 
           {anteriores.length ? (
             <details className="mt-2 min-w-0" data-testid="entrada-versoes-anteriores">
@@ -276,6 +347,17 @@ export default function JanelaEntradaEstoque({ entrada, empresaId, podeLancar, o
               <AreaTexto label="Observação" value={observacao} onChange={setObservacao} testId="entrada-edicao-observacao" />
               <AreaTexto label="Motivo da edição" value={motivo} onChange={setMotivo} required testId="entrada-edicao-motivo" />
               <p className="col-span-12 text-[12px] text-[var(--ds-texto-2)]">Aqui só muda a observação. Para mudar o motivo, a data, o fornecedor, o documento, os centros ou os produtos, use “Editar”.</p>
+            </div>
+          ) : null}
+
+          {modo === "despesas" ? (
+            <div className="mg-b1-form-grid grid grid-cols-12 gap-x-3 gap-y-2 mt-3" data-testid="entrada-form-despesas">
+              <SecaoForm titulo="Despesas da entrada" />
+              <p className="col-span-12 text-[13px]">
+                Use quando a fatura do frete, do seguro ou do imposto chega depois. A lista abaixo substitui a anterior; o custo dos produtos e de tudo que veio depois é refeito.
+              </p>
+              <CamposDespesasEntrada empresaId={empresaId} linhas={despesas} onMudar={setDespesas} erros={errosDespesas} prefixo="entrada-fatura" />
+              <AreaTexto label="Motivo da mudança" value={motivo} onChange={setMotivo} required testId="entrada-despesas-motivo" />
             </div>
           ) : null}
 
