@@ -381,7 +381,7 @@ const exigirDespesasValidas = async (tx, cli, empresaId, despesas, natureza) => 
   for (const [indice, d] of despesas.entries()) {
     if (!d.fornecedor_id) continue;
     try {
-      await exigirVinculosDoCabecalho(tx, cli, empresaId, { fornecedor_id: d.fornecedor_id }, 'ENTRADA');
+      await exigirVinculosDoCabecalho(tx, cli, empresaId, /** @type {any} */ ({ fornecedor_id: d.fornecedor_id }), 'ENTRADA');
     } catch (erro) {
       const x = /** @type {any} */ (erro);
       if (x?.details?.field === 'fornecedor_id') x.details = { ...x.details, indice, despesa: true };
