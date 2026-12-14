@@ -223,7 +223,7 @@ export const fatiaComoTexto = (f) => ({
 
 /**
  * Consome `fatias` (lote_id, quantidade) das camadas de `local`; a camada tem de estar viva no local e ter o disponível.
- * D-PROD-575: `conferirCusto` (só na reavaliação de uma entrada): a saída que segue as fatias gravadas (de lote ou
+ * D-PROD-576: `conferirCusto` (só na reavaliação de uma entrada): a saída que segue as fatias gravadas (de lote ou
  * legada) guarda o custo delas e nunca é refeita; se o custo da camada mudou, o replay para (`custo_gravado_reavaliado`)
  * em vez de deixar a saída no custo velho.
  * @returns {void}
@@ -375,7 +375,7 @@ const paresMarcados = (ordem, porId, problemas) => {
  * é o replay "sem exclusão" que tem de reproduzir o gravado.
  * `opcoes.novoIdCamada(r, k)`: id da camada de destino que a transferência `r` precisa criar na posição `k` (a escrita
  * da fatia 4 passa ids reais; a prévia usa `simulada:…`).
- * D-PROD-575: `opcoes.reavaliar`: ids de ENTRADAS cujo custo gravado no movimento mudou (o rateio de despesas da entrada).
+ * D-PROD-576: `opcoes.reavaliar`: ids de ENTRADAS cujo custo gravado no movimento mudou (o rateio de despesas da entrada).
  * As saídas pelo médio depois delas já são refeitas; a que segue fatias gravadas (de lote ou legada) e consome uma camada
  * com custo diferente do da fatia para o replay (`custo_gravado_reavaliado`): a reavaliação é recusada.
  * @param {{ movimentos: any[], camadas: any[], cutover?: Date|number|null, ajustes?: Array<{ movimentacao_estoque_id: string|null, custo_informado: boolean }> }} historico
@@ -391,7 +391,7 @@ export const reproduzir = (historico, opcoes = {}) => {
   const excluir = new Set([...(opcoes.excluir ?? []), ...marcados]);
   const novoIdCamada = opcoes.novoIdCamada ?? ((r, k) => `simulada:${r.id}:${k + 1}`);
   const reavaliar = new Set(opcoes.reavaliar ?? []);
-  /** D-PROD-575: liga na primeira entrada reavaliada; antes dela nada mudou de custo. */
+  /** D-PROD-576: liga na primeira entrada reavaliada; antes dela nada mudou de custo. */
   let conferirCusto = false;
   const fatos = new Map(historico.camadas.map((l) => [l.id, l]));
   /** D-PROD-272: movimento da sobra/falta do ajuste → a linha diz se o custo foi informado. */

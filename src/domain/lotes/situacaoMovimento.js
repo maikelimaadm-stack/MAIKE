@@ -11,8 +11,8 @@ export const SITUACAO_CANCELADO = 'cancelado';
 
 /** Tipos com cancelamento certificado no servidor (espelho de `TIPOS_CANCELAVEIS`): R2A + R2B-P1. */
 export const TIPOS_R2A = Object.freeze(['Morte', 'Abate', 'Transferência de Área']);
-// Etapa 4 (D-PROD-403): o Identificador do modelo novo vem do mesmo comando (`manejo_mapa_rebanho`) e se cancela igual.
-export const TIPOS_R2B = Object.freeze(['Nascimento', 'Pesagem', 'Mudança de Categoria', 'Identificador']);
+// Etapa 4 (D-PROD-403) + MAIKE-REBANHO-LOTES-01: Identificador e Reatribuição/Atribuição de Lote vêm do comando `manejo_mapa_rebanho`.
+export const TIPOS_R2B = Object.freeze(['Nascimento', 'Pesagem', 'Mudança de Categoria', 'Identificador', 'Alteração de Lote', 'Atribuição de Lote']);
 export const TIPO_JUNCAO = 'Junção de Lotes';
 const TIPOS_BAIXA = Object.freeze(['Morte', 'Abate']);
 export const TIPOS_COM_CANCELAMENTO = Object.freeze([...TIPOS_R2A, ...TIPOS_R2B, TIPO_JUNCAO]);

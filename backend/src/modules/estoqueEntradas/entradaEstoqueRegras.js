@@ -23,14 +23,14 @@ export const MODO_SUBSTITUICAO = 'SUBSTITUICAO';
 /** D-PROD-271: qualquer um destes no corpo do PATCH faz da edição uma SUBSTITUIÇÃO (o corpo é a versão nova completa). */
 export const CAMPOS_FISICOS = Object.freeze(['motivo_id', 'data_entrada', 'fornecedor_id', 'documento_numero', 'centro_custo_id', 'centro_resultado_id', 'itens', 'despesas']);
 
-/** D-PROD-575: os tipos de despesa da entrada e os critérios do rateio (o mesmo domínio do CHECK de `EntradaEstoqueDespesa`). */
+/** D-PROD-576: os tipos de despesa da entrada e os critérios do rateio (o mesmo domínio do CHECK de `EntradaEstoqueDespesa`). */
 export const TIPOS_DESPESA = Object.freeze(['FRETE', 'SEGURO', 'IMPOSTO', 'DESCARGA', 'OUTRA']);
 export const CRITERIO_VALOR = 'VALOR';
 export const CRITERIO_QUANTIDADE = 'QUANTIDADE';
 export const CRITERIOS_RATEIO = Object.freeze([CRITERIO_VALOR, CRITERIO_QUANTIDADE]);
 export const MAX_DESPESAS = 20;
 const TAMANHO_DESCRICAO_DESPESA = 120;
-/** D-PROD-575: a fatura que chega depois (POST /estoque/entradas/:id/despesas) é idempotente por `operation_id`. */
+/** D-PROD-576: a fatura que chega depois (POST /estoque/entradas/:id/despesas) é idempotente por `operation_id`. */
 export const TIPO_DESPESAS = 'estoque_entrada_despesas';
 
 export const STATUS_CONFIRMADA = 'CONFIRMADA';
@@ -76,7 +76,7 @@ export const recusarCoercaoEntrada = (corpo) => {
       }
     }
   }
-  // D-PROD-575: o valor da despesa também só como texto.
+  // D-PROD-576: o valor da despesa também só como texto.
   for (const d of Array.isArray(c.despesas) ? c.despesas : []) {
     if (!ehObjeto(d)) continue;
     if (d.valor !== undefined && d.valor !== null && typeof d.valor !== 'string') {
@@ -118,7 +118,7 @@ const decimalDoCorpo = (valor, campo, indice, padrao = PADRAO_DECIMAL, casas = C
 const idOpcional = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
 
 /**
- * D-PROD-575 — despesas da entrada (frete, seguro, imposto, descarga, outra) → lista normalizada, na ordem. Ausente →
+ * D-PROD-576 — despesas da entrada (frete, seguro, imposto, descarga, outra) → lista normalizada, na ordem. Ausente →
  * `undefined` (na criação vale nenhuma; na edição, as vigentes ficam); `[]` → nenhuma. O critério padrão é o VALOR.
  * @param {unknown} bruto
  * @returns {Array<{ tipo: string, descricao: string|null, valor: string, criterio: string, fornecedor_id: string|null, documento_numero: string|null }>|undefined}
@@ -144,7 +144,7 @@ export const normalizarDespesas = (bruto) => {
   });
 };
 
-/** D-PROD-575: as duas listas de despesas são iguais (na ordem)? */
+/** D-PROD-576: as duas listas de despesas são iguais (na ordem)? */
 export const mesmasDespesas = (a, b) => a.length === b.length && a.every((x, i) => {
   const y = b[i];
   return x.tipo === y.tipo && (x.descricao ?? null) === (y.descricao ?? null) && dec(x.valor).eq(dec(y.valor)) && x.criterio === y.criterio
@@ -152,7 +152,7 @@ export const mesmasDespesas = (a, b) => a.length === b.length && a.every((x, i) 
 });
 
 /**
- * D-PROD-575 — RATEIO das despesas entre as linhas: cada despesa é dividida pelo peso de cada linha — o valor da linha
+ * D-PROD-576 — RATEIO das despesas entre as linhas: cada despesa é dividida pelo peso de cada linha — o valor da linha
  * (`valor_total`, o digitado) no critério VALOR, a quantidade na unidade de estoque no critério QUANTIDADE. Se no VALOR
  * todas as linhas valem zero (todas "sem custo"), divide pela quantidade. Em 4 casas, sem sobra nem falta: cada parte
  * é truncada e os centésimos de centavo que faltam vão, um a um, às linhas de maior resto (empate: a primeira).
@@ -187,7 +187,7 @@ export const ratearDespesas = (linhas, despesas) => {
 };
 
 /**
- * D-PROD-575 — o efeito da linha COM a parte das despesas: o valor que entra no estoque (`valorMovimento` = valor digitado
+ * D-PROD-576 — o efeito da linha COM a parte das despesas: o valor que entra no estoque (`valorMovimento` = valor digitado
  * + parte) e o custo da camada (`custoKg` = valorMovimento ÷ quantidade na unidade de estoque, 8 casas). Sem despesa, o
  * custo é o de sempre (`efeitoDoItem`), sem nenhuma conta nova.
  * @param {{ quantidadeEstoque: any, custoKg: any, valorTotal: any }} ef @param {any} parte
@@ -238,12 +238,12 @@ export const normalizarCriacao = (corpo) => {
   return {
     empresa_id: c.empresa_id, operation_id: c.operation_id, motivo_id: motivoId, data_entrada: dataEntrada, documento_numero: documento, observacao,
     fornecedor_id: idOpcional(c.fornecedor_id), centro_custo_id: idOpcional(c.centro_custo_id), centro_resultado_id: idOpcional(c.centro_resultado_id), itens,
-    despesas: normalizarDespesas(c.despesas), // D-PROD-575
+    despesas: normalizarDespesas(c.despesas), // D-PROD-576
   };
 };
 
 /**
- * D-PROD-575 — corpo da fatura que chega depois (POST /estoque/entradas/:id/despesas): a lista NOVA e completa de despesas
+ * D-PROD-576 — corpo da fatura que chega depois (POST /estoque/entradas/:id/despesas): a lista NOVA e completa de despesas
  * (pode ser vazia, para tirar todas), a versão lida e o motivo.
  * @param {string} id @param {unknown} corpo
  */
@@ -309,7 +309,7 @@ export const fingerprintDaCriacao = (e) => ({
   centro_resultado_id: e.centro_resultado_id,
   observacao: e.observacao,
   itens: e.itens.map((i) => [i.produto_id, i.local_estoque_id, i.unidade, i.quantidade, i.custo_unitario, i.custo_zero, i.lote_fabricante, i.data_validade]),
-  // D-PROD-575: só quando o corpo traz despesas (o fingerprint de um corpo sem elas é o mesmo de antes).
+  // D-PROD-576: só quando o corpo traz despesas (o fingerprint de um corpo sem elas é o mesmo de antes).
   ...(e.despesas !== undefined ? { despesas: despesasDoFingerprint(e.despesas) } : {}),
 });
 /**
@@ -340,7 +340,7 @@ export const fingerprintDaExclusao = (e) => ({ v: 1, id: e.id, empresa_id: e.emp
 export const mesmaVersaoFisica = (atual, linhas, nova, despesasAtuais = []) => {
   const cab = ['motivo_id', 'data_entrada', 'fornecedor_id', 'documento_numero', 'centro_custo_id', 'centro_resultado_id'];
   if (cab.some((k) => (atual[k] ?? null) !== (nova[k] ?? null))) return false;
-  // D-PROD-575: as despesas mudam o custo das linhas (ausentes no corpo = as vigentes ficam).
+  // D-PROD-576: as despesas mudam o custo das linhas (ausentes no corpo = as vigentes ficam).
   if (nova.despesas !== undefined && !mesmasDespesas(despesasAtuais, nova.despesas)) return false;
   if (linhas.length !== nova.itens.length) return false;
   return nova.itens.every((n, i) => {

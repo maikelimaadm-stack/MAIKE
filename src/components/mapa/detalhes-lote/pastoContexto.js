@@ -31,6 +31,7 @@ import { useMediaQuery } from "@/components/common/MobileSheet";
  *   tipoLocal?: "pasto" | "area",
  *   areas?: Array<{ id?: string, nome?: string }>,
  *   plano?: any,
+ *   visualizacaoRebanho?: "por_lote" | "por_categoria" | "por_identificador",
  * }} DadosPasto
  */
 

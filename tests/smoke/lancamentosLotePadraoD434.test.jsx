@@ -61,6 +61,13 @@ describe("D-PROD-434", () => {
     fireEvent.change(screen.getByLabelText(/^Quantidade/), { target: { value: "12" } });
     enviar();
     await waitFor(() => expect(onSubmit).toHaveBeenCalled());
-    expect(onSubmit.mock.calls[0][0].linhas).toEqual([{ categoria_mae: "Vaca + 36 meses", quantidade: 12, sexo: "Fêmea", peso_medio: null }]);
+    expect(onSubmit.mock.calls[0][0].linhas[0]).toEqual({ categoria_mae: "Vaca + 36 meses", quantidade: 12, sexo: "Fêmea", peso_medio: null });
+  });
+
+  it("minDataDosLotes prioriza a data de entrada no pasto (data_entrada) sobre origens[].data_entrada", async () => {
+    const { minDataDosLotes } = await import("@/components/lotes/LancLotePadrao");
+    expect(minDataDosLotes([{ data_entrada: "2026-11-10", origens: [{ data_entrada: "2026-11-05" }] }])).toBe("2026-11-10");
+    expect(minDataDosLotes([{ origens: [{ data_entrada: "2026-11-05" }] }])).toBe("2026-11-05");
+    expect(minDataDosLotes([{ id: "1" }])).toBeUndefined();
   });
 });

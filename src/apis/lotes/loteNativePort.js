@@ -29,6 +29,8 @@ const CAMPOS_DE_CRIACAO = Object.freeze([
   'identificador_nome',
   'identificador_sigla',
   'identificador_cor',
+  'lote_operacional_id',
+  'lote_operacional_nome',
   'quantidade_cabecas',
   'categoria',
   'categoria_manejo_id',
@@ -70,7 +72,9 @@ const CAMPOS_DE_CRIACAO = Object.freeze([
 ]);
 
 const CAMPOS_DE_ATUALIZACAO = Object.freeze(
-  CAMPOS_DE_CRIACAO.filter((campo) => campo !== 'empresa_id' && campo !== 'area_destino_id' && campo !== 'linhas')
+  CAMPOS_DE_CRIACAO.filter(
+    (campo) => campo !== 'empresa_id' && campo !== 'area_destino_id' && campo !== 'linhas' && campo !== 'lote_operacional_id' && campo !== 'lote_operacional_nome'
+  )
 );
 
 const valorDeEnvio = (valor) => {

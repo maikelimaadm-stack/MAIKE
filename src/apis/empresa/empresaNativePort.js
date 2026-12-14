@@ -2,6 +2,7 @@
  * Porta nativa de Empresa (P5.4).
  */
 import { nativeRequest } from '../_core/nativeHttpClient.js';
+import { ApiError, API_ERROR_CODES } from '../_core/ApiError.js';
 import {
   createOfflineEntityAdapter,
   offlineStorageDisponivel,
@@ -54,6 +55,21 @@ export const configurarFusoHorarioNativo = (id, corpo) =>
     { method: 'PUT', body: corpo, autenticado: true },
     ctx('configurarFusoHorarioEmpresa')
   );
+
+/** MAIKE-REBANHO-LOTES-01: rota administrativa da apresentação visual do rebanho (online; nunca entra na fila offline). */
+export const configurarVisualizacaoRebanhoNativo = (id, corpo) => {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return Promise.reject(new ApiError(API_ERROR_CODES.PROVIDER_UNAVAILABLE, {
+      ...ctx('configurarVisualizacaoRebanhoEmpresa'),
+      details: { offline: true },
+    }));
+  }
+  return nativeRequest(
+    `${CAMINHO}/${encodeURIComponent(id)}/visualizacao-rebanho`,
+    { method: 'PUT', body: corpo, autenticado: true },
+    ctx('configurarVisualizacaoRebanhoEmpresa')
+  );
+};
 
 export const empresaPort = offlineStorageDisponivel()
   ? createOfflineEntityAdapter({

@@ -1,5 +1,5 @@
 /**
- * D-PROD-575 — RATEIO das despesas da entrada (frete, seguro, imposto, descarga, outra) entre as linhas, por valor ou por
+ * D-PROD-576 — RATEIO das despesas da entrada (frete, seguro, imposto, descarga, outra) entre as linhas, por valor ou por
  * quantidade, e a fatura que chega DEPOIS (POST /estoque/entradas/:id/despesas). A parte de cada linha entra no custo da
  * camada e no valor do movimento; com saída pelo custo médio depois, o recálculo refaz o custo dela. Uma saída por lote
  * que já gravou o custo do lote → 409, nada muda. Regras puras e PostgreSQL real, HTTP autenticado; no fim de cada
@@ -16,7 +16,7 @@ import { auditarReplayDoProduto } from '../src/modules/estoqueRecalculo/estoqueR
 import { emLeituraSomente } from '../src/modules/estoqueRecalculo/estoqueRecalculoLeitor.js';
 import { normalizarDespesas, ratearDespesas } from '../src/modules/estoqueEntradas/entradaEstoqueRegras.js';
 
-describe('D-PROD-575 — regras puras do rateio', () => {
+describe('D-PROD-576 — regras puras do rateio', () => {
   const linhas = [{ valor_total: '300', quantidade_estoque: '100' }, { valor_total: '700', quantidade_estoque: '100' }];
   const txt = (xs) => xs.map((x) => x.toFixed(4));
 
@@ -117,7 +117,7 @@ const reconciliacaoLimpa = async (x) => {
   assert.deepEqual(rec.achados, [], JSON.stringify(rec.achados).slice(0, 800));
 };
 
-describe('D-PROD-575 — despesas na entrada', () => {
+describe('D-PROD-576 — despesas na entrada', () => {
   test('frete por valor e seguro por quantidade entram no custo de cada linha (sal 100 kg a 3, ureia 50 kg a 4)', async () => {
     const x = await montar();
     // Frete R$ 50 por valor (300 : 200) → 30 e 20; seguro R$ 15 por quantidade (100 : 50) → 10 e 5.
@@ -160,7 +160,7 @@ describe('D-PROD-575 — despesas na entrada', () => {
   });
 });
 
-describe('D-PROD-575 — a fatura que chega depois', () => {
+describe('D-PROD-576 — a fatura que chega depois', () => {
   test('frete R$ 100 depois de uma saída pelo custo médio: a camada passa a 5 e a saída de 50 kg passa a R$ 250; tirar a despesa volta a 4', async () => {
     const x = await montar();
     const doc = await entrar(x, [linha(x, x.sal, '100', '4')]);

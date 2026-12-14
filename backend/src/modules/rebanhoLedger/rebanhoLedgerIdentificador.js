@@ -127,6 +127,11 @@ const origensDasPartidas = (partidas) => {
  */
 const publicasDosGrupos = async (tx, clienteId, posicoes, areaNome) => {
   const ids = posicoes.map((p) => p.id);
+  const loteIds = [...new Set(posicoes.map((p) => p.lote_operacional_id).filter(Boolean))];
+  const lotesOp = loteIds.length
+    ? await tx.loteOperacional.findMany({ where: { cliente_id: clienteId, id: { in: loteIds } }, select: { id: true, nome: true } })
+    : [];
+  const nomesLote = new Map(lotesOp.map((l) => [l.id, l.nome]));
   const linhas = /** @type {Array<{posicao_id: string, origem_id: string, cabecas: number, numero_entrada: string|null, tipo: string|null, data_entrada: Date|null, fornecedor_nome: string|null, cidade_origem: string|null, estado_origem: string|null, sistema_produtivo: string|null}>} */ (await tx.$queryRaw`
     SELECT x.posicao_id, x.origem_id, SUM(x.delta)::int AS cabecas, l.numero_entrada, l.tipo, l.data_entrada, l.fornecedor_nome, l.cidade_origem, l.estado_origem, l.sistema_produtivo
       FROM "PartidaRebanho" x
@@ -143,6 +148,7 @@ const publicasDosGrupos = async (tx, clienteId, posicoes, areaNome) => {
     const maior = os.reduce((m, o) => (!m || o.cabecas > m.cabecas ? o : m), /** @type {(typeof os)[number]|null} */ (null));
     return comoPosicaoPublicaGrupo(p, {
       areaNome,
+      loteNome: p.lote_operacional_id ? (nomesLote.get(p.lote_operacional_id) ?? null) : null,
       origens: os.map((o) => ({ origem_id: o.origem_id, cabecas: o.cabecas, numero_entrada: o.numero_entrada, tipo: o.tipo, data_entrada: o.data_entrada, rotulo: o.rotulo })),
       sistema_produtivo: maior?.sistema_produtivo ?? null,
     });

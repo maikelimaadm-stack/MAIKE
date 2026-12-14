@@ -159,7 +159,7 @@ export const chaveMapaDoTipo = (tipo) => {
   if (t === 'nascimento') return 'registrar_nascimento';
   if (t === 'pesagem') return 'pesar_lotes';
   if (t === 'mudanca de categoria') return 'mudar_categoria_lotes';
-  if (t === 'renomear lote') return 'renomear_lotes';
+  if (t === 'renomear lote' || t === 'renomeacao de lote' || t === 'alteracao de lote' || t === 'atribuicao de lote') return 'renomear_lotes';
   if (t === 'juncao de lotes' || t === 'juncao') return 'juntar_lotes';
   return null;
 };

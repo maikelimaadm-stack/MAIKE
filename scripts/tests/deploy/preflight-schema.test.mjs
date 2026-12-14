@@ -174,6 +174,11 @@ const COLUNAS_OK = [
   { table_name: 'ApontamentoAtividadeMaoObra', column_name: 'parceiro_id' },
   // MAIKE-ID-GLOBAL: o número de cada lançamento.
   { table_name: 'registro_global', column_name: 'id_global' },
+  // D-PROD-575 (MAIKE-REBANHO-LOTES-01): lote operacional independente da categoria e do identificador.
+  { table_name: 'LoteOperacional', column_name: 'nome_normalizado' },
+  { table_name: 'PosicaoRebanho', column_name: 'lote_operacional_id' },
+  { table_name: 'CADANIMAIS', column_name: 'lote_operacional_id' },
+  { table_name: 'Empresa', column_name: 'visualizacao_rebanho' },
 ];
 const TABELAS_OK = TABELAS_PROTEGIDAS.map((tabela) => ({ tabela, rls: true }));
 const PAPEIS_OK = { clientes_com_usuario_ativo: 1, administradores_ativos: 1, clientes_sem_administrador: 0 };

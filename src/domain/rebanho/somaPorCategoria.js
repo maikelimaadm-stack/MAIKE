@@ -28,6 +28,7 @@ export const chaveDoGrupo = (l) =>
     norm(l?.sexo ?? l?.ident?.sexo),
     String(l?.raw?.categoria_manejo_id ?? "").trim() || norm(l?.ident?.catManejo),
     norm(l?.ident?.sigla) || norm(l?.ident?.identificador),
+    String(l?.loteOperacionalId ?? l?.raw?.lote_operacional_id ?? "").trim(),
   ]);
 
 /**

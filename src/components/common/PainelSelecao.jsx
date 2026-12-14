@@ -29,6 +29,11 @@ const LIMITE = 200;
  *   buscaExterna?: string,
  *   onBuscaChange?: (v: string) => void,
  *   semCaixaBusca?: boolean,
+ *   placeholderBusca?: string,
+ *   ariaLabelBusca?: string,
+ *   ariaLabelLista?: string,
+ *   filtrarInterno?: boolean,
+ *   topoLista?: React.ReactNode,
  *   rotulo?: string,
  *   onCriarNovo?: (busca: string) => void,
  *   rotuloNovo?: string,
@@ -50,6 +55,11 @@ export default function PainelSelecao({
   buscaExterna = undefined,
   onBuscaChange = undefined,
   semCaixaBusca = false,
+  placeholderBusca = "Pesquisar…",
+  ariaLabelBusca = undefined,
+  ariaLabelLista = undefined,
+  filtrarInterno = true,
+  topoLista = null,
   rotulo = "Opções",
   onCriarNovo = undefined,
   rotuloNovo = "Cadastrar novo",
@@ -70,7 +80,7 @@ export default function PainelSelecao({
   const busca = buscaExterna !== undefined ? buscaExterna : buscaInterna;
   const setBusca = onBuscaChange || setBuscaInterna;
   const [hi, setHi] = React.useState(0);
-  const listaRef = React.useRef(/** @type {HTMLDivElement | null} */ (null));
+  const listaRef = React.useRef(/** @type {HTMLDivElement | null} */(null));
   // Fechou porque o usuário foi para outro lugar (clique ou foco fora): o foco fica onde ele foi.
   const saiuParaFora = React.useRef(false);
 
@@ -81,7 +91,7 @@ export default function PainelSelecao({
   }, [open, buscaInicial, buscaExterna]);
 
   const termo = busca.trim().toLowerCase();
-  const filtrados = termo ? itens.filter((i) => i.texto.toLowerCase().includes(termo)) : itens;
+  const filtrados = filtrarInterno && termo ? itens.filter((i) => i.texto.toLowerCase().includes(termo)) : itens;
   const vistos = filtrados.slice(0, LIMITE);
 
   React.useEffect(() => {
@@ -95,6 +105,17 @@ export default function PainelSelecao({
     const el = listaRef.current?.querySelector(`[data-i="${hi}"]`);
     el?.scrollIntoView?.({ block: "nearest" });
   }, [hi]);
+
+  React.useEffect(() => {
+    if (!open) return;
+    const el = listaRef.current;
+    if (!el) return;
+    const pararRoda = (e) => {
+      e.stopPropagation();
+    };
+    el.addEventListener("wheel", pararRoda, { passive: true });
+    return () => el.removeEventListener("wheel", pararRoda);
+  }, [open]);
 
   const escolher = (o) => {
     if (!o || o.disabled) return;
@@ -171,8 +192,8 @@ export default function PainelSelecao({
                 className="b1-pq__in"
                 value={busca}
                 onChange={(e) => setBusca(e.target.value)}
-                placeholder="Pesquisar…"
-                aria-label={`Pesquisar ${rotulo}`}
+                placeholder={placeholderBusca}
+                aria-label={ariaLabelBusca || `Pesquisar ${rotulo}`}
                 data-enter-livre
               />
               {busca ? (
@@ -196,7 +217,8 @@ export default function PainelSelecao({
               ) : null}
             </div>
           ) : null}
-          <div className="mk-sel-lista b1-lista" role="listbox" aria-label={rotulo} ref={listaRef}>
+          {topoLista}
+          <div className="mk-sel-lista b1-lista" role="listbox" aria-label={ariaLabelLista || rotulo} ref={listaRef}>
             {!vistos.length ? <div className="mk-sel-vazio">{termo ? "Nenhum item encontrado" : vazio}</div> : null}
             {vistos.map((o, i) => {
               const on = o.value === valor;

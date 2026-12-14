@@ -107,7 +107,7 @@ export function LancLoteDialogo({ open, onOpenChange, titulo, lotes, largo = fal
   const [slotDireito, setSlotDireito] = React.useState(/** @type {HTMLElement | null} */ (null));
   const ctx = React.useMemo(() => ({ formId, setAcao, setTitulo, slotDireito, setCabecalho }), [formId, slotDireito]);
   const tituloVisivel = cabecalho?.titulo || tituloDoConteudo || titulo;
-  // Com cabeçalho publicado, a descrição é o `sub` dele (vazio: só para o leitor de tela).
+  // Com cabeçalho publicado, a descrição é o `sub` dele; fora dele, mantém o subtítulo do diálogo (ex.: cocho/área).
   const descricao = cabecalho ? cabecalho.sub || "" : nomes;
   const voltar = cabecalho?.voltar || null;
   const fechar = () => (acao?.onCancelar ? acao.onCancelar() : onOpenChange(false));

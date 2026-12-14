@@ -2,6 +2,7 @@
  * Porta nativa de MovimentacaoMapa (P5.5).
  */
 import { nativeRequest } from '../_core/nativeHttpClient.js';
+import { ApiError, API_ERROR_CODES } from '../_core/ApiError.js';
 import {
   createOfflineEntityAdapter,
   offlineStorageDisponivel,
@@ -95,6 +96,29 @@ export const executarBaixaRebanhoNativo = (corpo) =>
 export const listarPosicoesRebanhoNativo = (empresaId) =>
   nativeRequest(`/rebanho/posicoes?empresa_id=${encodeURIComponent(empresaId)}`, { autenticado: true }, ctx('listarPosicoesRebanho'));
 
+/** MAIKE-REBANHO-LOTES-01-R1: lotes operacionais da fazenda (`GET /rebanho/lotes-operacionais`), com suporte a pull incremental (`updated_after`). */
+export const listarLotesOperacionaisNativo = (empresaId, opcoes = {}) => {
+  const params = new URLSearchParams({ empresa_id: String(empresaId) });
+  if (typeof opcoes?.updatedAfter === 'string' && opcoes.updatedAfter.trim()) {
+    params.set('updated_after', opcoes.updatedAfter.trim());
+  }
+  return nativeRequest(`/rebanho/lotes-operacionais?${params}`, { autenticado: true }, ctx('listarLotesOperacionais'));
+};
+
+/**
+ * D-PROD-508: renomeação integral ou reatribuição de lote operacional (`POST /rebanho/comandos/lote-operacional`).
+ * Explicitamente ONLINE: recusa de imediato sem conexão, sem escrita local falsa.
+ */
+export const executarLoteOperacionalNativo = (corpo) => {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return Promise.reject(new ApiError(API_ERROR_CODES.PROVIDER_UNAVAILABLE, {
+      ...ctx('executarLoteOperacional'),
+      details: { offline: true },
+    }));
+  }
+  return nativeRequest('/rebanho/comandos/lote-operacional', { method: 'POST', body: corpo, autenticado: true }, ctx('executarLoteOperacional'));
+};
+
 /** D-PROD-504: total de cabeças da fazenda numa data (`GET /rebanho/saldos`) — a linha dos 30 dias da tela Início. */
 export const consultarSaldosRebanhoNativo = (empresaId, data) =>
   nativeRequest(
@@ -162,4 +186,5 @@ export const movimentacaoMapaPort = offlineStorageDisponivel()
 registrarLeiturasOffline([
   '/movimentacoes-mapa?limit=500',
   '/rebanho/posicoes?empresa_id={empresa}',
+  '/rebanho/lotes-operacionais?empresa_id={empresa}',
 ]);

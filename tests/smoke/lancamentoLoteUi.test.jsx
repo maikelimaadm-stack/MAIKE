@@ -169,8 +169,9 @@ describe("LancLoteDialogo (D-PROD-115)", () => {
       expect(fonte, f).toMatch(/LancLoteRodape/);
     }
     const detalhes = readFileSync("src/components/mapa/DetalhesLote.jsx", "utf8");
-    for (const t of ["Registrar Morte", "Registrar Saída", "Registrar Nascimento", "Registrar Pesagem", "Mudança de Categoria", "Mover Lotes", "Editar Informação"]) {
+    for (const t of ["Registrar Morte", "Registrar Saída", "Registrar Nascimento", "Registrar Pesagem", "Mudança de Categoria", "Mover Lotes"]) {
       expect(detalhes, t).toMatch(new RegExp(`<LancLoteDialogo(?:(?!</?LancLoteDialogo)[\\s\\S])*?titulo="${t}"`));
     }
+    expect(detalhes).toMatch(/<LancLoteDialogo(?:(?!(<\/?LancLoteDialogo))[\s\S])*?titulo=\{usaLoteOperacional \? tituloAcaoLote : "Editar Informação"\}/);
   });
 });

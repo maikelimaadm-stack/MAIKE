@@ -10,5 +10,6 @@ export {
   updateEmpresa,
   deleteEmpresa,
   configurarFusoHorarioEmpresa,
+  configurarVisualizacaoRebanhoEmpresa,
   EMPRESA_DEFAULT_ORDER,
 } from './empresaApi.js';

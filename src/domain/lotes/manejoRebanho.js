@@ -15,6 +15,9 @@ export const MORTE = 'Morte';
 export const ABATE = 'Abate';
 export const PESAGEM = 'Pesagem';
 export const MUDANCA_CATEGORIA = 'Mudança de Categoria';
+export const RENOMEACAO_LOTE = 'Renomeação de Lote';
+export const ALTERACAO_LOTE = 'Alteração de Lote';
+export const ATRIBUICAO_LOTE = 'Atribuição de Lote';
 
 const SEM_CATEGORIA = 'SEM CATEGORIA';
 
@@ -90,10 +93,11 @@ export const corpoPesagem = ({ empresaId, areaId, lotes, formData }) => {
 };
 
 /**
- * @param {{ empresaId: string, areaId: string, formData: { data_mudanca: string, observacoes?: string, mudancas: any[] } }} p
+ * @param {{ empresaId: string, areaId: string, formData: { data_mudanca: string, observacoes?: string, mudancas: any[] }, loteIds?: string[] }} p
  */
-export const corpoMudancaCategoria = ({ empresaId, areaId, formData }) => ({
+export const corpoMudancaCategoria = ({ empresaId, areaId, formData, loteIds }) => ({
   ...base({ tipo: MUDANCA_CATEGORIA, empresaId, areaId, data: formData.data_mudanca, observacoes: formData.observacoes }),
+  ...(Array.isArray(loteIds) && loteIds.length ? { lotes_selecionados: [...new Set(loteIds.filter(Boolean))].sort() } : {}),
   linhas: (formData.mudancas || []).map((m) => ({
     categoria_atual: m.categoria_atual,
     categoria_nova: m.categoria_nova,

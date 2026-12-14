@@ -20,6 +20,7 @@ import { ativarEmpresaNova } from '../rebanhoLedger/rebanhoLedgerService.js';
 import { erroNomeConflitoEmpresa, lancarSeP2002Empresa } from './empresaUniqueViolation.js';
 import { exigirAdminTenant } from '../../shared/auth/exigirAdminTenant.js';
 import { normalizarFusoIana } from '../rebanhoLedger/rebanhoLedgerTempo.js';
+import { VISUALIZACAO_REBANHO_PADRAO, normalizarVisualizacaoRebanho } from '../rebanhoLedger/loteOperacionalRegras.js';
 
 const CAMPOS_GRAVAVEIS = Object.freeze([
   'apelido',
@@ -96,6 +97,7 @@ export const comoPublico = (registro) => {
   const { createdAt, updatedAt, cliente_id, ua_modelo, ua_percentual_pv, ...resto } = registro;
   return {
     ...resto,
+    visualizacao_rebanho: resto.visualizacao_rebanho ?? VISUALIZACAO_REBANHO_PADRAO,
     created_date: createdAt instanceof Date ? createdAt.toISOString() : createdAt,
     updated_date: updatedAt instanceof Date ? updatedAt.toISOString() : updatedAt,
   };
@@ -106,11 +108,11 @@ export const comoPublico = (registro) => {
  * formulários de TODO usuário leem da empresa. ALLOWLIST (não denylist): coluna
  * nova no schema não vaza sozinha para quem não abre a tela Empresa.
  * Consumidores: Layout.jsx (apelido/nome/cidade/estado/cnpj no seletor e no
- * "Trocar empresa"), FichaProduto (logotipo/nome/cidade/estado) e o fuso da
- * fazenda (D-PROD-122).
+ * "Trocar empresa"), FichaProduto (logotipo/nome/cidade/estado), o fuso da
+ * fazenda (D-PROD-122) e a preferência visual do rebanho (MAIKE-REBANHO-LOTES-01).
  */
 const CAMPOS_RESUMO = Object.freeze([
-  'id', 'numero_empresa', 'apelido', 'nome', 'tipo_pessoa', 'cidade', 'estado', 'logotipo_url', 'fuso_horario',
+  'id', 'numero_empresa', 'apelido', 'nome', 'tipo_pessoa', 'cidade', 'estado', 'logotipo_url', 'fuso_horario', 'visualizacao_rebanho',
 ]);
 
 /** Empresa pessoa física: o "CNPJ" não existe e o campo nunca vai no resumo. */
@@ -124,6 +126,7 @@ export const comoResumo = (registro, opcoes = {}) => {
   /** @type {Record<string, unknown>} */
   const saida = {};
   for (const campo of CAMPOS_RESUMO) saida[campo] = registro[campo] ?? null;
+  saida.visualizacao_rebanho = saida.visualizacao_rebanho ?? VISUALIZACAO_REBANHO_PADRAO;
   if (!ehPessoaFisica(registro)) saida.cnpj = registro.cnpj ?? null;
   if (opcoes.endereco) saida.endereco = registro.endereco ?? null;
   const { createdAt, updatedAt } = registro;
@@ -154,9 +157,9 @@ export const listar = async (contexto, filtros = {}) => {
 /** @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto */
 export const criar = async (contexto, entrada) => {
   const auth = exigirAuthContext(contexto?.auth);
-  const dados = normalizarEntrada(/** @type {Record<string, unknown>} */ (entrada ?? {}));
+  const dados = normalizarEntrada(/** @type {Record<string, unknown>} */(entrada ?? {}));
   if (entrada && Object.prototype.hasOwnProperty.call(entrada, 'fuso_horario')) {
-    const fuso = normalizarFusoIana(/** @type {any} */ (entrada).fuso_horario);
+    const fuso = normalizarFusoIana(/** @type {any} */(entrada).fuso_horario);
     if (!fuso) throw new AppError('EMPRESA_FUSO_INVALIDO', 'fuso_horario deve ser um nome IANA válido (ex.: America/Cuiaba)', { details: { field: 'fuso_horario' } });
     dados.fuso_horario = fuso;
   }
@@ -204,7 +207,7 @@ export const criar = async (contexto, entrada) => {
 
 export const atualizar = async (contexto, id, entrada) => {
   const auth = exigirAuthContext(contexto?.auth);
-  const dados = normalizarEntrada(/** @type {Record<string, unknown>} */ (entrada ?? {}));
+  const dados = normalizarEntrada(/** @type {Record<string, unknown>} */(entrada ?? {}));
   const prisma = getPrismaClient();
 
   try {
@@ -273,6 +276,49 @@ export const configurarFusoHorario = async (contexto, id, entrada) => {
         entidadeId: id,
         dadosAnteriores: { fuso_horario: existente.fuso_horario ?? null },
         dadosNovos: { fuso_horario: fuso, motivo, operacao: 'configurar_fuso_horario' },
+      },
+      tx,
+    );
+    return atualizado;
+  });
+  return comoPublico(registro);
+};
+
+/**
+ * MAIKE-REBANHO-LOTES-01 — configura a apresentação padrão do rebanho no mapa da fazenda
+ * (`por_lote` | `por_categoria` | `por_identificador`). Só administrador ativo
+ * do tenant; empresa travada; auditada. Modifica apenas a apresentação, nunca
+ * a identidade do ledger ou o saldo.
+ * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
+ * @param {string} id
+ * @param {Record<string, unknown>} entrada
+ */
+export const configurarVisualizacaoRebanho = async (contexto, id, entrada) => {
+  const auth = exigirAuthContext(contexto?.auth);
+  const visualizacao = normalizarVisualizacaoRebanho(entrada?.visualizacao_rebanho);
+  const prisma = getPrismaClient();
+  const registro = await prisma.$transaction(async (tx) => {
+    await exigirAdminTenant(contexto, tx);
+    if (!visualizacao) {
+      throw new AppError('REQUEST_VALIDATION_FAILED', 'visualizacao_rebanho deve ser por_lote, por_categoria ou por_identificador', {
+        details: { field: 'visualizacao_rebanho' },
+      });
+    }
+    const [travada] = /** @type {Array<{id: string}>} */ (await tx.$queryRaw`SELECT id FROM "Empresa" WHERE cliente_id = ${auth.clienteId} AND id = ${id} FOR UPDATE`);
+    if (!travada) throw erroNaoEncontrado();
+    const existente = await buscarRegistro(auth.clienteId, id, tx);
+    if (!existente) throw erroNaoEncontrado();
+    const anterior = existente.visualizacao_rebanho ?? VISUALIZACAO_REBANHO_PADRAO;
+    if (existente.visualizacao_rebanho === visualizacao) return existente;
+    const atualizado = await atualizarRegistroPorId(tx, auth.clienteId, id, { visualizacao_rebanho: visualizacao });
+    await registrarEvento(
+      contexto,
+      {
+        acao: 'update',
+        entidade: 'Empresa',
+        entidadeId: id,
+        dadosAnteriores: { visualizacao_rebanho: anterior },
+        dadosNovos: { visualizacao_rebanho: visualizacao, operacao: 'configurar_visualizacao_rebanho' },
       },
       tx,
     );

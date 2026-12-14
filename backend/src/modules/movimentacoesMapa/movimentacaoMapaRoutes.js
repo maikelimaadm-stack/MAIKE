@@ -103,6 +103,7 @@ const MANEJO_REBANHO_SCHEMA = {
       data_movimentacao: { type: 'string', minLength: 10, maxLength: 40 },
       observacoes: { type: 'string', maxLength: 4000 },
       modo_pesagem: { type: 'string', enum: [...MODOS_PESAGEM] },
+      lotes_selecionados: { type: 'array', minItems: 1, maxItems: MAX_LOTES_SELECIONADOS, uniqueItems: true, items: { type: 'string', minLength: 1, maxLength: 64 } },
       linhas: {
         type: 'array',
         minItems: 1,

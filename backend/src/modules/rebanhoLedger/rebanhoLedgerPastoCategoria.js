@@ -169,15 +169,21 @@ const origensAtuais = async (tx, clienteId, posicaoIds) => {
   return m;
 };
 
-/** Formas públicas das posições tocadas (com `origens[]`). */
+/** Formas públicas das posições tocadas (com `origens[]` e `lote_operacional_nome`). */
 const publicasDosGrupos = async (tx, clienteId, posicoes, areas) => {
   const lista = [...posicoes];
+  const loteIds = [...new Set(lista.map((p) => p.lote_operacional_id).filter(Boolean))];
+  const lotesOp = loteIds.length
+    ? await tx.loteOperacional.findMany({ where: { cliente_id: clienteId, id: { in: loteIds } }, select: { id: true, nome: true } })
+    : [];
+  const nomesLote = new Map(lotesOp.map((l) => [l.id, l.nome]));
   const origens = await origensAtuais(tx, clienteId, lista.map((p) => p.id));
   return lista.map((p) => {
     const os = origens.get(p.id) ?? [];
     const maior = [...os].sort((a, b) => b.cabecas - a.cabecas || compararOrigens({ ...a, saldo: a.cabecas }, { ...b, saldo: b.cabecas }))[0];
     return comoPosicaoPublicaGrupo(p, {
       areaNome: areas?.get?.(p.area_id)?.nome ?? null,
+      loteNome: p.lote_operacional_id ? (nomesLote.get(p.lote_operacional_id) ?? null) : null,
       origens: os.map((o) => ({ origem_id: o.origem_id, cabecas: o.cabecas, numero_entrada: o.numero_entrada, tipo: o.tipo, data_entrada: o.data_entrada, rotulo: o.rotulo })),
       sistema_produtivo: maior?.sistema_produtivo ?? null,
     });
@@ -319,6 +325,7 @@ export const registrarEntradaPastoCategoria = async (tx, contexto, lote, ativaca
     const { posicao } = await posicaoDoGrupo(tx, clienteId, lote.empresa_id, areaId, {
       categoria: l.categoria, sexo: l.sexo, categoria_manejo_id: l.categoria_manejo_id, categoria_manejo_nome: l.categoria_manejo_nome,
       identificador_nome: lote.identificador_nome ?? null, identificador_sigla: lote.identificador_sigla ?? null, identificador_cor: lote.identificador_cor ?? null,
+      lote_operacional_id: lote.lote_operacional_id ?? null,
     }, { areaNome: area.nome, dia });
     if (!posicoes.includes(posicao.id)) posicoes.push(posicao.id);
     partidas.push({ posicao_id: posicao.id, origem_id: lote.id, delta: Number(l.quantidade) });
@@ -826,8 +833,16 @@ export const pesagemPastoCategoria = async (tx, contexto, e, deps, ativacao) => 
  * @returns {Promise<{httpStatus: number, body: Record<string, unknown>}>}
  */
 export const mudancaCategoriaPastoCategoria = async (tx, contexto, e, deps, ativacao) => {
-  const { auth, dia, area, areas, posicoes, naData, evento } = await abrirFatoDoRebanho(tx, contexto, e, ativacao, TIPOS_EVENTO.MUDANCA_CATEGORIA);
-  const vivas = [...naData.values()];
+  const { auth, dia, area, areas, posicoes, naData, evento } = await abrirFatoDoRebanho(tx, contexto, e, ativacao, TIPOS_EVENTO.MUDANCA_CATEGORIA, e.selecionados ?? []);
+  if (e.selecionados) {
+    const fora = e.selecionados.find((id) => {
+      const p = posicoes.get(id);
+      return !p || p.empresa_id !== e.empresaId || p.area_id !== area.id;
+    });
+    if (fora) throw new AppError('POSICAO_REBANHO_NOT_FOUND', 'posição selecionada não encontrada nesta área', { details: { posicao_id: fora } });
+  }
+  const filtro = e.selecionados ? new Set(e.selecionados) : null;
+  const vivas = [...naData.values()].filter((p) => !filtro || filtro.has(p.id));
   const repartidor = criarRepartidor(await saldosPorOrigemNaData(tx, auth.clienteId, vivas.map((p) => p.id), dia, { antesDe: evento }));
   const livre = new Map(vivas.map((p) => [p.id, p.quantidade_cabecas]));
   /** @type {PartidaComOrigem[]} */
@@ -846,6 +861,16 @@ export const mudancaCategoriaPastoCategoria = async (tx, contexto, e, deps, ativ
       .sort(ordemEstavel);
     const disponivel = fontes.reduce((t, p) => t + livre.get(p.id), 0);
     if (disponivel < linha.quantidade) throw recusa('MANEJO_SALDO_INSUFICIENTE', 'saldo insuficiente na categoria nesta área', { categoria: linha.categoria_atual, disponivel, pedido: linha.quantidade });
+    // MAIKE-REBANHO-LOTES-01-R1: cliente antigo sem `lotes_selecionados` não pode operar parcialmente quando há >1 lote operacional com a mesma categoria no pasto.
+    if (!e.selecionados && linha.quantidade < disponivel) {
+      const lotesDistintos = new Set(fontes.map((p) => p.lote_operacional_id ?? ''));
+      if (lotesDistintos.size > 1) {
+        throw recusa('REBANHO_LOTE_SELECAO_OBRIGATORIA', 'há mais de um lote operacional com esta categoria neste pasto; atualize o aplicativo e selecione o lote desejado (nada foi gravado)', {
+          categoria: linha.categoria_atual,
+          lotes_operacionais: [...lotesDistintos].filter(Boolean),
+        });
+      }
+    }
     let restante = linha.quantidade;
     const partes = [];
     for (const f of fontes) {
@@ -853,9 +878,10 @@ export const mudancaCategoriaPastoCategoria = async (tx, contexto, e, deps, ativ
       const q = Math.min(restante, livre.get(f.id));
       if (q <= 0) continue;
       if (f.sexo && sexoNovo && normal(f.sexo) !== normal(sexoNovo)) throw recusa('MANEJO_CATEGORIA_INCOMPATIVEL', 'a categoria nova não combina com o sexo da posição', { posicao_id: f.id, sexo: f.sexo, categoria_nova: linha.categoria_nova });
-      // Destino: o grupo novo com o MESMO identificador (e sexo) da fonte.
+      // Destino: o grupo novo com o MESMO identificador (e sexo e identificador_desde) da fonte.
       const { posicao: d } = await posicaoDoGrupo(tx, auth.clienteId, e.empresaId, area.id,
-        moldeDoGrupo(f, { categoria: linha.categoria_nova, categoria_manejo_id: cm?.id ?? null, categoria_manejo_nome: cm?.nome ?? null }), { areaNome: area.nome, dia });
+        moldeDoGrupo(f, { categoria: linha.categoria_nova, categoria_manejo_id: cm?.id ?? null, categoria_manejo_nome: cm?.nome ?? null }),
+        { areaNome: area.nome, dia, identificadorDesde: f.identificador_desde ?? null });
       posicoes.set(d.id, d);
       await garantirPesoBase(tx, auth.clienteId, d);
       await garantirPesoBase(tx, auth.clienteId, f);

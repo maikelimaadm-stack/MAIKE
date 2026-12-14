@@ -118,6 +118,20 @@ export const lerEntradaRebanho = (entrada) => {
   const observacoes = typeof entrada?.observacoes === 'string' ? entrada.observacoes.trim() || null : null;
   const modoPesagem = tipo === PESAGEM ? texto(entrada?.modo_pesagem) ?? 'por_lote' : null;
   if (modoPesagem && !MODOS_PESAGEM.includes(modoPesagem)) throw invalido('modo_pesagem inválido', { field: 'modo_pesagem' });
+  let selecionados = null;
+  if (entrada?.lotes_selecionados !== undefined && entrada?.lotes_selecionados !== null) {
+    if (tipo !== MUDANCA_CATEGORIA) throw invalido('lotes_selecionados só é aceito em Mudança de Categoria', { field: 'lotes_selecionados' });
+    if (!Array.isArray(entrada.lotes_selecionados) || !entrada.lotes_selecionados.length || entrada.lotes_selecionados.length > 50) {
+      throw invalido('lotes_selecionados deve ter de 1 a 50 posições', { field: 'lotes_selecionados' });
+    }
+    const ids = entrada.lotes_selecionados.map((v, idx) => {
+      const s = texto(v);
+      if (!s) throw invalido('lote selecionado inválido', { field: `lotes_selecionados[${idx}]` });
+      return s;
+    });
+    if (new Set(ids).size !== ids.length) throw invalido('lotes_selecionados contém id repetido', { field: 'lotes_selecionados' });
+    selecionados = ids;
+  }
 
   const linhas = linhasBrutas.map((l, i) => {
     const campo = (k) => `linhas[${i}].${k}`;
@@ -162,7 +176,7 @@ export const lerEntradaRebanho = (entrada) => {
     const ids = linhas.map((l) => l.lote_id);
     if (new Set(ids).size !== ids.length) throw invalido('lote repetido na pesagem', { field: 'linhas' });
   }
-  return { operationKey, tipo, empresaId, areaId, dataMovimentacao, observacoes, modoPesagem, linhas };
+  return { operationKey, tipo, empresaId, areaId, dataMovimentacao, observacoes, modoPesagem, ...(selecionados ? { selecionados } : {}), linhas };
 };
 
 /**

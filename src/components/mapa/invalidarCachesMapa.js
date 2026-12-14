@@ -108,6 +108,7 @@ export const CONSULTAS_DO_REBANHO = Object.freeze([
   "lotes",
   "lotes-cadastro",
   "posicoes-rebanho",
+  "lotes-operacionais",
   "historico-movimentacoes",
   "historico-registros-lote",
   "historico-abate-curral",

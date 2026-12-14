@@ -11,7 +11,7 @@
  *  PATCH /estoque/entradas/:id                  (entrada) observação (METADADOS) ou a versão nova completa
  *                                                         (SUBSTITUICAO, D-PROD-271), com CAS de versão
  *  POST  /estoque/entradas/:id/excluir          (entrada) exclusão lógica com estorno integral
- *  POST  /estoque/entradas/:id/despesas         (entrada) D-PROD-575: fatura que chega depois (frete, seguro…) —
+ *  POST  /estoque/entradas/:id/despesas         (entrada) D-PROD-576: fatura que chega depois (frete, seguro…) —
  *                                                         troca as despesas e refaz o custo das linhas
  *  GET   /estoque/entradas/opcoes/{produtos,locais,fornecedores,centros-custo,centros-resultado}  (entrada) seletores
  *        (D-PROD-264: produtos, locais e centros também com `saida`, pelo formulário da saída manual)
@@ -69,7 +69,7 @@ const ITEM = {
     lote_fabricante: TEXTO_NULO(64), data_validade: { type: ['string', 'null'], pattern: '^\\d{4}-\\d{2}-\\d{2}$' },
   },
 };
-/** D-PROD-575: uma despesa da entrada (rateada entre as linhas por valor ou por quantidade). */
+/** D-PROD-576: uma despesa da entrada (rateada entre as linhas por valor ou por quantidade). */
 const DESPESA = {
   type: 'object',
   required: ['tipo', 'valor'],
@@ -120,7 +120,7 @@ const EXCLUIR = {
     properties: { empresa_id: ID, versao: { type: 'integer', minimum: 1 }, motivo: { type: 'string', minLength: 1, maxLength: 500 }, operation_id: OPERATION_ID },
   },
 };
-/** D-PROD-575: a lista NOVA e completa de despesas (vazia tira todas). */
+/** D-PROD-576: a lista NOVA e completa de despesas (vazia tira todas). */
 const DESPESAS_DEPOIS = {
   params: PARAMS,
   body: {

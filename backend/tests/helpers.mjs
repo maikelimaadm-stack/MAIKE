@@ -40,6 +40,7 @@ const ORDEM_DE_LIMPEZA = [
   'partidaRebanho',
   'eventoRebanho',
   'posicaoRebanho',
+  'loteOperacional',
   'rebanhoLedgerAtivacao',
   // MAIKE-ID-GLOBAL — o número de cada lançamento (Restrict → Cliente e Usuario).
   'registroGlobal',
@@ -139,7 +140,7 @@ export const limparBanco = async () => {
   // D-PROD-158: o evento de retificação/exclusão referencia o documento (e o
   // documento novo) e o usuário (RESTRICT): sai antes deles.
   // D-PROD-257: a entrada de estoque referencia produto, local, camada e movimento (RESTRICT): sai antes deles.
-  await prisma.entradaEstoqueDespesa.deleteMany({}); // D-PROD-575
+  await prisma.entradaEstoqueDespesa.deleteMany({}); // D-PROD-576
   await prisma.entradaEstoqueEvento.deleteMany({});
   await prisma.entradaEstoqueItem.deleteMany({});
   await prisma.entradaEstoque.deleteMany({});
@@ -201,6 +202,8 @@ export const limparBanco = async () => {
   // D-PROD-216 — AreaPastagem aponta para CADCULTURAS (FK composta, Restrict) e a
   // cultura sai antes da área na ordem abaixo: o vínculo é desfeito primeiro.
   await prisma.areaPastagem.updateMany({ where: { cultura_id: { not: null } }, data: { cultura_id: null } });
+  // MAIKE-REBANHO-LOTES-01 — EntradaAnimais referencia LoteOperacional (FK composta, Restrict) e sai depois de Empresa.
+  await prisma.entradaAnimais.updateMany({ where: { lote_operacional_id: { not: null } }, data: { lote_operacional_id: null } });
   for (const model of ORDEM_DE_LIMPEZA) {
     await prisma[model].deleteMany({});
   }

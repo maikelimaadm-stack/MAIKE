@@ -131,6 +131,7 @@ model Cliente {
   bebedourosSanidade     BebedouroSanidade[]
   bebedourosAlertas      BebedouroAlerta[]
   rebanhoAtivacoes       RebanhoLedgerAtivacao[]
+  lotesOperacionais      LoteOperacional[]
   posicoesRebanho        PosicaoRebanho[]
   entradasAnimaisLinhas  EntradaAnimaisLinha[]
   centrosCusto           CentroCusto[]
@@ -147,7 +148,7 @@ model Cliente {
   entradasEstoque              EntradaEstoque[]
   entradasEstoqueItens         EntradaEstoqueItem[]
   entradasEstoqueEventos       EntradaEstoqueEvento[]
-  entradasEstoqueDespesas      EntradaEstoqueDespesa[] // D-PROD-575
+  entradasEstoqueDespesas      EntradaEstoqueDespesa[] // D-PROD-576
   motivosEntradaEstoque        MotivoEntradaEstoque[] // D-PROD-259
   motivosSaidaEstoque          MotivoSaidaEstoque[] // D-PROD-264
   saidasEstoque                SaidaEstoque[]
@@ -1486,6 +1487,8 @@ model EntradaAnimais {
   identificador_nome            String?   @db.VarChar(255)
   identificador_sigla           String?   @db.VarChar(32)
   identificador_cor             String?   @db.VarChar(32)
+  /// MAIKE-REBANHO-LOTES-01: lote operacional opcional informado na entrada (nulo = Sem lote; independente do numero_entrada).
+  lote_operacional_id           String?   @db.VarChar(64)
   setor_id                      String?   @db.VarChar(64)
   setor_nome                    String?   @db.VarChar(255)
   area_destino_id               String?   @db.VarChar(64)
@@ -1530,9 +1533,10 @@ model EntradaAnimais {
   createdAt                     DateTime  @default(now())
   updatedAt                     DateTime  @updatedAt
 
-  cliente     Cliente       @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
-  setor       Setor?        @relation(fields: [cliente_id, setor_id], references: [cliente_id, id], onDelete: Restrict)
-  areaDestino AreaPastagem?      @relation("EntradaAreaDestino", fields: [cliente_id, area_destino_id], references: [cliente_id, id], onDelete: Restrict)
+  cliente         Cliente          @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  setor           Setor?           @relation(fields: [cliente_id, setor_id], references: [cliente_id, id], onDelete: Restrict)
+  areaDestino     AreaPastagem?    @relation("EntradaAreaDestino", fields: [cliente_id, area_destino_id], references: [cliente_id, id], onDelete: Restrict)
+  loteOperacional LoteOperacional? @relation(fields: [cliente_id, lote_operacional_id], references: [cliente_id, id], onDelete: Restrict)
 
   linhas          EntradaAnimaisLinha[]
   // Etapa 3B-2: as partidas cuja origem é esta entrada (FK composta pelo tenant e pela fazenda).
@@ -1542,6 +1546,7 @@ model EntradaAnimais {
   /// Etapa 3B-2: alvo da FK composta da origem da partida.
   @@unique([cliente_id, empresa_id, id])
   @@index([cliente_id, empresa_id])
+  @@index([cliente_id, empresa_id, lote_operacional_id])
   @@index([cliente_id, setor_id])
   // MAIKE-SINCRONIZACAO-INDICES
   /// D-PROD-315: a sincronização incremental (`GET /…/mudancas`) lê por `updatedAt` e desempata pelo id.
@@ -1942,15 +1947,18 @@ model Empresa {
   fuso_horario       String?  @db.VarChar(64)
   // MAIKE-UA-FORRAGEM — como a fazenda calcula a UA: PESO (peso ÷ 450, o padrão quando nulo), CATEGORIA (UA por cabeça
   // da Categoria de Manejo) ou PERCENTUAL_PV (consumo em % do peso vivo ÷ 10 kg MS). Valores válidos na API.
-  ua_modelo          String?  @db.VarChar(16)
-  ua_percentual_pv   Decimal? @db.Decimal(4, 2)
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  ua_modelo             String?  @db.VarChar(16)
+  ua_percentual_pv      Decimal? @db.Decimal(4, 2)
+  /// MAIKE-REBANHO-LOTES-01: preferência de apresentação do rebanho no mapa ('por_lote' | 'por_categoria' | 'por_identificador'; nulo = 'por_lote').
+  visualizacao_rebanho  String?  @db.VarChar(24)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
 
   cliente Cliente @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
 
-  rebanhoAtivacao RebanhoLedgerAtivacao[]
-  posicoesRebanho PosicaoRebanho[]
+  rebanhoAtivacao   RebanhoLedgerAtivacao[]
+  lotesOperacionais LoteOperacional[]
+  posicoesRebanho   PosicaoRebanho[]
   entradasAnimaisLinhas EntradaAnimaisLinha[]
   eventosRebanho  EventoRebanho[]
   // D-PROD-146: cadastros de gestão (sem financeiro transacional).
@@ -2060,7 +2068,7 @@ model Fornecedor {
   apontamentosMaoObra  ApontamentoAtividadeMaoObra[] // ATIVIDADES-E2
 
   entradasEstoque      EntradaEstoque[] // D-PROD-259
-  entradasEstoqueDespesas EntradaEstoqueDespesa[] // D-PROD-575
+  entradasEstoqueDespesas EntradaEstoqueDespesa[] // D-PROD-576
   @@unique([cliente_id, id])
   @@unique([cliente_id, numero_cadastro])
   @@index([cliente_id, empresa_id])
@@ -2849,6 +2857,33 @@ model RebanhoLedgerAtivacao {
   @@unique([cliente_id, id])
 }
 
+/// MAIKE-REBANHO-LOTES-01 — Lote operacional do rebanho: agrupamento nominal escolhido pelo
+/// usuário dentro da fazenda (ex.: LOTE 13, LOTE 14), com identidade interna
+/// estável independente do nome, da categoria, do identificador e do pasto.
+/// Não possui saldo próprio: o saldo continua sendo a soma das partidas do
+/// ledger nas `PosicaoRebanho` vinculadas.
+model LoteOperacional {
+  id               String   @id @default(cuid())
+  cliente_id       String   @db.VarChar(64)
+  empresa_id       String   @db.VarChar(64)
+  nome             String   @db.VarChar(120)
+  nome_normalizado String   @db.VarChar(120)
+  ativo            Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  cliente  Cliente          @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  empresa  Empresa          @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
+  posicoes PosicaoRebanho[]
+  entradas EntradaAnimais[]
+
+  @@unique([cliente_id, id])
+  @@unique([cliente_id, empresa_id, id])
+  @@unique([cliente_id, empresa_id, nome_normalizado])
+  @@index([cliente_id, empresa_id, ativo])
+  @@index([cliente_id, empresa_id, updatedAt, id])
+}
+
 /// Posição operacional: animais de UMA linhagem de entrada, numa área, numa
 /// classificação (categoria + sexo + categoria de manejo). A mesma entrada
 /// pode ter posições em várias áreas. Identidade = `chave_identidade`.
@@ -2857,6 +2892,8 @@ model PosicaoRebanho {
   cliente_id            String   @db.VarChar(64)
   empresa_id            String   @db.VarChar(64)
   area_id               String   @db.VarChar(64)
+  /// MAIKE-REBANHO-LOTES-01: lote operacional opcional (nulo = Sem lote); entra na `chave_identidade` quando preenchido.
+  lote_operacional_id   String?  @db.VarChar(64)
   chave_identidade      String   @db.VarChar(512)
   nome                  String   @db.VarChar(255)
   categoria             String?  @db.VarChar(128)
@@ -2876,18 +2913,20 @@ model PosicaoRebanho {
   createdAt             DateTime @default(now())
   updatedAt             DateTime @updatedAt
 
-  cliente     Cliente          @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
-  empresa     Empresa          @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
-  area        AreaPastagem     @relation(fields: [cliente_id, area_id], references: [cliente_id, id], onDelete: Restrict)
-  partidas    PartidaRebanho[]
-  pesos       PesoRebanho[]
-  tarefas     LancamentoTarefa[]
+  cliente         Cliente          @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  empresa         Empresa          @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
+  area            AreaPastagem     @relation(fields: [cliente_id, area_id], references: [cliente_id, id], onDelete: Restrict)
+  loteOperacional LoteOperacional? @relation(fields: [cliente_id, lote_operacional_id], references: [cliente_id, id], onDelete: Restrict)
+  partidas        PartidaRebanho[]
+  pesos           PesoRebanho[]
+  tarefas         LancamentoTarefa[]
 
   @@unique([cliente_id, id])
   /// Alvo das FKs com empresa (partida/peso não cruzam empresa) — R2E-R1.
   @@unique([cliente_id, empresa_id, id])
   @@unique([cliente_id, empresa_id, area_id, chave_identidade])
   @@index([cliente_id, empresa_id, area_id])
+  @@index([cliente_id, empresa_id, lote_operacional_id])
 }
 
 /// Fato do rebanho (imutável): tipo, dia operacional, quando foi gravado e
@@ -3892,7 +3931,7 @@ model EntradaEstoque {
   empresa Empresa                 @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
   itens   EntradaEstoqueItem[]
   eventos EntradaEstoqueEvento[]
-  despesas EntradaEstoqueDespesa[] // D-PROD-575
+  despesas EntradaEstoqueDespesa[] // D-PROD-576
   motivoCadastro  MotivoEntradaEstoque? @relation(fields: [cliente_id, motivo_id], references: [cliente_id, id], onDelete: Restrict, map: "EntradaEstoque_motivo_id_fkey")
   fornecedor      Fornecedor?           @relation(fields: [cliente_id, fornecedor_id], references: [cliente_id, id], onDelete: Restrict, map: "EntradaEstoque_fornecedor_fkey")
   centroCusto     CentroCusto?          @relation(fields: [cliente_id, empresa_id, centro_custo_id], references: [cliente_id, empresa_id, id], onDelete: Restrict, map: "EntradaEstoque_centro_custo_fkey")
@@ -3949,7 +3988,7 @@ model EntradaEstoqueItem {
   custo_unitario          Decimal  @db.Decimal(18, 8)
   custo_kg                Decimal  @db.Decimal(18, 8)
   valor_total             Decimal  @db.Decimal(18, 4)
-  /// D-PROD-575: a parte das despesas da entrada (frete, seguro...) que coube à linha; nulo = nenhuma. O custo da camada
+  /// D-PROD-576: a parte das despesas da entrada (frete, seguro...) que coube à linha; nulo = nenhuma. O custo da camada
   /// (`custo_kg`) é (`valor_total` + `custo_despesas`) ÷ `quantidade_estoque`.
   custo_despesas          Decimal? @db.Decimal(18, 4)
   custo_zero              Boolean  @default(false)
@@ -3984,7 +4023,7 @@ model EntradaEstoqueItem {
 
 /// Histórico append-only (convenção do serviço + FKs Restrict; sem rota de UPDATE/DELETE).
 /// `tipo`: CONFIRMACAO | EDICAO | EXCLUSAO. `modo` (só EDICAO): METADADOS | SUBSTITUICAO.
-/// D-PROD-575 — as despesas VIGENTES da entrada do Estoque (frete, seguro, imposto, descarga, outra), na ordem, rateadas
+/// D-PROD-576 — as despesas VIGENTES da entrada do Estoque (frete, seguro, imposto, descarga, outra), na ordem, rateadas
 /// entre as linhas por VALOR ou por QUANTIDADE (`entradaEstoqueRegras.ratearDespesas`). A versão anterior fica no evento.
 model EntradaEstoqueDespesa {
   id               String   @id @default(cuid())

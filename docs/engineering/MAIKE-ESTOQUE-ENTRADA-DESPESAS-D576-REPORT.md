@@ -1,4 +1,4 @@
-# Estoque: rateio de despesas na entrada (D-PROD-575)
+# Estoque: rateio de despesas na entrada (D-PROD-576)
 
 ## Pedido
 

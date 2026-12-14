@@ -1,6 +1,7 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { ChevronDown, Lock, Search, X } from "lucide-react";
-import MobileSheet from "@/components/common/MobileSheet";
+import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
+import PainelSelecao from "@/components/common/PainelSelecao";
 import { useListaDoSistema } from "@/lib/nativo/listaDoSistema";
 
 const nomeArea = (area) => area?.nome || "";
@@ -71,6 +72,8 @@ export function opcoesDaListaDoSistema({ setores, areas }) {
  *   travado?: boolean, textoTravado?: { setor?: string, pasto?: string } }} props
  */
 export default function EscolhaPasto({ setores, areas, setorInicial = "", value, onChange, rotulo = "Entrando em", obrigatorio = true, vazio = "Escolha o pasto", onLimpar, travado = false, textoTravado }) {
+  const ehCelular = useCelular();
+  const campoRef = useRef(/** @type {HTMLButtonElement | null} */ (null));
   const [aberto, setAberto] = useState(false);
   const [busca, setBusca] = useState("");
   const atual = areas.find((a) => a.id === value) || null;
@@ -114,15 +117,79 @@ export default function EscolhaPasto({ setores, areas, setorInicial = "", value,
     setBusca("");
     setAberto(true);
   };
+  const gatilho = (
+    <button
+      ref={campoRef}
+      type="button"
+      className="mk-mv__campo mk-mv__escolha"
+      aria-haspopup="dialog"
+      aria-expanded={aberto}
+      aria-label={rotulo}
+      onClick={() => (aberto ? setAberto(false) : abrir())}
+    >
+      <span className="mk-mv__rotulo">{rotulo}{obrigatorio ? <> <span className="req">*</span></> : null}</span>
+      <span className="mk-mv__valor mk-mv__valor--ativo">
+        {atual ? <>{setorAtual?.nome ? `${setorAtual.nome} · ` : ""}<b>{nomeArea(atual)}</b></> : <span className="mk-mv__vazio">{vazio}</span>}
+      </span>
+      <ChevronDown size={18} className="mk-mv__chev" aria-hidden />
+    </button>
+  );
+
+  if (!ehCelular) {
+    const itensPainel = [
+      ...(onLimpar && atual ? [{ value: "", label: "Sem pasto", texto: "Sem pasto" }] : []),
+      ...lista.map(({ area, rotulo: rot }) => ({ value: area.id, label: rot, texto: rot })),
+    ];
+    const filtroSetor = setoresComPasto.length > 0 ? (
+      <div className="mk-mv__setores mk-mv__setores-painel" role="radiogroup" aria-label="Setor">
+        {setoresComPasto.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            role="radio"
+            aria-checked={s.id === setorId}
+            className={`mk-mv__setor${s.id === setorId ? " is-on" : ""}`}
+            onClick={() => setSetorId(s.id)}
+          >
+            {s.nome}
+          </button>
+        ))}
+      </div>
+    ) : null;
+
+    return (
+      <PainelSelecao
+        open={aberto}
+        onOpenChange={(v) => { if (v) abrir(); else setAberto(false); }}
+        ancora={() => campoRef.current}
+        itens={itensPainel}
+        valor={value || null}
+        buscaExterna={busca}
+        onBuscaChange={setBusca}
+        filtrarInterno={false}
+        placeholderBusca="Pesquisar pasto…"
+        ariaLabelBusca="Pesquisar pasto"
+        ariaLabelLista="Pastos"
+        rotulo={rotulo}
+        vazio="Nenhum pasto"
+        topoLista={filtroSetor}
+        onEscolher={(val) => {
+          if (!val) {
+            onLimpar?.();
+            return;
+          }
+          const area = areas.find((a) => a.id === val);
+          if (area) onChange(area);
+        }}
+      >
+        {gatilho}
+      </PainelSelecao>
+    );
+  }
+
   return (
     <>
-      <button type="button" className="mk-mv__campo mk-mv__escolha" aria-haspopup="dialog" aria-label={rotulo} onClick={abrir}>
-        <span className="mk-mv__rotulo">{rotulo}{obrigatorio ? <> <span className="req">*</span></> : null}</span>
-        <span className="mk-mv__valor mk-mv__valor--ativo">
-          {atual ? <>{setorAtual?.nome ? `${setorAtual.nome} · ` : ""}<b>{nomeArea(atual)}</b></> : <span className="mk-mv__vazio">{vazio}</span>}
-        </span>
-        <ChevronDown size={18} className="mk-mv__chev" aria-hidden />
-      </button>
+      {gatilho}
       {aberto && !noSistema ?
       <MobileSheet open onClose={() => setAberto(false)} label={rotulo} title={rotulo}>
           <div className="mk-mv__filtros">

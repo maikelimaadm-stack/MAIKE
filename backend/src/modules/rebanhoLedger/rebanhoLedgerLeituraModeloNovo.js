@@ -44,9 +44,10 @@ const cmpTexto = (a, b) => {
   return x < y ? -1 : 1;
 };
 
-/** Ordem da lista: área → categoria → identificador → sexo → categoria de manejo → id. */
+/** Ordem da lista: área → lote operacional (Sem lote por último) → categoria → identificador → sexo → categoria de manejo → id. */
 const compararGrupos = (a, b) =>
   cmpTexto(a.area_id, b.area_id)
+  || cmpTexto(a.loteOperacional?.nome ?? null, b.loteOperacional?.nome ?? null)
   || cmpTexto(a.categoria, b.categoria)
   || cmpTexto(identificadorNormalizado(a), identificadorNormalizado(b))
   || cmpTexto(a.sexo, b.sexo)
@@ -157,7 +158,7 @@ export const listarPosicoesPastoCategoria = async (contexto, query, ativacao) =>
       chave_identidade: { startsWith: `["${PREFIXO_CHAVE_GRUPO}",` },
       ...(query.incluir_vazias === 'true' ? {} : { quantidade_cabecas: { gt: 0 } }),
     },
-    include: { area: { select: { nome: true } } },
+    include: { area: { select: { nome: true } }, loteOperacional: { select: { id: true, nome: true } } },
   });
   ps.sort(compararGrupos);
   const ids = ps.map((p) => p.id);
@@ -186,6 +187,7 @@ export const listarPosicoesPastoCategoria = async (contexto, query, ativacao) =>
       return {
         ...comoPosicaoPublicaGrupo({ ...p, nome: nomeDoGrupo(areaNome, p) }, {
           areaNome,
+          loteNome: p.loteOperacional?.nome ?? null,
           origens: publicas,
           data_entrada: p.quantidade_cabecas > 0 ? ocupacao.get(p.id) ?? null : null,
           sistema_produtivo: maior?.sistema_produtivo ?? null,

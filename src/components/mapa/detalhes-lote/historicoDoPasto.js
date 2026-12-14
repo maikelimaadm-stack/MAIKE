@@ -22,7 +22,7 @@ import {
   fluxoNaArea,
   recortarPelaFronteira,
 } from "@/domain/lotes/historicoMovimentacoes";
-import { ABATE, IDENTIFICADOR, JUNCAO, MORTE, MUDANCA_CATEGORIA, NASCIMENTO, PESAGEM } from "@/domain/lotes/manejoRebanho";
+import { ABATE, ALTERACAO_LOTE, ATRIBUICAO_LOTE, IDENTIFICADOR, JUNCAO, MORTE, MUDANCA_CATEGORIA, NASCIMENTO, PESAGEM, RENOMEACAO_LOTE } from "@/domain/lotes/manejoRebanho";
 import { nomeDaAreaDoMovimento } from "@/domain/lotes/movimentacaoLote";
 import { ehMovimentoCancelado } from "@/domain/lotes/situacaoMovimento";
 
@@ -402,6 +402,30 @@ function cartoesDoIdentificador(mov) {
   ];
 }
 
+/** MAIKE-REBANHO-LOTES-01: Renomeação integral, reatribuição ou atribuição de lote operacional. @param {any} mov @returns {CartaoBase[]} */
+function cartoesDoLoteOperacional(mov) {
+  const anterior = texto(mov?.lote_anterior_nome) ?? "Sem lote";
+  const novo = texto(mov?.lote_novo_nome) ?? texto(mov?.lote) ?? VAZIO;
+  const categorias = Array.isArray(mov?.categorias) && mov.categorias.length ? mov.categorias.join(", ") : null;
+  const escopo = mov?.escopo === "fazenda" ? "Toda a fazenda" : mov?.escopo === "pasto" ? "Pasto atual" : null;
+  return [
+    {
+      titulo: texto(mov?.tipo) ?? "Renomeação de Lote",
+      grupo: "man",
+      icone: "registro",
+      linhas: [
+        linha("Lote anterior", anterior),
+        linha("Lote novo", novo),
+        linha("Cabeças", fmtNumero(mov?.quantidade_animais)),
+        ...opcionais([
+          ["Categorias", categorias],
+          ["Escopo", escopo],
+        ]),
+      ],
+    },
+  ];
+}
+
 /** Tipo sem desenho próprio (registro antigo): título do próprio documento. @param {any} mov @returns {CartaoBase[]} */
 function cartoesDeOutroTipo(mov) {
   return [
@@ -442,7 +466,9 @@ export function cartoesDaMovimentacao(mov, ctx, { doServidor = false } = {}) {
                 ? cartoesDaJuncao(mov)
                 : tipo === IDENTIFICADOR
                   ? cartoesDoIdentificador(mov)
-                  : cartoesDeOutroTipo(mov);
+                  : tipo === RENOMEACAO_LOTE || tipo === ALTERACAO_LOTE || tipo === ATRIBUICAO_LOTE
+                    ? cartoesDoLoteOperacional(mov)
+                    : cartoesDeOutroTipo(mov);
   const ordem = chaveDoMovimento(mov, { doServidor });
   const cancelado = ehMovimentoCancelado(mov);
   const extra = motivoDoCancelamento(mov);

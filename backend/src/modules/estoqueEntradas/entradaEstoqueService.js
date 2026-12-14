@@ -25,7 +25,7 @@
  *    prova fail-closed de que a camada nunca foi tocada (`provaDeCamadaIntocada`). D-PROD-273 (fatia 5): com movimento
  *    depois, a exclusão recalcula o custo médio de tudo que veio depois (`estoqueExclusaoRecalculo`); saldo negativo
  *    em qualquer ponto → 409 `ESTOQUE_EXCLUSAO_SALDO_NEGATIVO`. A edição com substituição continua exigindo a prova.
- *  - Despesas (D-PROD-575): frete, seguro, imposto, descarga ou outra, rateadas entre as linhas por valor ou por
+ *  - Despesas (D-PROD-576): frete, seguro, imposto, descarga ou outra, rateadas entre as linhas por valor ou por
  *    quantidade (`ratearDespesas`): a parte de cada linha entra no custo da camada (custo_kg) e no valor do movimento;
  *    `custo_despesas` guarda a parte. A fatura que chega depois (`reavaliarDespesas`) troca as despesas e refaz o custo
  *    das linhas e de tudo que veio depois pelo recálculo (`aplicarReavaliacaoDeEntradas`); uma saída que gravou o
@@ -115,7 +115,7 @@ const comoItem = (i) => ({
   custo_unitario: c8(i.custo_unitario),
   custo_kg: c8(i.custo_kg),
   valor_total: c4(i.valor_total),
-  custo_despesas: i.custo_despesas === null || i.custo_despesas === undefined ? null : c4(i.custo_despesas), // D-PROD-575
+  custo_despesas: i.custo_despesas === null || i.custo_despesas === undefined ? null : c4(i.custo_despesas), // D-PROD-576
   custo_zero: i.custo_zero,
   estoque_lote_nota_id: i.estoque_lote_nota_id,
   movimentacao_estoque_id: i.movimentacao_estoque_id,
@@ -150,7 +150,7 @@ const comoResumo = (e) => ({
   itens: (e.itens ?? []).map(comoItem),
 });
 
-/** D-PROD-575: a despesa gravada → a forma do corpo (decimal canônico em 4 casas). */
+/** D-PROD-576: a despesa gravada → a forma do corpo (decimal canônico em 4 casas). */
 const comoDespesa = (d) => ({
   tipo: d.tipo, descricao: d.descricao ?? null, valor: c4(d.valor), criterio: d.criterio, fornecedor_id: d.fornecedor_id ?? null, documento_numero: d.documento_numero ?? null,
 });
@@ -163,7 +163,7 @@ export const carregarDetalhe = async (db, cli, empresaId, id) => {
       ...INCLUIR_CABECALHO,
       itens: { orderBy: [{ ordem: 'asc' }, { revisao_inicio: 'asc' }], include: INCLUIR_ITENS.include },
       eventos: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
-      despesas: { orderBy: [{ ordem: 'asc' }], include: { fornecedor: { select: { nome: true } } } }, // D-PROD-575
+      despesas: { orderBy: [{ ordem: 'asc' }], include: { fornecedor: { select: { nome: true } } } }, // D-PROD-576
     },
   });
   if (!e) throw naoEncontrada();
@@ -365,7 +365,7 @@ const exigirVinculosDoCabecalho = async (tx, cli, empresaId, entrada, natureza) 
   }
 };
 
-// ─── despesas (D-PROD-575) ──────────────────────────────────────────────────
+// ─── despesas (D-PROD-576) ──────────────────────────────────────────────────
 
 /** As despesas vigentes da entrada, na ordem, na forma do corpo. */
 const despesasVigentes = async (tx, cli, entradaId) =>
@@ -451,7 +451,7 @@ export const criar = async (contexto, corpo) => {
           const despesas = entrada.despesas ?? [];
           await exigirDespesasValidas(tx, cli, empresaId, despesas, natureza);
           const efeitos = entrada.itens.map((item) => efeitoDoItem(item, /** @type {any} */ (produtos.get(item.produto_id))));
-          const custos = efeitosComDespesas(efeitos, despesas); // D-PROD-575
+          const custos = efeitosComDespesas(efeitos, despesas); // D-PROD-576
 
           const id = randomUUID();
           const numero = String(await reservarNumero(tx, { clienteId: cli, entidade: ENTIDADE, escopoTipo: ESCOPO_TENANT }));
@@ -667,7 +667,7 @@ const linhaDoSnapshot = (i) => ({
   id: i.id, ordem: i.ordem, produto_id: i.produto_id, local_estoque_id: i.local_estoque_id, unidade: i.unidade,
   quantidade: d4(i.quantidade), fator_kg: d4(i.fator_kg), quantidade_estoque: d4(i.quantidade_estoque),
   custo_unitario: c8(i.custo_unitario), custo_kg: c8(i.custo_kg), valor_total: c4(i.valor_total), custo_zero: i.custo_zero,
-  custo_despesas: i.custo_despesas === null || i.custo_despesas === undefined ? null : c4(i.custo_despesas), // D-PROD-575
+  custo_despesas: i.custo_despesas === null || i.custo_despesas === undefined ? null : c4(i.custo_despesas), // D-PROD-576
   lote_fabricante: i.lote_fabricante ?? null, data_validade: i.data_validade ? diaDe(i.data_validade) : null,
   estoque_lote_nota_id: i.estoque_lote_nota_id, movimentacao_estoque_id: i.movimentacao_estoque_id, movimentacao_estorno_id: i.movimentacao_estorno_id ?? null,
   revisao_inicio: i.revisao_inicio, revisao_fim: i.revisao_fim ?? null,
@@ -744,7 +744,7 @@ const substituir = async (tx, contexto, e) => {
   }
   // A trava do documento na mesma posição da criação (depois dos produtos, antes das camadas); a própria entrada não conflita.
   await exigirDocumentoLivre(tx, cli, empresaId, nova.documento_numero, e.id);
-  // D-PROD-575: despesas ausentes no corpo → as vigentes ficam (rateadas de novo sobre as linhas novas); [] → nenhuma.
+  // D-PROD-576: despesas ausentes no corpo → as vigentes ficam (rateadas de novo sobre as linhas novas); [] → nenhuma.
   const despesasAntes = await despesasVigentes(tx, cli, e.id);
   const despesas = nova.despesas ?? despesasAntes;
   await exigirDespesasValidas(tx, cli, empresaId, despesas, natureza);
@@ -891,7 +891,7 @@ export const editar = async (contexto, id, corpo) => {
   return { status: 200, body: { ...r.body, replay: r.replay } };
 };
 
-// ─── despesas que chegam depois (D-PROD-575) ────────────────────────────────
+// ─── despesas que chegam depois (D-PROD-576) ────────────────────────────────
 
 /**
  * O custo por unidade de estoque da linha SEM despesas: o gravado quando ela não tinha despesa; senão, o da conta da
@@ -909,7 +909,7 @@ const custoSemDespesas = (item, produto) => {
 };
 
 /**
- * D-PROD-575 — a fatura que chega depois (POST /estoque/entradas/:id/despesas): troca as despesas da entrada (a lista
+ * D-PROD-576 — a fatura que chega depois (POST /estoque/entradas/:id/despesas): troca as despesas da entrada (a lista
  * nova e completa; vazia tira todas), refaz o custo de cada linha (camada, movimento e linha) e, pelo recálculo, o
  * custo médio de tudo que veio depois no depósito (saídas, transferências, dependentes). Idempotente por
  * `operation_id`, com CAS de versão. Uma saída por lote (ou legada) que já gravou o custo do lote desta entrada →

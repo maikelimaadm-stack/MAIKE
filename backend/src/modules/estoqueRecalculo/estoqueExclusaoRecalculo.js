@@ -536,7 +536,7 @@ const aplicarUm = async (tx, contexto, cli, plano, a) => {
 /**
  * Passos 2 a 7 do recálculo de UM produto, já sob a trava dele: relê o histórico, refaz a sequência, grava só o que
  * mudou (camadas, movimentos, dependentes), registra a trilha e exige, relido tudo, replay = gravado. Usado pela exclusão
- * (depois de marcar o par) e, D-PROD-575, pela reavaliação de uma entrada (depois de gravar o custo novo no movimento
+ * (depois de marcar o par) e, D-PROD-576, pela reavaliação de uma entrada (depois de gravar o custo novo no movimento
  * dela; `reavaliar` = os movimentos de entrada reavaliados).
  * @param {any} tx @param {any} contexto @param {string} cli
  * @param {{ empresaId: string, produtoId: string, comum: Record<string, any>, resumo: Record<string, any>, reavaliar?: string[] }} r
@@ -616,7 +616,7 @@ const refazerSequencia = async (tx, contexto, cli, r) => {
       const r = await tx.estoqueLoteNota.updateMany({
         where: { cliente_id: cli, id: c.id, status: fato.status, quantidade_disponivel: fato.quantidade_disponivel, custo_unitario: fato.custo_unitario, quantidade_entrada: fato.quantidade_entrada },
         data: {
-          // D-PROD-575: com as 8 casas da camada (D-PROD-552): o custo de uma entrada reavaliada vem do movimento dela.
+          // D-PROD-576: com as 8 casas da camada (D-PROD-552): o custo de uma entrada reavaliada vem do movimento dela.
           quantidade_disponivel: paraBanco(c.disp, CASAS_QUANTIDADE), custo_unitario: paraBanco(c.custo, CASAS_CUSTO_UNITARIO), status: c.status,
           quantidade_entrada: paraBanco(c.entrada, CASAS_QUANTIDADE),
         },
@@ -692,7 +692,7 @@ const refazerSequencia = async (tx, contexto, cli, r) => {
 };
 
 /**
- * D-PROD-575 — a saída (de lote ou legada) que segue as fatias gravadas consumiu a camada reavaliada: ela guarda o custo
+ * D-PROD-576 — a saída (de lote ou legada) que segue as fatias gravadas consumiu a camada reavaliada: ela guarda o custo
  * velho e não é refeita. 409 `ESTOQUE_EXCLUSAO_RECALCULO_INVIAVEL`, `reason: 'custo_gravado_reavaliado'`.
  * @param {{ movimento_id?: string, movimento_numero?: string, lote_id?: string }} p
  */
@@ -701,7 +701,7 @@ export const custoGravadoReavaliado = (p) =>
     `este lote já teve saída pelo custo dele (movimento nº ${p.movimento_numero}); o custo da entrada não pode mudar depois; nada foi alterado`);
 
 /**
- * D-PROD-575 — REAVALIAÇÃO de entradas de UM produto (o rateio de despesas que chega depois): o serviço da entrada já
+ * D-PROD-576 — REAVALIAÇÃO de entradas de UM produto (o rateio de despesas que chega depois): o serviço da entrada já
  * gravou o custo novo no movimento de cada entrada (`valor_unitario`, `valor_total`); aqui, sob a trava do produto, a
  * sequência é refeita a partir do gravado e o custo novo chega à camada, às saídas pelo médio depois dela (em todos os
  * depósitos, a transferência leva o custo ao destino) e aos dependentes, com a trilha (`estoque.recalculo`) e a prova

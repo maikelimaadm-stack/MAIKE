@@ -41,8 +41,9 @@ describe("Ícones em imagem dos manejos (D-PROD-131)", () => {
     expect(dl).toMatch(/nome: 'Morte', Icone: IconeMorte/);
     expect(dl).not.toMatch(/nome: 'Juntar Lotes'/);
     expect(dl).toMatch(/nome: 'Mudar Categoria', Icone: IconeMudarCategoria/);
+    expect(dl).toMatch(/nome: tituloAcaoLote, Icone: IconeEditarInformacao/);
     expect(dl).toMatch(/nome: 'Editar Informação', Icone: IconeEditarInformacao, onClick: abrirRenomear/);
-    expect(dl).toMatch(/titulo="Editar Informação"/);
+    expect(dl).toMatch(/titulo=\{usaLoteOperacional \? tituloAcaoLote : "Editar Informação"\}/);
     expect(dl).not.toMatch(/nome: 'Abate'|ArrowLeftRight|\bScale\b|\bBaby\b|\bBeef\b|HeartCrack|\bCombine\b|\bTags\b|PencilLine|nome: 'Renomear Lote'/);
   });
 

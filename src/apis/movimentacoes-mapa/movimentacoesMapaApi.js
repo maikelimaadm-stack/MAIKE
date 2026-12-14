@@ -11,6 +11,8 @@ import {
   executarManejoRebanhoNativo,
   executarBaixaRebanhoNativo,
   listarPosicoesRebanhoNativo,
+  listarLotesOperacionaisNativo,
+  executarLoteOperacionalNativo,
   consultarSaldosRebanhoNativo,
   consultarCabecasNoPeriodoNativo,
   executarTransferenciaLedgerNativo,
@@ -31,6 +33,8 @@ export const eventoMudancaFilaOffline = () => eventoMudancaFilaOfflineNativo();
 export const executarManejoRebanho = (corpo) => executarManejoRebanhoNativo(corpo);
 export const executarBaixaRebanho = (corpo) => executarBaixaRebanhoNativo(corpo);
 export const listarPosicoesRebanho = (empresaId) => listarPosicoesRebanhoNativo(empresaId);
+export const listarLotesOperacionais = (empresaId, opcoes) => listarLotesOperacionaisNativo(empresaId, opcoes);
+export const executarLoteOperacional = (corpo) => executarLoteOperacionalNativo(corpo);
 export const consultarCabecasNoPeriodo = (p) => consultarCabecasNoPeriodoNativo(p);
 export const consultarSaldosRebanho = (empresaId, data) => consultarSaldosRebanhoNativo(empresaId, data);
 export const executarTransferenciaLedger = (corpo) => executarTransferenciaLedgerNativo(corpo);
