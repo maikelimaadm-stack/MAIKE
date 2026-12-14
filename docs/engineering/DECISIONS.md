@@ -15030,4 +15030,15 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Regra:** cada envio novo à loja depois de uma versão aprovada sobe o `MARKETING_VERSION`.
 - **R14/R15/R16:** nada de tela muda. **Precisa de build novo do iOS** (é o próprio envio).
 
-<!-- Próxima decisão: D-PROD-573 -->
+## D-PROD-573 — Manifesto do site completo para o pacote da loja do Windows (R14, R15)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-573 (marcador da `main` `3adbabf`). O marcador passa a D-PROD-574. Conferir de novo antes do merge (regra A5).
+
+- **Contexto:** o dono vai publicar o site como app na loja do Windows, com o pacote gerado a partir do manifesto (PWA). O manifesto, o service worker e a página sem internet já estavam no ar desde o relatório `PWA-MICROSOFT-STORE-REPORT.md`; faltavam o ícone grande e as capturas de tela.
+- **Decisão:** `public/brand/mak-gestao-icon-1024.png` (o mesmo ícone do app do iPhone, em 1024 × 1024) entra no manifesto, para o pacote gerar os blocos do Windows nítidos. O manifesto ganha `screenshots` com as quatro telas do celular já usadas na loja da Apple (dados de demonstração), em `public/brand/capturas/*.webp` (660 × 1434). O resto do manifesto não muda.
+- **Ao mudar o manifesto depois:** nome, ícones ou atalhos novos pedem pacote novo e novo envio à loja do Windows; HTML, CSS, JS e service worker não.
+- **R14/R15/R16:** o manifesto só vale no site; o app do Android e do iPhone não o leem. Nenhuma tela muda. **Não precisa de build novo do iOS.**
+- **Testes:** `pwaLojaWindowsD573` (smoke, novo).
+- **Relatório:** [`PWA-MICROSOFT-STORE-REPORT.md`](./PWA-MICROSOFT-STORE-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-574 -->
