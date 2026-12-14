@@ -15152,7 +15152,16 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Decisão (3 — o que não muda):** o motor, o recálculo e a auditoria seguem iguais (o registro interno continua no banco, como manda a Constituição: nada se apaga fisicamente). Saldo, lotes e custo já ficavam certos. Nenhum dado de produção é apagado.
 - **Testes:** `backend/tests/estoqueConsulta.test.mjs`, `backend/tests/estoqueConsultaExcluidos.test.mjs` e `tests/smoke/estoqueTela.test.jsx`.
 
-## D-PROD-582 — Entrada do Estoque: a tabela de produtos no desenho da grade de itens
+## D-PROD-582 — Estoque: movimento excluído não conta como histórico na implantação
+
+**Data:** 2026-12-14 · **Origem:** pedido do dono (o saldo de implantação recusava produto que só tinha movimentos excluídos) · **Migration:** nenhuma · **Build novo do app:** não
+
+- **Contexto:** a implantação (A3) só aceita produto sem histórico. A exceção cobria só a entrada manual excluída; uma saída excluída (atividade, abastecimento, transferência…) e o registro interno que a desfaz ainda contavam, e o produto ficava preso.
+- **Decisão:** qualquer movimento excluído (`status 'Estornada'` com o `estorno_*` que o desfaz) e esse registro interno não contam como histórico. Movimento ativo, camada viva ou estoque diferente de zero continuam bloqueando.
+- **O que não muda:** nenhum dado é apagado; sem migration.
+- **Testes:** `backend/tests/estoqueEntradas.test.mjs` (saída excluída libera; saída ativa bloqueia).
+
+## D-PROD-583 — Entrada do Estoque: a tabela de produtos no desenho da grade de itens
 
 **Data:** 2026-12-14 · **Tipo:** visual (sem regra, dado ou banco)
 
@@ -15162,4 +15171,4 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **O que não muda:** cálculo, validação, corpo enviado ao servidor, despesas e rateio da entrada (D-PROD-576/580). Saída e Ajuste continuam na `TabelaProdutosMovimento`.
 - **Testes:** `tests/smoke/estoqueNovoMovimento.test.jsx`.
 
-<!-- Próxima decisão: D-PROD-583 -->
+<!-- Próxima decisão: D-PROD-584 -->

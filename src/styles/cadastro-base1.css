@@ -4294,7 +4294,7 @@ body.b1-tela .mk-sheet .b1-fr-periodo .b1-fr-periodo__in:not(#mk-a):not(#mk-b) {
   padding-top: 0;
 }
 
-/* ─── D-PROD-582: a tabela de produtos da entrada no desenho da grade de itens do app de referência ───
+/* ─── D-PROD-583: a tabela de produtos da entrada no desenho da grade de itens do app de referência ───
    Computador: barra de botões redondos, grade compacta (cabeçalho 30px, linhas 26px, zebra, linha cinza suave), só a
    linha marcada vira campos sem moldura, linha com falta em vermelho claro, rodapé "Itens (N)" e o total.
    Celular (iPhone e Android): lista agrupada sobre fundo cinza; a linha tocada abre os campos logo abaixo. */

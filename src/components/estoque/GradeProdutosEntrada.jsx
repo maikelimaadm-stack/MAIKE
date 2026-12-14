@@ -7,7 +7,7 @@ const IconeDuplicar = iconeDaAcao("duplicar");
 const IconeExcluir = iconeDaAcao("excluir");
 
 /**
- * D-PROD-582 — a tabela de produtos da ENTRADA do Estoque no desenho da grade de itens do app de referência do
+ * D-PROD-583 — a tabela de produtos da ENTRADA do Estoque no desenho da grade de itens do app de referência do
  * proprietário: no computador, uma barra de botões redondos (Adicionar, Duplicar, Remover a linha marcada), uma grade
  * compacta em que as linhas mostram só o texto e SÓ a linha marcada vira campos, as linhas com falta em vermelho com a
  * lista "Item N: ..." embaixo, e o rodapé "Itens (N)" com o total da entrada. No celular (iPhone e Android), uma lista

@@ -170,7 +170,7 @@ const totalDasLinhas = (itens) => {
 /** "Total · 2 produtos". @param {number} n */
 const rotuloTotal = (n) => `Total · ${n} ${n === 1 ? "produto" : "produtos"}`;
 
-// D-PROD-582: a ordem da grade de itens do app de referência (local, código, produto, unidade, números, lote, validade).
+// D-PROD-583: a ordem da grade de itens do app de referência (local, código, produto, unidade, números, lote, validade).
 const COLUNAS_ENTRADA = [
   { id: "deposito", titulo: "Local de estoque", largura: 170 },
   { id: "codigo", titulo: "Código", largura: 72 },
@@ -187,11 +187,11 @@ const COLUNAS_ENTRADA = [
 /** "2027-03-31" → "31/03/2027". @param {string} dia */
 const diaBr = (dia) => (/^\d{4}-\d{2}-\d{2}$/.test(String(dia ?? "")) ? `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}` : String(dia ?? ""));
 
-/** O nome de cada campo da linha na lista "Item N: ..." da grade (D-PROD-582). */
+/** O nome de cada campo da linha na lista "Item N: ..." da grade (D-PROD-583). */
 const NOME_DO_CAMPO_ENTRADA = { produto: "produto", deposito: "local de estoque", unidade: "unidade", quantidade: "quantidade", custo: "valor unitário", total: "total", lote: "lote", validade: "validade" };
 
 /**
- * O texto de uma célula da linha da ENTRADA quando ela não está marcada (D-PROD-582): o que foi digitado ou escolhido.
+ * O texto de uma célula da linha da ENTRADA quando ela não está marcada (D-PROD-583): o que foi digitado ou escolhido.
  * @param {any} linha @param {string} coluna
  */
 function textoDeEntrada(linha, coluna) {
@@ -530,7 +530,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
   const idDaExclusao = useRef(/** @type {string|null} */ (null));
   // D-PROD-310: as unidades do produto da transferência e a conta da quantidade para a unidade de estoque.
   const [erros, setErros] = useState(/** @type {Record<string, string>} */ ({}));
-  // D-PROD-582: a linha marcada da grade de produtos da entrada (só ela vira campos).
+  // D-PROD-583: a linha marcada da grade de produtos da entrada (só ela vira campos).
   const [linhaEntrada, setLinhaEntrada] = useState(0);
   const [enviando, setEnviando] = useState(false);
   const [erroEnvio, setErroEnvio] = useState(/** @type {string|null} */ (null));

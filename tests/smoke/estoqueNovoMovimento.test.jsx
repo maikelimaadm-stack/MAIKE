@@ -433,7 +433,7 @@ describe('D-PROD-285 — tela cheia Base1', () => {
     expect(backend.chamadas.filter((c) => c.method === 'POST')).toHaveLength(0);
   });
 
-  it('no celular (390px) os produtos viram uma lista: a linha nova abre os campos rotulados, com Duplicar e Remover (D-PROD-582)', async () => {
+  it('no celular (390px) os produtos viram uma lista: a linha nova abre os campos rotulados, com Duplicar e Remover (D-PROD-583)', async () => {
     celular(true);
     const tela = await abrirNovoMovimento();
     fireEvent.click(within(tela).getByTestId('entrada-adicionar-produto'));
@@ -449,7 +449,7 @@ describe('D-PROD-285 — tela cheia Base1', () => {
 });
 
 describe('D-PROD-259 — Entrada', () => {
-  it('D-PROD-582: os produtos ficam na grade (barra Adicionar/Duplicar/Remover, só a linha marcada tem campos, "Item N" das faltas, "Itens (N)" no rodapé)', async () => {
+  it('D-PROD-583: os produtos ficam na grade (barra Adicionar/Duplicar/Remover, só a linha marcada tem campos, "Item N" das faltas, "Itens (N)" no rodapé)', async () => {
     const janela = await abrirNovoMovimento();
     const tabela = within(janela).getByTestId('entrada-tabela');
     expect(tabela.className).toContain('b1-grade__tabela');
