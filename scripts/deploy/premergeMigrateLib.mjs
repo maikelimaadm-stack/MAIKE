@@ -347,9 +347,15 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // de nome não vazio) e 3 colunas anuláveis sem DEFAULT (Empresa.visualizacao_rebanho, PosicaoRebanho.lote_operacional_id
   // e CADANIMAIS.lote_operacional_id) com índices não-únicos e FKs compostas para LoteOperacional. Nenhum dado alterado.
   '20261225100000_lote_operacional_independente': '253883ec2c75720a9df0d3fc136b1619536ced1e940841a23da53a0d48b431fe',
+  // D-PROD-578: EXPAND (aplicar só com o GO escrito do proprietário) — o ponto de reposição por depósito: 1 tabela nova,
+  // "ProdutoReposicaoLocal", com RLS, 2 uniques e 1 índice tenant-first, 1 CHECK e FKs para o Cliente, o Produto e o
+  // LocalEstoque. Nenhuma coluna em tabela antiga, nenhum DML.
+  '20261226100000_estoque_reposicao_local': '6cc5c3eb4a328bd2694742ece701e71490ba9876ce89f4d611a75bd6784650f7',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
+  // D-PROD-578 (ponto de reposição por depósito): RLS/REVOKE da tabela nova ProdutoReposicaoLocal (mesmo corpo, lista nova).
+  '5cc663ff521789068ff414f635d0ce5ae7ce53e389b576f78afe40864a5ea9fb',
   // D-PROD-576 (rateio de custo na entrada): RLS/REVOKE da tabela nova EntradaEstoqueDespesa (mesmo corpo, lista nova).
   'ae31de9c1c5f3a4bff0adb9ef10410ea333651bade3fb343a5da0ba86c2d414b',
   // D-PROD-575 (MAIKE-REBANHO-LOTES-01): RLS/REVOKE da tabela nova LoteOperacional (mesmo corpo, lista nova).

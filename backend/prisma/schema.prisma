@@ -149,6 +149,7 @@ model Cliente {
   entradasEstoqueItens         EntradaEstoqueItem[]
   entradasEstoqueEventos       EntradaEstoqueEvento[]
   entradasEstoqueDespesas      EntradaEstoqueDespesa[] // D-PROD-576
+  produtosReposicaoLocal       ProdutoReposicaoLocal[] // D-PROD-578
   motivosEntradaEstoque        MotivoEntradaEstoque[] // D-PROD-259
   motivosSaidaEstoque          MotivoSaidaEstoque[] // D-PROD-264
   saidasEstoque                SaidaEstoque[]
@@ -1638,6 +1639,8 @@ model LocalEstoque {
   // D-PROD-159 — abastecimentos que baixaram estoque deste local.
   abastecimentosBem AbastecimentoBem[]
   // D-PROD-202 — linhas de produto que baixaram estoque deste local.
+  // D-PROD-578 — ponto de reposição dos produtos neste depósito.
+  reposicaoProdutos ProdutoReposicaoLocal[]
 
   @@unique([cliente_id, numero_local])
   @@unique([cliente_id, id])
@@ -1734,6 +1737,8 @@ model Produto {
   // D-PROD-202 — linhas de produto do lançamento de atividades.
   // D-PROD-288 — unidades de conversão (sigla × fator) da unidade de estoque.
   unidadesConversao ProdutoUnidadeConversao[]
+  // D-PROD-578 — ponto de reposição do produto em cada depósito.
+  reposicaoLocais ProdutoReposicaoLocal[]
 
   @@unique([cliente_id, numero_produto])
   @@unique([cliente_id, id])
@@ -4049,6 +4054,31 @@ model EntradaEstoqueDespesa {
   @@unique([cliente_id, id])
   @@unique([cliente_id, entrada_id, ordem])
   @@index([cliente_id, fornecedor_id])
+}
+
+// ---------------------------------------------------------------------------
+// ProdutoReposicaoLocal — D-PROD-578. Ponto de reposição do produto em cada depósito da fazenda: no ponto ou abaixo
+// dele, o depósito pede reposição; `estoque_maximo` (opcional) diz até quanto repor. Uma linha por fazenda × produto ×
+// local. CHECKs na migration: ponto >= 0 e máximo (quando há) > ponto. Sai junto com o produto ou o local excluído.
+// ---------------------------------------------------------------------------
+model ProdutoReposicaoLocal {
+  id               String   @id @default(cuid())
+  cliente_id       String   @db.VarChar(64)
+  empresa_id       String   @db.VarChar(64)
+  produto_id       String   @db.VarChar(64)
+  local_estoque_id String   @db.VarChar(64)
+  ponto_reposicao  Decimal  @db.Decimal(14, 4)
+  estoque_maximo   Decimal? @db.Decimal(14, 4)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  cliente Cliente      @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  produto Produto      @relation(fields: [cliente_id, produto_id], references: [cliente_id, id], onDelete: Restrict, map: "ProdutoReposicaoLocal_produto_fkey")
+  local   LocalEstoque @relation(fields: [cliente_id, local_estoque_id], references: [cliente_id, id], onDelete: Restrict, map: "ProdutoReposicaoLocal_local_fkey")
+
+  @@unique([cliente_id, id])
+  @@unique([cliente_id, empresa_id, produto_id, local_estoque_id])
+  @@index([cliente_id, local_estoque_id])
 }
 
 model EntradaEstoqueEvento {

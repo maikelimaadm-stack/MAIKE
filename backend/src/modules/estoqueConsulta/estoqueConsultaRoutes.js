@@ -18,6 +18,9 @@
  *  GET /estoque/opcoes/locais       filtro de depósito (por nome, keyset)
  *  GET /estoque/relatorio/estoque-atual  relatório do estoque atual por categoria, com o cabeçalho da empresa (D-PROD-386)
  *  GET /estoque/reservas            reserva de insumos pelo planejamento: saldo, reservado e disponível por produto (D-PROD-577)
+ *  GET /estoque/reposicao           ponto de reposição de cada produto em cada depósito, com o saldo (D-PROD-578)
+ *  PUT /estoque/reposicao           grava o ponto (e o máximo) de um produto num depósito — ação `ajuste` (D-PROD-578)
+ *  DELETE /estoque/reposicao/:id    tira o ponto — ação `ajuste` (D-PROD-578)
  *
  * Entrada/ajuste (escrita) NÃO existem aqui: a chave futura é uma ação extra da
  * mesma tela (`entrada`/`ajuste`, D-PROD-255), separada de `visualizar`.
@@ -29,6 +32,7 @@ import { LIMITE_OPCOES_MAXIMO, LIMITE_OPCOES_PADRAO } from '../patrimonio/patrim
 import { TAMANHO_MAXIMO_CURSOR } from './estoqueConsultaCursor.js';
 import { documentos, lotesDisponiveis, movimento, movimentos, opcoesLocais, opcoesProdutos, relatorioEstoqueAtual, saldo } from './estoqueConsultaService.js';
 import { reservas } from './estoqueReservas.js';
+import { excluirReposicao, gravarReposicao, listarReposicao } from './estoqueReposicao.js';
 
 const ID = { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' };
 const DIA = { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' };
@@ -117,6 +121,32 @@ const RESERVAS = {
   },
 };
 
+/** D-PROD-578: ponto de reposição por depósito. */
+const QUANTIDADE = { anyOf: [{ type: 'number', minimum: 0 }, { type: 'string', minLength: 1, maxLength: 24 }] };
+const REPOSICAO_LISTA = {
+  querystring: {
+    type: 'object',
+    required: ['empresa_id'],
+    additionalProperties: false,
+    properties: { empresa_id: ID, produto_id: ID, local_estoque_id: ID, so_pedindo: { type: 'boolean', default: false } },
+  },
+};
+const REPOSICAO_GRAVAR = {
+  body: {
+    type: 'object',
+    required: ['empresa_id', 'produto_id', 'local_estoque_id', 'ponto_reposicao'],
+    additionalProperties: false,
+    properties: {
+      empresa_id: ID, produto_id: ID, local_estoque_id: ID, ponto_reposicao: QUANTIDADE,
+      estoque_maximo: { anyOf: [{ type: 'null' }, QUANTIDADE] },
+    },
+  },
+};
+const REPOSICAO_EXCLUIR = {
+  params: { type: 'object', required: ['id'], additionalProperties: false, properties: { id: ID } },
+  querystring: { type: 'object', required: ['empresa_id'], additionalProperties: false, properties: { empresa_id: ID } },
+};
+
 /** @param {import('fastify').FastifyInstance} app */
 export const registrarEstoqueConsultaRoutes = async (app) => {
   const guarda = { onRequest: [app.autenticar], preHandler: [GUARDAS.estoque.ver] };
@@ -169,5 +199,21 @@ export const registrarEstoqueConsultaRoutes = async (app) => {
   app.get('/estoque/reservas', { ...guarda, schema: RESERVAS }, async (request) => {
     exigirAuthContext(request.contexto.auth);
     return reservas(request.contexto, /** @type {any} */ (request.query));
+  });
+
+  // D-PROD-578: o ponto de reposição de cada produto em cada depósito (ler: visualizar; gravar e tirar: ajuste).
+  app.get('/estoque/reposicao', { ...guarda, schema: REPOSICAO_LISTA }, async (request) => {
+    exigirAuthContext(request.contexto.auth);
+    return listarReposicao(request.contexto, /** @type {any} */ (request.query));
+  });
+  const guardaAjuste = { onRequest: [app.autenticar], preHandler: [GUARDAS.estoque.ajuste] };
+  app.put('/estoque/reposicao', { ...guardaAjuste, schema: REPOSICAO_GRAVAR }, async (request) => {
+    exigirAuthContext(request.contexto.auth);
+    return gravarReposicao(request.contexto, /** @type {any} */ (request.body));
+  });
+  app.delete('/estoque/reposicao/:id', { ...guardaAjuste, schema: REPOSICAO_EXCLUIR }, async (request, reply) => {
+    exigirAuthContext(request.contexto.auth);
+    await excluirReposicao(request.contexto, /** @type {any} */ (request.params).id, /** @type {any} */ (request.query));
+    return reply.code(204).send();
   });
 };
