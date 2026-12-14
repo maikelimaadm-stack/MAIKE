@@ -15021,4 +15021,13 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `folhasEListaSessaoD571` (smoke, novo); `listaDoSistemaD485` atualizado (a troca leva a sessão).
 - **Relatório:** [`MAIKE-FOLHAS-SESSAO-NATIVA-D571-REPORT.md`](./MAIKE-FOLHAS-SESSAO-NATIVA-D571-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-572 -->
+## D-PROD-572 — Versão do app do iPhone passa a 1.0.1 (envio novo depois da 1.0 aprovada)
+
+> **Numeração:** `Próxima decisão: D-PROD-572` na `main` `3f044e9`. O marcador passa a D-PROD-573. Conferir de novo antes do merge (regra A5).
+
+- **Problema:** a Apple aprovou a versão 1.0 em 12/12/2026 e fechou essa versão para builds novos. O envio pelo Codemagic falhava com 90062 (versão igual à aprovada) e 90186 (versão 1.0 fechada).
+- **Mudança:** `MARKETING_VERSION` do projeto Xcode (Debug e Release) passa de `1.0` para `1.0.1`. O `Info.plist` já lê `$(MARKETING_VERSION)`. O número do build (`CFBundleVersion`) continua como está: o `codemagic.yaml` usa o `versionCode` de `app-version.json` ou o último do TestFlight + 1, o que for maior.
+- **Regra:** cada envio novo à loja depois de uma versão aprovada sobe o `MARKETING_VERSION`.
+- **R14/R15/R16:** nada de tela muda. **Precisa de build novo do iOS** (é o próprio envio).
+
+<!-- Próxima decisão: D-PROD-573 -->
