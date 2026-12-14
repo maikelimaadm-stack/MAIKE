@@ -5,7 +5,7 @@ import AcoesDoLote from "@/components/mapa/AcoesDoLote";
 import CascaDetalhe from "@/components/mapa/detalhes-lote/CascaDetalhe";
 import { RodapeBotoes, RodapePilulas } from "@/components/mapa/detalhes-lote/blocos";
 import AbaDetalhesDaArea from "@/components/mapa/detalhes-area/AbaDetalhesDaArea";
-import { Nota } from "@/components/lotes/LancLotePadrao";
+import { Cartao, Nota } from "@/components/lotes/LancLotePadrao";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { hojeNoFuso } from "@/lib/diaCivil";
 import { historicoDeLancamentos, pendentesDoPasto } from "@/domain/atividades/lancarAtividadeLogica";
@@ -175,7 +175,14 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
         {dados.carregandoProcessos ? <Nota>Lendo o planejamento…</Nota> : null}
         {dados.falhouLancadas ? <ErroDeLeitura texto="Não deu para ler as atividades. Confira a internet." onTentarDeNovo={dados.tentarDeNovo} /> : null}
         {permissoes.lancar ? (
-          <EmAndamento itens={emAndamento} onContinuar={continuarEmAndamento} onFinalizar={finalizarEmAndamento} finalizando={dados.finalizar.isPending} />
+          emAndamento.total ? (
+            <EmAndamento itens={emAndamento} onContinuar={continuarEmAndamento} onFinalizar={finalizarEmAndamento} finalizando={dados.finalizar.isPending} />
+          ) : (
+            <Cartao titulo="Em andamento" testId="atividade-em-andamento-vazio"><Nota>Nenhuma atividade em andamento neste pasto.</Nota></Cartao>
+          )
+        ) : null}
+        {permissoes.planejamento.lancar && !etapas.length && !dados.carregandoProcessos ? (
+          <Cartao titulo="Do planejamento" testId="atividade-planejamento-vazio"><Nota>Nenhuma etapa planejada para este pasto.</Nota></Cartao>
         ) : null}
         <AcoesDoLote grupos={grupos} />
       </CascaDetalhe>
