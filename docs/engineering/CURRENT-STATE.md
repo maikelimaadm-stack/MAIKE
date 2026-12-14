@@ -58,6 +58,14 @@ rollout pausado **D-PROD-41**)
 - Igual no app e no site (R14) e no iPhone e no Android (R15). Sem build novo.
 - Decisão: D-PROD-561. Relatório: [`MAIKE-ATIVIDADES-SEM-AREAS-VISUAL-D561-REPORT.md`](./MAIKE-ATIVIDADES-SEM-AREAS-VISUAL-D561-REPORT.md).
 
+## Missão ativa (2026-12-14) — MAIKE-ESTOQUE-LINHAS-REPETIDAS: o mesmo produto no mesmo depósito em várias linhas (D-PROD-574)
+
+- Branch `claude/estoque-entrada-linhas-repetidas`. Só configuração: banco, servidor, a regra das telas, testes e documentos.
+- **Migration `20261223100000_estoque_linhas_repetidas`:** CONTRACT que tira os índices `EntradaEstoqueItem_par_vigente_key` e `SaidaEstoqueItem_par_key`. Aplicar só com o GO escrito do dono.
+- A entrada, a saída e a transferência de vários produtos aceitam o produto repetido; cada linha é aplicada em sequência e, se a soma passa do saldo, nada é gravado. Editar a saída e excluir a transferência funcionam com linhas repetidas.
+- Ajuste de inventário, lote vencido e atividade ficam como estão. Igual no app e no site (R14) e no iPhone e no Android (R15). Sem build novo.
+- Decisão: D-PROD-574. Relatório: [`MAIKE-ESTOQUE-LINHAS-REPETIDAS-D574-REPORT.md`](./MAIKE-ESTOQUE-LINHAS-REPETIDAS-D574-REPORT.md).
+
 ## Missão ativa (2026-12-11) — Visual das telas: Telas de todas as áreas no padrão visual (uma PR só) (D-PROD-555)
 
 - Junta numa PR só as 7 PRs visuais por área (Mapa, Manejo, Entradas, Estoque, Financeiro, Cadastros, Configurações), a pedido do proprietário para ter menos PRs abertas.

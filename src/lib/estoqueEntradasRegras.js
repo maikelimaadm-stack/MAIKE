@@ -266,7 +266,6 @@ export const validarFormularioEntrada = (form, hoje) => {
   const itens = Array.isArray(form.itens) ? form.itens : [];
   if (!itens.length) erros.itens = 'Inclua ao menos um produto.';
   if (itens.length > MAX_ITENS_ENTRADA) erros.itens = `No máximo ${MAX_ITENS_ENTRADA} produtos por entrada.`;
-  const pares = new Map();
   itens.forEach((/** @type {any} */ l, i) => {
     const p = `itens.${i}.`;
     if (!l.produto?.id) erros[`${p}produto`] = 'Escolha o produto.';
@@ -291,11 +290,7 @@ export const validarFormularioEntrada = (form, hoje) => {
     else if (l.produto?.controla_lote && !tamanho(l.lote)) erros[`${p}lote`] = 'Este produto controla lote: informe o lote.';
     if (l.produto?.controla_validade && !l.validade) erros[`${p}validade`] = 'Este produto controla validade: informe a validade.';
     if (l.validade && !ehDiaIso(l.validade)) erros[`${p}validade`] = 'Data de validade inválida.';
-    if (l.produto?.id && l.deposito?.id) {
-      const chave = `${l.produto.id}|${l.deposito.id}`;
-      if (pares.has(chave)) erros[`${p}produto`] = 'Este produto já está neste depósito em outra linha: some as quantidades.';
-      pares.set(chave, i);
-    }
+    // D-PROD-574: o mesmo produto no mesmo depósito pode repetir em outra linha (outro lote, validade ou custo).
   });
   return { erros, ok: Object.keys(erros).length === 0 };
 };
@@ -468,7 +463,7 @@ export const formularioDaTransferencia = (m, dia) => {
 /**
  * D-PROD-421 — a validação da transferência de vários produtos: o cabeçalho (data, origem, destino) uma vez e, por
  * linha, as regras de sempre (produto, quantidade, unidade, lotes), com o erro em `linha-<k>-<campo>`. O mesmo produto
- * em duas linhas é recusado (some as quantidades numa linha só).
+ * pode vir em várias linhas (D-PROD-574).
  * @param {any} form @param {string} hoje
  */
 export const validarTransferenciaVarios = (form, hoje) => {
@@ -477,14 +472,10 @@ export const validarTransferenciaVarios = (form, hoje) => {
   const itens = Array.isArray(form?.itens) ? form.itens : [];
   if (!itens.length) erros.itens = 'Inclua pelo menos um produto.';
   else if (itens.length > MAX_ITENS_TRANSFERENCIA) erros.itens = `No máximo ${MAX_ITENS_TRANSFERENCIA} produtos por transferência.`;
-  const vistos = new Set();
   itens.forEach((/** @type {any} */ linha, /** @type {number} */ k) => {
     const { erros: e } = validarTransferencia(transferenciaDaLinha(form, linha), hoje);
     for (const campo of ['data', 'origem', 'destino']) if (e[campo]) erros[campo] = e[campo];
     for (const campo of ['produto', 'quantidade', 'lotes']) if (e[campo]) erros[`linha-${k}-${campo}`] = e[campo];
-    const id = linha?.produto?.id;
-    if (id && vistos.has(id)) erros[`linha-${k}-produto`] = 'Este produto já está em outra linha: some as quantidades numa linha só.';
-    if (id) vistos.add(id);
   });
   return { erros, ok: Object.keys(erros).length === 0 };
 };

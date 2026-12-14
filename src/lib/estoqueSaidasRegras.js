@@ -59,7 +59,7 @@ export const validarFormularioSaida = (form, hoje) => {
   const itens = Array.isArray(form.itens) ? form.itens : [];
   if (!itens.length) erros.itens = 'Inclua ao menos um produto.';
   if (itens.length > MAX_ITENS_SAIDA) erros.itens = `No máximo ${MAX_ITENS_SAIDA} produtos por saída.`;
-  const pares = new Map();
+  // D-PROD-574: o mesmo produto no mesmo depósito pode repetir em outra linha (outro lote ou outra quantidade).
   itens.forEach((/** @type {any} */ l, i) => {
     const p = `itens.${i}.`;
     if (!l.produto?.id) erros[`${p}produto`] = 'Escolha o produto.';
@@ -70,11 +70,6 @@ export const validarFormularioSaida = (form, hoje) => {
     else if (ehZeroCanonico(quantidade.valor)) erros[`${p}quantidade`] = 'A quantidade deve ser maior que zero.';
     // D-PROD-282: produto com lote — a escolha tem de fechar. D-PROD-550: o lote vencido entra sem confirmação.
     if (l.produto?.controla_lote && l.erroLote) erros[`${p}lotes`] = l.erroLote;
-    if (l.produto?.id && l.deposito?.id) {
-      const chave = `${l.produto.id}|${l.deposito.id}`;
-      if (pares.has(chave)) erros[`${p}produto`] = 'Este produto já está neste depósito em outra linha: some as quantidades.';
-      pares.set(chave, i);
-    }
   });
   return { erros, ok: Object.keys(erros).length === 0 };
 };

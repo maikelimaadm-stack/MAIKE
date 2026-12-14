@@ -87,12 +87,8 @@ export const normalizarCriacao = (corpo) => {
     const lotes = normalizarLotesEscolhidos(it.lotes, { indice });
     return { produto_id: it.produto_id, local_estoque_id: it.local_estoque_id, unidade: it.unidade, quantidade, ...(lotes ? { lotes } : {}) };
   });
-  const pares = new Set();
-  itens.forEach((it, indice) => {
-    const chave = `${it.produto_id}\u0000${it.local_estoque_id}`;
-    if (pares.has(chave)) throw new AppError('SAIDA_ESTOQUE_INVALIDA', 'o mesmo produto no mesmo depósito aparece duas vezes; some as quantidades; nada foi gravado', { details: { field: 'itens', reason: 'par_duplicado', indice } });
-    pares.add(chave);
-  });
+  // D-PROD-574: o mesmo produto no mesmo depósito pode vir em várias linhas; cada linha baixa em sequência e,
+  // se a soma passar do saldo, a operação inteira volta.
   return {
     empresa_id: c.empresa_id, operation_id: c.operation_id, motivo_id: motivoId, data_saida: dataSaida, observacao,
     centro_custo_id: idOpcional(c.centro_custo_id), centro_resultado_id: idOpcional(c.centro_resultado_id), itens,

@@ -15041,4 +15041,20 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `pwaLojaWindowsD573` (smoke, novo).
 - **Relatório:** [`PWA-MICROSOFT-STORE-REPORT.md`](./PWA-MICROSOFT-STORE-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-574 -->
+## D-PROD-574 — O mesmo produto no mesmo depósito em várias linhas da entrada, da saída e da transferência
+
+**Data:** 2026-12-14 · **Origem:** conferência da análise de estoque feita fora do repositório (itens E01–E13): só a trava do produto repetido (EST-01/EST-02) fazia sentido agora; o dono pediu o conserto · **Migration:** `20261223100000_estoque_linhas_repetidas` — CONTRACT que só tira 2 índices (aplicar só com o GO escrito do dono) · **Build novo do app:** não
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-574 (a `main` `3adbabf` indica `Próxima decisão: D-PROD-573`, mas a PR #672 reservou a D-PROD-573). O marcador passa a D-PROD-575. Conferir de novo antes do merge (regra A5). O número não está no `migration.sql`, só na entrada de `MIGRATIONS_CONTRACT_APROVADAS`.
+
+- **Decisão (1 — regra):** a entrada, a saída e a transferência de vários produtos aceitam o mesmo produto no mesmo depósito em mais de uma linha (por exemplo, dois lotes da mesma ureia na mesma nota). Sai a recusa `par_duplicado` do servidor (entrada e saída) e `produto_repetido` (transferência), e a mesma recusa das telas. Cada linha é aplicada em sequência pelo motor, com a trava do produto uma vez só; se a soma das linhas passa do saldo, a operação inteira volta e nada é gravado.
+- **Decisão (2 — banco):** saem os índices únicos `EntradaEstoqueItem_par_vigente_key` (parcial, só das linhas vigentes) e `SaidaEstoqueItem_par_key`. Fica só o único da `ordem` da linha. Nenhuma coluna, CHECK, FK ou dado muda.
+- **Decisão (3 — barreira):** é CONTRACT (a allowlist EXPAND não aceita `DROP INDEX`), com guarda `DO $$` pinada: timeouts, trava consultiva, as 2 tabelas e os 2 índices existem (senão aborta) e `LOCK TABLE … IN ACCESS EXCLUSIVE MODE`. `alter_antigas` são os 2 `DROP INDEX`. O runner só aplica com `MIGRATION_CONTRACT_AUTORIZADO=D-PROD-574`.
+- **Decisão (4 — editar e excluir):** a edição da saída não conta a linha irmã (mesmo produto e depósito, na mesma saída) como "registro depois". A exclusão da transferência de vários produtos desfaz os pares do mais recente para o mais antigo, para que um par irmão nunca conte como "registro depois"; o recibo segue na ordem do lançamento. A exclusão com recálculo já ignorava os movimentos do mesmo grupo.
+- **Fica como está:** o ajuste de inventário (uma contagem por produto e depósito), a regra do lote vencido (D-PROD-550) e a recusa do produto repetido no lançamento de atividade.
+- **Banco antigo:** com o servidor novo e o banco ainda com os índices, a linha repetida é recusada pelo banco (409), sem erro 500; nada muda para quem lança uma linha por produto.
+- **R14/R15/R16:** a mesma regra no app (iPhone e Android), no site no computador e no site no celular. Chega pela web, sem build novo do app. Nenhuma tela nova, nenhuma cor nova.
+- **Testes:** `backend/tests/estoqueEntradaLinhasRepetidas.test.mjs`, `backend/tests/estoqueSaidas.test.mjs` (D-PROD-574), `backend/tests/depositoCancelarTransferencia.test.mjs`, `tests/smoke/estoqueNovoMovimento.test.jsx`, `scripts/tests/deploy/premerge-migrate.test.mjs` (B74a a B74c) e `scripts/tests/deploy/migrations.test.mjs` (B40).
+- **Relatório:** [`MAIKE-ESTOQUE-LINHAS-REPETIDAS-D574-REPORT.md`](./MAIKE-ESTOQUE-LINHAS-REPETIDAS-D574-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-575 -->

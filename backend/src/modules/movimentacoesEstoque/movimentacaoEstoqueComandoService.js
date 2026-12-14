@@ -458,7 +458,7 @@ export const comandoTransferenciaEntreLocais = async (contexto, entrada) => {
  * D-PROD-421 — TRANSFERÊNCIA DE VÁRIOS PRODUTOS entre os mesmos dois depósitos, numa transação só (tudo ou nada) e um
  * recibo idempotente. Cada produto vira o par de sempre (Saída `transferencia_enviada` + Entrada
  * `transferencia_recebida`, pelo motor); todas as pernas levam o id do grupo em `lancamento_origem_id`, que faz delas
- * um documento na lista de Movimentos. Produtos repetidos são recusados (some a quantidade numa linha só).
+ * um documento na lista de Movimentos. O mesmo produto pode vir em várias linhas (D-PROD-574): cada linha é aplicada em sequência.
  * @param {{requestId: string, auth: any}} contexto
  * @param {Record<string, any>} entrada { operation_id, empresa_id, local_origem_id, local_destino_id, data_movimentacao?,
  *   observacoes?, itens: [{ produto_id, quantidade? | unidade_lancamento + quantidade_lancamento, lotes? }] }
@@ -485,13 +485,8 @@ export const comandoTransferenciaVarios = async (contexto, entrada) => {
     lotes: normalizarLotesEscolhidos(i?.lotes),
     unidade: unidadeDoCorpo(i ?? {}),
   }));
-  const vistos = new Set();
   for (const i of itens) {
     if (!i.produtoId) throw new AppError('REQUEST_VALIDATION_FAILED', 'Produto obrigatório', { details: { field: `itens[${i.linha}].produto_id`, reason: 'required', linha: i.linha } });
-    if (vistos.has(i.produtoId)) {
-      throw new AppError('REQUEST_VALIDATION_FAILED', 'O mesmo produto aparece em duas linhas: some as quantidades numa linha só', { details: { field: `itens[${i.linha}].produto_id`, reason: 'produto_repetido', linha: i.linha } });
-    }
-    vistos.add(i.produtoId);
   }
   const fingerprint = fingerprintDePayload({
     empresa_id: empresaId, local_origem_id: localOrigemId, local_destino_id: localDestinoId,

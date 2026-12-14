@@ -335,6 +335,10 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // lançada sem horas (as 3 leituras anuláveis e o CHECK das leituras trocado), mais 1 índice. Nenhuma coluna removida,
   // nenhuma tabela criada ou apagada, nenhum DML.
   '20261221100000_atividades_sem_areas': '07c88c1572ee3f20a470bc92963912126fced9b6224b4ecb7680e837129d7d1b',
+  // D-PROD-574: CONTRACT que só afrouxa (aplicar só com o GO escrito do proprietário) — saem os 2 índices únicos do par
+  // produto+depósito da linha da entrada e da saída, para o mesmo produto vir em várias linhas. Nenhuma coluna, tabela,
+  // constraint ou linha muda, nenhum DML.
+  '20261223100000_estoque_linhas_repetidas': 'd25ffc2ad9ade2ddb4c31e6716c484a21d7bcdff72b46317b3bab91bb39b2797',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
@@ -1174,6 +1178,19 @@ export const MIGRATIONS_CONTRACT_APROVADAS = Object.freeze({
       'ALTER TABLE "ApontamentoAtividadeMaquina" ALTER COLUMN "uso" DROP NOT NULL',
       'ALTER TABLE "ApontamentoAtividadeMaquina" DROP CONSTRAINT "ApontamentoAtividadeMaquina_leitura_check"',
       'ALTER TABLE "ApontamentoAtividadeMaquina" ADD CONSTRAINT "ApontamentoAtividadeMaquina_leitura_check" CHECK (("leitura_inicial" IS NULL AND "leitura_final" IS NULL AND "uso" IS NULL) OR ("leitura_inicial" IS NOT NULL AND "leitura_final" IS NOT NULL AND "leitura_inicial" >= 0 AND "leitura_final" > "leitura_inicial" AND "uso" = "leitura_final" - "leitura_inicial"))',
+    ]),
+  }),
+  // D-PROD-574: o mesmo produto no mesmo depósito em várias linhas da entrada e da saída. Sem DROP TABLE e sem resto:
+  // depois da guarda, EXATAMENTE os 2 DROP INDEX abaixo, nesta ordem (o índice do ajuste fica). A guarda só cita
+  // EntradaEstoqueItem e SaidaEstoqueItem.
+  '20261223100000_estoque_linhas_repetidas': Object.freeze({
+    decisao: 'D-PROD-574',
+    guarda_sha256: 'cc556632aaf38b2a3be598abd73ca6ed8ee6fad57ef0887c91d284c7d57aa115',
+    drop: Object.freeze([]),
+    literais_guarda: Object.freeze(['EntradaEstoqueItem', 'SaidaEstoqueItem']),
+    alter_antigas: Object.freeze([
+      'DROP INDEX "EntradaEstoqueItem_par_vigente_key"',
+      'DROP INDEX "SaidaEstoqueItem_par_key"',
     ]),
   }),
 });
