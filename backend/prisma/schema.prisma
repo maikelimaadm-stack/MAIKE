@@ -148,6 +148,7 @@ model Cliente {
   entradasEstoque              EntradaEstoque[]
   entradasEstoqueItens         EntradaEstoqueItem[]
   entradasEstoqueEventos       EntradaEstoqueEvento[]
+  entradasEstoqueDespesas      EntradaEstoqueDespesa[] // D-PROD-576
   motivosEntradaEstoque        MotivoEntradaEstoque[] // D-PROD-259
   motivosSaidaEstoque          MotivoSaidaEstoque[] // D-PROD-264
   saidasEstoque                SaidaEstoque[]
@@ -2067,6 +2068,7 @@ model Fornecedor {
   apontamentosMaoObra  ApontamentoAtividadeMaoObra[] // ATIVIDADES-E2
 
   entradasEstoque      EntradaEstoque[] // D-PROD-259
+  entradasEstoqueDespesas EntradaEstoqueDespesa[] // D-PROD-576
   @@unique([cliente_id, id])
   @@unique([cliente_id, numero_cadastro])
   @@index([cliente_id, empresa_id])
@@ -3929,6 +3931,7 @@ model EntradaEstoque {
   empresa Empresa                 @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
   itens   EntradaEstoqueItem[]
   eventos EntradaEstoqueEvento[]
+  despesas EntradaEstoqueDespesa[] // D-PROD-576
   motivoCadastro  MotivoEntradaEstoque? @relation(fields: [cliente_id, motivo_id], references: [cliente_id, id], onDelete: Restrict, map: "EntradaEstoque_motivo_id_fkey")
   fornecedor      Fornecedor?           @relation(fields: [cliente_id, fornecedor_id], references: [cliente_id, id], onDelete: Restrict, map: "EntradaEstoque_fornecedor_fkey")
   centroCusto     CentroCusto?          @relation(fields: [cliente_id, empresa_id, centro_custo_id], references: [cliente_id, empresa_id, id], onDelete: Restrict, map: "EntradaEstoque_centro_custo_fkey")
@@ -3985,6 +3988,9 @@ model EntradaEstoqueItem {
   custo_unitario          Decimal  @db.Decimal(18, 8)
   custo_kg                Decimal  @db.Decimal(18, 8)
   valor_total             Decimal  @db.Decimal(18, 4)
+  /// D-PROD-576: a parte das despesas da entrada (frete, seguro...) que coube à linha; nulo = nenhuma. O custo da camada
+  /// (`custo_kg`) é (`valor_total` + `custo_despesas`) ÷ `quantidade_estoque`.
+  custo_despesas          Decimal? @db.Decimal(18, 4)
   custo_zero              Boolean  @default(false)
   /// D-PROD-259: lote do fabricante e data de validade, informativos (não mudam saldo nem custo).
   lote_fabricante         String?   @db.VarChar(64)
@@ -4017,6 +4023,34 @@ model EntradaEstoqueItem {
 
 /// Histórico append-only (convenção do serviço + FKs Restrict; sem rota de UPDATE/DELETE).
 /// `tipo`: CONFIRMACAO | EDICAO | EXCLUSAO. `modo` (só EDICAO): METADADOS | SUBSTITUICAO.
+/// D-PROD-576 — as despesas VIGENTES da entrada do Estoque (frete, seguro, imposto, descarga, outra), na ordem, rateadas
+/// entre as linhas por VALOR ou por QUANTIDADE (`entradaEstoqueRegras.ratearDespesas`). A versão anterior fica no evento.
+model EntradaEstoqueDespesa {
+  id               String   @id @default(cuid())
+  cliente_id       String   @db.VarChar(64)
+  empresa_id       String   @db.VarChar(64)
+  entrada_id       String   @db.VarChar(64)
+  ordem            Int
+  /// FRETE | SEGURO | IMPOSTO | DESCARGA | OUTRA (CHECK).
+  tipo             String   @db.VarChar(16)
+  descricao        String?  @db.VarChar(120)
+  valor            Decimal  @db.Decimal(18, 4)
+  /// VALOR | QUANTIDADE (CHECK): o peso de cada linha no rateio.
+  criterio         String   @db.VarChar(16)
+  fornecedor_id    String?  @db.VarChar(64)
+  documento_numero String?  @db.VarChar(64)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  cliente    Cliente        @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  entrada    EntradaEstoque @relation(fields: [cliente_id, empresa_id, entrada_id], references: [cliente_id, empresa_id, id], onDelete: Restrict, map: "EntradaEstoqueDespesa_entrada_fkey")
+  fornecedor Fornecedor?    @relation(fields: [cliente_id, fornecedor_id], references: [cliente_id, id], onDelete: Restrict, map: "EntradaEstoqueDespesa_fornecedor_fkey")
+
+  @@unique([cliente_id, id])
+  @@unique([cliente_id, entrada_id, ordem])
+  @@index([cliente_id, fornecedor_id])
+}
+
 model EntradaEstoqueEvento {
   id                String   @id @default(cuid())
   cliente_id        String   @db.VarChar(64)

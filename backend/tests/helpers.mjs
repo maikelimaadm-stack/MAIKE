@@ -140,6 +140,7 @@ export const limparBanco = async () => {
   // D-PROD-158: o evento de retificação/exclusão referencia o documento (e o
   // documento novo) e o usuário (RESTRICT): sai antes deles.
   // D-PROD-257: a entrada de estoque referencia produto, local, camada e movimento (RESTRICT): sai antes deles.
+  await prisma.entradaEstoqueDespesa.deleteMany({}); // D-PROD-576
   await prisma.entradaEstoqueEvento.deleteMany({});
   await prisma.entradaEstoqueItem.deleteMany({});
   await prisma.entradaEstoque.deleteMany({});

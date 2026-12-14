@@ -339,6 +339,10 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // produto+depósito da linha da entrada e da saída, para o mesmo produto vir em várias linhas. Nenhuma coluna, tabela,
   // constraint ou linha muda, nenhum DML.
   '20261223100000_estoque_linhas_repetidas': 'd25ffc2ad9ade2ddb4c31e6716c484a21d7bcdff72b46317b3bab91bb39b2797',
+  // D-PROD-576: EXPAND (aplicar só com o GO escrito do proprietário) — o rateio de custo na entrada do Estoque: 1 tabela
+  // nova, "EntradaEstoqueDespesa", com RLS, 2 uniques e 1 índice tenant-first, 1 CHECK e FKs para o Cliente, a entrada e o
+  // Fornecedor; e 1 coluna anulável, sem DEFAULT, em tabela antiga ("EntradaEstoqueItem"."custo_despesas"). Nenhum DML.
+  '20261224100000_estoque_entrada_despesas': '549f1b949a613a9955d97409ec3adb50119ec3d39d66390504dc08cc3b278674',
   // D-PROD-575 (MAIKE-REBANHO-LOTES-01): EXPAND — tabela nova LoteOperacional (com RLS, índices tenant-first e CHECK
   // de nome não vazio) e 3 colunas anuláveis sem DEFAULT (Empresa.visualizacao_rebanho, PosicaoRebanho.lote_operacional_id
   // e CADANIMAIS.lote_operacional_id) com índices não-únicos e FKs compostas para LoteOperacional. Nenhum dado alterado.
@@ -346,6 +350,8 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
+  // D-PROD-576 (rateio de custo na entrada): RLS/REVOKE da tabela nova EntradaEstoqueDespesa (mesmo corpo, lista nova).
+  'ae31de9c1c5f3a4bff0adb9ef10410ea333651bade3fb343a5da0ba86c2d414b',
   // D-PROD-575 (MAIKE-REBANHO-LOTES-01): RLS/REVOKE da tabela nova LoteOperacional (mesmo corpo, lista nova).
   '3cc126f9bc255b9394ef978491ae3cb358edda068bdeb2258c9ef54f6726e5a4',
   // MAIKE-ID-GLOBAL: RLS/REVOKE da tabela nova registro_global (mesmo corpo, lista nova).

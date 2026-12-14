@@ -58,6 +58,14 @@ rollout pausado **D-PROD-41**)
 - Igual no app e no site (R14) e no iPhone e no Android (R15). Sem build novo.
 - Decisão: D-PROD-561. Relatório: [`MAIKE-ATIVIDADES-SEM-AREAS-VISUAL-D561-REPORT.md`](./MAIKE-ATIVIDADES-SEM-AREAS-VISUAL-D561-REPORT.md).
 
+## Missão ativa (2026-12-14) — MAIKE-ESTOQUE-ENTRADA-DESPESAS: rateio de frete, seguro, imposto e descarga no custo da entrada (D-PROD-576)
+
+- Branch `claude/estoque-entrada-rateio-despesas`. Só configuração: banco, servidor, testes e documentos.
+- **Migration `20261224100000_estoque_entrada_despesas`:** EXPAND com a tabela `EntradaEstoqueDespesa` e a coluna anulável `custo_despesas`. Aplicar só com o GO escrito do dono.
+- Despesas rateadas pelo valor ou pela quantidade das linhas; a fatura que chega depois recalcula o custo médio.
+- A tela vem numa PR visual separada. Igual no app e no site (R14) e no iPhone e no Android (R15). Sem build novo.
+- Decisão: D-PROD-576. Relatório: [`MAIKE-ESTOQUE-ENTRADA-DESPESAS-D576-REPORT.md`](./MAIKE-ESTOQUE-ENTRADA-DESPESAS-D576-REPORT.md).
+
 ## Missão ativa (2026-12-14) — MAIKE-ESTOQUE-LINHAS-REPETIDAS: o mesmo produto no mesmo depósito em várias linhas (D-PROD-574)
 
 - Branch `claude/estoque-entrada-linhas-repetidas`. Só configuração: banco, servidor, a regra das telas, testes e documentos.
