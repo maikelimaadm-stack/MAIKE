@@ -174,7 +174,7 @@ const COLUNAS_OK = [
   { table_name: 'ApontamentoAtividadeMaoObra', column_name: 'parceiro_id' },
   // MAIKE-ID-GLOBAL: o número de cada lançamento.
   { table_name: 'registro_global', column_name: 'id_global' },
-  // D-PROD-573 (MAIKE-REBANHO-LOTES-01): lote operacional independente da categoria e do identificador.
+  // D-PROD-575 (MAIKE-REBANHO-LOTES-01): lote operacional independente da categoria e do identificador.
   { table_name: 'LoteOperacional', column_name: 'nome_normalizado' },
   { table_name: 'PosicaoRebanho', column_name: 'lote_operacional_id' },
   { table_name: 'CADANIMAIS', column_name: 'lote_operacional_id' },

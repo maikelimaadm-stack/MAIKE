@@ -183,7 +183,7 @@ describe('D-PROD-264 — criar: baixa pelo motor a custo médio', () => {
     assert.equal(await estoqueAtual(x.ureia), 20);
   });
 
-  test('recusas do corpo: data futura, motivo inativo/de outro cliente, centro inativo, par duplicado, quantidade zero → 422; número no JSON e cliente_id → 400', async () => {
+  test('recusas do corpo: data futura, motivo inativo/de outro cliente, centro inativo, quantidade zero → 422; número no JSON e cliente_id → 400', async () => {
     const x = await cenario();
     await entrar(x, x.ureia, '100', '3');
     const futura = '2099-01-01';
@@ -194,11 +194,6 @@ describe('D-PROD-264 — criar: baixa pelo motor a custo médio', () => {
     assert.equal(razao(await sair(x, { motivo_id: y.mot.Perda })), 'motivo_inexistente');
     const cc = await prisma().centroCusto.create({ data: { cliente_id: x.c, empresa_id: x.e.id, numero: '9', nome: 'Velho', ativo: false } });
     assert.equal(razao(await sair(x, { centro_custo_id: cc.id })), 'centro_custo_inativo');
-    const dup = await chamar('POST', '/estoque/saidas', x.token, corpoSaida(x, { itens: [
-      { produto_id: x.ureia.id, local_estoque_id: x.galpao.id, unidade: 'KG', quantidade: '1' },
-      { produto_id: x.ureia.id, local_estoque_id: x.galpao.id, unidade: 'KG', quantidade: '2' },
-    ] }));
-    assert.deepEqual([dup.statusCode, razao(dup)], [422, 'par_duplicado']);
     assert.equal((await sair(x, {}, { quantidade: '0' })).statusCode, 422);
     assert.equal((await sair(x, {}, { quantidade: 5 })).statusCode, 400);
     assert.equal((await sair(x, { cliente_id: 'outro' })).statusCode, 400);
@@ -394,6 +389,43 @@ describe('D-PROD-264 — permissão: a ação `saida` da tela sup-estoque', () =
       empresa_id: x.e.id, operation_id: `op-${randomUUID()}`, motivo_id: x.compra, data_entrada: hoje(),
       itens: [{ produto_id: x.ureia.id, local_estoque_id: x.galpao.id, unidade: 'KG', quantidade: '1', custo_unitario: '1' }],
     })).statusCode, 403);
+  });
+});
+
+describe('D-PROD-574 — o mesmo produto no mesmo depósito em várias linhas da saída', () => {
+  const linha = (x, quantidade) => ({ produto_id: x.ureia.id, local_estoque_id: x.galpao.id, unidade: 'KG', quantidade });
+
+  test('duas linhas da Ureia no Galpão: 201, um movimento por linha, nada somado; editar com três linhas e excluir; reconciliação limpa', async () => {
+    const x = await cenario();
+    await entrar(x, x.ureia, '100', '3');
+    const r = await chamar('POST', '/estoque/saidas', x.token, corpoSaida(x, { itens: [linha(x, '10'), linha(x, '25')] }));
+    assert.equal(r.statusCode, 201, r.body);
+    const s = r.json();
+    assert.deepEqual(s.itens.map((i) => [i.ordem, Number(i.quantidade)]), [[1, 10], [2, 25]]);
+    assert.equal(new Set(s.itens.map((i) => i.movimentacao_estoque_id)).size, 2, 'um movimento por linha');
+    assert.equal(await estoqueAtual(x.ureia), 65);
+    const ed = await chamar('PATCH', `/estoque/saidas/${s.id}`, x.token, {
+      ...corpoSaida(x, { itens: [linha(x, '5'), linha(x, '5'), linha(x, '20')] }), versao: s.versao, motivo_edicao: 'pesagem refeita', operation_id: `ed-${randomUUID()}`,
+    });
+    assert.equal(ed.statusCode, 200, ed.body);
+    assert.equal(await estoqueAtual(x.ureia), 70);
+    await reconciliacaoLimpa(x);
+    const ex = await excluirSaida(x, ed.json());
+    assert.equal(ex.statusCode, 200, ex.body);
+    assert.equal(await estoqueAtual(x.ureia), 100);
+    await reconciliacaoLimpa(x);
+  });
+
+  test('a soma das linhas passa do saldo: a saída inteira é recusada e nada é gravado', async () => {
+    const x = await cenario();
+    await entrar(x, x.ureia, '100', '3');
+    const antes = await prisma().movimentacaoEstoque.count({ where: { cliente_id: x.c } });
+    const r = await chamar('POST', '/estoque/saidas', x.token, corpoSaida(x, { itens: [linha(x, '60'), linha(x, '60')] }));
+    assert.equal(r.statusCode >= 400 && r.statusCode < 500, true, r.body);
+    assert.equal(await estoqueAtual(x.ureia), 100);
+    assert.equal(await prisma().movimentacaoEstoque.count({ where: { cliente_id: x.c } }), antes);
+    assert.equal(await prisma().saidaEstoque.count({ where: { cliente_id: x.c } }), 0);
+    await reconciliacaoLimpa(x);
   });
 });
 

@@ -26,3 +26,9 @@ Missão: deixar o site `www.makgestao.com` instalável como PWA e pronto para em
 - Política de privacidade publicada (`/privacidade`) e URL de suporte.
 - Conta de desenvolvedor da Microsoft e os valores `Identity Name`, `Publisher` e `Publisher display name` do Partner Center para o PWABuilder.
 - Depois do merge e do deploy, rodar a análise do PWABuilder em `https://www.makgestao.com`.
+
+## D-PROD-573 — ícone grande e capturas no manifesto
+- `public/brand/mak-gestao-icon-1024.png` entra no manifesto (fonte nítida para os blocos do Windows).
+- `screenshots` no manifesto: quatro telas do celular (Início, Mapa Geral, Lançamentos financeiros, Entrada de animais), dados de demonstração, em WebP 660 × 1434.
+- Teste `tests/smoke/pwaLojaWindowsD573.test.js` confere campos, ícones, capturas e arquivos.
+- Fica fora do código: reservar o nome e copiar `Package ID`, `Publisher ID` e `Publisher display name` no Partner Center; gerar o pacote no PWABuilder com `https://www.makgestao.com`; ficha da loja, classificação etária, preço e envio.

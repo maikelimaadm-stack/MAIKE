@@ -300,7 +300,8 @@ const posteriorIgnorando = async (tx, cli, empresaId, item, ignorar) => {
  * depois dela (entrada, saída, transferência de/para, estorno). Lida sob a trava do produto. "Depois" é
  * fail-closed por dois critérios, qualquer um recusa: o número sequencial do movimento (atribuído sob a
  * mesma trava do produto, logo na ordem real) maior que o da saída, ou o instante de criação igual ou
- * posterior. As outras linhas da mesma saída são de outro par produto × depósito (UNIQUE), nunca casam.
+ * posterior. D-PROD-574: o mesmo produto no mesmo depósito pode vir em várias linhas da mesma saída; os movimentos das
+ * linhas irmãs são desfeitos na mesma operação e nunca contam como "depois" umas das outras.
  *
  * D-PROD-271: depois de uma edição com substituição, o estorno de uma linha SUBSTITUÍDA desta mesma saída nasce na
  * mesma transação e ANTES (número menor) da linha nova; ele só desfaz uma perna anterior à linha vigente e nunca é
@@ -318,9 +319,13 @@ const estornosSubstituidos = async (tx, cli, empresaId, saidaId) =>
 const exigirNadaDepois = async (tx, cli, empresaId, saidaId, itens, acao = 'a exclusão') => {
   const substituidos = await estornosSubstituidos(tx, cli, empresaId, saidaId);
   for (const item of itens) {
+    const irmas = itens
+      .filter((o) => o !== item && o.produto_id === item.produto_id && o.local_estoque_id === item.local_estoque_id)
+      .map((o) => o.movimentacao_estoque_id);
+    const ignorar = [...substituidos, ...irmas];
     // D-PROD-268: a consulta mora no helper compartilhado do motor (mesmo SQL, mesmo critério, sem pares neutros).
-    const depois = substituidos.length
-      ? await posteriorIgnorando(tx, cli, empresaId, item, substituidos)
+    const depois = ignorar.length
+      ? await posteriorIgnorando(tx, cli, empresaId, item, ignorar)
       : await buscarMovimentoPosteriorA(tx, cli, { empresaId, movimentoId: item.movimentacao_estoque_id, produtoId: item.produto_id, localId: item.local_estoque_id });
     if (depois) throw movimentoPosterior({ item_ordem: item.ordem, produto_id: item.produto_id, local_estoque_id: item.local_estoque_id, movimento_numero: depois.numero_movimentacao }, acao);
   }
@@ -515,7 +520,7 @@ const substituir = async (tx, contexto, e) => {
     estornos.push(r.movimento.id);
   }
   // As linhas antigas saem INTEIRAS para o evento (com o id do estorno) e são apagadas: sem colunas de revisão,
-  // as UNIQUE (ordem; produto × depósito) não deixam a versão nova conviver com elas.
+  // a UNIQUE da ordem não deixa a versão nova conviver com elas.
   const substituidas = linhasAtuais.map((l, indice) => ({ ...l, movimentacao_estorno_id: estornos[indice] }));
   const apagadas = await tx.saidaEstoqueItem.deleteMany({ where: { cliente_id: cli, saida_id: e.id, id: { in: vigentes.map((i) => i.id) } } });
   if (apagadas.count !== vigentes.length) throw versaoConflito();

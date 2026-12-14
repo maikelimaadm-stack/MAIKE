@@ -134,6 +134,8 @@ test('AB-05 runner: conferência reprovada → NÃO migra; aprovada → migra; r
       { migration_name: '20261220100000_estoque_custo_oito_casas', checksum: 'x', finished_at: new Date(), rolled_back_at: null },
       // D-PROD-560: a vigésima sétima CONTRACT (o lançamento sem áreas e a máquina sem horas, aditiva), B39 em migrations.test.mjs.
       { migration_name: '20261221100000_atividades_sem_areas', checksum: 'x', finished_at: new Date(), rolled_back_at: null },
+      // D-PROD-574: a vigésima oitava CONTRACT (o mesmo produto no mesmo depósito em várias linhas, só afrouxa), B40 em migrations.test.mjs.
+      { migration_name: '20261223100000_estoque_linhas_repetidas', checksum: 'x', finished_at: new Date(), rolled_back_at: null },
     ],
     log: () => {},
     erro: () => {},

@@ -3966,9 +3966,8 @@ model MotivoEntradaEstoque {
   @@index([cliente_id, ativo])
 }
 
-/// Linha versionada por intervalo de revisão (`revisao_fim` nula = vigente). Índice único
-/// parcial `EntradaEstoqueItem_par_vigente_key` (cliente_id, entrada_id, produto_id,
-/// local_estoque_id) WHERE revisao_fim IS NULL vive só na migration (o Prisma não o modela).
+/// Linha versionada por intervalo de revisão (`revisao_fim` nula = vigente). O mesmo produto
+/// no mesmo depósito pode vir em várias linhas (D-PROD-574: o índice parcial do par saiu).
 model EntradaEstoqueItem {
   id                      String   @id @default(cuid())
   cliente_id              String   @db.VarChar(64)
@@ -4133,7 +4132,6 @@ model SaidaEstoqueItem {
 
   @@unique([cliente_id, id])
   @@unique([cliente_id, saida_id, ordem], map: "SaidaEstoqueItem_linha_key")
-  @@unique([cliente_id, saida_id, produto_id, local_estoque_id], map: "SaidaEstoqueItem_par_key")
   @@unique([cliente_id, movimentacao_estoque_id])
   @@unique([cliente_id, movimentacao_estorno_id])
   @@index([cliente_id, produto_id])

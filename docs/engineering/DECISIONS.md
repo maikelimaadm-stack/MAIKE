@@ -15030,16 +15030,43 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Regra:** cada envio novo à loja depois de uma versão aprovada sobe o `MARKETING_VERSION`.
 - **R14/R15/R16:** nada de tela muda. **Precisa de build novo do iOS** (é o próprio envio).
 
-## D-PROD-573 — Lote Operacional independente da categoria e do identificador (R14, R15, R16, R17)
+## D-PROD-573 — Manifesto do site completo para o pacote da loja do Windows (R14, R15)
 
-> **Numeração:** a PR #671 nasceu como D-PROD-571, mas a `main` `3adbabf` já usa D-PROD-571 (folhas e sessão do iPhone, #669) e D-PROD-572 (iOS 1.0.1, #670). Renumerada para D-PROD-573 ao atualizar com a `main`. O marcador passa a D-PROD-574.
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-573 (marcador da `main` `3adbabf`). O marcador passa a D-PROD-574. Conferir de novo antes do merge (regra A5).
 
-**Data:** 2026-12-14 · **Missão:** `MAIKE-REBANHO-LOTES-01` (R0 + R1) · **Migration:** `20261222100000_lote_operacional_independente` (EXPAND pura, 109ª; RLS em `LoteOperacional`, 3 colunas anuláveis sem DEFAULT em tabelas antigas; zero alteração de dados) · **Build novo do app:** **não** (só React, CSS e backend; nenhum arquivo nativo Swift/Kotlin mudou)
+- **Contexto:** o dono vai publicar o site como app na loja do Windows, com o pacote gerado a partir do manifesto (PWA). O manifesto, o service worker e a página sem internet já estavam no ar desde o relatório `PWA-MICROSOFT-STORE-REPORT.md`; faltavam o ícone grande e as capturas de tela.
+- **Decisão:** `public/brand/mak-gestao-icon-1024.png` (o mesmo ícone do app do iPhone, em 1024 × 1024) entra no manifesto, para o pacote gerar os blocos do Windows nítidos. O manifesto ganha `screenshots` com as quatro telas do celular já usadas na loja da Apple (dados de demonstração), em `public/brand/capturas/*.webp` (660 × 1434). O resto do manifesto não muda.
+- **Ao mudar o manifesto depois:** nome, ícones ou atalhos novos pedem pacote novo e novo envio à loja do Windows; HTML, CSS, JS e service worker não.
+- **R14/R15/R16:** o manifesto só vale no site; o app do Android e do iPhone não o leem. Nenhuma tela muda. **Não precisa de build novo do iOS.**
+- **Testes:** `pwaLojaWindowsD573` (smoke, novo).
+- **Relatório:** [`PWA-MICROSOFT-STORE-REPORT.md`](./PWA-MICROSOFT-STORE-REPORT.md).
+
+## D-PROD-574 — O mesmo produto no mesmo depósito em várias linhas da entrada, da saída e da transferência
+
+**Data:** 2026-12-14 · **Origem:** conferência da análise de estoque feita fora do repositório (itens E01–E13): só a trava do produto repetido (EST-01/EST-02) fazia sentido agora; o dono pediu o conserto · **Migration:** `20261223100000_estoque_linhas_repetidas` — CONTRACT que só tira 2 índices (aplicar só com o GO escrito do dono) · **Build novo do app:** não
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-574 (a `main` `3adbabf` indica `Próxima decisão: D-PROD-573`, mas a PR #672 reservou a D-PROD-573). O marcador passa a D-PROD-575. Conferir de novo antes do merge (regra A5). O número não está no `migration.sql`, só na entrada de `MIGRATIONS_CONTRACT_APROVADAS`.
+
+- **Decisão (1 — regra):** a entrada, a saída e a transferência de vários produtos aceitam o mesmo produto no mesmo depósito em mais de uma linha (por exemplo, dois lotes da mesma ureia na mesma nota). Sai a recusa `par_duplicado` do servidor (entrada e saída) e `produto_repetido` (transferência), e a mesma recusa das telas. Cada linha é aplicada em sequência pelo motor, com a trava do produto uma vez só; se a soma das linhas passa do saldo, a operação inteira volta e nada é gravado.
+- **Decisão (2 — banco):** saem os índices únicos `EntradaEstoqueItem_par_vigente_key` (parcial, só das linhas vigentes) e `SaidaEstoqueItem_par_key`. Fica só o único da `ordem` da linha. Nenhuma coluna, CHECK, FK ou dado muda.
+- **Decisão (3 — barreira):** é CONTRACT (a allowlist EXPAND não aceita `DROP INDEX`), com guarda `DO $$` pinada: timeouts, trava consultiva, as 2 tabelas e os 2 índices existem (senão aborta) e `LOCK TABLE … IN ACCESS EXCLUSIVE MODE`. `alter_antigas` são os 2 `DROP INDEX`. O runner só aplica com `MIGRATION_CONTRACT_AUTORIZADO=D-PROD-574`.
+- **Decisão (4 — editar e excluir):** a edição da saída não conta a linha irmã (mesmo produto e depósito, na mesma saída) como "registro depois". A exclusão da transferência de vários produtos desfaz os pares do mais recente para o mais antigo, para que um par irmão nunca conte como "registro depois"; o recibo segue na ordem do lançamento. A exclusão com recálculo já ignorava os movimentos do mesmo grupo.
+- **Fica como está:** o ajuste de inventário (uma contagem por produto e depósito), a regra do lote vencido (D-PROD-550) e a recusa do produto repetido no lançamento de atividade.
+- **Banco antigo:** com o servidor novo e o banco ainda com os índices, a linha repetida é recusada pelo banco (409), sem erro 500; nada muda para quem lança uma linha por produto.
+- **R14/R15/R16:** a mesma regra no app (iPhone e Android), no site no computador e no site no celular. Chega pela web, sem build novo do app. Nenhuma tela nova, nenhuma cor nova.
+- **Testes:** `backend/tests/estoqueEntradaLinhasRepetidas.test.mjs`, `backend/tests/estoqueSaidas.test.mjs` (D-PROD-574), `backend/tests/depositoCancelarTransferencia.test.mjs`, `tests/smoke/estoqueNovoMovimento.test.jsx`, `scripts/tests/deploy/premerge-migrate.test.mjs` (B74a a B74c) e `scripts/tests/deploy/migrations.test.mjs` (B40).
+- **Relatório:** [`MAIKE-ESTOQUE-LINHAS-REPETIDAS-D574-REPORT.md`](./MAIKE-ESTOQUE-LINHAS-REPETIDAS-D574-REPORT.md).
+
+## D-PROD-575 — Lote Operacional independente da categoria e do identificador (R14, R15, R16, R17)
+
+> **Numeração:** a PR #671 nasceu como D-PROD-571, mas a `main` `3adbabf` já usava D-PROD-571 (folhas e sessão do iPhone, #669) e D-PROD-572 (iOS 1.0.1, #670); passou a D-PROD-573. Ao atualizar de novo com a `main` `d0451a6`, a D-PROD-573 já era do manifesto da loja do Windows (#672) e a D-PROD-574 das linhas repetidas do estoque (#673), por isso ficou **D-PROD-575**. A pasta da migration passou de `20261222100000_lote_operacional_independente` para `20261224100000_lote_operacional_independente`, para vir depois de `20261223100000_estoque_linhas_repetidas` (já aplicada em produção); o `migration.sql` não mudou e o checksum continua `253883ec…b431fe`. O marcador passa a D-PROD-576.
+
+**Data:** 2026-12-14 · **Missão:** `MAIKE-REBANHO-LOTES-01` (R0 + R1) · **Migration:** `20261224100000_lote_operacional_independente` (EXPAND pura, 110ª, depois de `20261223100000_estoque_linhas_repetidas`; RLS em `LoteOperacional`, 3 colunas anuláveis sem DEFAULT em tabelas antigas; zero alteração de dados) · **Build novo do app:** **não** (só React, CSS e backend; nenhum arquivo nativo Swift/Kotlin mudou)
 
 - **Decisão (1) — dimensão independente no ledger único:** `LoteOperacional` (por `cliente_id` + `empresa_id`, nome único normalizado por fazenda) passa a ser dimensão operacional opcional (`lote_operacional_id` anulável em `PosicaoRebanho` e `CADANIMAIS`) sobre o mesmo ledger (`PosicaoRebanho` + `EventoRebanho`). Não possui saldo próprio (`gate:rebanho-ssot` regra `REBANHO-LOTE-OPERACIONAL`).
 - **Decisão (2) — comandos transacionais e ordem de travas:** `POST /rebanho/comandos/lote-operacional` (online-only, idempotente por `operation_id`, `escopo: 'pasto' | 'fazenda'`, `modo_categorias: 'todas' | 'selecionadas'`, CAS por posição `esperado_saldos` obrigatório em `fazenda`, `categorias_manejo_selecionadas` e `confirmar_lote_existente_id`) e `GET /rebanho/lotes-operacionais` (com `updated_after` incremental). A trava de `LoteOperacional` ocorre **após** `travarAreas → travarCochosDasAreas → travarPosicoes` e usa `FOR NO KEY UPDATE` (evitando deadlock com FKs e demais comandos do ledger).
 - **Decisão (3) — histórico, cancelamento e identidade:** `Renomeação de Lote` (`sem_movimento_cabecas: true`) retorna `409 REBANHO_LOTE_RENOMEACAO_NAO_CANCELAVEL` em cancelamento/exclusão; `Alteração de Lote` e `Atribuição de Lote` usam eventos de movimento canceláveis/excluíveis. `identificador_desde` é preservado na reatribuição/mudança de categoria (`min(dest, src)` quando o destino já tem marcação). Mudança de categoria parcial sem `lotes_selecionados` quando há mais de um lote operacional na mesma categoria do pasto é recusada fail-closed (`409 REBANHO_LOTE_SELECAO_OBRIGATORIA`).
 - **Decisão (4) — visualização e UX:** `Empresa.visualizacao_rebanho` (`'por_lote' | 'por_categoria' | 'por_identificador'`, padrão `'por_lote'`, `PATCH /empresas/:id/visualizacao-rebanho` só administrador, auditado). Formulário `RenomearLoteForm` com prévia quantitativa exata e `FormularioLote` com seleção/criação de lote operacional (bloqueada offline apenas quando nomeado; "Sem lote" segue offline).
-- **Testes:** `tests/smoke/rebanhoLoteOperacional.test.jsx`, `backend/tests/rebanhoLoteOperacional.test.mjs`, `scripts/tests/gates/rebanho-ssot.test.mjs`, `scripts/tests/deploy/premerge-migrate.test.mjs` (`B74a/b/c`) e `scripts/tests/deploy/preflight-schema.test.mjs`.
+- **Testes:** `tests/smoke/rebanhoLoteOperacional.test.jsx`, `backend/tests/rebanhoLoteOperacional.test.mjs`, `scripts/tests/gates/rebanho-ssot.test.mjs`, `scripts/tests/deploy/premerge-migrate.test.mjs` (`B75a/b/c`) e `scripts/tests/deploy/preflight-schema.test.mjs`.
 
-<!-- Próxima decisão: D-PROD-574 -->
+<!-- Próxima decisão: D-PROD-576 -->
