@@ -27,13 +27,29 @@ export const nomeDaCategoria = (l) => String(l?.categoria_manejo_nome ?? "").tri
  * @param {(lote: any) => boolean} [filtro]
  */
 export function agruparPorCategoria(lotes, filtro = (_lote) => true) {
-  /** @type {Record<string, { chave: string, nome: string, categoria: string, categoriaManejoId: string|null, sexo: string|null, lotes: any[], total: number }>} */
-  const g = {};
-  for (const l of lotes || []) {
-    if (!l || !filtro(l)) continue;
+  const filtrados = (lotes || []).filter((l) => Boolean(l) && filtro(l));
+  // MAIKE-REBANHO-LOTES-01-R1: se a mesma categoria existir em >1 lote operacional distinto no pasto
+  // (ex.: LOTE 13 e LOTE 14 com GARROTE), separa as linhas por lote para seleção inequívoca sem alterar o caso simples.
+  /** @type {Map<string, Set<string>>} */
+  const lotesPorCat = new Map();
+  for (const l of filtrados) {
     const cm = l.categoria_manejo_id ? String(l.categoria_manejo_id) : null;
-    const chave = cm ? `cm:${cm}` : `cat:${l.categoria || "SEM CATEGORIA"}`;
-    (g[chave] ||= { chave, nome: nomeDaCategoria(l), categoria: l.categoria || "SEM CATEGORIA", categoriaManejoId: cm, sexo: l.sexo || null, lotes: [], total: 0 }).lotes.push(l);
+    const base = cm ? `cm:${cm}` : `cat:${l.categoria || "SEM CATEGORIA"}`;
+    const loteOp = String(l.lote_operacional_id ?? "").trim();
+    if (!lotesPorCat.has(base)) lotesPorCat.set(base, new Set());
+    lotesPorCat.get(base)?.add(loteOp);
+  }
+  /** @type {Record<string, { chave: string, nome: string, categoria: string, categoriaManejoId: string|null, loteOperacionalId: string|null, sexo: string|null, lotes: any[], total: number }>} */
+  const g = {};
+  for (const l of filtrados) {
+    const cm = l.categoria_manejo_id ? String(l.categoria_manejo_id) : null;
+    const base = cm ? `cm:${cm}` : `cat:${l.categoria || "SEM CATEGORIA"}`;
+    const separaLote = (lotesPorCat.get(base)?.size ?? 0) > 1;
+    const loteOpId = String(l.lote_operacional_id ?? "").trim() || null;
+    const loteOpNome = loteOpId ? (String(l.lote_operacional_nome ?? "").trim() || "Lote") : "Sem lote";
+    const chave = separaLote ? `${base}|lote:${loteOpId ?? ""}` : base;
+    const nome = separaLote ? `${nomeDaCategoria(l)} · ${loteOpNome}` : nomeDaCategoria(l);
+    (g[chave] ||= { chave, nome, categoria: l.categoria || "SEM CATEGORIA", categoriaManejoId: cm, loteOperacionalId: loteOpId, sexo: l.sexo || null, lotes: [], total: 0 }).lotes.push(l);
     g[chave].total += Number(l.quantidade_cabecas) || 0;
   }
   return Object.values(g).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
@@ -58,15 +74,43 @@ export const mesmaFaixaParcial = (grupos, quantidade) => {
 };
 
 /**
- * Card com a data (ícone de calendário) e, embaixo, o que vier em `children`.
- * @param {{ rotulo: string, value: string, onChange: (v: string) => void, children?: React.ReactNode }} props
+ * Menor data de entrada/ocupação entre os lotes (AAAA-MM-DD), para bloquear no calendário
+ * datas anteriores à presença dos animais no pasto.
+ * @param {any[]} lotes
+ * @returns {string | undefined}
  */
-export function CardData({ rotulo, value, onChange, children }) {
+export function minDataDosLotes(lotes) {
+  const datas = [];
+  for (const l of lotes || []) {
+    if (!l) continue;
+    // `l.data_entrada` no modelo pasto×categoria é a data de entrada neste pasto (`ocupacao`),
+    // que pode ser posterior à `origens[].data_entrada` (entrada na fazenda).
+    if (typeof l.data_entrada === "string" && /^\d{4}-\d{2}-\d{2}/.test(l.data_entrada)) {
+      datas.push(l.data_entrada.slice(0, 10));
+      continue;
+    }
+    const origens = Array.isArray(l.origens) ? l.origens : [];
+    for (const o of origens) {
+      if (typeof o?.data_entrada === "string" && /^\d{4}-\d{2}-\d{2}/.test(o.data_entrada)) {
+        datas.push(o.data_entrada.slice(0, 10));
+      }
+    }
+  }
+  if (!datas.length) return undefined;
+  datas.sort();
+  return datas[0];
+}
+
+/**
+ * Card com a data (ícone de calendário) e, embaixo, o que vier em `children`.
+ * @param {{ rotulo: string, value: string, onChange: (v: string) => void, min?: string, max?: string, children?: React.ReactNode }} props
+ */
+export function CardData({ rotulo, value, onChange, min = undefined, max = undefined, children }) {
   return (
     <section className="mk-mv__card">
       <div className="mk-mv__data">
         <LancField label={rotulo} required>
-          <B1DatePicker value={value} onChange={onChange} className={LL_CTL} required />
+          <B1DatePicker value={value} onChange={onChange} min={min} max={max} className={LL_CTL} required />
         </LancField>
       </div>
       {children}

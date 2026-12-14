@@ -41,10 +41,16 @@ export const identificadorDoGrupo = (g) => aparado(g?.identificador_sigla).toUpp
  * Chave do grupo no pasto (sem a categoria de manejo, que o servidor pode escolher sozinho). Sem ponto: vai dentro do
  * caminho da referência ao resultado (`grupos.<chave>`), que o motor separa por pontos.
  * @param {unknown} areaId
- * @param {{ categoria?: unknown, sexo?: unknown, identificador_sigla?: unknown, identificador_nome?: unknown }} molde
+ * @param {{ categoria?: unknown, sexo?: unknown, identificador_sigla?: unknown, identificador_nome?: unknown, lote_operacional_id?: unknown }} molde
  */
 export const chaveDoGrupo = (areaId, molde) =>
-  encodeURIComponent([aparado(areaId), normalizar(molde?.categoria), normalizar(molde?.sexo), identificadorDoGrupo(molde)].join('|')).replace(
+  encodeURIComponent([
+    aparado(areaId),
+    normalizar(molde?.categoria),
+    normalizar(molde?.sexo),
+    identificadorDoGrupo(molde),
+    aparado(molde?.lote_operacional_id),
+  ].join('|')).replace(
     /\./g,
     '%2E'
   );
@@ -143,6 +149,8 @@ const nomeDoGrupo = (g) => {
 /** O molde do grupo (o que o destino herda). @param {any} g */
 const moldeDe = (g) => ({
   empresa_id: g.empresa_id ?? null,
+  lote_operacional_id: g.lote_operacional_id ?? null,
+  lote_operacional_nome: g.lote_operacional_nome ?? null,
   categoria: g.categoria ?? null,
   sexo: g.sexo ?? null,
   categoria_manejo_id: g.categoria_manejo_id ?? null,
@@ -310,9 +318,10 @@ export const aplicarManejosNoAparelho = (grupos, manejos, { referencia }) => {
         mexidos.add(g);
       }
     } else if (payload?.comando === 'manejo' && corpo.tipo === 'Mudança de Categoria') {
+      const so = Array.isArray(corpo.lotes_selecionados) && corpo.lotes_selecionados.length ? new Set(corpo.lotes_selecionados.map(String)) : null;
       for (const linha of Array.isArray(corpo.linhas) ? corpo.linhas : []) {
         let faltam = Math.max(0, Math.floor(Number(linha?.quantidade) || 0));
-        for (const de of daCategoriaNoPasto(corpo.area_id, linha?.categoria_atual)) {
+        for (const de of daCategoriaNoPasto(corpo.area_id, linha?.categoria_atual, so)) {
           if (faltam <= 0) break;
           const molde = {
             ...moldeDe(de),

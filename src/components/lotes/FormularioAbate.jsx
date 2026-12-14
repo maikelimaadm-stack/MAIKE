@@ -4,7 +4,7 @@ import { getTodayLocalDate } from "../utils/pecuariaUtils";
 import { LancLoteForm, LancLoteRodape, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
 import B1Select from "@/components/cadastro/base1/B1Select";
 import LancField from "@/components/cadastro/base1/LancField";
-import { agruparPorCategoria, idsDosGrupos, mesmaFaixaParcial, CardData, LinhaCategoria, Resumo, CardObservacoes, positivo } from "@/components/lotes/LancLotePadrao";
+import { agruparPorCategoria, idsDosGrupos, mesmaFaixaParcial, minDataDosLotes, CardData, LinhaCategoria, Resumo, CardObservacoes, positivo } from "@/components/lotes/LancLotePadrao";
 import { notifyWarning } from "@/lib/maikeNotify";
 
 /** Campo flutuante Base1 (rótulo dentro) — D-PROD-88. */
@@ -21,6 +21,7 @@ const pedeNome = (d) => d === "Frigorífico" || d === "Açougue" || d === "Venda
  */
 export default function FormularioAbate({ lote, onSubmit, onCancel, enviando = false }) {
   const grupos = agruparPorCategoria(Array.isArray(lote) ? lote : [lote]);
+  const minData = minDataDosLotes(grupos.flatMap((g) => g.lotes));
   const [data, setData] = useState(getTodayLocalDate());
   const [destino, setDestino] = useState("");
   const [destinoNome, setDestinoNome] = useState("");
@@ -59,7 +60,7 @@ export default function FormularioAbate({ lote, onSubmit, onCancel, enviando = f
 
   return (
     <LancLoteForm onSubmit={handleSubmit}>
-      <CardData rotulo="Data do Abate" value={data} onChange={setData}>
+      <CardData rotulo="Data do Abate" value={data} onChange={setData} min={minData}>
         <div className="mk-lt__mais">
           <FL label="Destino">
             <B1Select value={destino} onChange={(e) => setDestino(e.target.value)} className={LL_CTL}>

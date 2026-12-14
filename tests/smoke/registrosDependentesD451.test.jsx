@@ -37,6 +37,7 @@ const DEPENDENTES = [
   "src/components/pastagem/FormularioMedicaoForragem.jsx",
   "src/components/lotes/IdentificadorGrupoForm.jsx",
   "src/components/lotes/EditarInformacaoPosicaoForm.jsx",
+  "src/components/lotes/RenomearLoteForm.jsx",
 ];
 
 describe("R1 — registros dependentes no cartão dos lançamentos de lote", () => {

@@ -43,15 +43,24 @@ describe("D-PROD-434", () => {
     expect(onSubmit.mock.calls[0][0].linhas[0]).toMatchObject({ categoria: "Boi 25 a 36 meses", quantidade: 30, peso_vivo_total: 16200, peso_carcaca_total: 8700 });
   });
 
-  it("LP3 Nascimento: sexo e mãe em botões; só matrizes viram opção de mãe", async () => {
+  it("LP3 Nascimento: permite lançar machos e fêmeas juntos; só matrizes viram opção de mãe", async () => {
     const onSubmit = vi.fn();
     render(<FormularioNascimento lote={LOTES} onSubmit={onSubmit} onCancel={vi.fn()} />);
     expect(screen.queryByRole("radio", { name: "Boi 25 a 36 meses" })).toBeNull();
-    fireEvent.click(screen.getByRole("radio", { name: "Fêmea" }));
-    fireEvent.change(screen.getByLabelText(/^Quantidade/), { target: { value: "12" } });
+    fireEvent.change(screen.getByLabelText("Qtd. Machos"), { target: { value: "5" } });
+    fireEvent.change(screen.getByLabelText("Qtd. Fêmeas"), { target: { value: "12" } });
     enviar();
-    await waitFor(() => expect(screen.getByRole("radio", { name: "Fêmea" })).toBeTruthy());
     await waitFor(() => expect(onSubmit).toHaveBeenCalled());
-    expect(onSubmit.mock.calls[0][0].linhas).toEqual([{ categoria_mae: "Vaca + 36 meses", quantidade: 12, sexo: "Fêmea", peso_medio: null }]);
+    expect(onSubmit.mock.calls[0][0].linhas).toEqual([
+      { categoria_mae: "Vaca + 36 meses", quantidade: 5, sexo: "Macho", peso_medio: null },
+      { categoria_mae: "Vaca + 36 meses", quantidade: 12, sexo: "Fêmea", peso_medio: null },
+    ]);
+  });
+
+  it("minDataDosLotes prioriza a data de entrada no pasto (data_entrada) sobre origens[].data_entrada", async () => {
+    const { minDataDosLotes } = await import("@/components/lotes/LancLotePadrao");
+    expect(minDataDosLotes([{ data_entrada: "2026-11-10", origens: [{ data_entrada: "2026-11-05" }] }])).toBe("2026-11-10");
+    expect(minDataDosLotes([{ origens: [{ data_entrada: "2026-11-05" }] }])).toBe("2026-11-05");
+    expect(minDataDosLotes([{ id: "1" }])).toBeUndefined();
   });
 });

@@ -92,6 +92,9 @@ export const cancelar = async (contexto, id, entrada) => {
       executar: async () => {
         const mov = await buscarMovimento(tx, auth.clienteId, id, true);
         if (!mov) throw erroNaoEncontrado();
+        if (mov.dados?.tipo === 'Renomeação de Lote' || mov.dados?.efeito_servidor?.sem_movimento_cabecas === true) {
+          throw recusa('REBANHO_LOTE_RENOMEACAO_NAO_CANCELAVEL', 'renomeação de lote não altera saldos e não pode ser cancelada; para voltar ao nome anterior, use Renomear lote', { movimentacao_id: mov.id });
+        }
         // PR174-R5: só o ledger desfaz manejo; movimento legado nunca é revertido.
         if (!ehMovimentoDoLedger(mov)) await recusarCancelamentoLegado(tx, auth.clienteId, mov);
         // R2E-P1 (D-PROD-107): cancela o EVENTO e revalida a linha do tempo.
@@ -122,6 +125,9 @@ export const elegibilidade = async (contexto, id) => {
     const mov = await buscarMovimento(tx, auth.clienteId, id, false);
     if (!mov) throw erroNaoEncontrado();
     const recusado = (erro) => ({ elegivel: false, codigo: erro.code, motivo: erro.message, detalhes: erro.details ?? null, requer_administrador: true, pode_cancelar: podeCancelar });
+    if (mov.dados?.tipo === 'Renomeação de Lote' || mov.dados?.efeito_servidor?.sem_movimento_cabecas === true) {
+      return recusado(recusa('REBANHO_LOTE_RENOMEACAO_NAO_CANCELAVEL', 'renomeação de lote não altera saldos e não pode ser cancelada; para voltar ao nome anterior, use Renomear lote', { movimentacao_id: mov.id }));
+    }
     if (!ehMovimentoDoLedger(mov)) {
       try {
         await recusarCancelamentoLegado(tx, auth.clienteId, mov);

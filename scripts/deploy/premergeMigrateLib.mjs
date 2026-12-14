@@ -312,9 +312,15 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // MAIKE-SITUACAO-CAPIM: EXPAND — 3 colunas anuláveis, sem DEFAULT, no CADCULTURAS (o crescimento do capim verde, mais
   // ou menos e seco: crescimento_aguas, crescimento_transicao e crescimento_seca). Nenhum ALTER COLUMN, CHECK, DROP ou DML.
   '20261216100000_cultura_situacao': '5a26f37b341f6ded351624e4dec182ba69f16ab9a5a1be011ffcf867d2808596',
+  // MAIKE-REBANHO-LOTES-01: EXPAND — tabela nova LoteOperacional (com RLS, índices tenant-first e CHECK
+  // de nome não vazio) e 3 colunas anuláveis sem DEFAULT (Empresa.visualizacao_rebanho, PosicaoRebanho.lote_operacional_id
+  // e CADANIMAIS.lote_operacional_id) com índices não-únicos e FKs compostas para LoteOperacional. Nenhum dado alterado.
+  '20261217100000_lote_operacional_independente': '253883ec2c75720a9df0d3fc136b1619536ced1e940841a23da53a0d48b431fe',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
+  // MAIKE-REBANHO-LOTES-01: RLS/REVOKE da tabela nova LoteOperacional (mesmo corpo, lista nova).
+  '3cc126f9bc255b9394ef978491ae3cb358edda068bdeb2258c9ef54f6726e5a4',
   // ATIVIDADES-E2 (Máquina e mão de obra no lançamento): RLS/REVOKE das 2 tabelas novas (mesmo corpo, lista nova).
   '2b0c5a1b086f7434286ab5763c3362ca84d413581f03fd1da20bcbca41e292cf',
   // ATIVIDADES-E1 (Produtos na atividade): RLS/REVOKE das 3 tabelas novas de produtos (mesmo corpo, lista nova).

@@ -13,7 +13,7 @@
  */
 
 import { runProviderCall, assertArgument } from '../_core/normalizeApiError.js';
-import { empresaPort, configurarFusoHorarioNativo } from './empresaNativePort.js';
+import { empresaPort, configurarFusoHorarioNativo, configurarVisualizacaoRebanhoNativo } from './empresaNativePort.js';
 import { projetarPayloadEmpresa } from '@/services/empresaWritePayload.js';
 
 const RESOURCE = 'Empresa';
@@ -81,6 +81,20 @@ export const configurarFusoHorarioEmpresa = async (id, dados) => {
   assertArgument(isPlainObject(dados) && isNonEmptyString(dados.fuso_horario), 'dados', contexto);
   const corpo = { fuso_horario: dados.fuso_horario.trim(), ...(isNonEmptyString(dados.motivo) ? { motivo: dados.motivo.trim() } : {}) };
   return runProviderCall(() => configurarFusoHorarioNativo(id, corpo), { ...contexto, details: { id } });
+};
+
+/**
+ * MAIKE-REBANHO-LOTES-01: configura a preferência visual do rebanho no mapa da fazenda (só administrador; online).
+ * @param {string} id
+ * @param {{visualizacao_rebanho: string}} dados
+ * @returns {Promise<object>}
+ */
+export const configurarVisualizacaoRebanhoEmpresa = async (id, dados) => {
+  const contexto = { operation: 'configurarVisualizacaoRebanho', resource: RESOURCE };
+  assertArgument(isNonEmptyString(id), 'id', contexto);
+  assertArgument(isPlainObject(dados) && isNonEmptyString(dados.visualizacao_rebanho), 'dados', contexto);
+  const corpo = { visualizacao_rebanho: dados.visualizacao_rebanho.trim().toLowerCase() };
+  return runProviderCall(() => configurarVisualizacaoRebanhoNativo(id, corpo), { ...contexto, details: { id } });
 };
 
 /**

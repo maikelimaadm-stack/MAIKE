@@ -6,7 +6,7 @@ import ToggleSwitch from "@/components/common/ToggleSwitch";
 import LancField from "@/components/cadastro/base1/LancField";
 import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
 import { notifyWarning } from "@/lib/maikeNotify";
-import { agruparPorCategoria } from "@/components/lotes/LancLotePadrao";
+import { agruparPorCategoria, minDataDosLotes } from "@/components/lotes/LancLotePadrao";
 
 /** Campo flutuante Base1 (rótulo dentro) — D-PROD-88. */
 const FL = LancField;
@@ -77,7 +77,7 @@ export default function FormularioPesagem({ lote, onSubmit, onCancel }) {
       <section className="mk-mv__card">
         <div className="mk-mv__data">
           <FL label="Data da Pesagem" required>
-            <B1DatePicker value={data} onChange={setData} className={LL_CTL} required />
+            <B1DatePicker value={data} onChange={setData} min={minDataDosLotes(Array.isArray(lote) ? lote : [lote])} className={LL_CTL} required />
           </FL>
         </div>
         <label className="mk-pes__todos">

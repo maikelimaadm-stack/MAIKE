@@ -40,6 +40,7 @@ const ORDEM_DE_LIMPEZA = [
   'partidaRebanho',
   'eventoRebanho',
   'posicaoRebanho',
+  'loteOperacional',
   'rebanhoLedgerAtivacao',
   'auditLog',
   'registroAnexo',
@@ -194,6 +195,8 @@ export const limparBanco = async () => {
   // D-PROD-216 — AreaPastagem aponta para CADCULTURAS (FK composta, Restrict) e a
   // cultura sai antes da área na ordem abaixo: o vínculo é desfeito primeiro.
   await prisma.areaPastagem.updateMany({ where: { cultura_id: { not: null } }, data: { cultura_id: null } });
+  // MAIKE-REBANHO-LOTES-01 — EntradaAnimais referencia LoteOperacional (FK composta, Restrict) e sai depois de Empresa.
+  await prisma.entradaAnimais.updateMany({ where: { lote_operacional_id: { not: null } }, data: { lote_operacional_id: null } });
   for (const model of ORDEM_DE_LIMPEZA) {
     await prisma[model].deleteMany({});
   }

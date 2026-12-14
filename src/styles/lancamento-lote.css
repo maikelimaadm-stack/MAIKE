@@ -34,7 +34,7 @@
 
 .mk-ll-dlg__titulo:not(#mk-padrao) {
   overflow: hidden;
-  font-size: 15px;
+  font-size: var(--ds-t-secao, 16px);
   font-weight: 600;
   line-height: 1.25;
   color: var(--mkq-1f2937, var(--ds-texto-forte));
@@ -1302,7 +1302,7 @@
 
 /* D-PROD-432: Mover Lotes — cards brancos com campos cinza (padrão do app), ícones lucide, escolha de pasto por setor. */
 .mk-mv__card { background: var(--ds-superficie); border: 1px solid var(--ds-linha); border-radius: 16px; padding: 12px; box-shadow: 0 1px 2px rgba(16, 24, 40, .04); }
-.mk-mv__card-tit { font-size: 12px; font-weight: 700; color: var(--ds-texto-2); margin: 0 2px 8px; }
+.mk-mv__card-tit { font-size: var(--ds-t-rotulo, 12px); font-weight: 700; color: var(--ds-texto-2); margin: 0 2px 8px; }
 .mk-mv__card--linha { display: flex; align-items: center; gap: 10px; }
 .mk-mv__rota { display: flex; gap: 10px; align-items: stretch; }
 .mk-mv__trilho { display: flex; flex-direction: column; align-items: center; width: 14px; padding: 20px 0; flex: none; color: var(--ds-texto-2); }
@@ -1313,9 +1313,9 @@
 .mk-mv__locais { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 .mk-mv__campo { position: relative; display: flex; flex-direction: column; justify-content: center; min-height: 52px; padding: 7px 40px 7px 12px; background: var(--ds-superficie-2); border: 0; border-radius: 10px; text-align: left; width: 100%; box-sizing: border-box; font: inherit; }
 .mk-mv__escolha { cursor: pointer; }
-.mk-mv__rotulo { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--ds-texto-2); }
+.mk-mv__rotulo { display: flex; align-items: center; gap: 4px; font-size: var(--ds-t-rotulo, 12px); color: var(--ds-texto-2); }
 .mk-mv__rotulo .req, .mk-mv__todos .req { color: var(--ds-erro); }
-.mk-mv__valor { font-size: 14px; color: var(--ds-texto-2); overflow-wrap: anywhere; }
+.mk-mv__valor { font-size: var(--ds-t-corpo, 14px); color: var(--ds-texto-2); overflow-wrap: anywhere; }
 .mk-mv__valor b { font-weight: 700; }
 .mk-mv__valor--ativo { color: var(--ds-texto); }
 .mk-mv__vazio { color: var(--ds-texto-3); }
@@ -1329,11 +1329,11 @@
 .mk-mv__cat .mk-mv__check:not(#mk-padrao):checked { background: var(--ds-acento); border-color: var(--ds-acento); }
 .mk-mv__cat .mk-mv__check:not(#mk-padrao):checked::after { content: ""; width: 9px; height: 5px; border-left: 2px solid #fff; border-bottom: 2px solid #fff; transform: rotate(-45deg) translate(1px, -1px); }
 .mk-mv__cat-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.mk-mv__cat-nome { font-size: 14px; font-weight: 600; color: var(--ds-texto); overflow-wrap: anywhere; line-height: 1.25; }
-.mk-mv__cat-sub { font-size: 13px; }
-.mk-mv__cat-total { font-size: 16px; font-weight: 700; color: var(--ds-texto); white-space: nowrap; }
+.mk-mv__cat-nome { font-size: var(--ds-t-corpo, 14px); font-weight: 600; color: var(--ds-texto); overflow-wrap: anywhere; line-height: 1.25; }
+.mk-mv__cat-sub { font-size: var(--ds-t-rotulo, 12px); }
+.mk-mv__cat-total { font-size: var(--ds-t-corpo, 14px); font-weight: 600; color: var(--ds-texto); white-space: nowrap; }
 .mk-mv__qtd { display: flex; align-items: center; gap: 8px; flex: none; }
-.mk-mv__qtd-ed, .mk-mv__qtd-max { width: 64px; height: 42px; border-radius: 10px; font-size: 17px; text-align: center; box-sizing: border-box; border: 0; }
+.mk-mv__qtd-ed, .mk-mv__qtd-max { width: 64px; height: 42px; border-radius: 10px; font-size: var(--ds-t-corpo, 14px); text-align: center; box-sizing: border-box; border: 0; }
 .mk-mv__qtd-ed { background: var(--ds-superficie-2); color: var(--ds-texto); font-weight: 700; -moz-appearance: textfield; }
 .mk-mv__qtd-ed:focus { outline: none; box-shadow: 0 0 0 2px var(--ds-acento-anel); }
 .mk-mv__qtd-ed::-webkit-outer-spin-button, .mk-mv__qtd-ed::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
@@ -1343,14 +1343,14 @@
 .mk-mv__resumo strong { color: var(--ds-texto); }
 /* Folha "Entrando em": pesquisa, setor (um só) e pastos — tamanhos de toque grandes. */
 .mk-mv__busca { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 14px; margin-bottom: 14px; background: var(--ds-superficie-2); border-radius: 12px; color: var(--ds-texto-3); }
-.mk-mv__busca input { flex: 1; min-width: 0; border: 0; background: transparent; outline: none; font-size: 16px; color: var(--ds-texto); }
+.mk-mv__busca input { flex: 1; min-width: 0; border: 0; background: transparent; outline: none; font-size: var(--ds-t-corpo, 14px); color: var(--ds-texto); }
 .mk-mv__busca button { border: 0; background: transparent; color: var(--ds-texto-2); padding: 4px; display: grid; }
 .mk-mv__setor-tit { font-size: 13px; font-weight: 700; color: var(--ds-texto-2); margin-bottom: 8px; }
 .mk-mv__setores { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 12px; scrollbar-width: none; }
 .mk-mv__setor { flex: none; height: 40px; padding: 0 16px; border-radius: 9999px; border: 0; background: var(--ds-superficie-2); font-size: 14px; font-weight: 600; color: var(--ds-texto-forte); white-space: nowrap; }
 .mk-mv__setor.is-on { background: #111827; color: #fff; }
 .mk-mv__pastos { display: flex; flex-direction: column; }
-.mk-mv__pasto { display: flex; align-items: center; justify-content: space-between; min-height: 56px; padding: 0 6px; border: 0; border-top: 1px solid var(--ds-borda-cartao); background: transparent; font-size: 16px; color: var(--ds-texto); text-align: left; }
+.mk-mv__pasto { display: flex; align-items: center; justify-content: space-between; min-height: 56px; padding: 0 6px; border: 0; border-top: 1px solid var(--ds-borda-cartao); background: transparent; font-size: var(--ds-t-corpo, 14px); color: var(--ds-texto); text-align: left; }
 .mk-mv__pasto.is-on { color: var(--ds-acento-texto); font-weight: 700; }
 .mk-mv__pastos-vazio { padding: 16px 6px; font-size: 14px; color: var(--ds-texto-3); }
 /* A folha é uma coluna flex com altura limitada: pesquisa e setores não encolhem (antes se sobrepunham); só a lista rola. */
@@ -1376,6 +1376,16 @@
 .mk-mv__setores { flex-wrap: nowrap; gap: 6px; -webkit-overflow-scrolling: touch; -ms-overflow-style: none; scrollbar-width: none; }
 .mk-mv__setores::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .mk-mv__setor { height: 32px; padding: 0 12px; font-size: 13px; }
+.mk-mv__setores-painel { display: flex; flex-wrap: nowrap; gap: 6px; padding: 4px 6px 8px; min-height: 0; border-bottom: 1px solid var(--ds-linha); margin-bottom: 4px; overflow-x: auto; scrollbar-width: none; }
+.mk-mv__setores-painel::-webkit-scrollbar { display: none; width: 0; height: 0; }
+.mk-mv__setores-painel .mk-mv__setor { height: 28px; padding: 0 10px; font-size: var(--ds-t-rotulo, 12px); cursor: pointer; }
+.mk-sel-pop.b1-lista-pop .b1-pq { display: flex; align-items: center; gap: 6px; height: 36px; min-height: 36px; margin: 2px 2px 6px; padding: 0 10px; border-radius: var(--ds-r-pill, 999px); border: 1px solid var(--ds-borda); background: var(--ds-superficie-suave); }
+.mk-sel-pop.b1-lista-pop .b1-pq:focus-within { background: var(--ds-superficie); border-color: var(--ds-acento); box-shadow: 0 0 0 2px var(--ds-acento-anel); }
+.mk-sel-pop.b1-lista-pop .b1-pq__in { flex: 1 1 auto; min-width: 0; width: 100%; height: 100%; border: 0; background: transparent; outline: none; font-size: var(--ds-t-botao, 13px); color: var(--ds-texto); }
+.mk-sel-pop.b1-lista-pop .b1-pq__in::placeholder { color: var(--ds-texto-3); opacity: 1; }
+.mk-sel-pop.b1-lista-pop .b1-pq__btn { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 24px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--ds-texto-2); cursor: pointer; }
+.mk-sel-pop.b1-lista-pop .mk-sel-lista { max-height: 240px; overflow-y: auto; overscroll-behavior: contain; padding: 2px; }
+.mk-sel-pop.b1-lista-pop .mk-sel-op { font-size: var(--ds-t-botao, 13px); min-height: 34px; padding: 6px 10px; }
 .mk-mv__setor-tit { margin-bottom: 6px; }
 /* Letra da lista igual à dos filtros de setor. */
 .mk-mv__pastos .mk-mv__pasto { font-size: 13px; font-weight: 600; min-height: 48px; }
@@ -1411,7 +1421,7 @@
 .mk-lt__cartao .mk-ll__seg-op.is-on:not(#mk-padrao) { background: var(--ds-acento); color: var(--ds-acento-sobre); }
 .mk-lt__cartao .mk-ll__aviso:not(#mk-padrao) { box-shadow: none; }
 /* D-PROD-451: o − e o + do contador de dias com largura própria (antes encolhiam e viravam "−.."). */
-.mk-lt__contador-bt:not(#mk-padrao) { flex: none; width: 36px; min-width: 36px; height: 32px; padding: 0; border-radius: 9999px; background: var(--ds-superficie-3); color: var(--ds-texto); font-size: 18px; line-height: 1; text-overflow: clip; overflow: visible; }
+.mk-lt__contador-bt:not(#mk-padrao) { flex: none; width: 36px; min-width: 36px; height: 32px; padding: 0; border-radius: 9999px; background: var(--ds-superficie-3); color: var(--ds-texto); font-size: var(--ds-t-secao, 16px); line-height: 1; text-overflow: clip; overflow: visible; }
 .mk-lt__contador-bt:not(#mk-padrao):disabled { opacity: .4; cursor: not-allowed; }
 /* D-PROD-451: dados só de leitura dentro do cartão (rótulo cinza, valor escuro). */
 .mk-lt__dados { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 12px; margin: 0 2px; font-size: 13px; }

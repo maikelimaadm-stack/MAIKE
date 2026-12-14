@@ -32,11 +32,22 @@ export const identificadorNormalizado = (p) => {
 };
 
 /**
- * Chave do grupo: `["pc", categoria normalizada, sexo normalizado, categoria_manejo_id, identificador]`.
- * @param {{categoria?: string|null, sexo?: string|null, categoria_manejo_id?: string|null, identificador_sigla?: string|null, identificador_nome?: string|null}} molde
+ * Chave do grupo (D-PROD-400 + D-PROD-508):
+ *  - Sem lote operacional: `["pc", categoria, sexo, categoria_manejo_id, identificador]` (5 itens — 100% compatível com posições existentes).
+ *  - Com lote operacional: `["pc", categoria, sexo, categoria_manejo_id, identificador, lote_operacional_id]` (6 itens — nunca colide com Sem lote nem com outro lote).
+ * @param {{categoria?: string|null, sexo?: string|null, categoria_manejo_id?: string|null, identificador_sigla?: string|null, identificador_nome?: string|null, lote_operacional_id?: string|null}} molde
  */
-export const chaveDoGrupo = (molde) =>
-  JSON.stringify([PREFIXO_CHAVE_GRUPO, normal(molde?.categoria) || null, normal(molde?.sexo) || null, molde?.categoria_manejo_id ?? null, identificadorNormalizado(molde)]);
+export const chaveDoGrupo = (molde) => {
+  const loteId = aparado(molde?.lote_operacional_id) || null;
+  const base = [
+    PREFIXO_CHAVE_GRUPO,
+    normal(molde?.categoria) || null,
+    normal(molde?.sexo) || null,
+    molde?.categoria_manejo_id ?? null,
+    identificadorNormalizado(molde),
+  ];
+  return JSON.stringify(loteId ? [...base, loteId] : base);
+};
 
 /** A chave é de uma posição do modelo novo (grupo)? */
 export const ehChaveDoGrupo = (chave) => typeof chave === 'string' && chave.startsWith(`["${PREFIXO_CHAVE_GRUPO}",`);
@@ -70,23 +81,32 @@ export const nomeDoGrupo = (areaNome, molde) => {
  * @param {string} empresaId
  * @param {string} areaId
  * @param {{categoria?: string|null, sexo?: string|null, categoria_manejo_id?: string|null, categoria_manejo_nome?: string|null,
- *   identificador_nome?: string|null, identificador_sigla?: string|null, identificador_cor?: string|null}} molde
- * @param {{areaNome?: string|null, dia?: string|null}} [opcoes] `areaNome` evita reler a área; `dia` (AAAA-MM-DD) do fato
+ *   identificador_nome?: string|null, identificador_sigla?: string|null, identificador_cor?: string|null, lote_operacional_id?: string|null}} molde
+ * @param {{areaNome?: string|null, dia?: string|null, identificadorDesde?: Date|string|null}} [opcoes] `areaNome` evita reler a área; `dia` (AAAA-MM-DD) do fato; `identificadorDesde` preserva data original em reatribuição de lote/mudança de categoria
  * @returns {Promise<{posicao: any, criada: boolean}>}
  */
-export const posicaoDoGrupo = async (tx, clienteId, empresaId, areaId, molde, { areaNome = null, dia = null } = {}) => {
+export const posicaoDoGrupo = async (tx, clienteId, empresaId, areaId, molde, { areaNome = null, dia = null, identificadorDesde = null } = {}) => {
   const chave = chaveDoGrupo(molde);
+  const loteId = aparado(molde?.lote_operacional_id) || null;
+  const diaPreservado = identificadorDesde instanceof Date
+    ? diaDoBanco(identificadorDesde)
+    : (typeof identificadorDesde === 'string' && identificadorDesde.trim() ? identificadorDesde.trim().slice(0, 10) : null);
+  const diaIdentificador = diaPreservado ?? dia;
   const existente = await tx.posicaoRebanho.findUnique({
     where: { cliente_id_empresa_id_area_id_chave_identidade: { cliente_id: clienteId, empresa_id: empresaId, area_id: areaId, chave_identidade: chave } },
   });
   if (existente) {
-    // Etapa 4 (decisão de 2026-12-01): o grupo com identificador que volta a receber cabeças depois de vazio (ou que
-    // ainda não tinha a data) passa a ter o identificador desde o dia deste fato; grupo com cabeças mantém a data.
-    const reinicia = identificadorNormalizado(molde) && dia && (existente.quantidade_cabecas === 0 || !existente.identificador_desde);
-    if (!reinicia) return { posicao: existente, criada: false };
+    // Etapa 4 (decisão de 2026-12-01) + MAIKE-REBANHO-LOTES-01-R1:
+    // - grupo vazio (ou sem data) recebe `diaIdentificador` (preservando a data de origem quando vier de reatribuição);
+    // - grupo já ocupado com mesmo identificador e `diaPreservado` anterior conserva a data mais antiga (nunca mascara quarentena antiga como recente).
+    const ident = identificadorNormalizado(molde);
+    const diaExistente = existente.identificador_desde ? diaDoBanco(existente.identificador_desde) : null;
+    const reinicia = ident && diaIdentificador && (existente.quantidade_cabecas === 0 || !diaExistente);
+    const antecipa = ident && diaPreservado && diaExistente && existente.quantidade_cabecas > 0 && diaPreservado < diaExistente;
+    if (!reinicia && !antecipa) return { posicao: existente, criada: false };
     const atualizada = await tx.posicaoRebanho.update({
       where: { cliente_id_id: { cliente_id: clienteId, id: existente.id } },
-      data: { identificador_desde: comoData(dia) },
+      data: { identificador_desde: comoData(antecipa ? diaPreservado : diaIdentificador) },
     });
     return { posicao: atualizada, criada: false };
   }
@@ -97,6 +117,7 @@ export const posicaoDoGrupo = async (tx, clienteId, empresaId, areaId, molde, { 
       cliente_id: clienteId,
       empresa_id: empresaId,
       area_id: areaId,
+      lote_operacional_id: loteId,
       chave_identidade: chave,
       nome: nomeDoGrupo(nomeArea, molde),
       categoria: molde.categoria ?? null,
@@ -109,7 +130,7 @@ export const posicaoDoGrupo = async (tx, clienteId, empresaId, areaId, molde, { 
       identificador_nome: ident ? (aparado(molde.identificador_nome).toUpperCase() || null) : null,
       identificador_sigla: ident ? (aparado(molde.identificador_sigla).toUpperCase() || null) : null,
       identificador_cor: ident ? molde.identificador_cor ?? null : null,
-      identificador_desde: ident && dia ? comoData(dia) : null,
+      identificador_desde: ident && diaIdentificador ? comoData(diaIdentificador) : null,
     },
   });
   return { posicao: criada, criada: true };
@@ -127,6 +148,7 @@ export const moldeDoGrupo = (p, sobrescritas = {}) => ({
   identificador_nome: p.identificador_nome ?? null,
   identificador_sigla: p.identificador_sigla ?? null,
   identificador_cor: p.identificador_cor ?? null,
+  lote_operacional_id: p.lote_operacional_id ?? null,
   ...sobrescritas,
 });
 
@@ -142,9 +164,9 @@ export const moldeDoGrupo = (p, sobrescritas = {}) => ({
  * calcula e passa em `extras`. Cada item leva `modelo: 'pasto_categoria'` e `identificador_desde` (AAAA-MM-DD ou null).
  * D-PROD-438: e `fator_consumo` (4 casas, ou null = 1,00 e "ainda não aprendeu") com `fator_consumo_aprendido`.
  * @param {any} p
- * @param {{areaNome?: string|null, origens?: OrigemPublica[], data_entrada?: string|null, sistema_produtivo?: string|null}} [extras]
+ * @param {{areaNome?: string|null, loteNome?: string|null, origens?: OrigemPublica[], data_entrada?: string|null, sistema_produtivo?: string|null}} [extras]
  */
-export const comoPosicaoPublicaGrupo = (p, { areaNome = null, origens = [], data_entrada = null, sistema_produtivo = null } = {}) => ({
+export const comoPosicaoPublicaGrupo = (p, { areaNome = null, loteNome = null, origens = [], data_entrada = null, sistema_produtivo = null } = {}) => ({
   id: p.id,
   // Em cada item: o app guarda os itens soltos e perde a marca do topo da resposta.
   modelo: MODELO_PASTO_CATEGORIA,
@@ -152,6 +174,8 @@ export const comoPosicaoPublicaGrupo = (p, { areaNome = null, origens = [], data
   __posicao: true,
   empresa_id: p.empresa_id,
   lote_entrada_id: null,
+  lote_operacional_id: p.lote_operacional_id ?? null,
+  lote_operacional_nome: p.lote_operacional_id ? (loteNome ?? p.loteOperacional?.nome ?? null) : null,
   origem: null,
   linhagem: [],
   nome: p.nome,

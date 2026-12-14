@@ -118,6 +118,8 @@ export default function PainelPasto({
       areas: Array.isArray(dados?.areas) ? dados.areas : [],
       // MAIKE-UA-FORRAGEM: plano de pastejo do pasto (massa de hoje, dias de pastejo, saída prevista).
       plano: dados?.plano ?? null,
+      // MAIKE-REBANHO-LOTES-01: organização visual do rebanho configurada para a fazenda.
+      visualizacaoRebanho: dados?.visualizacaoRebanho ?? "por_lote",
     }),
     [dados, modelo, setorNome],
   );

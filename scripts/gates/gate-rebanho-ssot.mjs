@@ -66,6 +66,19 @@
  *                          (`ativarEmpresaNova`); ou se o cadastro da entrada deixa
  *                          de passar por `registrarEntrada` (que recusa sem a
  *                          ativação).
+ *  REBANHO-LOTE-OPERACIONAL   MAIKE-REBANHO-LOTES-01: o lote operacional é dimensão independente
+ *                          do mesmo ledger único (nunca saldo independente).
+ *                          Falha se `LoteOperacional` perder a unique
+ *                          `[cliente_id, empresa_id, nome_normalizado]` ou ganhar
+ *                          coluna de saldo; se `PosicaoRebanho` perder
+ *                          `lote_operacional_id`; se `chaveDoGrupo` ou
+ *                          `moldeDoGrupo` perderem `lote_operacional_id`; se
+ *                          algum arquivo fora de `rebanhoLedgerLoteOperacional.js`
+ *                          escrever em `LoteOperacional`; se qualquer arquivo
+ *                          editar `PosicaoRebanho.lote_operacional_id` in-place
+ *                          sem partidas; ou se o motor de lote operacional perder
+ *                          idempotência, trava da empresa, `inserirPartidasComOrigem`
+ *                          ou sincronização de cochos.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -234,8 +247,9 @@ if (existsSync(join(ROOT, SERVICO_LEDGER))) {
 
 // D-PROD-413 — etapa 3C: não existe fazenda sem ledger nem saldo/nome no cabeçalho da entrada.
 const SCHEMA_PRISMA = 'backend/prisma/schema.prisma';
+const lerSchema = () => ler(SCHEMA_PRISMA).replace(/\r\n/g, '\n');
 if (existsSync(join(ROOT, SCHEMA_PRISMA))) {
-  const schema = ler(SCHEMA_PRISMA);
+  const schema = lerSchema();
   const corpo = schema.match(/\nmodel EntradaAnimais \{([\s\S]*?)\n\}/)?.[1] ?? '';
   if (!corpo) falha('P413-SEM-FAZENDA-SEM-LEDGER', `${SCHEMA_PRISMA} sem o model EntradaAnimais`);
   const colunas = corpo.split('\n').map((l) => l.replace(/\/\/.*$/, '').trim().split(/\s+/)[0]).filter(Boolean);
@@ -252,7 +266,7 @@ if (existsSync(join(ROOT, SCHEMA_PRISMA))) {
 // D-PROD-415 — etapa 3D: as colunas da entrada com os nomes do plano; os nomes antigos só vivem na janela de
 // compatibilidade da API (`nomesDaEntrada.js`), e a resposta da entrada passa por ela.
 if (existsSync(join(ROOT, SCHEMA_PRISMA))) {
-  const corpo = ler(SCHEMA_PRISMA).match(/\nmodel EntradaAnimais \{([\s\S]*?)\n\}/)?.[1] ?? '';
+  const corpo = lerSchema().match(/\nmodel EntradaAnimais \{([\s\S]*?)\n\}/)?.[1] ?? '';
   const colunas = corpo.split('\n').map((l) => l.replace(/\/\/.*$/, '').trim().split(/\s+/)[0]).filter(Boolean);
   for (const [antiga, nova] of [['numero_lote', 'numero_entrada'], ['motivo_entrada', 'tipo'], ['area_entrada_id', 'area_destino_id'], ['area_entrada_nome', 'area_destino_nome']]) {
     if (colunas.includes(antiga)) falha('P415-NOMES-DA-ENTRADA', `EntradaAnimais voltou a ter a coluna ${antiga} (o nome é ${nova})`);
@@ -291,8 +305,85 @@ if (existsSync(join(ROOT, SERVICO_LEDGER))) {
   }
 }
 
+// MAIKE-REBANHO-LOTES-01-R1 — Lote operacional independente sobre o mesmo ledger único.
+const MOTOR_LOTE_OP = `${LEDGER_DIR}/rebanhoLedgerLoteOperacional.js`;
+const GRUPO_LEDGER = `${LEDGER_DIR}/rebanhoLedgerGrupo.js`;
+if (existsSync(join(ROOT, SCHEMA_PRISMA))) {
+  const schema = lerSchema();
+  const loteOp = schema.match(/\nmodel LoteOperacional \{([\s\S]*?)\n\}/)?.[1] ?? '';
+  if (!loteOp) {
+    falha('REBANHO-LOTE-OPERACIONAL', `${SCHEMA_PRISMA} sem o model LoteOperacional`);
+  } else {
+    if (!/@@unique\(\[cliente_id, empresa_id, nome_normalizado\]\)/.test(loteOp)) {
+      falha('REBANHO-LOTE-OPERACIONAL', 'LoteOperacional sem @@unique([cliente_id, empresa_id, nome_normalizado])');
+    }
+    const colsLoteOp = loteOp.split('\n').map((l) => l.replace(/\/\/.*$/, '').trim().split(/\s+/)[0]).filter(Boolean);
+    for (const c of ['quantidade_cabecas', 'peso_medio_kg', 'saldo_cabecas', 'area_id', 'categoria']) {
+      if (colsLoteOp.includes(c)) falha('REBANHO-LOTE-OPERACIONAL', `LoteOperacional não pode carregar saldo/dimensão independente (${c})`);
+    }
+  }
+  const pos = schema.match(/\nmodel PosicaoRebanho \{([\s\S]*?)\n\}/)?.[1] ?? '';
+  const colsPos = pos.split('\n').map((l) => l.replace(/\/\/.*$/, '').trim().split(/\s+/)[0]).filter(Boolean);
+  if (!colsPos.includes('lote_operacional_id')) {
+    falha('REBANHO-LOTE-OPERACIONAL', 'PosicaoRebanho sem a coluna lote_operacional_id');
+  }
+}
+if (!existsSync(join(ROOT, GRUPO_LEDGER))) {
+  falha('REBANHO-LOTE-OPERACIONAL', `arquivo ausente: ${GRUPO_LEDGER}`);
+} else {
+  const src = semComentarios(ler(GRUPO_LEDGER));
+  const idxChave = src.search(/export const chaveDoGrupo =/);
+  const trechoChave = idxChave < 0 ? '' : src.slice(idxChave, idxChave + 500);
+  if (!/lote_operacional_id/.test(trechoChave)) {
+    falha('REBANHO-LOTE-OPERACIONAL', `${GRUPO_LEDGER}: chaveDoGrupo deixou de considerar lote_operacional_id`);
+  }
+  const idxMolde = src.search(/export const moldeDoGrupo =/);
+  const trechoMolde = idxMolde < 0 ? '' : src.slice(idxMolde, idxMolde + 500);
+  if (!/lote_operacional_id/.test(trechoMolde)) {
+    falha('REBANHO-LOTE-OPERACIONAL', `${GRUPO_LEDGER}: moldeDoGrupo deixou de preservar lote_operacional_id`);
+  }
+}
+for (const rel of arquivosJs('backend/src')) {
+  const src = semComentarios(ler(rel));
+  if (rel !== MOTOR_LOTE_OP) {
+    if (/\bloteOperacional\.(create|createMany|update|updateMany|upsert|delete|deleteMany)\s*\(|(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+"LoteOperacional"/i.test(src)) {
+      falha('REBANHO-LOTE-OPERACIONAL', `${rel} escreve em LoteOperacional fora de ${MOTOR_LOTE_OP}`);
+    }
+  }
+  if (/posicaoRebanho\.(update|updateMany)\s*\([^)]*lote_operacional_id/s.test(src)) {
+    falha('REBANHO-LOTE-OPERACIONAL', `${rel} altera PosicaoRebanho.lote_operacional_id in-place sem passar pelo ledger`);
+  }
+}
+if (!existsSync(join(ROOT, MOTOR_LOTE_OP))) {
+  falha('REBANHO-LOTE-OPERACIONAL', `motor ausente: ${MOTOR_LOTE_OP}`);
+} else {
+  const src = semComentarios(ler(MOTOR_LOTE_OP));
+  for (const [re, nome] of [
+    [/executarComIdempotencia\(tx,/, 'executarComIdempotencia'],
+    [/ativacaoTravadaDaEmpresa\(tx,/, 'ativacaoTravadaDaEmpresa'],
+    [/inserirPartidasComOrigem\(tx,/, 'inserirPartidasComOrigem'],
+    [/sincronizarCochosDasAreas\(tx,/, 'sincronizarCochosDasAreas'],
+  ]) {
+    if (!re.test(src)) falha('REBANHO-LOTE-OPERACIONAL', `${MOTOR_LOTE_OP} perdeu ${nome}`);
+  }
+  // Invariante de ordem de travas (D-PROD-440 + MAIKE-REBANHO-LOTES-01-R1):
+  // travarAreas → travarCochosDasAreas → travarPosicoes → LoteOperacional (FOR NO KEY UPDATE).
+  const idxExec = src.search(/export const executarLoteOperacional =/);
+  const corpoExec = idxExec < 0 ? '' : src.slice(idxExec);
+  const posAreas = corpoExec.search(/travarAreas\(/);
+  const posCochos = corpoExec.search(/travarCochosDasAreas\(/);
+  const posPos = corpoExec.search(/travarPosicoes\(/);
+  const posLoteLock = corpoExec.search(/FROM "LoteOperacional"[\s\S]*?FOR NO KEY UPDATE/);
+  if (posAreas < 0 || posCochos < posAreas || posPos < posCochos || posLoteLock < posPos) {
+    falha('REBANHO-LOTE-OPERACIONAL', `${MOTOR_LOTE_OP} violou a ordem canônica de travas (área → cocho → posição → LoteOperacional FOR NO KEY UPDATE)`);
+  }
+  if (/FROM "LoteOperacional"[\s\S]*?FOR UPDATE\b/.test(corpoExec)) {
+    falha('REBANHO-LOTE-OPERACIONAL', `${MOTOR_LOTE_OP} usa FOR UPDATE em LoteOperacional (conflita com FOR KEY SHARE de FKs; usar FOR NO KEY UPDATE)`);
+  }
+}
+
 if (falhas.length) {
-  console.error(`gate:rebanho-ssot — FALHOU (${falhas.length})\n  - ${falhas.join('\n  - ')}\n\nVer docs/engineering/DECISIONS.md (D-PROD-107, D-PROD-410, D-PROD-413, D-PROD-415).`);
+  console.error(`gate:rebanho-ssot — FALHOU (${falhas.length})\n  - ${falhas.join('\n  - ')}\n\nVer docs/engineering/DECISIONS.md (D-PROD-107, D-PROD-410, D-PROD-413, D-PROD-415, MAIKE-REBANHO-LOTES-01-R1).`);
   process.exit(1);
 }
-console.log(`gate:rebanho-ssot — PASSOU (${ledger.length} arquivo(s) do ledger; ${COMANDOS.length} comandos do mapa só pelo ledger; ${mapa.length} arquivo(s) do mapa sem escrita em Lote; um modelo só, toda partida com origem, toda fazenda no ledger)`);
+console.log(`gate:rebanho-ssot — PASSOU (${ledger.length} arquivo(s) do ledger; ${COMANDOS.length} comandos do mapa só pelo ledger; ${mapa.length} arquivo(s) do mapa sem escrita em Lote; um modelo só, toda partida com origem, toda fazenda no ledger, lote operacional no ledger único)`);

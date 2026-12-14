@@ -13,6 +13,7 @@
  * curva: nada de GMD inventado aqui.
  */
 import { uaPorCabeca } from '@/domain/pastagem/unidadeAnimal';
+import { SEM_LOTE_ROTULO } from '@/domain/rebanho/loteOperacional';
 
 /** Peso vivo de uma arroba viva (o mesmo `KG_POR_ARROBA` do servidor). */
 export const KG_POR_ARROBA = 30;
@@ -79,13 +80,14 @@ export const rotuloFazenda = (setor) => String(setor || "").replace(/^\s*fazenda
 
 /**
  * @typedef {{ nome: string, cabecas: number, pesoHoje: number|null, peso90: number|null }} LinhaCategoria
+ * @typedef {{ id: string|null, nome: string, cabecas: number, pesoHoje: number|null, peso90: number|null }} LinhaLoteOperacional
  * @typedef {{ id: string, nome: string, fazenda: string, cabecas: number, pesoHoje: number|null, hectares: number|null, uaHa: number|null }} LinhaPasto
  * @typedef {{
  *   fazendas: Array<{ id: string, rotulo: string }>,
  *   cabecas: number, cabecasSemPeso: number, cabecasSemProjecao: number,
  *   pesoMedioHoje: number|null, pesoMedio90: number|null,
  *   arrobasHoje: number|null, arrobasGanho90: number|null,
- *   categorias: LinhaCategoria[], pastos: LinhaPasto[],
+ *   categorias: LinhaCategoria[], lotes: LinhaLoteOperacional[], pastos: LinhaPasto[],
  * }} ResumoRebanho
  */
 
@@ -136,6 +138,8 @@ export function resumoDoRebanho({ posicoes, areas, categoriasManejo = [], hoje, 
   let kg90 = 0;
   /** @type {Map<string, { nome: string, idade: number|null, cab: number, cabPeso: number, kg: number, kg90: number }>} */
   const porCategoria = new Map();
+  /** @type {Map<string, { id: string|null, nome: string, semLote: boolean, cab: number, cabPeso: number, kg: number, kg90: number }>} */
+  const porLote = new Map();
   /** @type {Map<string, { id: string, nome: string, fazenda: string, ha: number|null, cab: number, cabPeso: number, kg: number, ua: number, cabUa: number }>} */
   const porPasto = new Map();
 
@@ -166,6 +170,20 @@ export function resumoDoRebanho({ posicoes, areas, categoriasManejo = [], hoje, 
       cat.kg90 += cab * /** @type {number} */ (peso90);
     }
     porCategoria.set(nomeCat, cat);
+
+    const loteId = typeof p.lote_operacional_id === "string" && p.lote_operacional_id.trim() ? p.lote_operacional_id.trim() : null;
+    const loteChave = loteId ?? "__sem_lote__";
+    const loteNome = loteId && typeof p.lote_operacional_nome === "string" && p.lote_operacional_nome.trim()
+      ? p.lote_operacional_nome.trim()
+      : SEM_LOTE_ROTULO;
+    const loteAgg = porLote.get(loteChave) || { id: loteId, nome: loteNome, semLote: !loteId, cab: 0, cabPeso: 0, kg: 0, kg90: 0 };
+    loteAgg.cab += cab;
+    if (pesoHoje !== null) {
+      loteAgg.cabPeso += cab;
+      loteAgg.kg += cab * pesoHoje;
+      loteAgg.kg90 += cab * /** @type {number} */ (peso90);
+    }
+    porLote.set(loteChave, loteAgg);
 
     const areaId = String(p.area_atual_id ?? p.area_id ?? "");
     const area = areaPorId.get(areaId);
@@ -215,6 +233,19 @@ export function resumoDoRebanho({ posicoes, areas, categoriasManejo = [], hoje, 
     }))
     .sort((a, b) => (b.uaHa ?? -1) - (a.uaHa ?? -1) || a.nome.localeCompare(b.nome, "pt-BR"));
 
+  const lotes = [...porLote.values()]
+    .sort((a, b) => {
+      if (a.semLote !== b.semLote) return a.semLote ? 1 : -1;
+      return a.nome.localeCompare(b.nome, "pt-BR", { numeric: true, sensitivity: "base" });
+    })
+    .map((l) => ({
+      id: l.id,
+      nome: l.nome,
+      cabecas: l.cab,
+      pesoHoje: l.cabPeso > 0 ? l.kg / l.cabPeso : null,
+      peso90: l.cabPeso > 0 ? l.kg90 / l.cabPeso : null,
+    }));
+
   return {
     fazendas,
     cabecas,
@@ -225,6 +256,7 @@ export function resumoDoRebanho({ posicoes, areas, categoriasManejo = [], hoje, 
     arrobasHoje: cabComPeso > 0 ? kgHoje / KG_POR_ARROBA : null,
     arrobasGanho90: cabComPeso > 0 ? (kg90 - kgHoje) / KG_POR_ARROBA : null,
     categorias,
+    lotes,
     pastos,
   };
 }

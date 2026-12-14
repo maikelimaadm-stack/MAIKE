@@ -2,28 +2,139 @@ import React from "react";
 import { Item, Kpis, ListaItens } from "@/components/mapa/detalhes-lote/blocos";
 import { IconeCategoria } from "@/components/mapa/detalhes-lote/pecas";
 import { BarrasParticipacao, ChipSituacao } from "@/components/mapa/detalhes-lote/BlocosLote";
-import { fmtInt, fmtNum, fmtPct, ordenarLotes } from "@/components/mapa/detalhes-lote/catalogo";
+import { VAZIO, fmtInt, fmtNum, fmtPct, ordenarLotes } from "@/components/mapa/detalhes-lote/catalogo";
 import { somarPorCategoria } from "@/domain/rebanho/somaPorCategoria";
+import {
+  SEM_IDENTIFICADOR_ROTULO,
+  agruparPosicoesDoRebanho,
+  identificadorDaPosicao,
+  loteDaPosicao,
+  normalizarVisualizacaoRebanho,
+} from "@/domain/rebanho/loteOperacional";
 import "@/styles/mk-dp-lotes.css";
 import { usePasto } from "@/components/mapa/detalhes-lote/pastoContexto";
 
 /** @typedef {import('@/components/mapa/detalhes-lote/catalogo').ModeloDetalhes} ModeloDetalhes */
 
 /**
- * Vista Resumo da aba Lotes (v12): 5 números do pasto e a lista dos lotes por
- * nome e toque para abrir o lote. Os manejos continuam acessíveis para a área ou para o lote aberto.
+ * Vista Resumo da aba Lotes (v12 + MAIKE-REBANHO-LOTES-01):
+ *  - 5 indicadores do pasto;
+ *  - agrupamento visual respeitando a preferência da fazenda:
+ *      * `por_lote` (padrão): exibe cada lote operacional com subtotal (ex.: LOTE 13 — 160 cab, LOTE 14 — 140 cab,
+ *        Sem lote) detalhando categoria e identificador (inclusive Sem identificador);
+ *      * `por_categoria`: agrupa por categoria, exibindo lote e identificador de cada posição;
+ *      * `por_identificador`: agrupa por identificador (ex.: EM ENGORDA, QUARENTENA, Sem identificador), somando
+ *        sem duplicação entre lotes.
  *
- * Rebanho por pasto × categoria, etapa 2: posições do MESMO grupo (categoria · sexo · categoria de manejo ·
- * identificador) vindas de entradas diferentes aparecem numa linha só, com as cabeças somadas. Só a lista muda:
- * tocar na linha abre a posição com mais cabeças do grupo, e os manejos continuam por posição.
+ * A preferência muda APENAS a apresentação — o ledger e os saldos permanecem únicos, e tocar em qualquer linha
+ * continua abrindo exatamente aquela posição.
  */
 export function VistaResumo() {
   const { modelo, dados, empurrar } = usePasto();
   const m = /** @type {ModeloDetalhes} */ (modelo);
+  const visualizacao = normalizarVisualizacaoRebanho(dados?.visualizacaoRebanho);
   const lotes = React.useMemo(() => ordenarLotes(m.lotes, { chave: "nome", dir: 1 }), [m.lotes]);
   const grupos = React.useMemo(() => somarPorCategoria(lotes), [lotes]);
+  const secoes = React.useMemo(
+    () =>
+      agruparPosicoesDoRebanho(
+        grupos.map((g) => ({
+          ...g,
+          categoria: g.principal.categoria,
+          ident: g.principal.ident,
+          loteOperacionalId: g.principal.loteOperacionalId,
+          loteOperacionalNome: g.principal.loteOperacionalNome,
+          raw: g.principal.raw,
+        })),
+        visualizacao,
+      ),
+    [grupos, visualizacao],
+  );
   const pasto = m.area?.nome || dados.areaNome;
-  const titulo = `${pasto} (${m.resumo.cab})`;
+  const tituloPasto = `${pasto} (${m.resumo.cab})`;
+  const temAlgumLoteNomeado = React.useMemo(() => lotes.some((l) => Boolean(l.loteOperacionalId)), [lotes]);
+
+  const renderItem = (/** @type {any} */ g) => {
+    const l = g.principal;
+    const loteInfo = loteDaPosicao(l);
+    const identInfo = identificadorDaPosicao(l);
+    const rotuloIdent = identInfo.semIdentificador ? SEM_IDENTIFICADOR_ROTULO : identInfo.rotulo;
+
+    if (g.posicoes.length > 1) {
+      const nome = [l.categoria, identInfo.semIdentificador ? null : identInfo.rotulo].filter(Boolean).join(" · ") || l.nome;
+      const peso = g.peso !== null ? `${fmtNum(g.peso, 1)} kg` : VAZIO;
+      const pior = g.posicoes.reduce((a, b) => (b.gravidade > a.gravidade ? b : a));
+      const contextoExtra =
+        visualizacao === "por_lote"
+          ? (temAlgumLoteNomeado ? rotuloIdent : null)
+          : visualizacao === "por_categoria"
+            ? `${loteInfo.nome} · ${rotuloIdent}`
+            : loteInfo.nome;
+      return (
+        <Item
+          textoAutomatico
+          key={g.chave}
+          imagem={<IconeCategoria figura={l.subicone} tamanho={30} />}
+          cor={l.ident.identificadorCor}
+          titulo={nome}
+          title={`${loteInfo.nome} · ${nome}: ${fmtInt(g.cab)} cab somadas de ${g.posicoes.length} entradas · ${peso}`}
+          meta={[`${fmtInt(g.cab)} cab`, contextoExtra, `${g.posicoes.length} entradas`, peso].filter(Boolean).join(" · ")}
+          sub={
+            <BarrasParticipacao
+              curto
+              cab={g.partCab !== null ? { texto: fmtPct(g.partCab), barra: g.partCab } : null}
+              ua={g.partUA !== null ? { texto: fmtPct(g.partUA), barra: g.partUA } : null}
+            />
+          }
+          chip={<ChipSituacao situacao={pior.situacao} />}
+          chevron
+          onClick={() => empurrar({ tipo: "lote", loteId: l.id })}
+        />
+      );
+    }
+
+    const tituloLinha =
+      visualizacao === "por_lote" && temAlgumLoteNomeado
+        ? l.categoria !== VAZIO
+          ? l.categoria
+          : l.nome
+        : visualizacao === "por_categoria"
+          ? `${loteInfo.nome}${identInfo.semIdentificador ? "" : ` · ${identInfo.rotulo}`}`
+          : visualizacao === "por_identificador"
+            ? `${loteInfo.nome} · ${l.categoria !== VAZIO ? l.categoria : l.nome}`
+            : l.nome;
+
+    const metaBase = String(tituloLinha).startsWith(l.categoria)
+      ? l.textos.meta.replace(" cb ·", " cab ·").replace(` · ${l.categoria}`, "")
+      : l.textos.meta.replace(" cb ·", " cab ·");
+    const complemento =
+      visualizacao === "por_lote" && temAlgumLoteNomeado
+        ? rotuloIdent
+        : visualizacao === "por_categoria"
+          ? (identInfo.semIdentificador ? SEM_IDENTIFICADOR_ROTULO : null)
+          : null;
+    const metaTexto = [metaBase, complemento, l.textos.pesoKg].filter(Boolean).join(" · ");
+
+    return (
+      <Item
+        textoAutomatico
+        key={l.id}
+        imagem={<IconeCategoria figura={l.subicone} tamanho={30} />}
+        cor={l.ident.identificadorCor}
+        titulo={tituloLinha}
+        title={`${loteInfo.nome} · ${l.nome}: ${metaTexto}`}
+        meta={metaTexto}
+        sub={<BarrasParticipacao curto cab={l.valores?.partCab} ua={l.valores?.partUA} />}
+        chip={<ChipSituacao situacao={l.situacao} />}
+        chevron
+        onClick={() => empurrar({ tipo: "lote", loteId: l.id })}
+      />
+    );
+  };
+
+  // Fallback legível para fazendas sem nenhum lote configurado no modo padrão `por_lote`:
+  // mantém uma única lista limpa do pasto (com "Sem lote" implícito/explícito sem poluir a tela).
+  const mostrarSecoes = secoes.length > 1 || visualizacao !== "por_lote" || temAlgumLoteNomeado;
 
   return (
     <>
@@ -39,57 +150,31 @@ export function VistaResumo() {
           { chave: "kgpvha", rotulo: "kg PV/ha", valor: m.resumo.kgPvHa },
         ]}
       />
-      <ListaItens
-        titulo={titulo}
-        className="mk-dp-resumo-lotes"
-        rotulo="Lotes do pasto"
-      >
-        {grupos.map((g) => {
-          if (g.posicoes.length > 1) {
-            const l = g.principal;
-            const nome = [l.categoria, l.ident.sigla || l.ident.identificador].filter(Boolean).join(" · ") || l.nome;
-            const peso = g.peso !== null ? `${fmtNum(g.peso, 1)} kg` : "—";
-            const pior = g.posicoes.reduce((a, b) => (b.gravidade > a.gravidade ? b : a));
-            return (
-              <Item
-                textoAutomatico
-                key={g.chave}
-                imagem={<IconeCategoria figura={l.subicone} tamanho={30} />}
-                cor={l.ident.identificadorCor}
-                titulo={nome}
-                title={`${nome}: ${fmtInt(g.cab)} cab somadas de ${g.posicoes.length} entradas · ${peso}`}
-                meta={`${fmtInt(g.cab)} cab · ${g.posicoes.length} entradas · ${peso}`}
-                sub={
-                  <BarrasParticipacao
-                    curto
-                    cab={g.partCab !== null ? { texto: fmtPct(g.partCab), barra: g.partCab } : null}
-                    ua={g.partUA !== null ? { texto: fmtPct(g.partUA), barra: g.partUA } : null}
-                  />
-                }
-                chip={<ChipSituacao situacao={pior.situacao} />}
-                chevron
-                onClick={() => empurrar({ tipo: "lote", loteId: l.id })}
-              />
-            );
-          }
-          const l = g.principal;
-          return (
-          <Item
-            textoAutomatico
-            key={l.id}
-            imagem={<IconeCategoria figura={l.subicone} tamanho={30} />}
-            cor={l.ident.identificadorCor}
-            titulo={l.nome}
-            title={`${l.nome}: ${l.textos.meta.replace(" cb ·", " cab ·")} · ${l.textos.pesoKg}`}
-            meta={`${String(l.nome).startsWith(l.categoria) ? l.textos.meta.replace(" cb ·", " cab ·").replace(` · ${l.categoria}`, "") : l.textos.meta.replace(" cb ·", " cab ·")} · ${l.textos.pesoKg}`}
-            sub={<BarrasParticipacao curto cab={l.valores?.partCab} ua={l.valores?.partUA} />}
-            chip={<ChipSituacao situacao={l.situacao} />}
-            chevron
-            onClick={() => empurrar({ tipo: "lote", loteId: l.id })}
-          />
-          );
-        })}
-      </ListaItens>
+      {mostrarSecoes ? (
+        <div className="mk-dp-resumo-grupos" data-testid="resumo-grupos-rebanho" data-visualizacao={visualizacao}>
+          <p className="mk-dp-resumo-pasto-total" data-testid="resumo-pasto-total">
+            {tituloPasto}
+          </p>
+          {secoes.map((sec) => (
+            <ListaItens
+              key={sec.chave}
+              titulo={`${sec.titulo} · ${fmtInt(sec.cab)} cab`}
+              className="mk-dp-resumo-lotes"
+              rotulo={`${sec.titulo} (${fmtInt(sec.cab)} cab)`}
+            >
+              {sec.itens.map(renderItem)}
+            </ListaItens>
+          ))}
+        </div>
+      ) : (
+        <ListaItens
+          titulo={tituloPasto}
+          className="mk-dp-resumo-lotes"
+          rotulo="Lotes do pasto"
+        >
+          {grupos.map(renderItem)}
+        </ListaItens>
+      )}
     </>
   );
 }

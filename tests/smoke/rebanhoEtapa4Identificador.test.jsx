@@ -262,16 +262,16 @@ describe("formulário do Identificador", () => {
   });
 });
 
-describe("Editar Informação no grupo do modelo novo", () => {
-  it("sem campos de identificador nem nº do lote; modelo antigo continua com eles", async () => {
+describe("Renomear / Atribuir lote no grupo do modelo novo (MAIKE-REBANHO-LOTES-01)", () => {
+  it("substitui Editar Informação por Atribuir lote / Renomear lote sem misturar identificador; contrato legado continua sem identificador", async () => {
     await renderizar([grupoNovo("p1")]);
     await abrirManejos();
-    await clicar(screen.getByRole("button", { name: "Editar Informação" }));
-    expect(screen.getByLabelText("Nome do grupo")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Editar Informação" })).toBeNull();
+    await clicar(screen.getByRole("button", { name: "Atribuir lote" }));
+    expect(screen.getByLabelText("Novo nome do lote")).toBeTruthy();
     expect(screen.queryByLabelText("Identificador (sigla)")).toBeNull();
     expect(screen.queryByLabelText("Identificador (nome)")).toBeNull();
-    expect(screen.getByTestId("info-posicao-somente-leitura").textContent).not.toMatch(/Nº do lote/);
-    // o corpo nunca leva identificador para o grupo novo
+    // o corpo legado nunca leva identificador para o grupo novo
     const { corpo } = corpoInformacaoPosicao({ posicao: grupoNovo("p1"), valores: { nome: "NOVO", identificador_sigla: "XX" }, empresaId: "emp-1" });
     expect(corpo).toEqual({ empresa_id: "emp-1", nome: "NOVO" });
   });

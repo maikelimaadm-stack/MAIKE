@@ -820,6 +820,14 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   REBANHO_IDENTIFICADOR_POR_COMANDO: { http: 409, meaning: 'no modelo pasto × categoria o identificador do grupo só muda pelo comando do identificador; nada foi gravado' },
   // Etapa 4 — o comando do identificador.
   REBANHO_IDENTIFICADOR_IGUAL: { http: 409, meaning: 'as cabeças já estão com este identificador (mesmo identificador normalizado); nada foi gravado' },
+  // MAIKE-REBANHO-LOTES-01 / R1 — lote operacional independente da categoria e do identificador.
+  REBANHO_LOTE_NAO_ENCONTRADO: { http: 404, meaning: 'lote operacional não encontrado nesta fazenda' },
+  REBANHO_LOTE_NOME_EM_USO: { http: 409, meaning: 'já existe outro lote operacional com este nome nesta fazenda (exige confirmação explícita para atribuir ao lote existente); nada foi gravado' },
+  REBANHO_LOTE_NOME_IGUAL: { http: 409, meaning: 'as posições escolhidas já pertencem a este lote com o mesmo nome normalizado; nada foi gravado' },
+  REBANHO_SELECAO_DESATUALIZADA: { http: 409, meaning: 'o saldo ou a composição das posições selecionadas mudou no servidor desde a leitura; recarregue e tente novamente; nada foi gravado' },
+  REBANHO_LOTE_ESCOPO_GLOBAL_NAO_CONFIRMADO: { http: 409, meaning: 'a alteração abrange toda a fazenda e exige confirmação explícita do escopo global; nada foi gravado' },
+  REBANHO_LOTE_RENOMEACAO_NAO_CANCELAVEL: { http: 409, meaning: 'renomeação de lote não altera saldos e não pode ser cancelada ou excluída; para voltar ao nome anterior, use Renomear lote' },
+  REBANHO_LOTE_SELECAO_OBRIGATORIA: { http: 409, meaning: 'há mais de um lote operacional com esta categoria neste pasto; atualize o aplicativo e selecione o lote desejado; nada foi gravado' },
   // R2D-P1 (D-PROD-105) — baixa multi-lote (Morte/Abate).
   BAIXA_SALDO_INSUFICIENTE: {
     http: 409,

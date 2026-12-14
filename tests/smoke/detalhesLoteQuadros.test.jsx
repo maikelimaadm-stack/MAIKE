@@ -47,11 +47,13 @@ describe("Detalhes do Lote: Manejos e Históricos em quadros (D-PROD-119)", () =
   it("todos os manejos e históricos continuam, com as mesmas permissões", () => {
     for (const [perm, nome] of [
       ["mover_lotes", "Mover"], ["pesar_lotes", "Pesar"], ["registrar_nascimento", "Nascimento"], ["registrar_morte", "Morte"],
-      ["registrar_abate", "Saída"], ["mudar_categoria_lotes", "Mudar Categoria"], ["renomear_lotes", "Editar Informação"],
+      ["registrar_abate", "Saída"], ["mudar_categoria_lotes", "Mudar Categoria"],
       ["visualizar_historico_movimentacoes_lote", "Movimentação"], ["visualizar_historico_suplementacao_lote", "Suplementação"],
     ]) {
       expect(fonte, nome).toMatch(new RegExp(`permissions\\.${perm} !== false[^\\n]*nome: '${nome}'`));
     }
+    // MAIKE-REBANHO-LOTES-01: `renomear_lotes` abre "Renomear lote"/"Atribuir lote" no modelo pasto × categoria (ou "Editar Informação" legado).
+    expect(fonte).toMatch(/permissions\.renomear_lotes !== false[\s\S]*nome: tituloAcaoLote[\s\S]*nome: 'Editar Informação'/);
   });
 
   it("D-PROD-124: sem \"Categoria Oficial\" no lote nem \"Sistemas Reprodutivos\"/\"Lotes:\" na área", () => {

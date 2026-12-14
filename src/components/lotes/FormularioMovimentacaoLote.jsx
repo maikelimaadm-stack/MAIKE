@@ -14,6 +14,7 @@ import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
 import { notifyWarning } from "@/lib/maikeNotify";
 import { categoriaDoGrupo } from "@/domain/rebanho/nomeDoGrupo";
 import { cochosDoPasto } from "@/components/mapa/detalhes-lote/suplementacaoDoPasto";
+import { minDataDosLotes } from "@/components/lotes/LancLotePadrao";
 
 /** Campo flutuante Base1 (rótulo dentro) — D-PROD-88. */
 const FL = LancField;
@@ -279,7 +280,7 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
           <section className="mk-mv__card mk-mv__card--linha">
             <div className="mk-mv__data">
               <FL label="Data da Movimentação" required>
-                <B1DatePicker value={formData.data_movimentacao} onChange={(v) => setFormData((prev) => ({ ...prev, data_movimentacao: v }))} className={LL_CTL} required />
+                <B1DatePicker value={formData.data_movimentacao} onChange={(v) => setFormData((prev) => ({ ...prev, data_movimentacao: v }))} min={minDataDosLotes(lotesOriginais)} className={LL_CTL} required />
               </FL>
             </div>
             <label className="mk-mv__todos">

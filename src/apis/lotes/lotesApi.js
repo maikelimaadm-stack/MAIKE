@@ -22,6 +22,8 @@ import {
   executarManejoRebanho,
   executarBaixaRebanho,
   listarPosicoesRebanho,
+  listarLotesOperacionais,
+  executarLoteOperacional,
   consultarCabecasNoPeriodo,
   consultarSaldosRebanho,
   executarTransferenciaLedger,
@@ -148,6 +150,20 @@ export const listarPosicoesRebanhoServidor = async (empresaId) => {
   const contexto = ctx('listarPosicoesRebanho');
   assertArgument(isId(empresaId), 'empresaId', contexto);
   return runProviderCall(() => listarPosicoesRebanho(empresaId), { ...contexto, details: { empresa_id: empresaId } });
+};
+
+/** MAIKE-REBANHO-LOTES-01: lista os lotes operacionais ativos da fazenda (`GET /rebanho/lotes-operacionais`). */
+export const listarLotesOperacionaisServidor = async (empresaId, opcoes) => {
+  const contexto = ctx('listarLotesOperacionais');
+  assertArgument(isId(empresaId), 'empresaId', contexto);
+  return runProviderCall(() => listarLotesOperacionais(empresaId, opcoes), { ...contexto, details: { empresa_id: empresaId } });
+};
+
+/** MAIKE-REBANHO-LOTES-01: renomeação integral ou reatribuição de lote operacional. Online-only; nunca enfileirado. */
+export const registrarLoteOperacionalServidor = async (corpo) => {
+  const contexto = ctx('registrarLoteOperacional');
+  assertArgument(isObjeto(corpo) && isId(corpo.operation_id) && isId(corpo.empresa_id) && isId(corpo.novo_nome), 'corpo', contexto);
+  return runProviderCall(() => executarLoteOperacional(corpo), { ...contexto, details: { empresa_id: corpo.empresa_id } });
 };
 
 /** D-PROD-504: total de cabeças da fazenda na data AAAA-MM-DD (`GET /rebanho/saldos`). */

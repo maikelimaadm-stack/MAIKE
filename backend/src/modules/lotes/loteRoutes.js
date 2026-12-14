@@ -30,6 +30,8 @@ const CAMPOS_CRIACAO = Object.freeze({
   identificador_nome: { type: ['string', 'null'], maxLength: 255 },
   identificador_sigla: { type: ['string', 'null'], maxLength: 32 },
   identificador_cor: { type: ['string', 'null'], maxLength: 32 },
+  lote_operacional_id: { type: ['string', 'null'], maxLength: 64 },
+  lote_operacional_nome: { type: ['string', 'null'], maxLength: 120 },
   quantidade_cabecas: { type: 'integer', minimum: 0, maximum: 2147483647 },
   categoria: { type: ['string', 'null'], maxLength: 128 },
   categoria_manejo_id: { type: ['string', 'null'], maxLength: 64 },

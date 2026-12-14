@@ -10,6 +10,7 @@ import {
   deleteEmpresa as deleteEmpresaApi,
   listEmpresas as listEmpresasApi,
   configurarFusoHorarioEmpresa as configurarFusoHorarioEmpresaApi,
+  configurarVisualizacaoRebanhoEmpresa as configurarVisualizacaoRebanhoEmpresaApi,
 } from '@/apis/empresa';
 
 /**
@@ -42,6 +43,14 @@ export const updateEmpresa = (id, dados) => updateEmpresaApi(id, dados);
 export const configurarFusoHorarioEmpresa = (id, dados) => configurarFusoHorarioEmpresaApi(id, dados);
 
 /**
+ * MAIKE-REBANHO-LOTES-01: configura a apresentação visual do rebanho no mapa da fazenda (administrador; auditado).
+ * @param {string} id
+ * @param {{visualizacao_rebanho: string}} dados
+ * @returns {Promise<object>}
+ */
+export const configurarVisualizacaoRebanhoEmpresa = (id, dados) => configurarVisualizacaoRebanhoEmpresaApi(id, dados);
+
+/**
  * Exclui uma empresa.
  * @param {string} id
  */
@@ -52,6 +61,7 @@ const ROTULO_VINCULO = Object.freeze({
   Setor: 'setores',
   AreaPastagem: 'áreas',
   Lote: 'lotes',
+  LoteOperacional: 'lotes operacionais',
   PosicaoRebanho: 'posições do rebanho',
   EventoRebanho: 'movimentos do rebanho',
   Produto: 'produtos',

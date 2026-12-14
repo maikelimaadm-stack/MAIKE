@@ -17,6 +17,7 @@ import HistoricoMovimentacoes from "../lotes/HistoricoMovimentacoes";
 import HistoricoSuplementacaoLote from "../suplementacao/HistoricoSuplementacaoLote";
 import EditarInformacaoPosicaoForm from "../lotes/EditarInformacaoPosicaoForm";
 import IdentificadorGrupoForm from "../lotes/IdentificadorGrupoForm";
+import RenomearLoteForm from "../lotes/RenomearLoteForm";
 import { LancLoteDialogo } from "../lotes/LancamentoLoteUi";
 import PainelPasto from "./detalhes-lote/PainelPasto";
 import { montarModeloDetalhes } from "@/components/mapa/detalhes-lote/catalogo";
@@ -27,6 +28,8 @@ import "@/styles/mk-detalhes-lote.css";
 import { IconeEditarInformacao, IconeHistoricoMovimentacao, IconeHistoricoSuplementacao, IconeMorte, IconeMoverAnimais, IconeMudarCategoria, IconeNascimento, IconePesar, IconeSaida } from "@/components/mapa/IconesManejo";
 import { corpoNascimento, corpoPesagem, corpoMudancaCategoria, corpoBaixa, corpoTransferenciaLedger, ehPosicaoDoLedger, ehGrupoPastoCategoria } from "@/domain/lotes/manejoRebanho";
 import { registrarComandoDoRebanho, mensagemDeGuardadoNoAparelho, mensagemDaTransferenciaLedger, codigoDoErro, MENSAGENS_MANEJO_REBANHO } from "@/services/manejoRebanhoService";
+import { listarLotesOperacionais, registrarLoteOperacional } from "@/services/loteManejoService";
+import { aplicarNomesDeLotesOperacionais, loteDaPosicao, normalizarVisualizacaoRebanho } from "@/domain/rebanho/loteOperacional";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 import { nomeDoGrupo } from "@/domain/rebanho/nomeDoGrupo";
 import { usePlanoDoPasto } from "@/hooks/usePlanoDoPasto";
@@ -67,9 +70,11 @@ const recusarManejoSemLedger = () => {
  *   suplementacao?: null | { pontos: any[], eventos: any[], hoje: any },
  *   onAbrirCocho?: null | ((ponto: any) => void),
  *   apenasMovimentacao?: null | { areaDestinoId?: string|null },
+ *   visualizacaoRebanho?: "por_lote" | "por_categoria" | "por_identificador",
+ *   posicoesFazenda?: any[] | null,
  * }} props
  */
-export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions = {}, setorNome = "", suplementacao = null, onAbrirCocho = null, apenasMovimentacao = null }) {
+export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions = {}, setorNome = "", suplementacao = null, onAbrirCocho = null, apenasMovimentacao = null, visualizacaoRebanho = "por_lote", posicoesFazenda = null }) {
   /** Alvo dos manejos (ids das posições); `null` = o pasto inteiro. */
   const [alvoIds, setAlvoIds] = useState(/** @type {string[] | null} */ (null));
   const lotes = useMemo(() => {
@@ -262,14 +267,35 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
   const capacidadeDoPasto = planoDoPasto?.capacidade ?? null;
   // D-PROD-470 / D-PROD-475: sem capacidade ou com a estimada, o que medir (a próxima entrada do gado).
   const faltaCapacidade = planoDoPasto?.faltaCapacidade ?? null;
+  // MAIKE-REBANHO-LOTES-01-R1: lista de lotes operacionais da fazenda (sugestões, conflito e resolução de nome atualizado por ID).
+  const { data: lotesOperacionaisResp = null } = useQuery({
+    queryKey: ['lotes-operacionais', empresaSelecionadaId],
+    queryFn: async () => (await listarLotesOperacionais(empresaSelecionadaId)) ?? { empresa_id: empresaSelecionadaId, itens: [] },
+    enabled: Boolean(showRenomear && empresaSelecionadaId && navigator.onLine !== false),
+    staleTime: 30 * 1000,
+  });
+  const lotesOperacionaisExistentes = useMemo(
+    () => (Array.isArray(lotesOperacionaisResp?.itens) ? lotesOperacionaisResp.itens : []),
+    [lotesOperacionaisResp],
+  );
+  const lotesDoPastoAtualizados = useMemo(
+    () => aplicarNomesDeLotesOperacionais(lotesDoPasto, lotesOperacionaisExistentes),
+    [lotesDoPasto, lotesOperacionaisExistentes],
+  );
+  const todosLotesNaAreaAtualizados = useMemo(
+    () => aplicarNomesDeLotesOperacionais(todosLotesNaArea, lotesOperacionaisExistentes),
+    [todosLotesNaArea, lotesOperacionaisExistentes],
+  );
+
   const modelo = useMemo(
-    () => montarModeloDetalhes({ area: areaAtual, lotes: lotesDoPasto, lotesDaArea: todosLotesNaArea, movimentacoes, categoriasManejo, hoje: new Date(), capacidade: capacidadeDoPasto, faltaCapacidade }),
-    [areaAtual, lotesDoPasto, todosLotesNaArea, movimentacoes, categoriasManejo, capacidadeDoPasto, faltaCapacidade]
+    () => montarModeloDetalhes({ area: areaAtual, lotes: lotesDoPastoAtualizados, lotesDaArea: todosLotesNaAreaAtualizados, movimentacoes, categoriasManejo, hoje: new Date(), capacidade: capacidadeDoPasto, faltaCapacidade }),
+    [areaAtual, lotesDoPastoAtualizados, todosLotesNaAreaAtualizados, movimentacoes, categoriasManejo, capacidadeDoPasto, faltaCapacidade]
   );
 
   // Casca v12 (PainelPasto): o que as abas leem e o que cada permissão libera.
   const areaIdDoPasto = areaAtual?.id || lotesDoPasto[0]?.area_atual_id || null;
   const areaNomeDoPasto = areaAtual?.nome || '';
+  const visualizacaoNormalizada = normalizarVisualizacaoRebanho(visualizacaoRebanho);
   const dadosDoPasto = useMemo(() => ({
     areaId: areaIdDoPasto,
     areaNome: areaNomeDoPasto,
@@ -282,7 +308,8 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
     // Nome da outra área quando o registro antigo gravou o nome vazio (aba Histórico).
     areas,
     plano: planoDoPasto,
-  }), [areaIdDoPasto, areaNomeDoPasto, setorNome, lotesDoPasto, movimentacoes, empresaSelecionadaId, suplementacao, onAbrirCocho, areas, planoDoPasto]);
+    visualizacaoRebanho: visualizacaoNormalizada,
+  }), [areaIdDoPasto, areaNomeDoPasto, setorNome, lotesDoPasto, movimentacoes, empresaSelecionadaId, suplementacao, onAbrirCocho, areas, planoDoPasto, visualizacaoNormalizada]);
   const permissoesDoPasto = useMemo(() => ({
     mover: permissions.mover_lotes !== false,
     pesar: permissions.pesar_lotes !== false,
@@ -530,7 +557,51 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
   const handleAbate = (formData) => executarBaixa('Abate', formData, formData.data_abate, setShowAbate);
 
   const handleMudancaCategoria = (formData) =>
-    executarManejoRebanho(corpoMudancaCategoria({ empresaId: empresaSelecionadaId, areaId: areaDoManejo(), formData }), 'Mudança de categoria', setShowMudancaCategoria);
+    executarManejoRebanho(
+      corpoMudancaCategoria({
+        empresaId: empresaSelecionadaId,
+        areaId: areaDoManejo(),
+        formData,
+        loteIds: Array.isArray(formData?.lotes_selecionados) && formData.lotes_selecionados.length
+          ? formData.lotes_selecionados
+          : lotes.map((l) => l.id),
+      }),
+      'Mudança de categoria',
+      setShowMudancaCategoria
+    );
+
+  // D-PROD-508: ação simples "Renomear lote" / "Atribuir lote" (online-only, atômica, idempotente).
+  const usaLoteOperacional = gruposPastoCategoria.length > 0;
+  const todosSemLote = usaLoteOperacional && gruposPastoCategoria.every((g) => loteDaPosicao(g).semLote);
+  const tituloAcaoLote = todosSemLote ? 'Atribuir lote' : 'Renomear lote';
+
+  const enviarLoteOperacional = async (corpo) => {
+    if (!modoLedger) return recusarManejoSemLedger();
+    try {
+      const resposta = /** @type {any} */ (await registrarLoteOperacional(corpo));
+      if (resposta?.replay) {
+        toast.success('Lote atualizado: o servidor já tinha este registro (nada duplicado).');
+      } else if (resposta?.modo_execucao === 'renomeacao_integral') {
+        toast.success(`Lote renomeado para ${resposta?.lote_operacional?.nome || corpo.novo_nome}.`);
+      } else if (resposta?.modo_execucao === 'atribuicao') {
+        toast.success(`Animais atribuídos ao lote ${resposta?.lote_operacional?.nome || corpo.novo_nome}.`);
+      } else {
+        toast.success(`Animais reatribuídos ao lote ${resposta?.lote_operacional?.nome || corpo.novo_nome}.`);
+      }
+      setShowRenomear(false);
+      onClose();
+      void aposEscritaNoRebanho(queryClient, empresaSelecionadaId);
+    } catch (erro) {
+      const msg = erro?.details?.offline
+        ? 'Sem internet: a alteração de lote exige conexão com o servidor. Nada foi gravado.'
+        : mensagemDaTransferenciaLedger(erro);
+      toast.error(msg);
+      if (codigoDoErro(erro) === 'REBANHO_SELECAO_DESATUALIZADA' || codigoDoErro(erro) === 'REBANHO_POSICAO_MIGRADA') {
+        void aposEscritaNoRebanho(queryClient, empresaSelecionadaId);
+      }
+      throw Object.assign(new Error(msg), { mensagemTela: msg });
+    }
+  };
 
   const handlePesagem = async (formData) => {
     if (!modoLedger) return recusarManejoSemLedger();
@@ -550,7 +621,7 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
           setShowMovimentacao(open);
           if (!open) setAreaDestinoPreSelecionada(null);
           if (!open && apenasMovimentacao) onClose?.();
-        }} titulo="Mover Lotes" lotes={lotes} largo>
+        }} titulo="Mover Lotes" largo>
           <FormularioMovimentacaoLote
               lotesOriginais={lotes}
               areaOrigem={areaAtual}
@@ -610,7 +681,9 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
           permissions.registrar_nascimento !== false && { nome: 'Nascimento', Icone: IconeNascimento, onClick: () => abrirManejo(setShowNascimento) },
           permissions.registrar_morte !== false && { nome: 'Morte', Icone: IconeMorte, onClick: () => abrirManejo(setShowMorte) },
           permissions.pesar_lotes !== false && { nome: 'Pesar', Icone: IconePesar, onClick: () => abrirManejo(setShowPesagem) },
-          permissions.renomear_lotes !== false && { nome: 'Editar Informação', Icone: IconeEditarInformacao, onClick: abrirRenomear },
+          permissions.renomear_lotes !== false && (usaLoteOperacional
+            ? { nome: tituloAcaoLote, Icone: IconeEditarInformacao, onClick: () => abrirManejo(setShowRenomear) }
+            : { nome: 'Editar Informação', Icone: IconeEditarInformacao, onClick: abrirRenomear }),
           // Etapa 4: nos grupos do modelo pasto × categoria.
           permissions.renomear_lotes !== false && gruposPastoCategoria.length > 0 && { nome: 'Identificador', Icone: IconeEditarInformacao, onClick: () => abrirManejo(setShowIdentificador), frase: 'Marcar ou tirar a marca' },
         ].filter(Boolean);
@@ -638,7 +711,7 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
 
       {dialogoMover}
 
-      <LancLoteDialogo open={showMorte} onOpenChange={setShowMorte} titulo="Registrar Morte" lotes={lotes}>
+      <LancLoteDialogo open={showMorte} onOpenChange={setShowMorte} titulo="Registrar Morte">
           {showMorte &&
             <FormularioMorte
               lote={lotes}
@@ -649,7 +722,7 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
             }
       </LancLoteDialogo>
 
-      <LancLoteDialogo open={showNascimento} onOpenChange={setShowNascimento} titulo="Registrar Nascimento" lotes={lotes}>
+      <LancLoteDialogo open={showNascimento} onOpenChange={setShowNascimento} titulo="Registrar Nascimento">
           {showNascimento &&
             <FormularioNascimento
               lote={lotes}
@@ -659,7 +732,7 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
             }
       </LancLoteDialogo>
 
-      <LancLoteDialogo open={showAbate} onOpenChange={setShowAbate} titulo="Registrar Saída" lotes={lotes}>
+      <LancLoteDialogo open={showAbate} onOpenChange={setShowAbate} titulo="Registrar Saída">
           {showAbate &&
             <FormularioAbate
               lote={lotes}
@@ -670,14 +743,14 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
             }
       </LancLoteDialogo>
 
-      <LancLoteDialogo open={showMudancaCategoria} onOpenChange={setShowMudancaCategoria} titulo="Mudança de Categoria" lotes={lotes}>
+      <LancLoteDialogo open={showMudancaCategoria} onOpenChange={setShowMudancaCategoria} titulo="Mudança de Categoria">
           <FormularioMudancaCategoria
               lote={lotes}
               onSubmit={handleMudancaCategoria}
               onCancel={() => setShowMudancaCategoria(false)} />
       </LancLoteDialogo>
 
-      <LancLoteDialogo open={showPesagem} onOpenChange={setShowPesagem} titulo="Registrar Pesagem" lotes={lotes}>
+      <LancLoteDialogo open={showPesagem} onOpenChange={setShowPesagem} titulo="Registrar Pesagem">
           {showPesagem &&
             <FormularioPesagem
               lote={lotes}
@@ -687,11 +760,11 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
             }
       </LancLoteDialogo>
 
-      <LancLoteDialogo open={showHistorico} onOpenChange={setShowHistorico} titulo="Histórico de Movimentação" lotes={lotes} largo somenteLeitura>
+      <LancLoteDialogo open={showHistorico} onOpenChange={setShowHistorico} titulo="Histórico de Movimentação" largo somenteLeitura>
           <HistoricoMovimentacoes lotes={lotes} areaId={areaAtual?.id} />
       </LancLoteDialogo>
 
-      <LancLoteDialogo open={showHistoricoSupl} onOpenChange={setShowHistoricoSupl} titulo="Histórico de Suplementação" lotes={lotes} largo somenteLeitura>
+      <LancLoteDialogo open={showHistoricoSupl} onOpenChange={setShowHistoricoSupl} titulo="Histórico de Suplementação" largo somenteLeitura>
           {lotes.map((lote, i) =>
             <div key={lote.id} className={i > 0 ? "mk-hist__separador" : undefined}>
               <HistoricoSuplementacaoLote loteId={lote.id} loteNome={lote.nome} />
@@ -699,7 +772,7 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
           )}
       </LancLoteDialogo>
 
-      <LancLoteDialogo open={showIdentificador} onOpenChange={setShowIdentificador} titulo="Identificador" lotes={gruposPastoCategoria.length ? gruposPastoCategoria : lotes}>
+      <LancLoteDialogo open={showIdentificador} onOpenChange={setShowIdentificador} titulo="Identificador">
           {showIdentificador &&
             <IdentificadorGrupoForm
               grupos={gruposPastoCategoria}
@@ -709,9 +782,22 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
             }
       </LancLoteDialogo>
 
-      {/* Dialog Editar Informação (a posição: o grupo desta área) */}
-      <LancLoteDialogo open={showRenomear} onOpenChange={setShowRenomear} titulo="Editar Informação" lotes={loteParaRenomear ? [loteParaRenomear] : lotes}>
-          {!loteParaRenomear && lotes.length > 1 ?
+      {/* D-PROD-508: Renomear / Atribuir lote operacional (ou fallback legado em posições antigas) */}
+      <LancLoteDialogo open={showRenomear} onOpenChange={setShowRenomear} titulo={usaLoteOperacional ? tituloAcaoLote : "Editar Informação"}>
+          {usaLoteOperacional ? (
+            showRenomear ? (
+              <RenomearLoteForm
+                posicoes={gruposPastoCategoria}
+                posicoesFazenda={Array.isArray(posicoesFazenda) ? posicoesFazenda : todosLotesNaArea}
+                lotesExistentes={lotesOperacionaisExistentes}
+                empresaSelecionadaId={empresaSelecionadaId}
+                areaId={areaIdDoPasto}
+                areaNome={areaNomeDoPasto}
+                onSubmit={enviarLoteOperacional}
+                onCancel={() => setShowRenomear(false)}
+              />
+            ) : null
+          ) : !loteParaRenomear && lotes.length > 1 ?
             <div className="mk-ll">
               <p className="mk-ll__texto">Selecione o grupo desta área para editar:</p>
               {lotes.filter((l) => !l._grupoNovoNoAparelho).map((l) =>

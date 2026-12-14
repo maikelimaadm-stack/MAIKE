@@ -64,22 +64,23 @@ describe("M2: o lançamento é o painel", () => {
 });
 
 describe("M3: desenho V2", () => {
-  it("véu do painel transparente (o mapa não escurece)", () => {
-    expect(corpo(":where(.mk-ll-scrim--painel)")).toContain("background: transparent !important");
+  it("véu do painel não força transparência (mantém fundo escuro padrão)", () => {
+    expect(corpo(":where(.mk-ll-scrim--painel)")).toBe("");
   });
   it("sólido, borda --ds-borda", () => {
     const c = corpo(":where(.mk-ll-dlg.mk-ll-dlg--painel)");
-    expect(c).toContain("background: var(--ds-superficie) !important");
+    expect(c).toContain("background: var(--ds-bg) !important");
     expect(c).toContain("border: 1px solid var(--ds-borda) !important");
     expect(c).toContain("backdrop-filter: none !important");
   });
-  it("computador: à direita, abaixo da barra do mapa, 400 px, raio 16, --ds-s3", () => {
+  it("computador: centralizado na tela, até 600 px, raio 16, --ds-s3", () => {
     const c = corpo(":where(.mk-ll-dlg.mk-ll-dlg--painel.is-desktop)");
-    expect(c).toContain("inset: var(--ds-painel-topo, var(--ds-painel-margem)) var(--ds-painel-margem) auto auto !important");
-    expect(c).toContain("width: min(var(--ds-painel-largura)");
+    expect(c).toContain("left: 50% !important");
+    expect(c).toContain("top: 50% !important");
+    expect(c).toContain("transform: translate(-50%, -50%) !important");
+    expect(c).toContain("width: min(600px, calc(100vw - 48px)) !important");
     expect(c).toContain("border-radius: var(--ds-r-card) !important");
     expect(c).toContain("box-shadow: var(--ds-s3) !important");
-    expect(limpo).toContain("--ds-painel-largura: 400px;");
     expect(ler("src/styles/ds-tokens.css")).toMatch(/--ds-r-card:16px/);
   });
   it("celular: folha de baixo com alça, até 78% da altura", () => {
@@ -92,23 +93,23 @@ describe("M3: desenho V2", () => {
 });
 
 describe("M4: botões do mapa e editor", () => {
-  it("computador: localização e coluna de ações andam para a esquerda do painel", () => {
+  it("computador: popups centralizados não deslocam os botões do mapa", () => {
     const r = regras(limpo).find((x) => x.seletor.includes(`html.${CLASSE_PAINEL_LADO} `) && x.seletor.includes(".mk-mapa-dir, .mk-mapa-local"));
-    expect(r?.corpo).toContain("right: calc(var(--ds-painel-margem) + var(--ds-painel-largura) + var(--ds-painel-folga)) !important");
+    expect(r).toBeUndefined();
   });
   it("celular: com a folha aberta, os botões de baixo saem da frente", () => {
     const r = regras(limpo).find((x) => x.seletor.includes(`html.${CLASSE_PAINEL_FOLHA} `));
     expect(r?.corpo).toContain("visibility: hidden !important");
   });
-  it("editor: a janela dos dados usa o topo do painel; no celular é folha com véu", () => {
-    expect(limpo).toContain("inset: var(--ds-painel-topo, var(--ds-painel-margem)) var(--ds-painel-margem) var(--ds-painel-margem) auto !important");
+  it("editor: janela centralizada no computador; no celular é folha com véu", () => {
+    expect(corpo(":where(.mk-editor-janela)")).toContain("transform: translate(-50%, -50%) !important");
     // D-PROD-471: o véu sai enquanto se escolhe no mapa (pastos do cocho, depósito), senão o toque não chega ao mapa
     expect(regras(limpo).some((r) => r.seletor.includes(`html.${CLASSE_PAINEL_EDITOR}:not(.${CLASSE_PAINEL_ESCOLHENDO}) body`) && r.corpo.includes("z-index: 54"))).toBe(true);
-    expect(regras(limpo).some((r) => r.seletor.includes(`html.${CLASSE_PAINEL_EDITOR} :is(`) && r.corpo.includes("var(--ds-painel-largura-editor)"))).toBe(true);
     expect(ler("src/components/mapa/EditorNoMapa.jsx")).toContain("usePainelDoMapa(Boolean(janela), CLASSE_PAINEL_EDITOR);");
   });
   it("cromo do mapa em tokens (escuro funciona)", () => {
-    expect(corpo(":where(.mk-mapa--v13 .mk-mapa-faixa, .mk-editor-mapa__cab)")).toContain("background: var(--ds-superficie) !important");
+    expect(corpo(":where(.mk-editor-mapa__cab)")).toContain("background: var(--ds-superficie) !important");
+    expect(corpo(":where(.mk-mapa--v13 .mk-mapa-faixa)")).toContain("background: transparent !important");
     expect(corpo(":where(.mk-mapa--v13 .mk13-btn, .mk-mapa-regua)")).toContain("box-shadow: var(--ds-s-flutuante) !important");
     expect(ler("src/styles/ds-tokens.css")).toMatch(/\[data-tema="escuro"\][\s\S]*--ds-s-flutuante:/);
   });

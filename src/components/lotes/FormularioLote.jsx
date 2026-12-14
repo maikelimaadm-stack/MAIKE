@@ -9,9 +9,11 @@ import useSetorAreas from "@/hooks/useSetorAreas";
 import {
   listarCategoriasManejoAtivas,
   listarFornecedores,
+  listarLotesOperacionais,
   normalizarMotivoEntrada,
   MOTIVOS_ENTRADA_CANONICOS,
 } from "@/services/loteCadastroService";
+import { NOME_LOTE_MAX, validarENormalizarNomeLote } from "@/domain/rebanho/loteOperacional";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 import AutocompleteGenerico from "@/components/financeiro/AutocompleteGenerico";
 import CadastroRapidoSetor from "@/components/setores/CadastroRapidoSetor";
@@ -57,7 +59,7 @@ const GRUPOS_DO_FORMULARIO = Object.freeze({
   // Etapa 3C (D-PROD-413): sem a chave "Ativo" — a entrada não tem situação (o saldo é dos grupos no mapa).
   principal: [["rotulo", "numero_entrada", "data_entrada"]],
   geral: [
-    ["setor_id", "area_destino_id"],
+    ["setor_id", "area_destino_id", "lote_operacional_nome"],
     // D-PROD-196: sem raça e idade, duas linhas cheias — Categoria · Sexo · Sistema / Cabeças · Peso.
     // Entrada nova: categoria, sexo, cabeças e peso vão nas LINHAS (uma por categoria), abaixo dos campos.
     ["categoria_manejo_id", "sexo", "sistema_produtivo", "quantidade_cabecas", "peso_medio_kg"],
@@ -251,6 +253,7 @@ export default function FormularioLote({
     valor_comissao: textoDoNumero(data.valor_comissao),
     valor_outras_despesas: textoDoNumero(data.valor_outras_despesas),
     divisor_arroba: textoDoNumero(data.divisor_arroba ?? (data._isDuplicate ? DIVISOR_ARROBA_PADRAO : "")),
+    lote_operacional_nome: data.lote_operacional_nome ?? "",
   } : {
     quantidade_cabecas: "",
     categoria: "",
@@ -282,7 +285,8 @@ export default function FormularioLote({
     observacoes: "",
     identificador_nome: "",
     identificador_sigla: "",
-    identificador_cor: ""
+    identificador_cor: "",
+    lote_operacional_nome: ""
   };
 
   const [formData, setFormData] = useState(() => buildFormData(initialData));
@@ -316,6 +320,16 @@ export default function FormularioLote({
     queryFn: () => listarFornecedores(empresaSelecionadaId),
     enabled: !!empresaSelecionadaId
   });
+  const { data: lotesOperacionaisEntrada = null } = useQuery({
+    queryKey: ["lotes-operacionais", empresaSelecionadaId],
+    queryFn: async () => (await listarLotesOperacionais(empresaSelecionadaId)) ?? { empresa_id: empresaSelecionadaId, itens: [] },
+    enabled: Boolean(empresaSelecionadaId && shouldPersistEntrySnapshot),
+    staleTime: 60 * 1000,
+  });
+  const sugestoesLotesOperacionais = useMemo(
+    () => (Array.isArray(lotesOperacionaisEntrada?.itens) ? lotesOperacionaisEntrada.itens : []),
+    [lotesOperacionaisEntrada],
+  );
   // D-PROD-146: inativo não entra em vínculo novo; o fornecedor atual do lote segue exibido.
   const fornecedoresOpcoes = useMemo(
     () => fornecedoresSelecionaveis(fornecedores, [initialData?.fornecedor_id, formData.fornecedor_id]),
@@ -619,6 +633,28 @@ export default function FormularioLote({
     }
 
     if (shouldPersistEntrySnapshot) {
+      const loteDigitado = typeof formData.lote_operacional_nome === "string" ? formData.lote_operacional_nome.trim() : "";
+      if (loteDigitado) {
+        if (typeof navigator !== "undefined" && navigator.onLine === false) {
+          setErrors((prev) => ({ ...prev, lote_operacional_nome: true }));
+          setNoticeDialog({
+            open: true,
+            title: "Sem internet",
+            description: "Para informar um lote operacional na entrada, conecte-se ao servidor (ou deixe o lote em branco para registrar como Sem lote offline).",
+          });
+          return;
+        }
+        const valLote = validarENormalizarNomeLote(loteDigitado);
+        if (!valLote.ok) {
+          setErrors((prev) => ({ ...prev, lote_operacional_nome: true }));
+          setNoticeDialog({ open: true, title: "Lote operacional inválido", description: valLote.mensagem || "Verifique o nome do lote informado." });
+          return;
+        }
+        dataToSave.lote_operacional_nome = valLote.nome;
+      } else {
+        delete dataToSave.lote_operacional_nome;
+        delete dataToSave.lote_operacional_id;
+      }
       // Etapa 2: os animais vão nas LINHAS (uma por categoria). As colunas de uma categoria do cabeçalho levam a
       // primeira linha e o total (o servidor as tira das linhas; aqui é só a cópia do aparelho).
       const enviadas = linhasParaEnvio(linhas, {
@@ -682,6 +718,8 @@ export default function FormularioLote({
       delete dataToSave.setor_nome;
       delete dataToSave.area_destino_id;
       delete dataToSave.area_destino_nome;
+      delete dataToSave.lote_operacional_id;
+      delete dataToSave.lote_operacional_nome;
       // Categoria, sexo e peso exibidos são os da entrada: reenviá-los
       // desfaria mudança de categoria e pesagem feitas no mapa.
       for (const campo of [
@@ -715,6 +753,36 @@ export default function FormularioLote({
   // Em edição, a área de entrada é registro histórico (o servidor não a aceita
   // em PATCH); a posição física muda só por manejo no mapa.
   { id: "area_destino_id", name: "area_destino_id", span: 6, spanLg: 6, label: "Área de Entrada", type: "autocomplete", required: true, readOnly: quantidadesSomenteLeitura, errorKey: "area_destino_id", options: areasDoSetor, placeholder: formData.setor_id ? "BUSCAR ÁREA..." : "SELECIONE O SETOR PRIMEIRO", displayField: "nome", searchFields: ["nome", "numero_area"] },
+  {
+    id: "lote_operacional_nome",
+    name: "lote_operacional_nome",
+    span: 12,
+    spanLg: 6,
+    label: "Lote operacional",
+    type: "text",
+    readOnly: !shouldPersistEntrySnapshot,
+    errorKey: "lote_operacional_nome",
+    render: ({ value }) => (
+      <>
+        <input
+          type="text"
+          list="entrada-lotes-operacionais-lista"
+          maxLength={NOME_LOTE_MAX}
+          aria-label="Lote operacional"
+          placeholder={shouldPersistEntrySnapshot ? "Opcional (vazio = Sem lote)" : "Sem lote"}
+          value={value ?? ""}
+          onChange={(e) => handleChange("lote_operacional_nome", e.target.value)}
+          readOnly={isReadOnly || !shouldPersistEntrySnapshot}
+          className="h-[22px] w-full text-xs border-0 rounded-none shadow-none outline-none focus-visible:ring-0 bg-transparent px-1"
+        />
+        <datalist id="entrada-lotes-operacionais-lista">
+          {sugestoesLotesOperacionais.map((l) => (
+            <option key={l.id} value={l.nome} />
+          ))}
+        </datalist>
+      </>
+    ),
+  },
   quantidadesSomenteLeitura
     ? {
         id: "quantidade_cabecas",
@@ -761,12 +829,12 @@ export default function FormularioLote({
   { id: "identificador_sigla", name: "identificador_sigla", span: 6, spanLg: 3, label: "Identificador (Sigla)", type: "text", uppercase: true, placeholder: "EX: CF" },
   { id: "identificador_cor", name: "identificador_cor", span: 6, spanLg: 3, label: "Identificador (Cor)", type: "autocomplete", options: opcoesCores, placeholder: "BUSCAR COR...", displayField: "nome", searchFields: ["nome"], render: ({ value }) => <AutocompleteGenerico items={opcoesCores} value={value} onChange={(nextValue) => handleChange("identificador_cor", nextValue)} placeholder="BUSCAR COR..." displayField="nome" searchFields={["nome"]} className="w-full" inputClassName="border-0 shadow-none focus-visible:ring-0 bg-transparent h-[22px] text-xs px-1" renderItem={(item) => <div className="flex items-center gap-2 text-xs font-medium text-slate-900"><span className="w-3 h-3 rounded-full border border-slate-300" style={{ backgroundColor: item.cor }} />{item.nome}</div>} /> },
   { id: "observacoes", name: "observacoes", span: 12, spanLg: 12, label: "Observações", type: "textarea", wide: true, uppercase: true, placeholder: "OBSERVAÇÕES GERAIS..." }],
-  [setores, areasDoSetor, categoriasManejo, opcoesSexo, fornecedoresOpcoes, opcoesMotivoEntrada, opcoesFormaDePreco, opcoesCores, formData, errors, isReadOnly, quantidadesSomenteLeitura, initialData, useBase1Visual, rotuloAtual, contas]);
+  [setores, areasDoSetor, categoriasManejo, opcoesSexo, fornecedoresOpcoes, opcoesMotivoEntrada, opcoesFormaDePreco, opcoesCores, formData, errors, isReadOnly, quantidadesSomenteLeitura, initialData, useBase1Visual, rotuloAtual, contas, shouldPersistEntrySnapshot, sugestoesLotesOperacionais]);
 
   const defaultLayout = {
     // Ordem e larguras do design (D-PROD-164): Entrada (rótulo automático) · Nº · Data numa linha só.
     principal: ["rotulo", "numero_entrada", "data_entrada"],
-    geral: ["setor_id", "area_destino_id", "categoria_manejo_id", "sexo", "sistema_produtivo", "quantidade_cabecas", "peso_medio_kg"],
+    geral: ["setor_id", "area_destino_id", "lote_operacional_nome", "categoria_manejo_id", "sexo", "sistema_produtivo", "quantidade_cabecas", "peso_medio_kg"],
     // Etapa 2: tipo · fornecedor · cidade/UF · NF, chave, GTA · forma e valor do preço · frete, comissão, outras · divisor.
     compra: ["tipo", "motivo_ajuste", "motivo_outros", "fornecedor_id", "cidade_origem", "estado_origem", "nota_fiscal", "chave_nfe", "numero_gta", "preco_forma", "preco_valor", "valor_frete", "valor_comissao", "valor_outras_despesas", "divisor_arroba"],
     identificacao: ["identificador_nome", "identificador_sigla", "identificador_cor"],

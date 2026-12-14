@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { getTodayLocalDate } from "../utils/pecuariaUtils";
 import { LancLoteForm, LancLoteRodape } from "@/components/lotes/LancamentoLoteUi";
-import { agruparPorCategoria, idsDosGrupos, mesmaFaixaParcial, CardData, Escolhas, LinhaCategoria, Resumo, CardObservacoes } from "@/components/lotes/LancLotePadrao";
+import { agruparPorCategoria, idsDosGrupos, mesmaFaixaParcial, minDataDosLotes, CardData, Escolhas, LinhaCategoria, Resumo, CardObservacoes } from "@/components/lotes/LancLotePadrao";
 import { notifyWarning } from "@/lib/maikeNotify";
 
 export const CAUSAS_MORTE = ["Doença", "Acidente", "Predador", "Natural", "Desconhecida", "Outra"];
@@ -13,6 +13,7 @@ export const CAUSAS_MORTE = ["Doença", "Acidente", "Predador", "Natural", "Desc
  */
 export default function FormularioMorte({ lote, onSubmit, onCancel, enviando = false }) {
   const grupos = agruparPorCategoria(Array.isArray(lote) ? lote : [lote]);
+  const minData = minDataDosLotes(grupos.flatMap((g) => g.lotes));
   const [data, setData] = useState(getTodayLocalDate());
   const [causa, setCausa] = useState("");
   const [marcadas, setMarcadas] = useState(/** @type {Record<string, string>} */ ({}));
@@ -41,7 +42,7 @@ export default function FormularioMorte({ lote, onSubmit, onCancel, enviando = f
 
   return (
     <LancLoteForm onSubmit={handleSubmit}>
-      <CardData rotulo="Data da Ocorrência" value={data} onChange={setData} />
+      <CardData rotulo="Data da Ocorrência" value={data} onChange={setData} min={minData} />
       <section className="mk-mv__card">
         <Escolhas titulo="Causa" opcoes={CAUSAS_MORTE} value={causa} onChange={setCausa} />
       </section>

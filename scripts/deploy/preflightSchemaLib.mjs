@@ -232,6 +232,12 @@ export const COLUNAS_EXIGIDAS = Object.freeze([
   // apontamento; sem a migration `20261215100000_atividades_maquina_mao_de_obra`, `/processos-area` responde 500.
   ['ApontamentoAtividadeMaquina', 'leitura_final'],
   ['ApontamentoAtividadeMaoObra', 'parceiro_id'],
+  // MAIKE-REBANHO-LOTES-01: leitura de posições, entradas, empresas e lotes operacionais lê as colunas
+  // novas e a tabela LoteOperacional; sem a migration `20261217100000_lote_operacional_independente`, respondem 500.
+  ['LoteOperacional', 'nome_normalizado'],
+  ['Empresa', 'visualizacao_rebanho'],
+  ['PosicaoRebanho', 'lote_operacional_id'],
+  ['CADANIMAIS', 'lote_operacional_id'],
 ]);
 
 /**

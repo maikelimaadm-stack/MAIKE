@@ -201,7 +201,7 @@ test('P413-SEM-FAZENDA-SEM-LEDGER: a criação da empresa sem ativar o ledger fa
 });
 
 test('P413-SEM-FAZENDA-SEM-LEDGER: saldo de volta no cabeçalho da entrada falha', () => {
-  const r = comCopia((dir) => editar(dir, 'backend/prisma/schema.prisma', (s) => s.replace(/(\nmodel EntradaAnimais \{\n)/, '$1  quantidade_cabecas Int @default(0)\n')));
+  const r = comCopia((dir) => editar(dir, 'backend/prisma/schema.prisma', (s) => s.replace(/(\r?\nmodel EntradaAnimais \{\r?\n)/, '$1  quantidade_cabecas Int @default(0)\n')));
   assert.notEqual(r.status, 0);
   assert.match(r.output, /P413-SEM-FAZENDA-SEM-LEDGER: EntradaAnimais voltou a ter a coluna quantidade_cabecas/);
 });
@@ -220,7 +220,50 @@ test('P415-NOMES-DA-ENTRADA: a resposta da entrada sem o espelho dos nomes antig
 });
 
 test('P413-SEM-FAZENDA-SEM-LEDGER: lote_id de volta na tarefa falha', () => {
-  const r = comCopia((dir) => editar(dir, 'backend/prisma/schema.prisma', (s) => s.replace(/(\nmodel LancamentoTarefa \{\n)/, '$1  lote_id String? @db.VarChar(64)\n')));
+  const r = comCopia((dir) => editar(dir, 'backend/prisma/schema.prisma', (s) => s.replace(/(\r?\nmodel LancamentoTarefa \{\r?\n)/, '$1  lote_id String? @db.VarChar(64)\n')));
   assert.notEqual(r.status, 0);
   assert.match(r.output, /P413-SEM-FAZENDA-SEM-LEDGER: LancamentoTarefa voltou a ter lote_id/);
+});
+
+// D-PROD-508 — Lote operacional independente sobre o mesmo ledger único.
+test('P508-LOTE-OPERACIONAL: LoteOperacional com saldo independente falha', () => {
+  const r = comCopia((dir) => editar(dir, 'backend/prisma/schema.prisma', (s) => s.replace(/(\r?\nmodel LoteOperacional \{\r?\n)/, '$1  quantidade_cabecas Int @default(0)\n')));
+  assert.notEqual(r.status, 0);
+  assert.match(r.output, /REBANHO-LOTE-OPERACIONAL: LoteOperacional não pode carregar saldo\/dimensão independente/);
+});
+
+test('REBANHO-LOTE-OPERACIONAL: LoteOperacional sem unique por tenant + fazenda + nome_normalizado falha', () => {
+  const r = comCopia((dir) => editar(dir, 'backend/prisma/schema.prisma', (s) => s.replace('@@unique([cliente_id, empresa_id, nome_normalizado])', '@@index([cliente_id, empresa_id, nome_normalizado])')));
+  assert.notEqual(r.status, 0);
+  assert.match(r.output, /REBANHO-LOTE-OPERACIONAL: LoteOperacional sem @@unique/);
+});
+
+test('REBANHO-LOTE-OPERACIONAL: chaveDoGrupo sem lote_operacional_id falha', () => {
+  const r = comCopia((dir) => editar(dir, `${LEDGER}/rebanhoLedgerGrupo.js`, (s) => s.replace('const loteId = aparado(molde?.lote_operacional_id) || null;', 'const loteId = null;')));
+  assert.notEqual(r.status, 0);
+  assert.match(r.output, /REBANHO-LOTE-OPERACIONAL: .*chaveDoGrupo deixou de considerar lote_operacional_id/);
+});
+
+test('REBANHO-LOTE-OPERACIONAL: escrita em LoteOperacional fora do motor falha', () => {
+  const r = comCopia((dir) => editar(dir, 'backend/src/modules/lotes/loteService.js', (s) => `${s}\nexport const vaza = (tx) => tx.loteOperacional.create({ data: {} });\n`));
+  assert.notEqual(r.status, 0);
+  assert.match(r.output, /REBANHO-LOTE-OPERACIONAL: .*escreve em LoteOperacional fora de/);
+});
+
+test('REBANHO-LOTE-OPERACIONAL: editar PosicaoRebanho.lote_operacional_id in-place falha', () => {
+  const r = comCopia((dir) => editar(dir, `${LEDGER}/rebanhoLedgerLoteOperacional.js`, (s) => `${s}\nexport const atalho = (tx) => tx.posicaoRebanho.update({ where: { id: 'x' }, data: { lote_operacional_id: 'y' } });\n`));
+  assert.notEqual(r.status, 0);
+  assert.match(r.output, /REBANHO-LOTE-OPERACIONAL: .*altera PosicaoRebanho\.lote_operacional_id in-place/);
+});
+
+test('REBANHO-LOTE-OPERACIONAL: motor de lote operacional sem inserirPartidasComOrigem falha', () => {
+  const r = comCopia((dir) => editar(dir, `${LEDGER}/rebanhoLedgerLoteOperacional.js`, (s) => s.replaceAll('inserirPartidasComOrigem(tx,', 'void (')));
+  assert.notEqual(r.status, 0);
+  assert.match(r.output, /REBANHO-LOTE-OPERACIONAL: .*perdeu inserirPartidasComOrigem/);
+});
+
+test('REBANHO-LOTE-OPERACIONAL: usar FOR UPDATE em LoteOperacional (deadlock com FOR KEY SHARE) falha', () => {
+  const r = comCopia((dir) => editar(dir, `${LEDGER}/rebanhoLedgerLoteOperacional.js`, (s) => s.replace('ORDER BY id FOR NO KEY UPDATE', 'ORDER BY id FOR UPDATE')));
+  assert.notEqual(r.status, 0);
+  assert.match(r.output, /REBANHO-LOTE-OPERACIONAL: .*FOR UPDATE em LoteOperacional/);
 });

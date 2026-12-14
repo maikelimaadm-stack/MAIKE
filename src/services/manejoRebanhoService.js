@@ -66,6 +66,13 @@ export const MENSAGENS_MANEJO_REBANHO = Object.freeze({
   REBANHO_POSICAO_MIGRADA: 'Este grupo mudou desde que a tela abriu. O mapa foi recarregado: abra o grupo de novo. Nada foi gravado.',
   REBANHO_SALDO_ORIGEM_NEGATIVO: 'Não há animais suficientes neste grupo nessa data. Confira a quantidade e a data. Nada foi gravado.',
   REBANHO_IDENTIFICADOR_POR_COMANDO: 'Neste grupo o identificador muda pelo manejo "Identificador". Nada foi gravado.',
+  // MAIKE-REBANHO-LOTES-01: lote operacional independente da categoria e do identificador.
+  REBANHO_LOTE_NAO_ENCONTRADO: 'Lote operacional não encontrado nesta fazenda. Recarregue o mapa. Nada foi gravado.',
+  REBANHO_LOTE_NOME_EM_USO: 'Já existe outro lote com este nome nesta fazenda. Confirme se deseja atribuir os animais ao lote existente ou escolha outro nome.',
+  REBANHO_LOTE_NOME_IGUAL: 'O lote já possui este nome. Nada foi gravado.',
+  REBANHO_SELECAO_DESATUALIZADA: 'Os animais ou o saldo mudaram desde a leitura. Recarregue a tela e tente novamente. Nada foi gravado.',
+  REBANHO_LOTE_ESCOPO_GLOBAL_NAO_CONFIRMADO: 'A alteração abrange toda a fazenda e exige confirmação explícita. Nada foi gravado.',
+  ACAO_NAO_PERMITIDA: 'Você não tem permissão para realizar esta ação. Nada foi gravado.',
 });
 
 /** Código estável do servidor (preservado no `cause` do ApiError) ou local. */

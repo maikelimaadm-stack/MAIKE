@@ -189,7 +189,7 @@ function AbaRebanho({ resumo }) {
         {cartoes.map((c) => (
           <CartaoDl key={c.rotulo} gap={2} padding="10px 12px">
             <span style={EYEBROW}>{c.rotulo}</span>
-            <span style={{ fontSize: 18, fontWeight: 700, lineHeight: 1.25, color: c.cor || COR.titulo, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{c.valor}</span>
+            <span style={{ fontSize: 15, fontWeight: 700, lineHeight: 1.25, color: c.cor || COR.titulo, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{c.valor}</span>
             <span style={{ fontSize: 10.5, fontWeight: 600, color: COR.meta }}>{c.sub}</span>
           </CartaoDl>
         ))}
@@ -223,6 +223,34 @@ function AbaRebanho({ resumo }) {
           </div>
         ))}
       </CartaoDl>
+
+      {Array.isArray(resumo.lotes) && resumo.lotes.some((l) => Boolean(l.id)) ? (
+        <CartaoDl gap={0} padding="4px 10px">
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "6px 0 4px" }}>
+            <PilulaTitulo>{`Por lote · ${resumo.lotes.length}`}</PilulaTitulo>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: colunas, gap: 8, padding: "4px 0", ...EYEBROW }}>
+            <span>Lote</span>
+            <span style={{ textAlign: "right" }}>Cabeças</span>
+            <span style={{ textAlign: "right" }}>Peso hoje</span>
+            <span style={{ textAlign: "right" }}>{`Em ${DIAS_HORIZONTE} dias`}</span>
+          </div>
+          {resumo.lotes.map((l) => (
+            <div
+              key={l.id ?? "__sem_lote__"}
+              style={{
+                display: "grid", gridTemplateColumns: colunas, alignItems: "center", gap: 8, minHeight: ui.linhaToque,
+                padding: "5px 0", borderTop: `1px solid ${COR.divisor}`, fontSize: 11, fontVariantNumeric: "tabular-nums",
+              }}
+            >
+              <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: celular ? "normal" : "nowrap", fontWeight: 700, lineHeight: 1.25, color: COR.titulo }}>{l.nome}</span>
+              <span style={{ textAlign: "right", fontWeight: 600, color: COR.texto }}>{num(l.cabecas)}</span>
+              <span style={{ textAlign: "right", fontWeight: 700, color: COR.titulo }}>{`${num(l.pesoHoje)} kg`}</span>
+              <span style={{ textAlign: "right", fontWeight: 600, color: COR.linha }}>{`${num(l.peso90)} kg`}</span>
+            </div>
+          ))}
+        </CartaoDl>
+      ) : null}
     </>
   );
 }

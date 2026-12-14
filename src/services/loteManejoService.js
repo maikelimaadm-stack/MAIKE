@@ -24,6 +24,8 @@ import {
   registrarTransferenciaLedgerServidor,
   editarInformacaoPosicaoServidor,
   registrarIdentificadorRebanhoServidor,
+  listarLotesOperacionaisServidor,
+  registrarLoteOperacionalServidor,
   createSuplementacaoEvento,
   listSuplementacaoEventos,
   bulkCreateSuplementacaoLote,
@@ -65,5 +67,12 @@ export const registrarBaixaRebanho = (corpo) => registrarBaixaRebanhoServidor(co
 export const registrarTransferenciaLedger = (corpo) => registrarTransferenciaLedgerServidor(corpo);
 export const editarInformacaoPosicaoNoServidor = (posicaoId, corpo) => editarInformacaoPosicaoServidor(posicaoId, corpo);
 export const registrarIdentificadorRebanho = (corpo) => registrarIdentificadorRebanhoServidor(corpo);
+/**
+ * @param {string} empresaId
+ * @param {{ updatedAfter?: string }} [opcoes]
+ * @returns {Promise<{ empresa_id: string, sincronizado_em?: string, incremental?: boolean, itens: Array<{ id: string, nome: string, nome_normalizado?: string, ativo?: boolean, cabecas_ativas?: number, posicoes_ativas_count?: number, pastos_ativos_count?: number, updated_date?: string }>, sem_lote?: Record<string, any> }>}
+ */
+export const listarLotesOperacionais = (empresaId, opcoes) => /** @type {any} */ (listarLotesOperacionaisServidor(empresaId, opcoes));
+export const registrarLoteOperacional = (corpo) => registrarLoteOperacionalServidor(corpo);
 export const criarEventoSuplementacao = (dados) => createSuplementacaoEvento(dados);
 export const registrarSuplementacaoEmLote = (registros) => bulkCreateSuplementacaoLote(registros);
