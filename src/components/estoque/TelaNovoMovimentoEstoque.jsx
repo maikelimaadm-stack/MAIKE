@@ -599,7 +599,6 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
     if (tipo !== TIPO_ENTRADA) return;
     const comFalta = entrada.itens.map((_, i) => i).filter((i) => Object.keys(erros).some((k) => erros[k] && k.startsWith(`itens.${i}.`)));
     if (comFalta.length && !comFalta.includes(marcadaEntrada)) setLinhaEntrada(comFalta[0]);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [erros]);
   /** @param {Record<string, any>} mudanca */
   const mudarSaida = (mudanca) => {

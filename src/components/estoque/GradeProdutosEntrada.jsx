@@ -172,6 +172,17 @@ export default function GradeProdutosEntrada({
                   data-linha={i}
                   className={[marcada ? "is-marcada" : "", erro ? "tem-erro" : ""].filter(Boolean).join(" ") || undefined}
                   aria-selected={marcada}
+                  tabIndex={marcada ? undefined : 0}
+                  onKeyDown={
+                    marcada
+                      ? undefined
+                      : (ev) => {
+                          if (ev.key !== "Enter" && ev.key !== " ") return;
+                          ev.preventDefault();
+                          focoRef.current = colunas[0]?.id ?? null;
+                          onSelecionar(i);
+                        }
+                  }
                   onClick={
                     marcada
                       ? undefined

@@ -467,8 +467,14 @@ describe('D-PROD-259 — Entrada', () => {
     expect(linha0.textContent).toContain('100');
     expect(within(linha1).getByTestId('entrada-linha-1-produto')).toBeTruthy();
     expect(within(janela).getByTestId('entrada-tabela-total').textContent).toContain('Itens (2)');
+    // Pelo teclado: Enter na linha a marca.
+    expect(linha0.getAttribute('tabindex')).toBe('0');
+    fireEvent.keyDown(linha0, { key: 'Enter' });
+    expect(within(janela).getByTestId('entrada-linha-0').getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(within(janela).getByTestId('entrada-linha-1'));
+    expect(within(janela).getByTestId('entrada-linha-1').getAttribute('aria-selected')).toBe('true');
     // Clicar numa linha a marca; Duplicar copia a marcada logo abaixo.
-    fireEvent.click(linha0);
+    fireEvent.click(within(janela).getByTestId('entrada-linha-0'));
     expect(within(janela).getByTestId('entrada-linha-0').getAttribute('aria-selected')).toBe('true');
     fireEvent.click(within(janela).getByTestId('entrada-duplicar-produto'));
     expect(within(janela).getByTestId('entrada-linha-1').getAttribute('aria-selected')).toBe('true');
