@@ -15030,4 +15030,16 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Regra:** cada envio novo à loja depois de uma versão aprovada sobe o `MARKETING_VERSION`.
 - **R14/R15/R16:** nada de tela muda. **Precisa de build novo do iOS** (é o próprio envio).
 
-<!-- Próxima decisão: D-PROD-573 -->
+## D-PROD-573 — "Em andamento" no topo das Atividades: o que ficou pela metade até ser finalizado
+
+> **Numeração:** `Próxima decisão: D-PROD-573` na `main`. O marcador passa a D-PROD-574. Conferir de novo antes do merge (regra A5).
+
+- **Problema:** quem começa uma atividade e para no meio (chuva, dia curto) perdia o fio: a etapa do planejamento só era retomada entrando no pasto, e o lançamento sem planejamento já nascia "finalizado", sem lugar nenhum que dissesse "isto está aberto".
+- **Decisão (tela):** a tela Atividades ganha o card **"Em andamento"** acima das Lançadas (só com permissão de lançar), com uma linha por atividade aberta: as etapas do planejamento com `situacao = EM_ANDAMENTO` (de processo `ABERTO`) e os lançamentos sem planejamento salvos com "ainda não terminei". Cada linha tem **Continuar** (abre o lançamento de novo, com o pasto e o tipo) e **Finalizar**. Sem nada aberto, o card não aparece.
+- **Finalizar:** a etapa do planejamento abre o lançamento com "Terminou a etapa" já ligado (o caminho de sempre, com a conferência dos hectares); o avulso é marcado como finalizado na hora. O card some com a atividade finalizada.
+- **Sem migration:** o avulso usa o `concluiu_etapa` que a linha já tem (no avulso não há etapa, então ele é a marca de "atividade finalizada"). `POST /processos-area/avulsos/finalizar` (`{ids}`) marca as linhas em andamento da conta; id de outra conta, de etapa ou já finalizado não entra na conta (sem oráculo), e cada linha finalizada deixa evento de auditoria. Lançar avulso aceita `em_andamento: true` (o "ainda não terminei" do formulário); sem ele, o lançamento continua nascendo finalizado como antes.
+- **Leitura:** `GET /processos-area/avulsos` passa a devolver `em_andamento` (o inverso de `concluiu_etapa`) — nada muda para quem já lia os campos antigos.
+- **Dados antigos:** os avulsos gravados antes desta decisão nasceram todos com `concluiu_etapa = false` e não estavam "abertos" para ninguém; foram marcados como finalizados uma vez, para o card começar dizendo a verdade.
+- **Testes:** conferido no preview (criar avulso com "ainda não terminei" → aparece no card → Finalizar → some, com o toast "Atividade finalizada"; "Finalizar" da etapa abre o formulário com "Terminou a etapa" ligado); `gate:types`, `typecheck:backend`, `gate:source-closure`, `gate:import-integrity`, `gate:product-scope`, `gate:native-api` e `gate:governance-paths` passam.
+
+<!-- Próxima decisão: D-PROD-574 -->

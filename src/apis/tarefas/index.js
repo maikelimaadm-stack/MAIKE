@@ -41,6 +41,7 @@ export {
   lancarAtividadeAvulsaLote,
   editarAtividadeAvulsa,
   excluirAtividadeAvulsa,
+  finalizarAtividadesAvulsas,
   editarApontamentoProcessoArea,
   excluirApontamentoProcessoArea,
   pularEtapaProcessoArea,

@@ -11,6 +11,7 @@ import {
   editarAvulso,
   excluirApontamento,
   excluirAvulso,
+  finalizarAvulsos,
   lancarApontamento,
   lancarAvulso,
   lancarAvulsoLote,
@@ -166,6 +167,17 @@ export function useLancarAtividadeDados(fazenda) {
     onError: (err) => notifyError("Não foi possível excluir", getApiErrorMessage(err, "Tente de novo.")),
   });
 
+  // D-PROD-573: "Finalizar" o avulso em andamento (o card "Em andamento" da tela Atividades).
+  const finalizar = useMutation({
+    /** @param {string[]} ids */
+    mutationFn: (ids) => finalizarAvulsos(ids),
+    onSuccess: () => {
+      invalidar();
+      notifySuccess("Sucesso", "Atividade finalizada.");
+    },
+    onError: (err) => notifyError("Não foi possível finalizar", getApiErrorMessage(err, "Tente de novo.")),
+  });
+
   return {
     processos,
     avulsos,
@@ -190,5 +202,6 @@ export function useLancarAtividadeDados(fazenda) {
     buscarHistorico,
     salvar,
     excluir,
+    finalizar,
   };
 }

@@ -239,6 +239,8 @@ export const corpoDoAvulso = (dados) => {
     empresa_id: String(dados?.empresa_id ?? ''),
     ...onde,
     tipo_atividade_id: String(dados?.tipo_atividade_id ?? ''),
+    // D-PROD-573: "ainda não terminei" — o avulso fica em andamento até o Finalizar.
+    ...(dados?.em_andamento === true ? { em_andamento: true } : {}),
     ...resto,
   };
 };
@@ -421,4 +423,8 @@ export const processoAreaPort = Object.freeze({
   /** @param {string} id */
   excluirAvulso: (id) =>
     nativeRequest(`/processos-area/avulsos/${encodeURIComponent(id)}`, { method: 'DELETE', autenticado: true }, ctx('excluirAvulsoAtividade')),
+
+  /** D-PROD-573 — finalizar os avulsos em andamento. @param {string[]} ids */
+  finalizarAvulsos: (ids) =>
+    nativeRequest('/processos-area/avulsos/finalizar', { method: 'POST', body: { ids: (Array.isArray(ids) ? ids : []).map(String) }, autenticado: true }, ctx('finalizarAvulsosAtividade')),
 });

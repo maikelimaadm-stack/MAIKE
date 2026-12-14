@@ -6,7 +6,9 @@ import { iconeDaAcao } from "@/lib/icones/iconesDoSistema";
 import { LancLoteDialogo } from "@/components/lotes/LancamentoLoteUi";
 import { BOTAO_TOQUE } from "@/components/processos-area/opcoesProcessoArea";
 import { historicoDeLancamentos } from "@/domain/atividades/lancarAtividadeLogica";
-import { lancamentoDeEdicao } from "@/components/lancar-atividade/montarLancamento";
+import { atividadesEmAndamento } from "@/domain/atividades/atividadesEmAndamento";
+import { lancamentoDeEdicao, lancamentoDoPlanejamento, lancamentoSemPlanejamento } from "@/components/lancar-atividade/montarLancamento";
+import EmAndamento from "@/components/lancar-atividade/EmAndamento";
 import { useLancarAtividadeDados } from "@/components/lancar-atividade/useLancarAtividadeDados";
 import { usePermissoesDeAtividade } from "@/components/lancar-atividade/useEstoqueDaAtividade";
 import ListaDeLancadas from "@/components/lancar-atividade/ListaDeLancadas";
@@ -35,6 +37,28 @@ export default function LancarAtividade() {
   const [edicao, setEdicao] = useState(/** @type {any} */ (null));
   const [novaAberta, setNovaAberta] = useState(false);
   const itens = useMemo(() => historicoDeLancamentos(dados.processos, dados.avulsos), [dados.processos, dados.avulsos]);
+  // D-PROD-573: o que ficou pela metade fica no topo até ser finalizado.
+  const emAndamento = useMemo(() => atividadesEmAndamento(dados.processos, dados.avulsos), [dados.processos, dados.avulsos]);
+  /** Abre o lançamento de novo (a etapa do planejamento ou o mesmo pasto e tipo do avulso). @param {any} item */
+  const continuarAberto = (item) => {
+    if (item.origem === "planejamento") {
+      setEdicao(lancamentoDoPlanejamento(item, dados.hoje));
+      return;
+    }
+    const tipo = (dados.tipos ?? []).find((/** @type {any} */ t) => String(t.id) === String(item.tipo_atividade_id));
+    if (!tipo) return;
+    const area = item.area_id ? (dados.areas ?? []).find((/** @type {any} */ a) => String(a.id) === String(item.area_id)) ?? null : null;
+    const base = lancamentoSemPlanejamento({ area, tipo, onde: area ? "com_areas" : "sem_areas" }, dados.avulsos, dados.hoje);
+    setEdicao(item.centro_custo_id ? { ...base, centroCusto: { id: String(item.centro_custo_id), nome: item.centro_custo_nome } } : base);
+  };
+  /** Finalizar: a etapa abre com "Terminou a etapa"; o avulso é marcado como finalizado. @param {any} item */
+  const finalizarAberto = (item) => {
+    if (item.origem === "planejamento") {
+      setEdicao({ ...lancamentoDoPlanejamento(item, dados.hoje), terminou: true });
+      return;
+    }
+    dados.finalizar.mutate(item.ids);
+  };
   usePublishAcaoDoTopo(fazenda && permissoes.lancar ? { rotulo: "Nova atividade", acao: "novo", aoTocar: () => setNovaAberta(true) } : null);
   const IconeNovo = iconeDaAcao("novo");
 
@@ -56,6 +80,7 @@ export default function LancarAtividade() {
           </button>
         ) : null}
       </div>
+      {permissoes.lancar ? <EmAndamento itens={emAndamento} onContinuar={continuarAberto} onFinalizar={finalizarAberto} finalizando={dados.finalizar.isPending} /> : null}
       <div className="mk-ll">
         <ListaDeLancadas itens={itens} filtro={filtro} onFiltro={setFiltro} onAbrir={setLancada} comPasto carregando={dados.carregandoProcessos} falhou={dados.falhouLancadas} onTentarDeNovo={dados.tentarDeNovo} onLancar={permissoes.lancar ? () => setNovaAberta(true) : null} />
       </div>

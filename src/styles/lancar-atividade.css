@@ -102,6 +102,12 @@
 .mk-ati__dia b { font-size: 16px; font-weight: 700; }
 .mk-ati__dia span { font-size: 10px; font-weight: 600; color: var(--ds-texto-2); }
 .mk-ati__vazio { padding: 16px 2px; font-size: 14px; color: var(--ds-texto-3); text-align: center; }
+
+/* D-PROD-573 — o card "Em andamento": a atividade aberta e as ações Continuar / Finalizar. */
+.mk-ati__aberto { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 2px; border-top: 1px solid var(--ds-borda-cartao); }
+.mk-ati__aberto:first-child { border-top: 0; }
+.mk-ati__aberto-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 160px; }
+.mk-ati__aberto-acoes { display: flex; gap: 8px; margin-left: auto; }
 .mk-ati__lista { display: flex; flex-direction: column; gap: 12px; }
 
 /* O detalhe da lançada: os campos em linhas (rótulo e valor), cada valor pode ter várias linhas. */

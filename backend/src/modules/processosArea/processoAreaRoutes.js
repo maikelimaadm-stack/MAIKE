@@ -17,7 +17,7 @@ import { LOTES_ESCOLHIDOS } from '../estoqueFisico/loteEscolhaSchema.js';
 import { leituraDaMaquina, opcoesCentrosCusto, opcoesFuncionarios, opcoesImplementos, opcoesMaquinas } from './apontamentoRecursos.js';
 import { listar, criar, atualizar, cancelar, excluir, trocarProdutosPrevistos, PRODUTOS_PREVISTOS_POR_ETAPA_MAX } from './processoAreaService.js';
 import { lancar, editarApontamento, excluirApontamento, reabrirEtapa, pularEtapa, desfazerPulo } from './apontamentoAtividadeService.js';
-import { lancarAvulso, lancarAvulsoLote, editarAvulso, excluirAvulso, listarAvulsos, PASTOS_POR_LOTE_MAX } from './apontamentoAvulsoService.js';
+import { lancarAvulso, lancarAvulsoLote, editarAvulso, excluirAvulso, finalizarAvulsos, listarAvulsos, PASTOS_POR_LOTE_MAX } from './apontamentoAvulsoService.js';
 
 const ID_TEXTO = Object.freeze({ type: 'string', minLength: 1, maxLength: 64, pattern: '\\S' });
 /** Data pura `AAAA-MM-DD` (passada ou futura). O dia inexistente (ex.: 30/02) é recusado pelo formato `date`. */
@@ -369,8 +369,20 @@ const AVULSO_CRIAR_SCHEMA = {
       produtos: PRODUTOS,
       maquinas: MAQUINAS,
       mao_de_obra: MAO_DE_OBRA,
+      // D-PROD-573: "ainda não terminei" — o lançamento fica em andamento até o Finalizar.
+      em_andamento: { type: 'boolean' },
       operation_id: OPERATION_ID,
     },
+  },
+};
+
+/** D-PROD-573 — finalizar os avulsos em andamento (o card "Em andamento" da tela Atividades). */
+const AVULSO_FINALIZAR_SCHEMA = {
+  body: {
+    type: 'object',
+    required: ['ids'],
+    additionalProperties: false,
+    properties: { ids: { type: 'array', minItems: 1, maxItems: 50, items: ID_TEXTO } },
   },
 };
 
@@ -535,6 +547,12 @@ export const registrarProcessoAreaRoutes = async (app) => {
     exigirAuthContext(request.contexto.auth);
     const resposta = await lancarAvulsoLote(request.contexto, comoObjeto(request.body));
     return reply.status(201).send(resposta);
+  });
+
+  // D-PROD-573 — "Finalizar": tira do card "Em andamento" os avulsos que ficaram abertos.
+  app.post('/processos-area/avulsos/finalizar', { onRequest: [app.autenticar], preHandler: [GUARDAS.lancarAtividade.editar], schema: AVULSO_FINALIZAR_SCHEMA }, async (request) => {
+    exigirAuthContext(request.contexto.auth);
+    return finalizarAvulsos(request.contexto, comoObjeto(request.body).ids);
   });
 
   app.patch('/processos-area/avulsos/:id', { onRequest: [app.autenticar], preValidation: [recusarQuantidadeNumero], preHandler: [GUARDAS.lancarAtividade.editar], schema: AVULSO_EDITAR_SCHEMA }, async (request) => {

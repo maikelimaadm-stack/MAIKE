@@ -217,7 +217,10 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
     if (!editando && !dataMexida && hoje && data !== hoje) setData(hoje);
   }, [editando, dataMexida, hoje, data]);
   const [quantidade, setQuantidade] = useState(() => (editando ? numeroNoCampo(apontamento?.quantidade) : falta ? numeroNoCampo(falta) : ""));
-  const [terminouManual, setTerminouManual] = useState(/** @type {boolean|null} */ (editando ? apontamento?.concluiu_etapa === true : null));
+  // D-PROD-573: o "Finalizar" do card Em andamento abre o lançamento com a etapa já marcada como terminada.
+  const [terminouManual, setTerminouManual] = useState(/** @type {boolean|null} */ (editando ? apontamento?.concluiu_etapa === true : lancamento.terminou === true ? true : null));
+  // D-PROD-573: sem planejamento, o lançamento pode ficar em andamento até o "Finalizar" (o card "Em andamento").
+  const [emAndamentoAgora, setEmAndamentoAgora] = useState(false);
   const [observacao, setObservacao] = useState(() => (editando ? apontamento?.observacao || "" : ""));
   const [produtosFixos] = useState(() => produtosIniciais(lancamento));
   const [produtos, setProdutos] = useState(produtosFixos);
@@ -416,6 +419,7 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
     /** @type {Record<string, any>} */
     const corpo = { data, quantidade: numero, observacao: observacao.trim() ? observacao.trim().toUpperCase() : null };
     if (planejado) corpo.concluiu_etapa = terminou;
+    if (!planejado && !editando && emAndamentoAgora) corpo.em_andamento = true;
     if (vaiProdutos) {
       corpo.produtos = produtos.map((l) => {
         const p = produtosPorId.get(String(l.produto_id));
@@ -567,6 +571,15 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
               <span className="mk-ati__chave-nota">{terminou ? "A etapa sai do planejamento" : `A etapa continua aberta${sobra ? `, faltando ${numeroBr(sobra)} ha` : ""}`}</span>
             </span>
             <ToggleSwitch checked={terminou} onChange={(v) => setTerminouManual(Boolean(v))} ariaLabel="Terminou a etapa" />
+          </div>
+        ) : null}
+        {!planejado && !editando ? (
+          <div className="mk-ati__chave" data-testid="atividade-fica-em-andamento">
+            <span className="mk-ati__chave-txt">
+              <span className="mk-ati__chave-nome">Ainda não terminei</span>
+              <span className="mk-ati__chave-nota">{emAndamentoAgora ? "Fica em andamento no topo das Atividades até você finalizar" : "A atividade já fica finalizada"}</span>
+            </span>
+            <ToggleSwitch checked={emAndamentoAgora} onChange={setEmAndamentoAgora} ariaLabel="Ainda não terminei" />
           </div>
         ) : null}
       </Cartao>

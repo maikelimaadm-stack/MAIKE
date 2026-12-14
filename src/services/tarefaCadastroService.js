@@ -39,6 +39,7 @@ import {
   lancarAtividadeAvulsaLote,
   editarAtividadeAvulsa,
   excluirAtividadeAvulsa,
+  finalizarAtividadesAvulsas,
   editarApontamentoProcessoArea,
   excluirApontamentoProcessoArea,
   pularEtapaProcessoArea,
@@ -196,6 +197,8 @@ export const lancarAvulso = (dados) => lancarAtividadeAvulsa(dados);
 export const lancarAvulsoLote = (dados) => lancarAtividadeAvulsaLote(dados);
 export const editarAvulso = ({ id, dados }) => editarAtividadeAvulsa(id, dados);
 export const excluirAvulso = (id) => excluirAtividadeAvulsa(id);
+/** D-PROD-573 — finalizar os avulsos em andamento. */
+export const finalizarAvulsos = (ids) => finalizarAtividadesAvulsas(ids);
 export const editarApontamento = ({ processoId, apontamentoId, dados }) =>
   editarApontamentoProcessoArea(processoId, apontamentoId, dados);
 export const excluirApontamento = ({ processoId, apontamentoId }) => excluirApontamentoProcessoArea(processoId, apontamentoId);

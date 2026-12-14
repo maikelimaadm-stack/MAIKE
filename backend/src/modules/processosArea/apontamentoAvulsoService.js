@@ -183,6 +183,8 @@ export const comoAvulsoPublico = (a) => ({
   sem_areas: !a.area_id && Boolean(a.centro_custo_id),
   tipo_atividade_id: a.tipo_atividade_id,
   tipo_atividade_nome: a.tipo_atividade_nome,
+  // D-PROD-573: no avulso (sem etapa) o `concluiu_etapa` é a marca de "atividade finalizada": falso = em andamento.
+  em_andamento: !a.concluiu_etapa,
 });
 
 /** @param {any} tx @param {string} cli @param {string} empresaId @param {string} areaId */
@@ -236,7 +238,7 @@ const temLinhas = (lista) => Array.isArray(lista) && lista.length > 0;
  * Lançar um avulso: pasto (ou, D-PROD-560, centro de custo) + tipo + data, a quantidade opcional (D-PROD-531), com
  * produtos, máquinas e mão de obra opcionais.
  * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
- * @param {{empresa_id: string, area_id?: string|null, centro_custo_id?: string|null, tipo_atividade_id: string, data: string, quantidade?: number|null, observacao?: string|null, produtos?: any[], maquinas?: any[], mao_de_obra?: any[], operation_id?: string}} entrada
+ * @param {{empresa_id: string, area_id?: string|null, centro_custo_id?: string|null, tipo_atividade_id: string, data: string, quantidade?: number|null, observacao?: string|null, produtos?: any[], maquinas?: any[], mao_de_obra?: any[], em_andamento?: boolean, operation_id?: string}} entrada
  */
 export const lancarAvulso = async (contexto, entrada) => {
   const auth = exigirAuthContext(contexto?.auth);
@@ -289,7 +291,9 @@ export const lancarAvulso = async (contexto, entrada) => {
         data: paraBanco(data),
         quantidade,
         medido_em: medidoEm,
-        concluiu_etapa: false,
+        // D-PROD-573: sem etapa, o `concluiu_etapa` do avulso diz se a atividade foi finalizada. Salvo com "ainda não
+        // terminei" (`em_andamento`), o lançamento fica em andamento até o "Finalizar".
+        concluiu_etapa: entrada.em_andamento !== true,
         observacao,
         usuario_id: auth.usuarioId,
         usuario_nome: nome,
@@ -517,6 +521,38 @@ export const excluirAvulso = async (contexto, apontamentoId) => {
       tx
     );
     return { ok: true };
+  });
+};
+
+/**
+ * D-PROD-573 — "Finalizar": o avulso que ficou em andamento deixa de estar em andamento (`concluiu_etapa` = true) e sai
+ * do card "Em andamento" da tela Atividades. Não mexe em estoque, produto, máquina nem mão de obra: o lançamento
+ * continua exatamente o que era, só deixa de estar aberto. Id de outra conta, de um lançamento do planejamento ou já
+ * finalizado não entra na conta (sem oráculo).
+ * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
+ * @param {string[]} ids
+ */
+export const finalizarAvulsos = async (contexto, ids) => {
+  const auth = exigirAuthContext(contexto?.auth);
+  const cli = auth.clienteId;
+  const lista = [...new Set((Array.isArray(ids) ? ids : []).map(String).filter(Boolean))];
+  if (!lista.length) return { finalizados: 0 };
+  return executarAvulso(auth, null, async (tx) => {
+    let finalizados = 0;
+    for (const id of lista) {
+      const { count } = await tx.apontamentoAtividade.updateMany({
+        where: { cliente_id: cli, id, processo_area_etapa_id: null, excluido_em: null, concluiu_etapa: false },
+        data: { concluiu_etapa: true },
+      });
+      if (!count) continue;
+      finalizados += count;
+      await registrarEvento(
+        contexto,
+        { acao: 'update', entidade: 'ApontamentoAtividade', entidadeId: id, dadosNovos: { avulso: true, concluiu_etapa: true } },
+        tx
+      );
+    }
+    return { finalizados };
   });
 };
 

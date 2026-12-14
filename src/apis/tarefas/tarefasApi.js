@@ -259,6 +259,14 @@ export const excluirAtividadeAvulsa = async (id) => {
   return runProviderCall(() => processoAreaPort.excluirAvulso(id), { ...contexto, details: { id } });
 };
 
+/** D-PROD-573 — finalizar os avulsos que ficaram em andamento ("Em andamento" na tela Atividades). */
+export const finalizarAtividadesAvulsas = async (ids) => {
+  const contexto = ctx('finalizarAtividadesAvulsas');
+  const lista = (Array.isArray(ids) ? ids : []).map(String).filter(Boolean);
+  assertArgument(lista.length > 0 && lista.every(isId), 'ids', contexto);
+  return runProviderCall(() => processoAreaPort.finalizarAvulsos(lista), { ...contexto, details: { ids: lista } });
+};
+
 export const lancarApontamentoProcessoArea = async (id, etapaId, dados) => {
   const contexto = ctx('lancarApontamentoProcessoArea');
   assertArgument(isId(id), 'id', contexto);
