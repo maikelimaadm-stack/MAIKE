@@ -77,7 +77,9 @@ tenant(nome, ord) AS (
     'EventoSanitario','Fornecedor','LinhaGeografica','LocalEstoque',
     'ManejoTecnicoRebanho','Marca','MovimentacaoEstoque','MovimentacaoMapa','MovimentacaoPecuaria',
     'OperacaoIdempotente','Permissao','PontoReferencia','PontoSuplementacao','ProdutoUnidadeConversao','Produto','RegistroAnexo',
-    'SuplementacaoEvento','SuplementacaoLote','UnidadeMedida','Usuario','CADANIMAISLINHA','CADANIMAIS',
+    -- D-PROD-573: o lote operacional sai DEPOIS da PosicaoRebanho e da CADANIMAIS, que o referenciam (RESTRICT), e
+    -- ANTES da Empresa e do Cliente, que ele referencia.
+    'SuplementacaoEvento','SuplementacaoLote','UnidadeMedida','Usuario','CADANIMAISLINHA','CADANIMAIS','LoteOperacional',
     'TipoTarefa','ProcessoAreaEtapa','ProcessoArea','ModeloProcessoEtapa','ModeloProcesso','TipoAtividade','AreaPastagem','CADCULTURAS','GrupoAtividade','Setor','Empresa','Cliente'
   ]::text[]) WITH ORDINALITY
 ),
@@ -174,8 +176,8 @@ base(ordem, item, valor, esperado, status) AS (
   SELECT 5, 'das 7 migrations da PR, pendentes', (SELECT novas_pendentes::text FROM mig), '7 antes / 0 depois',
          CASE WHEN ((SELECT concluidas FROM mig) = 18 AND (SELECT novas_pendentes FROM mig) = 7) OR ((SELECT concluidas FROM mig) >= 25 AND (SELECT novas_pendentes FROM mig) = 0) THEN 'OK' ELSE 'PARAR' END
   UNION ALL
-  SELECT 6, 'tabelas em public', (SELECT count(*)::text FROM tabelas), '40 antes / 115 depois (53 + 5 do ledger R2E + 3 de Gestão P1 + 1 de Gestão P2 + 8 de Gestão P3-01 + 1 de Gestão P3-02 + 1 de Gestão P3-03 + 10 de Patrimônio P1-01 + 3 de Patrimônio P1-02 − 13 + 7 do Patrimônio simplificado, D-PROD-162, + 1 TipoAtividade, D-PROD-182, + 1 CADESTACOES, D-PROD-188, + 1 CADCURVAGANHO, D-PROD-189, + 1 ApontamentoAtividade, D-PROD-190, + 2 de itens do apontamento, D-PROD-193, − 3 do apontamento antigo + 2 da atividade em dois níveis, D-PROD-200, + 3 das linhas de produto e de máquina, D-PROD-202, + 3 das Formulações, D-PROD-203, + 1 LEITURACOCHO, D-PROD-205, + 4 da mão de obra e do serviço, D-PROD-207, − Funcionario, D-PROD-208, + CADCULTURAS, D-PROD-215, + MEDICAOFORRAGEM, D-PROD-219, + AtividadeArea, D-PROD-249, + 3 das Entradas do Estoque, D-PROD-257, + MotivoEntradaEstoque, D-PROD-259, + 4 da saída manual do Estoque, D-PROD-264, + 3 do ajuste de inventário, D-PROD-272, + AtividadePlantio, D-PROD-274, + Planejamento e PlanejamentoArea, D-PROD-276, + ProdutoUnidadeConversao, D-PROD-288, + as 3 do Diário da máquina, D-PROD-323, − 16 das atividades, D-PROD-383, + as 3 das tarefas no padrão de campo, D-PROD-392, + CADANIMAISLINHA, D-PROD-396, + as 3 da migração do modelo do rebanho, D-PROD-400, − essas 3 e Lote → CADANIMAIS, D-PROD-411, + TipoAtividade, Atividades fatia A, + ModeloProcesso e ModeloProcessoEtapa, Atividades fatia B, + ProcessoArea e ProcessoAreaEtapa, Atividades fatia C, + ApontamentoAtividade, Atividades fatia D; + ModeloProcessoEtapaProduto, ProcessoAreaEtapaProduto e ApontamentoAtividadeProduto, Atividades fatia E1; + ApontamentoAtividadeMaquina e ApontamentoAtividadeMaoObra, Atividades fatia E2; + registro_global, ID Global)',
-         CASE WHEN (SELECT count(*) FROM tabelas) = CASE WHEN (SELECT concluidas FROM mig) >= 25 THEN 115 ELSE 40 END THEN 'OK' ELSE 'PARAR' END
+  SELECT 6, 'tabelas em public', (SELECT count(*)::text FROM tabelas), '40 antes / 116 depois (53 + 5 do ledger R2E + 3 de Gestão P1 + 1 de Gestão P2 + 8 de Gestão P3-01 + 1 de Gestão P3-02 + 1 de Gestão P3-03 + 10 de Patrimônio P1-01 + 3 de Patrimônio P1-02 − 13 + 7 do Patrimônio simplificado, D-PROD-162, + 1 TipoAtividade, D-PROD-182, + 1 CADESTACOES, D-PROD-188, + 1 CADCURVAGANHO, D-PROD-189, + 1 ApontamentoAtividade, D-PROD-190, + 2 de itens do apontamento, D-PROD-193, − 3 do apontamento antigo + 2 da atividade em dois níveis, D-PROD-200, + 3 das linhas de produto e de máquina, D-PROD-202, + 3 das Formulações, D-PROD-203, + 1 LEITURACOCHO, D-PROD-205, + 4 da mão de obra e do serviço, D-PROD-207, − Funcionario, D-PROD-208, + CADCULTURAS, D-PROD-215, + MEDICAOFORRAGEM, D-PROD-219, + AtividadeArea, D-PROD-249, + 3 das Entradas do Estoque, D-PROD-257, + MotivoEntradaEstoque, D-PROD-259, + 4 da saída manual do Estoque, D-PROD-264, + 3 do ajuste de inventário, D-PROD-272, + AtividadePlantio, D-PROD-274, + Planejamento e PlanejamentoArea, D-PROD-276, + ProdutoUnidadeConversao, D-PROD-288, + as 3 do Diário da máquina, D-PROD-323, − 16 das atividades, D-PROD-383, + as 3 das tarefas no padrão de campo, D-PROD-392, + CADANIMAISLINHA, D-PROD-396, + as 3 da migração do modelo do rebanho, D-PROD-400, − essas 3 e Lote → CADANIMAIS, D-PROD-411, + TipoAtividade, Atividades fatia A, + ModeloProcesso e ModeloProcessoEtapa, Atividades fatia B, + ProcessoArea e ProcessoAreaEtapa, Atividades fatia C, + ApontamentoAtividade, Atividades fatia D; + ModeloProcessoEtapaProduto, ProcessoAreaEtapaProduto e ApontamentoAtividadeProduto, Atividades fatia E1; + ApontamentoAtividadeMaquina e ApontamentoAtividadeMaoObra, Atividades fatia E2; + registro_global, ID Global; + LoteOperacional, D-PROD-573)',
+         CASE WHEN (SELECT count(*) FROM tabelas) = CASE WHEN (SELECT concluidas FROM mig) >= 25 THEN 116 ELSE 40 END THEN 'OK' ELSE 'PARAR' END
   UNION ALL
   SELECT 7, 'views/partições/estrangeiras em public', (SELECT count(*)::text FROM tabelas WHERE tipo <> 'r'), '0',
          CASE WHEN (SELECT count(*) FROM tabelas WHERE tipo <> 'r') = 0 THEN 'OK' ELSE 'PARAR' END
@@ -233,7 +235,7 @@ base(ordem, item, valor, esperado, status) AS (
 ),
 contrato AS (
   SELECT (SELECT concluidas FROM mig) >= 25 AND (SELECT novas_pendentes FROM mig) = 0
-         AND (SELECT count(*) FROM tabelas) = 115
+         AND (SELECT count(*) FROM tabelas) = 116
          AND (SELECT count(*) FROM tabelas WHERE tipo <> 'r') = 0
          AND NOT EXISTS (SELECT 1 FROM tabelas WHERE nome NOT IN (SELECT nome FROM tenant UNION SELECT nome FROM preservada UNION SELECT '_prisma_migrations'))
          AND (SELECT count(*) FROM tabelas WHERE NOT rls) = 0

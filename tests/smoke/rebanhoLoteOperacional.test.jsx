@@ -8,6 +8,19 @@ import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/re
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { readFileSync } from "node:fs";
 
+// O job de smoke do CI não gera o cliente do banco; os módulos do servidor importados abaixo só precisam do `Prisma`
+// para montar trechos de SQL no carregamento. Nenhum teste daqui fala com o banco.
+vi.mock("@prisma/client", () => {
+  const sql = (partes, ...valores) => ({ partes, valores });
+  class Decimal { constructor(v) { this.v = v; } toString() { return String(this.v); } toNumber() { return Number(this.v); } }
+  class PrismaClientKnownRequestError extends Error {}
+  class PrismaClient {}
+  return {
+    Prisma: { sql, raw: (t) => ({ t }), join: (l) => ({ l }), empty: { partes: [""], valores: [] }, Decimal, PrismaClientKnownRequestError, dmmf: { datamodel: { models: [], enums: [] } } },
+    PrismaClient,
+  };
+});
+
 import {
   validarENormalizarNomeLote as validarNomeServidor,
   normalizarVisualizacaoRebanho as normalizarVisServidor,

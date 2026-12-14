@@ -91,7 +91,7 @@ const fatorDoGrupo = (p) => (p?.fator_consumo === null || p?.fator_consumo === u
 /**
  * Resolve ou cria um `LoteOperacional` dentro de uma transação já aberta (usado na Entrada de Animais e no comando).
  * Respeita estritamente `(cliente_id, empresa_id)` e trata corrida P2002 com `SAVEPOINT` + consulta de verificação
- * (D-PROD-253: nunca depende de `err.meta.target`, que é nulo em produção sob RLS).
+ * (D-PROD-253: nunca depende do alvo da unique no erro do Prisma, que é nulo em produção sob RLS).
  *
  * @param {any} tx
  * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto

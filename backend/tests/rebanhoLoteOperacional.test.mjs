@@ -186,7 +186,7 @@ const conferirLedger = async (c) => {
   const v = await ok(req('GET', `/rebanho/verificacao?empresa_id=${c.empresa.id}`, c.tok), 200);
   assert.equal(v.modelo, 'pasto_categoria');
   assert.equal(v.integro, true, JSON.stringify(v));
-  assert.equal(v.internos, 0, 'movimentos internos (incluindo alteração de lote) têm soma zero');
+  assert.equal(v.conservacao.internos, 0, 'movimentos internos (incluindo alteração de lote) têm soma zero');
   return v;
 };
 
@@ -272,9 +272,7 @@ describe('D-PROD-508 — Lote Operacional Independente (PostgreSQL real)', () =>
         area_id: c.P2.id,
         tipo: 'Mudança de Categoria',
         data_movimentacao: '2026-10-20',
-        categoria_origem: GARROTE,
-        nova_categoria: BOI,
-        quantidade: 20,
+        linhas: [{ categoria_atual: GARROTE, categoria_nova: BOI, quantidade: 20 }],
         lotes_selecionados: [g13P2.id],
       }),
     );
@@ -292,9 +290,7 @@ describe('D-PROD-508 — Lote Operacional Independente (PostgreSQL real)', () =>
         area_id: c.P1.id,
         tipo: 'Mudança de Categoria',
         data_movimentacao: '2026-10-21',
-        categoria_origem: GARROTE,
-        nova_categoria: BOI,
-        quantidade: 10,
+        linhas: [{ categoria_atual: GARROTE, categoria_nova: BOI, quantidade: 10 }],
         lotes_selecionados: [g13P1.id],
       }),
     );
@@ -451,6 +447,11 @@ describe('D-PROD-508 — Lote Operacional Independente (PostgreSQL real)', () =>
 
     // Recria presença em dois pastos para testar escopo global
     await entrada(c, { qtd: 10, categoria: VACA, sexo: 'Fêmea', area: c.P1, loteId: loteMulti.id, data: '2026-10-03' });
+    // Escopo fazenda sempre leva a prévia que o usuário viu (posições e saldos do lote em todos os pastos).
+    const previaGlobal = (await listarPos(c)).itens
+      .filter((p) => p.lote_operacional_id === loteMulti.id)
+      .map((p) => ({ id: p.id, quantidade_cabecas: p.quantidade_cabecas }));
+    assert.equal(new Set((await listarPos(c)).itens.filter((p) => p.lote_operacional_id === loteMulti.id).map((p) => p.area_atual_id)).size, 2);
     await recusado(
       cmdLote(c, {
         escopo: 'fazenda',
@@ -458,6 +459,7 @@ describe('D-PROD-508 — Lote Operacional Independente (PostgreSQL real)', () =>
         novo_nome: 'LOTE GLOBAL',
         modo_categorias: 'todas',
         confirmar_escopo_global: false,
+        esperado_saldos: previaGlobal,
       }),
       409,
       'REBANHO_LOTE_ESCOPO_GLOBAL_NAO_CONFIRMADO',
@@ -469,6 +471,7 @@ describe('D-PROD-508 — Lote Operacional Independente (PostgreSQL real)', () =>
         novo_nome: 'LOTE GLOBAL',
         modo_categorias: 'todas',
         confirmar_escopo_global: true,
+        esperado_saldos: previaGlobal,
       }),
     );
     assert.equal(global.modo_execucao, 'renomeacao_integral');
@@ -529,9 +532,9 @@ describe('D-PROD-508 — Lote Operacional Independente (PostgreSQL real)', () =>
     const faz2 = await criarEmpresaNoLedger(prisma(), {
       data: { cliente_id: c.cliente.id, numero_empresa: 2, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ2', nome: 'Fazenda 2' },
     });
-    const setor2 = await prisma().setor.create({ data: { cliente_id: c.cliente.id, empresa_id: faz2.id, numero_setor: '1', nome: 'S2' } });
+    const setor2 = await prisma().setor.create({ data: { cliente_id: c.cliente.id, empresa_id: faz2.id, numero_setor: '2', nome: 'S2' } });
     const pFaz2 = await prisma().areaPastagem.create({
-      data: { cliente_id: c.cliente.id, empresa_id: faz2.id, setor_id: setor2.id, setor_nome: setor2.nome, numero_area: '1', nome: 'P1', tamanho_hectares: 10 },
+      data: { cliente_id: c.cliente.id, empresa_id: faz2.id, setor_id: setor2.id, setor_nome: setor2.nome, numero_area: '3', nome: 'P1', tamanho_hectares: 10 },
     });
     await ok(
       req('POST', '/lotes', c.tok, {
@@ -596,8 +599,8 @@ describe('D-PROD-508 — Lote Operacional Independente (PostgreSQL real)', () =>
         tipo: 'Compra',
         lote_operacional_nome: 'LOTE MULTI LINHA',
         linhas: [
-          { categoria: GARROTE, sexo: 'Macho', quantidade_cabecas: 15, peso_medio_kg: 310 },
-          { categoria: NOVILHA, sexo: 'Fêmea', quantidade_cabecas: 10, peso_medio_kg: 270 },
+          { categoria: GARROTE, sexo: 'Macho', cabecas: 15, peso_medio_kg: 310 },
+          { categoria: NOVILHA, sexo: 'Fêmea', cabecas: 10, peso_medio_kg: 270 },
         ],
       }),
     );
@@ -661,26 +664,28 @@ describe('D-PROD-508 — Lote Operacional Independente (PostgreSQL real)', () =>
     await ok(
       req('POST', '/movimentacoes-mapa/comandos/manejo-rebanho', c.tok, {
         operation_id: opId('pes'), empresa_id: c.empresa.id, area_id: c.P1.id, tipo: 'Pesagem', data_movimentacao: '2026-10-10',
-        linhas: [{ posicao_id: g13.id, peso_medio_kg: 345 }],
+        linhas: [{ lote_id: g13.id, peso_medio_kg: 345 }],
       }),
     );
     await ok(
       req('POST', '/movimentacoes-mapa/comandos/baixa-rebanho', c.tok, {
         operation_id: opId('mor'), empresa_id: c.empresa.id, area_id: c.P1.id, tipo: 'Morte', data_movimentacao: '2026-10-11',
-        linhas: [{ posicao_id: g13.id, quantidade: 2 }],
+        lotes_selecionados: [g13.id],
+        linhas: [{ categoria: GARROTE, quantidade: 2, causa_morte: 'Doença' }],
       }),
     );
     await ok(
       req('POST', '/movimentacoes-mapa/comandos/baixa-rebanho', c.tok, {
         operation_id: opId('aba'), empresa_id: c.empresa.id, area_id: c.P1.id, tipo: 'Abate', data_movimentacao: '2026-10-12',
-        linhas: [{ posicao_id: g13.id, quantidade: 3 }],
+        lotes_selecionados: [g13.id],
+        linhas: [{ categoria: GARROTE, quantidade: 3 }],
       }),
     );
     // Nascimento fica Sem lote por contrato (sem vínculo determinístico a lote único)
     await ok(
       req('POST', '/movimentacoes-mapa/comandos/manejo-rebanho', c.tok, {
         operation_id: opId('nasc'), empresa_id: c.empresa.id, area_id: c.P1.id, tipo: 'Nascimento', data_movimentacao: '2026-10-13',
-        categoria_mae: VACA, qtd_machos: 2, qtd_femeas: 1,
+        linhas: [{ sexo: 'Macho', categoria_mae: VACA, quantidade: 2 }, { sexo: 'Fêmea', categoria_mae: VACA, quantidade: 1 }],
       }),
     );
     const posAposNasc = (await listarPos(c)).itens;
@@ -711,8 +716,9 @@ describe('D-PROD-508 — Lote Operacional Independente (PostgreSQL real)', () =>
     assert.equal((await listarPos(c)).itens.find((p) => p.id === g13.id).quantidade_cabecas, 75);
 
     const ver = await conferirLedger(c);
-    assert.equal(ver.entradas, 303, '300 entradas + 3 nascimentos — operações de lote não alteram entradas');
-    assert.equal(ver.saidas, 5, '2 mortes + 3 abates — operações de lote não alteram saídas');
+    assert.equal(ver.conservacao.entradas, 300, '300 entradas — operações de lote não alteram entradas');
+    assert.equal(ver.conservacao.nascimentos, 3, '3 nascimentos — operações de lote não alteram nascimentos');
+    assert.equal(ver.conservacao.saidas, -5, '2 mortes + 3 abates (delta negativo) — operações de lote não alteram saídas');
   });
 
   test('T15: isolamento cross-tenant/cross-fazenda, usuário sem permissão renomear_lotes, não-admin na visualização e payload adulterado', async () => {
@@ -725,7 +731,8 @@ describe('D-PROD-508 — Lote Operacional Independente (PostgreSQL real)', () =>
     await recusado(req('GET', `/rebanho/lotes-operacionais?empresa_id=${c.empresa.id}`, tokOutro), 404, 'EMPRESA_NOT_FOUND');
     await recusado(
       cmdLote(c, { escopo: 'pasto', area_id: c.P1.id, lote_origem_id: lote13.id, novo_nome: 'INVASAO', modo_categorias: 'todas' }, tokOutro),
-      409,
+      404,
+      'EMPRESA_NOT_FOUND',
     );
 
     // Usuário do mesmo tenant SEM permissão renomear_lotes e NÃO-admin
@@ -740,7 +747,10 @@ describe('D-PROD-508 — Lote Operacional Independente (PostgreSQL real)', () =>
         user_email: loginComum,
         user_nome: 'Operador Restrito',
         is_admin: false,
-        permissoes_mapa: { renomear_lotes: false, mover_lotes: true },
+        // Vê o Mapa Geral (para que a recusa seja só pela ação renomear_lotes), sem renomear lotes.
+        modulos_permitidos: ['mapa'],
+        permissoes_telas: [{ modulo_id: 'mapa', tela_id: 'pec-mapa-geral', visualizar: true, novo: false, salvar: false, editar: false, excluir: false, importar: false, exportar: false }],
+        mapa_geral_permissoes: { renomear_lotes: false, mover_lotes: true },
       },
     });
     const tokComum = (await autenticarNoApp(app, { login: loginComum, senha: senhaComum })).corpo.token;
@@ -832,7 +842,8 @@ describe('D-PROD-508 — Lote Operacional Independente (PostgreSQL real)', () =>
     const c = await cenario();
     const { lote13 } = await montarCenarioProduto300(c);
     // Default null → normalizado para 'por_lote'
-    const empInicial = await ok(req('GET', `/empresas/${c.empresa.id}`, c.tok), 200);
+    const empInicial = (await ok(req('GET', '/empresas', c.tok), 200)).find((x) => x.id === c.empresa.id);
+    assert.ok(empInicial);
     assert.equal(empInicial.visualizacao_rebanho, 'por_lote');
 
     const empAtualizada = await ok(
@@ -842,11 +853,13 @@ describe('D-PROD-508 — Lote Operacional Independente (PostgreSQL real)', () =>
     assert.equal(empAtualizada.visualizacao_rebanho, 'por_identificador');
 
     const saldos = await ok(req('GET', `/rebanho/saldos?empresa_id=${c.empresa.id}&data=2026-10-10`, c.tok), 200);
-    assert.equal(saldos.itens.reduce((s, i) => s + i.quantidade_cabecas, 0), 300);
+    assert.equal(saldos.posicoes.reduce((s, i) => s + i.saldo, 0), 300);
+    assert.equal(saldos.total, 300);
     assert.equal(
-      saldos.itens.filter((i) => i.lote_operacional_id === lote13.id).reduce((s, i) => s + i.quantidade_cabecas, 0),
+      saldos.posicoes.filter((i) => i.lote_operacional_id === lote13.id).reduce((s, i) => s + i.saldo, 0),
       160,
     );
+    assert.equal(saldos.posicoes.filter((i) => i.lote_operacional_id === lote13.id).every((i) => i.lote_operacional_nome === 'LOTE 13'), true);
   });
 
   test('T20: cocho/suplementação e consumidores mantêm totais e passagens consistentes após reatribuição de lote', async () => {
@@ -905,7 +918,7 @@ describe('D-PROD-508 — Lote Operacional Independente (PostgreSQL real)', () =>
       data_movimentacao: '2026-10-12',
     });
     assert.equal(rSwap.statusCode, 409);
-    assert.equal(rSwap.json().error.code, 'REBANHO_SELECAO_DESATUALIZADA');
+    assert.equal(rSwap.json().code, 'REBANHO_SELECAO_DESATUALIZADA');
 
     // Escopo fazenda sem prévia -> 400 REQUEST_VALIDATION_FAILED
     const rGlobalSemPrevia = await cmdLote(c, {
@@ -929,7 +942,7 @@ describe('D-PROD-508 — Lote Operacional Independente (PostgreSQL real)', () =>
       data_movimentacao: '2026-10-12',
     });
     assert.equal(rIdErrado.statusCode, 409);
-    assert.equal(rIdErrado.json().error.code, 'REBANHO_LOTE_NOME_EM_USO');
+    assert.equal(rIdErrado.json().code, 'REBANHO_LOTE_NOME_EM_USO');
   });
 
   test('R1-05/R1-06/R1-07/R1-08: renomeação não cancelável, identificador_desde preservado, updated_after incremental e recusa a cliente antigo ambíguo', async () => {
@@ -943,10 +956,10 @@ describe('D-PROD-508 — Lote Operacional Independente (PostgreSQL real)', () =>
       tipo: 'Mudança de Categoria',
       area_id: c.P1.id,
       data_movimentacao: '2026-10-12',
-      mudancas: [{ categoria_atual: GARROTE, categoria_nova: NOVILHO, quantidade: 20 }],
+      linhas: [{ categoria_atual: GARROTE, categoria_nova: BOI, quantidade: 20 }],
     });
     assert.equal(rLegacy.statusCode, 409);
-    assert.equal(rLegacy.json().error.code, 'REBANHO_LOTE_SELECAO_OBRIGATORIA');
+    assert.equal(rLegacy.json().code, 'REBANHO_LOTE_SELECAO_OBRIGATORIA');
 
     // R1-06: reatribuição de Garrotes EM ENGORDA (desde 2026-10-01) em 2026-11-20 preserva identificador_desde = 2026-10-01
     await ok(
@@ -980,7 +993,7 @@ describe('D-PROD-508 — Lote Operacional Independente (PostgreSQL real)', () =>
       motivo: 'teste politica renomeacao',
     });
     assert.equal(rCancel.statusCode, 409);
-    assert.equal(rCancel.json().error.code, 'REBANHO_LOTE_RENOMEACAO_NAO_CANCELAVEL');
+    assert.equal(rCancel.json().code, 'REBANHO_LOTE_RENOMEACAO_NAO_CANCELAVEL');
 
     const delta = await ok(
       req('GET', `/rebanho/lotes-operacionais?empresa_id=${c.empresa.id}&updated_after=${encodeURIComponent(antesIso)}`, c.tok),
