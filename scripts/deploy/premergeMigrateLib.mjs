@@ -335,14 +335,14 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // lançada sem horas (as 3 leituras anuláveis e o CHECK das leituras trocado), mais 1 índice. Nenhuma coluna removida,
   // nenhuma tabela criada ou apagada, nenhum DML.
   '20261221100000_atividades_sem_areas': '07c88c1572ee3f20a470bc92963912126fced9b6224b4ecb7680e837129d7d1b',
-  // D-PROD-571 (MAIKE-REBANHO-LOTES-01): EXPAND — tabela nova LoteOperacional (com RLS, índices tenant-first e CHECK
+  // D-PROD-573 (MAIKE-REBANHO-LOTES-01): EXPAND — tabela nova LoteOperacional (com RLS, índices tenant-first e CHECK
   // de nome não vazio) e 3 colunas anuláveis sem DEFAULT (Empresa.visualizacao_rebanho, PosicaoRebanho.lote_operacional_id
   // e CADANIMAIS.lote_operacional_id) com índices não-únicos e FKs compostas para LoteOperacional. Nenhum dado alterado.
   '20261222100000_lote_operacional_independente': '253883ec2c75720a9df0d3fc136b1619536ced1e940841a23da53a0d48b431fe',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
-  // D-PROD-571 (MAIKE-REBANHO-LOTES-01): RLS/REVOKE da tabela nova LoteOperacional (mesmo corpo, lista nova).
+  // D-PROD-573 (MAIKE-REBANHO-LOTES-01): RLS/REVOKE da tabela nova LoteOperacional (mesmo corpo, lista nova).
   '3cc126f9bc255b9394ef978491ae3cb358edda068bdeb2258c9ef54f6726e5a4',
   // MAIKE-ID-GLOBAL: RLS/REVOKE da tabela nova registro_global (mesmo corpo, lista nova).
   'a8dfa2a7cb8bb81da8990a1477e060edb3f1c7a97ed1d766d4e87db1627fd836',

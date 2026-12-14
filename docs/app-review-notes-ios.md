@@ -45,5 +45,5 @@ Seller: Maike Lima (individual developer account).
 3. Confira que cada item da lista de recursos nativos existe no build enviado.
 4. A IA continua desligada no iOS.
 5. O app é de iPhone e iPad (D-PROD-461): a ficha precisa de capturas de tela do iPhone 6,9" e do iPad 13".
-6. A versão criada no App Store Connect é a **1.0** (o `MARKETING_VERSION` do projeto). O número do build é escolhido pelo Codemagic.
+6. A versão criada no App Store Connect é a do `MARKETING_VERSION` do projeto, hoje **1.0.1** (a 1.0 foi aprovada em 12/12/2026 e a Apple não aceita build novo nela; D-PROD-572). Cada envio novo à loja sobe essa versão. O número do build é escolhido pelo Codemagic.
 7. Rótulo de privacidade: declarar os mesmos tipos do `ios/App/App/PrivacyInfo.xcprivacy`, todos ligados à pessoa, sem rastreamento, só para o funcionamento do app. A Política de Privacidade diz o mesmo: o mapa do app pode enviar ao fornecedor do mapa dados técnicos de falhas, de desempenho e um identificador técnico do aparelho (D-PROD-567).

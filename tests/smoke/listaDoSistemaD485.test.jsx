@@ -225,7 +225,7 @@ describe("D-PROD-485 — o seletor e a folha do sistema", () => {
     expect(estado.plugin.atualizarLista).not.toHaveBeenCalled();
     // O seletor mudou por conta própria (outra regra da tela): aí o sistema recebe.
     rerender({ aberta: true, titulo: "Raça", opcoes: OPCOES, multipla: true, marcados: ["b"] });
-    await waitFor(() => expect(estado.plugin.atualizarLista).toHaveBeenCalledWith({ marcados: ["b"] }));
+    await waitFor(() => expect(estado.plugin.atualizarLista).toHaveBeenCalledWith({ marcados: ["b"], sessao: estado.plugin.abrirLista.mock.calls.at(-1)[0].sessao }));
 
     // O OK fecha, sem escolher de novo.
     await act(async () => {

@@ -215,11 +215,22 @@ public class NavegacaoNativaPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "atualizarLista", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "fecharLista", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "abrirMenu", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "fecharMenu", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "confirmar", returnType: CAPPluginReturnPromise)
     ]
 
     /// D-PROD-485 — a lista aberta agora (uma por vez).
     private weak var lista: ListaDeOpcoes?
+    /// D-PROD-571 — a sessão da lista aberta agora. Cada abertura da página tem a sua; comando de outra é ignorado.
+    private var sessaoDaLista: String?
+    /// D-PROD-571 — a sessão da lista que espera a anterior acabar de fechar. Trocada (nova abertura) ou apagada
+    /// (a página fechou), a espera desiste e não abre nada.
+    private var sessaoEsperando: String?
+    /// D-PROD-571 — o pop-up aberto agora e a sessão dele.
+    private weak var menu: MenuDoBotao?
+    private var sessaoDoMenu: String?
+    /// D-PROD-571 — a página fechou o pop-up antes dele abrir: essa abertura não acontece.
+    private var menuFechadoAntes: String?
 
     private var casa: CasaViewController? {
         return bridge?.viewController?.parent as? CasaViewController
@@ -364,7 +375,10 @@ public class NavegacaoNativaPlugin: CAPPlugin, CAPBridgedPlugin {
     ///    pesquisa, remota, carregando, temMais, dica, vazio, limpar, acao, rodape, maiusculas, cor, termo, focar }`
     /// → `{ ids }` | `{ limpou }` | `{ acao, termo }` | `{ cancelou }` | `{ fechou }` (lista só de chaves)
     /// D-PROD-564: com a folha aberta, cada troca de chave avisa a página: "listaChaveou" `{ id, ligado }`.
+    /// D-PROD-571: `sessao` (a página manda uma por abertura) volta em todo aviso e vale em `atualizarLista` e
+    /// `fecharLista`. Página antiga, sem sessão: cada abertura ganha uma aqui e tudo funciona como antes.
     @objc func abrirLista(_ call: CAPPluginCall) {
+        let sessao = call.getString("sessao") ?? UUID().uuidString
         var pedido = PedidoDeLista()
         pedido.titulo = call.getString("titulo") ?? ""
         pedido.opcoes = (call.getArray("opcoes") ?? []).compactMap { OpcaoDaLista($0) }
@@ -387,13 +401,25 @@ public class NavegacaoNativaPlugin: CAPPlugin, CAPBridgedPlugin {
         pedido.corDoIconeDoConcluir = call.getString("corDoIconeDoConcluir")
 
         DispatchQueue.main.async { [weak self] in
-            self?.apresentarLista(pedido, call: call, tentativa: 0)
+            guard let self = self else {
+                call.reject("A lista do sistema não está disponível.")
+                return
+            }
+            // A abertura mais nova manda: uma que ainda esperava desiste na próxima tentativa.
+            self.sessaoEsperando = sessao
+            self.apresentarLista(pedido, sessao: sessao, call: call, tentativa: 0)
         }
     }
 
     @MainActor
-    private func apresentarLista(_ pedido: PedidoDeLista, call: CAPPluginCall, tentativa: Int) {
+    private func apresentarLista(_ pedido: PedidoDeLista, sessao: String, call: CAPPluginCall, tentativa: Int) {
+        // D-PROD-571: a página fechou esta lista (ou pediu outra) enquanto ela esperava: não abre.
+        guard sessaoEsperando == sessao else {
+            call.resolve(["cancelou": true, "sessao": sessao])
+            return
+        }
         guard let dono = bridge?.viewController else {
+            sessaoEsperando = nil
             call.reject("A lista do sistema não está disponível.")
             return
         }
@@ -402,27 +428,49 @@ public class NavegacaoNativaPlugin: CAPPlugin, CAPBridgedPlugin {
             if aberta.isBeingDismissed, tentativa < 4 {
                 Task { @MainActor [weak self] in
                     try? await Task.sleep(nanoseconds: 150_000_000)
-                    self?.apresentarLista(pedido, call: call, tentativa: tentativa + 1)
+                    guard let self = self else {
+                        call.resolve(["cancelou": true, "sessao": sessao])
+                        return
+                    }
+                    self.apresentarLista(pedido, sessao: sessao, call: call, tentativa: tentativa + 1)
                 }
                 return
             }
+            sessaoEsperando = nil
             call.reject("Já há uma janela do sistema aberta.")
             return
         }
+        sessaoEsperando = nil
         let lista = ListaDeOpcoes(pedido)
         lista.aoTerminar = { [weak self, weak lista] resultado in
-            if let self = self, self.lista === lista { self.lista = nil }
-            call.resolve(resultado)
+            if let self = self, self.lista === lista {
+                self.lista = nil
+                self.sessaoDaLista = nil
+            }
+            var resposta = resultado
+            resposta["sessao"] = sessao
+            call.resolve(resposta)
         }
         lista.aoAvisar = { [weak self] nome, dados in
-            self?.notifyListeners(nome, data: dados)
+            var aviso = dados
+            aviso["sessao"] = sessao
+            self?.notifyListeners(nome, data: aviso)
         }
         self.lista = lista
+        self.sessaoDaLista = sessao
         FolhaDaLista.abrir(lista, pedido: pedido, de: dono, estilo: casa?.estilo ?? .unspecified)
     }
 
-    /// `{ opcoes, marcados, carregando, temMais, rodape, vazio }` — só o que veio é trocado.
+    /// D-PROD-571 — o comando vale para a lista aberta? Sem sessão (página antiga) vale para a que estiver aberta.
+    private func ehDaListaAberta(_ sessao: String?) -> Bool {
+        guard let sessao = sessao else { return true }
+        return sessao == sessaoDaLista
+    }
+
+    /// `{ opcoes, marcados, carregando, temMais, rodape, vazio, sessao }` — só o que veio é trocado. D-PROD-571: com
+    /// `sessao` de outra abertura, nada muda.
     @objc func atualizarLista(_ call: CAPPluginCall) {
+        let sessao = call.getString("sessao")
         let opcoes = call.getArray("opcoes").map { $0.compactMap { OpcaoDaLista($0) } }
         let marcados = call.getArray("marcados").map { $0.compactMap { $0 as? String } }
         let carregando = call.getBool("carregando")
@@ -430,7 +478,11 @@ public class NavegacaoNativaPlugin: CAPPlugin, CAPBridgedPlugin {
         let rodape = call.getString("rodape")
         let vazio = call.getString("vazio")
         DispatchQueue.main.async { [weak self] in
-            self?.lista?.atualizar(
+            guard let self = self, self.ehDaListaAberta(sessao) else {
+                call.resolve()
+                return
+            }
+            self.lista?.atualizar(
                 opcoes: opcoes, marcados: marcados, carregando: carregando, temMais: temMais, rodape: rodape, vazio: vazio
             )
             call.resolve()
@@ -438,9 +490,17 @@ public class NavegacaoNativaPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     /// Fecha a lista aberta, sem escolha (a página saiu da tela).
+    /// D-PROD-571: `{ sessao }` fecha só a lista dessa abertura (aberta ou ainda esperando a anterior fechar); a de
+    /// outra abertura fica. Sem sessão (página antiga): fecha a que estiver aberta e desiste da que espera.
     @objc func fecharLista(_ call: CAPPluginCall) {
+        let sessao = call.getString("sessao")
         DispatchQueue.main.async { [weak self] in
-            self?.lista?.fecharPelaPagina()
+            guard let self = self else {
+                call.resolve()
+                return
+            }
+            if sessao == nil || self.sessaoEsperando == sessao { self.sessaoEsperando = nil }
+            if self.ehDaListaAberta(sessao) { self.lista?.fecharPelaPagina() }
             call.resolve()
         }
     }
@@ -448,7 +508,9 @@ public class NavegacaoNativaPlugin: CAPPlugin, CAPBridgedPlugin {
     /// D-PROD-505 — o pop-up do sistema preso a um botão da página.
     /// `{ titulo, opcoes: [{ id, titulo, simbolo, marcado, destrutivo, grupo }], x, y, largura, altura }`
     /// (o retângulo do botão, em pontos da página) → `{ id }` | `{ cancelou }`
+    /// D-PROD-571: `sessao` (uma por abertura) volta na resposta; `fecharMenu({ sessao })` fecha esse pop-up.
     @objc func abrirMenu(_ call: CAPPluginCall) {
+        let sessao = call.getString("sessao") ?? UUID().uuidString
         let opcoes: [OpcaoDoMenu] = (call.getArray("opcoes") ?? []).compactMap { bruto in
             guard let o = bruto as? JSObject, let id = o["id"] as? String, let titulo = o["titulo"] as? String else { return nil }
             return OpcaoDoMenu(
@@ -472,6 +534,12 @@ public class NavegacaoNativaPlugin: CAPPlugin, CAPBridgedPlugin {
                 call.reject("O pop-up do sistema não está disponível.")
                 return
             }
+            // D-PROD-571: a página já desistiu deste pop-up (saiu da tela antes dele abrir).
+            if self.menuFechadoAntes == sessao {
+                self.menuFechadoAntes = nil
+                call.resolve(["cancelou": true, "sessao": sessao])
+                return
+            }
             guard !opcoes.isEmpty else {
                 call.reject("Sem opções.")
                 return
@@ -481,10 +549,38 @@ public class NavegacaoNativaPlugin: CAPPlugin, CAPBridgedPlugin {
                 return
             }
             let menu = MenuDoBotao(opcoes: opcoes, titulo: titulo)
-            menu.aoTerminar = { id in
-                if let id = id { call.resolve(["id": id]) } else { call.resolve(["cancelou": true]) }
+            menu.aoTerminar = { [weak self, weak menu] id in
+                if let self = self, self.menu === menu {
+                    self.menu = nil
+                    self.sessaoDoMenu = nil
+                }
+                if let id = id {
+                    call.resolve(["id": id, "sessao": sessao])
+                } else {
+                    call.resolve(["cancelou": true, "sessao": sessao])
+                }
             }
+            self.menu = menu
+            self.sessaoDoMenu = sessao
             MenuDoBotao.abrir(menu, de: dono, em: web, alvo: alvo, estilo: self.casa?.estilo ?? .unspecified)
+        }
+    }
+
+    /// D-PROD-571 — fecha o pop-up desta abertura sem escolha (a página saiu da tela). `{ sessao }`; o pop-up de
+    /// outra abertura fica. Pedido antes do pop-up abrir: a abertura não acontece.
+    @objc func fecharMenu(_ call: CAPPluginCall) {
+        let sessao = call.getString("sessao")
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else {
+                call.resolve()
+                return
+            }
+            if let menu = self.menu, sessao == nil || sessao == self.sessaoDoMenu {
+                menu.fecharPelaPagina()
+            } else if let sessao = sessao {
+                self.menuFechadoAntes = sessao
+            }
+            call.resolve()
         }
     }
 

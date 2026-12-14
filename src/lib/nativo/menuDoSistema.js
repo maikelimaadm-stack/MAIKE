@@ -7,7 +7,7 @@
  *
  * Este arquivo não pergunta pela plataforma: quem sabe se o app instalado traz o pop-up é `abasNativasIos.js`.
  */
-import { abrirMenuNativo, menuDoSistemaDisponivel } from "./abasNativasIos.js";
+import { abrirMenuNativo, fecharMenuNativo, menuDoSistemaDisponivel, novaSessaoNativa } from "./abasNativasIos.js";
 
 /**
  * @typedef {{ id: string, titulo: string, simbolo?: string, marcado?: boolean, destrutivo?: boolean,
@@ -19,13 +19,28 @@ export const menuDoSistemaLigado = () => menuDoSistemaDisponivel();
 
 /**
  * Abre o pop-up do sistema preso a `botao`.
+ *
+ * D-PROD-571 — `sinal`: quem abriu desistiu (a tela saiu, o menu fechou por fora). O pop-up desta abertura fecha
+ * sem escolha (ou nem abre) e a resposta é `{ cancelou: true }`; cada abertura leva a sua `sessao`, então um
+ * pop-up novo nunca é fechado pela desistência de um antigo.
  * @param {HTMLElement | null} botao
  * @param {{ titulo?: string, opcoes: OpcaoDoMenu[] }} pedido
+ * @param {{ sinal?: AbortSignal }} [opcoesDaAbertura]
  * @returns {Promise<{ id: string } | { cancelou: true } | null>} `null`: o sistema não abriu; a página abre o dela
  */
-export async function abrirMenuDoSistema(botao, { titulo = "", opcoes }) {
+export async function abrirMenuDoSistema(botao, { titulo = "", opcoes }, { sinal } = {}) {
   if (!botao || !menuDoSistemaDisponivel() || !opcoes?.length) return null;
+  if (sinal?.aborted) return { cancelou: true };
   const r = botao.getBoundingClientRect();
+  const sessao = novaSessaoNativa();
+  const desistir = () => {
+    Promise.resolve()
+      .then(() => fecharMenuNativo(sessao))
+      .catch(() => {
+        // app de antes da D-PROD-571: o pop-up fica até a pessoa tocar; a resposta é ignorada abaixo
+      });
+  };
+  sinal?.addEventListener("abort", desistir, { once: true });
   try {
     const resposta = /** @type {any} */ (
       await abrirMenuNativo({
@@ -42,11 +57,16 @@ export async function abrirMenuDoSistema(botao, { titulo = "", opcoes }) {
         y: r.top,
         largura: r.width,
         altura: r.height,
+        sessao,
       })
     );
+    if (sinal?.aborted) return { cancelou: true };
+    if (typeof resposta?.sessao === "string" && resposta.sessao !== sessao) return { cancelou: true };
     if (resposta && typeof resposta.id === "string") return { id: resposta.id };
     return { cancelou: true };
   } catch {
-    return null;
+    return sinal?.aborted ? { cancelou: true } : null;
+  } finally {
+    sinal?.removeEventListener("abort", desistir);
   }
 }

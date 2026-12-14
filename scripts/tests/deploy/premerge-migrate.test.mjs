@@ -696,7 +696,7 @@ const CONTRACT_ASA = {
   constraints_adicionadas: ['ApontamentoAtividade.ApontamentoAtividade_cliente_id_empresa_id_centro_custo_id_fkey'], conversoes: [],
 };
 /**
- * D-PROD-571 (MAIKE-REBANHO-LOTES-01): EXPAND puro, a 109ª, depois do lançamento sem áreas (D-PROD-560):
+ * D-PROD-573 (MAIKE-REBANHO-LOTES-01): EXPAND puro, a 109ª, depois do lançamento sem áreas (D-PROD-560):
  * tabela nova LoteOperacional (com RLS) + 3 colunas anuláveis (PosicaoRebanho.lote_operacional_id,
  * CADANIMAIS.lote_operacional_id e Empresa.visualizacao_rebanho).
  */
@@ -8165,7 +8165,7 @@ test('B73a (D-PROD-560): o lançamento sem áreas classificado SOZINHO, como na 
   assert.deepEqual(c.contract, [CONTRACT_ASA]);
   const semComentarios = m.sql.replace(/^--.*$/gm, '');
   assert.doesNotMatch(semComentarios, /\bDROP (TABLE|COLUMN|INDEX)\b|\bRENAME\b|^\s*(UPDATE|INSERT|DELETE)\b/m, 'nada sai, nada muda de nome ou de valor');
-  assert.equal(NOMES.at(-2), NOME_ASA, 'penúltima do manifesto (antes de D-PROD-571)');
+  assert.equal(NOMES.at(-2), NOME_ASA, 'penúltima do manifesto (antes de D-PROD-573)');
   assert.equal(NOMES.at(-3), NOME_CCO, 'antes dela, o custo com 8 casas (D-PROD-552)');
   assert.equal(MIGRATIONS_APROVADAS[NOME_ASA], sha256(m.sql));
   assert.equal(MIGRATIONS_APROVADAS[NOME_ASA], '07c88c1572ee3f20a470bc92963912126fced9b6224b4ecb7680e837129d7d1b');
@@ -8225,7 +8225,7 @@ test('B73c (D-PROD-560/D-PROD-552): ordem de produção — alvo com as 107 da m
   assert.deepEqual(contractsPendentes({ locais: locais.map((l) => l.nome), linhas: depois }), []);
 });
 
-test('B74a (D-PROD-571): o lote operacional independente classificado SOZINHO, como na release: ok, EXPAND puro, tabela nova LoteOperacional (com RLS) e 3 colunas anuláveis; checksum pinado; a última do manifesto', () => {
+test('B74a (D-PROD-573): o lote operacional independente classificado SOZINHO, como na release: ok, EXPAND puro, tabela nova LoteOperacional (com RLS) e 3 colunas anuláveis; checksum pinado; a última do manifesto', () => {
   const m = ler(NOME_LOTE_OP);
   const c = classificarMigrations([m]);
   assert.deepEqual(c.violacoes, []);
@@ -8245,7 +8245,7 @@ test('B74a (D-PROD-571): o lote operacional independente classificado SOZINHO, c
   assert.equal(Object.prototype.hasOwnProperty.call(MIGRATIONS_CONTRACT_APROVADAS, NOME_LOTE_OP), false, 'EXPAND: sem entrada CONTRACT');
 });
 
-test('B74b (D-PROD-571): o mesmo arquivo com coluna NOT NULL, CHECK, UNIQUE ou DML em tabela antiga, ou RLS citando tabela antiga, é recusado; byte diferente do pinado diverge', () => {
+test('B74b (D-PROD-573): o mesmo arquivo com coluna NOT NULL, CHECK, UNIQUE ou DML em tabela antiga, ou RLS citando tabela antiga, é recusado; byte diferente do pinado diverge', () => {
   const { sql } = ler(NOME_LOTE_OP);
   const comManifesto = (x) => classificarMigrations([{ nome: NOME_LOTE_OP, sql: x }], { manifesto: { [NOME_LOTE_OP]: sha256(x) } });
   assert.equal(comManifesto(sql).ok, true, 'o original passa com o manifesto sintético');
@@ -8272,12 +8272,12 @@ UPDATE "Empresa" SET "visualizacao_rebanho" = 'por_lote';
   assert.deepEqual(codigos(classificarMigrations([{ nome: NOME_LOTE_OP, sql: `${sql} ` }])), ['MIGRATION_CHECKSUM_DIVERGENTE']);
 });
 
-test('B74c (D-PROD-571/D-PROD-560): ordem de produção — alvo com as 108 da main concluídas (por último o lançamento sem áreas): o histórico confere, a única pendente é o lote operacional, nenhum CONTRACT a autorizar; depois dela, nada pendente', () => {
+test('B74c (D-PROD-573/D-PROD-560): ordem de produção — alvo com as 108 da main concluídas (por último o lançamento sem áreas): o histórico confere, a única pendente é o lote operacional, nenhum CONTRACT a autorizar; depois dela, nada pendente', () => {
   const raiz = 'backend/prisma/migrations';
   const locais = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory())
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
   assert.equal(locais.length, 109);
-  assert.ok(locais.every((l) => l.nome <= NOME_LOTE_OP), 'o lote operacional independente (D-PROD-571) é a migration de nome mais recente');
+  assert.ok(locais.every((l) => l.nome <= NOME_LOTE_OP), 'o lote operacional independente (D-PROD-573) é a migration de nome mais recente');
   const t0 = Date.parse('2026-01-01T00:00:00Z');
   const linhas = locais.filter((l) => l.nome !== NOME_LOTE_OP).sort((a, b) => a.nome.localeCompare(b.nome))
     .map((l, i) => ({ migration_name: l.nome, checksum: l.checksum, finished_at: new Date(t0 + i * 1000), rolled_back_at: null }));

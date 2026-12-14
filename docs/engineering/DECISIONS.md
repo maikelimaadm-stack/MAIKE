@@ -15009,7 +15009,30 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `lancamentosCardsBase1D570` e `base1IosPadraoD570` (smoke, novos).
 - **Relatório:** [`MAIKE-LANCAMENTOS-CARDS-BASE1-IOS-D570-REPORT.md`](./MAIKE-LANCAMENTOS-CARDS-BASE1-IOS-D570-REPORT.md).
 
-## D-PROD-571 — Lote Operacional independente da categoria e do identificador (R14, R15, R16, R17)
+## D-PROD-571 — Folhas da página fecham uma de cada vez e a lista e o pop-up do iPhone ganham sessão por abertura (R14, R15, R16)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-571 (a `main` `9cc4447` indica `Próxima decisão: D-PROD-571`). O marcador passa a D-PROD-572. Conferir de novo antes do merge (regra A5).
+
+- **Contexto:** a conferência de uma análise de arquitetura achou duas corridas reais. (1) Na folha da página (`MobileSheet`), o relógio de 200 ms da saída animada e o relógio de reserva da animação do arraste não eram cancelados: a folha fechada por fora e reaberta logo depois podia ser fechada pelo relógio antigo, e dois toques no ✕ marcavam duas saídas. Cada folha aberta ouvia o Esc na janela, então um Esc fechava todas. (2) No iPhone, a lista do sistema esperava até 4 × 150 ms a folha anterior fechar sem saber se a página ainda a queria; `fecharLista` e `atualizarLista` agiam na lista que estivesse aberta, fosse de quem fosse; o pop-up do sistema não tinha como ser fechado pela página.
+- **Decisão (1) — folhas da página:** a saída animada tem um relógio só, cancelado quando a folha fecha por fora, reabre ou desmonta; um segundo toque durante a saída não marca outra. Os relógios e ouvintes do arraste (reserva da animação, clique engolido, ouvintes de ponteiro na janela, quadro pendente) saem quando a folha fecha. As folhas abertas formam uma pilha e o Esc fecha só a de cima, como o voltar do Android (D-PROD-427). Nada muda no desenho nem no movimento.
+- **Decisão (2) — sessão da lista e do pop-up do iPhone:** cada abertura manda uma `sessao` (`novaSessaoNativa`). O app guarda a sessão da lista aberta e a da que espera a anterior fechar; a espera desiste se a página fechou essa lista ou pediu outra. `fecharLista({ sessao })` e `atualizarLista({ sessao })` só valem para a mesma abertura; os avisos (`listaMarcou`, `listaPesquisou`, `listaPediuMais`, `listaChaveou`) e a resposta voltam com a sessão, e a página ignora os de outra abertura. O pop-up ganhou `fecharMenu({ sessao })`; `abrirMenuDoSistema` aceita um sinal de desistência, e `useMenuSuspenso`, `useMenuPresoAoCampo` e `MapaFiltroSelecao` desistem ao fechar ou sair da tela.
+- **Compatível com o que já está instalado:** página nova com app antigo — o app ignora a sessão, os avisos chegam sem ela (valem) e a falta de `fecharMenu` é ignorada (a escolha atrasada não vale). Página antiga com app novo — sem sessão, o app cria uma por abertura e `fecharLista` fecha a que estiver aberta, como antes.
+- **R14/R15/R16:** a regra da folha vale igual no site, no Android e no iPhone; no iPhone, a lista e o pop-up continuam os do sistema (UIKit). Mudou Swift (`NavegacaoNativa.swift`, `MenuNativo.swift`): **precisa de build novo do iOS** para a parte nativa; a parte da página vale já.
+- **Testes:** `folhasEListaSessaoD571` (smoke, novo); `listaDoSistemaD485` atualizado (a troca leva a sessão).
+- **Relatório:** [`MAIKE-FOLHAS-SESSAO-NATIVA-D571-REPORT.md`](./MAIKE-FOLHAS-SESSAO-NATIVA-D571-REPORT.md).
+
+## D-PROD-572 — Versão do app do iPhone passa a 1.0.1 (envio novo depois da 1.0 aprovada)
+
+> **Numeração:** `Próxima decisão: D-PROD-572` na `main` `3f044e9`. O marcador passa a D-PROD-573. Conferir de novo antes do merge (regra A5).
+
+- **Problema:** a Apple aprovou a versão 1.0 em 12/12/2026 e fechou essa versão para builds novos. O envio pelo Codemagic falhava com 90062 (versão igual à aprovada) e 90186 (versão 1.0 fechada).
+- **Mudança:** `MARKETING_VERSION` do projeto Xcode (Debug e Release) passa de `1.0` para `1.0.1`. O `Info.plist` já lê `$(MARKETING_VERSION)`. O número do build (`CFBundleVersion`) continua como está: o `codemagic.yaml` usa o `versionCode` de `app-version.json` ou o último do TestFlight + 1, o que for maior.
+- **Regra:** cada envio novo à loja depois de uma versão aprovada sobe o `MARKETING_VERSION`.
+- **R14/R15/R16:** nada de tela muda. **Precisa de build novo do iOS** (é o próprio envio).
+
+## D-PROD-573 — Lote Operacional independente da categoria e do identificador (R14, R15, R16, R17)
+
+> **Numeração:** a PR #671 nasceu como D-PROD-571, mas a `main` `3adbabf` já usa D-PROD-571 (folhas e sessão do iPhone, #669) e D-PROD-572 (iOS 1.0.1, #670). Renumerada para D-PROD-573 ao atualizar com a `main`. O marcador passa a D-PROD-574.
 
 **Data:** 2026-12-14 · **Missão:** `MAIKE-REBANHO-LOTES-01` (R0 + R1) · **Migration:** `20261222100000_lote_operacional_independente` (EXPAND pura, 109ª; RLS em `LoteOperacional`, 3 colunas anuláveis sem DEFAULT em tabelas antigas; zero alteração de dados) · **Build novo do app:** **não** (só React, CSS e backend; nenhum arquivo nativo Swift/Kotlin mudou)
 
@@ -15019,4 +15042,4 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Decisão (4) — visualização e UX:** `Empresa.visualizacao_rebanho` (`'por_lote' | 'por_categoria' | 'por_identificador'`, padrão `'por_lote'`, `PATCH /empresas/:id/visualizacao-rebanho` só administrador, auditado). Formulário `RenomearLoteForm` com prévia quantitativa exata e `FormularioLote` com seleção/criação de lote operacional (bloqueada offline apenas quando nomeado; "Sem lote" segue offline).
 - **Testes:** `tests/smoke/rebanhoLoteOperacional.test.jsx`, `backend/tests/rebanhoLoteOperacional.test.mjs`, `scripts/tests/gates/rebanho-ssot.test.mjs`, `scripts/tests/deploy/premerge-migrate.test.mjs` (`B74a/b/c`) e `scripts/tests/deploy/preflight-schema.test.mjs`.
 
-<!-- Próxima decisão: D-PROD-572 -->
+<!-- Próxima decisão: D-PROD-574 -->

@@ -242,7 +242,7 @@ export const COLUNAS_EXIGIDAS = Object.freeze([
   // MAIKE-ID-GLOBAL: toda criação de lançamento grava o número na `registro_global`, na mesma transação; sem a
   // migration `20261218100000_registro_global`, criar qualquer lançamento responde 500.
   ['registro_global', 'id_global'],
-  // D-PROD-571 (MAIKE-REBANHO-LOTES-01): leitura de posições, entradas, empresas e lotes operacionais lê as colunas
+  // D-PROD-573 (MAIKE-REBANHO-LOTES-01): leitura de posições, entradas, empresas e lotes operacionais lê as colunas
   // novas e a tabela LoteOperacional; sem a migration `20261222100000_lote_operacional_independente`, respondem 500.
   ['LoteOperacional', 'nome_normalizado'],
   ['Empresa', 'visualizacao_rebanho'],
