@@ -11,6 +11,10 @@ import {
   listOpcoesProdutosEstoque,
   listOpcoesLocaisEstoque,
   getRelatorioEstoqueAtual,
+  listReservasEstoque,
+  listReposicaoEstoque,
+  saveReposicaoEstoque,
+  deleteReposicaoEstoque,
 } from '@/apis/estoque-consulta';
 import { paginaVazia } from './gestaoCadastroComum.js';
 
@@ -162,3 +166,27 @@ export const obterRelatorioEstoqueAtual = async (empresaId, opts = {}) =>
         somente_com_saldo: opts.somenteComSaldo === false ? 'false' : undefined,
       })
     : null;
+
+// ─── reserva de insumos e ponto de reposição (D-PROD-580) ─────────────────
+
+/** A reserva de insumos pelo planejamento (D-PROD-577). Sem fazenda, nada. @param {string|null} empresaId */
+export const listarReservasEstoque = async (empresaId) => (empresaId ? listReservasEstoque({ empresa_id: empresaId }) : { items: [], hoje: null, faltando: 0 });
+
+/**
+ * Os pontos de reposição (D-PROD-578). Sem fazenda, nada.
+ * @param {string|null} empresaId @param {{ soPedindo?: boolean, localId?: string|null }} [opts]
+ */
+export const listarReposicaoEstoque = async (empresaId, opts = {}) =>
+  empresaId
+    ? listReposicaoEstoque({ empresa_id: empresaId, so_pedindo: opts.soPedindo ? 'true' : undefined, local_estoque_id: textoOuIndefinido(opts.localId) })
+    : { items: [], pedindo: 0 };
+
+/**
+ * Grava o ponto de reposição (e o máximo, opcional) de um produto num depósito.
+ * @param {string} empresaId @param {{ produtoId: string, localId: string, ponto: string, maximo: string|null }} dados (texto canônico)
+ */
+export const gravarReposicaoEstoque = async (empresaId, dados) =>
+  saveReposicaoEstoque({ empresa_id: empresaId, produto_id: dados.produtoId, local_estoque_id: dados.localId, ponto_reposicao: dados.ponto, estoque_maximo: dados.maximo });
+
+/** Tira o ponto de reposição. @param {string} empresaId @param {string} id */
+export const excluirReposicaoEstoque = async (empresaId, id) => deleteReposicaoEstoque(id, empresaId);

@@ -42,6 +42,15 @@ export const operacoesNativas = Object.freeze({
   opcoesProdutos: (filtros) => nativeRequest(comQuery('/estoque/opcoes/produtos', filtros), { autenticado: true }, ctx('listOpcoesProdutosEstoque')),
   /** D-PROD-386/388: relatório do estoque atual, com os filtros da aba Saldo. @param {Record<string, unknown>} filtros */
   relatorioEstoqueAtual: (filtros) => nativeRequest(comQuery('/estoque/relatorio/estoque-atual', filtros), { autenticado: true }, ctx('getRelatorioEstoqueAtual')),
+  /** D-PROD-577/580: a reserva de insumos pelo planejamento. @param {Record<string, unknown>} filtros */
+  reservas: (filtros) => nativeRequest(comQuery('/estoque/reservas', filtros), { autenticado: true }, ctx('listReservasEstoque')),
+  /** D-PROD-578/580: os pontos de reposição, com o saldo. @param {Record<string, unknown>} filtros */
+  reposicao: (filtros) => nativeRequest(comQuery('/estoque/reposicao', filtros), { autenticado: true }, ctx('listReposicaoEstoque')),
+  /** @param {Record<string, unknown>} corpo */
+  gravarReposicao: (corpo) => nativeRequest('/estoque/reposicao', { method: 'PUT', body: corpo, autenticado: true }, ctx('saveReposicaoEstoque')),
+  /** @param {string} id @param {string} empresaId */
+  excluirReposicao: (id, empresaId) =>
+    nativeRequest(comQuery(`/estoque/reposicao/${encodeURIComponent(id)}`, { empresa_id: empresaId }), { method: 'DELETE', autenticado: true }, ctx('deleteReposicaoEstoque', { id })),
   /** @param {Record<string, unknown>} filtros */
   opcoesLocais: (filtros) => nativeRequest(comQuery('/estoque/opcoes/locais', filtros), { autenticado: true }, ctx('listOpcoesLocaisEstoque')),
 });

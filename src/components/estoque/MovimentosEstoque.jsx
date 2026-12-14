@@ -79,7 +79,7 @@ export const opcoesDeProduto = (/** @type {Array<{ id: string, nome: string }>} 
  * "Excluir"), cada um com a ação da tela que o servidor exige; movimento de outra origem só tem "Ver detalhes" (ele se
  * corrige no lançamento de origem). "Duplicar" também está no detalhe da entrada e da saída. Os botões Editar,
  * Duplicar e Excluir da barra de cima (os dos cadastros Base1) fazem o mesmo no movimento selecionado.
- * @param {{ empresaId: string|null, aba: 'saldo'|'movimentos', onAba: (a: 'saldo'|'movimentos') => void, podeLancar?: boolean, podeSaida?: boolean, podeAjuste?: boolean,
+ * @param {{ empresaId: string|null, aba: string, onAba: (a: any) => void, podeLancar?: boolean, podeSaida?: boolean, podeAjuste?: boolean,
  *   inicial?: { produto: { id: string, nome: string }|null, deposito: { id: string, nome: string }|null } | null }} props
  *   `podeLancar` é a ação `entrada`; `podeSaida`, a ação `saida`; `podeAjuste`, a ação `ajuste`.
  */

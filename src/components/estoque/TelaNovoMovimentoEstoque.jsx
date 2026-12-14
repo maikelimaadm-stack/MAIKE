@@ -5,6 +5,7 @@ import B1Field from "@/components/cadastro/base1/B1Field";
 import CadastroFormShell from "@/components/cadastro/base1/CadastroFormShell";
 import CadastroMotivosEstoque from "@/components/estoque/CadastroMotivosEstoque";
 import CamposAjusteEstoque from "@/components/estoque/CamposAjusteEstoque";
+import CamposDespesasEntrada from "@/components/estoque/CamposDespesasEntrada";
 import CampoLotesSaida from "@/components/estoque/CampoLotesSaida";
 import TabelaProdutosMovimento from "@/components/estoque/TabelaProdutosMovimento";
 import { AvisoGestao, CampoSelect, CampoTexto, CartaoForm } from "@/components/gestao/GestaoFormParts";
@@ -748,7 +749,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                   onChange={(v) => {
                     const m = motivos.find((/** @type {any} */ x) => x.id === v) ?? null;
                     const proximo = m ? { id: m.id, nome: m.nome, natureza: m.natureza } : null;
-                    mudarEntrada(proximo?.natureza === MOTIVO_IMPLANTACAO ? { motivo: proximo, fornecedor: null, documento_numero: "" } : { motivo: proximo });
+                    mudarEntrada(proximo?.natureza === MOTIVO_IMPLANTACAO ? { motivo: proximo, fornecedor: null, documento_numero: "", despesas: [] } : { motivo: proximo });
                   }}
                   options={opcoesDeMotivo(motivos, entrada.motivo)}
                   required
@@ -829,6 +830,13 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                 </div>
                 <ValorCalculado label="Valor total da entrada" valor={totalEntrada ? formatarReais(totalEntrada) : "—"} span={12} testId="entrada-valor-total" destaque />
               </CartaoForm>
+
+              {/* D-PROD-580: as despesas da entrada (D-PROD-576); o saldo de implantação não tem despesas. */}
+              {implantacao ? null : (
+                <CartaoForm titulo="Despesas" testId="entrada-cartao-despesas">
+                  <CamposDespesasEntrada empresaId={empresaId} linhas={entrada.despesas ?? []} onMudar={(despesas) => mudarEntrada({ despesas })} erros={erros} />
+                </CartaoForm>
+              )}
             </>
           ) : tipo === TIPO_SAIDA ? (
             <>

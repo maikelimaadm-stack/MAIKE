@@ -37,6 +37,9 @@ export const operacoesNativas = Object.freeze({
   /** @param {string} id @param {Record<string, unknown>} corpo */
   excluir: (id, corpo) =>
     nativeRequest(`${BASE}/${encodeURIComponent(id)}/excluir`, { method: 'POST', body: corpo, autenticado: true, timeoutMs: TIMEOUT_COMANDO_MS }, ctx('deleteEntradaEstoque', { id })),
+  /** D-PROD-580: a fatura de despesas que chega depois (troca as despesas da entrada). @param {string} id @param {Record<string, unknown>} corpo */
+  despesas: (id, corpo) =>
+    nativeRequest(`${BASE}/${encodeURIComponent(id)}/despesas`, { method: 'POST', body: corpo, autenticado: true, timeoutMs: TIMEOUT_COMANDO_MS }, ctx('updateDespesasEntradaEstoque', { id })),
   /** @param {Record<string, unknown>} filtros */
   opcoesProdutos: (filtros) => nativeRequest(comQuery(`${BASE}/opcoes/produtos`, filtros), { autenticado: true }, ctx('listOpcoesProdutosEntrada')),
   /** @param {Record<string, unknown>} filtros */

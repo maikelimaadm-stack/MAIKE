@@ -113,3 +113,43 @@ export const getRelatorioEstoqueAtual = async (filtros) => {
     total: isObjeto(b.total) ? b.total : { categorias: 0, produtos: 0, valor: '0' },
   };
 };
+
+/**
+ * D-PROD-580 — a reserva de insumos pelo planejamento (D-PROD-577): por produto, o saldo, o reservado, o disponível,
+ * o que falta e as linhas (área, etapa, data prevista).
+ * @param {Record<string, unknown>} filtros `empresa_id` e, opcionais, `produto_id` e `ate`
+ */
+export const listReservasEstoque = async (filtros) => {
+  const contexto = ctx('listReservasEstoque');
+  assertArgument(isId(filtros?.empresa_id), 'empresa_id', contexto);
+  const o = await runProviderCall(() => operacoesNativas.reservas(filtros), contexto);
+  const b = isObjeto(o) ? o : {};
+  const items = (Array.isArray(b.items) ? b.items.filter(isObjeto) : []).map((i) => ({ ...i, reservas: Array.isArray(i.reservas) ? i.reservas.filter(isObjeto) : [] }));
+  return { items, hoje: typeof b.hoje === 'string' ? b.hoje : null, faltando: Number.isFinite(b.faltando) ? Number(b.faltando) : 0 };
+};
+
+/**
+ * D-PROD-580 — os pontos de reposição (D-PROD-578), com o saldo de cada depósito; os que pedem reposição vêm primeiro.
+ * @param {Record<string, unknown>} filtros `empresa_id` e, opcionais, `produto_id`, `local_estoque_id` e `so_pedindo`
+ */
+export const listReposicaoEstoque = async (filtros) => {
+  const contexto = ctx('listReposicaoEstoque');
+  assertArgument(isId(filtros?.empresa_id), 'empresa_id', contexto);
+  const o = await runProviderCall(() => operacoesNativas.reposicao(filtros), contexto);
+  const b = isObjeto(o) ? o : {};
+  return { items: Array.isArray(b.items) ? b.items.filter(isObjeto) : [], pedindo: Number.isFinite(b.pedindo) ? Number(b.pedindo) : 0 };
+};
+
+/** D-PROD-580: grava o ponto (e o máximo) de um produto num depósito. @param {Record<string, unknown>} corpo */
+export const saveReposicaoEstoque = async (corpo) => {
+  const contexto = ctx('saveReposicaoEstoque');
+  assertArgument(isId(corpo?.empresa_id) && isId(corpo?.produto_id) && isId(corpo?.local_estoque_id), 'empresa_id', contexto);
+  return runProviderCall(() => operacoesNativas.gravarReposicao(corpo), contexto);
+};
+
+/** D-PROD-580: tira o ponto de reposição. @param {string} id @param {string} empresaId */
+export const deleteReposicaoEstoque = async (id, empresaId) => {
+  const contexto = ctx('deleteReposicaoEstoque');
+  assertArgument(isId(id) && isId(empresaId), 'id', contexto);
+  return runProviderCall(() => operacoesNativas.excluirReposicao(id, empresaId), contexto);
+};

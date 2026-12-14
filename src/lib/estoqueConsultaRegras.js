@@ -174,3 +174,6 @@ export const documentoDaLinha = (m) => {
   if (m.origem_sistema === 'ajuste_estoque') return { tipo: 'ajuste', id };
   return null;
 };
+
+/** D-PROD-580: texto de busca sem acento e sem caixa (as listas de Reposição e Reservas filtram no aparelho). @param {unknown} t */
+export const semAcento = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();

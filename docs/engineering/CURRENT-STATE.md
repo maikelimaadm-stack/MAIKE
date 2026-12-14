@@ -63,6 +63,12 @@ rollout pausado **D-PROD-41**)
 - Branch `claude/estoque-exclusao-sem-estorno`. Servidor (lista) e textos. Sem migration, sem build novo, nada apagado.
 - Decisão: D-PROD-581.
 
+## Missão ativa (2026-12-14) — MAIKE-ESTOQUE-VISUAL: despesas, reservas e reposição nas telas (D-PROD-580)
+
+- Branch `claude/estoque-visual-despesas-reserva-reposicao`. Só tela (web, iPhone e Android). Sem migration, sem build novo.
+- Entrada: cartão Despesas e "fatura depois" no detalhe. Estoque: abas Reposição e Reservas.
+- Decisão: D-PROD-580.
+
 ## Missão ativa (2026-12-14) — MAIKE-ESTOQUE-DOCUMENTO-FORNECEDOR: documento repetido = número + fornecedor (D-PROD-579)
 
 - Branch `claude/estoque-documento-fornecedor`. Só configuração: servidor, testes e documentos. Sem migration.

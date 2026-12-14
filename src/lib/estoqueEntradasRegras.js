@@ -16,6 +16,7 @@ import { getApiErrorMessage } from '@/apis/_core/ApiError';
 import { lerErroGestao } from '@/lib/gestaoErros';
 import { arredondar, deUnidades, dividirArredondar, lerNumeroLocal, multiplicarArredondar, paraUnidades } from '@/lib/dinheiroDecimal';
 import { corpoDosLotes } from './estoqueLotesRegras.js';
+import { corpoDasDespesas, despesasDaEntrada, validarDespesas } from './estoqueDespesasRegras.js';
 import { formatarDia, formatarQtd, formatarReais } from '@/lib/estoqueConsultaRegras';
 import { mensagemRecusaRecalculo } from '@/lib/estoqueRecalculoExclusao';
 
@@ -78,6 +79,8 @@ export const formularioVazioEntrada = (hoje) => ({
   centro_resultado: /** @type {null | { id: string, rotulo: string }} */ (null),
   observacao: '',
   itens: [linhaVaziaEntrada()],
+  // D-PROD-580: frete, seguro, imposto… rateados entre os produtos (D-PROD-576).
+  despesas: /** @type {any[]} */ ([]),
 });
 
 /** A entrada é saldo de implantação? (sem fornecedor nem documento). @param {any} form */
@@ -292,6 +295,10 @@ export const validarFormularioEntrada = (form, hoje) => {
     if (l.validade && !ehDiaIso(l.validade)) erros[`${p}validade`] = 'Data de validade inválida.';
     // D-PROD-574: o mesmo produto no mesmo depósito pode repetir em outra linha (outro lote, validade ou custo).
   });
+  // D-PROD-580: as despesas (o saldo de implantação não tem despesas).
+  const despesas = Array.isArray(form.despesas) ? form.despesas : [];
+  if (ehImplantacao(form) && despesas.length) erros.despesas = 'O saldo de implantação não tem despesas.';
+  else Object.assign(erros, validarDespesas(despesas));
   return { erros, ok: Object.keys(erros).length === 0 };
 };
 
@@ -319,6 +326,8 @@ export const montarCorpoEntrada = (empresaId, form, operationId) => {
       lote_fabricante: texto(l.lote),
       data_validade: l.validade || null,
     })),
+    // D-PROD-580: só com despesa (sem nenhuma, o corpo é o de sempre).
+    ...(!implantacao && Array.isArray(form.despesas) && form.despesas.length ? { despesas: corpoDasDespesas(form.despesas) } : {}),
   };
 };
 
@@ -373,6 +382,7 @@ export const formularioDaEntrada = (e) => {
     centro_resultado: opcaoOuNada(e?.centro_resultado_id, e?.centro_resultado_nome),
     observacao: String(e?.observacao ?? ''),
     itens: itens.length ? itens : [linhaVaziaEntrada()],
+    despesas: despesasDaEntrada(e), // D-PROD-580
   };
 };
 
@@ -387,6 +397,8 @@ export const erroDoMotivoDaEdicao = (texto) =>
  */
 export const montarCorpoEdicaoEntrada = (empresaId, form, edicao, operationId) => ({
   ...montarCorpoEntrada(empresaId, form, operationId),
+  // D-PROD-580: na edição a lista vai sempre (vazia tira as despesas que havia).
+  despesas: ehImplantacao(form) ? [] : corpoDasDespesas(form.despesas),
   versao: edicao.versao,
   motivo_edicao: String(edicao.motivoEdicao ?? '').trim(),
 });
@@ -656,6 +668,12 @@ const INVALIDA = /** @type {Record<string, string>} */ ({
   implantacao_sem_fornecedor: 'O saldo de implantação não tem fornecedor.',
   implantacao_sem_documento: 'O saldo de implantação não tem documento.',
   par_duplicado: 'O mesmo produto aparece duas vezes no mesmo depósito: some as quantidades.',
+  // D-PROD-580: as despesas (D-PROD-576).
+  implantacao_sem_despesas: 'O saldo de implantação não tem despesas.',
+  despesa_zero: 'O valor da despesa deve ser maior que zero.',
+  tipo_despesa: 'Escolha o tipo da despesa.',
+  criterio: 'Escolha como a despesa é rateada.',
+  quantidade_de_despesas: 'No máximo 20 despesas por entrada.',
 });
 
 /**

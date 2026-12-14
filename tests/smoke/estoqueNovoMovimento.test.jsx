@@ -1170,6 +1170,7 @@ describe('D-PROD-271 — edição completa da entrada', () => {
       empresa_id: 'emp-1', operation_id: corpo.operation_id, versao: 1, motivo_edicao: 'contagem errada',
       motivo_id: 'mot-compra', data_entrada: '2026-11-10', fornecedor_id: 'f1', documento_numero: 'NF 77', centro_custo_id: null, centro_resultado_id: 'cr1', observacao: 'compra avulsa',
       itens: [{ produto_id: 'p-ureia', local_estoque_id: 'l-galpao', unidade: 'KG', quantidade: '1200', custo_unitario: '3.4', lote_fabricante: 'L-77', data_validade: '2027-03-31' }],
+      despesas: [], // D-PROD-580: na edição a lista vai sempre (vazia tira as que havia)
     });
     expect(corpo.operation_id).toMatch(/^ent-ed-/);
     const detalhe = await screen.findByTestId('janela-entrada-estoque');

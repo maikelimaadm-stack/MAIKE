@@ -1,6 +1,8 @@
 import React, { useState } from "react";
 import { AvisoGestao } from "@/components/gestao/GestaoFormParts";
 import MovimentosEstoque from "@/components/estoque/MovimentosEstoque";
+import ReposicaoEstoque from "@/components/estoque/ReposicaoEstoque";
+import ReservasEstoque from "@/components/estoque/ReservasEstoque";
 import SaldoEstoque from "@/components/estoque/SaldoEstoque";
 import { useAcoesTelaEstoque, useEmpresaRealSelecionadaId } from "@/hooks/useEstoqueSessao";
 
@@ -11,6 +13,8 @@ import { useAcoesTelaEstoque, useEmpresaRealSelecionadaId } from "@/hooks/useEst
  * daquele produto e depósito. Entrada e Transferência exigem a ação `entrada` da tela; a Saída manual (D-PROD-264), a
  * ação `saida`; o Ajuste de inventário (D-PROD-272), a ação `ajuste` (o servidor bloqueia de fato). Sem permissão `visualizar` da tela `sup-estoque` nada é lido.
  * Trocar de fazenda remonta a tela (`key` da fazenda) e descarta filtros e a linha aberta.
+ * D-PROD-580: mais duas abas — Reposição (ponto de reposição por depósito; gravar pede a ação `ajuste`) e Reservas (o
+ * que as etapas em aberto do planejamento ainda vão gastar de cada insumo; só leitura).
  */
 export default function EstoqueTela() {
   const empresaId = useEmpresaRealSelecionadaId();
@@ -28,7 +32,7 @@ export default function EstoqueTela() {
  * @param {{ empresaId: string|null, podeLancar: boolean, podeSaida: boolean, podeAjuste: boolean }} props
  */
 function EstoqueDaFazenda({ empresaId, podeLancar, podeSaida, podeAjuste }) {
-  const [aba, setAba] = useState(/** @type {'saldo'|'movimentos'} */ ("saldo"));
+  const [aba, setAba] = useState(/** @type {'saldo'|'movimentos'|'reposicao'|'reservas'} */ ("saldo"));
   const [alvo, setAlvo] = useState(/** @type {{ produto: { id: string, nome: string }, deposito: { id: string, nome: string } } | null} */ (null));
   // Cada vez que o Saldo abre os Movimentos, a aba nasce de novo com o filtro daquela linha.
   const [rodada, setRodada] = useState(0);
@@ -39,12 +43,14 @@ function EstoqueDaFazenda({ empresaId, podeLancar, podeSaida, podeAjuste }) {
     setRodada((n) => n + 1);
     setAba("movimentos");
   };
-  /** @param {'saldo'|'movimentos'} proxima */
+  /** @param {'saldo'|'movimentos'|'reposicao'|'reservas'} proxima */
   const trocarAba = (proxima) => {
     if (proxima === "movimentos") setAlvo(null);
     setAba(proxima);
   };
 
+  if (aba === "reposicao") return <ReposicaoEstoque key={`repo-${empresaId}`} empresaId={empresaId} aba={aba} onAba={trocarAba} podeAjuste={podeAjuste} />;
+  if (aba === "reservas") return <ReservasEstoque key={`res-${empresaId}`} empresaId={empresaId} aba={aba} onAba={trocarAba} />;
   return aba === "saldo" ? (
     <SaldoEstoque key={`saldo-${empresaId}`} empresaId={empresaId} aba={aba} onAba={trocarAba} onAbrirMovimentos={abrirMovimentos} />
   ) : (

@@ -61,6 +61,13 @@ export const updateEntradaEstoque = async (id, corpo) => {
   return runProviderCall(() => operacoesNativas.editar(id, corpo), contexto);
 };
 
+/** D-PROD-580: a fatura de despesas que chega depois. @param {string} id @param {Record<string, unknown>} corpo */
+export const updateDespesasEntradaEstoque = async (id, corpo) => {
+  const contexto = ctx('updateDespesasEntradaEstoque');
+  assertArgument(isId(id) && isId(corpo?.empresa_id) && isId(corpo?.operation_id), 'id', contexto);
+  return runProviderCall(() => operacoesNativas.despesas(id, corpo), contexto);
+};
+
 /** @param {string} id @param {Record<string, unknown>} corpo */
 export const deleteEntradaEstoque = async (id, corpo) => {
   const contexto = ctx('deleteEntradaEstoque');
