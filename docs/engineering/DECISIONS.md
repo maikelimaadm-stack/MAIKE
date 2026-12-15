@@ -15183,6 +15183,18 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R16:** a tela 3D do iPhone é nova e fechada (só o mapa e o voltar), por isso em SwiftUI, numa `UIHostingController` apresentada pela ponte; voltar só com o ícone `chevron.left` à esquerda. **Precisa de build novo** do iPhone e do Android.
 - **Google Cloud:** ligar "Maps 3D SDK for iOS" na chave do iPhone e "Maps 3D SDK for Android" na chave do Android. O site usa a Maps JavaScript API que já está ligada.
 - **Fora desta decisão:** pontos de referência no 3D e qualquer edição no 3D.
-- **Testes:** `tests/smoke/mapa3dD584.test.js` (M1–M7); `tests/smoke/nativoIosPadraoD564.test.js` passa a esperar iOS 16. Relatório: `docs/engineering/MAPA-3D-D584-REPORT.md`.
+- **Testes:** `tests/smoke/mapa3dD584.test.js` (M1–M7); `tests/smoke/nativoIosPadraoD564.test.js` passa a esperar iOS 16. Relatório: o da PR 682 (retirado junto com o 3D na D-PROD-585).
 
-<!-- Próxima decisão: D-PROD-585 -->
+## D-PROD-585 — Mapa Geral: o modo 3D saiu (desfaz a D-PROD-584)
+
+**Data:** 2026-12-15 · **Tipo:** retirada de tela + configuração do app (sem regra, dado ou banco)
+
+- **Contexto:** o proprietário viu o 3D do Mapa Geral inteiro e pediu para voltar o sistema a como era antes dele ("desconsidre as alterações e volte a sem ser esse 3d ok"). O 3D por pasto, que chegou a ser pedido, também foi deixado de lado.
+- **Decisão:** a PR 682 (D-PROD-584) é desfeita inteira, nas três plataformas: sai o botão "Ver em 3D" do Mapa Geral, o ícone `ver3d`, `src/lib/mapa3d/*`, `Mapa3D.jsx`, o plugin `Mapa3D` (Android: `Mapa3DPlugin.java`, `Mapa3DTela.java`, layout e desenhos, a dependência `play-services-maps3d` e a chave do 3D no AndroidManifest; iPhone: `Mapa3D.swift` e o pacote `GoogleMaps3D`) e a linha do `config/paridade-app-site.json`. A D-PROD-584 fica aqui como histórico.
+- **Versões:** o iPhone volta ao mínimo de antes (iOS 15, como era até a D-PROD-584); no Android o mínimo não tinha mudado.
+- **Consumo:** o 3D só carregava quando alguém tocava no botão; o mapa de todo dia é o do Google (cobrado por abertura) e a Map Tiles API continua só como reserva do satélite no site quando o mapa do Google falha.
+- **R16:** sem tela nova. **Precisa de build novo** do iPhone e do Android para o app instalado também perder o 3D (o botão só aparecia com o plugin no app).
+- **Google Cloud:** "Maps 3D SDK for iOS" e "Maps 3D SDK for Android" podem ser desligados nas chaves; nada no sistema usa mais.
+- **Testes:** sai `tests/smoke/mapa3dD584.test.js`; `tests/smoke/nativoIosPadraoD564.test.js` volta a esperar o mínimo de antes. Relatório: `docs/engineering/TIRAR-3D-D585-REPORT.md`.
+
+<!-- Próxima decisão: D-PROD-586 -->

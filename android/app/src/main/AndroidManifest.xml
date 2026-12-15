@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <application
         android:allowBackup="false"
@@ -33,11 +32,6 @@
         <meta-data
             android:name="com.google.android.geo.API_KEY"
             android:value="${googleMapsKey}" />
-        <!-- D-PROD-584: o modo 3D do Mapa Geral (Maps 3D SDK for Android) usa a mesma chave; nela tem que estar ligado o
-             "Maps 3D SDK for Android" no Google Cloud. -->
-        <meta-data
-            android:name="com.google.android.geo.maps3d.API_KEY"
-            android:value="${googleMapsKey}" />
 
         <provider
             android:name="androidx.core.content.FileProvider"
@@ -49,9 +43,6 @@
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
     </application>
-
-    <!-- D-PROD-584: o Maps 3D SDK pede Android 8+; o app segue abrindo no Android 7 (o plugin Mapa3D não abre o 3D lá). -->
-    <uses-sdk tools:overrideLibrary="com.google.android.gms.maps3d" />
 
     <!-- Permissions -->
 

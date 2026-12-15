@@ -54,7 +54,6 @@ import {
   Plus,
   Printer,
   RefreshCw,
-  Rotate3d,
   Search,
   Settings,
   Settings2,
@@ -131,8 +130,6 @@ export const ICONE_DA_ACAO = Object.freeze({
   configurar: { rotulo: "Configurar", web: Settings2, sf: "gearshape" },
   verNoMapa: { rotulo: "Ver no mapa", web: MapPinned, sf: "mappin.and.ellipse" },
   mapa: { rotulo: "Mapa", web: IconeMapa, sf: "map" },
-  // D-PROD-584: o modo 3D do Mapa Geral (só para ver).
-  ver3d: { rotulo: "Ver em 3D", web: Rotate3d, sf: "view.3d" },
   adicionarNaLista: { rotulo: "Adicionar na lista", web: ListPlus, sf: "text.badge.plus" },
   ajustarColuna: { rotulo: "Ajustar a largura", web: MoveHorizontal, sf: "arrow.left.and.right" },
   fixarColuna: { rotulo: "Fixar", web: Pin, sf: "pin" },
