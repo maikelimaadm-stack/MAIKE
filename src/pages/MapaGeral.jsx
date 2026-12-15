@@ -27,6 +27,9 @@ import { faixaDoPasto } from "@/domain/atividades/ultimaAtividadePorPasto";
 import MapaControlesMobile, { MapaBotoesLocalizacao } from "../components/mapa/MapaControlesMobile";
 import { DesenhoNaTela, mapaDoEditorMapLibre } from "@/components/mapa/editorNoMapaLibre.jsx";
 import { Ruler } from "lucide-react";
+import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
+import { montarCenaDo3D, pastoDoToque } from "@/lib/mapa3d/cenaDo3D.js";
+import { estaSemInternet, temMapa3D } from "@/lib/mapa3d/mapa3d.js";
 // D-PROD-364: a régua abre o editor do mapa só para medir; carregado quando a pessoa toca em Medir (o Mapa Geral
 // continua leve).
 import MapaFiltrosAvancados, {
@@ -87,6 +90,8 @@ const MapaInsights = componenteSobDemanda(() => import("../components/mapa/MapaI
 /** D-PROD-471: a cor do pasto já marcado ao escolher os pastos do cocho no mapa */
 const COR_PASTO_ESCOLHIDO = '#2563eb';
 const EditorNoMapa = componenteSobDemanda(() => import("@/components/mapa/EditorNoMapa.jsx"));
+// D-PROD-584: o modo 3D (só para ver), carregado só quando abre.
+const Mapa3D = componenteSobDemanda(() => import("@/components/mapa/Mapa3D.jsx"));
 /** Linhas escondidas no mapa do Google (D-PROD-375): a mesma lista vazia a cada render, sem refazer as linhas. */
 const SEM_LINHAS = Object.freeze([]);
 /** D-PROD-385: o mapa se atualiza sozinho ao voltar para a tela; não mais que uma vez neste intervalo (ms). */
@@ -351,6 +356,8 @@ export default function MapaGeral({ ativo = true } = {}) {
   // D-PROD-364: a régua aberta ('linha' = distância, 'area' = área) ou fechada.
   // D-PROD-385: o editor no próprio mapa do Google (cadastro sem trocar de tela), o pasto tocado nele e o rascunho
   const [editorAberto, setEditorAberto] = useState(false);
+  // D-PROD-584: a cena do modo 3D aberto (null = fechado). Montada no toque do botão: o 3D mostra o mapa daquele momento.
+  const [cena3d, setCena3d] = useState(/** @type {import("@/lib/mapa3d/cenaDo3D.js").CenaDo3D | null} */ (null));
   // D-PROD-385: a régua de qualquer aba abre o editor no mapa só para medir (sem trocar de tela)
   const [editorSoRegua, setEditorSoRegua] = useState(false);
   const [itemNoEditor, setItemNoEditor] = useState(/** @type {null | { tipo: 'area' | 'ponto' | 'linha' | 'deposito', item: any }} */ (null));
@@ -1739,6 +1746,41 @@ export default function MapaGeral({ ativo = true } = {}) {
     return (area) => (marcados.has(area?.id) ? COR_PASTO_ESCOLHIDO : getAreaColor(area));
   }, [idsEscolhidos, getAreaColor, naAbaAtividades, ultimasAtividades]);
 
+  // ─── D-PROD-584: modo 3D (só para ver) ───
+  const tem3D = mapaGoogle && temMapa3D();
+  const abrir3D = () => {
+    if (estaSemInternet()) {
+      toast.warning('O 3D precisa de internet. Sem sinal, use o mapa de sempre.');
+      return;
+    }
+    const cena = montarCenaDo3D({
+      areas: mapaGeralPermissions.visualizar_areas && showAreas ? areasFiltradas : [],
+      corDaArea: corDaAreaNoMapa,
+      estiloPasto,
+      linhas: mapaGeralPermissions.visualizar_linhas && showLinhas ? linhas : [],
+      lotes: lotesFiltrados,
+    });
+    if (!cena) {
+      toast.info('Nenhum pasto com contorno no mapa para ver em 3D.');
+      return;
+    }
+    setCena3d(cena);
+  };
+  const tocouNo3D = (/** @type {{ areaId?: string, lat?: number, lng?: number }} */ toque) => {
+    const area = pastoDoToque(toque, areas, detectarAreaPorCoordenada);
+    if (!area) return;
+    // o toque no pasto fecha o 3D e abre o detalhe dele, como no mapa de cima
+    setCena3d(null);
+    handleClickArea(area);
+  };
+  const falhouO3D = (/** @type {string} */ motivo) => {
+    setCena3d(null);
+    toast.warning(motivo === 'sem-internet' ?
+      'A internet caiu. O 3D fechou e o mapa de sempre voltou.' :
+      'Não deu para abrir o 3D agora. Use o mapa de sempre e tente de novo depois.');
+  };
+  const Icone3D = ICONE_DA_ACAO.ver3d.web;
+
   // ─── Renderização incremental ───
   useEffect(() => {if (mapReady) renderer.syncAreas(areasFiltradas, mapaGeralPermissions.visualizar_areas && showAreas, handleClickArea, handleRightClickArea, corDaAreaNoMapa);}, [areasFiltradas, showAreas, mapReady, corDaAreaNoMapa, handleClickArea, handleRightClickArea, mapaGeralPermissions.visualizar_areas]);
   // Função de texto extra para labels (UA/ha ou situação do pasto). D-PROD-471: o texto embaixo do nome do pasto
@@ -1895,6 +1937,13 @@ export default function MapaGeral({ ativo = true } = {}) {
               }}>
               <Ruler size={22} aria-hidden />
             </button>
+            {/* D-PROD-584: o modo 3D (só para ver), no mapa do Google, no app e no site */}
+            {tem3D && !editorAberto ?
+            <button type="button" className="mk-mapa-regua" aria-label="Ver o mapa em 3D" title="Ver em 3D" data-mk-3d=""
+              data-testid="abrir-mapa-3d" onClick={abrir3D}>
+              <Icone3D size={22} aria-hidden />
+            </button> :
+            null}
             {focoAtivo === 'pastos' && podeAbrirEditor ?
               // D-PROD-385: o "+" abre o editor no próprio mapa (sem trocar de tela), no app e no site
               <button type="button" className="mk-mapa-novo-ponto" aria-label="Editar o mapa" title="Adicionar e editar pastos, pontos e linhas" data-mk-novo-ponto="" data-testid="abrir-editor-mapa"
@@ -1915,6 +1964,12 @@ export default function MapaGeral({ ativo = true } = {}) {
           } />
 
       <div className="mk-mapa-area relative min-h-0 w-full flex-1">
+        {/* D-PROD-584: o modo 3D por cima de tudo (no app, o mapa 3D nativo abre por cima do app) */}
+        {cena3d &&
+        <Suspense fallback={null}>
+            <Mapa3D cena={cena3d} onTocar={tocouNo3D} onFechar={() => setCena3d(null)} onFalha={falhouO3D} />
+          </Suspense>
+        }
         {/* `isolation: isolate` confina o z-index dos marcadores (até 10000) ao
             mapa: sem isso eles atravessavam janelas e pop-ups abertos por cima. */}
         {mapaGoogle ?

@@ -634,3 +634,18 @@
   cursor: pointer;
 }
 .mk-mapa-regua:focus-visible { outline: 2px solid var(--ds-acento-texto); outline-offset: 2px; }
+
+/* D-PROD-584 — o modo 3D (só para ver), por cima de tudo; o voltar redondo no alto à esquerda, como no app. */
+.mk-mapa-3d {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: #0b1220;
+}
+.mk-mapa-3d__mapa { position: absolute; inset: 0; }
+.mk-mapa-3d__voltar {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  left: calc(env(safe-area-inset-left, 0px) + 12px);
+  margin: 0;
+}

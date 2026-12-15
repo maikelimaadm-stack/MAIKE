@@ -15,6 +15,7 @@
     { "arquivo": "src/lib/offline/sincronizacao/gatilhosDeSincronizacao.js", "motivo": "envia ao voltar e ao sair do app (eventos do sistema)" },
     { "arquivo": "src/lib/maplibre/basemapController.js", "motivo": "satélite que pode ficar guardado no aparelho para usar sem internet" },
     { "arquivo": "src/lib/maplibre/googleMapTiles.js", "motivo": "sessão do satélite guardada no aparelho" },
+    { "arquivo": "src/lib/mapa3d/mapa3d.js", "motivo": "o modo 3D do Mapa Geral: mapa 3D nativo do Google no app (plugin Mapa3D), mapa 3D da Maps JavaScript API no site; a cena e o toque são os mesmos (D-PROD-584)" },
     { "arquivo": "src/lib/mapaNativo/mapaGoogleNativo.js", "motivo": "o mesmo mapa do Google: SDK nativo no app, Maps JavaScript API no site; o número do APK" },
     { "arquivo": "src/lib/mapaNativo/camadaNativa.js", "motivo": "desenho dos ícones pela camada nativa do Android" },
     { "arquivo": "src/components/mapa/MapaGoogleNativo.jsx", "motivo": "liga o mapa nativo do app ou o do site, com os mesmos ícones, toques e arrasto" },

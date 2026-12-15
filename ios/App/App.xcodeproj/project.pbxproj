@@ -21,6 +21,8 @@
 		9582B68B2FE993B60072D4E8 /* MenuNativo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B68A2FE993B50072D4E8 /* MenuNativo.swift */; };
 		9582B6892FE993B30072D4E8 /* ListaNativa.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6882FE993B10072D4E8 /* ListaNativa.swift */; };
 		9A1C0DE02FEA00010072D4E8 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 9A1C0DE02FEA00010072D4E9 /* PrivacyInfo.xcprivacy */; };
+		9A3D00012FF000010072D4E8 /* Mapa3D.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A3D00022FF000010072D4E8 /* Mapa3D.swift */; };
+		9A3D00032FF000010072D4E8 /* GoogleMaps3D in Frameworks */ = {isa = PBXBuildFile; productRef = 9A3D00042FF000010072D4E8 /* GoogleMaps3D */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -40,6 +42,7 @@
 		9582B6882FE993B10072D4E8 /* ListaNativa.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListaNativa.swift; sourceTree = "<group>"; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
 		9A1C0DE02FEA00010072D4E9 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		9A3D00022FF000010072D4E8 /* Mapa3D.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Mapa3D.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -48,6 +51,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */,
+				9A3D00032FF000010072D4E8 /* GoogleMaps3D in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -79,6 +83,7 @@
 				9582B6862FE993AD0072D4E8 /* TopoNativo.swift */,
 				9582B6882FE993B10072D4E8 /* ListaNativa.swift */,
 				9582B68A2FE993B50072D4E8 /* MenuNativo.swift */,
+				9A3D00022FF000010072D4E8 /* Mapa3D.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
@@ -110,6 +115,7 @@
 			name = App;
 			packageProductDependencies = (
 				4D22ABE82AF431CB00220026 /* CapApp-SPM */,
+				9A3D00042FF000010072D4E8 /* GoogleMaps3D */,
 			);
 			productName = App;
 			productReference = 504EC3041FED79650016851F /* App.app */;
@@ -143,6 +149,7 @@
 			mainGroup = 504EC2FB1FED79650016851F;
 			packageReferences = (
 				D4C12C0A2AAA248700AAC8A2 /* XCLocalSwiftPackageReference "CapApp-SPM" */,
+				9A3D00052FF000010072D4E8 /* XCRemoteSwiftPackageReference "ios-maps-3d-sdk" */,
 			);
 			productRefGroup = 504EC3051FED79650016851F /* Products */;
 			projectDirPath = "";
@@ -181,6 +188,7 @@
 				9582B6872FE993AF0072D4E8 /* TopoNativo.swift in Sources */,
 				9582B6892FE993B30072D4E8 /* ListaNativa.swift in Sources */,
 				9582B68B2FE993B60072D4E8 /* MenuNativo.swift in Sources */,
+				9A3D00012FF000010072D4E8 /* Mapa3D.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -255,7 +263,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				MTL_ENABLE_DEBUG_INFO = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
@@ -306,7 +314,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				SDKROOT = iphoneos;
 				SWIFT_COMPILATION_MODE = wholemodule;
@@ -323,7 +331,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 11;
 				INFOPLIST_FILE = App/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -345,7 +353,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 11;
 				INFOPLIST_FILE = App/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -389,11 +397,27 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		9A3D00052FF000010072D4E8 /* XCRemoteSwiftPackageReference "ios-maps-3d-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/googlemaps/ios-maps-3d-sdk";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.0.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
 		4D22ABE82AF431CB00220026 /* CapApp-SPM */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = D4C12C0A2AAA248700AAC8A2 /* XCLocalSwiftPackageReference "CapApp-SPM" */;
 			productName = "CapApp-SPM";
+		};
+		9A3D00042FF000010072D4E8 /* GoogleMaps3D */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 9A3D00052FF000010072D4E8 /* XCRemoteSwiftPackageReference "ios-maps-3d-sdk" */;
+			productName = GoogleMaps3D;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
