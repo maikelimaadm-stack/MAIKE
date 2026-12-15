@@ -282,9 +282,9 @@ describe("D-PROD-564 — o código nativo", () => {
     expect(lista).toContain("navigationItem.backButtonDisplayMode = .minimal");
   });
 
-  it("P6: nenhuma API nova sem a guarda da versão (o app vai do iOS 16 em diante, D-PROD-584)", () => {
+  it("P6: nenhuma API nova sem a guarda da versão (o app vai do iOS 15 em diante)", () => {
     const projeto = ler("ios/App/App.xcodeproj/project.pbxproj");
-    expect(projeto).toMatch(/IPHONEOS_DEPLOYMENT_TARGET = 16\.0;/);
+    expect(projeto).toMatch(/IPHONEOS_DEPLOYMENT_TARGET = 15\.0;/);
     for (const fonte of [lista, topo, menu]) {
       for (const linha of fonte.split("\n").filter((l) => /\.prominent|\.badge = |preferredSearchBarPlacement/.test(l))) {
         const i = fonte.indexOf(linha);

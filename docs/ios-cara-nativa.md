@@ -26,7 +26,7 @@ Legenda: **RESOLVIDO** · **CORRIGIR** (neste PR) · **FORA** (fora de escopo).
 
 | Verificação | Resultado |
 |---|---|
-| Alvo mínimo | iOS 16 (D-PROD-584: o modo 3D do Mapa Geral pede iOS 16): `IPHONEOS_DEPLOYMENT_TARGET = 16.0` em `ios/App/App.xcodeproj/project.pbxproj`; o pacote do Capacitor (`ios/App/CapApp-SPM/Package.swift`, gerado) segue `.iOS(.v15)` |
+| Alvo mínimo | iOS 15: `ios/App/CapApp-SPM/Package.swift:8` (`.iOS(.v15)`) |
 | `overscroll-behavior:none` | `Layout.jsx:772`. Só vale no iOS 16+; no iOS 15 o bounce do WKWebView continua |
 | `scrollView.bounces = false` no Swift | **Não existe** (busca por `bounces` em `ios/App/App/*.swift` sem resultado) |
 | Config `ios.*` | `capacitor.config.json` não tem bloco `ios` (só `server.iosScheme`) |
