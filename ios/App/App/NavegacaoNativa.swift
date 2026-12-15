@@ -32,6 +32,8 @@ enum PoliticaMotionNativa {
 final class PonteViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(NavegacaoNativaPlugin())
+        // D-PROD-584: o modo 3D do Mapa Geral (Maps 3D SDK for iOS), por cima do app.
+        bridge?.registerPluginInstance(Mapa3DPlugin())
     }
 }
 

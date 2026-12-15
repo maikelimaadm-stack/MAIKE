@@ -15171,4 +15171,18 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **O que não muda:** cálculo, validação, corpo enviado ao servidor, despesas e rateio da entrada (D-PROD-576/580). Saída e Ajuste continuam na `TabelaProdutosMovimento`.
 - **Testes:** `tests/smoke/estoqueNovoMovimento.test.jsx`.
 
-<!-- Próxima decisão: D-PROD-584 -->
+## D-PROD-584 — Mapa Geral: modo 3D (só para ver) no site, no Android e no iPhone
+
+**Data:** 2026-12-15 · **Tipo:** tela nova + configuração do app (sem regra, dado ou banco)
+
+- **Contexto:** o proprietário pediu a visualização 3D do Mapa Geral nas três plataformas ("VAMOS FAZER PARA AS 3 PLATAFORMA OK"), com as chaves do Google já liberadas para site, Android e iPhone.
+- **Decisão (1 — o modo):** botão "Ver em 3D" (`ICONE_DA_ACAO.ver3d`: Lucide `Rotate3d`, SF Symbol `view.3d`) na coluna de botões do Mapa Geral, só com o mapa do Google e fora do editor. Abre em tela cheia o satélite com relevo, inclinado (60°), com os pastos que o mapa mostra agora (cor do Mapa Geral, preenchimento no máximo 50%, contorno), as linhas e o nome de cada pasto com as cabeças dos lotes. O 3D **só mostra**: editar e mover lote continuam no mapa de hoje. Tocar num pasto fecha o 3D e abre o mesmo detalhe do pasto. Voltar: botão redondo só com o ícone, no alto à esquerda (e o voltar do Android).
+- **Decisão (2 — uma cena para os três):** `src/lib/mapa3d/cenaDo3D.js` monta a cena (dado puro); o site desenha com a biblioteca `maps3d` da Maps JavaScript API (`mapa3dWeb.js`, mesma chave e carregador de hoje); o app abre o plugin próprio `Mapa3D` por cima da página (Android: `Mapa3DPlugin.java` + `Mapa3DTela.java` com o Maps 3D SDK `play-services-maps3d`; iPhone: `Mapa3D.swift` com o pacote `GoogleMaps3D`). R14: a pergunta pela plataforma está em `mapa3d.js`, registrada em `config/paridade-app-site.json`.
+- **Decisão (3 — internet):** o 3D precisa de internet. Sem sinal o botão avisa e o mapa de sempre fica; se a internet cai com o 3D aberto, ele fecha com aviso e o mapa de sempre volta. Os SDKs do 3D não têm modo offline e as regras do Google não permitem guardar o 3D para usar sem internet.
+- **Decisão (4 — versões):** o pacote 3D do iPhone pede iOS 16, então o app passa a ir **do iOS 16 em diante** (`IPHONEOS_DEPLOYMENT_TARGET = 16.0`; o `Package.swift` gerado do CapApp-SPM fica como está). No Android o mínimo do app continua (minSdk 24); o 3D aparece só do Android 8 (API 26) em diante, abaixo disso o plugin recusa e o aviso de falha aparece.
+- **R16:** a tela 3D do iPhone é nova e fechada (só o mapa e o voltar), por isso em SwiftUI, numa `UIHostingController` apresentada pela ponte; voltar só com o ícone `chevron.left` à esquerda. **Precisa de build novo** do iPhone e do Android.
+- **Google Cloud:** ligar "Maps 3D SDK for iOS" na chave do iPhone e "Maps 3D SDK for Android" na chave do Android. O site usa a Maps JavaScript API que já está ligada.
+- **Fora desta decisão:** pontos de referência no 3D e qualquer edição no 3D.
+- **Testes:** `tests/smoke/mapa3dD584.test.js` (M1–M7); `tests/smoke/nativoIosPadraoD564.test.js` passa a esperar iOS 16. Relatório: `docs/engineering/MAPA-3D-D584-REPORT.md`.
+
+<!-- Próxima decisão: D-PROD-585 -->
