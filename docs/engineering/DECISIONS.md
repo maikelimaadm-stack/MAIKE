@@ -15183,7 +15183,7 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R16:** a tela 3D do iPhone é nova e fechada (só o mapa e o voltar), por isso em SwiftUI, numa `UIHostingController` apresentada pela ponte; voltar só com o ícone `chevron.left` à esquerda. **Precisa de build novo** do iPhone e do Android.
 - **Google Cloud:** ligar "Maps 3D SDK for iOS" na chave do iPhone e "Maps 3D SDK for Android" na chave do Android. O site usa a Maps JavaScript API que já está ligada.
 - **Fora desta decisão:** pontos de referência no 3D e qualquer edição no 3D.
-- **Testes:** `tests/smoke/mapa3dD584.test.js` (M1–M7); `tests/smoke/nativoIosPadraoD564.test.js` passa a esperar iOS 16. Relatório: `docs/engineering/MAPA-3D-D584-REPORT.md`.
+- **Testes:** `tests/smoke/mapa3dD584.test.js` (M1–M7); `tests/smoke/nativoIosPadraoD564.test.js` passa a esperar iOS 16. Relatório: o da PR 682 (retirado junto com o 3D na D-PROD-585).
 
 ## D-PROD-585 — Mapa Geral: o modo 3D saiu (desfaz a D-PROD-584)
 
