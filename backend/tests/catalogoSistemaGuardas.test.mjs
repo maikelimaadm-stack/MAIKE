@@ -1,0 +1,77 @@
+/**
+ * D-PROD-586 — Catálogo do sistema: a regra de permissão do catálogo dá o MESMO resultado que a guarda real da rota.
+ * PostgreSQL descartável: a autorização é relida do banco pela sessão (`carregarAutorizacao`), como nas rotas.
+ *
+ * Para cada configuração de permissão e cada operação declarada: a guarda `GUARDAS.<recurso>.<acao>` deixa passar
+ * exatamente quando o catálogo da sessão lista a operação. Se uma guarda mudar e a declaração não, este teste reprova.
+ */
+
+import { test, describe, before, after, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+
+import { criarTenant, limparBanco, encerrar } from './helpers.mjs';
+import { getPrismaClient } from '../src/database/prismaClient.js';
+import { construirAuthContext } from '../src/shared/auth/authContext.js';
+import { GUARDAS } from '../src/shared/auth/guardasRotas.js';
+import { CATALOGO, catalogoDaSessao } from '../src/catalogoSistema/catalogoSistema.js';
+
+before(async () => { await limparBanco(); });
+beforeEach(async () => { await limparBanco(); });
+after(async () => { await limparBanco(); await encerrar(); });
+
+const acoes = (v) => ({ visualizar: v, novo: v, salvar: v, editar: v, excluir: v, importar: v, exportar: v, entrada: v, saida: v, ajuste: v, cancelar: v });
+const estoque = (a) => ({ modulo_id: 'suporte-mapa', tela_id: 'sup-estoque', ...acoes(false), ...a });
+const abast = (a) => ({ modulo_id: 'patrimonio', tela_id: 'pat-abastecimentos', ...acoes(false), ...a });
+
+/** Configurações de permissão (null = sem linha de Permissão). */
+const CENARIOS = {
+  'sem linha de permissão': null,
+  'só ver o estoque': { modulos_permitidos: ['suporte-mapa'], permissoes_telas: [estoque({ visualizar: true })] },
+  'estoque com entrada': { modulos_permitidos: ['suporte-mapa'], permissoes_telas: [estoque({ visualizar: true, entrada: true })] },
+  'estoque com saída e ajuste': { modulos_permitidos: ['suporte-mapa'], permissoes_telas: [estoque({ visualizar: true, saida: true, ajuste: true })] },
+  'estoque sem visualizar': { modulos_permitidos: ['suporte-mapa'], permissoes_telas: [estoque({ entrada: true, saida: true })] },
+  'estoque sem o módulo': { modulos_permitidos: [], permissoes_telas: [estoque({ visualizar: true, entrada: true })] },
+  'abastecimento só novo': { modulos_permitidos: ['patrimonio'], permissoes_telas: [abast({ visualizar: true, novo: true })] },
+  'abastecimento só salvar': { modulos_permitidos: ['patrimonio'], permissoes_telas: [abast({ visualizar: true, salvar: true })] },
+  'abastecimento só cancelar': { modulos_permitidos: ['patrimonio'], permissoes_telas: [abast({ visualizar: true, cancelar: true })] },
+  'acesso total (is_admin)': { is_admin: true },
+};
+
+const guardaPassa = async (guarda, contexto) => {
+  try {
+    await guarda({ contexto, body: {} });
+    return true;
+  } catch (e) {
+    if (e?.code === 'ACAO_NAO_PERMITIDA' || e?.statusCode === 403) return false;
+    throw e;
+  }
+};
+
+describe('Catálogo do sistema × guardas reais (PostgreSQL)', () => {
+  for (const [nome, permissao] of Object.entries(CENARIOS)) {
+    test(`${nome}: o catálogo da sessão lista exatamente o que as guardas deixam passar`, async () => {
+      const t = await criarTenant({ semPermissao: true, login: `cat-${randomUUID().slice(0, 8)}` });
+      if (permissao) {
+        await getPrismaClient().permissao.create({
+          data: { cliente_id: t.cliente.id, user_email: t.credenciais.login, user_nome: 'Operador', ...permissao },
+        });
+      }
+      const contexto = { auth: construirAuthContext({ cliente_id: t.cliente.id, usuario_id: t.usuario.id, login: t.credenciais.login }) };
+      const listadas = new Set((await catalogoDaSessao(contexto)).flatMap((m) => m.operacoes.map((op) => op.id)));
+      for (const op of CATALOGO.operacoes) {
+        const [recurso, acao] = op.permissao.guarda;
+        assert.equal(listadas.has(op.id), await guardaPassa(GUARDAS[recurso][acao], contexto), `${nome} · ${op.id}`);
+      }
+    });
+  }
+
+  test('administrador da fazenda vê tudo; conta desativada não vê nada', async () => {
+    const adm = await criarTenant({ papelTenant: 'administrador', semPermissao: true });
+    const ctx = (t) => ({ auth: construirAuthContext({ cliente_id: t.cliente.id, usuario_id: t.usuario.id, login: t.credenciais.login }) });
+    const tudo = (await catalogoDaSessao(ctx(adm))).flatMap((m) => m.operacoes).length;
+    assert.equal(tudo, CATALOGO.operacoes.length);
+    await getPrismaClient().usuario.update({ where: { id: adm.usuario.id }, data: { ativo: false } });
+    assert.deepEqual(await catalogoDaSessao(ctx(adm)), []);
+  });
+});

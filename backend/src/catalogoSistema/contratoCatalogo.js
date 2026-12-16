@@ -1,0 +1,150 @@
+/**
+ * Catálogo do sistema (etapa 1 do MAK IA) — o contrato de uma declaração de módulo.
+ *
+ * Cada módulo declara, num só lugar e em código revisado (nada vem do banco, do corpo ou de um editor):
+ *  - `dados`: as entidades que ele guarda;
+ *  - `operacoes`: o que se pode fazer, com a rota real, a guarda real (`GUARDAS.<recurso>.<acao>`), a regra
+ *    de permissão em forma pura (`exige`: basta UMA das alternativas tela × ação), a prévia que vem antes,
+ *    o recibo (`operation_id` + `tipo_operacao` da `OperacaoIdempotente`) e as ações de auditoria;
+ *  - `cadastros`: os tipos de cadastro do módulo, cada um com um código FIXO (`local_estoque`, `bem_patrimonial`…),
+ *    e, nas operações, os `alvos`: em que campo a operação recebe o id de um item daquele cadastro. É o que permite,
+ *    depois, uma etiqueta (QR ou NFC) guardar só "tipo + id" e o app abrir as operações daquele ponto;
+ *  - `eventos`: os fatos que as operações produzem. Nesta etapa eles só são DECLARADOS; quem vai publicá-los é a
+ *    central de eventos (etapa 3). Nada aqui grava, publica ou chama serviço.
+ *
+ * A validação é fail-closed: uma declaração com problema reprova inteira (o catálogo não sobe com ela).
+ */
+
+/** Tipos de operação. `leitura` e `previa` não gravam; os outros gravam e exigem recibo e auditoria. */
+export const TIPOS_OPERACAO = Object.freeze(['leitura', 'previa', 'confirmacao', 'edicao', 'exclusao', 'cancelamento']);
+export const TIPOS_QUE_GRAVAM = Object.freeze(['confirmacao', 'edicao', 'exclusao', 'cancelamento']);
+export const METODOS = Object.freeze(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
+/** Campo do corpo que carrega o recibo (mesmo nome em todas as rotas que gravam). */
+export const CAMPO_RECIBO = 'operation_id';
+
+const ID = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$/;
+/** Código de tipo de cadastro: fixo para sempre (vai gravado em etiquetas), sem ponto. */
+export const PADRAO_CADASTRO = /^[a-z][a-z0-9_]*$/;
+/** Campo que recebe o id do item: `campo` (consulta ou corpo) ou `lista[].campo` (dentro dos itens do corpo). */
+export const PADRAO_CAMPO_ALVO = /^([a-z][a-z0-9_]*\[\]\.)?[a-z][a-z0-9_]*$/;
+const texto = (v) => typeof v === 'string' && v.trim().length > 0;
+const lista = (v) => (Array.isArray(v) ? v : []);
+
+/**
+ * @typedef {{ entidade: string, descricao: string }} DadoDeclarado
+ * @typedef {{ guarda: [string, string], exige: Array<[string, string]> }} PermissaoDeclarada
+ * @typedef {{ tipo_operacao: string, campo: string }} ReciboDeclarado
+ * @typedef {{
+ *   id: string, tipo: string, descricao: string,
+ *   rota: { metodo: string, url: string },
+ *   permissao: PermissaoDeclarada,
+ *   previa?: string | null,
+ *   recibo?: ReciboDeclarado | null,
+ *   auditoria?: string[],
+ *   emite?: string[],
+ *   alvos?: AlvoDeclarado[],
+ * }} OperacaoDeclarada
+ * @typedef {{ cadastro: string, campo: string }} AlvoDeclarado
+ * @typedef {{ id: string, entidade: string, descricao: string }} CadastroDeclarado
+ * @typedef {{ id: string, descricao: string, entidade: string, origem: string }} EventoDeclarado
+ * @typedef {{
+ *   id: string, nome: string, versao: number, descricao: string,
+ *   dados: DadoDeclarado[], cadastros?: CadastroDeclarado[], operacoes: OperacaoDeclarada[], eventos: EventoDeclarado[],
+ * }} ModuloDeclarado
+ */
+
+/**
+ * Problemas de uma declaração (lista vazia = válida).
+ * @param {any} modulo
+ * @param {{ guardas: Record<string, any>, telas: Record<string, {modulo: string, tela: string}>, acoes: readonly string[] }} referencias
+ * @returns {string[]}
+ */
+export const problemasDoModulo = (modulo, { guardas, telas, acoes }) => {
+  const p = [];
+  const nome = texto(modulo?.id) ? modulo.id : '(sem id)';
+  const erro = (m) => p.push(`${nome}: ${m}`);
+
+  if (!texto(modulo?.id) || !ID.test(modulo.id) || modulo.id.includes('.')) erro('id do módulo inválido (minúsculas, sem ponto)');
+  if (!texto(modulo?.nome)) erro('sem nome');
+  if (!texto(modulo?.descricao)) erro('sem descrição');
+  if (!Number.isInteger(modulo?.versao) || modulo.versao < 1) erro('versão deve ser inteiro >= 1');
+
+  const dados = lista(modulo?.dados);
+  if (!dados.length) erro('nenhum dado declarado');
+  for (const d of dados) if (!texto(d?.entidade) || !texto(d?.descricao)) erro('dado sem entidade ou descrição');
+  const entidades = new Set(dados.map((d) => d?.entidade));
+
+  const cadastrosVistos = new Set();
+  for (const c of lista(modulo?.cadastros)) {
+    if (!texto(c?.id) || !PADRAO_CADASTRO.test(c.id)) erro(`cadastro com código inválido: ${c?.id}`);
+    else if (cadastrosVistos.has(c.id)) erro(`cadastro repetido: ${c.id}`);
+    cadastrosVistos.add(c?.id);
+    if (!entidades.has(c?.entidade)) erro(`cadastro ${c?.id} cita entidade não declarada: ${c?.entidade}`);
+    if (!texto(c?.descricao)) erro(`cadastro ${c?.id} sem descrição`);
+  }
+
+  const operacoes = lista(modulo?.operacoes);
+  if (!operacoes.length) erro('nenhuma operação declarada');
+  const porId = new Map();
+  for (const op of operacoes) {
+    if (!texto(op?.id) || !ID.test(op.id) || !op.id.startsWith(`${modulo?.id}.`)) erro(`operação com id inválido: ${op?.id} (deve começar por "${modulo?.id}.")`);
+    else if (porId.has(op.id)) erro(`operação repetida: ${op.id}`);
+    porId.set(op?.id, op);
+  }
+  const eventos = lista(modulo?.eventos);
+  const eventosPorId = new Map();
+  for (const ev of eventos) {
+    if (!texto(ev?.id) || !ID.test(ev.id) || !ev.id.startsWith(`${modulo?.id}.`)) erro(`evento com id inválido: ${ev?.id}`);
+    else if (eventosPorId.has(ev.id)) erro(`evento repetido: ${ev.id}`);
+    eventosPorId.set(ev?.id, ev);
+    if (!texto(ev?.descricao)) erro(`evento ${ev?.id} sem descrição`);
+    if (!entidades.has(ev?.entidade)) erro(`evento ${ev?.id} cita entidade não declarada: ${ev?.entidade}`);
+    const origem = porId.get(ev?.origem);
+    if (!origem) erro(`evento ${ev?.id} sem operação de origem declarada`);
+    else if (!lista(origem.emite).includes(ev.id)) erro(`evento ${ev.id}: a operação ${ev.origem} não o emite`);
+  }
+
+  for (const op of operacoes) {
+    const o = op?.id ?? '(sem id)';
+    if (!TIPOS_OPERACAO.includes(op?.tipo)) erro(`${o}: tipo inválido ${op?.tipo}`);
+    if (!texto(op?.descricao)) erro(`${o}: sem descrição`);
+    if (!METODOS.includes(op?.rota?.metodo) || !texto(op?.rota?.url) || !op.rota.url.startsWith('/')) erro(`${o}: rota inválida`);
+
+    // Permissão: a guarda real tem de existir, e a regra pura tem de citar só telas e ações conhecidas.
+    const [recurso, acao] = lista(op?.permissao?.guarda);
+    if (typeof guardas?.[recurso]?.[acao] !== 'function') erro(`${o}: guarda inexistente GUARDAS.${recurso}.${acao}`);
+    const exige = lista(op?.permissao?.exige);
+    if (!exige.length) erro(`${o}: permissão sem exigência`);
+    for (const alt of exige) {
+      const [tela, a] = lista(alt);
+      if (!telas?.[tela]) erro(`${o}: tela desconhecida ${tela}`);
+      if (!acoes.includes(a)) erro(`${o}: ação desconhecida ${a}`);
+    }
+
+    const grava = TIPOS_QUE_GRAVAM.includes(op?.tipo);
+    if (grava) {
+      if (op?.rota?.metodo === 'GET') erro(`${o}: operação que grava não pode ser GET`);
+      if (!texto(op?.recibo?.tipo_operacao) || op?.recibo?.campo !== CAMPO_RECIBO) erro(`${o}: operação que grava exige recibo (${CAMPO_RECIBO} + tipo_operacao)`);
+      if (!lista(op?.auditoria).length || !lista(op?.auditoria).every(texto)) erro(`${o}: operação que grava exige ação de auditoria`);
+    } else {
+      if (op?.recibo) erro(`${o}: ${op?.tipo} não grava e não tem recibo`);
+      if (lista(op?.auditoria).length) erro(`${o}: ${op?.tipo} não grava e não audita`);
+      if (lista(op?.emite).length) erro(`${o}: ${op?.tipo} não grava e não emite evento`);
+    }
+    if (op?.previa != null) {
+      const pr = porId.get(op.previa);
+      if (!pr || pr.tipo !== 'previa') erro(`${o}: prévia ${op.previa} não declarada como prévia`);
+      if (op?.tipo !== 'confirmacao') erro(`${o}: só confirmação tem prévia`);
+    }
+    for (const ev of lista(op?.emite)) if (!eventosPorId.has(ev)) erro(`${o}: emite evento não declarado ${ev}`);
+    const alvos = new Set();
+    for (const alvo of lista(op?.alvos)) {
+      // Se o cadastro é deste ou de outro módulo, quem confere é `montarCatalogo` (visão do catálogo inteiro).
+      if (!texto(alvo?.cadastro) || !PADRAO_CADASTRO.test(alvo.cadastro)) erro(`${o}: alvo com cadastro inválido ${alvo?.cadastro}`);
+      if (!texto(alvo?.campo) || !PADRAO_CAMPO_ALVO.test(alvo.campo)) erro(`${o}: alvo com campo inválido ${alvo?.campo}`);
+      if (alvos.has(alvo?.cadastro)) erro(`${o}: alvo repetido ${alvo?.cadastro}`);
+      alvos.add(alvo?.cadastro);
+    }
+  }
+  return p;
+};
