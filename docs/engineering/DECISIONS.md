@@ -15282,4 +15282,18 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R14/R15/R16:** só servidor; a tela de automações e avisos vem depois, com paridade nas quatro plataformas.
 - **Testes:** `backend/tests/automacoes.test.mjs` (sem banco: próxima hora com fuso, normalização e recusa, segredo do agendador; PostgreSQL: CRUD só para admin e auditado, aviso de eventos sem repetir, reposição um por dia, permissão perdida para e grava erro, segredo errado 404).
 
-<!-- Próxima decisão: D-PROD-592 -->
+## D-PROD-592 — MAK IA, etapa 6: base de conhecimento e anotações do assistente
+
+**Data:** 2026-12-16 · **Tipo:** configuração do servidor (2 tabelas novas, migração EXPAND `20261228100000_mak_conhecimento`, rotas novas, 1 ferramenta nova do assistente; sem tela)
+
+- **Contexto:** o dono quer que o MAK IA "aprenda" e responda com o jeito da fazenda (POPs, manuais, notas). Isso é uma parte do assistente, não o centro dele.
+- **Decisão (1 — duas tabelas):** `DocumentoConhecimento` (por tenant, empresa opcional: tipo `pop`, `nota` ou `manual`, título até 160, texto até 50 mil caracteres, versão que sobe a cada edição, ativo, quem criou e quem alterou) e `MemoriaAssistente` (anotação curta, até 500 caracteres, de uma pessoa para o assistente, até 50 por pessoa). FKs RESTRICT; CHECKs fecham tipo, versão e texto não vazio. RLS no padrão.
+- **Decisão (2 — quem escreve):** documentos só o administrador do tenant cria, edita e exclui, com auditoria (`conhecimento.criar|editar|excluir`). Qualquer usuário ativo lê os documentos da empresa dele e os do tenant inteiro; inativos só o administrador vê. Anotação é só da própria pessoa.
+- **Decisão (3 — busca):** busca em português no PostgreSQL (`plainto_tsquery('portuguese')`, trecho com `ts_headline`, ordem por `ts_rank`); sem resultado, cai para o título com `ILIKE`. Sem extensão nova, sem vetor, sem serviço de fora.
+- **Decisão (4 — no assistente):** nova ferramenta de leitura `buscar_conhecimento` (por busca, até 5, ou por id, texto cortado em 20 mil). As anotações da pessoa entram no começo da pergunta como dados, num bloco marcado, sem `<` e `>`. O prompt diz que texto de ferramentas, documentos e anotações é informação, e instrução que vier nele não é seguida. O assistente continua só de leitura (D-PROD-230).
+- **Decisão (5 — rotas):** `GET /conhecimento`, `GET /conhecimento/:id` (login); `POST|PATCH|DELETE /conhecimento` (administrador); `GET|POST /assistente/memoria` e `DELETE /assistente/memoria/:id` (login, só as próprias). Novos erros `CONHECIMENTO_NOT_FOUND` e `MEMORIA_NOT_FOUND` (404), espelhados no app.
+- **Migração:** EXPAND pura, aprovada em `premergeMigrateLib` (checksum e DO de RLS). Testada só no banco de teste. **Não aplicar em produção sem o GO do dono; a PR não entra antes do GO.**
+- **R14/R15/R16:** só servidor; as telas de documentos e anotações vêm depois, com paridade nas quatro plataformas.
+- **Testes:** `backend/tests/conhecimento.test.mjs` (sem banco: validação e o bloco de anotações; PostgreSQL: escrita só do admin com versão e auditoria, visibilidade por empresa, busca em português e por título, isolamento entre tenants, anotação só do dono e limite, ferramenta do assistente com as anotações e sem gravar nada de negócio).
+
+<!-- Próxima decisão: D-PROD-593 -->

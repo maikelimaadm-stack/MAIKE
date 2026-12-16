@@ -355,9 +355,15 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // "Automacao" e "AvisoInterno", com RLS, uniques e índices tenant-first, 3 CHECKs e FKs para o Cliente e entre si
   // (aviso -> automação; o serviço solta o vínculo antes de excluir). Nenhuma coluna em tabela antiga, nenhum DML.
   '20261227100000_mak_automacoes': '7fb447dc2617f085c012fc62a9b9c23cd004e88771589df9f47b1aaf4a5797bc',
+  // D-PROD-592: EXPAND (aplicar só com o GO escrito do proprietário) — base de conhecimento e anotações do MAK IA:
+  // 2 tabelas novas, "DocumentoConhecimento" e "MemoriaAssistente", com RLS, uniques e índices tenant-first, 4 CHECKs
+  // e FKs para o Cliente. Nenhuma coluna em tabela antiga, nenhum DML.
+  '20261228100000_mak_conhecimento': 'e5cf50b664e81e95ec14de3d99db23b307f4fc704fa45ef68f36cc8bba9610d5',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
+  // D-PROD-592 (conhecimento do MAK IA): RLS/REVOKE das tabelas novas DocumentoConhecimento e MemoriaAssistente (mesmo corpo, lista nova).
+  '21bdda28286c1f2dd0dc12bf7abdcb60216ba7c4b2c882a935b90ea9ed760a08',
   // D-PROD-591 (automações do MAK IA): RLS/REVOKE das tabelas novas Automacao e AvisoInterno (mesmo corpo, lista nova).
   'fa96e0673d845c36f0eeecf3b2f1e4923c315be7d4159045d9818ba7d4d891fd',
   // D-PROD-578 (ponto de reposição por depósito): RLS/REVOKE da tabela nova ProdutoReposicaoLocal (mesmo corpo, lista nova).

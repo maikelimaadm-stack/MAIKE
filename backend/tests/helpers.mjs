@@ -47,6 +47,9 @@ const ORDEM_DE_LIMPEZA = [
   // D-PROD-591: o aviso aponta para a automação (RESTRICT); os dois apontam para o Cliente.
   'avisoInterno',
   'automacao',
+  // D-PROD-592: base de conhecimento e anotações do MAK IA (apontam só para o Cliente).
+  'documentoConhecimento',
+  'memoriaAssistente',
   'auditLog',
   'registroAnexo',
   // P5.5 — documentos JSON tenant-scoped (Restrict → Cliente).
