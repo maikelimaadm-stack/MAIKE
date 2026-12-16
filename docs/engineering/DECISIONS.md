@@ -15242,4 +15242,16 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R14/R15/R16:** só servidor; vale igual para site, iPhone, Android e o app do Windows; sem build novo de app.
 - **Testes:** `backend/tests/centralEventos.test.mjs` (sem banco: mapa igual ao catálogo, declaração errada reprova, cursor, tipos pela permissão; PostgreSQL: entrada e exclusão pela rota real viram eventos em ordem e só da empresa pedida, cursor sem repetir nem pular, atraso de segurança, outro tenant e quem não lê o Estoque não veem nada, filtro errado é 400, ler não grava). Relatório: `docs/engineering/CENTRAL-EVENTOS-D588-REPORT.md`.
 
-<!-- Próxima decisão: D-PROD-589 -->
+## D-PROD-589 — MAK IA, etapa 4: o chat lê pelo catálogo do sistema
+
+**Data:** 2026-12-16 · **Tipo:** configuração do servidor (sem tela, banco ou migração)
+
+- **Contexto:** o dono pediu que a inteligência "sirva para o que eu quiser integrar com o sistema, exemplo locais de estoque". Até aqui o assistente só conhecia o rebanho e o Mapa Geral por ferramentas escritas à mão.
+- **Decisão (1 — três ferramentas novas):** `catalogo_do_sistema` (o que a sessão pode ver: módulos, cadastros, operações e eventos), `consultar_sistema` (roda uma operação de LEITURA do catálogo) e `eventos_recentes` (os últimos fatos pela central de eventos, D-PROD-588). Módulo novo no catálogo já aparece no chat sem mexer no assistente nem na tela.
+- **Decisão (2 — pela rota de verdade):** `consultar_sistema` chama a própria rota GET da operação dentro do servidor, com o token de quem pergunta. Guarda, permissão de tela, validação do filtro e serviço são os mesmos da tela; o assistente não tem atalho para o banco.
+- **Decisão (3 — fail-closed):** só operações GET de leitura do catálogo entram na lista; a operação tem de estar liberada para a sessão; o id do caminho só aceita letras, números, `_` e `-`; filtros são chave simples com valor escalar; a empresa é sempre a do chat (a que a IA mandar é trocada); resposta de erro da rota vira erro da ferramenta.
+- **Continua valendo:** D-PROD-230 (o assistente só lê; lançar pelo chat é etapa futura com confirmação), D-PROD-587 (limites de custo), D-PROD-03 e D-PROD-01 (sem cotação e sem Studio).
+- **R14/R15/R16:** só servidor; o chat é o mesmo no site, iPhone, Android e no app do Windows; ferramenta nova sem tela mostra "Consultando os dados…", sem build novo de app.
+- **Testes:** `backend/tests/assistenteCatalogo.test.mjs` (nomes; rota real com a empresa trocada; filtro desconhecido barrado pelo esquema da rota; operação que não é leitura, filtro inválido e id com `../` recusados; quem não vê o Estoque recebe erro e catálogo vazio; catálogo e eventos para o administrador; rota de streaming). `assistenteLeitura` e `assistenteCusto` continuam passando.
+
+<!-- Próxima decisão: D-PROD-590 -->
