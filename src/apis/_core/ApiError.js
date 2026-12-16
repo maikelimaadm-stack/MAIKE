@@ -211,6 +211,9 @@ export const API_ERROR_CODES = Object.freeze({
   ETIQUETA_NAO_ENCONTRADA: 'ETIQUETA_NAO_ENCONTRADA',
   // D-PROD-591 — automações do MAK IA.
   AUTOMACAO_NOT_FOUND: 'AUTOMACAO_NOT_FOUND',
+  // D-PROD-592 — base de conhecimento e anotações do MAK IA.
+  CONHECIMENTO_NOT_FOUND: 'CONHECIMENTO_NOT_FOUND',
+  MEMORIA_NOT_FOUND: 'MEMORIA_NOT_FOUND',
 
   // P6.0 — administração de contas nativas (D-PROD-34).
   USUARIO_NOT_FOUND: 'USUARIO_NOT_FOUND',
@@ -396,6 +399,8 @@ const MENSAGENS = Object.freeze({
   [API_ERROR_CODES.ASSISTENTE_TETO_MENSAL]: 'O assistente chegou ao limite de uso da conta neste mês. Fale com o administrador.',
   [API_ERROR_CODES.ETIQUETA_NAO_ENCONTRADA]: 'Esta etiqueta não abre nada para você nesta empresa.',
   [API_ERROR_CODES.AUTOMACAO_NOT_FOUND]: 'Esta automação não foi encontrada. Atualize a lista e tente novamente.',
+  [API_ERROR_CODES.CONHECIMENTO_NOT_FOUND]: 'Este documento não foi encontrado. Atualize a lista e tente novamente.',
+  [API_ERROR_CODES.MEMORIA_NOT_FOUND]: 'Esta anotação não foi encontrada. Atualize a lista e tente novamente.',
 
   [API_ERROR_CODES.USUARIO_NOT_FOUND]: 'Este usuário não foi encontrado. Atualize a lista e tente novamente.',
   [API_ERROR_CODES.USUARIO_LOGIN_DUPLICADO]: 'Já existe um usuário com este login neste cliente.',

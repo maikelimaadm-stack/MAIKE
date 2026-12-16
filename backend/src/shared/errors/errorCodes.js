@@ -570,6 +570,9 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   ETIQUETA_NAO_ENCONTRADA: { http: 404, meaning: 'a etiqueta não abre nada para esta sessão nesta empresa (item inexistente, de outro tenant/empresa ou sem operação permitida)' },
   // D-PROD-591 — automações do MAK IA.
   AUTOMACAO_NOT_FOUND: { http: 404, meaning: 'id não identifica automação deste tenant' },
+  // D-PROD-592 — base de conhecimento e anotações do MAK IA.
+  CONHECIMENTO_NOT_FOUND: { http: 404, meaning: 'id não identifica documento que esta sessão lê nesta empresa' },
+  MEMORIA_NOT_FOUND: { http: 404, meaning: 'id não identifica anotação desta pessoa' },
   // D-PROD-205 — Leitura de cocho (tabela LEITURACOCHO).
   LEITURA_COCHO_NOT_FOUND: { http: 404, meaning: 'id não identifica leitura de cocho deste tenant' },
   // D-PROD-440 (cocho, fatia 4) — a leitura reajustou a passagem de quem saiu num ciclo que já fechou.

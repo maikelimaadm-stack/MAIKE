@@ -47,6 +47,7 @@ import { registrarMedicaoForragemRoutes } from './modules/medicoesForragem/medic
 import { registrarAssistenteRoutes } from './modules/assistente/assistenteRoutes.js';
 import { registrarEtiquetaRoutes } from './modules/etiquetas/etiquetaRoutes.js';
 import { registrarAutomacaoRoutes } from './modules/automacoes/automacaoRoutes.js';
+import { registrarConhecimentoRoutes } from './modules/conhecimento/conhecimentoRoutes.js';
 import { registrarLoteRoutes } from './modules/lotes/loteRoutes.js';
 import { registrarCategoriaRoutes } from './modules/categorias/categoriaRoutes.js';
 import { registrarLocalEstoqueRoutes } from './modules/locaisEstoque/localEstoqueRoutes.js';
@@ -266,6 +267,7 @@ export const construirApp = async (opcoes = {}) => {
   await app.register(registrarAssistenteRoutes);
   await app.register(registrarEtiquetaRoutes); // D-PROD-590: o que uma etiqueta QR/NFC abre
   await app.register(registrarAutomacaoRoutes); // D-PROD-591: automações e avisos internos do MAK IA
+  await app.register(registrarConhecimentoRoutes); // D-PROD-592: base de conhecimento e anotações do MAK IA
   await app.register(registrarLoteRoutes);
   await app.register(registrarCategoriaRoutes);
   await app.register(registrarLocalEstoqueRoutes);

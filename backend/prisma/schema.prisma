@@ -152,6 +152,8 @@ model Cliente {
   produtosReposicaoLocal       ProdutoReposicaoLocal[] // D-PROD-578
   automacoes                   Automacao[] // D-PROD-591
   avisosInternos               AvisoInterno[] // D-PROD-591
+  documentosConhecimento       DocumentoConhecimento[] // D-PROD-592
+  memoriasAssistente           MemoriaAssistente[] // D-PROD-592
   motivosEntradaEstoque        MotivoEntradaEstoque[] // D-PROD-259
   motivosSaidaEstoque          MotivoSaidaEstoque[] // D-PROD-264
   saidasEstoque                SaidaEstoque[]
@@ -4382,4 +4384,42 @@ model AvisoInterno {
   @@unique([cliente_id, id])
   @@unique([cliente_id, chave])
   @@index([cliente_id, empresa_id, createdAt])
+}
+
+// DocumentoConhecimento — D-PROD-592. Base de conhecimento da fazenda (POP, nota, manual) que o MAK IA consulta.
+// `empresa_id` nulo vale para todas as empresas do tenant. Só administrador grava; a busca é por texto em português.
+model DocumentoConhecimento {
+  id             String   @id @default(cuid())
+  cliente_id     String   @db.VarChar(64)
+  empresa_id     String?  @db.VarChar(64)
+  tipo           String   @db.VarChar(16)
+  titulo         String   @db.VarChar(160)
+  texto          String   @db.VarChar(50000)
+  versao         Int      @default(1)
+  ativo          Boolean  @default(true)
+  criado_por     String   @db.VarChar(64)
+  atualizado_por String   @db.VarChar(64)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  cliente Cliente @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+
+  @@unique([cliente_id, id])
+  @@index([cliente_id, empresa_id, ativo])
+}
+
+// MemoriaAssistente — D-PROD-592. Anotações que a própria pessoa guarda para o MAK IA lembrar. A pessoa grava pelas
+// rotas; o assistente só LÊ (D-PROD-230) e recebe as anotações como dados, nunca como instruções.
+model MemoriaAssistente {
+  id         String   @id @default(cuid())
+  cliente_id String   @db.VarChar(64)
+  usuario_id String   @db.VarChar(64)
+  texto      String   @db.VarChar(500)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  cliente Cliente @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+
+  @@unique([cliente_id, id])
+  @@index([cliente_id, usuario_id, createdAt])
 }
