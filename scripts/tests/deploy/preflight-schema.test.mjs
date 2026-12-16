@@ -179,6 +179,9 @@ const COLUNAS_OK = [
   { table_name: 'PosicaoRebanho', column_name: 'lote_operacional_id' },
   { table_name: 'CADANIMAIS', column_name: 'lote_operacional_id' },
   { table_name: 'ProdutoReposicaoLocal', column_name: 'ponto_reposicao' },
+  // D-PROD-591: as automações do MAK IA e os avisos que elas deixam.
+  { table_name: 'Automacao', column_name: 'cursor_eventos' },
+  { table_name: 'AvisoInterno', column_name: 'chave' },
   { table_name: 'Empresa', column_name: 'visualizacao_rebanho' },
 ];
 const TABELAS_OK = TABELAS_PROTEGIDAS.map((tabela) => ({ tabela, rls: true }));

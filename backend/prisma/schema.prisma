@@ -150,6 +150,8 @@ model Cliente {
   entradasEstoqueEventos       EntradaEstoqueEvento[]
   entradasEstoqueDespesas      EntradaEstoqueDespesa[] // D-PROD-576
   produtosReposicaoLocal       ProdutoReposicaoLocal[] // D-PROD-578
+  automacoes                   Automacao[] // D-PROD-591
+  avisosInternos               AvisoInterno[] // D-PROD-591
   motivosEntradaEstoque        MotivoEntradaEstoque[] // D-PROD-259
   motivosSaidaEstoque          MotivoSaidaEstoque[] // D-PROD-264
   saidasEstoque                SaidaEstoque[]
@@ -4329,4 +4331,55 @@ model AjusteEstoqueEvento {
 
   @@unique([cliente_id, id])
   @@index([cliente_id, empresa_id, ajuste_id, createdAt], map: "AjusteEstoqueEvento_ajuste_idx")
+}
+
+// Automacao — D-PROD-591 (MAK IA etapa 5). Regra que roda com o chat fechado: lê os fatos da central de eventos
+// (D-PROD-588) ou roda uma vez por dia, e grava avisos internos. Roda com a permissão de quem criou, relida a cada vez.
+model Automacao {
+  id             String    @id @default(cuid())
+  cliente_id     String    @db.VarChar(64)
+  empresa_id     String    @db.VarChar(64)
+  nome           String    @db.VarChar(120)
+  ativo          Boolean   @default(true)
+  gatilho        String    @db.VarChar(16)
+  eventos        String[]  @default([])
+  agenda_hora    Int?      @db.SmallInt
+  acao           String    @db.VarChar(32)
+  parametros     Json      @default("{}")
+  cursor_eventos String?   @db.VarChar(256)
+  proxima_em     DateTime?
+  ultima_em      DateTime?
+  ultimo_erro    String?   @db.VarChar(500)
+  criado_por     String    @db.VarChar(64)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  cliente Cliente        @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  avisos  AvisoInterno[]
+
+  @@unique([cliente_id, id])
+  @@index([cliente_id, empresa_id])
+  @@index([cliente_id, ativo, proxima_em])
+}
+
+// AvisoInterno — D-PROD-591. O que uma automação avisa, dentro do sistema (sem e-mail nem WhatsApp). `chave` evita
+// repetir o mesmo aviso; `modulo` diz quem pode ver (quem lê o módulo pelo catálogo).
+model AvisoInterno {
+  id           String   @id @default(cuid())
+  cliente_id   String   @db.VarChar(64)
+  empresa_id   String   @db.VarChar(64)
+  automacao_id String?  @db.VarChar(64)
+  modulo       String   @db.VarChar(40)
+  titulo       String   @db.VarChar(160)
+  texto        String   @db.VarChar(2000)
+  chave        String   @db.VarChar(200)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  cliente   Cliente    @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  automacao Automacao? @relation(fields: [cliente_id, automacao_id], references: [cliente_id, id], onDelete: Restrict, map: "AvisoInterno_automacao_fkey")
+
+  @@unique([cliente_id, id])
+  @@unique([cliente_id, chave])
+  @@index([cliente_id, empresa_id, createdAt])
 }

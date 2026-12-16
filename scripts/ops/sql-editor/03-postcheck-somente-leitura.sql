@@ -17,6 +17,8 @@ tenant(nome) AS (
     -- do Fornecedor (RESTRICT/CASCADE), que elas referenciam.
     -- ID Global: o número de cada lançamento sai primeiro; referencia só o Cliente e o Usuario, ninguém o referencia.
     'registro_global',
+    -- D-PROD-591: as automações e os avisos internos saem primeiro (o aviso antes da automação que ele referencia); referenciam só o Cliente
+    'AvisoInterno','Automacao',
     'ApontamentoAtividadeMaquina','ApontamentoAtividadeMaoObra',
     'AbastecimentoBemConsumoLote','AbastecimentoBem',
     -- D-PROD-392: os responsáveis, os anexos e os comentários da tarefa saem antes dela (anexo antes do comentário).

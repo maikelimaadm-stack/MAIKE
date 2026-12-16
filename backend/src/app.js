@@ -46,6 +46,7 @@ import { registrarLeituraCochoRoutes } from './modules/leiturasCocho/leituraCoch
 import { registrarMedicaoForragemRoutes } from './modules/medicoesForragem/medicaoForragemRoutes.js';
 import { registrarAssistenteRoutes } from './modules/assistente/assistenteRoutes.js';
 import { registrarEtiquetaRoutes } from './modules/etiquetas/etiquetaRoutes.js';
+import { registrarAutomacaoRoutes } from './modules/automacoes/automacaoRoutes.js';
 import { registrarLoteRoutes } from './modules/lotes/loteRoutes.js';
 import { registrarCategoriaRoutes } from './modules/categorias/categoriaRoutes.js';
 import { registrarLocalEstoqueRoutes } from './modules/locaisEstoque/localEstoqueRoutes.js';
@@ -264,6 +265,7 @@ export const construirApp = async (opcoes = {}) => {
   // D-PROD-230 — Assistente só de leitura (perguntas sobre os dados da fazenda; não grava nada).
   await app.register(registrarAssistenteRoutes);
   await app.register(registrarEtiquetaRoutes); // D-PROD-590: o que uma etiqueta QR/NFC abre
+  await app.register(registrarAutomacaoRoutes); // D-PROD-591: automações e avisos internos do MAK IA
   await app.register(registrarLoteRoutes);
   await app.register(registrarCategoriaRoutes);
   await app.register(registrarLocalEstoqueRoutes);

@@ -251,6 +251,10 @@ export const COLUNAS_EXIGIDAS = Object.freeze([
   // D-PROD-578 (ponto de reposição por depósito): a exclusão de produto e a de depósito apagam a configuração de
   // reposição; sem a migration `20261226100000_estoque_reposicao_local`, excluir e `/estoque/reposicao` respondem 500.
   ['ProdutoReposicaoLocal', 'ponto_reposicao'],
+  // D-PROD-591 (automações do MAK IA): sem a migration `20261227100000_mak_automacoes`, `/automacoes`, `/avisos` e o
+  // agendador respondem 500.
+  ['Automacao', 'cursor_eventos'],
+  ['AvisoInterno', 'chave'],
 ]);
 
 /**
