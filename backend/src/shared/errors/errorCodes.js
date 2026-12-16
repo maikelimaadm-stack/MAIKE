@@ -566,6 +566,8 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   // D-PROD-587 — MAK IA etapa 2: limites de uso do assistente.
   ASSISTENTE_LIMITE_DIARIO: { http: 429, meaning: 'o usuário chegou ao limite de perguntas ao assistente em 24 h (ASSISTENTE_PERGUNTAS_DIA_USUARIO)' },
   ASSISTENTE_TETO_MENSAL: { http: 429, meaning: 'o cliente chegou ao teto de gasto do assistente em 30 dias (ASSISTENTE_TETO_30D_CLIENTE_USD)' },
+  // D-PROD-590 — etiquetas QR/NFC.
+  ETIQUETA_NAO_ENCONTRADA: { http: 404, meaning: 'a etiqueta não abre nada para esta sessão nesta empresa (item inexistente, de outro tenant/empresa ou sem operação permitida)' },
   // D-PROD-205 — Leitura de cocho (tabela LEITURACOCHO).
   LEITURA_COCHO_NOT_FOUND: { http: 404, meaning: 'id não identifica leitura de cocho deste tenant' },
   // D-PROD-440 (cocho, fatia 4) — a leitura reajustou a passagem de quem saiu num ciclo que já fechou.
