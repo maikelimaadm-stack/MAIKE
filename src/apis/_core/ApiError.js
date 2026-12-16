@@ -207,6 +207,8 @@ export const API_ERROR_CODES = Object.freeze({
   // D-PROD-587 — limites de uso do assistente.
   ASSISTENTE_LIMITE_DIARIO: 'ASSISTENTE_LIMITE_DIARIO',
   ASSISTENTE_TETO_MENSAL: 'ASSISTENTE_TETO_MENSAL',
+  // D-PROD-590 — etiquetas QR/NFC.
+  ETIQUETA_NAO_ENCONTRADA: 'ETIQUETA_NAO_ENCONTRADA',
 
   // P6.0 — administração de contas nativas (D-PROD-34).
   USUARIO_NOT_FOUND: 'USUARIO_NOT_FOUND',
@@ -390,6 +392,7 @@ const MENSAGENS = Object.freeze({
   [API_ERROR_CODES.ASSISTENTE_INDISPONIVEL]: 'O assistente não respondeu agora. Tente de novo em instantes.',
   [API_ERROR_CODES.ASSISTENTE_LIMITE_DIARIO]: 'Você chegou ao limite de perguntas ao assistente por hoje. Tente de novo amanhã.',
   [API_ERROR_CODES.ASSISTENTE_TETO_MENSAL]: 'O assistente chegou ao limite de uso da conta neste mês. Fale com o administrador.',
+  [API_ERROR_CODES.ETIQUETA_NAO_ENCONTRADA]: 'Esta etiqueta não abre nada para você nesta empresa.',
 
   [API_ERROR_CODES.USUARIO_NOT_FOUND]: 'Este usuário não foi encontrado. Atualize a lista e tente novamente.',
   [API_ERROR_CODES.USUARIO_LOGIN_DUPLICADO]: 'Já existe um usuário com este login neste cliente.',

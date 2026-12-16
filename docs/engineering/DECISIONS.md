@@ -15254,4 +15254,17 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R14/R15/R16:** só servidor; o chat é o mesmo no site, iPhone, Android e no app do Windows; ferramenta nova sem tela mostra "Consultando os dados…", sem build novo de app.
 - **Testes:** `backend/tests/assistenteCatalogo.test.mjs` (nomes; rota real com a empresa trocada; filtro desconhecido barrado pelo esquema da rota; operação que não é leitura, filtro inválido e id com `../` recusados; quem não vê o Estoque recebe erro e catálogo vazio; catálogo e eventos para o administrador; rota de streaming). `assistenteLeitura` e `assistenteCusto` continuam passando.
 
-<!-- Próxima decisão: D-PROD-590 -->
+## D-PROD-590 — Etiquetas QR e NFC: o que a etiqueta abre (configuração)
+
+**Data:** 2026-12-16 · **Tipo:** configuração do servidor (rota nova de leitura; sem tela, banco ou migração)
+
+- **Contexto:** o dono quer que o sistema sirva para "o que eu quiser integrar, exemplo locais de estoque": uma etiqueta no depósito, no produto ou na máquina abre direto o que se faz ali. O catálogo (D-PROD-586) já diz, para cada tipo de cadastro, as operações que valem para um item (`operacoesDoCadastro`).
+- **Decisão (1 — a etiqueta não guarda segredo):** só tipo de cadastro + id. Formato curto `MAK1:<cadastro>:<id>` (QR pequeno, NFC de texto) e endereço `<origem>/e/<cadastro>/<id>` (a câmera do celular abre). Do endereço só o caminho conta; o domínio não dá acesso a nada. Os códigos de cadastro são fixos para sempre.
+- **Decisão (2 — rota):** `GET /etiquetas/resolver?codigo=&empresa_id=`, só com login (como o assistente). Devolve o item (nome, apoio, ativo), o código e o endereço para imprimir, e as operações que a pessoa pode fazer nele, com o campo onde vai o id. Querystring fechada; tenant do token (R11); empresa conferida no tenant.
+- **Decisão (3 — fail-closed, sem revelar):** item inexistente, de outro tenant, de outra empresa, cadastro desconhecido ou pessoa sem nenhuma operação permitida no cadastro dão o mesmo 404 `ETIQUETA_NAO_ENCONTRADA`. Código malformado é 400. Todo cadastro do catálogo precisa de leitura de etiqueta (campo do nome, apoio, se é por empresa) e os campos têm de existir no Prisma; senão o servidor não sobe. O depósito é da conta (abre em qualquer empresa); produto e máquina, só na empresa deles.
+- **Origem do endereço:** `ETIQUETA_ORIGEM`, senão a primeira de `FRONTEND_ORIGINS`; sem origem válida, o endereço volta nulo e só o código curto é impresso.
+- **Fora desta decisão (PR de visual separada):** leitor de QR/NFC no app, tela de imprimir etiqueta e a página `/e/...` do site. Abrir o app instalado direto pelo endereço (link universal no iPhone, App Link no Android) é configuração nativa e da loja, feita depois.
+- **R14/R15/R16:** a rota é a mesma para site, iPhone, Android e app do Windows; o leitor e a tela vêm na PR de visual com paridade nas quatro.
+- **Testes:** `backend/tests/etiquetas.test.mjs` (sem banco: leitura dos dois formatos e recusa do resto, mapa igual ao catálogo e ao Prisma, origem pública; PostgreSQL: depósito em qualquer empresa com as operações, produto só na empresa dele e pelo endereço, inexistente/outro tenant/cadastro desconhecido/empresa alheia 404, quem não lê o Estoque 404, sem login 401, código ruim e chave extra 400, ler não grava).
+
+<!-- Próxima decisão: D-PROD-591 -->
