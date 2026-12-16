@@ -154,7 +154,9 @@ export const perguntar = async (contexto, entrada, opcoes = {}) => {
   const uso = usoVazio();
   let desfecho = 'erro';
   try {
-    const resultado = await laco({ ...entrada, memorias }, opcoes, executor, cliente, uso);
+    // Só leitura: a pergunta e o histórico seguem para o laço, nunca para o Prisma.
+    const pedido = Object.assign({}, entrada, { memorias });
+    const resultado = await laco(pedido, opcoes, executor, cliente, uso);
     desfecho = resultado.recusada ? 'recusada' : 'respondida';
     return resultado;
   } finally {
