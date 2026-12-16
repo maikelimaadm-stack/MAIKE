@@ -169,9 +169,14 @@ jobs:
     #
     # A versão casa com a do docker-compose.yml. Divergir faria a migration ser
     # exercitada num PostgreSQL diferente do que o desenvolvedor usa.
+    #
+    # A imagem vem do espelho do Google (mirror.gcr.io), que guarda a mesma
+    # imagem oficial do Docker Hub. O Docker Hub passou a recusar o download
+    # nos runners com "429 Too Many Requests", e isso derrubava a CI inteira
+    # antes de qualquer teste rodar.
     services:
       postgres:
-        image: postgres:16.13-alpine
+        image: mirror.gcr.io/library/postgres:16.13-alpine
         env:
           POSTGRES_USER: maike_ci
           POSTGRES_PASSWORD: maike_ci
