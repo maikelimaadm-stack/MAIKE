@@ -4,7 +4,7 @@
  * O cliente da API é trocado por um roteiro (`definirFabricaClienteAssistente`): cada
  * chamada devolve a próxima resposta e guarda o pedido. Prova: tenant só da sessão
  * (corpo com cliente_id é 400; fazenda de outro tenant é recusada; as ferramentas só
- * veem o próprio cliente), nada é gravado, chave ausente → ASSISTENTE_NAO_CONFIGURADO,
+ * veem o próprio cliente), nada da fazenda é gravado (só o registro de uso, D-PROD-587), chave ausente → ASSISTENTE_NAO_CONFIGURADO,
  * recusa da IA vira mensagem amigável e o laço termina em MAX_ITERACOES.
  * Relógio de teste: MAIKE_TESTE_AGORA = 2027-06-15T15:00:00Z.
  */
@@ -87,6 +87,9 @@ const resultadoDe = (pedido) => JSON.parse(pedido.messages.at(-1).content[0].con
 
 let seq = 0;
 
+/** D-PROD-587: a pergunta grava só o registro de uso (AssistenteUso); qualquer outra auditoria é escrita de negócio. */
+const auditoriaDeNegocio = () => prisma().auditLog.count({ where: { NOT: { entidade: 'AssistenteUso' } } });
+
 /** Etapa 3C (D-PROD-413): um grupo do ledger (posição) com saldo, no lugar do antigo lote com saldo no cabeçalho. */
 const grupoDeTeste = (t, areaId, { nome, cabecas, categoria, sexo, peso = null }) =>
   prisma().posicaoRebanho.create({
@@ -125,7 +128,7 @@ describe('assistente só de leitura (D-PROD-230)', () => {
   test('responde com os dados da PRÓPRIA fazenda; outro tenant não aparece; nada é gravado', async () => {
     const a = await tenantComPasto('PASTO DO A');
     const b = await tenantComPasto('PASTO DO B');
-    const antes = { medicoes: await prisma().medicaoForragem.count(), auditoria: await prisma().auditLog.count(), areas: await prisma().areaPastagem.count() };
+    const antes = { medicoes: await prisma().medicaoForragem.count(), auditoria: await auditoriaDeNegocio(), areas: await prisma().areaPastagem.count() };
     const pedidos = roteiro([usar('listar_pastos'), usar('medicoes_do_pasto', { area_id: b.pasto.id }), final('O PASTO DO A está pronto.')]);
 
     const r = await req('POST', '/assistente/perguntar', a.token, { empresa_id: a.empresa.id, pergunta: 'Quais pastos estão prontos?' });
@@ -149,7 +152,7 @@ describe('assistente só de leitura (D-PROD-230)', () => {
     assert.equal(pedidos[0].model, 'claude-opus-5-5');
     assert.equal(pedidos[0].fallbacks, 'default');
 
-    const depois = { medicoes: await prisma().medicaoForragem.count(), auditoria: await prisma().auditLog.count(), areas: await prisma().areaPastagem.count() };
+    const depois = { medicoes: await prisma().medicaoForragem.count(), auditoria: await auditoriaDeNegocio(), areas: await prisma().areaPastagem.count() };
     assert.deepEqual(depois, antes);
   });
 
@@ -503,7 +506,7 @@ describe('assistente só de leitura (D-PROD-230)', () => {
 
   test('aplicar_filtro_tela: ação validada volta no JSON e no stream, sem ler nem gravar dados', async () => {
     const a = await tenantComPasto('PASTO DO A');
-    const antes = { lotes: await prisma().entradaAnimais.count(), auditoria: await prisma().auditLog.count() };
+    const antes = { lotes: await prisma().entradaAnimais.count(), auditoria: await auditoriaDeNegocio() };
     const pedidos = roteiro([
       usar('aplicar_filtro_tela', { tela: 'CadastroLotes', filtros: { categorias_manejo: ['Garrote 13 a 24 meses', 'Garrote 13 a 24 meses '], peso_min: 350 }, aplicar_agora: true }),
       final('Filtrei os garrotes acima de 350 kg.'),
@@ -523,7 +526,7 @@ describe('assistente só de leitura (D-PROD-230)', () => {
     ]);
     // A IA recebe a ação como resultado (sabe que foi montada).
     assert.equal(resultadoDe(pedidos[1]).acao.tela, 'CadastroLotes');
-    assert.deepEqual({ lotes: await prisma().entradaAnimais.count(), auditoria: await prisma().auditLog.count() }, antes);
+    assert.deepEqual({ lotes: await prisma().entradaAnimais.count(), auditoria: await auditoriaDeNegocio() }, antes);
 
     roteiro([usar('aplicar_filtro_tela', { tela: 'MapaGeral', filtros: { setores: ['KM'], colorir_por: 'forragem' } }), final('Pronto.')]);
     const s = await req('POST', '/assistente/perguntar/stream', a.token, { empresa_id: a.empresa.id, pergunta: 'mostra o setor KM no mapa' });

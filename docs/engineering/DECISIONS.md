@@ -15213,4 +15213,19 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R14/R15/R16:** só servidor; vale igual para site, iPhone, Android e o app do Windows; sem build novo de app.
 - **Testes:** `backend/tests/catalogoSistemaPuro.test.mjs` (sem banco: módulos no catálogo, módulo novo aparece, declaração errada reprova, cada operação é a rota real com a guarda real e o `operation_id` obrigatório, o campo de cada alvo existe na rota, códigos de cadastro fixos, operações de um item, filtro por permissão) e `backend/tests/catalogoSistemaGuardas.test.mjs` (PostgreSQL: para cada configuração de permissão, o catálogo da sessão lista exatamente o que as guardas reais deixam passar). Relatório: `docs/engineering/CATALOGO-SISTEMA-D586-REPORT.md`.
 
-<!-- Próxima decisão: D-PROD-587 -->
+## D-PROD-587 — MAK IA, etapa 2: controle de custo do assistente
+
+**Data:** 2026-12-16 · **Tipo:** configuração do servidor (sem tela, rota nova, banco ou migração)
+
+- **Contexto:** o maior risco do assistente hoje é o gasto: cada pergunta usava o modelo mais caro, até 8 voltas e até 60 mil caracteres por resultado de ferramenta, sem limite por pessoa ou por conta e sem registro do que foi gasto. O dono pediu para fazer tudo e deixar só o manual para ele.
+- **Decisão (1 — registro do uso, sem migração):** cada pergunta que chegou a ter resposta da API grava UMA linha na `AuditLog` (`acao = 'assistente.uso'`, `entidade = 'AssistenteUso'`), na sessão de quem perguntou, só com números: empresa, desfecho (respondida ou recusada), chamadas, tokens de entrada, saída, leitura e escrita de cache, custo em dólar e modelos. O texto da pergunta e da resposta nunca é gravado. Pergunta que falhou antes de qualquer resposta não conta. Usa o índice que a `AuditLog` já tem (`cliente_id, entidade, acao, createdAt, id`).
+- **Decisão (2 — custo):** sai do `usage` da resposta e do preço do modelo que de fato respondeu (`resposta.model`), por tabela fixa em `assistenteCusto.js` (dólar por milhão de tokens; escrita de cache de 5 minutos = 1,25 × entrada). Modelo que não está na tabela é cobrado pelo mais caro dela, para o teto nunca ficar frouxo.
+- **Decisão (3 — limites, antes de chamar a API):** `ASSISTENTE_PERGUNTAS_DIA_USUARIO` (padrão 40 perguntas por pessoa em 24 horas) e `ASSISTENTE_TETO_30D_CLIENTE_USD` (padrão 30 dólares por conta em 30 dias). Valor 0 desliga o limite; valor inválido volta ao padrão. As janelas contam pelo relógio do banco. Passou do limite, a pergunta é recusada com 429 (`ASSISTENTE_LIMITE_DIARIO` ou `ASSISTENTE_TETO_MENSAL`), no JSON e no fluxo, sem gastar nada. Outras contas não são afetadas.
+- **Decisão (4 — menos gasto por pergunta):** resultado de ferramenta cai de 60 mil para 30 mil caracteres (`ASSISTENTE_MAX_RESULTADO_CHARS`, entre 2 mil e 200 mil). O modelo pode ser trocado por `ASSISTENTE_MODELO` (só aceita nome no formato `claude-…`); sem ela, segue o de hoje.
+- **Mensagens:** os dois códigos novos estão no catálogo de erros do servidor e do app (site, iPhone, Android e Windows usam o mesmo catálogo), com texto em português.
+- **D-PROD-230:** o assistente continua só de leitura. Os testes de "nada é gravado" passam a contar só a auditoria de negócio (fora o registro de uso).
+- **Fora desta decisão:** tela de consumo, limite por empresa dentro da conta, aviso antes de chegar ao teto.
+- **R14/R15/R16:** só servidor e catálogo de mensagens; vale igual para site, iPhone, Android e o app do Windows; sem build novo de app.
+- **Testes:** `backend/tests/assistenteCusto.test.mjs` (custo pela tabela, modelo desconhecido pelo mais caro, uma linha de uso só com números, limite diário, teto de 30 dias no JSON e no fluxo, outra conta segue, falha da API não conta, recusa conta, modelo pelo ambiente) e `backend/tests/assistenteLeitura.test.mjs` ajustado. Relatório: `docs/engineering/MAK-IA-CUSTO-D587-REPORT.md`.
+
+<!-- Próxima decisão: D-PROD-588 -->

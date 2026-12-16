@@ -4,9 +4,14 @@
  * Laço de ferramentas manual e limitado: a IA (Claude, API da Anthropic, chave do
  * proprietário em `ANTHROPIC_API_KEY`) pede ferramentas do conjunto fechado de
  * `assistenteFerramentas.js`, o servidor executa com o `auth_context` da requisição
- * e devolve o resultado, até a resposta final ou `MAX_ITERACOES`. Nada é gravado:
- * sem tabela, sem histórico no servidor, sem auditoria de escrita. O histórico curto
- * da conversa vem do cliente, validado pelo schema da rota.
+ * e devolve o resultado, até a resposta final ou `MAX_ITERACOES`. Nenhum dado da fazenda
+ * é gravado e não há histórico no servidor; o histórico curto da conversa vem do cliente,
+ * validado pelo schema da rota.
+ *
+ * MAK IA etapa 2 (D-PROD-587): antes da primeira chamada, os limites de uso
+ * (`assistenteCusto.js`); no fim, UM registro de uso por pergunta no AuditLog, só com
+ * números (tokens e custo estimado), nunca o texto. O modelo e o tamanho do resultado
+ * de ferramenta podem ser trocados pelo ambiente.
  */
 
 import Anthropic from '@anthropic-ai/sdk';
@@ -14,11 +19,24 @@ import Anthropic from '@anthropic-ai/sdk';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { DEFINICOES_FERRAMENTAS, criarExecutor } from './assistenteFerramentas.js';
+import { conferirLimites, registrarUso, somarUso, usoVazio } from './assistenteCusto.js';
 
 export const MODELO = 'claude-opus-5-5';
 export const MAX_ITERACOES = 8;
 const MAX_TOKENS = 4000;
-const MAX_RESULTADO_CHARS = 60000;
+/** Teto do resultado de cada ferramenta mandado à IA (D-PROD-587: 60.000 → 30.000 caracteres). */
+export const MAX_RESULTADO_CHARS_PADRAO = 30000;
+
+/** Modelo em uso: `ASSISTENTE_MODELO` no ambiente, senão o padrão. */
+export const modeloEmUso = () => {
+  const m = String(process.env.ASSISTENTE_MODELO ?? '').trim();
+  return /^claude-[a-z0-9-]+$/.test(m) ? m : MODELO;
+};
+
+const maxResultadoChars = () => {
+  const n = Number(process.env.ASSISTENTE_MAX_RESULTADO_CHARS);
+  return Number.isInteger(n) && n >= 2000 && n <= 200000 ? n : MAX_RESULTADO_CHARS_PADRAO;
+};
 
 export const PROMPT_SISTEMA = `Você é o assistente do MAIKE, sistema de pecuária (Mapa Geral e manejo) de uma fazenda.
 Responda sempre em português do Brasil, de forma curta e direta, como quem conversa com o dono da fazenda pelo celular.
@@ -77,7 +95,8 @@ const textoDe = (resposta) =>
 /** @param {unknown} valor */
 const comoTexto = (valor) => {
   const json = JSON.stringify(valor ?? null);
-  return json.length > MAX_RESULTADO_CHARS ? `${json.slice(0, MAX_RESULTADO_CHARS)}… (resultado cortado: peça algo mais específico)` : json;
+  const max = maxResultadoChars();
+  return json.length > max ? `${json.slice(0, max)}… (resultado cortado: peça algo mais específico)` : json;
 };
 
 /**
@@ -101,6 +120,28 @@ export const perguntar = async (contexto, entrada, opcoes = {}) => {
   exigirAuthContext(contexto?.auth);
   const executor = await criarExecutor(contexto, entrada.empresa_id);
   const cliente = criarCliente();
+  await conferirLimites(contexto);
+
+  const uso = usoVazio();
+  let desfecho = 'erro';
+  try {
+    const resultado = await laco(entrada, opcoes, executor, cliente, uso);
+    desfecho = resultado.recusada ? 'recusada' : 'respondida';
+    return resultado;
+  } finally {
+    // Só pergunta que chegou a ser cobrada (pelo menos uma resposta da API) conta no uso.
+    if (uso.chamadas > 0) await registrarUso(/** @type {any} */ (contexto), uso, { empresa_id: entrada.empresa_id, desfecho });
+  }
+};
+
+/**
+ * @param {any} entrada
+ * @param {OpcoesPergunta} opcoes
+ * @param {any} executor
+ * @param {any} cliente
+ * @param {ReturnType<typeof usoVazio>} uso acumulador do uso desta pergunta
+ */
+const laco = async (entrada, opcoes, executor, cliente, uso) => {
 
   /** @type {any[]} */
   const mensagens = [];
@@ -120,7 +161,7 @@ export const perguntar = async (contexto, entrada, opcoes = {}) => {
     let resposta;
     try {
       const params = {
-        model: MODELO,
+        model: modeloEmUso(),
         max_tokens: MAX_TOKENS,
         betas: ['server-side-fallback-2026-07-01'],
         fallbacks: 'default',
@@ -142,6 +183,7 @@ export const perguntar = async (contexto, entrada, opcoes = {}) => {
       if (erro instanceof Anthropic.AuthenticationError) throw naoConfigurado();
       throw new AppError('ASSISTENTE_INDISPONIVEL', 'o assistente não respondeu agora; tente de novo em instantes', { cause: erro });
     }
+    somarUso(uso, resposta);
 
     if (resposta.stop_reason === 'refusal') {
       return { resposta: 'Não consigo responder essa pergunta. Tente perguntar de outro jeito, sobre os pastos, o rebanho ou o cocho.', ferramentas: usadas, recusada: true, acoes };
