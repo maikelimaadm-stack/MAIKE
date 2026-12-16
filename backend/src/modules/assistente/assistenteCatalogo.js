@@ -1,0 +1,140 @@
+/**
+ * Assistente religado no catálogo do sistema — MAK IA etapa 4 (D-PROD-589).
+ *
+ * Três ferramentas, todas só de leitura (D-PROD-230 continua valendo):
+ *  - `catalogo_do_sistema`: o que existe no sistema e o que ESTA pessoa pode fazer (catálogo da sessão).
+ *  - `consultar_sistema`: roda uma operação de LEITURA do catálogo pela ROTA REAL (GET), dentro do próprio
+ *    servidor, com o token de quem perguntou. Passa pela autenticação, pela guarda e pelo schema da rota, como
+ *    se a tela pedisse. A empresa é sempre a do chat (o que a IA mandar em `empresa_id` é trocado).
+ *  - `eventos_recentes`: os fatos recentes da empresa pela central de eventos (etapa 3).
+ *
+ * Fail-closed: operação fora do catálogo, que não é leitura, que não é GET, que a pessoa não pode ou com
+ * parâmetro que não é texto, número ou sim/não volta como erro da ferramenta, sem chamar nada.
+ * Módulo novo que entrar no catálogo já aparece aqui, sem mexer neste arquivo.
+ */
+
+import { AppError } from '../../shared/errors/AppError.js';
+import { carregarAutorizacao } from '../../shared/auth/autorizacaoTela.js';
+import { CATALOGO, catalogoPermitido, operacaoPermitida } from '../../catalogoSistema/catalogoSistema.js';
+import { descreverTipos, lerEventos, tiposPermitidos } from '../../centralEventos/centralEventos.js';
+import { validarEntrada } from './assistenteFiltros.js';
+
+const LEITURAS = CATALOGO.operacoes.filter((op) => op.tipo === 'leitura' && op.rota.metodo === 'GET');
+export const OPERACOES_CONSULTAVEIS = Object.freeze(LEITURAS.map((op) => op.id));
+const TIPOS_EVENTO = descreverTipos().map((t) => t.tipo);
+
+export const DEFINICOES_CATALOGO = Object.freeze([
+  {
+    name: 'catalogo_do_sistema',
+    description:
+      'O que existe no sistema além do pasto e do rebanho (estoque, abastecimento…): cada módulo, as operações que ESTA pessoa pode fazer (leitura, lançamento) e os tipos de evento. Use para saber o que dá para consultar com consultar_sistema e onde cada coisa se faz na tela.',
+    input_schema: { type: 'object', additionalProperties: false, properties: {} },
+  },
+  {
+    name: 'consultar_sistema',
+    description:
+      'Consulta uma operação de leitura do catálogo (ex.: estoque.saldo.consultar, estoque.reposicao.consultar, abastecimento.consultar). A empresa é sempre a do chat. Em parametros vão os filtros da operação (ex.: produto_id, local_estoque_id, data_inicio, data_fim, limite); para operação com :id na rota, mande id. Ids vêm de outras consultas, nunca invente.',
+    input_schema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['operacao'],
+      properties: {
+        operacao: { type: 'string', enum: [...OPERACOES_CONSULTAVEIS] },
+        id: { type: 'string', maxLength: 64 },
+        parametros: { type: 'object', additionalProperties: { type: ['string', 'number', 'boolean'] } },
+      },
+    },
+  },
+  {
+    name: 'eventos_recentes',
+    description: 'Fatos recentes da empresa (entradas, saídas, ajustes de estoque, abastecimentos e cancelamentos), do mais antigo para o mais novo. Use para "o que aconteceu hoje no estoque", "quem lançou o último abastecimento".',
+    input_schema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        tipos: { type: 'array', maxItems: 20, items: { type: 'string', enum: TIPOS_EVENTO } },
+        limite: { type: 'integer', minimum: 1, maximum: 50 },
+      },
+    },
+  },
+]);
+
+export const NOMES_CATALOGO = Object.freeze(DEFINICOES_CATALOGO.map((d) => d.name));
+
+const erro = (mensagem) => new AppError('REQUEST_VALIDATION_FAILED', mensagem);
+const ID_SEGURO = /^[A-Za-z0-9_-]{1,64}$/;
+
+/**
+ * @param {any} contexto
+ * @param {string} empresaId empresa JÁ conferida no tenant (criarExecutor)
+ * @param {((metodo: 'GET', url: string, query: Record<string, string>) => Promise<{ statusCode: number, body: string }>) | null | undefined} chamarRota
+ */
+export const criarExecutorCatalogo = (contexto, empresaId, chamarRota) => {
+  /** @type {Promise<any> | null} */
+  let autorizacao = null;
+  const aut = () => (autorizacao ??= carregarAutorizacao(contexto));
+  const schemas = new Map(DEFINICOES_CATALOGO.map((d) => [d.name, d.input_schema]));
+
+  const ferramentas = {
+    catalogo_do_sistema: async () => {
+      const a = await aut();
+      return {
+        modulos: catalogoPermitido(a).map((m) => ({
+          id: m.id,
+          nome: m.nome,
+          descricao: m.descricao,
+          operacoes: m.operacoes.map((op) => ({ id: op.id, tipo: op.tipo, descricao: op.descricao, pelo_chat: OPERACOES_CONSULTAVEIS.includes(op.id) })),
+        })),
+        eventos: tiposPermitidos(a).map((f) => ({ tipo: f.tipo, descricao: f.descricao })),
+        observacao: 'Pelo chat só dá para consultar (pelo_chat = true). Lançar, editar e excluir se faz na tela do módulo.',
+      };
+    },
+    consultar_sistema: async (/** @type {any} */ e) => {
+      const op = LEITURAS.find((o) => o.id === e.operacao);
+      if (!op) throw erro(`operação desconhecida: ${e.operacao}`);
+      if (!operacaoPermitida(await aut(), op)) throw erro('você não tem permissão para esta consulta');
+      if (!chamarRota) throw erro('consulta indisponível agora');
+      let url = op.rota.url;
+      if (url.includes(':id')) {
+        if (typeof e.id !== 'string' || !ID_SEGURO.test(e.id)) throw erro('esta consulta precisa do id de um registro');
+        url = url.replace(':id', e.id);
+      }
+      if (/:[a-z_]+/i.test(url)) throw erro('operação com parâmetro de rota não suportado');
+      /** @type {Record<string, string>} */
+      const query = {};
+      const parametros = e.parametros ?? {};
+      if (typeof parametros !== 'object' || Array.isArray(parametros)) throw erro('parametros tem de ser um objeto');
+      for (const [k, v] of Object.entries(parametros)) {
+        if (!/^[a-z_]{1,40}$/.test(k)) throw erro(`parâmetro inválido: ${k}`);
+        if (!['string', 'number', 'boolean'].includes(typeof v)) throw erro(`valor inválido em ${k}`);
+        query[k] = String(v);
+      }
+      query.empresa_id = empresaId;
+      const r = await chamarRota('GET', url, query);
+      let corpo;
+      try {
+        corpo = JSON.parse(r.body);
+      } catch {
+        corpo = null;
+      }
+      if (r.statusCode >= 400) throw erro(corpo?.message ? `a consulta recusou: ${corpo.message}` : `a consulta recusou (${r.statusCode})`);
+      return corpo;
+    },
+    eventos_recentes: async (/** @type {any} */ e) => {
+      const r = await lerEventos(contexto, { empresa_id: empresaId, tipos: e.tipos ?? null, limite: 200, atraso_segundos: 0 });
+      const limite = e.limite ?? 20;
+      return { eventos: r.eventos.slice(-limite), mais_antigos_fora: Math.max(0, r.eventos.length - limite) };
+    },
+  };
+
+  return {
+    /** @param {string} nome */
+    tem: (nome) => NOMES_CATALOGO.includes(nome),
+    /** @param {string} nome @param {unknown} entrada */
+    executar: async (nome, entrada) => {
+      const fn = Object.prototype.hasOwnProperty.call(ferramentas, nome) ? ferramentas[/** @type {keyof typeof ferramentas} */ (nome)] : null;
+      if (!fn) return { erro: `ferramenta desconhecida: ${nome}` };
+      return fn(/** @type {any} */ (validarEntrada(schemas.get(nome), entrada ?? {}, nome)));
+    },
+  };
+};

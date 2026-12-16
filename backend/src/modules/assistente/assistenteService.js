@@ -19,6 +19,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { DEFINICOES_FERRAMENTAS, criarExecutor } from './assistenteFerramentas.js';
+import { DEFINICOES_CATALOGO, criarExecutorCatalogo } from './assistenteCatalogo.js';
 import { conferirLimites, registrarUso, somarUso, usoVazio } from './assistenteCusto.js';
 
 export const MODELO = 'claude-opus-5-5';
@@ -38,7 +39,7 @@ const maxResultadoChars = () => {
   return Number.isInteger(n) && n >= 2000 && n <= 200000 ? n : MAX_RESULTADO_CHARS_PADRAO;
 };
 
-export const PROMPT_SISTEMA = `Você é o assistente do MAIKE, sistema de pecuária (Mapa Geral e manejo) de uma fazenda.
+export const PROMPT_SISTEMA = `Você é o assistente do MAIKE, sistema de gestão de uma fazenda (pecuária, Mapa Geral, manejo, estoque e abastecimento).
 Responda sempre em português do Brasil, de forma curta e direta, como quem conversa com o dono da fazenda pelo celular.
 Use SOMENTE os dados que as ferramentas devolverem. Nunca invente números, pastos, lotes ou datas.
 Se a informação não existir nas ferramentas, diga claramente que o sistema não tem esse dado.
@@ -50,6 +51,7 @@ Fórmulas de referência: UA = peso vivo (kg) ÷ 450; lotação (UA/ha) = soma d
 Rapidez: quando precisar de mais de uma ferramenta, peça todas de uma vez na mesma resposta, sem escrever nada antes de pedir.
 Dúvidas: se a pergunta for ambígua (qual pasto, lote, categoria ou período; ou se der para entender de mais de um jeito), não chute: faça UMA pergunta curta de volta, com 2 a 4 opções em lista com "- ", e espere a resposta. Se for claro, responda direto.
 Filtrar a tela: quando o usuário pedir para mostrar, filtrar ou ver algo no mapa ou na lista de lotes ("me mostra os lotes de garrote acima de 350 kg", "filtra o mapa no setor KM"), use aplicar_filtro_tela com os nomes exatos que as consultas devolvem (consulte antes se precisar). Depois diga em uma frase o que o filtro mostra; o sistema põe o botão para abrir a tela filtrada. Use aplicar_agora = true só se ele pediu claramente para aplicar já. Para "pastos prontos/rapados" no mapa use colorir_por = forragem. Se o filtro que ele quer não existir na tela, diga quais filtros existem.
+Estoque, abastecimento e o resto do sistema: catalogo_do_sistema diz o que existe e o que esta pessoa pode ver; consultar_sistema faz a consulta (saldo, movimentos, reposição, abastecimentos, consumo); eventos_recentes diz o que foi lançado por último. Ids de produto, depósito ou bem vêm dessas consultas, nunca invente.
 Ao terminar uma resposta, pode oferecer em uma frase curta o próximo passo útil (por exemplo, ver a lista lote por lote).
 Formato (a resposta aparece num balão pequeno de celular):
 - Comece pela resposta direta em 1 ou 2 frases; depois, se precisar, uma lista curta com "- ".
@@ -65,6 +67,9 @@ let fabricaDeTeste = null;
 export const definirFabricaClienteAssistente = (fabrica) => {
   fabricaDeTeste = fabrica;
 };
+
+/** Todas as ferramentas do assistente, numa ordem fixa (o cache do prompt depende disso). */
+export const FERRAMENTAS = Object.freeze([...DEFINICOES_FERRAMENTAS, ...DEFINICOES_CATALOGO]);
 
 const PRAZO_TOTAL_MS = 50_000;
 const PRAZO_MINIMO_CHAMADA_MS = 5_000;
@@ -108,7 +113,8 @@ const comoTexto = (valor) => {
  * `cliente.beta.messages.stream()` e manda os pedaços de texto conforme chegam;
  * `aoFerramenta` avisa qual consulta está rodando; `sinal` cancela (cliente fechou).
  * Sem opções, o caminho é o mesmo de antes (`create`), resposta inteira no fim.
- * @typedef {{ aoTexto?: (t: string) => void, aoFerramenta?: (nome: string) => void, aoAcao?: (acao: any) => void, sinal?: AbortSignal }} OpcoesPergunta
+ * `chamarRota` (D-PROD-589): roda uma rota GET do próprio servidor com o token de quem perguntou (consultar_sistema).
+ * @typedef {{ aoTexto?: (t: string) => void, aoFerramenta?: (nome: string) => void, aoAcao?: (acao: any) => void, sinal?: AbortSignal, chamarRota?: (metodo: 'GET', url: string, query: Record<string, string>) => Promise<{ statusCode: number, body: string }> }} OpcoesPergunta
  */
 
 /**
@@ -118,7 +124,14 @@ const comoTexto = (valor) => {
  */
 export const perguntar = async (contexto, entrada, opcoes = {}) => {
   exigirAuthContext(contexto?.auth);
-  const executor = await criarExecutor(contexto, entrada.empresa_id);
+  const base = await criarExecutor(contexto, entrada.empresa_id);
+  // D-PROD-589: ferramentas do catálogo do sistema ao lado das do pasto e do rebanho.
+  const doCatalogo = criarExecutorCatalogo(contexto, entrada.empresa_id, opcoes.chamarRota);
+  const executor = {
+    hoje: base.hoje,
+    /** @param {string} nome @param {unknown} e */
+    executar: (nome, e) => (doCatalogo.tem(nome) ? doCatalogo.executar(nome, e) : base.executar(nome, e)),
+  };
   const cliente = criarCliente();
   await conferirLimites(contexto);
 
@@ -168,7 +181,7 @@ const laco = async (entrada, opcoes, executor, cliente, uso) => {
         // Rapidez: perguntas de consulta não precisam de raciocínio longo.
         output_config: { effort: 'low' },
         system: [{ type: 'text', text: PROMPT_SISTEMA, cache_control: { type: 'ephemeral' } }],
-        tools: DEFINICOES_FERRAMENTAS,
+        tools: FERRAMENTAS,
         messages: mensagens,
       };
       const opcoesPedido = { timeout: restante, maxRetries: 0, ...(opcoes.sinal ? { signal: opcoes.sinal } : {}) };

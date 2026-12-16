@@ -42,11 +42,22 @@ const PERGUNTAR_SCHEMA = {
   },
 };
 
+/**
+ * D-PROD-589: a consulta do catálogo (consultar_sistema) roda a rota GET real dentro do próprio servidor, com
+ * o MESMO token de quem perguntou: passa pela autenticação, pela guarda e pelo schema da rota.
+ * @param {import('fastify').FastifyRequest} request
+ */
+const chamarRotaDe = (request) => async (/** @type {'GET'} */ metodo, /** @type {string} */ url, /** @type {Record<string, string>} */ query) => {
+  if (metodo !== 'GET') throw new AppError('REQUEST_VALIDATION_FAILED', 'o assistente só consulta');
+  const r = await request.server.inject({ method: 'GET', url, query, headers: { authorization: String(request.headers.authorization ?? '') } });
+  return { statusCode: r.statusCode, body: r.body };
+};
+
 /** @param {import('fastify').FastifyInstance} app */
 export const registrarAssistenteRoutes = async (app) => {
   app.post('/assistente/perguntar', { onRequest: [app.autenticar], schema: PERGUNTAR_SCHEMA }, async (request) => {
     exigirAuthContext(request.contexto.auth);
-    return perguntar(request.contexto, /** @type {any} */ (request.body));
+    return perguntar(request.contexto, /** @type {any} */ (request.body), { chamarRota: chamarRotaDe(request) });
   });
 
   /**
@@ -91,6 +102,7 @@ export const registrarAssistenteRoutes = async (app) => {
         aoFerramenta: (nome) => enviar('ferramenta', { nome }),
         aoAcao: (acao) => enviar('acao', acao),
         sinal: cancelar.signal,
+        chamarRota: chamarRotaDe(request),
       });
       enviar('fim', resultado);
     } catch (erro) {
