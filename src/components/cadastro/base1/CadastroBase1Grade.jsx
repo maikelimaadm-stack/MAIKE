@@ -659,7 +659,7 @@ export default function CadastroBase1Grade({
               type="text"
               value={buscaFiltroMenu}
               onChange={(e) => setBuscaFiltroMenu(e.target.value)}
-              placeholder="PESQUISAR"
+              placeholder="Pesquisar"
               className="mg-field h-8 w-full text-xs uppercase"
               aria-label={`Pesquisar valores de ${colLabel}`}
             />

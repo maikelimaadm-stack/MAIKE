@@ -38,6 +38,7 @@ import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO } from "@/components/patrimonio/Dialog
 import CampoLotes from "@/components/estoque/CampoLotes";
 import { lerNumeroLocal } from "@/lib/dinheiroDecimal";
 import { SEM_PRODUTO, chaveLocais, useOpcoesDoAbastecimento } from "@/hooks/useOpcoesDoAbastecimento";
+import { B1BotaoDeApoio, B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
 
 export const FORMULARIO_ABASTECIMENTO_ID = "formulario-abastecimento";
 
@@ -82,7 +83,7 @@ const quantidadeDoEstoque = (v) => {
 
 /** @param {{ texto: string|undefined }} props */
 function ErroDoCampo({ texto }) {
-  return texto ? <p className="col-span-12 -mt-1 text-[12px] text-[var(--ds-erro)]">{texto}</p> : null;
+  return texto ? <B1TextoDeApoio classeNoComputador="col-span-12 -mt-1 text-[12px] text-[var(--ds-erro)]" alerta>{texto}</B1TextoDeApoio> : null;
 }
 
 /**
@@ -311,9 +312,9 @@ export default function FormularioAbastecimento({
               ]}
             />
             {externo ? (
-              <p className="col-span-12 -mt-1 min-w-0 break-words text-[11px] text-[var(--ds-texto-2)]" data-testid="abastecimento-externo-nota">
+              <B1TextoDeApoio classeNoComputador="col-span-12 -mt-1 min-w-0 break-words text-[11px] text-[var(--ds-texto-2)]" data-testid="abastecimento-externo-nota">
                 Posto externo: o combustível não sai do estoque da fazenda. Informe o valor total da nota do posto.
-              </p>
+              </B1TextoDeApoio>
             ) : null}
             {produtoId && !externo ? (
               locaisQuery.isError ? (
@@ -335,9 +336,9 @@ export default function FormularioAbastecimento({
                 </div>
               ) : locais.length === 1 ? (
                 <>
-                  <p className="col-span-12 min-w-0 break-words text-[13px]" data-testid="abastecimento-local-auto">
+                  <B1TextoDeApoio classeNoComputador="col-span-12 min-w-0 break-words text-[13px]" data-testid="abastecimento-local-auto">
                     Sai do estoque: <span className="font-semibold">{String(localEscolhido?.local_nome ?? locais[0].local_nome ?? "")}</span>
-                  </p>
+                  </B1TextoDeApoio>
                   <ErroDoCampo texto={erros.local_estoque_id} />
                 </>
               ) : (
@@ -455,21 +456,26 @@ export default function FormularioAbastecimento({
                 { value: "nao", label: "Não" },
               ]}
             />
-            <p className="col-span-12 -mt-1 min-w-0 break-words text-[11px] text-[var(--ds-texto-2)]">
+            <B1TextoDeApoio classeNoComputador="col-span-12 -mt-1 min-w-0 break-words text-[11px] text-[var(--ds-texto-2)]">
               Responda Sim só se encheu o tanque até o limite: o consumo (km/L, L/h, km/kg ou kg/h) é calculado entre dois abastecimentos com tanque cheio.
-            </p>
+            </B1TextoDeApoio>
           </CartaoForm>
           <CartaoForm testId="abastecimento-cartao-detalhes">
             <div className="col-span-12 min-w-0">
-              <button
-                type="button"
-                className="inline-flex min-h-10 items-center gap-1 rounded-full px-2 text-[13px] font-medium text-[var(--ds-texto)] hover:bg-[var(--ds-superficie-2)]"
-                aria-expanded={mostrarDetalhes}
-                onClick={() => setMaisDetalhes((v) => (detalhesComErro ? true : !v))}
-                data-testid="abastecimento-mais-detalhes"
-              >
-                {mostrarDetalhes ? <ChevronDown size={16} aria-hidden /> : <ChevronRight size={16} aria-hidden />} Mais detalhes
-              </button>
+              <B1BotaoDeApoio
+                rotulo={mostrarDetalhes ? "Menos detalhes" : "Mais detalhes"} onClick={() => setMaisDetalhes((v) => (detalhesComErro ? true : !v))} testId="abastecimento-mais-detalhes"
+                noComputador={
+                  <button
+                    type="button"
+                    className="inline-flex min-h-10 items-center gap-1 rounded-full px-2 text-[13px] font-medium text-[var(--ds-texto)] hover:bg-[var(--ds-superficie-2)]"
+                    aria-expanded={mostrarDetalhes}
+                    onClick={() => setMaisDetalhes((v) => (detalhesComErro ? true : !v))}
+                    data-testid="abastecimento-mais-detalhes"
+                  >
+                    {mostrarDetalhes ? <ChevronDown size={16} aria-hidden /> : <ChevronRight size={16} aria-hidden />} Mais detalhes
+                  </button>
+                }
+              />
             </div>
             {mostrarDetalhes ? (
               <>

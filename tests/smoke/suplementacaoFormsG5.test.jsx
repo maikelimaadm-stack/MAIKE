@@ -83,7 +83,7 @@ const montarTransferencia = async (direcao, onSuccess = () => {}) => {
 };
 /** O calendário Base1 (D-PROD-448): mostra dd/mm/aaaa; o limite fica em `data-max`. */
 const campoData = () => /** @type {HTMLInputElement} */ (document.querySelector('input.mg-dp-field'));
-const opcoesDoLocal = () => Array.from(/** @type {HTMLSelectElement} */ (screen.getByLabelText('BUSCAR LOCAL...')).options).map((o) => o.textContent);
+const opcoesDoLocal = () => Array.from(/** @type {HTMLSelectElement} */ (screen.getByLabelText(/^BUSCAR LOCAL\.\.\.$/i)).options).map((o) => o.textContent);
 
 beforeEach(() => {
   cleanup();
@@ -134,7 +134,7 @@ describe('G5-2 — data padrão da transferência no dia da fazenda', () => {
 
   it('data futura não é aceita pelo calendário: o envio segue com hoje (D-PROD-448)', async () => {
     await montarTransferencia('saida');
-    fireEvent.change(screen.getByLabelText('BUSCAR LOCAL...'), { target: { value: LOCAL_ATIVO.id } });
+    fireEvent.change(screen.getByLabelText(/^BUSCAR LOCAL\.\.\.$/i), { target: { value: LOCAL_ATIVO.id } });
     await assentar();
     const [produto] = screen.getAllByLabelText('produto-ou-unidade');
     fireEvent.change(produto, { target: { value: PRODUTO.id } });
@@ -174,7 +174,7 @@ describe('G5-4 — cache do mapa depois da transferência', () => {
     const onSuccess = vi.fn(() => ordem.push('onSuccess'));
     const client = await montarTransferencia('saida', onSuccess);
     const invalidar = vi.spyOn(client, 'invalidateQueries').mockImplementation(async () => { ordem.push('invalidate'); });
-    fireEvent.change(screen.getByLabelText('BUSCAR LOCAL...'), { target: { value: LOCAL_ATIVO.id } });
+    fireEvent.change(screen.getByLabelText(/^BUSCAR LOCAL\.\.\.$/i), { target: { value: LOCAL_ATIVO.id } });
     await assentar();
     const [produto] = screen.getAllByLabelText('produto-ou-unidade');
     fireEvent.change(produto, { target: { value: PRODUTO.id } });

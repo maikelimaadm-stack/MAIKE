@@ -28,6 +28,11 @@
  * aos filhos o PRÓPRIO alvo das folhas: a folha nasce no `LancLoteDialogo` da
  * transferência, nunca no do depósito (FT1), e a tela cheia é a regra
  * `.mk-ll-dlg.is-tela` sem transform (FT5, pelo texto da regra).
+ *
+ * D-PROD-593 (modelo Base1 do celular): o campo é a linha de escolha do modelo. O toque abre primeiro o MENU colado
+ * na linha (`role="menu"`, itens `menuitemradio`); "Pesquisar" troca o menu pela LISTA em folha. As provas acima
+ * valem para os dois: o menu e a folha nascem no diálogo de CIMA, o Esc fecha só o que está aberto, a escolha
+ * mantém o diálogo e o teclado entra na lista.
  */
 import React from 'react';
 import { readFileSync } from 'node:fs';
@@ -38,6 +43,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 const EMPRESA = 'emp-1';
 const LOCAL_A = { id: 'loc-a', nome: 'DEPÓSITO CENTRAL', numero_local: '1', ativo: true };
 const LOCAL_B = { id: 'loc-b', nome: 'DEPÓSITO RETIRO', numero_local: '2', ativo: true };
+/** Um terceiro local: com duas opções o menu traz "Pesquisar" (e a folha da lista). */
+const LOCAL_C = { id: 'loc-c', nome: 'GALPÃO NORTE', numero_local: '3', ativo: true };
 const PRODUTO = { id: 'p1', empresa_id: EMPRESA, nome_produto: 'RAÇÃO P0', tipo_uso: 'Nutrição Animal', unidade_medida: 'KG' };
 const DEPOSITO = {
   id: 'dep-1',
@@ -53,7 +60,7 @@ vi.mock('@/services/estoqueMapaService', () => ({
   ]),
   listarTodosProdutos: vi.fn(async () => [PRODUTO]),
   listarTodasMovimentacoes: vi.fn(async () => []),
-  listarTodosLocais: vi.fn(async () => [LOCAL_A, LOCAL_B]),
+  listarTodosLocais: vi.fn(async () => [LOCAL_A, LOCAL_B, LOCAL_C]),
 }));
 vi.mock('@/services/mapaService', () => ({
   listarPontosSuplementacaoAtivos: vi.fn(async () => []),
@@ -112,8 +119,26 @@ const montar = async () => {
   const titulo = await screen.findByRole('heading', { name: 'Saída do Depósito' });
   const dialogo = titulo.closest('[role="dialog"]');
   expect(dialogo).toBeTruthy();
-  const campo = await within(dialogo).findByPlaceholderText('BUSCAR LOCAL...');
+  // D-PROD-593: o campo é o botão da linha de escolha (combobox que abre o menu), pelo nome da linha.
+  const campo = await within(dialogo).findByLabelText(/^Local de Destino/);
+  expect(campo.getAttribute('role')).toBe('combobox');
+  expect(campo.getAttribute('aria-haspopup')).toBe('menu');
   return { dialogo, campo };
+};
+
+/** Nome de opção sem depender de maiúsculas (o modelo mostra "Depósito Retiro"). */
+const NOME_B = /^Depósito Retiro$/i;
+/** O menu colado na linha, aberto pelo toque no campo. */
+const abrirMenu = async (campo) => {
+  await tocar(campo);
+  return screen.findByRole('menu');
+};
+/** "Pesquisar" troca o menu pela lista em folha. */
+const abrirFolha = async (campo) => {
+  const menu = await abrirMenu(campo);
+  await tocar(within(menu).getByRole('button', { name: 'Pesquisar' }));
+  expect(screen.queryByRole('menu')).toBeNull();
+  return screen.findByRole('option', { name: NOME_B, hidden: true });
 };
 
 /** A camada (Radix) mais próxima com `pointer-events` explícito não pode desligar o toque. */
@@ -136,33 +161,46 @@ afterEach(() => {
 });
 
 describe('D-PROD-161 — Saída do Depósito no celular: folha "Local de Destino"', () => {
-  it('FT1 — a folha nasce dentro do diálogo da transferência, visível ao leitor de tela e ao toque', async () => {
+  it('FT1 — o menu e a folha nascem dentro do diálogo da transferência, visíveis ao leitor de tela e ao toque', async () => {
     const { dialogo, campo } = await montar();
-    await tocar(campo);
-    // `hidden: true` acha a opção mesmo escondida, para a prova dizer ONDE ela nasceu.
-    const opcao = await screen.findByRole('option', { name: LOCAL_B.nome, hidden: true });
+    const deBaixo = Array.from(document.querySelectorAll('.mk-ll-dlg')).filter((d) => d !== dialogo);
+    expect(deBaixo).toHaveLength(1);
+    // O menu colado na linha: no diálogo de CIMA (o da transferência), não no "Depósito de Suplementação".
+    const menu = await abrirMenu(campo);
+    const item = within(menu).getByRole('menuitemradio', { name: NOME_B });
+    expect(menu.closest('.mk-ll-dlg')).toBe(dialogo);
+    expect(deBaixo[0].contains(menu)).toBe(false);
+    expect(item.closest('[aria-hidden="true"]')).toBeNull();
+    expect(peHerdado(item)).not.toBe('none');
+    // "Pesquisar": a folha da lista. `hidden: true` acha a opção mesmo escondida, para a prova dizer ONDE ela nasceu.
+    await tocar(within(menu).getByRole('button', { name: 'Pesquisar' }));
+    const opcao = await screen.findByRole('option', { name: NOME_B, hidden: true });
     const folha = opcao.closest('.mk-sheet');
     expect(folha).toBeTruthy();
-    // Dentro do diálogo de CIMA (o da transferência), não no "Depósito de Suplementação".
     expect(dialogo.contains(folha)).toBe(true);
     // D-PROD-222: os dois são LancLoteDialogo; a folha nasce no alvo do de CIMA
     // (`.mk-ll-dlg__folhas` dele) e o de baixo não a contém.
     expect(folha.closest('.mk-ll-dlg')).toBe(dialogo);
     expect(folha.closest('.mk-ll-dlg__folhas')?.parentElement).toBe(dialogo);
-    const deBaixo = Array.from(document.querySelectorAll('.mk-ll-dlg')).filter((d) => d !== dialogo);
-    expect(deBaixo).toHaveLength(1);
     expect(deBaixo[0].contains(folha)).toBe(false);
     // Nada acima da opção está escondido do leitor de tela nem sem toque.
     expect(opcao.closest('[aria-hidden="true"]')).toBeNull();
     expect(peHerdado(opcao)).not.toBe('none');
   });
 
-  it('FT2 — Escape fecha só a folha e devolve o foco ao campo; o segundo Escape fecha o diálogo', async () => {
+  it('FT2 — Escape fecha só o menu ou só a folha e devolve o foco ao campo; o Escape seguinte fecha o diálogo', async () => {
     const { dialogo, campo } = await montar();
-    await tocar(campo);
-    const opcao = await screen.findByRole('option', { name: LOCAL_B.nome });
+    // O menu: o Esc fecha só ele.
+    act(() => campo.focus());
+    const menu = await abrirMenu(campo);
+    await tecla(within(menu).getByRole('menuitemradio', { name: NOME_B }), 'Escape');
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(dialogo.isConnected).toBe(true);
+    expect(screen.getByRole('heading', { name: 'Saída do Depósito' })).toBeTruthy();
+    // A folha: o Esc fecha só ela e o foco volta ao campo.
+    const opcao = await abrirFolha(campo);
     await tecla(document.activeElement || opcao, 'Escape');
-    expect(screen.queryByRole('option', { name: LOCAL_B.nome })).toBeNull();
+    expect(screen.queryByRole('option', { name: NOME_B })).toBeNull();
     expect(dialogo.isConnected).toBe(true);
     expect(screen.getByRole('heading', { name: 'Saída do Depósito' })).toBeTruthy();
     expect(document.activeElement).toBe(campo);
@@ -170,28 +208,40 @@ describe('D-PROD-161 — Saída do Depósito no celular: folha "Local de Destino
     expect(screen.queryByRole('heading', { name: 'Saída do Depósito' })).toBeNull();
   });
 
-  it('FT3 — tocar na opção escolhe o destino e mantém o diálogo aberto', async () => {
+  it('FT3 — tocar na opção (do menu ou da folha) escolhe o destino e mantém o diálogo aberto', async () => {
     const { dialogo, campo } = await montar();
-    await tocar(campo);
-    await tocar(await screen.findByRole('option', { name: LOCAL_B.nome }));
-    expect(screen.queryByRole('option', { name: LOCAL_B.nome })).toBeNull();
+    const menu = await abrirMenu(campo);
+    await tocar(within(menu).getByRole('menuitemradio', { name: NOME_B }));
+    expect(screen.queryByRole('menu')).toBeNull();
     expect(dialogo.isConnected).toBe(true);
-    expect(campo.value).toBe(LOCAL_B.nome);
+    expect(campo.textContent).toMatch(NOME_B);
     expect(within(dialogo).getByText(/^Destino:/).textContent).toContain(LOCAL_B.nome);
+    // Pela folha: escolhe o outro local.
+    await abrirFolha(campo);
+    await tocar(screen.getByRole('option', { name: /^Galpão Norte$/i }));
+    expect(screen.queryByRole('option', { name: /^Galpão Norte$/i })).toBeNull();
+    expect(dialogo.isConnected).toBe(true);
+    expect(campo.textContent).toMatch(/^Galpão Norte$/i);
+    expect(within(dialogo).getByText(/^Destino:/).textContent).toContain(LOCAL_C.nome);
   });
 
-  it('FT4 — teclado: Enter abre, o foco entra na folha e Enter na opção escolhe', async () => {
+  it('FT4 — teclado: Enter abre, o foco entra no menu e Enter na opção escolhe', async () => {
     const { dialogo, campo } = await montar();
     act(() => campo.focus());
+    // O campo é um botão nativo: o navegador ativa o botão com Enter (o jsdom não simula a ativação).
+    expect(campo.tagName).toBe('BUTTON');
     await tecla(campo, 'Enter');
-    const folha = (await screen.findByRole('option', { name: LOCAL_B.nome })).closest('.mk-sheet');
-    expect(folha.contains(document.activeElement)).toBe(true);
-    const opcaoB = screen.getByRole('option', { name: LOCAL_B.nome });
-    act(() => opcaoB.focus());
     await act(async () => {
-      fireEvent.click(opcaoB);
+      fireEvent.click(campo);
     });
-    expect(campo.value).toBe(LOCAL_B.nome);
+    const menu = await screen.findByRole('menu');
+    expect(menu.contains(document.activeElement)).toBe(true);
+    const itemB = within(menu).getByRole('menuitemradio', { name: NOME_B });
+    act(() => itemB.focus());
+    await act(async () => {
+      fireEvent.click(itemB);
+    });
+    expect(campo.textContent).toMatch(NOME_B);
     expect(dialogo.isConnected).toBe(true);
     expect(document.activeElement).toBe(campo);
   });

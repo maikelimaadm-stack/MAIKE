@@ -1,0 +1,527 @@
+/* ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   MODELO BASE1 DO CELULAR — um modelo só para todas as telas do celular.
+
+   UMA linha (`B1Linha`) e UM cartão (`.b1l-grupo`): cadastro, lançamento, manejo, atividade, máquina, tarefa e
+   financeiro desenham por eles. NÃO EXISTE REGRA POR TELA neste arquivo. Guia: docs/engineering/MODELO-LINHAS-BASE1.md.
+
+   Blocos
+   1. Medidas e cores (as mesmas de src/lib/base1/modeloMobile.js; o teste confere).
+   2. A janela: fundo, topo e botões (✕/‹ à esquerda, título no meio, ✓ verde à direita).
+   3. O MODELO: tela, seção, cartão, LINHA, controle dentro da linha, nota, e o lugar da linha.
+   4. O menu de escolha.   5. A lista em folha.
+   6–8. Menus, folhas e listas antigas do sistema no desenho do modelo (nada de linha de formulário).
+
+   A tela: letra do aparelho; cartões brancos de canto 25 a 16 px das bordas, 30 px entre eles; linha de 52 px com
+   14 px em cima e embaixo; o nome à esquerda (30% a 57%) e o valor à direita em cinza, os dois quebrando em quantas
+   linhas precisarem (sem reticências); letra 17/22 (−0,35); setinha › nos campos de escolha. Vazio: "Digitar",
+   "Selecionar", "0,00", "Adicionar". Escolha: menu colado na linha → "Pesquisar" → lista em folha.
+   Erro: nunca só pela cor (vermelho + símbolo). Explicação: 13 px em cinza.
+
+   Cores por PAPEL, não por valor: cada papel tem o valor do tema claro, do escuro e do "aumentar contraste" do
+   aparelho, e só é usado para o que ele é (a divisória nunca é cor de texto; o verde é só da ação principal).
+   "Celular" é tela de até 639 px, a mesma largura de `useCelular`; tablet e computador ficam com o desenho deles.
+   ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+
+/* ── 1. Papéis de cor ─────────────────────────────────────────────────────────────────────────────────────────── */
+:root {
+  /* ── MEDIDAS (a mesma lista de src/lib/base1/modeloMobile.js; o teste tests/smoke/modeloMobileBase1.test.js confere) ── */
+  --b1l-fonte: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;   /* a letra do aparelho */
+  --b1l-borda: 16px;                /* do cartão até a borda da tela, dos dois lados */
+  --b1l-recuo: 16px;                /* dentro do cartão: texto e divisória */
+  --b1l-canto: 25px;                /* canto do cartão, do menu e da folha */
+  --b1l-linha: 52px;                /* altura mínima da linha (1 linha de texto; 2 = 72, 3 = 94, 4 = 116) */
+  --b1l-linha-respiro: 14px;        /* em cima e embaixo do texto da linha */
+  --b1l-entre-nome-valor: 10px;     /* entre o nome e o valor */
+  --b1l-item-menu: 44px;            /* altura do item do menu */
+  --b1l-entre-grupos: 22px;         /* entre a pesquisa e a lista, nas folhas */
+  --b1l-entre-cartoes: 35px;        /* entre um cartão e o que vem depois dele */
+  --b1l-secao-acima: 0px;           /* do que vem antes até o título do grupo (o espaço é o do cartão de cima) */
+  --b1l-secao-abaixo: 6px;          /* do título do grupo até o cartão dele */
+  --b1l-nota-acima: 8px;            /* do cartão até a explicação dele */
+  --b1l-letra: 17px;                /* nome do campo e valor */
+  --b1l-letra-altura: 22px;
+  --b1l-letra-espaco: -0.35px;
+  --b1l-secao-letra: 17px;          /* título do grupo, em cima do cartão */
+  --b1l-secao-altura: 22px;
+  --b1l-secao-espaco: -0.35px;
+  --b1l-secao-peso: 600;
+  --b1l-nota-letra: 13px;           /* explicação, detalhe, mensagem, contador */
+  --b1l-nota-altura: 18px;
+  --b1l-nota-espaco: -0.35px;
+  --b1l-leitura-letra: 12px;        /* "Somente leitura" */
+  --b1l-acao-letra: 14px;           /* "Adicionar", "Editar", "Tirar": a ação de texto à direita */
+  --b1l-req-letra: 14px;            /* o asterisco do obrigatório */
+  --b1l-longo-altura: 24px;         /* entrelinha do texto de Observações */
+  --b1l-longo-minimo: 74px;         /* altura mínima do texto de Observações */
+  --b1l-min-nome: 30%;              /* o nome do campo ocupa de 30% a 57% da linha, conforme o texto */
+  --b1l-base-nome: 43%;             /* com nome e valor compridos: 43% para o nome, 57% para o valor */
+  --b1l-max-nome: 57%;
+  --b1l-min-valor: 43%;             /* o valor fica com o resto: de 43% a 70% */
+  --b1l-max-valor: 70%;
+  --b1l-seta-largura: 7px;         /* a setinha › */
+  --b1l-seta-altura: 12px;
+  --b1l-seta-espaco: 19px; --b1l-seta-traco: 2.4;          /* o lugar reservado para ela */
+  --b1l-chave-largura: 62px;        /* interruptor */
+  --b1l-chave-altura: 28px;
+  --b1l-chave-bola: 36px;
+  --b1l-fundo-tela: rgb(242, 242, 247);          /* #F2F2F7 fundo da tela e da folha */
+  --b1l-fundo-cartao: rgb(255, 255, 255);        /* #FFFFFF o cartão, o menu, a pesquisa e os botões do topo */
+  --b1l-rotulo: rgb(0, 0, 0);                    /* #000000 texto principal: nome do campo, título da tela, o que se digita */
+  --b1l-secundario: rgb(133, 133, 139);          /* #85858B texto secundário: título do grupo, explicação, detalhe */
+  --b1l-valor: rgb(133, 133, 139);               /* #85858B valor escolhido ou preenchido */
+  --b1l-vazio: rgb(133, 133, 139);               /* #85858B "Digitar" / "Selecionar" */
+  --b1l-seta: rgb(196, 196, 198);                /* #C4C4C6 setinhas */
+  --b1l-divisoria: rgb(231, 231, 232);           /* #DEDEE2 divisória */
+  --b1l-toque: rgb(229, 229, 234);               /* linha ao tocar */
+  --b1l-acao: rgb(0, 122, 255);                  /* #007AFF ações e links */
+  --b1l-acento: rgb(52, 199, 89);                /* #34C759 verde: o ✓ de salvar, o ✓ da opção escolhida, interruptor ligado */
+  --b1l-acento-texto: rgb(0, 137, 50);           /* o mesmo verde, para TEXTO (contraste de leitura) */
+  --b1l-sobre-acento: rgb(255, 255, 255);        /* o símbolo sobre o verde */
+  --b1l-chave-desligada: rgb(197, 197, 200);     /* #C5C5C8 interruptor desligado */
+  --b1l-erro: rgb(194, 45, 40);                  /* #C22D28 erro e obrigatório */
+  --b1l-aviso: rgb(255, 141, 40);                /* laranja: o símbolo do aviso */
+  --b1l-topo: rgb(255, 255, 255);                /* botões do topo: brancos, opacos */
+  --b1l-topo-borda: rgba(0, 0, 0, 0.04);
+  --b1l-sombra: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 16px rgba(0, 0, 0, 0.05);
+  --b1l-sombra-menu: 0 0 0 0.5px rgba(0, 0, 0, 0.05), 0 8px 40px rgba(0, 0, 0, 0.16);
+  --b1l-veu: rgba(242, 242, 247, 0.55);          /* atrás do menu aberto */
+}
+[data-tema="escuro"] {
+  --b1l-fundo-tela: rgb(0, 0, 0); --b1l-fundo-cartao: rgb(28, 28, 30); --b1l-rotulo: rgb(255, 255, 255);
+  --b1l-secundario: rgb(174, 174, 178); --b1l-valor: rgb(174, 174, 178); --b1l-vazio: rgb(174, 174, 178); --b1l-seta: rgb(142, 142, 147);
+  --b1l-divisoria: rgba(84, 84, 88, 0.6); --b1l-toque: rgb(58, 58, 60); --b1l-acao: rgb(105, 179, 255);
+  --b1l-acento: rgb(52, 199, 89); --b1l-acento-texto: rgb(48, 209, 88); --b1l-erro: rgb(255, 129, 121); --b1l-aviso: rgb(255, 146, 48);
+  --b1l-topo: rgb(44, 44, 46); --b1l-topo-borda: rgba(255, 255, 255, 0.14); --b1l-sombra: none;
+  --b1l-sombra-menu: 0 0 0 0.5px rgba(255, 255, 255, 0.12), 0 8px 40px rgba(0, 0, 0, 0.6); --b1l-veu: rgba(0, 0, 0, 0.45);
+}
+@media (prefers-contrast: more) {
+  :root { --b1l-acento: rgb(0, 137, 50); --b1l-acento-texto: rgb(0, 110, 40); --b1l-acao: rgb(0, 64, 221); --b1l-erro: rgb(160, 20, 20); --b1l-aviso: rgb(197, 83, 0); --b1l-secundario: rgb(99, 99, 102); --b1l-valor: rgb(60, 60, 67); --b1l-vazio: rgb(99, 99, 102); --b1l-seta: rgb(99, 99, 102); --b1l-divisoria: rgb(108, 108, 112); }
+  [data-tema="escuro"] { --b1l-acento: rgb(74, 217, 104); --b1l-acento-texto: rgb(74, 217, 104); --b1l-acao: rgb(140, 200, 255); --b1l-erro: rgb(255, 160, 152); --b1l-aviso: rgb(255, 160, 86); --b1l-secundario: rgb(209, 209, 214); --b1l-valor: rgb(229, 229, 234); --b1l-vazio: rgb(209, 209, 214); --b1l-seta: rgb(209, 209, 214); --b1l-divisoria: rgb(174, 174, 178); }
+  .b1l-grupo { box-shadow: 0 0 0 1px var(--b1l-divisoria); }
+}
+
+/* ── 2. A janela: fundo, topo e botões ────────────────────────────────────────────────────────────────────────── */
+.mk-ll-dlg:has(.b1l-tela):not(#mj#mj#mj#mj#mj#mj#mj), .mk-ll-dlg:has(.b1l-tela) .mk-ll-dlg__head:not(#mj#mj#mj#mj#mj#mj#mj), .mk-ll-dlg:has(.b1l-tela) .mk-dp:not(#mj#mj#mj#mj#mj#mj#mj) { background: var(--b1l-fundo-tela) !important; }
+.mk-ll-dlg:has(.b1l-tela) .mk-ll-dlg__head:not(#mj#mj#mj#mj#mj#mj#mj) { position: relative; min-height: 62px; }
+.mk-ll-dlg:has(.b1l-tela) .mk-ll-dlg__txt:not(#mj#mj#mj#mj#mj#mj#mj) { position: absolute !important; top: 12px; left: 72px; right: 72px; width: auto !important; max-width: none !important; height: 44px; margin: 0 !important; padding: 0 !important; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.mk-ll-dlg:has(.b1l-tela) .mk-ll-dlg__titulo:not(#mj#mj#mj#mj#mj#mj#mj) { color: var(--b1l-rotulo) !important; letter-spacing: var(--b1l-letra-espaco); }
+.mk-ll-dlg:has(.b1l-tela) .mk-ll-dlg__lotes:not(#mj#mj#mj#mj#mj#mj#mj) { color: var(--b1l-secundario) !important; }
+.mk-ll-dlg:has(.b1l-tela) .mk-ll-dlg__redondo:not(#mj#mj#mj#mj#mj#mj#mj) { position: absolute !important; top: 12px; left: var(--b1l-recuo); margin: 0 !important; background: var(--b1l-topo) !important; color: var(--b1l-rotulo) !important; border: 0.5px solid var(--b1l-topo-borda) !important; box-shadow: var(--b1l-sombra) !important; }
+.mk-ll-dlg:has(.b1l-tela) .mk-ll-dlg__redondo--salvar:not(#mj#mj#mj#mj#mj#mj#mj) { left: auto; right: var(--b1l-recuo); background: var(--b1l-acento) !important; color: var(--b1l-sobre-acento) !important; border-color: rgba(255, 255, 255, 0.35) !important; box-shadow: 0 2px 10px rgba(52, 199, 89, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.45) !important; }
+.mk-ll-dlg:has(.b1l-tela) .mk-ll-dlg__redondo--salvar :is(svg, svg *):not(#mj#mj#mj#mj#mj#mj#mj) { color: var(--b1l-sobre-acento) !important; stroke: var(--b1l-sobre-acento) !important; }
+
+/* O topo de toda tela de formulário do celular (cadastro em página cheia e janela de lançamento): fundo da tela,
+   letra do aparelho, título 17 seminegrito em preto, subtítulo em cinza. */
+@media (max-width: 639px) {
+  body.b1-tela :is(header.mk-topnav-header, .mk-mhdr.mk-mhdr--edit):not(#mj#mj#mj#mj#mj#mj#mj) { background: var(--b1l-fundo-tela) !important; }
+  :is(.mk-mhdr--edit, .mk-ll-dlg__head):not(#mj#mj#mj#mj#mj#mj#mj) { font-family: var(--b1l-fonte) !important; }
+  /* Os botões redondos do topo (44 × 44) ficam a 16 px da borda da tela, dos dois lados, como no iPhone: na página
+     do cadastro e na janela de lançamento. */
+  body.b1-tela .mk-mhdr.mk-mhdr--edit:not(#mj#mj#mj#mj#mj#mj#mj), .mk-ll-dlg.is-tela .mk-ll-dlg__head:not(#mj#mj#mj#mj#mj#mj#mj) { margin-left: 0 !important; margin-right: 0 !important; padding-left: var(--b1l-borda) !important; padding-right: var(--b1l-borda) !important; }
+  /* (as colunas dos botões têm a largura do botão: com 36 px o botão da direita passava 8 px para fora da margem) */
+  .mk-ll-dlg.is-tela .mk-ll-dlg__head:not(#mj#mj#mj#mj#mj#mj#mj) { grid-template-columns: 44px minmax(0, 1fr) 44px !important; }
+  :is(.mk-mhdr--edit .mk-mhdr__title, .mk-ll-dlg .mk-ll-dlg__titulo):not(#mj#mj#mj#mj#mj#mj#mj) { font-family: var(--b1l-fonte) !important; font-size: var(--b1l-letra) !important; line-height: var(--b1l-letra-altura) !important; font-weight: 600 !important; letter-spacing: var(--b1l-letra-espaco) !important; color: var(--b1l-rotulo) !important; text-transform: none !important; }
+  :is(.mk-mhdr--edit .mk-mhdr__sub, .mk-ll-dlg .mk-ll-dlg__lotes):not(#mj#mj#mj#mj#mj#mj#mj) { font-family: var(--b1l-fonte) !important; letter-spacing: var(--b1l-nota-espaco) !important; color: var(--b1l-secundario) !important; }
+}
+
+/* ── 3. O MODELO: tela, seção, cartão e LINHA ────────────────────────────────────────────────────────────────────
+   UMA linha (`B1Linha`) e UM cartão para todas as telas do celular: cadastro, lançamento, manejo, atividade,
+   máquina, tarefa, financeiro. Nada aqui sabe de que tela é. Não existe regra por tela neste arquivo: se uma tela
+   sair diferente, o conserto é na peça (`src/components/cadastro/base1/B1Linha.jsx`) ou neste bloco, e vale para
+   todas. O teste tests/smoke/modeloMobileBase1.test.js recusa regra de linha escrita por tela.
+
+   O sufixo `:not(#mj…)` só serve para ganhar das folhas antigas (que usam `!important`); não muda o desenho.
+   Neste bloco ele tem 9 (ou 10) repetições, acima de qualquer outra folha do sistema: o modelo sempre ganha. */
+
+/* 3.1 Ritmo vertical, igual em toda tela: 30 px entre um cartão e o que vem depois; o título do grupo fica 6 px
+   acima do cartão dele; a explicação fica 8 px abaixo do cartão dela. */
+.b1l-tela { display: block; }
+.b1l-secao:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { display: block; margin: 0 0 var(--b1l-secao-abaixo) !important; padding: var(--b1l-secao-acima) var(--b1l-recuo) 0 !important; border: 0 !important; background: transparent !important; font-family: var(--b1l-fonte) !important; font-size: var(--b1l-secao-letra) !important; line-height: var(--b1l-secao-altura) !important; font-weight: var(--b1l-secao-peso) !important; letter-spacing: var(--b1l-secao-espaco) !important; color: var(--b1l-secundario) !important; text-transform: none !important; }
+.b1l-secao--dentro:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { margin: 0 !important; padding: 12px var(--b1l-recuo) 2px !important; font-size: var(--b1l-nota-letra) !important; line-height: var(--b1l-nota-altura) !important; letter-spacing: var(--b1l-nota-espaco) !important; }
+.b1l-grupo { display: block; margin: 0 0 var(--b1l-entre-cartoes); padding: 0; overflow: hidden; border: 0; border-radius: var(--b1l-canto); background: var(--b1l-fundo-cartao); box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.03); }
+.b1l-grupo--2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.b1l-grupo--2 > * { min-width: 0; }
+.b1l-grupo--2 > :nth-child(odd) { box-shadow: 1px 0 0 var(--b1l-divisoria); }
+
+/* 3.2 A LINHA: nome à esquerda, valor à direita. A divisão é pelo texto: o nome ocupa de --b1l-min-nome a
+   --b1l-max-nome e o valor fica com o resto; com os dois compridos dá 43% / 57%. Os dois quebram em quantas linhas
+   precisarem (sem reticências, sem corte) e a altura da linha é a do texto maior: 52, 72, 94, 116 px… */
+.b1l { position: relative; box-sizing: border-box; display: flex; align-items: center; gap: var(--b1l-entre-nome-valor); width: 100%; min-height: var(--b1l-linha); margin: 0; padding: var(--b1l-linha-respiro) var(--b1l-recuo); border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--b1l-rotulo); font: inherit; font-family: var(--b1l-fonte); font-size: var(--b1l-letra); line-height: var(--b1l-letra-altura); font-weight: 400; letter-spacing: var(--b1l-letra-espaco); text-align: left; text-transform: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+/* A divisória é da linha de baixo e fica 1 px acima dela: na primeira linha do cartão ela cai fora e o cartão corta. */
+.b1l::before { content: ""; position: absolute; top: -1px; left: var(--b1l-recuo); right: var(--b1l-recuo); height: 1px; background: var(--b1l-divisoria); pointer-events: none; }
+.b1l:active { background: var(--b1l-toque); }
+.b1l:focus-visible { outline: 2px solid var(--b1l-acento); outline-offset: -2px; }
+.b1l--fixa { cursor: default; }
+.b1l--fixa:active { background: transparent; }
+.b1l:disabled { cursor: default; }
+
+/* O nome do campo. Nunca é cortado nem coberto: quebra em quantas linhas precisar, sempre entre palavras.
+   O mínimo dele é o maior destes três: --b1l-min-nome (30%) da linha; a maior palavra; e o nome inteiro numa linha
+   só, enquanto couber em --b1l-base-nome (43%). A peça mede o nome e entrega as duas larguras
+   (--b1l-nome-inteiro e --b1l-nome-palavra). Com nome e valor compridos, a divisão fica em 43% / 57%. */
+.b1l .b1l__rot:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { position: static !important; transform: none !important; flex: 0 1 auto; min-width: max(var(--b1l-min-nome), var(--b1l-nome-palavra, 0px), min(var(--b1l-nome-inteiro, 0px), var(--b1l-base-nome))); max-width: var(--b1l-max-nome); display: block; margin: 0 !important; padding: 0 !important; background: transparent !important; font-size: var(--b1l-letra) !important; line-height: var(--b1l-letra-altura) !important; font-weight: 400 !important; letter-spacing: var(--b1l-letra-espaco) !important; color: var(--b1l-rotulo) !important; text-transform: none !important; white-space: normal !important; overflow-wrap: break-word; cursor: inherit; pointer-events: auto; }
+.b1l__nome { display: inline; }
+.b1l__req { color: var(--b1l-erro); font-size: var(--b1l-req-letra); }
+.b1l__det { display: block; font-size: var(--b1l-nota-letra); line-height: var(--b1l-nota-altura); letter-spacing: var(--b1l-nota-espaco); color: var(--b1l-secundario); }
+/* "Somente leitura": embaixo do nome do campo travado (nunca só pela cor). */
+.b1l__leitura { display: block; font-size: var(--b1l-leitura-letra); line-height: 16px; letter-spacing: var(--b1l-nota-espaco); color: var(--b1l-secundario); }
+.b1l__det.is-alerta { color: var(--b1l-erro); }
+
+/* O valor: encostado à direita, em cinza, quebrando em quantas linhas precisar. Nunca é cortado. */
+.b1l__val { flex: 1 1 auto; min-width: var(--b1l-min-valor); max-width: var(--b1l-max-valor); margin-left: auto; display: block; text-align: right; color: var(--b1l-valor); }
+.b1l__texto { display: block; min-width: 0; white-space: normal; overflow-wrap: break-word; text-align: right; font-size: var(--b1l-letra); line-height: var(--b1l-letra-altura); font-weight: 400; letter-spacing: var(--b1l-letra-espaco); color: inherit; text-transform: none; }
+.b1l__val.is-vazio, .b1l__texto.is-vazio { color: var(--b1l-vazio); }
+.b1l__val.is-cinza { color: var(--b1l-secundario); }
+/* A setinha ›: 16 × 17 num lugar de 19 px, no meio da altura da linha. */
+/* (o traço é o do modelo: a regra geral dos ícones do celular deixaria a setinha mais fina que a do iPhone) */
+.b1l .b1l__seta:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj) { stroke-width: var(--b1l-seta-traco) !important; }
+.b1l__seta { flex: none; align-self: center; width: var(--b1l-seta-largura); height: var(--b1l-seta-altura); margin-left: calc(var(--b1l-seta-espaco) - var(--b1l-seta-largura) - var(--b1l-entre-nome-valor)); color: var(--b1l-seta); }
+.b1l__alerta { flex: none; color: var(--b1l-erro); }
+.b1l.is-erro .b1l__rot:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj), .b1l.is-erro :is(.b1l__val, .b1l__texto).is-vazio { color: var(--b1l-erro) !important; }
+.b1l.is-leitura :is(.b1l__texto, .b1l__val), .b1l.is-travado :is(.b1l__texto, .b1l__val) { color: var(--b1l-valor); }
+
+/* 3.3 O CONTROLE dentro da linha (caixa de digitar, escolha, data, chave, texto longo): sem caixa, sem moldura,
+   com a letra da linha. É o único lugar que veste controle; a tela não veste nada. */
+.b1l__ctl { position: relative; flex: 1 1 auto; min-width: var(--b1l-min-valor); max-width: var(--b1l-max-valor); margin-left: auto; display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.b1l__ctl :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]):not([type="range"]):not([type="color"]), output, textarea, select:not([aria-hidden="true"]), button[role="combobox"]:not(.b1l__botao)):not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { flex: 1 1 0; min-width: 0 !important; width: 100% !important; max-width: 100% !important; height: auto !important; min-height: var(--b1l-letra-altura) !important; margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; outline: 0 !important; box-shadow: none !important; background: transparent !important; background-image: none !important; appearance: none; -webkit-appearance: none; font-family: inherit !important; font-size: var(--b1l-letra) !important; line-height: var(--b1l-letra-altura) !important; font-weight: 400 !important; letter-spacing: var(--b1l-letra-espaco) !important; color: var(--b1l-rotulo) !important; text-align: right !important; text-transform: none !important; text-overflow: ellipsis; }
+/* Fora da digitação o valor é cinza; digitando, preto. Texto longo (Observações) é sempre preto. */
+.b1l__ctl :is(input, output, select):not(:focus):not(#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj) { color: var(--b1l-valor) !important; }
+.b1l__ctl :is(output, output *):not(#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj) { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; overflow-wrap: break-word; }
+.b1l__ctl :is(input, textarea)::placeholder { color: var(--b1l-vazio) !important; opacity: 1; font-weight: 400 !important; text-transform: none !important; letter-spacing: var(--b1l-letra-espaco) !important; }
+/* O texto de campo vazio é o do modelo ("Digitar", "0,00"), desenhado pela linha: o exemplo próprio de cada campo some. */
+.b1l.tem-espelho .b1l__ctl input:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj)::placeholder, .b1l--longo .b1l__ctl textarea:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj)::placeholder { color: transparent !important; -webkit-text-fill-color: transparent; }
+.b1l__ctl :is(input, textarea):is(:disabled, :read-only):not(#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj)::placeholder { color: transparent !important; -webkit-text-fill-color: transparent; }
+.b1l__ctl select:not([aria-hidden="true"]):not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { width: auto !important; text-align-last: right; }
+/* Embrulho de controle (campo com símbolo, com unidade, a data): uma fila só, da direita para a esquerda. */
+.b1l__ctl > :is(div, label):not(#mj#mj#mj#mj#mj#mj#mj#mj#mj), .b1l__ctl > span:not(.b1l__texto):not(.b1l__escolha):not(.b1l__embrulho):not(.b1-switch-wrap):not(.b1l__unid):not(.b1l__dica):not(.b1l__conta):not(.b1l__dica-data):not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { flex: 1 1 0; min-width: 0; width: 100% !important; height: auto !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; overflow: visible !important; }
+.b1l__ctl > :is(div, label):not([hidden]):not(.hidden):not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { display: flex !important; align-items: center; justify-content: flex-end; gap: 6px; }
+.b1l__ctl > :is(div, label) > :is(svg, button, span):not(#mj#mj#mj#mj#mj#mj#mj#mj#mj), .b1l__ctl > svg:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { position: static !important; transform: none !important; flex: none; margin: 0 !important; }
+.b1l__ctl > :is(div, label) > :is(button, span):not(.b1l__botao):not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { width: auto !important; height: auto !important; min-width: 0 !important; min-height: 0 !important; padding: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; font-size: var(--b1l-letra) !important; font-weight: 400 !important; color: var(--b1l-secundario) !important; }
+.b1l__ctl svg:not(.b1l__seta):not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { flex: none; width: 18px !important; height: 18px !important; color: var(--b1l-seta) !important; }
+.b1l.is-leitura .b1l__ctl :is(input, output, textarea, select):not(#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj), .b1l__ctl :is(input, textarea, select):disabled:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj) { color: var(--b1l-valor) !important; -webkit-text-fill-color: var(--b1l-valor); opacity: 1 !important; }
+
+/* Valor de escolha (`B1ValorEscolha`): o valor quebra como os outros; a setinha › fica ao lado, no lugar dela. */
+.b1l__embrulho { display: flex; flex: 1 1 0; min-width: 0; justify-content: flex-end; align-self: stretch; }
+.b1l__escolha { display: flex; flex: 0 1 auto; align-items: center; align-self: stretch; justify-content: flex-end; gap: 0; min-width: 0; max-width: 100%; }
+.b1l__escolha > .b1l__seta { margin-left: calc(var(--b1l-seta-espaco) - var(--b1l-seta-largura)); }
+/* A ação de texto à direita ("Adicionar"): azul, 14 px, sem setinha. */
+.b1l__botao.is-acao .b1l__texto { font-size: var(--b1l-acao-letra); color: var(--b1l-acao); }
+.b1l .b1l__botao:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { flex: 0 1 auto; display: block !important; min-width: 0 !important; width: auto !important; max-width: 100% !important; height: auto !important; min-height: var(--b1l-letra-altura) !important; margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; font: inherit !important; letter-spacing: inherit !important; color: var(--b1l-valor) !important; text-align: right !important; text-transform: none !important; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.b1l .b1l__botao:disabled:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { color: var(--b1l-valor) !important; cursor: default; opacity: 1 !important; }
+
+/* A UNIDADE do número decimal ("kg", "ha"): ao lado do valor, separada dele, na cor do valor. Quem a põe é a linha
+   (tira do nome do campo). "%" vai colado no número. */
+.b1l__unid { flex: none; margin-left: -1px; font-size: var(--b1l-letra); line-height: var(--b1l-letra-altura); letter-spacing: var(--b1l-letra-espaco); color: var(--b1l-valor); white-space: nowrap; }
+.b1l__unid.is-colada { margin-left: -6px; }
+
+/* Valor digitado: caixa de digitar só tem uma linha; fora da digitação aparece o "espelho", que quebra como os outros. */
+.b1l__espelho { flex: 0 1 auto; cursor: text; color: var(--b1l-valor); }
+.b1l.tem-espelho:focus-within .b1l__espelho { display: none; }
+.b1l.tem-espelho:not(:focus-within) .b1l__ctl :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), output):not(#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj) { position: absolute !important; flex: none !important; width: 1px !important; min-width: 0 !important; height: 1px !important; min-height: 0 !important; opacity: 0 !important; pointer-events: none !important; }
+.b1l.tem-espelho:not(:focus-within) .b1l__ctl > :is(div, label):not(#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj) { flex: 0 0 auto; width: auto !important; }
+
+/* Chave, data e hora: o controle tem a largura dele e o nome fica com o resto da linha. */
+.b1l:is(.b1l--chave, .b1l--data) .b1l__rot:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { flex: 1 1 0; max-width: none; }
+.b1l:is(.b1l--chave, .b1l--data) .b1l__ctl { flex: 0 0 auto; min-width: 0; max-width: none; }
+.b1l--data .b1l__ctl > :is(div, label):not(#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj) { flex: 0 0 auto; width: auto !important; }
+.b1l--data .b1l__ctl input:not([type="hidden"]):not(#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj) { flex: none; width: 10.5ch !important; }
+.b1l--data .b1l__ctl input:is([type="time"], [type="date"], [type="month"], [type="datetime-local"]):not(#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj) { width: auto !important; }
+/* Data e hora mostram só o valor (sem setinha e sem símbolo): tocar na linha abre o calendário. */
+.b1l--data .b1l__ctl :is(svg, button:has(> svg):not(.b1l__botao)):not(#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj) { display: none !important; }
+/* Data e hora sem valor dizem "Selecionar": o texto fica por cima da caixa (que continua lá, recebendo o toque) e
+   some quando a pessoa entra na caixa para digitar — aí aparece o formato "dd/mm/aaaa". */
+.b1l--data .b1l__dica-data { position: absolute; top: 50%; right: 0; transform: translateY(-50%); white-space: nowrap; pointer-events: none; }
+.b1l--data.is-data-vazia:focus-within .b1l__dica-data { display: none; }
+.b1l--data.is-data-vazia:not(:focus-within) .b1l__ctl input:not([type="hidden"]):not(#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj) { opacity: 0 !important; }
+.b1l__ctl .b1-switch-wrap { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+/* O interruptor (a peça única `ChaveDoSistema`) no celular: 62 × 28, botão 36 × 24 a 2 px da borda, verde ligado e
+   cinza desligado. Vale em toda tela do celular, dentro e fora da linha (no app do iPhone a chave é a do sistema). */
+@media (max-width: 639px) {
+  button.mk-chave:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { --mk-toggle-w: var(--b1l-chave-largura); --mk-toggle-h: var(--b1l-chave-altura); --mk-toggle-bola-w: var(--b1l-chave-bola); --mk-toggle-track: var(--b1l-chave-desligada); }
+  button.mk-chave[aria-checked="true"]:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { --mk-toggle-track: var(--b1l-acento); }
+  button.mk-chave:active:not(:disabled):not([aria-readonly="true"]):not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { --mk-toggle-bola-w: calc(var(--b1l-chave-bola) + 4px); }
+}
+
+/* Observações é o último campo do cartão (a linha marca o bloco dela; a ordem dos campos da tela não muda). */
+[data-b1-cartao] > [data-b1-no-fim] { order: 1; }
+
+/* Texto longo (Observações): o nome em cima e o texto embaixo, na largura do cartão. Cresce sozinho com o texto,
+   sem caixa nem borda; o texto é preto e guarda as quebras de linha; o contador fica embaixo, à direita. */
+.b1l--longo { flex-direction: column; align-items: stretch; gap: 6px; }
+.b1l--longo .b1l__rot:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { flex: none; min-width: 0; max-width: none; }
+.b1l--longo .b1l__ctl { flex: none; min-width: 0; max-width: none; margin-left: 0; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 4px; }
+.b1l--longo .b1l__ctl textarea:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj) { flex: none; min-height: var(--b1l-longo-minimo) !important; line-height: var(--b1l-longo-altura) !important; text-align: left !important; white-space: pre-wrap; resize: none; overflow: hidden; color: var(--b1l-rotulo) !important; }
+.b1l--longo .b1l__dica { position: absolute; top: 0; left: 0; line-height: var(--b1l-longo-altura); color: var(--b1l-vazio); pointer-events: none; }
+.b1l__conta { align-self: flex-end; font-size: var(--b1l-nota-letra); line-height: var(--b1l-nota-altura); letter-spacing: var(--b1l-nota-espaco); color: var(--b1l-secundario); font-variant-numeric: tabular-nums; }
+.b1l__conta { text-align: right; }
+/* O nome em cima e, à direita dele, a ação "Recolher" (azul, 14 px). Recolhida, a linha fica só com o nome, a
+   contagem do que já foi escrito embaixo dele e "Expandir"; tocar em qualquer lugar dela abre de novo. */
+.b1l__cabeca { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--b1l-entre-nome-valor); min-width: 0; }
+.b1l .b1l__cabeca .b1l__rot:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj) { flex: 1 1 auto; min-width: 0; max-width: none; }
+.b1l .b1l__recolher:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { flex: none; width: auto !important; height: auto !important; min-width: 0 !important; min-height: 0 !important; margin: calc(-1 * var(--b1l-linha-respiro)) calc(-1 * var(--b1l-recuo)) calc(-1 * var(--b1l-linha-respiro)) 0 !important; padding: var(--b1l-linha-respiro) var(--b1l-recuo) var(--b1l-linha-respiro) var(--b1l-entre-nome-valor) !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; font: inherit !important; font-size: var(--b1l-acao-letra) !important; line-height: var(--b1l-letra-altura) !important; font-weight: 400 !important; letter-spacing: var(--b1l-letra-espaco) !important; color: var(--b1l-acao) !important; text-transform: none !important; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.b1l .b1l__recolher:active:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { opacity: 0.5; }
+.b1l--longo .b1l__cabeca .b1l__alerta { flex: none; align-self: center; }
+.b1l--longo.is-recolhido { justify-content: center; cursor: pointer; }
+.b1l--longo.is-recolhido:active { background: var(--b1l-toque); }
+.b1l--longo.is-recolhido .b1l__ctl { display: none; }
+
+/* Linha de item (nome + detalhe à esquerda, número à direita): o nome fica com o espaço. */
+.b1l--item .b1l__rot:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { flex: 1 1 0; min-width: 0; max-width: none; }
+.b1l--item :is(.b1l__ctl, .b1l__val) { flex: 0 1 auto; min-width: 0; max-width: 46%; }
+
+/* 3.4 Embaixo da linha: a mensagem de erro (só quando explica algo) e a nota. */
+.b1l__msg:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { display: block; margin: -8px 0 0 !important; padding: 0 var(--b1l-recuo) 12px !important; font-family: var(--b1l-fonte) !important; font-size: var(--b1l-nota-letra) !important; line-height: var(--b1l-nota-altura) !important; font-weight: 400 !important; letter-spacing: var(--b1l-nota-espaco) !important; color: var(--b1l-erro) !important; text-align: left; text-transform: none !important; }
+.b1l__msg.is-so-leitor:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { position: absolute !important; width: 1px; height: 1px; margin: -1px !important; padding: 0 !important; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+.b1l__nota:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { display: block; margin: -8px 0 0 !important; padding: 0 var(--b1l-recuo) 12px !important; font-family: var(--b1l-fonte) !important; border: 0 !important; background: transparent !important; font-size: var(--b1l-nota-letra) !important; line-height: var(--b1l-nota-altura) !important; font-weight: 400 !important; letter-spacing: var(--b1l-nota-espaco) !important; color: var(--b1l-secundario) !important; text-align: left; text-transform: none !important; }
+.b1l__nota :is(p, span, div):not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { margin: 0 !important; padding: 0 !important; font-size: inherit !important; line-height: inherit !important; color: inherit; }
+.b1l-aviso { display: flex; align-items: flex-start; gap: 6px; margin: 0 0 var(--b1l-entre-cartoes); padding: 0 var(--b1l-recuo); color: var(--b1l-secundario); font-family: var(--b1l-fonte); font-size: var(--b1l-nota-letra); line-height: var(--b1l-nota-altura); letter-spacing: var(--b1l-nota-espaco); }
+.b1l-aviso svg { flex: none; margin-top: 1px; color: var(--b1l-aviso); }
+.b1l-aviso.is-erro svg { color: var(--b1l-erro); }
+.b1l-aviso.is-nota svg { display: none; }
+.b1l-aviso__txt { flex: 1; min-width: 0; }
+.b1l-aviso :is(p, span, strong, b, a):not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { margin: 0 !important; font-size: inherit !important; line-height: inherit !important; color: inherit; }
+.b1l-aviso :is(strong, b):not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { font-weight: 600 !important; }
+
+/* 3.4b Peças que acompanham a linha: título com ação, linha de ação, caixa de marcar, "X de total", texto de apoio. */
+.b1l-secao--acao:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.b1l-secao--acao > :is(button, a):not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { flex: none; width: auto !important; height: auto !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; font-family: var(--b1l-fonte) !important; font-size: var(--b1l-acao-letra) !important; line-height: var(--b1l-secao-altura) !important; font-weight: 400 !important; letter-spacing: var(--b1l-secao-espaco) !important; color: var(--b1l-acao) !important; text-transform: none !important; text-decoration: none !important; cursor: pointer; }
+.b1l-secao--acao > :is(button, a).is-erro:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { color: var(--b1l-erro) !important; }
+.b1l-secao--acao > :is(button, a):disabled:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { color: var(--b1l-vazio) !important; cursor: default; }
+.b1l--acao { justify-content: flex-start; gap: 8px; color: var(--b1l-acao); }
+.b1l--acao.is-erro { color: var(--b1l-erro); }
+.b1l--acao:disabled { color: var(--b1l-vazio); }
+.b1l--acao svg { flex: none; }
+/* Linha de ação sozinha (fora de um cartão): ela mesma é um cartão de uma linha. */
+.b1l--acao:not(.b1l-grupo *):not([data-b1-cartao] *) { margin: 0 0 var(--b1l-entre-cartoes); overflow: hidden; border-radius: var(--b1l-canto); background: var(--b1l-fundo-cartao); box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.03); }
+.b1l .b1l__marca:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { flex: none; appearance: none; -webkit-appearance: none; width: 24px !important; height: 24px !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; border: 1.5px solid var(--b1l-seta) !important; border-radius: 6px !important; background: transparent center / 16px 16px no-repeat !important; box-shadow: none !important; cursor: pointer; }
+.b1l .b1l__marca:checked:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { border-color: var(--b1l-acento) !important; background-color: var(--b1l-acento) !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") !important; }
+.b1l.is-fora .b1l__rot:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj) { color: var(--b1l-secundario) !important; }
+.b1l__com-total { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
+.b1l__com-total input:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj) { flex: none; width: 5ch !important; }
+.b1l__total { flex: none; white-space: nowrap; color: var(--b1l-secundario); }
+.b1l__sob { padding: 0 var(--b1l-recuo) 10px; }
+.b1l-apoio:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { display: block; margin: 0 0 var(--b1l-entre-cartoes) !important; padding: 0 var(--b1l-recuo) !important; border: 0 !important; background: transparent !important; font-family: var(--b1l-fonte) !important; font-size: var(--b1l-nota-letra) !important; line-height: var(--b1l-nota-altura) !important; font-weight: 400 !important; letter-spacing: var(--b1l-nota-espaco) !important; color: var(--b1l-secundario) !important; text-align: left; text-transform: none !important; }
+.b1l-apoio.is-alerta:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { color: var(--b1l-erro) !important; }
+/* A nota DENTRO do cartão: sem margem própria, 12 px embaixo; a primeira coisa do cartão ganha 12 px em cima; logo
+   depois de uma linha, sobe para perto dela (como a nota da própria linha). */
+:is(.b1l-grupo, [data-b1-cartao], [data-b1-trilho]) > .b1l-apoio:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { margin: 0 !important; padding-bottom: 12px !important; }
+:is(.b1l-grupo, [data-b1-cartao]) > .b1l-apoio:first-child:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { padding-top: 12px !important; }
+:is(.b1l-grupo, [data-b1-cartao], [data-b1-trilho]) > .b1l + .b1l-apoio:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj) { margin-top: -8px !important; }
+/* A explicação de um cartão fica 8 px abaixo dele (e não aos 30 px de entre cartões). */
+:is(.b1l-grupo, [data-b1-cartao], .b1l--acao) + :is(.b1l-aviso, .b1l-apoio):not(#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj) { margin-top: calc(var(--b1l-nota-acima) - var(--b1l-entre-cartoes)) !important; }
+/* Duas colunas de linhas no mesmo cartão (ex.: os 12 meses): a divisória corre inteira e um fio separa as colunas. */
+.b1l-grupo--2 > .b1l:nth-child(odd)::before { right: 0; }
+.b1l-grupo--2 > .b1l:nth-child(even)::before { left: 0; }
+
+/* Bloco de conteúdo no cartão (miniaturas de fotos, uma prévia): não é campo; só leva o recuo do cartão. */
+.b1l-conteudo:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj) { box-sizing: border-box !important; margin: 0 !important; padding: var(--b1l-linha-respiro) var(--b1l-recuo) !important; }
+/* Logo depois de uma linha (as miniaturas embaixo de "Fotos"): o respiro de cima já é o da linha. */
+.b1l + .b1l-conteudo:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj) { padding-top: 0 !important; }
+/* O que não é linha, dentro do cartão do modelo (texto, botão, lista), fica na mesma margem da linha. */
+.b1l-grupo > :not(.b1l):not(.b1l__msg):not(.b1l__nota):not(.b1l__sob):not(.b1l-apoio):not(.b1l-secao):not([data-b1-trilho]):not([data-b1-cartao]):not(input):not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { box-sizing: border-box !important; margin-left: 0 !important; margin-right: 0 !important; padding-left: var(--b1l-recuo) !important; padding-right: var(--b1l-recuo) !important; }
+.b1l-grupo > :not(.b1l):not([data-b1-trilho]):not(input):first-child:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { padding-top: 12px !important; }
+.b1l-grupo > :not(.b1l):not(.b1l__msg):not(.b1l__nota):not([data-b1-trilho]):not(input):last-child:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { padding-bottom: 12px !important; }
+
+/* 3.5 O LUGAR da linha (celular). A linha marca onde está (`src/lib/base1/lugarDaLinha.js`) e o desenho sai pelas
+   marcas, igual em toda tela: a tela rola com 16 px de borda; o que fica entre a tela e o cartão não desenha nada;
+   o cartão é branco de canto grande; o que fica entre o cartão e a linha só empilha. */
+@media (max-width: 639px) {
+  [data-b1-tela]:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { padding: 16px var(--b1l-borda) calc(28px + env(safe-area-inset-bottom, 0px)) !important; gap: 0 !important; font-family: var(--b1l-fonte) !important; border: 0 !important; border-radius: 0 !important; background: var(--b1l-fundo-tela) !important; box-shadow: none !important; scrollbar-gutter: auto !important; scrollbar-width: none; }
+  [data-b1-tela]:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj)::-webkit-scrollbar { display: none; }
+  [data-b1-acima]:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { margin-left: 0 !important; margin-right: 0 !important; padding-left: 0 !important; padding-right: 0 !important; border-left: 0 !important; border-right: 0 !important; scrollbar-gutter: auto !important; scrollbar-width: none; }
+  [data-b1-acima]:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj)::-webkit-scrollbar { display: none; }
+  [data-b1-fora]:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { width: auto !important; max-width: none !important; min-width: 0 !important; margin-left: 0 !important; margin-right: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; gap: 0 !important; }
+  :is([data-b1-cartao], [data-b1-trilho]):not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { width: auto !important; max-width: none !important; min-width: 0 !important; height: auto !important; padding: 0 !important; border: 0 !important; gap: 0 !important; grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: none !important; grid-auto-rows: auto !important; flex-direction: column !important; flex-wrap: nowrap !important; align-items: stretch !important; }
+  [data-b1-trilho]:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { margin: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; overflow: visible !important; }
+  [data-b1-cartao]:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { margin: 0 0 var(--b1l-entre-cartoes) !important; overflow: hidden !important; border-radius: var(--b1l-canto) !important; background: var(--b1l-fundo-cartao) !important; box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.03) !important; }
+  [data-b1-cartao] [data-b1-cartao]:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { margin: 0 !important; border-radius: 0 !important; box-shadow: none !important; overflow: visible !important; }
+  :is([data-b1-cartao], [data-b1-trilho]) > *:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { grid-column: 1 / -1 !important; min-width: 0 !important; max-width: 100% !important; }
+  /* Duas colunas dentro do cartão (quem pede é a tela, com `data-b1-colunas="2"` no bloco dos campos). */
+  [data-b1-trilho][data-b1-colunas="2"]:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj) { display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; }
+  [data-b1-trilho][data-b1-colunas="2"] > *:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj) { grid-column: auto !important; }
+  [data-b1-trilho][data-b1-colunas="2"] > :nth-child(odd):not(#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj) { box-shadow: 1px 0 0 var(--b1l-divisoria) !important; }
+  [data-b1-colunas="2"] > :nth-child(odd) .b1l::before { right: 0; }
+  [data-b1-colunas="2"] > :nth-child(even) .b1l::before { left: 0; }
+  /* O que não é linha, dentro do cartão (texto, botão, lista), fica na mesma margem da linha. */
+  :is([data-b1-cartao], [data-b1-trilho]) > :not([data-b1-trilho]):not([data-b1-cartao]):not(.b1l):not(.b1l__msg):not(.b1l__nota):not(.b1l-secao):not(input):not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { box-sizing: border-box !important; margin-left: 0 !important; margin-right: 0 !important; padding-left: var(--b1l-recuo) !important; padding-right: var(--b1l-recuo) !important; }
+  /* Filho vazio (lugar de mensagem sem mensagem) não vira faixa em branco. */
+  :is([data-b1-cartao], [data-b1-trilho]) > :is(div, p, span):empty:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { display: none !important; }
+}
+@media (max-width: 639px) and (prefers-contrast: more) { [data-b1-cartao] { box-shadow: 0 0 0 1px var(--b1l-divisoria) !important; } }
+
+/* ── 4. Menu de escolha: colado na linha, ✓ à esquerda, "Pesquisar" no topo ────────────────────────────────────── */
+.b1l-menu-fundo { position: fixed; inset: 0; z-index: 200; background: var(--b1l-veu); animation: b1l-veu 0.18s ease-out; }
+.b1l-menu { position: fixed; width: min(264px, calc(100vw - 32px)); padding: 8px 0; font-family: var(--b1l-fonte); overflow-y: auto; overscroll-behavior: contain; border-radius: var(--b1l-canto); background: var(--b1l-fundo-cartao); color: var(--b1l-rotulo); box-shadow: var(--b1l-sombra-menu); animation: b1l-menu 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.15); }
+[data-tema="escuro"] .b1l-menu { background: rgb(44, 44, 46); }
+.b1l-menu__busca { position: sticky; top: -8px; z-index: 1; display: flex; align-items: center; gap: 8px; width: 100%; margin: -8px 0 4px; padding: 15px var(--b1l-recuo) 12px 18px; border: 0; background: var(--b1l-fundo-cartao); color: var(--b1l-secundario); font: inherit; font-size: var(--b1l-letra); letter-spacing: var(--b1l-letra-espaco); text-align: left; box-shadow: inset 0 -1px 0 var(--b1l-divisoria); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+[data-tema="escuro"] .b1l-menu__busca { background: rgb(44, 44, 46); }
+.b1l-menu__item { display: flex; align-items: center; gap: 4px; width: 100%; min-height: 42px; padding: 6px 20px 6px 14px; border: 0; background: transparent; color: inherit; text-align: left; font: inherit; letter-spacing: var(--b1l-letra-espaco); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.b1l-menu__busca:active, .b1l-menu__item:active { background: var(--b1l-toque); }
+.b1l-menu__check { flex: none; display: grid; place-items: center; width: 26px; }
+.b1l-menu__nome { flex: 1; min-width: 0; font-size: var(--b1l-letra); line-height: var(--b1l-letra-altura); }
+.b1l-menu__vazio { padding: var(--b1l-recuo); color: var(--b1l-secundario); font-size: var(--b1l-secao-letra); }
+/* "Limpar seleção" (campo opcional com valor): a primeira opção, na cor de ação. */
+.b1l-menu__limpar { color: var(--b1l-acao); }
+@keyframes b1l-menu { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: scale(1); } }
+@keyframes b1l-veu { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .b1l-menu, .b1l-menu-fundo { animation: none; } }
+
+/* ── 5. Lista em folha: título no meio, pesquisa em cápsula, cartão com as opções e o ✓ na escolhida ──────────── */
+.mk-sheet:has(.b1l-folha):not(#mj#mj#mj#mj#mj#mj#mj), .mk-sheet:has(.b1l-folha) :is(.mk-sheet__head, .mk-sheet__body):not(#mj#mj#mj#mj#mj#mj#mj) { background: var(--b1l-fundo-tela) !important; }
+.mk-sheet:has(.b1l-folha) .mk-sheet__body:not(#mj#mj#mj#mj#mj#mj#mj) { padding-left: 0 !important; padding-right: 0 !important; }
+.mk-sheet:has(.b1l-folha) .mk-sheet__title:not(#mj#mj#mj#mj#mj#mj#mj) { color: var(--b1l-rotulo) !important; font-size: var(--b1l-letra); font-weight: 600; letter-spacing: var(--b1l-letra-espaco); }
+.b1l-folha { display: flex; flex-direction: column; gap: var(--b1l-entre-grupos); padding: 6px var(--b1l-borda) 28px; font-family: var(--b1l-fonte); }
+.b1l-busca { display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 var(--b1l-recuo); border-radius: 23px; background: var(--b1l-fundo-cartao); box-shadow: var(--b1l-sombra); color: var(--b1l-rotulo); }
+.b1l-busca input:not(#mj#mj#mj#mj#mj#mj#mj) { flex: 1; min-width: 0; height: 34px; padding: 0 !important; border: 0 !important; outline: 0 !important; box-shadow: none !important; border-radius: 0 !important; background: transparent !important; color: var(--b1l-rotulo); font-size: var(--b1l-letra); letter-spacing: var(--b1l-letra-espaco); }
+.b1l-busca input::placeholder { color: var(--b1l-vazio); }
+.b1l-busca button { flex: none; display: grid; place-items: center; width: 18px; height: 18px; border: 0; border-radius: 50%; background: var(--b1l-secundario); color: var(--b1l-fundo-tela); cursor: pointer; }
+.b1l--opcao { height: auto; min-height: var(--b1l-linha); padding-top: 8px; padding-bottom: 8px; }
+.b1l__txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+/* Na lista o nome da opção usa a linha inteira (a divisão nome/valor é só da linha de campo). */
+.b1l .b1l__txt .b1l__rot:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj) { flex: none; min-width: 0; max-width: none; }
+.b1l__check { flex: none; color: var(--b1l-acento); }
+.b1l.b1l--limpar .b1l__txt .b1l__rot:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj) { color: var(--b1l-acao) !important; }
+.b1l-vazio { padding: 28px var(--b1l-recuo); text-align: center; color: var(--b1l-secundario); font-size: var(--b1l-letra); }
+.b1l-folha > .b1l-grupo { margin-bottom: 0; }
+
+/* ── 6. Listas e menus antigos do motor (celular), no desenho da lista e do menu do modelo ────────────────────── */
+@media (max-width: 639px) {
+  /* A lista de escolha do motor (folha): fundo, pesquisa em cápsula, cartão de canto grande e ✓ na escolhida. */
+  .mk-sheet:has(.mgs__lista):not(#mj#mj#mj#mj#mj#mj#mj), .mk-sheet:has(.mgs__lista) :is(.mk-sheet__head, .mk-sheet__body):not(#mj#mj#mj#mj#mj#mj#mj) { background: var(--b1l-fundo-tela) !important; }
+  .mk-sheet:has(.mgs__lista) .mk-sheet__title:not(#mj#mj#mj#mj#mj#mj#mj) { color: var(--b1l-rotulo) !important; font-size: var(--b1l-letra); font-weight: 600; letter-spacing: var(--b1l-letra-espaco); }
+  .mk-sheet .mgs__busca:not(#mj#mj#mj#mj#mj#mj#mj) { height: 46px !important; margin: 6px var(--b1l-borda) 22px !important; padding: 0 var(--b1l-recuo) !important; border: 0 !important; border-radius: 23px !important; background: var(--b1l-fundo-cartao) !important; box-shadow: var(--b1l-sombra) !important; color: var(--b1l-rotulo) !important; }
+  .mk-sheet .mgs__busca input:not(#mj#mj#mj#mj#mj#mj#mj) { height: 34px !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; font-size: var(--b1l-letra) !important; letter-spacing: var(--b1l-letra-espaco); color: var(--b1l-rotulo) !important; background: transparent !important; }
+  .mk-sheet .mgs__busca input::placeholder { color: var(--b1l-vazio) !important; font-size: var(--b1l-letra) !important; }
+  .mk-sheet .mgs__busca .mk-pill__icon:not(#mj#mj#mj#mj#mj#mj#mj) { color: var(--b1l-rotulo) !important; }
+  .mk-sheet .mgs__lista:not(#mj#mj#mj#mj#mj#mj#mj) { margin: 0 var(--b1l-borda) 28px !important; border-radius: var(--b1l-canto) !important; background: var(--b1l-fundo-cartao) !important; box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.03) !important; overflow: hidden; }
+  .mk-sheet .mgs__op:not(#mj#mj#mj#mj#mj#mj#mj) { position: relative; min-height: var(--b1l-linha) !important; padding: 8px var(--b1l-recuo) !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; font-size: var(--b1l-letra) !important; line-height: var(--b1l-letra-altura) !important; font-weight: 400 !important; letter-spacing: var(--b1l-letra-espaco); color: var(--b1l-rotulo) !important; }
+  .mk-sheet .mgs__lista .mgs__op + .mgs__op:not(#mj#mj#mj#mj#mj#mj#mj)::before { content: ""; position: absolute; top: 0; left: var(--b1l-recuo); right: var(--b1l-recuo); height: 1px; background: var(--b1l-divisoria); }
+  .mk-sheet .mgs__op:active:not(#mj#mj#mj#mj#mj#mj#mj) { background: var(--b1l-toque) !important; }
+  .mk-sheet .mgs__op[aria-selected="true"]:not(#mj#mj#mj#mj#mj#mj#mj) { font-weight: 400 !important; }
+  .mk-sheet .mgs__op:not(#mj#mj#mj#mj#mj#mj#mj) { display: flex !important; align-items: center; justify-content: space-between; gap: 10px; text-align: left; text-transform: none !important; }
+  .mk-sheet .mgs__op svg:not(#mj#mj#mj#mj#mj#mj#mj) { flex: none; width: 20px; height: 20px; color: var(--b1l-acento) !important; }
+  .mk-sheet .mgs__label:not(#mj#mj#mj#mj#mj#mj#mj) { text-transform: none !important; }
+
+  /* O menu preso ao campo (lista curta): cartão de canto grande, ✓ à esquerda, sem divisórias. */
+  .mk-menu-preso:not(#mj#mj#mj#mj#mj#mj#mj) { padding: 8px 0 !important; border: 0 !important; border-radius: var(--b1l-canto) !important; background: var(--b1l-fundo-cartao) !important; box-shadow: var(--b1l-sombra-menu) !important; min-width: 220px; }
+  .mk-menu-preso .mg-b1-menuitem:not(#mj#mj#mj#mj#mj#mj#mj) { min-height: 42px !important; padding: 6px 20px 6px 14px !important; gap: 8px !important; border-radius: 0 !important; font-size: var(--b1l-letra) !important; line-height: var(--b1l-letra-altura) !important; font-weight: 400 !important; letter-spacing: var(--b1l-letra-espaco); color: var(--b1l-rotulo) !important; background: transparent !important; }
+  .mk-menu-preso .mg-b1-menuitem:not(#mj#mj#mj#mj#mj#mj#mj), .mk-menu-preso .mg-b1-menuitem:not(#mj#mj#mj#mj#mj#mj#mj)::before, .mk-menu-preso .mg-b1-menuitem:not(#mj#mj#mj#mj#mj#mj#mj)::after { border: 0 !important; box-shadow: none !important; }
+  .mk-menu-preso .mg-b1-menuitem:active:not(#mj#mj#mj#mj#mj#mj#mj) { background: var(--b1l-toque) !important; }
+}
+
+
+/* ── 7. Listas e menus do sistema inteiro, no mesmo modelo (celular) ───────────────────────────────────────────
+   A referência é a lista do "Adicionar máquina": pesquisa em cápsula, cartão de canto 26, linha de 52 px, letra
+   17/22 normal, divisória com recuo. Marcar várias: caixa quadrada à direita, verde quando marcada. */
+.b1l__caixa { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border: 1.5px solid var(--b1l-seta); border-radius: 6px; background: transparent; color: #fff; }
+.b1l__caixa.is-on { border-color: var(--b1l-acento); background: var(--b1l-acento); }
+.b1l--opcao.is-desativada { opacity: 0.45; }
+.b1l-busca .b1l-busca__novo { width: 30px; height: 30px; margin-right: -6px; background: transparent; color: var(--b1l-rotulo); }
+.b1l-nota { margin: -14px 0 18px; padding: 0 var(--b1l-recuo); font-size: var(--b1l-nota-letra); line-height: var(--b1l-nota-altura); color: var(--b1l-secundario); }
+.b1l-filtros { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; padding: 0; }
+.b1l-folha > .b1l-secao { margin: 0 0 var(--b1l-secao-abaixo); padding: 0 var(--b1l-recuo); }
+
+@media (max-width: 639px) {
+  /* Folhas de filtro, ordem e colunas (listas antigas do motor): mesma pesquisa, mesmo cartão, mesma linha. */
+  .mk-sheet:has(.b1-fr-sheet, .mk-sel-lista, .mk-map-multi-options):not(#mj#mj#mj#mj#mj#mj#mj), .mk-sheet:has(.b1-fr-sheet, .mk-sel-lista, .mk-map-multi-options) :is(.mk-sheet__head, .mk-sheet__body):not(#mj#mj#mj#mj#mj#mj#mj) { background: var(--b1l-fundo-tela) !important; }
+  .mk-sheet .mk-sel-lista:not(#mj#mj#mj#mj#mj#mj#mj) { margin: 0 calc(var(--b1l-borda) - 2px) 28px !important; padding: 0 !important; border: 0 !important; border-radius: var(--b1l-canto) !important; background: var(--b1l-fundo-cartao) !important; box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.03) !important; overflow: hidden; }
+  .mk-sheet .mk-sel-lista :is(.mk-sel-op, .b1-fr-nav-linha > .mk-sel-op):not(#mj#mj#mj#mj#mj#mj#mj) { position: relative; display: flex !important; align-items: center; gap: 12px; width: 100%; min-height: var(--b1l-linha) !important; padding: 8px var(--b1l-recuo) !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; font-size: var(--b1l-letra) !important; line-height: var(--b1l-letra-altura) !important; font-weight: 400 !important; letter-spacing: var(--b1l-letra-espaco) !important; color: var(--b1l-rotulo) !important; text-align: left; text-transform: none !important; }
+  .mk-sheet .mk-sel-lista .mk-sel-op :is(.b1-fr-op__txt, .mk-sel-op__txt, .mk-sel-op__label):not(#mj#mj#mj#mj#mj#mj#mj) { flex: 1; min-width: 0; font-size: var(--b1l-letra) !important; line-height: var(--b1l-letra-altura) !important; font-weight: 400 !important; letter-spacing: var(--b1l-letra-espaco) !important; color: var(--b1l-rotulo) !important; text-transform: none !important; }
+  .mk-sheet .mk-sel-lista > :is(.mk-sel-op, .b1-fr-nav-linha) + :is(.mk-sel-op, .b1-fr-nav-linha):not(#mj#mj#mj#mj#mj#mj#mj) { border-top: 0 !important; }
+  .mk-sheet .mk-sel-lista > :is(.mk-sel-op, .b1-fr-nav-linha):not(#mj#mj#mj#mj#mj#mj#mj) { position: relative; }
+  .mk-sheet .mk-sel-lista > :is(.mk-sel-op, .b1-fr-nav-linha) + :is(.mk-sel-op, .b1-fr-nav-linha)::before { content: ""; position: absolute; top: 0; left: var(--b1l-recuo); right: var(--b1l-recuo); height: 1px; background: var(--b1l-divisoria); pointer-events: none; }
+  .mk-sheet .mk-sel-lista .mk-sel-op:active:not(#mj#mj#mj#mj#mj#mj#mj) { background: var(--b1l-toque) !important; }
+  .mk-sheet .mk-sel-lista :is(.b1-fr-op__n, .b1-fr-nav__val):not(#mj#mj#mj#mj#mj#mj#mj) { flex: none; font-size: var(--b1l-letra) !important; font-weight: 400 !important; color: var(--b1l-secundario) !important; }
+  /* A caixa de marcar: quadrada, à direita, verde quando marcada. */
+  .mk-sheet .mk-sel-lista .b1-fr-box:not(#mj#mj#mj#mj#mj#mj#mj) { order: 9; flex: none; width: 24px !important; height: 24px !important; margin: 0 !important; border: 1.5px solid var(--b1l-seta) !important; border-radius: 6px !important; background: transparent !important; color: transparent !important; box-shadow: none !important; }
+  .mk-sheet .mk-sel-lista .b1-fr-box svg:not(#mj#mj#mj#mj#mj#mj#mj) { width: 14px; height: 14px; }
+  .mk-sheet .mk-sel-lista :is([aria-selected="true"], .is-on, .b1-fr-op--todos:has(.b1-fr-box)) > .b1-fr-box:not(#mj#mj#mj#mj#mj#mj#mj) { }
+  .mk-sheet .mk-sel-lista [aria-selected="true"] > .b1-fr-box:not(#mj#mj#mj#mj#mj#mj#mj) { border-color: var(--b1l-acento) !important; background: var(--b1l-acento) !important; color: #fff !important; }
+  /* A pesquisa das folhas antigas (`.b1-pq`): a mesma cápsula. */
+  .mk-sheet :is(.b1-pq, .b1-fr-campos > .b1-pq):not(#mj#mj#mj#mj#mj#mj#mj) { display: flex; align-items: center; gap: 8px; height: 46px !important; margin: 6px calc(var(--b1l-borda) - 2px) 22px !important; padding: 0 var(--b1l-recuo) !important; border: 0 !important; border-radius: 23px !important; background: var(--b1l-fundo-cartao) !important; box-shadow: var(--b1l-sombra) !important; }
+  .mk-sheet .b1-fr-campos:not(#mj#mj#mj#mj#mj#mj#mj) { padding: 0 !important; margin: 0 !important; border: 0 !important; background: transparent !important; }
+  .mk-sheet .b1-pq .b1-pq__in:not(#mj#mj#mj#mj#mj#mj#mj) { flex: 1; min-width: 0; height: 34px !important; padding: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; font-size: var(--b1l-letra) !important; letter-spacing: var(--b1l-letra-espaco); color: var(--b1l-rotulo) !important; text-transform: none !important; }
+  .mk-sheet .b1-pq .b1-pq__in::placeholder { color: var(--b1l-vazio) !important; font-size: var(--b1l-letra) !important; text-transform: none !important; }
+  /* Marcar várias (lista antiga de marcar): mesma linha e mesma caixa. */
+  .mk-sheet .mk-map-multi-options:not(#mj#mj#mj#mj#mj#mj#mj) { margin: 0 calc(var(--b1l-borda) - 2px) 28px !important; padding: 0 !important; border-radius: var(--b1l-canto) !important; background: var(--b1l-fundo-cartao) !important; overflow: hidden; }
+  .mk-sheet .mk-map-multi-options > label:not(#mj#mj#mj#mj#mj#mj#mj) { display: flex !important; align-items: center; justify-content: space-between; gap: 12px; min-height: var(--b1l-linha) !important; padding: 8px var(--b1l-recuo) !important; border: 0 !important; font-size: var(--b1l-letra) !important; line-height: var(--b1l-letra-altura) !important; font-weight: 400 !important; letter-spacing: var(--b1l-letra-espaco); color: var(--b1l-rotulo) !important; text-transform: none !important; }
+  .mk-sheet .mk-map-multi-options > label + label:not(#mj#mj#mj#mj#mj#mj#mj) { box-shadow: inset 0 1px 0 var(--b1l-divisoria) !important; }
+  .mk-sheet .mk-map-multi-options input[type="checkbox"]:not(#mj#mj#mj#mj#mj#mj#mj) { width: 24px !important; height: 24px !important; border-radius: 6px !important; accent-color: var(--b1l-acento); }
+
+  /* Menus de ação (coluna, linha, "mais"): um cartão branco só, canto 26, sem moldura e sem traço entre os itens. */
+  body [data-radix-popper-content-wrapper] > .mg-b1-glass-pop:not(.mg-pill-select-panel):not(#mj#mj#mj#mj#mj#mj#mj) { padding: 8px 0 !important; border: 0 !important; border-radius: var(--b1l-canto) !important; background: var(--b1l-fundo-cartao) !important; box-shadow: var(--b1l-sombra-menu) !important; overflow: hidden; min-width: 240px; }
+  body [data-radix-popper-content-wrapper] > .mg-b1-glass-pop:not(.mg-pill-select-panel) > :not(.mg-b1-menuitem):not(#mj#mj#mj#mj#mj#mj#mj) { padding: 0 !important; margin: 0 !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; }
+  body .mg-b1-glass-pop:not(.mg-pill-select-panel) .mg-b1-menuitem:not(#mj#mj#mj#mj#mj#mj#mj) { min-height: var(--b1l-item-menu) !important; padding: 6px 20px 6px 18px !important; gap: 12px !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; font-size: var(--b1l-letra) !important; line-height: var(--b1l-letra-altura) !important; font-weight: 400 !important; letter-spacing: var(--b1l-letra-espaco) !important; color: var(--b1l-rotulo) !important; }
+  body .mg-b1-glass-pop:not(.mg-pill-select-panel) .mg-b1-menuitem:not(#mj#mj#mj#mj#mj#mj#mj)::before, body .mg-b1-glass-pop:not(.mg-pill-select-panel) .mg-b1-menuitem:not(#mj#mj#mj#mj#mj#mj#mj)::after { display: none !important; }
+  body .mg-b1-glass-pop:not(.mg-pill-select-panel) .mg-b1-menuitem:active:not(#mj#mj#mj#mj#mj#mj#mj) { background: var(--b1l-toque) !important; }
+  body .mg-b1-glass-pop:not(.mg-pill-select-panel) .mg-b1-menuitem svg:not(#mj#mj#mj#mj#mj#mj#mj) { width: 19px; height: 19px; color: var(--b1l-rotulo) !important; }
+  /* Título de toda folha: no meio, 17 px, seminegrito (como a referência). */
+  .mk-sheet .mk-sheet__title:not(#mj#mj#mj#mj#mj#mj#mj) { font-family: var(--b1l-fonte) !important; font-size: var(--b1l-letra) !important; line-height: var(--b1l-letra-altura) !important; font-weight: 600 !important; letter-spacing: var(--b1l-letra-espaco) !important; color: var(--b1l-rotulo) !important; text-transform: none !important; }
+  .mk-sheet .mk-sheet__aside:not(#mj#mj#mj#mj#mj#mj#mj) { font-size: var(--b1l-nota-letra) !important; color: var(--b1l-secundario) !important; }
+  /* Menu do botão de ações da lista: sem traço entre os itens, mesma letra do menu do modelo. */
+  .mk-dial__menu:not(#mj#mj#mj#mj#mj#mj#mj) { padding: 8px 0 !important; border: 0 !important; border-radius: var(--b1l-canto) !important; background: var(--b1l-fundo-cartao) !important; box-shadow: var(--b1l-sombra-menu) !important; }
+  .mk-dial__menu .mk-dial__item:not(#mj#mj#mj#mj#mj#mj#mj) { min-height: var(--b1l-item-menu) !important; padding: 6px 20px 6px 18px !important; border: 0 !important; box-shadow: none !important; background: transparent !important; font-size: var(--b1l-letra) !important; line-height: var(--b1l-letra-altura) !important; font-weight: 400 !important; letter-spacing: var(--b1l-letra-espaco) !important; }
+  .mk-dial__menu .mk-dial__item:not(#mj#mj#mj#mj#mj#mj#mj)::before, .mk-dial__menu .mk-dial__item:not(#mj#mj#mj#mj#mj#mj#mj)::after { display: none !important; }
+  .mk-dial__menu > *:not(#mj#mj#mj#mj#mj#mj#mj) { border: 0 !important; box-shadow: none !important; }
+  .mk-sheet :is(.b1-pq, .b1-fr-campos > .b1-pq):not(#mj#mj#mj#mj#mj#mj#mj)::before { position: static !important; inset: auto !important; transform: none !important; flex: none; width: 17px !important; height: 17px !important; margin: 0 !important; opacity: 1 !important; }
+  .mk-sheet .b1-pq .b1-pq__in:not(#mj#mj#mj#mj#mj#mj#mj)::placeholder { color: var(--b1l-vazio) !important; font-size: var(--b1l-letra) !important; font-weight: 400 !important; letter-spacing: var(--b1l-letra-espaco) !important; text-transform: none !important; opacity: 1 !important; }
+  .mk-sheet .b1-pq .b1-pq__in:not(#mj#mj#mj#mj#mj#mj#mj) { padding-left: 0 !important; text-indent: 0 !important; }
+}
+
+/* ── 8. Menus, folhas e listas antigas que ainda não são as peças do modelo (celular) ──────────────────────────
+   Só o que NÃO é linha de formulário: menu suspenso, folha da conta, lista de opções das atividades, itens de
+   lista e o botão principal no fim de um passo. Linha e cartão de formulário não têm regra aqui: são o bloco 3. */
+@media (max-width: 639px) {
+  :is(.mk-ll-dlg, .cadastro-b1) .mk-dp__rodape:empty:not(#mj#mj#mj#mj#mj#mj#mj) { display: none !important; }
+  body :is(.mg-b1-glass-pop.mg-mais-opcoes, .mk-menu):not(#mj#mj#mj#mj#mj#mj#mj) { padding: 8px 0 !important; border: 0 !important; border-radius: var(--b1l-canto) !important; background: var(--b1l-fundo-cartao) !important; box-shadow: var(--b1l-sombra-menu) !important; overflow: hidden; }
+  body :is(.mg-mais-opcoes .mg-b1-menuitem, .mk-menu [role="menuitem"]):not(#mj#mj#mj#mj#mj#mj#mj) { min-height: var(--b1l-item-menu) !important; padding: 6px 20px 6px 18px !important; gap: 12px !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; background-image: none !important; font-size: var(--b1l-letra) !important; line-height: var(--b1l-letra-altura) !important; font-weight: 400 !important; letter-spacing: var(--b1l-letra-espaco) !important; }
+  body :is(.mg-mais-opcoes .mg-b1-menuitem, .mk-menu [role="menuitem"]):not(#mj#mj#mj#mj#mj#mj#mj)::before, body :is(.mg-mais-opcoes .mg-b1-menuitem, .mk-menu [role="menuitem"]):not(#mj#mj#mj#mj#mj#mj#mj)::after { display: none !important; }
+  body :is(.mg-b1-glass-pop, .mk-menu) :is([role="separator"], .mg-b1-menu-sep, hr):not(#mj#mj#mj#mj#mj#mj#mj) { display: none !important; }
+  body :is(.mg-mais-opcoes .mg-b1-menuitem, .mk-menu [role="menuitem"]):active:not(#mj#mj#mj#mj#mj#mj#mj) { background: var(--b1l-toque) !important; }
+  :is(.mk-ll-dlg, .cadastro-b1) .mk-atp__pergunta:not(#mj#mj#mj#mj#mj#mj#mj) { margin: 6px 0 10px !important; padding: 0 var(--b1l-recuo) !important; font-size: var(--b1l-secao-letra) !important; line-height: var(--b1l-secao-altura) !important; font-weight: var(--b1l-secao-peso) !important; letter-spacing: var(--b1l-secao-espaco); color: var(--b1l-secundario) !important; }
+  :is(.mk-ll-dlg, .cadastro-b1) .mk-atp__busca:not(#mj#mj#mj#mj#mj#mj#mj) { height: 46px !important; margin: 0 0 var(--b1l-entre-grupos) !important; padding: 0 var(--b1l-recuo) 0 42px !important; border: 0 !important; border-radius: 23px !important; background: var(--b1l-fundo-cartao) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='17' height='17' viewBox='0 0 24 24' fill='none' stroke='%23141413' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E") 16px center / 17px 17px no-repeat !important; box-shadow: var(--b1l-sombra) !important; font-size: var(--b1l-letra) !important; letter-spacing: var(--b1l-letra-espaco); color: var(--b1l-rotulo) !important; -webkit-appearance: none; appearance: none; }
+  :is(.mk-ll-dlg, .cadastro-b1) .mk-atp__busca::placeholder { color: var(--b1l-vazio) !important; }
+  :is(.mk-ll-dlg, .cadastro-b1) .mk-atp__lista:not(#mj#mj#mj#mj#mj#mj#mj) { display: block !important; padding: 0 !important; border: 0 !important; border-radius: var(--b1l-canto) !important; background: var(--b1l-fundo-cartao) !important; box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.03) !important; overflow: hidden; }
+  :is(.mk-ll-dlg, .cadastro-b1) .mk-atp__lista > .mk-atp__linha:not(#mj#mj#mj#mj#mj#mj#mj) { position: relative; display: flex !important; align-items: center; gap: 12px; width: 100%; min-height: var(--b1l-linha) !important; padding: 8px var(--b1l-recuo) !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; text-align: left; }
+  :is(.mk-ll-dlg, .cadastro-b1) .mk-atp__lista > .mk-atp__linha + .mk-atp__linha::before { content: ""; position: absolute; top: 0; left: var(--b1l-recuo); right: var(--b1l-recuo); height: 1px; background: var(--b1l-divisoria); }
+  :is(.mk-ll-dlg, .cadastro-b1) .mk-atp__lista > .mk-atp__linha:active:not(#mj#mj#mj#mj#mj#mj#mj) { background: var(--b1l-toque) !important; }
+  :is(.mk-ll-dlg, .cadastro-b1) .mk-atp__linha .mk-atp__linha-txt:not(#mj#mj#mj#mj#mj#mj#mj) { flex: 1; min-width: 0; }
+  :is(.mk-ll-dlg, .cadastro-b1) .mk-atp__linha .mk-atp__linha-txt > strong:not(#mj#mj#mj#mj#mj#mj#mj) { display: block; font-size: var(--b1l-letra) !important; line-height: var(--b1l-letra-altura) !important; font-weight: 400 !important; letter-spacing: var(--b1l-letra-espaco) !important; color: var(--b1l-rotulo) !important; text-transform: none !important; }
+  :is(.mk-ll-dlg, .cadastro-b1) .mk-atp__linha .mk-atp__linha-txt > small:not(#mj#mj#mj#mj#mj#mj#mj) { display: block; font-size: var(--b1l-nota-letra) !important; line-height: var(--b1l-nota-altura) !important; color: var(--b1l-secundario) !important; }
+  :is(.mk-ll-dlg, .cadastro-b1) .mk-atp__linha .mk-atp__linha-val:not(#mj#mj#mj#mj#mj#mj#mj) { font-size: var(--b1l-letra) !important; font-weight: 400 !important; color: var(--b1l-secundario) !important; }
+  :is(.mk-ll-dlg, .cadastro-b1) .mk-atp__opcao .mk-atp__radio:not(#mj#mj#mj#mj#mj#mj#mj) { order: 9; flex: none; width: 20px !important; height: 20px !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; }
+  :is(.mk-ll-dlg, .cadastro-b1) .mk-atp__opcao[aria-checked="true"] .mk-atp__radio:not(#mj#mj#mj#mj#mj#mj#mj) { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%2334C759' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / 20px 20px no-repeat !important; }
+  body .ds-menu:not(#mj#mj#mj#mj#mj#mj#mj) { padding: 8px 0 !important; border: 0 !important; border-radius: var(--b1l-canto) !important; background: var(--b1l-fundo-cartao) !important; box-shadow: var(--b1l-sombra-menu) !important; overflow: hidden; }
+  body .ds-menu :is(.mk-ms, .mk-ms__secao, .mk-ms__grupo):not(#mj#mj#mj#mj#mj#mj#mj) { margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; gap: 0 !important; }
+  body .ds-menu .mk-ms__linha:not(#mj#mj#mj#mj#mj#mj#mj) { min-height: var(--b1l-item-menu) !important; padding: 6px 20px 6px 18px !important; gap: 12px !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; font-size: var(--b1l-letra) !important; line-height: var(--b1l-letra-altura) !important; font-weight: 400 !important; letter-spacing: var(--b1l-letra-espaco) !important; color: var(--b1l-rotulo); }
+  body .ds-menu .mk-ms__linha:not(#mj#mj#mj#mj#mj#mj#mj)::before, body .ds-menu .mk-ms__linha:not(#mj#mj#mj#mj#mj#mj#mj)::after { display: none !important; }
+  body .ds-menu .mk-ms__linha:active:not(#mj#mj#mj#mj#mj#mj#mj) { background: var(--b1l-toque) !important; }
+  body .ds-menu .mk-ms__secao + .mk-ms__secao:not(#mj#mj#mj#mj#mj#mj#mj) { margin-top: 6px !important; padding-top: 6px !important; box-shadow: inset 0 1px 0 var(--b1l-divisoria) !important; }
+  body .ds-menu :is(.mk-ms__titulo, .mk-ms__rotulo-secao):not(#mj#mj#mj#mj#mj#mj#mj) { padding: 6px 18px 2px !important; font-size: var(--b1l-nota-letra) !important; color: var(--b1l-secundario) !important; text-transform: none !important; }
+  .mk-ll-dlg:not(#mj#mj#mj#mj#mj#mj#mj), .mk-ll-dlg :is(.mk-ll-dlg__head, .mk-ll-dlg__body, form.mk-ll, .mk-dp, .mk-dp__corpo):not(#mj#mj#mj#mj#mj#mj#mj) { background: var(--b1l-fundo-tela) !important; }
+  .mk-sheet .mk-sheet__head--concluir:not(#mj#mj#mj#mj#mj#mj#mj) { position: relative; display: flex; align-items: center; justify-content: center; min-height: 56px; }
+  .mk-sheet .mk-sheet__head--concluir .mk-sheet__title:not(#mj#mj#mj#mj#mj#mj#mj#mj) { flex: none; text-align: center; }
+  .mk-sheet .mk-sheet__concluido:not(#mj#mj#mj#mj#mj#mj#mj) { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 44px !important; min-width: 0 !important; height: 44px !important; padding: 0 !important; border: 0 !important; border-radius: 50% !important; background: var(--b1l-acento) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / 20px 20px no-repeat !important; box-shadow: none !important; font-size: 0 !important; color: transparent !important; overflow: hidden; }
+  .mk-sheet:has(.mk-fm):not(#mj#mj#mj#mj#mj#mj#mj), .mk-sheet:has(.mk-fm) :is(.mk-sheet__head, .mk-sheet__body):not(#mj#mj#mj#mj#mj#mj#mj) { background: var(--b1l-fundo-tela) !important; }
+  .mk-sheet .mk-fm:not(#mj#mj#mj#mj#mj#mj#mj) { gap: 0 !important; padding: 0 calc(var(--b1l-borda) - 2px) !important; }
+  .mk-sheet .mk-fm__pesquisa:not(#mj#mj#mj#mj#mj#mj#mj) { height: 46px !important; margin: 6px 0 22px !important; padding: 0 var(--b1l-recuo) !important; gap: 8px !important; border: 0 !important; border-radius: 23px !important; background: var(--b1l-fundo-cartao) !important; box-shadow: var(--b1l-sombra) !important; }
+  .mk-sheet .mk-fm__pesquisa svg:not(#mj#mj#mj#mj#mj#mj#mj) { width: 17px !important; height: 17px !important; color: var(--b1l-rotulo) !important; }
+  .mk-sheet .mk-fm__pesquisa input:not(#mj#mj#mj#mj#mj#mj#mj) { font-size: var(--b1l-letra) !important; letter-spacing: var(--b1l-letra-espaco); color: var(--b1l-rotulo) !important; background: transparent !important; }
+  .mk-sheet .mk-fm__pesquisa input::placeholder { color: var(--b1l-vazio) !important; }
+  .mk-sheet .mk-fm__secao:not(#mj#mj#mj#mj#mj#mj#mj) { margin: 0 0 var(--b1l-entre-grupos) !important; padding: 0 !important; }
+  .mk-sheet .mk-fm__titulo:not(#mj#mj#mj#mj#mj#mj#mj) { margin: 0 0 8px !important; padding: 0 var(--b1l-recuo) !important; font-size: var(--b1l-secao-letra) !important; line-height: var(--b1l-secao-altura) !important; font-weight: var(--b1l-secao-peso) !important; letter-spacing: var(--b1l-secao-espaco) !important; color: var(--b1l-secundario) !important; text-transform: none !important; }
+  .mk-sheet .mk-fm__grupo:not(#mj#mj#mj#mj#mj#mj#mj) { border: 0 !important; border-radius: var(--b1l-canto) !important; background: var(--b1l-fundo-cartao) !important; box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.03) !important; overflow: hidden; }
+  .mk-sheet .mk-fm__linha:not(#mj#mj#mj#mj#mj#mj#mj) { min-height: var(--b1l-linha) !important; padding: 8px var(--b1l-recuo) !important; font-size: var(--b1l-letra) !important; line-height: var(--b1l-letra-altura) !important; font-weight: 400 !important; letter-spacing: var(--b1l-letra-espaco) !important; }
+  :is(.mk-ll-dlg, .cadastro-b1) :is(.ds-botao--principal, .tb-btn-green):not(.mk-ll-dlg__redondo):not(#mj#mj#mj#mj#mj#mj#mj#mj) { min-height: var(--b1l-linha) !important; padding: 0 20px !important; border-radius: 999px !important; font-size: var(--b1l-letra) !important; font-weight: 600 !important; letter-spacing: var(--b1l-letra-espaco) !important; }
+  :is(.mk-ll-dlg, .cadastro-b1) .mk-dp-itens:not(#mj#mj#mj#mj#mj#mj#mj#mj) { border: 0 !important; border-radius: var(--b1l-canto) !important; background: var(--b1l-fundo-cartao) !important; box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.03) !important; overflow: hidden; }
+  :is(.mk-ll-dlg, .cadastro-b1) .mk-dp-itens__cab:not(#mj#mj#mj#mj#mj#mj#mj#mj) { min-height: var(--b1l-linha); padding: 8px var(--b1l-recuo) !important; background: transparent !important; }
+  :is(.mk-ll-dlg, .cadastro-b1) .mk-dp-itens__titulo:not(#mj#mj#mj#mj#mj#mj#mj#mj) { font-size: var(--b1l-letra) !important; font-weight: 400 !important; letter-spacing: var(--b1l-letra-espaco) !important; color: var(--b1l-rotulo) !important; text-transform: none !important; }
+  :is(.mk-ll-dlg, .cadastro-b1) .mk-dp-item:not(#mj#mj#mj#mj#mj#mj#mj#mj) { position: relative; min-height: var(--b1l-linha) !important; padding: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; }
+  :is(.mk-ll-dlg, .cadastro-b1) .mk-dp-item + .mk-dp-item::before, :is(.mk-ll-dlg, .cadastro-b1) .mk-dp-itens__cab + .mk-dp-itens__lista > .mk-dp-item:first-child::before { content: ""; position: absolute; top: 0; left: var(--b1l-recuo); right: var(--b1l-recuo); height: 1px; background: var(--b1l-divisoria); pointer-events: none; }
+  :is(.mk-ll-dlg, .cadastro-b1) .mk-dp-item__corpo:not(#mj#mj#mj#mj#mj#mj#mj#mj) { min-height: var(--b1l-linha) !important; padding: 8px var(--b1l-recuo) !important; gap: 12px !important; }
+  :is(.mk-ll-dlg, .cadastro-b1) :is(.mk-dp-item__nome, .mk-dp-item__nome *):not(#mj#mj#mj#mj#mj#mj#mj#mj) { font-size: var(--b1l-letra) !important; line-height: var(--b1l-letra-altura) !important; font-weight: 400 !important; letter-spacing: var(--b1l-letra-espaco) !important; color: var(--b1l-rotulo) !important; text-transform: none !important; }
+  :is(.mk-ll-dlg, .cadastro-b1) :is(.mk-dp-item__meta, .mk-dp-item__sub, .mk-dp-item__meta *, .mk-dp-item__sub *):not(#mj#mj#mj#mj#mj#mj#mj#mj) { font-size: var(--b1l-nota-letra) !important; line-height: var(--b1l-nota-altura) !important; font-weight: 400 !important; color: var(--b1l-secundario) !important; }
+  :is(.mk-ll-dlg, .cadastro-b1) .mk-dp-item input:not([type="checkbox"]):not([type="radio"]):not(#mj#mj#mj#mj#mj#mj#mj#mj) { width: auto !important; max-width: var(--b1l-max-valor); min-width: 64px; height: 34px !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; text-align: right !important; font-size: var(--b1l-letra) !important; font-weight: 400 !important; letter-spacing: var(--b1l-letra-espaco) !important; color: var(--b1l-rotulo) !important; }
+  :is(.mk-ll-dlg, .cadastro-b1) .mk-dp-item input::placeholder { color: var(--b1l-vazio) !important; opacity: 1; font-weight: 400 !important; }
+  :is(.mk-ll-dlg, .cadastro-b1) .mk-dp-item :is(.mk-dp-item__valor, b, strong):not(.mk-dp-item__nome *):not(#mj#mj#mj#mj#mj#mj#mj#mj) { font-size: var(--b1l-letra) !important; font-weight: 400 !important; color: var(--b1l-secundario) !important; }
+}

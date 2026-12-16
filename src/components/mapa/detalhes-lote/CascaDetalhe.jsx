@@ -1,5 +1,5 @@
 import React from "react";
-import { useLancLoteDialogo } from "@/components/lotes/LancamentoLoteUi";
+import { useLancLoteDialogo, LancLoteRodape } from "@/components/lotes/LancamentoLoteUi";
 import { CabecalhoProprio } from "./blocos";
 import { useModoPasto } from "./pastoContexto";
 
@@ -25,6 +25,9 @@ import { useModoPasto } from "./pastoContexto";
  * as `Abas` do curral: Abate · Histórico da Área); `propsDoCorpo` vai para o
  * corpo (ex.: `role="tabpanel"` + `aria-labelledby` da aba ativa).
  */
+
+/** As ações de rodapé que são "gravar": no modelo, viram o ✓ do topo. */
+const CHAVES_DE_GRAVAR = new Set(["gravar", "lancar", "confirmar", "ok", "salvar"]);
 
 /**
  * @param {{
@@ -78,6 +81,12 @@ export default function CascaDetalhe({
     return () => setCabecalho(null);
   }, [setCabecalho, titulo, sub, temVoltar, voltarEstavel]);
 
+  // Modelo de linhas do motor Base1: salvar fica no TOPO (✓ verde), nunca embaixo. Quando o rodapé é UMA ação só de
+  // gravar (`chave` gravar / lancar / confirmar / ok / salvar), ela vira o ✓ do cabeçalho e o rodapé some.
+  // Botões de navegação ("Nova carga", "Adicionar máquina", "Concluir") continuam embaixo.
+  const itensRodape = React.isValidElement(rodape) && Array.isArray(/** @type {any} */ (rodape.props)?.itens) ? /** @type {any[]} */ (/** @type {any} */ (rodape.props).itens) : null;
+  const salvar = dialogo && itensRodape && itensRodape.length === 1 && CHAVES_DE_GRAVAR.has(String(itensRodape[0]?.chave || "")) ? itensRodape[0] : null;
+
   const classesCorpo = ["mk-dp__corpo", `mk-dp__corpo--${corpo === "lista" ? "lista" : "cards"}`, anim ? `mk-dp-anim--${anim}` : ""]
     .filter(Boolean)
     .join(" ");
@@ -89,7 +98,11 @@ export default function CascaDetalhe({
       <div key={chaveTela} className={classesCorpo} {...propsDoCorpo}>
         {children}
       </div>
-      <div className="mk-dp__rodape">{rodape}</div>
+      {salvar ? (
+        <LancLoteRodape onCancelar={() => voltarRef.current?.()} textoAcao={salvar.rotulo} disabled={Boolean(salvar.desabilitado)} tipoAcao="button" onAcao={() => salvar.onClick?.()} />
+      ) : (
+        <div className="mk-dp__rodape">{rodape}</div>
+      )}
     </div>
   );
 }

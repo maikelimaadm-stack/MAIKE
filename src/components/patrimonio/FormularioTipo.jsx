@@ -95,7 +95,7 @@ export default function FormularioTipo({ onSubmit, initialData = null, naturezaF
             }}
             maxLength={120}
             error={erros.nome || undefined}
-            placeholder="EX.: TRATOR DE PNEUS"
+            placeholder="Ex.: Trator de pneus"
           />
           {usaCustoDeUso(natureza) ? (
             <CampoNumero

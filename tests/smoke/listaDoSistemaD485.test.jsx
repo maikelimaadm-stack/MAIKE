@@ -345,8 +345,13 @@ describe("D-PROD-485 — os seletores do celular", () => {
       </B1Select>,
     );
     fireEvent.click(screen.getByRole("combobox"));
+    // D-PROD-593: primeiro o menu da página colado no campo; "Pesquisar" troca o menu pela folha da página.
+    expect(await screen.findByRole("menu", { name: "Categoria" })).toBeTruthy();
+    expect(screen.getAllByRole("menuitemradio")).toHaveLength(10);
+    fireEvent.click(screen.getByRole("button", { name: "Pesquisar" }));
     expect(estado.plugin.abrirLista).not.toHaveBeenCalled();
     expect(await screen.findByRole("listbox")).toBeTruthy();
+    expect(document.querySelector(".mk-sheet")).toBeTruthy();
     expect(screen.getAllByRole("option")).toHaveLength(10);
   });
 
@@ -396,15 +401,18 @@ describe("D-PROD-485 — o código nativo e a paridade", () => {
     expect(liberados).toContain("src/lib/nativo/abasNativasIos.js");
     expect(liberados).not.toContain("src/lib/nativo/listaDoSistema.js");
 
-    // Os seletores do celular ligados.
+    // Os seletores do celular ligados. D-PROD-593: os de escolha única abrem pela peça única de escolha
+    // (`B1Escolha`), que é quem liga a lista do sistema; os de regra própria ligam direto.
+    expect(ler("src/components/cadastro/base1/B1Escolha.jsx")).toContain("useListaDoSistema(");
     for (const arquivo of [
       "src/components/cadastro/base1/B1Select.jsx",
       "src/components/cadastro/base1/MgSelect.jsx",
-      "src/components/cadastro/base1/B1MultiSelecao.jsx",
       "src/components/financeiro/AutocompleteGenerico.jsx",
-      "src/components/financeiroGestao/SeletorPaginadoGestao.jsx",
     ]) {
-      expect(ler(arquivo)).toContain("useListaDoSistema(");
+      expect(ler(arquivo), arquivo).toMatch(/<B1Escolha\b/);
+    }
+    for (const arquivo of ["src/components/cadastro/base1/B1MultiSelecao.jsx", "src/components/financeiroGestao/SeletorPaginadoGestao.jsx"]) {
+      expect(ler(arquivo), arquivo).toContain("useListaDoSistema(");
     }
     // D-PROD-495: os menus de ações abrem na folha de menu da página (igual no app e no site), com a mesma lista de
     // ações do menu do computador — a folha de ações do sistema saiu.

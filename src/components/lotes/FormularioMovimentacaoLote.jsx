@@ -12,10 +12,13 @@ import B1Select from "@/components/cadastro/base1/B1Select";
 import ToggleSwitch from "@/components/common/ToggleSwitch";
 import LancField from "@/components/cadastro/base1/LancField";
 import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
-import { minDataDosLotes } from "@/components/lotes/LancLotePadrao";
+import { minDataDosLotes, CartaoSimples, LinhaCategoria, Resumo } from "@/components/lotes/LancLotePadrao";
+import { B1LinhasGrupo, B1Linha } from "@/components/cadastro/base1/B1Linhas";
+import { useCelular } from "@/components/common/MobileSheet";
 import { notifyWarning } from "@/lib/maikeNotify";
 import { categoriaDoGrupo } from "@/domain/rebanho/nomeDoGrupo";
 import { cochosDoPasto } from "@/components/mapa/detalhes-lote/suplementacaoDoPasto";
+import { textoDeLinha } from "@/components/cadastro/base1/B1MenuDeEscolha";
 
 /** Campo flutuante Base1 (rótulo dentro) — D-PROD-88. */
 const FL = LancField;
@@ -100,6 +103,7 @@ export function quantidadeDeCabecasDigitada(texto, maximo) {
  * Categoria de Manejo das posições (D-PROD-191).
  */
 export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem, areaDestinoPreSelecionada, onSubmit, onCancel, categoriasManejo = [] }) {
+  const celular = useCelular();
   const empresaSelecionadaId = localStorage.getItem('empresa_selecionada_id');
   const [loading, setLoading] = useState(false);
   /** Pontos e lançamentos de suplementação, só para o aviso do cocho do destino (null = não carregou). */
@@ -273,9 +277,73 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
               <p className="text-xs">{avisoCochoDestino}</p>
             </LancLoteAviso>
           }
+          {/* MODELO BASE1 DO CELULAR: os mesmos três blocos (Trajeto, data + "Mover todos?", Categorias) com as peças do
+              modelo — cartão `.b1l-grupo`, título em cima e a linha única. */}
+          {celular ? (
+            <>
+              <B1LinhasGrupo titulo="Trajeto" testId="mov-rota">
+                {origemFixa ? (
+                  <B1Linha travado rotulo="Saindo de" testId="mov-saida-fixa" aria-readonly="true" valor={`${setorSaidaInfo?.nome ? `${textoDeLinha(setorSaidaInfo.nome)} · ` : ""}${areaSaidaInfo ? textoDeLinha(areaSaidaInfo.nome) : "pasto atual do lote"}`} />
+                ) : (
+                  <>
+              <FL label="Setor de saída" required>
+                <B1Select value={formData.setor_saida_id || ''} onChange={(e) => { const v = e.target.value; setFormData({ ...formData, setor_saida_id: v === '__none__' ? '' : v, area_saida_id: '' }); }} className={LL_CTL}>
+                    {setores.map((setor) =>
+                    <option key={setor.id} value={setor.id}>{setor.nome}</option>
+                    )}
+                </B1Select>
+              </FL>
+              <FL label="Área e módulo de saída" required>
+                <B1Select value={formData.area_saida_id || ''} onChange={(e) => { const v = e.target.value; setFormData({ ...formData, area_saida_id: v === '__none__' ? '' : v }); }} disabled={!formData.setor_saida_id} className={LL_CTL}>
+                    {areasSaida.map((area) =>
+                    <option key={area.id} value={area.id}>
+                        {area.nome}
+                      </option>
+                    )}
+                </B1Select>
+              </FL>
+                  </>
+                )}
+              <EscolhaPasto
+                setores={setores}
+                areas={areasDestino}
+                setorInicial={formData.setor_entrada_id || setorSaidaInfo?.id || ''}
+                value={formData.area_entrada_id || ''}
+                onChange={(area) => setFormData((prev) => ({ ...prev, area_entrada_id: area.id, setor_entrada_id: area.setor_id || '' }))} />
+              </B1LinhasGrupo>
+              <B1LinhasGrupo>
+              <FL label="Data da Movimentação" required>
+                <B1DatePicker value={formData.data_movimentacao} min={minDataDosLotes(lotesOriginais)} max={hoje} onChange={(v) => { dataEditada.current = true; setFormData((prev) => ({ ...prev, data_movimentacao: v })); }} className={LL_CTL} required />
+              </FL>
+                <B1Linha rotulo="Mover todos?" obrigatorio tipo="chave">
+                  <ToggleSwitch ariaLabel="Mover todos?" checked={formData.mover_todos === "sim"} onChange={(checked) => setFormData({ ...formData, mover_todos: checked ? "sim" : "nao" })} />
+                </B1Linha>
+              </B1LinhasGrupo>
+              <B1LinhasGrupo titulo="Categorias" testId="mov-categorias">
+                {formData.movimentacoes.map((mov, index) =>
+                  formData.mover_todos === "sim" ? (
+                    <B1Linha key={mov.categoria} tipo="item" testId="mov-categoria" rotulo={typeof mov.categoria === "string" ? textoDeLinha(mov.categoria) : mov.categoria} valor={`${mov.quantidade_maxima} cab`} cinza />
+                  ) : (
+                    <LinhaCategoria
+                      key={mov.categoria}
+                      testId="mov-categoria"
+                      verbo="Mover"
+                      categoria={mov.categoria}
+                      total={mov.quantidade_maxima}
+                      marcada={mov.selecionada !== false}
+                      onMarcar={(sim) => handleMovimentacaoChange(index, "selecionada", sim)}
+                      quantidade={String(mov.quantidade ?? "")}
+                      onQuantidade={(v) => handleMovimentacaoChange(index, "quantidade", v)}
+                    />
+                  ),
+                )}
+                <Resumo rotulo="Movendo" testId="mov-resumo">{totalMovendo} de {totalDisponivel} cab</Resumo>
+              </B1LinhasGrupo>
+            </>
+          ) : (
+            <>
           {/* D-PROD-432: cards brancos — Trajeto (saindo → entrando), data + "Mover todos?", Categorias. */}
-          <section className="mk-mv__card" data-testid="mov-rota">
-            <div className="mk-mv__card-tit">Trajeto</div>
+          <CartaoSimples titulo="Trajeto" data-testid="mov-rota">
             <div className="mk-mv__rota">
             <div className="mk-mv__trilho" aria-hidden>
               <span className="mk-mv__ponto" />
@@ -320,9 +388,9 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
                 onChange={(area) => setFormData((prev) => ({ ...prev, area_entrada_id: area.id, setor_entrada_id: area.setor_id || '' }))} />
             </div>
             </div>
-          </section>
+          </CartaoSimples>
 
-          <section className="mk-mv__card mk-mv__card--linha">
+          <CartaoSimples className="mk-mv__card--linha">
             <div className="mk-mv__data">
               <FL label="Data da Movimentação" required>
                 <B1DatePicker value={formData.data_movimentacao} min={minDataDosLotes(lotesOriginais)} max={hoje} onChange={(v) => { dataEditada.current = true; setFormData((prev) => ({ ...prev, data_movimentacao: v })); }} className={LL_CTL} required />
@@ -332,10 +400,9 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
               <span>Mover todos? <span className="req">*</span></span>
               <ToggleSwitch ariaLabel="Mover todos?" checked={formData.mover_todos === "sim"} onChange={(checked) => setFormData({ ...formData, mover_todos: checked ? "sim" : "nao" })} />
             </label>
-          </section>
+          </CartaoSimples>
 
-          <section className="mk-mv__card mk-mv__cats" data-testid="mov-categorias">
-            <div className="mk-mv__card-tit">Categorias</div>
+          <CartaoSimples titulo="Categorias" className="mk-mv__cats" data-testid="mov-categorias">
             {formData.movimentacoes.map((mov, index) => {
               const todos = formData.mover_todos === 'sim';
               const marcada = mov.selecionada !== false;
@@ -344,12 +411,12 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
                   {/* D-PROD-568 (item 9): com a caixa, ela e o nome são um alvo de toque só, de 44 pt. */}
                   {todos ?
                   <span className="mk-mv__cat-txt">
-                      <span className="mk-mv__cat-nome">{mov.categoria}</span>
+                      <span className="mk-mv__cat-nome">{typeof mov.categoria === "string" ? textoDeLinha(mov.categoria) : mov.categoria}</span>
                     </span> :
                   <label className="mk-mv__cat-toque">
                       <input type="checkbox" className="mk-mv__check" aria-label={`Mover ${mov.categoria}`} checked={marcada} onChange={(e) => handleMovimentacaoChange(index, 'selecionada', e.target.checked)} />
                       <span className="mk-mv__cat-txt">
-                        <span className="mk-mv__cat-nome">{mov.categoria}</span>
+                        <span className="mk-mv__cat-nome">{typeof mov.categoria === "string" ? textoDeLinha(mov.categoria) : mov.categoria}</span>
                         {!marcada && <span className="mk-mv__cat-sub">{mov.quantidade_maxima} cab</span>}
                       </span>
                     </label>
@@ -366,7 +433,10 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
                 </div>);
             })}
             <div className="mk-mv__resumo" data-testid="mov-resumo"><span>Movendo</span><strong>{totalMovendo} de {totalDisponivel} cab</strong></div>
-          </section>
+          </CartaoSimples>
+
+            </>
+          )}
 
           <LancLoteRodape onCancelar={onCancel} cancelarDesabilitado={loading} textoAcao="Confirmar Movimentação" textoEnviando="Movimentando..." enviando={loading} />
     </LancLoteForm>

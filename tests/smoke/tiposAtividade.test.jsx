@@ -45,12 +45,12 @@ describe("ATIVIDADES-A — formulário do Tipo de atividade", () => {
     const onSubmit = vi.fn();
     render(<FormularioTipoAtividade grupos={GRUPOS} onSubmit={onSubmit} onCancel={() => {}} />);
 
-    fireEvent.change(screen.getByPlaceholderText("NOME DO TIPO DE ATIVIDADE"), { target: { value: "roçada" } });
+    fireEvent.change(screen.getByPlaceholderText(/^NOME DO TIPO DE ATIVIDADE$/i), { target: { value: "roçada" } });
     escolher("Grupo", "PASTAGEM");
     escolher("Medido em", "Hora");
     fireEvent.click(screen.getByRole("switch", { name: "Pede produto" }));
     fireEvent.click(screen.getByRole("switch", { name: "Pede mão de obra" }));
-    fireEvent.change(screen.getByPlaceholderText("DESCRIÇÃO DO TIPO DE ATIVIDADE"), { target: { value: "manual" } });
+    fireEvent.change(screen.getByPlaceholderText(/^DESCRIÇÃO DO TIPO DE ATIVIDADE$/i), { target: { value: "manual" } });
     enviar("b1-form-tipo-atividade");
 
     expect(onSubmit).toHaveBeenCalledTimes(1);
@@ -179,7 +179,7 @@ describe("ATIVIDADES-A — Gera atividade no Tipo de tarefa", () => {
     );
     fireEvent.click(screen.getByRole("combobox", { name: "Gera atividade" }));
     expect(screen.queryByRole("option", { name: /GRADAGEM/ })).toBeNull();
-    fireEvent.click(screen.getByRole("option", { name: "ROÇADA" }));
+    fireEvent.click(screen.getByRole("option", { name: /^ROÇADA$/i }));
     enviar("b1-form-tipo-tarefa");
     expect(corpoDoTipoTarefa(onSubmit.mock.calls[0][0], CAMPOS_DO_TIPO_TAREFA)).toMatchObject({ tipo_atividade_id: "ta1" });
   });
@@ -197,7 +197,7 @@ describe("ATIVIDADES-A — Gera atividade no Tipo de tarefa", () => {
       />,
     );
     expect(screen.getByRole("combobox", { name: "Gera atividade" }).textContent).toContain("GRADAGEM (INATIVO)");
-    escolher("Gera atividade", "NÃO GERA");
+    escolher("Gera atividade", "Não gera");
     enviar("b1-form-tipo-tarefa");
     const corpo = corpoDoTipoTarefa(onSubmit.mock.calls[0][0], CAMPOS_DO_TIPO_TAREFA);
     expect(corpo.tipo_atividade_id).toBeNull();
@@ -215,7 +215,7 @@ describe("ATIVIDADES-A — Gera atividade no Tipo de tarefa", () => {
         onCancel={() => {}}
       />,
     );
-    expect(screen.getByRole("combobox", { name: "Gera atividade" }).textContent).toContain("NÃO GERA");
+    expect(screen.getByRole("combobox", { name: "Gera atividade" }).textContent).toContain("Não gera");
     enviar("b1-form-tipo-tarefa");
     expect(onSubmit.mock.calls[0][0].tipo_atividade_id).toBeNull();
   });

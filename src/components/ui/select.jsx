@@ -44,7 +44,7 @@ function tituloDoCampo(el) {
   return (
     limpo(el.getAttribute("aria-label")) ||
     limpo(ligado?.textContent) ||
-    limpo(el.closest(".mg-field")?.querySelector("label")?.textContent) ||
+    limpo(el.closest(".mg-field, [data-b1-linha]")?.querySelector("label")?.textContent) ||
     limpo(el.parentElement?.querySelector("label")?.textContent) ||
     "Selecione"
   )

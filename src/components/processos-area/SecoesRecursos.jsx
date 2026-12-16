@@ -5,6 +5,7 @@ import B1Field, { B1_FIELD_CTL_CLS } from "@/components/cadastro/base1/B1Field";
 import { parseDecimalPtBR } from "@/domain/numeroPtBR";
 import { BOTAO_TOQUE } from "@/components/processos-area/opcoesProcessoArea";
 import SimNao from "@/components/common/SimNao";
+import { B1BotaoDeApoio } from "@/components/cadastro/base1/B1Linha";
 
 /**
  * ATIVIDADES-E2 — as seções "Máquinas" e "Mão de obra" do Lançar.
@@ -80,7 +81,7 @@ export const assinaturaDasMaquinasDoLancamento = (linhas) =>
   JSON.stringify(
     linhas.map((l) => {
       const final = parseDecimalPtBR(l.leitura_final);
-      return [l.bem_id, l.implemento_bem_id || "", final, final === null ? null : parseDecimalPtBR(l.leitura_inicial)];
+      return [l.bem_id, l.implemento_bem_id || "", final, final === null ? null : parseDecimalPtBR(l.leitura_inicial), l.operador_id || "", l.servico_tipo_id || "", parseDecimalPtBR(l.area_feita)];
     }),
   );
 
@@ -260,7 +261,7 @@ export function SecaoMaquinas({ linhas, setLinhas, maquinas, implementos, leitur
                   maiusculas
                   disabled={enviando}
                 >
-                  <option value="">SELECIONE</option>
+                  <option value="">Selecione</option>
                   {opcoesComGravada(maquinas, l.bem_id, l.bem_nome, nomeComFrota).map((o) => (
                     <option key={o.value} value={o.value}>
                       {o.label}
@@ -281,7 +282,7 @@ export function SecaoMaquinas({ linhas, setLinhas, maquinas, implementos, leitur
                   maiusculas
                   disabled={enviando}
                 >
-                  <option value="">NENHUM</option>
+                  <option value="">Nenhum</option>
                   {opcoesComGravada(implementos, l.implemento_bem_id, l.implemento_nome, nomeComFrota).map((o) => (
                     <option key={o.value} value={o.value}>
                       {o.label}
@@ -381,20 +382,34 @@ export function SecaoMaquinas({ linhas, setLinhas, maquinas, implementos, leitur
         })}
       </div>
       {podeIncluir ? (
-        <button
-          type="button"
-          className={`${BOTAO} mt-2`}
-          disabled={enviando || linhas.length >= MAQUINAS_MAX}
+        <B1BotaoDeApoio
+          rotulo="Pôr máquina"
           onClick={() =>
             setLinhas((lista) => [
               ...lista,
               { chave: novaChave("maquina"), bem_id: maquinas.length === 1 ? String(maquinas[0].id) : "", bem_nome: maquinas.length === 1 ? maquinas[0].nome : "", implemento_bem_id: "", implemento_nome: "", leitura_final: "", leitura_inicial: "", confirmar_salto: false },
             ])
           }
-          data-testid="lancar-etapa-maquina-incluir"
-        >
-          <Plus size={16} aria-hidden /> Pôr máquina
-        </button>
+          comMais
+          disabled={enviando || linhas.length >= MAQUINAS_MAX}
+          testId="lancar-etapa-maquina-incluir"
+          noComputador={
+            <button
+              type="button"
+              className={`${BOTAO} mt-2`}
+              disabled={enviando || linhas.length >= MAQUINAS_MAX}
+              onClick={() =>
+                setLinhas((lista) => [
+                  ...lista,
+                  { chave: novaChave("maquina"), bem_id: maquinas.length === 1 ? String(maquinas[0].id) : "", bem_nome: maquinas.length === 1 ? maquinas[0].nome : "", implemento_bem_id: "", implemento_nome: "", leitura_final: "", leitura_inicial: "", confirmar_salto: false },
+                ])
+              }
+              data-testid="lancar-etapa-maquina-incluir"
+            >
+              <Plus size={16} aria-hidden /> Pôr máquina
+            </button>
+          }
+        />
       ) : null}
     </section>
   );
@@ -433,7 +448,7 @@ export function SecaoMaoDeObra({ linhas, setLinhas, funcionarios, podeIncluir, e
                 maiusculas
                 disabled={enviando}
               >
-                <option value="">SELECIONE</option>
+                <option value="">Selecione</option>
                 {opcoesComGravada(funcionarios, l.parceiro_id, l.parceiro_nome, (f) => String(f.nome || "").toUpperCase()).map((o) => (
                   <option key={o.value} value={o.value}>
                     {o.label}
@@ -449,8 +464,8 @@ export function SecaoMaoDeObra({ linhas, setLinhas, funcionarios, podeIncluir, e
                 aria-label={`Horas ou diárias da pessoa ${k + 1}`}
                 disabled={enviando}
               >
-                <option value="HORA">HORAS</option>
-                <option value="DIARIA">DIÁRIAS</option>
+                <option value="HORA">Horas</option>
+                <option value="DIARIA">Diárias</option>
               </B1Select>
             </B1Field>
             <B1Field
@@ -492,15 +507,24 @@ export function SecaoMaoDeObra({ linhas, setLinhas, funcionarios, podeIncluir, e
         ))}
       </div>
       {podeIncluir ? (
-        <button
-          type="button"
-          className={`${BOTAO} mt-2`}
-          disabled={enviando || linhas.length >= MAO_DE_OBRA_MAX}
+        <B1BotaoDeApoio
+          rotulo="Pôr pessoa"
           onClick={() => setLinhas((lista) => [...lista, { chave: novaChave("pessoa"), parceiro_id: "", parceiro_nome: "", unidade: "HORA", quantidade: "" }])}
-          data-testid="lancar-etapa-pessoa-incluir"
-        >
-          <Plus size={16} aria-hidden /> Pôr pessoa
-        </button>
+          comMais
+          disabled={enviando || linhas.length >= MAO_DE_OBRA_MAX}
+          testId="lancar-etapa-pessoa-incluir"
+          noComputador={
+            <button
+              type="button"
+              className={`${BOTAO} mt-2`}
+              disabled={enviando || linhas.length >= MAO_DE_OBRA_MAX}
+              onClick={() => setLinhas((lista) => [...lista, { chave: novaChave("pessoa"), parceiro_id: "", parceiro_nome: "", unidade: "HORA", quantidade: "" }])}
+              data-testid="lancar-etapa-pessoa-incluir"
+            >
+              <Plus size={16} aria-hidden /> Pôr pessoa
+            </button>
+          }
+        />
       ) : null}
     </section>
   );

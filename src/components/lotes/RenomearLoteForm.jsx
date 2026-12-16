@@ -261,9 +261,9 @@ export default function RenomearLoteForm({
     return (
       <LancLoteForm onSubmit={(e) => e.preventDefault()}>
         <Cartao titulo="Lote">
-          <p className="mk-lt__nota" data-testid="renomear-lote-vazio">
+          <Nota data-testid="renomear-lote-vazio">
             Não há posições sincronizadas com cabeças neste pasto para alterar o lote.
-          </p>
+          </Nota>
         </Cartao>
         <LancLoteRodape onCancelar={onCancel} textoAcao={acaoRotulo} enviando={false} disabled />
       </LancLoteForm>
@@ -375,7 +375,7 @@ export default function RenomearLoteForm({
           }}
         />
 
-        <p className="mk-lt__nota" data-testid="renomear-lote-escopo">
+        <Nota data-testid="renomear-lote-escopo">
           Escopo:{" "}
           <strong>
             {escopoAtual === "fazenda"
@@ -383,7 +383,7 @@ export default function RenomearLoteForm({
               : `Pasto ${areaNome || "atual"}`}
           </strong>{" "}
           · Somente animais de <strong>{loteSelecionado?.nome ?? SEM_LOTE_ROTULO}</strong>.
-        </p>
+        </Nota>
 
         {modoCategorias === SELECIONADAS ? (
           <div className="space-y-1.5" role="group" aria-label="Categorias selecionadas">

@@ -69,9 +69,9 @@ export default function EditarInformacaoPosicaoForm({ posicao, empresaSelecionad
     <LancLoteForm onSubmit={(e) => { e.preventDefault(); handleSalvar(); }}>
       {/* D-PROD-451: o mesmo desenho dos lançamentos de lote — campos em cartões brancos com título. */}
       <Cartao titulo="Informações do grupo">
-      <p className="mk-lt__nota" data-testid="info-posicao-alvo">
+      <Nota data-testid="info-posicao-alvo">
         Grupo: <strong>{nomeDoGrupo(posicao)}</strong> · Área: <strong>{texto(posicao.area_atual_nome)}</strong> · {posicao.quantidade_cabecas ?? 0} cab
-      </p>
+      </Nota>
 
       <fieldset className="mk-ll__grade" aria-label="Informações do grupo (editáveis)">
         <FL label="Nome do grupo" required>

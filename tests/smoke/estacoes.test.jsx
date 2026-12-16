@@ -113,11 +113,11 @@ describe("EST-FORM — formulário de estação", () => {
 
   it("EST-FORM-4 — o envio leva os seis campos: datas AAAA-MM-DD, nome e observações em maiúsculas", async () => {
     const { form, onSubmit } = montar();
-    fireEvent.change(within(form).getByPlaceholderText(/VERDE 08\/12\/2026/), { target: { value: "verde 2026/2027" } });
+    fireEvent.change(within(form).getByPlaceholderText(/Verde 08\/12\/2026/), { target: { value: "verde 2026/2027" } });
     await escolherTipo(form, "VERDE");
     fireEvent.change(screen.getByTestId("estacao-data-inicio"), { target: { value: "2026-11-01" } });
     fireEvent.change(screen.getByTestId("estacao-data-fim"), { target: { value: "2027-04-30" } });
-    fireEvent.change(within(form).getByPlaceholderText(/OBSERVAÇÕES/), { target: { value: "chuva cedo" } });
+    fireEvent.change(within(form).getByPlaceholderText(/Observações/), { target: { value: "chuva cedo" } });
     enviar();
     expect(onSubmit).toHaveBeenCalledTimes(1);
     expect(onSubmit.mock.calls[0][0]).toEqual({
@@ -216,7 +216,7 @@ describe("EST-PAGE — tela de estações", () => {
       { id: "e1", nome: "ÁGUAS 2026/2027", tipo: "AGUAS", data_inicio: "2026-11-01", data_fim: "2027-04-30", ativo: true },
     ]);
     await renderizar();
-    await waitFor(() => expect(screen.getByText("ÁGUAS 2026/2027")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/^ÁGUAS 2026\/2027$/i)).toBeTruthy());
     expect(servico.listarEstacoes).toHaveBeenCalledWith("emp-1");
     fireEvent.click(screen.getByRole("button", { name: "Novo" }));
     const form = await screen.findByTestId("b1-form-estacao");
@@ -240,14 +240,14 @@ describe("EST-PAGE — tela de estações", () => {
       </QueryClientProvider>
     );
     const { rerender } = render(arvore());
-    await waitFor(() => expect(screen.getByText("ÁGUAS FAZENDA 1")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/^ÁGUAS FAZENDA 1$/i)).toBeTruthy());
     fireEvent.click(screen.getByRole("button", { name: "Novo" }));
     await screen.findByTestId("b1-form-estacao");
     sessao.empresaId = "emp-2";
     rerender(arvore());
-    await waitFor(() => expect(screen.getByText("SECA FAZENDA 2")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/^SECA FAZENDA 2$/i)).toBeTruthy());
     expect(servico.listarEstacoes).toHaveBeenCalledWith("emp-2");
-    expect(screen.queryByText("ÁGUAS FAZENDA 1")).toBeNull();
+    expect(screen.queryByText(/^ÁGUAS FAZENDA 1$/i)).toBeNull();
     expect(screen.queryByTestId("b1-form-estacao")).toBeNull();
   });
 
@@ -260,13 +260,13 @@ describe("EST-PAGE — tela de estações", () => {
     servico.listarEstacoes.mockResolvedValue(lista);
     mapa.estacoes = lista;
     await renderizar();
-    await waitFor(() => expect(screen.getByText("SECO DEZEMBRO")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/^SECO DEZEMBRO$/i)).toBeTruthy());
     const linha = (/** @type {string} */ nome) => screen.getByText(nome).closest("tr");
     // Hoje 10/01/2027: o seco de dezembro continua valendo (a próxima, de fevereiro, ainda não começou).
-    expect(within(linha("SECO DEZEMBRO")).getByText("ATUAL")).toBeTruthy();
-    expect(within(linha("VERDE NOVEMBRO")).queryByText("ATUAL")).toBeNull();
-    expect(within(linha("VERDE FEVEREIRO")).queryByText("ATUAL")).toBeNull();
-    expect(screen.getAllByText("ATUAL")).toHaveLength(1);
+    expect(within(linha("SECO DEZEMBRO")).getByText(/^ATUAL$/i)).toBeTruthy();
+    expect(within(linha("VERDE NOVEMBRO")).queryByText(/^ATUAL$/i)).toBeNull();
+    expect(within(linha("VERDE FEVEREIRO")).queryByText(/^ATUAL$/i)).toBeNull();
+    expect(screen.getAllByText(/^ATUAL$/i)).toHaveLength(1);
   });
 
   it("EST-PAGE-2 — sem fazenda selecionada: aviso, nenhuma consulta e sem botão Novo", async () => {

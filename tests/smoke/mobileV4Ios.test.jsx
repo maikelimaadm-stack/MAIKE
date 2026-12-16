@@ -122,12 +122,17 @@ describe('V4 — + da lista de seleção cadastra um novo', () => {
         createNewLabel="Novo setor"
       />,
     );
-    await act(async () => fireEvent.click(screen.getByPlaceholderText('BUSCAR SETOR...')));
+    // D-PROD-593: o campo abre o menu colado nele ("Pesquisar" em cima); "Pesquisar" troca o menu pela folha, com o +
+    // na cápsula da pesquisa.
+    await act(async () => fireEvent.click(screen.getByRole('combobox')));
+    expect(screen.getByRole('menu')).toBeTruthy();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Pesquisar' })));
     const mais = screen.getByRole('button', { name: 'Novo setor' });
-    expect(mais.closest('.b1-pq--folha')).not.toBeNull();
+    expect(mais.closest('.mk-sheet .b1l-busca')).not.toBeNull();
     expect(mais.closest('.mk-sheet__head')).toBeNull();
+    fireEvent.change(screen.getByPlaceholderText('Pesquisar'), { target: { value: 'Setor Leste' } });
     await act(async () => fireEvent.click(mais));
-    expect(onCreateNew).toHaveBeenCalledWith('');
+    expect(onCreateNew).toHaveBeenCalledWith('Setor Leste');
     expect(screen.queryByRole('option', { name: 'Setor Norte' })).toBeNull();
   });
 
@@ -135,7 +140,10 @@ describe('V4 — + da lista de seleção cadastra um novo', () => {
     midia(true);
     const { default: AutocompleteGenerico } = await import('@/components/financeiro/AutocompleteGenerico');
     render(<AutocompleteGenerico items={[]} value="" onChange={() => {}} placeholder="BUSCAR COR..." />);
-    await act(async () => fireEvent.click(screen.getByPlaceholderText('BUSCAR COR...')));
+    await act(async () => fireEvent.click(screen.getByRole('combobox')));
+    // o menu abre (com o texto de vazio), sem + e sem "Pesquisar" (nada a pesquisar nem a cadastrar)
+    expect(screen.getByRole('menu')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Pesquisar' })).toBeNull();
     expect(screen.queryByRole('button', { name: /novo|cadastrar/i })).toBeNull();
   });
 

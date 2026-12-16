@@ -18,6 +18,7 @@ import {
   textoDosDias,
   tipoServeParaModelo,
 } from "@/components/modelos-processo/opcoesModeloProcesso";
+import { B1BotaoDeApoio } from "@/components/cadastro/base1/B1Linha";
 
 export const FORMULARIO_MODELO_PROCESSO_ID = "formulario-modelo-processo-base1";
 
@@ -226,7 +227,7 @@ export default function FormularioModeloProcesso({
           type="text"
           value={formData.nome}
           onChange={(e) => handleChange("nome", e.target.value)}
-          placeholder="NOME DO MODELO DE PROCESSO"
+          placeholder="Nome do modelo de processo"
           className={`${B1_FIELD_CTL_CLS} uppercase`}
           readOnly={readOnly}
         />
@@ -261,7 +262,7 @@ export default function FormularioModeloProcesso({
         <textarea
           value={formData.descricao}
           onChange={(e) => handleChange("descricao", e.target.value)}
-          placeholder="DESCRIÇÃO DO MODELO DE PROCESSO"
+          placeholder="Descrição do modelo de processo"
           className={`${B1_FIELD_CTL_CLS} uppercase min-h-[3rem] resize-y`}
           rows={2}
           readOnly={readOnly}
@@ -386,7 +387,7 @@ export default function FormularioModeloProcesso({
                           pesquisa="sempre"
                           maiusculas
                         >
-                          <option value="">SELECIONE</option>
+                          <option value="">Selecione</option>
                           {opcoesDaEtapa(etapa).map((o) => (
                             <option key={o.value} value={o.value}>
                               {o.label}
@@ -463,7 +464,7 @@ export default function FormularioModeloProcesso({
                         type="text"
                         value={etapa.observacao}
                         onChange={(e) => mudarEtapa(n, { observacao: e.target.value.toUpperCase() })}
-                        placeholder="OBSERVAÇÃO DA ETAPA"
+                        placeholder="Observação da etapa"
                         maxLength={500}
                         className={`${B1_FIELD_CTL_CLS} uppercase`}
                         readOnly={readOnly}
@@ -484,15 +485,20 @@ export default function FormularioModeloProcesso({
             </span>
           </p>
           {readOnly ? null : (
-            <button
-              type="button"
-              className="tb-btn tb-btn-gray h-7 text-xs"
-              onClick={incluirEtapa}
-              disabled={travado}
-              data-testid="modelo-processo-etapa-incluir"
-            >
-              <Plus aria-hidden className="h-3.5 w-3.5" /> Incluir etapa
-            </button>
+            <B1BotaoDeApoio
+              rotulo="Incluir etapa" onClick={incluirEtapa} comMais disabled={travado} testId="modelo-processo-etapa-incluir"
+              noComputador={
+                <button
+                  type="button"
+                  className="tb-btn tb-btn-gray h-7 text-xs"
+                  onClick={incluirEtapa}
+                  disabled={travado}
+                  data-testid="modelo-processo-etapa-incluir"
+                >
+                  <Plus aria-hidden className="h-3.5 w-3.5" /> Incluir etapa
+                </button>
+              }
+            />
           )}
         </div>
       </section>

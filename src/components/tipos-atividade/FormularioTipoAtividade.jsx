@@ -121,7 +121,7 @@ export default function FormularioTipoAtividade({
           type="text"
           value={formData.nome}
           onChange={(e) => handleChange("nome", e.target.value)}
-          placeholder="NOME DO TIPO DE ATIVIDADE"
+          placeholder="Nome do tipo de atividade"
           className={`${B1_FIELD_CTL_CLS} uppercase`}
           readOnly={readOnly}
         />
@@ -147,7 +147,7 @@ export default function FormularioTipoAtividade({
             className={B1_FIELD_CTL_CLS}
             aria-label="Grupo"
           >
-            <option value="">SELECIONE</option>
+            <option value="">Selecione</option>
             {grupos.map((grupo) => (
               <option key={grupo.id} value={grupo.id}>
                 {String(grupo.nome_grupo || "").toUpperCase()}
@@ -251,7 +251,7 @@ export default function FormularioTipoAtividade({
         <textarea
           value={formData.descricao}
           onChange={(e) => handleChange("descricao", e.target.value)}
-          placeholder="DESCRIÇÃO DO TIPO DE ATIVIDADE"
+          placeholder="Descrição do tipo de atividade"
           className={`${B1_FIELD_CTL_CLS} uppercase min-h-[3rem] resize-y`}
           rows={2}
           readOnly={readOnly}

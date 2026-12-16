@@ -12,6 +12,7 @@ import { LIMITES_ENTRADA, LOCALE_ENTRADA, comProduto, custoPorUnidadeDeEstoque, 
 import { FALTA, MAX_ITENS_AJUSTE, ROTULO_TIPO_AJUSTE, SEM_DIFERENCA, SOBRA, diferencaDaLinha, formatarDiferenca, linhaVaziaAjuste, precisaCusto } from "@/lib/estoqueAjustesRegras";
 import { TEXTO_PRODUTO_SEM_DEPOSITO, listarCentrosDaEntrada, listarDepositosDaSaida, listarProdutosDaEntrada } from "@/services/estoqueEntradasService";
 import { depositoValeParaProduto } from "@/lib/depositosDoProduto";
+import { B1BotaoDeApoio, B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
 
 /** @param {any} o */
 const opcaoProduto = (o) => (o ? { id: String(o.id), rotulo: String(o.nome ?? ""), unidade_estoque: o.unidade_estoque, peso_por_saco_kg: o.peso_por_saco_kg ?? null, unidades_conversao: Array.isArray(o.unidades_conversao) ? o.unidades_conversao : [], ...(Array.isArray(o.locais_estoque_ids) ? { locais_estoque_ids: o.locais_estoque_ids.map(String) } : {}) } : null);
@@ -172,17 +173,17 @@ function detalheDoAjuste({ linha, indice, erros, saldo, onMudar }) {
           span={6}
           testId={`ajuste-linha-${indice}-custo`}
         />
-        <p className="col-span-12 text-[12px] text-[var(--ds-texto-2)] md:col-span-6" data-testid={`ajuste-linha-${indice}-aviso-custo`}>
+        <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-texto-2)] md:col-span-6" data-testid={`ajuste-linha-${indice}-aviso-custo`}>
           Este depósito não tem saldo deste produto, então não há custo médio: informe o custo da sobra.
-        </p>
+        </B1TextoDeApoio>
       </>
     );
   }
   if (info?.custo_medio && dif && dif.tipo !== SEM_DIFERENCA) {
     return (
-      <p className="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid={`ajuste-linha-${indice}-custo-medio`}>
+      <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid={`ajuste-linha-${indice}-custo-medio`}>
         Valorizado pelo custo médio do depósito: {formatarCustoUnitario(info.custo_medio)} por {custoPorUnidadeDeEstoque(unidadeEstoque)}.
-      </p>
+      </B1TextoDeApoio>
     );
   }
   return null;
@@ -204,9 +205,9 @@ export default function CamposAjusteEstoque({ ajuste, empresaId, hoje, erros, sa
     <>
       <CartaoForm titulo="Ajuste de inventário" testId="ajuste-cartao">
         <ValorCalculado label="Data" valor={`Hoje (${formatarDia(hoje)})`} span={4} testId="ajuste-data" />
-        <p className="col-span-12 self-end text-[12px] text-[var(--ds-texto-2)] md:col-span-8">
+        <B1TextoDeApoio classeNoComputador="col-span-12 self-end text-[12px] text-[var(--ds-texto-2)] md:col-span-8">
           Digite o saldo CONTADO de cada produto no depósito. A diferença para o saldo atual entra como sobra ou sai como falta, pelo custo médio do depósito.
-        </p>
+        </B1TextoDeApoio>
         <SeletorPaginadoGestao
           rotulo="Centro de resultado"
           testId="ajuste-centro-resultado"
@@ -227,7 +228,8 @@ export default function CamposAjusteEstoque({ ajuste, empresaId, hoje, erros, sa
           permitirLimpar
           span={6}
         />
-        {observacao}
+        {/* Celular: a Observação é o último campo da tela, num cartão só dela (como na Transferência). */}
+        {celular ? null : observacao}
       </CartaoForm>
 
       <CartaoForm titulo="Contagem" testId="ajuste-cartao-contagem">
@@ -242,19 +244,29 @@ export default function CamposAjusteEstoque({ ajuste, empresaId, hoje, erros, sa
           total={{ rotulo: `Total · ${ajuste.itens.length} ${ajuste.itens.length === 1 ? "produto" : "produtos"}` }}
           celular={celular}
         />
-        {erros.itens ? <p className="col-span-12 text-[12px] text-[var(--ds-erro)]">{erros.itens}</p> : null}
+        {erros.itens ? <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-erro)]" alerta>{erros.itens}</B1TextoDeApoio> : null}
         <div className="col-span-12 flex flex-wrap items-center justify-between gap-2">
-          <button
-            type="button"
-            className="tb-btn"
-            disabled={ajuste.itens.length >= MAX_ITENS_AJUSTE}
+          <B1BotaoDeApoio
+            rotulo="Adicionar produto"
             onClick={() => onMudar({ itens: [...ajuste.itens, linhaVaziaAjuste()] })}
-            data-testid="ajuste-adicionar-produto"
-          >
-            <Plus size={14} aria-hidden /> Adicionar produto
-          </button>
+            comMais
+            disabled={ajuste.itens.length >= MAX_ITENS_AJUSTE}
+            testId="ajuste-adicionar-produto"
+            noComputador={
+              <button
+                type="button"
+                className="tb-btn"
+                disabled={ajuste.itens.length >= MAX_ITENS_AJUSTE}
+                onClick={() => onMudar({ itens: [...ajuste.itens, linhaVaziaAjuste()] })}
+                data-testid="ajuste-adicionar-produto"
+              >
+                <Plus size={14} aria-hidden /> Adicionar produto
+              </button>
+            }
+          />
         </div>
       </CartaoForm>
+      {celular ? <CartaoForm testId="ajuste-cartao-observacao">{observacao}</CartaoForm> : null}
     </>
   );
 }

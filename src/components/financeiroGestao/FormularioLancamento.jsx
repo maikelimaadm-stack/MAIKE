@@ -37,6 +37,8 @@ import { ROTULO_METODO, buscarOpcoesLancamento } from "@/services/operacaoFinanc
 import SimNao from "@/components/common/SimNao";
 import { useCelular } from "@/components/common/MobileSheet";
 
+import { B1LinhaAcao, B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
+import { B1LinhaValor } from "@/components/cadastro/base1/B1Linhas";
 export const FORMULARIO_LANCAMENTO_ID = "formulario-lancamento-financeiro-base1";
 
 const PAPEIS = /** @type {Record<string, string>} */ ({
@@ -468,12 +470,13 @@ export default function FormularioLancamento({
               readOnly={readOnly}
               maxLength={64}
               error={erroDe("documento_referencia")}
-              placeholder="NOTA, RECIBO…"
+              placeholder="Nota, recibo…"
             />
           </CartaoForm>
           <CartaoForm titulo="Forma e histórico" testId="lancamento-cartao-historico">
             <CampoSelect
-              label="Forma preferida (preferência — não registra pagamento)"
+              label="Forma preferida"
+              dica="É só a preferência: não registra pagamento."
               span={12}
               value={form.metodo_preferido}
               onChange={(v) => set("metodo_preferido", v)}
@@ -569,12 +572,12 @@ export default function FormularioLancamento({
               testId="valor-acrescimo"
             />
             <ValorCalculado label={`Total (${moeda})`} span={12} destaque valor={resumo.total ? formatarMoeda(resumo.total, c) : "—"} testId="total-lancamento" />
-            {erroDe("total") ? <p className="col-span-12 text-[12px] text-[var(--ds-erro)]">{erroDe("total")}</p> : null}
+            {erroDe("total") ? <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-erro)]" alerta>{erroDe("total")}</B1TextoDeApoio> : null}
             {comProdutos ? (
-              <p className="col-span-12 text-[11px] text-[var(--ds-texto-2)]">
+              <B1TextoDeApoio classeNoComputador="col-span-12 text-[11px] text-[var(--ds-texto-2)]">
                 Desconto e acréscimo são rateados entre os itens proporcionalmente ao subtotal. Na compra, o custo do lote é o valor líquido da mercadoria
                 (a prévia mostra o rateio por item).
-              </p>
+              </B1TextoDeApoio>
             ) : null}
           </CartaoForm>
         </div>
@@ -613,6 +616,43 @@ export default function FormularioLancamento({
         <div className="mg-b1-form-grid mk-gf__cartoes w-full min-h-0">
           <CartaoForm testId="lancamento-cartao-vencimentos">
             <SecaoParcelas form={form} resumo={resumo} ctx={ctx} setForm={setForm} />
+          </CartaoForm>
+        </div>
+      );
+    }
+
+    // Celular (modelo de linhas do motor): o resumo é uma linha só de leitura, os textos são notas do modelo e
+    // "Confirmar" e "Descartar" são linhas de ação. As regras, os textos e os nomes de teste são os mesmos do computador.
+    if (celular) {
+      return (
+        <div className="mg-b1-form-grid mk-gf__cartoes w-full min-h-0">
+          <CartaoForm testId="resumo-confirmacao">
+            <B1LinhaValor
+              rotulo={`${resumo.parcelas.length} ${resumo.parcelas.length === 1 ? "parcela" : "parcelas"}`}
+              detalhe={`${resumo.itensEstoque} ${resumo.itensEstoque === 1 ? "item no estoque" : "itens no estoque"}`}
+              valor={`total ${resumo.total ? formatarMoeda(resumo.total, c) : "—"}`}
+            />
+            {corrigindo ? (
+              <p className="b1l-apoio" data-testid="previsao-correcao">
+                {fisico?.muda
+                  ? `Esta correção muda o estoque (${descreverMudancasFisicas(fisico.diferencas)}): a entrada/saída anterior será desfeita e uma nova será registrada.`
+                  : "Esta correção não muda o estoque: lotes e movimentos continuam os mesmos."}{" "}
+                Quem decide é o servidor, na gravação.
+              </p>
+            ) : (
+              <p className="b1l-apoio">
+                O rascunho não gera título nem mexe no estoque. Ao confirmar, a prévia mostra exatamente o que será criado. Pagamento e recebimento são
+                registros gerenciais: não há conciliação bancária.
+              </p>
+            )}
+            {!corrigindo && onConfirmar ? <B1LinhaAcao rotulo="Confirmar lançamento" aoTocar={pedirConfirmacao} desabilitado={ocupado || confirmarBloqueado} semIcone testId="botao-confirmar-lancamento" /> : null}
+            {!corrigindo && onDescartar ? <B1LinhaAcao rotulo="Descartar rascunho" aoTocar={onDescartar} desabilitado={ocupado} tom="erro" semIcone testId="botao-descartar-rascunho" /> : null}
+            {!corrigindo && onConfirmar && confirmarBloqueado ? (
+              <p role="status" className="b1l-apoio is-alerta" data-testid="confirmar-bloqueado-rateio-item">
+                Confirmar fica bloqueado até o rateio por item fechar
+                {primeiroProblema ? ` — ${rotuloDoErro(primeiroProblema.chave)}: ${primeiroProblema.mensagem}.` : ": preencha os itens e as linhas de rateio."}
+              </p>
+            ) : null}
           </CartaoForm>
         </div>
       );

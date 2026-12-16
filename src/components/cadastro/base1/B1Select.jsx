@@ -1,14 +1,12 @@
 import React from "react";
 import { ICONE_DA_ACAO, ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
-import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
+import { useCelular } from "@/components/common/MobileSheet";
 import PainelSelecao from "@/components/common/PainelSelecao";
-import MenuPresoAoCampo, { useMenuPresoAoCampo } from "@/components/common/MenuPresoAoCampo";
-import { LIMITE_SEM_PESQUISA, useListaDoSistema } from "@/lib/nativo/listaDoSistema";
-import { listaDoSistemaDisponivel } from "@/lib/nativo/abasNativasIos";
-import { menuDoSistemaLigado } from "@/lib/nativo/menuDoSistema";
+import { textoDeLinha } from "@/components/cadastro/base1/B1MenuDeEscolha";
+import B1Escolha from "@/components/cadastro/base1/B1Escolha";
+import { B1ValorEscolha } from "@/components/cadastro/base1/B1Linha";
 
 // D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
-const Check = ICONE_DO_CONTROLE.marcado.web;
 const ChevronDown = ICONE_DO_CONTROLE.setaAbaixo.web;
 const Search = ICONE_DA_ACAO.buscar.web;
 const X = ICONE_DA_ACAO.fechar.web;
@@ -39,17 +37,18 @@ function opcoesDe(children) {
 }
 
 /**
- * `<select>` dos formulários Base1. Celular: a folha de baixo com as opções (e
- * pesquisa acima de 8), como os demais seletores (D-PROD-88). Desktop/tablet:
- * o mesmo painel das outras listas, logo abaixo do campo (D-PROD-106).
- * D-PROD-535: no celular, a lista curta (sem pesquisa, até `LIMITE_SEM_PESQUISA` opções) abre presa ao campo, como o
- * menu de escolha do sistema (`MenuPresoAoCampo`): no app do iPhone o pop-up do sistema; no resto, o da página.
- * Mesma API do `<select>`: `value`, `onChange(e)`.
+ * `<select>` dos formulários Base1. Mesma API do `<select>`: `value`, `onChange(e)`.
+ * Desktop/tablet: o mesmo painel das outras listas, logo abaixo do campo (D-PROD-106).
+ * Celular (modelo de linhas): o valor é a peça `B1ValorEscolha` e quem abre é a peça única de escolha (`B1Escolha`):
+ * menu colado no campo (✓ na escolhida, "Pesquisar" no topo) e a lista em folha. No app do iPhone, o menu e a lista
+ * do sistema (R16); o app que só traz a lista do sistema abre a lista do sistema.
  *
  * Como o campo de escolha do motor (`AutocompleteGenerico`, D-PROD-172), quando pedido:
  * `pesquisa="sempre"` põe "Pesquisar…" em qualquer lista; `semOpcaoVazia` tira da lista a opção de valor vazio
- * ("— Escolha —", "— Nenhum —") e, se ela existia, põe o ✕ "Limpar" no campo; `maiusculas` mostra as opções em
- * MAIÚSCULAS, como o valor no campo.
+ * ("— Escolha —", "— Nenhum —") e, se ela existia, põe o ✕ "Limpar" no campo (no celular, "Limpar seleção" dentro
+ * do menu e da lista, só no campo opcional); `maiusculas` mostra as opções em
+ * MAIÚSCULAS, como o valor no campo (só no computador; no celular o texto segue o modelo de linhas).
+ * `pesquisa="sempre"` também só muda o computador: no celular o menu já traz "Pesquisar" com 2 opções ou mais.
  *
  * @param {React.SelectHTMLAttributes<HTMLSelectElement> & { children?: React.ReactNode, pesquisa?: 'sempre',
  *   semOpcaoVazia?: boolean, maiusculas?: boolean }} props
@@ -63,11 +62,10 @@ export default function B1Select(props) {
   const [busca, setBusca] = React.useState("");
   const botao = React.useRef(/** @type {HTMLButtonElement | null} */ (null));
   const buscaRef = React.useRef(/** @type {HTMLInputElement | null} */ (null));
-  const abertoNoToque = React.useRef(false);
   // Desktop/tablet: com a lista aberta e sem pesquisa, o foco fica no botão do campo; ↑ ↓ Enter vão para o
   // painel por aqui (como o AutocompleteGenerico), senão a lista não se escolhe pelo teclado (D-PROD-222).
   const controlePainel = React.useRef(/** @type {null | { tecla: (e: React.KeyboardEvent) => void }} */ (null));
-  const ancora = React.useCallback(() => botao.current?.closest(".mg-field, .mk-sel-campo") ?? botao.current, []);
+  const ancora = React.useCallback(() => botao.current?.closest(".mg-field, [data-b1-linha], .mk-sel-campo") ?? botao.current, []);
   // Aberta pelo clique ou por uma letra, a pesquisa dentro do campo recebe o foco no mesmo ciclo (não
   // num quadro depois): com o foco já nela, o painel que acabou de fechar não o puxa de volta para o
   // campo anterior — o que fechava esta lista recém-aberta (`focoFicaOndeEsta`). Aberta por Enter/↓,
@@ -90,10 +88,8 @@ export default function B1Select(props) {
   const pesquisavel = pesquisa === "sempre" || reais.length > 8;
   // Sempre permite limpar pelo ✕ quando o select tem opção vazia ("").
   const aceitaVazio = opcoes.some((o) => o.value === "");
-  const termo = busca.trim().toLowerCase();
-  const vistas = termo ? reais.filter((o) => o.label.toLowerCase().includes(termo)) : reais;
   const rotulo =
-    (aberto && botao.current?.closest(".mg-field")?.querySelector("label")?.textContent?.replace(/\s*\*\s*$/, "").trim()) ||
+    (aberto && botao.current?.closest(".mg-field, [data-b1-linha]")?.querySelector("label")?.textContent?.replace(/\s*\*\s*$/, "").trim()) ||
     props["aria-label"] ||
     "Selecione";
   const escolher = (v) => {
@@ -101,29 +97,8 @@ export default function B1Select(props) {
     onChange?.(/** @type {any} */ ({ target: { value: v }, currentTarget: { value: v } }));
   };
   const marcado = atual && reais.some((o) => o.value === atual.value) ? atual.value : null;
-  // D-PROD-535: lista curta no celular abre presa ao campo. O app do iPhone sem o pop-up do sistema, mas com a lista
-  // do sistema (build antigo), continua na lista do sistema: no aparelho vale o componente nativo que existir.
-  const curta = pesquisa !== "sempre" && reais.length <= LIMITE_SEM_PESQUISA;
-  const usaMenu = celular && curta && (menuDoSistemaLigado() || !listaDoSistemaDisponivel());
-  const menuNaPagina = useMenuPresoAoCampo({
-    aberto: celular && aberto && usaMenu,
-    ancora,
-    opcoes: reais.map((o) => ({ id: o.value, rotulo: maiusculas ? o.label.toUpperCase() : o.label, desativada: o.disabled })),
-    marcado,
-    aoEscolher: (v) => onChange?.(/** @type {any} */ ({ target: { value: v }, currentTarget: { value: v } })),
-    aoFechar: () => setAberto(false),
-  });
-  // iPhone (app): a lista abre na lista do sistema, com a pesquisa e a marca dela (D-PROD-485), sempre inteira,
-  // curta ou longa (D-PROD-494). Em qualquer outro lugar vale a folha da página, que também abre inteira.
-  const noSistema = useListaDoSistema({
-    aberta: celular && aberto && !usaMenu,
-    titulo: rotulo,
-    opcoes: reais.map((o) => ({ id: o.value, rotulo: o.label, desativada: o.disabled })),
-    marcados: marcado ? [marcado] : [],
-    maiusculas,
-    aoEscolher: (v) => onChange?.(/** @type {any} */ ({ target: { value: v }, currentTarget: { value: v } })),
-    aoFechar: () => setAberto(false),
-  });
+  // Celular: quem abre o menu e a lista é a peça única de escolha (`B1Escolha`): no app do iPhone, o menu e a lista
+  // do sistema (R16); o app que só traz a lista do sistema abre a lista do sistema; no resto, o menu e a lista da página.
   const limpar =
     aceitaVazio && !vazio && !disabled ? (
       <button
@@ -139,17 +114,6 @@ export default function B1Select(props) {
         <X className="w-4 h-4" aria-hidden />
       </button>
     ) : null;
-  /** @param {React.ReactElement} botaoDoCampo */
-  const comLimpar = (botaoDoCampo) =>
-    limpar ? (
-      <div className="relative mk-sel-campo w-full">
-        {botaoDoCampo}
-        {limpar}
-      </div>
-    ) : (
-      botaoDoCampo
-    );
-
   // Desktop/tablet (D-PROD-106): o mesmo painel das outras listas, logo abaixo do campo,
   // com pesquisa direta dentro do próprio campo quando aberto.
   if (!celular) {
@@ -267,88 +231,37 @@ export default function B1Select(props) {
     );
   }
 
+  // Celular: a escolha (menu + lista com pesquisa) é a peça única do sistema (`B1Escolha`), a mesma do "Adicionar máquina".
   return (
     <>
-      {comLimpar(
-        <button
-          ref={botao}
-          id={id}
-          type="button"
-          role="combobox"
-          aria-expanded={aberto}
-          aria-haspopup={usaMenu ? "menu" : "listbox"}
-          onPointerDown={() => {
-            abertoNoToque.current = aberto;
-          }}
-          aria-label={props["aria-label"]}
-          disabled={disabled}
-          className={`${className ?? ""} b1-select-btn`}
-          {...(vazio ? { "data-placeholder": "" } : {})}
-          onClick={() => {
-            // O toque no próprio campo com o pop-up aberto fecha (o "toque fora" do pop-up já o fechou no pointerdown).
-            const estavaAberto = aberto || abertoNoToque.current;
-            abertoNoToque.current = false;
-            if (usaMenu && estavaAberto) {
-              setAberto(false);
-              return;
-            }
-            setBusca("");
-            setAberto(true);
-          }}
-        >
-          <span className="b1-select-btn__v">{vazio ? "" : atual.label}</span>
-          <ChevronDown aria-hidden className="b1-select-btn__c" />
-        </button>,
-      )}
-      {usaMenu ? (
-        <MenuPresoAoCampo
-          aberto={menuNaPagina}
-          aoFechar={() => setAberto(false)}
-          ancora={ancora}
-          voltarFoco={() => botao.current}
-          rotulo={rotulo}
-          opcoes={reais.map((o) => ({ id: o.value, rotulo: o.label, desativada: o.disabled }))}
-          marcado={marcado}
-          aoEscolher={escolher}
-          className={maiusculas ? "b1-maiusculas" : undefined}
-        />
-      ) : aberto && !noSistema ? (
-        <MobileSheet open onClose={() => setAberto(false)} label={rotulo} title={rotulo} className={maiusculas ? "b1-maiusculas" : undefined}>
-          {pesquisavel ? (
-            <div className="mk-pill mgs__busca">
-              <span className="mk-pill__icon" aria-hidden>
-                <Search size={14} />
-              </span>
-              <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar…" aria-label={`Pesquisar ${rotulo}`} />
-              {busca ? (
-                <button type="button" className="mk-pill__clear" aria-label="Limpar pesquisa" onClick={() => setBusca("")}>
-                  <X size={14} />
-                </button>
-              ) : null}
-            </div>
-          ) : null}
-          <div className="mgs__lista" role="listbox" aria-label={rotulo}>
-            {!vistas.length ? <div className="mgs__vazio">Nenhuma opção</div> : null}
-            {vistas.map((o) => {
-              const on = o.value === String(value ?? "");
-              return (
-                <button
-                  key={o.value}
-                  type="button"
-                  role="option"
-                  aria-selected={on}
-                  disabled={o.disabled}
-                  className={`mgs__op${on ? " is-on" : ""}`}
-                  onClick={() => escolher(o.value)}
-                >
-                  <span className="mgs__label">{o.label}</span>
-                  {on ? <Check size={14} aria-hidden /> : null}
-                </button>
-              );
-            })}
-          </div>
-        </MobileSheet>
-      ) : null}
+      {/* O valor de escolha é a peça única do modelo (`B1ValorEscolha`): valor + setinha. Limpar é por dentro da lista. */}
+      <B1ValorEscolha
+        ref={botao}
+        id={id}
+        role="combobox"
+        aria-expanded={aberto}
+        aria-haspopup="menu"
+        aria-label={props["aria-label"]}
+        aria-invalid={props["aria-invalid"]}
+        aria-describedby={props["aria-describedby"]}
+        data-testid={props["data-testid"]}
+        disabled={disabled}
+        texto={vazio ? "" : textoDeLinha(atual.label)}
+        onClick={() => setAberto(true)}
+      />
+      <B1Escolha
+        aberto={aberto}
+        onFechar={() => setAberto(false)}
+        ancora={() => botao.current?.closest(".mg-field, [data-b1-linha]") ?? botao.current}
+        titulo={rotulo}
+        valor={marcado}
+        opcoes={reais.map((o) => ({ id: o.value, rotulo: o.label, desativada: o.disabled }))}
+        onEscolher={escolher}
+        textoVazio="Nenhuma opção"
+        // Campo opcional com valor: "Limpar seleção" dentro do menu e da lista. Se a opção vazia tem nome próprio
+        // ("Sem vínculo"), ela já está na lista e é por ela que se limpa.
+        aoLimpar={aceitaVazio && !vazio && !disabled && !reais.some((o) => o.value === "") ? () => escolher("") : null}
+      />
     </>
   );
 }

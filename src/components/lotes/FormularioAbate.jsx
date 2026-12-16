@@ -4,7 +4,7 @@ import { useDataDoManejo, conferirDataDoManejo } from "@/components/lotes/hojeDa
 import { LancLoteForm, LancLoteRodape, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
 import B1Select from "@/components/cadastro/base1/B1Select";
 import LancField from "@/components/cadastro/base1/LancField";
-import { agruparPorCategoria, idsDosGrupos, mesmaFaixaParcial, minDataDosLotes, conferirQuantidadesMarcadas, CardData, LinhaCategoria, Resumo, CardObservacoes, Nota, positivo } from "@/components/lotes/LancLotePadrao";
+import { agruparPorCategoria, idsDosGrupos, mesmaFaixaParcial, minDataDosLotes, conferirQuantidadesMarcadas, CardData, LinhaCategoria, Resumo, CardObservacoes, Nota, positivo, CartaoSimples } from "@/components/lotes/LancLotePadrao";
 import { notifyWarning } from "@/lib/maikeNotify";
 
 /** Campo flutuante Base1 (rótulo dentro) — D-PROD-88. */
@@ -112,8 +112,7 @@ export default function FormularioAbate({ lote, onSubmit, onCancel, enviando = f
           )}
         </div>
       </CardData>
-      <section className="mk-mv__card mk-mv__cats" data-testid="abate-categorias">
-        <div className="mk-mv__card-tit">Categorias</div>
+      <CartaoSimples titulo="Categorias" className="mk-mv__cats" data-testid="abate-categorias">
         {grupos.map((g) => {
           const l = linhas[g.chave];
           return (
@@ -133,7 +132,7 @@ export default function FormularioAbate({ lote, onSubmit, onCancel, enviando = f
         })}
         <Resumo rotulo="Saindo" testId="abate-resumo">{total} cab</Resumo>
         {rendimento !== null && <Resumo rotulo="Rendimento" testId="abate-rendimento">{(Math.round(rendimento * 10) / 10).toLocaleString("pt-BR")}%</Resumo>}
-      </section>
+      </CartaoSimples>
       <CardObservacoes value={observacoes} onChange={setObservacoes} />
       <LancLoteRodape onCancelar={onCancel} textoAcao="Registrar Saída" textoEnviando="Registrando…" enviando={enviando} />
     </LancLoteForm>

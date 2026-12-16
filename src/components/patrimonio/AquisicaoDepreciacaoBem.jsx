@@ -13,6 +13,7 @@ import PreviaDepreciacaoBem from "@/components/patrimonio/PreviaDepreciacaoBem";
 import { listarOpcoesBem, simularDepreciacao } from "@/services/bemPatrimonialService";
 import { LIMITES_BEM, LOCALE_BEM, lerDecimal, parametrosDaPrevia, vidaEmMeses } from "@/components/patrimonio/bemFormulario";
 
+import { B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
 /** @typedef {import('./bemFormulario').EstadoBem} EstadoBem */
 /** @typedef {import('./bemFormulario').AquisicaoForm} AquisicaoForm */
 /** @typedef {import('./bemFormulario').DepreciacaoForm} DepreciacaoForm */
@@ -176,7 +177,7 @@ export default function AquisicaoDepreciacaoBem({ estado, alterarAquisicao, alte
         onChange={(v) => alterarAquisicao({ documento_referencia: v })}
         readOnly={readOnly}
         maxLength={80}
-        placeholder="EX.: NF 1234"
+        placeholder="Ex.: NF 1234"
       />
 
       <B1ChaveRow
@@ -189,12 +190,12 @@ export default function AquisicaoDepreciacaoBem({ estado, alterarAquisicao, alte
         showText
       />
       {!proprio ? (
-        <p className="col-span-12 text-[11px] text-[var(--ds-texto-2)] md:col-span-8">Só bens próprios são depreciados.</p>
+        <B1TextoDeApoio classeNoComputador="col-span-12 text-[11px] text-[var(--ds-texto-2)] md:col-span-8">Só bens próprios são depreciados.</B1TextoDeApoio>
       ) : null}
       {erros["depreciacao.depreciavel"] ? (
-        <p className="col-span-12 text-[11px] text-[var(--ds-erro)]" role="alert">
+        <B1TextoDeApoio classeNoComputador="col-span-12 text-[11px] text-[var(--ds-erro)]" alerta role="alert">
           {erros["depreciacao.depreciavel"]}
-        </p>
+        </B1TextoDeApoio>
       ) : null}
       {dp.depreciavel ? (
         <>

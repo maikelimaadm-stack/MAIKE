@@ -134,25 +134,25 @@ describe('LT — lista de tarefas', () => {
     montarLista();
     for (const n of ['Pendentes (2)', 'Andamento (2)', 'Concluídas (2)', 'Todas (6)']) expect(aba(n), n).toBeTruthy();
     expect(aba('Pendentes (2)').getAttribute('aria-selected')).toBe('true');
-    expect(nomes()).toEqual(['LIMPAR BEBEDOURO', 'ARRUMAR CERCA']); // a atrasada (14:00 já passou) vem primeiro
+    expect(nomes()).toEqual(['Limpar bebedouro', 'Arrumar cerca']); // a atrasada (14:00 já passou) vem primeiro
     fireEvent.click(aba('Andamento (2)'));
-    expect(nomes().sort()).toEqual(['ROÇADA', 'TROCAR BÓIA']);
-    expect(within(item('ROÇADA')).getByText('Pausada').className).toContain('mk-dp-chip');
+    expect(nomes().sort()).toEqual(['Roçada', 'Trocar bóia']);
+    expect(within(item('Roçada')).getByText('Pausada').className).toContain('mk-dp-chip');
     fireEvent.click(aba('Concluídas (2)'));
-    expect(nomes()).toEqual(['VACINAR', 'COMPRAR SAL']);
+    expect(nomes()).toEqual(['Vacinar', 'Comprar sal']);
     fireEvent.click(aba('Todas (6)'));
     expect(nomes()).toHaveLength(6);
-    expect(nomes().slice(-2)).toEqual(['VACINAR', 'COMPRAR SAL']);
+    expect(nomes().slice(-2)).toEqual(['Vacinar', 'Comprar sal']);
   });
 
   it('LT-02 busca pelo título e pela descrição, sem ligar para acento', () => {
     montarLista();
     fireEvent.click(aba('Todas (6)'));
     fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar tarefa pelo nome' }), { target: { value: 'boia' } });
-    expect(nomes()).toEqual(['TROCAR BÓIA']);
+    expect(nomes()).toEqual(['Trocar bóia']);
     expect(aba('Todas (1)')).toBeTruthy();
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'LODO' } });
-    expect(nomes()).toEqual(['LIMPAR BEBEDOURO']);
+    expect(nomes()).toEqual(['Limpar bebedouro']);
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'nada disso' } });
     expect(nomes()).toEqual([]);
     expect(screen.getByText('Nenhuma tarefa com esse nome.')).toBeTruthy();
@@ -162,7 +162,7 @@ describe('LT — lista de tarefas', () => {
     montarLista();
     fireEvent.click(aba('Todas (6)'));
     fireEvent.click(screen.getByRole('button', { name: 'Minhas tarefas' }));
-    expect(nomes().sort()).toEqual(['ARRUMAR CERCA', 'TROCAR BÓIA']);
+    expect(nomes().sort()).toEqual(['Arrumar cerca', 'Trocar bóia']);
     expect(aba('Pendentes (1)')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Todas' }));
     expect(nomes()).toHaveLength(6);
@@ -174,10 +174,10 @@ describe('LT — lista de tarefas', () => {
   it('LT-04 ATRASADA conta a hora do prazo; o prazo mostra a hora', () => {
     montarLista();
     // 14:00 de hoje já passou (são 15:00); a do fim do dia ainda não.
-    const bebedouro = item('LIMPAR BEBEDOURO');
+    const bebedouro = item('Limpar bebedouro');
     expect(bebedouro.querySelector('[data-mk-selo="atrasada"]')?.textContent).toBe('ATRASADA');
     expect(bebedouro.textContent).toContain('PASTO 1 · Prazo 26/11 às 14:00 · JOÃO');
-    const cerca = item('ARRUMAR CERCA');
+    const cerca = item('Arrumar cerca');
     expect(cerca.querySelector('[data-mk-selo="atrasada"]')).toBeNull();
     expect(cerca.textContent).toContain('Prazo 26/11 · MAIKE, JOÃO');
     expect([...document.querySelectorAll('.mk-dp-kpi')].map((k) => k.textContent)).toEqual(['Pendentes2', 'Andamento2', 'Atrasadas1']);
@@ -190,12 +190,12 @@ describe('LT — lista de tarefas', () => {
 
   it('LT-05 comentários e anexos só quando há; "aguardando envio" continua', () => {
     montarLista({ tarefas: [...TAREFAS, { id: 'n', titulo: 'Nova no campo', status: 'Pendente', prioridade: 'Média', _isOffline: true }] });
-    const bebedouro = item('LIMPAR BEBEDOURO');
+    const bebedouro = item('Limpar bebedouro');
     expect(within(bebedouro).getByLabelText('2 comentários')).toBeTruthy();
     expect(within(bebedouro).queryByLabelText(/anexos/)).toBeNull();
-    expect(within(item('ARRUMAR CERCA')).getByLabelText('3 anexos')).toBeTruthy();
-    expect(within(item('ARRUMAR CERCA')).queryByLabelText(/comentários/)).toBeNull();
-    expect(item('NOVA NO CAMPO').textContent).toContain('aguardando envio');
+    expect(within(item('Arrumar cerca')).getByLabelText('3 anexos')).toBeTruthy();
+    expect(within(item('Arrumar cerca')).queryByLabelText(/comentários/)).toBeNull();
+    expect(item('Nova no campo').textContent).toContain('aguardando envio');
   });
 
   it('LT-06 a aba e o filtro ficam guardados; sem o armazenamento a lista funciona igual', () => {
@@ -218,7 +218,7 @@ describe('LT — lista de tarefas', () => {
 
   it('tocar numa tarefa abre os detalhes', () => {
     const { onAbrir } = montarLista();
-    fireEvent.click(within(item('ARRUMAR CERCA')).getByRole('button'));
+    fireEvent.click(within(item('Arrumar cerca')).getByRole('button'));
     expect(onAbrir).toHaveBeenCalledWith(TAREFAS[1]);
   });
 });
@@ -247,7 +247,7 @@ const dataDoPrazo = () => document.querySelector('input.mg-dp-field');
 describe('FT — formulário da tarefa', () => {
   it('FT-01 a hora do prazo só aparece com a data e vai como hora_prevista', async () => {
     const { onSubmit } = montarFormulario();
-    fireEvent.change(screen.getByPlaceholderText('EX: CERCA QUEBRADA NA DIVISA'), { target: { value: 'cerca' } });
+    fireEvent.change(screen.getByPlaceholderText(/^EX: CERCA QUEBRADA NA DIVISA$/i), { target: { value: 'cerca' } });
     expect(screen.queryByLabelText('Hora do prazo')).toBeNull();
     fireEvent.change(dataDoPrazo(), { target: { value: '2026-12-12' } });
     fireEvent.change(screen.getByLabelText('Hora do prazo'), { target: { value: '14:00' } });
@@ -268,7 +268,7 @@ describe('FT — formulário da tarefa', () => {
 
   it('FT-02 vários responsáveis com ✕; o primeiro vai também como responsavel_id', async () => {
     const { onSubmit } = montarFormulario();
-    fireEvent.change(screen.getByPlaceholderText('EX: CERCA QUEBRADA NA DIVISA'), { target: { value: 'cerca' } });
+    fireEvent.change(screen.getByPlaceholderText(/^EX: CERCA QUEBRADA NA DIVISA$/i), { target: { value: 'cerca' } });
     await escolherResponsavel('JOÃO');
     await escolherResponsavel('PEDRO');
     await escolherResponsavel('MAIKE');
@@ -311,7 +311,7 @@ describe('FT — formulário da tarefa', () => {
   it('FT-05 marcar o ponto no mapa leva os responsáveis e a hora, e eles voltam', async () => {
     const onRequestSelectLocation = vi.fn();
     montarFormulario({ onRequestSelectLocation });
-    fireEvent.change(screen.getByPlaceholderText('EX: CERCA QUEBRADA NA DIVISA'), { target: { value: 'cerca' } });
+    fireEvent.change(screen.getByPlaceholderText(/^EX: CERCA QUEBRADA NA DIVISA$/i), { target: { value: 'cerca' } });
     fireEvent.change(dataDoPrazo(), { target: { value: '2026-12-12' } });
     fireEvent.change(screen.getByLabelText('Hora do prazo'), { target: { value: '09:00' } });
     await escolherResponsavel('PEDRO');
@@ -332,7 +332,7 @@ describe('PT — painel das tarefas', () => {
     servidor.criar.mockImplementation(async (d) => ({ id: 'novo', ...d }));
     servidor.atualizar.mockImplementation(async (id, d) => ({ id, ...d }));
     comCliente(<TarefasMapaPanel formulario={{ tarefa: null, voltarParaLista: false }} onFormularioChange={() => {}} onClose={() => {}} />);
-    fireEvent.change(screen.getByPlaceholderText('EX: CERCA QUEBRADA NA DIVISA'), { target: { value: 'cerca' } });
+    fireEvent.change(screen.getByPlaceholderText(/^EX: CERCA QUEBRADA NA DIVISA$/i), { target: { value: 'cerca' } });
     await act(async () => { fireEvent.submit(document.querySelector('form')); });
     await waitFor(() => expect(servidor.criar).toHaveBeenCalledTimes(1));
     expect(servidor.criar.mock.calls[0][0]).toMatchObject({ status: 'Pendente', historico_evento: 'Criação', responsaveis_ids: [] });

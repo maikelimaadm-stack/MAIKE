@@ -96,14 +96,14 @@ const salvar = () => fireEvent.submit(/** @type {HTMLFormElement} */ (document.g
 
 /** Preenche o cabeçalho (pasto de destino e tipo) e as linhas dadas. */
 const preencher = async ({ tipo = "INVENTÁRIO", linhas = [] } = {}) => {
-  await escolher(screen.getByPlaceholderText("BUSCAR SETOR..."), "SETOR 1");
-  await escolher(screen.getByPlaceholderText("BUSCAR ÁREA..."), "PASTO 4");
+  await escolher(screen.getByPlaceholderText(/^BUSCAR SETOR\.\.\.$/i), "SETOR 1");
+  await escolher(screen.getByPlaceholderText(/^BUSCAR ÁREA\.\.\.$/i), "PASTO 4");
   // espera a lista de categorias carregar
-  await waitFor(() => expect(screen.getAllByPlaceholderText("BUSCAR CATEGORIA...").length).toBeGreaterThan(0));
+  await waitFor(() => expect(screen.getAllByPlaceholderText(/^BUSCAR CATEGORIA\.\.\.$/i).length).toBeGreaterThan(0));
   for (let i = 0; i < linhas.length; i += 1) {
     if (i > 0) fireEvent.click(screen.getByRole("button", { name: "+ Incluir categoria" }));
     const l = linhas[i];
-    await escolher(screen.getAllByPlaceholderText("BUSCAR CATEGORIA...")[i], l.categoria);
+    await escolher(screen.getAllByPlaceholderText(/^BUSCAR CATEGORIA\.\.\.$/i)[i], l.categoria);
     fireEvent.change(screen.getByLabelText(`Cabeças da linha ${i + 1}`), { target: { value: l.cabecas } });
     if (l.peso) fireEvent.change(screen.getByLabelText(`Peso de chegada da linha ${i + 1}`), { target: { value: l.peso } });
   }
@@ -115,14 +115,14 @@ describe("Entrada de animais — cabeçalho + linhas (uma por categoria)", () =>
   it("D-PROD-555: Tipo de entrada é escolha curta, sem pesquisa e com a seta do seletor", async () => {
     await renderForm();
     fireEvent.click(screen.getByRole("tab", { name: "Motivo" }));
-    expect(screen.queryByPlaceholderText("BUSCAR MOTIVO...")).toBeNull();
+    expect(screen.queryByPlaceholderText(/^BUSCAR MOTIVO\.\.\.$/i)).toBeNull();
     const campo = screen.getByRole("combobox", { name: "Tipo de entrada" });
     expect(campo.classList.contains("b1-select-btn")).toBe(true);
   });
 
   it("sem campo de nome: o rótulo é automático e só de leitura; o número aparece como Nº da entrada", async () => {
     await renderForm();
-    expect(screen.queryByPlaceholderText("NOME DO LOTE")).toBeNull();
+    expect(screen.queryByPlaceholderText(/^NOME DO LOTE$/i)).toBeNull();
     expect(screen.queryByText("Descrição")).toBeNull();
     const rotulo = screen.getByTestId("rotulo-da-entrada");
     expect(rotulo.readOnly).toBe(true);
@@ -187,7 +187,7 @@ describe("Entrada de animais — cabeçalho + linhas (uma por categoria)", () =>
     expect(linhas.getAllByTestId("linha-da-entrada")).toHaveLength(2);
     expect(linhas.queryByRole("textbox")).toBeNull();
     expect(linhas.queryByRole("button", { name: "+ Incluir categoria" })).toBeNull();
-    expect(linhas.getByText("NELORE")).toBeTruthy();
+    expect(linhas.getByText(/^NELORE$/i)).toBeTruthy();
     salvar();
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
     expect(onSubmit.mock.calls[0][0]).not.toHaveProperty("linhas");
@@ -237,8 +237,8 @@ describe("Entrada de animais — compra", () => {
     await preencher({ linhas: [{ categoria: "GARROTE", cabecas: "5" }] });
     fireEvent.click(screen.getByRole("tab", { name: "Identificação" }));
     fireEvent.click(screen.getByRole("button", { name: "Quarentena na chegada" }));
-    expect(screen.getByPlaceholderText("EX: CONFINAMENTO").value).toBe("QUARENTENA");
-    expect(screen.getByPlaceholderText("EX: CF").value).toBe("Q");
+    expect(screen.getByPlaceholderText("Ex.: Confinamento").value).toBe("QUARENTENA");
+    expect(screen.getByPlaceholderText("Ex.: CF").value).toBe("Q");
     salvar();
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
     expect(onSubmit.mock.calls[0][0]).toMatchObject({ identificador_nome: "QUARENTENA", identificador_sigla: "Q" });
@@ -304,8 +304,9 @@ describe("Lista do pasto: o mesmo grupo (pasto × categoria) de entradas diferen
     const itens = within(lista).getAllByRole("listitem");
     expect(itens).toHaveLength(2);
     expect(lista.textContent).toContain("40 cab · 2 entradas");
-    expect(lista.textContent).not.toContain("LOTE 1");
-    expect(lista.textContent).toContain("LOTE 4");
+    // D-PROD-593: o nome do lote aparece sem tudo em maiúsculas ("Lote 4").
+    expect(lista.textContent).not.toMatch(/lote 1/i);
+    expect(lista.textContent).toContain("Lote 4");
     fireEvent.click(within(itens.find((i) => i.textContent.includes("2 entradas"))).getByRole("button"));
     expect(empurrar).toHaveBeenCalledWith({ tipo: "lote", loteId: "1" });
   });

@@ -92,6 +92,7 @@ import SimNao from "@/components/common/SimNao";
 import { formularioVazioAjuste, mensagemErroAjuste, montarCorpoAjuste, validarFormularioAjuste } from "@/lib/estoqueAjustesRegras";
 import { criarAjusteEstoque, saldoParaAjuste } from "@/services/estoqueAjustesService";
 import { confirmar } from "@/lib/maikeConfirmar";
+import B1Linha, { B1BotaoDeApoio, B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
 
 export const FORMULARIO_NOVO_MOVIMENTO_ID = "formulario-novo-movimento-estoque";
 
@@ -225,6 +226,36 @@ function textoDeEntrada(linha, coluna) {
 }
 
 /**
+ * "Sem custo" da linha de produto. No celular é a linha de chave do modelo (nome à esquerda, chave à direita); no
+ * computador, a caixa de marcar com o nome ao lado. O valor e a troca são os mesmos.
+ * @param {{ linha: any, indice: number, onMudar: (l: any) => void }} props
+ */
+function ChaveSemCusto({ linha, indice, onMudar }) {
+  const celular = useCelular();
+  const chave = (
+    <SimNao
+      checked={linha.custo_zero}
+      onChange={(v) => onMudar({ ...linha, custo_zero: v, custo: "", total: "" })}
+      ariaLabel={celular ? "Sem custo" : undefined}
+      testId={`entrada-linha-${indice}-sem-custo`}
+    />
+  );
+  if (celular) {
+    return (
+      <div className="col-span-12" data-b1-campo="" data-testid={`entrada-linha-${indice}-sem-custo-rotulo`}>
+        <B1Linha rotulo="Sem custo" tipo="chave">{chave}</B1Linha>
+      </div>
+    );
+  }
+  return (
+    <label className="mk-simnao col-span-12 flex min-h-9 items-center gap-2 text-[13px]" data-testid={`entrada-linha-${indice}-sem-custo-rotulo`}>
+      {chave}
+      <span>Sem custo</span>
+    </label>
+  );
+}
+
+/**
  * Uma célula da linha de produto da ENTRADA: produto, unidade, depósito, quantidade, valor unitário, valor total (um
  * calcula o outro), "Sem custo", lote e validade. A linha é uma linha da `TabelaProdutosMovimento` (D-PROD-285).
  * @param {{ linha: any, indice: number, empresaId: string, erros: Record<string, string>, onMudar: (l: any) => void }} p
@@ -338,16 +369,7 @@ function celulaDeEntrada({ linha, indice, empresaId, erros, onMudar }, coluna) {
         </>
       );
     case "sem_custo":
-      return (
-        <label className="mk-simnao col-span-12 flex min-h-9 items-center gap-2 text-[13px]" data-testid={`entrada-linha-${indice}-sem-custo-rotulo`}>
-          <SimNao
-            checked={linha.custo_zero}
-            onChange={(v) => onMudar({ ...linha, custo_zero: v, custo: "", total: "" })}
-            testId={`entrada-linha-${indice}-sem-custo`}
-          />
-          <span>Sem custo</span>
-        </label>
-      );
+      return <ChaveSemCusto linha={linha} indice={indice} onMudar={onMudar} />;
     case "lote":
       return <CampoTexto label="Lote" value={linha.lote} onChange={(v) => onMudar({ ...linha, lote: v })} maxLength={64} span={6} error={e("lote")} required={linha.produto?.controla_lote === true} keepCase />;
     case "validade":
@@ -471,7 +493,7 @@ function detalheDaSaida({ linha, indice, empresaId, erros, onMudar }) {
   return (
     <>
       <CampoLotesSaida empresaId={empresaId} linha={linha} onMudar={(patch) => onMudar({ ...linha, ...patch })} testId={`saida-linha-${indice}-lotes`} />
-      {erroLotes ? <p className="col-span-12 text-[12px] text-[var(--ds-erro)]" role="alert">{erroLotes}</p> : null}
+      {erroLotes ? <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-erro)]" alerta role="alert">{erroLotes}</B1TextoDeApoio> : null}
     </>
   );
 }
@@ -835,15 +857,22 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                   span={6}
                   placeholder={motivosQuery.isLoading ? "Carregando…" : undefined}
                 />
-                <div className="col-span-12 flex items-end md:col-span-2">
-                  <button type="button" className="tb-btn w-full" onClick={() => setModoMotivos("entrada")} data-testid="entrada-gerenciar-motivos">
-                    Motivos…
-                  </button>
-                </div>
+                <B1BotaoDeApoio
+                  rotulo="Motivos…"
+                  onClick={() => setModoMotivos("entrada")}
+                  testId="entrada-gerenciar-motivos"
+                  noComputador={
+                    <div className="col-span-12 flex items-end md:col-span-2">
+                      <button type="button" className="tb-btn w-full" onClick={() => setModoMotivos("entrada")} data-testid="entrada-gerenciar-motivos">
+                        Motivos…
+                      </button>
+                    </div>
+                  }
+                />
                 {implantacao ? (
-                  <p className="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid="entrada-aviso-implantacao">
+                  <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid="entrada-aviso-implantacao">
                     Saldo de implantação: o estoque que já existia quando o produto passou a ser controlado aqui. Sem fornecedor e sem documento; só para produto que ainda não tem movimento.
-                  </p>
+                  </B1TextoDeApoio>
                 ) : (
                   <>
                     <SeletorPaginadoGestao
@@ -880,7 +909,8 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                   permitirLimpar
                   span={6}
                 />
-                <Observacao label="Observação" value={entrada.observacao} onChange={(v) => mudarEntrada({ observacao: v })} testId="entrada-observacao" />
+                {/* Celular: a Observação é o último campo da tela, num cartão só dela (como na Transferência). */}
+                {celular ? null : <Observacao label="Observação" value={entrada.observacao} onChange={(v) => mudarEntrada({ observacao: v })} testId="entrada-observacao" />}
               </CartaoForm>
 
               <CartaoForm titulo="Produtos" testId="entrada-cartao-produtos">
@@ -901,7 +931,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                   rotuloTotal="Total da entrada"
                   celular={celular}
                 />
-                {erros.itens ? <p className="col-span-12 text-[12px] text-[var(--ds-erro)]">{erros.itens}</p> : null}
+                {erros.itens ? <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-erro)]" alerta>{erros.itens}</B1TextoDeApoio> : null}
               </CartaoForm>
 
               {/* D-PROD-580: as despesas da entrada (D-PROD-576); o saldo de implantação não tem despesas. */}
@@ -910,6 +940,11 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                   <CamposDespesasEntrada empresaId={empresaId} linhas={entrada.despesas ?? []} onMudar={(despesas) => mudarEntrada({ despesas })} erros={erros} />
                 </CartaoForm>
               )}
+              {celular ? (
+                <CartaoForm testId="entrada-cartao-observacao">
+                  <Observacao label="Observação" value={entrada.observacao} onChange={(v) => mudarEntrada({ observacao: v })} testId="entrada-observacao" />
+                </CartaoForm>
+              ) : null}
             </>
           ) : tipo === TIPO_SAIDA ? (
             <>
@@ -928,11 +963,18 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                   span={6}
                   placeholder={motivosSaidaQuery.isLoading ? "Carregando…" : undefined}
                 />
-                <div className="col-span-12 flex items-end md:col-span-2">
-                  <button type="button" className="tb-btn w-full" onClick={() => setModoMotivos("saida")} data-testid="saida-gerenciar-motivos">
-                    Motivos…
-                  </button>
-                </div>
+                <B1BotaoDeApoio
+                  rotulo="Motivos…"
+                  onClick={() => setModoMotivos("saida")}
+                  testId="saida-gerenciar-motivos"
+                  noComputador={
+                    <div className="col-span-12 flex items-end md:col-span-2">
+                      <button type="button" className="tb-btn w-full" onClick={() => setModoMotivos("saida")} data-testid="saida-gerenciar-motivos">
+                        Motivos…
+                      </button>
+                    </div>
+                  }
+                />
                 <SeletorPaginadoGestao
                   rotulo="Centro de resultado"
                   testId="saida-centro-resultado"
@@ -953,7 +995,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                   permitirLimpar
                   span={6}
                 />
-                <Observacao label="Observação" value={saida.observacao} onChange={(v) => mudarSaida({ observacao: v })} testId="saida-observacao" />
+                {celular ? null : <Observacao label="Observação" value={saida.observacao} onChange={(v) => mudarSaida({ observacao: v })} testId="saida-observacao" />}
               </CartaoForm>
 
               <CartaoForm titulo="Produtos" testId="saida-cartao-produtos">
@@ -968,22 +1010,36 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                   total={{ rotulo: rotuloTotal(saida.itens.length) }}
                   celular={celular}
                 />
-                {erros.itens ? <p className="col-span-12 text-[12px] text-[var(--ds-erro)]">{erros.itens}</p> : null}
+                {erros.itens ? <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-erro)]" alerta>{erros.itens}</B1TextoDeApoio> : null}
                 <div className="col-span-12 flex flex-wrap items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    className="tb-btn"
-                    disabled={saida.itens.length >= MAX_ITENS_SAIDA}
+                  <B1BotaoDeApoio
+                    rotulo="Adicionar produto"
                     onClick={() => mudarSaida({ itens: [...saida.itens, linhaVaziaSaida()] })}
-                    data-testid="saida-adicionar-produto"
-                  >
-                    <Plus size={14} aria-hidden /> Adicionar produto
-                  </button>
+                    comMais
+                    disabled={saida.itens.length >= MAX_ITENS_SAIDA}
+                    testId="saida-adicionar-produto"
+                    noComputador={
+                      <button
+                        type="button"
+                        className="tb-btn"
+                        disabled={saida.itens.length >= MAX_ITENS_SAIDA}
+                        onClick={() => mudarSaida({ itens: [...saida.itens, linhaVaziaSaida()] })}
+                        data-testid="saida-adicionar-produto"
+                      >
+                        <Plus size={14} aria-hidden /> Adicionar produto
+                      </button>
+                    }
+                  />
                 </div>
-                <p className="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid="saida-aviso-custo">
+                <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid="saida-aviso-custo">
                   Não se digita valor: a saída é valorizada pelo custo médio do produto no depósito. O servidor confere se há saldo suficiente.
-                </p>
+                </B1TextoDeApoio>
               </CartaoForm>
+              {celular ? (
+                <CartaoForm testId="saida-cartao-observacao">
+                  <Observacao label="Observação" value={saida.observacao} onChange={(v) => mudarSaida({ observacao: v })} testId="saida-observacao" />
+                </CartaoForm>
+              ) : null}
             </>
           ) : tipo === TIPO_AJUSTE ? (
             <CamposAjusteEstoque
@@ -1076,16 +1132,24 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                       />
                       {transf.itens.length > 1 ? (
                         // D-PROD-568: no celular o "Remover" fica numa linha só dele, alinhado à direita (não espremido).
-                        <div className="col-span-12 flex items-end justify-end md:col-span-2 md:justify-start">
-                          <button type="button" className="tb-btn" onClick={() => mudarTransf({ itens: transf.itens.filter((l) => l.chave !== linha.chave) })} data-testid={`transferencia-remover${sufixo}`}>
-                            Remover
-                          </button>
-                        </div>
+                        <B1BotaoDeApoio
+                          rotulo="Remover"
+                          tom="erro"
+                          onClick={() => mudarTransf({ itens: transf.itens.filter((l) => l.chave !== linha.chave) })}
+                          testId={`transferencia-remover${sufixo}`}
+                          noComputador={
+                            <div className="col-span-12 flex items-end justify-end md:col-span-2 md:justify-start">
+                              <button type="button" className="tb-btn" onClick={() => mudarTransf({ itens: transf.itens.filter((l) => l.chave !== linha.chave) })} data-testid={`transferencia-remover${sufixo}`}>
+                                Remover
+                              </button>
+                            </div>
+                          }
+                        />
                       ) : null}
                       {conta.unidade && conta.quantidade ? (
-                        <p className="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid={`transferencia-conversao${sufixo}`}>
+                        <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid={`transferencia-conversao${sufixo}`}>
                           = {Number(conta.quantidade).toLocaleString("pt-BR", { maximumFractionDigits: 4 })} {estoque}
-                        </p>
+                        </B1TextoDeApoio>
                       ) : null}
                       {/* D-PROD-282: a transferência leva o lote (e a validade) para o destino. D-PROD-310: os lotes são na unidade de estoque.
                           D-PROD-567: a quantidade já vai convertida, então a unidade é a de estoque do produto (nunca um "KG" fixo,
@@ -1097,40 +1161,49 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                         testId={`transferencia-lotes${sufixo}`}
                       />
                       {conta.unidade && linha.produto?.controla_lote ? (
-                        <p className="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid={`transferencia-lotes-em-estoque${sufixo}`}>
+                        <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid={`transferencia-lotes-em-estoque${sufixo}`}>
                           As quantidades dos lotes são em {estoque} (a unidade de estoque).
-                        </p>
+                        </B1TextoDeApoio>
                       ) : null}
-                      {erros[`linha-${k}-lotes`] ? <p className="col-span-12 text-[12px] text-[var(--ds-erro)]" role="alert">{erros[`linha-${k}-lotes`]}</p> : null}
+                      {erros[`linha-${k}-lotes`] ? <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-erro)]" alerta role="alert">{erros[`linha-${k}-lotes`]}</B1TextoDeApoio> : null}
                     </div>
                   );
                 })}
-                {erros.itens ? <p className="col-span-12 text-[12px] text-[var(--ds-erro)]">{erros.itens}</p> : null}
+                {erros.itens ? <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-erro)]" alerta>{erros.itens}</B1TextoDeApoio> : null}
                 <div className="col-span-12">
-                  <button
-                    type="button"
-                    className="tb-btn"
-                    disabled={transf.itens.length >= MAX_ITENS_TRANSFERENCIA}
+                  <B1BotaoDeApoio
+                    rotulo="Adicionar produto"
                     onClick={() => mudarTransf({ itens: [...transf.itens, linhaVaziaTransferencia()] })}
-                    data-testid="transferencia-adicionar-produto"
-                  >
-                    <Plus size={14} aria-hidden /> Adicionar produto
-                  </button>
+                    comMais
+                    disabled={transf.itens.length >= MAX_ITENS_TRANSFERENCIA}
+                    testId="transferencia-adicionar-produto"
+                    noComputador={
+                      <button
+                        type="button"
+                        className="tb-btn"
+                        disabled={transf.itens.length >= MAX_ITENS_TRANSFERENCIA}
+                        onClick={() => mudarTransf({ itens: [...transf.itens, linhaVaziaTransferencia()] })}
+                        data-testid="transferencia-adicionar-produto"
+                      >
+                        <Plus size={14} aria-hidden /> Adicionar produto
+                      </button>
+                    }
+                  />
                 </div>
               </CartaoForm>
               <CartaoForm testId="transferencia-cartao-observacao">
                 <Observacao label="Observação" value={transf.observacao} onChange={(v) => mudarTransf({ observacao: v })} testId="transferencia-observacao" />
-                <p className="col-span-12 text-[12px] text-[var(--ds-texto-2)]">
+                <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-texto-2)]">
                   O saldo sai do local de origem e entra no de destino com o mesmo custo médio. O servidor confere se há saldo suficiente.
-                </p>
+                </B1TextoDeApoio>
               </CartaoForm>
             </>
           )}
 
           {editando && tipo === TIPO_TRANSFERENCIA ? (
-            <p className="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid="transferencia-aviso-edicao">
+            <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid="transferencia-aviso-edicao">
               Ao salvar, a transferência antiga é excluída (o produto volta ao depósito de origem) e a nova é lançada com estes dados.
-            </p>
+            </B1TextoDeApoio>
           ) : editando ? (
             <>
               <CartaoForm titulo="Edição" testId="movimento-cartao-edicao">
@@ -1145,12 +1218,12 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                   erro={erros.motivo_edicao || undefined}
                   testId="movimento-motivo-edicao"
                 />
-                <p className="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid="movimento-aviso-edicao">
+                <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid="movimento-aviso-edicao">
                   {tipo === TIPO_SAIDA
                     ? "Ao salvar, os lançamentos de estoque desta saída são desfeitos e refeitos com os dados novos. Só é possível se o produto não teve outro movimento naquele depósito depois dela."
                     : "Ao salvar, os lançamentos de estoque desta entrada são desfeitos e refeitos com os dados novos. Só é possível se nada mexeu no estoque dela depois."}{" "}
                   O número continua o mesmo.
-                </p>
+                </B1TextoDeApoio>
               </CartaoForm>
             </>
           ) : null}

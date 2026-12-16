@@ -51,6 +51,9 @@
 @import "./styles/ds-plataformas.css";
 /* D-PROD-564: listas do Base1 num padrão só (janelas cinzas com grupos brancos, menus suspensos, linhas da tabela, caixa de marcar). */
 @import "./styles/mk-listas-padrao.css";
+@import "./styles/ds-modelo-janelas.css";
+@import "./styles/base1-modelo-linhas.css";
+@import "./styles/ds-menu-suspenso.css";
 @import "./styles/ds-legado.css";
 
 @tailwind base;

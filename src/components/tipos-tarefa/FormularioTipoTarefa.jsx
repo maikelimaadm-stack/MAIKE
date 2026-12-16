@@ -79,7 +79,7 @@ export default function FormularioTipoTarefa({
   }
   const tipoAtividadeLabel = formData.tipo_atividade_id
     ? opcoesTipoAtividade.find((t) => t.id === formData.tipo_atividade_id)?.nome || ""
-    : "NÃO GERA";
+    : "Não gera";
 
   const grupoLabel =
     grupos.find((g) => g.id === formData.grupo_atividade_id)?.nome_grupo ||
@@ -108,7 +108,7 @@ export default function FormularioTipoTarefa({
           type="text"
           value={formData.nome_tipo}
           onChange={(e) => handleChange("nome_tipo", e.target.value)}
-          placeholder="NOME DO TIPO"
+          placeholder="Nome do tipo"
           className={`${B1_FIELD_CTL_CLS} uppercase`}
           readOnly={readOnly}
         />
@@ -133,7 +133,7 @@ export default function FormularioTipoTarefa({
             }
             className={B1_FIELD_CTL_CLS}
           >
-            <option value="">SELECIONE</option>
+            <option value="">Selecione</option>
             {grupos.map((grupo) => (
               <option key={grupo.id} value={grupo.id}>
                 {String(grupo.nome_grupo || "").toUpperCase()}
@@ -160,7 +160,7 @@ export default function FormularioTipoTarefa({
             className={B1_FIELD_CTL_CLS}
             aria-label="Gera atividade"
           >
-            <option value={NAO_GERA}>NÃO GERA</option>
+            <option value={NAO_GERA}>Não gera</option>
             {opcoesTipoAtividade.map((tipo) => (
               <option key={tipo.id} value={tipo.id}>
                 {tipo.nome}
@@ -189,7 +189,7 @@ export default function FormularioTipoTarefa({
         <textarea
           value={formData.descricao}
           onChange={(e) => handleChange("descricao", e.target.value)}
-          placeholder="DESCRIÇÃO DO TIPO"
+          placeholder="Descrição do tipo"
           className={`${B1_FIELD_CTL_CLS} uppercase min-h-[3rem] resize-y`}
           rows={2}
           readOnly={readOnly}

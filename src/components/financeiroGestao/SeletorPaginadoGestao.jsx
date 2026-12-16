@@ -4,10 +4,17 @@ import * as Popover from "@radix-ui/react-popover";
 import { Check, ChevronDown, Plus, Search, X } from "lucide-react";
 import B1Field, { B1_FIELD_CTL_CLS } from "@/components/cadastro/base1/B1Field";
 import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
+import B1Escolha from "@/components/cadastro/base1/B1Escolha";
+import { textoDeLinha } from "@/components/cadastro/base1/B1MenuDeEscolha";
+import { ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
+
+const ChevronsUpDown = ICONE_DO_CONTROLE.escolher.web;
 import { useListaDoSistema } from "@/lib/nativo/listaDoSistema";
 import { focoFicaOndeEsta } from "@/components/cadastro/base1/janelaUnica";
 import { mensagemErroGestao } from "@/lib/gestaoErros";
 import { cn } from "@/lib/utils";
+import { B1ValorEscolha } from "@/components/cadastro/base1/B1Linha";
+import { ACOES_DO_MODELO } from "@/lib/base1/modeloMobile";
 
 const ESPERA_BUSCA_MS = 300;
 const POR_PAGINA = 50;
@@ -27,6 +34,15 @@ function useValorAtrasado(valor, ms) {
  * Aqui esses atributos vão para o BOTÃO do campo; a caixa em volta só posiciona o ✕ de limpar.
  * @param {{ caixaRef: React.Ref<HTMLDivElement>, botao: (doCampo: Record<string, any>) => React.ReactNode, extra?: React.ReactNode } & Record<string, any>} props
  */
+/** O campo no celular: a peça única do modelo. As props que o `B1Field` injeta (id, aria-invalid…) vão para o botão. */
+function CampoDoCelular({ caixaRef, botaoRef, ...doCampo }) {
+  return (
+    <span ref={caixaRef} className="b1l__embrulho">
+      <B1ValorEscolha ref={botaoRef} {...doCampo} />
+    </span>
+  );
+}
+
 function CaixaDoCampo({ caixaRef, botao, extra = null, ...doCampo }) {
   return (
     <div ref={caixaRef} className="relative mk-sel-campo w-full">
@@ -106,7 +122,7 @@ export default function SeletorPaginadoGestao({
   const campoRef = React.useRef(/** @type {HTMLDivElement | null} */ (null));
   const saiuParaFora = React.useRef(false);
   const botaoRef = React.useRef(/** @type {HTMLButtonElement | null} */ (null));
-  const campo = React.useCallback(() => campoRef.current?.closest(".mg-field") ?? campoRef.current, []);
+  const campo = React.useCallback(() => /** @type {HTMLElement | null} */ (campoRef.current?.closest(".mg-field, [data-b1-linha]") ?? campoRef.current), []);
   const ancoraRef = React.useMemo(() => ({ current: { getBoundingClientRect: () => (campo() ?? document.body).getBoundingClientRect() } }), [campo]);
 
   useEffect(() => {
@@ -159,7 +175,7 @@ export default function SeletorPaginadoGestao({
 
   // Campo aberto (como no design): `is-open` no .mg-field enquanto a lista está aberta.
   useEffect(() => {
-    const el = campoRef.current?.closest(".mg-field");
+    const el = campoRef.current?.closest(".mg-field, [data-b1-linha]");
     if (!el) return undefined;
     el.classList.toggle("is-open", aberto);
     if (aberto) saiuParaFora.current = false;
@@ -198,7 +214,7 @@ export default function SeletorPaginadoGestao({
         </div>
       ) : null}
       {!consulta.isLoading && !consulta.isError && opcoes.length === 0 ? (
-        <div className="mk-sel-vazio">{q ? "Nada encontrado para a busca." : textoSemOpcoes}</div>
+        <div className="mk-sel-vazio">{q ? "Nenhum resultado" : textoSemOpcoes}</div>
       ) : null}
       {consulta.hasNextPage && !consulta.isError ? (
         <div className="mk-sel-mais">
@@ -249,6 +265,8 @@ export default function SeletorPaginadoGestao({
     if (!aberto) setComErro(false);
     else if (consulta.isError) setComErro(true);
   }, [aberto, consulta.isError]);
+  // Limpar no celular: por dentro da lista, só no campo opcional que já tem valor.
+  const podeLimparNaLista = Boolean(permitirLimpar && value && !bloqueado && !obrigatorio);
   const noSistema = useListaDoSistema({
     aberta: celular && aberto && !bloqueado && !comErro && !consulta.isError,
     titulo: rotulo,
@@ -261,8 +279,10 @@ export default function SeletorPaginadoGestao({
     remota: true,
     carregando: consulta.isLoading || consulta.isFetchingNextPage,
     temMais: Boolean(consulta.hasNextPage),
-    vazio: q ? "Nada encontrado para a busca." : textoSemOpcoes,
+    vazio: q ? "Nenhum resultado" : textoSemOpcoes,
     acao: onCriarNovo ? "Novo" : undefined,
+    ...(podeLimparNaLista ? { limpar: ACOES_DO_MODELO.limpar } : {}),
+    aoLimpar: () => escolher(null),
     maiusculas,
     aoEscolher: (id) => {
       const opcao = opcoes.find((o) => String(o.id) === id);
@@ -282,48 +302,67 @@ export default function SeletorPaginadoGestao({
   const vazio = !value?.rotulo;
   const campoDoFormulario = (
     <B1Field label={rotulo} required={obrigatorio} span={span} hasValue={!vazio} locked={readOnly} disabled={bloqueado} open={aberto} error={erro}>
-      <CaixaDoCampo
-        caixaRef={campoRef}
-        botao={(doCampo) => (
-          <button
-            {...doCampo}
-            ref={botaoRef}
-            type="button"
-            aria-haspopup="listbox"
-            aria-expanded={aberto}
-            aria-controls={aberto ? idLista : undefined}
-            aria-label={value?.rotulo ? `${rotulo}: ${value.rotulo}` : rotulo}
-            data-testid={testId}
-            disabled={bloqueado}
-            onClick={() => {
-              if (aberto) fechar();
-              else setAberto(true);
-            }}
-            className={`${B1_FIELD_CTL_CLS} b1-select-btn text-left`}
-            title={value?.rotulo || (bloqueadoMotivo && !readOnly ? bloqueadoMotivo : undefined)}
-            {...(vazio ? { "data-placeholder": "" } : {})}
-          >
-            <span className={`b1-select-btn__v truncate ${caixa}`}>{value?.rotulo ?? ""}</span>
-            {!bloqueado ? <ChevronDown aria-hidden className="b1-select-btn__c" /> : null}
-          </button>
-        )}
-        extra={
-          permitirLimpar && value && !bloqueado ? (
+      {celular ? (
+        // O valor de escolha é a peça única do modelo (`B1ValorEscolha`).
+        <CampoDoCelular
+          caixaRef={campoRef}
+          botaoRef={botaoRef}
+          aria-haspopup="listbox"
+          aria-expanded={aberto}
+          aria-label={value?.rotulo ? `${rotulo}: ${value.rotulo}` : rotulo}
+          data-testid={testId}
+          disabled={bloqueado}
+          onClick={() => {
+            if (aberto) fechar();
+            else setAberto(true);
+          }}
+          title={value?.rotulo || (bloqueadoMotivo && !readOnly ? bloqueadoMotivo : undefined)}
+          texto={textoDeLinha(value?.rotulo ?? "")}
+        />
+      ) : (
+        <CaixaDoCampo
+          caixaRef={campoRef}
+          botao={(doCampo) => (
             <button
+              {...doCampo}
+              ref={botaoRef}
               type="button"
-              aria-label="Limpar"
-              title="Limpar"
-              onClick={(e) => {
-                e.stopPropagation();
-                escolher(null);
+              aria-haspopup="listbox"
+              aria-expanded={aberto}
+              aria-controls={aberto ? idLista : undefined}
+              aria-label={value?.rotulo ? `${rotulo}: ${value.rotulo}` : rotulo}
+              data-testid={testId}
+              disabled={bloqueado}
+              onClick={() => {
+                if (aberto) fechar();
+                else setAberto(true);
               }}
-              className="absolute right-8 top-1/2 -translate-y-1/2 text-[var(--ds-texto-3)] hover:text-[var(--ds-texto-2)]"
+              className={`${B1_FIELD_CTL_CLS} b1-select-btn text-left`}
+              title={value?.rotulo || (bloqueadoMotivo && !readOnly ? bloqueadoMotivo : undefined)}
+              {...(vazio ? { "data-placeholder": "" } : {})}
             >
-              <X className="w-3.5 h-3.5" aria-hidden />
+              <span className={`b1-select-btn__v truncate ${caixa}`}>{value?.rotulo ?? ""}</span>
+              {!bloqueado ? <ChevronDown aria-hidden className="b1-select-btn__c" /> : null}
             </button>
-          ) : null
-        }
-      />
+          )}
+          extra={
+            permitirLimpar && value && !bloqueado ? (
+              <button
+                type="button"
+                aria-label="Limpar"
+                title="Limpar"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  escolher(null);
+                }}
+                className="absolute right-8 top-1/2 -translate-y-1/2 text-[var(--ds-texto-3)] hover:text-[var(--ds-texto-2)]"
+              >
+                <X className="w-3.5 h-3.5" aria-hidden />
+              </button>
+            ) : null
+          }
+        />
+      )}
     </B1Field>
   );
 
@@ -331,34 +370,33 @@ export default function SeletorPaginadoGestao({
     return (
       <>
         {campoDoFormulario}
-        {aberto && !bloqueado && !noSistema ? (
-          <MobileSheet open onClose={fechar} label={rotulo} title={rotulo} className={cn("mk-base1-sheet", maiusculas && "b1-maiusculas")}>
-            <div data-testid={`${testId}-painel`} className="contents">
-              <div className="mk-pill mgs__busca">
-                <span className="mk-pill__icon" aria-hidden>
-                  <Search size={14} />
-                </span>
-                <input
-                  type="search"
-                  value={busca}
-                  onChange={(e) => setBusca(e.target.value)}
-                  placeholder="Pesquisar…"
-                  aria-label={`Buscar ${rotulo.toLowerCase()}`}
-                  autoComplete="off"
-                  maxLength={120}
-                />
-                {busca ? (
-                  <button type="button" className="mk-pill__clear" aria-label="Limpar pesquisa" onClick={() => setBusca("")}>
-                    <X size={14} aria-hidden />
-                  </button>
-                ) : null}
-                {botaoCriar}
-              </div>
-              {lista}
-              {estados}
-            </div>
-          </MobileSheet>
-        ) : null}
+        {/* A escolha é a peça única do sistema (a mesma do "Adicionar máquina"); a pesquisa e as páginas vêm do servidor. */}
+        <B1Escolha
+          aberto={aberto && !bloqueado && !noSistema}
+          onFechar={fechar}
+          ancora={campo}
+          titulo={rotulo}
+          direto="lista"
+          valor={value?.id ? String(value.id) : null}
+          opcoes={opcoes.map((o) => ({
+            id: String(o.id),
+            rotulo: `${o.numero != null ? `${String(o.numero)}  ` : ""}${rotuloDaOpcao(o)}`,
+            detalhe: detalheDaOpcao(o) || null,
+          }))}
+          onEscolher={(id) => {
+            const opcao = opcoes.find((o) => String(o.id) === id);
+            if (opcao) escolher(opcao);
+          }}
+          onBusca={setBusca}
+          carregando={consulta.isLoading}
+          textoVazio={q ? "Nenhum resultado" : textoSemOpcoes}
+          acao={onCriarNovo ? { rotulo: rotuloCriarNovo, onAcao: (t) => onCriarNovo?.(t.trim()) } : undefined}
+          rodape={opcoes.length || consulta.isError ? estados : null}
+          testId={testId}
+          // Campo opcional com valor: "Limpar seleção" é a primeira linha da lista (não existe ✕ na linha).
+          aoLimpar={podeLimparNaLista ? () => escolher(null) : null}
+          obrigatorio={obrigatorio}
+        />
       </>
     );
   }

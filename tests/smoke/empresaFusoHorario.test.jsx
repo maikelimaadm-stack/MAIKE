@@ -43,8 +43,8 @@ describe("D-PROD-124 — fuso horário da Empresa", () => {
     const { default: FormularioEmpresa } = await import("@/components/empresa/FormularioEmpresa");
     const onSubmit = vi.fn();
     render(<FormularioEmpresa initialData={{ tipo_pessoa: "Jurídica" }} readOnly={false} onSubmit={onSubmit} onCancel={() => {}} />);
-    fireEvent.change(screen.getByPlaceholderText("FAZENDA PALMITAL"), { target: { value: "faz" } });
-    fireEvent.change(screen.getByPlaceholderText("NOME COMPLETO"), { target: { value: "fazenda" } });
+    fireEvent.change(screen.getByPlaceholderText(/^FAZENDA PALMITAL$/i), { target: { value: "faz" } });
+    fireEvent.change(screen.getByPlaceholderText(/^NOME COMPLETO$/i), { target: { value: "fazenda" } });
     abrirContato();
     escolherFuso("UTC−4 · Cuiabá (MT)");
     fireEvent.submit(screen.getByTestId("b1-form-empresa"));

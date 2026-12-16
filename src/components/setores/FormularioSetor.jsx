@@ -89,7 +89,7 @@ export default function FormularioSetor({
           type="text"
           value={form.nome}
           onChange={(e) => handleChange("nome", e.target.value)}
-          placeholder="NOME DO SETOR / FAZENDA"
+          placeholder="Nome do setor / fazenda"
           className={`${B1_FIELD_CTL_CLS} uppercase`}
           autoComplete="off"
           readOnly={readOnly}
@@ -108,7 +108,7 @@ export default function FormularioSetor({
           type="text"
           value={form.sigla}
           onChange={(e) => handleChange("sigla", e.target.value)}
-          placeholder="SIGLA"
+          placeholder="Sigla"
           className={`${B1_FIELD_CTL_CLS} uppercase font-mono`}
           maxLength={10}
           autoComplete="off"
@@ -145,7 +145,7 @@ export default function FormularioSetor({
           type="text"
           value={form.responsavel}
           onChange={(e) => handleChange("responsavel", e.target.value)}
-          placeholder="RESPONSÁVEL"
+          placeholder="Responsável"
           className={`${B1_FIELD_CTL_CLS} uppercase`}
           autoComplete="off"
           readOnly={readOnly}
@@ -211,7 +211,7 @@ export default function FormularioSetor({
           type="text"
           value={form.endereco}
           onChange={(e) => handleChange("endereco", e.target.value)}
-          placeholder="ENDEREÇO COMPLETO"
+          placeholder="Endereço completo"
           className={`${B1_FIELD_CTL_CLS} uppercase`}
           autoComplete="off"
           readOnly={readOnly}
@@ -230,7 +230,7 @@ export default function FormularioSetor({
           type="text"
           value={form.cidade}
           onChange={(e) => handleChange("cidade", e.target.value)}
-          placeholder="CIDADE"
+          placeholder="Cidade"
           className={`${B1_FIELD_CTL_CLS} uppercase`}
           autoComplete="off"
           readOnly={readOnly}
@@ -253,7 +253,7 @@ export default function FormularioSetor({
             onChange={(e) => handleChange("estado", e.target.value)}
             className={selectClass}
           >
-            <option value="">SELECIONE</option>
+            <option value="">Selecione</option>
             {ESTADOS_BR.map((uf) => (
               <option key={uf} value={uf}>
                 {uf}
@@ -281,7 +281,7 @@ export default function FormularioSetor({
         <textarea
           value={form.observacoes}
           onChange={(e) => handleChange("observacoes", e.target.value)}
-          placeholder="OBSERVAÇÕES GERAIS..."
+          placeholder="Observações gerais..."
           className={`${B1_FIELD_CTL_CLS} uppercase min-h-[4rem]`}
           rows={2}
           readOnly={readOnly}

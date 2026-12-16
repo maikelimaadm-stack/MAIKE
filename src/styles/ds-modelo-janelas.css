@@ -1,0 +1,360 @@
+/* Janelas no modelo do iPhone: fundo cinza da tela, campos e opções em cartões brancos de cantos redondos com fio
+   fino entre as linhas, títulos de seção em letra normal cinza. Vale igual no app, no site do celular e no computador.
+   O :not(#mj#mj#mj#mj#mj#mj#mj) é só peso: estas regras fecham o modelo por cima das camadas antigas. */
+
+/* 1. Títulos de seção das folhas do mapa (Filtro e Visualização): sem maiúsculas. */
+:is(.mk-vis .mk-vis__titulo, .mk-map-filters .mk-map-filter-heading):not(#mj#mj#mj#mj#mj#mj#mj) {
+  margin: 0 0 7px 14px !important;
+  font-size: 13.5px !important;
+  font-weight: 400 !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+  color: var(--ds-texto-2) !important;
+}
+
+/* 2. Formulário do pasto, do ponto e da linha (janela do editor do mapa): um cartão só com os campos. */
+.mk-editor-janela:not(.mk-editor-janela--escolhendo):not(#mj#mj#mj#mj#mj#mj#mj) { background: var(--ds-bg) !important; }
+.mk-editor-janela .mk-editor-janela__cab:not(#mj#mj#mj#mj#mj#mj#mj) {
+  background: transparent !important;
+  border-bottom: 0 !important;
+  box-shadow: none !important;
+}
+.mk-editor-janela .mk-mapa-form > fieldset:not(#mj#mj#mj#mj#mj#mj#mj) {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--ds-superficie);
+}
+.mk-editor-janela .mk-mapa-form > fieldset > *:not(#mj#mj#mj#mj#mj#mj#mj) { margin: 0 !important; }
+.mk-editor-janela .mk-mapa-form :is(.mk-mapa-form__grid > *, .mk-lanc, .mg-field, .mg-field__control):not(#mj#mj#mj#mj#mj#mj#mj) { grid-column: 1 / -1 !important; width: 100% !important; max-width: none !important; min-width: 0 !important; }
+.mk-editor-janela .mk-mapa-form .mk-mapa-form__secao:not(#mj#mj#mj#mj#mj#mj#mj) { margin: 0 !important; padding: 0 !important; border-top: 0.5px solid var(--ds-linha) !important; }
+.mk-editor-janela .mk-mapa-form .mk-mapa-form__secao > *:not(#mj#mj#mj#mj#mj#mj#mj) { margin-top: 0 !important; }
+.mk-editor-janela .mk-mapa-form .mk-mapa-form__secao > :first-child:not(.mk-mapa-form__grid):not(#mj#mj#mj#mj#mj#mj#mj) { padding: 14px 16px 8px !important; font-size: 13.5px !important; font-weight: 400 !important; color: var(--ds-texto-2) !important; }
+.mk-editor-janela .mk-mapa-form .mk-mapa-form__grid > :not(.mk-lanc):not(#mj#mj#mj#mj#mj#mj#mj) { padding: 10px 16px !important; border-bottom: 0.5px solid var(--ds-linha); }
+.mk-editor-janela .mk-mapa-form .mk-mapa-form__grid:not(#mj#mj#mj#mj#mj#mj#mj) {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+}
+.mk-editor-janela .mk-mapa-form :is(.mk-lanc, .mg-field__control, .mg-field__control > :is(input, textarea, button, [role="combobox"])):not(#mj#mj#mj#mj#mj#mj#mj) {
+  border-color: transparent !important;
+  border-radius: 0 !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+.mk-editor-janela .mk-mapa-form .mg-field:not(#mj#mj#mj#mj#mj#mj#mj) {
+  border: 0 !important;
+  border-bottom: 0.5px solid var(--ds-linha) !important;
+  border-radius: 0 !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+.mk-editor-janela .mk-mapa-form > fieldset > .mk-lanc:last-child > .mg-field:not(#mj#mj#mj#mj#mj#mj#mj),
+.mk-editor-janela .mk-mapa-form > fieldset > :last-child .mk-mapa-form__grid > .mk-lanc:last-child > .mg-field:not(#mj#mj#mj#mj#mj#mj#mj),
+.mk-editor-janela .mk-mapa-form > fieldset > .mk-mapa-form__grid:last-child > .mk-lanc:last-child > .mg-field:not(#mj#mj#mj#mj#mj#mj#mj) { border-bottom-color: transparent !important; }
+.mk-editor-janela .mk-editor-janela__outra:not(#mj#mj#mj#mj#mj#mj#mj) {
+  min-height: 50px !important;
+  border: 0 !important;
+  border-radius: 20px !important;
+  background: var(--ds-superficie) !important;
+  box-shadow: none !important;
+  color: var(--ds-acento-texto) !important;
+  font-weight: 500 !important;
+}
+
+/* 2b. Blocos próprios do formulário (pastos do cocho, depósito): a linha do cartão, sem caixa dentro de caixa. O
+   "Selecionar no mapa" é a pílula cinza pequena do sistema; a escolha do depósito é uma linha com a setinha. */
+.mk-editor-janela .mk-mapa-form .mk-mapa-form__grid > :not(.mk-lanc) > div[class*="border"]:not(#mj#mj#mj#mj#mj#mj#mj) { padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; }
+.mk-editor-janela .mk-mapa-form .mk-mapa-form__grid > :not(.mk-lanc) > div:first-of-type:has(> label):not(#mj#mj#mj#mj#mj#mj#mj) { display: flex !important; align-items: center; justify-content: space-between; gap: 10px; }
+.mk-editor-janela .mk-mapa-form .mk-mapa-form__grid > :not(.mk-lanc) label:not(#mj#mj#mj#mj#mj#mj#mj) { font-size: 13px !important; color: var(--ds-texto-2) !important; }
+.mk-editor-janela .mk-mapa-form .mk-mapa-form__grid > :not(.mk-lanc) [data-testid^="ponto-selecionar-"]:not(#mj#mj#mj#mj#mj#mj#mj) {
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 14px !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: var(--ds-superficie-3) !important;
+  box-shadow: none !important;
+  color: var(--ds-texto) !important;
+  font-size: 14px !important;
+  font-weight: 500 !important;
+}
+.mk-editor-janela .mk-mapa-form .mk-mapa-form__grid > :not(.mk-lanc) button:not([data-testid^="ponto-selecionar-"]):not([role="checkbox"]):not(#mj#mj#mj#mj#mj#mj#mj) {
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  width: 100% !important;
+  height: 40px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: 15px !important;
+  text-align: left;
+}
+.mk-editor-janela .mk-mapa-form .mk-mapa-form__grid > :not(.mk-lanc) label:has([role="checkbox"]):not(#mj#mj#mj#mj#mj#mj#mj) { align-items: center !important; min-height: 40px; font-size: 15px !important; color: var(--ds-texto) !important; }
+
+/* 3. Lista de escolha (o seletor que abre em folha): cartão branco, linhas com fio fino, sem caixinha por opção. */
+.mk-sheet:has(.mgs__lista):not(#mj#mj#mj#mj#mj#mj#mj) { background: var(--ds-bg) !important; }
+.mk-sheet:has(.mgs__lista) :is(input[type="search"], input[type="text"]):not(#mj#mj#mj#mj#mj#mj#mj) { background-color: var(--ds-superficie) !important; }
+.mk-sheet .mgs__lista:not(#mj#mj#mj#mj#mj#mj#mj) {
+  padding: 0 !important;
+  overflow: hidden auto;
+  border: 0 !important;
+  border-radius: 20px !important;
+  background: var(--ds-superficie) !important;
+  box-shadow: none !important;
+}
+.mk-sheet .mgs__lista .mgs__op:not(#mj#mj#mj#mj#mj#mj#mj) {
+  min-height: 48px !important;
+  padding: 0 16px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: 16px !important;
+  font-weight: 400 !important;
+}
+.mk-sheet .mgs__lista .mgs__op + .mgs__op:not(#mj#mj#mj#mj#mj#mj#mj) { border-top: 0.5px solid var(--ds-linha) !important; }
+.mk-sheet .mgs__lista .mgs__op:active:not(#mj#mj#mj#mj#mj#mj#mj) { background: var(--ds-superficie-3) !important; }
+
+/* 4. Cadastros: títulos de seção em letra normal cinza; botões de apoio dentro do formulário em pílula cinza sem
+   contorno; o cartão de cada item (ex.: categoria da entrada) sem contorno, com campos de fundo cinza. */
+.b1-secao .b1-secao__titulo:not(#mj#mj#mj#mj#mj#mj#mj) {
+  font-size: 13.5px !important;
+  font-weight: 400 !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+  color: var(--ds-texto-2) !important;
+}
+:is(.b1-secao__cartao, .b1-grupo) .ds-botao.ds-botao--secundario:not(#mj#mj#mj#mj#mj#mj#mj) {
+  min-height: 34px !important;
+  padding: 0 16px !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: var(--ds-superficie-3) !important;
+  box-shadow: none !important;
+  color: var(--ds-texto) !important;
+  font-size: 14.5px !important;
+  font-weight: 500 !important;
+}
+.mk-entrada__cartao:not(#mj#mj#mj#mj#mj#mj#mj) {
+  border: 0 !important;
+  border-radius: 20px !important;
+  background: var(--ds-superficie) !important;
+  box-shadow: none !important;
+}
+.mk-entrada__cartao .mk-entrada__campo :is(input, select, button[role="combobox"], [class*="border"]):not(#mj#mj#mj#mj#mj#mj#mj) {
+  border-color: transparent !important;
+  border-radius: 10px !important;
+  background-color: var(--ds-bg) !important;
+  box-shadow: none !important;
+}
+
+/* 5. Formulário de cadastro no celular e no tablet: fundo cinza da tela e o cartão branco do tamanho dos campos
+   (antes uma folha branca do tamanho da tela). Nos formulários em cartões (frota), sem cartão dentro de cartão. */
+@media (max-width: 1023px) {
+  .mg-form-scroll:not(#mj#mj#mj#mj#mj#mj#mj) { background: transparent !important; }
+  form.b1.mg-b1-form-grid:not(.mk-gf__cartoes):not(#mj#mj#mj#mj#mj#mj#mj) { border: 0 !important; border-radius: 20px !important; box-shadow: none !important; }
+  form.b1.mg-b1-form-grid.mk-gf__cartoes:not(#mj#mj#mj#mj#mj#mj#mj) { padding: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; }
+}
+.mk-lt__cartao-cab:not(#mj#mj#mj#mj#mj#mj#mj), .mk-lt__cartao-cab *:not(#mj#mj#mj#mj#mj#mj#mj) {
+  font-size: 13.5px !important;
+  font-weight: 400 !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+  color: var(--ds-texto-2) !important;
+}
+/* "Lançar…" em lista vazia: linha branca com o texto verde (sem o tracejado). */
+.mk-ll .mk-ll__add:not(#mj#mj#mj#mj#mj#mj#mj) {
+  min-height: 50px !important;
+  border: 0 !important;
+  border-radius: 20px !important;
+  background: var(--ds-superficie) !important;
+  color: var(--ds-acento-texto) !important;
+  font-weight: 500 !important;
+}
+
+/* 6. Manejo (detalhe do pasto, Mover, Pesar, Manejos): títulos de seção sem maiúsculas; as abas viram o seletor em
+   pílula; cartões de 20 px sem contorno; a barra de ações de baixo na cor do fundo, com botões em pílula. */
+:is(.mk-mv__card-tit, .mk-al__grupo-titulo):not(#mj#mj#mj#mj#mj#mj#mj) {
+  font-size: 13.5px !important;
+  font-weight: 400 !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+  color: var(--ds-texto-2) !important;
+}
+.mk-dp .mk-dp-abas:not(#mj#mj#mj#mj#mj#mj#mj) {
+  display: flex !important;
+  gap: 2px;
+  margin: 8px 12px 2px !important;
+  padding: 3px !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: var(--ds-superficie-3) !important;
+  box-shadow: none !important;
+}
+.mk-dp .mk-dp-abas .mk-dp-aba:not(#mj#mj#mj#mj#mj#mj#mj) {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 8px !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--ds-texto) !important;
+  font-size: 13.5px !important;
+  font-weight: 500 !important;
+}
+.mk-dp .mk-dp-abas .mk-dp-aba:is([aria-selected="true"], .is-on, .is-ativa, [data-state="active"]):not(#mj#mj#mj#mj#mj#mj#mj) {
+  background: var(--ds-superficie) !important;
+  box-shadow: var(--ds-s-segmento) !important;
+  font-weight: 600 !important;
+}
+.mk-dp .mk-dp-abas .mk-dp-aba:not(#mj#mj#mj#mj#mj#mj#mj)::after, .mk-dp .mk-dp-abas .mk-dp-aba:not(#mj#mj#mj#mj#mj#mj#mj)::before { display: none !important; }
+.mk-dp :is(.mk-dp-kpis, .mk-dp-itens):not(#mj#mj#mj#mj#mj#mj#mj) {
+  overflow: hidden;
+  border: 0 !important;
+  border-radius: 20px !important;
+  box-shadow: none !important;
+}
+.mk-dp .mk-dp-itens__cab:not(#mj#mj#mj#mj#mj#mj#mj) { background: transparent !important; border-bottom: 0.5px solid var(--ds-linha) !important; }
+.mk-mv__card:not(#mj#mj#mj#mj#mj#mj#mj) { border: 0 !important; border-radius: 20px !important; box-shadow: none !important; }
+.mk-dp .mk-dp-rodape:not(#mj#mj#mj#mj#mj#mj#mj) { border: 0 !important; background: var(--ds-bg) !important; box-shadow: none !important; }
+.mk-dp .mk-dp-rodape .mk-dp-pilula:not(#mj#mj#mj#mj#mj#mj#mj) { border: 0 !important; border-radius: 999px !important; box-shadow: var(--ds-s1) !important; }
+.mk-al .mk-al__quadro:not(#mj#mj#mj#mj#mj#mj#mj) { border: 0 !important; border-radius: 20px !important; background: var(--ds-bg) !important; box-shadow: none !important; }
+
+/* 7. Restos: quadros de totais sem contorno; formulário simples sem a sombra em volta. */
+[class*="rounded-[var(--ds-r-card)]"][class*="border-[color:var(--ds-linha)]"]:not(#mj#mj#mj#mj#mj#mj#mj) { border-color: transparent !important; }
+@media (max-width: 1023px) { .mg-form-scroll:not(#mj#mj#mj#mj#mj#mj#mj) { box-shadow: none !important; } }
+
+/* 8. Janelas do mapa (detalhe de pasto, lote, tarefa, ponto; Mover, Pesar, Manejos, atividade…): UM tamanho só.
+   Computador: janela no meio, sempre 560 de largura e a mesma altura — não muda de tamanho de uma tela para a outra.
+   Tablet e celular: não é janela, preenche a tela inteira. Só as tabelas (janela ampla) seguem largas no computador. */
+@media (min-width: 1024px) {
+  .mk-ll-dlg.is-desktop:not(.mk-ll-dlg--amplo):not(#mj#mj#mj#mj#mj#mj#mj) {
+    width: min(560px, calc(100vw - 48px)) !important;
+    height: min(760px, calc(100vh - 64px)) !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    border: 0 !important;
+    border-radius: 20px !important;
+    box-shadow: var(--ds-s3) !important;
+    overflow: hidden !important;
+  }
+  .mk-ll-dlg.is-desktop:not(.mk-ll-dlg--amplo) > .mk-ll:not(#mj#mj#mj#mj#mj#mj#mj) { min-height: 0 !important; height: 100% !important; overflow-y: auto !important; }
+  .mk-ll-dlg.is-desktop:not(.mk-ll-dlg--amplo) .mk-dp:not(#mj#mj#mj#mj#mj#mj#mj) { min-height: 0 !important; height: 100% !important; }
+}
+@media (max-width: 1023px) {
+  .mk-ll-dlg:not(#mj#mj#mj#mj#mj#mj#mj) {
+    inset: 0 !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100vw !important;
+    max-width: none !important;
+    height: calc(100 * var(--mk-dvh, 1dvh)) !important;
+    max-height: none !important;
+    transform: none !important;
+    translate: none !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+  }
+}
+
+/* 9. Lançamentos do mapa (tarefa, atividade, Mover, Pesar…): o mesmo desenho no celular e no computador — campos em
+   linhas dentro do cartão (sem caixinha por campo), botões de apoio em pílula cinza, seletor em pílula. */
+.mk-ll-dlg .mk-lt__cartao-corpo :is(.mk-lanc, .mg-field, .mg-field__control, .mg-field__control > :is(input, textarea, button, [role="combobox"])):not(#mj#mj#mj#mj#mj#mj#mj) {
+  border-color: transparent !important;
+  border-radius: 0 !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+.mk-ll-dlg .mk-lt__cartao-corpo .mk-lanc + .mk-lanc:not(#mj#mj#mj#mj#mj#mj#mj), .mk-ll-dlg .mk-lt__cartao-corpo .mk-lanc + .mk-ll__grade:not(#mj#mj#mj#mj#mj#mj#mj), .mk-ll-dlg .mk-lt__cartao-corpo .mk-ll__grade > .mk-lanc + .mk-lanc:not(#mj#mj#mj#mj#mj#mj#mj) { border-top: 0.5px solid var(--ds-linha) !important; }
+.mk-ll-dlg .mk-lt__cartao-corpo .mk-ll__grade:not(#mj#mj#mj#mj#mj#mj#mj) { grid-template-columns: minmax(0, 1fr) !important; gap: 0 !important; }
+.mk-ll-dlg .mk-lt__cartao-corpo .mk-ui-button[class*="border"]:not(#mj#mj#mj#mj#mj#mj#mj) {
+  min-height: 34px !important;
+  height: 34px !important;
+  padding: 0 14px !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: var(--ds-superficie-3) !important;
+  box-shadow: none !important;
+  font-size: 14px !important;
+  font-weight: 500 !important;
+}
+.mk-ati-sa__nova-seg:not(#mj#mj#mj#mj#mj#mj#mj) { padding: 8px 12px 4px !important; }
+.mk-ati-sa__seg:not(#mj#mj#mj#mj#mj#mj#mj) { display: flex !important; padding: 3px !important; border-radius: 999px !important; background: var(--ds-superficie-3) !important; }
+.mk-ati-sa__seg .mk-ati-sa__seg-op:not(#mj#mj#mj#mj#mj#mj#mj) {
+  flex: 1 1 0;
+  height: 32px !important;
+  min-height: 32px !important;
+  justify-content: center !important;
+  text-align: center !important;
+  border-radius: 999px !important;
+  font-size: 13.5px !important;
+  font-weight: 500 !important;
+}
+.mk-ati-sa__seg .mk-ati-sa__seg-op.is-on:not(#mj#mj#mj#mj#mj#mj#mj) { font-weight: 600 !important; box-shadow: var(--ds-s-segmento) !important; }
+.mk-ll-dlg .mk-dp__corpo--lista:not(#mj#mj#mj#mj#mj#mj#mj) { background: transparent !important; }
+.mk-ll-dlg .mk-mv__card :is(.mk-lanc, .mg-field, .mg-field__control, .mg-field__control > :is(input, textarea, button, [role="combobox"])):not(#mj#mj#mj#mj#mj#mj#mj) {
+  border-color: transparent !important;
+  border-radius: 0 !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+.mk-dp :is(.mk-dp-cartao, .mk-dp__corpo--cards > section, .mk-dp__corpo--cards > figure):not(#mj#mj#mj#mj#mj#mj#mj) {
+  border: 0 !important;
+  border-radius: 20px !important;
+  box-shadow: none !important;
+}
+
+/* 10. Históricos e Resumo do rebanho: abas e período no seletor em pílula; quadros de 20 px sem contorno nem
+   sombra; rótulos e cabeçalhos sem maiúsculas. */
+.mk-dl8 .mk-dl8__abas:not(#mj#mj#mj#mj#mj#mj#mj) {
+  display: flex !important;
+  gap: 2px;
+  margin: 6px 12px 8px !important;
+  padding: 3px !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: var(--ds-superficie-3) !important;
+}
+.mk-dl8 .mk-dl8__abas .mk-dl8__aba:not(#mj#mj#mj#mj#mj#mj#mj) {
+  flex: 1 1 0;
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 8px !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--ds-texto) !important;
+  font-size: 13.5px !important;
+  font-weight: 500 !important;
+}
+.mk-dl8 .mk-dl8__abas .mk-dl8__aba:is([aria-selected="true"], .is-on, .is-ativa):not(#mj#mj#mj#mj#mj#mj#mj) {
+  background: var(--ds-superficie) !important;
+  box-shadow: var(--ds-s-segmento) !important;
+  font-weight: 600 !important;
+}
+.mk-dl8 .mk-dl8__abas .mk-dl8__aba:not(#mj#mj#mj#mj#mj#mj#mj)::after, .mk-dl8 .mk-dl8__abas .mk-dl8__aba:not(#mj#mj#mj#mj#mj#mj#mj)::before { display: none !important; }
+.mk-dl8 .mk-dl8__painel *:not(#mj#mj#mj#mj#mj#mj#mj) { text-transform: none !important; letter-spacing: 0 !important; }
+.mk-dl8 .mk-dl8__painel div[class*="rounded"]:not(#mj#mj#mj#mj#mj#mj#mj) { border-radius: 20px !important; box-shadow: none !important; border-color: transparent !important; }
+.mk-ll__seg:not(#mj#mj#mj#mj#mj#mj#mj) { padding: 3px !important; border: 0 !important; border-radius: 999px !important; background: var(--ds-superficie-3) !important; box-shadow: none !important; }
+.mk-ll__seg .mk-ll__seg-op:not(#mj#mj#mj#mj#mj#mj#mj) { border-radius: 999px !important; min-height: 32px !important; font-size: 13.5px !important; font-weight: 500 !important; background: transparent !important; color: var(--ds-texto) !important; }
+.mk-ll__seg .mk-ll__seg-op.is-on:not(#mj#mj#mj#mj#mj#mj#mj) { background: var(--ds-superficie) !important; box-shadow: var(--ds-s-segmento) !important; font-weight: 600 !important; }
+.mk-hist .mk-hist__kpi:not(#mj#mj#mj#mj#mj#mj#mj), .mk-hist .mk-ll__item:not(#mj#mj#mj#mj#mj#mj#mj) { border: 0 !important; border-radius: 20px !important; box-shadow: none !important; }
+.mk-hist :is(.mk-ll__item-head, .mk-hist__secao-head, .mk-hist__secao-head *):not(#mj#mj#mj#mj#mj#mj#mj) { text-transform: none !important; letter-spacing: 0 !important; }
+
+/* 11. Paleta do proprietário: o fundo geral (--ds-bg) também nas janelas de detalhe e de lançamento. */
+.mk-ll-dlg:not(#mj#mj#mj#mj#mj#mj#mj), .mk-ll-dlg .mk-ll-dlg__head:not(#mj#mj#mj#mj#mj#mj#mj), .mk-ll-dlg .mk-dp:not(#mj#mj#mj#mj#mj#mj#mj) { background: var(--ds-bg) !important; }

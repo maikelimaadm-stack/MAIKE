@@ -5,7 +5,7 @@ import { LancLoteForm, LancLoteRodape, LL_CTL } from "@/components/lotes/Lancame
 import LancField from "@/components/cadastro/base1/LancField";
 import B1Select from "@/components/cadastro/base1/B1Select";
 import { ehLoteDeMatriz } from "@/domain/lotes/manejoRebanho";
-import { agruparPorCategoria, minDataDosLotes, CardData, CardObservacoes, positivo } from "@/components/lotes/LancLotePadrao";
+import { agruparPorCategoria, minDataDosLotes, CardData, CardObservacoes, positivo, CartaoSimples } from "@/components/lotes/LancLotePadrao";
 import { notifyWarning } from "@/lib/maikeNotify";
 
 /** Campo flutuante Base1 (rótulo dentro) — D-PROD-88. */
@@ -63,7 +63,7 @@ export default function FormularioNascimento({ lote, onSubmit, onCancel }) {
   return (
     <LancLoteForm onSubmit={handleSubmit}>
       <CardData rotulo="Data do Nascimento" value={data} onChange={setData} min={minData} max={hoje} />
-      <section className="mk-mv__card">
+      <CartaoSimples>
         <FL label="Sexo" required>
           <B1Select value={sexo} onChange={(e) => setSexo(e.target.value)} className={LL_CTL}>
             <option value="Macho">Macho</option>
@@ -79,9 +79,8 @@ export default function FormularioNascimento({ lote, onSubmit, onCancel }) {
             </FL>
           )
           : <p className="mk-lt__aviso">Nenhum lote de matriz (vaca ou novilha) neste pasto.</p>}
-      </section>
-      <section className="mk-mv__card">
-        <div className="mk-mv__card-tit">Filhotes nascidos</div>
+      </CartaoSimples>
+      <CartaoSimples titulo="Filhotes nascidos">
         <div className="mk-lt__par">
           <FL label="Quantidade" required>
             <Input type="number" inputMode="numeric" min="1" value={quantidade} onChange={(e) => setQuantidade(e.target.value)} className={LL_CTL} placeholder="0" />
@@ -90,7 +89,7 @@ export default function FormularioNascimento({ lote, onSubmit, onCancel }) {
             <Input type="number" inputMode="decimal" step="0.1" value={peso} onChange={(e) => setPeso(e.target.value)} className={LL_CTL} placeholder="Opcional" />
           </FL>
         </div>
-      </section>
+      </CartaoSimples>
       <CardObservacoes value={observacoes} onChange={setObservacoes} />
       <LancLoteRodape onCancelar={onCancel} cancelarDesabilitado={saving} textoAcao="Registrar Nascimentos" textoEnviando="Salvando..." enviando={saving} />
     </LancLoteForm>

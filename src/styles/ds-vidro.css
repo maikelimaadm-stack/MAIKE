@@ -117,3 +117,11 @@ html.ds-sem-vidro:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
     backdrop-filter: var(--ds-blur) !important;
   }
 }
+
+/* Celular: fora dos cadastros (Início, Mapa Geral…) a faixa do topo, onde ficam o nome e a conta, tem a mesma cor do
+   fundo da tela, como já é nos cadastros. */
+@media (max-width: 767px) {
+  body:not(.b1-tela) #root > .safe-area-top:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    background: var(--ds-bg);
+  }
+}

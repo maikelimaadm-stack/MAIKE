@@ -28,6 +28,7 @@ import {
 import SimNao from "@/components/common/SimNao";
 import { depositoInicialDoProduto, depositosDoProduto } from "@/lib/depositosDoProduto";
 import { opcoesDeUnidadeDoProduto, trocarUnidade, unidadeDaDose, unidadeInicialDoProduto } from "@/components/processos-area/unidadesDoProcesso";
+import { B1BotaoDeApoio } from "@/components/cadastro/base1/B1Linha";
 
 export const FORMULARIO_LANCAR_ETAPA_ID = "formulario-lancar-etapa";
 
@@ -418,7 +419,7 @@ export function DialogoLancarEtapa({
                           maiusculas
                           disabled={enviando}
                         >
-                          <option value="">SELECIONE</option>
+                          <option value="">Selecione</option>
                           {opcoesProduto.map((o) => (
                             <option key={o.value} value={o.value}>
                               {o.label}
@@ -434,7 +435,7 @@ export function DialogoLancarEtapa({
                           aria-label={`Depósito do produto ${k + 1}`}
                           disabled={enviando}
                         >
-                          <option value="">SELECIONE</option>
+                          <option value="">Selecione</option>
                           {depositosDaLinha(depositos, opcao, l.local_estoque_id).map((d) => (
                             <option key={d.id} value={String(d.id)}>
                               {String(d.nome || "").toUpperCase()}
@@ -489,20 +490,34 @@ export function DialogoLancarEtapa({
               </div>
             )}
             {etapa?.pede_produto === true ? (
-              <button
-                type="button"
-                className={`${BOTAO} mt-2`}
-                disabled={enviando || linhas.length >= 20}
+              <B1BotaoDeApoio
+                rotulo="Pôr produto"
                 onClick={() =>
                   setLinhas((lista) => [
                     ...lista,
                     { chave: novaChaveLinha(), produto_id: "", produto_nome: "", local_estoque_id: "", unidade: "KG", quantidade: "", dose: null, manual: true },
                   ])
                 }
-                data-testid="lancar-etapa-produto-incluir"
-              >
-                <Plus size={16} aria-hidden /> Pôr produto
-              </button>
+                comMais
+                disabled={enviando || linhas.length >= 20}
+                testId="lancar-etapa-produto-incluir"
+                noComputador={
+                  <button
+                    type="button"
+                    className={`${BOTAO} mt-2`}
+                    disabled={enviando || linhas.length >= 20}
+                    onClick={() =>
+                      setLinhas((lista) => [
+                        ...lista,
+                        { chave: novaChaveLinha(), produto_id: "", produto_nome: "", local_estoque_id: "", unidade: "KG", quantidade: "", dose: null, manual: true },
+                      ])
+                    }
+                    data-testid="lancar-etapa-produto-incluir"
+                  >
+                    <Plus size={16} aria-hidden /> Pôr produto
+                  </button>
+                }
+              />
             ) : null}
           </section>
         ) : null}

@@ -4,6 +4,7 @@ import B1Field, { B1_FIELD_CTL_CLS } from "@/components/cadastro/base1/B1Field";
 import { B1ChaveRow } from "@/components/cadastro/base1/Base1Ui";
 import B1Select from "@/components/cadastro/base1/B1Select";
 import { parseDecimalPtBR } from "@/domain/numeroPtBR";
+import { B1BotaoDeApoio } from "@/components/cadastro/base1/B1Linha";
 
 /**
  * D-PROD-288 — seção "Conversão de unidades" do cadastro do produto: a lista de unidades de conversão da unidade de estoque.
@@ -99,7 +100,7 @@ export default function UnidadesConversaoProduto({ linhas, onChange, unidadeEsto
                     value={l.sigla}
                     maxLength={8}
                     onChange={(ev) => mudar(i, { sigla: ev.target.value.toUpperCase() })}
-                    placeholder="SACO"
+                    placeholder="Saco"
                     className={`${B1_FIELD_CTL_CLS} uppercase`}
                     readOnly={bloqueado}
                     aria-invalid={Boolean(e("sigla"))}
@@ -170,9 +171,14 @@ export default function UnidadesConversaoProduto({ linhas, onChange, unidadeEsto
         })}
       </ul>
       {!bloqueado ? (
-        <button type="button" className="tb-btn mt-2" onClick={() => onChange([...linhas, novaLinha()])} data-testid="produto-unidade-adicionar">
-          <Plus size={14} aria-hidden /> Adicionar unidade
-        </button>
+        <B1BotaoDeApoio
+          rotulo="Adicionar unidade" onClick={() => onChange([...linhas, novaLinha()])} comMais testId="produto-unidade-adicionar"
+          noComputador={
+            <button type="button" className="tb-btn mt-2" onClick={() => onChange([...linhas, novaLinha()])} data-testid="produto-unidade-adicionar">
+              <Plus size={14} aria-hidden /> Adicionar unidade
+            </button>
+          }
+        />
       ) : null}
     </section>
   );

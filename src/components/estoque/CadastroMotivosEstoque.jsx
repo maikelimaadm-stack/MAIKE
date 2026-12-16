@@ -6,6 +6,7 @@ import BotaoVoltar from "@/components/common/BotaoVoltar";
 import { B1MenuAcoesDaLinha } from "@/components/cadastro/base1/B1AcoesDaLinha";
 import { iconeDaAcao } from "@/lib/icones/iconesDoSistema";
 
+import { B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
 const IconeEditar = iconeDaAcao("editar");
 
 /**
@@ -59,7 +60,7 @@ export default function CadastroMotivosEstoque({ titulo, explicacao, chave, list
           <SecaoForm titulo={titulo} />
         </div>
       </div>
-      <p className="col-span-12 text-[12px] text-[var(--ds-texto-2)]">{explicacao}</p>
+      <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-texto-2)]">{explicacao}</B1TextoDeApoio>
       <ul className="col-span-12 divide-y divide-[var(--ds-linha)]" data-testid={`${testId}-lista`}>
         {motivos.map((/** @type {any} */ m) => (
           <li key={m.id} className="flex min-h-11 flex-wrap items-center gap-2 py-1.5 text-[13px]" data-testid={`motivo-${m.id}`}>

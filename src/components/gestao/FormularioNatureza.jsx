@@ -106,7 +106,7 @@ export default function FormularioNatureza({ empresaId, onSubmit, initialData = 
                   readOnly={readOnly}
                   maxLength={120}
                   error={erros.nome ? "Obrigatório" : undefined}
-                  placeholder="NOME"
+                  placeholder="Nome"
                 />
                 {/* Natureza pai (D-PROD-153): paginada e pesquisada no servidor, na lista do sistema no iPhone; sem pai = raiz
                     (o ✕ do campo limpa). Só ativas do tipo do formulário; na edição o servidor tira o nó e a subárvore. */}

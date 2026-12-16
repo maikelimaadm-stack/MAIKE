@@ -2,15 +2,15 @@ import React, { useEffect, useRef, useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
 import { ICONE_DA_ACAO, ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
 import { cn } from "@/lib/utils";
-import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
+import { useCelular } from "@/components/common/MobileSheet";
+import B1Escolha from "@/components/cadastro/base1/B1Escolha";
 import PainelSelecao from "@/components/common/PainelSelecao";
-import { useListaDoSistema } from "@/lib/nativo/listaDoSistema";
 import { usePortalComprasSkin } from "./portalComprasSkinContext";
+import { B1ValorEscolha } from "@/components/cadastro/base1/B1Linha";
+import { textoDeLinha as textoDeLinhaB1 } from "@/components/cadastro/base1/B1MenuDeEscolha";
 
 // D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
-const Check = ICONE_DO_CONTROLE.marcado.web;
 const ChevronDown = ICONE_DO_CONTROLE.setaAbaixo.web;
-const Search = ICONE_DA_ACAO.buscar.web;
 const X = ICONE_DA_ACAO.fechar.web;
 
 /**
@@ -138,94 +138,6 @@ const CmdDisplayRender = (
 const CmdDisplay = React.forwardRef(CmdDisplayRender);
 CmdDisplay.displayName = "CmdDisplay";
 
-/** Teto de opções desenhadas no celular — listas de cadastro podem ter milhares. */
-const LIMITE_CELULAR = 100;
-
-/**
- * Lista do seletor no celular, dentro da folha de baixo. Com mais de 8 opções
- * aparece a pesquisa (mesma pílula das outras pesquisas) e o total.
- * @param {{ label: string, options: Array<{ value: string, label: string, code?: string | null }>, value?: string, onPick: (o: { value: string, label: string }) => void, onClose: () => void }} props
- */
-function MgSelectSheet({ label, options, value, onPick, onClose }) {
-  const [busca, setBusca] = useState("");
-  const pesquisavel = options.length > 8;
-  const termo = busca.trim().toLowerCase();
-  const encontradas = termo
-    ? options.filter((o) => `${o.label} ${o.code ?? ""}`.toLowerCase().includes(termo))
-    : options;
-  const vistas = encontradas.slice(0, LIMITE_CELULAR);
-  const fmt = (n) => n.toLocaleString("pt-BR");
-  return (
-    <MobileSheet
-      className="mk-base1-sheet"
-      open
-      onClose={onClose}
-      label={label}
-      title={label}
-      aside={pesquisavel ? `${fmt(options.length)} registros` : null}
-      footer={
-        encontradas.length > LIMITE_CELULAR ? (
-          <span className="mgs__mais">
-            Mostrando {LIMITE_CELULAR} de {fmt(encontradas.length)} · refine a pesquisa
-          </span>
-        ) : null
-      }
-    >
-      {pesquisavel ? (
-        <>
-          <div className="mk-pill mgs__busca">
-            <span className="mk-pill__icon" aria-hidden>
-              <Search size={14} />
-            </span>
-            <input
-              value={busca}
-              onChange={(e) => setBusca(e.target.value)}
-              placeholder={`Pesquisar ${label}…`}
-              aria-label={`Pesquisar ${label}`}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && vistas[0]) {
-                  e.preventDefault();
-                  onPick(vistas[0]);
-                }
-              }}
-            />
-            {busca ? (
-              <button type="button" className="mk-pill__clear" aria-label="Limpar pesquisa" onClick={() => setBusca("")}>
-                <X size={14} />
-              </button>
-            ) : null}
-          </div>
-          {termo ? (
-            <div className="mgs__count">
-              {fmt(encontradas.length)} encontrado{encontradas.length === 1 ? "" : "s"}
-            </div>
-          ) : null}
-        </>
-      ) : null}
-      <div className="mgs__lista" role="listbox" aria-label={label}>
-        {!vistas.length ? <div className="mgs__vazio">Nenhum registro encontrado</div> : null}
-        {vistas.map((o) => {
-          const on = o.value === value;
-          return (
-            <button
-              key={o.value}
-              type="button"
-              role="option"
-              aria-selected={on}
-              className={cn("mgs__op", on && "is-on")}
-              onClick={() => onPick(o)}
-            >
-              {o.code ? <span className="mgs__code">{o.code}</span> : null}
-              <span className="mgs__label">{o.label}</span>
-              {on ? <Check size={14} aria-hidden /> : null}
-            </button>
-          );
-        })}
-      </div>
-    </MobileSheet>
-  );
-}
-
 /**
  * Seletor Base1 com painel vidro (port `MgSelect` / cmd-display — CONTROLE-DE-ESTOQUE).
  *
@@ -271,7 +183,7 @@ export function MgSelect({
     if (!o) setSearch("");
   };
   const displayRef = useRef(/** @type {HTMLButtonElement | null} */ (null));
-  const ancora = React.useCallback(() => displayRef.current?.closest(".mg-field") ?? displayRef.current, []);
+  const ancora = React.useCallback(() => /** @type {HTMLElement | null} */ (displayRef.current?.closest(".mg-field, [data-b1-linha]") ?? displayRef.current), []);
   const cur = options.find((o) => o.value === value);
   const filtered = search
     ? options.filter((o) => o.label.toLowerCase().includes(search.toLowerCase()))
@@ -283,47 +195,35 @@ export function MgSelect({
         (id && typeof document !== "undefined" ? document.querySelector(`label[for="${id}"]`)?.textContent?.replace(/\s*\*\s*$/, "") : "") ||
         placeholder
       : "";
-  // iPhone (app): a lista abre na lista do sistema (D-PROD-485), sempre inteira, curta ou longa (D-PROD-494).
-  const noSistema = useListaDoSistema({
-    aberta: celular && open,
-    titulo: rotulo || "Selecione",
-    opcoes: options.map((o) => ({ id: o.value, rotulo: o.label, detalhe: o.code || undefined })),
-    marcados: cur ? [cur.value] : [],
-    vazio: "Nenhum registro encontrado",
-    aoEscolher: (v) => onChange(v),
-    aoFechar: () => setOpen(false),
-  });
-
+  // Celular: quem abre é a peça única de escolha (`B1Escolha`); no app do iPhone, o menu e a lista do sistema (R16).
   if (celular) {
     return (
       <>
-        <CmdDisplay
+        {/* O valor de escolha é a peça única do modelo (`B1ValorEscolha`). */}
+        <B1ValorEscolha
+          ref={displayRef}
           id={id}
+          role="combobox"
           aria-expanded={open}
-          aria-haspopup="listbox"
+          aria-haspopup="menu"
           aria-label={ariaLabel}
           disabled={disabled}
-          empty={!cur}
-          placeholder={placeholder}
-          onClear={allowEmpty ? () => onChange("") : undefined}
-          className={className}
-          wrapClassName={cn(wrapClassName, open && "is-open")}
+          texto={cur?.label ? textoDeLinhaB1(String(cur.label)) : ""}
+          vazio={placeholder}
           onClick={() => setOpen(true)}
-        >
-          {cur?.label}
-        </CmdDisplay>
-        {open && !noSistema ? (
-          <MgSelectSheet
-            label={rotulo || "Selecione"}
-            options={options}
-            value={value}
-            onClose={() => setOpen(false)}
-            onPick={(o) => {
-              onChange(o.value);
-              setOpen(false);
-            }}
-          />
-        ) : null}
+        />
+        {/* A escolha (menu + lista com pesquisa) é a peça única do sistema, a mesma do "Adicionar máquina". */}
+        <B1Escolha
+          aberto={open}
+          onFechar={() => setOpen(false)}
+          ancora={ancora}
+          titulo={rotulo || "Selecione"}
+          valor={cur ? cur.value : null}
+          opcoes={options.map((o) => ({ id: o.value, rotulo: o.label, detalhe: o.code || null }))}
+          onEscolher={(v) => onChange(v)}
+          textoVazio="Nenhum registro encontrado"
+          aoLimpar={allowEmpty && !disabled ? () => onChange("") : null}
+        />
       </>
     );
   }

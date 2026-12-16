@@ -223,7 +223,8 @@ describe('LIT-4 — seção de itens do lançamento', () => {
     expect(screen.getByTestId('item-0-kg').textContent).toBe('Entra no estoque: 10 kg');
     unmount();
     renderizarItens(comItem(PRODUTO_SACO, 'SACO', '2', '90,00'));
-    expect(opcoes()).toEqual(['KG', 'SACO']);
+    // D-PROD-593: o nome da opção sai sem tudo em maiúsculas ("Saco"); a sigla curta ("KG") fica.
+    expect(opcoes()).toEqual(['KG', 'Saco']);
     expect(screen.getByTestId('item-0-kg').textContent).toBe('Entra no estoque: 60 kg (convertido pelo peso do saco)');
   });
 });

@@ -18,6 +18,7 @@ import { CRESCIMENTO_MAXIMO, KG_MS_POR_CM_MAXIMO, sugestaoDaCultura } from "@/do
 import { CAMPOS_DO_CAPIM, CAPINS, capimDaCultura, capimPorId, preencherComCapim } from "@/domain/pastagem/catalogoCapins";
 import { COLUNA_DA_SITUACAO, ROTULO_SITUACAO_CAPIM, SITUACOES_CAPIM } from "@/domain/pastagem/situacaoDoCapim";
 
+import { B1TextoDeApoio, B1TituloInterno } from "@/components/cadastro/base1/B1Linha";
 export const FORMULARIO_CULTURA_ID = "formulario-cultura-base1";
 
 const SELECT_EMPTY = "__VAZIO__";
@@ -304,7 +305,7 @@ export default function FormularioCultura({
               aria-label="Capim"
               data-testid="cultura-capim"
             >
-              <option value={SELECT_EMPTY}>NÃO ESTÁ NA LISTA</option>
+              <option value={SELECT_EMPTY}>Não está na lista</option>
               {CAPINS.map((c) => (
                 <option key={c.id} value={c.id}>
                   {`${c.rotulo} — ${c.familia}`}
@@ -330,7 +331,7 @@ export default function FormularioCultura({
           aria-label="Código da cultura"
           value={formData.codigo}
           onChange={(e) => handleChange("codigo", e.target.value)}
-          placeholder={isExistingRecord ? "" : "AUTOMÁTICO"}
+          placeholder={isExistingRecord ? "" : "Automático"}
           maxLength={16}
           className={`${B1_FIELD_CTL_CLS} uppercase tabular-nums`}
           readOnly={readOnly}
@@ -351,7 +352,7 @@ export default function FormularioCultura({
           aria-label="Nome da cultura"
           value={formData.nome}
           onChange={(e) => handleChange("nome", e.target.value)}
-          placeholder="EX.: BRACHIARIA BRIZANTHA CV. MARANDU"
+          placeholder="Ex.: Brachiaria brizantha cv. Marandu"
           maxLength={120}
           className={`${B1_FIELD_CTL_CLS} uppercase`}
           readOnly={readOnly}
@@ -378,7 +379,7 @@ export default function FormularioCultura({
             className={B1_FIELD_CTL_CLS}
             aria-label="Tipo da cultura"
           >
-            <option value="">SELECIONE</option>
+            <option value="">Selecione</option>
             {TIPOS_CULTURA.map((t) => (
               <option key={t.value} value={t.value}>
                 {t.label}
@@ -429,7 +430,7 @@ export default function FormularioCultura({
           aria-label="Altura de entrada (cm)"
           value={formData.altura_entrada_cm}
           onChange={(e) => handleChange("altura_entrada_cm", e.target.value)}
-          placeholder="EX.: 25"
+          placeholder="Ex.: 25"
           maxLength={8}
           className={`${B1_FIELD_CTL_CLS} tabular-nums`}
           readOnly={readOnly}
@@ -451,7 +452,7 @@ export default function FormularioCultura({
           aria-label="Altura de saída (cm)"
           value={formData.altura_saida_cm}
           onChange={(e) => handleChange("altura_saida_cm", e.target.value)}
-          placeholder="EX.: 15"
+          placeholder="Ex.: 15"
           maxLength={8}
           className={`${B1_FIELD_CTL_CLS} tabular-nums`}
           readOnly={readOnly}
@@ -473,7 +474,7 @@ export default function FormularioCultura({
           aria-label="Dias de descanso"
           value={formData.dias_descanso}
           onChange={(e) => handleChange("dias_descanso", e.target.value)}
-          placeholder="EX.: 30"
+          placeholder="Ex.: 30"
           maxLength={3}
           className={`${B1_FIELD_CTL_CLS} tabular-nums`}
           readOnly={readOnly}
@@ -491,10 +492,13 @@ export default function FormularioCultura({
 
       {/* D-PROD-490: o crescimento em cada situação do capim e a densidade da régua, sempre à vista. */}
       <div className="col-span-12 min-w-0" data-testid="cultura-numeros">
-        <p className="text-[11px] font-semibold text-[var(--ds-texto-2)]">Crescimento do capim (kg MS/ha por dia)</p>
-        <p className="text-[10px] text-[var(--ds-texto-2)] mt-0.5" data-testid="cultura-numeros-texto">
+        <B1TituloInterno
+          titulo="Crescimento do capim (kg MS/ha por dia)"
+          noComputador={<p className="text-[11px] font-semibold text-[var(--ds-texto-2)]">Crescimento do capim (kg MS/ha por dia)</p>}
+        />
+        <B1TextoDeApoio classeNoComputador="text-[10px] text-[var(--ds-texto-2)] mt-0.5" data-testid="cultura-numeros-texto">
           {textoNumeros}
-        </p>
+        </B1TextoDeApoio>
       </div>
 
       {SITUACOES_CAPIM.map((situacao) => {

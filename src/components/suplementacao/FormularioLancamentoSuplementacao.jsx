@@ -12,7 +12,7 @@ import {
   LancLoteRodape,
   LL_CTL,
 } from "@/components/lotes/LancamentoLoteUi";
-import { Cartao } from "@/components/lotes/LancLotePadrao";
+import { Cartao, Nota } from "@/components/lotes/LancLotePadrao";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getCurrentUser } from "@/services/sessionService";
 import {
@@ -956,7 +956,7 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
             </LancField>
 
             {!loadingLotes && linhaContexto ? (
-              <p className="mk-lt__nota" data-testid="suplementacao-linha-cocho">{linhaContexto}</p>
+              <Nota data-testid="suplementacao-linha-cocho">{linhaContexto}</Nota>
             ) : null}
 
             {ehHoje ? (
@@ -1007,12 +1007,12 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
                   </LancField>
                 )}
                 {unidadeDigitada && quantidadeDigitadaCanonica ? (
-                  <p className="mk-lt__nota" data-testid="suplementacao-conversao">{textoDaConversao(produtoSelecionado, unidadeDigitada, quantidadeDigitadaCanonica, { uso: "venda" })}</p>
+                  <Nota data-testid="suplementacao-conversao">{textoDaConversao(produtoSelecionado, unidadeDigitada, quantidadeDigitadaCanonica, { uso: "venda" })}</Nota>
                 ) : null}
               </div>
             </LancLoteGrade>
             {textoResumoQuantidade ? (
-              <p className="mk-lt__nota" data-testid="suplementacao-resumo-quantidade">{textoResumoQuantidade}</p>
+              <Nota data-testid="suplementacao-resumo-quantidade">{textoResumoQuantidade}</Nota>
             ) : null}
 
             {/* D-PROD-282: produto com lote — sugestão FEFO, escolher e dividir, aviso de vencido. */}
@@ -1033,7 +1033,7 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
               />
             ) : null}
             {depositoVinculado?.local_estoque_id && produtoSelecionado?.controla_lote && unidadeDigitada ? (
-              <p className="mk-lt__nota" data-testid="suplementacao-lotes-em-estoque">{avisoLotesEmEstoque(produtoSelecionado)}</p>
+              <Nota data-testid="suplementacao-lotes-em-estoque">{avisoLotesEmEstoque(produtoSelecionado)}</Nota>
             ) : null}
             {depositoVinculado?.local_estoque_id && formulacaoSelecionada && produtoSelecionado && saldoNoDeposito <= 0 ? (
               <LancLoteAviso tom="vermelho" data-testid="suplementacao-sem-saldo">Produto sem saldo disponível neste depósito/local de estoque.</LancLoteAviso>

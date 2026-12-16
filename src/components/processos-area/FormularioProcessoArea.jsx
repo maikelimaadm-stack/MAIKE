@@ -356,7 +356,7 @@ export default function FormularioProcessoArea({
               pesquisa="sempre"
               maiusculas
             >
-              <option value="">SELECIONE</option>
+              <option value="">Selecione</option>
               {modelosAtivos.map((m) => (
                 <option key={m.id} value={String(m.id)}>
                   {String(m.nome || "").toUpperCase()}
@@ -381,7 +381,7 @@ export default function FormularioProcessoArea({
           >
             <B1MultiSelecao
               rotulo="Áreas"
-              placeholder={modelo ? "SELECIONE..." : "ESCOLHA O MODELO"}
+              placeholder={modelo ? "Selecione..." : "Escolha o modelo"}
               opcoes={areasOferecidas.map((a) => ({
                 value: String(a.id),
                 label: [a.nome, a.setor_nome].filter(Boolean).join(" · ").toUpperCase(),
@@ -466,7 +466,7 @@ export default function FormularioProcessoArea({
         <textarea
           value={formData.observacao}
           onChange={(e) => handleChange("observacao", e.target.value.toUpperCase())}
-          placeholder="OBSERVAÇÃO DO PROCESSO"
+          placeholder="Observação do processo"
           maxLength={2000}
           className={`${B1_FIELD_CTL_CLS} uppercase min-h-[3rem] resize-y`}
           rows={2}

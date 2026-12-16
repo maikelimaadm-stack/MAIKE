@@ -308,7 +308,7 @@ export default function ResumoTarefasMapa({ tarefas, onAbrir, onNova = null, pri
                 key={t?.id}
                 icone={ClipboardList}
                 cor={COR_PRIORIDADE[prioridade] || COR_PRIORIDADE.Média}
-                titulo={String(t?.titulo || "Tarefa").toUpperCase()}
+                titulo={String(t?.titulo || "Tarefa")}
                 meta={meta}
                 sub={linhaDeBaixo}
                 chip={<Chip tom={TOM_PRIORIDADE[prioridade] || "neutro"}>{prioridade}</Chip>}

@@ -5,6 +5,7 @@ import { AvisoGestao, CampoSelect, SecaoForm } from "@/components/gestao/GestaoF
 import { formatarMoeda } from "@/lib/dinheiroDecimal";
 import { PERFIL_PADRAO, ROTULO_LOCALE, ROTULO_PAIS } from "@/services/operacaoFinanceiraService";
 
+import { B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
 /**
  * Perfil financeiro da empresa (§2.1/§8.6): país (só metadado, sem efeito
  * fiscal), moeda (fixa depois do 1º lançamento) e formato de números/datas.
@@ -83,9 +84,9 @@ export default function PerfilFinanceiroPainel({ catalogo, perfilAtual = null, p
             onChange={setLocale}
             options={catalogo.locales.map((l) => ({ value: l, label: ROTULO_LOCALE[/** @type {keyof typeof ROTULO_LOCALE} */ (l)] ?? l }))}
           />
-          <p className="col-span-12 text-[13px] text-[var(--ds-texto-2)]" data-testid="perfil-exemplo">
+          <B1TextoDeApoio classeNoComputador="col-span-12 text-[13px] text-[var(--ds-texto-2)]" data-testid="perfil-exemplo">
             Exemplo: {exemplo}. {pais === "BR" && moeda === "BRL" ? "Pix fica disponível como forma de pagamento." : "Pix só existe para Brasil com Real."}
-          </p>
+          </B1TextoDeApoio>
           {erro ? (
             <p role="alert" className="col-span-12 rounded-lg !rounded-[var(--ds-r-card)] border border-[var(--ds-erro-borda)] bg-[var(--ds-erro-fundo)] p-2 text-[13px] text-[var(--ds-erro)]">
               {erro}

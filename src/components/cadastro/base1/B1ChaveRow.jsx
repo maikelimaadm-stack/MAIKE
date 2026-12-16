@@ -1,6 +1,8 @@
 import React from "react";
 import { cn } from "@/lib/utils";
 import B1Switch from "./B1Switch";
+import B1Linha from "./B1Linha";
+import { useCelular } from "@/components/common/MobileSheet";
 
 const SPAN = {
   1: "md:col-span-1",
@@ -66,6 +68,18 @@ export default function B1ChaveRow({
 }) {
   const generated = React.useId();
   const id = controlId ?? generated;
+  const celular = useCelular();
+
+  // MODELO BASE1 DO CELULAR: a linha é a peça única (`B1Linha`).
+  if (celular) {
+    return (
+      <div className={cn("col-span-12", className)} data-field={dataField} data-b1-campo="">
+        <B1Linha rotulo={label} tipo="chave" htmlFor={id} data-chave-row="">
+          <B1Switch id={id} checked={checked} onChange={onChange} disabled={disabled} ariaLabel={ariaLabel ?? label} showText={showText} />
+        </B1Linha>
+      </div>
+    );
+  }
 
   return (
     <div

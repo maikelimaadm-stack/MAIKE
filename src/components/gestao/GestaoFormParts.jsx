@@ -2,6 +2,7 @@ import React from "react";
 import B1Field, { B1_FIELD_CTL_CLS, B1TituloGrupo } from "@/components/cadastro/base1/B1Field";
 import B1Select from "@/components/cadastro/base1/B1Select";
 import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
+import { useCelular } from "@/components/common/MobileSheet";
 
 /**
  * D-PROD-452 — cartão branco com título, o mesmo dos lançamentos de lote (`Cartao` do LancLotePadrao), para os
@@ -11,6 +12,21 @@ import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
  * @param {{ titulo?: React.ReactNode, acao?: React.ReactNode, testId?: string, children: React.ReactNode }} props
  */
 export function CartaoForm({ titulo = null, acao = null, testId = undefined, children }) {
+  const celular = useCelular();
+  // MODELO BASE1 DO CELULAR: o título do modelo em cima e o cartão do modelo com os campos (as linhas únicas).
+  if (celular) {
+    return (
+      <div className="col-span-12 min-w-0" data-testid={testId}>
+        {titulo || acao ? (
+          <div className={`b1l-secao${acao ? " b1l-secao--acao" : ""}`} role="heading" aria-level={3}>
+            <span>{titulo}</span>
+            {acao}
+          </div>
+        ) : null}
+        <div className="b1l-grupo">{children}</div>
+      </div>
+    );
+  }
   return (
     <section className="col-span-12 min-w-0 mk-mv__card mk-lt__cartao mk-gf__cartao" data-testid={testId}>
       {titulo || acao ? (

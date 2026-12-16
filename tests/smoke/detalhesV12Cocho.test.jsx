@@ -174,7 +174,7 @@ describe('CV-1 — casca v12', () => {
     expect(raiz()).toBeTruthy();
     expect(raiz().getAttribute('data-modo')).toBe('desktop');
     expect(raiz().querySelector(':scope > .mk-dp__corpo--cards')).toBeTruthy();
-    expect(tituloDoDialogo()).toBe('COCHO 07');
+    expect(tituloDoDialogo()).toBe('Cocho 07');
     expect(subDoDialogo()).toBe('Pasto 07 · Retiro');
     // Fora da raiz v12 não sobra nada do desenho antigo.
     expect(document.querySelector('.mk-map-details')).toBeNull();
@@ -182,8 +182,8 @@ describe('CV-1 — casca v12', () => {
 
     await noDialogo(cocho());
     await carregado();
-    expect(tituloDoDialogo()).toBe('COCHO 07');
-    expect(subDoDialogo()).toBe('PASTO 07');
+    expect(tituloDoDialogo()).toBe('Cocho 07');
+    expect(subDoDialogo()).toBe('Pasto 07');
   });
 
   it('markup novo só com classes do v12 (o CochoNivel e o ícone do desvio são componentes de hoje)', async () => {
@@ -301,7 +301,7 @@ describe('CV-4 — rodapé de pílulas', () => {
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Lançar' })); });
     expect(await screen.findByText('Formulário de lançamento: COCHO 07')).toBeTruthy();
     // D-PROD-222: como o lançamento de manejo — LancLoteDialogo largo, título = a ação, subtítulo = o cocho.
-    const lancar = screen.getByRole('dialog', { name: 'Lançar Suplementação', description: 'COCHO 07' });
+    const lancar = screen.getByRole('dialog', { name: 'Lançar Suplementação', description: 'Cocho 07' });
     expect(lancar.className).toContain('mk-ll-dlg--largo');
     expect(within(lancar).getByText('Formulário de lançamento: COCHO 07')).toBeTruthy();
     cleanup();
@@ -311,7 +311,7 @@ describe('CV-4 — rodapé de pílulas', () => {
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Leitura' })); });
     expect(await screen.findByText('Formulário de leitura: COCHO 07')).toBeTruthy();
     // D-PROD-222: como os demais lançamentos — o cocho no subtítulo do diálogo.
-    expect(screen.getByRole('dialog', { name: 'Leitura de Cocho', description: 'COCHO 07' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Leitura de Cocho', description: 'Cocho 07' })).toBeTruthy();
     cleanup();
 
     await noDialogo(cocho());
@@ -350,12 +350,12 @@ describe('CV-5 — leitura do cocho', () => {
     const itens = within(screen.getByRole('list', { name: 'Últimas leituras' })).getAllByRole('listitem');
     expect(itens).toHaveLength(2);
     expect(within(itens[0]).getByText('12/11/2026')).toBeTruthy();
-    expect(within(itens[0]).getByText('ADEQUADO · REPARO').className).toContain('mk-dp-c13-chip');
+    expect(within(itens[0]).getByText(/^ADEQUADO · REPARO$/i).className).toContain('mk-dp-c13-chip');
     expect(within(itens[0]).getByText('Adequado · estrutura precisa de reparo')).toBeTruthy();
     expect(within(itens[0]).queryByText(/acesso|RUIM/i)).toBeNull();
     expect(within(itens[0]).getByText('Lama na entrada.').className).toBe('mk-dp-cocho__obs-leitura');
     expect(within(itens[0]).getByRole('button', { name: 'Excluir a leitura de 12/11/2026' }).className).toContain('mk-dp-acao--perigo');
-    expect(within(itens[1]).getByText('CHEIO · BOA')).toBeTruthy();
+    expect(within(itens[1]).getByText(/^CHEIO · BOA$/i)).toBeTruthy();
     // A bolinha de cada leitura é a cor do escore (CHEIO = azul).
     expect(/** @type {HTMLElement} */ (itens[1].querySelector('.mk-dp-bolinha')).style.background).toBe('rgb(37, 99, 235)');
     expect(COR_FAROL.azul).toBe('#2563eb');
@@ -516,7 +516,7 @@ describe('CV-8 — depósito › cocho (tela empilhada)', () => {
   it('repassa subtitulo e onAbrirCocho ao depósito; o cocho abre com ‹ Voltar e o Esc volta ao depósito', async () => {
     const deposito = { id: 'd1', empresa_id: EMP, nome_ponto: 'DEPÓSITO SEDE', categoria_ponto: 'DEPOSITO', status: 'Ativo' };
     const { fechou } = await noDialogo(deposito, { subtitulo: 'Sede · Sede' });
-    expect(tituloDoDialogo()).toBe('DEPÓSITO SEDE');
+    expect(tituloDoDialogo()).toBe('Depósito Sede');
     expect(subDoDialogo()).toBe('Sede · Sede');
     expect(screen.queryByRole('button', { name: 'Voltar' })).toBeNull();
 
@@ -524,14 +524,14 @@ describe('CV-8 — depósito › cocho (tela empilhada)', () => {
     await screen.findByRole('region', { name: 'Nível do cocho' });
     await act(async () => {});
     // O cocho empilhado: o nome dele, as áreas dele (não o local do depósito) e o ‹ Voltar no cabeçalho.
-    expect(tituloDoDialogo()).toBe('COCHO 02');
-    expect(subDoDialogo()).toBe('PASTO 02');
+    expect(tituloDoDialogo()).toBe('Cocho 02');
+    expect(subDoDialogo()).toBe('Pasto 02');
     expect(screen.getByRole('button', { name: 'Voltar' })).toBeTruthy();
     expect(raiz().querySelector('.mk-dp__corpo')?.className).toContain('mk-dp-anim--empurrar');
 
     // Esc: volta ao depósito, sem fechar o diálogo.
     await act(async () => { fireEvent.keyDown(document.activeElement || document.body, { key: 'Escape', code: 'Escape' }); });
-    await waitFor(() => expect(tituloDoDialogo()).toBe('DEPÓSITO SEDE'));
+    await waitFor(() => expect(tituloDoDialogo()).toBe('Depósito Sede'));
     expect(fechou()).toBe(0);
     expect(screen.queryByRole('button', { name: 'Voltar' })).toBeNull();
 
@@ -542,7 +542,7 @@ describe('CV-8 — depósito › cocho (tela empilhada)', () => {
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Abrir COCHO 02' })); });
     await screen.findByRole('region', { name: 'Nível do cocho' });
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Voltar' })); });
-    await waitFor(() => expect(tituloDoDialogo()).toBe('DEPÓSITO SEDE'));
+    await waitFor(() => expect(tituloDoDialogo()).toBe('Depósito Sede'));
     expect(raiz().querySelector('.mk-dp__corpo')?.className).toContain('mk-dp-anim--voltar');
   });
 
@@ -559,8 +559,8 @@ describe('CV-8 — depósito › cocho (tela empilhada)', () => {
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Abrir COCHO 02' })); });
     await screen.findByRole('region', { name: 'Nível do cocho' });
     await act(async () => {});
-    expect(tituloDoDialogo()).toBe('COCHO 02');
-    expect(subDoDialogo()).toBe('PASTO 02 · Sede');
+    expect(tituloDoDialogo()).toBe('Cocho 02');
+    expect(subDoDialogo()).toBe('Pasto 02 · Sede');
     expect(vistos).toContain('c2');
   });
 
@@ -568,7 +568,7 @@ describe('CV-8 — depósito › cocho (tela empilhada)', () => {
     const deposito = { id: 'd1', empresa_id: EMP, nome_ponto: 'DEPÓSITO SEDE', categoria_ponto: 'DEPOSITO', status: 'Ativo' };
     await noDialogo(deposito, { permissions: { visualizar_detalhes_cochos: false } });
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Abrir COCHO 02' })); });
-    expect(tituloDoDialogo()).toBe('DEPÓSITO SEDE');
+    expect(tituloDoDialogo()).toBe('Depósito Sede');
     expect(screen.queryByText('Informações do cocho')).toBeNull();
   });
 });
@@ -581,7 +581,7 @@ describe('CV-9 — carregando', () => {
     expect(status.textContent).toBe('Carregando detalhes do cocho...');
     expect(status.closest('.mk-ll > .mk-dp')).toBeTruthy();
     expect(raiz().querySelector('.mk-dp__rodape')?.childElementCount).toBe(0);
-    expect(tituloDoDialogo()).toBe('COCHO 07');
+    expect(tituloDoDialogo()).toBe('Cocho 07');
   });
 });
 

@@ -35,6 +35,9 @@ import { formatarDia } from "@/lib/diaCivil";
 import { buscarLocaisDoItem, buscarOpcoesLancamento, listarSaldosProduto } from "@/services/operacaoFinanceiraService";
 import { unidadeDeEstoqueDoProduto } from "@/lib/unidadeLancamentoRegras";
 import { notifyWarning } from "@/lib/maikeNotify";
+import { B1BotaoDeApoio, B1TextoDeApoio, B1TituloInterno } from "@/components/cadastro/base1/B1Linha";
+import { B1LinhaValor } from "@/components/cadastro/base1/B1Linhas";
+import { useCelular } from "@/components/common/MobileSheet";
 
 /**
  * @typedef {{ empresaId: string|null, locale: string, moeda: string, casas: number, readOnly: boolean,
@@ -191,7 +194,7 @@ function LinhaItem({ item, indice, total, resumoItem, direcao, ctx, alterar, rem
                 <option value={siglaEstoque}>{siglaEstoque}</option>
                 {siglaEstoque !== "L" ? (
                   <>
-                    {(aceitaSaco || item.unidade === "SACO") && !conversoes.some((c) => c.sigla === "SACO") ? <option value="SACO">SACO</option> : null}
+                    {(aceitaSaco || item.unidade === "SACO") && !conversoes.some((c) => c.sigla === "SACO") ? <option value="SACO">Saco</option> : null}
                     {item.unidade === "L" && !conversoes.some((c) => c.sigla === "L") ? <option value="L">L</option> : null}
                   </>
                 ) : null}
@@ -244,19 +247,19 @@ function LinhaItem({ item, indice, total, resumoItem, direcao, ctx, alterar, rem
           valor={resumoItem?.subtotal ? formatarMoeda(resumoItem.subtotal, { locale, moeda, casas }) : "—"}
           testId={`item-${indice}-subtotal`}
         />
-        {erroDe(`${base}.subtotal`) ? <p className="col-span-12 text-[12px] text-[var(--ds-erro)]">{erroDe(`${base}.subtotal`)}</p> : null}
+        {erroDe(`${base}.subtotal`) ? <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-erro)]" alerta>{erroDe(`${base}.subtotal`)}</B1TextoDeApoio> : null}
         {erroDe(`${base}.liquido`) ? (
           <p role="alert" className="col-span-12 min-w-0 break-words text-[12px] text-[var(--ds-erro)]" data-testid={`item-${indice}-liquido-erro`}>
             {erroDe(`${base}.liquido`)}
           </p>
         ) : null}
         {mercadoria && resumoItem?.kg ? (
-          <p className="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid={`item-${indice}-kg`}>
+          <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid={`item-${indice}-kg`}>
             {direcao === "PAGAR" ? "Entra no estoque" : "Sai do estoque"}: {formatarNumero(resumoItem.kg, { locale, casasMax: 4 })} {unidadeEstoque}
             {item.unidade === "SACO" && !conversoes.some((c) => c.sigla === "SACO") ? " (convertido pelo peso do saco)" : ""}
             {conversoes.some((c) => c.sigla === item.unidade) && item.quantidade ? ` (${item.quantidade} ${item.unidade} = ${formatarNumero(resumoItem.kg, { locale, casasMax: 4 })} ${unidadeEstoque})` : ""}
             {faltaSaldo ? <strong className="ml-1 text-[var(--ds-aviso-texto)]">— acima do saldo deste local ({formatarNumero(saldoDoLocal.disponivel_kg, { locale, casasMax: 4 })} {unidadeEstoque})</strong> : null}
-          </p>
+          </B1TextoDeApoio>
         ) : null}
       </div>
     </div>
@@ -293,15 +296,29 @@ export function SecaoItens({ form, resumo, ctx, setForm }) {
           mover={(delta) => moverItem(i, delta)}
         />
       ))}
-      {ctx.erroDe("itens") ? <p className="col-span-12 text-[12px] text-[var(--ds-erro)]">{ctx.erroDe("itens")}</p> : null}
+      {ctx.erroDe("itens") ? <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-erro)]" alerta>{ctx.erroDe("itens")}</B1TextoDeApoio> : null}
       {!ctx.readOnly ? (
         <div className="col-span-12 flex flex-wrap gap-2">
-          <button type="button" className={BOTAO_LINHA} onClick={() => adicionar("MERCADORIA")}>
-            <Plus size={14} aria-hidden /> Mercadoria
-          </button>
-          <button type="button" className={BOTAO_LINHA} onClick={() => adicionar("SERVICO")}>
-            <Plus size={14} aria-hidden /> Serviço
-          </button>
+          <B1BotaoDeApoio
+            rotulo="Mercadoria"
+            onClick={() => adicionar("MERCADORIA")}
+            comMais
+            noComputador={
+              <button type="button" className={BOTAO_LINHA} onClick={() => adicionar("MERCADORIA")}>
+                <Plus size={14} aria-hidden /> Mercadoria
+              </button>
+            }
+          />
+          <B1BotaoDeApoio
+            rotulo="Serviço"
+            onClick={() => adicionar("SERVICO")}
+            comMais
+            noComputador={
+              <button type="button" className={BOTAO_LINHA} onClick={() => adicionar("SERVICO")}>
+                <Plus size={14} aria-hidden /> Serviço
+              </button>
+            }
+          />
         </div>
       ) : null}
     </>
@@ -378,14 +395,20 @@ export function SecaoRateio({ form, resumo, ctx, setForm }) {
         const valorCalculado = resumo.rateio.valores[i];
         return (
           <div key={r.chave} data-testid={`rateio-${i}`} className="col-span-12 min-w-0 rounded-lg !rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-3">
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <p className="text-[12px] font-semibold uppercase text-[var(--ds-texto-2)]">Linha {i + 1}</p>
-              {!readOnly && form.rateios.length > 1 ? (
-                <button type="button" className={BOTAO_REMOVER} aria-label={`Remover linha ${i + 1} do rateio`} title={`Remover linha ${i + 1} do rateio`} onClick={() => remover(i)}>
-                  <Trash2 size={16} aria-hidden />
-                </button>
-              ) : null}
-            </div>
+            <B1TituloInterno
+              titulo={`Linha ${i + 1}`}
+              acao={!readOnly && form.rateios.length > 1 ? { rotulo: "Tirar", tom: "erro", onClick: () => remover(i), ariaLabel: `Remover linha ${i + 1} do rateio`, titulo: `Remover linha ${i + 1} do rateio` } : null}
+              noComputador={
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[12px] font-semibold uppercase text-[var(--ds-texto-2)]">Linha {i + 1}</p>
+                  {!readOnly && form.rateios.length > 1 ? (
+                    <button type="button" className={BOTAO_REMOVER} aria-label={`Remover linha ${i + 1} do rateio`} title={`Remover linha ${i + 1} do rateio`} onClick={() => remover(i)}>
+                      <Trash2 size={16} aria-hidden />
+                    </button>
+                  ) : null}
+                </div>
+              }
+            />
             <div className="grid grid-cols-12 gap-3">
               <SeletorPaginadoGestao
                 rotulo={tipoNatureza === "RECEITA" ? "Natureza (receita)" : "Natureza (despesa)"}
@@ -476,12 +499,17 @@ export function SecaoRateio({ form, resumo, ctx, setForm }) {
         );
       })}
       <IndicadorDiferenca testId="rateio-diferenca" estado={indicador.estado} texto={indicador.texto} />
-      {erroDe("rateio") && indicador.estado === "pendente" ? <p className="col-span-12 text-[12px] text-[var(--ds-erro)]">{erroDe("rateio")}</p> : null}
+      {erroDe("rateio") && indicador.estado === "pendente" ? <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-erro)]" alerta>{erroDe("rateio")}</B1TextoDeApoio> : null}
       {!readOnly ? (
         <div className="col-span-12">
-          <button type="button" className={BOTAO_LINHA} onClick={adicionar}>
-            <Plus size={14} aria-hidden /> Linha de rateio
-          </button>
+          <B1BotaoDeApoio
+            rotulo="Linha de rateio" onClick={adicionar} comMais
+            noComputador={
+              <button type="button" className={BOTAO_LINHA} onClick={adicionar}>
+                <Plus size={14} aria-hidden /> Linha de rateio
+              </button>
+            }
+          />
         </div>
       ) : null}
     </>
@@ -621,10 +649,10 @@ export function SecaoRateioPorItem({ form, resumo, ctx, setForm, itemComErroServ
           { value: "PERCENTUAL", label: "Por percentual" },
         ]}
       />
-      <p className="col-span-12 min-w-0 break-words text-[11px] text-[var(--ds-texto-2)]">
+      <B1TextoDeApoio classeNoComputador="col-span-12 min-w-0 break-words text-[11px] text-[var(--ds-texto-2)]">
         Cada item é classificado sobre o seu valor líquido (subtotal − desconto rateado + acréscimo rateado). É só classificação gerencial: não cria
         título nem mexe no estoque.
-      </p>
+      </B1TextoDeApoio>
       {!readOnly ? (
         <div className="col-span-12 flex min-w-0 flex-wrap gap-2">
           <button type="button" className={BOTAO_LINHA} aria-expanded={painelTodos} onClick={() => setPainelTodos((v) => !v)} data-testid="abrir-aplicar-todos">
@@ -733,20 +761,26 @@ export function SecaoRateioPorItem({ form, resumo, ctx, setForm, itemComErroServ
                   const prefixo = `rateio-item-${k}-linha-${j}`;
                   return (
                     <div key={r.chave} data-testid={prefixo} className="col-span-12 min-w-0 rounded-lg !rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie-2)] p-2">
-                      <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-[11px] font-semibold uppercase text-[var(--ds-texto-2)]">Linha {j + 1}</p>
-                        {!readOnly && linhas.length > 1 ? (
-                          <button
-                            type="button"
-                            className={BOTAO_REMOVER}
-                            aria-label={`Remover linha ${j + 1} do item ${k + 1}`}
-                            title={`Remover linha ${j + 1} do item ${k + 1}`}
-                            onClick={() => removerLinha(item.chave, j)}
-                          >
-                            <Trash2 size={16} aria-hidden />
-                          </button>
-                        ) : null}
-                      </div>
+                      <B1TituloInterno
+                        titulo={`Linha ${j + 1}`}
+                        acao={!readOnly && linhas.length > 1 ? { rotulo: "Tirar", tom: "erro", onClick: () => removerLinha(item.chave, j), ariaLabel: `Remover linha ${j + 1} do item ${k + 1}`, titulo: `Remover linha ${j + 1} do item ${k + 1}` } : null}
+                        noComputador={
+                          <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-[11px] font-semibold uppercase text-[var(--ds-texto-2)]">Linha {j + 1}</p>
+                            {!readOnly && linhas.length > 1 ? (
+                              <button
+                                type="button"
+                                className={BOTAO_REMOVER}
+                                aria-label={`Remover linha ${j + 1} do item ${k + 1}`}
+                                title={`Remover linha ${j + 1} do item ${k + 1}`}
+                                onClick={() => removerLinha(item.chave, j)}
+                              >
+                                <Trash2 size={16} aria-hidden />
+                              </button>
+                            ) : null}
+                          </div>
+                        }
+                      />
                       <div className="grid grid-cols-12 gap-3">
                         <SeletorPaginadoGestao
                           rotulo={rotuloNatureza}
@@ -849,9 +883,17 @@ export function SecaoRateioPorItem({ form, resumo, ctx, setForm, itemComErroServ
                 ) : null}
                 {!readOnly ? (
                   <div className="col-span-12">
-                    <button type="button" className={BOTAO_LINHA} onClick={() => adicionarLinha(item.chave, k)} data-testid={`rateio-item-${k}-adicionar`}>
-                      <Plus size={14} aria-hidden /> Adicionar linha
-                    </button>
+                    <B1BotaoDeApoio
+                      rotulo="Adicionar linha"
+                      onClick={() => adicionarLinha(item.chave, k)}
+                      comMais
+                      testId={`rateio-item-${k}-adicionar`}
+                      noComputador={
+                        <button type="button" className={BOTAO_LINHA} onClick={() => adicionarLinha(item.chave, k)} data-testid={`rateio-item-${k}-adicionar`}>
+                          <Plus size={14} aria-hidden /> Adicionar linha
+                        </button>
+                      }
+                    />
                   </div>
                 ) : null}
               </div>
@@ -860,7 +902,7 @@ export function SecaoRateioPorItem({ form, resumo, ctx, setForm, itemComErroServ
         );
       })}
       <IndicadorDiferenca testId="rateio-itens-diferenca-total" estado={indicadorTotal.estado} texto={indicadorTotal.texto} />
-      {erroDe("rateio_itens") ? <p className="col-span-12 text-[12px] text-[var(--ds-erro)]">{erroDe("rateio_itens")}</p> : null}
+      {erroDe("rateio_itens") ? <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-erro)]" alerta>{erroDe("rateio_itens")}</B1TextoDeApoio> : null}
     </>
   );
 }
@@ -875,8 +917,17 @@ export function SecaoParcelas({ form, resumo, ctx, setForm }) {
   const c = { locale, moeda, casas };
   const [erroGerador, setErroGerador] = useState(/** @type {string|null} */ (null));
   const total = resumo.total ? formatarMoeda(resumo.total, c) : "—";
+  const celular = useCelular();
 
   if (form.condicao === "AVISTA") {
+    // Celular (modelo de linhas): a mesma informação numa linha só de leitura.
+    if (celular) {
+      return (
+        <div className="col-span-12 min-w-0" data-testid="parcela-avista">
+          <B1LinhaValor rotulo="1 parcela" detalhe={`Vence na emissão (${formatarDia(form.data_emissao, locale)})`} valor={total} />
+        </div>
+      );
+    }
     return (
       <div className="col-span-12 min-w-0 rounded-lg !rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-3 text-[13px]" data-testid="parcela-avista">
         1 parcela de <strong>{total}</strong>, vencendo na emissão ({formatarDia(form.data_emissao, locale)}).
@@ -968,9 +1019,14 @@ export function SecaoParcelas({ form, resumo, ctx, setForm }) {
       {form.parcelas.map((/** @type {any} */ p, /** @type {number} */ i) => (
         <div key={p.chave} data-testid={`parcela-${i}`} className="col-span-12 min-w-0 rounded-lg !rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-3">
           <div className="grid grid-cols-12 items-end gap-3">
-            <p className="col-span-12 text-[12px] font-semibold uppercase text-[var(--ds-texto-2)]">
-              Parcela {i + 1}/{form.parcelas.length}
-            </p>
+            <B1TituloInterno
+              titulo={`Parcela ${i + 1}/${form.parcelas.length}`}
+              noComputador={
+                <p className="col-span-12 text-[12px] font-semibold uppercase text-[var(--ds-texto-2)]">
+                  Parcela {i + 1}/{form.parcelas.length}
+                </p>
+              }
+            />
             <CampoDia
               label="Vencimento"
               required
@@ -1013,12 +1069,19 @@ export function SecaoParcelas({ form, resumo, ctx, setForm }) {
         </div>
       ) : null}
       <IndicadorDiferenca testId="parcelas-diferenca" {...estadoDiferenca(resumo.diferencaParcelas, c)} />
-      {erroDe("parcelas") ? <p className="col-span-12 text-[12px] text-[var(--ds-erro)]">{erroDe("parcelas")}</p> : null}
+      {erroDe("parcelas") ? <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-erro)]" alerta>{erroDe("parcelas")}</B1TextoDeApoio> : null}
       {!readOnly ? (
         <div className="col-span-12">
-          <button type="button" className={BOTAO_LINHA} onClick={adicionar}>
-            <Plus size={14} aria-hidden /> Parcela
-          </button>
+          <B1BotaoDeApoio
+            rotulo="Parcela"
+            onClick={adicionar}
+            comMais
+            noComputador={
+              <button type="button" className={BOTAO_LINHA} onClick={adicionar}>
+                <Plus size={14} aria-hidden /> Parcela
+              </button>
+            }
+          />
         </div>
       ) : null}
     </>

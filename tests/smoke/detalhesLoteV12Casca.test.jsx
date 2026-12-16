@@ -204,7 +204,7 @@ describe("pilha e ‹ Voltar (sem diálogo: cabeçalho próprio)", () => {
 
     await clicar(botao("Abrir L-2026-008"));
     expect(screen.getByTestId("tela-lote").textContent).toBe("p8");
-    expect(screen.getByRole("heading", { name: "L-2026-008" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /^L-2026-008$/i })).toBeTruthy();
     expect(screen.getByText("VACA · Pasto 07")).toBeTruthy();
     expect(screen.queryByRole("tablist")).toBeNull();
     expect(document.querySelector(".mk-dp__corpo")?.classList.contains("mk-dp-anim--empurrar")).toBe(true);
@@ -323,7 +323,7 @@ describe("no LancLoteDialogo: cabeçalho publicado, ‹ e Esc (D2, D10)", () => 
 
     await clicar(botao("Abrir L-2026-008"));
     expect(tituloDoDialogo()).toBe("L-2026-008");
-    expect(subDoDialogo()).toBe("VACA · Pasto 07");
+    expect(subDoDialogo()).toBe("Vaca · Pasto 07");
     const voltar = botao("Voltar");
     expect(voltar.className).toContain("mk-ll-dlg__voltar");
     expect(voltar.nextElementSibling?.classList.contains("mk-ll-dlg__txt")).toBe(true);

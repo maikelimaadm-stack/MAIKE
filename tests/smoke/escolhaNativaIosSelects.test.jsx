@@ -99,24 +99,43 @@ describe('MgSelect', () => {
     return onChange;
   };
 
-  it('iOS: lista curta abre PELA METADE (D-PROD-501), nunca na folha de ações, e a escolha grava', async () => {
+  // D-PROD-593: no celular a escolha abre o menu colado no campo (nunca a folha de ações); "Pesquisar" troca o menu
+  // pela lista em folha, que abre PELA METADE (D-PROD-501).
+  it('iOS: lista curta abre o menu colado no campo, nunca na folha de ações, e a escolha grava', async () => {
     plataforma.v = 'ios';
     const onChange = await montar();
     await act(async () => {
       fireEvent.click(screen.getByRole('combobox'));
     });
-    expect(document.querySelector('.mk-sheet')?.getAttribute('data-detent')).toBe('medium');
-    fireEvent.click(screen.getByRole('option', { name: 'Alfa' }));
+    expect(document.querySelector('.mk-sheet')).toBeNull();
+    expect(screen.getByRole('menu', { name: 'Tipo' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Alfa' }));
     expect(onChange).toHaveBeenCalledWith('a');
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  it('iOS: "Pesquisar" abre a lista PELA METADE (D-PROD-501) e a escolha grava', async () => {
+    plataforma.v = 'ios';
+    const onChange = await montar();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('combobox'));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Pesquisar' }));
+    });
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(document.querySelector('.mk-sheet')?.getAttribute('data-detent')).toBe('medium');
+    fireEvent.click(screen.getByRole('option', { name: 'Beta' }));
+    expect(onChange).toHaveBeenCalledWith('b');
     expect(screen.queryByRole('listbox')).toBeNull();
   });
 
-  it('web: o painel próprio abre', async () => {
+  it('web: o menu da página abre, sem folha nativa', async () => {
     plataforma.v = 'web';
     await montar();
     await act(async () => {
       fireEvent.click(screen.getByRole('combobox'));
     });
-    expect(screen.getAllByRole('option').length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('menuitemradio').length).toBeGreaterThan(0);
   });
 });

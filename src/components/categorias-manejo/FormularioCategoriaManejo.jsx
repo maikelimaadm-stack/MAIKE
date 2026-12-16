@@ -247,7 +247,7 @@ export default function FormularioCategoriaManejo({
           type="text"
           value={formData.nome || ""}
           onChange={(e) => handleChange("nome", e.target.value)}
-          placeholder="NOME DA CATEGORIA"
+          placeholder="Nome da categoria"
           className={`${B1_FIELD_CTL_CLS} uppercase`}
           readOnly={readOnly}
         />
@@ -264,7 +264,7 @@ export default function FormularioCategoriaManejo({
           type="text"
           value={formData.sigla || ""}
           onChange={(e) => handleChange("sigla", e.target.value)}
-          placeholder="SIGLA"
+          placeholder="Sigla"
           maxLength={10}
           className={`${B1_FIELD_CTL_CLS} uppercase`}
           readOnly={readOnly}
@@ -310,7 +310,7 @@ export default function FormularioCategoriaManejo({
             onChange={(e) => handleChange("sexo", e.target.value === SELECT_EMPTY ? "" : e.target.value)}
             className={B1_FIELD_CTL_CLS}
           >
-            <option value="">SELECIONE</option>
+            <option value="">Selecione</option>
             <option value="Macho">Macho</option>
             <option value="Fêmea">Fêmea</option>
           </B1Select>
@@ -336,7 +336,7 @@ export default function FormularioCategoriaManejo({
             className={B1_FIELD_CTL_CLS}
           >
             {/* Obrigatório: o "SELECIONE" (valor vazio) é só o marcador, fora da lista. */}
-            <option value="">SELECIONE</option>
+            <option value="">Selecione</option>
             {FAIXAS_IDADE_CATEGORIA_MANEJO.map((faixa) => (
               <option key={valorDaFaixa(faixa)} value={valorDaFaixa(faixa)}>
                 {faixa.rotulo}
@@ -371,7 +371,7 @@ export default function FormularioCategoriaManejo({
             data-testid="categoria-curva-ganho"
           >
             {/* D-PROD-195: obrigatória e da mesma fazenda; "SELECIONE" é só o marcador. */}
-            <option value="">SELECIONE</option>
+            <option value="">Selecione</option>
             {opcoesCurva.map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
@@ -396,7 +396,7 @@ export default function FormularioCategoriaManejo({
           aria-label="Peso objetivo (kg)"
           value={formData.peso_objetivo_kg ?? ""}
           onChange={(e) => handleChange("peso_objetivo_kg", e.target.value)}
-          placeholder="EX.: 540"
+          placeholder="Ex.: 540"
           className={`${B1_FIELD_CTL_CLS} tabular-nums`}
           readOnly={readOnly}
           data-testid="categoria-peso-objetivo"

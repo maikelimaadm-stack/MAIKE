@@ -18,6 +18,7 @@ import {
   rotuloDoTipo,
   validarFormulacao,
 } from "@/services/formulacaoCadastroService";
+import { B1BotaoDeApoio, B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
 
 export const FORMULARIO_FORMULACAO_ID = "formulario-formulacao-base1";
 
@@ -188,7 +189,7 @@ export default function FormularioFormulacao({
           type="text"
           value={formData.nome}
           onChange={(e) => mudarCampo("nome", e.target.value.toUpperCase())}
-          placeholder="EX.: SAL MINERAL 80 / PROTEINADO DA SECA"
+          placeholder="Ex.: Sal mineral 80 / proteinado da seca"
           maxLength={120}
           className={`${B1_FIELD_CTL_CLS} uppercase`}
           readOnly={readOnly}
@@ -229,7 +230,7 @@ export default function FormularioFormulacao({
           <input type="text" readOnly value={nomeDoProduto(formData.produto_id) || initialData?.produto_nome || ""} className={B1_FIELD_CTL_CLS} />
         ) : (
           <B1Select value={formData.produto_id} onChange={(e) => mudarCampo("produto_id", e.target.value)} className={B1_FIELD_CTL_CLS} pesquisa="sempre" maiusculas>
-            <option value="">SELECIONE</option>
+            <option value="">Selecione</option>
             {opcoesProduto.map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
@@ -376,15 +377,24 @@ export default function FormularioFormulacao({
             Regras por categoria <span className="text-[11px] font-normal text-[var(--ds-texto-2)]">{emGramas ? "(exceções ao g/cab/dia padrão)" : "(exceções ao % PV padrão)"}</span>
           </p>
           {readOnly ? null : (
-            <button
-              type="button"
-              className="tb-btn tb-btn-gray h-7 text-xs"
+            <B1BotaoDeApoio
+              rotulo="Adicionar regra"
               onClick={() => atualizar((prev) => ({ ...prev, regras: [...prev.regras, { categoria_manejo_id: "", consome: false, percentual_pv: "", g_cab_dia: "" }] }), ["regras"])}
+              comMais
               disabled={travado}
-              data-testid="formulacao-regra-adicionar"
-            >
-              <Plus aria-hidden className="h-3.5 w-3.5" /> Adicionar regra
-            </button>
+              testId="formulacao-regra-adicionar"
+              noComputador={
+                <button
+                  type="button"
+                  className="tb-btn tb-btn-gray h-7 text-xs"
+                  onClick={() => atualizar((prev) => ({ ...prev, regras: [...prev.regras, { categoria_manejo_id: "", consome: false, percentual_pv: "", g_cab_dia: "" }] }), ["regras"])}
+                  disabled={travado}
+                  data-testid="formulacao-regra-adicionar"
+                >
+                  <Plus aria-hidden className="h-3.5 w-3.5" /> Adicionar regra
+                </button>
+              }
+            />
           )}
         </div>
         {formData.regras.length === 0 ? (
@@ -414,7 +424,7 @@ export default function FormularioFormulacao({
                       aria-label={`Categoria da regra ${n + 1}`}
                       maiusculas
                     >
-                      <option value="">SELECIONE</option>
+                      <option value="">Selecione</option>
                       {opcoesCategoria.map((o) => (
                         <option key={o.value} value={o.value}>
                           {o.label}
@@ -481,7 +491,7 @@ export default function FormularioFormulacao({
                     />
                   </B1Field>
                 ) : (
-                  <p className="col-span-12 md:col-span-3 self-center text-[12px] text-[var(--ds-texto-2)]">Não consome esta formulação.</p>
+                  <B1TextoDeApoio classeNoComputador="col-span-12 md:col-span-3 self-center text-[12px] text-[var(--ds-texto-2)]">Não consome esta formulação.</B1TextoDeApoio>
                 )}
                 {readOnly ? null : (
                   <div className="col-span-12 md:col-span-1 self-center">
@@ -510,15 +520,20 @@ export default function FormularioFormulacao({
               Ingredientes (kg por batida)
             </p>
             {readOnly ? null : (
-              <button
-                type="button"
-                className="tb-btn tb-btn-gray h-7 text-xs"
-                onClick={() => atualizar((prev) => ({ ...prev, ingredientes: [...prev.ingredientes, { produto_id: "", quantidade_kg: "" }] }), ["ingredientes"])}
-                disabled={travado}
-                data-testid="formulacao-ingrediente-adicionar"
-              >
-                <Plus aria-hidden className="h-3.5 w-3.5" /> Adicionar ingrediente
-              </button>
+              <B1BotaoDeApoio
+                rotulo="Adicionar ingrediente" onClick={() => atualizar((prev) => ({ ...prev, ingredientes: [...prev.ingredientes, { produto_id: "", quantidade_kg: "" }] }), ["ingredientes"])} comMais disabled={travado} testId="formulacao-ingrediente-adicionar"
+                noComputador={
+                  <button
+                    type="button"
+                    className="tb-btn tb-btn-gray h-7 text-xs"
+                    onClick={() => atualizar((prev) => ({ ...prev, ingredientes: [...prev.ingredientes, { produto_id: "", quantidade_kg: "" }] }), ["ingredientes"])}
+                    disabled={travado}
+                    data-testid="formulacao-ingrediente-adicionar"
+                  >
+                    <Plus aria-hidden className="h-3.5 w-3.5" /> Adicionar ingrediente
+                  </button>
+                }
+              />
             )}
           </div>
           {erros.ingredientes ? (
@@ -549,7 +564,7 @@ export default function FormularioFormulacao({
                       pesquisa="sempre"
                       maiusculas
                     >
-                      <option value="">SELECIONE</option>
+                      <option value="">Selecione</option>
                       {opcoesProduto.map((o) => (
                         <option key={o.value} value={o.value}>
                           {o.label}
@@ -621,7 +636,7 @@ export default function FormularioFormulacao({
         <textarea
           value={formData.observacoes}
           onChange={(e) => mudarCampo("observacoes", e.target.value.toUpperCase())}
-          placeholder="OBSERVAÇÕES DA FORMULAÇÃO"
+          placeholder="Observações da formulação"
           maxLength={2000}
           className={`${B1_FIELD_CTL_CLS} uppercase min-h-[3rem] resize-y`}
           rows={2}

@@ -13,6 +13,7 @@ import PreviaRecalculoExclusao from "@/components/estoque/PreviaRecalculoExclusa
 import BotaoVoltar from "@/components/common/BotaoVoltar";
 import { invalidarEstoque } from "@/lib/invalidarEstoque";
 
+import { B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
 /** Chave do detalhe (prefixo `estoque`: o que invalida o estoque invalida o detalhe). */
 export const chaveDetalheAjuste = (/** @type {string|null} */ empresaId, /** @type {string|null} */ id) => ["estoque", "ajuste", empresaId, id];
 
@@ -260,16 +261,16 @@ export default function JanelaAjusteEstoque({ ajuste, empresaId, podeAjuste, onF
               <SecaoForm titulo="Editar observação" />
               <AreaTexto label="Observação" value={observacao} onChange={setObservacao} testId="ajuste-edicao-observacao" />
               <AreaTexto label="Motivo da edição" value={motivo} onChange={setMotivo} required testId="ajuste-edicao-motivo" />
-              <p className="col-span-12 text-[12px] text-[var(--ds-texto-2)]">A contagem e os centros não mudam: para corrigir, exclua o ajuste e faça outra contagem.</p>
+              <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-texto-2)]">A contagem e os centros não mudam: para corrigir, exclua o ajuste e faça outra contagem.</B1TextoDeApoio>
             </div>
           ) : null}
 
           {modo === "excluir" ? (
             <div className="mg-b1-form-grid grid grid-cols-12 gap-x-3 gap-y-2 mt-3" data-testid="ajuste-form-exclusao">
               <SecaoForm titulo="Excluir ajuste" />
-              <p className="col-span-12 text-[13px]">
+              <B1TextoDeApoio classeNoComputador="col-span-12 text-[13px]">
                 O ajuste fica no histórico como excluído e as sobras e faltas dele saem do estoque. Se o produto teve outros movimentos no depósito depois dele, o custo médio deles é recalculado. Com outra contagem depois, exclua a mais nova primeiro.
-              </p>
+              </B1TextoDeApoio>
               <PreviaRecalculoExclusao empresaId={empresaId} movimentoIds={itens.map((/** @type {any} */ i) => i.movimentacao_estoque_id)} />
               <AreaTexto label="Motivo da exclusão" value={motivo} onChange={setMotivo} required testId="ajuste-exclusao-motivo" />
             </div>

@@ -60,10 +60,10 @@ describe("FormularioEmpresa Base1", () => {
       />,
     );
 
-    fireEvent.change(screen.getByPlaceholderText("FAZENDA PALMITAL"), {
+    fireEvent.change(screen.getByPlaceholderText(/^FAZENDA PALMITAL$/i), {
       target: { value: "fazenda x" },
     });
-    fireEvent.change(screen.getByPlaceholderText("NOME COMPLETO"), {
+    fireEvent.change(screen.getByPlaceholderText(/^NOME COMPLETO$/i), {
       target: { value: "nome y" },
     });
     fireEvent.submit(screen.getByTestId("b1-form-empresa"));

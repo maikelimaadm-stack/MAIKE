@@ -5,7 +5,14 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import MobileSheet, { useCelular, useMediaQuery, MobileSheetPortalCtx } from "@/components/common/MobileSheet";
 import { PillBtn } from "@/components/cadastro/base1/Base1Ui";
 import { nomeDoGrupo } from "@/domain/rebanho/nomeDoGrupo";
+import B1Escolha from "@/components/cadastro/base1/B1Escolha";
+import { textoDeLinha } from "@/components/cadastro/base1/B1MenuDeEscolha";
+import { ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
+
+const ChevronsUpDown = ICONE_DO_CONTROLE.escolher.web;
 import { CLASSE_PAINEL_FOLHA, CLASSE_PAINEL_LADO, usePainelDoMapa } from "@/lib/painelDoMapa";
+import B1Linha, { B1LinhaAcao } from "@/components/cadastro/base1/B1Linha";
+import { ICONE_DO_STATUS as ICONE_DO_STATUS_B1 } from "@/lib/icones/iconesDoSistema";
 
 /*
  * Peças comuns dos lançamentos de lote do Mapa Geral (Morte, Abate,
@@ -221,10 +228,12 @@ export function LancLoteDialogo({ open, onOpenChange, titulo, lotes, largo = fal
             </button>
           ) : null}
           <div className="mk-ll-dlg__txt">
-            <DialogPrimitive.Title className="mk-ll-dlg__titulo">{tituloVisivel}</DialogPrimitive.Title>
-            <DialogPrimitive.Description className={descricao ? "mk-ll-dlg__lotes" : "sr-only"}>{descricao || tituloVisivel}</DialogPrimitive.Description>
+            {/* Modelo: título e subtítulo em escrita normal (o nome que vem do cadastro em maiúsculas não grita no topo). */}
+            <DialogPrimitive.Title className="mk-ll-dlg__titulo">{typeof tituloVisivel === "string" ? textoDeLinha(tituloVisivel) : tituloVisivel}</DialogPrimitive.Title>
+            <DialogPrimitive.Description className={descricao ? "mk-ll-dlg__lotes" : "sr-only"}>{typeof descricao === "string" && descricao ? textoDeLinha(descricao) : descricao || tituloVisivel}</DialogPrimitive.Description>
           </div>
-          {somenteLeitura ? (
+          {/* Janela de consulta: sem ação registrada, só o ✕; uma tela de lançamento dentro dela registra o ✓ e ele aparece aqui em cima. */}
+          {somenteLeitura && !acao ? (
             popup ? (
               <div className="mk-ll-dlg__acoes cadastro-b1">
                 <PillBtn tone="gray" className="mg-act-ic mg-act-cancelar" onClick={fechar} aria-label="Fechar" title="Fechar">
@@ -339,6 +348,9 @@ export function LancLoteItem({ titulo, sub, icone, onRemover, rotuloRemover = "R
  * @param {{ onClick: () => void, children?: React.ReactNode, disabled?: boolean, testId?: string }} props
  */
 export function LancLoteAdicionar({ onClick, children = "Adicionar Categoria", disabled, testId }) {
+  const celular = useCelular();
+  // MODELO BASE1 DO CELULAR: acrescentar é a linha de ação do modelo.
+  if (celular) return <B1LinhaAcao rotulo={children} aoTocar={onClick} desabilitado={disabled} testId={testId} />;
   return (
     <button type="button" className="mk-ll__add" onClick={onClick} disabled={disabled} data-testid={testId}>
       <Plus aria-hidden />
@@ -355,6 +367,42 @@ export function LancLoteAdicionar({ onClick, children = "Adicionar Categoria", d
  */
 export function LancLoteSegmento({ rotulo, required = false, opcoes, valor, onChange, name }) {
   const id = React.useId();
+  // Modelo de linhas (celular): poucas opções também são uma LINHA de escolha (nome à esquerda, valor à direita) que
+  // abre o menu do modelo — igual às outras escolhas. No computador, os botões lado a lado de sempre.
+  const celular = useCelular();
+  const botaoRef = React.useRef(/** @type {HTMLButtonElement|null} */ (null));
+  const [aberto, setAberto] = React.useState(false);
+  const soTexto = opcoes.every((o) => typeof o.label === "string");
+  if (celular && soTexto) {
+    const atual = opcoes.find((o) => o.value === valor);
+    return (
+      <>
+        {/* A linha é a peça única do modelo (`B1Linha`). */}
+        <B1Linha
+          linhaRef={botaoRef}
+          rotulo={rotulo}
+          obrigatorio={required}
+          valor={atual ? String(atual.label) : ""}
+          vazio="Escolher"
+          seta="escolher"
+          aoTocar={() => setAberto(true)}
+          aria-haspopup="menu"
+          aria-expanded={aberto || undefined}
+          name={name}
+        />
+        <B1Escolha
+          aberto={aberto}
+          onFechar={() => setAberto(false)}
+          ancora={() => botaoRef.current}
+          titulo={typeof rotulo === "string" ? rotulo : "Escolher"}
+          valor={valor || null}
+          opcoes={opcoes.map((o) => ({ id: o.value, rotulo: String(o.label) }))}
+          onEscolher={onChange}
+          semPesquisa
+        />
+      </>
+    );
+  }
   return (
     <div className="mk-ll__seg-wrap">
       <div className="mk-ll__seg-rotulo" id={id}>
@@ -388,6 +436,18 @@ export function LancLoteSegmento({ rotulo, required = false, opcoes, valor, onCh
  * @param {React.ComponentPropsWithoutRef<'div'> & { tom?: 'neutro'|'ambar'|'vermelho'|'verde' }} props
  */
 export function LancLoteAviso({ tom = "neutro", children, ...props }) {
+  const celular = useCelular();
+  // MODELO BASE1 DO CELULAR: o aviso é a nota pequena em cinza do modelo, com o símbolo de atenção (laranja; vermelho no erro).
+  if (celular) {
+    const Atencao = ICONE_DO_STATUS_B1.erro.web;
+    const semSimbolo = tom === "neutro" || tom === "verde";
+    return (
+      <div className={`b1l-aviso${tom === "vermelho" ? " is-erro" : ""}${semSimbolo ? " is-nota" : ""}`} {...props}>
+        <Atencao size={18} aria-hidden />
+        <div className="b1l-aviso__txt">{children}</div>
+      </div>
+    );
+  }
   return (
     <div className={cn("mk-ll__aviso", `mk-ll__aviso--${tom}`)} {...props}>
       {children}

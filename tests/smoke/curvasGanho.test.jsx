@@ -144,7 +144,7 @@ describe("CG-FORM — formulário de curva de ganho", () => {
     await waitFor(() => expect(within(form).getAllByText(/Obrigatório|Inválido/)).toHaveLength(13));
     expect(onSubmit).not.toHaveBeenCalled();
     expect(notify.notifyWarning).toHaveBeenCalled();
-    fireEvent.change(within(form).getByPlaceholderText(/RECRIA A PASTO/), { target: { value: "x" } });
+    fireEvent.change(within(form).getByPlaceholderText(/Recria a pasto/), { target: { value: "x" } });
     preencherMeses(CURVA);
     digitar("curva-gmd_mar", "3,5");
     digitar("curva-gmd_out", "0,4567");
@@ -155,9 +155,9 @@ describe("CG-FORM — formulário de curva de ganho", () => {
 
   it("CG-FORM-3 — o envio leva os 12 números (inclusive negativo), cada um no seu mês, e nome/observações em maiúsculas", () => {
     const { form, onSubmit } = montar();
-    fireEvent.change(within(form).getByPlaceholderText(/RECRIA A PASTO/), { target: { value: "recria pasto" } });
+    fireEvent.change(within(form).getByPlaceholderText(/Recria a pasto/), { target: { value: "recria pasto" } });
     preencherMeses(CURVA);
-    fireEvent.change(within(form).getByPlaceholderText(/OBSERVAÇÕES/), { target: { value: "proteinado" } });
+    fireEvent.change(within(form).getByPlaceholderText(/Observações/), { target: { value: "proteinado" } });
     enviar();
     expect(onSubmit).toHaveBeenCalledWith({ nome: "RECRIA PASTO", ...mesesDe(CURVA), observacoes: "PROTEINADO", ativo: true });
   });
@@ -254,7 +254,7 @@ describe("CG-GRADE-PREFS — preferências de colunas da versão por estação",
           <CurvasGanho />
         </QueryClientProvider>,
       );
-      await waitFor(() => expect(screen.getByText("RECRIA PASTO")).toBeTruthy());
+      await waitFor(() => expect(screen.getByText(/^RECRIA PASTO$/i)).toBeTruthy());
       expect(screen.getByText(formatarKg(GANHO_ANO))).toBeTruthy();
     } finally {
       window.localStorage.removeItem("colunas_largura_curvas_ganho_prefs");
@@ -276,7 +276,7 @@ describe("CG-PAGE — tela de curvas de ganho", () => {
   it("CG-PAGE-1 — lista as curvas da fazenda selecionada (com o ganho no ano) e abre o formulário no Novo", async () => {
     servico.listarCurvasGanho.mockResolvedValue([{ id: "c1", nome: "RECRIA PASTO", ...mesesDe(CURVA), ativo: true }]);
     await renderizar();
-    await waitFor(() => expect(screen.getByText("RECRIA PASTO")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/^RECRIA PASTO$/i)).toBeTruthy());
     expect(screen.getByText(formatarKg(GANHO_ANO))).toBeTruthy();
     expect(servico.listarCurvasGanho).toHaveBeenCalledWith("emp-1");
     fireEvent.click(screen.getByRole("button", { name: "Novo" }));
@@ -300,8 +300,8 @@ describe("CG-PAGE — tela de curvas de ganho", () => {
     servico.listarCurvasGanho.mockResolvedValue([{ id: "c1", nome: "RECRIA PASTO", ...mesesDe(CURVA), ativo: true }]);
     servico.excluirCurvasGanho.mockResolvedValue({ excluidos: [], bloqueados: [{ id: "c1", code: "CURVA_GANHO_EM_USO", categorias: 3 }] });
     await renderizar();
-    await waitFor(() => expect(screen.getByText("RECRIA PASTO")).toBeTruthy());
-    fireEvent.doubleClick(screen.getByText("RECRIA PASTO"));
+    await waitFor(() => expect(screen.getByText(/^RECRIA PASTO$/i)).toBeTruthy());
+    fireEvent.doubleClick(screen.getByText(/^RECRIA PASTO$/i));
     await screen.findByTestId("b1-form-curva-ganho");
     fireEvent.click(screen.getByRole("button", { name: /Excluir/ }));
     const dialogo = await screen.findByRole("alertdialog");

@@ -2,6 +2,8 @@ import React from "react";
 import { ICONE_DO_STATUS } from "@/lib/icones/iconesDoSistema";
 import { cn } from "@/lib/utils";
 import B1Switch from "./B1Switch";
+import { useCelular } from "@/components/common/MobileSheet";
+import B1Linha from "./B1Linha";
 
 // D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
 const CircleAlert = ICONE_DO_STATUS.campoInvalido.web;
@@ -93,6 +95,28 @@ export default function B1Field({
       })
     : children;
 
+  // MODELO BASE1 DO CELULAR: no celular o campo é desenhado pela peça única de linha (`B1Linha`), a mesma de todas
+  // as telas. Aqui não há desenho próprio: nome, valor, quebra, erro e nota são da peça.
+  const celular = useCelular();
+  if (celular) {
+    return (
+      <div className={cn("col-span-12", className)} data-b1-campo="">
+        <B1Linha
+          rotulo={label}
+          obrigatorio={required}
+          erro={error || false}
+          nota={error ? null : dica}
+          className={locked || disabled ? "is-leitura" : ""}
+          tipo={variant === "switch" ? "chave" : multiline ? "longo" : "auto"}
+          htmlFor={id}
+          idMensagem={errId}
+        >
+          {child}
+        </B1Linha>
+      </div>
+    );
+  }
+
   return (
     <div className={cn("col-span-12", SPAN[span] ?? "md:col-span-6", spanLg ? SPAN_LG[spanLg] : null, className)}>
       <div
@@ -110,7 +134,7 @@ export default function B1Field({
       >
         <label htmlFor={id} className="mg-field__label">
           {label}
-          {required ? <span className="req"> *</span> : null}
+          {required ? <span className="req">{"\u00A0*"}</span> : null}
         </label>
         <div className="mg-field__control">{child}</div>
       </div>
@@ -120,7 +144,7 @@ export default function B1Field({
           {error === true || error === "true" ? "Campo obrigatório" : String(error)}
         </p>
       ) : null}
-      {!error && dica ? dica : null}
+      {!error && dica ? (typeof dica === "string" ? <p className="b1-campo-dica">{dica}</p> : dica) : null}
     </div>
   );
 }
@@ -141,6 +165,16 @@ export default function B1Field({
 export function B1CampoChave({ label, span = 6, spanLg = undefined, checked, onChange, disabled = false, dataField, controlId }) {
   const generated = React.useId();
   const id = controlId ?? generated;
+  const celular = useCelular();
+  if (celular) {
+    return (
+      <div className="col-span-12" data-field={dataField} data-b1-campo="">
+        <B1Linha rotulo={label} tipo="chave" htmlFor={id}>
+          <B1Switch id={id} checked={checked} onChange={onChange} disabled={disabled} ariaLabel={label} />
+        </B1Linha>
+      </div>
+    );
+  }
   return (
     <div className={cn("col-span-12", SPAN[span] ?? "md:col-span-6", spanLg ? SPAN_LG[spanLg] : null)} data-field={dataField}>
       <div className={cn("mg-field mg-field--switch mg-has-value", disabled && "mg-field--disabled")} data-chave-row="">
@@ -162,6 +196,16 @@ export function B1CampoChave({ label, span = 6, spanLg = undefined, checked, onC
  * @param {{ titulo: import("react").ReactNode, children?: import("react").ReactNode, secao?: boolean }} props
  */
 export function B1TituloGrupo({ titulo, children = null, secao = false }) {
+  const celular = useCelular();
+  // Modelo Base1 do celular: título de grupo dentro do cartão (pequeno, cinza, sem traço).
+  if (celular) {
+    return (
+      <div className="col-span-12 b1l-secao b1l-secao--dentro" role="heading" aria-level={4}>
+        {titulo}
+        {children}
+      </div>
+    );
+  }
   return (
     <div className="col-span-12 b1-grupo__cab b1-secao-form">
       <h3 className={cn("b1-grupo__titulo", secao && "b1-grupo__titulo--secao")}>{titulo}</h3>

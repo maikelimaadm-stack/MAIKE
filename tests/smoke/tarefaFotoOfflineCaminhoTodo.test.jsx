@@ -69,7 +69,7 @@ const lancarComFoto = async () => {
       <TarefasMapaPanel formulario={{ tarefa: null, voltarParaLista: false }} onFormularioChange={() => {}} onClose={() => {}} />
     </QueryClientProvider>
   );
-  fireEvent.change(screen.getByPlaceholderText('EX: CERCA QUEBRADA NA DIVISA'), { target: { value: 'Cerca' } });
+  fireEvent.change(screen.getByPlaceholderText(/^EX: CERCA QUEBRADA NA DIVISA$/i), { target: { value: 'Cerca' } });
   await act(async () => { fireEvent.change(screen.getByLabelText('Tirar foto com a câmera'), { target: { files: [daCamera()] } }); });
   await act(async () => { fireEvent.submit(document.querySelector('form')); });
   await waitFor(() => expect(servidor.criar).toHaveBeenCalledTimes(1));

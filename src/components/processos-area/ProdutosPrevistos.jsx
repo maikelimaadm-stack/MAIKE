@@ -6,6 +6,7 @@ import B1Field, { B1_FIELD_CTL_CLS, DENSIDADE_BASE1 } from "@/components/cadastr
 import { useCelular } from "@/components/common/MobileSheet";
 import { BOTAO_TOQUE, formatarHectares } from "@/components/processos-area/opcoesProcessoArea";
 import { opcoesDeUnidadeDoProduto, trocarUnidade, unidadeDaDose, unidadeInicialDoProduto } from "@/components/processos-area/unidadesDoProcesso";
+import { B1BotaoDeApoio } from "@/components/cadastro/base1/B1Linha";
 
 /**
  * Produtos previstos de uma etapa do planejamento (produto + dose por ha). O modelo de processo é só a atividade: os
@@ -157,7 +158,7 @@ export function EditorProdutosPrevistos({
                     maiusculas
                     disabled={enviando}
                   >
-                    <option value="">SELECIONE</option>
+                    <option value="">Selecione</option>
                     {opcoes.map((o) => (
                       <option key={o.value} value={o.value}>
                         {o.label}
@@ -225,15 +226,24 @@ export function EditorProdutosPrevistos({
           })}
         </div>
       )}
-      <button
-        type="button"
-        className={`${BOTAO} mt-2`}
-        disabled={enviando || linhas.length >= PRODUTOS_PREVISTOS_MAX}
+      <B1BotaoDeApoio
+        rotulo="Adicionar produto"
         onClick={() => onChange([...linhas, { chave: novaChave(), produto_id: "", produto_nome: "", unidade: "KG", dose: "" }])}
-        data-testid={`${testId}-adicionar`}
-      >
-        <Plus size={16} aria-hidden /> Adicionar produto
-      </button>
+        comMais
+        disabled={enviando || linhas.length >= PRODUTOS_PREVISTOS_MAX}
+        testId={`${testId}-adicionar`}
+        noComputador={
+          <button
+            type="button"
+            className={`${BOTAO} mt-2`}
+            disabled={enviando || linhas.length >= PRODUTOS_PREVISTOS_MAX}
+            onClick={() => onChange([...linhas, { chave: novaChave(), produto_id: "", produto_nome: "", unidade: "KG", dose: "" }])}
+            data-testid={`${testId}-adicionar`}
+          >
+            <Plus size={16} aria-hidden /> Adicionar produto
+          </button>
+        }
+      />
     </div>
   );
 }

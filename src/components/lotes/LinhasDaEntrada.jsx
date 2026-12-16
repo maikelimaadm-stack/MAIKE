@@ -5,6 +5,7 @@ import { MAX_LINHAS_DA_ENTRADA, linhaVazia } from "@/domain/lotes/linhasDaEntrad
 import IconeLotePreview from "./IconeLotePreview.jsx";
 import B1Select from "@/components/cadastro/base1/B1Select";
 import { useCelular } from "@/components/common/MobileSheet";
+import { B1Apoio, B1Linha, B1LinhaAcao, B1LinhaTexto, B1LinhaValor, B1LinhasGrupo, textoDeLinha } from "@/components/cadastro/base1/B1Linhas";
 
 const SEXOS = Object.freeze([
   { id: "Macho", nome: "MACHO" },
@@ -20,19 +21,6 @@ const TITULO = "px-1 pb-2 text-[var(--ds-t-rotulo)] font-semibold text-[var(--ds
 
 /** @param {unknown} v */
 const fmt = (v) => (v === null || v === undefined || v === "" ? "—" : typeof v === "number" ? v.toLocaleString("pt-BR") : String(v));
-
-/**
- * Um campo do cartão da linha no celular: o rótulo pequeno em cima e o campo embaixo.
- * @param {{ rotulo: string, largo?: boolean, children?: React.ReactNode }} p
- */
-function CampoDoCartao({ rotulo, largo = false, children }) {
-  return (
-    <div className={`mk-entrada__campo${largo ? " mk-entrada__campo--largo" : ""}`}>
-      <span className="mk-entrada__rot">{rotulo}</span>
-      {children}
-    </div>
-  );
-}
 
 /**
  * As LINHAS da entrada de animais (rebanho por pasto × categoria, etapa 2): uma por categoria — categoria de
@@ -128,7 +116,7 @@ export default function LinhasDaEntrada({
             onChange={(id) => escolherCategoria(i, id)}
             onCreateNew={onCriarCategoria ? (nome) => onCriarCategoria(nome, i) : undefined}
             createNewLabel="Nova categoria de manejo"
-            placeholder="BUSCAR CATEGORIA..."
+            placeholder="Buscar categoria..."
             displayField="nome"
             searchFields={["nome", "sigla", "sexo", "especie"]}
             className="w-full"
@@ -236,37 +224,79 @@ export default function LinhasDaEntrada({
 
   // D-PROD-568 (item 10): no celular, a tabela de 720 px escondia Raça, Idade e o "Tirar" fora da tela (a barra de
   // rolagem some no iPhone). Lá, cada linha vira um cartão empilhado; no computador, a tabela continua.
+  // MODELO BASE1 DO CELULAR: cada categoria é um cartão do modelo (`B1LinhasGrupo`) com as linhas únicas (`B1Linha`).
+  // "Tirar" fica no título do cartão; "Incluir categoria" é a linha de ação do modelo.
   if (celular) {
+    const tituloDe = (/** @type {number} */ i) => (lista.length > 1 ? `Animais da entrada · categoria ${i + 1}` : "Animais da entrada");
     return (
-      <section className="b1-grupo" data-testid="linhas-da-entrada" aria-label="Animais da entrada (uma linha por categoria)">
-        <div className={TITULO}>Animais da entrada (uma linha por categoria)</div>
-        <ol className="mk-entrada__cartoes">
-          {lista.map((l, i) => {
-            const c = somenteLeitura ? valoresDaLinha(l) : camposDaLinha(l, i);
-            const editavel = /** @type {any} */ (c);
+      <section data-testid="linhas-da-entrada" aria-label="Animais da entrada (uma linha por categoria)">
+        {lista.map((l, i) => {
+          const chave = l.chave ?? l.ordem ?? i;
+          if (somenteLeitura) {
+            const v = valoresDaLinha(l);
             return (
-              <li key={l.chave ?? l.ordem ?? i} className="mk-entrada__cartao" data-testid="linha-da-entrada" data-field={somenteLeitura ? undefined : `linhas.${i}`}>
-                <div className="mk-entrada__cab">
-                  <CampoDoCartao rotulo="Categoria" largo>{c.categoria}</CampoDoCartao>
-                  {somenteLeitura ? null : <span className="mk-entrada__tirar">{editavel.tirar}</span>}
-                </div>
-                <div className="mk-entrada__par">
-                  <CampoDoCartao rotulo="Sexo">{c.sexo}</CampoDoCartao>
-                  <CampoDoCartao rotulo="Cabeças">{c.cabecas}</CampoDoCartao>
-                </div>
-                <div className="mk-entrada__par">
-                  <CampoDoCartao rotulo="Peso chegada (kg)">{c.peso}</CampoDoCartao>
-                  {compra ? <CampoDoCartao rotulo="Peso na origem (kg)">{c.pesoOrigem}</CampoDoCartao> : null}
-                </div>
-                <div className="mk-entrada__par">
-                  <CampoDoCartao rotulo="Raça">{c.raca}</CampoDoCartao>
-                  <CampoDoCartao rotulo="Idade média (meses)">{c.idade}</CampoDoCartao>
-                </div>
-              </li>
+              <B1LinhasGrupo key={chave} titulo={tituloDe(i)} testId="linha-da-entrada">
+                <B1LinhaValor rotulo="Categoria" valor={textoDeLinha(String(v.categoria))} />
+                <B1LinhaValor rotulo="Sexo" valor={textoDeLinha(String(v.sexo))} />
+                <B1LinhaValor rotulo="Cabeças" valor={v.cabecas} />
+                <B1LinhaValor rotulo="Peso chegada (kg)" valor={v.peso} />
+                {compra ? <B1LinhaValor rotulo="Peso na origem (kg)" valor={v.pesoOrigem} /> : null}
+                <B1LinhaValor rotulo="Raça" valor={textoDeLinha(String(v.raca))} />
+                <B1LinhaValor rotulo="Idade média (meses)" valor={v.idade} />
+              </B1LinhasGrupo>
             );
-          })}
-        </ol>
-        {rodape}
+          }
+          const cm = categoriasManejo.find((c) => c.id === l.categoria_manejo_id);
+          const sexoDaCategoria = Boolean(cm?.sexo);
+          const n = i + 1;
+          return (
+            <B1LinhasGrupo
+              key={chave}
+              titulo={tituloDe(i)}
+              testId="linha-da-entrada"
+              data-field={`linhas.${i}`}
+              acao={lista.length > 1 ? { rotulo: "Tirar", tom: "erro", ariaLabel: `Tirar a linha ${n}`, onClick: () => onChange(lista.filter((_, j) => j !== i)) } : null}
+            >
+              <B1Linha rotulo="Categoria" obrigatorio erro={comErro(i, "categoria_manejo_id")} nota={mostrarIcone && cm ? <IconeLotePreview categoria={cm} /> : null}>
+                <AutocompleteGenerico
+                  items={categoriasManejo}
+                  value={l.categoria_manejo_id}
+                  onChange={(id) => escolherCategoria(i, id)}
+                  onCreateNew={onCriarCategoria ? (nome) => onCriarCategoria(nome, i) : undefined}
+                  createNewLabel="Nova categoria de manejo"
+                  placeholder="Escolher"
+                  displayField="nome"
+                  searchFields={["nome", "sigla", "sexo", "especie"]}
+                />
+              </B1Linha>
+              {/* O sexo vem da categoria de manejo; sem sexo na categoria, a pessoa escolhe. */}
+              <B1Linha rotulo="Sexo" erro={comErro(i, "sexo")} className={sexoDaCategoria ? "is-leitura" : ""}>
+                <B1Select aria-label={`Sexo da linha ${n}`} value={l.sexo || ""} disabled={sexoDaCategoria} onChange={(e) => mudar(i, { sexo: e.target.value })}>
+                  <option value="">—</option>
+                  {SEXOS.map((sx) => (
+                    <option key={sx.id} value={sx.id}>
+                      {sx.nome}
+                    </option>
+                  ))}
+                </B1Select>
+              </B1Linha>
+              <B1LinhaTexto rotulo="Cabeças" modo="numeric" valor={String(l.cabecas ?? "")} onMudar={(v) => mudar(i, { cabecas: v })} erro={comErro(i, "cabecas")} aria-label={`Cabeças da linha ${n}`} placeholder="0" />
+              <B1LinhaTexto rotulo="Peso chegada (kg)" modo="decimal" valor={String(l.peso_medio_kg ?? "")} onMudar={(v) => mudar(i, { peso_medio_kg: v })} erro={comErro(i, "peso_medio_kg")} aria-label={`Peso de chegada da linha ${n}`} placeholder="0,00" />
+              {compra ? (
+                <B1LinhaTexto rotulo="Peso na origem (kg)" modo="decimal" valor={String(l.peso_origem_medio_kg ?? "")} onMudar={(v) => mudar(i, { peso_origem_medio_kg: v })} erro={comErro(i, "peso_origem_medio_kg")} aria-label={`Peso na origem da linha ${n}`} placeholder="0,00" />
+              ) : null}
+              <B1LinhaTexto rotulo="Raça" valor={String(l.raca ?? "")} onMudar={(v) => mudar(i, { raca: v.toUpperCase() })} aria-label={`Raça da linha ${n}`} placeholder="Raça" />
+              <B1LinhaTexto rotulo="Idade média (meses)" modo="numeric" valor={String(l.idade_media_meses ?? "")} onMudar={(v) => mudar(i, { idade_media_meses: v })} erro={comErro(i, "idade_media_meses")} aria-label={`Idade média da linha ${n}`} placeholder="0" />
+            </B1LinhasGrupo>
+          );
+        })}
+        {somenteLeitura ? (
+          <B1Apoio>As categorias da entrada não mudam pela edição.</B1Apoio>
+        ) : (
+          <B1LinhasGrupo>
+            <B1LinhaAcao rotulo="Incluir categoria" aoTocar={() => onChange([...lista, linhaVazia()])} desabilitado={lista.length >= MAX_LINHAS_DA_ENTRADA} nota={`${lista.length} de ${MAX_LINHAS_DA_ENTRADA} categorias`} />
+          </B1LinhasGrupo>
+        )}
       </section>
     );
   }

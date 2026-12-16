@@ -287,6 +287,9 @@ function ListaDoFiltroNoSistema({ pedido, onFechar }) {
 }
 
 /** Caixa de marcar da linha (✓ desenhado; `unica` = só o visto, sem caixa — Ordenar). @param {{ unica?: boolean }} props */
+/** Modelo de linhas: no celular a lista sempre tem a pesquisa (a partir de 2 opções), como a lista de referência. */
+const emCelular = () => typeof window !== "undefined" && Boolean(window.matchMedia?.("(max-width: 639px)").matches);
+
 function CaixaDaLinha({ unica = false }) {
   return (
     <span className={cn("b1-fr-box", unica && "b1-fr-box--unica")} aria-hidden="true">
@@ -542,7 +545,7 @@ export function JanelaDoFiltro({ rotulo, tipo, comCondicao, corNomes, ehCor, val
     />
   ) : null;
 
-  const pesquisavel = comCondicao || valores.length > 8;
+  const pesquisavel = comCondicao || valores.length > (emCelular() ? 0 : 8);
   const filtrandoPorRegra = comRegra;
   const conta = contarComo(limpo());
   // Na folha do celular o ✓ e a contagem ficam no topo da folha (fora desta janela).
@@ -588,7 +591,7 @@ export function JanelaDoFiltro({ rotulo, tipo, comCondicao, corNomes, ehCor, val
             <CaixaDaLinha />
           </button>
         ) : null}
-        {visiveis.length === 0 ? <div className="mk-sel-vazio">Nada encontrado</div> : null}
+        {visiveis.length === 0 ? <div className="mk-sel-vazio">Nenhum resultado</div> : null}
         {visiveis.map((v) => (
           <LinhaDaJanela
             key={v || "∅"}
@@ -917,13 +920,13 @@ export default function FiltrosRapidos({
    * @param {FiltroDeEscolha} f @param {(valor: string) => void} escolher
    */
   const listaDaTela = (f, escolher) => {
-    const pesquisavel = f.opcoes.length > 8;
+    const pesquisavel = f.opcoes.length > (emCelular() ? 0 : 8);
     const visiveis = pesquisavel && termoTela ? f.opcoes.filter((o) => o.label.toLowerCase().includes(termoTela)) : f.opcoes;
     return (
       <>
         {pesquisavel ? <CampoDaJanela valor={buscaTela} onChange={setBuscaTela} onLimpar={() => setBuscaTela("")} rotulo={`Pesquisar ${f.rotulo.toLowerCase()}`} /> : null}
         <div className="mk-sel-lista b1-lista b1-fr-lista" role="listbox" aria-label={f.rotulo}>
-          {visiveis.length === 0 ? <div className="mk-sel-vazio">Nada encontrado</div> : null}
+          {visiveis.length === 0 ? <div className="mk-sel-vazio">Nenhum resultado</div> : null}
           {visiveis.map((o) => (
             <LinhaDaJanela key={o.value} rotulo={o.label} unica on={o.value === f.valor} onClick={() => escolher(o.value)} />
           ))}

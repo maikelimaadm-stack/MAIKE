@@ -195,7 +195,7 @@ describe("FO-FORM — formulário de formulação", () => {
 
   it("FO-FORM-2 — PRONTO completo envia números, regras (não consome e %PV próprio) e ingredientes vazios", async () => {
     const { onSubmit } = montar();
-    fireEvent.change(screen.getByPlaceholderText(/EX\.: SAL MINERAL/), { target: { value: "sal 80" } });
+    fireEvent.change(screen.getByPlaceholderText(/Ex\.: Sal mineral/), { target: { value: "sal 80" } });
     await escolher(/^Produto \(vai ao cocho\)/, "SAL MINERAL 80");
     digitar("Percentual do peso vivo padrão", "0,1");
     fireEvent.click(screen.getByTestId("formulacao-regra-adicionar"));
@@ -219,7 +219,7 @@ describe("FO-FORM — formulário de formulação", () => {
     const { onSubmit } = montar();
     const campo = /** @type {HTMLInputElement} */ (screen.getByLabelText("Faixa de tolerância do consumo, em porcentagem do esperado"));
     expect(campo.placeholder).toBe("15");
-    fireEvent.change(screen.getByPlaceholderText(/EX\.: SAL MINERAL/), { target: { value: "sal 80" } });
+    fireEvent.change(screen.getByPlaceholderText(/Ex\.: Sal mineral/), { target: { value: "sal 80" } });
     await escolher(/^Produto \(vai ao cocho\)/, "SAL MINERAL 80");
     digitar("Percentual do peso vivo padrão", "0,1");
     digitar("Faixa de tolerância do consumo, em porcentagem do esperado", "20");
@@ -283,7 +283,7 @@ describe("FO-PAGE — tela de formulações", () => {
   it("FO-PAGE-1 — lista as formulações da fazenda selecionada e abre o formulário no Novo", async () => {
     servico.listarFormulacoes.mockResolvedValue([BATELADA]);
     await renderizar();
-    await waitFor(() => expect(screen.getByText("PROTEINADO SECA")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/^PROTEINADO SECA$/i)).toBeTruthy());
     expect(screen.getByText("3 / 1.000 kg")).toBeTruthy();
     expect(servico.listarFormulacoes).toHaveBeenCalledWith("emp-1");
     fireEvent.click(screen.getByRole("button", { name: "Novo" }));
@@ -305,8 +305,8 @@ describe("FO-PAGE — tela de formulações", () => {
     servico.listarFormulacoes.mockResolvedValue([BATELADA]);
     servico.excluirFormulacoes.mockResolvedValue({ excluidos: [], bloqueados: [{ id: "f-2", code: "FORMULACAO_EM_USO", lancamentos: 2 }] });
     await renderizar();
-    await waitFor(() => expect(screen.getByText("PROTEINADO SECA")).toBeTruthy());
-    fireEvent.doubleClick(screen.getByText("PROTEINADO SECA"));
+    await waitFor(() => expect(screen.getByText(/^PROTEINADO SECA$/i)).toBeTruthy());
+    fireEvent.doubleClick(screen.getByText(/^PROTEINADO SECA$/i));
     await screen.findByTestId("b1-form-formulacao");
     fireEvent.click(screen.getByRole("button", { name: /Excluir/ }));
     const dialogo = await screen.findByRole("alertdialog");
@@ -340,7 +340,7 @@ describe("FO-BASE — D-PROD-210: base do consumo (% do peso vivo OU g/cab/dia),
     const { onSubmit } = montar();
     expect(screen.getByLabelText("Percentual do peso vivo padrão")).toBeTruthy();
     expect(screen.queryByLabelText("Consumo padrão em gramas por cabeça por dia")).toBeNull();
-    fireEvent.change(screen.getByPlaceholderText(/EX\.: SAL MINERAL/), { target: { value: "sal g" } });
+    fireEvent.change(screen.getByPlaceholderText(/Ex\.: Sal mineral/), { target: { value: "sal g" } });
     await escolher(/^Produto \(vai ao cocho\)/, "SAL MINERAL 80");
     digitar("Percentual do peso vivo padrão", "0,1");
     await escolher(/^Base do consumo/, "g por cabeça por dia");

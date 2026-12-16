@@ -69,7 +69,7 @@ describe('D-PROD-325 — o formulário da tarefa na mesma janela', () => {
     const { onClose, onFormularioChange } = await montar({ tarefa: null, voltarParaLista: false });
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
     const janela = screen.getByRole('dialog', { name: 'Nova tarefa' });
-    expect(within(janela).getByPlaceholderText('EX: CERCA QUEBRADA NA DIVISA')).toBeTruthy();
+    expect(within(janela).getByPlaceholderText(/^EX: CERCA QUEBRADA NA DIVISA$/i)).toBeTruthy();
     expect(within(janela).queryByText('Nenhuma tarefa pendente.')).toBeNull();
     await act(async () => { fireEvent.click(within(janela).getByRole('button', { name: 'Cancelar' })); });
     expect(onClose).toHaveBeenCalledTimes(1);

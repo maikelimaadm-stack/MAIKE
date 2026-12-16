@@ -13,6 +13,7 @@ import PreviaRecalculoExclusao from "@/components/estoque/PreviaRecalculoExclusa
 import BotaoVoltar from "@/components/common/BotaoVoltar";
 import { invalidarEstoque } from "@/lib/invalidarEstoque";
 
+import { B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
 /** Chave do detalhe (prefixo `estoque`: o que invalida o estoque invalida o detalhe). */
 export const chaveDetalheSaida = (/** @type {string|null} */ empresaId, /** @type {string|null} */ id) => ["estoque", "saida", empresaId, id];
 
@@ -249,16 +250,16 @@ export default function JanelaSaidaEstoque({ saida, empresaId, podeSaida, onFech
               <SecaoForm titulo="Editar observação" />
               <AreaTexto label="Observação" value={observacao} onChange={setObservacao} testId="saida-edicao-observacao" />
               <AreaTexto label="Motivo da edição" value={motivo} onChange={setMotivo} required testId="saida-edicao-motivo" />
-              <p className="col-span-12 text-[12px] text-[var(--ds-texto-2)]">Aqui só muda a observação. Para mudar o motivo, a data, os centros ou os produtos, use “Editar”.</p>
+              <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-texto-2)]">Aqui só muda a observação. Para mudar o motivo, a data, os centros ou os produtos, use “Editar”.</B1TextoDeApoio>
             </div>
           ) : null}
 
           {modo === "excluir" ? (
             <div className="mg-b1-form-grid grid grid-cols-12 gap-x-3 gap-y-2 mt-3" data-testid="saida-form-exclusao">
               <SecaoForm titulo="Excluir saída" />
-              <p className="col-span-12 text-[13px]">
+              <B1TextoDeApoio classeNoComputador="col-span-12 text-[13px]">
                 A saída some das listas (fica guardada como excluída) e o produto volta ao depósito. Se houve outros movimentos do produto depois dela, o custo médio deles é recalculado.
-              </p>
+              </B1TextoDeApoio>
               <PreviaRecalculoExclusao empresaId={empresaId} movimentoIds={itens.map((/** @type {any} */ i) => i.movimentacao_estoque_id)} />
               <AreaTexto label="Motivo da exclusão" value={motivo} onChange={setMotivo} required testId="saida-exclusao-motivo" />
             </div>

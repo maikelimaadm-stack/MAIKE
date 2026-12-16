@@ -250,13 +250,13 @@ export default function FormularioLeituraCocho({ ponto, hoje, onCancel, onSaved 
           />
         </LancField>
         {esperado.esperadoKg !== null ? (
-          <p className="mk-lt__nota" data-testid="leitura-esperado">esperado ~{kg1(esperado.esperadoKg)} kg</p>
+          <Nota data-testid="leitura-esperado">esperado ~{kg1(esperado.esperadoKg)} kg</Nota>
         ) : null}
       </div>
       {avaliacao.daParaDias !== null && avaliacao.volteAte ? (
-        <p className="mk-lt__nota" data-testid="leitura-da-para">
+        <Nota data-testid="leitura-da-para">
           Dá para {avaliacao.daParaDias} {avaliacao.daParaDias === 1 ? "dia" : "dias"} · volte até {diaMes(avaliacao.volteAte)}
-        </p>
+        </Nota>
       ) : null}
       {avaliacao.motivoObrigatorio ? (
         <LancField label="Motivo da diferença" required error={erroCampo === "motivo_desvio"}>
