@@ -15267,4 +15267,19 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R14/R15/R16:** a rota é a mesma para site, iPhone, Android e app do Windows; o leitor e a tela vêm na PR de visual com paridade nas quatro.
 - **Testes:** `backend/tests/etiquetas.test.mjs` (sem banco: leitura dos dois formatos e recusa do resto, mapa igual ao catálogo e ao Prisma, origem pública; PostgreSQL: depósito em qualquer empresa com as operações, produto só na empresa dele e pelo endereço, inexistente/outro tenant/cadastro desconhecido/empresa alheia 404, quem não lê o Estoque 404, sem login 401, código ruim e chave extra 400, ler não grava).
 
-<!-- Próxima decisão: D-PROD-591 -->
+## D-PROD-591 — MAK IA, etapa 5: automações que rodam com o chat fechado
+
+**Data:** 2026-12-16 · **Tipo:** configuração do servidor (2 tabelas novas, migração EXPAND `20261227100000_mak_automacoes`, rotas novas; sem tela)
+
+- **Contexto:** o dono quer que o MAK IA "crie automações que rodam com o chat fechado". A central de eventos (D-PROD-588) já entrega, para um usuário, os eventos que ele pode ler, em ordem e com cursor.
+- **Decisão (1 — duas tabelas):** `Automacao` (por tenant e empresa: nome, ativa, gatilho `evento` ou `agenda`, tipos de evento, ação, parâmetros, hora e fuso da agenda, cursor da central, próxima e última rodada, último erro, quem criou) e `AvisoInterno` (o aviso que a automação deixa: módulo, título, texto, chave única por tenant). FKs RESTRICT; ao excluir a automação, os avisos ficam e perdem o vínculo. CHECKs fecham gatilho, ação e agenda. RLS no padrão.
+- **Decisão (2 — ações fechadas):** só `aviso_eventos` (um aviso por módulo com os eventos novos) e `aviso_reposicao` (produtos pedindo reposição, um aviso por produto e depósito por dia). Nada que grave lançamento, mande mensagem para fora ou gaste dinheiro. Ação nova é decisão nova.
+- **Decisão (3 — roda como quem criou):** cada rodada monta o contexto do criador e confere as permissões dele na hora. Criador inativo, ou que perdeu a leitura de um tipo de evento ou da reposição, faz a automação parar com o erro gravado, sem avisos. Ao criar e editar, só vale o que o criador pode ler. Quem edita passa a ser o criador.
+- **Decisão (4 — idempotente e sem travar):** cada automação roda na sua transação com `FOR UPDATE SKIP LOCKED`; avisos com chave única e `skipDuplicates`; cursor só anda depois de gravar. Até 5 páginas de 200 eventos por rodada, 50 automações e 40 s por chamada (limite de 60 s da Vercel). Um erro não para as outras.
+- **Decisão (5 — rotas):** `/automacoes` (listar, criar, editar, excluir) só para o administrador do tenant, com auditoria; `GET /avisos` com login; `GET|POST /automacoes/rodar` só com `Authorization: Bearer <AUTOMACOES_SEGREDO ou CRON_SECRET>` (16+ caracteres, comparação em tempo constante). Sem segredo certo, o mesmo 404 de rota inexistente. Novo erro `AUTOMACAO_NOT_FOUND` (404) espelhado no app.
+- **Agendador:** fora do repo. O plano da Vercel não aceita cron de menos de um dia, então quem chama `/automacoes/rodar` (cron externo ou do banco) é configuração manual do dono.
+- **Migração:** EXPAND pura, aprovada em `premergeMigrateLib` (checksum e DO de RLS). Testada só no banco de teste. **Não aplicar em produção sem o GO do dono; a PR não entra antes do GO.**
+- **R14/R15/R16:** só servidor; a tela de automações e avisos vem depois, com paridade nas quatro plataformas.
+- **Testes:** `backend/tests/automacoes.test.mjs` (sem banco: próxima hora com fuso, normalização e recusa, segredo do agendador; PostgreSQL: CRUD só para admin e auditado, aviso de eventos sem repetir, reposição um por dia, permissão perdida para e grava erro, segredo errado 404).
+
+<!-- Próxima decisão: D-PROD-592 -->

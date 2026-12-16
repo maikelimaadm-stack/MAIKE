@@ -44,6 +44,9 @@ const ORDEM_DE_LIMPEZA = [
   'rebanhoLedgerAtivacao',
   // MAIKE-ID-GLOBAL — o número de cada lançamento (Restrict → Cliente e Usuario).
   'registroGlobal',
+  // D-PROD-591: o aviso aponta para a automação (RESTRICT); os dois apontam para o Cliente.
+  'avisoInterno',
+  'automacao',
   'auditLog',
   'registroAnexo',
   // P5.5 — documentos JSON tenant-scoped (Restrict → Cliente).
