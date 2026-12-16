@@ -15228,4 +15228,18 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R14/R15/R16:** só servidor e catálogo de mensagens; vale igual para site, iPhone, Android e o app do Windows; sem build novo de app.
 - **Testes:** `backend/tests/assistenteCusto.test.mjs` (custo pela tabela, modelo desconhecido pelo mais caro, uma linha de uso só com números, limite diário, teto de 30 dias no JSON e no fluxo, outra conta segue, falha da API não conta, recusa conta, modelo pelo ambiente) e `backend/tests/assistenteLeitura.test.mjs` ajustado. Relatório: `docs/engineering/MAK-IA-CUSTO-D587-REPORT.md`.
 
-<!-- Próxima decisão: D-PROD-588 -->
+## D-PROD-588 — MAK IA, etapa 3: central de eventos
+
+**Data:** 2026-12-16 · **Tipo:** configuração do servidor (sem tela, rota nova, banco ou migração)
+
+- **Contexto:** o chat (etapa 4) e as automações (etapa 5) precisam saber "o que aconteceu" no sistema, na ordem, sem perder nenhum fato e sem ver o que não podem. Os módulos já declaram os seus eventos no catálogo (D-PROD-586).
+- **Decisão (1 — sem tabela nova):** um evento é a linha de auditoria que a operação de origem já grava na MESMA transação do lançamento (falha de auditoria derruba o lançamento). A central só lê a `AuditLog` pelo mapa do catálogo: tipo do evento ↔ entidade + a única ação de auditoria da operação que o emite. É a caixa de saída transacional sem migração.
+- **Decisão (2 — fail-closed):** evento cuja origem não existe, não o declara em `emite`, não tem exatamente uma ação de auditoria, cuja entidade não tem `cliente_id`, `id` e `empresa_id`, ou que repete entidade e ação de outro, reprova a central inteira; módulo com eventos e sem operação de leitura também.
+- **Decisão (3 — quem vê):** sessão (R11); empresa conferida no tenant; um tipo de evento só aparece para quem pode ler o módulo dele (alguma operação de leitura do catálogo). A empresa do evento vem do registro de origem (`<entidade>.empresa_id`), buscado em lote, porque a `AuditLog` não tem empresa.
+- **Decisão (4 — ordem e cursor):** `(createdAt, id)` em ordem crescente, cursor opaco, página de até 200. Atraso de segurança de 90 segundos (acima dos 60 s da função) pelo relógio do banco, porque `createdAt` é o início da transação e uma transação longa pode confirmar depois de outra mais nova: quem lê pelo cursor não pula nada. O cursor avança pelo que foi lido, também o que ficou fora por ser de outra empresa.
+- **Decisão (5 — sem dados do lançamento):** o evento leva tipo, módulo, entidade, id, empresa, quem e quando, e a operação de origem. O resto se lê pela operação de leitura do catálogo, com a guarda dela.
+- **Fora desta decisão:** rota HTTP para a central, aviso no celular, quem consome (chat na etapa 4, automações na etapa 5).
+- **R14/R15/R16:** só servidor; vale igual para site, iPhone, Android e o app do Windows; sem build novo de app.
+- **Testes:** `backend/tests/centralEventos.test.mjs` (sem banco: mapa igual ao catálogo, declaração errada reprova, cursor, tipos pela permissão; PostgreSQL: entrada e exclusão pela rota real viram eventos em ordem e só da empresa pedida, cursor sem repetir nem pular, atraso de segurança, outro tenant e quem não lê o Estoque não veem nada, filtro errado é 400, ler não grava). Relatório: `docs/engineering/CENTRAL-EVENTOS-D588-REPORT.md`.
+
+<!-- Próxima decisão: D-PROD-589 -->
