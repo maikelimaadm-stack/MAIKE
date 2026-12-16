@@ -191,7 +191,23 @@ describe("V10 — entrada de animais no celular em cartões", () => {
     expect(screen.getByLabelText("Raça da linha 1")).toBeTruthy();
     expect(screen.getByLabelText("Idade média da linha 1")).toBeTruthy();
     expect(screen.getByLabelText("Peso na origem da linha 1")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Tirar a linha 1" })).toBeTruthy();
+    // D-PROD-593: o "Tirar" é a ação do título do cartão; com uma linha só não há o que tirar (no computador ele
+    // fica desligado), então não aparece.
+    expect(screen.queryByRole("button", { name: "Tirar a linha 1" })).toBeNull();
+  });
+
+  it("no celular, com mais de uma linha, o Tirar fica à vista no título de cada cartão e tira a linha", () => {
+    comoTela(true);
+    const onChange = vi.fn();
+    const duas = [
+      { chave: "a", categoria_manejo_id: "", cabecas: "10" },
+      { chave: "b", categoria_manejo_id: "", cabecas: "5" },
+    ];
+    render(<LinhasDaEntrada linhas={duas} compra onChange={onChange} />);
+    expect(screen.getByLabelText("Raça da linha 2")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Tirar a linha 2" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Tirar a linha 1" }));
+    expect(onChange).toHaveBeenCalledWith([duas[1]]);
   });
 
   it("no computador a tabela continua", () => {

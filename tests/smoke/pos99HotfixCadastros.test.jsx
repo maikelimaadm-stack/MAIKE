@@ -50,10 +50,10 @@ describe('FormularioEmpresa — contrato alinhado ao backend', () => {
       <FormularioEmpresa variant="embedded" onSubmit={onSubmit} initialData={null} isEditing={false} />,
     );
 
-    fireEvent.change(screen.getByPlaceholderText('FAZENDA PALMITAL'), {
+    fireEvent.change(screen.getByPlaceholderText(/^FAZENDA PALMITAL$/i), {
       target: { value: 'FZ TESTE' },
     });
-    fireEvent.change(screen.getByPlaceholderText('NOME COMPLETO'), {
+    fireEvent.change(screen.getByPlaceholderText(/^NOME COMPLETO$/i), {
       target: { value: 'Empresa Teste' },
     });
     fireEvent.click(screen.getByRole('button', { name: /salvar/i }));

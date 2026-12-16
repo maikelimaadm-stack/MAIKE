@@ -92,7 +92,7 @@ const abrirRegistroNaTela = async () => {
       </MemoryRouter>
     );
   });
-  const celula = (await screen.findAllByText('BEBEDOURO NORTE', {}, { timeout: 4000 }))[0];
+  const celula = (await screen.findAllByText(/^BEBEDOURO NORTE$/i, {}, { timeout: 4000 }))[0];
   await act(async () => { fireEvent.doubleClick(celula); });
   // Desenho v12 (D-PROD-220): o detalhe abre com o cartão do bebedouro e o "Resumo operacional".
   await screen.findByRole('group', { name: 'Resumo operacional' });
@@ -146,7 +146,7 @@ describe('BEB-04 — tela Bebedouros: "Lançar" e o ✓ "Registrar Lançamento" 
     await abrirRegistroNaTela();
     fireEvent.click(screen.getByRole('button', { name: 'Histórico' }));
     await waitFor(() => expect(porCima()?.querySelector('.mk-ll-dlg__titulo')?.textContent).toBe('Histórico do Bebedouro'));
-    expect(porCima()?.querySelector('.mk-ll-dlg__lotes')?.textContent).toBe('BEBEDOURO NORTE');
+    expect(porCima()?.querySelector('.mk-ll-dlg__lotes')?.textContent).toBe('Bebedouro Norte');
     expect(screen.getByText('Nenhum lançamento encontrado.')).toBeTruthy();
     expect(bloqueio()).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));

@@ -98,14 +98,16 @@ describe('PAR — seletores', () => {
     await act(async () => fireEvent.click(campo));
     // "SELECIONE" não vira opção; "A" sim.
     expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['A']);
-    await act(async () => fireEvent.click(screen.getByRole('option', { name: 'A' })));
+    await act(async () => fireEvent.click(screen.getByRole('option', { name: /^A$/i })));
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ target: { value: 'a' } }));
   });
 
   it('PAR5 — select genérico e autocomplete têm o caminho de folha no celular', () => {
     expect(readFileSync('src/components/ui/select.jsx', 'utf8')).toMatch(/mk-select /);
     expect(readFileSync('src/styles/maike-mobile-shell.css', 'utf8')).toMatch(/\[data-radix-popper-content-wrapper\]:has\(> \.mk-select\)/);
-    expect(readFileSync('src/components/financeiro/AutocompleteGenerico.jsx', 'utf8')).toMatch(/<MobileSheet/);
+    // D-PROD-593: o autocomplete abre pela peça única de escolha, que tem a folha (lista com pesquisa) do celular.
+    expect(readFileSync('src/components/financeiro/AutocompleteGenerico.jsx', 'utf8')).toMatch(/<B1Escolha\b/);
+    expect(readFileSync('src/components/cadastro/base1/B1Escolha.jsx', 'utf8')).toMatch(/<MobileSheet\b/);
   });
 });
 

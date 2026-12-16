@@ -156,18 +156,24 @@ describe("caixa de marcar à direita", () => {
     ];
     render(<B1MultiSelecao rotulo="Papéis do parceiro" opcoes={opcoes} valor={["outros", "fornecedor"]} onChange={onChange} />);
     const campo = screen.getByRole("combobox", { name: "Papéis do parceiro" });
-    expect(campo).toHaveValue("Fornecedor, Outros"); // na ordem da lista
+    // D-PROD-593: no celular o campo é o valor de escolha do modelo (botão), não uma caixa de texto
+    expect(campo.textContent).toBe("Fornecedor, Outros"); // na ordem da lista
     fireEvent.click(campo);
-    const lista = screen.getByRole("dialog", { name: "Papéis do parceiro" });
-    const linhas = [...lista.querySelectorAll(".mk-map-multi-options label")];
-    expect(linhas.map((l) => [l.firstElementChild?.tagName, l.lastElementChild?.getAttribute("type")])).toEqual([
-      ["SPAN", "checkbox"],
-      ["SPAN", "checkbox"],
-      ["SPAN", "checkbox"],
+    const folha = screen.getByRole("dialog", { name: "Papéis do parceiro" });
+    // a lista do modelo de marcar várias: o texto e a caixa quadrada à direita (verde, com o ✓, quando marcada)
+    const lista = within(folha).getByRole("listbox", { name: "Papéis do parceiro" });
+    expect(lista.getAttribute("aria-multiselectable")).toBe("true");
+    const linhas = within(lista).getAllByRole("option");
+    expect(linhas.map((l) => [l.firstElementChild?.className, l.lastElementChild?.className])).toEqual([
+      ["b1l__txt", "b1l__caixa is-on"],
+      ["b1l__txt", "b1l__caixa"],
+      ["b1l__txt", "b1l__caixa is-on"],
     ]);
-    expect(within(lista).getByRole("checkbox", { name: "Fornecedor" })).toBeChecked();
-    expect(within(lista).getByRole("checkbox", { name: "Cliente" })).not.toBeChecked();
-    fireEvent.click(within(lista).getByRole("checkbox", { name: "Cliente" }));
+    expect(linhas[0].querySelector(".b1l__caixa svg")).not.toBeNull();
+    expect(linhas[1].querySelector(".b1l__caixa svg")).toBeNull();
+    expect(within(lista).getByRole("option", { name: "Fornecedor" }).getAttribute("aria-selected")).toBe("true");
+    expect(within(lista).getByRole("option", { name: "Cliente" }).getAttribute("aria-selected")).toBe("false");
+    fireEvent.click(within(lista).getByRole("option", { name: "Cliente" }));
     expect(onChange).toHaveBeenCalledWith(["fornecedor", "cliente", "outros"]);
   });
 

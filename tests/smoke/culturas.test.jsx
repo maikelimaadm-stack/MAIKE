@@ -115,7 +115,7 @@ describe("CULT-FORM — formulário de cultura", () => {
     const nomes = [...form.querySelectorAll("[aria-label]")].map((el) => el.getAttribute("aria-label")).join(" ");
     expect(`${rotulos(form).join(" ")} ${nomes}`).not.toMatch(/Fazenda|Empresa|Lote|Área/i);
     expect(screen.getByText("Nova Cultura")).toBeTruthy();
-    expect(within(form).getByPlaceholderText("AUTOMÁTICO")).toBeTruthy();
+    expect(within(form).getByPlaceholderText(/^AUTOMÁTICO$/i)).toBeTruthy();
   });
 
   it("CULT-FORM-2 — o tipo oferece exatamente PASTAGEM, CAPINEIRA, LAVOURA e SILAGEM", async () => {
@@ -260,7 +260,7 @@ describe("CULT-PAGE — tela de culturas", () => {
   it("CULT-PAGE-1 — lista as culturas da fazenda selecionada e abre o formulário no Novo", async () => {
     servico.listarCulturas.mockResolvedValue([MARANDU]);
     await renderizar();
-    await waitFor(() => expect(screen.getByText("BRACHIARIA BRIZANTHA CV. MARANDU")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/^BRACHIARIA BRIZANTHA CV\. MARANDU$/i)).toBeTruthy());
     expect(servico.listarCulturas).toHaveBeenCalledWith("emp-1");
     fireEvent.click(screen.getByRole("button", { name: "Novo" }));
     const form = await screen.findByTestId("b1-form-cultura");

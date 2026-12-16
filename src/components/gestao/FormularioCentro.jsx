@@ -85,7 +85,7 @@ export default function FormularioCentro({ formId, rotulo, onSubmit, initialData
                   readOnly={readOnly}
                   maxLength={120}
                   error={erroNome ? "Obrigatório" : undefined}
-                  placeholder="NOME"
+                  placeholder="Nome"
                 />
                 <CampoSelect
                   label={carregandoPais ? "Centro pai (carregando…)" : "Centro pai"}

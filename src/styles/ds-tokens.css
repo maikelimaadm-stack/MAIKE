@@ -60,6 +60,7 @@
   --ds-s3:0 12px 32px rgba(20,20,19,.16);      /* painéis/janelas sólidos */
   --ds-s-flutuante:0 1px 2px rgba(20,20,19,.12), 0 4px 12px rgba(20,20,19,.18); /* botões redondos sobre o mapa */
   --ds-s-folha:0 -8px 28px rgba(20,20,19,.16); /* folha de baixo (sombra para cima) */
+  --ds-veu-menu:rgba(0,0,0,.08);               /* véu quase nada atrás do menu suspenso (só para o toque fora fechar) */
   /* —— vidro: SÓ header, menu superior, toolbar flutuante, header celular, barra de baixo —— */
   --ds-vidro:rgba(255,255,255,.70);            /* G3 --lg-vidro (header/nav desktop) */
   --ds-vidro-barra:rgba(255,255,255,.62);      /* toolbar e header celular */

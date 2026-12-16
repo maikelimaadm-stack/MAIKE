@@ -102,14 +102,14 @@ describe("D-PROD-191 — o Formulário de Lote mostra o ícone da categoria, vin
   it("novo lote: sem categoria escolhida, nada sob o campo; escolher e trocar a categoria troca o desenho", async () => {
     await renderLote({ initialData: null, isEditing: false });
     expect(dica()).toBeNull();
-    const campo = screen.getByPlaceholderText("BUSCAR CATEGORIA...");
+    const campo = screen.getByPlaceholderText(/^BUSCAR CATEGORIA\.\.\.$/i);
 
     await act(async () => fireEvent.click(campo));
-    await act(async () => fireEvent.click(screen.getByRole("option", { name: "NOVILHA" })));
+    await act(async () => fireEvent.click(screen.getByRole("option", { name: /^NOVILHA$/i })));
     await esperaAnimal("femea-13-24", COR_FEMEA);
 
     await act(async () => fireEvent.click(campo));
-    await act(async () => fireEvent.click(screen.getByRole("option", { name: "BEZERRO" })));
+    await act(async () => fireEvent.click(screen.getByRole("option", { name: /^BEZERRO$/i })));
     await esperaAnimal("macho-0-8", COR_MACHO);
   });
 

@@ -40,10 +40,10 @@ describe('D-PROD-321 — resumo das tarefas', () => {
   it('RS-01 abertas em ordem (atrasada, prioridade, prazo) e os números do topo', () => {
     montar();
     expect(screen.getByRole('tab', { name: 'Pendentes (3)' }).getAttribute('aria-selected')).toBe('true');
-    expect(itens().map((li) => li.querySelector('.mk-dp-item__nome')?.textContent)).toEqual(['ARRUMAR CERCA', 'LIMPAR BEBEDOURO', 'ROÇADA']);
+    expect(itens().map((li) => li.querySelector('.mk-dp-item__nome')?.textContent)).toEqual(['Arrumar cerca', 'Limpar bebedouro', 'Roçada']);
     fireEvent.click(screen.getByRole('tab', { name: 'Todas (6)' }));
     expect(itens().map((li) => li.querySelector('.mk-dp-item__nome')?.textContent)).toEqual([
-      'TROCAR BÓIA', 'ARRUMAR CERCA', 'LIMPAR BEBEDOURO', 'ROÇADA', 'VACINAR', 'COMPRAR SAL',
+      'Trocar bóia', 'Arrumar cerca', 'Limpar bebedouro', 'Roçada', 'Vacinar', 'Comprar sal',
     ]);
     const [boia, cerca, , rocada] = itens();
     expect(boia.textContent).toContain('SETOR 1 (sem pasto) · Prazo 20/11 · Sem responsável');
@@ -60,7 +60,7 @@ describe('D-PROD-321 — resumo das tarefas', () => {
   it('RS-02 a aba Concluídas mostra as concluídas e as canceladas', () => {
     montar();
     fireEvent.click(screen.getByRole('tab', { name: 'Concluídas (2)' }));
-    expect(itens().map((li) => li.querySelector('.mk-dp-item__nome')?.textContent).sort()).toEqual(['COMPRAR SAL', 'VACINAR']);
+    expect(itens().map((li) => li.querySelector('.mk-dp-item__nome')?.textContent).sort()).toEqual(['Comprar sal', 'Vacinar']);
     expect([...document.querySelectorAll('.mk-dp-kpi')].map((k) => k.textContent)).toEqual(['Concluídas1', 'Canceladas1']);
   });
 

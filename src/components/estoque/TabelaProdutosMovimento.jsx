@@ -1,11 +1,14 @@
 import React from "react";
 import { X } from "lucide-react";
+import { B1LinhaValor } from "@/components/cadastro/base1/B1Linhas";
+import { B1TituloInterno } from "@/components/cadastro/base1/B1Linha";
 
 /**
  * D-PROD-285 — a lista de produtos do "Novo movimento" do Estoque no MESMO desenho da tabela "Áreas" do cadastro de
  * atividades (`SeletorAreasDaAtividade`, D-PROD-249): no computador, uma tabela `b1-tipo-tabela` (cabeçalho, uma linha
  * por produto com os campos editáveis nas células, números à direita, o ✕ de tirar no fim e a linha de total no
- * rodapé); no celular, a lista vira cartões (cada um com os campos rotulados e o ✕), com o total num cartão final.
+ * rodapé); no celular vale o modelo de linhas do motor: cada produto é um título interno do cartão ("Produto 1", com
+ * "Tirar" à direita) seguido das linhas dos campos, e o total é uma linha só de leitura.
  * Os campos são os mesmos componentes do formulário (o rótulo de cada um continua no DOM para leitor de tela e testes;
  * na tabela ele some da vista porque o cabeçalho da coluna já diz o que é).
  *
@@ -38,30 +41,30 @@ export default function TabelaProdutosMovimento({ prefixo, linhas, colunas, celu
       </button>
     ) : null;
 
+  // Celular (modelo de linhas do motor): cada produto é um título interno do cartão ("Produto 1", com "Tirar" à direita)
+  // e as linhas dos campos dele; o total é uma linha só de leitura. Nada de cartão dentro de cartão nem de faixa própria.
   if (celular) {
+    const valoresDoTotal = Object.entries(total?.porColuna ?? {}).filter(([, v]) => v);
     return (
-      <ul className="col-span-12 flex min-w-0 flex-col gap-2" data-testid={`${prefixo}-tabela`}>
+      <ul className="col-span-12 min-w-0" data-testid={`${prefixo}-tabela`}>
         {linhas.map((linha, i) => {
           const extra = detalhe ? detalhe(linha, i) : null;
           return (
-            <li key={linha.chave ?? i} className="b1-mov-cartao min-w-0 rounded-[var(--ds-r-card)] border border-[var(--ds-borda-cartao)] bg-[var(--ds-superficie)] p-3" data-testid={`${prefixo}-linha-${i}`}>
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <p className="text-[13px] font-semibold">Produto {i + 1}</p>
-                {botaoRemover(i)}
-              </div>
-              <div className="grid min-w-0 grid-cols-12 gap-x-3 gap-y-2">
-                {colunas.map((c) => (
-                  <React.Fragment key={c.id}>{celula(linha, i, c.id)}</React.Fragment>
-                ))}
-                {extra}
-              </div>
+            <li key={linha.chave ?? i} className="min-w-0" data-testid={`${prefixo}-linha-${i}`}>
+              <B1TituloInterno
+                titulo={`Produto ${i + 1}`}
+                acao={podeRemover ? { rotulo: "Tirar", tom: "erro", onClick: () => onRemover(i), ariaLabel: `Remover o produto ${i + 1}`, titulo: "Tirar do movimento", testId: `${prefixo}-linha-${i}-remover` } : null}
+              />
+              {colunas.map((c) => (
+                <React.Fragment key={c.id}>{celula(linha, i, c.id)}</React.Fragment>
+              ))}
+              {extra}
             </li>
           );
         })}
         {total ? (
-          <li className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--ds-r-card)] bg-[var(--ds-superficie-2)] px-3 py-2 text-[13px] font-semibold" data-testid={`${prefixo}-tabela-total`}>
-            <span>{total.rotulo}</span>
-            {Object.entries(total.porColuna ?? {}).map(([k, v]) => (v ? <span key={k}>{v}</span> : null))}
+          <li className="min-w-0" data-testid={`${prefixo}-tabela-total`}>
+            <B1LinhaValor rotulo={total.rotulo} valor={valoresDoTotal.length ? valoresDoTotal.map(([k, v], n) => <React.Fragment key={k}>{n ? " · " : ""}{v}</React.Fragment>) : "—"} />
           </li>
         ) : null}
       </ul>

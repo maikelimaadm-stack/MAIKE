@@ -4,6 +4,13 @@ import { Lock } from "lucide-react";
 import LancField from "@/components/cadastro/base1/LancField";
 import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
 import { LL_CTL } from "@/components/lotes/LancamentoLoteUi";
+import { textoDeLinha } from "@/components/cadastro/base1/B1MenuDeEscolha";
+import { useCelular } from "@/components/common/MobileSheet";
+import B1Linha, { B1CaixaDeObservacao } from "@/components/cadastro/base1/B1Linha";
+import B1LinhaEscolha from "@/components/cadastro/base1/B1LinhaEscolha";
+
+// MODELO BASE1 DO CELULAR: no celular, todas as peças daqui desenham com a linha única (`B1Linha`) dentro do cartão
+// do modelo (`.b1l-grupo`), com o título em cima (`.b1l-secao`). No computador fica o desenho de sempre (`mk-mv__*`).
 
 /**
  * D-PROD-434 — peças do padrão visual do Mover (D-PROD-432) para os demais
@@ -143,6 +150,17 @@ export function conferirQuantidadesMarcadas(marcados, textoDe) {
  * @param {{ rotulo: string, value: string, onChange: (v: string) => void, min?: string, max?: string, children?: React.ReactNode }} props
  */
 export function CardData({ rotulo, value, onChange, min = undefined, max = undefined, children }) {
+  const celular = useCelular();
+  if (celular) {
+    return (
+      <div className="b1l-grupo">
+        <LancField label={rotulo} required>
+          <B1DatePicker value={value} onChange={onChange} min={min} max={max} className={LL_CTL} required />
+        </LancField>
+        {children}
+      </div>
+    );
+  }
   return (
     <section className="mk-mv__card">
       <div className="mk-mv__data">
@@ -161,6 +179,21 @@ export function CardData({ rotulo, value, onChange, min = undefined, max = undef
  * @param {{ titulo: string, opcoes: Array<string | { valor: string, rotulo: string }>, value: string, onChange: (v: string) => void }} props
  */
 export function Escolhas({ titulo, opcoes, value, onChange }) {
+  const celular = useCelular();
+  // Poucas opções também são uma linha de escolha com menu (nunca botões lado a lado).
+  if (celular) {
+    return (
+      <div className="b1l-grupo">
+        <B1LinhaEscolha
+          rotulo={titulo}
+          valor={value}
+          opcoes={opcoes.map((o) => (typeof o === "string" ? { id: o, rotulo: o } : { id: o.valor, rotulo: o.rotulo }))}
+          onEscolher={onChange}
+          semPesquisa
+        />
+      </div>
+    );
+  }
   return (
     <div className="mk-lt__grupo">
       <div className="mk-mv__card-tit">{titulo}</div>
@@ -183,17 +216,44 @@ export function Escolhas({ titulo, opcoes, value, onChange }) {
  * Linha de categoria: caixa de marcar; marcada mostra "quantidade de 🔒total"
  * (e `children` embaixo); desmarcada fica apagada com "N cab".
  * @param {{ verbo: string, categoria: string, total: number, marcada: boolean, onMarcar: (sim: boolean) => void,
- *   quantidade?: string, onQuantidade?: (v: string) => void, children?: React.ReactNode, semQuantidade?: boolean }} props
+ *   quantidade?: string, onQuantidade?: (v: string) => void, children?: React.ReactNode, semQuantidade?: boolean, testId?: string }} props
  */
-export function LinhaCategoria({ verbo, categoria, total, marcada, onMarcar, quantidade, onQuantidade, children, semQuantidade = false }) {
+export function LinhaCategoria({ verbo, categoria, total, marcada, onMarcar, quantidade, onQuantidade, children, semQuantidade = false, testId = "lt-linha" }) {
+  const celular = useCelular();
+  const idMarca = React.useId();
+  // Linha de item do modelo: a caixa de marcar e o nome à esquerda; marcada, a quantidade "X de total" à direita.
+  if (celular) {
+    return (
+      <>
+        <B1Linha
+          tipo="item"
+          testId={testId}
+          className={marcada ? "" : "is-fora"}
+          htmlFor={idMarca}
+          antes={<input id={idMarca} type="checkbox" className="b1l__marca" aria-label={`${verbo} ${categoria}`} checked={marcada} onChange={(e) => onMarcar(e.target.checked)} />}
+          rotulo={typeof categoria === "string" ? textoDeLinha(categoria) : categoria}
+          detalhe={marcada ? null : `${total} cab`}
+        >
+          {marcada && !semQuantidade ? (
+            <span className="b1l__com-total">
+              <input type="number" inputMode="numeric" min="1" max={total} aria-label={`Quantidade de ${categoria}`} value={quantidade}
+                onChange={(e) => { const v = cabecasDigitadasNaLinha(e.target.value, total); if (v !== null) onQuantidade(v); }} />
+              <span className="b1l__total" aria-readonly="true" aria-label={`total ${total}`}>de {total}</span>
+            </span>
+          ) : undefined}
+        </B1Linha>
+        {marcada && children ? <div className="b1l__sob">{children}</div> : null}
+      </>
+    );
+  }
   return (
-    <div className={`mk-mv__cat-bloco${marcada ? "" : " mk-mv__cat--fora"}`} data-testid="lt-linha">
+    <div className={`mk-mv__cat-bloco${marcada ? "" : " mk-mv__cat--fora"}`} data-testid={testId}>
       <div className={`mk-mv__cat${marcada ? "" : " mk-mv__cat--fora"}`}>
         {/* D-PROD-568 (item 9): a caixa e o nome num alvo de toque só, de 44 pt — tocar no nome também marca. */}
         <label className="mk-mv__cat-toque">
           <input type="checkbox" className="mk-mv__check" aria-label={`${verbo} ${categoria}`} checked={marcada} onChange={(e) => onMarcar(e.target.checked)} />
           <span className="mk-mv__cat-txt">
-            <span className="mk-mv__cat-nome">{categoria}</span>
+            <span className="mk-mv__cat-nome">{typeof categoria === "string" ? textoDeLinha(categoria) : categoria}</span>
             {!marcada && <span className="mk-mv__cat-sub">{total} cab</span>}
           </span>
         </label>
@@ -211,8 +271,70 @@ export function LinhaCategoria({ verbo, categoria, total, marcada, onMarcar, qua
   );
 }
 
+/**
+ * Linha de ITEM de lista dentro do lançamento (categoria com peso, lote de estoque com quantidade): o nome e, embaixo,
+ * o detalhe; à direita, a caixa de digitar que vier em `children` (com "de total" quando há `total`) ou o `valor` só
+ * de leitura. No celular é a linha única do modelo (`B1Linha`, tipo "item"); no computador, o `mk-mv__cat` de sempre.
+ * @param {{ nome: React.ReactNode, sub?: React.ReactNode, subClasse?: string, alerta?: boolean, valor?: React.ReactNode,
+ *   total?: React.ReactNode, totalRotulo?: string, unidade?: string, className?: string, testId?: string, children?: React.ReactNode }} props
+ *   `unidade`: no celular, a unidade do número digitado, ao lado do valor ("0,00 kg").
+ */
+export function LinhaItem({ nome, sub = null, subClasse = "mk-mv__cat-sub", alerta = false, valor = undefined, total = undefined, totalRotulo = undefined, unidade = undefined, className = "", testId = undefined, children = undefined }) {
+  const celular = useCelular();
+  const nomeEscrito = typeof nome === "string" ? textoDeLinha(nome) : nome;
+  if (celular) {
+    return (
+      <B1Linha tipo="item" testId={testId} rotulo={nomeEscrito} detalhe={sub} detalheAlerta={alerta} valor={children === undefined ? valor : undefined} unidade={unidade} cinza>
+        {children === undefined ? undefined : total === undefined ? children : (
+          <span className="b1l__com-total">
+            {children}
+            <span className="b1l__total" aria-readonly="true" aria-label={totalRotulo}>de {total}</span>
+          </span>
+        )}
+      </B1Linha>
+    );
+  }
+  return (
+    <div className={`mk-mv__cat${className ? ` ${className}` : ""}`} data-testid={testId}>
+      <span className="mk-mv__cat-txt">
+        <span className="mk-mv__cat-nome">{nomeEscrito}</span>
+        {sub ? <span className={subClasse}>{sub}</span> : null}
+      </span>
+      {children === undefined ? (
+        <span className="mk-mv__cat-total">{valor}</span>
+      ) : total === undefined ? (
+        children
+      ) : (
+        <span className="mk-mv__qtd">
+          {children}
+          <span className="mk-mv__de">de</span>
+          <span className="mk-mv__qtd-max" aria-readonly="true" aria-label={totalRotulo}><Lock size={12} aria-hidden />{total}</span>
+        </span>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Linha de CHAVE (liga/desliga) dos lançamentos de lote. No celular é a linha única do modelo; no computador, o
+ * `<label>` de sempre com a classe dele.
+ * @param {{ rotulo: React.ReactNode, obrigatorio?: boolean, classeNoComputador: string, children: React.ReactNode }} props
+ */
+export function LinhaChave({ rotulo, obrigatorio = false, classeNoComputador, children }) {
+  const celular = useCelular();
+  if (celular) return <B1Linha rotulo={rotulo} obrigatorio={obrigatorio} tipo="chave">{children}</B1Linha>;
+  return (
+    <label className={classeNoComputador}>
+      <span>{rotulo}{obrigatorio ? <> <span className="req">*</span></> : null}</span>
+      {children}
+    </label>
+  );
+}
+
 /** Rodapé do card de categorias: "Rótulo ........ valor". */
 export function Resumo({ rotulo, children, testId }) {
+  const celular = useCelular();
+  if (celular) return <B1Linha rotulo={rotulo} valor={children} cinza testId={testId} />;
   return <div className="mk-mv__resumo" data-testid={testId}><span>{rotulo}</span><strong>{children}</strong></div>;
 }
 
@@ -223,6 +345,20 @@ export function Resumo({ rotulo, children, testId }) {
  * @param {{ titulo?: React.ReactNode, acao?: React.ReactNode, className?: string, testId?: string, children?: React.ReactNode }} props
  */
 export function Cartao({ titulo, acao, className = "", testId, children }) {
+  const celular = useCelular();
+  if (celular) {
+    return (
+      <>
+        {titulo || acao ? (
+          <div className={`b1l-secao${acao ? " b1l-secao--acao" : ""}`}>
+            <span>{titulo}</span>
+            {acao}
+          </div>
+        ) : null}
+        <div className="b1l-grupo" data-testid={testId}>{children}</div>
+      </>
+    );
+  }
   return (
     <section className={`mk-mv__card mk-lt__cartao${className ? ` ${className}` : ""}`} data-testid={testId}>
       {titulo || acao ? (
@@ -237,15 +373,53 @@ export function Cartao({ titulo, acao, className = "", testId, children }) {
 }
 
 /**
+ * O cartão simples dos lançamentos de lote (título opcional e o conteúdo). No celular é o cartão do modelo, com o
+ * título em cima; no computador, o `section.mk-mv__card` de sempre, com o título dentro.
+ * @param {{ titulo?: React.ReactNode, className?: string, children?: React.ReactNode, [k: string]: any }} props
+ */
+export function CartaoSimples({ titulo = null, className = "", children, ...resto }) {
+  const celular = useCelular();
+  if (celular) {
+    return (
+      <>
+        {titulo ? <div className="b1l-secao">{titulo}</div> : null}
+        <div className="b1l-grupo" {...resto}>{children}</div>
+      </>
+    );
+  }
+  return (
+    <section className={`mk-mv__card${className ? ` ${className}` : ""}`} {...resto}>
+      {titulo ? <div className="mk-mv__card-tit">{titulo}</div> : null}
+      {children}
+    </section>
+  );
+}
+
+/**
  * D-PROD-451 — texto de apoio dentro do cartão (cinza, letra pequena); `alerta` deixa em amarelo.
  * @param {{ alerta?: boolean, testId?: string, children?: React.ReactNode }} props
  */
-export function Nota({ alerta = false, testId, children }) {
-  return <p className={`mk-lt__nota${alerta ? " mk-lt__nota--alerta" : ""}`} data-testid={testId}>{children}</p>;
+export function Nota({ alerta = false, testId, children, ...resto }) {
+  const celular = useCelular();
+  if (celular) return <p className={`b1l-apoio${alerta ? " is-alerta" : ""}`} data-testid={testId} {...resto}>{children}</p>;
+  return <p className={`mk-lt__nota${alerta ? " mk-lt__nota--alerta" : ""}`} data-testid={testId} {...resto}>{children}</p>;
 }
 
-/** Card de Observações (campo de uma linha, "Opcional"). */
+/**
+ * Card de Observações. No computador, o campo de uma linha ("Opcional"); no celular, o texto longo do modelo
+ * (várias linhas, cresce sozinho, com "Recolher").
+ */
 export function CardObservacoes({ value, onChange }) {
+  const celular = useCelular();
+  if (celular) {
+    return (
+      <div className="b1l-grupo">
+        <LancField label="Observações">
+          <B1CaixaDeObservacao value={value} onChange={onChange} aria-label="Observações" noComputador={null} />
+        </LancField>
+      </div>
+    );
+  }
   return (
     <section className="mk-mv__card">
       <LancField label="Observações">

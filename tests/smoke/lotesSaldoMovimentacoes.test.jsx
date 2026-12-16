@@ -401,7 +401,7 @@ describe("FormularioLote — edição não regrava quantidade nem desfaz movimen
       expect(area.value).toBe(lote.area_destino_nome);
       // Etapa 2: o nome virou rótulo automático; o metadado editável do exemplo é o identificador.
       fireEvent.click(screen.getByRole("tab", { name: "Identificação" }));
-      fireEvent.change(screen.getByPlaceholderText("EX: CONFINAMENTO"), { target: { value: "TESTE RENOMEADO" } });
+      fireEvent.change(screen.getByPlaceholderText("Ex.: Confinamento"), { target: { value: "TESTE RENOMEADO" } });
       const payload = await submeter(onSubmit);
       expect(payload.identificador_nome).toBe("TESTE RENOMEADO");
       expect(payload).not.toHaveProperty("nome");

@@ -4,6 +4,7 @@ import { CampoDia, CampoNumero } from "@/components/financeiroGestao/CamposLanca
 import { MEDIDOR_TIPOS, ROTULO_MEDIDOR, UNIDADE_DO_MEDIDOR, ehMedidorContador } from "@/lib/patrimonioDominio";
 import { LIMITES_BEM, LOCALE_BEM } from "@/components/patrimonio/bemFormulario";
 
+import { B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
 /** @typedef {import('./bemFormulario').MedidorForm} MedidorForm */
 
 /**
@@ -101,10 +102,10 @@ export default function MedidorBem({ medidor, onChange, regra, comLeituraAtual, 
         </>
       ) : null}
       {contador && unidade ? (
-        <p className="col-span-12 text-[11px] text-[var(--ds-texto-2)]">
+        <B1TextoDeApoio classeNoComputador="col-span-12 text-[11px] text-[var(--ds-texto-2)]">
           Leituras em {unidade === "h" ? "horas (h)" : unidade === "km" ? "quilômetros (km)" : "ciclos"}.
           {comLeituraAtual && !readOnly ? " Ao mudar a leitura atual, informe a data dessa leitura (não pode ser futura nem anterior à última)." : ""}
-        </p>
+        </B1TextoDeApoio>
       ) : null}
       {tipoFixo && !readOnly ? (
         <div className="col-span-12">

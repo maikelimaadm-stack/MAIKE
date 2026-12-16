@@ -1,6 +1,8 @@
 import React from "react";
 import B1Field, { B1_FIELD_CTL_CLS } from "@/components/cadastro/base1/B1Field";
 import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
+import B1Select from "@/components/cadastro/base1/B1Select";
+import { useCelular } from "@/components/common/MobileSheet";
 import { exemploDoLocale, lerNumeroLocal, paraTextoDeEdicao } from "@/lib/dinheiroDecimal";
 
 const CTL_NUMERO = B1_FIELD_CTL_CLS.replace(" uppercase", " normal-case tabular-nums");
@@ -12,8 +14,37 @@ const CTL_NUMERO = B1_FIELD_CTL_CLS.replace(" uppercase", " normal-case tabular-
  *   readOnly?: boolean, testId?: string, span?: 6 | 12, segmentado?: boolean }} props
  */
 export function EscolhaSegmentada({ rotulo, opcoes, value, onChange, readOnly = false, testId = undefined, span = 12, segmentado = false }) {
+  // Modelo de linhas (celular, dentro de um cadastro do motor): a escolha vira uma linha com o menu de escolha,
+  // igual às outras escolhas do cadastro. Fora do cadastro (diálogos) e no computador, os botões de sempre.
+  const celular = useCelular();
+  const marca = React.useRef(/** @type {HTMLSpanElement|null} */ (null));
+  const [noCadastro, setNoCadastro] = React.useState(false);
+  React.useLayoutEffect(() => {
+    setNoCadastro(Boolean(celular && marca.current?.closest(".cadastro-b1 .mg-b1-form-grid")));
+  }, [celular]);
+  if (celular && noCadastro) {
+    return (
+      <B1Field label={rotulo} span={12} hasValue={Boolean(value)} locked={readOnly} disabled={readOnly}>
+        <B1Select
+          value={value}
+          onChange={(/** @type {React.ChangeEvent<HTMLSelectElement>} */ e) => (readOnly ? undefined : onChange(e.target.value))}
+          className={B1_FIELD_CTL_CLS}
+          aria-label={rotulo}
+          data-testid={testId}
+          disabled={readOnly}
+        >
+          {opcoes.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </B1Select>
+      </B1Field>
+    );
+  }
   return (
     <div className={`col-span-12 min-w-0 ${span === 6 ? "md:col-span-6" : ""}`}>
+      <span ref={marca} hidden />
       <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--ds-texto-2)]">{rotulo}</p>
       <div role="radiogroup" aria-label={rotulo} data-testid={testId} className={segmentado ? "ds-segmentado" : "flex flex-wrap gap-2"}>
         {opcoes.map((o) => {
@@ -140,6 +171,15 @@ export function ValorCalculado({ label, valor, span = 4, testId = undefined, des
  * @param {{ testId: string, estado: 'fechado'|'falta'|'sobra'|'pendente', texto: string }} props
  */
 export function IndicadorDiferenca({ testId, estado, texto }) {
+  const celular = useCelular();
+  // Celular (modelo de linhas): a nota do modelo, vermelha quando falta ou sobra.
+  if (celular) {
+    return (
+      <p role="status" aria-live="polite" data-testid={testId} data-estado={estado} className={`col-span-12 b1l-apoio${estado === "falta" || estado === "sobra" ? " is-alerta" : ""}`}>
+        {texto}
+      </p>
+    );
+  }
   const cor =
     estado === "fechado"
       ? "border-[color-mix(in_srgb,var(--ds-acento)_35%,transparent)] bg-[color-mix(in_srgb,var(--ds-acento)_12%,transparent)] text-[var(--ds-acento-texto)]"

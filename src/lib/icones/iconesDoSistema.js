@@ -12,7 +12,15 @@
  * Regras completas: `docs/engineering/ICONES.md`.
  */
 import {
+  Lock,
   ArrowLeft,
+  ArrowLeftRight,
+  CirclePause,
+  Package,
+  Fuel,
+  NotebookPen,
+  Route,
+  Wrench,
   Banknote,
   CircleUser,
   Droplet,
@@ -32,6 +40,7 @@ import {
   Copy,
   Download,
   Ellipsis,
+  Eye,
   EyeOff,
   FileSpreadsheet,
   FileText,
@@ -76,6 +85,7 @@ import {
   Calendar,
   ChevronDown,
   ChevronRight,
+  ChevronsUpDown,
   ChevronUp,
   ChevronsDown,
   ChevronsLeft,
@@ -133,6 +143,7 @@ export const ICONE_DA_ACAO = Object.freeze({
   adicionarNaLista: { rotulo: "Adicionar na lista", web: ListPlus, sf: "text.badge.plus" },
   ajustarColuna: { rotulo: "Ajustar a largura", web: MoveHorizontal, sf: "arrow.left.and.right" },
   fixarColuna: { rotulo: "Fixar", web: Pin, sf: "pin" },
+  visualizacao: { rotulo: "Visualização", web: Eye, sf: "eye" },
   ocultarColuna: { rotulo: "Ocultar", web: EyeOff, sf: "eye.slash" },
   verTabela: { rotulo: "Ver em tabela", web: Table2, sf: "tablecells" },
   verLista: { rotulo: "Ver em lista", web: List, sf: "list.bullet" },
@@ -145,6 +156,14 @@ export const ICONE_DA_ACAO = Object.freeze({
   privacidade: { rotulo: "Privacidade", web: Hand, sf: "hand.raised" },
   ajuda: { rotulo: "Ajuda e suporte", web: CircleHelp, sf: "questionmark.circle" },
   conta: { rotulo: "Minha conta", web: CircleUser, sf: "person.crop.circle" },
+  // Os quadros da máquina no serviço (diário da máquina), como os Manejos do lote.
+  diaDaMaquina: { rotulo: "Lançar o dia", web: NotebookPen, sf: "square.and.pencil" },
+  deslocamento: { rotulo: "Deslocamento", web: Route, sf: "point.topleft.down.to.point.bottomright.curvepath" },
+  trocarImplemento: { rotulo: "Trocar implemento", web: ArrowLeftRight, sf: "arrow.left.arrow.right" },
+  parada: { rotulo: "Parada ou problema", web: CirclePause, sf: "pause.circle" },
+  abastecimento: { rotulo: "Abastecimento", web: Fuel, sf: "fuelpump" },
+  manutencao: { rotulo: "Manutenção", web: Wrench, sf: "wrench.and.screwdriver" },
+  insumos: { rotulo: "Insumos", web: Package, sf: "shippingbox" },
   // D-PROD-568 (item 14): a marca do grupo (etiqueta), separada do "Editar Informação".
   identificador: { rotulo: "Identificador (marca do grupo)", web: Tag, sf: "tag" },
   // D-PROD-568 (item 12): o relógio do campo de hora (como o calendário do campo de data).
@@ -181,6 +200,8 @@ export const ICONE_DO_STATUS = Object.freeze({
   pendente: { rotulo: "Pendente", web: Clock, sf: "clock" },
   // D-PROD-570 (item 14): o aviso embaixo do campo com erro.
   campoInvalido: { rotulo: "Campo com erro", web: CircleAlert, sf: "exclamationmark.circle" },
+  // Modelo Base1 do celular: a linha que não dá para mudar (o cadeado ao lado do nome).
+  travado: { rotulo: "Travado (não dá para mudar)", web: Lock, sf: "lock" },
 });
 
 /**
@@ -191,6 +212,8 @@ export const ICONE_DO_STATUS = Object.freeze({
 export const ICONE_DO_CONTROLE = Object.freeze({
   marcado: { rotulo: "Opção escolhida (✓)", web: Check, sf: "checkmark" },
   setaAbaixo: { rotulo: "Abrir a lista / descer", web: ChevronDown, sf: "chevron.down" },
+  // Modelo de linhas do Base1: o campo que abre o menu de escolha (as duas setinhas).
+  escolher: { rotulo: "Abrir o menu de escolha", web: ChevronsUpDown, sf: "chevron.up.chevron.down" },
   setaAcima: { rotulo: "Subir", web: ChevronUp, sf: "chevron.up" },
   anterior: { rotulo: "Anterior", web: ChevronLeft, sf: "chevron.left" },
   seguinte: { rotulo: "Seguinte / abrir", web: ChevronRight, sf: "chevron.right" },
@@ -274,3 +297,4 @@ export const iconeDaAcao = (/** @type {keyof typeof ICONE_DA_ACAO} */ acao) => I
 export const sfDaAba = (/** @type {string} */ id) => ICONE_DA_ABA[/** @type {keyof typeof ICONE_DA_ABA} */ (id)]?.sf || "circle";
 /** Ícone (web) de um status. */
 export const iconeDoStatus = (/** @type {keyof typeof ICONE_DO_STATUS} */ status) => ICONE_DO_STATUS[status]?.web ?? null;
+

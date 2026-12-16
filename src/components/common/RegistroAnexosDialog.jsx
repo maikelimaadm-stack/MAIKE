@@ -137,7 +137,7 @@ export default function RegistroAnexosDialog({ open, onOpenChange, entityName, r
               escolherArquivo();
             }
           }}
-          placeholder="EX: CONTRATO, NOTA FISCAL, GTA..."
+          placeholder="Ex: Contrato, nota fiscal, GTA..."
           aria-label="Nome do arquivo"
           style={{ textTransform: "uppercase" }}
         />

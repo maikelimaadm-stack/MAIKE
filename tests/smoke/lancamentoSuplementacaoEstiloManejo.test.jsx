@@ -162,9 +162,10 @@ describe("D-PROD-222 — Lançar do cocho no desenho do lançamento de manejo", 
     const acoesPasso1 = /** @type {HTMLElement} */ (dialogo.querySelector(".mk-ll-dlg__head .mk-ll-dlg__acoes"));
     expect(within(acoesPasso1).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["Cancelar", "Continuar"]);
     await continuarPasso1(dialogo);
-    expect(screen.getByRole("dialog", { name: "Lançar Suplementação", description: "COCHO 1" })).toBe(dialogo);
+    // D-PROD-593: o subtítulo mostra o nome do cocho sem tudo em maiúsculas.
+    expect(screen.getByRole("dialog", { name: "Lançar Suplementação", description: "Cocho 1" })).toBe(dialogo);
     expect(dialogo.querySelector(".mk-ll-dlg__titulo")?.textContent).toBe("Lançar Suplementação");
-    expect(dialogo.querySelector(".mk-ll-dlg__lotes")?.textContent).toBe("COCHO 1");
+    expect(dialogo.querySelector(".mk-ll-dlg__lotes")?.textContent).toBe("Cocho 1");
     for (const classe of ["mk-ll-dlg", "mk-ll-dlg--largo", "is-desktop"]) expect(dialogo.classList.contains(classe)).toBe(true);
 
     // A ação mora no cabeçalho: ✕ e ✓, como no "Registrar Pesagem".
@@ -195,7 +196,7 @@ describe("D-PROD-222 — Lançar do cocho no desenho do lançamento de manejo", 
     const [esquerda, meio, direita] = [.../** @type {HTMLElement} */ (dialogo.querySelector(".mk-ll-dlg__head")).children];
     expect(esquerda.getAttribute("aria-label")).toBe("Cancelar");
     expect(meio.querySelector(".mk-ll-dlg__titulo")?.textContent).toBe("Lançar Suplementação");
-    expect(meio.querySelector(".mk-ll-dlg__lotes")?.textContent).toBe("COCHO 1");
+    expect(meio.querySelector(".mk-ll-dlg__lotes")?.textContent).toBe("Cocho 1");
     expect(direita.classList.contains("mk-ll-dlg__redondo--salvar")).toBe(true);
     expect(direita.getAttribute("aria-label")).toBe("Salvar novo ciclo");
   });
@@ -288,7 +289,8 @@ describe("D-PROD-222 — Lançar do cocho no desenho do lançamento de manejo", 
     expect(form.firstElementChild?.contains(within(dialogo).getByTestId("suplementacao-progresso"))).toBe(true);
     // Campos travados, como o diálogo de progresso que cobria a tela.
     expect(campoKg(dialogo).matches(":disabled")).toBe(true);
-    expect(campoKg(dialogo).closest(".mg-field")?.classList.contains("mg-field--locked")).toBe(true);
+    // D-PROD-593: no celular o campo é a linha do modelo (`B1Linha`), que fica em leitura (`is-leitura`).
+    expect(campoKg(dialogo).closest("[data-b1-linha]")?.classList.contains("is-leitura")).toBe(true);
 
     // Esc na tela cheia fecharia (é o ✕): salvando, não fecha.
     await act(async () => { fireEvent.keyDown(document.activeElement || document.body, { key: "Escape", code: "Escape" }); });
@@ -320,7 +322,7 @@ describe("D-PROD-222 — Lançar do cocho no desenho do lançamento de manejo", 
     expect(unidade?.matches('button[role="combobox"]')).toBe(true);
     expect(unidade?.textContent).toBe("Quilos (kg)");
     await act(async () => { unidade?.focus(); fireEvent.click(/** @type {HTMLElement} */ (unidade)); });
-    const opcao = await screen.findByRole("option", { name: "SACO (1 SACO = 25 KG)" });
+    const opcao = await screen.findByRole("option", { name: /^SACO \(1 SACO = 25 KG\)$/i });
     await act(async () => { fireEvent.click(opcao); });
     expect(unidade?.textContent).toBe("SACO (1 SACO = 25 KG)");
 

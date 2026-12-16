@@ -12,7 +12,7 @@ const SELECT_CLS = CADASTRO_SELECT_CLS;
 /** Mostra o texto guardado em maiúsculas com só a primeira letra grande (D-PROD-555; o texto não muda). */
 const CAIXA_NORMAL = "inline-block lowercase first-letter:uppercase";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/cadastro/base1/SelectDoMotor";
 import { Badge } from "@/components/ui/badge";
 import { Shield, Lock } from "lucide-react";
 import { toast } from "sonner";
@@ -96,7 +96,7 @@ export default function FormularioUsuario({ onSubmit, onCancel, initialData, usu
                 disabled={!!initialData?.user_email}
               >
                 <SelectTrigger className={`${SELECT_CLS} uppercase`}>
-                  <SelectValue placeholder="SELECIONE UM USUÁRIO" />
+                  <SelectValue placeholder="Selecione um usuário" />
                 </SelectTrigger>
                 <SelectContent>
                   {usuariosDisponiveis.map((user) => (
@@ -114,7 +114,7 @@ export default function FormularioUsuario({ onSubmit, onCancel, initialData, usu
                 value={formData.user_nome}
                 onChange={(e) => handleChange("user_nome", e.target.value.toUpperCase())}
                 className={NOME_INPUT_CLS}
-                placeholder="NOME EXIBIDO NO SISTEMA"
+                placeholder="Nome exibido no sistema"
                 style={{ textTransform: "uppercase" }}
               />
             </FL>

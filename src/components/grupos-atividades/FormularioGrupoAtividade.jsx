@@ -74,7 +74,7 @@ export default function FormularioGrupoAtividade({
           type="text"
           value={formData.nome_grupo}
           onChange={(e) => handleChange("nome_grupo", e.target.value)}
-          placeholder="NOME DO GRUPO"
+          placeholder="Nome do grupo"
           className={`${B1_FIELD_CTL_CLS} uppercase`}
           readOnly={readOnly}
           data-field="nome_grupo"
@@ -100,7 +100,7 @@ export default function FormularioGrupoAtividade({
         <textarea
           value={formData.descricao}
           onChange={(e) => handleChange("descricao", e.target.value)}
-          placeholder="DESCRIÇÃO DO GRUPO"
+          placeholder="Descrição do grupo"
           className={`${B1_FIELD_CTL_CLS} uppercase min-h-[3rem] resize-y`}
           rows={2}
           readOnly={readOnly}
@@ -117,7 +117,7 @@ export default function FormularioGrupoAtividade({
         <textarea
           value={formData.observacoes}
           onChange={(e) => handleChange("observacoes", e.target.value)}
-          placeholder="OBSERVAÇÕES GERAIS..."
+          placeholder="Observações gerais..."
           className={`${B1_FIELD_CTL_CLS} uppercase min-h-[3rem] resize-y`}
           rows={2}
           readOnly={readOnly}

@@ -233,7 +233,7 @@ describe("R1 página — enviar a correção", () => {
     serviceMock.corrigirEntradaDoLote.mockResolvedValue({ lote_id: "l9", lote: { ...ENTRADA, quantidade_entrada: 120, identificador_nome: "LOTE NOVO" } });
     await editarQuantidade("120");
     fireEvent.click(screen.getByRole("tab", { name: "Identificação" }));
-    fireEvent.change(screen.getByPlaceholderText("EX: CONFINAMENTO"), { target: { value: "lote novo" } });
+    fireEvent.change(screen.getByPlaceholderText("Ex.: Confinamento"), { target: { value: "lote novo" } });
     fireEvent.change(screen.getByLabelText("Motivo da correção"), { target: { value: "lançamento errado" } });
     salvar();
     await waitFor(() => expect(notify.notifySuccess).toHaveBeenCalledWith("Sucesso", "Entrada de animais corrigida"));
@@ -252,7 +252,7 @@ describe("R1 página — enviar a correção", () => {
     await abrirEdicao();
     await waitFor(async () => expect((await aviso()).dataset.estado).toBe("elegivel"));
     fireEvent.click(screen.getByRole("tab", { name: "Identificação" }));
-    fireEvent.change(screen.getByPlaceholderText("EX: CONFINAMENTO"), { target: { value: "LOTE ANGUS" } });
+    fireEvent.change(screen.getByPlaceholderText("Ex.: Confinamento"), { target: { value: "LOTE ANGUS" } });
     fireEvent.change(screen.getByLabelText("Motivo da correção"), { target: { value: "identificador errado" } });
     salvar();
     await waitFor(() => expect(serviceMock.corrigirEntradaDoLote).toHaveBeenCalledTimes(1));
@@ -278,7 +278,7 @@ describe("R1 página — enviar a correção", () => {
     await abrirEdicao();
     expect((await aviso()).dataset.estado).toBe("elegivel");
     fireEvent.click(screen.getByRole("tab", { name: "Identificação" }));
-    fireEvent.change(screen.getByPlaceholderText("EX: CONFINAMENTO"), { target: { value: "LOTE ANGUS" } });
+    fireEvent.change(screen.getByPlaceholderText("Ex.: Confinamento"), { target: { value: "LOTE ANGUS" } });
     fireEvent.change(screen.getByLabelText("Motivo da correção"), { target: { value: "identificador errado" } });
     salvar();
     await waitFor(() => expect(serviceMock.corrigirEntradaDoLote).toHaveBeenCalledTimes(1));

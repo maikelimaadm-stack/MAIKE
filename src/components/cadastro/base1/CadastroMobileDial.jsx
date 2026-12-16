@@ -100,6 +100,9 @@ export default function CadastroMobileDial({ acoes, rotulo = "Ações", extras =
     >
       <div className="mk-dial__veu" aria-hidden="true" onClick={() => setAberto(false)} />
       <div className="mk-dial__pilha">
+        {/* O menu suspenso: um cartão só com as ações em linhas (nome à esquerda, ícone à direita). Só desenho:
+            as ações continuam botões, achados pelo nome por quem usa leitor de tela (e pelos testes). */}
+        <div className="mk-dial__menu">
         {(acoes ?? []).map((item, idx) => (
           <button
             key={item.key}
@@ -118,6 +121,7 @@ export default function CadastroMobileDial({ acoes, rotulo = "Ações", extras =
             </span>
           </button>
         ))}
+        </div>
         <div className="mk-dial__base" ref={baseRef}>
           {extras ? (
             <div className="mk-dial__extras" data-testid="mk-dial-extras">

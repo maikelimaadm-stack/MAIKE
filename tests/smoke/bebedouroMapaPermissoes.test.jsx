@@ -132,7 +132,7 @@ const abrirPontoNoMapa = async () => {
   await act(async () => { await mapa.cliquePonto(PONTO); });
   await assentar();
   // Desenho v12 (D-PROD-220): o nome do bebedouro é o título do diálogo e do cartão do detalhe.
-  await waitFor(() => expect(document.querySelector('.mk-ll-dlg__titulo')?.textContent).toBe('BEBEDOURO NORTE'));
+  await waitFor(() => expect(document.querySelector('.mk-ll-dlg__titulo')?.textContent).toBe('Bebedouro Norte'));
   expect(document.querySelector('.mk-ll > .mk-dp .mk-dp-cartao__titulo')?.textContent).toBe('BEBEDOURO NORTE');
 };
 const botao = (nome) => screen.queryByRole('button', { name: nome });

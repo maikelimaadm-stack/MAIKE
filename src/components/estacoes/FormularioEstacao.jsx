@@ -153,7 +153,7 @@ export default function FormularioEstacao({
           type="text"
           value={formData.nome}
           onChange={(e) => handleChange("nome", e.target.value)}
-          placeholder="EX.: VERDE 08/12/2026"
+          placeholder="Ex.: Verde 08/12/2026"
           maxLength={120}
           className={`${B1_FIELD_CTL_CLS} uppercase`}
           readOnly={readOnly}
@@ -180,7 +180,7 @@ export default function FormularioEstacao({
             className={B1_FIELD_CTL_CLS}
             aria-label="Situação do capim"
           >
-            <option value="">SELECIONE</option>
+            <option value="">Selecione</option>
             {TIPOS_ESTACAO.map((t) => (
               <option key={t.value} value={t.value}>
                 {t.label}
@@ -233,7 +233,7 @@ export default function FormularioEstacao({
         <textarea
           value={formData.observacoes}
           onChange={(e) => handleChange("observacoes", e.target.value)}
-          placeholder="OBSERVAÇÕES DA ESTAÇÃO"
+          placeholder="Observações da estação"
           maxLength={2000}
           className={`${B1_FIELD_CTL_CLS} uppercase min-h-[3rem] resize-y`}
           rows={2}

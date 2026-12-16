@@ -150,7 +150,7 @@ describe('LANC-1 — lista, filtros, perfil e fuso', () => {
     // A linha pode aparecer antes do perfil (consultas paralelas): o perfil entra na tela aqui, dentro do act.
     await consultasAssentadas(queryClient);
     const linha = within(screen.getByTestId(`lancamento-numero-${doc.id}`).closest('tr'));
-    expect(linha.getByText('AGROPECUÁRIA BOA VISTA')).toBeTruthy();
+    expect(linha.getByText(/^AGROPECUÁRIA BOA VISTA$/i)).toBeTruthy();
     expect(linha.getByText('Confirmado')).toBeTruthy();
     expect(linha.getAllByText(/R\$\s1\.000,00/).length).toBeGreaterThan(0);
     await escolherOpcao(screen.getByRole('combobox', { name: 'Filtrar por direção' }), 'A receber');
@@ -314,7 +314,7 @@ describe('LANC-2 — as quatro combinações geram o DOC canônico (string, sem 
     const item = within(screen.getByTestId('item-0'));
     await escolher('seletor-produto-0', /SAL MINERAL 80/);
     await escolher('seletor-local-0', /DEPÓSITO SEDE/);
-    await escolherOpcao(item.getByRole('combobox', { name: 'Unidade do item 1' }), 'SACO');
+    await escolherOpcao(item.getByRole('combobox', { name: 'Unidade do item 1' }), 'Saco'); // D-PROD-593: opção sem tudo em maiúsculas
     digitar('item-0-quantidade', '4');
     digitar('item-0-valor-unitario', '250');
     expect(screen.getByTestId('item-0-subtotal')).toHaveTextContent(/R\$\s1\.000,00/);

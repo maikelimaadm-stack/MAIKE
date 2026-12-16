@@ -4,7 +4,12 @@ import { ICONE_DA_ACAO, ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
 import { focoFicaOndeEsta } from "./janelaUnica";
 import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
 import { useListaDoSistema } from "@/lib/nativo/listaDoSistema";
+import { B1BuscaDaLista, B1FolhaDeLista, B1OpcaoDaLista, B1OpcoesDaLista } from "@/components/cadastro/base1/B1Escolha";
+import { textoDeLinha } from "@/components/cadastro/base1/B1MenuDeEscolha";
+import { B1ValorEscolha } from "@/components/cadastro/base1/B1Linha";
 
+import { achaNaPesquisa } from "@/lib/base1/pesquisaDoModelo";
+import { VAZIO_DO_MODELO } from "@/lib/base1/modeloMobile";
 // D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
 const Check = ICONE_DA_ACAO.salvar.web;
 const ChevronDown = ICONE_DO_CONTROLE.setaAbaixo.web;
@@ -20,6 +25,9 @@ const ChevronDown = ICONE_DO_CONTROLE.setaAbaixo.web;
  * app do iPhone, na lista do sistema; no resto, na folha da página aberta na
  * altura grande, com as mesmas linhas da janela (a caixa de marcar à direita).
  *
+ * `maximo`: até quantas dá para marcar; ao chegar nele, as que não estão marcadas ficam desligadas (na janela, na
+ * folha e na lista do sistema) até desmarcar alguma.
+ *
  * @param {{
  *   rotulo: string,
  *   opcoes: Array<string | { value: string, label: string }>,
@@ -27,6 +35,7 @@ const ChevronDown = ICONE_DO_CONTROLE.setaAbaixo.web;
  *   onChange: (proximos: string[]) => void,
  *   disabled?: boolean,
  *   placeholder?: string,
+ *   maximo?: number,
  *   id?: string,
  *   'aria-invalid'?: boolean,
  *   'aria-describedby'?: string,
@@ -39,6 +48,7 @@ export default function B1MultiSelecao({
   onChange,
   disabled = false,
   placeholder = "",
+  maximo = undefined,
   id = undefined,
   "aria-invalid": ariaInvalid = undefined,
   "aria-describedby": ariaDescribedBy = undefined,
@@ -47,29 +57,37 @@ export default function B1MultiSelecao({
   const wrapperRef = React.useRef(/** @type {HTMLDivElement | null} */ (null));
   // Fechou porque o usuário foi para outro lugar (clique ou foco fora): o foco fica onde ele foi.
   const saiuParaFora = React.useRef(false);
-  const campo = React.useCallback(() => wrapperRef.current?.closest(".mg-field") ?? wrapperRef.current, []);
+  const campo = React.useCallback(() => wrapperRef.current?.closest(".mg-field, [data-b1-linha]") ?? wrapperRef.current, []);
   const ancoraRef = React.useMemo(
     () => ({ current: { getBoundingClientRect: () => (campo() ?? document.body).getBoundingClientRect() } }),
     [campo],
   );
   const itens = opcoes.map((o) => (typeof o === "string" ? { value: o, label: o } : o));
   const marcados = itens.filter((o) => valor.includes(o.value));
+  // No limite, só dá para desmarcar: as opções fora da escolha ficam desligadas.
+  const cheio = typeof maximo === "number" && valor.length >= maximo;
+  const desligada = (/** @type {string} */ opcao) => disabled || (cheio && !valor.includes(opcao));
   // iPhone (app), no celular: a janela de marcar abre na lista do sistema, com a mesma marca a cada toque
   // (D-PROD-485). No resto dos celulares vale a folha inteira da página (D-PROD-494); fora do celular, a janela.
   const celular = useCelular();
+  const [buscaFolha, setBuscaFolha] = React.useState("");
   const noSistema = useListaDoSistema({
     aberta: celular && open && !disabled,
     titulo: rotulo,
-    opcoes: itens.map((o) => ({ id: o.value, rotulo: o.label })),
+    opcoes: itens.map((o) => ({ id: o.value, rotulo: o.label, desativada: cheio && !valor.includes(o.value) })),
     marcados: marcados.map((o) => o.value),
     multipla: true,
-    aoMarcar: (ids) => onChange(itens.filter((o) => ids.includes(o.value)).map((o) => o.value)),
+    aoMarcar: (ids) => {
+      // Rede de segurança do limite: as já marcadas ficam; das novas, só as que cabem.
+      const cabem = typeof maximo === "number" && ids.length > maximo ? [...ids.filter((id) => valor.includes(id)), ...ids.filter((id) => !valor.includes(id))].slice(0, maximo) : ids;
+      onChange(itens.filter((o) => cabem.includes(o.value)).map((o) => o.value));
+    },
     aoFechar: () => setOpen(false),
   });
 
   // Campo aberto (como no design): `is-open` no .mg-field enquanto a janela está aberta.
   React.useEffect(() => {
-    const el = wrapperRef.current?.closest(".mg-field");
+    const el = wrapperRef.current?.closest(".mg-field, [data-b1-linha]");
     if (!el) return undefined;
     el.classList.toggle("is-open", open);
     if (open) saiuParaFora.current = false;
@@ -78,6 +96,7 @@ export default function B1MultiSelecao({
 
   /** @param {string} opcao valor da opção */
   const alternar = (opcao) => {
+    if (desligada(opcao)) return;
     // Mantém a ordem da lista de opções, não a ordem dos cliques.
     const proximos = valor.includes(opcao) ? valor.filter((v) => v !== opcao) : [...valor, opcao];
     onChange(itens.filter((o) => proximos.includes(o.value)).map((o) => o.value));
@@ -89,7 +108,7 @@ export default function B1MultiSelecao({
       {itens.map((o) => (
         <label key={o.value}>
           <span>{o.label}</span>
-          <input type="checkbox" checked={valor.includes(o.value)} onChange={() => alternar(o.value)} disabled={disabled} />
+          <input type="checkbox" checked={valor.includes(o.value)} onChange={() => alternar(o.value)} disabled={desligada(o.value)} />
         </label>
       ))}
     </div>
@@ -100,34 +119,54 @@ export default function B1MultiSelecao({
       <Popover.Anchor virtualRef={/** @type {any} */ (ancoraRef)} />
       <div
         ref={wrapperRef}
-        className="relative mk-sel-campo w-full"
+        className={celular ? "b1l__embrulho" : "relative mk-sel-campo w-full"}
         onClick={() => {
-          if (!disabled) setOpen((o) => !o);
+          // Celular: o toque só ABRE (a folha tem o fechar dela). Assim o toque na linha, que a peça de linha repassa
+          // ao campo, nunca abre e fecha na mesma hora. Computador: o campo abre e fecha a janela.
+          if (!disabled) setOpen(celular ? true : (o) => !o);
         }}
       >
-        <input
-          id={id}
-          readOnly
-          value={marcados.map((o) => o.label).join(", ")}
-          placeholder={placeholder}
-          disabled={disabled}
-          role="combobox"
-          aria-label={id ? undefined : rotulo}
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          aria-invalid={ariaInvalid}
-          aria-describedby={ariaDescribedBy}
-          onKeyDown={(e) => {
-            if (disabled) return;
-            if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") {
-              e.preventDefault();
-              setOpen(true);
-            }
-          }}
-          className="flex w-full bg-transparent pr-8 h-8 text-xs rounded-none cursor-pointer outline-none uppercase"
-          style={{ textTransform: "uppercase" }}
-        />
-        <ChevronDown className="mk-ac-chev" aria-hidden />
+        {celular ? (
+          // O valor de escolha é a peça única do modelo (`B1ValorEscolha`).
+          <B1ValorEscolha
+            id={id}
+            role="combobox"
+            disabled={disabled}
+            aria-label={id ? undefined : rotulo}
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            aria-invalid={ariaInvalid}
+            aria-describedby={ariaDescribedBy}
+            texto={marcados.length ? marcados.map((o) => textoDeLinha(String(o.label))).join(", ") : ""}
+            vazio={placeholder}
+          />
+        ) : (
+          <>
+            <input
+              id={id}
+              readOnly
+              value={marcados.map((o) => o.label).join(", ")}
+              placeholder={placeholder}
+              disabled={disabled}
+              role="combobox"
+              aria-label={id ? undefined : rotulo}
+              aria-haspopup="dialog"
+              aria-expanded={open}
+              aria-invalid={ariaInvalid}
+              aria-describedby={ariaDescribedBy}
+              onKeyDown={(e) => {
+                if (disabled) return;
+                if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") {
+                  e.preventDefault();
+                  setOpen(true);
+                }
+              }}
+              className="flex w-full bg-transparent pr-8 h-8 text-xs rounded-none cursor-pointer outline-none uppercase"
+              style={{ textTransform: "uppercase" }}
+            />
+            <ChevronDown className="mk-ac-chev" aria-hidden />
+          </>
+        )}
       </div>
       <Popover.Portal>
         <Popover.Content
@@ -150,7 +189,7 @@ export default function B1MultiSelecao({
               e.preventDefault();
               return;
             }
-            const alvo = wrapperRef.current?.querySelector("input");
+            const alvo = /** @type {HTMLElement | null} */ (wrapperRef.current?.querySelector("input, button") ?? null);
             if (alvo) {
               e.preventDefault();
               alvo.focus();
@@ -176,7 +215,15 @@ export default function B1MultiSelecao({
             </button>
           }
         >
-          {lista}
+          {/* A lista é a do modelo (a mesma do "Adicionar máquina"): cartão, linhas e ✓ verde na marcada. */}
+          <B1FolhaDeLista>
+            <B1BuscaDaLista valor={buscaFolha} onMudar={setBuscaFolha} rotulo={rotulo} />
+            <B1OpcoesDaLista rotulo={rotulo} varias vazio={VAZIO_DO_MODELO.nadaAchado}>
+              {itens.filter((o) => achaNaPesquisa(o.label, buscaFolha)).map((o) => (
+                <B1OpcaoDaLista caixa key={o.value} rotulo={String(o.label)} marcada={valor.includes(o.value)} desativada={desligada(o.value)} onClick={() => alternar(o.value)} />
+              ))}
+            </B1OpcoesDaLista>
+          </B1FolhaDeLista>
         </MobileSheet>
       ) : null}
     </Popover.Root>

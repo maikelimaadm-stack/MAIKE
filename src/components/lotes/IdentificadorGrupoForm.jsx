@@ -5,7 +5,7 @@ import B1Select from "@/components/cadastro/base1/B1Select";
 import LancField from "@/components/cadastro/base1/LancField";
 import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
 import { LancLoteForm, LancLoteRodape, LancLoteSegmento, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
-import { Cartao } from "@/components/lotes/LancLotePadrao";
+import { Cartao, Nota } from "@/components/lotes/LancLotePadrao";
 import { CORES_DISPONIVEIS } from "@/domain/areas/regrasCadastroArea";
 import { corpoIdentificador } from "@/domain/lotes/manejoRebanho";
 import { useDataDoManejo, conferirDataDoManejo } from "@/components/lotes/hojeDaFazenda";
@@ -110,9 +110,9 @@ export default function IdentificadorGrupoForm({ grupos, empresaSelecionadaId, o
         </FL>
       ) : null}
       {grupo ? (
-        <p className="mk-lt__nota" data-testid="identificador-alvo">
+        <Nota data-testid="identificador-alvo">
           Grupo: <strong>{nomeDoGrupo(grupo)}</strong> · {grupo.quantidade_cabecas} cab · Identificador atual: <strong>{identAtual(grupo) || "nenhum"}</strong>
-        </p>
+        </Nota>
       ) : null}
 
       {temIdentificador ? (

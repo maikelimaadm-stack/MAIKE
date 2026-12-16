@@ -107,7 +107,7 @@ export default function Base1PanelTabs({
     const proximo = {};
     raiz.querySelectorAll("[data-b1-painel]").forEach((el) => {
       const id = el.getAttribute("data-b1-painel");
-      if (id && el.querySelector(".mg-field.is-invalid")) proximo[id] = true;
+      if (id && el.querySelector(".mg-field.is-invalid, .b1l.is-erro")) proximo[id] = true;
     });
     setPendentes((atual) => {
       const a = Object.keys(atual).sort().join("|");
@@ -269,6 +269,17 @@ export default function Base1PanelTabs({
         data-b1-painel={tab.id}
         className={cn(!active && "hidden", "b1-aba-cartao", motionClass)}
       >
+        {celular ? (
+          // Modelo Base1 do celular: o título da seção é o do modelo, em cima do cartão.
+          <>
+            <div className="b1l-secao" role="heading" aria-level={3}>{tab.label}</div>
+            {active && temNavegacao(navInfo) ? (
+              <div className="b1-panel-tabs-rail">
+                <NavegacaoDoRegistro info={navInfo} />
+              </div>
+            ) : null}
+          </>
+        ) : (
         <div className="b1-aba-cartao__cab">
           <h3 className="b1-aba-cartao__titulo">{tab.label}</h3>
           {active && temNavegacao(navInfo) ? (
@@ -277,6 +288,7 @@ export default function Base1PanelTabs({
             </div>
           ) : null}
         </div>
+        )}
         {renderPanel(tab.id)}
       </div>
     );
@@ -308,11 +320,18 @@ export default function Base1PanelTabs({
               data-b1-painel={tab.id}
             >
               <div className="b1-secao__cartao">
+                {celular ? (
+                  // Modelo Base1 do celular: o título da seção é o do modelo, em cima do cartão.
+                  <div className="b1l-secao" role="heading" aria-level={3} id={`b1-secao-${tab.id}-t`}>
+                    {tab.label}
+                  </div>
+                ) : (
                 <div className="b1-secao__cab">
                   <h3 className="b1-secao__titulo" id={`b1-secao-${tab.id}-t`}>
                     {tab.label}
                   </h3>
                 </div>
+                )}
                 {renderPanel(tab.id)}
               </div>
             </section>

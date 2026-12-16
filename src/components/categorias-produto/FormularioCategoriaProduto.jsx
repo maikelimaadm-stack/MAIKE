@@ -125,7 +125,7 @@ export default function FormularioCategoriaProduto({
           type="text"
           value={formData.nome}
           onChange={(e) => handleChange("nome", e.target.value)}
-          placeholder="NOME DA CATEGORIA"
+          placeholder="Nome da categoria"
           className={B1_FIELD_CTL_CLS}
           autoComplete="off"
           readOnly={readOnly}
@@ -157,7 +157,7 @@ export default function FormularioCategoriaProduto({
             }
             className={paiSelectClass}
           >
-            <option value={SELECT_EMPTY}>NENHUMA (RAIZ / PRINCIPAL)</option>
+            <option value={SELECT_EMPTY}>Nenhuma (raiz / principal)</option>
             {categoriasPaiDisponiveis.map((c) => (
               <option key={c.id} value={c.id}>
                 {(c.nome || "").toUpperCase()}
@@ -177,7 +177,7 @@ export default function FormularioCategoriaProduto({
         <textarea
           value={formData.descricao}
           onChange={(e) => handleChange("descricao", e.target.value)}
-          placeholder="DESCRIÇÃO OPCIONAL..."
+          placeholder="Descrição opcional..."
           className={`${B1_FIELD_CTL_CLS} uppercase min-h-[4rem]`}
           rows={2}
           readOnly={readOnly}

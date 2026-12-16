@@ -7,6 +7,7 @@ import SeletorPaginadoGestao from "@/components/financeiroGestao/SeletorPaginado
 import { listarOpcoesBem } from "@/services/bemPatrimonialService";
 import { SELO_UNIDADE_DO_PRODUTO, UNIDADES_ESTOQUE_TANQUE, unidadeEfetivaDoEstoque } from "@/lib/patrimonioDominio";
 import { LIMITES_BEM, LIMITE_PRODUTOS_POR_TANQUE, LIMITE_TANQUES_ATIVOS, LOCALE_BEM, novaChave, produtoDoTanque } from "@/components/patrimonio/bemFormulario";
+import { B1BotaoDeApoio, B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
 
 /** @typedef {import('./bemFormulario').TanqueForm} TanqueForm */
 /** @typedef {import('./bemFormulario').ProdutoDoTanque} ProdutoDoTanque */
@@ -145,7 +146,7 @@ export default function TanquesBem({ tanques, onChange, readOnly, erros, limparE
 
   return (
     <div className="mg-b1-form-grid col-span-12 grid grid-cols-12 gap-x-3 gap-y-2" data-testid="bem-tanques">
-      {tanques.length === 0 ? <p className="col-span-12 text-xs text-[var(--ds-texto-2)]">Nenhum tanque.</p> : null}
+      {tanques.length === 0 ? <B1TextoDeApoio classeNoComputador="col-span-12 text-xs text-[var(--ds-texto-2)]">Nenhum tanque.</B1TextoDeApoio> : null}
       {tanques.map((t, i) => {
         const nome = nomeDoTanque(t, i);
         const travado = readOnly || !t.ativo;
@@ -192,7 +193,7 @@ export default function TanquesBem({ tanques, onChange, readOnly, erros, limparE
               }}
               readOnly={travado}
               maxLength={40}
-              placeholder="EX.: PRINCIPAL"
+              placeholder="Ex.: Principal"
               error={erros[`tanques.${i}.identificador`]}
             />
             <CampoNumero
@@ -294,22 +295,22 @@ export default function TanquesBem({ tanques, onChange, readOnly, erros, limparE
               </>
             ) : null}
             {!travado && cheio ? (
-              <p className="col-span-12 text-[11px] text-[var(--ds-texto-2)]" role="status">
+              <B1TextoDeApoio classeNoComputador="col-span-12 text-[11px] text-[var(--ds-texto-2)]" role="status">
                 Limite de {LIMITE_PRODUTOS_POR_TANQUE} Produtos aceitos neste tanque: tire um para aceitar outro.
-              </p>
+              </B1TextoDeApoio>
             ) : null}
             {!travado && !podeListarProdutos ? (
-              <p className="col-span-12 text-[11px] text-[var(--ds-texto-2)]" role="status">
+              <B1TextoDeApoio classeNoComputador="col-span-12 text-[11px] text-[var(--ds-texto-2)]" role="status">
                 Você não tem permissão para escolher os Produtos aceitos (cadastrar ou editar bens).
-              </p>
+              </B1TextoDeApoio>
             ) : null}
           </div>
         );
       })}
       {erros.tanques ? (
-        <p className="col-span-12 text-[11px] text-[var(--ds-erro)]" role="alert">
+        <B1TextoDeApoio classeNoComputador="col-span-12 text-[11px] text-[var(--ds-erro)]" alerta role="alert">
           {erros.tanques}
-        </p>
+        </B1TextoDeApoio>
       ) : null}
       {!readOnly && tanques.length ? (
         <div className="col-span-12">
@@ -320,14 +321,21 @@ export default function TanquesBem({ tanques, onChange, readOnly, erros, limparE
       ) : null}
       {!readOnly && ativos < LIMITE_TANQUES_ATIVOS ? (
         <div className="col-span-12">
-          <button
-            type="button"
+          <B1BotaoDeApoio
+            rotulo="Adicionar tanque"
             onClick={adicionar}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[var(--ds-borda)] bg-[var(--ds-superficie)] px-4 text-[13px] font-medium"
-          >
-            <Plus aria-hidden size={14} />
-            Adicionar tanque
-          </button>
+            comMais
+            noComputador={
+              <button
+                type="button"
+                onClick={adicionar}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[var(--ds-borda)] bg-[var(--ds-superficie)] px-4 text-[13px] font-medium"
+              >
+                <Plus aria-hidden size={14} />
+                Adicionar tanque
+              </button>
+            }
+          />
         </div>
       ) : null}
     </div>

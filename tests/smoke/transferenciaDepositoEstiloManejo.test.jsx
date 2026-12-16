@@ -93,6 +93,10 @@ const largura = (px) => {
     return { matches, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} };
   });
 };
+/** D-PROD-593: o subtítulo do diálogo mostra o nome do depósito sem tudo em maiúsculas. */
+const DEPOSITO_NA_TELA = 'Depósito da Sede';
+/** Nome de opção sem depender de maiúsculas (D-PROD-593: o menu do celular mostra "Galpão Central"). */
+const nomeExato = (/** @type {string} */ t) => new RegExp(`^${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
 const TITULO = { Entrada: 'Entrada no Depósito', 'Saída': 'Saída do Depósito' };
 const ACAO = { Entrada: 'Registrar Entrada', 'Saída': 'Registrar Saída' };
 
@@ -155,10 +159,14 @@ const tocarCampo = async (el) => {
 /** O ✓ do cabeçalho (popup: PillBtn; tela cheia: o botão redondo verde). */
 const confirmar = (dialogo, rotulo) => within(/** @type {HTMLElement} */ (dialogo.querySelector('.mk-ll-dlg__head'))).getByRole('button', { name: ACAO[rotulo] });
 const campo = (dialogo, rotulo) => within(dialogo).getByLabelText(rotulo);
-/** Escolhe o local (painel no desktop, folha no celular): o campo abre a lista e a opção escolhe. */
+/**
+ * Escolhe o local (painel no desktop; no celular, D-PROD-593, o menu colado na linha): o campo abre a lista e a
+ * opção escolhe.
+ */
 const escolherLocal = async (dialogo, rotuloCampo, nome) => {
   await tocarCampo(campo(dialogo, rotuloCampo));
-  await clicar(await screen.findByRole('option', { name: nome }));
+  const alvo = await waitFor(() => screen.queryByRole('menuitemradio', { name: nomeExato(nome) }) ?? screen.getByRole('option', { name: nomeExato(nome) }));
+  await clicar(alvo);
 };
 /**
  * Campo de escolha do manejo (B1Select) pelo rótulo do LancField: painel no desktop, folha no celular.
@@ -167,7 +175,8 @@ const escolherLocal = async (dialogo, rotuloCampo, nome) => {
 const escolherNoSelect = async (dialogo, rotuloCampo, opcao, conferir = (/** @type {HTMLElement} */ _o) => {}) => {
   await tocarCampo(within(dialogo).getByRole('combobox', { name: rotuloCampo }));
   // D-PROD-535: lista curta abre presa ao campo (menuitemradio); a longa, na folha (option).
-  const alvo = await waitFor(() => screen.queryByRole('menuitemradio', { name: opcao }) ?? screen.getByRole('option', { name: opcao }));
+  const nome = typeof opcao === 'string' ? nomeExato(opcao) : opcao;
+  const alvo = await waitFor(() => screen.queryByRole('menuitemradio', { name: nome }) ?? screen.getByRole('option', { name: nome }));
   conferir(alvo);
   await clicar(alvo);
 };
@@ -179,7 +188,7 @@ describe('TM-1/TM-2 — abertura no desenho do manejo', () => {
     expect(dialogo.classList.contains('is-desktop')).toBe(true);
     expect(dialogo.classList.contains('mk-ll-dlg--largo')).toBe(true);
     expect(dialogo.querySelector('.mk-ll-dlg__titulo')?.textContent).toBe(TITULO[rotulo]);
-    expect(dialogo.querySelector('.mk-ll-dlg__lotes')?.textContent).toBe(DEPOSITO.nome_ponto);
+    expect(dialogo.querySelector('.mk-ll-dlg__lotes')?.textContent).toBe(DEPOSITO_NA_TELA);
     // ✕ e ✓ no cabeçalho (como "Registrar Pesagem"); o ✓ envia o formulário deste diálogo.
     const acoes = /** @type {HTMLElement} */ (dialogo.querySelector('.mk-ll-dlg__head .mk-ll-dlg__acoes'));
     const botoes = within(acoes).getAllByRole('button');
@@ -205,7 +214,7 @@ describe('TM-1/TM-2 — abertura no desenho do manejo', () => {
     expect(filhos[0].getAttribute('aria-label')).toBe('Cancelar');
     expect(filhos[1].classList.contains('mk-ll-dlg__txt')).toBe(true);
     expect(filhos[1].querySelector('.mk-ll-dlg__titulo')?.textContent).toBe(TITULO[rotulo]);
-    expect(filhos[1].querySelector('.mk-ll-dlg__lotes')?.textContent).toBe(DEPOSITO.nome_ponto);
+    expect(filhos[1].querySelector('.mk-ll-dlg__lotes')?.textContent).toBe(DEPOSITO_NA_TELA);
     expect(filhos[2].getAttribute('aria-label')).toBe(ACAO[rotulo]);
     expect(filhos[2].classList.contains('mk-ll-dlg__redondo--salvar')).toBe(true);
     expect(filhos[2].getAttribute('form')).toBe(form.id);
@@ -449,11 +458,11 @@ describe('TM-8 — celular: Esc com a lista do Produto aberta fecha só a lista 
     const { dialogo } = await montar('Saída', 390);
     await tocarCampo(within(dialogo).getByRole('combobox', { name: /^Produto de Suplementação/ }));
     // D-PROD-535: lista curta, presa ao campo.
-    const opcao = await screen.findByRole('menuitemradio', { name: 'SAL MINERAL 80 (KG)' });
+    const opcao = await screen.findByRole('menuitemradio', { name: /^SAL MINERAL 80 \(KG\)$/i });
     await act(async () => {
       fireEvent.keyDown(opcao, { key: 'Escape' });
     });
-    expect(screen.queryByRole('menuitemradio', { name: 'SAL MINERAL 80 (KG)' })).toBeNull();
+    expect(screen.queryByRole('menuitemradio', { name: /^SAL MINERAL 80 \(KG\)$/i })).toBeNull();
     expect(screen.getByRole('dialog', { name: TITULO['Saída'] })).toBe(dialogo);
     await act(async () => {
       fireEvent.keyDown(document.activeElement || document.body, { key: 'Escape' });

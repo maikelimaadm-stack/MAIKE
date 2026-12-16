@@ -346,7 +346,7 @@ describe("Rodapé Lançar · Histórico pela regra do servidor (D-PROD-137)", ()
     expect(aviso.className).toContain("mk-dp-aviso--atencao");
     expect(aviso.previousElementSibling?.className).toContain("mk-dp-cartao");
     expect(pilulas()).toEqual(["Histórico"]);
-    expect(tituloDoDialogo()).toBe("BEBEDOURO NORTE");
+    expect(tituloDoDialogo()).toBe("Bebedouro Norte");
   });
 });
 
@@ -650,7 +650,12 @@ describe("Lançar por cima do detalhe, no desenho do manejo (D-PROD-222)", () =>
     // Com a lista aberta, o Esc fecha só a lista (o Lançar fica, com o que foi escolhido); o segundo
     // Esc fecha o Lançar, como nos demais manejos (D-PROD-161: a regra é do LancLoteDialogo).
     await clicar(within(lanc).getByRole("combobox", { name: /^Tipo/ }));
-    // O Tipo (12 opções) continua na folha DENTRO deste diálogo (D-PROD-161).
+    // Modelo Base1 (D-PROD-593): o Tipo (12 opções) também abre primeiro o menu colado na linha, por cima deste
+    // diálogo; "Pesquisar" troca o menu pela lista em folha, que continua DENTRO deste diálogo (D-PROD-161).
+    const noMenu = await screen.findByRole("menuitemradio", { name: "Limpeza" });
+    expect(noMenu.closest(".mk-ll-dlg")).toBe(lanc);
+    await clicar(screen.getByRole("button", { name: "Pesquisar" }));
+    await waitFor(() => expect(screen.queryByRole("menuitemradio", { name: "Limpeza" })).toBeNull());
     const limpeza = await screen.findByRole("option", { name: "Limpeza" });
     expect(limpeza.closest(".mk-ll-dlg")).toBe(lanc);
     await esc();

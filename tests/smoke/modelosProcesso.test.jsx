@@ -209,7 +209,7 @@ describe("ATIVIDADES-B — formulário do Modelo de processo", () => {
   it("sem etapa não salva e avisa; etapa sem tipo também não", () => {
     const onSubmit = vi.fn();
     render(<FormularioModeloProcesso tiposAtividade={TIPOS} onSubmit={onSubmit} />);
-    fireEvent.change(screen.getByPlaceholderText("NOME DO MODELO DE PROCESSO"), { target: { value: "reforma" } });
+    fireEvent.change(screen.getByPlaceholderText(/^NOME DO MODELO DE PROCESSO$/i), { target: { value: "reforma" } });
     enviar();
     expect(onSubmit).not.toHaveBeenCalled();
     expect(avisos.warning).toHaveBeenLastCalledWith("Atenção", "Inclua pelo menos uma etapa.");
@@ -224,7 +224,7 @@ describe("ATIVIDADES-B — formulário do Modelo de processo", () => {
   it("o corpo enviado leva as etapas na ordem da tela, com a 1ª em 0 dia, e sem id, ordem ou nome", () => {
     const onSubmit = vi.fn();
     render(<FormularioModeloProcesso tiposAtividade={TIPOS} onSubmit={onSubmit} />);
-    fireEvent.change(screen.getByPlaceholderText("NOME DO MODELO DE PROCESSO"), { target: { value: "reforma rápida" } });
+    fireEvent.change(screen.getByPlaceholderText(/^NOME DO MODELO DE PROCESSO$/i), { target: { value: "reforma rápida" } });
     for (let n = 0; n < 3; n += 1) fireEvent.click(screen.getByTestId("modelo-processo-etapa-incluir"));
     escolherTipo(1, "DESSECAÇÃO");
     escolherTipo(2, "CALAGEM");
@@ -325,7 +325,7 @@ describe("Modelo de processo sem produtos — o modelo é só a atividade", () =
     expect(screen.queryByText(/produtos previstos/i)).toBeNull();
     expect(screen.queryByText(/dose/i)).toBeNull();
     expect(screen.queryByText(/incluir produto/i)).toBeNull();
-    expect(screen.queryByText("UREIA")).toBeNull();
+    expect(screen.queryByText(/^UREIA$/i)).toBeNull();
     expect(screen.queryAllByTestId(/produto/)).toHaveLength(0);
     expect(screen.queryAllByRole("combobox", { name: /produto/i })).toHaveLength(0);
   });

@@ -16,6 +16,8 @@ import {
   lerGmd,
   resumoDaCurva,
 } from "@/services/curvaGanhoCadastroService";
+import { useCelular } from "@/components/common/MobileSheet";
+import { B1LinhaValor } from "@/components/cadastro/base1/B1Linhas";
 
 export const FORMULARIO_CURVA_GANHO_ID = "formulario-curva-ganho-base1";
 
@@ -79,6 +81,7 @@ export default function FormularioCurvaGanho({
   readOnly = false,
 }) {
   const embedded = variant === "embedded";
+  const celular = useCelular();
   const isExistingRecord = Boolean(initialData?.id);
   const [invalidFields, setInvalidFields] = useState(/** @type {string[]} */ ([]));
   const [formData, setFormData] = useState(() => ({
@@ -155,7 +158,7 @@ export default function FormularioCurvaGanho({
           type="text"
           value={formData.nome}
           onChange={(e) => handleChange("nome", e.target.value)}
-          placeholder="EX.: RECRIA A PASTO"
+          placeholder="Ex.: Recria a pasto"
           maxLength={120}
           className={`${B1_FIELD_CTL_CLS} uppercase`}
           readOnly={readOnly}
@@ -163,10 +166,11 @@ export default function FormularioCurvaGanho({
       </B1Field>
 
       <section className="col-span-12" aria-labelledby="curva-gmd-titulo" data-testid="curva-meses">
-        <p id="curva-gmd-titulo" className="mb-2 text-[13px] font-medium text-[var(--ds-texto)]">
+        {/* No celular: título de grupo do modelo e os 12 meses em duas colunas de linhas (`data-b1-colunas`). */}
+        <p id="curva-gmd-titulo" className={celular ? "b1l-secao b1l-secao--dentro" : "mb-2 text-[13px] font-medium text-[var(--ds-texto)]"}>
           GMD por mês (kg/dia)
         </p>
-        <div className="grid grid-cols-12 gap-3">
+        <div className="grid grid-cols-12 gap-3" data-b1-colunas="2">
           {MESES.map((mes, i) => {
             const campo = mes.campo;
             const valido = gmds[i] !== null;
@@ -182,8 +186,9 @@ export default function FormularioCurvaGanho({
                 disabled={readOnly || isSubmitting}
                 error={invalidFields.includes(campo) ? "Inválido" : undefined}
                 dica={
-                  readOnly ? undefined : (
-                    <p className="b1-campo-dica flex-wrap text-[11px]" data-testid={`dica-${campo}`}>
+                  // No celular a unidade já está no título do grupo: a nota só aparece quando há conta para mostrar.
+                  readOnly || (celular && !valido) ? undefined : (
+                    <p className={`b1-campo-dica flex-wrap text-[11px]${valido ? "" : " b1-campo-dica--so-unidade"}`} data-testid={`dica-${campo}`}>
                       <span>{ajudaDoMes(dados[campo], mes.dias)}</span>
                       {valido && i < MESES.length - 1 ? (
                         <button
@@ -219,20 +224,27 @@ export default function FormularioCurvaGanho({
           })}
         </div>
         <div className="mt-3 flex flex-col gap-2 md:flex-row md:items-center md:gap-6" data-testid="curva-resumo">
-          <dl className="flex gap-6 text-[13px] text-[var(--ds-texto)]">
-            <div>
-              <dt className="text-[11px] text-[var(--ds-texto-2)]">Ganho estimado no ano</dt>
-              <dd className="font-medium tabular-nums" data-testid="curva-ganho-ano">
-                {resumo ? `${formatarKg(resumo.ganhoAno)} kg` : "–"}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-[11px] text-[var(--ds-texto-2)]">Média por dia</dt>
-              <dd className="font-medium tabular-nums" data-testid="curva-media-dia">
-                {resumo ? `${formatarGmd(resumo.mediaDia)} kg/dia` : "–"}
-              </dd>
-            </div>
-          </dl>
+          {celular ? (
+            <>
+              <B1LinhaValor rotulo="Ganho estimado no ano" valor={resumo ? `${formatarKg(resumo.ganhoAno)} kg` : "–"} testId="curva-ganho-ano" />
+              <B1LinhaValor rotulo="Média por dia" valor={resumo ? `${formatarGmd(resumo.mediaDia)} kg/dia` : "–"} testId="curva-media-dia" />
+            </>
+          ) : (
+            <dl className="flex gap-6 text-[13px] text-[var(--ds-texto)]">
+              <div>
+                <dt className="text-[11px] text-[var(--ds-texto-2)]">Ganho estimado no ano</dt>
+                <dd className="font-medium tabular-nums" data-testid="curva-ganho-ano">
+                  {resumo ? `${formatarKg(resumo.ganhoAno)} kg` : "–"}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[11px] text-[var(--ds-texto-2)]">Média por dia</dt>
+                <dd className="font-medium tabular-nums" data-testid="curva-media-dia">
+                  {resumo ? `${formatarGmd(resumo.mediaDia)} kg/dia` : "–"}
+                </dd>
+              </div>
+            </dl>
+          )}
           <GraficoCurvaGanho valores={gmds} className="h-auto w-full max-w-[420px]" />
         </div>
       </section>
@@ -256,7 +268,7 @@ export default function FormularioCurvaGanho({
         <textarea
           value={formData.observacoes}
           onChange={(e) => handleChange("observacoes", e.target.value)}
-          placeholder="OBSERVAÇÕES DA CURVA"
+          placeholder="Observações da curva"
           maxLength={2000}
           className={`${B1_FIELD_CTL_CLS} uppercase min-h-[3rem] resize-y`}
           rows={2}

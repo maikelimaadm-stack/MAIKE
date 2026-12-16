@@ -28,6 +28,7 @@ import PreviaRecalculoExclusao from "@/components/estoque/PreviaRecalculoExclusa
 import BotaoVoltar from "@/components/common/BotaoVoltar";
 import { invalidarEstoque } from "@/lib/invalidarEstoque";
 
+import { B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
 /** Chave do detalhe (prefixo `estoque`: o que invalida o estoque invalida o detalhe). */
 export const chaveDetalheEntrada = (/** @type {string|null} */ empresaId, /** @type {string|null} */ id) => ["estoque", "entrada", empresaId, id];
 
@@ -346,16 +347,16 @@ export default function JanelaEntradaEstoque({ entrada, empresaId, podeLancar, o
               <SecaoForm titulo="Editar observação" />
               <AreaTexto label="Observação" value={observacao} onChange={setObservacao} testId="entrada-edicao-observacao" />
               <AreaTexto label="Motivo da edição" value={motivo} onChange={setMotivo} required testId="entrada-edicao-motivo" />
-              <p className="col-span-12 text-[12px] text-[var(--ds-texto-2)]">Aqui só muda a observação. Para mudar o motivo, a data, o fornecedor, o documento, os centros ou os produtos, use “Editar”.</p>
+              <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-texto-2)]">Aqui só muda a observação. Para mudar o motivo, a data, o fornecedor, o documento, os centros ou os produtos, use “Editar”.</B1TextoDeApoio>
             </div>
           ) : null}
 
           {modo === "despesas" ? (
             <div className="mg-b1-form-grid grid grid-cols-12 gap-x-3 gap-y-2 mt-3" data-testid="entrada-form-despesas">
               <SecaoForm titulo="Despesas da entrada" />
-              <p className="col-span-12 text-[13px]">
+              <B1TextoDeApoio classeNoComputador="col-span-12 text-[13px]">
                 Use quando a fatura do frete, do seguro ou do imposto chega depois. A lista abaixo substitui a anterior; o custo dos produtos e de tudo que veio depois é refeito.
-              </p>
+              </B1TextoDeApoio>
               <CamposDespesasEntrada empresaId={empresaId} linhas={despesas} onMudar={setDespesas} erros={errosDespesas} prefixo="entrada-fatura" />
               <AreaTexto label="Motivo da mudança" value={motivo} onChange={setMotivo} required testId="entrada-despesas-motivo" />
             </div>
@@ -364,9 +365,9 @@ export default function JanelaEntradaEstoque({ entrada, empresaId, podeLancar, o
           {modo === "excluir" ? (
             <div className="mg-b1-form-grid grid grid-cols-12 gap-x-3 gap-y-2 mt-3" data-testid="entrada-form-exclusao">
               <SecaoForm titulo="Excluir entrada" />
-              <p className="col-span-12 text-[13px]">
+              <B1TextoDeApoio classeNoComputador="col-span-12 text-[13px]">
                 A entrada some das listas (fica guardada como excluída) e o estoque dela sai do depósito. Se o produto teve outros movimentos depois dela, o custo médio deles é recalculado; se o saldo ficaria negativo em algum ponto, a exclusão é recusada.
-              </p>
+              </B1TextoDeApoio>
               <PreviaRecalculoExclusao empresaId={empresaId} movimentoIds={itens.map((/** @type {any} */ i) => i.movimentacao_estoque_id)} />
               <AreaTexto label="Motivo da exclusão" value={motivo} onChange={setMotivo} required testId="entrada-exclusao-motivo" />
             </div>

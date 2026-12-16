@@ -20,6 +20,7 @@ import FormularioTipo, { OPCOES_TIPO_DE_BEM } from "@/components/patrimonio/Form
 import { listarOpcoesBem } from "@/services/bemPatrimonialService";
 import { RECURSOS_CATALOGO, buscarCatalogoPorNome, criarCatalogo } from "@/services/patrimonioCatalogoService";
 import { PROPRIEDADES, ROTULO_PROPRIEDADE, UFS, campoAplicavel, capacidadesDaNatureza, ehMedidorContador, ehNatureza } from "@/lib/patrimonioDominio";
+import { B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
 import {
   ABAS_BEM,
   CHAVE_OPCOES_PATRIMONIO,
@@ -341,10 +342,10 @@ export default function FormularioBem({
           value={String(detalhe.numero ?? "")}
           onChange={() => {}}
           readOnly
-          placeholder="GERADO AO SALVAR"
+          placeholder="Gerado ao salvar"
         />
       ) : null}
-      <CampoTexto label="Nome" required span={6} value={form.nome} onChange={(v) => set("nome", v)} readOnly={readOnly} maxLength={120} error={erros.nome} placeholder="EX.: TRATOR TP-02" />
+      <CampoTexto label="Nome" required span={6} value={form.nome} onChange={(v) => set("nome", v)} readOnly={readOnly} maxLength={120} error={erros.nome} placeholder="Ex.: Trator TP-02" />
       <CampoTexto
         label="Código de frota"
         span={editando ? 2 : 4}
@@ -353,7 +354,7 @@ export default function FormularioBem({
         readOnly={readOnly}
         maxLength={16}
         error={erros.codigo_frota}
-        placeholder="EX.: TP-02"
+        placeholder="Ex.: TP-02"
       />
       {editando ? <CampoTexto label="Situação" span={2} value={detalhe.ativo === false ? "Inativo" : "Ativo"} onChange={() => {}} readOnly /> : null}
       <CampoSelect
@@ -423,9 +424,9 @@ export default function FormularioBem({
                 span={6}
                 testId="bem-capacidade-unidade"
               />
-              <p className="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid="bem-produto-dica">
+              <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid="bem-produto-dica">
                 No lançamento, o produto é contado por implemento cheio (tanque cheio).
-              </p>
+              </B1TextoDeApoio>
             </>
           ) : null}
         </div>
@@ -522,7 +523,7 @@ export default function FormularioBem({
       ) : null}
       {aplica("material") ? (
         <>
-          <CampoTexto label="Material" span={8} value={form.material} onChange={(v) => set("material", v)} readOnly={readOnly} maxLength={80} placeholder="EX.: MADEIRA, ALVENARIA" />
+          <CampoTexto label="Material" span={8} value={form.material} onChange={(v) => set("material", v)} readOnly={readOnly} maxLength={80} placeholder="Ex.: Madeira, alvenaria" />
           <CampoTexto
             label="Ano de conclusão"
             span={4}
@@ -543,7 +544,7 @@ export default function FormularioBem({
           onChange={(v) => set("compatibilidade", v)}
           readOnly={readOnly}
           maxLength={255}
-          placeholder="EX.: TRATORES ACIMA DE 75 CV"
+          placeholder="Ex.: Tratores acima de 75 CV"
         />
       ) : null}
       <CampoTextoLongo label="Especificações" value={form.especificacoes} onChange={(v) => set("especificacoes", v)} readOnly={readOnly} maxLength={1000} />

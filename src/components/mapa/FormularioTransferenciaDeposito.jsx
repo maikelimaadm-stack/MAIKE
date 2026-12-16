@@ -345,7 +345,7 @@ export default function FormularioTransferenciaDeposito({ deposito, initialDirec
             items={outrosLocais}
             value={localRelacionadoId}
             onChange={(v) => { setLocalRelacionadoId(v); setProdutoId(""); setQuantidade(""); }}
-            placeholder="BUSCAR LOCAL..."
+            placeholder="Buscar local..."
             displayField="nome"
             searchFields={["nome", "numero_local"]}
             className="w-full"

@@ -31,7 +31,7 @@ describe("LancLoteDialogo (D-PROD-115)", () => {
   it("um cabeçalho só: título e os lotes; sem rodapé de botões dentro do formulário", () => {
     montar();
     expect(screen.getAllByText("Registrar Morte")).toHaveLength(1);
-    expect(screen.getByText("LOTE 1 · LOTE 2")).toBeTruthy();
+    expect(screen.getByText(/^LOTE 1 · LOTE 2$/i)).toBeTruthy();
     expect(screen.queryByText("Cancelar")).toBeNull();
     expect(document.querySelector(".mk-ll__rodape")).toBeNull();
   });

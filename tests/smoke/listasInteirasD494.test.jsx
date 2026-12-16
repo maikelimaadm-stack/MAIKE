@@ -185,8 +185,13 @@ describe("D-PROD-494 — sem a lista do sistema, a folha da página abre na altu
     expect(screen.getByRole("menuitemradio", { name: "Sim" }).getAttribute("aria-checked")).toBe("true");
     tirarB1();
 
+    // D-PROD-593: o MgSelect e o campo de escolha abrem o menu colado no campo; "Pesquisar" troca o menu pela folha,
+    // que abre pela metade (D-PROD-501).
     const { unmount: tirarMg } = render(<MgSelect value="a" onChange={() => {}} ariaLabel="Tipo" options={[{ value: "a", label: "Alfa" }, { value: "b", label: "Beta" }]} />);
     fireEvent.click(screen.getByRole("combobox"));
+    expect(folhaAberta()).toBeFalsy();
+    expect(screen.getByRole("menuitemradio", { name: "Alfa" }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Pesquisar" }));
     expect(folhaAberta()?.getAttribute("data-detent")).toBe("medium");
     tirarMg();
 
@@ -203,10 +208,13 @@ describe("D-PROD-494 — sem a lista do sistema, a folha da página abre na altu
         createNewLabel="Novo setor"
       />,
     );
-    fireEvent.click(screen.getByPlaceholderText("Setor"));
+    fireEvent.click(screen.getByRole("combobox"));
+    expect(folhaAberta()).toBeFalsy();
+    fireEvent.click(screen.getByRole("button", { name: "Pesquisar" }));
     expect(folhaAberta()?.getAttribute("data-detent")).toBe("medium");
-    // uma lupa só na linha de pesquisa: a do Design System (`.b1-pq::before`); não há ícone no JSX
-    expect(folhaAberta()?.querySelector(".b1-pq svg.lucide-search")).toBeNull();
+    // uma lupa só na linha de pesquisa: a do modelo (o ícone na cápsula), sem uma segunda desenhada pelo estilo
+    expect(folhaAberta()?.querySelectorAll(".b1l-busca svg.lucide-search")).toHaveLength(1);
+    expect(ler("src/styles/base1-modelo-linhas.css")).not.toMatch(/\.b1l-busca(?:\s+[^{,]*)?::?before/);
     fireEvent.click(screen.getByRole("button", { name: "Novo setor" }));
     expect(aoCriar).toHaveBeenCalledTimes(1);
   });
@@ -234,22 +242,25 @@ describe("D-PROD-494 — sem a lista do sistema, a folha da página abre na altu
     expect(folha.getAttribute("aria-label")).toBe("Dias");
     // a janela ancorada do computador não abre no celular; as linhas são as mesmas dela
     expect(document.querySelector(".mk-map-multi-popup")).toBeNull();
-    const linhas = Array.from(folha.querySelectorAll(".mk-map-multi-options label"));
-    expect(linhas.map((l) => [l.firstElementChild?.tagName, l.lastElementChild?.getAttribute("type"), l.textContent])).toEqual([
-      ["SPAN", "checkbox", "SEG"],
-      ["SPAN", "checkbox", "TER"],
-      ["SPAN", "checkbox", "QUA"],
+    // D-PROD-593: a lista do modelo (lista de marcar várias), com o texto e a caixa quadrada à direita
+    const lista = screen.getByRole("listbox", { name: "Dias" });
+    expect(lista.getAttribute("aria-multiselectable")).toBe("true");
+    const linhas = Array.from(lista.querySelectorAll('[role="option"]'));
+    expect(linhas.map((l) => [l.firstElementChild?.className, l.lastElementChild?.className.split(" ")[0], l.textContent])).toEqual([
+      ["b1l__txt", "b1l__caixa", "Seg"],
+      ["b1l__txt", "b1l__caixa", "Ter"],
+      ["b1l__txt", "b1l__caixa", "Qua"],
     ]);
-    expect(screen.getByRole("checkbox", { name: "QUA" })).toBeChecked();
-    fireEvent.click(screen.getByRole("checkbox", { name: "SEG" }));
+    expect(screen.getByRole("option", { name: /^Qua$/i }).getAttribute("aria-selected")).toBe("true");
+    fireEvent.click(screen.getByRole("option", { name: /^Seg$/i }));
     expect(aoMudar).toHaveBeenLastCalledWith(["SEG", "QUA"]);
     // a folha continua aberta depois de marcar: cada toque só marca
     expect(folhaAberta()).not.toBeNull();
-    fireEvent.click(screen.getByRole("checkbox", { name: "QUA" }));
+    fireEvent.click(screen.getByRole("option", { name: /^Qua$/i }));
     expect(aoMudar).toHaveBeenLastCalledWith(["SEG"]);
     fireEvent.click(screen.getByRole("button", { name: "Concluir" }));
     expect(folhaAberta()).toBeNull();
-    expect(screen.getByRole("combobox", { name: "Dias" })).toHaveValue("SEG");
+    expect(screen.getByRole("combobox", { name: "Dias" }).textContent).toBe("Seg");
   });
 
   it("I4b: fora do celular o campo de marcar vários continua na janela ancorada", () => {
@@ -566,10 +577,16 @@ describe("D-PROD-494 — travas de código", () => {
     }
     expect(total).toBeGreaterThanOrEqual(18);
     expect([...new Set(grandes)].sort()).toEqual(AINDA_GRANDES);
-    // Toda folha que guarda uma lista de opções de escolher (`mgs__lista` com `role="listbox"`) fora do mapa abre pela metade.
+    // Toda folha que guarda uma lista de opções de escolher (`mgs__lista`, ou o cartão da lista do modelo `b1l-grupo`
+    // da D-PROD-593, com `role="listbox"`, ou as peças da lista do modelo `B1OpcoesDaLista`) fora do mapa abre pela metade. A lista do modelo mora na peça única de
+    // escolha (`B1Escolha`), que abre a lista de todos os seletores do celular.
     const comListaDeOpcoes = fontes.filter(
-      (f) => !f.includes("/mapa/") && /<MobileSheet[\s\n]/.test(ler(f)) && /className="mgs__lista[^"]*"\s+role="listbox"/.test(ler(f)),
+      (f) =>
+        !f.includes("/mapa/") &&
+        /<MobileSheet[\s\n]/.test(ler(f)) &&
+        (/className="(?:mgs__lista|b1l-grupo)[^"]*"\s+role="listbox"/.test(ler(f)) || /<B1OpcoesDaLista\b/.test(ler(f))),
     );
+    expect(comListaDeOpcoes).toEqual(expect.arrayContaining(["src/components/cadastro/base1/B1Escolha.jsx", "src/components/cadastro/base1/B1MultiSelecao.jsx"]));
     expect(comListaDeOpcoes.length).toBeGreaterThanOrEqual(3);
     for (const f of comListaDeOpcoes) expect(grandes, f).not.toContain(f);
   });

@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { listarCategoriasManejoDaEmpresa } from "@/services/categoriaManejoService";
 import { useDataDoManejo, conferirDataDoManejo } from "@/components/lotes/hojeDaFazenda";
 import { LancLoteForm, LancLoteRodape, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
-import { agruparPorCategoria, idsDosGrupos, minDataDosLotes, CardData, LinhaCategoria, Resumo } from "@/components/lotes/LancLotePadrao";
+import { agruparPorCategoria, idsDosGrupos, minDataDosLotes, CardData, LinhaCategoria, Resumo, CartaoSimples } from "@/components/lotes/LancLotePadrao";
 import B1Select from "@/components/cadastro/base1/B1Select";
 import LancField from "@/components/cadastro/base1/LancField";
 import { notifyWarning } from "@/lib/maikeNotify";
@@ -119,8 +119,7 @@ export default function FormularioMudancaCategoria({ lote, onSubmit, onCancel })
   return (
     <LancLoteForm onSubmit={handleSubmit}>
       <CardData rotulo="Data da Mudança" value={data} onChange={setData} min={minDataDosLotes(grupos.flatMap((g) => g.lotes))} max={hoje} />
-      <section className="mk-mv__card mk-mv__cats" data-testid="mudanca-categorias">
-        <div className="mk-mv__card-tit">Categorias</div>
+      <CartaoSimples titulo="Categorias" className="mk-mv__cats" data-testid="mudanca-categorias">
         {grupos.map((g) => {
           const l = linhas[g.chave];
           const destinos = destinosDaMudanca(categoriasManejo, g);
@@ -148,7 +147,7 @@ export default function FormularioMudancaCategoria({ lote, onSubmit, onCancel })
           );
         })}
         <Resumo rotulo="Mudando" testId="mudanca-resumo">{mudando} cab</Resumo>
-      </section>
+      </CartaoSimples>
       <LancLoteRodape onCancelar={onCancel} cancelarDesabilitado={saving} textoAcao="Confirmar Mudanças" textoEnviando="Salvando..." enviando={saving} />
     </LancLoteForm>
   );

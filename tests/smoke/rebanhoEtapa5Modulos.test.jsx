@@ -50,8 +50,8 @@ describe("Etapa 5 — tarefas no grupo do pasto", () => {
   it("o painel aberto num grupo mostra só as tarefas daquele grupo (posicao_id)", async () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={qc}><TarefasMapaPanel loteId="g1" loteNome="PASTO 04 · Boi" onClose={() => {}} /></QueryClientProvider>);
-    expect(await screen.findByText("OLHAR BEBEDOURO")).toBeTruthy();
-    await waitFor(() => expect(screen.queryByText("CONSERTAR CERCA")).toBeNull());
+    expect(await screen.findByText(/^OLHAR BEBEDOURO$/i)).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText(/^CONSERTAR CERCA$/i)).toBeNull());
   });
 
   it("o formulário e o envio gravam posicao_id (não lote_id nem lote_nome); a porta aceita os dois na fila antiga", () => {

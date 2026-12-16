@@ -389,6 +389,29 @@ const escolherNoSelect = async (rotulo, nome) => {
   throw new Error(`opção ${nome} não apareceu em ${rotulo}`);
 };
 
+/**
+ * D-PROD-593: no celular o tipo de movimento é a linha de escolha do modelo — o toque abre o menu colado na linha
+ * (itens `menuitemradio`). Devolve os nomes do menu e o fecha.
+ */
+const opcoesDoTipoNoCelular = async (janela) => {
+  const campo = within(janela).getByRole('combobox', { name: 'Tipo de movimento' });
+  await act(async () => fireEvent.click(campo));
+  const menu = await screen.findByRole('menu');
+  const nomes = within(menu).getAllByRole('menuitemradio').map((o) => o.textContent.trim());
+  await act(async () => fireEvent.keyDown(window, { key: 'Escape' }));
+  return nomes;
+};
+/** Escolhe o tipo de movimento: os botões no computador; no celular (D-PROD-593), o menu da linha de escolha. */
+const escolherTipo = async (janela, nome) => {
+  const radio = within(janela).queryByRole('radio', { name: nome });
+  if (radio) {
+    fireEvent.click(radio);
+    return;
+  }
+  await act(async () => fireEvent.click(within(janela).getByRole('combobox', { name: 'Tipo de movimento' })));
+  await act(async () => fireEvent.click(within(await screen.findByRole('menu')).getByRole('menuitemradio', { name: nome })));
+};
+
 describe('D-PROD-259 — abas e botão', () => {
   it('só Saldo e Movimentos: a aba Entradas saiu', async () => {
     await montar();
@@ -410,7 +433,9 @@ describe('D-PROD-259 — abas e botão', () => {
     // D-PROD-285: tela cheia Base1 (registro da CadastroBase1Screen), não janela; no celular os produtos viram cartões.
     expect(janela.closest('.b1-janela')).toBeNull();
     expect(janela.querySelector('ul[data-testid$="-tabela"]')).not.toBeNull();
-    expect(within(janela).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Entrada', 'Transferência']);
+    // D-PROD-593: no celular o tipo de movimento é uma linha de escolha (menu colado na linha), não botões lado a lado.
+    expect(within(janela).queryAllByRole('radio')).toHaveLength(0);
+    expect(await opcoesDoTipoNoCelular(janela)).toEqual(['Entrada', 'Transferência']);
     expect(screen.queryAllByRole('dialog')).toHaveLength(0);
   });
 });
@@ -694,7 +719,7 @@ describe('D-PROD-264 — Saída: formulário', () => {
   const abrirSaida = async () => {
     sessao.permissao = permissaoCom({ entrada: true, saida: true });
     const janela = await abrirNovoMovimento();
-    fireEvent.click(within(janela).getByRole('radio', { name: 'Saída' }));
+    await escolherTipo(janela, 'Saída');
     await within(janela).findByTestId('saida-data');
     return janela;
   };

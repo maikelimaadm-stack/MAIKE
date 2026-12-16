@@ -17,6 +17,7 @@ import LotesDaConfirmacao from "@/components/financeiroGestao/LotesDaConfirmacao
 import { lotesDaConfirmacao } from "@/lib/estoqueLotesRegras";
 import SimNao from "@/components/common/SimNao";
 
+import { B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
 /**
  * As janelas do Financeiro (D-PROD-568): a janela padrão do motor (`B1Janela`) — no computador, a de 680px; no
  * celular, a tela cheia, que sobe acima do teclado como as janelas de lançamento (a caixa centrada ficava atrás dele).
@@ -308,7 +309,7 @@ export function DialogoConfirmacao({ aberto, registro, previa, perfil, hoje, fus
               <EscolhaSegmentada rotulo="Forma da baixa" value={metodo} onChange={setMetodo} opcoes={opcoesDeMetodo(metodos)} />
               <CampoDia label="Data da baixa" required span={6} value={dataBaixa} max={hoje} onChange={setDataBaixa} testId="baixa-no-ato-data" />
               <CampoTexto label="Referência" span={6} keepCase value={referencia} maxLength={120} onChange={setReferencia} testId="baixa-no-ato-referencia" />
-              {erroBaixa ? <p className="col-span-12 text-[12px] text-[var(--ds-erro)]">{erroBaixa}</p> : null}
+              {erroBaixa ? <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-erro)]" alerta>{erroBaixa}</B1TextoDeApoio> : null}
             </div>
           ) : null}
         </div>

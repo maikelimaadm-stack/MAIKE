@@ -245,7 +245,7 @@ export function iniciarMovimentoBase1() {
     if (e.isPrimary === false) return;
     const alvo = e.target instanceof Element ? e.target : null;
     if (!alvo || alvo.closest(FORA)) return;
-    const cx = alvo.closest(".b1-fr-chip, .mg-field") || alvo.closest(APERTA);
+    const cx = alvo.closest(".b1-fr-chip, .mg-field, [data-b1-linha]") || alvo.closest(APERTA);
     const caixa = cx ? cx.getBoundingClientRect() : null;
     toque = {
       x: e.clientX,

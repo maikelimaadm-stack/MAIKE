@@ -1,5 +1,7 @@
 import React from "react";
 import { cn } from "@/lib/utils";
+import B1Linha from "./B1Linha";
+import { useCelular } from "@/components/common/MobileSheet";
 
 /** Quantos campos de lançamento cada `<form>` tem (o atributo sai quando o último sai). */
 const camposPorForm = new WeakMap();
@@ -81,6 +83,18 @@ export default function LancField({ label, required = false, error = false, data
       form.removeAttribute("data-mk-lanc");
     };
   }, []);
+
+  // MODELO BASE1 DO CELULAR: a linha é a peça única (`B1Linha`), a mesma do cadastro e de todas as telas.
+  const celular = useCelular();
+  if (celular) {
+    return (
+      <div data-field={dataField} data-b1-campo="" className={className} ref={ref} onInput={ler} onChange={ler} onBlur={ler}>
+        <B1Linha rotulo={label} obrigatorio={required} erro={error || false} htmlFor={alvoId} className={travado ? "is-leitura" : ""}>
+          {children}
+        </B1Linha>
+      </div>
+    );
+  }
 
   return (
     <div data-field={dataField} className={cn("cadastro-b1 mk-lanc", className)} ref={ref} onInput={ler} onChange={ler} onBlur={ler}>

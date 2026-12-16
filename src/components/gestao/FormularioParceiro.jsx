@@ -213,7 +213,7 @@ export default function FormularioParceiro({ onSubmit, initialData = null, readO
             readOnly={readOnly}
             error={invalidos.includes("funcionario_tipo") ? "Obrigatório" : undefined}
           />
-          <CampoTexto label="Cargo" span={8} value={form.funcionario_cargo} onChange={(v) => set("funcionario_cargo", v)} readOnly={readOnly} maxLength={120} placeholder="EX.: TRATORISTA" />
+          <CampoTexto label="Cargo" span={8} value={form.funcionario_cargo} onChange={(v) => set("funcionario_cargo", v)} readOnly={readOnly} maxLength={120} placeholder="Ex.: Tratorista" />
           <CampoNumero
             label="Custo por hora (R$)"
             value={form.funcionario_custo_hora}
@@ -281,7 +281,7 @@ export default function FormularioParceiro({ onSubmit, initialData = null, readO
     return (
       <div className="mg-b1-form-grid w-full min-h-0">
         <CampoSelect label="Tipo de pessoa" required span={4} value={form.tipo_pessoa} onChange={(v) => set("tipo_pessoa", v)} options={TIPOS_PESSOA} readOnly={readOnly} />
-        <CampoTexto label="Nome" required span={8} value={form.nome} onChange={(v) => set("nome", v)} readOnly={readOnly} maxLength={255} error={invalidos.includes("nome") ? "Obrigatório" : undefined} placeholder="NOME DO PARCEIRO" />
+        <CampoTexto label="Nome" required span={8} value={form.nome} onChange={(v) => set("nome", v)} readOnly={readOnly} maxLength={255} error={invalidos.includes("nome") ? "Obrigatório" : undefined} placeholder="Nome do parceiro" />
         {fisica ? (
           <>
             <CampoTexto label="CPF" span={4} value={form.cpf} onChange={(v) => set("cpf", v)} readOnly={readOnly} inputMode="numeric" maxLength={32} />

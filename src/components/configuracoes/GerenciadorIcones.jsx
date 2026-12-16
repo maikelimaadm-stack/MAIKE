@@ -378,7 +378,7 @@ export default function GerenciadorIcones() {
                 <Input
                   value={formData.categoria}
                   onChange={(e) => setFormData({ ...formData, categoria: e.target.value })}
-                  placeholder="OU DIGITE UMA NOVA CATEGORIA"
+                  placeholder="Ou digite uma nova categoria"
                   className="h-8 text-xs uppercase mt-1"
                 />
               </div>
@@ -504,7 +504,7 @@ export default function GerenciadorIcones() {
               <Textarea
                 value={formData.descricao}
                 onChange={(e) => setFormData({ ...formData, descricao: e.target.value })}
-                placeholder="DESCRIÇÃO DA CATEGORIA..."
+                placeholder="Descrição da categoria..."
                 className="text-xs uppercase"
                 rows={2}
               />

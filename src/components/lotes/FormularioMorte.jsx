@@ -3,7 +3,7 @@ import { useDataDoManejo, conferirDataDoManejo } from "@/components/lotes/hojeDa
 import { LancLoteForm, LancLoteRodape, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
 import LancField from "@/components/cadastro/base1/LancField";
 import B1Select from "@/components/cadastro/base1/B1Select";
-import { agruparPorCategoria, idsDosGrupos, mesmaFaixaParcial, minDataDosLotes, conferirQuantidadesMarcadas, CardData, LinhaCategoria, Resumo, CardObservacoes } from "@/components/lotes/LancLotePadrao";
+import { agruparPorCategoria, idsDosGrupos, mesmaFaixaParcial, minDataDosLotes, conferirQuantidadesMarcadas, CardData, LinhaCategoria, Resumo, CardObservacoes, CartaoSimples } from "@/components/lotes/LancLotePadrao";
 import { notifyWarning } from "@/lib/maikeNotify";
 
 export const CAUSAS_MORTE = ["Doença", "Acidente", "Predador", "Natural", "Desconhecida", "Outra"];
@@ -53,21 +53,20 @@ export default function FormularioMorte({ lote, onSubmit, onCancel, enviando = f
     <LancLoteForm onSubmit={handleSubmit}>
       <CardData rotulo="Data da Ocorrência" value={data} onChange={setData} min={minData} max={hoje} />
       {/* D-PROD-569: a causa é campo de escolha, como nos cadastros (menu suspenso padrão), não botões. */}
-      <section className="mk-mv__card">
+      <CartaoSimples>
         <LancField label="Causa" required>
           <B1Select value={causa} onChange={(e) => setCausa(e.target.value)} className={LL_CTL}>
             {CAUSAS_MORTE.map((c) => <option key={c} value={c}>{c}</option>)}
           </B1Select>
         </LancField>
-      </section>
-      <section className="mk-mv__card mk-mv__cats" data-testid="morte-categorias">
-        <div className="mk-mv__card-tit">Categorias</div>
+      </CartaoSimples>
+      <CartaoSimples titulo="Categorias" className="mk-mv__cats" data-testid="morte-categorias">
         {grupos.map((g) => (
           <LinhaCategoria key={g.chave} verbo="Baixar" categoria={g.nome} total={g.total} marcada={marcadas[g.chave] !== undefined}
             onMarcar={(sim) => marcar(g.chave, sim)} quantidade={marcadas[g.chave] ?? ""} onQuantidade={(v) => setMarcadas((m) => ({ ...m, [g.chave]: v }))} />
         ))}
         <Resumo rotulo="Baixa" testId="morte-resumo">{total} cab</Resumo>
-      </section>
+      </CartaoSimples>
       <CardObservacoes value={observacoes} onChange={setObservacoes} />
       <LancLoteRodape onCancelar={onCancel} textoAcao="Registrar Mortes" enviando={enviando} textoEnviando="Registrando…" />
     </LancLoteForm>

@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import "@/styles/mk-detalhes-pasto.css";
 import "@/styles/mk-dp-casca-v13.css";
+import { textoDeLinha } from "@/components/cadastro/base1/B1MenuDeEscolha";
 
 /*
  * Peças visuais do Detalhes do Lote v12 (D-PROD-218). Puras: só props, sem
@@ -650,6 +651,8 @@ export function Item({
   className,
 }) {
   const toque = typeof onClick === "function";
+  // Modelo Base1: o nome que vem do cadastro em maiúsculas aparece em escrita normal (códigos com número ficam).
+  const tituloNormal = typeof titulo === "string" ? textoDeLinha(titulo) : titulo;
   const conteudo = (
     <>
       {imagem ? (
@@ -660,7 +663,7 @@ export function Item({
       <span className="mk-dp-item__txt">
         <span className="mk-dp-item__tit">
           {cor ? <span className="mk-dp-quad" style={{ background: cor }} aria-hidden="true" /> : null}
-          <span className="mk-dp-item__nome">{textoAutomatico ? <TextoDeslizante permitirFoco={!toque}>{titulo}</TextoDeslizante> : titulo}</span>
+          <span className="mk-dp-item__nome">{textoAutomatico ? <TextoDeslizante permitirFoco={!toque}>{tituloNormal}</TextoDeslizante> : tituloNormal}</span>
         </span>
         {meta ? <span className="mk-dp-item__meta">{textoAutomatico ? <TextoDeslizante permitirFoco={!toque}>{meta}</TextoDeslizante> : meta}</span> : null}
         {sub ? <span className="mk-dp-item__sub">{sub}</span> : null}

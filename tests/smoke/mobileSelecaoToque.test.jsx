@@ -1,6 +1,9 @@
 /**
  * Seleção no celular: tocar numa opção da folha de baixo precisa escolher a
  * opção (bug: a folha fechava no pointerdown e a escolha se perdia).
+ *
+ * D-PROD-593: no celular o campo abre primeiro o menu colado nele; "Pesquisar" troca o menu pela lista em folha.
+ * O toque (pointerdown, pointerup e click separados) tem que escolher nos dois: no menu e na folha.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act, cleanup } from '@testing-library/react';
@@ -55,10 +58,21 @@ describe('Seleção no celular — tocar na opção escolhe', () => {
         placeholder="BUSCAR SETOR..."
       />,
     );
-    await tocar(screen.getByPlaceholderText('BUSCAR SETOR...'));
-    await tocar(await screen.findByRole('option', { name: 'Setor Sul' }));
+    // no celular o campo vazio diz "Selecionar" (o exemplo próprio do campo não aparece)
+    const campo = screen.getByRole('combobox');
+    expect(campo.textContent).toBe('Selecionar');
+    // no menu
+    await tocar(campo);
+    await tocar(await screen.findByRole('menuitemradio', { name: 'Setor Sul' }));
     expect(onChange).toHaveBeenCalledWith('b');
-    expect(screen.queryByRole('option', { name: 'Setor Sul' })).toBeNull();
+    expect(screen.queryByRole('menu')).toBeNull();
+    // na folha ("Pesquisar")
+    onChange.mockClear();
+    await tocar(campo);
+    await tocar(screen.getByRole('button', { name: 'Pesquisar' }));
+    await tocar(await screen.findByRole('option', { name: 'Setor Norte' }));
+    expect(onChange).toHaveBeenCalledWith('a');
+    expect(screen.queryByRole('option', { name: 'Setor Norte' })).toBeNull();
   });
 
   it('SEL2 — B1Select (selects nativos dos cadastros)', async () => {
@@ -73,7 +87,7 @@ describe('Seleção no celular — tocar na opção escolhe', () => {
     );
     await tocar(screen.getByRole('combobox', { name: 'Tipo de Uso' }));
     // D-PROD-535: lista curta, presa ao campo.
-    await tocar(await screen.findByRole('menuitemradio', { name: 'REVENDA' }));
+    await tocar(await screen.findByRole('menuitemradio', { name: /^REVENDA$/i }));
     expect(onChange).toHaveBeenCalled();
     expect(onChange.mock.calls[0][0].target.value).toBe('revenda');
   });
@@ -90,7 +104,15 @@ describe('Seleção no celular — tocar na opção escolhe', () => {
       />,
     );
     await tocar(screen.getByRole('combobox', { name: 'Sexo' }));
-    await tocar(await screen.findByRole('option', { name: 'Macho' }));
+    await tocar(await screen.findByRole('menuitemradio', { name: 'Macho' }));
     expect(onChange).toHaveBeenCalledWith('m');
+    expect(screen.queryByRole('menu')).toBeNull();
+    // na folha ("Pesquisar")
+    onChange.mockClear();
+    await tocar(screen.getByRole('combobox', { name: 'Sexo' }));
+    await tocar(screen.getByRole('button', { name: 'Pesquisar' }));
+    await tocar(await screen.findByRole('option', { name: 'Fêmea' }));
+    expect(onChange).toHaveBeenCalledWith('f');
+    expect(screen.queryByRole('option', { name: 'Fêmea' })).toBeNull();
   });
 });

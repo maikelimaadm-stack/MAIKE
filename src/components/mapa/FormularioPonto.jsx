@@ -53,6 +53,9 @@ import { gravarPontoNovo } from "@/services/pontosEmLoteService";
 import { useTiposDePonto } from "./useTiposDePonto";
 import { invalidarCachesDoMapa } from "./invalidarCachesMapa";
 import { DENSIDADE_BASE1 } from "@/components/cadastro/base1/B1Field";
+import B1MultiSelecao from "@/components/cadastro/base1/B1MultiSelecao";
+import { B1LinhaAcao } from "@/components/cadastro/base1/B1Linha";
+import { useCelular } from "@/components/common/MobileSheet";
 
 /** Campo flutuante Base1 (rótulo dentro) — D-PROD-88. */
 const FL = LancField;
@@ -129,6 +132,7 @@ export default function FormularioPonto({
    */
   escolhaNoMapa = null,
 }) {
+  const celular = useCelular();
   const empresaSelecionadaId = useEmpresaSelecionadaId();
   const queryClient = useQueryClient();
   const registro = layout === "registro";
@@ -638,7 +642,7 @@ export default function FormularioPonto({
 
         {ehCocho &&
             <div className="mk-mapa-form__secao space-y-3 border-t pt-3">
-            <div className="text-xs font-semibold text-[var(--ds-texto)]">Dados do Cocho</div>
+            <div className={celular ? "b1l-secao b1l-secao--dentro" : "text-xs font-semibold text-[var(--ds-texto)]"}>Dados do Cocho</div>
 
             <div className="mk-mapa-form__grid grid grid-cols-1 lg:grid-cols-2 gap-3">
               <FL label="Setor" required>
@@ -654,37 +658,54 @@ export default function FormularioPonto({
                   </SelectContent>
                 </Select>
               </FL>
-              <div className="space-y-1 lg:col-span-2">
-                <Label className="text-xs">Pastos do cocho *</Label>
-                <div className="rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] p-3 space-y-2">
-                  <div className="flex items-center justify-end gap-2 flex-wrap">
-                    <Button type="button" variant="outline" size="sm" className="h-7 text-xs" data-testid="ponto-selecionar-pastos" onClick={() => selecionarNoMapa("areas")}>{rotuloSelecionar("areas")}</Button>
-                  </div>
-                  <div className="flex flex-col gap-1.5 max-h-48 overflow-y-auto pr-1">
-                    {areasDoSetor.map((area) => {
-                        const checked = formData.area_vinculada_ids?.includes(area.id);
-                        const nomeArea = area.nome || area.area_vinculada_nome || `ÁREA ${area.numero_area || ''}`.trim();
-                        const descricaoMapa = [area.numero_area ? `MAPA ${area.numero_area}` : null, area.setor_nome || null].filter(Boolean).join(" • ");
-                        return (
-                          <label key={area.id} className="flex items-start gap-2 py-1 text-xs cursor-pointer group">
-                          <Checkbox checked={checked} onCheckedChange={(value) => toggleAreaVinculada(area.id, Boolean(value))} className="mt-0.5" />
-                          <span className="flex flex-col leading-tight">
-                            <span className="font-medium text-[var(--ds-texto)] group-hover:text-[var(--ds-acento-texto)] transition-colors">{nomeArea}</span>
+              {celular ? (
+                // MODELO BASE1 DO CELULAR: marcar vários é a linha de escolha com caixas; "Selecionar no mapa" é a linha de ação.
+                <>
+                  <FL label="Pastos do cocho" required>
+                    <B1MultiSelecao
+                      rotulo="Pastos do cocho"
+                      opcoes={areasDoSetor.map((area) => ({ value: area.id, label: area.nome || area.area_vinculada_nome || `ÁREA ${area.numero_area || ""}`.trim() }))}
+                      valor={Array.isArray(formData.area_vinculada_ids) ? formData.area_vinculada_ids : []}
+                      onChange={(proximos) => {
+                        setSelecionouAreasManualmente(true);
+                        setFormData((prev) => ({ ...prev, area_vinculada_ids: proximos, area_vinculada_id: proximos[0] || "" }));
+                      }}
+                      placeholder="Escolher"
+                    />
+                  </FL>
+                  <B1LinhaAcao rotulo={rotuloSelecionar("areas")} aoTocar={() => selecionarNoMapa("areas")} semIcone testId="ponto-selecionar-pastos" />
+                </>
+              ) : (
+                <div className="space-y-1 lg:col-span-2">
+                  <Label className="text-xs">Pastos do cocho *</Label>
+                  <div className="rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] p-3 space-y-2">
+                    <div className="flex items-center justify-end gap-2 flex-wrap">
+                      <Button type="button" variant="outline" size="sm" className="h-7 text-xs" data-testid="ponto-selecionar-pastos" onClick={() => selecionarNoMapa("areas")}>{rotuloSelecionar("areas")}</Button>
+                    </div>
+                    <div className="flex flex-col gap-1.5 max-h-48 overflow-y-auto pr-1">
+                      {areasDoSetor.map((area) => {
+                          const checked = formData.area_vinculada_ids?.includes(area.id);
+                          const nomeArea = area.nome || area.area_vinculada_nome || `ÁREA ${area.numero_area || ''}`.trim();
+                          const descricaoMapa = [area.numero_area ? `MAPA ${area.numero_area}` : null, area.setor_nome || null].filter(Boolean).join(" • ");
+                          return (
+                            <label key={area.id} className="flex items-start gap-2 py-1 text-xs cursor-pointer group">
+                            <Checkbox checked={checked} onCheckedChange={(value) => toggleAreaVinculada(area.id, Boolean(value))} className="mt-0.5" />
+                            <span className="flex flex-col leading-tight">
+                              <span className="font-medium text-[var(--ds-texto)] group-hover:text-[var(--ds-acento-texto)] transition-colors">{nomeArea}</span>
                             
-                          </span>
-                        </label>);
+                            </span>
+                          </label>);
 
-                      })}
+                        })}
+                    </div>
                   </div>
                 </div>
-              </div>
+              )}
 
-              <div className="space-y-1 lg:col-span-2">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <Label className="text-xs">Depósito de onde sai o produto *</Label>
-                  <Button type="button" variant="outline" size="sm" className="h-7 text-xs" data-testid="ponto-selecionar-deposito" onClick={() => selecionarNoMapa("deposito")}>{rotuloSelecionar("deposito")}</Button>
-                </div>
-                <div className="rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)]">
+              {celular ? (
+                // MODELO BASE1 DO CELULAR: o depósito é uma linha de escolha; "Selecionar no mapa" é a linha de ação.
+                <>
+                  <FL label="Depósito de onde sai o produto" required>
                   <Select value={formData.deposito_origem_id || "__none__"} onValueChange={(value) => setFormData((prev) => ({ ...prev, deposito_origem_id: value === "__none__" ? "" : value }))}>
                     <SelectTrigger className="h-7 text-xs border-0 shadow-none focus:ring-0 bg-transparent"><SelectValue placeholder="Selecione o depósito" /></SelectTrigger>
                     <SelectContent>
@@ -692,9 +713,27 @@ export default function FormularioPonto({
                       {depositosDisponiveis.map((deposito) => <SelectItem key={deposito.id} value={deposito.id}>{deposito.nome_ponto}</SelectItem>)}
                     </SelectContent>
                   </Select>
-                </div>
+                  </FL>
+                  <B1LinhaAcao rotulo={rotuloSelecionar("deposito")} aoTocar={() => selecionarNoMapa("deposito")} semIcone testId="ponto-selecionar-deposito" />
+                </>
+              ) : (
+                <div className="space-y-1 lg:col-span-2">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <Label className="text-xs">Depósito de onde sai o produto *</Label>
+                    <Button type="button" variant="outline" size="sm" className="h-7 text-xs" data-testid="ponto-selecionar-deposito" onClick={() => selecionarNoMapa("deposito")}>{rotuloSelecionar("deposito")}</Button>
+                  </div>
+                  <div className="rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)]">
+                    <Select value={formData.deposito_origem_id || "__none__"} onValueChange={(value) => setFormData((prev) => ({ ...prev, deposito_origem_id: value === "__none__" ? "" : value }))}>
+                      <SelectTrigger className="h-7 text-xs border-0 shadow-none focus:ring-0 bg-transparent"><SelectValue placeholder="Selecione o depósito" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__none__">{depositosDisponiveis.length ? "Selecione o depósito" : "Nenhum depósito cadastrado"}</SelectItem>
+                        {depositosDisponiveis.map((deposito) => <SelectItem key={deposito.id} value={deposito.id}>{deposito.nome_ponto}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
 
-              </div>
+                </div>
+              )}
               <FL label="Produto padrão">
                 <ProdutoSuplementacaoSelect value={formData.produto_padrao} onChange={(value) => setFormData((prev) => ({ ...prev, produto_padrao: value }))} />
               </FL>
@@ -720,7 +759,7 @@ export default function FormularioPonto({
 
         {ehBebedouro &&
             <div className="mk-mapa-form__secao space-y-3 border-t pt-3">
-            <div className="text-xs font-semibold text-[var(--ds-texto)]">Dados do Bebedouro</div>
+            <div className={celular ? "b1l-secao b1l-secao--dentro" : "text-xs font-semibold text-[var(--ds-texto)]"}>Dados do Bebedouro</div>
             <div className="mk-mapa-form__grid grid grid-cols-1 lg:grid-cols-2 gap-3">
               <FL label="Setor" required>
                 <Select value={formData.setor_id || '__none__'} onValueChange={(value) => {
@@ -735,26 +774,45 @@ export default function FormularioPonto({
                   </SelectContent>
                 </Select>
               </FL>
-              <div className="space-y-1 lg:col-span-2">
-                <Label className="text-xs">Pastos do bebedouro *</Label>
-                <div className="rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] p-3 space-y-2">
-                  <div className="flex items-center justify-end gap-2 flex-wrap">
-                    <Button type="button" variant="outline" size="sm" className="h-7 text-xs" data-testid="ponto-selecionar-pastos" onClick={() => selecionarNoMapa("areas")}>{rotuloSelecionar("areas")}</Button>
-                  </div>
-                  <div className="flex flex-col gap-1.5 max-h-48 overflow-y-auto pr-1">
-                    {areasDoSetor.map((area) => {
-                      const checked = formData.area_vinculada_ids?.includes(area.id);
-                      const nomeArea = area.nome || area.area_vinculada_nome || `ÁREA ${area.numero_area || ''}`.trim();
-                      return (
-                        <label key={area.id} className="flex items-start gap-2 py-1 text-xs cursor-pointer group">
-                          <Checkbox checked={checked} onCheckedChange={(value) => toggleAreaVinculada(area.id, Boolean(value))} className="mt-0.5" />
-                          <span className="font-medium text-[var(--ds-texto)] group-hover:text-[var(--ds-acento-texto)] transition-colors">{nomeArea}</span>
-                        </label>
-                      );
-                    })}
+              {celular ? (
+                // MODELO BASE1 DO CELULAR: marcar vários é a linha de escolha com caixas; "Selecionar no mapa" é a linha de ação.
+                <>
+                  <FL label="Pastos do bebedouro" required>
+                    <B1MultiSelecao
+                      rotulo="Pastos do bebedouro"
+                      opcoes={areasDoSetor.map((area) => ({ value: area.id, label: area.nome || area.area_vinculada_nome || `ÁREA ${area.numero_area || ""}`.trim() }))}
+                      valor={Array.isArray(formData.area_vinculada_ids) ? formData.area_vinculada_ids : []}
+                      onChange={(proximos) => {
+                        setSelecionouAreasManualmente(true);
+                        setFormData((prev) => ({ ...prev, area_vinculada_ids: proximos, area_vinculada_id: proximos[0] || "" }));
+                      }}
+                      placeholder="Escolher"
+                    />
+                  </FL>
+                  <B1LinhaAcao rotulo={rotuloSelecionar("areas")} aoTocar={() => selecionarNoMapa("areas")} semIcone testId="ponto-selecionar-pastos" />
+                </>
+              ) : (
+                <div className="space-y-1 lg:col-span-2">
+                  <Label className="text-xs">Pastos do bebedouro *</Label>
+                  <div className="rounded-[var(--ds-r-campo)] border border-[var(--ds-borda)] p-3 space-y-2">
+                    <div className="flex items-center justify-end gap-2 flex-wrap">
+                      <Button type="button" variant="outline" size="sm" className="h-7 text-xs" data-testid="ponto-selecionar-pastos" onClick={() => selecionarNoMapa("areas")}>{rotuloSelecionar("areas")}</Button>
+                    </div>
+                    <div className="flex flex-col gap-1.5 max-h-48 overflow-y-auto pr-1">
+                      {areasDoSetor.map((area) => {
+                        const checked = formData.area_vinculada_ids?.includes(area.id);
+                        const nomeArea = area.nome || area.area_vinculada_nome || `ÁREA ${area.numero_area || ''}`.trim();
+                        return (
+                          <label key={area.id} className="flex items-start gap-2 py-1 text-xs cursor-pointer group">
+                            <Checkbox checked={checked} onCheckedChange={(value) => toggleAreaVinculada(area.id, Boolean(value))} className="mt-0.5" />
+                            <span className="font-medium text-[var(--ds-texto)] group-hover:text-[var(--ds-acento-texto)] transition-colors">{nomeArea}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
-              </div>
+              )}
               <FL label="Tipo do bebedouro" required>
                 <Select value={formData.tipo_bebedouro} onValueChange={(value) => setFormData((prev) => ({ ...prev, tipo_bebedouro: value }))}>
                   <SelectTrigger className="h-7 text-xs border-0 shadow-none focus:ring-0 bg-transparent"><SelectValue placeholder="Selecione" /></SelectTrigger>

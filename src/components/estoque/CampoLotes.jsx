@@ -5,6 +5,7 @@ import { Lock } from "lucide-react";
 import { erroDaEscolha, sugestaoFefo, textoDaQuantidadeDoLote, usaLoteVencidoNaEscolha } from "@/lib/estoqueLotesRegras";
 import { API_ERROR_CODES, getApiErrorMessage, isApiError } from "@/apis/_core/ApiError";
 import "@/styles/lancar-atividade.css";
+import { LinhaItem, Resumo, Nota } from "@/components/lotes/LancLotePadrao";
 
 /** AAAA-MM-DD → dd/mm/aaaa. @param {string} dia */
 const diaBr = (dia) => (/^\d{4}-\d{2}-\d{2}/.test(dia) ? `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}` : dia);
@@ -138,18 +139,18 @@ export default function CampoLotes({ empresaId, produto, localId, quantidade, lo
           {manual ? "Voltar para automático" : "Escolher lotes"}
         </button>
       </div>
-      {isLoading ? <p className="mk-lt__nota">Lendo os lotes…</p> : null}
+      {isLoading ? <Nota>Lendo os lotes…</Nota> : null}
       {semLista ? (
         <>
-          <p className="mk-lt__nota" data-testid={`${testId}-sem-lista`} data-tipo={avisoSemLista(error).tipo}>{avisoSemLista(error).texto}</p>
+          <Nota data-testid={`${testId}-sem-lista`} data-tipo={avisoSemLista(error).tipo}>{avisoSemLista(error).texto}</Nota>
           <button type="button" className="mk-ati__link" disabled={isFetching} onClick={() => { refetch(); }} data-testid={`${testId}-tentar-de-novo`}>
             {isFetching ? "Lendo os lotes…" : "Tentar de novo"}
           </button>
         </>
       ) : null}
-      {!isLoading && !semLista && !lotes.length ? <p className="mk-lt__nota mk-lt__nota--alerta" data-testid={`${testId}-vazio`}>Nenhum lote com saldo neste depósito.</p> : null}
+      {!isLoading && !semLista && !lotes.length ? <Nota alerta data-testid={`${testId}-vazio`}>Nenhum lote com saldo neste depósito.</Nota> : null}
       {mantem ? (
-        <p className="mk-lt__nota" data-testid={`${testId}-mantidos`}>{mantidos}</p>
+        <Nota testId={`${testId}-mantidos`}>{mantidos}</Nota>
       ) : null}
       {!manual && !mantem && lotes.length ? (
         sugestao.fatias.length ? (
@@ -165,44 +166,39 @@ export default function CampoLotes({ empresaId, produto, localId, quantidade, lo
             })}
           </div>
         ) : (
-          <p className="mk-lt__nota" data-testid={`${testId}-sugestao`}>Informe a quantidade para ver de qual lote sai.</p>
+          <Nota testId={`${testId}-sugestao`}>Informe a quantidade para ver de qual lote sai.</Nota>
         )
       ) : null}
       {manual ? (
         <div className="mk-lotes__lista" data-testid={`${testId}-manual`}>
           {lotes.map((l) => (
-            <div key={l.id} className="mk-mv__cat mk-ati__lote">
-              <span className="mk-mv__cat-txt">
-                <span className="mk-mv__cat-nome">{nome(l)}</span>
-                <span className={`mk-ati__lote-venc${l.vencido ? " is-vencido" : ""}`}>{l.data_validade ? `${l.vencido ? "Vencido em" : "Vence"} ${diaBr(l.data_validade)}` : "Sem validade"}</span>
-              </span>
-              <span className="mk-mv__qtd">
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  className="mk-mv__qtd-ed"
-                  value={qtdManual(l.id)}
-                  disabled={desabilitado}
-                  onChange={(e) => mudarQtd(l.id, textoDaQuantidadeDoLote(e.target.value))}
-                  placeholder="0"
-                  aria-label={`Quantidade do lote ${l.lote_fabricante ?? ""}`.trim()}
-                  data-testid={`${testId}-qtd-${l.id}`}
-                />
-                <span className="mk-mv__de">de</span>
-                <span className="mk-mv__qtd-max" aria-readonly="true" aria-label={`saldo do lote ${fmt(l.quantidade_disponivel)} ${unidade}`}>
-                  <Lock size={12} aria-hidden />
-                  {fmt(l.quantidade_disponivel)}
-                </span>
-              </span>
-            </div>
+            <LinhaItem
+              key={l.id}
+              className="mk-ati__lote"
+              nome={nome(l)}
+              sub={l.data_validade ? `${l.vencido ? "Vencido em" : "Vence"} ${diaBr(l.data_validade)}` : "Sem validade"}
+              subClasse={`mk-ati__lote-venc${l.vencido ? " is-vencido" : ""}`}
+              alerta={Boolean(l.vencido)}
+              total={fmt(l.quantidade_disponivel)}
+              totalRotulo={`saldo do lote ${fmt(l.quantidade_disponivel)} ${unidade}`}
+            >
+              <input
+                type="text"
+                inputMode="decimal"
+                className="mk-mv__qtd-ed"
+                value={qtdManual(l.id)}
+                disabled={desabilitado}
+                onChange={(e) => mudarQtd(l.id, textoDaQuantidadeDoLote(e.target.value))}
+                placeholder="0"
+                aria-label={`Quantidade do lote ${l.lote_fabricante ?? ""}`.trim()}
+                data-testid={`${testId}-qtd-${l.id}`}
+              />
+            </LinhaItem>
           ))}
-          <div className="mk-mv__resumo" data-testid={`${testId}-usando`}>
-            <span>Usando</span>
-            <strong>{`${fmt(soma)} de ${fmt(total)} ${unidade}`}</strong>
-          </div>
+          <Resumo rotulo="Usando" testId={`${testId}-usando`}>{`${fmt(soma)} de ${fmt(total)} ${unidade}`}</Resumo>
         </div>
       ) : null}
-      {erro ? <p className="mk-lt__nota mk-lt__nota--alerta" role="alert" data-testid={`${testId}-erro`}>{erro}</p> : null}
+      {erro ? <Nota alerta testId={`${testId}-erro`}>{erro}</Nota> : null}
     </div>
   );
 }

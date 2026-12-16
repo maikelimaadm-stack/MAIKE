@@ -15296,4 +15296,26 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R14/R15/R16:** só servidor; as telas de documentos e anotações vêm depois, com paridade nas quatro plataformas.
 - **Testes:** `backend/tests/conhecimento.test.mjs` (sem banco: validação e o bloco de anotações; PostgreSQL: escrita só do admin com versão e auditoria, visibilidade por empresa, busca em português e por título, isolamento entre tenants, anotação só do dono e limite, ferramenta do assistente com as anotações e sem gravar nada de negócio).
 
-<!-- Próxima decisão: D-PROD-593 -->
+## D-PROD-593 — Modelo Base1 do celular: uma linha, um cartão e uma escolha para toda tela
+
+**Data:** 2026-12-16 · **Tipo:** visual (sem regra de negócio, rota, banco ou migração)
+
+- **Contexto:** no celular cada família de tela (cadastro, lançamento de lote, tarefa, estoque, financeiro) desenhava o campo de um jeito. O dono pediu um modelo só ("o que mudar no modelo muda em todas"), mandou o padrão de medidas e cores e pediu para igualar ao aparelho (print do iPhone medido).
+- **Decisão (1 — peças únicas):** toda linha de formulário do celular é `B1Linha`; todo cartão é `.b1l-grupo` ou a grade do motor marcada pela linha (`src/lib/base1/lugarDaLinha.js`); toda escolha abre por `B1Escolha` (menu colado na linha + lista em folha com pesquisa). Medidas, cores e textos num lugar só: `src/lib/base1/modeloMobile.js`, espelhado nas variáveis `--b1l-*` de `src/styles/base1-modelo-linhas.css` (o teste confere os dois lados).
+- **Decisão (2 — o padrão):** letra do aparelho 17/22; tela a 16 px; cartão branco de canto 25; 35 px entre cartões; linha de 52 com 14 em cima e embaixo; nome preto (30% a 57%, nunca quebra no meio da palavra) e valor cinza, os dois quebrando sem reticências; setinha › de 7 × 12 na margem da linha, 12 px depois do valor; botões redondos do topo (44 × 44) a 16 px da borda; interruptor 62 × 28; ações em azul; erro em vermelho com símbolo.
+- **Decisão (3 — campo vazio):** "Digitar", "Selecionar" (escolha, data e hora), "0,00" (decimal) ou "Adicionar" (foto). O exemplo próprio de cada campo não aparece; número de exemplo em cinza passaria por valor preenchido.
+- **Decisão (4 — limpar):** não existe ✕ na linha. O campo opcional que já tem valor traz "Limpar seleção" como primeira opção do menu e da lista (no menu e na lista do sistema também). Campo obrigatório não limpa (a linha avisa a escolha pelo `ContextoDaLinha`).
+- **Decisão (5 — unidade):** no número decimal, a unidade no fim do nome ("Peso médio (kg)") sai do nome e fica ao lado do valor ("0,00 kg"), pela própria linha (`src/lib/base1/unidadeDoCampo.js`). Dinheiro e contagem inteira ("(R$)", "(dias)") ficam no nome. A linha de item diz a unidade (`unidade="kg"`).
+- **Decisão (6 — Observações):** texto longo com "Recolher" à direita do nome; recolhido mostra a contagem e "Expandir". Cresce sozinho (mínimo 74 px), com contador quando há limite. É o último campo do cartão; no novo movimento de estoque vai para um cartão só dele no fim (como já era na transferência). Nos lançamentos de lote e na pesagem deixa de ser caixa de uma linha.
+- **Decisão (7 — foto):** `B1LinhaFoto`: "Fotos" + "Adicionar", que pergunta "Tirar foto" ou "Escolher da galeria" no menu do modelo.
+- **Decisão (8 — pesquisa):** não liga para acento nem maiúscula (`src/lib/base1/pesquisaDoModelo.js`); sem resultado diz "Nenhum resultado".
+- **Fora desta decisão:** as telas de Atividades (lista do pasto, lançar atividade, máquinas do serviço, diário e operador) continuam no desenho de antes: as funções novas delas dependem de rotas e tabelas que ainda não existem e vão em missão de configuração própria. Tema escuro, tablet e computador não foram redesenhados (no computador as telas seguem como eram). No novo movimento de estoque, o cabeçalho do produto, "Duplicar" e "Adicionar produto" da tabela da entrada (D-PROD-582) seguem com o desenho próprio dela.
+- **R13:** nenhum nome de outro aplicativo; as medidas vieram do padrão do dono e do print do aparelho dele.
+- **R14/R15:** o modelo é o mesmo no site no celular, no Android e no iPhone; nada pergunta pela plataforma fora dos arquivos da lista (o gate passa).
+- **R16:** no app do iPhone a escolha continua sendo o menu e a lista do sistema (pontes `menuDoSistema` e `listaDoSistema`), agora com a opção de limpar; a chave, a data e a hora seguem as do sistema. Na foto, com o menu do sistema ligado, quem pergunta de onde vem a foto é o próprio seletor de arquivo do sistema (abre no mesmo toque). **Não precisa de build novo do iOS:** só mudou o que roda dentro do pacote da página.
+- **R17:** setinha, alerta e "+" vêm de `iconesDoSistema.js`.
+- **Testes:** `tests/smoke/modeloMobileBase1.test.js` (medidas e cores iguais na configuração e no CSS, setinha, topo, unidade) e `tests/smoke/b1LinhaModeloUnico.test.jsx` (linha, espelho, limpar por dentro da lista, unidade, Recolher, data vazia). Guia: `docs/engineering/MODELO-LINHAS-BASE1.md`.
+- **Numeração:** a `main` (`2f74dd9`) já usou D-PROD-588 a 592 (MAK IA e etiquetas); esta é a **D-PROD-593** e o marcador passa a D-PROD-594. Relatório: `docs/engineering/MODELO-BASE1-CELULAR-D593-REPORT.md`.
+- **Fechamento:** o menu do modelo fecha só ele no Esc (ouve na captura), põe o foco na escolhida, anda com as setas e devolve o foco ao campo; no iPhone, "Pesquisar" abre a lista do sistema com pesquisa; o CSS novo usa só os tokens do sistema de design.
+
+<!-- Próxima decisão: D-PROD-594 -->

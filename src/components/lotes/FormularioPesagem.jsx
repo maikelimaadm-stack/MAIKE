@@ -6,7 +6,9 @@ import ToggleSwitch from "@/components/common/ToggleSwitch";
 import LancField from "@/components/cadastro/base1/LancField";
 import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
 import { notifyWarning } from "@/lib/maikeNotify";
-import { agruparPorCategoria, minDataDosLotes } from "@/components/lotes/LancLotePadrao";
+import { agruparPorCategoria, minDataDosLotes, CartaoSimples, LinhaItem, LinhaChave, Resumo } from "@/components/lotes/LancLotePadrao";
+import { textoDeLinha } from "@/components/cadastro/base1/B1MenuDeEscolha";
+import { B1CaixaDeObservacao } from "@/components/cadastro/base1/B1Linha";
 
 /** Campo flutuante Base1 (rótulo dentro) — D-PROD-88. */
 const FL = LancField;
@@ -77,54 +79,53 @@ export default function FormularioPesagem({ lote, onSubmit, onCancel }) {
 
   return (
     <LancLoteForm onSubmit={handleSubmit}>
-      <section className="mk-mv__card">
+      <CartaoSimples>
         <div className="mk-mv__data">
           <FL label="Data da Pesagem" required>
             <B1DatePicker value={data} onChange={setData} min={minDataDosLotes(Array.isArray(lote) ? lote : [lote])} max={hoje} className={LL_CTL} required />
           </FL>
         </div>
-        <label className="mk-pes__todos">
-          <span>Mesmo peso para todos?</span>
+        <LinhaChave rotulo="Mesmo peso para todos?" classeNoComputador="mk-pes__todos">
           <ToggleSwitch ariaLabel="Mesmo peso para todos?" checked={mesmoPeso} onChange={setMesmoPeso} />
-        </label>
-      </section>
+        </LinhaChave>
+      </CartaoSimples>
 
       {mesmoPeso && (
-        <section className="mk-mv__card">
+        <CartaoSimples>
           <FL label="Peso para todos (kg)" required>
             <Input type="number" inputMode="decimal" step="0.1" value={pesoGeral} onChange={(e) => setPesoGeral(e.target.value)} className={LL_CTL} placeholder="0" />
           </FL>
-        </section>
+        </CartaoSimples>
       )}
 
-      <section className="mk-mv__card mk-mv__cats" data-testid="pes-categorias">
-        <div className="mk-mv__card-tit">Categorias</div>
+      <CartaoSimples titulo="Categorias" className="mk-mv__cats" data-testid="pes-categorias">
         {linhas.map((linha) => (
-          <div key={linha.chave} className="mk-mv__cat" data-testid="pes-linha">
-            <span className="mk-mv__cat-txt">
-              <span className="mk-mv__cat-nome">{linha.titulo}</span>
-              <span className="mk-mv__cat-sub mk-pes__sub">
-                {linha.cabecas} cab{linha.pesoAtual > 0 ? ` · atual ${linha.pesoAtual} kg` : ""}
-              </span>
-            </span>
-            {mesmoPeso ? (
-              <span className="mk-mv__cat-total">{numero(pesoGeral) ?? "—"} kg</span>
-            ) : (
+          <LinhaItem
+            key={linha.chave}
+            testId="pes-linha"
+            nome={linha.titulo}
+            sub={`${linha.cabecas} cab${linha.pesoAtual > 0 ? ` · atual ${linha.pesoAtual} kg` : ""}`}
+            subClasse="mk-mv__cat-sub mk-pes__sub"
+            valor={mesmoPeso ? `${numero(pesoGeral) ?? "—"} kg` : undefined}
+            unidade="kg"
+          >
+            {mesmoPeso ? undefined : (
               <input type="number" inputMode="decimal" step="0.1" min="0" aria-label={`Peso de ${linha.titulo}`} className="mk-mv__qtd-ed" placeholder={linha.pesoAtual > 0 ? String(linha.pesoAtual) : "kg"}
                 value={pesos[linha.chave] ?? ""} onChange={(e) => setPesos((p) => ({ ...p, [linha.chave]: e.target.value }))} />
             )}
-          </div>
+          </LinhaItem>
         ))}
         {ganhoMedio !== null && (
-          <div className="mk-mv__resumo" data-testid="pes-resumo"><span>Ganho médio</span><strong>{ganhoMedio >= 0 ? "+" : ""}{(Math.round(ganhoMedio * 10) / 10).toLocaleString("pt-BR")} kg</strong></div>
+          <Resumo rotulo="Ganho médio" testId="pes-resumo">{ganhoMedio >= 0 ? "+" : ""}{(Math.round(ganhoMedio * 10) / 10).toLocaleString("pt-BR")} kg</Resumo>
         )}
-      </section>
+      </CartaoSimples>
 
-      <section className="mk-mv__card">
+      <CartaoSimples>
         <FL label="Observações">
-          <Input value={observacoes} onChange={(e) => setObservacoes(e.target.value)} className={LL_CTL} placeholder="Opcional" />
+          {/* Celular: o texto longo do modelo; computador: a caixa de uma linha de sempre. */}
+          <B1CaixaDeObservacao value={observacoes} onChange={setObservacoes} aria-label="Observações" noComputador={<Input value={observacoes} onChange={(e) => setObservacoes(e.target.value)} className={LL_CTL} placeholder="Opcional" />} />
         </FL>
-      </section>
+      </CartaoSimples>
 
       <LancLoteRodape onCancelar={onCancel} cancelarDesabilitado={saving} textoAcao="Registrar Pesagens" textoEnviando="Salvando..." enviando={saving} />
     </LancLoteForm>

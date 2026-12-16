@@ -11,6 +11,7 @@ import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { notifyWarning } from "@/lib/maikeNotify";
 import { toast } from "sonner";
 
+import { B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
 export const FORMULARIO_EMPRESA_ID = "formulario-empresa-base1";
 
 const ESTADOS = [
@@ -222,7 +223,7 @@ export default function FormularioEmpresa({
           type="text"
           value={formData.apelido}
           onChange={(e) => handleChange("apelido", e.target.value)}
-          placeholder="FAZENDA PALMITAL"
+          placeholder="Fazenda Palmital"
           className={`${B1_FIELD_CTL_CLS} uppercase`}
           readOnly={readOnly}
         />
@@ -240,7 +241,7 @@ export default function FormularioEmpresa({
           type="text"
           value={formData.nome}
           onChange={(e) => handleChange("nome", e.target.value)}
-          placeholder="NOME COMPLETO"
+          placeholder="Nome completo"
           className={`${B1_FIELD_CTL_CLS} uppercase`}
           readOnly={readOnly}
         />
@@ -380,7 +381,7 @@ export default function FormularioEmpresa({
           type="text"
           value={formData.endereco}
           onChange={(e) => handleChange("endereco", e.target.value)}
-          placeholder="RUA, NÚMERO, BAIRRO"
+          placeholder="Rua, número, bairro"
           className={`${B1_FIELD_CTL_CLS} uppercase`}
           readOnly={readOnly}
         />
@@ -396,7 +397,7 @@ export default function FormularioEmpresa({
           type="text"
           value={formData.cidade}
           onChange={(e) => handleChange("cidade", e.target.value)}
-          placeholder="CIDADE"
+          placeholder="Cidade"
           className={`${B1_FIELD_CTL_CLS} uppercase`}
           readOnly={readOnly}
         />
@@ -459,10 +460,10 @@ export default function FormularioEmpresa({
           </PillBtn>
         </div>
       ) : null}
-      <p className="col-span-12 text-xs text-[color:var(--ds-texto-2)]">
+      <B1TextoDeApoio classeNoComputador="col-span-12 text-xs text-[color:var(--ds-texto-2)]">
         O fuso define o &quot;hoje&quot; da fazenda: manejos com data posterior a hoje são recusados. Sem fuso, novos manejos ficam bloqueados.
         {isExistingRecord ? " Só o administrador altera; a troca fica registrada." : ""}
-      </p>
+      </B1TextoDeApoio>
     </div>
   );
 
@@ -478,7 +479,7 @@ export default function FormularioEmpresa({
         <textarea
           value={formData.observacoes}
           onChange={(e) => handleChange("observacoes", e.target.value)}
-          placeholder="OBSERVAÇÕES GERAIS…"
+          placeholder="Observações gerais…"
           rows={3}
           className={`${B1_FIELD_CTL_CLS} min-h-[72px] resize-y uppercase`}
           readOnly={readOnly}

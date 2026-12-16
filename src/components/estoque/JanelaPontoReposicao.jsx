@@ -15,6 +15,7 @@ import { depositoValeParaProduto } from "@/lib/depositosDoProduto";
 import { gravarReposicaoEstoque } from "@/services/estoqueConsultaService";
 import { TEXTO_PRODUTO_SEM_DEPOSITO, listarDepositosDaSaida, listarProdutosDaEntrada } from "@/services/estoqueEntradasService";
 
+import { B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
 /** Número gravado ("12.5000") → texto do campo ("12,5"). @param {unknown} v */
 const paraCampo = (v) => {
   if (v === null || v === undefined || v === "") return "";
@@ -164,9 +165,9 @@ export default function JanelaPontoReposicao({ empresaId, alvo, onFechar }) {
           span={6}
           testId="reposicao-maximo"
         />
-        <p className="col-span-12 text-[12px] text-[var(--ds-texto-2)]">
+        <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-texto-2)]">
           Quando o saldo do depósito chega ao ponto, o produto aparece pedindo reposição, com quanto repor até o máximo (sem máximo, até o ponto).
-        </p>
+        </B1TextoDeApoio>
         {erro ? (
           <div className="col-span-12" role="alert" data-testid="reposicao-erro">
             <AvisoGestao>{erro}</AvisoGestao>

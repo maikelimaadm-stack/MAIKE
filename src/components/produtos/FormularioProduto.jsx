@@ -13,6 +13,7 @@ import CadastroFormActions from "@/components/cadastro/base1/CadastroFormActions
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 import { notifyWarning } from "@/lib/maikeNotify";
 import B1Select from "@/components/cadastro/base1/B1Select";
+import { B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
 
 export const FORMULARIO_PRODUTO_ID = "formulario-produto-base1";
 
@@ -330,9 +331,9 @@ export default function FormularioProduto({
             return (
               <div className="mg-b1-form-grid w-full min-h-0">
                 {estoqueEmOutraUnidade ? (
-                  <p className="col-span-12 rounded px-2 py-1 text-[11px] text-[var(--ds-aviso-texto)] bg-[var(--ds-aviso-fundo)]" role="status" data-testid="aviso-estoque-outra-unidade">
+                  <B1TextoDeApoio classeNoComputador="col-span-12 rounded px-2 py-1 text-[11px] text-[var(--ds-aviso-texto)] bg-[var(--ds-aviso-fundo)]" role="status" data-testid="aviso-estoque-outra-unidade">
                     O estoque deste produto está em {unidadeEstoque}. Trocar a Unidade de Medida troca a unidade de estoque, o que só é possível sem estoque, lotes, movimentos ou lançamentos.
-                  </p>
+                  </B1TextoDeApoio>
                 ) : null}
 
                 {/* D-PROD-161/284: o estoque atual é só leitura (cache do motor físico), na unidade de estoque. */}
@@ -490,7 +491,7 @@ export default function FormularioProduto({
             onChange={(e) => handleChange("tipo_uso", e.target.value)}
             className={B1_FIELD_CTL_CLS}
           >
-            <option value="">SELECIONE</option>
+            <option value="">Selecione</option>
             {TIPOS_USO.map((t) => (
               <option key={t} value={t}>
                 {t.toUpperCase()}
@@ -505,7 +506,8 @@ export default function FormularioProduto({
         <input
           type="text"
           readOnly
-          value={initialData?.codigo_interno || initialData?.numero_produto || "AUTOMÁTICO"}
+          value={initialData?.codigo_interno || initialData?.numero_produto || ""}
+          placeholder="Automático"
           className={`${B1_FIELD_CTL_CLS} uppercase`}
           data-testid="produto-codigo-interno"
         />
@@ -605,13 +607,9 @@ export default function FormularioProduto({
       </B1Field>
 
       {/* D-PROD-161: o cadastro não lança estoque; o saldo é do motor físico. */}
-      <p
-        role="note"
-        data-testid="aviso-estoque-cadastro"
-        className="col-span-12 rounded px-2 py-1 text-xs text-[var(--ds-texto-2)] bg-[var(--ds-superficie-2)]"
-      >
+      <B1TextoDeApoio role="note" data-testid="aviso-estoque-cadastro" classeNoComputador="col-span-12 rounded px-2 py-1 text-xs text-[var(--ds-texto-2)] bg-[var(--ds-superficie-2)]">
         {AVISO_ESTOQUE_CADASTRO}
-      </p>
+      </B1TextoDeApoio>
 
       <B1Field label="Descrição" span={12} hasValue={Boolean(formData.descricao?.trim())} locked={readOnly} disabled={locked}>
         <textarea

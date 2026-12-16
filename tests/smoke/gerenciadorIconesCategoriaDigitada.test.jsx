@@ -34,7 +34,7 @@ vi.mock("@/services/configuracaoIconeService", async (importOriginal) => ({
 }));
 vi.mock("@/services/arquivoService", () => ({ enviarArquivo: vi.fn(async () => "https://arquivos.exemplo/icone.png") }));
 
-const CAMPO_TEXTO = "OU DIGITE UMA NOVA CATEGORIA";
+const CAMPO_TEXTO = "Ou digite uma nova categoria";
 const PLACEHOLDER_SELECT = "Selecione a categoria";
 /** Ícone já salvo com categoria própria (fora das sugestões). */
 const MEU_PONTO = { id: "i-meu-ponto", tipo_entidade: "Ponto", categoria: "MEU PONTO", cor_padrao: "#10b981", ativo: true };
@@ -188,7 +188,7 @@ describe("D-PROD-192 — categoria digitada no cadastro de ícone", () => {
 
   it("CAT-05 editar um ícone com categoria própria: o texto alterado fica e é salvo", async () => {
     await montar([MEU_PONTO]);
-    const cartao = /** @type {HTMLElement} */ (screen.getByText("MEU PONTO").closest(".mk-fm__linha"));
+    const cartao = /** @type {HTMLElement} */ (screen.getByText(/^MEU PONTO$/i).closest(".mk-fm__linha"));
     const [editar] = within(cartao).getAllByRole("button");
     await act(async () => {
       fireEvent.click(editar);

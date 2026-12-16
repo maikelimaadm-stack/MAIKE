@@ -82,8 +82,10 @@ describe("R2 — Cartao e Nota", () => {
 describe("R3 — tarefa em quatro cartões", () => {
   it("Tarefa, Local, Responsáveis e prazo, Fotos — nessa ordem", () => {
     const src = ler("src/components/mapa/FormularioTarefaMapa.jsx");
-    const titulos = [...src.matchAll(/<Cartao titulo="([^"]+)"/g)].map((m) => m[1]);
+    // Celular (modelo de linhas, D-PROD-593): o cartão de fotos vai sem título e o nome "Fotos" é o da linha de foto.
+    const titulos = [...src.matchAll(/<Cartao titulo=(?:"([^"]+)"|\{celular \? undefined : "([^"]+)"\})/g)].map((m) => m[1] ?? m[2]);
     expect(titulos).toEqual(["Tarefa", "Local", "Responsáveis e prazo", "Fotos"]);
+    expect(src).toMatch(/<B1LinhaFoto rotulo="Fotos"/);
   });
 });
 
@@ -122,13 +124,13 @@ describe("R5 — setor e pasto da tarefa pela folha do Mover", () => {
     expect(campo.textContent).not.toContain("*");
     fireEvent.click(campo);
     const setor = screen.getByRole("radiogroup", { name: "Setor" });
-    expect(within(setor).getByRole("radio", { name: "SETOR SUL" }).getAttribute("aria-checked")).toBe("true");
-    fireEvent.click(within(setor).getByRole("radio", { name: "SETOR NORTE" }));
+    expect(within(setor).getByRole("radio", { name: /^SETOR SUL$/i }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(within(setor).getByRole("radio", { name: /^SETOR NORTE$/i }));
     const pastos = screen.getByRole("listbox", { name: "Pastos" });
     expect(within(pastos).getAllByRole("option").map((o) => o.textContent)).toEqual(["PASTO 01", "PASTO 02"]);
     fireEvent.change(screen.getByLabelText("Pesquisar pasto"), { target: { value: "02" } });
     // D-PROD-567: com texto, a pesquisa procura em todos os setores e mostra o setor ao lado do nome.
-    fireEvent.click(within(pastos).getByRole("option", { name: "PASTO 02 · SETOR NORTE" }));
+    fireEvent.click(within(pastos).getByRole("option", { name: /^PASTO 02 · SETOR NORTE$/i }));
     expect(onChange).toHaveBeenCalledWith(areas[1]);
   });
 
