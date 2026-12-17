@@ -141,12 +141,17 @@ export const coletarFontes = async (opcoes = {}) => {
         url: rota.url,
         autenticada: onRequest.includes(app.autenticar),
         ganchos_entrada: onRequest.map((f) => (f === app.autenticar ? 'autenticar' : f?.name || 'anonimo')),
-        guardas: pre.map((f) => ({
-          nomes: [...(nomes.get(f) ?? [])].sort(),
-          nomeada: nomes.has(f),
-          so_administrador: f === soAdministrador,
-          funcao: nomes.has(f) ? null : f?.name || null,
-        })),
+        guardas: pre.map((f) => {
+          // D-PROD-604: guarda fora de `GUARDAS`, mas feita por uma fábrica que se descreve, também é legível.
+          const exigencia = autorizacao.descreverGuarda(f);
+          return {
+            nomes: [...(nomes.get(f) ?? [])].sort(),
+            nomeada: nomes.has(f),
+            exigencia: exigencia ? JSON.parse(JSON.stringify(exigencia)) : null,
+            so_administrador: f === soAdministrador,
+            funcao: nomes.has(f) || exigencia ? null : f?.name || null,
+          };
+        }),
         schema: {
           body: copiaDoSchema(schema.body),
           querystring: copiaDoSchema(schema.querystring),

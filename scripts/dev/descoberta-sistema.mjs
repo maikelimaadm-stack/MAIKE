@@ -6,6 +6,7 @@
  *   npm run descoberta:sistema -- --saida=<pasta>      gera noutra pasta
  *   npm run descoberta:sistema -- --comparar=<json>    compara com um inventário anterior (outra revisão)
  *   npm run descoberta:sistema -- --atualizar-base     regrava config/descoberta-contratos-publicados.json
+ *   npm run conhecimento:produto                       regrava o conhecimento do produto (D-PROD-604)
  *
  * Lê o registro de rotas do app num processo isolado: sem banco, sem porta, sem handler, sem dado de cliente.
  * Os artefatos são derivados e determinísticos (sem data/hora); `.descoberta/` fica fora do git.
@@ -19,7 +20,7 @@ const RAIZ = process.cwd();
 const BASE = resolve(RAIZ, 'config/descoberta-contratos-publicados.json');
 const args = process.argv.slice(2);
 const valor = (nome) => args.find((a) => a.startsWith(`--${nome}=`))?.slice(nome.length + 3);
-const desconhecidos = args.filter((a) => !/^--(saida|comparar)=/.test(a) && a !== '--atualizar-base');
+const desconhecidos = args.filter((a) => !/^--(saida|comparar)=/.test(a) && a !== '--atualizar-base' && a !== '--conhecimento');
 if (desconhecidos.length) {
   console.error(`descoberta:sistema — argumento desconhecido: ${desconhecidos.join(' ')}`);
   process.exit(2);
@@ -34,6 +35,12 @@ const { contratosPublicados, regressoes, compararInventarios } = await import('.
 const { renderizarResumo } = await import('../../backend/src/descobertaSistema/resumo.js');
 
 const inventario = montarInventario(await coletarFontes());
+// Depois da coleta: ela prepara o ambiente do app antes de qualquer módulo do servidor carregar.
+const { montarConhecimento, renderizarModulo } = await import('../../backend/src/conhecimentoProduto/montarConhecimento.js');
+const { CATALOGO } = await import('../../backend/src/catalogoSistema/catalogoSistema.js');
+const { TELAS } = await import('../../backend/src/shared/auth/autorizacaoTela.js');
+const { DEFAULT_MENU } = await import('../../src/lib/menuConfig.js');
+const ARQUIVO_CONHECIMENTO = resolve(RAIZ, 'backend/src/conhecimentoProduto/conhecimento.gerado.js');
 const contratos = contratosPublicados(inventario);
 
 if (args.includes('--atualizar-base')) {
@@ -52,6 +59,14 @@ writeFileSync(resolve(saida, 'inventario.json'), `${JSON.stringify(inventario, n
 writeFileSync(resolve(saida, 'contratos.json'), `${JSON.stringify({ ...contratos, regressoes: reg }, null, 2)}\n`);
 writeFileSync(resolve(saida, 'resumo.md'), renderizarResumo(inventario, { comparacao, regressoes: reg }));
 if (comparacao) writeFileSync(resolve(saida, 'comparacao.json'), `${JSON.stringify(comparacao, null, 2)}\n`);
+
+// D-PROD-604: o conhecimento do produto sai do inventário revisado (o gate compara com o arquivo do repositório).
+const conhecimento = renderizarModulo(montarConhecimento({ catalogo: CATALOGO, inventario, menu: DEFAULT_MENU, telas: TELAS }));
+writeFileSync(resolve(saida, 'conhecimento.gerado.js'), conhecimento);
+if (args.includes('--conhecimento')) {
+  writeFileSync(ARQUIVO_CONHECIMENTO, conhecimento);
+  console.log('descoberta:sistema — conhecimento do produto regravado.');
+}
 
 const t = inventario.totais;
 console.log(

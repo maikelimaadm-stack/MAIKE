@@ -45,7 +45,11 @@ const tipoDe = (s) => {
 export const resumirSchema = (schema) => {
   if (!schema || typeof schema !== 'object') return null;
   const formas = schema.oneOf ?? schema.anyOf;
-  if (Array.isArray(formas)) return { formas: formas.map((f) => resumirSchema(f)) };
+  // D-PROD-604: `anyOf` só de `required` sobre as propriedades do próprio objeto não é outra forma de corpo: são
+  // grupos de campos alternativos (ex.: quantidade OU unidade + quantidade_lancamento). Vira `alternativas`.
+  const soObrigatorios = Array.isArray(formas) && schema.properties && formas.every((f) => f && typeof f === 'object'
+    && Object.keys(f).every((k) => k === 'required') && Array.isArray(f.required) && f.required.every((c) => Object.hasOwn(schema.properties, c)));
+  if (Array.isArray(formas) && !soObrigatorios) return { formas: formas.map((f) => resumirSchema(f)) };
   const obrigatorios = new Set(Array.isArray(schema.required) ? schema.required : []);
   const campos = ordenar(
     Object.entries(schema.properties ?? {}).map(([nome, s]) => {
@@ -55,7 +59,7 @@ export const resumirSchema = (schema) => {
     }),
     (c) => c.nome,
   );
-  return { campos };
+  return soObrigatorios ? { campos, alternativas: formas.map((f) => [...f.required].sort()) } : { campos };
 };
 
 /** Parâmetros de caminho (`:id`). */
@@ -114,7 +118,8 @@ export const montarInventario = (fontes) => {
     const guardas = bruta.guardas ?? [];
     const nomesGuarda = unicos(guardas.flatMap((g) => g.nomes ?? []));
     const soAdministrador = guardas.some((g) => g.so_administrador);
-    const guardaPropria = guardas.some((g) => !g.nomeada);
+    const guardaPropria = guardas.some((g) => !g.nomeada && !g.exigencia);
+    const exigencias = guardas.filter((g) => !g.nomeada && g.exigencia).map((g) => g.exigencia);
     const entradas = {
       caminho: paramsDaUrl(bruta.url),
       corpo: resumirSchema(bruta.schema?.body),
@@ -133,7 +138,7 @@ export const montarInventario = (fontes) => {
       entradas,
       saidas: bruta.schema?.response ?? null,
       efeito,
-      permissao: { sessao: Boolean(bruta.autenticada), guardas: nomesGuarda, guarda_propria: guardaPropria, so_administrador: soAdministrador },
+      permissao: { sessao: Boolean(bruta.autenticada), guardas: nomesGuarda, guarda_propria: guardaPropria, ...(exigencias.length ? { exigencias } : {}), so_administrador: soAdministrador },
       eventos: unicos(opsDaRota.flatMap((o) => o.emite ?? [])),
       operacoes: opsDaRota.map((o) => o.id),
       variantes: [],

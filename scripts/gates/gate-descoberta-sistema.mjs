@@ -8,6 +8,8 @@
  * 3. Sem dado sensível: o inventário e o resumo não levam credencial, dado pessoal nem exemplo de produção.
  * 4. Contratos publicados: nenhuma regressão contra `config/descoberta-contratos-publicados.json` e nenhuma
  *    divergência catálogo × registro. A lacuna histórica (negócio sem contrato) só é relatada, nunca reprova.
+ * 5. Conhecimento do produto (D-PROD-604): o arquivo do repositório é o que sai do sistema de agora (mudou o
+ *    catálogo, o menu ou os rótulos sem gerar de novo → reprova, com o comando para corrigir).
  *
  * Precisa do cliente do Prisma gerado (roda depois de `prisma:generate`); não usa banco.
  */
@@ -64,7 +66,14 @@ if (!falhas.length) {
     const achados = procurarDadosSensiveis(texto, { permitidos: [revisao], segredos: [process.env.AUTH_SECRET, process.env.DATABASE_URL].filter(Boolean) });
     for (const x of achados) falhas.push(`sem dado sensível: ${arq} tem ${x.tipo} (${x.trecho})`);
   }
-  console.log(a.stdout.trim().split('\n')[0]);
+  // 5. Conhecimento do produto em dia.
+  const gerado = readFileSync(join(temp, 'a', 'conhecimento.gerado.js'), 'utf8');
+  const noRepositorio = readFileSync(join(RAIZ, 'backend/src/conhecimentoProduto/conhecimento.gerado.js'), 'utf8');
+  if (gerado !== noRepositorio) falhas.push('conhecimento do produto desatualizado: rode `npm run conhecimento:produto` e faça commit do arquivo gerado');
+  for (const x of procurarDadosSensiveis(gerado, { segredos: [process.env.AUTH_SECRET, process.env.DATABASE_URL].filter(Boolean) })) {
+    falhas.push(`sem dado sensível: conhecimento.gerado.js tem ${x.tipo} (${x.trecho})`);
+  }
+  console.log(a.stdout.trim().split('\n').find((l) => l.includes('rotas')) ?? '');
 }
 rmSync(temp, { recursive: true, force: true });
 
@@ -73,4 +82,4 @@ if (falhas.length) {
   for (const f of falhas) console.error(`  - ${f}`);
   process.exit(1);
 }
-console.log('gate:descoberta-sistema — OK (isolada, reprodutível, sem dado sensível, sem regressão de contrato)');
+console.log('gate:descoberta-sistema — OK (isolada, reprodutível, sem dado sensível, sem regressão de contrato, conhecimento em dia)');

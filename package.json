@@ -67,6 +67,7 @@
     "gate:indices": "node scripts/gates/gate-indices.mjs",
     "gate:descoberta-sistema": "node scripts/gates/gate-descoberta-sistema.mjs",
     "descoberta:sistema": "node scripts/dev/descoberta-sistema.mjs",
+    "conhecimento:produto": "node scripts/dev/descoberta-sistema.mjs --conhecimento",
     "gate:types": "node scripts/gates/gate-typecheck-ratchet.mjs",
     "gate:admin-isolation": "node scripts/gates/gate-admin-isolation.mjs",
     "verify:all": "node scripts/gates/verify-all.mjs",
