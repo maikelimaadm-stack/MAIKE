@@ -1,9 +1,11 @@
 /**
- * Modelo Base1 do celular (D-PROD-593) — as telas de ATIVIDADES no modelo: no celular, lançar atividade, as telas de
- * produto, máquina e pessoa, "Onde foi feita", a Nova atividade, a lista e o detalhe das lançadas e o erro de leitura
- * desenham com as peças do modelo (cartão `.b1l-grupo`, linha `B1Linha` marcada com `data-b1-linha`), sem os campos,
- * cartões e linhas antigos (`mk-mv__campo`, `mk-mv__card`, `mk-ati__linha`, `mk-ati__chave`…). No computador o
- * desenho de sempre continua. Dados sintéticos, sem rede.
+ * Modelo Base1 do celular (D-PROD-593) — as telas de ATIVIDADES no modelo: no celular, os campos (escolha, número),
+ * as peças pequenas (serviço, área feita, chave, botões de texto) e o erro de leitura desenham com as peças do modelo
+ * (cartão `.b1l-grupo`, linha `B1Linha` marcada com `data-b1-linha`, linha de ação `.b1l--acao`).
+ *
+ * Modelo das atividades (artefato aprovado): o segmento "Com áreas | Sem áreas", as pílulas dos pastos, a lista e o
+ * detalhe das lançadas e as linhas curtas de produto, máquina e pessoa são os mesmos no celular e no computador.
+ * Dados sintéticos, sem rede.
  */
 import React from "react";
 import { describe, expect, it, vi, afterEach } from "vitest";
@@ -11,6 +13,8 @@ import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 let celular = true;
+// O "Operador responsável" já vem com quem está lançando (a sessão).
+vi.mock("@/lib/AuthContext", async (orig) => ({ ...(await orig()), useAuth: () => ({ user: { id: "u-1", nome: "Ana Lima" } }) }));
 vi.mock("@/components/common/MobileSheet", async (importOriginal) => ({
   ...(await importOriginal()),
   useCelular: () => celular,
@@ -100,20 +104,23 @@ describe("atividades no modelo Base1 do celular — os campos", () => {
 });
 
 describe("atividades no modelo Base1 do celular — as telas dos itens", () => {
-  it("pessoa (editando): cartão do modelo, escolha em linha e 'Tirar do lançamento' como linha de ação vermelha", () => {
+  it("pessoa (editando): a escolha é a linha do modelo no cartão e 'Tirar do lançamento' é a linha de ação vermelha", () => {
     const { container } = render(
       <TelaPessoa rascunho={{ parceiro_id: "", unidade: "HORA", quantidade: "" }} mudar={() => {}} erros={[]} funcionarios={[{ id: "f1", nome: "ANA" }]} adicionando={false} avisoAdicionado={null} onIncluirOutro={() => {}} onTirar={() => {}} />,
     );
-    conferirModelo(container);
-    expect(screen.getByTestId("atividade-tela-pessoa").className).toBe("");
+    expect(screen.getByTestId("atividade-tela-pessoa").className).toBe("mk-ati__corpo");
+    const pessoa = screen.getByTestId("atividade-pessoa");
+    expect(pessoa.hasAttribute("data-b1-linha")).toBe(true);
+    expect(pessoa.closest(".b1l-grupo")).toBeTruthy();
     expect(screen.getByTestId("atividade-pessoa-tirar").className).toContain("b1l--acao");
     expect(screen.getByTestId("atividade-pessoa-tirar").className).toContain("is-erro");
+    expect(container.querySelector(".mk-ati__tirar, .mk-mv__campo")).toBeNull();
   });
 
-  it("máquina (adicionando): o medidor em linhas, as horas trabalhadas só de leitura e 'incluir outra' como linha de ação", () => {
-    const { container } = render(
+  it("máquina (adicionando): o medidor e 'O que esta máquina fez' em linhas, as horas só de leitura e 'incluir outra' como linha de ação", () => {
+    render(
       <TelaMaquina
-        rascunho={{ bem_id: "m1", bem_nome: "TRATOR", implemento_bem_id: "", leitura_inicial: "", leitura_final: "" }}
+        rascunho={{ bem_id: "m1", bem_nome: "TRATOR", implemento_bem_id: "", leitura_inicial: "", leitura_final: "", operador_id: "", area_feita: "" }}
         mudar={() => {}}
         erros={[]}
         maquinas={[{ id: "m1", nome: "TRATOR", medidor_tipo: "HORIMETRO" }]}
@@ -124,34 +131,38 @@ describe("atividades no modelo Base1 do celular — as telas dos itens", () => {
         avisoAdicionado={null}
         onIncluirOutro={() => {}}
         onTirar={() => {}}
+        operadores={[{ id: "f1", rotulo: "JOÃO", detalhe: "Tratorista" }]}
       />,
     );
-    conferirModelo(container);
     expect(screen.getByTestId("atividade-maquina").hasAttribute("data-b1-linha")).toBe(true);
     expect(screen.getByTestId("atividade-horas-trabalhadas").hasAttribute("data-b1-linha")).toBe(true);
+    const particular = screen.getByTestId("atividade-maquina-particular");
+    expect(particular.querySelector('[data-testid="atividade-maquina-operador"]')?.hasAttribute("data-b1-linha")).toBe(true);
+    expect(screen.getByTestId("atividade-maquina-feito").closest("[data-b1-linha]")).toBeTruthy();
     expect(screen.getByTestId("atividade-maquina-incluir-outro").className).toContain("b1l--acao");
   });
 });
 
 describe("atividades no modelo Base1 do celular — onde foi feita", () => {
-  it("'Com áreas | Sem áreas' é a linha de escolha (nunca botões lado a lado) e os pastos são linhas", () => {
-    const { container } = montarOnde({ areaIds: ["a1", "a2"] });
-    conferirModelo(container);
-    expect(screen.getByTestId("atividade-onde").hasAttribute("data-b1-linha")).toBe(true);
-    expect(screen.getAllByTestId("atividade-pasto-pilula")).toHaveLength(2);
-    expect(screen.getByTestId("atividade-add-pasto").className).toContain("b1l--acao");
+  it("o segmento 'Com áreas | Sem áreas' e as pílulas dos pastos são os mesmos do computador", () => {
+    montarOnde({ areaIds: ["a1", "a2"] });
+    const seg = screen.getByTestId("atividade-onde");
+    expect(seg.getAttribute("role")).toBe("radiogroup");
+    expect(seg.className).toBe("mk-ati-sa__seg");
+    expect(screen.getAllByTestId("atividade-pasto-pilula").map((p) => p.className)).toEqual(["mk-ati-sa__pilula", "mk-ati-sa__pilula"]);
+    expect(screen.getByTestId("atividade-add-pasto").textContent).toContain("Pasto");
   });
 
-  it("sem pasto: a linha 'Pastos' com 'Selecionar' abre a folha do modelo (pesquisa, cartão e caixas de marcar)", () => {
+  it("sem pasto: 'Escolha um ou mais pastos.' e '+ Pasto' abre a folha do modelo (pesquisa, cartão e caixas de marcar)", () => {
     montarOnde();
-    const linha = screen.getByTestId("atividade-add-pasto");
-    expect(linha.querySelector(".b1l__val.is-vazio")?.textContent).toBe("Selecionar");
-    fireEvent.click(linha);
+    expect(screen.getByTestId("atividade-pastos-vazio").textContent).toBe("Escolha um ou mais pastos.");
+    fireEvent.click(screen.getByTestId("atividade-add-pasto"));
     const lista = screen.getByTestId("atividade-pastos-lista");
     expect(lista.className).toContain("b1l-grupo");
     expect(lista.querySelectorAll(".b1l--opcao .b1l__caixa")).toHaveLength(2);
     expect(document.querySelector(".b1l-busca")).toBeTruthy();
     expect(document.querySelector(".mk-ati-sa__caixa")).toBeNull();
+    expect(screen.getByTestId("atividade-pastos-pronto").className).toContain("ds-botao--principal");
   });
 });
 
@@ -161,23 +172,27 @@ describe("atividades no modelo Base1 do celular — lançadas", () => {
     { chave: "x2", origem: "avulsa", tipo_nome: "ROÇADA", centro_custo_nome: "OFICINA", data: "2026-11-20", quantidade: 2, medido_em: "HA", produtos: [], maquinas: [], mao_de_obra: [] },
   ];
 
-  it("o filtro é a linha de escolha, cada mês é um cartão e cada lançada é uma linha que abre o detalhe", () => {
+  it("a lista é a mesma do computador: o filtro em chips, um cartão por mês e uma linha por lançada", () => {
     const onAbrir = vi.fn();
-    const { container } = render(<ListaDeLancadas itens={ITENS} filtro="todas" onFiltro={() => {}} onAbrir={onAbrir} comPasto filtros={FILTROS_LANCADAS} onLancar={() => {}} />);
-    conferirModelo(container);
-    expect(screen.getAllByTestId("atividade-mes")).toHaveLength(2);
+    render(<ListaDeLancadas itens={ITENS} filtro="todas" onFiltro={() => {}} onAbrir={onAbrir} comPasto filtros={FILTROS_LANCADAS} onLancar={() => {}} />);
+    expect(screen.getByRole("radiogroup", { name: "Filtro das lançadas" })).toBeTruthy();
+    const meses = screen.getAllByTestId("atividade-mes");
+    expect(meses).toHaveLength(2);
+    expect(meses[0].className).toBe("mk-mv__card");
     const linhas = screen.getAllByTestId("atividade-lancada");
-    expect(linhas[0].textContent).toContain("Pasto 1");
-    expect(linhas[1].textContent).toContain("Oficina");
+    expect(linhas[0].textContent).toContain("PASTO 1");
+    expect(linhas[1].textContent).toContain("OFICINA");
     fireEvent.click(linhas[0]);
     expect(onAbrir).toHaveBeenCalledWith(ITENS[0]);
-    expect(screen.getByTestId("atividade-lista-lancar").className).toContain("b1l--acao");
+    expect(screen.getByTestId("atividade-lista-lancar").textContent).toContain("Lançar atividade");
   });
 
-  it("o detalhe da lançada são linhas de leitura no cartão do modelo", () => {
-    const { container } = render(<DetalheDaLancada item={ITENS[0]} />);
-    conferirModelo(container);
-    expect(screen.getByTestId("atividade-lancada-detalhe").querySelectorAll("[data-b1-linha]").length).toBeGreaterThanOrEqual(6);
+  it("o detalhe da lançada traz o operador responsável (ou quem lançou)", () => {
+    render(<DetalheDaLancada item={{ ...ITENS[0], usuario_nome: "Ana Lima" }} />);
+    const detalhe = screen.getByTestId("atividade-lancada-detalhe");
+    const rotulos = Array.from(detalhe.querySelectorAll("dt")).map((d) => d.textContent);
+    expect(rotulos.slice(0, 4)).toEqual(["Origem", "Pasto", "Data", "Operador responsável"]);
+    expect(Array.from(detalhe.querySelectorAll("dd"))[3].textContent).toBe("ANA LIMA");
   });
 
   it("o erro de leitura é o aviso vermelho do modelo e 'Tentar de novo' é linha de ação", () => {
@@ -214,14 +229,15 @@ describe("atividades no modelo Base1 do celular — lançar atividade", () => {
     return screen.getByTestId("atividade-lancar");
   };
 
-  it("o formulário desenha só com cartões e linhas do modelo", () => {
-    const form = abrir();
-    conferirModelo(form);
-    // o serviço é uma linha de leitura; a área feita, a linha de digitar com o total travado embaixo
+  it("no celular as peças pequenas são linhas do modelo; o operador é a linha de escolha", () => {
+    abrir();
+    // o serviço é uma linha de item; a área feita, a linha de digitar; "Usar o pasto todo", a linha de ação
     expect(screen.getByTestId("atividade-servico").querySelector("[data-b1-linha]")?.textContent).toContain("Roçada");
     expect(screen.getByTestId("atividade-area").closest("[data-b1-linha]")).toBeTruthy();
     expect(screen.getByTestId("atividade-usar-falta").className).toContain("b1l--acao");
-    for (const id of ["atividade-add-produto", "atividade-add-maquina", "atividade-add-pessoa"]) expect(screen.getByTestId(id).className).toContain("b1l--acao");
+    expect(screen.getByTestId("atividade-operador-campo").hasAttribute("data-b1-linha")).toBe(true);
+    expect(screen.getByTestId("atividade-operador-campo").textContent).toContain("Ana Lima");
+    for (const id of ["atividade-add-produto", "atividade-add-maquina", "atividade-add-pessoa"]) expect(screen.getByTestId(id)).toBeTruthy();
   });
 
   it("no computador o desenho de sempre continua", () => {

@@ -1,0 +1,144 @@
+import React, { useState } from "react";
+import ToggleSwitch from "@/components/common/ToggleSwitch";
+import CascaDetalhe from "@/components/mapa/detalhes-lote/CascaDetalhe";
+import { RodapeBotoes } from "@/components/mapa/detalhes-lote/blocos";
+import { CardData, CardObservacoes, Cartao, Nota } from "@/components/lotes/LancLotePadrao";
+import CampoEscolha from "@/components/lancar-atividade/CampoEscolha";
+import { CampoNumero, LinhaDaChave } from "@/components/lancar-atividade/TelasDosItens";
+import { numeroBr, numeroNoCampo } from "@/components/lancar-atividade/regrasDaTela";
+import { CampoTexto } from "./pecas";
+import { numeroDe, textosDoMedidorDaMaquina } from "./regrasDoServico";
+
+/**
+ * "Lançar o dia" da máquina do serviço (artefato: Wve): a data, o operador, o medidor (opcional: a leitura inicial
+ * já vem com a última final; sem a final, o dia grava sem horas), a área feita hoje (obrigatória, a não ser que
+ * tenha parado), a parada ou problema (chave + o que aconteceu) e as observações. "Gravar o dia" grava (no diálogo,
+ * é o ✓ do topo).
+ *
+ * Props (as mesmas do artefato):
+ * - `item`: a máquina do serviço. `ultimoFinal`: a maior leitura final já lançada (ou `null`).
+ * - `falta`: os hectares que faltam do pasto neste serviço (ou `null`).
+ * - `op`: as opções do serviço (pessoas). `cadastro`: a máquina do cadastro (o tipo do medidor).
+ * - `sub`, `hoje`, `enviando`, `erro`, `onVoltar()` e `onGravar({ data, operador_id, operador_nome, horimetro_inicial,
+ *   horimetro_final, area_feita, parou, motivo_parada, observacao, tipo: "dia", implemento_bem_id })`.
+ *
+ * @param {{ item: any, ultimoFinal: number|null, falta: number|null, op: import("./regrasDoServico").OpcoesDoServico, cadastro: any, sub: string,
+ *   hoje: string, enviando: boolean, erro: string|null, onGravar: (dados: Record<string, any>) => void, onVoltar: () => void }} props
+ */
+export default function TelaLancarDia({ item, ultimoFinal, falta, op, cadastro, sub, hoje, enviando, erro, onGravar, onVoltar }) {
+  const medidor = textosDoMedidorDaMaquina(cadastro);
+  const [form, setForm] = useState({
+    data: hoje || "",
+    operador_id: String(item.operador_id || ""),
+    operador_nome: String(item.operador_nome || ""),
+    horimetro_inicial: ultimoFinal !== null ? numeroNoCampo(ultimoFinal) : "",
+    horimetro_final: "",
+    area_feita: "",
+    parou: false,
+    motivo_parada: "",
+    observacao: "",
+  });
+  const [erros, setErros] = useState(/** @type {string[]} */ ([]));
+  // Mudar um campo tira o erro dele.
+  const mudar = (/** @type {Partial<typeof form>} */ m) => {
+    setForm((f) => ({ ...f, ...m }));
+    setErros((e) => e.filter((campo) => !(campo in m)));
+  };
+  const inicial = numeroDe(form.horimetro_inicial);
+  const final = numeroDe(form.horimetro_final);
+  const uso = inicial !== null && final !== null && final > inicial ? final - inicial : null;
+
+  const gravar = () => {
+    const area = numeroDe(form.area_feita);
+    const faltas = [
+      form.data ? "" : "data",
+      form.operador_id ? "" : "operador_id",
+      final !== null && inicial !== null && final <= inicial ? "horimetro_final" : "",
+      form.parou && !form.motivo_parada.trim() ? "motivo_parada" : "",
+      !form.parou && !(area !== null && area > 0) ? "area_feita" : "",
+    ].filter(Boolean);
+    setErros(faltas);
+    if (faltas.length) return;
+    onGravar({ ...form, tipo: "dia", implemento_bem_id: item.implemento_bem_id || "" });
+  };
+
+  return (
+    <CascaDetalhe
+      titulo="Lançar o dia"
+      sub={sub}
+      onVoltar={onVoltar}
+      chaveTela={`lancar-dia-${item.id}`}
+      anim="empurrar"
+      rodape={<RodapeBotoes itens={[{ chave: "gravar", rotulo: enviando ? "Gravando…" : "Gravar o dia", tom: "verde", desabilitado: enviando, onClick: gravar }]} />}
+      data-testid="atividade-tela-lancar-dia"
+    >
+      <div className="mk-atp mk-atp--form mk-atp--dia">
+        <CardData rotulo="Data" value={form.data} max={hoje || undefined} onChange={(v) => mudar({ data: v })} />
+        <Cartao titulo="Operador">
+          <CampoEscolha
+            rotulo="Operador"
+            obrigatorio
+            valor={form.operador_id}
+            opcoes={op.pessoas}
+            onEscolher={(v) => mudar({ operador_id: v, operador_nome: op.pessoas.find((p) => p.id === v)?.rotulo || "" })}
+            vazio="Escolher quem operou"
+            erro={erros.includes("operador_id")}
+            testId="dia-operador"
+            dica="Pesquisar pessoa…"
+          />
+        </Cartao>
+        <Cartao
+          titulo={
+            <>
+              {medidor.cartao} <span className="mk-ati-sa__opcional">opcional</span>
+            </>
+          }
+        >
+          <CampoNumero rotulo={medidor.inicial} valor={form.horimetro_inicial} onMudar={(v) => mudar({ horimetro_inicial: v })} testId="dia-inicial" />
+          <CampoNumero
+            rotulo={medidor.final}
+            placeholder="Opcional"
+            valor={form.horimetro_final}
+            onMudar={(v) => mudar({ horimetro_final: v })}
+            erro={erros.includes("horimetro_final")}
+            testId="dia-final"
+          />
+          {erros.includes("horimetro_final") ? (
+            <Nota alerta>A leitura final tem que ser maior que a inicial.</Nota>
+          ) : uso !== null ? (
+            <Nota>
+              {numeroBr(Math.round(uso * 10) / 10)} {medidor.unidade} · {medidor.uso.toLowerCase()}
+            </Nota>
+          ) : (
+            <Nota>Sem a leitura final, o dia grava sem {medidor.unidade === "h" ? "horas" : medidor.unidade} (ex.: a máquina quebrou).</Nota>
+          )}
+        </Cartao>
+        <Cartao titulo="Área feita hoje">
+          <CampoNumero rotulo="Área feita (ha)" placeholder="0" valor={form.area_feita} onMudar={(v) => mudar({ area_feita: v })} erro={erros.includes("area_feita")} testId="dia-area" />
+          {erros.includes("area_feita") ? (
+            <Nota alerta>Informe a área feita, ou marque que parou.</Nota>
+          ) : falta !== null ? (
+            <Nota>Faltam {numeroBr(falta)} ha do pasto neste serviço.</Nota>
+          ) : null}
+        </Cartao>
+        <Cartao titulo="Parada ou problema">
+          <LinhaDaChave nome="Parou ou deu problema" nota="Quebra, chuva, falta de produto…">
+            <ToggleSwitch checked={form.parou} onChange={(v) => mudar({ parou: Boolean(v) })} ariaLabel="Parou ou deu problema" />
+          </LinhaDaChave>
+          {form.parou ? (
+            <CampoTexto
+              rotulo="O que aconteceu"
+              valor={form.motivo_parada}
+              onMudar={(v) => mudar({ motivo_parada: v })}
+              erro={erros.includes("motivo_parada")}
+              testId="dia-motivo-parada"
+              placeholder="Ex.: quebrou a mangueira"
+            />
+          ) : null}
+        </Cartao>
+        <CardObservacoes value={form.observacao} onChange={(v) => mudar({ observacao: v })} />
+        {erro ? <Nota alerta>{erro}</Nota> : null}
+      </div>
+    </CascaDetalhe>
+  );
+}

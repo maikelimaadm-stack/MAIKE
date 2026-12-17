@@ -2,8 +2,8 @@ import React, { useMemo, useState } from "react";
 import "@/styles/atividades-sem-areas.css";
 import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
 import { useListaDoSistema } from "@/lib/nativo/listaDoSistema";
+import { achaNaPesquisa } from "@/lib/base1/pesquisaDoModelo";
 import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
-import { B1Linha, B1LinhaAcao, B1LinhaEscolha, B1LinhaValor, B1LinhasGrupo, textoDeLinha } from "@/components/cadastro/base1/B1Linhas";
 import { B1BuscaDaLista, B1FolhaDeLista, B1OpcaoDaLista, B1OpcoesDaLista } from "@/components/cadastro/base1/B1Escolha";
 import { LancLoteAdicionar } from "@/components/lotes/LancamentoLoteUi";
 import { Cartao, Nota } from "@/components/lotes/LancLotePadrao";
@@ -19,14 +19,11 @@ export const PASTOS_POR_VEZ_MAX = 20;
  * pastos por setor, com pesquisa e escolha múltipla) e a nota "N pastos, X ha no total.". Sem áreas: o Centro de
  * custo (lista com pesquisa, obrigatório) e, quando veio da máquina, a nota que diz de qual.
  *
- * MODELO BASE1 DO CELULAR (D-PROD-593): no celular, "Com áreas | Sem áreas" é a linha de escolha do modelo (poucas
- * opções também são linha, nunca botões lado a lado), cada pasto escolhido é uma linha de leitura com o tamanho, a
- * escolha dos pastos é a linha de ação que abre a lista de marcar vários (no app do iPhone, a do sistema) e a folha da
- * página usa a pesquisa, o cartão e as linhas do modelo. No computador e no tablet, o desenho de sempre.
+ * O segmento, as pílulas e o "+ Pasto" são os mesmos no celular, no tablet e no computador. A folha dos pastos usa a
+ * pesquisa, o cartão e as linhas do modelo Base1; no app do iPhone, no celular, é a lista do sistema que marca vários.
  */
 
 // R17: os ícones vêm da biblioteca única.
-const Search = ICONE_DA_ACAO.buscar.web;
 const X = ICONE_DA_ACAO.fechar.web;
 
 export const ONDE_COM_AREAS = "com_areas";
@@ -54,12 +51,6 @@ export const notaDosPastos = (areas) => {
  * @param {{ valor: string, onMudar: (v: string) => void, travado?: boolean }} props
  */
 export function SegmentoOnde({ valor, onMudar, travado = false }) {
-  const celular = useCelular();
-  // No celular: a linha de escolha do modelo (o menu com as duas opções); travado, a linha só de leitura.
-  if (celular) {
-    if (travado) return <B1LinhaValor rotulo="Onde foi feita" valor={OPCOES_ONDE.find((o) => o.id === valor)?.rotulo ?? "—"} testId="atividade-onde" />;
-    return <B1LinhaEscolha rotulo="Onde foi feita" valor={valor} opcoes={[...OPCOES_ONDE]} onEscolher={(v) => v !== valor && onMudar(v)} semPesquisa testId="atividade-onde" />;
-  }
   return (
     <div className="mk-ati-sa__seg" role="radiogroup" aria-label="Onde foi feita" data-testid="atividade-onde">
       {OPCOES_ONDE.map((o) => (
@@ -109,29 +100,11 @@ export default function OndeFoiFeita({
   const opcoesCentro = centros.map((c) => ({ id: String(c.id), rotulo: String(c.nome || "").toUpperCase(), detalhe: c.numero !== null && c.numero !== undefined && c.numero !== "" ? `Nº ${c.numero}` : null }));
   if (centroId && !opcoesCentro.some((o) => o.id === String(centroId))) opcoesCentro.unshift({ id: String(centroId), rotulo: String(centroNome || "—").toUpperCase(), detalhe: null });
   const atual = opcoesCentro.find((o) => o.id === String(centroId));
-  const celular = useCelular();
-  const Corpo = celular ? React.Fragment : "div";
   return (
     <Cartao titulo="Onde foi feita" testId="atividade-onde-cartao">
       {travado && onde === ONDE_SEM_AREAS ? null : <SegmentoOnde valor={onde} onMudar={onOnde} travado={travado} />}
-      <Corpo {...(celular ? {} : { className: "mk-ati-sa__seg-corpo" })}>
-        {onde === ONDE_COM_AREAS && celular ? (
-          // No celular: uma linha por pasto escolhido (nome e tamanho) e a linha que abre a lista de marcar vários.
-          <>
-            {escolhidas.length ? (
-              <>
-                {escolhidas.map((a) => (
-                  <B1LinhaValor key={a.id} rotulo={textoDeLinha(String(a.nome || ""))} valor={haDoPasto(a) !== null ? `${numeroBr(haDoPasto(a))} ha` : "Sem tamanho"} testId="atividade-pasto-pilula" />
-                ))}
-                {!travado ? <B1LinhaAcao rotulo="Escolher os pastos" aoTocar={() => setFolha(true)} semIcone testId="atividade-add-pasto" /> : null}
-              </>
-            ) : (
-              <B1Linha rotulo="Pastos" obrigatorio erro={erroPastos} valor="" vazio="Selecionar" seta="abrir" travado={travado} aoTocar={() => setFolha(true)} testId="atividade-add-pasto" />
-            )}
-            {escolhidas.length ? <Nota testId="atividade-pastos-nota">{notaDosPastos(escolhidas)}</Nota> : null}
-            {avisoPastos ? <Nota alerta testId="atividade-pastos-aviso">{avisoPastos}</Nota> : null}
-          </>
-        ) : onde === ONDE_COM_AREAS ? (
+      <div className="mk-ati-sa__seg-corpo">
+        {onde === ONDE_COM_AREAS ? (
           <>
             {escolhidas.length ? (
               <div className={`mk-ati-sa__pilulas${erroPastos ? " is-erro" : ""}`} data-testid="atividade-pastos">
@@ -177,7 +150,7 @@ export default function OndeFoiFeita({
             {notaDaMaquina ? <Nota testId="atividade-centro-da-maquina">Veio da máquina {notaDaMaquina}. Dá para trocar na lista.</Nota> : null}
           </>
         )}
-      </Corpo>
+      </div>
       {folha ? <FolhaDosPastos areas={areas} marcados={areaIds} onMarcados={onAreaIds} onFechar={() => setFolha(false)} /> : null}
     </Cartao>
   );
@@ -190,9 +163,9 @@ export const detalheDoPasto = (a) => {
 };
 
 /**
- * A folha dos pastos: pesquisa, o setor em botões (Todos e cada setor) e os pastos com a caixa de marcar. Cada toque
- * marca ou desmarca; "Pronto" fecha. No iPhone (app), no celular, é a lista do sistema que marca vários, com o setor
- * e o tamanho no detalhe da linha (D-PROD-568).
+ * A folha dos pastos: pesquisa (sem ligar para acento), o setor em botões (Todos e cada setor) e os pastos com a
+ * caixa de marcar. Cada toque marca ou desmarca; "Pronto" fecha. No iPhone (app), no celular, é a lista do sistema
+ * que marca vários, com o setor e o tamanho no detalhe da linha (D-PROD-568).
  * @param {{ areas: any[], marcados: string[], onMarcados: (ids: string[]) => void, onFechar: () => void }} props
  */
 function FolhaDosPastos({ areas, marcados, onMarcados, onFechar }) {
@@ -206,10 +179,10 @@ function FolhaDosPastos({ areas, marcados, onMarcados, onFechar }) {
     if (!setores.some((s) => s.id === id)) setores.push({ id, nome: id === SEM_SETOR ? "Sem setor" : String(a.setor_nome || "Setor").toUpperCase() });
   }
   setores.sort((x, y) => (x.id === SEM_SETOR ? 1 : y.id === SEM_SETOR ? -1 : x.nome.localeCompare(y.nome, "pt-BR", { numeric: true })));
-  const termo = busca.trim().toLowerCase();
+  const termo = busca.trim();
   const lista = ativas
     .filter((a) => !setor || (a.setor_id ? String(a.setor_id) : SEM_SETOR) === setor)
-    .filter((a) => !termo || String(a.nome || "").toLowerCase().includes(termo))
+    .filter((a) => achaNaPesquisa(a.nome, termo))
     .sort((x, y) => String(x.nome || "").localeCompare(String(y.nome || ""), "pt-BR", { numeric: true }));
   const marcado = (/** @type {any} */ a) => marcados.some((id) => String(id) === String(a.id));
   const noLimite = marcados.length >= PASTOS_POR_VEZ_MAX;
@@ -233,57 +206,14 @@ function FolhaDosPastos({ areas, marcados, onMarcados, onFechar }) {
     aoFechar: onFechar,
   });
   if (noSistema) return null;
-  if (celular) {
-    // No celular (site, Android): a folha com a pesquisa, o cartão e as linhas do modelo (a caixa de marcar à direita).
-    return (
-      <MobileSheet open onClose={onFechar} label="Pastos" title="Pastos">
-        <B1FolhaDeLista>
-          <B1BuscaDaLista valor={busca} onMudar={setBusca} rotulo="pasto" />
-          {setores.length > 1 ? (
-            <>
-              <div className="b1l-secao">Setor</div>
-              <div className="mk-mv__setores b1l-filtros" role="radiogroup" aria-label="Setor">
-                <button type="button" role="radio" aria-checked={!setor} className={`mk-mv__setor${!setor ? " is-on" : ""}`} onClick={() => setSetor("")}>Todos</button>
-                {setores.map((s) => (
-                  <button key={s.id} type="button" role="radio" aria-checked={s.id === setor} className={`mk-mv__setor${s.id === setor ? " is-on" : ""}`} onClick={() => setSetor(s.id)}>{s.nome}</button>
-                ))}
-              </div>
-            </>
-          ) : null}
-          {noLimite ? <Nota testId="atividade-pastos-limite">Dá para escolher até {PASTOS_POR_VEZ_MAX} pastos de uma vez.</Nota> : null}
-          <B1OpcoesDaLista rotulo="Pastos" varias vazio={termo ? "Nenhum resultado" : "Nenhum pasto"} testId="atividade-pastos-lista">
-            {lista.map((a) => (
-              <B1OpcaoDaLista
-                key={a.id}
-                rotulo={String(a.nome || "").toUpperCase()}
-                detalhe={haDoPasto(a) !== null ? `${numeroBr(haDoPasto(a))} ha` : null}
-                marcada={marcado(a)}
-                desativada={noLimite && !marcado(a)}
-                caixa
-                onClick={() => alternar(a)}
-                testId="atividade-pasto-opcao"
-              />
-            ))}
-          </B1OpcoesDaLista>
-          <B1LinhasGrupo>
-            <B1LinhaAcao rotulo={`Pronto${marcados.length ? ` (${marcados.length})` : ""}`} aoTocar={onFechar} semIcone testId="atividade-pastos-pronto" />
-          </B1LinhasGrupo>
-        </B1FolhaDeLista>
-      </MobileSheet>
-    );
-  }
   return (
     <MobileSheet open onClose={onFechar} label="Pastos" title="Pastos">
-      <div className="mk-mv__filtros">
-        <div className="mk-mv__busca">
-          <Search size={20} aria-hidden />
-          <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar pasto…" aria-label="Pesquisar pasto" />
-          {busca ? <button type="button" aria-label="Limpar pesquisa" onClick={() => setBusca("")}><X size={18} /></button> : null}
-        </div>
+      <B1FolhaDeLista>
+        <B1BuscaDaLista valor={busca} onMudar={setBusca} rotulo="pasto" />
         {setores.length > 1 ? (
           <>
-            <div className="mk-mv__setor-tit">Setor</div>
-            <div className="mk-mv__setores" role="radiogroup" aria-label="Setor">
+            <div className="b1l-secao">Setor</div>
+            <div className="mk-mv__setores b1l-filtros" role="radiogroup" aria-label="Setor">
               <button type="button" role="radio" aria-checked={!setor} className={`mk-mv__setor${!setor ? " is-on" : ""}`} onClick={() => setSetor("")}>Todos</button>
               {setores.map((s) => (
                 <button key={s.id} type="button" role="radio" aria-checked={s.id === setor} className={`mk-mv__setor${s.id === setor ? " is-on" : ""}`} onClick={() => setSetor(s.id)}>{s.nome}</button>
@@ -291,20 +221,21 @@ function FolhaDosPastos({ areas, marcados, onMarcados, onFechar }) {
             </div>
           </>
         ) : null}
-      </div>
-      {noLimite ? <Nota testId="atividade-pastos-limite">Dá para escolher até {PASTOS_POR_VEZ_MAX} pastos de uma vez.</Nota> : null}
-      <div className="mk-mv__pastos" data-no-sheet-drag role="listbox" aria-multiselectable="true" aria-label="Pastos" data-testid="atividade-pastos-lista">
-        {!lista.length ? <div className="mk-mv__pastos-vazio">{termo ? "Nada encontrado" : "Nenhum pasto"}</div> : null}
-        {lista.map((a) => (
-          <button key={a.id} type="button" role="option" aria-selected={marcado(a)} aria-disabled={noLimite && !marcado(a) ? true : undefined} className={`mk-mv__pasto${marcado(a) ? " is-on" : ""}`} onClick={() => alternar(a)} data-testid="atividade-pasto-opcao">
-            <span className="mk-ati-sa__caixa" aria-hidden />
-            <span className="mk-ati__opcao">
-              <span className="mk-mv__pasto-nome">{String(a.nome || "").toUpperCase()}</span>
-              {haDoPasto(a) !== null ? <span className="mk-ati__opcao-det">{numeroBr(haDoPasto(a))} ha</span> : null}
-            </span>
-          </button>
-        ))}
-      </div>
+        {noLimite ? <Nota testId="atividade-pastos-limite">Dá para escolher até {PASTOS_POR_VEZ_MAX} pastos de uma vez.</Nota> : null}
+        <B1OpcoesDaLista rotulo="Pastos" varias vazio={termo ? "Nenhum resultado" : "Nenhum pasto"} testId="atividade-pastos-lista">
+          {lista.map((a) => (
+            <B1OpcaoDaLista
+              key={a.id}
+              caixa
+              rotulo={String(a.nome || "")}
+              detalhe={haDoPasto(a) !== null ? `${numeroBr(haDoPasto(a))} ha` : null}
+              marcada={marcado(a)}
+              desativada={noLimite && !marcado(a)}
+              onClick={() => alternar(a)}
+            />
+          ))}
+        </B1OpcoesDaLista>
+      </B1FolhaDeLista>
       <div className="mk-ati-sa__pronto">
         <button type="button" className="ds-botao ds-botao--principal" onClick={onFechar} data-testid="atividade-pastos-pronto">
           Pronto{marcados.length ? ` (${marcados.length})` : ""}
