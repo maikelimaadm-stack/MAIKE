@@ -22,7 +22,7 @@ import {
 const BOTAO_LINHA = `tb-btn tb-btn-sm ${BOTAO_TOQUE}`;
 /** O realce da próxima etapa: o da linha escolhida da lista do motor (`.b1-lin.is-selected`). */
 const REALCE_PROXIMA =
-  "bg-[var(--mg-selection-bg,rgba(64,222,99,.1))] shadow-[inset_3px_0_0_var(--mg-accent,#40de63)]";
+  "bg-[var(--mg-selection-bg,rgba(52, 199, 89,.1))] shadow-[inset_3px_0_0_var(--mg-accent,#34c759)]";
 
 /** Etapas na ordem. @param {any[]} etapas */
 const naOrdem = (etapas) =>

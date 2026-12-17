@@ -2,6 +2,9 @@
    D-PROD-540 — lançamento de atividades no desenho aprovado, com as peças dos lançamentos de lote
    (cartões `mk-mv__card`, campos `mk-mv__campo`, "X de 🔒Y", listas `mk-mv__pasto`, botão tracejado `mk-ll__add`).
    Aqui só o que essas peças não têm: a linha curta do item, a barra do saldo, a caixa dos lotes e a lista por mês.
+   MODELO BASE1 DO CELULAR (D-PROD-593): no celular estas telas desenham com as peças do modelo (B1Linha, cartão
+   `.b1l-grupo`) e as regras daqui valem só para o computador e o tablet — exceto a barra do saldo (conteúdo do
+   cartão) e o nome do lote vencido em vermelho, que também aparecem no celular.
    Cores só pelos tokens do app (--ds-*), que já trocam no tema escuro.
    ============================================================================================================ */
 
@@ -81,7 +84,8 @@
 .mk-ati__auto-tit { font-size: 11px; color: var(--ds-texto-2); }
 .mk-ati__auto-lin { font-size: 13px; color: var(--ds-texto); overflow-wrap: anywhere; }
 .mk-ati__auto-lin b { font-weight: 700; }
-.mk-ati__auto-lin b.is-vencido, .mk-ati__lote-venc.is-vencido { color: var(--ds-erro); }
+/* O vencido só com o nome em vermelho (no celular, o nome do lote na linha do modelo: `.mk-ati__vencido`). */
+.mk-ati__auto-lin b.is-vencido, .mk-ati__lote-venc.is-vencido, .mk-ati__vencido { color: var(--ds-erro); }
 .mk-ati__lote-venc { font-size: 12px; color: var(--ds-texto-2); }
 .mk-ati__lote .mk-mv__qtd-ed { width: 84px; }
 .mk-ati__lote .mk-mv__qtd-max { width: auto; min-width: 64px; padding: 0 8px; font-size: 14px; }

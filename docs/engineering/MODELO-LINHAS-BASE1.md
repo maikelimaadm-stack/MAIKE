@@ -180,3 +180,14 @@ Peças novas: `B1LinhaFoto`, `B1CaixaDeObservacao`, `B1OpcaoDeLimpar`, `Contexto
 - Na tela (390 × 844, no motor do computador e no do iPhone): cartão a 16 px, canto 25, vãos de 35 / 6 / 8, linha pela
   altura do texto (52, 72, 94, 116), nome sem quebra no meio da palavra, valor sem corte, setinha 7 × 12, e o toque no
   nome, no meio e no valor de toda linha de escolha tem que abrir.
+
+## Atividades, folhas do mapa e cores gerais (D-PROD-594)
+
+- **Atividades no modelo:** `CampoEscolha` (→ `B1LinhaEscolha` / `B1LinhaValor`), `CampoNumero` e `TotalTravado`
+  (→ `B1LinhaTexto` / `B1LinhaValor`), telas de produto, máquina e pessoa, "Onde foi feita", nova atividade, lista
+  das lançadas (um cartão por mês) e o detalhe da lançada. No computador continua o desenho de antes.
+- **Folhas do mapa no modelo:** filtros (`MapaFiltrosAvancados`, `MapaFiltroSelecao` com `B1MultiSelecao`),
+  Visualização, Situação do capim, ações em lote nas áreas e os campos que faltavam no editor (cor da linha,
+  parâmetros do pasto, "Salvar e adicionar outro"). Mapa, botões flutuantes e painéis de detalhe ficam como estão.
+- **Cores gerais:** `src/styles/ds-tokens.css` usa os papéis de cor do modelo (tabela em `CORES_DO_MODELO`); o verde
+  do sistema é `#34C759`. Folha com `.b1l-tela` leva o fundo do modelo no topo e no corpo.

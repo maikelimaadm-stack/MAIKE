@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   Dialog as DialogUi,
   DialogContent as DialogContentUi,
@@ -24,6 +24,8 @@ import {
   resumoDaSituacao,
 } from "@/domain/pastagem/situacaoDoCapim";
 import { executarPassosDaSituacao } from "@/services/situacaoCapimService";
+import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
+import { B1Apoio, B1LinhaAcao, B1LinhaAviso, B1LinhaEscolha, B1LinhasGrupo, B1LinhasTela } from "@/components/cadastro/base1/B1Linhas";
 
 /** @type {React.ComponentType<any>} */ const Dialog = DialogUi;
 /** @type {React.ComponentType<any>} */ const DialogContent = DialogContentUi;
@@ -67,6 +69,8 @@ export default function SituacaoDoCapim({ empresaId, hoje, ligado = true, pode =
   const resumo = useMemo(() => (hoje ? resumoDaSituacao(marcacoesDasEstacoes(estacoes), hoje) : null), [estacoes, hoje]);
   const [aberto, setAberto] = useState(false);
   const [gravando, setGravando] = useState(false);
+  const celular = useCelular();
+  const navegar = useNavigate();
 
   if (!empresaId || !hoje || !resumo) return null;
   const rotuloAtual = rotuloDe(resumo.situacao);
@@ -138,6 +142,58 @@ export default function SituacaoDoCapim({ empresaId, hoje, ligado = true, pode =
         </span>
       </button>
 
+      {celular ? (
+        // MODELO BASE1 DO CELULAR (D-PROD-593): a folha do celular com as peças do modelo. A situação é a linha de
+        // escolha (nunca botões lado a lado); escolher marca na hora, como o toque no botão de antes. "Continua" e o
+        // histórico são linhas de ação.
+        <MobileSheet open={aberto} onClose={() => (gravando ? null : setAberto(false))} label="Situação do capim" title="Situação do capim">
+          <B1LinhasTela data-testid="situacao-capim-janela">
+            <B1Apoio>
+              Como está o capim da fazenda hoje? A capacidade dos pastos usa o crescimento do cadastro da cultura para a
+              situação marcada, até você marcar outra.
+            </B1Apoio>
+            <B1LinhasGrupo titulo="Capim da fazenda">
+              <B1LinhaEscolha
+                rotulo="Situação"
+                valor={resumo.situacao ?? ""}
+                opcoes={SITUACOES_CAPIM.map((s) => ({ id: s, rotulo: rotuloDe(s), desativada: semPermissaoPara(s) }))}
+                onEscolher={(s) => {
+                  if (s !== resumo.situacao) marcar(s);
+                }}
+                obrigatorio
+                semPesquisa
+                travado={gravando || SITUACOES_CAPIM.every(semPermissaoPara)}
+                testId="situacao-capim-escolha"
+              />
+              {resumo.situacao ? (
+                <B1LinhaAcao rotulo={`Continua ${rotuloAtual.toLowerCase()}`} aoTocar={confirmar} desabilitado={gravando || semPermissaoConfirmar} semIcone testId="situacao-capim-continua" />
+              ) : null}
+              <B1LinhaAcao
+                rotulo="Ver o histórico em Estações"
+                aoTocar={() => {
+                  setAberto(false);
+                  navegar(createPageUrl("Estacoes"));
+                }}
+                semIcone
+                testId="situacao-capim-historico"
+              />
+            </B1LinhasGrupo>
+            <B1Apoio testId="situacao-capim-atual">
+              {resumo.situacao
+                ? `Marcado: ${rotuloAtual.toLowerCase()} desde ${formatarDia(resumo.desde)}${
+                  resumo.confirmadaAte && resumo.confirmadaAte !== resumo.desde ? `, confirmado em ${formatarDia(resumo.confirmadaAte)}` : ""
+                }.`
+                : "Nenhuma situação marcada ainda: sem ela, a capacidade estimada não aparece."}
+            </B1Apoio>
+            {pedeConfirmacao ? (
+              <B1LinhaAviso>{`Faz ${resumo.dias} dias sem confirmar (o app pergunta a cada ${DIAS_LEMBRETE_SITUACAO}). O capim continua ${rotuloAtual.toLowerCase()}?`}</B1LinhaAviso>
+            ) : null}
+            {algumaSemPermissao ? (
+              <B1Apoio testId="situacao-capim-sem-permissao">Você só pode ver a situação: marcar ou confirmar precisa da permissão de gravar em Estações.</B1Apoio>
+            ) : null}
+          </B1LinhasTela>
+        </MobileSheet>
+      ) : (
       <Dialog open={aberto} onOpenChange={(/** @type {boolean} */ v) => (gravando ? null : setAberto(v))}>
         <DialogContent data-testid="situacao-capim-janela" className="max-w-sm">
           <DialogHeader>
@@ -210,6 +266,7 @@ export default function SituacaoDoCapim({ empresaId, hoje, ligado = true, pode =
           </Link>
         </DialogContent>
       </Dialog>
+      )}
     </>
   );
 }

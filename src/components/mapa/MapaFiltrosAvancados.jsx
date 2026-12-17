@@ -14,6 +14,10 @@ import { MapaFiltrosHeaderRightCtx, MapaFiltrosLimparCtx } from "./MapaFiltrosPa
 import { LEGENDA_FORRAGEM, MARCA_OLHO } from "@/domain/pastagem/farolForragem";
 import { painelDoFoco } from "@/lib/mapaFoco";
 import { PRIORIDADES_TAREFA } from "@/lib/tarefas/prioridade";
+import { useCelular } from "@/components/common/MobileSheet";
+import { B1Linha, B1LinhaEscolha, B1LinhaTexto, B1LinhasGrupo } from "@/components/cadastro/base1/B1Linhas";
+import { B1Conteudo } from "@/components/cadastro/base1/B1Linha";
+import B1ChaveRow from "@/components/cadastro/base1/B1ChaveRow";
 
 // Cores por tipo de cultura
 export const CORES_TIPO_CULTURA = {
@@ -145,6 +149,7 @@ export default function MapaFiltrosAvancados({
   filtroTarefaPrazo = 'todos', setFiltroTarefaPrazo = undefined,
   responsaveisTarefa = [],
 }) {
+  const celular = useCelular();
   const painel = foco ? painelDoFoco(foco) : null;
   const mostraFiltrosDeArea = permissions?.visualizar_areas !== false && (!painel || painel.filtrosDeArea === 'todos');
   const mostraFiltrosDeLote = permissions?.visualizar_lotes !== false && (!painel || painel.filtrosDeLote);
@@ -249,6 +254,125 @@ export default function MapaFiltrosAvancados({
     return () => setLimpar(null);
   }, [setLimpar, temFiltroAtivo, limparFiltros]);
 
+  // Os filtros de cada grupo (a mesma lista no computador e no celular; muda só o desenho).
+  const opcoesDoSetor = [{ value: "todos", label: "Todos" }, ...setores.map((setor) => ({ value: setor.id, label: setor.nome }))];
+  const campoDoSetor = { rotulo: "Setor", valor: filtroSetor, mudar: setFiltroSetor, opcoes: opcoesDoSetor };
+  /** @type {Array<{ id: string, titulo: string, atributos?: Record<string, string>, campos: Array<{ rotulo: string, valor: any, mudar: (v: any) => void, opcoes: Array<{ value: string, label: string }> }>, pesos?: boolean }>} */
+  const gruposDeFiltro = [
+    mostraFiltrosDeTarefa && {
+      id: "tarefas",
+      titulo: "Filtros de Tarefas",
+      atributos: { "data-mk-filtros-tarefas": "" },
+      campos: [
+        ...(mostraSetorNasTarefas ? [campoDoSetor] : []),
+        { rotulo: "Situação", valor: filtroTarefaStatus, mudar: (v) => setFiltroTarefaStatus?.(v), opcoes: [{ value: "todos", label: "Todas" }, { value: "Pendente", label: "Pendente" }, { value: "Em Andamento", label: "Em andamento" }] },
+        { rotulo: "Prioridade", valor: filtroTarefaPrioridade, mudar: (v) => setFiltroTarefaPrioridade?.(v), opcoes: [{ value: "todas", label: "Todas" }, ...PRIORIDADES_TAREFA.map((p) => ({ value: p, label: p }))] },
+        { rotulo: "Responsável", valor: filtroTarefaResponsavel, mudar: (v) => setFiltroTarefaResponsavel?.(v), opcoes: [{ value: "todos", label: "Todos" }, ...responsaveisTarefa.map((r) => ({ value: r.valor, label: r.rotulo }))] },
+        { rotulo: "Prazo", valor: filtroTarefaPrazo, mudar: (v) => setFiltroTarefaPrazo?.(v), opcoes: [{ value: "todos", label: "Todos" }, { value: "atrasadas", label: "Só atrasadas" }] },
+      ],
+    },
+    mostraFiltrosDeArea && {
+      id: "areas",
+      titulo: "Filtros de Áreas",
+      campos: [
+        campoDoSetor,
+        { rotulo: "Tipo de Cultura", valor: filtroTipoCultura, mudar: setFiltroTipoCultura, opcoes: [{ value: "todas", label: "Todas" }, ...["Pastagem", "Agricultura", "Reserva", "APP", "Infraestrutura"].map((t) => ({ value: t, label: t }))] },
+        { rotulo: "Tipo de Pastagem", valor: filtroTipoPastagem, mudar: setFiltroTipoPastagem, opcoes: [{ value: "todas", label: "Todas" }, ...tiposPastagem.map((tp) => ({ value: tp, label: tp }))] },
+      ],
+    },
+    mostraFiltrosDeLote && {
+      id: "lotes",
+      titulo: "Filtros de Categorias de Manejo",
+      pesos: true,
+      campos: [
+        { rotulo: "Categoria", valor: filtroCategoria, mudar: setFiltroCategoria, opcoes: [{ value: "todas", label: "Todas" }, ...categorias.map((cat) => ({ value: cat, label: cat }))] },
+        { rotulo: "Sistema Produtivo", valor: filtroSistema, mudar: setFiltroSistema, opcoes: [{ value: "todos", label: "Todos" }, ...sistemasProdutivos.map((sp) => ({ value: sp, label: sp }))] },
+        { rotulo: "Identificador", valor: filtroIdentificador, mudar: setFiltroIdentificador, opcoes: [{ value: "todos", label: "Todos" }, ...identificadores.map((i) => ({ value: i, label: i }))] },
+        { rotulo: "Alertas", valor: filtroStatus, mudar: setFiltroStatus, opcoes: [{ value: "todos", label: "Todos" }, { value: "com_alerta", label: "Com Alerta" }, { value: "sem_alerta", label: "Sem Alerta" }] },
+        { rotulo: "Tipo de Alerta", valor: filtroAlertaTipo, mudar: setFiltroAlertaTipo, opcoes: [{ value: "todos", label: "Todos" }, { value: "suplementacao_pendente", label: "Suplementação" }, { value: "cocho_sem_produto", label: "Cocho sem produto" }, { value: "deposito_estoque_minimo", label: "Estoque mínimo" }] },
+      ],
+    },
+  ].filter(Boolean);
+  const pesos = [
+    { rotulo: "Peso Mínimo (kg)", valor: filtroPesoMin, mudar: setFiltroPesoMin, exemplo: "Ex: 200" },
+    { rotulo: "Peso Máximo (kg)", valor: filtroPesoMax, mudar: setFiltroPesoMax, exemplo: "Ex: 500" },
+  ];
+  /** O campo de filtro de marcar vários (o mesmo valor nos dois desenhos). */
+  const selecao = (/** @type {{ rotulo: string, valor: any, mudar: (v: any) => void, opcoes: Array<{ value: string, label: string }> }} */ c) => (
+    <MapaFiltroSelecao value={c.valor} onChange={(e) => c.mudar(e.target.value)} aria-label={c.rotulo}>
+      {c.opcoes.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+    </MapaFiltroSelecao>
+  );
+  const legendaDoModo = modoColoracao !== 'padrao' ? <LegendaDoModo modoColoracao={modoColoracao} /> : null;
+
+  // MODELO BASE1 DO CELULAR (D-PROD-593): os grupos são cartões do modelo (título em cima), cada camada é uma linha
+  // com a chave, "Demarcar áreas por" é a linha de escolha e cada filtro é a linha com o "marcar vários" do modelo.
+  // Computador e tablet: o painel de sempre, abaixo.
+  if (celular) {
+    return (
+      <div className="mk-map-filters-b1" data-testid="mapa-filtros-modelo">
+        {availableLayers.length > 0 ? (
+          <B1LinhasGrupo titulo="Mostrar no mapa" role="group" aria-label="Camadas">
+            {chavesDaPagina ? (
+              availableLayers.map((item) => (
+                <B1ChaveRow key={item.id} label={item.label} checked={Boolean(item.checked)} onChange={() => item.onChange()} controlId={`mapa-camada-${item.id}`} />
+              ))
+            ) : (
+              // D-PROD-564: no app do iPhone, as camadas abrem na lista do sistema com as chaves do sistema (R16).
+              <B1Linha
+                rotulo="Camadas"
+                valor={`${ligadas} de ${availableLayers.length}`}
+                cinza
+                seta="abrir"
+                aoTocar={() => setCamadasAbertas(true)}
+                aria-haspopup="dialog"
+                aria-expanded={camadasAbertas}
+                testId="mapa-camadas-do-sistema"
+              />
+            )}
+          </B1LinhasGrupo>
+        ) : null}
+
+        {mostrarCores && permissions?.visualizar_areas !== false ? (
+          <B1LinhasGrupo titulo="Demarcar áreas por">
+            <B1LinhaEscolha
+              rotulo="Cores"
+              valor={modoColoracao}
+              opcoes={MODOS_COLORACAO.map((m) => ({ id: m.id, rotulo: m.label }))}
+              onEscolher={setModoColoracao}
+              obrigatorio
+              semPesquisa
+              testId="mapa-demarcar-por"
+            />
+            {legendaDoModo ? <B1Conteudo className="space-y-1 py-3">{legendaDoModo}</B1Conteudo> : null}
+          </B1LinhasGrupo>
+        ) : null}
+
+        {gruposDeFiltro.map((g) => (
+          <B1LinhasGrupo key={g.id} titulo={g.titulo} {...(g.atributos || {})}>
+            {g.campos.map((c) => (
+              <B1Linha key={c.rotulo} rotulo={c.rotulo}>
+                {selecao(c)}
+              </B1Linha>
+            ))}
+            {g.pesos
+              ? pesos.map((p) => (
+                  <B1LinhaTexto
+                    key={p.rotulo}
+                    rotulo={p.rotulo}
+                    tipo="number"
+                    modo="decimal"
+                    valor={p.valor ? String(p.valor) : ''}
+                    onMudar={(v) => p.mudar(v ? Number(v) : null)}
+                  />
+                ))
+              : null}
+          </B1LinhasGrupo>
+        ))}
+      </div>
+    );
+  }
+
   return (
     <div className="mk-map-filters mk-map-filters--clean">
       {/* ─── Camadas Visíveis ─── */}
@@ -314,180 +438,66 @@ export default function MapaFiltrosAvancados({
           </div>
 
           {/* Legenda do modo ativo */}
-          {modoColoracao !== 'padrao' &&
+          {legendaDoModo &&
         <div className="mt-3 rounded-[var(--ds-r-campo)] bg-[var(--ds-superficie-2)] p-2.5 space-y-1">
               <div className="text-xs font-bold text-[var(--ds-texto-2)] uppercase mb-1">Legenda</div>
-              {modoColoracao === 'tipo_cultura' && Object.entries(CORES_TIPO_CULTURA).map(([k, c]) => <LegendaItem key={k} cor={c} label={k} />)}
-              {modoColoracao === 'aproveitamento' && Object.entries(CORES_APROVEITAMENTO).map(([k, c]) => <LegendaItem key={k} cor={c} label={k} />)}
-              {modoColoracao === 'ocupacao' && Object.entries(CORES_OCUPACAO).map(([k, c]) => <LegendaItem key={k} cor={c} label={k} />)}
-              {modoColoracao === 'categoria_gado' && <div className="text-xs text-[var(--ds-texto-3)]">Cada categoria de manejo terá uma cor distinta</div>}
-              {modoColoracao === 'tipo_pastagem' && <div className="text-xs text-[var(--ds-texto-3)]">Cada tipo de pastagem terá uma cor distinta</div>}
-              {modoColoracao === 'ua_ha' &&
-          <>
-                  {Object.entries(CORES_UA_HA).map(([k, c]) => <LegendaItem key={k} cor={c} label={k} />)}
-                  <div className="text-xs text-[var(--ds-texto-3)] mt-1 italic">* Usa área efetiva (pastejada) e a UA como a fazenda calcula (Categorias de Manejo)</div>
-                </>
-          }
-              {modoColoracao === 'situacao_pasto' && Object.entries(CORES_SITUACAO_PASTO).map(([k, c]) => <LegendaItem key={k} cor={c} label={k} />)}
-              {modoColoracao === 'forragem' && Object.entries(LEGENDA_FORRAGEM).map(([k, c]) => <LegendaItem key={k} cor={c} label={k} />)}
-              {modoColoracao === 'forragem' && <div className="text-xs text-[var(--ds-texto-3)]">{MARCA_OLHO} Tom mais claro: avaliado no olho</div>}
-              {modoColoracao === 'forragem' && <div className="text-xs text-[var(--ds-texto-3)]">(estimado) Tom bem claro: sem medição recente, pelos dias de descanso da cultura</div>}
+              {legendaDoModo}
             </div>
         }
         </div>
       }
 
-      {/* ─── Filtros de Tarefas (D-PROD-326: só na aba Tarefas) ─── */}
-      {mostraFiltrosDeTarefa &&
-      <div className="mk-map-filter-section mk-map-filter-section--fields" data-mk-filtros-tarefas="">
+      {/* ─── Filtros de Tarefas (D-PROD-326: só na aba Tarefas) · Áreas · Lotes ─── */}
+      {gruposDeFiltro.map((g) => (
+      <div key={g.id} className="mk-map-filter-section mk-map-filter-section--fields" {...(g.atributos || {})}>
           <div className="mk-map-filter-heading">
-            <span>Filtros de Tarefas</span>
+            <span>{g.titulo}</span>
           </div>
           <div className="mk-map-filter-fields">
-            {mostraSetorNasTarefas &&
-            <div>
-              <label>Setor</label>
-              <MapaFiltroSelecao value={filtroSetor} onChange={(e) => setFiltroSetor(e.target.value)} aria-label="Setor">
-                  <option value="todos">Todos</option>
-                  {setores.map((setor) => <option key={setor.id} value={setor.id}>{setor.nome}</option>)}
-              </MapaFiltroSelecao>
+            {g.campos.map((c) => (
+            <div key={c.rotulo}>
+              <label>{c.rotulo}</label>
+              {selecao(c)}
             </div>
-            }
-            <div>
-              <label>Situação</label>
-              <MapaFiltroSelecao value={filtroTarefaStatus} onChange={(e) => setFiltroTarefaStatus?.(e.target.value)} aria-label="Situação">
-                  <option value="todos">Todas</option>
-                  <option value="Pendente">Pendente</option>
-                  <option value="Em Andamento">Em andamento</option>
-              </MapaFiltroSelecao>
-            </div>
-            <div>
-              <label>Prioridade</label>
-              <MapaFiltroSelecao value={filtroTarefaPrioridade} onChange={(e) => setFiltroTarefaPrioridade?.(e.target.value)} aria-label="Prioridade">
-                  <option value="todas">Todas</option>
-                  {PRIORIDADES_TAREFA.map((p) => <option key={p} value={p}>{p}</option>)}
-              </MapaFiltroSelecao>
-            </div>
-            <div>
-              <label>Responsável</label>
-              <MapaFiltroSelecao value={filtroTarefaResponsavel} onChange={(e) => setFiltroTarefaResponsavel?.(e.target.value)} aria-label="Responsável">
-                  <option value="todos">Todos</option>
-                  {responsaveisTarefa.map((r) => <option key={r.valor} value={r.valor}>{r.rotulo}</option>)}
-              </MapaFiltroSelecao>
-            </div>
-            <div>
-              <label>Prazo</label>
-              <MapaFiltroSelecao value={filtroTarefaPrazo} onChange={(e) => setFiltroTarefaPrazo?.(e.target.value)} aria-label="Prazo">
-                  <option value="todos">Todos</option>
-                  <option value="atrasadas">Só atrasadas</option>
-              </MapaFiltroSelecao>
-            </div>
-          </div>
-        </div>
-      }
-
-      {/* ─── Filtros de Áreas ─── */}
-      {mostraFiltrosDeArea &&
-      <div className="mk-map-filter-section mk-map-filter-section--fields">
-          <div className="mk-map-filter-heading">
-            <span>Filtros de Áreas</span>
-          </div>
-          <div className="mk-map-filter-fields">
-            <div>
-              <label>Setor</label>
-              <MapaFiltroSelecao value={filtroSetor} onChange={(e) => setFiltroSetor(e.target.value)} aria-label="Setor">
-                  <option value="todos">Todos</option>
-                  {setores.map((setor) => <option key={setor.id} value={setor.id}>{setor.nome}</option>)}
-              </MapaFiltroSelecao>
-            </div>
-            <div>
-              <label>Tipo de Cultura</label>
-              <MapaFiltroSelecao value={filtroTipoCultura} onChange={(e) => setFiltroTipoCultura(e.target.value)} aria-label="Tipo de Cultura">
-                  <option value="todas">Todas</option>
-                  <option value="Pastagem">Pastagem</option>
-                  <option value="Agricultura">Agricultura</option>
-                  <option value="Reserva">Reserva</option>
-                  <option value="APP">APP</option>
-                  <option value="Infraestrutura">Infraestrutura</option>
-              </MapaFiltroSelecao>
-            </div>
-            <div>
-              <label>Tipo de Pastagem</label>
-              <MapaFiltroSelecao value={filtroTipoPastagem} onChange={(e) => setFiltroTipoPastagem(e.target.value)} aria-label="Tipo de Pastagem">
-                  <option value="todas">Todas</option>
-                  {tiposPastagem.map((tp) => <option key={tp} value={tp}>{tp}</option>)}
-              </MapaFiltroSelecao>
-            </div>
-          </div>
-        </div>
-      }
-
-      {/* ─── Filtros de Lotes ─── */}
-      {mostraFiltrosDeLote &&
-      <div className="mk-map-filter-section mk-map-filter-section--fields">
-          <div className="mk-map-filter-heading">
-            <span>Filtros de Categorias de Manejo</span>
-          </div>
-          <div className="mk-map-filter-fields">
-            <div>
-              <label>Categoria</label>
-              <MapaFiltroSelecao value={filtroCategoria} onChange={(e) => setFiltroCategoria(e.target.value)} aria-label="Categoria">
-                  <option value="todas">Todas</option>
-                  {categorias.map((cat) => <option key={cat} value={cat}>{cat}</option>)}
-              </MapaFiltroSelecao>
-            </div>
-            <div>
-              <label>Sistema Produtivo</label>
-              <MapaFiltroSelecao value={filtroSistema} onChange={(e) => setFiltroSistema(e.target.value)} aria-label="Sistema Produtivo">
-                  <option value="todos">Todos</option>
-                  {sistemasProdutivos.map((sp) => <option key={sp} value={sp}>{sp}</option>)}
-              </MapaFiltroSelecao>
-            </div>
-            <div>
-              <label>Identificador</label>
-              <MapaFiltroSelecao value={filtroIdentificador} onChange={(e) => setFiltroIdentificador(e.target.value)} aria-label="Identificador">
-                  <option value="todos">Todos</option>
-                  {identificadores.map((identificador) => <option key={identificador} value={identificador}>{identificador}</option>)}
-              </MapaFiltroSelecao>
-            </div>
-            <div>
-              <label>Alertas</label>
-              <MapaFiltroSelecao value={filtroStatus} onChange={(e) => setFiltroStatus(e.target.value)} aria-label="Alertas">
-                  <option value="todos">Todos</option>
-                  <option value="com_alerta">Com Alerta</option>
-                  <option value="sem_alerta">Sem Alerta</option>
-              </MapaFiltroSelecao>
-            </div>
-            <div>
-              <label>Tipo de Alerta</label>
-              <MapaFiltroSelecao value={filtroAlertaTipo} onChange={(e) => setFiltroAlertaTipo(e.target.value)} aria-label="Tipo de Alerta">
-                  <option value="todos">Todos</option>
-                  <option value="suplementacao_pendente">Suplementação</option>
-                  <option value="cocho_sem_produto">Cocho sem produto</option>
-                  <option value="deposito_estoque_minimo">Estoque mínimo</option>
-              </MapaFiltroSelecao>
-            </div>
-            <div>
-              <label>Peso Mínimo (kg)</label>
+            ))}
+            {g.pesos && pesos.map((p) => (
+            <div key={p.rotulo}>
+              <label>{p.rotulo}</label>
               <input
               type="number"
-              placeholder="Ex: 200"
-              value={filtroPesoMin || ''}
-              onChange={(e) => setFiltroPesoMin(e.target.value ? Number(e.target.value) : null)} />
+              placeholder={p.exemplo}
+              value={p.valor || ''}
+              onChange={(e) => p.mudar(e.target.value ? Number(e.target.value) : null)} />
             </div>
-            <div>
-              <label>Peso Máximo (kg)</label>
-              <input
-              type="number"
-              placeholder="Ex: 500"
-              value={filtroPesoMax || ''}
-              onChange={(e) => setFiltroPesoMax(e.target.value ? Number(e.target.value) : null)} />
-            </div>
+            ))}
           </div>
         </div>
-      }
+      ))}
     </div>);
 
+}
+
+/** A legenda das cores do modo escolhido (os itens; quem monta põe a moldura). */
+function LegendaDoModo({ modoColoracao }) {
+  return (
+    <>
+      {modoColoracao === 'tipo_cultura' && Object.entries(CORES_TIPO_CULTURA).map(([k, c]) => <LegendaItem key={k} cor={c} label={k} />)}
+      {modoColoracao === 'aproveitamento' && Object.entries(CORES_APROVEITAMENTO).map(([k, c]) => <LegendaItem key={k} cor={c} label={k} />)}
+      {modoColoracao === 'ocupacao' && Object.entries(CORES_OCUPACAO).map(([k, c]) => <LegendaItem key={k} cor={c} label={k} />)}
+      {modoColoracao === 'categoria_gado' && <div className="text-xs text-[var(--ds-texto-3)]">Cada categoria de manejo terá uma cor distinta</div>}
+      {modoColoracao === 'tipo_pastagem' && <div className="text-xs text-[var(--ds-texto-3)]">Cada tipo de pastagem terá uma cor distinta</div>}
+      {modoColoracao === 'ua_ha' &&
+      <>
+          {Object.entries(CORES_UA_HA).map(([k, c]) => <LegendaItem key={k} cor={c} label={k} />)}
+          <div className="text-xs text-[var(--ds-texto-3)] mt-1 italic">* Usa área efetiva (pastejada) e a UA como a fazenda calcula (Categorias de Manejo)</div>
+        </>
+      }
+      {modoColoracao === 'situacao_pasto' && Object.entries(CORES_SITUACAO_PASTO).map(([k, c]) => <LegendaItem key={k} cor={c} label={k} />)}
+      {modoColoracao === 'forragem' && Object.entries(LEGENDA_FORRAGEM).map(([k, c]) => <LegendaItem key={k} cor={c} label={k} />)}
+      {modoColoracao === 'forragem' && <div className="text-xs text-[var(--ds-texto-3)]">{MARCA_OLHO} Tom mais claro: avaliado no olho</div>}
+      {modoColoracao === 'forragem' && <div className="text-xs text-[var(--ds-texto-3)]">(estimado) Tom bem claro: sem medição recente, pelos dias de descanso da cultura</div>}
+    </>
+  );
 }
 
 function LegendaItem({ cor, label }) {

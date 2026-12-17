@@ -177,7 +177,7 @@ describe("caixa de marcar à direita", () => {
     expect(onChange).toHaveBeenCalledWith(["fornecedor", "cliente", "outros"]);
   });
 
-  it("filtros do mapa (D-PROD-564): menu suspenso, o ✓ à esquerda das marcadas e o texto depois", () => {
+  it("filtros do mapa (D-PROD-593): o marcar vários do modelo — a lista da folha, caixa à direita e sem o 'Todos'", () => {
     render(
       <MapaFiltroSelecao value={["cria"]} onChange={() => {}} aria-label="Sistema">
         <option value="todos">Todos</option>
@@ -185,15 +185,20 @@ describe("caixa de marcar à direita", () => {
         <option value="recria">Recria</option>
       </MapaFiltroSelecao>,
     );
-    fireEvent.click(screen.getByRole("combobox", { name: "Sistema" }));
-    const linhas = within(screen.getByRole("menu", { name: "Sistema" })).getAllByRole("menuitemcheckbox");
-    expect(linhas).toHaveLength(3);
+    const campo = screen.getByRole("combobox", { name: "Sistema" });
+    expect(campo.getAttribute("aria-haspopup")).toBe("dialog");
+    fireEvent.click(campo);
+    // o menu suspenso antigo saiu
+    expect(screen.queryByRole("menu")).toBeNull();
+    const linhas = within(screen.getByRole("listbox", { name: "Sistema" })).getAllByRole("option");
+    // "Todos" é o filtro sem restrição: não entra na lista (nada marcado = Todos)
+    expect(linhas.map((l) => l.textContent)).toEqual(["Cria", "Recria"]);
     for (const l of linhas) {
-      expect(l.firstElementChild).toHaveClass("mk-mapa-menu__marca");
-      expect(l.lastElementChild).toHaveClass("mk-mapa-menu__txt");
+      expect(l.firstElementChild).toHaveClass("b1l__txt");
+      expect(l.lastElementChild).toHaveClass("b1l__caixa");
     }
-    expect(linhas.map((l) => l.getAttribute("aria-checked"))).toEqual(["false", "true", "false"]);
-    expect(linhas[1].querySelector(".mk-mapa-menu__marca svg")).not.toBeNull();
-    expect(linhas[0].querySelector(".mk-mapa-menu__marca svg")).toBeNull();
+    expect(linhas.map((l) => l.getAttribute("aria-selected"))).toEqual(["true", "false"]);
+    expect(linhas[0].querySelector(".b1l__caixa svg")).not.toBeNull();
+    expect(linhas[1].querySelector(".b1l__caixa svg")).toBeNull();
   });
 });
