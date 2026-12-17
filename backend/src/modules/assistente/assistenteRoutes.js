@@ -13,6 +13,7 @@ import { TELAS, porTela } from '../../shared/auth/autorizacaoTela.js';
 import { perguntar } from './assistenteService.js';
 import { confirmarLancamento, METODOS_DE_LANCAMENTO, TAMANHO_MAXIMO_VALE } from './assistenteLancamentos.js';
 import { CABECALHO_ENSAIO, segredoDoEnsaio } from './assistenteEnsaio.js';
+import { MAX_TEXTO_VOZ, sintetizarFala } from './assistenteVozNatural.js';
 
 const ID = { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' };
 
@@ -83,6 +84,16 @@ const CONFIRMAR_SCHEMA = {
   },
 };
 
+/** D-PROD-605: só o texto a falar (o cliente já tirou o markdown). */
+const VOZ_SCHEMA = {
+  body: {
+    type: 'object',
+    required: ['texto'],
+    additionalProperties: false,
+    properties: { texto: { type: 'string', minLength: 1, maxLength: MAX_TEXTO_VOZ, pattern: '\\S' } },
+  },
+};
+
 /** @param {import('fastify').FastifyInstance} app */
 export const registrarAssistenteRoutes = async (app) => {
   // D-PROD-595: o chat é uma permissão (`mak-ia-chat`); sem ela, 403 antes de qualquer chamada à IA.
@@ -99,6 +110,18 @@ export const registrarAssistenteRoutes = async (app) => {
   app.post('/assistente/lancamentos/confirmar', { onRequest: [app.autenticar], preHandler: [usarChat], schema: CONFIRMAR_SCHEMA }, async (request) => {
     exigirAuthContext(request.contexto.auth);
     return confirmarLancamento(request.contexto, /** @type {any} */ (request.body).vale, escreverRotaDe(request));
+  });
+
+  /**
+   * D-PROD-605: a resposta do chat em voz natural. Devolve `{ audio, tipo: 'audio/mpeg', voz }` (MP3 em base64, que a
+   * WebView e o navegador tocam). Sem `GOOGLE_TTS_API_KEY`: 503 ASSISTENTE_VOZ_NAO_CONFIGURADA e o cliente fala com
+   * a voz do aparelho. Mesma permissão do chat; nada é gravado.
+   */
+  app.post('/assistente/voz', { onRequest: [app.autenticar], preHandler: [usarChat], schema: VOZ_SCHEMA }, async (request, reply) => {
+    exigirAuthContext(request.contexto.auth);
+    const resultado = await sintetizarFala(/** @type {any} */ (request.body).texto);
+    reply.header('cache-control', 'no-store');
+    return resultado;
   });
 
   /**
