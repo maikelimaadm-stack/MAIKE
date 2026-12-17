@@ -38,6 +38,7 @@ import {
   contarApontamentosDoProcesso,
   travarProcessoArea,
 } from './processoAreaRepository.js';
+import { camposNovosPublicos, operadorPublico } from './operadorLancamento.js';
 import { andamentoDoProcesso } from './datasPrevistas.js';
 
 export const SITUACOES = Object.freeze(['ABERTO', 'CONCLUIDO', 'CANCELADO']);
@@ -151,6 +152,8 @@ const comoApontamentoSemCusto = (a) => ({
   observacao: a.observacao ?? null,
   usuario_id: a.usuario_id,
   usuario_nome: a.usuario_nome,
+  // Máquinas do serviço: o operador do lançamento (só depois da migration; antes, a resposta fica como era).
+  ...operadorPublico(a),
   created_date: a.createdAt instanceof Date ? a.createdAt.toISOString() : a.createdAt,
   // ATIVIDADES-E1: os produtos gastos (cada um é uma saída do estoque), com o valor da saída.
   produtos: (Array.isArray(a.produtos) ? a.produtos : []).map((l) => ({
@@ -188,6 +191,8 @@ const comoApontamentoSemCusto = (a) => ({
     sem_horas: l.leitura_final === null || l.leitura_final === undefined,
     custo_unitario: numeroOuNulo(l.custo_unitario),
     custo: l.leitura_final === null || l.leitura_final === undefined ? 0 : custoDaLinha(numeroOuNulo(l.uso), numeroOuNulo(l.custo_unitario)),
+    // Máquinas do serviço: quem operou, o serviço e a área feita (só depois da migration).
+    ...camposNovosPublicos(l),
   })),
   mao_de_obra: (Array.isArray(a.maoObra) ? a.maoObra : []).map((l) => ({
     id: l.id,

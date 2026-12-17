@@ -7,6 +7,7 @@
 
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { SELECT_CONVERSOES } from '../produtos/produtoUnidadesConversao.js';
+import { completarComOperadores } from './operadorLancamento.js';
 
 const SELECAO_ETAPA = Object.freeze({
   id: true,
@@ -128,6 +129,17 @@ const comSituacaoDaEtapa = (processo) =>
     ? { ...processo, etapas: processo.etapas.map((etapa) => ({ ...etapa, situacao: etapa.situacao ?? 'PENDENTE' })) }
     : processo;
 
+/**
+ * Máquinas do serviço: o operador de cada apontamento e os campos novos de cada máquina, lidos à parte (só quando o
+ * banco já tem as colunas; os selects fixos acima não mudam).
+ * @param {any} db @param {string} clienteId @param {Array<Record<string, any>|null>} processos
+ */
+const comOperadores = async (db, clienteId, processos) => {
+  const apontamentos = processos.flatMap((p) => (p && Array.isArray(p.etapas) ? p.etapas.flatMap((e) => (Array.isArray(e.apontamentos) ? e.apontamentos : [])) : []));
+  await completarComOperadores(db, clienteId, apontamentos);
+  return processos;
+};
+
 /** @param {string} clienteId @param {{empresa_id?: string}} [filtros] */
 export const listarProcessosArea = async (clienteId, filtros = {}) => {
   const prisma = getPrismaClient();
@@ -136,6 +148,7 @@ export const listarProcessosArea = async (clienteId, filtros = {}) => {
     orderBy: [{ data_inicio: 'desc' }, { area_nome: 'asc' }, { id: 'asc' }],
     select: SELECAO,
   });
+  await comOperadores(prisma, clienteId, registros);
   return registros.map(comSituacaoDaEtapa);
 };
 
@@ -144,7 +157,9 @@ export const listarProcessosArea = async (clienteId, filtros = {}) => {
  */
 export const buscarProcessoArea = async (clienteId, id, tx) => {
   const cliente = tx || getPrismaClient();
-  return comSituacaoDaEtapa(await cliente.processoArea.findUnique({ where: { cliente_id_id: { cliente_id: clienteId, id } }, select: SELECAO }));
+  const registro = await cliente.processoArea.findUnique({ where: { cliente_id_id: { cliente_id: clienteId, id } }, select: SELECAO });
+  await comOperadores(cliente, clienteId, [registro]);
+  return comSituacaoDaEtapa(registro);
 };
 
 /**
