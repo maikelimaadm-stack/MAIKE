@@ -11,6 +11,7 @@ import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { TELAS, porTela } from '../../shared/auth/autorizacaoTela.js';
 import { perguntar } from './assistenteService.js';
+import { CONTEXTO_SCHEMA } from '../../conhecimentoProduto/contextoDaTela.js';
 import { confirmarLancamento, METODOS_DE_LANCAMENTO, TAMANHO_MAXIMO_VALE } from './assistenteLancamentos.js';
 import { CABECALHO_ENSAIO, segredoDoEnsaio } from './assistenteEnsaio.js';
 import { MAX_TEXTO_VOZ, sintetizarFala } from './assistenteVozNatural.js';
@@ -31,6 +32,8 @@ const PERGUNTAR_SCHEMA = {
       tela: { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' },
       // D-PROD-598: a pergunta veio falada (transcrição) e a resposta vai ser ouvida.
       por_voz: { type: 'boolean' },
+      // D-PROD-604: o que a tela mostrava (pista para a pergunta, nunca gravada nem tratada como fato).
+      contexto: structuredClone(CONTEXTO_SCHEMA),
       historico: {
         type: 'array',
         maxItems: MAX_HISTORICO,

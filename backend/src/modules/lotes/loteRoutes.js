@@ -8,7 +8,7 @@ import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { listar, criar, atualizar, excluir, buscarPorId, elegibilidadeExclusao, comoLotePublico, mudancas } from './loteService.js';
 import { schemaMudancas, schemaConferencia, conferirExistentes } from '../../shared/sincronizacao/mudancasIncrementais.js';
 import { elegibilidadeCorrecaoEntrada, corrigirEntradaLote, CAMPOS_ADMINISTRATIVOS_DA_ENTRADA } from './loteCorrecaoEntradaService.js';
-import { autorizar, porTela, telaPermite, mapaPermite, TELAS } from '../../shared/auth/autorizacaoTela.js';
+import { autorizar, nomearGuarda, porTela, telaPermite, mapaPermite, TELAS } from '../../shared/auth/autorizacaoTela.js';
 import { GUARDAS } from '../../shared/auth/guardasRotas.js';
 import { comNomesNovos } from './nomesDaEntrada.js';
 
@@ -231,12 +231,12 @@ const CAMPOS_DE_RENOMEAR = Object.freeze(['nome', 'identificador_nome', 'identif
  * PATCH do lote: "editar" no Cadastro de Lotes; OU só renomear (nome/identificação)
  * com "Renomear lote" concedido no Mapa Geral.
  */
-const autorizarPatchLote = autorizar((req, aut) => {
+const autorizarPatchLote = nomearGuarda(autorizar((req, aut) => {
   if (telaPermite(aut, TELAS.LOTES, 'editar')) return true;
   const chaves = Object.keys(/** @type {Record<string, unknown>} */ (req.body ?? {}));
   if (chaves.length && chaves.every((k) => CAMPOS_DE_RENOMEAR.includes(k)) && mapaPermite(aut, 'renomear_lotes')) return true;
   return { tela: TELAS.LOTES.tela, acao: 'editar' };
-});
+}), 'qualquer', [{ tela: TELAS.LOTES.tela, acao: 'editar' }, { mapa: 'renomear_lotes', somente_campos: [...CAMPOS_DE_RENOMEAR] }]);
 
 /**
  * Etapa 3D (D-PROD-415), janela de compatibilidade: o corpo com os nomes antigos (`motivo_entrada`, `area_entrada_id`,

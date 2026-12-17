@@ -2,18 +2,41 @@
  * D-PROD-230 — Assistente só de leitura: o que a UI usa (a UI importa service, nunca a API).
  */
 import { perguntarAoAssistente, perguntarAoAssistenteAoVivo, confirmarLancamentoDoAssistente, listarAvisosDoAssistente, vozNaturalDoAssistente } from '@/apis/assistente';
+import { montarContextoDaTela } from '@/domain/assistente/contextoDaTela';
+
+/** Fuso do aparelho (IANA), ou nada. */
+const fusoDoAparelho = () => {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * D-PROD-604: a pergunta leva o que a tela mostrava (pista, nunca gravada). Quem chamou pode mandar o próprio.
+ * @param {any} dados
+ */
+const comContexto = (dados) =>
+  dados?.contexto
+    ? dados
+    : {
+        ...dados,
+        contexto: montarContextoDaTela({ empresaId: dados?.empresa_id, tela: dados?.tela, search: globalThis.location?.search ?? '', fuso: fusoDoAparelho() }) ?? undefined,
+      };
 
 /** @param {Parameters<typeof perguntarAoAssistente>[0]} dados */
-export const perguntarAssistente = (dados) => perguntarAoAssistente(dados);
+export const perguntarAssistente = (dados) => perguntarAoAssistente(comContexto(dados));
 
 /**
  * Resposta aparecendo enquanto é escrita. Se o fluxo falhar ANTES de chegar qualquer
  * coisa (rede, proxy que não deixa passar), repete pela rota sem fluxo. Cancelado por
  * quem chamou, não repete.
- * @param {Parameters<typeof perguntarAoAssistente>[0]} dados
+ * @param {Parameters<typeof perguntarAoAssistente>[0]} dadosDaTela
  * @param {{ aoTexto?: (t: string) => void, aoFerramenta?: (nome: string) => void, aoAcao?: (acao: any) => void, signal?: AbortSignal }} [opcoes]
  */
-export const perguntarAssistenteAoVivo = async (dados, opcoes = {}) => {
+export const perguntarAssistenteAoVivo = async (dadosDaTela, opcoes = {}) => {
+  const dados = comContexto(dadosDaTela);
   try {
     return await perguntarAoAssistenteAoVivo(dados, opcoes);
   } catch (erro) {

@@ -98,7 +98,7 @@ const negocio = () => prisma().auditLog.count({ where: { NOT: { entidade: 'Assis
 
 describe('assistente religado no catálogo (D-PROD-589)', () => {
   test('as ferramentas do catálogo vão para a IA; só leitura pelo chat', () => {
-    assert.deepEqual([...NOMES_CATALOGO].sort(), ['avisos_recentes', 'buscar_conhecimento', 'catalogo_do_sistema', 'consultar_sistema', 'eventos_recentes']);
+    assert.deepEqual([...NOMES_CATALOGO].sort(), ['avisos_recentes', 'buscar_conhecimento', 'catalogo_do_sistema', 'conhecimento_do_produto', 'consultar_sistema', 'eventos_recentes']);
     for (const nome of NOMES_CATALOGO) assert.ok(FERRAMENTAS.some((f) => f.name === nome));
     for (const id of OPERACOES_CONSULTAVEIS) {
       const op = CATALOGO.operacoes.find((o) => o.id === id);

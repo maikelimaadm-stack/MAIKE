@@ -307,11 +307,50 @@ export const exigirCancelamentoLancamentosEstoque = async (contexto, tx) => {
   return aut;
 };
 
-/** preHandler: só o administrador REAL da fazenda (papel relido do banco). */
-export const apenasAdminTenant = () => async (request) => {
-  const aut = await carregarAutorizacao(request.contexto);
-  if (!aut.adminReal) throw tenantAdminRequired();
+/**
+ * D-PROD-604 — guardas que se descrevem. Cada fábrica abaixo registra, ao lado da função que devolve, o que ela
+ * exige (tela e ação, chave do mapa, administrador). Só descrição: quem decide continua sendo a função. A descoberta
+ * do sistema e o conhecimento do produto leem daqui a permissão de rotas cuja guarda não está em `GUARDAS`.
+ * WeakMap: nada é pendurado na função e a guarda some com ela.
+ */
+const DESCRICOES_DE_GUARDA = new WeakMap();
+const alvoLegivel = (alvo) => (alvo && typeof alvo === 'object' && typeof alvo.tela === 'string' ? { modulo: alvo.modulo, tela: alvo.tela } : null);
+const opcaoLegivel = (o) => {
+  if (Array.isArray(o)) return alvoLegivel(o[0]) ? { tela: o[0].tela, acao: String(o[1]) } : { regra: 'propria' };
+  if (o && o.de) return { ...opcaoLegivel(o.de), somente_campos: [...o.campos] };
+  if (o && typeof o.mapa === 'string') return { mapa: o.mapa };
+  return { regra: 'propria' };
 };
+/**
+ * @template {Function} F
+ * @param {F} guarda @param {Record<string, unknown>} descricao
+ * @returns {F}
+ */
+const descrever = (guarda, descricao) => {
+  DESCRICOES_DE_GUARDA.set(guarda, Object.freeze(descricao));
+  return guarda;
+};
+/**
+ * O que uma guarda exige, se ela foi feita por uma das fábricas deste arquivo; `null` para guarda própria.
+ * @param {unknown} guarda
+ * @returns {Readonly<Record<string, unknown>> | null}
+ */
+export const descreverGuarda = (guarda) => (typeof guarda === 'function' ? DESCRICOES_DE_GUARDA.get(guarda) ?? null : null);
+/**
+ * Dá nome legível a uma guarda própria (feita com `autorizar`). Só descrição, para o registro de rotas: não muda a
+ * decisão. Use quando a regra não cabe nas fábricas (ex.: depende do corpo).
+ * @template {Function} F
+ * @param {F} guarda @param {string} regra @param {Array<{ tela?: string, acao?: string, mapa?: string, somente_campos?: string[], regra?: string }>} [alternativas]
+ * @returns {F}
+ */
+export const nomearGuarda = (guarda, regra, alternativas = []) => descrever(guarda, { regra, alternativas: alternativas.map((a) => ({ ...a })) });
+
+/** preHandler: só o administrador REAL da fazenda (papel relido do banco). */
+export const apenasAdminTenant = () =>
+  descrever(async (request) => {
+    const aut = await carregarAutorizacao(request.contexto);
+    if (!aut.adminReal) throw tenantAdminRequired();
+  }, { regra: 'administrador_real' });
 
 /**
  * @param {{auth: import('./authContext.js').AuthContext}} contexto
@@ -344,7 +383,7 @@ export const autorizar = (decidir) => async (request) => {
 
 /** preHandler: exige a ação na tela. */
 export const porTela = (alvo, acao) =>
-  autorizar((_req, aut) => (telaPermite(aut, alvo, acao) ? true : { tela: alvo.tela, acao }));
+  descrever(autorizar((_req, aut) => (telaPermite(aut, alvo, acao) ? true : { tela: alvo.tela, acao })), { regra: 'tela', alternativas: [opcaoLegivel([alvo, acao])] });
 
 /**
  * preHandler "qualquer uma de": a ação passa se UMA das concessões valer — a
@@ -353,10 +392,10 @@ export const porTela = (alvo, acao) =>
  * @param {...any} opcoes  `[alvo, acao]`, `{ mapa }` ou `{ de, campos }`
  */
 export const porQualquer = (...opcoes) =>
-  autorizar((req, aut) =>
+  descrever(autorizar((req, aut) =>
     acessoTotal(aut) || opcoes.some((o) => opcaoPermite(req, aut, o))
       ? true
-      : { exige: opcoes.map(rotuloDaOpcao) });
+      : { exige: opcoes.map(rotuloDaOpcao) }), { regra: 'qualquer', alternativas: opcoes.map(opcaoLegivel) });
 
 /**
  * D-PROD-158 — preHandler "todas de": cada exigência é uma lista de
@@ -367,12 +406,12 @@ export const porQualquer = (...opcoes) =>
  * @param {...Array<[{modulo: string, tela: string}, string]>} exigencias
  */
 export const porTodas = (...exigencias) =>
-  autorizar((_req, aut) => {
+  descrever(autorizar((_req, aut) => {
     if (acessoTotal(aut)) return true;
     const rotulo = (alternativas) => alternativas.map(([alvo, acao]) => `${alvo.tela}:${acao}`).join('|');
     const faltam = exigencias.filter((alternativas) => !alternativas.some(([alvo, acao]) => telaPermite(aut, alvo, acao)));
     return faltam.length ? { exige: exigencias.map(rotulo), faltam: faltam.map(rotulo) } : true;
-  });
+  }), { regra: 'todas', exigencias: exigencias.map((alternativas) => alternativas.map(opcaoLegivel)) });
 
 /**
  * Uma opção de `porQualquer`:
@@ -406,15 +445,15 @@ export const somenteCampos = (corpo, campos) =>
  * `carregarAutorizacao`). `apenasAdminTenant` recusaria quem só tem `is_admin`.
  */
 export const adminOuIsAdmin = () =>
-  autorizar((_req, aut) => (acessoTotal(aut) ? true : { exige: ['administrador_ou_is_admin'] }));
+  descrever(autorizar((_req, aut) => (acessoTotal(aut) ? true : { exige: ['administrador_ou_is_admin'] })), { regra: 'acesso_total' });
 
 /** preHandler: administrador real OU a concessão explícita `is_admin` da linha (todas as telas). */
 export const porAcessoTotal = () =>
-  autorizar((_req, aut) => (acessoTotal(aut) ? true : { exige: ['acesso_total'] }));
+  descrever(autorizar((_req, aut) => (acessoTotal(aut) ? true : { exige: ['acesso_total'] })), { regra: 'acesso_total' });
 
 /** preHandler: exige a chave do mapa (fixa ou derivada da requisição). */
 export const porMapa = (chaveOuFn) =>
-  autorizar((req, aut) => {
+  descrever(autorizar((req, aut) => {
     const chave = typeof chaveOuFn === 'function' ? chaveOuFn(req) : chaveOuFn;
     return chave && mapaPermite(aut, chave) ? true : { tela: TELAS.MAPA_GERAL.tela, mapa: chave ?? null };
-  });
+  }), typeof chaveOuFn === 'function' ? { regra: 'mapa_pelo_corpo' } : { regra: 'mapa', alternativas: [{ mapa: String(chaveOuFn) }] });
