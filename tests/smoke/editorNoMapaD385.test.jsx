@@ -235,7 +235,8 @@ describe("E7 — ferramentas: régua, imagem, ímã e a linha que acompanha o ma
     expect(geral).toContain("setEditorSoRegua(true); setEditorAberto(true);");
     expect(geral, "a régua antiga saiu do Mapa Geral").not.toContain("MapaDesenho");
     expect(geral).toContain("soRegua={editorSoRegua}");
-    expect(geral).toContain("<MapaBotoesLocalizacao ligada={showUserLocation} onAlternar={alternarLocalizacao} onCentralizar={handleLocate} />");
+    // D-PROD-602: no celular a pilha ganha o olho (Visualização); a localização continua com os mesmos dois toques
+    expect(geral).toContain("<MapaBotoesLocalizacao ligada={showUserLocation} onAlternar={alternarLocalizacao} onCentralizar={handleLocate}");
     const editor = readFileSync("src/components/mapa/EditorNoMapa.jsx", "utf8");
     expect(editor).not.toContain("maike:localizar");
     expect(geral).not.toContain("maike:localizar");

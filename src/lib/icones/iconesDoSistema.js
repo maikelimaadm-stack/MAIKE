@@ -100,6 +100,8 @@ import {
   Scaling,
   SearchX,
   Zap,
+  Ruler,
+  LocateFixed,
 } from "lucide-react";
 import IconeGado from "@/lib/icones/IconeGado";
 
@@ -144,6 +146,9 @@ export const ICONE_DA_ACAO = Object.freeze({
   ajustarColuna: { rotulo: "Ajustar a largura", web: MoveHorizontal, sf: "arrow.left.and.right" },
   fixarColuna: { rotulo: "Fixar", web: Pin, sf: "pin" },
   visualizacao: { rotulo: "Visualização", web: Eye, sf: "eye" },
+  // D-PROD-602: as ações do mapa no celular (a régua no "+" e o centralizar em 2 toques).
+  medirDistancia: { rotulo: "Medir distância", web: Ruler, sf: "ruler" },
+  centralizarEmMim: { rotulo: "Centralizar na minha localização", web: LocateFixed, sf: "location" },
   ocultarColuna: { rotulo: "Ocultar", web: EyeOff, sf: "eye.slash" },
   verTabela: { rotulo: "Ver em tabela", web: Table2, sf: "tablecells" },
   verLista: { rotulo: "Ver em lista", web: List, sf: "list.bullet" },

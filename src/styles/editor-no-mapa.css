@@ -419,3 +419,10 @@
   .mk-editor-mapa--computador .mk-editor-mapa__bt { height: 36px !important; min-height: 36px !important; font-size: 13.5px; }
   .mk-editor-mapa--computador .mk-editor-mapa__rodape--aviso { min-height: 36px; font-size: 13.5px; }
 }
+
+/* D-PROD-602: no celular, com um pasto (ponto, linha) tocado, o "+" fica logo acima da folha das ações dele (a altura
+   da folha vem medida em --mk-editor-folha-alto) e por cima do véu leve da folha. */
+.mk-editor-mapa__coluna--sobre-folha {
+  bottom: calc(var(--mk-editor-folha-alto, 200px) + 12px);
+  z-index: 1;
+}

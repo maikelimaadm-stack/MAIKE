@@ -458,3 +458,47 @@
 @media (min-width: 768px) and (max-width: 1023px) {
   .mk-mapa--v13 .mk-mapa-faixa .mk-mapa-barra--4:not(#mk13a):not(#mk13b) { width: 380px; }
 }
+
+/* ── D-PROD-602: ajustes do Mapa Geral no celular (computador e tablet não mudam) ─────────────────────────────────
+ * 1. O olho (Visualização) é o primeiro botão da pilha de cima à direita (.mk-mapa-local), na altura da faixa do
+ *    filtro. A faixa para antes da pilha: no celular a barra ocupava a largura toda e a pilha ficava por cima do fim
+ *    dela, onde a Visualização morava escondida.
+ * 2. O "+" do mapa (MaisDoMapa, .mk-mapa-mais) traz as ações da aba e "Medir distância". Usa as peças do "+" do editor
+ *    (D-PROD-449: véu, menu suspenso, + que vira ✕). Com a folha de Filtro ou de Visualização aberta, ele some.
+ */
+.mk-mapa-mais {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+.mk-mapa-mais .mk-mapa-novo-ponto { margin: 0; }
+/* o véu cobre o mapa inteiro (dentro da coluna ele cobriria só a coluna) */
+.mk-editor-mapa__fundo.mk-mapa-mais__veu:not(#mk13a) {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+}
+/* aberto, a coluna sobe por cima da pilha de cima (o véu também passa por cima dela) */
+.mk-mapa--v13 .mk-mapa-dir:has(.mk-mapa-mais.is-open):not(#mk13a):not(#mk13b) {
+  z-index: 45;
+}
+.mk-mapa--folha-do-topo .mk-mapa-mais,
+.mk-mapa--folha-do-topo .mk-mapa-mais__veu {
+  display: none !important;
+}
+/* o olho, aberto, fica marcado como o botão da barra fazia */
+.mk-mapa--v13 .mk-mapa-local__visualizacao.is-aberta:not(#mk602#mk602#mk602#mk602#mk602#mk602) {
+  background: var(--ds-superficie-2) !important;
+}
+/* editando o mapa, a faixa some e o olho também (a localização continua) */
+.mk-mapa--editando .mk-mapa-local__visualizacao {
+  display: none !important;
+}
+@media (max-width: 639px) {
+  .mk-mapa--v13:has(.mk-mapa-local) .mk-mapa-faixa:not(#mk13a):not(#mk13b) {
+    padding-right: calc(10px + var(--mk-mapa-botao) + 6px + env(safe-area-inset-right));
+  }
+}

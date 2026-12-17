@@ -25,6 +25,7 @@ import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 import { COR_DESENHO } from "@/lib/maplibre/estiloAreas.js";
 import { CLIQUE_MAXIMO_PX, MEDIDA_VISUAL, VISUAL, alvoNaTela, alvosDoIma, cabeNaTela, grudar, hectaresDepoisDaForma, mesmosPontos, metrosDoLado, pontosDoMeio, temMouse } from "@/lib/mapaNativo/editorNoMapa.js";
 import "@/styles/editor-no-mapa.css";
+import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
 import { useVoltar } from "@/lib/app/botaoVoltar";
 import { CLASSE_PAINEL_EDITOR, CLASSE_PAINEL_ESCOLHENDO, usePainelDoMapa } from "@/lib/painelDoMapa";
 
@@ -690,6 +691,8 @@ export default function EditorNoMapa({
   const comMira = Boolean(modo || (forma && (forma.estendendo || selecionado != null)));
   const idFormulario = janela?.tipo === "area" ? FORMULARIO_AREA_ID : janela?.tipo === "linha" ? FORMULARIO_LINHA_ID : FORMULARIO_PONTO_ID;
   const celular = useCelular();
+  // D-PROD-602: a altura da folha das ações do item tocado (o "+" do celular fica logo acima dela)
+  const [folhaAlto, setFolhaAlto] = useState(0);
   const podeMexer = Boolean(pode?.editar || pode?.excluir);
   // o depósito só é tocado durante a escolha do depósito (D-PROD-471): nunca abre as ações do item
   const tocado = parado && !menu && !janela && podeMexer && itemTocado && itemTocado.tipo !== "deposito" ? itemTocado : null;
@@ -898,9 +901,15 @@ export default function EditorNoMapa({
     };
   }, [mouseAtivo, mapa]);
 
+  // D-PROD-602: no celular a régua sai da coluna e vira a opção "Medir distância" do "+". O "+" aparece mesmo sem poder
+  // criar (só com "Medir distância") e continua com um pasto, ponto ou linha tocado (as ações dele na folha de baixo):
+  // é por ele que se chega na régua. Desenhando, nada de "+", como já era.
+  const reguaNoMais = celular;
+  const temMais = Boolean(pode?.novo) || reguaNoMais;
+  const IconeMedir = ICONE_DA_ACAO.medirDistancia.web;
   const ferramentas = (
     <>
-      {parado && (
+      {parado && !reguaNoMais && (
         <button type="button" className="mk-mapa-regua" aria-label="Régua" title="Medir distância ou área" data-testid="editor-regua" onClick={() => comecar("medir")}>
           <Ruler size={22} aria-hidden />
         </button>
@@ -959,12 +968,13 @@ export default function EditorNoMapa({
             {menu !== "mais" && ferramentas}
             {menu === "mais" && (
               <div className="mk-editor-mapa__opcoes" role="menu" aria-label="O que adicionar">
-                <Opcao icone={<Hexagon aria-hidden />} texto="Área" atraso={2} onClick={() => comecar("area")} />
-                <Opcao icone={<MapPin aria-hidden />} texto="Ponto" atraso={1} onClick={() => setMenu("pontos")} />
-                <Opcao icone={<Spline aria-hidden />} texto="Linha" atraso={0} onClick={() => comecar("linha")} />
+                {pode?.novo && <Opcao icone={<Hexagon aria-hidden />} texto="Área" atraso={reguaNoMais ? 3 : 2} onClick={() => comecar("area")} />}
+                {pode?.novo && <Opcao icone={<MapPin aria-hidden />} texto="Ponto" atraso={reguaNoMais ? 2 : 1} onClick={() => setMenu("pontos")} />}
+                {pode?.novo && <Opcao icone={<Spline aria-hidden />} texto="Linha" atraso={reguaNoMais ? 1 : 0} onClick={() => comecar("linha")} />}
+                {reguaNoMais && <Opcao icone={<IconeMedir aria-hidden />} texto={ICONE_DA_ACAO.medirDistancia.rotulo} atraso={0} testId="editor-medir" onClick={() => comecar("medir")} />}
               </div>
             )}
-            {pode?.novo && (
+            {temMais && (
               <button type="button" className="mk-mapa-novo-ponto" aria-label={menu === "mais" ? "Fechar" : "Adicionar no mapa"} aria-expanded={menu === "mais"} data-testid="editor-mais"
                 onClick={() => setMenu((m) => (m === "mais" ? null : "mais"))}>
                 <Plus size={26} strokeWidth={2.4} aria-hidden />
@@ -991,7 +1001,7 @@ export default function EditorNoMapa({
 
       {/* tocou num pasto, num ponto ou numa linha: as ações dele, na folha de baixo */}
       {tocado && (
-        <Folha titulo={tocado.item?.nome || tocado.item?.nome_ponto || (tocado.tipo === "area" ? "Pasto" : tocado.tipo === "linha" ? "Linha" : "Ponto")} onFechar={onLimparItemTocado} testId="editor-acoes">
+        <Folha titulo={tocado.item?.nome || tocado.item?.nome_ponto || (tocado.tipo === "area" ? "Pasto" : tocado.tipo === "linha" ? "Linha" : "Ponto")} onFechar={onLimparItemTocado} testId="editor-acoes" aoMedir={reguaNoMais ? setFolhaAlto : undefined}>
 {pode?.editar && (
             <Bloco icone={<FileText size={24} aria-hidden />} texto="Editar detalhes" onClick={() => { const t = tocado; onLimparItemTocado(); setJanela({ tipo: t.tipo, item: maisNovo(t.tipo, t.item) }); }} />
           )}
@@ -1004,6 +1014,17 @@ export default function EditorNoMapa({
             <Bloco icone={<Trash2 size={24} aria-hidden />} texto="Excluir" perigo onClick={() => { const t = tocado; onLimparItemTocado(); pedirExclusao({ tipo: t.tipo, item: maisNovo(t.tipo, t.item) }); }} />
           )}
         </Folha>
+      )}
+      {/* D-PROD-602: no celular, com um pasto (ponto, linha) tocado, o "+" continua, logo acima da folha das ações. O toque
+          nele fecha a folha e abre as opções (com "Medir distância"). */}
+      {tocado && reguaNoMais && temMais && (
+        <div className="mk-editor-mapa__coluna mk-dial-mapa mk-editor-mapa__coluna--sobre-folha"
+          style={/** @type {React.CSSProperties} */ ({ "--mk-editor-folha-alto": `${folhaAlto}px` })}>
+          <button type="button" className="mk-mapa-novo-ponto" aria-label="Adicionar no mapa" aria-expanded={false} data-testid="editor-mais"
+            onClick={() => { onLimparItemTocado?.(); setMenu("mais"); }}>
+            <Plus size={26} strokeWidth={2.4} aria-hidden />
+          </button>
+        </div>
       )}
 
       {/* desenhando, medindo ou editando a forma: as ferramentas à direita e a barra de baixo */}
@@ -1271,10 +1292,10 @@ function Mira() {
 
 /** Uma opção do "+", no desenho do botão flutuante dos cadastros (`.mk-dial__item`): etiqueta branca e botão redondo.
  * `atraso`: a ordem em que sobe (0 = a mais perto do +).
- * @param {{ icone: React.ReactNode, texto: string, onClick: () => void, atraso?: number }} p */
-function Opcao({ icone, texto, onClick, atraso = 0 }) {
+ * @param {{ icone: React.ReactNode, texto: string, onClick: () => void, atraso?: number, testId?: string }} p */
+function Opcao({ icone, texto, onClick, atraso = 0, testId = undefined }) {
   return (
-    <button type="button" role="menuitem" className="mk-editor-mapa__opcao mk-dial__item" onClick={onClick}
+    <button type="button" role="menuitem" className="mk-editor-mapa__opcao mk-dial__item" onClick={onClick} data-testid={testId}
       style={/** @type {React.CSSProperties} */ ({ "--d": `${atraso * 38}ms` })}>
       <span className="mk-dial__rotulo">{texto}</span>
       <span className="mk-dial__ic" aria-hidden>{icone}</span>
@@ -1283,11 +1304,25 @@ function Opcao({ icone, texto, onClick, atraso = 0 }) {
 }
 
 /** A folha de baixo das escolhas: ✕, o título e os blocos (ícone em cima, nome embaixo), lado a lado.
- * @param {{ titulo: string, onFechar: () => void, children: React.ReactNode, testId?: string }} p */
-function Folha({ titulo, onFechar, children, testId }) {
+ * D-PROD-602: `aoMedir` recebe a altura da folha (px), para o "+" ficar logo acima dela no celular.
+ * @param {{ titulo: string, onFechar: () => void, children: React.ReactNode, testId?: string, aoMedir?: (alto: number) => void }} p */
+function Folha({ titulo, onFechar, children, testId, aoMedir }) {
   const folhaRef = useRef(/** @type {HTMLDivElement | null} */ (null));
   // D-PROD-427: o voltar do Android fecha a folha (o mesmo ✕).
   useVoltar(onFechar, { camada: folhaRef });
+  const aoMedirRef = useRef(aoMedir);
+  aoMedirRef.current = aoMedir;
+  const medir = Boolean(aoMedir);
+  React.useLayoutEffect(() => {
+    const el = folhaRef.current;
+    if (!medir || !el) return undefined;
+    const avisar = () => aoMedirRef.current?.(Math.round(el.getBoundingClientRect().height));
+    avisar();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const obs = new ResizeObserver(avisar);
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [medir]);
   return (
     <div className="mk-editor-mapa__fundo mk-editor-mapa__fundo--leve" onClick={onFechar}>
       <div ref={folhaRef} className="mk-editor-mapa__folha" onClick={(e) => e.stopPropagation()} data-testid={testId} role="dialog" aria-label={titulo}>

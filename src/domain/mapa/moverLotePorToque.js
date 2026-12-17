@@ -75,13 +75,16 @@ export function fraseDoMoverLotes(arrasta) {
  *    no site até o mapa terminar de abrir.
  *  - O mapa do Google que arrasta (site e APK 9 em diante): o lote arrasta sempre, sem o botão e sem a faixa.
  *  - O mapa do Google que não arrasta (APK antigo): o botão "Mover" e, ligado, os dois toques com a faixa.
- * @param {{ mapaGoogle: boolean, mapa: { arrastaLotes?: boolean } | null | undefined, podeMover: boolean, moverLigado: boolean }} p
+ *  - D-PROD-602: no celular, o outro mapa também arrasta SEMPRE (com a permissão), sem depender do "Mover" gravado; o
+ *    botão some, como no mapa do Google que arrasta. A preferência "Mover" continua valendo só para o toque simples
+ *    (os dois toques do mapa do Google que não arrasta). Computador e tablet não mudam.
+ * @param {{ mapaGoogle: boolean, mapa: { arrastaLotes?: boolean } | null | undefined, podeMover: boolean, moverLigado: boolean, celular?: boolean }} p
  * @returns {{ arrastaSempre: boolean, porToque: boolean, botao: boolean }}
  */
-export function comoMoverLotes({ mapaGoogle, mapa, podeMover, moverLigado }) {
+export function comoMoverLotes({ mapaGoogle, mapa, podeMover, moverLigado, celular = false }) {
   const nada = { arrastaSempre: false, porToque: false, botao: false };
   if (!podeMover) return nada;
-  if (!mapaGoogle) return { ...nada, botao: true };
+  if (!mapaGoogle) return celular ? { ...nada, arrastaSempre: true } : { ...nada, botao: true };
   if (!mapa) return nada;
   if (mapa.arrastaLotes) return { ...nada, arrastaSempre: true };
   return { arrastaSempre: false, porToque: Boolean(moverLigado), botao: true };
