@@ -245,7 +245,7 @@ describe('D-PROD-306 — lote na correção do lançamento confirmado', () => {
     await abrir(doc.id);
     await clicar(screen.getByRole('button', { name: 'Editar' }));
     await screen.findByTestId('faixa-correcao');
-    fireEvent.change(screen.getByLabelText(/Histórico \(descrição\)/), { target: { value: 'COMPRA DE MILHO' } });
+    fireEvent.change(screen.getByLabelText(/^Observações/), { target: { value: 'COMPRA DE MILHO' } });
     await clicar(screen.getByTestId('botao-salvar-correcao'));
     const dialogo = await screen.findByTestId('dialogo-retificacao');
     expect(within(dialogo).getByTestId('dialogo-retificacao-estoque')).toHaveTextContent(/O estoque não muda/);
