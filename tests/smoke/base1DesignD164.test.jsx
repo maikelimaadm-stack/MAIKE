@@ -6,7 +6,7 @@ import fs from "node:fs";
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
 import Base1PanelTabs from "@/components/cadastro/base1/Base1PanelTabs";
-import B1Field from "@/components/cadastro/base1/B1Field";
+import B1Field, { b1SpanLgMotor } from "@/components/cadastro/base1/B1Field";
 
 const TABS = [
   { id: "geral", label: "Geral" },
@@ -72,6 +72,29 @@ describe("D-PROD-164 — abas e campo", () => {
       </B1Field>,
     );
     expect(screen.getByRole("alert").textContent).toBe("Campo obrigatório");
+  });
+
+  it("motor de grade: span 6 ganha lg 3; span 12 permanece largo", () => {
+    expect(b1SpanLgMotor(6, undefined)).toBe(3);
+    expect(b1SpanLgMotor(12, undefined)).toBe(12);
+    expect(b1SpanLgMotor(6, 4)).toBe(4);
+    expect(b1SpanLgMotor(4, undefined)).toBeUndefined();
+  });
+
+  it("B1Field no desktop aplica lg:col-span-3 sem spanLg explícito", () => {
+    vi.stubGlobal("matchMedia", (consulta) => ({
+      matches: consulta === "(max-width: 639px)" ? false : false,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    const { container } = render(
+      <div className="cadastro-b1 mg-b1-form-grid">
+        <B1Field label="Campo">
+          <input />
+        </B1Field>
+      </div>,
+    );
+    expect(container.querySelector(".mg-b1-form-grid > div")?.className).toMatch(/lg:col-span-3/);
   });
 
   it("a camada do design não define tamanho de fonte e carrega antes da tipografia", () => {

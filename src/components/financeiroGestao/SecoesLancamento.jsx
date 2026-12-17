@@ -910,9 +910,9 @@ export function SecaoRateioPorItem({ form, resumo, ctx, setForm, itemComErroServ
 /**
  * (5) Vencimentos: à vista (1, na emissão), a prazo (1 data) ou parcelado
  * (gerador + linhas editáveis; resto do arredondamento na ÚLTIMA).
- * @param {{ form: any, resumo: any, ctx: ContextoSecao, setForm: (fn: (f: any) => any) => void, gradeQuad?: { span: number, spanLg: number } }} props
+ * @param {{ form: any, resumo: any, ctx: ContextoSecao, setForm: (fn: (f: any) => any) => void }} props
  */
-export function SecaoParcelas({ form, resumo, ctx, setForm, gradeQuad = { span: 6, spanLg: 3 } }) {
+export function SecaoParcelas({ form, resumo, ctx, setForm }) {
   const { locale, moeda, casas, readOnly, erroDe } = ctx;
   const c = { locale, moeda, casas };
   const [erroGerador, setErroGerador] = useState(/** @type {string|null} */ (null));
@@ -940,7 +940,6 @@ export function SecaoParcelas({ form, resumo, ctx, setForm, gradeQuad = { span: 
         <CampoDia
           label="Vencimento"
           required
-          {...gradeQuad}
           value={form.prazo_vencimento ?? ""}
           min={form.data_emissao}
           onChange={(v) => setForm((f) => ({ ...f, prazo_vencimento: v }))}
@@ -948,7 +947,7 @@ export function SecaoParcelas({ form, resumo, ctx, setForm, gradeQuad = { span: 
           error={erroDe("prazo_vencimento")}
           testId="prazo-vencimento"
         />
-        <ValorCalculado label="Valor da parcela única" {...gradeQuad} valor={total} testId="prazo-valor" />
+        <ValorCalculado label="Valor da parcela única" valor={total} testId="prazo-valor" />
       </>
     );
   }
@@ -989,12 +988,11 @@ export function SecaoParcelas({ form, resumo, ctx, setForm, gradeQuad = { span: 
         <div className="col-span-12 min-w-0 rounded-lg !rounded-[var(--ds-r-card)] border border-dashed border-[var(--ds-borda)] bg-[var(--ds-superficie-2)] p-3" data-testid="gerador-parcelas">
           <p className="mb-2 text-[12px] font-semibold uppercase text-[var(--ds-texto-2)]">Gerar parcelas</p>
           <div className="grid grid-cols-12 gap-3">
-            <CampoTexto label="Nº de parcelas" {...gradeQuad} value={form.gerador.quantidade} onChange={(v) => setGerador("quantidade", v.replace(/\D/g, "").slice(0, 3))} inputMode="numeric" />
-            <CampoDia label="1º vencimento" {...gradeQuad} value={form.gerador.primeiro_vencimento} min={form.data_emissao} onChange={(v) => setGerador("primeiro_vencimento", v)} testId="gerador-primeiro-vencimento" />
-            <CampoTexto label="Intervalo (dias)" {...gradeQuad} value={form.gerador.intervalo} onChange={(v) => setGerador("intervalo", v.replace(/\D/g, "").slice(0, 3))} inputMode="numeric" />
+            <CampoTexto label="Nº de parcelas" value={form.gerador.quantidade} onChange={(v) => setGerador("quantidade", v.replace(/\D/g, "").slice(0, 3))} inputMode="numeric" />
+            <CampoDia label="1º vencimento" value={form.gerador.primeiro_vencimento} min={form.data_emissao} onChange={(v) => setGerador("primeiro_vencimento", v)} testId="gerador-primeiro-vencimento" />
+            <CampoTexto label="Intervalo (dias)" value={form.gerador.intervalo} onChange={(v) => setGerador("intervalo", v.replace(/\D/g, "").slice(0, 3))} inputMode="numeric" />
             <CampoNumero
               label="Entrada (opcional)"
-              {...gradeQuad}
               locale={locale}
               limites={{ casas, inteiros: LIMITES.DINHEIRO.inteiros }}
               casasMin={casas}
@@ -1030,7 +1028,6 @@ export function SecaoParcelas({ form, resumo, ctx, setForm, gradeQuad = { span: 
             <CampoDia
               label="Vencimento"
               required
-              {...gradeQuad}
               value={p.vencimento}
               min={form.data_emissao}
               onChange={(v) => alterar(i, { vencimento: v })}
@@ -1041,7 +1038,6 @@ export function SecaoParcelas({ form, resumo, ctx, setForm, gradeQuad = { span: 
             <CampoNumero
               label="Valor"
               required
-              {...gradeQuad}
               locale={locale}
               limites={{ casas, inteiros: LIMITES.DINHEIRO.inteiros }}
               casasMin={casas}

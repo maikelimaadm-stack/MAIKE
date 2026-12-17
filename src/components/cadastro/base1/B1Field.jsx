@@ -25,22 +25,14 @@ const SPAN = {
 
 /** Largura própria do desktop (≥ 1024px), quando difere da do tablet. */
 /**
- * Grade do formulário Base1 em tablet (md, 2 colunas) e desktop (lg, 4 colunas).
- * No celular (largura menor que 640px) cada campo continua em linha única (12 colunas).
+ * Explícito igual ao padrão do motor ({@link b1SpanLgMotor}) — use só para spread ou clareza.
+ * Campos `B1Field` com `span` 6 já ganham `lg:col-span-3` sem passar `spanLg`.
  */
 export const B1_GRADE_CAMPO_QUAD = Object.freeze({ span: 6, spanLg: 3 });
 /** Ocupa a linha inteira a partir do tablet. */
 export const B1_GRADE_CAMPO_LARGO = Object.freeze({ span: 12, spanLg: 12 });
 /** Três colunas no desktop (tipo, direção+conteúdo+condição). */
 export const B1_GRADE_CAMPO_TERCO = Object.freeze({ span: 12, spanLg: 4 });
-
-/**
- * Classes Tailwind da coluna na grade Base1 (somente tablet/desktop; o celular usa `B1Linha`).
- * @param {{ span?: number, spanLg?: number }} [largura]
- */
-export function b1ClassesColunaGrade({ span = 6, spanLg = undefined } = {}) {
-  return cn("col-span-12 min-w-0", SPAN[span] ?? "md:col-span-6", spanLg ? SPAN_LG[spanLg] : null);
-}
 
 const SPAN_LG = {
   1: "lg:col-span-1",
@@ -58,6 +50,30 @@ const SPAN_LG = {
 };
 
 /**
+ * Largura lg padrão do motor Base1 (tablet/desktop). Sem `spanLg` explícito: meia linha no
+ * tablet (`span` 6) vira 4 colunas no desktop (lg 3); linha inteira (`span` 12) permanece 12.
+ * Celular ignora — continua `B1Linha`.
+ * @param {number} span
+ * @param {number | undefined} spanLg
+ * @returns {number | undefined}
+ */
+export function b1SpanLgMotor(span, spanLg) {
+  if (spanLg != null) return spanLg;
+  if (span === 12) return 12;
+  if (span === 6) return 3;
+  return undefined;
+}
+
+/**
+ * Classes Tailwind da coluna na grade Base1 (somente tablet/desktop; o celular usa `B1Linha`).
+ * @param {{ span?: number, spanLg?: number }} [largura]
+ */
+export function b1ClassesColunaGrade({ span = 6, spanLg = undefined } = {}) {
+  const lg = b1SpanLgMotor(span, spanLg);
+  return cn("col-span-12 min-w-0", SPAN[span] ?? "md:col-span-6", lg ? SPAN_LG[lg] : null);
+}
+
+/**
  * Campo flutuante Modelo Base1 (paridade CONTROLE-DE-ESTOQUE / B1Field).
  *
  * @param {object} props
@@ -65,7 +81,7 @@ const SPAN_LG = {
  * @param {boolean} [props.required]
  * @param {string | boolean} [props.error] texto do erro; `true` mostra "Campo obrigatório"
  * @param {number} [props.span]
- * @param {number} [props.spanLg] largura no desktop (≥ 1024px); sem ela vale `span`
+ * @param {number} [props.spanLg] largura no desktop (≥ 1024px); omitido usa {@link b1SpanLgMotor}
  * @param {boolean} [props.hasValue]
  * @param {boolean} [props.multiline]
  * @param {boolean} [props.disabled]
@@ -113,6 +129,8 @@ export default function B1Field({
       })
     : children;
 
+  const spanLgEfetivo = b1SpanLgMotor(span, spanLg);
+
   // MODELO BASE1 DO CELULAR: no celular o campo é desenhado pela peça única de linha (`B1Linha`), a mesma de todas
   // as telas. Aqui não há desenho próprio: nome, valor, quebra, erro e nota são da peça.
   const celular = useCelular();
@@ -136,7 +154,7 @@ export default function B1Field({
   }
 
   return (
-    <div className={cn("col-span-12", SPAN[span] ?? "md:col-span-6", spanLg ? SPAN_LG[spanLg] : null, className)}>
+    <div className={cn("col-span-12", SPAN[span] ?? "md:col-span-6", spanLgEfetivo ? SPAN_LG[spanLgEfetivo] : null, className)}>
       <div
         className={cn(
           "mg-field",
@@ -183,6 +201,7 @@ export default function B1Field({
 export function B1CampoChave({ label, span = 6, spanLg = undefined, checked, onChange, disabled = false, dataField, controlId }) {
   const generated = React.useId();
   const id = controlId ?? generated;
+  const spanLgEfetivo = b1SpanLgMotor(span, spanLg);
   const celular = useCelular();
   if (celular) {
     return (
@@ -194,7 +213,7 @@ export function B1CampoChave({ label, span = 6, spanLg = undefined, checked, onC
     );
   }
   return (
-    <div className={cn("col-span-12", SPAN[span] ?? "md:col-span-6", spanLg ? SPAN_LG[spanLg] : null)} data-field={dataField}>
+    <div className={cn("col-span-12", SPAN[span] ?? "md:col-span-6", spanLgEfetivo ? SPAN_LG[spanLgEfetivo] : null)} data-field={dataField}>
       <div className={cn("mg-field mg-field--switch mg-has-value", disabled && "mg-field--disabled")} data-chave-row="">
         <span className="mg-field__label" id={`${id}-label`}>
           {label}

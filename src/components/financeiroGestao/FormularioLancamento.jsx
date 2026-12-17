@@ -39,11 +39,9 @@ import { useCelular } from "@/components/common/MobileSheet";
 
 import { B1LinhaAcao, B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
 import { B1LinhaValor } from "@/components/cadastro/base1/B1Linhas";
-import { B1_GRADE_CAMPO_LARGO, B1_GRADE_CAMPO_QUAD, B1_GRADE_CAMPO_TERCO, b1ClassesColunaGrade } from "@/components/cadastro/base1/B1Field";
+import { B1_GRADE_CAMPO_LARGO, B1_GRADE_CAMPO_TERCO, b1ClassesColunaGrade } from "@/components/cadastro/base1/B1Field";
 export const FORMULARIO_LANCAMENTO_ID = "formulario-lancamento-financeiro-base1";
 
-/** Tablet (md): 2 colunas; desktop (lg): 4 colunas. Celular inalterado (`useCelular`). */
-const GRADE_QUAD = B1_GRADE_CAMPO_QUAD;
 const GRADE_LARGO = B1_GRADE_CAMPO_LARGO;
 const GRADE_TERCO = B1_GRADE_CAMPO_TERCO;
 
@@ -458,7 +456,6 @@ export default function FormularioLancamento({
             <SeletorPaginadoGestao
               rotulo={pagar ? "Parceiro (fornecedor ou prestador)" : "Parceiro (cliente)"}
               obrigatorio
-              {...GRADE_QUAD}
               testId="seletor-parceiro"
               chave={["parceiros", empresaId, form.direcao]}
               buscar={(a) => buscarOpcoesLancamento("parceiros", empresaId, { ...a, direcao: form.direcao })}
@@ -471,7 +468,6 @@ export default function FormularioLancamento({
             <CampoDia
               label="Emissão"
               required
-              {...GRADE_QUAD}
               value={form.data_emissao}
               onChange={(v) => set("data_emissao", v)}
               readOnly={readOnly}
@@ -480,7 +476,6 @@ export default function FormularioLancamento({
             />
             <CampoTexto
               label="Nº do documento"
-              {...GRADE_QUAD}
               value={form.documento_referencia}
               onChange={(v) => set("documento_referencia", v)}
               readOnly={readOnly}
@@ -491,7 +486,6 @@ export default function FormularioLancamento({
             <CampoSelect
               label="Forma preferida"
               dica="É só a preferência: não registra pagamento."
-              {...GRADE_QUAD}
               value={form.metodo_preferido}
               onChange={(v) => set("metodo_preferido", v)}
               readOnly={readOnly}
@@ -503,7 +497,6 @@ export default function FormularioLancamento({
                 <CampoDia
                   label={pagar ? "Dia do recebimento da mercadoria" : "Dia da entrega da mercadoria"}
                   required
-                  {...GRADE_QUAD}
                   value={form.data_operacional}
                   max={hoje}
                   onChange={(v) => set("data_operacional", v)}
@@ -511,7 +504,7 @@ export default function FormularioLancamento({
                   error={erroDe("data_operacional")}
                   testId="data-operacional"
                 />
-                <div className={b1ClassesColunaGrade(GRADE_QUAD)}>
+                <div className={b1ClassesColunaGrade()}>
                   <label className="mk-simnao flex min-h-10 items-start gap-2 rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-2 text-[13px]">
                     <SimNao
                       className="mt-0.5 shrink-0 accent-[var(--ds-acento-texto)]"
@@ -558,7 +551,6 @@ export default function FormularioLancamento({
               <CampoNumero
                 label="Valor"
                 required
-                {...GRADE_QUAD}
                 locale={locale}
                 limites={{ casas, inteiros: LIMITES.DINHEIRO.inteiros }}
                 casasMin={casas}
@@ -569,11 +561,10 @@ export default function FormularioLancamento({
                 testId="valor-bruto"
               />
             ) : (
-              <ValorCalculado label="Soma dos itens" {...GRADE_QUAD} valor={resumo.bruto ? formatarMoeda(resumo.bruto, c) : "—"} testId="valor-bruto-itens" />
+              <ValorCalculado label="Soma dos itens" valor={resumo.bruto ? formatarMoeda(resumo.bruto, c) : "—"} testId="valor-bruto-itens" />
             )}
             <CampoNumero
               label="Desconto"
-              {...GRADE_QUAD}
               locale={locale}
               limites={{ casas, inteiros: LIMITES.DINHEIRO.inteiros }}
               casasMin={casas}
@@ -585,7 +576,6 @@ export default function FormularioLancamento({
             />
             <CampoNumero
               label="Acréscimo"
-              {...GRADE_QUAD}
               locale={locale}
               limites={{ casas, inteiros: LIMITES.DINHEIRO.inteiros }}
               casasMin={casas}
@@ -639,7 +629,7 @@ export default function FormularioLancamento({
       return (
         <div className="mg-b1-form-grid mk-gf__cartoes w-full min-h-0">
           <CartaoForm titulo="Formas de pagamento" testId="lancamento-cartao-vencimentos">
-            <SecaoParcelas form={form} resumo={resumo} ctx={ctx} setForm={setForm} gradeQuad={GRADE_QUAD} />
+            <SecaoParcelas form={form} resumo={resumo} ctx={ctx} setForm={setForm} />
           </CartaoForm>
         </div>
       );

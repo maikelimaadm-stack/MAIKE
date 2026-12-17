@@ -95,7 +95,7 @@ export function CampoNumero({
   readOnly = false,
   required = false,
   error = null,
-  span = 4,
+  span = 6,
   spanLg = undefined,
   ajuda = null,
   testId = undefined,
@@ -136,7 +136,7 @@ export function CampoNumero({
  * @param {{ label: string, value: string, onChange: (v: string) => void, readOnly?: boolean, required?: boolean,
  *   error?: string|null, span?: number, spanLg?: number, min?: string, max?: string, testId?: string }} props
  */
-export function CampoDia({ label, value, onChange, readOnly = false, required = false, error = null, span = 4, spanLg = undefined, min = undefined, max = undefined, testId = undefined }) {
+export function CampoDia({ label, value, onChange, readOnly = false, required = false, error = null, span = 6, spanLg = undefined, min = undefined, max = undefined, testId = undefined }) {
   return (
     <B1Field label={label} required={required} span={span} spanLg={spanLg} hasValue locked={readOnly} disabled={readOnly} error={error || undefined}>
       <B1DatePicker
@@ -157,7 +157,7 @@ export function CampoDia({ label, value, onChange, readOnly = false, required = 
  * @param {{ label: string, valor: string, span?: number, spanLg?: number, testId?: string, destaque?: boolean, dica?: React.ReactNode }} props
  *   `dica` (D-PROD-274): a linha de ajuda embaixo do campo.
  */
-export function ValorCalculado({ label, valor, span = 4, spanLg = undefined, testId = undefined, destaque = false, dica = undefined }) {
+export function ValorCalculado({ label, valor, span = 6, spanLg = undefined, testId = undefined, destaque = false, dica = undefined }) {
   return (
     <B1Field label={label} span={span} spanLg={spanLg} hasValue locked dica={dica}>
       <output data-testid={testId} className={`${CTL_NUMERO} mg-input min-w-0 ${destaque ? "font-semibold" : ""}`} aria-label={label}>
