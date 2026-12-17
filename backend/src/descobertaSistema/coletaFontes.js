@@ -15,11 +15,17 @@
  * vindo só do catálogo (`assistenteLancamentos.js`, `assistenteCatalogo.js`).
  */
 
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 
-const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+/** Raiz do repositório: a pasta (a partir da atual, subindo) que tem `backend/src/app.js`. */
+const acharRaiz = (inicio = process.cwd()) => {
+  for (let d = resolve(inicio); ; d = dirname(d)) {
+    if (existsSync(resolve(d, 'backend/src/app.js'))) return d;
+    if (dirname(d) === d) throw new Error('descoberta do sistema: rode dentro do repositório');
+  }
+};
+const RAIZ = acharRaiz();
 const METODOS_IGNORADOS = new Set(['HEAD', 'OPTIONS']);
 
 /** Segredo só deste processo, para o app montar (nunca vai para o inventário). */

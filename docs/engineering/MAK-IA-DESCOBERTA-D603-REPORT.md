@@ -65,8 +65,15 @@ A missão citava 67 operações em 6 declarações e 8 eventos no `21164cc`; o r
   passa pelo verificador de credencial, e-mail, CPF/CNPJ, token, endereço de banco e segredo do processo.
 - **E**: este relatório.
 
-Verificação local: ver o relato da PR (gates, `typecheck:backend`, `lint`, `test:gates`, `test:backend` contra
-PostgreSQL descartável local). **Código e teste executados; não há implantação** (é ferramenta de engenharia).
+Verificação: local, `test:gates` (1.283 testes), `typecheck:backend`, `lint`, `gate:no-secrets`,
+`gate:governance-paths`, `gate:sem-referencias-externas`, `gate:import-integrity`, `gate:source-closure` e o gate
+novo; na CI, `verify:full` (estático, backend em 4 partes, smoke em 2). **Código e teste executados; não há
+implantação** (é ferramenta de engenharia).
+
+**Falhas anteriores, nesta entrega:** (1) `gate:no-secrets` reprovou o teste por um token de exemplo literal; o
+token passou a ser montado em tempo de execução. (2) Na CI, `backend/tests/p2002SemAlvo.test.mjs` (inventário de
+quem lê `meta` do erro do Prisma) reprovou o `import.meta.url` da coleta; a raiz do repositório passou a ser achada
+a partir da pasta atual. Nenhuma falha herdada da `main` foi vista nos testes que a CI rodou.
 
 ## O que não sai sozinho do código, e a menor anotação
 
