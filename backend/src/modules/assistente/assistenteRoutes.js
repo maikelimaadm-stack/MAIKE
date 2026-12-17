@@ -15,6 +15,7 @@ import { CONTEXTO_SCHEMA } from '../../conhecimentoProduto/contextoDaTela.js';
 import { confirmarLancamento, METODOS_DE_LANCAMENTO, TAMANHO_MAXIMO_VALE } from './assistenteLancamentos.js';
 import { CABECALHO_ENSAIO, segredoDoEnsaio } from './assistenteEnsaio.js';
 import { MAX_TEXTO_VOZ, sintetizarFala } from './assistenteVozNatural.js';
+import { emEnsaioDesfeito } from '../../database/prismaClient.js';
 
 const ID = { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' };
 
@@ -78,6 +79,35 @@ const escreverRotaDe = (request) => async (metodo, url, corpo, opcoes = {}) => {
   return { statusCode: r.statusCode, body: r.body };
 };
 
+/**
+ * D-PROD-607: o ensaio completo. Roda os passos na rota real, com o token de quem está no chat, dentro de uma
+ * transação que SEMPRE volta atrás (`emEnsaioDesfeito`): passa pela guarda, pelo validador e pela gravação de verdade,
+ * e nada fica. Cada passo acerta o corpo dentro da transação (vê o que os anteriores fariam). Para no primeiro
+ * que falha.
+ * @param {import('fastify').FastifyRequest} request
+ * @returns {import('./assistenteLancamentos.js').EnsaiarRotas}
+ */
+const ensaiarRotasDe = (request) => async (passos) => emEnsaioDesfeito(async () => {
+  const authorization = String(request.headers.authorization ?? '');
+  /** @type {Array<{ statusCode?: number, body?: string, corpo?: any, recusa?: string }>} */
+  const resultados = [];
+  for (const passo of passos) {
+    if (!METODOS_DE_LANCAMENTO.includes(/** @type {any} */ (passo.metodo))) throw new AppError('REQUEST_VALIDATION_FAILED', 'método de lançamento não permitido');
+    let corpo;
+    try {
+      corpo = await passo.corpo();
+    } catch (e) {
+      if (!(e instanceof AppError)) throw e;
+      resultados.push({ recusa: e.message });
+      break;
+    }
+    const r = await request.server.inject({ method: /** @type {any} */ (passo.metodo), url: passo.url, payload: corpo, headers: { authorization } });
+    resultados.push({ statusCode: r.statusCode, body: r.body, corpo });
+    if (r.statusCode >= 400) break;
+  }
+  return resultados;
+});
+
 const CONFIRMAR_SCHEMA = {
   body: {
     type: 'object',
@@ -103,7 +133,7 @@ export const registrarAssistenteRoutes = async (app) => {
   const usarChat = porTela(TELAS.MAK_IA_CHAT, 'visualizar');
   app.post('/assistente/perguntar', { onRequest: [app.autenticar], preHandler: [usarChat], schema: PERGUNTAR_SCHEMA }, async (request) => {
     exigirAuthContext(request.contexto.auth);
-    return perguntar(request.contexto, /** @type {any} */ (request.body), { chamarRota: chamarRotaDe(request), escreverRota: escreverRotaDe(request) });
+    return perguntar(request.contexto, /** @type {any} */ (request.body), { chamarRota: chamarRotaDe(request), escreverRota: escreverRotaDe(request), ensaiarRotas: ensaiarRotasDe(request) });
   });
 
   /**
@@ -172,6 +202,7 @@ export const registrarAssistenteRoutes = async (app) => {
         sinal: cancelar.signal,
         chamarRota: chamarRotaDe(request),
         escreverRota: escreverRotaDe(request),
+        ensaiarRotas: ensaiarRotasDe(request),
       });
       enviar('fim', resultado);
     } catch (erro) {
