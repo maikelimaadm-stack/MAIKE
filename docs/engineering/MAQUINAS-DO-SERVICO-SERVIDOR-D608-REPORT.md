@@ -38,20 +38,19 @@ Todo valor decimal entra e sai como texto com ponto (`"12.5"`). Erros no formato
 
 ```json
 { "empresa_id": "…", "maquina_servico_id": "…", "tipo": "insumos", "data": "2027-06-15", "operador_id": "…",
-  "operation_id": "op-123", "hora_inicio": "07:00", "hora_fim": "11:00", "horimetro_inicial": "100",
-  "horimetro_final": "104.5", "area_feita": "12.5", "volume_l": "400", "local_estoque_id": "…",
+  "operation_id": "op-123", "volume_l": "400", "local_estoque_id": "…",
   "produtos": [{ "produto_id": "…", "quantidade": "30", "unidade": "KG" }] }
 ```
 
 → `201`:
 
 ```json
-{ "id": "…", "tipo": "insumos", "data": "2027-06-15", "servico_id": "…", "horimetro_final": "104.5000",
-  "area_feita": "12.5000", "operation_id": "op-123",
+{ "id": "…", "tipo": "insumos", "data": "2027-06-15", "servico_id": "…", "volume_l": "400.0000",
+  "horimetro_final": null, "area_feita": null, "operation_id": "op-123",
   "produtos": [{ "produto_nome": "Ureia", "unidade": "KG", "quantidade": "30.0000", "custo": "60.00" }] }
 ```
 
-Abastecimento: `{ "tipo": "abastecimento", "litros": "80", "produto_id": "…", "local_estoque_id": "…", "leitura": "1520.5", … }` → produtos `[{ "unidade": "L", "quantidade": "80.0000", "custo": "480.00" }]`. O mesmo `operation_id` com o mesmo corpo devolve o mesmo registro; com outro corpo, `409 IDEMPOTENCY_CONFLICT`.
+Abastecimento: `{ "tipo": "abastecimento", "litros": "80", "produto_id": "…", "local_estoque_id": "…", "leitura": "1520.5", … }` → produtos `[{ "unidade": "L", "quantidade": "80.0000", "custo": "480.00" }]`. O horímetro e a área vão no tipo `dia`; no tipo `insumos` respondem 422 `campo_do_dia_em_insumos` (D-PROD-610). O mesmo `operation_id` com o mesmo corpo devolve o mesmo registro; com outro corpo, `409 IDEMPOTENCY_CONFLICT`.
 
 `PATCH /processos-area/diario-maquina/:id` com `{ "empresa_id": "…", "hora_fim": "14:00" }` fecha o deslocamento aberto → `200`, `"horas_deslocamento": "0.7500"`.
 
@@ -101,7 +100,7 @@ Todas com `cliente_id` (R9), índices começando por `cliente_id` (R10), FKs com
 ## O que ficou diferente do contrato, e por quê
 
 1. **`capacidade_tanque_l` sem coluna nova no bem.** A leitura do bem traz todas as colunas; uma coluna nova quebraria essa leitura antes da migração. O valor sai da capacidade do implemento quando ela está em litros (D-PROD-297).
-2. **Tipo `insumos` aceita também os campos do dia** (horas, horímetro, área, volume). Confirmar com o dono se faz sentido no domínio.
+2. **Tipo `insumos` é só dos produtos** (decisão do dono, D-PROD-610): horas, horímetro, área e parada nele respondem 422 `campo_do_dia_em_insumos` e vão no registro do dia.
 3. **Insumos de um registro saem de um depósito só** (`local_estoque_id`), lote automático (o mais antigo).
 4. **O nome gravado do operador e de quem concluiu é o do cadastro** (operador) e o do usuário logado (conclusão); o nome do corpo não manda.
 5. **Tipo inválido no diário responde 422** (`tipo_invalido`), como os outros erros de regra, não 400.

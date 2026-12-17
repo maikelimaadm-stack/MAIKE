@@ -15519,4 +15519,17 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R14/R15/R16:** só servidor; site, Android e iPhone usam as mesmas rotas quando a fatia B chegar.
 - **Testes:** `backend/tests/maquinasServico.test.mjs`, `diarioMaquina.test.mjs`, `atividadesOperador.test.mjs` (tenancy, idempotência, regras, baixa de estoque, antes da migração), `scripts/tests/deploy/premerge-migrate.test.mjs` (B81a a B81c).
 
-<!-- Próxima decisão: D-PROD-609 -->
+## D-PROD-610 — diário da máquina: o tipo insumos é só dos produtos
+
+**Data:** 2026-12-17 · **Tipo:** servidor, sem migração · **Base:** D-PROD-608
+
+> **Numeração:** a `main` (`d64de93`) indica `Próxima decisão: D-PROD-609`, reservada pela PR #706; `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-610, que é esta, e o marcador passa a D-PROD-611. Conferir de novo antes do merge (regra A5).
+
+- **Contexto:** a D-PROD-608 deixou o tipo `insumos` do diário aceitar também os campos do dia (horas, horímetro, área, parada) e pediu a confirmação do dono. O dono respondeu: "Insumos só produtos".
+- **Decisão:** no `POST /processos-area/diario-maquina` com `tipo: "insumos"`, mandar `hora_inicio`, `hora_fim`, `horimetro_inicial`, `horimetro_final`, `horas_deslocamento`, `area_feita`, `motivo_parada` ou `parou: true` responde 422 `campo_do_dia_em_insumos` ("os insumos são só os produtos: o campo X vai no registro do dia"), com o campo em `details.field`. Nada é gravado e o estoque não baixa. O horímetro e a área ficam no registro `dia`.
+- **Continua no tipo insumos:** os produtos com o depósito, o volume da calda (`volume_l`), a sobra (`litros`, `destino_implemento_id`, `motivo`, `origem_servico_id`) e a observação.
+- **Banco:** sem migração. O banco não tem CHECK para isso; a regra é do serviço, como as outras de "campo fora do tipo". Nenhum registro de insumos existe em produção (as tabelas entraram hoje).
+- **R14/R15/R16:** só servidor; a tela da fatia B não manda campos do dia no tipo insumos.
+- **Testes:** `backend/tests/diarioMaquina.test.mjs` (a calda sem campos do dia grava com horímetro e área nulos; 6 recusas com `campo_do_dia_em_insumos` e nada gravado).
+
+<!-- Próxima decisão: D-PROD-611 -->
