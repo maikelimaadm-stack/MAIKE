@@ -496,6 +496,8 @@ export const criarExecutor = async (contexto, empresaId) => {
     return fonte.map((g) => {
       const noPastoDesde = chegada.get(g.id) ?? null;
       return {
+        // D-PROD-597: o id do grupo (posicao_id / lote_id nos lançamentos do rebanho) e o do pasto.
+        id: g.id,
         nome: g.nome,
         cabecas: Number(g.quantidade_cabecas) || 0,
         categoria: g.categoria_manejo_nome ?? g.categoria ?? null,
@@ -504,6 +506,7 @@ export const criarExecutor = async (contexto, empresaId) => {
         peso_projetado_hoje_kg: g.projecao_peso?.disponivel ? num(g.projecao_peso.peso_kg) : null,
         peso_objetivo_kg: num(g.projecao_peso?.peso_objetivo_kg),
         pasto: g.area_atual_nome ?? null,
+        pasto_id: g.area_atual_id ?? null,
         // Entrada do lote na fazenda (compra/nascimento), NÃO no pasto atual.
         data_entrada_fazenda: dia(g.data_entrada),
         // Chegada ao pasto atual pelo ledger; null = não dá para saber.

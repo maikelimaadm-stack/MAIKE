@@ -23,6 +23,8 @@ after(async () => { await limparBanco(); await encerrar(); });
 const acoes = (v) => ({ visualizar: v, novo: v, salvar: v, editar: v, excluir: v, importar: v, exportar: v, entrada: v, saida: v, ajuste: v, cancelar: v });
 const estoque = (a) => ({ modulo_id: 'suporte-mapa', tela_id: 'sup-estoque', ...acoes(false), ...a });
 const abast = (a) => ({ modulo_id: 'patrimonio', tela_id: 'pat-abastecimentos', ...acoes(false), ...a });
+const fin = (a) => ({ modulo_id: 'gestao-rural', tela_id: 'ges-lancamentos-financeiros', ...acoes(false), confirmar: false, liquidar: false, estornar_liquidacao: false, ...a });
+const mapa = { modulo_id: 'mapa', tela_id: 'pec-mapa-geral', ...acoes(false), visualizar: true };
 
 /** Configurações de permissão (null = sem linha de Permissão). */
 const CENARIOS = {
@@ -35,12 +37,19 @@ const CENARIOS = {
   'abastecimento só novo': { modulos_permitidos: ['patrimonio'], permissoes_telas: [abast({ visualizar: true, novo: true })] },
   'abastecimento só salvar': { modulos_permitidos: ['patrimonio'], permissoes_telas: [abast({ visualizar: true, salvar: true })] },
   'abastecimento só cancelar': { modulos_permitidos: ['patrimonio'], permissoes_telas: [abast({ visualizar: true, cancelar: true })] },
+  'financeiro só ver': { modulos_permitidos: ['gestao-rural'], permissoes_telas: [fin({ visualizar: true })] },
+  'financeiro novo e confirmar': { modulos_permitidos: ['gestao-rural'], permissoes_telas: [fin({ visualizar: true, novo: true, confirmar: true })] },
+  'financeiro baixa e estorno': { modulos_permitidos: ['gestao-rural'], permissoes_telas: [fin({ visualizar: true, liquidar: true, estornar_liquidacao: true, cancelar: true })] },
+  'mapa só pesar': { modulos_permitidos: ['mapa'], permissoes_telas: [mapa], mapa_geral_permissoes: { pesar_lotes: true } },
+  'mapa mover, nascer e abater': { modulos_permitidos: ['mapa'], permissoes_telas: [mapa], mapa_geral_permissoes: { mover_lotes: true, registrar_nascimento: true, registrar_abate: true } },
+  'mapa com chaves sem ver a tela': { modulos_permitidos: ['mapa'], permissoes_telas: [], mapa_geral_permissoes: { mover_lotes: true, pesar_lotes: true } },
   'acesso total (is_admin)': { is_admin: true },
 };
 
-const guardaPassa = async (guarda, contexto) => {
+/** O corpo fixo da operação vai no corpo, como a rota recebe (a guarda do manejo lê o `tipo`). */
+const guardaPassa = async (guarda, contexto, body = {}) => {
   try {
-    await guarda({ contexto, body: {} });
+    await guarda({ contexto, body });
     return true;
   } catch (e) {
     if (e?.code === 'ACAO_NAO_PERMITIDA' || e?.statusCode === 403) return false;
@@ -61,7 +70,7 @@ describe('Catálogo do sistema × guardas reais (PostgreSQL)', () => {
       const listadas = new Set((await catalogoDaSessao(contexto)).flatMap((m) => m.operacoes.map((op) => op.id)));
       for (const op of CATALOGO.operacoes) {
         const [recurso, acao] = op.permissao.guarda;
-        assert.equal(listadas.has(op.id), await guardaPassa(GUARDAS[recurso][acao], contexto), `${nome} · ${op.id}`);
+        assert.equal(listadas.has(op.id), await guardaPassa(GUARDAS[recurso][acao], contexto, { ...(op.corpo_fixo ?? {}) }), `${nome} · ${op.id}`);
       }
     });
   }

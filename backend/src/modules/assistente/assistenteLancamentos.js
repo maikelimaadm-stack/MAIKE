@@ -14,7 +14,8 @@
  *     permissão, e chama a rota real com o MESMO corpo. O `operation_id` do vale faz a confirmação idempotente:
  *     tocar duas vezes não lança duas vezes.
  *
- * Fora do catálogo não existe lançamento: módulo que se declarar no catálogo já fica lançável aqui.
+ * Fora do catálogo não existe lançamento: módulo que se declarar no catálogo já fica lançável aqui. D-PROD-597:
+ * financeiro e rebanho entraram assim; o ensaio agora roda também a guarda da rota (ela pode depender do corpo).
  */
 
 import { createHmac, hkdfSync, randomUUID, timingSafeEqual } from 'node:crypto';
@@ -53,7 +54,7 @@ export const DEFINICOES_LANCAMENTO = Object.freeze([
   {
     name: 'preparar_lancamento',
     description:
-      'Prepara um lançamento (entrada, saída ou ajuste de estoque, abastecimento, exclusão, cancelamento…) e mostra à pessoa um cartão com Confirmar. NÃO grava: só grava quando a pessoa tocar em Confirmar. Ids vêm de consultas (consultar_sistema), nunca invente. Números decimais vão como texto ("12.5"). Para operação com :id na rota (excluir, cancelar), mande id. Em resumo, uma frase curta do que vai ser lançado.',
+      'Prepara um lançamento (estoque, abastecimento, financeiro, rebanho, exclusão, cancelamento…) e mostra à pessoa um cartão com Confirmar. NÃO grava: só grava quando a pessoa tocar em Confirmar. Ids vêm de consultas (consultar_sistema), nunca invente. Números decimais vão como texto ("12.5"). Para operação com :id na rota (excluir, cancelar), mande id. Em resumo, uma frase curta do que vai ser lançado.',
     input_schema: {
       type: 'object',
       additionalProperties: false,
@@ -140,7 +141,22 @@ const TITULOS = Object.freeze({
   'estoque.ajuste.excluir': 'Excluir ajuste de inventário',
   'abastecimento.confirmar': 'Abastecimento',
   'abastecimento.cancelar': 'Cancelar abastecimento',
+  'financeiro.criar': 'Lançamento financeiro (rascunho)',
+  'financeiro.confirmar': 'Confirmar lançamento financeiro',
+  'financeiro.cancelar': 'Cancelar lançamento financeiro',
+  'financeiro.liquidar': 'Baixa de título',
+  'financeiro.estornar_liquidacao': 'Estornar baixa de título',
+  'rebanho.transferencia.confirmar': 'Transferência de pasto',
+  'rebanho.pesagem.confirmar': 'Pesagem',
+  'rebanho.nascimento.confirmar': 'Nascimento',
+  'rebanho.mudanca_categoria.confirmar': 'Mudança de categoria',
+  'rebanho.morte.confirmar': 'Morte',
+  'rebanho.abate.confirmar': 'Abate',
 });
+
+/** Tipos de operação que pedem o cartão de alerta (desfazem algo já gravado). */
+const TIPOS_PERIGOSOS = Object.freeze(['exclusao', 'cancelamento']);
+const DIRECAO = (v) => (v === 'PAGAR' ? 'A pagar' : v === 'RECEBER' ? 'A receber' : String(v));
 
 /** Campos simples mostrados no cartão, na ordem. @type {ReadonlyArray<[string, string, (v: any) => string]>} */
 const CAMPOS = Object.freeze([
@@ -148,7 +164,88 @@ const CAMPOS = Object.freeze([
   ['documento_numero', 'Documento', String], ['quantidade', 'Quantidade', NUM], ['medidor_leitura', 'Medidor', NUM],
   ['tanque_cheio', 'Tanque cheio', (v) => (v ? 'sim' : 'não')], ['custo_total', 'Custo total', MOEDA],
   ['motivo', 'Motivo', String], ['observacao', 'Observação', String],
+  // D-PROD-597: financeiro e rebanho.
+  ['direcao', 'Tipo', DIRECAO], ['data_emissao', 'Emissão', DATA], ['data_movimentacao', 'Data', DATA], ['data', 'Data', DATA],
+  ['descricao', 'Descrição', String], ['documento_referencia', 'Documento', String], ['valor_bruto', 'Valor', MOEDA],
+  ['valor', 'Valor', MOEDA], ['metodo', 'Forma de pagamento', String], ['metodo_preferido', 'Forma de pagamento', String],
+  ['observacoes', 'Observações', String], ['referencia', 'Referência', String],
 ]);
+
+/**
+ * Onde cada campo de id é lido, SÓ neste tenant (e nesta empresa, onde a tabela tem empresa). D-PROD-597: vale
+ * para qualquer campo com esse nome em qualquer nível do corpo (itens, linhas, rateios…), e um teste garante que
+ * todo `*_id` dos lançamentos tem leitor aqui.
+ * @type {Record<string, { tipo: string, buscar: (p: any, c: string, e: string, lista: string[], opId: string) => Promise<any[]>, rotulo: (r: any) => string }>}
+ */
+const LEITORES = {
+  produto_id: { tipo: 'produto', buscar: (p, c, e, l) => p.produto.findMany({ where: { cliente_id: c, empresa_id: e, id: { in: l } }, select: { id: true, nome_produto: true } }), rotulo: (r) => r.nome_produto },
+  local_estoque_id: { tipo: 'depósito', buscar: (p, c, _e, l) => p.localEstoque.findMany({ where: { cliente_id: c, id: { in: l } }, select: { id: true, nome: true } }), rotulo: (r) => r.nome },
+  fornecedor_id: { tipo: 'fornecedor', buscar: (p, c, e, l) => p.fornecedor.findMany({ where: { cliente_id: c, empresa_id: e, id: { in: l } }, select: { id: true, nome: true } }), rotulo: (r) => r.nome },
+  parceiro_id: { tipo: 'parceiro', buscar: (p, c, e, l) => p.fornecedor.findMany({ where: { cliente_id: c, empresa_id: e, id: { in: l } }, select: { id: true, nome: true } }), rotulo: (r) => r.nome },
+  bem_id: { tipo: 'máquina ou veículo', buscar: (p, c, e, l) => p.bemPatrimonial.findMany({ where: { cliente_id: c, empresa_id: e, id: { in: l } }, select: { id: true, nome: true, codigo_frota: true } }), rotulo: (r) => (r.codigo_frota ? `${r.nome} (${r.codigo_frota})` : r.nome) },
+  tanque_id: { tipo: 'tanque', buscar: (p, c, _e, l) => p.tanqueBem.findMany({ where: { cliente_id: c, id: { in: l } }, select: { id: true, identificador: true } }), rotulo: (r) => r.identificador },
+  motivo_id: {
+    tipo: 'motivo',
+    buscar: (p, c, _e, l, opId) => (opId.startsWith('estoque.saida.') ? p.motivoSaidaEstoque : p.motivoEntradaEstoque).findMany({ where: { cliente_id: c, id: { in: l } }, select: { id: true, nome: true } }),
+    rotulo: (r) => r.nome,
+  },
+  natureza_id: { tipo: 'natureza financeira', buscar: (p, c, e, l) => p.naturezaFinanceira.findMany({ where: { cliente_id: c, empresa_id: e, id: { in: l } }, select: { id: true, numero: true, nome: true } }), rotulo: (r) => `${r.numero} ${r.nome}` },
+  centro_custo_id: { tipo: 'centro de custo', buscar: (p, c, e, l) => p.centroCusto.findMany({ where: { cliente_id: c, empresa_id: e, id: { in: l } }, select: { id: true, numero: true, nome: true } }), rotulo: (r) => `${r.numero} ${r.nome}` },
+  centro_resultado_id: { tipo: 'centro de resultado', buscar: (p, c, e, l) => p.centroResultado.findMany({ where: { cliente_id: c, empresa_id: e, id: { in: l } }, select: { id: true, numero: true, nome: true } }), rotulo: (r) => `${r.numero} ${r.nome}` },
+  area_id: { tipo: 'pasto', buscar: (p, c, e, l) => p.areaPastagem.findMany({ where: { cliente_id: c, empresa_id: e, id: { in: l } }, select: { id: true, nome: true } }), rotulo: (r) => r.nome },
+  posicao_id: { tipo: 'grupo de animais', buscar: (p, c, e, l) => p.posicaoRebanho.findMany({ where: { cliente_id: c, empresa_id: e, id: { in: l } }, select: { id: true, nome: true } }), rotulo: (r) => r.nome },
+  duplicado_de_id: { tipo: 'lançamento financeiro de origem', buscar: (p, c, e, l) => p.operacaoFinanceira.findMany({ where: { cliente_id: c, empresa_id: e, id: { in: l } }, select: { id: true, numero: true } }), rotulo: (r) => `nº ${r.numero}` },
+  estoque_lote_nota_id: {
+    tipo: 'lote do estoque',
+    buscar: (p, c, e, l) => p.estoqueLoteNota.findMany({ where: { cliente_id: c, empresa_id: e, id: { in: l } }, select: { id: true, numero_documento: true, lote_fabricante: true, data_documento: true } }),
+    rotulo: (r) => [r.lote_fabricante ? `lote ${r.lote_fabricante}` : null, r.numero_documento ? `nota ${r.numero_documento}` : null, r.data_documento ? DATA(r.data_documento.toISOString()) : null].filter(Boolean).join(' · ') || 'lote do estoque',
+  },
+  categoria_manejo_id: { tipo: 'categoria', buscar: (p, c, e, l) => p.categoriaManejo.findMany({ where: { cliente_id: c, empresa_id: e, id: { in: l } }, select: { id: true, nome: true } }), rotulo: (r) => r.nome },
+};
+/** Campos com outro nome que são lidos pelo mesmo leitor. */
+const SINONIMOS = Object.freeze({
+  area_destino_id: 'area_id', area_ids: 'area_id', lote_id: 'posicao_id', lotes_selecionados: 'posicao_id',
+  categoria_manejo_id_atual: 'categoria_manejo_id', categoria_manejo_id_novo: 'categoria_manejo_id',
+});
+/** @param {string} campo */
+export const leitorDoCampo = (campo) => {
+  const nome = Object.prototype.hasOwnProperty.call(SINONIMOS, campo) ? SINONIMOS[/** @type {keyof typeof SINONIMOS} */ (campo)] : campo;
+  return Object.prototype.hasOwnProperty.call(LEITORES, nome) ? nome : null;
+};
+
+/**
+ * O registro do `:id` da rota (o lançamento, o título, a baixa), lido neste tenant e nesta empresa. Id de outro
+ * lugar = recusa; operação sem leitor aqui fica com a rota real (que confere o tenant de qualquer jeito).
+ * @type {Record<string, { tipo: string, buscar: (p: any, c: string, e: string, id: string) => Promise<any>, rotulo: (r: any) => string }>}
+ */
+const REGISTRO_DA_ROTA = {
+  '/operacoes-financeiras/:id': { tipo: 'lançamento financeiro', buscar: (p, c, e, id) => p.operacaoFinanceira.findFirst({ where: { cliente_id: c, empresa_id: e, id }, select: { numero: true } }), rotulo: (r) => `nº ${r.numero}` },
+  '/titulos-financeiros/:id': { tipo: 'título', buscar: (p, c, e, id) => p.tituloFinanceiro.findFirst({ where: { cliente_id: c, empresa_id: e, id }, select: { vencimento: true, valor: true } }), rotulo: (r) => `${MOEDA(String(r.valor))} · vence ${DATA(r.vencimento.toISOString())}` },
+  '/liquidacoes-financeiras/:id': { tipo: 'baixa', buscar: (p, c, e, id) => p.liquidacaoFinanceira.findFirst({ where: { cliente_id: c, empresa_id: e, id }, select: { valor: true, data: true } }), rotulo: (r) => `${MOEDA(String(r.valor))} em ${DATA(r.data.toISOString())}` },
+};
+const ROTULO_REGISTRO = Object.freeze({ '/operacoes-financeiras/:id': 'Lançamento', '/titulos-financeiros/:id': 'Título', '/liquidacoes-financeiras/:id': 'Baixa' });
+
+/** Junta, por leitor, os ids citados em qualquer nível do corpo. @param {any} corpo */
+export const idsDoCorpo = (corpo) => {
+  /** @type {Record<string, Set<string>>} */
+  const ids = {};
+  const visitar = (v, profundidade) => {
+    if (profundidade > 4 || !v || typeof v !== 'object') return;
+    if (Array.isArray(v)) {
+      v.slice(0, 200).forEach((x) => visitar(x, profundidade + 1));
+      return;
+    }
+    for (const [campo, valor] of Object.entries(v)) {
+      const leitor = leitorDoCampo(campo);
+      if (leitor) {
+        const lista = Array.isArray(valor) ? valor : [valor];
+        for (const x of lista) if (typeof x === 'string' && x) (ids[leitor] ??= new Set()).add(x);
+      } else visitar(valor, profundidade + 1);
+    }
+  };
+  visitar(corpo, 0);
+  return ids;
+};
 
 /**
  * Lê os nomes de tudo que o corpo cita, SÓ deste tenant (e desta empresa, onde a tabela tem empresa).
@@ -157,29 +254,33 @@ const CAMPOS = Object.freeze([
  */
 const lerNomes = async (clienteId, empresaId, opId, corpo) => {
   const p = getPrismaClient();
-  const itens = Array.isArray(corpo.itens) ? corpo.itens : [];
-  const ids = (campo) => [...new Set([corpo[campo], ...itens.map((i) => i?.[campo])].filter((v) => typeof v === 'string'))];
-  const motivoSaida = opId.startsWith('estoque.saida.');
-  /** @type {Record<string, [string[], (lista: string[]) => Promise<any[]>, (r: any) => string, string]>} */
-  const consultas = {
-    produto_id: [ids('produto_id'), (lista) => p.produto.findMany({ where: { cliente_id: clienteId, empresa_id: empresaId, id: { in: lista } }, select: { id: true, nome_produto: true } }), (r) => r.nome_produto, 'produto'],
-    local_estoque_id: [ids('local_estoque_id'), (lista) => p.localEstoque.findMany({ where: { cliente_id: clienteId, id: { in: lista } }, select: { id: true, nome: true } }), (r) => r.nome, 'depósito'],
-    fornecedor_id: [ids('fornecedor_id'), (lista) => p.fornecedor.findMany({ where: { cliente_id: clienteId, empresa_id: empresaId, id: { in: lista } }, select: { id: true, nome: true } }), (r) => r.nome, 'fornecedor'],
-    bem_id: [ids('bem_id'), (lista) => p.bemPatrimonial.findMany({ where: { cliente_id: clienteId, empresa_id: empresaId, id: { in: lista } }, select: { id: true, nome: true, codigo_frota: true } }), (r) => (r.codigo_frota ? `${r.nome} (${r.codigo_frota})` : r.nome), 'máquina ou veículo'],
-    tanque_id: [ids('tanque_id'), (lista) => p.tanqueBem.findMany({ where: { cliente_id: clienteId, id: { in: lista } }, select: { id: true, identificador: true } }), (r) => r.identificador, 'tanque'],
-    motivo_id: [ids('motivo_id'), (lista) => (motivoSaida ? p.motivoSaidaEstoque.findMany({ where: { cliente_id: clienteId, id: { in: lista } }, select: { id: true, nome: true } }) : p.motivoEntradaEstoque.findMany({ where: { cliente_id: clienteId, id: { in: lista } }, select: { id: true, nome: true } })), (r) => r.nome, 'motivo'],
-  };
   /** @type {Record<string, Map<string, string>>} */
   const nomes = {};
-  await Promise.all(Object.entries(consultas).map(async ([campo, [lista, buscar, rotulo, nomeDoTipo]]) => {
+  await Promise.all(Object.entries(idsDoCorpo(corpo)).map(async ([campo, conjunto]) => {
+    const leitor = LEITORES[campo];
+    const lista = [...conjunto];
     nomes[campo] = new Map();
-    if (!lista.length) return;
-    const achados = await buscar(lista);
-    for (const r of achados) nomes[campo].set(r.id, rotulo(r));
+    const achados = await leitor.buscar(p, clienteId, empresaId, lista, opId);
+    for (const r of achados) nomes[campo].set(r.id, leitor.rotulo(r));
     const faltou = lista.find((id) => !nomes[campo].has(id));
-    if (faltou) throw erro(`não achei ${nomeDoTipo} com o id ${faltou} nesta fazenda; consulte antes e use o id que a consulta devolver`);
+    if (faltou) throw erro(`não achei ${leitor.tipo} com o id ${faltou} nesta fazenda; consulte antes e use o id que a consulta devolver`);
   }));
+  // Os campos com sinônimo leem do mesmo mapa.
+  for (const [campo, base] of Object.entries(SINONIMOS)) if (nomes[base]) nomes[campo] = nomes[base];
   return nomes;
+};
+
+/**
+ * A linha do registro do `:id` (ou nada, se a rota não tem leitor). Id de fora do tenant = recusa.
+ * @param {string} clienteId @param {string} empresaId @param {string} molde url da operação @param {unknown} id
+ */
+const lerRegistroDaRota = async (clienteId, empresaId, molde, id) => {
+  const base = Object.keys(REGISTRO_DA_ROTA).find((u) => molde.startsWith(u));
+  if (!base || typeof id !== 'string') return null;
+  const leitor = REGISTRO_DA_ROTA[base];
+  const r = await leitor.buscar(getPrismaClient(), clienteId, empresaId, id);
+  if (!r) throw erro(`não achei ${leitor.tipo} com o id ${id} nesta fazenda; consulte antes e use o id que a consulta devolver`);
+  return { rotulo: ROTULO_REGISTRO[/** @type {keyof typeof ROTULO_REGISTRO} */ (base)], valor: leitor.rotulo(r) };
 };
 
 /**
@@ -199,18 +300,55 @@ export const linhasDoCartao = (corpo, nomes, previa = null) => {
   add('Depósito', corpo.local_estoque_id && nome('local_estoque_id', corpo.local_estoque_id));
   add('Motivo', corpo.motivo_id && nome('motivo_id', corpo.motivo_id));
   add('Fornecedor', corpo.fornecedor_id && nome('fornecedor_id', corpo.fornecedor_id));
+  add('Parceiro', corpo.parceiro_id && nome('parceiro_id', corpo.parceiro_id));
+  add('Pasto', corpo.area_id && nome('area_id', corpo.area_id));
+  add('Pasto de destino', corpo.area_destino_id && nome('area_destino_id', corpo.area_destino_id));
+  if (Array.isArray(corpo.area_ids)) add('Pastos', corpo.area_ids.map((id) => nome('area_ids', id)).join(', '));
+  if (Array.isArray(corpo.lotes_selecionados)) add('Grupos', corpo.lotes_selecionados.map((id) => nome('lotes_selecionados', id)).join(', '));
   for (const [campo, rotulo, formatar] of CAMPOS) if (corpo[campo] !== undefined && corpo[campo] !== null) add(rotulo, formatar(corpo[campo]));
   const itens = Array.isArray(corpo.itens) ? corpo.itens : [];
   itens.forEach((i, n) => {
     const qtd = i?.quantidade ?? i?.quantidade_contada;
     const partes = [
-      nome('produto_id', i?.produto_id),
-      qtd !== undefined ? `${NUM(qtd)} ${UNIDADE(i?.unidade)}${i?.quantidade_contada !== undefined ? ' contados' : ''}`.trim() : null,
+      i?.produto_id ? nome('produto_id', i.produto_id) : null,
+      i?.posicao_id ? nome('posicao_id', i.posicao_id) : null,
+      i?.descricao ?? null,
+      qtd !== undefined ? `${NUM(qtd)} ${i?.posicao_id ? 'cab.' : UNIDADE(i?.unidade)}${i?.quantidade_contada !== undefined ? ' contados' : ''}`.trim() : null,
       i?.local_estoque_id ? `no ${nome('local_estoque_id', i.local_estoque_id)}` : null,
       i?.custo_unitario !== undefined ? `a ${MOEDA(i.custo_unitario)}` : null,
+      i?.valor_unitario !== undefined ? `a ${MOEDA(i.valor_unitario)}` : null,
     ].filter(Boolean);
     add(itens.length > 1 ? `Item ${n + 1}` : 'Item', partes.join(' · '));
   });
+  // Rebanho: cada linha do manejo ou da baixa.
+  const linhasRebanho = Array.isArray(corpo.linhas) ? corpo.linhas : [];
+  linhasRebanho.forEach((l, n) => {
+    const partes = [
+      l?.lote_id ? nome('lote_id', l.lote_id) : null,
+      l?.categoria ?? l?.categoria_atual ?? null,
+      l?.categoria_nova ? `→ ${l.categoria_nova}` : null,
+      l?.sexo ?? null,
+      l?.quantidade !== undefined ? `${NUM(l.quantidade)} cab.` : null,
+      l?.peso_medio_kg !== undefined ? `${NUM(l.peso_medio_kg)} kg` : null,
+      l?.causa_morte ?? null,
+      l?.destino_nome ?? null,
+    ].filter(Boolean);
+    add(linhasRebanho.length > 1 ? `Linha ${n + 1}` : 'Linha', partes.join(' · '));
+  });
+  // Financeiro: rateio e parcelas, resumidos.
+  const rateios = Array.isArray(corpo.rateios) ? corpo.rateios : [];
+  rateios.forEach((r, n) => {
+    const partes = [
+      r?.natureza_id ? nome('natureza_id', r.natureza_id) : null,
+      r?.centro_custo_id ? nome('centro_custo_id', r.centro_custo_id) : null,
+      r?.centro_resultado_id ? nome('centro_resultado_id', r.centro_resultado_id) : null,
+      r?.valor !== undefined ? MOEDA(r.valor) : null,
+      r?.percentual !== undefined ? `${NUM(r.percentual)}%` : null,
+    ].filter(Boolean);
+    add(rateios.length > 1 ? `Rateio ${n + 1}` : 'Rateio', partes.join(' · '));
+  });
+  const parcelas = Array.isArray(corpo.parcelas) ? corpo.parcelas : [];
+  if (parcelas.length) add(parcelas.length > 1 ? `${parcelas.length} parcelas` : 'Parcela', parcelas.slice(0, 6).map((pa) => `${DATA(pa?.vencimento)} ${MOEDA(pa?.valor)}`).join(' · ') + (parcelas.length > 6 ? ' …' : ''));
   const plano = previa?.plano;
   if (plano?.estoque?.saldo_local) add('Saldo no depósito', `${NUM(plano.estoque.saldo_local)} ${UNIDADE(plano.estoque.unidade)}`);
   if (plano?.custo_total) add('Custo estimado', MOEDA(plano.custo_total));
@@ -219,13 +357,15 @@ export const linhasDoCartao = (corpo, nomes, previa = null) => {
 
 // ─── ferramentas ────────────────────────────────────────────────────────────
 
-/** Tira do formato o que o sistema põe sozinho. @param {any} schema */
-const semAutomaticos = (schema) => {
+/** Tira do formato o que o sistema põe sozinho. @param {any} schema @param {string[]} [fixos] campos do `corpo_fixo` */
+/** Campos que a rota ainda aceita só vazios (o vínculo do abastecimento com a atividade saiu, D-PROD-383): o chat não vê nem manda. */
+export const CAMPOS_FORA_DO_CHAT = Object.freeze(['apontamento_id']);
+
+const semAutomaticos = (schema, fixos = []) => {
   if (!schema || typeof schema !== 'object') return schema ?? null;
-  const props = { ...(schema.properties ?? {}) };
-  delete props.empresa_id;
-  delete props.operation_id;
-  return { ...schema, properties: props, required: (schema.required ?? []).filter((c) => c !== 'empresa_id' && c !== 'operation_id') };
+  const fora = new Set(['empresa_id', 'operation_id', ...CAMPOS_FORA_DO_CHAT, ...fixos]);
+  const props = Object.fromEntries(Object.entries(schema.properties ?? {}).filter(([c]) => !fora.has(c)));
+  return { ...schema, properties: props, required: (schema.required ?? []).filter((c) => !fora.has(c)) };
 };
 
 /** @param {string} url @param {unknown} id */
@@ -274,8 +414,8 @@ export const criarExecutorLancamentos = (contexto, empresaId, escreverRota) => {
         operacao: op.id,
         descricao: op.descricao,
         precisa_de_id: op.rota.url.includes(':id'),
-        corpo: semAutomaticos(f?.body),
-        observacao: 'Decimais como texto ("12.5"). Datas como "AAAA-MM-DD". Ids de consultas. O sistema põe empresa_id e operation_id.',
+        corpo: semAutomaticos(f?.body, Object.keys(op.corpo_fixo ?? {})),
+        observacao: 'Siga o tipo de cada campo: onde o formato pede texto, decimais vão como texto ("12.5"); onde pede número, número. Datas como "AAAA-MM-DD". Ids de consultas. O sistema põe empresa_id, operation_id e os campos fixos da operação.',
       };
     },
     preparar_lancamento: async (/** @type {any} */ e) => {
@@ -283,8 +423,10 @@ export const criarExecutorLancamentos = (contexto, empresaId, escreverRota) => {
       if (!escreverRota) throw erro('lançamento indisponível agora');
       if (!e.corpo || typeof e.corpo !== 'object' || Array.isArray(e.corpo)) throw erro('corpo tem de ser um objeto');
       const url = urlComId(op.rota.url, e.id);
-      // A empresa é sempre a do chat; o recibo é sempre novo (o que a IA mandar nesses campos é trocado).
-      const corpo = { ...e.corpo, empresa_id: empresaId, [CAMPO_RECIBO]: `mak-ia-${randomUUID()}` };
+      // A empresa é sempre a do chat; o recibo é sempre novo; os campos fixos da operação (o `tipo` do manejo)
+      // são os do catálogo. O que a IA mandar nesses campos é trocado.
+      const corpo = { ...e.corpo, ...(op.corpo_fixo ?? {}), empresa_id: empresaId, [CAMPO_RECIBO]: `mak-ia-${randomUUID()}` };
+      for (const c of CAMPOS_FORA_DO_CHAT) delete corpo[c];
 
       const ensaio = await escreverRota(url, corpo, { ensaio: true });
       if (ensaio.statusCode !== 200) {
@@ -294,10 +436,11 @@ export const criarExecutorLancamentos = (contexto, empresaId, escreverRota) => {
 
       let previa = null;
       if (op.previa) {
-        const opPrevia = CATALOGO.operacoes.find((o) => o.id === op.previa);
-        const semRecibo = { ...corpo };
-        delete semRecibo[CAMPO_RECIBO];
-        const r = await escreverRota(urlComId(/** @type {any} */ (opPrevia).rota.url, e.id), semRecibo);
+        const opPrevia = /** @type {any} */ (CATALOGO.operacoes.find((o) => o.id === op.previa));
+        // A prévia recebe só os campos que o schema dela aceita (a do financeiro só quer a empresa).
+        const aceitos = formatoDaRota(opPrevia.rota.metodo, opPrevia.rota.url)?.body?.properties;
+        const semRecibo = Object.fromEntries(Object.entries(corpo).filter(([c]) => c !== CAMPO_RECIBO && (!aceitos || Object.hasOwn(aceitos, c))));
+        const r = await escreverRota(urlComId(opPrevia.rota.url, e.id), semRecibo);
         previa = corpoDe(r);
         if (r.statusCode >= 400) throw erro(previa?.message ? `a prévia recusou: ${previa.message}` : `a prévia recusou (${r.statusCode})`);
         const bloqueios = Array.isArray(previa?.bloqueios) ? previa.bloqueios : [];
@@ -305,9 +448,10 @@ export const criarExecutorLancamentos = (contexto, empresaId, escreverRota) => {
       }
 
       const nomes = await lerNomes(contexto.auth.clienteId, empresaId, op.id, corpo);
-      const linhas = linhasDoCartao(corpo, nomes, previa);
+      const registro = await lerRegistroDaRota(contexto.auth.clienteId, empresaId, op.rota.url, e.id);
+      const linhas = [...(registro ? [registro] : []), ...linhasDoCartao(corpo, nomes, previa)].slice(0, 20);
       const vale = assinarVale({ c: contexto.auth.clienteId, u: contexto.auth.usuarioId, e: empresaId, op: op.id, url, corpo, exp: Date.now() + VALIDADE_VALE_MS });
-      const acao = { tipo: 'lancamento', operacao: op.id, titulo: TITULOS[op.id] ?? op.descricao, resumo: String(e.resumo).slice(0, 200), linhas, vale, perigoso: op.tipo !== 'confirmacao' };
+      const acao = { tipo: 'lancamento', operacao: op.id, titulo: TITULOS[op.id] ?? op.descricao, resumo: String(e.resumo).slice(0, 200), linhas, vale, perigoso: TIPOS_PERIGOSOS.includes(op.tipo) };
       return { preparado: true, cartao: { titulo: acao.titulo, linhas }, acao, observacao: 'O cartão com Confirmar já está na tela. NADA foi gravado ainda: diga em uma frase o que vai ser lançado e peça para a pessoa conferir e tocar em Confirmar.' };
     },
   };
@@ -338,6 +482,7 @@ export const confirmarLancamento = async (contexto, valeBruto, escreverRota) => 
   // A URL do vale tem de ser a da operação (com um id seguro no lugar de :id).
   const molde = new RegExp(`^${op.rota.url.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(':id', '[A-Za-z0-9_-]{1,64}')}$`);
   if (!molde.test(vale.url) || vale.corpo?.empresa_id !== vale.e) throw valeInvalido();
+  for (const [campo, valor] of Object.entries(op.corpo_fixo ?? {})) if (vale.corpo?.[campo] !== valor) throw valeInvalido();
   // A permissão é conferida de novo agora (pode ter mudado nos últimos minutos); a guarda da rota confere outra vez.
   if (!operacaoPermitida(await carregarAutorizacao(/** @type {any} */ (contexto)), op)) {
     throw new AppError('ACAO_NAO_PERMITIDA', 'você não tem mais permissão para este lançamento');
@@ -347,7 +492,9 @@ export const confirmarLancamento = async (contexto, valeBruto, escreverRota) => 
   if (r.statusCode >= 400) {
     return { lancado: false, status: r.statusCode, mensagem: corpo?.message ?? 'o sistema recusou o lançamento; nada foi gravado', code: corpo?.code ?? null };
   }
-  const registro = corpo && typeof corpo === 'object' ? (corpo.item ?? corpo.entrada ?? corpo.saida ?? corpo.ajuste ?? corpo.abastecimento ?? corpo) : null;
+  const registro = corpo && typeof corpo === 'object'
+    ? (corpo.item ?? corpo.entrada ?? corpo.saida ?? corpo.ajuste ?? corpo.abastecimento ?? corpo.operacao ?? corpo.liquidacao ?? corpo.movimentacao ?? corpo)
+    : null;
   return {
     lancado: true,
     status: r.statusCode,

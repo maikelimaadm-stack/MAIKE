@@ -15358,4 +15358,18 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R14/R15/R16:** mesma regra no site e no Android; no iPhone o chat segue desligado (D-PROD-230).
 - **Testes:** `backend/tests/assistenteLancamentos.test.mjs` (preparar não grava, empresa forçada, vale fora da IA, Confirmar grava uma vez, id de outra empresa, corpo fora do schema, sem permissão, vale de outra pessoa, permissão perdida antes de confirmar, cabeçalho de ensaio sem o segredo), `catalogoSistemaPuro.test.mjs`, `assistenteCatalogo.test.mjs` e `tests/smoke/assistenteFlutuante.test.jsx`.
 
-<!-- Próxima decisão: D-PROD-597 -->
+## D-PROD-597 — MAK IA lança financeiro e rebanho pelo chat (atualiza D-PROD-596)
+
+**Data:** 2026-12-17 · **Tipo:** assistente, catálogo e guardas (sem migração, sem variável nova)
+
+- **Contexto:** etapa 2 do assistente "tipo um Jarvis". Depois do estoque e do abastecimento (D-PROD-596), o chat passa a lançar o financeiro e o rebanho.
+- **Decisão (1 — financeiro no catálogo):** `modulos/financeiro.js` descreve consultar, detalhar, criar (rascunho), prévia, confirmar, cancelar, baixa de título e estorno da baixa, mais as opções de parceiro, natureza, centros de custo e de resultado, produto e depósito. No chat são dois cartões: criar grava o rascunho; confirmar (com a versão do detalhe) roda a prévia real e grava os títulos. A prévia recebe só os campos que o schema dela aceita.
+- **Decisão (2 — rebanho no catálogo):** `modulos/rebanho.js` descreve transferência, pesagem, nascimento, mudança de categoria, morte e abate. A permissão é a chave do Mapa Geral (`exige: [['MAPA', chave]]`, conferida por `mapaPermite`). Pesagem, nascimento e mudança de categoria são a mesma rota (manejo) e morte e abate outra (baixa): `corpo_fixo` põe o `tipo` de cada operação, que a IA não vê no formato e não pode trocar. O contrato só aceita `corpo_fixo` em operação que grava por POST, com valores de texto, sem `operation_id` nem `empresa_id`, e o teste confere que cada valor está no enum da rota.
+- **Decisão (3 — guardas nomeadas):** as três rotas de comando do rebanho passam a usar `GUARDAS.rebanhoComandos` (mesma regra de antes, agora nomeada), para o catálogo e o ensaio conferirem a guarda.
+- **Decisão (4 — o ensaio roda a guarda):** o ensaio (D-PROD-596) agora roda as guardas da rota depois da validação do schema, porque no rebanho a permissão depende do corpo (o `tipo` decide a chave do Mapa). Rota com `preHandler` que não é guarda conhecida responde 409 ao ensaio. Nada é gravado.
+- **Decisão (5 — cartão):** todo campo de id dos corpos lançáveis tem leitor no tenant e na empresa (natureza, centros, parceiro, pasto, grupo de animais, categoria, lote do estoque, lançamento de origem); id de fora é recusado. O cartão mostra o registro da rota (lançamento nº, título, baixa), parceiro, tipo (a pagar ou a receber), rateios, parcelas, pastos, grupos e linhas do manejo. O botão vermelho fica só para excluir e cancelar. `apontamento_id` do abastecimento (só aceito vazio, D-PROD-383) sai do formato e do corpo.
+- **Fora:** atividades e lotes operacionais seguem na tela (a leitura dos tipos de atividade não tem guarda e o lançamento avulso tem `operation_id` opcional).
+- **R14/R15/R16:** mesma regra no site e no Android; no iPhone o chat segue desligado (D-PROD-230).
+- **Testes:** `backend/tests/assistenteLancamentosModulos.test.mjs` (leitor para todo id, ensaio com a guarda do Mapa: 200 para pesagem, 403 para nascimento e transferência sem a chave, nada gravado; financeiro rascunho e confirmação por chat; tipo fixo do rebanho), `catalogoSistemaPuro.test.mjs`, `catalogoSistemaGuardas.test.mjs` e `assistenteCatalogo.test.mjs`.
+
+<!-- Próxima decisão: D-PROD-598 -->

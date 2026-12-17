@@ -12,6 +12,11 @@
  *  - `eventos`: os fatos que as operações produzem. Nesta etapa eles só são DECLARADOS; quem vai publicá-los é a
  *    central de eventos (etapa 3). Nada aqui grava, publica ou chama serviço.
  *
+ * D-PROD-597: uma alternativa de `exige` também pode ser `['MAPA', chave]` — a chave do Mapa Geral que a rota pede
+ * (`pesar_lotes`, `mover_lotes`…; ver `ACOES_GRAVADORAS_MAPA`). E uma operação que grava pode fixar campos do corpo
+ * (`corpo_fixo`, só texto): é assim que uma rota que recebe vários `tipo` vira operações separadas no catálogo
+ * (pesagem, nascimento… na mesma rota de manejo), cada uma com a sua chave de permissão.
+ *
  * A validação é fail-closed: uma declaração com problema reprova inteira (o catálogo não sobe com ela).
  */
 
@@ -19,6 +24,8 @@
 export const TIPOS_OPERACAO = Object.freeze(['leitura', 'previa', 'confirmacao', 'edicao', 'exclusao', 'cancelamento']);
 export const TIPOS_QUE_GRAVAM = Object.freeze(['confirmacao', 'edicao', 'exclusao', 'cancelamento']);
 export const METODOS = Object.freeze(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
+/** Alternativa de `exige` que cita uma chave do Mapa Geral (D-PROD-597), no lugar de uma tela. */
+export const TELA_MAPA = 'MAPA';
 /** Campo do corpo que carrega o recibo (mesmo nome em todas as rotas que gravam). */
 export const CAMPO_RECIBO = 'operation_id';
 
@@ -43,6 +50,7 @@ const lista = (v) => (Array.isArray(v) ? v : []);
  *   auditoria?: string[],
  *   emite?: string[],
  *   alvos?: AlvoDeclarado[],
+ *   corpo_fixo?: Record<string, string>,
  * }} OperacaoDeclarada
  * @typedef {{ cadastro: string, campo: string }} AlvoDeclarado
  * @typedef {{ id: string, entidade: string, descricao: string }} CadastroDeclarado
@@ -56,10 +64,10 @@ const lista = (v) => (Array.isArray(v) ? v : []);
 /**
  * Problemas de uma declaração (lista vazia = válida).
  * @param {any} modulo
- * @param {{ guardas: Record<string, any>, telas: Record<string, {modulo: string, tela: string}>, acoes: readonly string[] }} referencias
+ * @param {{ guardas: Record<string, any>, telas: Record<string, {modulo: string, tela: string}>, acoes: readonly string[], mapa?: readonly string[] }} referencias
  * @returns {string[]}
  */
-export const problemasDoModulo = (modulo, { guardas, telas, acoes }) => {
+export const problemasDoModulo = (modulo, { guardas, telas, acoes, mapa = [] }) => {
   const p = [];
   const nome = texto(modulo?.id) ? modulo.id : '(sem id)';
   const erro = (m) => p.push(`${nome}: ${m}`);
@@ -117,6 +125,10 @@ export const problemasDoModulo = (modulo, { guardas, telas, acoes }) => {
     if (!exige.length) erro(`${o}: permissão sem exigência`);
     for (const alt of exige) {
       const [tela, a] = lista(alt);
+      if (tela === TELA_MAPA) {
+        if (!mapa.includes(a)) erro(`${o}: chave do Mapa Geral desconhecida ${a}`);
+        continue;
+      }
       if (!telas?.[tela]) erro(`${o}: tela desconhecida ${tela}`);
       if (!acoes.includes(a)) erro(`${o}: ação desconhecida ${a}`);
     }
@@ -130,6 +142,13 @@ export const problemasDoModulo = (modulo, { guardas, telas, acoes }) => {
       if (op?.recibo) erro(`${o}: ${op?.tipo} não grava e não tem recibo`);
       if (lista(op?.auditoria).length) erro(`${o}: ${op?.tipo} não grava e não audita`);
       if (lista(op?.emite).length) erro(`${o}: ${op?.tipo} não grava e não emite evento`);
+    }
+    if (op?.corpo_fixo != null) {
+      const fixo = op.corpo_fixo;
+      const chaves = fixo && typeof fixo === 'object' && !Array.isArray(fixo) ? Object.keys(fixo) : [];
+      if (!grava || op?.rota?.metodo !== 'POST') erro(`${o}: corpo_fixo só em operação que grava por POST`);
+      if (!chaves.length || !chaves.every((k) => PADRAO_CADASTRO.test(k) && texto(fixo[k]))) erro(`${o}: corpo_fixo inválido (campos com texto)`);
+      if (chaves.includes(CAMPO_RECIBO) || chaves.includes('empresa_id')) erro(`${o}: corpo_fixo não pode fixar ${CAMPO_RECIBO} nem empresa_id`);
     }
     if (op?.previa != null) {
       const pr = porId.get(op.previa);

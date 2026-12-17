@@ -2,6 +2,7 @@
  * Rotas de MovimentacaoMapa (P5.5).
  */
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
+import { GUARDAS } from '../../shared/auth/guardasRotas.js';
 import { querystringListagemEmpresa } from '../../shared/http/listQueryLimit.js';
 import { listar, listarHistorico, criar, atualizar, excluir, HISTORICO_LIMITE_MAXIMO } from './movimentacaoMapaService.js';
 import { cancelar, elegibilidade } from './movimentacaoMapaCancelamentoService.js';
@@ -9,7 +10,7 @@ import { excluir as excluirDefinitivo, elegibilidadeExclusao } from './movimenta
 import { executarBaixaRebanho } from './manejoBaixaComandoService.js';
 import { CAUSAS_MORTE, DESTINOS_ABATE, MAX_LINHAS_BAIXA, MAX_LOTES_SELECIONADOS, TIPOS_BAIXA } from './baixaConstantes.js';
 import { executarManejoRebanho, MAX_LINHAS, MODOS_PESAGEM, PESO_MAXIMO_KG, SEXOS, TIPOS_DO_COMANDO_REBANHO } from './manejoRebanhoComandoService.js';
-import { porMapa, porQualquer, chaveMapaDoTipo, chaveMapaDoGenerico, autorizar, mapaPermite, TELAS, CHAVE_EXCLUIR_MOVIMENTACOES_LOTE } from '../../shared/auth/autorizacaoTela.js';
+import { porQualquer, chaveMapaDoGenerico, autorizar, mapaPermite, TELAS, CHAVE_EXCLUIR_MOVIMENTACOES_LOTE } from '../../shared/auth/autorizacaoTela.js';
 
 /**
  * D-PROD-266 — excluir movimentação do lote (e o ensaio da elegibilidade, que é
@@ -18,9 +19,6 @@ import { porMapa, porQualquer, chaveMapaDoTipo, chaveMapaDoGenerico, autorizar, 
  * qualquer leitura do movimento. O serviço reconfere dentro da transação.
  */
 const porExclusaoMovimentacaoLote = () => porQualquer({ mapa: CHAVE_EXCLUIR_MOVIMENTACOES_LOTE });
-
-/** Ação do Mapa Geral exigida pelo `tipo` do corpo (já validado pelo schema). */
-const chaveDoCorpo = (request) => chaveMapaDoTipo(request.body?.tipo);
 
 const ID_SCHEMA = {
   params: {
@@ -195,13 +193,13 @@ export const registrarMovimentacaoMapaRoutes = async (app) => {
     return listarHistorico(request.contexto, /** @type {Record<string, unknown>} */ (request.query ?? {}));
   });
 
-  app.post('/movimentacoes-mapa/comandos/manejo-rebanho', { onRequest: [app.autenticar], preHandler: [porMapa(chaveDoCorpo)], schema: MANEJO_REBANHO_SCHEMA }, async (request, reply) => {
+  app.post('/movimentacoes-mapa/comandos/manejo-rebanho', { onRequest: [app.autenticar], preHandler: [GUARDAS.rebanhoComandos.manejar], schema: MANEJO_REBANHO_SCHEMA }, async (request, reply) => {
     exigirAuthContext(request.contexto.auth);
     const { status, body } = await executarManejoRebanho(request.contexto, /** @type {Record<string, unknown>} */ (request.body));
     return reply.status(status).send(body);
   });
 
-  app.post('/movimentacoes-mapa/comandos/baixa-rebanho', { onRequest: [app.autenticar], preHandler: [porMapa(chaveDoCorpo)], schema: BAIXA_SCHEMA }, async (request, reply) => {
+  app.post('/movimentacoes-mapa/comandos/baixa-rebanho', { onRequest: [app.autenticar], preHandler: [GUARDAS.rebanhoComandos.baixar], schema: BAIXA_SCHEMA }, async (request, reply) => {
     exigirAuthContext(request.contexto.auth);
     const { status, body } = await executarBaixaRebanho(request.contexto, /** @type {Record<string, unknown>} */ (request.body));
     return reply.status(status).send(body);
