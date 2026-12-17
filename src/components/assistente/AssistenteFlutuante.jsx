@@ -21,6 +21,10 @@
  * D-PROD-609 — visual do MAK IA: a esfera de barrinhas verdes (EsferaMakIA) é a cara do assistente no botão, no
  * cabeçalho, no "Pensando…" e na barra de conversa por voz, que virou a pílula do desenho aprovado (esfera,
  * "MAK IA · estado", a fala e o Encerrar redondo). Só visual: o comportamento não mudou.
+ *
+ * D-PROD-613 — conversa por voz dentro do sistema, como no desenho aprovado: no modo conversa o painel some
+ * (sem cabeçalho, sem fundo e sem a lista inteira) e só flutuam sobre a tela aberta a última resposta, com os
+ * cartões a confirmar, e a pílula. A tela de trás continua visível e tocável. Só visual.
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { Send, X, Loader2, Square, Filter, FilterX, Check, CircleAlert, Mic, VolumeX, Bell, AudioLines } from 'lucide-react';
@@ -500,6 +504,12 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
 
   const estadoEsfera = carregando ? 'pensando' : voz.falando ? 'falando' : voz.ouvindo ? 'ouvindo' : 'esperando';
   const baseBotao = comNavInferior ? 'bottom-[calc(70px+var(--mk-tabbar-fundo))]' : 'bottom-5';
+  // D-PROD-613: na conversa por voz o painel some e só flutuam, sobre a tela do sistema, a última
+  // resposta (com os cartões a confirmar) e a pílula, como no desenho aprovado.
+  const ultimaResposta = falas.findLastIndex((f) => f.papel === 'assistente');
+  const classePainel = conversa
+    ? 'pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex max-h-[85vh] flex-col justify-end gap-2 px-3 text-[color:var(--ds-texto)] md:left-auto md:right-6 md:w-[420px]'
+    : 'fixed inset-x-0 bottom-0 z-[60] flex max-h-[80vh] flex-col rounded-t-[28px] border border-[color:var(--ds-borda-cartao)] bg-[color:var(--ds-superficie)] text-[color:var(--ds-texto)] [box-shadow:var(--ds-s-folha)] md:inset-x-auto md:bottom-0 md:right-0 md:top-0 md:max-h-none md:w-[400px] md:rounded-none md:border-l md:[box-shadow:var(--ds-s3)]';
 
   return (
     <>
@@ -528,8 +538,9 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
           role="dialog"
           aria-label="Assistente"
           data-testid="assistente-painel"
-          className="fixed inset-x-0 bottom-0 z-[60] flex max-h-[80vh] flex-col rounded-t-[28px] border border-[color:var(--ds-borda-cartao)] bg-[color:var(--ds-superficie)] text-[color:var(--ds-texto)] [box-shadow:var(--ds-s-folha)] md:inset-x-auto md:bottom-0 md:right-0 md:top-0 md:max-h-none md:w-[400px] md:rounded-none md:border-l md:[box-shadow:var(--ds-s3)]">
-          <header className="flex items-center justify-between gap-2 border-b border-[color:var(--ds-linha)] px-4 py-3">
+          data-modo={conversa ? 'conversa' : 'painel'}
+          className={classePainel}>
+          <header className={`${conversa ? 'hidden' : 'flex'} items-center justify-between gap-2 border-b border-[color:var(--ds-linha)] px-4 py-3`}>
             <EsferaMakIA estado={estadoEsfera} tamanho={40} testId="assistente-esfera" />
             <div className="min-w-0 flex-1">
               <h2 className="text-[17px] font-semibold text-[color:var(--ds-texto)]">MAK IA</h2>
@@ -563,9 +574,9 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
               const el = e.currentTarget;
               grudadoRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
             }}
-            className="flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-3"
+            className={conversa ? 'pointer-events-auto max-h-[50vh] space-y-2 overflow-y-auto overscroll-contain' : 'flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-3'}
             data-testid="assistente-falas">
-            {verAvisos && avisos.avisos.length ? (
+            {verAvisos && avisos.avisos.length && !conversa ? (
               <div className="rounded-2xl border border-[color:var(--ds-borda)] bg-[color:var(--ds-superficie-2)] p-3" data-testid="assistente-avisos">
                 <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-[color:var(--ds-texto)]">
                   <Bell size={14} aria-hidden /> {avisos.novos.length ? (avisos.novos.length === 1 ? '1 aviso novo' : `${avisos.novos.length} avisos novos`) : 'Últimos avisos'}
@@ -598,7 +609,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
                 </div>
               </div>
             ) : null}
-            {falas.length === 0 ? (
+            {falas.length === 0 && !conversa ? (
               <div className="space-y-2">
                 <p className="text-sm text-[color:var(--ds-texto-2)]">
                   Escreva, segure o microfone para mandar áudio ou toque em <AudioLines size={13} className="inline align-[-2px]" aria-hidden /> para conversar. Exemplos:
@@ -611,16 +622,20 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
               </div>
             ) : null}
             {falas.map((f, i) => (
-              <div key={i} className={`flex ${f.papel === 'usuario' ? 'justify-end' : 'justify-start'}`}>
+              <div key={i} className={`${conversa && i !== ultimaResposta ? 'hidden' : 'flex'} ${f.papel === 'usuario' ? 'justify-end' : 'justify-start'}`}>
                 <div
                   data-testid={f.papel === 'usuario' ? 'assistente-fala-usuario' : 'assistente-fala-resposta'}
-                  className="max-w-[85%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm"
+                  className={
+                    conversa
+                      ? 'w-full whitespace-pre-wrap rounded-[22px] border border-[color:var(--ds-borda)] px-4 py-3 text-sm [box-shadow:var(--ds-s3)]'
+                      : 'max-w-[85%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm'
+                  }
                   style={
                     f.papel === 'usuario'
                       ? { background: 'var(--ds-acento)', color: 'var(--ds-acento-sobre)' }
                       : f.erro
                         ? { background: 'var(--ds-erro-fundo)', color: 'var(--ds-erro)', border: '1px solid var(--ds-erro-borda)' }
-                        : { background: 'var(--ds-superficie-2)', color: 'var(--ds-texto)' }
+                        : { background: conversa ? 'var(--ds-superficie)' : 'var(--ds-superficie-2)', color: 'var(--ds-texto)' }
                   }>
                   {f.papel === 'assistente' && !f.erro ? <TextoAssistente texto={f.texto} /> : f.texto}
                   {f.acoes?.length ? (
@@ -670,15 +685,19 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
                 <div
                   data-testid="assistente-fala-parcial"
                   aria-live="polite"
-                  className="max-w-[85%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm"
-                  style={{ background: 'var(--ds-superficie-2)', color: 'var(--ds-texto)' }}>
+                  className={
+                    conversa
+                      ? 'w-full whitespace-pre-wrap rounded-[22px] border border-[color:var(--ds-borda)] px-4 py-3 text-sm [box-shadow:var(--ds-s3)]'
+                      : 'max-w-[85%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm'
+                  }
+                  style={{ background: conversa ? 'var(--ds-superficie)' : 'var(--ds-superficie-2)', color: 'var(--ds-texto)' }}>
                   <TextoAssistente texto={parcial} />
                   <span className="ml-0.5 inline-block h-4 w-1.5 animate-pulse rounded-sm align-middle" style={{ background: 'var(--ds-acento)' }} aria-hidden />
                 </div>
               </div>
             ) : null}
             {carregando && !parcial ? (
-              <div className="flex justify-start" data-testid="assistente-carregando" aria-live="polite">
+              <div className={`${conversa ? 'hidden' : 'flex'} justify-start`} data-testid="assistente-carregando" aria-live="polite">
                 <div className="inline-flex items-center gap-2 rounded-2xl px-3 py-2 text-sm text-[color:var(--ds-texto-2)]" style={{ background: 'var(--ds-superficie-2)' }}>
                   <EsferaMakIA estado="pensando" tamanho={24} /> <span data-testid="assistente-status">{status || 'Pensando…'}</span>
                 </div>
@@ -687,7 +706,14 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
           </div>
 
           {voz.erro ? (
-            <p role="status" data-testid="assistente-voz-erro" className="border-t border-[color:var(--ds-linha)] px-4 pt-2 text-xs text-[color:var(--ds-texto-2)]">
+            <p
+              role="status"
+              data-testid="assistente-voz-erro"
+              className={
+                conversa
+                  ? 'pointer-events-auto rounded-2xl border border-[color:var(--ds-borda)] bg-[color:var(--ds-superficie)] px-3 py-2 text-xs text-[color:var(--ds-texto-2)] [box-shadow:var(--ds-s3)]'
+                  : 'border-t border-[color:var(--ds-linha)] px-4 pt-2 text-xs text-[color:var(--ds-texto-2)]'
+              }>
               {voz.erro}
             </p>
           ) : null}
@@ -697,7 +723,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
             </p>
           ) : null}
           {conversa ? (
-            <div className="px-3 py-3 pb-[calc(12px+env(safe-area-inset-bottom))]">
+            <div className="pointer-events-auto pb-[calc(12px+env(safe-area-inset-bottom))]">
               <div
                 data-testid="assistente-conversa"
                 className="flex h-16 items-center gap-2.5 rounded-full border border-[color:var(--ds-borda)] bg-[color:var(--ds-superficie)] pl-2 pr-2 [box-shadow:var(--ds-s3)]">

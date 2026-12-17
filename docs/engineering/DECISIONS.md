@@ -15569,4 +15569,12 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R14/R15/R16:** só servidor; site e Android usam a mesma rota; no app do iPhone o chat segue desligado (D-PROD-230).
 - **Testes:** `backend/tests/assistenteEnsaioDesfeito.test.mjs` (mudança recusada no destino trava a pesagem desse pasto; outro pasto segue; refeita, a pesagem passa).
 
-<!-- Próxima decisão: D-PROD-613 -->
+## D-PROD-613 — MAK IA: conversa por voz flutuando sobre a tela
+
+- **Contexto:** o dono disse que o chat não estava no estilo do desenho aprovado: na conversa por voz o painel do chat cobria a tela inteira, e no desenho só a resposta e a pílula de voz ficam por cima do sistema aberto.
+- **Decisão:** em `AssistenteFlutuante.jsx`, no modo conversa (`data-modo="conversa"`) o painel some: sem fundo, sem cabeçalho, sem avisos e sem sugestões, com `pointer-events-none` para a tela de baixo seguir clicável. Só flutuam a última resposta do MAK IA (com o cartão de confirmação, quando houver) e a pílula de voz, cada uma com `pointer-events-auto`. Falas antigas ficam ocultas e voltam ao encerrar. No modo painel nada muda.
+- **Numeração:** a D-PROD-611 é da PR #708 (raciocínio) e a D-PROD-612 da PR #709; esta é a D-PROD-613 e o marcador passa a D-PROD-614. Conferir de novo antes do merge (regra A5).
+- **R14/R15/R16:** só tela; site e Android recebem sem build. No app iPhone o chat segue desligado (D-PROD-230).
+- **Testes:** `tests/smoke/assistenteFlutuante.test.jsx` (modo muda, painel sem fundo e sem cabeçalho, falas antigas ocultas, última resposta com o cartão visível, Encerrar volta ao painel).
+
+<!-- Próxima decisão: D-PROD-614 -->
