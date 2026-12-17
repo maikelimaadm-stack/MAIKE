@@ -15372,4 +15372,29 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R14/R15/R16:** mesma regra no site e no Android; no iPhone o chat segue desligado (D-PROD-230).
 - **Testes:** `backend/tests/assistenteLancamentosModulos.test.mjs` (leitor para todo id, ensaio com a guarda do Mapa: 200 para pesagem, 403 para nascimento e transferência sem a chave, nada gravado; financeiro rascunho e confirmação por chat; tipo fixo do rebanho), `catalogoSistemaPuro.test.mjs`, `catalogoSistemaGuardas.test.mjs` e `assistenteCatalogo.test.mjs`.
 
-<!-- Próxima decisão: D-PROD-598 -->
+## D-PROD-598 — falar com o MAK IA e ouvir a resposta (atualiza D-PROD-596)
+
+**Data:** 2026-12-17 · **Tipo:** assistente, tela e app Android (sem migração, sem variável nova, sem serviço novo)
+
+- **Contexto:** etapa 3 do assistente "tipo um Jarvis": no campo, a pessoa quer falar, não digitar.
+- **Decisão (1 — ouvir):** o botão do microfone aparece no lugar do Enviar quando o campo está vazio. No navegador usa o `SpeechRecognition` (Chrome, Edge, Safari); no app Android, o plugin do próprio app `VozDoAssistente` com o reconhecedor do Android (a WebView não tem o do navegador). O texto aparece enquanto a pessoa fala e vai como pergunta quando ela para. Nenhum áudio é guardado nem enviado ao servidor do MAIKE: só o texto. Sem reconhecedor (APK antigo, Firefox), o microfone não aparece.
+- **Decisão (2 — resposta falada):** a pergunta falada vai com `por_voz: true`. O servidor põe na mensagem da pessoa (não no prompt do sistema, para manter o cache) o pedido de resposta em até duas frases, sem listas nem markdown, e de conferir nomes e números que a transcrição pode ter errado. A resposta é lida em voz alta em português (`speechSynthesis` no navegador, `TextToSpeech` no Android), sem markdown e com limite de tamanho; o botão "Parar de falar" e fechar o chat calam.
+- **Decisão (3 — lançamento):** falar nunca confirma. O cartão continua esperando o toque no Confirmar (D-PROD-596).
+- **Android:** `VozDoAssistentePlugin.java` registrado no `MainActivity`; o manifesto declara as consultas `RecognitionService` e `TTS_SERVICE` (Android 11+). O microfone já era declarado (D-PROD-396). Vale a partir do próximo APK.
+- **R14/R15/R16:** site e Android; no iPhone o chat segue desligado (D-PROD-230) e a voz entra junto com ele.
+- **Testes:** `backend/tests/assistenteVoz.test.mjs` (nota só na mensagem da pessoa, prompt do sistema igual, `por_voz` só booleano) e `tests/smoke/assistenteFlutuante.test.jsx` (microfone transcreve e envia com `por_voz`, resposta lida sem markdown, cartão ainda pede o toque, pergunta escrita não é lida, sem fala avisa, sem reconhecedor não há microfone).
+
+## D-PROD-599 — avisos e automações pelo chat do MAK IA (atualiza D-PROD-591 e D-PROD-596)
+
+**Data:** 2026-12-17 · **Tipo:** assistente, rotas e tela (sem migração, sem variável nova, sem serviço novo)
+
+- **Contexto:** etapa 4 do assistente "tipo um Jarvis": a pessoa pede "me avise quando…" no chat, e os avisos das automações (D-PROD-591) aparecem sem ela procurar.
+- **Decisão (1 — catálogo):** novo módulo `automacoes` no catálogo (consultar, criar, alterar e excluir), com a permissão `['ADMIN', 'tenant']`: só o administrador real da conta, a mesma guarda nomeada `GUARDAS.automacoes.admin` das rotas. O acesso total da tela não basta (como já era na rota).
+- **Decisão (2 — rotas):** criar, alterar e excluir exigem `empresa_id` e `operation_id` (recibo, idempotente) no corpo, como todo lançamento do catálogo; o alterar e o excluir conferem que a automação é da empresa pedida. A ação e os tipos de evento vão como lista fechada no formato (`enum`), então a IA lê o formato exato.
+- **Decisão (3 — chat):** o lançamento pelo chat passa a aceitar PATCH e DELETE além de POST (`METODOS_DE_LANCAMENTO`), sempre com cartão e Confirmar (D-PROD-596); GET e PUT nunca. Excluir é cartão perigoso. Nova ferramenta de leitura `avisos_recentes` (avisos da empresa do chat, só dos módulos que a pessoa lê). O prompt explica gatilho por evento ou por hora e que "me avise quando…" vira automação.
+- **Decisão (4 — tela):** o botão do chat mostra a contagem de avisos novos; ao abrir, os avisos novos aparecem no topo com "O que eu faço?" (pergunta ao chat) e "Ok, visto". "Visto" fica no aparelho, por fazenda (nada vai ao servidor). Lê `GET /avisos` ao entrar, ao voltar para a aba e a cada 5 minutos; erro fica calado.
+- **Fora:** WhatsApp, e-mail e outros canais de aviso ficam para a etapa 5 (conectores), que depende de contas do proprietário.
+- **R14/R15/R16:** site e Android; no iPhone o chat segue desligado (D-PROD-230) e os avisos entram junto com ele.
+- **Testes:** `backend/tests/assistenteAutomacoes.test.mjs` (criar, alterar e excluir pelo chat com recibo e auditoria; outra empresa não enxerga; quem não é administrador não recebe cartão; `avisos_recentes`), `catalogoSistemaPuro`/`catalogoSistemaGuardas` (rota e guarda reais, só administrador), `automacoes.test.mjs` (corpo com empresa e recibo) e `tests/smoke/assistenteFlutuante.test.jsx` (contagem, painel, "O que eu faço?", "Ok, visto").
+
+<!-- Próxima decisão: D-PROD-600 -->

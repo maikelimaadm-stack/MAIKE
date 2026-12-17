@@ -10,10 +10,11 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { ApiError, API_ERROR_CODES } from '@/apis/_core/ApiError';
 
 const plataforma = vi.hoisted(() => ({ atual: 'web' }));
-vi.mock('@capacitor/core', () => ({ Capacitor: { getPlatform: () => plataforma.atual } }));
+vi.mock('@capacitor/core', () => ({ Capacitor: { getPlatform: () => plataforma.atual, isPluginAvailable: () => false }, registerPlugin: () => ({}) }));
 
 const perguntar = vi.fn();
 const confirmar = vi.fn();
+const listarAvisos = vi.fn();
 let opcoesDoFluxo = null;
 vi.mock('@/services/assistenteService', () => ({
   perguntarAssistenteAoVivo: (d, o) => {
@@ -21,13 +22,19 @@ vi.mock('@/services/assistenteService', () => ({
     return perguntar(d, o);
   },
   confirmarLancamento: (vale) => confirmar(vale),
+  listarAvisos: (empresaId) => listarAvisos(empresaId),
 }));
 
 import AssistenteFlutuante from '@/components/assistente/AssistenteFlutuante';
+import { textoParaFalar, mensagemDoErroDeVoz, MENSAGEM_NAO_OUVI, MENSAGEM_SEM_PERMISSAO_VOZ } from '@/hooks/useVozDoAssistente';
+import { avisosNovos } from '@/hooks/useAvisosDoAssistente';
 
 beforeEach(() => {
   perguntar.mockReset();
   confirmar.mockReset();
+  listarAvisos.mockReset();
+  listarAvisos.mockReturnValue(new Promise(() => {})); // por padrão, sem resposta: os outros testes não veem o sino
+  window.localStorage?.clear?.();
 });
 afterEach(() => cleanup());
 
@@ -242,5 +249,180 @@ describe('AssistenteFlutuante', () => {
       plataforma.atual = 'web';
       vi.unstubAllEnvs();
     }
+  });
+});
+
+/** Reconhecedor de voz falso do navegador: o teste dispara a fala. */
+class ReconhecedorFalso {
+  static ultimo = null;
+  constructor() {
+    ReconhecedorFalso.ultimo = this;
+    this.abortado = false;
+  }
+  start() {
+    this.iniciado = true;
+  }
+  abort() {
+    this.abortado = true;
+    this.onend?.();
+  }
+  /** @param {string} texto @param {boolean} final */
+  dizer(texto, final) {
+    const r = [{ transcript: texto }];
+    r.isFinal = final;
+    this.onresult?.({ results: [r] });
+    if (final) this.onend?.();
+  }
+}
+
+describe('AssistenteFlutuante — falar e ouvir (D-PROD-598)', () => {
+  let falado;
+  beforeEach(() => {
+    falado = [];
+    window.webkitSpeechRecognition = ReconhecedorFalso;
+    window.SpeechSynthesisUtterance = function (t) {
+      this.text = t;
+    };
+    window.speechSynthesis = { speak: (u) => falado.push(u), cancel: vi.fn(), getVoices: () => [{ lang: 'pt-BR', name: 'Luciana' }] };
+  });
+  afterEach(() => {
+    delete window.webkitSpeechRecognition;
+    delete window.SpeechSynthesisUtterance;
+    delete window.speechSynthesis;
+  });
+
+  it('o microfone transcreve, envia como pergunta falada e lê a resposta em voz alta', async () => {
+    perguntar.mockResolvedValueOnce({ resposta: '**Preparei** a entrada de 40 kg. Confira o cartão e toque em Confirmar.', acoes: [CARTAO] });
+    render(<AssistenteFlutuante empresaId="emp-1" />);
+    fireEvent.click(screen.getByTestId('assistente-botao'));
+    fireEvent.click(screen.getByTestId('assistente-microfone'));
+    expect(ReconhecedorFalso.ultimo.lang).toBe('pt-BR');
+    act(() => ReconhecedorFalso.ultimo.dizer('lança quarenta quilos', false));
+    expect(screen.getByTestId('assistente-campo').value).toBe('lança quarenta quilos');
+    expect(screen.getByTestId('assistente-parar-de-ouvir')).toBeTruthy();
+    act(() => ReconhecedorFalso.ultimo.dizer('lança 40 kg de ureia no galpão', true));
+    await waitFor(() => expect(perguntar).toHaveBeenCalledTimes(1));
+    expect(perguntar.mock.calls[0][0]).toMatchObject({ pergunta: 'lança 40 kg de ureia no galpão', por_voz: true });
+    await waitFor(() => expect(falado.length).toBe(1));
+    expect(falado[0].text).toBe('Preparei a entrada de 40 kg. Confira o cartão e toque em Confirmar.');
+    expect(falado[0].lang).toBe('pt-BR');
+    // O cartão continua esperando o toque: a fala não grava nada.
+    expect(screen.getByTestId('assistente-lancamento-confirmar')).toBeTruthy();
+    expect(confirmar).not.toHaveBeenCalled();
+    expect(screen.getByTestId('assistente-calar')).toBeTruthy();
+  });
+
+  it('fechado o painel antes da resposta chegar, a resposta falada não toca', async () => {
+    let responder;
+    perguntar.mockReturnValueOnce(new Promise((r) => { responder = r; }));
+    render(<AssistenteFlutuante empresaId="emp-1" />);
+    fireEvent.click(screen.getByTestId('assistente-botao'));
+    fireEvent.click(screen.getByTestId('assistente-microfone'));
+    act(() => ReconhecedorFalso.ultimo.dizer('quanto tem de ureia', true));
+    await waitFor(() => expect(perguntar).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByTestId('assistente-fechar'));
+    await act(async () => responder({ resposta: 'Tem 40 kg no Galpão.' }));
+    expect(falado).toHaveLength(0);
+  });
+
+  it('pergunta escrita não é marcada como voz nem lida em voz alta; sem fala, avisa', async () => {
+    perguntar.mockResolvedValueOnce({ resposta: 'Tem 120 cabeças.' });
+    render(<AssistenteFlutuante empresaId="emp-1" />);
+    fireEvent.click(screen.getByTestId('assistente-botao'));
+    perguntarPeloCampo('quantas cabeças?');
+    await waitFor(() => expect(screen.getByText('Tem 120 cabeças.')).toBeTruthy());
+    expect(perguntar.mock.calls[0][0].por_voz).toBeUndefined();
+    expect(falado.length).toBe(0);
+    fireEvent.click(screen.getByTestId('assistente-microfone'));
+    act(() => {
+      ReconhecedorFalso.ultimo.onerror?.({ error: 'no-speech' });
+      ReconhecedorFalso.ultimo.onend?.();
+    });
+    expect(screen.getByTestId('assistente-voz-erro').textContent).toBe(MENSAGEM_NAO_OUVI);
+    expect(perguntar).toHaveBeenCalledTimes(1);
+  });
+
+  it('sem reconhecedor no aparelho, não mostra o microfone', () => {
+    delete window.webkitSpeechRecognition;
+    render(<AssistenteFlutuante empresaId="emp-1" />);
+    fireEvent.click(screen.getByTestId('assistente-botao'));
+    expect(screen.queryByTestId('assistente-microfone')).toBeNull();
+    expect(screen.getByTestId('assistente-enviar')).toBeTruthy();
+  });
+
+  it('texto para falar sai sem markdown, sem tabela e com limite; erros viram mensagens', () => {
+    expect(textoParaFalar('## Resumo\n- **Pasto 3**: 40 cab.\n- [Pasto 4](/x): 12 cab.')).toBe('Resumo. Pasto 3: 40 cab. Pasto 4: 12 cab.');
+    expect(textoParaFalar('| Pasto | Cab |\n|---|---|\n| P1 | 4 |')).not.toContain('|');
+    expect(textoParaFalar('a. '.repeat(500)).endsWith('O resto está na tela.')).toBe(true);
+    expect(mensagemDoErroDeVoz('not-allowed')).toBe(MENSAGEM_SEM_PERMISSAO_VOZ);
+    expect(mensagemDoErroDeVoz('sem_permissao')).toBe(MENSAGEM_SEM_PERMISSAO_VOZ);
+    expect(mensagemDoErroDeVoz('aborted')).toBeNull();
+  });
+});
+
+describe('AssistenteFlutuante — avisos das automações (D-PROD-599)', () => {
+  const AVISOS = [
+    { id: 'a2', modulo: 'estoque', titulo: 'Reposição', texto: 'Ureia abaixo do mínimo no Galpão.', createdAt: '2027-06-15T12:00:00.000Z' },
+    { id: 'a1', modulo: 'estoque', titulo: 'Entradas', texto: '2 entradas confirmadas.', createdAt: '2027-06-15T10:00:00.000Z' },
+  ];
+
+  it('mostra a contagem no botão, abre com os avisos novos e "Ok, visto" zera', async () => {
+    listarAvisos.mockResolvedValue({ items: AVISOS });
+    render(<AssistenteFlutuante empresaId="emp-1" tela="MapaGeral" />);
+    await waitFor(() => expect(screen.getByTestId('assistente-avisos-contagem').textContent).toBe('2'));
+    expect(listarAvisos).toHaveBeenCalledWith('emp-1');
+    fireEvent.click(screen.getByTestId('assistente-botao'));
+    await act(async () => {}); // abrir relê os avisos
+    expect(listarAvisos).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId('assistente-avisos')).toBeTruthy();
+    expect(screen.getAllByTestId('assistente-aviso')).toHaveLength(2);
+    expect(screen.getByText('Ureia abaixo do mínimo no Galpão.')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('assistente-avisos-visto'));
+    expect(screen.queryByTestId('assistente-avisos')).toBeNull();
+    expect(screen.queryByTestId('assistente-avisos-contagem')).toBeNull();
+    expect(window.localStorage.getItem('mak-ia:avisos-vistos:emp-1')).toBe('2027-06-15T12:00:00.000Z');
+    // O sino continua mostrando os últimos avisos, sem marca de novo.
+    fireEvent.click(screen.getByTestId('assistente-avisos-abrir'));
+    expect(screen.getByTestId('assistente-avisos').textContent).toContain('Últimos avisos');
+  });
+
+  it('mostra todos os avisos novos que vieram (com rolagem), não só os primeiros', async () => {
+    const muitos = Array.from({ length: 8 }, (_, n) => ({ id: `m${n}`, modulo: 'estoque', titulo: `Aviso ${n}`, texto: 'x', createdAt: `2027-06-15T1${n}:00:00.000Z` }));
+    listarAvisos.mockResolvedValue({ items: muitos });
+    render(<AssistenteFlutuante empresaId="emp-1" tela="MapaGeral" />);
+    await waitFor(() => expect(screen.getByTestId('assistente-avisos-contagem').textContent).toBe('8'));
+    fireEvent.click(screen.getByTestId('assistente-botao'));
+    await act(async () => {});
+    expect(screen.getAllByTestId('assistente-aviso')).toHaveLength(8);
+  });
+
+  it('"O que eu faço?" pergunta ao chat sobre os avisos', async () => {
+    listarAvisos.mockResolvedValue({ items: AVISOS });
+    perguntar.mockResolvedValueOnce({ resposta: 'Peça ureia ao fornecedor.' });
+    render(<AssistenteFlutuante empresaId="emp-1" tela="MapaGeral" />);
+    await waitFor(() => expect(screen.getByTestId('assistente-avisos-contagem')).toBeTruthy());
+    fireEvent.click(screen.getByTestId('assistente-botao'));
+    await act(async () => {});
+    fireEvent.click(screen.getByTestId('assistente-avisos-perguntar'));
+    await waitFor(() => expect(perguntar).toHaveBeenCalledTimes(1));
+    expect(perguntar.mock.calls[0][0].pergunta).toContain('avisos');
+    await waitFor(() => expect(screen.getByText('Peça ureia ao fornecedor.')).toBeTruthy());
+  });
+
+  it('sem avisos, ou com erro ao ler, nada de contagem nem sino', async () => {
+    listarAvisos.mockRejectedValue(new Error('sem rede'));
+    render(<AssistenteFlutuante empresaId="emp-1" tela="MapaGeral" />);
+    await waitFor(() => expect(listarAvisos).toHaveBeenCalled());
+    fireEvent.click(screen.getByTestId('assistente-botao'));
+    await act(async () => {});
+    expect(screen.queryByTestId('assistente-avisos-contagem')).toBeNull();
+    expect(screen.queryByTestId('assistente-avisos-abrir')).toBeNull();
+    expect(screen.queryByTestId('assistente-avisos')).toBeNull();
+  });
+
+  it('novos são só os depois do último visto', () => {
+    expect(avisosNovos(AVISOS, '')).toHaveLength(2);
+    expect(avisosNovos(AVISOS, '2027-06-15T10:00:00.000Z').map((a) => a.id)).toEqual(['a2']);
+    expect(avisosNovos(AVISOS, '2027-06-15T12:00:00.000Z')).toEqual([]);
   });
 });

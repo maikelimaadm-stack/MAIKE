@@ -52,7 +52,7 @@ const guardaPassa = async (guarda, contexto, body = {}) => {
     await guarda({ contexto, body });
     return true;
   } catch (e) {
-    if (e?.code === 'ACAO_NAO_PERMITIDA' || e?.statusCode === 403) return false;
+    if (e?.code === 'ACAO_NAO_PERMITIDA' || e?.code === 'TENANT_ADMIN_REQUIRED' || e?.statusCode === 403) return false;
     throw e;
   }
 };
@@ -80,6 +80,11 @@ describe('Catálogo do sistema × guardas reais (PostgreSQL)', () => {
     const ctx = (t) => ({ auth: construirAuthContext({ cliente_id: t.cliente.id, usuario_id: t.usuario.id, login: t.credenciais.login }) });
     const tudo = (await catalogoDaSessao(ctx(adm))).flatMap((m) => m.operacoes).length;
     assert.equal(tudo, CATALOGO.operacoes.length);
+    // D-PROD-599: as automações (só do administrador) passam na guarda real para ele.
+    for (const op of CATALOGO.operacoes.filter((o) => o.modulo === 'automacoes')) {
+      const [recurso, acao] = op.permissao.guarda;
+      assert.equal(await guardaPassa(GUARDAS[recurso][acao], ctx(adm)), true, op.id);
+    }
     await getPrismaClient().usuario.update({ where: { id: adm.usuario.id }, data: { ativo: false } });
     assert.deepEqual(await catalogoDaSessao(ctx(adm)), []);
   });

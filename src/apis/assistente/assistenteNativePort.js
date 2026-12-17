@@ -7,16 +7,18 @@ import { nativeRequest, nativeStream } from '../_core/nativeHttpClient.js';
 /** O servidor pode levar alguns ciclos de ferramenta: prazo maior que o padrão. */
 const PRAZO_MS = 120_000;
 
-/** @param {{ tela?: string|null, empresa_id: string, pergunta: string, historico?: Array<{papel: 'usuario'|'assistente', texto: string}> }} dados */
+/** @param {{ tela?: string|null, por_voz?: boolean, empresa_id: string, pergunta: string, historico?: Array<{papel: 'usuario'|'assistente', texto: string}> }} dados */
 const corpoDe = (dados) => {
   const body = { empresa_id: dados.empresa_id, pergunta: dados.pergunta };
   if (dados.tela && /^[A-Za-z0-9_-]{1,64}$/.test(dados.tela)) body.tela = dados.tela;
   if (dados.historico?.length) body.historico = dados.historico;
+  // D-PROD-598: pergunta falada (a resposta vai ser lida em voz alta).
+  if (dados.por_voz === true) body.por_voz = true;
   return body;
 };
 
 /**
- * @param {{ empresa_id: string, pergunta: string, tela?: string|null, historico?: Array<{papel: 'usuario'|'assistente', texto: string}> }} dados
+ * @param {{ empresa_id: string, pergunta: string, tela?: string|null, por_voz?: boolean, historico?: Array<{papel: 'usuario'|'assistente', texto: string}> }} dados
  * @param {{ signal?: AbortSignal }} [opcoes]
  * @returns {Promise<{ resposta: string, ferramentas: string[], recusada: boolean, acoes?: Array<{ tipo: string, tela: string, nome_tela?: string, filtros: Record<string, any>, resumo?: string, aplicar_agora?: boolean }> }>}
  */
@@ -65,3 +67,15 @@ export const confirmarLancamentoDoAssistente = (dados) =>
   /** @type {any} */ (
     nativeRequest('/assistente/lancamentos/confirmar', { method: 'POST', body: { vale: dados.vale }, autenticado: true, timeoutMs: 60_000 }, { operation: 'confirmarLancamentoAssistente', resource: 'Assistente' })
   );
+
+/**
+ * D-PROD-599 — Avisos das automações (`GET /avisos`), só dos módulos que a pessoa lê. Só online.
+ * @param {{ empresa_id: string, limite?: number }} dados
+ * @returns {Promise<{ items: Array<{ id: string, modulo: string, titulo: string, texto: string, automacao_id: string|null, createdAt: string }> }>}
+ */
+export const listarAvisosDoAssistente = (dados) => {
+  const q = new URLSearchParams({ empresa_id: dados.empresa_id, limite: String(dados.limite ?? 20) });
+  return /** @type {any} */ (
+    nativeRequest(`/avisos?${q.toString()}`, { autenticado: true, timeoutMs: 20_000 }, { operation: 'listarAvisos', resource: 'Assistente' })
+  );
+};

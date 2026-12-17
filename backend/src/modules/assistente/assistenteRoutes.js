@@ -11,7 +11,7 @@ import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { TELAS, porTela } from '../../shared/auth/autorizacaoTela.js';
 import { perguntar } from './assistenteService.js';
-import { confirmarLancamento, TAMANHO_MAXIMO_VALE } from './assistenteLancamentos.js';
+import { confirmarLancamento, METODOS_DE_LANCAMENTO, TAMANHO_MAXIMO_VALE } from './assistenteLancamentos.js';
 import { CABECALHO_ENSAIO, segredoDoEnsaio } from './assistenteEnsaio.js';
 
 const ID = { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' };
@@ -28,6 +28,8 @@ const PERGUNTAR_SCHEMA = {
       pergunta: { type: 'string', minLength: 1, maxLength: 1000, pattern: '\\S' },
       // Só uma dica de contexto (a tela aberta). Nunca escolhe tenant nem fazenda.
       tela: { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' },
+      // D-PROD-598: a pergunta veio falada (transcrição) e a resposta vai ser ouvida.
+      por_voz: { type: 'boolean' },
       historico: {
         type: 'array',
         maxItems: MAX_HISTORICO,
@@ -57,17 +59,18 @@ const chamarRotaDe = (request) => async (/** @type {'GET'} */ metodo, /** @type 
 };
 
 /**
- * D-PROD-596: o lançamento roda a rota POST real dentro do próprio servidor, com o MESMO token de quem está no
+ * D-PROD-596: o lançamento roda a rota real (POST; D-PROD-599: também PATCH e DELETE) dentro do próprio servidor, com o MESMO token de quem está no
  * chat (autenticação, guarda, schema, recibo e auditoria da rota). Com `ensaio`, a rota para depois da
  * autenticação e do schema, sem guarda nem handler: nada é gravado (assistenteEnsaio.js).
  * @param {import('fastify').FastifyRequest} request
  * @returns {import('./assistenteLancamentos.js').EscreverRota}
  */
-const escreverRotaDe = (request) => async (url, corpo, opcoes = {}) => {
+const escreverRotaDe = (request) => async (metodo, url, corpo, opcoes = {}) => {
+  if (!METODOS_DE_LANCAMENTO.includes(metodo)) throw new AppError('REQUEST_VALIDATION_FAILED', 'método de lançamento não permitido');
   /** @type {Record<string, string>} */
   const headers = { authorization: String(request.headers.authorization ?? '') };
   if (opcoes.ensaio) headers[CABECALHO_ENSAIO] = segredoDoEnsaio();
-  const r = await request.server.inject({ method: 'POST', url, payload: corpo, headers });
+  const r = await request.server.inject({ method: metodo, url, payload: corpo, headers });
   return { statusCode: r.statusCode, body: r.body };
 };
 

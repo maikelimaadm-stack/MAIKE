@@ -15,7 +15,7 @@ import { randomUUID } from 'node:crypto';
 import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarEmpresaNoLedger } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { definirFabricaClienteAssistente, FERRAMENTAS } from '../src/modules/assistente/assistenteService.js';
-import { NOMES_LANCAMENTO, OPERACOES_LANCAVEIS, assinarVale, lerVale, linhasDoCartao } from '../src/modules/assistente/assistenteLancamentos.js';
+import { METODOS_DE_LANCAMENTO, NOMES_LANCAMENTO, OPERACOES_LANCAVEIS, assinarVale, lerVale, linhasDoCartao } from '../src/modules/assistente/assistenteLancamentos.js';
 import { CATALOGO } from '../src/catalogoSistema/catalogoSistema.js';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -86,10 +86,11 @@ describe('lançamento pelo chat com confirmação (D-PROD-596)', () => {
     for (const id of OPERACOES_LANCAVEIS) {
       const op = CATALOGO.operacoes.find((o) => o.id === id);
       assert.ok(['confirmacao', 'edicao', 'exclusao', 'cancelamento'].includes(op.tipo), id);
-      assert.equal(op.rota.metodo, 'POST', id);
+      assert.ok(METODOS_DE_LANCAMENTO.includes(op.rota.metodo), id);
     }
     assert.ok(OPERACOES_LANCAVEIS.includes('estoque.entrada.confirmar') && OPERACOES_LANCAVEIS.includes('abastecimento.confirmar'));
     assert.ok(!OPERACOES_LANCAVEIS.includes('abastecimento.previa'), 'prévia não é lançamento');
+    assert.deepEqual(METODOS_DE_LANCAMENTO, ['POST', 'PATCH', 'DELETE'], 'nunca GET nem PUT');
   });
 
   test('vale: assinado, desta pessoa e deste tenant, com prazo; mexido não vale', () => {
@@ -113,6 +114,19 @@ describe('lançamento pelo chat com confirmação (D-PROD-596)', () => {
       { rotulo: 'Data', valor: '15/06/2027' },
       { rotulo: 'Item', valor: 'Ureia · 40 kg · no Galpão · a R$ 3,5' },
     ]);
+  });
+
+  test('a confirmação do financeiro mostra a prévia: valor, parcelas e o que mexe no estoque (D-PROD-597)', () => {
+    const previa = { plano: {
+      valor_total: '1500.00',
+      parcelas: [{ vencimento: '2027-07-10', valor: '750.00' }, { vencimento: '2027-08-10', valor: '750.00' }],
+      efeitos_estoque: { entradas: [{ produto_nome: 'Sal mineral', kg: '1000', local_nome: 'Galpão' }], saidas: [] },
+    } };
+    const linhas = linhasDoCartao({ versao: 3 }, {}, previa);
+    const mapa = Object.fromEntries(linhas.map((l) => [l.rotulo, l.valor]));
+    assert.equal(mapa['Valor total'], 'R$ 1500,00');
+    assert.equal(mapa['2 parcelas'], '10/07/2027 R$ 750,00 · 10/08/2027 R$ 750,00');
+    assert.equal(mapa['Entra no estoque'], 'Sal mineral · 1000 kg · no Galpão');
   });
 
   test('preparar não grava; a empresa é a do chat; o vale não vai para a IA; Confirmar grava uma vez só', async () => {

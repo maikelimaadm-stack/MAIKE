@@ -26,6 +26,12 @@ export const TIPOS_QUE_GRAVAM = Object.freeze(['confirmacao', 'edicao', 'exclusa
 export const METODOS = Object.freeze(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
 /** Alternativa de `exige` que cita uma chave do Mapa Geral (D-PROD-597), no lugar de uma tela. */
 export const TELA_MAPA = 'MAPA';
+/**
+ * D-PROD-599: alternativa de `exige` que pede o ADMINISTRADOR do tenant (a guarda `apenasAdminTenant`). Só vale
+ * `['ADMIN', 'tenant']`: é para regra que fala pela empresa toda (as automações), não um atalho de permissão.
+ */
+export const TELA_ADMIN = 'ADMIN';
+export const ACAO_ADMIN = 'tenant';
 /** Campo do corpo que carrega o recibo (mesmo nome em todas as rotas que gravam). */
 export const CAMPO_RECIBO = 'operation_id';
 
@@ -127,6 +133,10 @@ export const problemasDoModulo = (modulo, { guardas, telas, acoes, mapa = [] }) 
       const [tela, a] = lista(alt);
       if (tela === TELA_MAPA) {
         if (!mapa.includes(a)) erro(`${o}: chave do Mapa Geral desconhecida ${a}`);
+        continue;
+      }
+      if (tela === TELA_ADMIN) {
+        if (a !== ACAO_ADMIN) erro(`${o}: a exigência de administrador é ['${TELA_ADMIN}', '${ACAO_ADMIN}']`);
         continue;
       }
       if (!telas?.[tela]) erro(`${o}: tela desconhecida ${tela}`);

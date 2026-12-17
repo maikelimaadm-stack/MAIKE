@@ -22,6 +22,7 @@ import { registrarAbastecimentoRoutes } from '../src/modules/patrimonio/abasteci
 import { registrarOperacaoFinanceiraRoutes } from '../src/modules/financeiro/operacaoFinanceiraRoutes.js';
 import { registrarRebanhoLedgerRoutes } from '../src/modules/rebanhoLedger/rebanhoLedgerRoutes.js';
 import { registrarMovimentacaoMapaRoutes } from '../src/modules/movimentacoesMapa/movimentacaoMapaRoutes.js';
+import { registrarAutomacaoRoutes } from '../src/modules/automacoes/automacaoRoutes.js';
 
 /** Onde estão as rotas de cada módulo do catálogo. Módulo novo sem entrada aqui reprova o teste de cobertura. */
 const REGISTRADORES = {
@@ -29,6 +30,7 @@ const REGISTRADORES = {
   abastecimento: [registrarAbastecimentoRoutes],
   financeiro: [registrarOperacaoFinanceiraRoutes],
   rebanho: [registrarRebanhoLedgerRoutes, registrarMovimentacaoMapaRoutes],
+  automacoes: [registrarAutomacaoRoutes],
 };
 
 const rotasReais = async (registradores) => {
@@ -62,8 +64,8 @@ const abast = (a) => ({ modulo_id: 'patrimonio', tela_id: 'pat-abastecimentos', 
 const ids = (cat) => cat.flatMap((m) => m.operacoes.map((op) => op.id)).sort();
 
 describe('Catálogo do sistema — declarações', () => {
-  test('estoque, abastecimento, financeiro e rebanho estão no catálogo, com dados e operações', () => {
-    assert.deepEqual(listarModulos().map((m) => m.id), ['estoque', 'abastecimento', 'financeiro', 'rebanho']);
+  test('estoque, abastecimento, financeiro, rebanho e automações estão no catálogo, com dados e operações', () => {
+    assert.deepEqual(listarModulos().map((m) => m.id), ['estoque', 'abastecimento', 'financeiro', 'rebanho', 'automacoes']);
     for (const m of CATALOGO.modulos) {
       assert.ok(m.dados.length > 0, `${m.id}: dados`);
       assert.ok(m.operacoes.length > 0, `${m.id}: operações`);
@@ -139,6 +141,11 @@ describe('Catálogo do sistema — cada operação é a rota real, com a guarda 
           assert.ok(corpo?.required?.includes('operation_id'), `${op.id}: operation_id obrigatório`);
           assert.ok(corpo?.required?.includes('empresa_id'), `${op.id}: empresa no corpo, conferida contra o tenant da sessão`);
         }
+        if (op.rota.metodo === 'GET') {
+          const qs = rota.schema?.querystring;
+          // O chat sempre manda empresa_id na consulta (assistenteCatalogo); um esquema fechado sem ele recusaria com 400.
+          assert.ok(!qs || qs.additionalProperties !== false || qs.properties?.empresa_id, `${op.id}: a consulta aceita empresa_id`);
+        }
         for (const [campo, valor] of Object.entries(op.corpo_fixo ?? {})) {
           const prop = rota.schema?.body?.properties?.[campo];
           assert.ok(prop?.enum?.includes(valor) || prop?.const === valor, `${op.id}: a rota aceita ${campo} = ${valor}`);
@@ -187,7 +194,11 @@ describe('Catálogo do sistema — respeita a permissão de tela × ação', () 
   test('administrador da fazenda e acesso total veem tudo; conta inativa ou sem autorização, nada', () => {
     const todas = CATALOGO.operacoes.map((op) => op.id).sort();
     assert.deepEqual(ids(catalogoPermitido({ ativo: true, adminReal: true, registro: null })), todas);
-    assert.deepEqual(ids(catalogoPermitido({ ativo: true, adminReal: false, registro: { is_admin: true } })), todas);
+    // D-PROD-599: automações são só do administrador da conta (a mesma guarda das rotas); o acesso total da tela não basta.
+    const doAdmin = todas.filter((id) => id.startsWith('automacoes.'));
+    assert.deepEqual(doAdmin, ['automacoes.alterar', 'automacoes.consultar', 'automacoes.criar', 'automacoes.excluir']);
+    assert.deepEqual(ids(catalogoPermitido({ ativo: true, adminReal: false, registro: { is_admin: true } })), todas.filter((id) => !doAdmin.includes(id)));
+    assert.ok(doAdmin.every((id) => !operacaoPermitida(operador([estoque({ visualizar: true })]), buscarOperacao(id))));
     assert.deepEqual(catalogoPermitido({ ativo: false, adminReal: true, registro: null }), []);
     assert.deepEqual(catalogoPermitido(null), []);
     assert.equal(operacaoPermitida({ ativo: true, adminReal: true }, null), false, 'operação desconhecida');

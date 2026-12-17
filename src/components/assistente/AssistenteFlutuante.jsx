@@ -3,6 +3,8 @@
  * D-PROD-596 — além de consultar, prepara lançamentos: o servidor devolve um cartão com o
  * que vai ser gravado (nomes, quantidades, saldo) e só grava quando a pessoa toca em
  * Confirmar. A IA nunca grava sozinha.
+ * D-PROD-598 — fala: o microfone transcreve e envia; a resposta a uma pergunta falada é lida
+ * em voz alta (o cartão continua pedindo o toque no Confirmar).
  *
  * Montado uma vez no Layout (o shell só existe com sessão: login e telas públicas não
  * têm o botão). A conversa fica no estado deste componente, que vive enquanto o Layout
@@ -11,10 +13,12 @@
  * lateral à direita.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { MessageCircle, Send, X, Loader2, Square, Filter, FilterX, Check, CircleAlert } from 'lucide-react';
+import { MessageCircle, Send, X, Loader2, Square, Filter, FilterX, Check, CircleAlert, Mic, VolumeX, Bell } from 'lucide-react';
 import { perguntarAssistenteAoVivo, confirmarLancamento } from '@/services/assistenteService';
 import { getApiErrorMessage } from '@/apis/_core/ApiError';
 import TextoAssistente from '@/components/assistente/TextoAssistente';
+import useVozDoAssistente from '@/hooks/useVozDoAssistente';
+import useAvisosDoAssistente from '@/hooks/useAvisosDoAssistente';
 import { TELAS_COM_FILTRO, avisarFiltroDoAssistente, urlDoFiltro } from '@/domain/assistente/filtroTela';
 
 /** Quantas falas anteriores vão como contexto (o servidor aceita até 10). */
@@ -32,7 +36,20 @@ const STATUS_FERRAMENTA = {
   aplicar_filtro_tela: 'Montando o filtro…',
   formato_lancamento: 'Conferindo o formulário…',
   preparar_lancamento: 'Preparando o lançamento…',
+  avisos_recentes: 'Lendo os avisos…',
+  catalogo_do_sistema: 'Vendo o que dá para fazer…',
+  consultar_sistema: 'Consultando o sistema…',
+  eventos_recentes: 'Vendo o que aconteceu…',
+  buscar_conhecimento: 'Procurando nos procedimentos…',
 };
+
+/** Data e hora curtas de um aviso. @param {string} iso */
+const quandoDoAviso = (iso) => {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+};
+const PERGUNTA_DOS_AVISOS = 'Me explique os avisos novos e o que eu devo fazer.';
 
 /** Texto do botão de cada tela filtrável. */
 const ROTULO_APLICAR = { MapaGeral: 'Aplicar no Mapa', CadastroLotes: 'Ver lotes filtrados' };
@@ -86,6 +103,8 @@ const navegarPadrao = (url) => window.location.assign(url);
  */
 export default function AssistenteFlutuante({ empresaId, tela = null, comNavInferior = false, navegar = navegarPadrao }) {
   const [aberto, setAberto] = useState(false);
+  // Lido na volta da resposta: fechado o painel, a resposta falada não toca (não haveria como calá-la).
+  const abertoRef = useRef(false);
   const [falas, setFalas] = useState(/** @type {Array<{papel: 'usuario'|'assistente', texto: string, erro?: boolean, acoes?: ReturnType<typeof acoesValidas>, aplicada?: number, lancamentos?: ReturnType<typeof lancamentosValidos>}>} */ ([]));
   const [texto, setTexto] = useState('');
   const [carregando, setCarregando] = useState(false);
@@ -94,6 +113,12 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
   const [status, setStatus] = useState('');
   const cancelarRef = useRef(/** @type {AbortController|null} */ (null));
   const fimRef = useRef(/** @type {HTMLDivElement|null} */ (null));
+  // D-PROD-598: a frase falada vai como pergunta (marcada como voz) e a resposta é lida em voz alta.
+  const enviarRef = useRef(/** @type {(p: string, o?: { porVoz?: boolean }) => void} */ (() => undefined));
+  const voz = useVozDoAssistente({ aoOuvir: (frase) => enviarRef.current(frase, { porVoz: true }) });
+  // D-PROD-599: avisos das automações (o sino). Ao abrir com aviso novo, eles aparecem no topo.
+  const avisos = useAvisosDoAssistente(empresaId);
+  const [verAvisos, setVerAvisos] = useState(false);
 
   // A conversa é de UMA fazenda: trocar a fazenda no topo começa outra, e uma resposta
   // ainda em andamento da fazenda anterior é descartada.
@@ -102,19 +127,23 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
     empresaAtualRef.current = empresaId;
     cancelarRef.current?.abort();
     cancelarRef.current = null;
+    voz.pararDeOuvir();
+    voz.calar();
     setFalas([]);
     setParcial('');
     setStatus('');
     setCarregando(false);
+    setVerAvisos(false);
   }, [empresaId]);
 
   useEffect(() => {
     fimRef.current?.scrollIntoView?.({ block: 'end' });
   }, [falas, carregando, aberto, parcial, status]);
 
-  const enviar = async (pergunta) => {
+  const enviar = async (pergunta, { porVoz = false } = {}) => {
     const p = String(pergunta ?? '').trim();
     if (!p || carregando) return;
+    voz.calar();
     if (!empresaId) {
       setFalas((f) => [...f, { papel: 'usuario', texto: p }, { papel: 'assistente', texto: 'Escolha uma fazenda no topo da tela para eu poder consultar.', erro: true }]);
       setTexto('');
@@ -141,7 +170,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
     let juntou = '';
     try {
       const r = await perguntarAssistenteAoVivo(
-        { empresa_id: empresaId, pergunta: p.slice(0, 1000), tela, historico },
+        { empresa_id: empresaId, pergunta: p.slice(0, 1000), tela, historico, ...(porVoz ? { por_voz: true } : {}) },
         {
           signal: cancelar.signal,
           aoTexto: (pedaco) => {
@@ -162,6 +191,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
         const automatica = acoes.length && acoes[acoes.length - 1].aplicar_agora ? acoes.length - 1 : undefined;
         const lancamentos = lancamentosValidos(r?.acoes);
         setFalas((f) => [...f, { papel: 'assistente', texto: r?.resposta || 'Sem resposta.', acoes, aplicada: automatica, lancamentos }]);
+        if (porVoz && r?.resposta && abertoRef.current) voz.falar(r.resposta);
         if (automatica !== undefined) irPara(acoes[automatica]);
       }
     } catch (erro) {
@@ -182,7 +212,28 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
     }
   };
 
+  enviarRef.current = enviar;
+
   const parar = () => cancelarRef.current?.abort();
+
+  const abrir = () => {
+    abertoRef.current = true;
+    setAberto(true);
+    if (avisos.novos.length) setVerAvisos(true);
+    avisos.recarregar();
+  };
+
+  const avisosVistos = () => {
+    avisos.marcarVistos();
+    setVerAvisos(false);
+  };
+
+  const fechar = () => {
+    voz.pararDeOuvir();
+    voz.calar();
+    abertoRef.current = false;
+    setAberto(false);
+  };
 
   /** Abre a tela com o filtro (ou sem filtro nenhum, para limpar). @param {{ tela: string, filtros: Record<string, any> }} acao */
   const irPara = (acao) => {
@@ -232,10 +283,19 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
           type="button"
           data-testid="assistente-botao"
           aria-label="Abrir o assistente"
-          onClick={() => setAberto(true)}
+          onClick={abrir}
           className={`ds-botao ds-botao--icone ds-botao--principal ds-botao--grande fixed right-4 md:bottom-6 md:right-6 ${baseBotao} z-[44] flex h-14 w-14 items-center justify-center rounded-full shadow-lg`}
           style={{ background: 'var(--ds-acento)', color: 'var(--ds-acento-sobre)' }}>
           <MessageCircle size={26} aria-hidden />
+          {avisos.novos.length ? (
+            <span
+              data-testid="assistente-avisos-contagem"
+              aria-label={`${avisos.novos.length} ${avisos.novos.length === 1 ? 'aviso novo' : 'avisos novos'}`}
+              className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-bold"
+              style={{ background: 'var(--ds-erro)', color: '#fff' }}>
+              {avisos.novos.length > 9 ? '9+' : avisos.novos.length}
+            </span>
+          ) : null}
         </button>
       ) : null}
 
@@ -245,17 +305,67 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
           aria-label="Assistente"
           data-testid="assistente-painel"
           className="fixed inset-x-0 bottom-0 z-[60] flex max-h-[80vh] flex-col rounded-t-[28px] border border-[color:var(--ds-borda-cartao)] bg-[color:var(--ds-superficie)] text-[color:var(--ds-texto)] [box-shadow:var(--ds-s-folha)] md:inset-x-auto md:bottom-0 md:right-0 md:top-0 md:max-h-none md:w-[400px] md:rounded-none md:border-l md:[box-shadow:var(--ds-s3)]">
-          <header className="flex items-center justify-between border-b border-[color:var(--ds-linha)] px-4 py-3">
-            <div>
+          <header className="flex items-center justify-between gap-2 border-b border-[color:var(--ds-linha)] px-4 py-3">
+            <div className="flex-1">
               <h2 className="text-[17px] font-semibold text-[color:var(--ds-texto)]">Assistente</h2>
               <p className="text-xs text-[color:var(--ds-texto-2)]">Consulta e prepara lançamentos. Nada é gravado sem o seu Confirmar.</p>
             </div>
-            <button type="button" aria-label="Fechar o assistente" data-testid="assistente-fechar" onClick={() => setAberto(false)} className="ds-botao ds-botao--icone ds-botao--secundario rounded-full p-2 text-[color:var(--ds-texto-2)]">
+            {avisos.avisos.length ? (
+              <button
+                type="button"
+                aria-label={avisos.novos.length ? `Avisos (${avisos.novos.length} novos)` : 'Avisos'}
+                aria-pressed={verAvisos}
+                data-testid="assistente-avisos-abrir"
+                onClick={() => setVerAvisos((v) => !v)}
+                className="ds-botao ds-botao--icone ds-botao--secundario relative rounded-full p-2 text-[color:var(--ds-texto-2)]">
+                <Bell size={20} aria-hidden />
+                {avisos.novos.length ? <span aria-hidden className="absolute right-1 top-1 h-2 w-2 rounded-full" style={{ background: 'var(--ds-erro)' }} /> : null}
+              </button>
+            ) : null}
+            {voz.falando ? (
+              <button type="button" aria-label="Parar de falar" data-testid="assistente-calar" onClick={voz.calar} className="ds-botao ds-botao--icone ds-botao--secundario rounded-full p-2 text-[color:var(--ds-texto-2)]">
+                <VolumeX size={20} aria-hidden />
+              </button>
+            ) : null}
+            <button type="button" aria-label="Fechar o assistente" data-testid="assistente-fechar" onClick={fechar} className="ds-botao ds-botao--icone ds-botao--secundario rounded-full p-2 text-[color:var(--ds-texto-2)]">
               <X size={20} aria-hidden />
             </button>
           </header>
 
           <div className="flex-1 space-y-3 overflow-y-auto px-4 py-3" data-testid="assistente-falas">
+            {verAvisos && avisos.avisos.length ? (
+              <div className="rounded-2xl border border-[color:var(--ds-borda)] bg-[color:var(--ds-superficie-2)] p-3" data-testid="assistente-avisos">
+                <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-[color:var(--ds-texto)]">
+                  <Bell size={14} aria-hidden /> {avisos.novos.length ? (avisos.novos.length === 1 ? '1 aviso novo' : `${avisos.novos.length} avisos novos`) : 'Últimos avisos'}
+                </p>
+                {/* Todos os que vieram (até 20), com rolagem: "Visto" só marca o que esteve na lista. */}
+                <ul className="max-h-64 space-y-2 overflow-y-auto" data-testid="assistente-avisos-lista">
+                  {(avisos.novos.length ? avisos.novos : avisos.avisos).map((a) => (
+                    <li key={a.id} className="text-sm text-[color:var(--ds-texto)]" data-testid="assistente-aviso">
+                      <p className="font-medium">{a.titulo}</p>
+                      <p className="whitespace-pre-wrap text-xs text-[color:var(--ds-texto-2)]">{String(a.texto ?? '').slice(0, 240)}</p>
+                      <p className="text-[11px] text-[color:var(--ds-texto-3,var(--ds-texto-2))]">{quandoDoAviso(a.createdAt)}</p>
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    data-testid="assistente-avisos-perguntar"
+                    onClick={() => {
+                      avisosVistos();
+                      enviar(PERGUNTA_DOS_AVISOS);
+                    }}
+                    className="ds-botao ds-botao--principal rounded-full px-3 py-1.5 text-xs font-semibold"
+                    style={{ background: 'var(--ds-acento)', color: 'var(--ds-acento-sobre)' }}>
+                    O que eu faço?
+                  </button>
+                  <button type="button" data-testid="assistente-avisos-visto" onClick={avisosVistos} className="ds-botao ds-botao--secundario rounded-full px-3 py-1.5 text-xs font-medium text-[color:var(--ds-texto-2)]">
+                    Ok, visto
+                  </button>
+                </div>
+              </div>
+            ) : null}
             {falas.length === 0 ? (
               <div className="space-y-2">
                 <p className="text-sm text-[color:var(--ds-texto-2)]">Pergunte sobre a fazenda ou peça um lançamento. Exemplos:</p>
@@ -341,6 +451,11 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
             <div ref={fimRef} />
           </div>
 
+          {voz.erro ? (
+            <p role="status" data-testid="assistente-voz-erro" className="border-t border-[color:var(--ds-linha)] px-4 pt-2 text-xs text-[color:var(--ds-texto-2)]">
+              {voz.erro}
+            </p>
+          ) : null}
           <form
             className="flex items-end gap-2 border-t border-[color:var(--ds-linha)] px-3 py-3 pb-[calc(12px+env(safe-area-inset-bottom))]"
             onSubmit={(e) => {
@@ -352,15 +467,19 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
               aria-label="Sua pergunta"
               rows={1}
               maxLength={1000}
-              value={texto}
-              onChange={(e) => setTexto(e.target.value)}
+              value={voz.ouvindo ? voz.parcial : texto}
+              readOnly={voz.ouvindo}
+              onChange={(e) => {
+                setTexto(e.target.value);
+                if (voz.erro) voz.limparErro();
+              }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey) {
                   e.preventDefault();
                   enviar(texto);
                 }
               }}
-              placeholder="Escreva sua pergunta"
+              placeholder={voz.ouvindo ? 'Ouvindo… pode falar' : voz.podeOuvir ? 'Escreva ou toque no microfone' : 'Escreva sua pergunta'}
               className="min-h-[44px] flex-1 resize-none rounded-[22px] border border-[color:var(--ds-borda)] bg-[color:var(--ds-superficie)] px-4 py-2 text-base text-[color:var(--ds-texto)]"
             />
             {carregando ? (
@@ -371,6 +490,26 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
                 onClick={parar}
                 className="ds-botao ds-botao--icone ds-botao--secundario flex h-11 w-11 items-center justify-center rounded-full border text-[color:var(--ds-texto)]">
                 <Square size={16} aria-hidden />
+              </button>
+            ) : voz.ouvindo ? (
+              <button
+                type="button"
+                data-testid="assistente-parar-de-ouvir"
+                aria-label="Parar de ouvir"
+                onClick={voz.pararDeOuvir}
+                className="ds-botao ds-botao--icone ds-botao--perigo flex h-11 w-11 animate-pulse items-center justify-center rounded-full"
+                style={{ background: 'var(--ds-erro-fundo)', color: 'var(--ds-erro)', border: '1px solid var(--ds-erro-borda)' }}>
+                <Square size={16} aria-hidden />
+              </button>
+            ) : voz.podeOuvir && !texto.trim() ? (
+              <button
+                type="button"
+                data-testid="assistente-microfone"
+                aria-label="Falar a pergunta"
+                onClick={voz.ouvir}
+                className="ds-botao ds-botao--icone ds-botao--principal flex h-11 w-11 items-center justify-center rounded-full"
+                style={{ background: 'var(--ds-acento)', color: 'var(--ds-acento-sobre)' }}>
+                <Mic size={18} aria-hidden />
               </button>
             ) : (
               <button

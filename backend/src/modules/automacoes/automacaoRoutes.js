@@ -8,26 +8,34 @@
  *  GET    /avisos?empresa_id=&limite=    avisos dos módulos que a pessoa lê
  *  GET|POST /automacoes/rodar            o agendador (sem sessão; exige `Authorization: Bearer <segredo>`)
  *
+ * D-PROD-599: a guarda é a nomeada `GUARDAS.automacoes.admin` (o chat roda a mesma no ensaio do cartão); criar,
+ * alterar e excluir exigem `empresa_id` e `operation_id` (recibo) no corpo, como todo lançamento do catálogo. A ação
+ * e os tipos de evento vêm como lista fechada no formato (a IA lê o formato exato da rota).
+ *
  * O segredo do agendador vem de AUTOMACOES_SEGREDO (ou CRON_SECRET, o nome que o cron da Vercel usa). Sem segredo
  * configurado, ou com o segredo errado, a rota responde 404: não existe para quem não tem a chave.
  */
 import { createHash, timingSafeEqual } from 'node:crypto';
 
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
-import { apenasAdminTenant } from '../../shared/auth/autorizacaoTela.js';
-import { alterarAutomacao, criarAutomacao, excluirAutomacao, listarAutomacoes, listarAvisos, rodarAutomacoes } from './automacaoService.js';
+import { GUARDAS } from '../../shared/auth/guardasRotas.js';
+import { FONTES } from '../../centralEventos/centralEventos.js';
+import { ACOES, alterarAutomacao, criarAutomacao, excluirAutomacao, listarAutomacoes, listarAvisos, rodarAutomacoes } from './automacaoService.js';
 
 const ID = { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' };
 const CAMPOS = {
   nome: { type: 'string', minLength: 1, maxLength: 120 },
   ativo: { type: 'boolean' },
   gatilho: { type: 'string', enum: ['evento', 'agenda'] },
-  eventos: { type: 'array', maxItems: 20, items: { type: 'string', minLength: 1, maxLength: 80 } },
+  eventos: { type: 'array', maxItems: 20, items: { type: 'string', enum: FONTES.map((f) => f.tipo) } },
   agenda_hora: { type: ['integer', 'null'], minimum: 0, maximum: 23 },
-  acao: { type: 'string', minLength: 1, maxLength: 32 },
+  acao: { type: 'string', enum: Object.keys(ACOES) },
 };
+const RECIBO = { type: 'string', minLength: 8, maxLength: 128, pattern: '^[A-Za-z0-9_.:-]+$' };
 const SO_EMPRESA = { type: 'object', required: ['empresa_id'], additionalProperties: false, properties: { empresa_id: ID } };
 const COM_ID = { type: 'object', required: ['id'], additionalProperties: false, properties: { id: ID } };
+
+const GRAVA = { empresa_id: ID, operation_id: RECIBO };
 
 /** Segredo do agendador; vazio = rota desligada. */
 const segredoDoAgendador = (env = process.env) => String(env.AUTOMACOES_SEGREDO || env.CRON_SECRET || '').trim();
@@ -43,14 +51,14 @@ export const agendadorAutorizado = (cabecalho, segredo) => {
 
 /** @param {import('fastify').FastifyInstance} app */
 export const registrarAutomacaoRoutes = async (app) => {
-  const admin = { onRequest: [app.autenticar], preHandler: [apenasAdminTenant()] };
+  const admin = { onRequest: [app.autenticar], preHandler: [GUARDAS.automacoes.admin] };
 
   app.get('/automacoes', { ...admin, schema: { querystring: SO_EMPRESA } }, async (request) =>
     listarAutomacoes(request.contexto, /** @type {any} */ (request.query)));
 
   app.post('/automacoes', {
     ...admin,
-    schema: { body: { type: 'object', required: ['empresa_id', 'nome', 'gatilho', 'acao'], additionalProperties: false, properties: { empresa_id: ID, ...CAMPOS } } },
+    schema: { body: { type: 'object', required: ['empresa_id', 'operation_id', 'nome', 'gatilho', 'acao'], additionalProperties: false, properties: { ...GRAVA, ...CAMPOS } } },
   }, async (request, reply) => {
     const r = await criarAutomacao(request.contexto, /** @type {any} */ (request.body));
     return reply.code(201).send(r);
@@ -58,11 +66,13 @@ export const registrarAutomacaoRoutes = async (app) => {
 
   app.patch('/automacoes/:id', {
     ...admin,
-    schema: { params: COM_ID, body: { type: 'object', minProperties: 1, additionalProperties: false, properties: CAMPOS } },
+    schema: { params: COM_ID, body: { type: 'object', required: ['empresa_id', 'operation_id'], minProperties: 3, additionalProperties: false, properties: { ...GRAVA, ...CAMPOS } } },
   }, async (request) => alterarAutomacao(request.contexto, /** @type {any} */ (request.params).id, /** @type {any} */ (request.body)));
 
-  app.delete('/automacoes/:id', { ...admin, schema: { params: COM_ID } }, async (request) =>
-    excluirAutomacao(request.contexto, /** @type {any} */ (request.params).id));
+  app.delete('/automacoes/:id', {
+    ...admin,
+    schema: { params: COM_ID, body: { type: 'object', required: ['empresa_id', 'operation_id'], additionalProperties: false, properties: GRAVA } },
+  }, async (request) => excluirAutomacao(request.contexto, /** @type {any} */ (request.params).id, /** @type {any} */ (request.body)));
 
   app.get('/avisos', {
     onRequest: [app.autenticar],
