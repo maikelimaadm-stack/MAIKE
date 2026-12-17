@@ -2,6 +2,7 @@ import React from "react";
 import { Check, X } from "lucide-react";
 import MobileSheet, { MobileSheetPortalCtx, useCelular } from "@/components/common/MobileSheet";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { B1LinhasTela } from "@/components/cadastro/base1/B1Linhas";
 
 /** Slot do canto direito do cabeçalho (ex.: limpar filtros). */
 export const MapaFiltrosHeaderRightCtx = React.createContext(
@@ -19,7 +20,8 @@ export const MapaFiltrosLimparCtx = React.createContext(
 const semAcao = () => {};
 
 /** Painel compartilhado entre filtros e visualização: ao lado do mapa no computador e no tablet; no celular, a
- * folha inteira do Design System (D-PROD-495), com "Limpar" de um lado e o ✓ do outro.
+ * folha inteira do Design System (D-PROD-495), com "Limpar" de um lado e o ✓ do outro, e o corpo no modelo Base1
+ * do celular (D-PROD-593).
  * @param {{open: boolean, onOpenChange: (open: boolean) => void, children: React.ReactNode, side?: "left" | "right", titulo?: string, fecharLabel?: string}} props
  */
 export default function MapaFiltrosPainel({
@@ -59,7 +61,11 @@ export default function MapaFiltrosPainel({
         }
       >
         <MapaFiltrosHeaderRightCtx.Provider value={semAcao}>
-          <MapaFiltrosLimparCtx.Provider value={setLimpar}>{children}</MapaFiltrosLimparCtx.Provider>
+          {/* MODELO BASE1 DO CELULAR (D-PROD-593): o corpo da folha é a tela do modelo (fundo e margens); o conteúdo
+              desenha com as peças do modelo (cartões e linhas). */}
+          <MapaFiltrosLimparCtx.Provider value={setLimpar}>
+            <B1LinhasTela>{children}</B1LinhasTela>
+          </MapaFiltrosLimparCtx.Provider>
         </MapaFiltrosHeaderRightCtx.Provider>
       </MobileSheet>
     );

@@ -33,7 +33,12 @@ import { planejarLoteUsoCultura, textoDasIgnoradas } from "@/domain/areas/loteUs
 import { invalidarCachesDoMapa } from "@/components/mapa/invalidarCachesMapa";
 import { useMapLibrePronta } from "@/lib/maplibre/carregarMapLibre.js";
 import FolhaDeMenu from "@/components/common/FolhaDeMenu";
-import { useCelular } from "@/components/common/MobileSheet";
+import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
+import { B1Apoio, B1LinhaEscolha, B1LinhaTexto, B1LinhasGrupo, B1LinhasTela } from "@/components/cadastro/base1/B1Linhas";
+import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
+
+// R17: o ✓ do topo da folha vem da biblioteca única.
+const Concluir = ICONE_DA_ACAO.salvar.web;
 
 const CORES_DISPONIVEIS = [
   { nome: "Branco", cor: "#f8f9fa" },
@@ -62,6 +67,10 @@ const TIPOS_CULTURAS = [
   "Milho", "Soja", "Sorgo", "Arroz", "Trigo", "Cevada", "Cana-de-açúcar", "Algodão",
   "Feijão", "Girassol", "Aveia", "Café", "Eucalipto", "Floresta", "Outros",
 ];
+/** No celular (modelo Base1): o título da folha, o nome do campo e as opções de cada ação em lote. */
+const TITULO_DA_ACAO = { aproveitamento: "Definir Aproveitamento", uso: "Definir Tipo de Uso", cultura: "Definir Tipo de Cultura", cor: "Definir Cor no Mapa", renumerar: "Reatribuir Códigos" };
+const ROTULO_DO_CAMPO = { aproveitamento: "Aproveitamento", uso: "Tipo de Uso", cultura: "Tipo de Cultura", cor: "Cor" };
+const OPCOES_DA_ACAO = { aproveitamento: APROVEITAMENTO, uso: TIPOS_USO, cultura: TIPOS_CULTURAS };
 
 /**
  * Seleção / lote de áreas — MapLibre M2-B2.
@@ -613,6 +622,64 @@ export default function SelecaoAreasMapa({
         </div>
       )}
 
+      {celular ? (
+        // MODELO BASE1 DO CELULAR (D-PROD-593): a ação em lote abre na folha com o ✓ do topo (o "Aplicar") e o campo
+        // é a linha do modelo (escolha em linha de escolha, nunca botões lado a lado).
+        <MobileSheet
+          open={!selectionMode && !!batchType}
+          onClose={() => {
+            setBatchType(null);
+            setBatchValue("");
+          }}
+          label={TITULO_DA_ACAO[batchType] || "Ações em Lote"}
+          title={TITULO_DA_ACAO[batchType] || "Ações em Lote"}
+          headerAction={
+            <button
+              type="button"
+              className="mk-sheet__new mk-sheet__new--salvar"
+              aria-label="Aplicar"
+              title="Aplicar"
+              data-testid="acao-em-lote-aplicar"
+              disabled={batchBusy || (batchType === "cor" && !batchValue) || (batchType === "renumerar" && !startNumber)}
+              onClick={batchType === "renumerar" ? aplicarRenumeracao : aplicarLote}
+            >
+              <Concluir size={22} aria-hidden />
+            </button>
+          }
+        >
+          <B1LinhasTela data-testid="acao-em-lote-folha">
+            {batchType && batchType !== "renumerar" ? (
+              <B1LinhasGrupo>
+                <B1LinhaEscolha
+                  rotulo={ROTULO_DO_CAMPO[batchType]}
+                  valor={batchValue}
+                  opcoes={(batchType === "cor" ? CORES_DISPONIVEIS.map((c) => ({ id: c.cor, rotulo: c.nome })) : (OPCOES_DA_ACAO[batchType] || []).map((v) => ({ id: v, rotulo: v })))}
+                  onEscolher={setBatchValue}
+                  obrigatorio
+                  testId={`acao-em-lote-${batchType}`}
+                />
+              </B1LinhasGrupo>
+            ) : null}
+            {batchType === "renumerar" ? (
+              <>
+                <B1LinhasGrupo>
+                  <B1LinhaTexto
+                    rotulo="Iniciar numeração a partir de"
+                    modo="numeric"
+                    valor={startNumber}
+                    onMudar={(v) => setStartNumber(v.replace(/[^0-9]/g, ""))}
+                    testId="acao-em-lote-inicio"
+                  />
+                </B1LinhasGrupo>
+                <B1Apoio>
+                  As áreas selecionadas serão ordenadas por Nome (A→Z) e receberão códigos sequenciais.
+                  Conflitos com códigos existentes abortam sem aplicar.
+                </B1Apoio>
+              </>
+            ) : null}
+          </B1LinhasTela>
+        </MobileSheet>
+      ) : (
       <Dialog
         open={!selectionMode && !!batchType}
         onOpenChange={(open) => {
@@ -777,6 +844,7 @@ export default function SelecaoAreasMapa({
           )}
         </DialogContent>
       </Dialog>
+      )}
     </div>
   );
 }

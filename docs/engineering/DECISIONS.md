@@ -15318,6 +15318,20 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Numeração:** a `main` (`2f74dd9`) já usou D-PROD-588 a 592 (MAK IA e etiquetas); esta é a **D-PROD-593** e o marcador passa a D-PROD-594. Relatório: `docs/engineering/MODELO-BASE1-CELULAR-D593-REPORT.md`.
 - **Fechamento:** o menu do modelo fecha só ele no Esc (ouve na captura), põe o foco na escolhida, anda com as setas e devolve o foco ao campo; no iPhone, "Pesquisar" abre a lista do sistema com pesquisa; o CSS novo usa só os tokens do sistema de design.
 
+## D-PROD-594 — Modelo Base1 do celular nas atividades, nas folhas do mapa e nas cores gerais
+
+**Data:** 2026-12-16 · **Tipo:** visual (sem regra de negócio, rota, banco ou migração)
+
+- **Contexto:** a D-PROD-593 deixou de fora as telas de Atividades, as folhas do Mapa Geral e as cores do resto do sistema. O dono pediu para continuar ("Pode ser continue").
+- **Decisão (1 — atividades):** no celular, lançar atividade, as telas de produto, máquina e pessoa, "Onde foi feita", nova atividade, a lista das lançadas (por mês) e o detalhe da lançada desenham só com as peças do modelo (`B1LinhasGrupo`, `B1Linha`, `B1LinhaEscolha`, `B1LinhaTexto`, `B1LinhaValor`, `B1LinhaAcao`, `B1TituloInterno`, chave na linha). "Com áreas | Sem áreas" virou linha de escolha. As funções novas que pedem servidor (diário, operador, máquinas por serviço) continuam fora: dependem de rota e tabela que não existem.
+- **Decisão (2 — mapa):** no celular, filtros (cartões com título, chave na linha, marcar vários do modelo), Visualização (tipo de mapa, estilo e "Colorir pastos por" como linha de escolha; camadas como chave), "Tipo de mapa" de reserva, cor da linha, parâmetros do pasto, "Salvar e adicionar outro", Situação do capim e ações em lote nas áreas viram o modelo. O mapa, os botões sobre ele e os painéis de detalhe ficam como estão (desenho aprovado).
+- **Decisão (3 — cores gerais):** as cores do sistema (`src/styles/ds-tokens.css`) passam a ser as do modelo, por papel: texto `#000000`, secundário `#85858B`, divisória `#E7E7E8`, setinha `#C4C4C6`, verde `#34C759` (texto verde `#008932`), erro `#C22D28`, aviso `#FF8D28`, ação/informação `#007AFF`; no escuro, fundo `#000000`, cartão `#1C1C1E`, texto `#FFFFFF`, secundário `#AEAEB2`. O verde antigo (`#40DE63`) saiu das telas e das cores de reserva (`--mg-accent` aponta para `--ds-acento`); a tela de entrada ficou como era. O texto sobre o verde continua escuro, escolha do dono.
+- **Correções:** `textoDeLinha` deixava "Setor A" como "Setor a" (a ligação no fim do nome é código e fica); a folha com `.b1l-tela` ganha o fundo do modelo no topo; o aviso de falha de leitura das atividades não fala duas vezes ao leitor de tela.
+- **R13:** nenhum nome de outro aplicativo. **R14/R15:** o mesmo desenho no site no celular, no Android e no iPhone; nada pergunta pela plataforma fora da lista.
+- **R16:** no app do iPhone a escolha e o marcar vários continuam abrindo o menu e a lista do sistema (pontes `menuDoSistema` e `listaDoSistema`, por `B1Escolha` e `B1MultiSelecao`); a chave segue a do sistema. **Não precisa de build novo do iOS:** só mudou o que roda dentro do pacote da página.
+- **R17:** ícones das telas mexidas vêm de `iconesDoSistema.js`.
+- **Testes:** `tests/smoke/atividadesModeloBase1.test.jsx` e `tests/smoke/mapaFolhasModeloBase1.test.jsx` (novos); testes do desenho antigo atualizados, nenhum apagado. Relatório: `docs/engineering/MODELO-BASE1-ATIVIDADES-MAPA-CORES-D594-REPORT.md`.
+
 ## D-PROD-595 — Chat do MAK IA vira permissão (só o administrador, por enquanto)
 
 **Data:** 2026-12-17 · **Tipo:** permissão (sem migração; usa a lista `permissoes_telas` que já existe)
@@ -15329,6 +15343,6 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Decisão (4 — tela):** o `Layout` só monta o botão do chat quando o interruptor está ligado **e** a pessoa é administradora ou tem a concessão (`canAccessPage`), a mesma regra do servidor.
 - **R14/R15/R16:** a regra é a mesma no site, no Android e no iPhone; no iPhone o chat segue desligado no código (D-PROD-230).
 - **Testes:** `backend/tests/conhecimento.test.mjs` (sem a concessão: 403 no chat, no stream e nas anotações, nenhuma chamada à IA; administrador e quem tem a concessão passam), `assistenteCatalogo.test.mjs` (operador com o chat e sem o Estoque) e `tests/smoke/assistenteFlutuante.test.jsx` (o Layout pede a permissão).
-- **Numeração:** `node scripts/dev/proxima-decisao.mjs`: o marcador da `main` está em D-PROD-594, reservado pela PR aberta #693 (modelo Base1 nas atividades). Esta é a **D-PROD-595** e o marcador passa a D-PROD-596.
+- **Numeração:** a `main` já usou D-PROD-594 (PR #693, modelo Base1 nas atividades); esta é a **D-PROD-595** e o marcador passa a D-PROD-596.
 
 <!-- Próxima decisão: D-PROD-596 -->

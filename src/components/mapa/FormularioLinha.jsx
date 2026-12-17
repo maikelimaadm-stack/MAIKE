@@ -14,6 +14,8 @@ import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 import { comprimentoMetros, toPersistedCoords, parseVertices } from "@/lib/geografia";
 import LancField from "@/components/cadastro/base1/LancField";
 import { DENSIDADE_BASE1 } from "@/components/cadastro/base1/B1Field";
+import B1LinhaEscolha from "@/components/cadastro/base1/B1LinhaEscolha";
+import { useCelular } from "@/components/common/MobileSheet";
 
 /** Campo flutuante Base1 (rótulo dentro) — D-PROD-88. */
 const FL = LancField;
@@ -40,6 +42,7 @@ export default function FormularioLinha({
   onSalvandoChange = null,
 }) {
   const registro = layout === "registro";
+  const celular = useCelular();
   const empresaSelecionadaId = useEmpresaSelecionadaId();
   const [coordenadasGPS] = useState(coordenadas);
   const [invalidFields, setInvalidFields] = useState([]);
@@ -127,7 +130,21 @@ export default function FormularioLinha({
       <div className="mk-mapa-form__grid grid grid-cols-1 lg:grid-cols-2 gap-3">
         <FL label="Tipo" required><Select value={formData.tipo} onValueChange={(v) => handleChange('tipo', v)}><SelectTrigger className="h-7 text-xs border-0 shadow-none focus:ring-0 bg-transparent"><SelectValue /></SelectTrigger><SelectContent>{TIPOS_LINHA.map((tipo) => <SelectItem key={tipo} value={tipo}>{tipo}</SelectItem>)}</SelectContent></Select></FL>
       </div>
+      {celular ? (
+        // MODELO BASE1 DO CELULAR (D-PROD-593): a cor é a linha de escolha do modelo, nunca botões lado a lado.
+        <B1LinhaEscolha
+          rotulo="Cor da linha"
+          valor={formData.cor}
+          opcoes={CORES_DISPONIVEIS.map((cor, i) => ({ id: cor, rotulo: NOME_DA_COR[i] }))}
+          onEscolher={(cor) => handleChange('cor', cor)}
+          obrigatorio
+          semPesquisa
+          travado={readOnly}
+          testId="linha-cor"
+        />
+      ) : (
       <div className="space-y-2 rounded-[var(--ds-r-campo)] bg-[var(--ds-superficie-2)] p-3"><span className="text-xs font-semibold text-[var(--ds-texto-2)]">Cor da Linha</span><div className="grid grid-cols-5 gap-2">{CORES_DISPONIVEIS.map((cor, i) => <button key={cor} type="button" onClick={() => handleChange('cor', cor)} aria-label={NOME_DA_COR[i]} title={NOME_DA_COR[i]} aria-pressed={formData.cor === cor} className={`h-8 w-full rounded-[var(--ds-r-pill)] border border-[var(--ds-borda)] ${formData.cor === cor ? 'ring-2 ring-[var(--ds-acento)] ring-offset-2 ring-offset-[var(--ds-superficie-2)]' : ''}`} style={{ backgroundColor: cor }} />)}</div></div>
+      )}
       <FL label="Observações"><Textarea value={formData.observacoes} onChange={(e) => handleChange('observacoes', e.target.value)} className="text-xs uppercase border-0 shadow-none focus-visible:ring-0 bg-transparent" rows={2} /></FL>
       </fieldset>
       {registro ? null : (

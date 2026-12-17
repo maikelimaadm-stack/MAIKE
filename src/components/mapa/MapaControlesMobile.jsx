@@ -15,6 +15,8 @@ import React from "react";
 import MapaFiltrosPainel from "./MapaFiltrosPainel";
 import { Filter, LocateFixed, Map, Move, Navigation } from "lucide-react";
 import { FOCOS_MAPA } from "@/lib/mapaFoco";
+import { useCelular } from "@/components/common/MobileSheet";
+import { B1LinhaEscolha, B1LinhasGrupo } from "@/components/cadastro/base1/B1Linhas";
 import "@/styles/mapa-controles-v13.css";
 
 const CAMADAS = [
@@ -74,8 +76,14 @@ export default function MapaControlesMobile({
   const segmentos = FOCOS_MAPA.filter((f) => focosPermitidos.includes(f.id));
 
   const camadaAtual = CAMADAS.find((c) => c.id === mapType) || CAMADAS[0];
+  const celular = useCelular();
 
-  const conteudoCamadas = painel || (
+  // Sem o painel de Visualização: só o tipo de mapa. No celular, a linha de escolha do modelo Base1 (D-PROD-593).
+  const conteudoCamadas = painel || (celular ? (
+                  <B1LinhasGrupo titulo="Mapa">
+                    <B1LinhaEscolha rotulo="Tipo de mapa" valor={mapType} opcoes={CAMADAS.map((c) => ({ id: c.id, rotulo: c.label }))} onEscolher={setMapType} obrigatorio semPesquisa />
+                  </B1LinhasGrupo>
+                ) : (
                   <div className="mk-mapa-camadas__opcoes" role="group" aria-label="Tipo de mapa">
                     {CAMADAS.map((c) => (
                       <button
@@ -89,7 +97,7 @@ export default function MapaControlesMobile({
                       </button>
                     ))}
                   </div>
-                );
+                ));
 
   return (
     <>

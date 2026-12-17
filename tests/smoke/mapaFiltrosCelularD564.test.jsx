@@ -1,9 +1,10 @@
 /**
  * D-PROD-564 — Mapa Geral no celular: os filtros de áreas viram menus suspensos e o "mostrar no mapa" vira chaves.
  *
- * C1: no celular cada filtro é um campo que abre um menu preso a ele; escolher uma opção atualiza o filtro (o
- *     mesmo valor de antes: lista de marcadas, ou o "Todos" sem restrição) e o menu continua aberto.
- * C2: lista longa: o menu ganha a pesquisa no alto.
+ * C1: no celular cada filtro é o marcar vários do modelo Base1 (D-PROD-593: `B1MultiSelecao` dentro da linha do
+ *     cartão); marcar atualiza o filtro (o mesmo valor de antes: lista de marcadas, ou o "Todos" sem restrição) e a
+ *     folha continua aberta.
+ * C2: a lista tem a pesquisa do modelo no alto.
  * C3: "mostrar no mapa": cada camada é uma chave (papel `switch`) com o nome visível; tocar troca `aria-checked`
  *     e chama quem liga a camada.
  * C4: `ui/chave` sozinha: troca e avisa o valor novo; o nome (label) também troca; desativada não troca; botão de
@@ -80,42 +81,47 @@ function Painel({ aoCultura = vi.fn(), aoLotes = vi.fn() }) {
   );
 }
 
-describe("D-PROD-564 — filtros do mapa no celular em menus suspensos", () => {
-  it("C1: cada filtro é um campo de menu; escolher atualiza o filtro e o menu fica aberto", async () => {
+describe("D-PROD-564 / D-PROD-593 — filtros do mapa no celular no marcar vários do modelo", () => {
+  it("C1: cada filtro é o marcar vários do modelo; marcar atualiza o filtro (lista ou 'Todos') e a folha fica aberta", async () => {
     const aoCultura = vi.fn();
     render(<Painel aoCultura={aoCultura} />);
     for (const nome of ["Setor", "Tipo de Cultura", "Tipo de Pastagem", "Categoria", "Sistema Produtivo", "Identificador", "Alertas", "Tipo de Alerta"]) {
       const campo = screen.getByRole("combobox", { name: nome });
-      expect(campo.getAttribute("aria-haspopup"), nome).toBe("menu");
+      expect(campo.getAttribute("aria-haspopup"), nome).toBe("dialog");
       expect(campo.getAttribute("aria-expanded"), nome).toBe("false");
+      // dentro da linha do modelo, no cartão do grupo
+      expect(campo.closest("[data-b1-linha]"), nome).not.toBeNull();
+      expect(campo.closest(".b1l-grupo"), nome).not.toBeNull();
     }
-    // nada de caixas de marcar nem folha inteira
+    // nada de caixas de marcar soltas nem menu suspenso antigo
     expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+    expect(document.querySelector(".mk-mapa-menu")).toBeNull();
 
     const campo = screen.getByRole("combobox", { name: "Tipo de Cultura" });
     expect(campo.textContent).toContain("Todas");
     await tocar(campo);
-    expect(document.querySelector(".mk-sheet")).toBeNull();
-    const menu = screen.getByRole("menu", { name: "Tipo de Cultura" });
-    expect(within(menu).getAllByRole("menuitemcheckbox").map((i) => i.textContent)).toEqual(["Todas", "Pastagem", "Agricultura", "Reserva", "APP", "Infraestrutura"]);
+    const lista = screen.getByRole("listbox", { name: "Tipo de Cultura" });
+    expect(lista.closest(".mk-sheet")).not.toBeNull();
+    // "Todas" é o filtro sem restrição: fora da lista
+    expect(within(lista).getAllByRole("option").map((i) => i.textContent)).toEqual(["Pastagem", "Agricultura", "Reserva", "App", "Infraestrutura"]);
 
-    await tocar(within(menu).getByRole("menuitemcheckbox", { name: "Pastagem" }));
+    await tocar(within(lista).getByRole("option", { name: "Pastagem" }));
     expect(aoCultura).toHaveBeenLastCalledWith(["Pastagem"]);
     expect(campo.textContent).toContain("Pastagem");
-    await tocar(within(screen.getByRole("menu", { name: "Tipo de Cultura" })).getByRole("menuitemcheckbox", { name: "Reserva" }));
+    await tocar(within(screen.getByRole("listbox", { name: "Tipo de Cultura" })).getByRole("option", { name: "Reserva" }));
     expect(aoCultura).toHaveBeenLastCalledWith(["Pastagem", "Reserva"]);
-    expect(campo.textContent).toContain("2 selecionados");
-    const aberto = screen.getByRole("menu", { name: "Tipo de Cultura" });
-    expect(within(aberto).getByRole("menuitemcheckbox", { name: "Reserva" }).getAttribute("aria-checked")).toBe("true");
-    expect(within(aberto).getByRole("menuitemcheckbox", { name: "Todas" }).getAttribute("aria-checked")).toBe("false");
+    expect(campo.textContent).toContain("Pastagem, Reserva");
+    const aberta = screen.getByRole("listbox", { name: "Tipo de Cultura" });
+    expect(within(aberta).getByRole("option", { name: "Reserva" }).getAttribute("aria-selected")).toBe("true");
 
-    // desmarcar a última volta ao "Todas"; o "Todas" também limpa
-    await tocar(within(aberto).getByRole("menuitemcheckbox", { name: "Todas" }));
+    // desmarcar a última volta ao "Todas"
+    await tocar(within(aberta).getByRole("option", { name: "Pastagem" }));
+    await tocar(within(screen.getByRole("listbox", { name: "Tipo de Cultura" })).getByRole("option", { name: "Reserva" }));
     expect(aoCultura).toHaveBeenLastCalledWith("todas");
     expect(campo.textContent).toContain("Todas");
   });
 
-  it("C2: lista longa ganha a pesquisa no menu", async () => {
+  it("C2: a lista tem a pesquisa do modelo no alto", async () => {
     const aoMudar = vi.fn();
     render(
       <MapaFiltroSelecao value="todos" onChange={(e) => aoMudar(e.target.value)} aria-label="Identificador">
@@ -126,13 +132,13 @@ describe("D-PROD-564 — filtros do mapa no celular em menus suspensos", () => {
       </MapaFiltroSelecao>,
     );
     await tocar(screen.getByRole("combobox", { name: "Identificador" }));
-    const busca = screen.getByRole("searchbox", { name: "Pesquisar Identificador" });
+    const busca = screen.getByLabelText("Pesquisar identificador");
     await act(async () => {
       fireEvent.change(busca, { target: { value: "lote 7" } });
     });
-    const itens = within(screen.getByRole("menu", { name: "Identificador" })).getAllByRole("menuitemcheckbox");
-    expect(itens.map((i) => i.textContent)).toEqual(["Todos", "Lote 7"]);
-    await tocar(itens[1]);
+    const itens = within(screen.getByRole("listbox", { name: "Identificador" })).getAllByRole("option");
+    expect(itens.map((i) => i.textContent)).toEqual(["Lote 7"]);
+    await tocar(itens[0]);
     expect(aoMudar).toHaveBeenLastCalledWith(["ID7"]);
   });
 });
@@ -148,9 +154,10 @@ describe("D-PROD-564 — mostrar no mapa em chaves", () => {
     expect(lotes.getAttribute("type")).toBe("button");
     expect(lotes).toHaveClass("mk-chave");
     expect(lotes.getAttribute("aria-checked")).toBe("true");
-    // o nome aparece na linha, ao lado da chave
-    const linha = /** @type {HTMLElement} */ (lotes.closest(".mk-chave-linha"));
-    expect(linha).toHaveClass("mk-map-layer-row");
+    // D-PROD-593: o nome aparece na linha do modelo (a chave dentro da linha), no cartão "Mostrar no mapa"
+    const linha = /** @type {HTMLElement} */ (lotes.closest("[data-b1-linha]"));
+    expect(linha).not.toBeNull();
+    expect(linha.closest(".b1l-grupo")).not.toBeNull();
     expect(within(linha).getByText("Lotes")).toBeTruthy();
 
     await tocar(lotes);
@@ -213,14 +220,16 @@ describe("D-PROD-564 — mostrar no mapa em chaves", () => {
 
     const css = ler("src/styles/mk-chave.css");
     expect(css).toMatch(/\.mk-chave-linha:not\(#mk-chave\) \{[^}]*min-height: 44px;/);
-    expect(css).toMatch(/\.mk-mapa-menu \.mk-mapa-menu__item:not\(#mk-chave\) \{[^}]*min-height: 44px;/);
+    // D-PROD-593: o menu suspenso dos filtros do mapa saiu (o campo é o marcar vários do modelo)
+    expect(css).not.toContain(".mk-mapa-menu");
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{[^@]*transition: none;/);
     // só tokens: nenhuma cor escrita à mão
     expect(css.replace(/\/\*[\s\S]*?\*\//g, "")).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/i);
 
+    expect(ler("src/components/ui/chave.jsx")).toContain("@/styles/mk-chave.css");
+    expect(ler("src/components/mapa/MapaFiltroSelecao.jsx")).toContain("@/components/cadastro/base1/B1MultiSelecao");
     for (const f of ["src/components/ui/chave.jsx", "src/components/mapa/MapaFiltroSelecao.jsx"]) {
       const fonte = ler(f);
-      expect(fonte, f).toContain("@/styles/mk-chave.css");
       // R14: nada pergunta pela plataforma; o sistema decide em `menuDoSistema`
       expect(fonte, f).not.toMatch(/getPlatform|ehIos|isNativePlatform/);
     }

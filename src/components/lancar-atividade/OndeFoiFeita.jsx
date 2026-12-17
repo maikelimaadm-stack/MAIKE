@@ -1,8 +1,10 @@
 import React, { useMemo, useState } from "react";
-import { Search, X } from "lucide-react";
 import "@/styles/atividades-sem-areas.css";
 import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
 import { useListaDoSistema } from "@/lib/nativo/listaDoSistema";
+import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
+import { B1Linha, B1LinhaAcao, B1LinhaEscolha, B1LinhaValor, B1LinhasGrupo, textoDeLinha } from "@/components/cadastro/base1/B1Linhas";
+import { B1BuscaDaLista, B1FolhaDeLista, B1OpcaoDaLista, B1OpcoesDaLista } from "@/components/cadastro/base1/B1Escolha";
 import { LancLoteAdicionar } from "@/components/lotes/LancamentoLoteUi";
 import { Cartao, Nota } from "@/components/lotes/LancLotePadrao";
 import CampoEscolha from "@/components/lancar-atividade/CampoEscolha";
@@ -16,10 +18,25 @@ export const PASTOS_POR_VEZ_MAX = 20;
  * (trilho cinza, a opção escolhida branca). Com áreas: os pastos em pílulas com o tamanho, "+ Pasto" (a folha dos
  * pastos por setor, com pesquisa e escolha múltipla) e a nota "N pastos, X ha no total.". Sem áreas: o Centro de
  * custo (lista com pesquisa, obrigatório) e, quando veio da máquina, a nota que diz de qual.
+ *
+ * MODELO BASE1 DO CELULAR (D-PROD-593): no celular, "Com áreas | Sem áreas" é a linha de escolha do modelo (poucas
+ * opções também são linha, nunca botões lado a lado), cada pasto escolhido é uma linha de leitura com o tamanho, a
+ * escolha dos pastos é a linha de ação que abre a lista de marcar vários (no app do iPhone, a do sistema) e a folha da
+ * página usa a pesquisa, o cartão e as linhas do modelo. No computador e no tablet, o desenho de sempre.
  */
+
+// R17: os ícones vêm da biblioteca única.
+const Search = ICONE_DA_ACAO.buscar.web;
+const X = ICONE_DA_ACAO.fechar.web;
 
 export const ONDE_COM_AREAS = "com_areas";
 export const ONDE_SEM_AREAS = "sem_areas";
+
+/** As duas opções de onde foi feita. */
+const OPCOES_ONDE = Object.freeze([
+  { id: ONDE_COM_AREAS, rotulo: "Com áreas" },
+  { id: ONDE_SEM_AREAS, rotulo: "Sem áreas" },
+]);
 
 const SEM_SETOR = "__sem_setor__";
 
@@ -37,12 +54,15 @@ export const notaDosPastos = (areas) => {
  * @param {{ valor: string, onMudar: (v: string) => void, travado?: boolean }} props
  */
 export function SegmentoOnde({ valor, onMudar, travado = false }) {
+  const celular = useCelular();
+  // No celular: a linha de escolha do modelo (o menu com as duas opções); travado, a linha só de leitura.
+  if (celular) {
+    if (travado) return <B1LinhaValor rotulo="Onde foi feita" valor={OPCOES_ONDE.find((o) => o.id === valor)?.rotulo ?? "—"} testId="atividade-onde" />;
+    return <B1LinhaEscolha rotulo="Onde foi feita" valor={valor} opcoes={[...OPCOES_ONDE]} onEscolher={(v) => v !== valor && onMudar(v)} semPesquisa testId="atividade-onde" />;
+  }
   return (
     <div className="mk-ati-sa__seg" role="radiogroup" aria-label="Onde foi feita" data-testid="atividade-onde">
-      {[
-        { id: ONDE_COM_AREAS, rotulo: "Com áreas" },
-        { id: ONDE_SEM_AREAS, rotulo: "Sem áreas" },
-      ].map((o) => (
+      {OPCOES_ONDE.map((o) => (
         <button
           key={o.id}
           type="button"
@@ -89,11 +109,29 @@ export default function OndeFoiFeita({
   const opcoesCentro = centros.map((c) => ({ id: String(c.id), rotulo: String(c.nome || "").toUpperCase(), detalhe: c.numero !== null && c.numero !== undefined && c.numero !== "" ? `Nº ${c.numero}` : null }));
   if (centroId && !opcoesCentro.some((o) => o.id === String(centroId))) opcoesCentro.unshift({ id: String(centroId), rotulo: String(centroNome || "—").toUpperCase(), detalhe: null });
   const atual = opcoesCentro.find((o) => o.id === String(centroId));
+  const celular = useCelular();
+  const Corpo = celular ? React.Fragment : "div";
   return (
     <Cartao titulo="Onde foi feita" testId="atividade-onde-cartao">
       {travado && onde === ONDE_SEM_AREAS ? null : <SegmentoOnde valor={onde} onMudar={onOnde} travado={travado} />}
-      <div className="mk-ati-sa__seg-corpo">
-        {onde === ONDE_COM_AREAS ? (
+      <Corpo {...(celular ? {} : { className: "mk-ati-sa__seg-corpo" })}>
+        {onde === ONDE_COM_AREAS && celular ? (
+          // No celular: uma linha por pasto escolhido (nome e tamanho) e a linha que abre a lista de marcar vários.
+          <>
+            {escolhidas.length ? (
+              <>
+                {escolhidas.map((a) => (
+                  <B1LinhaValor key={a.id} rotulo={textoDeLinha(String(a.nome || ""))} valor={haDoPasto(a) !== null ? `${numeroBr(haDoPasto(a))} ha` : "Sem tamanho"} testId="atividade-pasto-pilula" />
+                ))}
+                {!travado ? <B1LinhaAcao rotulo="Escolher os pastos" aoTocar={() => setFolha(true)} semIcone testId="atividade-add-pasto" /> : null}
+              </>
+            ) : (
+              <B1Linha rotulo="Pastos" obrigatorio erro={erroPastos} valor="" vazio="Selecionar" seta="abrir" travado={travado} aoTocar={() => setFolha(true)} testId="atividade-add-pasto" />
+            )}
+            {escolhidas.length ? <Nota testId="atividade-pastos-nota">{notaDosPastos(escolhidas)}</Nota> : null}
+            {avisoPastos ? <Nota alerta testId="atividade-pastos-aviso">{avisoPastos}</Nota> : null}
+          </>
+        ) : onde === ONDE_COM_AREAS ? (
           <>
             {escolhidas.length ? (
               <div className={`mk-ati-sa__pilulas${erroPastos ? " is-erro" : ""}`} data-testid="atividade-pastos">
@@ -139,7 +177,7 @@ export default function OndeFoiFeita({
             {notaDaMaquina ? <Nota testId="atividade-centro-da-maquina">Veio da máquina {notaDaMaquina}. Dá para trocar na lista.</Nota> : null}
           </>
         )}
-      </div>
+      </Corpo>
       {folha ? <FolhaDosPastos areas={areas} marcados={areaIds} onMarcados={onAreaIds} onFechar={() => setFolha(false)} /> : null}
     </Cartao>
   );
@@ -195,6 +233,45 @@ function FolhaDosPastos({ areas, marcados, onMarcados, onFechar }) {
     aoFechar: onFechar,
   });
   if (noSistema) return null;
+  if (celular) {
+    // No celular (site, Android): a folha com a pesquisa, o cartão e as linhas do modelo (a caixa de marcar à direita).
+    return (
+      <MobileSheet open onClose={onFechar} label="Pastos" title="Pastos">
+        <B1FolhaDeLista>
+          <B1BuscaDaLista valor={busca} onMudar={setBusca} rotulo="pasto" />
+          {setores.length > 1 ? (
+            <>
+              <div className="b1l-secao">Setor</div>
+              <div className="mk-mv__setores b1l-filtros" role="radiogroup" aria-label="Setor">
+                <button type="button" role="radio" aria-checked={!setor} className={`mk-mv__setor${!setor ? " is-on" : ""}`} onClick={() => setSetor("")}>Todos</button>
+                {setores.map((s) => (
+                  <button key={s.id} type="button" role="radio" aria-checked={s.id === setor} className={`mk-mv__setor${s.id === setor ? " is-on" : ""}`} onClick={() => setSetor(s.id)}>{s.nome}</button>
+                ))}
+              </div>
+            </>
+          ) : null}
+          {noLimite ? <Nota testId="atividade-pastos-limite">Dá para escolher até {PASTOS_POR_VEZ_MAX} pastos de uma vez.</Nota> : null}
+          <B1OpcoesDaLista rotulo="Pastos" varias vazio={termo ? "Nenhum resultado" : "Nenhum pasto"} testId="atividade-pastos-lista">
+            {lista.map((a) => (
+              <B1OpcaoDaLista
+                key={a.id}
+                rotulo={String(a.nome || "").toUpperCase()}
+                detalhe={haDoPasto(a) !== null ? `${numeroBr(haDoPasto(a))} ha` : null}
+                marcada={marcado(a)}
+                desativada={noLimite && !marcado(a)}
+                caixa
+                onClick={() => alternar(a)}
+                testId="atividade-pasto-opcao"
+              />
+            ))}
+          </B1OpcoesDaLista>
+          <B1LinhasGrupo>
+            <B1LinhaAcao rotulo={`Pronto${marcados.length ? ` (${marcados.length})` : ""}`} aoTocar={onFechar} semIcone testId="atividade-pastos-pronto" />
+          </B1LinhasGrupo>
+        </B1FolhaDeLista>
+      </MobileSheet>
+    );
+  }
   return (
     <MobileSheet open onClose={onFechar} label="Pastos" title="Pastos">
       <div className="mk-mv__filtros">

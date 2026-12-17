@@ -491,7 +491,9 @@ describe('TM-9 (D-PROD-310) — a unidade de conversão no celular (390 px)', ()
     fireEvent.change(campo(dialogo, /^Quantidade \(SACO\)/), { target: { value: '2' } });
     const conta = within(form).getByTestId('transferencia-conversao');
     expect(conta.textContent).toBe('= 60 kg');
-    expect(conta.classList.contains('mk-ll__cheio')).toBe(true);
+    // D-PROD-593: no celular é a nota do modelo Base1 (`B1TextoDeApoio`), na linha toda da grade.
+    expect(conta.classList.contains('b1l-apoio')).toBe(true);
+    expect(conta.classList.contains('col-span-12')).toBe(true);
     expect(conta.parentElement?.classList.contains('mk-ll__grade')).toBe(true);
     cleanup();
     const sal = await montar('Saída', 390);

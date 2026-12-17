@@ -367,7 +367,7 @@
 @media (prefers-reduced-motion: reduce) { .b1l-menu, .b1l-menu-fundo { animation: none; } }
 
 /* ── 5. Lista em folha: título no meio, pesquisa em cápsula, cartão com as opções e o ✓ na escolhida ──────────── */
-.mk-sheet:has(.b1l-folha):not(#mj#mj#mj#mj#mj#mj#mj), .mk-sheet:has(.b1l-folha) :is(.mk-sheet__head, .mk-sheet__body):not(#mj#mj#mj#mj#mj#mj#mj) { background: var(--b1l-fundo-tela) !important; }
+.mk-sheet:is(:has(.b1l-folha), :has(.b1l-tela)):not(#mj#mj#mj#mj#mj#mj#mj), .mk-sheet:is(:has(.b1l-folha), :has(.b1l-tela)) :is(.mk-sheet__head, .mk-sheet__body):not(#mj#mj#mj#mj#mj#mj#mj) { background: var(--b1l-fundo-tela) !important; }
 .mk-sheet:has(.b1l-folha) .mk-sheet__body:not(#mj#mj#mj#mj#mj#mj#mj) { padding-left: 0 !important; padding-right: 0 !important; }
 .mk-sheet:has(.b1l-folha) .mk-sheet__title:not(#mj#mj#mj#mj#mj#mj#mj) { color: var(--b1l-rotulo) !important; font-size: var(--b1l-letra); font-weight: 600; letter-spacing: var(--b1l-letra-espaco); }
 .b1l-folha { display: flex; flex-direction: column; gap: var(--b1l-entre-grupos); padding: 6px var(--b1l-borda) 28px; font-family: var(--b1l-fonte); }

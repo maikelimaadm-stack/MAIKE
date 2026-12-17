@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronRight } from "lucide-react";
 import "@/styles/lancar-atividade.css";
-import ToggleSwitch from "@/components/common/ToggleSwitch";
+import { useCelular } from "@/components/common/MobileSheet";
+import { ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
+import { B1Linha, textoDeLinha } from "@/components/cadastro/base1/B1Linhas";
 import { LancLoteAdicionar, LancLoteAviso, LancLoteDialogo, LancLoteForm, LancLoteRodape, useLancLoteDialogo } from "@/components/lotes/LancamentoLoteUi";
 import { CardData, CardObservacoes, Cartao, Nota } from "@/components/lotes/LancLotePadrao";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
@@ -26,7 +27,7 @@ import {
 import { RAIZ_ATIVIDADES, useCentrosDeCustoDaAtividade } from "@/components/lancar-atividade/useLancarAtividadeDados";
 import OndeFoiFeita, { ONDE_COM_AREAS, ONDE_SEM_AREAS, haDoPasto } from "@/components/lancar-atividade/OndeFoiFeita";
 import { useSaldosDoProduto } from "@/components/lancar-atividade/useEstoqueDaAtividade";
-import { TelaMaquina, TelaPessoa, TelaProduto, CampoNumero, TotalTravado } from "@/components/lancar-atividade/TelasDosItens";
+import { AcaoDeTexto, LinhaDaChave, TelaMaquina, TelaPessoa, TelaProduto, CampoNumero, TotalTravado } from "@/components/lancar-atividade/TelasDosItens";
 import {
   contaDosLotes,
   depositoPadrao,
@@ -56,7 +57,15 @@ import {
  * do cartão da atividade. Com 1 pasto, o POST de sempre; com 2 ou mais, o POST em lote (sem a escolha de lote à mão e
  * com "Usar a área toda"). Sem áreas, o centro de custo (obrigatório; vem da primeira máquina que tem um). A hora da
  * máquina é opcional: a inicial já vem com a última lançada e dá para trocar; sem a final, a linha fica "Sem horas".
+ *
+ * MODELO BASE1 DO CELULAR (D-PROD-593): no celular o formulário desenha só com as peças do modelo — o serviço é uma
+ * linha de leitura, a área feita é a linha de digitar com o total travado embaixo, "Terminou a etapa" é a linha de
+ * chave, cada produto, máquina ou pessoa é uma linha que abre a tela dele e "Usar o que falta" / "Repetir último" são
+ * ações de texto. No computador e no tablet, o desenho de sempre.
  */
+
+// R17: os ícones vêm da biblioteca única.
+const ChevronRight = ICONE_DO_CONTROLE.seguinte.web;
 
 /** Opções das contas da máquina nesta tela (D-PROD-561). */
 const CONTA_EDITAVEL = { inicialEditavel: true };
@@ -160,6 +169,7 @@ export default function TelaLancarAtividade({ lancamento, dados, fazenda, onFech
 /** @param {{ lancamento: any, dados: any, fazenda: string, onFechar: () => void, onGravado?: (resposta: any) => void }} props */
 function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) {
   const dialogo = useLancLoteDialogo();
+  const celular = useCelular();
   const queryClient = useQueryClient();
   const editando = lancamento.tipo === "editar";
   const planejado = lancamento.origem === "planejamento";
@@ -514,13 +524,18 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
     <LancLoteForm onSubmit={(e) => { e.preventDefault(); confirmar(); }} noValidate data-testid="atividade-lancar">
       <Cartao
         titulo="Atividade"
-        acao={!editando && lancamento.ultimo ? <button type="button" className="mk-ati__link" onClick={repetir} data-testid="atividade-repetir">Repetir último</button> : null}
+        acao={!editando && lancamento.ultimo ? <AcaoDeTexto noTitulo rotulo="Repetir último" onClick={repetir} testId="atividade-repetir" /> : null}
         testId="atividade-servico"
       >
-        <div className="mk-ati__servico">
-          <span className="mk-ati__servico-nome">{planejado ? nomeDaEtapa(etapa) : tipoNome}</span>
-          <span className="mk-ati__servico-sub">{sub}</span>
-        </div>
+        {celular ? (
+          // No celular: a linha de leitura do modelo (o serviço no nome, o planejamento no detalhe).
+          <B1Linha rotulo={textoDeLinha(planejado ? nomeDaEtapa(etapa) : tipoNome)} detalhe={sub} />
+        ) : (
+          <div className="mk-ati__servico">
+            <span className="mk-ati__servico-nome">{planejado ? nomeDaEtapa(etapa) : tipoNome}</span>
+            <span className="mk-ati__servico-sub">{sub}</span>
+          </div>
+        )}
       </Cartao>
       {mostraOnde ? (
         <OndeFoiFeita
@@ -550,31 +565,35 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
       ) : null}
       <CardData rotulo="Data" value={data} max={hoje || undefined} onChange={(v) => { setData(v); setDataMexida(true); setInvalidos((p) => p.filter((c) => c !== "data")); }} />
       <Cartao titulo={semAreas ? (emHa ? "Quantidade feita (ha)" : "Quantidade feita") : emHa ? "Área feita (ha)" : "Quantidade feita"}>
-        <div className="mk-ati__de">
+        {/* No celular: a linha de digitar e, embaixo, a linha só de leitura do total (sem o embrulho lado a lado). */}
+        <EmbrulhoDoComputador className="mk-ati__de">
           <CampoNumero rotulo={emHa && !semAreas ? "Área feita" : "Quantidade"} placeholder="Opcional" valor={quantidade} onMudar={(v) => { setQuantidade(v); setInvalidos((p) => p.filter((c) => c !== "quantidade")); }} erro={invalidos.includes("quantidade")} testId="atividade-area" />
           {emHa && alvo ? <TotalTravado texto={`${numeroBr(alvo)} ha`} rotulo={falta !== null ? "Falta na etapa" : varios ? "Área dos pastos" : "Área do pasto"} /> : null}
-        </div>
+        </EmbrulhoDoComputador>
         {emHa && alvo ? (
-          <button type="button" className="mk-ati__link" onClick={() => { setQuantidade(numeroNoCampo(alvo)); setInvalidos((p) => p.filter((c) => c !== "quantidade")); }} data-testid="atividade-usar-falta">
-            {falta !== null ? `Usar o que falta: ${numeroBr(alvo)} ha` : varios ? `Usar a área toda: ${numeroBr(alvo)} ha` : `Usar o pasto todo: ${numeroBr(alvo)} ha`}
-          </button>
+          <AcaoDeTexto
+            rotulo={falta !== null ? `Usar o que falta: ${numeroBr(alvo)} ha` : varios ? `Usar a área toda: ${numeroBr(alvo)} ha` : `Usar o pasto todo: ${numeroBr(alvo)} ha`}
+            onClick={() => { setQuantidade(numeroNoCampo(alvo)); setInvalidos((p) => p.filter((c) => c !== "quantidade")); }}
+            testId="atividade-usar-falta"
+          />
         ) : null}
         {passaDoPasto ? <Nota alerta>{varios ? `Passa da área dos pastos (${numeroBr(tamanhoHa)} ha).` : `Passa da área do pasto (${numeroBr(tamanhoHa)} ha).`}</Nota> : null}
         {planejado ? (
-          <div className="mk-ati__chave" data-testid="atividade-terminou">
-            <span className="mk-ati__chave-txt">
-              <span className="mk-ati__chave-nome">Terminou a etapa</span>
-              <span className="mk-ati__chave-nota">{terminou ? "A etapa sai do planejamento" : `A etapa continua aberta${sobra ? `, faltando ${numeroBr(sobra)} ha` : ""}`}</span>
-            </span>
-            <ToggleSwitch checked={terminou} onChange={(v) => setTerminouManual(Boolean(v))} ariaLabel="Terminou a etapa" />
-          </div>
+          <LinhaDaChave
+            nome="Terminou a etapa"
+            nota={terminou ? "A etapa sai do planejamento" : `A etapa continua aberta${sobra ? `, faltando ${numeroBr(sobra)} ha` : ""}`}
+            ligada={terminou}
+            onMudar={setTerminouManual}
+            ariaLabel="Terminou a etapa"
+            testId="atividade-terminou"
+          />
         ) : null}
       </Cartao>
 
       {pedeProdutos ? (
-      <Cartao titulo={<>Produtos{produtos.length ? <span className="mk-ati__conta-tit">{produtos.length}</span> : null}</>} testId="atividade-produtos">
+      <Cartao titulo={<TituloComConta titulo="Produtos" conta={produtos.length} />} testId="atividade-produtos">
         {produtos.length ? (
-          <div className="mk-ati__linhas">
+          <EmbrulhoDoComputador className="mk-ati__linhas">
             {produtos.map((l, k) => (
               <LinhaProduto
                 key={l.chave}
@@ -591,7 +610,7 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
                 onAbrir={() => abrirItem("produtos", k)}
               />
             ))}
-          </div>
+          </EmbrulhoDoComputador>
         ) : (
           <Nota>Nenhum produto. Cada produto sai do estoque ao lançar.</Nota>
         )}
@@ -600,9 +619,9 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
       ) : null}
 
       {pedeMaquinas ? (
-      <Cartao titulo={<>Máquinas{maquinas.length ? <span className="mk-ati__conta-tit">{maquinas.length}</span> : null}</>} testId="atividade-maquinas">
+      <Cartao titulo={<TituloComConta titulo="Máquinas" conta={maquinas.length} />} testId="atividade-maquinas">
         {maquinas.length ? (
-          <div className="mk-ati__linhas">
+          <EmbrulhoDoComputador className="mk-ati__linhas">
             {maquinas.map((m, k) => {
               const conta = contaDaMaquina(m, leituras.get(String(m.bem_id)), CONTA_EDITAVEL);
               // D-PROD-567: "Sem horas" só no horímetro; odômetro e ciclos dizem "Sem leitura".
@@ -632,7 +651,7 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
                 />
               );
             })}
-          </div>
+          </EmbrulhoDoComputador>
         ) : (
           <Nota>Nenhuma máquina.</Nota>
         )}
@@ -641,9 +660,9 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
       ) : null}
 
       {pedePessoas ? (
-      <Cartao titulo={<>Mão de obra{pessoas.length ? <span className="mk-ati__conta-tit">{pessoas.length}</span> : null}</>} testId="atividade-pessoas">
+      <Cartao titulo={<TituloComConta titulo="Mão de obra" conta={pessoas.length} />} testId="atividade-pessoas">
         {pessoas.length ? (
-          <div className="mk-ati__linhas">
+          <EmbrulhoDoComputador className="mk-ati__linhas">
             {pessoas.map((p, k) => {
               const q = parseDecimalPtBR(p.quantidade);
               const marcado = invalidos.includes(`mao_de_obra.${k}`);
@@ -662,7 +681,7 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
                 />
               );
             })}
-          </div>
+          </EmbrulhoDoComputador>
         ) : (
           <Nota>Ninguém lançado.</Nota>
         )}
@@ -679,10 +698,34 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
 }
 
 /**
+ * O embrulho que só existe no computador (a coluna das linhas, o campo com o total ao lado). No celular as linhas
+ * ficam direto no cartão do modelo.
+ * @param {{ className: string, children: React.ReactNode }} props
+ */
+function EmbrulhoDoComputador({ className, children }) {
+  const celular = useCelular();
+  if (celular) return <>{children}</>;
+  return <div className={className}>{children}</div>;
+}
+
+/**
+ * O título do cartão com a contagem ao lado (Produtos 3). No celular, só texto: "Produtos (3)".
+ * @param {{ titulo: string, conta: number }} props
+ */
+function TituloComConta({ titulo, conta }) {
+  const celular = useCelular();
+  if (celular) return <>{conta ? `${titulo} (${conta})` : titulo}</>;
+  return <>{titulo}{conta ? <span className="mk-ati__conta-tit">{conta}</span> : null}</>;
+}
+
+/**
  * Uma linha curta do item: número, nome, a linha de baixo (âmbar quando falta; vermelha marcada), a quantidade e ›.
+ * No celular é a linha do modelo que abre a tela do item (o nome, o detalhe embaixo, a quantidade e ›).
  * @param {{ numero: number, nome: string, sub: string, tom: ""|"falta"|"erro", quantidade: string, onAbrir: () => void, testId: string }} props
  */
 function LinhaCurta({ numero, nome, sub, tom, quantidade, onAbrir, testId }) {
+  const celular = useCelular();
+  if (celular) return <B1Linha rotulo={textoDeLinha(nome)} detalhe={sub} detalheAlerta={tom !== ""} erro={tom === "erro"} valor={quantidade} cinza seta="abrir" aoTocar={onAbrir} testId={testId} />;
   return (
     <button type="button" className="mk-ati__linha" onClick={onAbrir} data-testid={testId}>
       <span className="mk-ati__num" aria-hidden="true">{numero}</span>

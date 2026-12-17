@@ -13,7 +13,7 @@ body.b1-tela {
   --mk-sw-g: 2px;
   --mk-sw-knob: 38px;
   --mk-sw-knob-press: 44px;
-  --mk-sw-on: var(--mg-accent, #40de63);
+  --mk-sw-on: var(--mg-accent, #34c759);
   --mk-sw-off: #e4e4e7;
   --mk-sw-off-press: #d9d9de;
   --mk-sw-sombra:

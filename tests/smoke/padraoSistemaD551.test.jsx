@@ -20,10 +20,10 @@ afterEach(() => {
 describe("P1: cores do quadro nos tokens", () => {
   it("fundo agrupado, separador e textos secundários do sistema", () => {
     expect(valor(claro, "--ds-bg")).toBe("#F2F2F7");
-    expect(valor(claro, "--ds-linha")).toBe("#E5E5EA");
-    expect(valor(claro, "--ds-texto-2")).toBe("#6D6D72");
+    expect(valor(claro, "--ds-linha")).toBe("#E7E7E8");
+    expect(valor(claro, "--ds-texto-2")).toBe("#85858B");
     expect(valor(claro, "--ds-texto-3")).toBe("#8E8E93");
-    expect(valor(claro, "--ds-seta")).toBe("#C7C7CC");
+    expect(valor(claro, "--ds-seta")).toBe("#C4C4C6");
   });
   it("cartões brancos sem borda", () => {
     expect(valor(claro, "--ds-superficie")).toBe("#FFFFFF");
@@ -31,7 +31,7 @@ describe("P1: cores do quadro nos tokens", () => {
     expect(tokens).toMatch(/@media \(max-width: 767px\)\{\s*:root\{[^}]*--ds-r-card:22px;/);
   });
   it("o interruptor continua verde ligado e cinza claro desligado", () => {
-    expect(valor(claro, "--ds-acento")).toBe("#40DE63");
+    expect(valor(claro, "--ds-acento")).toBe("#34C759");
     expect(valor(claro, "--ds-trilho")).toBe("#E3E3E8");
   });
   it("ação principal (Salvar, ✓ e +) no verde do sistema, nos dois temas — escolha do proprietário", () => {
