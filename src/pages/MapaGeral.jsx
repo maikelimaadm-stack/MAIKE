@@ -1909,7 +1909,7 @@ export default function MapaGeral({ ativo = true } = {}) {
   const totalAlertas = lotesFiltrados.filter((l) => l.alertas.length > 0).length;
 
   return (
-    <div className={`mk-mapa mk-mapa--v13 relative flex h-full min-h-0 w-full flex-col overflow-hidden bg-[var(--ds-superficie)]${editorAberto ? ' mk-mapa--editando' : ''}${celular && (showFiltros || visualizacaoAberta) ? ' mk-mapa--folha-do-topo' : ''}`} translate="no">
+    <div className={`mk-mapa mk-mapa--v13 relative flex h-full min-h-0 w-full flex-col overflow-hidden bg-[var(--ds-superficie)] md:bg-[var(--ds-bg)]${editorAberto ? ' mk-mapa--editando' : ''}${celular && (showFiltros || visualizacaoAberta) ? ' mk-mapa--folha-do-topo' : ''}`} translate="no">
         {/* Controles Mobile */}
         <MapaControlesMobile
           mapType={mapaGoogle ? mapType : mapTypeEfetivo} setMapType={setMapType}
@@ -1932,7 +1932,7 @@ export default function MapaGeral({ ativo = true } = {}) {
           /* D-PROD-602: no celular a Visualização sai da barra e vira o olho da pilha de cima (MapaBotoesLocalizacao) */
           visualizacaoAberta={visualizacaoAberta}
           onVisualizacaoAberta={setVisualizacaoAberta}
-          visualizacaoNaBarra={!celular}
+          visualizacaoNaBarra={false}
           acimaDaPilha={celular ?
           // D-PROD-602: no celular, um "+" só: as ações da aba e "Medir distância" (a régua saiu da pilha). Escondido com
           // a folha de Filtro ou de Visualização aberta (mapa-controles-v13.css, .mk-mapa--folha-do-topo).
@@ -2005,6 +2005,21 @@ export default function MapaGeral({ ativo = true } = {}) {
         }
 
         {/* D-PROD-385: a localização no alto do mapa, à direita: liga/desliga e, ligada, centralizar em mim */}
+        {/* Desktop (lg+): botão de Visualização (olho) flutuando no canto superior esquerdo dentro da moldura do mapa */}
+        {!celular ? (
+          <button
+            type="button"
+            className={`mk-mapa-olho-esq${visualizacaoAberta ? ' is-aberta' : ''}`}
+            onClick={() => setVisualizacaoAberta((v) => !v)}
+            aria-expanded={visualizacaoAberta}
+            aria-haspopup="dialog"
+            aria-label="Visualização"
+            title="Visualização: tipo de mapa e camadas"
+            data-testid="mapa-visualizacao">
+            <ICONE_DA_ACAO.visualizacao.web size={19} aria-hidden />
+          </button>
+        ) : null}
+
         {/* D-PROD-602: no celular a pilha começa pelo olho (Visualização), mesmo sem a permissão da localização */}
         {(mapaGeralPermissions.visualizar_localizacao === true || celular) &&
         <MapaBotoesLocalizacao ligada={showUserLocation} onAlternar={alternarLocalizacao} onCentralizar={handleLocate}
