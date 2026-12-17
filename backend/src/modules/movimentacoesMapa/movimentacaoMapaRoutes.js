@@ -10,7 +10,7 @@ import { excluir as excluirDefinitivo, elegibilidadeExclusao } from './movimenta
 import { executarBaixaRebanho } from './manejoBaixaComandoService.js';
 import { CAUSAS_MORTE, DESTINOS_ABATE, MAX_LINHAS_BAIXA, MAX_LOTES_SELECIONADOS, TIPOS_BAIXA } from './baixaConstantes.js';
 import { executarManejoRebanho, MAX_LINHAS, MODOS_PESAGEM, PESO_MAXIMO_KG, SEXOS, TIPOS_DO_COMANDO_REBANHO } from './manejoRebanhoComandoService.js';
-import { porQualquer, chaveMapaDoGenerico, autorizar, mapaPermite, TELAS, CHAVE_EXCLUIR_MOVIMENTACOES_LOTE } from '../../shared/auth/autorizacaoTela.js';
+import { porQualquer, chaveMapaDoGenerico, autorizar, nomearGuarda, mapaPermite, TELAS, CHAVE_EXCLUIR_MOVIMENTACOES_LOTE } from '../../shared/auth/autorizacaoTela.js';
 
 /**
  * D-PROD-266 — excluir movimentação do lote (e o ensaio da elegibilidade, que é
@@ -240,11 +240,11 @@ export const registrarMovimentacaoMapaRoutes = async (app) => {
     // R2: allowlist tipada. Renomeio informativo → `renomear_lotes`; tipo
     // conhecido → a chave do tipo; tipo/alias sem contrato → só o administrador
     // real (nem "salvar" nem a concessão `is_admin` da linha bastam).
-    preHandler: [autorizar((req, aut) => {
+    preHandler: [nomearGuarda(autorizar((req, aut) => {
       const chave = chaveMapaDoGenerico(/** @type {any} */ (req.body));
       if (chave) return mapaPermite(aut, chave) ? true : { tela: TELAS.MAPA_GERAL.tela, mapa: chave };
       return aut.adminReal ? true : { tela: TELAS.MAPA_GERAL.tela, tipo: 'sem_contrato' };
-    })],
+    }), 'mapa_pelo_tipo')],
     schema: CRIAR_SCHEMA }, async (request, reply) => {
     exigirAuthContext(request.contexto.auth);
     const registro = await criar(request.contexto, /** @type {Record<string, unknown>} */ (request.body));

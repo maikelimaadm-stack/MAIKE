@@ -9,6 +9,8 @@
  *  - `eventos_recentes`: os fatos recentes da empresa pela central de eventos (etapa 3).
  *  - `buscar_conhecimento` (D-PROD-592): busca nos POPs, notas e manuais da fazenda, ou lê um deles inteiro.
  *  - `avisos_recentes` (D-PROD-599): os avisos que as automações gravaram, só dos módulos que a pessoa lê.
+ *  - `conhecimento_do_produto` (D-PROD-604): como o PRODUTO funciona (telas, campos, operações e fluxos), só o
+ *    recorte que a pessoa pode ver, com a fonte e a versão para citar. Conhecer não dá direito de executar.
  *
  * Fail-closed: operação fora do catálogo, que não é leitura, que não é GET, que a pessoa não pode ou com
  * parâmetro que não é texto, número ou sim/não volta como erro da ferramenta, sem chamar nada.
@@ -23,6 +25,7 @@ import { validarEntrada } from './assistenteFiltros.js';
 import { lerDocumento, listarDocumentos } from '../conhecimento/conhecimentoService.js';
 import { listarAvisos } from '../automacoes/automacaoService.js';
 import { OPERACOES_LANCAVEIS } from './assistenteLancamentos.js';
+import { blocoDeConhecimento, buscarEntrada, conhecimentoPermitido, fluxosDoPedido, perguntaSobreOProduto, recuperar } from '../../conhecimentoProduto/conhecimentoProduto.js';
 
 const LEITURAS = CATALOGO.operacoes.filter((op) => op.tipo === 'leitura' && op.rota.metodo === 'GET');
 export const OPERACOES_CONSULTAVEIS = Object.freeze(LEITURAS.map((op) => op.id));
@@ -77,6 +80,20 @@ export const DEFINICOES_CATALOGO = Object.freeze([
       properties: {
         busca: { type: 'string', minLength: 1, maxLength: 200 },
         id: { type: 'string', maxLength: 64 },
+      },
+    },
+  },
+  // D-PROD-604: no FIM da lista (a ordem fixa é a do cache do prompt).
+  {
+    name: 'conhecimento_do_produto',
+    description:
+      'Como o MAIKE funciona: telas, campos, operações, o passo a passo de cada lançamento e os fluxos de negócio de cada módulo (apartação, compra, conta a pagar… com a ordem dos passos e os pré-requisitos), só o que esta pessoa pode ver. Com busca, devolve até 5 trechos; com id (de uma busca, ex.: "fluxo:estoque.entrada.confirmar"), devolve a entrada inteira. Use para "onde fica", "o que é este campo", "como lanço", "o que acontece depois de gravar". Cite a fonte (arquivo e versão). Descreve o produto, não os dados da fazenda: números e registros vêm das consultas.',
+    input_schema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        busca: { type: 'string', minLength: 1, maxLength: 200 },
+        id: { type: 'string', maxLength: 120, pattern: '^[a-z_]+:[A-Za-z0-9_.-]+$' },
       },
     },
   },
@@ -165,9 +182,36 @@ export const criarExecutorCatalogo = (contexto, empresaId, chamarRota) => {
       const r = await listarDocumentos(contexto, { empresa_id: empresaId, busca: e.busca, limite: 5 });
       return { documentos: r.items, observacao: r.items.length ? 'Para ler um inteiro, chame de novo com o id.' : 'Nenhum documento fala disso.' };
     },
+    conhecimento_do_produto: async (/** @type {any} */ e) => {
+      const permitido = conhecimentoPermitido(await aut());
+      if (e.id != null) {
+        const entrada = buscarEntrada(permitido, e.id);
+        // Fora do recorte da pessoa é igual a não existir: nem a existência vaza.
+        return entrada ?? { erro: 'nada com esse id no que você pode ver' };
+      }
+      if (typeof e.busca !== 'string' || !e.busca.trim()) throw erro('mande busca ou id');
+      const r = recuperar(permitido, { pergunta: e.busca, limite: 5 });
+      return { ...r, observacao: r.trechos.length ? 'Para ver uma entrada inteira, chame de novo com o id.' : 'Nada no produto fala disso (ou não está no que você pode ver).' };
+    },
   };
 
   return {
+    /**
+     * D-PROD-604: os trechos do conhecimento do produto que a pergunta pede, já filtrados pelos direitos, como
+     * bloco para a mensagem: o fluxo de negócio que um pedido de lançamento cita e, para pergunta sobre o produto,
+     * os trechos que batem com força. Vazio no resto (não enche toda pergunta de texto).
+     * @param {{ pergunta: string, tela?: string|null }} pedido
+     */
+    conhecimentoDaPergunta: async ({ pergunta, tela }) => {
+      const permitido = conhecimentoPermitido(await aut());
+      // Fluxo de negócio que o pedido cita (apartação, compra, conta a pagar…): vai junto, para o chat seguir a
+      // ordem dos passos e os pré-requisitos ao montar os cartões.
+      const fluxos = fluxosDoPedido(permitido, { pergunta, limite: 2 });
+      const produto = perguntaSobreOProduto(pergunta) ? recuperar(permitido, { pergunta, tela, limite: 3, minimo: 3 }).trechos : [];
+      const vistos = new Set(fluxos.trechos.map((t) => t.id));
+      const trechos = [...fluxos.trechos, ...produto.filter((t) => !vistos.has(t.id))].slice(0, 4);
+      return blocoDeConhecimento({ revisao: fluxos.revisao, trechos, operacoes_relevantes: [] });
+    },
     /** @param {string} nome */
     tem: (nome) => NOMES_CATALOGO.includes(nome),
     /** @param {string} nome @param {unknown} entrada */
