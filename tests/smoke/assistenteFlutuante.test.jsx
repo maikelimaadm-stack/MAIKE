@@ -432,6 +432,34 @@ describe('AssistenteFlutuante — falar e ouvir (D-PROD-598)', () => {
     expect(screen.getByTestId('assistente-conversa-sair').getAttribute('aria-label')).toBe('Encerrar conversa');
   });
 
+  it('D-PROD-613: na conversa por voz só flutuam a última resposta (com o cartão) e a pílula sobre a tela', async () => {
+    perguntar.mockResolvedValueOnce({ resposta: 'Tem 120 cabeças.' }).mockResolvedValueOnce({ resposta: 'Preparei a entrada. Confira e diga confirma.', acoes: [CARTAO] });
+    render(<AssistenteFlutuante empresaId="emp-1" />);
+    fireEvent.click(screen.getByTestId('assistente-botao'));
+    expect(screen.getByTestId('assistente-painel').getAttribute('data-modo')).toBe('painel');
+    perguntarPeloCampo('quantas cabeças tenho');
+    await waitFor(() => expect(screen.getByTestId('assistente-fala-resposta').textContent).toContain('120'));
+    fireEvent.click(screen.getByTestId('assistente-conversar'));
+    const painel = screen.getByTestId('assistente-painel');
+    expect(painel.getAttribute('data-modo')).toBe('conversa');
+    // Sem fundo de folha nem cabeçalho: a tela do sistema fica visível atrás.
+    expect(painel.className).toContain('pointer-events-none');
+    expect(painel.className).not.toContain('bg-[color:var(--ds-superficie)]');
+    expect(painel.querySelector('header').className).toContain('hidden');
+    act(() => ReconhecedorFalso.ultimo.dizer('lança 40 kg de ureia', true));
+    await waitFor(() => expect(screen.getByTestId('assistente-lancamento')).toBeTruthy());
+    // A pergunta e a resposta antigas ficam escondidas; a última resposta flutua com o cartão.
+    const respostas = screen.getAllByTestId('assistente-fala-resposta');
+    expect(respostas[0].parentElement.className).toContain('hidden');
+    expect(respostas.at(-1).parentElement.className).not.toContain('hidden');
+    expect(respostas.at(-1).contains(screen.getByTestId('assistente-lancamento'))).toBe(true);
+    for (const u of screen.getAllByTestId('assistente-fala-usuario')) expect(u.parentElement.className).toContain('hidden');
+    expect(screen.getByTestId('assistente-conversa')).toBeTruthy();
+    // Encerrar a conversa volta o painel.
+    fireEvent.click(screen.getByTestId('assistente-conversa-sair'));
+    await waitFor(() => expect(screen.getByTestId('assistente-painel').getAttribute('data-modo')).toBe('painel'));
+  });
+
   it('modo conversa: ouve, responde falando, ouve de novo sozinho e "tchau" encerra', async () => {
     perguntar.mockResolvedValueOnce({ resposta: 'Tem 120 cabeças.' });
     render(<AssistenteFlutuante empresaId="emp-1" />);
