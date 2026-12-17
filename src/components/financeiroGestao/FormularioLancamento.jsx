@@ -39,7 +39,13 @@ import { useCelular } from "@/components/common/MobileSheet";
 
 import { B1LinhaAcao, B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
 import { B1LinhaValor } from "@/components/cadastro/base1/B1Linhas";
+import { B1_GRADE_CAMPO_LARGO, B1_GRADE_CAMPO_QUAD, B1_GRADE_CAMPO_TERCO, b1ClassesColunaGrade } from "@/components/cadastro/base1/B1Field";
 export const FORMULARIO_LANCAMENTO_ID = "formulario-lancamento-financeiro-base1";
+
+/** Tablet (md): 2 colunas; desktop (lg): 4 colunas. Celular inalterado (`useCelular`). */
+const GRADE_QUAD = B1_GRADE_CAMPO_QUAD;
+const GRADE_LARGO = B1_GRADE_CAMPO_LARGO;
+const GRADE_TERCO = B1_GRADE_CAMPO_TERCO;
 
 const PAPEIS = /** @type {Record<string, string>} */ ({
   fornecedor: "fornecedor",
@@ -406,7 +412,7 @@ export default function FormularioLancamento({
             <EscolhaSegmentada
               rotulo="Direção"
               testId="escolha-direcao"
-              span={6}
+              {...GRADE_TERCO}
               value={form.direcao}
               readOnly={readOnly}
               onChange={trocarDirecao}
@@ -418,7 +424,7 @@ export default function FormularioLancamento({
             <EscolhaSegmentada
               rotulo="Conteúdo"
               testId="escolha-conteudo"
-              span={6}
+              {...GRADE_TERCO}
               value={form.conteudo}
               readOnly={readOnly}
               onChange={trocarConteudo}
@@ -430,6 +436,7 @@ export default function FormularioLancamento({
             <EscolhaSegmentada
               rotulo="Condição"
               testId="escolha-condicao"
+              {...GRADE_TERCO}
               value={form.condicao}
               readOnly={readOnly}
               onChange={(v) => set("condicao", v)}
@@ -447,11 +454,11 @@ export default function FormularioLancamento({
     if (panelId === "dados") {
       return (
         <div className="mg-b1-form-grid mk-gf__cartoes w-full min-h-0">
-          <CartaoForm titulo="Parceiro e documento" testId="lancamento-cartao-parceiro">
+          <CartaoForm titulo="Dados básicos" testId="lancamento-cartao-dados-basicos">
             <SeletorPaginadoGestao
               rotulo={pagar ? "Parceiro (fornecedor ou prestador)" : "Parceiro (cliente)"}
               obrigatorio
-              span={12}
+              {...GRADE_QUAD}
               testId="seletor-parceiro"
               chave={["parceiros", empresaId, form.direcao]}
               buscar={(a) => buscarOpcoesLancamento("parceiros", empresaId, { ...a, direcao: form.direcao })}
@@ -461,10 +468,19 @@ export default function FormularioLancamento({
               detalheDaOpcao={(o) => (Array.isArray(o?.papeis) && o.papeis.length ? o.papeis.map((/** @type {string} */ p) => PAPEIS[p] ?? p).join(", ") : null)}
               onChange={(o) => set("parceiro", o ? { id: String(o.id), rotulo: String(o.nome ?? "") } : null)}
             />
-            <CampoDia label="Emissão" required span={6} value={form.data_emissao} onChange={(v) => set("data_emissao", v)} readOnly={readOnly} error={erroDe("data_emissao")} testId="data-emissao" />
+            <CampoDia
+              label="Emissão"
+              required
+              {...GRADE_QUAD}
+              value={form.data_emissao}
+              onChange={(v) => set("data_emissao", v)}
+              readOnly={readOnly}
+              error={erroDe("data_emissao")}
+              testId="data-emissao"
+            />
             <CampoTexto
               label="Nº do documento"
-              span={6}
+              {...GRADE_QUAD}
               value={form.documento_referencia}
               onChange={(v) => set("documento_referencia", v)}
               readOnly={readOnly}
@@ -472,51 +488,59 @@ export default function FormularioLancamento({
               error={erroDe("documento_referencia")}
               placeholder="Nota, recibo…"
             />
-          </CartaoForm>
-          <CartaoForm titulo="Forma e histórico" testId="lancamento-cartao-historico">
             <CampoSelect
               label="Forma preferida"
               dica="É só a preferência: não registra pagamento."
-              span={12}
+              {...GRADE_QUAD}
               value={form.metodo_preferido}
               onChange={(v) => set("metodo_preferido", v)}
               readOnly={readOnly}
               placeholder="— Sem preferência —"
               options={metodos.map((m) => ({ value: m, label: ROTULO_METODO[/** @type {keyof typeof ROTULO_METODO} */ (m)] ?? m }))}
             />
-            <CampoTexto label="Histórico (descrição)" span={12} value={form.descricao} onChange={(v) => set("descricao", v)} readOnly={readOnly} maxLength={500} keepCase error={erroDe("descricao")} />
+            {resumo.temMercadoria ? (
+              <>
+                <CampoDia
+                  label={pagar ? "Dia do recebimento da mercadoria" : "Dia da entrega da mercadoria"}
+                  required
+                  {...GRADE_QUAD}
+                  value={form.data_operacional}
+                  max={hoje}
+                  onChange={(v) => set("data_operacional", v)}
+                  readOnly={readOnly}
+                  error={erroDe("data_operacional")}
+                  testId="data-operacional"
+                />
+                <div className={b1ClassesColunaGrade(GRADE_QUAD)}>
+                  <label className="mk-simnao flex min-h-10 items-start gap-2 rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-2 text-[13px]">
+                    <SimNao
+                      className="mt-0.5 shrink-0 accent-[var(--ds-acento-texto)]"
+                      style={{ width: 20, height: 20 }}
+                      checked={form.efeito_fisico_confirmado === true}
+                      disabled={readOnly}
+                      onChange={(v) => set("efeito_fisico_confirmado", v)}
+                      testId="declaracao-efeito-fisico"
+                    />
+                    <span>
+                      {pagar ? "A mercadoria já foi recebida" : "A mercadoria já foi entregue"} (a confirmação mexe no estoque nesta data).
+                    </span>
+                  </label>
+                  {erroDe("efeito_fisico_confirmado") ? <p className="mt-1 text-[11px] text-[var(--ds-erro)]">{erroDe("efeito_fisico_confirmado")}</p> : null}
+                </div>
+              </>
+            ) : null}
+            <CampoTexto
+              label="Observações"
+              {...GRADE_LARGO}
+              multiline
+              value={form.descricao}
+              onChange={(v) => set("descricao", v)}
+              readOnly={readOnly}
+              maxLength={500}
+              keepCase
+              error={erroDe("descricao")}
+            />
           </CartaoForm>
-          {resumo.temMercadoria ? (
-            <CartaoForm titulo="Mercadoria" testId="lancamento-cartao-mercadoria">
-              <CampoDia
-                label={pagar ? "Dia do recebimento da mercadoria" : "Dia da entrega da mercadoria"}
-                required
-                span={6}
-                value={form.data_operacional}
-                max={hoje}
-                onChange={(v) => set("data_operacional", v)}
-                readOnly={readOnly}
-                error={erroDe("data_operacional")}
-                testId="data-operacional"
-              />
-              <div className="col-span-12 min-w-0 md:col-span-6">
-                <label className="mk-simnao flex min-h-10 items-start gap-2 rounded-[var(--ds-r-card)] border border-[var(--ds-borda)] bg-[var(--ds-superficie)] p-2 text-[13px]">
-                  <SimNao
-                    className="mt-0.5 shrink-0 accent-[var(--ds-acento-texto)]"
-                    style={{ width: 20, height: 20 }}
-                    checked={form.efeito_fisico_confirmado === true}
-                    disabled={readOnly}
-                    onChange={(v) => set("efeito_fisico_confirmado", v)}
-                    testId="declaracao-efeito-fisico"
-                  />
-                  <span>
-                    {pagar ? "A mercadoria já foi recebida" : "A mercadoria já foi entregue"} (a confirmação mexe no estoque nesta data).
-                  </span>
-                </label>
-                {erroDe("efeito_fisico_confirmado") ? <p className="mt-1 text-[11px] text-[var(--ds-erro)]">{erroDe("efeito_fisico_confirmado")}</p> : null}
-              </div>
-            </CartaoForm>
-          ) : null}
         </div>
       );
     }
@@ -534,7 +558,7 @@ export default function FormularioLancamento({
               <CampoNumero
                 label="Valor"
                 required
-                span={4}
+                {...GRADE_QUAD}
                 locale={locale}
                 limites={{ casas, inteiros: LIMITES.DINHEIRO.inteiros }}
                 casasMin={casas}
@@ -545,11 +569,11 @@ export default function FormularioLancamento({
                 testId="valor-bruto"
               />
             ) : (
-              <ValorCalculado label="Soma dos itens" span={4} valor={resumo.bruto ? formatarMoeda(resumo.bruto, c) : "—"} testId="valor-bruto-itens" />
+              <ValorCalculado label="Soma dos itens" {...GRADE_QUAD} valor={resumo.bruto ? formatarMoeda(resumo.bruto, c) : "—"} testId="valor-bruto-itens" />
             )}
             <CampoNumero
               label="Desconto"
-              span={4}
+              {...GRADE_QUAD}
               locale={locale}
               limites={{ casas, inteiros: LIMITES.DINHEIRO.inteiros }}
               casasMin={casas}
@@ -561,7 +585,7 @@ export default function FormularioLancamento({
             />
             <CampoNumero
               label="Acréscimo"
-              span={4}
+              {...GRADE_QUAD}
               locale={locale}
               limites={{ casas, inteiros: LIMITES.DINHEIRO.inteiros }}
               casasMin={casas}
@@ -571,7 +595,7 @@ export default function FormularioLancamento({
               error={erroDe("valor_acrescimo")}
               testId="valor-acrescimo"
             />
-            <ValorCalculado label={`Total (${moeda})`} span={12} destaque valor={resumo.total ? formatarMoeda(resumo.total, c) : "—"} testId="total-lancamento" />
+            <ValorCalculado label={`Total (${moeda})`} {...GRADE_LARGO} destaque valor={resumo.total ? formatarMoeda(resumo.total, c) : "—"} testId="total-lancamento" />
             {erroDe("total") ? <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-erro)]" alerta>{erroDe("total")}</B1TextoDeApoio> : null}
             {comProdutos ? (
               <B1TextoDeApoio classeNoComputador="col-span-12 text-[11px] text-[var(--ds-texto-2)]">
@@ -614,8 +638,8 @@ export default function FormularioLancamento({
     if (panelId === "vencimentos") {
       return (
         <div className="mg-b1-form-grid mk-gf__cartoes w-full min-h-0">
-          <CartaoForm testId="lancamento-cartao-vencimentos">
-            <SecaoParcelas form={form} resumo={resumo} ctx={ctx} setForm={setForm} />
+          <CartaoForm titulo="Formas de pagamento" testId="lancamento-cartao-vencimentos">
+            <SecaoParcelas form={form} resumo={resumo} ctx={ctx} setForm={setForm} gradeQuad={GRADE_QUAD} />
           </CartaoForm>
         </div>
       );

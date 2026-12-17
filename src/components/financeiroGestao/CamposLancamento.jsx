@@ -1,5 +1,5 @@
 import React from "react";
-import B1Field, { B1_FIELD_CTL_CLS } from "@/components/cadastro/base1/B1Field";
+import B1Field, { B1_FIELD_CTL_CLS, b1ClassesColunaGrade } from "@/components/cadastro/base1/B1Field";
 import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
 import B1Select from "@/components/cadastro/base1/B1Select";
 import { useCelular } from "@/components/common/MobileSheet";
@@ -11,9 +11,9 @@ const CTL_NUMERO = B1_FIELD_CTL_CLS.replace(" uppercase", " normal-case tabular-
  * Escolha exclusiva em botões (rádio acessível). Quebra linha no celular.
  * `segmentado` (D-PROD-568): mostra no controle segmentado padrão (`ds-segmentado`: trilho cinza, escolhida em branco).
  * @param {{ rotulo: string, opcoes: Array<{ value: string, label: string }>, value: string, onChange: (v: string) => void,
- *   readOnly?: boolean, testId?: string, span?: 6 | 12, segmentado?: boolean }} props
+ *   readOnly?: boolean, testId?: string, span?: number, spanLg?: number, segmentado?: boolean }} props
  */
-export function EscolhaSegmentada({ rotulo, opcoes, value, onChange, readOnly = false, testId = undefined, span = 12, segmentado = false }) {
+export function EscolhaSegmentada({ rotulo, opcoes, value, onChange, readOnly = false, testId = undefined, span = 12, spanLg = undefined, segmentado = false }) {
   // Modelo de linhas (celular, dentro de um cadastro do motor): a escolha vira uma linha com o menu de escolha,
   // igual às outras escolhas do cadastro. Fora do cadastro (diálogos) e no computador, os botões de sempre.
   const celular = useCelular();
@@ -43,7 +43,7 @@ export function EscolhaSegmentada({ rotulo, opcoes, value, onChange, readOnly = 
     );
   }
   return (
-    <div className={`col-span-12 min-w-0 ${span === 6 ? "md:col-span-6" : ""}`}>
+    <div className={b1ClassesColunaGrade({ span, spanLg })}>
       <span ref={marca} hidden />
       <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--ds-texto-2)]">{rotulo}</p>
       <div role="radiogroup" aria-label={rotulo} data-testid={testId} className={segmentado ? "ds-segmentado" : "flex flex-wrap gap-2"}>
@@ -82,7 +82,7 @@ export function EscolhaSegmentada({ rotulo, opcoes, value, onChange, readOnly = 
  * texto é válido. A conta é feita por quem usa (sem float).
  * @param {{ label: string, value: string, onChange: (v: string) => void, locale: string,
  *   limites: { casas: number, inteiros: number }, casasMin?: number, readOnly?: boolean, required?: boolean,
- *   error?: string|null, span?: number, ajuda?: string|null, testId?: string, sufixo?: string|null, onSair?: (() => void)|null }} props
+ *   error?: string|null, span?: number, spanLg?: number, ajuda?: string|null, testId?: string, sufixo?: string|null, onSair?: (() => void)|null }} props
  *   `onSair` (D-PROD-567): chamado ao sair do campo, depois da reescrita no formato do locale.
  */
 export function CampoNumero({
@@ -96,6 +96,7 @@ export function CampoNumero({
   required = false,
   error = null,
   span = 4,
+  spanLg = undefined,
   ajuda = null,
   testId = undefined,
   sufixo = null,
@@ -110,7 +111,7 @@ export function CampoNumero({
     if (onSair) onSair();
   };
   return (
-    <B1Field label={label} required={required} span={span} hasValue={Boolean(String(value ?? "").trim())} locked={readOnly} disabled={readOnly} error={error || undefined}>
+    <B1Field label={label} required={required} span={span} spanLg={spanLg} hasValue={Boolean(String(value ?? "").trim())} locked={readOnly} disabled={readOnly} error={error || undefined}>
       <input
         type="text"
         inputMode="decimal"
@@ -133,11 +134,11 @@ export function CampoNumero({
  * Campo de dia (AAAA-MM-DD, `<input type="date">`): o valor é o TEXTO do dia,
  * sem `Date` local.
  * @param {{ label: string, value: string, onChange: (v: string) => void, readOnly?: boolean, required?: boolean,
- *   error?: string|null, span?: number, min?: string, max?: string, testId?: string }} props
+ *   error?: string|null, span?: number, spanLg?: number, min?: string, max?: string, testId?: string }} props
  */
-export function CampoDia({ label, value, onChange, readOnly = false, required = false, error = null, span = 4, min = undefined, max = undefined, testId = undefined }) {
+export function CampoDia({ label, value, onChange, readOnly = false, required = false, error = null, span = 4, spanLg = undefined, min = undefined, max = undefined, testId = undefined }) {
   return (
-    <B1Field label={label} required={required} span={span} hasValue locked={readOnly} disabled={readOnly} error={error || undefined}>
+    <B1Field label={label} required={required} span={span} spanLg={spanLg} hasValue locked={readOnly} disabled={readOnly} error={error || undefined}>
       <B1DatePicker
         value={value ?? ""}
         onChange={onChange}
@@ -153,12 +154,12 @@ export function CampoDia({ label, value, onChange, readOnly = false, required = 
 
 /**
  * Valor calculado (somente leitura) dentro da grade do formulário.
- * @param {{ label: string, valor: string, span?: number, testId?: string, destaque?: boolean, dica?: React.ReactNode }} props
+ * @param {{ label: string, valor: string, span?: number, spanLg?: number, testId?: string, destaque?: boolean, dica?: React.ReactNode }} props
  *   `dica` (D-PROD-274): a linha de ajuda embaixo do campo.
  */
-export function ValorCalculado({ label, valor, span = 4, testId = undefined, destaque = false, dica = undefined }) {
+export function ValorCalculado({ label, valor, span = 4, spanLg = undefined, testId = undefined, destaque = false, dica = undefined }) {
   return (
-    <B1Field label={label} span={span} hasValue locked dica={dica}>
+    <B1Field label={label} span={span} spanLg={spanLg} hasValue locked dica={dica}>
       <output data-testid={testId} className={`${CTL_NUMERO} mg-input min-w-0 ${destaque ? "font-semibold" : ""}`} aria-label={label}>
         <span className="block min-w-0 truncate">{valor}</span>
       </output>

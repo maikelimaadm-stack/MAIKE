@@ -55,8 +55,8 @@ export function SecaoForm({ titulo, children = null }) {
 /**
  * Campo de texto Base1.
  * @param {{ label: string, value: string, onChange: (v: string) => void, readOnly?: boolean, required?: boolean,
- *   error?: string, span?: number, type?: string, placeholder?: string, maxLength?: number, inputMode?: string, keepCase?: boolean,
- *   dica?: React.ReactNode, testId?: string, min?: string, max?: string }} props `dica` (D-PROD-274): a linha de ajuda embaixo do campo (sem erro).
+ *   error?: string, span?: number, spanLg?: number, type?: string, placeholder?: string, maxLength?: number, inputMode?: string, keepCase?: boolean,
+ *   multiline?: boolean, dica?: React.ReactNode, testId?: string, min?: string, max?: string }} props `dica` (D-PROD-274): a linha de ajuda embaixo do campo (sem erro).
  */
 export function CampoTexto({
   label,
@@ -66,18 +66,21 @@ export function CampoTexto({
   required = false,
   error = undefined,
   span = 6,
+  spanLg = undefined,
   type = "text",
   placeholder = undefined,
   maxLength = undefined,
   inputMode = undefined,
   keepCase = false,
+  multiline = false,
   dica = undefined,
   testId = undefined,
   min = undefined,
   max = undefined,
 }) {
+  const ctlCls = keepCase ? B1_FIELD_CTL_CLS.replace(" uppercase", " normal-case") : B1_FIELD_CTL_CLS;
   return (
-    <B1Field label={label} required={required} span={span} hasValue={Boolean(String(value ?? "").trim())} locked={readOnly} disabled={readOnly} error={error} dica={dica}>
+    <B1Field label={label} required={required} span={span} spanLg={spanLg} multiline={multiline} hasValue={Boolean(String(value ?? "").trim())} locked={readOnly} disabled={readOnly} error={error} dica={dica}>
       {type === "date" ? (
         <B1DatePicker
           value={value ?? ""}
@@ -88,6 +91,18 @@ export function CampoTexto({
           className={B1_FIELD_CTL_CLS}
           data-testid={testId}
         />
+      ) : multiline ? (
+        <textarea
+          data-testid={testId}
+          value={value ?? ""}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={placeholder}
+          className={ctlCls}
+          autoComplete="off"
+          readOnly={readOnly}
+          maxLength={maxLength}
+          rows={3}
+        />
       ) : (
         <input
           data-testid={testId}
@@ -95,7 +110,7 @@ export function CampoTexto({
           value={value ?? ""}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
-          className={keepCase ? B1_FIELD_CTL_CLS.replace(" uppercase", " normal-case") : B1_FIELD_CTL_CLS}
+          className={ctlCls}
           autoComplete="off"
           readOnly={readOnly}
           maxLength={maxLength}
@@ -111,12 +126,12 @@ export function CampoTexto({
  * (D-PROD-172): "Pesquisar…" só em lista longa (mais de 8; lista curta abre sem pesquisa, D-PROD-555), opções em MAIÚSCULAS e sem a opção vazia — o `placeholder` só diz
  * que o campo aceita ficar vazio, e quem limpa é o ✕ do campo.
  * @param {{ label: string, value: string, onChange: (v: string) => void, options: Array<{ value: string, label: string }>,
- *   readOnly?: boolean, required?: boolean, error?: string, span?: number, placeholder?: string, dica?: React.ReactNode }} props
+ *   readOnly?: boolean, required?: boolean, error?: string, span?: number, spanLg?: number, placeholder?: string, dica?: React.ReactNode }} props
  *   `dica` (D-PROD-274): a linha de ajuda embaixo do campo (sem erro).
  */
-export function CampoSelect({ label, value, onChange, options, readOnly = false, required = false, error = undefined, span = 6, placeholder = undefined, dica = undefined }) {
+export function CampoSelect({ label, value, onChange, options, readOnly = false, required = false, error = undefined, span = 6, spanLg = undefined, placeholder = undefined, dica = undefined }) {
   return (
-    <B1Field label={label} required={required} span={span} hasValue={Boolean(value)} locked={readOnly} disabled={readOnly} error={error} dica={dica}>
+    <B1Field label={label} required={required} span={span} spanLg={spanLg} hasValue={Boolean(value)} locked={readOnly} disabled={readOnly} error={error} dica={dica}>
       <B1Select
         aria-label={label}
         value={value ?? ""}

@@ -264,7 +264,7 @@ describe('DUP — Duplicar abre um formulário NOVO a partir do detalhe completo
     await clicar(screen.getByRole('tab', { name: '2. Dados gerais' }));
     expect(screen.getByTestId('declaracao-efeito-fisico')).not.toBeChecked();
     expect(screen.getByPlaceholderText(/^NOTA, RECIBO…$/i)).toHaveValue('');
-    expect(screen.getByLabelText(/Histórico \(descrição\)/)).toHaveValue('COMPRA DE SAL');
+    expect(screen.getByLabelText(/^Observações/)).toHaveValue('COMPRA DE SAL');
     expect(screen.queryByTestId('consulta-lancamento')).toBeNull();
 
     // Salvar sem a declaração: o formulário pede (sem envio).
@@ -314,7 +314,7 @@ describe('DUP — Duplicar abre um formulário NOVO a partir do detalhe completo
     expect(await screen.findByTestId('status-lancamento')).toHaveTextContent('Cancelado');
     await clicar(barra('Duplicar'));
     expect(await screen.findByTestId('faixa-copia')).toHaveTextContent(`Cópia do lançamento nº ${cancelado.numero} — novo rascunho`);
-    expect(screen.getByLabelText(/Histórico \(descrição\)/)).toHaveValue('LUZ OUTUBRO');
+    expect(screen.getByLabelText(/^Observações/)).toHaveValue('LUZ OUTUBRO');
     expect(screen.getByTestId('valor-bruto')).toHaveValue('1.000,00');
     expect(escritas().filter((c) => c.path === '/operacoes-financeiras')).toEqual([]);
     // ✕ volta à consulta da origem (nada criado); "Novo" é formulário em branco, sem a cópia.
@@ -494,7 +494,7 @@ describe('EDT — Editar confirmado: elegibilidade antes, mesmo formulário, mot
     expect(screen.queryByTestId('dialogo-retificacao')).toBeNull();
     await waitFor(() => expect(toasts().join(' | ')).toMatch(/Nenhum campo do lançamento foi alterado/));
     await clicar(screen.getByRole('tab', { name: '2. Dados gerais' }));
-    fireEvent.change(screen.getByLabelText(/Histórico \(descrição\)/), { target: { value: 'COMPRA DE SAL MINERAL' } });
+    fireEvent.change(screen.getByLabelText(/^Observações/), { target: { value: 'COMPRA DE SAL MINERAL' } });
     await clicar(screen.getByRole('tab', { name: '6. Prévia e confirmação' }));
     expect(screen.getByTestId('previsao-correcao')).toHaveTextContent(/não muda o estoque/);
     await clicar(screen.getByTestId('botao-salvar-correcao'));
@@ -573,7 +573,7 @@ describe('EDT — Editar confirmado: elegibilidade antes, mesmo formulário, mot
     expect(escritas()).toEqual([]);
     digitar('item-0-quantidade', '100');
     expect(screen.queryByTestId('correcao-bloqueio-fisico')).toBeNull();
-    fireEvent.change(screen.getByLabelText(/Histórico \(descrição\)/), { target: { value: 'MILHO DA SAFRA' } });
+    fireEvent.change(screen.getByLabelText(/^Observações/), { target: { value: 'MILHO DA SAFRA' } });
     await clicar(screen.getByTestId('botao-salvar-correcao'));
     const dialogo = await screen.findByTestId('dialogo-retificacao');
     expect(within(dialogo).getByTestId('dialogo-retificacao-estoque')).toHaveTextContent(/O estoque não muda/);
@@ -626,7 +626,7 @@ describe('EDT — Editar confirmado: elegibilidade antes, mesmo formulário, mot
     await clicar(barra('Editar'));
     await screen.findByTestId('faixa-correcao');
     await comando('POST', `/titulos-financeiros/${doc.titulos[0].id}/liquidacoes`, { empresa_id: 'emp-1', operation_id: 'op-liq-2', valor: '10.00', data: '2026-11-08', metodo: 'PIX' });
-    fireEvent.change(screen.getByLabelText(/Histórico \(descrição\)/), { target: { value: 'ENERGIA DE OUTUBRO' } });
+    fireEvent.change(screen.getByLabelText(/^Observações/), { target: { value: 'ENERGIA DE OUTUBRO' } });
     await clicar(screen.getByTestId('botao-salvar-correcao'));
     const dialogo = await screen.findByTestId('dialogo-retificacao');
     fireEvent.change(within(dialogo).getByTestId('dialogo-retificacao-motivo'), { target: { value: 'Ajuste' } });
@@ -646,7 +646,7 @@ describe('EDT — Editar confirmado: elegibilidade antes, mesmo formulário, mot
     await abrir(doc.id);
     await clicar(barra('Editar'));
     await screen.findByTestId('faixa-correcao');
-    fireEvent.change(screen.getByLabelText(/Histórico \(descrição\)/), { target: { value: 'NOVA DESCRIÇÃO' } });
+    fireEvent.change(screen.getByLabelText(/^Observações/), { target: { value: 'NOVA DESCRIÇÃO' } });
     await clicar(screen.getByTestId('botao-salvar-correcao'));
     const dialogo = await screen.findByTestId('dialogo-retificacao');
     fireEvent.change(within(dialogo).getByTestId('dialogo-retificacao-motivo'), { target: { value: 'Texto' } });
@@ -670,7 +670,7 @@ describe('EDT — Editar confirmado: elegibilidade antes, mesmo formulário, mot
     await abrir(doc.id);
     await clicar(barra('Editar'));
     await screen.findByTestId('faixa-correcao');
-    fireEvent.change(screen.getByLabelText(/Histórico \(descrição\)/), { target: { value: 'CONSULTADA' } });
+    fireEvent.change(screen.getByLabelText(/^Observações/), { target: { value: 'CONSULTADA' } });
     await clicar(screen.getByTestId('botao-salvar-correcao'));
     const dialogo = await screen.findByTestId('dialogo-retificacao');
     fireEvent.change(within(dialogo).getByTestId('dialogo-retificacao-motivo'), { target: { value: 'Texto' } });
@@ -1050,7 +1050,7 @@ describe('REV — revisão: peso por saco gravado, motivos por direção, CAS da
     await escolher('seletor-produto-0', /SAL MINERAL 80/);
     await escolherOpcao(screen.getByRole('combobox', { name: 'Unidade do item 1' }), 'Saco'); // D-PROD-593: opção sem tudo em maiúsculas
     await clicar(screen.getByRole('tab', { name: '2. Dados gerais' }));
-    fireEvent.change(screen.getByLabelText(/Histórico \(descrição\)/), { target: { value: 'COMPRA DE SAL MINERAL' } });
+    fireEvent.change(screen.getByLabelText(/^Observações/), { target: { value: 'COMPRA DE SAL MINERAL' } });
     await clicar(screen.getByRole('tab', { name: '6. Prévia e confirmação' }));
     expect(screen.getByTestId('previsao-correcao')).toHaveTextContent(/não muda o estoque/);
     await clicar(screen.getByTestId('botao-salvar-correcao'));
@@ -1131,7 +1131,7 @@ describe('REV — revisão: peso por saco gravado, motivos por direção, CAS da
     await selecionarLinha(rascunho.id);
     await clicar(barra('Duplicar'));
     await screen.findByTestId('faixa-copia');
-    fireEvent.change(screen.getByLabelText(/Histórico \(descrição\)/), { target: { value: 'CÓPIA EDITADA' } });
+    fireEvent.change(screen.getByLabelText(/^Observações/), { target: { value: 'CÓPIA EDITADA' } });
     // Outra aba descarta a origem (DELETE físico do rascunho).
     estado.documentos = estado.documentos.filter((d) => d.id !== rascunho.id);
     await clicar(barra('Salvar'));
@@ -1139,7 +1139,7 @@ describe('REV — revisão: peso por saco gravado, motivos por direção, CAS da
     await waitFor(() => expect(toasts().join(' | ')).toMatch(/origem desta cópia não existe nesta empresa \(pode ter sido descartado\).*salve de novo/i));
     expect(toasts().join(' | ')).not.toMatch(/duplique de novo/);
     expect(estado.documentos).toHaveLength(0);
-    expect(screen.getByLabelText(/Histórico \(descrição\)/)).toHaveValue('CÓPIA EDITADA');
+    expect(screen.getByLabelText(/^Observações/)).toHaveValue('CÓPIA EDITADA');
     await clicar(barra('Salvar'));
     await waitFor(() => expect(estado.documentos).toHaveLength(1));
     const posts = chamadas('POST', '/operacoes-financeiras');

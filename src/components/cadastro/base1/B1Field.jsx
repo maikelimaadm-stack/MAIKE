@@ -24,6 +24,24 @@ const SPAN = {
 };
 
 /** Largura própria do desktop (≥ 1024px), quando difere da do tablet. */
+/**
+ * Grade do formulário Base1 em tablet (md, 2 colunas) e desktop (lg, 4 colunas).
+ * No celular (largura menor que 640px) cada campo continua em linha única (12 colunas).
+ */
+export const B1_GRADE_CAMPO_QUAD = Object.freeze({ span: 6, spanLg: 3 });
+/** Ocupa a linha inteira a partir do tablet. */
+export const B1_GRADE_CAMPO_LARGO = Object.freeze({ span: 12, spanLg: 12 });
+/** Três colunas no desktop (tipo, direção+conteúdo+condição). */
+export const B1_GRADE_CAMPO_TERCO = Object.freeze({ span: 12, spanLg: 4 });
+
+/**
+ * Classes Tailwind da coluna na grade Base1 (somente tablet/desktop; o celular usa `B1Linha`).
+ * @param {{ span?: number, spanLg?: number }} [largura]
+ */
+export function b1ClassesColunaGrade({ span = 6, spanLg = undefined } = {}) {
+  return cn("col-span-12 min-w-0", SPAN[span] ?? "md:col-span-6", spanLg ? SPAN_LG[spanLg] : null);
+}
+
 const SPAN_LG = {
   1: "lg:col-span-1",
   2: "lg:col-span-2",

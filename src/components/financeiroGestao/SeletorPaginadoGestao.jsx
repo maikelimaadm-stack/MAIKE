@@ -86,6 +86,7 @@ function CaixaDoCampo({ caixaRef, botao, extra = null, ...doCampo }) {
  *   textoSemOpcoes?: string,
  *   erro?: string,
  *   span?: number,
+ *   spanLg?: number,
  *   maiusculas?: boolean,
  *   onCriarNovo?: (busca: string) => void,
  *   rotuloCriarNovo?: string,
@@ -109,6 +110,7 @@ export default function SeletorPaginadoGestao({
   textoSemOpcoes = "Nenhuma opção ativa disponível.",
   erro = undefined,
   span = 6,
+  spanLg = undefined,
   maiusculas = true,
   onCriarNovo = undefined,
   rotuloCriarNovo = "Cadastrar novo",
@@ -301,7 +303,7 @@ export default function SeletorPaginadoGestao({
 
   const vazio = !value?.rotulo;
   const campoDoFormulario = (
-    <B1Field label={rotulo} required={obrigatorio} span={span} hasValue={!vazio} locked={readOnly} disabled={bloqueado} open={aberto} error={erro}>
+    <B1Field label={rotulo} required={obrigatorio} span={span} spanLg={spanLg} hasValue={!vazio} locked={readOnly} disabled={bloqueado} open={aberto} error={erro}>
       {celular ? (
         // O valor de escolha é a peça única do modelo (`B1ValorEscolha`).
         <CampoDoCelular

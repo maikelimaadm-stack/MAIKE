@@ -1098,7 +1098,7 @@ describe('LANC-R4 — custo de aquisição líquido (desconto e acréscimo ratea
     await montar();
     await abrir(doc.id);
     await clicar(screen.getByRole('button', { name: 'Editar' }));
-    fireEvent.change(screen.getByLabelText(/Histórico \(descrição\)/), { target: { value: 'COMPRA DE MILHO' } });
+    fireEvent.change(screen.getByLabelText(/^Observações/), { target: { value: 'COMPRA DE MILHO' } });
     await salvar();
     await waitFor(() => expect(chamadas('PUT', `/operacoes-financeiras/${doc.id}`)).toHaveLength(1));
     const msg = await screen.findByText(/linha 2 dos itens/);
