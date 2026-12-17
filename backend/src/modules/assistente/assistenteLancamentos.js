@@ -31,7 +31,7 @@ import { validarEntrada } from './assistenteFiltros.js';
 import { formatoDaRota } from './assistenteEnsaio.js';
 import { FONTES } from '../../centralEventos/centralEventos.js';
 import { ACOES as ACOES_AUTOMACAO } from '../automacoes/automacaoService.js';
-import { REFERENCIAS_REBANHO, conferirRebanho } from './assistenteRebanho.js';
+import { OPERACOES_CONFERIDAS, REFERENCIAS_REBANHO, conferirRebanho, pastosDoCorpo } from './assistenteRebanho.js';
 
 /** Métodos que o chat pode usar para gravar (D-PROD-599: PATCH e DELETE entram com as automações). */
 export const METODOS_DE_LANCAMENTO = Object.freeze(['POST', 'PATCH', 'DELETE']);
@@ -612,6 +612,29 @@ export const criarExecutorLancamentos = (contexto, empresaId, escreverRota, ensa
           : 'O cartão com Confirmar já está na tela. NADA foi gravado ainda: diga em uma frase o que vai ser lançado e peça para a pessoa conferir e tocar em Confirmar.',
       };
     },
+  };
+
+  // D-PROD-612: plano que trava num pasto não segue nesse pasto. Se um cartão do rebanho foi recusado (ex.: a
+  // mudança de categoria no destino), outro cartão do rebanho no MESMO pasto, nesta resposta, só passa depois que
+  // o recusado for refeito e passar. Antes, o chat mostrava a pesagem sem a mudança e lançava bezerros no lugar
+  // de garrotes.
+  const prepararUm = ferramentas.preparar_lancamento;
+  /** Pasto → título do cartão do rebanho recusado nele. @type {Map<string, {opId: string, titulo: string}>} */
+  const travados = new Map();
+  ferramentas.preparar_lancamento = async (/** @type {any} */ e) => {
+    const pastos = OPERACOES_CONFERIDAS.includes(e?.operacao) ? pastosDoCorpo(e?.corpo) : [];
+    const outro = pastos.map((a) => travados.get(a)).find((t) => t && t.opId !== e.operacao);
+    if (outro) {
+      throw erro(`o cartão anterior neste pasto (${outro.titulo}) foi recusado; refaça-o primeiro. Não mostre os outros cartões deste pasto sem ele: o plano ficaria pela metade, com a categoria ou o peso errado`);
+    }
+    try {
+      const r = await prepararUm(e);
+      for (const a of pastos) if (travados.get(a)?.opId === e.operacao) travados.delete(a);
+      return r;
+    } catch (falha) {
+      for (const a of pastos) travados.set(a, { opId: e.operacao, titulo: TITULOS[e.operacao] ?? e.operacao });
+      throw falha;
+    }
   };
 
   return {

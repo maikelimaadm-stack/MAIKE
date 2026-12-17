@@ -153,6 +153,33 @@ describe('MAK IA — ensaio desfeito e sequência de cartões (D-PROD-607)', () 
     });
   });
 
+  test('D-PROD-612: mudança recusada no destino trava a pesagem desse pasto até ser refeita; outro pasto segue', async () => {
+    const c = await cenario();
+    const grupoA = (await posicoes(c)).find((p) => p.area_atual_id === c.A.id && p.quantidade_cabecas > 0);
+    const dia = '2027-06-10';
+    const pesagemB = usar('preparar_lancamento', { operacao: 'rebanho.pesagem.confirmar', corpo: { area_id: c.B.id, data_movimentacao: dia, linhas: [{ categoria: 'BEZERRO 09 A 12 MESES', peso_medio_kg: 310 }] }, resumo: 'pesagem no KM - 11 B' });
+    const pedidos = roteiro([
+      usar('preparar_lancamento', { operacao: 'rebanho.transferencia.confirmar', corpo: { area_destino_id: c.CURRAL.id, data_movimentacao: dia, itens: [{ posicao_id: grupoA.id, quantidade: 30 }] }, resumo: '30 para o curral' }),
+      usar('preparar_lancamento', { operacao: 'rebanho.transferencia.confirmar', corpo: { area_origem_id: c.CURRAL.id, area_destino_id: c.B.id, data_movimentacao: dia, itens: [{ categoria: 'BEZERRO 09 A 12 MESES', quantidade: 12 }] }, resumo: '12 para o KM - 11 B' }),
+      usar('preparar_lancamento', { operacao: 'rebanho.mudanca_categoria.confirmar', corpo: { area_id: c.B.id, data_movimentacao: dia, linhas: [{ categoria_atual: 'BEZERRO 09 A 12 MESES', categoria_nova: 'GARROTE 13 A 24 MESES', quantidade: 99 }] }, resumo: 'mudança errada' }),
+      pesagemB,
+      usar('preparar_lancamento', { operacao: 'rebanho.pesagem.confirmar', corpo: { area_id: c.CURRAL.id, data_movimentacao: dia, linhas: [{ categoria: 'BEZERRO 09 A 12 MESES', peso_medio_kg: 280 }] }, resumo: 'pesagem no curral' }),
+      usar('preparar_lancamento', { operacao: 'rebanho.mudanca_categoria.confirmar', corpo: { area_id: c.B.id, data_movimentacao: dia, linhas: [{ categoria_atual: 'BEZERRO 09 A 12 MESES', categoria_nova: 'GARROTE 13 A 24 MESES', quantidade: 12, peso_medio_kg: 310 }] }, resumo: 'mudança certa' }),
+      usar('preparar_lancamento', { operacao: 'rebanho.pesagem.confirmar', corpo: { area_id: c.B.id, data_movimentacao: dia, linhas: [{ categoria: 'GARROTE 13 A 24 MESES', peso_medio_kg: 310 }] }, resumo: 'pesagem no KM - 11 B' }),
+      final('Prontos.'),
+    ]);
+    const r = await req('POST', '/assistente/perguntar', c.tok, { empresa_id: c.empresa.id, pergunta: 'faz a apartação' });
+    assert.equal(r.statusCode, 200, r.body);
+    assert.equal(resultado(pedidos[3]).is_error, true, 'a mudança com mais do que o pasto tem é recusada');
+    const travada = resultado(pedidos[4]);
+    assert.equal(travada.is_error, true, 'a pesagem do mesmo pasto não vira cartão sem a mudança');
+    assert.match(travada.content, /cartão anterior neste pasto \(Mudança de categoria\) foi recusado/);
+    assert.notEqual(resultado(pedidos[5]).is_error, true, `outro pasto segue: ${resultado(pedidos[5]).content}`);
+    assert.notEqual(resultado(pedidos[6]).is_error, true, `a mudança refeita passa: ${resultado(pedidos[6]).content}`);
+    assert.notEqual(resultado(pedidos[7]).is_error, true, `depois dela, a pesagem do pasto passa: ${resultado(pedidos[7]).content}`);
+    assert.deepEqual(r.json().acoes.map((a) => a.titulo), ['Transferência de pasto', 'Transferência de pasto', 'Pesagem', 'Mudança de categoria', 'Pesagem']);
+  });
+
   test('transferência para pasto que já tem a categoria: o cartão avisa que junta', async () => {
     const c = await cenario();
     const grupoA = (await posicoes(c)).find((p) => p.area_atual_id === c.A.id && p.quantidade_cabecas > 0);
