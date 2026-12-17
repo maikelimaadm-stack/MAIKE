@@ -187,6 +187,7 @@
 :where(header.mk-topnav-header):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   background-color: var(--ds-superficie);
   border-color: var(--ds-linha) !important;
+  min-height: var(--ds-h-header, 56px);
 }
 
 /* ── 5. Abas do formulário (Base1PanelTabs): cápsula, ativa neutra ────────────────────────── */

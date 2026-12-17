@@ -33,7 +33,7 @@
 ):not(:disabled):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   background: var(--b1-btn-salvar-bg) !important;
   background-color: var(--b1-btn-salvar-bg) !important;
-  background-image: none !important;
+  background-image: var(--b1-btn-salvar-grad, none) !important;
   border-color: transparent !important;
   color: var(--b1-btn-salvar-cor) !important;
   box-shadow: var(--b1-btn-salvar-sombra) !important;
@@ -123,10 +123,11 @@
   .cadastro-b1 .b1-form--abas-fora .b1-panel-tab.is-active,
   .ds-segmentado > button:is(.is-active, [aria-checked="true"])
 ):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  background: var(--ds-superficie) !important;
-  background-color: var(--ds-superficie) !important;
-  box-shadow: var(--ds-s-segmento) !important;
-  color: var(--ds-texto) !important;
+  background: var(--ds-acento) !important;
+  background-color: var(--ds-acento) !important;
+  background-image: var(--ds-acento-degrade) !important;
+  box-shadow: none !important;
+  color: var(--ds-primario-sobre) !important;
   font-weight: 600 !important;
 }
 /* `.ds-segmentado` (D-PROD-568): a faixa ocupa só o tamanho das opções, e não a linha inteira. */

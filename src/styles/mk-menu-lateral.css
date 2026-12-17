@@ -7,9 +7,9 @@
  */
 
 .mk-ml {
-  flex: 0 0 248px;
+  flex: 0 0 var(--ds-largura-menu, 248px);
   flex-direction: column;
-  width: 248px;
+  width: var(--ds-largura-menu, 248px);
   min-height: 0;
   border-right: 1px solid var(--ds-linha);
   background: var(--ds-superficie);
@@ -249,8 +249,8 @@
 /* a tela aberta (e o Início): a seleção do sistema, neutra, com o ícone no verde de texto */
 .mk-ml__tela[data-active="true"],
 .mk-ml__nav > .mk-ml__item[data-active="true"] {
-  background: var(--ds-superficie-3);
-  color: var(--ds-texto);
+  background: var(--ds-nav-ativo-fundo);
+  color: var(--ds-acento-texto);
   font-weight: 650;
 }
 

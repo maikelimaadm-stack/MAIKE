@@ -20,11 +20,13 @@
 
 /* ── 1. Tabela padrão (todas as larguras) ─────────────────────────────────────────────────────────────────────── */
 :is(.cadastro-b1, body.b1-tela) .mg-grid thead th:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  height: 40px !important;
+  height: var(--ds-h-tabela-cab, 40px) !important;
   background: var(--ds-superficie-2) !important;
-  color: var(--ds-texto-2) !important;
-  font-size: var(--ds-t-rotulo) !important;
+  color: var(--ds-texto-3) !important;
+  font-size: var(--ds-t-tabela-cab, var(--ds-t-rotulo)) !important;
   font-weight: var(--ds-peso-rotulo) !important;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   border-right: 0 !important;
   border-bottom: 1px solid var(--ds-linha) !important;
 }
@@ -37,7 +39,13 @@
   background: var(--ds-superficie) !important;
   color: var(--ds-texto);
   border-right: 0 !important;
-  border-bottom: 1px solid var(--ds-borda-cartao) !important;
+  border-bottom: 1px solid var(--ds-linha) !important;
+  font-size: var(--ds-t-corpo);
+}
+@media (min-width: 1024px) {
+  :is(.cadastro-b1, body.b1-tela) .mg-grid tbody tr:not(.mg-grid-virt-spacer) > td:not([colspan]):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    height: var(--ds-h-tabela-linha, 58px) !important;
+  }
 }
 
 /* passar o mouse: o mesmo cinza suave de hoje */

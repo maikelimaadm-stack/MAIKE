@@ -89,7 +89,7 @@ describe("C3 — CSS dos cartões", () => {
   it("fundo cinza e cartão na linha toda", () => {
     expect(css).toMatch(/\.cadastro-b1 \.mg-b1-form-grid\.mk-gf__cartoes:not\(#mk-padrao\):not\(#mk-b\) \{[^}]*background: var\(--ds-superficie-suave\)/);
     expect(css).toMatch(/@media \(min-width: 768px\)[\s\S]*\.mk-gf__cartoes:not\(#mk-padrao\):not\(#mk-b\) \{[^}]*background: transparent/);
-    expect(css).toMatch(/@media \(min-width: 768px\)[\s\S]*border-radius: 24px/);
+    expect(css).toMatch(/@media \(min-width: 768px\)[\s\S]*border-radius: var\(--ds-r-card-desktop, 22px\)/);
     expect(css).toMatch(/\.mk-gf__cartoes > section\.mk-gf__cartao\.mk-lt__cartao:not\(#mk-padrao\):not\(#mk-b\) \{ grid-column: 1 \/ -1 !important; \}/);
   });
   it("escolha em faixa cinza com a marcada em verde", () => {

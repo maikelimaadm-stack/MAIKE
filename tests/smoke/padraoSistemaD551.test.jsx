@@ -19,8 +19,8 @@ afterEach(() => {
 
 describe("P1: cores do quadro nos tokens", () => {
   it("fundo agrupado, separador e textos secundários do sistema", () => {
-    expect(valor(claro, "--ds-bg")).toBe("#F2F2F7");
-    expect(valor(claro, "--ds-linha")).toBe("#E7E7E8");
+    expect(valor(claro, "--ds-bg")).toBe("#E9EBEF");
+    expect(valor(claro, "--ds-linha")).toBe("#F0F0F2");
     expect(valor(claro, "--ds-texto-2")).toBe("#85858B");
     expect(valor(claro, "--ds-texto-3")).toBe("#8E8E93");
     expect(valor(claro, "--ds-seta")).toBe("#C4C4C6");
@@ -31,13 +31,13 @@ describe("P1: cores do quadro nos tokens", () => {
     expect(tokens).toMatch(/@media \(max-width: 767px\)\{\s*:root\{[^}]*--ds-r-card:22px;/);
   });
   it("o interruptor continua verde ligado e cinza claro desligado", () => {
-    expect(valor(claro, "--ds-acento")).toBe("#34C759");
+    expect(valor(claro, "--ds-acento")).toBe("#34D36B");
     expect(valor(claro, "--ds-trilho")).toBe("#E3E3E8");
   });
   it("ação principal (Salvar, ✓ e +) no verde do sistema, nos dois temas — escolha do proprietário", () => {
     for (const tema of [claro, escuro]) {
       expect(valor(tema, "--ds-primario")).toBe("var(--ds-acento)");
-      expect(valor(tema, "--ds-primario-sobre")).toBe("var(--ds-acento-sobre)");
+      expect(valor(tema, "--ds-primario-sobre")).toBe("#FFFFFF");
       expect(valor(tema, "--ds-primario-anel")).toBe("var(--ds-acento-anel)");
     }
   });
@@ -47,10 +47,10 @@ describe("P2: as peças que mudam de desenho", () => {
   it("o nome da pílula principal do rodapé do pasto usa a cor do botão, para não sumir", () => {
     expect(padrao).toMatch(/\.mk-dp-pilula\.is-principal\):not\(:disabled\):not\(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3\) \.mk-dp-pilula__nome \{\s*color: var\(--b1-btn-salvar-cor\) !important;/);
   });
-  it("o Salvar aponta para a ação principal, sem brilho", () => {
+  it("o Salvar aponta para a ação principal com degradê verde (D-PROD-598)", () => {
     const b1 = ler("src/styles/base1-design-tokens.css");
-    expect(b1).toMatch(/--b1-btn-salvar-bg: var\(--ds-primario\);/);
-    expect(b1).toMatch(/--b1-btn-salvar-grad: none;/);
+    expect(b1).toMatch(/--b1-btn-salvar-grad: var\(--ds-acento-degrade\);/);
+    expect(b1).toMatch(/--b1-btn-salvar-cor: var\(--ds-primario-sobre\);/);
     expect(b1).toMatch(/--b1-btn-redondo-borda: transparent;/);
     expect(b1).toMatch(/--b1-btn-redondo-bg: var\(--ds-redondo-fundo\);/);
   });
@@ -64,7 +64,7 @@ describe("P2: as peças que mudam de desenho", () => {
     expect(padrao).toMatch(/\.mk-mhdr__round:not\(\.mk-mhdr__round--salvar\)/);
     expect(padrao).toMatch(/background: var\(--b1-btn-redondo-bg\) !important/);
     expect(padrao).toMatch(/background: var\(--ds-segmento-trilho\) !important/);
-    expect(padrao).toMatch(/box-shadow: var\(--ds-s-segmento\) !important/);
+    expect(padrao).toMatch(/background-image: var\(--ds-acento-degrade\) !important/);
   });
   it("sem cor literal na folha e carregada depois das folhas antigas", () => {
     const semComentarios = padrao.replace(/\/\*[\s\S]*?\*\//g, "");

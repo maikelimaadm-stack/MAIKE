@@ -29,7 +29,7 @@ describe("fontes da prévia escolhida (D-PROD-175)", () => {
   });
 
   it("texto do sistema e do motor Base1 na fonte do DS (Inter, DM Sans de reserva); sem a folha do padrão de tipografia", () => {
-    expect(ler("src/styles/ds-tokens.css")).toMatch(/--ds-fonte:Inter,"DM Sans",/);
+    expect(ler("src/styles/ds-tokens.css")).toMatch(/--ds-fonte:"DM Sans",Inter,/);
     expect(ler("src/index.css")).toMatch(/body \{\s*font-family: var\(--ds-fonte\)/);
     expect(ler("src/styles/base1-tipografia.css")).toMatch(/font-family: var\(--ds-fonte\)/);
     expect(ler("src/index.css")).not.toMatch(/tipografia-sistema\.css/);

@@ -46,7 +46,7 @@ import { useTopoNativoIos } from "@/lib/nativo/useTopoNativoIos";
 const RAIZ = path.resolve(__dirname, "../..");
 const ler = (/** @type {string} */ f) => fs.readFileSync(path.join(RAIZ, f), "utf8");
 
-const VERDE = "#34C759";
+const VERDE = "#34D36B";
 const ESCURO = "#0B2412";
 
 /** O cabeçalho de edição do celular, medido na altura `topo`. */
@@ -114,7 +114,7 @@ describe("D-PROD-488 — o Salvar verde", () => {
     // as cores vêm do Design System, as mesmas do botão Salvar da página
     expect(coresDoSalvar()).toEqual({ cor: VERDE, corDoIcone: ESCURO });
     const tokens = ler("src/styles/ds-tokens.css");
-    expect(tokens).toMatch(/--ds-acento:\s*#34C759/);
+    expect(tokens).toMatch(/--ds-acento:\s*#34D36B/);
     expect(tokens).toMatch(/--ds-acento-sobre:\s*#0B2412/);
     expect(ler("src/styles/base1-design-tokens.css")).toMatch(/--b1-btn-salvar-bg:\s*var\(--ds-primario\)/);
     expect(ler("src/styles/base1-design-ajustes.css")).toMatch(/mk-mhdr__round--salvar[\s\S]{0,200}background: var\(--b1-btn-salvar-bg\)/);

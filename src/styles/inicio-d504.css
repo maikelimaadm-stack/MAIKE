@@ -35,13 +35,13 @@
 .mk-inicio__cartao {
   background: var(--ds-superficie);
   border: 1px solid var(--ds-borda-cartao);
-  /* D-PROD-555: o cartão do painel com o canto das listas agrupadas (~24px), como as outras telas da conta */
-  border-radius: 24px;
+  border-radius: var(--ds-r-card-desktop, 22px);
+  box-shadow: var(--ds-s-cartao);
   padding: 16px 18px 18px;
   min-width: 0;
 }
 .mk-inicio__cab { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 10px; }
-.mk-inicio__cab h2 { font-size: 15px; font-weight: 600; margin: 0; }
+.mk-inicio__cab h2 { font-size: 15px; font-weight: 600; margin: 0; color: var(--ds-texto); }
 .mk-inicio__cab span { font-size: 13px; color: var(--ds-texto-2); white-space: nowrap; }
 .mk-inicio__heroi { font-size: 34px; font-weight: 700; letter-spacing: -0.8px; line-height: 1; margin: 0; font-variant-numeric: tabular-nums; }
 .mk-inicio__heroi small { font-size: 15px; font-weight: 500; color: var(--ds-texto-2); margin-left: 4px; letter-spacing: 0; }

@@ -30,17 +30,18 @@ describe("(a) tokens D-PROD-453 existem com os valores pedidos", () => {
   it("o bloco existe nos tokens", () => {
     expect(blocoTokens.length).toBeGreaterThan(0);
   });
-  it("fundo do campo branco", () => {
-    expect(valor("b1-campo-bg")).toBe("#ffffff");
+  it("fundo do campo cinza claro (D-PROD-595)", () => {
+    expect(valor("b1-campo-bg")).toBe("#f6f7f9");
   });
-  it("borda fina do sistema (D-PROD-551)", () => {
-    expect(valor("b1-campo-borda")).toBe("#e3e3e8");
+  it("borda fina do sistema (D-PROD-595)", () => {
+    expect(valor("b1-campo-borda")).toBe("#e4e5e9");
   });
-  it("raio de 14px (no lugar de 18px)", () => {
+  it("raio segue o token do DS (14px no :root)", () => {
     expect(valor("b1-campo-raio")).toBe("14px");
   });
-  it("Salvar: a ação principal verde do padrão do sistema (D-PROD-551)", () => {
-    expect(valor("b1-btn-salvar-bg")).toBe("var(--ds-acento)");
+  it("Salvar: degradê verde e texto branco (D-PROD-598)", () => {
+    expect(valor("b1-btn-salvar-grad")).toMatch(/linear-gradient/);
+    expect(valor("b1-btn-salvar-cor")).toBe("#ffffff");
   });
   it("rótulo cinza com peso 600", () => {
     expect(valor("b1-rotulo-cor")).toBe("#85858b");

@@ -47,7 +47,7 @@ describe("T1: tokens", () => {
   const index = ler("src/index.css");
 
   it("claro em :root e escuro em [data-tema=\"escuro\"]", () => {
-    expect(tokens).toMatch(/:root\s*\{[^}]*--ds-acento:#34C759/);
+    expect(tokens).toMatch(/:root\s*\{[^}]*--ds-acento:#34D36B/);
     expect(tokens).toMatch(/\[data-tema="escuro"\]\s*\{[^}]*--ds-bg:#000000/);
     for (const nome of ["bg", "superficie", "borda", "texto", "acento", "acento-sobre", "s1", "vidro"]) {
       expect(tokens).toContain(`--ds-${nome}:`);

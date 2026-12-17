@@ -15372,4 +15372,14 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R14/R15/R16:** mesma regra no site e no Android; no iPhone o chat segue desligado (D-PROD-230).
 - **Testes:** `backend/tests/assistenteLancamentosModulos.test.mjs` (leitor para todo id, ensaio com a guarda do Mapa: 200 para pesagem, 403 para nascimento e transferência sem a chave, nada gravado; financeiro rascunho e confirmação por chat; tipo fixo do rebanho), `catalogoSistemaPuro.test.mjs`, `catalogoSistemaGuardas.test.mjs` e `assistenteCatalogo.test.mjs`.
 
-<!-- Próxima decisão: D-PROD-598 -->
+## D-PROD-598 — Quadro visual aprovado: DM Sans, fundo #E9EBEF, verde em degradê e medidas de desktop
+
+**Data:** 2026-12-17 · **Tipo:** visual (sem regra de negócio, rota, banco ou migração)
+
+- **Decisão:** `src/styles/ds-tokens.css` passa a ser o quadro que o proprietário descreveu: **DM Sans** com **Inter** de reserva; fundo da tela **#E9EBEF**; texto principal **#1C1C1E**; campos com fundo **#F6F7F9**, borda **#E4E5E9** e 42px de altura no desktop; botões/filtros 46px; cartões 22px com sombra leve; menu lateral **306px** e item ativo com fundo **#DCF6E4** e texto **#12632F**; verde **#34D36B → #16A34A** em degradê no botão principal (texto branco) e nas pílulas ativas; cabeçalhos de tabela 13px maiúsculos **#8E8E93**; linhas de tabela 58px e cabeçalho 50px no desktop; selos de status nas cores pastel indicadas.
+- **Propagação:** `base1-design-tokens.css`, `ds-padrao-sistema.css`, `mk-menu-lateral.css`, `ds-navegacao.css`, `ds-tabela-registro-d532.css`, `inicio-d504.css` e cartões de gestão (`lancamento-lote.css`).
+- **R14/R15:** o celular mantém alturas e o modelo de linhas da D-PROD-593; só o desktop/tablet (≥768px) usa as medidas novas.
+- **R16:** sem mudança no Swift; só CSS/web.
+- **Testes:** smokes D-462, D-453, D-551, D-175, D-488 e cartões D-452 atualizados.
+
+<!-- Próxima decisão: D-PROD-599 -->

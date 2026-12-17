@@ -229,10 +229,10 @@ body.b1-tela {
    Só cor, borda, raio fino, sombra e peso de texto. Altura, espaçamento, ordem e textos não mudam.
    Os tokens valem para todo o app (cadastros, lançamentos, Mapa Geral); trocar aqui troca em todo lugar. */
 :root {
-  --b1-campo-bg: var(--ds-superficie);
+  --b1-campo-bg: var(--ds-superficie-campo);
   --b1-campo-borda: var(--ds-borda);
   --b1-campo-borda-hover: var(--ds-borda-hover);
-  --b1-campo-raio: 14px;
+  --b1-campo-raio: var(--ds-r-campo);
   --b1-campo-sombra: 0 1px 2px rgba(20, 20, 19, 0.05);
   --b1-campo-foco-borda: var(--ds-acento);
   --b1-campo-foco-anel: 0 0 0 3px var(--ds-acento-anel), 0 1px 2px rgba(20, 20, 19, 0.04);
@@ -253,8 +253,8 @@ body.b1-tela {
   --b1-btn-cancelar-sombra: 0 1px 2px rgba(20, 20, 19, 0.06);
   /* padrão do sistema (D-PROD-551): a ação principal (Salvar, ✓, +) é verde e sem brilho; os redondos são brancos
      e flutuam, sem borda. Para voltar o Salvar ao verde basta apontar --ds-primario para var(--ds-acento). */
-  --b1-btn-salvar-bg: var(--ds-primario);
-  --b1-btn-salvar-grad: none;
+  --b1-btn-salvar-bg: var(--ds-acento-hover);
+  --b1-btn-salvar-grad: var(--ds-acento-degrade);
   --b1-btn-salvar-cor: var(--ds-primario-sobre);
   --b1-btn-salvar-sombra: var(--ds-s-redondo);
   --b1-btn-redondo-bg: var(--ds-redondo-fundo);
