@@ -1,7 +1,7 @@
 /**
  * D-PROD-230 — Assistente só de leitura: o que a UI usa (a UI importa service, nunca a API).
  */
-import { perguntarAoAssistente, perguntarAoAssistenteAoVivo, confirmarLancamentoDoAssistente, listarAvisosDoAssistente } from '@/apis/assistente';
+import { perguntarAoAssistente, perguntarAoAssistenteAoVivo, confirmarLancamentoDoAssistente, listarAvisosDoAssistente, vozNaturalDoAssistente } from '@/apis/assistente';
 import { montarContextoDaTela } from '@/domain/assistente/contextoDaTela';
 
 /** Fuso do aparelho (IANA), ou nada. */
@@ -53,3 +53,9 @@ export const confirmarLancamento = (vale) => confirmarLancamentoDoAssistente({ v
 
 /** D-PROD-599 — os avisos das automações da fazenda (mais novos primeiro). @param {string} empresaId */
 export const listarAvisos = (empresaId) => listarAvisosDoAssistente({ empresa_id: empresaId, limite: 20 });
+
+/**
+ * D-PROD-605 — o texto da resposta em voz natural (MP3 em base64). Quem chama cai na voz do aparelho se falhar.
+ * @param {string} texto @param {{ signal?: AbortSignal }} [opcoes]
+ */
+export const vozNaturalDaResposta = (texto, opcoes = {}) => vozNaturalDoAssistente({ texto }, opcoes);

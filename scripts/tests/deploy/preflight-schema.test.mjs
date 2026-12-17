@@ -185,7 +185,7 @@ const COLUNAS_OK = [
   // D-PROD-592: a base de conhecimento do MAK IA e as anotações do assistente.
   { table_name: 'DocumentoConhecimento', column_name: 'versao' },
   { table_name: 'MemoriaAssistente', column_name: 'usuario_id' },
-  // D-PROD-606: as máquinas do serviço, o diário de cada máquina, a conclusão do serviço e o operador no lançamento.
+  // D-PROD-608: as máquinas do serviço, o diário de cada máquina, a conclusão do serviço e o operador no lançamento.
   { table_name: 'MaquinaServico', column_name: 'ativo' },
   { table_name: 'DiarioMaquina', column_name: 'operation_id' },
   { table_name: 'DiarioMaquinaProduto', column_name: 'movimentacao_estoque_id' },

@@ -23,6 +23,8 @@ vi.mock('@/services/assistenteService', () => ({
   },
   confirmarLancamento: (vale) => confirmar(vale),
   listarAvisos: (empresaId) => listarAvisos(empresaId),
+  // D-PROD-605: sem a voz natural no servidor; a fala sai pela voz do aparelho, como estes testes esperam.
+  vozNaturalDaResposta: () => Promise.reject(new ApiError(API_ERROR_CODES.ASSISTENTE_VOZ_NAO_CONFIGURADA)),
 }));
 
 import AssistenteFlutuante, { comandoDeVoz, PRAZO_RESPOSTA_MS, MENSAGEM_DEMOROU } from '@/components/assistente/AssistenteFlutuante';

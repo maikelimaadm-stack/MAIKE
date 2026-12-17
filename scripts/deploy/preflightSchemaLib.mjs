@@ -259,7 +259,7 @@ export const COLUNAS_EXIGIDAS = Object.freeze([
   // `/assistente/memoria` e a pergunta ao assistente respondem 500.
   ['DocumentoConhecimento', 'versao'],
   ['MemoriaAssistente', 'usuario_id'],
-  // D-PROD-606 (máquinas do serviço): sem a migration `20261229100000_maquinas_do_servico`, o código não responde 500 (pergunta
+  // D-PROD-608 (máquinas do serviço): sem a migration `20261229100000_maquinas_do_servico`, o código não responde 500 (pergunta
   // pela tabela "MaquinaServico" com `to_regclass`), mas `/processos-area/maquinas-servico`, `/processos-area/diario-maquina`,
   // `/processos-area/servicos-concluidos` e o operador no lançamento respondem 422 `maquinas_servico_indisponivel`.
   ['MaquinaServico', 'ativo'],

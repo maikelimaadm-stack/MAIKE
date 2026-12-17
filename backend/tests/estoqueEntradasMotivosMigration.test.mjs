@@ -239,7 +239,7 @@ describe('D-PROD-259 — migration CONTRACT dos motivos das Entradas (PostgreSQL
     // D-PROD-578: a EXPAND do ponto de reposição por depósito, também posterior: agora 43.
     // D-PROD-591: a EXPAND das automações do MAK IA, também posterior: agora 44.
     // D-PROD-592: a EXPAND da base de conhecimento do MAK IA, também posterior: agora 45.
-    // D-PROD-606: a CONTRACT aditiva das máquinas do serviço, também posterior: agora 46.
+    // D-PROD-608: a CONTRACT aditiva das máquinas do serviço, também posterior: agora 46.
     assert.equal(PARTIDA.length, PASTAS.length - 46);
     assert.equal(PARTIDA.length, 69);
     assert.equal(h.concluidas, PARTIDA.length);

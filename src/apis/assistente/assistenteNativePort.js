@@ -81,3 +81,18 @@ export const listarAvisosDoAssistente = (dados) => {
     nativeRequest(`/avisos?${q.toString()}`, { autenticado: true, timeoutMs: 20_000 }, { operation: 'listarAvisos', resource: 'Assistente' })
   );
 };
+
+/** D-PROD-605: o servidor espera a voz por até 10 s; aqui um pouco mais, para a resposta dele chegar. */
+const PRAZO_VOZ_MS = 15_000;
+
+/**
+ * D-PROD-605 — A resposta do chat em voz natural (`POST /assistente/voz`): o servidor devolve o MP3 em base64.
+ * Sem a chave no servidor vem ASSISTENTE_VOZ_NAO_CONFIGURADA; quem chama fala com a voz do aparelho. Só online.
+ * @param {{ texto: string }} dados
+ * @param {{ signal?: AbortSignal }} [opcoes]
+ * @returns {Promise<{ audio: string, tipo: string, voz?: string }>}
+ */
+export const vozNaturalDoAssistente = (dados, opcoes = {}) =>
+  /** @type {any} */ (
+    nativeRequest('/assistente/voz', { method: 'POST', body: { texto: dados.texto }, autenticado: true, timeoutMs: PRAZO_VOZ_MS, signal: opcoes.signal }, { operation: 'vozNaturalAssistente', resource: 'Assistente' })
+  );
