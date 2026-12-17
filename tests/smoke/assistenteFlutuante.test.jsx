@@ -422,6 +422,16 @@ describe('AssistenteFlutuante — falar e ouvir (D-PROD-598)', () => {
     await waitFor(() => expect(falado.at(-1).text).toBe('Pronto, lançado número 7.'));
   });
 
+  it('D-PROD-609: a esfera do MAK IA acompanha o estado da conversa', async () => {
+    render(<AssistenteFlutuante empresaId="emp-1" />);
+    expect(screen.getByTestId('assistente-esfera-botao')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('assistente-botao'));
+    expect(screen.getByTestId('assistente-esfera').getAttribute('data-estado')).toBe('esperando');
+    fireEvent.click(screen.getByTestId('assistente-conversar'));
+    expect(screen.getByTestId('assistente-esfera-conversa').getAttribute('data-estado')).toBe('ouvindo');
+    expect(screen.getByTestId('assistente-conversa-sair').getAttribute('aria-label')).toBe('Encerrar conversa');
+  });
+
   it('modo conversa: ouve, responde falando, ouve de novo sozinho e "tchau" encerra', async () => {
     perguntar.mockResolvedValueOnce({ resposta: 'Tem 120 cabeças.' });
     render(<AssistenteFlutuante empresaId="emp-1" />);

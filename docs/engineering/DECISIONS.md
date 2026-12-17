@@ -15519,11 +15519,21 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R14/R15/R16:** só servidor; site, Android e iPhone usam as mesmas rotas quando a fatia B chegar.
 - **Testes:** `backend/tests/maquinasServico.test.mjs`, `diarioMaquina.test.mjs`, `atividadesOperador.test.mjs` (tenancy, idempotência, regras, baixa de estoque, antes da migração), `scripts/tests/deploy/premerge-migrate.test.mjs` (B81a a B81c).
 
+## D-PROD-609 — esfera do MAK IA e barra de conversa por voz no visual aprovado (só visual)
+
+> **Numeração:** a `main` (`d64de93`) indica `Próxima decisão: D-PROD-609`, que é esta; o marcador passa a D-PROD-610. Conferir de novo antes do merge (regra A5).
+
+- **Contexto:** o estilo novo do chat e a esfera foram aprovados só no desenho "MAK IA: tela de conversa por voz" (estilo de barrinhas, sem logo, verde no fundo claro e no escuro) e nunca entraram no código; o Maike não via a mudança.
+- **Decisão:** `src/components/assistente/EsferaMakIA.jsx` desenha a esfera em canvas (barrinhas que giram e ondulam; ouvindo, pensando, falando e parado com movimentos próprios; verde nos dois temas, lido de `data-tema`). Ela aparece no botão flutuante, no cabeçalho (título passa a "MAK IA"), no "Pensando…" e na barra de conversa por voz, que vira a pílula do desenho: esfera, "MAK IA" com o estado e a fala, microfone e Encerrar redondo.
+- **Só visual:** nenhum comportamento muda (envio, voz, cartões, avisos e testids continuam). Respeita "reduzir movimento" (esfera parada) e para de desenhar com a aba escondida; sem canvas não desenha e não quebra.
+- **R13:** desenho próprio, sem marca de terceiros. **R14/R15/R16:** site e Android iguais; no app do iPhone o assistente continua desligado (D-PROD-230), sem build novo.
+- **Testes:** `tests/smoke/assistenteFlutuante.test.jsx` (a esfera acompanha o estado da conversa).
+
 ## D-PROD-610 — diário da máquina: o tipo insumos é só dos produtos
 
 **Data:** 2026-12-17 · **Tipo:** servidor, sem migração · **Base:** D-PROD-608
 
-> **Numeração:** a `main` (`d64de93`) indica `Próxima decisão: D-PROD-609`, reservada pela PR #706; `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-610, que é esta, e o marcador passa a D-PROD-611. Conferir de novo antes do merge (regra A5).
+> **Numeração:** a `main` (`373631d`) deu a D-PROD-609 à PR #706 e indica `Próxima decisão: D-PROD-610`, que é esta, e o marcador passa a D-PROD-611. Conferir de novo antes do merge (regra A5).
 
 - **Contexto:** a D-PROD-608 deixou o tipo `insumos` do diário aceitar também os campos do dia (horas, horímetro, área, parada) e pediu a confirmação do dono. O dono respondeu: "Insumos só produtos".
 - **Decisão:** no `POST /processos-area/diario-maquina` com `tipo: "insumos"`, mandar `hora_inicio`, `hora_fim`, `horimetro_inicial`, `horimetro_final`, `horas_deslocamento`, `area_feita`, `motivo_parada` ou `parou: true` responde 422 `campo_do_dia_em_insumos` ("os insumos são só os produtos: o campo X vai no registro do dia"), com o campo em `details.field`. Nada é gravado e o estoque não baixa. O horímetro e a área ficam no registro `dia`.
