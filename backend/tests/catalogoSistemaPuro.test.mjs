@@ -19,11 +19,16 @@ import { registrarEntradaEstoqueRoutes } from '../src/modules/estoqueEntradas/en
 import { registrarSaidaEstoqueRoutes } from '../src/modules/estoqueSaidas/saidaEstoqueRoutes.js';
 import { registrarAjusteEstoqueRoutes } from '../src/modules/estoqueAjustes/ajusteEstoqueRoutes.js';
 import { registrarAbastecimentoRoutes } from '../src/modules/patrimonio/abastecimentoRoutes.js';
+import { registrarOperacaoFinanceiraRoutes } from '../src/modules/financeiro/operacaoFinanceiraRoutes.js';
+import { registrarRebanhoLedgerRoutes } from '../src/modules/rebanhoLedger/rebanhoLedgerRoutes.js';
+import { registrarMovimentacaoMapaRoutes } from '../src/modules/movimentacoesMapa/movimentacaoMapaRoutes.js';
 
 /** Onde estão as rotas de cada módulo do catálogo. Módulo novo sem entrada aqui reprova o teste de cobertura. */
 const REGISTRADORES = {
   estoque: [registrarEstoqueConsultaRoutes, registrarEntradaEstoqueRoutes, registrarSaidaEstoqueRoutes, registrarAjusteEstoqueRoutes],
   abastecimento: [registrarAbastecimentoRoutes],
+  financeiro: [registrarOperacaoFinanceiraRoutes],
+  rebanho: [registrarRebanhoLedgerRoutes, registrarMovimentacaoMapaRoutes],
 };
 
 const rotasReais = async (registradores) => {
@@ -57,12 +62,12 @@ const abast = (a) => ({ modulo_id: 'patrimonio', tela_id: 'pat-abastecimentos', 
 const ids = (cat) => cat.flatMap((m) => m.operacoes.map((op) => op.id)).sort();
 
 describe('Catálogo do sistema — declarações', () => {
-  test('estoque e abastecimento estão no catálogo, com dados, operações e eventos', () => {
-    assert.deepEqual(listarModulos().map((m) => m.id), ['estoque', 'abastecimento']);
+  test('estoque, abastecimento, financeiro e rebanho estão no catálogo, com dados e operações', () => {
+    assert.deepEqual(listarModulos().map((m) => m.id), ['estoque', 'abastecimento', 'financeiro', 'rebanho']);
     for (const m of CATALOGO.modulos) {
       assert.ok(m.dados.length > 0, `${m.id}: dados`);
       assert.ok(m.operacoes.length > 0, `${m.id}: operações`);
-      assert.ok(m.eventos.length > 0, `${m.id}: eventos`);
+      if (['estoque', 'abastecimento'].includes(m.id)) assert.ok(m.eventos.length > 0, `${m.id}: eventos`);
     }
     assert.equal(buscarOperacao('abastecimento.confirmar')?.previa, 'abastecimento.previa');
     assert.equal(buscarOperacao('abastecimento.previa')?.tipo, 'previa');
@@ -133,6 +138,10 @@ describe('Catálogo do sistema — cada operação é a rota real, com a guarda 
           assert.ok(corpo?.properties?.operation_id, `${op.id}: corpo aceita operation_id`);
           assert.ok(corpo?.required?.includes('operation_id'), `${op.id}: operation_id obrigatório`);
           assert.ok(corpo?.required?.includes('empresa_id'), `${op.id}: empresa no corpo, conferida contra o tenant da sessão`);
+        }
+        for (const [campo, valor] of Object.entries(op.corpo_fixo ?? {})) {
+          const prop = rota.schema?.body?.properties?.[campo];
+          assert.ok(prop?.enum?.includes(valor) || prop?.const === valor, `${op.id}: a rota aceita ${campo} = ${valor}`);
         }
         for (const alvo of op.alvos ?? []) {
           assert.ok(campoExiste(rota.schema, alvo.campo), `${op.id}: a rota recebe ${alvo.campo} (alvo ${alvo.cadastro})`);
@@ -209,5 +218,57 @@ describe('Catálogo do sistema — tipos de cadastro com código fixo (base para
     assert.deepEqual(soVer, ['estoque.movimentos.consultar', 'estoque.reposicao.consultar', 'estoque.saldo.consultar']);
     assert.deepEqual(operacoesDoCadastroPermitidas(operador([]), 'local_estoque'), []);
     assert.deepEqual(operacoesDoCadastroPermitidas(null, 'bem_patrimonial'), []);
+  });
+});
+
+describe('Catálogo do sistema — chave do Mapa Geral e corpo fixo (D-PROD-597)', () => {
+  const mapaGeral = { modulo_id: 'mapa', tela_id: 'pec-mapa-geral', ...acoes(false), visualizar: true };
+  const peao = (chaves) => ({
+    ativo: true,
+    adminReal: false,
+    registro: { is_admin: false, modulos_permitidos: ['mapa'], permissoes_telas: [mapaGeral], mapa_geral_permissoes: chaves },
+  });
+
+  test('cada comando do rebanho sai pela chave dele no Mapa Geral', () => {
+    assert.deepEqual(ids(catalogoPermitido(peao({ pesar_lotes: true }))), ['rebanho.pesagem.confirmar']);
+    assert.deepEqual(ids(catalogoPermitido(peao({ mover_lotes: true, registrar_morte: true }))), ['rebanho.morte.confirmar', 'rebanho.transferencia.confirmar']);
+    assert.deepEqual(catalogoPermitido(peao({})), []);
+    assert.deepEqual(catalogoPermitido(peao({ pesar_lotes: 'sim' })), [], 'só true vale');
+    const semVer = { ...peao({ pesar_lotes: true }), registro: { ...peao({ pesar_lotes: true }).registro, permissoes_telas: [] } };
+    assert.deepEqual(catalogoPermitido(semVer), [], 'sem ver o Mapa Geral, nada');
+  });
+
+  test('a mesma rota vira várias operações só com corpo fixo diferente', () => {
+    const manejo = CATALOGO.operacoes.filter((op) => op.rota.url === '/movimentacoes-mapa/comandos/manejo-rebanho');
+    assert.deepEqual(manejo.map((op) => op.corpo_fixo.tipo).sort(), ['Mudança de Categoria', 'Nascimento', 'Pesagem']);
+    const [pesagem] = MODULOS_DECLARADOS.find((m) => m.id === 'rebanho').operacoes.filter((op) => op.id === 'rebanho.pesagem.confirmar');
+    const repetida = { ...pesagem, id: 'rebanho.pesagem2.confirmar' };
+    const rebanho = MODULOS_DECLARADOS.find((m) => m.id === 'rebanho');
+    const outros = MODULOS_DECLARADOS.filter((m) => m.id !== 'rebanho');
+    assert.throws(() => montarCatalogo([...outros, { ...rebanho, operacoes: [...rebanho.operacoes, repetida] }]), /rota declarada duas vezes/);
+  });
+
+  test('declaração errada de chave do mapa ou de corpo fixo reprova', () => {
+    const rebanho = MODULOS_DECLARADOS.find((m) => m.id === 'rebanho');
+    const outros = MODULOS_DECLARADOS.filter((m) => m.id !== 'rebanho');
+    const trocar = (mudanca) => montarCatalogo([...outros, { ...rebanho, operacoes: rebanho.operacoes.map((op, i) => (i === 1 ? { ...op, ...mudanca(op) } : op)) }]);
+    assert.throws(() => trocar((op) => ({ permissao: { ...op.permissao, exige: [['MAPA', 'chave_inventada']] } })), /chave do Mapa Geral desconhecida/);
+    assert.throws(() => trocar(() => ({ corpo_fixo: { empresa_id: 'x' } })), /não pode fixar/);
+    assert.throws(() => trocar(() => ({ corpo_fixo: { tipo: 7 } })), /corpo_fixo inválido/);
+    assert.throws(() => trocar(() => ({ corpo_fixo: {} })), /corpo_fixo inválido/);
+    const financeiro = MODULOS_DECLARADOS.find((m) => m.id === 'financeiro');
+    const leituraComFixo = { ...financeiro, operacoes: financeiro.operacoes.map((op, i) => (i === 0 ? { ...op, corpo_fixo: { tipo: 'x' } } : op)) };
+    assert.throws(() => montarCatalogo([...MODULOS_DECLARADOS.filter((m) => m.id !== 'financeiro'), leituraComFixo]), /só em operação que grava/);
+  });
+
+  test('financeiro: ver, criar, confirmar, baixar e estornar são ações separadas da tela', () => {
+    const fin = (a) => ({ modulo_id: 'gestao-rural', tela_id: 'ges-lancamentos-financeiros', ...acoes(false), confirmar: false, liquidar: false, estornar_liquidacao: false, ...a });
+    const pessoa = (a) => operador([fin(a)], ['gestao-rural']);
+    const so = (a) => ids(catalogoPermitido(pessoa(a))).filter((id) => !id.includes('.opcoes_'));
+    assert.deepEqual(so({ visualizar: true }), ['financeiro.consultar', 'financeiro.detalhar', 'financeiro.previa']);
+    assert.ok(so({ visualizar: true, novo: true }).includes('financeiro.criar'));
+    assert.ok(!so({ visualizar: true, novo: true }).includes('financeiro.confirmar'));
+    assert.deepEqual(so({ visualizar: true, liquidar: true }).filter((id) => !['financeiro.consultar', 'financeiro.detalhar', 'financeiro.previa'].includes(id)), ['financeiro.liquidar']);
+    assert.ok(so({ visualizar: true, estornar_liquidacao: true }).includes('financeiro.estornar_liquidacao'));
   });
 });

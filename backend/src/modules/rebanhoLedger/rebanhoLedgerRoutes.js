@@ -4,6 +4,7 @@
  * servidor; qualquer outro campo é 400.
  */
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
+import { GUARDAS } from '../../shared/auth/guardasRotas.js';
 import { listarPosicoes, MAX_ITENS_TRANSFERENCIA, saldosNaData, transferir, verificarLedger } from './rebanhoLedgerService.js';
 import { porMapa } from '../../shared/auth/autorizacaoTela.js';
 import { editarInformacaoPosicao } from './rebanhoLedgerInformacao.js';
@@ -175,7 +176,7 @@ export const registrarRebanhoLedgerRoutes = async (app) => {
     const { status, body } = await executarComandoLoteOperacional(request.contexto, /** @type {any} */ (request.body));
     return reply.status(status).send(body);
   });
-  app.post('/rebanho/comandos/transferencia', { onRequest: [app.autenticar], preHandler: [porMapa('mover_lotes')], schema: TRANSFERENCIA_SCHEMA }, async (request, reply) => {
+  app.post('/rebanho/comandos/transferencia', { onRequest: [app.autenticar], preHandler: [GUARDAS.rebanhoComandos.transferir], schema: TRANSFERENCIA_SCHEMA }, async (request, reply) => {
     exigirAuthContext(request.contexto.auth);
     const { status, body } = await transferir(request.contexto, /** @type {any} */ (request.body));
     return reply.status(status).send(body);

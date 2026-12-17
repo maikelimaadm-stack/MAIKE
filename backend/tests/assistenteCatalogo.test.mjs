@@ -166,7 +166,9 @@ describe('assistente religado no catálogo (D-PROD-589)', () => {
     const pedidos = roteiro([usar('catalogo_do_sistema', {}), usar('eventos_recentes', { limite: 5 }), final('ok')]);
     assert.equal((await perguntar(x)).statusCode, 200);
     const cat = JSON.parse(resultado(pedidos[1]).content);
-    assert.deepEqual(cat.modulos.map((m) => m.id).sort(), ['abastecimento', 'estoque']);
+    assert.deepEqual(cat.modulos.map((m) => m.id).sort(), ['abastecimento', 'estoque', 'financeiro', 'rebanho']);
+    assert.ok(cat.modulos.find((m) => m.id === 'rebanho').operacoes.some((o) => o.id === 'rebanho.pesagem.confirmar' && o.pelo_chat === 'preparar_lancamento'));
+    assert.ok(cat.modulos.find((m) => m.id === 'financeiro').operacoes.some((o) => o.id === 'financeiro.criar' && o.pelo_chat === 'preparar_lancamento'));
     assert.ok(cat.modulos.find((m) => m.id === 'estoque').operacoes.some((o) => o.id === 'estoque.saldo.consultar' && o.pelo_chat === 'consultar'));
     assert.ok(cat.modulos.find((m) => m.id === 'estoque').operacoes.some((o) => o.id === 'estoque.entrada.confirmar' && o.pelo_chat === 'preparar_lancamento'));
     const ev = JSON.parse(resultado(pedidos[2]).content);

@@ -22,7 +22,7 @@ import { getPrismaClient } from '../../database/prismaClient.js';
 import { exigirAuthContext } from './authContext.js';
 import {
   TELAS, porQualquer, porTela, porTodas, apenasAdminTenant, autorizar, telaPermite, acessoTotal,
-  carregarAutorizacao, somenteCampos, acaoNaoPermitida, adminOuIsAdmin,
+  carregarAutorizacao, somenteCampos, acaoNaoPermitida, adminOuIsAdmin, porMapa, chaveMapaDoTipo,
 } from './autorizacaoTela.js';
 
 const T = TELAS;
@@ -331,6 +331,14 @@ export const GUARDAS = Object.freeze({
   // ATIVIDADES-C — Processos na área: mesmo padrão dos Modelos de processo; cancelar usa o editar da tela.
   processoArea: cadastro(T.PROCESSOS_AREA),
   // ATIVIDADES-G1 — lançamento avulso e o histórico: a tela própria (`pec-lancar-atividade`).
+  // D-PROD-597: os comandos do rebanho pelo Mapa Geral, agora com nome (o catálogo do MAK IA cita a guarda). Mesmas
+  // regras de antes: transferir = `mover_lotes`; manejo e baixa = a chave do TIPO do corpo (pesagem, nascimento,
+  // mudança de categoria, morte, abate); tipo sem chave = negado.
+  rebanhoComandos: {
+    transferir: porMapa('mover_lotes'),
+    manejar: porMapa((request) => chaveMapaDoTipo(request?.body?.tipo)),
+    baixar: porMapa((request) => chaveMapaDoTipo(request?.body?.tipo)),
+  },
   lancarAtividade: { ver: porTela(T.LANCAR_ATIVIDADE, 'visualizar'), criar: porTela(T.LANCAR_ATIVIDADE, 'novo'), editar: porTela(T.LANCAR_ATIVIDADE, 'editar'), excluir: porTela(T.LANCAR_ATIVIDADE, 'excluir') },
   // D-PROD-188 — Estações da fazenda: leitura também pela tela (dado por fazenda).
   estacao: { ...cadastro(T.ESTACOES), ver: porTela(T.ESTACOES, 'visualizar') },

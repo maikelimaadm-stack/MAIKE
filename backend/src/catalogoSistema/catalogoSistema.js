@@ -12,16 +12,21 @@
 
 import { GUARDAS } from '../shared/auth/guardasRotas.js';
 import {
-  ACOES, ACOES_ABASTECIMENTO_EXTRAS, ACOES_ESTOQUE_EXTRAS, TELAS, carregarAutorizacao, telaPermite,
+  ACOES, ACOES_ABASTECIMENTO_EXTRAS, ACOES_ESTOQUE_EXTRAS, ACOES_GRAVADORAS_MAPA, ACOES_LANCAMENTOS_FINANCEIROS, TELAS,
+  carregarAutorizacao, mapaPermite, telaPermite,
 } from '../shared/auth/autorizacaoTela.js';
-import { TIPOS_QUE_GRAVAM, problemasDoModulo } from './contratoCatalogo.js';
+import { TELA_MAPA, TIPOS_QUE_GRAVAM, problemasDoModulo } from './contratoCatalogo.js';
 import { MODULO_ESTOQUE } from './modulos/estoque.js';
 import { MODULO_ABASTECIMENTO } from './modulos/abastecimento.js';
+import { MODULO_FINANCEIRO } from './modulos/financeiro.js';
+import { MODULO_REBANHO } from './modulos/rebanho.js';
 
 /** Ações que uma exigência pode citar: as comuns e as extras das telas já declaradas. */
-export const ACOES_CONHECIDAS = Object.freeze([...new Set([...ACOES, ...ACOES_ESTOQUE_EXTRAS, ...ACOES_ABASTECIMENTO_EXTRAS])]);
+export const ACOES_CONHECIDAS = Object.freeze([...new Set([
+  ...ACOES, ...ACOES_ESTOQUE_EXTRAS, ...ACOES_ABASTECIMENTO_EXTRAS, ...ACOES_LANCAMENTOS_FINANCEIROS,
+])]);
 
-const REFERENCIAS = Object.freeze({ guardas: GUARDAS, telas: TELAS, acoes: ACOES_CONHECIDAS });
+const REFERENCIAS = Object.freeze({ guardas: GUARDAS, telas: TELAS, acoes: ACOES_CONHECIDAS, mapa: ACOES_GRAVADORAS_MAPA });
 
 const congelar = (v) => {
   if (v && typeof v === 'object' && !Object.isFrozen(v)) {
@@ -52,7 +57,8 @@ export const montarCatalogo = (modulos) => {
     if (ids.has(m?.id)) problemas.push(`módulo repetido: ${m?.id}`);
     ids.add(m?.id);
     for (const op of m?.operacoes ?? []) {
-      const chave = `${op?.rota?.metodo} ${op?.rota?.url}`;
+      // A mesma rota pode virar várias operações só quando cada uma fixa um corpo diferente (D-PROD-597).
+      const chave = `${op?.rota?.metodo} ${op?.rota?.url}${op?.corpo_fixo ? ` ${JSON.stringify(op.corpo_fixo)}` : ''}`;
       if (rotas.has(chave)) problemas.push(`rota declarada duas vezes: ${chave} (${rotas.get(chave)} e ${op?.id})`);
       rotas.set(chave, op?.id);
       for (const alvo of op?.alvos ?? []) if (!cadastros.has(alvo?.cadastro)) problemas.push(`${op?.id}: alvo de cadastro não declarado ${alvo?.cadastro}`);
@@ -68,7 +74,7 @@ export const montarCatalogo = (modulos) => {
 };
 
 /** Os módulos declarados. Para entrar no catálogo, um módulo novo é acrescentado aqui (e ganha os testes de contrato). */
-export const MODULOS_DECLARADOS = Object.freeze([MODULO_ESTOQUE, MODULO_ABASTECIMENTO]);
+export const MODULOS_DECLARADOS = Object.freeze([MODULO_ESTOQUE, MODULO_ABASTECIMENTO, MODULO_FINANCEIRO, MODULO_REBANHO]);
 
 export const CATALOGO = montarCatalogo(/** @type {any} */ (MODULOS_DECLARADOS));
 
@@ -87,7 +93,9 @@ export const operacaoGrava = (op) => TIPOS_QUE_GRAVAM.includes(op?.tipo);
  */
 export const operacaoPermitida = (autorizacao, operacao) =>
   Boolean(operacao?.permissao?.exige?.length) &&
-  operacao.permissao.exige.some(([tela, acao]) => Boolean(TELAS[tela]) && telaPermite(autorizacao, TELAS[tela], acao));
+  operacao.permissao.exige.some(([tela, acao]) => (tela === TELA_MAPA
+    ? mapaPermite(autorizacao, acao)
+    : Boolean(TELAS[tela]) && telaPermite(autorizacao, TELAS[tela], acao)));
 
 /** @param {string} id código fixo do tipo de cadastro (ex.: `local_estoque`) */
 export const buscarCadastro = (id, catalogo = CATALOGO) => catalogo.cadastros.find((c) => c.id === id) ?? null;
