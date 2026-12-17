@@ -1,12 +1,12 @@
 /**
- * D-PROD-567 (planejamento e atividades) — de ponta a ponta na tela do pasto: Excluir pede confirmação; "Do
- * planejamento" pela permissão da tela Planejamento; o lançamento sem recursos leva operation_id; o "hoje" é o da
+ * D-PROD-567 (planejamento e atividades) — de ponta a ponta na tela do pasto: Excluir pede confirmação; a aba
+ * "Planejadas" pela permissão da tela Planejamento; o lançamento sem recursos leva operation_id; o "hoje" é o da
  * fazenda (o calendário não passa dele); área maior que o pasto não grava; leitura com erro não vira lista vazia.
  * Serviços mockados (sem rede). Dados sintéticos.
  */
 import React from "react";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, cleanup, waitFor, within } from "@testing-library/react";
+import { render, screen, fireEvent, cleanup, waitFor, within, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const mocks = vi.hoisted(() => ({
@@ -22,6 +22,8 @@ const mocks = vi.hoisted(() => ({
   excluirAvulso: vi.fn(async () => ({})),
 }));
 
+// O "Operador responsável" já vem com quem está lançando (a sessão).
+vi.mock("@/lib/AuthContext", async (orig) => ({ ...(await orig()), useAuth: () => ({ user: { id: "u-1", nome: "Ana Lima" } }) }));
 vi.mock("@/lib/maikeConfirmar", async (orig) => ({ ...(await orig()), confirmarExclusao: mocks.confirmar }));
 vi.mock("@/hooks/useGestaoSessao", async (orig) => ({ ...(await orig()), useEmpresaRealSelecionadaId: () => mocks.empresa }));
 vi.mock("@/hooks/useDiaCivil", async (orig) => ({ ...(await orig()), useDiaCivil: (fuso) => (fuso ? mocks.hoje : "2026-12-12") }));
@@ -44,7 +46,8 @@ vi.mock("@/services/tarefaCadastroService", async (orig) => ({
     return mocks.avulsos;
   }),
   listarAreasDaFazenda: vi.fn(async () => [{ id: "a1", nome: "PASTO 1", tamanho_hectares: 20 }]),
-  listarTiposAtividade: vi.fn(async () => [{ id: "t1", nome: "ROÇADA", ativo: true, medido_em: "HA" }]),
+  // Sem máquina: o serviço em andamento tem "Lançar o que foi feito" (o lançamento com a área).
+  listarTiposAtividade: vi.fn(async () => [{ id: "t1", nome: "ROÇADA", ativo: true, medido_em: "HA", pede_maquina: false }]),
   listarDepositosParaProcesso: vi.fn(async () => []),
   listarProdutosParaProcesso: vi.fn(async () => []),
   listarMaquinasParaProcesso: vi.fn(async () => []),
@@ -83,6 +86,10 @@ const permissaoComum = (planejamento = null) =>
     ],
   });
 
+/**
+ * Pasto → pílula Atividades → o painel. Com um serviço só em andamento o painel abre direto nele: volta ao painel.
+ * @returns {Promise<HTMLElement>}
+ */
 const abrirAtividades = async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -91,12 +98,34 @@ const abrirAtividades = async () => {
     </QueryClientProvider>
   );
   fireEvent.click(await screen.findByTestId("area-pilula-atividades"));
+  await waitFor(() => {
+    if (screen.queryByTestId("atividade-tela-andamento")) return;
+    expect(screen.getByTestId("atividade-tela-quadros")).toBeTruthy();
+    expect(screen.queryByText("Lendo o planejamento…")).toBeNull();
+  });
+  // As outras leituras (lançamentos sem planejamento, máquinas) podem chegar logo depois e abrir o serviço.
+  await act(() => new Promise((r) => setTimeout(r, 30)));
+  const andamento = screen.queryByTestId("atividade-tela-andamento");
+  if (andamento) fireEvent.click(within(andamento).queryAllByRole("button", { name: "Voltar" })[0] || screen.getAllByRole("button", { name: "Voltar" })[0]);
   return screen.findByTestId("atividade-tela-quadros");
 };
 
+/** Nova atividade → a operação (um tipo só: começa direto) → o lançamento que inicia o serviço (sem recursos). */
 const abrirLancamento = async () => {
   await abrirAtividades();
-  fireEvent.click(await screen.findByTestId("atividade-quadro-tipo"));
+  fireEvent.click(await screen.findByTestId("atividade-nova"));
+  fireEvent.click(await screen.findByTestId("atividade-operacao"));
+  fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
+  return screen.findByTestId("atividade-lancar");
+};
+
+/** O serviço ROÇADA sem planejamento em andamento → "Lançar o que foi feito" → o lançamento com a área. */
+const abrirLancamentoDoServico = async () => {
+  mocks.avulsos = [AVULSA];
+  await abrirAtividades();
+  fireEvent.click(await screen.findByTestId("atividade-quadro-andamento"));
+  const tela = await screen.findByTestId("atividade-tela-andamento");
+  fireEvent.click(within(tela).getByRole("button", { name: "Lançar o que foi feito" }));
   return screen.findByTestId("atividade-lancar");
 };
 
@@ -121,8 +150,8 @@ describe("apple567 planejamento — tela do pasto", () => {
   it("item 1: Excluir pede confirmação; sem o sim, não apaga", async () => {
     mocks.avulsos = [AVULSA];
     await abrirAtividades();
-    await waitFor(() => expect(screen.getByTestId("atividade-quadro-lancadas").textContent).toMatch(/1 lançamento/));
-    fireEvent.click(screen.getByTestId("atividade-quadro-lancadas"));
+    await waitFor(() => expect(screen.getByTestId("atividade-quadro-lancadas-selo").textContent).toBe("1"));
+    fireEvent.click(screen.getByTestId("atividade-quadro-lancadas")); // a pílula Histórico abre a aba
     await screen.findByTestId("atividade-lancadas");
     fireEvent.click(screen.getByRole("radio", { name: "Sem planejamento" }));
     fireEvent.click(screen.getByTestId("atividade-lancada"));
@@ -136,20 +165,20 @@ describe("apple567 planejamento — tela do pasto", () => {
     await waitFor(() => expect(mocks.excluirAvulso).toHaveBeenCalledWith("av1"));
   });
 
-  it("item 2: sem a permissão da tela Planejamento, o grupo 'Do planejamento' não aparece", async () => {
+  it("item 2: sem a permissão da tela Planejamento, a aba 'Planejadas' não aparece", async () => {
     mocks.usuario = COMUM;
     mocks.permissao = permissaoComum();
     await abrirAtividades();
-    await screen.findAllByTestId("atividade-quadro-tipo");
-    expect(screen.queryByText("Do planejamento")).toBeNull();
+    await screen.findByTestId("atividade-nova");
+    expect(screen.queryByRole("tab", { name: /^Planejadas/ })).toBeNull();
     expect(screen.queryByTestId("atividade-quadro-etapa")).toBeNull();
   });
 
-  it("item 2: com 'novo' na tela Planejamento, o grupo aparece", async () => {
+  it("item 2: com 'novo' na tela Planejamento, a aba aparece com a etapa", async () => {
     mocks.usuario = COMUM;
     mocks.permissao = permissaoComum({ novo: true, editar: false, excluir: false });
     await abrirAtividades();
-    expect(await screen.findByText("Do planejamento")).toBeTruthy();
+    fireEvent.click(await screen.findByRole("tab", { name: /^Planejadas/ }));
     expect(await screen.findByTestId("atividade-quadro-etapa")).toBeTruthy();
   });
 
@@ -171,7 +200,7 @@ describe("apple567 planejamento — tela do pasto", () => {
   });
 
   it("item 8: área maior que o pasto não grava (a mesma regra do servidor)", async () => {
-    await abrirLancamento();
+    await abrirLancamentoDoServico();
     const campo = screen.getByTestId("atividade-area");
     fireEvent.change(campo, { target: { value: "25" } });
     confirmar("Lançar");
@@ -184,11 +213,11 @@ describe("apple567 planejamento — tela do pasto", () => {
     await abrirAtividades();
     const erro = await screen.findByTestId("atividade-erro-leitura");
     expect(erro.textContent).toMatch(/Não deu para ler as atividades/);
-    expect(screen.getByTestId("atividade-quadro-lancadas").textContent).toMatch(/Não deu para ler/);
+    expect(screen.queryByTestId("atividade-quadro-lancadas-selo")).toBeNull(); // não leu: sem número no Histórico
     mocks.falharAvulsos = false;
     mocks.avulsos = [AVULSA];
     fireEvent.click(screen.getByTestId("atividade-erro-leitura-tentar"));
     await waitFor(() => expect(screen.queryByTestId("atividade-erro-leitura")).toBeNull());
-    await waitFor(() => expect(screen.getByTestId("atividade-quadro-lancadas").textContent).toMatch(/1 lançamento/));
+    await waitFor(() => expect(screen.getByTestId("atividade-quadro-lancadas-selo").textContent).toBe("1"));
   });
 });

@@ -68,3 +68,16 @@ export {
   LIMITES_DO_COMENTARIO,
   comAcoesDoAparelho,
 } from './tarefasApi.js';
+
+// D-PROD-614: máquinas do serviço, diário da máquina e serviços concluídos (servidor da D-PROD-608).
+export {
+  listarMaquinasDoServico,
+  escalarMaquina,
+  editarMaquinaDoServico,
+  listarDiarioDasMaquinas,
+  lancarDiaDaMaquina,
+  fecharDeslocamento,
+  listarServicosConcluidos,
+  concluirServico,
+  novoOperationIdDoDiario,
+} from './maquinasServicoNativePort.js';

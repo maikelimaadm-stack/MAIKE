@@ -57,6 +57,8 @@ vi.mock("@/services/sessionService", async (orig) => ({
   carregarPermissaoEfetiva: vi.fn(async () => null),
 }));
 vi.mock("@/hooks/useGestaoSessao", () => ({ useEmpresaRealSelecionadaId: () => "emp-1" }));
+// A tela cheia do lançamento lê quem está lançando (o "Operador responsável" já vem com a sessão).
+vi.mock("@/lib/AuthContext", async (orig) => ({ ...(await orig()), useAuth: () => ({ user: { id: "u-1", nome: "Ana Lima" } }) }));
 
 import FormularioProcessoArea from "@/components/processos-area/FormularioProcessoArea";
 import DialogoCancelarProcesso from "@/components/processos-area/DialogoCancelarProcesso";

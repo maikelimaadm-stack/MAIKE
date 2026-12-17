@@ -1,0 +1,185 @@
+/**
+ * Porta nativa das MÁQUINAS DO SERVIÇO (o serviço em andamento num pasto): as máquinas colocadas no serviço, o diário
+ * de cada uma (dia, deslocamento, troca de implemento, insumos, abastecimento, manutenção) e a conclusão do serviço.
+ *
+ * - GET   /processos-area/maquinas-servico?empresa_id=…      as máquinas no serviço
+ * - POST  /processos-area/maquinas-servico                   colocar a máquina no serviço
+ * - PATCH /processos-area/maquinas-servico/:id               trocar implemento/operador, ou tirar (`ativo: false`)
+ * - GET   /processos-area/diario-maquina?empresa_id=…        o diário das máquinas
+ * - POST  /processos-area/diario-maquina                     um registro do diário (idempotente por `operation_id`)
+ * - PATCH /processos-area/diario-maquina/:id                 fechar o deslocamento aberto (`hora_fim`)
+ * - GET   /processos-area/servicos-concluidos?empresa_id=…   os serviços concluídos
+ * - POST  /processos-area/servicos-concluidos                concluir o serviço
+ *
+ * Só com internet: sem fila. A fazenda vai na query das leituras; nas escritas o servidor tira a fazenda da máquina
+ * do serviço (ou do serviço), nunca do corpo. Os corpos levam só o que o servidor aceita (`additionalProperties:
+ * false`) e os decimais vão como TEXTO com ponto ("2.5"): número do JSON é recusado.
+ */
+
+import { nativeRequest } from '../_core/nativeHttpClient.js';
+
+const RESOURCE = 'MaquinaDoServico';
+const MAQUINAS = '/processos-area/maquinas-servico';
+const DIARIO = '/processos-area/diario-maquina';
+const CONCLUIDOS = '/processos-area/servicos-concluidos';
+
+/** @param {string} operation */
+const ctx = (operation) => ({ operation, resource: RESOURCE });
+
+/** A leitura da fazenda: `?empresa_id=…`. @param {string} caminho @param {unknown} empresaId */
+const daFazenda = (caminho, empresaId) => `${caminho}?${new URLSearchParams({ empresa_id: String(empresaId) })}`;
+
+/**
+ * "2,5" ou 2.5 → "2.5" (texto decimal com ponto, como o servidor aceita). Vazio → `null`.
+ * @param {unknown} valor @returns {string|null}
+ */
+export const decimalDeEnvio = (valor) => {
+  const texto = String(valor ?? '').trim();
+  if (!texto) return null;
+  return texto.includes(',') ? texto.replace(/\./g, '').replace(',', '.') : texto;
+};
+
+/** Texto em MAIÚSCULAS, sem espaço nas pontas; vazio (ou não texto) → `null`. @param {unknown} valor @returns {string|null} */
+export const textoDeEnvio = (valor) => (typeof valor === 'string' && valor.trim() ? valor.trim().toUpperCase() : null);
+
+/** Id em texto, ou `null` sem id. @param {unknown} valor @returns {string|null} */
+const idOuNulo = (valor) => (valor === null || valor === undefined || valor === '' ? null : String(valor));
+
+/** Os campos dos registros de insumos, abastecimento e manutenção (vão só quando preenchidos). */
+export const CAMPOS_DOS_INSUMOS = Object.freeze([
+  'volume_l',
+  'litros',
+  'destino_implemento_id',
+  'motivo',
+  'origem_servico_id',
+  'produto_id',
+  'local_estoque_id',
+  'leitura',
+  'tipo_manutencao',
+  'descricao',
+  'horas_parada',
+  'custo',
+]);
+
+/** Dos campos acima, os decimais (texto com ponto). */
+const DECIMAIS_DOS_INSUMOS = new Set(['volume_l', 'litros', 'leitura', 'horas_parada', 'custo']);
+
+/**
+ * Os campos de insumos, abastecimento e manutenção que vieram preenchidos: decimais com ponto, motivo e descrição em
+ * maiúsculas, o resto em texto. `produtos` (a receita da calda ou a carga) vai só com produto e quantidade.
+ * @param {Record<string, any>} dados @returns {Record<string, any>}
+ */
+export const camposDosInsumos = (dados) => {
+  /** @type {Record<string, any>} */
+  const corpo = {};
+  for (const campo of CAMPOS_DOS_INSUMOS) {
+    const valor = dados?.[campo];
+    if (valor === undefined || valor === null || valor === '') continue;
+    if (DECIMAIS_DOS_INSUMOS.has(campo)) corpo[campo] = decimalDeEnvio(valor);
+    else if (campo === 'motivo' || campo === 'descricao') corpo[campo] = textoDeEnvio(valor);
+    else corpo[campo] = String(valor);
+  }
+  if (Array.isArray(dados?.produtos)) {
+    corpo.produtos = dados.produtos
+      .filter((/** @type {any} */ p) => p?.produto_id && decimalDeEnvio(p.quantidade))
+      .map((/** @type {any} */ p) => ({ produto_id: String(p.produto_id), quantidade: decimalDeEnvio(p.quantidade), unidade: String(p.unidade || '') }));
+  }
+  return corpo;
+};
+
+/**
+ * Corpo do POST da máquina no serviço. O pasto é nulo no serviço "Sem áreas".
+ * @param {Record<string, any>} dados
+ */
+export const corpoDaMaquina = (dados) => ({
+  servico_id: String(dados?.servico_id ?? ''),
+  area_id: idOuNulo(dados?.area_id),
+  tipo_atividade_id: String(dados?.tipo_atividade_id ?? ''),
+  bem_id: String(dados?.bem_id ?? ''),
+  implemento_bem_id: idOuNulo(dados?.implemento_bem_id),
+  operador_id: String(dados?.operador_id ?? ''),
+  operador_nome: textoDeEnvio(dados?.operador_nome),
+});
+
+/**
+ * Corpo do POST do diário: o dia (padrão), o deslocamento, a troca de implemento e os registros de insumos,
+ * abastecimento e manutenção. `operation_id` torna o envio idempotente (quem chama gera um por gravação).
+ * @param {Record<string, any>} dados
+ */
+export const corpoDoDiario = (dados) => ({
+  maquina_servico_id: String(dados?.maquina_servico_id ?? ''),
+  tipo: dados?.tipo || 'dia',
+  hora_inicio: dados?.hora_inicio || null,
+  hora_fim: dados?.hora_fim || null,
+  data: String(dados?.data ?? ''),
+  operador_id: String(dados?.operador_id ?? ''),
+  operador_nome: textoDeEnvio(dados?.operador_nome),
+  implemento_bem_id: idOuNulo(dados?.implemento_bem_id),
+  motivo_troca_implemento: textoDeEnvio(dados?.motivo_troca_implemento),
+  horimetro_inicial: decimalDeEnvio(dados?.horimetro_inicial),
+  horimetro_final: decimalDeEnvio(dados?.horimetro_final),
+  horas_deslocamento: decimalDeEnvio(dados?.horas_deslocamento),
+  area_feita: decimalDeEnvio(dados?.area_feita),
+  parou: dados?.parou === true,
+  motivo_parada: dados?.parou === true ? textoDeEnvio(dados?.motivo_parada) : null,
+  observacao: textoDeEnvio(dados?.observacao),
+  ...camposDosInsumos(dados),
+  operation_id: dados?.operation_id,
+});
+
+/**
+ * Corpo do POST da conclusão do serviço.
+ * @param {Record<string, any>} dados
+ */
+export const corpoDaConclusao = (dados) => ({
+  servico_id: String(dados?.servico_id ?? ''),
+  area_id: idOuNulo(dados?.area_id),
+  tipo_atividade_id: String(dados?.tipo_atividade_id ?? ''),
+  data: String(dados?.data ?? ''),
+  por_id: String(dados?.por_id ?? ''),
+  por_nome: textoDeEnvio(dados?.por_nome),
+  observacao: textoDeEnvio(dados?.observacao),
+});
+
+/** Um `operation_id` novo para o diário (aceito pelo servidor: letras, números, `_.:-`, de 8 a 128). */
+export const novoOperationIdDoDiario = () => `diario-${Date.now()}`;
+
+/** @param {unknown} empresaId */
+export const listarMaquinasDoServico = (empresaId) => nativeRequest(daFazenda(MAQUINAS, empresaId), { autenticado: true }, ctx('listarMaquinasDoServico'));
+
+/** @param {Record<string, any>} dados */
+export const escalarMaquina = (dados) => nativeRequest(MAQUINAS, { method: 'POST', autenticado: true, body: corpoDaMaquina(dados) }, ctx('escalarMaquina'));
+
+/**
+ * Troca o implemento ou o operador, ou tira a máquina do serviço (`{ ativo: false }`).
+ * @param {string} id @param {Record<string, any>} dados
+ */
+export const editarMaquinaDoServico = (id, dados) =>
+  nativeRequest(`${MAQUINAS}/${encodeURIComponent(id)}`, { method: 'PATCH', autenticado: true, body: dados }, ctx('editarMaquinaDoServico'));
+
+/** @param {unknown} empresaId */
+export const listarDiarioDasMaquinas = (empresaId) => nativeRequest(daFazenda(DIARIO, empresaId), { autenticado: true }, ctx('listarDiarioDasMaquinas'));
+
+/** @param {Record<string, any>} dados */
+export const lancarDiaDaMaquina = (dados) => nativeRequest(DIARIO, { method: 'POST', autenticado: true, body: corpoDoDiario(dados) }, ctx('lancarDiaDaMaquina'));
+
+/** @param {string} id @param {string} horaFim "HH:MM" */
+export const fecharDeslocamento = (id, horaFim) =>
+  nativeRequest(`${DIARIO}/${encodeURIComponent(id)}`, { method: 'PATCH', autenticado: true, body: { hora_fim: String(horaFim) } }, ctx('fecharDeslocamento'));
+
+/** @param {unknown} empresaId */
+export const listarServicosConcluidos = (empresaId) => nativeRequest(daFazenda(CONCLUIDOS, empresaId), { autenticado: true }, ctx('listarServicosConcluidos'));
+
+/** @param {Record<string, any>} dados */
+export const concluirServico = (dados) => nativeRequest(CONCLUIDOS, { method: 'POST', autenticado: true, body: corpoDaConclusao(dados) }, ctx('concluirServico'));
+
+export const maquinasServicoPort = Object.freeze({
+  listarMaquinasDoServico,
+  escalarMaquina,
+  editarMaquinaDoServico,
+  listarDiarioDasMaquinas,
+  lancarDiaDaMaquina,
+  fecharDeslocamento,
+  listarServicosConcluidos,
+  concluirServico,
+});

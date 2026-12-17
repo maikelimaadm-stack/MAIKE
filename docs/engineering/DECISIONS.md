@@ -15577,4 +15577,21 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R14/R15/R16:** só tela; site e Android recebem sem build. No app iPhone o chat segue desligado (D-PROD-230).
 - **Testes:** `tests/smoke/assistenteFlutuante.test.jsx` (modo muda, painel sem fundo e sem cabeçalho, falas antigas ocultas, última resposta com o cartão visível, Encerrar volta ao painel).
 
-<!-- Próxima decisão: D-PROD-614 -->
+## D-PROD-614 — Atividades no modelo aprovado: lançar, painel do pasto e máquinas do serviço
+
+**Data:** 2026-12-17 · **Tipo:** só tela (front), sem migração e sem rota nova · **Base:** D-PROD-594, D-PROD-608, D-PROD-610
+
+> **Numeração:** a `main` (`1e23b94`) indica `Próxima decisão: D-PROD-614`, que é esta (a D-PROD-613 ficou com a PR #710, mergeada antes). O marcador passa a D-PROD-615.
+
+- **Contexto:** o dono aprovou o desenho das telas de atividades num build do próprio app. A `main` ainda mostrava parte das atividades no modelo antigo e não tinha as telas das máquinas do serviço, cujo servidor entrou na D-PROD-608/610.
+- **Decisão:**
+  - "Lançar atividade": cartão "Operador responsável" (obrigatório; quem lança vem marcado), pasto fixo quando aberto pelo pasto, "O que esta máquina fez" (operador, serviço e área feita) em cada máquina, "Adicionar outra máquina", "Onde foi feita" numa folha só com pesquisa e "Pronto (n)". O corpo do lançamento leva `operador_id`/`operador_nome` e, por máquina, `operador_id`, `operador_nome`, `servico_tipo_id`, `servico_nome` e `area_feita` (texto com ponto). Quem lança, sem cadastro de funcionário, não vai como operador (o servidor só aceita funcionário).
+  - Painel de atividades do pasto: abas Resumo / Em andamento / Planejadas / Histórico; "Nova atividade" em duas perguntas (operação e serviço); serviço já aberto no pasto abre em vez de duplicar; com um serviço só em andamento, o painel abre nele (depois de ler planejamento, avulsos e máquinas).
+  - Máquinas do serviço (pasta `src/components/lancar-atividade/maquinas-servico/`): adicionar máquina com operador e implemento, lançamentos da máquina (dia, deslocamento, troca de implemento, parada, abastecimento, manutenção, insumos com calda ou carga, sobra e destino), tirar a máquina e concluir o serviço. Porta nova `src/apis/tarefas/maquinasServicoNativePort.js`, exposta pelo módulo Tarefas e por `src/services/maquinasServicoService.js`; o diário vai com `operation_id`.
+  - Lista de atividades do mapa: "Meus serviços" / "Ver todos" e os lançamentos.
+  - CSS das telas em `src/styles/atividades-artefato.css`, antes do `ds-legado.css`.
+- **Diferenças do desenho aprovado, de propósito:** listas de depósito só com depósitos que têm o produto (regra do dono); números já preenchidos sem separador de milhar (o desenho lia "1.200" como 1,2); campos vazios vão `null`; a cor do mapa fica a atual da `main` (PR #694).
+- **R13:** nenhum nome de outro aplicativo. **R14/R15/R16:** o mesmo desenho no site, no Android e no iPhone, pelos helpers de `src/lib/nativo/*`. **R17:** ícones só de `iconesDoSistema.js`. No app do iPhone as telas vêm dentro do app: aparecem lá com um build novo.
+- **Testes:** novos `lancarAtividadeMaquinasDoServico`, `maquinasServicoPorta`, `maquinasServicoTelas`, `atividadesDoPastoServicos`, `atividadesDoPastoPainel`; atualizados para o desenho novo `atividadesModeloBase1`, `lancarAtividadeVisualD540`, `atividadesSemAreasVisualD561`, `apple567PlanejamentoTela`, `apple568Planejamento`, `mapaFocoBarraV12`, `processosArea`. Nenhum teste apagado ou pulado.
+
+<!-- Próxima decisão: D-PROD-615 -->

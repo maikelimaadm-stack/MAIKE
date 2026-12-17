@@ -1,35 +1,105 @@
 import React, { useMemo, useState } from "react";
-import { CalendarCheck, History, Sprout } from "lucide-react";
+import { useIsFetching } from "@tanstack/react-query";
 import "@/styles/lancar-atividade.css";
-import AcoesDoLote from "@/components/mapa/AcoesDoLote";
+import { useAuth } from "@/lib/AuthContext";
+import { ICONE_DA_ACAO, ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
+import { notifySuccess } from "@/lib/maikeNotify";
 import CascaDetalhe from "@/components/mapa/detalhes-lote/CascaDetalhe";
-import { RodapeBotoes } from "@/components/mapa/detalhes-lote/blocos";
+import { Abas, Cartao, Celula, Chip, Grade, Kpis, RodapeBotoes, RodapePilulas, SecaoDetalhe } from "@/components/mapa/detalhes-lote/blocos";
 import { Nota } from "@/components/lotes/LancLotePadrao";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { hojeNoFuso } from "@/lib/diaCivil";
 import { historicoDeLancamentos, pendentesDoPasto } from "@/domain/atividades/lancarAtividadeLogica";
 import { lancamentoDeEdicao, lancamentoDoPlanejamento, lancamentoSemPlanejamento } from "@/components/lancar-atividade/montarLancamento";
+import { RAIZ_ATIVIDADES } from "@/components/lancar-atividade/useLancarAtividadeDados";
 import { permissoesDoLancamento, usePermissoesDeAtividade } from "@/components/lancar-atividade/useEstoqueDaAtividade";
 import ErroDeLeitura from "@/components/lancar-atividade/ErroDeLeitura";
 import { confirmarExclusao } from "@/lib/maikeConfirmar";
 import TelaLancarAtividade from "@/components/lancar-atividade/TelaLancarAtividade";
 import ListaDeLancadas, { DetalheDaLancada } from "@/components/lancar-atividade/ListaDeLancadas";
-import { FILTROS_ORIGEM, diaBr, etapaComecada, fraseDaEtapa, fraseDoTipo, nomeDaEtapa, tiposEmOrdem } from "@/components/lancar-atividade/regrasDaTela";
+import { FILTROS_ORIGEM, diaBr, etapaComecada, fraseDaEtapa, nomeDaEtapa, tiposEmOrdem } from "@/components/lancar-atividade/regrasDaTela";
+import {
+  PCT_DE_CHEGOU,
+  custoDasLancadas,
+  descansoDoPasto,
+  detalheDoTipo,
+  diasSemAtividade,
+  gruposDaPesquisa,
+  nomeDoGrupo,
+  numeroComCasas,
+  operadorDaLancada,
+  semAcento,
+  servicosSemPlanejamentoEmAndamento,
+  tiposPorGrupo,
+  unidadeCurta,
+} from "@/components/lancar-atividade/servicosDoPasto";
+import {
+  MaquinasEmAndamento,
+  TelaAbastecimento,
+  TelaAdicionarMaquina,
+  TelaConcluirServico,
+  TelaDeslocamento,
+  TelaDiaLancado,
+  TelaInsumos,
+  TelaLancarDia,
+  TelaManutencao,
+  TelaMaquinaDoServico,
+  TelaTrocarImplemento,
+  areaFeita,
+  deslocamentoAberto,
+  novoOperationIdDoDiario,
+  opcoesDoServico,
+  saldoDoTanque,
+  useMaquinasDoServico,
+} from "@/components/lancar-atividade/maquinas-servico";
+import { DadoDoResumo, ResumoDoServico } from "@/components/lancar-atividade/maquinas-servico/pecas";
+
+// R17: os ícones de ação, de controle e das atividades vêm da biblioteca única.
+const Mais = ICONE_DA_ACAO.novo.web;
+const Seta = ICONE_DO_CONTROLE.seguinte.web;
+const IconeDaEtapa = ICONE_DA_ACAO.etapaPlanejada.web;
+const IconeDoHistorico = ICONE_DA_ACAO.historico.web;
+const IconeDaAtividade = ICONE_DA_ACAO.atividadeLancada.web;
+
+/** O vermelho dos "Dias sem atividade" depois de 90 dias. */
+const COR_DE_PERIGO = "var(--ds-perigo, #d93025)";
 
 /**
- * D-PROD-540 — as Atividades de UM pasto (desenho aprovado), empilhadas nos Detalhes da Área (e na tela Atividades
- * do menu, depois de escolher o pasto): os quadros no modelo dos Manejos do lote (`AcoesDoLote`) em três grupos —
- * "Do planejamento" (as etapas do pasto, pela data; frase em vermelho quando atrasada; Iniciar ou Continuar), "Nova
- * atividade" (os tipos ativos em ordem alfabética, cada um com a frase curta; abre o lançamento com o tipo e o pasto)
- * e "Histórico › Lançadas" (a lista do pasto, com o filtro). O lançamento abre por cima, em tela cheia.
- *
- * @param {{ area: { id: string|number, nome?: string }, dados: any, fazenda: string, onSair: (() => void) | null, animInicial?: "empurrar" | null }} props
+ * @typedef {"quadros" | "lancadas" | "nova" | "nova-servico" | { andamento: string } | { lancada: any }} TelaDoPasto
+ * @typedef {"fechada" | "aberta" | "auto" | "concluir" | { maquina: string|number, dia?: string|number, acao?: string, lancarDia?: boolean }} PainelDasMaquinas
  */
-export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animInicial = "empurrar" }) {
+
+/**
+ * As Atividades de UM pasto (modelo aprovado), empilhadas nos Detalhes da Área, na aba Atividades do Mapa Geral e na
+ * lista de atividades:
+ *  - o painel do pasto: o nome do pasto no topo, as abas Resumo · Em andamento · Planejadas · Histórico (com os
+ *    números) e as pílulas "Nova atividade" e "Histórico". O Resumo traz os números (em andamento, planejadas,
+ *    lançadas no ano, dias sem atividade), o descanso do pasto, a última atividade, o que está em andamento e o custo
+ *    do ano (total e por hectare);
+ *  - "Nova atividade": "O que foi feito?" (a operação, com pesquisa) e "Qual serviço?" (o tipo). Se o serviço já
+ *    está aberto no pasto, abre ele em vez de começar outro;
+ *  - o serviço em andamento: a situação, o progresso no tamanho do pasto, os dados (início, último lançamento,
+ *    feito, custo, perdas de calda), as máquinas do serviço (cada uma abre o diário dela) e o rodapé "Adicionar
+ *    máquina" / "Lançar o que foi feito" e "Concluir". O tipo que não pede máquina mostra os lançamentos.
+ * Só um serviço em andamento: o painel já abre nele. O lançamento abre por cima, em tela cheia.
+ *
+ * @param {{ area: { id: string|number, nome?: string, setor_nome?: string, tamanho_hectares?: number, tipo_cultura?: string }, dados: any, fazenda: string, onSair: (() => void) | null, animInicial?: "empurrar" | null, servicoInicial?: string | null }} props
+ */
+export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animInicial = "empurrar", servicoInicial = null }) {
   const permissoes = usePermissoesDeAtividade();
-  const [tela, setTela] = useState(/** @type {"quadros" | "lancadas" | { lancada: any }} */ ("quadros"));
+  const [tela, setTela] = useState(/** @type {TelaDoPasto} */ (servicoInicial ? { andamento: servicoInicial } : "quadros"));
+  const [voltarDaLancada, setVoltarDaLancada] = useState(/** @type {TelaDoPasto} */ ("lancadas"));
+  const [aba, setAba] = useState("resumo");
+  const [escolha, setEscolha] = useState(/** @type {{ grupo: string|null, tipo: string|null, busca: string }} */ ({ grupo: null, tipo: null, busca: "" }));
   const [anim, setAnim] = useState(/** @type {"empurrar" | "voltar" | null} */ (animInicial));
   const [lancamento, setLancamento] = useState(/** @type {any} */ (null));
+  const { user: usuario } = useAuth();
+  const servico = useMaquinasDoServico(fazenda);
+  const [painel, setPainel] = useState(/** @type {PainelDasMaquinas} */ ("fechada"));
+  const [erro, setErro] = useState(/** @type {string|null} */ (null));
+  const [jaDecidiuAbertura, setJaDecidiuAbertura] = useState(false);
+  // Os lançamentos sem planejamento chegam numa leitura à parte: o painel só decide abrir direto no serviço depois dela.
+  const lendoAvulsos = useIsFetching({ queryKey: [RAIZ_ATIVIDADES, "avulsos", fazenda] }) > 0;
   const [filtro, setFiltro] = useState("todas");
   // D-PROD-567: o "hoje" da fazenda (o do servidor), não o do aparelho.
   const hoje = dados.hoje || hojeNoFuso(null) || "";
@@ -41,14 +111,32 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
   );
   const pendentes = pendentesDoPasto(dados.grupos, areaId);
   const etapas = [...pendentes.atrasadas, ...pendentes.hoje, ...pendentes.proximas];
-  const ir = (/** @type {"quadros" | "lancadas" | { lancada: any }} */ t, /** @type {"empurrar" | "voltar"} */ a) => {
+  const ir = (/** @type {TelaDoPasto} */ t, /** @type {"empurrar" | "voltar"} */ a) => {
     setAnim(a);
     setTela(t);
   };
   const nome = area.nome || "";
-  const lancamentoAberto = lancamento ? <TelaLancarAtividade lancamento={lancamento} dados={dados} fazenda={fazenda} onFechar={() => setLancamento(null)} /> : null;
+  const setor = String(area.setor_nome || (dados.areas || []).find((/** @type {any} */ a) => String(a.id) === areaId)?.setor_nome || "");
 
-  if (tela !== "quadros" && typeof tela === "object") {
+  const lancamentoAberto = lancamento ? (
+    <TelaLancarAtividade
+      lancamento={lancamento}
+      dados={dados}
+      fazenda={fazenda}
+      onFechar={() => setLancamento(null)}
+      onGravado={() => {
+        // Da "Nova atividade": o serviço começado abre (e pede a máquina); senão, volta ao painel do pasto.
+        if (tela === "nova" || tela === "nova-servico") {
+          const tipoId = String(lancamento?.tipoId || "");
+          setPainel(lancamento?.iniciar ? "auto" : "fechada");
+          setAnim("empurrar");
+          setTela(lancamento?.iniciar && tipoId ? { andamento: tipoId } : "quadros");
+        }
+      }}
+    />
+  ) : null;
+
+  if (typeof tela === "object" && "lancada" in tela && tela.lancada) {
     return (
       <>
         <TelaDaLancada
@@ -56,7 +144,7 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
           dados={dados}
           sub={nome}
           anim={anim}
-          onVoltar={() => ir("lancadas", "voltar")}
+          onVoltar={() => ir(voltarDaLancada, "voltar")}
           onEditar={(item) => {
             setLancamento(lancamentoDeEdicao(item, dados.tipos, hoje));
             ir("lancadas", "voltar");
@@ -78,59 +166,793 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
     );
   }
 
-  const grupos = [];
-  // D-PROD-567: o lançamento do planejamento é guardado no servidor pela tela Planejamento (`pec-processos`).
-  if (permissoes.planejamento.lancar && etapas.length) {
-    grupos.push({
-      titulo: "Do planejamento",
-      manterOrdem: true,
-      itens: etapas.map((i) => {
-        const f = fraseDaEtapa(i, hoje);
-        return {
-          chave: i.chave,
-          nome: nomeDaEtapa(i.etapa),
-          rotulo: `${etapaComecada(i.etapa) ? "Continuar" : "Iniciar"} ${nomeDaEtapa(i.etapa)}`,
-          frase: `${etapaComecada(i.etapa) ? "Continuar" : "Iniciar"} · ${f.texto}`,
-          fraseAlerta: f.atrasada,
-          Icone: CalendarCheck,
-          onClick: () => setLancamento(lancamentoDoPlanejamento(i, hoje)),
-          testId: "atividade-quadro-etapa",
-        };
-      }),
-    });
-  }
-  if (permissoes.lancar) {
-    grupos.push({
-      titulo: "Nova atividade",
-      itens: tiposEmOrdem(dados.tipos).map((t) => ({
-        chave: String(t.id),
-        nome: String(t.nome || "").toUpperCase(),
-        frase: fraseDoTipo(t),
-        Icone: Sprout,
-        onClick: () => setLancamento(lancamentoSemPlanejamento({ area: { id: areaId, nome, tamanho_hectares: /** @type {any} */ (area).tamanho_hectares }, tipo: t }, dados.avulsos, hoje)),
-        testId: "atividade-quadro-tipo",
-      })),
-    });
-  }
-  grupos.push({
-    titulo: "Histórico",
-    itens: [
-      {
-        nome: "Lançadas",
-        frase: lancadas.length ? `${lancadas.length} ${lancadas.length === 1 ? "lançamento" : "lançamentos"}` : dados.falhouLancadas ? "Não deu para ler" : "Nada lançado ainda",
-        Icone: History,
-        onClick: () => ir("lancadas", "empurrar"),
-        testId: "atividade-quadro-lancadas",
-      },
-    ],
+  // As etapas do planejamento: as já começadas estão em andamento; as outras, planejadas.
+  const etapasEmAndamento = permissoes.planejamento.lancar ? etapas.filter((i) => etapaComecada(i.etapa)) : [];
+  const etapasPlanejadas = permissoes.planejamento.lancar ? etapas.filter((i) => !etapaComecada(i.etapa)) : [];
+  const tamanho =
+    Number(area.tamanho_hectares) ||
+    (dados.areas || []).map((/** @type {any} */ a) => (String(a.id) === areaId ? Number(a.tamanho_hectares) : 0)).find(Boolean) ||
+    null;
+  const tipoPorId = (/** @type {unknown} */ id) => (dados.tipos || []).find((/** @type {any} */ t) => String(t.id) === String(id)) || null;
+
+  /** Os serviços sem planejamento em andamento (o tipo, o nome e as lançadas de cada um). */
+  const semPlanejamento = servicosSemPlanejamentoEmAndamento(dados.avulsos, areaId, tamanho, hoje).map((s) => {
+    const tipo = tipoPorId(s.tipoId);
+    return {
+      ...s,
+      tipo,
+      planejado: false,
+      servicoId: "",
+      nome: String(tipo?.nome || s.tipoNome || "Atividade").toUpperCase(),
+      itens: lancadas.filter((l) => l.origem === "avulsa" && s.ids.includes(String(l.id))),
+    };
   });
+  /** As etapas começadas como serviços (o alvo é a área trabalhada do planejamento ou o pasto). */
+  const doPlanejamento = etapasEmAndamento.map((i) => {
+    const itens = lancadas.filter((l) => l.origem === "planejamento" && String(l.etapa?.id) === String(i.etapa.id));
+    const total = Math.round(itens.reduce((s, l) => s + (Number(l.quantidade) || 0), 0) * 100) / 100;
+    const ultimo = [...itens].sort((x, y) => (String(x.data) < String(y.data) ? 1 : -1))[0] || null;
+    const alvo = Number(i.processo?.area_trabalhada_ha) || tamanho || 0;
+    return {
+      tipoId: `etapa:${i.etapa.id}`,
+      servicoId: `etapa:${i.etapa.id}`,
+      planejado: true,
+      frase: fraseDaEtapa(i, hoje),
+      item: i,
+      tipo: tipoPorId(i.etapa.tipo_atividade_id),
+      nome: nomeDaEtapa(i.etapa),
+      itens,
+      total,
+      alvo,
+      pct: alvo ? Math.round((total / alvo) * 100) : 0,
+      ultimo: ultimo ? { ...ultimo, medido_em: ultimo.medido_em || i.etapa.medido_em } : { medido_em: i.etapa.medido_em || "HA" },
+      ids: /** @type {string[]} */ ([]),
+    };
+  });
+
+  /** A área feita pelas máquinas do serviço (o diário) e os dias lançados nele. @param {string} servicoId */
+  const doDiario = (servicoId) => {
+    const maquinas = new Set(servico.escala.filter((/** @type {any} */ m) => String(m.servico_id) === servicoId).map((/** @type {any} */ m) => String(m.id)));
+    const registros = servico.diario.filter((/** @type {any} */ r) => maquinas.has(String(r.maquina_servico_id)));
+    return {
+      area: registros.reduce((/** @type {number} */ s, /** @type {any} */ r) => s + areaFeita(r), 0),
+      datas: registros.map((/** @type {any} */ r) => String(r.data || "").slice(0, 10)).filter(Boolean),
+    };
+  };
+  /** O serviço com o que as máquinas fizeram somado. @param {any} s */
+  const comDiario = (s) => {
+    const servicoId = String(s.servicoId || s.ids[s.ids.length - 1] || "");
+    const diario = doDiario(servicoId);
+    const total = Math.round((s.total + diario.area) * 100) / 100;
+    return { ...s, servicoId, total, pct: s.alvo ? Math.round((total / s.alvo) * 100) : 0, datasDiario: diario.datas };
+  };
+  const concluidos = new Map(servico.conclusoes.map((/** @type {any} */ c) => [String(c.servico_id), c]));
+  const naoConcluido = (/** @type {any} */ s) => !concluidos.has(s.servicoId);
+  const servicosSemPlanejamento = semPlanejamento.map(comDiario).filter(naoConcluido);
+  const servicosDoPlanejamento = doPlanejamento.map(comDiario).filter(naoConcluido);
+  /** @type {any[]} */
+  const servicos = [...servicosDoPlanejamento, ...servicosSemPlanejamento];
+
+  // Um serviço só em andamento: o painel abre direto nele (uma vez, depois de ler o planejamento, os lançamentos sem
+  // planejamento e as máquinas dos serviços).
+  if (!jaDecidiuAbertura && tela === "quadros" && !dados.carregandoProcessos && !lendoAvulsos && !servico.carregando) {
+    setJaDecidiuAbertura(true);
+    if (servicos.length === 1 && animInicial) {
+      setAnim("empurrar");
+      setPainel("fechada");
+      setTela({ andamento: servicos[0].tipoId });
+    }
+  }
+
+  const descanso = descansoDoPasto(
+    [
+      ...lancadas,
+      ...servico.conclusoes
+        .filter((/** @type {any} */ c) => String(c.area_id) === areaId)
+        .map((/** @type {any} */ c) => ({ tipo_id: c.tipo_atividade_id, data: c.data, quantidade: 1 })),
+    ],
+    dados.tipos,
+    hoje,
+  );
+
+  /** "ROÇADA · PASTO 2" do serviço (para dizer onde a máquina está em uso). @param {unknown} servicoId */
+  const nomeDoServico = (servicoId) => {
+    const id = String(servicoId || "");
+    if (id.startsWith("etapa:")) {
+      for (const p of dados.processos || []) {
+        for (const e of p.etapas || []) if (`etapa:${e.id}` === id) return `${String(e.tipo_atividade_nome || "").toUpperCase()} · ${p.area_nome || ""}`;
+      }
+      return "outro serviço";
+    }
+    const avulso = (dados.avulsos || []).find((/** @type {any} */ a) => String(a.id) === id);
+    return avulso ? `${String(avulso.tipo_atividade_nome || "").toUpperCase()} · ${avulso.area_nome || ""}` : "outro serviço";
+  };
+  /** O lançamento sem planejamento do tipo, no pasto (travado). @param {any} tipo */
+  const lancamentoDoTipo = (tipo) =>
+    lancamentoSemPlanejamento({ area: { id: areaId, nome, tamanho_hectares: area.tamanho_hectares }, tipo, pastoFixo: true }, dados.avulsos, hoje);
+
+  if (typeof tela === "object" && "andamento" in tela && tela.andamento) {
+    const atual = servicos.find((s) => s.tipoId === tela.andamento) || null;
+    if (atual) {
+      return (
+        <ServicoEmAndamento
+          atual={atual}
+          areaId={areaId}
+          nome={nome}
+          setor={setor}
+          dados={dados}
+          hoje={hoje}
+          usuario={usuario}
+          servico={servico}
+          podeLancar={permissoes.lancar}
+          painel={painel}
+          setPainel={setPainel}
+          erro={erro}
+          setErro={setErro}
+          anim={anim}
+          concluidos={concluidos}
+          nomeDoServico={nomeDoServico}
+          onLancar={setLancamento}
+          lancamentoDoTipo={lancamentoDoTipo}
+          onVoltar={() => ir("quadros", "voltar")}
+          onAbrirLancada={(item) => {
+            setVoltarDaLancada({ andamento: atual.tipoId });
+            ir({ lancada: item }, "empurrar");
+          }}
+          lancamentoAberto={lancamentoAberto}
+        />
+      );
+    }
+  }
+
+  if (tela === "nova" || tela === "nova-servico") {
+    const grupos = tiposPorGrupo(tiposEmOrdem(dados.tipos), area.tipo_cultura);
+    const busca = semAcento(escolha.busca).trim();
+    const servicoDoTipo = (/** @type {any} */ tipo) => servicos.find((s) => String(s.tipo?.id || s.tipoId) === String(tipo.id));
+    /** Começa o serviço do tipo, ou abre o que já está aberto no pasto. @param {any} tipo */
+    const comecar = (tipo) => {
+      const aberto = servicoDoTipo(tipo);
+      if (aberto) {
+        notifySuccess("Já está em andamento", "Este serviço já está aberto neste pasto: abrindo ele.");
+        setPainel("fechada");
+        ir({ andamento: aberto.tipoId }, "empurrar");
+        return;
+      }
+      setLancamento({ ...lancamentoDoTipo(tipo), iniciar: true });
+    };
+
+    if (tela === "nova") {
+      const lista = gruposDaPesquisa(grupos, busca);
+      const confirmar = () => {
+        const tipos = grupos.get(String(escolha.grupo)) || [];
+        if (tipos.length === 1) {
+          comecar(tipos[0]);
+          return;
+        }
+        setEscolha((e) => ({ ...e, tipo: null, busca: "" }));
+        ir("nova-servico", "empurrar");
+      };
+      return (
+        <>
+          <CascaDetalhe
+            titulo="Nova atividade"
+            sub={nome}
+            onVoltar={() => ir("quadros", "voltar")}
+            chaveTela="nova"
+            anim={anim}
+            rodape={<RodapeBotoes itens={[{ chave: "confirmar", rotulo: "Confirmar", tom: "verde", desabilitado: !escolha.grupo || !grupos.has(String(escolha.grupo)), onClick: confirmar }]} />}
+            data-testid="atividade-tela-nova"
+          >
+            <div className="mk-atp">
+              <div className="mk-atp__pergunta">O que foi feito?</div>
+              <input
+                className="mk-atp__busca"
+                type="search"
+                placeholder="Pesquisar"
+                value={escolha.busca}
+                onChange={(e) => setEscolha((x) => ({ ...x, busca: e.target.value }))}
+                aria-label="Buscar operação"
+              />
+              {lista.length ? (
+                <div className="mk-atp__lista" role="radiogroup" aria-label="Operação">
+                  {lista.map(([grupo, tipos]) => (
+                    <button
+                      key={grupo}
+                      type="button"
+                      role="radio"
+                      aria-checked={escolha.grupo === grupo}
+                      className="mk-atp__linha mk-atp__opcao"
+                      onClick={() => setEscolha((x) => ({ ...x, grupo }))}
+                      data-testid="atividade-operacao"
+                    >
+                      <span className="mk-atp__radio" aria-hidden />
+                      <span className="mk-atp__linha-txt">
+                        <strong>{nomeDoGrupo(grupo)}</strong>
+                        <small>
+                          {tipos
+                            .slice(0, 3)
+                            .map((t) => String(t.nome).toLowerCase())
+                            .join(", ")}
+                          {tipos.length > 3 ? "…" : ""}
+                        </small>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="mk-atp__vazio">Nada encontrado.</div>
+              )}
+            </div>
+          </CascaDetalhe>
+          {lancamentoAberto}
+        </>
+      );
+    }
+
+    const tiposDoGrupo = (grupos.get(String(escolha.grupo)) || []).filter((t) => !busca || semAcento(t.nome).includes(busca));
+    const escolhido = tiposDoGrupo.find((t) => String(t.id) === escolha.tipo) || null;
+    return (
+      <>
+        <CascaDetalhe
+          titulo={nomeDoGrupo(String(escolha.grupo || "Nova atividade"))}
+          sub={nome}
+          onVoltar={() => {
+            setEscolha((x) => ({ ...x, busca: "" }));
+            ir("nova", "voltar");
+          }}
+          chaveTela="nova-servico"
+          anim={anim}
+          rodape={<RodapeBotoes itens={[{ chave: "confirmar", rotulo: "Confirmar", tom: "verde", desabilitado: !escolhido, onClick: () => (escolhido ? comecar(escolhido) : null) }]} />}
+          data-testid="atividade-tela-servico"
+        >
+          <div className="mk-atp">
+            <div className="mk-atp__pergunta">Qual serviço?</div>
+            <div className="mk-atp__lista" role="radiogroup" aria-label="Serviço">
+              {tiposDoGrupo.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={escolha.tipo === String(t.id)}
+                  className="mk-atp__linha mk-atp__opcao"
+                  onClick={() => setEscolha((x) => ({ ...x, tipo: String(t.id) }))}
+                  data-testid="atividade-quadro-tipo"
+                >
+                  <span className="mk-atp__radio" aria-hidden />
+                  <span className="mk-atp__linha-txt">
+                    <strong>
+                      {nomeDoGrupo(String(t.nome || ""))}
+                      {servicoDoTipo(t) ? <span className="mk-atp__pilula mk-atp__pilula--mini">Em andamento</span> : null}
+                    </strong>
+                    <small>{detalheDoTipo(t)}</small>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </CascaDetalhe>
+        {lancamentoAberto}
+      </>
+    );
+  }
+
+  // ─── o painel do pasto ───────────────────────────────────────────────────
+  const emAndamento = etapasEmAndamento.length + servicosSemPlanejamento.length;
+  const ultima = lancadas.length ? [...lancadas].sort((x, y) => (String(x.data) < String(y.data) ? 1 : -1))[0] : null;
+  const diasSem = diasSemAtividade(ultima, hoje);
+  const ano = String(hoje || "").slice(0, 4);
+  const doAno = lancadas.filter((l) => String(l.data || "").startsWith(ano));
+  const custoDoAno = custoDasLancadas(doAno);
+  const abas = [
+    { id: "resumo", rotulo: "Resumo" },
+    { id: "andamento", rotulo: "Em andamento", badge: emAndamento },
+    ...(etapasPlanejadas.length ? [{ id: "planejadas", rotulo: "Planejadas", badge: etapasPlanejadas.length }] : []),
+    { id: "historico", rotulo: "Histórico", badge: lancadas.length },
+  ];
+  const abaAtiva = abas.some((a) => a.id === aba) ? aba : "resumo";
+  const abrirServico = (/** @type {string} */ tipoId) => {
+    setPainel("fechada");
+    ir({ andamento: tipoId }, "empurrar");
+  };
+
+  const listaEmAndamento = (
+    <div className="mk-atp__lista">
+      {etapasEmAndamento.map((i) => {
+        const frase = fraseDaEtapa(i, hoje);
+        return (
+          <button key={i.chave} type="button" className="mk-atp__linha" onClick={() => abrirServico(`etapa:${i.etapa.id}`)} data-testid="atividade-quadro-andamento">
+            <span className="mk-atp__ic">
+              <IconeDaEtapa size={20} aria-hidden />
+            </span>
+            <span className="mk-atp__linha-txt">
+              <strong>{nomeDaEtapa(i.etapa)}</strong>
+              <small className={frase.atrasada ? "is-alerta" : ""}>Do planejamento · {frase.texto}</small>
+            </span>
+            <Seta size={18} aria-hidden />
+          </button>
+        );
+      })}
+      {servicosSemPlanejamento.map((s) => (
+        <button key={s.tipoId} type="button" className="mk-atp__linha" onClick={() => abrirServico(s.tipoId)} data-testid="atividade-quadro-andamento">
+          <span className="mk-atp__ic">
+            <IconeDaAtividade size={20} aria-hidden />
+          </span>
+          <span className="mk-atp__linha-txt">
+            <strong>{s.nome}</strong>
+            <small>
+              {numeroComCasas(s.total)} de {numeroComCasas(s.alvo)} ha · último em {diaBr(s.ultimo?.data)}
+            </small>
+            <span className="mk-atp__barra">
+              <i style={{ width: `${Math.min(100, s.pct)}%` }} />
+            </span>
+          </span>
+          <span className="mk-atp__linha-val">{s.pct}%</span>
+          <Seta size={18} aria-hidden />
+        </button>
+      ))}
+    </div>
+  );
+  const nadaEmAndamento = <div className="mk-atp__vazio">Nada em andamento neste pasto.</div>;
+
+  const pilulas = [
+    ...(permissoes.lancar
+      ? [
+          {
+            chave: "nova",
+            rotulo: "Nova atividade",
+            icone: Mais,
+            principal: true,
+            onClick: () => {
+              setEscolha({ grupo: null, tipo: null, busca: "" });
+              ir("nova", "empurrar");
+            },
+            testId: "atividade-nova",
+          },
+        ]
+      : []),
+    { chave: "historico", rotulo: "Histórico", icone: IconeDoHistorico, selo: lancadas.length, onClick: () => setAba("historico"), testId: "atividade-quadro-lancadas" },
+  ];
 
   return (
     <>
-      <CascaDetalhe titulo="Atividades" sub={nome} onVoltar={onSair} corpo="lista" chaveTela="atividades" anim={anim} data-testid="atividade-tela-quadros">
-        {dados.carregandoProcessos ? <Nota>Lendo o planejamento…</Nota> : null}
-        {dados.falhouLancadas ? <ErroDeLeitura texto="Não deu para ler as atividades. Confira a internet." onTentarDeNovo={dados.tentarDeNovo} /> : null}
-        <AcoesDoLote grupos={grupos} />
+      <CascaDetalhe
+        titulo={nome}
+        sub="Atividades"
+        onVoltar={onSair}
+        chaveTela="atividades"
+        anim={anim}
+        cabecalhoDoCorpo={<Abas abas={abas} ativa={abaAtiva} onMudar={setAba} rotulo="Seções das atividades do pasto" />}
+        rodape={<RodapePilulas itens={pilulas} rotulo="Ações das atividades" />}
+        data-testid="atividade-tela-quadros"
+      >
+        <div className="mk-atp mk-atp--detalhe">
+          {dados.carregandoProcessos ? <Nota>Lendo o planejamento…</Nota> : null}
+          {dados.falhouLancadas ? <ErroDeLeitura texto="Não deu para ler as atividades. Confira a internet." onTentarDeNovo={dados.tentarDeNovo} /> : null}
+          {abaAtiva === "resumo" ? (
+            <>
+              <Kpis
+                colunas={4}
+                textoAutomatico
+                itens={[
+                  { chave: "and", rotulo: "Em andamento", valor: String(emAndamento) },
+                  { chave: "plan", rotulo: "Planejadas", valor: String(etapasPlanejadas.length) },
+                  { chave: "ano", rotulo: `Lançadas em ${ano}`, valor: String(doAno.length) },
+                  { chave: "dias", rotulo: "Dias sem atividade", valor: diasSem === null ? "—" : String(diasSem), cor: diasSem !== null && diasSem > 90 ? COR_DE_PERIGO : null },
+                ]}
+              />
+              {descanso ? (
+                <div className="mk-atp__descanso" data-testid="atividade-descanso">
+                  <strong>Pasto em descanso até {diaBr(descanso.ate)}</strong>
+                  <span>
+                    Faltam {descanso.faltam} {descanso.faltam === 1 ? "dia" : "dias"} · {descanso.tipoNome.toUpperCase()} em {diaBr(descanso.data)} ({descanso.dias} dias)
+                  </span>
+                  <small>Prazo cadastrado pela fazenda no tipo da atividade. Não é carência de bula.</small>
+                </div>
+              ) : null}
+              <SecaoDetalhe titulo="Última atividade">
+                {ultima ? (
+                  <Cartao
+                    icone={IconeDaAtividade}
+                    titulo={String(ultima.tipo_nome || "").toUpperCase()}
+                    sub={ultima.origem === "planejamento" ? "Do planejamento" : "Sem planejamento"}
+                    chip={<Chip tom="neutro">{diaBr(ultima.data)}</Chip>}
+                  >
+                    <Grade>
+                      <Celula textoAutomatico rotulo="Feito" valor={ultima.quantidade != null ? `${numeroComCasas(ultima.quantidade)} ${unidadeCurta(ultima.medido_em)}` : "—"} />
+                      <Celula textoAutomatico rotulo="Custo" valor={Number(ultima.custo?.total) ? `R$ ${numeroComCasas(ultima.custo.total, 2)}` : "—"} />
+                      <Celula textoAutomatico rotulo="Operador" valor={operadorDaLancada(ultima)} />
+                    </Grade>
+                  </Cartao>
+                ) : (
+                  <div className="mk-atp__vazio">Nada lançado neste pasto ainda.</div>
+                )}
+              </SecaoDetalhe>
+              <SecaoDetalhe titulo="Em andamento">{emAndamento > 0 ? listaEmAndamento : nadaEmAndamento}</SecaoDetalhe>
+              <SecaoDetalhe titulo={`Custo em ${ano}`}>
+                <Kpis
+                  colunas={2}
+                  itens={[
+                    { chave: "c", rotulo: "Total", valor: custoDoAno ? `R$ ${numeroComCasas(custoDoAno, 2)}` : "—" },
+                    { chave: "ha", rotulo: "Por hectare", valor: custoDoAno && tamanho ? `R$ ${numeroComCasas(custoDoAno / tamanho, 2)}` : "—" },
+                  ]}
+                />
+              </SecaoDetalhe>
+            </>
+          ) : null}
+          {abaAtiva === "andamento" ? (emAndamento > 0 ? listaEmAndamento : nadaEmAndamento) : null}
+          {abaAtiva === "planejadas" ? (
+            <div className="mk-atp__lista">
+              {etapasPlanejadas.map((i) => {
+                const frase = fraseDaEtapa(i, hoje);
+                return (
+                  <button key={i.chave} type="button" className="mk-atp__linha" onClick={() => setLancamento(lancamentoDoPlanejamento(i, hoje))} data-testid="atividade-quadro-etapa">
+                    <span className="mk-atp__ic">
+                      <IconeDaEtapa size={20} aria-hidden />
+                    </span>
+                    <span className="mk-atp__linha-txt">
+                      <strong>{nomeDaEtapa(i.etapa)}</strong>
+                      <small className={frase.atrasada ? "is-alerta" : ""}>Iniciar · {frase.texto}</small>
+                    </span>
+                    <Seta size={18} aria-hidden />
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+          {abaAtiva === "historico" ? (
+            <ListaDeLancadas
+              itens={lancadas}
+              filtro={filtro}
+              onFiltro={setFiltro}
+              onAbrir={(i) => {
+                setVoltarDaLancada("quadros");
+                ir({ lancada: i }, "empurrar");
+              }}
+              carregando={dados.carregandoProcessos}
+              filtros={FILTROS_ORIGEM}
+              falhou={dados.falhouLancadas}
+              onTentarDeNovo={dados.tentarDeNovo}
+            />
+          ) : null}
+        </div>
+      </CascaDetalhe>
+      {lancamentoAberto}
+    </>
+  );
+}
+
+/**
+ * O serviço em andamento no pasto e as telas das máquinas dele (colocar máquina, a máquina, o dia, o deslocamento, a
+ * troca de implemento, os insumos, o abastecimento, a manutenção e a conclusão). Quem grava é `servico` (as máquinas
+ * do serviço da fazenda, `useMaquinasDoServico`).
+ * @param {{
+ *   atual: any, areaId: string, nome: string, setor: string, dados: any, hoje: string, usuario: any, servico: any, podeLancar: boolean,
+ *   painel: PainelDasMaquinas, setPainel: (p: PainelDasMaquinas) => void, erro: string|null, setErro: (e: string|null) => void,
+ *   anim: "empurrar" | "voltar" | null, concluidos: Map<string, any>, nomeDoServico: (id: unknown) => string,
+ *   onLancar: (lancamento: any) => void, lancamentoDoTipo: (tipo: any) => any, onVoltar: () => void, onAbrirLancada: (item: any) => void,
+ *   lancamentoAberto: React.ReactNode,
+ * }} props
+ */
+function ServicoEmAndamento({
+  atual,
+  areaId,
+  nome,
+  setor,
+  dados,
+  hoje,
+  usuario,
+  servico,
+  podeLancar,
+  painel,
+  setPainel,
+  erro,
+  setErro,
+  anim,
+  concluidos,
+  nomeDoServico,
+  onLancar,
+  lancamentoDoTipo,
+  onVoltar,
+  onAbrirLancada,
+  lancamentoAberto,
+}) {
+  const datas = [...atual.itens.map((/** @type {any} */ l) => String(l.data || "").slice(0, 10)), ...(atual.datasDiario || [])].filter(Boolean).sort();
+  const custo = custoDasLancadas(atual.itens);
+  const unidade = unidadeCurta(atual.ultimo?.medido_em);
+  const servicoId = String(atual.servicoId || atual.ids[atual.ids.length - 1] || "");
+  const pedeMaquina = atual.tipo?.pede_maquina !== false;
+  const op = opcoesDoServico(dados, usuario);
+  const maquinas = servico.escala.filter((/** @type {any} */ m) => String(m.servico_id) === servicoId && m.ativo !== false);
+  const diasDaMaquina = (/** @type {any} */ m) =>
+    servico.diario
+      .filter((/** @type {any} */ r) => String(r.maquina_servico_id) === String(m.id))
+      .sort((/** @type {any} */ x, /** @type {any} */ y) => (String(x.data) < String(y.data) ? 1 : -1));
+  const subDaMaquina = `${atual.nome} · ${nome}`;
+  const perdas = servico.diario
+    .filter((/** @type {any} */ r) => (r.tipo === "perda" || r.tipo === "descarte") && String(r.origem_servico_id || "") === servicoId)
+    .reduce((/** @type {number} */ s, /** @type {any} */ r) => s + (Number(String(r.litros || "").replace(",", ".")) || 0), 0);
+  const p = /** @type {any} */ (painel);
+  const maquina = (typeof painel === "object" && maquinas.find((/** @type {any} */ m) => String(m.id) === String(p.maquina))) || null;
+
+  if (pedeMaquina && podeLancar && (painel === "aberta" || (painel === "auto" && !maquinas.length))) {
+    return (
+      <TelaAdicionarMaquina
+        emUso={
+          new Map(
+            servico.escala
+              .filter((/** @type {any} */ m) => m.ativo !== false && String(m.servico_id) !== servicoId && !concluidos.has(String(m.servico_id)))
+              .map((/** @type {any} */ m) => [String(m.bem_id), nomeDoServico(m.servico_id)]),
+          )
+        }
+        sub={[setor, nome].filter(Boolean).join(" · ")}
+        op={op}
+        enviando={servico.escalar.isPending}
+        onConfirmar={(/** @type {any} */ escolhida) =>
+          servico.escalar.mutate({ ...escolhida, servico_id: servicoId, area_id: areaId, tipo_atividade_id: atual.tipoId }, { onSuccess: () => setPainel("fechada") })
+        }
+        onVoltar={() => setPainel("fechada")}
+        onDepois={maquinas.length ? null : () => setPainel("fechada")}
+      />
+    );
+  }
+
+  const cadastro = (maquina && (dados.maquinas ?? []).find((/** @type {any} */ m) => String(m.id) === String(maquina.bem_id))) || null;
+  const voltarParaMaquina = () => {
+    setErro(null);
+    setPainel({ maquina: maquina.id });
+  };
+  /** Grava o registro do diário e volta para a máquina (a troca de implemento troca também na máquina do serviço). @param {any} registro */
+  const gravarEVoltar = (registro) => {
+    setErro(null);
+    servico.lancarDia.mutate(
+      { ...registro, maquina_servico_id: maquina.id, operation_id: novoOperationIdDoDiario() },
+      {
+        onSuccess: () => {
+          if (registro.tipo === "troca_implemento") servico.editar.mutate({ id: maquina.id, dados: { implemento_bem_id: registro.implemento_bem_id || null } });
+          voltarParaMaquina();
+        },
+        onError: (/** @type {unknown} */ e) => setErro(getApiErrorMessage(e, "Não foi possível gravar.")),
+      },
+    );
+  };
+
+  if (maquina && p.dia) {
+    const dia = diasDaMaquina(maquina).find((/** @type {any} */ r) => String(r.id) === String(p.dia));
+    if (dia) return <TelaDiaLancado dia={dia} op={op} cadastro={cadastro} produtos={dados.produtos ?? []} sub={subDaMaquina} onVoltar={voltarParaMaquina} />;
+  }
+  if (maquina && (p.acao === "deslocamento" || p.acao === "fechar-deslocamento")) {
+    return (
+      <TelaDeslocamento
+        item={maquina}
+        aberto={deslocamentoAberto(diasDaMaquina(maquina))}
+        op={op}
+        sub={subDaMaquina}
+        hoje={hoje}
+        enviando={servico.lancarDia.isPending || servico.fecharDesloc.isPending}
+        erro={erro}
+        onVoltar={voltarParaMaquina}
+        onGravar={(/** @type {any} */ r) =>
+          r.fechar
+            ? servico.fecharDesloc.mutate(
+                { id: r.id, horaFim: r.horaFim },
+                { onSuccess: voltarParaMaquina, onError: (/** @type {unknown} */ e) => setErro(getApiErrorMessage(e, "Não foi possível fechar.")) },
+              )
+            : gravarEVoltar(r)
+        }
+      />
+    );
+  }
+  if (maquina && p.acao === "trocar-implemento") {
+    return <TelaTrocarImplemento item={maquina} op={op} sub={subDaMaquina} hoje={hoje} enviando={servico.lancarDia.isPending} erro={erro} onVoltar={voltarParaMaquina} onGravar={gravarEVoltar} />;
+  }
+  if (maquina && p.lancarDia) {
+    const finais = servico.diario
+      .filter((/** @type {any} */ r) => String(r.maquina_servico_id) === String(maquina.id))
+      .map((/** @type {any} */ r) => Number(String(r.horimetro_final ?? "").replace(",", ".")))
+      .filter((/** @type {number} */ n) => Number.isFinite(n) && n > 0);
+    return (
+      <TelaLancarDia
+        item={maquina}
+        ultimoFinal={finais.length ? Math.max(...finais) : null}
+        falta={atual.alvo ? Math.max(0, Math.round((atual.alvo - atual.total) * 100) / 100) : null}
+        op={op}
+        cadastro={cadastro}
+        sub={subDaMaquina}
+        hoje={hoje}
+        enviando={servico.lancarDia.isPending}
+        erro={erro}
+        onVoltar={voltarParaMaquina}
+        onGravar={gravarEVoltar}
+      />
+    );
+  }
+  /** Grava o registro dos insumos e fica na tela (ela segue para o passo seguinte). @param {any} registro @param {(() => void)} [depois] */
+  const gravarEFicar = (registro, depois) => {
+    setErro(null);
+    servico.lancarDia.mutate(
+      { ...registro, maquina_servico_id: maquina.id, operation_id: novoOperationIdDoDiario() },
+      { onSuccess: () => depois?.(), onError: (/** @type {unknown} */ e) => setErro(getApiErrorMessage(e, "Não foi possível gravar.")) },
+    );
+  };
+  if (maquina && p.acao === "calda") {
+    return (
+      <TelaInsumos
+        item={maquina}
+        servicoId={servicoId}
+        nomeDoServico={nomeDoServico}
+        registros={servico.diario}
+        escala={servico.escala}
+        op={op}
+        implementosCadastro={dados.implementos ?? []}
+        produtos={dados.produtos ?? []}
+        depositos={dados.depositos ?? []}
+        hoje={hoje}
+        sub={subDaMaquina}
+        enviando={servico.lancarDia.isPending}
+        erro={erro}
+        onGravar={gravarEFicar}
+        onVoltar={voltarParaMaquina}
+      />
+    );
+  }
+  if (maquina && p.acao === "abastecimento") {
+    return (
+      <TelaAbastecimento
+        item={maquina}
+        op={op}
+        produtos={dados.produtos ?? []}
+        depositos={dados.depositos ?? []}
+        sub={subDaMaquina}
+        hoje={hoje}
+        enviando={servico.lancarDia.isPending}
+        erro={erro}
+        onGravar={gravarEVoltar}
+        onVoltar={voltarParaMaquina}
+      />
+    );
+  }
+  if (maquina && p.acao === "manutencao") {
+    return <TelaManutencao item={maquina} op={op} sub={subDaMaquina} hoje={hoje} enviando={servico.lancarDia.isPending} erro={erro} onGravar={gravarEVoltar} onVoltar={voltarParaMaquina} />;
+  }
+  if (painel === "concluir") {
+    return (
+      <TelaConcluirServico
+        servico={atual}
+        op={op}
+        usuario={usuario}
+        sub={subDaMaquina}
+        hoje={hoje}
+        enviando={servico.concluir.isPending}
+        erro={erro}
+        onVoltar={() => {
+          setErro(null);
+          setPainel("fechada");
+        }}
+        onGravar={(/** @type {any} */ conclusao) =>
+          servico.concluir.mutate(
+            { ...conclusao, servico_id: servicoId, area_id: areaId, tipo_atividade_id: atual.planejado ? atual.item.etapa.tipo_atividade_id : atual.tipoId },
+            {
+              onSuccess: () => {
+                // As máquinas saem do serviço concluído.
+                maquinas.forEach((/** @type {any} */ m) => servico.editar.mutate({ id: m.id, dados: { ativo: false } }));
+                setPainel("fechada");
+                onVoltar();
+              },
+              onError: (/** @type {unknown} */ e) => setErro(getApiErrorMessage(e, "Não foi possível concluir.")),
+            },
+          )
+        }
+      />
+    );
+  }
+  if (maquina) {
+    return (
+      <TelaMaquinaDoServico
+        saldoTanque={saldoDoTanque(String(maquina.implemento_bem_id || ""), servico.diario, servico.escala).saldo}
+        item={maquina}
+        dias={diasDaMaquina(maquina)}
+        op={op}
+        cadastro={cadastro}
+        sub={subDaMaquina}
+        podeLancar={podeLancar}
+        onVoltar={() => setPainel("fechada")}
+        onAcao={(/** @type {string} */ acao) => setPainel(acao === "dia" ? { maquina: maquina.id, lancarDia: true } : { maquina: maquina.id, acao })}
+        onAbrirDia={(/** @type {any} */ dia) => setPainel({ maquina: maquina.id, dia: dia.id })}
+        onTirar={async () => {
+          const ok = await confirmarExclusao("Os dias já lançados continuam no diário.", { titulo: "Tirar a máquina do serviço?", textoConfirmar: "Tirar" });
+          if (ok) servico.editar.mutate({ id: maquina.id, dados: { ativo: false } }, { onSuccess: () => setPainel("fechada") });
+        }}
+      />
+    );
+  }
+
+  // ─── o serviço ───────────────────────────────────────────────────────────
+  const semMaquinas = maquinas.length > 0;
+  const lancarOQueFoiFeito = () => {
+    if (atual.planejado) onLancar({ ...lancamentoDoPlanejamento(atual.item, hoje), semMaquinas });
+    else if (atual.tipo) onLancar({ ...lancamentoDoTipo(atual.tipo), semMaquinas });
+  };
+  const podeAgir = podeLancar && Boolean(atual.tipo || atual.planejado);
+  /** @type {import("@/components/mapa/detalhes-lote/blocos").BotaoRodape[]} */
+  const botoes = !podeAgir
+    ? []
+    : pedeMaquina
+      ? [{ chave: "maquina", rotulo: "Adicionar máquina", tom: maquinas.length ? "branco" : "verde", onClick: () => setPainel("aberta") }]
+      : [{ chave: "continuar", rotulo: "Lançar o que foi feito", tom: "verde", onClick: lancarOQueFoiFeito }];
+  if (podeAgir) botoes.push({ chave: "concluir", rotulo: "Concluir", tom: atual.pct >= PCT_DE_CHEGOU ? "verde" : "branco", onClick: () => setPainel("concluir") });
+
+  return (
+    <>
+      <CascaDetalhe
+        titulo={atual.nome}
+        sub={nome}
+        onVoltar={onVoltar}
+        chaveTela={`andamento-${atual.tipoId}`}
+        anim={anim}
+        rodape={botoes.length ? <RodapeBotoes itens={botoes} /> : null}
+        data-testid="atividade-tela-andamento"
+      >
+        <div className="mk-atp">
+          <div className="mk-atp__situacao">
+            <span className="mk-atp__pilula">Em andamento</span>
+            <span className={atual.frase?.atrasada ? "is-alerta" : ""}>{atual.planejado ? `Do planejamento · ${atual.frase?.texto || ""}` : "Sem planejamento"}</span>
+          </div>
+          {atual.pct >= PCT_DE_CHEGOU ? (
+            <div className="mk-atp__aviso" data-testid="servico-chegou">
+              <strong>
+                Chegou no tamanho do pasto ({numeroComCasas(atual.total)} de {numeroComCasas(atual.alvo)} {unidade}).
+              </strong>
+              <span>Se terminou, toque em &quot;Concluir&quot;.</span>
+            </div>
+          ) : null}
+          <ResumoDoServico>
+            <div className="mk-atp__progresso">
+              <div className="mk-atp__barra">
+                <i style={{ width: `${Math.min(100, atual.pct)}%` }} />
+              </div>
+              <span>
+                {atual.pct}% do pasto · faltam {numeroComCasas(Math.max(0, atual.alvo - atual.total))} {unidade}
+              </span>
+            </div>
+            <DadoDoResumo rotulo="Início" valor={diaBr(datas[0])} />
+            <DadoDoResumo rotulo="Último lançamento" valor={diaBr(datas[datas.length - 1])} />
+            <DadoDoResumo rotulo="Feito" valor={`${numeroComCasas(atual.total)} de ${numeroComCasas(atual.alvo)} ${unidade}`} />
+            <DadoDoResumo rotulo="Custo" valor={custo ? `R$ ${numeroComCasas(custo, 2)}` : "—"} />
+            {perdas ? <DadoDoResumo rotulo="Perdas de calda" valor={`${numeroComCasas(Math.round(perdas))} L`} /> : null}
+          </ResumoDoServico>
+          {pedeMaquina ? (
+            <MaquinasEmAndamento
+              itens={maquinas}
+              diario={servico.diario}
+              op={op}
+              podeLancar={false}
+              onAbrir={(/** @type {any} */ m) => setPainel({ maquina: m.id })}
+              onAdicionar={() => setPainel("aberta")}
+            />
+          ) : null}
+        </div>
+        <div className="mk-atp">
+          {pedeMaquina ? null : (
+            <>
+              <div className="mk-atp__titulo">Lançamentos</div>
+              <div className="mk-atp__lista">
+                {atual.itens.map((/** @type {any} */ l) => (
+                  <button key={l.chave} type="button" className="mk-atp__linha" onClick={() => onAbrirLancada(l)} data-testid="atividade-andamento-lancamento">
+                    <span className="mk-atp__linha-txt">
+                      <strong>{diaBr(l.data)}</strong>
+                      <small>
+                        {l.operador_nome || l.apontamento?.operador_nome || l.usuario_nome || "—"}
+                        {l.observacao ? ` · ${l.observacao}` : ""}
+                      </small>
+                    </span>
+                    <span className="mk-atp__linha-val">{l.quantidade != null ? `${numeroComCasas(l.quantidade)} ${unidadeCurta(l.medido_em)}` : "—"}</span>
+                    <Seta size={18} aria-hidden />
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
       </CascaDetalhe>
       {lancamentoAberto}
     </>

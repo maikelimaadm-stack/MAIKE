@@ -265,6 +265,8 @@ export const historicoDeLancamentos = (processos, avulsos) => {
         mao_de_obra: a.mao_de_obra ?? [],
         custo: a.custo ?? null,
         usuario_nome: a.usuario_nome || "",
+        operador_id: a.operador_id ?? null,
+        operador_nome: a.operador_nome || a.usuario_nome || "",
       })),
     ),
   );
@@ -292,6 +294,8 @@ export const historicoDeLancamentos = (processos, avulsos) => {
     mao_de_obra: a.mao_de_obra ?? [],
     custo: a.custo ?? null,
     usuario_nome: a.usuario_nome || "",
+    operador_id: a.operador_id ?? null,
+    operador_nome: a.operador_nome || a.usuario_nome || "",
   }));
   return [...doPlanejamento, ...dosAvulsos].sort((x, y) => String(y.data).localeCompare(String(x.data)) || String(x.area_nome).localeCompare(String(y.area_nome)));
 };
