@@ -17,14 +17,15 @@ import { Badge } from "@/components/ui/badge";
 import { Shield, Lock } from "lucide-react";
 import { toast } from "sonner";
 import ConfiguracaoPermissoesTelas from "@/components/usuarios/ConfiguracaoPermissoesTelas";
-import { DEFAULT_MENU, getMenuModules } from "@/lib/menuConfig";
+import { DEFAULT_MENU, getPermissionModules } from "@/lib/menuConfig";
 import { DEFAULT_MAPA_GERAL_PERMISSIONS, normalizeMapaGeralPermissions } from "@/lib/mapaGeralPermissions";
 import { createRestrictedPagePermission } from "@/lib/permissions";
 import { getUserDisplayName, isExcludedSystemUser } from "@/lib/userDisplayName";
 import LancField from "@/components/cadastro/base1/LancField";
 import SimNao from "@/components/common/SimNao";
 
-const MENU_MODULES = getMenuModules(DEFAULT_MENU);
+// D-PROD-595: os módulos do menu e as permissões sem tela (chat do MAK IA).
+const MENU_MODULES = getPermissionModules(DEFAULT_MENU);
 const RESTRICTED_MAPA_GERAL_PERMISSIONS = Object.fromEntries(
   Object.keys(DEFAULT_MAPA_GERAL_PERMISSIONS).map((key) => [key, false])
 );

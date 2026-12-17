@@ -108,6 +108,31 @@ export const DEFAULT_MENU = [
  */
 export const PAGINAS_SO_ADMINISTRADOR = Object.freeze(['adm-usuarios', 'adm-permissoes', 'adm-configuracoes']);
 
+/**
+ * D-PROD-595 — chat do MAK IA como permissão. Não é tela do menu (não aparece no menu lateral nem no do
+ * celular); só entra na tela de Permissões, com uma única opção (`visualizar` = usar o chat). Sem concessão
+ * automática: o administrador da fazenda usa; os demais só depois que ele liberar. Mesmo id no servidor
+ * (`TELAS.MAK_IA_CHAT`).
+ */
+export const PERMISSAO_CHAT_MAK_IA = Object.freeze({ modulo: 'mak-ia', tela: 'mak-ia-chat' });
+
+const MODULO_PERMISSAO_MAK_IA = Object.freeze({
+  id: PERMISSAO_CHAT_MAK_IA.modulo,
+  title: 'MAK IA',
+  icon: 'Sparkles',
+  pages: [{
+    id: PERMISSAO_CHAT_MAK_IA.tela,
+    title: 'Chat do MAK IA',
+    icon: 'Sparkles',
+    moduleId: PERMISSAO_CHAT_MAK_IA.modulo,
+    moduleTitle: 'MAK IA',
+    soVisualizar: true,
+  }],
+});
+
+/** Módulos da tela de Permissões: os do menu e as permissões sem tela (D-PROD-595). */
+export const getPermissionModules = (menuItems = DEFAULT_MENU) => [...getMenuModules(menuItems), MODULO_PERMISSAO_MAK_IA];
+
 /** @param {any[]} [menuItems] */
 export const flattenMenuPages = (menuItems = DEFAULT_MENU) => {
   const pages = [];

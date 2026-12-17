@@ -9,6 +9,7 @@
 
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { AppError } from '../../shared/errors/AppError.js';
+import { TELAS, porTela } from '../../shared/auth/autorizacaoTela.js';
 import { perguntar } from './assistenteService.js';
 
 const ID = { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' };
@@ -55,7 +56,9 @@ const chamarRotaDe = (request) => async (/** @type {'GET'} */ metodo, /** @type 
 
 /** @param {import('fastify').FastifyInstance} app */
 export const registrarAssistenteRoutes = async (app) => {
-  app.post('/assistente/perguntar', { onRequest: [app.autenticar], schema: PERGUNTAR_SCHEMA }, async (request) => {
+  // D-PROD-595: o chat é uma permissão (`mak-ia-chat`); sem ela, 403 antes de qualquer chamada à IA.
+  const usarChat = porTela(TELAS.MAK_IA_CHAT, 'visualizar');
+  app.post('/assistente/perguntar', { onRequest: [app.autenticar], preHandler: [usarChat], schema: PERGUNTAR_SCHEMA }, async (request) => {
     exigirAuthContext(request.contexto.auth);
     return perguntar(request.contexto, /** @type {any} */ (request.body), { chamarRota: chamarRotaDe(request) });
   });
@@ -68,7 +71,7 @@ export const registrarAssistenteRoutes = async (app) => {
    * juntou por ele) e `erro` {code, message} com os mesmos códigos da rota acima.
    * Auth e corpo são conferidos ANTES de abrir o fluxo: 401/400 continuam JSON normal.
    */
-  app.post('/assistente/perguntar/stream', { onRequest: [app.autenticar], schema: PERGUNTAR_SCHEMA }, async (request, reply) => {
+  app.post('/assistente/perguntar/stream', { onRequest: [app.autenticar], preHandler: [usarChat], schema: PERGUNTAR_SCHEMA }, async (request, reply) => {
     exigirAuthContext(request.contexto.auth);
     const cancelar = new AbortController();
     let aberto = true;

@@ -67,7 +67,7 @@ import useDeslizarParaVoltar, { useDeslizarParaFechar } from "@/hooks/useDesliza
 import PermissionAlertDialog from "@/components/common/PermissionAlertDialog";
 import AssistenteFlutuante from "@/components/assistente/AssistenteFlutuante";
 import { assistenteLigado } from "@/components/assistente/assistenteLigado";
-import { DEFAULT_MENU, PAGINAS_SO_ADMINISTRADOR, flattenMenuPages, findMenuItemByUrl, getAllPages } from "@/lib/menuConfig";
+import { DEFAULT_MENU, PAGINAS_SO_ADMINISTRADOR, PERMISSAO_CHAT_MAK_IA, flattenMenuPages, findMenuItemByUrl, getAllPages } from "@/lib/menuConfig";
 import { ACTION_LABELS, canAccessModule, canAccessPage, canPerformAction, detectPermissionAction, normalizePermissionRecord } from "@/lib/permissions";
 import { lerPedido, permissaoDoPedido } from "@/domain/mapa/pedidoDoEditor";
 import { deveBloquearCliqueMenu } from "@/lib/menuNavigation";
@@ -425,6 +425,8 @@ function LayoutShell({ children, currentPageName }) {
    * antes, quando o desenho era dentro do cadastro. O que o mapa mostra continua pelas permissões do Mapa Geral, e o
    * servidor confere cada gravação. O pedido fica no endereço enquanto o editor está aberto.
    */
+  // D-PROD-595: o chat do MAK IA é uma permissão (o servidor também recusa com 403).
+  const podeUsarChatMakIa = isAdminUser || canAccessPage(normalizedPermissions, PERMISSAO_CHAT_MAK_IA.tela, PERMISSAO_CHAT_MAK_IA.modulo);
   const podeVerEstaTela = React.useCallback(
     (pagina) => {
       if (podeVerPagina(pagina.id, pagina.moduleId)) return true;
@@ -1325,7 +1327,7 @@ function LayoutShell({ children, currentPageName }) {
       null}
 
       {/* D-PROD-230 — Assistente só de leitura, em todas as telas logadas (a conversa sobrevive à navegação). */}
-      {assistenteLigado() ? (<AssistenteFlutuante empresaId={empresaSelecionada || null} tela={currentPageName || null} comNavInferior={mostrarNavInferior} navegar={navigate} />) : null}
+      {assistenteLigado() && podeUsarChatMakIa ? (<AssistenteFlutuante empresaId={empresaSelecionada || null} tela={currentPageName || null} comNavInferior={mostrarNavInferior} navegar={navigate} />) : null}
 
       </div>);
 

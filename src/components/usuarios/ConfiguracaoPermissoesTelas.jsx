@@ -148,6 +148,7 @@ export default function ConfiguracaoPermissoesTelas({ formData, onChange, module
   const modulesAtivos = modules.filter((module) => modulosPermitidos.includes(module.id));
   const paginasMobile = modulesAtivos.flatMap((module) =>
     module.pages.filter((page) => {
+      if (page.soVisualizar) return false; // D-PROD-595: permissão sem tela não vira botão do menu
       const permission = getPagePermission({ permissoes_telas: permissoesTelas }, page.id);
       return permission?.visualizar === true;
     })
@@ -215,13 +216,14 @@ export default function ConfiguracaoPermissoesTelas({ formData, onChange, module
                   <span className="mk-fm__textos">
                     <span className="mk-fm__nome font-semibold">{page.title}</span>
                   </span>
-                  <span className="text-[15px] text-[color:var(--ds-texto-2)]">Visualizar</span>
+                  <span className="text-[15px] text-[color:var(--ds-texto-2)]">{page.soVisualizar ? "Usar" : "Visualizar"}</span>
                   <Checkbox
                     checked={permission.visualizar}
                     onCheckedChange={(checked) => handlePagePermission(module, page, "visualizar", checked)}
                   />
                 </label>
 
+                {!page.soVisualizar && (
                 <div className={`${BLOCO} ${bloqueada ? "opacity-50" : ""}`}>
                   <div className="flex flex-wrap gap-2">
                     {ACTION_KEYS.filter((action) => action !== "visualizar").map((action) => (
@@ -236,6 +238,7 @@ export default function ConfiguracaoPermissoesTelas({ formData, onChange, module
                     ))}
                   </div>
                 </div>
+                )}
 
                 {extraActionKeysOf(page.id).length > 0 && (
                   <div data-testid={`acoes-extras-${page.id}`} className={`${BLOCO} space-y-2 ${bloqueada ? "opacity-50" : ""}`}>

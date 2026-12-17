@@ -15332,4 +15332,17 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R17:** ícones das telas mexidas vêm de `iconesDoSistema.js`.
 - **Testes:** `tests/smoke/atividadesModeloBase1.test.jsx` e `tests/smoke/mapaFolhasModeloBase1.test.jsx` (novos); testes do desenho antigo atualizados, nenhum apagado. Relatório: `docs/engineering/MODELO-BASE1-ATIVIDADES-MAPA-CORES-D594-REPORT.md`.
 
-<!-- Próxima decisão: D-PROD-595 -->
+## D-PROD-595 — Chat do MAK IA vira permissão (só o administrador, por enquanto)
+
+**Data:** 2026-12-17 · **Tipo:** permissão (sem migração; usa a lista `permissoes_telas` que já existe)
+
+- **Contexto:** com o chat ligado na produção (`VITE_ASSISTENTE_LIGADO=true`), o dono pediu que ele seja uma permissão do cadastro de permissões, liberada só para o administrador e bloqueada para os outros perfis até ele decidir.
+- **Decisão (1 — a permissão):** módulo `mak-ia` com uma tela só, `mak-ia-chat` ("Chat do MAK IA"), em `TELAS.MAK_IA_CHAT` no servidor e `PERMISSAO_CHAT_MAK_IA` no navegador. Usar o chat = `visualizar` dessa tela. Não entra no menu lateral; aparece só no cadastro de permissões (`getPermissionModules`), com a chave "Usar" e sem as outras ações.
+- **Decisão (2 — quem tem):** o administrador real e quem tem `is_admin` têm sozinhos. Os outros perfis nascem sem: nenhuma concessão automática, e linha ausente = negado.
+- **Decisão (3 — servidor):** `POST /assistente/perguntar`, `POST /assistente/perguntar/stream` e as anotações `/assistente/memoria` (GET, POST, DELETE) exigem `porTela(TELAS.MAK_IA_CHAT, 'visualizar')`; sem a concessão, 403 `ACAO_NAO_PERMITIDA` antes de chamar a IA paga. As rotas de conhecimento do administrador seguem como eram.
+- **Decisão (4 — tela):** o `Layout` só monta o botão do chat quando o interruptor está ligado **e** a pessoa é administradora ou tem a concessão (`canAccessPage`), a mesma regra do servidor.
+- **R14/R15/R16:** a regra é a mesma no site, no Android e no iPhone; no iPhone o chat segue desligado no código (D-PROD-230).
+- **Testes:** `backend/tests/conhecimento.test.mjs` (sem a concessão: 403 no chat, no stream e nas anotações, nenhuma chamada à IA; administrador e quem tem a concessão passam), `assistenteCatalogo.test.mjs` (operador com o chat e sem o Estoque) e `tests/smoke/assistenteFlutuante.test.jsx` (o Layout pede a permissão).
+- **Numeração:** a `main` já usou D-PROD-594 (PR #693, modelo Base1 nas atividades); esta é a **D-PROD-595** e o marcador passa a D-PROD-596.
+
+<!-- Próxima decisão: D-PROD-596 -->

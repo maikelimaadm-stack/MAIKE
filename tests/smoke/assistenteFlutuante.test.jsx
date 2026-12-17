@@ -136,10 +136,11 @@ describe('AssistenteFlutuante', () => {
     expect(screen.getByText(/Escolha uma fazenda/)).toBeTruthy();
   });
 
-  it('o Layout monta o assistente uma vez, para todas as telas logadas', () => {
+  it('o Layout monta o assistente uma vez, para todas as telas logadas, só com a permissão do chat (D-PROD-595)', () => {
     const layout = readFileSync('src/Layout.jsx', 'utf8');
     expect(layout.match(/<AssistenteFlutuante /g)?.length).toBe(1);
-    expect(layout).toMatch(/assistenteLigado\(\) \? \(<AssistenteFlutuante /);
+    expect(layout).toMatch(/assistenteLigado\(\) && podeUsarChatMakIa \? \(<AssistenteFlutuante /);
+    expect(layout).toMatch(/podeUsarChatMakIa = isAdminUser \|\| canAccessPage\(normalizedPermissions, PERMISSAO_CHAT_MAK_IA\.tela, PERMISSAO_CHAT_MAK_IA\.modulo\)/);
   });
 
   it('interruptor: desligado sem VITE_ASSISTENTE_LIGADO=true', async () => {
