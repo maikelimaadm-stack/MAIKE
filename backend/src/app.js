@@ -103,7 +103,10 @@ const comRedacao = (logger) =>
   logger === true ? { redact: { paths: CAMINHOS_CENSURADOS, censor: '[oculto]' } } : logger;
 
 /**
- * @param {{logger?: boolean|object, limiteDeTaxa?: boolean, limiteDeTaxaGlobal?: number}} [opcoes]
+ * `aoRegistrarRota` (D-PROD-603): só a descoberta do sistema usa, em processo isolado, para LER o registro de rotas
+ * (método, url, schema, ganchos). Não muda nenhuma rota; sem a opção, nada é instalado.
+ *
+ * @param {{logger?: boolean|object, limiteDeTaxa?: boolean, limiteDeTaxaGlobal?: number, aoRegistrarRota?: (rota: any) => void}} [opcoes]
  * @returns {Promise<import('fastify').FastifyInstance>}
  */
 export const construirApp = async (opcoes = {}) => {
@@ -138,6 +141,11 @@ export const construirApp = async (opcoes = {}) => {
   });
 
   app.setErrorHandler(errorHandler);
+
+  if (typeof opcoes.aoRegistrarRota === 'function') {
+    const observar = opcoes.aoRegistrarRota;
+    app.addHook('onRoute', (rota) => { observar(rota); });
+  }
 
   // Segurança HTTP (antes de CORS e de qualquer rota): cabeçalhos, bloqueio de
   // robôs de IA/scrapers por User-Agent e limite de taxa. Ver `segurancaHttp.js`.

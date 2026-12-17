@@ -43,6 +43,7 @@ Todos têm teste unitário com casos de falha reais em `scripts/tests/gates/`.
 | **motorbase1-independence** | `npm run gate:motorbase1-independence` | Motor Base1 compartilhado (`base1/`, hooks `useCadastro*`, `lib/cadastro*`) não importa Mapa, entidades, páginas, services nem apis | D-PROD-55 | `scripts/gates/gate-motorbase1-independence.mjs` |
 | **tenancy** | `npm run gate:tenancy` | O schema Prisma e o backend cumprem a tenancy: `Cliente` como única raiz, `cliente_id` obrigatório, relação com a raiz, unique de negócio tenant-scoped, identidade `cuid()`, timestamps, tenant nunca vindo da requisição, zero Base44 | D-PROD-21 · D-PROD-22 · D-PROD-23 | `scripts/gates/gate-tenancy.mjs` |
 | **indices** | `npm run gate:indices` | Índice tenant-scoped começa por `cliente_id`; unique de negócio inclui o tenant; unique da sequência é exatamente o do contrato; `escopo_id` nunca nullable sob unique comum | D-PROD-21 · D-PROD-23 | `scripts/gates/gate-indices.mjs` |
+| **descoberta-sistema** | `npm run gate:descoberta-sistema` | A descoberta do sistema (registro de rotas real, sem banco) fica isolada do chat (nenhum arquivo do app importa `backend/src/descobertaSistema/`), é reprodutível (duas execuções, mesmo inventário), não leva credencial nem dado pessoal, e nenhum contrato publicado do catálogo regride contra `config/descoberta-contratos-publicados.json` (operação removida, rota saída do registro, parâmetro obrigatório novo, permissão, tipo, tipo de comando aceito ou evento) nem diverge do registro. A lacuna histórica só é relatada. Roda depois do `prisma:generate`. Inventário local: `npm run descoberta:sistema` (`.descoberta/`, fora do git); base regravada só com `-- --atualizar-base`, em PR revisada | D-PROD-603 | `scripts/gates/gate-descoberta-sistema.mjs` · `backend/src/descobertaSistema/` |
 | **test:backend** | `npm run test:backend` | Backend contra PostgreSQL real: migration em banco vazio, sessão, isolamento entre tenants, concorrência de sequência, auditoria e anexos | D-PROD-23 | `scripts/tests/run-backend-tests.mjs` |
 | **types** | `npm run gate:types` | A dívida de tipos nunca cresce, em nenhum modo (catraca por fingerprint) | D-PROD-11 · D-PROD-13 · D-PROD-17 | `scripts/gates/gate-typecheck-ratchet.mjs` |
 | **typecheck:backend** | `npm run typecheck:backend` | O backend tem **zero** diagnóstico de tipo — contrato próprio, sem baseline e sem teto | D-PROD-23 | `jsconfig.backend.typecheck.json` |
@@ -56,7 +57,7 @@ Contratos baratos primeiro, build por último:
 test:gates → governance-paths → package-sync → product-scope → api-boundary
 → native-api → setor-native → source-closure → import-integrity → no-secrets → sem-referencias-externas
 → paridade-app-site → base44 → modelobase1-pecuario → motorbase1-independence → tenancy → indices → deploy-migrations
-→ supabase-public-grants → types → typecheck:backend → lint → test:backend → test:smoke → build
+→ supabase-public-grants → prisma:generate → descoberta-sistema → types → typecheck:backend → lint → test:backend → test:smoke → build
 ```
 
 **Etapas do `verify:all` incluem `supabase-public-grants` (D-PROD-56).** O princípio não mudou: contrato barato antes, banco e

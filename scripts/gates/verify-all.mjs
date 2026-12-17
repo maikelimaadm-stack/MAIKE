@@ -73,6 +73,8 @@ const ETAPAS = [
   // e não pode degradar para FORCE nem política aberta de Data API (D-PROD-56).
   ['supabase-public-grants', npm('gate:supabase-public-grants')],
   ['prisma:generate', npm('prisma:generate')],
+  // D-PROD-603: precisa do cliente do Prisma gerado (lê os metadados das entidades); não usa banco.
+  ['descoberta-sistema', npm('gate:descoberta-sistema')],
   ['types', npm('gate:types')],
   ['typecheck:backend', npm('typecheck:backend')],
   ['lint', npm('lint')],
