@@ -45,6 +45,7 @@ import { registrarCulturaRoutes } from './modules/culturas/culturaRoutes.js';
 import { registrarLeituraCochoRoutes } from './modules/leiturasCocho/leituraCochoRoutes.js';
 import { registrarMedicaoForragemRoutes } from './modules/medicoesForragem/medicaoForragemRoutes.js';
 import { registrarAssistenteRoutes } from './modules/assistente/assistenteRoutes.js';
+import { registrarEnsaioDeLancamento } from './modules/assistente/assistenteEnsaio.js';
 import { registrarEtiquetaRoutes } from './modules/etiquetas/etiquetaRoutes.js';
 import { registrarAutomacaoRoutes } from './modules/automacoes/automacaoRoutes.js';
 import { registrarConhecimentoRoutes } from './modules/conhecimento/conhecimentoRoutes.js';
@@ -234,6 +235,9 @@ export const construirApp = async (opcoes = {}) => {
     if (!conta) throw tenantContextRequired('sessão ausente ou inválida');
     request.contexto.auth = auth;
   });
+
+  // D-PROD-596: o formato de cada rota e o ensaio (sem gravar) do lançamento pelo chat. Antes das rotas.
+  registrarEnsaioDeLancamento(app);
 
   await app.register(registrarHealthRoutes);
   await app.register(registrarAuthRoutes);

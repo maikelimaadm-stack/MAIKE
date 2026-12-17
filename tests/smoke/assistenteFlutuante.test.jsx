@@ -13,23 +13,84 @@ const plataforma = vi.hoisted(() => ({ atual: 'web' }));
 vi.mock('@capacitor/core', () => ({ Capacitor: { getPlatform: () => plataforma.atual } }));
 
 const perguntar = vi.fn();
+const confirmar = vi.fn();
 let opcoesDoFluxo = null;
 vi.mock('@/services/assistenteService', () => ({
   perguntarAssistenteAoVivo: (d, o) => {
     opcoesDoFluxo = o;
     return perguntar(d, o);
   },
+  confirmarLancamento: (vale) => confirmar(vale),
 }));
 
 import AssistenteFlutuante from '@/components/assistente/AssistenteFlutuante';
 
-beforeEach(() => perguntar.mockReset());
+beforeEach(() => {
+  perguntar.mockReset();
+  confirmar.mockReset();
+});
 afterEach(() => cleanup());
 
 const perguntarPeloCampo = (texto) => {
   fireEvent.change(screen.getByTestId('assistente-campo'), { target: { value: texto } });
   fireEvent.click(screen.getByTestId('assistente-enviar'));
 };
+
+const CARTAO = {
+  tipo: 'lancamento',
+  operacao: 'estoque.entrada.confirmar',
+  titulo: 'Entrada no estoque',
+  resumo: 'Entrada de 40 kg de ureia no Galpão',
+  linhas: [{ rotulo: 'Item', valor: 'Ureia · 40 kg · no Galpão · a R$ 3,5' }],
+  vale: 'abcdefghijklmnop.assinatura',
+  perigoso: false,
+};
+
+describe('AssistenteFlutuante — lançamento com Confirmar (D-PROD-596)', () => {
+  it('mostra o cartão, só grava no Confirmar e leva o resultado no histórico', async () => {
+    perguntar.mockResolvedValueOnce({ resposta: 'Preparei a entrada. Confira e toque em Confirmar.', acoes: [CARTAO] }).mockResolvedValueOnce({ resposta: 'ok' });
+    confirmar.mockResolvedValueOnce({ lancado: true, status: 201, registro: { id: 'x', numero: 12 } });
+    render(<AssistenteFlutuante empresaId="emp-1" tela="MapaGeral" />);
+    fireEvent.click(screen.getByTestId('assistente-botao'));
+    perguntarPeloCampo('lança 40 kg de ureia no galpão');
+    await waitFor(() => expect(screen.getByTestId('assistente-lancamento')).toBeTruthy());
+    expect(screen.getByText('Ureia · 40 kg · no Galpão · a R$ 3,5')).toBeTruthy();
+    expect(confirmar).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('assistente-lancamento-confirmar'));
+    await waitFor(() => expect(screen.getByTestId('assistente-lancamento-ok').textContent).toContain('Lançado nº 12'));
+    expect(confirmar).toHaveBeenCalledWith('abcdefghijklmnop.assinatura');
+    expect(screen.queryByTestId('assistente-lancamento-confirmar')).toBeNull();
+    perguntarPeloCampo('obrigado');
+    await waitFor(() => expect(perguntar).toHaveBeenCalledTimes(2));
+    const historico = perguntar.mock.calls[1][0].historico;
+    expect(historico[1].texto).toContain('Entrada no estoque: confirmado e lançado nº 12.');
+    expect(JSON.stringify(historico)).not.toContain('assinatura');
+  });
+
+  it('erro do servidor fica no cartão com "Tentar de novo"; Cancelar não grava nada', async () => {
+    perguntar.mockResolvedValueOnce({ resposta: 'Preparei.', acoes: [CARTAO, { ...CARTAO, titulo: 'Saída do estoque' }] });
+    confirmar.mockResolvedValueOnce({ lancado: false, status: 409, mensagem: 'Saldo insuficiente no Galpão.' });
+    render(<AssistenteFlutuante empresaId="emp-1" tela="MapaGeral" />);
+    fireEvent.click(screen.getByTestId('assistente-botao'));
+    perguntarPeloCampo('lança');
+    await waitFor(() => expect(screen.getAllByTestId('assistente-lancamento')).toHaveLength(2));
+    fireEvent.click(screen.getAllByTestId('assistente-lancamento-confirmar')[0]);
+    await waitFor(() => expect(screen.getByTestId('assistente-lancamento-erro').textContent).toContain('Saldo insuficiente no Galpão.'));
+    expect(screen.getAllByTestId('assistente-lancamento-confirmar')[0].textContent).toContain('Tentar de novo');
+    fireEvent.click(screen.getAllByTestId('assistente-lancamento-cancelar')[1]);
+    expect(screen.getByText('Cancelado. Nada foi gravado.')).toBeTruthy();
+    expect(confirmar).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignora cartão sem vale', async () => {
+    perguntar.mockResolvedValueOnce({ resposta: 'x', acoes: [{ ...CARTAO, vale: undefined }] });
+    render(<AssistenteFlutuante empresaId="emp-1" tela="MapaGeral" />);
+    fireEvent.click(screen.getByTestId('assistente-botao'));
+    perguntarPeloCampo('lança');
+    await waitFor(() => expect(screen.getByText('x')).toBeTruthy());
+    expect(screen.queryByTestId('assistente-lancamento')).toBeNull();
+  });
+});
 
 describe('AssistenteFlutuante', () => {
   it('abre pelo botão, envia a pergunta com fazenda e tela e mostra a resposta', async () => {

@@ -12,6 +12,9 @@ import { CAMPO_RECIBO } from '../contratoCatalogo.js';
 
 const ver = { guarda: /** @type {[string, string]} */ (['estoque', 'ver']), exige: /** @type {Array<[string, string]>} */ ([['ESTOQUE', 'visualizar']]) };
 const pela = (acao) => ({ guarda: /** @type {[string, string]} */ (['estoque', acao]), exige: /** @type {Array<[string, string]>} */ ([['ESTOQUE', acao]]) });
+// D-PROD-596: as listas que o formulário da tela usa (produto, depósito), para o chat achar os ids antes de lançar.
+const formulario = { guarda: /** @type {[string, string]} */ (['estoque', 'formulario']), exige: /** @type {Array<[string, string]>} */ ([['ESTOQUE', 'entrada'], ['ESTOQUE', 'saida'], ['ESTOQUE', 'ajuste']]) };
+const leitura = (id, descricao, url, permissao) => ({ id, tipo: 'leitura', descricao, rota: { metodo: 'GET', url }, permissao });
 const recibo = (tipo) => ({ tipo_operacao: tipo, campo: CAMPO_RECIBO });
 
 /** @type {import('../contratoCatalogo.js').ModuloDeclarado} */
@@ -71,6 +74,19 @@ export const MODULO_ESTOQUE = Object.freeze({
       rota: { metodo: 'POST', url: '/estoque/ajustes/:id/excluir' }, permissao: pela('ajuste'),
       recibo: recibo(ajuste.TIPO_EXCLUIR), auditoria: ['ajuste_estoque.excluir'], emite: ['estoque.ajuste_excluido'],
     },
+    // D-PROD-596: o que o chat consulta para montar um lançamento ou achar o que excluir.
+    leitura('estoque.motivos_entrada.consultar', 'Motivos de entrada (compra, implantação…), com o id que a entrada pede.', '/estoque/motivos-entrada', ver),
+    leitura('estoque.motivos_saida.consultar', 'Motivos de saída (consumo, perda…), com o id que a saída pede.', '/estoque/motivos-saida', ver),
+    leitura('estoque.entradas.consultar', 'Lista as entradas lançadas (para achar uma e a versão dela).', '/estoque/entradas', ver),
+    leitura('estoque.entradas.detalhar', 'Uma entrada com os itens e a versão.', '/estoque/entradas/:id', ver),
+    leitura('estoque.saidas.consultar', 'Lista as saídas lançadas.', '/estoque/saidas', ver),
+    leitura('estoque.saidas.detalhar', 'Uma saída com os itens e a versão.', '/estoque/saidas/:id', ver),
+    leitura('estoque.ajustes.consultar', 'Lista os ajustes de inventário lançados.', '/estoque/ajustes', ver),
+    leitura('estoque.ajustes.detalhar', 'Um ajuste de inventário com os itens e a versão.', '/estoque/ajustes/:id', ver),
+    leitura('estoque.opcoes_produtos.consultar', 'Produtos que podem entrar no lançamento, com id e unidade.', '/estoque/entradas/opcoes/produtos', formulario),
+    leitura('estoque.opcoes_locais.consultar', 'Depósitos para o lançamento (os que têm o produto, quando ele vem).', '/estoque/entradas/opcoes/locais', formulario),
+    leitura('estoque.opcoes_fornecedores.consultar', 'Fornecedores para a entrada.', '/estoque/entradas/opcoes/fornecedores', pela('entrada')),
+    leitura('estoque.ajustes.saldo.consultar', 'Saldo do depósito para a contagem do ajuste de inventário.', '/estoque/ajustes/saldo', pela('ajuste')),
   ],
   eventos: [
     { id: 'estoque.entrada_confirmada', descricao: 'Uma entrada somou ao saldo.', entidade: entrada.ENTIDADE, origem: 'estoque.entrada.confirmar' },

@@ -20,6 +20,7 @@ import { CATALOGO, catalogoPermitido, operacaoPermitida } from '../../catalogoSi
 import { descreverTipos, lerEventos, tiposPermitidos } from '../../centralEventos/centralEventos.js';
 import { validarEntrada } from './assistenteFiltros.js';
 import { lerDocumento, listarDocumentos } from '../conhecimento/conhecimentoService.js';
+import { OPERACOES_LANCAVEIS } from './assistenteLancamentos.js';
 
 const LEITURAS = CATALOGO.operacoes.filter((op) => op.tipo === 'leitura' && op.rota.metodo === 'GET');
 export const OPERACOES_CONSULTAVEIS = Object.freeze(LEITURAS.map((op) => op.id));
@@ -100,10 +101,10 @@ export const criarExecutorCatalogo = (contexto, empresaId, chamarRota) => {
           id: m.id,
           nome: m.nome,
           descricao: m.descricao,
-          operacoes: m.operacoes.map((op) => ({ id: op.id, tipo: op.tipo, descricao: op.descricao, pelo_chat: OPERACOES_CONSULTAVEIS.includes(op.id) })),
+          operacoes: m.operacoes.map((op) => ({ id: op.id, tipo: op.tipo, descricao: op.descricao, pelo_chat: OPERACOES_CONSULTAVEIS.includes(op.id) ? 'consultar' : OPERACOES_LANCAVEIS.includes(op.id) ? 'preparar_lancamento' : false })),
         })),
         eventos: tiposPermitidos(a).map((f) => ({ tipo: f.tipo, descricao: f.descricao })),
-        observacao: 'Pelo chat só dá para consultar (pelo_chat = true). Lançar, editar e excluir se faz na tela do módulo.',
+        observacao: 'pelo_chat = consultar: use consultar_sistema. pelo_chat = preparar_lancamento: use formato_lancamento e preparar_lancamento (a pessoa confirma no cartão). pelo_chat = false: só na tela do módulo.',
       };
     },
     consultar_sistema: async (/** @type {any} */ e) => {

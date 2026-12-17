@@ -53,3 +53,15 @@ export const perguntarAoAssistenteAoVivo = async (dados, opcoes = {}) => {
   if (!final) throw Object.assign(new Error('fluxo terminou sem resposta final'), { recebeuAlgo: recebeu });
   return final;
 };
+
+/**
+ * D-PROD-596 — Confirmar o lançamento que o assistente preparou. O `vale` é o cartão
+ * assinado pelo servidor (o que a pessoa viu); o servidor grava pela rota real do módulo,
+ * com a permissão de quem confirma. Só online: nada vai para a fila offline.
+ * @param {{ vale: string }} dados
+ * @returns {Promise<{ lancado: boolean, status: number, operacao?: string, mensagem?: string, code?: string, registro?: { id?: string, numero?: string|number } }>}
+ */
+export const confirmarLancamentoDoAssistente = (dados) =>
+  /** @type {any} */ (
+    nativeRequest('/assistente/lancamentos/confirmar', { method: 'POST', body: { vale: dados.vale }, autenticado: true, timeoutMs: 60_000 }, { operation: 'confirmarLancamentoAssistente', resource: 'Assistente' })
+  );

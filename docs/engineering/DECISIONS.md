@@ -15345,4 +15345,17 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `backend/tests/conhecimento.test.mjs` (sem a concessão: 403 no chat, no stream e nas anotações, nenhuma chamada à IA; administrador e quem tem a concessão passam), `assistenteCatalogo.test.mjs` (operador com o chat e sem o Estoque) e `tests/smoke/assistenteFlutuante.test.jsx` (o Layout pede a permissão).
 - **Numeração:** a `main` já usou D-PROD-594 (PR #693, modelo Base1 nas atividades); esta é a **D-PROD-595** e o marcador passa a D-PROD-596.
 
-<!-- Próxima decisão: D-PROD-596 -->
+## D-PROD-596 — MAK IA lança pelo chat, com cartão e Confirmar (atualiza D-PROD-230)
+
+**Data:** 2026-12-17 · **Tipo:** assistente e catálogo (sem migração, sem variável nova)
+
+- **Contexto:** o chat só consultava (D-PROD-230). O dono pediu um assistente que faça o trabalho ("tipo um Jarvis"). Etapa 1: lançar estoque (entrada, saída, ajuste, e excluir cada um) e abastecimento (confirmar e cancelar) pelo chat.
+- **Decisão (1 — a IA nunca grava):** duas ferramentas novas. `formato_lancamento` devolve o schema do corpo da rota real (sem `empresa_id` e `operation_id`, que o servidor põe). `preparar_lancamento` monta o corpo, força a empresa do chat e um `operation_id` `mak-ia-<uuid>`, e passa por um **ensaio**: a requisição interna vai à rota real com o cabeçalho `x-mak-ia-ensaio` e um segredo aleatório do processo; um `preHandler` da raiz responde 200 depois da autenticação e da validação do schema, antes da guarda e do handler. Nada é gravado.
+- **Decisão (2 — o cartão):** quando a operação tem prévia (abastecimento), a prévia real roda e os bloqueios voltam à IA. Os ids do corpo são lidos no banco do tenant e da empresa (produto, depósito, fornecedor, máquina, tanque, motivo); id de outra empresa ou inventado é recusado. O cartão mostra nomes, quantidades, saldo e custo, nunca ids.
+- **Decisão (3 — o vale):** o corpo vai assinado (HMAC com chave derivada do `AUTH_SECRET` por HKDF), preso ao tenant e à pessoa, válido por 15 minutos. O vale fica no navegador e não volta para a IA. `POST /assistente/lancamentos/confirmar {vale}` (exige o chat, D-PROD-595) confere a assinatura, a operação, a URL e a empresa, confere de novo a permissão de quem confirma e grava pela rota real com o token da pessoa. O `operation_id` do vale torna um segundo toque idempotente.
+- **Decisão (4 — permissão):** a IA só prepara operações do catálogo que a pessoa pode fazer; a guarda da rota confere de novo na gravação. Novas leituras no catálogo para a IA achar ids (motivos, listas de entradas/saídas/ajustes, opções de produto, depósito, fornecedor, máquina, tanque e saldo para ajuste).
+- **Decisão (5 — tela):** o chat mostra o cartão com Confirmar e Cancelar (Confirmar em vermelho para excluir e cancelar), "Lançado nº …" ou o erro do servidor com "Tentar de novo". O que a pessoa fez nos cartões vai no histórico, sem o vale.
+- **R14/R15/R16:** mesma regra no site e no Android; no iPhone o chat segue desligado (D-PROD-230).
+- **Testes:** `backend/tests/assistenteLancamentos.test.mjs` (preparar não grava, empresa forçada, vale fora da IA, Confirmar grava uma vez, id de outra empresa, corpo fora do schema, sem permissão, vale de outra pessoa, permissão perdida antes de confirmar, cabeçalho de ensaio sem o segredo), `catalogoSistemaPuro.test.mjs`, `assistenteCatalogo.test.mjs` e `tests/smoke/assistenteFlutuante.test.jsx`.
+
+<!-- Próxima decisão: D-PROD-597 -->

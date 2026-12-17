@@ -145,7 +145,12 @@ describe('Catálogo do sistema — cada operação é a rota real, com a guarda 
 describe('Catálogo do sistema — respeita a permissão de tela × ação', () => {
   test('quem só vê a tela Estoque vê as consultas do estoque e nada que grava', () => {
     const cat = catalogoPermitido(operador([estoque({ visualizar: true })]));
-    assert.deepEqual(ids(cat), ['estoque.movimentos.consultar', 'estoque.reposicao.consultar', 'estoque.saldo.consultar']);
+    assert.deepEqual(ids(cat), [
+      'estoque.ajustes.consultar', 'estoque.ajustes.detalhar', 'estoque.entradas.consultar', 'estoque.entradas.detalhar',
+      'estoque.motivos_entrada.consultar', 'estoque.motivos_saida.consultar', 'estoque.movimentos.consultar', 'estoque.reposicao.consultar',
+      'estoque.saidas.consultar', 'estoque.saidas.detalhar', 'estoque.saldo.consultar',
+    ]);
+    assert.ok(cat.every((m) => m.operacoes.every((op) => op.tipo === 'leitura')));
   });
 
   test('com a ação "entrada" ganha entrada (lançar e excluir), sem saída nem ajuste', () => {
