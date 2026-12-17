@@ -508,6 +508,8 @@ export const criarExecutor = async (contexto, empresaId) => {
         nome: g.nome,
         cabecas: Number(g.quantidade_cabecas) || 0,
         categoria: g.categoria_manejo_nome ?? g.categoria ?? null,
+        // D-PROD-607: a oficial é a chave do pasto × categoria (a da faixa de idade); `categoria` é o nome do cadastro.
+        categoria_oficial: g.categoria ?? null,
         sexo: g.sexo ?? null,
         peso_medio_kg: num(g.peso_medio_kg),
         peso_projetado_hoje_kg: g.projecao_peso?.disponivel ? num(g.projecao_peso.peso_kg) : null,
