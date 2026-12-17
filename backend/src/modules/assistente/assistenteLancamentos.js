@@ -31,6 +31,7 @@ import { validarEntrada } from './assistenteFiltros.js';
 import { formatoDaRota } from './assistenteEnsaio.js';
 import { FONTES } from '../../centralEventos/centralEventos.js';
 import { ACOES as ACOES_AUTOMACAO } from '../automacoes/automacaoService.js';
+import { REFERENCIAS_REBANHO, conferirRebanho } from './assistenteRebanho.js';
 
 /** Métodos que o chat pode usar para gravar (D-PROD-599: PATCH e DELETE entram com as automações). */
 export const METODOS_DE_LANCAMENTO = Object.freeze(['POST', 'PATCH', 'DELETE']);
@@ -40,6 +41,8 @@ export const OPERACOES_LANCAVEIS = Object.freeze(LANCAVEIS.map((op) => op.id));
 
 /** O vale do cartão vale por este tempo. */
 export const VALIDADE_VALE_MS = 15 * 60 * 1000;
+/** Quantos cartões de uma mesma resposta são conferidos juntos (o ensaio tem prazo). */
+export const MAX_PASSOS_ENCADEADOS = 12;
 export const TAMANHO_MAXIMO_VALE = 24000;
 const ID_SEGURO = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -95,7 +98,7 @@ const chave = () => {
 const mac = (texto) => createHmac('sha256', chave()).update(texto).digest('base64url');
 
 /**
- * @typedef {{ v: 1, c: string, u: string, e: string, op: string, url: string, corpo: Record<string, unknown>, exp: number }} Vale
+ * @typedef {{ v: 1, c: string, u: string, e: string, op: string, url: string, corpo: Record<string, unknown>, n?: number, exp: number }} Vale
  */
 
 /** @param {Omit<Vale, 'v'>} dados */
@@ -254,7 +257,7 @@ const LEITORES = {
 };
 /** Campos com outro nome que são lidos pelo mesmo leitor. */
 const SINONIMOS = Object.freeze({
-  area_destino_id: 'area_id', area_ids: 'area_id', lote_id: 'posicao_id', lotes_selecionados: 'posicao_id',
+  area_destino_id: 'area_id', area_origem_id: 'area_id', area_ids: 'area_id', lote_id: 'posicao_id', lotes_selecionados: 'posicao_id',
   categoria_manejo_id_atual: 'categoria_manejo_id', categoria_manejo_id_novo: 'categoria_manejo_id',
   area_atual_id: 'area_id', implemento_bem_id: 'bem_id', produto_ids: 'produto_id',
   proprietario_parceiro_id: 'parceiro_id', fornecedor_parceiro_id: 'parceiro_id',
@@ -357,6 +360,7 @@ export const linhasDoCartao = (corpo, nomes, previa = null) => {
   add('Fornecedor', corpo.fornecedor_id && nome('fornecedor_id', corpo.fornecedor_id));
   add('Parceiro', corpo.parceiro_id && nome('parceiro_id', corpo.parceiro_id));
   add('Pasto', corpo.area_id && nome('area_id', corpo.area_id));
+  add('Pasto de origem', corpo.area_origem_id && nome('area_origem_id', corpo.area_origem_id));
   add('Pasto de destino', corpo.area_destino_id && nome('area_destino_id', corpo.area_destino_id));
   if (Array.isArray(corpo.area_ids)) add('Pastos', corpo.area_ids.map((id) => nome('area_ids', id)).join(', '));
   if (Array.isArray(corpo.lotes_selecionados)) add('Grupos', corpo.lotes_selecionados.map((id) => nome('lotes_selecionados', id)).join(', '));
@@ -375,8 +379,9 @@ export const linhasDoCartao = (corpo, nomes, previa = null) => {
     const partes = [
       i?.produto_id ? nome('produto_id', i.produto_id) : null,
       i?.posicao_id ? nome('posicao_id', i.posicao_id) : null,
+      corpo.area_destino_id && !i?.posicao_id && i?.categoria ? i.categoria : null,
       i?.descricao ?? null,
-      qtd !== undefined ? `${NUM(qtd)} ${i?.posicao_id ? 'cab.' : UNIDADE(i?.unidade)}${i?.quantidade_contada !== undefined ? ' contados' : ''}`.trim() : null,
+      qtd !== undefined ? `${NUM(qtd)} ${i?.posicao_id || (corpo.area_destino_id && i?.categoria) ? 'cab.' : UNIDADE(i?.unidade)}${i?.quantidade_contada !== undefined ? ' contados' : ''}`.trim() : null,
       i?.local_estoque_id ? `no ${nome('local_estoque_id', i.local_estoque_id)}` : null,
       i?.custo_unitario !== undefined ? `a ${MOEDA(i.custo_unitario)}` : null,
       i?.valor_unitario !== undefined ? `a ${MOEDA(i.valor_unitario)}` : null,
@@ -384,8 +389,9 @@ export const linhasDoCartao = (corpo, nomes, previa = null) => {
     add(itens.length > 1 ? `Item ${n + 1}` : 'Item', partes.join(' · '));
   });
   // D-PROD-601: transferência de vários grupos vira UM lançamento no histórico do pasto (o título mostra só o 1º grupo).
-  if (corpo.area_destino_id && itens.filter((i) => i?.posicao_id).length > 1) {
-    add('Atenção', `Fica um lançamento só com os ${itens.filter((i) => i?.posicao_id).length} grupos. Para desfazer, exclua só este; ele devolve todos.`);
+  const gruposMovidos = itens.filter((i) => i?.posicao_id || i?.categoria).length;
+  if (corpo.area_destino_id && gruposMovidos > 1) {
+    add('Atenção', `Fica um lançamento só com os ${gruposMovidos} grupos. Para desfazer, exclua só este; ele devolve todos.`);
   }
   // Rebanho: cada linha do manejo ou da baixa.
   const linhasRebanho = Array.isArray(corpo.linhas) ? corpo.linhas : [];
@@ -476,13 +482,22 @@ const corpoDe = (r) => {
 /**
  * @typedef {(metodo: 'POST'|'PATCH'|'DELETE', url: string, corpo: Record<string, unknown>, opcoes?: { ensaio?: boolean }) => Promise<{ statusCode: number, body: string }>} EscreverRota
  */
+/**
+ * D-PROD-607: roda os passos na rota real, em ordem, numa transação que volta atrás (nada fica gravado). Cada passo
+ * acerta o seu corpo DENTRO da transação. Para no primeiro que falha: `recusa` = a conferência recusou (texto),
+ * `statusCode` ≥ 400 = a rota recusou. Lança se o próprio ensaio falhar (banco, prazo).
+ * @typedef {(passos: Array<{ metodo: string, url: string, corpo: () => Promise<any> }>) => Promise<Array<{ statusCode?: number, body?: string, corpo?: any, recusa?: string }>>} EnsaiarRotas
+ */
 
 /**
  * @param {any} contexto
  * @param {string} empresaId empresa JÁ conferida no tenant (criarExecutor)
  * @param {EscreverRota | null | undefined} escreverRota
+ * @param {EnsaiarRotas | null} [ensaiarRotas]
  */
-export const criarExecutorLancamentos = (contexto, empresaId, escreverRota) => {
+export const criarExecutorLancamentos = (contexto, empresaId, escreverRota, ensaiarRotas = null) => {
+  /** Cartões já preparados nesta resposta, na ordem (D-PROD-607: o seguinte é conferido depois deles). @type {Array<{ metodo: string, url: string, opId: string, pedido: any, titulo: string }>} */
+  const pendentes = [];
   /** @type {Promise<any> | null} */
   let autorizacao = null;
   const aut = () => (autorizacao ??= carregarAutorizacao(contexto));
@@ -504,6 +519,7 @@ export const criarExecutorLancamentos = (contexto, empresaId, escreverRota) => {
         descricao: op.descricao,
         precisa_de_id: op.rota.url.includes(':id'),
         corpo: semAutomaticos(f?.body, [...Object.keys(op.corpo_fixo ?? {}), op.recibo?.campo ?? CAMPO_RECIBO]),
+        ...(REFERENCIAS_REBANHO[/** @type {keyof typeof REFERENCIAS_REBANHO} */ (op.id)] ? { tambem_aceita: REFERENCIAS_REBANHO[/** @type {keyof typeof REFERENCIAS_REBANHO} */ (op.id)] } : {}),
         observacao: 'Siga o tipo de cada campo: onde o formato pede texto, decimais vão como texto ("12.5"); onde pede número, número. Datas como "AAAA-MM-DD". Ids de consultas. O sistema põe empresa_id, operation_id, o id do cadastro novo e os campos fixos da operação.',
       };
     },
@@ -514,15 +530,52 @@ export const criarExecutorLancamentos = (contexto, empresaId, escreverRota) => {
       const url = urlComId(op.rota.url, e.id);
       // A empresa é sempre a do chat; o recibo é sempre novo; os campos fixos da operação (o `tipo` do manejo)
       // são os do catálogo. O que a IA mandar nesses campos é trocado.
-      const corpo = { ...e.corpo, ...(op.corpo_fixo ?? {}), ...(op.escopo === ESCOPO_TENANT ? {} : { empresa_id: empresaId }), ...novoRecibo(op) };
-      if (op.escopo === ESCOPO_TENANT) delete corpo.empresa_id;
-      if (campoDoRecibo(op) !== CAMPO_RECIBO) delete corpo[CAMPO_RECIBO];
-      for (const c of CAMPOS_FORA_DO_CHAT) delete corpo[c];
+      const pedido = { ...e.corpo, ...(op.corpo_fixo ?? {}), ...(op.escopo === ESCOPO_TENANT ? {} : { empresa_id: empresaId }), ...novoRecibo(op) };
+      if (op.escopo === ESCOPO_TENANT) delete pedido.empresa_id;
+      if (campoDoRecibo(op) !== CAMPO_RECIBO) delete pedido[CAMPO_RECIBO];
+      for (const c of CAMPOS_FORA_DO_CHAT) delete pedido[c];
+      const titulo = TITULOS[op.id] ?? op.descricao;
+      // Ids que a IA citou têm de ser deste tenant (e o cartão mostra os nomes) ANTES de rodar qualquer rota.
+      const nomes = await lerNomes(contexto.auth.clienteId, empresaId, op.id, pedido);
 
-      const ensaio = await escreverRota(op.rota.metodo, url, corpo, { ensaio: true });
-      if (ensaio.statusCode !== 200) {
-        const c = corpoDe(ensaio);
-        throw erro(c?.message ? `o lançamento não passou na conferência: ${c.message}` : `o lançamento não passou na conferência (${ensaio.statusCode}); veja o formato_lancamento`);
+      // D-PROD-607: o cartão só aparece se a rota REAL passa. Ensaio desfeito: os cartões já preparados nesta
+      // resposta (na ordem) e este rodam na rota de verdade, numa transação que volta atrás; o rebanho é acertado
+      // pela regra do servidor dentro dela (o grupo que um cartão anterior cria já aparece para o seguinte).
+      const prisma = getPrismaClient();
+      /** O que acontece no destino deste cartão (grupo que se junta a outro), visto depois dos passos anteriores. @type {string[]} */
+      let avisos = [];
+      const ajustar = (/** @type {any} */ p) => () => {
+        const meus = p.pedido === pedido ? (avisos = []) : undefined;
+        return conferirRebanho(prisma, contexto.auth.clienteId, empresaId, p.opId, p.pedido, meus);
+      };
+      const cadeia = [...pendentes.slice(-(MAX_PASSOS_ENCADEADOS - 1)), { metodo: op.rota.metodo, url, opId: op.id, pedido, titulo }];
+      /** @type {any} */
+      let corpo = null;
+      if (ensaiarRotas) {
+        /** @type {any[] | null} */
+        let res = null;
+        try {
+          res = await ensaiarRotas(cadeia.map((p) => ({ metodo: p.metodo, url: p.url, corpo: ajustar(p) })));
+        } catch {
+          res = null; // falha do próprio ensaio (banco, prazo): segue pela conferência leve
+        }
+        const ultimo = res?.length ? res[res.length - 1] : null;
+        const i = res ? res.length - 1 : -1;
+        const anterior = i < cadeia.length - 1 && i >= 0 ? `o passo ${i + 1} (${cadeia[i].titulo}) não passa mais; refaça-o: ` : '';
+        if (ultimo?.recusa) throw erro(`${anterior}${ultimo.recusa}`);
+        if (ultimo && ultimo.statusCode >= 400 && ultimo.statusCode < 500) {
+          const c = corpoDe(ultimo);
+          throw erro(`${anterior}o lançamento não passou na conferência: ${c?.message ?? `recusado (${ultimo.statusCode}); veja o formato_lancamento`}`);
+        }
+        if (ultimo && i === cadeia.length - 1 && ultimo.statusCode < 400) corpo = ultimo.corpo;
+      }
+      if (!corpo) {
+        corpo = await ajustar(cadeia[cadeia.length - 1])();
+        const ensaio = await escreverRota(op.rota.metodo, url, corpo, { ensaio: true });
+        if (ensaio.statusCode !== 200) {
+          const c = corpoDe(ensaio);
+          throw erro(c?.message ? `o lançamento não passou na conferência: ${c.message}` : `o lançamento não passou na conferência (${ensaio.statusCode}); veja o formato_lancamento`);
+        }
       }
 
       let previa = null;
@@ -538,12 +591,26 @@ export const criarExecutorLancamentos = (contexto, empresaId, escreverRota) => {
         if (bloqueios.length) return { preparado: false, bloqueios: bloqueios.map((b) => ({ codigo: b?.code, campo: b?.field, motivo: b?.reason })), observacao: 'A prévia bloqueou: explique à pessoa e não diga que foi lançado.' };
       }
 
-      const nomes = await lerNomes(contexto.auth.clienteId, empresaId, op.id, corpo);
+      // O cartão mostra o que a pessoa pediu (com os nomes dela); o vale guarda o pedido, que o Confirmar acerta
+      // de novo pelo estado da hora (o grupo criado por um cartão anterior só existe depois que ele é confirmado).
       const registro = await lerRegistroDaRota(contexto.auth.clienteId, empresaId, op.rota.url, e.id);
-      const linhas = [...(registro ? [registro] : []), ...linhasDoCartao(corpo, nomes, previa)].slice(0, 20);
-      const vale = assinarVale({ c: contexto.auth.clienteId, u: contexto.auth.usuarioId, e: empresaId, op: op.id, url, corpo, exp: Date.now() + VALIDADE_VALE_MS });
-      const acao = { tipo: 'lancamento', operacao: op.id, titulo: TITULOS[op.id] ?? op.descricao, resumo: String(e.resumo).slice(0, 200), linhas, vale, perigoso: TIPOS_PERIGOSOS.includes(op.tipo) };
-      return { preparado: true, cartao: { titulo: acao.titulo, linhas }, acao, observacao: 'O cartão com Confirmar já está na tela. NADA foi gravado ainda: diga em uma frase o que vai ser lançado e peça para a pessoa conferir e tocar em Confirmar.' };
+      const passo = pendentes.length + 1;
+      const ordem = passo > 1 ? [{ rotulo: 'Ordem', valor: `Passo ${passo}: confirme depois do passo ${passo - 1} (${pendentes[pendentes.length - 1].titulo})` }] : [];
+      const juntas = avisos.map((a) => ({ rotulo: 'No destino', valor: a }));
+      const linhas = [...ordem, ...(registro ? [registro] : []), ...linhasDoCartao(pedido, nomes, previa), ...juntas].slice(0, 20);
+      const vale = assinarVale({ c: contexto.auth.clienteId, u: contexto.auth.usuarioId, e: empresaId, op: op.id, url, corpo: pedido, n: passo, exp: Date.now() + VALIDADE_VALE_MS });
+      pendentes.push({ metodo: op.rota.metodo, url, opId: op.id, pedido, titulo });
+      const acao = { tipo: 'lancamento', operacao: op.id, titulo, resumo: String(e.resumo).slice(0, 200), linhas, vale, perigoso: TIPOS_PERIGOSOS.includes(op.tipo), passo };
+      return {
+        preparado: true,
+        passo,
+        ...(avisos.length ? { no_destino: avisos, aviso: 'Diga isso à pessoa: no destino os animais se juntam ao grupo que já está lá e ficam com um peso médio só. Se ela queria manter pesos separados, a pesagem ou a mudança de categoria tem de ser feita antes de juntar.' } : {}),
+        cartao: { titulo: acao.titulo, linhas },
+        acao,
+        observacao: passo > 1
+          ? `O cartão (passo ${passo}) já está na tela e foi conferido como se os anteriores já estivessem lançados. NADA foi gravado ainda: diga o que vai ser lançado e que os cartões se confirmam na ordem.`
+          : 'O cartão com Confirmar já está na tela. NADA foi gravado ainda: diga em uma frase o que vai ser lançado e peça para a pessoa conferir e tocar em Confirmar.',
+      };
     },
   };
 
@@ -579,10 +646,19 @@ export const confirmarLancamento = async (contexto, valeBruto, escreverRota) => 
   if (!operacaoPermitida(await carregarAutorizacao(/** @type {any} */ (contexto)), op)) {
     throw new AppError('ACAO_NAO_PERMITIDA', 'você não tem mais permissão para este lançamento');
   }
-  const r = await escreverRota(op.rota.metodo, vale.url, vale.corpo);
+  const depois = typeof vale.n === 'number' && vale.n > 1 ? ` Este cartão é o passo ${vale.n}: confirme antes os anteriores, na ordem.` : '';
+  // D-PROD-607: o pedido é acertado pelo estado de AGORA (o grupo que um cartão anterior criou já existe).
+  let corpoDaRota;
+  try {
+    corpoDaRota = await conferirRebanho(getPrismaClient(), contexto.auth.clienteId, vale.e, op.id, vale.corpo);
+  } catch (e) {
+    if (e instanceof AppError) return { lancado: false, status: e.status ?? 400, mensagem: `${e.message}.${depois}`, code: e.code ?? null };
+    throw e;
+  }
+  const r = await escreverRota(op.rota.metodo, vale.url, corpoDaRota);
   const corpo = corpoDe(r);
   if (r.statusCode >= 400) {
-    return { lancado: false, status: r.statusCode, mensagem: corpo?.message ?? 'o sistema recusou o lançamento; nada foi gravado', code: corpo?.code ?? null };
+    return { lancado: false, status: r.statusCode, mensagem: `${corpo?.message ?? 'o sistema recusou o lançamento; nada foi gravado'}${depois}`, code: corpo?.code ?? null };
   }
   const registro = corpo && typeof corpo === 'object'
     ? (corpo.item ?? corpo.entrada ?? corpo.saida ?? corpo.ajuste ?? corpo.abastecimento ?? corpo.operacao ?? corpo.liquidacao ?? corpo.movimentacao ?? corpo)
