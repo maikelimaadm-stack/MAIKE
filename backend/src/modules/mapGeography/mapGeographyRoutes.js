@@ -27,6 +27,7 @@ import {
 } from './linhaGeograficaService.js';
 import {
   apenasAdminTenant,
+  nomearGuarda,
   porTela,
   TELAS,
   carregarAutorizacao,
@@ -305,7 +306,7 @@ export const registrarMapGeographyRoutes = async (app) => {
 
   app.patch(
     '/pontos-referencia/:id',
-    { onRequest: [app.autenticar], preHandler: [pontoReferenciaEditar], bodyLimit: LIMITE_CORPO_ICONE, schema: ATUALIZAR_PONTO_SCHEMA },
+    { onRequest: [app.autenticar], preHandler: [nomearGuarda(pontoReferenciaEditar, 'qualquer', [{ tela: TELAS.MAPA_CADASTRO.tela, acao: 'editar' }, { tela: TELAS.LOCAIS.tela, acao: 'editar', somente_campos: ['nome'] }, { tela: TELAS.LOCAIS.tela, acao: 'salvar', somente_campos: ['nome'] }])], bodyLimit: LIMITE_CORPO_ICONE, schema: ATUALIZAR_PONTO_SCHEMA },
     async (request) => {
       exigirAuthContext(request.contexto.auth);
       const { id } = /** @type {{id: string}} */ (request.params);
@@ -315,7 +316,7 @@ export const registrarMapGeographyRoutes = async (app) => {
 
   app.delete(
     '/pontos-referencia/:id',
-    { onRequest: [app.autenticar], preHandler: [pontoReferenciaExcluir], schema: { params: PARAM_ID } },
+    { onRequest: [app.autenticar], preHandler: [nomearGuarda(pontoReferenciaExcluir, 'qualquer', [{ tela: TELAS.MAPA_CADASTRO.tela, acao: 'excluir' }, { tela: TELAS.MAPA_CADASTRO.tela, acao: 'novo', regra: 'desfazer_propria_criacao' }])], schema: { params: PARAM_ID } },
     async (request, reply) => {
       exigirAuthContext(request.contexto.auth);
       const { id } = /** @type {{id: string}} */ (request.params);

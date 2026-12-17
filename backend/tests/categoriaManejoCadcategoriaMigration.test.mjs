@@ -173,7 +173,7 @@ describe('D-PROD-187 — migration CONTRACT CategoriaManejo → CADCATEGORIA sem
     // D-PROD-578: a EXPAND do ponto de reposição por depósito, também posterior: agora 56.
     // D-PROD-591: a EXPAND das automações do MAK IA, também posterior: agora 57.
     // D-PROD-592: a EXPAND da base de conhecimento do MAK IA, também posterior: agora 58.
-    // D-PROD-605: a CONTRACT aditiva das máquinas do serviço, também posterior: agora 59.
+    // D-PROD-606: a CONTRACT aditiva das máquinas do serviço, também posterior: agora 59.
     assert.equal(CONCLUIDAS_ANTES, CONCLUIDAS_DEPOIS - 59, 'todas as pastas menos esta CONTRACT, a D-PROD-195, a D-PROD-198, a D-PROD-203, a D-PROD-205, a D-PROD-206, a D-PROD-210, a D-PROD-215, a D-PROD-216, a D-PROD-219, a D-PROD-223, a D-PROD-249, a D-PROD-257, a D-PROD-259, a D-PROD-264, a D-PROD-265, a D-PROD-272, a D-PROD-274, a D-PROD-276, a D-PROD-282 e a D-PROD-282');
     assert.equal(partida.tabelas, TABELAS_PUBLIC);
     assert.equal(TABELAS_PUBLIC, 90, 'as 82 da main com a CADCURVAGANHO (D-PROD-189) + ApontamentoAtividade (D-PROD-190) + os 2 de itens do apontamento (D-PROD-193) − essas 3 + as 2 da atividade (D-PROD-200, na partida) + as 3 das linhas de produto e de máquina (D-PROD-202, na partida) + as 4 da mão de obra e do serviço (D-PROD-207, na partida); a curva mensal (D-PROD-194) e os padrões do TipoAtividade (D-PROD-197) não mudam a contagem; − a Funcionario (D-PROD-208, na partida, por último)');

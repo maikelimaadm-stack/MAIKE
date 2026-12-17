@@ -258,7 +258,7 @@ const SINONIMOS = Object.freeze({
   categoria_manejo_id_atual: 'categoria_manejo_id', categoria_manejo_id_novo: 'categoria_manejo_id',
   area_atual_id: 'area_id', implemento_bem_id: 'bem_id', produto_ids: 'produto_id',
   proprietario_parceiro_id: 'parceiro_id', fornecedor_parceiro_id: 'parceiro_id',
-  // D-PROD-605: o operador é um funcionário (cadastro de parceiros) e o serviço da máquina é um tipo de atividade.
+  // D-PROD-606: o operador é um funcionário (cadastro de parceiros) e o serviço da máquina é um tipo de atividade.
   operador_id: 'fornecedor_id', servico_tipo_id: 'tipo_atividade_id',
 });
 /** @param {string} campo */
