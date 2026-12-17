@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import CascaDetalhe from "@/components/mapa/detalhes-lote/CascaDetalhe";
 import { LancLoteRodape } from "@/components/lotes/LancamentoLoteUi";
 import { B1LinhaAviso, B1LinhaEscolha, B1LinhasGrupo, B1LinhasTela } from "@/components/cadastro/base1/B1Linhas";
+import { TEXTO_SEM_FUNCIONARIO } from "./regrasDoServico";
 
 /**
  * "Adicionar máquina" ao serviço (artefato: Bve), nas linhas do modelo Base1: a máquina, o implemento (opcional) e o
@@ -66,9 +67,10 @@ export default function TelaAdicionarMaquina({ sub, op, enviando = false, onConf
             }}
             erro={erros.includes("operador")}
             testId="andamento-responsavel"
-            textoVazio="Ninguém para escolher"
+            textoVazio={TEXTO_SEM_FUNCIONARIO}
           />
         </B1LinhasGrupo>
+        {op.pessoas.length ? null : <B1LinhaAviso>{TEXTO_SEM_FUNCIONARIO}</B1LinhaAviso>}
         {outroServico ? <B1LinhaAviso>Esta máquina já está em {outroServico}. Pode adicionar assim mesmo.</B1LinhaAviso> : null}
         {onDepois ? (
           <button type="button" className="mk-atp__link" onClick={onDepois} data-testid="andamento-maquina-depois">

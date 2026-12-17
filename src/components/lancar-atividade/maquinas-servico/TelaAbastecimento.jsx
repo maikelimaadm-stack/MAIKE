@@ -5,7 +5,7 @@ import CampoEscolha from "@/components/lancar-atividade/CampoEscolha";
 import { CampoNumero } from "@/components/lancar-atividade/TelasDosItens";
 import { depositosDoProduto } from "@/lib/depositosDoProduto";
 import { rodapeDeGravar } from "./pecas";
-import { COMBUSTIVEL, numeroDe } from "./regrasDoServico";
+import { COMBUSTIVEL, numeroDe, TEXTO_SEM_FUNCIONARIO } from "./regrasDoServico";
 
 /**
  * "Abastecimento" da máquina do serviço (artefato: $ve): o combustível (os produtos de diesel, gasolina, etanol e
@@ -103,6 +103,7 @@ export default function TelaAbastecimento({ item, op, produtos, depositos, sub, 
             vazio="Escolher"
             erro={erros.includes("operador")}
             testId="abast-operador"
+            textoVazio={TEXTO_SEM_FUNCIONARIO}
           />
         </Cartao>
         {erro ? <Nota alerta>{erro}</Nota> : null}

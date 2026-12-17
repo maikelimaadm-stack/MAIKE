@@ -127,6 +127,12 @@ export const corpoDoDiario = (dados) => ({
   operation_id: dados?.operation_id,
 });
 
+/** `por_id` da conclusão: o id do usuário logado, sem o prefixo "usuario:" da tela; vazio não vai (o servidor usa a sessão). */
+const porDeEnvio = (/** @type {unknown} */ v) => {
+  const texto = String(v ?? '').replace(/^usuario:/, '');
+  return texto ? { por_id: texto } : {};
+};
+
 /**
  * Corpo do POST da conclusão do serviço.
  * @param {Record<string, any>} dados
@@ -136,7 +142,8 @@ export const corpoDaConclusao = (dados) => ({
   area_id: idOuNulo(dados?.area_id),
   tipo_atividade_id: String(dados?.tipo_atividade_id ?? ''),
   data: String(dados?.data ?? ''),
-  por_id: String(dados?.por_id ?? ''),
+  // A tela mostra a pessoa da sessão como "usuario:<id>"; o servidor quer o id do usuário (ou nada: ele usa a sessão).
+  ...porDeEnvio(dados?.por_id),
   por_nome: textoDeEnvio(dados?.por_nome),
   observacao: textoDeEnvio(dados?.observacao),
 });
