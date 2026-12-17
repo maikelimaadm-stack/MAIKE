@@ -13,11 +13,12 @@
  * lateral à direita.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { MessageCircle, Send, X, Loader2, Square, Filter, FilterX, Check, CircleAlert, Mic, VolumeX } from 'lucide-react';
+import { MessageCircle, Send, X, Loader2, Square, Filter, FilterX, Check, CircleAlert, Mic, VolumeX, Bell } from 'lucide-react';
 import { perguntarAssistenteAoVivo, confirmarLancamento } from '@/services/assistenteService';
 import { getApiErrorMessage } from '@/apis/_core/ApiError';
 import TextoAssistente from '@/components/assistente/TextoAssistente';
 import useVozDoAssistente from '@/hooks/useVozDoAssistente';
+import useAvisosDoAssistente from '@/hooks/useAvisosDoAssistente';
 import { TELAS_COM_FILTRO, avisarFiltroDoAssistente, urlDoFiltro } from '@/domain/assistente/filtroTela';
 
 /** Quantas falas anteriores vão como contexto (o servidor aceita até 10). */
@@ -35,7 +36,20 @@ const STATUS_FERRAMENTA = {
   aplicar_filtro_tela: 'Montando o filtro…',
   formato_lancamento: 'Conferindo o formulário…',
   preparar_lancamento: 'Preparando o lançamento…',
+  avisos_recentes: 'Lendo os avisos…',
+  catalogo_do_sistema: 'Vendo o que dá para fazer…',
+  consultar_sistema: 'Consultando o sistema…',
+  eventos_recentes: 'Vendo o que aconteceu…',
+  buscar_conhecimento: 'Procurando nos procedimentos…',
 };
+
+/** Data e hora curtas de um aviso. @param {string} iso */
+const quandoDoAviso = (iso) => {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+};
+const PERGUNTA_DOS_AVISOS = 'Me explique os avisos novos e o que eu devo fazer.';
 
 /** Texto do botão de cada tela filtrável. */
 const ROTULO_APLICAR = { MapaGeral: 'Aplicar no Mapa', CadastroLotes: 'Ver lotes filtrados' };
@@ -100,6 +114,9 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
   // D-PROD-598: a frase falada vai como pergunta (marcada como voz) e a resposta é lida em voz alta.
   const enviarRef = useRef(/** @type {(p: string, o?: { porVoz?: boolean }) => void} */ (() => undefined));
   const voz = useVozDoAssistente({ aoOuvir: (frase) => enviarRef.current(frase, { porVoz: true }) });
+  // D-PROD-599: avisos das automações (o sino). Ao abrir com aviso novo, eles aparecem no topo.
+  const avisos = useAvisosDoAssistente(empresaId);
+  const [verAvisos, setVerAvisos] = useState(false);
 
   // A conversa é de UMA fazenda: trocar a fazenda no topo começa outra, e uma resposta
   // ainda em andamento da fazenda anterior é descartada.
@@ -114,6 +131,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
     setParcial('');
     setStatus('');
     setCarregando(false);
+    setVerAvisos(false);
   }, [empresaId]);
 
   useEffect(() => {
@@ -196,6 +214,17 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
 
   const parar = () => cancelarRef.current?.abort();
 
+  const abrir = () => {
+    setAberto(true);
+    if (avisos.novos.length) setVerAvisos(true);
+    avisos.recarregar();
+  };
+
+  const avisosVistos = () => {
+    avisos.marcarVistos();
+    setVerAvisos(false);
+  };
+
   const fechar = () => {
     voz.pararDeOuvir();
     voz.calar();
@@ -250,10 +279,19 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
           type="button"
           data-testid="assistente-botao"
           aria-label="Abrir o assistente"
-          onClick={() => setAberto(true)}
+          onClick={abrir}
           className={`ds-botao ds-botao--icone ds-botao--principal ds-botao--grande fixed right-4 md:bottom-6 md:right-6 ${baseBotao} z-[44] flex h-14 w-14 items-center justify-center rounded-full shadow-lg`}
           style={{ background: 'var(--ds-acento)', color: 'var(--ds-acento-sobre)' }}>
           <MessageCircle size={26} aria-hidden />
+          {avisos.novos.length ? (
+            <span
+              data-testid="assistente-avisos-contagem"
+              aria-label={`${avisos.novos.length} ${avisos.novos.length === 1 ? 'aviso novo' : 'avisos novos'}`}
+              className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-bold"
+              style={{ background: 'var(--ds-erro)', color: '#fff' }}>
+              {avisos.novos.length > 9 ? '9+' : avisos.novos.length}
+            </span>
+          ) : null}
         </button>
       ) : null}
 
@@ -268,6 +306,18 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
               <h2 className="text-[17px] font-semibold text-[color:var(--ds-texto)]">Assistente</h2>
               <p className="text-xs text-[color:var(--ds-texto-2)]">Consulta e prepara lançamentos. Nada é gravado sem o seu Confirmar.</p>
             </div>
+            {avisos.avisos.length ? (
+              <button
+                type="button"
+                aria-label={avisos.novos.length ? `Avisos (${avisos.novos.length} novos)` : 'Avisos'}
+                aria-pressed={verAvisos}
+                data-testid="assistente-avisos-abrir"
+                onClick={() => setVerAvisos((v) => !v)}
+                className="ds-botao ds-botao--icone ds-botao--secundario relative rounded-full p-2 text-[color:var(--ds-texto-2)]">
+                <Bell size={20} aria-hidden />
+                {avisos.novos.length ? <span aria-hidden className="absolute right-1 top-1 h-2 w-2 rounded-full" style={{ background: 'var(--ds-erro)' }} /> : null}
+              </button>
+            ) : null}
             {voz.falando ? (
               <button type="button" aria-label="Parar de falar" data-testid="assistente-calar" onClick={voz.calar} className="ds-botao ds-botao--icone ds-botao--secundario rounded-full p-2 text-[color:var(--ds-texto-2)]">
                 <VolumeX size={20} aria-hidden />
@@ -279,6 +329,38 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
           </header>
 
           <div className="flex-1 space-y-3 overflow-y-auto px-4 py-3" data-testid="assistente-falas">
+            {verAvisos && avisos.avisos.length ? (
+              <div className="rounded-2xl border border-[color:var(--ds-borda)] bg-[color:var(--ds-superficie-2)] p-3" data-testid="assistente-avisos">
+                <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-[color:var(--ds-texto)]">
+                  <Bell size={14} aria-hidden /> {avisos.novos.length ? (avisos.novos.length === 1 ? '1 aviso novo' : `${avisos.novos.length} avisos novos`) : 'Últimos avisos'}
+                </p>
+                <ul className="space-y-2">
+                  {(avisos.novos.length ? avisos.novos : avisos.avisos).slice(0, 5).map((a) => (
+                    <li key={a.id} className="text-sm text-[color:var(--ds-texto)]" data-testid="assistente-aviso">
+                      <p className="font-medium">{a.titulo}</p>
+                      <p className="whitespace-pre-wrap text-xs text-[color:var(--ds-texto-2)]">{String(a.texto ?? '').slice(0, 240)}</p>
+                      <p className="text-[11px] text-[color:var(--ds-texto-3,var(--ds-texto-2))]">{quandoDoAviso(a.createdAt)}</p>
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    data-testid="assistente-avisos-perguntar"
+                    onClick={() => {
+                      avisosVistos();
+                      enviar(PERGUNTA_DOS_AVISOS);
+                    }}
+                    className="ds-botao ds-botao--principal rounded-full px-3 py-1.5 text-xs font-semibold"
+                    style={{ background: 'var(--ds-acento)', color: 'var(--ds-acento-sobre)' }}>
+                    O que eu faço?
+                  </button>
+                  <button type="button" data-testid="assistente-avisos-visto" onClick={avisosVistos} className="ds-botao ds-botao--secundario rounded-full px-3 py-1.5 text-xs font-medium text-[color:var(--ds-texto-2)]">
+                    Ok, visto
+                  </button>
+                </div>
+              </div>
+            ) : null}
             {falas.length === 0 ? (
               <div className="space-y-2">
                 <p className="text-sm text-[color:var(--ds-texto-2)]">Pergunte sobre a fazenda ou peça um lançamento. Exemplos:</p>

@@ -98,7 +98,7 @@ const negocio = () => prisma().auditLog.count({ where: { NOT: { entidade: 'Assis
 
 describe('assistente religado no catálogo (D-PROD-589)', () => {
   test('as ferramentas do catálogo vão para a IA; só leitura pelo chat', () => {
-    assert.deepEqual([...NOMES_CATALOGO].sort(), ['buscar_conhecimento', 'catalogo_do_sistema', 'consultar_sistema', 'eventos_recentes']);
+    assert.deepEqual([...NOMES_CATALOGO].sort(), ['avisos_recentes', 'buscar_conhecimento', 'catalogo_do_sistema', 'consultar_sistema', 'eventos_recentes']);
     for (const nome of NOMES_CATALOGO) assert.ok(FERRAMENTAS.some((f) => f.name === nome));
     for (const id of OPERACOES_CONSULTAVEIS) {
       const op = CATALOGO.operacoes.find((o) => o.id === id);
@@ -166,7 +166,7 @@ describe('assistente religado no catálogo (D-PROD-589)', () => {
     const pedidos = roteiro([usar('catalogo_do_sistema', {}), usar('eventos_recentes', { limite: 5 }), final('ok')]);
     assert.equal((await perguntar(x)).statusCode, 200);
     const cat = JSON.parse(resultado(pedidos[1]).content);
-    assert.deepEqual(cat.modulos.map((m) => m.id).sort(), ['abastecimento', 'estoque', 'financeiro', 'rebanho']);
+    assert.deepEqual(cat.modulos.map((m) => m.id).sort(), ['abastecimento', 'automacoes', 'estoque', 'financeiro', 'rebanho']);
     assert.ok(cat.modulos.find((m) => m.id === 'rebanho').operacoes.some((o) => o.id === 'rebanho.pesagem.confirmar' && o.pelo_chat === 'preparar_lancamento'));
     assert.ok(cat.modulos.find((m) => m.id === 'financeiro').operacoes.some((o) => o.id === 'financeiro.criar' && o.pelo_chat === 'preparar_lancamento'));
     assert.ok(cat.modulos.find((m) => m.id === 'estoque').operacoes.some((o) => o.id === 'estoque.saldo.consultar' && o.pelo_chat === 'consultar'));

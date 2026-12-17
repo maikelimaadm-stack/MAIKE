@@ -362,5 +362,7 @@ export const GUARDAS = Object.freeze({
   referencias: referenciasDaEntidade,
   // ── Sem tela no produto atual (nenhum chamador no navegador) ──
   semTela: SO_ADMIN,
+  // D-PROD-599 — automações do MAK IA: a regra fala pela empresa toda, só o administrador do tenant.
+  automacoes: { admin: SO_ADMIN },
 });
 

@@ -15,7 +15,7 @@ import { randomUUID } from 'node:crypto';
 import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarEmpresaNoLedger } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { definirFabricaClienteAssistente, FERRAMENTAS } from '../src/modules/assistente/assistenteService.js';
-import { NOMES_LANCAMENTO, OPERACOES_LANCAVEIS, assinarVale, lerVale, linhasDoCartao } from '../src/modules/assistente/assistenteLancamentos.js';
+import { METODOS_DE_LANCAMENTO, NOMES_LANCAMENTO, OPERACOES_LANCAVEIS, assinarVale, lerVale, linhasDoCartao } from '../src/modules/assistente/assistenteLancamentos.js';
 import { CATALOGO } from '../src/catalogoSistema/catalogoSistema.js';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -86,10 +86,11 @@ describe('lançamento pelo chat com confirmação (D-PROD-596)', () => {
     for (const id of OPERACOES_LANCAVEIS) {
       const op = CATALOGO.operacoes.find((o) => o.id === id);
       assert.ok(['confirmacao', 'edicao', 'exclusao', 'cancelamento'].includes(op.tipo), id);
-      assert.equal(op.rota.metodo, 'POST', id);
+      assert.ok(METODOS_DE_LANCAMENTO.includes(op.rota.metodo), id);
     }
     assert.ok(OPERACOES_LANCAVEIS.includes('estoque.entrada.confirmar') && OPERACOES_LANCAVEIS.includes('abastecimento.confirmar'));
     assert.ok(!OPERACOES_LANCAVEIS.includes('abastecimento.previa'), 'prévia não é lançamento');
+    assert.deepEqual(METODOS_DE_LANCAMENTO, ['POST', 'PATCH', 'DELETE'], 'nunca GET nem PUT');
   });
 
   test('vale: assinado, desta pessoa e deste tenant, com prazo; mexido não vale', () => {

@@ -18,7 +18,13 @@
  *    configurado a rota não existe para ninguém (404).
  *  - Duas passadas ao mesmo tempo não rodam a mesma automação (FOR UPDATE SKIP LOCKED).
  *  - O aviso tem chave única por tenant: a mesma situação não gera aviso repetido.
+ *
+ * D-PROD-599: criar, alterar e excluir aceitam `operation_id` (recibo idempotente, como os lançamentos) e, no
+ * alterar e no excluir, `empresa_id` (tem de ser a da automação): é o que deixa o chat preparar esses três com
+ * cartão e Confirmar. Sem `operation_id`, tudo segue como antes.
  */
+
+export { TIPO_ALTERAR, TIPO_CRIAR, TIPO_EXCLUIR };
 
 import { Prisma } from '@prisma/client';
 
@@ -30,6 +36,8 @@ import { registrarEvento } from '../auditoria/auditService.js';
 import { exigirEmpresaDoTenant } from '../gestao/gestaoComum.js';
 import { normalizarFusoIana } from '../rebanhoLedger/rebanhoLedgerTempo.js';
 import { listarReposicao } from '../estoqueConsulta/estoqueReposicao.js';
+import { executarComIdempotencia, fingerprintDePayload } from '../../shared/idempotency/operacaoIdempotenteService.js';
+import { TIPO_ALTERAR, TIPO_CRIAR, TIPO_EXCLUIR } from './automacaoTipos.js';
 import { CATALOGO, buscarOperacao, operacaoPermitida } from '../../catalogoSistema/catalogoSistema.js';
 import { ATRASO_PADRAO_SEGUNDOS, FONTES, codificarCursor, lerEventos, tiposPermitidos } from '../../centralEventos/centralEventos.js';
 
@@ -126,6 +134,19 @@ const fusoDaEmpresa = async (db, clienteId, empresaId) => {
 /** Onde a automação começa a ler: agora, menos o atraso de segurança (fatos antigos não disparam). */
 const cursorInicial = (agora) => codificarCursor({ t: new Date(agora.getTime() - ATRASO_PADRAO_SEGUNDOS * 1000).toISOString(), i: '~' });
 
+/**
+ * Com `operation_id`, roda o núcleo uma vez só por recibo (o mesmo recibo com o mesmo pedido devolve a mesma
+ * resposta; com outro pedido, conflito). Sem recibo, roda direto.
+ */
+const comRecibo = async (tx, clienteId, operationKey, tipoOperacao, pedido, nucleo) => {
+  if (!operationKey) return nucleo();
+  const r = await executarComIdempotencia(tx, {
+    clienteId, operationKey, tipoOperacao, fingerprint: fingerprintDePayload(pedido),
+    executar: async () => ({ httpStatus: 200, body: await nucleo() }),
+  });
+  return r.body;
+};
+
 // ── CRUD (só administrador do tenant; a rota confere) ─────────────────────────────────────────────────
 
 /** @param {any} contexto @param {{ empresa_id: string }} filtro */
@@ -143,10 +164,12 @@ export const criarAutomacao = async (contexto, corpo) => {
   const prisma = getPrismaClient();
   const empresaId = await exigirEmpresaDoTenant(prisma, auth.clienteId, corpo?.empresa_id);
   const resto = { ...(corpo ?? {}) };
+  const operationKey = resto.operation_id;
   delete resto.empresa_id;
+  delete resto.operation_id;
   const a = normalizarAutomacao(resto);
   exigirPermissaoDoCriador(await carregarAutorizacao(contexto), a);
-  return prisma.$transaction(async (tx) => {
+  return prisma.$transaction(async (tx) => comRecibo(tx, auth.clienteId, operationKey, TIPO_CRIAR, { empresa_id: empresaId, ...a }, async () => {
     const total = await tx.automacao.count({ where: { cliente_id: auth.clienteId, empresa_id: empresaId } });
     if (total >= MAX_AUTOMACOES_POR_EMPRESA) throw invalido('empresa_id', `limite de ${MAX_AUTOMACOES_POR_EMPRESA} automações por empresa`);
     const agora = await agoraDoBanco(tx);
@@ -156,7 +179,7 @@ export const criarAutomacao = async (contexto, corpo) => {
     });
     await registrarEvento(contexto, { acao: 'automacao.criar', entidade: ENTIDADE, entidadeId: gravada.id, dadosNovos: publico(gravada) }, tx);
     return publico(gravada);
-  });
+  }));
 };
 
 /** @param {any} contexto @param {string} id @param {Record<string, any>} corpo */
@@ -164,10 +187,11 @@ export const alterarAutomacao = async (contexto, id, corpo) => {
   const auth = exigirAuthContext(contexto?.auth);
   const prisma = getPrismaClient();
   const autorizacao = await carregarAutorizacao(contexto);
-  return prisma.$transaction(async (tx) => {
+  const { empresa_id: empresaPedida, operation_id: operationKey, ...mudancas } = corpo ?? {};
+  return prisma.$transaction(async (tx) => comRecibo(tx, auth.clienteId, operationKey, TIPO_ALTERAR, { id, empresa_id: empresaPedida ?? null, ...mudancas }, async () => {
     const atual = await tx.automacao.findUnique({ where: { cliente_id_id: { cliente_id: auth.clienteId, id } } });
-    if (!atual) throw naoEncontrada();
-    const a = normalizarAutomacao(corpo ?? {}, atual);
+    if (!atual || (empresaPedida != null && atual.empresa_id !== empresaPedida)) throw naoEncontrada();
+    const a = normalizarAutomacao(mudancas, atual);
     exigirPermissaoDoCriador(autorizacao, a);
     const agora = await agoraDoBanco(tx);
     const mudouAgenda = a.gatilho !== atual.gatilho || a.agenda_hora !== atual.agenda_hora || (a.ativo && !atual.ativo);
@@ -182,21 +206,25 @@ export const alterarAutomacao = async (contexto, id, corpo) => {
     });
     await registrarEvento(contexto, { acao: 'automacao.editar', entidade: ENTIDADE, entidadeId: id, dadosAnteriores: publico(atual), dadosNovos: publico(gravada) }, tx);
     return publico(gravada);
-  });
+  }));
 };
 
-/** Exclui a automação; os avisos já dados ficam, sem o vínculo. @param {any} contexto @param {string} id */
-export const excluirAutomacao = async (contexto, id) => {
+/**
+ * Exclui a automação; os avisos já dados ficam, sem o vínculo.
+ * @param {any} contexto @param {string} id @param {{ empresa_id?: string, operation_id?: string }} [corpo]
+ */
+export const excluirAutomacao = async (contexto, id, corpo = {}) => {
   const auth = exigirAuthContext(contexto?.auth);
   const prisma = getPrismaClient();
-  return prisma.$transaction(async (tx) => {
+  const { empresa_id: empresaPedida, operation_id: operationKey } = corpo ?? {};
+  return prisma.$transaction(async (tx) => comRecibo(tx, auth.clienteId, operationKey, TIPO_EXCLUIR, { id, empresa_id: empresaPedida ?? null }, async () => {
     const atual = await tx.automacao.findUnique({ where: { cliente_id_id: { cliente_id: auth.clienteId, id } } });
-    if (!atual) throw naoEncontrada();
+    if (!atual || (empresaPedida != null && atual.empresa_id !== empresaPedida)) throw naoEncontrada();
     await tx.avisoInterno.updateMany({ where: { cliente_id: auth.clienteId, automacao_id: id }, data: { automacao_id: null } });
     await tx.automacao.delete({ where: { cliente_id_id: { cliente_id: auth.clienteId, id } } });
     await registrarEvento(contexto, { acao: 'automacao.excluir', entidade: ENTIDADE, entidadeId: id, dadosAnteriores: publico(atual) }, tx);
     return { id, excluida: true };
-  });
+  }));
 };
 
 // ── Avisos ───────────────────────────────────────────────────────────────────────────────────────────

@@ -67,3 +67,15 @@ export const confirmarLancamentoDoAssistente = (dados) =>
   /** @type {any} */ (
     nativeRequest('/assistente/lancamentos/confirmar', { method: 'POST', body: { vale: dados.vale }, autenticado: true, timeoutMs: 60_000 }, { operation: 'confirmarLancamentoAssistente', resource: 'Assistente' })
   );
+
+/**
+ * D-PROD-599 — Avisos das automações (`GET /avisos`), só dos módulos que a pessoa lê. Só online.
+ * @param {{ empresa_id: string, limite?: number }} dados
+ * @returns {Promise<{ items: Array<{ id: string, modulo: string, titulo: string, texto: string, automacao_id: string|null, createdAt: string }> }>}
+ */
+export const listarAvisosDoAssistente = (dados) => {
+  const q = new URLSearchParams({ empresa_id: dados.empresa_id, limite: String(dados.limite ?? 20) });
+  return /** @type {any} */ (
+    nativeRequest(`/avisos?${q.toString()}`, { autenticado: true, timeoutMs: 20_000 }, { operation: 'listarAvisos', resource: 'Assistente' })
+  );
+};

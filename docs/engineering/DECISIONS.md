@@ -15384,4 +15384,17 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R14/R15/R16:** site e Android; no iPhone o chat segue desligado (D-PROD-230) e a voz entra junto com ele.
 - **Testes:** `backend/tests/assistenteVoz.test.mjs` (nota só na mensagem da pessoa, prompt do sistema igual, `por_voz` só booleano) e `tests/smoke/assistenteFlutuante.test.jsx` (microfone transcreve e envia com `por_voz`, resposta lida sem markdown, cartão ainda pede o toque, pergunta escrita não é lida, sem fala avisa, sem reconhecedor não há microfone).
 
-<!-- Próxima decisão: D-PROD-599 -->
+## D-PROD-599 — avisos e automações pelo chat do MAK IA (atualiza D-PROD-591 e D-PROD-596)
+
+**Data:** 2026-12-17 · **Tipo:** assistente, rotas e tela (sem migração, sem variável nova, sem serviço novo)
+
+- **Contexto:** etapa 4 do assistente "tipo um Jarvis": a pessoa pede "me avise quando…" no chat, e os avisos das automações (D-PROD-591) aparecem sem ela procurar.
+- **Decisão (1 — catálogo):** novo módulo `automacoes` no catálogo (consultar, criar, alterar e excluir), com a permissão `['ADMIN', 'tenant']`: só o administrador real da conta, a mesma guarda nomeada `GUARDAS.automacoes.admin` das rotas. O acesso total da tela não basta (como já era na rota).
+- **Decisão (2 — rotas):** criar, alterar e excluir exigem `empresa_id` e `operation_id` (recibo, idempotente) no corpo, como todo lançamento do catálogo; o alterar e o excluir conferem que a automação é da empresa pedida. A ação e os tipos de evento vão como lista fechada no formato (`enum`), então a IA lê o formato exato.
+- **Decisão (3 — chat):** o lançamento pelo chat passa a aceitar PATCH e DELETE além de POST (`METODOS_DE_LANCAMENTO`), sempre com cartão e Confirmar (D-PROD-596); GET e PUT nunca. Excluir é cartão perigoso. Nova ferramenta de leitura `avisos_recentes` (avisos da empresa do chat, só dos módulos que a pessoa lê). O prompt explica gatilho por evento ou por hora e que "me avise quando…" vira automação.
+- **Decisão (4 — tela):** o botão do chat mostra a contagem de avisos novos; ao abrir, os avisos novos aparecem no topo com "O que eu faço?" (pergunta ao chat) e "Ok, visto". "Visto" fica no aparelho, por fazenda (nada vai ao servidor). Lê `GET /avisos` ao entrar, ao voltar para a aba e a cada 5 minutos; erro fica calado.
+- **Fora:** WhatsApp, e-mail e outros canais de aviso ficam para a etapa 5 (conectores), que depende de contas do proprietário.
+- **R14/R15/R16:** site e Android; no iPhone o chat segue desligado (D-PROD-230) e os avisos entram junto com ele.
+- **Testes:** `backend/tests/assistenteAutomacoes.test.mjs` (criar, alterar e excluir pelo chat com recibo e auditoria; outra empresa não enxerga; quem não é administrador não recebe cartão; `avisos_recentes`), `catalogoSistemaPuro`/`catalogoSistemaGuardas` (rota e guarda reais, só administrador), `automacoes.test.mjs` (corpo com empresa e recibo) e `tests/smoke/assistenteFlutuante.test.jsx` (contagem, painel, "O que eu faço?", "Ok, visto").
+
+<!-- Próxima decisão: D-PROD-600 -->

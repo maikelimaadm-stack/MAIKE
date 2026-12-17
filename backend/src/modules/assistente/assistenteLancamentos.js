@@ -29,9 +29,13 @@ import { CATALOGO, operacaoGrava, operacaoPermitida } from '../../catalogoSistem
 import { CAMPO_RECIBO } from '../../catalogoSistema/contratoCatalogo.js';
 import { validarEntrada } from './assistenteFiltros.js';
 import { formatoDaRota } from './assistenteEnsaio.js';
+import { FONTES } from '../../centralEventos/centralEventos.js';
+import { ACOES as ACOES_AUTOMACAO } from '../automacoes/automacaoService.js';
 
-/** Operações que o chat pode preparar: as do catálogo que gravam, por POST. */
-const LANCAVEIS = CATALOGO.operacoes.filter((op) => operacaoGrava(op) && op.rota.metodo === 'POST');
+/** Métodos que o chat pode usar para gravar (D-PROD-599: PATCH e DELETE entram com as automações). */
+export const METODOS_DE_LANCAMENTO = Object.freeze(['POST', 'PATCH', 'DELETE']);
+/** Operações que o chat pode preparar: as do catálogo que gravam, por um desses métodos. */
+const LANCAVEIS = CATALOGO.operacoes.filter((op) => operacaoGrava(op) && METODOS_DE_LANCAMENTO.includes(op.rota.metodo));
 export const OPERACOES_LANCAVEIS = Object.freeze(LANCAVEIS.map((op) => op.id));
 
 /** O vale do cartão vale por este tempo. */
@@ -54,7 +58,7 @@ export const DEFINICOES_LANCAMENTO = Object.freeze([
   {
     name: 'preparar_lancamento',
     description:
-      'Prepara um lançamento (estoque, abastecimento, financeiro, rebanho, exclusão, cancelamento…) e mostra à pessoa um cartão com Confirmar. NÃO grava: só grava quando a pessoa tocar em Confirmar. Ids vêm de consultas (consultar_sistema), nunca invente. Números decimais vão como texto ("12.5"). Para operação com :id na rota (excluir, cancelar), mande id. Em resumo, uma frase curta do que vai ser lançado.',
+      'Prepara um lançamento (estoque, abastecimento, financeiro, rebanho, automações, exclusão, cancelamento…) e mostra à pessoa um cartão com Confirmar. NÃO grava: só grava quando a pessoa tocar em Confirmar. Ids vêm de consultas (consultar_sistema), nunca invente. Números decimais vão como texto ("12.5"). Para operação com :id na rota (excluir, cancelar, alterar), mande id. Em resumo, uma frase curta do que vai ser lançado.',
     input_schema: {
       type: 'object',
       additionalProperties: false,
@@ -152,10 +156,14 @@ const TITULOS = Object.freeze({
   'rebanho.mudanca_categoria.confirmar': 'Mudança de categoria',
   'rebanho.morte.confirmar': 'Morte',
   'rebanho.abate.confirmar': 'Abate',
+  'automacoes.criar': 'Nova automação',
+  'automacoes.alterar': 'Alterar automação',
+  'automacoes.excluir': 'Excluir automação',
 });
 
 /** Tipos de operação que pedem o cartão de alerta (desfazem algo já gravado). */
 const TIPOS_PERIGOSOS = Object.freeze(['exclusao', 'cancelamento']);
+const GATILHO = (v) => (v === 'evento' ? 'a cada fato novo' : v === 'agenda' ? 'uma vez por dia' : String(v));
 const DIRECAO = (v) => (v === 'PAGAR' ? 'A pagar' : v === 'RECEBER' ? 'A receber' : String(v));
 
 /** Campos simples mostrados no cartão, na ordem. @type {ReadonlyArray<[string, string, (v: any) => string]>} */
@@ -169,6 +177,11 @@ const CAMPOS = Object.freeze([
   ['descricao', 'Descrição', String], ['documento_referencia', 'Documento', String], ['valor_bruto', 'Valor', MOEDA],
   ['valor', 'Valor', MOEDA], ['metodo', 'Forma de pagamento', String], ['metodo_preferido', 'Forma de pagamento', String],
   ['observacoes', 'Observações', String], ['referencia', 'Referência', String],
+  // D-PROD-599: automações.
+  ['nome', 'Nome', String], ['ativo', 'Ligada', (v) => (v ? 'sim' : 'não')], ['gatilho', 'Quando roda', GATILHO],
+  ['agenda_hora', 'Hora', (v) => `${String(v).padStart(2, '0')}h, no fuso da fazenda`],
+  ['eventos', 'Fatos que olha', (v) => (Array.isArray(v) ? v.map((t) => FONTES.find((f) => f.tipo === t)?.descricao ?? t).join(', ') : String(v))],
+  ['acao', 'O que faz', (v) => ACOES_AUTOMACAO[v]?.descricao ?? String(v)],
 ]);
 
 /**
@@ -221,9 +234,10 @@ export const leitorDoCampo = (campo) => {
 const REGISTRO_DA_ROTA = {
   '/operacoes-financeiras/:id': { tipo: 'lançamento financeiro', buscar: (p, c, e, id) => p.operacaoFinanceira.findFirst({ where: { cliente_id: c, empresa_id: e, id }, select: { numero: true } }), rotulo: (r) => `nº ${r.numero}` },
   '/titulos-financeiros/:id': { tipo: 'título', buscar: (p, c, e, id) => p.tituloFinanceiro.findFirst({ where: { cliente_id: c, empresa_id: e, id }, select: { vencimento: true, valor: true } }), rotulo: (r) => `${MOEDA(String(r.valor))} · vence ${DATA(r.vencimento.toISOString())}` },
+  '/automacoes/:id': { tipo: 'automação', buscar: (p, c, e, id) => p.automacao.findFirst({ where: { cliente_id: c, empresa_id: e, id }, select: { nome: true, ativo: true } }), rotulo: (r) => `${r.nome}${r.ativo ? '' : ' (desligada)'}` },
   '/liquidacoes-financeiras/:id': { tipo: 'baixa', buscar: (p, c, e, id) => p.liquidacaoFinanceira.findFirst({ where: { cliente_id: c, empresa_id: e, id }, select: { valor: true, data: true } }), rotulo: (r) => `${MOEDA(String(r.valor))} em ${DATA(r.data.toISOString())}` },
 };
-const ROTULO_REGISTRO = Object.freeze({ '/operacoes-financeiras/:id': 'Lançamento', '/titulos-financeiros/:id': 'Título', '/liquidacoes-financeiras/:id': 'Baixa' });
+const ROTULO_REGISTRO = Object.freeze({ '/automacoes/:id': 'Automação', '/operacoes-financeiras/:id': 'Lançamento', '/titulos-financeiros/:id': 'Título', '/liquidacoes-financeiras/:id': 'Baixa' });
 
 /** Junta, por leitor, os ids citados em qualquer nível do corpo. @param {any} corpo */
 export const idsDoCorpo = (corpo) => {
@@ -385,7 +399,7 @@ const corpoDe = (r) => {
 };
 
 /**
- * @typedef {(url: string, corpo: Record<string, unknown>, opcoes?: { ensaio?: boolean }) => Promise<{ statusCode: number, body: string }>} EscreverRota
+ * @typedef {(metodo: 'POST'|'PATCH'|'DELETE', url: string, corpo: Record<string, unknown>, opcoes?: { ensaio?: boolean }) => Promise<{ statusCode: number, body: string }>} EscreverRota
  */
 
 /**
@@ -428,7 +442,7 @@ export const criarExecutorLancamentos = (contexto, empresaId, escreverRota) => {
       const corpo = { ...e.corpo, ...(op.corpo_fixo ?? {}), empresa_id: empresaId, [CAMPO_RECIBO]: `mak-ia-${randomUUID()}` };
       for (const c of CAMPOS_FORA_DO_CHAT) delete corpo[c];
 
-      const ensaio = await escreverRota(url, corpo, { ensaio: true });
+      const ensaio = await escreverRota(op.rota.metodo, url, corpo, { ensaio: true });
       if (ensaio.statusCode !== 200) {
         const c = corpoDe(ensaio);
         throw erro(c?.message ? `o lançamento não passou na conferência: ${c.message}` : `o lançamento não passou na conferência (${ensaio.statusCode}); veja o formato_lancamento`);
@@ -440,7 +454,7 @@ export const criarExecutorLancamentos = (contexto, empresaId, escreverRota) => {
         // A prévia recebe só os campos que o schema dela aceita (a do financeiro só quer a empresa).
         const aceitos = formatoDaRota(opPrevia.rota.metodo, opPrevia.rota.url)?.body?.properties;
         const semRecibo = Object.fromEntries(Object.entries(corpo).filter(([c]) => c !== CAMPO_RECIBO && (!aceitos || Object.hasOwn(aceitos, c))));
-        const r = await escreverRota(urlComId(opPrevia.rota.url, e.id), semRecibo);
+        const r = await escreverRota(opPrevia.rota.metodo, urlComId(opPrevia.rota.url, e.id), semRecibo);
         previa = corpoDe(r);
         if (r.statusCode >= 400) throw erro(previa?.message ? `a prévia recusou: ${previa.message}` : `a prévia recusou (${r.statusCode})`);
         const bloqueios = Array.isArray(previa?.bloqueios) ? previa.bloqueios : [];
@@ -487,7 +501,7 @@ export const confirmarLancamento = async (contexto, valeBruto, escreverRota) => 
   if (!operacaoPermitida(await carregarAutorizacao(/** @type {any} */ (contexto)), op)) {
     throw new AppError('ACAO_NAO_PERMITIDA', 'você não tem mais permissão para este lançamento');
   }
-  const r = await escreverRota(vale.url, vale.corpo);
+  const r = await escreverRota(op.rota.metodo, vale.url, vale.corpo);
   const corpo = corpoDe(r);
   if (r.statusCode >= 400) {
     return { lancado: false, status: r.statusCode, mensagem: corpo?.message ?? 'o sistema recusou o lançamento; nada foi gravado', code: corpo?.code ?? null };

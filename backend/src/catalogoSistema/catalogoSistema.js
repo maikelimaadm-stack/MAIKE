@@ -15,11 +15,12 @@ import {
   ACOES, ACOES_ABASTECIMENTO_EXTRAS, ACOES_ESTOQUE_EXTRAS, ACOES_GRAVADORAS_MAPA, ACOES_LANCAMENTOS_FINANCEIROS, TELAS,
   carregarAutorizacao, mapaPermite, telaPermite,
 } from '../shared/auth/autorizacaoTela.js';
-import { TELA_MAPA, TIPOS_QUE_GRAVAM, problemasDoModulo } from './contratoCatalogo.js';
+import { TELA_ADMIN, TELA_MAPA, TIPOS_QUE_GRAVAM, problemasDoModulo } from './contratoCatalogo.js';
 import { MODULO_ESTOQUE } from './modulos/estoque.js';
 import { MODULO_ABASTECIMENTO } from './modulos/abastecimento.js';
 import { MODULO_FINANCEIRO } from './modulos/financeiro.js';
 import { MODULO_REBANHO } from './modulos/rebanho.js';
+import { MODULO_AUTOMACOES } from './modulos/automacoes.js';
 
 /** Ações que uma exigência pode citar: as comuns e as extras das telas já declaradas. */
 export const ACOES_CONHECIDAS = Object.freeze([...new Set([
@@ -74,7 +75,7 @@ export const montarCatalogo = (modulos) => {
 };
 
 /** Os módulos declarados. Para entrar no catálogo, um módulo novo é acrescentado aqui (e ganha os testes de contrato). */
-export const MODULOS_DECLARADOS = Object.freeze([MODULO_ESTOQUE, MODULO_ABASTECIMENTO, MODULO_FINANCEIRO, MODULO_REBANHO]);
+export const MODULOS_DECLARADOS = Object.freeze([MODULO_ESTOQUE, MODULO_ABASTECIMENTO, MODULO_FINANCEIRO, MODULO_REBANHO, MODULO_AUTOMACOES]);
 
 export const CATALOGO = montarCatalogo(/** @type {any} */ (MODULOS_DECLARADOS));
 
@@ -95,7 +96,9 @@ export const operacaoPermitida = (autorizacao, operacao) =>
   Boolean(operacao?.permissao?.exige?.length) &&
   operacao.permissao.exige.some(([tela, acao]) => (tela === TELA_MAPA
     ? mapaPermite(autorizacao, acao)
-    : Boolean(TELAS[tela]) && telaPermite(autorizacao, TELAS[tela], acao)));
+    : tela === TELA_ADMIN
+      ? autorizacao?.ativo === true && autorizacao?.adminReal === true
+      : Boolean(TELAS[tela]) && telaPermite(autorizacao, TELAS[tela], acao)));
 
 /** @param {string} id código fixo do tipo de cadastro (ex.: `local_estoque`) */
 export const buscarCadastro = (id, catalogo = CATALOGO) => catalogo.cadastros.find((c) => c.id === id) ?? null;

@@ -98,7 +98,7 @@ describe('PostgreSQL', () => {
       }
     };
     const criar = async (corpoExtra) => {
-      const r = await chamar('POST', '/automacoes', token, { empresa_id: e.id, ...corpoExtra });
+      const r = await chamar('POST', '/automacoes', token, { empresa_id: e.id, operation_id: `op-${randomUUID()}`, ...corpoExtra });
       assert.equal(r.statusCode, 201, r.body);
       return r.json();
     };
@@ -109,13 +109,15 @@ describe('PostgreSQL', () => {
     const x = await cenario();
     const a = await x.criar({ nome: 'Entradas', gatilho: 'evento', acao: 'aviso_eventos', eventos: ['estoque.entrada_confirmada'] });
     assert.equal(a.criado_por, x.adm.usuario.id);
-    const alterada = await chamar('PATCH', `/automacoes/${a.id}`, x.token, { nome: 'Entradas do dia', gatilho: 'agenda', agenda_hora: 6 });
+    const alterada = await chamar('PATCH', `/automacoes/${a.id}`, x.token, { empresa_id: x.e.id, operation_id: `op-${randomUUID()}`, nome: 'Entradas do dia', gatilho: 'agenda', agenda_hora: 6 });
     assert.equal(alterada.statusCode, 200, alterada.body);
     assert.equal(alterada.json().agenda_hora, 6);
     const lista = await chamar('GET', `/automacoes?empresa_id=${x.e.id}`, x.token);
     assert.deepEqual(lista.json().items.map((i) => i.nome), ['Entradas do dia']);
-    assert.equal((await chamar('DELETE', `/automacoes/${a.id}`, x.token)).statusCode, 200);
-    assert.equal((await chamar('DELETE', `/automacoes/${a.id}`, x.token)).json().code, 'AUTOMACAO_NOT_FOUND');
+    const excluir = () => ({ empresa_id: x.e.id, operation_id: `op-${randomUUID()}` });
+    assert.equal((await chamar('DELETE', `/automacoes/${a.id}`, x.token)).statusCode, 400, 'sem empresa e recibo');
+    assert.equal((await chamar('DELETE', `/automacoes/${a.id}`, x.token, excluir())).statusCode, 200);
+    assert.equal((await chamar('DELETE', `/automacoes/${a.id}`, x.token, excluir())).json().code, 'AUTOMACAO_NOT_FOUND');
     const acoes = (await prisma().auditLog.findMany({ where: { cliente_id: x.c, entidade: 'Automacao' }, orderBy: { createdAt: 'asc' } })).map((l) => l.acao);
     assert.deepEqual(acoes, ['automacao.criar', 'automacao.editar', 'automacao.excluir']);
 
@@ -124,13 +126,13 @@ describe('PostgreSQL', () => {
     await prisma().usuario.create({ data: { cliente_id: x.c, nome: 'Op', login, senha_hash: await gerarSenhaHash('senha-de-teste-1'), papel_tenant: 'usuario' } });
     await prisma().permissao.create({ data: { cliente_id: x.c, user_email: login, user_nome: 'Op', is_admin: true } });
     const op = (await autenticarNoApp(app, { login, senha: 'senha-de-teste-1' })).corpo.token;
-    assert.equal((await chamar('POST', '/automacoes', op, { empresa_id: x.e.id, nome: 'x', gatilho: 'agenda', agenda_hora: 1, acao: 'aviso_reposicao' })).statusCode, 403);
+    assert.equal((await chamar('POST', '/automacoes', op, { empresa_id: x.e.id, operation_id: `op-${randomUUID()}`, nome: 'x', gatilho: 'agenda', agenda_hora: 1, acao: 'aviso_reposicao' })).statusCode, 403);
     assert.equal((await chamar('GET', `/automacoes?empresa_id=${x.e.id}`, op)).statusCode, 403);
 
     // Outro tenant não enxerga nem altera.
     const y = await cenario();
     const b = await y.criar({ nome: 'Deles', gatilho: 'agenda', agenda_hora: 5, acao: 'aviso_reposicao' });
-    assert.equal((await chamar('PATCH', `/automacoes/${b.id}`, x.token, { nome: 'meu' })).json().code, 'AUTOMACAO_NOT_FOUND');
+    assert.equal((await chamar('PATCH', `/automacoes/${b.id}`, x.token, { empresa_id: x.e.id, operation_id: `op-${randomUUID()}`, nome: 'meu' })).json().code, 'AUTOMACAO_NOT_FOUND');
     assert.equal((await chamar('GET', `/automacoes?empresa_id=${y.e.id}`, x.token)).statusCode, 404);
   });
 
