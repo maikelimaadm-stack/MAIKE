@@ -87,7 +87,7 @@ describe('D-PROD-346 — aviso de envio pendente', () => {
 
   it('AE-04 a parte nativa do Android', () => {
     const pasta = 'android/app/src/main/java/com/makgestao/app';
-    expect(readFileSync(`${pasta}/MainActivity.java`, 'utf8')).toMatch(/registerPlugin\(AvisoDeEnvioPlugin\.class\);\s*super\.onCreate/);
+    expect(readFileSync(`${pasta}/MainActivity.java`, 'utf8')).toMatch(/registerPlugin\(AvisoDeEnvioPlugin\.class\);(\s*(\/\/[^\n]*|registerPlugin\(\w+\.class\);))*\s*super\.onCreate/);
     const plugin = readFileSync(`${pasta}/AvisoDeEnvioPlugin.java`, 'utf8');
     expect(plugin).toMatch(/name = "AvisoDeEnvio"/);
     expect(plugin).toMatch(/NetworkType\.CONNECTED/);
