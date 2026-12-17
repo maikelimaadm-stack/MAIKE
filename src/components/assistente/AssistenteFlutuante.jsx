@@ -103,6 +103,8 @@ const navegarPadrao = (url) => window.location.assign(url);
  */
 export default function AssistenteFlutuante({ empresaId, tela = null, comNavInferior = false, navegar = navegarPadrao }) {
   const [aberto, setAberto] = useState(false);
+  // Lido na volta da resposta: fechado o painel, a resposta falada não toca (não haveria como calá-la).
+  const abertoRef = useRef(false);
   const [falas, setFalas] = useState(/** @type {Array<{papel: 'usuario'|'assistente', texto: string, erro?: boolean, acoes?: ReturnType<typeof acoesValidas>, aplicada?: number, lancamentos?: ReturnType<typeof lancamentosValidos>}>} */ ([]));
   const [texto, setTexto] = useState('');
   const [carregando, setCarregando] = useState(false);
@@ -189,7 +191,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
         const automatica = acoes.length && acoes[acoes.length - 1].aplicar_agora ? acoes.length - 1 : undefined;
         const lancamentos = lancamentosValidos(r?.acoes);
         setFalas((f) => [...f, { papel: 'assistente', texto: r?.resposta || 'Sem resposta.', acoes, aplicada: automatica, lancamentos }]);
-        if (porVoz && r?.resposta) voz.falar(r.resposta);
+        if (porVoz && r?.resposta && abertoRef.current) voz.falar(r.resposta);
         if (automatica !== undefined) irPara(acoes[automatica]);
       }
     } catch (erro) {
@@ -215,6 +217,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
   const parar = () => cancelarRef.current?.abort();
 
   const abrir = () => {
+    abertoRef.current = true;
     setAberto(true);
     if (avisos.novos.length) setVerAvisos(true);
     avisos.recarregar();
@@ -228,6 +231,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
   const fechar = () => {
     voz.pararDeOuvir();
     voz.calar();
+    abertoRef.current = false;
     setAberto(false);
   };
 
@@ -334,8 +338,9 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
                 <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-[color:var(--ds-texto)]">
                   <Bell size={14} aria-hidden /> {avisos.novos.length ? (avisos.novos.length === 1 ? '1 aviso novo' : `${avisos.novos.length} avisos novos`) : 'Últimos avisos'}
                 </p>
-                <ul className="space-y-2">
-                  {(avisos.novos.length ? avisos.novos : avisos.avisos).slice(0, 5).map((a) => (
+                {/* Todos os que vieram (até 20), com rolagem: "Visto" só marca o que esteve na lista. */}
+                <ul className="max-h-64 space-y-2 overflow-y-auto" data-testid="assistente-avisos-lista">
+                  {(avisos.novos.length ? avisos.novos : avisos.avisos).map((a) => (
                     <li key={a.id} className="text-sm text-[color:var(--ds-texto)]" data-testid="assistente-aviso">
                       <p className="font-medium">{a.titulo}</p>
                       <p className="whitespace-pre-wrap text-xs text-[color:var(--ds-texto-2)]">{String(a.texto ?? '').slice(0, 240)}</p>

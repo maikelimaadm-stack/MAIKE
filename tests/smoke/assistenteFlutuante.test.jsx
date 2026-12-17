@@ -312,6 +312,19 @@ describe('AssistenteFlutuante — falar e ouvir (D-PROD-598)', () => {
     expect(screen.getByTestId('assistente-calar')).toBeTruthy();
   });
 
+  it('fechado o painel antes da resposta chegar, a resposta falada não toca', async () => {
+    let responder;
+    perguntar.mockReturnValueOnce(new Promise((r) => { responder = r; }));
+    render(<AssistenteFlutuante empresaId="emp-1" />);
+    fireEvent.click(screen.getByTestId('assistente-botao'));
+    fireEvent.click(screen.getByTestId('assistente-microfone'));
+    act(() => ReconhecedorFalso.ultimo.dizer('quanto tem de ureia', true));
+    await waitFor(() => expect(perguntar).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByTestId('assistente-fechar'));
+    await act(async () => responder({ resposta: 'Tem 40 kg no Galpão.' }));
+    expect(falado).toHaveLength(0);
+  });
+
   it('pergunta escrita não é marcada como voz nem lida em voz alta; sem fala, avisa', async () => {
     perguntar.mockResolvedValueOnce({ resposta: 'Tem 120 cabeças.' });
     render(<AssistenteFlutuante empresaId="emp-1" />);
@@ -371,6 +384,16 @@ describe('AssistenteFlutuante — avisos das automações (D-PROD-599)', () => {
     // O sino continua mostrando os últimos avisos, sem marca de novo.
     fireEvent.click(screen.getByTestId('assistente-avisos-abrir'));
     expect(screen.getByTestId('assistente-avisos').textContent).toContain('Últimos avisos');
+  });
+
+  it('mostra todos os avisos novos que vieram (com rolagem), não só os primeiros', async () => {
+    const muitos = Array.from({ length: 8 }, (_, n) => ({ id: `m${n}`, modulo: 'estoque', titulo: `Aviso ${n}`, texto: 'x', createdAt: `2027-06-15T1${n}:00:00.000Z` }));
+    listarAvisos.mockResolvedValue({ items: muitos });
+    render(<AssistenteFlutuante empresaId="emp-1" tela="MapaGeral" />);
+    await waitFor(() => expect(screen.getByTestId('assistente-avisos-contagem').textContent).toBe('8'));
+    fireEvent.click(screen.getByTestId('assistente-botao'));
+    await act(async () => {});
+    expect(screen.getAllByTestId('assistente-aviso')).toHaveLength(8);
   });
 
   it('"O que eu faço?" pergunta ao chat sobre os avisos', async () => {
