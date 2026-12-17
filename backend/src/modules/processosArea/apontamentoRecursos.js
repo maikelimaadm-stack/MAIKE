@@ -28,6 +28,8 @@ import { exigirEmpresaDoTenant } from '../gestao/gestaoComum.js';
 import { ehContador, maiorPonto, menorPonto, pisoOperacional, pontoDoCadastro, pontosVizinhos } from '../patrimonio/abastecimentoMedidor.js';
 import { paginacaoOpcoes, paginarPorNome } from '../patrimonio/patrimonioComum.js';
 import { bancoTemSemAreas } from './semAreasBanco.js';
+import { camposNovosDasMaquinas, camposNovosDoItem } from './operadorLancamento.js';
+import { capacidadeTanqueL } from './servicoComum.js';
 
 export const MAQUINAS_POR_APONTAMENTO_MAX = 10;
 export const MAO_DE_OBRA_POR_APONTAMENTO_MAX = 20;
@@ -43,9 +45,10 @@ const texto4 = (v) => (v === null || v === undefined ? null : dec(/** @type {any
 // ─── o que veio no corpo (sem banco) ─────────────────────────────────────────
 
 /**
- * As máquinas pedidas: tipo que pede máquina, no máximo 10, cada bem uma vez.
+ * As máquinas pedidas: tipo que pede máquina, no máximo 10, cada bem uma vez. Máquinas do serviço: `novos` traz o
+ * operador, o serviço e a área feita da máquina quando vieram (conferidos em `prepararMaquinas`).
  * @param {Record<string, any>} etapa @param {unknown} entrada
- * @returns {Array<{bem_id: string, implemento_bem_id: string|null, leitura_final: string|null, leitura_inicial: string|null, confirmar_salto: boolean}>}
+ * @returns {Array<{bem_id: string, implemento_bem_id: string|null, leitura_final: string|null, leitura_inicial: string|null, confirmar_salto: boolean, novos: Record<string, string|null> | null}>}
  */
 export const maquinasPedidas = (etapa, entrada) => {
   const lista = Array.isArray(entrada) ? entrada : [];
@@ -65,6 +68,7 @@ export const maquinasPedidas = (etapa, entrada) => {
       leitura_final: item.leitura_final === undefined || item.leitura_final === null ? null : String(item.leitura_final),
       leitura_inicial: item.leitura_inicial === undefined || item.leitura_inicial === null ? null : String(item.leitura_inicial),
       confirmar_salto: item.confirmar_salto === true,
+      novos: camposNovosDoItem(item),
     };
   });
 };
@@ -135,6 +139,9 @@ const SELECAO_BEM = Object.freeze({
 export const prepararMaquinas = async (tx, cli, processo, etapa, dia, novas, excetoLinhas = []) => {
   if (!novas.length) return [];
   const onde = { etapa: etapa.ordem, etapa_id: etapa.id };
+  // Máquinas do serviço: o operador, o serviço e a área feita de cada máquina (nulo: nenhuma mandou; as colunas novas
+  // ficam de fora da gravação, como antes).
+  const camposNovos = await camposNovosDasMaquinas(tx, cli, processo.empresa_id, novas);
   const ids = [...new Set(novas.flatMap((m) => [m.bem_id, m.implemento_bem_id]).filter(Boolean))].sort();
   await travarBens(tx, cli, processo.empresa_id, ids);
   const bens = new Map(
@@ -160,6 +167,7 @@ export const prepararMaquinas = async (tx, cli, processo, etapa, dia, novas, exc
       medidor_tipo: bem.medidor_tipo,
       medidor_unidade: bem.medidor_unidade ?? null,
       custo_unitario: texto4(bem.custo_uso_unitario),
+      ...(camposNovos ? camposNovos[indice] : {}),
     };
     if (m.leitura_final === null) {
       // D-PROD-560: a máquina sem horas. Antes da migration, o banco não aceita a linha sem leitura: recusa clara.
@@ -299,7 +307,7 @@ export const contarRecursosDoApontamento = async (tx, cli, apontamentoId) => {
   return maquinas + maoObra;
 };
 
-/** O retrato para a auditoria. */
+/** O retrato para a auditoria (com o operador, o serviço e a área feita quando a linha os tem). */
 export const retratoDasMaquinas = (linhas) =>
   linhas.map((l) => ({
     bem_id: l.bem_id,
@@ -307,6 +315,9 @@ export const retratoDasMaquinas = (linhas) =>
     leitura_inicial: texto4(l.leitura_inicial),
     leitura_final: texto4(l.leitura_final),
     uso: texto4(l.uso),
+    ...(l.operador_id || l.servico_tipo_id || (l.area_feita !== null && l.area_feita !== undefined)
+      ? { operador_id: l.operador_id ?? null, servico_tipo_id: l.servico_tipo_id ?? null, area_feita: texto4(l.area_feita) }
+      : {}),
   }));
 
 export const retratoDaMaoDeObra = (linhas) => linhas.map((l) => ({ parceiro_id: l.parceiro_id, unidade: l.unidade, quantidade: texto4(l.quantidade) }));
@@ -354,6 +365,8 @@ export const opcoesMaquinas = async (contexto, query = {}) => {
       medidor_unidade: true,
       centro_custo_id: true,
       centroCusto: { select: { nome: true } },
+      capacidade: true,
+      capacidade_unidade: true,
     },
     limit,
     cursor,
@@ -368,11 +381,13 @@ export const opcoesMaquinas = async (contexto, query = {}) => {
         // D-PROD-560: o centro de custo do bem (a tela "Sem áreas" o sugere).
         centro_custo_id: b.centro_custo_id ?? null,
         centro_custo_nome: b.centroCusto?.nome ?? null,
+        // Máquinas do serviço: o tanque da máquina em litros (o cadastro do bem, capacidade em L); nulo sem capacidade.
+        capacidade_tanque_l: capacidadeTanqueL(b),
       })),
   });
 };
 
-/** Implementos ativos da fazenda. */
+/** Implementos ativos da fazenda, com a capacidade do tanque em litros (Máquinas do serviço: a calda). */
 export const opcoesImplementos = async (contexto, query = {}) => {
   const auth = exigirAuthContext(contexto?.auth);
   const prisma = getPrismaClient();
@@ -383,10 +398,10 @@ export const opcoesImplementos = async (contexto, query = {}) => {
   if (q) filtros.push({ OR: [{ nome: { contains: q, mode: 'insensitive' } }, { codigo_frota: { contains: q, mode: 'insensitive' } }] });
   return paginarPorNome(prisma.bemPatrimonial, {
     where: { AND: filtros },
-    select: { id: true, nome: true, codigo_frota: true },
+    select: { id: true, nome: true, codigo_frota: true, capacidade: true, capacidade_unidade: true },
     limit,
     cursor,
-    mapear: (linhas) => linhas.map((b) => ({ id: b.id, nome: b.nome, codigo_frota: b.codigo_frota ?? null })),
+    mapear: (linhas) => linhas.map((b) => ({ id: b.id, nome: b.nome, codigo_frota: b.codigo_frota ?? null, capacidade_tanque_l: capacidadeTanqueL(b) })),
   });
 };
 

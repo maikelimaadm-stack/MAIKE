@@ -177,6 +177,12 @@ export const limparBanco = async () => {
   // D-PROD-211: o abastecimento e as fatias saem antes de bem, tanque, produto e centro de custo.
   // D-PROD-383: as tabelas de atividades, tipos, serviços e reforma saíram.
   // ATIVIDADES-E2: as máquinas e a mão de obra do apontamento apontam para o bem e o parceiro (RESTRICT): antes deles.
+  // Máquinas do serviço: o diário aponta para a máquina do serviço, o movimento, o bem e o parceiro; a máquina do serviço
+  // e a conclusão apontam para o apontamento (RESTRICT): filhas antes das mães, todas antes do apontamento.
+  await prisma.diarioMaquinaProduto.deleteMany({});
+  await prisma.diarioMaquina.deleteMany({});
+  await prisma.maquinaServico.deleteMany({});
+  await prisma.servicoConcluido.deleteMany({});
   await prisma.apontamentoAtividadeMaquina.deleteMany({});
   await prisma.apontamentoAtividadeMaoObra.deleteMany({});
   // D-PROD-560: o avulso "Sem áreas" aponta para o centro de custo (RESTRICT): o apontamento (e a linha de produto,

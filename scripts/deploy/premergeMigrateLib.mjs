@@ -359,9 +359,18 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // 2 tabelas novas, "DocumentoConhecimento" e "MemoriaAssistente", com RLS, uniques e índices tenant-first, 4 CHECKs
   // e FKs para o Cliente. Nenhuma coluna em tabela antiga, nenhum DML.
   '20261228100000_mak_conhecimento': 'e5cf50b664e81e95ec14de3d99db23b307f4fc704fa45ef68f36cc8bba9610d5',
+  // D-PROD-604: CONTRACT aditiva (aplicar só com o GO escrito do proprietário) — máquinas do serviço: 4 tabelas novas,
+  // "MaquinaServico", "DiarioMaquina", "DiarioMaquinaProduto" e "ServicoConcluido", com RLS, uniques e índices
+  // tenant-first, CHECKs e FKs compostas RESTRICT; 7 colunas anuláveis sem DEFAULT em tabelas antigas
+  // ("ApontamentoAtividade": operador_id, operador_nome; "ApontamentoAtividadeMaquina": operador_id, operador_nome,
+  // servico_tipo_id, servico_nome, area_feita), com 3 FKs para tabelas antigas e 1 CHECK pinados. Nenhuma coluna antiga
+  // muda, nenhum DROP, nenhum DML.
+  '20261229100000_maquinas_do_servico': '75d94ef52420ebc1d3fc26a6098372ded386ddcff0c17f2fa72aaf4eb5772082',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
+  // D-PROD-604 (máquinas do serviço): RLS/REVOKE das tabelas novas MaquinaServico, DiarioMaquina, DiarioMaquinaProduto e ServicoConcluido (mesmo corpo, lista nova).
+  'b34196e0c4927b8bbd15ccea3afee73f8caefc68b224a105faa62a40622d9cef',
   // D-PROD-592 (conhecimento do MAK IA): RLS/REVOKE das tabelas novas DocumentoConhecimento e MemoriaAssistente (mesmo corpo, lista nova).
   '21bdda28286c1f2dd0dc12bf7abdcb60216ba7c4b2c882a935b90ea9ed760a08',
   // D-PROD-591 (automações do MAK IA): RLS/REVOKE das tabelas novas Automacao e AvisoInterno (mesmo corpo, lista nova).
@@ -474,8 +483,12 @@ export const DO_RLS_APROVADOS = Object.freeze([
  * do saldo e do nome do cabeçalho da entrada; a FK, o índice e as 2 colunas de lote da tarefa) e D-PROD-415 (formato
  * de sempre, sem DROP e sem resto: os RENAME das 4 colunas da entrada para os nomes do plano, do índice único do número
  * e da FK da área) e D-PROD-442 (formato de sempre, sem DROP TABLE e sem resto: o CHECK e a coluna "acesso" da leitura
- * de cocho) e D-PROD-531 (formato de sempre, aditivo: o lançamento avulso de atividade; no resto, só os 2 índices).
- * São vinte e cinco.
+ * de cocho) e D-PROD-531 (formato de sempre, aditivo: o lançamento avulso de atividade; no resto, só os 2 índices) e
+ * D-PROD-552 (formato de sempre, sem DROP TABLE e sem resto: o custo do estoque com 8 casas) e D-PROD-560 (formato de
+ * sempre, aditivo: o lançamento sem áreas e a máquina sem horas; no resto, só o índice) e D-PROD-574 (formato de sempre,
+ * sem DROP TABLE e sem resto: os 2 DROP INDEX do par da entrada e da saída) e D-PROD-604 (formato de sempre, aditivo: as
+ * 7 colunas, as 3 FKs e o CHECK das máquinas do serviço em tabela antiga; no resto, as 4 tabelas novas e os índices).
+ * São vinte e nove.
  */
 export const MIGRATIONS_CONTRACT_APROVADAS = Object.freeze({
   '20261110300000_patrimonio_simplifica': Object.freeze({
@@ -1221,6 +1234,35 @@ export const MIGRATIONS_CONTRACT_APROVADAS = Object.freeze({
     alter_antigas: Object.freeze([
       'DROP INDEX "EntradaEstoqueItem_par_vigente_key"',
       'DROP INDEX "SaidaEstoqueItem_par_key"',
+    ]),
+  }),
+  // D-PROD-604: as máquinas do serviço, o diário de cada máquina, a conclusão do serviço e o operador no lançamento. A
+  // mudança é ADITIVA: nenhuma linha muda de valor (as colunas novas nascem nulas), nenhuma coluna antiga é removida,
+  // renomeada ou alterada, nenhuma tabela é apagada, nenhum DML. Só é CONTRACT porque a allowlist EXPAND recusa, em
+  // tabela antiga, ADD COLUMN em instrução múltipla, FK para tabela antiga e CHECK (como na D-PROD-560). Depois da guarda
+  // (hash pinado; confere que as 4 tabelas antigas existem, que as 7 colunas novas e as 4 tabelas novas não existem, e
+  // trava o apontamento e a máquina em ACCESS EXCLUSIVE), EXATAMENTE as 11 instruções abaixo, nesta ordem (texto
+  // pinado): as 7 colunas anuláveis sem DEFAULT, uma por instrução, as 3 FKs compostas pelo tenant, RESTRICT (o operador
+  // do lançamento e o da máquina para "Fornecedor", o serviço da máquina para "TipoAtividade") e o CHECK da área feita.
+  // O resto, pela allowlist EXPAND: as 4 tabelas novas com índices, FKs, CHECKs e RLS, e os 3 CREATE INDEX não-únicos,
+  // tenant-first, nas tabelas antigas. A guarda só cita as 4 tabelas antigas e as 4 criadas no resto.
+  '20261229100000_maquinas_do_servico': Object.freeze({
+    decisao: 'D-PROD-604',
+    guarda_sha256: '9e2bbc615444eac635667ffc8e44c62776b4632e0391001a984c885b0bd25de0',
+    drop: Object.freeze([]),
+    literais_guarda: Object.freeze(['ApontamentoAtividade', 'ApontamentoAtividadeMaquina', 'Fornecedor', 'TipoAtividade']),
+    alter_antigas: Object.freeze([
+      'ALTER TABLE "ApontamentoAtividade" ADD COLUMN "operador_id" VARCHAR(64)',
+      'ALTER TABLE "ApontamentoAtividade" ADD COLUMN "operador_nome" VARCHAR(255)',
+      'ALTER TABLE "ApontamentoAtividadeMaquina" ADD COLUMN "operador_id" VARCHAR(64)',
+      'ALTER TABLE "ApontamentoAtividadeMaquina" ADD COLUMN "operador_nome" VARCHAR(255)',
+      'ALTER TABLE "ApontamentoAtividadeMaquina" ADD COLUMN "servico_tipo_id" VARCHAR(64)',
+      'ALTER TABLE "ApontamentoAtividadeMaquina" ADD COLUMN "servico_nome" VARCHAR(255)',
+      'ALTER TABLE "ApontamentoAtividadeMaquina" ADD COLUMN "area_feita" DECIMAL(14,4)',
+      'ALTER TABLE "ApontamentoAtividade" ADD CONSTRAINT "ApontamentoAtividade_cliente_id_operador_id_fkey" FOREIGN KEY ("cliente_id", "operador_id") REFERENCES "Fornecedor"("cliente_id", "id") ON DELETE RESTRICT ON UPDATE CASCADE',
+      'ALTER TABLE "ApontamentoAtividadeMaquina" ADD CONSTRAINT "ApontamentoAtividadeMaquina_cliente_id_operador_id_fkey" FOREIGN KEY ("cliente_id", "operador_id") REFERENCES "Fornecedor"("cliente_id", "id") ON DELETE RESTRICT ON UPDATE CASCADE',
+      'ALTER TABLE "ApontamentoAtividadeMaquina" ADD CONSTRAINT "ApontamentoAtividadeMaquina_cliente_id_servico_tipo_id_fkey" FOREIGN KEY ("cliente_id", "servico_tipo_id") REFERENCES "TipoAtividade"("cliente_id", "id") ON DELETE RESTRICT ON UPDATE CASCADE',
+      'ALTER TABLE "ApontamentoAtividadeMaquina" ADD CONSTRAINT "ApontamentoAtividadeMaquina_area_feita_check" CHECK ("area_feita" IS NULL OR "area_feita" >= 0)',
     ]),
   }),
 });

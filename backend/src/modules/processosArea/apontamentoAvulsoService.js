@@ -67,6 +67,7 @@ import {
   retratoDaMaoDeObra,
   retratoDasMaquinas,
 } from './apontamentoRecursos.js';
+import { completarComOperadores, operadorDoLancamento } from './operadorLancamento.js';
 
 export const TIPO_AVULSO_LANCAR = 'apontamento_avulso_lancar';
 export const TIPO_AVULSO_EDITAR = 'apontamento_avulso_editar';
@@ -166,9 +167,15 @@ const travarAvulso = async (tx, cli, id) => {
   await tx.$queryRaw`SELECT id FROM "ApontamentoAtividade" WHERE cliente_id = ${cli} AND id = ${id} AND processo_area_etapa_id IS NULL FOR UPDATE`;
 };
 
-/** @param {any} tx @param {string} cli @param {string} id @param {boolean} semAreas */
-const buscarAvulso = (tx, cli, id, semAreas) =>
-  tx.apontamentoAtividade.findFirst({ where: { cliente_id: cli, id, processo_area_etapa_id: null }, select: selecaoAvulso(semAreas) });
+/**
+ * O avulso lido, com o operador e os campos novos de cada máquina (Máquinas do serviço: só quando o banco já os tem).
+ * @param {any} tx @param {string} cli @param {string} id @param {boolean} semAreas
+ */
+const buscarAvulso = async (tx, cli, id, semAreas) => {
+  const a = await tx.apontamentoAtividade.findFirst({ where: { cliente_id: cli, id, processo_area_etapa_id: null }, select: selecaoAvulso(semAreas) });
+  await completarComOperadores(tx, cli, [a]);
+  return a;
+};
 
 /** O lançamento avulso no formato da API (o custo sai dele; a rota corta os valores sem "ver custos"). @param {Record<string, any>} a */
 export const comoAvulsoPublico = (a) => ({
@@ -236,7 +243,7 @@ const temLinhas = (lista) => Array.isArray(lista) && lista.length > 0;
  * Lançar um avulso: pasto (ou, D-PROD-560, centro de custo) + tipo + data, a quantidade opcional (D-PROD-531), com
  * produtos, máquinas e mão de obra opcionais.
  * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
- * @param {{empresa_id: string, area_id?: string|null, centro_custo_id?: string|null, tipo_atividade_id: string, data: string, quantidade?: number|null, observacao?: string|null, produtos?: any[], maquinas?: any[], mao_de_obra?: any[], operation_id?: string}} entrada
+ * @param {{empresa_id: string, area_id?: string|null, centro_custo_id?: string|null, tipo_atividade_id: string, data: string, quantidade?: number|null, observacao?: string|null, produtos?: any[], maquinas?: any[], mao_de_obra?: any[], operation_id?: string, operador_id?: string|null, operador_nome?: string|null}} entrada
  */
 export const lancarAvulso = async (contexto, entrada) => {
   const auth = exigirAuthContext(contexto?.auth);
@@ -271,6 +278,8 @@ export const lancarAvulso = async (contexto, entrada) => {
     // As máquinas (trava os bens) e a mão de obra são conferidas antes de gravar qualquer coisa.
     const linhasMaquina = await prepararMaquinas(tx, cli, processo, etapa, data, maquinas);
     const linhasMaoObra = await prepararMaoDeObra(tx, cli, processo, etapa, maoObra);
+    // Máquinas do serviço: o operador do lançamento (opcional; as colunas só vão quando ele vem).
+    const operador = await operadorDoLancamento(tx, cli, empresaId, entrada);
 
     const usuario = await buscarNomeDoUsuario(tx, cli, auth.usuarioId);
     const nome = String(usuario?.nome || usuario?.login || auth.login || auth.usuarioId).trim().slice(0, 255);
@@ -293,6 +302,7 @@ export const lancarAvulso = async (contexto, entrada) => {
         observacao,
         usuario_id: auth.usuarioId,
         usuario_nome: nome,
+        ...operador,
       },
       select: { id: true },
     });
@@ -317,6 +327,7 @@ export const lancarAvulso = async (contexto, entrada) => {
           data,
           quantidade,
           medido_em: medidoEm,
+          ...(operador.operador_id ? { operador_id: operador.operador_id } : {}),
           ...(novas.length ? { produtos: retratoDasLinhas(novas) } : {}),
           ...(linhasMaquina.length ? { maquinas: retratoDasMaquinas(linhasMaquina) } : {}),
           ...(linhasMaoObra.length ? { mao_de_obra: retratoDaMaoDeObra(linhasMaoObra) } : {}),
@@ -382,9 +393,11 @@ export const editarAvulso = async (contexto, apontamentoId, entrada) => {
       linhasMaquina = await prepararMaquinas(tx, cli, processo, etapa, data, maquinas, vigentesMaquina.map((l) => l.id));
     }
     const linhasMaoObra = trocaMaoObra ? await prepararMaoDeObra(tx, cli, processo, etapa, maoObra) : [];
+    // Máquinas do serviço: o operador muda só quando vem (`null` tira).
+    const operador = await operadorDoLancamento(tx, cli, apontamento.empresa_id, entrada, { edicao: true });
 
     /** @type {Record<string, any>} */
-    const campos = { data: paraBanco(data), quantidade };
+    const campos = { data: paraBanco(data), quantidade, ...operador };
     if (entrada.observacao !== undefined) {
       campos.observacao = typeof entrada.observacao === 'string' && entrada.observacao.trim() ? entrada.observacao.trim().toUpperCase() : null;
     }
@@ -442,7 +455,13 @@ export const editarAvulso = async (contexto, apontamentoId, entrada) => {
           quantidade: quantidadeGravada(apontamento.quantidade),
           ...(vigentes.length ? { produtos: retratoDasLinhas(vigentes) } : {}),
         },
-        dadosNovos: { avulso: true, data, quantidade, ...(trocaProdutos ? { produtos: retratoDasLinhas(novas) } : {}) },
+        dadosNovos: {
+          avulso: true,
+          data,
+          quantidade,
+          ...('operador_id' in operador ? { operador_id: operador.operador_id } : {}),
+          ...(trocaProdutos ? { produtos: retratoDasLinhas(novas) } : {}),
+        },
       },
       tx
     );
@@ -554,6 +573,7 @@ export const listarAvulsos = async (contexto, filtros) => {
       select: selecaoAvulso(semAreas),
       orderBy: [{ data: 'desc' }, { createdAt: 'desc' }],
     });
+    await completarComOperadores(prisma, cli, linhas);
     return linhas.map(comoAvulsoPublico);
   } catch (erro) {
     return tratarIndisponivel(erro);
@@ -611,10 +631,12 @@ export const repartirAte = (total, pesos, limites) => {
  * - cada mão de obra (horas ou diárias);
  * - cada máquina com horas: as leituras em sequência (o 1º pasto de inicial até inicial + uso × parte, o 2º daí em
  *   diante…; o último termina na final); a máquina sem horas vai sem leitura em cada pasto. As regras da máquina (a
- *   inicial, a posterior, o salto) são conferidas uma vez, sobre o total.
+ *   inicial, a posterior, o salto) são conferidas uma vez, sobre o total;
+ * - Máquinas do serviço: a área feita de cada máquina, como a quantidade (até a soma dos pastos, nenhum pasto passa do
+ *   próprio tamanho); o operador do lançamento e o operador e o serviço de cada máquina valem para todos os pastos.
  * Uma parte que dê zero (pasto muito pequeno) não leva aquela linha. Pasto sem tamanho é recusado.
  * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
- * @param {{empresa_id: string, area_ids: string[], tipo_atividade_id: string, data: string, quantidade?: number|null, observacao?: string|null, produtos?: any[], maquinas?: any[], mao_de_obra?: any[], operation_id: string}} entrada
+ * @param {{empresa_id: string, area_ids: string[], tipo_atividade_id: string, data: string, quantidade?: number|null, observacao?: string|null, produtos?: any[], maquinas?: any[], mao_de_obra?: any[], operation_id: string, operador_id?: string|null, operador_nome?: string|null}} entrada
  */
 export const lancarAvulsoLote = async (contexto, entrada) => {
   const auth = exigirAuthContext(contexto?.auth);
@@ -655,6 +677,8 @@ export const lancarAvulsoLote = async (contexto, entrada) => {
     const maoObra = maoDeObraPedida(etapa, entrada.mao_de_obra);
     const linhasMaquina = await prepararMaquinas(tx, cli, processoTotal, etapa, data, maquinas);
     const linhasMaoObra = await prepararMaoDeObra(tx, cli, processoTotal, etapa, maoObra);
+    // Máquinas do serviço: o mesmo operador em todos os pastos.
+    const operador = await operadorDoLancamento(tx, cli, empresaId, entrada);
     const preparoTotal = novas.length ? await prepararEstoque(tx, cli, processoTotal, etapa, novas, []) : null;
 
     // As partes de cada pasto.
@@ -663,6 +687,13 @@ export const lancarAvulsoLote = async (contexto, entrada) => {
     const partesMaoObra = linhasMaoObra.map((l) => repartir(dec(l.quantidade), pesos));
     const partesMaquina = linhasMaquina.map((l) => (l.uso === null ? null : repartir(dec(l.uso), pesos)));
     const cursores = linhasMaquina.map((l) => (l.leitura_inicial === null ? null : dec(l.leitura_inicial)));
+    // Máquinas do serviço: a área feita pela máquina é repartida como a quantidade, pelo tamanho de cada pasto; até a
+    // soma dos pastos, nenhum pasto recebe mais que o próprio tamanho.
+    const partesAreaFeita = linhasMaquina.map((/** @type {Record<string, any>} */ l) => {
+      if (l.area_feita === null || l.area_feita === undefined) return null;
+      const total = dec(l.area_feita);
+      return total.lte(somaHa) ? repartirAte(total, pesos, pesos) : repartir(total, pesos);
+    });
 
     const usuario = await buscarNomeDoUsuario(tx, cli, auth.usuarioId);
     const nome = String(usuario?.nome || usuario?.login || auth.login || auth.usuarioId).trim().slice(0, 255);
@@ -672,12 +703,13 @@ export const lancarAvulsoLote = async (contexto, entrada) => {
     for (const [k, area] of pastos.entries()) {
       const qtd = partesQuantidade && partesQuantidade[k].gt(0) ? Number(partesQuantidade[k].toFixed(CASAS)) : null;
       const maquinasDoPasto = linhasMaquina.map((l, j) => {
+        const feita = partesAreaFeita[j] ? { area_feita: /** @type {Array<InstanceType<typeof Dec>>} */ (partesAreaFeita[j])[k].toFixed(CASAS) } : {};
         const parte = partesMaquina[j]?.[k];
-        if (!parte || !parte.gt(0)) return { ...l, leitura_inicial: null, leitura_final: null, uso: null };
+        if (!parte || !parte.gt(0)) return { ...l, ...feita, leitura_inicial: null, leitura_final: null, uso: null };
         const inicial = /** @type {InstanceType<typeof Dec>} */ (cursores[j]);
         const final = inicial.plus(parte);
         cursores[j] = final;
-        return { ...l, leitura_inicial: inicial.toFixed(CASAS), leitura_final: final.toFixed(CASAS), uso: parte.toFixed(CASAS) };
+        return { ...l, ...feita, leitura_inicial: inicial.toFixed(CASAS), leitura_final: final.toFixed(CASAS), uso: parte.toFixed(CASAS) };
       });
       // A máquina sem horas no banco antes da migration: a parte zero não tem como ir sem leitura.
       if (!semAreas && maquinasDoPasto.some((l) => l.leitura_final === null)) throw processoAreaInvalido('maquina_sem_horas_indisponivel');
@@ -711,6 +743,7 @@ export const lancarAvulsoLote = async (contexto, entrada) => {
           observacao,
           usuario_id: auth.usuarioId,
           usuario_nome: nome,
+          ...operador,
         },
         select: { id: true },
       });
@@ -735,6 +768,7 @@ export const lancarAvulsoLote = async (contexto, entrada) => {
             data,
             quantidade: qtd,
             medido_em: medidoEm,
+            ...(operador.operador_id ? { operador_id: operador.operador_id } : {}),
             ...(novasDoPasto.length ? { produtos: retratoDasLinhas(novasDoPasto) } : {}),
             ...(maquinasDoPasto.length ? { maquinas: retratoDasMaquinas(maquinasDoPasto) } : {}),
             ...(maoObraDoPasto.length ? { mao_de_obra: retratoDaMaoDeObra(maoObraDoPasto) } : {}),
