@@ -12,7 +12,7 @@ import { randomUUID } from 'node:crypto';
 
 import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
-import { limparCacheDeVoz, sintetizarFala, MAX_TEXTO_VOZ, URL_SINTESE, VOZ_PADRAO } from '../src/modules/assistente/assistenteVozNatural.js';
+import { limparCacheDeVoz, reativarGemini, sintetizarFala, ESTILO_PADRAO, MAX_TEXTO_VOZ, URL_SINTESE, VOZ_PADRAO } from '../src/modules/assistente/assistenteVozNatural.js';
 
 const CHAVE_FALSA = 'chave-falsa-de-teste-123';
 const MP3 = Buffer.from('ID3 audio de teste').toString('base64');
@@ -36,9 +36,14 @@ beforeEach(async () => {
   limparCacheDeVoz();
   process.env.GOOGLE_TTS_API_KEY = CHAVE_FALSA;
   delete process.env.MAK_IA_VOZ;
+  delete process.env.MAK_IA_VOZ_MODELO;
+  delete process.env.MAK_IA_VOZ_ESTILO;
+  reativarGemini();
 });
 afterEach(() => {
   globalThis.fetch = fetchOriginal;
+  delete process.env.MAK_IA_VOZ_MODELO;
+  delete process.env.MAK_IA_VOZ_ESTILO;
   for (const [nome, valor] of [['GOOGLE_TTS_API_KEY', ambiente.chave], ['MAK_IA_VOZ', ambiente.voz]]) {
     if (valor === undefined) delete process.env[nome];
     else process.env[nome] = valor;
@@ -192,5 +197,72 @@ describe('MAK IA — voz natural (D-PROD-605)', () => {
     assert.equal(r.statusCode, 403, r.body);
     assert.equal(r.json().code, 'ACAO_NAO_PERMITIDA');
     assert.equal(pedidos.length, 0);
+  });
+});
+
+describe('MAK IA — voz com estilo, Gemini-TTS (D-PROD-606)', () => {
+  test('MAK_IA_VOZ_MODELO=gemini: pede ao Gemini com o estilo padrão e a voz Algieba', async () => {
+    const { token } = await cenario();
+    const pedidos = servicoFalso();
+    process.env.MAK_IA_VOZ_MODELO = 'gemini';
+    const r = await falar(token, { texto: 'Lote 12 no pasto Ipê.' });
+    assert.equal(r.statusCode, 200, r.body);
+    assert.deepEqual(r.json(), { audio: MP3, tipo: 'audio/mpeg', voz: 'gemini-2.5-flash-tts/Algieba' });
+    assert.equal(pedidos.length, 1);
+    assert.equal(pedidos[0].init.headers['x-goog-api-key'], CHAVE_FALSA);
+    assert.deepEqual(pedidos[0].corpo, {
+      input: { prompt: ESTILO_PADRAO, text: 'Lote 12 no pasto Ipê.' },
+      voice: { languageCode: 'pt-BR', name: 'Algieba', modelName: 'gemini-2.5-flash-tts' },
+      audioConfig: { audioEncoding: 'MP3' },
+    });
+    await falar(token, { texto: 'Lote 12 no pasto Ipê.' });
+    assert.equal(pedidos.length, 1, 'a mesma fala com o mesmo estilo vem do cache');
+  });
+
+  test('MAK_IA_VOZ_ESTILO troca a instrução; modelo fora da lista fica só na Chirp', async () => {
+    const { token } = await cenario();
+    const pedidos = servicoFalso();
+    process.env.MAK_IA_VOZ_MODELO = 'gemini-2.5-pro-tts';
+    process.env.MAK_IA_VOZ_ESTILO = '  Fale  devagar. ';
+    await falar(token, { texto: 'Oi.' });
+    assert.equal(pedidos.at(-1).corpo.input.prompt, 'Fale devagar.');
+    assert.equal(pedidos.at(-1).corpo.voice.modelName, 'gemini-2.5-pro-tts');
+    process.env.MAK_IA_VOZ_MODELO = 'outro-modelo';
+    const r = await falar(token, { texto: 'Tchau.' });
+    assert.equal(r.json().voz, VOZ_PADRAO);
+    assert.deepEqual(pedidos.at(-1).corpo.voice, { languageCode: 'pt-BR', name: VOZ_PADRAO });
+  });
+
+  test('Gemini falha ou recusa a chave → a mesma fala sai pela Chirp; recusa deixa o Gemini de lado', async () => {
+    const { token } = await cenario();
+    process.env.MAK_IA_VOZ_MODELO = 'gemini';
+    const ok = () => new Response(JSON.stringify({ audioContent: MP3 }), { status: 200 });
+    let pedidos = servicoFalso((i, init) => (JSON.parse(init.body).voice.modelName ? new Response('{}', { status: 500 }) : ok()));
+    let r = await falar(token, { texto: 'Primeira.' });
+    assert.equal(r.statusCode, 200, r.body);
+    assert.equal(r.json().voz, VOZ_PADRAO);
+    assert.equal(pedidos.length, 2);
+    assert.ok(pedidos[0].corpo.voice.modelName);
+    assert.equal(pedidos[1].corpo.voice.name, VOZ_PADRAO);
+
+    pedidos = servicoFalso((i, init) => (JSON.parse(init.body).voice.modelName ? new Response('{}', { status: 403 }) : ok()));
+    r = await falar(token, { texto: 'Segunda.' });
+    assert.equal(r.json().voz, VOZ_PADRAO);
+    assert.equal(pedidos.length, 2);
+    r = await falar(token, { texto: 'Terceira.' });
+    assert.equal(r.statusCode, 200);
+    assert.equal(pedidos.length, 3, 'depois da recusa, vai direto para a Chirp');
+    assert.equal(pedidos[2].corpo.voice.modelName, undefined);
+  });
+
+  test('Gemini passa do prazo → Chirp', async () => {
+    process.env.MAK_IA_VOZ_MODELO = 'gemini';
+    const ok = () => new Response(JSON.stringify({ audioContent: MP3 }), { status: 200 });
+    const lento = (url, init) =>
+      JSON.parse(init.body).voice.modelName
+        ? new Promise((_, rejeitar) => init.signal.addEventListener('abort', () => rejeitar(Object.assign(new Error('aborted'), { name: 'AbortError' }))))
+        : Promise.resolve(ok());
+    const r = await sintetizarFala('Demorou.', { fetch: /** @type {any} */ (lento), prazoGeminiMs: 20 });
+    assert.equal(r.voz, VOZ_PADRAO);
   });
 });
