@@ -34,6 +34,13 @@ export const OPERACOES_CONFERIDAS = Object.freeze([
 ]);
 
 /** O que o chat pode mandar além do formato da rota (o sistema acerta antes de gravar). */
+/**
+ * Os pastos que um cartão do rebanho mexe: o do manejo (`area_id`) e o de destino da transferência. O de origem da
+ * transferência não entra: sair de um pasto não depende do que vai ser feito nele depois.
+ * @param {any} corpo @returns {string[]}
+ */
+export const pastosDoCorpo = (corpo) => [corpo?.area_id, corpo?.area_destino_id].filter((a) => typeof a === 'string' && a !== '');
+
 export const REFERENCIAS_REBANHO = Object.freeze({
   'rebanho.transferencia.confirmar': 'Cada item pode citar o grupo pelo id (posicao_id) OU pela categoria: { categoria: nome do cadastro, quantidade } com area_origem_id no corpo (o pasto de onde saem). Use a categoria quando o grupo só vai existir depois de um cartão anterior desta resposta (ex.: os animais que acabaram de ir para o curral).',
   'rebanho.mudanca_categoria.confirmar': 'categoria_atual e categoria_nova podem ser o nome do cadastro; lote_id é opcional (sem ele, o grupo é achado pela categoria_atual no pasto). Peso dos animais que mudaram vai em peso_medio_kg da linha.',

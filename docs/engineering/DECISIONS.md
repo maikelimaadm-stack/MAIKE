@@ -15542,4 +15542,17 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R14/R15/R16:** só servidor; a tela da fatia B não manda campos do dia no tipo insumos.
 - **Testes:** `backend/tests/diarioMaquina.test.mjs` (a calda sem campos do dia grava com horímetro e área nulos; 6 recusas com `campo_do_dia_em_insumos` e nada gravado).
 
-<!-- Próxima decisão: D-PROD-611 -->
+## D-PROD-612 — MAK IA: plano que trava num pasto não segue pela metade nesse pasto
+
+**Data:** 2026-12-17 · **Tipo:** servidor, sem migração · **Base:** D-PROD-607
+
+> **Numeração:** a `main` (`38a4fd1`) indica `Próxima decisão: D-PROD-611`, mas a PR #708 (raciocínio do MAK IA, aberta) já usa a D-PROD-611. Esta é a **D-PROD-612**; o marcador passa a D-PROD-613. Conferir de novo antes do merge (regra A5).
+
+- **Contexto:** na apartação da Kaiman (16/12) o plano combinado era mandar garrotes do curral para KM - 08 A, KM - 11 B, KM - 01 e KM - 14 C, com 96 bezerros virando garrote. O chat lançou 86 e 29 **bezerros** para KM - 11 B e KM - 01, sem a mudança de categoria no destino, pulou o KM - 08 A e pesou o KM - 01 como bezerro com o peso dos garrotes. O dono pediu a exclusão; os 5 lançamentos foram desfeitos na ordem certa (do mais recente ao mais antigo, regra da D-PROD-311), com backup, e o curral voltou a 170 bezerros, 92 garrotes e 7 touros.
+- **Causa:** quando um cartão do rebanho era recusado na conferência (a mudança de categoria no destino), o chat seguia com os outros cartões do mesmo pasto e o plano ficava pela metade, com a categoria e o peso errados.
+- **Decisão:** no executor do chat (`assistenteLancamentos.js`), um cartão do rebanho recusado trava o pasto dele (o do manejo e o de destino da transferência) nesta resposta: outro cartão do rebanho nesse pasto é recusado com "o cartão anterior neste pasto (…) foi recusado; refaça-o primeiro". Quando o recusado é refeito e passa, o pasto destrava. Outros pastos seguem. O `PROMPT_SISTEMA` da apartação diz que cada saída é da categoria do plano, que a mudança no destino vem antes da pesagem, que todos os destinos do plano ganham cartão e que a categoria da pesagem nunca é trocada para passar.
+- **Fora:** o raciocínio geral do chat e o visual (PR #708 e a frente do MAK IA).
+- **R14/R15/R16:** só servidor; site e Android usam a mesma rota; no app do iPhone o chat segue desligado (D-PROD-230).
+- **Testes:** `backend/tests/assistenteEnsaioDesfeito.test.mjs` (mudança recusada no destino trava a pesagem desse pasto; outro pasto segue; refeita, a pesagem passa).
+
+<!-- Próxima decisão: D-PROD-613 -->
