@@ -15519,4 +15519,14 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R14/R15/R16:** só servidor; site, Android e iPhone usam as mesmas rotas quando a fatia B chegar.
 - **Testes:** `backend/tests/maquinasServico.test.mjs`, `diarioMaquina.test.mjs`, `atividadesOperador.test.mjs` (tenancy, idempotência, regras, baixa de estoque, antes da migração), `scripts/tests/deploy/premerge-migrate.test.mjs` (B81a a B81c).
 
-<!-- Próxima decisão: D-PROD-609 -->
+## D-PROD-609 — esfera do MAK IA e barra de conversa por voz no visual aprovado (só visual)
+
+> **Numeração:** a `main` (`d64de93`) indica `Próxima decisão: D-PROD-609`, que é esta; o marcador passa a D-PROD-610. Conferir de novo antes do merge (regra A5).
+
+- **Contexto:** o estilo novo do chat e a esfera foram aprovados só no desenho "MAK IA: tela de conversa por voz" (estilo de barrinhas, sem logo, verde no fundo claro e no escuro) e nunca entraram no código; o Maike não via a mudança.
+- **Decisão:** `src/components/assistente/EsferaMakIA.jsx` desenha a esfera em canvas (barrinhas que giram e ondulam; ouvindo, pensando, falando e parado com movimentos próprios; verde nos dois temas, lido de `data-tema`). Ela aparece no botão flutuante, no cabeçalho (título passa a "MAK IA"), no "Pensando…" e na barra de conversa por voz, que vira a pílula do desenho: esfera, "MAK IA" com o estado e a fala, microfone e Encerrar redondo.
+- **Só visual:** nenhum comportamento muda (envio, voz, cartões, avisos e testids continuam). Respeita "reduzir movimento" (esfera parada) e para de desenhar com a aba escondida; sem canvas não desenha e não quebra.
+- **R13:** desenho próprio, sem marca de terceiros. **R14/R15/R16:** site e Android iguais; no app do iPhone o assistente continua desligado (D-PROD-230), sem build novo.
+- **Testes:** `tests/smoke/assistenteFlutuante.test.jsx` (a esfera acompanha o estado da conversa).
+
+<!-- Próxima decisão: D-PROD-610 -->
