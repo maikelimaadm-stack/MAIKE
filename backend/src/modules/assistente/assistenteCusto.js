@@ -88,11 +88,11 @@ const numeroEnv = (nome, padrao) => {
 
 /**
  * Limites em vigor (lidos a cada pergunta: trocar a variável na Vercel vale no próximo deploy).
- *   ASSISTENTE_PERGUNTAS_DIA_USUARIO  perguntas por usuário em 24 h (padrão 40)
+ *   ASSISTENTE_PERGUNTAS_DIA_USUARIO  perguntas por usuário em 24 h (padrão 0 = sem limite; D-PROD-611)
  *   ASSISTENTE_TETO_30D_CLIENTE_USD   gasto do cliente em 30 dias, em dólar (padrão 30)
  */
 export const limitesEmVigor = () => ({
-  perguntas_dia_usuario: Math.floor(numeroEnv('ASSISTENTE_PERGUNTAS_DIA_USUARIO', 40)),
+  perguntas_dia_usuario: Math.floor(numeroEnv('ASSISTENTE_PERGUNTAS_DIA_USUARIO', 0)),
   teto_30d_cliente_usd: numeroEnv('ASSISTENTE_TETO_30D_CLIENTE_USD', 30),
 });
 

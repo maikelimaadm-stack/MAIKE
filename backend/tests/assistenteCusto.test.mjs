@@ -113,16 +113,16 @@ describe('controle de custo do assistente (D-PROD-587)', () => {
     assert.deepEqual([vazio.chamadas, vazio.custo_usd], [1, 0]);
   });
 
-  test('limites: padrão conservador, ambiente troca, valor inválido volta ao padrão', () => {
+  test('limites: sem limite de perguntas por padrão (D-PROD-611), teto de gasto fica; ambiente troca, valor inválido volta ao padrão', () => {
     delete process.env.ASSISTENTE_PERGUNTAS_DIA_USUARIO;
     delete process.env.ASSISTENTE_TETO_30D_CLIENTE_USD;
-    assert.deepEqual(limitesEmVigor(), { perguntas_dia_usuario: 40, teto_30d_cliente_usd: 30 });
+    assert.deepEqual(limitesEmVigor(), { perguntas_dia_usuario: 0, teto_30d_cliente_usd: 30 });
     process.env.ASSISTENTE_PERGUNTAS_DIA_USUARIO = '5';
     process.env.ASSISTENTE_TETO_30D_CLIENTE_USD = '12.5';
     assert.deepEqual(limitesEmVigor(), { perguntas_dia_usuario: 5, teto_30d_cliente_usd: 12.5 });
     process.env.ASSISTENTE_PERGUNTAS_DIA_USUARIO = 'muito';
     process.env.ASSISTENTE_TETO_30D_CLIENTE_USD = '-1';
-    assert.deepEqual(limitesEmVigor(), { perguntas_dia_usuario: 40, teto_30d_cliente_usd: 30 });
+    assert.deepEqual(limitesEmVigor(), { perguntas_dia_usuario: 0, teto_30d_cliente_usd: 30 });
   });
 
   test('cada pergunta grava UM registro de uso, só com números, nunca o texto', async () => {
