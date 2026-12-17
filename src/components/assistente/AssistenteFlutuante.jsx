@@ -1,5 +1,8 @@
 /**
- * D-PROD-230 — Assistente só de leitura: botão flutuante em TODAS as telas logadas.
+ * D-PROD-230 — Assistente: botão flutuante em TODAS as telas logadas.
+ * D-PROD-596 — além de consultar, prepara lançamentos: o servidor devolve um cartão com o
+ * que vai ser gravado (nomes, quantidades, saldo) e só grava quando a pessoa toca em
+ * Confirmar. A IA nunca grava sozinha.
  *
  * Montado uma vez no Layout (o shell só existe com sessão: login e telas públicas não
  * têm o botão). A conversa fica no estado deste componente, que vive enquanto o Layout
@@ -8,8 +11,8 @@
  * lateral à direita.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { MessageCircle, Send, X, Loader2, Square, Filter, FilterX } from 'lucide-react';
-import { perguntarAssistenteAoVivo } from '@/services/assistenteService';
+import { MessageCircle, Send, X, Loader2, Square, Filter, FilterX, Check, CircleAlert } from 'lucide-react';
+import { perguntarAssistenteAoVivo, confirmarLancamento } from '@/services/assistenteService';
 import { getApiErrorMessage } from '@/apis/_core/ApiError';
 import TextoAssistente from '@/components/assistente/TextoAssistente';
 import { TELAS_COM_FILTRO, avisarFiltroDoAssistente, urlDoFiltro } from '@/domain/assistente/filtroTela';
@@ -27,6 +30,8 @@ const STATUS_FERRAMENTA = {
   resumo_agrupado: 'Somando os dados…',
   calcular: 'Fazendo as contas…',
   aplicar_filtro_tela: 'Montando o filtro…',
+  formato_lancamento: 'Conferindo o formulário…',
+  preparar_lancamento: 'Preparando o lançamento…',
 };
 
 /** Texto do botão de cada tela filtrável. */
@@ -49,7 +54,29 @@ const acoesValidas = (acoes) =>
     }))
     .slice(-3);
 
-const SUGESTOES = ['Quais pastos estão prontos?', 'Quantas cabeças tenho hoje?', 'Quais pastos estão sem medição recente?'];
+/**
+ * Cartões de lançamento válidos vindos do servidor (D-PROD-596). O `vale` volta ao
+ * servidor no Confirmar; o resto é só para mostrar.
+ * @param {any} acoes
+ * @returns {Array<{ titulo: string, resumo: string, linhas: Array<{rotulo: string, valor: string}>, vale: string, perigoso: boolean, estado: 'pendente'|'enviando'|'lancado'|'erro'|'cancelado', mensagem?: string }>}
+ */
+export const lancamentosValidos = (acoes) =>
+  (Array.isArray(acoes) ? acoes : [])
+    .filter((a) => a && a.tipo === 'lancamento' && typeof a.vale === 'string' && a.vale.length > 10)
+    .map((a) => ({
+      titulo: typeof a.titulo === 'string' ? a.titulo.slice(0, 80) : 'Lançamento',
+      resumo: typeof a.resumo === 'string' ? a.resumo.slice(0, 300) : '',
+      linhas: (Array.isArray(a.linhas) ? a.linhas : [])
+        .filter((l) => l && typeof l.rotulo === 'string' && typeof l.valor === 'string')
+        .slice(0, 20)
+        .map((l) => ({ rotulo: l.rotulo.slice(0, 40), valor: l.valor.slice(0, 200) })),
+      vale: a.vale,
+      perigoso: a.perigoso === true,
+      estado: /** @type {'pendente'} */ ('pendente'),
+    }))
+    .slice(-3);
+
+const SUGESTOES = ['Quais pastos estão prontos?', 'Quantas cabeças tenho hoje?', 'Lança 50 kg de ureia no galpão como saldo de implantação'];
 
 /** Sem roteador (testes, telas fora do shell): navegação normal do navegador. @param {string} url */
 const navegarPadrao = (url) => window.location.assign(url);
@@ -59,7 +86,7 @@ const navegarPadrao = (url) => window.location.assign(url);
  */
 export default function AssistenteFlutuante({ empresaId, tela = null, comNavInferior = false, navegar = navegarPadrao }) {
   const [aberto, setAberto] = useState(false);
-  const [falas, setFalas] = useState(/** @type {Array<{papel: 'usuario'|'assistente', texto: string, erro?: boolean, acoes?: ReturnType<typeof acoesValidas>, aplicada?: number}>} */ ([]));
+  const [falas, setFalas] = useState(/** @type {Array<{papel: 'usuario'|'assistente', texto: string, erro?: boolean, acoes?: ReturnType<typeof acoesValidas>, aplicada?: number, lancamentos?: ReturnType<typeof lancamentosValidos>}>} */ ([]));
   const [texto, setTexto] = useState('');
   const [carregando, setCarregando] = useState(false);
   // Resposta em andamento (texto que já chegou) e a consulta que está rodando.
@@ -93,7 +120,15 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
       setTexto('');
       return;
     }
-    const historico = falas.filter((f) => !f.erro).slice(-MAX_HISTORICO).map(({ papel, texto: t }) => ({ papel, texto: t.slice(0, 4000) }));
+    // O que a pessoa fez nos cartões vai junto, para a IA não preparar de novo o que já foi lançado.
+    const notaDosCartoes = (/** @type {any} */ f) =>
+      (f.lancamentos ?? [])
+        .map((l) => (l.estado === 'lancado' ? `\n(${l.titulo}: confirmado e lançado${l.mensagem ? ` ${l.mensagem}` : ''}.)` : l.estado === 'cancelado' ? `\n(${l.titulo}: cancelado pela pessoa.)` : ''))
+        .join('');
+    const historico = falas
+      .filter((f) => !f.erro)
+      .slice(-MAX_HISTORICO)
+      .map((f) => ({ papel: f.papel, texto: `${f.texto}${notaDosCartoes(f)}`.slice(0, 4000) }));
     setFalas((f) => [...f, { papel: 'usuario', texto: p }]);
     setTexto('');
     setCarregando(true);
@@ -125,7 +160,8 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
         const acoes = acoesValidas(r?.acoes);
         // Pedido explícito ("aplica", "mostra no mapa"): aplica já o último filtro.
         const automatica = acoes.length && acoes[acoes.length - 1].aplicar_agora ? acoes.length - 1 : undefined;
-        setFalas((f) => [...f, { papel: 'assistente', texto: r?.resposta || 'Sem resposta.', acoes, aplicada: automatica }]);
+        const lancamentos = lancamentosValidos(r?.acoes);
+        setFalas((f) => [...f, { papel: 'assistente', texto: r?.resposta || 'Sem resposta.', acoes, aplicada: automatica, lancamentos }]);
         if (automatica !== undefined) irPara(acoes[automatica]);
       }
     } catch (erro) {
@@ -163,6 +199,30 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
     irPara(acao);
   };
 
+  /** @param {number} indiceFala @param {number} indiceCartao @param {Record<string, any>} mudanca */
+  const mudarCartao = (indiceFala, indiceCartao, mudanca) =>
+    setFalas((f) =>
+      f.map((fala, i) => (i === indiceFala ? { ...fala, lancamentos: fala.lancamentos?.map((l, j) => (j === indiceCartao ? { ...l, ...mudanca } : l)) } : fala)),
+    );
+
+  /** Confirmar: grava pela rota real, com a permissão de quem toca. @param {number} indiceFala @param {number} indiceCartao */
+  const confirmar = async (indiceFala, indiceCartao) => {
+    const cartao = falas[indiceFala]?.lancamentos?.[indiceCartao];
+    if (!cartao || cartao.estado === 'enviando' || cartao.estado === 'lancado') return;
+    mudarCartao(indiceFala, indiceCartao, { estado: 'enviando', mensagem: undefined });
+    try {
+      const r = await confirmarLancamento(cartao.vale);
+      if (r?.lancado) {
+        const numero = r.registro?.numero;
+        mudarCartao(indiceFala, indiceCartao, { estado: 'lancado', mensagem: numero !== undefined && numero !== null && numero !== '' ? `nº ${numero}` : '' });
+      } else {
+        mudarCartao(indiceFala, indiceCartao, { estado: 'erro', mensagem: r?.mensagem || 'Não consegui lançar. Confira os dados e peça de novo.' });
+      }
+    } catch (erro) {
+      mudarCartao(indiceFala, indiceCartao, { estado: 'erro', mensagem: getApiErrorMessage(erro, 'Não consegui lançar agora. Tente de novo.') });
+    }
+  };
+
   const baseBotao = comNavInferior ? 'bottom-[calc(70px+var(--mk-tabbar-fundo))]' : 'bottom-5';
 
   return (
@@ -188,7 +248,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
           <header className="flex items-center justify-between border-b border-[color:var(--ds-linha)] px-4 py-3">
             <div>
               <h2 className="text-[17px] font-semibold text-[color:var(--ds-texto)]">Assistente</h2>
-              <p className="text-xs text-[color:var(--ds-texto-2)]">Só consulta os dados da fazenda. Não altera nada.</p>
+              <p className="text-xs text-[color:var(--ds-texto-2)]">Consulta e prepara lançamentos. Nada é gravado sem o seu Confirmar.</p>
             </div>
             <button type="button" aria-label="Fechar o assistente" data-testid="assistente-fechar" onClick={() => setAberto(false)} className="ds-botao ds-botao--icone ds-botao--secundario rounded-full p-2 text-[color:var(--ds-texto-2)]">
               <X size={20} aria-hidden />
@@ -198,7 +258,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
           <div className="flex-1 space-y-3 overflow-y-auto px-4 py-3" data-testid="assistente-falas">
             {falas.length === 0 ? (
               <div className="space-y-2">
-                <p className="text-sm text-[color:var(--ds-texto-2)]">Pergunte sobre pastos, rebanho, medições ou cocho. Exemplos:</p>
+                <p className="text-sm text-[color:var(--ds-texto-2)]">Pergunte sobre a fazenda ou peça um lançamento. Exemplos:</p>
                 {SUGESTOES.map((s) => (
                   <button key={s} type="button" onClick={() => enviar(s)} className="block w-full rounded-2xl border border-[color:var(--ds-borda)] bg-[color:var(--ds-superficie)] px-3 py-2 text-left text-sm text-[color:var(--ds-texto)] hover:bg-[color:var(--ds-superficie-2)]">
                     {s}
@@ -249,6 +309,13 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
                           </button>
                         ),
                       )}
+                    </div>
+                  ) : null}
+                  {f.lancamentos?.length ? (
+                    <div className="mt-2 space-y-2">
+                      {f.lancamentos.map((l, j) => (
+                        <CartaoLancamento key={j} cartao={l} aoConfirmar={() => confirmar(i, j)} aoCancelar={() => mudarCartao(i, j, { estado: 'cancelado' })} />
+                      ))}
                     </div>
                   ) : null}
                 </div>
@@ -320,5 +387,64 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
         </section>
       ) : null}
     </>
+  );
+}
+
+/**
+ * Cartão de um lançamento preparado: o que vai ser gravado e o Confirmar.
+ * @param {{ cartao: ReturnType<typeof lancamentosValidos>[number], aoConfirmar: () => void, aoCancelar: () => void }} props
+ */
+function CartaoLancamento({ cartao, aoConfirmar, aoCancelar }) {
+  const { titulo, resumo, linhas, perigoso, estado, mensagem } = cartao;
+  return (
+    <div data-testid="assistente-lancamento" data-estado={estado} className="rounded-2xl border border-[color:var(--ds-borda)] bg-[color:var(--ds-superficie)] px-3 py-2.5 text-[color:var(--ds-texto)]">
+      <p className="text-sm font-semibold">{titulo}</p>
+      {resumo ? <p className="mt-0.5 text-xs text-[color:var(--ds-texto-2)]">{resumo}</p> : null}
+      {linhas.length ? (
+        <dl className="mt-2 divide-y divide-[color:var(--ds-linha)] text-xs">
+          {linhas.map((l, k) => (
+            <div key={k} className="flex justify-between gap-3 py-1">
+              <dt className="shrink-0 text-[color:var(--ds-texto-2)]">{l.rotulo}</dt>
+              <dd className="text-right">{l.valor}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+      {estado === 'lancado' ? (
+        <p data-testid="assistente-lancamento-ok" className="mt-2 inline-flex items-center gap-1 text-sm font-semibold" style={{ color: 'var(--ds-sucesso, var(--ds-acento-texto))' }}>
+          <Check size={16} aria-hidden /> Lançado{mensagem ? ` ${mensagem}` : ''}
+        </p>
+      ) : estado === 'cancelado' ? (
+        <p className="mt-2 text-xs text-[color:var(--ds-texto-2)]">Cancelado. Nada foi gravado.</p>
+      ) : (
+        <>
+          {estado === 'erro' ? (
+            <p data-testid="assistente-lancamento-erro" role="alert" className="mt-2 flex items-start gap-1 text-xs" style={{ color: 'var(--ds-erro)' }}>
+              <CircleAlert size={14} className="mt-px shrink-0" aria-hidden /> {mensagem}
+            </p>
+          ) : null}
+          <div className="mt-2 flex gap-2">
+            <button
+              type="button"
+              data-testid="assistente-lancamento-confirmar"
+              disabled={estado === 'enviando'}
+              onClick={aoConfirmar}
+              className={`ds-botao ${perigoso ? 'ds-botao--perigo' : 'ds-botao--principal'} flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold disabled:opacity-60`}
+              style={perigoso ? { background: 'var(--ds-erro-fundo)', color: 'var(--ds-erro)', border: '1px solid var(--ds-erro-borda)' } : { background: 'var(--ds-acento)', color: 'var(--ds-acento-sobre)' }}>
+              {estado === 'enviando' ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Check size={14} aria-hidden />}
+              {estado === 'enviando' ? 'Lançando…' : estado === 'erro' ? 'Tentar de novo' : 'Confirmar'}
+            </button>
+            <button
+              type="button"
+              data-testid="assistente-lancamento-cancelar"
+              disabled={estado === 'enviando'}
+              onClick={aoCancelar}
+              className="ds-botao ds-botao--secundario rounded-full border border-[color:var(--ds-borda)] px-3 py-2 text-sm font-medium text-[color:var(--ds-texto)] disabled:opacity-60">
+              Cancelar
+            </button>
+          </div>
+        </>
+      )}
+    </div>
   );
 }

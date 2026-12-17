@@ -47,6 +47,11 @@ export const MODULO_ABASTECIMENTO = Object.freeze({
       permissao: cancelar,
       recibo: { tipo_operacao: TIPO_CANCELAR, campo: CAMPO_RECIBO }, auditoria: ['abastecimento_bem.cancelar'], emite: ['abastecimento.cancelado'],
     },
+    // D-PROD-596: as listas do formulário, para o chat achar bem, tanque e produto antes de lançar.
+    { id: 'abastecimento.opcoes_bens.consultar', tipo: 'leitura', descricao: 'Máquinas e veículos que podem ser abastecidos, com id.', rota: { metodo: 'GET', url: '/patrimonio-abastecimentos-opcoes/bens' }, permissao: ver },
+    { id: 'abastecimento.opcoes_tanques.consultar', tipo: 'leitura', descricao: 'Tanques de um bem (precisa de bem_id).', rota: { metodo: 'GET', url: '/patrimonio-abastecimentos-opcoes/tanques' }, permissao: ver },
+    { id: 'abastecimento.opcoes_produtos.consultar', tipo: 'leitura', descricao: 'Produtos que o bem recebe (precisa de bem_id).', rota: { metodo: 'GET', url: '/patrimonio-abastecimentos-opcoes/produtos-do-bem' }, permissao: ver },
+    { id: 'abastecimento.opcoes_locais.consultar', tipo: 'leitura', descricao: 'Depósitos de onde sai o produto (precisa de produto_id).', rota: { metodo: 'GET', url: '/patrimonio-abastecimentos-opcoes/locais' }, permissao: criar },
   ],
   eventos: [
     { id: 'abastecimento.confirmado', descricao: 'Um abastecimento foi gravado e baixou o estoque.', entidade: ENTIDADE, origem: 'abastecimento.confirmar' },

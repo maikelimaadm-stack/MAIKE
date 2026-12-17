@@ -167,8 +167,8 @@ describe('assistente religado no catálogo (D-PROD-589)', () => {
     assert.equal((await perguntar(x)).statusCode, 200);
     const cat = JSON.parse(resultado(pedidos[1]).content);
     assert.deepEqual(cat.modulos.map((m) => m.id).sort(), ['abastecimento', 'estoque']);
-    assert.ok(cat.modulos.find((m) => m.id === 'estoque').operacoes.some((o) => o.id === 'estoque.saldo.consultar' && o.pelo_chat));
-    assert.ok(cat.modulos.find((m) => m.id === 'estoque').operacoes.some((o) => o.id === 'estoque.entrada.confirmar' && !o.pelo_chat));
+    assert.ok(cat.modulos.find((m) => m.id === 'estoque').operacoes.some((o) => o.id === 'estoque.saldo.consultar' && o.pelo_chat === 'consultar'));
+    assert.ok(cat.modulos.find((m) => m.id === 'estoque').operacoes.some((o) => o.id === 'estoque.entrada.confirmar' && o.pelo_chat === 'preparar_lancamento'));
     const ev = JSON.parse(resultado(pedidos[2]).content);
     assert.deepEqual(ev.eventos.map((e) => e.tipo), ['estoque.entrada_confirmada'], 'só a da empresa do chat');
 

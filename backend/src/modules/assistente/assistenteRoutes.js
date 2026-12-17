@@ -1,5 +1,5 @@
 /**
- * Rota do Assistente só de leitura (D-PROD-230).
+ * Rotas do Assistente (D-PROD-230; lançamento com confirmação desde o D-PROD-596).
  *
  * Corpo fechado (`additionalProperties: false`): `cliente_id` ou qualquer chave fora
  * do schema vira 400. O tenant vem só da sessão; a fazenda é a aberta no mapa e o
@@ -11,6 +11,8 @@ import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { TELAS, porTela } from '../../shared/auth/autorizacaoTela.js';
 import { perguntar } from './assistenteService.js';
+import { confirmarLancamento, TAMANHO_MAXIMO_VALE } from './assistenteLancamentos.js';
+import { CABECALHO_ENSAIO, segredoDoEnsaio } from './assistenteEnsaio.js';
 
 const ID = { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' };
 
@@ -54,19 +56,53 @@ const chamarRotaDe = (request) => async (/** @type {'GET'} */ metodo, /** @type 
   return { statusCode: r.statusCode, body: r.body };
 };
 
+/**
+ * D-PROD-596: o lançamento roda a rota POST real dentro do próprio servidor, com o MESMO token de quem está no
+ * chat (autenticação, guarda, schema, recibo e auditoria da rota). Com `ensaio`, a rota para depois da
+ * autenticação e do schema, sem guarda nem handler: nada é gravado (assistenteEnsaio.js).
+ * @param {import('fastify').FastifyRequest} request
+ * @returns {import('./assistenteLancamentos.js').EscreverRota}
+ */
+const escreverRotaDe = (request) => async (url, corpo, opcoes = {}) => {
+  /** @type {Record<string, string>} */
+  const headers = { authorization: String(request.headers.authorization ?? '') };
+  if (opcoes.ensaio) headers[CABECALHO_ENSAIO] = segredoDoEnsaio();
+  const r = await request.server.inject({ method: 'POST', url, payload: corpo, headers });
+  return { statusCode: r.statusCode, body: r.body };
+};
+
+const CONFIRMAR_SCHEMA = {
+  body: {
+    type: 'object',
+    required: ['vale'],
+    additionalProperties: false,
+    properties: { vale: { type: 'string', minLength: 10, maxLength: TAMANHO_MAXIMO_VALE, pattern: '^[A-Za-z0-9_.-]+$' } },
+  },
+};
+
 /** @param {import('fastify').FastifyInstance} app */
 export const registrarAssistenteRoutes = async (app) => {
   // D-PROD-595: o chat é uma permissão (`mak-ia-chat`); sem ela, 403 antes de qualquer chamada à IA.
   const usarChat = porTela(TELAS.MAK_IA_CHAT, 'visualizar');
   app.post('/assistente/perguntar', { onRequest: [app.autenticar], preHandler: [usarChat], schema: PERGUNTAR_SCHEMA }, async (request) => {
     exigirAuthContext(request.contexto.auth);
-    return perguntar(request.contexto, /** @type {any} */ (request.body), { chamarRota: chamarRotaDe(request) });
+    return perguntar(request.contexto, /** @type {any} */ (request.body), { chamarRota: chamarRotaDe(request), escreverRota: escreverRotaDe(request) });
+  });
+
+  /**
+   * D-PROD-596: a pessoa tocou em Confirmar no cartão do chat. Só o vale assinado (o servidor guardou nele o que
+   * a pessoa viu); a gravação é da rota real do módulo, com a guarda dela. Precisa do chat (mesma permissão).
+   */
+  app.post('/assistente/lancamentos/confirmar', { onRequest: [app.autenticar], preHandler: [usarChat], schema: CONFIRMAR_SCHEMA }, async (request) => {
+    exigirAuthContext(request.contexto.auth);
+    return confirmarLancamento(request.contexto, /** @type {any} */ (request.body).vale, escreverRotaDe(request));
   });
 
   /**
    * Mesma pergunta, com a resposta chegando aos pedaços (Server-Sent Events).
    * Eventos: `ferramenta` {nome} enquanto consulta, `delta` {texto} a cada pedaço,
-   * `acao` {tipo, tela, filtros, resumo, aplicar_agora} quando a IA monta um filtro de tela,
+   * `acao` {tipo: 'filtro_tela', …} quando a IA monta um filtro de tela ou {tipo: 'lancamento', titulo, linhas, vale…}
+   * quando prepara um lançamento (D-PROD-596),
    * `fim` {resposta, ferramentas, recusada, acoes} com o texto final (o cliente troca o que
    * juntou por ele) e `erro` {code, message} com os mesmos códigos da rota acima.
    * Auth e corpo são conferidos ANTES de abrir o fluxo: 401/400 continuam JSON normal.
@@ -106,6 +142,7 @@ export const registrarAssistenteRoutes = async (app) => {
         aoAcao: (acao) => enviar('acao', acao),
         sinal: cancelar.signal,
         chamarRota: chamarRotaDe(request),
+        escreverRota: escreverRotaDe(request),
       });
       enviar('fim', resultado);
     } catch (erro) {
