@@ -4,6 +4,7 @@
  * `/fornecedores` (seletor do Cadastro de Lotes) não mudam.
  */
 
+import { SCHEMA_ID_DO_APARELHO } from '../../shared/idempotency/idDoAparelho.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { GUARDAS } from '../../shared/auth/guardasRotas.js';
 import { LIMITE_MAXIMO, LIMITE_PADRAO } from '../../shared/pagination/keysetCursor.js';
@@ -60,7 +61,9 @@ const LISTAR = {
     },
   },
 };
-const CRIAR = { body: { type: 'object', required: ['empresa_id', 'tipo_pessoa', 'nome'], additionalProperties: false, properties: { empresa_id: ID, ...CAMPOS } } };
+// D-PROD-600: `id` opcional, gerado no aparelho (UUID, D-PROD-308): repetir a criação devolve o mesmo parceiro (o cartão do
+// MAK IA tocado duas vezes não cria dois).
+const CRIAR = { body: { type: 'object', required: ['empresa_id', 'tipo_pessoa', 'nome'], additionalProperties: false, properties: { empresa_id: ID, id: SCHEMA_ID_DO_APARELHO, ...CAMPOS } } };
 const ATUALIZAR = { params: PARAMS, body: { type: 'object', required: ['empresa_id'], minProperties: 2, additionalProperties: false, properties: { empresa_id: ID, ...CAMPOS } } };
 const DETALHE = { params: PARAMS, querystring: { type: 'object', required: ['empresa_id'], additionalProperties: false, properties: { empresa_id: ID } } };
 

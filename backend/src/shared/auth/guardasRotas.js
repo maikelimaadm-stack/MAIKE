@@ -245,6 +245,11 @@ export const GUARDAS = Object.freeze({
     excluir: porQualquer([T.BEBEDOUROS, 'excluir']),
   },
   bebedouroSemTela: { criar: SO_ADMIN, editar: SO_ADMIN, excluir: SO_ADMIN }, // alertas e sanidade
+  // D-PROD-600: guardas que eram escritas na própria rota, agora com nome (o catálogo do MAK IA cita a guarda e o
+  // ensaio do chat só roda guardas nomeadas). Mesmas regras de antes: pasto novo = Mapa Cadastro "novo"; entrada de
+  // lote = Cadastro de Lotes "novo".
+  areaPastagem: { criar: porTela(T.MAPA_CADASTRO, 'novo') },
+  loteEntrada: { criar: porTela(T.LOTES, 'novo') },
   // ── Cadastros do menu (tela + cadastro rápido) ──
   setor: cadastro(T.SETORES, { criar: LOTES_GRAVAR }),
   categoriaManejo: {

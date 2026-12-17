@@ -26,6 +26,7 @@
  *    `PARCEIRO_FUNCIONARIO_SEM_PAPEL`); tirar o papel limpa os quatro.
  */
 
+import { criarComIdDoAparelho, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { AppError } from '../../shared/errors/AppError.js';
@@ -192,8 +193,27 @@ export const detalhar = async (contexto, id, query = {}) => {
   return comoParceiroPublico(r);
 };
 
+/**
+ * D-PROD-600: com o id gerado no aparelho (UUID), repetir a MESMA criação devolve o parceiro já criado (não há
+ * exclusão física de parceiro). Sem id, o servidor gera, como antes.
+ */
 export const criar = async (contexto, entrada) => {
   const auth = exigirAuthContext(contexto?.auth);
+  const { registro } = await criarComIdDoAparelho({
+    id: idDoAparelhoDe(entrada?.id),
+    clienteId: auth.clienteId,
+    entidade: 'Fornecedor',
+    buscar: async (id) => {
+      const r = await getPrismaClient().fornecedor.findUnique({ where: { id } });
+      return r ? { cliente_id: r.cliente_id, registro: r.cliente_id === auth.clienteId ? comoParceiroPublico(r) : null } : null;
+    },
+    criar: (id) => criarComId(contexto, auth, entrada, id),
+  });
+  return registro;
+};
+
+/** @param {any} contexto @param {any} auth @param {any} entrada @param {string|null} idDoAparelho */
+const criarComId = async (contexto, auth, entrada, idDoAparelho) => {
   const dados = dadosDoCorpo(entrada, { criacao: true });
   const papeis = papeisDoCorpo(entrada.papeis ?? []);
   Object.assign(dados, aplicarPapelFuncionario(dados, papeis));
@@ -203,7 +223,7 @@ export const criar = async (contexto, entrada) => {
     await exigirDocumentoLivre(tx, auth.clienteId, empresaId, 'cnpj', dados.cnpj);
     const numero = await reservarNumero(tx, { clienteId: auth.clienteId, entidade: ENTIDADE_SEQUENCIA, escopoTipo: ESCOPO_TENANT });
     const registro = await tx.fornecedor.create({
-      data: /** @type {any} */ ({ ...dados, cliente_id: auth.clienteId, empresa_id: empresaId, numero_cadastro: String(numero), tipos: papeis }),
+      data: /** @type {any} */ ({ ...dados, ...(idDoAparelho ? { id: idDoAparelho } : {}), cliente_id: auth.clienteId, empresa_id: empresaId, numero_cadastro: String(numero), tipos: papeis }),
     });
     await registrarEvento(contexto, { acao: 'create', entidade: 'Fornecedor', entidadeId: registro.id, dadosNovos: { ...comoAuditoriaFornecedor(registro), via: 'parceiros' } }, tx);
     return comoParceiroPublico(registro);

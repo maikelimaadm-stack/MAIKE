@@ -25,8 +25,8 @@ vi.mock('@/services/assistenteService', () => ({
   listarAvisos: (empresaId) => listarAvisos(empresaId),
 }));
 
-import AssistenteFlutuante from '@/components/assistente/AssistenteFlutuante';
-import { textoParaFalar, mensagemDoErroDeVoz, MENSAGEM_NAO_OUVI, MENSAGEM_SEM_PERMISSAO_VOZ } from '@/hooks/useVozDoAssistente';
+import AssistenteFlutuante, { comandoDeVoz, PRAZO_RESPOSTA_MS, MENSAGEM_DEMOROU } from '@/components/assistente/AssistenteFlutuante';
+import { textoParaFalar, mensagemDoErroDeVoz, ehEco, MENSAGEM_NAO_OUVI, MENSAGEM_SEM_PERMISSAO_VOZ } from '@/hooks/useVozDoAssistente';
 import { avisosNovos } from '@/hooks/useAvisosDoAssistente';
 
 beforeEach(() => {
@@ -156,7 +156,7 @@ describe('AssistenteFlutuante', () => {
     perguntarPeloCampo('Quais pastos estão prontos?');
     expect(screen.getByTestId('assistente-status').textContent).toBe('Pensando…');
     act(() => opcoesDoFluxo.aoFerramenta('listar_pastos'));
-    expect(screen.getByTestId('assistente-status').textContent).toBe('Consultando os pastos…');
+    expect(screen.getByTestId('assistente-status').textContent).toBe('Vendo os pastos…');
     act(() => opcoesDoFluxo.aoTexto('O **PASTO 3** '));
     expect(screen.getByTestId('assistente-fala-parcial').textContent).toContain('O PASTO 3');
     expect(screen.getByTestId('assistente-fala-parcial').querySelector('strong').textContent).toBe('PASTO 3');
@@ -169,6 +169,43 @@ describe('AssistenteFlutuante', () => {
     expect(screen.queryByTestId('assistente-fala-parcial')).toBeNull();
     expect(screen.getByTestId('assistente-fala-resposta').textContent).toBe('O PASTO 3 está pronto.');
     expect(screen.getByTestId('assistente-enviar')).toBeTruthy();
+  });
+
+  it('a prévia não emenda o texto de antes da consulta com a resposta', async () => {
+    let soltar;
+    perguntar.mockImplementationOnce(() => new Promise((r) => { soltar = r; }));
+    render(<AssistenteFlutuante empresaId="emp-1" />);
+    fireEvent.click(screen.getByTestId('assistente-botao'));
+    perguntarPeloCampo('Quais pastos estão prontos?');
+    act(() => opcoesDoFluxo.aoTexto('Vou ver os pastos.'));
+    act(() => opcoesDoFluxo.aoFerramenta('listar_pastos'));
+    expect(screen.queryByTestId('assistente-fala-parcial')).toBeNull();
+    expect(screen.getByTestId('assistente-status').textContent).toBe('Vendo os pastos…');
+    act(() => opcoesDoFluxo.aoTexto('O PASTO 3 está pronto.'));
+    expect(screen.getByTestId('assistente-fala-parcial').textContent).not.toContain('Vou ver');
+    await act(async () => soltar({ resposta: 'O PASTO 3 está pronto.' }));
+  });
+
+  it('resposta que não chega no prazo é encerrada com aviso (a tela não fica presa)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      perguntar.mockImplementationOnce(
+        (_d, o) =>
+          new Promise((_r, rejeitar) => {
+            o.signal.addEventListener('abort', () => rejeitar(Object.assign(new Error('cancelado'), { name: 'AbortError' })));
+          }),
+      );
+      render(<AssistenteFlutuante empresaId="emp-1" />);
+      fireEvent.click(screen.getByTestId('assistente-botao'));
+      perguntarPeloCampo('Quantas cabeças?');
+      expect(screen.getByTestId('assistente-carregando')).toBeTruthy();
+      await act(async () => vi.advanceTimersByTime(PRAZO_RESPOSTA_MS + 10));
+      expect(screen.getByText(MENSAGEM_DEMOROU)).toBeTruthy();
+      expect(screen.queryByTestId('assistente-carregando')).toBeNull();
+      expect(screen.queryByTestId('assistente-parar')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('"Parar" cancela e mantém o que já chegou, marcado como interrompido', async () => {
@@ -266,6 +303,10 @@ class ReconhecedorFalso {
     this.abortado = true;
     this.onend?.();
   }
+  stop() {
+    this.parado = true;
+    this.onend?.();
+  }
   /** @param {string} texto @param {boolean} final */
   dizer(texto, final) {
     const r = [{ transcript: texto }];
@@ -283,7 +324,7 @@ describe('AssistenteFlutuante — falar e ouvir (D-PROD-598)', () => {
     window.SpeechSynthesisUtterance = function (t) {
       this.text = t;
     };
-    window.speechSynthesis = { speak: (u) => falado.push(u), cancel: vi.fn(), getVoices: () => [{ lang: 'pt-BR', name: 'Luciana' }] };
+    window.speechSynthesis = { speaking: true, speak: (u) => falado.push(u), cancel: vi.fn(), getVoices: () => [{ lang: 'pt-BR', name: 'Luciana' }] };
   });
   afterEach(() => {
     delete window.webkitSpeechRecognition;
@@ -340,6 +381,101 @@ describe('AssistenteFlutuante — falar e ouvir (D-PROD-598)', () => {
     });
     expect(screen.getByTestId('assistente-voz-erro').textContent).toBe(MENSAGEM_NAO_OUVI);
     expect(perguntar).toHaveBeenCalledTimes(1);
+  });
+
+  it('segurar o microfone grava enquanto segura e envia ao soltar (como áudio do WhatsApp)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      perguntar.mockResolvedValueOnce({ resposta: 'Tem 40 kg.' });
+      render(<AssistenteFlutuante empresaId="emp-1" />);
+      fireEvent.click(screen.getByTestId('assistente-botao'));
+      const mic = screen.getByTestId('assistente-microfone');
+      fireEvent.pointerDown(mic, { button: 0, pointerId: 1 });
+      act(() => vi.advanceTimersByTime(350));
+      expect(screen.getByTestId('assistente-gravando').textContent).toContain('solte para enviar');
+      expect(ReconhecedorFalso.ultimo.continuous).toBe(true);
+      act(() => ReconhecedorFalso.ultimo.dizer('quanto tem de ureia no galpão', false));
+      fireEvent.pointerUp(screen.getByTestId('assistente-microfone'), { pointerId: 1 });
+      expect(ReconhecedorFalso.ultimo.parado).toBe(true);
+      await waitFor(() => expect(perguntar).toHaveBeenCalledTimes(1));
+      expect(perguntar.mock.calls[0][0]).toMatchObject({ pergunta: 'quanto tem de ureia no galpão', por_voz: true });
+      expect(screen.queryByTestId('assistente-gravando')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('"confirma" falado confirma o cartão que está esperando, sem nova pergunta à IA', async () => {
+    perguntar.mockResolvedValueOnce({ resposta: 'Preparei a entrada. Confira e diga confirma.', acoes: [CARTAO] });
+    confirmar.mockResolvedValueOnce({ lancado: true, registro: { numero: 7 } });
+    render(<AssistenteFlutuante empresaId="emp-1" />);
+    fireEvent.click(screen.getByTestId('assistente-botao'));
+    perguntarPeloCampo('lança 40 kg de ureia');
+    await waitFor(() => expect(screen.getByTestId('assistente-lancamento')).toBeTruthy());
+    fireEvent.click(screen.getByTestId('assistente-microfone'));
+    act(() => ReconhecedorFalso.ultimo.dizer('Confirma', true));
+    await waitFor(() => expect(screen.getByTestId('assistente-lancamento-ok').textContent).toContain('Lançado nº 7'));
+    expect(confirmar).toHaveBeenCalledWith('abcdefghijklmnop.assinatura');
+    expect(perguntar).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(falado.at(-1).text).toBe('Pronto, lançado número 7.'));
+  });
+
+  it('modo conversa: ouve, responde falando, ouve de novo sozinho e "tchau" encerra', async () => {
+    perguntar.mockResolvedValueOnce({ resposta: 'Tem 120 cabeças.' });
+    render(<AssistenteFlutuante empresaId="emp-1" />);
+    fireEvent.click(screen.getByTestId('assistente-botao'));
+    fireEvent.click(screen.getByTestId('assistente-conversar'));
+    expect(screen.getByTestId('assistente-conversa-estado').textContent).toBe('Ouvindo… pode falar');
+    const primeiro = ReconhecedorFalso.ultimo;
+    act(() => primeiro.dizer('quantas cabeças tenho', true));
+    await waitFor(() => expect(perguntar).toHaveBeenCalledTimes(1));
+    expect(perguntar.mock.calls[0][0].por_voz).toBe(true);
+    await waitFor(() => expect(falado.length).toBe(1));
+    expect(falado[0].text).toBe('Tem 120 cabeças.');
+    // Acabou de falar: ouve de novo sem ninguém tocar.
+    await act(async () => falado[0].onend());
+    await waitFor(() => expect(ReconhecedorFalso.ultimo).not.toBe(primeiro));
+    await waitFor(() => expect(screen.getByTestId('assistente-conversa-estado').textContent).toBe('Ouvindo… pode falar'));
+    act(() => ReconhecedorFalso.ultimo.dizer('tchau', true));
+    await waitFor(() => expect(screen.queryByTestId('assistente-conversa')).toBeNull());
+    expect(falado.at(-1).text).toBe('Até mais.');
+    expect(perguntar).toHaveBeenCalledTimes(1);
+  });
+
+  it('modo conversa: o eco da própria fala é descartado; palavras novas interrompem', async () => {
+    perguntar.mockResolvedValueOnce({ resposta: 'O pasto três está pronto para entrar com o lote.' }).mockResolvedValueOnce({ resposta: 'Ok.' });
+    render(<AssistenteFlutuante empresaId="emp-1" />);
+    fireEvent.click(screen.getByTestId('assistente-botao'));
+    fireEvent.click(screen.getByTestId('assistente-conversar'));
+    const primeiro = ReconhecedorFalso.ultimo;
+    act(() => primeiro.dizer('qual pasto está pronto', true));
+    await waitFor(() => expect(falado.length).toBe(1));
+    // Ouve enquanto fala (para dar para interromper).
+    await waitFor(() => expect(screen.getByTestId('assistente-conversa-estado').textContent).toBe('Falando… fale para interromper'));
+    await waitFor(() => expect(ReconhecedorFalso.ultimo).not.toBe(primeiro));
+    const escuta = ReconhecedorFalso.ultimo;
+    const calados = window.speechSynthesis.cancel.mock.calls.length;
+    act(() => escuta.dizer('o pasto três está pronto', false));
+    expect(window.speechSynthesis.cancel.mock.calls.length).toBe(calados);
+    act(() => escuta.dizer('espera mostra o rebanho do lote dois', false));
+    expect(window.speechSynthesis.cancel.mock.calls.length).toBeGreaterThan(calados);
+    act(() => escuta.dizer('espera mostra o rebanho do lote dois', true));
+    await waitFor(() => expect(perguntar).toHaveBeenCalledTimes(2));
+    expect(perguntar.mock.calls[1][0].pergunta).toBe('espera mostra o rebanho do lote dois');
+  });
+
+  it('comandos falados e eco', () => {
+    expect(comandoDeVoz('Tchau!')).toBe('tchau');
+    expect(comandoDeVoz('até mais, MAK')).toBe('tchau');
+    expect(comandoDeVoz('Confirma')).toBe('confirma');
+    expect(comandoDeVoz('pode lançar')).toBe('confirma');
+    expect(comandoDeVoz('cancela')).toBe('cancela');
+    expect(comandoDeVoz('confirma quantas cabeças tenho')).toBeNull();
+    expect(comandoDeVoz('quanto tem de ureia')).toBeNull();
+    expect(ehEco('o pasto três está', 'O pasto três está pronto.')).toBe(true);
+    expect(ehEco('mostra o rebanho do lote dois', 'O pasto três está pronto.')).toBe(false);
+    expect(ehEco('tchau', 'Tem 120 cabeças.')).toBe(false);
+    expect(ehEco('o pasto três está pronta', 'O pasto três está pronto.')).toBe(true);
   });
 
   it('sem reconhecedor no aparelho, não mostra o microfone', () => {

@@ -39,6 +39,7 @@ import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { listar, criar, atualizar, renumerar } from './areaPastagemService.js';
 import { exigirParametrosSemCoercao } from '../culturas/culturaService.js';
 import { porTela, TELAS } from '../../shared/auth/autorizacaoTela.js';
+import { GUARDAS } from '../../shared/auth/guardasRotas.js';
 
 /** Enums fechados do cadastro, herdados de `base44/entities/AreaPastagem.jsonc`. */
 const CLASSIFICACOES = ['Alta', 'Média', 'Baixa'];
@@ -184,7 +185,7 @@ export const registrarAreaPastagemRoutes = async (app) => {
 
   app.post(
     '/areas-pastagem',
-    { onRequest: [app.autenticar], preValidation: [parametrosSemCoercao], preHandler: [porTela(TELAS.MAPA_CADASTRO, 'novo')], schema: CRIAR_SCHEMA },
+    { onRequest: [app.autenticar], preValidation: [parametrosSemCoercao], preHandler: [GUARDAS.areaPastagem.criar], schema: CRIAR_SCHEMA },
     async (request, reply) => {
       exigirAuthContext(request.contexto.auth);
       const area = await criar(request.contexto, corpoValidado(request.body));

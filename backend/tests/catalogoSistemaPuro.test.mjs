@@ -23,14 +23,32 @@ import { registrarOperacaoFinanceiraRoutes } from '../src/modules/financeiro/ope
 import { registrarRebanhoLedgerRoutes } from '../src/modules/rebanhoLedger/rebanhoLedgerRoutes.js';
 import { registrarMovimentacaoMapaRoutes } from '../src/modules/movimentacoesMapa/movimentacaoMapaRoutes.js';
 import { registrarAutomacaoRoutes } from '../src/modules/automacoes/automacaoRoutes.js';
+import { registrarProdutoRoutes } from '../src/modules/produtos/produtoRoutes.js';
+import { registrarParceiroRoutes } from '../src/modules/gestao/parceiroRoutes.js';
+import { registrarLocalEstoqueRoutes } from '../src/modules/locaisEstoque/localEstoqueRoutes.js';
+import { registrarAreaPastagemRoutes } from '../src/modules/areas/areaPastagemRoutes.js';
+import { registrarSetorRoutes } from '../src/modules/setores/setorRoutes.js';
+import { registrarLoteRoutes } from '../src/modules/lotes/loteRoutes.js';
+import { registrarBemPatrimonialRoutes } from '../src/modules/patrimonio/bemPatrimonialRoutes.js';
+import { registrarMarcaRoutes } from '../src/modules/marcas/marcaRoutes.js';
+import { registrarCategoriaRoutes } from '../src/modules/categorias/categoriaRoutes.js';
+import { registrarLeituraCochoRoutes } from '../src/modules/leiturasCocho/leituraCochoRoutes.js';
+import { registrarProcessoAreaRoutes } from '../src/modules/processosArea/processoAreaRoutes.js';
 
 /** Onde estão as rotas de cada módulo do catálogo. Módulo novo sem entrada aqui reprova o teste de cobertura. */
+/** Rotas antigas em que o operation_id ainda é opcional (aplicativos que não mandam); o chat sempre manda. */
+const RECIBO_OPCIONAL_NA_ROTA = new Set(['POST /leituras-cocho', 'POST /processos-area/avulsos']);
+
 const REGISTRADORES = {
   estoque: [registrarEstoqueConsultaRoutes, registrarEntradaEstoqueRoutes, registrarSaidaEstoqueRoutes, registrarAjusteEstoqueRoutes],
   abastecimento: [registrarAbastecimentoRoutes],
   financeiro: [registrarOperacaoFinanceiraRoutes],
   rebanho: [registrarRebanhoLedgerRoutes, registrarMovimentacaoMapaRoutes],
   automacoes: [registrarAutomacaoRoutes],
+  cadastros: [
+    registrarProdutoRoutes, registrarParceiroRoutes, registrarLocalEstoqueRoutes, registrarAreaPastagemRoutes, registrarSetorRoutes, registrarLoteRoutes,
+    registrarBemPatrimonialRoutes, registrarMarcaRoutes, registrarCategoriaRoutes, registrarLeituraCochoRoutes, registrarProcessoAreaRoutes,
+  ],
 };
 
 const rotasReais = async (registradores) => {
@@ -64,8 +82,8 @@ const abast = (a) => ({ modulo_id: 'patrimonio', tela_id: 'pat-abastecimentos', 
 const ids = (cat) => cat.flatMap((m) => m.operacoes.map((op) => op.id)).sort();
 
 describe('Catálogo do sistema — declarações', () => {
-  test('estoque, abastecimento, financeiro, rebanho e automações estão no catálogo, com dados e operações', () => {
-    assert.deepEqual(listarModulos().map((m) => m.id), ['estoque', 'abastecimento', 'financeiro', 'rebanho', 'automacoes']);
+  test('estoque, abastecimento, financeiro, rebanho, automações e cadastros estão no catálogo, com dados e operações', () => {
+    assert.deepEqual(listarModulos().map((m) => m.id), ['estoque', 'abastecimento', 'financeiro', 'rebanho', 'automacoes', 'cadastros']);
     for (const m of CATALOGO.modulos) {
       assert.ok(m.dados.length > 0, `${m.id}: dados`);
       assert.ok(m.operacoes.length > 0, `${m.id}: operações`);
@@ -114,6 +132,9 @@ describe('Catálogo do sistema — declarações', () => {
       assert.throws(() => montarCatalogo([m]), /Catálogo do sistema inválido/, nome);
     }
     assert.throws(() => montarCatalogo([base(), base()]), /módulo repetido/);
+    const escopoErrado = base();
+    escopoErrado.operacoes[0].escopo = 'tenant';
+    assert.throws(() => montarCatalogo([escopoErrado]), /escopo 'tenant' só em criação/);
     const outro = structuredClone(MODULOS_DECLARADOS[1]);
     outro.cadastros.push({ id: 'local_estoque', entidade: outro.dados[0].entidade, descricao: 'Repetido.' });
     assert.throws(() => montarCatalogo([base(), outro]), /cadastro declarado em dois módulos/);
@@ -137,9 +158,13 @@ describe('Catálogo do sistema — cada operação é a rota real, com a guarda 
         assert.deepEqual(rota.preHandler, [GUARDAS[recurso][acao]], `${op.id}: guarda GUARDAS.${recurso}.${acao}`);
         if (operacaoGrava(op)) {
           const corpo = rota.schema?.body;
-          assert.ok(corpo?.properties?.operation_id, `${op.id}: corpo aceita operation_id`);
-          assert.ok(corpo?.required?.includes('operation_id'), `${op.id}: operation_id obrigatório`);
-          assert.ok(corpo?.required?.includes('empresa_id'), `${op.id}: empresa no corpo, conferida contra o tenant da sessão`);
+          const campo = op.recibo.campo;
+          assert.ok(corpo?.properties?.[campo], `${op.id}: corpo aceita ${campo}`);
+          // O id do aparelho é opcional na rota (a tela antiga cria sem ele); o chat sempre manda. A leitura de cocho
+          // aceita operation_id opcional pelo mesmo motivo (aplicativos antigos).
+          if (campo === 'operation_id' && !RECIBO_OPCIONAL_NA_ROTA.has(chave)) assert.ok(corpo?.required?.includes('operation_id'), `${op.id}: operation_id obrigatório`);
+          if (op.escopo === 'tenant') assert.ok(!corpo?.properties?.empresa_id && corpo?.additionalProperties === false, `${op.id}: cadastro do tenant, sem empresa no corpo`);
+          else assert.ok(corpo?.required?.includes('empresa_id'), `${op.id}: empresa no corpo, conferida contra o tenant da sessão`);
         }
         if (op.rota.metodo === 'GET') {
           const qs = rota.schema?.querystring;
