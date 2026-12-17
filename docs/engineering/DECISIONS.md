@@ -15372,4 +15372,16 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R14/R15/R16:** mesma regra no site e no Android; no iPhone o chat segue desligado (D-PROD-230).
 - **Testes:** `backend/tests/assistenteLancamentosModulos.test.mjs` (leitor para todo id, ensaio com a guarda do Mapa: 200 para pesagem, 403 para nascimento e transferência sem a chave, nada gravado; financeiro rascunho e confirmação por chat; tipo fixo do rebanho), `catalogoSistemaPuro.test.mjs`, `catalogoSistemaGuardas.test.mjs` e `assistenteCatalogo.test.mjs`.
 
-<!-- Próxima decisão: D-PROD-598 -->
+## D-PROD-598 — falar com o MAK IA e ouvir a resposta (atualiza D-PROD-596)
+
+**Data:** 2026-12-17 · **Tipo:** assistente, tela e app Android (sem migração, sem variável nova, sem serviço novo)
+
+- **Contexto:** etapa 3 do assistente "tipo um Jarvis": no campo, a pessoa quer falar, não digitar.
+- **Decisão (1 — ouvir):** o botão do microfone aparece no lugar do Enviar quando o campo está vazio. No navegador usa o `SpeechRecognition` (Chrome, Edge, Safari); no app Android, o plugin do próprio app `VozDoAssistente` com o reconhecedor do Android (a WebView não tem o do navegador). O texto aparece enquanto a pessoa fala e vai como pergunta quando ela para. Nenhum áudio é guardado nem enviado ao servidor do MAIKE: só o texto. Sem reconhecedor (APK antigo, Firefox), o microfone não aparece.
+- **Decisão (2 — resposta falada):** a pergunta falada vai com `por_voz: true`. O servidor põe na mensagem da pessoa (não no prompt do sistema, para manter o cache) o pedido de resposta em até duas frases, sem listas nem markdown, e de conferir nomes e números que a transcrição pode ter errado. A resposta é lida em voz alta em português (`speechSynthesis` no navegador, `TextToSpeech` no Android), sem markdown e com limite de tamanho; o botão "Parar de falar" e fechar o chat calam.
+- **Decisão (3 — lançamento):** falar nunca confirma. O cartão continua esperando o toque no Confirmar (D-PROD-596).
+- **Android:** `VozDoAssistentePlugin.java` registrado no `MainActivity`; o manifesto declara as consultas `RecognitionService` e `TTS_SERVICE` (Android 11+). O microfone já era declarado (D-PROD-396). Vale a partir do próximo APK.
+- **R14/R15/R16:** site e Android; no iPhone o chat segue desligado (D-PROD-230) e a voz entra junto com ele.
+- **Testes:** `backend/tests/assistenteVoz.test.mjs` (nota só na mensagem da pessoa, prompt do sistema igual, `por_voz` só booleano) e `tests/smoke/assistenteFlutuante.test.jsx` (microfone transcreve e envia com `por_voz`, resposta lida sem markdown, cartão ainda pede o toque, pergunta escrita não é lida, sem fala avisa, sem reconhecedor não há microfone).
+
+<!-- Próxima decisão: D-PROD-599 -->

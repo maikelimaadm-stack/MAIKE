@@ -7,16 +7,18 @@ import { nativeRequest, nativeStream } from '../_core/nativeHttpClient.js';
 /** O servidor pode levar alguns ciclos de ferramenta: prazo maior que o padrão. */
 const PRAZO_MS = 120_000;
 
-/** @param {{ tela?: string|null, empresa_id: string, pergunta: string, historico?: Array<{papel: 'usuario'|'assistente', texto: string}> }} dados */
+/** @param {{ tela?: string|null, por_voz?: boolean, empresa_id: string, pergunta: string, historico?: Array<{papel: 'usuario'|'assistente', texto: string}> }} dados */
 const corpoDe = (dados) => {
   const body = { empresa_id: dados.empresa_id, pergunta: dados.pergunta };
   if (dados.tela && /^[A-Za-z0-9_-]{1,64}$/.test(dados.tela)) body.tela = dados.tela;
   if (dados.historico?.length) body.historico = dados.historico;
+  // D-PROD-598: pergunta falada (a resposta vai ser lida em voz alta).
+  if (dados.por_voz === true) body.por_voz = true;
   return body;
 };
 
 /**
- * @param {{ empresa_id: string, pergunta: string, tela?: string|null, historico?: Array<{papel: 'usuario'|'assistente', texto: string}> }} dados
+ * @param {{ empresa_id: string, pergunta: string, tela?: string|null, por_voz?: boolean, historico?: Array<{papel: 'usuario'|'assistente', texto: string}> }} dados
  * @param {{ signal?: AbortSignal }} [opcoes]
  * @returns {Promise<{ resposta: string, ferramentas: string[], recusada: boolean, acoes?: Array<{ tipo: string, tela: string, nome_tela?: string, filtros: Record<string, any>, resumo?: string, aplicar_agora?: boolean }> }>}
  */

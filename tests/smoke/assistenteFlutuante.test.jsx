@@ -10,7 +10,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { ApiError, API_ERROR_CODES } from '@/apis/_core/ApiError';
 
 const plataforma = vi.hoisted(() => ({ atual: 'web' }));
-vi.mock('@capacitor/core', () => ({ Capacitor: { getPlatform: () => plataforma.atual } }));
+vi.mock('@capacitor/core', () => ({ Capacitor: { getPlatform: () => plataforma.atual, isPluginAvailable: () => false }, registerPlugin: () => ({}) }));
 
 const perguntar = vi.fn();
 const confirmar = vi.fn();
@@ -24,6 +24,7 @@ vi.mock('@/services/assistenteService', () => ({
 }));
 
 import AssistenteFlutuante from '@/components/assistente/AssistenteFlutuante';
+import { textoParaFalar, mensagemDoErroDeVoz, MENSAGEM_NAO_OUVI, MENSAGEM_SEM_PERMISSAO_VOZ } from '@/hooks/useVozDoAssistente';
 
 beforeEach(() => {
   perguntar.mockReset();
@@ -242,5 +243,100 @@ describe('AssistenteFlutuante', () => {
       plataforma.atual = 'web';
       vi.unstubAllEnvs();
     }
+  });
+});
+
+/** Reconhecedor de voz falso do navegador: o teste dispara a fala. */
+class ReconhecedorFalso {
+  static ultimo = null;
+  constructor() {
+    ReconhecedorFalso.ultimo = this;
+    this.abortado = false;
+  }
+  start() {
+    this.iniciado = true;
+  }
+  abort() {
+    this.abortado = true;
+    this.onend?.();
+  }
+  /** @param {string} texto @param {boolean} final */
+  dizer(texto, final) {
+    const r = [{ transcript: texto }];
+    r.isFinal = final;
+    this.onresult?.({ results: [r] });
+    if (final) this.onend?.();
+  }
+}
+
+describe('AssistenteFlutuante — falar e ouvir (D-PROD-598)', () => {
+  let falado;
+  beforeEach(() => {
+    falado = [];
+    window.webkitSpeechRecognition = ReconhecedorFalso;
+    window.SpeechSynthesisUtterance = function (t) {
+      this.text = t;
+    };
+    window.speechSynthesis = { speak: (u) => falado.push(u), cancel: vi.fn(), getVoices: () => [{ lang: 'pt-BR', name: 'Luciana' }] };
+  });
+  afterEach(() => {
+    delete window.webkitSpeechRecognition;
+    delete window.SpeechSynthesisUtterance;
+    delete window.speechSynthesis;
+  });
+
+  it('o microfone transcreve, envia como pergunta falada e lê a resposta em voz alta', async () => {
+    perguntar.mockResolvedValueOnce({ resposta: '**Preparei** a entrada de 40 kg. Confira o cartão e toque em Confirmar.', acoes: [CARTAO] });
+    render(<AssistenteFlutuante empresaId="emp-1" />);
+    fireEvent.click(screen.getByTestId('assistente-botao'));
+    fireEvent.click(screen.getByTestId('assistente-microfone'));
+    expect(ReconhecedorFalso.ultimo.lang).toBe('pt-BR');
+    act(() => ReconhecedorFalso.ultimo.dizer('lança quarenta quilos', false));
+    expect(screen.getByTestId('assistente-campo').value).toBe('lança quarenta quilos');
+    expect(screen.getByTestId('assistente-parar-de-ouvir')).toBeTruthy();
+    act(() => ReconhecedorFalso.ultimo.dizer('lança 40 kg de ureia no galpão', true));
+    await waitFor(() => expect(perguntar).toHaveBeenCalledTimes(1));
+    expect(perguntar.mock.calls[0][0]).toMatchObject({ pergunta: 'lança 40 kg de ureia no galpão', por_voz: true });
+    await waitFor(() => expect(falado.length).toBe(1));
+    expect(falado[0].text).toBe('Preparei a entrada de 40 kg. Confira o cartão e toque em Confirmar.');
+    expect(falado[0].lang).toBe('pt-BR');
+    // O cartão continua esperando o toque: a fala não grava nada.
+    expect(screen.getByTestId('assistente-lancamento-confirmar')).toBeTruthy();
+    expect(confirmar).not.toHaveBeenCalled();
+    expect(screen.getByTestId('assistente-calar')).toBeTruthy();
+  });
+
+  it('pergunta escrita não é marcada como voz nem lida em voz alta; sem fala, avisa', async () => {
+    perguntar.mockResolvedValueOnce({ resposta: 'Tem 120 cabeças.' });
+    render(<AssistenteFlutuante empresaId="emp-1" />);
+    fireEvent.click(screen.getByTestId('assistente-botao'));
+    perguntarPeloCampo('quantas cabeças?');
+    await waitFor(() => expect(screen.getByText('Tem 120 cabeças.')).toBeTruthy());
+    expect(perguntar.mock.calls[0][0].por_voz).toBeUndefined();
+    expect(falado.length).toBe(0);
+    fireEvent.click(screen.getByTestId('assistente-microfone'));
+    act(() => {
+      ReconhecedorFalso.ultimo.onerror?.({ error: 'no-speech' });
+      ReconhecedorFalso.ultimo.onend?.();
+    });
+    expect(screen.getByTestId('assistente-voz-erro').textContent).toBe(MENSAGEM_NAO_OUVI);
+    expect(perguntar).toHaveBeenCalledTimes(1);
+  });
+
+  it('sem reconhecedor no aparelho, não mostra o microfone', () => {
+    delete window.webkitSpeechRecognition;
+    render(<AssistenteFlutuante empresaId="emp-1" />);
+    fireEvent.click(screen.getByTestId('assistente-botao'));
+    expect(screen.queryByTestId('assistente-microfone')).toBeNull();
+    expect(screen.getByTestId('assistente-enviar')).toBeTruthy();
+  });
+
+  it('texto para falar sai sem markdown, sem tabela e com limite; erros viram mensagens', () => {
+    expect(textoParaFalar('## Resumo\n- **Pasto 3**: 40 cab.\n- [Pasto 4](/x): 12 cab.')).toBe('Resumo. Pasto 3: 40 cab. Pasto 4: 12 cab.');
+    expect(textoParaFalar('| Pasto | Cab |\n|---|---|\n| P1 | 4 |')).not.toContain('|');
+    expect(textoParaFalar('a. '.repeat(500)).endsWith('O resto está na tela.')).toBe(true);
+    expect(mensagemDoErroDeVoz('not-allowed')).toBe(MENSAGEM_SEM_PERMISSAO_VOZ);
+    expect(mensagemDoErroDeVoz('sem_permissao')).toBe(MENSAGEM_SEM_PERMISSAO_VOZ);
+    expect(mensagemDoErroDeVoz('aborted')).toBeNull();
   });
 });

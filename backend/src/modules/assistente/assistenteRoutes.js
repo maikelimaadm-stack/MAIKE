@@ -28,6 +28,8 @@ const PERGUNTAR_SCHEMA = {
       pergunta: { type: 'string', minLength: 1, maxLength: 1000, pattern: '\\S' },
       // Só uma dica de contexto (a tela aberta). Nunca escolhe tenant nem fazenda.
       tela: { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' },
+      // D-PROD-598: a pergunta veio falada (transcrição) e a resposta vai ser ouvida.
+      por_voz: { type: 'boolean' },
       historico: {
         type: 'array',
         maxItems: MAX_HISTORICO,

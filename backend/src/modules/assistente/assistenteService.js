@@ -122,7 +122,7 @@ const comoTexto = (valor) => {
 
 /**
  * @param {{auth: any}} contexto
- * @param {{ empresa_id: string, pergunta: string, tela?: string, historico?: Array<{papel: 'usuario'|'assistente', texto: string}> }} entrada
+ * @param {{ empresa_id: string, pergunta: string, tela?: string, por_voz?: boolean, historico?: Array<{papel: 'usuario'|'assistente', texto: string}> }} entrada
  */
 /**
  * Opções de streaming (D-PROD-230): com `aoTexto`, cada rodada usa
@@ -136,7 +136,7 @@ const comoTexto = (valor) => {
 
 /**
  * @param {{auth: any}} contexto
- * @param {{ empresa_id: string, pergunta: string, tela?: string, historico?: Array<{papel: 'usuario'|'assistente', texto: string}> }} entrada
+ * @param {{ empresa_id: string, pergunta: string, tela?: string, por_voz?: boolean, historico?: Array<{papel: 'usuario'|'assistente', texto: string}> }} entrada
  * @param {OpcoesPergunta} [opcoes]
  */
 export const perguntar = async (contexto, entrada, opcoes = {}) => {
@@ -180,6 +180,13 @@ export const perguntar = async (contexto, entrada, opcoes = {}) => {
  * @param {any} cliente
  * @param {ReturnType<typeof usoVazio>} uso acumulador do uso desta pergunta
  */
+/**
+ * D-PROD-598 — pergunta falada: a transcrição erra nomes e números, e a resposta vai ser lida em voz alta.
+ * Vai na mensagem da pessoa (não no prompt do sistema), para não quebrar o cache do prompt.
+ */
+export const NOTA_VOZ =
+  'A pessoa FALOU esta pergunta (transcrição automática: nomes e números podem ter vindo errados; confira nas consultas e, na dúvida, pergunte) e vai OUVIR a resposta: responda em até duas frases curtas, sem listas, tabelas, markdown nem emoji, com números por extenso só quando ajudar. Se preparar um lançamento, diga em uma frase o que vai ser lançado e peça para conferir o cartão e tocar em Confirmar.';
+
 const laco = async (entrada, opcoes, executor, cliente, uso) => {
 
   /** @type {any[]} */
@@ -187,7 +194,7 @@ const laco = async (entrada, opcoes, executor, cliente, uso) => {
   for (const h of entrada.historico ?? []) {
     mensagens.push({ role: h.papel === 'assistente' ? 'assistant' : 'user', content: h.texto });
   }
-  mensagens.push({ role: 'user', content: `${blocoDeAnotacoes(entrada.memorias)}Hoje é ${executor.hoje}.${entrada.tela ? ` Tela aberta: ${entrada.tela}.` : ''}\n\n${entrada.pergunta}` });
+  mensagens.push({ role: 'user', content: `${blocoDeAnotacoes(entrada.memorias)}Hoje é ${executor.hoje}.${entrada.tela ? ` Tela aberta: ${entrada.tela}.` : ''}${entrada.por_voz === true ? ` ${NOTA_VOZ}` : ''}\n\n${entrada.pergunta}` });
 
   const usadas = [];
   /** Filtros de tela pedidos pela IA (aplicar_filtro_tela), na ordem. */
