@@ -15542,6 +15542,20 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R14/R15/R16:** só servidor; a tela da fatia B não manda campos do dia no tipo insumos.
 - **Testes:** `backend/tests/diarioMaquina.test.mjs` (a calda sem campos do dia grava com horímetro e área nulos; 6 recusas com `campo_do_dia_em_insumos` e nada gravado).
 
+## D-PROD-611 — MAK IA: entender o pedido antes de lançar (raciocínio maior)
+
+**Data:** 2026-12-17 · **Tipo:** servidor, sem migração · **Base:** D-PROD-596, D-PROD-598
+
+> **Numeração:** a `main` (`38a4fd1`) indica `Próxima decisão: D-PROD-611`, que é esta (a #709 ficou com a D-PROD-612 e o marcador está em D-PROD-613). Conferir de novo antes do merge (regra A5).
+
+- **Contexto:** o dono lançou pelo chat transferências e uma mudança de categoria diferentes do que pediu e disse: "ele tem que tentar entender oque eu quero organize isso igual a você o nivel de racicionio dele tem que ser grande". Toda chamada ia com `effort: 'low'` (pensado para consultas rápidas) e o prompt não mandava montar e dizer o plano antes dos cartões.
+- **Decisão 1 (raciocínio):** `esforcoDoPedido` escolhe o `output_config.effort` de cada chamada: `high` quando a pergunta ou a última fala da pessoa no histórico é de ação (lançar, transferir, mover, levar, apartar, mudar, excluir, desfazer, cancelar, estornar, cadastrar, pesar, comprar, pagar, abastecer, automação…); `medium` nas consultas; perto do fim do prazo cai (menos de 25 s → `medium`, menos de 15 s → `low`) para a resposta caber nos 60 s da função. `MAX_TOKENS` passa de 4.000 para 12.000, porque o pensamento conta no limite. Modelo e prazo não mudam.
+- **Decisão 2 (prompt):** nova seção "Entender o pedido" no `PROMPT_SISTEMA`, antes de "Lançar e cadastrar": descobrir o resultado que a pessoa quer; separar o quê, quantos de cada categoria, de onde, para onde e quando; conferir nas consultas; na dúvida, UMA pergunta com opções antes de qualquer cartão; nunca completar quantidade, categoria, pasto, produto ou data por conta própria; escrever numa linha o plano como entendeu e preparar os cartões exatamente assim; nunca um lançamento diferente do pedido nem passo a mais (ex.: mudar categoria numa transferência); desfazer/excluir só o lançamento exato, avisando quando desfazer não volta tudo como era.
+- **Custo:** pensar mais gasta mais tokens por pedido de lançamento (o uso segue registrado em `AssistenteUso`, D-PROD-587). Consultas passam de `low` para `medium`.
+- **Sem limite de perguntas (pedido do dono, 2026-12-17):** ele chegou às 40 perguntas em 24 h e pediu para tirar o limite. O padrão de `ASSISTENTE_PERGUNTAS_DIA_USUARIO` passa de 40 para 0 (sem limite). O teto de gasto de US$ 30 por conta em 30 dias (`ASSISTENTE_TETO_30D_CLIENTE_USD`) fica como rede de segurança de custo; até hoje a conta gastou cerca de US$ 3,40 em 30 dias (média de US$ 0,08 por pergunta). A variável continua valendo se for posta na Vercel. Teste: `assistenteCusto.test.mjs` (padrão 0).
+- **R14/R15/R16:** só servidor; a tela não muda.
+- **Testes:** `backend/tests/assistenteLeitura.test.mjs` (consulta chega à API com `medium`; pedido de ação com `high` e `max_tokens` ≥ 12.000; resposta curta a uma pergunta do assistente segue o pedido anterior; queda perto do prazo; o prompt tem as regras novas).
+
 ## D-PROD-612 — MAK IA: plano que trava num pasto não segue pela metade nesse pasto
 
 **Data:** 2026-12-17 · **Tipo:** servidor, sem migração · **Base:** D-PROD-607
