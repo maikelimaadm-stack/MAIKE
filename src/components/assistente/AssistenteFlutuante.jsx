@@ -17,12 +17,17 @@
  * vive: navegar entre telas não apaga; recarregar a página, sim. Nada vai para o banco.
  * Celular: painel de baixo (bottom sheet), acima da navegação inferior. Desktop: painel
  * lateral à direita.
+ *
+ * D-PROD-609 — visual do MAK IA: a esfera de barrinhas verdes (EsferaMakIA) é a cara do assistente no botão, no
+ * cabeçalho, no "Pensando…" e na barra de conversa por voz, que virou a pílula do desenho aprovado (esfera,
+ * "MAK IA · estado", a fala e o Encerrar redondo). Só visual: o comportamento não mudou.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { MessageCircle, Send, X, Loader2, Square, Filter, FilterX, Check, CircleAlert, Mic, VolumeX, Bell, AudioLines } from 'lucide-react';
+import { Send, X, Loader2, Square, Filter, FilterX, Check, CircleAlert, Mic, VolumeX, Bell, AudioLines } from 'lucide-react';
 import { perguntarAssistenteAoVivo, confirmarLancamento } from '@/services/assistenteService';
 import { getApiErrorMessage } from '@/apis/_core/ApiError';
 import TextoAssistente from '@/components/assistente/TextoAssistente';
+import EsferaMakIA from '@/components/assistente/EsferaMakIA';
 import useVozDoAssistente, { palavrasDe } from '@/hooks/useVozDoAssistente';
 import useAvisosDoAssistente from '@/hooks/useAvisosDoAssistente';
 import { TELAS_COM_FILTRO, avisarFiltroDoAssistente, urlDoFiltro } from '@/domain/assistente/filtroTela';
@@ -493,6 +498,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
     }
   };
 
+  const estadoEsfera = carregando ? 'pensando' : voz.falando ? 'falando' : voz.ouvindo ? 'ouvindo' : 'esperando';
   const baseBotao = comNavInferior ? 'bottom-[calc(70px+var(--mk-tabbar-fundo))]' : 'bottom-5';
 
   return (
@@ -503,9 +509,8 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
           data-testid="assistente-botao"
           aria-label="Abrir o assistente"
           onClick={abrir}
-          className={`ds-botao ds-botao--icone ds-botao--principal ds-botao--grande fixed right-4 md:bottom-6 md:right-6 ${baseBotao} z-[44] flex h-14 w-14 items-center justify-center rounded-full shadow-lg`}
-          style={{ background: 'var(--ds-acento)', color: 'var(--ds-acento-sobre)' }}>
-          <MessageCircle size={26} aria-hidden />
+          className={`ds-botao ds-botao--icone ds-botao--grande fixed right-4 md:bottom-6 md:right-6 ${baseBotao} z-[44] flex h-14 w-14 items-center justify-center rounded-full border border-[color:var(--ds-borda)] bg-[color:var(--ds-superficie)] shadow-lg`}>
+          <EsferaMakIA estado="esperando" tamanho={52} testId="assistente-esfera-botao" />
           {avisos.novos.length ? (
             <span
               data-testid="assistente-avisos-contagem"
@@ -525,8 +530,9 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
           data-testid="assistente-painel"
           className="fixed inset-x-0 bottom-0 z-[60] flex max-h-[80vh] flex-col rounded-t-[28px] border border-[color:var(--ds-borda-cartao)] bg-[color:var(--ds-superficie)] text-[color:var(--ds-texto)] [box-shadow:var(--ds-s-folha)] md:inset-x-auto md:bottom-0 md:right-0 md:top-0 md:max-h-none md:w-[400px] md:rounded-none md:border-l md:[box-shadow:var(--ds-s3)]">
           <header className="flex items-center justify-between gap-2 border-b border-[color:var(--ds-linha)] px-4 py-3">
-            <div className="flex-1">
-              <h2 className="text-[17px] font-semibold text-[color:var(--ds-texto)]">Assistente</h2>
+            <EsferaMakIA estado={estadoEsfera} tamanho={40} testId="assistente-esfera" />
+            <div className="min-w-0 flex-1">
+              <h2 className="text-[17px] font-semibold text-[color:var(--ds-texto)]">MAK IA</h2>
               <p className="text-xs text-[color:var(--ds-texto-2)]">Pergunte, lance ou cadastre. Nada é gravado sem o seu Confirmar.</p>
             </div>
             {avisos.avisos.length ? (
@@ -674,7 +680,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
             {carregando && !parcial ? (
               <div className="flex justify-start" data-testid="assistente-carregando" aria-live="polite">
                 <div className="inline-flex items-center gap-2 rounded-2xl px-3 py-2 text-sm text-[color:var(--ds-texto-2)]" style={{ background: 'var(--ds-superficie-2)' }}>
-                  <Loader2 size={16} className="animate-spin" aria-hidden /> <span data-testid="assistente-status">{status || 'Pensando…'}</span>
+                  <EsferaMakIA estado="pensando" tamanho={24} /> <span data-testid="assistente-status">{status || 'Pensando…'}</span>
                 </div>
               </div>
             ) : null}
@@ -691,25 +697,43 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
             </p>
           ) : null}
           {conversa ? (
-            <div data-testid="assistente-conversa" className="flex items-center gap-3 border-t border-[color:var(--ds-linha)] px-4 py-3 pb-[calc(12px+env(safe-area-inset-bottom))]">
-              <button
-                type="button"
-                data-testid="assistente-conversa-botao"
-                aria-label={voz.falando ? 'Interromper e falar' : voz.ouvindo ? 'Enviar agora' : 'Falar'}
-                onClick={tocarNaConversa}
-                className={`ds-botao ds-botao--icone ds-botao--principal flex h-14 w-14 shrink-0 items-center justify-center rounded-full ${voz.ouvindo && !voz.falando ? 'animate-pulse' : ''}`}
-                style={{ background: 'var(--ds-acento)', color: 'var(--ds-acento-sobre)' }}>
-                {carregando ? <Loader2 size={24} className="animate-spin" aria-hidden /> : voz.falando ? <AudioLines size={24} aria-hidden /> : <Mic size={24} aria-hidden />}
-              </button>
-              <div className="min-w-0 flex-1" aria-live="polite">
-                <p data-testid="assistente-conversa-estado" className="text-sm font-semibold text-[color:var(--ds-texto)]">
-                  {carregando ? status || 'Pensando…' : voz.falando ? 'Falando… fale para interromper' : voz.ouvindo ? 'Ouvindo… pode falar' : pausada ? 'Toque para falar' : 'Pode falar'}
-                </p>
-                <p className="truncate text-xs text-[color:var(--ds-texto-2)]">{voz.ouvindo && voz.parcial ? voz.parcial : 'Diga "tchau" para sair.'}</p>
+            <div className="px-3 py-3 pb-[calc(12px+env(safe-area-inset-bottom))]">
+              <div
+                data-testid="assistente-conversa"
+                className="flex h-16 items-center gap-2.5 rounded-full border border-[color:var(--ds-borda)] bg-[color:var(--ds-superficie)] pl-2 pr-2 [box-shadow:var(--ds-s3)]">
+                <button
+                  type="button"
+                  data-testid="assistente-conversa-botao"
+                  aria-label={voz.falando ? 'Interromper e falar' : voz.ouvindo ? 'Enviar agora' : 'Falar'}
+                  onClick={tocarNaConversa}
+                  className="flex h-14 min-w-0 flex-1 items-center gap-2.5 rounded-full bg-transparent text-left">
+                  <EsferaMakIA estado={estadoEsfera} tamanho={52} testId="assistente-esfera-conversa" />
+                  <span className="flex min-w-0 flex-col" aria-live="polite">
+                    <span className="text-[11px] font-medium text-[color:var(--ds-texto-2)]">MAK IA</span>
+                    <span data-testid="assistente-conversa-estado" className="text-sm font-semibold text-[color:var(--ds-texto)]">
+                      {carregando ? status || 'Pensando…' : voz.falando ? 'Falando… fale para interromper' : voz.ouvindo ? 'Ouvindo… pode falar' : pausada ? 'Toque para falar' : 'Pode falar'}
+                    </span>
+                    <span className="truncate text-xs text-[color:var(--ds-texto-2)]">{voz.ouvindo && voz.parcial ? voz.parcial : 'Diga "tchau" para sair.'}</span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="assistente-conversa-mic"
+                  aria-label={voz.falando ? 'Interromper e falar' : voz.ouvindo ? 'Enviar agora' : 'Falar'}
+                  onClick={tocarNaConversa}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[color:var(--ds-borda)] bg-[color:var(--ds-superficie)] text-[color:var(--ds-texto)]">
+                  {voz.falando ? <AudioLines size={20} aria-hidden /> : <Mic size={20} aria-hidden />}
+                </button>
+                <button
+                  type="button"
+                  data-testid="assistente-conversa-sair"
+                  aria-label="Encerrar conversa"
+                  onClick={() => sairDaConversa(false)}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
+                  style={{ background: 'var(--ds-texto)', color: 'var(--ds-superficie)' }}>
+                  <X size={18} strokeWidth={2.4} aria-hidden />
+                </button>
               </div>
-              <button type="button" data-testid="assistente-conversa-sair" onClick={() => sairDaConversa(false)} className="ds-botao ds-botao--secundario rounded-full px-3 py-2 text-sm font-medium text-[color:var(--ds-texto-2)]">
-                Encerrar
-              </button>
             </div>
           ) : (
           <form
