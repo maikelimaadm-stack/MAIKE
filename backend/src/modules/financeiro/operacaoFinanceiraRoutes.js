@@ -250,11 +250,13 @@ const OPCOES = (extras = {}, obrigatorios = ['empresa_id']) => ({
     },
   },
 });
+// empresa_id é aceito e ignorado (os depósitos são do cliente): o chat do MAK IA sempre o manda na consulta.
 const OPCOES_LOCAIS = {
   querystring: {
     type: 'object',
     additionalProperties: false,
     properties: {
+      empresa_id: ID,
       q: { type: 'string', maxLength: 120 },
       cursor: CURSOR_OPCOES,
       limit: { type: 'integer', minimum: 1, maximum: LIMITE_OPCOES_MAXIMO, default: LIMITE_OPCOES_PADRAO },

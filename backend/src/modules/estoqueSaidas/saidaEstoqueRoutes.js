@@ -98,7 +98,8 @@ const EXCLUIR = {
     properties: { empresa_id: ID, versao: { type: 'integer', minimum: 1 }, motivo: { type: 'string', minLength: 1, maxLength: 500 }, operation_id: OPERATION_ID },
   },
 };
-const MOTIVOS_LISTAR = { querystring: { type: 'object', additionalProperties: false, properties: { ativos: { type: 'boolean' } } } };
+// empresa_id é aceito e ignorado (os motivos são do cliente): o chat do MAK IA sempre o manda na consulta.
+const MOTIVOS_LISTAR = { querystring: { type: 'object', additionalProperties: false, properties: { empresa_id: ID, ativos: { type: 'boolean' } } } };
 const NOME_MOTIVO = { type: 'string', minLength: 1, maxLength: NOME_MAXIMO + 40 };
 const MOTIVO_CRIAR = { body: { type: 'object', required: ['nome'], additionalProperties: false, properties: { nome: NOME_MOTIVO } } };
 const MOTIVO_EDITAR = { params: PARAMS, body: { type: 'object', minProperties: 1, additionalProperties: false, properties: { nome: NOME_MOTIVO, ativo: { type: 'boolean' } } } };

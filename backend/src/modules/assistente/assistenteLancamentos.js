@@ -366,6 +366,15 @@ export const linhasDoCartao = (corpo, nomes, previa = null) => {
   const plano = previa?.plano;
   if (plano?.estoque?.saldo_local) add('Saldo no depósito', `${NUM(plano.estoque.saldo_local)} ${UNIDADE(plano.estoque.unidade)}`);
   if (plano?.custo_total) add('Custo estimado', MOEDA(plano.custo_total));
+  // Prévia do financeiro (a confirmação só manda { versao }): o valor, as parcelas e o que mexe no estoque.
+  if (plano?.valor_total !== undefined && plano?.valor_total !== null) add('Valor total', MOEDA(plano.valor_total));
+  const parcelasPrevia = !parcelas.length && Array.isArray(plano?.parcelas) ? plano.parcelas : [];
+  if (parcelasPrevia.length) add(parcelasPrevia.length > 1 ? `${parcelasPrevia.length} parcelas` : 'Parcela', parcelasPrevia.slice(0, 6).map((pa) => `${DATA(pa?.vencimento)} ${MOEDA(pa?.valor)}`).join(' · ') + (parcelasPrevia.length > 6 ? ' …' : ''));
+  const efeito = (e) => [e?.produto_nome ?? (e?.produto_id ? nome('produto_id', e.produto_id) : null), e?.kg !== undefined && e?.kg !== null ? `${NUM(e.kg)} kg` : null, e?.local_nome ? `no ${e.local_nome}` : null].filter(Boolean).join(' · ');
+  const entradas = Array.isArray(plano?.efeitos_estoque?.entradas) ? plano.efeitos_estoque.entradas : [];
+  const saidas = Array.isArray(plano?.efeitos_estoque?.saidas) ? plano.efeitos_estoque.saidas : [];
+  entradas.forEach((e, n) => add(entradas.length > 1 ? `Entra no estoque ${n + 1}` : 'Entra no estoque', efeito(e)));
+  saidas.forEach((e, n) => add(saidas.length > 1 ? `Sai do estoque ${n + 1}` : 'Sai do estoque', efeito(e)));
   return linhas.slice(0, 20);
 };
 

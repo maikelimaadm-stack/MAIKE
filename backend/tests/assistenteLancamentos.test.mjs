@@ -116,6 +116,19 @@ describe('lançamento pelo chat com confirmação (D-PROD-596)', () => {
     ]);
   });
 
+  test('a confirmação do financeiro mostra a prévia: valor, parcelas e o que mexe no estoque (D-PROD-597)', () => {
+    const previa = { plano: {
+      valor_total: '1500.00',
+      parcelas: [{ vencimento: '2027-07-10', valor: '750.00' }, { vencimento: '2027-08-10', valor: '750.00' }],
+      efeitos_estoque: { entradas: [{ produto_nome: 'Sal mineral', kg: '1000', local_nome: 'Galpão' }], saidas: [] },
+    } };
+    const linhas = linhasDoCartao({ versao: 3 }, {}, previa);
+    const mapa = Object.fromEntries(linhas.map((l) => [l.rotulo, l.valor]));
+    assert.equal(mapa['Valor total'], 'R$ 1500,00');
+    assert.equal(mapa['2 parcelas'], '10/07/2027 R$ 750,00 · 10/08/2027 R$ 750,00');
+    assert.equal(mapa['Entra no estoque'], 'Sal mineral · 1000 kg · no Galpão');
+  });
+
   test('preparar não grava; a empresa é a do chat; o vale não vai para a IA; Confirmar grava uma vez só', async () => {
     const x = await cenario();
     const antes = await entradas();

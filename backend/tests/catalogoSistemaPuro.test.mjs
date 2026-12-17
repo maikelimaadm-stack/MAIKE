@@ -141,6 +141,11 @@ describe('Catálogo do sistema — cada operação é a rota real, com a guarda 
           assert.ok(corpo?.required?.includes('operation_id'), `${op.id}: operation_id obrigatório`);
           assert.ok(corpo?.required?.includes('empresa_id'), `${op.id}: empresa no corpo, conferida contra o tenant da sessão`);
         }
+        if (op.rota.metodo === 'GET') {
+          const qs = rota.schema?.querystring;
+          // O chat sempre manda empresa_id na consulta (assistenteCatalogo); um esquema fechado sem ele recusaria com 400.
+          assert.ok(!qs || qs.additionalProperties !== false || qs.properties?.empresa_id, `${op.id}: a consulta aceita empresa_id`);
+        }
         for (const [campo, valor] of Object.entries(op.corpo_fixo ?? {})) {
           const prop = rota.schema?.body?.properties?.[campo];
           assert.ok(prop?.enum?.includes(valor) || prop?.const === valor, `${op.id}: a rota aceita ${campo} = ${valor}`);
