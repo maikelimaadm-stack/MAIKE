@@ -211,11 +211,18 @@ export const forragemDoPasto = (area, ultima, descanso, hoje) => {
  * @param {{auth: any}} contexto auth_context da requisição
  * @param {string} empresaId fazenda aberta no mapa
  */
+/** Nome de cadastro que vai no texto da IA: sem sinais de marcação e com tamanho limitado. @param {unknown} v @param {number} max */
+const limparNome = (v, max) => String(v ?? '').replace(/[<>{}\[\]`"\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+
 export const criarExecutor = async (contexto, empresaId) => {
   const auth = exigirAuthContext(contexto?.auth);
   const prisma = getPrismaClient();
   const empresa = await exigirEmpresaDoTenant(prisma, auth.clienteId, empresaId);
-  const fazenda = await prisma.empresa.findFirst({ where: { cliente_id: auth.clienteId, id: empresa }, select: { fuso_horario: true } });
+  const [fazenda, usuario] = await Promise.all([
+    prisma.empresa.findFirst({ where: { cliente_id: auth.clienteId, id: empresa }, select: { fuso_horario: true, nome: true } }),
+    // D-PROD-600: o assistente chama a pessoa pelo nome (só o primeiro nome).
+    prisma.usuario.findFirst({ where: { cliente_id: auth.clienteId, id: auth.usuarioId }, select: { nome: true } }),
+  ]);
   const fuso = normalizarFusoIana(fazenda?.fuso_horario) ?? 'America/Sao_Paulo';
   const hoje = diaNoFuso(agoraDoServidor(), fuso);
   const daFazenda = (/** @type {any[]} */ lista) => lista.filter((x) => x.empresa_id === empresa);
@@ -520,6 +527,8 @@ export const criarExecutor = async (contexto, empresaId) => {
 
   return {
     hoje,
+    fazenda: limparNome(fazenda?.nome, 80),
+    pessoa: limparNome(String(usuario?.nome ?? '').trim().split(/\s+/)[0], 40),
     /** @param {string} nome @param {unknown} entrada */
     executar: async (nome, entrada) => {
       const fn = Object.prototype.hasOwnProperty.call(ferramentas, nome) ? ferramentas[nome] : null;

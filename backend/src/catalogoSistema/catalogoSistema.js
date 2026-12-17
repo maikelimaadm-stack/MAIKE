@@ -21,6 +21,7 @@ import { MODULO_ABASTECIMENTO } from './modulos/abastecimento.js';
 import { MODULO_FINANCEIRO } from './modulos/financeiro.js';
 import { MODULO_REBANHO } from './modulos/rebanho.js';
 import { MODULO_AUTOMACOES } from './modulos/automacoes.js';
+import { MODULO_CADASTROS } from './modulos/cadastros.js';
 
 /** Ações que uma exigência pode citar: as comuns e as extras das telas já declaradas. */
 export const ACOES_CONHECIDAS = Object.freeze([...new Set([
@@ -75,7 +76,7 @@ export const montarCatalogo = (modulos) => {
 };
 
 /** Os módulos declarados. Para entrar no catálogo, um módulo novo é acrescentado aqui (e ganha os testes de contrato). */
-export const MODULOS_DECLARADOS = Object.freeze([MODULO_ESTOQUE, MODULO_ABASTECIMENTO, MODULO_FINANCEIRO, MODULO_REBANHO, MODULO_AUTOMACOES]);
+export const MODULOS_DECLARADOS = Object.freeze([MODULO_ESTOQUE, MODULO_ABASTECIMENTO, MODULO_FINANCEIRO, MODULO_REBANHO, MODULO_AUTOMACOES, MODULO_CADASTROS]);
 
 export const CATALOGO = montarCatalogo(/** @type {any} */ (MODULOS_DECLARADOS));
 

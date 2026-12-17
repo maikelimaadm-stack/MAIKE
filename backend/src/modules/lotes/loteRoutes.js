@@ -9,6 +9,7 @@ import { listar, criar, atualizar, excluir, buscarPorId, elegibilidadeExclusao, 
 import { schemaMudancas, schemaConferencia, conferirExistentes } from '../../shared/sincronizacao/mudancasIncrementais.js';
 import { elegibilidadeCorrecaoEntrada, corrigirEntradaLote, CAMPOS_ADMINISTRATIVOS_DA_ENTRADA } from './loteCorrecaoEntradaService.js';
 import { autorizar, porTela, telaPermite, mapaPermite, TELAS } from '../../shared/auth/autorizacaoTela.js';
+import { GUARDAS } from '../../shared/auth/guardasRotas.js';
 import { comNomesNovos } from './nomesDaEntrada.js';
 
 // Etapa 2 (pasto × categoria): os tipos da entrada de animais. Nascimento continua sendo manejo.
@@ -303,7 +304,7 @@ export const registrarLoteRoutes = async (app) => {
     return reply.status(r.status).send(r.body);
   });
 
-  app.post('/lotes', { onRequest: [app.autenticar], preValidation: [aceitarNomesAntigos], preHandler: [porTela(TELAS.LOTES, 'novo')], schema: CRIAR_SCHEMA }, async (request, reply) => {
+  app.post('/lotes', { onRequest: [app.autenticar], preValidation: [aceitarNomesAntigos], preHandler: [GUARDAS.loteEntrada.criar], schema: CRIAR_SCHEMA }, async (request, reply) => {
     exigirAuthContext(request.contexto.auth);
     const lote = await criar(request.contexto, corpoValidado(request.body));
     return reply.status(201).send(lote);

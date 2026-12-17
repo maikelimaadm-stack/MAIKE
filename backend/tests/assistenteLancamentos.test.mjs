@@ -116,6 +116,15 @@ describe('lançamento pelo chat com confirmação (D-PROD-596)', () => {
     ]);
   });
 
+  test('D-PROD-601: transferência de vários grupos avisa que é um lançamento só', () => {
+    const nomes = { area_destino_id: new Map([['a6', 'KM - 06']]), posicao_id: new Map([['g', 'KM - 03 · Garrote'], ['b', 'KM - 03 · Bezerro']]) };
+    const linhas = linhasDoCartao({ area_destino_id: 'a6', itens: [{ posicao_id: 'g', quantidade: 174 }, { posicao_id: 'b', quantidade: 19 }] }, nomes);
+    const aviso = linhas.find((l) => l.rotulo === 'Atenção');
+    assert.ok(aviso && /2 grupos/.test(aviso.valor), JSON.stringify(linhas));
+    const um = linhasDoCartao({ area_destino_id: 'a6', itens: [{ posicao_id: 'g', quantidade: 174 }] }, nomes);
+    assert.equal(um.some((l) => l.rotulo === 'Atenção'), false);
+  });
+
   test('a confirmação do financeiro mostra a prévia: valor, parcelas e o que mexe no estoque (D-PROD-597)', () => {
     const previa = { plano: {
       valor_total: '1500.00',

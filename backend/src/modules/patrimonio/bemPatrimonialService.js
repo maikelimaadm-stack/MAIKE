@@ -30,6 +30,7 @@
  */
 
 import { getPrismaClient } from '../../database/prismaClient.js';
+import { criarComIdDoAparelho, foiExcluidoNoHistorico, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { MENSAGEM_CONFLITO_SEM_CHAVE, TRANSACAO_CURTA, emTransacao } from '../../shared/prisma/transacaoConcorrente.js';
@@ -475,8 +476,32 @@ export const detalhar = async (contexto, id, query = {}) => {
 
 // ─── escrita ────────────────────────────────────────────────────────────────
 
+/**
+ * D-PROD-600: com o id gerado no aparelho (UUID, D-PROD-308), repetir a MESMA criação devolve o bem já criado; o bem
+ * criado e depois excluído (D-PROD-287) não é recriado. Sem id, o servidor gera, como antes.
+ */
 export const criar = async (contexto, entrada) => {
   const auth = exigirAuthContext(contexto?.auth);
+  const { registro } = await criarComIdDoAparelho({
+    id: idDoAparelhoDe(entrada?.id),
+    clienteId: auth.clienteId,
+    entidade: ENTIDADE,
+    buscar: async (id) => {
+      const prisma = getPrismaClient();
+      const dono = await prisma.bemPatrimonial.findUnique({ where: { id }, select: { cliente_id: true, empresa_id: true } });
+      if (dono) {
+        const r = dono.cliente_id === auth.clienteId ? await buscar(prisma, auth.clienteId, dono.empresa_id, id) : null;
+        return { cliente_id: dono.cliente_id, registro: r ? comoBemPublico(r, null) : null };
+      }
+      return (await foiExcluidoNoHistorico(auth.clienteId, ENTIDADE, id)) ? { cliente_id: auth.clienteId, excluido: true, registro: null } : null;
+    },
+    criar: (id) => criarComId(contexto, auth, entrada, id),
+  });
+  return registro;
+};
+
+/** @param {any} contexto @param {any} auth @param {any} entrada @param {string|null} idDoAparelho */
+const criarComId = async (contexto, auth, entrada, idDoAparelho) => {
   const cli = auth.clienteId;
   const corpo = escalaresDoCorpo(entrada);
   const aquisicao = aquisicaoDoCorpo(entrada.aquisicao);
@@ -510,7 +535,7 @@ export const criar = async (contexto, entrada) => {
     // D-PROD-297: o produto do implemento (só IMPLEMENTO; a mesma conferência do tipo, D-PROD-279).
     const produto = produtoDoCorpo(entrada, natureza, null);
     const { id } = await tx.bemPatrimonial.create({
-      data: { cliente_id: cli, empresa_id: empresaId, numero, natureza, ...paraGravacao(estado), ...(produto ?? {}) },
+      data: { ...(idDoAparelho ? { id: idDoAparelho } : {}), cliente_id: cli, empresa_id: empresaId, numero, natureza, ...paraGravacao(estado), ...(produto ?? {}) },
       select: { id: true },
     });
     if (tanques?.desejados.length) await sincronizarTanques(tx, cli, id, tanques.desejados, []);

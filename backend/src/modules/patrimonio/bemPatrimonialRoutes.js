@@ -27,6 +27,7 @@
  * reason `valor_deve_ser_texto`, `details.campo` = caminho).
  */
 
+import { SCHEMA_ID_DO_APARELHO } from '../../shared/idempotency/idDoAparelho.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { GUARDAS } from '../../shared/auth/guardasRotas.js';
 import { LIMITE_MAXIMO, LIMITE_PADRAO } from '../../shared/pagination/keysetCursor.js';
@@ -166,7 +167,8 @@ const CRIAR = {
     type: 'object',
     required: ['empresa_id', 'nome', 'tipo_id'],
     additionalProperties: false,
-    properties: { empresa_id: ID, ...CAMPOS_DO_BEM, medidor: medidor(false), tanques: tanques(false) },
+    // D-PROD-600: `id` opcional, gerado no aparelho (UUID): repetir a criação devolve o mesmo bem.
+    properties: { empresa_id: ID, id: SCHEMA_ID_DO_APARELHO, ...CAMPOS_DO_BEM, medidor: medidor(false), tanques: tanques(false) },
   },
 };
 

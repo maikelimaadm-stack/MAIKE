@@ -26,7 +26,7 @@ import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { carregarAutorizacao } from '../../shared/auth/autorizacaoTela.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { CATALOGO, operacaoGrava, operacaoPermitida } from '../../catalogoSistema/catalogoSistema.js';
-import { CAMPO_RECIBO } from '../../catalogoSistema/contratoCatalogo.js';
+import { CAMPO_ID_DO_APARELHO, CAMPO_RECIBO, ESCOPO_TENANT } from '../../catalogoSistema/contratoCatalogo.js';
 import { validarEntrada } from './assistenteFiltros.js';
 import { formatoDaRota } from './assistenteEnsaio.js';
 import { FONTES } from '../../centralEventos/centralEventos.js';
@@ -159,7 +159,19 @@ const TITULOS = Object.freeze({
   'automacoes.criar': 'Nova automação',
   'automacoes.alterar': 'Alterar automação',
   'automacoes.excluir': 'Excluir automação',
+  'cadastros.produto.criar': 'Novo produto',
+  'cadastros.parceiro.criar': 'Nova pessoa ou empresa',
+  'cadastros.local_estoque.criar': 'Novo depósito',
+  'cadastros.pasto.criar': 'Novo pasto',
+  'cadastros.setor.criar': 'Novo setor',
+  'cadastros.lote.criar': 'Entrada de animais',
+  'cadastros.bem.criar': 'Nova máquina ou bem',
+  'cadastros.marca.criar': 'Nova marca',
+  'cadastros.categoria.criar': 'Nova categoria de produto',
+  'cadastros.leitura_cocho.confirmar': 'Leitura de cocho',
+  'cadastros.atividade.confirmar': 'Atividade no pasto',
 });
+const PAPEL = Object.freeze({ prestador_servico: 'prestador de serviço', funcionario: 'funcionário' });
 
 /** Tipos de operação que pedem o cartão de alerta (desfazem algo já gravado). */
 const TIPOS_PERIGOSOS = Object.freeze(['exclusao', 'cancelamento']);
@@ -182,6 +194,16 @@ const CAMPOS = Object.freeze([
   ['agenda_hora', 'Hora', (v) => `${String(v).padStart(2, '0')}h, no fuso da fazenda`],
   ['eventos', 'Fatos que olha', (v) => (Array.isArray(v) ? v.map((t) => FONTES.find((f) => f.tipo === t)?.descricao ?? t).join(', ') : String(v))],
   ['acao', 'O que faz', (v) => ACOES_AUTOMACAO[v]?.descricao ?? String(v)],
+  // D-PROD-600: cadastros e atividades do campo.
+  ['nome_produto', 'Produto', String], ['codigo_interno', 'Código', String], ['unidade_medida', 'Unidade', String],
+  ['unidade_principal_estoque', 'Unidade do estoque', String], ['categoria', 'Categoria', String], ['marca', 'Marca', String],
+  ['tipo_pessoa', 'Pessoa', String],
+  ['razao_social', 'Razão social', String], ['cpf', 'CPF', String], ['cnpj', 'CNPJ', String], ['telefone', 'Telefone', String],
+  ['email', 'E-mail', String], ['cidade', 'Cidade', String], ['estado', 'UF', String],
+  ['papeis', 'Papéis', (v) => (Array.isArray(v) ? v.map((x) => PAPEL[x] ?? x).join(', ') : String(v))],
+  ['funcionario_cargo', 'Cargo', String], ['tamanho_hectares', 'Tamanho', (v) => `${NUM(v)} ha`], ['tipo', 'Tipo', String],
+  ['natureza', 'Natureza', String], ['modelo', 'Modelo', String], ['placa', 'Placa', String], ['codigo_frota', 'Frota', String],
+  ['capacidade', 'Capacidade', String], ['data_leitura', 'Data', DATA], ['escore', 'Nota do cocho', String],
 ]);
 
 /**
@@ -214,11 +236,28 @@ const LEITORES = {
     rotulo: (r) => [r.lote_fabricante ? `lote ${r.lote_fabricante}` : null, r.numero_documento ? `nota ${r.numero_documento}` : null, r.data_documento ? DATA(r.data_documento.toISOString()) : null].filter(Boolean).join(' · ') || 'lote do estoque',
   },
   categoria_manejo_id: { tipo: 'categoria', buscar: (p, c, e, l) => p.categoriaManejo.findMany({ where: { cliente_id: c, empresa_id: e, id: { in: l } }, select: { id: true, nome: true } }), rotulo: (r) => r.nome },
+  // D-PROD-600: cadastros e atividades do campo.
+  setor_id: { tipo: 'setor', buscar: (p, c, e, l) => p.setor.findMany({ where: { cliente_id: c, empresa_id: e, id: { in: l } }, select: { id: true, nome: true } }), rotulo: (r) => r.nome },
+  cultura_id: { tipo: 'cultura', buscar: (p, c, e, l) => p.cultura.findMany({ where: { cliente_id: c, empresa_id: e, id: { in: l } }, select: { id: true, nome: true } }), rotulo: (r) => r.nome },
+  lote_operacional_id: { tipo: 'lote', buscar: (p, c, e, l) => p.loteOperacional.findMany({ where: { cliente_id: c, empresa_id: e, id: { in: l } }, select: { id: true, nome: true } }), rotulo: (r) => r.nome },
+  familia_id: { tipo: 'família de bem', buscar: (p, c, _e, l) => p.familiaPatrimonial.findMany({ where: { cliente_id: c, id: { in: l } }, select: { id: true, nome: true } }), rotulo: (r) => r.nome },
+  // `tipo_id` só existe no cadastro de bem; em outra operação não há leitor (= recusa).
+  tipo_id: {
+    tipo: 'tipo de bem',
+    buscar: async (p, c, _e, l, opId) => (opId === 'cadastros.bem.criar' ? p.tipoPatrimonial.findMany({ where: { cliente_id: c, id: { in: l } }, select: { id: true, nome: true } }) : []),
+    rotulo: (r) => r.nome,
+  },
+  responsavel_usuario_id: { tipo: 'usuário', buscar: (p, c, _e, l) => p.usuario.findMany({ where: { cliente_id: c, id: { in: l } }, select: { id: true, nome: true } }), rotulo: (r) => r.nome },
+  categoria_pai_id: { tipo: 'categoria de produto', buscar: (p, c, _e, l) => p.categoria.findMany({ where: { cliente_id: c, id: { in: l } }, select: { id: true, nome: true } }), rotulo: (r) => r.nome },
+  ponto_suplementacao_id: { tipo: 'ponto de suplementação', buscar: (p, c, e, l) => p.pontoSuplementacao.findMany({ where: { cliente_id: c, empresa_id: e, id: { in: l } }, select: { id: true, nome_ponto: true } }), rotulo: (r) => r.nome_ponto },
+  tipo_atividade_id: { tipo: 'tipo de atividade', buscar: (p, c, _e, l) => p.tipoAtividade.findMany({ where: { cliente_id: c, id: { in: l } }, select: { id: true, nome: true } }), rotulo: (r) => r.nome },
 };
 /** Campos com outro nome que são lidos pelo mesmo leitor. */
 const SINONIMOS = Object.freeze({
   area_destino_id: 'area_id', area_ids: 'area_id', lote_id: 'posicao_id', lotes_selecionados: 'posicao_id',
   categoria_manejo_id_atual: 'categoria_manejo_id', categoria_manejo_id_novo: 'categoria_manejo_id',
+  area_atual_id: 'area_id', implemento_bem_id: 'bem_id', produto_ids: 'produto_id',
+  proprietario_parceiro_id: 'parceiro_id', fornecedor_parceiro_id: 'parceiro_id',
 });
 /** @param {string} campo */
 export const leitorDoCampo = (campo) => {
@@ -319,6 +358,14 @@ export const linhasDoCartao = (corpo, nomes, previa = null) => {
   add('Pasto de destino', corpo.area_destino_id && nome('area_destino_id', corpo.area_destino_id));
   if (Array.isArray(corpo.area_ids)) add('Pastos', corpo.area_ids.map((id) => nome('area_ids', id)).join(', '));
   if (Array.isArray(corpo.lotes_selecionados)) add('Grupos', corpo.lotes_selecionados.map((id) => nome('lotes_selecionados', id)).join(', '));
+  add('Setor', corpo.setor_id && nome('setor_id', corpo.setor_id));
+  add('Pasto atual', corpo.area_atual_id && nome('area_atual_id', corpo.area_atual_id));
+  add('Lote', corpo.lote_operacional_id && nome('lote_operacional_id', corpo.lote_operacional_id));
+  add('Tipo de bem', corpo.tipo_id && nome('tipo_id', corpo.tipo_id));
+  add('Dentro da categoria', corpo.categoria_pai_id && nome('categoria_pai_id', corpo.categoria_pai_id));
+  add('Ponto de suplementação', corpo.ponto_suplementacao_id && nome('ponto_suplementacao_id', corpo.ponto_suplementacao_id));
+  add('Atividade', corpo.tipo_atividade_id && nome('tipo_atividade_id', corpo.tipo_atividade_id));
+  add('Centro de custo', corpo.centro_custo_id && nome('centro_custo_id', corpo.centro_custo_id));
   for (const [campo, rotulo, formatar] of CAMPOS) if (corpo[campo] !== undefined && corpo[campo] !== null) add(rotulo, formatar(corpo[campo]));
   const itens = Array.isArray(corpo.itens) ? corpo.itens : [];
   itens.forEach((i, n) => {
@@ -334,6 +381,10 @@ export const linhasDoCartao = (corpo, nomes, previa = null) => {
     ].filter(Boolean);
     add(itens.length > 1 ? `Item ${n + 1}` : 'Item', partes.join(' · '));
   });
+  // D-PROD-601: transferência de vários grupos vira UM lançamento no histórico do pasto (o título mostra só o 1º grupo).
+  if (corpo.area_destino_id && itens.filter((i) => i?.posicao_id).length > 1) {
+    add('Atenção', `Fica um lançamento só com os ${itens.filter((i) => i?.posicao_id).length} grupos. Para desfazer, exclua só este; ele devolve todos.`);
+  }
   // Rebanho: cada linha do manejo ou da baixa.
   const linhasRebanho = Array.isArray(corpo.linhas) ? corpo.linhas : [];
   linhasRebanho.forEach((l, n) => {
@@ -343,12 +394,20 @@ export const linhasDoCartao = (corpo, nomes, previa = null) => {
       l?.categoria_nova ? `→ ${l.categoria_nova}` : null,
       l?.sexo ?? null,
       l?.quantidade !== undefined ? `${NUM(l.quantidade)} cab.` : null,
+      l?.cabecas !== undefined ? `${NUM(l.cabecas)} cab.` : null,
       l?.peso_medio_kg !== undefined ? `${NUM(l.peso_medio_kg)} kg` : null,
       l?.causa_morte ?? null,
       l?.destino_nome ?? null,
     ].filter(Boolean);
     add(linhasRebanho.length > 1 ? `Linha ${n + 1}` : 'Linha', partes.join(' · '));
   });
+  // Atividade no pasto: produtos, máquinas e mão de obra, resumidos.
+  const gastos = Array.isArray(corpo.produtos) ? corpo.produtos : [];
+  gastos.forEach((g, n) => add(gastos.length > 1 ? `Produto ${n + 1}` : 'Produto usado', [g?.produto_id ? nome('produto_id', g.produto_id) : null, g?.quantidade !== undefined ? `${NUM(g.quantidade)} ${UNIDADE(g?.unidade)}`.trim() : null, g?.local_estoque_id ? `do ${nome('local_estoque_id', g.local_estoque_id)}` : null].filter(Boolean).join(' · ')));
+  const maquinas = Array.isArray(corpo.maquinas) ? corpo.maquinas : [];
+  if (maquinas.length) add('Máquinas', maquinas.map((m) => [m?.bem_id ? nome('bem_id', m.bem_id) : null, m?.implemento_bem_id ? `com ${nome('implemento_bem_id', m.implemento_bem_id)}` : null].filter(Boolean).join(' ')).join(', '));
+  const mao = Array.isArray(corpo.mao_de_obra) ? corpo.mao_de_obra : [];
+  if (mao.length) add('Mão de obra', mao.map((m) => [m?.parceiro_id ? nome('parceiro_id', m.parceiro_id) : null, m?.quantidade !== undefined ? `${NUM(m.quantidade)} ${String(m?.unidade ?? '').toLowerCase()}`.trim() : null].filter(Boolean).join(' · ')).join(', '));
   // Financeiro: rateio e parcelas, resumidos.
   const rateios = Array.isArray(corpo.rateios) ? corpo.rateios : [];
   rateios.forEach((r, n) => {
@@ -390,6 +449,11 @@ const semAutomaticos = (schema, fixos = []) => {
   const props = Object.fromEntries(Object.entries(schema.properties ?? {}).filter(([c]) => !fora.has(c)));
   return { ...schema, properties: props, required: (schema.required ?? []).filter((c) => !fora.has(c)) };
 };
+
+/** Onde a operação leva o recibo: `operation_id`, ou o id do cadastro novo (gerado aqui, D-PROD-600). @param {any} op */
+const campoDoRecibo = (op) => (op?.recibo?.campo === CAMPO_ID_DO_APARELHO ? CAMPO_ID_DO_APARELHO : CAMPO_RECIBO);
+/** @param {any} op */
+const novoRecibo = (op) => (campoDoRecibo(op) === CAMPO_ID_DO_APARELHO ? { [CAMPO_ID_DO_APARELHO]: randomUUID() } : { [CAMPO_RECIBO]: `mak-ia-${randomUUID()}` });
 
 /** @param {string} url @param {unknown} id */
 const urlComId = (url, id) => {
@@ -437,8 +501,8 @@ export const criarExecutorLancamentos = (contexto, empresaId, escreverRota) => {
         operacao: op.id,
         descricao: op.descricao,
         precisa_de_id: op.rota.url.includes(':id'),
-        corpo: semAutomaticos(f?.body, Object.keys(op.corpo_fixo ?? {})),
-        observacao: 'Siga o tipo de cada campo: onde o formato pede texto, decimais vão como texto ("12.5"); onde pede número, número. Datas como "AAAA-MM-DD". Ids de consultas. O sistema põe empresa_id, operation_id e os campos fixos da operação.',
+        corpo: semAutomaticos(f?.body, [...Object.keys(op.corpo_fixo ?? {}), op.recibo?.campo ?? CAMPO_RECIBO]),
+        observacao: 'Siga o tipo de cada campo: onde o formato pede texto, decimais vão como texto ("12.5"); onde pede número, número. Datas como "AAAA-MM-DD". Ids de consultas. O sistema põe empresa_id, operation_id, o id do cadastro novo e os campos fixos da operação.',
       };
     },
     preparar_lancamento: async (/** @type {any} */ e) => {
@@ -448,7 +512,9 @@ export const criarExecutorLancamentos = (contexto, empresaId, escreverRota) => {
       const url = urlComId(op.rota.url, e.id);
       // A empresa é sempre a do chat; o recibo é sempre novo; os campos fixos da operação (o `tipo` do manejo)
       // são os do catálogo. O que a IA mandar nesses campos é trocado.
-      const corpo = { ...e.corpo, ...(op.corpo_fixo ?? {}), empresa_id: empresaId, [CAMPO_RECIBO]: `mak-ia-${randomUUID()}` };
+      const corpo = { ...e.corpo, ...(op.corpo_fixo ?? {}), ...(op.escopo === ESCOPO_TENANT ? {} : { empresa_id: empresaId }), ...novoRecibo(op) };
+      if (op.escopo === ESCOPO_TENANT) delete corpo.empresa_id;
+      if (campoDoRecibo(op) !== CAMPO_RECIBO) delete corpo[CAMPO_RECIBO];
       for (const c of CAMPOS_FORA_DO_CHAT) delete corpo[c];
 
       const ensaio = await escreverRota(op.rota.metodo, url, corpo, { ensaio: true });
@@ -462,7 +528,7 @@ export const criarExecutorLancamentos = (contexto, empresaId, escreverRota) => {
         const opPrevia = /** @type {any} */ (CATALOGO.operacoes.find((o) => o.id === op.previa));
         // A prévia recebe só os campos que o schema dela aceita (a do financeiro só quer a empresa).
         const aceitos = formatoDaRota(opPrevia.rota.metodo, opPrevia.rota.url)?.body?.properties;
-        const semRecibo = Object.fromEntries(Object.entries(corpo).filter(([c]) => c !== CAMPO_RECIBO && (!aceitos || Object.hasOwn(aceitos, c))));
+        const semRecibo = Object.fromEntries(Object.entries(corpo).filter(([c]) => c !== campoDoRecibo(op) && (!aceitos || Object.hasOwn(aceitos, c))));
         const r = await escreverRota(opPrevia.rota.metodo, urlComId(opPrevia.rota.url, e.id), semRecibo);
         previa = corpoDe(r);
         if (r.statusCode >= 400) throw erro(previa?.message ? `a prévia recusou: ${previa.message}` : `a prévia recusou (${r.statusCode})`);
@@ -504,7 +570,8 @@ export const confirmarLancamento = async (contexto, valeBruto, escreverRota) => 
   if (!op) throw valeInvalido();
   // A URL do vale tem de ser a da operação (com um id seguro no lugar de :id).
   const molde = new RegExp(`^${op.rota.url.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(':id', '[A-Za-z0-9_-]{1,64}')}$`);
-  if (!molde.test(vale.url) || vale.corpo?.empresa_id !== vale.e) throw valeInvalido();
+  const empresaCerta = op.escopo === ESCOPO_TENANT ? vale.corpo?.empresa_id === undefined : vale.corpo?.empresa_id === vale.e;
+  if (!molde.test(vale.url) || !empresaCerta || typeof vale.corpo?.[campoDoRecibo(op)] !== 'string') throw valeInvalido();
   for (const [campo, valor] of Object.entries(op.corpo_fixo ?? {})) if (vale.corpo?.[campo] !== valor) throw valeInvalido();
   // A permissão é conferida de novo agora (pode ter mudado nos últimos minutos); a guarda da rota confere outra vez.
   if (!operacaoPermitida(await carregarAutorizacao(/** @type {any} */ (contexto)), op)) {
@@ -522,7 +589,7 @@ export const confirmarLancamento = async (contexto, valeBruto, escreverRota) => 
     lancado: true,
     status: r.statusCode,
     operacao: op.id,
-    operation_id: /** @type {string} */ (vale.corpo[CAMPO_RECIBO]),
+    operation_id: /** @type {string} */ (vale.corpo[campoDoRecibo(op)]),
     registro: registro && typeof registro === 'object' ? { id: registro.id ?? null, numero: registro.numero ?? null } : null,
   };
 };

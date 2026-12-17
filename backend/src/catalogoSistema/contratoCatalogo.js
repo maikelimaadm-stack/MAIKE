@@ -34,6 +34,20 @@ export const TELA_ADMIN = 'ADMIN';
 export const ACAO_ADMIN = 'tenant';
 /** Campo do corpo que carrega o recibo (mesmo nome em todas as rotas que gravam). */
 export const CAMPO_RECIBO = 'operation_id';
+/**
+ * D-PROD-600: os CADASTROS não usam `operation_id`; a criação deles é idempotente pelo id gerado no aparelho
+ * (D-PROD-308, `id` UUID no corpo: repetir a mesma criação devolve o registro já criado). Uma confirmação por POST
+ * numa rota sem `:id` pode declarar o recibo com `campo: 'id'`; o `tipo_operacao` então é a entidade criada.
+ */
+export const CAMPO_ID_DO_APARELHO = 'id';
+/** Os campos que podem carregar o recibo. */
+export const CAMPOS_RECIBO = Object.freeze([CAMPO_RECIBO, CAMPO_ID_DO_APARELHO]);
+/**
+ * D-PROD-600 — cadastro que vale para o tenant inteiro (depósito, categoria de produto): a rota não recebe empresa
+ * (o esquema a recusa). A operação declara `escopo: 'tenant'` e o chat não põe a empresa no corpo. Só em criação por
+ * POST com o recibo pelo id do aparelho.
+ */
+export const ESCOPO_TENANT = 'tenant';
 
 const ID = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$/;
 /** Código de tipo de cadastro: fixo para sempre (vai gravado em etiquetas), sem ponto. */
@@ -57,6 +71,7 @@ const lista = (v) => (Array.isArray(v) ? v : []);
  *   emite?: string[],
  *   alvos?: AlvoDeclarado[],
  *   corpo_fixo?: Record<string, string>,
+ *   escopo?: 'tenant',
  * }} OperacaoDeclarada
  * @typedef {{ cadastro: string, campo: string }} AlvoDeclarado
  * @typedef {{ id: string, entidade: string, descricao: string }} CadastroDeclarado
@@ -146,19 +161,25 @@ export const problemasDoModulo = (modulo, { guardas, telas, acoes, mapa = [] }) 
     const grava = TIPOS_QUE_GRAVAM.includes(op?.tipo);
     if (grava) {
       if (op?.rota?.metodo === 'GET') erro(`${o}: operação que grava não pode ser GET`);
-      if (!texto(op?.recibo?.tipo_operacao) || op?.recibo?.campo !== CAMPO_RECIBO) erro(`${o}: operação que grava exige recibo (${CAMPO_RECIBO} + tipo_operacao)`);
+      if (!texto(op?.recibo?.tipo_operacao) || !CAMPOS_RECIBO.includes(op?.recibo?.campo)) erro(`${o}: operação que grava exige recibo (${CAMPO_RECIBO} + tipo_operacao)`);
+      if (op?.recibo?.campo === CAMPO_ID_DO_APARELHO && (op?.tipo !== 'confirmacao' || op?.rota?.metodo !== 'POST' || String(op?.rota?.url ?? '').includes(':'))) {
+        erro(`${o}: recibo pelo id do aparelho só em confirmação por POST que cria (rota sem :id)`);
+      }
       if (!lista(op?.auditoria).length || !lista(op?.auditoria).every(texto)) erro(`${o}: operação que grava exige ação de auditoria`);
     } else {
       if (op?.recibo) erro(`${o}: ${op?.tipo} não grava e não tem recibo`);
       if (lista(op?.auditoria).length) erro(`${o}: ${op?.tipo} não grava e não audita`);
       if (lista(op?.emite).length) erro(`${o}: ${op?.tipo} não grava e não emite evento`);
     }
+    if (op?.escopo != null && (op.escopo !== ESCOPO_TENANT || op?.recibo?.campo !== CAMPO_ID_DO_APARELHO)) {
+      erro(`${o}: escopo '${ESCOPO_TENANT}' só em criação com recibo pelo id do aparelho`);
+    }
     if (op?.corpo_fixo != null) {
       const fixo = op.corpo_fixo;
       const chaves = fixo && typeof fixo === 'object' && !Array.isArray(fixo) ? Object.keys(fixo) : [];
       if (!grava || op?.rota?.metodo !== 'POST') erro(`${o}: corpo_fixo só em operação que grava por POST`);
       if (!chaves.length || !chaves.every((k) => PADRAO_CADASTRO.test(k) && texto(fixo[k]))) erro(`${o}: corpo_fixo inválido (campos com texto)`);
-      if (chaves.includes(CAMPO_RECIBO) || chaves.includes('empresa_id')) erro(`${o}: corpo_fixo não pode fixar ${CAMPO_RECIBO} nem empresa_id`);
+      if (chaves.some((k) => CAMPOS_RECIBO.includes(k)) || chaves.includes('empresa_id')) erro(`${o}: corpo_fixo não pode fixar ${CAMPO_RECIBO} nem empresa_id`);
     }
     if (op?.previa != null) {
       const pr = porId.get(op.previa);

@@ -88,6 +88,12 @@ public class VozDoAssistentePlugin extends Plugin {
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, idioma);
             intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
             intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+            // D-PROD-601: segurando o botão (áudio como no WhatsApp), espera pausas maiores antes de encerrar.
+            if (Boolean.TRUE.equals(call.getBoolean("longo", false))) {
+                intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 6000L);
+                intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 6000L);
+                intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 60000L);
+            }
             try {
                 reconhecedor.startListening(intent);
             } catch (Exception e) {
@@ -110,6 +116,21 @@ public class VozDoAssistentePlugin extends Plugin {
             reconhecedor = null;
         }
         if (call != null && codigo != null) call.reject("Escuta encerrada", codigo);
+    }
+
+    /** D-PROD-601: soltou o botão — para de ouvir e entrega o que já foi entendido (onResults). */
+    @PluginMethod
+    public void terminar(PluginCall call) {
+        principal.post(() -> {
+            if (reconhecedor != null && escutaAtual != null) {
+                try {
+                    reconhecedor.stopListening();
+                } catch (Exception e) {
+                    encerrarEscuta("falhou");
+                }
+            }
+            call.resolve();
+        });
     }
 
     @PluginMethod
