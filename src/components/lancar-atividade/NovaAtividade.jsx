@@ -1,7 +1,11 @@
 import React, { useState } from "react";
-import { ChevronRight, Search, Sprout, X } from "lucide-react";
+import { Sprout } from "lucide-react";
 import "@/styles/lancar-atividade.css";
 import "@/styles/atividades-sem-areas.css";
+import { useCelular } from "@/components/common/MobileSheet";
+import { ICONE_DA_ACAO, ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
+import { B1Apoio, B1Linha, B1LinhasGrupo, textoDeLinha } from "@/components/cadastro/base1/B1Linhas";
+import { B1BuscaDaLista } from "@/components/cadastro/base1/B1Escolha";
 import AcoesDoLote from "@/components/mapa/AcoesDoLote";
 import CascaDetalhe from "@/components/mapa/detalhes-lote/CascaDetalhe";
 import { Nota } from "@/components/lotes/LancLotePadrao";
@@ -12,12 +16,20 @@ import TelaLancarAtividade from "@/components/lancar-atividade/TelaLancarAtivida
 import { ONDE_COM_AREAS, ONDE_SEM_AREAS, SegmentoOnde } from "@/components/lancar-atividade/OndeFoiFeita";
 import { fraseDoTipo, numeroBr, tiposEmOrdem } from "@/components/lancar-atividade/regrasDaTela";
 
+// R17: os ícones vêm da biblioteca única.
+const ChevronRight = ICONE_DO_CONTROLE.seguinte.web;
+const Search = ICONE_DA_ACAO.buscar.web;
+const X = ICONE_DA_ACAO.fechar.web;
+
 /**
  * D-PROD-561 — "+ Nova" (página Atividades) e o "+" da aba Atividades do Mapa Geral: primeiro a escolha "Com áreas |
  * Sem áreas".
  *  - Com áreas, `pastoPrimeiro` (a página): a lista de pastos (com pesquisa) e, escolhido o pasto, os quadros dele
  *    (o caminho de sempre). Sem `pastoPrimeiro` (o mapa): os tipos ativos, e o lançamento abre sem pasto escolhido.
  *  - Sem áreas: os tipos ativos; o lançamento abre em "Sem áreas", com o centro de custo.
+ *
+ * MODELO BASE1 DO CELULAR (D-PROD-593): no celular "Com áreas | Sem áreas" é a linha de escolha do modelo, a pesquisa
+ * é a cápsula do modelo e cada pasto é uma linha que abre o pasto (o nome, o tamanho e ›), num cartão do modelo.
  * @param {{ dados: any, fazenda: string, onFechar: () => void, pastoPrimeiro?: boolean }} props
  */
 export default function NovaAtividade({ dados, fazenda, onFechar, pastoPrimeiro = true }) {
@@ -25,6 +37,7 @@ export default function NovaAtividade({ dados, fazenda, onFechar, pastoPrimeiro 
   const [area, setArea] = useState(/** @type {any} */ (null));
   const [busca, setBusca] = useState("");
   const [lancamento, setLancamento] = useState(/** @type {any} */ (null));
+  const celular = useCelular();
   if (area) return <AtividadesNoPasto area={area} dados={dados} fazenda={fazenda} onSair={() => setArea(null)} />;
 
   const lancamentoAberto = lancamento ? <TelaLancarAtividade lancamento={lancamento} dados={dados} fazenda={fazenda} onFechar={() => setLancamento(null)} /> : null;
@@ -58,10 +71,39 @@ export default function NovaAtividade({ dados, fazenda, onFechar, pastoPrimeiro 
         chaveTela="nova"
         data-testid="lancar-atividade-pasto"
       >
-        <div className="mk-ati-sa__nova-seg">
-          <SegmentoOnde valor={onde} onMudar={setOnde} />
-        </div>
-        {comPastos ? (
+        {celular ? (
+          <B1LinhasGrupo>
+            <SegmentoOnde valor={onde} onMudar={setOnde} />
+          </B1LinhasGrupo>
+        ) : (
+          <div className="mk-ati-sa__nova-seg">
+            <SegmentoOnde valor={onde} onMudar={setOnde} />
+          </div>
+        )}
+        {comPastos && celular ? (
+          // No celular: a pesquisa do modelo e os pastos em linhas que abrem o pasto.
+          <>
+            <B1BuscaDaLista valor={busca} onMudar={setBusca} rotulo="pasto" />
+            {dados.falhouAreas ? <ErroDeLeitura texto="Não deu para ler os pastos. Confira a internet." onTentarDeNovo={dados.tentarDeNovo} /> : null}
+            {!areas.length && !dados.falhouAreas ? (
+              <B1Apoio>{termo ? "Nenhum resultado" : "Nenhum pasto"}</B1Apoio>
+            ) : areas.length ? (
+              <B1LinhasGrupo titulo="Pastos">
+                {areas.map((/** @type {any} */ a) => (
+                  <B1Linha
+                    key={a.id}
+                    rotulo={textoDeLinha(String(a.nome || ""))}
+                    valor={Number(a.tamanho_hectares) > 0 ? `${numeroBr(Number(a.tamanho_hectares))} ha` : ""}
+                    cinza
+                    seta="abrir"
+                    aoTocar={() => setArea(a)}
+                    testId="lancar-atividade-escolher-pasto"
+                  />
+                ))}
+              </B1LinhasGrupo>
+            ) : null}
+          </>
+        ) : comPastos ? (
           <>
             <div className="mk-mv__filtros">
               <div className="mk-mv__busca">

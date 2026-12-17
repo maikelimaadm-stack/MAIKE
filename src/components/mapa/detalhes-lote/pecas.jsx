@@ -24,7 +24,7 @@ export const COR = {
   marcador: "var(--ds-borda-forte, #cbd5e1)",
   destaque: "#e6f7fc",
   fundo: "var(--ds-superficie-suave, #FAFCFE)",
-  ativo: "var(--ds-acento-anel, rgba(64, 222, 99, 0.14))",
+  ativo: "var(--ds-acento-anel, rgba(52, 199, 89, 0.14))",
   linha: "#16a34a",
   barra: "#5ACBE9",
 };

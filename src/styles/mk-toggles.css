@@ -53,7 +53,7 @@ button.mk-chave:not(#mk-padrao):not(#mk-b) {
   cursor: pointer;
 }
 button.mk-chave[aria-checked="true"]:not(#mk-padrao):not(#mk-b) {
-  --mk-toggle-track: var(--ds-acento, #40de63);
+  --mk-toggle-track: var(--ds-acento, #34c759);
   --mk-toggle-offset: calc(var(--mk-toggle-w) - var(--mk-toggle-bola-w) - var(--mk-toggle-inset) * 2);
 }
 /* Alvo de toque de 44px de altura, sem mudar o desenho. */

@@ -43,7 +43,7 @@ describe("(a) tokens D-PROD-453 existem com os valores pedidos", () => {
     expect(valor("b1-btn-salvar-bg")).toBe("var(--ds-acento)");
   });
   it("rótulo cinza com peso 600", () => {
-    expect(valor("b1-rotulo-cor")).toBe("#6d6d72");
+    expect(valor("b1-rotulo-cor")).toBe("#85858b");
     expect(valor("b1-rotulo-peso")).toBe("600");
   });
 });

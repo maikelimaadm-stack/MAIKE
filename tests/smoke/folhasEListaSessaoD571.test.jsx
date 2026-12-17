@@ -223,7 +223,11 @@ describe("D-PROD-571 — pop-up do sistema", () => {
       expect(src).toContain("{ sinal: desistencia.signal }");
       expect(src).toContain("desistencia.abort();");
     }
-    expect(ler("src/components/mapa/MapaFiltroSelecao.jsx")).toContain("{ sinal: esta.signal }");
+    // D-PROD-593: o filtro do mapa no celular é o marcar vários do modelo (`B1MultiSelecao`, que usa a lista do
+    // sistema no iPhone); ele não abre mais o pop-up do sistema por conta própria.
+    const filtro = ler("src/components/mapa/MapaFiltroSelecao.jsx");
+    expect(filtro).toContain("@/components/cadastro/base1/B1MultiSelecao");
+    expect(filtro).not.toContain("abrirMenuDoSistema");
   });
 });
 

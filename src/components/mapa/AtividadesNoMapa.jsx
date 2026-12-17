@@ -27,7 +27,7 @@ import TelaLancarAtividade from "@/components/lancar-atividade/TelaLancarAtivida
 
 /** O token de cor de cada faixa e o valor dele (o mesmo de ds-tokens.css), para quando o CSS ainda não carregou. */
 const TOKEN_DA_FAIXA = Object.freeze({
-  recente: ["--ds-acento", "#40DE63"],
+  recente: ["--ds-acento", "#34C759"],
   media: ["--ds-aviso", "#D97706"],
   antiga: ["--ds-texto-3", "#8E8E93"],
 });

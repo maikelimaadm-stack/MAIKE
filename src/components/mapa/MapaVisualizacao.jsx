@@ -5,6 +5,9 @@ import {
 import { ESTILOS_PASTO } from "@/lib/maplibre/mapaGeralRender";
 import { MODOS_COLORACAO } from "./MapaFiltrosAvancados";
 import Chave from "@/components/ui/chave";
+import { useCelular } from "@/components/common/MobileSheet";
+import { B1LinhaEscolha, B1LinhasGrupo } from "@/components/cadastro/base1/B1Linhas";
+import B1ChaveRow from "@/components/cadastro/base1/B1ChaveRow";
 
 const TIPOS_MAPA = [
   { id: "roadmap", label: "Mapa" },
@@ -62,6 +65,31 @@ function MiniEstilo({ estilo }) {
  * }} props
  */
 export default function MapaVisualizacao({ mapType, setMapType, estiloPasto, setEstiloPasto, modoColoracao, setModoColoracao, podeColorir = true, camadas = [] }) {
+  const celular = useCelular();
+  // MODELO BASE1 DO CELULAR (D-PROD-593): cada escolha é a linha de escolha do modelo (nunca botões lado a lado) e
+  // cada camada, a linha com a chave; os grupos são cartões. Computador e tablet: o desenho de sempre, abaixo.
+  if (celular) {
+    return (
+      <div className="mk-vis-b1" data-testid="mapa-visualizacao-modelo">
+        <B1LinhasGrupo titulo="Mapa">
+          <B1LinhaEscolha rotulo="Tipo de mapa" valor={mapType} opcoes={TIPOS_MAPA.map((t) => ({ id: t.id, rotulo: t.label }))} onEscolher={setMapType} obrigatorio semPesquisa testId="mapa-vis-tipo" />
+          {podeColorir ? (
+            <>
+              <B1LinhaEscolha rotulo="Estilo dos pastos" valor={estiloPasto} opcoes={ESTILOS_PASTO.map((e) => ({ id: e.id, rotulo: e.label }))} onEscolher={setEstiloPasto} obrigatorio semPesquisa testId="mapa-vis-estilo" />
+              <B1LinhaEscolha rotulo="Colorir pastos por" valor={modoColoracao} opcoes={MODOS_COLORACAO.map((m) => ({ id: m.id, rotulo: m.label }))} onEscolher={setModoColoracao} obrigatorio semPesquisa testId="mapa-vis-cores" />
+            </>
+          ) : null}
+        </B1LinhasGrupo>
+        {camadas.length ? (
+          <B1LinhasGrupo titulo="Mostrar no mapa">
+            {camadas.map((c) => (
+              <B1ChaveRow key={c.id} label={(CAMADA_UI[c.id] || { label: c.label }).label} checked={Boolean(c.checked)} onChange={() => c.onChange()} controlId={`mapa-vis-camada-${c.id}`} />
+            ))}
+          </B1LinhasGrupo>
+        ) : null}
+      </div>
+    );
+  }
   return (
     <div className="mk-vis">
       <section className="mk-vis__secao" aria-label="Tipo de mapa">

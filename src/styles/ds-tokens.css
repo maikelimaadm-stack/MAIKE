@@ -12,24 +12,24 @@
   --ds-borda-hover:#C7C7CC;      /* F1 --b1-campo-borda-hover */
   --ds-borda-forte:#D1D1D6;      /* botão Cancelar G3 */
   --ds-borda-cartao:transparent; /* cartões brancos sem borda sobre o fundo agrupado (D-PROD-551) */
-  --ds-linha:#E5E5EA;             /* separador das linhas */
-  --ds-texto:#141413;            /* G3 --lg-texto */
+  --ds-linha:#E7E7E8;             /* separador das linhas — a divisória do modelo Base1 (D-PROD-594) */
+  --ds-texto:#000000;            /* texto principal do modelo Base1 (D-PROD-594); antes #141413 */
   --ds-texto-botao:#1C1C1E;      /* G3 Cancelar */
-  --ds-texto-2:#6D6D72;          /* G3 --lg-rotulo */
+  --ds-texto-2:#85858B;          /* texto secundário do modelo Base1 (D-PROD-594); antes #6D6D72 */
   --ds-texto-3:#8E8E93;
   /* —— fase 7: tons dos CSS antigos que não tinham par (varredura de cores fixas) —— */
   --ds-texto-forte:#3C3C43;      /* títulos e valores dos cartões antigos */
   --ds-superficie-suave:#F8F8FA; /* fundo de cartão/linha quase branco dos CSS antigos (D-PROD-164) */
   /* —— acento: único verde —— */
-  --ds-acento:#40DE63;           /* G3 --lg-accent */
-  --ds-acento-hover:#36CF59;
-  --ds-acento-texto:#15803D;     /* G3 --lg-accent-2 */
+  --ds-acento:#34C759;           /* o verde do modelo Base1 (D-PROD-594); antes #40DE63 */
+  --ds-acento-hover:#2FB850;
+  --ds-acento-texto:#008932;     /* o verde do modelo para texto (D-PROD-594) */
   --ds-acento-sobre:#0B2412;     /* texto/ícone sobre o acento: escuro, escolha do proprietário (branco no verde dá 1,77:1) */
-  --ds-acento-anel:rgba(64,222,99,.20);  /* F1 anel de foco */
+  --ds-acento-anel:rgba(52,199,89,.20);  /* F1 anel de foco */
   /* —— semânticas —— */
-  --ds-erro:#DC2626; --ds-erro-anel:rgba(220,38,38,.12); --ds-aviso:#D97706; --ds-info:#2563EB;
+  --ds-erro:#C22D28; --ds-erro-anel:rgba(194,45,40,.12); --ds-aviso:#FF8D28; --ds-info:#007AFF; /* papéis do modelo Base1 (D-PROD-594) */
   /* —— estados dos botões (folha do Design System: hover do secundário, do destrutivo e toque do primário) —— */
-  --ds-botao-hover:#F7F7FA; --ds-erro-fundo:#FEF6F6; --ds-erro-borda:#F0C4C4; --ds-acento-press:#2FC453;
+  --ds-botao-hover:#F7F7FA; --ds-erro-fundo:#FEF6F6; --ds-erro-borda:#F0C4C4; --ds-acento-press:#2AAE4E;
   /* —— família dos botões no celular (D-PROD-496): anel do toque no botão neutro e fundos sólidos do botão desativado —— */
   --ds-anel-neutro:rgba(0,0,0,.08); --ds-botao-off:#E5E5EA; --ds-botao-off-texto:#8E8E93;
   /* —— interruptor e alça da folha (folha do Design System, seções 9 e 10) —— */
@@ -43,7 +43,7 @@
   --ds-primario:var(--ds-acento); --ds-primario-hover:var(--ds-acento-hover); --ds-primario-sobre:var(--ds-acento-sobre); --ds-primario-anel:var(--ds-acento-anel); /* Salvar, ✓ e + verdes, escolha do proprietário */
   --ds-redondo-fundo:rgba(255,255,255,.85); --ds-s-redondo:0 1px 6px rgba(0,0,0,.08);
   --ds-segmento-trilho:#E3E3E8; --ds-s-segmento:0 1px 4px rgba(0,0,0,.12);
-  --ds-seta:#C7C7CC;             /* › das linhas */
+  --ds-seta:#C4C4C6;             /* › das linhas, a do modelo Base1 (D-PROD-594) */
   /* —— tamanhos (G3 não alterou tamanhos: barra 32 / campo 40 desktop; celular barra 44 / campo 48) —— */
   --ds-h-botao:32px; --ds-h-campo:40px; --ds-h-compacto:32px; --ds-h-icone:32px;
   --ds-h-botao-grande:56px;      /* ação flutuante da tela no celular (D-PROD-496), igual ao + das listas */
@@ -86,22 +86,22 @@
 /* ============ TEMA ESCURO (mesma estrutura, sem tinta verde nas superfícies) ============ */
 [data-tema="escuro"]{
   color-scheme:dark;
-  --ds-bg:#0F0F0E; --ds-superficie:#1A1A19; --ds-superficie-2:#222221; --ds-superficie-3:#2C2C2A;
-  --ds-borda:#33332F; --ds-borda-hover:#4A4A45; --ds-borda-forte:#3E3E39; --ds-borda-cartao:#2A2A28; --ds-linha:#2A2A27;
-  --ds-texto:#F2F2F0; --ds-texto-botao:#E8E8E4; --ds-texto-2:#A3A29A; --ds-texto-3:#74736C;
-  --ds-texto-forte:#D6D5D0; --ds-superficie-suave:#1E1E1D;
+  --ds-bg:#000000; --ds-superficie:#1C1C1E; --ds-superficie-2:#2C2C2E; --ds-superficie-3:#3A3A3C; /* fundo e cartão do modelo Base1 escuro (D-PROD-594) */
+  --ds-borda:#38383A; --ds-borda-hover:#48484A; --ds-borda-forte:#48484A; --ds-borda-cartao:#2C2C2E; --ds-linha:#38383A;
+  --ds-texto:#FFFFFF; --ds-texto-botao:#F2F2F7; --ds-texto-2:#AEAEB2; --ds-texto-3:#8E8E93;
+  --ds-texto-forte:#E5E5EA; --ds-superficie-suave:#1C1C1E;
   --ds-aviso-fundo:#2A2212; --ds-aviso-texto:#FBBF24; --ds-aviso-borda:#4A3A14; --ds-realce:transparent;
   --ds-info-fundo:#14202F; --ds-info-borda:#1E3A5F;
   --ds-busca-fundo:rgba(118,118,128,.24);
   --ds-primario:var(--ds-acento); --ds-primario-hover:var(--ds-acento-hover); --ds-primario-sobre:var(--ds-acento-sobre); --ds-primario-anel:var(--ds-acento-anel);
   --ds-redondo-fundo:rgba(44,44,42,.85); --ds-s-redondo:0 1px 6px rgba(0,0,0,.40);
   --ds-segmento-trilho:#2C2C2A; --ds-s-segmento:0 1px 4px rgba(0,0,0,.50);
-  --ds-seta:#4A4A45;
-  --ds-acento:#40DE63; --ds-acento-hover:#5AE67A; --ds-acento-texto:#5AE67A; --ds-acento-sobre:#0B2412; --ds-acento-anel:rgba(64,222,99,.30);
-  --ds-erro:#F87171; --ds-erro-anel:rgba(248,113,113,.22); --ds-aviso:#FBBF24; --ds-info:#60A5FA;
-  --ds-botao-hover:#222221; --ds-erro-fundo:#2A1716; --ds-erro-borda:#5C2B2B; --ds-acento-press:#36CF59;
+  --ds-seta:#8E8E93;
+  --ds-acento:#34C759; --ds-acento-hover:#30D158; --ds-acento-texto:#30D158; --ds-acento-sobre:#0B2412; --ds-acento-anel:rgba(52,199,89,.30);
+  --ds-erro:#FF8179; --ds-erro-anel:rgba(255,129,121,.22); --ds-aviso:#FF9230; --ds-info:#69B3FF;
+  --ds-botao-hover:#222221; --ds-erro-fundo:#2A1716; --ds-erro-borda:#5C2B2B; --ds-acento-press:#2FB850;
   --ds-anel-neutro:rgba(255,255,255,.12); --ds-botao-off:#2C2C2A; --ds-botao-off-texto:#74736C;
-  --ds-trilho:#4A4A45; --ds-bola:#F2F2F0;
+  --ds-trilho:#48484A; --ds-bola:#FFFFFF;
   --ds-s1:0 1px 3px rgba(0,0,0,.40); --ds-s-campo:0 1px 2px rgba(0,0,0,.35); --ds-s-barra:0 4px 16px rgba(0,0,0,.35); --ds-s-header:0 6px 20px rgba(0,0,0,.40);
   --ds-s-barra-baixo:0 8px 24px rgba(0,0,0,.50); --ds-s2:0 8px 24px rgba(0,0,0,.55); --ds-s3:0 12px 32px rgba(0,0,0,.60);
   --ds-s-flutuante:0 1px 2px rgba(0,0,0,.40), 0 4px 12px rgba(0,0,0,.50);
@@ -114,16 +114,16 @@
    No claro os valores de index.css não mudam (zero regressão). No escuro, ds-legado.css aponta
    --background, --card, --border... para estes trios, que repetem as cores --ds-* do escuro. */
 [data-tema="escuro"]{
-  --ds-hsl-bg:60 3.4% 5.7%;          /* --ds-bg */
-  --ds-hsl-superficie:60 2% 10%;     /* --ds-superficie */
-  --ds-hsl-superficie-2:60 1.5% 13.1%;
-  --ds-hsl-superficie-3:60 2.3% 16.9%;
-  --ds-hsl-borda:60 4.1% 19.2%;      /* --ds-borda */
-  --ds-hsl-texto:60 7.1% 94.5%;      /* --ds-texto */
-  --ds-hsl-texto-2:53.3 4.7% 62.2%;  /* --ds-texto-2 */
-  --ds-hsl-acento:133.3 70.5% 56.1%; /* --ds-acento */
+  --ds-hsl-bg:0 0% 0%;          /* --ds-bg */
+  --ds-hsl-superficie:240 3.4% 11.4%;     /* --ds-superficie */
+  --ds-hsl-superficie-2:240 2.2% 17.6%;
+  --ds-hsl-superficie-3:240 1.7% 23.1%;
+  --ds-hsl-borda:240 1.8% 22.4%;      /* --ds-borda */
+  --ds-hsl-texto:0 0% 100%;      /* --ds-texto */
+  --ds-hsl-texto-2:240 2.5% 69%;  /* --ds-texto-2 */
+  --ds-hsl-acento:135.1 58.6% 49.2%; /* --ds-acento */
   --ds-hsl-acento-sobre:136.8 53.2% 9.2%;
-  --ds-hsl-erro:0 90.6% 70.8%;       /* --ds-erro */
+  --ds-hsl-erro:3.6 100% 73.7%;       /* --ds-erro */
 }
 
 /* ============ ESCALA NEUTRA ESCURA para as classes slate/gray do Tailwind (fase 7) ============

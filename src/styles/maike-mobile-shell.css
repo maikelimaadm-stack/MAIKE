@@ -1469,7 +1469,7 @@
 
 /*
  * Botões dos formulários de lançamento no padrão Base1 (pílula): o principal
- * verde #40de63 com texto branco, os secundários brancos (D-PROD-147).
+ * verde #34c759 com texto branco, os secundários brancos (D-PROD-147).
  */
 form[data-mk-lanc] button[class*="bg-emerald-6"],
 form[data-mk-lanc] button[class*="bg-green-6"] {
@@ -3267,7 +3267,7 @@ a.mk-anexos__arquivo:hover {
   --mk-sw-g: 2px;
   --mk-sw-knob: 38px;
   --mk-sw-knob-press: 44px;
-  --mk-sw-on: var(--mg-accent, #40de63);
+  --mk-sw-on: var(--mg-accent, #34c759);
   --mk-sw-off: #e4e4e7;
   --mk-sw-off-press: #d9d9de;
   --mk-sw-sombra: 0 3px 8px rgba(0, 0, 0, 0.15), 0 3px 1px rgba(0, 0, 0, 0.06), 0 0 0 0.5px rgba(0, 0, 0, 0.04);

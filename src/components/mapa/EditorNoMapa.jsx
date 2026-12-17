@@ -5,7 +5,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { X, Plus, Check, Hexagon, MapPin, Spline, Undo2, Package, Flag, PenLine, FileText, Trash2, Loader2, Ruler, Magnet, Layers, Move, ListPlus, List } from "lucide-react";
 import { toast } from "sonner";
 
-import { MobileSheetPortalCtx } from "@/components/common/MobileSheet";
+import { MobileSheetPortalCtx, useCelular } from "@/components/common/MobileSheet";
+import { B1LinhaAcao } from "@/components/cadastro/base1/B1Linha";
 import { confirmar, confirmarExclusao } from "@/lib/maikeConfirmar";
 import FormularioArea, { FORMULARIO_AREA_ID } from "./FormularioArea";
 import FormularioPonto, { FORMULARIO_PONTO_ID } from "./FormularioPonto";
@@ -688,6 +689,7 @@ export default function EditorNoMapa({
         : null);
   const comMira = Boolean(modo || (forma && (forma.estendendo || selecionado != null)));
   const idFormulario = janela?.tipo === "area" ? FORMULARIO_AREA_ID : janela?.tipo === "linha" ? FORMULARIO_LINHA_ID : FORMULARIO_PONTO_ID;
+  const celular = useCelular();
   const podeMexer = Boolean(pode?.editar || pode?.excluir);
   // o depósito só é tocado durante a escolha do depósito (D-PROD-471): nunca abre as ações do item
   const tocado = parado && !menu && !janela && podeMexer && itemTocado && itemTocado.tipo !== "deposito" ? itemTocado : null;
@@ -1139,12 +1141,26 @@ export default function EditorNoMapa({
                   escolhaNoMapa={escolhaNoMapa} onSave={() => aoSalvarJanela("ponto")} onCancel={descartarJanela} />
               )}
             </MobileSheetPortalCtx.Provider>
-            {!janela.item && (
+            {!janela.item && (celular ? (
+              // MODELO BASE1 DO CELULAR (D-PROD-593): o salvar é o ✓ do topo; "Salvar e adicionar outra" é a linha de
+              // ação do modelo (envia o mesmo formulário).
+              <B1LinhaAcao
+                rotulo={`Salvar e adicionar ${janela.tipo === "area" ? "outra área" : janela.tipo === "linha" ? "outra linha" : "outro ponto"}`}
+                desabilitado={salvando}
+                testId="editor-janela-outra"
+                aoTocar={() => {
+                  const formulario = /** @type {HTMLFormElement|null} */ (document.getElementById(idFormulario));
+                  if (!formulario) return;
+                  adicionarOutraRef.current = true;
+                  formulario.requestSubmit();
+                }}
+              />
+            ) : (
               <button type="submit" form={idFormulario} className="tb-btn tb-btn-gray mk-editor-janela__outra" disabled={salvando} data-testid="editor-janela-outra"
                 onClick={() => { adicionarOutraRef.current = true; }}>
                 <Plus size={16} aria-hidden /> Salvar e adicionar {janela.tipo === "area" ? "outra área" : janela.tipo === "linha" ? "outra linha" : "outro ponto"}
               </button>
-            )}
+            ))}
           </div>
           <div ref={setAlvoFolha} />
         </div>,

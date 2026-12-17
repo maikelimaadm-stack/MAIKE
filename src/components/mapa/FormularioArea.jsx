@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import B1Field, { B1_FIELD_CTL_CLS, DENSIDADE_BASE1 } from "@/components/cadastro/base1/B1Field";
 import B1Select from "@/components/cadastro/base1/B1Select";
+import { B1TituloInterno } from "@/components/cadastro/base1/B1Linha";
 import CadastroFormActions from "@/components/cadastro/base1/CadastroFormActions";
 import {
   APROVEITAMENTO,
@@ -516,9 +517,16 @@ export default function FormularioArea({
 
           {usoExploraArea(formData.tipo_cultura) ? (
             <>
-              <div className="col-span-12 pt-1 text-xs font-semibold text-[var(--ds-texto-2)]" data-testid="parametros-do-pasto-titulo">
-                Parâmetros do pasto (opcional — vazio usa os da cultura)
-              </div>
+              {/* MODELO BASE1 DO CELULAR (D-PROD-593): no celular, o título interno do cartão. */}
+              <B1TituloInterno
+                titulo="Parâmetros do pasto (opcional — vazio usa os da cultura)"
+                testId="parametros-do-pasto-titulo"
+                noComputador={
+                  <div className="col-span-12 pt-1 text-xs font-semibold text-[var(--ds-texto-2)]" data-testid="parametros-do-pasto-titulo">
+                    Parâmetros do pasto (opcional — vazio usa os da cultura)
+                  </div>
+                }
+              />
               <B1Field
                 label="Altura de entrada (cm)"
                 span={larg(4)}

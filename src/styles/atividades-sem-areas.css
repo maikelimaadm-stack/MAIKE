@@ -5,7 +5,11 @@
  *  - .mk-ati-sa__seg: o segmento "Com áreas | Sem áreas" (trilho cinza, a opção escolhida branca);
  *  - .mk-ati-sa__pilulas: os pastos escolhidos em pílulas ("PASTO 1 60 ha");
  *  - .mk-ati-sa__opcional: a etiqueta "opcional" do cartão Horímetro;
- *  - .mk-ati-sa-legenda e .mk-ati-sa-mapa-*: a aba Atividades do Mapa Geral.
+ *  - .mk-ati-sa-legenda: a aba Atividades do Mapa Geral.
+ *
+ * MODELO BASE1 DO CELULAR (D-PROD-593): no celular o segmento, as pílulas, a etiqueta da linha e a caixa da folha dos
+ * pastos dão lugar às peças do modelo (linha de escolha, linhas de leitura, lista de marcar vários); estas regras valem
+ * para o computador e o tablet.
  */
 
 /* ── Etiqueta da linha ─────────────────────────────────────────────────── */
@@ -142,7 +146,6 @@
 
 /* ── Escolha Com áreas | Sem áreas na Nova atividade ───────────────────── */
 .mk-ati-sa__nova-seg { margin-bottom: 12px; }
-.mk-ati-sa__tipos { display: flex; flex-direction: column; gap: 8px; }
 
 /* ── Mapa Geral: aba Atividades ────────────────────────────────────────── */
 .mk-ati-sa-legenda {

@@ -15,15 +15,20 @@ vi.mock("@/components/common/MobileSheet", async (importOriginal) => ({
   useCelular: () => celular,
 }));
 
-/** O último pedido feito à lista do sistema (e se ela "está" no aparelho). */
-const lista = { pedido: /** @type {any} */ (null), noSistema: false };
+/**
+ * O último pedido feito à lista do sistema, por título (e se ela "está" no aparelho). Por título porque no celular a
+ * tela tem mais de uma lista (modelo Base1, D-PROD-593: "Onde foi feita" também é uma linha de escolha).
+ */
+const lista = { pedidos: /** @type {Map<string, any>} */ (new Map()), noSistema: false };
 vi.mock("@/lib/nativo/listaDoSistema", async (importOriginal) => ({
   ...(await importOriginal()),
   useListaDoSistema: (/** @type {any} */ p) => {
-    lista.pedido = p;
+    lista.pedidos.set(p.titulo, p);
     return lista.noSistema && Boolean(p.aberta);
   },
 }));
+/** O pedido da lista dos pastos. */
+const pedidoDosPastos = () => lista.pedidos.get("Pastos");
 
 const { default: OndeFoiFeita, detalheDoPasto, PASTOS_POR_VEZ_MAX, ONDE_COM_AREAS } = await import("@/components/lancar-atividade/OndeFoiFeita");
 const { default: EtapasDoProcesso } = await import("@/components/processos-area/EtapasDoProcesso");
@@ -35,7 +40,7 @@ const { MobileShellProvider, useMobileShellState, usePublishAcaoDoTopo } = await
 afterEach(() => {
   cleanup();
   celular = false;
-  lista.pedido = null;
+  lista.pedidos.clear();
   lista.noSistema = false;
 });
 
@@ -74,9 +79,9 @@ describe("D-PROD-568 — item 13: vários pastos na lista do sistema", () => {
     const onAreaIds = montarOnde();
     fireEvent.click(screen.getByTestId("atividade-add-pasto"));
     expect(screen.queryByTestId("atividade-pastos-lista")).toBeNull();
-    expect(lista.pedido).toMatchObject({ aberta: true, titulo: "Pastos", multipla: true });
-    expect(lista.pedido.opcoes.map((/** @type {any} */ o) => o.id)).toEqual(["a1", "a2"]);
-    lista.pedido.aoMarcar(["a2"]);
+    expect(pedidoDosPastos()).toMatchObject({ aberta: true, titulo: "Pastos", multipla: true });
+    expect(pedidoDosPastos().opcoes.map((/** @type {any} */ o) => o.id)).toEqual(["a1", "a2"]);
+    pedidoDosPastos().aoMarcar(["a2"]);
     expect(onAreaIds).toHaveBeenCalledWith(["a2"]);
   });
 
@@ -86,10 +91,10 @@ describe("D-PROD-568 — item 13: vários pastos na lista do sistema", () => {
     const muitos = Array.from({ length: PASTOS_POR_VEZ_MAX + 1 }, (_, i) => ({ id: `p${i}`, nome: `P${i}` }));
     const onAreaIds = montarOnde({ areas: muitos, areaIds: muitos.slice(0, PASTOS_POR_VEZ_MAX).map((a) => a.id) });
     fireEvent.click(screen.getByTestId("atividade-add-pasto"));
-    const livre = lista.pedido.opcoes.find((/** @type {any} */ o) => o.id === `p${PASTOS_POR_VEZ_MAX}`);
+    const livre = pedidoDosPastos().opcoes.find((/** @type {any} */ o) => o.id === `p${PASTOS_POR_VEZ_MAX}`);
     expect(livre.desativada).toBe(true);
-    expect(lista.pedido.rodape).toContain(String(PASTOS_POR_VEZ_MAX));
-    lista.pedido.aoMarcar(muitos.map((a) => a.id));
+    expect(pedidoDosPastos().rodape).toContain(String(PASTOS_POR_VEZ_MAX));
+    pedidoDosPastos().aoMarcar(muitos.map((a) => a.id));
     expect(onAreaIds.mock.calls.at(-1)[0]).toHaveLength(PASTOS_POR_VEZ_MAX);
   });
 

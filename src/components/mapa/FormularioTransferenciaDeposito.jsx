@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import B1Select from "@/components/cadastro/base1/B1Select";
 import LancField from "@/components/cadastro/base1/LancField";
+import { B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
 import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
 import { LancLoteForm, LancLoteGrade, LancLoteAviso, LancLoteRodape, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
 import { Cartao } from "@/components/lotes/LancLotePadrao";
@@ -373,7 +374,8 @@ export default function FormularioTransferenciaDeposito({ deposito, initialDirec
         </LancField>
         {/* A conta para a unidade de estoque, na linha toda, só numa unidade de conversão (sem ela, a grade de sempre). */}
         {unidadeEscolhida && quantidadeCanonica ? (
-          <p className="mk-ll__item-rodape mk-ll__cheio" data-testid="transferencia-conversao">{textoDaConversao(produtoSelecionado, unidadeEscolhida, quantidadeCanonica)}</p>
+          // MODELO BASE1 DO CELULAR (D-PROD-593): no celular, a nota do modelo embaixo da linha.
+          <B1TextoDeApoio classeNoComputador="mk-ll__item-rodape mk-ll__cheio" data-testid="transferencia-conversao">{textoDaConversao(produtoSelecionado, unidadeEscolhida, quantidadeCanonica)}</B1TextoDeApoio>
         ) : null}
       </LancLoteGrade>
 

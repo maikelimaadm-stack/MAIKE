@@ -511,7 +511,7 @@ describe('BARRA-13 — D-PROD-561: aba Atividades', () => {
     expect(rotulo(A2)).toBe('ADUBAÇÃO · 40 dias');
     expect(rotulo(A3), 'o sem áreas não pinta pasto nenhum').toBe('Nada lançado');
     const cor = desenho.ultimo.areas?.[4];
-    expect(cor(A1), 'até 30 dias: verde').toBe('#40DE63');
+    expect(cor(A1), 'até 30 dias: verde').toBe('#34C759');
     expect(cor(A2), 'de 31 a 90: amarelo').toBe('#D97706');
     expect(cor(A3), 'nada: cinza').toBe('#8E8E93');
     expect(screen.getByTestId('mapa-atividades-legenda').textContent).toContain('Até 30 dias');
