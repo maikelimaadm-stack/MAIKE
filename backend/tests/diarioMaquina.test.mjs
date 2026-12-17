@@ -118,11 +118,10 @@ describe('Diário da máquina — estoque e idempotência', () => {
     const x = await cenario();
     const corpo = x.corpoBase('insumos', {
       volume_l: '400', local_estoque_id: x.galpao.id, produtos: [{ produto_id: x.ureia.id, quantidade: '30', unidade: 'KG' }],
-      hora_inicio: '07:00', hora_fim: '11:30', horimetro_inicial: '100', horimetro_final: '104.5', area_feita: '12.5',
     });
     const r = await x.ok(x.lancar(corpo), 201);
     assert.deepEqual([r.tipo, r.data, r.servico_id, r.bem_id, r.empresa_id, r.operador_nome, r.volume_l, r.horimetro_final, r.area_feita], [
-      'insumos', '2027-06-10', x.servico.id, x.trator.id, x.e.id, 'João', '400.0000', '104.5000', '12.5000',
+      'insumos', '2027-06-10', x.servico.id, x.trator.id, x.e.id, 'João', '400.0000', null, null,
     ]);
     assert.equal(r.produtos.length, 1);
     assert.deepEqual(r.produtos[0], {
@@ -211,6 +210,13 @@ describe('Diário da máquina — regras', () => {
       [x.corpoBase('insumos'), 422, 'insumos_vazio'],
       [x.corpoBase('insumos', { produtos: [{ produto_id: x.ureia.id, quantidade: '5', unidade: 'KG' }] }), 422, 'local_estoque_obrigatorio'],
       [x.corpoBase('insumos', { litros: '20', destino_implemento_id: x.implementoOutra.id }), 422, 'implemento_invalido'],
+      // Insumos são só os produtos: horas, horímetro, área e parada vão no registro do dia (D-PROD-610).
+      [x.corpoBase('insumos', { volume_l: '400', horimetro_inicial: '100', horimetro_final: '104.5' }), 422, 'campo_do_dia_em_insumos'],
+      [x.corpoBase('insumos', { volume_l: '400', area_feita: '12.5' }), 422, 'campo_do_dia_em_insumos'],
+      [x.corpoBase('insumos', { volume_l: '400', hora_inicio: '07:00', hora_fim: '11:30' }), 422, 'campo_do_dia_em_insumos'],
+      [x.corpoBase('insumos', { volume_l: '400', horas_deslocamento: '1' }), 422, 'campo_do_dia_em_insumos'],
+      [x.corpoBase('insumos', { volume_l: '400', parou: true, motivo_parada: 'chuva' }), 422, 'campo_do_dia_em_insumos'],
+      [x.corpoBase('insumos', { volume_l: '400', motivo_parada: 'chuva' }), 422, 'campo_do_dia_em_insumos'],
       [x.corpoBase('dia', { empresa_id: x.e.id }), 400, undefined],
       [{ ...x.corpoBase('dia'), operation_id: 'curto' }, 400, undefined],
     ];

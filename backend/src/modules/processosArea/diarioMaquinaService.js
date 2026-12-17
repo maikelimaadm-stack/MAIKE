@@ -59,6 +59,12 @@ const CAMPOS_DO_TIPO = Object.freeze({
   custo: ['manutencao'],
 });
 
+/**
+ * Os campos do registro do dia (horas, horímetro, área e parada). O tipo `insumos` é só dos produtos (a calda, o
+ * combustível da sobra e o destino): mandar um destes nele é `campo_do_dia_em_insumos` (o dono decidiu, D-PROD-610).
+ */
+const CAMPOS_DO_DIA = Object.freeze(['hora_inicio', 'hora_fim', 'horimetro_inicial', 'horimetro_final', 'horas_deslocamento', 'area_feita', 'motivo_parada']);
+
 const CASAS_4 = 4;
 const CASAS_CUSTO_MANUTENCAO = 2;
 
@@ -221,6 +227,12 @@ const conferirCorpo = (e) => {
   for (const [campo, tipos] of Object.entries(CAMPOS_DO_TIPO)) {
     if (informado(e[campo]) && !tipos.includes(tipo)) {
       throw maquinaServicoInvalido('campo_fora_do_tipo', `o campo ${campo} não vale para o tipo ${tipo}`, { field: campo, tipo });
+    }
+  }
+  if (tipo === 'insumos') {
+    const campoDoDia = e.parou === true ? 'parou' : CAMPOS_DO_DIA.find((campo) => informado(e[campo]));
+    if (campoDoDia) {
+      throw maquinaServicoInvalido('campo_do_dia_em_insumos', `os insumos são só os produtos: o campo ${campoDoDia} vai no registro do dia`, { field: campoDoDia, tipo });
     }
   }
   if (informado(e.hora_inicio) && informado(e.hora_fim) && e.hora_fim < e.hora_inicio) {
