@@ -27,6 +27,10 @@ import { faixaDoPasto } from "@/domain/atividades/ultimaAtividadePorPasto";
 import MapaControlesMobile, { MapaBotoesLocalizacao } from "../components/mapa/MapaControlesMobile";
 import { DesenhoNaTela, mapaDoEditorMapLibre } from "@/components/mapa/editorNoMapaLibre.jsx";
 import { Ruler } from "lucide-react";
+import MaisDoMapa from "@/components/mapa/MaisDoMapa";
+import { useCelular } from "@/components/common/MobileSheet";
+import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
+import { acaoDoToqueNoCentralizar, zoomDaRua, zoomMaximoDaVisaoGeral } from "@/domain/mapa/centralizarEmDoisToques";
 // D-PROD-364: a régua abre o editor do mapa só para medir; carregado quando a pessoa toca em Medir (o Mapa Geral
 // continua leve).
 import MapaFiltrosAvancados, {
@@ -175,6 +179,11 @@ export default function MapaGeral({ ativo = true } = {}) {
   const [rascunhoTarefa, setRascunhoTarefa] = useState(null);
   const [showInsights, setShowInsights] = useState(false);
   const [showFiltros, setShowFiltros] = useState(false);
+  // D-PROD-602: a folha de Visualização, aberta pela barra (computador e tablet) ou pelo olho da pilha (celular).
+  const [visualizacaoAberta, setVisualizacaoAberta] = useState(false);
+  const celular = useCelular();
+  const celularRef = useRef(celular);
+  celularRef.current = celular;
   const [prefShowTaskIcons, setShowTaskIcons] = useState(true);
   const [prefDragLotesEnabled, setDragLotesEnabled] = useState(false);
   // D-PROD-218 (B3): foco da barra do topo (Lotes · Pastos · Tarefas). Estado
@@ -1251,7 +1260,8 @@ export default function MapaGeral({ ativo = true } = {}) {
   // D-PROD-445: o mapa do Google do site também arrasta (`arrastaLotes`): a mesma regra no app e no site.
   // D-PROD-455: com o mapa do Google ainda abrindo, nem o botão "Mover" nem a faixa (a escolha antiga "Mover ligado"
   // mostrava a faixa dos dois toques no site até o mapa abrir).
-  const comoMover = comoMoverLotes({ mapaGoogle, mapa: mapaGoogleWeb, podeMover: Boolean(mapaGeralPermissions.mover_lotes), moverLigado: dragLotesEnabled });
+  // D-PROD-602: no celular o lote arrasta sempre (com a permissão), sem depender do "Mover" gravado.
+  const comoMover = comoMoverLotes({ mapaGoogle, mapa: mapaGoogleWeb, podeMover: Boolean(mapaGeralPermissions.mover_lotes), moverLigado: dragLotesEnabled, celular });
   const arrastaSempre = comoMover.arrastaSempre;
   const moverPorToque = comoMover.porToque;
   const moverPorToqueRef = useRef(false);
@@ -1507,8 +1517,14 @@ export default function MapaGeral({ ativo = true } = {}) {
   // D-PROD-302: GPS de alta precisão, sempre atualizado com a camada ligada: o PONTO
   // anda junto com a pessoa; o mapa fica onde ela deixou ("Localizar" centraliza uma vez).
   // D-PROD-375: no mapa do Google, o GPS liga com ele aberto e o "Localizar" centraliza nele (zoom 18 do MapLibre).
+  // D-PROD-602: no celular o 1º toque vai para o nível de rua (zoom 17, ou o máximo do mapa), nos dois mapas.
   const centrarNoGoogleRef = useRef(/** @type {null | ((p: any) => void)} */ (null));
-  centrarNoGoogleRef.current = mapaGoogle && typeof mapaGoogleWeb?.centrar === 'function' ? (p) => mapaGoogleWeb.centrar(p.lat, p.lng, 18) : null;
+  centrarNoGoogleRef.current = mapaGoogle && typeof mapaGoogleWeb?.centrar === 'function' ?
+  (p) => mapaGoogleWeb.centrar(p.lat, p.lng, celular ? zoomDaRua() : 18) :
+  celular ? (p) => {
+    const map = mapInstanceRef.current;
+    if (map) map.jumpTo({ center: [p.lng, p.lat], zoom: zoomDaRua(map.getMaxZoom?.()) });
+  } : null;
   const mapaProntoParaLocalizar = mapaGoogle ? Boolean(mapaGoogleWeb) : mapReady;
   const localizacao = useLocalizacaoNoMapa({
     mapInstanceRef,
@@ -1550,6 +1566,8 @@ export default function MapaGeral({ ativo = true } = {}) {
   // D-PROD-385: o editor no mapa usa o mapa do Google ou, no site sem ele, o MapLibre (o mesmo contrato)
   const mapaLibreDoEditor = useMemo(() => mapaDoEditorMapLibre(() => mapInstanceRef.current), [mapEpoch]);
   const mapaDoEditor = mapaGoogle ? mapaGoogleWeb : mapaLibreDoEditor;
+  const mapaDoEditorRef = useRef(mapaDoEditor);
+  mapaDoEditorRef.current = mapaDoEditor;
 
   // D-PROD-375: o toque na linha do mapa do Google mostra o nome e o tipo (no MapLibre, um balão no ponto)
   // D-PROD-385: no MapLibre, com o editor aberto, o toque na linha abre as ações dela (sem o balão)
@@ -1566,21 +1584,47 @@ export default function MapaGeral({ ativo = true } = {}) {
     toast(linha?.nome || 'Linha', linha?.tipo ? { description: linha.tipo } : undefined);
   }, []);
 
+  // D-PROD-602: no celular, o centralizar é em dois toques. 1º: em mim, no nível de rua. 2º, com o mapa ainda onde o
+  // 1º deixou: a fazenda inteira (dentro ou fora dela), sem pedir um zoom que o mapa não tem.
+  const centradoEmMimRef = useRef(/** @type {null | { lat: number, lng: number }} */ (null));
+  const mostrarFazendaInteira = useCallback(() => {
+    if (mapaGoogle) {
+      const b = boundsDasAreas(areas);
+      if (b && typeof mapaGoogleWeb?.enquadrar === 'function') {
+        mapaGoogleWeb.enquadrar([{ lng: b[0][0], lat: b[0][1] }, { lng: b[1][0], lat: b[1][1] }]);
+        return true;
+      }
+      return false;
+    }
+    const map = mapInstanceRef.current;
+    const b = boundsDasAreas(areas);
+    if (!map || !b) return false;
+    try { map.fitBounds(b, { padding: 50, duration: 0, maxZoom: zoomMaximoDaVisaoGeral(map.getMaxZoom?.()) }); } catch { return false; }
+    return true;
+  }, [areas, mapaGoogle, mapaGoogleWeb]);
   const handleLocate = useCallback(() => {
     if (!podeLocalizarRef.current || !navigator.geolocation) return;
+    if (celularRef.current) {
+      const acao = acaoDoToqueNoCentralizar({ centradoEm: centradoEmMimRef.current, centroAtual: mapaDoEditorRef.current?.centro?.() ?? null });
+      if (acao === 'visao-geral' && mostrarFazendaInteira()) {
+        centradoEmMimRef.current = null;
+        return;
+      }
+    }
     const escopoDoPedido = escopoChaveRef.current;
     localizarNoMapa({
       // Ligar a camada (preferência gravada) e pular só no escopo do
       // pedido. Pedido sem escopo (sessão/empresa ainda carregando) não tem
       // preferência de ninguém para vazar: vale para o escopo que entrou.
-      aoResponder: () => {
+      aoResponder: (p) => {
         const outroEscopo = escopoDoPedido !== null && escopoDoPedido !== escopoChaveRef.current;
         if (outroEscopo || !podeLocalizarRef.current) return false;
         setShowUserLocation(true);
+        centradoEmMimRef.current = { lat: p.lat, lng: p.lng };
         return true;
       },
     });
-  }, [localizarNoMapa]);
+  }, [localizarNoMapa, mostrarFazendaInteira]);
   // D-PROD-385: "Minha localização" LIGA e DESLIGA (o ponto aparece e some, sem tirar o mapa do lugar); ligada,
   // o segundo botão (handleLocate) centraliza o mapa em mim.
   const alternarLocalizacao = useCallback(() => {
@@ -1865,7 +1909,7 @@ export default function MapaGeral({ ativo = true } = {}) {
   const totalAlertas = lotesFiltrados.filter((l) => l.alertas.length > 0).length;
 
   return (
-    <div className={`mk-mapa mk-mapa--v13 relative flex h-full min-h-0 w-full flex-col overflow-hidden bg-[var(--ds-superficie)]${editorAberto ? ' mk-mapa--editando' : ''}`} translate="no">
+    <div className={`mk-mapa mk-mapa--v13 relative flex h-full min-h-0 w-full flex-col overflow-hidden bg-[var(--ds-superficie)]${editorAberto ? ' mk-mapa--editando' : ''}${celular && (showFiltros || visualizacaoAberta) ? ' mk-mapa--folha-do-topo' : ''}`} translate="no">
         {/* Controles Mobile */}
         <MapaControlesMobile
           mapType={mapaGoogle ? mapType : mapTypeEfetivo} setMapType={setMapType}
@@ -1885,7 +1929,26 @@ export default function MapaGeral({ ativo = true } = {}) {
              direto ao editor no Cadastro do Mapa.
              Fica DENTRO da coluna da direita, logo acima de Atualizar/Localizar/Mover: solto no mapa, ele ficava
              por baixo dessa coluna (só uma faixa de 14 px pegava o toque; o resto caía no botão de baixo). */
-          acimaDaPilha={<>
+          /* D-PROD-602: no celular a Visualização sai da barra e vira o olho da pilha de cima (MapaBotoesLocalizacao) */
+          visualizacaoAberta={visualizacaoAberta}
+          onVisualizacaoAberta={setVisualizacaoAberta}
+          visualizacaoNaBarra={!celular}
+          acimaDaPilha={celular ?
+          // D-PROD-602: no celular, um "+" só: as ações da aba e "Medir distância" (a régua saiu da pilha). Escondido com
+          // a folha de Filtro ou de Visualização aberta (mapa-controles-v13.css, .mk-mapa--folha-do-topo).
+          <MaisDoMapa opcoes={[
+          ...(focoAtivo === 'pastos' && podeAbrirEditor ? [{
+            id: 'editar', texto: 'Editar o mapa', icone: podeNoEditor.novo ? ICONE_DA_ACAO.novo.web : ICONE_DA_ACAO.editar.web,
+            onEscolher: () => { voltarAoCadastroRef.current = null; setEditorSoRegua(false); setEditorPedido(null); setEditorAberto(true); }
+          }] : []),
+          ...(naAbaAtividades && podeLancarAtividadeNoMapa ? [{
+            id: 'atividade', texto: 'Lançar atividade', icone: ICONE_DA_ACAO.novo.web, onEscolher: () => setJanelaAtividades('nova')
+          }] : []),
+          {
+            id: 'medir', texto: ICONE_DA_ACAO.medirDistancia.rotulo, icone: ICONE_DA_ACAO.medirDistancia.web,
+            onEscolher: () => { voltarAoCadastroRef.current = null; setEditorPedido(null); setEditorSoRegua(true); setEditorAberto(true); }
+          }]} /> :
+          <>
             {/* D-PROD-364: régua — medir distância ou área sem gravar nada, em qualquer aba. */}
             <button type="button" className="mk-mapa-regua" aria-label="Medir no mapa" title="Medir distância ou área" data-mk-regua=""
               onClick={() => {
@@ -1942,8 +2005,12 @@ export default function MapaGeral({ ativo = true } = {}) {
         }
 
         {/* D-PROD-385: a localização no alto do mapa, à direita: liga/desliga e, ligada, centralizar em mim */}
-        {mapaGeralPermissions.visualizar_localizacao === true &&
-        <MapaBotoesLocalizacao ligada={showUserLocation} onAlternar={alternarLocalizacao} onCentralizar={handleLocate} />
+        {/* D-PROD-602: no celular a pilha começa pelo olho (Visualização), mesmo sem a permissão da localização */}
+        {(mapaGeralPermissions.visualizar_localizacao === true || celular) &&
+        <MapaBotoesLocalizacao ligada={showUserLocation} onAlternar={alternarLocalizacao} onCentralizar={handleLocate}
+          mostrarLocalizacao={mapaGeralPermissions.visualizar_localizacao === true}
+          onVisualizacao={celular ? () => setVisualizacaoAberta((v) => !v) : null}
+          visualizacaoAberta={visualizacaoAberta} />
         }
 
         {/* D-PROD-414: o mover dos lotes no mapa do Google é por dois toques: a faixa diz o próximo passo.

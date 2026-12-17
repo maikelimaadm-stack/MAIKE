@@ -51,7 +51,8 @@ describe("comoMoverLotes", () => {
 describe("MV6 — o Mapa Geral usa a função", () => {
   const src = readFileSync("src/pages/MapaGeral.jsx", "utf8");
   it("o botão, a faixa e o arrastar saem de comoMoverLotes, com o mapa do Google aberto (ou vazio enquanto abre)", () => {
-    expect(src).toContain("const comoMover = comoMoverLotes({ mapaGoogle, mapa: mapaGoogleWeb, podeMover: Boolean(mapaGeralPermissions.mover_lotes), moverLigado: dragLotesEnabled });");
+    // D-PROD-602: o celular entra na regra (lá o lote arrasta sempre)
+    expect(src).toContain("const comoMover = comoMoverLotes({ mapaGoogle, mapa: mapaGoogleWeb, podeMover: Boolean(mapaGeralPermissions.mover_lotes), moverLigado: dragLotesEnabled, celular });");
     expect(src).toContain("showMoverButton={comoMover.botao && focoAtivo === 'lotes'}");
     expect(src).toContain("{moverPorToque && !editorAberto &&");
     expect(src).toContain("mapaGeralPermissions.mover_lotes && (dragLotesEnabled || arrastaSempre)");

@@ -3,17 +3,22 @@
  * - Faixa branca acima do mapa (D-PROD-285): trilho filtro (ícone) · Lotes · Pontos · Tarefas · Atividades · Visualização (ícone).
  *   Com quatro abas a barra leva .mk-mapa-barra--4 (mais larga e com a letra menor no celular, D-PROD-561).
  *   Os segmentos e o que cada foco mostra vêm de src/lib/mapaFoco.js.
- * - Visualização fica no fim da barra escura (D-PROD-235).
+ * - Visualização fica no fim da barra escura (D-PROD-235). D-PROD-602: no celular ela sai da barra (no fim de uma barra
+ *   de quatro abas ela ficava escondida) e vira o botão do olho, o primeiro da pilha de cima à direita, na altura da
+ *   faixa do filtro; o toque abre a mesma folha de Visualização.
  * - Canto de baixo à direita: a ação da aba (régua, "+") e Mover lotes (só na aba Lotes), verde quando ligado.
- * - Canto de cima à direita do mapa (MapaBotoesLocalizacao): Minha localização liga e desliga (verde quando
- *   ligada); ligada, aparece embaixo o botão de centralizar o mapa em mim.
+ *   D-PROD-602: no celular, um "+" só (MaisDoMapa) com as ações da aba e "Medir distância" (a régua saiu da pilha).
+ * - Canto de cima à direita do mapa (MapaBotoesLocalizacao): no celular, o olho (Visualização) primeiro; Minha
+ *   localização liga e desliga (verde quando ligada); ligada, aparece embaixo o botão de centralizar o mapa em mim.
+ *   D-PROD-602: no celular, centralizar é em dois toques (1º: em mim, nível de rua; 2º: a fazenda inteira).
  * - Não há botão Atualizar: o mapa se atualiza sozinho ao voltar para a tela (D-PROD-385).
  * Posição e espaçamento: mapa-controles-v13.css (por cima de mapa-geral.css e mk-mapa-superficie.css).
  * Índice completo: docs/design/GUIA-MAPA-E-ICONES.md
  */
 import React from "react";
 import MapaFiltrosPainel from "./MapaFiltrosPainel";
-import { Filter, LocateFixed, Map, Move, Navigation } from "lucide-react";
+import { Filter, Map, Move, Navigation } from "lucide-react";
+import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
 import { FOCOS_MAPA } from "@/lib/mapaFoco";
 import { useCelular } from "@/components/common/MobileSheet";
 import { B1LinhaEscolha, B1LinhasGrupo } from "@/components/cadastro/base1/B1Linhas";
@@ -68,9 +73,21 @@ export default function MapaControlesMobile({
   showMoverButton = false,
   painel = null,
   // D-PROD-340: ação principal da aba (a régua e o "+" de Pontos), na coluna da direita, acima de Mover.
-  acimaDaPilha = null
+  acimaDaPilha = null,
+  // D-PROD-602: a folha de Visualização pode ser controlada por fora (no celular o botão do olho mora na pilha de cima
+  // à direita, fora deste componente) e o botão dela pode sair da barra (`visualizacaoNaBarra`).
+  visualizacaoAberta = undefined,
+  onVisualizacaoAberta = undefined,
+  visualizacaoNaBarra = true
 }) {
-  const [camadasAberto, setCamadasAberto] = React.useState(false);
+  const [camadasAbertoLocal, setCamadasAbertoLocal] = React.useState(false);
+  const controlada = typeof visualizacaoAberta === "boolean";
+  const camadasAberto = controlada ? visualizacaoAberta : camadasAbertoLocal;
+  const setCamadasAberto = React.useCallback((/** @type {boolean | ((v: boolean) => boolean)} */ v) => {
+    const proximo = typeof v === "function" ? v(camadasAberto) : v;
+    if (!controlada) setCamadasAbertoLocal(proximo);
+    onVisualizacaoAberta?.(proximo);
+  }, [camadasAberto, controlada, onVisualizacaoAberta]);
 
   // D-PROD-321: Tarefas volta à barra (Lotes · Pontos · Tarefas), com a permissão das tarefas no mapa.
   const segmentos = FOCOS_MAPA.filter((f) => focosPermitidos.includes(f.id));
@@ -124,16 +141,18 @@ export default function MapaControlesMobile({
             {f.id === "pastos" ? "Pontos" : f.rotulo}
           </button>
         ))}
-        <button
-          type="button"
-          className="mk-mapa-barra__cfg mk-mapa-barra__visualizacao"
-          onClick={() => setCamadasAberto((v) => !v)}
-          aria-expanded={camadasAberto}
-          aria-haspopup="true"
-          aria-label={`Visualização do mapa: ${camadaAtual.label}`}
-          title="Visualização">
-          <Map size={19} aria-hidden />
-        </button>
+        {visualizacaoNaBarra ? (
+          <button
+            type="button"
+            className="mk-mapa-barra__cfg mk-mapa-barra__visualizacao"
+            onClick={() => setCamadasAberto((v) => !v)}
+            aria-expanded={camadasAberto}
+            aria-haspopup="true"
+            aria-label={`Visualização do mapa: ${camadaAtual.label}`}
+            title="Visualização">
+            <Map size={19} aria-hidden />
+          </button>
+        ) : null}
       </div>
       </div>
 
@@ -165,12 +184,31 @@ export default function MapaControlesMobile({
  * D-PROD-385 — a localização fica no alto do mapa, à direita, fora da coluna das ações.
  * O primeiro botão LIGA e DESLIGA a minha localização (verde quando ligada). Ligada, aparece embaixo dele o botão de
  * centralizar o mapa em mim: ligar não tira o mapa do lugar.
- * @param {{ ligada?: boolean, onAlternar: () => void, onCentralizar: () => void }} p
+ * D-PROD-602: no celular a pilha começa pelo olho (Visualização, `onVisualizacao`), na altura da faixa do filtro; o
+ * olho aparece mesmo sem a permissão da localização (`mostrarLocalizacao` falso: só ele).
+ * @param {{ ligada?: boolean, onAlternar?: () => void, onCentralizar?: () => void, mostrarLocalizacao?: boolean, onVisualizacao?: (() => void) | null, visualizacaoAberta?: boolean }} p
  */
-export function MapaBotoesLocalizacao({ ligada = false, onAlternar, onCentralizar }) {
+export function MapaBotoesLocalizacao({ ligada = false, onAlternar, onCentralizar, mostrarLocalizacao = true, onVisualizacao = null, visualizacaoAberta = false }) {
+  if (!mostrarLocalizacao && !onVisualizacao) return null;
+  const IconeVisualizacao = ICONE_DA_ACAO.visualizacao.web;
+  const IconeCentralizar = ICONE_DA_ACAO.centralizarEmMim.web;
   return (
     <div className="mk-mapa-local" data-testid="mapa-localizacao">
-      <button
+      {onVisualizacao ? (
+        <button
+          type="button"
+          className={`mk13-btn mk-mapa-local__visualizacao${visualizacaoAberta ? " is-aberta" : ""}`}
+          onClick={onVisualizacao}
+          aria-expanded={visualizacaoAberta}
+          aria-haspopup="dialog"
+          aria-label="Visualização"
+          title="Visualização: tipo de mapa e camadas"
+          data-topo-simbolo={ICONE_DA_ACAO.visualizacao.sf}
+          data-testid="mapa-visualizacao">
+          <IconeVisualizacao size={22} aria-hidden />
+        </button>
+      ) : null}
+      {mostrarLocalizacao ? <button
         type="button"
         className={`mk13-btn${ligada ? " is-on" : ""}`}
         onClick={onAlternar}
@@ -178,10 +216,10 @@ export function MapaBotoesLocalizacao({ ligada = false, onAlternar, onCentraliza
         aria-label="Minha localização"
         title={ligada ? "Minha localização: ligada" : "Ligar minha localização"}>
         <Navigation size={22} aria-hidden />
-      </button>
-      {ligada ? (
-        <button type="button" className="mk13-btn" onClick={onCentralizar} aria-label="Centralizar na minha localização" title="Centralizar na minha localização">
-          <LocateFixed size={22} aria-hidden />
+      </button> : null}
+      {mostrarLocalizacao && ligada ? (
+        <button type="button" className="mk13-btn" onClick={onCentralizar} aria-label={ICONE_DA_ACAO.centralizarEmMim.rotulo} title={ICONE_DA_ACAO.centralizarEmMim.rotulo}>
+          <IconeCentralizar size={22} aria-hidden />
         </button>
       ) : null}
     </div>
