@@ -15428,11 +15428,11 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R14/R15/R16:** nada muda em tela, app ou iPhone; sem build.
 - **Testes:** `scripts/tests/gates/descoberta-sistema.test.mjs` (fontes fictícias: classes, tipos de comando, aceite B — rota removida, obrigatório novo, permissão, escrita como leitura, dois tipos sem discriminador, tipo retirado —, ordem trocada dá o mesmo JSON, dado sensível e isolamento) e `backend/tests/descobertaSistema.test.mjs` (app real sem banco: aceite A com um módulo fictício registrado só no teste, aceite C com 7 perfis antes e depois e rotas administrativas/agendador, aceite D com duas coletas e a base sem regressão).
 
-## D-PROD-604 — máquinas do serviço, diário da máquina, serviço concluído e operador no lançamento (servidor)
+## D-PROD-605 — máquinas do serviço, diário da máquina, serviço concluído e operador no lançamento (servidor)
 
-**Data:** 2026-12-17 · **Tipo:** servidor, migração CONTRACT aditiva `20261229100000_maquinas_do_servico` (aplicar só com o GO do proprietário) · **Relatório:** `docs/engineering/MAQUINAS-DO-SERVICO-SERVIDOR-D602-REPORT.md`
+**Data:** 2026-12-17 · **Tipo:** servidor, migração CONTRACT aditiva `20261229100000_maquinas_do_servico` (aplicar só com o GO do proprietário) · **Relatório:** `docs/engineering/MAQUINAS-DO-SERVICO-SERVIDOR-D605-REPORT.md`
 
-> **Numeração:** nasceu D-PROD-602, mas antes do merge a `main` (`44d3f17`) deu a D-PROD-602 ao Mapa Geral no celular (PR #698) e a PR #699 levou a D-PROD-603; `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-604, que é esta, e o marcador passa a D-PROD-605. O número não está no `migration.sql` (checksum inalterado), só na entrada de `MIGRATIONS_CONTRACT_APROVADAS`. Conferir de novo antes do merge (regra A5).
+> **Numeração:** nasceu D-PROD-602, mas antes do merge a `main` deu a D-PROD-602 ao Mapa Geral no celular (PR #698), a D-PROD-603 à descoberta do MAK IA (PR #699) e a D-PROD-604 ao conhecimento do produto do MAK IA (PR #702); a `main` (`8a8e221`) indica `Próxima decisão: D-PROD-605`, que é esta, e o marcador passa a D-PROD-606. O número não está no `migration.sql` (checksum inalterado), só na entrada de `MIGRATIONS_CONTRACT_APROVADAS`. Conferir de novo antes do merge (regra A5).
 
 - **Contexto:** fatia A (só servidor) do pedido "máquinas do serviço, diário e operador". **Serviço** = a atividade em andamento num pasto, identificada pelo 1º lançamento dela (`servico_id` = id do `ApontamentoAtividade`, de etapa ou avulso). A tela fica com a fatia B.
 - **Decisão (1 — máquinas do serviço):** tabela `MaquinaServico` (máquina, implemento, operador, `ativo`, entrada e saída). `GET/POST /processos-area/maquinas-servico` e `PATCH /processos-area/maquinas-servico/:id` (troca implemento ou operador, ou `{ativo:false}`). A mesma máquina ativa entra uma vez só no mesmo serviço: o POST devolve a que existe (200; nova é 201), garantido também por índice único parcial `(cliente_id, servico_id, bem_id) WHERE ativo`.
@@ -15447,4 +15447,4 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R14/R15/R16:** só servidor; site, Android e iPhone usam as mesmas rotas quando a fatia B chegar.
 - **Testes:** `backend/tests/maquinasServico.test.mjs`, `diarioMaquina.test.mjs`, `atividadesOperador.test.mjs` (tenancy, idempotência, regras, baixa de estoque, antes da migração), `scripts/tests/deploy/premerge-migrate.test.mjs` (B81a a B81c).
 
-<!-- Próxima decisão: D-PROD-605 -->
+<!-- Próxima decisão: D-PROD-606 -->

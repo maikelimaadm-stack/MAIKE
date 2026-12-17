@@ -1,4 +1,4 @@
-# Máquinas do serviço, diário e operador — servidor (D-PROD-604)
+# Máquinas do serviço, diário e operador — servidor (D-PROD-605)
 
 Fatia A · branch `claude/maquinas-do-servico-servidor` · só servidor (models, migração, repository, service, rotas, testes de backend). Nenhuma tela, nenhum CSS.
 
@@ -87,7 +87,7 @@ A resposta traz os mesmos campos, com o nome do cadastro. Os GETs de lançamento
 
 ## Tabelas e colunas
 
-Migração `backend/prisma/migrations/20261229100000_maquinas_do_servico/migration.sql` (CONTRACT aditiva, entrada em `MIGRATIONS_CONTRACT_APROVADAS`, decisão D-PROD-604).
+Migração `backend/prisma/migrations/20261229100000_maquinas_do_servico/migration.sql` (CONTRACT aditiva, entrada em `MIGRATIONS_CONTRACT_APROVADAS`, decisão D-PROD-605).
 
 - `MaquinaServico`: `id`, `cliente_id`, `empresa_id`, `servico_id`, `area_id`, `area_nome`, `tipo_atividade_id`, `tipo_atividade_nome`, `bem_id`, `implemento_bem_id`, `operador_id`, `operador_nome`, `ativo`, `saiu_em`, usuário e datas. Único parcial `(cliente_id, servico_id, bem_id) WHERE ativo`.
 - `DiarioMaquina`: `tipo`, `data`, `hora_inicio`, `hora_fim`, operador, implemento, `motivo_troca_implemento`, `horimetro_inicial`, `horimetro_final`, `horas_deslocamento`, `area_feita`, `parou`, `motivo_parada`, `observacao`, `volume_l`, `litros`, `destino_implemento_id`, `motivo`, `origem_servico_id`, `leitura`, `tipo_manutencao`, `descricao`, `horas_parada`, `custo`, `operation_id` (único por cliente), usuário. CHECK dos 7 tipos, da hora e dos valores.
@@ -106,7 +106,7 @@ Todas com `cliente_id` (R9), índices começando por `cliente_id` (R10), FKs com
 4. **O nome gravado do operador e de quem concluiu é o do cadastro** (operador) e o do usuário logado (conclusão); o nome do corpo não manda.
 5. **Tipo inválido no diário responde 422** (`tipo_invalido`), como os outros erros de regra, não 400.
 6. **Listas são arrays simples**, como as outras listas de atividades.
-7. **Migração CONTRACT aditiva, não EXPAND:** a checagem de release só aceita, em tabela antiga, coluna com FK para tabela nova. Aqui há 3 FKs de tabela antiga para tabela antiga e um CHECK; a mudança continua só aditiva. Aplicar pede a decisão `--contract D-PROD-604`.
+7. **Migração CONTRACT aditiva, não EXPAND:** a checagem de release só aceita, em tabela antiga, coluna com FK para tabela nova. Aqui há 3 FKs de tabela antiga para tabela antiga e um CHECK; a mudança continua só aditiva. Aplicar pede a decisão `--contract D-PROD-605`.
 8. **Antes da migração** as rotas novas respondem 422 `maquinas_servico_indisponivel` e o operador no lançamento 422 `operador_indisponivel`.
 
 ## Testes

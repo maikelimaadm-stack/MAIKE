@@ -738,7 +738,7 @@ const DO_MAK = 'fa96e0673d845c36f0eeecf3b2f1e4923c315be7d4159045d9818ba7d4d891fd
 const NOME_MCO = '20261228100000_mak_conhecimento';
 const DO_MCO = '21bdda28286c1f2dd0dc12bf7abdcb60216ba7c4b2c882a935b90ea9ed760a08';
 /**
- * D-PROD-604 (máquinas do serviço): CONTRACT aditiva, a 115ª, depois da base de conhecimento do MAK IA (D-PROD-592), e a
+ * D-PROD-605 (máquinas do serviço): CONTRACT aditiva, a 115ª, depois da base de conhecimento do MAK IA (D-PROD-592), e a
  * vigésima nona CONTRACT: pinadas em tabela antiga, as 7 colunas anuláveis (o operador no lançamento e, na máquina do
  * lançamento, o operador, o serviço e a área feita), uma por instrução, as 3 FKs para tabelas antigas (o parceiro e o
  * tipo de atividade) e o CHECK da área feita; no resto, pela allowlist EXPAND, 4 tabelas novas, "MaquinaServico",
@@ -748,7 +748,7 @@ const DO_MCO = '21bdda28286c1f2dd0dc12bf7abdcb60216ba7c4b2c882a935b90ea9ed760a08
 const NOME_MQS = '20261229100000_maquinas_do_servico';
 const DO_MQS = 'b34196e0c4927b8bbd15ccea3afee73f8caefc68b224a105faa62a40622d9cef';
 const CONTRACT_MQS = {
-  migration: NOME_MQS, decisao: 'D-PROD-604', tabelas_removidas: [], constraints_alargadas: [], colunas_removidas: [],
+  migration: NOME_MQS, decisao: 'D-PROD-605', tabelas_removidas: [], constraints_alargadas: [], colunas_removidas: [],
   constraints_removidas: [], indices_removidos: [], tabelas_renomeadas: [], nomes_renomeados: [],
   colunas_adicionadas: [
     'ApontamentoAtividade.operador_id', 'ApontamentoAtividade.operador_nome', 'ApontamentoAtividadeMaquina.operador_id',
@@ -832,7 +832,7 @@ test('B1: as migrations do manifesto passam (pinadas + estrutura): só tabelas n
   // D-PROD-578: + a ProdutoReposicaoLocal (ponto de reposição por depósito), EXPAND.
   // D-PROD-591: + a Automacao e a AvisoInterno (automações do MAK IA), EXPAND.
   // D-PROD-592: + a DocumentoConhecimento e a MemoriaAssistente (base de conhecimento do MAK IA), EXPAND.
-  // D-PROD-604: + a MaquinaServico, a DiarioMaquina, a DiarioMaquinaProduto e a ServicoConcluido (máquinas do serviço,
+  // D-PROD-605: + a MaquinaServico, a DiarioMaquina, a DiarioMaquinaProduto e a ServicoConcluido (máquinas do serviço,
   // no resto da CONTRACT); as 7 colunas novas da ApontamentoAtividade e da ApontamentoAtividadeMaquina são texto pinado e
   // ficam no descritor da CONTRACT (colunas_adicionadas), fora das colunas abaixo.
   // D-PROD-576: + a EntradaEstoqueDespesa (rateio de despesas na entrada), EXPAND; a coluna custo_despesas da
@@ -883,11 +883,11 @@ test('B1: as migrations do manifesto passam (pinadas + estrutura): só tabelas n
   // D-PROD-552: a vigésima sexta, o CONTRACT que alarga o custo unitário do estoque para 8 casas.
   // D-PROD-560: a vigésima sétima, o CONTRACT aditivo do lançamento sem áreas e da máquina sem horas.
   // D-PROD-574: a vigésima oitava, o CONTRACT que tira os 2 índices do par (produto repetido no estoque).
-  // D-PROD-604: a vigésima nona, por último, o CONTRACT aditivo das máquinas do serviço.
+  // D-PROD-605: a vigésima nona, por último, o CONTRACT aditivo das máquinas do serviço.
   assert.deepEqual(c.contract, [CONTRACT_C, CONTRACT_T, CONTRACT_D, CONTRACT_K, CONTRACT_G, CONTRACT_P, CONTRACT_V, CONTRACT_PP, CONTRACT_TT, CONTRACT_BC, CONTRACT_AB, CONTRACT_AC, CONTRACT_FA, CONTRACT_ARA, CONTRACT_EEM, CONTRACT_DT, CONTRACT_LOTE, CONTRACT_UNID, CONTRACT_EUC, CONTRACT_RA, CONTRACT_CAD, CONTRACT_CAB, CONTRACT_REN, CONTRACT_LCA, CONTRACT_AVU, CONTRACT_CCO, CONTRACT_ASA, CONTRACT_ELR, CONTRACT_MQS]);
   // Todas as pastas de migration desde o manifesto da PR #174 estão nele; as 27 anteriores ficam fora por construção.
   const pastas = readdirSync('backend/prisma/migrations', { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
-  assert.equal(pastas.length, 115, 'D-PROD-604: + as máquinas do serviço');
+  assert.equal(pastas.length, 115, 'D-PROD-605: + as máquinas do serviço');
   assert.deepEqual(pastas.filter((n) => n >= NOMES[0]).sort(), [...NOMES].sort());
 });
 
@@ -905,9 +905,9 @@ test('B1f (D-PROD-162): a migration CONTRACT classificada SOZINHA, como na relea
   assert.equal(MIGRATIONS_APROVADAS[NOME_C], sha256(SQL_C));
 });
 
-test('B8-0 (D-PROD-162/D-PROD-183/D-PROD-187/D-PROD-194/D-PROD-195/D-PROD-197/D-PROD-200/D-PROD-208/D-PROD-209/D-PROD-210/D-PROD-211/D-PROD-216/D-PROD-217/D-PROD-249/D-PROD-259/D-PROD-265/D-PROD-282/D-PROD-288/D-PROD-371/D-PROD-383/D-PROD-411/D-PROD-413/D-PROD-415/D-PROD-442/D-PROD-531/D-PROD-552/D-PROD-560/D-PROD-574/D-PROD-604): MIGRATIONS_CONTRACT_APROVADAS é fechado e tem EXATAMENTE as vinte e nove entradas (D-PROD-604 a última), na ordem; só a D-PROD-200, a D-PROD-249 e a D-PROD-288 têm `conversao` e só a D-PROD-208 e a D-PROD-383 têm `drop_no_fim`; o conteúdo pinado da D-PROD-162 é o ensaiado', () => {
+test('B8-0 (D-PROD-162/D-PROD-183/D-PROD-187/D-PROD-194/D-PROD-195/D-PROD-197/D-PROD-200/D-PROD-208/D-PROD-209/D-PROD-210/D-PROD-211/D-PROD-216/D-PROD-217/D-PROD-249/D-PROD-259/D-PROD-265/D-PROD-282/D-PROD-288/D-PROD-371/D-PROD-383/D-PROD-411/D-PROD-413/D-PROD-415/D-PROD-442/D-PROD-531/D-PROD-552/D-PROD-560/D-PROD-574/D-PROD-605): MIGRATIONS_CONTRACT_APROVADAS é fechado e tem EXATAMENTE as vinte e nove entradas (D-PROD-605 a última), na ordem; só a D-PROD-200, a D-PROD-249 e a D-PROD-288 têm `conversao` e só a D-PROD-208 e a D-PROD-383 têm `drop_no_fim`; o conteúdo pinado da D-PROD-162 é o ensaiado', () => {
   assert.deepEqual(Object.keys(MIGRATIONS_CONTRACT_APROVADAS), [NOME_C, NOME_T, NOME_D, NOME_K, NOME_G, NOME_P, NOME_V, NOME_PP, NOME_TT, NOME_BC, NOME_AB, NOME_AC, NOME_FA, NOME_ARA, NOME_EEM, NOME_DT, NOME_LOTE, NOME_UNID, NOME_EUC, NOME_RA, NOME_CAD, NOME_CAB, NOME_REN, NOME_LCA, NOME_AVU, NOME_CCO, NOME_ASA, NOME_ELR, NOME_MQS]);
-  assert.deepEqual(Object.values(MIGRATIONS_CONTRACT_APROVADAS).map((k) => k.decisao), ['D-PROD-162', 'D-PROD-183', 'D-PROD-187', 'D-PROD-194', 'D-PROD-195', 'D-PROD-197', 'D-PROD-200', 'D-PROD-208', 'D-PROD-209', 'D-PROD-210', 'D-PROD-211', 'D-PROD-216', 'D-PROD-217', 'D-PROD-249', 'D-PROD-259', 'D-PROD-265', 'D-PROD-282', 'D-PROD-288', 'D-PROD-371', 'D-PROD-383', 'D-PROD-411', 'D-PROD-413', 'D-PROD-415', 'D-PROD-442', 'D-PROD-531', 'D-PROD-552', 'D-PROD-560', 'D-PROD-574', 'D-PROD-604']);
+  assert.deepEqual(Object.values(MIGRATIONS_CONTRACT_APROVADAS).map((k) => k.decisao), ['D-PROD-162', 'D-PROD-183', 'D-PROD-187', 'D-PROD-194', 'D-PROD-195', 'D-PROD-197', 'D-PROD-200', 'D-PROD-208', 'D-PROD-209', 'D-PROD-210', 'D-PROD-211', 'D-PROD-216', 'D-PROD-217', 'D-PROD-249', 'D-PROD-259', 'D-PROD-265', 'D-PROD-282', 'D-PROD-288', 'D-PROD-371', 'D-PROD-383', 'D-PROD-411', 'D-PROD-413', 'D-PROD-415', 'D-PROD-442', 'D-PROD-531', 'D-PROD-552', 'D-PROD-560', 'D-PROD-574', 'D-PROD-605']);
   // O formato CONVERSÃO é escolha da entrada: as seis anteriores, a D-PROD-208, a D-PROD-209, a D-PROD-210, a D-PROD-211,
   // a D-PROD-216 e a D-PROD-217 não têm o campo.
   // D-PROD-249: a segunda no formato CONVERSÃO (sem DROP: a cauda é o backfill e a FK para a tabela nova).
@@ -8577,7 +8577,7 @@ test('B79a (D-PROD-591): as automações do MAK IA classificadas SOZINHAS, como 
   const semComentarios = m.sql.replace(/^--.*$/gm, '');
   assert.doesNotMatch(semComentarios, /\bDROP (TABLE|COLUMN)\b|\bRENAME\b|^\s*(UPDATE|INSERT|DELETE)\b|ALTER COLUMN/m, 'nada sai, nada muda de nome ou de valor');
   assert.ok(DO_RLS_APROVADOS.includes(DO_MAK), 'o RLS das novas é corpo pinado');
-  assert.equal(NOMES.at(-3), NOME_MAK, 'a antepenúltima do manifesto (depois dela, a base de conhecimento do MAK IA, D-PROD-592, e as máquinas do serviço, D-PROD-604)');
+  assert.equal(NOMES.at(-3), NOME_MAK, 'a antepenúltima do manifesto (depois dela, a base de conhecimento do MAK IA, D-PROD-592, e as máquinas do serviço, D-PROD-605)');
   assert.equal(NOMES.at(-4), NOME_ERL, 'antes dela, a reposição por depósito (D-PROD-578)');
   assert.equal(MIGRATIONS_APROVADAS[NOME_MAK], sha256(m.sql));
   assert.equal(MIGRATIONS_APROVADAS[NOME_MAK], '7fb447dc2617f085c012fc62a9b9c23cd004e88771589df9f47b1aaf4a5797bc');
@@ -8604,7 +8604,7 @@ test('B79b (D-PROD-591): o mesmo arquivo com coluna NOT NULL ou UNIQUE em tabela
 
 test('B79c (D-PROD-591/D-PROD-578): ordem de produção — alvo com as 112 concluídas (por último a reposição por depósito): o histórico confere, a única pendente são as automações do MAK IA, nenhum CONTRACT a autorizar; depois dela, nada pendente', () => {
   const raiz = 'backend/prisma/migrations';
-  // D-PROD-592: a base de conhecimento do MAK IA (NOME_MCO) veio depois desta. D-PROD-604: as máquinas do serviço (NOME_MQS) também.
+  // D-PROD-592: a base de conhecimento do MAK IA (NOME_MCO) veio depois desta. D-PROD-605: as máquinas do serviço (NOME_MQS) também.
   const locais = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== NOME_MCO && d.name !== NOME_MQS)
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
   assert.equal(locais.length, 113);
@@ -8638,7 +8638,7 @@ test('B80a (D-PROD-592): a base de conhecimento do MAK IA classificada SOZINHA, 
   const semComentarios = m.sql.replace(/^--.*$/gm, '');
   assert.doesNotMatch(semComentarios, /\bDROP (TABLE|COLUMN)\b|\bRENAME\b|^\s*(UPDATE|INSERT|DELETE)\b|ALTER COLUMN/m, 'nada sai, nada muda de nome ou de valor');
   assert.ok(DO_RLS_APROVADOS.includes(DO_MCO), 'o RLS das novas é corpo pinado');
-  assert.equal(NOMES.at(-2), NOME_MCO, 'a penúltima do manifesto (depois dela, as máquinas do serviço, D-PROD-604)');
+  assert.equal(NOMES.at(-2), NOME_MCO, 'a penúltima do manifesto (depois dela, as máquinas do serviço, D-PROD-605)');
   assert.equal(NOMES.at(-3), NOME_MAK, 'antes dela, as automações do MAK IA (D-PROD-591)');
   assert.equal(MIGRATIONS_APROVADAS[NOME_MCO], sha256(m.sql));
   assert.equal(MIGRATIONS_APROVADAS[NOME_MCO], 'e5cf50b664e81e95ec14de3d99db23b307f4fc704fa45ef68f36cc8bba9610d5');
@@ -8665,7 +8665,7 @@ test('B80b (D-PROD-592): o mesmo arquivo com coluna NOT NULL ou UNIQUE em tabela
 
 test('B80c (D-PROD-592/D-PROD-591): ordem de produção — alvo com as 113 concluídas (por último as automações do MAK IA): o histórico confere, a única pendente é a base de conhecimento do MAK IA, nenhum CONTRACT a autorizar; depois dela, nada pendente', () => {
   const raiz = 'backend/prisma/migrations';
-  // D-PROD-604: as máquinas do serviço (NOME_MQS) vieram depois desta.
+  // D-PROD-605: as máquinas do serviço (NOME_MQS) vieram depois desta.
   const locais = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== NOME_MQS)
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
   assert.equal(locais.length, 114);
@@ -8686,7 +8686,7 @@ test('B80c (D-PROD-592/D-PROD-591): ordem de produção — alvo com as 113 conc
   assert.deepEqual(contractsPendentes({ locais: locais.map((l) => l.nome), linhas: depois }), []);
 });
 
-test('B81a (D-PROD-604): as máquinas do serviço classificadas SOZINHAS, como na release: ok, modo CONTRACT, exatamente as tabelas novas MaquinaServico, DiarioMaquina, DiarioMaquinaProduto e ServicoConcluido (com RLS) no resto; checksum, guarda e as 11 instruções pinados; a última do manifesto', () => {
+test('B81a (D-PROD-605): as máquinas do serviço classificadas SOZINHAS, como na release: ok, modo CONTRACT, exatamente as tabelas novas MaquinaServico, DiarioMaquina, DiarioMaquinaProduto e ServicoConcluido (com RLS) no resto; checksum, guarda e as 11 instruções pinados; a última do manifesto', () => {
   const m = ler(NOME_MQS);
   const c = classificarMigrations([m]);
   assert.deepEqual(c.violacoes, []);
@@ -8705,7 +8705,7 @@ test('B81a (D-PROD-604): as máquinas do serviço classificadas SOZINHAS, como n
   assert.equal(MIGRATIONS_APROVADAS[NOME_MQS], sha256(m.sql));
   assert.equal(MIGRATIONS_APROVADAS[NOME_MQS], '75d94ef52420ebc1d3fc26a6098372ded386ddcff0c17f2fa72aaf4eb5772082');
   const k = MIGRATIONS_CONTRACT_APROVADAS[NOME_MQS];
-  assert.equal(k.decisao, 'D-PROD-604');
+  assert.equal(k.decisao, 'D-PROD-605');
   assert.equal(k.guarda_sha256, '9e2bbc615444eac635667ffc8e44c62776b4632e0391001a984c885b0bd25de0');
   assert.deepEqual([...k.drop], []);
   assert.deepEqual([...k.literais_guarda], ['ApontamentoAtividade', 'ApontamentoAtividadeMaquina', 'Fornecedor', 'TipoAtividade']);
@@ -8717,7 +8717,7 @@ test('B81a (D-PROD-604): as máquinas do serviço classificadas SOZINHAS, como n
   assert.equal(k.drop_no_fim, undefined);
 });
 
-test('B81b (D-PROD-604): fora do contrato → recusa — guarda alterada, ordem trocada, FK ou CHECK diferente, colunas juntas numa instrução, coluna NOT NULL, UNIQUE em tabela antiga, DML ou o RLS citando tabela antiga; o mesmo SQL com outro nome; byte diferente do pinado diverge', () => {
+test('B81b (D-PROD-605): fora do contrato → recusa — guarda alterada, ordem trocada, FK ou CHECK diferente, colunas juntas numa instrução, coluna NOT NULL, UNIQUE em tabela antiga, DML ou o RLS citando tabela antiga; o mesmo SQL com outro nome; byte diferente do pinado diverge', () => {
   const { sql } = ler(NOME_MQS);
   const comManifesto = (x) => classificarMigrations([{ nome: NOME_MQS, sql: x }], { manifesto: { [NOME_MQS]: sha256(x) } });
   assert.equal(comManifesto(sql).ok, true, 'o original passa com o manifesto sintético');
@@ -8743,24 +8743,24 @@ test('B81b (D-PROD-604): fora do contrato → recusa — guarda alterada, ordem 
   assert.deepEqual(codigos(classificarMigrations([{ nome: NOME_MQS, sql: `${sql} ` }])), ['MIGRATION_CHECKSUM_DIVERGENTE']);
 });
 
-test('B81c (D-PROD-604/D-PROD-592): ordem de produção — alvo com as 114 concluídas (por último a base de conhecimento do MAK IA): o histórico confere, a única pendente são as máquinas do serviço e a barreira exige a D-PROD-604; checksum diferente ou registro parcial é recusado; depois dela, nada pendente', () => {
+test('B81c (D-PROD-605/D-PROD-592): ordem de produção — alvo com as 114 concluídas (por último a base de conhecimento do MAK IA): o histórico confere, a única pendente são as máquinas do serviço e a barreira exige a D-PROD-605; checksum diferente ou registro parcial é recusado; depois dela, nada pendente', () => {
   const raiz = 'backend/prisma/migrations';
   const locais = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory())
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
   assert.equal(locais.length, 115);
-  assert.ok(locais.every((l) => l.nome <= NOME_MQS), 'as máquinas do serviço (D-PROD-604) são a migration de nome mais recente');
+  assert.ok(locais.every((l) => l.nome <= NOME_MQS), 'as máquinas do serviço (D-PROD-605) são a migration de nome mais recente');
   const t0 = Date.parse('2026-01-01T00:00:00Z');
   const linhas = locais.filter((l) => l.nome !== NOME_MQS).sort((a, b) => a.nome.localeCompare(b.nome))
     .map((l, i) => ({ migration_name: l.nome, checksum: l.checksum, finished_at: new Date(t0 + i * 1000), rolled_back_at: null }));
   assert.equal(linhas.at(-1).migration_name, NOME_MCO);
   assert.deepEqual(conferirHistoricoRemoto({ locais, linhas }), { ok: true, codigo: null, pendentes: [NOME_MQS], falhas: [] });
-  assert.deepEqual(contractsPendentes({ locais: locais.map((l) => l.nome), linhas }), [{ nome: NOME_MQS, decisao: 'D-PROD-604' }], 'CONTRACT: a barreira exige a D-PROD-604');
+  assert.deepEqual(contractsPendentes({ locais: locais.map((l) => l.nome), linhas }), [{ nome: NOME_MQS, decisao: 'D-PROD-605' }], 'CONTRACT: a barreira exige a D-PROD-605');
   const linhaR = (checksum, extra = {}) => ({ migration_name: NOME_MQS, checksum, finished_at: new Date(t0 + 800_000), rolled_back_at: null, ...extra });
   for (const errado of [MIGRATIONS_APROVADAS[NOME_MCO], '32d0a54cf470e33420e9c18a0e076bc8d444bec9123e8f77a35659da2c23b229', 'manual']) {
     assert.equal(conferirHistoricoRemoto({ locais, linhas: [...linhas, linhaR(errado)] }).codigo, 'PREMERGE_MIGRATIONS_NAO_COMPROVADAS', errado);
   }
   assert.equal(conferirHistoricoRemoto({ locais, linhas: [...linhas, linhaR(MIGRATIONS_APROVADAS[NOME_MQS], { finished_at: null })] }).codigo, 'PREMERGE_MIGRATIONS_NAO_COMPROVADAS');
-  assert.deepEqual(contractsPendentes({ locais: locais.map((l) => l.nome), linhas: [...linhas, linhaR(MIGRATIONS_APROVADAS[NOME_MQS], { rolled_back_at: new Date(t0 + 900_000) })] }), [{ nome: NOME_MQS, decisao: 'D-PROD-604' }], 'revertida continua pendente');
+  assert.deepEqual(contractsPendentes({ locais: locais.map((l) => l.nome), linhas: [...linhas, linhaR(MIGRATIONS_APROVADAS[NOME_MQS], { rolled_back_at: new Date(t0 + 900_000) })] }), [{ nome: NOME_MQS, decisao: 'D-PROD-605' }], 'revertida continua pendente');
   const depois = [...linhas, linhaR(MIGRATIONS_APROVADAS[NOME_MQS])];
   assert.deepEqual(conferirHistoricoRemoto({ locais, linhas: depois }), { ok: true, codigo: null, pendentes: [], falhas: [] });
   assert.deepEqual(contractsPendentes({ locais: locais.map((l) => l.nome), linhas: depois }), []);

@@ -359,7 +359,7 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // 2 tabelas novas, "DocumentoConhecimento" e "MemoriaAssistente", com RLS, uniques e índices tenant-first, 4 CHECKs
   // e FKs para o Cliente. Nenhuma coluna em tabela antiga, nenhum DML.
   '20261228100000_mak_conhecimento': 'e5cf50b664e81e95ec14de3d99db23b307f4fc704fa45ef68f36cc8bba9610d5',
-  // D-PROD-604: CONTRACT aditiva (aplicar só com o GO escrito do proprietário) — máquinas do serviço: 4 tabelas novas,
+  // D-PROD-605: CONTRACT aditiva (aplicar só com o GO escrito do proprietário) — máquinas do serviço: 4 tabelas novas,
   // "MaquinaServico", "DiarioMaquina", "DiarioMaquinaProduto" e "ServicoConcluido", com RLS, uniques e índices
   // tenant-first, CHECKs e FKs compostas RESTRICT; 7 colunas anuláveis sem DEFAULT em tabelas antigas
   // ("ApontamentoAtividade": operador_id, operador_nome; "ApontamentoAtividadeMaquina": operador_id, operador_nome,
@@ -369,7 +369,7 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
-  // D-PROD-604 (máquinas do serviço): RLS/REVOKE das tabelas novas MaquinaServico, DiarioMaquina, DiarioMaquinaProduto e ServicoConcluido (mesmo corpo, lista nova).
+  // D-PROD-605 (máquinas do serviço): RLS/REVOKE das tabelas novas MaquinaServico, DiarioMaquina, DiarioMaquinaProduto e ServicoConcluido (mesmo corpo, lista nova).
   'b34196e0c4927b8bbd15ccea3afee73f8caefc68b224a105faa62a40622d9cef',
   // D-PROD-592 (conhecimento do MAK IA): RLS/REVOKE das tabelas novas DocumentoConhecimento e MemoriaAssistente (mesmo corpo, lista nova).
   '21bdda28286c1f2dd0dc12bf7abdcb60216ba7c4b2c882a935b90ea9ed760a08',
@@ -486,7 +486,7 @@ export const DO_RLS_APROVADOS = Object.freeze([
  * de cocho) e D-PROD-531 (formato de sempre, aditivo: o lançamento avulso de atividade; no resto, só os 2 índices) e
  * D-PROD-552 (formato de sempre, sem DROP TABLE e sem resto: o custo do estoque com 8 casas) e D-PROD-560 (formato de
  * sempre, aditivo: o lançamento sem áreas e a máquina sem horas; no resto, só o índice) e D-PROD-574 (formato de sempre,
- * sem DROP TABLE e sem resto: os 2 DROP INDEX do par da entrada e da saída) e D-PROD-604 (formato de sempre, aditivo: as
+ * sem DROP TABLE e sem resto: os 2 DROP INDEX do par da entrada e da saída) e D-PROD-605 (formato de sempre, aditivo: as
  * 7 colunas, as 3 FKs e o CHECK das máquinas do serviço em tabela antiga; no resto, as 4 tabelas novas e os índices).
  * São vinte e nove.
  */
@@ -1236,7 +1236,7 @@ export const MIGRATIONS_CONTRACT_APROVADAS = Object.freeze({
       'DROP INDEX "SaidaEstoqueItem_par_key"',
     ]),
   }),
-  // D-PROD-604: as máquinas do serviço, o diário de cada máquina, a conclusão do serviço e o operador no lançamento. A
+  // D-PROD-605: as máquinas do serviço, o diário de cada máquina, a conclusão do serviço e o operador no lançamento. A
   // mudança é ADITIVA: nenhuma linha muda de valor (as colunas novas nascem nulas), nenhuma coluna antiga é removida,
   // renomeada ou alterada, nenhuma tabela é apagada, nenhum DML. Só é CONTRACT porque a allowlist EXPAND recusa, em
   // tabela antiga, ADD COLUMN em instrução múltipla, FK para tabela antiga e CHECK (como na D-PROD-560). Depois da guarda
@@ -1247,7 +1247,7 @@ export const MIGRATIONS_CONTRACT_APROVADAS = Object.freeze({
   // O resto, pela allowlist EXPAND: as 4 tabelas novas com índices, FKs, CHECKs e RLS, e os 3 CREATE INDEX não-únicos,
   // tenant-first, nas tabelas antigas. A guarda só cita as 4 tabelas antigas e as 4 criadas no resto.
   '20261229100000_maquinas_do_servico': Object.freeze({
-    decisao: 'D-PROD-604',
+    decisao: 'D-PROD-605',
     guarda_sha256: '9e2bbc615444eac635667ffc8e44c62776b4632e0391001a984c885b0bd25de0',
     drop: Object.freeze([]),
     literais_guarda: Object.freeze(['ApontamentoAtividade', 'ApontamentoAtividadeMaquina', 'Fornecedor', 'TipoAtividade']),

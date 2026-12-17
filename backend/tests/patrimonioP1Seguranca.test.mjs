@@ -687,9 +687,9 @@ describe('S8 — release: runtime novo + schema antigo, e o preflight', () => {
             AND NOT (o.relname = ANY(${[...TABELAS_PATRIMONIO]}::text[]))
           ORDER BY o.relname`
       ).map((x) => x.relname);
-      // D-PROD-604: as máquinas do serviço e o diário da máquina (vazias aqui) também referenciam o bem; o produto do
+      // D-PROD-605: as máquinas do serviço e o diário da máquina (vazias aqui) também referenciam o bem; o produto do
       // diário sai junto porque referencia o diário.
-      assert.deepEqual(deFora, ['ApontamentoAtividadeMaquina', 'DiarioMaquina', 'MaquinaServico'], 'só a máquina do lançamento, o diário e a máquina do serviço referenciam as 7 (D-PROD-383, ATIVIDADES-E2, D-PROD-604)');
+      assert.deepEqual(deFora, ['ApontamentoAtividadeMaquina', 'DiarioMaquina', 'MaquinaServico'], 'só a máquina do lançamento, o diário e a máquina do serviço referenciam as 7 (D-PROD-383, ATIVIDADES-E2, D-PROD-605)');
       // As de fora (vazias) e as 7 saem juntas, sem CASCADE (nada mais de fora as referencia; nada some escondido).
       await tx.$executeRawUnsafe(`DROP TABLE "DiarioMaquinaProduto", "DiarioMaquina", "MaquinaServico", "ApontamentoAtividadeMaquina", ${TABELAS_PATRIMONIO.map((t) => `"${t}"`).join(', ')}`);
       /** @type {Record<string, unknown>} */

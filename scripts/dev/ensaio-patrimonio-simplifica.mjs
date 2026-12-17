@@ -282,7 +282,7 @@ export const TABELAS_DEPOIS_DO_CONTRACT = Object.freeze(['ApontamentoAtividade',
 // D-PROD-578: a ProdutoReposicaoLocal (ponto de reposição por depósito; EXPAND) também.
 // D-PROD-591: a Automacao e a AvisoInterno (automações do MAK IA; EXPAND) também.
 // D-PROD-592: a DocumentoConhecimento e a MemoriaAssistente (base de conhecimento do MAK IA; EXPAND) também.
-// D-PROD-604: a MaquinaServico, a DiarioMaquina, a DiarioMaquinaProduto e a ServicoConcluido (máquinas do serviço; CONTRACT aditiva, as tabelas novas no resto) também.
+// D-PROD-605: a MaquinaServico, a DiarioMaquina, a DiarioMaquinaProduto e a ServicoConcluido (máquinas do serviço; CONTRACT aditiva, as tabelas novas no resto) também.
 // D-PROD-400: as 3 da migração do modelo do rebanho nascem no GREEN; D-PROD-411: e saem com a CONTRACT da etapa 3B-2.
 export const TABELAS_FINAIS_DEPOIS_DO_CONTRACT = Object.freeze([...TABELAS_FORMULACOES, ...TABELAS_LEITURA, 'EntradaEstoque', 'EntradaEstoqueEvento', 'EntradaEstoqueItem', 'MotivoEntradaEstoque', 'MotivoSaidaEstoque', 'SaidaEstoque', 'SaidaEstoqueEvento', 'SaidaEstoqueItem', 'AjusteEstoque', 'AjusteEstoqueEvento', 'AjusteEstoqueItem', 'ProdutoUnidadeConversao', 'TarefaResponsavel', 'ComentarioTarefa', 'AnexoTarefa', 'CADANIMAISLINHA', 'ModeloProcessoEtapaProduto', 'ProcessoAreaEtapaProduto', 'ApontamentoAtividadeProduto', 'ApontamentoAtividadeMaquina', 'ApontamentoAtividadeMaoObra', 'registro_global', 'EntradaEstoqueDespesa', 'LoteOperacional', 'ProdutoReposicaoLocal', 'Automacao', 'AvisoInterno', 'DocumentoConhecimento', 'MemoriaAssistente', 'MaquinaServico', 'DiarioMaquina', 'DiarioMaquinaProduto', 'ServicoConcluido']);
 /**

@@ -156,7 +156,7 @@ export const TABELAS_CRIADAS_NO_GREEN = Object.freeze([...TABELAS_DA_FORMULACAO,
 // D-PROD-578: e a ProdutoReposicaoLocal (ponto de reposição por depósito; EXPAND).
 // D-PROD-591: e a Automacao e a AvisoInterno (automações do MAK IA; EXPAND).
 // D-PROD-592: e a DocumentoConhecimento e a MemoriaAssistente (base de conhecimento do MAK IA; EXPAND).
-// D-PROD-604: e a MaquinaServico, a DiarioMaquina, a DiarioMaquinaProduto e a ServicoConcluido (máquinas do serviço; CONTRACT aditiva, as tabelas novas no resto; as últimas).
+// D-PROD-605: e a MaquinaServico, a DiarioMaquina, a DiarioMaquinaProduto e a ServicoConcluido (máquinas do serviço; CONTRACT aditiva, as tabelas novas no resto; as últimas).
 /** D-PROD-383: as 9 tabelas das atividades que existem na partida e a última CONTRACT apaga no GREEN. */
 export const TABELAS_APAGADAS_NO_GREEN = Object.freeze(['TipoAtividade', 'Atividade', 'AtividadeApontamento', 'AtividadeApontamentoProduto', 'AtividadeApontamentoProdutoConsumoLote', 'AtividadeApontamentoMaquina', 'AtividadeApontamentoMaoObra', 'AtividadeApontamentoServico', 'Servico']);
 /**

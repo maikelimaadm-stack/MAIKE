@@ -17,7 +17,7 @@ tenant(nome) AS (
     -- do Fornecedor (RESTRICT/CASCADE), que elas referenciam.
     -- ID Global: o número de cada lançamento sai primeiro; referencia só o Cliente e o Usuario, ninguém o referencia.
     'registro_global',
-    -- D-PROD-604: as máquinas do serviço saem antes do apontamento, do movimento, do bem, do parceiro, do produto, do
+    -- D-PROD-605: as máquinas do serviço saem antes do apontamento, do movimento, do bem, do parceiro, do produto, do
     -- depósito e da Empresa, que elas referenciam (RESTRICT); filhas antes das mães (produto do diário, diário, máquina).
     'DiarioMaquinaProduto','DiarioMaquina','MaquinaServico','ServicoConcluido',
     -- D-PROD-592: as anotações do assistente e os documentos da base de conhecimento saem primeiro; referenciam só o Cliente
