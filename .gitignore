@@ -32,3 +32,4 @@ dist-ssr
 base44/.app.jsonc
 # Pacote do app para atualização automática (gerado no build; D-PROD-289)
 dist-app
+/.descoberta/

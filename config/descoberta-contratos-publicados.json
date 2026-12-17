@@ -1,0 +1,1654 @@
+{
+  "formato": 1,
+  "contratos": {
+    "abastecimento.cancelar": {
+      "rota": "POST /patrimonio-abastecimentos/:id/cancelar",
+      "registrada": true,
+      "tipo": "cancelamento",
+      "guarda": [
+        "patrimonioAbastecimentos",
+        "cancelar"
+      ],
+      "exige": [
+        [
+          "PATRIMONIO_ABASTECIMENTOS",
+          "cancelar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "caminho.id",
+        "corpo.empresa_id",
+        "corpo.motivo",
+        "corpo.operation_id",
+        "corpo.versao"
+      ],
+      "eventos": [
+        "abastecimento.cancelado"
+      ],
+      "tipos_aceitos": []
+    },
+    "abastecimento.confirmar": {
+      "rota": "POST /patrimonio-abastecimentos",
+      "registrada": true,
+      "tipo": "confirmacao",
+      "guarda": [
+        "patrimonioAbastecimentos",
+        "criar"
+      ],
+      "exige": [
+        [
+          "PATRIMONIO_ABASTECIMENTOS",
+          "novo"
+        ],
+        [
+          "PATRIMONIO_ABASTECIMENTOS",
+          "salvar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "corpo.bem_id",
+        "corpo.data_operacional",
+        "corpo.empresa_id",
+        "corpo.operation_id",
+        "corpo.produto_id",
+        "corpo.quantidade",
+        "corpo.tanque_cheio",
+        "corpo.tanque_id"
+      ],
+      "eventos": [
+        "abastecimento.confirmado"
+      ],
+      "tipos_aceitos": []
+    },
+    "abastecimento.consultar": {
+      "rota": "GET /patrimonio-abastecimentos",
+      "registrada": true,
+      "tipo": "leitura",
+      "guarda": [
+        "patrimonioAbastecimentos",
+        "ver"
+      ],
+      "exige": [
+        [
+          "PATRIMONIO_ABASTECIMENTOS",
+          "visualizar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "consulta.empresa_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "abastecimento.consumo.consultar": {
+      "rota": "GET /patrimonio-abastecimentos-consumo",
+      "registrada": true,
+      "tipo": "leitura",
+      "guarda": [
+        "patrimonioAbastecimentos",
+        "ver"
+      ],
+      "exige": [
+        [
+          "PATRIMONIO_ABASTECIMENTOS",
+          "visualizar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "consulta.bem_id",
+        "consulta.empresa_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "abastecimento.detalhar": {
+      "rota": "GET /patrimonio-abastecimentos/:id",
+      "registrada": true,
+      "tipo": "leitura",
+      "guarda": [
+        "patrimonioAbastecimentos",
+        "ver"
+      ],
+      "exige": [
+        [
+          "PATRIMONIO_ABASTECIMENTOS",
+          "visualizar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "caminho.id",
+        "consulta.empresa_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "abastecimento.opcoes_bens.consultar": {
+      "rota": "GET /patrimonio-abastecimentos-opcoes/bens",
+      "registrada": true,
+      "tipo": "leitura",
+      "guarda": [
+        "patrimonioAbastecimentos",
+        "ver"
+      ],
+      "exige": [
+        [
+          "PATRIMONIO_ABASTECIMENTOS",
+          "visualizar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "consulta.empresa_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "abastecimento.opcoes_locais.consultar": {
+      "rota": "GET /patrimonio-abastecimentos-opcoes/locais",
+      "registrada": true,
+      "tipo": "leitura",
+      "guarda": [
+        "patrimonioAbastecimentos",
+        "criar"
+      ],
+      "exige": [
+        [
+          "PATRIMONIO_ABASTECIMENTOS",
+          "novo"
+        ],
+        [
+          "PATRIMONIO_ABASTECIMENTOS",
+          "salvar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "consulta.empresa_id",
+        "consulta.produto_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "abastecimento.opcoes_produtos.consultar": {
+      "rota": "GET /patrimonio-abastecimentos-opcoes/produtos-do-bem",
+      "registrada": true,
+      "tipo": "leitura",
+      "guarda": [
+        "patrimonioAbastecimentos",
+        "ver"
+      ],
+      "exige": [
+        [
+          "PATRIMONIO_ABASTECIMENTOS",
+          "visualizar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "consulta.bem_id",
+        "consulta.empresa_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "abastecimento.opcoes_tanques.consultar": {
+      "rota": "GET /patrimonio-abastecimentos-opcoes/tanques",
+      "registrada": true,
+      "tipo": "leitura",
+      "guarda": [
+        "patrimonioAbastecimentos",
+        "ver"
+      ],
+      "exige": [
+        [
+          "PATRIMONIO_ABASTECIMENTOS",
+          "visualizar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "consulta.bem_id",
+        "consulta.empresa_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "abastecimento.previa": {
+      "rota": "POST /patrimonio-abastecimentos-previa",
+      "registrada": true,
+      "tipo": "previa",
+      "guarda": [
+        "patrimonioAbastecimentos",
+        "criar"
+      ],
+      "exige": [
+        [
+          "PATRIMONIO_ABASTECIMENTOS",
+          "novo"
+        ],
+        [
+          "PATRIMONIO_ABASTECIMENTOS",
+          "salvar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "corpo.bem_id",
+        "corpo.data_operacional",
+        "corpo.empresa_id",
+        "corpo.produto_id",
+        "corpo.quantidade",
+        "corpo.tanque_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "automacoes.alterar": {
+      "rota": "PATCH /automacoes/:id",
+      "registrada": true,
+      "tipo": "edicao",
+      "guarda": [
+        "automacoes",
+        "admin"
+      ],
+      "exige": [
+        [
+          "ADMIN",
+          "tenant"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "caminho.id",
+        "corpo.empresa_id",
+        "corpo.operation_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "automacoes.consultar": {
+      "rota": "GET /automacoes",
+      "registrada": true,
+      "tipo": "leitura",
+      "guarda": [
+        "automacoes",
+        "admin"
+      ],
+      "exige": [
+        [
+          "ADMIN",
+          "tenant"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "consulta.empresa_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "automacoes.criar": {
+      "rota": "POST /automacoes",
+      "registrada": true,
+      "tipo": "edicao",
+      "guarda": [
+        "automacoes",
+        "admin"
+      ],
+      "exige": [
+        [
+          "ADMIN",
+          "tenant"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "corpo.acao",
+        "corpo.empresa_id",
+        "corpo.gatilho",
+        "corpo.nome",
+        "corpo.operation_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "automacoes.excluir": {
+      "rota": "DELETE /automacoes/:id",
+      "registrada": true,
+      "tipo": "exclusao",
+      "guarda": [
+        "automacoes",
+        "admin"
+      ],
+      "exige": [
+        [
+          "ADMIN",
+          "tenant"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "caminho.id",
+        "corpo.empresa_id",
+        "corpo.operation_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "cadastros.atividade.confirmar": {
+      "rota": "POST /processos-area/avulsos",
+      "registrada": true,
+      "tipo": "confirmacao",
+      "guarda": [
+        "lancarAtividade",
+        "criar"
+      ],
+      "exige": [
+        [
+          "LANCAR_ATIVIDADE",
+          "novo"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "corpo.data",
+        "corpo.empresa_id",
+        "corpo.tipo_atividade_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "cadastros.bem.criar": {
+      "rota": "POST /bens-patrimoniais",
+      "registrada": true,
+      "tipo": "confirmacao",
+      "guarda": [
+        "patrimonioBens",
+        "criar"
+      ],
+      "exige": [
+        [
+          "PATRIMONIO_BENS",
+          "novo"
+        ],
+        [
+          "PATRIMONIO_BENS",
+          "salvar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "corpo.empresa_id",
+        "corpo.nome",
+        "corpo.tipo_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "cadastros.bem.tipos": {
+      "rota": "GET /bens-patrimoniais-opcoes/tipos",
+      "registrada": true,
+      "tipo": "leitura",
+      "guarda": [
+        "patrimonioBens",
+        "opcoesCatalogo"
+      ],
+      "exige": [
+        [
+          "PATRIMONIO_BENS",
+          "visualizar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "cadastros.categoria.criar": {
+      "rota": "POST /categorias",
+      "registrada": true,
+      "tipo": "confirmacao",
+      "guarda": [
+        "categoria",
+        "criar"
+      ],
+      "exige": [
+        [
+          "CATEGORIAS",
+          "novo"
+        ],
+        [
+          "CATEGORIAS",
+          "salvar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "corpo.nome"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "cadastros.leitura_cocho.confirmar": {
+      "rota": "POST /leituras-cocho",
+      "registrada": true,
+      "tipo": "confirmacao",
+      "guarda": [
+        "leituraCocho",
+        "criar"
+      ],
+      "exige": [
+        [
+          "MAPA",
+          "lancar_suplementacao"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "corpo.data_leitura",
+        "corpo.empresa_id",
+        "corpo.escore",
+        "corpo.ponto_suplementacao_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "cadastros.local_estoque.criar": {
+      "rota": "POST /locais-estoque",
+      "registrada": true,
+      "tipo": "confirmacao",
+      "guarda": [
+        "localEstoque",
+        "criar"
+      ],
+      "exige": [
+        [
+          "LOCAIS",
+          "novo"
+        ],
+        [
+          "LOCAIS",
+          "salvar"
+        ],
+        [
+          "MAPA_CADASTRO",
+          "novo"
+        ],
+        [
+          "MAPA_CADASTRO",
+          "salvar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "corpo.nome"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "cadastros.lote.criar": {
+      "rota": "POST /lotes",
+      "registrada": true,
+      "tipo": "confirmacao",
+      "guarda": [
+        "loteEntrada",
+        "criar"
+      ],
+      "exige": [
+        [
+          "LOTES",
+          "novo"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "corpo.empresa_id",
+        "corpo.tipo"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "cadastros.marca.criar": {
+      "rota": "POST /marcas",
+      "registrada": true,
+      "tipo": "confirmacao",
+      "guarda": [
+        "marca",
+        "criar"
+      ],
+      "exige": [
+        [
+          "MARCAS",
+          "novo"
+        ],
+        [
+          "MARCAS",
+          "salvar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "corpo.empresa_id",
+        "corpo.nome"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "cadastros.parceiro.criar": {
+      "rota": "POST /parceiros",
+      "registrada": true,
+      "tipo": "confirmacao",
+      "guarda": [
+        "parceiro",
+        "criar"
+      ],
+      "exige": [
+        [
+          "PARCEIROS",
+          "novo"
+        ],
+        [
+          "PARCEIROS",
+          "salvar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "corpo.empresa_id",
+        "corpo.nome",
+        "corpo.tipo_pessoa"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "cadastros.pasto.criar": {
+      "rota": "POST /areas-pastagem",
+      "registrada": true,
+      "tipo": "confirmacao",
+      "guarda": [
+        "areaPastagem",
+        "criar"
+      ],
+      "exige": [
+        [
+          "MAPA_CADASTRO",
+          "novo"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "corpo.empresa_id",
+        "corpo.nome",
+        "corpo.setor_id",
+        "corpo.tamanho_hectares"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "cadastros.produto.criar": {
+      "rota": "POST /produtos",
+      "registrada": true,
+      "tipo": "confirmacao",
+      "guarda": [
+        "produto",
+        "criar"
+      ],
+      "exige": [
+        [
+          "PRODUTOS",
+          "novo"
+        ],
+        [
+          "PRODUTOS",
+          "salvar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "corpo.empresa_id",
+        "corpo.nome_produto"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "cadastros.setor.criar": {
+      "rota": "POST /setores",
+      "registrada": true,
+      "tipo": "confirmacao",
+      "guarda": [
+        "setor",
+        "criar"
+      ],
+      "exige": [
+        [
+          "SETORES",
+          "novo"
+        ],
+        [
+          "SETORES",
+          "salvar"
+        ],
+        [
+          "LOTES",
+          "novo"
+        ],
+        [
+          "LOTES",
+          "editar"
+        ],
+        [
+          "LOTES",
+          "salvar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "corpo.empresa_id",
+        "corpo.nome",
+        "corpo.tipo"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "estoque.ajuste.confirmar": {
+      "rota": "POST /estoque/ajustes",
+      "registrada": true,
+      "tipo": "confirmacao",
+      "guarda": [
+        "estoque",
+        "ajuste"
+      ],
+      "exige": [
+        [
+          "ESTOQUE",
+          "ajuste"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "corpo.empresa_id",
+        "corpo.itens",
+        "corpo.operation_id"
+      ],
+      "eventos": [
+        "estoque.ajuste_confirmado"
+      ],
+      "tipos_aceitos": []
+    },
+    "estoque.ajuste.excluir": {
+      "rota": "POST /estoque/ajustes/:id/excluir",
+      "registrada": true,
+      "tipo": "exclusao",
+      "guarda": [
+        "estoque",
+        "ajuste"
+      ],
+      "exige": [
+        [
+          "ESTOQUE",
+          "ajuste"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "caminho.id",
+        "corpo.empresa_id",
+        "corpo.motivo",
+        "corpo.operation_id",
+        "corpo.versao"
+      ],
+      "eventos": [
+        "estoque.ajuste_excluido"
+      ],
+      "tipos_aceitos": []
+    },
+    "estoque.ajustes.consultar": {
+      "rota": "GET /estoque/ajustes",
+      "registrada": true,
+      "tipo": "leitura",
+      "guarda": [
+        "estoque",
+        "ver"
+      ],
+      "exige": [
+        [
+          "ESTOQUE",
+          "visualizar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "consulta.empresa_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "estoque.ajustes.detalhar": {
+      "rota": "GET /estoque/ajustes/:id",
+      "registrada": true,
+      "tipo": "leitura",
+      "guarda": [
+        "estoque",
+        "ver"
+      ],
+      "exige": [
+        [
+          "ESTOQUE",
+          "visualizar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "caminho.id",
+        "consulta.empresa_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "estoque.ajustes.saldo.consultar": {
+      "rota": "GET /estoque/ajustes/saldo",
+      "registrada": true,
+      "tipo": "leitura",
+      "guarda": [
+        "estoque",
+        "ajuste"
+      ],
+      "exige": [
+        [
+          "ESTOQUE",
+          "ajuste"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "consulta.empresa_id",
+        "consulta.local_estoque_id",
+        "consulta.produto_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "estoque.entrada.confirmar": {
+      "rota": "POST /estoque/entradas",
+      "registrada": true,
+      "tipo": "confirmacao",
+      "guarda": [
+        "estoque",
+        "entrada"
+      ],
+      "exige": [
+        [
+          "ESTOQUE",
+          "entrada"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "corpo.data_entrada",
+        "corpo.empresa_id",
+        "corpo.itens",
+        "corpo.motivo_id",
+        "corpo.operation_id"
+      ],
+      "eventos": [
+        "estoque.entrada_confirmada"
+      ],
+      "tipos_aceitos": []
+    },
+    "estoque.entrada.excluir": {
+      "rota": "POST /estoque/entradas/:id/excluir",
+      "registrada": true,
+      "tipo": "exclusao",
+      "guarda": [
+        "estoque",
+        "entrada"
+      ],
+      "exige": [
+        [
+          "ESTOQUE",
+          "entrada"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "caminho.id",
+        "corpo.empresa_id",
+        "corpo.motivo",
+        "corpo.operation_id",
+        "corpo.versao"
+      ],
+      "eventos": [
+        "estoque.entrada_excluida"
+      ],
+      "tipos_aceitos": []
+    },
+    "estoque.entradas.consultar": {
+      "rota": "GET /estoque/entradas",
+      "registrada": true,
+      "tipo": "leitura",
+      "guarda": [
+        "estoque",
+        "ver"
+      ],
+      "exige": [
+        [
+          "ESTOQUE",
+          "visualizar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "consulta.empresa_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "estoque.entradas.detalhar": {
+      "rota": "GET /estoque/entradas/:id",
+      "registrada": true,
+      "tipo": "leitura",
+      "guarda": [
+        "estoque",
+        "ver"
+      ],
+      "exige": [
+        [
+          "ESTOQUE",
+          "visualizar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "caminho.id",
+        "consulta.empresa_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "estoque.motivos_entrada.consultar": {
+      "rota": "GET /estoque/motivos-entrada",
+      "registrada": true,
+      "tipo": "leitura",
+      "guarda": [
+        "estoque",
+        "ver"
+      ],
+      "exige": [
+        [
+          "ESTOQUE",
+          "visualizar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "estoque.motivos_saida.consultar": {
+      "rota": "GET /estoque/motivos-saida",
+      "registrada": true,
+      "tipo": "leitura",
+      "guarda": [
+        "estoque",
+        "ver"
+      ],
+      "exige": [
+        [
+          "ESTOQUE",
+          "visualizar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "estoque.movimentos.consultar": {
+      "rota": "GET /estoque/movimentos",
+      "registrada": true,
+      "tipo": "leitura",
+      "guarda": [
+        "estoque",
+        "ver"
+      ],
+      "exige": [
+        [
+          "ESTOQUE",
+          "visualizar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "consulta.empresa_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "estoque.opcoes_fornecedores.consultar": {
+      "rota": "GET /estoque/entradas/opcoes/fornecedores",
+      "registrada": true,
+      "tipo": "leitura",
+      "guarda": [
+        "estoque",
+        "entrada"
+      ],
+      "exige": [
+        [
+          "ESTOQUE",
+          "entrada"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "consulta.empresa_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "estoque.opcoes_locais.consultar": {
+      "rota": "GET /estoque/entradas/opcoes/locais",
+      "registrada": true,
+      "tipo": "leitura",
+      "guarda": [
+        "estoque",
+        "formulario"
+      ],
+      "exige": [
+        [
+          "ESTOQUE",
+          "entrada"
+        ],
+        [
+          "ESTOQUE",
+          "saida"
+        ],
+        [
+          "ESTOQUE",
+          "ajuste"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "estoque.opcoes_produtos.consultar": {
+      "rota": "GET /estoque/entradas/opcoes/produtos",
+      "registrada": true,
+      "tipo": "leitura",
+      "guarda": [
+        "estoque",
+        "formulario"
+      ],
+      "exige": [
+        [
+          "ESTOQUE",
+          "entrada"
+        ],
+        [
+          "ESTOQUE",
+          "saida"
+        ],
+        [
+          "ESTOQUE",
+          "ajuste"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "consulta.empresa_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "estoque.reposicao.consultar": {
+      "rota": "GET /estoque/reposicao",
+      "registrada": true,
+      "tipo": "leitura",
+      "guarda": [
+        "estoque",
+        "ver"
+      ],
+      "exige": [
+        [
+          "ESTOQUE",
+          "visualizar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "consulta.empresa_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "estoque.saida.confirmar": {
+      "rota": "POST /estoque/saidas",
+      "registrada": true,
+      "tipo": "confirmacao",
+      "guarda": [
+        "estoque",
+        "saida"
+      ],
+      "exige": [
+        [
+          "ESTOQUE",
+          "saida"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "corpo.data_saida",
+        "corpo.empresa_id",
+        "corpo.itens",
+        "corpo.motivo_id",
+        "corpo.operation_id"
+      ],
+      "eventos": [
+        "estoque.saida_confirmada"
+      ],
+      "tipos_aceitos": []
+    },
+    "estoque.saida.excluir": {
+      "rota": "POST /estoque/saidas/:id/excluir",
+      "registrada": true,
+      "tipo": "exclusao",
+      "guarda": [
+        "estoque",
+        "saida"
+      ],
+      "exige": [
+        [
+          "ESTOQUE",
+          "saida"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "caminho.id",
+        "corpo.empresa_id",
+        "corpo.motivo",
+        "corpo.operation_id",
+        "corpo.versao"
+      ],
+      "eventos": [
+        "estoque.saida_excluida"
+      ],
+      "tipos_aceitos": []
+    },
+    "estoque.saidas.consultar": {
+      "rota": "GET /estoque/saidas",
+      "registrada": true,
+      "tipo": "leitura",
+      "guarda": [
+        "estoque",
+        "ver"
+      ],
+      "exige": [
+        [
+          "ESTOQUE",
+          "visualizar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "consulta.empresa_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "estoque.saidas.detalhar": {
+      "rota": "GET /estoque/saidas/:id",
+      "registrada": true,
+      "tipo": "leitura",
+      "guarda": [
+        "estoque",
+        "ver"
+      ],
+      "exige": [
+        [
+          "ESTOQUE",
+          "visualizar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "caminho.id",
+        "consulta.empresa_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "estoque.saldo.consultar": {
+      "rota": "GET /estoque/saldo",
+      "registrada": true,
+      "tipo": "leitura",
+      "guarda": [
+        "estoque",
+        "ver"
+      ],
+      "exige": [
+        [
+          "ESTOQUE",
+          "visualizar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "consulta.empresa_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "financeiro.cancelar": {
+      "rota": "POST /operacoes-financeiras/:id/cancelar",
+      "registrada": true,
+      "tipo": "cancelamento",
+      "guarda": [
+        "operacaoFinanceira",
+        "cancelar"
+      ],
+      "exige": [
+        [
+          "LANCAMENTOS_FINANCEIROS",
+          "cancelar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "caminho.id",
+        "corpo.empresa_id",
+        "corpo.motivo",
+        "corpo.operation_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "financeiro.confirmar": {
+      "rota": "POST /operacoes-financeiras/:id/confirmar",
+      "registrada": true,
+      "tipo": "confirmacao",
+      "guarda": [
+        "operacaoFinanceira",
+        "confirmar"
+      ],
+      "exige": [
+        [
+          "LANCAMENTOS_FINANCEIROS",
+          "confirmar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "caminho.id",
+        "corpo.empresa_id",
+        "corpo.operation_id",
+        "corpo.versao"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "financeiro.consultar": {
+      "rota": "GET /operacoes-financeiras",
+      "registrada": true,
+      "tipo": "leitura",
+      "guarda": [
+        "operacaoFinanceira",
+        "ver"
+      ],
+      "exige": [
+        [
+          "LANCAMENTOS_FINANCEIROS",
+          "visualizar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "consulta.empresa_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "financeiro.criar": {
+      "rota": "POST /operacoes-financeiras",
+      "registrada": true,
+      "tipo": "edicao",
+      "guarda": [
+        "operacaoFinanceira",
+        "criar"
+      ],
+      "exige": [
+        [
+          "LANCAMENTOS_FINANCEIROS",
+          "novo"
+        ],
+        [
+          "LANCAMENTOS_FINANCEIROS",
+          "salvar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "corpo.condicao",
+        "corpo.conteudo",
+        "corpo.data_emissao",
+        "corpo.direcao",
+        "corpo.empresa_id",
+        "corpo.operation_id",
+        "corpo.parceiro_id",
+        "corpo.parcelas",
+        "corpo.rateio_modo"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "financeiro.detalhar": {
+      "rota": "GET /operacoes-financeiras/:id",
+      "registrada": true,
+      "tipo": "leitura",
+      "guarda": [
+        "operacaoFinanceira",
+        "ver"
+      ],
+      "exige": [
+        [
+          "LANCAMENTOS_FINANCEIROS",
+          "visualizar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "caminho.id",
+        "consulta.empresa_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "financeiro.estornar_liquidacao": {
+      "rota": "POST /liquidacoes-financeiras/:id/estorno",
+      "registrada": true,
+      "tipo": "cancelamento",
+      "guarda": [
+        "operacaoFinanceira",
+        "estornarLiquidacao"
+      ],
+      "exige": [
+        [
+          "LANCAMENTOS_FINANCEIROS",
+          "estornar_liquidacao"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "caminho.id",
+        "corpo.empresa_id",
+        "corpo.motivo",
+        "corpo.operation_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "financeiro.liquidar": {
+      "rota": "POST /titulos-financeiros/:id/liquidacoes",
+      "registrada": true,
+      "tipo": "confirmacao",
+      "guarda": [
+        "operacaoFinanceira",
+        "liquidar"
+      ],
+      "exige": [
+        [
+          "LANCAMENTOS_FINANCEIROS",
+          "liquidar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "caminho.id",
+        "corpo.data",
+        "corpo.empresa_id",
+        "corpo.metodo",
+        "corpo.operation_id",
+        "corpo.valor"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "financeiro.opcoes_centros_custo.consultar": {
+      "rota": "GET /operacoes-financeiras-opcoes/centros-custo",
+      "registrada": true,
+      "tipo": "leitura",
+      "guarda": [
+        "operacaoFinanceira",
+        "ver"
+      ],
+      "exige": [
+        [
+          "LANCAMENTOS_FINANCEIROS",
+          "visualizar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "consulta.empresa_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "financeiro.opcoes_centros_resultado.consultar": {
+      "rota": "GET /operacoes-financeiras-opcoes/centros-resultado",
+      "registrada": true,
+      "tipo": "leitura",
+      "guarda": [
+        "operacaoFinanceira",
+        "ver"
+      ],
+      "exige": [
+        [
+          "LANCAMENTOS_FINANCEIROS",
+          "visualizar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "consulta.empresa_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "financeiro.opcoes_locais.consultar": {
+      "rota": "GET /operacoes-financeiras-opcoes/locais",
+      "registrada": true,
+      "tipo": "leitura",
+      "guarda": [
+        "operacaoFinanceira",
+        "ver"
+      ],
+      "exige": [
+        [
+          "LANCAMENTOS_FINANCEIROS",
+          "visualizar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "financeiro.opcoes_naturezas.consultar": {
+      "rota": "GET /operacoes-financeiras-opcoes/naturezas",
+      "registrada": true,
+      "tipo": "leitura",
+      "guarda": [
+        "operacaoFinanceira",
+        "ver"
+      ],
+      "exige": [
+        [
+          "LANCAMENTOS_FINANCEIROS",
+          "visualizar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "consulta.empresa_id",
+        "consulta.tipo"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "financeiro.opcoes_parceiros.consultar": {
+      "rota": "GET /operacoes-financeiras-opcoes/parceiros",
+      "registrada": true,
+      "tipo": "leitura",
+      "guarda": [
+        "operacaoFinanceira",
+        "ver"
+      ],
+      "exige": [
+        [
+          "LANCAMENTOS_FINANCEIROS",
+          "visualizar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "consulta.direcao",
+        "consulta.empresa_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "financeiro.opcoes_produtos.consultar": {
+      "rota": "GET /operacoes-financeiras-opcoes/produtos",
+      "registrada": true,
+      "tipo": "leitura",
+      "guarda": [
+        "operacaoFinanceira",
+        "ver"
+      ],
+      "exige": [
+        [
+          "LANCAMENTOS_FINANCEIROS",
+          "visualizar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "consulta.empresa_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "financeiro.previa": {
+      "rota": "POST /operacoes-financeiras/:id/previa",
+      "registrada": true,
+      "tipo": "previa",
+      "guarda": [
+        "operacaoFinanceira",
+        "ver"
+      ],
+      "exige": [
+        [
+          "LANCAMENTOS_FINANCEIROS",
+          "visualizar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "caminho.id",
+        "corpo.empresa_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "rebanho.abate.confirmar": {
+      "rota": "POST /movimentacoes-mapa/comandos/baixa-rebanho",
+      "registrada": true,
+      "tipo": "confirmacao",
+      "guarda": [
+        "rebanhoComandos",
+        "baixar"
+      ],
+      "exige": [
+        [
+          "MAPA",
+          "registrar_abate"
+        ]
+      ],
+      "discriminador": {
+        "tipo": "Abate"
+      },
+      "obrigatorios": [
+        "corpo.area_id",
+        "corpo.data_movimentacao",
+        "corpo.empresa_id",
+        "corpo.linhas",
+        "corpo.operation_id",
+        "corpo.tipo"
+      ],
+      "eventos": [],
+      "tipos_aceitos": [
+        "tipo=Abate",
+        "tipo=Morte"
+      ]
+    },
+    "rebanho.morte.confirmar": {
+      "rota": "POST /movimentacoes-mapa/comandos/baixa-rebanho",
+      "registrada": true,
+      "tipo": "confirmacao",
+      "guarda": [
+        "rebanhoComandos",
+        "baixar"
+      ],
+      "exige": [
+        [
+          "MAPA",
+          "registrar_morte"
+        ]
+      ],
+      "discriminador": {
+        "tipo": "Morte"
+      },
+      "obrigatorios": [
+        "corpo.area_id",
+        "corpo.data_movimentacao",
+        "corpo.empresa_id",
+        "corpo.linhas",
+        "corpo.operation_id",
+        "corpo.tipo"
+      ],
+      "eventos": [],
+      "tipos_aceitos": [
+        "tipo=Abate",
+        "tipo=Morte"
+      ]
+    },
+    "rebanho.mudanca_categoria.confirmar": {
+      "rota": "POST /movimentacoes-mapa/comandos/manejo-rebanho",
+      "registrada": true,
+      "tipo": "confirmacao",
+      "guarda": [
+        "rebanhoComandos",
+        "manejar"
+      ],
+      "exige": [
+        [
+          "MAPA",
+          "mudar_categoria_lotes"
+        ]
+      ],
+      "discriminador": {
+        "tipo": "Mudança de Categoria"
+      },
+      "obrigatorios": [
+        "corpo.area_id",
+        "corpo.data_movimentacao",
+        "corpo.empresa_id",
+        "corpo.linhas",
+        "corpo.operation_id",
+        "corpo.tipo"
+      ],
+      "eventos": [],
+      "tipos_aceitos": [
+        "tipo=Mudança de Categoria",
+        "tipo=Nascimento",
+        "tipo=Pesagem"
+      ]
+    },
+    "rebanho.nascimento.confirmar": {
+      "rota": "POST /movimentacoes-mapa/comandos/manejo-rebanho",
+      "registrada": true,
+      "tipo": "confirmacao",
+      "guarda": [
+        "rebanhoComandos",
+        "manejar"
+      ],
+      "exige": [
+        [
+          "MAPA",
+          "registrar_nascimento"
+        ]
+      ],
+      "discriminador": {
+        "tipo": "Nascimento"
+      },
+      "obrigatorios": [
+        "corpo.area_id",
+        "corpo.data_movimentacao",
+        "corpo.empresa_id",
+        "corpo.linhas",
+        "corpo.operation_id",
+        "corpo.tipo"
+      ],
+      "eventos": [],
+      "tipos_aceitos": [
+        "tipo=Mudança de Categoria",
+        "tipo=Nascimento",
+        "tipo=Pesagem"
+      ]
+    },
+    "rebanho.pesagem.confirmar": {
+      "rota": "POST /movimentacoes-mapa/comandos/manejo-rebanho",
+      "registrada": true,
+      "tipo": "confirmacao",
+      "guarda": [
+        "rebanhoComandos",
+        "manejar"
+      ],
+      "exige": [
+        [
+          "MAPA",
+          "pesar_lotes"
+        ]
+      ],
+      "discriminador": {
+        "tipo": "Pesagem"
+      },
+      "obrigatorios": [
+        "corpo.area_id",
+        "corpo.data_movimentacao",
+        "corpo.empresa_id",
+        "corpo.linhas",
+        "corpo.operation_id",
+        "corpo.tipo"
+      ],
+      "eventos": [],
+      "tipos_aceitos": [
+        "tipo=Mudança de Categoria",
+        "tipo=Nascimento",
+        "tipo=Pesagem"
+      ]
+    },
+    "rebanho.transferencia.confirmar": {
+      "rota": "POST /rebanho/comandos/transferencia",
+      "registrada": true,
+      "tipo": "confirmacao",
+      "guarda": [
+        "rebanhoComandos",
+        "transferir"
+      ],
+      "exige": [
+        [
+          "MAPA",
+          "mover_lotes"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "corpo.area_destino_id",
+        "corpo.data_movimentacao",
+        "corpo.empresa_id",
+        "corpo.itens",
+        "corpo.operation_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    }
+  }
+}
