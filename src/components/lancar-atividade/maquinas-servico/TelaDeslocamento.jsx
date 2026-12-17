@@ -6,7 +6,7 @@ import CampoEscolha from "@/components/lancar-atividade/CampoEscolha";
 import { diaBr } from "@/components/lancar-atividade/regrasDaTela";
 import { Dado } from "@/components/lancar-atividade/TelasDosItens";
 import { CampoTexto, ResumoDoServico } from "./pecas";
-import { horaAgora, minutosEntre, tempoBr } from "./regrasDoServico";
+import { horaAgora, minutosEntre, tempoBr, TEXTO_SEM_FUNCIONARIO } from "./regrasDoServico";
 
 /**
  * O deslocamento da máquina do serviço (artefato: Qve), um registro próprio do diário: "Abrir deslocamento" (data,
@@ -70,6 +70,7 @@ export default function TelaDeslocamento({ item, aberto, op, sub, hoje, enviando
                 vazio="Escolher quem vai"
                 erro={erros.includes("operador_id")}
                 testId="desloc-operador"
+                textoVazio={TEXTO_SEM_FUNCIONARIO}
                 dica="Pesquisar pessoa…"
               />
             </Cartao>

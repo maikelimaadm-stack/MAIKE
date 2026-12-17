@@ -7,7 +7,7 @@ import CampoEscolha from "@/components/lancar-atividade/CampoEscolha";
 import { CampoNumero, LinhaDaChave } from "@/components/lancar-atividade/TelasDosItens";
 import { numeroBr, numeroNoCampo } from "@/components/lancar-atividade/regrasDaTela";
 import { CampoTexto } from "./pecas";
-import { numeroDe, textosDoMedidorDaMaquina } from "./regrasDoServico";
+import { numeroDe, textosDoMedidorDaMaquina, TEXTO_SEM_FUNCIONARIO } from "./regrasDoServico";
 
 /**
  * "Lançar o dia" da máquina do serviço (artefato: Wve): a data, o operador, o medidor (opcional: a leitura inicial
@@ -84,6 +84,7 @@ export default function TelaLancarDia({ item, ultimoFinal, falta, op, cadastro, 
             vazio="Escolher quem operou"
             erro={erros.includes("operador_id")}
             testId="dia-operador"
+            textoVazio={TEXTO_SEM_FUNCIONARIO}
             dica="Pesquisar pessoa…"
           />
         </Cartao>

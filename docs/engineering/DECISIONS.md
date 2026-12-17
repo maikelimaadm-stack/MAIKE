@@ -15594,4 +15594,18 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R13:** nenhum nome de outro aplicativo. **R14/R15/R16:** o mesmo desenho no site, no Android e no iPhone, pelos helpers de `src/lib/nativo/*`. **R17:** ícones só de `iconesDoSistema.js`. No app do iPhone as telas vêm dentro do app: aparecem lá com um build novo.
 - **Testes:** novos `lancarAtividadeMaquinasDoServico`, `maquinasServicoPorta`, `maquinasServicoTelas`, `atividadesDoPastoServicos`, `atividadesDoPastoPainel`; atualizados para o desenho novo `atividadesModeloBase1`, `lancarAtividadeVisualD540`, `atividadesSemAreasVisualD561`, `apple567PlanejamentoTela`, `apple568Planejamento`, `mapaFocoBarraV12`, `processosArea`. Nenhum teste apagado ou pulado.
 
-<!-- Próxima decisão: D-PROD-615 -->
+## D-PROD-615 — Máquinas do serviço: operador só funcionário e conclusão com o usuário da sessão
+
+**Data:** 2026-12-17 · **Tipo:** só tela (front) e porta, sem migração e sem rota nova · **Base:** D-PROD-608, D-PROD-614
+
+> **Numeração:** a `main` (`38480c2`) indica `Próxima decisão: D-PROD-615`, que é esta. O marcador passa a D-PROD-616.
+
+- **Contexto:** em produção, "Adicionar máquina" voltava 422 (`operador_inexistente`) e nada era gravado. A lista do responsável oferecia "Você" (`usuario:<id>`), mas o servidor (D-PROD-608) só aceita como operador um parceiro com o papel Funcionário, ativo e da mesma empresa (`operador_id` NOT NULL com FK para `Fornecedor`). Uma fazenda sem funcionário cadastrado só via "Você" e não conseguia lançar. Na conclusão do serviço, `por_id` ia como `usuario:<id>`, que o servidor recusaria como `por_divergente`.
+- **Decisão:**
+  - A lista do operador (adicionar máquina, dia, deslocamento, abastecimento) mostra só funcionários. Sem nenhum, mostra "Nenhum funcionário nesta fazenda. Cadastre em Parceiros com o papel Funcionário." (`TEXTO_SEM_FUNCIONARIO`), e "Adicionar máquina" mostra o mesmo aviso.
+  - "Concluir serviço": "Concluído por" oferece só o usuário logado. A porta tira o prefixo `usuario:` e manda o id puro em `por_id`; vazio, não manda `por_id` (o servidor usa a sessão).
+  - Aceitar o usuário logado como operador exige migração (coluna e FK) e fica para quando o dono pedir.
+- **R13/R14/R15/R16/R17:** sem nome de outro aplicativo; o mesmo no site, no Android e no iPhone; no app do iPhone aparece com um build novo.
+- **Testes:** novo `maquinasServicoOperadorFuncionario`. Nenhum teste apagado ou pulado.
+
+<!-- Próxima decisão: D-PROD-616 -->

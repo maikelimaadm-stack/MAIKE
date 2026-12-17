@@ -75,12 +75,13 @@ export const textosDoMedidorDaMaquina = (cadastro) => textosDoMedidor(cadastro?.
  */
 
 /**
- * As opções das telas: as máquinas (com o tipo do medidor), os implementos (o primeiro é "NENHUM") e as pessoas (você,
- * como `usuario:<id>`, e os funcionários).
- * @param {{ maquinas?: any[], implementos?: any[], funcionarios?: any[] }} dados @param {any} usuario
+ * As opções das telas: as máquinas (com o tipo do medidor), os implementos (o primeiro é "NENHUM") e as pessoas (só os
+ * funcionários do cadastro: o servidor grava o operador como um parceiro com o papel Funcionário e recusa o usuário da
+ * sessão, D-PROD-615).
+ * @param {{ maquinas?: any[], implementos?: any[], funcionarios?: any[] }} dados @param {any} [_usuario]
  * @returns {OpcoesDoServico}
  */
-export const opcoesDoServico = (dados, usuario) => ({
+export const opcoesDoServico = (dados, _usuario) => ({
   maquinas: (dados?.maquinas ?? []).map((m) => ({
     id: String(m.id),
     rotulo: `${m.codigo_frota ? `${m.codigo_frota} · ` : ""}${String(m.nome || "").toUpperCase()}`,
@@ -94,15 +95,15 @@ export const opcoesDoServico = (dados, usuario) => ({
       detalhe: m.codigo_frota ? `Implemento · ${m.codigo_frota}` : "Implemento",
     })),
   ],
-  pessoas: [
-    ...(usuario?.id ? [{ id: `usuario:${usuario.id}`, rotulo: String(usuario.nome || "").toUpperCase(), detalhe: "Você" }] : []),
-    ...(dados?.funcionarios ?? []).map((f) => ({
-      id: String(f.id),
-      rotulo: String(f.nome || "").toUpperCase(),
-      detalhe: f.funcao || f.cargo || "Funcionário",
-    })),
-  ],
+  pessoas: (dados?.funcionarios ?? []).map((f) => ({
+    id: String(f.id),
+    rotulo: String(f.nome || "").toUpperCase(),
+    detalhe: f.funcao || f.cargo || "Funcionário",
+  })),
 });
+
+/** O que a lista do responsável mostra quando a fazenda não tem funcionário (o operador tem de ser um). */
+export const TEXTO_SEM_FUNCIONARIO = "Nenhum funcionário nesta fazenda. Cadastre em Parceiros com o papel Funcionário.";
 
 /**
  * Os nomes da máquina do serviço e do implemento dela (pelas opções; sem achar, o nome gravado).

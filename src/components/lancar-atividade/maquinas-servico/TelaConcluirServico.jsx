@@ -21,7 +21,9 @@ import { ResumoDoServico, rodapeDeGravar } from "./pecas";
  *   onVoltar: () => void }} props
  */
 export default function TelaConcluirServico({ servico, op, usuario, sub, hoje, enviando, erro, onGravar, onVoltar }) {
+  // Quem conclui é sempre o usuário logado (o servidor grava `por_id` = a sessão e recusa outro): a lista só tem ele.
   const voce = usuario?.id ? `usuario:${usuario.id}` : "";
+  const quem = voce ? [{ id: voce, rotulo: String(usuario?.nome || "").toUpperCase(), detalhe: "Você" }] : [];
   const [form, setForm] = useState({ data: hoje || "", por_id: voce, por_nome: String(usuario?.nome || "").toUpperCase(), observacao: "" });
   const [semResponsavel, setSemResponsavel] = useState(false);
   const mudar = (/** @type {Partial<typeof form>} */ m) => setForm((f) => ({ ...f, ...m }));
@@ -48,8 +50,8 @@ export default function TelaConcluirServico({ servico, op, usuario, sub, hoje, e
             rotulo="Responsável"
             obrigatorio
             valor={form.por_id}
-            opcoes={op.pessoas}
-            onEscolher={(v) => mudar({ por_id: v, por_nome: op.pessoas.find((p) => p.id === v)?.rotulo || "" })}
+            opcoes={quem}
+            onEscolher={(v) => mudar({ por_id: v, por_nome: quem.find((p) => p.id === v)?.rotulo || "" })}
             vazio="Escolher"
             erro={semResponsavel}
             testId="concluir-por"
