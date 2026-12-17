@@ -54,7 +54,7 @@ describe('PostgreSQL', () => {
     const hash = (await prisma().usuario.findUnique({ where: { id: adm.usuario.id } })).senha_hash;
     const login = `op-${randomUUID().slice(0, 8)}`;
     const op = await prisma().usuario.create({ data: { cliente_id: c, nome: 'Op', login, senha_hash: hash, papel_tenant: 'usuario' } });
-    await prisma().permissao.create({ data: { cliente_id: c, user_email: login, user_nome: 'Op', modulos_permitidos: ['suporte-mapa'], permissoes_telas: [] } });
+    await prisma().permissao.create({ data: { cliente_id: c, user_email: login, user_nome: 'Op', modulos_permitidos: ['suporte-mapa', 'mak-ia'], permissoes_telas: [{ tela_id: 'mak-ia-chat', visualizar: true }] } });
     const tokenOp = (await autenticarNoApp(app, { login, senha: adm.credenciais.senha })).corpo.token;
     const criar = async (corpo) => {
       const r = await chamar('POST', '/conhecimento', token, corpo);
@@ -155,5 +155,29 @@ describe('PostgreSQL', () => {
     respostas.splice(0, respostas.length, { stop_reason: 'end_turn', content: [{ type: 'text', text: 'ok' }] });
     assert.equal((await chamar('POST', '/assistente/perguntar', x.token, { empresa_id: x.e.id, pergunta: 'oi' })).statusCode, 200);
     assert.doesNotMatch(pedidos[0].messages[0].content, /anotacoes_da_pessoa/);
+  });
+
+  test('D-PROD-595: chat do MAK IA é permissão; sem a concessão, 403 no chat e nas anotações', async () => {
+    const x = await cenario();
+    const hash = (await prisma().usuario.findUnique({ where: { id: x.adm.usuario.id } })).senha_hash;
+    const login = `sem-${randomUUID().slice(0, 8)}`;
+    await prisma().usuario.create({ data: { cliente_id: x.c, nome: 'Sem chat', login, senha_hash: hash, papel_tenant: 'usuario' } });
+    await prisma().permissao.create({ data: { cliente_id: x.c, user_email: login, user_nome: 'Sem chat', modulos_permitidos: ['suporte-mapa', 'mak-ia'], permissoes_telas: [{ tela_id: 'mak-ia-chat', visualizar: false }] } });
+    const tokenSem = (await autenticarNoApp(app, { login, senha: x.adm.credenciais.senha })).corpo.token;
+    const pedidos = [];
+    definirFabricaClienteAssistente(() => ({ beta: { messages: { create: async (p) => { pedidos.push(p); return { stop_reason: 'end_turn', content: [{ type: 'text', text: 'ok' }] }; } } } }));
+    for (const [m, u, corpo] of [
+      ['POST', '/assistente/perguntar', { empresa_id: x.e.id, pergunta: 'oi' }],
+      ['POST', '/assistente/perguntar/stream', { empresa_id: x.e.id, pergunta: 'oi' }],
+      ['GET', '/assistente/memoria'],
+      ['POST', '/assistente/memoria', { texto: 'nota' }],
+    ]) {
+      const r = await chamar(m, u, tokenSem, corpo);
+      assert.equal(r.statusCode, 403, `${m} ${u}: ${r.body}`);
+      assert.equal(r.json().code, 'ACAO_NAO_PERMITIDA');
+    }
+    assert.equal(pedidos.length, 0, 'negado antes de chamar a IA paga');
+    assert.equal((await chamar('POST', '/assistente/perguntar', x.token, { empresa_id: x.e.id, pergunta: 'oi' })).statusCode, 200, 'administrador passa');
+    assert.equal((await chamar('POST', '/assistente/perguntar', x.tokenOp, { empresa_id: x.e.id, pergunta: 'oi' })).statusCode, 200, 'com a concessão passa');
   });
 });

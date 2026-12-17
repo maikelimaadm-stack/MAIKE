@@ -67,6 +67,10 @@ export const TELAS = Object.freeze({
   // D-PROD-383: os tipos de atividade, as atividades e os serviços saíram; o grupo ficou só para as tarefas.
   GRUPOS_ATIVIDADE: Object.freeze({ modulo: 'suporte-mapa', tela: 'sup-grupos-atividades' }),
   EMPRESA: Object.freeze({ modulo: 'administracao', tela: 'adm-empresa' }),
+  // D-PROD-595 — chat do MAK IA: permissão sem tela no menu (módulo `mak-ia`, linha `mak-ia-chat` em
+  // `permissoes_telas`, só `visualizar` = usar o chat). Sem concessão automática: só o administrador real e
+  // `is_admin` usam até o administrador liberar o perfil. Mesmo id no navegador (`PERMISSAO_CHAT_MAK_IA`).
+  MAK_IA_CHAT: Object.freeze({ modulo: 'mak-ia', tela: 'mak-ia-chat' }),
   // D-PROD-146 — Gestão Rural (cadastros; sem financeiro transacional). Nenhuma
   // concessão automática: sem linha de Permissão, só admin real e is_admin.
   PARCEIROS: Object.freeze({ modulo: 'gestao-rural', tela: 'ges-parceiros' }),

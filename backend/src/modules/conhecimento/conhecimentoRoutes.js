@@ -11,7 +11,7 @@
  *  DELETE /assistente/memoria/:id                              apaga uma anotação da própria pessoa
  */
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
-import { apenasAdminTenant } from '../../shared/auth/autorizacaoTela.js';
+import { TELAS, apenasAdminTenant, porTela } from '../../shared/auth/autorizacaoTela.js';
 import { MAX_MEMORIA, MAX_TEXTO, MAX_TITULO, TIPOS, alterarDocumento, criarDocumento, criarMemoria, excluirDocumento, excluirMemoria, lerDocumento, listarDocumentos, listarMemorias } from './conhecimentoService.js';
 
 const ID = { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' };
@@ -29,6 +29,8 @@ const SO_EMPRESA = { type: 'object', required: ['empresa_id'], additionalPropert
 export const registrarConhecimentoRoutes = async (app) => {
   const admin = { onRequest: [app.autenticar], preHandler: [apenasAdminTenant()] };
   const logado = { onRequest: [app.autenticar] };
+  // D-PROD-595: as anotações são do chat do MAK IA; seguem a mesma permissão (`mak-ia-chat`).
+  const chat = { onRequest: [app.autenticar], preHandler: [porTela(TELAS.MAK_IA_CHAT, 'visualizar')] };
 
   app.get('/conhecimento', {
     ...logado,
@@ -61,20 +63,20 @@ export const registrarConhecimentoRoutes = async (app) => {
   app.delete('/conhecimento/:id', { ...admin, schema: { params: COM_ID } }, async (request) =>
     excluirDocumento(request.contexto, /** @type {any} */ (request.params).id));
 
-  app.get('/assistente/memoria', logado, async (request) => {
+  app.get('/assistente/memoria', chat, async (request) => {
     exigirAuthContext(request.contexto.auth);
     return listarMemorias(request.contexto);
   });
 
   app.post('/assistente/memoria', {
-    ...logado,
+    ...chat,
     schema: { body: { type: 'object', required: ['texto'], additionalProperties: false, properties: { texto: { type: 'string', minLength: 1, maxLength: MAX_MEMORIA, pattern: '\\S' } } } },
   }, async (request, reply) => {
     exigirAuthContext(request.contexto.auth);
     return reply.code(201).send(await criarMemoria(request.contexto, /** @type {any} */ (request.body)));
   });
 
-  app.delete('/assistente/memoria/:id', { ...logado, schema: { params: COM_ID } }, async (request) => {
+  app.delete('/assistente/memoria/:id', { ...chat, schema: { params: COM_ID } }, async (request) => {
     exigirAuthContext(request.contexto.auth);
     return excluirMemoria(request.contexto, /** @type {any} */ (request.params).id);
   });

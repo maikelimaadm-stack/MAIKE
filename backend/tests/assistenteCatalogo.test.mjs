@@ -152,7 +152,7 @@ describe('assistente religado no catálogo (D-PROD-589)', () => {
     const hash = (await prisma().usuario.findUnique({ where: { id: x.adm.usuario.id } })).senha_hash;
     const login = `op-${randomUUID().slice(0, 8)}`;
     await prisma().usuario.create({ data: { cliente_id: x.c, nome: 'Op', login, senha_hash: hash, papel_tenant: 'usuario' } });
-    await prisma().permissao.create({ data: { cliente_id: x.c, user_email: login, user_nome: 'Op', modulos_permitidos: ['suporte-mapa'], permissoes_telas: [] } });
+    await prisma().permissao.create({ data: { cliente_id: x.c, user_email: login, user_nome: 'Op', modulos_permitidos: ['suporte-mapa', 'mak-ia'], permissoes_telas: [{ tela_id: 'mak-ia-chat', visualizar: true }] } });
     const { corpo } = await autenticarNoApp(app, { login, senha: x.adm.credenciais.senha });
     const pedidos = roteiro([usar('consultar_sistema', { operacao: 'estoque.saldo.consultar' }), usar('catalogo_do_sistema', {}), final('ok')]);
     assert.equal((await perguntar(x, corpo.token)).statusCode, 200);
