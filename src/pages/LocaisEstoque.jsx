@@ -45,6 +45,7 @@ export default function LocaisEstoque() {
     storageKey: LOCAIS_STORAGE_KEY,
     columnIds: LOCAIS_ESTOQUE_COLUNAS.map((c) => c.id),
     queryKey: ["locais_estoque", "page"],
+    offlineEntity: "LocalEstoque",
     fetchPage: fetchLocaisPage,
     duplicateLabelField: "nome",
     searchPlaceholder: "Buscar locais…",
@@ -72,7 +73,7 @@ export default function LocaisEstoque() {
   useEffect(() => {
     const numerar = async () => {
       const { numerados } = await numerarLocaisSemNumero(controller.visibleRows);
-      if (numerados.length) queryClient.invalidateQueries({ queryKey: ["locais_estoque"] });
+      if (numerados?.length) queryClient.invalidateQueries({ queryKey: ["locais_estoque"] });
     };
     if (!controller.isLoading && controller.visibleRows.length > 0) numerar();
   }, [controller.visibleRows, controller.isLoading, queryClient]);

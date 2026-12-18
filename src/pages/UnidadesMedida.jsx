@@ -45,6 +45,7 @@ export default function UnidadesMedida() {
     storageKey: UNIDADES_STORAGE_KEY,
     columnIds: UNIDADES_COLUNAS.map((c) => c.id),
     queryKey: ["unidades_medida", "page"],
+    offlineEntity: "UnidadeMedida",
     fetchPage: fetchUnidadesPage,
     duplicateLabelField: "descricao",
     searchPlaceholder: "Buscar unidades…",
