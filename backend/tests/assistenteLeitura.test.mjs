@@ -148,7 +148,9 @@ describe('assistente só de leitura (D-PROD-230)', () => {
     // O texto de nenhum pedido contém dados do tenant B.
     assert.doesNotMatch(JSON.stringify(pedidos), /PASTO DO B/);
     // A pergunta leva o dia da fazenda; modelo, ferramentas e fallback estão no pedido.
-    assert.match(pedidos[0].messages.at(-1).content, /^Hoje é 2027-06-15\./);
+    assert.match(pedidos[0].messages.at(-1).content, /Hoje é 2027-06-15\./);
+    // D-PROD-622: a consulta leva o resumo da fazenda pronto, só com o que é do tenant A.
+    assert.match(pedidos[0].messages.at(-1).content, /^<resumo_da_fazenda data="2027-06-15">[\s\S]*Pronto 1: PASTO DO A[\s\S]*<\/resumo_da_fazenda>/);
     // D-PROD-618: consulta vai no modelo médio.
     assert.equal(pedidos[0].model, 'claude-sonnet-5-5');
     assert.equal(pedidos[0].fallbacks, 'default');

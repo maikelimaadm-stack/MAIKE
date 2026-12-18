@@ -15696,4 +15696,20 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R13/R14/R15:** sem nome de outro aplicativo; só servidor, vale igual no site, no Android e no iPhone sem build novo.
 - **Testes:** `assistenteInstrucaoRebanho` (unidade: as regras de cada módulo saíram do prompt fixo, qual instrução vai em cada pergunta, a ordem fixa e o ponto de cache no último bloco). Nenhum teste apagado; o caso "lança a saída de sal leva a instrução do rebanho" mudou de propósito para levar a do estoque.
 
-<!-- Próxima decisão: D-PROD-622 -->
+## D-PROD-622 — MAK IA: resumo da fazenda pronto na conversa e na consulta
+
+**Data:** 2026-12-18 · **Tipo:** só servidor, sem migração e sem rota nova · **Base:** D-PROD-617, D-PROD-621
+
+> **Numeração:** a `main` indica `Próxima decisão: D-PROD-622`, que é esta. O marcador passa a D-PROD-623.
+
+- **Contexto:** etapa 6 do plano do MAK IA. "Bom dia", "como está a fazenda?" e perguntas simples faziam a IA chamar 3 ou 4 ferramentas, uma de cada vez, antes de responder. O plano previa uma tabela de resumo com migração; ficou sem tabela, porque o resumo sai das mesmas consultas que a IA já faz e não precisa ser guardado no banco.
+- **Decisão:**
+  1. `assistenteResumo.js` monta no servidor, em paralelo, `resumo_rebanho`, `listar_pastos`, a reposição do estoque (`so_pedindo`) e os 3 avisos mais novos, cada um com prazo de 2,5 s; o que falha, passa do prazo ou não é permitido à pessoa fica de fora. O texto vai antes da pergunta, em `<resumo_da_fazenda data="…">`, com os nomes limpos.
+  2. Vai só nos pedidos de conversa, consulta e análise (`TIPOS_COM_RESUMO`); lançamento não leva. Roda junto com as outras leituras do início do pedido, então não soma tempo.
+  3. Fica guardado na memória da instância por 3 minutos, por cliente, usuário e fazenda (até 500 chaves). Testes com IA falsa montam sempre.
+  4. O `PROMPT_SISTEMA` manda usar o resumo no "resumo do dia" e só consultar o que faltar; detalhe (lote, pasto, produto) continua pedindo consulta.
+- **Sem migração:** nada no banco muda, então não precisa de GO do proprietário.
+- **R13/R14/R15:** sem nome de outro aplicativo; só servidor, vale igual no site, no Android e no iPhone sem build novo.
+- **Testes:** `assistenteResumo` (unidade: formato, consulta recusada ou lenta fora, guarda de 3 minutos por pessoa, em quais pedidos vai); `assistenteLeitura` prova que o resumo chega na consulta. Nenhum teste apagado; a âncora `^Hoje é` virou `Hoje é` porque o resumo vem antes.
+
+<!-- Próxima decisão: D-PROD-623 -->
