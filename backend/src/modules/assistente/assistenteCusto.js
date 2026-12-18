@@ -139,7 +139,7 @@ export const conferirLimites = async (contexto) => {
  * Grava o uso de UMA pergunta. Só números; o texto nunca entra.
  * @param {{auth: any, requestId: string}} contexto
  * @param {ReturnType<typeof usoVazio>} uso
- * @param {{empresa_id: string, desfecho: string, tempos?: { tipo: string, esforco: string, ms_preparo: number, ms_ia: number, ms_ferramentas: number, ms_total: number }}} info
+ * @param {{empresa_id: string, desfecho: string, tempos?: { tipo: string, esforco: string, modelo?: string, ms_preparo: number, ms_ia: number, ms_ferramentas: number, ms_total: number }}} info
  */
 export const registrarUso = async (contexto, uso, info) => {
   await registrarEvento(contexto, {
