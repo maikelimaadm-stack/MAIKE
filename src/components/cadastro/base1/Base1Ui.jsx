@@ -226,42 +226,6 @@ export function RadioRow({ checked, onClick, title, hint }) {
   );
 }
 
-/**
- * @param {object} props
- * @param {boolean} props.checked
- * @param {(checked: boolean) => void} props.onChange
- * @param {import('react').ReactNode} props.label
- * @param {string} [props.hint]
- * @param {boolean} [props.disabled]
- */
-export function CheckRow({ checked, onChange, label, hint, disabled = false }) {
-  const id = React.useId();
-  return (
-    <label htmlFor={id} className={cn("mg-b1-row", disabled && "is-disabled")}>
-      <input
-        id={id}
-        type="checkbox"
-        className="sr-only"
-        checked={checked}
-        disabled={disabled}
-        onChange={(e) => onChange(e.target.checked)}
-        onKeyDown={(e) => {
-          if (e.key === " ") e.stopPropagation();
-        }}
-      />
-      <span className={cn("mg-b1-check", checked && "is-on")} aria-hidden>
-        {checked ? (
-          <svg viewBox="0 0 12 12" className="mg-b1-check__icon" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M2 6l3 3 5-6" />
-          </svg>
-        ) : null}
-      </span>
-      <span className="min-w-0 flex-1">{label}</span>
-      {hint ? <span className="mg-b1-row__aside">{hint}</span> : null}
-    </label>
-  );
-}
-
 /** @param {{ items: { key: string; label: string; icon?: React.ReactNode; danger?: boolean; disabled?: boolean; className?: string; title?: string; hidden?: boolean }[]; onPick: (key: string) => void }} props */
 export function MenuList({ items, onPick }) {
   return (

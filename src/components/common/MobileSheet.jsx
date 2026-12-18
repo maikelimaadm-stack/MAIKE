@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { movimentoBase1Ligado } from "@/components/cadastro/base1/movimentoBase1";
 import { useVoltar } from "@/lib/app/botaoVoltar";
 import { campoEmFoco, escolherDetente, useAbrirGrandeAoFocar } from "@/components/common/folhaDetentes";
+import { CONSULTA_DO_CELULAR } from "@/lib/base1/modeloMobile";
 
 /** Altura média ao abrir (cartão flutuante); a grande vai até perto do topo. */
 const FRACAO_MEDIA = 0.62;
@@ -449,5 +450,5 @@ export function useMediaQuery(consulta) {
 
 /** `true` abaixo de 640px (breakpoint `639px` do Base1). */
 export function useCelular() {
-  return useMediaQuery("(max-width: 639px)");
+  return useMediaQuery(CONSULTA_DO_CELULAR);
 }

@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
+import { CONSULTA_DO_CELULAR } from "@/lib/base1/modeloMobile";
 
 /**
  * Preferências de cards Base1 (layout + campos), persistidas por tela.
@@ -8,7 +9,7 @@ import { useCallback, useMemo, useState } from "react";
  */
 /** Celular mostra até 8 campos por card por padrão — "o essencial" do design (D-PROD-164, antes 3 pela D-PROD-88); escolha salva vale sempre. */
 const camposPadrao = (keys) => {
-  const celular = typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 639px)").matches;
+  const celular = typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(CONSULTA_DO_CELULAR).matches;
   if (!celular) return keys;
   // Nome e código já aparecem no topo do card (Base1Cards): contam 8 campos além deles.
   const noTopo = new Set(["numero", "nome", "name", "code"]);

@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { isCadastroAtivo, readCadastroAtivoValue } from "@/lib/cadastroAtivoStatus";
 import { usePortalComprasSkin } from "@/components/cadastro/base1/portalComprasSkinContext";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import ConfiguracaoColunasLegacyDialog from "@/components/cadastro/base1/ConfiguracaoColunasLegacyDialog";
 import ConfiguracaoColunasB1Dialog from "@/components/cadastro/base1/ConfiguracaoColunasB1Dialog";
 import Base1Grid from "@/components/cadastro/base1/Base1Grid";
 import { Base1Cards } from "@/components/cadastro/base1/Base1Cards";
@@ -537,11 +536,6 @@ export default function CadastroBase1Grade({
     setColunasVisiveis(keys);
   };
 
-  const toggleColuna = (id) => {
-    const n = colunasVisiveis.includes(id) ? colunasVisiveis.filter((i) => i !== id) : [...colunasVisiveis, id];
-    applyVisibleKeys(n);
-  };
-
   const ocultarColuna = (colKey) => {
     const keys = colunasOrdenadas.map((c) => c.id);
     const idx = keys.indexOf(colKey);
@@ -566,14 +560,6 @@ export default function CadastroBase1Grade({
 
   const handleFreeze = (n) => {
     setFrozenCount(normalizeFrozenCount(n, colunasOrdenadas.length));
-  };
-
-  const handleDragEnd = (r) => {
-    if (!r.destination) return;
-    const items = Array.from(colunasOrdem);
-    const [x] = items.splice(r.source.index, 1);
-    items.splice(r.destination.index, 0, x);
-    setColunasOrdem(items);
   };
 
   const hasActiveFilter = (id) => (filtrosColunas[id] || []).length > 0;
@@ -856,18 +842,6 @@ export default function CadastroBase1Grade({
             setAutoFitKeys(ajuste.autoFitKeys);
           }}
           onRestaurar={restaurarColunas}
-        />
-      ) : null}
-      {setShowConfigColunas && !referenceHeaders ? (
-        <ConfiguracaoColunasLegacyDialog
-          open={showConfigColunas}
-          onOpenChange={setShowConfigColunas}
-          colunasDisponiveis={dataCols}
-          colunasVisiveis={colunasVisiveis}
-          colunasOrdem={colunasOrdem}
-          toggleColuna={toggleColuna}
-          handleDragEnd={handleDragEnd}
-          droppableId={droppableId}
         />
       ) : null}
     </>
