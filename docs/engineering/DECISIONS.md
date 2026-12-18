@@ -15666,4 +15666,19 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R13/R14/R15:** sem nome de outro aplicativo; só servidor, vale igual no site, no Android e no iPhone sem build novo.
 - **Testes:** `assistenteNomes` (unidade, números falados e notas); `assistenteLeitura` prova que `achar_por_nome` acha o pasto escrito errado só no próprio tenant e devolve `nada` para um nome sem par. Nenhum teste apagado ou afrouxado.
 
-<!-- Próxima decisão: D-PROD-620 -->
+## D-PROD-620 — MAK IA: instrução do rebanho só no pedido do rebanho
+
+**Data:** 2026-12-18 · **Tipo:** só servidor, sem migração e sem rota nova · **Base:** D-PROD-617, D-PROD-619
+
+> **Numeração:** a `main` indica `Próxima decisão: D-PROD-620`, que é esta. O marcador passa a D-PROD-621.
+
+- **Contexto:** etapa 4 do plano do MAK IA (especialista do rebanho). Todo pedido, até "qual o saldo do sal", levava as regras de transferência, pesagem, mudança de categoria e apartação no prompt, e achar o grupo do rebanho pedia o nome exato do pasto e da categoria.
+- **Decisão:**
+  1. As regras do rebanho saíram do `PROMPT_SISTEMA` e viraram `INSTRUCAO_REBANHO`, um bloco à parte do sistema, com cache próprio, depois do prompt fixo (que não muda, para manter o cache dele).
+  2. `pedidoDoRebanho` decide no servidor, sem IA: vai em todo lançamento e pedido de vários passos, e na pergunta (ou nas 4 últimas falas) que fala de gado, cabeças, categoria, pesagem, apartação, curral, morte, nascimento, lote, arroba, piquete, invernada ou manga. Não vai no "oi" nem em pergunta de estoque, pasto ou financeiro.
+  3. `rebanho_por_pasto` aceita o pasto e a categoria como a pessoa falou: sem nenhum que contenha o texto, usa o mais parecido (nota 0,75 ou mais, pela D-PROD-619) e devolve `pasto_entendido` / `categoria_entendida`. A instrução manda conferir com a pessoa quando o entendido for diferente. O id do pasto já vem em `pasto_id`, sem ir antes ao `listar_pastos`.
+- **Fora:** cartões prontos montados pelo servidor e especialistas de estoque, abastecimento e financeiro ficam para a etapa 5.
+- **R13/R14/R15:** sem nome de outro aplicativo; só servidor, vale igual no site, no Android e no iPhone sem build novo.
+- **Testes:** `assistenteInstrucaoRebanho` (unidade: as regras saíram do prompt fixo, quando a instrução vai e que o prompt fixo não muda); `assistenteLeitura` prova o pasto falado errado em `rebanho_por_pasto`. Nenhum teste apagado ou afrouxado.
+
+<!-- Próxima decisão: D-PROD-621 -->

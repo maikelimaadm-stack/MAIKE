@@ -26,6 +26,8 @@ import { AppError } from '../../shared/errors/AppError.js';
 import { DEFINICAO_APLICAR_FILTRO, montarAcaoFiltro } from './assistenteAcoes.js';
 import { melhoresNomes } from './assistenteNomes.js';
 import { agrupar, arred, avaliarExpressao, contem, naFaixa, ordenarECortar, validarEntrada } from './assistenteFiltros.js';
+/** D-PROD-620: nota mínima para trocar o nome dito pelo cadastro mais parecido no filtro do rebanho. */
+const NOTA_PARECIDO = 0.75;
 
 /** Espelho das regras do farol da tela (src/domain/pastagem/farolForragem.js, D-PROD-221/223). */
 export const DIAS_VALIDADE_FORRAGEM = 15;
@@ -372,6 +374,18 @@ export const criarExecutor = async (contexto, empresaId) => {
     },
     rebanho_por_pasto: async (e) => {
       const todos = await grupos();
+      // D-PROD-620: pasto e categoria como a pessoa falou; sem nenhum que contenha o texto, vale o nome mais parecido.
+      const entendido = {};
+      for (const [campo, chave] of /** @type {const} */ ([['pasto', 'pasto_entendido'], ['categoria', 'categoria_entendida']])) {
+        const dito = e[campo];
+        if (typeof dito !== 'string' || !dito.trim() || todos.some((g) => contem(g[campo], dito))) continue;
+        const nomes = [...new Set(todos.map((g) => g[campo]).filter((n) => typeof n === 'string' && n))].map((nome) => ({ id: nome, nome }));
+        const [melhor] = melhoresNomes(dito, nomes, 1);
+        if (melhor && melhor.nota >= NOTA_PARECIDO) {
+          e = { ...e, [campo]: melhor.nome };
+          entendido[chave] = melhor.nome;
+        }
+      }
       const lista = filtrarLotes(todos, e);
       const r = ordenarECortar(
         lista,
@@ -392,6 +406,7 @@ export const criarExecutor = async (contexto, empresaId) => {
         total: r.total,
         mostrados: r.mostrados,
         cortado: r.cortado,
+        ...entendido,
         cabecas_no_filtro: lista.reduce((s, g) => s + g.cabecas, 0),
         // Filtro por dias no pasto deixa de fora quem não tem data de chegada conhecida.
         ...(usaDias ? { fora_por_dias_desconhecidos: todos.filter((g) => g.dias_no_pasto === null).length } : {}),
