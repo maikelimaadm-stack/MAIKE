@@ -1,7 +1,7 @@
 /**
  * D-PROD-230 — Assistente só de leitura: o que a UI usa (a UI importa service, nunca a API).
  */
-import { perguntarAoAssistente, perguntarAoAssistenteAoVivo, confirmarLancamentoDoAssistente, listarAvisosDoAssistente, vozNaturalDoAssistente } from '@/apis/assistente';
+import { perguntarAoAssistente, perguntarAoAssistenteAoVivo, confirmarLancamentoDoAssistente, listarAvisosDoAssistente, vozNaturalDoAssistente, carregarConversaDoAssistente, novaConversaDoAssistente } from '@/apis/assistente';
 import { montarContextoDaTela } from '@/domain/assistente/contextoDaTela';
 
 /** Fuso do aparelho (IANA), ou nada. */
@@ -59,3 +59,9 @@ export const listarAvisos = (empresaId) => listarAvisosDoAssistente({ empresa_id
  * @param {string} texto @param {{ signal?: AbortSignal }} [opcoes]
  */
 export const vozNaturalDaResposta = (texto, opcoes = {}) => vozNaturalDoAssistente({ texto }, opcoes);
+
+/** D-PROD-623 — a conversa guardada no servidor desta pessoa na fazenda (falas e cartões que ainda valem). @param {string} empresaId */
+export const carregarConversa = (empresaId) => carregarConversaDoAssistente({ empresa_id: empresaId });
+
+/** D-PROD-623 — começa uma conversa nova (apaga a guardada nesta fazenda). @param {string} empresaId */
+export const novaConversa = (empresaId) => novaConversaDoAssistente({ empresa_id: empresaId });

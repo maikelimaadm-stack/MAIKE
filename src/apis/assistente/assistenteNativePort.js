@@ -82,6 +82,33 @@ export const listarAvisosDoAssistente = (dados) => {
   );
 };
 
+/**
+ * D-PROD-623 — A conversa guardada no servidor desta pessoa na fazenda (`GET /assistente/conversa`): as últimas
+ * falas, com os cartões de lançamento que ainda valem (o vale vencido não volta). Sem a atualização do banco no
+ * servidor, vem a lista vazia. Só online.
+ * @param {{ empresa_id: string }} dados
+ * @returns {Promise<{ mensagens: Array<{ papel: 'usuario'|'assistente', texto: string, cartoes?: Array<{ tipo: 'lancamento', titulo: string, resumo: string, linhas: Array<{rotulo: string, valor: string}>, vale?: string, perigoso: boolean, estado?: 'lancado', mensagem?: string }> }> }>}
+ */
+export const carregarConversaDoAssistente = (dados) => {
+  const q = new URLSearchParams({ empresa_id: dados.empresa_id });
+  return /** @type {any} */ (
+    nativeRequest(`/assistente/conversa?${q.toString()}`, { autenticado: true, timeoutMs: 20_000 }, { operation: 'carregarConversaAssistente', resource: 'Assistente' })
+  );
+};
+
+/**
+ * D-PROD-623 — Começar uma conversa nova (`DELETE /assistente/conversa`): apaga a guardada desta pessoa na fazenda.
+ * Só online.
+ * @param {{ empresa_id: string }} dados
+ * @returns {Promise<{ ok: boolean }>}
+ */
+export const novaConversaDoAssistente = (dados) => {
+  const q = new URLSearchParams({ empresa_id: dados.empresa_id });
+  return /** @type {any} */ (
+    nativeRequest(`/assistente/conversa?${q.toString()}`, { method: 'DELETE', autenticado: true, timeoutMs: 20_000 }, { operation: 'novaConversaAssistente', resource: 'Assistente' })
+  );
+};
+
 /** D-PROD-605: o servidor espera a voz por até 10 s; aqui um pouco mais, para a resposta dele chegar. */
 const PRAZO_VOZ_MS = 15_000;
 

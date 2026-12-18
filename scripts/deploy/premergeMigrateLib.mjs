@@ -366,9 +366,15 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // servico_tipo_id, servico_nome, area_feita), com 3 FKs para tabelas antigas e 1 CHECK pinados. Nenhuma coluna antiga
   // muda, nenhum DROP, nenhum DML.
   '20261229100000_maquinas_do_servico': '75d94ef52420ebc1d3fc26a6098372ded386ddcff0c17f2fa72aaf4eb5772082',
+  // D-PROD-623: EXPAND (aplicar só com o GO escrito do proprietário) — a conversa do MAK IA guardada no servidor: 1 tabela
+  // nova, "ConversaAssistente", com RLS, 2 uniques tenant-first (uma conversa por pessoa e fazenda), 1 CHECK (as
+  // mensagens são uma lista JSON) e a FK para o Cliente. Nenhuma coluna em tabela antiga, nenhum DML.
+  '20261230100000_mak_conversa': 'b4e201dc164a418d0e4f1283324a0fe1ef9cc1b36e4f0ac846d412123dd307ea',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
+  // D-PROD-623 (conversa do MAK IA no servidor): RLS/REVOKE da tabela nova ConversaAssistente (mesmo corpo, lista nova).
+  'ac0aa69edf193dbde0a8f1a4cd56df39a6e0c275f5addf7fe21e3f979be46006',
   // D-PROD-608 (máquinas do serviço): RLS/REVOKE das tabelas novas MaquinaServico, DiarioMaquina, DiarioMaquinaProduto e ServicoConcluido (mesmo corpo, lista nova).
   'b34196e0c4927b8bbd15ccea3afee73f8caefc68b224a105faa62a40622d9cef',
   // D-PROD-592 (conhecimento do MAK IA): RLS/REVOKE das tabelas novas DocumentoConhecimento e MemoriaAssistente (mesmo corpo, lista nova).

@@ -154,6 +154,7 @@ model Cliente {
   avisosInternos               AvisoInterno[] // D-PROD-591
   documentosConhecimento       DocumentoConhecimento[] // D-PROD-592
   memoriasAssistente           MemoriaAssistente[] // D-PROD-592
+  conversasAssistente          ConversaAssistente[] // D-PROD-623
   motivosEntradaEstoque        MotivoEntradaEstoque[] // D-PROD-259
   motivosSaidaEstoque          MotivoSaidaEstoque[] // D-PROD-264
   saidasEstoque                SaidaEstoque[]
@@ -4648,4 +4649,22 @@ model MemoriaAssistente {
 
   @@unique([cliente_id, id])
   @@index([cliente_id, usuario_id, createdAt])
+}
+
+// ConversaAssistente — D-PROD-623. A conversa do MAK IA guardada no servidor: uma por pessoa e por fazenda. `mensagens`
+// é a lista das últimas falas ({papel, texto, cartoes?}); o cartão pendente leva o vale assinado (vale 15 minutos). O
+// serviço corta a lista e os textos; o banco só garante que é uma lista. Volta para a IA só como histórico (dados).
+model ConversaAssistente {
+  id         String   @id @default(cuid())
+  cliente_id String   @db.VarChar(64)
+  usuario_id String   @db.VarChar(64)
+  empresa_id String   @db.VarChar(64)
+  mensagens  Json     @default("[]")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  cliente Cliente @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+
+  @@unique([cliente_id, id])
+  @@unique([cliente_id, usuario_id, empresa_id])
 }

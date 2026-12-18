@@ -268,6 +268,10 @@ export const COLUNAS_EXIGIDAS = Object.freeze([
   ['ServicoConcluido', 'servico_id'],
   ['ApontamentoAtividade', 'operador_id'],
   ['ApontamentoAtividadeMaquina', 'servico_tipo_id'],
+  // D-PROD-623 (conversa do MAK IA no servidor): sem a migration `20261230100000_mak_conversa`, o código não responde 500
+  // (pergunta pela tabela "ConversaAssistente" com `to_regclass`): a pergunta ao assistente só não guarda nem carrega a
+  // conversa, `GET /assistente/conversa` devolve a lista vazia e `DELETE /assistente/conversa` responde ok.
+  ['ConversaAssistente', 'mensagens'],
 ]);
 
 /**

@@ -28,7 +28,7 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { Send, X, Loader2, Square, Filter, FilterX, Check, CircleAlert, Mic, VolumeX, Bell, AudioLines } from 'lucide-react';
-import { perguntarAssistenteAoVivo, confirmarLancamento } from '@/services/assistenteService';
+import { perguntarAssistenteAoVivo, confirmarLancamento, carregarConversa } from '@/services/assistenteService';
 import { getApiErrorMessage } from '@/apis/_core/ApiError';
 import TextoAssistente from '@/components/assistente/TextoAssistente';
 import EsferaMakIA from '@/components/assistente/EsferaMakIA';
@@ -124,6 +124,28 @@ export const lancamentosValidos = (acoes) =>
       estado: /** @type {'pendente'} */ ('pendente'),
     }))
     .slice(-3);
+
+/**
+ * D-PROD-623 — as falas guardadas no servidor, no formato da lista do chat. Cartão com vale volta pendente (o servidor
+ * só devolve vale que ainda vale); cartão já lançado volta como lançado, com o número. Nada muda no desenho.
+ * @param {any} mensagens
+ */
+export const falasDoServidor = (mensagens) =>
+  (Array.isArray(mensagens) ? mensagens : [])
+    .filter((f) => f && (f.papel === 'usuario' || f.papel === 'assistente') && typeof f.texto === 'string' && f.texto.trim())
+    .slice(-20)
+    .map((f) => {
+      const cartoes = Array.isArray(f.cartoes) ? f.cartoes.filter((c) => c && c.tipo === 'lancamento') : [];
+      const lancamentos = cartoes
+        .map((c) => {
+          if (c.estado !== 'lancado') return lancamentosValidos([c])[0];
+          const [cartao] = lancamentosValidos([{ ...c, vale: 'cartao-ja-lancado' }]);
+          return { ...cartao, vale: '', estado: /** @type {'lancado'} */ ('lancado'), mensagem: typeof c.mensagem === 'string' ? c.mensagem.slice(0, 80) : '' };
+        })
+        .filter(Boolean)
+        .slice(-3);
+      return { papel: f.papel, texto: f.texto, ...(lancamentos.length ? { lancamentos } : {}) };
+    });
 
 const SUGESTOES = ['Bom dia! Como está a fazenda?', 'Quantas cabeças tenho hoje?', 'Cadastra o fornecedor Agro Silva', 'Lança 50 kg de ureia no galpão como saldo de implantação'];
 
@@ -439,6 +461,19 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
   const abrir = () => {
     abertoRef.current = true;
     setAberto(true);
+    // D-PROD-623: com a lista vazia, traz a conversa guardada no servidor (só online; falha é ignorada).
+    const online = typeof navigator === 'undefined' || navigator.onLine !== false;
+    if (!falas.length && empresaId && online) {
+      const empresaDaConversa = empresaId;
+      Promise.resolve()
+        .then(() => carregarConversa(empresaDaConversa))
+        .then((r) => {
+          if (empresaAtualRef.current !== empresaDaConversa) return;
+          const guardadas = falasDoServidor(r?.mensagens);
+          if (guardadas.length) setFalas((atuais) => (atuais.length ? atuais : guardadas));
+        })
+        .catch(() => {});
+    }
     if (avisos.novos.length) setVerAvisos(true);
     avisos.recarregar();
   };
