@@ -72,9 +72,9 @@ body.b1-tela {
 :root {
   --mk-busca-h: 36px;
   --mk-busca-r: 18px;
-  --mk-busca-bg: var(--ds-superficie-suave);
+  --mk-busca-bg: var(--ds-campo);
   --mk-busca-bg-hover: var(--ds-superficie-3);
-  --mk-busca-bg-focus: var(--ds-superficie);
+  --mk-busca-bg-focus: var(--ds-campo);
   --mk-busca-borda: var(--ds-linha);
   --mk-busca-borda-hover: var(--ds-borda-forte);
   --mk-busca-texto: var(--ds-texto);
@@ -149,8 +149,8 @@ body.b1-tela {
   --mk-list-row-height: 36px;
   --mk-filter-row-height: 36px;
   --mk-check-size: 14px;
-  --mk-check-on: #32d65e;
-  --mk-check-row-on: #fff;
+  --mk-check-on: var(--ds-acento);
+  --mk-check-row-on: var(--ds-superficie);
   --mk-search-height: 36px;
   --mk-glass-bg: var(--mk-sup-fundo, var(--ds-superficie-suave));
   --mk-glass-border: rgba(255, 255, 255, 0.8);
@@ -229,25 +229,25 @@ body.b1-tela {
    Só cor, borda, raio fino, sombra e peso de texto. Altura, espaçamento, ordem e textos não mudam.
    Os tokens valem para todo o app (cadastros, lançamentos, Mapa Geral); trocar aqui troca em todo lugar. */
 :root {
-  --b1-campo-bg: var(--ds-superficie);
+  --b1-campo-bg: var(--ds-campo);
   --b1-campo-borda: var(--ds-borda);
   --b1-campo-borda-hover: var(--ds-borda-hover);
   --b1-campo-raio: 14px;
   --b1-campo-sombra: 0 1px 2px rgba(20, 20, 19, 0.05);
-  --b1-campo-foco-borda: var(--ds-acento);
+  --b1-campo-foco-borda: var(--ds-foco);
   --b1-campo-foco-anel: 0 0 0 3px var(--ds-acento-anel), 0 1px 2px rgba(20, 20, 19, 0.04);
   --b1-campo-travado-bg: var(--ds-superficie-2);
   --b1-campo-travado-borda: var(--ds-borda-forte);
-  --b1-campo-erro: #dc2626;
-  --b1-campo-erro-anel: 0 0 0 3px rgba(220, 38, 38, 0.12);
+  --b1-campo-erro: var(--ds-erro);
+  --b1-campo-erro-anel: 0 0 0 3px var(--ds-erro-anel);
   --b1-rotulo-cor: var(--ds-texto-2);
   --b1-rotulo-cor-foco: var(--ds-acento-texto);
   --b1-rotulo-peso: 600;
   --b1-valor-cor: var(--ds-texto);
   --b1-valor-peso: 550;
-  --b1-icone-campo: var(--ds-texto-3);
+  --b1-icone-campo: var(--ds-texto-2);
   --b1-icone-campo-foco: var(--ds-acento-texto);
-  --b1-btn-cancelar-bg: var(--ds-superficie);
+  --b1-btn-cancelar-bg: var(--ds-campo);
   --b1-btn-cancelar-cor: var(--ds-texto-forte);
   --b1-btn-cancelar-borda: var(--ds-borda-forte);
   --b1-btn-cancelar-sombra: 0 1px 2px rgba(20, 20, 19, 0.06);

@@ -515,7 +515,7 @@
 
   .mk-mapa--v13 .mk-mapa-faixa .mk-mapa-barra__seg[aria-pressed="true"]:not(#mk13a#mk13b#mk13c#mk13d#mk13e#mk13f) {
     background: var(--ds-acento) !important;
-    color: var(--ds-superficie) !important;
+    color: var(--ds-acento-sobre) !important;
     font-weight: 650 !important;
     box-shadow: none !important;
   }
@@ -552,7 +552,7 @@
 
   .mk-mapa--v13 .mk-mapa-olho-esq.is-aberta {
     background: var(--ds-acento);
-    color: var(--ds-superficie);
+    color: var(--ds-acento-sobre);
     border-color: transparent;
   }
 }

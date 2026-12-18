@@ -4,46 +4,50 @@
 :root{
   color-scheme:light;
   /* —— superfícies e neutros (sem tinta verde) —— */
-  --ds-bg:#F2F2F7;               /* fundo agrupado do padrão do sistema (D-PROD-551); antes #F5F5F5 */
+  --ds-bg:#F2F2F7;               /* fundo agrupado do padrão do sistema (D-PROD-551) */
   --ds-superficie:#FFFFFF;
-  --ds-superficie-2:#F2F2F7;     /* campo bloqueado/linha hover (F1 travado #F6F6F3) */
-  --ds-superficie-3:#E5E5EA;     /* selecionado neutro */
-  --ds-borda:#E3E3E8;            /* F1 --b1-campo-borda */
-  --ds-borda-hover:#C7C7CC;      /* F1 --b1-campo-borda-hover */
-  --ds-borda-forte:#D1D1D6;      /* botão Cancelar G3 */
+  --ds-superficie-2:#F2F2F7;     /* campo bloqueado/linha hover e preenchimento de campo */
+  --ds-superficie-3:#E5E5EA;     /* selecionado neutro e estados pressionados */
+  --ds-borda:#DCDCE1;            /* borda decorativa */
+  --ds-controle:#808087;         /* borda essencial para reconhecer controle/campo */
+  --ds-campo:var(--ds-superficie-2);
+  --ds-borda-hover:var(--ds-controle);
+  --ds-borda-forte:var(--ds-controle);
   --ds-borda-cartao:transparent; /* cartões brancos sem borda sobre o fundo agrupado (D-PROD-551) */
-  --ds-linha:#E7E7E8;             /* separador das linhas — a divisória do modelo Base1 (D-PROD-594) */
-  --ds-texto:#000000;            /* texto principal do modelo Base1 (D-PROD-594); antes #141413 */
-  --ds-texto-botao:#1C1C1E;      /* G3 Cancelar */
-  --ds-texto-2:#85858B;          /* texto secundário do modelo Base1 (D-PROD-594); antes #6D6D72 */
-  --ds-texto-3:#8E8E93;
+  --ds-linha:var(--ds-borda);    /* separador das linhas */
+  --ds-texto:#1C1C1E;            /* texto principal */
+  --ds-texto-botao:var(--ds-texto);
+  --ds-texto-2:#606067;          /* texto secundário, placeholder e ícone neutro */
+  --ds-texto-3:var(--ds-texto-2);
   /* —— fase 7: tons dos CSS antigos que não tinham par (varredura de cores fixas) —— */
-  --ds-texto-forte:#3C3C43;      /* títulos e valores dos cartões antigos */
-  --ds-superficie-suave:#F8F8FA; /* fundo de cartão/linha quase branco dos CSS antigos (D-PROD-164) */
+  --ds-texto-forte:var(--ds-texto);
+  --ds-superficie-suave:var(--ds-superficie);
   /* —— acento: único verde —— */
-  --ds-acento:#34C759;           /* o verde do modelo Base1 (D-PROD-594); antes #40DE63 */
+  --ds-acento:#34C759;
   --ds-acento-hover:#2FB850;
-  --ds-acento-texto:#008932;     /* o verde do modelo para texto (D-PROD-594) */
-  --ds-acento-sobre:#0B2412;     /* texto/ícone sobre o acento: escuro, escolha do proprietário (branco no verde dá 1,77:1) */
+  --ds-acento-press:#2AAE4E;
+  --ds-acento-texto:#006B2C;     /* texto/link/indicador verde sobre claro (>= 4.5:1) */
+  --ds-acento-sobre:#0B2412;     /* texto/ícone escuro sobre #34C759 (>= 7:1; nunca branco) */
+  --ds-foco:var(--ds-acento-texto);
   --ds-acento-anel:rgba(52,199,89,.20);  /* F1 anel de foco */
   /* —— semânticas —— */
-  --ds-erro:#C22D28; --ds-erro-anel:rgba(194,45,40,.12); --ds-aviso:#FF8D28; --ds-info:#007AFF; /* papéis do modelo Base1 (D-PROD-594) */
-  /* —— estados dos botões (folha do Design System: hover do secundário, do destrutivo e toque do primário) —— */
-  --ds-botao-hover:#F7F7FA; --ds-erro-fundo:#FEF6F6; --ds-erro-borda:#F0C4C4; --ds-acento-press:#2AAE4E;
+  --ds-erro:#B42318; --ds-erro-anel:rgba(180,35,24,.14); --ds-aviso:#8A4800; --ds-info:var(--ds-texto-2);
+  /* —— estados dos botões —— */
+  --ds-botao-hover:#F7F7FA; --ds-erro-fundo:#FEF6F6; --ds-erro-borda:#F0C4C4;
   /* —— família dos botões no celular (D-PROD-496): anel do toque no botão neutro e fundos sólidos do botão desativado —— */
-  --ds-anel-neutro:rgba(0,0,0,.08); --ds-botao-off:#E5E5EA; --ds-botao-off-texto:#8E8E93;
+  --ds-anel-neutro:rgba(0,0,0,.08); --ds-botao-off:#E5E5EA; --ds-botao-off-texto:var(--ds-texto-2);
   /* —— interruptor e alça da folha (folha do Design System, seções 9 e 10) —— */
-  --ds-trilho:#E3E3E8; --ds-bola:#FFFFFF;
+  --ds-trilho:#DCDCE1; --ds-bola:#FFFFFF;
   /* —— aviso (âmbar) e realce claro das sombras antigas (some no escuro) —— */
-  --ds-aviso-fundo:#FEF3C7; --ds-aviso-texto:#B45309; --ds-aviso-borda:#FDE68A; --ds-realce:rgba(255,255,255,.90);
-  --ds-info-fundo:#EFF6FF; --ds-info-borda:#BFDBFE;
-  /* —— busca da lista no celular (D-PROD-491): o cinza translúcido do campo de busca do iPhone —— */
-  --ds-busca-fundo:rgba(118,118,128,.12);
-  /* —— padrão do sistema (D-PROD-551): ação principal escura, redondos brancos que flutuam, abas em pílula —— */
-  --ds-primario:var(--ds-acento); --ds-primario-hover:var(--ds-acento-hover); --ds-primario-sobre:var(--ds-acento-sobre); --ds-primario-anel:var(--ds-acento-anel); /* Salvar, ✓ e + verdes, escolha do proprietário */
+  --ds-aviso-fundo:var(--ds-superficie-2); --ds-aviso-texto:var(--ds-aviso); --ds-aviso-borda:var(--ds-borda); --ds-realce:rgba(255,255,255,.90);
+  --ds-info-fundo:var(--ds-superficie-2); --ds-info-borda:var(--ds-borda);
+  /* —— busca da lista no celular (D-PROD-491) —— */
+  --ds-busca-fundo:var(--ds-campo);
+  /* —— padrão do sistema (D-PROD-551) —— */
+  --ds-primario:var(--ds-acento); --ds-primario-hover:var(--ds-acento-hover); --ds-primario-sobre:var(--ds-acento-sobre); --ds-primario-anel:var(--ds-acento-anel);
   --ds-redondo-fundo:rgba(255,255,255,.85); --ds-s-redondo:0 1px 6px rgba(0,0,0,.08);
-  --ds-segmento-trilho:#E3E3E8; --ds-s-segmento:0 1px 4px rgba(0,0,0,.12);
-  --ds-seta:#C4C4C6;             /* › das linhas, a do modelo Base1 (D-PROD-594) */
+  --ds-segmento-trilho:var(--ds-superficie-3); --ds-s-segmento:0 1px 4px rgba(0,0,0,.12);
+  --ds-seta:var(--ds-texto-2);
   /* —— tamanhos (G3 não alterou tamanhos: barra 32 / campo 40 desktop; celular barra 44 / campo 48) —— */
   --ds-h-botao:32px; --ds-h-campo:40px; --ds-h-compacto:32px; --ds-h-icone:32px;
   --ds-h-botao-grande:56px;      /* ação flutuante da tela no celular (D-PROD-496), igual ao + das listas */
@@ -60,6 +64,38 @@
   --ds-s3:0 12px 32px rgba(20,20,19,.16);      /* painéis/janelas sólidos */
   --ds-s-flutuante:0 1px 2px rgba(20,20,19,.12), 0 4px 12px rgba(20,20,19,.18); /* botões redondos sobre o mapa */
   --ds-s-folha:0 -8px 28px rgba(20,20,19,.16); /* folha de baixo (sombra para cima) */
+  --ds-s-tabela-cab:0 4px 8px -3px rgba(20,20,19,.10); /* sombreamento suave abaixo do cabeçalho fixo da tabela */
+  --ds-s-tabela-col:4px 0 8px -4px rgba(20,20,19,.10); /* sombreamento suave à direita da coluna fixa */
+  --ds-s-tabela-rodape:0 -3px 8px -3px rgba(20,20,19,.08); /* sombreamento suave acima do rodapé de totais */
+  /* —— v10 (lista, tabela e modo cards) —— */
+  --ds-v10-bg:#f7f8fa;
+  --ds-v10-borda-ctrl:#e5e7eb;
+  --ds-v10-borda-th:#eceef1;
+  --ds-v10-borda-td:#f0f1f3;
+  --ds-v10-borda-card-sel:#cdeeda;
+  --ds-v10-th-texto:#3f4a5a;
+  --ds-v10-td-texto:#3a3a3c;
+  --ds-v10-td-destaque:#1c1c1e;
+  --ds-v10-tot-rotulo:#6b6b70;
+  --ds-v10-tot-valor:#141416;
+  --ds-v10-sel-bg:#e3f5e8;
+  --ds-v10-sel-texto:#12632f;
+  --ds-v10-seg-inativo:#5f5f64;
+  --ds-v10-card-sel-bg:#eefaf2;
+  --ds-v10-card-sel-borda:#16a34a;
+  --ds-v10-btn-verde:#15803d;
+  --ds-v10-btn-verde-fg:#ffffff;
+  --ds-v10-redondo-bg:#f3f4f6;
+  --ds-v10-ctrl-bg:var(--ds-superficie-2);
+  --ds-v10-ctrl-hover-bg:var(--ds-superficie-3);
+  --ds-v10-ctrl-hover-fg:var(--ds-texto);
+  --ds-v10-chk-borda:#3a3a3c;
+  --ds-v10-s-casca:0 1px 2px rgba(15,23,42,.04), 0 4px 16px rgba(15,23,42,.05);
+  --ds-v10-s-tabela-card:0 -3px 16px rgba(15,23,42,.05), 0 4px 24px rgba(15,23,42,.08), 0 1px 4px rgba(15,23,42,.04);
+  --ds-v10-s-barra-int:0 2px 6px rgba(15,23,42,.07), 0 1px 2px rgba(15,23,42,.04);
+  --ds-v10-s-barra-topo:0 -3px 16px rgba(15,23,42,.05), 0 2px 5px rgba(15,23,42,.06), 0 1px 2px rgba(15,23,42,.03);
+  --ds-v10-s-th:0 2px 4px rgba(15,23,42,.06);
+  --ds-v10-s-card:0 -2px 12px rgba(15,23,42,.04), 0 4px 20px rgba(15,23,42,.07), 0 1px 4px rgba(15,23,42,.035);
   --ds-veu-menu:rgba(0,0,0,.08);               /* véu quase nada atrás do menu suspenso (só para o toque fora fechar) */
   /* —— vidro: SÓ header, menu superior, toolbar flutuante, header celular, barra de baixo —— */
   --ds-vidro:rgba(255,255,255,.70);            /* G3 --lg-vidro (header/nav desktop) */
@@ -86,26 +122,39 @@
 /* ============ TEMA ESCURO (mesma estrutura, sem tinta verde nas superfícies) ============ */
 [data-tema="escuro"]{
   color-scheme:dark;
-  --ds-bg:#000000; --ds-superficie:#1C1C1E; --ds-superficie-2:#2C2C2E; --ds-superficie-3:#3A3A3C; /* fundo e cartão do modelo Base1 escuro (D-PROD-594) */
-  --ds-borda:#38383A; --ds-borda-hover:#48484A; --ds-borda-forte:#48484A; --ds-borda-cartao:#2C2C2E; --ds-linha:#38383A;
-  --ds-texto:#FFFFFF; --ds-texto-botao:#F2F2F7; --ds-texto-2:#AEAEB2; --ds-texto-3:#8E8E93;
-  --ds-texto-forte:#E5E5EA; --ds-superficie-suave:#1C1C1E;
-  --ds-aviso-fundo:#2A2212; --ds-aviso-texto:#FBBF24; --ds-aviso-borda:#4A3A14; --ds-realce:transparent;
-  --ds-info-fundo:#14202F; --ds-info-borda:#1E3A5F;
-  --ds-busca-fundo:rgba(118,118,128,.24);
+  --ds-bg:#000000; --ds-superficie:#1C1C1E; --ds-superficie-2:#2C2C2E; --ds-superficie-3:#3A3A3C;
+  --ds-borda:#38383A; --ds-controle:#909098; --ds-campo:var(--ds-superficie-2);
+  --ds-borda-hover:var(--ds-controle); --ds-borda-forte:var(--ds-controle); --ds-borda-cartao:#2C2C2E; --ds-linha:var(--ds-borda);
+  --ds-texto:#FFFFFF; --ds-texto-botao:var(--ds-texto); --ds-texto-2:#AEAEB2; --ds-texto-3:var(--ds-texto-2);
+  --ds-texto-forte:var(--ds-texto); --ds-superficie-suave:var(--ds-superficie);
+  --ds-aviso-fundo:var(--ds-superficie-2); --ds-aviso-texto:var(--ds-aviso); --ds-aviso-borda:var(--ds-borda); --ds-realce:transparent;
+  --ds-info-fundo:var(--ds-superficie-2); --ds-info-borda:var(--ds-borda);
+  --ds-busca-fundo:var(--ds-campo);
   --ds-primario:var(--ds-acento); --ds-primario-hover:var(--ds-acento-hover); --ds-primario-sobre:var(--ds-acento-sobre); --ds-primario-anel:var(--ds-acento-anel);
   --ds-redondo-fundo:rgba(44,44,42,.85); --ds-s-redondo:0 1px 6px rgba(0,0,0,.40);
-  --ds-segmento-trilho:#2C2C2A; --ds-s-segmento:0 1px 4px rgba(0,0,0,.50);
-  --ds-seta:#8E8E93;
-  --ds-acento:#34C759; --ds-acento-hover:#30D158; --ds-acento-texto:#30D158; --ds-acento-sobre:#0B2412; --ds-acento-anel:rgba(52,199,89,.30);
-  --ds-erro:#FF8179; --ds-erro-anel:rgba(255,129,121,.22); --ds-aviso:#FF9230; --ds-info:#69B3FF;
-  --ds-botao-hover:#222221; --ds-erro-fundo:#2A1716; --ds-erro-borda:#5C2B2B; --ds-acento-press:#2FB850;
-  --ds-anel-neutro:rgba(255,255,255,.12); --ds-botao-off:#2C2C2A; --ds-botao-off-texto:#74736C;
+  --ds-segmento-trilho:var(--ds-superficie-3); --ds-s-segmento:0 1px 4px rgba(0,0,0,.50);
+  --ds-seta:var(--ds-texto-2);
+  --ds-acento:#34C759; --ds-acento-hover:#30D158; --ds-acento-press:#2FB850; --ds-acento-texto:#34C759; --ds-acento-sobre:#0B2412; --ds-foco:var(--ds-acento-texto); --ds-acento-anel:rgba(52,199,89,.30);
+  --ds-erro:#FF8179; --ds-erro-anel:rgba(255,129,121,.22); --ds-aviso:#FF9230; --ds-info:var(--ds-texto-2);
+  --ds-botao-hover:#222221; --ds-erro-fundo:#2A1716; --ds-erro-borda:#5C2B2B;
+  --ds-anel-neutro:rgba(255,255,255,.12); --ds-botao-off:#2C2C2A; --ds-botao-off-texto:var(--ds-texto-2);
   --ds-trilho:#48484A; --ds-bola:#FFFFFF;
   --ds-s1:0 1px 3px rgba(0,0,0,.40); --ds-s-campo:0 1px 2px rgba(0,0,0,.35); --ds-s-barra:0 4px 16px rgba(0,0,0,.35); --ds-s-header:0 6px 20px rgba(0,0,0,.40);
   --ds-s-barra-baixo:0 8px 24px rgba(0,0,0,.50); --ds-s2:0 8px 24px rgba(0,0,0,.55); --ds-s3:0 12px 32px rgba(0,0,0,.60);
   --ds-s-flutuante:0 1px 2px rgba(0,0,0,.40), 0 4px 12px rgba(0,0,0,.50);
   --ds-s-folha:0 -8px 28px rgba(0,0,0,.60);
+  --ds-s-tabela-cab:0 4px 10px -3px rgba(0,0,0,.50); --ds-s-tabela-col:4px 0 10px -4px rgba(0,0,0,.50); --ds-s-tabela-rodape:0 -3px 10px -3px rgba(0,0,0,.45);
+  --ds-v10-bg:#000000; --ds-v10-borda-ctrl:#38383A; --ds-v10-borda-th:#38383A; --ds-v10-borda-td:#2C2C2E; --ds-v10-borda-card-sel:rgba(52,199,89,.35);
+  --ds-v10-th-texto:#AEAEB2; --ds-v10-td-texto:#E5E5EA; --ds-v10-td-destaque:#FFFFFF; --ds-v10-tot-rotulo:#AEAEB2; --ds-v10-tot-valor:#FFFFFF;
+  --ds-v10-sel-bg:rgba(52,199,89,.20); --ds-v10-sel-texto:#34C759; --ds-v10-seg-inativo:#AEAEB2; --ds-v10-card-sel-bg:rgba(52,199,89,.16); --ds-v10-card-sel-borda:#34C759;
+  --ds-v10-btn-verde:#34C759; --ds-v10-btn-verde-fg:#0B2412; --ds-v10-redondo-bg:#2C2C2E; --ds-v10-chk-borda:#909098;
+  --ds-v10-ctrl-bg:var(--ds-superficie-2); --ds-v10-ctrl-hover-bg:var(--ds-superficie-3); --ds-v10-ctrl-hover-fg:var(--ds-texto);
+  --ds-v10-s-casca:0 1px 2px rgba(0,0,0,.35), 0 4px 16px rgba(0,0,0,.45);
+  --ds-v10-s-tabela-card:0 -3px 16px rgba(0,0,0,.35), 0 4px 24px rgba(0,0,0,.55), 0 1px 4px rgba(0,0,0,.35);
+  --ds-v10-s-barra-int:0 2px 6px rgba(0,0,0,.45), 0 1px 2px rgba(0,0,0,.35);
+  --ds-v10-s-barra-topo:0 -3px 16px rgba(0,0,0,.35), 0 2px 6px rgba(0,0,0,.45), 0 1px 2px rgba(0,0,0,.30);
+  --ds-v10-s-th:0 2px 5px rgba(0,0,0,.45);
+  --ds-v10-s-card:0 -2px 12px rgba(0,0,0,.35), 0 4px 20px rgba(0,0,0,.50), 0 1px 4px rgba(0,0,0,.35);
   --ds-vidro:rgba(30,30,29,.70); --ds-vidro-barra:rgba(30,30,29,.62); --ds-vidro-baixo:rgba(30,30,29,.72); --ds-vidro-forte:rgba(30,30,29,.86);
   --ds-vidro-borda:rgba(255,255,255,.10);
 }

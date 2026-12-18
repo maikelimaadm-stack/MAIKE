@@ -116,7 +116,7 @@
 
 .mk-dp .mk-dp-tabela__seta {
   flex: 0 0 auto;
-  color: #0e8fa6;
+  color: var(--ds-texto-2);
   font-size: 9px;
 }
 
@@ -208,7 +208,7 @@
 .mk-dp .mk-dp-tabela__mini > span {
   display: block;
   height: 100%;
-  background: #3db5c9;
+  background: var(--ds-acento-texto);
 }
 
 /* Total da área */
@@ -334,7 +334,7 @@
   display: block;
   height: 100%;
   border-radius: 999px;
-  background: #3db5c9;
+  background: var(--ds-acento-texto);
 }
 
 /* Resumo — as barras vão abaixo do texto do lote */

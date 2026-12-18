@@ -71,10 +71,10 @@ html.plataforma-ios *::-webkit-scrollbar {
 /* Fundo desde o primeiro desenho, conforme o tema (claro: fundo de Layout.jsx; escuro: --ds-bg de ds-tokens.css) */
 html.plataforma-ios,
 html.plataforma-ios body {
-  background-color: #fafcfe;
+  background-color: var(--ds-bg, #F2F2F7);
 }
 
 html.plataforma-ios[data-tema="escuro"],
 html.plataforma-ios[data-tema="escuro"] body {
-  background-color: #0f0f0e;
+  background-color: var(--ds-bg, #000000);
 }

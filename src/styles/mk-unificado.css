@@ -11,14 +11,14 @@
   --mk-action-icon-touch: 17px;
   --mk-action-stroke: 2.25;
   --mk-action-font: 13px;
-  --mk-action-fg: var(--mkq-334155, #334155);
-  --mk-action-fg-green: #16a34a;
-  --mk-action-fg-red: #dc2626;
-  --mk-action-fg-muted: var(--mkq-5b6b80, #5b6b80);
-  /* Positivos (Novo / Adicionar / Salvar / Aplicar): verde do sistema + letra branca */
-  --mk-action-positive-bg: var(--mg-accent, #34c759);
-  --mk-action-positive-hover: var(--mg-accent-hover, #36c956);
-  --mk-action-positive-fg: #ffffff;
+  --mk-action-fg: var(--ds-texto);
+  --mk-action-fg-green: var(--ds-acento-texto);
+  --mk-action-fg-red: var(--ds-erro);
+  --mk-action-fg-muted: var(--ds-texto-2);
+  /* Positivos (Novo / Adicionar / Salvar / Aplicar): verde do sistema + texto escuro de alto contraste */
+  --mk-action-positive-bg: var(--mg-accent, var(--ds-acento));
+  --mk-action-positive-hover: var(--mg-accent-hover, var(--ds-acento-hover));
+  --mk-action-positive-fg: var(--ds-acento-sobre);
   /* Ícones por papel — a mesma ação = a mesma cor em todo o sistema */
   --mk-icon-edit: var(--mk-action-fg-muted);   /* Editar / lápis */
   --mk-icon-close: var(--mkq-64748b, #64748b);                    /* ✕ Fechar / Cancelar / Limpar */
@@ -40,8 +40,8 @@
   --mk-list-row-height: 36px;
   --mk-filter-row-height: 36px;
   --mk-check-size: 14px;
-  --mk-check-on: #32d65e;
-  --mk-check-row-on: #fff;
+  --mk-check-on: var(--ds-acento);
+  --mk-check-row-on: var(--ds-superficie);
   --mk-search-height: 36px;
   --mk-glass-bg: var(--mk-sup-fundo, var(--mkq-fafcfe, #FAFCFE));
   --mk-glass-border: rgba(255, 255, 255, .8);
@@ -497,10 +497,10 @@ input[type="checkbox"]:not(.mg-check__input):not(.sr-only):indeterminate {
   border-color: var(--ds-acento);
   background: var(--ds-acento) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 6h8' stroke='%230B2412' stroke-width='2'/%3E%3C/svg%3E") center/10px 10px no-repeat;
 }
-input[type="checkbox"]:focus-visible { outline: 2px solid #5acbe9; outline-offset: 2px; }
+input[type="checkbox"]:focus-visible { outline: 2px solid var(--ds-foco); outline-offset: 2px; }
 :is(.b1ref .chk.on, .b1ref .chk.parte, .mg-check.is-checked, button[role="checkbox"][data-state="checked"]) svg {
-  color: #fff !important;
-  stroke: #fff !important;
+  color: var(--ds-acento-sobre) !important;
+  stroke: var(--ds-acento-sobre) !important;
 }
 :is(.chk, .mg-check, .mg-b1-check):not(#mk-padrao) { box-sizing: border-box; line-height: 1; overflow: visible; }
 
