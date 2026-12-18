@@ -63,6 +63,24 @@ const agendar = () => {
   }, ESPERA_MS);
 };
 
+/**
+ * Ao sair da conta, zera no Android o número de registros esperando envio. A fila continua guardada no aparelho para o
+ * próximo login (D-PROD-567): só o aviso some. Sem o plugin ou sem `definirPendentes` (APK antigo), não faz nada.
+ * Nunca lança nem bloqueia o logout.
+ */
+export const zerarPendentesDoAvisoDeEnvio = () => {
+  if (agendado) clearTimeout(agendado);
+  agendado = null;
+  // Esquece a última quantidade informada: o próximo login volta a informar a quantidade real, mesmo que seja 0.
+  ultimaInformada = -1;
+  if (!avisoDeEnvioDisponivel() || typeof AvisoDeEnvio?.definirPendentes !== 'function') return;
+  try {
+    Promise.resolve(AvisoDeEnvio.definirPendentes({ quantidade: 0 })).catch(() => undefined);
+  } catch {
+    // Sem o aviso, o logout segue normal.
+  }
+};
+
 /** Liga uma vez por carga do app. */
 export const ligarAvisoDeEnvio = () => {
   if (ligado || typeof window === 'undefined' || !avisoDeEnvioDisponivel()) return;
