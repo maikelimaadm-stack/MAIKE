@@ -26,6 +26,7 @@ import { conferirLimites, registrarUso, somarUso, usoVazio } from './assistenteC
 import { resumoDaFazenda } from './assistenteResumo.js';
 import { blocoDeContexto, validarContexto } from '../../conhecimentoProduto/contextoDaTela.js';
 import { memoriasParaPergunta } from '../conhecimento/conhecimentoService.js';
+import { carregarConversa, falasDaResposta, guardarFalas, historicoDaConversa } from './assistenteConversa.js';
 
 export const MODELO = 'claude-opus-5-5';
 export const MAX_ITERACOES = 8;
@@ -301,21 +302,29 @@ const comoTexto = (valor) => {
  * `chamarRota` (D-PROD-589): roda uma rota GET do próprio servidor com o token de quem perguntou (consultar_sistema).
  * `escreverRota` (D-PROD-596): roda uma rota POST do próprio servidor com o mesmo token (ensaio e confirmação do lançamento).
  * `ensaiarRotas` (D-PROD-607): roda a rota real numa transação que volta atrás, para conferir o cartão antes de mostrar.
- * @typedef {{ aoTexto?: (t: string) => void, aoFerramenta?: (nome: string) => void, aoAcao?: (acao: any) => void, sinal?: AbortSignal, chamarRota?: (metodo: 'GET', url: string, query: Record<string, string>) => Promise<{ statusCode: number, body: string }>, escreverRota?: import('./assistenteLancamentos.js').EscreverRota, ensaiarRotas?: import('./assistenteLancamentos.js').EnsaiarRotas }} OpcoesPergunta
+ * `log` (D-PROD-623): onde avisar que a conversa não foi guardada (a resposta segue igual).
+ * @typedef {{ aoTexto?: (t: string) => void, aoFerramenta?: (nome: string) => void, aoAcao?: (acao: any) => void, sinal?: AbortSignal, chamarRota?: (metodo: 'GET', url: string, query: Record<string, string>) => Promise<{ statusCode: number, body: string }>, escreverRota?: import('./assistenteLancamentos.js').EscreverRota, ensaiarRotas?: import('./assistenteLancamentos.js').EnsaiarRotas, log?: { warn: (obj: any, msg?: string) => void } }} OpcoesPergunta
  */
 
 /**
  * @param {{auth: any}} contexto
- * @param {{ empresa_id: string, pergunta: string, tela?: string, por_voz?: boolean, contexto?: unknown, historico?: Array<{papel: 'usuario'|'assistente', texto: string}> }} entrada
+ * @param {{ empresa_id: string, pergunta: string, tela?: string, por_voz?: boolean, contexto?: unknown, historico?: Array<{papel: 'usuario'|'assistente', texto: string}> }} entradaDoPedido sem `historico`, vale a conversa guardada (D-PROD-623)
  * @param {OpcoesPergunta} [opcoes]
  */
-export const perguntar = async (contexto, entrada, opcoes = {}) => {
+export const perguntar = async (contexto, entradaDoPedido, opcoes = {}) => {
   exigirAuthContext(contexto?.auth);
   // D-PROD-617: tempo de cada etapa, gravado junto do uso (só números).
   const inicio = Date.now();
+  // D-PROD-623: sem o histórico do aparelho (chat reaberto, app fechado), a conversa guardada desta pessoa nesta
+  // fazenda vira o histórico. Lida junto com a conferência da fazenda; a chave tem o tenant e a pessoa.
+  const semHistorico = !Array.isArray(entradaDoPedido?.historico);
+  const [base, guardadas] = await Promise.all([
+    criarExecutor(contexto, entradaDoPedido.empresa_id),
+    semHistorico ? carregarConversa(contexto.auth, entradaDoPedido.empresa_id).catch(() => []) : [],
+  ]);
+  const entrada = semHistorico && guardadas.length ? { ...entradaDoPedido, historico: historicoDaConversa(guardadas) } : entradaDoPedido;
   const tipo = tipoDoPedido(entrada);
   const tempos = { tipo, esforco: ESFORCO_DO_TIPO[tipo], modelo: modeloEmUso() ?? MODELO_DO_TIPO[tipo] ?? MODELO, ms_preparo: 0, ms_ia: 0, ms_ferramentas: 0, ms_total: 0 };
-  const base = await criarExecutor(contexto, entrada.empresa_id);
   // D-PROD-589: ferramentas do catálogo do sistema ao lado das do pasto e do rebanho.
   const doCatalogo = criarExecutorCatalogo(contexto, entrada.empresa_id, opcoes.chamarRota);
   // D-PROD-596: preparar lançamentos (a pessoa confirma no cartão; a IA nunca grava).
@@ -354,6 +363,12 @@ export const perguntar = async (contexto, entrada, opcoes = {}) => {
     const pedido = Object.assign({}, entrada, { memorias, tempos, blocos: `${resumo}${blocoDeContexto(contextoTela)}${conhecimento}` });
     const resultado = await laco(pedido, opcoes, executor, cliente, uso);
     desfecho = resultado.recusada ? 'recusada' : 'respondida';
+    // D-PROD-623: a pergunta e a resposta (com os cartões e o vale) ficam guardadas; falhar aqui nunca derruba a resposta.
+    try {
+      await guardarFalas(contexto.auth, entrada.empresa_id, falasDaResposta(entrada.pergunta, resultado));
+    } catch (erro) {
+      opcoes.log?.warn({ err: erro }, 'assistente: conversa não guardada');
+    }
     return resultado;
   } finally {
     // Só pergunta que chegou a ser cobrada (pelo menos uma resposta da API) conta no uso.

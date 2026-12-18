@@ -50,6 +50,8 @@ const ORDEM_DE_LIMPEZA = [
   // D-PROD-592: base de conhecimento e anotações do MAK IA (apontam só para o Cliente).
   'documentoConhecimento',
   'memoriaAssistente',
+  // D-PROD-623: a conversa do MAK IA guardada no servidor (aponta só para o Cliente).
+  'conversaAssistente',
   'auditLog',
   'registroAnexo',
   // P5.5 — documentos JSON tenant-scoped (Restrict → Cliente).

@@ -12,7 +12,10 @@ import { AppError } from '../../shared/errors/AppError.js';
 import { TELAS, porTela } from '../../shared/auth/autorizacaoTela.js';
 import { perguntar } from './assistenteService.js';
 import { CONTEXTO_SCHEMA } from '../../conhecimentoProduto/contextoDaTela.js';
-import { confirmarLancamento, METODOS_DE_LANCAMENTO, TAMANHO_MAXIMO_VALE } from './assistenteLancamentos.js';
+import { confirmarLancamento, lerVale, METODOS_DE_LANCAMENTO, TAMANHO_MAXIMO_VALE } from './assistenteLancamentos.js';
+import { apagarConversa, carregarConversa, falasParaMostrar, marcarCartaoLancadoNaConversa } from './assistenteConversa.js';
+import { exigirEmpresaDoTenant } from '../gestao/gestaoComum.js';
+import { getPrismaClient } from '../../database/prismaClient.js';
 import { CABECALHO_ENSAIO, segredoDoEnsaio } from './assistenteEnsaio.js';
 import { MAX_TEXTO_VOZ, sintetizarFala } from './assistenteVozNatural.js';
 import { emEnsaioDesfeito } from '../../database/prismaClient.js';
@@ -117,6 +120,16 @@ const CONFIRMAR_SCHEMA = {
   },
 };
 
+/** D-PROD-623: a conversa guardada é de UMA fazenda (a aberta no topo); nada mais na consulta. */
+const CONVERSA_SCHEMA = {
+  querystring: {
+    type: 'object',
+    required: ['empresa_id'],
+    additionalProperties: false,
+    properties: { empresa_id: ID },
+  },
+};
+
 /** D-PROD-605: só o texto a falar (o cliente já tirou o markdown). */
 const VOZ_SCHEMA = {
   body: {
@@ -133,7 +146,34 @@ export const registrarAssistenteRoutes = async (app) => {
   const usarChat = porTela(TELAS.MAK_IA_CHAT, 'visualizar');
   app.post('/assistente/perguntar', { onRequest: [app.autenticar], preHandler: [usarChat], schema: PERGUNTAR_SCHEMA }, async (request) => {
     exigirAuthContext(request.contexto.auth);
-    return perguntar(request.contexto, /** @type {any} */ (request.body), { chamarRota: chamarRotaDe(request), escreverRota: escreverRotaDe(request), ensaiarRotas: ensaiarRotasDe(request) });
+    return perguntar(request.contexto, /** @type {any} */ (request.body), { chamarRota: chamarRotaDe(request), escreverRota: escreverRotaDe(request), ensaiarRotas: ensaiarRotasDe(request), log: request.log });
+  });
+
+  /**
+   * D-PROD-623: a conversa guardada desta pessoa na fazenda (as últimas falas, com os cartões que ainda valem; cartão
+   * com o vale vencido não volta). Sem a migration aplicada, `{ mensagens: [] }`. Mesma permissão do chat.
+   */
+  app.get('/assistente/conversa', { onRequest: [app.autenticar], preHandler: [usarChat], schema: CONVERSA_SCHEMA }, async (request, reply) => {
+    const auth = exigirAuthContext(request.contexto.auth);
+    const empresa = await exigirEmpresaDoTenant(getPrismaClient(), auth.clienteId, /** @type {any} */ (request.query).empresa_id);
+    const falas = await carregarConversa(auth, empresa);
+    const valeValido = (/** @type {string} */ vale) => {
+      try {
+        return lerVale(vale, auth).e === empresa;
+      } catch {
+        return false;
+      }
+    };
+    reply.header('cache-control', 'no-store');
+    return { mensagens: falasParaMostrar(falas, valeValido) };
+  });
+
+  /** D-PROD-623: começar uma conversa nova (apaga a guardada desta pessoa nesta fazenda). Sem a migration, só `ok`. */
+  app.delete('/assistente/conversa', { onRequest: [app.autenticar], preHandler: [usarChat], schema: CONVERSA_SCHEMA }, async (request) => {
+    const auth = exigirAuthContext(request.contexto.auth);
+    const empresa = await exigirEmpresaDoTenant(getPrismaClient(), auth.clienteId, /** @type {any} */ (request.query).empresa_id);
+    await apagarConversa(auth, empresa);
+    return { ok: true };
   });
 
   /**
@@ -141,8 +181,20 @@ export const registrarAssistenteRoutes = async (app) => {
    * a pessoa viu); a gravação é da rota real do módulo, com a guarda dela. Precisa do chat (mesma permissão).
    */
   app.post('/assistente/lancamentos/confirmar', { onRequest: [app.autenticar], preHandler: [usarChat], schema: CONFIRMAR_SCHEMA }, async (request) => {
-    exigirAuthContext(request.contexto.auth);
-    return confirmarLancamento(request.contexto, /** @type {any} */ (request.body).vale, escreverRotaDe(request));
+    const auth = exigirAuthContext(request.contexto.auth);
+    const vale = /** @type {any} */ (request.body).vale;
+    const resultado = await confirmarLancamento(request.contexto, vale, escreverRotaDe(request));
+    // D-PROD-623: na conversa guardada, o cartão confirmado vira lançado (sem o vale); falhar aqui não muda a resposta.
+    if (resultado?.lancado) {
+      try {
+        const numero = resultado.registro?.numero;
+        const mensagem = numero !== undefined && numero !== null && numero !== '' ? `nº ${numero}` : '';
+        await marcarCartaoLancadoNaConversa(auth, lerVale(vale, auth).e, vale, mensagem);
+      } catch (erro) {
+        request.log.warn({ err: erro }, 'assistente: cartão lançado não marcado na conversa');
+      }
+    }
+    return resultado;
   });
 
   /**
@@ -203,6 +255,7 @@ export const registrarAssistenteRoutes = async (app) => {
         chamarRota: chamarRotaDe(request),
         escreverRota: escreverRotaDe(request),
         ensaiarRotas: ensaiarRotasDe(request),
+        log: request.log,
       });
       enviar('fim', resultado);
     } catch (erro) {

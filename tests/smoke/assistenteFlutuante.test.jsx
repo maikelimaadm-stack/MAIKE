@@ -15,6 +15,7 @@ vi.mock('@capacitor/core', () => ({ Capacitor: { getPlatform: () => plataforma.a
 const perguntar = vi.fn();
 const confirmar = vi.fn();
 const listarAvisos = vi.fn();
+const carregarConversa = vi.fn();
 let opcoesDoFluxo = null;
 vi.mock('@/services/assistenteService', () => ({
   perguntarAssistenteAoVivo: (d, o) => {
@@ -23,11 +24,12 @@ vi.mock('@/services/assistenteService', () => ({
   },
   confirmarLancamento: (vale) => confirmar(vale),
   listarAvisos: (empresaId) => listarAvisos(empresaId),
+  carregarConversa: (empresaId) => carregarConversa(empresaId),
   // D-PROD-605: sem a voz natural no servidor; a fala sai pela voz do aparelho, como estes testes esperam.
   vozNaturalDaResposta: () => Promise.reject(new ApiError(API_ERROR_CODES.ASSISTENTE_VOZ_NAO_CONFIGURADA)),
 }));
 
-import AssistenteFlutuante, { comandoDeVoz, PRAZO_RESPOSTA_MS, MENSAGEM_DEMOROU } from '@/components/assistente/AssistenteFlutuante';
+import AssistenteFlutuante, { falasDoServidor, comandoDeVoz, PRAZO_RESPOSTA_MS, MENSAGEM_DEMOROU } from '@/components/assistente/AssistenteFlutuante';
 import { textoParaFalar, mensagemDoErroDeVoz, ehEco, MENSAGEM_NAO_OUVI, MENSAGEM_SEM_PERMISSAO_VOZ } from '@/hooks/useVozDoAssistente';
 import { avisosNovos } from '@/hooks/useAvisosDoAssistente';
 
@@ -36,6 +38,8 @@ beforeEach(() => {
   confirmar.mockReset();
   listarAvisos.mockReset();
   listarAvisos.mockReturnValue(new Promise(() => {})); // por padrão, sem resposta: os outros testes não veem o sino
+  carregarConversa.mockReset();
+  carregarConversa.mockReturnValue(new Promise(() => {})); // por padrão, nada guardado chega: os outros testes começam vazios
   window.localStorage?.clear?.();
 });
 afterEach(() => cleanup());
@@ -98,6 +102,63 @@ describe('AssistenteFlutuante — lançamento com Confirmar (D-PROD-596)', () =>
     perguntarPeloCampo('lança');
     await waitFor(() => expect(screen.getByText('x')).toBeTruthy());
     expect(screen.queryByTestId('assistente-lancamento')).toBeNull();
+  });
+});
+
+describe('AssistenteFlutuante — conversa guardada no servidor (D-PROD-623)', () => {
+  const GUARDADAS = [
+    { papel: 'usuario', texto: 'lança 40 kg de ureia no galpão' },
+    { papel: 'assistente', texto: 'Preparei a entrada.', cartoes: [CARTAO] },
+    { papel: 'usuario', texto: 'e a outra?' },
+    { papel: 'assistente', texto: 'Lancei.', cartoes: [{ ...CARTAO, vale: undefined, estado: 'lancado', mensagem: 'nº 9' }] },
+  ];
+
+  it('falasDoServidor: cartão com vale volta pendente, lançado volta com o número, lixo fica de fora', () => {
+    const falas = falasDoServidor([...GUARDADAS, { papel: 'sistema', texto: 'x' }, null, { papel: 'usuario', texto: '  ' }]);
+    expect(falas).toHaveLength(4);
+    expect(falas[1].lancamentos[0]).toMatchObject({ titulo: 'Entrada no estoque', vale: CARTAO.vale, estado: 'pendente' });
+    expect(falas[3].lancamentos[0]).toMatchObject({ estado: 'lancado', mensagem: 'nº 9', vale: '' });
+    expect(falas[0].lancamentos).toBeUndefined();
+    expect(falasDoServidor(undefined)).toEqual([]);
+  });
+
+  it('ao abrir com a lista vazia, mostra a conversa guardada com o cartão pendente e o já lançado', async () => {
+    carregarConversa.mockResolvedValueOnce({ mensagens: GUARDADAS });
+    confirmar.mockResolvedValueOnce({ lancado: true, status: 201, registro: { id: 'x', numero: 12 } });
+    render(<AssistenteFlutuante empresaId="emp-1" tela="MapaGeral" />);
+    expect(carregarConversa).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('assistente-botao'));
+    await waitFor(() => expect(screen.getAllByTestId('assistente-lancamento')).toHaveLength(2));
+    expect(carregarConversa).toHaveBeenCalledWith('emp-1');
+    expect(screen.getByText('Preparei a entrada.')).toBeTruthy();
+    expect(screen.getByTestId('assistente-lancamento-ok').textContent).toContain('Lançado nº 9');
+    fireEvent.click(screen.getByTestId('assistente-lancamento-confirmar'));
+    await waitFor(() => expect(confirmar).toHaveBeenCalledWith(CARTAO.vale));
+  });
+
+  it('falha ao carregar é ignorada e a conversa fica vazia; reabrir com falas não busca de novo', async () => {
+    carregarConversa.mockRejectedValueOnce(new Error('sem rede'));
+    perguntar.mockResolvedValueOnce({ resposta: 'Olá!' });
+    render(<AssistenteFlutuante empresaId="emp-1" />);
+    fireEvent.click(screen.getByTestId('assistente-botao'));
+    await waitFor(() => expect(carregarConversa).toHaveBeenCalledTimes(1));
+    expect(screen.queryByTestId('assistente-lancamento')).toBeNull();
+    perguntarPeloCampo('oi');
+    await waitFor(() => expect(screen.getByText('Olá!')).toBeTruthy());
+    fireEvent.click(screen.getByTestId('assistente-fechar'));
+    fireEvent.click(screen.getByTestId('assistente-botao'));
+    expect(carregarConversa).toHaveBeenCalledTimes(1);
+  });
+
+  it('a conversa de outra fazenda que chega atrasada é descartada', async () => {
+    let entregar;
+    carregarConversa.mockReturnValueOnce(new Promise((r) => { entregar = r; }));
+    const { rerender } = render(<AssistenteFlutuante empresaId="emp-1" />);
+    fireEvent.click(screen.getByTestId('assistente-botao'));
+    await waitFor(() => expect(carregarConversa).toHaveBeenCalledWith('emp-1'));
+    rerender(<AssistenteFlutuante empresaId="emp-2" />);
+    await act(async () => { entregar({ mensagens: GUARDADAS }); });
+    expect(screen.queryByText('Preparei a entrada.')).toBeNull();
   });
 });
 

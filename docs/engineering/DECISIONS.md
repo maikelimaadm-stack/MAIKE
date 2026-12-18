@@ -15712,4 +15712,22 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R13/R14/R15:** sem nome de outro aplicativo; só servidor, vale igual no site, no Android e no iPhone sem build novo.
 - **Testes:** `assistenteResumo` (unidade: formato, consulta recusada ou lenta fora, guarda de 3 minutos por pessoa, em quais pedidos vai); `assistenteLeitura` prova que o resumo chega na consulta. Nenhum teste apagado; a âncora `^Hoje é` virou `Hoje é` porque o resumo vem antes.
 
-<!-- Próxima decisão: D-PROD-623 -->
+## D-PROD-623 — MAK IA: conversa e cartão guardados no servidor
+
+**Data:** 2026-12-18 · **Tipo:** servidor + migração EXPAND (aplicar só com o GO escrito do proprietário) + cliente sem mudança visual · **Base:** D-PROD-596, D-PROD-622
+
+> **Numeração:** a branch da D-PROD-622 indica `Próxima decisão: D-PROD-623`, que é esta. O marcador passa a D-PROD-624. O número não está no `migration.sql` (só no manifesto), então renumerar não muda o checksum. Conferir de novo antes do merge (regra A5).
+
+- **Contexto:** etapa 7 do plano do MAK IA. A conversa só existia na tela: fechar o app, trocar de aparelho ou recarregar a página perdia as falas e o cartão de lançamento ainda não confirmado (o `vale` assinado de 15 minutos).
+- **Decisão:**
+  1. Tabela nova `ConversaAssistente`: uma linha por cliente, pessoa e fazenda, com as últimas 20 falas em `mensagens` (JSONB, sempre lista). Cada fala leva papel, texto (até 4.000 caracteres) e, na do assistente, só os cartões de lançamento com vale ou já lançados (até 12, com título, resumo e linhas cortados como no cliente).
+  2. `assistenteConversa.js`: o `perguntar` guarda a pergunta e a resposta depois de responder; quando o pedido chega sem `historico`, usa as últimas 10 falas guardadas como histórico (o vale nunca vai para a IA, só a nota "confirmado e lançado nº X"). Gravação com trava por pessoa e fazenda; falha ao guardar só vira aviso no log e não derruba a resposta.
+  3. `GET /assistente/conversa?empresa_id=` devolve a conversa guardada, sem os cartões vencidos, adulterados ou de outra fazenda (o vale é conferido como no Confirmar); `DELETE /assistente/conversa?empresa_id=` apaga a conversa da pessoa na fazenda. Ambas pedem a tela do chat do MAK IA e conferem a fazenda do cliente; rota interna, fora do catálogo.
+  4. O Confirmar que lança marca o cartão como lançado na conversa guardada (o vale sai, fica o número).
+  5. Sem a migração aplicada, tudo segue como antes: a conferência da tabela (`to_regclass`, guardada como a das máquinas do serviço) faz o servidor não ler nem gravar a conversa, e o GET devolve lista vazia.
+  6. Cliente: ao abrir o chat com a lista vazia e com internet, busca a conversa guardada e mostra as falas e os cartões com o desenho de sempre; falha é ignorada; a resposta de outra fazenda que chega atrasada é descartada. Não há ação de "nova conversa" no componente, então o DELETE fica só na porta (`novaConversaDoAssistente`), sem botão novo.
+- **Migração `20261230100000_mak_conversa` (EXPAND puro):** cria a tabela `ConversaAssistente` (id, cliente_id, usuario_id, empresa_id, mensagens, createdAt, updatedAt), os índices únicos (cliente_id, id) e (cliente_id, usuario_id, empresa_id), a FK para `Cliente` (RESTRICT/CASCADE), o CHECK de que `mensagens` é lista e o RLS com REVOKE como nas tabelas do MAK IA. Nada existente muda. Reversão: `DROP TABLE "ConversaAssistente"`. Checksum e corpo do RLS pinados no manifesto; aplicar só com o GO escrito do proprietário. **Aplicada em produção em 2026-12-18** com o GO escrito do proprietário ("Pode aplicar"), numa transação com trava, guarda de alvo e histórico (115 concluídas, anterior com checksum conferido); pós-checagem: 116 concluídas, 0 abertas, tabela com RLS, política `maike_backend_all`, 3 índices e 3 constraints.
+- **R13/R14/R15:** sem nome de outro aplicativo; o servidor vale igual no site, no Android e no iPhone; no cliente, só comportamento, sem mudança visual e sem build novo.
+- **Testes:** `assistenteConversa` (unidade: corte em 20 falas e 4.000 caracteres, entradas inválidas fora, quais cartões ficam, vale vencido, de outra fazenda ou adulterado fora, cartão confirmado vira lançado e nota no histórico, histórico de 10, sem a tabela nada quebra); `premerge-migrate` B82a–c e listas e contagens das migrações (116 pastas, 127 tabelas); `preflight-schema` exige `ConversaAssistente.mensagens`; smoke do chat (conversa guardada ao abrir, falha ignorada, fazenda trocada descarta). Nenhum teste apagado.
+
+<!-- Próxima decisão: D-PROD-624 -->
