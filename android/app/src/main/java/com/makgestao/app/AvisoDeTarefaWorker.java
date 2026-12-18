@@ -17,6 +17,7 @@ import androidx.annotation.NonNull;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
+import androidx.work.WorkManager;
 import androidx.work.Worker;
 import androidx.work.WorkerParameters;
 
@@ -46,6 +47,7 @@ public class AvisoDeTarefaWorker extends Worker {
     static final String CANAL = "tarefas_novas";
     static final String PREFERENCIAS = "maike_aviso_de_tarefa";
     static final String URL_BASE = "url";
+    /** Nome antigo do token, em texto puro. Não se grava mais: só para apagar o que versões anteriores deixaram. */
     static final String TOKEN = "token";
     static final String DESDE = "desde";
     static final String AVISADAS = "avisadas";
@@ -79,7 +81,8 @@ public class AvisoDeTarefaWorker extends Worker {
     private static void conferir(Context contexto) throws Exception {
         SharedPreferences prefs = preferencias(contexto);
         String base = prefs.getString(URL_BASE, null);
-        String token = prefs.getString(TOKEN, null);
+        // O token sai do cofre cifrado (e migra o texto puro antigo, se houver). Sem ele, não há o que conferir.
+        String token = CofreDoAviso.ler(prefs);
         if (base == null || token == null) return;
         String desde = prefs.getString(DESDE, "");
         String endereco = base + "/api/native/lancamentos-tarefa/avisos"
@@ -92,8 +95,10 @@ public class AvisoDeTarefaWorker extends Worker {
         try {
             int codigo = conexao.getResponseCode();
             if (codigo == 401 || codigo == 403) {
-                // Sessão vencida ou recusada: não insiste com ela.
-                prefs.edit().remove(TOKEN).apply();
+                // Sessão vencida ou recusada: não insiste com ela. Esquece o token (cifrado e antigo), o ponto de
+                // partida e os avisos dados, e para de conferir até o app passar uma sessão nova.
+                prefs.edit().remove(TOKEN).remove(CofreDoAviso.TOKEN_CIFRADO).remove(DESDE).remove(AVISADAS).apply();
+                pararConferencias(contexto);
                 return;
             }
             if (codigo != 200) return;
@@ -117,6 +122,20 @@ public class AvisoDeTarefaWorker extends Worker {
             edicao.apply();
         } finally {
             conexao.disconnect();
+        }
+    }
+
+    /**
+     * Cancela a conferência periódica e a pedida agora. Chamado de dentro do próprio trabalho: o cancelamento pode
+     * interromper esta execução, e tudo bem, porque ela já terminou o que tinha a fazer. Nunca lança.
+     */
+    private static void pararConferencias(Context contexto) {
+        try {
+            WorkManager trabalhos = WorkManager.getInstance(contexto);
+            trabalhos.cancelUniqueWork(AvisoDeEnvioPlugin.TRABALHO_TAREFAS);
+            trabalhos.cancelUniqueWork(AvisoDeEnvioPlugin.CONFERENCIA_TAREFAS);
+        } catch (RuntimeException falha) {
+            // WorkManager indisponível: o token já foi apagado, então as próximas conferências saem sem fazer nada.
         }
     }
 
