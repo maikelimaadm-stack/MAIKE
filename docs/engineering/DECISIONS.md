@@ -15608,4 +15608,15 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R13/R14/R15/R16/R17:** sem nome de outro aplicativo; o mesmo no site, no Android e no iPhone; no app do iPhone aparece com um build novo.
 - **Testes:** novo `maquinasServicoOperadorFuncionario`. Nenhum teste apagado ou pulado.
 
-<!-- Próxima decisão: D-PROD-616 -->
+## D-PROD-616 — Lançar atividade: operador responsável opcional
+
+**Data:** 2026-12-18 · **Tipo:** só tela (front), sem migração e sem rota nova · **Base:** D-PROD-614, D-PROD-615
+
+> **Numeração:** a `main` (`b2f0894`) indica `Próxima decisão: D-PROD-616`, que é esta. O marcador passa a D-PROD-617.
+
+- **Contexto:** o dono pediu que abrir uma atividade não peça o operador responsável. O servidor já tratava o operador do lançamento como opcional (`operadorDoLancamento`: sem `operador_id`, nada é gravado; a coluna `ApontamentoAtividade.operador_id` é anulável em produção). Só a tela exigia: o campo tinha asterisco e, sem operador escolhido (por exemplo, quando a sessão ainda não tinha carregado o usuário), "Lançar" ficava travado.
+- **Decisão:** o campo "Operador" do lançamento deixa de ser obrigatório. Sem operador, o corpo vai sem `operador_id` e o lançamento grava normalmente. A escolha de um funcionário continua igual.
+- **R13/R14/R15/R16/R17:** sem nome de outro aplicativo; a mesma tela vale no site, no Android e no iPhone (não há tela nativa própria para este campo); no app do iPhone aparece com um build novo.
+- **Testes:** `lancarAtividadeMaquinasDoServico` troca o caso "é obrigatório" por "é opcional". Nenhum teste apagado ou pulado.
+
+<!-- Próxima decisão: D-PROD-617 -->

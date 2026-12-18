@@ -106,13 +106,14 @@ describe("operador responsável", () => {
     expect(dados.salvar.mutate.mock.calls[1][0].dados).toMatchObject({ operador_id: "f1", operador_nome: "JOÃO" });
   });
 
-  it("é obrigatório: sem ninguém na sessão, 'Escolher o operador' fica marcado e não lança", () => {
+  it("é opcional (D-PROD-616): sem ninguém na sessão e sem escolher, lança sem operador", () => {
     usuario = null;
     const dados = abrir(doPasto());
     expect(screen.getByTestId("atividade-operador-campo").textContent).toContain("Escolher o operador");
     fireEvent.click(screen.getByRole("button", { name: "Lançar" }));
-    expect(screen.getByTestId("atividade-operador-campo").getAttribute("aria-invalid")).toBe("true");
-    expect(dados.salvar.mutate).not.toHaveBeenCalled();
+    expect(screen.getByTestId("atividade-operador-campo").getAttribute("aria-invalid")).not.toBe("true");
+    expect(dados.salvar.mutate).toHaveBeenCalledTimes(1);
+    expect(dados.salvar.mutate.mock.calls[0][0].dados).not.toHaveProperty("operador_id");
   });
 });
 

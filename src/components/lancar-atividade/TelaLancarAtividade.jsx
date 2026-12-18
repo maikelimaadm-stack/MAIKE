@@ -498,7 +498,7 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
     if (novoSemPlano && !semAreas && (!areaIds.length || semTamanho.length)) faltando.push("pastos");
     // A área é opcional (D-PROD-531): vazia vai `null`; digitada, tem de ser um número maior que zero.
     if (String(quantidade).trim() && (numero === null || numero <= 0)) faltando.push("quantidade");
-    if (!operador.id) faltando.push("operador");
+    // O operador responsável é opcional (D-PROD-616): sem ele, o lançamento vai sem operador.
     produtos.forEach((l, k) => {
       if (faltandoNoItem({ lista: "produtos", rascunho: l }).length) faltando.push(`produtos.${k}`);
     });
@@ -663,7 +663,6 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
       <Cartao titulo="Operador responsável" testId="atividade-operador">
         <CampoEscolha
           rotulo="Operador"
-          obrigatorio
           valor={operador.id}
           opcoes={operadores}
           onEscolher={(id) => {
