@@ -533,7 +533,13 @@ describe('assistente só de leitura (D-PROD-230)', () => {
     await partida(transf, pOrigem, '2027-06-10', -30);
     await partida(transf, pDestino, '2027-06-10', 30);
 
-    const pedidos = roteiro([usar('rebanho_por_pasto', { ordenar_por: 'pasto' }), usar('rebanho_por_pasto', { dias_no_pasto_max: 10 }), final('ok')]);
+    const pedidos = roteiro([
+      usar('rebanho_por_pasto', { ordenar_por: 'pasto' }),
+      usar('rebanho_por_pasto', { dias_no_pasto_max: 10 }),
+      // D-PROD-620: o pasto falado errado acha o mais parecido e diz qual usou.
+      usar('rebanho_por_pasto', { pasto: 'pasto destno' }),
+      final('ok'),
+    ]);
     const r = await req('POST', '/assistente/perguntar', a.token, { empresa_id: e, pergunta: 'x' });
     assert.equal(r.statusCode, 200, r.body);
     const porPasto = Object.fromEntries(resultadoDe(pedidos[1]).lotes.map((l) => [l.pasto, l]));
@@ -544,6 +550,9 @@ describe('assistente só de leitura (D-PROD-230)', () => {
     const filtrado = resultadoDe(pedidos[2]);
     assert.deepEqual(filtrado.lotes.map((l) => l.pasto), ['PASTO DESTINO']);
     assert.equal(filtrado.fora_por_dias_desconhecidos, 1);
+    const falado = resultadoDe(pedidos[3]);
+    assert.equal(falado.pasto_entendido, 'PASTO DESTINO');
+    assert.deepEqual(falado.lotes.map((l) => l.pasto), ['PASTO DESTINO']);
   });
 
   test('aplicar_filtro_tela: ação validada volta no JSON e no stream, sem ler nem gravar dados', async () => {
