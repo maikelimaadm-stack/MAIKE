@@ -15792,12 +15792,12 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 
 - **Contexto:** P4 do pacote MAK IA: confirmar a estrutura de conhecimento e memória, migração mínima reversível, vigência dos POPs, ajuda contextual, preferências revisáveis e descoberta. Aceite: fonte certa e visível; política revogada some da busca e da memória derivada; tela nova descoberta não ganha escrita.
 - **Decisão:**
-  1. `DocumentoConhecimento` ganha `situacao` (rascunho, publicado, revogado; padrão publicado), `vigente_de`, `vigente_ate`, `aprovado_por`, `aprovado_em`, `revogado_em` e `substitui_id`. EXPAND; as linhas atuais seguem iguais.
+  1. `DocumentoConhecimento` ganha `situacao` (rascunho, publicado, revogado; nula vale como publicado), `vigente_de`, `vigente_ate`, `aprovado_por`, `aprovado_em`, `revogado_em` e `substitui_id`. EXPAND: 7 colunas anuláveis, sem DEFAULT e sem CHECK (regra da allowlist para tabela antiga); a lista de situações e a ordem da validade são conferidas no serviço. As linhas atuais seguem iguais.
   2. Quem não é administrador, e o chat sempre, só lê o documento ativo, publicado e dentro da validade: lista, busca e leitura por id. O administrador vê tudo na gestão.
   3. Publicar grava quem aprovou; publicar o substituto revoga o antigo na mesma transação, auditado. Substituto de outro tenant é recusado.
   4. Busca léxica: sem resultado com todas as palavras, tenta com qualquer palavra, por relevância. `MAK_IA_BUSCA_LEXICA=e` reverte.
   5. Memória derivada de documento não existe (o chat busca a cada pergunta). Descoberta: aceite já coberto por D-PROD-603.
-- **Ordem de produção:** aplicar a migração antes do merge (o código lê as colunas novas). Cada uma com GO do proprietário.
+- **Ordem de produção:** aplicar a migração antes do merge (o código lê as colunas novas); o preflight passa a exigir `DocumentoConhecimento.situacao` e trava o deploy sem ela. Cada passo com GO do proprietário. Migração registrada no manifesto (`premergeMigrateLib`, checksum pinado) e nos testes de ordem das migrations.
 - **Evidência:** `docs/engineering/MAK-IA-P4-REPORT.md`. Busca com 30 perguntas inéditas: fonte certa entre as 5 primeiras 7/30 → 30/30; em 1º 7/30 → 28/30; revogado nunca aparece.
 - **Sem mudança:** confirmação, lançamentos, OpenAI, SSE e app. Tela de gestão da vigência fica para a PR visual.
 - **Reversão:** `MAK_IA_BUSCA_LEXICA=e`; reverter o commit; reversão da migração escrita no próprio arquivo.

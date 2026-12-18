@@ -91,8 +91,11 @@ export const vigenteAgora = (d, agora) =>
 /** O mesmo filtro em Prisma. @param {Date} agora */
 const vigenteNoBanco = (agora) => ({
   ativo: true,
-  situacao: 'publicado',
-  AND: [{ OR: [{ vigente_de: null }, { vigente_de: { lte: agora } }] }, { OR: [{ vigente_ate: null }, { vigente_ate: { gt: agora } }] }],
+  AND: [
+    { OR: [{ situacao: null }, { situacao: 'publicado' }] },
+    { OR: [{ vigente_de: null }, { vigente_de: { lte: agora } }] },
+    { OR: [{ vigente_ate: null }, { vigente_ate: { gt: agora } }] },
+  ],
 });
 
 /** A hora de agora (os testes fixam com MAIKE_TESTE_AGORA, como o resto do sistema). */
@@ -151,7 +154,7 @@ export const buscarDocumentos = async (db, clienteId, empresaId, busca, limite) 
     SELECT d."id", d."empresa_id", d."tipo", d."titulo", d."versao",
            ts_headline('portuguese', d."texto", q.consulta, 'MaxWords=45, MinWords=15, MaxFragments=2, StartSel=«, StopSel=»') AS "trecho"
       FROM "DocumentoConhecimento" d, plainto_tsquery('portuguese', ${termo}) AS q(consulta)
-     WHERE d."cliente_id" = ${clienteId} AND d."ativo" = true AND d."situacao" = 'publicado'
+     WHERE d."cliente_id" = ${clienteId} AND d."ativo" = true AND coalesce(d."situacao", 'publicado') = 'publicado'
        AND (d."vigente_de" IS NULL OR d."vigente_de" <= ${agora}) AND (d."vigente_ate" IS NULL OR d."vigente_ate" > ${agora})
        AND (d."empresa_id" IS NULL OR d."empresa_id" = ${empresaId})
        AND to_tsvector('portuguese', d."titulo" || ' ' || d."texto") @@ q.consulta
@@ -165,7 +168,7 @@ export const buscarDocumentos = async (db, clienteId, empresaId, busca, limite) 
              ts_headline('portuguese', d."texto", q.consulta, 'MaxWords=45, MinWords=15, MaxFragments=2, StartSel=«, StopSel=»') AS "trecho"
         FROM "DocumentoConhecimento" d,
              (SELECT NULLIF(replace(plainto_tsquery('portuguese', ${termo})::text, ' & ', ' | '), '')::tsquery AS consulta) AS q
-       WHERE q.consulta IS NOT NULL AND d."cliente_id" = ${clienteId} AND d."ativo" = true AND d."situacao" = 'publicado'
+       WHERE q.consulta IS NOT NULL AND d."cliente_id" = ${clienteId} AND d."ativo" = true AND coalesce(d."situacao", 'publicado') = 'publicado'
          AND (d."vigente_de" IS NULL OR d."vigente_de" <= ${agora}) AND (d."vigente_ate" IS NULL OR d."vigente_ate" > ${agora})
          AND (d."empresa_id" IS NULL OR d."empresa_id" = ${empresaId})
          AND to_tsvector('portuguese', d."titulo" || ' ' || d."texto") @@ q.consulta
@@ -177,7 +180,7 @@ export const buscarDocumentos = async (db, clienteId, empresaId, busca, limite) 
     linhas = await db.$queryRaw`
       SELECT d."id", d."empresa_id", d."tipo", d."titulo", d."versao", left(d."texto", 300) AS "trecho"
         FROM "DocumentoConhecimento" d
-       WHERE d."cliente_id" = ${clienteId} AND d."ativo" = true AND d."situacao" = 'publicado'
+       WHERE d."cliente_id" = ${clienteId} AND d."ativo" = true AND coalesce(d."situacao", 'publicado') = 'publicado'
          AND (d."vigente_de" IS NULL OR d."vigente_de" <= ${agora}) AND (d."vigente_ate" IS NULL OR d."vigente_ate" > ${agora})
          AND (d."empresa_id" IS NULL OR d."empresa_id" = ${empresaId})
          AND d."titulo" ILIKE ${padrao}

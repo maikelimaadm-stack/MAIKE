@@ -370,6 +370,10 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // nova, "ConversaAssistente", com RLS, 2 uniques tenant-first (uma conversa por pessoa e fazenda), 1 CHECK (as
   // mensagens são uma lista JSON) e a FK para o Cliente. Nenhuma coluna em tabela antiga, nenhum DML.
   '20261230100000_mak_conversa': 'b4e201dc164a418d0e4f1283324a0fe1ef9cc1b36e4f0ac846d412123dd307ea',
+  // D-PROD-627: EXPAND (aplicar só com o GO escrito do proprietário) — vigência dos POPs do MAK IA (P4): 7 colunas
+  // anuláveis, sem DEFAULT, em "DocumentoConhecimento" (situação, validade, aprovação, revogação, substituição). Nenhuma
+  // tabela nova, nenhum CHECK, nenhum DROP, nenhum DML.
+  '20261231100000_mak_pops_vigencia': '374d23f4a5bd760f32d7998f56190a16f7ec2fa8aa4e29e1213a86d8b1126905',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([

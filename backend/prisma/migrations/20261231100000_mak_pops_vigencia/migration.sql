@@ -3,29 +3,26 @@
 -- publicado e dentro da validade; o revogado some delas.
 -- O número da decisão fica FORA deste arquivo de propósito: renumerar a decisão nunca muda o checksum.
 --
--- EXPAND-only:
---   - colunas novas em "DocumentoConhecimento"; as linhas que já existem ficam "publicado", sem validade e sem
---     aprovador, ou seja, se comportam exatamente como hoje.
---   - CHECKs: situação conhecida; validade com fim depois do começo; documento não substitui a si mesmo.
--- Nenhum DROP, RENAME, ALTER COLUMN de coluna existente ou DML; nenhuma linha existente muda de valor visível.
+-- EXPAND-only: 7 colunas novas, todas anuláveis e sem DEFAULT, em "DocumentoConhecimento". Situação nula vale como
+-- "publicado" e validade nula como "sem limite": as linhas que já existem se comportam exatamente como hoje. A lista de
+-- situações e a ordem da validade são conferidas no serviço.
+-- Nenhum DROP, RENAME, ALTER COLUMN, CHECK ou DML; nenhuma linha existente muda.
 --
 -- Reversão operacional (não executada em produção):
---   ALTER TABLE "DocumentoConhecimento" DROP CONSTRAINT "DocumentoConhecimento_situacao_check",
---     DROP CONSTRAINT "DocumentoConhecimento_vigencia_check", DROP CONSTRAINT "DocumentoConhecimento_substitui_check",
---     DROP COLUMN "situacao", DROP COLUMN "vigente_de", DROP COLUMN "vigente_ate", DROP COLUMN "aprovado_por",
---     DROP COLUMN "aprovado_em", DROP COLUMN "revogado_em", DROP COLUMN "substitui_id";
+--   ALTER TABLE "DocumentoConhecimento" DROP COLUMN "situacao", DROP COLUMN "vigente_de", DROP COLUMN "vigente_ate",
+--     DROP COLUMN "aprovado_por", DROP COLUMN "aprovado_em", DROP COLUMN "revogado_em", DROP COLUMN "substitui_id";
 
 -- AlterTable
-ALTER TABLE "DocumentoConhecimento"
-    ADD COLUMN "situacao" VARCHAR(16) NOT NULL DEFAULT 'publicado',
-    ADD COLUMN "vigente_de" TIMESTAMP(3),
-    ADD COLUMN "vigente_ate" TIMESTAMP(3),
-    ADD COLUMN "aprovado_por" VARCHAR(64),
-    ADD COLUMN "aprovado_em" TIMESTAMP(3),
-    ADD COLUMN "revogado_em" TIMESTAMP(3),
-    ADD COLUMN "substitui_id" VARCHAR(64);
+ALTER TABLE "DocumentoConhecimento" ADD COLUMN     "situacao" VARCHAR(16);
 
-ALTER TABLE "DocumentoConhecimento"
-    ADD CONSTRAINT "DocumentoConhecimento_situacao_check" CHECK ("situacao" IN ('rascunho', 'publicado', 'revogado')),
-    ADD CONSTRAINT "DocumentoConhecimento_vigencia_check" CHECK ("vigente_de" IS NULL OR "vigente_ate" IS NULL OR "vigente_ate" > "vigente_de"),
-    ADD CONSTRAINT "DocumentoConhecimento_substitui_check" CHECK ("substitui_id" IS NULL OR "substitui_id" <> "id");
+ALTER TABLE "DocumentoConhecimento" ADD COLUMN     "vigente_de" TIMESTAMP(3);
+
+ALTER TABLE "DocumentoConhecimento" ADD COLUMN     "vigente_ate" TIMESTAMP(3);
+
+ALTER TABLE "DocumentoConhecimento" ADD COLUMN     "aprovado_por" VARCHAR(64);
+
+ALTER TABLE "DocumentoConhecimento" ADD COLUMN     "aprovado_em" TIMESTAMP(3);
+
+ALTER TABLE "DocumentoConhecimento" ADD COLUMN     "revogado_em" TIMESTAMP(3);
+
+ALTER TABLE "DocumentoConhecimento" ADD COLUMN     "substitui_id" VARCHAR(64);

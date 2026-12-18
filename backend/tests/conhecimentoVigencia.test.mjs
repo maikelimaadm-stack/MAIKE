@@ -25,6 +25,7 @@ describe('MAK IA P4 — vigência (sem banco)', () => {
   test('vigente agora: ativo, publicado e dentro da validade', () => {
     const base = { ativo: true, situacao: 'publicado', vigente_de: null, vigente_ate: null };
     assert.equal(vigenteAgora(base, AGORA), true);
+    assert.equal(vigenteAgora({ ...base, situacao: null }, AGORA), true, 'linha antiga, sem situação, vale como publicada');
     assert.equal(vigenteAgora({ ...base, situacao: 'rascunho' }, AGORA), false);
     assert.equal(vigenteAgora({ ...base, situacao: 'revogado' }, AGORA), false);
     assert.equal(vigenteAgora({ ...base, ativo: false }, AGORA), false);
@@ -151,7 +152,8 @@ describe('MAK IA P4 — vigência (PostgreSQL)', () => {
     const docOutro = await prisma().documentoConhecimento.create({ data: { cliente_id: outro.cliente.id, tipo: 'pop', titulo: 'x', texto: 'y', criado_por: 'a', atualizado_por: 'a' } });
     const r = await chamar('POST', '/conhecimento', x.token, { tipo: 'pop', titulo: 'z', texto: 'w', substitui_id: docOutro.id });
     assert.equal(r.statusCode, 400, r.body);
-    assert.equal((await prisma().documentoConhecimento.findUnique({ where: { id: docOutro.id } })).situacao, 'publicado', 'o de outro tenant não foi tocado');
+    const intacto = await prisma().documentoConhecimento.findUnique({ where: { id: docOutro.id } });
+    assert.deepEqual([intacto.situacao, intacto.versao], [null, 1], 'o de outro tenant não foi tocado');
   });
 
   test('troca de empresa e outro tenant: o documento de uma empresa não aparece na outra nem no outro tenant', async () => {

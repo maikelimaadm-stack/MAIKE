@@ -12,7 +12,7 @@
 
 ## O que entrou
 
-- Migração `20261231100000_mak_pops_vigencia` (EXPAND, colunas novas; as linhas atuais ficam "publicado", sem validade, iguais a hoje). **Não aplicada em produção.**
+- Migração `20261231100000_mak_pops_vigencia` (EXPAND: 7 colunas anuláveis, sem DEFAULT e sem CHECK; situação nula vale como "publicado" e validade nula como "sem limite", então as linhas atuais seguem iguais a hoje). **Não aplicada em produção.** Registrada no manifesto de deploy com checksum pinado; o preflight passa a exigir a coluna `situacao`, o que trava o deploy se o merge vier antes da migração.
 - Serviço: filtro de vigência na lista, na busca e na leitura por id para quem não é administrador; o chat sempre usa o filtro, mesmo para administrador. O administrador vê tudo na gestão.
 - Publicar grava `aprovado_por` e `aprovado_em`. Publicar um documento com `substitui_id` revoga o antigo na mesma transação (auditado como `conhecimento.revogar`). Substituto de outro tenant é recusado.
 - Busca: quando nenhuma página tem TODAS as palavras, tenta QUALQUER palavra, ordenada por relevância (título pesa mais). Só léxico, sem IA. `MAK_IA_BUSCA_LEXICA=e` volta ao comportamento anterior.
