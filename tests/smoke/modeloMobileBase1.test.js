@@ -121,7 +121,7 @@ describe("modelo Base1 do celular — configuração única", () => {
 
   it("'celular' é a mesma largura na peça, na configuração e no CSS", () => {
     expect(CONSULTA_DO_CELULAR).toBe(`(max-width: ${LARGURA_DO_CELULAR}px)`);
-    expect(ler("src/components/common/MobileSheet.jsx")).toContain(`useMediaQuery("${CONSULTA_DO_CELULAR}")`);
+    expect(ler("src/components/common/MobileSheet.jsx")).toContain("return useMediaQuery(CONSULTA_DO_CELULAR);");
     const larguras = [...semComentario.matchAll(/@media[^{]*\(max-width:\s*(\d+)px\)/g)].map((m) => Number(m[1]));
     expect(larguras.length).toBeGreaterThan(0);
     for (const l of larguras) expect(l).toBe(LARGURA_DO_CELULAR);

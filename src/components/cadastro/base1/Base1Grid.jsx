@@ -9,6 +9,7 @@ import { selectClickOf, ehToqueDuplo, useBlockNativeTextSelection } from "./sele
 import { usePortalComprasSkin } from "./portalComprasSkinContext";
 import { travarRolagemNumSentido } from "@/lib/nativo/rolagemNumSentido";
 import { ICONE_DA_ACAO, sfDaAcao } from "@/lib/icones/iconesDoSistema";
+import { useCelular } from "@/components/common/MobileSheet";
 
 // D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
 const MoreHorizontal = ICONE_DA_ACAO.maisOpcoes.web;
@@ -138,8 +139,7 @@ export default function Base1Grid({
   while (pinnedCount < columns.length && columns[pinnedCount]?.pinned === "left") pinnedCount++;
   // D-PROD-527: no celular, no máximo uma coluna fixa além da seleção; com mais, sobrava só uma faixa estreita para
   // rolar para o lado e a tabela parecia travada.
-  const celular =
-    typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 639px)").matches;
+  const celular = useCelular();
   const frozenCount = Math.max(0, Math.min(Math.max(frozen, pinnedCount), columns.length, celular ? 1 : columns.length));
   const selectCongelado = colunaSelecao && (selecaoSticky || frozenCount > 0);
   const comAcoes = colunaSelecao && typeof renderAcoesDaLinha === "function";

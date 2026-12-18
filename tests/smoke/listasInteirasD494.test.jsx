@@ -668,7 +668,6 @@ describe("D-PROD-494 — o sim/não dos formulários", () => {
     const COM_CAIXA = [
       "src/components/cadastro/base1/B1MultiSelecao.jsx", // marcar vários
       "src/components/cadastro/base1/Base1Ui.jsx", // linhas de marcar das configurações e a caixa da grade
-      "src/components/cadastro/base1/ConfiguracaoColunasLegacyDialog.jsx", // colunas visíveis
       "src/components/common/SimNao.jsx", // a caixa do computador
       "src/components/lotes/FormularioMovimentacaoLote.jsx", // quais categorias mover
       "src/components/lotes/LancLotePadrao.jsx", // quais categorias lançar

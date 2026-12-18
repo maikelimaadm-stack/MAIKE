@@ -7,6 +7,7 @@ import { casaNoFiltroColuna, operadoresParaTipo, tipoFiltroDaColuna } from "./ca
 import { cn } from "@/lib/utils";
 import { nomesDaContagem, textoDoTotal } from "./contagemBase1";
 import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
+import { CONSULTA_DO_CELULAR } from "@/lib/base1/modeloMobile";
 import MenuPresoAoCampo, { useMenuPresoAoCampo } from "@/components/common/MenuPresoAoCampo";
 import { useListaDoSistema } from "@/lib/nativo/listaDoSistema";
 import { listaDoSistemaDisponivel } from "@/lib/nativo/abasNativasIos";
@@ -288,7 +289,7 @@ function ListaDoFiltroNoSistema({ pedido, onFechar }) {
 
 /** Caixa de marcar da linha (✓ desenhado; `unica` = só o visto, sem caixa — Ordenar). @param {{ unica?: boolean }} props */
 /** Modelo de linhas: no celular a lista sempre tem a pesquisa (a partir de 2 opções), como a lista de referência. */
-const emCelular = () => typeof window !== "undefined" && Boolean(window.matchMedia?.("(max-width: 639px)").matches);
+const emCelular = () => typeof window !== "undefined" && Boolean(window.matchMedia?.(CONSULTA_DO_CELULAR).matches);
 
 function CaixaDaLinha({ unica = false }) {
   return (
