@@ -157,7 +157,7 @@ export const registrarUso = async (contexto, uso, info) => {
       custo_usd: Math.round(uso.custo_usd * 1_000_000) / 1_000_000,
       modelos: uso.modelos,
       // D-PROD-617: tipo do pedido, raciocínio usado e tempo de cada etapa (ms).
-      ...(info.tempos ? { tipo: info.tempos.tipo, esforco: info.tempos.esforco, ms_preparo: info.tempos.ms_preparo, ms_ia: info.tempos.ms_ia, ms_ferramentas: info.tempos.ms_ferramentas, ms_total: info.tempos.ms_total } : {}),
+      ...(info.tempos ? { tipo: info.tempos.tipo, esforco: info.tempos.esforco, ...(info.tempos.modelo ? { modelo: info.tempos.modelo } : {}), ms_preparo: info.tempos.ms_preparo, ms_ia: info.tempos.ms_ia, ms_ferramentas: info.tempos.ms_ferramentas, ms_total: info.tempos.ms_total } : {}),
     },
   });
 };
