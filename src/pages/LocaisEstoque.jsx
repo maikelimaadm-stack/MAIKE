@@ -45,6 +45,7 @@ export default function LocaisEstoque() {
     storageKey: LOCAIS_STORAGE_KEY,
     columnIds: LOCAIS_ESTOQUE_COLUNAS.map((c) => c.id),
     queryKey: ["locais_estoque", "page"],
+    offlineEntity: "LocalEstoque",
     fetchPage: fetchLocaisPage,
     duplicateLabelField: "nome",
     searchPlaceholder: "Buscar locais…",

@@ -96,6 +96,8 @@ import { notifyWarning } from "@/lib/maikeNotify";
  *     descriptionMany: (n: number) => string,
  *   },
  *   onRequestDeleteMutation: (ids: string[]) => void,
+ *   offlineEntity?: string|null,
+ *   offlineEmpresaId?: string|null,
  * }} config
  */
 export function useCadastroBase1Controller(config) {
@@ -128,11 +130,21 @@ export function useCadastroBase1Controller(config) {
     [config.fetchPage, qBusca],
   );
 
+  // Busca local para as linhas criadas offline (a mesma busca que o servidor aplica).
+  const offlineFilterItem = useMemo(() => {
+    const termo = qBusca.trim().toLowerCase();
+    if (!termo) return null;
+    return (/** @type {T} */ item) => config.getSearchHaystack(item).toLowerCase().includes(termo);
+  }, [qBusca, config.getSearchHaystack]);
+
   const lista = useCadastroInfiniteList({
     queryKey: [...config.queryKey, qBusca],
     enabled: config.listEnabled !== false,
     pageSize,
     fetchPage: fetchPageWrapped,
+    offlineEntity: config.offlineEntity ?? null,
+    offlineEmpresaId: config.offlineEmpresaId ?? null,
+    offlineFilterItem,
   });
 
   const visibleRows = useMemo(() => {

@@ -79,6 +79,8 @@ export default function Produtos() {
     columnIds: PRODUTOS_COLUNAS.map((c) => c.id),
     listEnabled: Boolean(empresaId),
     queryKey: ["produtos", "page", empresaId],
+    offlineEntity: "Produto",
+    offlineEmpresaId: empresaId,
     fetchPage: fetchProdutosPage,
     duplicateLabelField: "nome_produto",
     searchPlaceholder: "Buscar produtos…",

@@ -48,6 +48,8 @@ export default function CadastroSetores() {
     columnIds: SETORES_COLUNAS.map((c) => c.id),
     listEnabled: Boolean(empresaId),
     queryKey: ["setores", "page", empresaId],
+    offlineEntity: "Setor",
+    offlineEmpresaId: empresaId,
     fetchPage: fetchSetoresPage,
     duplicateLabelField: "nome",
     searchPlaceholder: "Buscar setores…",
