@@ -151,8 +151,8 @@ describe('assistente só de leitura (D-PROD-230)', () => {
     assert.match(pedidos[0].messages.at(-1).content, /^Hoje é 2027-06-15\./);
     assert.equal(pedidos[0].model, 'claude-opus-5-5');
     assert.equal(pedidos[0].fallbacks, 'default');
-    // D-PROD-611: consulta pensa em nível médio (antes era sempre low).
-    assert.equal(pedidos[0].output_config.effort, 'medium');
+    // D-PROD-617: consulta simples pensa pouco (rapidez); alto só em pedido de vários passos.
+    assert.equal(pedidos[0].output_config.effort, 'low');
 
     const depois = { medicoes: await prisma().medicaoForragem.count(), auditoria: await auditoriaDeNegocio(), areas: await prisma().areaPastagem.count() };
     assert.deepEqual(depois, antes);
@@ -322,15 +322,15 @@ describe('assistente só de leitura (D-PROD-230)', () => {
     assert.match(PROMPT_SISTEMA, /2 a 4 opções/);
   });
 
-  test('D-PROD-611: pedido de lançamento pensa mais e o prompt manda entender antes de preparar', () => {
-    assert.equal(esforcoDoPedido({ pergunta: 'Transfere 30 garrotes do pasto 3 para o pasto 6' }), 'high');
+  test('D-PROD-611/617: raciocínio pelo tipo do pedido e o prompt manda entender antes de preparar', () => {
+    assert.equal(esforcoDoPedido({ pergunta: 'Transfere 30 garrotes do pasto 3 para o pasto 6' }), 'medium');
     assert.equal(esforcoDoPedido({ pergunta: 'exclui o lançamento de ontem e corrige a categoria' }), 'high');
     assert.equal(esforcoDoPedido({ pergunta: 'Leva as bezerras pro curral' }), 'high');
     // Resposta curta a uma pergunta do assistente segue o pedido de ação anterior.
     assert.equal(esforcoDoPedido({ pergunta: '20 de cada', historico: [{ papel: 'usuario', texto: 'aparta o lote do pasto 3' }, { papel: 'assistente', texto: 'Quantos de cada categoria?' }] }), 'high');
-    assert.equal(esforcoDoPedido({ pergunta: 'Quais pastos estão prontos?' }), 'medium');
+    assert.equal(esforcoDoPedido({ pergunta: 'Quais pastos estão prontos?' }), 'low');
     // Perto do fim do prazo da função, pensa menos para a resposta caber.
-    assert.equal(esforcoDoPedido({ pergunta: 'Transfere 30 garrotes' }, 20_000), 'medium');
+    assert.equal(esforcoDoPedido({ pergunta: 'Aparta o lote do pasto 3' }, 20_000), 'medium');
     assert.equal(esforcoDoPedido({ pergunta: 'Transfere 30 garrotes' }, 10_000), 'low');
     assert.match(PROMPT_SISTEMA, /Entender o pedido/);
     assert.match(PROMPT_SISTEMA, /Nunca complete por conta própria quantidade, categoria, pasto/);
@@ -339,10 +339,10 @@ describe('assistente só de leitura (D-PROD-230)', () => {
     assert.match(PROMPT_SISTEMA, /Desfazer ou excluir: ache o lançamento exato/);
   });
 
-  test('D-PROD-611: o pedido de ação chega à API com raciocínio alto', async () => {
+  test('D-PROD-617: a apartação chega à API com raciocínio alto', async () => {
     const a = await tenantComPasto('PASTO 3');
     const pedidos = roteiro([final('Quantos garrotes e para qual pasto?')]);
-    const r = await req('POST', '/assistente/perguntar', a.token, { empresa_id: a.empresa.id, pergunta: 'transfere os garrotes do pasto 3' });
+    const r = await req('POST', '/assistente/perguntar', a.token, { empresa_id: a.empresa.id, pergunta: 'aparta os garrotes do pasto 3 no curral' });
     assert.equal(r.statusCode, 200, r.body);
     assert.equal(pedidos[0].output_config.effort, 'high');
     assert.ok(pedidos[0].max_tokens >= 12000);
