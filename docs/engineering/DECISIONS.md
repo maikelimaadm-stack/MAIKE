@@ -15749,4 +15749,23 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** deixar `MAK_IA_PROVIDER` vazio (ou apagar) e o legado volta a responder; reverter o commit remove o caminho inteiro.
 - **Testes:** `assistenteOpenAI` (16: flags, sem chave da Anthropic, sem tráfego externo, falta de chave/modelo/preço sem rede, pedido só texto sem dados da fazenda, voz, recusa, função bloqueada, incompleta, 401/429/500/falha no meio/sem evento final, cancelamento, SSE com acento partido e um só evento final, cliente real com chave falsa só no host fixo); `assistenteRoteamento42` (42 falas e a lacuna de 14 do P3); gate `openaiSoNoServidor`. Nenhum teste apagado.
 
-<!-- Próxima decisão: D-PROD-625 -->
+## D-PROD-625 — MAK IA: OpenAI P2, ferramentas de leitura (desligado)
+
+**Data:** 2026-12-18 · **Tipo:** servidor, sem migração, sem mudança visual, desligado por padrão · **Base:** D-PROD-624
+
+> **Numeração:** a `main` indica `Próxima decisão: D-PROD-625`, que é esta. O marcador passa a D-PROD-626. A etapa 9 local que usava D-PROD-624 será renumerada. Conferir de novo antes do merge (regra A5).
+
+- **Contexto:** P2 do pacote MAK IA (06_Entregas): adaptar o conjunto permitido de leituras para a OpenAI, validar todo retorno por escopo, correlacionar por `call_id`, nunca executar rodada incompleta.
+- **Decisão:**
+  1. `MAK_IA_OPENAI_LEITURA=true` (além das flags do P1) envia as 14 leituras permitidas (`ferramentasOpenAI.js`): pastos, medições, rebanho, resumos, cocho, calcular, achar por nome, catálogo e consulta do sistema, eventos, avisos e conhecimento. Nenhuma ferramenta de escrita ou lançamento; `strict: false` (os schemas atuais têm campos opcionais).
+  2. Só roda chamada de rodada concluída (`response.completed`); rodada incompleta, recusa ou fluxo sem fim não executa nada. Chamada fora da lista, argumento que não é objeto JSON, `call_id` repetido com argumentos diferentes ou status diferente de `completed` voltam como erro para o modelo, sem invocar o executor. Mesmo `call_id` com os mesmos argumentos roda uma vez.
+  3. Leituras em paralelo no máximo 3; a resposta volta como `function_call_output` pelo `call_id`, na ordem das chamadas, mesmo que terminem fora de ordem.
+  4. Escopo: o executor é o mesmo do legado (tenant e fazenda da sessão; o validador de entrada recusa campo extra como `empresa_id`). Dado de outra empresa nunca volta.
+  5. Resultado grande é reduzido sem cortar JSON no meio (3.000 caracteres por resultado, marcador `_corte` com quantos vieram e o total); as instruções mandam dizer quando o dado veio vazio, com erro ou cortado (consulta sem fonte mantém incerteza).
+  6. Limites: 8 rodadas e 50 s; passou disso, resposta curta pedindo para dividir a pergunta. Uso conta por rodada, com estimativa na rodada que falhar.
+  7. `MAK_IA_OPENAI_RACIOCINIO=true` pede `reasoning.encrypted_content` e devolve o item na rodada seguinte (com `store: false`); desligado, nada de raciocínio volta.
+- **Sem mudança:** legado, rotas, formato da resposta, SSE e app. Sem migração.
+- **Reversão:** apagar `MAK_IA_OPENAI_LEITURA` (volta ao P1, só texto) ou `MAK_IA_PROVIDER` (volta ao legado).
+- **Testes:** `assistenteOpenAILeitura` (13: inventário, flag, conferência, 5 chamadas paralelas fora de ordem com pico 3, redutor, sem ferramentas com a flag desligada, outra empresa por id sem vazamento e sem gravação, lançamento/campo extra/JSON quebrado sem executar, rodada incompleta sem executar, erro de ferramenta, raciocínio liga/desliga, limite de 8 rodadas, SSE). Todos os 147 testes do assistente passam. Nenhum teste apagado.
+
+<!-- Próxima decisão: D-PROD-626 -->

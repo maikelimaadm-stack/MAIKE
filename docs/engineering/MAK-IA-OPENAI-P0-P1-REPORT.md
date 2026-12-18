@@ -98,3 +98,12 @@ Deixar `MAK_IA_PROVIDER` vazio (padrão) — o legado responde. Reverter o commi
 ### Próximo passo
 
 P2: ferramentas de leitura na OpenAI reaproveitando as atuais (mesma autorização, mesmo corte de resultado) e comparação simulada com as 42 falas antes de qualquer teste real.
+
+## P2 — ferramentas de leitura (D-PROD-625)
+
+- Flag: `MAK_IA_OPENAI_LEITURA=true` (desligada). Inventário: 14 leituras em `provedores/ferramentasOpenAI.js`; nenhuma escrita.
+- Executa só rodada concluída; chamada incompleta, fora da lista, com JSON inválido ou `call_id` repetido com argumentos diferentes não invoca o executor.
+- Paralelo no máximo 3; saída correlacionada por `call_id`, na ordem das chamadas.
+- Escopo pelo executor do legado (tenant e fazenda da sessão); campo extra recusado pelo validador.
+- Redutor de resultado sem cortar JSON (3.000 caracteres, marcador `_corte`); limites 8 rodadas e 50 s.
+- Testes: `backend/tests/assistenteOpenAILeitura.test.mjs` (13). Suíte do assistente: 147/147.
