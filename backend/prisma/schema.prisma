@@ -43,149 +43,149 @@ datasource db {
 // D-PROD-33 não entra na tela de login — o operador usa só usuário e senha.
 // ---------------------------------------------------------------------------
 model Cliente {
-  id              String    @id @default(cuid())
-  codigo          String    @unique @db.VarChar(64)
-  nome            String    @db.VarChar(255)
-  ativo           Boolean   @default(true)
+  id        String   @id @default(cuid())
+  codigo    String   @unique @db.VarChar(64)
+  nome      String   @db.VarChar(255)
+  ativo     Boolean  @default(true)
   /// Época das sessões da fazenda (MAIKE-SAAS-ADMIN-S04-P1). Vai no JWT no
   /// login e é comparada a cada requisição: suspender incrementa, e todo token
   /// anterior deixa de valer para sempre (mesmo após reativar). Só cresce.
   /// Anulável (EXPAND, D-PROD-107): NULL vale 0; só se grava `COALESCE(..,0)+1`.
-  sessao_epoca    Int?
+  sessao_epoca Int?
   /// Exclusão da organização pelo administrador da fazenda (D-PROD-512).
   /// Anulável (EXPAND): NULL = organização existente. Preenchido junto com
   /// `ativo = false`; o MAIKE Admin não reativa uma organização excluída. Os dados
   /// da fazenda NÃO são apagados (expurgo físico é passo operacional futuro).
-  excluido_em     DateTime?
+  excluido_em DateTime?
   /// Dono da organização (MAIKE-DONO-ORGANIZACAO). Anulável (EXPAND), SEM FK no banco: a
   /// allowlist EXPAND só aceita FK para tabela nova. É o `Usuario.id` de um usuário do MESMO
   /// cliente, não excluído; a integridade é do service. NULL = dono efetivo é o primeiro
   /// administrador ativo (por createdAt, desempate por id).
-  dono_usuario_id String?   @db.VarChar(64)
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  dono_usuario_id String? @db.VarChar(64)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  usuarios                         Usuario[]
-  auditLogs                        AuditLog[]
-  sequencias                       EntidadeCodigoSequencia[]
+  usuarios      Usuario[]
+  auditLogs     AuditLog[]
+  sequencias    EntidadeCodigoSequencia[]
   // ID Global — o número de cada lançamento na organização (MAIKE-ID-GLOBAL).
-  registrosGlobais                 RegistroGlobal[]
-  operacoesIdempotentes            OperacaoIdempotente[]
-  anexos                           RegistroAnexo[]
-  setores                          Setor[]
-  marcas                           Marca[]
-  unidadesMedida                   UnidadeMedida[]
-  gruposAtividade                  GrupoAtividade[]
-  tiposTarefa                      TipoTarefa[]
-  tiposAtividade                   TipoAtividade[]
+  registrosGlobais RegistroGlobal[]
+  operacoesIdempotentes OperacaoIdempotente[]
+  anexos        RegistroAnexo[]
+  setores            Setor[]
+  marcas             Marca[]
+  unidadesMedida     UnidadeMedida[]
+  gruposAtividade    GrupoAtividade[]
+  tiposTarefa        TipoTarefa[]
+  tiposAtividade     TipoAtividade[]
   // ATIVIDADES-B — modelos de processo (a receita do serviço em etapas) e as etapas deles.
-  modelosProcesso                  ModeloProcesso[]
-  modelosProcessoEtapas            ModeloProcessoEtapa[]
+  modelosProcesso       ModeloProcesso[]
+  modelosProcessoEtapas ModeloProcessoEtapa[]
   // ATIVIDADES-C — processos aplicados nas áreas (o planejamento) e as etapas deles.
-  processosArea                    ProcessoArea[]
-  processosAreaEtapas              ProcessoAreaEtapa[]
-  apontamentosAtividade            ApontamentoAtividade[]
+  processosArea         ProcessoArea[]
+  processosAreaEtapas   ProcessoAreaEtapa[]
+  apontamentosAtividade ApontamentoAtividade[]
   // D-PROD-188 — estações (águas/transição/seca) por fazenda; tabela CADESTACOES.
-  estacoes                         CadEstacao[]
+  estacoes           CadEstacao[]
   // D-PROD-189 — curvas de ganho de peso (GMD por estação) por fazenda; tabela CADCURVAGANHO.
-  curvasGanho                      CadCurvaGanho[]
+  curvasGanho        CadCurvaGanho[]
   // D-PROD-203 — formulações de suplemento por fazenda; tabela CADFORMULACAO.
-  formulacoes                      Formulacao[]
-  ingredientesFormulacao           FormulacaoIngrediente[]
-  regrasFormulacao                 FormulacaoRegraCategoria[]
+  formulacoes        Formulacao[]
+  ingredientesFormulacao FormulacaoIngrediente[]
+  regrasFormulacao       FormulacaoRegraCategoria[]
   // D-PROD-205 — leituras de cocho (escore e estrutura; o acesso saiu na fatia 5b); tabela LEITURACOCHO.
-  leiturasCocho                    LeituraCocho[]
+  leiturasCocho          LeituraCocho[]
   // D-PROD-215 — culturas (pastagem, capineira, lavoura, silagem) por fazenda; tabela CADCULTURAS.
-  culturas                         Cultura[]
-  medicoesForragem                 MedicaoForragem[]
-  areasPastagem                    AreaPastagem[]
-  configuracoesIcone               ConfiguracaoIcone[]
-  pontosReferencia                 PontoReferencia[]
-  linhasGeograficas                LinhaGeografica[]
-  lotes                            EntradaAnimais[]
-  categorias                       Categoria[]
-  locaisEstoque                    LocalEstoque[]
-  produtos                         Produto[]
-  lancamentosTarefa                LancamentoTarefa[]
-  historicosLancamentoTarefa       HistoricoLancamentoTarefa[]
+  culturas               Cultura[]
+  medicoesForragem       MedicaoForragem[]
+  areasPastagem      AreaPastagem[]
+  configuracoesIcone ConfiguracaoIcone[]
+  pontosReferencia   PontoReferencia[]
+  linhasGeograficas  LinhaGeografica[]
+  lotes              EntradaAnimais[]
+  categorias         Categoria[]
+  locaisEstoque      LocalEstoque[]
+  produtos           Produto[]
+  lancamentosTarefa  LancamentoTarefa[]
+  historicosLancamentoTarefa HistoricoLancamentoTarefa[]
   // D-PROD-392 — tarefas no padrão de campo: responsáveis, comentários e anexos (áudio).
-  tarefaResponsaveis               TarefaResponsavel[]
-  comentariosTarefa                ComentarioTarefa[]
-  anexosTarefa                     AnexoTarefa[]
-  empresas                         Empresa[]
-  permissoes                       Permissao[]
-  fornecedores                     Fornecedor[]
-  categoriasManejo                 CategoriaManejo[]
-  bebedouros                       Bebedouro[]
-  pontosSuplementacao              PontoSuplementacao[]
-  estoqueLotesNota                 EstoqueLoteNota[]
-  movimentacoesEstoque             MovimentacaoEstoque[]
-  movimentacoesMapa                MovimentacaoMapa[]
-  movimentacoesPecuaria            MovimentacaoPecuaria[]
-  suplementacaoEventos             SuplementacaoEvento[]
-  suplementacaoLotes               SuplementacaoLote[]
-  aplicacoesMedicamento            AplicacaoMedicamento[]
-  eventosSanitarios                EventoSanitario[]
-  manejosTecnicoRebanho            ManejoTecnicoRebanho[]
-  bebedourosHistorico              BebedouroHistorico[]
-  bebedourosSanidade               BebedouroSanidade[]
-  bebedourosAlertas                BebedouroAlerta[]
-  rebanhoAtivacoes                 RebanhoLedgerAtivacao[]
-  lotesOperacionais                LoteOperacional[]
-  posicoesRebanho                  PosicaoRebanho[]
-  entradasAnimaisLinhas            EntradaAnimaisLinha[]
-  centrosCusto                     CentroCusto[]
-  centrosResultado                 CentroResultado[]
-  centrosCustoResultado            CentroCustoResultado[]
-  naturezasFinanceiras             NaturezaFinanceira[]
-  eventosRebanho                   EventoRebanho[]
-  partidasRebanho                  PartidaRebanho[]
-  pesosRebanho                     PesoRebanho[]
+  tarefaResponsaveis     TarefaResponsavel[]
+  comentariosTarefa      ComentarioTarefa[]
+  anexosTarefa           AnexoTarefa[]
+  empresas               Empresa[]
+  permissoes             Permissao[]
+  fornecedores           Fornecedor[]
+  categoriasManejo       CategoriaManejo[]
+  bebedouros             Bebedouro[]
+  pontosSuplementacao    PontoSuplementacao[]
+  estoqueLotesNota       EstoqueLoteNota[]
+  movimentacoesEstoque   MovimentacaoEstoque[]
+  movimentacoesMapa      MovimentacaoMapa[]
+  movimentacoesPecuaria  MovimentacaoPecuaria[]
+  suplementacaoEventos   SuplementacaoEvento[]
+  suplementacaoLotes     SuplementacaoLote[]
+  aplicacoesMedicamento  AplicacaoMedicamento[]
+  eventosSanitarios      EventoSanitario[]
+  manejosTecnicoRebanho  ManejoTecnicoRebanho[]
+  bebedourosHistorico    BebedouroHistorico[]
+  bebedourosSanidade     BebedouroSanidade[]
+  bebedourosAlertas      BebedouroAlerta[]
+  rebanhoAtivacoes       RebanhoLedgerAtivacao[]
+  lotesOperacionais      LoteOperacional[]
+  posicoesRebanho        PosicaoRebanho[]
+  entradasAnimaisLinhas  EntradaAnimaisLinha[]
+  centrosCusto           CentroCusto[]
+  centrosResultado       CentroResultado[]
+  centrosCustoResultado  CentroCustoResultado[]
+  naturezasFinanceiras   NaturezaFinanceira[]
+  eventosRebanho         EventoRebanho[]
+  partidasRebanho        PartidaRebanho[]
+  pesosRebanho           PesoRebanho[]
   // D-PROD-155 — Central Única de Lançamentos (Gestão P3-01).
-  perfisFinanceiros                PerfilFinanceiroEmpresa[]
-  operacoesFinanceiras             OperacaoFinanceira[]
-  operacoesFinanceirasItens        OperacaoFinanceiraItem[]
-  entradasEstoque                  EntradaEstoque[]
-  entradasEstoqueItens             EntradaEstoqueItem[]
-  entradasEstoqueEventos           EntradaEstoqueEvento[]
-  entradasEstoqueDespesas          EntradaEstoqueDespesa[] // D-PROD-576
-  produtosReposicaoLocal           ProdutoReposicaoLocal[] // D-PROD-578
-  automacoes                       Automacao[] // D-PROD-591
-  avisosInternos                   AvisoInterno[] // D-PROD-591
-  documentosConhecimento           DocumentoConhecimento[] // D-PROD-592
-  memoriasAssistente               MemoriaAssistente[] // D-PROD-592
-  conversasAssistente              ConversaAssistente[] // D-PROD-623
-  motivosEntradaEstoque            MotivoEntradaEstoque[] // D-PROD-259
-  motivosSaidaEstoque              MotivoSaidaEstoque[] // D-PROD-264
-  saidasEstoque                    SaidaEstoque[]
-  saidasEstoqueItens               SaidaEstoqueItem[]
-  modeloProcessoEtapaProdutos      ModeloProcessoEtapaProduto[] // ATIVIDADES-E1
-  processoAreaEtapaProdutos        ProcessoAreaEtapaProduto[]
-  apontamentoAtividadeProdutos     ApontamentoAtividadeProduto[]
-  apontamentoAtividadeMaquinas     ApontamentoAtividadeMaquina[] // ATIVIDADES-E2
-  apontamentoAtividadeMaoObras     ApontamentoAtividadeMaoObra[]
-  saidasEstoqueEventos             SaidaEstoqueEvento[]
-  ajustesEstoque                   AjusteEstoque[] // D-PROD-272
-  ajustesEstoqueItens              AjusteEstoqueItem[]
-  ajustesEstoqueEventos            AjusteEstoqueEvento[]
-  operacoesFinanceirasConsumos     OperacaoFinanceiraConsumoLote[]
-  operacoesFinanceirasRateios      OperacaoFinanceiraRateio[]
+  perfisFinanceiros            PerfilFinanceiroEmpresa[]
+  operacoesFinanceiras         OperacaoFinanceira[]
+  operacoesFinanceirasItens    OperacaoFinanceiraItem[]
+  entradasEstoque              EntradaEstoque[]
+  entradasEstoqueItens         EntradaEstoqueItem[]
+  entradasEstoqueEventos       EntradaEstoqueEvento[]
+  entradasEstoqueDespesas      EntradaEstoqueDespesa[] // D-PROD-576
+  produtosReposicaoLocal       ProdutoReposicaoLocal[] // D-PROD-578
+  automacoes                   Automacao[] // D-PROD-591
+  avisosInternos               AvisoInterno[] // D-PROD-591
+  documentosConhecimento       DocumentoConhecimento[] // D-PROD-592
+  memoriasAssistente           MemoriaAssistente[] // D-PROD-592
+  conversasAssistente          ConversaAssistente[] // D-PROD-623
+  motivosEntradaEstoque        MotivoEntradaEstoque[] // D-PROD-259
+  motivosSaidaEstoque          MotivoSaidaEstoque[] // D-PROD-264
+  saidasEstoque                SaidaEstoque[]
+  saidasEstoqueItens           SaidaEstoqueItem[]
+  modeloProcessoEtapaProdutos   ModeloProcessoEtapaProduto[]  // ATIVIDADES-E1
+  processoAreaEtapaProdutos     ProcessoAreaEtapaProduto[]
+  apontamentoAtividadeProdutos  ApontamentoAtividadeProduto[]
+  apontamentoAtividadeMaquinas  ApontamentoAtividadeMaquina[] // ATIVIDADES-E2
+  apontamentoAtividadeMaoObras  ApontamentoAtividadeMaoObra[]
+  saidasEstoqueEventos         SaidaEstoqueEvento[]
+  ajustesEstoque               AjusteEstoque[] // D-PROD-272
+  ajustesEstoqueItens          AjusteEstoqueItem[]
+  ajustesEstoqueEventos        AjusteEstoqueEvento[]
+  operacoesFinanceirasConsumos OperacaoFinanceiraConsumoLote[]
+  operacoesFinanceirasRateios  OperacaoFinanceiraRateio[]
   operacoesFinanceirasItensRateios OperacaoFinanceiraItemRateio[]
-  titulosFinanceiros               TituloFinanceiro[]
-  liquidacoesFinanceiras           LiquidacaoFinanceira[]
-  estornosLiquidacao               LiquidacaoFinanceiraEstorno[]
+  titulosFinanceiros           TituloFinanceiro[]
+  liquidacoesFinanceiras       LiquidacaoFinanceira[]
+  estornosLiquidacao           LiquidacaoFinanceiraEstorno[]
   // D-PROD-158 — histórico de retificação/exclusão (Gestão P3-03).
-  operacoesFinanceirasEventos      OperacaoFinanceiraEvento[]
+  operacoesFinanceirasEventos  OperacaoFinanceiraEvento[]
   // D-PROD-157 — Patrimônio e Frota P1-01 (cadastros de inventário).
-  familiasPatrimoniais             FamiliaPatrimonial[]
-  tiposPatrimoniais                TipoPatrimonial[]
-  bensPatrimoniais                 BemPatrimonial[]
-  tanquesBem                       TanqueBem[]
+  familiasPatrimoniais         FamiliaPatrimonial[]
+  tiposPatrimoniais            TipoPatrimonial[]
+  bensPatrimoniais             BemPatrimonial[]
+  tanquesBem                   TanqueBem[]
   // D-PROD-162 — Produtos do estoque aceitos por tanque.
-  tanquesBemProdutos               TanqueBemProduto[]
+  tanquesBemProdutos           TanqueBemProduto[]
   // D-PROD-159/161 — Patrimônio: abastecimentos e fatias FIFO.
-  abastecimentosBem                AbastecimentoBem[]
-  abastecimentosBemConsumos        AbastecimentoBemConsumoLote[]
+  abastecimentosBem            AbastecimentoBem[]
+  abastecimentosBemConsumos    AbastecimentoBemConsumoLote[]
   // D-PROD-200 — Lançamento de Atividades: a atividade (cabeçalho) e os apontamentos (dia/turno).
   // D-PROD-249 — as áreas de cada atividade (várias áreas por atividade).
   // MAIKE-ENTREGA2 — os dados do plantio de pastagem (1 para 1 com a atividade de plantio).
@@ -193,7 +193,7 @@ model Cliente {
   // D-PROD-202 — linhas de produto (com fatias FIFO) e de máquina do apontamento.
   // D-PROD-207 — cadastros de mão de obra e serviço e as linhas do apontamento.
   // D-PROD-288 — unidades de conversão dos produtos.
-  produtoUnidadesConversao         ProdutoUnidadeConversao[]
+  produtoUnidadesConversao          ProdutoUnidadeConversao[]
 
   // Máquinas do serviço
   maquinasServico       MaquinaServico[]
@@ -219,22 +219,22 @@ model Cliente {
 // (contrato: `tenancy.clienteDeletePolicy = "explicit-reviewed"`).
 // ---------------------------------------------------------------------------
 model Usuario {
-  id                   String    @id @default(cuid())
-  cliente_id           String    @db.VarChar(64)
-  nome                 String    @db.VarChar(255)
-  login                String    @db.VarChar(120)
-  senha_hash           String    @db.VarChar(255)
-  ativo                Boolean   @default(true)
+  id         String   @id @default(cuid())
+  cliente_id String   @db.VarChar(64)
+  nome       String   @db.VarChar(255)
+  login      String   @db.VarChar(120)
+  senha_hash String   @db.VarChar(255)
+  ativo      Boolean  @default(true)
   /// Autoridade de administrador DA FAZENDA (tenant), server-owned (PR145-R4, D-PROD-71).
   /// `usuario` (padrão) | `administrador`. Nenhuma rota HTTP grava este campo:
   /// só o script operacional `scripts/auth/papel-tenant.mjs`. Não confundir com
   /// `Permissao.is_admin` (preferência de menu, editável) nem com o proprietário
   /// do produto (`AdminPrincipalMaike`).
-  papel_tenant         String    @default("usuario") @db.VarChar(32)
+  papel_tenant String @default("usuario") @db.VarChar(32)
   /// Época das sessões DESTA conta (S04-P1): troca de senha, mudança de
   /// `ativo` ou de `papel_tenant` incrementa e derruba os tokens anteriores.
   /// Anulável (EXPAND): NULL vale 0; só se grava `COALESCE(..,0)+1`.
-  sessao_epoca         Int?
+  sessao_epoca Int?
   /// Troca obrigatória da senha temporária no primeiro acesso (S04-P2).
   /// Anulável (EXPAND, sem DEFAULT): NULL = false (contas anteriores entram
   /// normalmente). Só a criação de fazenda pelo MAIKE Admin grava `true`; só a
@@ -244,15 +244,15 @@ model Usuario {
   /// Anulável (EXPAND): NULL = conta existente. A linha NUNCA é apagada: as FKs
   /// de autoria dos lançamentos continuam apontando para ela, anonimizada
   /// (nome "Usuário removido", login `removido-<id>`, senha inutilizável, ativo=false).
-  excluido_em          DateTime?
-  createdAt            DateTime  @default(now())
-  updatedAt            DateTime  @updatedAt
+  excluido_em DateTime?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
-  cliente                         Cliente                       @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
-  auditLogs                       AuditLog[]
+  cliente   Cliente    @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  auditLogs AuditLog[]
   // ID Global (MAIKE-ID-GLOBAL): quem gravou o lançamento numerado.
-  registrosGlobais                RegistroGlobal[]
-  operadorProdutoMaike            OperadorProdutoMaike[]
+  registrosGlobais RegistroGlobal[]
+  operadorProdutoMaike OperadorProdutoMaike[]
   // D-PROD-155 — autoria dos lançamentos (FK composta por tenant).
   operacoesFinanceirasCriadas     OperacaoFinanceira[]          @relation("OperacaoFinanceiraCriadoPor")
   operacoesFinanceirasConfirmadas OperacaoFinanceira[]          @relation("OperacaoFinanceiraConfirmadoPor")
@@ -271,9 +271,6 @@ model Usuario {
   // MAIKE-ENTREGA3 — quem criou a reforma.
   // D-PROD-202 — autores das linhas do apontamento.
   // D-PROD-207 — autores das linhas de mão de obra e serviço.
-  // Login global entre contas ativas: migration `p6_1_login_global_hygiene` +
-  // índice parcial SQL `Usuario_login_ativo_global_key` (D-PROD-35). No Prisma
-  // permanece @@unique([cliente_id, login]); índice só em `login` violaria gate:indices.
 
   @@unique([cliente_id, login])
   // Chave referenciável tenant-aware. Existe para que quem aponta para um
@@ -283,6 +280,9 @@ model Usuario {
   @@index([cliente_id, ativo])
   // Keyset da listagem paginada GET /usuarios/page (SCALE-01).
   @@index([cliente_id, createdAt, id])
+  // Login global entre contas ativas: migration `p6_1_login_global_hygiene` +
+  // índice parcial SQL `Usuario_login_ativo_global_key` (D-PROD-35). No Prisma
+  // permanece @@unique([cliente_id, login]); índice só em `login` violaria gate:indices.
 }
 
 // ---------------------------------------------------------------------------
@@ -403,7 +403,7 @@ model RegistroGlobal {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  cliente Cliente  @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  cliente Cliente @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
   // FK composta, como a do AuditLog: o autor é sempre um Usuario do MESMO tenant.
   // `usuario_id` nulo (MATCH SIMPLE) dispensa a verificação.
   usuario Usuario? @relation(fields: [cliente_id, usuario_id], references: [cliente_id, id], onDelete: Restrict)
@@ -418,16 +418,16 @@ model RegistroGlobal {
 // OperacaoIdempotente — deduplicação durável de comandos compostos (ESTAB-P0-01).
 // ---------------------------------------------------------------------------
 model OperacaoIdempotente {
-  id            String   @id @default(cuid())
-  cliente_id    String   @db.VarChar(64)
-  operation_key String   @db.VarChar(128)
-  tipo_operacao String   @db.VarChar(64)
-  fingerprint   String   @db.VarChar(128)
-  status        String   @db.VarChar(32)
-  http_status   Int?
-  response_json Json?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  id             String   @id @default(cuid())
+  cliente_id     String   @db.VarChar(64)
+  operation_key  String   @db.VarChar(128)
+  tipo_operacao  String   @db.VarChar(64)
+  fingerprint    String   @db.VarChar(128)
+  status         String   @db.VarChar(32)
+  http_status    Int?
+  response_json  Json?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
   cliente Cliente @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
 
@@ -518,7 +518,7 @@ model Setor {
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
-  cliente Cliente          @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  cliente Cliente        @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
   areas   AreaPastagem[]
   lotes   EntradaAnimais[]
   // D-PROD-200 — snapshot do setor da área na atividade.
@@ -609,10 +609,10 @@ model GrupoAtividade {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  cliente        Cliente            @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
-  tipos          TipoTarefa[]
-  tiposAtividade TipoAtividade[]
-  lancamentos    LancamentoTarefa[]
+  cliente               Cliente                @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  tipos                 TipoTarefa[]
+  tiposAtividade        TipoAtividade[]
+  lancamentos           LancamentoTarefa[]
   // D-PROD-190 — snapshot do grupo no apontamento de atividade.
 
   @@unique([cliente_id, nome_grupo])
@@ -642,13 +642,13 @@ model TipoTarefa {
 
   // ATIVIDADES-A — "Gera atividade" (opcional): o tipo de atividade que a tarefa vai lançar (fatia futura).
   // `tipo_atividade_nome` é cache do nome, como `grupo_atividade_nome`. Vazio = a tarefa só conclui.
-  tipo_atividade_id   String? @db.VarChar(64)
-  tipo_atividade_nome String? @db.VarChar(255)
+  tipo_atividade_id    String?  @db.VarChar(64)
+  tipo_atividade_nome  String?  @db.VarChar(255)
 
-  cliente       Cliente            @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
-  grupo         GrupoAtividade     @relation(fields: [cliente_id, grupo_atividade_id], references: [cliente_id, id], onDelete: Restrict)
-  tipoAtividade TipoAtividade?     @relation(fields: [cliente_id, tipo_atividade_id], references: [cliente_id, id], onDelete: Restrict)
-  lancamentos   LancamentoTarefa[]
+  cliente Cliente        @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  grupo        GrupoAtividade   @relation(fields: [cliente_id, grupo_atividade_id], references: [cliente_id, id], onDelete: Restrict)
+  tipoAtividade TipoAtividade?  @relation(fields: [cliente_id, tipo_atividade_id], references: [cliente_id, id], onDelete: Restrict)
+  lancamentos  LancamentoTarefa[]
 
   @@unique([cliente_id, id])
   @@unique([cliente_id, grupo_atividade_id, nome_tipo])
@@ -683,9 +683,9 @@ model TipoAtividade {
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
 
-  cliente              Cliente                @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
-  grupo                GrupoAtividade         @relation(fields: [cliente_id, grupo_atividade_id], references: [cliente_id, id], onDelete: Restrict)
-  tiposTarefa          TipoTarefa[]
+  cliente      Cliente        @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  grupo        GrupoAtividade @relation(fields: [cliente_id, grupo_atividade_id], references: [cliente_id, id], onDelete: Restrict)
+  tiposTarefa  TipoTarefa[]
   etapasModeloProcesso ModeloProcessoEtapa[]
   etapasProcessoArea   ProcessoAreaEtapa[]
   // ATIVIDADES-G1 — lançamentos avulsos deste tipo. Pendente do GO (migration 20261219100000_atividades_avulsa).
@@ -716,8 +716,8 @@ model ModeloProcesso {
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
-  cliente       Cliente               @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
-  etapas        ModeloProcessoEtapa[]
+  cliente Cliente               @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  etapas  ModeloProcessoEtapa[]
   // ATIVIDADES-C — processos aplicados com este modelo (RESTRICT: modelo com processo não sai).
   processosArea ProcessoArea[]
 
@@ -745,9 +745,9 @@ model ModeloProcessoEtapa {
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
 
-  cliente       Cliente                      @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
-  modelo        ModeloProcesso               @relation(fields: [cliente_id, modelo_processo_id], references: [cliente_id, id], onDelete: Cascade)
-  tipoAtividade TipoAtividade                @relation(fields: [cliente_id, tipo_atividade_id], references: [cliente_id, id], onDelete: Restrict)
+  cliente       Cliente        @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  modelo        ModeloProcesso @relation(fields: [cliente_id, modelo_processo_id], references: [cliente_id, id], onDelete: Cascade)
+  tipoAtividade TipoAtividade  @relation(fields: [cliente_id, tipo_atividade_id], references: [cliente_id, id], onDelete: Restrict)
   produtos      ModeloProcessoEtapaProduto[] // ATIVIDADES-E1
 
   @@unique([cliente_id, id])
@@ -801,26 +801,26 @@ model ProcessoArea {
 // atividade com etapa ligada não sai (RESTRICT).
 // ---------------------------------------------------------------------------
 model ProcessoAreaEtapa {
-  id                  String    @id @default(cuid())
-  cliente_id          String    @db.VarChar(64)
-  processo_area_id    String    @db.VarChar(64)
+  id                  String   @id @default(cuid())
+  cliente_id          String   @db.VarChar(64)
+  processo_area_id    String   @db.VarChar(64)
   ordem               Int
-  tipo_atividade_id   String    @db.VarChar(64)
-  tipo_atividade_nome String    @db.VarChar(255)
-  dias_apos_anterior  Int       @default(0)
-  observacao          String?   @db.VarChar(2000)
+  tipo_atividade_id   String   @db.VarChar(64)
+  tipo_atividade_nome String   @db.VarChar(255)
+  dias_apos_anterior  Int      @default(0)
+  observacao          String?  @db.VarChar(2000)
   // ATIVIDADES-D: PENDENTE | EM_ANDAMENTO | FEITA | PULADA (validado no serviço). Mantida pelo servidor na mesma
   // transação do apontamento; o app nunca manda a situação. Anulável e sem padrão (regra EXPAND do deploy): vazia
   // = PENDENTE (as etapas que já existiam); as etapas novas já nascem com 'PENDENTE'.
   situacao            String?   @db.VarChar(16)
   data_conclusao      DateTime? @db.Date
   motivo_pulo         String?   @db.VarChar(2000)
-  createdAt           DateTime  @default(now())
-  updatedAt           DateTime  @updatedAt
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
 
-  cliente       Cliente                    @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
-  processo      ProcessoArea               @relation(fields: [cliente_id, processo_area_id], references: [cliente_id, id], onDelete: Cascade)
-  tipoAtividade TipoAtividade              @relation(fields: [cliente_id, tipo_atividade_id], references: [cliente_id, id], onDelete: Restrict)
+  cliente       Cliente                @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  processo      ProcessoArea           @relation(fields: [cliente_id, processo_area_id], references: [cliente_id, id], onDelete: Cascade)
+  tipoAtividade TipoAtividade          @relation(fields: [cliente_id, tipo_atividade_id], references: [cliente_id, id], onDelete: Restrict)
   apontamentos  ApontamentoAtividade[]
   produtos      ProcessoAreaEtapaProduto[] // ATIVIDADES-E1
 
@@ -836,48 +836,48 @@ model ProcessoAreaEtapa {
 // obra, custo nem carência (fatias E e F).
 // ---------------------------------------------------------------------------
 model ApontamentoAtividade {
-  id                     String    @id @default(cuid())
-  cliente_id             String    @db.VarChar(64)
-  empresa_id             String    @db.VarChar(64)
+  id                     String   @id @default(cuid())
+  cliente_id             String   @db.VarChar(64)
+  empresa_id             String   @db.VarChar(64)
   /// ATIVIDADES-G1 — nulo no lançamento AVULSO (sem planejamento): aí vale o pasto + o tipo abaixo. Pendente do GO.
-  processo_area_etapa_id String?   @db.VarChar(64)
+  processo_area_etapa_id String?  @db.VarChar(64)
   /// ATIVIDADES-G1 — o pasto e o tipo do lançamento AVULSO, com os nomes gravados. Nulos no lançamento do planejamento.
-  area_id                String?   @db.VarChar(64)
-  area_nome              String?   @db.VarChar(255)
-  tipo_atividade_id      String?   @db.VarChar(64)
-  tipo_atividade_nome    String?   @db.VarChar(255)
+  area_id                String?  @db.VarChar(64)
+  area_nome              String?  @db.VarChar(255)
+  tipo_atividade_id      String?  @db.VarChar(64)
+  tipo_atividade_nome    String?  @db.VarChar(255)
   /// D-PROD-560 — o centro de custo do lançamento AVULSO "Sem áreas" (nome gravado junto). Nulo com pasto e no planejamento.
-  centro_custo_id        String?   @db.VarChar(64)
-  centro_custo_nome      String?   @db.VarChar(255)
+  centro_custo_id        String?  @db.VarChar(64)
+  centro_custo_nome      String?  @db.VarChar(255)
   /// Máquinas do serviço — o operador (Funcionário) do lançamento, com o nome gravado. Opcional; nulo nos antigos.
-  operador_id            String?   @db.VarChar(64)
-  operador_nome          String?   @db.VarChar(255)
-  data                   DateTime  @db.Date
+  operador_id            String?  @db.VarChar(64)
+  operador_nome          String?  @db.VarChar(255)
+  data                   DateTime @db.Date
   /// D-PROD-531 — a área (ou h/m/un) do lançamento é opcional: nula = não informada (conta como 0 no feito). Pendente do GO.
-  quantidade             Decimal?  @db.Decimal(14, 4)
-  medido_em              String    @db.VarChar(16)
-  concluiu_etapa         Boolean   @default(false)
-  observacao             String?   @db.VarChar(2000)
-  usuario_id             String    @db.VarChar(64)
-  usuario_nome           String    @db.VarChar(255)
+  quantidade             Decimal? @db.Decimal(14, 4)
+  medido_em              String   @db.VarChar(16)
+  concluiu_etapa         Boolean  @default(false)
+  observacao             String?  @db.VarChar(2000)
+  usuario_id             String   @db.VarChar(64)
+  usuario_nome           String   @db.VarChar(255)
   /// ATIVIDADES-E1 — exclusão lógica: o apontamento excluído some das telas e das contas, e as linhas de produto ficam com o estorno.
   excluido_em            DateTime?
-  createdAt              DateTime  @default(now())
-  updatedAt              DateTime  @updatedAt
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
 
-  cliente           Cliente                       @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
-  empresa           Empresa                       @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
-  etapa             ProcessoAreaEtapa?            @relation(fields: [cliente_id, processo_area_etapa_id], references: [cliente_id, id], onDelete: Restrict)
-  avulsoArea        AreaPastagem?                 @relation("ApontamentoAvulsoArea", fields: [cliente_id, area_id], references: [cliente_id, id], onDelete: Restrict)
-  avulsoTipo        TipoAtividade?                @relation("ApontamentoAvulsoTipo", fields: [cliente_id, tipo_atividade_id], references: [cliente_id, id], onDelete: Restrict)
-  avulsoCentroCusto CentroCusto?                  @relation("ApontamentoAvulsoCentroCusto", fields: [cliente_id, empresa_id, centro_custo_id], references: [cliente_id, empresa_id, id], onDelete: Restrict)
-  operador          Fornecedor?                   @relation("ApontamentoOperador", fields: [cliente_id, operador_id], references: [cliente_id, id], onDelete: Restrict)
-  produtos          ApontamentoAtividadeProduto[] // ATIVIDADES-E1
-  maquinas          ApontamentoAtividadeMaquina[] // ATIVIDADES-E2
-  maoObra           ApontamentoAtividadeMaoObra[]
+  cliente  Cliente                       @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  empresa  Empresa                       @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
+  etapa    ProcessoAreaEtapa?            @relation(fields: [cliente_id, processo_area_etapa_id], references: [cliente_id, id], onDelete: Restrict)
+  avulsoArea AreaPastagem?               @relation("ApontamentoAvulsoArea", fields: [cliente_id, area_id], references: [cliente_id, id], onDelete: Restrict)
+  avulsoTipo TipoAtividade?              @relation("ApontamentoAvulsoTipo", fields: [cliente_id, tipo_atividade_id], references: [cliente_id, id], onDelete: Restrict)
+  avulsoCentroCusto CentroCusto?         @relation("ApontamentoAvulsoCentroCusto", fields: [cliente_id, empresa_id, centro_custo_id], references: [cliente_id, empresa_id, id], onDelete: Restrict)
+  operador Fornecedor?                   @relation("ApontamentoOperador", fields: [cliente_id, operador_id], references: [cliente_id, id], onDelete: Restrict)
+  produtos ApontamentoAtividadeProduto[] // ATIVIDADES-E1
+  maquinas ApontamentoAtividadeMaquina[] // ATIVIDADES-E2
+  maoObra  ApontamentoAtividadeMaoObra[]
   // Máquinas do serviço: o serviço é identificado pelo 1º lançamento dele.
-  maquinasServico   MaquinaServico[]
-  servicoConcluido  ServicoConcluido[]
+  maquinasServico  MaquinaServico[]
+  servicoConcluido ServicoConcluido[]
 
   @@unique([cliente_id, id])
   @@index([cliente_id, processo_area_etapa_id, data])
@@ -1260,48 +1260,48 @@ model CadEstacao {
 // pelo serviço (rota de comando idempotente), nunca por DML de migration.
 // ---------------------------------------------------------------------------
 model Cultura {
-  id                    String   @id @default(cuid())
-  cliente_id            String   @db.VarChar(64)
-  empresa_id            String   @db.VarChar(64)
-  codigo                String   @db.VarChar(16)
-  tipo                  String   @db.VarChar(16)
-  nome                  String   @db.VarChar(120)
-  especie               String?  @db.VarChar(120)
-  cultivar              String?  @db.VarChar(120)
-  altura_entrada_cm     Decimal? @db.Decimal(6, 1)
-  altura_saida_cm       Decimal? @db.Decimal(6, 1)
+  id                String   @id @default(cuid())
+  cliente_id        String   @db.VarChar(64)
+  empresa_id        String   @db.VarChar(64)
+  codigo            String   @db.VarChar(16)
+  tipo              String   @db.VarChar(16)
+  nome              String   @db.VarChar(120)
+  especie           String?  @db.VarChar(120)
+  cultivar          String?  @db.VarChar(120)
+  altura_entrada_cm Decimal? @db.Decimal(6, 1)
+  altura_saida_cm   Decimal? @db.Decimal(6, 1)
   // D-PROD-223 — descanso normal do pasto (dias), para o farol estimado. 1..365 pela API.
-  dias_descanso         Int?
+  dias_descanso     Int?
   // MAIKE-UA-FORRAGEM — densidade da forragem (kg MS/ha por cm de altura) e crescimento por mês (kg MS/ha/dia).
   // Nulos = a sugestão pela espécie; a densidade ainda se ajusta com as amostras de corte da fazenda.
-  kg_ms_por_cm          Decimal? @db.Decimal(6, 1)
-  crescimento_jan       Decimal? @db.Decimal(6, 1)
-  crescimento_fev       Decimal? @db.Decimal(6, 1)
-  crescimento_mar       Decimal? @db.Decimal(6, 1)
-  crescimento_abr       Decimal? @db.Decimal(6, 1)
-  crescimento_mai       Decimal? @db.Decimal(6, 1)
-  crescimento_jun       Decimal? @db.Decimal(6, 1)
-  crescimento_jul       Decimal? @db.Decimal(6, 1)
-  crescimento_ago       Decimal? @db.Decimal(6, 1)
-  crescimento_set       Decimal? @db.Decimal(6, 1)
-  crescimento_out       Decimal? @db.Decimal(6, 1)
-  crescimento_nov       Decimal? @db.Decimal(6, 1)
-  crescimento_dez       Decimal? @db.Decimal(6, 1)
+  kg_ms_por_cm      Decimal? @db.Decimal(6, 1)
+  crescimento_jan   Decimal? @db.Decimal(6, 1)
+  crescimento_fev   Decimal? @db.Decimal(6, 1)
+  crescimento_mar   Decimal? @db.Decimal(6, 1)
+  crescimento_abr   Decimal? @db.Decimal(6, 1)
+  crescimento_mai   Decimal? @db.Decimal(6, 1)
+  crescimento_jun   Decimal? @db.Decimal(6, 1)
+  crescimento_jul   Decimal? @db.Decimal(6, 1)
+  crescimento_ago   Decimal? @db.Decimal(6, 1)
+  crescimento_set   Decimal? @db.Decimal(6, 1)
+  crescimento_out   Decimal? @db.Decimal(6, 1)
+  crescimento_nov   Decimal? @db.Decimal(6, 1)
+  crescimento_dez   Decimal? @db.Decimal(6, 1)
   // MAIKE-SITUACAO-CAPIM — o crescimento (kg MS/ha/dia) em cada situação do capim que a fazenda marca nas estações:
   // verde (AGUAS), mais ou menos (TRANSICAO) e seco (SECA). Vem preenchido pela lista de referência e a fazenda edita.
   // Nulo = sem estimativa. Os 12 meses acima ficaram sem uso (saem numa CONTRACT própria).
   crescimento_aguas     Decimal? @db.Decimal(6, 1)
   crescimento_transicao Decimal? @db.Decimal(6, 1)
   crescimento_seca      Decimal? @db.Decimal(6, 1)
-  observacoes           String?  @db.VarChar(2000)
-  ativo                 Boolean  @default(true)
-  createdAt             DateTime @default(now())
-  updatedAt             DateTime @updatedAt
+  observacoes       String?  @db.VarChar(2000)
+  ativo             Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
 
-  cliente          Cliente           @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
-  empresa          Empresa           @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
+  cliente Cliente @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  empresa Empresa @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
   // D-PROD-216 — áreas desta cultura.
-  areas            AreaPastagem[]
+  areas   AreaPastagem[]
   // D-PROD-219 — medições de forragem feitas com esta cultura na área (retrato do dia).
   medicoesForragem MedicaoForragem[]
   // MAIKE-ENTREGA2 — plantios com este capim e plantios em que ela foi o consórcio (FK RESTRICT).
@@ -1325,26 +1325,26 @@ model Cultura {
 // GMD de -2 a 3 kg/dia (negativo = perda de peso), 3 casas, por CHECK.
 // ---------------------------------------------------------------------------
 model CadCurvaGanho {
-  id          String   @id @default(cuid())
-  cliente_id  String   @db.VarChar(64)
-  empresa_id  String   @db.VarChar(64)
-  nome        String   @db.VarChar(120)
-  gmd_jan     Decimal  @db.Decimal(6, 3)
-  gmd_fev     Decimal  @db.Decimal(6, 3)
-  gmd_mar     Decimal  @db.Decimal(6, 3)
-  gmd_abr     Decimal  @db.Decimal(6, 3)
-  gmd_mai     Decimal  @db.Decimal(6, 3)
-  gmd_jun     Decimal  @db.Decimal(6, 3)
-  gmd_jul     Decimal  @db.Decimal(6, 3)
-  gmd_ago     Decimal  @db.Decimal(6, 3)
-  gmd_set     Decimal  @db.Decimal(6, 3)
-  gmd_out     Decimal  @db.Decimal(6, 3)
-  gmd_nov     Decimal  @db.Decimal(6, 3)
-  gmd_dez     Decimal  @db.Decimal(6, 3)
-  observacoes String?  @db.VarChar(2000)
-  ativo       Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id            String   @id @default(cuid())
+  cliente_id    String   @db.VarChar(64)
+  empresa_id    String   @db.VarChar(64)
+  nome          String   @db.VarChar(120)
+  gmd_jan       Decimal  @db.Decimal(6, 3)
+  gmd_fev       Decimal  @db.Decimal(6, 3)
+  gmd_mar       Decimal  @db.Decimal(6, 3)
+  gmd_abr       Decimal  @db.Decimal(6, 3)
+  gmd_mai       Decimal  @db.Decimal(6, 3)
+  gmd_jun       Decimal  @db.Decimal(6, 3)
+  gmd_jul       Decimal  @db.Decimal(6, 3)
+  gmd_ago       Decimal  @db.Decimal(6, 3)
+  gmd_set       Decimal  @db.Decimal(6, 3)
+  gmd_out       Decimal  @db.Decimal(6, 3)
+  gmd_nov       Decimal  @db.Decimal(6, 3)
+  gmd_dez       Decimal  @db.Decimal(6, 3)
+  observacoes   String?  @db.VarChar(2000)
+  ativo         Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   cliente Cliente @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
   empresa Empresa @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
@@ -1372,26 +1372,26 @@ model CadCurvaGanho {
 // → Produto(cliente_id, id), Restrict. Valores de `tipo` e faixas por CHECK.
 // ---------------------------------------------------------------------------
 model Formulacao {
-  id                          String   @id @default(cuid())
-  cliente_id                  String   @db.VarChar(64)
-  empresa_id                  String   @db.VarChar(64)
-  nome                        String   @db.VarChar(120)
-  tipo                        String   @db.VarChar(16)
-  produto_id                  String   @db.VarChar(64)
+  id                         String   @id @default(cuid())
+  cliente_id                 String   @db.VarChar(64)
+  empresa_id                 String   @db.VarChar(64)
+  nome                       String   @db.VarChar(120)
+  tipo                       String   @db.VarChar(16)
+  produto_id                 String   @db.VarChar(64)
   // D-PROD-210: base do consumo — 'PV' (% do peso vivo; exige percentual_pv_padrao) ou 'G_CAB_DIA' (gramas por
   // cabeça por dia; exige consumo_objetivo_g_cab_dia e %PV nulo). CHECK "CADFORMULACAO_base_consumo_check".
-  base_consumo                String   @default("PV") @db.VarChar(16)
-  percentual_pv_padrao        Decimal? @db.Decimal(8, 4)
-  consumo_objetivo_g_cab_dia  Decimal? @db.Decimal(10, 2)
+  base_consumo               String   @default("PV") @db.VarChar(16)
+  percentual_pv_padrao       Decimal? @db.Decimal(8, 4)
+  consumo_objetivo_g_cab_dia Decimal? @db.Decimal(10, 2)
   // D-PROD-206: faixa de tolerância do farol de consumo (% do esperado); null = padrão de 15%.
   faixa_tolerancia_percentual Decimal? @db.Decimal(5, 2)
   // D-PROD-288: consumo mínimo e máximo (%PV) do cocho — saíram da tela do produto (copiados dele na migration).
-  consumo_minimo_pv           Decimal? @db.Decimal(14, 6)
-  consumo_maximo_pv           Decimal? @db.Decimal(14, 6)
-  observacoes                 String?  @db.VarChar(2000)
-  ativo                       Boolean  @default(true)
-  createdAt                   DateTime @default(now())
-  updatedAt                   DateTime @updatedAt
+  consumo_minimo_pv          Decimal? @db.Decimal(14, 6)
+  consumo_maximo_pv          Decimal? @db.Decimal(14, 6)
+  observacoes                String?  @db.VarChar(2000)
+  ativo                      Boolean  @default(true)
+  createdAt                  DateTime @default(now())
+  updatedAt                  DateTime @updatedAt
 
   cliente Cliente @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
   empresa Empresa @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
@@ -1548,25 +1548,24 @@ model AreaPastagem {
   createdAt                    DateTime @default(now())
   updatedAt                    DateTime @updatedAt
 
-  cliente         Cliente            @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
-  setor           Setor              @relation(fields: [cliente_id, setor_id], references: [cliente_id, id], onDelete: Restrict)
-  cultura         Cultura?           @relation(fields: [cliente_id, empresa_id, cultura_id], references: [cliente_id, empresa_id, id], onDelete: Restrict)
-  entradasDestino EntradaAnimais[]   @relation("EntradaAreaDestino")
-  lancamentos     LancamentoTarefa[]
+  cliente       Cliente @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  setor         Setor   @relation(fields: [cliente_id, setor_id], references: [cliente_id, id], onDelete: Restrict)
+  cultura       Cultura? @relation(fields: [cliente_id, empresa_id, cultura_id], references: [cliente_id, empresa_id, id], onDelete: Restrict)
+  entradasDestino EntradaAnimais[] @relation("EntradaAreaDestino")
+  lancamentos   LancamentoTarefa[]
 
-  posicoesRebanho     PosicaoRebanho[]
+  posicoesRebanho PosicaoRebanho[]
   // D-PROD-157 — localização opcional do bem patrimonial.
-  bensPatrimoniais    BemPatrimonial[]
+  bensPatrimoniais BemPatrimonial[]
   // D-PROD-190 — área onde a atividade foi executada.
   // D-PROD-249 — a área numa atividade de várias áreas.
   // MAIKE-ENTREGA3 — a área numa reforma de pastagem.
   // D-PROD-219 — medições de forragem do pasto.
-  medicoesForragem    MedicaoForragem[]
+  medicoesForragem MedicaoForragem[]
   // ATIVIDADES-C — processos aplicados no pasto (RESTRICT: área com processo não sai).
-  processosArea       ProcessoArea[]
+  processosArea ProcessoArea[]
   // ATIVIDADES-G1 — lançamentos avulsos no pasto (sem planejamento). Pendente do GO (migration 20261219100000_atividades_avulsa).
   apontamentosAvulsos ApontamentoAtividade[] @relation("ApontamentoAvulsoArea")
-
   @@unique([cliente_id, numero_area])
   @@unique([cliente_id, id])
   @@index([cliente_id, empresa_id])
@@ -1681,73 +1680,72 @@ model LinhaGeografica {
 // `Fornecedor` e `CategoriaManejo` continuam na Base44 — ids e nomes são strings.
 // ---------------------------------------------------------------------------
 model EntradaAnimais {
-  id                      String    @id @default(cuid())
-  cliente_id              String    @db.VarChar(64)
-  empresa_id              String    @db.VarChar(64)
+  id                            String    @id @default(cuid())
+  cliente_id                    String    @db.VarChar(64)
+  empresa_id                    String    @db.VarChar(64)
   // Etapa 3D: `numero_entrada`, `tipo` e `area_destino_*` eram `numero_lote`, `motivo_entrada` e `area_entrada_*`
   // (só o nome mudou; a API ainda aceita e devolve os nomes antigos na janela de compatibilidade do app).
-  numero_entrada          String    @db.VarChar(32)
+  numero_entrada                String    @db.VarChar(32)
   // Etapa 3C: sem `nome` (o rótulo é calculado: tipo · fornecedor ou cidade/UF · data) e sem o saldo do cabeçalho
   // (`quantidade_cabecas`, `categoria`, `categoria_manejo_*`, `sexo`, `peso_medio_kg`, `area_atual_*`, `status`): o
   // que entrou mora nas linhas e o saldo nos grupos (posições e partidas). Toda fazenda está no ledger.
-  identificador_nome      String?   @db.VarChar(255)
-  identificador_sigla     String?   @db.VarChar(32)
-  identificador_cor       String?   @db.VarChar(32)
+  identificador_nome            String?   @db.VarChar(255)
+  identificador_sigla           String?   @db.VarChar(32)
+  identificador_cor             String?   @db.VarChar(32)
   /// MAIKE-REBANHO-LOTES-01: lote operacional opcional informado na entrada (nulo = Sem lote; independente do numero_entrada).
-  lote_operacional_id     String?   @db.VarChar(64)
-  setor_id                String?   @db.VarChar(64)
-  setor_nome              String?   @db.VarChar(255)
-  area_destino_id         String?   @db.VarChar(64)
-  area_destino_nome       String?   @db.VarChar(255)
-  sistema_produtivo       String?   @db.VarChar(128)
-  data_entrada            DateTime? @db.Date
-  tipo                    String    @db.VarChar(32)
-  origem                  String?   @db.VarChar(128)
-  fornecedor_id           String?   @db.VarChar(64)
-  fornecedor_nome         String?   @db.VarChar(255)
-  nota_fiscal             String?   @db.VarChar(64)
-  chave_nfe               String?   @db.VarChar(64)
-  numero_gta              String?   @db.VarChar(64)
-  cidade_origem           String?   @db.VarChar(128)
-  estado_origem           String?   @db.VarChar(8)
-  valor_total_compra      Decimal?  @db.Decimal(14, 4)
-  valor_por_cabeca        Decimal?  @db.Decimal(14, 4)
-  valor_frete             Decimal?  @db.Decimal(14, 4)
+  lote_operacional_id           String?   @db.VarChar(64)
+  setor_id                      String?   @db.VarChar(64)
+  setor_nome                    String?   @db.VarChar(255)
+  area_destino_id               String?   @db.VarChar(64)
+  area_destino_nome             String?   @db.VarChar(255)
+  sistema_produtivo             String?   @db.VarChar(128)
+  data_entrada                  DateTime? @db.Date
+  tipo                          String    @db.VarChar(32)
+  origem                        String?   @db.VarChar(128)
+  fornecedor_id                 String?   @db.VarChar(64)
+  fornecedor_nome               String?   @db.VarChar(255)
+  nota_fiscal                   String?   @db.VarChar(64)
+  chave_nfe                     String?   @db.VarChar(64)
+  numero_gta                    String?   @db.VarChar(64)
+  cidade_origem                 String?   @db.VarChar(128)
+  estado_origem                 String?   @db.VarChar(8)
+  valor_total_compra            Decimal?  @db.Decimal(14, 4)
+  valor_por_cabeca              Decimal?  @db.Decimal(14, 4)
+  valor_frete                   Decimal?  @db.Decimal(14, 4)
   // Rebanho por pasto × categoria, etapa 2: a COMPRA melhorada (pesos totais na origem e na chegada, a forma e o
   // valor do preço digitados, comissão, outras despesas, divisor da arroba — vazio = 30 — e a conta a pagar gerada).
-  peso_origem_total_kg    Decimal?  @db.Decimal(14, 4)
-  peso_chegada_total_kg   Decimal?  @db.Decimal(14, 4)
-  preco_forma             String?   @db.VarChar(16)
-  preco_valor             Decimal?  @db.Decimal(14, 4)
-  valor_comissao          Decimal?  @db.Decimal(14, 4)
-  valor_outras_despesas   Decimal?  @db.Decimal(14, 4)
-  divisor_arroba          Decimal?  @db.Decimal(6, 2)
-  operacao_financeira_id  String?   @db.VarChar(64)
+  peso_origem_total_kg          Decimal?  @db.Decimal(14, 4)
+  peso_chegada_total_kg         Decimal?  @db.Decimal(14, 4)
+  preco_forma                   String?   @db.VarChar(16)
+  preco_valor                   Decimal?  @db.Decimal(14, 4)
+  valor_comissao                Decimal?  @db.Decimal(14, 4)
+  valor_outras_despesas         Decimal?  @db.Decimal(14, 4)
+  divisor_arroba                Decimal?  @db.Decimal(6, 2)
+  operacao_financeira_id        String?   @db.VarChar(64)
   // Etapa 3A: só na origem NASCIMENTO (criada pelo manejo do modelo novo, escondida da lista de entradas): o
   // `EventoRebanho` que a criou. Sem FK nesta etapa (EXPAND em tabela antiga).
-  nascimento_evento_id    String?   @db.VarChar(64)
-  motivo_ajuste           String?   @db.VarChar(255)
-  motivo_outros           String?   @db.VarChar(255)
-  observacoes             String?   @db.VarChar(2000)
-  campos_personalizados   Json      @default("{}")
+  nascimento_evento_id          String?   @db.VarChar(64)
+  motivo_ajuste                 String?   @db.VarChar(255)
+  motivo_outros                 String?   @db.VarChar(255)
+  observacoes                   String?   @db.VarChar(2000)
+  campos_personalizados         Json      @default("{}")
   // Exclusão LÓGICA (MAIKE-LOTES-R1): entrada retirada do Cadastro cujo
   // histórico é só de movimentos cancelados com prova. A linha fica para a
   // auditoria; leituras operacionais filtram `excluido_em IS NULL`. O ator vem
   // sempre de auth_context (mesmo tenant), nunca do corpo.
-  excluido_em             DateTime?
-  excluido_por_usuario_id String?   @db.VarChar(64)
-  createdAt               DateTime  @default(now())
-  updatedAt               DateTime  @updatedAt
+  excluido_em                   DateTime?
+  excluido_por_usuario_id       String?   @db.VarChar(64)
+  createdAt                     DateTime  @default(now())
+  updatedAt                     DateTime  @updatedAt
 
   cliente         Cliente          @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
   setor           Setor?           @relation(fields: [cliente_id, setor_id], references: [cliente_id, id], onDelete: Restrict)
   areaDestino     AreaPastagem?    @relation("EntradaAreaDestino", fields: [cliente_id, area_destino_id], references: [cliente_id, id], onDelete: Restrict)
   loteOperacional LoteOperacional? @relation(fields: [cliente_id, lote_operacional_id], references: [cliente_id, id], onDelete: Restrict)
 
-  linhas   EntradaAnimaisLinha[]
+  linhas          EntradaAnimaisLinha[]
   // Etapa 3B-2: as partidas cuja origem é esta entrada (FK composta pelo tenant e pela fazenda).
-  partidas PartidaRebanho[]
-
+  partidas        PartidaRebanho[]
   @@unique([cliente_id, numero_entrada])
   @@unique([cliente_id, id])
   /// Etapa 3B-2: alvo da FK composta da origem da partida.
@@ -1784,8 +1782,8 @@ model EntradaAnimaisLinha {
   createdAt             DateTime @default(now())
   updatedAt             DateTime @updatedAt
 
-  cliente Cliente        @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
-  empresa Empresa        @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
+  cliente Cliente @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  empresa Empresa @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
   entrada EntradaAnimais @relation(fields: [cliente_id, entrada_id], references: [cliente_id, id], onDelete: Cascade)
 
   @@unique([cliente_id, id])
@@ -1835,18 +1833,18 @@ model LocalEstoque {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  cliente                       Cliente                       @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  cliente Cliente @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
   // D-PROD-155 — itens de lançamento que movimentam este local.
-  itensFinanceiros              OperacaoFinanceiraItem[]
-  entradasEstoqueItens          EntradaEstoqueItem[]
-  saidasEstoqueItens            SaidaEstoqueItem[] // D-PROD-264
+  itensFinanceiros OperacaoFinanceiraItem[]
+  entradasEstoqueItens EntradaEstoqueItem[]
+  saidasEstoqueItens   SaidaEstoqueItem[] // D-PROD-264
   apontamentosAtividadeProdutos ApontamentoAtividadeProduto[] // ATIVIDADES-E1
-  ajustesEstoqueItens           AjusteEstoqueItem[] // D-PROD-272
+  ajustesEstoqueItens  AjusteEstoqueItem[] // D-PROD-272
   // D-PROD-159 — abastecimentos que baixaram estoque deste local.
-  abastecimentosBem             AbastecimentoBem[]
+  abastecimentosBem AbastecimentoBem[]
   // D-PROD-202 — linhas de produto que baixaram estoque deste local.
   // D-PROD-578 — ponto de reposição dos produtos neste depósito.
-  reposicaoProdutos             ProdutoReposicaoLocal[]
+  reposicaoProdutos ProdutoReposicaoLocal[]
 
   // Máquinas do serviço
   diariosMaquinaProduto DiarioMaquinaProduto[] @relation("DiarioMaquinaProdutoLocal")
@@ -1927,32 +1925,30 @@ model Produto {
   createdAt                 DateTime @default(now())
   updatedAt                 DateTime @updatedAt
 
-  cliente                Cliente                       @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  cliente Cliente @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
   // D-PROD-155 — itens de lançamento deste produto.
-  itensFinanceiros       OperacaoFinanceiraItem[]
-  entradasEstoqueItens   EntradaEstoqueItem[]
-  saidasEstoqueItens     SaidaEstoqueItem[] // D-PROD-264
-  etapasModeloProcesso   ModeloProcessoEtapaProduto[] // ATIVIDADES-E1
-  etapasProcessoArea     ProcessoAreaEtapaProduto[]
-  apontamentosAtividade  ApontamentoAtividadeProduto[]
-  ajustesEstoqueItens    AjusteEstoqueItem[] // D-PROD-272
+  itensFinanceiros OperacaoFinanceiraItem[]
+  entradasEstoqueItens EntradaEstoqueItem[]
+  saidasEstoqueItens   SaidaEstoqueItem[] // D-PROD-264
+  etapasModeloProcesso  ModeloProcessoEtapaProduto[]  // ATIVIDADES-E1
+  etapasProcessoArea    ProcessoAreaEtapaProduto[]
+  apontamentosAtividade ApontamentoAtividadeProduto[]
+  ajustesEstoqueItens  AjusteEstoqueItem[] // D-PROD-272
   // D-PROD-157 (R2) — vínculos a tipos de combustível (só relação Prisma; zero DDL em Produto).
-  tanquesAceitos         TanqueBemProduto[]
-  abastecimentosBem      AbastecimentoBem[]
+  tanquesAceitos    TanqueBemProduto[]
+  abastecimentosBem AbastecimentoBem[]
   // D-PROD-203 — formulações que vão ao cocho com este produto e ingredientes de
   // batelada (só relação Prisma; zero DDL em Produto).
   formulacoes            Formulacao[]
   ingredientesFormulacao FormulacaoIngrediente[]
   // D-PROD-202 — linhas de produto do lançamento de atividades.
   // D-PROD-288 — unidades de conversão (sigla × fator) da unidade de estoque.
-  unidadesConversao      ProdutoUnidadeConversao[]
+  unidadesConversao ProdutoUnidadeConversao[]
   // D-PROD-578 — ponto de reposição do produto em cada depósito.
-  reposicaoLocais        ProdutoReposicaoLocal[]
+  reposicaoLocais ProdutoReposicaoLocal[]
 
   // Máquinas do serviço
-  diariosMaquinaProduto     DiarioMaquinaProduto[] @relation("DiarioMaquinaProduto")
-  quantidade_padrao         Decimal?               @db.Decimal(14, 4) // MAIKE-DIARIO-MAQUINA
-  quantidade_padrao_unidade String?                @db.VarChar(8) // MAIKE-DIARIO-MAQUINA
+  diariosMaquinaProduto DiarioMaquinaProduto[] @relation("DiarioMaquinaProduto")
 
   @@unique([cliente_id, numero_produto])
   @@unique([cliente_id, id])
@@ -1960,6 +1956,8 @@ model Produto {
   @@index([cliente_id, empresa_id])
   @@index([cliente_id, ativo])
   @@index([cliente_id, nome_produto])
+  quantidade_padrao         Decimal? @db.Decimal(14, 4) // MAIKE-DIARIO-MAQUINA
+  quantidade_padrao_unidade String?  @db.VarChar(8) // MAIKE-DIARIO-MAQUINA
 }
 
 // ---------------------------------------------------------------------------
@@ -2011,12 +2009,12 @@ model LancamentoTarefa {
   createdAt              DateTime  @default(now())
   updatedAt              DateTime  @updatedAt
 
-  cliente      Cliente                     @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
-  tipoTarefa   TipoTarefa                  @relation(fields: [cliente_id, tipo_tarefa_id], references: [cliente_id, id], onDelete: Restrict)
-  grupo        GrupoAtividade?             @relation(fields: [cliente_id, grupo_atividade_id], references: [cliente_id, id], onDelete: Restrict)
-  posicao      PosicaoRebanho?             @relation(fields: [cliente_id, posicao_id], references: [cliente_id, id], onDelete: Restrict)
-  area         AreaPastagem?               @relation(fields: [cliente_id, area_id], references: [cliente_id, id], onDelete: Restrict)
-  historicos   HistoricoLancamentoTarefa[]
+  cliente  Cliente         @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  tipoTarefa TipoTarefa    @relation(fields: [cliente_id, tipo_tarefa_id], references: [cliente_id, id], onDelete: Restrict)
+  grupo    GrupoAtividade? @relation(fields: [cliente_id, grupo_atividade_id], references: [cliente_id, id], onDelete: Restrict)
+  posicao  PosicaoRebanho? @relation(fields: [cliente_id, posicao_id], references: [cliente_id, id], onDelete: Restrict)
+  area     AreaPastagem?   @relation(fields: [cliente_id, area_id], references: [cliente_id, id], onDelete: Restrict)
+  historicos HistoricoLancamentoTarefa[]
   // D-PROD-392 — responsáveis, comentários e anexos (áudio e anexos de comentário).
   responsaveis TarefaResponsavel[]
   comentarios  ComentarioTarefa[]
@@ -2136,75 +2134,74 @@ model AnexoTarefa {
   @@index([cliente_id, comentario_id])
   @@index([cliente_id, updatedAt])
 }
-
 // ---------------------------------------------------------------------------
 // P5.4 — saída Base44: Empresa, estoque, suplementação, permissões (D-PROD-50+).
 // ---------------------------------------------------------------------------
 
 model Empresa {
-  id                   String   @id @default(cuid())
-  cliente_id           String   @db.VarChar(64)
-  numero_empresa       Int
-  apelido              String   @db.VarChar(255)
-  nome                 String   @db.VarChar(255)
-  tipo_pessoa          String   @default("Jurídica") @db.VarChar(32)
-  cpf                  String?  @db.VarChar(32)
-  rg                   String?  @db.VarChar(32)
-  cnpj                 String?  @db.VarChar(32)
-  inscricao_estadual   String?  @db.VarChar(64)
-  telefone             String?  @db.VarChar(64)
-  email                String?  @db.VarChar(255)
-  endereco             String?  @db.VarChar(255)
-  cidade               String?  @db.VarChar(128)
-  estado               String?  @db.VarChar(8)
-  cep                  String?  @db.VarChar(16)
-  logotipo_url         String?  @db.VarChar(2000)
-  observacoes          String?  @db.VarChar(2000)
+  id                 String   @id @default(cuid())
+  cliente_id         String   @db.VarChar(64)
+  numero_empresa     Int
+  apelido            String   @db.VarChar(255)
+  nome               String   @db.VarChar(255)
+  tipo_pessoa        String   @default("Jurídica") @db.VarChar(32)
+  cpf                String?  @db.VarChar(32)
+  rg                 String?  @db.VarChar(32)
+  cnpj               String?  @db.VarChar(32)
+  inscricao_estadual String?  @db.VarChar(64)
+  telefone           String?  @db.VarChar(64)
+  email              String?  @db.VarChar(255)
+  endereco           String?  @db.VarChar(255)
+  cidade             String?  @db.VarChar(128)
+  estado             String?  @db.VarChar(8)
+  cep                String?  @db.VarChar(16)
+  logotipo_url       String?  @db.VarChar(2000)
+  observacoes        String?  @db.VarChar(2000)
   /// D-PROD-122 (S1/H1): fuso IANA da fazenda ("America/Cuiaba"). Define o
   /// "hoje" do ledger do rebanho; nulo = não configurado (fato novo falha fechado).
-  fuso_horario         String?  @db.VarChar(64)
+  fuso_horario       String?  @db.VarChar(64)
   // MAIKE-UA-FORRAGEM — como a fazenda calcula a UA: PESO (peso ÷ 450, o padrão quando nulo), CATEGORIA (UA por cabeça
   // da Categoria de Manejo) ou PERCENTUAL_PV (consumo em % do peso vivo ÷ 10 kg MS). Valores válidos na API.
-  ua_modelo            String?  @db.VarChar(16)
-  ua_percentual_pv     Decimal? @db.Decimal(4, 2)
+  ua_modelo             String?  @db.VarChar(16)
+  ua_percentual_pv      Decimal? @db.Decimal(4, 2)
   /// MAIKE-REBANHO-LOTES-01: preferência de apresentação do rebanho no mapa ('por_lote' | 'por_categoria' | 'por_identificador'; nulo = 'por_lote').
-  visualizacao_rebanho String?  @db.VarChar(24)
-  createdAt            DateTime @default(now())
-  updatedAt            DateTime @updatedAt
+  visualizacao_rebanho  String?  @db.VarChar(24)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
 
   cliente Cliente @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
 
-  rebanhoAtivacao               RebanhoLedgerAtivacao[]
-  lotesOperacionais             LoteOperacional[]
-  posicoesRebanho               PosicaoRebanho[]
-  entradasAnimaisLinhas         EntradaAnimaisLinha[]
-  eventosRebanho                EventoRebanho[]
+  rebanhoAtivacao   RebanhoLedgerAtivacao[]
+  lotesOperacionais LoteOperacional[]
+  posicoesRebanho   PosicaoRebanho[]
+  entradasAnimaisLinhas EntradaAnimaisLinha[]
+  eventosRebanho  EventoRebanho[]
   // D-PROD-146: cadastros de gestão (sem financeiro transacional).
-  centrosCusto                  CentroCusto[]
-  centrosResultado              CentroResultado[]
-  centrosCustoResultado         CentroCustoResultado[]
-  naturezasFinanceiras          NaturezaFinanceira[]
+  centrosCusto           CentroCusto[]
+  centrosResultado       CentroResultado[]
+  centrosCustoResultado  CentroCustoResultado[]
+  naturezasFinanceiras   NaturezaFinanceira[]
   // D-PROD-155 — perfil financeiro e lançamentos da empresa.
-  perfilFinanceiro              PerfilFinanceiroEmpresa?
-  operacoesFinanceiras          OperacaoFinanceira[]
+  perfilFinanceiro       PerfilFinanceiroEmpresa?
+  operacoesFinanceiras   OperacaoFinanceira[]
   // D-PROD-157 — bens patrimoniais da fazenda (catálogos são do tenant).
-  bensPatrimoniais              BemPatrimonial[]
+  bensPatrimoniais       BemPatrimonial[]
   // D-PROD-157 (R2) — produtos da fazenda vinculados a tipos de combustível.
   // D-PROD-159 — abastecimentos dos bens da fazenda.
-  abastecimentosBem             AbastecimentoBem[]
+  abastecimentosBem      AbastecimentoBem[]
   // D-PROD-188 — estações (águas/transição/seca) da fazenda.
-  estacoes                      CadEstacao[]
+  estacoes               CadEstacao[]
   // D-PROD-189 — curvas de ganho de peso da fazenda.
-  curvasGanho                   CadCurvaGanho[]
+  curvasGanho            CadCurvaGanho[]
   // D-PROD-203 — formulações de suplemento da fazenda.
-  formulacoes                   Formulacao[]
+  formulacoes            Formulacao[]
   // D-PROD-205 — leituras de cocho da fazenda.
-  leiturasCocho                 LeituraCocho[]
+  leiturasCocho          LeituraCocho[]
   // D-PROD-215 — culturas da fazenda.
-  culturas                      Cultura[]
-  medicoesForragem              MedicaoForragem[]
-  processosArea                 ProcessoArea[] // ATIVIDADES-C
-  apontamentosAtividade         ApontamentoAtividade[] // ATIVIDADES-D
+  culturas               Cultura[]
+  medicoesForragem       MedicaoForragem[]
+  processosArea          ProcessoArea[] // ATIVIDADES-C
+  apontamentosAtividade  ApontamentoAtividade[] // ATIVIDADES-D
   apontamentosAtividadeProdutos ApontamentoAtividadeProduto[] // ATIVIDADES-E1
   apontamentosAtividadeMaquinas ApontamentoAtividadeMaquina[] // ATIVIDADES-E2
   apontamentosAtividadeMaoObras ApontamentoAtividadeMaoObra[]
@@ -2212,15 +2209,15 @@ model Empresa {
   // D-PROD-249 — as áreas das atividades da fazenda.
   // MAIKE-ENTREGA2 — os dados do plantio de pastagem.
   // MAIKE-ENTREGA3 — as reformas da fazenda e as áreas delas.
-  entradasEstoque               EntradaEstoque[]
-  saidasEstoque                 SaidaEstoque[] // D-PROD-264
-  ajustesEstoque                AjusteEstoque[] // D-PROD-272
+  entradasEstoque       EntradaEstoque[]
+  saidasEstoque         SaidaEstoque[] // D-PROD-264
+  ajustesEstoque        AjusteEstoque[] // D-PROD-272
   // D-PROD-207 — funcionários e serviços da fazenda.
   // Máquinas do serviço
-  maquinasServico               MaquinaServico[]
-  diariosMaquina                DiarioMaquina[]
-  diariosMaquinaProduto         DiarioMaquinaProduto[]
-  servicosConcluidos            ServicoConcluido[]
+  maquinasServico       MaquinaServico[]
+  diariosMaquina        DiarioMaquina[]
+  diariosMaquinaProduto DiarioMaquinaProduto[]
+  servicosConcluidos    ServicoConcluido[]
 
   @@unique([cliente_id, id])
   @@unique([cliente_id, numero_empresa])
@@ -2248,51 +2245,51 @@ model Permissao {
 }
 
 model Fornecedor {
-  id                       String    @id @default(cuid())
-  cliente_id               String    @db.VarChar(64)
-  empresa_id               String    @db.VarChar(64)
-  numero_cadastro          String    @db.VarChar(32)
-  tipo_pessoa              String    @db.VarChar(32)
-  nome                     String    @db.VarChar(255)
-  cpf                      String?   @db.VarChar(32)
-  rg                       String?   @db.VarChar(32)
-  data_nascimento          DateTime? @db.Date
-  cnpj                     String?   @db.VarChar(32)
-  razao_social             String?   @db.VarChar(255)
-  inscricao_estadual       String?   @db.VarChar(64)
-  nome_responsavel         String?   @db.VarChar(255)
-  telefone                 String?   @db.VarChar(64)
-  email                    String?   @db.VarChar(255)
-  endereco                 String?   @db.VarChar(255)
-  cidade                   String?   @db.VarChar(128)
-  codigo_ibge              String?   @db.VarChar(16)
-  estado                   String?   @db.VarChar(8)
-  cep                      String?   @db.VarChar(16)
-  observacoes              String?   @db.VarChar(2000)
-  tipos                    String[]  @default([])
-  ativo                    Boolean   @default(true)
+  id                 String    @id @default(cuid())
+  cliente_id         String    @db.VarChar(64)
+  empresa_id         String    @db.VarChar(64)
+  numero_cadastro    String    @db.VarChar(32)
+  tipo_pessoa        String    @db.VarChar(32)
+  nome               String    @db.VarChar(255)
+  cpf                String?   @db.VarChar(32)
+  rg                 String?   @db.VarChar(32)
+  data_nascimento    DateTime? @db.Date
+  cnpj               String?   @db.VarChar(32)
+  razao_social       String?   @db.VarChar(255)
+  inscricao_estadual String?   @db.VarChar(64)
+  nome_responsavel   String?   @db.VarChar(255)
+  telefone           String?   @db.VarChar(64)
+  email              String?   @db.VarChar(255)
+  endereco           String?   @db.VarChar(255)
+  cidade             String?   @db.VarChar(128)
+  codigo_ibge        String?   @db.VarChar(16)
+  estado             String?   @db.VarChar(8)
+  cep                String?   @db.VarChar(16)
+  observacoes        String?   @db.VarChar(2000)
+  tipos              String[]  @default([])
+  ativo              Boolean   @default(true)
   /// D-PROD-208 — dados do papel `funcionario` (só com esse papel; CHECK).
   /// MENSALISTA | DIARISTA | TERCEIRIZADO (D-PROD-209: TERCEIRIZADO no lugar de TAREFEIRO).
-  funcionario_tipo         String?   @db.VarChar(16)
-  funcionario_cargo        String?   @db.VarChar(120)
-  funcionario_custo_hora   Decimal?  @db.Decimal(14, 4)
-  funcionario_custo_diaria Decimal?  @db.Decimal(14, 4)
-  createdAt                DateTime  @default(now())
-  updatedAt                DateTime  @updatedAt
+  funcionario_tipo       String?  @db.VarChar(16)
+  funcionario_cargo      String?  @db.VarChar(120)
+  funcionario_custo_hora   Decimal? @db.Decimal(14, 4)
+  funcionario_custo_diaria Decimal? @db.Decimal(14, 4)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
-  cliente              Cliente                       @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  cliente Cliente @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
   // D-PROD-155 — o parceiro do lançamento e dos títulos.
   operacoesFinanceiras OperacaoFinanceira[]
   titulosFinanceiros   TituloFinanceiro[]
   // D-PROD-157 — proprietário (bem de terceiro) e fornecedor da aquisição.
-  bensComoProprietario BemPatrimonial[]              @relation("BemPatrimonialProprietario")
-  bensComoFornecedor   BemPatrimonial[]              @relation("BemPatrimonialFornecedor")
+  bensComoProprietario BemPatrimonial[]   @relation("BemPatrimonialProprietario")
+  bensComoFornecedor   BemPatrimonial[]   @relation("BemPatrimonialFornecedor")
   // D-PROD-207 — parceiro (prestador) da linha de serviço do apontamento.
   // D-PROD-208 — funcionário ou terceiro da linha de mão de obra.
   apontamentosMaoObra  ApontamentoAtividadeMaoObra[] // ATIVIDADES-E2
 
-  entradasEstoque             EntradaEstoque[] // D-PROD-259
-  entradasEstoqueDespesas     EntradaEstoqueDespesa[] // D-PROD-576
+  entradasEstoque      EntradaEstoque[] // D-PROD-259
+  entradasEstoqueDespesas EntradaEstoqueDespesa[] // D-PROD-576
   // Máquinas do serviço
   apontamentosOperador        ApontamentoAtividade[]        @relation("ApontamentoOperador")
   apontamentosMaquinaOperador ApontamentoAtividadeMaquina[] @relation("ApontamentoMaquinaOperador")
@@ -2316,28 +2313,28 @@ model Fornecedor {
 // AuditLog `entidade: 'CategoriaManejo'` não mudam); SQL bruto usa
 // "CADCATEGORIA", com aspas.
 model CategoriaManejo {
-  id                 String   @id @default(cuid())
-  cliente_id         String   @db.VarChar(64)
-  empresa_id         String   @db.VarChar(64)
-  nome               String   @db.VarChar(255)
-  sigla              String?  @db.VarChar(32)
-  especie            String?  @db.VarChar(128)
-  sexo               String?  @db.VarChar(32)
-  idade_minima_meses Int?
-  idade_maxima_meses Int?
+  id                    String   @id @default(cuid())
+  cliente_id            String   @db.VarChar(64)
+  empresa_id            String   @db.VarChar(64)
+  nome                  String   @db.VarChar(255)
+  sigla                 String?  @db.VarChar(32)
+  especie               String?  @db.VarChar(128)
+  sexo                  String?  @db.VarChar(32)
+  idade_minima_meses    Int?
+  idade_maxima_meses    Int?
   // D-PROD-195: curva de ganho da categoria, obrigatória e da MESMA fazenda (FK composta).
-  curva_ganho_id     String   @db.VarChar(64)
+  curva_ganho_id        String   @db.VarChar(64)
   // D-PROD-198: peso que a categoria quer atingir (kg por cabeça), opcional; a
   // projeção do lote mostra quando ele chega lá.
-  peso_objetivo_kg   Decimal? @db.Decimal(10, 2)
+  peso_objetivo_kg      Decimal? @db.Decimal(10, 2)
   // MAIKE-UA-FORRAGEM — UA por cabeça da categoria (modelo CATEGORIA da fazenda). Nulo = a sugestão pelo nome/idade.
-  ua_cabeca          Decimal? @db.Decimal(5, 3)
-  ativo              Boolean  @default(true)
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  ua_cabeca             Decimal? @db.Decimal(5, 3)
+  ativo                 Boolean  @default(true)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
 
-  cliente          Cliente                    @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
-  curvaGanho       CadCurvaGanho              @relation(fields: [cliente_id, empresa_id, curva_ganho_id], references: [cliente_id, empresa_id, id], onDelete: Restrict)
+  cliente    Cliente       @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  curvaGanho CadCurvaGanho @relation(fields: [cliente_id, empresa_id, curva_ganho_id], references: [cliente_id, empresa_id, id], onDelete: Restrict)
   // D-PROD-203 — exceções de consumo das formulações (só relação Prisma; zero DDL em CADCATEGORIA).
   regrasFormulacao FormulacaoRegraCategoria[]
 
@@ -2348,32 +2345,32 @@ model CategoriaManejo {
 }
 
 model Bebedouro {
-  id                          String   @id @default(cuid())
-  cliente_id                  String   @db.VarChar(64)
-  empresa_id                  String   @db.VarChar(64)
-  ponto_referencia_id         String?  @db.VarChar(64)
-  nome                        String   @db.VarChar(255)
-  codigo_interno              String?  @db.VarChar(64)
-  pasto_id                    String?  @db.VarChar(64)
-  pasto_nome                  String?  @db.VarChar(255)
-  area_vinculada_ids          String[] @default([])
-  area_vinculada_nomes        String[] @default([])
-  setor_id                    String?  @db.VarChar(64)
-  setor_nome                  String?  @db.VarChar(255)
-  tipo                        String   @db.VarChar(64)
-  capacidade_litros           Decimal? @db.Decimal(14, 4)
-  origem_agua                 String?  @db.VarChar(64)
-  coordenadas                 Json?
-  status                      String   @default("Ativo") @db.VarChar(32)
-  periodicidade_limpeza       String?  @default("Mensal") @db.VarChar(32)
-  periodicidade_inspecao      String?  @default("Semanal") @db.VarChar(32)
-  dias_limpeza_personalizado  Int?
+  id                         String   @id @default(cuid())
+  cliente_id                 String   @db.VarChar(64)
+  empresa_id                 String   @db.VarChar(64)
+  ponto_referencia_id        String?  @db.VarChar(64)
+  nome                       String   @db.VarChar(255)
+  codigo_interno             String?  @db.VarChar(64)
+  pasto_id                   String?  @db.VarChar(64)
+  pasto_nome                 String?  @db.VarChar(255)
+  area_vinculada_ids         String[] @default([])
+  area_vinculada_nomes       String[] @default([])
+  setor_id                   String?  @db.VarChar(64)
+  setor_nome                 String?  @db.VarChar(255)
+  tipo                       String   @db.VarChar(64)
+  capacidade_litros          Decimal? @db.Decimal(14, 4)
+  origem_agua                String?  @db.VarChar(64)
+  coordenadas                Json?
+  status                     String   @default("Ativo") @db.VarChar(32)
+  periodicidade_limpeza      String?  @default("Mensal") @db.VarChar(32)
+  periodicidade_inspecao     String?  @default("Semanal") @db.VarChar(32)
+  dias_limpeza_personalizado Int?
   dias_inspecao_personalizado Int?
-  observacoes                 String?  @db.VarChar(2000)
-  fotos                       String[] @default([])
-  ativo                       Boolean  @default(true)
-  createdAt                   DateTime @default(now())
-  updatedAt                   DateTime @updatedAt
+  observacoes                String?  @db.VarChar(2000)
+  fotos                      String[] @default([])
+  ativo                      Boolean  @default(true)
+  createdAt                  DateTime @default(now())
+  updatedAt                  DateTime @updatedAt
 
   cliente Cliente @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
 
@@ -2382,39 +2379,39 @@ model Bebedouro {
 }
 
 model PontoSuplementacao {
-  id                          String   @id @default(cuid())
-  cliente_id                  String   @db.VarChar(64)
-  empresa_id                  String   @db.VarChar(64)
-  numero_ponto                String   @db.VarChar(32)
-  setor_id                    String?  @db.VarChar(64)
-  setor_nome                  String?  @db.VarChar(255)
-  nome_ponto                  String   @db.VarChar(255)
-  sigla                       String?  @db.VarChar(32)
-  categoria_ponto             String   @default("COCHO") @db.VarChar(32)
-  tipo                        String?  @db.VarChar(128)
-  produto_padrao              String?  @db.VarChar(255)
-  capacidade_cocho_kg         Decimal? @db.Decimal(14, 4)
-  estoque_minimo_kg           Decimal? @db.Decimal(14, 4)
-  metragem_cocho_m            Decimal? @db.Decimal(14, 4)
-  cobertura_cocho             String?  @db.VarChar(32)
-  area_vinculada_id           String?  @db.VarChar(64)
-  area_vinculada_nome         String?  @db.VarChar(255)
-  area_vinculada_ids          String[] @default([])
-  area_vinculada_nomes        String[] @default([])
-  deposito_origem_id          String?  @db.VarChar(64)
-  deposito_origem_nome        String?  @db.VarChar(255)
-  local_estoque_id            String?  @db.VarChar(64)
-  local_estoque_nome          String?  @db.VarChar(255)
-  consumo_ideal_por_cabeca_kg Decimal? @db.Decimal(14, 4)
-  limite_minimo_consumo       Decimal? @db.Decimal(14, 4)
-  limite_maximo_consumo       Decimal? @db.Decimal(14, 4)
-  dias_alerta_reposicao       Int?     @default(3)
-  alerta_sem_lancamento_dias  Int?     @default(10)
-  coordenadas                 Json?
-  status                      String   @default("Ativo") @db.VarChar(32)
-  observacoes                 String?  @db.VarChar(2000)
-  createdAt                   DateTime @default(now())
-  updatedAt                   DateTime @updatedAt
+  id                           String   @id @default(cuid())
+  cliente_id                   String   @db.VarChar(64)
+  empresa_id                   String   @db.VarChar(64)
+  numero_ponto                 String   @db.VarChar(32)
+  setor_id                     String?  @db.VarChar(64)
+  setor_nome                   String?  @db.VarChar(255)
+  nome_ponto                   String   @db.VarChar(255)
+  sigla                        String?  @db.VarChar(32)
+  categoria_ponto              String   @default("COCHO") @db.VarChar(32)
+  tipo                         String?  @db.VarChar(128)
+  produto_padrao               String?  @db.VarChar(255)
+  capacidade_cocho_kg          Decimal? @db.Decimal(14, 4)
+  estoque_minimo_kg            Decimal? @db.Decimal(14, 4)
+  metragem_cocho_m             Decimal? @db.Decimal(14, 4)
+  cobertura_cocho              String?  @db.VarChar(32)
+  area_vinculada_id            String?  @db.VarChar(64)
+  area_vinculada_nome          String?  @db.VarChar(255)
+  area_vinculada_ids           String[] @default([])
+  area_vinculada_nomes         String[] @default([])
+  deposito_origem_id           String?  @db.VarChar(64)
+  deposito_origem_nome         String?  @db.VarChar(255)
+  local_estoque_id             String?  @db.VarChar(64)
+  local_estoque_nome           String?  @db.VarChar(255)
+  consumo_ideal_por_cabeca_kg  Decimal? @db.Decimal(14, 4)
+  limite_minimo_consumo        Decimal? @db.Decimal(14, 4)
+  limite_maximo_consumo        Decimal? @db.Decimal(14, 4)
+  dias_alerta_reposicao        Int?     @default(3)
+  alerta_sem_lancamento_dias   Int?     @default(10)
+  coordenadas                  Json?
+  status                       String   @default("Ativo") @db.VarChar(32)
+  observacoes                  String?  @db.VarChar(2000)
+  createdAt                    DateTime @default(now())
+  updatedAt                    DateTime @updatedAt
 
   cliente Cliente @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
 
@@ -2543,11 +2540,11 @@ model EstoqueLoteNota {
   createdAt               DateTime  @default(now())
   updatedAt               DateTime  @updatedAt
 
-  cliente               Cliente                         @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  cliente Cliente @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
   // D-PROD-155 — lote criado pela entrada de um lançamento e fatias FIFO consumidas.
   itemFinanceiroEntrada OperacaoFinanceiraItem?         @relation("OperacaoFinanceiraItemLoteEntrada")
-  itemEntradaEstoque    EntradaEstoqueItem?             @relation("EntradaEstoqueItemLote")
-  itemAjusteEstoque     AjusteEstoqueItem?              @relation("AjusteEstoqueItemLote") // D-PROD-272
+  itemEntradaEstoque    EntradaEstoqueItem?         @relation("EntradaEstoqueItemLote")
+  itemAjusteEstoque     AjusteEstoqueItem?          @relation("AjusteEstoqueItemLote") // D-PROD-272
   consumosFinanceiros   OperacaoFinanceiraConsumoLote[] @relation("OperacaoFinanceiraConsumoDoLote")
   // D-PROD-159 — fatias FIFO consumidas por abastecimento de bem.
   consumosAbastecimento AbastecimentoBemConsumoLote[]   @relation("AbastecimentoBemConsumoDoLote")
@@ -2560,92 +2557,92 @@ model EstoqueLoteNota {
 }
 
 model MovimentacaoEstoque {
-  id                         String    @id @default(cuid())
-  cliente_id                 String    @db.VarChar(64)
-  empresa_id                 String    @db.VarChar(64)
-  numero_movimentacao        String    @db.VarChar(32)
-  tipo_movimentacao          String    @db.VarChar(32)
-  tipo_detalhado             String?   @db.VarChar(128)
-  tipo_documento             String?   @db.VarChar(64)
-  numero_documento           String?   @db.VarChar(64)
-  chave_documento            String?   @db.VarChar(2000)
-  data_documento             DateTime? @db.Date
-  data_movimentacao          DateTime
-  produto_id                 String    @db.VarChar(64)
-  produto_nome               String?   @db.VarChar(255)
-  produto_codigo             String?   @db.VarChar(64)
-  produto_categoria          String?   @db.VarChar(255)
-  quantidade                 Decimal   @db.Decimal(14, 4)
-  unidade_medida             String    @db.VarChar(32)
-  valor_unitario             Decimal?  @db.Decimal(18, 8)
-  valor_total                Decimal?  @db.Decimal(14, 4)
-  local_origem               String?   @db.VarChar(255)
-  local_destino              String?   @db.VarChar(255)
-  local_estoque_origem       String?   @db.VarChar(255)
-  local_estoque_destino      String?   @db.VarChar(255)
-  custo_medio_antes          Decimal?  @db.Decimal(18, 8)
-  custo_medio_depois         Decimal?  @db.Decimal(18, 8)
-  saldo_antes                Decimal?  @db.Decimal(14, 4)
-  saldo_depois               Decimal?  @db.Decimal(14, 4)
-  fornecedor_id              String?   @db.VarChar(64)
-  fornecedor_nome            String?   @db.VarChar(255)
-  cliente_nome               String?   @db.VarChar(255)
-  safra_id                   String?   @db.VarChar(64)
-  safra_nome                 String?   @db.VarChar(255)
-  centro_custo_id            String?   @db.VarChar(64)
-  centro_custo_nome          String?   @db.VarChar(255)
-  lancamento_origem_id       String?   @db.VarChar(64)
-  motivo_movimentacao        String?   @db.VarChar(255)
-  observacoes                String?   @db.VarChar(2000)
-  responsavel                String?   @db.VarChar(255)
-  usuario_responsavel        String?   @db.VarChar(255)
-  status                     String    @default("Ativa") @db.VarChar(32)
-  vinculado                  Boolean   @default(false)
-  tipo_vinculo               String?   @db.VarChar(32)
-  lote_vinculado_id          String?   @db.VarChar(64)
-  lote_vinculado_nome        String?   @db.VarChar(255)
-  area_vinculada_id          String?   @db.VarChar(64)
-  area_vinculada_nome        String?   @db.VarChar(255)
-  maquina_vinculada_id       String?   @db.VarChar(64)
-  maquina_vinculada_nome     String?   @db.VarChar(255)
-  origem_sistema             String    @default("manual") @db.VarChar(32)
-  deposito_id                String?   @db.VarChar(64)
-  ponto_suplementacao_id     String?   @db.VarChar(64)
-  movimento_pai_id           String?   @db.VarChar(64)
-  movimento_filho_id         String?   @db.VarChar(64)
-  bloqueado_exclusao_estoque Boolean   @default(false)
-  exclusao_somente_em        String?   @db.VarChar(32)
-  movimentacao_grupo_id      String?   @db.VarChar(64)
-  numero_movimentacao_seq    Int?
-  total_movimentacoes_grupo  Int?
-  is_registro_principal      Boolean   @default(false)
-  modo_saida_fifo            String?   @db.VarChar(32)
-  lotes_consumidos           Json?
+  id                          String    @id @default(cuid())
+  cliente_id                  String    @db.VarChar(64)
+  empresa_id                  String    @db.VarChar(64)
+  numero_movimentacao         String    @db.VarChar(32)
+  tipo_movimentacao           String    @db.VarChar(32)
+  tipo_detalhado              String?   @db.VarChar(128)
+  tipo_documento              String?   @db.VarChar(64)
+  numero_documento            String?   @db.VarChar(64)
+  chave_documento             String?   @db.VarChar(2000)
+  data_documento              DateTime? @db.Date
+  data_movimentacao           DateTime
+  produto_id                  String    @db.VarChar(64)
+  produto_nome                String?   @db.VarChar(255)
+  produto_codigo              String?   @db.VarChar(64)
+  produto_categoria           String?   @db.VarChar(255)
+  quantidade                  Decimal   @db.Decimal(14, 4)
+  unidade_medida              String    @db.VarChar(32)
+  valor_unitario              Decimal?  @db.Decimal(18, 8)
+  valor_total                 Decimal?  @db.Decimal(14, 4)
+  local_origem                String?   @db.VarChar(255)
+  local_destino               String?   @db.VarChar(255)
+  local_estoque_origem        String?   @db.VarChar(255)
+  local_estoque_destino       String?   @db.VarChar(255)
+  custo_medio_antes           Decimal?  @db.Decimal(18, 8)
+  custo_medio_depois          Decimal?  @db.Decimal(18, 8)
+  saldo_antes                 Decimal?  @db.Decimal(14, 4)
+  saldo_depois                Decimal?  @db.Decimal(14, 4)
+  fornecedor_id               String?   @db.VarChar(64)
+  fornecedor_nome             String?   @db.VarChar(255)
+  cliente_nome                String?   @db.VarChar(255)
+  safra_id                    String?   @db.VarChar(64)
+  safra_nome                  String?   @db.VarChar(255)
+  centro_custo_id             String?   @db.VarChar(64)
+  centro_custo_nome           String?   @db.VarChar(255)
+  lancamento_origem_id        String?   @db.VarChar(64)
+  motivo_movimentacao         String?   @db.VarChar(255)
+  observacoes                 String?   @db.VarChar(2000)
+  responsavel                 String?   @db.VarChar(255)
+  usuario_responsavel         String?   @db.VarChar(255)
+  status                      String    @default("Ativa") @db.VarChar(32)
+  vinculado                   Boolean   @default(false)
+  tipo_vinculo                String?   @db.VarChar(32)
+  lote_vinculado_id           String?   @db.VarChar(64)
+  lote_vinculado_nome         String?   @db.VarChar(255)
+  area_vinculada_id           String?   @db.VarChar(64)
+  area_vinculada_nome         String?   @db.VarChar(255)
+  maquina_vinculada_id        String?   @db.VarChar(64)
+  maquina_vinculada_nome      String?   @db.VarChar(255)
+  origem_sistema              String    @default("manual") @db.VarChar(32)
+  deposito_id                 String?   @db.VarChar(64)
+  ponto_suplementacao_id      String?   @db.VarChar(64)
+  movimento_pai_id            String?   @db.VarChar(64)
+  movimento_filho_id          String?   @db.VarChar(64)
+  bloqueado_exclusao_estoque  Boolean   @default(false)
+  exclusao_somente_em         String?   @db.VarChar(32)
+  movimentacao_grupo_id       String?   @db.VarChar(64)
+  numero_movimentacao_seq     Int?
+  total_movimentacoes_grupo   Int?
+  is_registro_principal       Boolean   @default(false)
+  modo_saida_fifo             String?   @db.VarChar(32)
+  lotes_consumidos            Json?
   // MAIKE-UNIDADE-CONVERTIDA
   /// D-PROD-310: a quantidade digitada numa unidade de conversão do produto (cocho e transferência; a saída da linha de
   /// produto da atividade também): a sigla, a quantidade nela e o fator efetivo (multiplicador, 4 casas). A `quantidade`
   /// do movimento continua na unidade de estoque. Anuláveis, sem CHECK (a API confere): nulo = sem conversão.
-  unidade_lancamento         String?   @db.VarChar(8)
-  quantidade_lancamento      Decimal?  @db.Decimal(14, 4)
-  fator_lancamento           Decimal?  @db.Decimal(14, 4)
-  createdAt                  DateTime  @default(now())
-  updatedAt                  DateTime  @updatedAt
+  unidade_lancamento          String?   @db.VarChar(8)
+  quantidade_lancamento       Decimal?  @db.Decimal(14, 4)
+  fator_lancamento            Decimal?  @db.Decimal(14, 4)
+  createdAt                   DateTime  @default(now())
+  updatedAt                   DateTime  @updatedAt
 
-  cliente                       Cliente                      @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  cliente Cliente @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
   // D-PROD-155 — item de lançamento que gerou / estornou este movimento.
-  itemFinanceiro                OperacaoFinanceiraItem?      @relation("OperacaoFinanceiraItemMovimento")
-  itemEntradaEstoque            EntradaEstoqueItem?          @relation("EntradaEstoqueItemMovimento")
-  itemEntradaEstoqueEstorno     EntradaEstoqueItem?          @relation("EntradaEstoqueItemEstorno")
-  itemSaidaEstoque              SaidaEstoqueItem?            @relation("SaidaEstoqueItemMovimento") // D-PROD-264
-  itemSaidaEstoqueEstorno       SaidaEstoqueItem?            @relation("SaidaEstoqueItemEstorno")
+  itemFinanceiro        OperacaoFinanceiraItem? @relation("OperacaoFinanceiraItemMovimento")
+  itemEntradaEstoque        EntradaEstoqueItem?     @relation("EntradaEstoqueItemMovimento")
+  itemEntradaEstoqueEstorno EntradaEstoqueItem?     @relation("EntradaEstoqueItemEstorno")
+  itemSaidaEstoque          SaidaEstoqueItem?       @relation("SaidaEstoqueItemMovimento") // D-PROD-264
+  itemSaidaEstoqueEstorno   SaidaEstoqueItem?       @relation("SaidaEstoqueItemEstorno")
   itemApontamentoProduto        ApontamentoAtividadeProduto? @relation("ApontamentoProdutoMovimento") // ATIVIDADES-E1
   itemApontamentoProdutoEstorno ApontamentoAtividadeProduto? @relation("ApontamentoProdutoEstorno")
-  itemAjusteEstoque             AjusteEstoqueItem?           @relation("AjusteEstoqueItemMovimento") // D-PROD-272
-  itemAjusteEstoqueEstorno      AjusteEstoqueItem?           @relation("AjusteEstoqueItemEstorno")
-  itemFinanceiroEstorno         OperacaoFinanceiraItem?      @relation("OperacaoFinanceiraItemEstorno")
+  itemAjusteEstoque         AjusteEstoqueItem?      @relation("AjusteEstoqueItemMovimento") // D-PROD-272
+  itemAjusteEstoqueEstorno  AjusteEstoqueItem?      @relation("AjusteEstoqueItemEstorno")
+  itemFinanceiroEstorno OperacaoFinanceiraItem? @relation("OperacaoFinanceiraItemEstorno")
   // D-PROD-159 — abastecimento que gerou / estornou este movimento.
-  abastecimentoBem              AbastecimentoBem?            @relation("AbastecimentoBemMovimento")
-  abastecimentoBemEstorno       AbastecimentoBem?            @relation("AbastecimentoBemEstorno")
+  abastecimentoBem        AbastecimentoBem? @relation("AbastecimentoBemMovimento")
+  abastecimentoBemEstorno AbastecimentoBem? @relation("AbastecimentoBemEstorno")
   // D-PROD-202 — linha de produto de atividade que gerou / estornou este movimento.
 
   // Máquinas do serviço
@@ -2832,8 +2829,8 @@ model CatalogoTipoEntidade {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  categorias  CatalogoCategoriaVisual[]
-  icones      CatalogoIcone[]
+  categorias CatalogoCategoriaVisual[]
+  icones     CatalogoIcone[]
   regrasMisto CatalogoRegraMisto[]
 
   @@index([ativo, ordem])
@@ -2849,8 +2846,8 @@ model CatalogoCategoriaVisual {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  tipo                  CatalogoTipoEntidade          @relation(fields: [tipo_id], references: [id], onDelete: Restrict)
-  icones                CatalogoIcone[]
+  tipo              CatalogoTipoEntidade @relation(fields: [tipo_id], references: [id], onDelete: Restrict)
+  icones            CatalogoIcone[]
   regrasMistoCategorias CatalogoRegraMistoCategoria[]
 
   @@unique([tipo_id, codigo])
@@ -2858,18 +2855,18 @@ model CatalogoCategoriaVisual {
 }
 
 model CatalogoAsset {
-  id           String   @id @default(cuid())
-  bucket       String   @db.VarChar(128)
-  storage_path String   @unique @db.VarChar(512)
-  mime         String   @db.VarChar(128)
-  bytes        Int
-  sha256       String   @db.VarChar(64)
-  largura      Int?
-  altura       Int?
-  revisao      Int      @default(1)
-  estado       String   @default("pendente") @db.VarChar(32)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id            String   @id @default(cuid())
+  bucket        String   @db.VarChar(128)
+  storage_path  String   @unique @db.VarChar(512)
+  mime          String   @db.VarChar(128)
+  bytes         Int
+  sha256        String   @db.VarChar(64)
+  largura       Int?
+  altura        Int?
+  revisao       Int      @default(1)
+  estado        String   @default("pendente") @db.VarChar(32)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   iconesPrincipal CatalogoIcone[] @relation("IconeAssetPrincipal")
   iconesSub       CatalogoIcone[] @relation("IconeAssetSub")
@@ -2879,22 +2876,22 @@ model CatalogoAsset {
 }
 
 model CatalogoIcone {
-  id                 String   @id @default(cuid())
-  tipo_id            String   @db.VarChar(64)
-  categoria_id       String   @db.VarChar(64)
-  asset_principal_id String?  @db.VarChar(64)
-  asset_subicone_id  String?  @db.VarChar(64)
-  cor_fallback       String?  @db.VarChar(32)
-  estado             String   @default("rascunho") @db.VarChar(32)
-  revisao            Int      @default(1)
-  ativo              Boolean  @default(true)
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  id                  String   @id @default(cuid())
+  tipo_id             String   @db.VarChar(64)
+  categoria_id        String   @db.VarChar(64)
+  asset_principal_id  String?  @db.VarChar(64)
+  asset_subicone_id   String?  @db.VarChar(64)
+  cor_fallback        String?  @db.VarChar(32)
+  estado              String   @default("rascunho") @db.VarChar(32)
+  revisao             Int      @default(1)
+  ativo               Boolean  @default(true)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
 
-  tipo                 CatalogoTipoEntidade    @relation(fields: [tipo_id], references: [id], onDelete: Restrict)
-  categoria            CatalogoCategoriaVisual @relation(fields: [categoria_id], references: [id], onDelete: Restrict)
-  assetPrincipal       CatalogoAsset?          @relation("IconeAssetPrincipal", fields: [asset_principal_id], references: [id], onDelete: Restrict)
-  assetSubicone        CatalogoAsset?          @relation("IconeAssetSub", fields: [asset_subicone_id], references: [id], onDelete: Restrict)
+  tipo            CatalogoTipoEntidade    @relation(fields: [tipo_id], references: [id], onDelete: Restrict)
+  categoria       CatalogoCategoriaVisual @relation(fields: [categoria_id], references: [id], onDelete: Restrict)
+  assetPrincipal  CatalogoAsset?          @relation("IconeAssetPrincipal", fields: [asset_principal_id], references: [id], onDelete: Restrict)
+  assetSubicone   CatalogoAsset?          @relation("IconeAssetSub", fields: [asset_subicone_id], references: [id], onDelete: Restrict)
   regrasMistoResultado CatalogoRegraMisto[]
 
   @@index([tipo_id, categoria_id, estado])
@@ -2912,8 +2909,8 @@ model CatalogoRegraMisto {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  tipo       CatalogoTipoEntidade          @relation(fields: [tipo_id], references: [id], onDelete: Restrict)
-  icone      CatalogoIcone                 @relation(fields: [icone_id], references: [id], onDelete: Restrict)
+  tipo       CatalogoTipoEntidade @relation(fields: [tipo_id], references: [id], onDelete: Restrict)
+  icone      CatalogoIcone        @relation(fields: [icone_id], references: [id], onDelete: Restrict)
   categorias CatalogoRegraMistoCategoria[]
 
   @@index([tipo_id, estado, prioridade, especificidade])
@@ -2927,7 +2924,7 @@ model CatalogoRegraMistoCategoria {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  regra     CatalogoRegraMisto      @relation(fields: [regra_id], references: [id], onDelete: Restrict)
+  regra     CatalogoRegraMisto       @relation(fields: [regra_id], references: [id], onDelete: Restrict)
   categoria CatalogoCategoriaVisual @relation(fields: [categoria_id], references: [id], onDelete: Restrict)
 
   @@unique([regra_id, categoria_id])
@@ -2943,7 +2940,7 @@ model OperadorProdutoMaike {
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
-  usuario    Usuario                   @relation(fields: [cliente_id, usuario_id], references: [cliente_id, id], onDelete: Restrict)
+  usuario   Usuario @relation(fields: [cliente_id, usuario_id], references: [cliente_id, id], onDelete: Restrict)
   auditorias AuditoriaCatalogoGlobal[]
 
   @@unique([cliente_id, usuario_id])
@@ -2962,7 +2959,7 @@ model AuditoriaCatalogoGlobal {
   updatedAt   DateTime @updatedAt
 
   /// Ator desde a R3 (D-PROD-70). Registros antigos mantêm só `operador_id`.
-  admin_id String? @db.VarChar(64)
+  admin_id    String?  @db.VarChar(64)
 
   operador OperadorProdutoMaike? @relation(fields: [operador_id], references: [id], onDelete: Restrict)
   admin    AdminPrincipalMaike?  @relation(fields: [admin_id], references: [id], onDelete: Restrict)
@@ -3069,19 +3066,19 @@ model EventoSegurancaAdminMaike {
 /// Ativação do ledger por empresa: a partir do corte, o saldo operacional mora
 /// nas posições. Antes do corte, o histórico legado é "saldo de abertura".
 model RebanhoLedgerAtivacao {
-  id                            String    @id @default(cuid())
-  cliente_id                    String    @db.VarChar(64)
-  empresa_id                    String    @db.VarChar(64)
-  data_corte                    DateTime  @db.Date
+  id                     String   @id @default(cuid())
+  cliente_id             String   @db.VarChar(64)
+  empresa_id             String   @db.VarChar(64)
+  data_corte             DateTime @db.Date
   /// 'saldo_abertura' (corte = saldo atual legado) ou 'entradas' (linha do tempo reconstruída desde cada entrada).
-  modo                          String    @default("saldo_abertura") @db.VarChar(32)
-  ativado_por_usuario_id        String?   @db.VarChar(64)
+  modo                   String   @default("saldo_abertura") @db.VarChar(32)
+  ativado_por_usuario_id String?  @db.VarChar(64)
   /// Etapa 3B-2: sempre 'pasto_categoria' (NOT NULL, DEFAULT e CHECK no banco — o modelo por origem saiu).
-  modelo                        String    @default("pasto_categoria") @db.VarChar(24)
-  modelo_ativado_em             DateTime?
-  modelo_ativado_por_usuario_id String?   @db.VarChar(64)
-  createdAt                     DateTime  @default(now())
-  updatedAt                     DateTime  @updatedAt
+  modelo                 String   @default("pasto_categoria") @db.VarChar(24)
+  modelo_ativado_em      DateTime?
+  modelo_ativado_por_usuario_id String? @db.VarChar(64)
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
 
   cliente Cliente @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
   empresa Empresa @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
@@ -3121,35 +3118,35 @@ model LoteOperacional {
 /// classificação (categoria + sexo + categoria de manejo). A mesma entrada
 /// pode ter posições em várias áreas. Identidade = `chave_identidade`.
 model PosicaoRebanho {
-  id                    String    @id @default(cuid())
-  cliente_id            String    @db.VarChar(64)
-  empresa_id            String    @db.VarChar(64)
-  area_id               String    @db.VarChar(64)
+  id                    String   @id @default(cuid())
+  cliente_id            String   @db.VarChar(64)
+  empresa_id            String   @db.VarChar(64)
+  area_id               String   @db.VarChar(64)
   /// MAIKE-REBANHO-LOTES-01: lote operacional opcional (nulo = Sem lote); entra na `chave_identidade` quando preenchido.
-  lote_operacional_id   String?   @db.VarChar(64)
-  chave_identidade      String    @db.VarChar(512)
-  nome                  String    @db.VarChar(255)
-  categoria             String?   @db.VarChar(128)
-  categoria_manejo_id   String?   @db.VarChar(64)
-  categoria_manejo_nome String?   @db.VarChar(255)
-  sexo                  String?   @db.VarChar(32)
-  peso_medio_kg         Decimal?  @db.Decimal(14, 4)
-  quantidade_cabecas    Int       @default(0)
-  identificador_nome    String?   @db.VarChar(255)
-  identificador_sigla   String?   @db.VarChar(32)
-  identificador_cor     String?   @db.VarChar(32)
+  lote_operacional_id   String?  @db.VarChar(64)
+  chave_identidade      String   @db.VarChar(512)
+  nome                  String   @db.VarChar(255)
+  categoria             String?  @db.VarChar(128)
+  categoria_manejo_id   String?  @db.VarChar(64)
+  categoria_manejo_nome String?  @db.VarChar(255)
+  sexo                  String?  @db.VarChar(32)
+  peso_medio_kg         Decimal? @db.Decimal(14, 4)
+  quantidade_cabecas    Int      @default(0)
+  identificador_nome    String?  @db.VarChar(255)
+  identificador_sigla   String?  @db.VarChar(32)
+  identificador_cor     String?  @db.VarChar(32)
   /// Etapa 3A (modelo pasto × categoria): desde quando o grupo tem o identificador (aviso de 30 dias).
   identificador_desde   DateTime? @db.Date
   /// D-PROD-438 (cocho, fatia 2): fator de consumo do grupo (quanto come em relação ao esperado), aprendido no
   /// fechamento do ciclo do cocho. Anulável: nulo = 1,00 e "ainda não aprendeu". Só o servidor grava.
-  fator_consumo         Decimal?  @db.Decimal(6, 4)
-  createdAt             DateTime  @default(now())
-  updatedAt             DateTime  @updatedAt
+  fator_consumo         Decimal? @db.Decimal(6, 4)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
 
-  cliente         Cliente            @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
-  empresa         Empresa            @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
-  area            AreaPastagem       @relation(fields: [cliente_id, area_id], references: [cliente_id, id], onDelete: Restrict)
-  loteOperacional LoteOperacional?   @relation(fields: [cliente_id, lote_operacional_id], references: [cliente_id, id], onDelete: Restrict)
+  cliente         Cliente          @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  empresa         Empresa          @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
+  area            AreaPastagem     @relation(fields: [cliente_id, area_id], references: [cliente_id, id], onDelete: Restrict)
+  loteOperacional LoteOperacional? @relation(fields: [cliente_id, lote_operacional_id], references: [cliente_id, id], onDelete: Restrict)
   partidas        PartidaRebanho[]
   pesos           PesoRebanho[]
   tarefas         LancamentoTarefa[]
@@ -3257,37 +3254,36 @@ model PesoRebanho {
 /// MESMO tenant e da MESMA empresa por construção do banco. Sem valores
 /// financeiros e sem exclusão física (inativação).
 model CentroCusto {
-  id         String   @id @default(cuid())
-  cliente_id String   @db.VarChar(64)
-  empresa_id String   @db.VarChar(64)
-  numero     String   @db.VarChar(32)
-  nome       String   @db.VarChar(120)
-  descricao  String?  @db.VarChar(500)
-  pai_id     String?  @db.VarChar(64)
-  ativo      Boolean  @default(true)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  id          String   @id @default(cuid())
+  cliente_id  String   @db.VarChar(64)
+  empresa_id  String   @db.VarChar(64)
+  numero      String   @db.VarChar(32)
+  nome        String   @db.VarChar(120)
+  descricao   String?  @db.VarChar(500)
+  pai_id      String?  @db.VarChar(64)
+  ativo       Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
-  cliente                 Cliente                        @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
-  empresa                 Empresa                        @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
-  pai                     CentroCusto?                   @relation("CentroCustoArvore", fields: [cliente_id, empresa_id, pai_id], references: [cliente_id, empresa_id, id], onDelete: Restrict)
-  filhos                  CentroCusto[]                  @relation("CentroCustoArvore")
-  vinculos                CentroCustoResultado[]
-  rateiosFinanceiros      OperacaoFinanceiraRateio[]
+  cliente  Cliente                @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  empresa  Empresa                @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
+  pai      CentroCusto?           @relation("CentroCustoArvore", fields: [cliente_id, empresa_id, pai_id], references: [cliente_id, empresa_id, id], onDelete: Restrict)
+  filhos   CentroCusto[]          @relation("CentroCustoArvore")
+  vinculos CentroCustoResultado[]
+  rateiosFinanceiros OperacaoFinanceiraRateio[]
   rateiosItensFinanceiros OperacaoFinanceiraItemRateio[]
   // D-PROD-157 — centro de custo do bem (mesma empresa pela FK composta).
-  bensPatrimoniais        BemPatrimonial[]
+  bensPatrimoniais BemPatrimonial[]
   // D-PROD-190 — snapshot do centro de custo no apontamento de atividade.
   // D-PROD-197 — centro de custo padrão dos tipos de atividade.
   // D-PROD-207 — centro de custo padrão do serviço.
   // D-PROD-560 — o centro de custo do lançamento avulso "Sem áreas".
-  apontamentosAvulsos     ApontamentoAtividade[]         @relation("ApontamentoAvulsoCentroCusto")
+  apontamentosAvulsos ApontamentoAtividade[] @relation("ApontamentoAvulsoCentroCusto")
 
-  abastecimentos  AbastecimentoBem[] // D-PROD-211
+  abastecimentos AbastecimentoBem[] // D-PROD-211
   entradasEstoque EntradaEstoque[] // D-PROD-259
-  saidasEstoque   SaidaEstoque[] // D-PROD-264
-  ajustesEstoque  AjusteEstoque[] // D-PROD-272
-
+  saidasEstoque   SaidaEstoque[]   // D-PROD-264
+  ajustesEstoque  AjusteEstoque[]  // D-PROD-272
   @@unique([cliente_id, id])
   /// Alvo das FKs com empresa (pai e vínculo não cruzam empresa).
   @@unique([cliente_id, empresa_id, id])
@@ -3301,31 +3297,30 @@ model CentroCusto {
 /// D-PROD-146 — Gestão P1: centro de resultado (atividade a apurar: Cria, Recria,
 /// Soja...). Não é Natureza Financeira. Mesma forma de árvore do centro de custo.
 model CentroResultado {
-  id         String   @id @default(cuid())
-  cliente_id String   @db.VarChar(64)
-  empresa_id String   @db.VarChar(64)
-  numero     String   @db.VarChar(32)
-  nome       String   @db.VarChar(120)
-  descricao  String?  @db.VarChar(500)
-  pai_id     String?  @db.VarChar(64)
-  ativo      Boolean  @default(true)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  id          String   @id @default(cuid())
+  cliente_id  String   @db.VarChar(64)
+  empresa_id  String   @db.VarChar(64)
+  numero      String   @db.VarChar(32)
+  nome        String   @db.VarChar(120)
+  descricao   String?  @db.VarChar(500)
+  pai_id      String?  @db.VarChar(64)
+  ativo       Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
-  cliente                 Cliente                        @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
-  empresa                 Empresa                        @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
-  pai                     CentroResultado?               @relation("CentroResultadoArvore", fields: [cliente_id, empresa_id, pai_id], references: [cliente_id, empresa_id, id], onDelete: Restrict)
-  filhos                  CentroResultado[]              @relation("CentroResultadoArvore")
-  vinculos                CentroCustoResultado[]
-  rateiosFinanceiros      OperacaoFinanceiraRateio[]
+  cliente  Cliente                @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  empresa  Empresa                @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
+  pai      CentroResultado?       @relation("CentroResultadoArvore", fields: [cliente_id, empresa_id, pai_id], references: [cliente_id, empresa_id, id], onDelete: Restrict)
+  filhos   CentroResultado[]      @relation("CentroResultadoArvore")
+  vinculos CentroCustoResultado[]
+  rateiosFinanceiros OperacaoFinanceiraRateio[]
   rateiosItensFinanceiros OperacaoFinanceiraItemRateio[]
   // D-PROD-190 — centro de resultado informado no apontamento de atividade.
   // D-PROD-197 — centro de resultado padrão dos tipos de atividade.
 
   entradasEstoque EntradaEstoque[] // D-PROD-259
-  saidasEstoque   SaidaEstoque[] // D-PROD-264
-  ajustesEstoque  AjusteEstoque[] // D-PROD-272
-
+  saidasEstoque   SaidaEstoque[]   // D-PROD-264
+  ajustesEstoque  AjusteEstoque[]  // D-PROD-272
   @@unique([cliente_id, id])
   @@unique([cliente_id, empresa_id, id])
   @@unique([cliente_id, numero])
@@ -3364,24 +3359,24 @@ model CentroCustoResultado {
 /// tipo (RECEITA ou DESPESA), mesmo tenant e mesma empresa, garantida pela FK
 /// composta (cliente_id, empresa_id, tipo, pai_id) → (cliente_id, empresa_id, tipo, id).
 model NaturezaFinanceira {
-  id         String   @id @default(cuid())
-  cliente_id String   @db.VarChar(64)
-  empresa_id String   @db.VarChar(64)
-  numero     String   @db.VarChar(32)
+  id          String   @id @default(cuid())
+  cliente_id  String   @db.VarChar(64)
+  empresa_id  String   @db.VarChar(64)
+  numero      String   @db.VarChar(32)
   /// RECEITA | DESPESA (CHECK no banco); imutável depois de criado.
-  tipo       String   @db.VarChar(10)
-  nome       String   @db.VarChar(120)
-  descricao  String?  @db.VarChar(500)
-  pai_id     String?  @db.VarChar(64)
-  ativo      Boolean  @default(true)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  tipo        String   @db.VarChar(10)
+  nome        String   @db.VarChar(120)
+  descricao   String?  @db.VarChar(500)
+  pai_id      String?  @db.VarChar(64)
+  ativo       Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
-  cliente                 Cliente                        @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
-  empresa                 Empresa                        @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
-  pai                     NaturezaFinanceira?            @relation("NaturezaFinanceiraArvore", fields: [cliente_id, empresa_id, tipo, pai_id], references: [cliente_id, empresa_id, tipo, id], onDelete: Restrict, onUpdate: Restrict)
-  filhos                  NaturezaFinanceira[]           @relation("NaturezaFinanceiraArvore")
-  rateiosFinanceiros      OperacaoFinanceiraRateio[]
+  cliente Cliente              @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  empresa Empresa              @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
+  pai     NaturezaFinanceira?  @relation("NaturezaFinanceiraArvore", fields: [cliente_id, empresa_id, tipo, pai_id], references: [cliente_id, empresa_id, tipo, id], onDelete: Restrict, onUpdate: Restrict)
+  filhos  NaturezaFinanceira[] @relation("NaturezaFinanceiraArvore")
+  rateiosFinanceiros OperacaoFinanceiraRateio[]
   rateiosItensFinanceiros OperacaoFinanceiraItemRateio[]
 
   @@unique([cliente_id, id])
@@ -3478,20 +3473,20 @@ model OperacaoFinanceira {
   createdAt                 DateTime  @default(now())
   updatedAt                 DateTime  @updatedAt
 
-  cliente       Cliente                        @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
-  empresa       Empresa                        @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
-  parceiro      Fornecedor                     @relation(fields: [cliente_id, parceiro_id], references: [cliente_id, id], onDelete: Restrict)
-  criadoPor     Usuario?                       @relation("OperacaoFinanceiraCriadoPor", fields: [cliente_id, criado_por_usuario_id], references: [cliente_id, id], onDelete: Restrict)
-  confirmadoPor Usuario?                       @relation("OperacaoFinanceiraConfirmadoPor", fields: [cliente_id, confirmado_por_usuario_id], references: [cliente_id, id], onDelete: Restrict)
-  canceladoPor  Usuario?                       @relation("OperacaoFinanceiraCanceladoPor", fields: [cliente_id, cancelado_por_usuario_id], references: [cliente_id, id], onDelete: Restrict)
+  cliente       Cliente                    @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  empresa       Empresa                    @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
+  parceiro      Fornecedor                 @relation(fields: [cliente_id, parceiro_id], references: [cliente_id, id], onDelete: Restrict)
+  criadoPor     Usuario?                   @relation("OperacaoFinanceiraCriadoPor", fields: [cliente_id, criado_por_usuario_id], references: [cliente_id, id], onDelete: Restrict)
+  confirmadoPor Usuario?                   @relation("OperacaoFinanceiraConfirmadoPor", fields: [cliente_id, confirmado_por_usuario_id], references: [cliente_id, id], onDelete: Restrict)
+  canceladoPor  Usuario?                   @relation("OperacaoFinanceiraCanceladoPor", fields: [cliente_id, cancelado_por_usuario_id], references: [cliente_id, id], onDelete: Restrict)
   itens         OperacaoFinanceiraItem[]
   rateios       OperacaoFinanceiraRateio[]
   itemRateios   OperacaoFinanceiraItemRateio[]
   titulos       TituloFinanceiro[]
   // D-PROD-158: eventos de retificação/exclusão SOBRE este documento e o evento
   // de substituição de que ele NASCEU (no máximo um).
-  eventos       OperacaoFinanceiraEvento[]     @relation("OperacaoFinanceiraEventoOperacao")
-  eventosOrigem OperacaoFinanceiraEvento[]     @relation("OperacaoFinanceiraEventoNova")
+  eventos       OperacaoFinanceiraEvento[] @relation("OperacaoFinanceiraEventoOperacao")
+  eventosOrigem OperacaoFinanceiraEvento[] @relation("OperacaoFinanceiraEventoNova")
 
   @@unique([cliente_id, id])
   @@unique([cliente_id, empresa_id, id])
@@ -3836,23 +3831,23 @@ model TipoPatrimonial {
   descricao                String?  @db.VarChar(500)
   vida_util_meses_sugerida Int?
   /// D-PROD-202 — teto do salto do medidor por lançamento (acima dele a linha de máquina pede justificativa).
-  salto_maximo_medidor     Decimal? @db.Decimal(14, 4)
+  salto_maximo_medidor     Decimal?  @db.Decimal(14, 4)
   // MAIKE-TIPO-IMPLEMENTO-PRODUTO
   /// D-PROD-279 — só para IMPLEMENTO (a API confere): usa produto? como conta (JATO) e a capacidade do jato (L|KG).
   usa_produto              Boolean?
   // MAIKE-TIPO-IMPLEMENTO-PRODUTO
-  forma_produto            String?  @db.VarChar(16)
+  forma_produto            String?   @db.VarChar(16)
   // MAIKE-TIPO-IMPLEMENTO-PRODUTO
-  capacidade               Decimal? @db.Decimal(14, 4)
+  capacidade               Decimal?  @db.Decimal(14, 4)
   // MAIKE-TIPO-IMPLEMENTO-PRODUTO
-  capacidade_unidade       String?  @db.VarChar(8)
+  capacidade_unidade       String?   @db.VarChar(8)
   ativo                    Boolean  @default(true)
   versao                   Int      @default(1)
   createdAt                DateTime @default(now())
   updatedAt                DateTime @updatedAt
 
-  cliente Cliente            @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
-  familia FamiliaPatrimonial @relation(fields: [cliente_id, familia_id], references: [cliente_id, id], onDelete: Restrict)
+  cliente Cliente                 @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  familia FamiliaPatrimonial      @relation(fields: [cliente_id, familia_id], references: [cliente_id, id], onDelete: Restrict)
   bens    BemPatrimonial[]
 
   @@unique([cliente_id, id])
@@ -3935,18 +3930,18 @@ model BemPatrimonial {
   createdAt                DateTime  @default(now())
   updatedAt                DateTime  @updatedAt
 
-  cliente                Cliente                       @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
-  empresa                Empresa                       @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
-  familia                FamiliaPatrimonial            @relation(fields: [cliente_id, familia_id], references: [cliente_id, id], onDelete: Restrict)
-  tipo                   TipoPatrimonial               @relation(fields: [cliente_id, tipo_id], references: [cliente_id, id], onDelete: Restrict)
-  proprietario           Fornecedor?                   @relation("BemPatrimonialProprietario", fields: [cliente_id, proprietario_parceiro_id], references: [cliente_id, id], onDelete: Restrict)
-  fornecedor             Fornecedor?                   @relation("BemPatrimonialFornecedor", fields: [cliente_id, fornecedor_parceiro_id], references: [cliente_id, id], onDelete: Restrict)
-  responsavel            Usuario?                      @relation("BemPatrimonialResponsavel", fields: [cliente_id, responsavel_usuario_id], references: [cliente_id, id], onDelete: Restrict)
-  centroCusto            CentroCusto?                  @relation(fields: [cliente_id, empresa_id, centro_custo_id], references: [cliente_id, empresa_id, id], onDelete: Restrict)
-  area                   AreaPastagem?                 @relation(fields: [cliente_id, area_id], references: [cliente_id, id], onDelete: Restrict)
-  tanques                TanqueBem[]
+  cliente      Cliente            @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  empresa      Empresa            @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
+  familia      FamiliaPatrimonial @relation(fields: [cliente_id, familia_id], references: [cliente_id, id], onDelete: Restrict)
+  tipo         TipoPatrimonial    @relation(fields: [cliente_id, tipo_id], references: [cliente_id, id], onDelete: Restrict)
+  proprietario Fornecedor?        @relation("BemPatrimonialProprietario", fields: [cliente_id, proprietario_parceiro_id], references: [cliente_id, id], onDelete: Restrict)
+  fornecedor   Fornecedor?        @relation("BemPatrimonialFornecedor", fields: [cliente_id, fornecedor_parceiro_id], references: [cliente_id, id], onDelete: Restrict)
+  responsavel  Usuario?           @relation("BemPatrimonialResponsavel", fields: [cliente_id, responsavel_usuario_id], references: [cliente_id, id], onDelete: Restrict)
+  centroCusto  CentroCusto?       @relation(fields: [cliente_id, empresa_id, centro_custo_id], references: [cliente_id, empresa_id, id], onDelete: Restrict)
+  area         AreaPastagem?      @relation(fields: [cliente_id, area_id], references: [cliente_id, id], onDelete: Restrict)
+  tanques      TanqueBem[]
   // D-PROD-159 — abastecimentos do bem (a leitura do medidor do abastecimento vive lá).
-  abastecimentos         AbastecimentoBem[]
+  abastecimentos AbastecimentoBem[]
   // D-PROD-200 — atividades (cabeçalho) que têm este bem como máquina.
   // D-PROD-202 — linhas de máquina (como máquina e como implemento).
   apontamentosMaquina    ApontamentoAtividadeMaquina[] @relation("ApontamentoMaquinaBem") // ATIVIDADES-E2
@@ -3989,9 +3984,9 @@ model TanqueBem {
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
-  cliente        Cliente            @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
-  bem            BemPatrimonial     @relation(fields: [cliente_id, bem_id], references: [cliente_id, id], onDelete: Restrict)
-  produtos       TanqueBemProduto[]
+  cliente      Cliente                @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  bem          BemPatrimonial         @relation(fields: [cliente_id, bem_id], references: [cliente_id, id], onDelete: Restrict)
+  produtos     TanqueBemProduto[]
   // D-PROD-159 — abastecimentos neste tanque.
   abastecimentos AbastecimentoBem[]
 
@@ -4168,15 +4163,15 @@ model EntradaEstoque {
   createdAt                 DateTime  @default(now())
   updatedAt                 DateTime  @updatedAt
 
-  cliente         Cliente                 @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
-  empresa         Empresa                 @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
-  itens           EntradaEstoqueItem[]
-  eventos         EntradaEstoqueEvento[]
-  despesas        EntradaEstoqueDespesa[] // D-PROD-576
-  motivoCadastro  MotivoEntradaEstoque?   @relation(fields: [cliente_id, motivo_id], references: [cliente_id, id], onDelete: Restrict, map: "EntradaEstoque_motivo_id_fkey")
-  fornecedor      Fornecedor?             @relation(fields: [cliente_id, fornecedor_id], references: [cliente_id, id], onDelete: Restrict, map: "EntradaEstoque_fornecedor_fkey")
-  centroCusto     CentroCusto?            @relation(fields: [cliente_id, empresa_id, centro_custo_id], references: [cliente_id, empresa_id, id], onDelete: Restrict, map: "EntradaEstoque_centro_custo_fkey")
-  centroResultado CentroResultado?        @relation(fields: [cliente_id, empresa_id, centro_resultado_id], references: [cliente_id, empresa_id, id], onDelete: Restrict, map: "EntradaEstoque_centro_resultado_fkey")
+  cliente Cliente                 @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  empresa Empresa                 @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
+  itens   EntradaEstoqueItem[]
+  eventos EntradaEstoqueEvento[]
+  despesas EntradaEstoqueDespesa[] // D-PROD-576
+  motivoCadastro  MotivoEntradaEstoque? @relation(fields: [cliente_id, motivo_id], references: [cliente_id, id], onDelete: Restrict, map: "EntradaEstoque_motivo_id_fkey")
+  fornecedor      Fornecedor?           @relation(fields: [cliente_id, fornecedor_id], references: [cliente_id, id], onDelete: Restrict, map: "EntradaEstoque_fornecedor_fkey")
+  centroCusto     CentroCusto?          @relation(fields: [cliente_id, empresa_id, centro_custo_id], references: [cliente_id, empresa_id, id], onDelete: Restrict, map: "EntradaEstoque_centro_custo_fkey")
+  centroResultado CentroResultado?      @relation(fields: [cliente_id, empresa_id, centro_resultado_id], references: [cliente_id, empresa_id, id], onDelete: Restrict, map: "EntradaEstoque_centro_resultado_fkey")
 
   @@unique([cliente_id, id])
   @@unique([cliente_id, empresa_id, id])
@@ -4213,44 +4208,44 @@ model MotivoEntradaEstoque {
 /// Linha versionada por intervalo de revisão (`revisao_fim` nula = vigente). O mesmo produto
 /// no mesmo depósito pode vir em várias linhas (D-PROD-574: o índice parcial do par saiu).
 model EntradaEstoqueItem {
-  id                      String    @id @default(cuid())
-  cliente_id              String    @db.VarChar(64)
-  empresa_id              String    @db.VarChar(64)
-  entrada_id              String    @db.VarChar(64)
+  id                      String   @id @default(cuid())
+  cliente_id              String   @db.VarChar(64)
+  empresa_id              String   @db.VarChar(64)
+  entrada_id              String   @db.VarChar(64)
   ordem                   Int
-  produto_id              String    @db.VarChar(64)
-  local_estoque_id        String    @db.VarChar(64)
+  produto_id              String   @db.VarChar(64)
+  local_estoque_id        String   @db.VarChar(64)
   /// KG | SACO | L (na unidade informada); o efeito é `quantidade_estoque`, em kg ou L do Produto.
-  unidade                 String    @db.VarChar(8)
-  quantidade              Decimal   @db.Decimal(14, 4)
-  fator_kg                Decimal   @db.Decimal(14, 4)
-  quantidade_estoque      Decimal   @db.Decimal(14, 4)
+  unidade                 String   @db.VarChar(8)
+  quantidade              Decimal  @db.Decimal(14, 4)
+  fator_kg                Decimal  @db.Decimal(14, 4)
+  quantidade_estoque      Decimal  @db.Decimal(14, 4)
   /// Custo por unidade informada; `custo_kg` por unidade de estoque (o da camada).
-  custo_unitario          Decimal   @db.Decimal(18, 8)
-  custo_kg                Decimal   @db.Decimal(18, 8)
-  valor_total             Decimal   @db.Decimal(18, 4)
+  custo_unitario          Decimal  @db.Decimal(18, 8)
+  custo_kg                Decimal  @db.Decimal(18, 8)
+  valor_total             Decimal  @db.Decimal(18, 4)
   /// D-PROD-576: a parte das despesas da entrada (frete, seguro...) que coube à linha; nulo = nenhuma. O custo da camada
   /// (`custo_kg`) é (`valor_total` + `custo_despesas`) ÷ `quantidade_estoque`.
-  custo_despesas          Decimal?  @db.Decimal(18, 4)
-  custo_zero              Boolean   @default(false)
+  custo_despesas          Decimal? @db.Decimal(18, 4)
+  custo_zero              Boolean  @default(false)
   /// D-PROD-259: lote do fabricante e data de validade, informativos (não mudam saldo nem custo).
   lote_fabricante         String?   @db.VarChar(64)
   data_validade           DateTime? @db.Date
-  estoque_lote_nota_id    String?   @db.VarChar(64)
-  movimentacao_estoque_id String?   @db.VarChar(64)
-  movimentacao_estorno_id String?   @db.VarChar(64)
+  estoque_lote_nota_id    String?  @db.VarChar(64)
+  movimentacao_estoque_id String?  @db.VarChar(64)
+  movimentacao_estorno_id String?  @db.VarChar(64)
   revisao_inicio          Int
   revisao_fim             Int?
-  createdAt               DateTime  @default(now())
-  updatedAt               DateTime  @updatedAt
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
 
-  cliente             Cliente              @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
-  entrada             EntradaEstoque       @relation(fields: [cliente_id, empresa_id, entrada_id], references: [cliente_id, empresa_id, id], onDelete: Restrict, map: "EntradaEstoqueItem_entrada_fkey")
-  produto             Produto              @relation(fields: [cliente_id, produto_id], references: [cliente_id, id], onDelete: Restrict, map: "EntradaEstoqueItem_produto_fkey")
-  localEstoque        LocalEstoque         @relation(fields: [cliente_id, local_estoque_id], references: [cliente_id, id], onDelete: Restrict, map: "EntradaEstoqueItem_local_fkey")
-  lote                EstoqueLoteNota?     @relation("EntradaEstoqueItemLote", fields: [cliente_id, estoque_lote_nota_id], references: [cliente_id, id], onDelete: Restrict, map: "EntradaEstoqueItem_lote_fkey")
-  movimentacao        MovimentacaoEstoque? @relation("EntradaEstoqueItemMovimento", fields: [cliente_id, movimentacao_estoque_id], references: [cliente_id, id], onDelete: Restrict, map: "EntradaEstoqueItem_movimento_fkey")
-  movimentacaoEstorno MovimentacaoEstoque? @relation("EntradaEstoqueItemEstorno", fields: [cliente_id, movimentacao_estorno_id], references: [cliente_id, id], onDelete: Restrict, map: "EntradaEstoqueItem_estorno_fkey")
+  cliente             Cliente               @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  entrada             EntradaEstoque        @relation(fields: [cliente_id, empresa_id, entrada_id], references: [cliente_id, empresa_id, id], onDelete: Restrict, map: "EntradaEstoqueItem_entrada_fkey")
+  produto             Produto               @relation(fields: [cliente_id, produto_id], references: [cliente_id, id], onDelete: Restrict, map: "EntradaEstoqueItem_produto_fkey")
+  localEstoque        LocalEstoque          @relation(fields: [cliente_id, local_estoque_id], references: [cliente_id, id], onDelete: Restrict, map: "EntradaEstoqueItem_local_fkey")
+  lote                EstoqueLoteNota?      @relation("EntradaEstoqueItemLote", fields: [cliente_id, estoque_lote_nota_id], references: [cliente_id, id], onDelete: Restrict, map: "EntradaEstoqueItem_lote_fkey")
+  movimentacao        MovimentacaoEstoque?  @relation("EntradaEstoqueItemMovimento", fields: [cliente_id, movimentacao_estoque_id], references: [cliente_id, id], onDelete: Restrict, map: "EntradaEstoqueItem_movimento_fkey")
+  movimentacaoEstorno MovimentacaoEstoque?  @relation("EntradaEstoqueItemEstorno", fields: [cliente_id, movimentacao_estorno_id], references: [cliente_id, id], onDelete: Restrict, map: "EntradaEstoqueItem_estorno_fkey")
 
   @@unique([cliente_id, id])
   @@unique([cliente_id, entrada_id, ordem, revisao_inicio], map: "EntradaEstoqueItem_linha_key")
@@ -4621,16 +4616,16 @@ model AvisoInterno {
 // DocumentoConhecimento — D-PROD-592. Base de conhecimento da fazenda (POP, nota, manual) que o MAK IA consulta.
 // `empresa_id` nulo vale para todas as empresas do tenant. Só administrador grava; a busca é por texto em português.
 model DocumentoConhecimento {
-  id             String    @id @default(cuid())
-  cliente_id     String    @db.VarChar(64)
-  empresa_id     String?   @db.VarChar(64)
-  tipo           String    @db.VarChar(16)
-  titulo         String    @db.VarChar(160)
-  texto          String    @db.VarChar(50000)
-  versao         Int       @default(1)
-  ativo          Boolean   @default(true)
-  criado_por     String    @db.VarChar(64)
-  atualizado_por String    @db.VarChar(64)
+  id             String   @id @default(cuid())
+  cliente_id     String   @db.VarChar(64)
+  empresa_id     String?  @db.VarChar(64)
+  tipo           String   @db.VarChar(16)
+  titulo         String   @db.VarChar(160)
+  texto          String   @db.VarChar(50000)
+  versao         Int      @default(1)
+  ativo          Boolean  @default(true)
+  criado_por     String   @db.VarChar(64)
+  atualizado_por String   @db.VarChar(64)
   /// D-PROD-627 (P4): rascunho, publicado ou revogado (nulo = publicado); só o publicado e válido aparece na busca e no chat.
   situacao       String?   @db.VarChar(16)
   vigente_de     DateTime?
@@ -4640,8 +4635,8 @@ model DocumentoConhecimento {
   revogado_em    DateTime?
   /// Documento que este substitui: ao publicar este, o outro fica revogado.
   substitui_id   String?   @db.VarChar(64)
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
   cliente Cliente @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
 
