@@ -16,7 +16,7 @@ import { blocoDeAnotacoes, definirFabricaClienteAssistente } from '../src/module
 
 describe('sem banco', () => {
   test('documento: tipo fechado, título e texto obrigatórios, aparados', () => {
-    assert.deepEqual(normalizarDocumento({ tipo: 'pop', titulo: ' Vacinação ', texto: ' Passo 1\r\nPasso 2 ' }), { tipo: 'pop', titulo: 'Vacinação', texto: 'Passo 1\nPasso 2', ativo: true });
+    assert.deepEqual(normalizarDocumento({ tipo: 'pop', titulo: ' Vacinação ', texto: ' Passo 1\r\nPasso 2 ' }), { tipo: 'pop', titulo: 'Vacinação', texto: 'Passo 1\nPasso 2', ativo: true, situacao: 'publicado', vigente_de: null, vigente_ate: null, substitui_id: null });
     assert.equal(normalizarDocumento({ titulo: 'Novo' }, { tipo: 'nota', titulo: 'x', texto: 'y', ativo: false }).ativo, false);
     for (const ruim of [{ tipo: 'outro', titulo: 'a', texto: 'b' }, { tipo: 'pop', titulo: ' ', texto: 'b' }, { tipo: 'pop', titulo: 'a', texto: '' }, { tipo: 'pop', titulo: 'a', texto: 'b', ativo: 'sim' }]) {
       assert.throws(() => normalizarDocumento(ruim), (e) => e.code === 'REQUEST_VALIDATION_FAILED', JSON.stringify(ruim));

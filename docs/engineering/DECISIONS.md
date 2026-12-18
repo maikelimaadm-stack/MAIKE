@@ -15784,4 +15784,23 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** apagar `MAK_IA_CLASSIFICADOR`.
 - **Testes:** `assistenteInterpretacao` (9: envelope válido em todos os conjuntos e nunca confirmação; rótulos cobrem as 19; 42/42; desenvolvimento 150/150 e 160/160; piso da cega 108/160 com no máximo 2 protegidas em prévia; números por extenso e entidades separadas; negação, citação, "sim" e turnos; modo e rótulos sem texto; sombra no chat com a mesma resposta, o mesmo pedido à IA e só rótulos no uso). Suíte do assistente 156/156. Nenhum teste apagado.
 
-<!-- Próxima decisão: D-PROD-627 -->
+## D-PROD-627 — MAK IA: P4, vigência dos POPs e busca por qualquer palavra
+
+**Data:** 2026-12-18 · **Tipo:** servidor + migração EXPAND (não aplicada), sem mudança visual · **Base:** D-PROD-592, D-PROD-603, D-PROD-604, D-PROD-626
+
+> **Numeração:** a `main` indica `Próxima decisão: D-PROD-627`, que é esta. O marcador passa a D-PROD-628. A etapa 9 local que usava D-PROD-624 será renumerada. Conferir de novo antes do merge (regra A5).
+
+- **Contexto:** P4 do pacote MAK IA: confirmar a estrutura de conhecimento e memória, migração mínima reversível, vigência dos POPs, ajuda contextual, preferências revisáveis e descoberta. Aceite: fonte certa e visível; política revogada some da busca e da memória derivada; tela nova descoberta não ganha escrita.
+- **Decisão:**
+  1. `DocumentoConhecimento` ganha `situacao` (rascunho, publicado, revogado; padrão publicado), `vigente_de`, `vigente_ate`, `aprovado_por`, `aprovado_em`, `revogado_em` e `substitui_id`. EXPAND; as linhas atuais seguem iguais.
+  2. Quem não é administrador, e o chat sempre, só lê o documento ativo, publicado e dentro da validade: lista, busca e leitura por id. O administrador vê tudo na gestão.
+  3. Publicar grava quem aprovou; publicar o substituto revoga o antigo na mesma transação, auditado. Substituto de outro tenant é recusado.
+  4. Busca léxica: sem resultado com todas as palavras, tenta com qualquer palavra, por relevância. `MAK_IA_BUSCA_LEXICA=e` reverte.
+  5. Memória derivada de documento não existe (o chat busca a cada pergunta). Descoberta: aceite já coberto por D-PROD-603.
+- **Ordem de produção:** aplicar a migração antes do merge (o código lê as colunas novas). Cada uma com GO do proprietário.
+- **Evidência:** `docs/engineering/MAK-IA-P4-REPORT.md`. Busca com 30 perguntas inéditas: fonte certa entre as 5 primeiras 7/30 → 30/30; em 1º 7/30 → 28/30; revogado nunca aparece.
+- **Sem mudança:** confirmação, lançamentos, OpenAI, SSE e app. Tela de gestão da vigência fica para a PR visual.
+- **Reversão:** `MAK_IA_BUSCA_LEXICA=e`; reverter o commit; reversão da migração escrita no próprio arquivo.
+- **Testes:** `conhecimentoVigencia` (6: vigência pura, validação, rascunho/revogado/futuro/vencido fora da lista, busca e leitura inclusive no chat de administrador, substituição revoga e audita, troca de empresa e outro tenant, busca com perguntas inéditas). `conhecimento` ganhou os campos novos no retorno da normalização. Assistente, conhecimento e descoberta: 178/178. Nenhum teste apagado.
+
+<!-- Próxima decisão: D-PROD-628 -->

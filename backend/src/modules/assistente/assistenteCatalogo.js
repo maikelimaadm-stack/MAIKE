@@ -174,9 +174,9 @@ export const criarExecutorCatalogo = (contexto, empresaId, chamarRota) => {
     buscar_conhecimento: async (/** @type {any} */ e) => {
       if (e.id != null) {
         if (typeof e.id !== 'string' || !ID_SEGURO.test(e.id)) throw erro('id de documento inválido');
-        const d = await lerDocumento(contexto, e.id, { empresa_id: empresaId });
+        const d = await lerDocumento(contexto, e.id, { empresa_id: empresaId, somenteVigente: true });
         const cortado = d.texto.length > MAX_TEXTO_DOCUMENTO;
-        return { id: d.id, tipo: d.tipo, titulo: d.titulo, versao: d.versao, atualizado_em: d.updatedAt, texto: cortado ? `${d.texto.slice(0, MAX_TEXTO_DOCUMENTO)}…` : d.texto, cortado };
+        return { id: d.id, tipo: d.tipo, titulo: d.titulo, versao: d.versao, atualizado_em: d.updatedAt, vigente_ate: d.vigente_ate, texto: cortado ? `${d.texto.slice(0, MAX_TEXTO_DOCUMENTO)}…` : d.texto, cortado };
       }
       if (typeof e.busca !== 'string' || !e.busca.trim()) throw erro('mande busca ou id');
       const r = await listarDocumentos(contexto, { empresa_id: empresaId, busca: e.busca, limite: 5 });
