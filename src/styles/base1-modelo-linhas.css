@@ -117,7 +117,7 @@
   :is(.mk-mhdr--edit, .mk-ll-dlg__head):not(#mj#mj#mj#mj#mj#mj#mj) { font-family: var(--b1l-fonte) !important; }
   /* Os botões redondos do topo (44 × 44) ficam a 16 px da borda da tela, dos dois lados, como no iPhone: na página
      do cadastro e na janela de lançamento. */
-  body.b1-tela .mk-mhdr.mk-mhdr--edit:not(#mj#mj#mj#mj#mj#mj#mj), .mk-ll-dlg.is-tela .mk-ll-dlg__head:not(#mj#mj#mj#mj#mj#mj#mj) { margin-left: 0 !important; margin-right: 0 !important; padding-left: var(--b1l-borda) !important; padding-right: var(--b1l-borda) !important; }
+  body.b1-tela .mk-mhdr.mk-mhdr--edit:not(#mj#mj#mj#mj#mj#mj#mj), .mk-ll-dlg.is-tela .mk-ll-dlg__head:not(#mj#mj#mj#mj#mj#mj#mj) { margin-left: 0 !important; margin-right: 0 !important; padding-left: max(var(--b1l-borda), var(--mk-safe-left, 0px)) !important; padding-right: max(var(--b1l-borda), var(--mk-safe-right, 0px)) !important; }
   /* (as colunas dos botões têm a largura do botão: com 36 px o botão da direita passava 8 px para fora da margem) */
   .mk-ll-dlg.is-tela .mk-ll-dlg__head:not(#mj#mj#mj#mj#mj#mj#mj) { grid-template-columns: 44px minmax(0, 1fr) 44px !important; }
   :is(.mk-mhdr--edit .mk-mhdr__title, .mk-ll-dlg .mk-ll-dlg__titulo):not(#mj#mj#mj#mj#mj#mj#mj) { font-family: var(--b1l-fonte) !important; font-size: var(--b1l-letra) !important; line-height: var(--b1l-letra-altura) !important; font-weight: 600 !important; letter-spacing: var(--b1l-letra-espaco) !important; color: var(--b1l-rotulo) !important; text-transform: none !important; }

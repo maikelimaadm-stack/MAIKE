@@ -112,6 +112,7 @@ body.b1-tela .mk-mhdr:not(#mk-padrao),
 body.b1-tela .mk-mhdr.mk-mhdr--edit:not(#mk-padrao){background:transparent !important;border-bottom:0 !important;box-shadow:none !important}
   /* as duas versões do topo: botão à esquerda · título no meio · botão(ões) à direita */
   body.b1-tela .mk-mhdr:not(#mk-padrao){display:grid;grid-template-columns:44px minmax(0, 1fr) auto;align-items:center;gap:10px;min-height:64px;padding:6px 14px}
+  body.b1-tela .mk-mhdr:not(#mk-padrao){padding-left:max(14px, var(--mk-safe-left, 0px));padding-right:max(14px, var(--mk-safe-right, 0px))}
   body.b1-tela .mk-mhdr.mk-mhdr--edit:not(#mk-padrao){grid-template-columns:auto minmax(0, 1fr) auto}
   /* D-PROD-466: com o botão da sincronização (sempre no app; no site quando algo espera envio) o topo tem 4 itens e o
      avatar caía sozinho numa 2ª linha. Os dois da direita ficam na mesma linha; a coluna da esquerda tem a largura
@@ -884,7 +885,7 @@ body.b1-tela *::after{animation-duration:.01ms !important;animation-delay:0s !im
 }
 /* d) celular: botões do cabeçalho na mesma régua dos de baixo (8px); funil na mesma altura da lupa */
 @media (max-width: 767px){
-  body.b1-tela .mk-mhdr:not(#mk-a):not(#mk-b){padding-left:8px;padding-right:8px}
+  body.b1-tela .mk-mhdr:not(#mk-a):not(#mk-b){padding-left:max(8px, var(--mk-safe-left, 0px));padding-right:max(8px, var(--mk-safe-right, 0px))}
   .cadastro-b1 .mg-toolbar__btns > .mg-filtros-btn:not(#mk-a):not(#mk-b){align-self:flex-start;margin-top:4px}
 }
 /* e) celular: o menu do "⋮" da coluna com o mesmo desenho do "mais opções" (canto, respiro e espaço entre ícone e nome) */
