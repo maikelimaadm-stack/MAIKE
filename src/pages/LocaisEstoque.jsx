@@ -73,7 +73,7 @@ export default function LocaisEstoque() {
   useEffect(() => {
     const numerar = async () => {
       const { numerados } = await numerarLocaisSemNumero(controller.visibleRows);
-      if (numerados.length) queryClient.invalidateQueries({ queryKey: ["locais_estoque"] });
+      if (numerados?.length) queryClient.invalidateQueries({ queryKey: ["locais_estoque"] });
     };
     if (!controller.isLoading && controller.visibleRows.length > 0) numerar();
   }, [controller.visibleRows, controller.isLoading, queryClient]);

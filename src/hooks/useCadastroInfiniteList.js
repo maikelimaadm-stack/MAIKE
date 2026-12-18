@@ -69,10 +69,13 @@ export function useCadastroInfiniteList({
     let cancelled = false;
     const recarregar = () => {
       void carregarPendenciasDaEntidade().then((lista) => {
-        if (!cancelled) setPendencias(lista);
+        if (!cancelled) {
+          setPendencias((atual) => (atual.length === 0 && lista.length === 0 ? atual : lista));
+        }
       });
     };
     recarregar();
+    if (typeof window === "undefined") return undefined;
     const evento = getOfflineSyncEventName();
     window.addEventListener(evento, recarregar);
     window.addEventListener("online", recarregar);
@@ -81,7 +84,7 @@ export function useCadastroInfiniteList({
       window.removeEventListener(evento, recarregar);
       window.removeEventListener("online", recarregar);
     };
-  }, [offlineAtivo, offlineEmpresaId, dataUpdatedAt]);
+  }, [offlineAtivo, offlineEntity, offlineEmpresaId, dataUpdatedAt]);
 
   const flat = useMemo(
     () => (query.data?.pages ?? []).flatMap((p) => p.items ?? []),
