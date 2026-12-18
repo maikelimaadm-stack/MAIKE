@@ -30,8 +30,8 @@ export const MODELO = 'claude-opus-5-5';
 export const MAX_ITERACOES = 8;
 // D-PROD-611: com raciocínio maior, o pensamento conta no max_tokens; 4000 cortava pedidos de lançamento.
 const MAX_TOKENS = 12000;
-/** Teto do resultado de cada ferramenta mandado à IA (D-PROD-587: 60.000 → 30.000 caracteres). */
-export const MAX_RESULTADO_CHARS_PADRAO = 30000;
+/** Teto do resultado de cada ferramenta mandado à IA (D-PROD-587: 60.000 → 30.000; D-PROD-617: 15.000 caracteres). */
+export const MAX_RESULTADO_CHARS_PADRAO = 15000;
 
 /** Modelo em uso: `ASSISTENTE_MODELO` no ambiente, senão o padrão. */
 export const modeloEmUso = () => {
@@ -91,27 +91,80 @@ export const FERRAMENTAS = Object.freeze([...DEFINICOES_FERRAMENTAS, ...DEFINICO
 
 const PRAZO_TOTAL_MS = 50_000;
 
-/** Pedido que grava algo (lançar, mover, mudar, cadastrar, desfazer…): pede raciocínio maior. */
+/** Pedido que grava algo (lançar, mover, mudar, cadastrar, desfazer…). */
 const PEDIDO_DE_ACAO =
   /\b(lan[cç]\w*|transfer\w*|mov[ae]\w*|mud[aeo]\w*|apart\w*|exclu\w*|apag\w*|cancel\w*|desfa[cçz]\w*|desfe\w*|estorn\w*|cadastr\w*|registr\w*|pes[aeo]\w*|pesagem|abat\w*|morr\w*|morte|nasc\w*|baix\w*|confirm\w*|entrada|sa[ií]da|ajust\w*|corrig\w*|volt[ae]\w*|leva\w*|passa\w*|separ\w*|junt\w*|divid\w*|compr\w*|vend\w*|pag\w*|receb\w*|abastec\w*|automa\w*|avis[ae]\w*)\b/i;
 
+/** Pedido de vários passos ou que desfaz algo: o único que pede raciocínio alto (D-PROD-617). */
+const PEDIDO_COMPLEXO =
+  /\b(apart\w*|curral|desfa[cçz]\w*|desfe\w*|estorn\w*|exclu\w*|apag\w*|corrig\w*|refa[zç]\w*|errad\w*|separ\w*|divid\w*|junt\w*|redistribu\w*|reorganiz\w*|planej\w*)\b/i;
+
+/** Verbo de ordem: com ele, uma frase que começa por pergunta ainda é lançamento ("quanto lança de sal?" não; "lança 2 sacos" sim). */
+const ORDEM =
+  /\b(lan[cç]a|lance|transfer[ea]|mov[ae]|mud[ae]|cadastr[ae]|registr[ae]|pes[ae]|abat[ae]|baix[ae]|confirm[ae]|pag[ae]|receb[ae]|abastec[ae]|cri[ae]|leva|passa|tira|coloca|bota|exclu[ai]|apag[ae]|cancel[ae]|desfa[zç]a?|estorn[ae]|corrij[ae]|corrig[ae]|separ[ae]|divid[ae]|junt[ae]|apart[ae])\b/i;
+
+/** Começo de pergunta: consulta, salvo se vier verbo de ordem. */
+const COMECO_DE_PERGUNTA =
+  /^\s*(quant[oa]s?|qua(l|is)|como|onde|quando|por\s*que|porque|o\s+que|que|tem|existe|me\s+(mostra|diz|fala)|mostra|mostre|lista|liste|ver|veja|traz|tr[aá]z|resum\w*|situa[cç][aã]o)\b/i;
+
+/** Conta ou análise: consulta que pensa em nível médio. */
+const ANALISE = /\b(calcul\w*|m[eé]dia|compar\w*|ganho|gmd|lota[cç][aã]o|ua\/ha|proje[cç]\w*|previs\w*|tend[eê]ncia|por\s*que|porque|evolu\w*|rendimento|custo\s+por|margem|analis\w*|an[aá]lise)\b/i;
+
+/** Só cumprimento ou chamada (resumo do dia). */
+const CONVERSA = /^\s*(oi+|ol[aá]|e\s*a[ií]|opa|bom\s+dia|boa\s+tarde|boa\s+noite|mak|resumo( do dia)?|como\s+est[aá]\s+a\s+fazenda|tudo\s+bem|obrigad[oa]|valeu|ok|beleza)[\s!.?,]*$/i;
+
+/** Resposta curta a uma pergunta do assistente ("20 de cada", "sim", "o pasto 3"): segue o pedido anterior. */
+const RESPOSTA_CURTA = (t) => String(t ?? '').trim().split(/\s+/).filter(Boolean).length <= 6;
+
 /**
- * D-PROD-611 — quanto o modelo pensa em cada chamada. Antes era sempre `low` (rapidez) e o chat
- * entendia errado os pedidos de lançamento. Agora: `high` quando o pedido (ou a última fala da pessoa
- * no histórico) é de ação; `medium` nas consultas; perto do fim do prazo cai para `low`, para a
- * resposta caber nos 60 s da função.
+ * D-PROD-617 — tipo do pedido, decidido no servidor sem IA (instantâneo).
+ * conversa: cumprimento/resumo; consulta: pergunta sobre dados; analise: conta ou comparação;
+ * lancamento: um lançamento ou cadastro; complexo: vários passos, apartação, desfazer ou corrigir.
+ * @param {{ pergunta?: string, historico?: Array<{ papel?: string, texto?: string }> }} entrada
+ * @returns {'conversa' | 'consulta' | 'analise' | 'lancamento' | 'complexo'}
+ */
+export const tipoDoPedido = (entrada) => {
+  const pergunta = String(entrada?.pergunta ?? '').trim();
+  const tipoDe = (/** @type {string} */ t) => {
+    if (!t) return 'consulta';
+    if (CONVERSA.test(t)) return 'conversa';
+    const pareceConsulta = COMECO_DE_PERGUNTA.test(t) && !ORDEM.test(t);
+    if (!pareceConsulta && PEDIDO_COMPLEXO.test(t)) return 'complexo';
+    if (!pareceConsulta && PEDIDO_DE_ACAO.test(t)) {
+      // Dois ou mais destinos ou muitas quantidades na mesma ordem: vários cartões.
+      const pastos = (t.match(/\bpastos?\b|\bpiquete\w*|\brepasse\w*/gi) ?? []).length;
+      const numeros = (t.match(/\d+/g) ?? []).length;
+      return pastos >= 3 || numeros >= 4 ? 'complexo' : 'lancamento';
+    }
+    return ANALISE.test(t) ? 'analise' : 'consulta';
+  };
+  const atual = tipoDe(pergunta);
+  if (atual === 'conversa' || !RESPOSTA_CURTA(pergunta) || atual === 'complexo' || atual === 'lancamento') return atual;
+  // Resposta curta: herda o tipo da última fala da pessoa, se aquela era de ação.
+  const ultimaDaPessoa = [...(entrada?.historico ?? [])].reverse().find((h) => h?.papel !== 'assistente')?.texto ?? '';
+  const anterior = tipoDe(String(ultimaDaPessoa).trim());
+  return anterior === 'complexo' || anterior === 'lancamento' ? anterior : atual;
+};
+
+/** Raciocínio de cada tipo (D-PROD-617): alto só no que tem vários passos. */
+export const ESFORCO_DO_TIPO = Object.freeze({ conversa: 'low', consulta: 'low', analise: 'medium', lancamento: 'medium', complexo: 'high' });
+
+/**
+ * D-PROD-611/617 — quanto o modelo pensa em cada chamada, pelo tipo do pedido (`tipoDoPedido`).
+ * Perto do fim do prazo cai um degrau, para a resposta caber nos 60 s da função.
  * @param {{ pergunta?: string, historico?: Array<{ papel?: string, texto?: string }> }} entrada
  * @param {number} restanteMs
  * @returns {'low' | 'medium' | 'high'}
  */
 export const esforcoDoPedido = (entrada, restanteMs = PRAZO_TOTAL_MS) => {
   if (restanteMs < 15_000) return 'low';
-  const ultimaDaPessoa = [...(entrada?.historico ?? [])].reverse().find((h) => h?.papel !== 'assistente')?.texto ?? '';
-  const acao = PEDIDO_DE_ACAO.test(String(entrada?.pergunta ?? '')) || PEDIDO_DE_ACAO.test(String(ultimaDaPessoa));
-  if (!acao) return 'medium';
-  return restanteMs < 25_000 ? 'medium' : 'high';
+  const esforco = ESFORCO_DO_TIPO[tipoDoPedido(entrada)];
+  return esforco === 'high' && restanteMs < 25_000 ? 'medium' : esforco;
 };
 const PRAZO_MINIMO_CHAMADA_MS = 5_000;
+
+/** Ferramentas que geram cartão ou filtro: rodam uma por vez, na ordem que a IA pediu (o ensaio de cada cartão conta os anteriores). */
+const EM_ORDEM = new Set(['aplicar_filtro_tela', 'preparar_lancamento']);
 
 const naoConfigurado = () =>
   new AppError('ASSISTENTE_NAO_CONFIGURADO', 'o assistente não está configurado neste servidor (falta a chave da API)');
@@ -175,6 +228,10 @@ const comoTexto = (valor) => {
  */
 export const perguntar = async (contexto, entrada, opcoes = {}) => {
   exigirAuthContext(contexto?.auth);
+  // D-PROD-617: tempo de cada etapa, gravado junto do uso (só números).
+  const inicio = Date.now();
+  const tipo = tipoDoPedido(entrada);
+  const tempos = { tipo, esforco: ESFORCO_DO_TIPO[tipo], ms_preparo: 0, ms_ia: 0, ms_ferramentas: 0, ms_total: 0 };
   const base = await criarExecutor(contexto, entrada.empresa_id);
   // D-PROD-589: ferramentas do catálogo do sistema ao lado das do pasto e do rebanho.
   const doCatalogo = criarExecutorCatalogo(contexto, entrada.empresa_id, opcoes.chamarRota);
@@ -191,28 +248,29 @@ export const perguntar = async (contexto, entrada, opcoes = {}) => {
     },
   };
   const cliente = criarCliente();
-  await conferirLimites(contexto);
-  // D-PROD-592: as anotações da própria pessoa vão como dados. Sem elas, o assistente responde igual.
-  const memorias = await memoriasParaPergunta(contexto.auth).catch(() => []);
-  // D-PROD-604: o que a tela mostrava (pista, nunca fato; outra empresa ou antigo é descartado) e os trechos do
-  // conhecimento do produto que a pergunta pede, já no recorte da pessoa. Nada disso é gravado.
+  // D-PROD-604: o que a tela mostrava (pista, nunca fato; outra empresa ou antigo é descartado). Nada disso é gravado.
   const visto = validarContexto(entrada.contexto, { empresaId: entrada.empresa_id });
   const contextoTela = visto.valido ? visto.contexto : null;
-  const conhecimento = await doCatalogo
-    .conhecimentoDaPergunta({ pergunta: entrada.pergunta, tela: contextoTela?.tela ?? entrada.tela ?? null })
-    .catch(() => '');
+  // D-PROD-617: limites, anotações (D-PROD-592) e conhecimento do produto (D-PROD-604) buscados juntos.
+  const [, memorias, conhecimento] = await Promise.all([
+    conferirLimites(contexto),
+    memoriasParaPergunta(contexto.auth).catch(() => []),
+    doCatalogo.conhecimentoDaPergunta({ pergunta: entrada.pergunta, tela: contextoTela?.tela ?? entrada.tela ?? null }).catch(() => ''),
+  ]);
+  tempos.ms_preparo = Date.now() - inicio;
 
   const uso = usoVazio();
   let desfecho = 'erro';
   try {
     // Só leitura: a pergunta e o histórico seguem para o laço, nunca para o Prisma.
-    const pedido = Object.assign({}, entrada, { memorias, blocos: `${blocoDeContexto(contextoTela)}${conhecimento}` });
+    const pedido = Object.assign({}, entrada, { memorias, tempos, blocos: `${blocoDeContexto(contextoTela)}${conhecimento}` });
     const resultado = await laco(pedido, opcoes, executor, cliente, uso);
     desfecho = resultado.recusada ? 'recusada' : 'respondida';
     return resultado;
   } finally {
     // Só pergunta que chegou a ser cobrada (pelo menos uma resposta da API) conta no uso.
-    if (uso.chamadas > 0) await registrarUso(/** @type {any} */ (contexto), uso, { empresa_id: entrada.empresa_id, desfecho });
+    tempos.ms_total = Date.now() - inicio;
+    if (uso.chamadas > 0) await registrarUso(/** @type {any} */ (contexto), uso, { empresa_id: entrada.empresa_id, desfecho, tempos });
   }
 };
 
@@ -249,6 +307,7 @@ const laco = async (entrada, opcoes, executor, cliente, uso) => {
     const restante = prazo - Date.now();
     if (restante < PRAZO_MINIMO_CHAMADA_MS) break;
     let resposta;
+    const inicioChamada = Date.now();
     try {
       const params = {
         model: modeloEmUso(),
@@ -274,6 +333,7 @@ const laco = async (entrada, opcoes, executor, cliente, uso) => {
       throw new AppError('ASSISTENTE_INDISPONIVEL', 'o assistente não respondeu agora; tente de novo em instantes', { cause: erro });
     }
     somarUso(uso, resposta);
+    if (entrada.tempos) entrada.tempos.ms_ia += Date.now() - inicioChamada;
 
     if (resposta.stop_reason === 'refusal') {
       return { resposta: 'Não consigo responder essa pergunta. Tente perguntar de outro jeito, sobre os pastos, o rebanho ou o cocho.', ferramentas: usadas, recusada: true, acoes };
@@ -289,27 +349,47 @@ const laco = async (entrada, opcoes, executor, cliente, uso) => {
     }
 
     mensagens.push({ role: 'assistant', content: resposta.content });
-    const resultados = [];
     for (const pedido of pedidos) {
       usadas.push(pedido.name);
       opcoes.aoFerramenta?.(pedido.name);
-      try {
-        let dados = await executor.executar(pedido.name, pedido.input);
-        if (['aplicar_filtro_tela', 'preparar_lancamento'].includes(pedido.name) && dados && typeof dados === 'object' && dados.acao) {
-          acoes.push(dados.acao);
-          opcoes.aoAcao?.(dados.acao);
-          // O vale do cartão é para o navegador; a IA não precisa dele.
-          if (pedido.name === 'preparar_lancamento') {
-            dados = { ...dados };
-            delete dados.acao;
-          }
-        }
-        resultados.push({ type: 'tool_result', tool_use_id: pedido.id, content: comoTexto(dados) });
-      } catch (erro) {
-        const mensagem = erro instanceof AppError ? erro.message : 'falha ao ler os dados';
-        resultados.push({ type: 'tool_result', tool_use_id: pedido.id, content: mensagem, is_error: true });
-      }
     }
+    // D-PROD-617: consultas da mesma volta rodam juntas; o que gera cartão ou filtro segue na ordem pedida.
+    const inicioFerramentas = Date.now();
+    /** @param {any} pedido */
+    const rodar = async (pedido) => {
+      try {
+        return { ok: true, dados: await executor.executar(pedido.name, pedido.input) };
+      } catch (erro) {
+        return { ok: false, mensagem: erro instanceof AppError ? erro.message : 'falha ao ler os dados' };
+      }
+    };
+    const saidas = new Array(pedidos.length);
+    await Promise.all(pedidos.map(async (pedido, i) => {
+      if (!EM_ORDEM.has(pedido.name)) saidas[i] = await rodar(pedido);
+    }));
+    for (let i = 0; i < pedidos.length; i += 1) {
+      if (EM_ORDEM.has(pedidos[i].name)) saidas[i] = await rodar(pedidos[i]);
+    }
+    if (entrada.tempos) entrada.tempos.ms_ferramentas += Date.now() - inicioFerramentas;
+    const resultados = [];
+    pedidos.forEach((pedido, i) => {
+      const saida = saidas[i];
+      if (!saida.ok) {
+        resultados.push({ type: 'tool_result', tool_use_id: pedido.id, content: saida.mensagem, is_error: true });
+        return;
+      }
+      let dados = saida.dados;
+      if (EM_ORDEM.has(pedido.name) && dados && typeof dados === 'object' && dados.acao) {
+        acoes.push(dados.acao);
+        opcoes.aoAcao?.(dados.acao);
+        // O vale do cartão é para o navegador; a IA não precisa dele.
+        if (pedido.name === 'preparar_lancamento') {
+          dados = { ...dados };
+          delete dados.acao;
+        }
+      }
+      resultados.push({ type: 'tool_result', tool_use_id: pedido.id, content: comoTexto(dados) });
+    });
     mensagens.push({ role: 'user', content: resultados });
   }
   return { resposta: 'A pergunta ficou grande demais para responder de uma vez. Tente dividir em perguntas menores.', ferramentas: usadas, recusada: false, acoes };

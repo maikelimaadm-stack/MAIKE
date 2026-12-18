@@ -15619,4 +15619,20 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R13/R14/R15/R16/R17:** sem nome de outro aplicativo; a mesma tela vale no site, no Android e no iPhone (não há tela nativa própria para este campo); no app do iPhone aparece com um build novo.
 - **Testes:** `lancarAtividadeMaquinasDoServico` troca o caso "é obrigatório" por "é opcional". Nenhum teste apagado ou pulado.
 
-<!-- Próxima decisão: D-PROD-617 -->
+## D-PROD-617 — MAK IA: raciocínio pelo tipo do pedido, consultas em paralelo e tempo por etapa
+
+**Data:** 2026-12-18 · **Tipo:** só servidor, sem migração e sem rota nova · **Base:** D-PROD-611
+
+> **Numeração:** a `main` (`511b17d`) indica `Próxima decisão: D-PROD-617`, que é esta. O marcador passa a D-PROD-618.
+
+- **Contexto:** o dono achou o MAK IA lento. Nos últimos 7 dias (`AuditLog`, `assistente.uso`): 53 perguntas, 2,6 chamadas à API por pergunta (até 5), 12 com 4 ou mais rodadas. A D-PROD-611 ligava raciocínio alto por palavra-chave ampla, as ferramentas de leitura rodavam uma por vez e cada resultado podia ter até 30 mil caracteres. Ele pediu raciocínio por assunto: baixo para conversa e consulta, médio e alto para o resto.
+- **Decisão:**
+  1. `tipoDoPedido` classifica a pergunta em `conversa`, `consulta`, `analise`, `lancamento` ou `complexo`, e `ESFORCO_DO_TIPO` dá o raciocínio: baixo, baixo, médio, médio e alto. Resposta curta herda o tipo da última mensagem quando ela era lançamento ou complexo. Lançamento com três ou mais pastos ou quatro ou mais números vira complexo. Com menos de 25 s restantes o alto cai para médio; com menos de 15 s, tudo cai para baixo.
+  2. As ferramentas de leitura de uma mesma rodada rodam em paralelo. `aplicar_filtro_tela` e `preparar_lancamento` continuam uma por vez e na ordem pedida, e só elas geram ações. Os resultados voltam à API na ordem original.
+  3. Resultado de ferramenta cai de 30 mil para 15 mil caracteres.
+  4. Limites, memórias e conhecimento da pergunta são buscados ao mesmo tempo, antes da primeira chamada.
+  5. O registro de uso guarda `tipo`, `esforco`, `ms_preparo`, `ms_ia`, `ms_ferramentas` e `ms_total`, para medir o ganho.
+- **R13/R14/R15:** sem nome de outro aplicativo; só servidor, vale igual no site, no Android e no iPhone sem build novo.
+- **Testes:** `assistenteLeitura` passa a esperar raciocínio baixo na consulta e médio na transferência simples; apartação continua alta. Nenhum teste apagado ou pulado.
+
+<!-- Próxima decisão: D-PROD-618 -->

@@ -139,7 +139,7 @@ export const conferirLimites = async (contexto) => {
  * Grava o uso de UMA pergunta. Só números; o texto nunca entra.
  * @param {{auth: any, requestId: string}} contexto
  * @param {ReturnType<typeof usoVazio>} uso
- * @param {{empresa_id: string, desfecho: string}} info
+ * @param {{empresa_id: string, desfecho: string, tempos?: { tipo: string, esforco: string, ms_preparo: number, ms_ia: number, ms_ferramentas: number, ms_total: number }}} info
  */
 export const registrarUso = async (contexto, uso, info) => {
   await registrarEvento(contexto, {
@@ -156,6 +156,8 @@ export const registrarUso = async (contexto, uso, info) => {
       cache_escrita: uso.cache_escrita,
       custo_usd: Math.round(uso.custo_usd * 1_000_000) / 1_000_000,
       modelos: uso.modelos,
+      // D-PROD-617: tipo do pedido, raciocínio usado e tempo de cada etapa (ms).
+      ...(info.tempos ? { tipo: info.tempos.tipo, esforco: info.tempos.esforco, ms_preparo: info.tempos.ms_preparo, ms_ia: info.tempos.ms_ia, ms_ferramentas: info.tempos.ms_ferramentas, ms_total: info.tempos.ms_total } : {}),
     },
   });
 };
