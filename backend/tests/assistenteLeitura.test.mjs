@@ -115,7 +115,7 @@ const tenantComPasto = async (nomePasto) => {
 
 describe('assistente só de leitura (D-PROD-230)', () => {
   test('as ferramentas são um conjunto fechado e só de leitura', () => {
-    assert.deepEqual([...NOMES_FERRAMENTAS].sort(), ['aplicar_filtro_tela', 'calcular', 'leituras_cocho_recentes', 'listar_pastos', 'medicoes_do_pasto', 'rebanho_por_pasto', 'resumo_agrupado', 'resumo_rebanho']);
+    assert.deepEqual([...NOMES_FERRAMENTAS].sort(), ['achar_por_nome', 'aplicar_filtro_tela', 'calcular', 'leituras_cocho_recentes', 'listar_pastos', 'medicoes_do_pasto', 'rebanho_por_pasto', 'resumo_agrupado', 'resumo_rebanho']);
     for (const nome of NOMES_FERRAMENTAS) assert.doesNotMatch(nome, /criar|gravar|excluir|alterar|atualizar|mover|lancar|sql/i);
   });
 
@@ -448,6 +448,19 @@ describe('assistente só de leitura (D-PROD-230)', () => {
     assert.deepEqual(res.slice(0, 5).map((x) => x.resultado), [7, 293.333333, 60.6, 0.858757, 1]);
     for (const x of res.slice(5)) assert.ok(x.erro && x.resultado === undefined, JSON.stringify(x));
     assert.equal(resultadoBruto(pedidos[2]).is_error, true);
+  });
+
+  test('D-PROD-619: achar_por_nome acha o pasto falado errado só no próprio tenant', async () => {
+    const a = await tenantComPasto('Invernada do Córrego');
+    const b = await tenantComPasto('Invernada do Córrego');
+    const pedidos = roteiro([usar('achar_por_nome', { nome: 'invernada do corego', tipos: ['pasto'] }), usar('achar_por_nome', { nome: 'pasto que não existe xyz', tipos: ['pasto', 'categoria'] }), final('ok')]);
+    const r = await req('POST', '/assistente/perguntar', a.token, { empresa_id: a.empresa.id, pergunta: 'quantos animais tem na invernada do corego?' });
+    assert.equal(r.statusCode, 200, r.body);
+    const achou = resultadoDe(pedidos[1]);
+    assert.deepEqual(achou.achados.pasto.map((x) => x.id), [a.pasto.id]);
+    assert.ok(achou.achados.pasto[0].nota >= 0.9);
+    assert.doesNotMatch(JSON.stringify(pedidos), new RegExp(b.pasto.id));
+    assert.equal(resultadoDe(pedidos[2]).nada, true);
   });
 
   test('o prompt manda usar calcular e os filtros em vez de conta de cabeça', () => {
