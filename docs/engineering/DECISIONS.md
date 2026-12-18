@@ -15730,4 +15730,23 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R13/R14/R15:** sem nome de outro aplicativo; o servidor vale igual no site, no Android e no iPhone; no cliente, só comportamento, sem mudança visual e sem build novo.
 - **Testes:** `assistenteConversa` (unidade: corte em 20 falas e 4.000 caracteres, entradas inválidas fora, quais cartões ficam, vale vencido, de outra fazenda ou adulterado fora, cartão confirmado vira lançado e nota no histórico, histórico de 10, sem a tabela nada quebra); `premerge-migrate` B82a–c e listas e contagens das migrações (116 pastas, 127 tabelas); `preflight-schema` exige `ConversaAssistente.mensagens`; smoke do chat (conversa guardada ao abrir, falha ignorada, fazenda trocada descarta). Nenhum teste apagado.
 
-<!-- Próxima decisão: D-PROD-624 -->
+## D-PROD-624 — MAK IA: OpenAI como provedor principal, P0 (linha de base) e P1 (caminho de texto isolado, desligado)
+
+**Data:** 2026-12-18 · **Tipo:** servidor, sem migração, sem mudança visual, tudo desligado por padrão · **Base:** D-PROD-587, D-PROD-617, D-PROD-623
+
+> **Numeração:** a `main` indica `Próxima decisão: D-PROD-624`, que é esta. O marcador passa a D-PROD-625. Conferir de novo antes do merge (regra A5).
+
+- **Contexto:** o proprietário trouxe o pacote de documentação do MAK IA (referência b675d12) e pediu a OpenAI como fornecedora principal, aproveitando a estrutura atual, sem duplicar e sem quebrar o que funciona, começando por P0 e P1. Sem chamadas pagas, sem produção e sem banco de produção sem o GO dele.
+- **P0:** as 42 falas do pacote rodam nas funções reais (`tipoDoPedido`, `instrucoesDoPedido`) com o mesmo resultado observado no pacote (42/42), na `main` atual. A rota é observação, não intenção: 14 falas que não gravam nada (consulta, simulação, orientação, política, relato, automação, cancelar prévia, proibição) caem na rota de lançamento ou complexo — é a entrada do P3 (classificador com negação). Inventário, fronteiras e diagrama em `docs/engineering/MAK-IA-OPENAI-P0-P1-REPORT.md`.
+- **Decisão (P1):**
+  1. `provedores/registro.js`: um provedor por pergunta. `MAK_IA_PROVIDER` vazio = legado (sem mudança nenhuma); `openai` só com `MAK_IA_OPENAI_ENABLED=true`; `desligado` ou valor desconhecido = chat responde não configurado (falha fechada). Nunca os dois provedores na mesma pergunta e nunca troca automática quando um falha.
+  2. `provedores/openaiResponses.js`: Responses API em fluxo, `store: false`, host fixo (`baseURL` explícito: `OPENAI_BASE_URL` é ignorada), `maxRetries: 0`, cancelamento pelo mesmo sinal do SSE, teto de saída de 1.200 tokens, nenhuma ferramenta enviada; pedido de função que chegue é bloqueado e nunca roda. O primeiro evento final vence; fluxo sem evento final é falha (nunca resposta parcial como inteira). 401 vira `ASSISTENTE_NAO_CONFIGURADO`; o resto, `ASSISTENTE_INDISPONIVEL`. Recusa é um desfecho próprio.
+  3. `perguntar`: o caminho OpenAI só conversa. Mantém a conferência da fazenda do tenant, os limites (D-PROD-587), a conversa guardada (D-PROD-623) e o registro de uso só com números; deixa de fora resumo, anotações, conhecimento e ferramentas (dados privados só entram no P2, com leitura autorizada). Vai à IA só a data, sem nome da pessoa nem da fazenda. Nunca cria o cliente da Anthropic: o caminho não precisa de `ANTHROPIC_API_KEY`.
+  4. Custo: `somarUsoOpenAI` com `comum = input − cached` e preço confirmado (`MAK_IA_TEXT_PRICE` ou a tabela versionada, vazia hoje). Sem preço, sem modelo válido ou sem chave, a chamada nem sai (`ASSISTENTE_NAO_CONFIGURADO`). Métrica impossível marca `pendencia`; falha sem uso de volta conta estimativa por cima marcada `incerta`; o uso grava `provedor: "openai"`.
+  5. Dependência `openai` 6.49.0 exata (a 7.x pede Node 22; o repositório é Node 20.19). Só no servidor: o gate `openaiSoNoServidor` impede import ou chave no app.
+- **Sem mudança:** rotas, formato da resposta (`{resposta, ferramentas, recusada, acoes}`), eventos do SSE e app (web, Android e iPhone iguais, sem build). Sem migração.
+- **R13/R14/R15:** sem nome de outro aplicativo; servidor vale igual nas três plataformas; nada visual.
+- **Reversão:** deixar `MAK_IA_PROVIDER` vazio (ou apagar) e o legado volta a responder; reverter o commit remove o caminho inteiro.
+- **Testes:** `assistenteOpenAI` (16: flags, sem chave da Anthropic, sem tráfego externo, falta de chave/modelo/preço sem rede, pedido só texto sem dados da fazenda, voz, recusa, função bloqueada, incompleta, 401/429/500/falha no meio/sem evento final, cancelamento, SSE com acento partido e um só evento final, cliente real com chave falsa só no host fixo); `assistenteRoteamento42` (42 falas e a lacuna de 14 do P3); gate `openaiSoNoServidor`. Nenhum teste apagado.
+
+<!-- Próxima decisão: D-PROD-625 -->

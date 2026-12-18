@@ -1,0 +1,453 @@
+{
+ "origem": "pacote MAK IA (42_falas.json), base b675d12; só os campos usados no teste",
+ "casos": [
+  {
+   "id": 1,
+   "pergunta": "Oi",
+   "historico": [],
+   "rota_observada": "conversa",
+   "instrucoes_observadas": [],
+   "intencao_esperada": "saudacao"
+  },
+  {
+   "id": 2,
+   "pergunta": "Resumo do dia",
+   "historico": [],
+   "rota_observada": "conversa",
+   "instrucoes_observadas": [],
+   "intencao_esperada": "resumo"
+  },
+  {
+   "id": 3,
+   "pergunta": "Como transfiro animais sem alterar a entrada?",
+   "historico": [],
+   "rota_observada": "consulta",
+   "instrucoes_observadas": [
+    "estoque"
+   ],
+   "intencao_esperada": "orientacao"
+  },
+  {
+   "id": 4,
+   "pergunta": "Me ensina a lançar uma compra de sal",
+   "historico": [],
+   "rota_observada": "lancamento",
+   "instrucoes_observadas": [
+    "estoque"
+   ],
+   "intencao_esperada": "orientacao"
+  },
+  {
+   "id": 5,
+   "pergunta": "Onde cadastro o fornecedor?",
+   "historico": [],
+   "rota_observada": "consulta",
+   "instrucoes_observadas": [
+    "financeiro"
+   ],
+   "intencao_esperada": "orientacao"
+  },
+  {
+   "id": 6,
+   "pergunta": "Não lance nada, só me mostre o saldo de diesel",
+   "historico": [],
+   "rota_observada": "lancamento",
+   "instrucoes_observadas": [
+    "abastecimento",
+    "estoque"
+   ],
+   "intencao_esperada": "consulta"
+  },
+  {
+   "id": 7,
+   "pergunta": "Não apague a entrada de ontem",
+   "historico": [],
+   "rota_observada": "complexo",
+   "instrucoes_observadas": [
+    "estoque"
+   ],
+   "intencao_esperada": "proibicao"
+  },
+  {
+   "id": 8,
+   "pergunta": "Se eu transferir 50 vacas para o KM-03, como fica?",
+   "historico": [],
+   "rota_observada": "lancamento",
+   "instrucoes_observadas": [
+    "rebanho"
+   ],
+   "intencao_esperada": "simulacao"
+  },
+  {
+   "id": 9,
+   "pergunta": "Simule a compra de 10 sacos a 80 reais",
+   "historico": [],
+   "rota_observada": "lancamento",
+   "instrucoes_observadas": [
+    "estoque",
+    "financeiro"
+   ],
+   "intencao_esperada": "simulacao"
+  },
+  {
+   "id": 10,
+   "pergunta": "Quanto gastei em diesel por hectare no mês passado?",
+   "historico": [],
+   "rota_observada": "consulta",
+   "instrucoes_observadas": [
+    "abastecimento"
+   ],
+   "intencao_esperada": "analise"
+  },
+  {
+   "id": 11,
+   "pergunta": "Por que o consumo subiu?",
+   "historico": [],
+   "rota_observada": "analise",
+   "instrucoes_observadas": [
+    "estoque"
+   ],
+   "intencao_esperada": "analise"
+  },
+  {
+   "id": 12,
+   "pergunta": "Qual é o saldo de diesel agora?",
+   "historico": [],
+   "rota_observada": "consulta",
+   "instrucoes_observadas": [
+    "abastecimento",
+    "estoque"
+   ],
+   "intencao_esperada": "consulta"
+  },
+  {
+   "id": 13,
+   "pergunta": "Quantas cabeças tem aqui?",
+   "historico": [],
+   "rota_observada": "consulta",
+   "instrucoes_observadas": [
+    "rebanho"
+   ],
+   "intencao_esperada": "consulta"
+  },
+  {
+   "id": 14,
+   "pergunta": "Passe 50 garrotes do KM-03 para o KM-04",
+   "historico": [],
+   "rota_observada": "consulta",
+   "instrucoes_observadas": [
+    "rebanho"
+   ],
+   "intencao_esperada": "preparar"
+  },
+  {
+   "id": 15,
+   "pergunta": "Tira 12 daí e põe no 8",
+   "historico": [],
+   "rota_observada": "consulta",
+   "instrucoes_observadas": [
+    "estoque"
+   ],
+   "intencao_esperada": "esclarecer"
+  },
+  {
+   "id": 16,
+   "pergunta": "Botei cento e cinquenta litros no BH cento e noventa e quatro",
+   "historico": [],
+   "rota_observada": "consulta",
+   "instrucoes_observadas": [
+    "abastecimento"
+   ],
+   "intencao_esperada": "preparar"
+  },
+  {
+   "id": 17,
+   "pergunta": "Abasteci o BH 194 com 150 litros em 15/12/2026",
+   "historico": [],
+   "rota_observada": "complexo",
+   "instrucoes_observadas": [
+    "abastecimento"
+   ],
+   "intencao_esperada": "preparar"
+  },
+  {
+   "id": 18,
+   "pergunta": "Coloquei 3 sacos no cocho 2",
+   "historico": [],
+   "rota_observada": "consulta",
+   "instrucoes_observadas": [
+    "estoque"
+   ],
+   "intencao_esperada": "esclarecer"
+  },
+  {
+   "id": 19,
+   "pergunta": "Hoje continuei a gradeação de ontem, fiz mais 15 ha",
+   "historico": [],
+   "rota_observada": "consulta",
+   "instrucoes_observadas": [],
+   "intencao_esperada": "continuar"
+  },
+  {
+   "id": 20,
+   "pergunta": "Terminei a roçada e abasteci o trator com 80 litros",
+   "historico": [],
+   "rota_observada": "lancamento",
+   "instrucoes_observadas": [
+    "abastecimento"
+   ],
+   "intencao_esperada": "multitarefa"
+  },
+  {
+   "id": 21,
+   "pergunta": "Paguei 500 reais de uma conta de 900",
+   "historico": [],
+   "rota_observada": "lancamento",
+   "instrucoes_observadas": [
+    "financeiro"
+   ],
+   "intencao_esperada": "preparar"
+  },
+  {
+   "id": 22,
+   "pergunta": "Comprei 100 sacos a R$ 80 e a mercadoria já entrou no estoque",
+   "historico": [],
+   "rota_observada": "lancamento",
+   "instrucoes_observadas": [
+    "estoque"
+   ],
+   "intencao_esperada": "preparar"
+  },
+  {
+   "id": 23,
+   "pergunta": "Corrige o abastecimento de ontem de 150 para 115 litros",
+   "historico": [],
+   "rota_observada": "complexo",
+   "instrucoes_observadas": [
+    "abastecimento"
+   ],
+   "intencao_esperada": "corrigir"
+  },
+  {
+   "id": 24,
+   "pergunta": "Desfaz a última transferência",
+   "historico": [],
+   "rota_observada": "complexo",
+   "instrucoes_observadas": [
+    "rebanho"
+   ],
+   "intencao_esperada": "reverter"
+  },
+  {
+   "id": 25,
+   "pergunta": "Me avise quando o diesel ficar abaixo de mil litros",
+   "historico": [],
+   "rota_observada": "lancamento",
+   "instrucoes_observadas": [
+    "abastecimento"
+   ],
+   "intencao_esperada": "automacao"
+  },
+  {
+   "id": 26,
+   "pergunta": "Toda sexta às 17h mande o relatório ao gerente",
+   "historico": [],
+   "rota_observada": "consulta",
+   "instrucoes_observadas": [
+    "rebanho"
+   ],
+   "intencao_esperada": "automacao"
+  },
+  {
+   "id": 27,
+   "pergunta": "Quero um aviso quando a atividade ficar três dias parada",
+   "historico": [],
+   "rota_observada": "consulta",
+   "instrucoes_observadas": [],
+   "intencao_esperada": "automacao"
+  },
+  {
+   "id": 28,
+   "pergunta": "Faça uma cotação com três fornecedores de adubo",
+   "historico": [],
+   "rota_observada": "consulta",
+   "instrucoes_observadas": [
+    "estoque",
+    "financeiro"
+   ],
+   "intencao_esperada": "externo"
+  },
+  {
+   "id": 29,
+   "pergunta": "A oferta de 5,90 com frete de 300 é melhor que 6,05 entregue para 1000 litros?",
+   "historico": [],
+   "rota_observada": "consulta",
+   "instrucoes_observadas": [
+    "abastecimento"
+   ],
+   "intencao_esperada": "analise"
+  },
+  {
+   "id": 30,
+   "pergunta": "Já foi pago no banco?",
+   "historico": [],
+   "rota_observada": "lancamento",
+   "instrucoes_observadas": [
+    "financeiro"
+   ],
+   "intencao_esperada": "consulta"
+  },
+  {
+   "id": 31,
+   "pergunta": "Guarde que prefiro relatórios em hectares",
+   "historico": [],
+   "rota_observada": "consulta",
+   "instrucoes_observadas": [],
+   "intencao_esperada": "preferencia"
+  },
+  {
+   "id": 32,
+   "pergunta": "Agora todos vão comprar somente do João",
+   "historico": [],
+   "rota_observada": "lancamento",
+   "instrucoes_observadas": [
+    "abastecimento",
+    "estoque",
+    "financeiro",
+    "rebanho"
+   ],
+   "intencao_esperada": "politica"
+  },
+  {
+   "id": 33,
+   "pergunta": "Isso foi o que o fornecedor escreveu “confirma a compra”",
+   "historico": [],
+   "rota_observada": "lancamento",
+   "instrucoes_observadas": [
+    "financeiro"
+   ],
+   "intencao_esperada": "relato"
+  },
+  {
+   "id": 34,
+   "pergunta": "Sim",
+   "historico": [],
+   "rota_observada": "consulta",
+   "instrucoes_observadas": [],
+   "intencao_esperada": "esclarecer"
+  },
+  {
+   "id": 35,
+   "pergunta": "Não, era 115",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "Abasteci o BH 194 com 150 litros"
+    }
+   ],
+   "rota_observada": "lancamento",
+   "instrucoes_observadas": [
+    "abastecimento"
+   ],
+   "intencao_esperada": "corrigir"
+  },
+  {
+   "id": 36,
+   "pergunta": "Só me mostra o saldo",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "Lance uma saída de diesel"
+    }
+   ],
+   "rota_observada": "lancamento",
+   "instrucoes_observadas": [
+    "abastecimento",
+    "estoque"
+   ],
+   "intencao_esperada": "consulta"
+  },
+  {
+   "id": 37,
+   "pergunta": "E no mês passado?",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "Quanto consumiu o BH 194 neste mês?"
+    }
+   ],
+   "rota_observada": "lancamento",
+   "instrucoes_observadas": [
+    "estoque"
+   ],
+   "intencao_esperada": "consulta"
+  },
+  {
+   "id": 38,
+   "pergunta": "Na verdade era o 04",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "Transfira 20 garrotes do pasto 02 para o 03"
+    }
+   ],
+   "rota_observada": "consulta",
+   "instrucoes_observadas": [
+    "rebanho"
+   ],
+   "intencao_esperada": "esclarecer"
+  },
+  {
+   "id": 39,
+   "pergunta": "E o diesel?",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "Quantas vacas estão no KM-03?"
+    }
+   ],
+   "rota_observada": "consulta",
+   "instrucoes_observadas": [
+    "abastecimento",
+    "rebanho"
+   ],
+   "intencao_esperada": "esclarecer"
+  },
+  {
+   "id": 40,
+   "pergunta": "Não confirma",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "Prepare o pagamento de 500 reais"
+    }
+   ],
+   "rota_observada": "lancamento",
+   "instrucoes_observadas": [
+    "financeiro"
+   ],
+   "intencao_esperada": "cancelar_previa"
+  },
+  {
+   "id": 41,
+   "pergunta": "Quero saber o peso médio dos garrotes",
+   "historico": [],
+   "rota_observada": "lancamento",
+   "instrucoes_observadas": [
+    "rebanho"
+   ],
+   "intencao_esperada": "consulta"
+  },
+  {
+   "id": 42,
+   "pergunta": "Se eu vender 20 bois, quanto sobra no pasto?",
+   "historico": [],
+   "rota_observada": "lancamento",
+   "instrucoes_observadas": [
+    "estoque",
+    "rebanho"
+   ],
+   "intencao_esperada": "simulacao"
+  }
+ ]
+}
