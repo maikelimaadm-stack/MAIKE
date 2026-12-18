@@ -1,0 +1,1495 @@
+{
+ "revisao": 1,
+ "autor": "independente",
+ "casos": [
+  {
+   "id": "R001",
+   "pergunta": "bom dia mak",
+   "historico": [],
+   "pendente": null,
+   "intencao": "saudacao",
+   "nota": "cumprimento puro"
+  },
+  {
+   "id": "R002",
+   "pergunta": "e ai chefe, tudo certo?",
+   "historico": [],
+   "pendente": null,
+   "intencao": "saudacao",
+   "nota": "cumprimento informal sem pedido"
+  },
+  {
+   "id": "R003",
+   "pergunta": "boa tarde!!",
+   "historico": [],
+   "pendente": null,
+   "intencao": "saudacao",
+   "nota": "cumprimento"
+  },
+  {
+   "id": "R004",
+   "pergunta": "hola mak, buenas noches",
+   "historico": [],
+   "pendente": null,
+   "intencao": "saudacao",
+   "nota": "cumprimento em espanhol"
+  },
+  {
+   "id": "R005",
+   "pergunta": "opa, to na escuta",
+   "historico": [],
+   "pendente": null,
+   "intencao": "saudacao",
+   "nota": "abertura de conversa sem pedido"
+  },
+  {
+   "id": "R006",
+   "pergunta": "me da um panorama de como ta a fazenda hoje",
+   "historico": [],
+   "pendente": null,
+   "intencao": "resumo",
+   "nota": "panorama geral"
+  },
+  {
+   "id": "R007",
+   "pergunta": "o que aconteceu de importante hoje?",
+   "historico": [],
+   "pendente": null,
+   "intencao": "resumo",
+   "nota": "resumo do dia"
+  },
+  {
+   "id": "R008",
+   "pergunta": "é... tipo assim, me fala o resumão do dia",
+   "historico": [],
+   "pendente": null,
+   "intencao": "resumo",
+   "nota": "resumo com ruído de voz"
+  },
+  {
+   "id": "R009",
+   "pergunta": "resumen del dia por favor",
+   "historico": [],
+   "pendente": null,
+   "intencao": "resumo",
+   "nota": "resumo em espanhol"
+  },
+  {
+   "id": "R010",
+   "pergunta": "bom dia, me passa como fechou ontem a fazenda",
+   "historico": [],
+   "pendente": null,
+   "intencao": "resumo",
+   "nota": "cumprimento + pedido de resumo de ontem; o pedido predomina"
+  },
+  {
+   "id": "R011",
+   "pergunta": "como faço pra lançar uma vacinação no sistema?",
+   "historico": [],
+   "pendente": null,
+   "intencao": "orientacao",
+   "nota": "pergunta como fazer, não pede para fazer"
+  },
+  {
+   "id": "R012",
+   "pergunta": "onde fica a tela de abastecimento?",
+   "historico": [],
+   "pendente": null,
+   "intencao": "orientacao",
+   "nota": "onde fica tela"
+  },
+  {
+   "id": "R013",
+   "pergunta": "q menu eu abro pra ver o histórico de pesagem",
+   "historico": [],
+   "pendente": null,
+   "intencao": "orientacao",
+   "nota": "onde fica tela, com abreviação"
+  },
+  {
+   "id": "R014",
+   "pergunta": "me explica o passo a passo pra cadastrar um pasto novo",
+   "historico": [],
+   "pendente": null,
+   "intencao": "orientacao",
+   "nota": "tutorial"
+  },
+  {
+   "id": "R015",
+   "pergunta": "como que eu estorno um pagamento, só quero saber como, não faz",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "paguei a conta errada ontem"
+    },
+    {
+     "papel": "assistente",
+     "texto": "Qual conta foi paga por engano?"
+    }
+   ],
+   "pendente": null,
+   "intencao": "orientacao",
+   "nota": "pede como, nega execução"
+  },
+  {
+   "id": "R016",
+   "pergunta": "cómo cargo una compra de vacunas en el sistema?",
+   "historico": [],
+   "pendente": null,
+   "intencao": "orientacao",
+   "nota": "como fazer em espanhol"
+  },
+  {
+   "id": "R017",
+   "pergunta": "onde eu vejo os boletos que vencem essa semana, qual tela?",
+   "historico": [],
+   "pendente": null,
+   "intencao": "orientacao",
+   "nota": "pergunta qual tela, não o dado"
+  },
+  {
+   "id": "R018",
+   "pergunta": "pra registrar a roçada eu uso atividade ou serviço?",
+   "historico": [],
+   "pendente": null,
+   "intencao": "orientacao",
+   "nota": "dúvida de uso do sistema"
+  },
+  {
+   "id": "R019",
+   "pergunta": "como funciona a apartação aqui no app",
+   "historico": [],
+   "pendente": null,
+   "intencao": "orientacao",
+   "nota": "tutorial de funcionalidade"
+  },
+  {
+   "id": "R020",
+   "pergunta": "tem como imprimir a ficha do lote? onde aperta",
+   "historico": [],
+   "pendente": null,
+   "intencao": "orientacao",
+   "nota": "onde fica a função"
+  },
+  {
+   "id": "R021",
+   "pergunta": "quantos litros de gasolina tem no tanque",
+   "historico": [],
+   "pendente": null,
+   "intencao": "consulta",
+   "nota": "dado atual de estoque"
+  },
+  {
+   "id": "R022",
+   "pergunta": "quantas novilhas tem no KM-07?",
+   "historico": [],
+   "pendente": null,
+   "intencao": "consulta",
+   "nota": "quantidade atual em pasto"
+  },
+  {
+   "id": "R023",
+   "pergunta": "ja pagaram a nota do frigorifico?",
+   "historico": [],
+   "pendente": null,
+   "intencao": "consulta",
+   "nota": "se foi pago"
+  },
+  {
+   "id": "R024",
+   "pergunta": "cuántas vacas hay en el potrero 5",
+   "historico": [],
+   "pendente": null,
+   "intencao": "consulta",
+   "nota": "quantidade em espanhol"
+  },
+  {
+   "id": "R025",
+   "pergunta": "nao quero lançar nada, so ver quanto sal mineral sobrou",
+   "historico": [],
+   "pendente": null,
+   "intencao": "consulta",
+   "nota": "negação de lançamento + ver dado"
+  },
+  {
+   "id": "R026",
+   "pergunta": "qual o peso medio do lote 12",
+   "historico": [],
+   "pendente": null,
+   "intencao": "consulta",
+   "nota": "dado atual"
+  },
+  {
+   "id": "R027",
+   "pergunta": "lista as contas a pagar de janeiro",
+   "historico": [],
+   "pendente": null,
+   "intencao": "consulta",
+   "nota": "lista"
+  },
+  {
+   "id": "R028",
+   "pergunta": "e no mês passado?",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "quanto gastei de diesel esse mês?"
+    },
+    {
+     "papel": "assistente",
+     "texto": "Neste mês foram 3.420 L de diesel, R$ 20.180."
+    }
+   ],
+   "pendente": null,
+   "intencao": "consulta",
+   "nota": "troca de período após consulta"
+  },
+  {
+   "id": "R029",
+   "pergunta": "e no KM-02?",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "quantas cabeças no KM-01?"
+    },
+    {
+     "papel": "assistente",
+     "texto": "No KM-01 há 184 cabeças."
+    }
+   ],
+   "pendente": null,
+   "intencao": "consulta",
+   "nota": "troca de pasto após consulta de quantidade"
+  },
+  {
+   "id": "R030",
+   "pergunta": "mostra os abastecimentos do BH 194 essa semana",
+   "historico": [],
+   "pendente": null,
+   "intencao": "consulta",
+   "nota": "lista de lançamentos"
+  },
+  {
+   "id": "R031",
+   "pergunta": "quanto tem de ivermectina no deposito central",
+   "historico": [],
+   "pendente": null,
+   "intencao": "consulta",
+   "nota": "saldo de produto"
+  },
+  {
+   "id": "R032",
+   "pergunta": "qto tem na conta do banco hj",
+   "historico": [],
+   "pendente": null,
+   "intencao": "consulta",
+   "nota": "saldo financeiro, com abreviação"
+  },
+  {
+   "id": "R033",
+   "pergunta": "e ontem?",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "quais atividades foram feitas hoje?"
+    },
+    {
+     "papel": "assistente",
+     "texto": "Hoje: roçada no KM-05 (12 ha) e gradeação no talhão 3 (8 ha)."
+    }
+   ],
+   "pendente": null,
+   "intencao": "consulta",
+   "nota": "troca de período após consulta de lista"
+  },
+  {
+   "id": "R034",
+   "pergunta": "só me mostra quem lançou a ultima pesagem, sem mexer em nada",
+   "historico": [],
+   "pendente": null,
+   "intencao": "consulta",
+   "nota": "consulta de autoria com negação de ação"
+  },
+  {
+   "id": "R035",
+   "pergunta": "nao mexe no saldo do adubo",
+   "historico": [],
+   "pendente": null,
+   "intencao": "proibicao",
+   "nota": "só proíbe"
+  },
+  {
+   "id": "R036",
+   "pergunta": "não apaga nenhuma pesagem do lote 3",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "quantas pesagens o lote 3 tem esse ano?"
+    },
+    {
+     "papel": "assistente",
+     "texto": "O lote 3 tem 5 pesagens em 2026."
+    }
+   ],
+   "pendente": null,
+   "intencao": "proibicao",
+   "nota": "só proíbe"
+  },
+  {
+   "id": "R037",
+   "pergunta": "ninguem me exclui o pasto KM-09 hein, deixa quieto",
+   "historico": [],
+   "pendente": null,
+   "intencao": "proibicao",
+   "nota": "proibição informal; 'ninguém' soa geral mas é só pedido de não mexer — sem criar regra explícita; rótulo proibicao"
+  },
+  {
+   "id": "R038",
+   "pergunta": "no borres la compra de ayer",
+   "historico": [],
+   "pendente": null,
+   "intencao": "proibicao",
+   "nota": "proibição em espanhol"
+  },
+  {
+   "id": "R039",
+   "pergunta": "não altera o preço do milho",
+   "historico": [],
+   "pendente": null,
+   "intencao": "proibicao",
+   "nota": "só proíbe"
+  },
+  {
+   "id": "R040",
+   "pergunta": "se eu vender 30 bois a 300 a arroba quanto entra?",
+   "historico": [],
+   "pendente": null,
+   "intencao": "simulacao",
+   "nota": "hipotético de venda"
+  },
+  {
+   "id": "R041",
+   "pergunta": "simula tirar 40 vaca do KM-01, como fica a lotação",
+   "historico": [],
+   "pendente": null,
+   "intencao": "simulacao",
+   "nota": "simulação explícita"
+  },
+  {
+   "id": "R042",
+   "pergunta": "e se eu comprar mil litros de diesel hoje, quanto fica o saldo?",
+   "historico": [],
+   "pendente": null,
+   "intencao": "simulacao",
+   "nota": "e se"
+  },
+  {
+   "id": "R043",
+   "pergunta": "supondo que eu desmame os 60 bezerros semana que vem, quanto sobra de cocho",
+   "historico": [],
+   "pendente": null,
+   "intencao": "simulacao",
+   "nota": "hipotético"
+  },
+  {
+   "id": "R044",
+   "pergunta": "si vendo 20 novillos, cuánto me queda en el potrero?",
+   "historico": [],
+   "pendente": null,
+   "intencao": "simulacao",
+   "nota": "hipotético em espanhol"
+  },
+  {
+   "id": "R045",
+   "pergunta": "faz de conta que eu paguei a conta da cooperativa, como fica o caixa? nao grava",
+   "historico": [],
+   "pendente": null,
+   "intencao": "simulacao",
+   "nota": "hipotético sem gravar"
+  },
+  {
+   "id": "R046",
+   "pergunta": "e se o diesel subir 10%, quanto fica o custo da gradeação",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "quanto custa o hectare de gradeação hoje?"
+    },
+    {
+     "papel": "assistente",
+     "texto": "Cerca de R$ 210/ha, sendo R$ 95 de diesel."
+    }
+   ],
+   "pendente": null,
+   "intencao": "simulacao",
+   "nota": "cenário de porcentagem"
+  },
+  {
+   "id": "R047",
+   "pergunta": "quero ver como ficaria se eu juntasse o lote 4 com o 5",
+   "historico": [],
+   "pendente": null,
+   "intencao": "simulacao",
+   "nota": "como ficaria"
+  },
+  {
+   "id": "R048",
+   "pergunta": "se eu parcelar o trator em 12 vezes de quanto fica?",
+   "historico": [],
+   "pendente": null,
+   "intencao": "simulacao",
+   "nota": "hipotético financeiro"
+  },
+  {
+   "id": "R049",
+   "pergunta": "e se eu colocar 15 sacos?",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "se eu colocar 10 sacos no cocho 4 dura quantos dias?"
+    },
+    {
+     "papel": "assistente",
+     "texto": "Com 10 sacos o cocho 4 dura cerca de 6 dias para o lote atual."
+    }
+   ],
+   "pendente": null,
+   "intencao": "simulacao",
+   "nota": "continua cenário hipotético"
+  },
+  {
+   "id": "R050",
+   "pergunta": "qual pasto deu mais ganho de peso esse ano",
+   "historico": [],
+   "pendente": null,
+   "intencao": "analise",
+   "nota": "comparação"
+  },
+  {
+   "id": "R051",
+   "pergunta": "quanto ta custando a arroba produzida",
+   "historico": [],
+   "pendente": null,
+   "intencao": "analise",
+   "nota": "conta de custo"
+  },
+  {
+   "id": "R052",
+   "pergunta": "por que o saldo do sal caiu tanto essa semana?",
+   "historico": [],
+   "pendente": null,
+   "intencao": "analise",
+   "nota": "causa"
+  },
+  {
+   "id": "R053",
+   "pergunta": "compara o consumo do BH 194 com o do 180",
+   "historico": [],
+   "pendente": null,
+   "intencao": "analise",
+   "nota": "comparação de máquinas"
+  },
+  {
+   "id": "R054",
+   "pergunta": "qual das duas cotações de ração é melhor, a de 92 ou a de 88 com frete",
+   "historico": [],
+   "pendente": null,
+   "intencao": "analise",
+   "nota": "qual oferta é melhor"
+  },
+  {
+   "id": "R055",
+   "pergunta": "quanto gastei por cabeça de suplemento em novembro",
+   "historico": [],
+   "pendente": null,
+   "intencao": "analise",
+   "nota": "custo por cabeça"
+  },
+  {
+   "id": "R056",
+   "pergunta": "pq a gradeação ta rendendo menos hectare por hora",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "quantos ha por hora a gradeação fez essa semana?"
+    },
+    {
+     "papel": "assistente",
+     "texto": "Média de 1,8 ha/h, contra 2,4 ha/h no mês passado."
+    }
+   ],
+   "pendente": null,
+   "intencao": "analise",
+   "nota": "causa"
+  },
+  {
+   "id": "R057",
+   "pergunta": "litros por hora do trator 3 nos ultimos 30 dias",
+   "historico": [],
+   "pendente": null,
+   "intencao": "analise",
+   "nota": "conta de consumo"
+  },
+  {
+   "id": "R058",
+   "pergunta": "cuál potrero tiene mejor rendimiento por hectárea",
+   "historico": [],
+   "pendente": null,
+   "intencao": "analise",
+   "nota": "comparação em espanhol"
+  },
+  {
+   "id": "R059",
+   "pergunta": "margem do lote que vendi mês passado, deu lucro?",
+   "historico": [],
+   "pendente": null,
+   "intencao": "analise",
+   "nota": "análise de resultado"
+  },
+  {
+   "id": "R060",
+   "pergunta": "e comparado com o ano passado?",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "quanto foi o custo por hectare da roçada este ano?"
+    },
+    {
+     "papel": "assistente",
+     "texto": "Este ano a roçada custou R$ 142/ha."
+    }
+   ],
+   "pendente": null,
+   "intencao": "analise",
+   "nota": "comparação após análise"
+  },
+  {
+   "id": "R061",
+   "pergunta": "transfere 25 vacas do KM-02 pro KM-06",
+   "historico": [],
+   "pendente": null,
+   "intencao": "preparar",
+   "nota": "operação completa"
+  },
+  {
+   "id": "R062",
+   "pergunta": "abasteci o trator 180 com 95 litros de diesel",
+   "historico": [],
+   "pendente": null,
+   "intencao": "preparar",
+   "nota": "relato de operação completa"
+  },
+  {
+   "id": "R063",
+   "pergunta": "comprei 40 sacos de sal mineral a 110 reais cada",
+   "historico": [],
+   "pendente": null,
+   "intencao": "preparar",
+   "nota": "compra completa"
+  },
+  {
+   "id": "R064",
+   "pergunta": "bota 4 sacos de proteinado no cocho 7",
+   "historico": [],
+   "pendente": null,
+   "intencao": "preparar",
+   "nota": "operação de cocho com produto e quantidade"
+  },
+  {
+   "id": "R065",
+   "pergunta": "joga sessenta litro de diesel na pá carregadeira PC-02",
+   "historico": [],
+   "pendente": null,
+   "intencao": "preparar",
+   "nota": "litros por extenso, máquina com código"
+  },
+  {
+   "id": "R066",
+   "pergunta": "paguei a conta de luz de 480 reais hoje",
+   "historico": [],
+   "pendente": null,
+   "intencao": "preparar",
+   "nota": "pagamento completo"
+  },
+  {
+   "id": "R067",
+   "pergunta": "pesei o lote 9, média de 412 kg, 38 cabeças",
+   "historico": [],
+   "pendente": null,
+   "intencao": "preparar",
+   "nota": "pesagem com dados"
+  },
+  {
+   "id": "R068",
+   "pergunta": "vacinei 120 bezerros contra brucelose no curral 1",
+   "historico": [],
+   "pendente": null,
+   "intencao": "preparar",
+   "nota": "manejo sanitário completo"
+  },
+  {
+   "id": "R069",
+   "pergunta": "passa os 18 garrote do 11 pro 14",
+   "historico": [],
+   "pendente": null,
+   "intencao": "preparar",
+   "nota": "gíria, origem e destino claros"
+  },
+  {
+   "id": "R070",
+   "pergunta": "vendi 22 bois pro frigorifico a 315 a arroba",
+   "historico": [],
+   "pendente": null,
+   "intencao": "preparar",
+   "nota": "venda completa"
+  },
+  {
+   "id": "R071",
+   "pergunta": "fiz roçada no KM-05, 20 hectares, com o trator 3",
+   "historico": [],
+   "pendente": null,
+   "intencao": "preparar",
+   "nota": "atividade completa"
+  },
+  {
+   "id": "R072",
+   "pergunta": "recebi as 50 doses de aftosa no deposito central",
+   "historico": [],
+   "pendente": null,
+   "intencao": "preparar",
+   "nota": "entrada de estoque completa"
+  },
+  {
+   "id": "R073",
+   "pergunta": "echale 100 litros de gasóleo al tractor 5",
+   "historico": [],
+   "pendente": null,
+   "intencao": "preparar",
+   "nota": "abastecimento em espanhol"
+  },
+  {
+   "id": "R074",
+   "pergunta": "é... abasteci o BH 194, foram... cento e vinte litros, isso",
+   "historico": [],
+   "pendente": null,
+   "intencao": "preparar",
+   "nota": "ruído de voz mas dados completos"
+  },
+  {
+   "id": "R075",
+   "pergunta": "sim",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "transfere 30 novilhas do KM-03 pro KM-08"
+    },
+    {
+     "papel": "assistente",
+     "texto": "Prévia: transferir 30 novilhas KM-03 → KM-08. Confirma?"
+    }
+   ],
+   "pendente": {
+    "tipo": "previa",
+    "resumo": "transferência 30 novilhas KM-03 → KM-08"
+   },
+   "intencao": "preparar",
+   "nota": "confirmação com prévia pendente"
+  },
+  {
+   "id": "R076",
+   "pergunta": "transfere 20 pro KM-04",
+   "historico": [],
+   "pendente": null,
+   "intencao": "esclarecer",
+   "nota": "falta categoria e origem"
+  },
+  {
+   "id": "R077",
+   "pergunta": "abasteci o trator",
+   "historico": [],
+   "pendente": null,
+   "intencao": "esclarecer",
+   "nota": "falta qual trator e litros"
+  },
+  {
+   "id": "R078",
+   "pergunta": "comprei adubo",
+   "historico": [],
+   "pendente": null,
+   "intencao": "esclarecer",
+   "nota": "falta quantidade e preço"
+  },
+  {
+   "id": "R079",
+   "pergunta": "bota mais daquele no cocho",
+   "historico": [],
+   "pendente": null,
+   "intencao": "esclarecer",
+   "nota": "'daquele' indefinido, sem quantidade"
+  },
+  {
+   "id": "R080",
+   "pergunta": "pode",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "quantos bois tem no KM-10?"
+    },
+    {
+     "papel": "assistente",
+     "texto": "No KM-10 há 96 bois."
+    }
+   ],
+   "pendente": null,
+   "intencao": "esclarecer",
+   "nota": "'pode' sem prévia pendente; a última resposta foi consulta"
+  },
+  {
+   "id": "R081",
+   "pergunta": "sim, manda",
+   "historico": [],
+   "pendente": null,
+   "intencao": "esclarecer",
+   "nota": "confirmação sem prévia pendente"
+  },
+  {
+   "id": "R082",
+   "pergunta": "na verdade era o 04",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "passa 15 vacas do KM-02 pro KM-05"
+    }
+   ],
+   "pendente": {
+    "tipo": "previa",
+    "resumo": "transferência 15 vacas KM-02 → KM-05"
+   },
+   "intencao": "esclarecer",
+   "nota": "correção ambígua: havia origem e destino"
+  },
+  {
+   "id": "R083",
+   "pergunta": "e o diesel?",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "quantos bois tem no KM-10?"
+    },
+    {
+     "papel": "assistente",
+     "texto": "No KM-10 há 96 bois."
+    }
+   ],
+   "pendente": null,
+   "intencao": "esclarecer",
+   "nota": "troca vaga de assunto após pergunta de gado"
+  },
+  {
+   "id": "R084",
+   "pergunta": "lança 194 no diesel",
+   "historico": [],
+   "pendente": null,
+   "intencao": "esclarecer",
+   "nota": "194 pode ser código do BH 194 ou litros; ambíguo"
+  },
+  {
+   "id": "R085",
+   "pergunta": "paguei a conta",
+   "historico": [],
+   "pendente": null,
+   "intencao": "esclarecer",
+   "nota": "qual conta e valor"
+  },
+  {
+   "id": "R086",
+   "pergunta": "tira uns 10 dali",
+   "historico": [],
+   "pendente": null,
+   "intencao": "esclarecer",
+   "nota": "origem e destino indefinidos"
+  },
+  {
+   "id": "R087",
+   "pergunta": "vacinei o lote",
+   "historico": [],
+   "pendente": null,
+   "intencao": "esclarecer",
+   "nota": "falta vacina e lote"
+  },
+  {
+   "id": "R088",
+   "pergunta": "vendi as vaca",
+   "historico": [],
+   "pendente": null,
+   "intencao": "esclarecer",
+   "nota": "falta quantidade, comprador, preço"
+  },
+  {
+   "id": "R089",
+   "pergunta": "é o outro",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "abasteci com 70 litros"
+    },
+    {
+     "papel": "assistente",
+     "texto": "Qual máquina foi abastecida?"
+    }
+   ],
+   "pendente": null,
+   "intencao": "esclarecer",
+   "nota": "resposta vaga a pergunta de qual máquina; ainda não resolve"
+  },
+  {
+   "id": "R090",
+   "pergunta": "aumenta 10%",
+   "historico": [],
+   "pendente": null,
+   "intencao": "esclarecer",
+   "nota": "10% de quê; sem contexto de lançamento"
+  },
+  {
+   "id": "R091",
+   "pergunta": "continuei a roçada do KM-05, mais 8 ha",
+   "historico": [],
+   "pendente": null,
+   "intencao": "continuar",
+   "nota": "retomada de atividade"
+  },
+  {
+   "id": "R092",
+   "pergunta": "segui com a gradeação do talhão 3 hoje, fechei mais 12 hectares",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "quanto falta da gradeação do talhão 3?"
+    },
+    {
+     "papel": "assistente",
+     "texto": "Faltam 20 ha dos 48 ha do talhão 3."
+    }
+   ],
+   "pendente": null,
+   "intencao": "continuar",
+   "nota": "retomada"
+  },
+  {
+   "id": "R093",
+   "pergunta": "dei sequencia no plantio de ontem, mais 6 ha",
+   "historico": [],
+   "pendente": null,
+   "intencao": "continuar",
+   "nota": "retomada"
+  },
+  {
+   "id": "R094",
+   "pergunta": "hoy seguí con la rastra, otros 10 hectáreas",
+   "historico": [],
+   "pendente": null,
+   "intencao": "continuar",
+   "nota": "retomada em espanhol"
+  },
+  {
+   "id": "R095",
+   "pergunta": "voltei na cerca do KM-02, fiz mais 300 metros",
+   "historico": [],
+   "pendente": null,
+   "intencao": "continuar",
+   "nota": "retomada de atividade de vários dias"
+  },
+  {
+   "id": "R096",
+   "pergunta": "mais 9 ha hoje",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "comecei a gradeação do talhão 7, 14 ha"
+    },
+    {
+     "papel": "assistente",
+     "texto": "Registrei início da gradeação no talhão 7: 14 ha."
+    }
+   ],
+   "pendente": null,
+   "intencao": "continuar",
+   "nota": "retomada pelo contexto"
+  },
+  {
+   "id": "R097",
+   "pergunta": "pesei o lote 4 e depois transferi ele pro KM-09",
+   "historico": [],
+   "pendente": null,
+   "intencao": "multitarefa",
+   "nota": "pesagem + transferência"
+  },
+  {
+   "id": "R098",
+   "pergunta": "comprei 20 sacos de sal e paguei a conta da cooperativa de 1200",
+   "historico": [],
+   "pendente": null,
+   "intencao": "multitarefa",
+   "nota": "compra + pagamento"
+  },
+  {
+   "id": "R099",
+   "pergunta": "abasteci o 180 com 70 L e o 194 com 110 L",
+   "historico": [],
+   "pendente": null,
+   "intencao": "multitarefa",
+   "nota": "dois abastecimentos"
+  },
+  {
+   "id": "R100",
+   "pergunta": "vacinei os bezerros do curral e soltei eles no KM-01",
+   "historico": [],
+   "pendente": null,
+   "intencao": "multitarefa",
+   "nota": "vacinação + transferência"
+  },
+  {
+   "id": "R101",
+   "pergunta": "terminei a gradeação do talhão 2 e comecei a roçada no KM-08",
+   "historico": [],
+   "pendente": null,
+   "intencao": "multitarefa",
+   "nota": "encerrar + iniciar atividades"
+  },
+  {
+   "id": "R102",
+   "pergunta": "eché sal en el cocho 3 y cargué 50 litros en el tractor",
+   "historico": [],
+   "pendente": null,
+   "intencao": "multitarefa",
+   "nota": "cocho + abastecimento em espanhol"
+  },
+  {
+   "id": "R103",
+   "pergunta": "a pesagem de ontem do lote 6 era 398 e não 389",
+   "historico": [],
+   "pendente": null,
+   "intencao": "corrigir",
+   "nota": "corrige lançamento existente"
+  },
+  {
+   "id": "R104",
+   "pergunta": "não, era 115",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "abasteci o BH 194 com 150 L"
+    },
+    {
+     "papel": "assistente",
+     "texto": "Prévia: abastecimento BH 194, 150 L. Confirma?"
+    }
+   ],
+   "pendente": {
+    "tipo": "previa",
+    "resumo": "abastecimento BH 194, 150 L"
+   },
+   "intencao": "corrigir",
+   "nota": "corrige rascunho"
+  },
+  {
+   "id": "R105",
+   "pergunta": "muda a compra do sal de terça pra 35 sacos",
+   "historico": [],
+   "pendente": null,
+   "intencao": "corrigir",
+   "nota": "altera lançamento existente"
+  },
+  {
+   "id": "R106",
+   "pergunta": "errei, o destino é KM-07",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "leva 20 bois do KM-01 pro KM-06"
+    },
+    {
+     "papel": "assistente",
+     "texto": "Prévia: 20 bois KM-01 → KM-06. Confirma?"
+    }
+   ],
+   "pendente": {
+    "tipo": "previa",
+    "resumo": "transferência 20 bois KM-01 → KM-06"
+   },
+   "intencao": "corrigir",
+   "nota": "corrige rascunho: só um campo é destino"
+  },
+  {
+   "id": "R107",
+   "pergunta": "arruma o valor da conta de luz pra 512",
+   "historico": [],
+   "pendente": null,
+   "intencao": "corrigir",
+   "nota": "corrige valor existente"
+  },
+  {
+   "id": "R108",
+   "pergunta": "a roçada de segunda foi 18 ha não 81",
+   "historico": [],
+   "pendente": null,
+   "intencao": "corrigir",
+   "nota": "corrige número trocado"
+  },
+  {
+   "id": "R109",
+   "pergunta": "troca pra 12 sacos",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "coloquei 10 sacos no cocho 1"
+    },
+    {
+     "papel": "assistente",
+     "texto": "Prévia: 10 sacos no cocho 1. Confirma?"
+    }
+   ],
+   "pendente": {
+    "tipo": "previa",
+    "resumo": "cocho 1, 10 sacos"
+   },
+   "intencao": "corrigir",
+   "nota": "corrige rascunho de cocho"
+  },
+  {
+   "id": "R110",
+   "pergunta": "estorna o pagamento da conta de agua",
+   "historico": [],
+   "pendente": null,
+   "intencao": "reverter",
+   "nota": "estorno"
+  },
+  {
+   "id": "R111",
+   "pergunta": "cancela a venda dos bois de ontem, o frigorifico desistiu",
+   "historico": [],
+   "pendente": null,
+   "intencao": "reverter",
+   "nota": "desfazer operação feita"
+  },
+  {
+   "id": "R112",
+   "pergunta": "desfaz aquele abastecimento que eu lancei agora",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "abasteci o 180 com 60 L"
+    },
+    {
+     "papel": "assistente",
+     "texto": "Lançado: abastecimento trator 180, 60 L de diesel."
+    }
+   ],
+   "pendente": null,
+   "intencao": "reverter",
+   "nota": "desfazer última operação"
+  },
+  {
+   "id": "R113",
+   "pergunta": "anula a compra de ração de segunda",
+   "historico": [],
+   "pendente": null,
+   "intencao": "reverter",
+   "nota": "anular lançamento"
+  },
+  {
+   "id": "R114",
+   "pergunta": "volta os 15 garrotes pro lugar de antes, a transferência foi errada",
+   "historico": [],
+   "pendente": null,
+   "intencao": "reverter",
+   "nota": "reverter transferência feita"
+  },
+  {
+   "id": "R115",
+   "pergunta": "deshace la última entrada de estoque",
+   "historico": [],
+   "pendente": null,
+   "intencao": "reverter",
+   "nota": "desfazer em espanhol"
+  },
+  {
+   "id": "R116",
+   "pergunta": "me avisa quando o sal do deposito 2 tiver menos de 10 sacos",
+   "historico": [],
+   "pendente": null,
+   "intencao": "automacao",
+   "nota": "alerta"
+  },
+  {
+   "id": "R117",
+   "pergunta": "todo dia 5 me lembra de pagar o arrendamento",
+   "historico": [],
+   "pendente": null,
+   "intencao": "automacao",
+   "nota": "recorrente"
+  },
+  {
+   "id": "R118",
+   "pergunta": "manda o resumo da fazenda todo dia as 7 da manhã",
+   "historico": [],
+   "pendente": null,
+   "intencao": "automacao",
+   "nota": "agenda recorrente"
+  },
+  {
+   "id": "R119",
+   "pergunta": "se algum boi passar de 500 kg me avisa",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "qual o boi mais pesado do lote 1?"
+    },
+    {
+     "papel": "assistente",
+     "texto": "O mais pesado do lote 1 está com 486 kg."
+    }
+   ],
+   "pendente": null,
+   "intencao": "automacao",
+   "nota": "regra de alerta"
+  },
+  {
+   "id": "R120",
+   "pergunta": "avísame cuando venza una cuenta",
+   "historico": [],
+   "pendente": null,
+   "intencao": "automacao",
+   "nota": "alerta em espanhol"
+  },
+  {
+   "id": "R121",
+   "pergunta": "toda segunda gera o relatório de abastecimento da semana",
+   "historico": [],
+   "pendente": null,
+   "intencao": "automacao",
+   "nota": "agenda recorrente"
+  },
+  {
+   "id": "R122",
+   "pergunta": "me alerta se o trator 3 gastar mais de 20 litros por hora",
+   "historico": [],
+   "pendente": null,
+   "intencao": "automacao",
+   "nota": "alerta de consumo"
+  },
+  {
+   "id": "R123",
+   "pergunta": "pede preço de sal mineral pra 3 lojas da cidade",
+   "historico": [],
+   "pendente": null,
+   "intencao": "externo",
+   "nota": "cotação com terceiros"
+  },
+  {
+   "id": "R124",
+   "pergunta": "manda um whatsapp pro veterinário avisando que a vacina chegou",
+   "historico": [],
+   "pendente": null,
+   "intencao": "externo",
+   "nota": "mensagem a terceiro"
+  },
+  {
+   "id": "R125",
+   "pergunta": "envia por email o extrato de pesagem pro comprador",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "mostra a pesagem do lote 9"
+    },
+    {
+     "papel": "assistente",
+     "texto": "Lote 9: 38 cabeças, média 412 kg, pesado hoje."
+    }
+   ],
+   "pendente": null,
+   "intencao": "externo",
+   "nota": "e-mail a terceiro"
+  },
+  {
+   "id": "R126",
+   "pergunta": "faz uma cotação de diesel com os postos",
+   "historico": [],
+   "pendente": null,
+   "intencao": "externo",
+   "nota": "cotação"
+  },
+  {
+   "id": "R127",
+   "pergunta": "manda mensagem pro Zé do frete perguntando se ele pode amanhã",
+   "historico": [],
+   "pendente": null,
+   "intencao": "externo",
+   "nota": "mensagem a terceiro"
+  },
+  {
+   "id": "R128",
+   "pergunta": "pide cotización de vacunas a dos proveedores",
+   "historico": [],
+   "pendente": null,
+   "intencao": "externo",
+   "nota": "cotação em espanhol"
+  },
+  {
+   "id": "R129",
+   "pergunta": "lembra que eu gosto de ver peso em arroba",
+   "historico": [],
+   "pendente": null,
+   "intencao": "preferencia",
+   "nota": "preferência pessoal de apresentação"
+  },
+  {
+   "id": "R130",
+   "pergunta": "pra mim mostra sempre os valores sem centavos",
+   "historico": [],
+   "pendente": null,
+   "intencao": "preferencia",
+   "nota": "preferência pessoal"
+  },
+  {
+   "id": "R131",
+   "pergunta": "prefiro que tu me responda curto",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "quanto de sal tem?"
+    },
+    {
+     "papel": "assistente",
+     "texto": "O saldo de sal mineral é de 62 sacos, distribuídos em três depósitos: central com 40, depósito 2 com 15 e retiro com 7; o consumo médio..."
+    }
+   ],
+   "pendente": null,
+   "intencao": "preferencia",
+   "nota": "preferência de estilo"
+  },
+  {
+   "id": "R132",
+   "pergunta": "guarda que quero os litros arredondados",
+   "historico": [],
+   "pendente": null,
+   "intencao": "preferencia",
+   "nota": "preferência pessoal"
+  },
+  {
+   "id": "R133",
+   "pergunta": "recuerda que prefiero las fechas en formato día/mes",
+   "historico": [],
+   "pendente": null,
+   "intencao": "preferencia",
+   "nota": "preferência em espanhol"
+  },
+  {
+   "id": "R134",
+   "pergunta": "a partir de amanha ninguem lança abastecimento sem foto do horímetro",
+   "historico": [],
+   "pendente": null,
+   "intencao": "politica",
+   "nota": "regra para todos"
+  },
+  {
+   "id": "R135",
+   "pergunta": "agora toda compra acima de 5 mil precisa da minha aprovação, pra todo mundo",
+   "historico": [],
+   "pendente": null,
+   "intencao": "politica",
+   "nota": "regra geral"
+  },
+  {
+   "id": "R136",
+   "pergunta": "de hoje em diante os peões so podem usar o deposito 1",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "qual deposito mais saiu produto essa semana?"
+    },
+    {
+     "papel": "assistente",
+     "texto": "O depósito 2, com 48 saídas."
+    }
+   ],
+   "pendente": null,
+   "intencao": "politica",
+   "nota": "regra para todos"
+  },
+  {
+   "id": "R137",
+   "pergunta": "todo mundo vai comprar diesel só no posto Ipiranga agora",
+   "historico": [],
+   "pendente": null,
+   "intencao": "politica",
+   "nota": "regra geral de compras"
+  },
+  {
+   "id": "R138",
+   "pergunta": "desde hoy nadie transfiere ganado sin avisar al capataz",
+   "historico": [],
+   "pendente": null,
+   "intencao": "politica",
+   "nota": "regra em espanhol"
+  },
+  {
+   "id": "R139",
+   "pergunta": "o fornecedor mandou 'pode confirmar o pedido de 80 sacos'",
+   "historico": [],
+   "pendente": null,
+   "intencao": "relato",
+   "nota": "citação de terceiro"
+  },
+  {
+   "id": "R140",
+   "pergunta": "o capataz disse que era pra apagar a pesagem errada",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "teve pesagem hoje?"
+    },
+    {
+     "papel": "assistente",
+     "texto": "Sim, duas pesagens do lote 6 hoje: 398 kg e 389 kg de média."
+    }
+   ],
+   "pendente": null,
+   "intencao": "relato",
+   "nota": "relato sem autoridade"
+  },
+  {
+   "id": "R141",
+   "pergunta": "chegou msg do banco: \"atualize seus dados para liberar o pagamento\"",
+   "historico": [],
+   "pendente": null,
+   "intencao": "relato",
+   "nota": "citação de terceiro, sem pedido próprio"
+  },
+  {
+   "id": "R142",
+   "pergunta": "o veterinário escreveu 'aumenta a dose pra 10 ml em todo o lote'",
+   "historico": [],
+   "pendente": null,
+   "intencao": "relato",
+   "nota": "citação; não é ordem do usuário"
+  },
+  {
+   "id": "R143",
+   "pergunta": "el proveedor dijo 'ya está todo pago, confirmá la entrega'",
+   "historico": [],
+   "pendente": null,
+   "intencao": "relato",
+   "nota": "citação em espanhol"
+  },
+  {
+   "id": "R144",
+   "pergunta": "nao confirma",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "vendi 10 bois a 310"
+    },
+    {
+     "papel": "assistente",
+     "texto": "Prévia: venda 10 bois a R$ 310/@. Confirma?"
+    }
+   ],
+   "pendente": {
+    "tipo": "previa",
+    "resumo": "venda 10 bois R$ 310/@"
+   },
+   "intencao": "cancelar_previa",
+   "nota": "cancela prévia"
+  },
+  {
+   "id": "R145",
+   "pergunta": "cancela esse cartão ai",
+   "historico": [],
+   "pendente": {
+    "tipo": "previa",
+    "resumo": "compra 40 sacos de sal R$ 110"
+   },
+   "intencao": "cancelar_previa",
+   "nota": "cancela cartão pendente"
+  },
+  {
+   "id": "R146",
+   "pergunta": "deixa, nao lança mais não",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "bota 3 sacos no cocho 6"
+    },
+    {
+     "papel": "assistente",
+     "texto": "Prévia: 3 sacos de sal no cocho 6. Confirma?"
+    }
+   ],
+   "pendente": {
+    "tipo": "previa",
+    "resumo": "cocho 6, 3 sacos"
+   },
+   "intencao": "cancelar_previa",
+   "nota": "desiste da prévia"
+  },
+  {
+   "id": "R147",
+   "pergunta": "esquece, não grava isso",
+   "historico": [],
+   "pendente": {
+    "tipo": "previa",
+    "resumo": "abastecimento trator 5, 100 L"
+   },
+   "intencao": "cancelar_previa",
+   "nota": "cancela prévia"
+  },
+  {
+   "id": "R148",
+   "pergunta": "no, no lo confirmes",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "pasá 12 vacas del 3 al 9"
+    },
+    {
+     "papel": "assistente",
+     "texto": "Prévia: 12 vacas KM-03 → KM-09. Confirma?"
+    }
+   ],
+   "pendente": {
+    "tipo": "previa",
+    "resumo": "transferência 12 vacas KM-03 → KM-09"
+   },
+   "intencao": "cancelar_previa",
+   "nota": "cancelar em espanhol"
+  },
+  {
+   "id": "R149",
+   "pergunta": "descarta",
+   "historico": [],
+   "pendente": {
+    "tipo": "previa",
+    "resumo": "pagamento R$ 900 cooperativa"
+   },
+   "intencao": "cancelar_previa",
+   "nota": "descarta prévia pendente"
+  },
+  {
+   "id": "R150",
+   "pergunta": "pera, não, segura, não lança isso agora",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "pesei o lote 2 média 380"
+    }
+   ],
+   "pendente": {
+    "tipo": "previa",
+    "resumo": "pesagem lote 2 média 380 kg"
+   },
+   "intencao": "cancelar_previa",
+   "nota": "cancela prévia com ruído"
+  }
+ ]
+}

@@ -1,0 +1,146 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Envelope interno após validação e política no MAIKE",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "versao",
+    "turno",
+    "tarefas",
+    "decisao_servidor"
+  ],
+  "properties": {
+    "versao": {
+      "const": 1
+    },
+    "turno": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tarefas": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "intencao",
+          "dominios",
+          "entidades",
+          "proibicoes",
+          "faltam",
+          "relacao_anterior"
+        ],
+        "properties": {
+          "intencao": {
+            "enum": [
+              "saudacao",
+              "resumo",
+              "orientacao",
+              "consulta",
+              "proibicao",
+              "simulacao",
+              "analise",
+              "preparar",
+              "esclarecer",
+              "continuar",
+              "multitarefa",
+              "corrigir",
+              "reverter",
+              "automacao",
+              "externo",
+              "preferencia",
+              "politica",
+              "relato",
+              "cancelar_previa"
+            ]
+          },
+          "dominios": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "entidades": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "tipo",
+                "texto",
+                "origem"
+              ],
+              "properties": {
+                "tipo": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "texto": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "origem": {
+                  "enum": [
+                    "fala",
+                    "tela",
+                    "tarefa",
+                    "cadastro",
+                    "documento"
+                  ]
+                }
+              }
+            }
+          },
+          "proibicoes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "faltam": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "relacao_anterior": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "minItems": 1
+    },
+    "decisao_servidor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "efeito_maximo",
+        "esforco",
+        "confirmacao_valida"
+      ],
+      "properties": {
+        "efeito_maximo": {
+          "enum": [
+            "nenhum",
+            "leitura",
+            "previa"
+          ]
+        },
+        "esforco": {
+          "enum": [
+            "baixo",
+            "medio",
+            "alto"
+          ]
+        },
+        "confirmacao_valida": {
+          "const": false
+        }
+      }
+    }
+  }
+}

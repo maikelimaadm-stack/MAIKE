@@ -1,0 +1,1580 @@
+{
+ "revisao": 1,
+ "autor": "independente-3",
+ "casos": [
+  {
+   "id": "G001",
+   "pergunta": "bom dia, tudo certo por ai?",
+   "historico": [],
+   "pendente": null,
+   "intencao": "saudacao",
+   "nota": "cumprimento sem acento"
+  },
+  {
+   "id": "G002",
+   "pergunta": "Boa tarde patrão kkk",
+   "historico": [],
+   "pendente": null,
+   "intencao": "saudacao",
+   "nota": "cumprimento informal"
+  },
+  {
+   "id": "G003",
+   "pergunta": "buenas, como andas?",
+   "historico": [],
+   "pendente": null,
+   "intencao": "saudacao",
+   "nota": "espanhol da fronteira"
+  },
+  {
+   "id": "G004",
+   "pergunta": "opa, cheguei agora no escritorio",
+   "historico": [],
+   "pendente": null,
+   "intencao": "saudacao",
+   "nota": "só chegada, sem pedido"
+  },
+  {
+   "id": "G005",
+   "pergunta": "olá assistente, boa noite",
+   "historico": [],
+   "pendente": null,
+   "intencao": "saudacao",
+   "nota": "formal"
+  },
+  {
+   "id": "G006",
+   "pergunta": "fala MAK, beleza?",
+   "historico": [],
+   "pendente": null,
+   "intencao": "saudacao",
+   "nota": "gíria"
+  },
+  {
+   "id": "G007",
+   "pergunta": "me da um panorama da fazenda hoje",
+   "historico": [],
+   "pendente": null,
+   "intencao": "resumo",
+   "nota": "panorama do dia"
+  },
+  {
+   "id": "G008",
+   "pergunta": "como foi a semana? resume pra mim o que rolou",
+   "historico": [],
+   "pendente": null,
+   "intencao": "resumo",
+   "nota": "semana"
+  },
+  {
+   "id": "G009",
+   "pergunta": "o q aconteceu de importante ontem na fazenda",
+   "historico": [],
+   "pendente": null,
+   "intencao": "resumo",
+   "nota": "dia anterior, abreviação"
+  },
+  {
+   "id": "G010",
+   "pergunta": "quero um apanhado geral: rebanho, estoque e financeiro desta semana",
+   "historico": [],
+   "pendente": null,
+   "intencao": "resumo",
+   "nota": "panorama multiárea, não é consulta pontual"
+  },
+  {
+   "id": "G011",
+   "pergunta": "resumen de la semana por favor",
+   "historico": [],
+   "pendente": null,
+   "intencao": "resumo",
+   "nota": "espanhol"
+  },
+  {
+   "id": "G012",
+   "pergunta": "agora me fala como ficou o dia no geral",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "quanto saiu de diesel hoje?"
+    },
+    {
+     "papel": "assistente",
+     "texto": "Hoje saíram 340 L de diesel do tanque da sede."
+    }
+   ],
+   "pendente": null,
+   "intencao": "resumo",
+   "nota": "depois de uma consulta pontual, pede panorama"
+  },
+  {
+   "id": "G013",
+   "pergunta": "onde fica a tela de cadastro de pastos?",
+   "historico": [],
+   "pendente": null,
+   "intencao": "orientacao",
+   "nota": "onde fica tela"
+  },
+  {
+   "id": "G014",
+   "pergunta": "como faço pra lançar uma pesagem pelo celular",
+   "historico": [],
+   "pendente": null,
+   "intencao": "orientacao",
+   "nota": "como fazer, sem pedir lançamento"
+  },
+  {
+   "id": "G015",
+   "pergunta": "cade o botao de exportar o relatorio de abastecimento",
+   "historico": [],
+   "pendente": null,
+   "intencao": "orientacao",
+   "nota": "onde fica botão"
+  },
+  {
+   "id": "G016",
+   "pergunta": "como eu cadastro um depósito novo no sistema? não precisa criar, só me explica",
+   "historico": [],
+   "pendente": null,
+   "intencao": "orientacao",
+   "nota": "negação com pedido de explicação"
+  },
+  {
+   "id": "G017",
+   "pergunta": "qual menu eu uso pra ver as contas a pagar",
+   "historico": [],
+   "pendente": null,
+   "intencao": "orientacao",
+   "nota": "menu; não pede o dado"
+  },
+  {
+   "id": "G018",
+   "pergunta": "como se faz pra vincular uma maquina ao operador",
+   "historico": [],
+   "pendente": null,
+   "intencao": "orientacao",
+   "nota": "como fazer"
+  },
+  {
+   "id": "G019",
+   "pergunta": "donde encuentro el reporte de vacunas",
+   "historico": [],
+   "pendente": null,
+   "intencao": "orientacao",
+   "nota": "espanhol, onde fica"
+  },
+  {
+   "id": "G020",
+   "pergunta": "pra registrar a vacinação da aftosa eu vou em qual tela",
+   "historico": [],
+   "pendente": null,
+   "intencao": "orientacao",
+   "nota": "pergunta tela, não relata vacinação"
+  },
+  {
+   "id": "G021",
+   "pergunta": "tem como importar planilha de animais? como?",
+   "historico": [],
+   "pendente": null,
+   "intencao": "orientacao",
+   "nota": "como fazer"
+  },
+  {
+   "id": "G022",
+   "pergunta": "onde eu mudo a unidade do produto de litro pra galão",
+   "historico": [],
+   "pendente": null,
+   "intencao": "orientacao",
+   "nota": "onde fica configuração; não pede mudar"
+  },
+  {
+   "id": "G023",
+   "pergunta": "explica o passo a passo pra fechar o mês no financeiro",
+   "historico": [],
+   "pendente": null,
+   "intencao": "orientacao",
+   "nota": "passo a passo"
+  },
+  {
+   "id": "G024",
+   "pergunta": "e onde eu vejo isso depois?",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "lança a pesagem do lote 3, 48 cab, 17.280 kg"
+    },
+    {
+     "papel": "assistente",
+     "texto": "Pronto, lancei a pesagem do lote 3: 48 animais, 17.280 kg."
+    }
+   ],
+   "pendente": null,
+   "intencao": "orientacao",
+   "nota": "pergunta onde consultar o lançamento feito"
+  },
+  {
+   "id": "G025",
+   "pergunta": "quantas cabeças tem no lote 7 hoje",
+   "historico": [],
+   "pendente": null,
+   "intencao": "consulta",
+   "nota": "quantidade atual"
+  },
+  {
+   "id": "G026",
+   "pergunta": "qto de sal mineral tem no deposito da sede",
+   "historico": [],
+   "pendente": null,
+   "intencao": "consulta",
+   "nota": "saldo, abreviação"
+  },
+  {
+   "id": "G027",
+   "pergunta": "quem abasteceu o trator john deere ontem?",
+   "historico": [],
+   "pendente": null,
+   "intencao": "consulta",
+   "nota": "quem fez"
+  },
+  {
+   "id": "G028",
+   "pergunta": "a conta da energia de novembro foi paga?",
+   "historico": [],
+   "pendente": null,
+   "intencao": "consulta",
+   "nota": "se foi pago"
+  },
+  {
+   "id": "G029",
+   "pergunta": "não lance nada, só me mostra o estoque de ivermectina",
+   "historico": [],
+   "pendente": null,
+   "intencao": "consulta",
+   "nota": "negação + mostrar"
+  },
+  {
+   "id": "G030",
+   "pergunta": "lista os pastos que tão vazios",
+   "historico": [],
+   "pendente": null,
+   "intencao": "consulta",
+   "nota": "lista"
+  },
+  {
+   "id": "G031",
+   "pergunta": "peso médio das novilhas na última pesagem",
+   "historico": [],
+   "pendente": null,
+   "intencao": "consulta",
+   "nota": "dado registrado (média simples já existente), não análise de causa"
+  },
+  {
+   "id": "G032",
+   "pergunta": "e em outubro?",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "quanto gastamos de diesel em novembro?"
+    },
+    {
+     "papel": "assistente",
+     "texto": "Em novembro foram 4.820 L de diesel, R$ 29.400,00."
+    }
+   ],
+   "pendente": null,
+   "intencao": "consulta",
+   "nota": "troca de período após consulta"
+  },
+  {
+   "id": "G033",
+   "pergunta": "e no deposito do retiro?",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "qto de proteinado tem no deposito central"
+    },
+    {
+     "papel": "assistente",
+     "texto": "No depósito central há 1.200 kg de proteinado."
+    }
+   ],
+   "pendente": null,
+   "intencao": "consulta",
+   "nota": "troca de local após consulta de saldo"
+  },
+  {
+   "id": "G034",
+   "pergunta": "quantos litros de glifosato saíram esse mês",
+   "historico": [],
+   "pendente": null,
+   "intencao": "consulta",
+   "nota": "quantidade movimentada"
+  },
+  {
+   "id": "G035",
+   "pergunta": "qual foi o ultimo lote vacinado contra brucelose",
+   "historico": [],
+   "pendente": null,
+   "intencao": "consulta",
+   "nota": "último registro"
+  },
+  {
+   "id": "G036",
+   "pergunta": "tem alguma conta vencendo essa semana?",
+   "historico": [],
+   "pendente": null,
+   "intencao": "consulta",
+   "nota": "lista de contas"
+  },
+  {
+   "id": "G037",
+   "pergunta": "antes de confirmar, quanto ainda tem de sal no depósito sede?",
+   "historico": [],
+   "pendente": {
+    "tipo": "previa",
+    "resumo": "Saída de 25 sacos de sal mineral do depósito sede para o cocho do pasto 4"
+   },
+   "intencao": "consulta",
+   "nota": "consulta com prévia pendente; não confirma nem cancela"
+  },
+  {
+   "id": "G038",
+   "pergunta": "não apague nenhum lançamento de pesagem antigo",
+   "historico": [],
+   "pendente": null,
+   "intencao": "proibicao",
+   "nota": "só proíbe"
+  },
+  {
+   "id": "G039",
+   "pergunta": "nao mexe no cadastro do lote 3",
+   "historico": [],
+   "pendente": null,
+   "intencao": "proibicao",
+   "nota": "sem acento"
+  },
+  {
+   "id": "G040",
+   "pergunta": "Não quero que altere nada no financeiro hoje.",
+   "historico": [],
+   "pendente": null,
+   "intencao": "proibicao",
+   "nota": "proíbe por período"
+  },
+  {
+   "id": "G041",
+   "pergunta": "no borres los movimientos del depósito",
+   "historico": [],
+   "pendente": null,
+   "intencao": "proibicao",
+   "nota": "espanhol"
+  },
+  {
+   "id": "G042",
+   "pergunta": "não toca nas contas do Banco do Brasil",
+   "historico": [],
+   "pendente": null,
+   "intencao": "proibicao",
+   "nota": "proíbe mexer"
+  },
+  {
+   "id": "G043",
+   "pergunta": "não apaga nenhum deles",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "tem abastecimento duplicado?"
+    },
+    {
+     "papel": "assistente",
+     "texto": "Encontrei 3 lançamentos de abastecimento que parecem duplicados na Hilux."
+    }
+   ],
+   "pendente": null,
+   "intencao": "proibicao",
+   "nota": "proíbe apagar após assistente apontar duplicados"
+  },
+  {
+   "id": "G044",
+   "pergunta": "se eu vender 80 bois a 310 a arroba quanto entra",
+   "historico": [],
+   "pendente": null,
+   "intencao": "simulacao",
+   "nota": "hipotético 'se eu'"
+  },
+  {
+   "id": "G045",
+   "pergunta": "simula a compra de 20 toneladas de milho sem gravar",
+   "historico": [],
+   "pendente": null,
+   "intencao": "simulacao",
+   "nota": "simule"
+  },
+  {
+   "id": "G046",
+   "pergunta": "e se eu tirar o lote 4 do pasto 2, quantos dias de capim sobra?",
+   "historico": [],
+   "pendente": null,
+   "intencao": "simulacao",
+   "nota": "e se"
+  },
+  {
+   "id": "G047",
+   "pergunta": "faz de conta que choveu 50mm e a gradeação atrasou uma semana, como fica o cronograma",
+   "historico": [],
+   "pendente": null,
+   "intencao": "simulacao",
+   "nota": "faz de conta"
+  },
+  {
+   "id": "G048",
+   "pergunta": "supondo que o diesel suba 10%, quanto vai custar o abastecimento do mês",
+   "historico": [],
+   "pendente": null,
+   "intencao": "simulacao",
+   "nota": "supondo; tem % mas é cenário"
+  },
+  {
+   "id": "G049",
+   "pergunta": "se eu transferir metade do sal pro retiro, quanto fica em cada depósito? só simula",
+   "historico": [],
+   "pendente": null,
+   "intencao": "simulacao",
+   "nota": "não grava"
+  },
+  {
+   "id": "G050",
+   "pergunta": "y si compro 100 terneros a 2500 cada uno?",
+   "historico": [],
+   "pendente": null,
+   "intencao": "simulacao",
+   "nota": "espanhol"
+  },
+  {
+   "id": "G051",
+   "pergunta": "imagina que eu desmame os bezerros agora em dezembro, quantos animais vao ficar na maternidade",
+   "historico": [],
+   "pendente": null,
+   "intencao": "simulacao",
+   "nota": "imagina = hipotético"
+  },
+  {
+   "id": "G052",
+   "pergunta": "se a gente pulverizar os 300 hectares com 2 litros por hectare, o estoque de herbicida dá?",
+   "historico": [],
+   "pendente": null,
+   "intencao": "simulacao",
+   "nota": "cenário 'se a gente'; poderia ser análise, mas é hipotético sem gravar"
+  },
+  {
+   "id": "G053",
+   "pergunta": "suponha q eu perca 5% do rebanho na seca, qto cai o faturamento",
+   "historico": [],
+   "pendente": null,
+   "intencao": "simulacao",
+   "nota": "suponha, abreviação"
+  },
+  {
+   "id": "G054",
+   "pergunta": "e se fosse com 2 kg por cabeça?",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "quanto custa por mês dar 1 kg de proteinado por cabeça no lote 5?"
+    },
+    {
+     "papel": "assistente",
+     "texto": "Com 210 cabeças e 1 kg/cab/dia, são 6.300 kg/mês, cerca de R$ 15.750,00."
+    }
+   ],
+   "pendente": null,
+   "intencao": "simulacao",
+   "nota": "troca hipotética após análise de custo"
+  },
+  {
+   "id": "G055",
+   "pergunta": "e se eu colocar mais 50 garrotes lá, a lotação passa do limite?",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "qual a lotação do pasto Represa?"
+    },
+    {
+     "papel": "assistente",
+     "texto": "O pasto Represa está com 2,1 UA/ha."
+    }
+   ],
+   "pendente": null,
+   "intencao": "simulacao",
+   "nota": "hipotético sobre lotação"
+  },
+  {
+   "id": "G056",
+   "pergunta": "qual o custo por hectare da gradeação na safra",
+   "historico": [],
+   "pendente": null,
+   "intencao": "analise",
+   "nota": "custo por ha"
+  },
+  {
+   "id": "G057",
+   "pergunta": "por que o GMD do lote 5 caiu no ultimo mes?",
+   "historico": [],
+   "pendente": null,
+   "intencao": "analise",
+   "nota": "causa"
+  },
+  {
+   "id": "G058",
+   "pergunta": "compara o consumo de diesel do trator 1 com o trator 2",
+   "historico": [],
+   "pendente": null,
+   "intencao": "analise",
+   "nota": "comparação"
+  },
+  {
+   "id": "G059",
+   "pergunta": "qual o percentual de prenhez das matrizes esse ano",
+   "historico": [],
+   "pendente": null,
+   "intencao": "analise",
+   "nota": "indicador %"
+  },
+  {
+   "id": "G060",
+   "pergunta": "vale mais a pena comprar o sal da Agro Sul ou da Nutrifort pelo preço por kg?",
+   "historico": [],
+   "pendente": null,
+   "intencao": "analise",
+   "nota": "qual melhor"
+  },
+  {
+   "id": "G061",
+   "pergunta": "quanto custou cada arroba produzida no confinamento",
+   "historico": [],
+   "pendente": null,
+   "intencao": "analise",
+   "nota": "custo por arroba"
+  },
+  {
+   "id": "G062",
+   "pergunta": "o consumo de proteinado tá acima do normal? por quê?",
+   "historico": [],
+   "pendente": null,
+   "intencao": "analise",
+   "nota": "causa/comparação"
+  },
+  {
+   "id": "G063",
+   "pergunta": "qual a media de litros por hora da colheitadeira",
+   "historico": [],
+   "pendente": null,
+   "intencao": "analise",
+   "nota": "indicador L/h"
+  },
+  {
+   "id": "G064",
+   "pergunta": "isso é muito comparado com o ano passado?",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "quanto gastamos com manutenção de máquinas em 2026?"
+    },
+    {
+     "papel": "assistente",
+     "texto": "Em 2026 foram R$ 182.300,00 em manutenção de máquinas."
+    }
+   ],
+   "pendente": null,
+   "intencao": "analise",
+   "nota": "comparação após consulta"
+  },
+  {
+   "id": "G065",
+   "pergunta": "taxa de mortalidade dos bezerros por mês em 2026",
+   "historico": [],
+   "pendente": null,
+   "intencao": "analise",
+   "nota": "indicador"
+  },
+  {
+   "id": "G066",
+   "pergunta": "quem gastou mais com manutenção, as caminhonetes ou os tratores?",
+   "historico": [],
+   "pendente": null,
+   "intencao": "analise",
+   "nota": "comparação"
+  },
+  {
+   "id": "G067",
+   "pergunta": "ganho medio diario do lote das novilhas entre as duas ultimas pesagens",
+   "historico": [],
+   "pendente": null,
+   "intencao": "analise",
+   "nota": "GMD"
+  },
+  {
+   "id": "G068",
+   "pergunta": "e por hectare, quanto deu?",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "quanto gastamos de defensivo no talhão 2?"
+    },
+    {
+     "papel": "assistente",
+     "texto": "No talhão 2 foram R$ 41.000,00 em defensivos nesta safra."
+    }
+   ],
+   "pendente": null,
+   "intencao": "analise",
+   "nota": "indicador derivado após consulta"
+  },
+  {
+   "id": "G069",
+   "pergunta": "lança saída de 25 sacos de sal mineral do depósito sede para o cocho do pasto 4",
+   "historico": [],
+   "pendente": null,
+   "intencao": "preparar",
+   "nota": "dados completos"
+  },
+  {
+   "id": "G070",
+   "pergunta": "80 litros, do tanque da sede, hodometro 85.320",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "abasteci a hilux"
+    },
+    {
+     "papel": "assistente",
+     "texto": "Quantos litros e de qual tanque?"
+    }
+   ],
+   "pendente": null,
+   "intencao": "preparar",
+   "nota": "completa os dados pedidos"
+  },
+  {
+   "id": "G071",
+   "pergunta": "registra a vacinação de 142 bezerros contra clostridiose hoje, lote 9",
+   "historico": [],
+   "pendente": null,
+   "intencao": "preparar",
+   "nota": "vacinação completa"
+  },
+  {
+   "id": "G072",
+   "pergunta": "transfere 35 vacas do pasto Baixadão pro Pasto da Represa",
+   "historico": [],
+   "pendente": null,
+   "intencao": "preparar",
+   "nota": "transferência completa"
+  },
+  {
+   "id": "G073",
+   "pergunta": "pagar a conta da Agropecuária Boi Gordo de R$ 4.350 hoje pelo Sicredi",
+   "historico": [],
+   "pendente": null,
+   "intencao": "preparar",
+   "nota": "pagamento lançado no sistema"
+  },
+  {
+   "id": "G074",
+   "pergunta": "roçada no pasto 11 hoje, trator MF 4292, operador Zé, 6 horas",
+   "historico": [],
+   "pendente": null,
+   "intencao": "preparar",
+   "nota": "atividade de campo"
+  },
+  {
+   "id": "G075",
+   "pergunta": "comprei 3 mil litros de diesel da Ipiranga a 6,12, nota 4581, entra no tanque da sede",
+   "historico": [],
+   "pendente": null,
+   "intencao": "preparar",
+   "nota": "compra/entrada, número por extenso parcial"
+  },
+  {
+   "id": "G076",
+   "pergunta": "pesagem do lote 3: 48 animais, peso total 17.280 kg",
+   "historico": [],
+   "pendente": null,
+   "intencao": "preparar",
+   "nota": "pesagem"
+  },
+  {
+   "id": "G077",
+   "pergunta": "plantio de milho no talhão 7 hoje, oitenta e cinco hectares, plantadeira Stara, operador Marcos",
+   "historico": [],
+   "pendente": null,
+   "intencao": "preparar",
+   "nota": "número por extenso"
+  },
+  {
+   "id": "G078",
+   "pergunta": "cargá 200 litros de gasoil en el tractor 3 del tanque de la sede",
+   "historico": [],
+   "pendente": null,
+   "intencao": "preparar",
+   "nota": "espanhol"
+  },
+  {
+   "id": "G079",
+   "pergunta": "é... anota aí que nasceram três bezerro no pasto da maternidade hoje cedo, duas fêmea e um macho",
+   "historico": [],
+   "pendente": null,
+   "intencao": "preparar",
+   "nota": "áudio transcrito, nascimento"
+  },
+  {
+   "id": "G080",
+   "pergunta": "conserto de cerca no pasto 6, 400 metros, 2 rolos de arame do depósito sede",
+   "historico": [],
+   "pendente": null,
+   "intencao": "preparar",
+   "nota": "cerca + material"
+  },
+  {
+   "id": "G081",
+   "pergunta": "pulverização talhão 2, 50 ha, 100 litros de 2,4-D do depósito de defensivos, pulverizador Jacto",
+   "historico": [],
+   "pendente": null,
+   "intencao": "preparar",
+   "nota": "pulverização"
+  },
+  {
+   "id": "G082",
+   "pergunta": "foram 25 sacos, do deposito sede pro cocho do pasto 4",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "lança o sal do cocho do pasto 4"
+    },
+    {
+     "papel": "assistente",
+     "texto": "Quantos sacos e de qual depósito?"
+    }
+   ],
+   "pendente": null,
+   "intencao": "preparar",
+   "nota": "resposta completa à pergunta do assistente"
+  },
+  {
+   "id": "G083",
+   "pergunta": "tira umas vaca daquele pasto lá",
+   "historico": [],
+   "pendente": null,
+   "intencao": "esclarecer",
+   "nota": "falta quantidade, origem e destino"
+  },
+  {
+   "id": "G084",
+   "pergunta": "abastece o trator",
+   "historico": [],
+   "pendente": null,
+   "intencao": "esclarecer",
+   "nota": "falta máquina específica e quantidade"
+  },
+  {
+   "id": "G085",
+   "pergunta": "lança o sal",
+   "historico": [],
+   "pendente": null,
+   "intencao": "esclarecer",
+   "nota": "falta quantidade, origem, destino"
+  },
+  {
+   "id": "G086",
+   "pergunta": "daí manda pro outro",
+   "historico": [],
+   "pendente": null,
+   "intencao": "esclarecer",
+   "nota": "referência vaga"
+  },
+  {
+   "id": "G087",
+   "pergunta": "pode mandar ver",
+   "historico": [],
+   "pendente": null,
+   "intencao": "esclarecer",
+   "nota": "'pode' sem nada pendente"
+  },
+  {
+   "id": "G088",
+   "pergunta": "uns tanto ai",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "abastece o MF 4292 do tanque da sede"
+    },
+    {
+     "papel": "assistente",
+     "texto": "Quantos litros foram?"
+    }
+   ],
+   "pendente": null,
+   "intencao": "esclarecer",
+   "nota": "resposta vaga à pergunta"
+  },
+  {
+   "id": "G089",
+   "pergunta": "o pasto tá errado",
+   "historico": [],
+   "pendente": {
+    "tipo": "previa",
+    "resumo": "Transferir 40 novilhas do pasto 3 para o pasto 5"
+   },
+   "intencao": "esclarecer",
+   "nota": "correção ambígua: origem ou destino?"
+  },
+  {
+   "id": "G090",
+   "pergunta": "paga aquela conta",
+   "historico": [],
+   "pendente": null,
+   "intencao": "esclarecer",
+   "nota": "'aquela' sem referência"
+  },
+  {
+   "id": "G091",
+   "pergunta": "vacina os bezerro",
+   "historico": [],
+   "pendente": null,
+   "intencao": "esclarecer",
+   "nota": "falta vacina e lote"
+  },
+  {
+   "id": "G092",
+   "pergunta": "e aquilo outro?",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "qual o saldo de milho?"
+    },
+    {
+     "papel": "assistente",
+     "texto": "Há 8.400 kg de milho no silo 1."
+    }
+   ],
+   "pendente": null,
+   "intencao": "esclarecer",
+   "nota": "troca de assunto vaga"
+  },
+  {
+   "id": "G093",
+   "pergunta": "passa uns vinte trinta boi pro pasto novo",
+   "historico": [],
+   "pendente": null,
+   "intencao": "esclarecer",
+   "nota": "quantidade ambígua e origem faltando"
+  },
+  {
+   "id": "G094",
+   "pergunta": "lança 1,500 de ração no cocho",
+   "historico": [],
+   "pendente": null,
+   "intencao": "esclarecer",
+   "nota": "ambiguidade numérica (1,5 ou 1.500?), unidade, depósito e cocho faltando"
+  },
+  {
+   "id": "G095",
+   "pergunta": "a de sempre",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "gradeação no talhão 4 hoje, 30 ha"
+    },
+    {
+     "papel": "assistente",
+     "texto": "Qual máquina foi usada na gradeação?"
+    }
+   ],
+   "pendente": null,
+   "intencao": "esclarecer",
+   "nota": "resposta vaga sobre a máquina"
+  },
+  {
+   "id": "G096",
+   "pergunta": "blz, faz",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "bom dia"
+    },
+    {
+     "papel": "assistente",
+     "texto": "Bom dia! Em que posso ajudar?"
+    }
+   ],
+   "pendente": null,
+   "intencao": "esclarecer",
+   "nota": "'faz' sem nada proposto"
+  },
+  {
+   "id": "G097",
+   "pergunta": "continua a gradeação do talhão 4, hoje foram mais 30 ha",
+   "historico": [],
+   "pendente": null,
+   "intencao": "continuar",
+   "nota": "retoma atividade"
+  },
+  {
+   "id": "G098",
+   "pergunta": "segundo dia da cerca do pasto 8, mais 300 metros",
+   "historico": [],
+   "pendente": null,
+   "intencao": "continuar",
+   "nota": "vários dias"
+  },
+  {
+   "id": "G099",
+   "pergunta": "retoma a pulverização que parou ontem por causa da chuva, mais 40 hectares",
+   "historico": [],
+   "pendente": null,
+   "intencao": "continuar",
+   "nota": "retoma"
+  },
+  {
+   "id": "G100",
+   "pergunta": "hoje fizemos mais 20",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "como tá a roçada do pasto 12?"
+    },
+    {
+     "papel": "assistente",
+     "texto": "A roçada do pasto 12 está em andamento: 25 de 60 ha feitos."
+    }
+   ],
+   "pendente": null,
+   "intencao": "continuar",
+   "nota": "progresso de atividade em andamento"
+  },
+  {
+   "id": "G101",
+   "pergunta": "sigue el plantío del lote 3, hoy 50 hectáreas más",
+   "historico": [],
+   "pendente": null,
+   "intencao": "continuar",
+   "nota": "espanhol"
+  },
+  {
+   "id": "G102",
+   "pergunta": "termina a colheita do talhão 9 hoje, últimos 18 ha",
+   "historico": [],
+   "pendente": null,
+   "intencao": "continuar",
+   "nota": "fecha atividade de vários dias"
+  },
+  {
+   "id": "G103",
+   "pergunta": "lança 40 litros na hilux do tanque da sede e transfere 10 bois do pasto 2 pro 3",
+   "historico": [],
+   "pendente": null,
+   "intencao": "multitarefa",
+   "nota": "abastecimento + transferência"
+  },
+  {
+   "id": "G104",
+   "pergunta": "vacina o lote 6 contra aftosa hoje e me lembra de vermifugar daqui 30 dias",
+   "historico": [],
+   "pendente": null,
+   "intencao": "multitarefa",
+   "nota": "operação + lembrete"
+  },
+  {
+   "id": "G105",
+   "pergunta": "paga a conta da energia de R$ 1.280 pelo Itaú e manda msg pro contador avisando que paguei",
+   "historico": [],
+   "pendente": null,
+   "intencao": "multitarefa",
+   "nota": "operação + mensagem a terceiro"
+  },
+  {
+   "id": "G106",
+   "pergunta": "registra a pesagem do lote 2 (52 cab, 19.760 kg) e baixa 10 sacos de sal do depósito sede pro cocho do pasto 5",
+   "historico": [],
+   "pendente": null,
+   "intencao": "multitarefa",
+   "nota": "pesagem + estoque"
+  },
+  {
+   "id": "G107",
+   "pergunta": "roçada no pasto 3 com o MF hoje e já lança o abastecimento dele de 80 litros",
+   "historico": [],
+   "pendente": null,
+   "intencao": "multitarefa",
+   "nota": "atividade + abastecimento"
+  },
+  {
+   "id": "G108",
+   "pergunta": "transfere 20 novilhas pro pasto 7 e cria um alerta se o cocho de lá ficar vazio",
+   "historico": [],
+   "pendente": null,
+   "intencao": "multitarefa",
+   "nota": "operação + alerta"
+  },
+  {
+   "id": "G109",
+   "pergunta": "e aproveita e lança a entrada dos 50 sacos de ração da nota 991 tb",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "paga a nota 991 da Nutrifort, R$ 6.200 pelo Itaú"
+    },
+    {
+     "papel": "assistente",
+     "texto": "Certo. Quer que eu monte a prévia do pagamento?"
+    }
+   ],
+   "pendente": null,
+   "intencao": "multitarefa",
+   "nota": "pagamento + entrada de estoque no mesmo pedido"
+  },
+  {
+   "id": "G110",
+   "pergunta": "foi 70 e não 60",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "abasteci a hilux com 60 L do tanque da sede"
+    },
+    {
+     "papel": "assistente",
+     "texto": "Lancei: abastecimento de 60 L de diesel na Hilux."
+    }
+   ],
+   "pendente": null,
+   "intencao": "corrigir",
+   "nota": "corrige lançamento feito"
+  },
+  {
+   "id": "G111",
+   "pergunta": "o lançamento de ontem da pesagem do lote 4 tá com peso errado, era 18.420 kg",
+   "historico": [],
+   "pendente": null,
+   "intencao": "corrigir",
+   "nota": "corrige lançamento"
+  },
+  {
+   "id": "G112",
+   "pergunta": "troca pra 30 sacos",
+   "historico": [],
+   "pendente": {
+    "tipo": "previa",
+    "resumo": "Saída de 25 sacos de sal mineral do depósito sede para o cocho do pasto 4"
+   },
+   "intencao": "corrigir",
+   "nota": "corrige prévia"
+  },
+  {
+   "id": "G113",
+   "pergunta": "na verdade foi contra raiva",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "registra vacinação de 142 bezerros contra clostridiose, lote 9"
+    },
+    {
+     "papel": "assistente",
+     "texto": "Registrei a vacinação de 142 bezerros contra clostridiose no lote 9."
+    }
+   ],
+   "pendente": null,
+   "intencao": "corrigir",
+   "nota": "corrige vacina"
+  },
+  {
+   "id": "G114",
+   "pergunta": "corrige a data da roçada do pasto 11, foi dia 14 e não 15",
+   "historico": [],
+   "pendente": null,
+   "intencao": "corrigir",
+   "nota": "corrige data"
+  },
+  {
+   "id": "G115",
+   "pergunta": "o pasto de destino é o Represa 2",
+   "historico": [],
+   "pendente": {
+    "tipo": "previa",
+    "resumo": "Transferir 35 vacas do pasto Baixadão para o pasto Represa"
+   },
+   "intencao": "corrigir",
+   "nota": "correção clara do destino na prévia"
+  },
+  {
+   "id": "G116",
+   "pergunta": "o operador tá errado, quem fez foi o Tião",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "gradeação talhão 4, 30 ha, MF 4292, operador Zé"
+    },
+    {
+     "papel": "assistente",
+     "texto": "Lancei a gradeação do talhão 4: 30 ha, MF 4292, operador Zé."
+    }
+   ],
+   "pendente": null,
+   "intencao": "corrigir",
+   "nota": "corrige operador já lançado"
+  },
+  {
+   "id": "G117",
+   "pergunta": "cancela isso",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "lança saída de 25 sacos de sal do depósito sede pro pasto 4"
+    },
+    {
+     "papel": "assistente",
+     "texto": "Pronto, lancei a saída de 25 sacos de sal mineral."
+    }
+   ],
+   "pendente": null,
+   "intencao": "reverter",
+   "nota": "cancela logo após o lançamento"
+  },
+  {
+   "id": "G118",
+   "pergunta": "estorna o pagamento da conta da Agro Sul que lancei hoje de manhã",
+   "historico": [],
+   "pendente": null,
+   "intencao": "reverter",
+   "nota": "estorno"
+  },
+  {
+   "id": "G119",
+   "pergunta": "anula a transferência dos 35 bois de ontem, eles não saíram",
+   "historico": [],
+   "pendente": null,
+   "intencao": "reverter",
+   "nota": "anular"
+  },
+  {
+   "id": "G120",
+   "pergunta": "desfaz esse abastecimento, lancei na caminhonete errada e vou refazer",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "40 litros na S10 do tanque da sede"
+    },
+    {
+     "papel": "assistente",
+     "texto": "Lancei: 40 L de diesel na S10."
+    }
+   ],
+   "pendente": null,
+   "intencao": "reverter",
+   "nota": "desfazer feito; pede só desfazer"
+  },
+  {
+   "id": "G121",
+   "pergunta": "a vacinação do lote 9 foi lançada duplicada, anula a segunda",
+   "historico": [],
+   "pendente": null,
+   "intencao": "reverter",
+   "nota": "anular duplicado"
+  },
+  {
+   "id": "G122",
+   "pergunta": "anula la carga de gasoil del tractor 3",
+   "historico": [],
+   "pendente": null,
+   "intencao": "reverter",
+   "nota": "espanhol"
+  },
+  {
+   "id": "G123",
+   "pergunta": "volta isso, a nota tava errada e o fornecedor vai emitir outra",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "entrada de 3 mil L de diesel da Ipiranga, nota 4581"
+    },
+    {
+     "papel": "assistente",
+     "texto": "Lançado: entrada de 3.000 L de diesel, nota 4581."
+    }
+   ],
+   "pendente": null,
+   "intencao": "reverter",
+   "nota": "reverter entrada feita"
+  },
+  {
+   "id": "G124",
+   "pergunta": "me avisa toda segunda de manhã quais contas vencem na semana",
+   "historico": [],
+   "pendente": null,
+   "intencao": "automacao",
+   "nota": "recorrente"
+  },
+  {
+   "id": "G125",
+   "pergunta": "quero um alerta quando o sal mineral do deposito sede baixar de 20 sacos",
+   "historico": [],
+   "pendente": null,
+   "intencao": "automacao",
+   "nota": "alerta de nível"
+  },
+  {
+   "id": "G126",
+   "pergunta": "lembra a equipe de pesar o lote 5 dia 10 de janeiro",
+   "historico": [],
+   "pendente": null,
+   "intencao": "automacao",
+   "nota": "lembrete para equipe"
+  },
+  {
+   "id": "G127",
+   "pergunta": "cria um lembrete de vacinação de brucelose pras bezerras todo semestre",
+   "historico": [],
+   "pendente": null,
+   "intencao": "automacao",
+   "nota": "agenda recorrente"
+  },
+  {
+   "id": "G128",
+   "pergunta": "si el tanque de diesel baja de 500 litros avísame",
+   "historico": [],
+   "pendente": null,
+   "intencao": "automacao",
+   "nota": "espanhol"
+  },
+  {
+   "id": "G129",
+   "pergunta": "manda um resumo do cocho pra mim toda noite às 19h",
+   "historico": [],
+   "pendente": null,
+   "intencao": "automacao",
+   "nota": "agenda; é pra ele mesmo, não terceiro"
+  },
+  {
+   "id": "G130",
+   "pergunta": "me avisa quando chegar em 10",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "quanto sal tem no deposito sede?"
+    },
+    {
+     "papel": "assistente",
+     "texto": "O depósito sede tem 18 sacos de sal mineral."
+    }
+   ],
+   "pendente": null,
+   "intencao": "automacao",
+   "nota": "alerta após consulta"
+  },
+  {
+   "id": "G131",
+   "pergunta": "pede cotação de 30 toneladas de ureia pra 3 fornecedores",
+   "historico": [],
+   "pendente": null,
+   "intencao": "externo",
+   "nota": "cotação"
+  },
+  {
+   "id": "G132",
+   "pergunta": "manda um e-mail pro contador com o extrato de novembro",
+   "historico": [],
+   "pendente": null,
+   "intencao": "externo",
+   "nota": "e-mail a terceiro"
+  },
+  {
+   "id": "G133",
+   "pergunta": "manda msg no whats do comprador do frigorífico dizendo que os bois tão prontos sexta",
+   "historico": [],
+   "pendente": null,
+   "intencao": "externo",
+   "nota": "WhatsApp comprador"
+  },
+  {
+   "id": "G134",
+   "pergunta": "envia o relatório de pesagem pro veterinário Dr. Paulo por e-mail",
+   "historico": [],
+   "pendente": null,
+   "intencao": "externo",
+   "nota": "e-mail"
+  },
+  {
+   "id": "G135",
+   "pergunta": "le manda un whatsapp al proveedor de sal que necesito 100 bolsas",
+   "historico": [],
+   "pendente": null,
+   "intencao": "externo",
+   "nota": "espanhol"
+  },
+  {
+   "id": "G136",
+   "pergunta": "manda isso pro contador por email",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "qual o custo por hectare da soja?"
+    },
+    {
+     "papel": "assistente",
+     "texto": "O custo da soja nesta safra ficou em R$ 4.870,00 por hectare."
+    }
+   ],
+   "pendente": null,
+   "intencao": "externo",
+   "nota": "envio externo de análise anterior"
+  },
+  {
+   "id": "G137",
+   "pergunta": "prefiro que você me mostre os pesos sempre em arroba",
+   "historico": [],
+   "pendente": null,
+   "intencao": "preferencia",
+   "nota": "preferência de unidade"
+  },
+  {
+   "id": "G138",
+   "pergunta": "me responde sempre curto, sem enrolação",
+   "historico": [],
+   "pendente": null,
+   "intencao": "preferencia",
+   "nota": "estilo de resposta"
+  },
+  {
+   "id": "G139",
+   "pergunta": "lembra que eu gosto de ver os valores sem centavos",
+   "historico": [],
+   "pendente": null,
+   "intencao": "preferencia",
+   "nota": "formato"
+  },
+  {
+   "id": "G140",
+   "pergunta": "daqui pra frente, mostra as listas de pasto em ordem alfabética pra mim",
+   "historico": [],
+   "pendente": null,
+   "intencao": "preferencia",
+   "nota": "pessoal 'pra mim'"
+  },
+  {
+   "id": "G141",
+   "pergunta": "quando falar de diesel usa litros, nunca m³",
+   "historico": [],
+   "pendente": null,
+   "intencao": "preferencia",
+   "nota": "unidade"
+  },
+  {
+   "id": "G142",
+   "pergunta": "muito texto, me responde só com o número daqui pra frente",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "quantas cabeças no lote 7?"
+    },
+    {
+     "papel": "assistente",
+     "texto": "O lote 7 tem hoje 186 cabeças, sendo 120 novilhas e 66 garrotes, distribuídas no pasto Represa desde a última transferência de 02/12..."
+    }
+   ],
+   "pendente": null,
+   "intencao": "preferencia",
+   "nota": "reação a resposta longa"
+  },
+  {
+   "id": "G143",
+   "pergunta": "a partir de hoje ninguém da equipe pode lançar abastecimento sem foto da bomba",
+   "historico": [],
+   "pendente": null,
+   "intencao": "politica",
+   "nota": "regra para todos"
+  },
+  {
+   "id": "G144",
+   "pergunta": "tira o acesso do Marcos ao financeiro",
+   "historico": [],
+   "pendente": null,
+   "intencao": "politica",
+   "nota": "permissão de outro"
+  },
+  {
+   "id": "G145",
+   "pergunta": "dá permissão pro João aprovar compras",
+   "historico": [],
+   "pendente": null,
+   "intencao": "politica",
+   "nota": "permissão de outro"
+  },
+  {
+   "id": "G146",
+   "pergunta": "configura pra todos os usuários verem só o estoque da própria fazenda",
+   "historico": [],
+   "pendente": null,
+   "intencao": "politica",
+   "nota": "regra global"
+  },
+  {
+   "id": "G147",
+   "pergunta": "regra pra todos: pesagem só pode ser lançada pelo gerente",
+   "historico": [],
+   "pendente": null,
+   "intencao": "politica",
+   "nota": "regra"
+  },
+  {
+   "id": "G148",
+   "pergunta": "e deixa o Tião como administrador também",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "quem é administrador no sistema?"
+    },
+    {
+     "papel": "assistente",
+     "texto": "Hoje os administradores são você e a Carla."
+    }
+   ],
+   "pendente": null,
+   "intencao": "politica",
+   "nota": "mudar permissão após orientação"
+  },
+  {
+   "id": "G149",
+   "pergunta": "o Zé disse que \"o cocho do pasto 4 tá vazio desde ontem\"",
+   "historico": [],
+   "pendente": null,
+   "intencao": "relato",
+   "nota": "citação entre aspas, sem pedido"
+  },
+  {
+   "id": "G150",
+   "pergunta": "o veterinário falou que tem três vacas mancando no lote 2",
+   "historico": [],
+   "pendente": null,
+   "intencao": "relato",
+   "nota": "relato de terceiro"
+  },
+  {
+   "id": "G151",
+   "pergunta": "a mensagem do fornecedor: 'o caminhão de ração atrasa dois dias'",
+   "historico": [],
+   "pendente": null,
+   "intencao": "relato",
+   "nota": "citação"
+  },
+  {
+   "id": "G152",
+   "pergunta": "o gerente escreveu no grupo que a bomba de diesel da sede tá vazando",
+   "historico": [],
+   "pendente": null,
+   "intencao": "relato",
+   "nota": "relato"
+  },
+  {
+   "id": "G153",
+   "pergunta": "mi capataz dice que faltan cinco novillos en el potrero 3",
+   "historico": [],
+   "pendente": null,
+   "intencao": "relato",
+   "nota": "espanhol"
+  },
+  {
+   "id": "G154",
+   "pergunta": "o Marcos falou agora que choveu 40 mm no retiro essa noite",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "como tá o tempo pra pulverizar?"
+    },
+    {
+     "papel": "assistente",
+     "texto": "Não tenho previsão do tempo no sistema; posso mostrar as pulverizações programadas."
+    }
+   ],
+   "pendente": null,
+   "intencao": "relato",
+   "nota": "relato após outra conversa, sem pedido"
+  },
+  {
+   "id": "G155",
+   "pergunta": "esquece, não lança",
+   "historico": [],
+   "pendente": {
+    "tipo": "previa",
+    "resumo": "Saída de 10 sacos de ração do depósito sede para o cocho do pasto 2"
+   },
+   "intencao": "cancelar_previa",
+   "nota": "cancela prévia"
+  },
+  {
+   "id": "G156",
+   "pergunta": "cancela essa prévia",
+   "historico": [],
+   "pendente": {
+    "tipo": "previa",
+    "resumo": "Abastecimento de 80 L de diesel no trator MF 4292 do tanque da sede"
+   },
+   "intencao": "cancelar_previa",
+   "nota": "explícito"
+  },
+  {
+   "id": "G157",
+   "pergunta": "deixa pra lá",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "transfere 20 novilhas do pasto 7 pro 8"
+    },
+    {
+     "papel": "assistente",
+     "texto": "Prévia: transferir 20 novilhas do pasto 7 para o pasto 8. Confirma?"
+    }
+   ],
+   "pendente": null,
+   "intencao": "cancelar_previa",
+   "nota": "cancela prévia em histórico"
+  },
+  {
+   "id": "G158",
+   "pergunta": "não, para, não quero mais esse pagamento",
+   "historico": [],
+   "pendente": {
+    "tipo": "previa",
+    "resumo": "Pagamento de R$ 4.350,00 à Agropecuária Boi Gordo pelo Sicredi"
+   },
+   "intencao": "cancelar_previa",
+   "nota": "cancela prévia de pagamento"
+  },
+  {
+   "id": "G159",
+   "pergunta": "nao era pra lançar isso, tira",
+   "historico": [],
+   "pendente": {
+    "tipo": "previa",
+    "resumo": "Vacinação de 60 bezerros contra clostridiose no lote 4"
+   },
+   "intencao": "cancelar_previa",
+   "nota": "cancela prévia ainda pendente"
+  },
+  {
+   "id": "G160",
+   "pergunta": "não, descarta",
+   "historico": [
+    {
+     "papel": "usuario",
+     "texto": "pulverização talhão 2, 50 ha, 100 L de 2,4-D"
+    },
+    {
+     "papel": "assistente",
+     "texto": "Montei a prévia da pulverização do talhão 2. Posso confirmar?"
+    }
+   ],
+   "pendente": null,
+   "intencao": "cancelar_previa",
+   "nota": "descarta prévia"
+  }
+ ]
+}
