@@ -15635,4 +15635,21 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R13/R14/R15:** sem nome de outro aplicativo; só servidor, vale igual no site, no Android e no iPhone sem build novo.
 - **Testes:** `assistenteLeitura` passa a esperar raciocínio baixo na consulta e médio na transferência simples; apartação continua alta. Nenhum teste apagado ou pulado.
 
-<!-- Próxima decisão: D-PROD-618 -->
+## D-PROD-618 — MAK IA: modelo pelo tipo do pedido
+
+**Data:** 2026-12-18 · **Tipo:** só servidor, sem migração e sem rota nova · **Base:** D-PROD-617
+
+> **Numeração:** a `main` indica `Próxima decisão: D-PROD-618`, que é esta. O marcador passa a D-PROD-619.
+
+- **Contexto:** depois da D-PROD-617 todo pedido ainda usava o maior modelo, até um "oi". O dono pediu o MAK IA rápido e seguindo as etapas do plano (etapa 2: modelo pelo tamanho do pedido).
+- **Decisão:**
+  1. `MODELO_DO_TIPO`: `conversa` vai no `claude-haiku-5-5`; `consulta`, `analise` e `lancamento` no `claude-sonnet-5-5`; `complexo` (apartação, vários passos) no `claude-opus-5-5`.
+  2. O classificador continua sendo o `tipoDoPedido` da D-PROD-617, sem chamada extra à IA, para não somar tempo antes da resposta.
+  3. `ASSISTENTE_MODELO`, quando preenchido com um nome válido, continua fixando um modelo só para tudo.
+  4. O modelo menor não tem troca automática no servidor quando recusa; nele o pedido vai sem `fallbacks`. Os outros continuam com `fallbacks: 'default'`.
+  5. O registro de uso passa a guardar também `modelo` (o escolhido), além de `modelos` (os que responderam).
+- **Fora:** atalho sem IA para saudação fica para depois; hoje os testes de custo usam "oi" como pedido real.
+- **R13/R14/R15:** sem nome de outro aplicativo; só servidor, vale igual no site, no Android e no iPhone sem build novo.
+- **Testes:** `assistenteLeitura` espera o modelo médio na consulta; `assistenteCusto` espera `modelo` no registro e o modelo menor, sem `fallbacks`, no "oi" sem modelo fixo. Nenhum teste apagado ou pulado.
+
+<!-- Próxima decisão: D-PROD-619 -->

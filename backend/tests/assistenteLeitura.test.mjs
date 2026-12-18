@@ -149,7 +149,8 @@ describe('assistente só de leitura (D-PROD-230)', () => {
     assert.doesNotMatch(JSON.stringify(pedidos), /PASTO DO B/);
     // A pergunta leva o dia da fazenda; modelo, ferramentas e fallback estão no pedido.
     assert.match(pedidos[0].messages.at(-1).content, /^Hoje é 2027-06-15\./);
-    assert.equal(pedidos[0].model, 'claude-opus-5-5');
+    // D-PROD-618: consulta vai no modelo médio.
+    assert.equal(pedidos[0].model, 'claude-sonnet-5-5');
     assert.equal(pedidos[0].fallbacks, 'default');
     // D-PROD-617: consulta simples pensa pouco (rapidez); alto só em pedido de vários passos.
     assert.equal(pedidos[0].output_config.effort, 'low');

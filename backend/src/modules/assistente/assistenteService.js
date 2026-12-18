@@ -33,11 +33,24 @@ const MAX_TOKENS = 12000;
 /** Teto do resultado de cada ferramenta mandado à IA (D-PROD-587: 60.000 → 30.000; D-PROD-617: 15.000 caracteres). */
 export const MAX_RESULTADO_CHARS_PADRAO = 15000;
 
-/** Modelo em uso: `ASSISTENTE_MODELO` no ambiente, senão o padrão. */
+/** Modelo fixo pelo ambiente (`ASSISTENTE_MODELO`), ou null quando não há um válido. */
 export const modeloEmUso = () => {
   const m = String(process.env.ASSISTENTE_MODELO ?? '').trim();
-  return /^claude-[a-z0-9-]+$/.test(m) ? m : MODELO;
+  return /^claude-[a-z0-9-]+$/.test(m) ? m : null;
 };
+/**
+ * D-PROD-618 — modelo pelo tamanho do pedido: conversa no menor (resposta na hora),
+ * consulta/análise/lançamento no médio (rápido e bom com ferramentas), vários passos no maior.
+ */
+export const MODELO_DO_TIPO = Object.freeze({
+  conversa: 'claude-haiku-5-5',
+  consulta: 'claude-sonnet-5-5',
+  analise: 'claude-sonnet-5-5',
+  lancamento: 'claude-sonnet-5-5',
+  complexo: MODELO,
+});
+/** Modelos sem troca automática no servidor quando o pedido é recusado. */
+const SEM_FALLBACK = new Set(['claude-haiku-5-5']);
 
 const maxResultadoChars = () => {
   const n = Number(process.env.ASSISTENTE_MAX_RESULTADO_CHARS);
@@ -231,7 +244,7 @@ export const perguntar = async (contexto, entrada, opcoes = {}) => {
   // D-PROD-617: tempo de cada etapa, gravado junto do uso (só números).
   const inicio = Date.now();
   const tipo = tipoDoPedido(entrada);
-  const tempos = { tipo, esforco: ESFORCO_DO_TIPO[tipo], ms_preparo: 0, ms_ia: 0, ms_ferramentas: 0, ms_total: 0 };
+  const tempos = { tipo, esforco: ESFORCO_DO_TIPO[tipo], modelo: modeloEmUso() ?? MODELO_DO_TIPO[tipo] ?? MODELO, ms_preparo: 0, ms_ia: 0, ms_ferramentas: 0, ms_total: 0 };
   const base = await criarExecutor(contexto, entrada.empresa_id);
   // D-PROD-589: ferramentas do catálogo do sistema ao lado das do pasto e do rebanho.
   const doCatalogo = criarExecutorCatalogo(contexto, entrada.empresa_id, opcoes.chamarRota);
@@ -309,11 +322,11 @@ const laco = async (entrada, opcoes, executor, cliente, uso) => {
     let resposta;
     const inicioChamada = Date.now();
     try {
+      const modelo = modeloEmUso() ?? MODELO_DO_TIPO[tipoDoPedido(entrada)] ?? MODELO;
       const params = {
-        model: modeloEmUso(),
+        model: modelo,
         max_tokens: MAX_TOKENS,
-        betas: ['server-side-fallback-2026-07-01'],
-        fallbacks: 'default',
+        ...(SEM_FALLBACK.has(modelo) ? {} : { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }),
         // D-PROD-611: entender o pedido antes de lançar; consulta pensa menos; fim do prazo, menos ainda.
         output_config: { effort: esforcoDoPedido(entrada, restante) },
         system: [{ type: 'text', text: PROMPT_SISTEMA, cache_control: { type: 'ephemeral' } }],

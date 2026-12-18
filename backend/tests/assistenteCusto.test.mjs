@@ -137,7 +137,7 @@ describe('controle de custo do assistente (D-PROD-587)', () => {
     const { ms_preparo, ms_ia, ms_ferramentas, ms_total, ...resto } = dados;
     assert.deepEqual(
       { ...resto },
-      { empresa_id: a.empresa.id, desfecho: 'respondida', chamadas: 1, entrada: 1000, saida: 500, cache_leitura: 2000, cache_escrita: 100, custo_usd: 0.0149, modelos: ['claude-opus-5-5'], tipo: 'consulta', esforco: 'low' }
+      { empresa_id: a.empresa.id, desfecho: 'respondida', chamadas: 1, entrada: 1000, saida: 500, cache_leitura: 2000, cache_escrita: 100, custo_usd: 0.0149, modelos: ['claude-opus-5-5'], tipo: 'consulta', esforco: 'low', modelo: 'claude-sonnet-5-5' }
     );
     for (const ms of [ms_preparo, ms_ia, ms_ferramentas, ms_total]) assert.ok(Number.isInteger(ms) && ms >= 0, `tempo inválido: ${ms}`);
     assert.ok(ms_total >= ms_ia, 'o total cobre a IA');
@@ -214,6 +214,8 @@ describe('controle de custo do assistente (D-PROD-587)', () => {
     pedidos = falso(final('ok'));
     process.env.ASSISTENTE_MODELO = 'gpt; drop table';
     await req('/assistente/perguntar', a.token, { empresa_id: a.empresa.id, pergunta: 'oi' });
-    assert.equal(pedidos[0].model, 'claude-opus-5-5');
+    // D-PROD-618: sem modelo fixo, conversa vai no menor, sem troca automática.
+    assert.equal(pedidos[0].model, 'claude-haiku-5-5');
+    assert.equal(pedidos[0].fallbacks, undefined);
   });
 });
