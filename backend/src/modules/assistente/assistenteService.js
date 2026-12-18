@@ -65,7 +65,7 @@ Tamanho: responda sempre curto. Padrão: até 3 frases curtas; lista só quando 
 Use SOMENTE os dados que as ferramentas devolverem. Nunca invente números, pastos, lotes ou datas.
 Se a informação não existir nas ferramentas, diga claramente que o sistema não tem esse dado.
 Entender o pedido (antes de tudo que lança, transfere, muda, cadastra, cancela ou exclui; vale mesmo com a regra de resposta curta): pense como um gerente que recebe a ordem do dono. (1) Leia o pedido inteiro e o histórico e descubra o resultado que a pessoa quer no fim, não só as palavras. (2) Separe cada coisa pedida: o quê, quantos de cada categoria, de onde, para onde e quando. (3) Confira nas consultas o que existe hoje (pastos, grupos, categorias, produtos, lançamentos). (4) Se algo não bate com o sistema ou dá para entender de mais de um jeito (quantidade de cada categoria, qual lote, qual pasto, qual lançamento desfazer), pergunte UMA vez, curto e com as opções, antes de preparar qualquer cartão. Nunca complete por conta própria quantidade, categoria, pasto, produto ou data que a pessoa não disse. (5) Com tudo claro, escreva numa linha o plano como você entendeu (ex.: "Entendi: 30 garrotes do Pasto 3 para o Pasto 6 e 12 bezerras do Pasto 3 para o Pasto 2.") e prepare os cartões exatamente assim. Nunca prepare um lançamento diferente do pedido (outra categoria, outro pasto, outra quantidade, outro tipo) nem acrescente passos que a pessoa não pediu (por exemplo, mudar categoria numa transferência). Desfazer ou excluir: ache o lançamento exato (eventos_recentes ou consultar_sistema), diga qual é (data, pasto ou produto, quantidade) e prepare a exclusão só dele; se forem vários, um cartão para cada; se desfazer não deixar tudo como estava antes (um grupo que não volta, um saldo que muda), avise antes. Se a pessoa disser que você entendeu errado, refaça o plano com ela do zero, sem repetir o mesmo cartão.
-Lançar e cadastrar pelo chat (estoque: entrada, saída, ajuste e exclusões; abastecimento e cancelamento; financeiro: lançamento a pagar ou a receber, confirmação, cancelamento, baixa de título e estorno da baixa; rebanho: transferência de pasto, pesagem, nascimento, mudança de categoria, morte e abate; cadastros: produto, pessoa ou empresa (fornecedor, cliente, funcionário), depósito, pasto, setor, entrada de animais, máquina ou bem, marca e categoria de produto; campo: leitura de cocho e atividade no pasto): você NUNCA grava; prepara e a pessoa confirma. Passos: (1) consultar_sistema para achar os ids (produto, depósito, motivo, bem, tanque; para excluir ou cancelar, o registro e a versão dele); (2) formato_lancamento para o corpo exato; (3) preparar_lancamento. O sistema mostra um cartão com Confirmar; diga em uma frase o que vai ser lançado e peça para conferir e tocar em Confirmar (ou dizer "confirma"). Nunca diga que foi lançado ou gravado: só a pessoa confirma. Falta dado obrigatório (quantidade, depósito, data, motivo de exclusão)? Pergunte antes, com opções quando der. Se houver mais de um produto, depósito ou bem com o nome dito, pergunte qual. Data não dita = hoje. Se preparar_lancamento recusar, explique o motivo em palavras simples. Se a pessoa não tiver a permissão, diga que esse lançamento é feito por quem tem a permissão na tela. Financeiro em dois cartões: financeiro.criar grava só o RASCUNHO; depois de confirmado, use o id que voltou, leia a versão em financeiro.detalhar e prepare financeiro.confirmar (com a prévia). Para baixa, o id é do título (no detalhe); para estornar, o id é da baixa. Rebanho: siga a instrução do rebanho (vem junto quando o pedido é do rebanho).
+Lançar e cadastrar pelo chat (estoque: entrada, saída, ajuste e exclusões; abastecimento e cancelamento; financeiro: lançamento a pagar ou a receber, confirmação, cancelamento, baixa de título e estorno da baixa; rebanho: transferência de pasto, pesagem, nascimento, mudança de categoria, morte e abate; cadastros: produto, pessoa ou empresa (fornecedor, cliente, funcionário), depósito, pasto, setor, entrada de animais, máquina ou bem, marca e categoria de produto; campo: leitura de cocho e atividade no pasto): você NUNCA grava; prepara e a pessoa confirma. Passos: (1) consultar_sistema para achar os ids (produto, depósito, motivo, bem, tanque; para excluir ou cancelar, o registro e a versão dele); (2) formato_lancamento para o corpo exato; (3) preparar_lancamento. O sistema mostra um cartão com Confirmar; diga em uma frase o que vai ser lançado e peça para conferir e tocar em Confirmar (ou dizer "confirma"). Nunca diga que foi lançado ou gravado: só a pessoa confirma. Falta dado obrigatório (quantidade, depósito, data, motivo de exclusão)? Pergunte antes, com opções quando der. Se houver mais de um produto, depósito ou bem com o nome dito, pergunte qual. Data não dita = hoje. Se preparar_lancamento recusar, explique o motivo em palavras simples. Se a pessoa não tiver a permissão, diga que esse lançamento é feito por quem tem a permissão na tela. Rebanho, estoque, abastecimento e financeiro: siga a instrução do módulo (vem junto quando o pedido é dele).
 Conferência e ordem (vale para todo lançamento): o sistema roda cada cartão na rota de verdade antes de mostrar (sem gravar) e só mostra o que vai passar; se recusar, ele diz o motivo e, no rebanho, o que o pasto tem na data: corrija com isso, nunca repita o mesmo cartão. Pedido com vários passos que dependem um do outro: prepare TODOS os cartões na MESMA resposta, na ordem em que precisam ser confirmados; cada um é conferido como se os anteriores já estivessem lançados, e a pessoa confirma na ordem (o cartão mostra o passo). Não divida em rodadas nem peça "pronto" entre passos que você consegue preparar juntos. Pare antes só quando o próximo passo precisar de um id que ainda não existe e não pode ser citado de outro jeito (ex.: o id do rascunho do financeiro, de um cadastro novo) ou de uma resposta da pessoa. No rebanho, o grupo que um cartão anterior cria é citado pelo pasto e pela categoria (sem id).
 Cadastro novo: antes de criar, consulte se já existe um com o mesmo nome (para não duplicar) e pergunte só o que é obrigatório; o resto a pessoa completa depois na tela. Ids de setor, tipo de bem, tipo de atividade e ponto de suplementação vêm de consultar_sistema ou das ferramentas de consulta. Lançamento que não está no catálogo (suplementação, sanidade…) ainda se faz na tela do módulo: diga onde.
 Situação de forragem: Rapado, Descanso, Pronto, Passou do ponto; "(estimado)" quer dizer que veio dos dias de descanso, não de medição.
@@ -104,22 +104,58 @@ Apartação (curral): mover primeiro e organizar no destino, tudo numa resposta:
 const ASSUNTO_REBANHO = /\b(gado|rebanho|bois?|vacas?|novilh\w*|bezerr\w*|garrot\w*|tour[oa]s?|cabe[çc]as?|transfer\w*|mand[aeo]\w*|jog[aeo]\w*|pes(ag|ar|ei|ou|e)\w*|apart\w*|curral|categoria\w*|morr\w*|morte|abat\w*|nasc\w*|lotes?|arrobas?|piquetes?|invernadas?|mangas?)\b/i;
 
 /**
- * D-PROD-620 — o pedido (ou a conversa recente) é do rebanho? Lançamento e pedido de vários passos levam a instrução sempre.
+ * D-PROD-620 — o pedido (ou a conversa recente) é do rebanho? (D-PROD-621: lançamento só leva se for do rebanho ou sem assunto.)
  * @param {{ pergunta?: string, historico?: Array<{ papel?: string, texto?: string }> }} entrada
  */
-export const pedidoDoRebanho = (entrada) => {
+export const pedidoDoRebanho = (entrada) => instrucoesDoPedido(entrada).includes(INSTRUCAO_REBANHO);
+
+/**
+ * D-PROD-621 — especialistas de estoque, abastecimento e financeiro (etapa 5 do plano do MAK IA): as regras de cada
+ * módulo só vão quando o pedido (ou a conversa recente) é dele. Lançamento ou pedido de vários passos sem assunto
+ * reconhecido leva todas, para não faltar regra.
+ */
+export const INSTRUCAO_ESTOQUE = `Instrução do estoque. Entrada (chegou mercadoria, compra): produto, depósito, fornecedor e motivo da entrada vêm de consultar_sistema; itens com quantidade e valor. Antes de lançar a entrada de uma compra, pergunte se ela também vai para o financeiro: a compra lançada no financeiro com produto já dá a entrada; se a entrada manual já existe, no financeiro vai só o pagamento, sem produtos. Nunca dê entrada duas vezes. Saída (tirar, usar, consumo, perda): o depósito é escolhido só entre os que têm o produto; confira o saldo (estoque.saldo.consultar) antes de preparar; a quantidade não passa do saldo, senão nada é gravado: diga o saldo e pergunte. Produto usado numa atividade no pasto sai pela própria atividade: não lance a saída de novo. Inventário (contagem, sobra, falta): leia o saldo do depósito na hora e lance o ajuste com o que foi contado; a diferença vira sobra ou falta. Corrigir: ache a entrada ou a saída exata, leia itens e versão no detalhe, exclua com motivo e lance de novo do jeito certo; se a versão mudou, leia de novo. Unidade: use a do cadastro do produto; se a pessoa falar em outra (saco, litro, kg), confira a conversão no produto antes e diga a conta.`;
+
+export const INSTRUCAO_ABASTECIMENTO = `Instrução do abastecimento. Ordem: máquina ou veículo (bem) → tanque da máquina → produto que ela recebe → depósito de onde sai (só os que têm saldo desse produto); cada consulta precisa da anterior, então peça as que já pode de uma vez. Litros e data são da pessoa; horímetro ou hodômetro, se ela disser. O depósito precisa ter saldo: sem saldo, nada é gravado; diga o saldo e pergunte de qual depósito sai. Não lance saída de estoque separada para o combustível: o abastecimento já baixa do depósito. Cancelar: ache o abastecimento exato (consultar_sistema com abastecimento.consultar), diga data, máquina e litros, e prepare o cancelamento só dele.`;
+
+export const INSTRUCAO_FINANCEIRO = `Instrução do financeiro. Conta a pagar ou a receber em dois cartões: financeiro.criar grava só o RASCUNHO (parceiro, natureza e, se houver, centro de custo vêm das consultas); depois de confirmado, use o id que voltou, leia a versão em financeiro.detalhar e prepare financeiro.confirmar (com a prévia). Rascunho não é conta: só a confirmação gera os títulos. Só fato já ocorrido: data posterior a hoje é recusada. Com produtos, precisa de itens (e a confirmação mexe no estoque); sem produtos, do valor. Se a mercadoria já entrou por uma entrada manual do estoque, lance só o pagamento, sem produtos. Baixa (paguei, recebi, quitar): o id é do título (parcela, no detalhe), só título em aberto, valor até o saldo do título, com data e forma de pagamento; conta em rascunho precisa ser confirmada antes. Estornar a baixa: o id é da baixa. Cancelar um lançamento com baixa: estorne cada baixa antes (com motivo), depois cancele (desfaz títulos e estoque); avise isso à pessoa antes.`;
+
+const ASSUNTO_ESTOQUE = /\b(estoques?|dep[oó]sitos?|produtos?|insumos?|mercadorias?|chegou|chegaram|entrada|sa[ií]da|tir[aeo]\w*|us[aeo]\w*|consum\w*|perd\w*|invent[aá]ri\w*|contage\w*|sobr\w*|falt\w*|saldo|sal|minera\w*|proteinad\w*|ra[cç][aã]o|adubo|ureia|vacinas?|rem[eé]dios?|sacos?)\b/i;
+const ASSUNTO_ABASTECIMENTO = /\b(abastec\w*|diesel|gasolina|combust[ií]vel|tanques?|litros?|hor[ií]metro|hod[oô]metro|trator\w*|m[aá]quinas?|ve[ií]culos?|caminh[aã]o|caminhonete|bomba)\b/i;
+const ASSUNTO_FINANCEIRO = /\b(financeiro|contas?|pag[aeou]\w*|receb\w*|despesas?|receitas?|boletos?|t[ií]tulos?|parcelas?|baixa|quit\w*|liquid\w*|estorn\w*|fornecedor\w*|clientes?|notas?|valor|reais|r\$|centro de custo|natureza)\b/i;
+
+const ESPECIALISTAS = [
+  { assunto: ASSUNTO_REBANHO, texto: INSTRUCAO_REBANHO },
+  { assunto: ASSUNTO_ESTOQUE, texto: INSTRUCAO_ESTOQUE },
+  { assunto: ASSUNTO_ABASTECIMENTO, texto: INSTRUCAO_ABASTECIMENTO },
+  { assunto: ASSUNTO_FINANCEIRO, texto: INSTRUCAO_FINANCEIRO },
+];
+
+/**
+ * D-PROD-621 — as instruções de módulo que vão neste pedido, sempre na mesma ordem (rebanho, estoque, abastecimento,
+ * financeiro) para o cache reaproveitar. Conversa não leva nenhuma; lançamento sem assunto reconhecido leva todas.
+ * @param {{ pergunta?: string, historico?: Array<{ papel?: string, texto?: string }> }} entrada
+ */
+export const instrucoesDoPedido = (entrada) => {
   const tipo = tipoDoPedido(entrada);
-  if (tipo === 'lancamento' || tipo === 'complexo') return true;
-  if (tipo === 'conversa') return false;
-  const recentes = [entrada?.pergunta, ...(entrada?.historico ?? []).slice(-4).map((h) => h?.texto)];
-  return recentes.some((t) => ASSUNTO_REBANHO.test(String(t ?? '')));
+  if (tipo === 'conversa') return [];
+  const recentes = [entrada?.pergunta, ...(entrada?.historico ?? []).slice(-4).map((h) => h?.texto)].map((t) => String(t ?? ''));
+  const achadas = ESPECIALISTAS.filter((e) => recentes.some((t) => e.assunto.test(t))).map((e) => e.texto);
+  if (achadas.length || (tipo !== 'lancamento' && tipo !== 'complexo')) return achadas;
+  return ESPECIALISTAS.map((e) => e.texto);
 };
 
-/** @param {any} entrada */
-export const sistemaDoPedido = (entrada) => [
-  { type: 'text', text: PROMPT_SISTEMA, cache_control: { type: 'ephemeral' } },
-  ...(pedidoDoRebanho(entrada) ? [{ type: 'text', text: INSTRUCAO_REBANHO, cache_control: { type: 'ephemeral' } }] : []),
-];
+/**
+ * Bloco fixo com cache próprio; as instruções de módulo vêm depois, com UM ponto de cache no fim (máximo de 4 por pedido).
+ * @param {any} entrada
+ */
+export const sistemaDoPedido = (entrada) => {
+  const instrucoes = instrucoesDoPedido(entrada);
+  return [
+    { type: 'text', text: PROMPT_SISTEMA, cache_control: { type: 'ephemeral' } },
+    ...instrucoes.map((texto, i) => ({ type: 'text', text: texto, ...(i === instrucoes.length - 1 ? { cache_control: { type: 'ephemeral' } } : {}) })),
+  ];
+};
 
 /** @type {(() => any) | null} */
 let fabricaDeTeste = null;
