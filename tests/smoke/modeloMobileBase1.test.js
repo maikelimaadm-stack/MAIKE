@@ -99,7 +99,7 @@ describe("modelo Base1 do celular — configuração única", () => {
   });
 
   it("os botões redondos do topo ficam a 16 px da borda (a margem da tela), na página e na janela", () => {
-    expect(css).toMatch(/\.mk-mhdr\.mk-mhdr--edit[^{]*\.mk-ll-dlg\.is-tela \.mk-ll-dlg__head[^{]*\{[^}]*padding-left:\s*var\(--b1l-borda\)\s*!important;\s*padding-right:\s*var\(--b1l-borda\)\s*!important/);
+    expect(css).toMatch(/\.mk-mhdr\.mk-mhdr--edit[^{]*\.mk-ll-dlg\.is-tela \.mk-ll-dlg__head[^{]*\{[^}]*padding-left:\s*max\(var\(--b1l-borda\),\s*var\(--mk-safe-left, 0px\)\)\s*!important;\s*padding-right:\s*max\(var\(--b1l-borda\),\s*var\(--mk-safe-right, 0px\)\)\s*!important/);
     expect(css).toMatch(/\.mk-ll-dlg\.is-tela \.mk-ll-dlg__head[^{]*\{\s*grid-template-columns:\s*44px minmax\(0, 1fr\) 44px\s*!important/);
   });
 

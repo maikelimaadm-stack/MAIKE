@@ -70,6 +70,7 @@
 .mk-ll-dlg.is-desktop:not(#mk-padrao) {
   width: min(720px, calc(100vw - 48px));
   max-height: calc(100vh - 64px);
+  max-height: calc(100 * var(--mk-dvh, 1dvh) - 64px);
   border: 1px solid var(--mkq-e7eaee, var(--ds-linha));
   border-radius: 12px;
   box-shadow: 0 16px 48px rgba(var(--mkq-rgb-15-23-42, 15, 23, 42), 0.18);
@@ -85,6 +86,7 @@
   .mk-ll-dlg--largo.is-desktop:has(.mk-dp):not(#mk-padrao) {
     width: 600px;
     max-height: min(780px, calc(100vh - 64px));
+    max-height: min(780px, calc(100 * var(--mk-dvh, 1dvh) - 64px));
   }
   /* Gráficos e réguas (SVG com viewBox) crescem com a largura, letras junto: no computador
      ficam na altura do celular, centralizados. Ícones (24 px) não são afetados. */
