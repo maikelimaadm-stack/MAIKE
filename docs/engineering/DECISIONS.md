@@ -15652,4 +15652,18 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R13/R14/R15:** sem nome de outro aplicativo; só servidor, vale igual no site, no Android e no iPhone sem build novo.
 - **Testes:** `assistenteLeitura` espera o modelo médio na consulta; `assistenteCusto` espera `modelo` no registro e o modelo menor, sem `fallbacks`, no "oi" sem modelo fixo. Nenhum teste apagado ou pulado.
 
-<!-- Próxima decisão: D-PROD-619 -->
+## D-PROD-619 — MAK IA: achar o cadastro pelo nome falado e vocabulário do campo
+
+**Data:** 2026-12-18 · **Tipo:** só servidor, sem migração e sem rota nova · **Base:** D-PROD-618
+
+> **Numeração:** a `main` indica `Próxima decisão: D-PROD-619`, que é esta. O marcador passa a D-PROD-620.
+
+- **Contexto:** o dono disse que o MAK IA "não entende muito o que eu falo". Na voz e no texto rápido os nomes chegam diferentes do cadastro ("invernada do corgo", "pasto três", "lote 03"), e a IA listava tudo e comparava sozinha, devagar e errando. O plano do MAK IA chama isso de etapa 3.
+- **Decisão:**
+  1. Novo `assistenteNomes.js`: tira acento, caixa e palavras vazias, troca número falado por algarismo ("três" → 3, "03" → 3), compara por distância de letras e por começo de palavra, e dá uma nota de 0 a 1. Número diferente zera a nota (pasto 3 nunca vira pasto 13).
+  2. Nova ferramenta `achar_por_nome` (só leitura, tenant do pedido): procura o nome dito em pastos, grupos do rebanho, categorias de manejo, depósitos, produtos e máquinas (com o código da frota) e devolve até 5 por tipo, com a nota.
+  3. Instrução da IA: usar `achar_por_nome` para qualquer nome dito; com um só acima de 0,9, seguir com ele; senão perguntar mostrando as opções. E um vocabulário do campo (mandar/jogar = transferência, apartar, morreu, arroba = 15 kg, piquete/invernada/manga = pasto, sal/mineral/proteinado = produto do cocho).
+- **R13/R14/R15:** sem nome de outro aplicativo; só servidor, vale igual no site, no Android e no iPhone sem build novo.
+- **Testes:** `assistenteNomes` (unidade, números falados e notas); `assistenteLeitura` prova que `achar_por_nome` acha o pasto escrito errado só no próprio tenant e devolve `nada` para um nome sem par. Nenhum teste apagado ou afrouxado.
+
+<!-- Próxima decisão: D-PROD-620 -->
