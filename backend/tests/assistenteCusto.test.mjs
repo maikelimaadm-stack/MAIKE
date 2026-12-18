@@ -133,10 +133,14 @@ describe('controle de custo do assistente (D-PROD-587)', () => {
     const uso = await registrosDeUso(a.clienteId);
     assert.equal(uso.length, 1);
     const dados = /** @type {any} */ (uso[0].dados_novos);
+    // D-PROD-617: o tempo de cada etapa entra como número; o tipo e o esforço são rótulos fixos, não o texto.
+    const { ms_preparo, ms_ia, ms_ferramentas, ms_total, ...resto } = dados;
     assert.deepEqual(
-      { ...dados },
-      { empresa_id: a.empresa.id, desfecho: 'respondida', chamadas: 1, entrada: 1000, saida: 500, cache_leitura: 2000, cache_escrita: 100, custo_usd: 0.0149, modelos: ['claude-opus-5-5'] }
+      { ...resto },
+      { empresa_id: a.empresa.id, desfecho: 'respondida', chamadas: 1, entrada: 1000, saida: 500, cache_leitura: 2000, cache_escrita: 100, custo_usd: 0.0149, modelos: ['claude-opus-5-5'], tipo: 'consulta', esforco: 'low' }
     );
+    for (const ms of [ms_preparo, ms_ia, ms_ferramentas, ms_total]) assert.ok(Number.isInteger(ms) && ms >= 0, `tempo inválido: ${ms}`);
+    assert.ok(ms_total >= ms_ia, 'o total cobre a IA');
     assert.ok(uso[0].usuario_id, 'o ator vem da sessão');
     assert.doesNotMatch(JSON.stringify(uso), /secreta/);
   });
