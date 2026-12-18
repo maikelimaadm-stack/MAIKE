@@ -15681,4 +15681,19 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R13/R14/R15:** sem nome de outro aplicativo; só servidor, vale igual no site, no Android e no iPhone sem build novo.
 - **Testes:** `assistenteInstrucaoRebanho` (unidade: as regras saíram do prompt fixo, quando a instrução vai e que o prompt fixo não muda); `assistenteLeitura` prova o pasto falado errado em `rebanho_por_pasto`. Nenhum teste apagado ou afrouxado.
 
-<!-- Próxima decisão: D-PROD-621 -->
+## D-PROD-621 — MAK IA: especialistas de estoque, abastecimento e financeiro
+
+**Data:** 2026-12-18 · **Tipo:** só servidor, sem migração e sem rota nova · **Base:** D-PROD-617, D-PROD-620
+
+> **Numeração:** a `main` indica `Próxima decisão: D-PROD-621`, que é esta. O marcador passa a D-PROD-622.
+
+- **Contexto:** etapa 5 do plano do MAK IA. Depois da etapa 4, o rebanho tinha a sua instrução à parte, mas estoque, abastecimento e financeiro seguiam com poucas regras (ou nenhuma) e o "financeiro em dois cartões" ia em todo pedido.
+- **Decisão:**
+  1. Três instruções novas, tiradas dos fluxos de negócio do produto: `INSTRUCAO_ESTOQUE` (entrada sem dar entrada duas vezes com o financeiro, saída só de depósito com saldo, inventário, corrigir com a versão lida, unidade do cadastro), `INSTRUCAO_ABASTECIMENTO` (máquina → tanque → produto → depósito com saldo, sem saída de estoque à parte, cancelar só o abastecimento exato) e `INSTRUCAO_FINANCEIRO` (rascunho e confirmação, só fato ocorrido, baixa no título em aberto até o saldo, estornar baixas antes de cancelar). O texto do financeiro saiu do `PROMPT_SISTEMA`.
+  2. `instrucoesDoPedido` escolhe no servidor, sem IA, pelas palavras da pergunta e das 4 últimas falas, quais instruções vão: rebanho, estoque, abastecimento e financeiro, sempre nessa ordem (para o cache reaproveitar). O "oi" não leva nenhuma; lançamento ou pedido de vários passos sem assunto reconhecido leva todas. Lançamento de estoque deixa de levar a instrução do rebanho (D-PROD-620 mandava em todo lançamento).
+  3. O prompt fixo continua o primeiro bloco, com cache próprio; as instruções vêm depois com um só ponto de cache no fim (o pedido aceita no máximo 4).
+- **Fora:** o resumo pronto da fazenda e o rascunho guardado no servidor (etapas 6 e 7, com migração e GO do proprietário).
+- **R13/R14/R15:** sem nome de outro aplicativo; só servidor, vale igual no site, no Android e no iPhone sem build novo.
+- **Testes:** `assistenteInstrucaoRebanho` (unidade: as regras de cada módulo saíram do prompt fixo, qual instrução vai em cada pergunta, a ordem fixa e o ponto de cache no último bloco). Nenhum teste apagado; o caso "lança a saída de sal leva a instrução do rebanho" mudou de propósito para levar a do estoque.
+
+<!-- Próxima decisão: D-PROD-622 -->
