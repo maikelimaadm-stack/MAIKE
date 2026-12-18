@@ -223,11 +223,8 @@ export default function CadastroListaChrome({
   }, [recordMode]);
   const searchRowRef = useRef(/** @type {HTMLDivElement | null} */ (null));
 
-  // Celular: sem "Carregar mais" — carrega 200 por vez ao chegar perto do fim.
-  useEffect(() => {
-    if (celular && onPageSizeChange && pageSize < 200) onPageSizeChange(200);
-  }, [celular, onPageSizeChange, pageSize]);
-
+  // Celular: sem "Carregar mais" — carrega 200 por vez ao chegar perto do fim. O tamanho de 200 vem do hook de
+  // paginação (`pageSize` já é o efetivo); o chrome não grava a preferência no celular.
   const carregarAoRolar = (event) => {
     if (!celular || !hasMore || loadingMore || !onLoadMore) return;
     const el = /** @type {HTMLElement} */ (event.target);
