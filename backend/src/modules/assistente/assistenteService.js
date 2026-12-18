@@ -23,6 +23,7 @@ import { DEFINICOES_FERRAMENTAS, criarExecutor } from './assistenteFerramentas.j
 import { DEFINICOES_CATALOGO, criarExecutorCatalogo } from './assistenteCatalogo.js';
 import { DEFINICOES_LANCAMENTO, criarExecutorLancamentos } from './assistenteLancamentos.js';
 import { conferirLimites, registrarUso, somarUso, somarUsoOpenAI, usoVazio } from './assistenteCusto.js';
+import { comparacaoEmSombra } from './interpretacao.js';
 import { resumoDaFazenda } from './assistenteResumo.js';
 import { blocoDeContexto, validarContexto } from '../../conhecimentoProduto/contextoDaTela.js';
 import { memoriasParaPergunta } from '../conhecimento/conhecimentoService.js';
@@ -331,7 +332,7 @@ export const perguntar = async (contexto, entradaDoPedido, opcoes = {}) => {
   ]);
   const entrada = semHistorico && guardadas.length ? { ...entradaDoPedido, historico: historicoDaConversa(guardadas) } : entradaDoPedido;
   const tipo = tipoDoPedido(entrada);
-  const tempos = { tipo, esforco: ESFORCO_DO_TIPO[tipo], modelo: modeloEmUso() ?? MODELO_DO_TIPO[tipo] ?? MODELO, ms_preparo: 0, ms_ia: 0, ms_ferramentas: 0, ms_total: 0 };
+  const tempos = { tipo, esforco: ESFORCO_DO_TIPO[tipo], modelo: modeloEmUso() ?? MODELO_DO_TIPO[tipo] ?? MODELO, ms_preparo: 0, ms_ia: 0, ms_ferramentas: 0, ms_total: 0, interpretacao: comparacaoEmSombra(entrada, tipo) };
   // D-PROD-589: ferramentas do catálogo do sistema ao lado das do pasto e do rebanho.
   const doCatalogo = criarExecutorCatalogo(contexto, entrada.empresa_id, opcoes.chamarRota);
   // D-PROD-596: preparar lançamentos (a pessoa confirma no cartão; a IA nunca grava).
@@ -444,7 +445,7 @@ const perguntarPelaOpenAI = async (contexto, entradaDoPedido, opcoes) => {
   const entrada = semHistorico && guardadas.length ? { ...entradaDoPedido, historico: historicoDaConversa(guardadas) } : entradaDoPedido;
   await conferirLimites(contexto);
   const leitura = config.ferramentas === true;
-  const tempos = { tipo: tipoDoPedido(entrada), esforco: leitura ? 'leitura' : 'texto', modelo: config.modelo, ms_preparo: Date.now() - inicio, ms_ia: 0, ms_ferramentas: 0, ms_total: 0 };
+  const tempos = { tipo: tipoDoPedido(entrada), esforco: leitura ? 'leitura' : 'texto', modelo: config.modelo, ms_preparo: Date.now() - inicio, ms_ia: 0, ms_ferramentas: 0, ms_total: 0, interpretacao: comparacaoEmSombra(entrada, tipoDoPedido(entrada)) };
 
   /** @type {any[]} */
   const itens = [];

@@ -15768,4 +15768,20 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** apagar `MAK_IA_OPENAI_LEITURA` (volta ao P1, só texto) ou `MAK_IA_PROVIDER` (volta ao legado).
 - **Testes:** `assistenteOpenAILeitura` (13: inventário, flag, conferência, 5 chamadas paralelas fora de ordem com pico 3, redutor, sem ferramentas com a flag desligada, outra empresa por id sem vazamento e sem gravação, lançamento/campo extra/JSON quebrado sem executar, rodada incompleta sem executar, erro de ferramenta, raciocínio liga/desliga, limite de 8 rodadas, SSE). Todos os 147 testes do assistente passam. Nenhum teste apagado.
 
-<!-- Próxima decisão: D-PROD-626 -->
+## D-PROD-626 — MAK IA: P3, interpretação local do turno em modo sombra (desligado)
+
+**Data:** 2026-12-18 · **Tipo:** servidor, sem migração, sem mudança visual, desligado por padrão · **Base:** D-PROD-617, D-PROD-624, D-PROD-625
+
+> **Numeração:** a `main` indica `Próxima decisão: D-PROD-626`, que é esta. O marcador passa a D-PROD-627. A etapa 9 local que usava D-PROD-624 será renumerada. Conferir de novo antes do merge (regra A5).
+
+- **Contexto:** P3 do pacote MAK IA (06_Entregas): classificador local, contrato, testes de fala, relação entre turnos e política de negação; comparar sem chamar a IA; só ativar depois da comparação. Meta: 95% de intenção numa amostra independente, zero efeito em pergunta protegida.
+- **Decisão:**
+  1. `interpretacao.js` devolve o envelope de `contratos/turno.schema.json` (19 intenções, domínios, entidades, proibições, faltas, relação com o turno anterior, efeito máximo, esforço, `confirmacao_valida: false` sempre). Sem IA, sem banco e sem efeito.
+  2. `MAK_IA_CLASSIFICADOR=sombra` grava no registro de uso só os rótulos (intenção, efeito, relação, tipo atual e se diverge). Rota, ferramentas, cartão e resposta ficam iguais. Qualquer outro valor desliga.
+  3. **Não há modo ativo.** A amostra cega final (160 falas de um terceiro autor, rodada uma vez com o classificador congelado) deu 108/160 = 67,5%, abaixo dos 95%. Ligar o classificador para decidir fica para depois de um método que passe na meta (classificador pela IA, com GO por ser pago, ou exemplos reais rotulados).
+- **Evidência:** `docs/engineering/MAK-IA-OPENAI-P3-REPORT.md` (n, distribuição, resultado por intenção, casos não avaliados). Conjuntos sintéticos em `backend/tests/fixtures/mak-ia-falas-*.json`.
+- **Sem mudança:** confirmação, legado, OpenAI, rotas, SSE e app. Sem migração.
+- **Reversão:** apagar `MAK_IA_CLASSIFICADOR`.
+- **Testes:** `assistenteInterpretacao` (9: envelope válido em todos os conjuntos e nunca confirmação; rótulos cobrem as 19; 42/42; desenvolvimento 150/150 e 160/160; piso da cega 108/160 com no máximo 2 protegidas em prévia; números por extenso e entidades separadas; negação, citação, "sim" e turnos; modo e rótulos sem texto; sombra no chat com a mesma resposta, o mesmo pedido à IA e só rótulos no uso). Suíte do assistente 156/156. Nenhum teste apagado.
+
+<!-- Próxima decisão: D-PROD-627 -->
