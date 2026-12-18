@@ -30,6 +30,7 @@
     { "arquivo": "src/hooks/useVozDoAssistente.js", "motivo": "D-PROD-598: falar a pergunta e ouvir a resposta do MAK IA usam o motor de voz do aparelho (plugin Android no app, reconhecimento e leitura do navegador no site); a tela, o botão e o gesto são os mesmos" },
     { "arquivo": "src/lib/nativo/linksExternosIos.js", "motivo": "D-PROD-461: no iPhone os links externos (http/https) abrem no navegador interno do sistema, sem sair do app; o link é o mesmo no site e no Android" },
     { "arquivo": "src/lib/nativo/dialogoNativo.js", "motivo": "D-PROD-461: caixas de aviso do sistema no app com o nome do app no título (o navegador do app mostraria 'localhost')" },
+    { "arquivo": "src/lib/nativo/localizacaoNativa.js", "motivo": "localização do aparelho: no app (iPhone e Android) pelo plugin do sistema, com o nome do app no pedido de permissão (o navegador do iPhone mostraria 'localhost'); no site, navigator.geolocation. A mesma posição, as mesmas opções e os mesmos erros para quem chama" },
     { "arquivo": "src/lib/mapaNativo/religarMapaIos.js", "motivo": "D-PROD-461: o mapa nativo do iPhone é religado à tela ao voltar ao Mapa Geral" },
     { "arquivo": "src/components/assistente/assistenteLigado.js", "motivo": "D-PROD-461: a IA fica desligada no app do iPhone por decisão do dono (loja do aparelho); no site e no Android segue a variável" }
   ]

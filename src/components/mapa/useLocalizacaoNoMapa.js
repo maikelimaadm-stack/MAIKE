@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { temMouse } from "@/lib/mapaNativo/editorNoMapa.js";
+import { localizacaoDisponivel, localizacaoNativa } from "@/lib/nativo/localizacaoNativa.js";
 
 /**
  * D-PROD-302 — a localização do aparelho no Mapa Geral: GPS de verdade, sempre
@@ -102,11 +103,11 @@ export function useLocalizacaoNoMapa({ mapInstanceRef, ativo, aoErro, centrarEm 
     setPosicao(nova);
   }, []);
 
-  // GPS ligado enquanto a camada estiver ligada.
+  // GPS ligado enquanto a camada estiver ligada. No app, o GPS vem do plugin (permissão "MAK Gestão"); na web, do navegador.
   useEffect(() => {
-    if (!ativo || typeof navigator === "undefined" || typeof navigator.geolocation?.watchPosition !== "function") return undefined;
+    if (!ativo || !localizacaoDisponivel()) return undefined;
     let avisado = false;
-    const id = navigator.geolocation.watchPosition(
+    const id = localizacaoNativa.watchPosition(
       (pos) => receber(deGeolocation(pos)),
       (erro) => {
         const msg = mensagemDoErroGps(erro);
@@ -117,7 +118,7 @@ export function useLocalizacaoNoMapa({ mapInstanceRef, ativo, aoErro, centrarEm 
       },
       OPCOES_GPS
     );
-    return () => navigator.geolocation.clearWatch(id);
+    return () => localizacaoNativa.clearWatch(id);
   }, [ativo, receber]);
 
   /**
@@ -135,8 +136,8 @@ export function useLocalizacaoNoMapa({ mapInstanceRef, ativo, aoErro, centrarEm 
       aceitar(atual);
       return;
     }
-    if (typeof navigator === "undefined" || !navigator.geolocation) return;
-    navigator.geolocation.getCurrentPosition(
+    if (!localizacaoDisponivel()) return;
+    localizacaoNativa.getCurrentPosition(
       (pos) => {
         const nova = deGeolocation(pos);
         posicaoRef.current = nova;

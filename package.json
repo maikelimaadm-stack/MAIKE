@@ -84,6 +84,7 @@
     "@capacitor/core": "8.6.2",
     "@capacitor/dialog": "8.0.1",
     "@capacitor/filesystem": "8.1.6",
+    "@capacitor/geolocation": "8.2.6",
     "@capacitor/google-maps": "8.0.1",
     "@capacitor/haptics": "8.0.2",
     "@capacitor/ios": "8.6.2",
