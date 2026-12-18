@@ -75,8 +75,11 @@ export const configOpenAI = (env = process.env) => {
     versaoPreco: modeloOk && PRECOS_OPENAI_POR_MILHAO[modelo] ? VERSAO_PRECOS_OPENAI : 'ambiente',
     temChave,
     faltando,
-    // P1: só texto. As outras capacidades ficam fechadas aqui, mesmo que alguém ligue a flag.
-    ferramentas: false,
+    // D-PROD-625 (P2): ferramentas de LEITURA só com MAK_IA_OPENAI_LEITURA=true. Escrita segue fechada aqui,
+    // mesmo que alguém ligue qualquer flag.
+    ferramentas: texto(env, 'MAK_IA_OPENAI_LEITURA') === 'true',
+    // Modelo de raciocínio com store false: pede o raciocínio cifrado para devolver na rodada seguinte.
+    raciocinio: texto(env, 'MAK_IA_OPENAI_RACIOCINIO') === 'true',
     escrita: false,
   };
 };
@@ -89,5 +92,5 @@ export const estadoDoProvedor = (env = process.env) => {
   const provedor = provedorEmUso(env);
   if (provedor !== 'openai') return { provedor, pronto: provedor === 'legado', faltando: [] };
   const c = configOpenAI(env);
-  return { provedor, pronto: c.faltando.length === 0, faltando: c.faltando, modelo: c.modelo, capacidades: ['texto'] };
+  return { provedor, pronto: c.faltando.length === 0, faltando: c.faltando, modelo: c.modelo, capacidades: c.ferramentas ? ['texto', 'leitura'] : ['texto'] };
 };
