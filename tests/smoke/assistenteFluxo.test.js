@@ -63,6 +63,20 @@ describe('assistente — fluxo no cliente (D-PROD-230)', () => {
     expect(init.headers.Accept).toBe('text/event-stream');
   });
 
+  it('D-PROD-624: acento partido no meio do byte (corte de 1 e de 3 bytes) chega inteiro', async () => {
+    const texto = 'Atenção: não há lançamento, só orientação.';
+    const corpo = sse('delta', { texto: texto.slice(0, 7) }) + sse('delta', { texto: texto.slice(7) }) + sse('fim', { resposta: texto, ferramentas: [], recusada: false, acoes: [] });
+    for (const corte of [1, 3]) {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(respostaSse(corpo, corte)));
+      const { perguntarAssistenteAoVivo } = await carregar();
+      const pedacos = [];
+      const r = await perguntarAssistenteAoVivo(DADOS, { aoTexto: (t) => pedacos.push(t) });
+      expect(pedacos.join('')).toBe(texto);
+      expect(r.resposta).toBe(texto);
+      vi.resetModules();
+    }
+  });
+
   it('evento `erro` vira o erro do assistente, sem cair na rota sem fluxo', async () => {
     const fetchMock = vi.fn().mockResolvedValue(respostaSse(sse('erro', { code: 'ASSISTENTE_INDISPONIVEL', message: 'x' })));
     vi.stubGlobal('fetch', fetchMock);

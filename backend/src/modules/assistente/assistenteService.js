@@ -22,11 +22,13 @@ import { AppError } from '../../shared/errors/AppError.js';
 import { DEFINICOES_FERRAMENTAS, criarExecutor } from './assistenteFerramentas.js';
 import { DEFINICOES_CATALOGO, criarExecutorCatalogo } from './assistenteCatalogo.js';
 import { DEFINICOES_LANCAMENTO, criarExecutorLancamentos } from './assistenteLancamentos.js';
-import { conferirLimites, registrarUso, somarUso, usoVazio } from './assistenteCusto.js';
+import { conferirLimites, registrarUso, somarUso, somarUsoOpenAI, usoVazio } from './assistenteCusto.js';
 import { resumoDaFazenda } from './assistenteResumo.js';
 import { blocoDeContexto, validarContexto } from '../../conhecimentoProduto/contextoDaTela.js';
 import { memoriasParaPergunta } from '../conhecimento/conhecimentoService.js';
 import { carregarConversa, falasDaResposta, guardarFalas, historicoDaConversa } from './assistenteConversa.js';
+import { configOpenAI, provedorEmUso } from './provedores/registro.js';
+import { criarClienteOpenAI, estimarTokens, responderTexto } from './provedores/openaiResponses.js';
 
 export const MODELO = 'claude-opus-5-5';
 export const MAX_ITERACOES = 8;
@@ -313,6 +315,10 @@ const comoTexto = (valor) => {
  */
 export const perguntar = async (contexto, entradaDoPedido, opcoes = {}) => {
   exigirAuthContext(contexto?.auth);
+  // D-PROD-624: um provedor por pergunta. Sem MAK_IA_PROVIDER, segue o legado (o de hoje), sem mudança nenhuma.
+  const provedor = provedorEmUso();
+  if (provedor === 'desligado') throw new AppError('ASSISTENTE_NAO_CONFIGURADO', 'o assistente não está configurado neste servidor');
+  if (provedor === 'openai') return perguntarPelaOpenAI(contexto, entradaDoPedido, opcoes);
   // D-PROD-617: tempo de cada etapa, gravado junto do uso (só números).
   const inicio = Date.now();
   // D-PROD-623: sem o histórico do aparelho (chat reaberto, app fechado), a conversa guardada desta pessoa nesta
@@ -390,6 +396,98 @@ export const perguntar = async (contexto, entradaDoPedido, opcoes = {}) => {
  */
 export const NOTA_VOZ =
   'A pessoa FALOU esta pergunta (transcrição automática: nomes e números podem ter vindo errados; ache os nomes com achar_por_nome e, na dúvida, pergunte) e vai OUVIR a resposta: responda como numa conversa, em até duas frases curtas e naturais, sem listas, tabelas, markdown nem emoji, com números por extenso só quando ajudar. No resumo do dia por voz, no máximo três pontos, falados em sequência. Se preparar um lançamento, diga em uma frase o que vai ser lançado e peça para conferir o cartão e dizer "confirma" (ou tocar em Confirmar). Não diga "vou verificar" nem descreva o que está fazendo.';
+
+/**
+ * D-PROD-624 (P1) — instruções do caminho OpenAI: só conversa, sem dados da fazenda e sem lançamentos.
+ * Fica fixa (sem data nem nome) para o cache do provedor reaproveitar.
+ */
+export const INSTRUCOES_TEXTO_OPENAI = `Você é o MAK IA, o assistente do MAIKE, sistema de gestão de fazenda (pecuária, pastos, estoque, atividades e financeiro). Responda em português do Brasil, curto e direto, como um colega da fazenda.
+Neste modo você só conversa: não vê os dados desta fazenda (rebanho, pastos, cocho, estoque, financeiro, atividades) e não pode lançar, editar, excluir nem confirmar nada.
+Quando pedirem um número, saldo, lista, situação da fazenda ou um lançamento, diga em uma frase que isso ainda não está disponível por aqui e indique a tela do MAIKE onde ver ou lançar. Nunca invente números, nomes, datas ou resultados, e nunca diga que fez algo no sistema.
+Explicações gerais (como funciona um manejo, o que significa um termo, como usar uma tela) você pode dar normalmente.`;
+
+/** D-PROD-624: pergunta falada no caminho de texto (sem ferramentas, então sem cartões nem busca por nome). */
+export const NOTA_VOZ_TEXTO =
+  'A pessoa FALOU esta pergunta (transcrição automática: nomes e números podem ter vindo errados; na dúvida, pergunte) e vai OUVIR a resposta: responda como numa conversa, em até duas frases curtas e naturais, sem listas, tabelas, markdown nem emoji.';
+
+/**
+ * D-PROD-624 (P1) — a pergunta pela OpenAI, só texto. Mantém o que protege o legado (empresa do tenant, limites,
+ * conversa guardada, uso só com números) e deixa de fora tudo que é dado privado: resumo, anotações, conhecimento
+ * e ferramentas. Nunca cria o cliente da Anthropic. Falha vira erro controlado; nunca cai para o legado.
+ * @param {{auth: any}} contexto
+ * @param {any} entradaDoPedido
+ * @param {OpcoesPergunta} opcoes
+ */
+const perguntarPelaOpenAI = async (contexto, entradaDoPedido, opcoes) => {
+  const inicio = Date.now();
+  const config = configOpenAI();
+  if (config.faltando.length || !config.modelo || !config.preco) {
+    throw new AppError('ASSISTENTE_NAO_CONFIGURADO', 'o assistente não está configurado neste servidor');
+  }
+  const semHistorico = !Array.isArray(entradaDoPedido?.historico);
+  const [base, guardadas] = await Promise.all([
+    criarExecutor(contexto, entradaDoPedido.empresa_id),
+    semHistorico ? carregarConversa(contexto.auth, entradaDoPedido.empresa_id).catch(() => []) : [],
+  ]);
+  const entrada = semHistorico && guardadas.length ? { ...entradaDoPedido, historico: historicoDaConversa(guardadas) } : entradaDoPedido;
+  await conferirLimites(contexto);
+  const tempos = { tipo: tipoDoPedido(entrada), esforco: 'texto', modelo: config.modelo, ms_preparo: Date.now() - inicio, ms_ia: 0, ms_ferramentas: 0, ms_total: 0 };
+
+  /** @type {Array<{role: 'user'|'assistant', content: string}>} */
+  const itens = [];
+  for (const h of entrada.historico ?? []) {
+    const texto = typeof h?.texto === 'string' ? h.texto.trim() : '';
+    if (texto) itens.push({ role: h.papel === 'assistente' ? 'assistant' : 'user', content: texto });
+  }
+  itens.push({ role: 'user', content: `Hoje é ${base.hoje}.${entrada.por_voz === true ? ` ${NOTA_VOZ_TEXTO}` : ''}\n\n${entrada.pergunta}` });
+
+  const uso = usoVazio();
+  let desfecho = 'erro';
+  let saiu = '';
+  let chamou = false;
+  try {
+    const cliente = criarClienteOpenAI({ timeoutMs: PRAZO_TOTAL_MS });
+    chamou = true;
+    const inicioIa = Date.now();
+    let fim;
+    try {
+      fim = await responderTexto(
+        cliente,
+        { modelo: config.modelo, instrucoes: INSTRUCOES_TEXTO_OPENAI, entrada: itens },
+        { timeoutMs: PRAZO_TOTAL_MS, sinal: opcoes.sinal, aoTexto: (t) => { saiu += t; opcoes.aoTexto?.(t); } },
+      );
+    } finally {
+      tempos.ms_ia = Date.now() - inicioIa;
+    }
+    somarUsoOpenAI(uso, fim.resposta, config.preco, { entrada: 0, saida: estimarTokens(saiu) });
+    if (fim.status === 'recusada') {
+      desfecho = 'recusada';
+      const resultado = { resposta: 'Não consigo responder essa pergunta. Tente perguntar de outro jeito.', ferramentas: [], recusada: true, acoes: [] };
+      return resultado;
+    }
+    const resposta =
+      fim.texto.trim() ||
+      (fim.status === 'incompleta' ? 'A resposta ficou grande demais para dar de uma vez. Tente uma pergunta mais curta.' : 'Não encontrei uma resposta para isso.');
+    const resultado = { resposta, ferramentas: [], recusada: false, acoes: [] };
+    desfecho = fim.status === 'incompleta' ? 'incompleta' : 'respondida';
+    try {
+      await guardarFalas(contexto.auth, entrada.empresa_id, falasDaResposta(entrada.pergunta, resultado));
+    } catch (erro) {
+      opcoes.log?.warn({ err: erro }, 'assistente: conversa não guardada');
+    }
+    return resultado;
+  } catch (erro) {
+    // Falhou depois de sair para a rede sem o uso de volta: conta uma estimativa por cima, marcada como incerta.
+    if (chamou && uso.chamadas === 0 && !(erro instanceof AppError && erro.code === 'ASSISTENTE_NAO_CONFIGURADO')) {
+      const pedidoTodo = INSTRUCOES_TEXTO_OPENAI + itens.map((i) => i.content).join('');
+      somarUsoOpenAI(uso, /** @type {any} */ (erro)?.resposta ?? null, config.preco, { entrada: estimarTokens(pedidoTodo), saida: estimarTokens(saiu) });
+    }
+    throw erro;
+  } finally {
+    tempos.ms_total = Date.now() - inicio;
+    if (uso.chamadas > 0) await registrarUso(/** @type {any} */ (contexto), uso, { empresa_id: entrada.empresa_id, desfecho, provedor: 'openai', tempos });
+  }
+};
 
 const laco = async (entrada, opcoes, executor, cliente, uso) => {
 
