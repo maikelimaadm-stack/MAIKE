@@ -21,6 +21,7 @@ import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { GUARDAS } from '../../shared/auth/guardasRotas.js';
 import { FONTES } from '../../centralEventos/centralEventos.js';
 import { rodarTarefas } from '../assistente/assistenteTarefas.js';
+import { encerrarSessoesVencidas } from '../assistente/assistenteRealtime.js';
 import { ACOES, alterarAutomacao, criarAutomacao, excluirAutomacao, listarAutomacoes, listarAvisos, rodarAutomacoes } from './automacaoService.js';
 
 const ID = { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' };
@@ -98,7 +99,15 @@ export const registrarAutomacaoRoutes = async (app) => {
       request.log.warn({ err: erro }, 'tarefas do assistente não rodaram');
       tarefas = { ligadas: true, pegas: 0, desfechos: { erro: 1 } };
     }
-    return tarefas.ligadas ? { ...automacoes, tarefas } : automacoes;
+    // D-PROD-631: corte das conversas ao vivo vencidas (ou de todas, com o Realtime desligado ou bloqueado).
+    let realtime = { encerradas: 0 };
+    try {
+      realtime = await encerrarSessoesVencidas();
+    } catch (erro) {
+      request.log.warn({ err: erro }, 'corte das conversas ao vivo não rodou');
+    }
+    const base = realtime.encerradas ? { ...automacoes, realtime } : automacoes;
+    return tarefas.ligadas ? { ...base, tarefas } : base;
   };
   app.get('/automacoes/rodar', rodar);
   app.post('/automacoes/rodar', rodar);

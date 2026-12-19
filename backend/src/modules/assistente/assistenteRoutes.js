@@ -19,6 +19,7 @@ import { cancelarTarefa, listarTarefas, pedirTarefa } from './assistenteTarefas.
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { CABECALHO_ENSAIO, segredoDoEnsaio } from './assistenteEnsaio.js';
 import { MAX_TEXTO_VOZ, sintetizarFala, vozNaoConfigurada } from './assistenteVozNatural.js';
+import { abrirSessao, encerrarSessao, MAX_SDP } from './assistenteRealtime.js';
 import { MAX_AUDIO_BYTES, provedorDeVoz, sintetizarFalaOpenAI, transcreverAudio } from './assistenteVozOpenAI.js';
 import { emEnsaioDesfeito } from '../../database/prismaClient.js';
 
@@ -171,6 +172,19 @@ const VOZ_SCHEMA = {
   },
 };
 
+/** D-PROD-631: oferta SDP do app (só áudio). */
+const REALTIME_SCHEMA = {
+  body: {
+    type: 'object',
+    required: ['empresa_id', 'sdp'],
+    additionalProperties: false,
+    properties: { empresa_id: { type: 'string', minLength: 1, maxLength: 64 }, sdp: { type: 'string', minLength: 10, maxLength: MAX_SDP } },
+  },
+};
+const REALTIME_ID_SCHEMA = {
+  params: { type: 'object', required: ['id'], additionalProperties: false, properties: { id: { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9-]+$' } } },
+};
+
 /** D-PROD-630: áudio curto em base64 (até ~1 MB de áudio). */
 const TRANSCREVER_SCHEMA = {
   body: {
@@ -284,6 +298,23 @@ export const registrarAssistenteRoutes = async (app) => {
         : await sintetizarFala(corpo.texto);
     reply.header('cache-control', 'no-store');
     return resultado;
+  });
+
+  /**
+   * D-PROD-631 (P8): conversa ao vivo em piloto restrito. Recebe a oferta SDP e devolve a resposta SDP e um id local.
+   * Desligada por padrão (503); só para quem está em MAK_IA_REALTIME_PILOTO. A sessão não tem ferramentas.
+   */
+  app.post('/assistente/realtime/sessao', { onRequest: [app.autenticar], preHandler: [usarChat], schema: REALTIME_SCHEMA }, async (request, reply) => {
+    exigirAuthContext(request.contexto.auth);
+    const corpo = /** @type {any} */ (request.body);
+    const resultado = await abrirSessao(/** @type {any} */ (request.contexto), { empresa_id: corpo.empresa_id, sdp: corpo.sdp });
+    reply.header('cache-control', 'no-store');
+    return resultado;
+  });
+  app.post('/assistente/realtime/sessao/:id/encerrar', { onRequest: [app.autenticar], preHandler: [usarChat], schema: REALTIME_ID_SCHEMA }, async (request, reply) => {
+    exigirAuthContext(request.contexto.auth);
+    reply.header('cache-control', 'no-store');
+    return encerrarSessao(/** @type {any} */ (request.contexto), /** @type {any} */ (request.params).id);
   });
 
   /**
