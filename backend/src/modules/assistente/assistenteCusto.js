@@ -150,7 +150,8 @@ export const usoRecente = async (auth) => {
   const linhas = /** @type {Array<{perguntas_24h: bigint|number, custo_30d: unknown}>} */ (
     await prisma.$queryRaw`
       SELECT
-        COUNT(*) FILTER (WHERE "usuario_id" = ${auth.usuarioId} AND "createdAt" >= now() - interval '24 hours') AS perguntas_24h,
+        COUNT(*) FILTER (WHERE "usuario_id" = ${auth.usuarioId} AND "createdAt" >= now() - interval '24 hours'
+          AND COALESCE("dados_novos"->>'desfecho', '') NOT IN ('voz', 'transcricao')) AS perguntas_24h,
         COALESCE(SUM(("dados_novos"->>'custo_usd')::numeric), 0) AS custo_30d
       FROM "AuditLog"
       WHERE "cliente_id" = ${auth.clienteId}

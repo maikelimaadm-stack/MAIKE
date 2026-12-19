@@ -15841,4 +15841,21 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** apagar `MAK_IA_JOBS_ENABLED`; reverter o commit; reversão da migração escrita no próprio arquivo.
 - **Testes:** `assistenteTarefasP6` (11: pedido e chave; soma por página; desligado; repetido, dono e resultado real; worker interrompido retoma sem somar de novo; relatório em mais de uma passada; dois agendadores ao mesmo tempo; reserva vencida; cancelada no meio; IA desligada, prazo vencido e dono inativo; `/automacoes/rodar`). Testes de ordem das migrations e do SQL Editor ajustados (+1 tabela). Nenhum teste apagado.
 
-<!-- Próxima decisão: D-PROD-630 -->
+## D-PROD-630 — MAK IA: P7, áudio curto e voz pela OpenAI (desligados)
+
+**Data:** 2026-12-19 · **Tipo:** servidor, sem migração, sem mudança visual · **Base:** D-PROD-605, D-PROD-606, D-PROD-624
+
+> **Numeração:** a `main` indica `Próxima decisão: D-PROD-630`, que é esta. O marcador passa a D-PROD-631. A etapa 9 local que usava D-PROD-624 será renumerada. Conferir de novo antes do merge (regra A5).
+
+- **Contexto:** P7 do pacote MAK IA: migrar o TTS opcional mantendo rota e MP3; transcrição avulsa se precisar; sem WebRTC. Aceite: microfone desliga e o texto segue; cota respeitada; sem áudio sensível em log; funciona sem `GOOGLE_TTS_API_KEY` quando OpenAI ou voz local estão escolhidas.
+- **Decisão:**
+  1. `MAK_IA_VOZ_PROVEDOR` escolhe UM provedor por vez: `google` (padrão, igual à D-PROD-605), `openai` (`gpt-4o-mini-tts`, só com `MAK_IA_OPENAI_ENABLED=true`) ou `aparelho` (503 e o cliente fala com a voz do aparelho). `openai` com a OpenAI desligada cai para `aparelho`. Mesma rota `/assistente/voz`, mesmo retorno `{ audio, tipo: 'audio/mpeg', voz }`. Voz em `MAK_IA_VOZ_OPENAI` (padrão `sage`).
+  2. Transcrição avulsa: `POST /assistente/transcrever` (áudio curto em base64, até 1 MB; webm, m4a, mp3, wav, ogg) devolve só `{ texto }` (`gpt-4o-mini-transcribe`, pt). Liga só com `MAK_IA_TRANSCRICAO=openai` e a OpenAI ligada; desligada responde 503 `ASSISTENTE_TRANSCRICAO_DESLIGADA` e o cliente segue com o reconhecimento do aparelho ou o texto. O app não foi mudado nesta etapa.
+  3. Cota: antes de cada chamada paga, os mesmos limites do chat; depois, o custo estimado entra no teto de 30 dias (desfecho `voz` ou `transcricao`, marcado como estimativa). Voz e transcrição não contam como pergunta no limite diário.
+  4. Nada de áudio nem texto vai para o banco ou para o log; só números.
+- **Evidência:** `docs/engineering/MAK-IA-P7-REPORT.md`.
+- **Sem mudança:** voz Google e Gemini, chat, app. Nada ligado em produção (ligar a OpenAI pede o GO do proprietário).
+- **Reversão:** apagar `MAK_IA_VOZ_PROVEDOR` e `MAK_IA_TRANSCRICAO`; reverter o commit.
+- **Testes:** `assistenteVozP7` (10, só cliente falso: escolha do provedor; MP3 pela OpenAI sem chave Google; voz pela variável; aparelho e OpenAI desligada; falha e chave recusada; teto de gasto antes da chamada; transcrição desligada; transcrição ligada sem contar como pergunta; tipo e tamanho recusados antes de chamar; sem login). Nenhum teste apagado.
+
+<!-- Próxima decisão: D-PROD-631 -->

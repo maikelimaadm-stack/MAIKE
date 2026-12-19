@@ -570,6 +570,7 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   ASSISTENTE_TETO_MENSAL: { http: 429, meaning: 'o cliente chegou ao teto de gasto do assistente em 30 dias (ASSISTENTE_TETO_30D_CLIENTE_USD)' },
   // D-PROD-605 — voz natural do MAK IA (o cliente cai na voz do aparelho).
   ASSISTENTE_VOZ_NAO_CONFIGURADA: { http: 503, meaning: 'voz natural sem chave neste servidor (GOOGLE_TTS_API_KEY) ou chave recusada pelo serviço de voz' },
+  ASSISTENTE_TRANSCRICAO_DESLIGADA: { http: 503, meaning: 'transcrição de áudio desligada neste servidor (MAK_IA_TRANSCRICAO); o cliente usa o reconhecimento do aparelho ou o texto' },
   ASSISTENTE_VOZ_INDISPONIVEL: { http: 503, meaning: 'o serviço de voz natural não respondeu a tempo ou falhou; o cliente fala com a voz do aparelho' },
   // D-PROD-590 — etiquetas QR/NFC.
   ETIQUETA_NAO_ENCONTRADA: { http: 404, meaning: 'a etiqueta não abre nada para esta sessão nesta empresa (item inexistente, de outro tenant/empresa ou sem operação permitida)' },
