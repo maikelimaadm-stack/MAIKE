@@ -15876,4 +15876,22 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** `MAK_IA_REALTIME_BLOQUEADO=true` (bloqueia e o agendador encerra as abertas) ou apagar `MAK_IA_REALTIME_ENABLED`; reverter o commit.
 - **Testes:** `assistenteRealtimeP8` (10, só fetch falso: desligado e bloqueio; fora do piloto, sem login e empresa de outro tenant; SDP inválido ou com vídeo; abertura sem ferramentas e sem SDP no banco; reconexão e troca de empresa; sessões simultâneas; encerrar só a dona; corte por prazo e por bloqueio pelo agendador; falha e chave recusada; teto de gasto). Nenhum teste apagado.
 
-<!-- Próxima decisão: D-PROD-632 -->
+## D-PROD-632 — MAK IA: P9, cotações por canal (só sandbox, desligado)
+
+**Data:** 2026-12-19 · **Tipo:** servidor, sem migração, sem mudança visual · **Base:** D-PROD-628, D-PROD-629
+
+> **Numeração:** a `main` indica `Próxima decisão: D-PROD-632`, que é esta. O marcador passa a D-PROD-633. Conferir de novo antes do merge (regra A5).
+
+- **Contexto:** P9 do pacote MAK IA: por canal, integração em sandbox, consentimento, aprovação, outbox, deduplicação e correlação de resposta; simular WhatsApp indisponível. Aceite: nenhuma mensagem real sem autorização específica; sem misturar concorrentes; sem aprovar compra automaticamente.
+- **Decisão:**
+  1. Pedido (`POST /assistente/cotacoes`): itens, unidade, validade, canal e até 10 fornecedores ativos da empresa; uma minuta por fornecedor, só com o nome dele. Fornecedor repetido vira um só. Nada é enviado.
+  2. Aprovação (`/aprovar`, só quem criou, com `operation_id`): põe um envio por fornecedor na outbox. Repetir com o mesmo id não envia de novo; outro id é recusado.
+  3. Entrega: só fornecedor ativo, com consentimento vigente no canal (`/consentimento`, revogável) e canal armado em `MAK_IA_CANAIS`. Nesta etapa só o `sandbox` entrega (recibo simulado); WhatsApp e e-mail respondem indisponível. `enviando` é gravado sob trava antes de chamar o canal; falha depois disso vira `incerto` e nunca é reenviado sozinho. Pendente mostra os canais alternativos com consentimento; trocar o canal só vale para envio pendente. O agendador das automações tenta de novo os pendentes das últimas 72 h.
+  4. Resposta (`/respostas`, nesta etapa registrada por quem está logado): casada pela referência no texto ou na mensagem citada e pelo fornecedor do envio; repetida não duplica; preço, prazo, frete e impostos extraídos; ambíguo vai para revisão; instrução dentro da resposta é marcada e ignorada. Nenhuma resposta vira compra (`compra_automatica: false`).
+  5. Registro append-only no AuditLog (`AssistenteCotacao`, `CotacaoConsentimento`). Liga com `MAK_IA_COTACOES_ENABLED=true`.
+- **Evidência:** `docs/engineering/MAK-IA-P9-REPORT.md`.
+- **Sem mudança:** compras, fornecedores, app. Nenhum canal real ligado.
+- **Reversão:** tirar o canal de `MAK_IA_CANAIS` (desarma; os envios ficam pendentes) e revisar os `incerto` pela consulta da cotação; apagar `MAK_IA_COTACOES_ENABLED`; reverter o commit.
+- **Testes:** `assistenteCotacoesP9` (11: desligado; minutas sem concorrente e fornecedor duplicado; aprovação, recibos simulados e repetição; outra pessoa; consentimento revogado; WhatsApp indisponível e canal alternativo; canal desarmado e agendador; incerto sem reenvio; resposta pela mensagem citada, repetida, fornecedor errado e sem referência; extração ambígua e instrução ignorada; adaptador). Nenhum teste apagado.
+
+<!-- Próxima decisão: D-PROD-633 -->
