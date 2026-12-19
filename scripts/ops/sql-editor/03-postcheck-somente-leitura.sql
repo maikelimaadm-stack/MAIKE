@@ -22,6 +22,7 @@ tenant(nome) AS (
     'DiarioMaquinaProduto','DiarioMaquina','MaquinaServico','ServicoConcluido',
     -- D-PROD-623: a conversa do assistente sai primeiro; referencia só o Cliente
     'ConversaAssistente',
+    'TarefaAssistente',
     -- D-PROD-592: as anotações do assistente e os documentos da base de conhecimento saem primeiro; referenciam só o Cliente
     'MemoriaAssistente','DocumentoConhecimento',
     -- D-PROD-591: as automações e os avisos internos saem primeiro (o aviso antes da automação que ele referencia); referenciam só o Cliente

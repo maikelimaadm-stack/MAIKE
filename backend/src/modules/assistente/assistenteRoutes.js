@@ -15,6 +15,7 @@ import { CONTEXTO_SCHEMA } from '../../conhecimentoProduto/contextoDaTela.js';
 import { confirmarLancamento, lerVale, METODOS_DE_LANCAMENTO, TAMANHO_MAXIMO_VALE } from './assistenteLancamentos.js';
 import { apagarConversa, cancelarCartao, carregarConversa, falasParaMostrar, marcarCartaoLancadoNaConversa } from './assistenteConversa.js';
 import { exigirEmpresaDoTenant } from '../gestao/gestaoComum.js';
+import { cancelarTarefa, listarTarefas, pedirTarefa } from './assistenteTarefas.js';
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { CABECALHO_ENSAIO, segredoDoEnsaio } from './assistenteEnsaio.js';
 import { MAX_TEXTO_VOZ, sintetizarFala } from './assistenteVozNatural.js';
@@ -120,6 +121,32 @@ const CONFIRMAR_SCHEMA = {
   },
 };
 
+/** D-PROD-629: pedido de tarefa longa (o serviço confere tipo, período e tipos de evento). */
+const TAREFA_SCHEMA = {
+  body: {
+    type: 'object',
+    required: ['empresa_id', 'tipo', 'parametros'],
+    additionalProperties: false,
+    properties: {
+      empresa_id: { type: 'string', minLength: 1, maxLength: 64 },
+      tipo: { type: 'string', minLength: 1, maxLength: 40 },
+      parametros: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['desde', 'ate'],
+        properties: {
+          desde: { type: 'string', minLength: 10, maxLength: 10 },
+          ate: { type: 'string', minLength: 10, maxLength: 10 },
+          tipos: { type: 'array', maxItems: 50, items: { type: 'string', minLength: 1, maxLength: 80 } },
+        },
+      },
+    },
+  },
+};
+const TAREFA_ID_SCHEMA = {
+  params: { type: 'object', required: ['id'], additionalProperties: false, properties: { id: { type: 'string', pattern: '^[A-Za-z0-9_-]{1,64}$' } } },
+};
+
 /** D-PROD-623: a conversa guardada é de UMA fazenda (a aberta no topo); nada mais na consulta. */
 const CONVERSA_SCHEMA = {
   querystring: {
@@ -205,6 +232,22 @@ export const registrarAssistenteRoutes = async (app) => {
     const auth = exigirAuthContext(request.contexto.auth);
     return cancelarCartao(auth, /** @type {any} */ (request.body).vale, /** @type {any} */ (request.contexto).requestId);
   });
+
+  /**
+   * D-PROD-629 (P6): tarefas longas (relatório por páginas). Pedir devolve na hora (a mesma tarefa se o pedido se
+   * repetir); o agendador processa; listar mostra o progresso e o resultado; cancelar para. Só da própria pessoa.
+   */
+  app.post('/assistente/tarefas', { onRequest: [app.autenticar], preHandler: [usarChat], schema: TAREFA_SCHEMA }, async (request, reply) => {
+    const r = await pedirTarefa(request.contexto, /** @type {any} */ (request.body));
+    reply.code(r.repetida ? 200 : 201);
+    return r;
+  });
+  app.get('/assistente/tarefas', { onRequest: [app.autenticar], preHandler: [usarChat], schema: CONVERSA_SCHEMA }, async (request, reply) => {
+    reply.header('cache-control', 'no-store');
+    return listarTarefas(request.contexto, /** @type {any} */ (request.query).empresa_id);
+  });
+  app.post('/assistente/tarefas/:id/cancelar', { onRequest: [app.autenticar], preHandler: [usarChat], schema: TAREFA_ID_SCHEMA }, async (request) =>
+    cancelarTarefa(request.contexto, /** @type {any} */ (request.params).id));
 
   /**
    * D-PROD-605: a resposta do chat em voz natural. Devolve `{ audio, tipo: 'audio/mpeg', voz }` (MP3 em base64, que a
