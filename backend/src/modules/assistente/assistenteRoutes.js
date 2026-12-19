@@ -19,6 +19,7 @@ import { cancelarTarefa, listarTarefas, pedirTarefa } from './assistenteTarefas.
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { CABECALHO_ENSAIO, segredoDoEnsaio } from './assistenteEnsaio.js';
 import { MAX_TEXTO_VOZ, sintetizarFala, vozNaoConfigurada } from './assistenteVozNatural.js';
+import { aprovarCotacao, criarCotacao, registrarConsentimento, registrarResposta, trocarCanal, verCotacao, CANAIS, MAX_FORNECEDORES, MAX_ITENS } from './assistenteCotacoes.js';
 import { abrirSessao, encerrarSessao, MAX_SDP } from './assistenteRealtime.js';
 import { MAX_AUDIO_BYTES, provedorDeVoz, sintetizarFalaOpenAI, transcreverAudio } from './assistenteVozOpenAI.js';
 import { emEnsaioDesfeito } from '../../database/prismaClient.js';
@@ -172,6 +173,60 @@ const VOZ_SCHEMA = {
   },
 };
 
+/** D-PROD-632: cotações por canal. */
+const ID_COT = { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9-]+$' };
+const CANAL = { type: 'string', enum: [...CANAIS] };
+const COTACAO_SCHEMA = {
+  body: {
+    type: 'object',
+    required: ['empresa_id', 'titulo', 'validade', 'canal', 'itens', 'fornecedores'],
+    additionalProperties: false,
+    properties: {
+      empresa_id: ID_COT,
+      titulo: { type: 'string', minLength: 1, maxLength: 200 },
+      validade: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' },
+      canal: CANAL,
+      itens: {
+        type: 'array',
+        minItems: 1,
+        maxItems: MAX_ITENS,
+        items: {
+          type: 'object',
+          required: ['descricao', 'quantidade', 'unidade'],
+          additionalProperties: false,
+          properties: { descricao: { type: 'string', minLength: 1, maxLength: 200 }, quantidade: { type: 'number', exclusiveMinimum: 0 }, unidade: { type: 'string', minLength: 1, maxLength: 20 } },
+        },
+      },
+      fornecedores: { type: 'array', minItems: 1, maxItems: MAX_FORNECEDORES, items: ID_COT },
+    },
+  },
+};
+const COT_PARAMS = { type: 'object', required: ['id'], additionalProperties: false, properties: { id: ID_COT } };
+const APROVAR_COT_SCHEMA = {
+  params: COT_PARAMS,
+  body: { type: 'object', required: ['operation_id'], additionalProperties: false, properties: { operation_id: { type: 'string', minLength: 8, maxLength: 128 } } },
+};
+const CANAL_ENVIO_SCHEMA = {
+  params: { type: 'object', required: ['id', 'envio'], additionalProperties: false, properties: { id: ID_COT, envio: ID_COT } },
+  body: { type: 'object', required: ['canal'], additionalProperties: false, properties: { canal: CANAL } },
+};
+const CONSENTIMENTO_SCHEMA = {
+  body: {
+    type: 'object',
+    required: ['empresa_id', 'fornecedor_id', 'canal', 'aceito'],
+    additionalProperties: false,
+    properties: { empresa_id: ID_COT, fornecedor_id: ID_COT, canal: CANAL, aceito: { type: 'boolean' } },
+  },
+};
+const RESPOSTA_COT_SCHEMA = {
+  body: {
+    type: 'object',
+    required: ['empresa_id', 'texto'],
+    additionalProperties: false,
+    properties: { empresa_id: ID_COT, texto: { type: 'string', minLength: 1, maxLength: 4000 }, citada: { type: 'string', maxLength: 4000 }, fornecedor_id: ID_COT },
+  },
+};
+
 /** D-PROD-631: oferta SDP do app (só áudio). */
 const REALTIME_SCHEMA = {
   body: {
@@ -298,6 +353,36 @@ export const registrarAssistenteRoutes = async (app) => {
         : await sintetizarFala(corpo.texto);
     reply.header('cache-control', 'no-store');
     return resultado;
+  });
+
+  /**
+   * D-PROD-632 (P9): cotações por canal. Desligadas sem MAK_IA_COTACOES_ENABLED; só o canal sandbox entrega. Nada vira
+   * compra; nada sai sem a aprovação de quem criou.
+   */
+  app.post('/assistente/cotacoes', { onRequest: [app.autenticar], preHandler: [usarChat], schema: COTACAO_SCHEMA }, async (request) => {
+    exigirAuthContext(request.contexto.auth);
+    return criarCotacao(request.contexto, /** @type {any} */ (request.body));
+  });
+  app.get('/assistente/cotacoes/:id', { onRequest: [app.autenticar], preHandler: [usarChat], schema: { params: COT_PARAMS } }, async (request) => {
+    exigirAuthContext(request.contexto.auth);
+    return verCotacao(request.contexto, /** @type {any} */ (request.params).id);
+  });
+  app.post('/assistente/cotacoes/:id/aprovar', { onRequest: [app.autenticar], preHandler: [usarChat], schema: APROVAR_COT_SCHEMA }, async (request) => {
+    exigirAuthContext(request.contexto.auth);
+    return aprovarCotacao(request.contexto, /** @type {any} */ (request.params).id, /** @type {any} */ (request.body));
+  });
+  app.post('/assistente/cotacoes/:id/envios/:envio/canal', { onRequest: [app.autenticar], preHandler: [usarChat], schema: CANAL_ENVIO_SCHEMA }, async (request) => {
+    exigirAuthContext(request.contexto.auth);
+    const p = /** @type {any} */ (request.params);
+    return trocarCanal(request.contexto, p.id, p.envio, /** @type {any} */ (request.body));
+  });
+  app.post('/assistente/cotacoes/consentimento', { onRequest: [app.autenticar], preHandler: [usarChat], schema: CONSENTIMENTO_SCHEMA }, async (request) => {
+    exigirAuthContext(request.contexto.auth);
+    return registrarConsentimento(request.contexto, /** @type {any} */ (request.body));
+  });
+  app.post('/assistente/cotacoes/respostas', { onRequest: [app.autenticar], preHandler: [usarChat], schema: RESPOSTA_COT_SCHEMA }, async (request) => {
+    exigirAuthContext(request.contexto.auth);
+    return registrarResposta(request.contexto, /** @type {any} */ (request.body));
   });
 
   /**
