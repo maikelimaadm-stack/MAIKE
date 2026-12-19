@@ -75,12 +75,13 @@ export const configOpenAI = (env = process.env) => {
     versaoPreco: modeloOk && PRECOS_OPENAI_POR_MILHAO[modelo] ? VERSAO_PRECOS_OPENAI : 'ambiente',
     temChave,
     faltando,
-    // D-PROD-625 (P2): ferramentas de LEITURA só com MAK_IA_OPENAI_LEITURA=true. Escrita segue fechada aqui,
-    // mesmo que alguém ligue qualquer flag.
+    // D-PROD-625 (P2): ferramentas de LEITURA só com MAK_IA_OPENAI_LEITURA=true.
     ferramentas: texto(env, 'MAK_IA_OPENAI_LEITURA') === 'true',
     // Modelo de raciocínio com store false: pede o raciocínio cifrado para devolver na rodada seguinte.
     raciocinio: texto(env, 'MAK_IA_OPENAI_RACIOCINIO') === 'true',
-    escrita: false,
+    // D-PROD-628 (P5): preparar lançamento (cartão com Confirmar) só com a leitura ligada E MAK_IA_WRITE_ENABLED=true.
+    // A IA só prepara; quem grava é a pessoa, pela rota de confirmação da tela (nunca uma ferramenta da IA).
+    escrita: texto(env, 'MAK_IA_OPENAI_LEITURA') === 'true' && texto(env, 'MAK_IA_WRITE_ENABLED') === 'true',
   };
 };
 
@@ -92,5 +93,5 @@ export const estadoDoProvedor = (env = process.env) => {
   const provedor = provedorEmUso(env);
   if (provedor !== 'openai') return { provedor, pronto: provedor === 'legado', faltando: [] };
   const c = configOpenAI(env);
-  return { provedor, pronto: c.faltando.length === 0, faltando: c.faltando, modelo: c.modelo, capacidades: c.ferramentas ? ['texto', 'leitura'] : ['texto'] };
+  return { provedor, pronto: c.faltando.length === 0, faltando: c.faltando, modelo: c.modelo, capacidades: c.escrita ? ['texto', 'leitura', 'previa'] : c.ferramentas ? ['texto', 'leitura'] : ['texto'] };
 };

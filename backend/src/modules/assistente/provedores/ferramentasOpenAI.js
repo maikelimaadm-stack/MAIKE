@@ -5,7 +5,8 @@
  * (name/description/input_schema → type function/name/description/parameters) e confere cada chamada antes de rodar.
  *
  * Regras (pacote 02_Arquitetura e 06_Entregas, P2):
- *   - só as 14 leituras do contrato; filtro de tela e lançamento ficam de fora (P5+);
+ *   - só as 14 leituras do contrato; filtro de tela fica de fora; preparar lançamento entra no P5 (D-PROD-628),
+ *     só com MAK_IA_WRITE_ENABLED, e nunca uma ferramenta de confirmar;
  *   - `strict: false`: os schemas têm campos opcionais; quem confere a entrada é o validador do próprio executor;
  *   - chamada sem call_id, de ferramenta fora da lista, com argumentos que não são um objeto JSON ou com estado
  *     diferente de concluído NÃO roda e volta como erro para a IA;
@@ -17,6 +18,7 @@
 import { AppError } from '../../../shared/errors/AppError.js';
 import { DEFINICOES_FERRAMENTAS } from '../assistenteFerramentas.js';
 import { DEFINICOES_CATALOGO } from '../assistenteCatalogo.js';
+import { DEFINICOES_LANCAMENTO } from '../assistenteLancamentos.js';
 
 /** As leituras do contrato (contratos/16_ferramentas.json, finalidade "leitura"), na ordem fixa. */
 export const LEITURAS_OPENAI = Object.freeze([
@@ -53,7 +55,29 @@ export const FERRAMENTAS_OPENAI = Object.freeze(
   }),
 );
 
+/**
+ * D-PROD-628 (P5): as ferramentas que PREPARAM um lançamento (cartão com Confirmar). Nenhuma delas grava; não existe
+ * ferramenta de confirmar: a confirmação é só da pessoa, pela rota autenticada da tela.
+ */
+export const PREVIAS_OPENAI = Object.freeze(['formato_lancamento', 'preparar_lancamento']);
+/** Rodam uma de cada vez, na ordem pedida, depois das leituras da rodada (o passo 2 é conferido sobre o passo 1). */
+export const EM_ORDEM_OPENAI = Object.freeze(new Set(['preparar_lancamento']));
+
+const porNomeLancamento = new Map(DEFINICOES_LANCAMENTO.map((d) => [d.name, d]));
+
+/** Leituras mais as de prévia, no formato da Responses API (ordem fixa). */
+export const FERRAMENTAS_OPENAI_COM_PREVIA = Object.freeze([
+  ...FERRAMENTAS_OPENAI,
+  ...PREVIAS_OPENAI.map((nome) => {
+    const d = porNomeLancamento.get(nome);
+    if (!d) throw new Error(`definição de ferramenta ausente: ${nome}`);
+    return Object.freeze(paraFuncao(d));
+  }),
+]);
+
 const PERMITIDAS = new Set(LEITURAS_OPENAI);
+/** O conjunto de nomes permitidos com a prévia ligada. */
+export const PERMITIDAS_COM_PREVIA = Object.freeze(new Set([...LEITURAS_OPENAI, ...PREVIAS_OPENAI]));
 
 /**
  * @typedef {{ call_id: string, name: string, arguments: string, status: string | null }} ChamadaDeFuncao
@@ -64,9 +88,10 @@ const PERMITIDAS = new Set(LEITURAS_OPENAI);
  * Confere as chamadas de UMA rodada concluída. Devolve uma entrada por call_id (a primeira ocorrência manda na ordem).
  * Chamada sem call_id é descartada (não há como devolver o resultado a ela).
  * @param {ChamadaDeFuncao[]} chamadas
+ * @param {ReadonlySet<string>} [permitidas] leituras (padrão) ou leituras + prévia (D-PROD-628)
  * @returns {ChamadaConferida[]}
  */
-export const conferirChamadas = (chamadas) => {
+export const conferirChamadas = (chamadas, permitidas = PERMITIDAS) => {
   /** @type {Map<string, ChamadaConferida & { bruto: string }>} */
   const vistas = new Map();
   for (const c of chamadas) {
@@ -86,7 +111,7 @@ export const conferirChamadas = (chamadas) => {
     const conferida = { call_id: callId, name: nome, entrada: null, erro: null, bruto };
     if (c.status && c.status !== 'completed') {
       conferida.erro = 'chamada incompleta: nada foi executado';
-    } else if (!PERMITIDAS.has(nome)) {
+    } else if (!permitidas.has(nome)) {
       conferida.erro = `ferramenta não disponível neste modo: ${nome.slice(0, 60)}`;
     } else {
       let entrada;
@@ -107,36 +132,44 @@ export const conferirChamadas = (chamadas) => {
  * Roda as chamadas válidas com no máximo `teto` ao mesmo tempo. Cada saída fica no índice da sua chamada.
  * @param {ChamadaConferida[]} conferidas
  * @param {(nome: string, entrada: any) => Promise<any>} executar
- * @param {{ teto?: number, sinal?: AbortSignal, aoRodar?: (nome: string) => void }} [op]
+ * Com `emOrdem` (D-PROD-628), essas ferramentas rodam depois das outras, uma de cada vez, na ordem pedida.
+ * @param {{ teto?: number, sinal?: AbortSignal, aoRodar?: (nome: string) => void, emOrdem?: ReadonlySet<string> }} [op]
  * @returns {Promise<Array<{ ok: true, dados: any } | { ok: false, mensagem: string }>>}
  */
 export const rodarChamadas = async (conferidas, executar, op = {}) => {
   const teto = Math.max(1, op.teto ?? LEITURAS_EM_PARALELO);
   const saidas = new Array(conferidas.length);
+  const emOrdem = op.emOrdem ?? new Set();
+  const livres = conferidas.map((c, i) => i).filter((i) => !emOrdem.has(conferidas[i].name));
+  const ordenadas = conferidas.map((c, i) => i).filter((i) => emOrdem.has(conferidas[i].name));
   let proxima = 0;
-  const trabalhador = async () => {
-    while (proxima < conferidas.length) {
-      const i = proxima;
-      proxima += 1;
-      const c = conferidas[i];
-      if (c.erro || !c.entrada) {
-        saidas[i] = { ok: false, mensagem: c.erro ?? 'chamada inválida' };
-        continue;
-      }
-      // Cancelado pela pessoa: o que ainda não começou não começa.
-      if (op.sinal?.aborted) {
-        saidas[i] = { ok: false, mensagem: 'cancelado' };
-        continue;
-      }
-      op.aoRodar?.(c.name);
-      try {
-        saidas[i] = { ok: true, dados: await executar(c.name, c.entrada) };
-      } catch (erro) {
-        saidas[i] = { ok: false, mensagem: erro instanceof AppError ? erro.message : 'falha ao ler os dados' };
-      }
+  const rodarUma = async (/** @type {number} */ i) => {
+    const c = conferidas[i];
+    if (c.erro || !c.entrada) {
+      saidas[i] = { ok: false, mensagem: c.erro ?? 'chamada inválida' };
+      return;
+    }
+    // Cancelado pela pessoa: o que ainda não começou não começa.
+    if (op.sinal?.aborted) {
+      saidas[i] = { ok: false, mensagem: 'cancelado' };
+      return;
+    }
+    op.aoRodar?.(c.name);
+    try {
+      saidas[i] = { ok: true, dados: await executar(c.name, c.entrada) };
+    } catch (erro) {
+      saidas[i] = { ok: false, mensagem: erro instanceof AppError ? erro.message : 'falha ao ler os dados' };
     }
   };
-  await Promise.all(Array.from({ length: Math.min(teto, conferidas.length) }, trabalhador));
+  const trabalhador = async () => {
+    while (proxima < livres.length) {
+      const i = livres[proxima];
+      proxima += 1;
+      await rodarUma(i);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(teto, livres.length) }, trabalhador));
+  for (const i of ordenadas) await rodarUma(i);
   return saidas;
 };
 

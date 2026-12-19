@@ -13,7 +13,7 @@ import { TELAS, porTela } from '../../shared/auth/autorizacaoTela.js';
 import { perguntar } from './assistenteService.js';
 import { CONTEXTO_SCHEMA } from '../../conhecimentoProduto/contextoDaTela.js';
 import { confirmarLancamento, lerVale, METODOS_DE_LANCAMENTO, TAMANHO_MAXIMO_VALE } from './assistenteLancamentos.js';
-import { apagarConversa, carregarConversa, falasParaMostrar, marcarCartaoLancadoNaConversa } from './assistenteConversa.js';
+import { apagarConversa, cancelarCartao, carregarConversa, falasParaMostrar, marcarCartaoLancadoNaConversa } from './assistenteConversa.js';
 import { exigirEmpresaDoTenant } from '../gestao/gestaoComum.js';
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { CABECALHO_ENSAIO, segredoDoEnsaio } from './assistenteEnsaio.js';
@@ -172,7 +172,7 @@ export const registrarAssistenteRoutes = async (app) => {
   app.delete('/assistente/conversa', { onRequest: [app.autenticar], preHandler: [usarChat], schema: CONVERSA_SCHEMA }, async (request) => {
     const auth = exigirAuthContext(request.contexto.auth);
     const empresa = await exigirEmpresaDoTenant(getPrismaClient(), auth.clienteId, /** @type {any} */ (request.query).empresa_id);
-    await apagarConversa(auth, empresa);
+    await apagarConversa(auth, empresa, /** @type {any} */ (request.contexto).requestId);
     return { ok: true };
   });
 
@@ -195,6 +195,15 @@ export const registrarAssistenteRoutes = async (app) => {
       }
     }
     return resultado;
+  });
+
+  /**
+   * D-PROD-628: a pessoa tocou em Cancelar no cartão. O vale deixa de valer no servidor (outra aba ou aparelho não
+   * confirma mais). Vale vencido, mexido ou de outra pessoa: `{ cancelado: false }`, sem erro. Nada é gravado no módulo.
+   */
+  app.post('/assistente/lancamentos/cancelar', { onRequest: [app.autenticar], preHandler: [usarChat], schema: CONFIRMAR_SCHEMA }, async (request) => {
+    const auth = exigirAuthContext(request.contexto.auth);
+    return cancelarCartao(auth, /** @type {any} */ (request.body).vale, /** @type {any} */ (request.contexto).requestId);
   });
 
   /**

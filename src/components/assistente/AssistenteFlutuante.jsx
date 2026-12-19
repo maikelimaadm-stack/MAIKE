@@ -28,7 +28,7 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { Send, X, Loader2, Square, Filter, FilterX, Check, CircleAlert, Mic, VolumeX, Bell, AudioLines } from 'lucide-react';
-import { perguntarAssistenteAoVivo, confirmarLancamento, carregarConversa } from '@/services/assistenteService';
+import { perguntarAssistenteAoVivo, confirmarLancamento, cancelarLancamento, carregarConversa } from '@/services/assistenteService';
 import { getApiErrorMessage } from '@/apis/_core/ApiError';
 import TextoAssistente from '@/components/assistente/TextoAssistente';
 import EsferaMakIA from '@/components/assistente/EsferaMakIA';
@@ -340,7 +340,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
       if (alvo) {
         setFalas((f) => [...f, { papel: 'usuario', texto: frase }]);
         if (comando === 'cancela') {
-          mudarCartao(alvo.i, alvo.j, { estado: 'cancelado' });
+          cancelarCartao(alvo.i, alvo.j);
           falarEDepoisOuvir('Cancelado. Nada foi gravado.');
         } else {
           confirmar(alvo.i, alvo.j).then((r) => falarEDepoisOuvir(r.lancado ? `Pronto, lançado${r.mensagem ? ` ${r.mensagem.replace('nº', 'número')}` : ''}.` : r.mensagem));
@@ -513,6 +513,13 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
     setFalas((f) =>
       f.map((fala, i) => (i === indiceFala ? { ...fala, lancamentos: fala.lancamentos?.map((l, j) => (j === indiceCartao ? { ...l, ...mudanca } : l)) } : fala)),
     );
+
+  /** D-PROD-628: Cancelar some com o cartão aqui e avisa o servidor (outra aba não confirma mais). @param {number} indiceFala @param {number} indiceCartao */
+  const cancelarCartao = (indiceFala, indiceCartao) => {
+    const cartao = falas[indiceFala]?.lancamentos?.[indiceCartao];
+    mudarCartao(indiceFala, indiceCartao, { estado: 'cancelado' });
+    if (cartao?.vale) cancelarLancamento(cartao.vale);
+  };
 
   /** Confirmar: grava pela rota real, com a permissão de quem toca. @param {number} indiceFala @param {number} indiceCartao */
   const confirmar = async (indiceFala, indiceCartao) => {
@@ -708,7 +715,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
                   {f.lancamentos?.length ? (
                     <div className="mt-2 space-y-2">
                       {f.lancamentos.map((l, j) => (
-                        <CartaoLancamento key={j} cartao={l} aoConfirmar={() => confirmar(i, j)} aoCancelar={() => mudarCartao(i, j, { estado: 'cancelado' })} />
+                        <CartaoLancamento key={j} cartao={l} aoConfirmar={() => confirmar(i, j)} aoCancelar={() => cancelarCartao(i, j)} />
                       ))}
                     </div>
                   ) : null}

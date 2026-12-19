@@ -71,6 +71,17 @@ export const confirmarLancamentoDoAssistente = (dados) =>
   );
 
 /**
+ * D-PROD-628 — Cancelar o cartão do assistente no servidor: o vale deixa de valer em qualquer aba ou aparelho.
+ * Nada é gravado no módulo. Só online; falhar não muda o cartão na tela (ele já some como cancelado).
+ * @param {{ vale: string }} dados
+ * @returns {Promise<{ cancelado: boolean }>}
+ */
+export const cancelarLancamentoDoAssistente = (dados) =>
+  /** @type {any} */ (
+    nativeRequest('/assistente/lancamentos/cancelar', { method: 'POST', body: { vale: dados.vale }, autenticado: true, timeoutMs: 15_000 }, { operation: 'cancelarLancamentoAssistente', resource: 'Assistente' })
+  );
+
+/**
  * D-PROD-599 — Avisos das automações (`GET /avisos`), só dos módulos que a pessoa lê. Só online.
  * @param {{ empresa_id: string, limite?: number }} dados
  * @returns {Promise<{ items: Array<{ id: string, modulo: string, titulo: string, texto: string, automacao_id: string|null, createdAt: string }> }>}

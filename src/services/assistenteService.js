@@ -1,7 +1,7 @@
 /**
  * D-PROD-230 — Assistente só de leitura: o que a UI usa (a UI importa service, nunca a API).
  */
-import { perguntarAoAssistente, perguntarAoAssistenteAoVivo, confirmarLancamentoDoAssistente, listarAvisosDoAssistente, vozNaturalDoAssistente, carregarConversaDoAssistente, novaConversaDoAssistente } from '@/apis/assistente';
+import { perguntarAoAssistente, perguntarAoAssistenteAoVivo, confirmarLancamentoDoAssistente, cancelarLancamentoDoAssistente, listarAvisosDoAssistente, vozNaturalDoAssistente, carregarConversaDoAssistente, novaConversaDoAssistente } from '@/apis/assistente';
 import { montarContextoDaTela } from '@/domain/assistente/contextoDaTela';
 
 /** Fuso do aparelho (IANA), ou nada. */
@@ -50,6 +50,9 @@ export const perguntarAssistenteAoVivo = async (dadosDaTela, opcoes = {}) => {
 
 /** D-PROD-596 — grava o lançamento que a pessoa conferiu no cartão. @param {string} vale */
 export const confirmarLancamento = (vale) => confirmarLancamentoDoAssistente({ vale });
+
+/** D-PROD-628 — cancelar o cartão também no servidor (outra aba não confirma mais). Nunca lança erro. @param {string} vale */
+export const cancelarLancamento = (vale) => (vale ? cancelarLancamentoDoAssistente({ vale }).catch(() => ({ cancelado: false })) : Promise.resolve({ cancelado: false }));
 
 /** D-PROD-599 — os avisos das automações da fazenda (mais novos primeiro). @param {string} empresaId */
 export const listarAvisos = (empresaId) => listarAvisosDoAssistente({ empresa_id: empresaId, limite: 20 });

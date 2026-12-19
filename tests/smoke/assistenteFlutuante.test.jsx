@@ -14,6 +14,7 @@ vi.mock('@capacitor/core', () => ({ Capacitor: { getPlatform: () => plataforma.a
 
 const perguntar = vi.fn();
 const confirmar = vi.fn();
+const cancelar = vi.fn(() => Promise.resolve({ cancelado: true }));
 const listarAvisos = vi.fn();
 const carregarConversa = vi.fn();
 let opcoesDoFluxo = null;
@@ -23,6 +24,7 @@ vi.mock('@/services/assistenteService', () => ({
     return perguntar(d, o);
   },
   confirmarLancamento: (vale) => confirmar(vale),
+  cancelarLancamento: (vale) => cancelar(vale),
   listarAvisos: (empresaId) => listarAvisos(empresaId),
   carregarConversa: (empresaId) => carregarConversa(empresaId),
   // D-PROD-605: sem a voz natural no servidor; a fala sai pela voz do aparelho, como estes testes esperam.
@@ -93,6 +95,8 @@ describe('AssistenteFlutuante — lançamento com Confirmar (D-PROD-596)', () =>
     fireEvent.click(screen.getAllByTestId('assistente-lancamento-cancelar')[1]);
     expect(screen.getByText('Cancelado. Nada foi gravado.')).toBeTruthy();
     expect(confirmar).toHaveBeenCalledTimes(1);
+    // D-PROD-628: o servidor também fica sabendo (outra aba não confirma mais o cartão cancelado).
+    expect(cancelar).toHaveBeenCalledWith(CARTAO.vale);
   });
 
   it('ignora cartão sem vale', async () => {
