@@ -32,6 +32,7 @@ import { formatoDaRota } from './assistenteEnsaio.js';
 import { FONTES } from '../../centralEventos/centralEventos.js';
 import { ACOES as ACOES_AUTOMACAO } from '../automacoes/automacaoService.js';
 import { OPERACOES_CONFERIDAS, REFERENCIAS_REBANHO, conferirRebanho, pastosDoCorpo } from './assistenteRebanho.js';
+import { mensagemDeRevogado, registrarResultado, reservarConfirmacao } from './assistenteCartoes.js';
 
 /** Métodos que o chat pode usar para gravar (D-PROD-599: PATCH e DELETE entram com as automações). */
 export const METODOS_DE_LANCAMENTO = Object.freeze(['POST', 'PATCH', 'DELETE']);
@@ -461,6 +462,18 @@ const semAutomaticos = (schema, fixos = []) => {
 /** Onde a operação leva o recibo: `operation_id`, ou o id do cadastro novo (gerado aqui, D-PROD-600). @param {any} op */
 const campoDoRecibo = (op) => (op?.recibo?.campo === CAMPO_ID_DO_APARELHO ? CAMPO_ID_DO_APARELHO : CAMPO_RECIBO);
 /** @param {any} op */
+/**
+ * D-PROD-628: a operação lógica de um vale (o recibo que a rota usa para não gravar duas vezes) e a operação do
+ * catálogo. Vale de operação desconhecida ou sem recibo: `null`. Pura (não confere assinatura).
+ * @param {{ op?: string, corpo?: Record<string, unknown> } | null | undefined} vale
+ * @returns {{ opId: string, operacao: string } | null}
+ */
+export const reciboDoVale = (vale) => {
+  const op = LANCAVEIS.find((o) => o.id === vale?.op);
+  const recibo = op ? vale?.corpo?.[campoDoRecibo(op)] : undefined;
+  return op && typeof recibo === 'string' && recibo ? { opId: recibo, operacao: op.id } : null;
+};
+
 const novoRecibo = (op) => (campoDoRecibo(op) === CAMPO_ID_DO_APARELHO ? { [CAMPO_ID_DO_APARELHO]: randomUUID() } : { [CAMPO_RECIBO]: `mak-ia-${randomUUID()}` });
 
 /** @param {string} url @param {unknown} id */
@@ -670,6 +683,39 @@ export const confirmarLancamento = async (contexto, valeBruto, escreverRota) => 
     throw new AppError('ACAO_NAO_PERMITIDA', 'você não tem mais permissão para este lançamento');
   }
   const depois = typeof vale.n === 'number' && vale.n > 1 ? ` Este cartão é o passo ${vale.n}: confirme antes os anteriores, na ordem.` : '';
+  // D-PROD-628: um efeito por operação lógica. A reserva (com trava no banco) recusa cartão revogado (corrigido,
+  // cancelado, conversa nova), segura o segundo toque enquanto o primeiro grava e devolve o que já foi lançado sem
+  // chamar a rota de novo.
+  const opId = /** @type {string} */ (vale.corpo[campoDoRecibo(op)]);
+  const quem = { clienteId: contexto.auth.clienteId, usuarioId: contexto.auth.usuarioId, requestId: /** @type {any} */ (contexto).requestId };
+  const reserva = await reservarConfirmacao(quem, opId, { empresaId: vale.e, operacao: op.id });
+  if (reserva.estado === 'revogado') {
+    return { lancado: false, status: 409, mensagem: `${mensagemDeRevogado(/** @type {any} */ (reserva).motivo)}.`, code: 'ASSISTENTE_CARTAO_REVOGADO' };
+  }
+  if (reserva.estado === 'executando') {
+    return { lancado: false, status: 409, mensagem: 'este lançamento já está sendo gravado; espere um pouco e confira antes de tocar de novo.', code: 'ASSISTENTE_CARTAO_EM_ANDAMENTO' };
+  }
+  if (reserva.estado === 'lancado') {
+    const reg = /** @type {any} */ (reserva).registro;
+    return { lancado: true, ja_lancado: true, status: 200, operacao: op.id, operation_id: opId, registro: reg && typeof reg === 'object' ? { id: reg.id ?? null, numero: reg.numero ?? null } : null };
+  }
+  try {
+    const fim = await gravarConfirmado(contexto, vale, op, escreverRota, depois);
+    await registrarResultado(quem, opId, fim.lancado ? { estado: 'lancado', status: fim.status, registro: fim.registro } : { estado: 'recusado', status: fim.status });
+    return fim;
+  } catch (falha) {
+    // A rota não respondeu (prazo, queda): pode ter gravado. Fica incerto; o próximo Confirmar repete com o MESMO
+    // operation_id, e a rota devolve o que gravou em vez de gravar de novo.
+    await registrarResultado(quem, opId, { estado: 'incerto' }).catch(() => {});
+    throw falha;
+  }
+};
+
+/**
+ * A gravação de um vale já reservado (D-PROD-596/607, sem mudança de regra).
+ * @param {{ auth: any }} contexto @param {Vale} vale @param {any} op @param {EscreverRota} escreverRota @param {string} depois
+ */
+const gravarConfirmado = async (contexto, vale, op, escreverRota, depois) => {
   // D-PROD-607: o pedido é acertado pelo estado de AGORA (o grupo que um cartão anterior criou já existe).
   let corpoDaRota;
   try {

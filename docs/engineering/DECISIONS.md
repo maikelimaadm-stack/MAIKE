@@ -15803,4 +15803,22 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** `MAK_IA_BUSCA_LEXICA=e`; reverter o commit; reversão da migração escrita no próprio arquivo.
 - **Testes:** `conhecimentoVigencia` (6: vigência pura, validação, rascunho/revogado/futuro/vencido fora da lista, busca e leitura inclusive no chat de administrador, substituição revoga e audita, troca de empresa e outro tenant, busca com perguntas inéditas). `conhecimento` ganhou os campos novos no retorno da normalização. Assistente, conhecimento e descoberta: 178/178. Nenhum teste apagado.
 
-<!-- Próxima decisão: D-PROD-628 -->
+## D-PROD-628 — MAK IA: P5, prévia e confirmação com um efeito por operação
+
+**Data:** 2026-12-19 · **Tipo:** servidor + chamada nova no app (sem mudança visual), sem migração · **Base:** D-PROD-596, D-PROD-607, D-PROD-623, D-PROD-625, D-PROD-626
+
+> **Numeração:** a `main` indica `Próxima decisão: D-PROD-628`, que é esta. O marcador passa a D-PROD-629. A etapa 9 local que usava D-PROD-624 será renumerada. Conferir de novo antes do merge (regra A5).
+
+- **Contexto:** P5 do pacote MAK IA: ativar formato e prévia no caminho novo e corrigir token antigo, revisão, validade, conflito, efeito secundário e recibo, mantendo o cartão. Aceite: um efeito por operação lógica; o cartão anterior é recusado; nenhum lançamento por comando do modelo sozinho.
+- **Decisão:**
+  1. Livro do cartão no `AuditLog` (entidade `AssistenteCartao`, chave = `operation_id` do vale), só de acréscimos: `revogar`, `confirmar` (reserva de 90 s) e `resultado` (lançado, recusado ou incerto). Sem tabela nova.
+  2. Confirmar reserva o cartão numa transação com trava do banco por operação (vale entre instâncias). Revogado: recusa (`ASSISTENTE_CARTAO_REVOGADO`). Em gravação: `ASSISTENTE_CARTAO_EM_ANDAMENTO`. Já lançado: devolve o registro sem chamar a rota (`ja_lancado`). A permissão é conferida antes da reserva (403 não ocupa o cartão).
+  3. Rota que não responde (prazo, queda): resultado incerto; o próximo Confirmar repete com o MESMO `operation_id` (a rota devolve o que gravou). Incerto nunca é revogado.
+  4. Deixa de valer no servidor: Cancelar no cartão (rota nova `POST /assistente/lancamentos/cancelar`, chamada pelo app), "não confirma"/"cancela isso" sem cartão novo, correção ("não, 50 kg") com cartão novo da mesma operação, e conversa nova. A decisão é do classificador de regras (D-PROD-626), nunca da IA. Pedido novo sem correção não mexe nos cartões anteriores. A conversa guardada marca o cartão como cancelado ou trocado, sem o vale.
+  5. Caminho OpenAI: `formato_lancamento` e `preparar_lancamento` (o mesmo preparador do legado, em ordem, depois das leituras) só com `MAK_IA_OPENAI_LEITURA=true` e `MAK_IA_WRITE_ENABLED=true`, e nunca quando a fala proíbe gravar ("só consulta"). O vale vai só para a pessoa; a IA recebe o resultado sem ele. Não existe ferramenta de confirmar: chamada a ela é recusada.
+- **Evidência:** `docs/engineering/MAK-IA-P5-REPORT.md`.
+- **Sem mudança:** formato e visual do cartão, legado (exceto o livro e as revogações acima), SSE, P4. Sem migração. Nada ligado em produção: `MAK_IA_WRITE_ENABLED` fica desligada.
+- **Reversão:** apagar `MAK_IA_WRITE_ENABLED` (a OpenAI volta a só ler); reverter o commit (o livro fica no `AuditLog`, inofensivo).
+- **Testes:** `assistenteCartoesP5` (11: livro puro; dois toques ao mesmo tempo = uma entrada; correção recusa o antigo e grava o novo; pedido novo não revoga; cancelar, "não confirma" e conversa nova; papel revogado; timeout depois do commit com o mesmo operation_id; chave da escrita e ausência de confirmar; ordem das prévias; OpenAI prepara sem mandar o vale; sem chave ou "só consulta" sem prévia). Assistente, conhecimento e descoberta: 189/189. Nenhum teste apagado.
+
+<!-- Próxima decisão: D-PROD-629 -->

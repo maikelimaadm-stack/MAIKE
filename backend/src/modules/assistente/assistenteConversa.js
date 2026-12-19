@@ -17,6 +17,8 @@
 
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { travarEscopo } from '../gestao/gestaoComum.js';
+import { lerVale, reciboDoVale } from './assistenteLancamentos.js';
+import { revogarCartoes } from './assistenteCartoes.js';
 
 /** Quantas falas (pergunta ou resposta) ficam guardadas por conversa. */
 export const MAX_FALAS_GUARDADAS = 20;
@@ -32,7 +34,7 @@ const corte = (valor, max) => (typeof valor === 'string' ? valor.slice(0, max) :
 // ─── partes puras ───────────────────────────────────────────────────────────
 
 /**
- * @typedef {{ tipo: 'lancamento', operacao: string, titulo: string, resumo: string, linhas: Array<{ rotulo: string, valor: string }>, vale?: string, perigoso: boolean, passo?: number, estado?: 'lancado', mensagem?: string }} CartaoGuardado
+ * @typedef {{ tipo: 'lancamento', operacao: string, titulo: string, resumo: string, linhas: Array<{ rotulo: string, valor: string }>, vale?: string, perigoso: boolean, passo?: number, estado?: 'lancado'|'cancelado', mensagem?: string }} CartaoGuardado
  * @typedef {{ papel: 'usuario'|'assistente', texto: string, cartoes?: CartaoGuardado[] }} FalaGuardada
  */
 
@@ -45,7 +47,9 @@ const corte = (valor, max) => (typeof valor === 'string' ? valor.slice(0, max) :
 export const cartaoParaGuardar = (acao) => {
   if (!acao || typeof acao !== 'object' || acao.tipo !== 'lancamento') return null;
   const lancado = acao.estado === 'lancado';
-  if (!lancado && (typeof acao.vale !== 'string' || acao.vale.length < 10)) return null;
+  // D-PROD-628: cartão revogado no servidor (corrigido, cancelado) fica guardado sem o vale, só como histórico.
+  const cancelado = acao.estado === 'cancelado';
+  if (!lancado && !cancelado && (typeof acao.vale !== 'string' || acao.vale.length < 10)) return null;
   /** @type {CartaoGuardado} */
   const cartao = {
     tipo: 'lancamento',
@@ -59,8 +63,8 @@ export const cartaoParaGuardar = (acao) => {
     perigoso: acao.perigoso === true,
   };
   if (Number.isInteger(acao.passo)) cartao.passo = acao.passo;
-  if (lancado) {
-    cartao.estado = 'lancado';
+  if (lancado || cancelado) {
+    cartao.estado = lancado ? 'lancado' : 'cancelado';
     if (typeof acao.mensagem === 'string' && acao.mensagem) cartao.mensagem = acao.mensagem.slice(0, 80);
   } else {
     cartao.vale = acao.vale;
@@ -125,8 +129,8 @@ export const historicoDaConversa = (falas) =>
     .slice(-MAX_HISTORICO_DA_CONVERSA)
     .map((f) => {
       const nota = (f.cartoes ?? [])
-        .filter((c) => c.estado === 'lancado')
-        .map((c) => `\n(${c.titulo}: confirmado e lançado${c.mensagem ? ` ${c.mensagem}` : ''}.)`)
+        .filter((c) => c.estado === 'lancado' || c.estado === 'cancelado')
+        .map((c) => (c.estado === 'lancado' ? `\n(${c.titulo}: confirmado e lançado${c.mensagem ? ` ${c.mensagem}` : ''}.)` : `\n(${c.titulo}: ${c.mensagem || 'cancelado'}, não foi lançado.)`))
         .join('');
       return { papel: f.papel, texto: `${f.texto}${nota}`.slice(0, MAX_TEXTO_FALA) };
     });
@@ -170,6 +174,59 @@ export const marcarCartaoLancado = (falas, vale, mensagem = '') => {
   });
   return { falas: novas, mudou };
 };
+
+/**
+ * D-PROD-628: os cartões destes vales deixam de valer na conversa guardada (o vale sai, fica o motivo). Pura.
+ * @param {FalaGuardada[]} falas
+ * @param {Set<string>} vales
+ * @param {string} mensagem
+ * @returns {{ falas: FalaGuardada[], mudou: boolean }}
+ */
+export const marcarCartoesCancelados = (falas, vales, mensagem) => {
+  let mudou = false;
+  const novas = normalizarFalas(falas).map((f) => {
+    if (!f.cartoes?.some((c) => typeof c.vale === 'string' && vales.has(c.vale))) return f;
+    mudou = true;
+    return {
+      ...f,
+      cartoes: f.cartoes.map((c) => {
+        if (typeof c.vale !== 'string' || !vales.has(c.vale)) return c;
+        const resto = { ...c };
+        delete resto.vale;
+        return { ...resto, estado: /** @type {'cancelado'} */ ('cancelado'), mensagem: mensagem.slice(0, 80) };
+      }),
+    };
+  });
+  return { falas: novas, mudou };
+};
+
+/**
+ * Os cartões que ainda esperam o Confirmar nesta conversa, com a operação lógica de cada um (vale vencido, mexido
+ * ou de outra pessoa fica de fora: já não vale). Pura.
+ * @param {FalaGuardada[]} falas
+ * @param {{ clienteId: string, usuarioId: string }} auth
+ * @param {number} [agora]
+ * @returns {Array<{ vale: string, opId: string, operacao: string }>}
+ */
+export const cartoesPendentes = (falas, auth, agora = Date.now()) => {
+  /** @type {Array<{ vale: string, opId: string, operacao: string }>} */
+  const pendentes = [];
+  for (const f of normalizarFalas(falas)) {
+    for (const c of f.cartoes ?? []) {
+      if (c.estado || typeof c.vale !== 'string') continue;
+      let recibo = null;
+      try {
+        recibo = reciboDoVale(lerVale(c.vale, auth, agora));
+      } catch {
+        recibo = null;
+      }
+      if (recibo) pendentes.push({ vale: c.vale, ...recibo });
+    }
+  }
+  return pendentes;
+};
+
+const MENSAGEM_NA_CONVERSA = { substituido: 'trocado por um cartão novo', cancelado: 'cancelado', conversa_nova: 'cancelado' };
 
 // ─── banco ──────────────────────────────────────────────────────────────────
 
@@ -276,12 +333,69 @@ export const marcarCartaoLancadoNaConversa = (auth, empresaId, vale, mensagem = 
   });
 
 /**
+ * D-PROD-628: revoga no servidor os cartões pendentes desta conversa (todos, ou só os das operações dadas, ou só os
+ * vales dados) e marca-os na conversa guardada. Cartão em gravação, lançado ou incerto não é revogado.
+ * @param {{ clienteId: string, usuarioId: string }} auth
+ * @param {string} empresaId
+ * @param {{ motivo: 'substituido'|'cancelado'|'conversa_nova', operacoes?: Set<string> | null, vales?: Set<string> | null, exceto?: Set<string> | null, requestId?: string }} filtro
+ * @returns {Promise<number>} quantos foram revogados
+ */
+export const revogarPendentesDaConversa = async (auth, empresaId, filtro) => {
+  const pendentes = cartoesPendentes(await carregarConversa(auth, empresaId), auth).filter(
+    (p) => (!filtro.operacoes || filtro.operacoes.has(p.operacao)) && (!filtro.vales || filtro.vales.has(p.vale)) && !filtro.exceto?.has(p.vale),
+  );
+  return revogarEMarcar(auth, empresaId, pendentes, filtro.motivo, filtro.requestId);
+};
+
+/**
+ * @param {{ clienteId: string, usuarioId: string }} auth @param {string} empresaId
+ * @param {Array<{ vale: string, opId: string, operacao: string }>} pendentes
+ * @param {'substituido'|'cancelado'|'conversa_nova'} motivo @param {string} [requestId]
+ */
+const revogarEMarcar = async (auth, empresaId, pendentes, motivo, requestId) => {
+  if (!pendentes.length) return 0;
+  const revogados = new Set(await revogarCartoes({ clienteId: auth.clienteId, usuarioId: auth.usuarioId, requestId }, pendentes.map((p) => ({ opId: p.opId, operacao: p.operacao, motivo }))));
+  const vales = new Set(pendentes.filter((p) => revogados.has(p.opId)).map((p) => p.vale));
+  if (vales.size) {
+    await mudarConversa(auth, empresaId, (falas) => {
+      const r = marcarCartoesCancelados(falas, vales, MENSAGEM_NA_CONVERSA[motivo]);
+      return { falas: r.falas, gravar: r.mudou };
+    });
+  }
+  return revogados.size;
+};
+
+/**
+ * D-PROD-628: a pessoa cancelou um cartão (botão Cancelar ou "não confirma"): o vale deixa de valer no servidor,
+ * em qualquer aba ou aparelho. Vale vencido ou de outra pessoa: nada a fazer.
+ * @param {{ clienteId: string, usuarioId: string }} auth
+ * @param {unknown} vale
+ * @param {string} [requestId]
+ * @returns {Promise<{ cancelado: boolean }>}
+ */
+export const cancelarCartao = async (auth, vale, requestId) => {
+  let dados = null;
+  try {
+    dados = lerVale(vale, auth);
+  } catch {
+    return { cancelado: false };
+  }
+  const recibo = reciboDoVale(dados);
+  if (!recibo) return { cancelado: false };
+  const n = await revogarEMarcar(auth, dados.e, [{ vale: /** @type {string} */ (vale), ...recibo }], 'cancelado', requestId);
+  return { cancelado: n > 0 };
+};
+
+/**
  * Começa uma conversa nova: apaga a guardada desta pessoa nesta fazenda (sem a tabela, nada a apagar).
  * @param {{ clienteId: string, usuarioId: string }} auth
  * @param {string} empresaId
  */
-export const apagarConversa = async (auth, empresaId) => {
+export const apagarConversa = async (auth, empresaId, requestId) => {
   const prisma = getPrismaClient();
   if (!(await bancoTemConversa(prisma))) return;
+  // D-PROD-628: os cartões que ainda esperavam o Confirmar deixam de valer (outra aba não confirma mais).
+  const pendentes = cartoesPendentes(await carregarConversa(auth, empresaId), auth);
+  if (pendentes.length) await revogarCartoes({ clienteId: auth.clienteId, usuarioId: auth.usuarioId, requestId }, pendentes.map((p) => ({ opId: p.opId, operacao: p.operacao, motivo: 'conversa_nova' })));
   await prisma.conversaAssistente.deleteMany({ where: chaveDe(auth, empresaId) });
 };
