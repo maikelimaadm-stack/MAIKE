@@ -19,6 +19,7 @@ import { cancelarTarefa, listarTarefas, pedirTarefa } from './assistenteTarefas.
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { CABECALHO_ENSAIO, segredoDoEnsaio } from './assistenteEnsaio.js';
 import { MAX_TEXTO_VOZ, sintetizarFala, vozNaoConfigurada } from './assistenteVozNatural.js';
+import { autorizarConector, importarExtrato, MAX_CONTEUDO } from './conectorExtrato.js';
 import { aprovarCotacao, criarCotacao, registrarConsentimento, registrarResposta, trocarCanal, verCotacao, CANAIS, MAX_FORNECEDORES, MAX_ITENS } from './assistenteCotacoes.js';
 import { abrirSessao, encerrarSessao, MAX_SDP } from './assistenteRealtime.js';
 import { MAX_AUDIO_BYTES, provedorDeVoz, sintetizarFalaOpenAI, transcreverAudio } from './assistenteVozOpenAI.js';
@@ -169,6 +170,29 @@ const VOZ_SCHEMA = {
     properties: {
       texto: { type: 'string', minLength: 1, maxLength: MAX_TEXTO_VOZ, pattern: '\\S' },
       empresa_id: { type: 'string', minLength: 1, maxLength: 64 },
+    },
+  },
+};
+
+/** D-PROD-633: conector de extrato (só leitura). */
+const AUTORIZAR_CONECTOR_SCHEMA = {
+  body: {
+    type: 'object',
+    required: ['empresa_id', 'autorizar'],
+    additionalProperties: false,
+    properties: { empresa_id: { type: 'string', minLength: 1, maxLength: 64 }, autorizar: { type: 'boolean' }, dias: { type: 'integer', minimum: 1, maximum: 90 } },
+  },
+};
+const IMPORTAR_EXTRATO_SCHEMA = {
+  body: {
+    type: 'object',
+    required: ['empresa_id', 'conta', 'formato', 'conteudo'],
+    additionalProperties: false,
+    properties: {
+      empresa_id: { type: 'string', minLength: 1, maxLength: 64 },
+      conta: { type: 'string', minLength: 1, maxLength: 40 },
+      formato: { type: 'string', enum: ['ofx', 'csv'] },
+      conteudo: { type: 'string', minLength: 1, maxLength: MAX_CONTEUDO },
     },
   },
 };
@@ -354,6 +378,24 @@ export const registrarAssistenteRoutes = async (app) => {
     reply.header('cache-control', 'no-store');
     return resultado;
   });
+
+  /**
+   * D-PROD-633 (P10): conector de extrato bancário (OFX/CSV enviado pela pessoa). Só leitura e sugestão de conciliação;
+   * nunca baixa título nem move dinheiro. Desligado sem MAK_IA_CONECTORES_ENABLED.
+   */
+  app.post('/assistente/conectores/extrato/autorizacao', { onRequest: [app.autenticar], preHandler: [usarChat], schema: AUTORIZAR_CONECTOR_SCHEMA }, async (request) => {
+    exigirAuthContext(request.contexto.auth);
+    return autorizarConector(request.contexto, /** @type {any} */ (request.body));
+  });
+  app.post(
+    '/assistente/conectores/extrato/importar',
+    { onRequest: [app.autenticar], preHandler: [usarChat], schema: IMPORTAR_EXTRATO_SCHEMA, bodyLimit: 2 * 1024 * 1024 },
+    async (request, reply) => {
+      exigirAuthContext(request.contexto.auth);
+      reply.header('cache-control', 'no-store');
+      return importarExtrato(request.contexto, /** @type {any} */ (request.body));
+    },
+  );
 
   /**
    * D-PROD-632 (P9): cotações por canal. Desligadas sem MAK_IA_COTACOES_ENABLED; só o canal sandbox entrega. Nada vira
