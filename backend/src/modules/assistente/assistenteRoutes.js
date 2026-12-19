@@ -18,7 +18,8 @@ import { exigirEmpresaDoTenant } from '../gestao/gestaoComum.js';
 import { cancelarTarefa, listarTarefas, pedirTarefa } from './assistenteTarefas.js';
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { CABECALHO_ENSAIO, segredoDoEnsaio } from './assistenteEnsaio.js';
-import { MAX_TEXTO_VOZ, sintetizarFala } from './assistenteVozNatural.js';
+import { MAX_TEXTO_VOZ, sintetizarFala, vozNaoConfigurada } from './assistenteVozNatural.js';
+import { MAX_AUDIO_BYTES, provedorDeVoz, sintetizarFalaOpenAI, transcreverAudio } from './assistenteVozOpenAI.js';
 import { emEnsaioDesfeito } from '../../database/prismaClient.js';
 
 const ID = { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' };
@@ -163,7 +164,24 @@ const VOZ_SCHEMA = {
     type: 'object',
     required: ['texto'],
     additionalProperties: false,
-    properties: { texto: { type: 'string', minLength: 1, maxLength: MAX_TEXTO_VOZ, pattern: '\\S' } },
+    properties: {
+      texto: { type: 'string', minLength: 1, maxLength: MAX_TEXTO_VOZ, pattern: '\\S' },
+      empresa_id: { type: 'string', minLength: 1, maxLength: 64 },
+    },
+  },
+};
+
+/** D-PROD-630: áudio curto em base64 (até ~1 MB de áudio). */
+const TRANSCREVER_SCHEMA = {
+  body: {
+    type: 'object',
+    required: ['audio', 'tipo'],
+    additionalProperties: false,
+    properties: {
+      audio: { type: 'string', minLength: 1, maxLength: Math.ceil((MAX_AUDIO_BYTES * 4) / 3) + 4 },
+      tipo: { type: 'string', minLength: 1, maxLength: 64 },
+      empresa_id: { type: 'string', minLength: 1, maxLength: 64 },
+    },
   },
 };
 
@@ -256,10 +274,34 @@ export const registrarAssistenteRoutes = async (app) => {
    */
   app.post('/assistente/voz', { onRequest: [app.autenticar], preHandler: [usarChat], schema: VOZ_SCHEMA }, async (request, reply) => {
     exigirAuthContext(request.contexto.auth);
-    const resultado = await sintetizarFala(/** @type {any} */ (request.body).texto);
+    const corpo = /** @type {any} */ (request.body);
+    // D-PROD-630: um provedor por vez — Google (padrão), OpenAI (sem GOOGLE_TTS_API_KEY) ou só a voz do aparelho.
+    const provedor = provedorDeVoz();
+    if (provedor === 'aparelho') throw vozNaoConfigurada();
+    const resultado =
+      provedor === 'openai'
+        ? await sintetizarFalaOpenAI(corpo.texto, { contexto: request.contexto, empresaId: corpo.empresa_id ?? null })
+        : await sintetizarFala(corpo.texto);
     reply.header('cache-control', 'no-store');
     return resultado;
   });
+
+  /**
+   * D-PROD-630 (P7): transcrição avulsa de um áudio curto. Desligada sem `MAK_IA_TRANSCRICAO=openai` (503
+   * ASSISTENTE_TRANSCRICAO_DESLIGADA: o cliente segue com o reconhecimento do aparelho ou o texto). Devolve só `{ texto }`;
+   * o áudio não é gravado nem vai para o log.
+   */
+  app.post(
+    '/assistente/transcrever',
+    { onRequest: [app.autenticar], preHandler: [usarChat], schema: TRANSCREVER_SCHEMA, bodyLimit: 2 * 1024 * 1024 },
+    async (request, reply) => {
+      exigirAuthContext(request.contexto.auth);
+      const corpo = /** @type {any} */ (request.body);
+      const resultado = await transcreverAudio({ audio: corpo.audio, tipo: corpo.tipo }, { contexto: request.contexto, empresaId: corpo.empresa_id ?? null });
+      reply.header('cache-control', 'no-store');
+      return resultado;
+    },
+  );
 
   /**
    * Mesma pergunta, com a resposta chegando aos pedaços (Server-Sent Events).
