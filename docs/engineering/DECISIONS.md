@@ -15894,4 +15894,23 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** tirar o canal de `MAK_IA_CANAIS` (desarma; os envios ficam pendentes) e revisar os `incerto` pela consulta da cotação; apagar `MAK_IA_COTACOES_ENABLED`; reverter o commit.
 - **Testes:** `assistenteCotacoesP9` (11: desligado; minutas sem concorrente e fornecedor duplicado; aprovação, recibos simulados e repetição; outra pessoa; consentimento revogado; WhatsApp indisponível e canal alternativo; canal desarmado e agendador; incerto sem reenvio; resposta pela mensagem citada, repetida, fornecedor errado e sem referência; extração ambígua e instrução ignorada; adaptador). Nenhum teste apagado.
 
-<!-- Próxima decisão: D-PROD-633 -->
+## D-PROD-633 — MAK IA: P10, primeiro conector (extrato bancário, só leitura)
+
+**Data:** 2026-12-19 · **Tipo:** servidor, sem migração, sem mudança visual · **Base:** D-PROD-632
+
+> **Numeração:** a `main` indica `Próxima decisão: D-PROD-633`, que é esta. O marcador passa a D-PROD-634. Conferir de novo antes do merge (regra A5).
+
+- **Contexto:** P10 do pacote MAK IA (extensão opcional): leitura autorizada, escopo, expiração e mapeamento externo, um conector por vez; validar fonte e unidade. Aceite: sem movimentação financeira nem comando físico automático; lacunas relatadas por conector.
+- **Decisão:**
+  1. Primeiro conector: extrato bancário em arquivo (OFX ou CSV) que a pessoa exporta do banco. Contrato fixo: fonte arquivo, escopo leitura, BRL, efeitos nenhum. Sem acesso direto a banco (isso pede provedor autorizado e outro projeto).
+  2. Autorização por empresa, com validade de até 90 dias, revogável (`/assistente/conectores/extrato/autorizacao`). Sem autorização vigente a importação é recusada.
+  3. Importação (`/importar`) idempotente por empresa, conta e chave (FITID do OFX ou hash de data, valor, descrição e ordem). A conta é um apelido; número de conta é recusado.
+  4. Lacunas relatadas na resposta: data inválida, valor ilegível, repetido no arquivo, moeda diferente de BRL, cabeçalho sem data ou valor.
+  5. Conciliação só sugere: débito com título a pagar, crédito com título a receber, em aberto, saldo igual e vencimento a até 5 dias; um par = sugerido, dois ou mais = revisar, nenhum = sem par. Nunca baixa título nem move dinheiro.
+  6. Registro append-only no AuditLog (`ConectorAutorizacao`, `ConectorExtrato`). Liga com `MAK_IA_CONECTORES_ENABLED=true`.
+- **Evidência:** `docs/engineering/MAK-IA-P10-REPORT.md`.
+- **Sem mudança:** financeiro, títulos, baixas, app. Sensores e legado ficam para conectores próprios, um por vez.
+- **Reversão:** revogar a autorização na empresa (para a ingestão, mantém o registro); apagar `MAK_IA_CONECTORES_ENABLED`; reverter o commit.
+- **Testes:** `conectorExtratoP10` (7: contrato; desligado, sem autorização e revogada; apelido sem número de conta; lacunas e moeda; idempotência; conciliação sugerida, revisar e sem par sem mudar título; outro tenant). Nenhum teste apagado.
+
+<!-- Próxima decisão: D-PROD-634 -->

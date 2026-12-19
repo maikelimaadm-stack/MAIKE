@@ -570,6 +570,8 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   ASSISTENTE_TETO_MENSAL: { http: 429, meaning: 'o cliente chegou ao teto de gasto do assistente em 30 dias (ASSISTENTE_TETO_30D_CLIENTE_USD)' },
   // D-PROD-605 — voz natural do MAK IA (o cliente cai na voz do aparelho).
   ASSISTENTE_VOZ_NAO_CONFIGURADA: { http: 503, meaning: 'voz natural sem chave neste servidor (GOOGLE_TTS_API_KEY) ou chave recusada pelo serviço de voz' },
+  ASSISTENTE_CONECTORES_DESLIGADOS: { http: 503, meaning: 'conectores do assistente desligados neste servidor (MAK_IA_CONECTORES_ENABLED)' },
+  ASSISTENTE_CONECTOR_SEM_AUTORIZACAO: { http: 403, meaning: 'conector sem autorização vigente na empresa (vencida, revogada ou nunca dada)' },
   ASSISTENTE_COTACOES_DESLIGADAS: { http: 503, meaning: 'cotações pelo assistente desligadas neste servidor (MAK_IA_COTACOES_ENABLED)' },
   ASSISTENTE_COTACAO_NOT_FOUND: { http: 404, meaning: 'cotação não encontrada para esta pessoa' },
   ASSISTENTE_COTACAO_JA_APROVADA: { http: 409, meaning: 'cotação já aprovada com outra operação; nada foi enviado de novo' },
