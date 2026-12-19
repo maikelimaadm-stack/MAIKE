@@ -4626,6 +4626,15 @@ model DocumentoConhecimento {
   ativo          Boolean  @default(true)
   criado_por     String   @db.VarChar(64)
   atualizado_por String   @db.VarChar(64)
+  /// D-PROD-627 (P4): rascunho, publicado ou revogado (nulo = publicado); só o publicado e válido aparece na busca e no chat.
+  situacao       String?   @db.VarChar(16)
+  vigente_de     DateTime?
+  vigente_ate    DateTime?
+  aprovado_por   String?   @db.VarChar(64)
+  aprovado_em    DateTime?
+  revogado_em    DateTime?
+  /// Documento que este substitui: ao publicar este, o outro fica revogado.
+  substitui_id   String?   @db.VarChar(64)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 

@@ -272,6 +272,10 @@ export const COLUNAS_EXIGIDAS = Object.freeze([
   // (pergunta pela tabela "ConversaAssistente" com `to_regclass`): a pergunta ao assistente só não guarda nem carrega a
   // conversa, `GET /assistente/conversa` devolve a lista vazia e `DELETE /assistente/conversa` responde ok.
   ['ConversaAssistente', 'mensagens'],
+  // D-PROD-627 (vigência dos POPs do MAK IA): o código lê "situacao" e a validade em DocumentoConhecimento; sem a migration
+  // `20261231100000_mak_pops_vigencia`, a lista, a busca e a leitura da base de conhecimento respondem 500. A migration
+  // vai à produção ANTES do merge.
+  ['DocumentoConhecimento', 'situacao'],
 ]);
 
 /**

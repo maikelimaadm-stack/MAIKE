@@ -12,7 +12,7 @@
  */
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { TELAS, apenasAdminTenant, porTela } from '../../shared/auth/autorizacaoTela.js';
-import { MAX_MEMORIA, MAX_TEXTO, MAX_TITULO, TIPOS, alterarDocumento, criarDocumento, criarMemoria, excluirDocumento, excluirMemoria, lerDocumento, listarDocumentos, listarMemorias } from './conhecimentoService.js';
+import { MAX_MEMORIA, MAX_TEXTO, MAX_TITULO, SITUACOES, TIPOS, alterarDocumento, criarDocumento, criarMemoria, excluirDocumento, excluirMemoria, lerDocumento, listarDocumentos, listarMemorias } from './conhecimentoService.js';
 
 const ID = { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' };
 const CAMPOS = {
@@ -21,6 +21,11 @@ const CAMPOS = {
   titulo: { type: 'string', minLength: 1, maxLength: MAX_TITULO },
   texto: { type: 'string', minLength: 1, maxLength: MAX_TEXTO },
   ativo: { type: 'boolean' },
+  // D-PROD-627 (P4): situação, validade e substituição.
+  situacao: { type: 'string', enum: [...SITUACOES] },
+  vigente_de: { anyOf: [{ type: 'string', minLength: 10, maxLength: 40 }, { type: 'null' }] },
+  vigente_ate: { anyOf: [{ type: 'string', minLength: 10, maxLength: 40 }, { type: 'null' }] },
+  substitui_id: { anyOf: [ID, { type: 'null' }] },
 };
 const COM_ID = { type: 'object', required: ['id'], additionalProperties: false, properties: { id: ID } };
 const SO_EMPRESA = { type: 'object', required: ['empresa_id'], additionalProperties: false, properties: { empresa_id: ID } };

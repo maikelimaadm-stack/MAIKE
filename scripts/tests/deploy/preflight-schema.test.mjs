@@ -194,6 +194,8 @@ const COLUNAS_OK = [
   { table_name: 'ApontamentoAtividadeMaquina', column_name: 'servico_tipo_id' },
   // D-PROD-623: a conversa do MAK IA guardada no servidor.
   { table_name: 'ConversaAssistente', column_name: 'mensagens' },
+  // D-PROD-627: a vigência dos POPs do MAK IA.
+  { table_name: 'DocumentoConhecimento', column_name: 'situacao' },
   { table_name: 'Empresa', column_name: 'visualizacao_rebanho' },
 ];
 const TABELAS_OK = TABELAS_PROTEGIDAS.map((tabela) => ({ tabela, rls: true }));
