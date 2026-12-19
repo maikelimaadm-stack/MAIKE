@@ -570,6 +570,10 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   ASSISTENTE_TETO_MENSAL: { http: 429, meaning: 'o cliente chegou ao teto de gasto do assistente em 30 dias (ASSISTENTE_TETO_30D_CLIENTE_USD)' },
   // D-PROD-605 — voz natural do MAK IA (o cliente cai na voz do aparelho).
   ASSISTENTE_VOZ_NAO_CONFIGURADA: { http: 503, meaning: 'voz natural sem chave neste servidor (GOOGLE_TTS_API_KEY) ou chave recusada pelo serviço de voz' },
+  ASSISTENTE_REALTIME_DESLIGADO: { http: 503, meaning: 'conversa ao vivo desligada ou bloqueada neste servidor; o cliente usa a voz em turnos' },
+  ASSISTENTE_REALTIME_FORA_DO_PILOTO: { http: 403, meaning: 'conversa ao vivo em piloto restrito; esta pessoa não está na lista do piloto' },
+  ASSISTENTE_REALTIME_LOTADO: { http: 429, meaning: 'conversas ao vivo simultâneas demais nesta conta' },
+  ASSISTENTE_REALTIME_NOT_FOUND: { http: 404, meaning: 'sessão de conversa ao vivo não encontrada para esta pessoa' },
   ASSISTENTE_TRANSCRICAO_DESLIGADA: { http: 503, meaning: 'transcrição de áudio desligada neste servidor (MAK_IA_TRANSCRICAO); o cliente usa o reconhecimento do aparelho ou o texto' },
   ASSISTENTE_VOZ_INDISPONIVEL: { http: 503, meaning: 'o serviço de voz natural não respondeu a tempo ou falhou; o cliente fala com a voz do aparelho' },
   // D-PROD-590 — etiquetas QR/NFC.

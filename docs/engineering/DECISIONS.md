@@ -15858,4 +15858,22 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** apagar `MAK_IA_VOZ_PROVEDOR` e `MAK_IA_TRANSCRICAO`; reverter o commit.
 - **Testes:** `assistenteVozP7` (10, só cliente falso: escolha do provedor; MP3 pela OpenAI sem chave Google; voz pela variável; aparelho e OpenAI desligada; falha e chave recusada; teto de gasto antes da chamada; transcrição desligada; transcrição ligada sem contar como pergunta; tipo e tamanho recusados antes de chamar; sem login). Nenhum teste apagado.
 
-<!-- Próxima decisão: D-PROD-631 -->
+## D-PROD-631 — MAK IA: P8, conversa ao vivo em piloto restrito (desligada)
+
+**Data:** 2026-12-19 · **Tipo:** servidor, sem migração, sem mudança visual · **Base:** D-PROD-624, D-PROD-630
+
+> **Numeração:** a `main` indica `Próxima decisão: D-PROD-631`, que é esta. O marcador passa a D-PROD-632. Conferir de novo antes do merge (regra A5).
+
+- **Contexto:** P8 do pacote MAK IA: sessão WebRTC (Realtime Calls), de início sem efeitos; leitura só depois de provar autorização e limite. Aceite: sem segredo padrão no aparelho, sem escrita pela sessão, mecanismo de corte validado.
+- **Decisão:**
+  1. `POST /assistente/realtime/sessao` recebe a oferta SDP (só áudio, até 16 KB, sem vídeo) e o servidor negocia com `POST /v1/realtime/calls` (multipart `sdp` + `session`). A chave fica no servidor; o app recebe a resposta SDP e um id local opaco (o id da chamada da OpenAI não sai do servidor). Resposta sem cache.
+  2. Liga só com `MAK_IA_REALTIME_ENABLED=true` e a OpenAI ligada, e só para quem está em `MAK_IA_REALTIME_PILOTO` (ids ou logins). Fora disso: 503 ou 403 e o app segue com a voz em turnos.
+  3. Primeiro piloto só conversa: a sessão vai sem ferramentas (`tools: []`, `tool_choice: none`) e com instrução para não informar dados nem dizer que gravou. Leitura pela voz ao vivo fica para depois.
+  4. Corte: cada sessão tem prazo (`MAK_IA_REALTIME_MAX_MIN`, padrão 5). O agendador das automações encerra as vencidas e, com `MAK_IA_REALTIME_BLOQUEADO=true` ou o Realtime desligado, encerra todas (hangup remoto). A pessoa encerra pela rota de encerrar. Reconectar ou trocar de empresa encerra a anterior. Limite de sessões simultâneas por conta (`MAK_IA_REALTIME_MAX_CLIENTE`, padrão 2).
+  5. Custo: na abertura entra no teto de 30 dias o custo do prazo inteiro (estimativa conservadora); não conta como pergunta. SDP, áudio e texto fora do banco e do log. Registro append-only no AuditLog (entidade `AssistenteRealtime`).
+- **Evidência:** `docs/engineering/MAK-IA-P8-REPORT.md`.
+- **Sem mudança:** chat, voz em turnos, app (o botão de conversa ao vivo no app fica para quando o piloto for ligado). Nada ligado em produção.
+- **Reversão:** `MAK_IA_REALTIME_BLOQUEADO=true` (bloqueia e o agendador encerra as abertas) ou apagar `MAK_IA_REALTIME_ENABLED`; reverter o commit.
+- **Testes:** `assistenteRealtimeP8` (10, só fetch falso: desligado e bloqueio; fora do piloto, sem login e empresa de outro tenant; SDP inválido ou com vídeo; abertura sem ferramentas e sem SDP no banco; reconexão e troca de empresa; sessões simultâneas; encerrar só a dona; corte por prazo e por bloqueio pelo agendador; falha e chave recusada; teto de gasto). Nenhum teste apagado.
+
+<!-- Próxima decisão: D-PROD-632 -->
