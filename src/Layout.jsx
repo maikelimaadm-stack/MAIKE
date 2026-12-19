@@ -950,7 +950,7 @@ function LayoutShell({ children, currentPageName }) {
     </DropdownMenu>;
 
   return (
-    <div className={`h-[calc(100*var(--mk-dvh,1dvh))] overflow-hidden bg-[#FAFCFE] safe-area-top flex flex-col`} translate="no" style={{ "--app-content-offset": appContentOffset }}>
+    <div className={`mk-shell-raiz h-[calc(100*var(--mk-dvh,1dvh))] overflow-hidden bg-[var(--ds-bg)] safe-area-top flex flex-col`} translate="no" style={{ "--app-content-offset": appContentOffset }}>
       <style>{`
         html, body { overscroll-behavior: none; }
         button, [role="button"], a { -webkit-user-select: none; user-select: none; }
@@ -1020,25 +1020,8 @@ function LayoutShell({ children, currentPageName }) {
         </div>}
         {/* D-PROD-526: a linha fina da sincronização, embaixo do topo, em qualquer tela. */}
         <LinhaDaSincronia />
-        <div className="mk-thdr hidden md:flex lg:hidden">
-          <div className="mk-thdr__titulo">
-            <span className="mk-thdr__grupo">{mobileMenuOpen ? 'Menu' : telaNoTopo?.moduleTitle || (naInicio ? 'Resumo da fazenda' : 'Mapa')}</span>
-            <span className="mk-thdr__tela">{mobileMenuOpen ? moduloAberto?.title || 'Módulos' : telaNoTopo?.title || (naInicio ? 'Início' : 'Mapa Geral')}</span>
-          </div>
-          <button type="button" className="mk-thdr__icone" onClick={() => setSearchOpen(true)} aria-label="Buscar telas" title="Buscar telas">
-            <Search size={18} />
-          </button>
-          {empresas.length > 0 ?
-          <button type="button" className="mk-thdr__empresa" onClick={() => setEmpresaSheetOpen(true)} aria-label="Trocar empresa">
-              <Building2 size={16} aria-hidden />
-              <span>{empresaNome}</span>
-              <ChevronDown size={14} aria-hidden />
-            </button> :
-          null}
-          <BotaoSincronizacao />
-          {userMenu}
-        </div>
-        <div className="px-4 py-2 hidden lg:block">
+        {/* Tablet e computador (md+): cabeçalho flutuante único + menu lateral retrátil */}
+        <div className="px-4 py-2 hidden md:block">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <img src="/brand/mak-gestao-simbolo.png" alt="MAK Gestão" className="h-9 w-9 shrink-0 object-contain" />
@@ -1144,7 +1127,7 @@ function LayoutShell({ children, currentPageName }) {
 
 
       <div className="flex flex-1 min-h-0 min-w-0">
-      {/* D-PROD-564: computador — o menu lateral, com os módulos que abrem e fecham (recolhe num trilho de ícones). */}
+      {/* Tablet e computador (md+): o menu lateral flutuante com os módulos que abrem e fecham */}
       <NavegacaoLateral
         menuItems={menuItemsFiltered}
         paginaAtualUrl={currentMenuPage?.url || null}
@@ -1159,48 +1142,6 @@ function LayoutShell({ children, currentPageName }) {
         aoTrocarEmpresa={handleEmpresaChange}
         aoBuscar={() => setSearchOpen(true)}
         aoClicarMenu={aoClicarMenu} />
-      {/* Tablet: barra lateral com os mesmos destinos da barra inferior do celular */}
-      <nav aria-label="Navegação lateral" className="mk-rail hidden md:flex lg:hidden">
-        {abasDaBarra.map((page) => {
-          const Icon = page.Icon;
-          if (!page.url) {
-            return (
-              <button
-                key={page.id}
-                type="button"
-                onClick={() => mobileMenuOpen && !mobileModuloId ? fecharModulos() : abrirModulos(null)}
-                aria-expanded={mobileMenuOpen}
-                className={`mk-rail__item${mobileMenuOpen ? ' is-active' : ''}`}>
-                <span className="mk-rail__ind"><Icon size={20} aria-hidden /></span>
-                {page.label}
-              </button>);
-          }
-          const ativo = !mobileMenuOpen && location.pathname === createPageUrl(page.url);
-          return allowedMobilePageUrls.has(page.url) ?
-          <Link
-            key={page.id}
-            to={createPageUrl(page.url)}
-            aria-label={page.full}
-            aria-current={ativo ? 'page' : undefined}
-            onClick={(e) => {
-              fecharModulos();
-              aoClicarMenu(e, createPageUrl(page.url));
-            }}
-            className={`mk-rail__item${ativo ? ' is-active' : ''}`}>
-              <span className="mk-rail__ind"><Icon size={20} aria-hidden /></span>
-              {page.label}
-            </Link> :
-          <button
-            key={page.id}
-            type="button"
-            aria-label={page.full}
-            onClick={() => openPermissionDialog("Tela bloqueada", "Você não tem permissão para visualizar esta tela.")}
-            className="mk-rail__item is-locked">
-              <span className="mk-rail__ind"><Icon size={20} aria-hidden /></span>
-              {page.label}
-            </button>;
-        })}
-      </nav>
       <main ref={mainRef} className={`${telaMapa ? "" : "max-w-[1600px] "}mx-auto flex-1 min-h-0 w-full min-w-0 overflow-hidden md:pb-0 ${mostrarNavInferior ? "mk-main--nav pb-[calc(58px+var(--mk-tabbar-fundo))]" : "pb-0"}`}>
         <div className="relative h-full min-h-0 overflow-hidden">
           {paginaLiberada ? <ErroDaTela>{children}</ErroDaTela> : permissoesCarregadas ?

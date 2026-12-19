@@ -3,7 +3,6 @@ import { useCelular, useMediaQuery } from "@/components/common/MobileSheet";
 import { usePublishMobileShell } from "@/lib/mobileShellContext";
 import MenuDaTela from "@/components/common/MenuDaTela";
 import MenuSuspenso from "@/components/common/MenuSuspenso";
-import { pedirFiltroPorCampo } from "./filtroPorCampoBus";
 import CadastroSearchPill from "./CadastroSearchPill";
 import BarraDePesquisaNoTeclado from "./BarraDePesquisaNoTeclado";
 import CadastroMobileDial from "./CadastroMobileDial";
@@ -43,7 +42,6 @@ const ChevronLeft = ICONE_DO_CONTROLE.anterior.web;
 const ChevronRight = ICONE_DO_CONTROLE.seguinte.web;
 const Search = ICONE_DA_ACAO.buscar.web;
 const SearchX = ICONE_DA_ACAO.limparBusca.web;
-const Filter = ICONE_DA_ACAO.filtrar.web;
 const Download = ICONE_DA_ACAO.exportar.web;
 const Printer = ICONE_DA_ACAO.imprimir.web;
 const ChevronsLeft = ICONE_DO_CONTROLE.primeiro.web;
@@ -534,6 +532,12 @@ export default function CadastroListaChrome({
       ? "mg-shell__scroll min-h-0 flex-1 p-2.5"
       : "mg-shell__body min-h-0 flex-1";
 
+  const barraTabelaAtiva = Boolean(!celular && !(recordMode && recordEditing) && !secondaryToolsLocked && joinedShell);
+  const contextoNavParaFilhos = useMemo(
+    () => (barraTabelaAtiva ? { ...contextoNav, info: null } : contextoNav),
+    [barraTabelaAtiva, contextoNav],
+  );
+
   // Registro sem abas (D-PROD-165), no tablet e no desktop: o mesmo desenho do registro com abas do design —
   // sem a faixa de cabeçalho, ‹ › numa linha acima e o formulário num cartão do tamanho do conteúdo
   // (`data-b1-painel`). No celular fica como estava (título e ‹ › na casca). É atributo, não classe: as abas
@@ -552,7 +556,7 @@ export default function CadastroListaChrome({
     <>
       {recordHeaderNode}
       <div className={listBodyClass} data-b1-painel={painelUnico ? "" : undefined}>
-        {painelUnico && temNavegacao(contextoNav.info) ? (
+        {!barraTabelaAtiva && painelUnico && temNavegacao(contextoNav.info) ? (
           <div className="b1-reg-navlinha">
             <NavegacaoDoRegistro info={contextoNav.info} />
           </div>
@@ -651,7 +655,110 @@ export default function CadastroListaChrome({
 
   const barraNoCabecalho = Boolean(shellDoCelular && recordMode && recordEditing && secondaryToolsLocked);
 
-  const toolbarRow = (
+  const controlesDaTabela = (
+    <div className="mg-toolbar__btns flex items-center gap-1.5">
+      {searchRow}
+      {showAttachControl && !(recordMode && recordEditing) ? (
+        <IconBtn
+          aria-label="Anexos"
+          title={attachTitle}
+          disabled={!oneSelected || !onAttach}
+          onClick={() => onAttach?.()}
+          data-testid="b1-attach"
+        >
+          <Paperclip className="h-4 w-4" aria-hidden />
+        </IconBtn>
+      ) : null}
+      {onViewModeChange && !mobileV2 ? (
+        <div className="mg-toolbar__row mg-toolbar__row--views">
+          <ViewSwitch
+            value={viewMode}
+            recordDisabled={!recordModeAvailable}
+            cardsDisabled={!cardsModeAvailable}
+            onChange={onViewModeChange}
+          />
+        </div>
+      ) : null}
+      {maisOpcoesPopover}
+    </div>
+  );
+
+  const acoesPrincipaisDaLista = mobileV2 ? null : (
+    <FluidSlot open={showListPrimaryToolbar} className="mg-fluid-slot--primary">
+      <div className="mg-fluid-slot__cluster">
+        {onNew ? (
+          <PillBtn
+            type="button"
+            onClick={onNew}
+            tabIndex={showListPrimaryToolbar ? undefined : -1}
+            aria-label={createLabel}
+            title={createLabel}
+            className={createText ? "mg-act-novo mg-act-novo--texto" : "mg-act-ic mg-act-novo"}
+          >
+            <Plus className="h-4 w-4" aria-hidden />
+            {createText ? <span>{createText}</span> : null}
+          </PillBtn>
+        ) : null}
+        {extraToolbar}
+        {onEdit || onDuplicate || onDelete ? (
+          <FluidSlot open={anySelected} className="mg-fluid-slot--cluster">
+            <div className="mg-fluid-slot__cluster">
+              {onEdit ? (
+                <PillBtn
+                  type="button"
+                  tone="gray"
+                  onClick={onEdit}
+                  disabled={!oneSelected}
+                  tabIndex={showListPrimaryToolbar && oneSelected ? undefined : -1}
+                  aria-label="Editar"
+                  title="Editar"
+                  className={cn("mg-act-ic mg-toolbar__action--wide", !oneSelected && "mg-fluid-slot__ghost")}
+                >
+                  <Pencil className="h-3.5 w-3.5" aria-hidden />
+                </PillBtn>
+              ) : null}
+              {onDuplicate ? (
+                <PillBtn
+                  type="button"
+                  tone="gray"
+                  onClick={onDuplicate}
+                  disabled={!oneSelected}
+                  tabIndex={showListPrimaryToolbar && oneSelected ? undefined : -1}
+                  aria-label="Duplicar"
+                  title="Duplicar"
+                  className={cn("mg-act-ic mg-toolbar__action--wide", !oneSelected && "mg-fluid-slot__ghost")}
+                >
+                  <Copy className="h-3.5 w-3.5" aria-hidden />
+                </PillBtn>
+              ) : null}
+              {onDelete ? (
+                <PillBtn
+                  type="button"
+                  tone="red"
+                  onClick={onDelete}
+                  tabIndex={showListPrimaryToolbar && anySelected ? undefined : -1}
+                  aria-label={selectedCount > 1 ? `Excluir (${selectedCount})` : "Excluir"}
+                  title={selectedCount > 1 ? `Excluir (${selectedCount})` : "Excluir"}
+                  className="mg-act-ic mg-toolbar__action--wide"
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden />
+                </PillBtn>
+              ) : null}
+            </div>
+          </FluidSlot>
+        ) : null}
+      </div>
+    </FluidSlot>
+  );
+
+  const barraDaTabela = barraTabelaAtiva ? (
+    <div className="b1-tabela-barra no-print" data-testid="b1-tabela-barra">
+      <div className="b1-tabela-barra__esq">{acoesPrincipaisDaLista}</div>
+      <div className="b1-tabela-barra__dir">{controlesDaTabela}</div>
+    </div>
+  ) : null;
+
+  const toolbarRow = barraTabelaAtiva ? null : (
     <div
       data-testid="b1-toolbar"
       className={cn(
@@ -664,73 +771,7 @@ export default function CadastroListaChrome({
     >
       <div className="mg-toolbar__row mg-toolbar__row--actions">
         {/* Celular v2: Novo, Editar, Duplicar e Excluir ficam no botão flutuante; o resto, na linha da busca. */}
-        {mobileV2 ? null : (
-        <FluidSlot open={showListPrimaryToolbar} className="mg-fluid-slot--primary">
-          <div className="mg-fluid-slot__cluster">
-            {onNew ? (
-              <PillBtn
-                type="button"
-                onClick={onNew}
-                tabIndex={showListPrimaryToolbar ? undefined : -1}
-                aria-label={createLabel}
-                title={createLabel}
-                className={createText ? "mg-act-novo mg-act-novo--texto" : "mg-act-ic mg-act-novo"}
-              >
-                <Plus className="h-4 w-4" aria-hidden />
-                {createText ? <span>{createText}</span> : null}
-              </PillBtn>
-            ) : null}
-            {extraToolbar}
-            {onEdit || onDuplicate || onDelete ? (
-              <FluidSlot open={anySelected} className="mg-fluid-slot--cluster">
-                <div className="mg-fluid-slot__cluster">
-                  {onEdit ? (
-                    <PillBtn
-                      type="button"
-                      tone="gray"
-                      onClick={onEdit}
-                      disabled={!oneSelected}
-                      tabIndex={showListPrimaryToolbar && oneSelected ? undefined : -1}
-                      aria-label="Editar"
-                      title="Editar"
-                      className={cn("mg-act-ic mg-toolbar__action--wide", !oneSelected && "mg-fluid-slot__ghost")}
-                    >
-                      <Pencil className="h-3.5 w-3.5" aria-hidden />
-                    </PillBtn>
-                  ) : null}
-                  {onDuplicate ? (
-                    <PillBtn
-                      type="button"
-                      tone="gray"
-                      onClick={onDuplicate}
-                      disabled={!oneSelected}
-                      tabIndex={showListPrimaryToolbar && oneSelected ? undefined : -1}
-                      aria-label="Duplicar"
-                      title="Duplicar"
-                      className={cn("mg-act-ic mg-toolbar__action--wide", !oneSelected && "mg-fluid-slot__ghost")}
-                    >
-                      <Copy className="h-3.5 w-3.5" aria-hidden />
-                    </PillBtn>
-                  ) : null}
-                  {onDelete ? (
-                    <PillBtn
-                      type="button"
-                      tone="red"
-                      onClick={onDelete}
-                      tabIndex={showListPrimaryToolbar && anySelected ? undefined : -1}
-                      aria-label={selectedCount > 1 ? `Excluir (${selectedCount})` : "Excluir"}
-                      title={selectedCount > 1 ? `Excluir (${selectedCount})` : "Excluir"}
-                      className="mg-act-ic mg-toolbar__action--wide"
-                    >
-                      <Trash2 className="h-4 w-4" aria-hidden />
-                    </PillBtn>
-                  ) : null}
-                </div>
-              </FluidSlot>
-            ) : null}
-          </div>
-        </FluidSlot>
-        )}
+        {acoesPrincipaisDaLista}
         {showAttachControl && recordMode && recordEditing ? (
           <IconBtn
             aria-label="Anexos"
@@ -765,17 +806,6 @@ export default function CadastroListaChrome({
       {!secondaryToolsLocked && joinedShell ? (
         <div className="mg-toolbar__btns ml-auto flex items-center justify-end">
           {celular && !mobileV2 ? searchRow : null}
-          {fieldFilterAvailable && !recordMode ? (
-            <IconBtn
-              aria-label="Filtros"
-              title="Filtros"
-              className={cn("mg-filtros-btn", filtersActive && "is-filter-on")}
-              onClick={(event) => pedirFiltroPorCampo(event.currentTarget.getBoundingClientRect())}
-              data-testid="b1-field-filter"
-            >
-              <Filter className="h-4 w-4" aria-hidden />
-            </IconBtn>
-          ) : null}
           {onClearFilters && !celular ? (
             <FluidSlot open={filtersActive}>
               <IconBtn
@@ -790,8 +820,8 @@ export default function CadastroListaChrome({
               </IconBtn>
             </FluidSlot>
           ) : null}
-          {!celular ? searchRow : null}
-          {showAttachControl && !(recordMode && recordEditing) ? (
+          {!barraTabelaAtiva && !celular ? searchRow : null}
+          {!barraTabelaAtiva && showAttachControl && !(recordMode && recordEditing) ? (
             <IconBtn
               aria-label="Anexos"
               title={attachTitle}
@@ -802,7 +832,7 @@ export default function CadastroListaChrome({
               <Paperclip className="h-4 w-4" aria-hidden />
             </IconBtn>
           ) : null}
-          {onViewModeChange && !mobileV2 ? (
+          {!barraTabelaAtiva && onViewModeChange && !mobileV2 ? (
             <div className="mg-toolbar__row mg-toolbar__row--views">
               <ViewSwitch
                 value={viewMode}
@@ -812,7 +842,7 @@ export default function CadastroListaChrome({
               />
             </div>
           ) : null}
-          {!celular ? maisOpcoesPopover : null}
+          {!barraTabelaAtiva && !celular ? maisOpcoesPopover : null}
         </div>
       ) : secondaryToolsLocked && !(showAttachControl && !(recordMode && recordEditing)) ? null : (
         // Na edição este grupo ficaria vazio; vazio, o "ml-auto" dele dividiria o espaço com Anexos/Salvar
@@ -950,7 +980,8 @@ export default function CadastroListaChrome({
   const mostrados = filtrados ?? listados ?? 0;
   const textoTotal = textoDoTotal({ mostrados, totais: totais ?? mostrados, nomes: nomesContagem });
   const textoSelecao = textoDaSelecao(selectedCount ?? 0);
-  const listSummary = (recordMode && recordEditing) || celular || (recordMode && !desktop) ? null : (
+  const listSummary =
+    (recordMode && (recordEditing || !temNavegacao(contextoNav.info))) || celular ? null : (
     <div
       className="mg-summary no-print"
       data-listados={listados}
@@ -958,12 +989,20 @@ export default function CadastroListaChrome({
       data-totais={totais}
       data-selecionados={selectedCount}
     >
-      <div className="mg-summary__counts">
-        <span className="mg-summary__item b1-sum__total">{textoTotal}</span>
-        {textoSelecao ? <span className="mg-summary__item b1-sum__sel">{textoSelecao}</span> : null}
-      </div>
+      {!recordMode ? (
+        <div className="mg-summary__counts">
+          <span className="mg-summary__item b1-sum__total">{textoTotal}</span>
+          {textoSelecao ? <span className="mg-summary__item b1-sum__sel">{textoSelecao}</span> : null}
+        </div>
+      ) : (
+        <div className="mg-summary__counts" />
+      )}
       {loadingMore && celular ? <span className="mg-summary__loading">Carregando…</span> : null}
-      {!celular && (onPageSizeChange || onLoadMore) ? (
+      {recordMode && temNavegacao(contextoNav.info) ? (
+        <span className="mg-summary__footer-actions">
+          <NavegacaoDoRegistro info={contextoNav.info} />
+        </span>
+      ) : !recordMode && !celular && (onPageSizeChange || onLoadMore) ? (
         <span className="mg-summary__footer-actions">
           {onPageSizeChange ? (
             <MgSelect
@@ -996,7 +1035,7 @@ export default function CadastroListaChrome({
     <PortalComprasSkinProvider active={skinAtivo}>
     <FiltrosRapidosSlotContext.Provider value={filtrosRapidosSlot}>
     <ContagemNomesContext.Provider value={nomesContagem}>
-    <RegistroNavContext.Provider value={contextoNav}>
+    <RegistroNavContext.Provider value={contextoNavParaFilhos}>
     <div
       className={cn(
         "flex min-h-0 min-w-0 flex-1 flex-col gap-2",
@@ -1043,6 +1082,7 @@ export default function CadastroListaChrome({
               dica={searchPlaceholder}
             />
           ) : null}
+          {barraDaTabela}
           {shellBody}
           {listSummary}
         </div>

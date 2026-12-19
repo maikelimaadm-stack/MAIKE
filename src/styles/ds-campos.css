@@ -24,14 +24,14 @@
 .ds-campo {
   border: 1px solid var(--ds-borda);
   border-radius: var(--ds-r-campo);
-  background-color: var(--ds-superficie);
+  background-color: var(--ds-campo);
   color: var(--ds-texto);
   box-shadow: var(--ds-s-campo);
   transition: border-color var(--ds-dur) ease, box-shadow var(--ds-dur) ease;
 }
 .ds-campo::placeholder,
 .ds-campo[data-placeholder] {
-  color: var(--ds-texto-3);
+  color: var(--ds-texto-2);
 }
 .ds-campo:hover:not(:disabled):not(:focus-visible) {
   border-color: var(--ds-borda-hover);
@@ -40,7 +40,7 @@
 .ds-campo:focus,
 .ds-campo[data-state="open"] {
   outline: none;
-  border-color: var(--ds-acento);
+  border-color: var(--ds-foco);
   box-shadow: 0 0 0 3px var(--ds-acento-anel), var(--ds-s-campo);
 }
 .ds-campo[aria-invalid="true"] {
@@ -71,7 +71,7 @@
 
 /* ── 3. Seletor compacto (cápsula) ─────────────────────────────────────────────────────────── */
 :where(.ds-seletor-compacto, .mg-pill-select):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  background: var(--ds-superficie) !important;
+  background: var(--ds-campo) !important;
   background-image: none !important;
   border: 1px solid var(--ds-borda-forte) !important;
   border-radius: var(--ds-r-pill) !important;
@@ -93,7 +93,7 @@
 }
 :where(.ds-seletor-compacto, .mg-pill-select):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):is(:focus-visible, [data-state="open"], [aria-expanded="true"]) {
   outline: none !important;
-  border-color: var(--ds-acento) !important;
+  border-color: var(--ds-foco) !important;
   box-shadow: 0 0 0 3px var(--ds-acento-anel), var(--ds-s1) !important;
 }
 
@@ -171,8 +171,8 @@
   .cfgb,
   .ds-busca
 ):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  background: var(--ds-superficie) !important;
-  background-color: var(--ds-superficie) !important;
+  background: var(--ds-campo) !important;
+  background-color: var(--ds-campo) !important;
   border: 1px solid var(--ds-borda) !important;
   border-radius: var(--ds-r-pill) !important;
   box-shadow: var(--ds-s1) !important;
@@ -191,7 +191,7 @@
     .cfgb,
     .ds-busca
   ):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):hover:not(:focus-within) {
-    background: var(--ds-superficie) !important;
+    background: var(--ds-campo) !important;
     border-color: var(--ds-borda-hover) !important;
   }
 }
@@ -205,8 +205,8 @@
   .cfgb,
   .ds-busca
 ):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):focus-within {
-  background: var(--ds-superficie) !important;
-  border-color: var(--ds-acento) !important;
+  background: var(--ds-campo) !important;
+  border-color: var(--ds-foco) !important;
   box-shadow: 0 0 0 3px var(--ds-acento-anel), var(--ds-s1) !important;
   outline: none !important;
 }
