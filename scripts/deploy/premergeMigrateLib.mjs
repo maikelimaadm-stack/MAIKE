@@ -374,9 +374,15 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // anuláveis, sem DEFAULT, em "DocumentoConhecimento" (situação, validade, aprovação, revogação, substituição). Nenhuma
   // tabela nova, nenhum CHECK, nenhum DROP, nenhum DML.
   '20261231100000_mak_pops_vigencia': '374d23f4a5bd760f32d7998f56190a16f7ec2fa8aa4e29e1213a86d8b1126905',
+  // D-PROD-629: EXPAND (aplicar só com o GO escrito do proprietário) — tarefas longas do MAK IA (P6): tabela nova
+  // "TarefaAssistente" com RLS, 2 uniques tenant-first (id e chave contra repetição), 1 índice, 2 CHECKs (estado da
+  // lista, parâmetros como objeto JSON) e a FK para o Cliente. Nenhuma coluna em tabela antiga, nenhum DML.
+  '20270101100000_mak_tarefas': '0653e3831e55931f12d410d67d4d2cfb6e17f34abc8d026c4e8c4c78816d2d44',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
+  // D-PROD-629 (tarefas longas do MAK IA): RLS/REVOKE da tabela nova TarefaAssistente (mesmo corpo, lista nova).
+  'ebff89f79412a4d779027469ee1a352325c609826914415c2e0c7018bde750be',
   // D-PROD-623 (conversa do MAK IA no servidor): RLS/REVOKE da tabela nova ConversaAssistente (mesmo corpo, lista nova).
   'ac0aa69edf193dbde0a8f1a4cd56df39a6e0c275f5addf7fe21e3f979be46006',
   // D-PROD-608 (máquinas do serviço): RLS/REVOKE das tabelas novas MaquinaServico, DiarioMaquina, DiarioMaquinaProduto e ServicoConcluido (mesmo corpo, lista nova).

@@ -562,6 +562,8 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   MEDICAO_FORRAGEM_NOT_FOUND: { http: 404, meaning: 'id não identifica medição de forragem deste tenant' },
   // D-PROD-230 — Assistente só de leitura.
   ASSISTENTE_NAO_CONFIGURADO: { http: 503, meaning: 'assistente sem configuração do provedor de IA em uso neste servidor (chave, modelo ou preço; D-PROD-624)' },
+  ASSISTENTE_TAREFAS_DESLIGADAS: { http: 503, meaning: 'tarefas longas do assistente desligadas neste servidor (MAK_IA_JOBS_ENABLED) ou tabela ainda não aplicada (D-PROD-629)' },
+  ASSISTENTE_TAREFA_NOT_FOUND: { http: 404, meaning: 'id não identifica tarefa do assistente desta pessoa neste tenant (D-PROD-629)' },
   ASSISTENTE_INDISPONIVEL: { http: 503, meaning: 'a API do assistente não respondeu; tentar de novo' },
   // D-PROD-587 — MAK IA etapa 2: limites de uso do assistente.
   ASSISTENTE_LIMITE_DIARIO: { http: 429, meaning: 'o usuário chegou ao limite de perguntas ao assistente em 24 h (ASSISTENTE_PERGUNTAS_DIA_USUARIO)' },

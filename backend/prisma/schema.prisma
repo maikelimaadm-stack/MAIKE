@@ -155,6 +155,7 @@ model Cliente {
   documentosConhecimento       DocumentoConhecimento[] // D-PROD-592
   memoriasAssistente           MemoriaAssistente[] // D-PROD-592
   conversasAssistente          ConversaAssistente[] // D-PROD-623
+  tarefasAssistente            TarefaAssistente[] // D-PROD-629
   motivosEntradaEstoque        MotivoEntradaEstoque[] // D-PROD-259
   motivosSaidaEstoque          MotivoSaidaEstoque[] // D-PROD-264
   saidasEstoque                SaidaEstoque[]
@@ -4676,4 +4677,33 @@ model ConversaAssistente {
 
   @@unique([cliente_id, id])
   @@unique([cliente_id, usuario_id, empresa_id])
+}
+
+// TarefaAssistente — D-PROD-629. Tarefa longa do MAK IA (relatório por páginas): dono, empresa, prazo, cursor de
+// retomada e reserva com prazo (`lease_ate`) de quem processa. `chave` evita a mesma tarefa duas vezes. Estados:
+// pendente, executando, concluida, cancelada, falhou, expirada (CHECK no banco).
+model TarefaAssistente {
+  id           String    @id @default(cuid())
+  cliente_id   String    @db.VarChar(64)
+  empresa_id   String    @db.VarChar(64)
+  usuario_id   String    @db.VarChar(64)
+  tipo         String    @db.VarChar(40)
+  estado       String    @default("pendente") @db.VarChar(16)
+  chave        String    @db.VarChar(200)
+  parametros   Json      @default("{}")
+  cursor       Json?
+  resultado    Json?
+  tentativas   Int       @default(0)
+  erro         String?   @db.VarChar(500)
+  lease_ate    DateTime?
+  prazo_em     DateTime
+  concluida_em DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  cliente Cliente @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+
+  @@unique([cliente_id, id])
+  @@unique([cliente_id, chave])
+  @@index([cliente_id, usuario_id, createdAt])
 }

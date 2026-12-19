@@ -15821,4 +15821,24 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** apagar `MAK_IA_WRITE_ENABLED` (a OpenAI volta a só ler); reverter o commit (o livro fica no `AuditLog`, inofensivo).
 - **Testes:** `assistenteCartoesP5` (11: livro puro; dois toques ao mesmo tempo = uma entrada; correção recusa o antigo e grava o novo; pedido novo não revoga; cancelar, "não confirma" e conversa nova; papel revogado; timeout depois do commit com o mesmo operation_id; chave da escrita e ausência de confirmar; ordem das prévias; OpenAI prepara sem mandar o vale; sem chave ou "só consulta" sem prévia). Assistente, conhecimento e descoberta: 189/189. Nenhum teste apagado.
 
-<!-- Próxima decisão: D-PROD-629 -->
+## D-PROD-629 — MAK IA: P6, tarefas longas no servidor
+
+**Data:** 2026-12-19 · **Tipo:** servidor + migração EXPAND (não aplicada), sem mudança visual · **Base:** D-PROD-591, D-PROD-599, D-PROD-628
+
+> **Numeração:** a `main` indica `Próxima decisão: D-PROD-629`, que é esta. O marcador passa a D-PROD-630. A etapa 9 local que usava D-PROD-624 será renumerada. Conferir de novo antes do merge (regra A5).
+
+- **Contexto:** P6 do pacote MAK IA: reutilizar a fila ou propor outbox e worker com lease; relatório por páginas, retomar, cancelar e revalidar a entrega. Aceite: o chat segue disponível; não duplicar aviso, exportação ou baixa; alerta determinístico segue sem modelo.
+- **Decisão:**
+  1. Fila: não havia fila durável de trabalho (as automações rodam por regra, não por pedido). Tabela nova `TarefaAssistente` (EXPAND): dono, empresa, tipo, parâmetros, chave contra repetição, cursor, resultado, tentativas, reserva (`lease_ate`) e prazo de 24 h.
+  2. Worker: o agendador que já existe (`/automacoes/rodar`, pg_cron a cada 5 min) roda também as tarefas, se sobrar tempo da função. Pega com `FOR UPDATE SKIP LOCKED` só pendentes ou com reserva vencida; até 5 páginas de 200 por tarefa; grava o cursor a cada página; toda gravação confere a reserva (quem perdeu a reserva não grava). Resultado e "concluída" vão juntos, uma vez só.
+  3. Primeiro tipo: `resumo_eventos` (contagem por tipo e módulo num período de até 366 dias), lido da central de eventos com a permissão de AGORA do dono. Dono inativo: falha sem resultado. Nenhuma chamada à IA.
+  4. Rotas: `POST /assistente/tarefas` (pedido repetido devolve a mesma), `GET /assistente/tarefas` (só as da pessoa), `POST /assistente/tarefas/:id/cancelar`. Pedir de novo uma cancelada, falhada ou expirada recomeça do zero.
+  5. Entrega: o resultado fica na tarefa (só o dono vê). O aviso interno não foi usado para relatório porque ele é visto por todos que leem o módulo.
+  6. Liga só com `MAK_IA_JOBS_ENABLED=true` e com a tabela; sem uma delas, pedir responde 503 e o agendador não faz nada.
+- **Ordem de produção:** o código funciona sem a tabela (pergunta por ela com `to_regclass`); a migração vai à produção só com o GO do proprietário. Migração registrada no manifesto (`premergeMigrateLib`, checksum e bloco de RLS pinados), nos scripts do SQL Editor e nos testes de ordem.
+- **Evidência:** `docs/engineering/MAK-IA-P6-REPORT.md`.
+- **Sem mudança:** chat, cartões, automações e avisos existentes, app. Nada ligado em produção.
+- **Reversão:** apagar `MAK_IA_JOBS_ENABLED`; reverter o commit; reversão da migração escrita no próprio arquivo.
+- **Testes:** `assistenteTarefasP6` (11: pedido e chave; soma por página; desligado; repetido, dono e resultado real; worker interrompido retoma sem somar de novo; relatório em mais de uma passada; dois agendadores ao mesmo tempo; reserva vencida; cancelada no meio; IA desligada, prazo vencido e dono inativo; `/automacoes/rodar`). Testes de ordem das migrations e do SQL Editor ajustados (+1 tabela). Nenhum teste apagado.
+
+<!-- Próxima decisão: D-PROD-630 -->
