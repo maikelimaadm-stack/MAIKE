@@ -32,6 +32,7 @@ import { perguntarAssistenteAoVivo, confirmarLancamento, cancelarLancamento, car
 import { getApiErrorMessage } from '@/apis/_core/ApiError';
 import TextoAssistente from '@/components/assistente/TextoAssistente';
 import EsferaMakIA from '@/components/assistente/EsferaMakIA';
+import useConversaAoVivo from '@/hooks/useConversaAoVivo';
 import useVozDoAssistente, { ehIOS, palavrasDe } from '@/hooks/useVozDoAssistente';
 import useAvisosDoAssistente from '@/hooks/useAvisosDoAssistente';
 import { TELAS_COM_FILTRO, avisarFiltroDoAssistente, urlDoFiltro } from '@/domain/assistente/filtroTela';
@@ -177,6 +178,8 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
   vozRef.current = voz;
   // Modo conversa: ouve de novo sozinho depois de responder.
   const [conversa, setConversa] = useState(false);
+  // D-PROD-639: conversa ao vivo (Realtime) para quem está no piloto; os outros seguem com a conversa em turnos.
+  const aoVivo = useConversaAoVivo({ empresaId: empresaId ?? null, ativo: aberto });
   const conversaRef = useRef(false);
   const [pausada, setPausada] = useState(false);
   const silenciosRef = useRef(0);
@@ -373,6 +376,12 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
   };
 
   const entrarNaConversa = () => {
+    if (aoVivo.disponivel) {
+      voz.calar();
+      voz.pararDeOuvir();
+      aoVivo.iniciar();
+      return;
+    }
     conversaRef.current = true;
     silenciosRef.current = 0;
     setConversa(true);
@@ -768,7 +777,36 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
               <span className="h-2 w-2 animate-pulse rounded-full" style={{ background: 'var(--ds-erro)' }} aria-hidden /> Gravando… solte para enviar
             </p>
           ) : null}
-          {conversa ? (
+          {aoVivo.erro && !aoVivo.ativa ? (
+            <p role="status" data-testid="assistente-ao-vivo-aviso" className="border-t border-[color:var(--ds-linha)] px-4 pt-2 text-xs text-[color:var(--ds-texto-2)]">
+              {aoVivo.erro}
+            </p>
+          ) : null}
+          {aoVivo.ativa ? (
+            <div className="pointer-events-auto px-3 pb-[calc(12px+env(safe-area-inset-bottom))] pt-2">
+              <div
+                data-testid="assistente-ao-vivo"
+                className="flex h-16 items-center gap-2.5 rounded-full border border-[color:var(--ds-borda)] bg-[color:var(--ds-superficie)] pl-2 pr-2 [box-shadow:var(--ds-s3)]">
+                <EsferaMakIA estado={aoVivo.estado === 'falando' ? 'falando' : aoVivo.estado === 'conectando' ? 'pensando' : 'ouvindo'} tamanho={52} testId="assistente-esfera-ao-vivo" />
+                <span className="flex min-w-0 flex-1 flex-col" aria-live="polite">
+                  <span className="text-[11px] font-medium text-[color:var(--ds-texto-2)]">MAK IA · ao vivo</span>
+                  <span data-testid="assistente-ao-vivo-estado" className="text-sm font-semibold text-[color:var(--ds-texto)]">
+                    {aoVivo.estado === 'conectando' ? 'Conectando…' : aoVivo.estado === 'falando' ? 'Falando… fale para interromper' : 'Pode falar'}
+                  </span>
+                  <span className="truncate text-xs text-[color:var(--ds-texto-2)]">Fecha sozinha se ficar parada.</span>
+                </span>
+                <button
+                  type="button"
+                  data-testid="assistente-ao-vivo-sair"
+                  aria-label="Encerrar conversa ao vivo"
+                  onClick={aoVivo.encerrar}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
+                  style={{ background: 'var(--ds-texto)', color: 'var(--ds-superficie)' }}>
+                  <X size={18} strokeWidth={2.4} aria-hidden />
+                </button>
+              </div>
+            </div>
+          ) : conversa ? (
             <div className="pointer-events-auto pb-[calc(12px+env(safe-area-inset-bottom))]">
               <div
                 data-testid="assistente-conversa"
@@ -855,7 +893,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
               </button>
             ) : voz.podeOuvir && !texto.trim() ? (
               <>
-                {voz.podeFalar && !segurando ? (
+                {(voz.podeFalar || aoVivo.disponivel) && !segurando ? (
                   <button
                     type="button"
                     data-testid="assistente-conversar"

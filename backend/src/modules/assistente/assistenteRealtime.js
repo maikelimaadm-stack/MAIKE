@@ -163,6 +163,18 @@ const estaNoPiloto = async (auth, piloto) => {
 };
 
 /**
+ * D-PROD-639 — o app pergunta se mostra a conversa ao vivo para esta pessoa (sem custo, sem chamar a OpenAI).
+ * @param {{ auth: { clienteId: string, usuarioId: string } }} contexto
+ * @returns {Promise<{ disponivel: boolean, limite_min: number, parada_seg: number }>}
+ */
+export const estadoRealtime = async (contexto) => {
+  const cfg = configRealtime();
+  const chave = String(process.env.OPENAI_API_KEY ?? '').trim() !== '' || !!buscaDeTeste;
+  const disponivel = cfg.ligado && !cfg.bloqueado && chave && (await estaNoPiloto(contexto.auth, cfg.piloto));
+  return { disponivel, limite_min: cfg.maxMin, parada_seg: numero('MAK_IA_REALTIME_PARADA_SEG', 30, 10, 300) };
+};
+
+/**
  * Abre a conversa ao vivo.
  * @param {{ auth: { clienteId: string, usuarioId: string }, requestId?: string }} contexto
  * @param {{ empresa_id: string, sdp: string }} entrada

@@ -14,7 +14,7 @@ import { usoRecente } from '../src/modules/assistente/assistenteCusto.js';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 
 const SEGREDO = 'r'.repeat(40);
-const AMBIENTE = ['MAK_IA_REALTIME_ENABLED', 'MAK_IA_OPENAI_ENABLED', 'MAK_IA_REALTIME_BLOQUEADO', 'MAK_IA_REALTIME_PILOTO', 'MAK_IA_REALTIME_MAX_CLIENTE', 'MAK_IA_REALTIME_MAX_MIN', 'MAK_IA_REALTIME_MODELO', 'ASSISTENTE_TETO_30D_CLIENTE_USD', 'AUTOMACOES_SEGREDO'];
+const AMBIENTE = ['MAK_IA_REALTIME_PARADA_SEG', 'MAK_IA_REALTIME_ENABLED', 'MAK_IA_OPENAI_ENABLED', 'MAK_IA_REALTIME_BLOQUEADO', 'MAK_IA_REALTIME_PILOTO', 'MAK_IA_REALTIME_MAX_CLIENTE', 'MAK_IA_REALTIME_MAX_MIN', 'MAK_IA_REALTIME_MODELO', 'ASSISTENTE_TETO_30D_CLIENTE_USD', 'AUTOMACOES_SEGREDO'];
 const salvo = Object.fromEntries(AMBIENTE.map((k) => [k, process.env[k]]));
 const restaurar = () => {
   for (const k of AMBIENTE) {
@@ -88,6 +88,23 @@ describe('MAK IA P8 — conversa ao vivo em piloto restrito (D-PROD-631)', () =>
     process.env.MAK_IA_REALTIME_BLOQUEADO = 'false';
     delete process.env.MAK_IA_OPENAI_ENABLED;
     assert.equal((await abrir(x)).statusCode, 503, 'Realtime sem a OpenAI ligada fica desligado');
+    assert.equal(registro.length, 0);
+  });
+
+  test('D-PROD-639: estado diz se o botão aparece (só piloto, ligado e com chave), sem chamar a OpenAI', async () => {
+    const x = await montarTenant(app);
+    const y = await montarTenant(app);
+    const registro = [];
+    const estado = (t) => app.inject({ method: 'GET', url: '/assistente/realtime/estado', headers: { authorization: `Bearer ${t}` } });
+    let r = await estado(x.token);
+    assert.equal(r.statusCode, 200);
+    assert.equal(r.json().disponivel, false);
+    definirBuscaRealtime(falso(registro));
+    ligar(x, { MAK_IA_REALTIME_PARADA_SEG: '45' });
+    r = await estado(x.token);
+    assert.deepEqual(r.json(), { disponivel: true, limite_min: 5, parada_seg: 45 });
+    assert.equal((await estado(y.token)).json().disponivel, false);
+    assert.equal((await app.inject({ method: 'GET', url: '/assistente/realtime/estado' })).statusCode, 401);
     assert.equal(registro.length, 0);
   });
 
