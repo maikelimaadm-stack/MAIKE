@@ -15927,4 +15927,16 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** apagar `MAK_IA_PROVIDER` (todos voltam ao legado) ou tirar o id da lista; reverter o commit. O fluxo antigo não foi removido.
 - **Testes:** `assistenteOpenAI` (+1: piloto por pessoa, flag geral, lista vazia). Nenhum teste apagado.
 
-<!-- Próxima decisão: D-PROD-635 -->
+## D-PROD-635 — MAK IA: P11, lançamentos e voz no piloto (só quem está na lista)
+
+**Data:** 2026-12-20 · **Tipo:** servidor + configuração de produção (GO do proprietário: "GO lançamentos e voz"), sem migração · **Base:** D-PROD-628, D-PROD-630, D-PROD-634
+
+> **Numeração:** a `main` indica `Próxima decisão: D-PROD-635`, que é esta. O marcador passa a D-PROD-636.
+
+- **Decisão:**
+  1. A voz da OpenAI (`MAK_IA_VOZ_PROVEDOR=openai`) também respeita `MAK_IA_OPENAI_PILOTO`: quem está fora da lista segue com a voz do aparelho.
+  2. Produção: `MAK_IA_WRITE_ENABLED=true` (cartão com Confirmar, só no caminho da OpenAI, que só o piloto usa) e `MAK_IA_VOZ_PROVEDOR=openai`. Tempo real, transcrição, cotações, conectores e tarefas seguem desligados. Teto de US$30 em 30 dias continua.
+- **Reversão:** apagar `MAK_IA_WRITE_ENABLED` e `MAK_IA_VOZ_PROVEDOR`; reverter o commit.
+- **Testes:** `assistenteVozP7` (+1: voz por pessoa no piloto). Nenhum teste apagado.
+
+<!-- Próxima decisão: D-PROD-636 -->
