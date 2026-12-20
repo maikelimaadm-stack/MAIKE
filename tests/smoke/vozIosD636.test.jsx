@@ -15,7 +15,7 @@ afterEach(() => {
 
 const comoIphone = () => Object.defineProperty(window.navigator, 'userAgent', { value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', configurable: true });
 
-describe('voz no iPhone (D-PROD-636)', () => {
+describe('voz no iPhone (D-PROD-636/637)', () => {
   test('fora do iPhone não mexe em nada', () => {
     const play = vi.spyOn(window.HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
     expect(ehIOS()).toBe(false);

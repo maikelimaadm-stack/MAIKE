@@ -15948,4 +15948,13 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit.
 - **Testes:** `vozIosD636` (2) e os de voz existentes (`vozNaturalD605`, `assistenteFlutuante`) sem mudança.
 
-<!-- Próxima decisão: D-PROD-637 -->
+## D-PROD-637 — MAK IA: no iPhone, não abrir o microfone enquanto a resposta fala
+
+**Data:** 2026-12-20 · **Tipo:** correção no site (cliente), sem migração · **Base:** D-PROD-636
+
+- **Contexto:** depois da D-PROD-636 a voz ainda não tocava no iPhone. Os registros mostram o áudio gerado a cada pergunta e novas perguntas 4 a 5 segundos depois. No modo conversa, o microfone abria 0,4 s depois de a resposta começar (para dar para interromper); no iOS isso troca o áudio para gravação e corta o som, e o microfone ainda ouvia a própria resposta.
+- **Decisão:** no iPhone/iPad o microfone só volta a ouvir depois que a fala termina (sem interromper falando). Fora do iOS nada muda.
+- **Reversão:** reverter o commit.
+- **Testes:** testes de voz existentes (`assistenteFlutuante`, `vozNaturalD605`, `vozIosD636`) sem mudança.
+
+<!-- Próxima decisão: D-PROD-638 -->

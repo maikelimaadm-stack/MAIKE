@@ -32,7 +32,7 @@ import { perguntarAssistenteAoVivo, confirmarLancamento, cancelarLancamento, car
 import { getApiErrorMessage } from '@/apis/_core/ApiError';
 import TextoAssistente from '@/components/assistente/TextoAssistente';
 import EsferaMakIA from '@/components/assistente/EsferaMakIA';
-import useVozDoAssistente, { palavrasDe } from '@/hooks/useVozDoAssistente';
+import useVozDoAssistente, { ehIOS, palavrasDe } from '@/hooks/useVozDoAssistente';
 import useAvisosDoAssistente from '@/hooks/useAvisosDoAssistente';
 import { TELAS_COM_FILTRO, avisarFiltroDoAssistente, urlDoFiltro } from '@/domain/assistente/filtroTela';
 
@@ -308,6 +308,10 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
     silenciosRef.current = 0;
     if (conversaRef.current) {
       setPausada(false);
+    }
+    // D-PROD-637: no iPhone, abrir o microfone enquanto a resposta toca corta o som (o iOS troca o áudio para gravação)
+    // e o microfone ouve a própria resposta. Lá, só volta a ouvir depois que a fala acaba.
+    if (conversaRef.current && !ehIOS()) {
       setTimeout(() => {
         if (conversaRef.current && abertoRef.current) vozRef.current.ouvir({ manterFala: true });
       }, 400);
