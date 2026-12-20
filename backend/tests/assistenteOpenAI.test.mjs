@@ -124,6 +124,15 @@ describe('registro do provedor (puro)', () => {
     assert.equal(provedorEmUso({ MAK_IA_PROVIDER: 'gemini', MAK_IA_OPENAI_ENABLED: 'true' }), 'desligado');
   });
 
+  test('D-PROD-634: com piloto, só as pessoas da lista vão pela OpenAI; as outras seguem no legado', () => {
+    const env = { MAK_IA_PROVIDER: 'openai', MAK_IA_OPENAI_ENABLED: 'true', MAK_IA_OPENAI_PILOTO: ' u-maike , u-2 ' };
+    assert.equal(provedorEmUso(env, 'u-maike'), 'openai');
+    assert.equal(provedorEmUso(env, 'u-2'), 'openai');
+    assert.equal(provedorEmUso(env, 'u-outro'), 'legado');
+    assert.equal(provedorEmUso({ ...env, MAK_IA_OPENAI_ENABLED: 'false' }, 'u-maike'), 'desligado', 'a flag geral ainda manda');
+    assert.equal(provedorEmUso({ ...env, MAK_IA_OPENAI_PILOTO: '' }, 'u-outro'), 'openai', 'sem piloto, todas');
+  });
+
   test('preço: formato estrito; sem preço, sem modelo ou sem chave aparece em `faltando` (sem valores)', () => {
     assert.deepEqual(lerPreco('2,1,8'), { entrada: 2, cache: 1, saida: 8 });
     for (const ruim of ['', '2,1', '0,0,8', '2,3,8', '-1,0,2', 'a,b,c', '2;1;8']) assert.equal(lerPreco(ruim), null, ruim);

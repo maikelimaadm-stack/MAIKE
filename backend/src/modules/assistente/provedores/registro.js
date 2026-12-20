@@ -20,14 +20,31 @@ const texto = (env, nome) => String(env[nome] ?? '').trim();
 
 /**
  * @param {Record<string, string | undefined>} [env]
+ * @param {string} [usuarioId] quem pergunta; fora do piloto (quando há piloto) vai pelo legado
  * @returns {Provedor}
  */
-export const provedorEmUso = (env = process.env) => {
+export const provedorEmUso = (env = process.env, usuarioId = undefined) => {
   const valor = texto(env, 'MAK_IA_PROVIDER').toLowerCase();
   if (valor === '' || valor === 'legado') return 'legado';
-  if (valor === 'openai') return texto(env, 'MAK_IA_OPENAI_ENABLED').toLowerCase() === 'true' ? 'openai' : 'desligado';
+  if (valor === 'openai') {
+    if (texto(env, 'MAK_IA_OPENAI_ENABLED').toLowerCase() !== 'true') return 'desligado';
+    // D-PROD-634 (P11): com MAK_IA_OPENAI_PILOTO preenchido, só essas pessoas (ids) vão pela OpenAI; as outras seguem
+    // no legado, sem mudança. Vazio = todas.
+    const piloto = pilotoOpenAI(env);
+    if (piloto.size && usuarioId !== undefined && !piloto.has(String(usuarioId))) return 'legado';
+    return 'openai';
+  }
   return 'desligado';
 };
+
+/** D-PROD-634: ids das pessoas do piloto da OpenAI (`MAK_IA_OPENAI_PILOTO`, separados por vírgula). */
+export const pilotoOpenAI = (env = process.env) =>
+  new Set(
+    texto(env, 'MAK_IA_OPENAI_PILOTO')
+      .split(',')
+      .map((x) => x.trim())
+      .filter(Boolean),
+  );
 
 /** Id de modelo aceito: letras minúsculas, números, ponto, hífen e dois-pontos (sem espaço nem barra). */
 const MODELO_VALIDO = /^[a-z0-9][a-z0-9.:-]{1,80}$/;
