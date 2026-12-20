@@ -519,7 +519,7 @@ export const criarExecutorLancamentos = (contexto, empresaId, escreverRota, ensa
   const operacaoDaPessoa = async (id) => {
     const op = LANCAVEIS.find((o) => o.id === id);
     if (!op) throw erro(`operação desconhecida: ${id}`);
-    if (!operacaoPermitida(await aut(), op)) throw erro('você não tem permissão para este lançamento; ele se faz por quem tem a permissão na tela do módulo');
+    if (!operacaoPermitida(await aut(), op)) throw erro('você não tem permissão para este lançamento; quem tem essa permissão pode lançar');
     return op;
   };
 

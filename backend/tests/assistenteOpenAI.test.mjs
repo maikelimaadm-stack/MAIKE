@@ -17,7 +17,7 @@ import assert from 'node:assert/strict';
 
 import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarEmpresaNoLedger } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
-import { definirFabricaClienteAssistente, perguntar } from '../src/modules/assistente/assistenteService.js';
+import { definirFabricaClienteAssistente, perguntar, INSTRUCOES_PREVIA_OPENAI, INSTRUCOES_LEITURA_OPENAI } from '../src/modules/assistente/assistenteService.js';
 import { definirFabricaClienteOpenAI, HOST_OPENAI, MAX_SAIDA_TEXTO } from '../src/modules/assistente/provedores/openaiResponses.js';
 import { configOpenAI, lerPreco, provedorEmUso } from '../src/modules/assistente/provedores/registro.js';
 import { somarUsoOpenAI, usoVazio, ACAO_USO } from '../src/modules/assistente/assistenteCusto.js';
@@ -113,6 +113,12 @@ const roteiro = (listas) => {
 };
 
 describe('registro do provedor (puro)', () => {
+  test('D-PROD-638: qualquer tela lança; nunca manda abrir a tela do módulo; exclusão pede "confirma excluir"', () => {
+    assert.match(INSTRUCOES_PREVIA_OPENAI, /De qualquer tela/);
+    assert.match(INSTRUCOES_PREVIA_OPENAI, /confirma excluir/);
+    assert.doesNotMatch(INSTRUCOES_PREVIA_OPENAI, /tela do módulo/);
+    assert.doesNotMatch(INSTRUCOES_LEITURA_OPENAI, /tela do módulo/);
+  });
   test('sem configuração mantém o legado; openai só com a flag; valor estranho desliga', () => {
     assert.equal(provedorEmUso({}), 'legado');
     assert.equal(provedorEmUso({ MAK_IA_PROVIDER: '' }), 'legado');
