@@ -318,7 +318,7 @@ const comoTexto = (valor) => {
 export const perguntar = async (contexto, entradaDoPedido, opcoes = {}) => {
   exigirAuthContext(contexto?.auth);
   // D-PROD-624: um provedor por pergunta. Sem MAK_IA_PROVIDER, segue o legado (o de hoje), sem mudança nenhuma.
-  const provedor = provedorEmUso();
+  const provedor = provedorEmUso(process.env, contexto.auth?.usuarioId);
   if (provedor === 'desligado') throw new AppError('ASSISTENTE_NAO_CONFIGURADO', 'o assistente não está configurado neste servidor');
   if (provedor === 'openai') return perguntarPelaOpenAI(contexto, entradaDoPedido, opcoes);
   // D-PROD-617: tempo de cada etapa, gravado junto do uso (só números).

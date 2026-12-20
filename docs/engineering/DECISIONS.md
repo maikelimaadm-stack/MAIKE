@@ -15913,4 +15913,18 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** revogar a autorização na empresa (para a ingestão, mantém o registro); apagar `MAK_IA_CONECTORES_ENABLED`; reverter o commit.
 - **Testes:** `conectorExtratoP10` (7: contrato; desligado, sem autorização e revogada; apelido sem número de conta; lacunas e moeda; idempotência; conciliação sugerida, revisar e sem par sem mudar título; outro tenant). Nenhum teste apagado.
 
-<!-- Próxima decisão: D-PROD-634 -->
+## D-PROD-634 — MAK IA: P11, piloto da OpenAI só para quem está na lista
+
+**Data:** 2026-12-20 · **Tipo:** servidor + configuração de produção (com GO do proprietário), sem migração · **Base:** D-PROD-624
+
+> **Numeração:** a `main` indica `Próxima decisão: D-PROD-634`, que é esta. O marcador passa a D-PROD-635.
+
+- **Contexto:** P11 do pacote MAK IA: piloto interno, por recurso, medindo custo, erros e tempo. O proprietário deu GO ("GO piloto", 2026-12-20) para ligar a OpenAI só no chat escrito, só para ele, dentro do teto de US$30 em 30 dias.
+- **Decisão:**
+  1. `MAK_IA_OPENAI_PILOTO` (ids de usuário separados por vírgula): com ele preenchido, só essas pessoas vão pela OpenAI; as outras seguem no legado, sem mudança. Vazio = todas (como antes).
+  2. Produção: `MAK_IA_PROVIDER=openai`, `MAK_IA_OPENAI_ENABLED=true`, `MAK_IA_OPENAI_LEITURA=true` (só leitura), `MAK_IA_TEXT_MODEL` e `MAK_IA_TEXT_PRICE` do preço publicado pela OpenAI, `MAK_IA_OPENAI_PILOTO` com os usuários do proprietário. Escrita, tempo real, transcrição, cotações, conectores e tarefas seguem desligados. O teto `ASSISTENTE_TETO_30D_CLIENTE_USD` (30) continua.
+  3. Medição: custo, desfecho e tempos de cada pergunta já vão para o AuditLog (`assistente.uso`, provedor `openai`); o relatório do piloto compara com o legado no mesmo período.
+- **Reversão:** apagar `MAK_IA_PROVIDER` (todos voltam ao legado) ou tirar o id da lista; reverter o commit. O fluxo antigo não foi removido.
+- **Testes:** `assistenteOpenAI` (+1: piloto por pessoa, flag geral, lista vazia). Nenhum teste apagado.
+
+<!-- Próxima decisão: D-PROD-635 -->
