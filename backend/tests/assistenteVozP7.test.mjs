@@ -11,7 +11,7 @@ import { provedorDeVoz, transcricaoLigada, MAX_AUDIO_BYTES } from '../src/module
 import { usoRecente } from '../src/modules/assistente/assistenteCusto.js';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 
-const AMBIENTE = ['MAK_IA_VOZ_PROVEDOR', 'MAK_IA_OPENAI_ENABLED', 'MAK_IA_TRANSCRICAO', 'GOOGLE_TTS_API_KEY', 'OPENAI_API_KEY', 'MAK_IA_VOZ_OPENAI', 'ASSISTENTE_TETO_30D_CLIENTE_USD', 'ASSISTENTE_PERGUNTAS_DIA_USUARIO'];
+const AMBIENTE = ['MAK_IA_OPENAI_PILOTO', 'MAK_IA_VOZ_PROVEDOR', 'MAK_IA_OPENAI_ENABLED', 'MAK_IA_TRANSCRICAO', 'GOOGLE_TTS_API_KEY', 'OPENAI_API_KEY', 'MAK_IA_VOZ_OPENAI', 'ASSISTENTE_TETO_30D_CLIENTE_USD', 'ASSISTENTE_PERGUNTAS_DIA_USUARIO'];
 const salvo = Object.fromEntries(AMBIENTE.map((k) => [k, process.env[k]]));
 const restaurar = () => {
   for (const k of AMBIENTE) {
@@ -82,6 +82,15 @@ describe('MAK IA P7 — voz pela OpenAI e transcrição avulsa (D-PROD-630)', ()
     assert.equal(provedorDeVoz(), 'aparelho');
     delete process.env.MAK_IA_TRANSCRICAO;
     assert.equal(transcricaoLigada(), false);
+  });
+
+  test('D-PROD-635: com piloto, só as pessoas da lista ouvem a voz da OpenAI', () => {
+    ligarOpenAI();
+    process.env.MAK_IA_OPENAI_PILOTO = 'u-piloto';
+    assert.equal(provedorDeVoz('u-piloto'), 'openai');
+    assert.equal(provedorDeVoz('u-outro'), 'aparelho');
+    delete process.env.MAK_IA_OPENAI_PILOTO;
+    assert.equal(provedorDeVoz('u-outro'), 'openai');
   });
 
   test('fala pela OpenAI sem GOOGLE_TTS_API_KEY: mesmo formato MP3 base64, uma chamada, custo anotado', async () => {
