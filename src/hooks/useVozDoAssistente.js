@@ -102,6 +102,57 @@ export const religarVozNatural = () => {
 const podeTocarAudio = () => typeof window !== 'undefined' && typeof window.Audio === 'function';
 const semInternet = () => typeof navigator !== 'undefined' && navigator.onLine === false;
 
+/**
+ * D-PROD-636 — iPhone (Safari) e WebViews só deixam tocar som que começou num toque da pessoa. A resposta chega
+ * segundos depois do toque no microfone, então o áudio era bloqueado e nada tocava (nem a voz do aparelho).
+ * No toque, um elemento de áudio e a fala do navegador são "liberados" com um som mudo; a resposta usa esse mesmo
+ * elemento depois.
+ */
+const SILENCIO = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAABErAAABAAgAZGF0YQAAAAA=';
+/** @type {HTMLAudioElement | null} */
+let audioLiberado = null;
+
+/** Só testes: esquece o áudio liberado. */
+export const esquecerAudioLiberado = () => {
+  audioLiberado = null;
+};
+
+/** Chamar dentro de um toque (antes de qualquer await). Não faz nada se já liberou. */
+/** iPhone/iPad (Safari ou app): onde o som fora do toque é bloqueado. */
+export const ehIOS = () => {
+  if (typeof navigator === 'undefined') return false;
+  const ua = String(navigator.userAgent ?? '');
+  return /iP(hone|ad|od)/.test(ua) || (navigator.platform === 'MacIntel' && Number(navigator.maxTouchPoints) > 1);
+};
+
+export const liberarAudio = () => {
+  if (audioLiberado || !ehIOS() || typeof window === 'undefined' || typeof window.Audio !== 'function') return;
+  try {
+    const a = new window.Audio();
+    a.src = SILENCIO;
+    const tocando = a.play();
+    audioLiberado = a;
+    Promise.resolve(tocando).then(
+      () => undefined,
+      () => {
+        if (audioLiberado === a) audioLiberado = null;
+      },
+    );
+  } catch {
+    audioLiberado = null;
+  }
+  try {
+    const s = falaDoNavegador();
+    if (s) {
+      const u = new window.SpeechSynthesisUtterance(' ');
+      u.volume = 0;
+      s.speak(u);
+    }
+  } catch {
+    /* sem fala do navegador */
+  }
+};
+
 const falaDoNavegador = () => (typeof window !== 'undefined' && window.speechSynthesis && typeof window.SpeechSynthesisUtterance === 'function' ? window.speechSynthesis : null);
 
 /**
@@ -259,6 +310,8 @@ export default function useVozDoAssistente({ aoOuvir, aoNaoOuvir }) {
   const ouvir = useCallback(
     async (/** @type {{ segurando?: boolean, manterFala?: boolean }} */ { segurando = false, manterFala = false } = {}) => {
       if (!podeOuvir || ouvindoRef.current) return;
+      // D-PROD-636: ainda dentro do toque no microfone, libera o som para a resposta poder tocar no iPhone.
+      liberarAudio();
       if (!manterFala) calar();
       setErro(null);
       setParcial('');
@@ -395,7 +448,12 @@ export default function useVozDoAssistente({ aoOuvir, aoNaoOuvir }) {
     /** @type {HTMLAudioElement} */
     let audio;
     try {
-      audio = new window.Audio(`data:${tipo};base64,${base64}`);
+      if (audioLiberado) {
+        audio = audioLiberado;
+        audio.src = `data:${tipo};base64,${base64}`;
+      } else {
+        audio = new window.Audio(`data:${tipo};base64,${base64}`);
+      }
     } catch {
       return false;
     }
