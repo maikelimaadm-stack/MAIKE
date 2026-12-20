@@ -369,7 +369,7 @@ export const registrarAssistenteRoutes = async (app) => {
     exigirAuthContext(request.contexto.auth);
     const corpo = /** @type {any} */ (request.body);
     // D-PROD-630: um provedor por vez — Google (padrão), OpenAI (sem GOOGLE_TTS_API_KEY) ou só a voz do aparelho.
-    const provedor = provedorDeVoz();
+    const provedor = provedorDeVoz(request.contexto.auth?.usuarioId);
     if (provedor === 'aparelho') throw vozNaoConfigurada();
     const resultado =
       provedor === 'openai'

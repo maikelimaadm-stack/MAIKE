@@ -18,6 +18,7 @@ import { toFile } from 'openai';
 import { AppError } from '../../shared/errors/AppError.js';
 import { registrarUso, conferirLimites, usoVazio } from './assistenteCusto.js';
 import { criarClienteOpenAI, estimarTokens } from './provedores/openaiResponses.js';
+import { pilotoOpenAI } from './provedores/registro.js';
 import { vozIndisponivel, vozNaoConfigurada, MAX_TEXTO_VOZ } from './assistenteVozNatural.js';
 
 export const MODELO_FALA_OPENAI = 'gpt-4o-mini-tts';
@@ -48,9 +49,16 @@ export const CUSTO_TRANSCRICAO_POR_BYTE = 0.003 / (512 * 1024);
 const openaiLigada = () => String(process.env.MAK_IA_OPENAI_ENABLED ?? '').trim() === 'true';
 
 /** `google` (padrão, D-PROD-605), `openai` ou `aparelho`. */
-export const provedorDeVoz = () => {
+export const provedorDeVoz = (usuarioId = undefined) => {
   const v = String(process.env.MAK_IA_VOZ_PROVEDOR ?? '').trim().toLowerCase();
-  if (v === 'openai') return openaiLigada() ? 'openai' : 'aparelho';
+  if (v === 'openai') {
+    if (!openaiLigada()) return 'aparelho';
+    // D-PROD-635: com piloto (MAK_IA_OPENAI_PILOTO), só essas pessoas ouvem a voz da OpenAI; as outras seguem com a
+    // voz do aparelho, como antes.
+    const piloto = pilotoOpenAI();
+    if (piloto.size && usuarioId !== undefined && !piloto.has(String(usuarioId))) return 'aparelho';
+    return 'openai';
+  }
   if (v === 'aparelho') return 'aparelho';
   return 'google';
 };
