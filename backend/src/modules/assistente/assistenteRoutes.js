@@ -21,7 +21,7 @@ import { CABECALHO_ENSAIO, segredoDoEnsaio } from './assistenteEnsaio.js';
 import { MAX_TEXTO_VOZ, sintetizarFala, vozNaoConfigurada } from './assistenteVozNatural.js';
 import { autorizarConector, importarExtrato, MAX_CONTEUDO } from './conectorExtrato.js';
 import { aprovarCotacao, criarCotacao, registrarConsentimento, registrarResposta, trocarCanal, verCotacao, CANAIS, MAX_FORNECEDORES, MAX_ITENS } from './assistenteCotacoes.js';
-import { abrirSessao, encerrarSessao, MAX_SDP } from './assistenteRealtime.js';
+import { abrirSessao, encerrarSessao, estadoRealtime, MAX_SDP } from './assistenteRealtime.js';
 import { MAX_AUDIO_BYTES, provedorDeVoz, sintetizarFalaOpenAI, transcreverAudio } from './assistenteVozOpenAI.js';
 import { emEnsaioDesfeito } from '../../database/prismaClient.js';
 
@@ -437,6 +437,12 @@ export const registrarAssistenteRoutes = async (app) => {
     const resultado = await abrirSessao(/** @type {any} */ (request.contexto), { empresa_id: corpo.empresa_id, sdp: corpo.sdp });
     reply.header('cache-control', 'no-store');
     return resultado;
+  });
+  // D-PROD-639: o app mostra o botão da conversa ao vivo só para quem pode abrir (piloto, ligado, com chave).
+  app.get('/assistente/realtime/estado', { onRequest: [app.autenticar], preHandler: [usarChat] }, async (request, reply) => {
+    exigirAuthContext(request.contexto.auth);
+    reply.header('cache-control', 'no-store');
+    return estadoRealtime(/** @type {any} */ (request.contexto));
   });
   app.post('/assistente/realtime/sessao/:id/encerrar', { onRequest: [app.autenticar], preHandler: [usarChat], schema: REALTIME_ID_SCHEMA }, async (request, reply) => {
     exigirAuthContext(request.contexto.auth);

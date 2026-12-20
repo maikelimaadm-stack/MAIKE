@@ -134,3 +134,26 @@ export const vozNaturalDoAssistente = (dados, opcoes = {}) =>
   /** @type {any} */ (
     nativeRequest('/assistente/voz', { method: 'POST', body: { texto: dados.texto }, autenticado: true, timeoutMs: PRAZO_VOZ_MS, signal: opcoes.signal }, { operation: 'vozNaturalAssistente', resource: 'Assistente' })
   );
+
+/**
+ * D-PROD-639 — conversa ao vivo (Realtime, piloto). `estado` diz se o botão aparece para esta pessoa; `abrir` manda a
+ * oferta SDP e recebe a resposta SDP (a chave fica no servidor); `encerrar` desliga a chamada. Só online.
+ * @returns {Promise<{ disponivel: boolean, limite_min: number, parada_seg: number }>}
+ */
+export const estadoConversaAoVivo = () =>
+  /** @type {any} */ (nativeRequest('/assistente/realtime/estado', { method: 'GET', autenticado: true, timeoutMs: 10_000 }, { operation: 'estadoConversaAoVivo', resource: 'Assistente' }));
+
+/**
+ * @param {{ empresa_id: string, sdp: string }} dados
+ * @returns {Promise<{ sessao_id: string, sdp: string, expira_em: string, modelo: string, limite_min: number }>}
+ */
+export const abrirConversaAoVivo = (dados) =>
+  /** @type {any} */ (
+    nativeRequest('/assistente/realtime/sessao', { method: 'POST', body: { empresa_id: dados.empresa_id, sdp: dados.sdp }, autenticado: true, timeoutMs: 20_000 }, { operation: 'abrirConversaAoVivo', resource: 'Assistente' })
+  );
+
+/** @param {string} id */
+export const encerrarConversaAoVivo = (id) =>
+  /** @type {any} */ (
+    nativeRequest(`/assistente/realtime/sessao/${encodeURIComponent(id)}/encerrar`, { method: 'POST', body: {}, autenticado: true, timeoutMs: 10_000 }, { operation: 'encerrarConversaAoVivo', resource: 'Assistente' })
+  );
