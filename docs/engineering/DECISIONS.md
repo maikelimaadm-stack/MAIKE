@@ -15939,4 +15939,13 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** apagar `MAK_IA_WRITE_ENABLED` e `MAK_IA_VOZ_PROVEDOR`; reverter o commit.
 - **Testes:** `assistenteVozP7` (+1: voz por pessoa no piloto). Nenhum teste apagado.
 
-<!-- Próxima decisão: D-PROD-636 -->
+## D-PROD-636 — MAK IA: a resposta falada não tocava no iPhone
+
+**Data:** 2026-12-20 · **Tipo:** correção no site (cliente), sem migração · **Base:** D-PROD-605, D-PROD-635
+
+- **Contexto:** no piloto, o proprietário perguntou por voz no iPhone (site) e não ouviu nada. O servidor gerou o áudio da OpenAI sem erro (registro de uso 12:49). O Safari do iPhone só deixa tocar som que começou num toque; a resposta chega segundos depois, então o áudio e também a voz do aparelho eram bloqueados.
+- **Decisão:** no iPhone/iPad, ao tocar no microfone, um elemento de áudio e a fala do navegador são liberados com um som mudo; a resposta toca nesse mesmo elemento. Fora do iOS nada muda.
+- **Reversão:** reverter o commit.
+- **Testes:** `vozIosD636` (2) e os de voz existentes (`vozNaturalD605`, `assistenteFlutuante`) sem mudança.
+
+<!-- Próxima decisão: D-PROD-637 -->
