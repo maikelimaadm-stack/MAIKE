@@ -65,11 +65,13 @@ const STATUS_FERRAMENTA = {
 /**
  * Comando falado que o próprio chat resolve: encerrar a conversa ou responder ao cartão que espera.
  * Só a frase inteira conta ("confirma", "pode lançar"), nunca uma palavra no meio de uma pergunta.
- * @param {string} frase @returns {'tchau'|'confirma'|'cancela'|null}
+ * @param {string} frase @returns {'tchau'|'confirma'|'confirma_excluir'|'cancela'|null}
  */
 export const comandoDeVoz = (frase) => {
   const t = palavrasDe(frase).filter((p) => !['mak', 'por', 'favor', 'ai', 'entao', 'ok', 'tá', 'ta'].includes(p)).join(' ');
   if (/^(tchau( tchau)?|ate mais|ate logo|ate depois|encerrar|encerra|sair|desliga|desligar|pode parar|chega|obrigado tchau|valeu tchau)$/.test(t)) return 'tchau';
+  // D-PROD-638: excluir/cancelar só com a frase de exclusão; um "confirma" comum não apaga nada.
+  if (/^(sim )?(confirma|confirmo|confirmar|pode) (excluir|exclusao|apagar|cancelar|cancelamento)$/.test(t)) return 'confirma_excluir';
   if (/^(sim )?(confirma|confirmar|confirmo|pode confirmar|pode lancar|lanca|isso confirma|confirma sim|sim confirma|pode gravar|grava)$/.test(t)) return 'confirma';
   if (/^(cancela|cancelar|nao lanca|nao confirma|deixa pra la|esquece|nao)$/.test(t)) return 'cancela';
   return null;
@@ -323,11 +325,41 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
   /** O cartão que está esperando o Confirmar na última resposta (só se for um). */
   const cartaoEsperando = () => {
     for (let i = falas.length - 1; i >= 0; i -= 1) {
-      if (falas[i].papel !== 'assistente') continue;
+      if (falas[i].papel !== 'assistente' || falas[i].doCartao) continue;
       const pendentes = (falas[i].lancamentos ?? []).map((l, j) => ({ l, j })).filter(({ l }) => l.estado === 'pendente' || l.estado === 'erro');
       return pendentes.length === 1 ? { i, j: pendentes[0].j } : null;
     }
     return null;
+  };
+
+  /**
+   * D-PROD-638: "confirma", "confirma excluir" ou "cancela", falado OU escrito, responde ao cartão que espera.
+   * Cartão de exclusão/cancelamento só aceita "confirma excluir". Devolve true quando a frase foi usada aqui.
+   * @param {string} frase @param {boolean} porVoz
+   */
+  const responderAoCartao = (frase, porVoz) => {
+    const comando = comandoDeVoz(frase);
+    if (comando !== 'confirma' && comando !== 'confirma_excluir' && comando !== 'cancela') return false;
+    const alvo = cartaoEsperando();
+    if (!alvo) return false;
+    const cartao = falas[alvo.i]?.lancamentos?.[alvo.j];
+    const dizer = (t) => {
+      setFalas((f) => [...f, { papel: 'assistente', texto: t, doCartao: true }]);
+      if (porVoz) falarEDepoisOuvir(t);
+    };
+    setFalas((f) => [...f, { papel: 'usuario', texto: frase }]);
+    setTexto('');
+    if (comando === 'cancela') {
+      cancelarCartao(alvo.i, alvo.j);
+      dizer('Cancelado. Nada foi gravado.');
+      return true;
+    }
+    if (cartao?.perigoso && comando !== 'confirma_excluir') {
+      dizer('Para excluir, confira o cartão e diga ou escreva "confirma excluir".');
+      return true;
+    }
+    confirmar(alvo.i, alvo.j).then((r) => dizer(r.lancado ? `Pronto, ${cartao?.perigoso ? 'feito' : 'lançado'}${r.mensagem ? ` ${r.mensagem.replace('nº', 'número')}` : ''}.` : r.mensagem));
+    return true;
   };
 
   /** Frase falada (microfone, segurar ou conversa). */
@@ -339,19 +371,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
       sairDaConversa(true);
       return;
     }
-    if (comando === 'confirma' || comando === 'cancela') {
-      const alvo = cartaoEsperando();
-      if (alvo) {
-        setFalas((f) => [...f, { papel: 'usuario', texto: frase }]);
-        if (comando === 'cancela') {
-          cancelarCartao(alvo.i, alvo.j);
-          falarEDepoisOuvir('Cancelado. Nada foi gravado.');
-        } else {
-          confirmar(alvo.i, alvo.j).then((r) => falarEDepoisOuvir(r.lancado ? `Pronto, lançado${r.mensagem ? ` ${r.mensagem.replace('nº', 'número')}` : ''}.` : r.mensagem));
-        }
-        return;
-      }
-    }
+    if (responderAoCartao(frase, true)) return;
     enviar(frase, { porVoz: true });
   };
 
@@ -812,6 +832,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
             className="flex items-end gap-2 border-t border-[color:var(--ds-linha)] px-3 py-3 pb-[calc(12px+env(safe-area-inset-bottom))]"
             onSubmit={(e) => {
               e.preventDefault();
+              if (!carregando && responderAoCartao(texto, false)) return;
               enviar(texto);
             }}>
             <textarea
@@ -828,6 +849,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey) {
                   e.preventDefault();
+                  if (!carregando && responderAoCartao(texto, false)) return;
                   enviar(texto);
                 }
               }}
@@ -942,7 +964,7 @@ function CartaoLancamento({ cartao, aoConfirmar, aoCancelar }) {
               className={`ds-botao ${perigoso ? 'ds-botao--perigo' : 'ds-botao--principal'} flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold disabled:opacity-60`}
               style={perigoso ? { background: 'var(--ds-erro-fundo)', color: 'var(--ds-erro)', border: '1px solid var(--ds-erro-borda)' } : { background: 'var(--ds-acento)', color: 'var(--ds-acento-sobre)' }}>
               {estado === 'enviando' ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Check size={14} aria-hidden />}
-              {estado === 'enviando' ? 'Lançando…' : estado === 'erro' ? 'Tentar de novo' : 'Confirmar'}
+              {estado === 'enviando' ? (perigoso ? 'Excluindo…' : 'Lançando…') : estado === 'erro' ? 'Tentar de novo' : perigoso ? 'Confirmar exclusão' : 'Confirmar'}
             </button>
             <button
               type="button"
