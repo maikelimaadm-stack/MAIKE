@@ -161,7 +161,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
   const [aberto, setAberto] = useState(false);
   // Lido na volta da resposta: fechado o painel, a resposta falada não toca (não haveria como calá-la).
   const abertoRef = useRef(false);
-  const [falas, setFalas] = useState(/** @type {Array<{papel: 'usuario'|'assistente', texto: string, erro?: boolean, acoes?: ReturnType<typeof acoesValidas>, aplicada?: number, lancamentos?: ReturnType<typeof lancamentosValidos>}>} */ ([]));
+  const [falas, setFalas] = useState(/** @type {Array<{papel: 'usuario'|'assistente', texto: string, erro?: boolean, doCartao?: boolean, acoes?: ReturnType<typeof acoesValidas>, aplicada?: number, lancamentos?: ReturnType<typeof lancamentosValidos>}>} */ ([]));
   const [texto, setTexto] = useState('');
   const [carregando, setCarregando] = useState(false);
   // Resposta em andamento (texto que já chegou) e a consulta que está rodando.
