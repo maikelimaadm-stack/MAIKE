@@ -82,6 +82,35 @@ describe('AssistenteFlutuante — lançamento com Confirmar (D-PROD-596)', () =>
     expect(JSON.stringify(historico)).not.toContain('assinatura');
   });
 
+  it('D-PROD-638: "confirma" escrito confirma o cartão sem nova pergunta à IA', async () => {
+    perguntar.mockResolvedValueOnce({ resposta: 'Preparei. Confira.', acoes: [CARTAO] });
+    confirmar.mockResolvedValueOnce({ lancado: true, status: 201, registro: { id: 'x', numero: 7 } });
+    render(<AssistenteFlutuante empresaId="emp-1" tela="MapaGeral" />);
+    fireEvent.click(screen.getByTestId('assistente-botao'));
+    perguntarPeloCampo('lança 40 kg de ureia no galpão');
+    await waitFor(() => expect(screen.getByTestId('assistente-lancamento')).toBeTruthy());
+    perguntarPeloCampo('Confirma');
+    await waitFor(() => expect(confirmar).toHaveBeenCalledWith('abcdefghijklmnop.assinatura'));
+    expect(perguntar).toHaveBeenCalledTimes(1);
+  });
+
+  it('D-PROD-638: cartão de exclusão só confirma com "confirma excluir"', async () => {
+    const EXCLUIR = { ...CARTAO, operacao: 'estoque.entrada.excluir', titulo: 'Excluir entrada', perigoso: true };
+    perguntar.mockResolvedValueOnce({ resposta: 'Vou excluir a entrada nº 12.', acoes: [EXCLUIR] });
+    confirmar.mockResolvedValueOnce({ lancado: true, status: 200, registro: { id: 'x', numero: 12 } });
+    render(<AssistenteFlutuante empresaId="emp-1" tela="MapaGeral" />);
+    fireEvent.click(screen.getByTestId('assistente-botao'));
+    perguntarPeloCampo('exclui a entrada 12');
+    await waitFor(() => expect(screen.getByTestId('assistente-lancamento')).toBeTruthy());
+    expect(screen.getByTestId('assistente-lancamento-confirmar').textContent).toContain('Confirmar exclusão');
+    perguntarPeloCampo('confirma');
+    await waitFor(() => expect(screen.getByText(/diga ou escreva "confirma excluir"/)).toBeTruthy());
+    expect(confirmar).not.toHaveBeenCalled();
+    perguntarPeloCampo('confirma excluir');
+    await waitFor(() => expect(confirmar).toHaveBeenCalledWith('abcdefghijklmnop.assinatura'));
+    expect(perguntar).toHaveBeenCalledTimes(1);
+  });
+
   it('erro do servidor fica no cartão com "Tentar de novo"; Cancelar não grava nada', async () => {
     perguntar.mockResolvedValueOnce({ resposta: 'Preparei.', acoes: [CARTAO, { ...CARTAO, titulo: 'Saída do estoque' }] });
     confirmar.mockResolvedValueOnce({ lancado: false, status: 409, mensagem: 'Saldo insuficiente no Galpão.' });
@@ -575,6 +604,8 @@ describe('AssistenteFlutuante — falar e ouvir (D-PROD-598)', () => {
     expect(comandoDeVoz('Confirma')).toBe('confirma');
     expect(comandoDeVoz('pode lançar')).toBe('confirma');
     expect(comandoDeVoz('cancela')).toBe('cancela');
+    expect(comandoDeVoz('Confirma excluir')).toBe('confirma_excluir');
+    expect(comandoDeVoz('pode excluir')).toBe('confirma_excluir');
     expect(comandoDeVoz('confirma quantas cabeças tenho')).toBeNull();
     expect(comandoDeVoz('quanto tem de ureia')).toBeNull();
     expect(ehEco('o pasto três está', 'O pasto três está pronto.')).toBe(true);

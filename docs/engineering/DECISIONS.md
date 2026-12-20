@@ -15957,10 +15957,19 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit.
 - **Testes:** testes de voz existentes (`assistenteFlutuante`, `vozNaturalD605`, `vozIosD636`) sem mudança.
 
+## D-PROD-638 — MAK IA: lançar de qualquer tela e excluir só com "confirma excluir"
+
+**Data:** 2026-12-20 · **Tipo:** instruções da IA e cliente do chat, sem migração · **Base:** D-PROD-628, D-PROD-596
+
+- **Contexto:** o proprietário reclamou que, estando no mapa e pedindo um lançamento de combustível, a IA mandava abrir a tela de combustível. Ele quer lançar, editar e excluir qualquer módulo de qualquer tela (pensando também no WhatsApp), confirmar também escrevendo, e exclusão só com a frase "confirma excluir".
+- **Decisão:** (1) as instruções (OpenAI e legado) dizem que a tela aberta é só pista e que qualquer módulo do catálogo se lança de qualquer tela; nunca mandar abrir outra tela. O que o catálogo não lança diz "ainda não dá pelo chat", sem mandar abrir tela; a recusa por permissão deixa de citar tela. (2) "confirma" e "cancela" escritos no campo respondem ao cartão que espera, como já valia falado. (3) Cartão de exclusão ou cancelamento só confirma com "confirma excluir" (ou "pode excluir"); um "confirma" comum responde pedindo a frase. O botão desse cartão passa a "Confirmar exclusão". Quem excluiu fica na auditoria da própria rota, como antes.
+- **Reversão:** reverter o commit.
+- **Testes:** `assistenteFlutuante` (2 novos: confirmar escrito; exclusão só com a frase) e comandos falados; `assistenteOpenAI` (instrução de qualquer tela).
+
 ## D-PROD-639 — MAK IA: conversa de voz ao vivo no chat (piloto), fecha sozinha quando parada
 
 **Data:** 2026-12-20 · **Tipo:** cliente do chat + rota de leitura, sem migração · **Base:** D-PROD-631 (P8)
-**Numeração:** a D-PROD-638 está reservada pela PR #744 (lançar de qualquer tela).
+**Numeração:** a D-PROD-638 é a da PR #744 (lançar de qualquer tela), já na `main`.
 
 - **Contexto:** o proprietário pediu a conversa de voz corrida ("pra mim conversar com ela, não só escutar"), só para os usuários dele, começando pelo modelo mini, dentro do teto de US$ 30 em 30 dias, e que feche sozinha quando parada para não cobrar silêncio. GO escrito: "GO voz ao vivo" (2026-12-20). O servidor da P8 já existia sem cliente no app.
 - **Decisão:** (1) `GET /assistente/realtime/estado` diz se o botão aparece (Realtime ligado, sem bloqueio, chave presente e pessoa no piloto), sem chamar a OpenAI. (2) No chat, o botão "Conversar ao vivo" abre a conversa ao vivo para quem está liberado (WebRTC com a oferta enviada ao servidor; a chave nunca vem para o app); os outros seguem na conversa em turnos. Interromper falando continua com o servidor (`interrupt_response`). (3) Fecha sozinha depois de `MAK_IA_REALTIME_PARADA_SEG` (padrão 30 s) sem ninguém falar, no prazo da sessão (`MAK_IA_REALTIME_MAX_MIN`, padrão 5), no X, ao fechar o painel, ao trocar de fazenda ou se a conexão cair. (4) A sessão ao vivo segue sem ferramentas (não consulta nem lança); lançar continua no chat com cartão.
