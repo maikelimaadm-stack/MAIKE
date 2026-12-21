@@ -16165,4 +16165,14 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit.
 - **Testes:** smoke `sincronizacaoD655` (novo, 6); `configuracoesD650` com o texto do estado.
 
-<!-- Próxima decisão: D-PROD-656 -->
+## D-PROD-656 — Girar o tablet não apaga o que foi digitado (Sistema, etapa 7, complemento)
+
+**Data:** 2026-12-21 · **Tipo:** configuração (cliente), sem migração e sem CSS novo · **Base:** D-PROD-654, D-PROD-164, D-PROD-106
+
+- **Contexto:** a D-PROD-654 unificou as faixas de tela, mas deixou para depois o formulário que remonta ao girar. Girar um tablet cruza 1024 px: o registro com abas virava seções (e o cadastro rápido trocava folha por diálogo), os campos eram montados de novo e o que estava digitado sem estar guardado no formulário se perdia. O teste novo reproduz isso antes da correção (2 de 3 falhando).
+- **Decisão:** `src/hooks/useLayoutFixo.js` guarda a apresentação escolhida enquanto o formulário está aberto. O cadastro rápido (`CadastroRapidoSheet`) fica na apresentação em que abriu até fechar. O registro com abas (`Base1PanelTabs`) fica fixo só em aparelho de toque (`pointer: coarse`); no computador, redimensionar a janela continua trocando abas por seções na hora.
+- **R16:** nenhuma peça nova; sem build do iOS.
+- **Reversão:** reverter o commit.
+- **Testes:** smoke `girarTabletD656` (novo, 3, simula a rotação com o formulário montado); `base1DesignD164` sem mudança.
+
+<!-- Próxima decisão: D-PROD-657 -->
