@@ -33,7 +33,7 @@ export const AREAS = [
 ];
 
 const grupo = (id, areaId, cabecas, categoria, peso, sexo) => ({
-  id, empresa_id: EMPRESA, area_atual_id: areaId, quantidade_cabecas: cabecas, categoria, categoria_manejo_nome: categoria, sexo, peso_medio_kg: peso,
+  id, posicao_id: id, empresa_id: EMPRESA, status: 'Ativo', area_atual_id: areaId, area_atual_nome: AREAS.find((a) => a.id === areaId)?.nome, quantidade_cabecas: cabecas, categoria, categoria_manejo_nome: categoria, sexo, peso_medio_kg: peso,
   projecao_peso: { disponivel: true, peso_kg: peso, peso_objetivo_kg: 540, data_prevista_objetivo: '2027-05-10', gmd_hoje_kg: 0.62 },
 });
 export const GRUPOS = [
