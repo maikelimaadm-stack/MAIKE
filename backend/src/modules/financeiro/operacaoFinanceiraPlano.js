@@ -430,8 +430,15 @@ export const planejarOperacao = (doc, referencias) => {
     if (dec(v).gt(LIMITE_DINHEIRO)) throw valoresInvalidos(`${campo} acima do limite (99.999.999.999.999,9999)`, { field: campo, reason: 'valor_excede_limite' });
   }
   if (!valorBruto.gt(0)) throw valoresInvalidos('o valor bruto deve ser maior que zero', { field: 'valor_bruto', reason: 'total_nao_positivo' });
-  // D-PROD-655: o total só é conferido depois de todos os ajustes (linha, geral e despesas), mais abaixo: um acréscimo
-  // de linha pode cobrir um desconto geral maior que o bruto, e a prévia da tela aceita esse documento.
+  // A conta do total com o desconto/acréscimo geral em VALOR, como antes. D-PROD-655: só quando nenhuma linha tem
+  // acréscimo — um acréscimo de linha pode cobrir um desconto geral maior que o bruto (a prévia da tela aceita esse
+  // documento), e aí o total é conferido só depois de todos os ajustes, mais abaixo. Sem acréscimo de linha, a recusa
+  // fica igual à de antes.
+  if (!doc.itens.some((it) => it.acrescimo)) {
+    const totalInformado = valorBruto.minus(doc.valor_desconto).plus(doc.valor_acrescimo);
+    if (!totalInformado.gt(0)) throw valoresInvalidos('o total (bruto − desconto + acréscimo) deve ser maior que zero', { field: 'valor_total', reason: 'total_nao_positivo' });
+    if (totalInformado.gt(LIMITE_DINHEIRO)) throw valoresInvalidos('o total está acima do limite (99.999.999.999.999,9999)', { field: 'valor_total', reason: 'valor_excede_limite' });
+  }
   exigirEscopoDoRateio(doc);
   // D-PROD-655: despesa só na compra com mercadoria (também no documento lido do banco).
   exigirDespesasDaCompra(doc);
