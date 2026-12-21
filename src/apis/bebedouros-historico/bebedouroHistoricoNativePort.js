@@ -2,11 +2,9 @@
  * Porta nativa de BebedouroHistorico (P5.5).
  */
 import { nativeRequest } from '../_core/nativeHttpClient.js';
-import {
-  createOfflineEntityAdapter,
-  offlineStorageDisponivel,
-} from '@/lib/offline/offlineEntityRuntime';
 import { registrarLeiturasOffline } from '@/lib/offline/leiturasOffline';
+import { registrarTipoDeEnvio } from '@/lib/offline/sincronizacao/motorDeSincronizacao';
+import { TIPO_LANCAMENTO_BEBEDOURO } from '@/lib/offline/sincronizacao/tiposDeEnvio';
 
 const RESOURCE = 'BebedouroHistorico';
 const CAMINHO = '/bebedouros-historico';
@@ -56,3 +54,20 @@ export const bebedouroHistoricoPort = operacoesNativas;
 registrarLeiturasOffline([
   '/bebedouros-historico',
 ]);
+
+/**
+ * D-PROD-691 — o lançamento no bebedouro pelo motor: com internet vai direto; sem internet fica no aparelho e sobe depois
+ * com o código único que o servidor deduplica. Os do mesmo bebedouro sobem na ordem em que foram feitos (só o último se
+ * exclui). Exportado para os testes, que zeram o motor.
+ */
+export const registrarEnvioDoBebedouro = () =>
+  registrarTipoDeEnvio({
+    tipo: TIPO_LANCAMENTO_BEBEDOURO,
+    versao: 1,
+    offline: true,
+    recursos: (p) => [`bebedouro:${p?.bebedouro_id ?? ''}`],
+    rotulo: (p) => `${p?.tipo_lancamento || 'Lançamento'} no bebedouro ${p?.bebedouro_nome || ''}`.trim(),
+    consultas: ['bebedouro-historico', 'bebedouro-historico-all'],
+    enviar: (p, { operationId }) => operacoesNativas.create({ ...p, operation_id: operationId }),
+  });
+registrarEnvioDoBebedouro();

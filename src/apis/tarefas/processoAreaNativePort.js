@@ -6,6 +6,10 @@
  */
 
 import { nativeRequest } from '../_core/nativeHttpClient.js';
+import { registrarLeiturasOffline } from '@/lib/offline/leiturasOffline';
+import { registrarTipoDeEnvio } from '@/lib/offline/sincronizacao/motorDeSincronizacao';
+import { gravarOuGuardar } from '@/lib/offline/sincronizacao/registrosDoAparelho';
+import { TIPO_ATIVIDADE } from '@/lib/offline/sincronizacao/tiposDeEnvio';
 
 const RESOURCE = 'ProcessoArea';
 const CAMINHO = '/processos-area';
@@ -118,7 +122,7 @@ export const corpoDoApontamento = (dados) => {
   if (maquinas.length) corpo.maquinas = maquinas;
   const maoDeObra = maoDeObraDeEnvio(dados?.mao_de_obra);
   if (maoDeObra.length) corpo.mao_de_obra = maoDeObra;
-  if (produtos.length || maquinas.length || maoDeObra.length) corpo.operation_id = dados?.operation_id ?? null;
+  if (produtos.length || maquinas.length || maoDeObra.length || temTexto(dados?.operation_id)) corpo.operation_id = dados?.operation_id ?? null;
   return corpo;
 };
 
@@ -292,6 +296,50 @@ export const corpoDaEdicaoDoAvulso = (dados) => {
   return resto;
 };
 
+// ── D-PROD-691: lançar atividade com e sem internet, pelo motor de sincronização. ──
+
+/** O POST de cada forma de lançar. @param {any} p @param {string} operationId */
+const enviarAtividade = (p, operationId) => {
+  const body = { ...p.corpo, operation_id: operationId };
+  if (p.forma === 'planejada') {
+    return nativeRequest(`${daEtapa(p.processo_id, p.etapa_id)}/apontamentos`, { method: 'POST', body, autenticado: true }, ctx('lancarApontamentoProcessoArea'));
+  }
+  if (p.forma === 'lote') return nativeRequest(`${CAMINHO}/avulsos/lote`, { method: 'POST', body, autenticado: true }, ctx('lancarAvulsoLoteAtividade'));
+  return nativeRequest(`${CAMINHO}/avulsos`, { method: 'POST', body, autenticado: true }, ctx('lancarAvulsoAtividade'));
+};
+
+/**
+ * `independente`: uma atividade recusada (sem saldo, por exemplo) não segura as outras. Elas já saem na ordem em que
+ * foram feitas. Exportado para os testes, que zeram o motor.
+ */
+export const registrarEnvioDaAtividade = () =>
+  registrarTipoDeEnvio({
+    tipo: TIPO_ATIVIDADE,
+    versao: 1,
+    offline: true,
+    independente: true,
+    rotulo: (p) => [p?.tela?.tipo_nome || 'Atividade', p?.tela?.onde_nome, String(p?.corpo?.data ?? '').split('-').reverse().join('/')].filter(Boolean).join(' · '),
+    consultas: ['lancar-atividade'],
+    enviar: (p, { operationId }) => enviarAtividade(p, operationId),
+  });
+registrarEnvioDaAtividade();
+
+/**
+ * `dados.tela` (os nomes que a lista mostra enquanto espera envio) fica só no aparelho.
+ * @param {Record<string, any>} alvo @param {Record<string, unknown>} corpo @param {Record<string, any>} dados
+ */
+const gravarAtividade = (alvo, corpo, dados) =>
+  gravarOuGuardar(TIPO_ATIVIDADE, { ...alvo, corpo, ...(dados?.tela ? { tela: dados.tela } : {}) }, { empresaId: dados?.empresa_id ?? dados?.tela?.empresa_id ?? null, operationId: dados?.operation_id });
+
+// O que a tela Atividades lê ao abrir e ao lançar.
+registrarLeiturasOffline([
+  `${CAMINHO}?empresa_id={empresa}`,
+  `${CAMINHO}/avulsos?empresa_id={empresa}`,
+  `${CAMINHO}/opcoes/produtos?empresa_id={empresa}&limit=100`,
+  `${CAMINHO}/opcoes/locais?limit=100`,
+  ...['maquinas', 'implementos', 'funcionarios', 'centros-custo'].map((lista) => `${CAMINHO}/opcoes/${lista}?empresa_id={empresa}&limit=100`),
+]);
+
 export const processoAreaPort = Object.freeze({
   /** @param {string} empresaId */
   list: (empresaId) =>
@@ -323,12 +371,7 @@ export const processoAreaPort = Object.freeze({
   // ── ATIVIDADES-D: lançar a etapa. Toda escrita devolve o processo inteiro, atualizado (o mesmo item da lista). ──
 
   /** @param {string} id @param {string} etapaId @param {Record<string, any>} dados */
-  lancarApontamento: (id, etapaId, dados) =>
-    nativeRequest(
-      `${daEtapa(id, etapaId)}/apontamentos`,
-      { method: 'POST', body: corpoDoApontamento(dados), autenticado: true },
-      ctx('lancarApontamentoProcessoArea')
-    ),
+  lancarApontamento: (id, etapaId, dados) => gravarAtividade({ forma: 'planejada', processo_id: id, etapa_id: etapaId }, corpoDoApontamento(dados), dados),
 
   /** @param {string} id @param {string} apontamentoId @param {Record<string, any>} dados */
   editarApontamento: (id, apontamentoId, dados) =>
@@ -429,12 +472,10 @@ export const processoAreaPort = Object.freeze({
   },
 
   /** @param {Record<string, any>} dados */
-  lancarAvulso: (dados) =>
-    nativeRequest('/processos-area/avulsos', { method: 'POST', body: corpoDoAvulso(dados), autenticado: true }, ctx('lancarAvulsoAtividade')),
+  lancarAvulso: (dados) => gravarAtividade({ forma: 'avulsa' }, corpoDoAvulso(dados), dados),
 
   /** D-PROD-561: o mesmo lançamento em vários pastos (2 a 20); devolve `{ apontamentos }`. @param {Record<string, any>} dados */
-  lancarAvulsoLote: (dados) =>
-    nativeRequest('/processos-area/avulsos/lote', { method: 'POST', body: corpoDoAvulsoLote(dados), autenticado: true }, ctx('lancarAvulsoLoteAtividade')),
+  lancarAvulsoLote: (dados) => gravarAtividade({ forma: 'lote' }, corpoDoAvulsoLote(dados), dados),
 
   /** @param {string} id @param {Record<string, any>} dados */
   editarAvulso: (id, dados) =>

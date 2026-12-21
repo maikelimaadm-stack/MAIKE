@@ -719,14 +719,13 @@ function ServicoEmAndamento({
     /** @type {any} */ (e)?.details?.reason === "salto_grande"
       ? confirmar({ titulo: "Confirmar a leitura?", descricao: getApiErrorMessage(e, "O uso passa do salto máximo do medidor."), textoConfirmar: "Confirmar", textoCancelar: "Corrigir" })
       : Promise.resolve(false);
-  /** Grava o registro do diário e volta para a máquina (a troca de implemento troca também na máquina do serviço). @param {any} registro */
+  /** Grava o registro do diário e volta para a máquina (a troca de implemento já troca na máquina do serviço, no mesmo envio). @param {any} registro */
   const gravarEVoltar = (registro) => {
     setErro(null);
     servico.lancarDia.mutate(
       { ...registro, maquina_servico_id: maquina.id, operation_id: novoOperationIdDoDiario() },
       {
         onSuccess: () => {
-          if (registro.tipo === "troca_implemento") servico.editar.mutate({ id: maquina.id, dados: { implemento_bem_id: registro.implemento_bem_id || null } });
           voltarParaMaquina();
         },
         onError: (/** @type {unknown} */ e) =>
@@ -781,7 +780,7 @@ function ServicoEmAndamento({
           sub={subDaMaquina}
           onVoltar={voltarParaMaquina}
           excluindo={servico.excluirRegistro.isPending}
-          onCorrigir={permissoes.editar ? () => setPainel({ maquina: maquina.id, dia: dia.id, corrigir: true }) : null}
+          onCorrigir={permissoes.editar && !dia._aguardando ? () => setPainel({ maquina: maquina.id, dia: dia.id, corrigir: true }) : null}
           onExcluir={
             permissoes.excluir
               ? async () => {
@@ -1116,7 +1115,8 @@ export function TelaDaLancada({ item, dados, sub, anim = null, onVoltar, onEdita
       },
     });
   }
-  if (permissoes.editar) botoes.push({ chave: "editar", rotulo: "Editar", tom: "verde", desabilitado: excluindo, onClick: () => onEditar(item) });
+  // D-PROD-691: o que espera envio só se exclui; para mudar, exclui e lança de novo.
+  if (permissoes.editar && !item._aguardando) botoes.push({ chave: "editar", rotulo: "Editar", tom: "verde", desabilitado: excluindo, onClick: () => onEditar(item) });
   return (
     <CascaDetalhe titulo="Lançamento" sub={sub} onVoltar={onVoltar} chaveTela={`lancada-${item.chave}`} anim={anim} rodape={botoes.length ? <RodapeBotoes itens={botoes} /> : null} data-testid="atividade-tela-lancada">
       <DetalheDaLancada item={item} erro={erro} />

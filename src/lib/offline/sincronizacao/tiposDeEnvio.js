@@ -25,3 +25,13 @@ export const TIPO_COMENTARIO_TAREFA = 'tarefa.comentario';
  * categoria) e identificador. Um tipo só, para os manejos saírem na ordem em que foram feitos (o comando vai no payload).
  */
 export const TIPO_COMANDO_REBANHO = 'rebanho.comando';
+/** D-PROD-691: lançamento no bebedouro (limpeza, inspeção, manutenção…). */
+export const TIPO_LANCAMENTO_BEBEDOURO = 'bebedouro.lancamento';
+/** D-PROD-691: atividade lançada (num pasto, em vários, sem áreas ou numa etapa do planejamento). */
+export const TIPO_ATIVIDADE = 'atividade.lancamento';
+/** D-PROD-691: registro do diário da máquina no serviço (o dia, deslocamento, insumos, abastecimento…). */
+export const TIPO_DIARIO_MAQUINA = 'maquina.diario';
+/** D-PROD-691: manutenção do bem, com ou sem peças do estoque (a preventiva também). */
+export const TIPO_MANUTENCAO = 'maquina.manutencao';
+/** D-PROD-691: abastecimento da tela Abastecimentos. */
+export const TIPO_ABASTECIMENTO = 'maquina.abastecimento';

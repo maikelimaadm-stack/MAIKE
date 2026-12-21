@@ -87,6 +87,7 @@ export default function BebedouroTimeline({ historico = [], podeExcluir = false,
               <>
                 <SeloHistorico tom="data">{diaDoLancamento(item?.data_lancamento)}</SeloHistorico>
                 <SeloHistorico>{item?.tipo_lancamento || "Lançamento"}</SeloHistorico>
+                {item?._aguardando ? <SeloHistorico tom="ambar">Aguardando envio</SeloHistorico> : null}
                 {status ? <SeloHistorico tom={TOM_DO_STATUS[status] || "neutro"}>{status}</SeloHistorico> : null}
               </>
             }

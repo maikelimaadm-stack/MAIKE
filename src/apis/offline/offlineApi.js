@@ -13,7 +13,7 @@ import { getOfflineTenant } from '@/lib/offline/offlineTenant';
 import { esquecerResposta, listarCaminhosGuardados } from '@/lib/offline/respostasOffline';
 import { classificarFalhaDeEnvio } from '@/lib/offline/sincronizacao/motorDeSincronizacao';
 import { baixarEntidadesParaOffline, marcarTodasAsPortasCarregadas } from '@/lib/offline/offlineEntityRuntime';
-import { leiturasOfflineRegistradas } from '@/lib/offline/leiturasOffline';
+import { leiturasDependentes, leiturasOfflineRegistradas } from '@/lib/offline/leiturasOffline';
 
 /** Leituras ao mesmo tempo ao baixar (D-PROD-294: preparo mais rápido). */
 const CONCORRENCIA = 8;
@@ -72,17 +72,19 @@ export const baixarLeiturasDasTelas = async (empresaId, aoAvancar) => {
   const tenant = getOfflineTenant();
   const guardadas = await listarCaminhosGuardados(tenant);
   const caminhos = [...new Set([...leiturasOfflineRegistradas(empresaId), ...guardadas])];
+  const pedidos = new Set(caminhos);
   let feitas = 0;
   let falhas = 0;
   let semRedeSeguidas = 0;
   const fila = [...caminhos];
+  let total = caminhos.length;
   const trabalhar = async () => {
     while (fila.length) {
       if (semRedeSeguidas >= PARAR_APOS_FALHAS_DE_REDE_SEGUIDAS) {
         falhas += fila.length;
         feitas += fila.length;
         fila.length = 0;
-        aoAvancar?.({ feitas, total: caminhos.length });
+        aoAvancar?.({ feitas, total });
         return;
       }
       const caminho = /** @type {string} */ (fila.shift());
@@ -97,11 +99,21 @@ export const baixarLeiturasDasTelas = async (empresaId, aoAvancar) => {
         else if (falha !== 'recusado') falhas += 1;
       }
       feitas += 1;
-      aoAvancar?.({ feitas, total: caminhos.length });
+      aoAvancar?.({ feitas, total });
     }
   };
-  await Promise.all(Array.from({ length: Math.min(CONCORRENCIA, caminhos.length) }, trabalhar));
-  return { total: caminhos.length, ok: caminhos.length - falhas, falhas };
+  await Promise.all(Array.from({ length: Math.min(CONCORRENCIA, fila.length) }, trabalhar));
+  // D-PROD-691: o que só se sabe pedir depois da primeira resposta (produtos de cada máquina, depósitos de cada produto).
+  if (semRedeSeguidas < PARAR_APOS_FALHAS_DE_REDE_SEGUIDAS) {
+    const ler = (/** @type {string} */ caminho) => {
+      pedidos.add(caminho); // a leitura já guarda a cópia: não pede de novo
+      return nativeRequest(caminho, { autenticado: true }, { operation: 'baixarLeituraOffline', resource: 'DadosOffline' });
+    };
+    fila.push(...(await leiturasDependentes(empresaId, ler)).filter((c) => !pedidos.has(c)));
+    total += fila.length;
+    await Promise.all(Array.from({ length: Math.min(CONCORRENCIA, fila.length) }, trabalhar));
+  }
+  return { total, ok: total - falhas, falhas };
 };
 
 export { baixarEntidadesParaOffline };

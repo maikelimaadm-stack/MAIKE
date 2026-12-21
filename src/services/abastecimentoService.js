@@ -24,12 +24,15 @@ import {
   getAbastecimento,
   previaAbastecimento,
   confirmarAbastecimento as confirmarAbastecimentoApi,
+  guardarAbastecimento as guardarAbastecimentoApi,
   cancelarAbastecimento as cancelarAbastecimentoApi,
   listOpcoesAbastecimento,
   getConsumoAbastecimento,
 } from '@/apis/patrimonio';
 import { confirmar } from '@/lib/maikeConfirmar';
-import { montarCorpoCancelamento, montarCorpoConfirmacao, montarCorpoPrevia } from '@/lib/abastecimentoRegras';
+import { montarCorpoCancelamento, montarCorpoConfirmacao, montarCorpoPrevia, rotuloDoBem } from '@/lib/abastecimentoRegras';
+import { TIPO_ABASTECIMENTO } from '@/lib/offline/sincronizacao/tiposDeEnvio';
+import { comOsDoAparelho } from './lancamentosNoAparelhoService.js';
 import { enviarComPendencia, lerPendenciaLancamento, limparPendenciaLancamento } from './operacaoFinanceiraService.js';
 import { exigirEmpresa, paginaVazia } from './gestaoCadastroComum.js';
 
@@ -38,7 +41,8 @@ const RESOURCE = 'AbastecimentoBem';
 /** Página padrão da lista. */
 export const POR_PAGINA_ABASTECIMENTOS = 100;
 
-export const ROTULO_STATUS_ABASTECIMENTO = Object.freeze({ CONFIRMADO: 'Confirmado', CANCELADO: 'Cancelado' });
+/** `AGUARDANDO` só existe neste aparelho (D-PROD-691): o servidor ainda não recebeu. */
+export const ROTULO_STATUS_ABASTECIMENTO = Object.freeze({ CONFIRMADO: 'Confirmado', CANCELADO: 'Cancelado', AGUARDANDO: 'Aguardando envio' });
 
 /** Ações com pendência de `operation_id` (alvo: 'novo' ou o id do abastecimento). */
 export const ACAO_CONFIRMAR = 'criar';
@@ -117,6 +121,14 @@ const perguntarNovoEnvio = () =>
 /** @param {unknown} v */
 const textoOuIndefinido = (v) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
 
+const semInternet = () => typeof navigator !== 'undefined' && navigator.onLine === false;
+
+/** Sem internet a busca é feita na lista guardada (a página da cópia). @template {{ itens?: any[] }} T @param {T} pagina @param {string|undefined} q @param {(item: any) => string} texto @returns {T} */
+const buscarNaCopia = (pagina, q, texto) => {
+  const termo = String(q ?? '').trim().toLocaleLowerCase('pt-BR');
+  return termo ? { ...pagina, itens: (pagina.itens ?? []).filter((i) => texto(i).toLocaleLowerCase('pt-BR').includes(termo)) } : pagina;
+};
+
 // ─── Leitura ─────────────────────────────────────────────────────────────
 
 /**
@@ -128,7 +140,7 @@ const textoOuIndefinido = (v) => (typeof v === 'string' && v.trim() ? v.trim() :
 export const listarAbastecimentosPagina = async (empresaId, opts = {}) => {
   const limit = opts.limit ?? POR_PAGINA_ABASTECIMENTOS;
   if (!empresaId) return paginaVazia(limit);
-  return listAbastecimentosPage({
+  const pagina = await listAbastecimentosPage({
     empresa_id: empresaId,
     bem_id: textoOuIndefinido(opts.bemId),
     tanque_id: textoOuIndefinido(opts.tanqueId),
@@ -141,7 +153,26 @@ export const listarAbastecimentosPagina = async (empresaId, opts = {}) => {
     limit,
     cursor: textoOuIndefinido(opts.cursor),
   });
+  // D-PROD-691: na 1ª página, sem filtro, o que ainda espera envio neste aparelho vem primeiro.
+  const filtrada = [opts.cursor, opts.q, opts.bemId, opts.tanqueId, opts.produtoId, opts.status, opts.dataDe, opts.dataAte, opts.operationId].some(Boolean);
+  if (filtrada || !Array.isArray(pagina?.items)) return pagina;
+  return { ...pagina, items: await comOsDoAparelho(TIPO_ABASTECIMENTO, pagina.items, { paraTela: (p) => abastecimentoParaALista(p, empresaId) }) };
 };
+
+/** O que espera envio, no formato da lista. @param {any} p @param {string} empresaId */
+const abastecimentoParaALista = (p, empresaId) =>
+  p?.corpo?.empresa_id === empresaId
+    ? {
+        status: 'AGUARDANDO',
+        data_operacional: p.corpo.data_operacional,
+        quantidade: p.corpo.quantidade,
+        tanque_cheio: p.corpo.tanque_cheio === true,
+        referencia_externa: p.corpo.referencia_externa,
+        origem: p.corpo.origem ?? 'ESTOQUE',
+        custo_total: p.corpo.custo_total ?? null,
+        ...p.tela,
+      }
+    : null;
 
 /** @param {string|null} empresaId @param {string} id */
 export const detalharAbastecimento = async (empresaId, id) => getAbastecimento(id, exigirEmpresa(empresaId, 'detalharAbastecimento', RESOURCE));
@@ -156,6 +187,7 @@ export const detalharAbastecimento = async (empresaId, id) => getAbastecimento(i
  */
 export const listarOpcoesAbastecimento = async (recurso, empresaId, opts = {}) => {
   if (!empresaId) return recurso === 'tanques' ? { bem: null, itens: [] } : { itens: [], has_more: false, next_cursor: null };
+  if (semInternet() && opts.q) return buscarNaCopia(await listarOpcoesAbastecimento(recurso, empresaId, { ...opts, q: undefined }), opts.q, (i) => `${rotuloDoBem(i)} ${i?.nome ?? ''}`);
   return listOpcoesAbastecimento(recurso, {
     empresa_id: empresaId,
     q: textoOuIndefinido(opts.q),
@@ -179,6 +211,10 @@ export const listarOpcoesAbastecimento = async (recurso, empresaId, opts = {}) =
  */
 export const listarProdutosDoBem = async (empresaId, bemId, opts = {}) => {
   if (!empresaId || !bemId) return { bem: null, itens: [], has_more: false, next_cursor: null, resumo: null };
+  // Sem internet a cópia guardada é a do formulário: a lista inteira (100), sem busca.
+  if (semInternet() && (opts.q || opts.limit !== 100)) {
+    return buscarNaCopia(await listarProdutosDoBem(empresaId, bemId, { limit: 100 }), opts.q, (i) => String(i?.produto?.nome ?? ''));
+  }
   return listOpcoesAbastecimento('produtos-do-bem', {
     empresa_id: empresaId,
     bem_id: bemId,
@@ -209,6 +245,19 @@ export const consumoDoBem = async (empresaId, bemId, opts = {}) =>
  */
 export const previaDoAbastecimento = async (empresaId, form) =>
   previaAbastecimento(montarCorpoPrevia(exigirEmpresa(empresaId, 'previaDoAbastecimento', RESOURCE), form));
+
+/**
+ * D-PROD-691 — sem sinal não há revisão (saldo e lotes são do servidor): guarda o que foi digitado para subir depois.
+ * Devolve `{_aguardando: true}` ou, se o sinal voltou no meio, o abastecimento gravado.
+ * @param {string|null} empresaId @param {any} form
+ */
+export const guardarAbastecimentoNoAparelho = async (empresaId, form) =>
+  guardarAbastecimentoApi(montarCorpoPrevia(exigirEmpresa(empresaId, 'guardarAbastecimentoNoAparelho', RESOURCE), form), {
+    bem: form?.bem ?? null,
+    bem_nome: rotuloDoBem(form?.bem) || form?.bem?.rotulo || null,
+    produto: form?.produto ? { id: form.produto.id, nome: form.produto.nome ?? form.produto.rotulo ?? null } : null,
+    unidade: form?.produto?.unidade_principal_estoque ?? null,
+  });
 
 /**
  * Confirma o abastecimento que a prévia mostrou (o MESMO corpo da prévia; o

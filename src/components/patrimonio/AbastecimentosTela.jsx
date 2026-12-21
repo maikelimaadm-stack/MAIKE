@@ -14,12 +14,14 @@ import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
 import { useAcoesTelaAbastecimento, useEmpresaRealSelecionadaId } from "@/hooks/usePatrimonioSessao";
 import { QUERY_RAIZ_ABASTECIMENTOS as QUERY_RAIZ, useFluxoAbastecimento } from "@/hooks/useFluxoAbastecimento";
 import { useAuth } from "@/lib/AuthContext";
+import { confirmar } from "@/lib/maikeConfirmar";
 import { notifyWarning } from "@/lib/maikeNotify";
 import { hojeNoFuso } from "@/lib/diaCivil";
 import { ehNaoEncontradoPatrimonio, mensagemErroAbastecimento } from "@/lib/patrimonioErros";
 import { formatarQuantidade, formularioVazio, rotuloDoBem, totaisConfirmados } from "@/lib/abastecimentoRegras";
 import { listEmpresas } from "@/services/empresaService";
 import { detalharAbastecimento, listarAbastecimentosPagina, listarOpcoesAbastecimento } from "@/services/abastecimentoService";
+import { excluirDoAparelho, soNoAparelho } from "@/services/lancamentosNoAparelhoService";
 
 const OPCOES_SITUACAO = [
   { value: "TODOS", label: "Todas as situações" },
@@ -129,6 +131,7 @@ export default function AbastecimentosTela() {
     // Gravado (ou cancelado) com a fazenda ainda selecionada: abre a consulta do registro devolvido.
     onConcluido: (registro, emp) => abrirRegistro(registro, emp),
     onNaoEncontrado: () => controller.closeForm(),
+    onGuardado: () => controller.closeForm(),
   });
   const { form, setForm, erros, limparErro, previa, previaAberta, setPreviaAberta, previando, situacaoPrevia, cancelando, setCancelando } = fluxo;
 
@@ -156,7 +159,7 @@ export default function AbastecimentosTela() {
   const detalheQuery = useQuery({
     queryKey: [QUERY_RAIZ, "detalhe", empresaId, idAberto],
     queryFn: () => detalharAbastecimento(empresaId, /** @type {string} */ (idAberto)),
-    enabled: Boolean(empresaId && idAberto && acoes.ver && !trocandoEmpresa),
+    enabled: Boolean(empresaId && idAberto && !soNoAparelho(idAberto) && acoes.ver && !trocandoEmpresa),
     staleTime: 30 * 1000,
     refetchOnWindowFocus: false,
   });
@@ -187,6 +190,24 @@ export default function AbastecimentosTela() {
     controller.recordHelpers.setShowForm(true);
     controller.recordHelpers.bumpFormEpoch();
     controller.recordHelpers.chrome.onSelectionChange([String(registro.id)]);
+  };
+
+  /** D-PROD-691: o que só está neste aparelho não tem consulta no servidor; dá para tirar da fila. @param {any} item */
+  const abrirDaLista = async (item) => {
+    if (!soNoAparelho(item?.id)) {
+      controller.handleEdit(item);
+      return;
+    }
+    const excluir = await confirmar({
+      titulo: "Aguardando envio",
+      descricao: "Este abastecimento está guardado neste aparelho e sobe quando a internet voltar. Quer excluir?",
+      textoConfirmar: "Excluir",
+      textoCancelar: "Manter",
+      perigo: true,
+    });
+    if (!excluir) return;
+    await excluirDoAparelho(String(item.id)).catch((e) => notifyWarning("Atenção", e.message));
+    queryClient.invalidateQueries({ queryKey: [QUERY_RAIZ, "page"] });
   };
 
   // ─── Avisos e filtros ───────────────────────────────────────────────
@@ -294,7 +315,7 @@ export default function AbastecimentosTela() {
         />
       ) : (
         <p className="p-3 text-[13px] text-[var(--ds-texto-2)]" data-testid="abastecimento-detalhe-carregando" role="status">
-          {detalheQuery.isError ? "Não foi possível abrir o abastecimento." : "Carregando abastecimento…"}
+          {soNoAparelho(idAberto) ? "Este abastecimento está guardado no aparelho, aguardando envio." : detalheQuery.isError ? "Não foi possível abrir o abastecimento." : "Carregando abastecimento…"}
         </p>
       );
     } else if (empresaId && acoes.criar) {
@@ -355,7 +376,7 @@ export default function AbastecimentosTela() {
         listSlot={
           <TabelaAbastecimentos
             rows={controller.visibleRows}
-            onEdit={controller.handleEdit}
+            onEdit={abrirDaLista}
             isLoading={controller.isLoading}
             emptyText={empresaId ? "Nenhum abastecimento encontrado com estes filtros." : "Selecione uma fazenda"}
             showConfigColunas={controller.showConfigColunas}

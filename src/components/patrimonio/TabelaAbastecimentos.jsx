@@ -100,6 +100,8 @@ const canonicoDa = (item, colId) => {
  * @returns {number|null}
  */
 export const compararAbastecimentosParaOrdenar = (a, b, colId) => {
+  // D-PROD-691: sem número ainda; na ordem padrão (Nº do maior para o menor) o que espera envio fica no topo.
+  if (colId === "numero" && Boolean(a?._aguardando) !== Boolean(b?._aguardando)) return a?._aguardando ? 1 : -1;
   if (colId === "data_operacional") {
     const va = ehDiaValido(a?.data_operacional) ? a.data_operacional : null;
     const vb = ehDiaValido(b?.data_operacional) ? b.data_operacional : null;
