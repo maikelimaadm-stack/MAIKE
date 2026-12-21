@@ -28,7 +28,7 @@ const IconeNovo = ICONE_DA_ACAO.novo.web;
 /**
  * D-PROD-561 — a aba "Atividades" do Mapa Geral: cada pasto pintado pela última atividade lançada (verde até 30 dias,
  * amarelo de 31 a 90, cinza depois ou sem nada), o texto embaixo do nome ("ROÇADA · 12 dias" / "Nada lançado"), a
- * legenda das três cores, "Lista de atividades" embaixo à esquerda (a folha no celular, o painel ao lado no
+ * legenda das três cores, o resumo que abre "Atividades da fazenda" embaixo à esquerda (a folha no celular, o painel ao lado no
  * computador, como o de Tarefas), o "+" verde embaixo à direita (o lançamento, sem pasto escolhido) e o toque no
  * pasto (o que foi feito nele). As cores são as do sistema (`--ds-acento`, `--ds-aviso`, `--ds-texto-3`), lidas na
  * hora porque o desenho do mapa pede a cor em hex.
@@ -63,8 +63,10 @@ export function useAtividadesDoMapa(ligado) {
   const { data: processos } = useQuery({ queryKey: [RAIZ_ATIVIDADES, "processos", fazenda], queryFn: () => listarProcessosArea(fazenda), enabled: pode });
   const { data: avulsos } = useQuery({ queryKey: [RAIZ_ATIVIDADES, "avulsos", fazenda], queryFn: () => listarAvulsos({ empresaId: fazenda }), enabled: pode, retry: false });
   const { data: tipos } = useQuery({
-    queryKey: [RAIZ_ATIVIDADES, "tipos"],
-    queryFn: async () => ((await listarTiposAtividade()) ?? []).filter((/** @type {any} */ t) => t.ativo !== false),
+    // Com os inativos: um tipo desativado depois de usado continua dando o grupo dos lançamentos antigos (filtro, cor e
+    // resumo). Chave própria, para não misturar com a lista só de ativos da tela de lançar.
+    queryKey: [RAIZ_ATIVIDADES, "tipos", "com-inativos"],
+    queryFn: async () => (await listarTiposAtividade()) ?? [],
     enabled: pode,
   });
   const { data: escala } = useQuery({ queryKey: [RAIZ_ATIVIDADES, "maquinas-servico", fazenda], queryFn: () => listarMaquinasDoServico(fazenda).then(comoLista), enabled: pode, retry: false });
@@ -92,14 +94,15 @@ export function LegendaDasAtividades() {
     <div className="mk-ati-sa-legenda" role="note" aria-label="Legenda das atividades" data-testid="mapa-atividades-legenda">
       <span className="mk-ati-sa-legenda__item"><span className="mk-ati-sa-legenda__cor is-recente" aria-hidden />Até 30 dias</span>
       <span className="mk-ati-sa-legenda__item"><span className="mk-ati-sa-legenda__cor is-media" aria-hidden />31 a 90 dias</span>
-      <span className="mk-ati-sa-legenda__item"><span className="mk-ati-sa-legenda__cor is-antiga" aria-hidden />Mais de 90 ou nada</span>
+      <span className="mk-ati-sa-legenda__item"><span className="mk-ati-sa-legenda__cor is-antiga" aria-hidden />Mais de 90 dias ou sem registro</span>
     </div>
   );
 }
 
 /**
- * "Lista de atividades", embaixo à esquerda (o mesmo cartão do resumo das tarefas). D-PROD-646: com `resumo`, o cartão
- * mostra os pastos do mapa em andamento · feitas · sem atividade (o toque continua abrindo a lista).
+ * O cartão de baixo da aba, à esquerda: o mesmo cartão de resumo das outras abas (número grande, rótulo discreto, a seta
+ * que abre). D-PROD-646: com `resumo`, os pastos do mapa em andamento · feitas · sem atividade; o toque abre
+ * "Atividades da fazenda". Sem o resumo ainda (lendo), só o nome da lista.
  * @param {{ onAbrir: () => void, resumo?: { emAndamento: number, feitas: number, semAtividade: number } | null }} props
  */
 export function BotaoListaDeAtividades({ onAbrir, resumo = null }) {
@@ -107,11 +110,12 @@ export function BotaoListaDeAtividades({ onAbrir, resumo = null }) {
   return (
     <div
       className="mk-mapa-resumo mk-mapa-card"
-      aria-label="Lista de atividades"
+      aria-label="Resumo das atividades"
       role="button"
       tabIndex={0}
-      title="Abrir a lista de atividades"
+      title="Abrir Atividades da fazenda"
       data-mk-resumo-rebanho=""
+      data-mk-resumo-atividades=""
       data-testid="mapa-atividades-lista"
       onClick={onAbrir}
       onKeyDown={(e) => {
@@ -139,7 +143,7 @@ export function BotaoListaDeAtividades({ onAbrir, resumo = null }) {
       ) : (
         <div className="mk-mapa-resumo__item">
           <IconeDaLista size={15} aria-hidden />
-          <span className="mk-mapa-resumo__rot">Lista de atividades</span>
+          <span className="mk-mapa-resumo__rot">Atividades da fazenda</span>
         </div>
       )}
       <span className="mk-mapa-resumo__abrir" aria-hidden="true">
@@ -168,7 +172,7 @@ export function BotaoNovaAtividade({ onClick }) {
  * @param {{ aberto: null | "lista" | "nova" | { area: any }, onFechar: () => void, filtro?: FiltroDaLista | null }} props
  */
 export function JanelasDasAtividades({ aberto, onFechar, filtro = null }) {
-  const titulo = aberto === "lista" ? "Atividades" : aberto === "nova" ? "Nova atividade" : aberto ? aberto.area?.nome || "Atividades" : "";
+  const titulo = aberto === "lista" ? "Atividades da fazenda" : aberto === "nova" ? "Nova atividade" : aberto ? aberto.area?.nome || "Atividades" : "";
   return (
     <LancLoteDialogo open={Boolean(aberto)} onOpenChange={(v) => (v ? null : onFechar())} titulo={titulo} largo somenteLeitura popupDesde="tablet">
       {aberto ? <ConteudoDasAtividades aberto={aberto} onFechar={onFechar} filtro={filtro} /> : null}
@@ -254,7 +258,7 @@ function ListaDoMapa({ dados, fazenda, onFechar, filtroDoMapa }) {
   }
   return (
     <>
-      <CascaDetalhe titulo="Atividades" sub="Lista de atividades" onVoltar={onFechar} chaveTela="lista" anim={anim} data-testid="mapa-atividades-tela-lista">
+      <CascaDetalhe titulo="Atividades da fazenda" onVoltar={onFechar} chaveTela="lista" anim={anim} data-testid="mapa-atividades-tela-lista">
         <div className="mk-atp" data-testid="meus-servicos">
           <div className="mk-atp__titulo-linha">
             <div className="mk-atp__titulo">{soOsMeus ? "Meus serviços" : "Serviços em andamento"}</div>

@@ -322,18 +322,20 @@ export default function MapaFiltrosAvancados({
         ] : []),
       ],
     },
+    // D-PROD-646 (visual): o grupo da aba Atividades na ordem de quem procura no campo — a situação e há quanto tempo,
+    // o período, depois o que foi feito (grupo e tipo) e quem fez (operador e máquina). O mesmo desenho dos outros grupos.
     mostraFiltrosDeAtividade && {
       id: "atividades",
-      titulo: "Filtros de Atividades",
+      titulo: "Filtros de atividades",
       atributos: { "data-mk-filtros-atividades": "" },
       campos: [
-        { rotulo: "Grupo", valor: filtroAtividadeGrupo, mudar: (v) => setFiltroAtividadeGrupo?.(v), opcoes: [{ value: "todos", label: "Todos" }, ...opcoesAtividade.grupos] },
+        { rotulo: "Situação", valor: filtroAtividadeSituacao, mudar: (v) => setFiltroAtividadeSituacao?.(v), opcoes: [{ value: "todas", label: "Todas" }, ...OPCOES_SITUACAO] },
+        { rotulo: "Última atividade", valor: filtroAtividadeUltima, mudar: (v) => setFiltroAtividadeUltima?.(v), opcoes: [{ value: "todas", label: "Todas" }, ...OPCOES_ULTIMA] },
+        { rotulo: "Período", valor: filtroAtividadePeriodo, mudar: (v) => setFiltroAtividadePeriodo?.(v), opcoes: [{ value: "todos", label: "Todo o período" }, ...OPCOES_PERIODO] },
+        { rotulo: "Grupo de atividade", valor: filtroAtividadeGrupo, mudar: (v) => setFiltroAtividadeGrupo?.(v), opcoes: [{ value: "todos", label: "Todos" }, ...opcoesAtividade.grupos] },
         { rotulo: "Tipo de atividade", valor: filtroAtividadeTipo, mudar: (v) => setFiltroAtividadeTipo?.(v), opcoes: [{ value: "todos", label: "Todos" }, ...opcoesAtividade.tipos] },
         { rotulo: "Operador", valor: filtroAtividadeOperador, mudar: (v) => setFiltroAtividadeOperador?.(v), opcoes: [{ value: "todos", label: "Todos" }, ...opcoesAtividade.operadores] },
         { rotulo: "Máquina", valor: filtroAtividadeMaquina, mudar: (v) => setFiltroAtividadeMaquina?.(v), opcoes: [{ value: "todas", label: "Todas" }, ...opcoesAtividade.maquinas] },
-        { rotulo: "Período", valor: filtroAtividadePeriodo, mudar: (v) => setFiltroAtividadePeriodo?.(v), opcoes: [{ value: "todos", label: "Todo o período" }, ...OPCOES_PERIODO] },
-        { rotulo: "Situação", valor: filtroAtividadeSituacao, mudar: (v) => setFiltroAtividadeSituacao?.(v), opcoes: [{ value: "todas", label: "Todas" }, ...OPCOES_SITUACAO] },
-        { rotulo: "Última atividade", valor: filtroAtividadeUltima, mudar: (v) => setFiltroAtividadeUltima?.(v), opcoes: [{ value: "todas", label: "Todas" }, ...OPCOES_ULTIMA] },
       ],
     },
     mostraFiltrosDePonto && {

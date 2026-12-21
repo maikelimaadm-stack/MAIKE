@@ -510,7 +510,7 @@ describe('D-PROD-90 — importação de áreas', () => {
     const antes = {
       areas: await contarAreas(cliente.id),
       auditoria: await contarAuditoria(cliente.id),
-      seq: JSON.stringify(await getPrismaClient().entidadeCodigoSequencia.findMany({ where: { cliente_id: cliente.id } })),
+      seq: JSON.stringify(await getPrismaClient().entidadeCodigoSequencia.findMany({ where: { cliente_id: cliente.id }, orderBy: { id: 'asc' } })),
     };
     const retentativa = await importar(token, empresa.id, itens, op);
     assert.equal(retentativa.statusCode, 201);
@@ -519,7 +519,7 @@ describe('D-PROD-90 — importação de áreas', () => {
     assert.equal(await contarAreas(cliente.id), antes.areas);
     assert.equal(await contarAuditoria(cliente.id), antes.auditoria);
     assert.equal(
-      JSON.stringify(await getPrismaClient().entidadeCodigoSequencia.findMany({ where: { cliente_id: cliente.id } })),
+      JSON.stringify(await getPrismaClient().entidadeCodigoSequencia.findMany({ where: { cliente_id: cliente.id }, orderBy: { id: 'asc' } })),
       antes.seq,
       'a sequência não avança no replay'
     );

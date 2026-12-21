@@ -96,3 +96,7 @@
 @media(max-width:1023px){
 .mk-ll-dlg:not(#mj#mj#mj#mj#mj#mj#mj){right:0!important;bottom:0!important;left:0!important;top:0!important;width:100vw!important;max-width:none!important;height:calc(100 * var(--mk-dvh, 1dvh))!important;max-height:none!important;transform:none!important;translate:none!important;border:0!important;border-radius:0!important}
 }
+/* D-PROD-644 — a situação do plano de preventiva e da manutenção (laranja = atenção; verde = em dia; cinza = neutro). */
+.mk-atp__pilula.is-ok{background:#34c75929;color:#1f7a37}
+.mk-atp__pilula.is-neutro{background:var(--ds-superficie-3, #e5e5ea);color:var(--ds-texto-2)}
+.mk-atp__pilula.is-perigo{background:#ff3b3024;color:#c4271c}

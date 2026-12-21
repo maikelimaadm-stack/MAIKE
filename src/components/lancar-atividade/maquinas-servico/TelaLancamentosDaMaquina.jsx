@@ -33,13 +33,16 @@ const Seta = ICONE_DO_CONTROLE.seguinte.web;
  * - `item`: a máquina do serviço. `dias`: o diário DELA (mais novo primeiro).
  * - `op`: as opções do serviço. `cadastro`: a máquina do cadastro (o tipo do medidor), ou `null`.
  * - `podeLancar`: mostra os quadros e o "Tirar". `saldoTanque`: os litros de calda no tanque do implemento.
- * - `onAcao(acao)`: "dia", "deslocamento", "fechar-deslocamento", "trocar-implemento", "abastecimento", "manutencao" ou "calda".
+ * - `podeManutencao` (D-PROD-644): o quadro "Manutenção" (as manutenções do bem, com peças e o plano de preventiva).
+ * - `podeHistorico` (D-PROD-643): o quadro "Histórico" (tudo o que a máquina fez, inclusive em outros serviços).
+ * - `onAcao(acao)`: "dia", "deslocamento", "fechar-deslocamento", "trocar-implemento", "abastecimento", "manutencao", "calda"
+ *   ou "historico".
  * - `onTirar()`; `onAbrirDia(registro)`.
  *
- * @param {{ item: any, dias: any[], op: import("./regrasDoServico").OpcoesDoServico, cadastro: any, podeLancar: boolean, saldoTanque?: number,
+ * @param {{ item: any, dias: any[], op: import("./regrasDoServico").OpcoesDoServico, cadastro: any, podeLancar: boolean, podeManutencao?: boolean, podeHistorico?: boolean, saldoTanque?: number,
  *   onAcao: (acao: string) => void, onTirar: () => void, onAbrirDia: (registro: any) => void }} props
  */
-export default function TelaLancamentosDaMaquina({ item, dias, op, cadastro, podeLancar, saldoTanque = 0, onAcao, onTirar, onAbrirDia }) {
+export default function TelaLancamentosDaMaquina({ item, dias, op, cadastro, podeLancar, podeManutencao = podeLancar, podeHistorico = false, saldoTanque = 0, onAcao, onTirar, onAbrirDia }) {
   const { imp } = nomesDaMaquina(item, op);
   const medidor = textosDoMedidorDaMaquina(cadastro);
   const doDia = dias.filter((d) => tipoDoRegistro(d) === "dia");
@@ -50,62 +53,70 @@ export default function TelaLancamentosDaMaquina({ item, dias, op, cadastro, pod
   const aberto = deslocamentoAberto(dias);
   const tanque = saldoTanque || 0;
 
-  const grupos = podeLancar
-    ? [
-        {
-          titulo: "Lançamentos",
-          manterOrdem: true,
-          itens: [
-            {
-              nome: "Lançar o dia",
-              Icone: ICONE_DA_ACAO.diaDaMaquina.web,
-              frase: `Operador, ${medidor.cartao.toLowerCase()} e área`,
-              onClick: () => onAcao("dia"),
-              testId: "maquina-acao-dia",
-            },
-            aberto
-              ? {
-                  nome: "Fechar deslocamento",
-                  Icone: ICONE_DA_ACAO.deslocamento.web,
-                  frase: aberto.hora_inicio ? `Saiu às ${aberto.hora_inicio}` : `Saiu com ${saidaDoDeslocamento(aberto, medidor)}`,
-                  fraseAlerta: true,
-                  onClick: () => onAcao("fechar-deslocamento"),
-                  testId: "maquina-acao-deslocamento",
-                }
-              : {
-                  nome: "Deslocamento",
-                  Icone: ICONE_DA_ACAO.deslocamento.web,
-                  frase: "Abrir a saída",
-                  onClick: () => onAcao("deslocamento"),
-                  testId: "maquina-acao-deslocamento",
-                },
-            {
-              nome: "Trocar implemento",
-              Icone: ICONE_DA_ACAO.trocarImplemento.web,
-              frase: "Com o motivo",
-              onClick: () => onAcao("trocar-implemento"),
-              testId: "maquina-acao-implemento",
-            },
-          ],
-        },
-        {
-          titulo: "Máquina",
-          manterOrdem: true,
-          itens: [
-            { nome: "Abastecimento", Icone: ICONE_DA_ACAO.abastecimento.web, frase: "Diesel e litros", onClick: () => onAcao("abastecimento"), testId: "maquina-acao-abastecimento" },
-            { nome: "Manutenção", Icone: ICONE_DA_ACAO.manutencao.web, frase: "Conserto ou revisão", onClick: () => onAcao("manutencao"), testId: "maquina-acao-manutencao" },
-            {
-              nome: "Insumos",
-              Icone: ICONE_DA_ACAO.insumos.web,
-              frase: tanque ? `${numeroBr(Math.round(tanque))} L no tanque` : "Calda, semente, adubo",
-              fraseAlerta: Boolean(tanque),
-              onClick: () => onAcao("calda"),
-              testId: "maquina-acao-calda",
-            },
-          ],
-        },
-      ]
-    : [];
+  const lancamentos = podeLancar
+    ? {
+        titulo: "Lançamentos",
+        manterOrdem: true,
+        itens: [
+          {
+            nome: "Lançar o dia",
+            Icone: ICONE_DA_ACAO.diaDaMaquina.web,
+            frase: `Operador, ${medidor.cartao.toLowerCase()} e área`,
+            onClick: () => onAcao("dia"),
+            testId: "maquina-acao-dia",
+          },
+          aberto
+            ? {
+                nome: "Fechar deslocamento",
+                Icone: ICONE_DA_ACAO.deslocamento.web,
+                frase: aberto.hora_inicio ? `Saiu às ${aberto.hora_inicio}` : `Saiu com ${saidaDoDeslocamento(aberto, medidor)}`,
+                fraseAlerta: true,
+                onClick: () => onAcao("fechar-deslocamento"),
+                testId: "maquina-acao-deslocamento",
+              }
+            : {
+                nome: "Deslocamento",
+                Icone: ICONE_DA_ACAO.deslocamento.web,
+                frase: "Abrir a saída",
+                onClick: () => onAcao("deslocamento"),
+                testId: "maquina-acao-deslocamento",
+              },
+          {
+            nome: "Trocar implemento",
+            Icone: ICONE_DA_ACAO.trocarImplemento.web,
+            frase: "Com o motivo",
+            onClick: () => onAcao("trocar-implemento"),
+            testId: "maquina-acao-implemento",
+          },
+        ],
+      }
+    : null;
+  const daMaquina = [
+    ...(podeLancar
+      ? [{ nome: "Abastecimento", Icone: ICONE_DA_ACAO.abastecimento.web, frase: "Diesel e litros", onClick: () => onAcao("abastecimento"), testId: "maquina-acao-abastecimento" }]
+      : []),
+    // D-PROD-644: as manutenções do bem (peças do estoque, oficina, plano de preventiva).
+    ...(podeManutencao
+      ? [{ nome: "Manutenção", Icone: ICONE_DA_ACAO.manutencao.web, frase: "Conserto, peças e preventiva", onClick: () => onAcao("manutencao"), testId: "maquina-acao-manutencao" }]
+      : []),
+    ...(podeLancar
+      ? [
+          {
+            nome: "Insumos",
+            Icone: ICONE_DA_ACAO.insumos.web,
+            frase: tanque ? `${numeroBr(Math.round(tanque))} L no tanque` : "Calda, semente, adubo",
+            fraseAlerta: Boolean(tanque),
+            onClick: () => onAcao("calda"),
+            testId: "maquina-acao-calda",
+          },
+        ]
+      : []),
+    // D-PROD-643: tudo o que a máquina fez (inclusive nos serviços de onde saiu), com o custo por unidade do medidor.
+    ...(podeHistorico
+      ? [{ nome: "Histórico", Icone: ICONE_DA_ACAO.historico.web, frase: "Uso, consumo e custo", onClick: () => onAcao("historico"), testId: "maquina-acao-historico" }]
+      : []),
+  ];
+  const grupos = [...(lancamentos ? [lancamentos] : []), ...(daMaquina.length ? [{ titulo: "Máquina", manterOrdem: true, itens: daMaquina }] : [])];
 
   return (
     <>

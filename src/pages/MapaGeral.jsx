@@ -2078,16 +2078,17 @@ export default function MapaGeral({ ativo = true } = {}) {
           visualizacaoAberta={visualizacaoAberta}
           onVisualizacaoAberta={setVisualizacaoAberta}
           visualizacaoNaBarra={false}
-          acimaDaPilha={celular ?
+          acimaDaPilha={celular && naAbaAtividades ?
+          // D-PROD-646 (visual): na aba Atividades, o "+" é só a ação da aba (Lançar atividade), como no computador; a
+          // régua vira ferramenta geral na pilha da direita (`onMedir` de MapaBotoesLocalizacao).
+          (podeLancarAtividadeNoMapa ? <BotaoNovaAtividade onClick={() => setJanelaAtividades('nova')} /> : null) :
+          celular ?
           // D-PROD-602: no celular, um "+" só: as ações da aba e "Medir distância" (a régua saiu da pilha). Escondido com
           // a folha de Filtro ou de Visualização aberta (mapa-controles-v13.css, .mk-mapa--folha-do-topo).
           <MaisDoMapa opcoes={[
           ...(acoesFoco.editor && podeAbrirEditor ? [{
             id: 'editar', texto: 'Editar o mapa', icone: podeNoEditor.novo ? ICONE_DA_ACAO.novo.web : ICONE_DA_ACAO.editar.web,
             onEscolher: () => { voltarAoCadastroRef.current = null; setEditorSoRegua(false); setEditorPedido(null); setEditorTipos(tiposDoEditor(focoAtivo)); setEditorAberto(true); }
-          }] : []),
-          ...(naAbaAtividades && podeLancarAtividadeNoMapa ? [{
-            id: 'atividade', texto: 'Lançar atividade', icone: ICONE_DA_ACAO.novo.web, onEscolher: () => setJanelaAtividades('nova')
           }] : []),
           {
             id: 'medir', texto: ICONE_DA_ACAO.medirDistancia.rotulo, icone: ICONE_DA_ACAO.medirDistancia.web,
@@ -2171,7 +2172,8 @@ export default function MapaGeral({ ativo = true } = {}) {
         <MapaBotoesLocalizacao ligada={showUserLocation} onAlternar={alternarLocalizacao} onCentralizar={handleLocate}
           mostrarLocalizacao={mapaGeralPermissions.visualizar_localizacao === true}
           onVisualizacao={celular ? () => setVisualizacaoAberta((v) => !v) : null}
-          visualizacaoAberta={visualizacaoAberta} />
+          visualizacaoAberta={visualizacaoAberta}
+          onMedir={celular && naAbaAtividades ? () => { voltarAoCadastroRef.current = null; setEditorPedido(null); setEditorSoRegua(true); setEditorAberto(true); } : null} />
         }
 
         {/* D-PROD-414: o mover dos lotes no mapa do Google é por dois toques: a faixa diz o próximo passo.

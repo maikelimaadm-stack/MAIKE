@@ -16071,4 +16071,17 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit (nada gravado em produção).
 - **Testes:** smoke `contextoSeguroD647` (novo, 11); backend `senhaUsuariosD534` (DN-02b novo).
 
-<!-- Próxima decisão: D-PROD-648 -->
+## D-PROD-648 — Visual das atividades: histórico da máquina, manutenção com peças, preventiva, correção do diário e aba Atividades do mapa
+
+**Data:** 2026-12-21 · **Numeração:** a D-PROD-647 é a da PR #754. · **Tipo:** visual (telas), sem migração e sem servidor · **Base:** D-PROD-643, D-PROD-644, D-PROD-646
+
+- **Histórico da máquina:** período no menu suspenso; uso na unidade do cadastro (h, km, ciclos), combustível, manutenção, paradas; custos só quando o servidor manda (permissão de ver custo); serviços (incluindo os que a máquina saiu), diário, abastecimentos, manutenções e lançamentos. Entradas: máquina do serviço e Patrimônio › Bens (menu "⋯", só máquina, veículo ou implemento).
+- **Manutenção do bem com peças:** lista, lançar, corrigir (manda só o que mudou), concluir e excluir com confirmação; peças com depósito só com o produto e unidade em lista; plano só na preventiva. A tela antiga de manutenção do diário sem peças saiu; os registros antigos seguem no diário.
+- **Plano de preventiva:** Vencido, Próximo, Em dia, por medidor e/ou dias; bem sem medidor só por dias.
+- **Correção e exclusão do diário sem estorno:** "Corrigir" e "Excluir o registro" no dia lançado, com a confirmação do salto do medidor.
+- **Aba Atividades do mapa:** grupo "Filtros de atividades", cartão de resumo igual ao das outras abas, "Atividades da fazenda", legenda "Mais de 90 dias ou sem registro", "+" da aba só com "Lançar atividade" e a régua na pilha da direita no celular (só nesta aba até a V1 das outras).
+- **R16:** só peças existentes e as pontes de `src/lib/nativo/*` (menu suspenso, lista de escolha, chave, data, diálogo); sem peça nova do iPhone. Aparece no site e no Android sem build; no iPhone, com build novo.
+- **Insumos da máquina (correção da revisão):** calda, carga, sobra, uso da sobra, transferência, descarte e perda gravam no tipo `insumos` do servidor (antes a tela mandava o nome da ação e o servidor recusava); a tela deduz qual é pelos campos (`src/domain/atividades/tipoDoRegistroDaMaquina.js`). Descarte e perda gravam os mesmos campos, então o descarte grava o motivo com "DESCARTE: " na frente (as telas mostram sem a marca); sem migração. A correção de abastecimento não oferece mais a quantidade do combustível (o servidor só aceita produtos em insumos).
+- Relatórios: `docs/engineering/MAQUINA-HISTORICO-MANUTENCAO-VISUAL-REPORT.md` e `docs/engineering/MAPA-ATIVIDADES-VISUAL-D648-REPORT.md`.
+
+<!-- Próxima decisão: D-PROD-649 -->

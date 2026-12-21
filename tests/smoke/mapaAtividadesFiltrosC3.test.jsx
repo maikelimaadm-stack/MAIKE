@@ -10,7 +10,7 @@
  * ATV-07 opções dos filtros tiradas do que a aba já leu
  * ATV-08 lista da aba: lançamentos e serviços filtrados; com filtro de área, só os dos pastos do mapa
  * ATV-09 preferência: os campos são salvos por aba (só a aba Atividades os mostra e aplica)
- * ATV-10 painel: "Filtros de Atividades" só na aba Atividades; o Limpar zera os filtros da aba
+ * ATV-10 painel: "Filtros de atividades" só na aba Atividades; o Limpar zera os filtros da aba
  */
 import React from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
@@ -51,6 +51,11 @@ describe('D-PROD-646 — filtros da aba Atividades (puro)', () => {
     expect(filtra({ filtroAtividadeGrupo: ['Fertilidade'], filtroAtividadeTipo: ['rc'] }), 'os filtros somam').toEqual([]);
   });
 
+  it('ATV-01b tipo desativado depois de usado continua no grupo dele', () => {
+    const tipos = tiposPorId([{ id: 'rc', nome: 'Roçada', grupo_atividade_nome: 'Manutenção de pasto', ativo: false }]);
+    const so = chaves(filtrarLancamentosDoMapa(L, { filtroAtividadeGrupo: ['Manutenção de pasto'] }, { hoje: HOJE, tipos }));
+    expect(so).toEqual(['l1', 'l4']);
+  });
   it('ATV-02 operador: o do lançamento ou o de uma máquina; "Sem operador"', () => {
     expect(chaveDoOperador('p1', 'Zé')).toBe('id:p1');
     expect(chaveDoOperador('', 'zé')).toBe('nome:ZÉ');
@@ -191,7 +196,7 @@ describe('D-PROD-646 — painel de filtros da aba Atividades', () => {
     const { setters, acaoDireita } = montar('atividades', { filtroAtividadeTipo: ['rc'] });
     const grupo = document.querySelector('[data-mk-filtros-atividades]');
     expect(grupo).not.toBeNull();
-    for (const rotulo of ['Grupo', 'Tipo de atividade', 'Operador', 'Máquina', 'Período', 'Situação', 'Última atividade']) {
+    for (const rotulo of ['Grupo de atividade', 'Tipo de atividade', 'Operador', 'Máquina', 'Período', 'Situação', 'Última atividade']) {
       expect(screen.getByLabelText(rotulo), rotulo).toBeInTheDocument();
     }
     expect(document.querySelector('[data-mk-filtros-tarefas]'), 'nada da aba Tarefas').toBeNull();
@@ -213,5 +218,17 @@ describe('D-PROD-646 — painel de filtros da aba Atividades', () => {
       cleanup();
       expect(setters.setFiltroAtividadeTipo).not.toHaveBeenCalled();
     }
+  });
+
+  it('ATV-11 visual: "Filtros de atividades" no mesmo desenho dos outros grupos, na ordem situação → quando → o quê → quem', () => {
+    montar('atividades');
+    const grupo = document.querySelector('[data-mk-filtros-atividades]');
+    expect(grupo.className).toContain('mk-map-filter-section--fields');
+    expect(grupo.querySelector('.mk-map-filter-heading').textContent).toBe('Filtros de atividades');
+    expect([...grupo.querySelectorAll('label')].map((l) => l.textContent)).toEqual([
+      'Situação', 'Última atividade', 'Período', 'Grupo de atividade', 'Tipo de atividade', 'Operador', 'Máquina',
+    ]);
+    expect(screen.queryByText('Filtros de Atividades')).toBeNull();
+    expect(screen.queryByText('DEMARCAR ÁREAS POR'), 'sem o seletor de cor na aba').toBeNull();
   });
 });

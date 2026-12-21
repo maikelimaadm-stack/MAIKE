@@ -77,8 +77,25 @@ export {
   listarDiarioDasMaquinas,
   lancarDiaDaMaquina,
   fecharDeslocamento,
+  corrigirRegistroDoDiario,
+  excluirRegistroDoDiario,
   historicoDaMaquina,
   listarServicosConcluidos,
   concluirServico,
   novoOperationIdDoDiario,
 } from './maquinasServicoNativePort.js';
+
+// D-PROD-644: manutenção do bem (com peças) e plano de preventiva.
+export {
+  listarManutencoesDoBem,
+  lancarManutencaoDoBem,
+  corrigirManutencaoDoBem,
+  concluirManutencaoDoBem,
+  excluirManutencaoDoBem,
+  listarPlanosDoBem,
+  criarPlanoDoBem,
+  alterarPlanoDoBem,
+  excluirPlanoDoBem,
+  novoOperationIdDaManutencao,
+  corpoDaCorrecaoDaManutencao,
+} from './manutencaoBemNativePort.js';

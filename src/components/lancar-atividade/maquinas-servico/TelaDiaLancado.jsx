@@ -1,7 +1,8 @@
 import React from "react";
 import CascaDetalhe from "@/components/mapa/detalhes-lote/CascaDetalhe";
 import { diaBr, numeroBr } from "@/components/lancar-atividade/regrasDaTela";
-import { Dado } from "@/components/lancar-atividade/TelasDosItens";
+import { BotaoDeTexto, Dado } from "@/components/lancar-atividade/TelasDosItens";
+import { RodapeBotoes } from "@/components/mapa/detalhes-lote/blocos";
 import { ResumoDoServico } from "./pecas";
 import {
   TITULO_DO_REGISTRO,
@@ -25,15 +26,27 @@ import {
  * Props (as mesmas do artefato): `dia` (o registro), `op` (as opções do serviço), `cadastro` (a máquina do
  * cadastro, para o medidor), `produtos` (para o nome do produto), `sub` e `onVoltar()`.
  *
- * @param {{ dia: any, op: import("./regrasDoServico").OpcoesDoServico, cadastro: any, produtos: any[], sub: string, onVoltar: () => void }} props
+ * D-PROD-644 — com `onCorrigir` (permissão de editar), o rodapé "Corrigir" abre a correção sem estorno; com `onExcluir`
+ * (permissão de excluir), "Excluir o registro" fica embaixo (quem chama confirma).
+ *
+ * @param {{ dia: any, op: import("./regrasDoServico").OpcoesDoServico, cadastro: any, produtos: any[], sub: string, onVoltar: () => void,
+ *   onCorrigir?: (() => void) | null, onExcluir?: (() => void) | null, excluindo?: boolean }} props
  */
-export default function TelaDiaLancado({ dia, op, cadastro, produtos, sub, onVoltar }) {
+export default function TelaDiaLancado({ dia, op, cadastro, produtos, sub, onVoltar, onCorrigir = null, onExcluir = null, excluindo = false }) {
   const tipo = tipoDoRegistro(dia);
   const medidor = textosDoMedidorDaMaquina(cadastro);
   const linhas = resumoDoRegistro(dia, op) ? linhasDoRegistroDeInsumo(dia, op, produtos) : linhasDoDia(dia, tipo, op, medidor);
   const titulo = TITULO_DO_REGISTRO[/** @type {keyof typeof TITULO_DO_REGISTRO} */ (tipo)] || "Dia da máquina";
   return (
-    <CascaDetalhe titulo={titulo} sub={sub} onVoltar={onVoltar} chaveTela={`dia-${dia.id}`} anim="empurrar" data-testid="atividade-tela-dia">
+    <CascaDetalhe
+      titulo={titulo}
+      sub={sub}
+      onVoltar={onVoltar}
+      chaveTela={`dia-${dia.id}`}
+      anim="empurrar"
+      rodape={onCorrigir ? <RodapeBotoes itens={[{ chave: "corrigir", rotulo: "Corrigir", tom: "verde", desabilitado: excluindo, onClick: onCorrigir }]} /> : null}
+      data-testid="atividade-tela-dia"
+    >
       <div className="mk-atp">
         <ResumoDoServico>
           {linhas.map(([rotulo, valor], i) => (
@@ -42,6 +55,11 @@ export default function TelaDiaLancado({ dia, op, cadastro, produtos, sub, onVol
             </Dado>
           ))}
         </ResumoDoServico>
+        {onExcluir ? (
+          <BotaoDeTexto classeNoComputador="mk-atp__link" tom="erro" onClick={onExcluir} disabled={excluindo} testId="dia-excluir">
+            Excluir o registro
+          </BotaoDeTexto>
+        ) : null}
       </div>
     </CascaDetalhe>
   );
