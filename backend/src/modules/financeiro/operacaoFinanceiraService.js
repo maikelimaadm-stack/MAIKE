@@ -1659,9 +1659,11 @@ export const previa = async (contexto, id, corpo) => {
         : null;
       if (conflito) bloqueios.push(comoBloqueio(conflito));
     }
-    const simulacao = simularEfeitosEstoque(plano, await estadoDeEstoque(tx, cli, empresaId, plano, refs));
-    if (!comVinculo) bloqueios.push(...simulacao.bloqueios);
-    return { plano: comoPlanoPublico(plano, simulacao, refs), bloqueios };
+    // D-PROD-671: com vínculo a prévia é a da confirmação ligada — os mesmos valores, sem efeito de estoque e sem simular.
+    const planoDaPrevia = comVinculo ? { ...plano, efeitos_estoque: { entradas: [], saidas: [] } } : plano;
+    const simulacao = simularEfeitosEstoque(planoDaPrevia, await estadoDeEstoque(tx, cli, empresaId, planoDaPrevia, refs));
+    bloqueios.push(...simulacao.bloqueios);
+    return { plano: comoPlanoPublico(planoDaPrevia, simulacao, refs), bloqueios };
   });
 };
 
@@ -2932,8 +2934,11 @@ export const retificar = async (contexto, id, corpo) => {
           await exigirVigente(tx, cli, empresaId, op, retificacaoBloqueada);
           if (op.versao !== versao) throw versaoConflito(op.versao, versao);
           // D-PROD-671 (J16): com mercadoria antes OU depois, a ação do Estoque da direção.
-          await exigirPermissaoDeEstoque(contexto, tx, op.direcao, (await lerMercadorias(tx, cli, id)).length > 0
-            || (Array.isArray(documento.itens) && documento.itens.some((/** @type {any} */ i) => i?.tipo_item === 'MERCADORIA')));
+          // A direção antiga pelo que o lançamento gravado tem; a nova (a retificação pode trocar compra por venda) pelo
+          // que o documento novo traz: as duas ações valem, para a substituição não driblar a permissão de saída/entrada.
+          await exigirPermissaoDeEstoque(contexto, tx, op.direcao, (await lerMercadorias(tx, cli, id)).length > 0);
+          await exigirPermissaoDeEstoque(contexto, tx, documento.direcao ?? op.direcao,
+            Array.isArray(documento.itens) && documento.itens.some((/** @type {any} */ i) => i?.tipo_item === 'MERCADORIA'));
           // D-PROD-671: o lançamento ligado a um documento do Estoque não se retifica nesta etapa (as regras de editar
           // com vínculo vêm na etapa 07): cancele (desfaz o vínculo) e lance de novo.
           if (vinculado(op)) {

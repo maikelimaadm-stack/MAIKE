@@ -77,6 +77,8 @@ describe('V1 — compra ligada a uma entrada manual (efeito VINCULADO)', () => {
     // a prévia com o vínculo não simula estoque nem acusa o documento da própria entrada
     const prev = await A.ok(A.req('POST', `/operacoes-financeiras/${d.id}/previa`, s.token, { empresa_id: e.id, vinculo_estoque_id: entrada.id }));
     assert.deepEqual(prev.bloqueios, []);
+    // a prévia ligada é a da confirmação ligada: nenhuma entrada nem saída de estoque anunciada
+    assert.deepEqual([prev.plano.efeitos_estoque.entradas, prev.plano.efeitos_estoque.saidas], [[], []]);
 
     const operationId = opId();
     const corpo = { empresa_id: e.id, operation_id: operationId, versao: d.versao, vinculo_estoque_id: entrada.id };
@@ -312,6 +314,20 @@ describe('V4 — J16: a Central com mercadoria exige a ação do Estoque', () =>
     assert.ok(eleg.excluir.motivos.some((x) => x.codigo === 'sem_permissao' && x.exige.includes('estoque:entrada')), JSON.stringify(eleg));
     // o administrador cancela (estorna como sempre)
     await A.ok(A.cancelarReq(s.token, c.id, e.id));
+  });
+
+  test('retificar trocando compra por venda exige também a ação da direção nova (sem driblar a saída)', async () => {
+    const s = await montarTenant(app);
+    const e = s.e1;
+    const comEntrada = await contaCom(s, { entrada: true });
+    const corpo = docCom(e, s.local, [{ produto: e.sal, quantidade: '10', valor_unitario: '5' }]);
+    const c = await A.criarConfirmar(s.token, corpo);
+    const antes = await foto(s.c);
+    const venda = docCom(e, s.local, [{ produto: e.sal, quantidade: '1', valor_unitario: '9' }], { direcao: 'RECEBER' });
+    const ret = await A.req('POST', `/operacoes-financeiras/${c.id}/retificar`, comEntrada.token, { ...venda, versao: c.versao, motivo: 'era venda', operation_id: opId() });
+    assert.equal(ret.statusCode, 403, ret.body);
+    assert.equal(ret.json().details?.acao, 'saida');
+    assert.equal(await foto(s.c), antes, 'nada gravado');
   });
 
   test('VINCULADO não se retifica (cancela e lança de novo); a elegibilidade diz por quê', async () => {
