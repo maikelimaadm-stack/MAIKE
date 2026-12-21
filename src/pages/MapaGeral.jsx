@@ -23,7 +23,11 @@ import { acaoDoCliqueNaArea, acaoDoCliqueNoLote, deveComecarToqueLongo } from "@
 import { resolverPontoReferenciaDaSuplementacao } from "@/domain/mapa/ligacaoPontoReferencia";
 import { LancLoteDialogo } from "../components/lotes/LancamentoLoteUi";
 import { MODULO_LANCAR_ATIVIDADE, TELA_LANCAR_ATIVIDADE, permiteLancarAtividade } from "@/components/lancar-atividade/permissaoLancar";
-import { BotaoListaDeAtividades, BotaoNovaAtividade, JanelasDasAtividades, LegendaDasAtividades, corDaFaixa, textoDoPastoNaAba, useUltimasAtividadesDoMapa } from "@/components/mapa/AtividadesNoMapa";
+import { BotaoListaDeAtividades, BotaoNovaAtividade, JanelasDasAtividades, LegendaDasAtividades, corDaFaixa, textoDoPastoNaAba, useAtividadesDoMapa } from "@/components/mapa/AtividadesNoMapa";
+import {
+  atividadesDosPastos, etapasEmAndamento, filtrarLancamentosDoMapa, filtrarServicosDoMapa, filtroDaListaDeAtividades,
+  filtroDePastoLigado, opcoesDosFiltrosDeAtividade, pastoPassaNosFiltros, resumoDasAtividades, servicosEmAndamento, tiposPorId,
+} from "@/domain/atividades/filtrosAtividadesMapa";
 import { faixaDoPasto } from "@/domain/atividades/ultimaAtividadePorPasto";
 import MapaControlesMobile, { MapaBotoesLocalizacao } from "../components/mapa/MapaControlesMobile";
 import { DesenhoNaTela, mapaDoEditorMapLibre } from "@/components/mapa/editorNoMapaLibre.jsx";
@@ -152,6 +156,14 @@ export default function MapaGeral({ ativo = true } = {}) {
   // D-PROD-642: filtros das abas Áreas (ocupada/livre) e Pontos (tipo de ponto).
   const [prefFiltroOcupacao, setFiltroOcupacao] = useState(/** @type {string | string[]} */ ('todas'));
   const [prefFiltroTipoPonto, setFiltroTipoPonto] = useState(/** @type {string | string[]} */ ('todos'));
+  // D-PROD-645 (C3): filtros da aba Atividades.
+  const [prefFiltroAtividadeGrupo, setFiltroAtividadeGrupo] = useState(/** @type {string | string[]} */ ('todos'));
+  const [prefFiltroAtividadeTipo, setFiltroAtividadeTipo] = useState(/** @type {string | string[]} */ ('todos'));
+  const [prefFiltroAtividadeOperador, setFiltroAtividadeOperador] = useState(/** @type {string | string[]} */ ('todos'));
+  const [prefFiltroAtividadeMaquina, setFiltroAtividadeMaquina] = useState(/** @type {string | string[]} */ ('todas'));
+  const [prefFiltroAtividadePeriodo, setFiltroAtividadePeriodo] = useState(/** @type {string | string[]} */ ('todos'));
+  const [prefFiltroAtividadeSituacao, setFiltroAtividadeSituacao] = useState(/** @type {string | string[]} */ ('todas'));
+  const [prefFiltroAtividadeUltima, setFiltroAtividadeUltima] = useState(/** @type {string | string[]} */ ('todas'));
   // Cor das áreas: a da aba Lotes (`modoColoracao`, como antes) e a da aba Áreas (D-PROD-642).
   const [prefModoColoracao, setModoColoracao] = useState('padrao');
   const [prefModoColoracaoAreas, setModoColoracaoAreas] = useState('padrao');
@@ -485,6 +497,10 @@ export default function MapaGeral({ ativo = true } = {}) {
     filtroTarefaStatus: prefFiltroTarefaStatus, filtroTarefaPrioridade: prefFiltroTarefaPrioridade,
     filtroTarefaResponsavel: prefFiltroTarefaResponsavel, filtroTarefaPrazo: prefFiltroTarefaPrazo,
     filtroOcupacao: prefFiltroOcupacao, filtroTipoPonto: prefFiltroTipoPonto, modoColoracaoAreas: prefModoColoracaoAreas,
+    filtroAtividadeGrupo: prefFiltroAtividadeGrupo, filtroAtividadeTipo: prefFiltroAtividadeTipo,
+    filtroAtividadeOperador: prefFiltroAtividadeOperador, filtroAtividadeMaquina: prefFiltroAtividadeMaquina,
+    filtroAtividadePeriodo: prefFiltroAtividadePeriodo, filtroAtividadeSituacao: prefFiltroAtividadeSituacao,
+    filtroAtividadeUltima: prefFiltroAtividadeUltima,
   }, { podeFiltrar, podeColorir });
   const {
     showHectaresAreas, showTaskIcons,
@@ -492,6 +508,8 @@ export default function MapaGeral({ ativo = true } = {}) {
     filtroTipoCultura, filtroTipoPastagem, filtroSetor, filtroPesoMin, filtroPesoMax,
     filtroTarefaStatus, filtroTarefaPrioridade, filtroTarefaResponsavel, filtroTarefaPrazo,
     filtroOcupacao, filtroTipoPonto,
+    filtroAtividadeGrupo, filtroAtividadeTipo, filtroAtividadeOperador, filtroAtividadeMaquina,
+    filtroAtividadePeriodo, filtroAtividadeSituacao, filtroAtividadeUltima,
   } = prefAplicada;
   // D-PROD-642: a cor das áreas em vigor é a da aba (Lotes e Áreas guardam cada uma a sua; nas outras, a cor da área).
   const modoColoracao = coloracaoDoFoco(focoAtivo, { lotes: prefAplicada.modoColoracao, areas: prefAplicada.modoColoracaoAreas });
@@ -545,6 +563,13 @@ export default function MapaGeral({ ativo = true } = {}) {
     setFiltroTarefaPrazo(st.filtroTarefaPrazo);
     setFiltroOcupacao(st.filtroOcupacao);
     setFiltroTipoPonto(st.filtroTipoPonto);
+    setFiltroAtividadeGrupo(st.filtroAtividadeGrupo);
+    setFiltroAtividadeTipo(st.filtroAtividadeTipo);
+    setFiltroAtividadeOperador(st.filtroAtividadeOperador);
+    setFiltroAtividadeMaquina(st.filtroAtividadeMaquina);
+    setFiltroAtividadePeriodo(st.filtroAtividadePeriodo);
+    setFiltroAtividadeSituacao(st.filtroAtividadeSituacao);
+    setFiltroAtividadeUltima(st.filtroAtividadeUltima);
     setModoColoracao(st.modoColoracao);
     setModoColoracaoAreas(st.modoColoracaoAreas);
     setEstiloPasto(st.estiloPasto);
@@ -587,11 +612,18 @@ export default function MapaGeral({ ativo = true } = {}) {
       filtroTarefaPrazo: prefFiltroTarefaPrazo,
       filtroOcupacao: prefFiltroOcupacao,
       filtroTipoPonto: prefFiltroTipoPonto,
+      filtroAtividadeGrupo: prefFiltroAtividadeGrupo,
+      filtroAtividadeTipo: prefFiltroAtividadeTipo,
+      filtroAtividadeOperador: prefFiltroAtividadeOperador,
+      filtroAtividadeMaquina: prefFiltroAtividadeMaquina,
+      filtroAtividadePeriodo: prefFiltroAtividadePeriodo,
+      filtroAtividadeSituacao: prefFiltroAtividadeSituacao,
+      filtroAtividadeUltima: prefFiltroAtividadeUltima,
       modoColoracao: prefModoColoracao,
       modoColoracaoAreas: prefModoColoracaoAreas,
       estiloPasto,
     });
-  }, [escopoFiltros, filtrosCarregados, mapType, prefFiltroTarefaStatus, prefFiltroTarefaPrioridade, prefFiltroTarefaResponsavel, prefFiltroTarefaPrazo, prefShowAreas, prefShowPontos, prefShowLinhas, prefShowLotes, prefShowTaskIcons, prefDragLotesEnabled, prefShowCochos, prefShowDepositos, prefShowAlertas, prefShowUserLocation, prefShowNomesAreas, prefShowHectaresAreas, prefFiltroCategoria, prefFiltroIdentificador, prefFiltroStatus, prefFiltroSistema, prefFiltroAlertaTipo, prefFiltroTipoCultura, prefFiltroTipoPastagem, prefFiltroSetor, prefFiltroPesoMin, prefFiltroPesoMax, prefModoColoracao, prefModoColoracaoAreas, prefFiltroOcupacao, prefFiltroTipoPonto, estiloPasto]);
+  }, [escopoFiltros, filtrosCarregados, mapType, prefFiltroTarefaStatus, prefFiltroTarefaPrioridade, prefFiltroTarefaResponsavel, prefFiltroTarefaPrazo, prefShowAreas, prefShowPontos, prefShowLinhas, prefShowLotes, prefShowTaskIcons, prefDragLotesEnabled, prefShowCochos, prefShowDepositos, prefShowAlertas, prefShowUserLocation, prefShowNomesAreas, prefShowHectaresAreas, prefFiltroCategoria, prefFiltroIdentificador, prefFiltroStatus, prefFiltroSistema, prefFiltroAlertaTipo, prefFiltroTipoCultura, prefFiltroTipoPastagem, prefFiltroSetor, prefFiltroPesoMin, prefFiltroPesoMax, prefModoColoracao, prefModoColoracaoAreas, prefFiltroOcupacao, prefFiltroTipoPonto, prefFiltroAtividadeGrupo, prefFiltroAtividadeTipo, prefFiltroAtividadeOperador, prefFiltroAtividadeMaquina, prefFiltroAtividadePeriodo, prefFiltroAtividadeSituacao, prefFiltroAtividadeUltima, estiloPasto]);
 
   // ─── Queries ───
   const ST = 5 * 60 * 1000;
@@ -881,19 +913,52 @@ export default function MapaGeral({ ativo = true } = {}) {
   const filtroTipoPontoEmVigor = painelFoco.filtrosDePonto ? filtroTipoPonto : 'todos';
   const areasComLote = useMemo(() => new Set(lotes.map((l) => l.area_atual_id).filter(Boolean)), [lotes]);
 
+  // D-PROD-645 (C3): aba Atividades — os filtros rodam sobre o que a aba já leu (lançamentos, tipos, máquinas do
+  // serviço), sem consulta nova. Os do lançamento (grupo, tipo, operador, máquina, período) mudam o que conta como
+  // atividade (a cor, o texto, o resumo e a lista); os do pasto (situação, dias desde a última) escondem pastos.
+  const filtrosDeAtividadeValem = painelFoco.filtrosDeAtividade === true;
+  const atividadesLidas = useAtividadesDoMapa(naAbaAtividades);
+  const filtrosAtividade = useMemo(() => (filtrosDeAtividadeValem ? {
+    filtroAtividadeGrupo, filtroAtividadeTipo, filtroAtividadeOperador, filtroAtividadeMaquina,
+    filtroAtividadePeriodo, filtroAtividadeSituacao, filtroAtividadeUltima,
+  } : {}), [filtrosDeAtividadeValem, filtroAtividadeGrupo, filtroAtividadeTipo, filtroAtividadeOperador, filtroAtividadeMaquina, filtroAtividadePeriodo, filtroAtividadeSituacao, filtroAtividadeUltima]);
+  const tiposDeAtividadePorId = useMemo(() => tiposPorId(atividadesLidas.tipos), [atividadesLidas.tipos]);
+  const atividadesDoMapa = useMemo(() => {
+    const lancamentos = filtrarLancamentosDoMapa(atividadesLidas.historico, filtrosAtividade, { hoje, tipos: tiposDeAtividadePorId });
+    const servicos = filtrarServicosDoMapa(servicosEmAndamento(atividadesLidas.escala, atividadesLidas.conclusoes), filtrosAtividade, tiposDeAtividadePorId);
+    const etapas = etapasEmAndamento(atividadesLidas.processos, filtrosAtividade, tiposDeAtividadePorId);
+    return atividadesDosPastos({ areas, lancamentos, servicos, etapas, hoje });
+  }, [atividadesLidas, filtrosAtividade, tiposDeAtividadePorId, areas, hoje]);
+  const filtroDePastoDeAtividade = filtrosDeAtividadeValem && filtroDePastoLigado(filtrosAtividade);
+  const opcoesFiltroAtividade = useMemo(() => opcoesDosFiltrosDeAtividade({
+    tipos: atividadesLidas.tipos,
+    lancamentos: atividadesLidas.historico,
+    servicos: servicosEmAndamento(atividadesLidas.escala, atividadesLidas.conclusoes),
+  }), [atividadesLidas]);
+
   // Filtrar áreas
   const areasFiltradas = useMemo(() => areas.filter((a) => {
     if (!filtroInclui(filtroSetor, a.setor_id)) return false;
     if (!filtroInclui(filtroTipoCulturaEmVigor, a.tipo_cultura)) return false;
     if (!filtroInclui(filtroTipoPastagemEmVigor, a.tipo_pastagem)) return false;
     if (!filtroInclui(filtroOcupacaoEmVigor, areasComLote.has(a.id) ? 'ocupada' : 'livre')) return false;
+    if (filtroDePastoDeAtividade && !pastoPassaNosFiltros(atividadesDoMapa.porArea.get(String(a.id)), filtrosAtividade)) return false;
     return true;
-  }), [areas, filtroSetor, filtroTipoCulturaEmVigor, filtroTipoPastagemEmVigor, filtroOcupacaoEmVigor, areasComLote]);
+  }), [areas, filtroSetor, filtroTipoCulturaEmVigor, filtroTipoPastagemEmVigor, filtroOcupacaoEmVigor, areasComLote, filtroDePastoDeAtividade, atividadesDoMapa, filtrosAtividade]);
 
   const areaIdsFiltrados = useMemo(() => new Set(areasFiltradas.map((area) => area.id)), [areasFiltradas]);
   // Setor, tipo de uso, tipo de pastagem ou ocupação: o que está numa área escondida some junto.
   const filtroAreaAtivo = filtroDeAreaAtivo({ filtroSetor, filtroTipoCultura: filtroTipoCulturaEmVigor, filtroTipoPastagem: filtroTipoPastagemEmVigor }) ||
-    !filtroSemRestricao(filtroOcupacaoEmVigor);
+    !filtroSemRestricao(filtroOcupacaoEmVigor) || filtroDePastoDeAtividade;
+  // D-PROD-645: o resumo de baixo da aba Atividades (dos pastos que o mapa mostra) e o filtro da lista da aba.
+  const resumoAtividades = useMemo(
+    () => (naAbaAtividades ? resumoDasAtividades(areasFiltradas, atividadesDoMapa.porArea) : null),
+    [naAbaAtividades, areasFiltradas, atividadesDoMapa],
+  );
+  const filtroDaListaAtividades = useMemo(() => (naAbaAtividades ? filtroDaListaDeAtividades({
+    filtros: filtrosAtividade, hoje, tipos: tiposDeAtividadePorId,
+    areaIds: filtroAreaAtivo ? new Set(areasFiltradas.map((a) => String(a.id))) : null,
+  }) : null), [naAbaAtividades, filtrosAtividade, hoje, tiposDeAtividadePorId, filtroAreaAtivo, areasFiltradas]);
 
   // Filtrar lotes
   const lotesFiltrados = useMemo(() => filtrarLotesPorArea(lotesComAlerta, { filtroAreaAtivo, areaIdsFiltrados }).filter((lote) => {
@@ -1836,7 +1901,8 @@ export default function MapaGeral({ ativo = true } = {}) {
 
   // D-PROD-471: escolhendo os pastos do cocho no mapa (no editor), os já marcados ficam azuis
   const idsEscolhidos = editorAberto && escolhaNoEditor?.tipo === 'areas' ? escolhaNoEditor.ids : null;
-  const ultimasAtividades = useUltimasAtividadesDoMapa(naAbaAtividades, hoje);
+  // D-PROD-645: a última atividade de cada pasto entre as que passam nos filtros da aba.
+  const ultimasAtividades = atividadesDoMapa.ultimas;
   const corDaAreaNoMapa = useMemo(() => {
     if (!idsEscolhidos && naAbaAtividades) {
       const cores = { recente: corDaFaixa('recente'), media: corDaFaixa('media'), antiga: corDaFaixa('antiga') };
@@ -2200,7 +2266,7 @@ export default function MapaGeral({ ativo = true } = {}) {
           </button>
         </> :
         naAbaAtividades ?
-        <BotaoListaDeAtividades onAbrir={() => setJanelaAtividades('lista')} /> :
+        <BotaoListaDeAtividades onAbrir={() => setJanelaAtividades('lista')} resumo={resumoAtividades} /> :
         acoesFoco.resumo === 'areas' ?
         // D-PROD-642: aba Áreas — "48 áreas · 3.250 ha · 32 ocupadas · 16 livres" (das áreas que o filtro deixa).
         <div className="mk-mapa-resumo mk-mapa-card" aria-label="Resumo das áreas" data-mk-resumo-areas="">
@@ -2325,6 +2391,14 @@ export default function MapaGeral({ ativo = true } = {}) {
               filtroTarefaResponsavel={filtroTarefaResponsavel} setFiltroTarefaResponsavel={setFiltroTarefaResponsavel}
               filtroTarefaPrazo={filtroTarefaPrazo} setFiltroTarefaPrazo={setFiltroTarefaPrazo}
               responsaveisTarefa={responsaveisTarefas}
+              filtroAtividadeGrupo={filtroAtividadeGrupo} setFiltroAtividadeGrupo={setFiltroAtividadeGrupo}
+              filtroAtividadeTipo={filtroAtividadeTipo} setFiltroAtividadeTipo={setFiltroAtividadeTipo}
+              filtroAtividadeOperador={filtroAtividadeOperador} setFiltroAtividadeOperador={setFiltroAtividadeOperador}
+              filtroAtividadeMaquina={filtroAtividadeMaquina} setFiltroAtividadeMaquina={setFiltroAtividadeMaquina}
+              filtroAtividadePeriodo={filtroAtividadePeriodo} setFiltroAtividadePeriodo={setFiltroAtividadePeriodo}
+              filtroAtividadeSituacao={filtroAtividadeSituacao} setFiltroAtividadeSituacao={setFiltroAtividadeSituacao}
+              filtroAtividadeUltima={filtroAtividadeUltima} setFiltroAtividadeUltima={setFiltroAtividadeUltima}
+              opcoesAtividade={opcoesFiltroAtividade}
               foco={focoAtivo}
               permissions={permissoesDoPainelFiltros}
               mostrarCores={false} />
@@ -2385,7 +2459,7 @@ export default function MapaGeral({ ativo = true } = {}) {
       </LancLoteDialogo>
 
       {/* D-PROD-561: as janelas da aba Atividades (lista, nova atividade e o pasto tocado). */}
-      <JanelasDasAtividades aberto={janelaAtividades} onFechar={() => setJanelaAtividades(null)} />
+      <JanelasDasAtividades aberto={janelaAtividades} onFechar={() => setJanelaAtividades(null)} filtro={filtroDaListaAtividades} />
 
       <LancLoteDialogo open={showInsights} onOpenChange={setShowInsights} titulo="Insights do Mapa" largo somenteLeitura>
 

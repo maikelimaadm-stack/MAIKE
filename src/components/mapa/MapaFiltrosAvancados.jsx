@@ -14,6 +14,7 @@ import { MapaFiltrosHeaderRightCtx, MapaFiltrosLimparCtx } from "./MapaFiltrosPa
 import { LEGENDA_FORRAGEM, MARCA_OLHO } from "@/domain/pastagem/farolForragem";
 import { painelDoFoco } from "@/lib/mapaFoco";
 import { PRIORIDADES_TAREFA } from "@/lib/tarefas/prioridade";
+import { OPCOES_PERIODO, OPCOES_SITUACAO, OPCOES_ULTIMA } from "@/domain/atividades/filtrosAtividadesMapa";
 import { useCelular } from "@/components/common/MobileSheet";
 import { B1Linha, B1LinhaEscolha, B1LinhaTexto, B1LinhasGrupo } from "@/components/cadastro/base1/B1Linhas";
 import { B1Conteudo } from "@/components/cadastro/base1/B1Linha";
@@ -152,6 +153,15 @@ export default function MapaFiltrosAvancados({
   filtroOcupacao = 'todas', setFiltroOcupacao = undefined,
   filtroTipoPonto = 'todos', setFiltroTipoPonto = undefined,
   tiposPonto = [],
+  // D-PROD-645 (C3): os filtros da aba Atividades e as opções deles (do que a aba já leu).
+  filtroAtividadeGrupo = 'todos', setFiltroAtividadeGrupo = undefined,
+  filtroAtividadeTipo = 'todos', setFiltroAtividadeTipo = undefined,
+  filtroAtividadeOperador = 'todos', setFiltroAtividadeOperador = undefined,
+  filtroAtividadeMaquina = 'todas', setFiltroAtividadeMaquina = undefined,
+  filtroAtividadePeriodo = 'todos', setFiltroAtividadePeriodo = undefined,
+  filtroAtividadeSituacao = 'todas', setFiltroAtividadeSituacao = undefined,
+  filtroAtividadeUltima = 'todas', setFiltroAtividadeUltima = undefined,
+  opcoesAtividade = { grupos: [], tipos: [], operadores: [], maquinas: [] },
 }) {
   const celular = useCelular();
   const painel = foco ? painelDoFoco(foco) : null;
@@ -159,6 +169,7 @@ export default function MapaFiltrosAvancados({
   const mostraFiltrosDeLote = permissions?.visualizar_lotes !== false && (!painel || painel.filtrosDeLote);
   const mostraFiltrosDeTarefa = Boolean(painel?.filtrosDeTarefa);
   const mostraFiltrosDePonto = Boolean(painel?.filtrosDePonto);
+  const mostraFiltrosDeAtividade = Boolean(painel?.filtrosDeAtividade);
   // D-PROD-642: o Setor é o filtro geral — aparece em TODAS as abas (antes valia escondido na aba Atividades).
   const mostraSetor = permissions?.visualizar_areas !== false;
 
@@ -201,7 +212,16 @@ export default function MapaFiltrosAvancados({
     !filtroSemRestricao(filtroTarefaPrioridade) ||
     !filtroSemRestricao(filtroTarefaResponsavel) ||
     !filtroSemRestricao(filtroTarefaPrazo);
+  const filtroDeAtividadeLigado =
+    !filtroSemRestricao(filtroAtividadeGrupo) ||
+    !filtroSemRestricao(filtroAtividadeTipo) ||
+    !filtroSemRestricao(filtroAtividadeOperador) ||
+    !filtroSemRestricao(filtroAtividadeMaquina) ||
+    !filtroSemRestricao(filtroAtividadePeriodo) ||
+    !filtroSemRestricao(filtroAtividadeSituacao) ||
+    !filtroSemRestricao(filtroAtividadeUltima);
   const temFiltroAtivo =
+    (mostraFiltrosDeAtividade && filtroDeAtividadeLigado) ||
     (mostraSetor && !filtroSemRestricao(filtroSetor)) ||
     (mostraFiltrosDeArea && filtroDeAreaLigado) ||
     (mostraFiltrosDeLote && filtroDeLoteLigado) ||
@@ -225,6 +245,15 @@ export default function MapaFiltrosAvancados({
       setFiltroPesoMin(null);
       setFiltroPesoMax(null);
     }
+    if (mostraFiltrosDeAtividade) {
+      setFiltroAtividadeGrupo?.("todos");
+      setFiltroAtividadeTipo?.("todos");
+      setFiltroAtividadeOperador?.("todos");
+      setFiltroAtividadeMaquina?.("todas");
+      setFiltroAtividadePeriodo?.("todos");
+      setFiltroAtividadeSituacao?.("todas");
+      setFiltroAtividadeUltima?.("todas");
+    }
     if (mostraFiltrosDeTarefa) {
       setFiltroTarefaStatus?.("todos");
       setFiltroTarefaPrioridade?.("todas");
@@ -232,7 +261,9 @@ export default function MapaFiltrosAvancados({
       setFiltroTarefaPrazo?.("todos");
     }
   }, [
-    mostraFiltrosDeArea, mostraSetor, mostraFiltrosDeLote, mostraFiltrosDeTarefa, mostraFiltrosDePonto,
+    mostraFiltrosDeArea, mostraSetor, mostraFiltrosDeLote, mostraFiltrosDeTarefa, mostraFiltrosDePonto, mostraFiltrosDeAtividade,
+    setFiltroAtividadeGrupo, setFiltroAtividadeTipo, setFiltroAtividadeOperador, setFiltroAtividadeMaquina,
+    setFiltroAtividadePeriodo, setFiltroAtividadeSituacao, setFiltroAtividadeUltima,
     setFiltroSetor, setFiltroTipoCultura, setFiltroTipoPastagem, setFiltroOcupacao, setFiltroTipoPonto, setFiltroCategoria,
     setFiltroSistema, setFiltroIdentificador, setFiltroStatus, setFiltroAlertaTipo,
     setFiltroPesoMin, setFiltroPesoMax,
@@ -289,6 +320,20 @@ export default function MapaFiltrosAvancados({
           { rotulo: "Tipo de Pastagem", valor: filtroTipoPastagem, mudar: setFiltroTipoPastagem, opcoes: [{ value: "todas", label: "Todas" }, ...tiposPastagem.map((tp) => ({ value: tp, label: tp }))] },
           ...(painel ? [{ rotulo: "Ocupação", valor: filtroOcupacao, mudar: (v) => setFiltroOcupacao?.(v), opcoes: [{ value: "todas", label: "Todas" }, { value: "ocupada", label: "Ocupada" }, { value: "livre", label: "Livre" }] }] : []),
         ] : []),
+      ],
+    },
+    mostraFiltrosDeAtividade && {
+      id: "atividades",
+      titulo: "Filtros de Atividades",
+      atributos: { "data-mk-filtros-atividades": "" },
+      campos: [
+        { rotulo: "Grupo", valor: filtroAtividadeGrupo, mudar: (v) => setFiltroAtividadeGrupo?.(v), opcoes: [{ value: "todos", label: "Todos" }, ...opcoesAtividade.grupos] },
+        { rotulo: "Tipo de atividade", valor: filtroAtividadeTipo, mudar: (v) => setFiltroAtividadeTipo?.(v), opcoes: [{ value: "todos", label: "Todos" }, ...opcoesAtividade.tipos] },
+        { rotulo: "Operador", valor: filtroAtividadeOperador, mudar: (v) => setFiltroAtividadeOperador?.(v), opcoes: [{ value: "todos", label: "Todos" }, ...opcoesAtividade.operadores] },
+        { rotulo: "Máquina", valor: filtroAtividadeMaquina, mudar: (v) => setFiltroAtividadeMaquina?.(v), opcoes: [{ value: "todas", label: "Todas" }, ...opcoesAtividade.maquinas] },
+        { rotulo: "Período", valor: filtroAtividadePeriodo, mudar: (v) => setFiltroAtividadePeriodo?.(v), opcoes: [{ value: "todos", label: "Todo o período" }, ...OPCOES_PERIODO] },
+        { rotulo: "Situação", valor: filtroAtividadeSituacao, mudar: (v) => setFiltroAtividadeSituacao?.(v), opcoes: [{ value: "todas", label: "Todas" }, ...OPCOES_SITUACAO] },
+        { rotulo: "Última atividade", valor: filtroAtividadeUltima, mudar: (v) => setFiltroAtividadeUltima?.(v), opcoes: [{ value: "todas", label: "Todas" }, ...OPCOES_ULTIMA] },
       ],
     },
     mostraFiltrosDePonto && {

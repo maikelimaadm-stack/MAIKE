@@ -103,13 +103,14 @@ export function camadasDoFoco(foco) {
 }
 
 /** @typedef {'areas' | 'nomes' | 'hectares' | 'pontos' | 'linhas' | 'lotes' | 'cochos' | 'depositos' | 'alertas' | 'localizacao' | 'tarefas'} CamadaDoPainel */
-/** @typedef {{ camadas: readonly CamadaDoPainel[], filtrosDeArea: 'todos' | 'setor', filtrosDeLote: boolean, filtrosDeTarefa: boolean, filtrosDePonto: boolean }} PainelDoFoco */
+/** @typedef {{ camadas: readonly CamadaDoPainel[], filtrosDeArea: 'todos' | 'setor', filtrosDeLote: boolean, filtrosDeTarefa: boolean, filtrosDePonto: boolean, filtrosDeAtividade: boolean }} PainelDoFoco */
 
 /**
  * O que o painel de filtros mostra em cada aba. `camadas` são os ids de `camadasDoMapa` ("Mostrar no mapa");
  * `filtrosDeArea` "todos" = setor, uso da área, pastagem e ocupação; "setor" = só o setor (o filtro geral, que
  * aparece em TODAS as abas, D-PROD-642); `filtrosDeLote` = os filtros dos lotes; `filtrosDeTarefa` = situação,
- * prioridade, responsável e prazo; `filtrosDePonto` = o tipo de ponto. Um filtro que a aba não mostra também não
+ * prioridade, responsável e prazo; `filtrosDePonto` = o tipo de ponto; `filtrosDeAtividade` (D-PROD-645) = grupo, tipo, operador, máquina,
+ * período, situação e dias desde a última atividade. Um filtro que a aba não mostra também não
  * vale nela.
  *
  * @type {Readonly<Record<FocoMapa, Readonly<PainelDoFoco>>>}
@@ -121,6 +122,7 @@ const PAINEL_POR_FOCO = Object.freeze({
     filtrosDeLote: true,
     filtrosDeTarefa: false,
     filtrosDePonto: false,
+    filtrosDeAtividade: false,
   }),
   areas: Object.freeze({
     camadas: Object.freeze(/** @type {CamadaDoPainel[]} */ (['areas', 'nomes', 'hectares', 'pontos', 'linhas', 'localizacao'])),
@@ -128,6 +130,7 @@ const PAINEL_POR_FOCO = Object.freeze({
     filtrosDeLote: false,
     filtrosDeTarefa: false,
     filtrosDePonto: false,
+    filtrosDeAtividade: false,
   }),
   pontos: Object.freeze({
     camadas: Object.freeze(/** @type {CamadaDoPainel[]} */ (['areas', 'nomes', 'pontos', 'linhas', 'cochos', 'depositos', 'localizacao'])),
@@ -135,6 +138,7 @@ const PAINEL_POR_FOCO = Object.freeze({
     filtrosDeLote: false,
     filtrosDeTarefa: false,
     filtrosDePonto: true,
+    filtrosDeAtividade: false,
   }),
   tarefas: Object.freeze({
     camadas: Object.freeze(/** @type {CamadaDoPainel[]} */ (['areas', 'nomes', 'linhas', 'pontos', 'localizacao'])),
@@ -142,6 +146,7 @@ const PAINEL_POR_FOCO = Object.freeze({
     filtrosDeLote: false,
     filtrosDeTarefa: true,
     filtrosDePonto: false,
+    filtrosDeAtividade: false,
   }),
   atividades: Object.freeze({
     camadas: Object.freeze(/** @type {CamadaDoPainel[]} */ (['areas', 'nomes', 'hectares', 'linhas', 'pontos', 'localizacao'])),
@@ -149,6 +154,7 @@ const PAINEL_POR_FOCO = Object.freeze({
     filtrosDeLote: false,
     filtrosDeTarefa: false,
     filtrosDePonto: false,
+    filtrosDeAtividade: true,
   }),
 });
 

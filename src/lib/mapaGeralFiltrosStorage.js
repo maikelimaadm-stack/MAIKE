@@ -15,6 +15,12 @@
 
 const PREFIXO_USUARIO = 'mapa_geral_filtros_u:';
 
+/** D-PROD-645: os filtros da aba Atividades (marcar vários, como os outros). */
+const CAMPOS_ATIVIDADE = Object.freeze([
+  'filtroAtividadeGrupo', 'filtroAtividadeTipo', 'filtroAtividadeOperador', 'filtroAtividadeMaquina',
+  'filtroAtividadePeriodo', 'filtroAtividadeSituacao', 'filtroAtividadeUltima',
+]);
+
 /** Estado padrão COMPLETO — aplicado inteiro a todo escopo sem preferência. */
 export const PADRAO_FILTROS_MAPA = Object.freeze({
   showAreas: true,
@@ -47,6 +53,15 @@ export const PADRAO_FILTROS_MAPA = Object.freeze({
   // D-PROD-642: filtros novos das abas Áreas (ocupada/livre) e Pontos (tipo de ponto).
   filtroOcupacao: 'todas',
   filtroTipoPonto: 'todos',
+  // D-PROD-645 (C3): filtros da aba Atividades — grupo e tipo de atividade, operador, máquina, período, situação do
+  // pasto e dias desde a última atividade. Valem só na aba Atividades.
+  filtroAtividadeGrupo: 'todos',
+  filtroAtividadeTipo: 'todos',
+  filtroAtividadeOperador: 'todos',
+  filtroAtividadeMaquina: 'todas',
+  filtroAtividadePeriodo: 'todos',
+  filtroAtividadeSituacao: 'todas',
+  filtroAtividadeUltima: 'todas',
   // Cor das áreas: `modoColoracao` é a da aba Lotes; `modoColoracaoAreas`, a da aba Áreas (D-PROD-642).
   modoColoracao: 'padrao',
   modoColoracaoAreas: 'padrao',
@@ -110,7 +125,7 @@ export const normalizarFiltrosMapa = (salvo) => {
     else if (typeof padrao === 'string' && typeof s[k] === 'string') out[k] = s[k];
   }
   // Multisseleção nos filtros; preferências antigas em texto continuam válidas.
-  for (const k of ['filtroCategoria', 'filtroIdentificador', 'filtroStatus', 'filtroSistema', 'filtroAlertaTipo', 'filtroTipoCultura', 'filtroTipoPastagem', 'filtroSetor', 'filtroTarefaStatus', 'filtroTarefaPrioridade', 'filtroTarefaResponsavel', 'filtroTarefaPrazo', 'filtroOcupacao', 'filtroTipoPonto']) {
+  for (const k of ['filtroCategoria', 'filtroIdentificador', 'filtroStatus', 'filtroSistema', 'filtroAlertaTipo', 'filtroTipoCultura', 'filtroTipoPastagem', 'filtroSetor', 'filtroTarefaStatus', 'filtroTarefaPrioridade', 'filtroTarefaResponsavel', 'filtroTarefaPrazo', 'filtroOcupacao', 'filtroTipoPonto', ...CAMPOS_ATIVIDADE]) {
     if (Array.isArray(s[k])) {
       const valores = [...new Set(s[k].filter(v => typeof v === 'string' && v.trim() && v !== 'todos' && v !== 'todas'))];
       out[k] = valores.length ? valores : PADRAO_FILTROS_MAPA[k];
@@ -152,6 +167,7 @@ export const CAMPOS_DO_PAINEL_FILTROS = Object.freeze([
   'filtroTipoCultura', 'filtroTipoPastagem', 'filtroSetor', 'filtroPesoMin', 'filtroPesoMax',
   'filtroTarefaStatus', 'filtroTarefaPrioridade', 'filtroTarefaResponsavel', 'filtroTarefaPrazo',
   'filtroOcupacao', 'filtroTipoPonto',
+  ...CAMPOS_ATIVIDADE,
 ]);
 
 /**

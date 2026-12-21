@@ -14,6 +14,8 @@
  * BARRA-4  rótulo da área: o texto embaixo do nome (UA, descanso, ocupação) não aparece em Pontos nem em Tarefas
  *          (D-PROD-471), só em Lotes (e em Áreas, D-PROD-642) com a cor "UA por Hectare" ou "Situação do Pasto".
  * BARRA-5  perdeu a permissão do foco atual → volta para Lotes.
+ * BARRA-14 D-PROD-645 (C3): filtros e resumo da aba Atividades — valem só nela, pintam, escondem pastos, resumem e
+ *          filtram a lista.
  */
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -35,7 +37,7 @@ const mapa = vi.hoisted(() => ({ atual: null }));
 /** Última chamada de cada `sync*` do renderer: é o que aparece no mapa. */
 const desenho = vi.hoisted(() => ({ ultimo: {} }));
 /** D-PROD-561: os lançamentos de atividade "do servidor" (a aba Atividades). */
-const atividades = vi.hoisted(() => ({ processos: [], avulsos: [] }));
+const atividades = vi.hoisted(() => ({ processos: [], avulsos: [], escala: [], conclusoes: [] }));
 
 vi.mock('@/lib/AuthContext', () => ({
   AuthProvider: ({ children }) => children,
@@ -62,6 +64,13 @@ vi.mock('@/services/tarefaCadastroService', async (importOriginal) => ({
   listarMaquinasParaProcesso: vi.fn(async () => []),
   listarImplementosParaProcesso: vi.fn(async () => []),
   listarFuncionariosParaProcesso: vi.fn(async () => []),
+}));
+// D-PROD-645: as máquinas do serviço e os serviços concluídos "do servidor" (a situação "em andamento" da aba).
+vi.mock('@/services/maquinasServicoService', async (importOriginal) => ({
+  ...(await importOriginal()),
+  listarMaquinasDoServico: vi.fn(async () => atividades.escala),
+  listarServicosConcluidos: vi.fn(async () => atividades.conclusoes),
+  listarDiarioDasMaquinas: vi.fn(async () => []),
 }));
 vi.mock('@/services/mapaCacheService', () => ({
   getMapaCachedData: () => Promise.resolve([]),
@@ -642,6 +651,73 @@ describe('BARRA-13 — D-PROD-561: aba Atividades', () => {
     await tocar('Lotes');
     expect(noMapa()).toEqual({ lotes: true, lotesNaLista: 2, cochos: false, tarefas: 0, textoNoRotulo: false });
     expect(screen.queryByTestId('mapa-atividades-legenda')).toBeNull();
+  });
+});
+
+describe('BARRA-14 — D-PROD-645: filtros e resumo da aba Atividades', () => {
+  beforeEach(() => {
+    atividades.processos = [];
+    atividades.avulsos = [
+      { id: 'av1', empresa_id: 'emp-1', area_id: 'a1', area_nome: 'A1', tipo_atividade_id: 'tp1', tipo_atividade_nome: 'Roçada', data: diaCivilAtras(5), quantidade: 2, medido_em: 'HA' },
+      { id: 'av2', empresa_id: 'emp-1', area_id: 'a2', area_nome: 'A2', tipo_atividade_id: 'tp2', tipo_atividade_nome: 'Adubação', data: diaCivilAtras(40), quantidade: 1, medido_em: 'HA' },
+      { id: 'av3', empresa_id: 'emp-1', area_id: null, centro_custo_id: 'cc1', centro_custo_nome: 'Oficina', tipo_atividade_id: 'tp1', tipo_atividade_nome: 'Roçada', data: diaCivilAtras(1), quantidade: null, medido_em: 'HA' },
+    ];
+    // Um serviço com máquina em andamento no A3 (não concluído) e um concluído no A4.
+    atividades.escala = [
+      { id: 'ms1', servico_id: 'sv1', area_id: 'a3', tipo_atividade_id: 'tp1', bem_id: 'b1', bem_nome: 'Trator', operador_id: 'p1', operador_nome: 'Zé', ativo: true },
+      { id: 'ms2', servico_id: 'sv2', area_id: 'a4', tipo_atividade_id: 'tp1', bem_id: 'b1', operador_id: 'p1', ativo: true },
+    ];
+    atividades.conclusoes = [{ id: 'c1', servico_id: 'sv2' }];
+  });
+  afterEach(() => {
+    atividades.escala = [];
+    atividades.conclusoes = [];
+  });
+  const resumo = () => ['andamento', 'feitas', 'sem'].map((k) => screen.getByTestId(`mapa-atividades-resumo-${k}`).textContent);
+  const areasNoMapa = () => (desenho.ultimo.areas?.[0] || []).map((a) => a.id);
+
+  it('sem filtro: todos os pastos e o resumo em andamento · feitas · sem atividade', async () => {
+    await abrir();
+    await tocar('Atividades');
+    await waitFor(() => expect(resumo()).toEqual(['1em andamento', '2feitas', '1sem atividade']));
+    expect(areasNoMapa()).toEqual(['a1', 'a2', 'a3', 'a4']);
+  });
+
+  it('"Última atividade: até 30 dias" esconde os outros pastos só na aba Atividades; a lista segue o mapa', async () => {
+    salvarFiltrosMapaGeral(ESCOPO, { filtroAtividadeUltima: ['recente'] });
+    await abrir();
+    expect(areasNoMapa(), 'na aba Lotes o filtro da aba Atividades não vale').toEqual(['a1', 'a2', 'a3', 'a4']);
+    await tocar('Atividades');
+    await waitFor(() => expect(areasNoMapa()).toEqual(['a1']));
+    expect(resumo()).toEqual(['0em andamento', '1feita', '0sem atividade']);
+
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Lista de atividades' })); });
+    const janela = await screen.findByTestId('mapa-atividades-tela-lista');
+    await waitFor(() => expect(within(janela).getAllByTestId('atividade-lancada-etiqueta').map((e) => e.textContent)).toEqual(['A1']));
+    await act(async () => { fireEvent.keyDown(document.activeElement || document.body, { key: 'Escape' }); });
+    await assentar();
+
+    await tocar('Tarefas');
+    expect(areasNoMapa(), 'nem na aba Tarefas').toEqual(['a1', 'a2', 'a3', 'a4']);
+  });
+
+  it('"Tipo de atividade" muda a cor e o texto do pasto (a última daquele tipo) sem esconder pastos', async () => {
+    salvarFiltrosMapaGeral(ESCOPO, { filtroAtividadeTipo: ['tp2'] });
+    await abrir();
+    await tocar('Atividades');
+    await waitFor(() => expect(rotulo(A2)).toBe('ADUBAÇÃO · 40 dias'));
+    expect(rotulo(A1), 'a roçada não conta').toBe('Nada lançado');
+    expect(areasNoMapa()).toEqual(['a1', 'a2', 'a3', 'a4']);
+    // O serviço em andamento no A3 é de roçada: com o filtro de adubação, o A3 fica sem atividade.
+    expect(resumo()).toEqual(['0em andamento', '1feita', '3sem atividade']);
+  });
+
+  it('"Situação: em andamento" deixa só o pasto com o serviço aberto', async () => {
+    salvarFiltrosMapaGeral(ESCOPO, { filtroAtividadeSituacao: ['em_andamento'] });
+    await abrir();
+    await tocar('Atividades');
+    await waitFor(() => expect(areasNoMapa()).toEqual(['a3']));
+    expect(resumo()).toEqual(['1em andamento', '0feitas', '0sem atividade']);
   });
 });
 
