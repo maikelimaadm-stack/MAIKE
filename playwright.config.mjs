@@ -1,0 +1,56 @@
+import { defineConfig, devices } from '@playwright/test';
+
+/**
+ * Imagens de referência das telas (D-PROD-690). Só desenvolvimento e CI: nada daqui entra no site nem no app.
+ *
+ * As imagens valem para UM ambiente (o contêiner fixado em `.github/workflows/visual.yml`): letra e suavização mudam
+ * de um computador para outro. Por isso quem compara e quem gera a referência é sempre a CI. Ver
+ * `docs/engineering/TESTES-VISUAIS.md`.
+ */
+const PORTA = 4183;
+
+const celular = { ...devices['Pixel 7'], viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 };
+const tablet = { ...devices['Pixel 7'], viewport: { width: 820, height: 1180 }, deviceScaleFactor: 1 };
+const computador = { viewport: { width: 1366, height: 768 }, deviceScaleFactor: 1 };
+
+export default defineConfig({
+  testDir: 'tests/visual',
+  testMatch: '**/*.spec.mjs',
+  outputDir: 'tests/visual/.resultados',
+  snapshotPathTemplate: '{testDir}/referencias/{projectName}/{arg}{ext}',
+  fullyParallel: true,
+  forbidOnly: Boolean(process.env.CI),
+  retries: 0,
+  // Na CI uma imagem que falta reprova, em vez de nascer sozinha sem ninguém olhar.
+  updateSnapshots: process.env.CI ? 'none' : 'missing',
+  timeout: 60_000,
+  reporter: process.env.CI ? [['list'], ['html', { outputFolder: 'tests/visual/.relatorio', open: 'never' }]] : 'list',
+  expect: {
+    timeout: 15_000,
+    toHaveScreenshot: { animations: 'disabled', caret: 'hide', scale: 'css', threshold: 0.1, maxDiffPixels: 20 },
+  },
+  use: {
+    baseURL: `http://127.0.0.1:${PORTA}`,
+    locale: 'pt-BR',
+    timezoneId: 'America/Sao_Paulo',
+    // O service worker do site só mostra a página "sem internet"; aqui ele só atrapalharia as respostas simuladas.
+    serviceWorkers: 'block',
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+  },
+  projects: [
+    { name: 'celular-claro', use: celular },
+    { name: 'celular-escuro', use: celular, metadata: { tema: 'escuro' } },
+    { name: 'tablet-claro', use: tablet, testIgnore: '**/componentes.spec.mjs' },
+    { name: 'computador-claro', use: computador },
+    { name: 'computador-escuro', use: computador, metadata: { tema: 'escuro' } },
+  ],
+  webServer: {
+    // O laboratório de componentes só entra no build com as duas variáveis (scripts/vite/designLabBuild.mjs).
+    command: `npx vite build --outDir dist-visual && npx vite preview --outDir dist-visual --host 127.0.0.1 --port ${PORTA} --strictPort`,
+    env: { VERCEL_ENV: 'preview', MAIKE_DESIGN_LAB: '1', NODE_ENV: 'production' },
+    url: `http://127.0.0.1:${PORTA}`,
+    timeout: 180_000,
+    reuseExistingServer: !process.env.CI,
+  },
+});

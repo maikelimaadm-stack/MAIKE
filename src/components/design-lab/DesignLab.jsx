@@ -27,6 +27,7 @@ import { useMovimentoBase1 } from '@/components/cadastro/base1/movimentoBase1';
 import { definirOverrideMovimentoDoLab } from '@/lib/designSystem/movimento';
 import { DESIGN_LAB_PATH } from '@/lib/designSystem/laboratorio';
 import { ICONE_DA_ACAO } from '@/lib/icones/iconesDoSistema';
+import AmostrasExtras from './AmostrasExtras';
 import './design-lab.css';
 
 /** Ícones das ações padrão, da biblioteca única (R17). */
@@ -223,6 +224,7 @@ function Amostras() {
           deslocamentos.
         </p>
       </section>
+      <AmostrasExtras />
     </div>
   );
 }

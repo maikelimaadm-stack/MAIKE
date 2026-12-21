@@ -92,6 +92,7 @@ import { registrarIdGlobalRoutes } from './modules/idGlobal/idGlobalRoutes.js';
 import { registrarArquivoUploadRoutes } from './modules/arquivos/arquivoUploadRoutes.js';
 import { registrarReferenciasRoutes } from './modules/referencias/referenciasRoutes.js';
 import { registrarCatalogoGlobalRoutes } from './modules/catalogoGlobal/catalogoGlobalRoutes.js';
+import { registrarErroDoAppRoutes } from './modules/errosDoApp/erroDoAppRoutes.js';
 import { registrarAdminMaikeRoutes } from './modules/adminMaike/adminRoutes.js';
 import { registrarBloqueioDeRobos, registrarCabecalhosDeSeguranca, registrarLimiteDeTaxa } from './shared/http/segurancaHttp.js';
 import { reescreverUrlApiNativa } from '../../config/nativeApiPath.js';
@@ -333,6 +334,7 @@ export const construirApp = async (opcoes = {}) => {
   await app.register(registrarArquivoUploadRoutes);
   await app.register(registrarReferenciasRoutes);
   await app.register(registrarCatalogoGlobalRoutes);
+  await app.register(registrarErroDoAppRoutes); // D-PROD-690: erro de tela no registro do servidor, sem banco
   await app.register(registrarAdminMaikeRoutes);
 
   return app;
