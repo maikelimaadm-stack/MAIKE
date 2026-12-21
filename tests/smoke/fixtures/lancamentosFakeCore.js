@@ -121,6 +121,40 @@ export const criarEstadoLancamentos = (opts = {}) => ({
   segurarDetalhe: /** @type {Promise<void>|null} */ (null),
 });
 
+/**
+ * D-PROD-670 — a trava dos ajustes na edição, como o servidor (`travaAjustesEdicao.js`): PUT e retificação são
+ * substituição completa; o corpo SEM a chave de um campo que o documento gravado tem com valor (percentual do
+ * documento, despesas, desconto/acréscimo da linha, por ordem) → 422 `OPERACAO_VALORES_INVALIDOS` reason
+ * `ajustes_ausentes_na_edicao`. A chave explícita (null ou [] para tirar) passa; documento sem esses campos: nada muda.
+ * Linha gravada sem correspondente no corpo: recusa, salvo se alguma linha do corpo traz a mesma chave.
+ * @param {any} doc  documento gravado @param {Record<string, any>} corpo  o corpo cru
+ */
+const ajusteAusenteNaEdicao = (doc, corpo) => {
+  const tem = (o, k) => o !== null && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, k);
+  const documento = [
+    ...(doc.desconto_percentual ? ['desconto_percentual'] : []),
+    ...(doc.acrescimo_percentual ? ['acrescimo_percentual'] : []),
+    ...((doc.despesas ?? []).length ? ['despesas'] : []),
+  ];
+  for (const field of documento) if (!tem(corpo, field)) return { field };
+  const itens = Array.isArray(corpo.itens) ? corpo.itens : [];
+  for (const [indice, i] of [...(doc.itens ?? [])].sort((a, b) => a.ordem - b.ordem).entries()) {
+    for (const field of ['desconto', 'acrescimo']) {
+      if (!i[field]) continue;
+      if (indice < itens.length ? !tem(itens[indice], field) : !itens.some((x) => tem(x, field))) return { field, indice };
+    }
+  }
+  return null;
+};
+/** D-PROD-670: a resposta da trava (null quando nada falta). @param {any} doc @param {Record<string, any>} corpo */
+const recusaDosAjustes = (doc, corpo) => {
+  const falta = ajusteAusenteNaEdicao(doc, corpo);
+  if (!falta) return null;
+  const reason = 'ajustes_ausentes_na_edicao';
+  const linha = falta.indice === undefined ? {} : { colecao: 'itens', indice: falta.indice };
+  return erro(422, 'OPERACAO_VALORES_INVALIDOS', { field: falta.field, reason, details: { field: falta.field, reason, ...linha } });
+};
+
 /** Recusa do servidor dentro de `montarDoc` (vira a resposta do POST/PUT). */
 class RecusaDoServidor extends Error {
   /** @param {{ status: number, body: any }} resposta */
@@ -670,6 +704,8 @@ export const rotearLancamentos = async (estado, { method, path, query, body }) =
         if (doc.status === 'RASCUNHO') return erro(409, 'OPERACAO_STATUS_INVALIDO');
         if (doc.status !== 'CONFIRMADO' || doc.excluido_em || doc.retificado_em) return bloqueio('OPERACAO_RETIFICACAO_BLOQUEADA', [documentoHistorico(estado, doc)]);
         if (versao !== doc.versao) return erro(409, 'OPERACAO_VERSAO_CONFLITO');
+        const travaAjustes = recusaDosAjustes(doc, corpo); // D-PROD-670
+        if (travaAjustes) return travaAjustes;
         // Normalização e plano ANTES da elegibilidade (mesma ordem do servidor):
         // a declaração física vale nos DOIS modos (o normalizador exige com mercadoria).
         const novo = ouRecusa(() => montarDoc(estado, corpo, { id: doc.id, numero: doc.numero, versao: doc.versao + 1, created_date: doc.created_date, historico: doc.historico }, { pesoGravado: pesoGravadoDe(doc) }));
@@ -752,6 +788,8 @@ export const rotearLancamentos = async (estado, { method, path, query, body }) =
       if (doc.status !== 'RASCUNHO') return erro(409, 'OPERACAO_STATUS_INVALIDO');
       if (body.versao !== doc.versao) return erro(409, 'OPERACAO_VERSAO_CONFLITO');
       const { versao: _v, ...corpo } = body;
+      const travaAjustes = recusaDosAjustes(doc, corpo); // D-PROD-670
+      if (travaAjustes) return travaAjustes;
       const r = ouRecusa(() => montarDoc(estado, corpo, { id: doc.id, numero: doc.numero, versao: doc.versao + 1, created_date: doc.created_date, historico: doc.historico }));
       if (r.recusa) return r.recusa;
       Object.assign(doc, r.ok);
