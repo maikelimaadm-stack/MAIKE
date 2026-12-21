@@ -10,10 +10,12 @@
  *
  * @typedef {{ id: string, titulo: string, sub?: string, tipo: string, destino?: string, marcado?: boolean }} LinhaDeConfiguracao
  * @typedef {{ id: string, rotulo: string, acao: string, descricao: string, soAdministrador?: boolean, linhas: (ctx: ContextoDasConfiguracoes) => LinhaDeConfiguracao[] }} CategoriaDeConfiguracao
- * @typedef {{ administrador: boolean, temaPreferencia: string, naoEnviados: number, versao: string|null }} ContextoDasConfiguracoes
+ * @typedef {{ administrador: boolean, temaPreferencia: string, naoEnviados: number, versao: string|null, online?: boolean,
+ *   naoEnviadosNoAparelho?: number, estadoSincronizacao?: { estado: string, texto: string, quantos: number } | null }} ContextoDasConfiguracoes
  */
 
 import { OPCOES_DO_TEMA, PAGINAS_DE_AJUDA } from "@/lib/conta/menuDaConta";
+import { podeApagarCopias } from "@/lib/offline/apagarCopiasDoAparelho";
 
 /** @type {readonly CategoriaDeConfiguracao[]} */
 export const CATEGORIAS_DE_CONFIGURACAO = Object.freeze([
@@ -39,12 +41,26 @@ export const CATEGORIAS_DE_CONFIGURACAO = Object.freeze([
     rotulo: "Sincronização e offline",
     acao: "sincronizar",
     descricao: "Registros feitos sem internet e dados guardados no aparelho.",
-    linhas: (ctx) => [{
-      id: "sincronizacao",
-      titulo: "Sincronização",
-      sub: ctx.naoEnviados > 0 ? `${ctx.naoEnviados} aguardando envio` : "Tudo enviado",
-      tipo: "acao",
-    }],
+    linhas: (ctx) => {
+      // D-PROD-655: o estado único da sincronização (`estadoDaSincronizacao`) e "Apagar cópias do aparelho".
+      const apagar = podeApagarCopias({ online: ctx.online !== false, naoEnviados: ctx.naoEnviadosNoAparelho ?? ctx.naoEnviados });
+      return [
+        {
+          id: "sincronizacao",
+          titulo: "Sincronização",
+          sub: ctx.estadoSincronizacao
+            ? `${ctx.estadoSincronizacao.texto}${ctx.estadoSincronizacao.quantos > 0 ? ` (${ctx.estadoSincronizacao.quantos})` : ""}`
+            : ctx.naoEnviados > 0 ? `${ctx.naoEnviados} aguardando envio` : "Tudo enviado",
+          tipo: "acao",
+        },
+        {
+          id: "apagar-copias",
+          titulo: "Apagar cópias do aparelho",
+          sub: apagar.motivo ?? "Libera espaço. Os dados são baixados de novo; a fila de envio não é tocada.",
+          tipo: apagar.pode ? "acao" : "info",
+        },
+      ];
+    },
   },
   {
     id: "fazenda",

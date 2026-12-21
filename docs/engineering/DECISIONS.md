@@ -16153,4 +16153,16 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit.
 - **Testes:** smoke `faixasDeTelaD654` (novo, 4); `contratosAparenciaD651` com a faixa.
 
-<!-- Próxima decisão: D-PROD-655 -->
+
+## D-PROD-655 — Estado único da sincronização e "Apagar cópias do aparelho" (Sistema, etapa 9)
+
+**Data:** 2026-12-21 · **Tipo:** configuração (cliente), sem migração e sem CSS novo · **Base:** D-PROD-295, D-PROD-338, D-PROD-650
+
+- **Contexto:** "conflito" e "sessão vencida" só apareciam como motivo de um item da fila, e o aparelho não tinha como apagar as cópias guardadas para usar sem internet sem sair da conta. Relatório: [`MAIKE-SISTEMA-09-SINCRONIZACAO-D655-REPORT.md`](./MAIKE-SISTEMA-09-SINCRONIZACAO-D655-REPORT.md).
+- **Decisão:** (1) `src/lib/offline/estadoDaSincronizacao.js` devolve UM estado, por urgência: sessão vencida, sem internet, enviando, conflito (recusado pelo servidor), erro (nova tentativa), aguardando, tudo enviado, conectado; a linha Sincronização das Configurações mostra esse estado; (2) "Apagar cópias do aparelho" em Configurações > Sincronização apaga as respostas guardadas, a cópia do mapa da conta e da empresa ativa e as leituras em memória, **nunca** a fila de envio nem rascunhos; (3) só é permitido com internet e com as duas filas vazias (os registros aguardando aparecem nas telas junto da cópia), sempre com confirmação.
+- **Já existia:** o aviso de registros aguardando envio na troca de empresa (D-PROD-647).
+- **R16:** nenhuma peça nova; sem build do iOS.
+- **Reversão:** reverter o commit.
+- **Testes:** smoke `sincronizacaoD655` (novo, 6); `configuracoesD650` com o texto do estado.
+
+<!-- Próxima decisão: D-PROD-656 -->
