@@ -5,6 +5,7 @@ import { CardData, CardObservacoes, Cartao, Nota } from "@/components/lotes/Lanc
 import CampoEscolha from "@/components/lancar-atividade/CampoEscolha";
 import { CampoNumero, LinhaDaChave } from "@/components/lancar-atividade/TelasDosItens";
 import { CampoTexto, rodapeDeGravar } from "./pecas";
+import { ehDosInsumos, motivoDeEnvio, motivoSemMarca } from "@/domain/atividades/tipoDoRegistroDaMaquina";
 import { TEXTO_SEM_FUNCIONARIO, TIPOS_DE_MANUTENCAO, TITULO_DO_REGISTRO, numeroDe, textosDoMedidorDaMaquina, tipoDoRegistro } from "./regrasDoServico";
 
 /**
@@ -28,7 +29,9 @@ const noCampo = (v) => {
 };
 
 /**
- * Os campos que cada tipo de registro corrige (a data e, no dia, a parada e a observação vêm à parte).
+ * Os campos que cada tipo de registro corrige (a data e, no dia, a parada e a observação vêm à parte). O tipo é o da
+ * tela (`tipoDoRegistro`): o `insumos` do servidor já chega como calda, carga, sobra, uso_sobra, transferencia, descarte
+ * ou perda, e cada um corrige só os campos de insumos que o servidor aceita (volume, litros, motivo; os produtos à parte).
  * @param {string} tipo @param {{ inicial: string, final: string }} medidor @param {boolean} temMedidor @param {any} registro
  * @returns {CampoDaCorrecao[]}
  */
@@ -72,6 +75,9 @@ export const camposDaCorrecao = (tipo, medidor, temMedidor, registro) => {
       ];
     case "calda":
       return [{ campo: "volume_l", rotulo: "Volume do tanque (L)", tipo: "numero" }];
+    case "carga":
+      return [];
+    case "descarte":
     case "perda":
       return [
         { campo: "litros", rotulo: "Litros", tipo: "numero" },
@@ -80,7 +86,6 @@ export const camposDaCorrecao = (tipo, medidor, temMedidor, registro) => {
     case "sobra":
     case "uso_sobra":
     case "transferencia":
-    case "descarte":
       return [{ campo: "litros", rotulo: "Litros", tipo: "numero" }];
     default:
       return [];
@@ -91,21 +96,24 @@ export const camposDaCorrecao = (tipo, medidor, temMedidor, registro) => {
 const valorNoCampo = (registro, c) => {
   const v = registro?.[c.campo];
   if (c.tipo === "numero") return noCampo(v);
+  // O descarte grava o motivo com a marca: a pessoa vê e corrige só o que escreveu.
+  if (c.campo === "motivo") return motivoSemMarca(v);
   if (c.tipo === "tipoManutencao") return TIPOS_DE_MANUTENCAO.find((t) => t.id.toUpperCase() === String(v || "").toUpperCase())?.id || "";
   return v === null || v === undefined ? "" : String(v);
 };
 
 /**
- * O formulário da correção a partir do registro gravado.
- * @param {any} registro @param {CampoDaCorrecao[]} campos
+ * O formulário da correção a partir do registro gravado. Os produtos só entram nos insumos: no abastecimento o servidor
+ * devolve o combustível em `produtos`, mas ele se corrige pelos litros (mandar `produtos` ali é `campo_fora_do_tipo`).
+ * @param {any} registro @param {CampoDaCorrecao[]} campos @param {string} tipo o tipo da tela
  */
-export const formDaCorrecao = (registro, campos) => ({
+export const formDaCorrecao = (registro, campos, tipo) => ({
   data: String(registro?.data || "").slice(0, 10),
   parou: registro?.parou === true,
   motivo_parada: String(registro?.motivo_parada || ""),
   observacao: String(registro?.observacao || ""),
   campos: Object.fromEntries(campos.map((c) => [c.campo, valorNoCampo(registro, c)])),
-  produtos: (registro?.produtos || []).map((/** @type {any} */ p) => ({ produto_id: String(p.produto_id || ""), produto_nome: String(p.produto_nome || ""), unidade: String(p.unidade || ""), quantidade: noCampo(p.quantidade) })),
+  produtos: (ehDosInsumos(tipo) ? registro?.produtos || [] : []).map((/** @type {any} */ p) => ({ produto_id: String(p.produto_id || ""), produto_nome: String(p.produto_nome || ""), unidade: String(p.unidade || ""), quantidade: noCampo(p.quantidade) })),
 });
 
 /**
@@ -129,6 +137,7 @@ export const mudancasDaCorrecao = (antes, depois, campos, pessoas, tipo) => {
     } else if (c.tipo === "implemento") corpo.implemento_bem_id = novo || null;
     else if (c.tipo === "tipoManutencao") corpo.tipo_manutencao = novo || null;
     else corpo[c.campo] = novo.trim() ? (TEXTOS_EM_MAIUSCULAS.has(c.campo) ? novo.trim().toUpperCase() : novo.trim()) : null;
+    if (c.campo === "motivo" && corpo.motivo) corpo.motivo = motivoDeEnvio(tipo, corpo.motivo);
   }
   if (tipo === "dia") {
     if (depois.parou !== antes.parou) corpo.parou = depois.parou;
@@ -146,7 +155,7 @@ export const mudancasDaCorrecao = (antes, depois, campos, pessoas, tipo) => {
  * D-PROD-644 — CORRIGIR um registro do diário da máquina, SEM ESTORNO visível: o próprio registro muda (o estoque é
  * ajustado por dentro pelo servidor). Cada tipo corrige os seus campos (o dia: operador, leituras, área, parada; o
  * deslocamento: as horas e as leituras; a troca: o implemento e o motivo; o abastecimento: litros e leitura; a calda e
- * a carga: o volume e a quantidade de cada produto; a sobra e o destino: os litros), mais a data e a observação. O tipo
+ * a carga: o volume e a quantidade de cada produto; a sobra e o destino: os litros; o descarte e a perda, também o motivo), mais a data e a observação. O tipo
  * e a máquina do serviço não mudam. O ✓ grava só o que mudou.
  *
  * @param {{ registro: any, op: import("./regrasDoServico").OpcoesDoServico, cadastro: any, sub: string, hoje: string, enviando: boolean, erro: string|null,
@@ -157,7 +166,7 @@ export default function TelaCorrigirRegistro({ registro, op, cadastro, sub, hoje
   const medidor = textosDoMedidorDaMaquina(cadastro);
   const temMedidor = Boolean(cadastro?.medidor_tipo) || numeroDe(registro?.horimetro_inicial) !== null;
   const campos = camposDaCorrecao(tipo, medidor, temMedidor, registro);
-  const [original] = useState(() => formDaCorrecao(registro, campos));
+  const [original] = useState(() => formDaCorrecao(registro, campos, tipo));
   const [form, setForm] = useState(original);
   const [aviso, setAviso] = useState(/** @type {string|null} */ (null));
   const mudarCampo = (/** @type {string} */ campo, /** @type {string} */ valor) => setForm((f) => ({ ...f, campos: { ...f.campos, [campo]: valor } }));

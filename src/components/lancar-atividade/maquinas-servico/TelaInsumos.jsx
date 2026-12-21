@@ -6,7 +6,7 @@ import { textoDeLinha } from "@/components/cadastro/base1/B1Linhas";
 import { numeroBr } from "@/components/lancar-atividade/regrasDaTela";
 import { BotaoDeTexto, Dado, Embrulho } from "@/components/lancar-atividade/TelasDosItens";
 import { ResumoDoServico, TextoVazio } from "./pecas";
-import { litrosBr, numeroDe, ordemDoRegistro, saldoDoTanque } from "./regrasDoServico";
+import { litrosBr, numeroDe, ordemDoRegistro, saldoDoTanque, tipoDoRegistro } from "./regrasDoServico";
 import TelaReceita from "./TelaReceita";
 import TelaSobra from "./TelaSobra";
 import TelaDestinoDaSobra from "./TelaDestinoDaSobra";
@@ -45,7 +45,7 @@ export default function TelaInsumos({ item, servicoId, nomeDoServico, registros,
   const tanque = saldoDoTanque(implementoId, registros, escala);
   const sobraDesteServico = tanque.origemServicoId === String(servicoId);
 
-  const doTermo = registros.filter((r) => String(r.tipo) === termo).sort((a, b) => (ordemDoRegistro(a) < ordemDoRegistro(b) ? 1 : -1));
+  const doTermo = registros.filter((r) => tipoDoRegistro(r) === termo).sort((a, b) => (ordemDoRegistro(a) < ordemDoRegistro(b) ? 1 : -1));
   const destaMaquina = doTermo.filter((r) => String(r.maquina_servico_id) === String(item.id));
   const ultima = destaMaquina[0] || doTermo.find((r) => String(r.implemento_bem_id || "") === implementoId) || null;
   const deHoje = destaMaquina.filter((r) => String(r.data) === String(hoje));

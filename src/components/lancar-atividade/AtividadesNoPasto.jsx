@@ -51,6 +51,7 @@ import {
   novoOperationIdDoDiario,
   opcoesDoServico,
   saldoDoTanque,
+  tipoDoRegistro,
   useMaquinasDoServico,
 } from "@/components/lancar-atividade/maquinas-servico";
 import { DadoDoResumo, ResumoDoServico } from "@/components/lancar-atividade/maquinas-servico/pecas";
@@ -678,7 +679,7 @@ function ServicoEmAndamento({
       .sort((/** @type {any} */ x, /** @type {any} */ y) => (String(x.data) < String(y.data) ? 1 : -1));
   const subDaMaquina = `${atual.nome} · ${nome}`;
   const perdas = servico.diario
-    .filter((/** @type {any} */ r) => (r.tipo === "perda" || r.tipo === "descarte") && String(r.origem_servico_id || "") === servicoId)
+    .filter((/** @type {any} */ r) => (tipoDoRegistro(r) === "perda" || tipoDoRegistro(r) === "descarte") && String(r.origem_servico_id || "") === servicoId)
     .reduce((/** @type {number} */ s, /** @type {any} */ r) => s + (Number(String(r.litros || "").replace(",", ".")) || 0), 0);
   const p = /** @type {any} */ (painel);
   const maquina = (typeof painel === "object" && [...maquinas, ...saidas].find((/** @type {any} */ m) => String(m.id) === String(p.maquina))) || null;

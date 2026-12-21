@@ -21,6 +21,7 @@ const {
   MaquinasEmAndamento,
   saldoDoTanque,
   deslocamentoAberto,
+  tipoDoRegistro,
 } = await import("@/components/lancar-atividade/maquinas-servico");
 
 const OP = {
@@ -220,5 +221,23 @@ describe("máquinas do serviço — telas", () => {
     expect(saldoDoTanque("i2", registros, escala)).toEqual({ saldo: 50, origemServicoId: "s1" });
     expect(saldoDoTanque("", registros, escala)).toEqual({ saldo: 0, origemServicoId: null });
     expect(deslocamentoAberto([{ tipo: "deslocamento", hora_inicio: "07:00", hora_fim: "08:00" }])).toBeNull();
+  });
+
+  it("o diário como o servidor devolve (tipo insumos): o subtipo sai dos campos e o saldo do tanque é o mesmo", () => {
+    const escala = [{ id: "ms1", servico_id: "s1" }];
+    const nulos = { volume_l: null, destino_implemento_id: null, motivo: null, origem_servico_id: null, produtos: [] };
+    const registros = [
+      { ...nulos, id: "1", tipo: "insumos", maquina_servico_id: "ms1", implemento_bem_id: "i1", litros: "300.0000", data: "2026-12-01" },
+      { ...nulos, id: "2", tipo: "insumos", maquina_servico_id: "ms1", implemento_bem_id: "i1", litros: "100.0000", origem_servico_id: "s1", data: "2026-12-02" },
+      { ...nulos, id: "3", tipo: "insumos", maquina_servico_id: "ms1", implemento_bem_id: "i1", litros: "50.0000", origem_servico_id: "s1", destino_implemento_id: "i2", data: "2026-12-03" },
+      { ...nulos, id: "4", tipo: "insumos", maquina_servico_id: "ms1", implemento_bem_id: "i1", litros: "20.0000", origem_servico_id: "s1", motivo: "DESCARTE: VENCEU", data: "2026-12-04" },
+      { ...nulos, id: "5", tipo: "insumos", maquina_servico_id: "ms1", implemento_bem_id: "i1", litros: "30.0000", origem_servico_id: "s1", motivo: "VAZOU", data: "2026-12-05" },
+      { ...nulos, id: "6", tipo: "insumos", maquina_servico_id: "ms1", implemento_bem_id: "i1", volume_l: "2000.0000", produtos: [{ produto_id: "p1", quantidade: "1.5000", unidade: "L" }], data: "2026-12-06" },
+      { ...nulos, id: "7", tipo: "insumos", maquina_servico_id: "ms1", implemento_bem_id: "i1", produtos: [{ produto_id: "p2", quantidade: "40.0000", unidade: "KG" }], data: "2026-12-07" },
+    ];
+    expect(registros.map(tipoDoRegistro)).toEqual(["sobra", "uso_sobra", "transferencia", "descarte", "perda", "calda", "carga"]);
+    expect(saldoDoTanque("i1", registros, escala)).toEqual({ saldo: 100, origemServicoId: "s1" });
+    expect(saldoDoTanque("i2", registros, escala)).toEqual({ saldo: 50, origemServicoId: "s1" });
+    expect(tipoDoRegistro({ tipo: "abastecimento", produtos: [{ produto_id: "p9" }] })).toBe("abastecimento");
   });
 });

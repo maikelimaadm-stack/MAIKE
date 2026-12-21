@@ -31,5 +31,6 @@ export {
   areaFeita, // artefato: G0
   saldoDoTanque, // artefato: uZ
   deslocamentoAberto, // artefato: HN
+  tipoDoRegistro,
 } from "./regrasDoServico";
 export { novoOperationIdDoDiario } from "@/services/maquinasServicoService"; // artefato: `diario-${Date.now()}`

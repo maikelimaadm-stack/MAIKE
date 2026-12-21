@@ -139,13 +139,74 @@ describe("correção e exclusão do diário (sem estorno)", () => {
     expect(onGravar).toHaveBeenCalledWith({ horimetro_final: "1238.5", operador_id: "f2", operador_nome: "JOAO SOUZA" });
   });
 
-  it("a calda: corrige a quantidade de cada produto (vai a lista inteira)", () => {
+  /** Um registro `insumos` como o servidor devolve (comoDiarioPublico): todos os campos, nulos onde não há. */
+  const INSUMOS = { tipo: "insumos", data: "2027-06-28", operador_id: "f1", operador_nome: "ANA LIMA", implemento_bem_id: "i1", parou: false, observacao: null, volume_l: null, litros: null, destino_implemento_id: null, motivo: null, origem_servico_id: null, produtos: [] };
+  const corrigir = (/** @type {any} */ registro, /** @type {any} */ onGravar) =>
+    comCliente(<TelaCorrigirRegistro registro={registro} op={OP} cadastro={null} sub="" hoje={HOJE} enviando={false} erro={null} onGravar={onGravar} onVoltar={() => {}} />);
+
+  it("a calda (tipo insumos com volume): volume e a quantidade de cada produto (vai a lista inteira)", () => {
     const onGravar = vi.fn();
-    const calda = { id: "r2", tipo: "calda", data: "2027-06-28", volume_l: "2000.0000", produtos: [{ produto_id: "p1", produto_nome: "HERBICIDA", quantidade: "1.5000", unidade: "L" }, { produto_id: "p2", produto_nome: "ADJUVANTE", quantidade: "0.2000", unidade: "L" }] };
-    comCliente(<TelaCorrigirRegistro registro={calda} op={OP} cadastro={null} sub="" hoje={HOJE} enviando={false} erro={null} onGravar={onGravar} onVoltar={() => {}} />);
+    const calda = { ...INSUMOS, id: "r2", volume_l: "2000.0000", produtos: [{ produto_id: "p1", produto_nome: "HERBICIDA", local_estoque_id: "d1", quantidade: "1.5000", unidade: "L" }, { produto_id: "p2", produto_nome: "ADJUVANTE", local_estoque_id: "d1", quantidade: "0.2000", unidade: "L" }] };
+    corrigir(calda, onGravar);
+    expect(screen.getByTestId("atividade-tela-corrigir-registro").textContent).toMatch(/Corrigir: calda/);
+    expect(/** @type {HTMLInputElement} */ (screen.getByTestId("corrigir-volume_l")).value).toBe("2000");
     fireEvent.change(screen.getAllByTestId("corrigir-produto-quantidade")[1], { target: { value: "0,3" } });
     fireEvent.click(screen.getByRole("button", { name: "Gravar" }));
     expect(onGravar).toHaveBeenCalledWith({ produtos: [{ produto_id: "p1", quantidade: "1.5", unidade: "L" }, { produto_id: "p2", quantidade: "0.3", unidade: "L" }] });
+  });
+
+  it("a carga (insumos com produtos, sem volume): só os produtos", () => {
+    corrigir({ ...INSUMOS, id: "r3", produtos: [{ produto_id: "p1", produto_nome: "SEMENTE", local_estoque_id: "d1", quantidade: "40.0000", unidade: "KG" }] }, vi.fn());
+    expect(screen.getByTestId("atividade-tela-corrigir-registro").textContent).toMatch(/Corrigir: carga do implemento/);
+    expect(screen.queryByTestId("corrigir-volume_l")).toBeNull();
+    expect(screen.getAllByTestId("corrigir-produto-quantidade")).toHaveLength(1);
+  });
+
+  it("sobra, uso da sobra e calda passada (insumos com litros): corrigem os litros", () => {
+    const casos = [
+      [{ ...INSUMOS, id: "r4", litros: "35.0000" }, /Corrigir: sobra no tanque/],
+      [{ ...INSUMOS, id: "r5", litros: "35.0000", origem_servico_id: "s0" }, /Corrigir: uso da sobra/],
+      [{ ...INSUMOS, id: "r6", litros: "35.0000", origem_servico_id: "s0", destino_implemento_id: "i2" }, /Corrigir: calda passada/],
+    ];
+    for (const [registro, titulo] of casos) {
+      const onGravar = vi.fn();
+      corrigir(registro, onGravar);
+      expect(screen.getByTestId("atividade-tela-corrigir-registro").textContent).toMatch(/** @type {RegExp} */ (titulo));
+      expect(screen.queryByTestId("corrigir-produto-quantidade")).toBeNull();
+      fireEvent.change(screen.getByTestId("corrigir-litros"), { target: { value: "30" } });
+      fireEvent.click(screen.getByRole("button", { name: "Gravar" }));
+      expect(onGravar).toHaveBeenCalledWith({ litros: "30" });
+      cleanup();
+    }
+  });
+
+  it("descarte e perda (insumos com litros e motivo): litros e motivo; o descarte mantém a marca no motivo", () => {
+    const onDescarte = vi.fn();
+    corrigir({ ...INSUMOS, id: "r7", litros: "10.0000", origem_servico_id: "s0", motivo: "DESCARTE: SOBROU NO FIM" }, onDescarte);
+    expect(screen.getByTestId("atividade-tela-corrigir-registro").textContent).toMatch(/Corrigir: descarte de calda/);
+    expect(/** @type {HTMLInputElement} */ (screen.getByTestId("corrigir-motivo")).value).toBe("SOBROU NO FIM");
+    fireEvent.change(screen.getByTestId("corrigir-motivo"), { target: { value: "venceu" } });
+    fireEvent.click(screen.getByRole("button", { name: "Gravar" }));
+    expect(onDescarte).toHaveBeenCalledWith({ motivo: "DESCARTE: VENCEU" });
+    cleanup();
+    const onPerda = vi.fn();
+    corrigir({ ...INSUMOS, id: "r8", litros: "10.0000", origem_servico_id: "s0", motivo: "VAZOU" }, onPerda);
+    expect(screen.getByTestId("atividade-tela-corrigir-registro").textContent).toMatch(/Corrigir: perda de calda/);
+    fireEvent.change(screen.getByTestId("corrigir-litros"), { target: { value: "12" } });
+    fireEvent.change(screen.getByTestId("corrigir-motivo"), { target: { value: "furou" } });
+    fireEvent.click(screen.getByRole("button", { name: "Gravar" }));
+    expect(onPerda).toHaveBeenCalledWith({ litros: "12", motivo: "FUROU" });
+  });
+
+  it("o abastecimento: o combustível vem em produtos, mas a correção é pelos litros (sem o editor de produtos)", () => {
+    const onGravar = vi.fn();
+    const abastecimento = { ...INSUMOS, id: "r9", tipo: "abastecimento", implemento_bem_id: null, litros: "200.0000", leitura: "1250.0000", produtos: [{ produto_id: "p9", produto_nome: "DIESEL S10", local_estoque_id: "d1", quantidade: "200.0000", unidade: "L" }] };
+    corrigir(abastecimento, onGravar);
+    expect(screen.queryByTestId("corrigir-produto-quantidade")).toBeNull();
+    fireEvent.change(screen.getByTestId("corrigir-litros"), { target: { value: "180" } });
+    fireEvent.click(screen.getByRole("button", { name: "Gravar" }));
+    expect(onGravar).toHaveBeenCalledWith({ litros: "180" });
+    expect(onGravar.mock.calls[0][0]).not.toHaveProperty("produtos");
   });
 
   it("o registro lançado: 'Corrigir' e 'Excluir o registro' só com as permissões (quem chama passa as ações)", () => {

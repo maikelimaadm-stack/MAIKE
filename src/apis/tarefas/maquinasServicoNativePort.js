@@ -18,6 +18,7 @@
  * false`) e os decimais vão como TEXTO com ponto ("2.5"): número do JSON é recusado.
  */
 
+import { motivoDeEnvio, tipoDeEnvio } from '@/domain/atividades/tipoDoRegistroDaMaquina';
 import { nativeRequest } from '../_core/nativeHttpClient.js';
 
 const RESOURCE = 'MaquinaDoServico';
@@ -89,6 +90,9 @@ export const camposDosInsumos = (dados) => {
   return corpo;
 };
 
+/** O motivo do descarte vai com a marca (o servidor não distingue descarte de perda). @param {string} subtipo @param {Record<string, any>} corpo */
+const comMotivoDoSubtipo = (subtipo, corpo) => (corpo.motivo ? { ...corpo, motivo: motivoDeEnvio(subtipo, corpo.motivo) } : corpo);
+
 /**
  * Corpo do POST da máquina no serviço. O pasto é nulo no serviço "Sem áreas".
  * @param {Record<string, any>} dados
@@ -110,7 +114,8 @@ export const corpoDaMaquina = (dados) => ({
  */
 export const corpoDoDiario = (dados) => ({
   maquina_servico_id: String(dados?.maquina_servico_id ?? ''),
-  tipo: dados?.tipo || 'dia',
+  // A calda, a carga, a sobra, o uso, a passagem, o descarte e a perda gravam no tipo `insumos` do servidor.
+  tipo: tipoDeEnvio(dados?.tipo),
   hora_inicio: dados?.hora_inicio || null,
   hora_fim: dados?.hora_fim || null,
   data: String(dados?.data ?? ''),
@@ -125,7 +130,7 @@ export const corpoDoDiario = (dados) => ({
   parou: dados?.parou === true,
   motivo_parada: dados?.parou === true ? textoDeEnvio(dados?.motivo_parada) : null,
   observacao: textoDeEnvio(dados?.observacao),
-  ...camposDosInsumos(dados),
+  ...comMotivoDoSubtipo(String(dados?.tipo || ''), camposDosInsumos(dados)),
   // D-PROD-643: a pessoa confirmou a leitura acima do salto máximo do medidor.
   ...(dados?.confirmar_salto === true ? { confirmar_salto: true } : {}),
   operation_id: dados?.operation_id,
