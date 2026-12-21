@@ -13,7 +13,7 @@ import { atorDoTenant, ehAdminTenantAtivo, exigirAdminTenant } from '../../share
 import { carregarAutorizacao, acessoTotal, telaPermite } from '../../shared/auth/autorizacaoTela.js';
 import { buscarUsuarioAtivoPorLogin } from '../auth/authRepository.js';
 import { registrarEvento } from '../auditoria/auditService.js';
-import { exigirQueNaoSejaODonoDeOutro } from '../auth/senhaContaService.js';
+import { exigirQueNaoDesativeODono, exigirQueNaoSejaODonoDeOutro } from '../auth/senhaContaService.js';
 import { normalizarLoginDaPermissao } from '../../shared/auth/loginDaPermissao.js';
 import {
   usuarioLoginDuplicado,
@@ -258,6 +258,8 @@ export const atualizar = async (contexto, id, entrada) => {
     if (Object.prototype.hasOwnProperty.call(entrada, 'ativo')) {
       const ativo = Boolean(entrada.ativo);
       if (!ativo && id === auth.usuarioId) throw usuarioSelfDeactivate();
+      // D-PROD-646: o dono não é desativado por outra conta (a propriedade não muda de mãos sem ele).
+      if (!ativo) await exigirQueNaoDesativeODono(tx, auth, id);
       dados.ativo = ativo;
     }
 

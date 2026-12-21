@@ -18,7 +18,7 @@ import {
   Building2, Check, Loader2,
   CircleHelp, FileText, Hand, LifeBuoy, SunMoon, UserRound } from
 "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { contadorDeCopiasDoAparelho } from "@/lib/offline/copiasDoAparelho";
 
 import {
@@ -75,6 +75,7 @@ import { useFilaDeEnvio } from "@/hooks/useFilaDeEnvio";
 import { avisoDeSairComPendencias, pendentesAoSair } from "@/services/sairComPendencias";
 import { confirmar } from "@/lib/maikeConfirmar";
 import { notifyInfo } from "@/lib/maikeNotify";
+import { esquecerLeiturasDaEmpresa, planoDaTrocaDeEmpresa, avisoDeTrocaEmOutraAba } from "@/lib/empresa/trocarEmpresa";
 import ErroDaTela from "@/components/common/ErroDaTela";
 
 const PRIMARY_PAGE = "MapaGeral";
@@ -229,11 +230,17 @@ function LayoutShell({ children, currentPageName }) {
 
   useEffect(() => {
     const sync = () => setEmpresaSelecionada(lerEmpresaSelecionadaIdArmazenada(clienteId));
+    // D-PROD-646: a troca feita em outra aba muda esta também; avisa em vez de trocar calado.
+    const deOutraAba = (/** @type {StorageEvent} */ evento) => {
+      const aviso = avisoDeTrocaEmOutraAba(evento);
+      sync();
+      if (aviso) notifyInfo(aviso);
+    };
     window.addEventListener(EVENTO_EMPRESA_SELECIONADA, sync);
-    window.addEventListener('storage', sync);
+    window.addEventListener('storage', deOutraAba);
     return () => {
       window.removeEventListener(EVENTO_EMPRESA_SELECIONADA, sync);
-      window.removeEventListener('storage', sync);
+      window.removeEventListener('storage', deOutraAba);
     };
   }, [clienteId]);
 
@@ -290,13 +297,37 @@ function LayoutShell({ children, currentPageName }) {
     if (nova && nova !== empresaSelecionada) persistirEmpresaSelecionada(nova);
   }, [empresaSelecionada, empresas, empresasLidas, empresasBuscando, empresasDoServidor, empresasLoading, clienteId, persistirEmpresaSelecionada]);
 
-  const handleEmpresaChange = (empresaId) => {
-    if (empresaId === empresaSelecionada) return;
-    isChangingEmpresa.current = true;
-    persistirEmpresaSelecionada(empresaId);
-    queueMicrotask(() => {
-      isChangingEmpresa.current = false;
-    });
+  // D-PROD-646: a troca de empresa (fazenda) é uma só, venha de onde vier (título do celular, folha da conta, menu do
+  // avatar, menu lateral): confere o registro aberto, fecha o registro, troca, tira da memória as leituras da
+  // empresa anterior e avisa o que ficou na fila (os registros na fila seguem para a fazenda em que foram feitos).
+  const queryClient = useQueryClient();
+  const trocandoEmpresa = useRef(false);
+  const handleEmpresaChange = async (empresaId) => {
+    if (!empresaId || empresaId === empresaSelecionada || trocandoEmpresa.current) return;
+    trocandoEmpresa.current = true;
+    try {
+      const registro = shellMobile.record;
+      const plano = planoDaTrocaDeEmpresa({
+        registroAberto: Boolean(registro),
+        registroEmEdicao: Boolean(registro?.editing),
+        naoEnviados,
+      });
+      if (plano.confirmar) {
+        const ok = await confirmar(plano.confirmar);
+        if (!ok) return;
+      }
+      if (plano.fecharRegistro) registro?.onBack?.();
+      const anterior = empresaSelecionada;
+      isChangingEmpresa.current = true;
+      persistirEmpresaSelecionada(empresaId);
+      queueMicrotask(() => {
+        isChangingEmpresa.current = false;
+      });
+      esquecerLeiturasDaEmpresa(queryClient, anterior);
+      if (plano.aviso) notifyInfo(plano.aviso);
+    } finally {
+      trocandoEmpresa.current = false;
+    }
   };
 
   useEffect(() => {
@@ -1184,7 +1215,7 @@ function LayoutShell({ children, currentPageName }) {
         null}
       />
       <MobileSheet open={empresaSheetOpen && !empresaNoSistema} onClose={() => setEmpresaSheetOpen(false)} label="Trocar empresa" title="Trocar empresa">
-        <p className="mk-co__desc">A troca recarrega os registros da empresa escolhida e limpa a seleção atual.</p>
+        <p className="mk-co__desc">A troca fecha o registro aberto e mostra os registros da empresa escolhida. O que está na fila continua indo para a empresa em que foi feito.</p>
         <div className="mk-co__list">
           {empresas.map((empresa) => {
             const ativa = empresa.id === empresaSelecionada;

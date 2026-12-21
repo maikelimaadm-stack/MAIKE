@@ -36,6 +36,7 @@ import {
 } from "@/components/ui/dialog";
 import { COCHO_DESCOBERTO_SVG } from "@/assets/icones/cocho-descoberto";
 import { confirmarExclusao } from "@/lib/maikeConfirmar";
+import { useEmpresaAtiva } from "@/hooks/useEmpresaAtiva";
 
 /** Ações padrão com o ícone da biblioteca única (R17): Editar é o lápis de todo o sistema. */
 const IconeNovo = ICONE_DA_ACAO.novo.web;
@@ -87,7 +88,7 @@ const CORES_PADRAO = [
 ];
 
 export default function GerenciadorIcones() {
-  const empresaSelecionadaId = localStorage.getItem('empresa_selecionada_id');
+  const empresaSelecionadaId = useEmpresaAtiva();
   const [showDialog, setShowDialog] = useState(false);
   const [editingIcone, setEditingIcone] = useState(null);
   const [uploadingFile, setUploadingFile] = useState(false);

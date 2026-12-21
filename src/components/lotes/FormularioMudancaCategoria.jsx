@@ -9,6 +9,7 @@ import B1Select from "@/components/cadastro/base1/B1Select";
 import LancField from "@/components/cadastro/base1/LancField";
 import { notifyWarning } from "@/lib/maikeNotify";
 import { categoriaOficialDaCategoriaManejo, sexoOficial } from "@/domain/lotes/categoriaOficialDerivada";
+import { useEmpresaDoFormulario } from "@/hooks/useEmpresaDoFormulario";
 
 /** Campo flutuante Base1 (rótulo dentro) — D-PROD-88. */
 const FL = LancField;
@@ -57,7 +58,7 @@ export function conferirLinhasDaMudanca(marcados, linhas) {
  * cadastro) e a quantidade.
  */
 export default function FormularioMudancaCategoria({ lote, onSubmit, onCancel }) {
-  const empresaSelecionadaId = localStorage.getItem('empresa_selecionada_id');
+  const empresaSelecionadaId = useEmpresaDoFormulario();
   const { data: categoriasManejo = [] } = useQuery({
     queryKey: ['categorias-manejo-mudanca', empresaSelecionadaId],
     queryFn: () => listarCategoriasManejoDaEmpresa(empresaSelecionadaId),

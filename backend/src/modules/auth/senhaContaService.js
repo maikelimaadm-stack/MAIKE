@@ -57,6 +57,22 @@ const exigirSenhaNovaConfirmada = (entrada) => {
 };
 
 export const MENSAGEM_SO_DONO_SENHA_DO_DONO = 'Só o dono da organização muda a senha do dono.';
+export const MENSAGEM_DONO_NAO_DESATIVADO =
+  'O dono da organização não pode ser desativado por outra conta. Para sair, ele transfere a propriedade antes.';
+
+/**
+ * D-PROD-646 — outro administrador não desativa o dono. Sem esta barreira, com o dono inativo
+ * `obterDonoEfetivo` passava a propriedade sozinha ao próximo administrador ativo. 403 `CONTA_APENAS_DONO`.
+ * Chamar DENTRO da transação da mudança.
+ * @param {import('@prisma/client').Prisma.TransactionClient} tx
+ * @param {{clienteId: string, usuarioId: string}} auth
+ * @param {string} alvoId
+ */
+export const exigirQueNaoDesativeODono = async (tx, auth, alvoId) => {
+  if (alvoId === auth.usuarioId) return;
+  const dono = await obterDonoEfetivo(tx, auth.clienteId);
+  if (dono?.id === alvoId) throw new AppError('CONTA_APENAS_DONO', MENSAGEM_DONO_NAO_DESATIVADO);
+};
 
 /**
  * A conta alvo é o dono da organização e quem pede não é ele? Então 403

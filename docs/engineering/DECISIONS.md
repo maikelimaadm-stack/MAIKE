@@ -16037,4 +16037,15 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `manutencaoBem` (novo, 8), `diarioMaquina`, `maquinasServico`, `premerge-migrate` (B84 ajustado, B85a–c novos), `preflight-schema` e os testes de lista de migrações.
 - **Relatório:** [`MANUTENCAO-BEM-D644-REPORT.md`](./MANUTENCAO-BEM-D644-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-645 -->
+## D-PROD-646 — Troca de empresa segura e uma porta só para a empresa ativa (Sistema, etapa 1)
+
+**Data:** 2026-12-21 · **Tipo:** configuração (cliente e servidor), sem migração e sem visual · **Base:** D-PROD-350, D-PROD-534, D-PROD-539
+**Numeração:** as PRs #751 e #752, abertas em paralelo, usam a D-PROD-645; esta fica com a 646.
+
+- **Contexto:** a auditoria de organização do sistema (etapa 1 do plano de navegação, configurações e responsividade) achou três riscos: (a) a troca de empresa só gravava a escolha, sem fechar o registro aberto nem conferir alterações; o aviso da folha prometia "limpar a seleção"; (b) onze pontos liam `empresa_selecionada_id` direto do aparelho, sem conferir a organização e sem acompanhar a troca, quatro deles em formulários que gravam; (c) outro administrador conseguia desativar o dono, e `obterDonoEfetivo` passava a propriedade sozinha ao próximo administrador ativo. Relatório: [`MAIKE-SISTEMA-01-CONTEXTO-SEGURO-D646-REPORT.md`](./MAIKE-SISTEMA-01-CONTEXTO-SEGURO-D646-REPORT.md).
+- **Decisão:** (1) a troca é uma só (`src/lib/empresa/trocarEmpresa.js`), venha do título do celular, da folha da conta, do menu do avatar ou do menu lateral: registro em edição pergunta "Trocar e descartar"; registro aberto fecha; leituras paradas com a empresa anterior na chave saem da memória; com fila, avisa que os registros seguem para a empresa em que foram feitos (a fila não muda: cada item guarda a sua `empresa_id`); a troca feita em outra aba avisa em vez de trocar calada. (2) `src/lib/empresa/empresaSelecionada.js` é a única porta da chave, sempre conferindo a organização; históricos e detalhes usam `useEmpresaAtiva`, formulários que gravam usam `useEmpresaDoFormulario` (a empresa de quando abriram), e os auxiliares sem React (`hojeDaFazenda`, fila offline) leem pela porta com a organização da sessão. (3) `PATCH /usuarios/:id` com `ativo: false` no dono, pedido por outra conta, responde 403 `CONTA_APENAS_DONO` (mesma barreira da senha do dono). (4) Comentário do motor de sincronização corrigido (a fila é da organização, D-PROD-350); frase contraditória de Configurações Gerais removida; referência do fuso corrigida para D-PROD-122.
+- **R16:** nenhuma peça nova; a pergunta usa `confirmar` (caixa do sistema no iPhone). Vale no site e no Android sem build; no app do iPhone entra com o próximo pacote web.
+- **Reversão:** reverter o commit (nada gravado em produção).
+- **Testes:** smoke `contextoSeguroD646` (novo, 11); backend `senhaUsuariosD534` (DN-02b novo).
+
+<!-- Próxima decisão: D-PROD-647 -->

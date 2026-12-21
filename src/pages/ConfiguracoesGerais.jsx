@@ -207,7 +207,6 @@ export default function ConfiguracoesGerais() {
             </div>
           </div>
         </div>
-        <p className="mk-fm__explica">Configure ícones para áreas com múltiplas categorias</p>
       </section>
       </div>
     </CadastroWorkspace>
