@@ -16070,6 +16070,7 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Correção e exclusão do diário sem estorno:** "Corrigir" e "Excluir o registro" no dia lançado, com a confirmação do salto do medidor.
 - **Aba Atividades do mapa:** grupo "Filtros de atividades", cartão de resumo igual ao das outras abas, "Atividades da fazenda", legenda "Mais de 90 dias ou sem registro", "+" da aba só com "Lançar atividade" e a régua na pilha da direita no celular (só nesta aba até a V1 das outras).
 - **R16:** só peças existentes e as pontes de `src/lib/nativo/*` (menu suspenso, lista de escolha, chave, data, diálogo); sem peça nova do iPhone. Aparece no site e no Android sem build; no iPhone, com build novo.
+- **Insumos da máquina (correção da revisão):** calda, carga, sobra, uso da sobra, transferência, descarte e perda gravam no tipo `insumos` do servidor (antes a tela mandava o nome da ação e o servidor recusava); a tela deduz qual é pelos campos (`src/domain/atividades/tipoDoRegistroDaMaquina.js`). Descarte e perda gravam os mesmos campos, então o descarte grava o motivo com "DESCARTE: " na frente (as telas mostram sem a marca); sem migração. A correção de abastecimento não oferece mais a quantidade do combustível (o servidor só aceita produtos em insumos).
 - Relatórios: `docs/engineering/MAQUINA-HISTORICO-MANUTENCAO-VISUAL-REPORT.md` e `docs/engineering/MAPA-ATIVIDADES-VISUAL-D647-REPORT.md`.
 
 <!-- Próxima decisão: D-PROD-648 -->
