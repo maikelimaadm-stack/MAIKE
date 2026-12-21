@@ -41,7 +41,8 @@ import {
   DialogTitle } from
 "@/components/ui/dialog";
 
-import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
+import MobileSheet, { useCelular, useMediaQuery } from "@/components/common/MobileSheet";
+import { CONSULTAS_DE_TELA } from "@/lib/tela/faixas";
 import MobileModulesView from "@/components/navigation/MobileModulesView";
 import { ICONE_DA_ABA, iconeDaAcao, sfDaAcao } from "@/lib/icones/iconesDoSistema";
 import NavegacaoLateral from "@/components/navigation/NavegacaoLateral";
@@ -128,6 +129,12 @@ function LayoutShell({ children, currentPageName }) {
   const [user, setUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  // D-PROD-654: a casca de computador começa em 768 px (a mesma régua do `md`). Ao girar o tablet ou alargar a janela
+  // com os Módulos do celular abertos, eles fecham (antes podiam ficar por cima do conteúdo até 1023 px).
+  const cascaDeComputador = useMediaQuery(CONSULTAS_DE_TELA.daCascaDeComputador);
+  useEffect(() => {
+    if (cascaDeComputador) setMobileMenuOpen(false);
+  }, [cascaDeComputador]);
   const [mobileModuloId, setMobileModuloId] = useState(null);
   const [empresaSheetOpen, setEmpresaSheetOpen] = useState(false);
   const shellMobile = useMobileShellState();
@@ -696,7 +703,8 @@ function LayoutShell({ children, currentPageName }) {
   // D-PROD-427: o voltar do Android, sem janela aberta, faz o mesmo ‹ do cabeçalho (registro → lista, tela → módulo).
   // No Mapa Geral não há para onde voltar: o app vai para o fundo.
   useVoltar(() => {
-    if (!mobileBack) return false;
+    // D-PROD-654: no tablet e no computador a casca é a de computador; o voltar do Android anda no histórico.
+    if (!mobileBack || cascaDeComputador) return false;
     mobileBack.run();
     return true;
   });

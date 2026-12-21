@@ -103,7 +103,7 @@ export default function MobileModulesView({ menuItems, moduloId, onModulo, modul
   };
 
   return (
-    <div ref={raizRef} className="mk-mods lg:hidden" role="dialog" aria-label="Módulos">
+    <div ref={raizRef} className="mk-mods md:hidden" role="dialog" aria-label="Módulos">
       <div className="mk-mods__inner">
         <div className="mk-pill" role="search">
           <span className="mk-pill__icon" aria-hidden>
