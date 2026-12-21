@@ -19,6 +19,7 @@ tenant(nome) AS (
     'registro_global',
     -- D-PROD-608: as máquinas do serviço saem antes do apontamento, do movimento, do bem, do parceiro, do produto, do
     -- depósito e da Empresa, que elas referenciam (RESTRICT); filhas antes das mães (produto do diário, diário, máquina).
+    'ManutencaoBemItem','ManutencaoBem','PlanoManutencaoBem',
     'DiarioMaquinaProduto','DiarioMaquina','MaquinaServico','ServicoConcluido',
     -- D-PROD-623: a conversa do assistente sai primeiro; referencia só o Cliente
     'ConversaAssistente',
