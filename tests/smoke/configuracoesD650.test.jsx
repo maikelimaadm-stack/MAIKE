@@ -29,7 +29,7 @@ describe("D-PROD-650 registro das categorias", () => {
   it("ids estáveis e únicos", () => {
     const ids = CATEGORIAS_DE_CONFIGURACAO.map((c) => c.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids).toEqual(["conta", "aparencia", "sincronizacao", "fazenda", "ajuda"]);
+    expect(ids).toEqual(["conta", "aparencia", "sincronizacao", "fazenda", "administracao", "ajuda"]);
   });
 
   it("Fazenda só para administrador", () => {
@@ -106,5 +106,19 @@ describe("D-PROD-650 tela Configurações", () => {
     expect(JSON.parse(readFileSync("config/mapa-manejo-scope.json", "utf8")).allowedPages).toContain("Configuracoes");
     expect(readFileSync("src/pages.config.js", "utf8")).toContain('"Configuracoes": Configuracoes');
     expect(readFileSync("src/Layout.jsx", "utf8")).toContain('navigate(createPageUrl("Configuracoes"))');
+  });
+});
+
+describe("D-PROD-652 administração na central", () => {
+  it("Administração só para administrador, com Usuários e Permissões", () => {
+    expect(categoriasVisiveis(ctx(false)).map((c) => c.categoria.id)).not.toContain("administracao");
+    const adm = categoriasVisiveis(ctx(true)).find((c) => c.categoria.id === "administracao");
+    expect(adm?.linhas.map((l) => l.destino)).toEqual(["Usuarios", "Permissoes"]);
+  });
+
+  it("Empresa: só o administrador recebe o botão de salvar o fuso", () => {
+    const empresa = readFileSync("src/pages/Empresa.jsx", "utf8");
+    expect(empresa).toContain("onSalvarFuso={podeTrocarFuso ? salvarFuso : undefined}");
+    expect(empresa).toContain("const podeTrocarFuso = ehAdministrador(usuarioAtual);");
   });
 });

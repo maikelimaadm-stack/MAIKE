@@ -58,6 +58,18 @@ export const CATEGORIAS_DE_CONFIGURACAO = Object.freeze([
     ],
   },
   {
+    // D-PROD-652: a administração da organização num acesso só, com as telas que já existem.
+    id: "administracao",
+    rotulo: "Administração",
+    acao: "administracao",
+    descricao: "Quem entra no sistema e o que cada um pode fazer. Valem para todas as empresas da organização.",
+    soAdministrador: true,
+    linhas: () => [
+      { id: "usuarios", titulo: "Usuários", sub: "Contas de acesso, ativar e desativar, redefinir senha", tipo: "ir", destino: "Usuarios" },
+      { id: "permissoes", titulo: "Permissões", sub: "O que cada usuário vê e faz, tela por tela", tipo: "ir", destino: "Permissoes" },
+    ],
+  },
+  {
     id: "ajuda",
     rotulo: "Ajuda e suporte",
     acao: "ajuda",
