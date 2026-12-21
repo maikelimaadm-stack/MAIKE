@@ -1,4 +1,4 @@
-# Estoque × Financeiro — etapa 03 (D-PROD-652)
+# Estoque × Financeiro — etapa 03 (D-PROD-653)
 
 ## O que muda
 - Desconto e acréscimo por item, em valor ou percentual (Financeiro e entrada do Estoque).

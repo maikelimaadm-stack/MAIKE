@@ -16120,13 +16120,24 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit.
 - **Testes:** smoke `contratosAparenciaD651` (novo, 6); `temaDesignSystemD462` sem mudança.
 
-## D-PROD-652 — Estoque × Financeiro, etapa 03: desconto, acréscimo e despesas de aquisição com a mesma conta nas duas portas
+## D-PROD-652 — Administração na central de configurações e fuso só para o administrador (Sistema, etapa 5)
+
+**Data:** 2026-12-21 · **Tipo:** configuração (cliente), sem migração e sem CSS · **Base:** D-PROD-122, D-PROD-650, D-PROD-71
+
+- **Contexto:** a administração ficava só no módulo Administração do menu; na tela Empresa, quem não é administrador via o botão de salvar o fuso e recebia 403. Relatório: [`MAIKE-SISTEMA-05-ADMINISTRACAO-D652-REPORT.md`](./MAIKE-SISTEMA-05-ADMINISTRACAO-D652-REPORT.md).
+- **Decisão:** (1) a tela Configurações ganha a categoria **Administração** (só administrador), com Usuários e Permissões, ao lado da Fazenda (Configurações Gerais, cadastro e fuso); o módulo Administração do menu continua igual; (2) na tela Empresa, o botão de salvar o fuso só funciona para o administrador (os demais o veem desligado), seguindo a mesma regra do servidor.
+- **Fora:** promover ou rebaixar administrador pela tela (reabre a D-PROD-71, decisão do proprietário) e restringir usuário por empresa (mexe em todas as rotas).
+- **R16:** nenhuma peça nova; sem build do iOS.
+- **Reversão:** reverter o commit.
+- **Testes:** `configuracoesD650` (2 novos).
+
+## D-PROD-653 — Estoque × Financeiro, etapa 03: desconto, acréscimo e despesas de aquisição com a mesma conta nas duas portas
 
 **Data:** 2026-12-21 · **Tipo:** configuração (servidor e cálculo do cliente), com 2 migrations EXPAND e sem visual novo · **Base:** D-PROD-645, D-PROD-552, D-PROD-567
 
-**Numeração:** nasceu D-PROD-646; a `main` deu da D-PROD-646 à D-PROD-651 a outras PRs (#751, #753 a #757) e passou a indicar `Próxima decisão: D-PROD-652`, que é esta. O marcador passa a D-PROD-653. O número não está nos `migration.sql`, então os checksums não mudam.
+**Numeração:** nasceu D-PROD-646; a `main` deu da D-PROD-646 à D-PROD-652 a outras PRs (#751, #753 a #758) e passou a indicar `Próxima decisão: D-PROD-653`, que é esta. O marcador passa a D-PROD-654. O número não está nos `migration.sql`, então os checksums não mudam.
 
-- **Contexto:** etapa 03 do plano da auditoria MAIKE-ESTOQUE-FINANCEIRO-01. Relatório: [`ESTOQUE-FINANCEIRO-03-D652-REPORT.md`](./ESTOQUE-FINANCEIRO-03-D652-REPORT.md).
+- **Contexto:** etapa 03 do plano da auditoria MAIKE-ESTOQUE-FINANCEIRO-01. Relatório: [`ESTOQUE-FINANCEIRO-03-D653-REPORT.md`](./ESTOQUE-FINANCEIRO-03-D653-REPORT.md).
 - **Decisão:** (1) cada item aceita desconto e acréscimo em valor ou em percentual, no Financeiro e na entrada do Estoque; (2) o documento aceita desconto e acréscimo gerais em valor ou percentual, rateados só entre as mercadorias (serviços e despesas ficam fora); (3) o Financeiro passa a ter despesas de aquisição (frete, seguro, outras), cobradas no próprio documento ou fora dele (outro fornecedor), rateadas por valor ou por quantidade e somadas ao custo; (4) a mesma função pura calcula no servidor e na prévia da tela, com os vetores compartilhados; (5) resumo de valores padronizado na resposta.
 - **Escolhas desta etapa:** nada de CHECK nem NOT NULL em tabela antiga (só colunas anuláveis; o servidor valida); ajuste em entrada de implantação é recusado (400); edição por substituição sem os gerais enviados fica sem gerais; despesa cobrada fora do documento muda o custo e a retificação vira substituição.
 - **Migrations (EXPAND, aplicadas em produção em 2026-12-21 com o GO do proprietário, antes do merge; 121/0, 132 tabelas):** `20270104100000_financeiro_valores_aquisicao` (16 colunas anuláveis e a tabela `OperacaoFinanceiraDespesa`, com RLS) e `20270104110000_estoque_entrada_ajustes` (6 colunas anuláveis em `EntradaEstoque` e 6 em `EntradaEstoqueItem`). Aplicar em produção só com o GO escrito do proprietário, antes do merge: sem elas a leitura das entradas falha.
@@ -16135,4 +16146,4 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o merge; as colunas novas e a tabela ficam vazias e são ignoradas pelo código antigo.
 - **Testes:** `financeiroValoresAquisicao`, `estoqueEntradaAjustes`, `gestaoP3*`, smoke completo (7192), deploy (`premerge-migrate` 338, preflight, migrations), testes de lista de migrations, `typecheck:backend`.
 
-<!-- Próxima decisão: D-PROD-653 -->
+<!-- Próxima decisão: D-PROD-654 -->

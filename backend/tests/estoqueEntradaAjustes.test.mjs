@@ -1,5 +1,5 @@
 /**
- * D-PROD-652 (Estoque × Financeiro, etapa 03) — desconto e acréscimo na entrada do Estoque, com as mesmas regras da
+ * D-PROD-653 (Estoque × Financeiro, etapa 03) — desconto e acréscimo na entrada do Estoque, com as mesmas regras da
  * compra na Central: por linha (valor ou percentual sobre o bruto) e gerais (valor ou percentual sobre a soma dos
  * subtotais, rateados pelo subtotal). O custo da camada é (líquido + despesas) ÷ quantidade de estoque, com 8 casas; no
  * rateio das despesas por valor pesa o líquido. PostgreSQL real, HTTP autenticado; no fim de cada cenário, o replay do
@@ -16,7 +16,7 @@ import { auditarReplayDoProduto } from '../src/modules/estoqueRecalculo/estoqueR
 import { emLeituraSomente } from '../src/modules/estoqueRecalculo/estoqueRecalculoLeitor.js';
 import { calcularAjustes, fingerprintDaCriacao, normalizarCriacao } from '../src/modules/estoqueEntradas/entradaEstoqueRegras.js';
 
-describe('D-PROD-652 — regras puras dos ajustes', () => {
+describe('D-PROD-653 — regras puras dos ajustes', () => {
   const t4 = (x) => x.toFixed(4);
   test('desconto da linha em percentual sobre o bruto; geral em valor rateado pelo subtotal', () => {
     const r = calcularAjustes(
@@ -148,7 +148,7 @@ const fechar = async (x, doc, produtos) => {
   await reconciliacaoLimpa(x);
 };
 
-describe('D-PROD-652 — desconto e acréscimo na entrada', () => {
+describe('D-PROD-653 — desconto e acréscimo na entrada', () => {
   test('100 kg a 20,00 com 10% de desconto na linha: camada 18,00000000 e movimento 1.800; replay de operation_id', async () => {
     const x = await montar();
     const corpo = corpoEntrada(x, [linha(x, x.sal, '100', '20', { desconto: PCT('10') })]);

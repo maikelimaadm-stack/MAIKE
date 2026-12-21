@@ -6,14 +6,14 @@
  * autoridade: aqui ela serve ao formulário (apontar a linha antes de salvar) e
  * ao backend falso dos testes.
  *
- *  0. D-PROD-652 (etapa 03): desconto e acréscimo DA LINHA (`desconto`/`acrescimo` do item: VALOR, ou PERCENTUAL
+ *  0. D-PROD-653 (etapa 03): desconto e acréscimo DA LINHA (`desconto`/`acrescimo` do item: VALOR, ou PERCENTUAL
  *     do bruto s_i, HALF_UP na moeda) → subtotal da linha (≤ 0 → `item_liquido_nao_positivo`, field `desconto`).
  *  1. Desconto D e acréscimo A GERAIS (valor, ou `desconto_percentual`/`acrescimo_percentual` da soma dos subtotais
  *     elegíveis) são rateados SEPARADAMENTE só entre as ELEGÍVEIS — as mercadorias; sem mercadoria, todas
- *     (D-PROD-652; antes TODAS as linhas, serviços inclusive) —, proporcionais ao subtotal, pelo método dos maiores
+ *     (D-PROD-653; antes TODAS as linhas, serviços inclusive) —, proporcionais ao subtotal, pelo método dos maiores
  *     restos (empate de resto → menor ordem).
  *  2. líquido do produto = subtotal − d_i + a_i (≤ 0 → `item_liquido_nao_positivo`).
- *  2b. D-PROD-652: despesas de aquisição (`despesas`: valor, critério VALOR ou QUANTIDADE, cobrança NESTE_DOCUMENTO
+ *  2b. D-PROD-653: despesas de aquisição (`despesas`: valor, critério VALOR ou QUANTIDADE, cobrança NESTE_DOCUMENTO
  *     ou FORA_DO_DOCUMENTO) rateadas entre as MERCADORIAS pelos maiores restos — por VALOR pesa o líquido do produto;
  *     por QUANTIDADE, a quantidade de estoque, só entre unidades iguais (`unidade_estoque` do item; senão
  *     `criterio_quantidade_unidades_diferentes`). As do documento somam no líquido (e nos títulos); as de fora, só

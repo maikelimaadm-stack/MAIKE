@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo, useRef } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ehAdministrador, getCurrentUser } from "@/services/sessionService";
 import { toast } from "sonner";
 import CadastroBase1Screen from "@/components/cadastro/base1/CadastroBase1Screen";
 import FormularioEmpresa, { FORMULARIO_EMPRESA_ID } from "@/components/empresa/FormularioEmpresa";
@@ -159,6 +160,15 @@ export default function Empresa() {
     },
   });
 
+  // D-PROD-652: só o administrador da fazenda troca o fuso (o servidor responde 403 aos demais); para quem não é,
+  // o botão fica desligado em vez de responder com erro.
+  const { data: usuarioAtual = null } = useQuery({
+    queryKey: ["empresa-usuario-atual"],
+    queryFn: () => getCurrentUser(),
+    staleTime: 5 * 60 * 1000,
+  });
+  const podeTrocarFuso = ehAdministrador(usuarioAtual);
+
   // D-PROD-122: fuso da fazenda por rota própria (administrador, auditada, online).
   const salvarFuso = useCallback(
     async (/** @type {{fuso_horario: string, motivo?: string}} */ dados) => {
@@ -271,7 +281,7 @@ export default function Empresa() {
           isEditing={!!editingRecord?.id}
           onSubmit={controller.handleSubmit}
           onCancel={controller.cancelForm}
-          onSalvarFuso={salvarFuso}
+          onSalvarFuso={podeTrocarFuso ? salvarFuso : undefined}
         />
       }
       listSlot={

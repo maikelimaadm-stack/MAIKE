@@ -22,7 +22,7 @@
  *  L5. idempotência, falha forçada (gatilho) com rollback total, concorrência;
  *  L6. CHECKs novos recusam INSERT/UPDATE direto incoerente.
  *
- * D-PROD-652 (etapa 03): o geral passa a ser rateado só entre as MERCADORIAS (o vetor com serviço mudou) e os vetores
+ * D-PROD-653 (etapa 03): o geral passa a ser rateado só entre as MERCADORIAS (o vetor com serviço mudou) e os vetores
  * ganham, opcionais, ajustes da linha, geral em percentual e despesas de aquisição; a compra leva ao lote e ao
  * movimento o `custo_total` (líquido + despesas de fora) quando o vetor o traz.
  */
@@ -100,7 +100,7 @@ const documentoDoVetor = async (s, e, caso) => {
     itens,
     valor_desconto: caso.valor_desconto,
     valor_acrescimo: caso.valor_acrescimo,
-    // D-PROD-652: os campos novos só quando o vetor os traz (sem eles o corpo é o de antes).
+    // D-PROD-653: os campos novos só quando o vetor os traz (sem eles o corpo é o de antes).
     ...(caso.desconto_percentual ? { desconto_percentual: caso.desconto_percentual } : {}),
     ...(caso.acrescimo_percentual ? { acrescimo_percentual: caso.acrescimo_percentual } : {}),
     ...(caso.despesas ? { despesas: caso.despesas } : {}),
@@ -175,7 +175,7 @@ describe('L1 — vetores compartilhados (rascunho, prévia, confirmação, lote 
       assert.deepEqual(linhas(confirmado.itens), linhas(esp.itens), 'confirmado (detalhe; custo do lote)');
       const soma = esp.itens.reduce((t, i) => t.plus(D(i.valor_liquido)), D(0));
       assert.equal(soma.toFixed(caso.casas), esp.valor_total, 'Σ líquido = total do documento');
-      // D-PROD-652: os campos novos do vetor (quando vêm) no rascunho e no confirmado, e o resumo dos valores.
+      // D-PROD-653: os campos novos do vetor (quando vêm) no rascunho e no confirmado, e o resumo dos valores.
       const NOVOS = ['valor_desconto_item', 'valor_acrescimo_item', 'valor_despesas_documento', 'valor_despesas_externas', 'custo_total'];
       for (const [k, e2] of esp.itens.entries()) {
         for (const campo of NOVOS.filter((c) => c in e2)) {
