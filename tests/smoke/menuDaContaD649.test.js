@@ -16,8 +16,8 @@ const base = {
 };
 
 describe("D-PROD-649 descritor do menu da conta", () => {
-  it("grupos na ordem: perfil, empresa, Sistema, Ajuda, Sair", () => {
-    expect(montarMenuDaConta(base).map((g) => g.id)).toEqual(["grupo-perfil", "grupo-empresa", "grupo-sistema", "grupo-ajuda", "grupo-sair"]);
+  it("grupos na ordem: perfil, Configurações, empresa, Sistema, Ajuda, Sair", () => {
+    expect(montarMenuDaConta(base).map((g) => g.id)).toEqual(["grupo-perfil", "grupo-configuracoes", "grupo-empresa", "grupo-sistema", "grupo-ajuda", "grupo-sair"]);
   });
 
   it("sem empresa, sem o grupo da empresa", () => {
@@ -25,8 +25,9 @@ describe("D-PROD-649 descritor do menu da conta", () => {
   });
 
   it("perfil com inicial e e-mail; empresa com ✓ na atual; tema com o rótulo da escolha", () => {
-    const [perfil, empresa, sistema] = montarMenuDaConta(base);
+    const [perfil, , empresa, sistema] = montarMenuDaConta(base);
     expect(perfil.filhos?.[0]).toMatchObject({ id: "minha-conta", titulo: "Smoke Teste", avatar: "S", email: "smoke@fazenda" });
+    expect(perfil.filhos).toHaveLength(1);
     expect(empresa.filhos?.[0].suspenso).toMatchObject({ tipo: "marcar", marcado: "empresa:e1" });
     const tema = sistema.filhos?.find((f) => f.id === "tema");
     expect(tema?.valor).toBe("Sistema");
@@ -34,7 +35,7 @@ describe("D-PROD-649 descritor do menu da conta", () => {
   });
 
   it("a sincronização mostra quantos aguardam envio", () => {
-    const sistema = montarMenuDaConta({ ...base, naoEnviados: 3 })[2];
+    const sistema = montarMenuDaConta({ ...base, naoEnviados: 3 })[3];
     expect(sistema.filhos?.find((f) => f.id === "sincronizacao")?.valor).toBe("3 aguardando envio");
   });
 
@@ -46,6 +47,7 @@ describe("D-PROD-649 descritor do menu da conta", () => {
 
   it("cada escolha tem uma ação", () => {
     expect(acaoDaEscolha("minha-conta")).toEqual({ tipo: "minha-conta" });
+    expect(acaoDaEscolha("central-de-configuracoes")).toEqual({ tipo: "configuracoes" });
     expect(acaoDaEscolha("tema:escuro")).toEqual({ tipo: "tema", valor: "escuro" });
     expect(acaoDaEscolha("empresa:e2")).toEqual({ tipo: "empresa", valor: "e2" });
     expect(acaoDaEscolha("legal:termos")).toEqual({ tipo: "pagina", valor: "termos" });

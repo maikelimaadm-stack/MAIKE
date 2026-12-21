@@ -1,0 +1,120 @@
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useLocation, useNavigate } from "react-router-dom";
+import { Check, ChevronRight } from "lucide-react";
+import CadastroWorkspace from "@/components/cadastro/CadastroWorkspace";
+import { abrirDadosOffline } from "@/components/offline/DadosOffline";
+import { useFilaDeEnvio } from "@/hooks/useFilaDeEnvio";
+import { EVENTO_APP_ATUALIZADO, versaoDoApp } from "@/lib/app/atualizacaoAutomatica";
+import { rotuloDaVersao } from "@/lib/conta/menuDaConta";
+import { categoriaPedida, categoriasVisiveis } from "@/lib/configuracoes/categorias";
+import { iconeDaAcao } from "@/lib/icones/iconesDoSistema";
+import { abrirPaginaPublica } from "@/lib/nativo/abrirPaginaPublica";
+import { useTema } from "@/lib/tema";
+import { ehAdministrador, getCurrentUser } from "@/services/sessionService";
+import { createPageUrl } from "@/utils";
+
+/**
+ * D-PROD-650 — Configurações (Sistema, etapa 3): um lugar só para os ajustes que já existem, em categorias
+ * (`src/lib/configuracoes/categorias.js`). Nada é recriado: as linhas levam à Minha conta, à Sincronização, às
+ * Configurações Gerais, ao cadastro da Empresa e às páginas públicas; o tema troca aqui mesmo, como no menu da conta.
+ * `?categoria=<id>` abre a tela já na categoria. Mesma lista em grupos (`mk-fm`) de Minha conta e Configurações
+ * Gerais, no computador, no celular e no app (R14/R15/R16, sem peça nova).
+ */
+export default function Configuracoes() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const tema = useTema();
+  const fila = useFilaDeEnvio();
+  const naoEnviados = (fila?.aguardando ?? 0) + (fila?.atencao ?? 0);
+
+  const { data: usuario = null } = useQuery({
+    queryKey: ["configuracoes-user"],
+    queryFn: () => getCurrentUser(),
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const [versao, setVersao] = useState(/** @type {string|null} */ (null));
+  useEffect(() => {
+    let vivo = true;
+    const ler = () => { versaoDoApp().then((v) => { if (vivo) setVersao(rotuloDaVersao(v)); }).catch(() => {}); };
+    ler();
+    window.addEventListener(EVENTO_APP_ATUALIZADO, ler);
+    return () => { vivo = false; window.removeEventListener(EVENTO_APP_ATUALIZADO, ler); };
+  }, []);
+
+  const visiveis = useMemo(
+    () => categoriasVisiveis({ administrador: ehAdministrador(usuario), temaPreferencia: tema.preferencia, naoEnviados, versao }),
+    [usuario, tema.preferencia, naoEnviados, versao],
+  );
+
+  const pedida = categoriaPedida(new URLSearchParams(location.search).get("categoria"), visiveis);
+  const raiz = useRef(/** @type {HTMLDivElement|null} */ (null));
+  useEffect(() => {
+    if (!pedida || !raiz.current) return;
+    const secao = raiz.current.querySelector(`[data-categoria="${pedida}"]`);
+    if (secao && typeof secao.scrollIntoView === "function") secao.scrollIntoView({ block: "start" });
+  }, [pedida]);
+
+  /** @param {import("@/lib/configuracoes/categorias").LinhaDeConfiguracao} linha */
+  const tocar = (linha) => {
+    if (linha.tipo === "ir" && linha.destino) navigate(createPageUrl(linha.destino));
+    else if (linha.tipo === "pagina" && linha.destino) void abrirPaginaPublica(linha.destino);
+    else if (linha.tipo === "acao" && linha.id === "sincronizacao") abrirDadosOffline();
+    else if (linha.tipo === "acao" && linha.id.startsWith("tema:")) tema.trocar(linha.id.slice(5));
+  };
+
+  return (
+    <CadastroWorkspace mode="list" title="Configurações" subtitle="Conta, aparência, sincronização, fazenda e ajuda.">
+      <div ref={raiz} className="mk-fm mx-auto h-full w-full max-w-2xl overflow-y-auto" data-testid="configuracoes">
+        {visiveis.map(({ categoria, linhas }) => {
+          const Icone = iconeDaAcao(/** @type {any} */ (categoria.acao));
+          const ehTema = categoria.id === "aparencia";
+          return (
+            <section
+              key={categoria.id}
+              className="mk-fm__secao"
+              aria-label={categoria.rotulo}
+              data-categoria={categoria.id}
+              data-testid={`configuracoes-${categoria.id}`}>
+              <div className="mk-fm__titulo">{categoria.rotulo}</div>
+              <div className="mk-fm__grupo" role={ehTema ? "radiogroup" : undefined} aria-label={ehTema ? "Tema" : undefined}>
+                {linhas.map((linha) => {
+                  const soInforma = linha.tipo === "info";
+                  const conteudo = (
+                    <>
+                      <span className="mk-fm__icone" aria-hidden="true">{Icone ? <Icone /> : null}</span>
+                      <span className="mk-fm__textos">
+                        <span className="mk-fm__nome">{linha.titulo}</span>
+                        {linha.sub ? <span className="mk-fm__sub">{linha.sub}</span> : null}
+                      </span>
+                      {ehTema && linha.marcado ? <Check aria-hidden="true" /> : null}
+                      {linha.tipo === "ir" ? <ChevronRight aria-hidden="true" /> : null}
+                    </>
+                  );
+                  return soInforma ? (
+                    <div key={linha.id} className="mk-fm__linha" style={{ cursor: "default" }} data-testid={`configuracao-${linha.id}`}>
+                      {conteudo}
+                    </div>
+                  ) : (
+                    <button
+                      key={linha.id}
+                      type="button"
+                      className="mk-fm__linha"
+                      role={ehTema ? "radio" : undefined}
+                      aria-checked={ehTema ? Boolean(linha.marcado) : undefined}
+                      data-testid={`configuracao-${linha.id}`}
+                      onClick={() => tocar(linha)}>
+                      {conteudo}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="mk-fm__explica">{categoria.descricao}</p>
+            </section>
+          );
+        })}
+      </div>
+    </CadastroWorkspace>
+  );
+}

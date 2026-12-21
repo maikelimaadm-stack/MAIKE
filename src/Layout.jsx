@@ -76,6 +76,7 @@ const PAGINA_INICIO = "Inicio";
 // D-PROD-562: telas que não estão no menu (abrem pelo botão do usuário) com o próprio nome no topo, e não "Mapa Geral".
 const TELAS_FORA_DO_MENU = /** @type {Record<string, { title: string, moduleTitle: string }>} */ ({
   MinhaConta: { title: "Minha conta", moduleTitle: "Conta" },
+  Configuracoes: { title: "Configurações", moduleTitle: "Conta" },
 });
 // D-PROD-565: os ícones das abas vêm da biblioteca única (`ICONE_DA_ABA`), os mesmos da barra do sistema no iPhone.
 const FIXED_MOBILE_NAV_ITEMS = [
@@ -724,6 +725,7 @@ function LayoutShell({ children, currentPageName }) {
   const escolherNaConta = (id) => {
     const escolha = acaoDaEscolha(id);
     if (escolha.tipo === "minha-conta") navigate(createPageUrl("MinhaConta"));
+    else if (escolha.tipo === "configuracoes") navigate(createPageUrl("Configuracoes"));
     else if (escolha.tipo === "sincronizacao") abrirDadosOffline();
     else if (escolha.tipo === "sair") void handleLogout();
     else if (escolha.tipo === "tema" && escolha.valor) tema.trocar(escolha.valor);

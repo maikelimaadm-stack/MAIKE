@@ -1,0 +1,110 @@
+/**
+ * D-PROD-650 — central de configurações (Sistema, etapa 3).
+ */
+import React from "react";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter, Routes, Route } from "react-router-dom";
+import { readFileSync } from "node:fs";
+import { categoriaPedida, categoriasVisiveis, CATEGORIAS_DE_CONFIGURACAO } from "@/lib/configuracoes/categorias";
+
+const estado = vi.hoisted(() => ({ usuario: { id: "u1", nome: "Ana", administrador_fazenda: false }, trocar: vi.fn() }));
+vi.mock("@/services/sessionService", () => ({
+  getCurrentUser: async () => estado.usuario,
+  ehAdministrador: (u) => u?.administrador_fazenda === true,
+}));
+vi.mock("@/lib/tema", () => ({ useTema: () => ({ preferencia: "escuro", trocar: estado.trocar }) }));
+vi.mock("@/hooks/useFilaDeEnvio", () => ({ useFilaDeEnvio: () => ({ aguardando: 2, atencao: 0 }) }));
+vi.mock("@/lib/app/atualizacaoAutomatica", () => ({ EVENTO_APP_ATUALIZADO: "x", versaoDoApp: async () => ({ apk: null, pacote: "abcdef123" }) }));
+const abrirDadosOffline = vi.hoisted(() => vi.fn());
+vi.mock("@/components/offline/DadosOffline", () => ({ abrirDadosOffline }));
+const abrirPaginaPublica = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock("@/lib/nativo/abrirPaginaPublica", () => ({ abrirPaginaPublica }));
+vi.mock("@/components/cadastro/CadastroWorkspace", () => ({ default: ({ title, children }) => <div><h1>{title}</h1>{children}</div> }));
+
+const ctx = (administrador = false) => ({ administrador, temaPreferencia: "sistema", naoEnviados: 0, versao: "Versão 1.0.10" });
+
+describe("D-PROD-650 registro das categorias", () => {
+  it("ids estáveis e únicos", () => {
+    const ids = CATEGORIAS_DE_CONFIGURACAO.map((c) => c.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).toEqual(["conta", "aparencia", "sincronizacao", "fazenda", "ajuda"]);
+  });
+
+  it("Fazenda só para administrador", () => {
+    expect(categoriasVisiveis(ctx(false)).map((c) => c.categoria.id)).not.toContain("fazenda");
+    expect(categoriasVisiveis(ctx(true)).map((c) => c.categoria.id)).toContain("fazenda");
+  });
+
+  it("categoria pedida só vale se a pessoa a vê", () => {
+    const visiveis = categoriasVisiveis(ctx(false));
+    expect(categoriaPedida("aparencia", visiveis)).toBe("aparencia");
+    expect(categoriaPedida("fazenda", visiveis)).toBeNull();
+    expect(categoriaPedida("inventada", visiveis)).toBeNull();
+    expect(categoriaPedida(null, visiveis)).toBeNull();
+  });
+
+  it("sem versão, sem a linha Sobre o MAIKE", () => {
+    const ajuda = categoriasVisiveis({ ...ctx(), versao: null }).find((c) => c.categoria.id === "ajuda");
+    expect(ajuda?.linhas.map((l) => l.id)).not.toContain("versao");
+  });
+});
+
+describe("D-PROD-650 tela Configurações", () => {
+  beforeEach(() => {
+    estado.usuario = { id: "u1", nome: "Ana", administrador_fazenda: false };
+    estado.trocar.mockReset();
+  });
+  afterEach(cleanup);
+
+  const montar = async (endereco = "/configuracoes") => {
+    const { default: Configuracoes } = await import("@/pages/Configuracoes");
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={[endereco]}>
+          <Routes>
+            <Route path="/configuracoes" element={<Configuracoes />} />
+            <Route path="/minhaconta" element={<div data-testid="tela-minha-conta" />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    // espera a leitura da versão e do usuário terminarem antes de tocar
+    await screen.findByTestId("configuracao-versao");
+    await waitFor(() => expect(screen.getByTestId("configuracoes-conta")).toBeTruthy());
+  };
+
+  it("mostra as categorias do usuário comum, com o tema marcado e a fila", async () => {
+    await montar();
+    expect(await screen.findByTestId("configuracoes-conta")).toBeTruthy();
+    expect(screen.queryByTestId("configuracoes-fazenda")).toBeNull();
+    expect(screen.getByTestId("configuracao-tema:escuro").getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByTestId("configuracao-sincronizacao").textContent).toContain("2 aguardando envio");
+    await waitFor(() => expect(screen.getByTestId("configuracao-versao").textContent).toContain("Versão abcdef1"));
+  });
+
+  it("cada linha faz o que diz", async () => {
+    await montar();
+    fireEvent.click(await screen.findByTestId("configuracao-tema:claro"));
+    expect(estado.trocar).toHaveBeenCalledWith("claro");
+    fireEvent.click(screen.getByTestId("configuracao-sincronizacao"));
+    expect(abrirDadosOffline).toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("configuracao-legal:termos"));
+    expect(abrirPaginaPublica).toHaveBeenCalledWith("termos");
+    fireEvent.click(screen.getByTestId("configuracao-minha-conta"));
+    expect(await screen.findByTestId("tela-minha-conta")).toBeTruthy();
+  });
+
+  it("administrador vê a Fazenda", async () => {
+    estado.usuario = { id: "u2", nome: "Adm", administrador_fazenda: true };
+    await montar("/configuracoes?categoria=fazenda");
+    expect(await screen.findByTestId("configuracoes-fazenda")).toBeTruthy();
+  });
+
+  it("registrada no escopo, nas páginas e no menu da conta", () => {
+    expect(JSON.parse(readFileSync("config/mapa-manejo-scope.json", "utf8")).allowedPages).toContain("Configuracoes");
+    expect(readFileSync("src/pages.config.js", "utf8")).toContain('"Configuracoes": Configuracoes');
+    expect(readFileSync("src/Layout.jsx", "utf8")).toContain('navigate(createPageUrl("Configuracoes"))');
+  });
+});

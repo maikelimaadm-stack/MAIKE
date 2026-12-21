@@ -231,6 +231,14 @@
       "destination": "/index.html"
     },
     {
+      "source": "/configuracoes/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Configuracoes/",
+      "destination": "/index.html"
+    },
+    {
       "source": "/locaisestoque/",
       "destination": "/index.html"
     },
@@ -288,6 +296,14 @@
     },
     {
       "source": "/CadastroLotes",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/configuracoes",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Configuracoes",
       "destination": "/index.html"
     },
     {
