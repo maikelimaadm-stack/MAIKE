@@ -1546,6 +1546,44 @@ export default function FiltrosRapidos({
               e.preventDefault();
             }}
           >
+            <span className={cn("b1-fr-chip b1-fr-chip--ordem", ordemAberta && "is-open")}>
+              <JanelaDaFaixa
+                open={ordemAberta}
+                onOpenChange={(o) => setAberto((a) => trocaJanela(a, "#ordem", o))}
+                rotulo="Ordenar"
+                trigger={
+                  <button
+                    type="button"
+                    className="b1-fr-chip__btn"
+                    aria-haspopup="dialog"
+                    aria-expanded={ordemAberta}
+                    aria-label="Ordenar"
+                    title={ordemAtual ? `Ordenar: ${ordemAtual}` : "Ordenar"}
+                  >
+                    <ArrowUpDown className="b1-fr-chip__ic" size={14} aria-hidden />
+                    {/* D-PROD-564: a pílula diz só o nome; a ordem escolhida fica no título e no ✓ da janela */}
+                    <span className="b1-fr-chip__rot">Ordenar</span>
+                    <ChevronDown className="b1-fr-chip__seta" size={14} aria-hidden />
+                  </button>
+                }
+              >
+                <div className="mk-sel-lista b1-lista b1-fr-lista" role="listbox" aria-multiselectable="true" aria-label="Ordenar">
+                  {ordens.map((o) => (
+                    <LinhaDaJanela
+                      key={`${o.key}:${o.dir}`}
+                      rotulo={o.label}
+                      unica
+                      on={o.key === sort.key && o.dir === (sort.direction === "desc" ? "desc" : "asc")}
+                      onClick={() => {
+                        onSortChange(o.key, o.dir);
+                        setAberto(null);
+                      }}
+                    />
+                  ))}
+                </div>
+              </JanelaDaFaixa>
+            </span>
+            <span className="b1-fr__sep" aria-hidden="true" />
             {daTela.map(chipDaTela)}
             {naFaixa.map(chipDoFiltro)}
           </div>

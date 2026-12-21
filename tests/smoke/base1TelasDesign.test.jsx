@@ -33,16 +33,16 @@ const registro = (corpo, extra = {}) => (
 );
 
 describe("registro sem abas (todas as telas do motor)", () => {
-  it("sem a faixa de cabeçalho antiga; ‹ › numa linha acima do formulário, que vira o cartão (data-b1-painel)", () => {
+  it("sem a faixa de cabeçalho antiga; o formulário vira o cartão (data-b1-painel) e ‹ › vão para o rodapé (D-PROD-641)", () => {
     render(registro(<form data-densidade={DENSIDADE_BASE1} data-testid="form" />));
     expect(screen.queryByTestId("cadastro-record-header")).toBeNull();
     const rolagem = document.querySelector(".mg-form-scroll");
     expect(rolagem).toHaveAttribute("data-b1-painel");
-    const linha = rolagem?.querySelector(".b1-reg-navlinha");
-    expect(linha).not.toBeNull();
-    expect(screen.getByTestId("cadastro-record-nav")).toHaveTextContent("3/5");
-    // a linha vem antes do formulário
-    expect(linha?.nextElementSibling).toBe(screen.getByTestId("form"));
+    expect(rolagem?.querySelector(".b1-reg-navlinha")).toBeNull();
+    const nav = screen.getByTestId("cadastro-record-nav");
+    expect(nav).toHaveTextContent("3/5");
+    // no mesmo lugar da paginação da tabela
+    expect(nav.closest(".mg-summary__footer-actions")).not.toBeNull();
   });
 
   it("registro novo (sem navegação): só o cartão, sem linha de ‹ ›", () => {
@@ -70,8 +70,9 @@ describe("registro sem abas (todas as telas do motor)", () => {
     const rolagem = document.querySelector(".mg-form-scroll");
     expect(rolagem).not.toHaveAttribute("data-b1-painel");
     expect(rolagem).toHaveClass("b1-form--abas-fora");
-    // ‹ › na linha das abas, não acima do formulário
-    expect(document.querySelector(".b1-panel-tabs-rail [data-testid='cadastro-record-nav']")).not.toBeNull();
+    // D-PROD-641: ‹ › no rodapé (como a paginação da tabela), nem na linha das abas nem acima do formulário
+    expect(document.querySelector(".mg-summary__footer-actions [data-testid='cadastro-record-nav']")).not.toBeNull();
+    expect(document.querySelector(".b1-panel-tabs-rail [data-testid='cadastro-record-nav']")).toBeNull();
     expect(document.querySelector(".mg-form-scroll > .b1-reg-navlinha")).toBeNull();
   });
 });

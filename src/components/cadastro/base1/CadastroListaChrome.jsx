@@ -3,6 +3,7 @@ import { useCelular, useMediaQuery } from "@/components/common/MobileSheet";
 import { usePublishMobileShell } from "@/lib/mobileShellContext";
 import MenuDaTela from "@/components/common/MenuDaTela";
 import MenuSuspenso from "@/components/common/MenuSuspenso";
+import { pedirFiltroPorCampo } from "./filtroPorCampoBus";
 import CadastroSearchPill from "./CadastroSearchPill";
 import BarraDePesquisaNoTeclado from "./BarraDePesquisaNoTeclado";
 import CadastroMobileDial from "./CadastroMobileDial";
@@ -42,6 +43,7 @@ const ChevronLeft = ICONE_DO_CONTROLE.anterior.web;
 const ChevronRight = ICONE_DO_CONTROLE.seguinte.web;
 const Search = ICONE_DA_ACAO.buscar.web;
 const SearchX = ICONE_DA_ACAO.limparBusca.web;
+const Filter = ICONE_DA_ACAO.filtrar.web;
 const Download = ICONE_DA_ACAO.exportar.web;
 const Printer = ICONE_DA_ACAO.imprimir.web;
 const ChevronsLeft = ICONE_DO_CONTROLE.primeiro.web;
@@ -806,6 +808,18 @@ export default function CadastroListaChrome({
       {!secondaryToolsLocked && joinedShell ? (
         <div className="mg-toolbar__btns ml-auto flex items-center justify-end">
           {celular && !mobileV2 ? searchRow : null}
+          {/* No celular o funil é a entrada das pílulas (folha "Filtros"); no computador e no tablet fica o "+ Filtro" da faixa */}
+          {celular && fieldFilterAvailable && !recordMode ? (
+            <IconBtn
+              aria-label="Filtros"
+              title="Filtros"
+              className={cn("mg-filtros-btn", filtersActive && "is-filter-on")}
+              onClick={(event) => pedirFiltroPorCampo(event.currentTarget.getBoundingClientRect())}
+              data-testid="b1-field-filter"
+            >
+              <Filter className="h-4 w-4" aria-hidden />
+            </IconBtn>
+          ) : null}
           {onClearFilters && !celular ? (
             <FluidSlot open={filtersActive}>
               <IconBtn

@@ -71,7 +71,8 @@ const montar = ({ viewMode, recordMode = false, recordEditing = false }) =>
 
 /** O que a tela mostra de botões de ação: na barra antiga e no botão flutuante. */
 const acoes = () => {
-  const barra = screen.getByTestId("b1-toolbar");
+  // D-PROD-641: no computador e no tablet a barra é a da tabela (b1-tabela-barra), nos três modos
+  const barra = screen.queryByTestId("b1-tabela-barra") ?? screen.getByTestId("b1-toolbar");
   const naBarra = ["Editar", "Duplicar", "Excluir"].filter((n) => within(barra).queryByRole("button", { name: n }));
   const dial = screen.queryByTestId("mk-dial");
   const noDial = dial ? within(dial).queryAllByRole("button").map((b) => b.textContent.trim() || b.getAttribute("aria-label")) : [];

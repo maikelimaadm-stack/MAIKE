@@ -467,8 +467,8 @@ describe("L6 — o desenho e o lugar", () => {
     expect(ds.indexOf(":where(.mk-v2-linha .mg-search-pill)")).toBeGreaterThan(ds.indexOf("/* ── 5. Busca única"));
     expect(css).toMatch(/\.mk-v2-linha \.mg-search-pill:not\(#mk-a\):not\(#mk-b\):not\(#mk-c\) \{[^}]*height: 40px !important;[^}]*border-radius: var\(--ds-r-pill\) !important;/);
     expect(css).toMatch(/\.mk-busca-limpar:not\(#mk-a\) \{/);
-    expect(tokens).toMatch(/:root\{[\s\S]*--ds-busca-fundo:rgba\(118,118,128,\.12\);/);
-    expect(tokens).toMatch(/\[data-tema="escuro"\]\{[\s\S]*--ds-busca-fundo:rgba\(118,118,128,\.24\);/);
+    expect(tokens).toMatch(/:root\{[\s\S]*--ds-busca-fundo:var\(--ds-campo\);/); // unificação de cores Base1 (D-PROD-641)
+    expect(tokens).toMatch(/\[data-tema="escuro"\]\{[\s\S]*--ds-busca-fundo:var\(--ds-campo\);/);
   });
 
   it("a linha das ferramentas e a barra de pesquisa, no Design System do celular", () => {

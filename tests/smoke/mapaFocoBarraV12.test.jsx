@@ -434,7 +434,7 @@ describe('BARRA-2 — barra do topo (MapaControlesMobile)', () => {
 describe('BARRA-3 — MapaGeral real: o que cada foco desenha', () => {
   it('abre em Lotes (como hoje); Pastos tira lotes e tarefas; Tarefas (D-PROD-321) tira lotes e cochos, mostra o resumo das tarefas e abre a lista pelo cartão', async () => {
     await abrir();
-    expect(nomesDaBarra()).toEqual(['Filtros', 'Lotes', 'Pontos', 'Tarefas', 'Atividades', 'Visualização do mapa: Satélite']);
+    expect(nomesDaBarra()).toEqual(['Filtros', 'Lotes', 'Pontos', 'Tarefas', 'Atividades']);
     expect(pressionado('Lotes')).toBe('true');
     expect(noMapa()).toEqual({ lotes: true, lotesNaLista: 2, cochos: false, tarefas: 0, textoNoRotulo: false });
 
@@ -625,12 +625,12 @@ describe('BARRA-5 — perdeu a permissão do foco atual: volta para Lotes', () =
     expect(noMapa().lotes).toBe(false);
 
     await trocarPermissao(linha({ visualizar_areas: false }, [TELA_TAREFAS]));
-    expect(nomesDaBarra()).toEqual(['Filtros', 'Lotes', 'Tarefas', 'Visualização do mapa: Satélite']);
+    expect(nomesDaBarra()).toEqual(['Filtros', 'Lotes', 'Tarefas']);
     expect(pressionado('Lotes')).toBe('true');
     expect(noMapa().lotes).toBe(true);
 
     await trocarPermissao(linha({}, [TELA_TAREFAS]));
-    expect(nomesDaBarra()).toEqual(['Filtros', 'Lotes', 'Pontos', 'Tarefas', 'Visualização do mapa: Satélite']);
+    expect(nomesDaBarra()).toEqual(['Filtros', 'Lotes', 'Pontos', 'Tarefas']);
     expect(pressionado('Lotes'), 'o foco foi reposto, não só escondido').toBe('true');
   });
 
@@ -645,20 +645,21 @@ describe('BARRA-5 — perdeu a permissão do foco atual: volta para Lotes', () =
     await trocarPermissao(linha({}, []));
     expect(screen.queryByRole('dialog', { name: 'Tarefas' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Nova tarefa' })).toBeNull();
-    expect(nomesDaBarra()).toEqual(['Filtros', 'Lotes', 'Pontos', 'Visualização do mapa: Satélite']);
+    expect(nomesDaBarra()).toEqual(['Filtros', 'Lotes', 'Pontos']);
     expect(pressionado('Lotes')).toBe('true');
     expect(noMapa()).toMatchObject({ lotes: true, cochos: false, tarefas: 0 });
   });
 
-  it('sem filtros a barra mantém Visualização e só os segmentos autorizados', async () => {
+  it('sem filtros a Visualização continua (olho no mapa) e a barra só tem os segmentos autorizados', async () => {
     sessao.usuario = ANA;
     sessao.permissoes = linha({ visualizar_filtros_camadas: false, visualizar_areas: false });
     await abrir();
-    expect(barra().getByRole('button', { name: /Visualização do mapa:/ })).toBeInTheDocument();
+    // D-PROD-641: no computador a Visualização é o olho no canto do mapa, fora da barra
+    expect(screen.getByTestId('mapa-visualizacao')).toBeInTheDocument();
     expect(noMapa().lotes).toBe(true);
 
     await trocarPermissao(linha({ visualizar_filtros_camadas: false }));
-    expect(nomesDaBarra()).toEqual(['Lotes', 'Pontos', 'Visualização do mapa: Satélite']);
+    expect(nomesDaBarra()).toEqual(['Lotes', 'Pontos']);
   });
 });
 

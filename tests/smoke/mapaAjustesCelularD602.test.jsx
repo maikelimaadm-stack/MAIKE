@@ -70,7 +70,9 @@ describe("A1 — botão do olho na pilha de cima, no celular", () => {
 
   it("MapaGeral: no celular a Visualização sai da barra e o olho recebe a folha", () => {
     const fonte = ler("src/pages/MapaGeral.jsx");
-    expect(fonte).toContain("visualizacaoNaBarra={!celular}");
+    // D-PROD-641: a Visualização saiu da barra em todos os tamanhos; no computador vira o olho no canto do mapa
+    expect(fonte).toContain("visualizacaoNaBarra={false}");
+    expect(fonte).toMatch(/className=\{`mk-mapa-olho-esq[\s\S]{0,400}data-testid="mapa-visualizacao"/);
     expect(fonte).toContain("onVisualizacao={celular ?");
   });
 });
