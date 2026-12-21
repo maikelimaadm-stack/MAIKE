@@ -450,7 +450,11 @@ export const corrigirManutencao = async (contexto, id, entrada) => {
     conferirCorpo(junto);
     const { hoje } = await hojeDaEmpresa(tx, cli, m.empresa_id);
     conferirDatas(hoje, junto);
-    const medidor = medidorDaLeitura(bem, junto.leitura);
+    // Sem leitura nova na correção, fica a foto gravada (tipo e unidade do medidor daquele dia), mesmo que o cadastro
+    // do bem tenha mudado depois.
+    const medidor = entrada.leitura === undefined
+      ? { leitura: m.leitura ?? null, medidor_tipo: m.medidor_tipo ?? null, medidor_unidade: m.medidor_unidade ?? null }
+      : medidorDaLeitura(bem, junto.leitura);
     await conferirOficinaEPlano(tx, cli, m.empresa_id, m.bem_id, junto);
 
     const vigentes = m.itens ?? [];

@@ -211,6 +211,17 @@ describe('Manutenção do bem — peças e estoque, sem estorno visível', () =>
 });
 
 describe('Manutenção do bem — tenancy e antes da migration', () => {
+  test('corrigir sem leitura nova mantém a foto do medidor gravada, mesmo com o cadastro do bem mudado depois', async () => {
+    const x = await cenario();
+    const m = await x.ok(x.req('POST', URL_M, x.corpoM({ leitura: '1100' })), 201);
+    assert.deepEqual([m.leitura, m.medidor_tipo, m.medidor_unidade], ['1100.0000', 'HORIMETRO', 'h']);
+    await prisma().bemPatrimonial.updateMany({ where: { cliente_id: x.c, id: x.trator.id }, data: { medidor_tipo: 'ODOMETRO', medidor_unidade: 'km' } });
+    const c = await x.ok(x.req('PATCH', `${URL_M}/${m.id}`, { descricao: 'Troca do filtro (nota)' }));
+    assert.deepEqual([c.descricao, c.leitura, c.medidor_tipo, c.medidor_unidade], ['Troca do filtro (nota)', '1100.0000', 'HORIMETRO', 'h']);
+    const c2 = await x.ok(x.req('PATCH', `${URL_M}/${m.id}`, { leitura: '1150' }));
+    assert.deepEqual([c2.leitura, c2.medidor_tipo, c2.medidor_unidade], ['1150.0000', 'ODOMETRO', 'km']);
+  });
+
   test('outra conta não lê, não corrige, não conclui e não exclui; não lança no bem de outra conta', async () => {
     const x = await cenario();
     const m = await x.ok(x.req('POST', URL_M, x.corpoM({ itens: [{ produto_id: x.filtro.id, local_estoque_id: x.galpao.id, quantidade: '1', unidade: 'UN' }] })), 201);

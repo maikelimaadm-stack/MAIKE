@@ -179,6 +179,8 @@ const comSituacao = async (db, cli, p, hoje) => comoPlanoPublico(p, situacaoDoPl
  */
 export const reprogramarPlano = async (tx, cli, planoId) => {
   if (!planoId) return;
+  // Trava o plano antes de ler a manutenção mais recente: duas correções ao mesmo tempo reprogramam uma de cada vez.
+  await tx.$queryRaw`SELECT id FROM "PlanoManutencaoBem" WHERE cliente_id = ${cli} AND id = ${planoId} FOR UPDATE`;
   const m = await tx.manutencaoBem.findFirst({
     where: { cliente_id: cli, plano_id: planoId, excluido_em: null },
     orderBy: [{ data: 'desc' }, { createdAt: 'desc' }],
