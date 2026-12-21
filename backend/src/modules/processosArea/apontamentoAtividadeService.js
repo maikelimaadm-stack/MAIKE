@@ -77,6 +77,7 @@ import {
   retratoDasMaquinas,
 } from './apontamentoRecursos.js';
 import { operadorDoLancamento } from './operadorLancamento.js';
+import { encerrarServicoAoExcluir } from './servicoAoExcluir.js';
 
 /** ATIVIDADES-E1: no máximo 20 linhas de produto por lançamento. */
 export const PRODUTOS_POR_APONTAMENTO_MAX = 20;
@@ -665,10 +666,12 @@ export const excluirApontamento = async (contexto, processoId, apontamentoId) =>
   comandoNoProcesso(contexto, processoId, async ({ tx, auth, processo }) => {
     if (processo.situacao === 'CANCELADO') throw processoAreaInvalido('cancelado');
     const { etapa, apontamento } = apontamentoDoProcesso(processo, apontamentoId);
+    // D-PROD-700: com registro em vigor no diário da máquina, recusa; sem ele, as máquinas saem do serviço.
+    const { ehServico, maquinasEncerradas } = await encerrarServicoAoExcluir(tx, auth.clienteId, apontamento.id);
     // ATIVIDADES-E1/E2: sem linha de produto, máquina ou mão de obra (nunca teve), sai de verdade. Com linha, é LÓGICO:
     // o histórico do estoque e do custo fica.
     const linhas = (await contarLinhasDoApontamento(tx, auth.clienteId, apontamento.id)) + (await contarRecursosDoApontamento(tx, auth.clienteId, apontamento.id));
-    if (linhas === 0) {
+    if (linhas === 0 && !ehServico) {
       await excluirApontamentoPorId(tx, auth.clienteId, apontamento.id);
       return { acao: 'delete', entidade: 'ApontamentoAtividade', entidadeId: apontamento.id, dadosAnteriores: comoRetrato(apontamento) };
     }
@@ -721,7 +724,7 @@ export const excluirApontamento = async (contexto, processoId, apontamentoId) =>
         ...(vigentesMaquina.length ? { maquinas: retratoDasMaquinas(vigentesMaquina) } : {}),
         ...(vigentesMaoObra.length ? { mao_de_obra: retratoDaMaoDeObra(vigentesMaoObra) } : {}),
       },
-      dadosNovos: { excluido_logico: true, ...(recalculo ? { recalculo } : {}) },
+      dadosNovos: { excluido_logico: true, ...(recalculo ? { recalculo } : {}), ...(maquinasEncerradas.length ? { maquinas_encerradas: maquinasEncerradas } : {}) },
     };
   });
 

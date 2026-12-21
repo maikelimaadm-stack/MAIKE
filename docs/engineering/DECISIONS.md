@@ -16175,4 +16175,18 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit.
 - **Testes:** smoke `girarTabletD656` (novo, 3, simula a rotação com o formulário montado); `base1DesignD164` sem mudança.
 
+## D-PROD-700 — Nome que ficava no histórico ao excluir a conta e baixa presa ao excluir atividade com diário de máquina
+
+**Data:** 2026-12-21 · **Tipo:** correção no servidor, sem migração e sem tela · **Base:** D-PROD-512, D-PROD-644, D-PROD-560
+
+> **Numeração:** cada frente do plano único usa a sua faixa (Engenharia: D-PROD-700 a 709), para as PRs abertas ao mesmo tempo não disputarem o número. O marcador da sequência geral não muda.
+
+- **Contexto:** dois achados da auditoria do programa de engenharia. (1) Excluir a conta trocava o nome só em parte dos registros: máquinas do serviço, diário, manutenção, medições, movimentos do estoque, tarefa e os retratos em JSON (auditoria e recibos) guardavam o nome ou o login, e a política de privacidade promete auditoria sem a identificação da pessoa. (2) Excluir a atividade que tem registro no diário da máquina deixava a baixa do estoque presa: o registro sumia com a atividade e já não podia ser excluído. Nos dados reais não havia nenhum caso do segundo. Relatório: [`MAIKE-ENGENHARIA-CORRECOES-D700-REPORT.md`](./MAIKE-ENGENHARIA-CORRECOES-D700-REPORT.md).
+- **Decisão, conta:** `copiasDoNome.js` troca o texto por "Usuário removido" em todas as cópias, na mesma transação da exclusão. A cópia é reconhecida pelo id de quem fez; sem id, pelo texto igual ao nome ou ao login (os de hoje e os antigos), só nas chaves que guardam quem fez (lista fechada) e só quando nenhuma outra conta ativa usa o mesmo texto. Linha, ator, ação, data, quantidades e valores ficam; nos JSON, a troca é feita pelo banco, caminho a caminho.
+- **Decisão, atividade:** com registro em vigor no diário, excluir a atividade é recusado (422 `servico_com_diario`, ou `servico_concluido_com_diario` na concluída) e a frase diz o que fazer. Sem registro em vigor, as máquinas saem do serviço na mesma transação e a atividade com máquina ou conclusão sai de forma lógica.
+- **Fora:** contas excluídas antes desta decisão (nenhum dado existente é alterado); o xará ativo sem id ao lado (não se sabe de quem é a cópia); textos livres (observação, comentário); o funcionário (`operador`), que é cadastro da organização.
+- **R16:** nenhuma peça nova; sem build do iOS (só servidor).
+- **Reversão:** reverter o commit. O nome já trocado não volta, como em toda exclusão de conta.
+- **Testes:** `excluirContaCopiasDoNome` (novo, 4) e `diarioMaquina` (4 novos, um deles com lançar e excluir ao mesmo tempo).
+
 <!-- Próxima decisão: D-PROD-657 -->
