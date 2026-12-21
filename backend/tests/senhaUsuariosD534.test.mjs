@@ -272,6 +272,17 @@ describe('D-PROD-534 a senha do dono e a troca no próximo acesso', () => {
     assert.equal((await req('PATCH', `/usuarios/${o.adm.usuario.id}`, o.tokAdm2, { nome: 'Dono' })).statusCode, 200);
   });
 
+  test('DN-02b D-PROD-647 outro administrador não desativa o dono: 403 e a propriedade não muda', async () => {
+    const o = await comSegundoAdmin();
+    const r = await req('PATCH', `/usuarios/${o.adm.usuario.id}`, o.tokAdm2, { ativo: false });
+    assert.equal(r.statusCode, 403, r.body);
+    assert.equal(r.json().code, 'CONTA_APENAS_DONO');
+    assert.equal((await prisma().usuario.findUnique({ where: { id: o.adm.usuario.id } })).ativo, true);
+    assert.equal((await prisma().cliente.findUnique({ where: { id: o.adm.cliente.id } })).dono_usuario_id, o.adm.usuario.id);
+    // O dono continua podendo desativar o segundo administrador.
+    assert.equal((await req('PATCH', `/usuarios/${o.adm2.id}`, o.tokAdm, { ativo: false })).statusCode, 200);
+  });
+
   test('DN-03 o dono redefine a senha de outro administrador, e o segundo administrador a de um usuário comum', async () => {
     const o = await comSegundoAdmin();
     assert.equal((await redefinir(o.tokAdm, o.adm2.id, { nova_senha: SENHA_NOVA, confirmacao_senha: SENHA_NOVA })).statusCode, 200);

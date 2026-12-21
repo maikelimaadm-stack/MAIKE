@@ -64,6 +64,7 @@ import {
   validarPasso1,
 } from "@/domain/suplementacao/lancamentoDoisPassos";
 import PassoEncontrouCocho, { ContadorDias, PASSO1_INICIAL } from "./PassoEncontrouCocho";
+import { useEmpresaDoFormulario } from "@/hooks/useEmpresaDoFormulario";
 
 /** D-PROD-268 — 409 LANCAMENTO_DESATUALIZADO do comando de lançamento. */
 export const MENSAGEM_LANCAMENTO_DESATUALIZADO = "O cocho mudou (um lançamento foi excluído ou registrado em outra tela). Confira e salve de novo.";
@@ -118,7 +119,7 @@ export const MENSAGEM_DATA_FUTURA = "A data do abastecimento não pode ser poste
 export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cicloCompartilhado, edicao = null }) {
   const opEmEdicao = edicao?.operationId ?? null;
   const eventoEmEdicao = edicao?.payload?.evento ?? null;
-  const empresaSelecionadaId = localStorage.getItem("empresa_selecionada_id");
+  const empresaSelecionadaId = useEmpresaDoFormulario();
   const parseDateLocal = (value) => {
     if (!value) return null;
     if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {

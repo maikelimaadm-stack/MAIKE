@@ -19,6 +19,7 @@ import { notifyWarning } from "@/lib/maikeNotify";
 import { categoriaDoGrupo } from "@/domain/rebanho/nomeDoGrupo";
 import { cochosDoPasto } from "@/components/mapa/detalhes-lote/suplementacaoDoPasto";
 import { textoDeLinha } from "@/components/cadastro/base1/B1MenuDeEscolha";
+import { useEmpresaDoFormulario } from "@/hooks/useEmpresaDoFormulario";
 
 /** Campo flutuante Base1 (rótulo dentro) — D-PROD-88. */
 const FL = LancField;
@@ -104,7 +105,7 @@ export function quantidadeDeCabecasDigitada(texto, maximo) {
  */
 export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem, areaDestinoPreSelecionada, onSubmit, onCancel, categoriasManejo = [] }) {
   const celular = useCelular();
-  const empresaSelecionadaId = localStorage.getItem('empresa_selecionada_id');
+  const empresaSelecionadaId = useEmpresaDoFormulario();
   const [loading, setLoading] = useState(false);
   /** Pontos e lançamentos de suplementação, só para o aviso do cocho do destino (null = não carregou). */
   const [cochosDaFazenda, setCochosDaFazenda] = useState(/** @type {{ pontos: any[], eventos: any[] } | null} */ (null));

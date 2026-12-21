@@ -35,6 +35,7 @@ import { eIdDoAparelho, novoIdDoAparelho } from "@/lib/offline/idDoAparelho";
 import { getOfflineTenant } from "@/lib/offline/offlineTenant";
 import { contadorDeCopiasDoAparelho } from "@/lib/offline/copiasDoAparelho";
 import { usaSQLite } from "@/lib/armazenamento/plataforma";
+import { lerEmpresaSelecionadaIdArmazenada } from "@/lib/empresa/empresaSelecionada";
 
 const GLOBAL_EMPRESA_KEY = "__GLOBAL__";
 /** Sessão nativa ausente. Valor legítimo: entidade da Base44 não tem tenant do MAIKE. */
@@ -52,7 +53,8 @@ export const getOfflineSyncEventName = () => OFFLINE_SYNC_EVENT;
 
 const getEmpresaId = () => {
   try {
-    return localStorage.getItem("empresa_selecionada_id") || GLOBAL_EMPRESA_KEY;
+    // D-PROD-647: só a guardada pela organização desta sessão.
+    return lerEmpresaSelecionadaIdArmazenada(getOfflineTenant()) || GLOBAL_EMPRESA_KEY;
   } catch {
     return GLOBAL_EMPRESA_KEY;
   }

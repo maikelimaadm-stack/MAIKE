@@ -25,6 +25,7 @@ import { formatDateBR } from "../utils/pecuariaUtils";
 import { formatConsumoGramasCabDia, formatConsumoKgCabDia, formatQuantidadeTecnica } from "./formatters";
 import { calcularResumoHistorico, filtrarHistoricoPorMeses, juntarConsumoEsperado, montarSerieConsumoDiario, montarSerieMensal } from "./suplementacaoResumoUtils";
 import { linhasParaContar } from "@/domain/suplementacao/passagensDoCocho";
+import { useEmpresaAtiva } from "@/hooks/useEmpresaAtiva";
 function DesvioIndicador({ real, esperado }) {
   if (!esperado || esperado <= 0 || !real) return <span className="text-[color:var(--ds-texto-3)]">-</span>;
   const desvio = ((real - esperado) / esperado) * 100;
@@ -39,7 +40,7 @@ export default function HistoricoSuplementacaoLote({ loteId, loteNome }) {
   // PR174-R1 (D-PROD-107): no ledger o id recebido é de POSIÇÃO; o registro
   // guarda posicao_id (operacional) e lote_id = entrada (cadastro).
   const doLote = (h) => h.lote_id === loteId || h.posicao_id === loteId;
-  const empresaSelecionadaId = localStorage.getItem('empresa_selecionada_id');
+  const empresaSelecionadaId = useEmpresaAtiva();
   const [periodoMeses, setPeriodoMeses] = useState("3");
 
   const queryClient = useQueryClient();

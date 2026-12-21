@@ -3,6 +3,8 @@ import { QueryClientContext } from "@tanstack/react-query";
 import { listEmpresas } from "@/services/empresaService";
 import { useDiaCivil } from "@/hooks/useDiaCivil";
 import { hojeNoFuso } from "@/lib/diaCivil";
+import { lerEmpresaSelecionadaIdArmazenada } from "@/lib/empresa/empresaSelecionada";
+import { getOfflineTenant } from "@/lib/offline/offlineTenant";
 
 /**
  * D-PROD-567 (item 1) — o "hoje" dos manejos do rebanho é o dia civil da FAZENDA (`Empresa.fuso_horario`), o mesmo
@@ -20,13 +22,8 @@ export const fusoDaEmpresaNaLista = (lista, empresaId) => {
   return typeof empresa?.fuso_horario === "string" && empresa.fuso_horario ? empresa.fuso_horario : null;
 };
 
-const empresaGuardada = () => {
-  try {
-    return typeof window === "undefined" ? null : window.localStorage.getItem("empresa_selecionada_id");
-  } catch {
-    return null;
-  }
-};
+/** D-PROD-647: a guardada, conferindo a organização da sessão (a de outra organização não vale). */
+const empresaGuardada = () => lerEmpresaSelecionadaIdArmazenada(getOfflineTenant());
 
 /**
  * "Hoje" da fazenda (AAAA-MM-DD) e o fuso dela (null = sem fuso: relógio do aparelho).

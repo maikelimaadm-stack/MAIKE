@@ -14,6 +14,7 @@ import { diasDoHistorico, fmtMoeda, temTexto, textoOuVazio } from "./cartoesDoBe
 import FormularioLancamentoBebedouro from "./FormularioLancamentoBebedouro";
 import { ordenarHistoricoBebedouroPorData, resumoHistoricoBebedouro } from "./historicoBebedouroPorData";
 import "@/styles/mk-dp-bebedouro.css";
+import { useEmpresaAtiva } from "@/hooks/useEmpresaAtiva";
 
 /*
  * Detalhe do bebedouro no desenho do Detalhes do Lote v12 (D-PROD-220, tela
@@ -100,7 +101,7 @@ export default function DetalhesBebedouro({
   onSubFlowChange,
   semCabecalho = false,
 }) {
-  const empresaId = localStorage.getItem("empresa_selecionada_id");
+  const empresaId = useEmpresaAtiva();
   // Diálogo aberto por cima do detalhe (D-PROD-222): o lançamento ou o histórico completo.
   const [aberto, setAberto] = useState(/** @type {null | "lancamento" | "historico"} */ (null));
   const registroReal = Boolean(bebedouro?.id && !String(bebedouro.id).startsWith("ponto-"));

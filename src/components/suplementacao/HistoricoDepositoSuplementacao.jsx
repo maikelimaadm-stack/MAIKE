@@ -11,6 +11,7 @@ import { CANCELAMENTO_TRANSFERENCIA_DEPOSITO_HABILITADO, MENSAGEM_ESTORNO_SUSPEN
 import { confirmarExclusao } from "@/lib/maikeConfirmar";
 import { comSaldoSemExcluidos } from "@/lib/estoqueSaldoSemExcluidos";
 import { textoDaUnidadeDigitada } from "@/lib/unidadeLancamentoRegras";
+import { useEmpresaAtiva } from "@/hooks/useEmpresaAtiva";
 
 function formatObsKgPtBR(obs) {
   if (!obs) return "";
@@ -107,7 +108,7 @@ const moeda = (valor) => (valor != null ? Number(valor).toLocaleString("pt-BR", 
  * @param {{ deposito: any }} props
  */
 export default function HistoricoDepositoSuplementacao({ deposito }) {
-  const empresaSelecionadaId = localStorage.getItem("empresa_selecionada_id");
+  const empresaSelecionadaId = useEmpresaAtiva();
   const queryClient = useQueryClient();
   const [deletingId, setDeletingId] = useState(null);
 

@@ -8,6 +8,7 @@ import DesvioConsumoTag from "./DesvioConsumoTag";
 import { CANCELAMENTO_COCHO_HABILITADO, MENSAGEM_ESTORNO_SUSPENSO } from "@/domain/estornos/politicaEstorno";
 import CancelarLancamentoCocho from "./CancelarLancamentoCocho";
 import { projecaoDoCartaoDoNivel } from "@/domain/suplementacao/nivelSuplementacao";
+import { useEmpresaAtiva } from "@/hooks/useEmpresaAtiva";
 
 /** "2026-11-10" ou ISO → "10/11/2026" (dia civil gravado, sem fuso). @param {any} valor */
 const diaDoLancamento = (valor) => {
@@ -39,7 +40,7 @@ const diaDoLancamento = (valor) => {
  * @param {{ pontoId: any, pontoNome?: string, ponto?: any, nivel?: import("@/domain/suplementacao/nivelSuplementacao").NivelCocho|null }} props
  */
 export default function HistoricoSuplementacaoPonto({ pontoId, pontoNome, ponto, nivel = null }) {
-  const empresaSelecionadaId = localStorage.getItem("empresa_selecionada_id");
+  const empresaSelecionadaId = useEmpresaAtiva();
   const queryClient = useQueryClient();
 
   const { data: eventos = [], isLoading, isError, error, refetch } = useQuery({
