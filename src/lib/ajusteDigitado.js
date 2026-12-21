@@ -10,6 +10,9 @@ export const AJUSTE_EM_PERCENTUAL = 'PERCENTUAL';
 const CASAS_DO_PERCENTUAL = 6;
 export const LIMITES_DO_PERCENTUAL = Object.freeze({ inteiros: 3, casas: CASAS_DO_PERCENTUAL });
 
+/** O servidor aceita até 12 dígitos inteiros num desconto ou acréscimo. */
+const INTEIROS_DO_AJUSTE = 12;
+
 /** @typedef {{ tipo: string, texto: string }} AjusteDigitado */
 
 /** @returns {AjusteDigitado} */
@@ -39,7 +42,7 @@ export const ajusteParaCampo = (corpo, locale, { casasMin = 0, casas }) => {
 export const lerAjusteDigitado = (digitado, locale, limites) => {
   if (!temAjusteDigitado(digitado)) return { ajuste: null, erro: null };
   const percentual = digitado?.tipo === AJUSTE_EM_PERCENTUAL;
-  const r = lerNumeroLocal(String(digitado?.texto), locale, percentual ? LIMITES_DO_PERCENTUAL : limites);
+  const r = lerNumeroLocal(String(digitado?.texto), locale, percentual ? LIMITES_DO_PERCENTUAL : { ...limites, inteiros: Math.min(limites.inteiros, INTEIROS_DO_AJUSTE) });
   if (!r.ok) {
     const casas = percentual ? CASAS_DO_PERCENTUAL : limites.casas;
     return { ajuste: null, erro: percentual ? `Percentual inválido (até ${casas} casas decimais).` : casas ? `Valor inválido (até ${casas} casas decimais).` : 'Valor inválido (esta moeda não tem casas decimais).' };
