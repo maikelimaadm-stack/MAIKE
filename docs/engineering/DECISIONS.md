@@ -16153,9 +16153,33 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit.
 - **Testes:** smoke `faixasDeTelaD654` (novo, 4); `contratosAparenciaD651` com a faixa.
 
+
+## D-PROD-655 — Estado único da sincronização e "Apagar cópias do aparelho" (Sistema, etapa 9)
+
+**Data:** 2026-12-21 · **Tipo:** configuração (cliente), sem migração e sem CSS novo · **Base:** D-PROD-295, D-PROD-338, D-PROD-650
+
+- **Contexto:** "conflito" e "sessão vencida" só apareciam como motivo de um item da fila, e o aparelho não tinha como apagar as cópias guardadas para usar sem internet sem sair da conta. Relatório: [`MAIKE-SISTEMA-09-SINCRONIZACAO-D655-REPORT.md`](./MAIKE-SISTEMA-09-SINCRONIZACAO-D655-REPORT.md).
+- **Decisão:** (1) `src/lib/offline/estadoDaSincronizacao.js` devolve UM estado, por urgência: sessão vencida, sem internet, enviando, conflito (recusado pelo servidor), erro (nova tentativa), aguardando, tudo enviado, conectado; a linha Sincronização das Configurações mostra esse estado; (2) "Apagar cópias do aparelho" em Configurações > Sincronização apaga as respostas guardadas, a cópia do mapa da conta e da empresa ativa e as leituras em memória, **nunca** a fila de envio nem rascunhos; (3) só é permitido com internet e com as duas filas vazias (os registros aguardando aparecem nas telas junto da cópia), sempre com confirmação.
+- **Já existia:** o aviso de registros aguardando envio na troca de empresa (D-PROD-647).
+- **R16:** nenhuma peça nova; sem build do iOS.
+- **Reversão:** reverter o commit.
+- **Testes:** smoke `sincronizacaoD655` (novo, 6); `configuracoesD650` com o texto do estado.
+
+## D-PROD-656 — Girar o tablet não apaga o que foi digitado (Sistema, etapa 7, complemento)
+
+**Data:** 2026-12-21 · **Tipo:** configuração (cliente), sem migração e sem CSS novo · **Base:** D-PROD-654, D-PROD-164, D-PROD-106
+
+- **Contexto:** a D-PROD-654 unificou as faixas de tela, mas deixou para depois o formulário que remonta ao girar. Girar um tablet cruza 1024 px: o registro com abas virava seções (e o cadastro rápido trocava folha por diálogo), os campos eram montados de novo e o que estava digitado sem estar guardado no formulário se perdia. O teste novo reproduz isso antes da correção (2 de 3 falhando).
+- **Decisão:** `src/hooks/useLayoutFixo.js` guarda a apresentação escolhida enquanto o formulário está aberto. O cadastro rápido (`CadastroRapidoSheet`) fica na apresentação em que abriu até fechar. O registro com abas (`Base1PanelTabs`) fica fixo só em aparelho de toque (`pointer: coarse`); no computador, redimensionar a janela continua trocando abas por seções na hora.
+- **R16:** nenhuma peça nova; sem build do iOS.
+- **Reversão:** reverter o commit.
+- **Testes:** smoke `girarTabletD656` (novo, 3, simula a rotação com o formulário montado); `base1DesignD164` sem mudança.
+
 ## D-PROD-690 — Imagens de referência das telas, catraca de `!important` e erro do aparelho no registro do servidor (Pilar 1)
 
 **Data:** 2026-12-21 · **Tipo:** ferramenta e teste (nenhuma tela muda), sem migração e sem CSS de produto · **Base:** D-PROD-462, D-PROD-567, D-PROD-603, D-PROD-641
+
+> **Numeração:** a frente "Campo" usa a faixa D-PROD-690 a D-PROD-699, para as PRs simultâneas não trocarem de número. O marcador da `main` segue a sequência das outras frentes.
 
 - **Contexto:** uma mudança de aparência sem querer não era percebida por teste nenhum (o ambiente dos testes não mede pixels), e o erro de uma tela só aparecia no console do aparelho da pessoa. Relatório: [`MAIKE-PILAR-01-QUALIDADE-VISUAL-D690-REPORT.md`](./MAIKE-PILAR-01-QUALIDADE-VISUAL-D690-REPORT.md).
 - **Decisão:** (1) o workflow `visual` compara componentes e uma tela de cada tipo com `tests/visual/referencias`, num contêiner fixo e com uma fazenda inventada; as imagens nascem só na CI e trocar uma é um ato consciente na PR ([`TESTES-VISUAIS.md`](./TESTES-VISUAIS.md)); (2) o Design Lab cobre data, hora, dinheiro, escolha segmentada, selos, botões redondos, menus e a biblioteca de ícones, e os contratos passam a conferir campo, seletor, cabeçalho e tabela; (3) `POST /erros-do-app` recebe o resumo do erro (sem nome, login, e-mail, número longo, id nem parâmetro) e o escreve no registro da hospedagem, sem banco; (4) `gate:css-importante`: a contagem de `!important` só desce; (5) a CI e o banco local usam o PostgreSQL 17.11 da produção e o Node 24 da hospedagem; (6) saem cinco pacotes sem nenhum uso (`@radix-ui` alert-dialog, radio-group, separator, switch e tabs).
@@ -16164,4 +16188,4 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit.
 - **Testes:** smoke `errosDoAppD690` e `testesVisuaisD690` (novos), `designLabG4`; backend `errosDoApp` (novo); gates `css-importante` (novo) e `quality-profile`.
 
-<!-- Próxima decisão: D-PROD-655 -->
+<!-- Próxima decisão: D-PROD-657 -->

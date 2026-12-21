@@ -80,7 +80,7 @@ describe("D-PROD-650 tela Configurações", () => {
     expect(await screen.findByTestId("configuracoes-conta")).toBeTruthy();
     expect(screen.queryByTestId("configuracoes-fazenda")).toBeNull();
     expect(screen.getByTestId("configuracao-tema:escuro").getAttribute("aria-checked")).toBe("true");
-    expect(screen.getByTestId("configuracao-sincronizacao").textContent).toContain("2 aguardando envio");
+    expect(screen.getByTestId("configuracao-sincronizacao").textContent).toContain("Aguardando envio (2)");
     await waitFor(() => expect(screen.getByTestId("configuracao-versao").textContent).toContain("Versão abcdef1"));
   });
 

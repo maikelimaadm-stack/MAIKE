@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Check, Loader2, X } from "lucide-react";
 import MobileSheet, { MobileSheetPortalCtx, useMediaQuery } from "@/components/common/MobileSheet";
+import { useLayoutFixo } from "@/hooks/useLayoutFixo";
 import { PillBtn } from "@/components/cadastro/base1/Base1Ui";
 import { useMovimentoBase1 } from "@/components/cadastro/base1/movimentoBase1";
 import { useCascoBase1 } from "@/components/cadastro/base1/telaBase1";
@@ -91,8 +92,12 @@ function PaginaDoCadastroRapido({ onClose, title, formId, saving, casco, childre
  * }} props
  */
 export default function CadastroRapidoSheet({ open, onClose, title, formId, saving = false, children }) {
-  const desktop = useMediaQuery("(min-width: 1024px)");
-  const celular = useMediaQuery("(max-width: 639px)");
+  const desktopAgora = useMediaQuery("(min-width: 1024px)");
+  const celularAgora = useMediaQuery("(max-width: 639px)");
+  // D-PROD-656: aberto, fica na apresentação em que abriu — girar o tablet não remonta o formulário.
+  const modo = useLayoutFixo(celularAgora ? "celular" : desktopAgora ? "desktop" : "tablet", { ativo: open });
+  const desktop = modo === "desktop";
+  const celular = modo === "celular";
   // O formulário aberto aqui é uma tela Base1 (`cadastro-b1--full-page`): vale o movimento do design (D-PROD-165).
   useMovimentoBase1(open);
   const casco = useCascoBase1();

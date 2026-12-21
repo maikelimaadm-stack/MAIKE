@@ -2,6 +2,7 @@ import React from "react";
 import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
 import { cn } from "@/lib/utils";
 import { useCelular } from "@/components/common/MobileSheet";
+import { useLayoutFixo } from "@/hooks/useLayoutFixo";
 import { NavegacaoDoRegistro, temNavegacao, useNavegacaoDoRegistro } from "./registroNavBase1";
 
 // D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
@@ -43,7 +44,8 @@ function useEmpilhado() {
     mq.addEventListener?.("change", aplicar);
     return () => mq.removeEventListener?.("change", aplicar);
   }, []);
-  return empilhado;
+  // D-PROD-656: no aparelho de toque, girar não troca abas por seções no meio do registro (remontaria os campos).
+  return useLayoutFixo(empilhado, { soNoToque: true });
 }
 
 function usePrefersReducedMotion() {
