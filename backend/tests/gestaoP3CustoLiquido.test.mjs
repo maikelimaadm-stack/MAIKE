@@ -21,6 +21,10 @@
  *  L4. SEM_PRODUTOS inalterado; PUT regrava o rateio;
  *  L5. idempotência, falha forçada (gatilho) com rollback total, concorrência;
  *  L6. CHECKs novos recusam INSERT/UPDATE direto incoerente.
+ *
+ * D-PROD-651 (etapa 03): o geral passa a ser rateado só entre as MERCADORIAS (o vetor com serviço mudou) e os vetores
+ * ganham, opcionais, ajustes da linha, geral em percentual e despesas de aquisição; a compra leva ao lote e ao
+ * movimento o `custo_total` (líquido + despesas de fora) quando o vetor o traz.
  */
 
 import { test, describe, before, after } from 'node:test';
@@ -78,7 +82,10 @@ const documentoDoVetor = async (s, e, caso) => {
     }
     const produto = await novoProduto(s, e, it.unidade, it.peso_por_saco_kg);
     produtos.push(produto);
-    itens.push({ tipo_item: 'MERCADORIA', produto_id: produto.id, local_estoque_id: s.local.id, unidade: it.unidade, quantidade: it.quantidade, valor_unitario: it.valor_unitario });
+    itens.push({
+      tipo_item: 'MERCADORIA', produto_id: produto.id, local_estoque_id: s.local.id, unidade: it.unidade, quantidade: it.quantidade, valor_unitario: it.valor_unitario,
+      ...(it.desconto ? { desconto: it.desconto } : {}), ...(it.acrescimo ? { acrescimo: it.acrescimo } : {}),
+    });
   }
   const pagar = caso.direcao === 'PAGAR';
   const doc = {
@@ -93,6 +100,10 @@ const documentoDoVetor = async (s, e, caso) => {
     itens,
     valor_desconto: caso.valor_desconto,
     valor_acrescimo: caso.valor_acrescimo,
+    // D-PROD-651: os campos novos só quando o vetor os traz (sem eles o corpo é o de antes).
+    ...(caso.desconto_percentual ? { desconto_percentual: caso.desconto_percentual } : {}),
+    ...(caso.acrescimo_percentual ? { acrescimo_percentual: caso.acrescimo_percentual } : {}),
+    ...(caso.despesas ? { despesas: caso.despesas } : {}),
     rateio_modo: 'PERCENTUAL',
     rateios: [{ natureza_id: (pagar ? e.desp : e.rec).id, percentual: '100' }],
     parcelas: [{ vencimento: '2027-07-10', valor: caso.esperado.valor_total }],
@@ -147,7 +158,7 @@ describe('L1 — vetores compartilhados (rascunho, prévia, confirmação, lote 
           const mov = await p.movimentacaoEstoque.findUnique({ where: { id: it.movimentacao_estoque_id } });
           assert.deepEqual(
             [q8(lote.custo_unitario), q4(mov.valor_total), q8(mov.valor_unitario), q4(mov.quantidade)],
-            [esp.itens[k].custo_kg, q4(esp.itens[k].valor_liquido), esp.itens[k].custo_kg, esp.itens[k].quantidade_estoque],
+            [esp.itens[k].custo_kg, q4(esp.itens[k].custo_total ?? esp.itens[k].valor_liquido), esp.itens[k].custo_kg, esp.itens[k].quantidade_estoque],
             `item ${k + 1}: lote custo / movimento valor_total / valor_unitario / kg`,
           );
         }
@@ -160,10 +171,22 @@ describe('L1 — vetores compartilhados (rascunho, prévia, confirmação, lote 
       }
       // documento: totais, título e linhas
       assert.deepEqual([d.valor_bruto, d.valor_total, confirmado.titulos.map((t) => t.valor)], [esp.valor_bruto, esp.valor_total, [esp.valor_total]]);
-      assert.deepEqual(linhas(d.itens), esp.itens, 'rascunho (detalhe)');
-      assert.deepEqual(linhas(confirmado.itens), esp.itens, 'confirmado (detalhe; custo do lote)');
+      assert.deepEqual(linhas(d.itens), linhas(esp.itens), 'rascunho (detalhe)');
+      assert.deepEqual(linhas(confirmado.itens), linhas(esp.itens), 'confirmado (detalhe; custo do lote)');
       const soma = esp.itens.reduce((t, i) => t.plus(D(i.valor_liquido)), D(0));
       assert.equal(soma.toFixed(caso.casas), esp.valor_total, 'Σ líquido = total do documento');
+      // D-PROD-651: os campos novos do vetor (quando vêm) no rascunho e no confirmado, e o resumo dos valores.
+      const NOVOS = ['valor_desconto_item', 'valor_acrescimo_item', 'valor_despesas_documento', 'valor_despesas_externas', 'custo_total'];
+      for (const [k, e2] of esp.itens.entries()) {
+        for (const campo of NOVOS.filter((c) => c in e2)) {
+          assert.equal(d.itens[k][campo], e2[campo], `rascunho item ${k + 1}.${campo}`);
+          assert.equal(confirmado.itens[k][campo], e2[campo], `confirmado item ${k + 1}.${campo}`);
+        }
+      }
+      if (esp.resumo_valores) {
+        assert.deepEqual(d.resumo_valores, esp.resumo_valores, 'resumo do rascunho');
+        assert.deepEqual(confirmado.resumo_valores, esp.resumo_valores, 'resumo do confirmado');
+      }
       const gravados = await p.operacaoFinanceiraItem.findMany({ where: { cliente_id: s.c, operacao_id: d.id }, orderBy: { ordem: 'asc' } });
       assert.deepEqual(
         gravados.map((g) => [g.ordem, q4(g.valor_desconto_rateado), q4(g.valor_acrescimo_rateado), q4(g.valor_liquido)]),
@@ -187,7 +210,8 @@ describe('L1 — vetores compartilhados (rascunho, prévia, confirmação, lote 
         const d = await A.criar(s.token, doc);
         const prev = await A.previa(s.token, d.id, e.id);
         assert.deepEqual(prev.bloqueios, []);
-        assert.deepEqual(linhas(prev.plano.itens), caso.esperado.itens);
+        assert.deepEqual(linhas(prev.plano.itens), linhas(caso.esperado.itens));
+        if (caso.esperado.resumo_valores) assert.deepEqual(prev.plano.resumo_valores, caso.esperado.resumo_valores, 'resumo da prévia');
         assert.deepEqual(prev.plano.avisos.map((a) => a.codigo), caso.esperado.avisos);
         const rateados = prev.plano.avisos.find((a) => a.codigo === 'desconto_acrescimo_rateados');
         if (rateados) assert.match(rateados.mensagem, caso.direcao === 'PAGAR' ? /custo do lote é o valor líquido/ : /custo do estoque/, 'texto do aviso conforme a direção');

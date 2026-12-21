@@ -201,6 +201,8 @@ const MODELOS_FOTO = [
   'operacaoFinanceiraItemRateio',
   // D-PROD-158: eventos de retificação/exclusão (idem).
   'operacaoFinanceiraEvento',
+  // D-PROD-651: despesas de aquisição do lançamento (idem).
+  'operacaoFinanceiraDespesa',
   'tituloFinanceiro', 'liquidacaoFinanceira', 'liquidacaoFinanceiraEstorno', 'produto', 'estoqueLoteNota', 'movimentacaoEstoque',
   'operacaoIdempotente', 'auditLog', 'entidadeCodigoSequencia', 'fornecedor', 'naturezaFinanceira', 'centroCusto', 'centroResultado',
   'localEstoque', 'empresa',

@@ -25,6 +25,12 @@
  * `operation_id`, `motivo`), POST `/:id/excluir` (cancelar + excluir; corpo
  * `{empresa_id, versao, operation_id, motivo}`), `situacao` na lista e
  * `duplicado_de_id` opcional no POST de criação. Schemas fechados.
+ *
+ * D-PROD-651 (Estoque × Financeiro, etapa 03): `itens[].desconto` e `itens[].acrescimo` (`{tipo: 'VALOR', valor}` ou
+ * `{tipo: 'PERCENTUAL', percentual}`, sobre o bruto da linha), `desconto_percentual`/`acrescimo_percentual` do
+ * documento (sobre a soma dos subtotais das mercadorias; exclusivos com o valor do mesmo ajuste) e `despesas` (até
+ * 20: frete, seguro, imposto, descarga, outra; rateio por VALOR ou QUANTIDADE; cobrança NESTE_DOCUMENTO ou
+ * FORA_DO_DOCUMENTO). Todos opcionais: sem eles o corpo é o de antes.
  */
 
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
@@ -32,8 +38,9 @@ import { GUARDAS } from '../../shared/auth/guardasRotas.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { METODOS } from './financeiroCatalogo.js';
 import {
-  CONDICOES, CONTEUDOS, DIRECOES, MAX_ITENS, MAX_PARCELAS, MAX_RATEIOS, MAX_RATEIOS_ITENS_TOTAL, RATEIO_MODOS, TIPOS_ITEM,
+  COBRANCAS_DESPESA, CONDICOES, CONTEUDOS, DIRECOES, MAX_DESPESAS, MAX_ITENS, MAX_PARCELAS, MAX_RATEIOS, MAX_RATEIOS_ITENS_TOTAL, RATEIO_MODOS, TIPOS_DESPESA, TIPOS_ITEM,
 } from './operacaoFinanceiraPlano.js';
+import { CRITERIO_QUANTIDADE, CRITERIO_VALOR, TIPOS_AJUSTE } from './valoresAquisicao.js';
 import {
   LIMITE_LISTA_MAXIMO, LIMITE_LISTA_PADRAO, SITUACOES_LISTA, cancelar, confirmar, criarRascunho, descartarRascunho, detalhar, elegibilidade, estornarLiquidacao,
   excluirConfirmado, listar, previa, registrarLiquidacao, retificar, substituirRascunho,
@@ -66,6 +73,31 @@ const RATEIO = {
   additionalProperties: false,
   properties: { natureza_id: ID, centro_custo_id: ID_NULO, centro_resultado_id: ID_NULO, valor: DINHEIRO_NULO, percentual: PERCENTUAL_NULO },
 };
+/**
+ * D-PROD-651: desconto ou acréscimo da linha. VALOR com até 4 casas (as da moeda são conferidas no plano); PERCENTUAL
+ * de 0 a 100 com até 6 casas. O campo do outro tipo é ignorado, como o par valor/percentual da linha de rateio.
+ */
+const AJUSTE = {
+  type: ['object', 'null'],
+  required: ['tipo'],
+  additionalProperties: false,
+  properties: { tipo: ENUM(TIPOS_AJUSTE), valor: DINHEIRO_NULO, percentual: PERCENTUAL_NULO },
+};
+/** D-PROD-651: despesa de aquisição (o domínio de cada campo é fechado aqui; a regra da compra, no plano). */
+const DESPESA = {
+  type: 'object',
+  required: ['tipo', 'valor', 'criterio', 'cobranca'],
+  additionalProperties: false,
+  properties: {
+    tipo: ENUM(TIPOS_DESPESA),
+    descricao: TEXTO_NULO(120),
+    valor: DINHEIRO,
+    criterio: ENUM([CRITERIO_VALOR, CRITERIO_QUANTIDADE]),
+    cobranca: ENUM(COBRANCAS_DESPESA),
+    fornecedor_id: ID_NULO,
+    documento_numero: TEXTO_NULO(64),
+  },
+};
 const ITEM = {
   type: 'object',
   required: ['tipo_item', 'unidade', 'quantidade', 'valor_unitario'],
@@ -82,6 +114,8 @@ const ITEM = {
     // D-PROD-156: linhas do rateio POR ITEM (mesmo formato da linha geral). O teto
     // por item (20) é do normalizador, com item e linha no erro; aqui só o do documento.
     rateios: { type: 'array', maxItems: MAX_RATEIOS_ITENS_TOTAL, items: RATEIO },
+    desconto: AJUSTE,
+    acrescimo: AJUSTE,
   },
 };
 const PARCELA = { type: 'object', required: ['vencimento', 'valor'], additionalProperties: false, properties: { vencimento: DIA, valor: DINHEIRO } };
@@ -101,6 +135,10 @@ const DOC_PROPS = {
   valor_bruto: DINHEIRO_NULO,
   valor_desconto: DINHEIRO_NULO,
   valor_acrescimo: DINHEIRO_NULO,
+  // D-PROD-651: geral em percentual (exclusivo com o valor do mesmo ajuste) e despesas de aquisição.
+  desconto_percentual: PERCENTUAL_NULO,
+  acrescimo_percentual: PERCENTUAL_NULO,
+  despesas: { type: 'array', maxItems: MAX_DESPESAS, items: DESPESA },
   itens: { type: 'array', maxItems: MAX_ITENS, items: ITEM },
   rateio_modo: ENUM(RATEIO_MODOS),
   // D-PROD-156: GERAL | POR_ITEM (ausente/null → GERAL). Só tipado: o domínio é do normalizador (422 escopo_invalido).
@@ -276,8 +314,8 @@ const PERFIL_GRAVAR = {
 };
 
 // ─── anti-coerção (preValidation, antes do AJV) ─────────────────────────────
-const VALORES_TOPO = ['valor_bruto', 'valor_desconto', 'valor_acrescimo', 'valor'];
-const VALORES_LINHA = Object.freeze({ itens: ['quantidade', 'valor_unitario'], rateios: ['valor', 'percentual'], parcelas: ['valor'] });
+const VALORES_TOPO = ['valor_bruto', 'valor_desconto', 'valor_acrescimo', 'valor', 'desconto_percentual', 'acrescimo_percentual'];
+const VALORES_LINHA = Object.freeze({ itens: ['quantidade', 'valor_unitario'], rateios: ['valor', 'percentual'], parcelas: ['valor'], despesas: ['valor'] });
 /** D-PROD-156: valores da linha do rateio de um item (`itens[i].rateios[j]`). */
 const VALORES_LINHA_ITEM = Object.freeze(['valor', 'percentual']);
 
@@ -314,6 +352,15 @@ export const recusarCoercaoFinanceira = (corpo) => {
   }
   // D-PROD-156: a coerção também chegaria às linhas do rateio por item.
   if (!Array.isArray(c.itens)) return;
+  // D-PROD-651: e ao desconto/acréscimo da linha.
+  c.itens.forEach((item, indice) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return;
+    for (const ajuste of ['desconto', 'acrescimo']) {
+      const a = item[ajuste];
+      if (!a || typeof a !== 'object' || Array.isArray(a)) continue;
+      for (const chave of ['valor', 'percentual']) conferirValor(a, chave, `itens.${indice}.${ajuste}.${chave}`, { colecao: 'itens', indice });
+    }
+  });
   c.itens.forEach((item, indice) => {
     const linhas = item && typeof item === 'object' && !Array.isArray(item) ? item.rateios : null;
     if (!Array.isArray(linhas)) return;

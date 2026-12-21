@@ -65,8 +65,9 @@ import {
   CASAS_CUSTO, CASAS_CUSTO_UNITARIO, CASAS_PERCENTUAL, CASAS_PRECO, CASAS_QUANTIDADE, CASAS_RESIDUO, ZERO, arredondar, casasDecimais, dec, paraBanco, somar, texto,
 } from './decimalFinanceiro.js';
 import {
-  ESCOPO_PADRAO, consolidarRateio, diaValido, estoqueNoCadastro, normalizarDocumento, percentualDe, planejarOperacao, simularEfeitosEstoque, tipoNaturezaDa,
+  ESCOPO_PADRAO, consolidarRateio, diaValido, estoqueNoCadastro, normalizarDocumento, percentualDe, planejarOperacao, resumoDeValores, simularEfeitosEstoque, tipoNaturezaDa,
 } from './operacaoFinanceiraPlano.js';
+import { TIPO_PERCENTUAL, TIPO_VALOR } from './valoresAquisicao.js';
 
 export { planejarOperacao } from './operacaoFinanceiraPlano.js';
 
@@ -269,8 +270,14 @@ export const carregarReferencias = async (tx, clienteId, empresaId, doc) => {
     })
     : [];
   const locais = locIds.length ? await tx.localEstoque.findMany({ where: { cliente_id: clienteId, id: { in: locIds } }, select: { id: true, nome: true, ativo: true } }) : [];
+  // D-PROD-651: fornecedor (transportadora, seguradora...) de cada despesa cobrada à parte.
+  const fornIds = unicos((doc.despesas ?? []).map((d) => d.fornecedor_id));
+  const fornecedoresDespesa = fornIds.length
+    ? await tx.fornecedor.findMany({ where: { cliente_id: clienteId, id: { in: fornIds } }, select: { id: true, empresa_id: true, nome: true, ativo: true } })
+    : [];
   return {
     parceiro,
+    fornecedoresDespesa: new Map(fornecedoresDespesa.map((f) => [f.id, f])),
     naturezas: new Map(naturezas.map((n) => [n.id, n])),
     sinteticas: new Set(filhas.map((f) => f.pai_id)),
     centrosCusto: new Map(ccs.map((c) => [c.id, c])),
@@ -317,6 +324,8 @@ const MENSAGENS = Object.freeze({
   centro_custo_inativo: 'centro de custo inativo',
   centro_resultado_nao_encontrado: 'centro de resultado não encontrado nesta empresa',
   centro_resultado_inativo: 'centro de resultado inativo',
+  fornecedor_despesa_nao_encontrado: 'fornecedor da despesa não encontrado nesta empresa',
+  fornecedor_despesa_inativo: 'fornecedor da despesa inativo',
 });
 
 /**
@@ -374,6 +383,13 @@ export const problemasDeReferencia = (doc, refs, perfil) => {
       else if (!c.ativo) add('centro_resultado_id', 'centro_resultado_inativo', extra);
     }
   };
+  // D-PROD-651: o fornecedor da despesa (quando informado) é desta empresa e está ativo.
+  (doc.despesas ?? []).forEach((d, indice) => {
+    if (!d.fornecedor_id) return;
+    const f = refs.fornecedoresDespesa?.get(d.fornecedor_id);
+    if (!f || f.empresa_id !== doc.empresa_id) add('fornecedor_id', 'fornecedor_despesa_nao_encontrado', { colecao: 'despesas', indice });
+    else if (!f.ativo) add('fornecedor_id', 'fornecedor_despesa_inativo', { colecao: 'despesas', indice });
+  });
   doc.rateios.forEach((r, indice) => conferirLinha(r, { colecao: 'rateios', indice }));
   doc.itens.forEach((it, indice) => {
     (it.rateios ?? []).forEach((r, subindice) => conferirLinha(r, { colecao: 'itens', indice, subcolecao: 'rateios', subindice }));
@@ -410,7 +426,13 @@ const linhaDoBanco = (op, r) => ({
  * `rateio_escopo` NULL (documento anterior à P3-02) é GERAL; as linhas por item
  * vão para o SEU item pelo `item_id` (D-PROD-156).
  */
-const documentoDoBanco = (op, itens, rateios, titulos, itemRateios = []) => ({
+/**
+ * D-PROD-651: ajuste da linha gravado → o do documento normalizado (`null` = nenhum).
+ * @param {string|null} tipo @param {any} informado
+ */
+const ajusteDoBanco = (tipo, informado) => (tipo && informado !== null && informado !== undefined ? { tipo, informado: dec(informado) } : null);
+
+const documentoDoBanco = (op, itens, rateios, titulos, itemRateios = [], despesas = []) => ({
   empresa_id: op.empresa_id,
   direcao: op.direcao,
   conteudo: op.conteudo,
@@ -422,13 +444,22 @@ const documentoDoBanco = (op, itens, rateios, titulos, itemRateios = []) => ({
   documento_referencia: op.documento_referencia,
   metodo_preferido: op.metodo_preferido,
   valor_bruto: op.conteudo === 'SEM_PRODUTOS' ? dec(op.valor_bruto) : null,
-  valor_desconto: dec(op.valor_desconto),
-  valor_acrescimo: dec(op.valor_acrescimo),
+  // D-PROD-651: o GERAL informado. Tipo NULL = documento anterior: o geral é o valor do cabeçalho; em PERCENTUAL o valor
+  // informado é zero e vale o percentual; em VALOR, o geral gravado (o cabeçalho passou a ser a soma das linhas).
+  valor_desconto: op.desconto_tipo === TIPO_PERCENTUAL ? ZERO : dec(op.valor_desconto_geral ?? op.valor_desconto),
+  valor_acrescimo: op.acrescimo_tipo === TIPO_PERCENTUAL ? ZERO : dec(op.valor_acrescimo_geral ?? op.valor_acrescimo),
+  desconto_percentual: op.desconto_tipo === TIPO_PERCENTUAL ? dec(op.desconto_percentual) : null,
+  acrescimo_percentual: op.acrescimo_tipo === TIPO_PERCENTUAL ? dec(op.acrescimo_percentual) : null,
+  despesas: [...despesas].sort((a, b) => a.ordem - b.ordem).map((d) => ({
+    ordem: d.ordem, tipo: d.tipo, descricao: d.descricao ?? null, valor: dec(d.valor), criterio: d.criterio, cobranca: d.cobranca,
+    fornecedor_id: d.fornecedor_id ?? null, documento_numero: d.documento_numero ?? null,
+  })),
   rateio_modo: op.rateio_modo,
   rateio_escopo: op.rateio_escopo ?? ESCOPO_PADRAO,
   itens: [...itens].sort((a, b) => a.ordem - b.ordem).map((i) => ({
     ordem: i.ordem, tipo_item: i.tipo_item, unidade: i.unidade, quantidade: dec(i.quantidade), valor_unitario: dec(i.valor_unitario),
     produto_id: i.produto_id, local_estoque_id: i.local_estoque_id, descricao: i.descricao,
+    desconto: ajusteDoBanco(i.desconto_tipo, i.desconto_informado), acrescimo: ajusteDoBanco(i.acrescimo_tipo, i.acrescimo_informado),
     rateios: itemRateios.filter((r) => r.item_id === i.id).sort((a, b) => a.ordem - b.ordem).map((r) => linhaDoBanco(op, r)),
   })),
   rateios: [...rateios].sort((a, b) => a.ordem - b.ordem).map((r) => linhaDoBanco(op, r)),
@@ -462,6 +493,22 @@ const colunasDoLiquido = (i) => ({
   valor_desconto_rateado: paraBanco(i.valor_desconto_rateado, 4),
   valor_acrescimo_rateado: paraBanco(i.valor_acrescimo_rateado, 4),
   valor_liquido: paraBanco(i.valor_liquido, 4),
+  // D-PROD-651: ajustes da linha e despesas rateadas (valores calculados pelo plano).
+  valor_desconto_item: paraBanco(i.valor_desconto_item ?? ZERO, 4),
+  valor_acrescimo_item: paraBanco(i.valor_acrescimo_item ?? ZERO, 4),
+  valor_despesas_documento: paraBanco(i.valor_despesas_documento ?? ZERO, 4),
+  valor_despesas_externas: paraBanco(i.valor_despesas_externas ?? ZERO, 4),
+});
+/** D-PROD-651: as colunas calculadas da linha que a confirmação confere e regrava se mudaram. */
+const CAMPOS_DO_LIQUIDO = Object.freeze([
+  'valor_desconto_rateado', 'valor_acrescimo_rateado', 'valor_liquido', 'valor_desconto_item', 'valor_acrescimo_item', 'valor_despesas_documento', 'valor_despesas_externas',
+]);
+/** D-PROD-651: o ajuste INFORMADO da linha (tipo e valor/percentual) para gravar. */
+const colunasDoAjuste = (i) => ({
+  desconto_tipo: i.desconto?.tipo ?? null,
+  desconto_informado: i.desconto ? paraBanco(i.desconto.informado, CASAS_PERCENTUAL) : null,
+  acrescimo_tipo: i.acrescimo?.tipo ?? null,
+  acrescimo_informado: i.acrescimo ? paraBanco(i.acrescimo.informado, CASAS_PERCENTUAL) : null,
 });
 
 /** Linha de rateio (geral ou por item) para gravar, com o retrato dos nomes. */
@@ -521,6 +568,7 @@ const gravarFilhos = async (tx, clienteId, op, plano, refs, { mantidos = new Map
         valor_unitario: paraBanco(i.valor_unitario, CASAS_PRECO),
         valor_total: paraBanco(i.valor_total, 4),
         ...colunasDoLiquido(i),
+        ...colunasDoAjuste(i),
       })),
     });
     for (const c of criados) itemPorOrdem.set(c.ordem, c.id);
@@ -530,6 +578,15 @@ const gravarFilhos = async (tx, clienteId, op, plano, refs, { mantidos = new Map
   const linhasDosItens = plano.itens.flatMap((i) =>
     i.rateios.map((r) => ({ ...linhaDeRateioParaGravar(base, op, r, refs), item_id: /** @type {string} */ (itemPorOrdem.get(i.ordem)) })));
   if (linhasDosItens.length) await tx.operacaoFinanceiraItemRateio.createMany({ data: linhasDosItens });
+  // D-PROD-651: as despesas de aquisição vigentes, na ordem.
+  if (plano.despesas?.length) {
+    await tx.operacaoFinanceiraDespesa.createMany({
+      data: plano.despesas.map((d) => ({
+        ...base, operacao_id: op.id, ordem: d.ordem, tipo: d.tipo, descricao: d.descricao ?? null, valor: paraBanco(d.valor, 4), criterio: d.criterio,
+        cobranca: d.cobranca, fornecedor_id: d.fornecedor_id ?? null, documento_numero: d.documento_numero ?? null,
+      })),
+    });
+  }
   await tx.tituloFinanceiro.createMany({
     data: plano.parcelas.map((p) => ({
       ...base,
@@ -589,8 +646,13 @@ const apagarFilhosDoRascunho = async (tx, clienteId, empresaId, operacaoId) => {
   await tx.tituloFinanceiro.deleteMany({ where: w });
   await tx.operacaoFinanceiraRateio.deleteMany({ where: w });
   await tx.operacaoFinanceiraItemRateio.deleteMany({ where: { ...w, empresa_id: empresaId } });
+  await tx.operacaoFinanceiraDespesa.deleteMany({ where: { ...w, empresa_id: empresaId } });
   await tx.operacaoFinanceiraItem.deleteMany({ where: w });
 };
+
+/** D-PROD-651: despesas do documento, pelo índice (cliente_id, empresa_id, operacao_id). */
+const lerDespesas = (tx, clienteId, empresaId, operacaoId) =>
+  tx.operacaoFinanceiraDespesa.findMany({ where: { cliente_id: clienteId, empresa_id: empresaId, operacao_id: operacaoId }, orderBy: { ordem: 'asc' } });
 
 /** Linhas por item do documento (D-PROD-156), pelo índice (cliente_id, empresa_id, operacao_id). */
 const lerItemRateios = (tx, clienteId, empresaId, operacaoId) =>
@@ -611,6 +673,15 @@ const camposDoCabecalho = (doc, plano, refs) => ({
   valor_desconto: paraBanco(plano.valor_desconto, 4),
   valor_acrescimo: paraBanco(plano.valor_acrescimo, 4),
   valor_total: paraBanco(plano.valor_total, 4),
+  // D-PROD-651: o geral informado (tipo, percentual) e apurado, e as despesas de aquisição; sempre explícitos em POST/PUT.
+  desconto_tipo: plano.desconto_tipo,
+  desconto_percentual: plano.desconto_percentual ? paraBanco(plano.desconto_percentual, CASAS_PERCENTUAL) : null,
+  acrescimo_tipo: plano.acrescimo_tipo,
+  acrescimo_percentual: plano.acrescimo_percentual ? paraBanco(plano.acrescimo_percentual, CASAS_PERCENTUAL) : null,
+  valor_desconto_geral: paraBanco(plano.valor_desconto_geral, 4),
+  valor_acrescimo_geral: paraBanco(plano.valor_acrescimo_geral, 4),
+  valor_despesas_documento: paraBanco(plano.valor_despesas_documento, 4),
+  valor_despesas_externas: paraBanco(plano.valor_despesas_externas, 4),
   rateio_modo: doc.rateio_modo,
   // D-PROD-156: sempre explícito em POST/PUT (NULL só nos documentos anteriores).
   rateio_escopo: doc.rateio_escopo,
@@ -631,6 +702,13 @@ const auditoriaDoc = (op, extra = {}) => ({
   valor_desconto: texto(op.valor_desconto, op.moeda_casas),
   valor_acrescimo: texto(op.valor_acrescimo, op.moeda_casas),
   valor_total: texto(op.valor_total, op.moeda_casas),
+  // D-PROD-651: geral apurado e despesas de aquisição (no documento e fora dele).
+  desconto_tipo: op.desconto_tipo ?? null,
+  acrescimo_tipo: op.acrescimo_tipo ?? null,
+  valor_desconto_geral: texto(op.valor_desconto_geral, op.moeda_casas),
+  valor_acrescimo_geral: texto(op.valor_acrescimo_geral, op.moeda_casas),
+  valor_despesas_documento: texto(op.valor_despesas_documento ?? 0, op.moeda_casas),
+  valor_despesas_externas: texto(op.valor_despesas_externas ?? 0, op.moeda_casas),
   versao: op.versao,
   ...extra,
 });
@@ -640,6 +718,7 @@ const contagens = (plano) => ({
   rateios_n: plano.rateios.length,
   rateios_itens_n: plano.itens.reduce((t, i) => t + i.rateios.length, 0),
   parcelas_n: plano.parcelas.length,
+  despesas_n: plano.despesas?.length ?? 0,
   itens_estoque_n: plano.efeitos_estoque.entradas.length + plano.efeitos_estoque.saidas.length,
 });
 
@@ -657,6 +736,7 @@ const INCLUDE_DETALHE = Object.freeze({
     },
   },
   rateios: { orderBy: { ordem: 'asc' } },
+  despesas: { orderBy: { ordem: 'asc' }, include: { fornecedor: { select: { nome: true } } } }, // D-PROD-651
   titulos: {
     orderBy: { numero_parcela: 'asc' },
     include: {
@@ -731,14 +811,55 @@ const consolidadoDoDetalhe = (op, c) => {
  * Custo por kg e resíduo da linha no DETALHE (só compra de mercadoria): o custo é o de aquisição (líquido gravado ÷ kg; D-PROD-256: o `custo_unitario` do lote é o valor vigente no poço, não o de aquisição). Resíduo = líquido − kg × custo (8 casas, exato).
  */
 const custoDoItem = (op, i) => {
-  if (op.direcao !== 'PAGAR' || i.tipo_item !== 'MERCADORIA' || i.quantidade_estoque == null) return { custo_kg: null, residuo_custo: null };
+  if (op.direcao !== 'PAGAR' || i.tipo_item !== 'MERCADORIA' || i.quantidade_estoque == null) return { custo_total: null, custo_kg: null, residuo_custo: null };
   const kg = dec(i.quantidade_estoque);
-  const liquido = dec(i.valor_liquido);
+  // D-PROD-651: o custo da compra é o líquido + as despesas cobradas fora do documento.
+  const liquido = dec(i.valor_liquido).plus(dec(i.valor_despesas_externas ?? 0));
   // D-PROD-256: o custo da camada passa a ser o valor vigente no poço (reavaliado a cada saída); o de aquisição é o líquido ÷ kg gravado no item.
   // D-PROD-645: 8 casas, como na compra confirmada (o documento antigo, de 4, mostra o mesmo custo com zeros no fim
   // só quando a conta fecha; o custo GRAVADO no lote é o que o motor recebeu na confirmação).
   const custo = arredondar(liquido.dividedBy(kg), CASAS_CUSTO_UNITARIO);
-  return { custo_kg: texto(custo, CASAS_CUSTO_UNITARIO), residuo_custo: texto(liquido.minus(kg.times(custo)), CASAS_RESIDUO) };
+  return { custo_total: texto(liquido, op.moeda_casas), custo_kg: texto(custo, CASAS_CUSTO_UNITARIO), residuo_custo: texto(liquido.minus(kg.times(custo)), CASAS_RESIDUO) };
+};
+
+/**
+ * D-PROD-651: ajuste da linha na resposta, no MESMO formato do corpo (`null` = nenhum), para a tela devolver igual.
+ * @param {string|null} tipo @param {any} informado @param {number} c
+ */
+const ajustePublico = (tipo, informado, c) => {
+  if (!tipo || informado === null || informado === undefined) return null;
+  return tipo === TIPO_PERCENTUAL ? { tipo, percentual: texto(informado, CASAS_PERCENTUAL) } : { tipo, valor: texto(informado, c) };
+};
+
+/** D-PROD-651: valores do resumo (Decimal) em texto na escala da moeda. @param {any} r @param {number} c */
+const resumoPublico = (r, c) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v === null ? null : texto(v, c)]));
+
+/** D-PROD-651: despesa de aquisição na resposta (o fornecedor pelo nome quando a leitura o traz). @param {any} d @param {number} c */
+const despesaPublica = (d, c, nomeFornecedor = null) => ({
+  ordem: d.ordem, tipo: d.tipo, descricao: d.descricao ?? null, valor: texto(d.valor, c), criterio: d.criterio, cobranca: d.cobranca,
+  fornecedor_id: d.fornecedor_id ?? null, fornecedor_nome: nomeFornecedor, documento_numero: d.documento_numero ?? null,
+});
+
+/** D-PROD-651: os campos novos do cabeçalho no detalhe (documento anterior: geral em VALOR = o valor do cabeçalho). @param {any} op */
+const valoresDoCabecalho = (op) => {
+  const c = op.moeda_casas;
+  const descontoGeral = op.valor_desconto_geral ?? op.valor_desconto;
+  const acrescimoGeral = op.valor_acrescimo_geral ?? op.valor_acrescimo;
+  return {
+    desconto_tipo: op.desconto_tipo ?? TIPO_VALOR,
+    desconto_percentual: texto(op.desconto_percentual, CASAS_PERCENTUAL),
+    valor_desconto_geral: texto(descontoGeral, c),
+    acrescimo_tipo: op.acrescimo_tipo ?? TIPO_VALOR,
+    acrescimo_percentual: texto(op.acrescimo_percentual, CASAS_PERCENTUAL),
+    valor_acrescimo_geral: texto(acrescimoGeral, c),
+    valor_despesas_documento: texto(op.valor_despesas_documento ?? 0, c),
+    valor_despesas_externas: texto(op.valor_despesas_externas ?? 0, c),
+    despesas: (op.despesas ?? []).map((d) => despesaPublica(d, c, d.fornecedor?.nome ?? null)),
+    resumo_valores: resumoPublico(resumoDeValores({
+      direcao: op.direcao, valor_bruto: op.valor_bruto, valor_total: op.valor_total, desconto_geral: descontoGeral, acrescimo_geral: acrescimoGeral,
+      despesas_documento: op.valor_despesas_documento ?? 0, despesas_externas: op.valor_despesas_externas ?? 0, itens: op.itens ?? [],
+    }), c),
+  };
 };
 
 /**
@@ -771,6 +892,7 @@ export const comoDetalhe = (op, historico = [], revisao = {}) => {
     valor_desconto: texto(op.valor_desconto, c),
     valor_acrescimo: texto(op.valor_acrescimo, c),
     valor_total: texto(op.valor_total, c),
+    ...valoresDoCabecalho(op),
     rateio_modo: op.rateio_modo,
     rateio_escopo: op.rateio_escopo ?? ESCOPO_PADRAO,
     metodo_preferido: op.metodo_preferido ?? null,
@@ -810,6 +932,13 @@ export const comoDetalhe = (op, historico = [], revisao = {}) => {
       valor_desconto_rateado: texto(i.valor_desconto_rateado, c),
       valor_acrescimo_rateado: texto(i.valor_acrescimo_rateado, c),
       valor_liquido: texto(i.valor_liquido, c),
+      // D-PROD-651: ajustes da linha (informado e apurado) e despesas rateadas na linha.
+      desconto: ajustePublico(i.desconto_tipo, i.desconto_informado, c),
+      acrescimo: ajustePublico(i.acrescimo_tipo, i.acrescimo_informado, c),
+      valor_desconto_item: texto(i.valor_desconto_item ?? 0, c),
+      valor_acrescimo_item: texto(i.valor_acrescimo_item ?? 0, c),
+      valor_despesas_documento: texto(i.valor_despesas_documento ?? 0, c),
+      valor_despesas_externas: texto(i.valor_despesas_externas ?? 0, c),
       ...custoDoItem(op, i),
       movimentacao_estoque_id: i.movimentacao_estoque_id ?? null,
       estoque_lote_nota_id: i.estoque_lote_nota_id ?? null,
@@ -1272,12 +1401,31 @@ const comoPlanoPublico = (plano, simulacao, refs) => {
     valor_desconto: texto(plano.valor_desconto, c),
     valor_acrescimo: texto(plano.valor_acrescimo, c),
     valor_total: texto(plano.valor_total, c),
+    // D-PROD-651: geral informado e apurado, despesas (com a parte de cada linha) e o resumo dos valores.
+    desconto_tipo: plano.desconto_tipo,
+    desconto_percentual: texto(plano.desconto_percentual, CASAS_PERCENTUAL),
+    valor_desconto_geral: texto(plano.valor_desconto_geral, c),
+    acrescimo_tipo: plano.acrescimo_tipo,
+    acrescimo_percentual: texto(plano.acrescimo_percentual, CASAS_PERCENTUAL),
+    valor_acrescimo_geral: texto(plano.valor_acrescimo_geral, c),
+    valor_despesas_documento: texto(plano.valor_despesas_documento, c),
+    valor_despesas_externas: texto(plano.valor_despesas_externas, c),
+    despesas: (plano.despesas ?? []).map((d) => ({
+      ...despesaPublica(d, c, d.fornecedor_id ? refs.fornecedoresDespesa?.get(d.fornecedor_id)?.nome ?? null : null),
+      partes: plano.itens.map((i, k) => ({ item_ordem: i.ordem, valor: texto(d.partes?.[k] ?? 0, c) })).filter((x) => dec(x.valor).gt(0)),
+    })),
+    resumo_valores: resumoPublico(plano.resumo_valores, c),
     rateio_escopo: plano.rateio_escopo,
     itens: plano.itens.map((i) => ({
       ordem: i.ordem, tipo_item: i.tipo_item, produto_id: i.produto_id ?? null, local_estoque_id: i.local_estoque_id ?? null, unidade: i.unidade,
       quantidade: texto(i.quantidade, CASAS_QUANTIDADE), valor_unitario: texto(i.valor_unitario, CASAS_PRECO), valor_total: texto(i.valor_total, c),
       fator_kg: texto(i.fator_kg, CASAS_QUANTIDADE), quantidade_estoque: texto(i.quantidade_estoque, CASAS_QUANTIDADE),
       valor_desconto_rateado: texto(i.valor_desconto_rateado, c), valor_acrescimo_rateado: texto(i.valor_acrescimo_rateado, c), valor_liquido: texto(i.valor_liquido, c),
+      desconto: i.desconto ? ajustePublico(i.desconto.tipo, i.desconto.informado, c) : null,
+      acrescimo: i.acrescimo ? ajustePublico(i.acrescimo.tipo, i.acrescimo.informado, c) : null,
+      valor_desconto_item: texto(i.valor_desconto_item ?? 0, c), valor_acrescimo_item: texto(i.valor_acrescimo_item ?? 0, c),
+      valor_despesas_documento: texto(i.valor_despesas_documento ?? 0, c), valor_despesas_externas: texto(i.valor_despesas_externas ?? 0, c),
+      custo_total: texto(i.custo_total, c),
       custo_kg: texto(i.custo_kg, CASAS_CUSTO_UNITARIO), residuo_custo: texto(i.residuo_custo, CASAS_RESIDUO),
       rateios: i.rateios.map((r) => linhaDoItem(r, i.valor_liquido)),
     })),
@@ -1325,17 +1473,18 @@ export const previa = async (contexto, id, corpo) => {
     const op = await travarCabecalho(tx, cli, empresaId, id, 'SHARE');
     if (op.status !== 'RASCUNHO') throw statusInvalido(op.status, 'RASCUNHO');
     const w = { cliente_id: cli, operacao_id: id };
-    const [itens, rateios, titulos, itemRateios] = [
+    const [itens, rateios, titulos, itemRateios, despesas] = [
       await tx.operacaoFinanceiraItem.findMany({ where: w }),
       await tx.operacaoFinanceiraRateio.findMany({ where: w }),
       await tx.tituloFinanceiro.findMany({ where: w }),
       await lerItemRateios(tx, cli, empresaId, id),
+      await lerDespesas(tx, cli, empresaId, id),
     ];
     /** @type {any[]} */
     const bloqueios = [];
     const perfil = await tx.perfilFinanceiroEmpresa.findUnique({ where: { cliente_id_empresa_id: { cliente_id: cli, empresa_id: empresaId } } });
     if (!perfil) bloqueios.push(comoBloqueio(perfilAusente(empresaId)));
-    const doc = documentoDoBanco(op, itens, rateios, titulos, itemRateios);
+    const doc = documentoDoBanco(op, itens, rateios, titulos, itemRateios, despesas);
     const refs = await carregarReferencias(tx, cli, empresaId, doc);
     bloqueios.push(...problemasDeReferencia(doc, refs, perfil ?? { pais: null, moeda: op.moeda }));
     let plano = null;
@@ -1481,9 +1630,9 @@ const aplicarEfeitosDoPlano = async (tx, contexto, a) => {
       ...colunasDoLiquido(itemPlano),
     };
     if (a.direcao === 'PAGAR') {
-      // Custo de aquisição LÍQUIDO: movimento = líquido da linha; lote = custo por kg do líquido.
+      // Custo de aquisição LÍQUIDO: movimento = líquido da linha + despesas cobradas fora (D-PROD-651); lote = custo por kg.
       const ent = await aplicarEntradaEstoque(tx, contexto, {
-        ...comum, custoUnitarioKg: e.custo_kg, valorTotal: e.valor_liquido, origem: { operacaoId: a.operacaoId, tipoDetalhado: 'compra_financeiro' },
+        ...comum, custoUnitarioKg: e.custo_kg, valorTotal: e.custo_total ?? e.valor_liquido, origem: { operacaoId: a.operacaoId, tipoDetalhado: 'compra_financeiro' },
         // D-PROD-282: lote e validade do item (vêm na confirmação; o motor exige conforme o produto).
         lote: { fabricante: a.lotesPorItem?.get(e.item_ordem)?.lote_fabricante ?? null, validade: a.lotesPorItem?.get(e.item_ordem)?.data_validade ?? null },
       });
@@ -1537,9 +1686,10 @@ export const confirmarNaTransacao = async (tx, contexto, id, corpo, lotesPorItem
   const titulos = await tx.tituloFinanceiro.findMany({ where: w });
   const rateios = await tx.operacaoFinanceiraRateio.findMany({ where: w });
   const itemRateios = await lerItemRateios(tx, cli, empresaId, id);
+  const despesas = await lerDespesas(tx, cli, empresaId, id);
   await exigirLinhasDoDocumento(tx, cli, empresaId, id);
   const perfil = await lerPerfil(tx, cli, empresaId);
-  const doc = documentoDoBanco(op, itens, rateios, titulos, itemRateios);
+  const doc = documentoDoBanco(op, itens, rateios, titulos, itemRateios, despesas);
   const refs = await carregarReferencias(tx, cli, empresaId, doc);
   exigirReferencias(doc, refs, perfil);
   const plano = planejarOperacao(doc, { casas: op.moeda_casas, moeda: op.moeda, produtos: refs.produtos });
@@ -1576,7 +1726,7 @@ export const confirmarNaTransacao = async (tx, contexto, id, corpo, lotesPorItem
   for (const itemPlano of plano.itens) {
     if (comEfeito.has(itemPlano.ordem)) continue;
     const itemBanco = /** @type {any} */ (itens.find((i) => i.ordem === itemPlano.ordem));
-    const igual = ['valor_desconto_rateado', 'valor_acrescimo_rateado', 'valor_liquido'].every((k) => dec(itemBanco[k]).eq(itemPlano[k]));
+    const igual = CAMPOS_DO_LIQUIDO.every((k) => dec(itemBanco[k] ?? 0).eq(itemPlano[k] ?? ZERO));
     if (!igual) await tx.operacaoFinanceiraItem.update({ where: { cliente_id_id: { cliente_id: cli, id: itemBanco.id } }, data: colunasDoLiquido(itemPlano) });
   }
   await atualizarSnapshotsDoRateio(tx, cli, rateios, refs);
@@ -2384,6 +2534,7 @@ const montarSnapshot = async (tx, cli, empresaId, op) => {
   const rateios = await tx.operacaoFinanceiraRateio.findMany({ where: w, orderBy: { ordem: 'asc' } });
   const itemRateios = await lerItemRateios(tx, cli, empresaId, op.id);
   const titulos = await tx.tituloFinanceiro.findMany({ where: w, orderBy: { numero_parcela: 'asc' } });
+  const despesas = await lerDespesas(tx, cli, empresaId, op.id);
   const t = (v, casas) => (v === null || v === undefined ? null : texto(v, casas));
   const linha = (r) => ({
     id: r.id, ordem: r.ordem, natureza_id: r.natureza_id, natureza_nome: r.natureza_nome, natureza_tipo: r.natureza_tipo,
@@ -2397,6 +2548,10 @@ const montarSnapshot = async (tx, cli, empresaId, op) => {
       documento_referencia: op.documento_referencia ?? null, data_emissao: diaDe(op.data_emissao), data_operacional: diaDe(op.data_operacional),
       moeda: op.moeda, moeda_casas: op.moeda_casas, valor_bruto: t(op.valor_bruto, 4), valor_desconto: t(op.valor_desconto, 4),
       valor_acrescimo: t(op.valor_acrescimo, 4), valor_total: t(op.valor_total, 4), rateio_modo: op.rateio_modo, rateio_escopo: op.rateio_escopo ?? null,
+      // D-PROD-651: geral informado e apurado, despesas de aquisição.
+      desconto_tipo: op.desconto_tipo ?? null, desconto_percentual: t(op.desconto_percentual, CASAS_PERCENTUAL), valor_desconto_geral: t(op.valor_desconto_geral, 4),
+      acrescimo_tipo: op.acrescimo_tipo ?? null, acrescimo_percentual: t(op.acrescimo_percentual, CASAS_PERCENTUAL), valor_acrescimo_geral: t(op.valor_acrescimo_geral, 4),
+      valor_despesas_documento: t(op.valor_despesas_documento ?? 0, 4), valor_despesas_externas: t(op.valor_despesas_externas ?? 0, 4),
       metodo_preferido: op.metodo_preferido ?? null, criado_por_usuario_id: op.criado_por_usuario_id ?? null,
       confirmado_por_usuario_id: op.confirmado_por_usuario_id ?? null, confirmado_em: isoDe(op.confirmado_em),
     },
@@ -2406,12 +2561,19 @@ const montarSnapshot = async (tx, cli, empresaId, op) => {
       quantidade: t(i.quantidade, CASAS_QUANTIDADE), fator_kg: t(i.fator_kg, CASAS_QUANTIDADE), quantidade_estoque: t(i.quantidade_estoque, CASAS_QUANTIDADE),
       valor_unitario: t(i.valor_unitario, CASAS_PRECO), valor_total: t(i.valor_total, 4), valor_desconto_rateado: t(i.valor_desconto_rateado, 4),
       valor_acrescimo_rateado: t(i.valor_acrescimo_rateado, 4), valor_liquido: t(i.valor_liquido, 4),
+      desconto_tipo: i.desconto_tipo ?? null, desconto_informado: t(i.desconto_informado, CASAS_PERCENTUAL), valor_desconto_item: t(i.valor_desconto_item ?? 0, 4),
+      acrescimo_tipo: i.acrescimo_tipo ?? null, acrescimo_informado: t(i.acrescimo_informado, CASAS_PERCENTUAL), valor_acrescimo_item: t(i.valor_acrescimo_item ?? 0, 4),
+      valor_despesas_documento: t(i.valor_despesas_documento ?? 0, 4), valor_despesas_externas: t(i.valor_despesas_externas ?? 0, 4),
       movimentacao_estoque_id: i.movimentacao_estoque_id ?? null, estoque_lote_nota_id: i.estoque_lote_nota_id ?? null,
       movimentacao_estorno_id: i.movimentacao_estorno_id ?? null,
       consumos: i.consumos.map((c) => ({ id: c.id, estoque_lote_nota_id: c.estoque_lote_nota_id, quantidade: t(c.quantidade, CASAS_QUANTIDADE), custo_unitario: t(c.custo_unitario, CASAS_CUSTO) })),
       rateios: itemRateios.filter((r) => r.item_id === i.id).sort((a, b) => a.ordem - b.ordem).map(linha),
     })),
     rateios: rateios.map(linha),
+    despesas: despesas.map((d) => ({
+      id: d.id, ordem: d.ordem, tipo: d.tipo, descricao: d.descricao ?? null, valor: t(d.valor, 4), criterio: d.criterio, cobranca: d.cobranca,
+      fornecedor_id: d.fornecedor_id ?? null, documento_numero: d.documento_numero ?? null,
+    })),
     titulos: titulos.map((x) => ({
       id: x.id, numero_parcela: x.numero_parcela, total_parcelas: x.total_parcelas, vencimento: diaDe(x.vencimento), moeda: x.moeda,
       valor: t(x.valor, 4), valor_liquidado: t(x.valor_liquidado, 4), status: x.status,
@@ -2433,6 +2595,8 @@ const assinaturaFisica = (direcao, dataOperacional, itens) => JSON.stringify({
   itens: itens.filter((i) => i.tipo_item === 'MERCADORIA').sort((a, b) => a.ordem - b.ordem).map((i) => [
     i.ordem, i.tipo_item, i.produto_id, i.local_estoque_id, i.unidade, texto(i.quantidade, CASAS_QUANTIDADE), texto(i.quantidade_estoque, CASAS_QUANTIDADE),
     texto(i.fator_kg, CASAS_QUANTIDADE), direcao === 'PAGAR' ? texto(i.valor_liquido, 4) : null,
+    // D-PROD-651: as despesas cobradas fora do documento também são custo do lote (mudou → SUBSTITUIÇÃO).
+    direcao === 'PAGAR' ? texto(i.valor_despesas_externas ?? 0, 4) : null,
   ]),
 });
 
@@ -2629,6 +2793,7 @@ export const retificar = async (contexto, id, corpo) => {
             await tx.tituloFinanceiro.deleteMany({ where: w });
             await tx.operacaoFinanceiraRateio.deleteMany({ where: w });
             await tx.operacaoFinanceiraItemRateio.deleteMany({ where: { ...w, empresa_id: empresaId } });
+            await tx.operacaoFinanceiraDespesa.deleteMany({ where: { ...w, empresa_id: empresaId } });
             await tx.operacaoFinanceiraItem.deleteMany({ where: { ...w, tipo_item: { not: 'MERCADORIA' } } });
             const atualizado = await tx.operacaoFinanceira.update({
               where: { cliente_id_id: { cliente_id: cli, id } },
@@ -2649,6 +2814,14 @@ export const retificar = async (contexto, id, corpo) => {
                   ${col((i) => i.descricao ?? null)}::text[]) AS v(id, vu, vt, d, a, l, pn, ln, de)
                 WHERE i.cliente_id = ${cli} AND i.id = v.id AND i.operacao_id = ${id}`;
               if (n !== mantidas.length) throw new Error(`linhas de mercadoria atualizadas: ${n} de ${mantidas.length}`);
+              // D-PROD-651: ajustes da linha (informado e apurado) e despesas rateadas, linha a linha (mesmo custo: a
+              // assinatura física é igual).
+              for (const i of mantidas) {
+                await tx.operacaoFinanceiraItem.update({
+                  where: { cliente_id_id: { cliente_id: cli, id: /** @type {any} */ (porOrdem.get(i.ordem)).id } },
+                  data: { ...colunasDoLiquido(i), ...colunasDoAjuste(i) },
+                });
+              }
             }
             await gravarFilhos(tx, cli, atualizado, plano, refs, { mantidos: new Map(mantidas.map((i) => [i.ordem, /** @type {any} */ (porOrdem.get(i.ordem)).id])), statusTitulos: 'ABERTO' });
             // DE-02/BC-01: parceiro/nº/emissão trocados chegam ao lote e ao movimento originais (mesmos ids).

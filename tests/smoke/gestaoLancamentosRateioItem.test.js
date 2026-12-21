@@ -200,10 +200,10 @@ describe('RI-2 — modelo do formulário no escopo POR_ITEM', () => {
 
   it('base é o LÍQUIDO (desconto e acréscimo rateados como o servidor), não o subtotal', () => {
     const f = formPorItem({ valor_desconto: '100,00' });
-    // desconto 100 rateado 60/40 → milho 540, frete 360
-    f.rateios_itens[f.itens[1].chave] = [linha(NAT.nd2, { valor: '200,00' }), linha(NAT.nd3, { valor: '160,00' })];
+    // D-PROD-651: o desconto 100 do cabeçalho vai todo para a mercadoria → milho 500, frete 400 (serviço fora do rateio)
+    f.rateios_itens[f.itens[1].chave] = [linha(NAT.nd2, { valor: '200,00' }), linha(NAT.nd3, { valor: '200,00' })];
     const r = calcularResumo(f, CTX);
-    expect(r.rateioItens.porItem.map((i) => i.liquido)).toEqual(['540.00', '360.00']);
+    expect(r.rateioItens.porItem.map((i) => i.liquido)).toEqual(['500.00', '400.00']);
     expect(r.rateioItens.fecha).toBe(true);
     expect(r.total).toBe('900.00');
   });
@@ -367,8 +367,9 @@ const corpoPorItem = (extra = {}) => ({
   empresa_id: 'emp-1', direcao: 'PAGAR', conteudo: 'COM_PRODUTOS', condicao: 'AVISTA', parceiro_id: 'pa1', data_emissao: '2026-11-08',
   data_operacional: '2026-11-08', efeito_fisico_confirmado: true, valor_desconto: '100.00', rateio_escopo: 'POR_ITEM', rateio_modo: 'VALOR', rateios: [],
   itens: [
-    { tipo_item: 'MERCADORIA', produto_id: 'pr2', local_estoque_id: 'lo1', unidade: 'KG', quantidade: '100', valor_unitario: '6', rateios: [{ natureza_id: 'nd1', valor: '540.00' }] },
-    { tipo_item: 'SERVICO', unidade: 'UN', descricao: 'FRETE', quantidade: '1', valor_unitario: '400', rateios: [{ natureza_id: 'nd2', centro_custo_id: 'cc1', valor: '200.00' }, { natureza_id: 'nd1', valor: '160.00' }] },
+    // D-PROD-651: o desconto 100 do cabeçalho vai todo para a mercadoria (600 → 500); o frete (serviço) fica com 400.
+    { tipo_item: 'MERCADORIA', produto_id: 'pr2', local_estoque_id: 'lo1', unidade: 'KG', quantidade: '100', valor_unitario: '6', rateios: [{ natureza_id: 'nd1', valor: '500.00' }] },
+    { tipo_item: 'SERVICO', unidade: 'UN', descricao: 'FRETE', quantidade: '1', valor_unitario: '400', rateios: [{ natureza_id: 'nd2', centro_custo_id: 'cc1', valor: '200.00' }, { natureza_id: 'nd1', valor: '200.00' }] },
   ],
   parcelas: [{ vencimento: '2026-11-08', valor: '900.00' }],
   ...extra,
@@ -384,11 +385,11 @@ describe('RI-4 — backend falso espelha o contrato (SPEC §3–§5)', () => {
     expect(d.rateio_escopo).toBe('POR_ITEM');
     expect(d.rateios).toEqual([]);
     expect(d.itens[0].rateios).toEqual([
-      { ordem: 1, natureza_id: 'nd1', natureza_nome: 'NUTRIÇÃO', natureza_tipo: 'DESPESA', centro_custo_id: null, centro_custo_nome: null, centro_resultado_id: null, centro_resultado_nome: null, percentual: '100.000000', valor: '540.00' },
+      { ordem: 1, natureza_id: 'nd1', natureza_nome: 'NUTRIÇÃO', natureza_tipo: 'DESPESA', centro_custo_id: null, centro_custo_nome: null, centro_resultado_id: null, centro_resultado_nome: null, percentual: '100.000000', valor: '500.00' },
     ]);
     expect(d.itens[1].rateios.map((l) => [l.ordem, l.natureza_id, l.centro_custo_nome, l.valor, l.percentual])).toEqual([
-      [1, 'nd2', 'CRIA', '200.00', '55.555556'],
-      [2, 'nd1', null, '160.00', '44.444444'],
+      [1, 'nd2', 'CRIA', '200.00', '50.000000'],
+      [2, 'nd1', null, '200.00', '50.000000'],
     ]);
     expect(d.rateio_consolidado.map((l) => [l.natureza_id, l.centro_custo_id, l.valor, l.percentual])).toEqual([
       ['nd1', null, '700.00', '77.777778'],
@@ -400,7 +401,7 @@ describe('RI-4 — backend falso espelha o contrato (SPEC §3–§5)', () => {
     const previa = await chamar(estado, 'POST', `/operacoes-financeiras/${d.id}/previa`, { empresa_id: 'emp-1' });
     expect(previa.body.plano.rateio_escopo).toBe('POR_ITEM');
     expect(previa.body.plano.rateios).toEqual([]);
-    expect(previa.body.plano.itens[1].rateios.map((l) => l.valor)).toEqual(['200.00', '160.00']);
+    expect(previa.body.plano.itens[1].rateios.map((l) => l.valor)).toEqual(['200.00', '200.00']);
     expect(previa.body.plano.rateio_consolidado).toEqual(d.rateio_consolidado);
   });
 
@@ -431,10 +432,10 @@ describe('RI-4 — backend falso espelha o contrato (SPEC §3–§5)', () => {
   it('recusas por item trazem colecao/indice/subcolecao/subindice (soma, sem linha, repetida, valor zero, limite)', async () => {
     const itens = corpoPorItem().itens;
     const casos = [
-      [[itens[0], { ...itens[1], rateios: [{ natureza_id: 'nd2', valor: '200.00' }, { natureza_id: 'nd1', valor: '159.99' }] }], { reason: 'soma_diferente', details: { colecao: 'itens', indice: 1, subcolecao: 'rateios', modo: 'VALOR', esperado: '360.00', informado: '359.99', diferenca: '0.01' } }],
+      [[itens[0], { ...itens[1], rateios: [{ natureza_id: 'nd2', valor: '200.00' }, { natureza_id: 'nd1', valor: '199.99' }] }], { reason: 'soma_diferente', details: { colecao: 'itens', indice: 1, subcolecao: 'rateios', modo: 'VALOR', esperado: '400.00', informado: '399.99', diferenca: '0.01' } }],
       [[{ ...itens[0], rateios: [] }, itens[1]], { reason: 'item_sem_rateio', details: { colecao: 'itens', indice: 0, subcolecao: 'rateios' } }],
-      [[itens[0], { ...itens[1], rateios: [{ natureza_id: 'nd2', valor: '200.00' }, { natureza_id: 'nd2', valor: '160.00' }] }], { reason: 'linha_duplicada', details: { colecao: 'itens', indice: 1, subcolecao: 'rateios', subindice: 1 } }],
-      [[itens[0], { ...itens[1], rateios: [{ natureza_id: 'nd2', valor: '360.00' }, { natureza_id: 'nd1', valor: '0.00' }] }], { reason: 'valor_linha_zero', details: { colecao: 'itens', indice: 1, subcolecao: 'rateios', subindice: 1 } }],
+      [[itens[0], { ...itens[1], rateios: [{ natureza_id: 'nd2', valor: '200.00' }, { natureza_id: 'nd2', valor: '200.00' }] }], { reason: 'linha_duplicada', details: { colecao: 'itens', indice: 1, subcolecao: 'rateios', subindice: 1 } }],
+      [[itens[0], { ...itens[1], rateios: [{ natureza_id: 'nd2', valor: '400.00' }, { natureza_id: 'nd1', valor: '0.00' }] }], { reason: 'valor_linha_zero', details: { colecao: 'itens', indice: 1, subcolecao: 'rateios', subindice: 1 } }],
       [[itens[0], { ...itens[1], rateios: Array.from({ length: 21 }, (_, k) => ({ natureza_id: 'nd1', centro_custo_id: k % 2 ? 'cc1' : 'cc2', valor: '1.00' })) }], { reason: 'rateio_item_excede_limite', details: { colecao: 'itens', indice: 1, subcolecao: 'rateios', limite: 20 } }],
     ];
     for (const [its, esperado] of casos) {
@@ -535,14 +536,22 @@ const conferirConsolidado = (obtido, esperado, onde) => {
   });
 };
 
-/** Corpo DOC POR_ITEM do vetor para o backend falso (serviços de 1 × subtotal). */
+/**
+ * Corpo DOC POR_ITEM do vetor para o backend falso (linhas de 1 × subtotal). D-PROD-651: o desconto/acréscimo do
+ * cabeçalho só vai às mercadorias, então o item MERCADORIA do vetor vai como mercadoria (produto em KG, 1 kg).
+ */
+const temMercadoriaNoVetor = (caso) => (caso.itens ?? []).some((it) => it.tipo_item === 'MERCADORIA');
 const corpoDoVetor = (caso, casas) => ({
   empresa_id: 'emp-1', direcao: 'PAGAR', conteudo: 'COM_PRODUTOS', condicao: 'AVISTA', parceiro_id: 'pa1', data_emissao: '2026-11-08',
+  ...(temMercadoriaNoVetor(caso) ? { data_operacional: '2026-11-08', efeito_fisico_confirmado: true } : {}),
   ...(caso.valor_desconto ? { valor_desconto: String(caso.valor_desconto) } : {}),
   ...(caso.valor_acrescimo ? { valor_acrescimo: String(caso.valor_acrescimo) } : {}),
   rateio_escopo: 'POR_ITEM', rateio_modo: caso.rateio_modo ?? 'VALOR', rateios: [],
   itens: (caso.itens ?? []).map((it, k) => ({
-    tipo_item: 'SERVICO', unidade: 'UN', descricao: `SERVIÇO ${k + 1}`, quantidade: '1', valor_unitario: subtotalDoVetor(it, casas),
+    ...(it.tipo_item === 'MERCADORIA'
+      ? { tipo_item: 'MERCADORIA', produto_id: 'pr2', local_estoque_id: 'lo1', unidade: 'KG' }
+      : { tipo_item: 'SERVICO', unidade: 'UN', descricao: `SERVIÇO ${k + 1}` }),
+    quantidade: '1', valor_unitario: subtotalDoVetor(it, casas),
     rateios: (it.rateios ?? []).map((l) => {
       const x = linhaDoVetor(l);
       return { natureza_id: x.natureza_id, ...(x.centro_custo_id ? { centro_custo_id: x.centro_custo_id } : {}), ...(x.centro_resultado_id ? { centro_resultado_id: x.centro_resultado_id } : {}), ...((caso.rateio_modo ?? 'VALOR') === 'PERCENTUAL' ? { percentual: x.percentual } : { valor: x.valor }) };

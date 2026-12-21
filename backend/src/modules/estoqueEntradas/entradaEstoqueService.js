@@ -59,8 +59,9 @@ import { hojeDaEmpresa } from '../rebanhoLedger/rebanhoLedgerTempo.js';
 import { ESCOPO_TENANT, reservarNumero } from '../sequencias/entidadeCodigoService.js';
 import {
   ENTIDADE, MODO_METADADOS, MODO_SUBSTITUICAO, MOTIVO_IMPLANTACAO, ROTULOS_DA_NATUREZA, STATUS_CONFIRMADA, STATUS_EXCLUIDA, TIPO_CRIAR, TIPO_DESPESAS, TIPO_EDITAR,
-  TIPO_EXCLUIR, chaveDoDocumento, efeitoComDespesas, efeitoDoItem, fingerprintDaCriacao, fingerprintDaExclusao, fingerprintDaSubstituicao, fingerprintDasDespesasDepois,
-  mesmaVersaoFisica, mesmasDespesas, normalizarCriacao, normalizarDespesasDepois, normalizarEdicao, normalizarExclusao, ratearDespesas,
+  TIPO_EXCLUIR, ajusteGravado, ajusteParaCorpo, calcularAjustes, chaveDoDocumento, efeitoComDespesas, efeitoDoItem, fingerprintDaCriacao, fingerprintDaExclusao,
+  fingerprintDaSubstituicao, fingerprintDasDespesasDepois, mesmaVersaoFisica, mesmasDespesas, normalizarCriacao, normalizarDespesasDepois, normalizarEdicao,
+  normalizarExclusao, ratearDespesas,
 } from './entradaEstoqueRegras.js';
 import { exigirMotivoAtivo } from './motivoEntradaEstoqueService.js';
 import {
@@ -99,6 +100,39 @@ const c4 = (v) => dec(v).toFixed(CASAS_CUSTO);
 const c8 = (v) => dec(v).toFixed(CASAS_CUSTO_UNITARIO);
 const iso = (d) => (d instanceof Date ? d.toISOString() : d ?? null);
 
+/**
+ * D-PROD-651 — os valores da linha gravada: desconto e acréscimo (o da linha + a parte do geral; nulo = zero), o
+ * líquido (`valor_total` − desconto + acréscimo) e se a linha tem ajuste.
+ * @param {any} i
+ */
+const valoresDaLinha = (i) => {
+  const valorDesconto = dec(i.valor_desconto ?? 0);
+  const valorAcrescimo = dec(i.valor_acrescimo ?? 0);
+  const liquido = dec(i.valor_total).minus(valorDesconto).plus(valorAcrescimo);
+  return { valorDesconto, valorAcrescimo, liquido, ajustada: valorDesconto.gt(0) || valorAcrescimo.gt(0) };
+};
+/** D-PROD-651: os ajustes informados da linha gravada (forma normalizada). @param {any} i */
+const ajustesDaLinha = (i) => ({ desconto: ajusteGravado(i.desconto_tipo, i.desconto_informado), acrescimo: ajusteGravado(i.acrescimo_tipo, i.acrescimo_informado) });
+/** D-PROD-651: os ajustes gerais gravados no cabeçalho (forma normalizada). @param {any} e */
+const ajustesGeraisDe = (e) => ({
+  desconto_geral: ajusteGravado(e.desconto_geral_tipo, e.desconto_geral_informado), acrescimo_geral: ajusteGravado(e.acrescimo_geral_tipo, e.acrescimo_geral_informado),
+});
+
+/**
+ * D-PROD-651 — no detalhe da linha: o bruto (`valor_total`), os ajustes informados, o desconto e o acréscimo apurados
+ * (o da linha + a parte do geral), o líquido e o custo total (líquido + despesas).
+ * @param {any} i
+ */
+const valoresDoItem = (i) => {
+  const v = valoresDaLinha(i);
+  const a = ajustesDaLinha(i);
+  return {
+    valor_bruto: c4(i.valor_total), desconto: ajusteParaCorpo(a.desconto), acrescimo: ajusteParaCorpo(a.acrescimo),
+    valor_desconto: c4(v.valorDesconto), valor_acrescimo: c4(v.valorAcrescimo), valor_liquido: c4(v.liquido),
+    custo_total: c4(v.liquido.plus(dec(i.custo_despesas ?? 0))),
+  };
+};
+
 const comoItem = (i) => ({
   id: i.id,
   ordem: i.ordem,
@@ -116,6 +150,7 @@ const comoItem = (i) => ({
   custo_kg: c8(i.custo_kg),
   valor_total: c4(i.valor_total),
   custo_despesas: i.custo_despesas === null || i.custo_despesas === undefined ? null : c4(i.custo_despesas), // D-PROD-576
+  ...valoresDoItem(i), // D-PROD-651
   custo_zero: i.custo_zero,
   estoque_lote_nota_id: i.estoque_lote_nota_id,
   movimentacao_estoque_id: i.movimentacao_estoque_id,
@@ -155,6 +190,34 @@ const comoDespesa = (d) => ({
   tipo: d.tipo, descricao: d.descricao ?? null, valor: c4(d.valor), criterio: d.criterio, fornecedor_id: d.fornecedor_id ?? null, documento_numero: d.documento_numero ?? null,
 });
 
+/**
+ * D-PROD-651 — os ajustes gerais informados e o resumo dos valores da entrada (linhas vigentes): bruto, descontos e
+ * acréscimos das linhas, subtotal, gerais, líquido dos produtos, despesas e o custo total da aquisição.
+ * @param {any} e cabeçalho gravado @param {any[]} vigentes linhas vigentes
+ */
+const resumoDosValores = (e, vigentes) => {
+  const g = ajustesGeraisDe(e);
+  const descontoGeral = dec(e.valor_desconto_geral ?? 0);
+  const acrescimoGeral = dec(e.valor_acrescimo_geral ?? 0);
+  const soma = (f) => vigentes.reduce((t, i) => t.plus(f(i)), dec(0));
+  const bruto = soma((i) => dec(i.valor_total));
+  const descontos = soma((i) => valoresDaLinha(i).valorDesconto);
+  const acrescimos = soma((i) => valoresDaLinha(i).valorAcrescimo);
+  const liquido = soma((i) => valoresDaLinha(i).liquido);
+  const despesas = soma((i) => dec(i.custo_despesas ?? 0));
+  const descontosItens = descontos.minus(descontoGeral);
+  const acrescimosItens = acrescimos.minus(acrescimoGeral);
+  return {
+    desconto_geral: ajusteParaCorpo(g.desconto_geral),
+    acrescimo_geral: ajusteParaCorpo(g.acrescimo_geral),
+    resumo_valores: {
+      subtotal_bruto: c4(bruto), descontos_itens: c4(descontosItens), acrescimos_itens: c4(acrescimosItens),
+      subtotal: c4(bruto.minus(descontosItens).plus(acrescimosItens)), desconto_geral: c4(descontoGeral), acrescimo_geral: c4(acrescimoGeral),
+      valor_liquido_produtos: c4(liquido), despesas: c4(despesas), custo_total_aquisicao: c4(liquido.plus(despesas)),
+    },
+  };
+};
+
 /** Detalhe: cabeçalho, linhas (todas as revisões) e eventos. */
 export const carregarDetalhe = async (db, cli, empresaId, id) => {
   const e = await db.entradaEstoque.findFirst({
@@ -167,9 +230,11 @@ export const carregarDetalhe = async (db, cli, empresaId, id) => {
     },
   });
   if (!e) throw naoEncontrada();
+  const vigentes = e.itens.filter((i) => i.revisao_fim === null);
   return {
-    ...comoResumo({ ...e, itens: e.itens.filter((i) => i.revisao_fim === null) }),
+    ...comoResumo({ ...e, itens: vigentes }),
     despesas: e.despesas.map((d) => ({ ...comoDespesa(d), fornecedor_nome: d.fornecedor?.nome ?? null })),
+    ...resumoDosValores(e, vigentes), // D-PROD-651
     confirmada_em: iso(e.confirmada_em),
     excluida_por_usuario_id: e.excluida_por_usuario_id,
     motivo_exclusao: e.motivo_exclusao,
@@ -397,11 +462,52 @@ const exigirDespesasValidas = async (tx, cli, empresaId, despesas, natureza) => 
   }
 };
 
-/** O custo de cada linha com a parte das despesas (sem despesa, o de sempre). */
+/**
+ * O custo de cada linha com a parte das despesas (sem despesa nem ajuste, o de sempre). D-PROD-651: no critério VALOR
+ * o peso é o líquido da linha (`valorLiquido`, quando há ajuste).
+ */
 const efeitosComDespesas = (efeitos, despesas) => {
-  const partes = ratearDespesas(efeitos.map((ef) => ({ valor_total: ef.valorTotal, quantidade_estoque: ef.quantidadeEstoque })), despesas);
+  const partes = ratearDespesas(efeitos.map((ef) => ({
+    valor_total: ef.valorTotal, quantidade_estoque: ef.quantidadeEstoque, ...(ef.ajustada ? { valor_liquido: ef.valorLiquido } : {}),
+  })), despesas);
   return efeitos.map((ef, i) => efeitoComDespesas(ef, partes[i]));
 };
+
+// ─── desconto e acréscimo (D-PROD-651) ──────────────────────────────────────
+
+/**
+ * Os ajustes da versão nova: a implantação não tem desconto nem acréscimo (não há compra); a conta (`calcularAjustes`)
+ * dá o líquido de cada linha, que entra nos efeitos (`valorLiquido`, `ajustada`) e no rateio das despesas.
+ * @param {ReturnType<typeof normalizarCriacao>} entrada @param {any[]} efeitos @param {string} natureza
+ */
+const efeitosComAjustes = (entrada, efeitos, natureza) => {
+  const algum = entrada.desconto_geral || entrada.acrescimo_geral || entrada.itens.some((i) => i.desconto || i.acrescimo);
+  if (algum && natureza === MOTIVO_IMPLANTACAO) {
+    // 400: o corpo é incoerente com o motivo escolhido (a implantação não tem compra).
+    throw invalido('o saldo de implantação não tem desconto nem acréscimo; nada foi gravado', { field: 'desconto', reason: 'implantacao_sem_ajustes' });
+  }
+  const conta = calcularAjustes(entrada.itens.map((item, k) => ({ valor_total: efeitos[k].valorTotal, custo_zero: item.custo_zero, desconto: item.desconto, acrescimo: item.acrescimo })), entrada);
+  return {
+    conta,
+    efeitos: efeitos.map((ef, k) => (conta.linhas[k].ajustada ? { ...ef, valorLiquido: conta.linhas[k].liquido, ajustada: true } : ef)),
+  };
+};
+
+/** As colunas dos ajustes da linha (nulo = nenhum). @param {any} item linha normalizada @param {any} aj a linha de `calcularAjustes` */
+const colunasDosAjustes = (item, aj) => ({
+  desconto_tipo: item.desconto?.tipo ?? null, desconto_informado: item.desconto?.informado ?? null,
+  valor_desconto: aj.valorDesconto.gt(0) ? paraBanco(aj.valorDesconto, CASAS_CUSTO) : null,
+  acrescimo_tipo: item.acrescimo?.tipo ?? null, acrescimo_informado: item.acrescimo?.informado ?? null,
+  valor_acrescimo: aj.valorAcrescimo.gt(0) ? paraBanco(aj.valorAcrescimo, CASAS_CUSTO) : null,
+});
+
+/** As colunas dos ajustes gerais do cabeçalho (nulo = nenhum). @param {ReturnType<typeof normalizarCriacao>} entrada @param {ReturnType<typeof calcularAjustes>} conta */
+const colunasDosAjustesGerais = (entrada, conta) => ({
+  desconto_geral_tipo: entrada.desconto_geral?.tipo ?? null, desconto_geral_informado: entrada.desconto_geral?.informado ?? null,
+  valor_desconto_geral: conta.valorDescontoGeral ? paraBanco(conta.valorDescontoGeral, CASAS_CUSTO) : null,
+  acrescimo_geral_tipo: entrada.acrescimo_geral?.tipo ?? null, acrescimo_geral_informado: entrada.acrescimo_geral?.informado ?? null,
+  valor_acrescimo_geral: conta.valorAcrescimoGeral ? paraBanco(conta.valorAcrescimoGeral, CASAS_CUSTO) : null,
+});
 
 /** Troca as despesas da entrada pelas novas (apaga e grava de novo; o histórico fica nos eventos). */
 const gravarDespesas = async (tx, cli, empresaId, entradaId, despesas) => {
@@ -457,7 +563,8 @@ export const criar = async (contexto, corpo) => {
           await exigirDocumentoLivre(tx, cli, empresaId, entrada.documento_numero, null, entrada.fornecedor_id ?? null);
           const despesas = entrada.despesas ?? [];
           await exigirDespesasValidas(tx, cli, empresaId, despesas, natureza);
-          const efeitos = entrada.itens.map((item) => efeitoDoItem(item, /** @type {any} */ (produtos.get(item.produto_id))));
+          const brutos = entrada.itens.map((item) => efeitoDoItem(item, /** @type {any} */ (produtos.get(item.produto_id))));
+          const { conta, efeitos } = efeitosComAjustes(entrada, brutos, natureza); // D-PROD-651
           const custos = efeitosComDespesas(efeitos, despesas); // D-PROD-576
 
           const id = randomUUID();
@@ -468,7 +575,7 @@ export const criar = async (contexto, corpo) => {
               id, cliente_id: cli, empresa_id: empresaId, numero, status: STATUS_CONFIRMADA, versao: 1, revisao: 1, motivo: natureza, motivo_id: motivo.id,
               data_entrada: comoData(entrada.data_entrada), fornecedor_id: entrada.fornecedor_id, documento_numero: entrada.documento_numero,
               centro_custo_id: entrada.centro_custo_id, centro_resultado_id: entrada.centro_resultado_id, observacao: entrada.observacao,
-              confirmada_em: agora, confirmada_por_usuario_id: auth.usuarioId ?? null,
+              confirmada_em: agora, confirmada_por_usuario_id: auth.usuarioId ?? null, ...colunasDosAjustesGerais(entrada, conta),
             },
           });
           const base = ROTULOS_DA_NATUREZA[/** @type {keyof typeof ROTULOS_DA_NATUREZA} */ (natureza)];
@@ -502,7 +609,7 @@ export const criar = async (contexto, corpo) => {
                 unidade: item.unidade, quantidade: item.quantidade, fator_kg: paraBanco(ef.fator, CASAS_QUANTIDADE),
                 quantidade_estoque: paraBanco(ef.quantidadeEstoque, CASAS_QUANTIDADE), custo_unitario: item.custo_unitario,
                 custo_kg: paraBanco(custo.custoKg, CASAS_CUSTO_UNITARIO), valor_total: paraBanco(ef.valorTotal, CASAS_CUSTO), custo_zero: item.custo_zero,
-                custo_despesas: custo.parte ? paraBanco(custo.parte, CASAS_CUSTO) : null,
+                custo_despesas: custo.parte ? paraBanco(custo.parte, CASAS_CUSTO) : null, ...colunasDosAjustes(item, conta.linhas[indice]),
                 lote_fabricante: item.lote_fabricante, data_validade: item.data_validade ? comoData(item.data_validade) : null,
                 estoque_lote_nota_id: r.lote.id, movimentacao_estoque_id: r.movimento.id, revisao_inicio: 1,
               },
@@ -675,6 +782,11 @@ const linhaDoSnapshot = (i) => ({
   quantidade: d4(i.quantidade), fator_kg: d4(i.fator_kg), quantidade_estoque: d4(i.quantidade_estoque),
   custo_unitario: c8(i.custo_unitario), custo_kg: c8(i.custo_kg), valor_total: c4(i.valor_total), custo_zero: i.custo_zero,
   custo_despesas: i.custo_despesas === null || i.custo_despesas === undefined ? null : c4(i.custo_despesas), // D-PROD-576
+  // D-PROD-651: só na linha com ajuste (o snapshot da linha sem ajuste é o mesmo de antes).
+  ...(i.desconto_tipo || i.acrescimo_tipo || i.valor_desconto != null || i.valor_acrescimo != null ? {
+    desconto: ajusteParaCorpo(ajustesDaLinha(i).desconto), acrescimo: ajusteParaCorpo(ajustesDaLinha(i).acrescimo),
+    valor_desconto: c4(valoresDaLinha(i).valorDesconto), valor_acrescimo: c4(valoresDaLinha(i).valorAcrescimo),
+  } : {}),
   lote_fabricante: i.lote_fabricante ?? null, data_validade: i.data_validade ? diaDe(i.data_validade) : null,
   estoque_lote_nota_id: i.estoque_lote_nota_id, movimentacao_estoque_id: i.movimentacao_estoque_id, movimentacao_estorno_id: i.movimentacao_estorno_id ?? null,
   revisao_inicio: i.revisao_inicio, revisao_fim: i.revisao_fim ?? null,
@@ -683,6 +795,9 @@ const cabecalhoDoSnapshot = (e) => ({
   numero: e.numero, status: e.status, versao: e.versao, revisao: e.revisao, motivo: e.motivo, motivo_id: e.motivo_id ?? null,
   data_entrada: diaDe(e.data_entrada), fornecedor_id: e.fornecedor_id ?? null, documento_numero: e.documento_numero ?? null,
   centro_custo_id: e.centro_custo_id ?? null, centro_resultado_id: e.centro_resultado_id ?? null, observacao: e.observacao ?? null,
+  // D-PROD-651: só com ajuste geral (o snapshot sem ajuste é o mesmo de antes).
+  ...(e.desconto_geral_tipo ? { desconto_geral: ajusteParaCorpo(ajustesGeraisDe(e).desconto_geral), valor_desconto_geral: c4(e.valor_desconto_geral) } : {}),
+  ...(e.acrescimo_geral_tipo ? { acrescimo_geral: ajusteParaCorpo(ajustesGeraisDe(e).acrescimo_geral), valor_acrescimo_geral: c4(e.valor_acrescimo_geral) } : {}),
 });
 
 /**
@@ -755,14 +870,15 @@ const substituir = async (tx, contexto, e) => {
   const despesasAntes = await despesasVigentes(tx, cli, e.id);
   const despesas = nova.despesas ?? despesasAntes;
   await exigirDespesasValidas(tx, cli, empresaId, despesas, natureza);
-  const efeitos = nova.itens.map((item) => efeitoDoItem(item, /** @type {any} */ (produtos.get(item.produto_id))));
+  const brutos = nova.itens.map((item) => efeitoDoItem(item, /** @type {any} */ (produtos.get(item.produto_id))));
+  const { conta, efeitos } = efeitosComAjustes(nova, brutos, natureza); // D-PROD-651
   const custos = efeitosComDespesas(efeitos, despesas);
   const fisicoAtual = {
     motivo_id: atual.motivo_id ?? null, data_entrada: diaDe(atual.data_entrada), fornecedor_id: atual.fornecedor_id ?? null, documento_numero: atual.documento_numero ?? null,
-    centro_custo_id: atual.centro_custo_id ?? null, centro_resultado_id: atual.centro_resultado_id ?? null,
+    centro_custo_id: atual.centro_custo_id ?? null, centro_resultado_id: atual.centro_resultado_id ?? null, ...ajustesGeraisDe(atual), // D-PROD-651
   };
   const linhasAtuais = vigentes.map(linhaDoSnapshot);
-  if (mesmaVersaoFisica(fisicoAtual, linhasAtuais, nova, despesasAntes)) {
+  if (mesmaVersaoFisica(fisicoAtual, vigentes.map((i, k) => ({ ...linhasAtuais[k], ...ajustesDaLinha(i) })), nova, despesasAntes)) {
     await gravarMetadados(tx, contexto, { cli, empresaId, atual, motivoEdicao: e.motivo_edicao, observacao: nova.observacao });
     return { httpStatus: 200, body: await carregarDetalhe(tx, cli, empresaId, e.id) };
   }
@@ -825,7 +941,7 @@ const substituir = async (tx, contexto, e) => {
         unidade: item.unidade, quantidade: item.quantidade, fator_kg: paraBanco(ef.fator, CASAS_QUANTIDADE),
         quantidade_estoque: paraBanco(ef.quantidadeEstoque, CASAS_QUANTIDADE), custo_unitario: item.custo_unitario,
         custo_kg: paraBanco(custo.custoKg, CASAS_CUSTO_UNITARIO), valor_total: paraBanco(ef.valorTotal, CASAS_CUSTO), custo_zero: item.custo_zero,
-        custo_despesas: custo.parte ? paraBanco(custo.parte, CASAS_CUSTO) : null,
+        custo_despesas: custo.parte ? paraBanco(custo.parte, CASAS_CUSTO) : null, ...colunasDosAjustes(item, conta.linhas[indice]),
         lote_fabricante: item.lote_fabricante, data_validade: item.data_validade ? comoData(item.data_validade) : null,
         estoque_lote_nota_id: r.lote.id, movimentacao_estoque_id: r.movimento.id, revisao_inicio: revisaoNova,
       },
@@ -839,7 +955,7 @@ const substituir = async (tx, contexto, e) => {
     data: {
       motivo: natureza, motivo_id: motivo.id, data_entrada: comoData(nova.data_entrada), fornecedor_id: nova.fornecedor_id, documento_numero: nova.documento_numero,
       centro_custo_id: nova.centro_custo_id, centro_resultado_id: nova.centro_resultado_id, observacao: nova.observacao,
-      versao: atual.versao + 1, revisao: revisaoNova,
+      versao: atual.versao + 1, revisao: revisaoNova, ...colunasDosAjustesGerais(nova, conta), // D-PROD-651
     },
   });
   const encerradas = linhasAtuais.map((l, indice) => ({ ...l, movimentacao_estorno_id: estornos[indice], revisao_fim: atual.revisao }));
@@ -906,6 +1022,9 @@ export const editar = async (contexto, id, corpo) => {
  */
 const custoSemDespesas = (item, produto) => {
   if (item.custo_despesas === null || item.custo_despesas === undefined || !dec(item.custo_despesas).gt(0)) return dec(item.custo_kg);
+  // D-PROD-651: a linha com desconto ou acréscimo parte do líquido (a mesma conta da criação, `efeitoComDespesas`).
+  const v = valoresDaLinha(item);
+  if (v.ajustada) return v.liquido.dividedBy(dec(item.quantidade_estoque)).toDecimalPlaces(CASAS_CUSTO_UNITARIO);
   try {
     const ef = efeitoDoItem({ unidade: item.unidade, quantidade: d4(item.quantidade), custo_unitario: c8(item.custo_unitario) }, produto);
     if (dec(ef.quantidadeEstoque).eq(dec(item.quantidade_estoque))) return dec(ef.custoKg);
@@ -946,7 +1065,14 @@ export const reavaliarDespesas = async (contexto, id, corpo) => {
           if (!vigentes.length) throw statusInvalido('sem_linhas_vigentes');
           const produtoIds = await travarProdutosEstoque(tx, cli, empresaId, vigentes.map((i) => i.produto_id));
           const produtos = new Map((await tx.produto.findMany({ where: { cliente_id: cli, empresa_id: empresaId, id: { in: produtoIds } }, include: { unidadesConversao: SELECT_CONVERSOES } })).map((p) => [p.id, p]));
-          const efeitos = vigentes.map((i) => ({ quantidadeEstoque: dec(i.quantidade_estoque), valorTotal: dec(i.valor_total), custoKg: custoSemDespesas(i, produtos.get(i.produto_id)) }));
+          // D-PROD-651: a linha com desconto ou acréscimo leva o líquido (peso do critério VALOR e base do custo).
+          const efeitos = vigentes.map((i) => {
+            const v = valoresDaLinha(i);
+            return {
+              quantidadeEstoque: dec(i.quantidade_estoque), valorTotal: dec(i.valor_total), custoKg: custoSemDespesas(i, produtos.get(i.produto_id)),
+              ...(v.ajustada ? { valorLiquido: v.liquido, ajustada: true } : {}),
+            };
+          });
           const custos = efeitosComDespesas(efeitos, e.despesas);
 
           /** @type {Map<string, string[]>} os movimentos de entrada que mudam de custo, por produto */

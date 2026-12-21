@@ -8,6 +8,9 @@
  *  2. o backend FALSO do contrato (POST/PUT do rascunho, prévia, confirmação e
  *     detalhe), que os testes RTL e o roteiro visual usam.
  * Os dois têm de dar exatamente o resultado do vetor (comparação por valor).
+ *
+ * D-PROD-651 (etapa 03): o geral é rateado só entre as mercadorias; os vetores trazem, opcionais, ajustes da linha,
+ * geral em percentual e despesas de aquisição, e os campos novos do item (conferidos quando o vetor os traz).
  */
 import { describe, it, expect } from 'vitest';
 import vetores from './fixtures/rateioCabecalhoVetores.json';
@@ -18,6 +21,8 @@ import { comparar, multiplicarArredondar, somar, subtrair } from '../../src/lib/
 const MODULO_PURO = '../../src/lib/rateioCabecalho.js';
 
 const CAMPOS = ['valor_total', 'valor_desconto_rateado', 'valor_acrescimo_rateado', 'valor_liquido', 'quantidade_estoque', 'custo_kg', 'residuo_custo'];
+/** D-PROD-651: campos novos do item, conferidos só quando o vetor os traz. */
+const CAMPOS_NOVOS = ['valor_desconto_item', 'valor_acrescimo_item', 'valor_despesas_documento', 'valor_despesas_externas', 'custo_total'];
 
 /** Igualdade POR VALOR (a escala do texto pode variar); null só bate com null. */
 const mesmoValor = (obtido, esperado) => {
@@ -29,7 +34,7 @@ const conferirItens = (obtidos, esperados, onde) => {
   expect(obtidos, `${onde}: quantidade de itens`).toHaveLength(esperados.length);
   esperados.forEach((esp, k) => {
     const item = obtidos.find((i) => i.ordem === esp.ordem) ?? obtidos[k];
-    for (const campo of CAMPOS) {
+    for (const campo of [...CAMPOS, ...CAMPOS_NOVOS.filter((c) => c in esp)]) {
       expect(mesmoValor(item?.[campo], esp[campo]), `${onde}: item ${esp.ordem}.${campo} = ${item?.[campo]} (esperado ${esp[campo]})`).toBe(true);
     }
   });
@@ -57,10 +62,19 @@ const montarCaso = (caso) => {
       produto = `pv-saco-${k}`;
       estado.produtosExtras.push({ id: produto, numero: String(90 + k), nome: `SACO ${it.peso_por_saco_kg} KG`, unidade_principal_estoque: 'SACO', peso_por_saco_kg: it.peso_por_saco_kg, estoque_atual: '0.0000' });
     }
-    return { tipo_item: 'MERCADORIA', produto_id: produto, local_estoque_id: 'lo1', unidade: it.unidade, quantidade: it.quantidade, valor_unitario: it.valor_unitario };
+    // D-PROD-651: produto em litros para o vetor com L (rateio por quantidade entre unidades diferentes).
+    if (it.unidade === 'L') {
+      produto = `pv-litro-${k}`;
+      estado.produtosExtras.push({ id: produto, numero: String(80 + k), nome: 'OLEO', unidade_principal_estoque: 'L', peso_por_saco_kg: null, estoque_atual: '0.0000' });
+    }
+    return {
+      tipo_item: 'MERCADORIA', produto_id: produto, local_estoque_id: 'lo1', unidade: it.unidade, quantidade: it.quantidade, valor_unitario: it.valor_unitario,
+      ...(it.desconto ? { desconto: it.desconto } : {}), ...(it.acrescimo ? { acrescimo: it.acrescimo } : {}),
+    };
   });
   const bruto = somar(caso.itens.map((it) => subtotalDe(it, casas)), casas);
-  const total = somar([subtrair(bruto, caso.valor_desconto, casas), caso.valor_acrescimo], casas);
+  // D-PROD-651: com ajustes da linha, geral em % ou despesas, o total vem do vetor.
+  const total = caso.esperado.valor_total ?? somar([subtrair(bruto, caso.valor_desconto, casas), caso.valor_acrescimo], casas);
   const corpo = {
     empresa_id: 'emp-1',
     direcao: caso.direcao,
@@ -72,6 +86,9 @@ const montarCaso = (caso) => {
     efeito_fisico_confirmado: true,
     valor_desconto: caso.valor_desconto,
     valor_acrescimo: caso.valor_acrescimo,
+    ...(caso.desconto_percentual ? { desconto_percentual: caso.desconto_percentual } : {}),
+    ...(caso.acrescimo_percentual ? { acrescimo_percentual: caso.acrescimo_percentual } : {}),
+    ...(caso.despesas ? { despesas: caso.despesas } : {}),
     itens,
     rateio_modo: 'VALOR',
     rateios: [{ natureza_id: pagar ? 'nd1' : 'nr1', valor: total }],
@@ -93,11 +110,17 @@ describe('VET-1 — vetores compartilhados: função pura da tela (BigInt)', () 
         casas,
         valor_desconto: caso.valor_desconto,
         valor_acrescimo: caso.valor_acrescimo,
+        desconto_percentual: caso.desconto_percentual ?? null,
+        acrescimo_percentual: caso.acrescimo_percentual ?? null,
+        despesas: caso.despesas ?? null,
         itens: caso.itens.map((it, k) => ({
           ordem: k + 1,
           tipo_item: it.tipo_item,
           valor_total: subtotalDe(it, casas),
           quantidade_estoque: it.tipo_item === 'MERCADORIA' ? multiplicarArredondar(it.quantidade, it.unidade === 'SACO' ? it.peso_por_saco_kg : '1', 4) : null,
+          unidade_estoque: it.tipo_item === 'MERCADORIA' ? (it.unidade === 'L' ? 'L' : 'kg') : null,
+          desconto: it.desconto ?? null,
+          acrescimo: it.acrescimo ?? null,
         })),
       });
       if (caso.esperado.erro) {
@@ -111,13 +134,15 @@ describe('VET-1 — vetores compartilhados: função pura da tela (BigInt)', () 
       expect(r.erro).toBeNull();
       const esperadosSemSubtotal = caso.esperado.itens.map(({ quantidade_estoque: _q, valor_total: _v, ...x }) => ({ ...x }));
       esperadosSemSubtotal.forEach((esp, k) => {
-        for (const campo of ['valor_desconto_rateado', 'valor_acrescimo_rateado', 'valor_liquido', 'custo_kg', 'residuo_custo']) {
+        for (const campo of ['valor_desconto_rateado', 'valor_acrescimo_rateado', 'valor_liquido', 'custo_kg', 'residuo_custo', ...CAMPOS_NOVOS.filter((c) => c in esp)]) {
           expect(mesmoValor(r.itens[k][campo], esp[campo]), `pura: item ${esp.ordem}.${campo} = ${r.itens[k][campo]} (esperado ${esp[campo]})`).toBe(true);
         }
       });
       expect(mesmoValor(r.residuo_total, caso.esperado.residuo_total), `residuo_total = ${r.residuo_total}`).toBe(true);
       // Σ líquido = total do documento, exato na escala da moeda.
       expect(comparar(somar(r.itens.map((i) => i.valor_liquido), casas), caso.esperado.valor_total)).toBe(0);
+      // D-PROD-651: o resumo dos valores (o mesmo do servidor).
+      if (caso.esperado.resumo_valores) expect(r.resumo).toEqual(caso.esperado.resumo_valores);
     });
   }
 });
@@ -147,6 +172,7 @@ describe('VET-2 — vetores compartilhados: backend falso (rascunho, prévia, co
       const { plano, bloqueios } = previa.body;
       expect(bloqueios).toEqual([]);
       conferirItens(plano.itens, caso.esperado.itens, 'prévia');
+      if (caso.esperado.resumo_valores) expect(plano.resumo_valores).toEqual(caso.esperado.resumo_valores);
       expect(plano.avisos.map((a) => a.codigo)).toEqual(caso.esperado.avisos);
       expect(plano.avisos.map((a) => a.codigo)).not.toContain('custo_sem_desconto_acrescimo');
       const avisoResiduo = plano.avisos.find((a) => a.codigo === 'residuo_custo_estoque');

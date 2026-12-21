@@ -90,8 +90,9 @@ const corpoPorItemComDesconto = () =>
     rateio_escopo: 'POR_ITEM',
     rateios: [],
     itens: [
-      { ...corpoGeral().itens[0], rateios: [{ natureza_id: 'nd1', valor: '540.00' }] },
-      { ...corpoGeral().itens[1], rateios: [{ natureza_id: 'nd2', centro_custo_id: 'cc1', valor: '200.00' }, { natureza_id: 'nd1', valor: '160.00' }] },
+      // D-PROD-651: o desconto 100 do cabeçalho vai todo para a mercadoria (600 → 500); o frete (serviço) fica com 400.
+      { ...corpoGeral().itens[0], rateios: [{ natureza_id: 'nd1', valor: '500.00' }] },
+      { ...corpoGeral().itens[1], rateios: [{ natureza_id: 'nd2', centro_custo_id: 'cc1', valor: '200.00' }, { natureza_id: 'nd1', valor: '200.00' }] },
     ],
     parcelas: [{ vencimento: '2026-11-08', valor: '900.00' }],
   });
@@ -492,8 +493,8 @@ describe('RIT-6 — prévia, confirmação e consulta com o resumo consolidado',
     const dialogo = await screen.findByTestId('dialogo-confirmacao');
     expect(within(dialogo).getByTestId('previa-resumo')).toHaveTextContent(/1 parcela, movimentará 1 item no estoque e registrará R\$\s900,00/);
     const frete = within(dialogo).getByTestId('previa-rateio-item-2-classificacao');
-    expect(within(frete).getByTestId('previa-rateio-item-2-classificacao-linha-1')).toHaveTextContent(/SANIDADE.*CRIA.*R\$\s200,00 · 55,56%/);
-    expect(within(frete).getByTestId('previa-rateio-item-2-classificacao-linha-2')).toHaveTextContent(/NUTRIÇÃO.*R\$\s160,00 · 44,44%/);
+    expect(within(frete).getByTestId('previa-rateio-item-2-classificacao-linha-1')).toHaveTextContent(/SANIDADE.*CRIA.*R\$\s200,00 · 50%/);
+    expect(within(frete).getByTestId('previa-rateio-item-2-classificacao-linha-2')).toHaveTextContent(/NUTRIÇÃO.*R\$\s200,00 · 50%/);
     const consolidado = within(dialogo).getByTestId('previa-rateio-consolidado');
     expect(within(consolidado).getByTestId('previa-rateio-consolidado-linha-1')).toHaveTextContent(/NUTRIÇÃO.*R\$\s700,00 · 77,78%/);
     expect(within(consolidado).getByTestId('previa-rateio-consolidado-linha-2')).toHaveTextContent(/SANIDADE.*CRIA.*R\$\s200,00 · 22,22%/);
@@ -515,8 +516,8 @@ describe('RIT-6 — prévia, confirmação e consulta com o resumo consolidado',
     await montar();
     await abrir(porItem.id);
     await screen.findByTestId('consulta-lancamento');
-    expect(screen.getByTestId('consulta-item-1-classificacao-linha-1')).toHaveTextContent(/NUTRIÇÃO.*R\$\s540,00 · 100%/);
-    expect(screen.getByTestId('consulta-item-2-classificacao-linha-1')).toHaveTextContent(/SANIDADE.*CRIA.*R\$\s200,00 · 55,56%/);
+    expect(screen.getByTestId('consulta-item-1-classificacao-linha-1')).toHaveTextContent(/NUTRIÇÃO.*R\$\s500,00 · 100%/);
+    expect(screen.getByTestId('consulta-item-2-classificacao-linha-1')).toHaveTextContent(/SANIDADE.*CRIA.*R\$\s200,00 · 50%/);
     const consolidado = screen.getByTestId('consulta-rateio-consolidado');
     expect(within(consolidado).getByTestId('consulta-rateio-consolidado-linha-1')).toHaveTextContent(/NUTRIÇÃO.*R\$\s700,00 · 77,78%/);
     expect(within(consolidado).getByTestId('consulta-rateio-consolidado-linha-2')).toHaveTextContent(/SANIDADE.*R\$\s200,00 · 22,22%/);
