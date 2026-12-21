@@ -553,7 +553,7 @@ describe('LANC-4 — prévia, confirmação, duplo clique e retentativa', () => 
     estado.bloqueiosPrevia = [
       {
         code: 'OPERACAO_VALORES_INVALIDOS', field: 'valor_unitario', reason: 'custo_kg_nao_representavel',
-        details: { field: 'valor_unitario', reason: 'custo_kg_nao_representavel', colecao: 'itens', indice: 0, item_ordem: 1, valor_liquido: '1.00', quantidade_estoque: '3000.0000', custo_kg: '0.0003', residuo_custo: '0.10000000' },
+        details: { field: 'valor_unitario', reason: 'custo_kg_nao_representavel', colecao: 'itens', indice: 0, item_ordem: 1, valor_liquido: '1.00', quantidade_estoque: '7000000.0000', custo_kg: '0.00000014', residuo_custo: '0.02000000' },
       },
     ];
     await montar();
@@ -564,7 +564,7 @@ describe('LANC-4 — prévia, confirmação, duplo clique e retentativa', () => 
     expect(resumo).not.toHaveTextContent(/Isto criará/);
     expect(resumo).not.toHaveTextContent(/em títulos/);
     expect(resumo).toHaveTextContent(/não pode ser confirmado.*pendência/i);
-    expect(within(dialogo).getByTestId('previa-bloqueios')).toHaveTextContent(/custo por kg não cabe nas 4 casas do estoque/i);
+    expect(within(dialogo).getByTestId('previa-bloqueios')).toHaveTextContent(/custo por kg não cabe nas 8 casas do estoque/i);
     expect(within(dialogo).getByTestId('botao-confirmar-definitivo')).toBeDisabled();
   });
 
@@ -952,8 +952,8 @@ describe('LANC-6 — botões seguem a ação exata da permissão', () => {
 describe('LANC-R4 — custo de aquisição líquido (desconto e acréscimo rateados por item)', () => {
   // 8.000,00 (3.200 kg) + frete 1.000,00; desconto 500,00 e acréscimo 90,00 →
   // desconto 444,44 + 55,56 (sobra ao maior resto), acréscimo 80,00 + 10,00;
-  // líquido 7.635,56 + 954,44 = 8.590,00; custo 7.635,56 / 3.200 = 2,3861/kg
-  // (3.200 × 2,3861 = 7.635,52 → diferença 0,04 fora do custo FIFO).
+  // líquido 7.635,56 + 954,44 = 8.590,00; custo 7.635,56 / 3.200 = 2,3861125/kg exato com 8 casas
+  // (D-PROD-645; com 4 casas dava 2,3861 e diferença 0,04 fora do custo).
   const compraComFrete = (extra = {}) =>
     corpoBase({
       conteudo: 'COM_PRODUTOS',
@@ -970,7 +970,9 @@ describe('LANC-R4 — custo de aquisição líquido (desconto e acréscimo ratea
       parcelas: [{ vencimento: '2026-11-08', valor: '8590.00' }],
       ...extra,
     });
-  // Rascunho VÁLIDO cuja linha 2 fica no limite: 20.000 kg por 2,00 → 0,0001/kg exato.
+  // D-PROD-645 (custo com 8 casas): rascunho VÁLIDO com a linha 2 de 7.000.000 kg por 0,000004 (28,00) e acréscimo
+  // de 0,30 no cabeçalho (0,07 na linha 2: 28,07 ÷ 7.000.000 = 0,00000401, diferença 0,00). Com 0,000001 a linha 2
+  // vale 7,00 + 0,02 = 7,02 → 0,00000100/kg e a diferença 0,02 passa de 1 centavo (e de 0,1% do líquido).
   const rascunhoNoLimite = () =>
     semearDocumento(
       estado,
@@ -981,10 +983,11 @@ describe('LANC-R4 — custo de aquisição líquido (desconto e acréscimo ratea
         efeito_fisico_confirmado: true,
         itens: [
           { tipo_item: 'MERCADORIA', produto_id: 'pr2', local_estoque_id: 'lo1', unidade: 'KG', quantidade: '10', valor_unitario: '10' },
-          { tipo_item: 'MERCADORIA', produto_id: 'pr2', local_estoque_id: 'lo1', unidade: 'KG', quantidade: '20000', valor_unitario: '0.0001' },
+          { tipo_item: 'MERCADORIA', produto_id: 'pr2', local_estoque_id: 'lo1', unidade: 'KG', quantidade: '7000000', valor_unitario: '0.000004' },
         ],
-        rateios: [{ natureza_id: 'nd1', valor: '102.00' }],
-        parcelas: [{ vencimento: '2026-11-08', valor: '102.00' }],
+        valor_acrescimo: '0.30',
+        rateios: [{ natureza_id: 'nd1', valor: '128.30' }],
+        parcelas: [{ vencimento: '2026-11-08', valor: '128.30' }],
       }),
     );
   const erroCustoLinha2 = {
@@ -995,7 +998,7 @@ describe('LANC-R4 — custo de aquisição líquido (desconto e acréscimo ratea
       request_id: 'req_fake',
       field: 'valor_unitario',
       reason: 'custo_kg_nao_representavel',
-      details: { field: 'valor_unitario', reason: 'custo_kg_nao_representavel', colecao: 'itens', indice: 1, item_ordem: 2, valor_liquido: '1.20', quantidade_estoque: '20000.0000', custo_kg: '0.0001', residuo_custo: '-0.80000000' },
+      details: { field: 'valor_unitario', reason: 'custo_kg_nao_representavel', colecao: 'itens', indice: 1, item_ordem: 2, valor_liquido: '7.02', quantidade_estoque: '7000000.0000', custo_kg: '0.00000100', residuo_custo: '0.02000000' },
     },
   };
 
@@ -1011,8 +1014,8 @@ describe('LANC-R4 — custo de aquisição líquido (desconto e acréscimo ratea
     expect(within(item1).getByTestId('previa-rateio-item-1-desconto')).toHaveTextContent(/R\$\s444,44/);
     expect(within(item1).getByTestId('previa-rateio-item-1-acrescimo')).toHaveTextContent(/R\$\s80,00/);
     expect(within(item1).getByTestId('previa-rateio-item-1-liquido')).toHaveTextContent(/R\$\s7\.635,56/);
-    expect(within(item1).getByTestId('previa-rateio-item-1-custo-kg')).toHaveTextContent(/R\$\s2,3861/);
-    expect(within(item1).getByTestId('previa-rateio-item-1-residuo')).toHaveTextContent(/R\$\s0,04/);
+    expect(within(item1).getByTestId('previa-rateio-item-1-custo-kg')).toHaveTextContent(/R\$\s2,3861125\/kg/);
+    expect(within(item1).getByTestId('previa-rateio-item-1-residuo')).toHaveTextContent(/R\$\s0,00/);
     expect(item1).toHaveTextContent(/Diferença de arredondamento do custo/);
     const item2 = within(dialogo).getByTestId('previa-rateio-item-2');
     expect(item2).toHaveTextContent(/FRETE/);
@@ -1030,19 +1033,19 @@ describe('LANC-R4 — custo de aquisição líquido (desconto e acréscimo ratea
     expect(totais).toHaveTextContent(/Σ líquido confere com o total do documento/);
     expect(totais).not.toHaveTextContent(/NÃO confere/);
     expect(within(dialogo).getByTestId('previa-resumo')).toHaveTextContent(/R\$\s8\.590,00 em títulos a pagar/);
-    // A diferença é explicada: fica FORA do custo FIFO.
-    expect(within(dialogo).getByTestId('previa-rateio-nota-residuo')).toHaveTextContent(/fora do custo FIFO/);
+    // Com 8 casas a conta fecha: nenhuma diferença a explicar (D-PROD-645).
+    expect(within(dialogo).queryByText(/fora do custo FIFO/)).toBeNull();
     // Avisos novos são INFORMATIVOS (texto próprio), nunca bloqueio.
     const avisos = within(dialogo).getByTestId('previa-avisos');
     expect(avisos).toHaveTextContent(/rateados entre os itens proporcionalmente ao subtotal/);
-    expect(avisos).toHaveTextContent(/Diferença de arredondamento do custo.*R\$\s0,04/);
+    expect(avisos).not.toHaveTextContent(/Diferença de arredondamento do custo/);
     expect(within(dialogo).queryByTestId('previa-bloqueios')).toBeNull();
     expect(within(dialogo).getByTestId('botao-confirmar-definitivo')).toBeEnabled();
     await clicar(within(dialogo).getByTestId('botao-confirmar-definitivo'));
     expect(await screen.findByTestId('status-lancamento')).toHaveTextContent('Confirmado');
   });
 
-  it('detalhe da compra confirmada: o lote vale o LÍQUIDO (8.000 − 500 = 7.500 / 3.200 kg → 2,3438/kg) e a diferença −0,16 aparece fora do custo FIFO', async () => {
+  it('detalhe da compra confirmada: o lote vale o LÍQUIDO (8.000 − 500 = 7.500 / 3.200 kg → 2,34375/kg, exato com 8 casas)', async () => {
     const doc = semearDocumento(
       estado,
       corpoBase({
@@ -1063,26 +1066,26 @@ describe('LANC-R4 — custo de aquisição líquido (desconto e acréscimo ratea
     expect(within(item).getByTestId('consulta-item-1-subtotal')).toHaveTextContent(/R\$\s8\.000,00/);
     expect(within(item).getByTestId('consulta-item-1-desconto')).toHaveTextContent(/R\$\s500,00/);
     expect(within(item).getByTestId('consulta-item-1-liquido')).toHaveTextContent(/R\$\s7\.500,00/);
-    expect(within(item).getByTestId('consulta-item-1-custo-kg')).toHaveTextContent(/R\$\s2,3438/);
-    expect(within(item).getByTestId('consulta-item-1-residuo')).toHaveTextContent(/-R\$\s0,16/);
+    expect(within(item).getByTestId('consulta-item-1-custo-kg')).toHaveTextContent(/R\$\s2,34375\/kg/);
+    expect(within(item).getByTestId('consulta-item-1-residuo')).toHaveTextContent(/R\$\s0,00/);
     expect(screen.getByTestId('consulta-total')).toHaveTextContent(/R\$\s7\.500,00/);
     const totais = screen.getByTestId('consulta-rateio-totais');
     expect(within(totais).getByTestId('consulta-rateio-totais-liquido')).toHaveTextContent(/R\$\s7\.500,00/);
     expect(totais).toHaveTextContent(/Σ líquido confere com o total do documento/);
     expect(totais).not.toHaveTextContent(/NÃO confere/);
-    expect(screen.getByTestId('consulta-rateio-nota-residuo')).toHaveTextContent(/fora do custo FIFO/);
+    expect(screen.queryByText(/fora do custo FIFO/)).toBeNull();
   });
 
-  it('linha cujo custo por kg não cabe nas 4 casas: o formulário aponta a linha 2 e não envia o rascunho', async () => {
+  it('linha cujo custo por kg não cabe nas 8 casas: o formulário aponta a linha 2 e não envia o rascunho', async () => {
     const doc = rascunhoNoLimite();
     await montar();
     await abrir(doc.id);
     await clicar(screen.getByRole('button', { name: 'Editar' }));
-    digitar('item-1-valor-unitario', '0,00006');
+    digitar('item-1-valor-unitario', '0,000001');
     const erro = await screen.findByTestId('item-1-liquido-erro');
-    expect(erro).toHaveTextContent(/custo por kg não cabe nas 4 casas do estoque/i);
-    expect(erro).toHaveTextContent(/20\.000 kg/);
-    expect(erro).toHaveTextContent(/-R\$\s0,80/);
+    expect(erro).toHaveTextContent(/custo por kg não cabe nas 8 casas do estoque/i);
+    expect(erro).toHaveTextContent(/7\.000\.000 kg/);
+    expect(erro).toHaveTextContent(/R\$\s0,02/);
     expect(within(screen.getByTestId('item-0')).queryByTestId('item-0-liquido-erro')).toBeNull();
     await salvar();
     expect(await screen.findByText(/Revise o campo: Item 2/)).toBeTruthy();
@@ -1102,8 +1105,8 @@ describe('LANC-R4 — custo de aquisição líquido (desconto e acréscimo ratea
     await salvar();
     await waitFor(() => expect(chamadas('PUT', `/operacoes-financeiras/${doc.id}`)).toHaveLength(1));
     const msg = await screen.findByText(/linha 2 dos itens/);
-    expect(msg.textContent).toMatch(/custo por kg não cabe nas 4 casas do estoque/i);
-    expect(msg.textContent).toMatch(/R\$\s1,20.*20\.000 kg.*R\$\s0,0001.*-R\$\s0,80/);
+    expect(msg.textContent).toMatch(/custo por kg não cabe nas 8 casas do estoque/i);
+    expect(msg.textContent).toMatch(/R\$\s7,02.*7\.000\.000 kg.*R\$\s0,000001.*R\$\s0,02/);
     expect(msg.textContent).toMatch(/Nada foi gravado/);
     expect(screen.queryByText(/texto do servidor/)).toBeNull();
   });
@@ -1118,7 +1121,7 @@ describe('LANC-R4 — custo de aquisição líquido (desconto e acréscimo ratea
     await clicar(within(dialogo).getByTestId('botao-confirmar-definitivo'));
     const erro = await within(dialogo).findByTestId('erro-envio');
     expect(erro).toHaveTextContent(/linha 2 dos itens/);
-    expect(erro).toHaveTextContent(/custo por kg não cabe nas 4 casas do estoque/i);
+    expect(erro).toHaveTextContent(/custo por kg não cabe nas 8 casas do estoque/i);
     expect(estado.documentos[0].status).toBe('RASCUNHO');
     // Mesma tela, outro motivo: líquido da linha zerado pelo desconto.
     const { mensagemErroGestao } = await import('@/lib/gestaoErros');

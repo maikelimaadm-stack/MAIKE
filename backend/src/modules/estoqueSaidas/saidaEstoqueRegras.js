@@ -3,9 +3,10 @@
  * unidade e fingerprint. Sem banco.
  *
  *  - O motivo vem do cadastro de motivos de SAÍDA (`motivo_id`); o nome vai para o texto do movimento.
- *  - Não se digita valor: a saída é valorizada pelo custo médio do produto no depósito (motor).
- *  - Por linha: produto, depósito, unidade (KG, SACO ou L, compatível com o estoque do produto) e quantidade.
- *    Um par produto × depósito por saída.
+ *  - Não se digita valor: a saída é valorizada pelo custo médio do produto no depósito (motor); produto com lote
+ *    sai pelo custo do lote (escolhido ou FEFO).
+ *  - Por linha: produto, depósito, unidade (compatível com o estoque do produto) e quantidade. O mesmo produto pode
+ *    repetir no mesmo depósito em linhas diferentes (D-PROD-574).
  */
 import { resolverUnidade } from '../produtos/produtoUnidadesConversao.js';
 import { AppError } from '../../shared/errors/AppError.js';

@@ -11,16 +11,15 @@
  *     método dos maiores restos (empate de resto → menor ordem).
  *  2. valor_liquido_i = s_i − d_i + a_i; Σ = total do documento, exato.
  *     Linha com líquido ≤ 0 → `item_liquido_nao_positivo`.
- *  3. Só PAGAR + MERCADORIA: custo_kg = HALF_UP(líquido / kg, 4) e
- *     residuo_custo = líquido − kg × custo_kg (exato, 8 casas). Resíduo acima de
+ *  3. Só PAGAR + MERCADORIA: custo_kg = HALF_UP(líquido / kg, 8) (D-PROD-645, as 8 casas da entrada manual) e
+ *     residuo_custo = HALF_UP(líquido − kg × custo_kg, 8). Resíduo acima de
  *     max(1 unidade mínima, 0,001 × líquido) → `custo_kg_nao_representavel`
- *     (0,1%: o resíduo de HALF_UP é ≤ kg × 0,00005, então custo ≥ 0,06/kg
- *     nunca é recusado).
- *     O resíduo fica FORA do custo FIFO (colunas de estoque com 4 casas).
+ *     (0,1%; com 8 casas o resíduo é ≤ kg × 0,000000005, então quase nunca).
+ *     O resíduo fica FORA do custo do lote.
  */
 import { deUnidades, paraUnidades } from './dinheiroDecimal.js';
 
-const CASAS_CUSTO = 4;
+const CASAS_CUSTO = 8;
 const CASAS_QUANTIDADE = 4;
 const CASAS_RESIDUO = 8;
 
@@ -87,10 +86,13 @@ export const ratearCabecalho = ({ direcao, casas, valor_desconto, valor_acrescim
   /** @type {ErroDoRateio|null} */
   let erro = null;
 
-  // Escala 8 (resíduo exato): líquido × 10^(8−casas) − kg(4) × custo(4).
-  const fatorLiquido = 10n ** BigInt(CASAS_RESIDUO - casas);
+  // Escala 12: líquido × 10^(12−casas) ÷ kg(4) dá o custo em 8 casas; o resíduo (12 casas) volta a 8 com HALF_UP
+  // (longe do zero no meio, como o Decimal do servidor).
+  const fatorLiquido = 10n ** BigInt(12 - casas);
   const umaUnidade = 10n ** BigInt(CASAS_RESIDUO);
   const RELATIVO_8 = 100000n; // 0,001 × 10^8 (limite relativo de 0,1%)
+  /** @param {bigint} n 12 casas → 8 casas, HALF_UP longe do zero */
+  const para8 = (n) => (n < 0n ? -dividirHalfUp(-n, 10000n) : dividirHalfUp(n, 10000n));
   let residuoTotal = /** @type {bigint|null} */ (null);
   let temResiduo = false;
   const rateados = itens.map((item, i) => {
@@ -113,9 +115,9 @@ export const ratearCabecalho = ({ direcao, casas, valor_desconto, valor_acrescim
       };
     }
     if (direcao === 'PAGAR' && item.tipo_item === 'MERCADORIA' && kg > 0n && liquidos[i] > 0n) {
-      const liquido8 = liquidos[i] * fatorLiquido;
-      const custoU = dividirHalfUp(liquido8, kg);
-      const residuoU = liquido8 - kg * custoU;
+      const liquido12 = liquidos[i] * fatorLiquido;
+      const custoU = dividirHalfUp(liquido12, kg);
+      const residuoU = para8(liquido12 - kg * custoU);
       custo = deUnidades(custoU, CASAS_CUSTO);
       residuo = deUnidades(residuoU, CASAS_RESIDUO);
       residuoTotal = (residuoTotal ?? 0n) + residuoU;

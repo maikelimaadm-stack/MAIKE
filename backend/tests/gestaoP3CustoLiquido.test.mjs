@@ -50,6 +50,8 @@ after(async () => {
 
 const D = (v) => new Prisma.Decimal(v);
 const q4 = (v) => (v === null || v === undefined ? null : D(v).toFixed(4));
+/** D-PROD-645: custo por unidade de estoque da compra com 8 casas. @param {any} v */
+const q8 = (v) => D(v).toFixed(8);
 const CAMPOS = ['ordem', 'valor_total', 'valor_desconto_rateado', 'valor_acrescimo_rateado', 'valor_liquido', 'quantidade_estoque', 'custo_kg', 'residuo_custo'];
 const linhas = (itens) => itens.map((i) => Object.fromEntries(CAMPOS.map((k) => [k, i[k] ?? null])));
 const estoqueAtual = async (produto) => (await prisma().produto.findUnique({ where: { id: produto.id } })).estoque_atual.toFixed(4);
@@ -144,7 +146,7 @@ describe('L1 — vetores compartilhados (rascunho, prévia, confirmação, lote 
           const lote = await p.estoqueLoteNota.findUnique({ where: { id: it.estoque_lote_nota_id } });
           const mov = await p.movimentacaoEstoque.findUnique({ where: { id: it.movimentacao_estoque_id } });
           assert.deepEqual(
-            [q4(lote.custo_unitario), q4(mov.valor_total), q4(mov.valor_unitario), q4(mov.quantidade)],
+            [q8(lote.custo_unitario), q4(mov.valor_total), q8(mov.valor_unitario), q4(mov.quantidade)],
             [esp.itens[k].custo_kg, q4(esp.itens[k].valor_liquido), esp.itens[k].custo_kg, esp.itens[k].quantidade_estoque],
             `item ${k + 1}: lote custo / movimento valor_total / valor_unitario / kg`,
           );
@@ -188,7 +190,7 @@ describe('L1 — vetores compartilhados (rascunho, prévia, confirmação, lote 
         assert.deepEqual(linhas(prev.plano.itens), caso.esperado.itens);
         assert.deepEqual(prev.plano.avisos.map((a) => a.codigo), caso.esperado.avisos);
         const rateados = prev.plano.avisos.find((a) => a.codigo === 'desconto_acrescimo_rateados');
-        if (rateados) assert.match(rateados.mensagem, caso.direcao === 'PAGAR' ? /custo do lote é o valor líquido/ : /custo FIFO/, 'texto do aviso conforme a direção');
+        if (rateados) assert.match(rateados.mensagem, caso.direcao === 'PAGAR' ? /custo do lote é o valor líquido/ : /custo do estoque/, 'texto do aviso conforme a direção');
         if (rateados && caso.direcao === 'RECEBER') assert.doesNotMatch(rateados.mensagem, /custo do lote/, 'na venda o rateio não muda custo de lote');
         const residuo = prev.plano.avisos.find((a) => a.codigo === 'residuo_custo_estoque');
         assert.equal(residuo?.residuo_total ?? null, caso.esperado.avisos.includes('residuo_custo_estoque') ? caso.esperado.residuo_total : null);
@@ -221,7 +223,7 @@ describe('L2 — cadeia: compra com desconto → venda FIFO → cancelamentos', 
     const lote = await p.estoqueLoteNota.findUnique({ where: { id: it.estoque_lote_nota_id } });
     const entrada = await p.movimentacaoEstoque.findUnique({ where: { id: it.movimentacao_estoque_id } });
     assert.deepEqual([q4(lote.custo_unitario), q4(entrada.valor_total), q4(entrada.valor_unitario)], ['2.5000', '7500.0000', '2.5000'], 'lote e movimento pelo líquido');
-    assert.deepEqual([compra.valor_total, compra.titulos.map((t) => t.valor), it.valor_liquido, it.custo_kg, it.residuo_custo], ['7500.00', ['7500.00'], '7500.00', '2.5000', '0.00000000']);
+    assert.deepEqual([compra.valor_total, compra.titulos.map((t) => t.valor), it.valor_liquido, it.custo_kg, it.residuo_custo], ['7500.00', ['7500.00'], '7500.00', '2.50000000', '0.00000000']);
     assert.equal(await estoqueAtual(e.racao), '3000.0000');
 
     // venda de 1000 kg consome o lote descontado: custo FIFO = 1000 × 2,5000
@@ -241,7 +243,7 @@ describe('L2 — cadeia: compra com desconto → venda FIFO → cancelamentos', 
     );
     const loteFinal = await p.estoqueLoteNota.findUnique({ where: { id: lote.id } });
     assert.deepEqual([loteFinal.status, q4(loteFinal.quantidade_disponivel), q4(loteFinal.custo_unitario), await estoqueAtual(e.racao)], ['Estornado', '0.0000', '2.5000', '0.0000']);
-    assert.deepEqual([canc.status, canc.itens[0].custo_kg, canc.itens[0].residuo_custo, canc.itens[0].valor_liquido], ['CANCELADO', '2.5000', '0.00000000', '7500.00']);
+    assert.deepEqual([canc.status, canc.itens[0].custo_kg, canc.itens[0].residuo_custo, canc.itens[0].valor_liquido], ['CANCELADO', '2.50000000', '0.00000000', '7500.00']);
   });
 
   test('venda com desconto e acréscimo: rateio informativo nas linhas; custo médio do estoque, nunca o preço líquido', async () => {
@@ -265,16 +267,16 @@ describe('L3 — custo do detalhe, replanejamento e representabilidade', () => {
     const e = s.e1;
     const p = prisma();
     const d = await A.criar(s.token, docCom(e, s.local, [{ produto: e.racao, unidade: 'SACO', quantidade: '100', valor_unitario: '80' }], { valor_desconto: '500.00', total: '7500.00' }));
-    assert.deepEqual([d.itens[0].quantidade_estoque, d.itens[0].custo_kg, d.itens[0].residuo_custo], ['3000.0000', '2.5000', '0.00000000']);
+    assert.deepEqual([d.itens[0].quantidade_estoque, d.itens[0].custo_kg, d.itens[0].residuo_custo], ['3000.0000', '2.50000000', '0.00000000']);
     await p.produto.update({ where: { id: e.racao.id }, data: { peso_por_saco_kg: '40' } });
     const conf = await A.confirmar(s.token, d, e.id);
-    assert.deepEqual([conf.itens[0].quantidade_estoque, conf.itens[0].custo_kg, conf.itens[0].residuo_custo, conf.itens[0].valor_liquido], ['4000.0000', '1.8750', '0.00000000', '7500.00']);
+    assert.deepEqual([conf.itens[0].quantidade_estoque, conf.itens[0].custo_kg, conf.itens[0].residuo_custo, conf.itens[0].valor_liquido], ['4000.0000', '1.87500000', '0.00000000', '7500.00']);
     const lote = await p.estoqueLoteNota.findUnique({ where: { id: conf.itens[0].estoque_lote_nota_id } });
     assert.deepEqual([q4(lote.custo_unitario), q4(lote.quantidade_entrada)], ['1.8750', '4000.0000']);
     // o custo da camada é o valor vigente no poço (reavaliado pelo motor): alterá-lo não muda o custo de aquisição do detalhe
     await p.estoqueLoteNota.update({ where: { id: lote.id }, data: { custo_unitario: '1.8000' } });
     const det = await A.detalhe(s.token, d.id, e.id);
-    assert.deepEqual([det.itens[0].custo_kg, det.itens[0].residuo_custo], ['1.8750', '0.00000000']);
+    assert.deepEqual([det.itens[0].custo_kg, det.itens[0].residuo_custo], ['1.87500000', '0.00000000']);
   });
 
   test('resíduo fora do limite depois do rascunho (peso do saco mudou): prévia bloqueia com os detalhes; confirmação 422 sem efeito', async () => {
@@ -282,11 +284,12 @@ describe('L3 — custo do detalhe, replanejamento e representabilidade', () => {
     const e = s.e1;
     const p = prisma();
     const d = await A.criar(s.token, docCom(e, s.local, [{ produto: e.racao, unidade: 'SACO', quantidade: '100', valor_unitario: '80' }]));
-    await p.produto.update({ where: { id: e.racao.id }, data: { peso_por_saco_kg: '30000' } });
+    // D-PROD-645: com o custo em 8 casas o resíduo só passa do limite em quantidade enorme: 100 sacos de 60.000.000 kg.
+    await p.produto.update({ where: { id: e.racao.id }, data: { peso_por_saco_kg: '60000000' } });
     const prev = await A.previa(s.token, d.id, e.id);
     assert.deepEqual(prev.plano, null);
     assert.deepEqual(prev.bloqueios.map((b) => [b.code, b.field, b.reason, b.details.indice, b.details.valor_liquido, b.details.quantidade_estoque, b.details.custo_kg, b.details.residuo_custo]), [
-      ['OPERACAO_VALORES_INVALIDOS', 'valor_unitario', 'custo_kg_nao_representavel', 0, '8000.00', '3000000.0000', '0.0027', '-100.00000000'],
+      ['OPERACAO_VALORES_INVALIDOS', 'valor_unitario', 'custo_kg_nao_representavel', 0, '8000.00', '6000000000.0000', '0.00000133', '20.00000000'],
     ]);
     const antes = await foto(s.c);
     const r = await A.confirmarReq(s.token, d, e.id);
@@ -333,9 +336,9 @@ describe('L4 — SEM_PRODUTOS e PUT', () => {
     const p = prisma();
     const base = (desconto, total) => docCom(e, s.local, [{ produto: e.sal, quantidade: '10', valor_unitario: '1' }, { produto: e.milho, quantidade: '30', valor_unitario: '1' }], { valor_desconto: desconto, total });
     const d = await A.criar(s.token, base('0.00', '40.00'));
-    assert.deepEqual(d.itens.map((i) => [i.valor_desconto_rateado, i.valor_liquido, i.custo_kg]), [['0.00', '10.00', '1.0000'], ['0.00', '30.00', '1.0000']]);
+    assert.deepEqual(d.itens.map((i) => [i.valor_desconto_rateado, i.valor_liquido, i.custo_kg]), [['0.00', '10.00', '1.00000000'], ['0.00', '30.00', '1.00000000']]);
     const put = await A.ok(A.req('PUT', `/operacoes-financeiras/${d.id}`, s.token, { ...base('4.00', '36.00'), versao: d.versao }));
-    assert.deepEqual(put.itens.map((i) => [i.valor_desconto_rateado, i.valor_liquido, i.custo_kg]), [['1.00', '9.00', '0.9000'], ['3.00', '27.00', '0.9000']]);
+    assert.deepEqual(put.itens.map((i) => [i.valor_desconto_rateado, i.valor_liquido, i.custo_kg]), [['1.00', '9.00', '0.90000000'], ['3.00', '27.00', '0.90000000']]);
     const gravados = await p.operacaoFinanceiraItem.findMany({ where: { cliente_id: s.c, operacao_id: d.id }, orderBy: { ordem: 'asc' } });
     assert.deepEqual(gravados.map((g) => [q4(g.valor_desconto_rateado), q4(g.valor_liquido)]), [['1.0000', '9.0000'], ['3.0000', '27.0000']]);
   });
@@ -356,7 +359,7 @@ describe('L5 — idempotência, falha forçada e concorrência', () => {
     const r2 = await A.ok(A.req('POST', `/operacoes-financeiras/${d.id}/confirmar`, s.token, corpo));
     assert.deepEqual([r1.replay, r2.replay], [false, true]);
     assert.deepEqual(linhas(r2.itens), linhas(r1.itens));
-    assert.deepEqual([r1.itens[0].custo_kg, r1.itens[0].valor_liquido], ['2.5000', '7500.00']);
+    assert.deepEqual([r1.itens[0].custo_kg, r1.itens[0].valor_liquido], ['2.50000000', '7500.00']);
     assert.deepEqual([await p.estoqueLoteNota.count({ where: { cliente_id: s.c } }), await p.movimentacaoEstoque.count({ where: { cliente_id: s.c } }), await estoqueAtual(e.racao)], [1, 1, '3000.0000']);
   });
 
@@ -382,7 +385,7 @@ describe('L5 — idempotência, falha forçada e concorrência', () => {
         await p.$executeRawUnsafe(`DROP TRIGGER ${nome} ON ${quando.split(' ON ')[1]}`);
       }
       const ok = await A.ok(A.req('POST', `/operacoes-financeiras/${d.id}/confirmar`, s.token, corpo));
-      assert.deepEqual([ok.status, ok.itens[0].custo_kg, ok.itens[0].valor_liquido], ['CONFIRMADO', '2.5000', '7500.00']);
+      assert.deepEqual([ok.status, ok.itens[0].custo_kg, ok.itens[0].valor_liquido], ['CONFIRMADO', '2.50000000', '7500.00']);
     } finally {
       for (const [nome, quando] of gatilhos) await p.$executeRawUnsafe(`DROP TRIGGER IF EXISTS ${nome} ON ${quando.split(' ON ')[1]}`);
       await p.$executeRawUnsafe('DROP FUNCTION IF EXISTS p3l_falha()');

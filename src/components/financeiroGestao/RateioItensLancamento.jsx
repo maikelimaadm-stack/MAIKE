@@ -5,7 +5,7 @@ import { escopoDoRateio } from "@/lib/rateioPorItem";
 /**
  * Custo de aquisição líquido (D-PROD-155, rodada 4): por item, Subtotal,
  * Desconto rateado, Acréscimo rateado e Líquido; na compra de mercadoria também
- * o Custo/kg e a diferença de arredondamento do custo (fora do custo FIFO).
+ * o Custo/kg e a diferença de arredondamento do custo (fora do custo do lote).
  * Só LÊ os campos do contrato (strings canônicas) — a conta é do servidor.
  * Celular: grade de 2 colunas, células `min-w-0` com quebra (sem tabela larga).
  */
@@ -44,14 +44,25 @@ function Celula({ rotulo, testId = undefined, destaque = false, children }) {
 }
 
 /**
+ * Unidade de estoque do item para "custo por ...": a do cadastro do produto (`produto_unidade_estoque`, D-PROD-371),
+ * KG escrito "kg"; sem ela, L para item em litros e kg nos demais (D-PROD-162).
+ * @param {any} item
+ */
+export const unidadeDeEstoque = (item) => {
+  const u = typeof item?.produto_unidade_estoque === "string" ? item.produto_unidade_estoque.trim() : "";
+  if (u) return u.toUpperCase() === "KG" ? "kg" : u;
+  return item?.unidade === "L" ? "L" : "kg";
+};
+
+/**
  * Valores rateados de UM item (grade de 2 colunas no celular).
  * @param {{ item: any, c: ContextoMoedaRateio, prefixo: string }} props
  */
 export function ValoresRateadosDoItem({ item, c, prefixo }) {
   const dinheiro = (/** @type {unknown} */ v) => formatarMoeda(lido(v) ?? "", c);
   const custo = lido(item?.custo_kg);
-  // D-PROD-162: item em litros mostra o custo por L; KG, SACO e UN, como antes (por kg).
-  const porUnidade = item?.unidade === "L" ? "L" : "kg";
+  // D-PROD-645: o custo é por unidade de ESTOQUE do produto (kg, L, SC, UN...); sem ela, como antes (L ou kg).
+  const porUnidade = unidadeDeEstoque(item);
   const residuo = lido(item?.residuo_custo);
   const comRateio = temRateioDoItem(item);
   return (
@@ -74,7 +85,7 @@ export function ValoresRateadosDoItem({ item, c, prefixo }) {
       ) : null}
       {custo !== null ? (
         <Celula rotulo={`Custo/${porUnidade} (líquido)`} testId={`${prefixo}-custo-kg`}>
-          {formatarMoeda(custo, { ...c, casasMax: 4 })}/{porUnidade}
+          {formatarMoeda(custo, { ...c, casasMax: 8 })}/{porUnidade}
         </Celula>
       ) : null}
       {residuo !== null ? (
@@ -134,13 +145,13 @@ export function NotaResiduoCusto({ testId, comLitros = false }) {
     <p className="min-w-0 break-words text-[11px] text-[var(--ds-texto-2)]" data-testid={testId}>
       {comLitros ? (
         <>
-          Diferença de arredondamento do custo = líquido − quantidade × custo unitário. O custo unitário do estoque tem 4 casas: essa diferença fica fora
-          do custo FIFO (não entra no lote) e o título continua com o valor total.
+          Diferença de arredondamento do custo = líquido − quantidade × custo unitário. O custo unitário do estoque tem 8 casas: essa diferença fica fora
+          do custo do lote e o título continua com o valor total.
         </>
       ) : (
         <>
-          Diferença de arredondamento do custo = líquido − kg × custo/kg. O custo por kg do estoque tem 4 casas: essa diferença fica fora do custo FIFO
-          (não entra no lote) e o título continua com o valor total.
+          Diferença de arredondamento do custo = líquido − kg × custo/kg. O custo por kg do estoque tem 8 casas: essa diferença fica fora do custo
+          do lote e o título continua com o valor total.
         </>
       )}
     </p>
