@@ -97,7 +97,7 @@ const pagina = (items) => ({ items, next_cursor: null, has_more: false, total: i
 const LEITURAS = {
   '/auth/contexto': () => ({ cliente_id: CLIENTE, usuario_id: 'u1', login: 'dono', nome: 'DONO', administrador_fazenda: true, papel_tenant: 'admin', eh_dono: true }),
   '/empresas': () => EMPRESAS,
-  '/rebanho/posicoes': () => ({ itens: GRUPOS }),
+  '/rebanho/posicoes': () => ({ ativo: true, itens: GRUPOS }),
   '/rebanho/saldos': (q) => ({ total: SALDOS_DO_REBANHO[q.get('data') ?? HOJE] ?? 81 }),
   '/areas-pastagem': () => AREAS,
   '/lotes': () => LOTES,
