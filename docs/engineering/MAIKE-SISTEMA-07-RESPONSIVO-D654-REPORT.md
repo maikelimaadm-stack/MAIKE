@@ -12,7 +12,7 @@
 ## Próximos passos (fora desta etapa)
 
 - Peças do Base1 em 639 px: migrar uma a uma para a faixa do celular, com teste de renderização em 640, 768, 820, 1024 e 1180 px.
-- Formulários que remontam ao cruzar 1023/1024 px (`Base1PanelTabs`, `CadastroRapidoSheet`).
+- ~~Formulários que remontam ao cruzar 1023/1024 px~~: resolvido na D-PROD-656 (`useLayoutFixo`).
 - Alvos de toque do tablet (valores do Design System).
 
 ## Arquivos
