@@ -1,0 +1,49 @@
+/**
+ * Uma tela de cada tipo (entrada, resumo, lista, formulário, ajustes e mapa), com a fazenda inventada, em cada tamanho
+ * e tema (D-PROD-656). São poucas de propósito: quem protege o desenho das peças é `componentes.spec.mjs`, e uma troca
+ * de visual não pode obrigar a revisar dezenas de imagens.
+ */
+import { esperarTela, expect, semRolagemLateral, test } from './telaDeTeste.mjs';
+
+const TELAS = [
+  { nome: 'inicio', rota: '/inicio', texto: 'Rebanho por categoria' },
+  { nome: 'produtos', rota: '/produtos', texto: 'Diesel S10' },
+  { nome: 'configuracoes', rota: '/configuracoes', texto: 'Aparência' },
+];
+
+for (const { nome, rota, texto } of TELAS) {
+  test(nome, async ({ page }) => {
+    await page.goto(rota);
+    await esperarTela(page, page.getByText(texto));
+    await semRolagemLateral(page);
+    await expect(page).toHaveScreenshot(`${nome}.png`);
+  });
+}
+
+test('mapa', async ({ page }) => {
+  await page.goto('/mapageral');
+  await esperarTela(page, page.locator('canvas.maplibregl-canvas'));
+  await expect(page.getByText('81', { exact: true }).filter({ visible: true }).first()).toBeVisible();
+  await semRolagemLateral(page);
+  // O mapa é desenhado pela placa de vídeo simulada: aceita uma folga pequena nas bordas dos pastos.
+  await expect(page).toHaveScreenshot('mapa.png', { maxDiffPixelRatio: 0.01 });
+});
+
+test('formulário de lançamento', async ({ page }) => {
+  await page.goto('/lancamentosfinanceiros');
+  await esperarTela(page, page.getByText('FRIGORÍFICO CENTRAL'));
+  await page.getByRole('button', { name: 'Novo' }).filter({ visible: true }).first().click();
+  await expect(page.getByTestId('seletor-parceiro')).toBeVisible();
+  await semRolagemLateral(page);
+  await expect(page).toHaveScreenshot('financeiro-novo.png');
+});
+
+test.describe('sem sessão', () => {
+  test.use({ comSessao: false });
+  test('entrada', async ({ page }) => {
+    await page.goto('/');
+    await esperarTela(page, page.getByRole('button', { name: /Entrar/ }));
+    await semRolagemLateral(page);
+    await expect(page).toHaveScreenshot('entrada.png');
+  });
+});

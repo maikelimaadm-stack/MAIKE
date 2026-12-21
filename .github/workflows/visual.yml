@@ -1,0 +1,82 @@
+name: visual
+
+# D-PROD-656 — compara as telas com as imagens de referência (tests/visual/referencias).
+#
+# Roda num contêiner fixo de propósito: letra e suavização mudam de um computador para outro, então a referência e a
+# comparação saem sempre do mesmo lugar. Não usa banco, segredo nem internet: as respostas são simuladas.
+#
+# Ficou vermelho? Baixe o artefato `visual-relatorio` e veja antes, depois e diferença. Se a mudança foi de propósito,
+# baixe `visual-imagens-novas` para `tests/visual/referencias` e mande junto na mesma PR (docs/engineering/TESTES-VISUAIS.md).
+
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - 'index.html'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tailwind.config.js'
+      - 'postcss.config.js'
+      - 'vite.config.js'
+      - 'playwright.config.mjs'
+      - 'tests/visual/**'
+      - 'tests/smoke/fixtures/estoqueConsultaFake.js'
+      - 'tests/smoke/fixtures/lancamentosFakeCore.js'
+      - '.github/workflows/visual.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: visual-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  telas:
+    name: telas
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container:
+      # A versão é a mesma do @playwright/test no package.json (conferido em testesVisuaisD656.test.js).
+      image: mcr.microsoft.com/playwright:v1.66.1-noble
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Comparar com a referência
+        id: comparar
+        run: npm run test:visual
+
+      - name: Relatório com antes, depois e diferença
+        if: ${{ failure() && steps.comparar.outcome == 'failure' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-relatorio
+          path: tests/visual/.relatorio
+          include-hidden-files: true
+          retention-days: 14
+
+      - name: Gerar as imagens novas (para aprovar, se a mudança foi de propósito)
+        if: ${{ failure() && steps.comparar.outcome == 'failure' }}
+        run: npm run test:visual -- --update-snapshots=all --reporter=line
+
+      - name: Guardar as imagens novas
+        if: ${{ failure() && steps.comparar.outcome == 'failure' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-imagens-novas
+          path: tests/visual/referencias
+          if-no-files-found: ignore
+          retention-days: 14

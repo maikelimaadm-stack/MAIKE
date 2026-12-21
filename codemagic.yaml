@@ -42,7 +42,7 @@ workflows:
 
       - name: Frontend do app (mesmas variáveis do app-android.yml)
         script: |
-          # Vite com Node 20.19.0 (o .nvmrc do projeto): no Node 22 o tailwind.config.js
+          # Vite com Node 20.19.0: no Node 22 o tailwind.config.js
           # (CommonJS com "type": "module") quebra com "module is not defined".
           # O Capacitor CLI, ao contrário, exige Node >= 22: usa o Node 22 do workflow.
           # Loja, v1: IA desligada e canal oficial. Vazias aqui, o valor vence qualquer coisa que o grupo mak_build_env tenha.

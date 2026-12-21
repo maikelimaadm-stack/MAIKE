@@ -90,7 +90,12 @@ describe('contratos verificáveis e unidades dos tokens',()=>{
     const b=document.createElement('button');expect(validarContrato('button',b)).toEqual({ok:false,falhas:['data-ds-interaction="button" ausente']});
     b.dataset.dsInteraction='button';expect(validarContrato('button',b).ok).toBe(true);
     expect(validarContrato('button',null).ok).toBe(false);expect(validarContrato('nada',b).ok).toBe(false);
-    expect(validarContrato('field',b).ok).toBe(true);
+    expect(validarContrato('field',b)).toEqual({ok:false,falhas:['estrutura "label[for]" ausente']});
+  });
+  it('D-PROD-656: campo, seletor, cabeçalho e tabela reais cumprem a estrutura do contrato',()=>{
+    window.history.replaceState({},'','/designlab?panel=g4&platform=web');const {container}=render(<DesignLab/>);
+    for(const id of ['field','select','navigation','table']) expect(validarContrato(id,container),id).toEqual({ok:true,falhas:[]});
+    for(const t of ['Datas, horas e valores','Escolha segmentada e selos','Botões redondos e menus','Biblioteca de ícones']) expect(screen.getByRole('heading',{name:t})).toBeInTheDocument();
   });
   it('tokens de duração e deslocamento sempre levam unidade',()=>{
     const r=document.createElement('div');const stop=aplicarAdaptadorDs(r,'ios',1);

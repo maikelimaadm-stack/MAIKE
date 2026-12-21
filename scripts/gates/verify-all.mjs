@@ -57,6 +57,8 @@ const ETAPAS = [
   ['paridade-app-site', npm('gate:paridade-app-site')],
   // G4: regras CSS exatamente repetidas só podem diminuir.
   ['css-repetido', npm('gate:css-repetido')],
+  // D-PROD-656: a contagem de !important só pode diminuir.
+  ['css-importante', npm('gate:css-importante')],
   ['base44', npm('gate:base44')],
   ['modelobase1-pecuario', npm('gate:modelobase1-pecuario')],
   ['motorbase1-independence', npm('gate:motorbase1-independence')],
