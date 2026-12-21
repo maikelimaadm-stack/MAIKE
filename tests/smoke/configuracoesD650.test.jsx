@@ -96,6 +96,17 @@ describe("D-PROD-650 tela Configurações", () => {
     expect(await screen.findByTestId("tela-minha-conta")).toBeTruthy();
   });
 
+  it("D-PROD-653: Relatar um problema abre a folha e só libera o e-mail com título e descrição", async () => {
+    await montar();
+    fireEvent.click(screen.getByTestId("configuracao-relatar-problema"));
+    const enviar = await screen.findByTestId("relato-enviar");
+    expect(enviar.hasAttribute("disabled")).toBe(true);
+    fireEvent.change(screen.getByTestId("relato-titulo"), { target: { value: "Lista não abre" } });
+    fireEvent.change(screen.getByTestId("relato-descricao"), { target: { value: "Toquei e nada aconteceu" } });
+    expect(screen.getByTestId("relato-enviar").hasAttribute("disabled")).toBe(false);
+    expect(screen.getByTestId("relato-diagnostico").textContent).toContain("Registros aguardando envio: 2");
+  });
+
   it("administrador vê a Fazenda", async () => {
     estado.usuario = { id: "u2", nome: "Adm", administrador_fazenda: true };
     await montar("/configuracoes?categoria=fazenda");
@@ -105,7 +116,7 @@ describe("D-PROD-650 tela Configurações", () => {
   it("registrada no escopo, nas páginas e no menu da conta", () => {
     expect(JSON.parse(readFileSync("config/mapa-manejo-scope.json", "utf8")).allowedPages).toContain("Configuracoes");
     expect(readFileSync("src/pages.config.js", "utf8")).toContain('"Configuracoes": Configuracoes');
-    expect(readFileSync("src/Layout.jsx", "utf8")).toContain('navigate(createPageUrl("Configuracoes"))');
+    expect(readFileSync("src/Layout.jsx", "utf8")).toContain(`navigate(createPageUrl("Configuracoes")`);
   });
 });
 

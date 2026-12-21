@@ -16131,19 +16131,31 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit.
 - **Testes:** `configuracoesD650` (2 novos).
 
-## D-PROD-653 — Estoque × Financeiro, etapa 03: desconto, acréscimo e despesas de aquisição com a mesma conta nas duas portas
+## D-PROD-653 — Relatar um problema com diagnóstico revisado e ajuda pela tela de origem (Sistema, etapa 6)
+
+**Data:** 2026-12-21 · **Tipo:** configuração (cliente), sem migração e sem CSS · **Base:** D-PROD-537, D-PROD-650
+
+- **Contexto:** o suporte era só uma página pública com e-mail e quatro perguntas; não havia como relatar um problema de dentro do app, e o suporte não sabia em que tela nem em que versão a pessoa estava. Relatório: [`MAIKE-SISTEMA-06-AJUDA-D653-REPORT.md`](./MAIKE-SISTEMA-06-AJUDA-D653-REPORT.md).
+- **Decisão:** (1) em Configurações › Ajuda e suporte, **Relatar um problema** abre uma folha com "O que aconteceu", "Como aconteceu" e a escolha de incluir as informações técnicas, mostradas antes; (2) "Abrir no e-mail" monta um `mailto:` para o e-mail de suporte de `infoLegal.js`, que a pessoa revisa e envia pelo app de e-mail dela: nada vai sozinho; (3) o diagnóstico é uma lista fechada (`src/lib/ajuda/relatarProblema.js`): tela e módulo de origem, versão, plataforma, navegador, conexão, quantidade na fila e data e hora; qualquer outro campo é descartado e nunca entram senha, token, cookie, login, dados de registros ou localização; (4) ao abrir Configurações pelo menu da conta, a tela de onde a pessoa veio vai junto (`state.telaDeOrigem`), base da ajuda contextual.
+- **Fora:** central de ajuda por módulo com busca, chat, WhatsApp e envio direto pelo servidor.
+- **R16:** folha (`MobileSheet`), campo, caixa de marcar e botão já existentes; sem build do iOS. No app, o `mailto:` abre o app de e-mail do aparelho (conferir no iPhone).
+- **Reversão:** reverter o commit.
+- **Testes:** smoke `relatarProblemaD653` (novo, 6) e `configuracoesD650` (1 novo).
+
+## D-PROD-654 — Estoque × Financeiro, etapa 03: desconto, acréscimo e despesas de aquisição com a mesma conta nas duas portas
 
 **Data:** 2026-12-21 · **Tipo:** configuração (servidor e cálculo do cliente), com 2 migrations EXPAND e sem visual novo · **Base:** D-PROD-645, D-PROD-552, D-PROD-567
 
-**Numeração:** nasceu D-PROD-646; a `main` deu da D-PROD-646 à D-PROD-652 a outras PRs (#751, #753 a #758) e passou a indicar `Próxima decisão: D-PROD-653`, que é esta. O marcador passa a D-PROD-654. O número não está nos `migration.sql`, então os checksums não mudam.
+**Numeração:** nasceu D-PROD-646; a `main` deu da D-PROD-646 à D-PROD-653 a outras PRs (#751, #753 a #758 e #760) e passou a indicar `Próxima decisão: D-PROD-654`, que é esta. O marcador passa a D-PROD-655. O número não está nos `migration.sql`, então os checksums não mudam.
 
-- **Contexto:** etapa 03 do plano da auditoria MAIKE-ESTOQUE-FINANCEIRO-01. Relatório: [`ESTOQUE-FINANCEIRO-03-D653-REPORT.md`](./ESTOQUE-FINANCEIRO-03-D653-REPORT.md).
+- **Contexto:** etapa 03 do plano da auditoria MAIKE-ESTOQUE-FINANCEIRO-01. Relatório: [`ESTOQUE-FINANCEIRO-03-D654-REPORT.md`](./ESTOQUE-FINANCEIRO-03-D654-REPORT.md).
 - **Decisão:** (1) cada item aceita desconto e acréscimo em valor ou em percentual, no Financeiro e na entrada do Estoque; (2) o documento aceita desconto e acréscimo gerais em valor ou percentual, rateados só entre as mercadorias (serviços e despesas ficam fora); (3) o Financeiro passa a ter despesas de aquisição (frete, seguro, outras), cobradas no próprio documento ou fora dele (outro fornecedor), rateadas por valor ou por quantidade e somadas ao custo; (4) a mesma função pura calcula no servidor e na prévia da tela, com os vetores compartilhados; (5) resumo de valores padronizado na resposta.
 - **Escolhas desta etapa:** nada de CHECK nem NOT NULL em tabela antiga (só colunas anuláveis; o servidor valida); ajuste em entrada de implantação é recusado (400); edição por substituição sem os gerais enviados fica sem gerais; despesa cobrada fora do documento muda o custo e a retificação vira substituição.
 - **Migrations (EXPAND, aplicadas em produção em 2026-12-21 com o GO do proprietário, antes do merge; 121/0, 132 tabelas):** `20270104100000_financeiro_valores_aquisicao` (16 colunas anuláveis e a tabela `OperacaoFinanceiraDespesa`, com RLS) e `20270104110000_estoque_entrada_ajustes` (6 colunas anuláveis em `EntradaEstoque` e 6 em `EntradaEstoqueItem`). Aplicar em produção só com o GO escrito do proprietário, antes do merge: sem elas a leitura das entradas falha.
 - **Fica para a PR visual (etapa 04):** os campos na tela. Até lá, editar pela tela um documento gravado com os campos novos perderia os ajustes (o modelo da tela lê `valor_desconto` como total).
+- **Revisão automática (2 achados, corrigidos aqui):** a conferência prévia do total, só com o geral em valor, recusava documento válido com acréscimo de linha maior que o desconto geral (fica só a conferência do total final); o ajuste informado passa a ter no máximo 12 dígitos inteiros, o que cabe na coluna `DECIMAL(18,6)`.
 - **R16:** sem tela nova; vale para web, Android e iPhone (próximo build).
 - **Reversão:** reverter o merge; as colunas novas e a tabela ficam vazias e são ignoradas pelo código antigo.
 - **Testes:** `financeiroValoresAquisicao`, `estoqueEntradaAjustes`, `gestaoP3*`, smoke completo (7192), deploy (`premerge-migrate` 338, preflight, migrations), testes de lista de migrations, `typecheck:backend`.
 
-<!-- Próxima decisão: D-PROD-654 -->
+<!-- Próxima decisão: D-PROD-655 -->

@@ -108,7 +108,7 @@ export const MAX_RATEIOS_POR_ITEM = 20;
 export const MAX_RATEIOS_ITENS_TOTAL = 1000;
 export const MAX_PARCELAS = 120;
 export const MIN_PARCELADO = 2;
-/** D-PROD-653: despesas de aquisição por documento (frete, seguro, imposto, descarga, outra). */
+/** D-PROD-654: despesas de aquisição por documento (frete, seguro, imposto, descarga, outra). */
 export const MAX_DESPESAS = 20;
 export const COBRANCAS_DESPESA = Object.freeze(['NESTE_DOCUMENTO', 'FORA_DO_DOCUMENTO']);
 export const COBRANCA_NO_DOCUMENTO = 'NESTE_DOCUMENTO';
@@ -213,7 +213,7 @@ export const normalizarDocumento = (corpo, casas) => {
     }
     doc.data_operacional = null;
   }
-  // D-PROD-653: desconto/acréscimo GERAL em percentual (sobre a soma dos subtotais das mercadorias) e despesas de
+  // D-PROD-654: desconto/acréscimo GERAL em percentual (sobre a soma dos subtotais das mercadorias) e despesas de
   // aquisição. Sem nenhum campo novo o documento é o de antes.
   doc.desconto_percentual = percentualGeral(corpo.desconto_percentual, 'desconto_percentual', doc.valor_desconto, 'valor_desconto', conteudo);
   doc.acrescimo_percentual = percentualGeral(corpo.acrescimo_percentual, 'acrescimo_percentual', doc.valor_acrescimo, 'valor_acrescimo', conteudo);
@@ -243,7 +243,7 @@ const normalizarItem = (it, indice, casas = 4) => {
     unidade: it.unidade,
     quantidade: dec(it.quantidade),
     valor_unitario: dec(it.valor_unitario),
-    // D-PROD-653: desconto e acréscimo DA LINHA (mercadoria e serviço, nas duas direções).
+    // D-PROD-654: desconto e acréscimo DA LINHA (mercadoria e serviço, nas duas direções).
     desconto: ajusteDaLinha(it.desconto, 'desconto', casas, extra),
     acrescimo: ajusteDaLinha(it.acrescimo, 'acrescimo', casas, extra),
   };
@@ -262,7 +262,7 @@ const normalizarItem = (it, indice, casas = 4) => {
 };
 
 /**
- * D-PROD-653: ajuste (desconto ou acréscimo) da linha do corpo: `null` = nenhum; VALOR nas casas da moeda (mais casas
+ * D-PROD-654: ajuste (desconto ou acréscimo) da linha do corpo: `null` = nenhum; VALOR nas casas da moeda (mais casas
  * → 400, não arredonda calado); PERCENTUAL de 0 a 100 sobre o BRUTO da linha. A posição da linha vai nos erros.
  * @param {any} bruto @param {string} field @param {number} casas @param {Record<string, unknown>} extra
  */
@@ -279,7 +279,7 @@ const ajusteDaLinha = (bruto, field, casas, extra) => {
 };
 
 /**
- * D-PROD-653: percentual do desconto/acréscimo GERAL (0 a 100, até 6 casas; zero = nenhum). Só com produtos (a base é
+ * D-PROD-654: percentual do desconto/acréscimo GERAL (0 a 100, até 6 casas; zero = nenhum). Só com produtos (a base é
  * a soma dos subtotais das mercadorias) e nunca junto do valor do mesmo ajuste.
  * @param {unknown} valor @param {string} field @param {any} valorInformado @param {string} campoValor @param {string} conteudo
  */
@@ -296,7 +296,7 @@ const percentualGeral = (valor, field, valorInformado, campoValor, conteudo) => 
 };
 
 /**
- * D-PROD-653: despesas de aquisição do corpo (até 20), na escala da moeda, valor > 0.
+ * D-PROD-654: despesas de aquisição do corpo (até 20), na escala da moeda, valor > 0.
  * @param {any[]} lista @param {number} casas
  */
 const normalizarDespesas = (lista, casas) =>
@@ -317,7 +317,7 @@ const normalizarDespesas = (lista, casas) =>
   });
 
 /**
- * D-PROD-653: despesa de aquisição só existe na COMPRA (PAGAR) com ao menos uma mercadoria — é custo de estoque. A
+ * D-PROD-654: despesa de aquisição só existe na COMPRA (PAGAR) com ao menos uma mercadoria — é custo de estoque. A
  * MESMA regra no corpo e no documento lido do banco (prévia e confirmação).
  * @param {{ direcao: string, itens: any[], despesas?: any[] }} doc
  */
@@ -430,13 +430,10 @@ export const planejarOperacao = (doc, referencias) => {
     if (dec(v).gt(LIMITE_DINHEIRO)) throw valoresInvalidos(`${campo} acima do limite (99.999.999.999.999,9999)`, { field: campo, reason: 'valor_excede_limite' });
   }
   if (!valorBruto.gt(0)) throw valoresInvalidos('o valor bruto deve ser maior que zero', { field: 'valor_bruto', reason: 'total_nao_positivo' });
-  // A conta do total com o desconto/acréscimo geral em VALOR, como antes (o percentual e os ajustes das linhas são
-  // conferidos linha a linha no `planejarCustoLiquido`).
-  const totalInformado = valorBruto.minus(doc.valor_desconto).plus(doc.valor_acrescimo);
-  if (!totalInformado.gt(0)) throw valoresInvalidos('o total (bruto − desconto + acréscimo) deve ser maior que zero', { field: 'valor_total', reason: 'total_nao_positivo' });
-  if (totalInformado.gt(LIMITE_DINHEIRO)) throw valoresInvalidos('o total está acima do limite (99.999.999.999.999,9999)', { field: 'valor_total', reason: 'valor_excede_limite' });
+  // D-PROD-654: o total só é conferido depois de todos os ajustes (linha, geral e despesas), mais abaixo: um acréscimo
+  // de linha pode cobrir um desconto geral maior que o bruto, e a prévia da tela aceita esse documento.
   exigirEscopoDoRateio(doc);
-  // D-PROD-653: despesa só na compra com mercadoria (também no documento lido do banco).
+  // D-PROD-654: despesa só na compra com mercadoria (também no documento lido do banco).
   exigirDespesasDaCompra(doc);
   const valores = planejarCustoLiquido(doc, brutos, casas, referencias.produtos);
   const liquidos = valores.itens;
@@ -465,7 +462,7 @@ export const planejarOperacao = (doc, referencias) => {
     if (item.tipo_item !== 'MERCADORIA') continue;
     const efeito = {
       item_ordem: item.ordem, indice: item.ordem - 1, produto_id: item.produto_id, local_estoque_id: item.local_estoque_id, kg: item.quantidade_estoque,
-      // D-PROD-653: na compra o movimento leva o CUSTO (líquido + despesas cobradas fora do documento).
+      // D-PROD-654: na compra o movimento leva o CUSTO (líquido + despesas cobradas fora do documento).
       custo_kg: item.custo_kg, valor_liquido: item.valor_liquido, custo_total: item.custo_total ?? item.valor_liquido,
     };
     (doc.direcao === 'PAGAR' ? entradas : saidas).push(efeito);
@@ -509,7 +506,7 @@ export const planejarOperacao = (doc, referencias) => {
     valor_desconto: valorDesconto,
     valor_acrescimo: valorAcrescimo,
     valor_total: valorTotal,
-    // D-PROD-653: o geral (informado em valor ou percentual), as despesas e o resumo dos valores.
+    // D-PROD-654: o geral (informado em valor ou percentual), as despesas e o resumo dos valores.
     desconto_tipo: doc.desconto_percentual ? TIPO_PERCENTUAL : TIPO_VALOR,
     desconto_percentual: doc.desconto_percentual ?? null,
     acrescimo_tipo: doc.acrescimo_percentual ? TIPO_PERCENTUAL : TIPO_VALOR,
@@ -672,7 +669,7 @@ export const distribuirPercentuais = (total, percentuais, casas) => {
 };
 
 /**
- * D-PROD-653 — resumo dos valores do documento (a mesma conta no plano e no detalhe gravado). `itens` com
+ * D-PROD-654 — resumo dos valores do documento (a mesma conta no plano e no detalhe gravado). `itens` com
  * `tipo_item`, `valor_desconto_item`, `valor_acrescimo_item`, `valor_liquido`, `valor_despesas_documento` e
  * `valor_despesas_externas`. `custo_total_aquisicao` só na compra (Σ das mercadorias: líquido + despesas de fora).
  * @param {{ direcao: string, valor_bruto: any, valor_total: any, desconto_geral: any, acrescimo_geral: any,
@@ -702,7 +699,7 @@ export const resumoDeValores = (a) => {
 };
 
 /**
- * Valores por linha (D-PROD-653, a ordem aprovada em `valoresAquisicao.js`) e, na COMPRA de mercadoria, custo por
+ * Valores por linha (D-PROD-654, a ordem aprovada em `valoresAquisicao.js`) e, na COMPRA de mercadoria, custo por
  * unidade de estoque + resíduo (representabilidade):
  *  1. ajustes DA LINHA (valor ou % do bruto) → subtotal da linha (> 0, senão `item_liquido_nao_positivo`);
  *  2. desconto e acréscimo GERAIS (valor, ou % da soma dos subtotais elegíveis) rateados SEPARADAMENTE só entre as
@@ -790,7 +787,7 @@ const planejarCustoLiquido = (doc, itens, casas, produtos = new Map()) => {
     if (doc.direcao !== 'PAGAR' || it.tipo_item !== 'MERCADORIA') return linha;
     const kg = it.quantidade_estoque;
     const produto = produtos.get(it.produto_id) ?? null;
-    // D-PROD-653: o custo da compra é o líquido + as despesas cobradas fora do documento.
+    // D-PROD-654: o custo da compra é o líquido + as despesas cobradas fora do documento.
     const custo = liquido.plus(despesasExt[indice]);
     const comExternas = despesasExt[indice].gt(0) ? { custo_total: texto(custo, casas) } : {};
     // D-PROD-645: o custo por unidade de estoque da compra tem as MESMAS 8 casas da entrada manual (D-PROD-552), para a

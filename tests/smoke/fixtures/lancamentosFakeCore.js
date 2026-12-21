@@ -264,7 +264,7 @@ const montarDoc = (estado, corpo, base = {}, { pesoGravado = new Map() } = {}) =
   const itens = (corpo.itens ?? []).map((i, k) => {
     const prod = [...PRODUTOS, ...estado.produtosExtras].find((p) => p.id === i.produto_id);
     const local = LOCAIS.find((l) => l.id === i.local_estoque_id);
-    // D-PROD-653: item em L (produto em litros) tem fator 1, como o servidor (a unidade de estoque entra no rateio das despesas).
+    // D-PROD-654: item em L (produto em litros) tem fator 1, como o servidor (a unidade de estoque entra no rateio das despesas).
     const fator = i.unidade === 'SACO' ? pesoGravado.get(i.produto_id) ?? prod?.peso_por_saco_kg ?? '1' : i.unidade === 'KG' || i.unidade === 'L' ? '1' : null;
     return {
       id: `${base.id ?? 'novo'}-i${k + 1}`, ordem: k + 1, tipo_item: i.tipo_item, produto_id: i.produto_id ?? null, produto_nome: prod?.nome ?? null,
@@ -272,7 +272,7 @@ const montarDoc = (estado, corpo, base = {}, { pesoGravado = new Map() } = {}) =
       quantidade: naEscala(i.quantidade, 4), fator_kg: fator ? naEscala(fator, 4) : null,
       quantidade_estoque: i.tipo_item === 'MERCADORIA' && fator ? multiplicarArredondar(i.quantidade, fator, 4) : null,
       valor_unitario: naEscala(i.valor_unitario, 6), valor_total: multiplicarArredondar(i.quantidade, i.valor_unitario, casas),
-      // D-PROD-653: ajustes da linha como o corpo os mandou; a unidade de estoque para o rateio por quantidade.
+      // D-PROD-654: ajustes da linha como o corpo os mandou; a unidade de estoque para o rateio por quantidade.
       desconto: i.desconto ?? null, acrescimo: i.acrescimo ?? null, unidade_estoque: i.tipo_item === 'MERCADORIA' ? (i.unidade === 'L' ? 'L' : 'kg') : null,
       movimentacao_estoque_id: null, estoque_lote_nota_id: null, movimentacao_estorno_id: null, consumos: [],
     };
@@ -280,12 +280,12 @@ const montarDoc = (estado, corpo, base = {}, { pesoGravado = new Map() } = {}) =
   const bruto = corpo.conteudo === 'COM_PRODUTOS' ? somar(itens.map((i) => i.valor_total), casas) : naEscala(corpo.valor_bruto, casas);
   const descontoGeralInformado = naEscala(corpo.valor_desconto ?? '0', casas);
   const acrescimoGeralInformado = naEscala(corpo.valor_acrescimo ?? '0', casas);
-  // D-PROD-653: despesa só na compra com mercadoria (como `exigirDespesasDaCompra`).
+  // D-PROD-654: despesa só na compra com mercadoria (como `exigirDespesasDaCompra`).
   const despesas = Array.isArray(corpo.despesas) ? corpo.despesas : [];
   if (despesas.length && (corpo.direcao !== 'PAGAR' || !itens.some((i) => i.tipo_item === 'MERCADORIA'))) {
     throw new RecusaDoServidor(erro(422, 'OPERACAO_VALORES_INVALIDOS', { field: 'despesas', reason: 'despesas_so_compra_com_mercadoria', details: { field: 'despesas', reason: 'despesas_so_compra_com_mercadoria', direcao: corpo.direcao } }));
   }
-  // Custo de aquisição líquido (rodada 4; D-PROD-653): a MESMA política do `planejarOperacao`.
+  // Custo de aquisição líquido (rodada 4; D-PROD-654): a MESMA política do `planejarOperacao`.
   const rateio = corpo.conteudo === 'COM_PRODUTOS'
     ? ratearCabecalho({
       direcao: corpo.direcao, casas, valor_desconto: descontoGeralInformado, valor_acrescimo: acrescimoGeralInformado,
@@ -297,7 +297,7 @@ const montarDoc = (estado, corpo, base = {}, { pesoGravado = new Map() } = {}) =
     throw new RecusaDoServidor(erro(422, 'OPERACAO_VALORES_INVALIDOS', { field, reason, details: { field, reason, ...details } }));
   }
   itens.forEach((i, k) => Object.assign(i, rateio?.itens[k] ?? {}, { rateios: [] }));
-  // COM_PRODUTOS: desconto e acréscimo do cabeçalho = soma das linhas; o total = Σ líquidos (D-PROD-653).
+  // COM_PRODUTOS: desconto e acréscimo do cabeçalho = soma das linhas; o total = Σ líquidos (D-PROD-654).
   const desconto = rateio ? somar(itens.map((i) => i.valor_desconto_rateado), casas) : descontoGeralInformado;
   const acrescimo = rateio ? somar(itens.map((i) => i.valor_acrescimo_rateado), casas) : acrescimoGeralInformado;
   const total = somar([subtrair(bruto, desconto, casas), acrescimo], casas);
@@ -326,7 +326,7 @@ const montarDoc = (estado, corpo, base = {}, { pesoGravado = new Map() } = {}) =
     descricao: corpo.descricao ?? null, documento_referencia: corpo.documento_referencia ?? null, data_emissao: corpo.data_emissao,
     data_operacional: corpo.data_operacional ?? null, moeda: estado.perfil?.moeda ?? 'BRL', moeda_casas: casas,
     valor_bruto: bruto, valor_desconto: desconto, valor_acrescimo: acrescimo, valor_total: total, rateio_modo: corpo.rateio_modo, rateio_escopo: escopo,
-    // D-PROD-653: geral informado/apurado, despesas e resumo dos valores (como o detalhe do servidor).
+    // D-PROD-654: geral informado/apurado, despesas e resumo dos valores (como o detalhe do servidor).
     desconto_tipo: corpo.desconto_percentual && comparar(corpo.desconto_percentual, '0') > 0 ? 'PERCENTUAL' : 'VALOR',
     desconto_percentual: corpo.desconto_percentual && comparar(corpo.desconto_percentual, '0') > 0 ? naEscala(corpo.desconto_percentual, 6) : null,
     acrescimo_tipo: corpo.acrescimo_percentual && comparar(corpo.acrescimo_percentual, '0') > 0 ? 'PERCENTUAL' : 'VALOR',
@@ -513,7 +513,7 @@ const assinaturaFisica = (doc) => JSON.stringify({
   itens: doc.itens.filter((i) => i.tipo_item === 'MERCADORIA').sort((a, b) => a.ordem - b.ordem).map((i) => [
     i.ordem, i.tipo_item, i.produto_id, i.local_estoque_id, i.unidade, naEscala(i.quantidade, 4), naEscala(i.quantidade_estoque, 4), naEscala(i.fator_kg ?? '0', 4),
     doc.direcao === 'PAGAR' ? naEscala(i.valor_liquido, 4) : null,
-    // D-PROD-653: despesas cobradas fora do documento também são custo do lote.
+    // D-PROD-654: despesas cobradas fora do documento também são custo do lote.
     doc.direcao === 'PAGAR' ? naEscala(i.valor_despesas_externas ?? '0', 4) : null,
   ]),
 });
@@ -789,7 +789,7 @@ export const rotearLancamentos = async (estado, { method, path, query, body }) =
         itens: doc.itens.map(({ ordem, tipo_item, produto_id, local_estoque_id, unidade, quantidade, valor_unitario, valor_total, fator_kg, quantidade_estoque, valor_desconto_rateado, valor_acrescimo_rateado, valor_liquido, custo_kg, residuo_custo, rateios: linhas, ...novos }) => ({
           ordem, tipo_item, produto_id, local_estoque_id, unidade, quantidade, valor_unitario, valor_total, fator_kg, quantidade_estoque,
           valor_desconto_rateado, valor_acrescimo_rateado, valor_liquido, custo_kg: custo_kg ?? null, residuo_custo: residuo_custo ?? null,
-          // D-PROD-653: ajustes da linha, despesas rateadas e custo total.
+          // D-PROD-654: ajustes da linha, despesas rateadas e custo total.
           desconto: novos.desconto ?? null, acrescimo: novos.acrescimo ?? null, valor_desconto_item: novos.valor_desconto_item ?? null,
           valor_acrescimo_item: novos.valor_acrescimo_item ?? null, valor_despesas_documento: novos.valor_despesas_documento ?? null,
           valor_despesas_externas: novos.valor_despesas_externas ?? null, custo_total: novos.custo_total ?? null,
@@ -813,7 +813,7 @@ export const rotearLancamentos = async (estado, { method, path, query, body }) =
                   : 'desconto e acréscimo do cabeçalho foram rateados entre as linhas proporcionalmente ao subtotal (receita líquida por item); a saída do estoque continua com o custo FIFO dos lotes',
               }]
             : []),
-          // D-PROD-653: despesas de aquisição rateadas entre as mercadorias e somadas ao custo.
+          // D-PROD-654: despesas de aquisição rateadas entre as mercadorias e somadas ao custo.
           ...((doc.despesas ?? []).length ? [{ codigo: 'despesas_no_custo', mensagem: 'as despesas de aquisição foram rateadas entre as mercadorias e entram no custo do lote' }] : []),
           ...(residuos.some((r) => comparar(r, '0') !== 0)
             ? [{ codigo: 'residuo_custo_estoque', mensagem: 'diferença de arredondamento do custo por kg fora do custo FIFO', residuo_total: somarResiduos(residuos) }]

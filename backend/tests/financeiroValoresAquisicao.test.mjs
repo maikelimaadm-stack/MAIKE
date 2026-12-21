@@ -1,5 +1,5 @@
 /**
- * D-PROD-653 (Estoque × Financeiro, etapa 03) — valores da compra na Central de Lançamentos.
+ * D-PROD-654 (Estoque × Financeiro, etapa 03) — valores da compra na Central de Lançamentos.
  * PostgreSQL real, HTTP autenticado, prova pelas linhas gravadas (documento, itens, despesas, lote, movimento, títulos).
  *
  *  V1. cenários do proprietário pela API: rascunho → prévia → confirmação → lote, movimento, títulos e resumo:
@@ -172,7 +172,7 @@ describe('V2 — geral só entre as mercadorias', () => {
     assert.equal((await efeitos(c))[0].mov_valor, '90.0000');
   });
 
-  test('desconto geral em valor também fica só nas mercadorias (D-PROD-653 muda o documento com serviço)', async () => {
+  test('desconto geral em valor também fica só nas mercadorias (D-PROD-654 muda o documento com serviço)', async () => {
     const s = await montarTenant(app);
     const e = s.e1;
     const p1 = await novoProduto(s, e);
@@ -241,6 +241,8 @@ describe('V3 — validações e PUT', () => {
         422, 'OPERACAO_REFERENCIA_INVALIDA', 'fornecedor_despesa_nao_encontrado'],
       [doc(e, s.local, [item(p1, '10', '10')], { despesas: [{ ...frete, valor: 10 }] }), 400, 'REQUEST_VALIDATION_FAILED', 'valor_deve_ser_texto'],
       [doc(e, s.local, [item(p1, '10', '10', { desconto: { tipo: 'PERCENTUAL', percentual: 10 } })]), 400, 'REQUEST_VALIDATION_FAILED', 'valor_deve_ser_texto'],
+      // D-PROD-654: ajuste informado com mais de 12 dígitos inteiros não cabe na coluna (DECIMAL(18,6)).
+      [doc(e, s.local, [item(p1, '10', '10', { desconto: { tipo: 'VALOR', valor: '1000000000000' } })]), 400, 'REQUEST_VALIDATION_FAILED', 'numero_invalido'],
     ];
     for (const [corpo, status, code, reason] of casos) {
       const r = await A.req('POST', '/operacoes-financeiras', s.token, { ...corpo, operation_id: opId() });
@@ -253,6 +255,17 @@ describe('V3 — validações e PUT', () => {
     const r21 = await A.req('POST', '/operacoes-financeiras', s.token, { ...doc(e, s.local, [item(p1, '10', '10')], { despesas: muitas }), operation_id: opId() });
     assert.equal(r21.statusCode, 400, r21.body);
     assert.equal(await foto(s.c), antes, 'nada gravado');
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+describe('V3b — total conferido depois de todos os ajustes (D-PROD-654)', () => {
+  test('bruto 100, acréscimo de 100% na linha e desconto geral 150: total 50, aceito como na prévia da tela', async () => {
+    const s = await montarTenant(app);
+    const e = s.e1;
+    const p1 = await novoProduto(s, e);
+    const d = await A.criar(s.token, doc(e, s.local, [item(p1, '100', '1', { acrescimo: { tipo: 'PERCENTUAL', percentual: '100' } })], { valor_desconto: '150.00', total: '50.00' }));
+    assert.deepEqual([d.valor_total, d.itens[0].valor_liquido], ['50.00', '50.00']);
   });
 });
 

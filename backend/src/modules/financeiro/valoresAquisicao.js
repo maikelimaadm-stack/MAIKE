@@ -1,5 +1,5 @@
 /**
- * D-PROD-653 (Estoque × Financeiro, etapa 03) — regras PURAS de valor de uma compra, comuns à Central de Lançamentos
+ * D-PROD-654 (Estoque × Financeiro, etapa 03) — regras PURAS de valor de uma compra, comuns à Central de Lançamentos
  * e à entrada manual do Estoque. Sem banco, sem `Number` em dinheiro.
  *
  * Ordem da conta (aprovada pelo proprietário em 21/12/2026):
@@ -69,7 +69,8 @@ export const normalizarAjuste = (bruto, field) => {
   const invalido = (reason, extra = {}) => new AppError('REQUEST_VALIDATION_FAILED', `ajuste inválido em ${field}`, { details: { field, reason, ...extra } });
   if (typeof bruto !== 'object' || !TIPOS_AJUSTE.includes(bruto.tipo)) throw invalido('tipo_ajuste_invalido');
   const campo = bruto.tipo === TIPO_VALOR ? bruto.valor : bruto.percentual;
-  if (typeof campo !== 'string' || !/^\d{1,14}(\.\d{1,6})?$/.test(campo)) throw invalido('numero_invalido');
+  // D-PROD-654: até 12 dígitos inteiros e 6 casas, o que cabe nas colunas `*_informado` (DECIMAL(18,6)).
+  if (typeof campo !== 'string' || !/^\d{1,12}(\.\d{1,6})?$/.test(campo)) throw invalido('numero_invalido');
   const v = dec(campo);
   if (bruto.tipo === TIPO_PERCENTUAL && v.gt(CEM)) throw invalido('percentual_acima_de_100');
   if (v.isZero()) return null;

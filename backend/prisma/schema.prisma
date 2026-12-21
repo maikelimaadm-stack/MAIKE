@@ -145,7 +145,7 @@ model Cliente {
   perfisFinanceiros            PerfilFinanceiroEmpresa[]
   operacoesFinanceiras         OperacaoFinanceira[]
   operacoesFinanceirasItens    OperacaoFinanceiraItem[]
-  operacoesFinanceirasDespesas OperacaoFinanceiraDespesa[] // D-PROD-653
+  operacoesFinanceirasDespesas OperacaoFinanceiraDespesa[] // D-PROD-654
   entradasEstoque              EntradaEstoque[]
   entradasEstoqueItens         EntradaEstoqueItem[]
   entradasEstoqueEventos       EntradaEstoqueEvento[]
@@ -2433,7 +2433,7 @@ model Fornecedor {
 
   entradasEstoque      EntradaEstoque[] // D-PROD-259
   entradasEstoqueDespesas EntradaEstoqueDespesa[] // D-PROD-576
-  operacoesFinanceirasDespesas OperacaoFinanceiraDespesa[] // D-PROD-653
+  operacoesFinanceirasDespesas OperacaoFinanceiraDespesa[] // D-PROD-654
   // Máquinas do serviço
   apontamentosOperador        ApontamentoAtividade[]        @relation("ApontamentoOperador")
   apontamentosMaquinaOperador ApontamentoAtividadeMaquina[] @relation("ApontamentoMaquinaOperador")
@@ -3617,7 +3617,7 @@ model OperacaoFinanceira {
   /// documento foi estornado e cancelado e um documento novo assumiu o número.
   /// Fora da lista operacional padrão.
   retificado_em             DateTime?
-  /// D-PROD-653 (Estoque × Financeiro, etapa 03): desconto e acréscimo GERAIS em VALOR ou PERCENTUAL (sobre a soma
+  /// D-PROD-654 (Estoque × Financeiro, etapa 03): desconto e acréscimo GERAIS em VALOR ou PERCENTUAL (sobre a soma
   /// dos subtotais das mercadorias). NULL = documento anterior: VALOR, com o valor geral em `valor_desconto`.
   /// `valor_desconto`/`valor_acrescimo` passam a ser a SOMA das linhas (itens + geral; o acréscimo leva também as
   /// despesas cobradas no documento), e `valor_total` = bruto − desconto + acréscimo continua (CHECK antigo).
@@ -3638,7 +3638,7 @@ model OperacaoFinanceira {
   cliente       Cliente                    @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
   empresa       Empresa                    @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
   parceiro      Fornecedor                 @relation(fields: [cliente_id, parceiro_id], references: [cliente_id, id], onDelete: Restrict)
-  despesas      OperacaoFinanceiraDespesa[] // D-PROD-653
+  despesas      OperacaoFinanceiraDespesa[] // D-PROD-654
   criadoPor     Usuario?                   @relation("OperacaoFinanceiraCriadoPor", fields: [cliente_id, criado_por_usuario_id], references: [cliente_id, id], onDelete: Restrict)
   confirmadoPor Usuario?                   @relation("OperacaoFinanceiraConfirmadoPor", fields: [cliente_id, confirmado_por_usuario_id], references: [cliente_id, id], onDelete: Restrict)
   canceladoPor  Usuario?                   @relation("OperacaoFinanceiraCanceladoPor", fields: [cliente_id, cancelado_por_usuario_id], references: [cliente_id, id], onDelete: Restrict)
@@ -3691,7 +3691,7 @@ model OperacaoFinanceiraItem {
   valor_desconto_rateado  Decimal  @default(0) @db.Decimal(18, 4)
   valor_acrescimo_rateado Decimal  @default(0) @db.Decimal(18, 4)
   valor_liquido           Decimal  @db.Decimal(18, 4)
-  /// D-PROD-653: desconto e acréscimo DA LINHA (VALOR ou PERCENTUAL sobre o bruto da linha; NULL = nenhum). O
+  /// D-PROD-654: desconto e acréscimo DA LINHA (VALOR ou PERCENTUAL sobre o bruto da linha; NULL = nenhum). O
   /// `valor_desconto_rateado` passa a ser o da linha + a parte do geral; o `valor_acrescimo_rateado`, o da linha + a
   /// parte do geral + as despesas cobradas no documento.
   desconto_tipo            String?  @db.VarChar(12)
@@ -3700,7 +3700,7 @@ model OperacaoFinanceiraItem {
   acrescimo_tipo           String?  @db.VarChar(12)
   acrescimo_informado      Decimal? @db.Decimal(18, 6)
   valor_acrescimo_item     Decimal? @db.Decimal(18, 4)
-  /// D-PROD-653: despesas de aquisição rateadas na linha: as do documento (já no líquido) e as de fora (só no custo:
+  /// D-PROD-654: despesas de aquisição rateadas na linha: as do documento (já no líquido) e as de fora (só no custo:
   /// custo da compra = líquido + despesas externas). NULL = linha anterior (zero).
   valor_despesas_documento Decimal? @db.Decimal(18, 4)
   valor_despesas_externas  Decimal? @db.Decimal(18, 4)
@@ -3732,7 +3732,7 @@ model OperacaoFinanceiraItem {
   @@index([cliente_id, local_estoque_id])
 }
 
-/// D-PROD-653 (Estoque × Financeiro, etapa 03): despesa de aquisição da compra (frete, seguro, imposto, descarga,
+/// D-PROD-654 (Estoque × Financeiro, etapa 03): despesa de aquisição da compra (frete, seguro, imposto, descarga,
 /// outra), rateada entre as mercadorias por VALOR (líquido) ou QUANTIDADE (mesma unidade de estoque) e somada ao custo.
 /// NESTE_DOCUMENTO: o fornecedor principal cobra junto (entra no valor do documento e nos títulos);
 /// FORA_DO_DOCUMENTO: outro fornecedor cobra à parte (só no custo; `fornecedor_id` e `documento_numero` guardam o
@@ -4373,7 +4373,7 @@ model EntradaEstoque {
   motivo_exclusao           String?   @db.VarChar(500)
   /// RASCUNHO | CONFIRMADA (de que estado saiu a exclusão).
   excluida_de               String?   @db.VarChar(16)
-  /// D-PROD-653: desconto e acréscimo GERAIS da entrada (VALOR | PERCENTUAL), o informado (valor ou percentual) e o
+  /// D-PROD-654: desconto e acréscimo GERAIS da entrada (VALOR | PERCENTUAL), o informado (valor ou percentual) e o
   /// valor apurado, rateado entre as linhas (o rateio fica em `EntradaEstoqueItem.valor_desconto`/`valor_acrescimo`).
   /// Tudo nulo = nenhum (todas as entradas gravadas até hoje).
   desconto_geral_tipo       String?   @db.VarChar(12)
@@ -4449,7 +4449,7 @@ model EntradaEstoqueItem {
   /// D-PROD-576: a parte das despesas da entrada (frete, seguro...) que coube à linha; nulo = nenhuma. O custo da camada
   /// (`custo_kg`) é (`valor_total` + `custo_despesas`) ÷ `quantidade_estoque`.
   custo_despesas          Decimal? @db.Decimal(18, 4)
-  /// D-PROD-653: desconto e acréscimo DA LINHA (VALOR | PERCENTUAL sobre o bruto `valor_total`) e o informado; nulo =
+  /// D-PROD-654: desconto e acréscimo DA LINHA (VALOR | PERCENTUAL sobre o bruto `valor_total`) e o informado; nulo =
   /// nenhum. `valor_desconto`/`valor_acrescimo` = o da linha + a parte do geral (nulo = zero). Líquido = `valor_total`
   /// − `valor_desconto` + `valor_acrescimo`; o custo da camada é (líquido + `custo_despesas`) ÷ `quantidade_estoque`.
   desconto_tipo           String?   @db.VarChar(12)
