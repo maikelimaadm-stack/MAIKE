@@ -20,17 +20,17 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AlertCircle, KeyRound, Loader2, Lock } from 'lucide-react';
 import { API_ERROR_CODES, hasApiErrorCode } from '@/apis/_core/ApiError';
 import { concluirTrocaSenhaInicial, descartarTrocaSenhaPendente } from '@/services/sessionService';
+import { t } from '@/lib/i18n';
 
 export const SENHA_MINIMA = 8;
 
 export const MENSAGENS_TROCA = Object.freeze({
-  concluida: 'Senha alterada. Entre com o seu usuário e a nova senha.',
-  expirada: 'A etapa de troca de senha expirou. Entre novamente com a senha temporária.',
-  jaTrocada: 'A senha temporária já foi trocada. Entre com a nova senha.',
-  incerta:
-    'Não foi possível confirmar a troca de senha. Tente entrar com a nova senha; se não funcionar, entre com a senha temporária.',
-  temporariaErrada: 'A senha temporária não confere. Confira e tente de novo.',
-  regras: 'A nova senha precisa ter pelo menos 8 caracteres e ser diferente da senha temporária e do usuário.',
+  get concluida() { return t("authentication.senhaAlteradaEntreComOSeuUsuario", "Senha alterada. Entre com o seu usuário e a nova senha."); },
+  get expirada() { return t("authentication.aEtapaDeTrocaDeSenhaExpirou", "A etapa de troca de senha expirou. Entre novamente com a senha temporária."); },
+  get jaTrocada() { return t("authentication.aSenhaTemporariaJaFoiTrocadaEntre", "A senha temporária já foi trocada. Entre com a nova senha."); },
+  get incerta() { return t("authentication.naoFoiPossivelConfirmarATrocaDe", "Não foi possível confirmar a troca de senha. Tente entrar com a nova senha; se não funcionar, entre com a senha temporária."); },
+  get temporariaErrada() { return t("authentication.aSenhaTemporariaNaoConfereConfiraE", "A senha temporária não confere. Confira e tente de novo."); },
+  get regras() { return t("authentication.aNovaSenhaPrecisaTerPeloMenos", "A nova senha precisa ter pelo menos 8 caracteres e ser diferente da senha temporária e do usuário."); },
 });
 
 const CAMPO_CLASSE =
@@ -38,11 +38,11 @@ const CAMPO_CLASSE =
 
 /** Validação local (o servidor revalida tudo). @returns {string|null} */
 export const validarNovaSenha = ({ atual, nova, confirmacao, login }) => {
-  if (!atual) return 'Informe a senha temporária.';
-  if (nova.length < SENHA_MINIMA) return `A nova senha precisa ter pelo menos ${SENHA_MINIMA} caracteres.`;
-  if (nova !== confirmacao) return 'A confirmação não é igual à nova senha.';
-  if (nova === atual) return 'A nova senha precisa ser diferente da senha temporária.';
-  if (login && nova.trim().toLowerCase() === login.trim().toLowerCase()) return 'A nova senha não pode ser igual ao usuário.';
+  if (!atual) return t("authentication.informeASenhaTemporaria", "Informe a senha temporária.");
+  if (nova.length < SENHA_MINIMA) return t("authentication.novaSenhaMinimo", "A nova senha precisa ter pelo menos {{minimo}} caracteres.", { minimo: SENHA_MINIMA });
+  if (nova !== confirmacao) return t("authentication.confirmacaoDiferente", "A confirmação não é igual à nova senha.");
+  if (nova === atual) return t("authentication.novaIgualATemporaria", "A nova senha precisa ser diferente da senha temporária.");
+  if (login && nova.trim().toLowerCase() === login.trim().toLowerCase()) return t("authentication.novaIgualAoUsuario", "A nova senha não pode ser igual ao usuário.");
   return null;
 };
 
@@ -149,19 +149,19 @@ const TrocaSenhaObrigatoriaForm = ({ login, onConcluida, onVoltar }) => {
           </div>
           <div className="mt-4 text-center">
             <h1 id="troca-titulo" className="text-2xl font-bold tracking-tight text-slate-900">
-              Troca obrigatória de senha
+              {t("authentication.trocaObrigatoriaDeSenha", "Troca obrigatória de senha")}
             </h1>
             <p className="mt-1 text-sm text-slate-500">
-              Este é o seu primeiro acesso. Para continuar, troque a senha temporária por uma senha só sua.
+              {t("authentication.esteEOSeuPrimeiroAcessoPara", "Este é o seu primeiro acesso. Para continuar, troque a senha temporária por uma senha só sua.")}
             </p>
           </div>
 
           <div className="mt-6 space-y-4">
-            {campo('troca-senha-atual', 'Senha temporária', atual, setAtual, 'current-password', { ref: campoAtual })}
-            {campo('troca-senha-nova', 'Nova senha', nova, setNova, 'new-password', { 'aria-describedby': 'troca-regras' })}
-            {campo('troca-senha-confirmacao', 'Confirme a nova senha', confirmacao, setConfirmacao, 'new-password')}
+            {campo('troca-senha-atual', t("authentication.senhaTemporaria", "Senha temporária"), atual, setAtual, 'current-password', { ref: campoAtual })}
+            {campo('troca-senha-nova', t("authentication.novaSenha", "Nova senha"), nova, setNova, 'new-password', { 'aria-describedby': 'troca-regras' })}
+            {campo('troca-senha-confirmacao', t("authentication.confirmeANovaSenha", "Confirme a nova senha"), confirmacao, setConfirmacao, 'new-password')}
             <p id="troca-regras" className="text-xs leading-snug text-slate-500">
-              Pelo menos {SENHA_MINIMA} caracteres, diferente da senha temporária e do usuário.
+              {t("authentication.regrasDaSenha", "Pelo menos {{minimo}} caracteres, diferente da senha temporária e do usuário.", { minimo: SENHA_MINIMA })}
             </p>
           </div>
 
@@ -178,7 +178,7 @@ const TrocaSenhaObrigatoriaForm = ({ login, onConcluida, onVoltar }) => {
             className="ds-botao ds-botao--principal mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#16a34a] px-4 text-base font-semibold text-white shadow-lg shadow-green-600/25 transition hover:bg-[#15803d] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#40de63]/40 disabled:cursor-wait disabled:opacity-70"
           >
             {enviando ? <Loader2 aria-hidden className="h-5 w-5 animate-spin" /> : null}
-            {enviando ? 'Salvando…' : 'Salvar nova senha'}
+            {enviando ? t("authentication.salvando", "Salvando…") : t("authentication.salvarNovaSenha", "Salvar nova senha")}
           </button>
           <button
             type="button"
@@ -186,7 +186,7 @@ const TrocaSenhaObrigatoriaForm = ({ login, onConcluida, onVoltar }) => {
             disabled={enviando}
             className="ds-botao ds-botao--secundario mt-3 h-11 w-full rounded-xl text-sm font-semibold text-slate-600 transition hover:bg-slate-100 disabled:opacity-60"
           >
-            Voltar ao login
+            {t("authentication.voltarAoLogin", "Voltar ao login")}
           </button>
         </form>
       </div>

@@ -6,6 +6,7 @@ import '@/index.css'
 import '@/styles/ios-nativo.css'
 import { iniciarTema } from '@/lib/tema'
 import { iniciarContratos } from '@/lib/preferencias/contratos'
+import { iniciarIdioma } from '@/lib/i18n'
 import '@/lib/installToastsDoSistema'
 import '@/lib/installDeleteDialogInterceptor'
 import { iniciarAtualizacaoAutomatica } from '@/lib/app/atualizacaoAutomatica'
@@ -29,11 +30,16 @@ iniciarTema()
 iniciarContratos()
 const desligarInteracoesDs = ligarInteracoesAdaptativas()
 
-ReactDOM.createRoot(document.getElementById('root')).render(
+const desenhar = () => ReactDOM.createRoot(document.getElementById('root')).render(
   // <React.StrictMode>
   <App />
   // </React.StrictMode>,
 )
+// D-PROD-710: em português desenha na hora; em outro idioma espera o catálogo (no app ele já está no pacote), no
+// máximo 3 s. Se passar disso, abre em português e troca quando o catálogo chegar.
+const idiomaPronto = iniciarIdioma()
+if (idiomaPronto) void Promise.race([idiomaPronto, new Promise((ok) => { setTimeout(ok, 3000) })]).finally(desenhar)
+else desenhar()
 
 // D-PROD-422: a raiz da página nunca fica rolada (o teclado ou um formulário empurrando a tela para cima tirava o
 // cabeçalho do lugar e, no app, o mapa do Google sumia atrás da página).

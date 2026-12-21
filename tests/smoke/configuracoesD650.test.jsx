@@ -3,7 +3,7 @@
  */
 import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
 import { readFileSync } from "node:fs";
@@ -29,7 +29,7 @@ describe("D-PROD-650 registro das categorias", () => {
   it("ids estáveis e únicos", () => {
     const ids = CATEGORIAS_DE_CONFIGURACAO.map((c) => c.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids).toEqual(["conta", "aparencia", "sincronizacao", "fazenda", "administracao", "ajuda"]);
+    expect(ids).toEqual(["conta", "aparencia", "regiao", "sincronizacao", "fazenda", "administracao", "ajuda"]);
   });
 
   it("Fazenda só para administrador", () => {
@@ -105,6 +105,20 @@ describe("D-PROD-650 tela Configurações", () => {
     fireEvent.change(screen.getByTestId("relato-descricao"), { target: { value: "Toquei e nada aconteceu" } });
     expect(screen.getByTestId("relato-enviar").hasAttribute("disabled")).toBe(false);
     expect(screen.getByTestId("relato-diagnostico").textContent).toContain("Registros aguardando envio: 2");
+  });
+
+  it("D-PROD-710: a troca de idioma é uma escolha única e redesenha a tela no idioma novo", async () => {
+    await montar();
+    const { idiomaAtual, trocarIdioma } = await import("@/lib/i18n");
+    const portugues = await screen.findByTestId("configuracao-idioma:pt-BR");
+    expect(portugues.getAttribute("role")).toBe("radio");
+    expect(portugues.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByTestId("configuracao-idioma:en-US"));
+    await waitFor(() => expect(idiomaAtual()).toBe("en-US"));
+    await waitFor(() => expect(screen.getByTestId("configuracao-idioma:en-US").getAttribute("aria-checked")).toBe("true"));
+    expect(screen.getByTestId("configuracoes-regiao").textContent).toContain("Language and region");
+    await act(async () => { await trocarIdioma("pt-BR"); });
+    window.localStorage.removeItem("mk-regional");
   });
 
   it("administrador vê a Fazenda", async () => {

@@ -27,6 +27,8 @@ import { notifyInfo } from "@/lib/maikeNotify";
 /** @type {React.ComponentType<any>} */ const Textarea = TextareaDoUi;
 import { ehAdministrador, getCurrentUser } from "@/services/sessionService";
 import { createPageUrl } from "@/utils";
+import { t, useIdioma } from "@/lib/i18n";
+import { notifyWarning } from "@/lib/maikeNotify";
 
 /**
  * D-PROD-650 — Configurações (Sistema, etapa 3): um lugar só para os ajustes que já existem, em categorias
@@ -39,6 +41,7 @@ export default function Configuracoes() {
   const navigate = useNavigate();
   const location = useLocation();
   const tema = useTema();
+  const idioma = useIdioma();
   const fila = useFilaDeEnvio();
   const naoEnviados = (fila?.aguardando ?? 0) + (fila?.atencao ?? 0);
   const naoEnviadosNoAparelho = naoEnviados + (fila?.outrosAguardando ?? 0);
@@ -70,8 +73,8 @@ export default function Configuracoes() {
   }, []);
 
   const visiveis = useMemo(
-    () => categoriasVisiveis({ administrador: ehAdministrador(usuario), temaPreferencia: tema.preferencia, naoEnviados, versao, online, naoEnviadosNoAparelho, estadoSincronizacao }),
-    [usuario, tema.preferencia, naoEnviados, versao, online, naoEnviadosNoAparelho, estadoSincronizacao],
+    () => categoriasVisiveis({ administrador: ehAdministrador(usuario), temaPreferencia: tema.preferencia, idioma: idioma.idioma, naoEnviados, versao, online, naoEnviadosNoAparelho, estadoSincronizacao }),
+    [usuario, tema.preferencia, idioma.idioma, naoEnviados, versao, online, naoEnviadosNoAparelho, estadoSincronizacao],
   );
 
   const pedida = categoriaPedida(new URLSearchParams(location.search).get("categoria"), visiveis);
@@ -117,7 +120,13 @@ export default function Configuracoes() {
         void queryClient.invalidateQueries({ type: "active" });
       },
     });
-    if (feito) notifyInfo("Cópias do aparelho apagadas. Os dados são baixados de novo quando a tela abrir.");
+    if (feito) notifyInfo(t("settings.copiasApagadas", "Cópias do aparelho apagadas. Os dados são baixados de novo quando a tela abrir."));
+  };
+
+  // D-PROD-710: o catálogo chega antes da troca; sem ele (site sem internet) a tela fica no idioma em que está.
+  const trocarIdioma = async (/** @type {string} */ id) => {
+    if (await idioma.trocar(id)) return;
+    notifyWarning(t("settings.idiomaNaoCarregou", "Não foi possível carregar o idioma"), t("settings.idiomaSemInternet", "Confira a internet e tente de novo."));
   };
 
   /** @param {import("@/lib/configuracoes/categorias").LinhaDeConfiguracao} linha */
@@ -128,14 +137,15 @@ export default function Configuracoes() {
     else if (linha.tipo === "acao" && linha.id === "apagar-copias") void apagarCopias();
     else if (linha.tipo === "acao" && linha.id === "relatar-problema") setRelato((r) => ({ ...r, aberto: true }));
     else if (linha.tipo === "acao" && linha.id.startsWith("tema:")) tema.trocar(linha.id.slice(5));
+    else if (linha.tipo === "acao" && linha.id.startsWith("idioma:")) void trocarIdioma(linha.id.slice(7));
   };
 
   return (
-    <CadastroWorkspace mode="list" title="Configurações" subtitle="Conta, aparência, sincronização, fazenda e ajuda.">
+    <CadastroWorkspace mode="list" title={t("settings.configuracoes", "Configurações")} subtitle={t("settings.contaAparenciaSincronizacaoFazendaEAjuda", "Conta, aparência, sincronização, fazenda e ajuda.")}>
       <div ref={raiz} className="mk-fm mx-auto h-full w-full max-w-2xl overflow-y-auto" data-testid="configuracoes">
         {visiveis.map(({ categoria, linhas }) => {
           const Icone = iconeDaAcao(/** @type {any} */ (categoria.acao));
-          const ehTema = categoria.id === "aparencia";
+          const escolhaUnica = categoria.id === "aparencia" ? t("settings.tema", "Tema") : categoria.id === "regiao" ? t("settings.idioma", "Idioma") : null;
           return (
             <section
               key={categoria.id}
@@ -144,7 +154,7 @@ export default function Configuracoes() {
               data-categoria={categoria.id}
               data-testid={`configuracoes-${categoria.id}`}>
               <div className="mk-fm__titulo">{categoria.rotulo}</div>
-              <div className="mk-fm__grupo" role={ehTema ? "radiogroup" : undefined} aria-label={ehTema ? "Tema" : undefined}>
+              <div className="mk-fm__grupo" role={escolhaUnica ? "radiogroup" : undefined} aria-label={escolhaUnica ?? undefined}>
                 {linhas.map((linha) => {
                   const soInforma = linha.tipo === "info";
                   const conteudo = (
@@ -154,7 +164,7 @@ export default function Configuracoes() {
                         <span className="mk-fm__nome">{linha.titulo}</span>
                         {linha.sub ? <span className="mk-fm__sub">{linha.sub}</span> : null}
                       </span>
-                      {ehTema && linha.marcado ? <Check aria-hidden="true" /> : null}
+                      {escolhaUnica && linha.marcado ? <Check aria-hidden="true" /> : null}
                       {linha.tipo === "ir" ? <ChevronRight aria-hidden="true" /> : null}
                     </>
                   );
@@ -167,8 +177,8 @@ export default function Configuracoes() {
                       key={linha.id}
                       type="button"
                       className="mk-fm__linha"
-                      role={ehTema ? "radio" : undefined}
-                      aria-checked={ehTema ? Boolean(linha.marcado) : undefined}
+                      role={escolhaUnica ? "radio" : undefined}
+                      aria-checked={escolhaUnica ? Boolean(linha.marcado) : undefined}
                       data-testid={`configuracao-${linha.id}`}
                       onClick={() => tocar(linha)}>
                       {conteudo}
@@ -184,25 +194,25 @@ export default function Configuracoes() {
       <MobileSheet
         open={relato.aberto}
         onClose={() => setRelato((r) => ({ ...r, aberto: false }))}
-        label="Relatar um problema"
-        title="Relatar um problema"
+        label={t("settings.relatarUmProblema", "Relatar um problema")}
+        title={t("settings.relatarUmProblema", "Relatar um problema")}
         footer={
           <Button type="button" disabled={!podeEnviar} onClick={abrirEmail} data-testid="relato-enviar">
-            Abrir no e-mail
+            {t("settings.abrirNoEMail", "Abrir no e-mail")}
           </Button>
         }>
         <div className="flex flex-col gap-3 p-1" data-testid="relato">
           <label className="flex flex-col gap-1 text-sm">
-            <span>O que aconteceu</span>
+            <span>{t("settings.oQueAconteceu", "O que aconteceu")}</span>
             <Input
               value={relato.titulo}
               onChange={(e) => setRelato((r) => ({ ...r, titulo: e.target.value }))}
-              placeholder="Ex.: a lista de lotes não abre"
+              placeholder={t("settings.exAListaDeLotesNaoAbre", "Ex.: a lista de lotes não abre")}
               data-testid="relato-titulo"
             />
           </label>
           <label className="flex flex-col gap-1 text-sm">
-            <span>Como aconteceu</span>
+            <span>{t("settings.comoAconteceu", "Como aconteceu")}</span>
             <Textarea
               value={relato.descricao}
               onChange={(e) => setRelato((r) => ({ ...r, descricao: e.target.value }))}
@@ -216,7 +226,7 @@ export default function Configuracoes() {
               onCheckedChange={(v) => setRelato((r) => ({ ...r, comDiagnostico: v === true }))}
               data-testid="relato-com-diagnostico"
             />
-            <span>Incluir as informações técnicas abaixo (você revisa no e-mail antes de enviar)</span>
+            <span>{t("settings.incluirAsInformacoesTecnicasAbaixoVoceRevisa", "Incluir as informações técnicas abaixo (você revisa no e-mail antes de enviar)")}</span>
           </label>
           {relato.comDiagnostico ? (
             <ul className="mk-fm__sub" data-testid="relato-diagnostico">

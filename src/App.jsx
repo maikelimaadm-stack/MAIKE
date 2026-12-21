@@ -22,6 +22,7 @@ import AvisoDeVersao from '@/components/offline/AvisoDeVersao';
 import SeloDeTeste from '@/components/app/SeloDeTeste';
 import PreparoDoApp from '@/components/offline/PreparoDoApp';
 import { appPrecisaPreparar } from '@/services/dadosOfflineService';
+import RaizDoIdioma from '@/components/app/RaizDoIdioma';
 import SplashScreen from '@/components/common/SplashScreen';
 import { BootSplashProvider, useBootSplash } from '@/lib/bootSplashContext';
 import { normalizeAppPathname } from '@/lib/navigation/normalizeAppPathname';
@@ -212,13 +213,15 @@ function App() {
     <AuthProvider>
       <BootSplashProvider>
       <QueryClientProvider client={queryClientInstance}>
-        <GlobalRequiredFieldsGuard />
-        <MaikeAvisosHost />
-        <Router>
-          <EntradaDoRoteador />
-        </Router>
-        <Toaster />
-        <MaikeSonnerToaster />
+        <RaizDoIdioma>
+          <GlobalRequiredFieldsGuard />
+          <MaikeAvisosHost />
+          <Router>
+            <EntradaDoRoteador />
+          </Router>
+          <Toaster />
+          <MaikeSonnerToaster />
+        </RaizDoIdioma>
       </QueryClientProvider>
       </BootSplashProvider>
     </AuthProvider>

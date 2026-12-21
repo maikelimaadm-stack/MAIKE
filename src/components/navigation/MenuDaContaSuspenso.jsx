@@ -14,6 +14,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { iconeDaAcao } from "@/lib/icones/iconesDoSistema";
+import { t } from "@/lib/i18n";
 
 /** @type {React.ComponentType<any>} */ const Item = DropdownMenuItem;
 /** @type {React.ComponentType<any>} */ const Rotulo = DropdownMenuLabel;
@@ -95,7 +96,7 @@ export default function MenuDaContaSuspenso({ grupos, aoEscolher, inicial, titul
         {contador ? (
           <span
             className={`ml-auto rounded-full px-1.5 text-[10px] font-semibold ${alerta ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-600"}`}
-            title="Aguardando envio">
+            title={t("settings.aguardandoEnvio", "Aguardando envio")}>
             {contador}
           </span>
         ) : null}
@@ -106,7 +107,7 @@ export default function MenuDaContaSuspenso({ grupos, aoEscolher, inicial, titul
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button type="button" className="mk-avatar-conta" aria-label="Conta" title={tituloDoBotao} data-testid="menu-do-usuario">
+        <button type="button" className="mk-avatar-conta" aria-label={t("settings.conta", "Conta")} title={tituloDoBotao} data-testid="menu-do-usuario">
           <span aria-hidden="true">{inicial}</span>
         </button>
       </DropdownMenuTrigger>
@@ -125,7 +126,7 @@ export default function MenuDaContaSuspenso({ grupos, aoEscolher, inicial, titul
             <DropdownMenuSeparator />
             <Item onClick={() => aoEscolher(perfil.id)} className="text-xs" data-testid={/** @type {any} */ (perfil).testId}>
               <Icone acao={/** @type {any} */ (perfil).acao} />
-              Minha conta
+              {t("settings.minhaConta", "Minha conta")}
             </Item>
             {outrosDoPerfil.map((item) => (
               <Item key={item.id} onClick={() => aoEscolher(item.id)} className="text-xs" data-testid={/** @type {any} */ (item).testId}>

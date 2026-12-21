@@ -7,17 +7,18 @@
  */
 
 import { EMAIL_SUPORTE, NOME_PRODUTO } from "@/lib/legal/infoLegal";
+import { t } from "@/lib/i18n";
 
 /** Os únicos campos que o diagnóstico pode ter, na ordem em que aparecem. */
 export const CAMPOS_DO_DIAGNOSTICO = Object.freeze([
-  { id: "tela", rotulo: "Tela" },
-  { id: "modulo", rotulo: "Módulo" },
-  { id: "versao", rotulo: "Versão" },
-  { id: "plataforma", rotulo: "Plataforma" },
-  { id: "navegador", rotulo: "Navegador" },
-  { id: "conexao", rotulo: "Conexão" },
-  { id: "fila", rotulo: "Registros aguardando envio" },
-  { id: "dataHora", rotulo: "Data e hora" },
+  { id: "tela", get rotulo() { return t("settings.tela", "Tela"); } },
+  { id: "modulo", get rotulo() { return t("settings.modulo", "Módulo"); } },
+  { id: "versao", get rotulo() { return t("settings.versao", "Versão"); } },
+  { id: "plataforma", get rotulo() { return t("settings.plataforma", "Plataforma"); } },
+  { id: "navegador", get rotulo() { return t("settings.navegador", "Navegador"); } },
+  { id: "conexao", get rotulo() { return t("settings.conexao", "Conexão"); } },
+  { id: "fila", get rotulo() { return t("settings.registrosAguardandoEnvio", "Registros aguardando envio"); } },
+  { id: "dataHora", get rotulo() { return t("settings.dataEHora", "Data e hora"); } },
 ]);
 
 const LIMITE = 120;

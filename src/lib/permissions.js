@@ -142,18 +142,46 @@ export const createPagePermission = (moduleId, moduleTitle, page) =>
 export const createRestrictedPagePermission = (moduleId, moduleTitle, page) =>
   createBasePagePermission(moduleId, moduleTitle, page, false);
 
-export const detectPermissionAction = (text = "") => {
+/**
+ * D-PROD-710: a trava da tela lê o verbo do botão, e em outro idioma o verbo é outro. Os verbos em português valem
+ * sempre (parte das telas ainda não foi traduzida) e os do idioma da tela se somam a eles; em português nada muda
+ * ("Quitar" é pagar em português e remover em espanhol). O servidor decide de qualquer forma (403).
+ * O idioma vem de quem chama: este arquivo não importa nada, porque os testes do servidor o carregam no Node.
+ * @type {Record<string, readonly [RegExp, string][]>}
+ */
+const VERBOS_POR_IDIOMA = {
+  "pt-BR": [
+    [/^(novo|criar|lancar|lançar|adicionar)\b/, "novo"],
+    [/^(salvar|gravar|confirmar)\b/, "salvar"],
+    [/^(editar)\b/, "editar"],
+    [/^(excluir|remover|apagar)\b/, "excluir"],
+    [/^(importar)\b/, "importar"],
+    [/^(exportar)\b/, "exportar"],
+  ],
+  "en-US": [
+    [/^(new|create|add)\b/, "novo"],
+    [/^(save|confirm)\b/, "salvar"],
+    [/^(edit)\b/, "editar"],
+    [/^(delete|remove)\b/, "excluir"],
+    [/^(import)\b/, "importar"],
+    [/^(export)\b/, "exportar"],
+  ],
+  "es-419": [
+    [/^(nuevo|nueva|crear|agregar)\b/, "novo"],
+    [/^(guardar|confirmar)\b/, "salvar"],
+    [/^(editar)\b/, "editar"],
+    [/^(eliminar|quitar|borrar)\b/, "excluir"],
+    [/^(importar)\b/, "importar"],
+    [/^(exportar)\b/, "exportar"],
+  ],
+};
+
+export const detectPermissionAction = (text = "", idioma = "pt-BR") => {
   const normalized = text
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .trim()
     .toLowerCase();
-
-  if (/^(novo|criar|lancar|lançar|adicionar)\b/.test(normalized)) return "novo";
-  if (/^(salvar|gravar|confirmar)\b/.test(normalized)) return "salvar";
-  if (/^(editar)\b/.test(normalized)) return "editar";
-  if (/^(excluir|remover|apagar)\b/.test(normalized)) return "excluir";
-  if (/^(importar)\b/.test(normalized)) return "importar";
-  if (/^(exportar)\b/.test(normalized)) return "exportar";
-  return null;
+  const verbos = idioma === "pt-BR" ? VERBOS_POR_IDIOMA["pt-BR"] : [...(VERBOS_POR_IDIOMA[idioma] ?? []), ...VERBOS_POR_IDIOMA["pt-BR"]];
+  return verbos.find(([padrao]) => padrao.test(normalized))?.[1] ?? null;
 };
