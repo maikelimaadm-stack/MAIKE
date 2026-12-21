@@ -16037,4 +16037,18 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `manutencaoBem` (novo, 8), `diarioMaquina`, `maquinasServico`, `premerge-migrate` (B84 ajustado, B85a–c novos), `preflight-schema` e os testes de lista de migrações.
 - **Relatório:** [`MANUTENCAO-BEM-D644-REPORT.md`](./MANUTENCAO-BEM-D644-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-645 -->
+## D-PROD-645 — Estoque × Financeiro, etapa 02: mesmo custo pelas duas portas e telas atualizadas juntas
+
+**Data:** 2026-12-21 · **Tipo:** configuração (servidor e cliente), sem migração e sem visual novo · **Base:** D-PROD-155, D-PROD-256, D-PROD-552, D-PROD-567
+
+**Numeração:** a D-PROD-644 é a da PR #749 (manutenção com peças), já na `main`.
+
+- **Contexto:** auditoria MAIKE-ESTOQUE-FINANCEIRO-01, aprovada pelo proprietário em 21/12/2026 ("Começar a etapa 02"). Relatório: [`ESTOQUE-FINANCEIRO-02-D645-REPORT.md`](./ESTOQUE-FINANCEIRO-02-D645-REPORT.md).
+- **Decisão:** (1) a compra pela Central calcula o custo por unidade de estoque com 8 casas (`CASAS_CUSTO_UNITARIO`), as mesmas da entrada manual (D-PROD-552): a mesma compra dá o mesmo custo de lote pelo Estoque e pelo Financeiro; o resíduo (líquido − quantidade × custo) é arredondado a 8 casas e quase sempre zera; a recusa `custo_kg_nao_representavel` continua, com o mesmo limite, e na prática só pega valor ínfimo em milhões de unidades; (2) `src/lib/rateioCabecalho.js` (prévia da tela) faz a mesma conta, e os vetores compartilhados (`rateioCabecalhoVetores.json`) foram refeitos com 8 casas, com um caso novo que ainda recusa; (3) `invalidarEstoque(queryClient, empresaId)` é o aviso ÚNICO de que o estoque mudou: marca como velhas as consultas do Estoque (saldo, movimentos, documentos, lotes), Produtos, seletores e saldos da Central e as chaves antigas do Mapa, força o refresh do cache do Mapa e dispara "atualizar-mapa"; usam a função as janelas do Estoque, a Central (confirmar, cancelar, excluir, retificar com mercadoria) e o Abastecimento; (4) textos sem "FIFO" e sem id interno: a consulta do lançamento diz "Entrada/Saída registrada no estoque" e "lote(s) usado(s): quantidade a custo", na unidade de estoque do cadastro; avisos e notas falam em "custo do lote" e "custo do estoque".
+- **Mantido de propósito:** o custo médio e as camadas reavaliadas continuam com 4 casas (`CASAS_CUSTO`), como a D-PROD-552 decidiu: mudar exigiria recalcular os movimentos antigos (a reconciliação compara o gravado com o recalculado, casa a casa), e o proprietário pediu para não alterar custos históricos. O rateio das despesas da entrada continua em 0,0001 com maiores restos (a soma já fecha exata).
+- **Não era defeito:** produto que controla só validade não existe (CHECK `Produto_controla_validade_check`: validade exige lote), então a confirmação da compra pelo Financeiro não perde a validade.
+- **R16:** sem tela nova nem controle novo; só textos e regras do app web. Aparece no site e no Android sem build; no iPhone, com o próximo build.
+- **Reversão:** reverter o merge da PR (nada foi gravado em produção; as compras confirmadas antes continuam com o custo de 4 casas gravado no lote).
+- **Testes:** `gestaoP3CustoLiquido` (vetores e literais com 8 casas; recusa com 100 sacos de 60.000.000 kg), smoke `gestaoLancamentosRateio`, `gestaoLancamentos`, `lancamentoItemLitros` e `apple567Estoque` (predicado único de invalidação e uso pelas telas).
+
+<!-- Próxima decisão: D-PROD-646 -->

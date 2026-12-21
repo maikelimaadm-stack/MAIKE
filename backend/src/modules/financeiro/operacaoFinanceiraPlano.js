@@ -42,11 +42,11 @@
  * (mercadoria e serviço, nas duas direções), proporcionais ao subtotal, em
  * unidades mínimas da moeda, pelos maiores restos (empate → menor ordem):
  * Σ d = D e Σ a = A exatos, e Σ líquido = `valor_total`. Na compra de
- * mercadoria o custo por kg (4 casas, colunas antigas Decimal(14,4)) sai do
- * LÍQUIDO; o resíduo `líquido − kg × custo` fica fora do custo FIFO e é
+ * mercadoria o custo por kg (8 casas desde a D-PROD-645, como a entrada manual da D-PROD-552) sai do
+ * LÍQUIDO; o resíduo `líquido − kg × custo` fica fora do custo do lote e é
  * mostrado; acima de max(1 unidade mínima, 0,001 × líquido) → 422
  * `custo_kg_nao_representavel`. Na venda o rateio é só informativo (o custo
- * da saída continua FIFO).
+ * da saída é o do estoque: custo médio, ou o do lote para produto com lote).
  */
 
 import { resolverUnidade, unidadeEstoqueEfetiva } from '../produtos/produtoUnidadesConversao.js';
@@ -54,7 +54,7 @@ import { AppError } from '../../shared/errors/AppError.js';
 import { invalido, textoDoCorpo } from '../gestao/gestaoComum.js';
 import { consumirCustoMedio, consumirPorLote } from '../estoqueFisico/estoqueFisicoMotor.js';
 import {
-  CASAS_CUSTO, CASAS_PERCENTUAL, CASAS_QUANTIDADE, CASAS_RESIDUO, CEM, Dec, LIMITE_DINHEIRO, LIMITE_ESTOQUE, LIMITE_RESIDUO_RELATIVO, UM, ZERO,
+  CASAS_CUSTO_UNITARIO, CASAS_PERCENTUAL, CASAS_QUANTIDADE, CASAS_RESIDUO, CEM, Dec, LIMITE_DINHEIRO, LIMITE_ESTOQUE, LIMITE_RESIDUO_RELATIVO, UM, ZERO,
   arredondar, casasDecimais, dec, somar, texto, unidadeMinima,
 } from './decimalFinanceiro.js';
 
@@ -378,7 +378,7 @@ export const planejarOperacao = (doc, referencias) => {
         ? 'desconto e acréscimo do cabeçalho foram rateados entre as linhas proporcionalmente ao subtotal (valor líquido por item); nenhum item deste lançamento movimenta estoque'
         : doc.direcao === 'PAGAR'
         ? 'desconto e acréscimo do cabeçalho foram rateados entre as linhas proporcionalmente ao subtotal; o custo do lote é o valor líquido da mercadoria'
-        : 'desconto e acréscimo do cabeçalho foram rateados entre as linhas proporcionalmente ao subtotal (receita líquida por item); a saída do estoque continua com o custo FIFO dos lotes',
+        : 'desconto e acréscimo do cabeçalho foram rateados entre as linhas proporcionalmente ao subtotal (receita líquida por item); a saída do estoque continua com o custo do estoque (custo médio, ou o do lote no produto com lote)',
     });
   }
   const comCusto = itens.filter((i) => i.residuo_custo !== null);
@@ -389,8 +389,8 @@ export const planejarOperacao = (doc, referencias) => {
       // D-PROD-162: com item em L o texto não fala em kg; sem item em L, o de antes. D-PROD-371 (UE-2): nem com o
       // produto em outra sigla do cadastro (SC, UN, LT...).
       mensagem: comCusto.some((i) => i.unidade === 'L' || estoqueNoCadastro(referencias.produtos.get(i.produto_id)))
-        ? `o custo unitário do lote tem 4 casas; a diferença de arredondamento entre o valor líquido e quantidade × custo unitário (resíduo total ${total}) não entra no custo FIFO do estoque`
-        : `o custo por kg do lote tem 4 casas; a diferença de arredondamento entre o valor líquido e kg × custo (resíduo total ${total}) não entra no custo FIFO do estoque`,
+        ? `o custo unitário do lote tem 8 casas; a diferença de arredondamento entre o valor líquido e quantidade × custo unitário (resíduo total ${total}) não entra no custo do lote`
+        : `o custo por kg do lote tem 8 casas; a diferença de arredondamento entre o valor líquido e kg × custo (resíduo total ${total}) não entra no custo do lote`,
       residuo_total: total,
     });
   }
@@ -576,23 +576,26 @@ const planejarCustoLiquido = (doc, itens, casas, produtos = new Map()) => {
     if (doc.direcao !== 'PAGAR' || it.tipo_item !== 'MERCADORIA') return linha;
     const kg = it.quantidade_estoque;
     const produto = produtos.get(it.produto_id) ?? null;
-    const custoKg = arredondar(liquido.dividedBy(kg), CASAS_CUSTO);
+    // D-PROD-645: o custo por unidade de estoque da compra tem as MESMAS 8 casas da entrada manual (D-PROD-552), para a
+    // mesma compra dar o mesmo custo pelas duas portas.
+    const custoKg = arredondar(liquido.dividedBy(kg), CASAS_CUSTO_UNITARIO);
     // D-PROD-177 (P1-02, M4): o custo por unidade do lote nunca é negativo (as
     // tabelas de consumo têm CHECK custo_unitario >= 0 e o banco não confere a
     // camada). Líquido > 0 e kg > 0 já o garantem; a recusa é explícita.
     if (custoKg.lt(0)) {
       throw valoresInvalidos(`o custo por ${unidadeDeEstoqueDoItem(it, produto)} desta linha, depois do rateio do desconto e do acréscimo, é negativo; nada foi gravado`, {
-        field: 'valor_unitario', reason: 'custo_negativo', ...extra, valor_liquido: texto(liquido, casas), quantidade_estoque: texto(kg, CASAS_QUANTIDADE), custo_kg: texto(custoKg, CASAS_CUSTO),
+        field: 'valor_unitario', reason: 'custo_negativo', ...extra, valor_liquido: texto(liquido, casas), quantidade_estoque: texto(kg, CASAS_QUANTIDADE), custo_kg: texto(custoKg, CASAS_CUSTO_UNITARIO),
       });
     }
     const acima = [['valor_total', liquido], ['valor_unitario', custoKg]].find(([, v]) => v.gt(LIMITE_ESTOQUE));
     if (acima) throw excedeLimiteEstoque(acima[0], { colecao: 'itens', indice }, it, produto);
-    const bruto = liquido.minus(kg.times(custoKg));
+    // kg (4 casas) × custo (8) tem 12 casas: o resíduo é mostrado em `CASAS_RESIDUO` (8), e o que some nelas é zero.
+    const bruto = arredondar(liquido.minus(kg.times(custoKg)), CASAS_RESIDUO);
     const residuo = bruto.isZero() ? ZERO : bruto;
     if (residuo.abs().gt(Dec.max(u, liquido.times(LIMITE_RESIDUO_RELATIVO)))) {
-      throw valoresInvalidos(`o custo por ${unidadeDeEstoqueDoItem(it, produto)} com 4 casas não representa o valor líquido desta linha (o resíduo passa de 0,1% do líquido da linha, mínimo 1 unidade da moeda); revise quantidade, unidade ou valores`, {
+      throw valoresInvalidos(`o custo por ${unidadeDeEstoqueDoItem(it, produto)} com 8 casas não representa o valor líquido desta linha (o resíduo passa de 0,1% do líquido da linha, mínimo 1 unidade da moeda); revise quantidade, unidade ou valores`, {
         field: 'valor_unitario', reason: 'custo_kg_nao_representavel', ...extra,
-        valor_liquido: texto(liquido, casas), quantidade_estoque: texto(kg, CASAS_QUANTIDADE), custo_kg: texto(custoKg, CASAS_CUSTO), residuo_custo: texto(residuo, CASAS_RESIDUO),
+        valor_liquido: texto(liquido, casas), quantidade_estoque: texto(kg, CASAS_QUANTIDADE), custo_kg: texto(custoKg, CASAS_CUSTO_UNITARIO), residuo_custo: texto(residuo, CASAS_RESIDUO),
       });
     }
     return { ...linha, custo_kg: custoKg, residuo_custo: residuo };

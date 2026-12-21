@@ -28,7 +28,7 @@ import {
   unidadeDoFormulario,
   validarFormulario,
 } from '@/lib/abastecimentoRegras';
-import { refreshMapaCacheEntry } from '@/services/mapaCacheService';
+import { invalidarEstoque } from '@/lib/invalidarEstoque';
 import {
   ACAO_CANCELAR,
   ACAO_CONFIRMAR,
@@ -46,25 +46,6 @@ import {
 export const QUERY_RAIZ_ABASTECIMENTOS = 'patrimonio-abastecimentos';
 /** Opções dos seletores da tela (SeletorPaginadoGestao põe este prefixo). */
 export const CHAVE_OPCOES_ABASTECIMENTO = ['lancamentos-financeiros-gestao', 'opcoes', 'patrimonio', 'abastecimento'];
-
-/**
- * Consultas que as telas antigas de estoque invalidam depois de gravar (cópia
- * local do predicado da Central de Lançamentos) e, do cache do Mapa, a de lotes.
- * @param {unknown} chave
- */
-const ehConsultaDeEstoque = (chave) =>
-  Array.isArray(chave) &&
-  ([
-    'estoque-lotes-transferencia',
-    'saldo-deposito',
-    'lotes-nota-suplementacao',
-    'produtos',
-    'movimentacoes',
-    'historico-deposito',
-    'movimentacoes-deposito-detalhe',
-    'mapa-estoque-lotes',
-  ].includes(chave[0]) ||
-    (chave[0] === 'mapa-cache' && chave[1] === 'estoqueLotes'));
 
 /** Códigos que mudam a verdade da tela: relê tanques, saldos e opções. */
 export const RELER_NOS_ERROS = new Set([
@@ -100,9 +81,8 @@ export const avisarAbastecimentoGravado = (queryClient, registro, emp) => {
   queryClient.invalidateQueries({ queryKey: CHAVE_OPCOES_ABASTECIMENTO });
   const bemId = registro?.bem?.id;
   if (bemId) queryClient.invalidateQueries({ queryKey: ['bens-patrimoniais', 'detalhe', emp, String(bemId)] });
-  queryClient.invalidateQueries({ predicate: (q) => ehConsultaDeEstoque(q.queryKey) });
-  Promise.all([refreshMapaCacheEntry('estoqueLotes', emp, { force: true }), refreshMapaCacheEntry('movimentacaoEstoque', emp, { force: true })]).catch(() => {});
-  window.dispatchEvent(new CustomEvent('atualizar-mapa', { detail: { cacheKeys: ['estoqueLotes'] } }));
+  // D-PROD-645: o mesmo aviso de todas as telas que gravam estoque (Estoque, Central, Mapa).
+  void invalidarEstoque(queryClient, emp);
 };
 
 /**

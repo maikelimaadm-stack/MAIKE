@@ -62,7 +62,7 @@ import {
 } from '../estoqueFisico/estoqueFisicoMotor.js';
 import { casasDaMoeda, metodosPermitidos, VERSAO_CONTRATO } from './financeiroCatalogo.js';
 import {
-  CASAS_CUSTO, CASAS_PERCENTUAL, CASAS_PRECO, CASAS_QUANTIDADE, CASAS_RESIDUO, ZERO, arredondar, casasDecimais, dec, paraBanco, somar, texto,
+  CASAS_CUSTO, CASAS_CUSTO_UNITARIO, CASAS_PERCENTUAL, CASAS_PRECO, CASAS_QUANTIDADE, CASAS_RESIDUO, ZERO, arredondar, casasDecimais, dec, paraBanco, somar, texto,
 } from './decimalFinanceiro.js';
 import {
   ESCOPO_PADRAO, consolidarRateio, diaValido, estoqueNoCadastro, normalizarDocumento, percentualDe, planejarOperacao, simularEfeitosEstoque, tipoNaturezaDa,
@@ -735,8 +735,10 @@ const custoDoItem = (op, i) => {
   const kg = dec(i.quantidade_estoque);
   const liquido = dec(i.valor_liquido);
   // D-PROD-256: o custo da camada passa a ser o valor vigente no poço (reavaliado a cada saída); o de aquisição é o líquido ÷ kg gravado no item.
-  const custo = arredondar(liquido.dividedBy(kg), CASAS_CUSTO);
-  return { custo_kg: texto(custo, CASAS_CUSTO), residuo_custo: texto(liquido.minus(kg.times(custo)), CASAS_RESIDUO) };
+  // D-PROD-645: 8 casas, como na compra confirmada (o documento antigo, de 4, mostra o mesmo custo com zeros no fim
+  // só quando a conta fecha; o custo GRAVADO no lote é o que o motor recebeu na confirmação).
+  const custo = arredondar(liquido.dividedBy(kg), CASAS_CUSTO_UNITARIO);
+  return { custo_kg: texto(custo, CASAS_CUSTO_UNITARIO), residuo_custo: texto(liquido.minus(kg.times(custo)), CASAS_RESIDUO) };
 };
 
 /**
@@ -1276,7 +1278,7 @@ const comoPlanoPublico = (plano, simulacao, refs) => {
       quantidade: texto(i.quantidade, CASAS_QUANTIDADE), valor_unitario: texto(i.valor_unitario, CASAS_PRECO), valor_total: texto(i.valor_total, c),
       fator_kg: texto(i.fator_kg, CASAS_QUANTIDADE), quantidade_estoque: texto(i.quantidade_estoque, CASAS_QUANTIDADE),
       valor_desconto_rateado: texto(i.valor_desconto_rateado, c), valor_acrescimo_rateado: texto(i.valor_acrescimo_rateado, c), valor_liquido: texto(i.valor_liquido, c),
-      custo_kg: texto(i.custo_kg, CASAS_CUSTO), residuo_custo: texto(i.residuo_custo, CASAS_RESIDUO),
+      custo_kg: texto(i.custo_kg, CASAS_CUSTO_UNITARIO), residuo_custo: texto(i.residuo_custo, CASAS_RESIDUO),
       rateios: i.rateios.map((r) => linhaDoItem(r, i.valor_liquido)),
     })),
     rateios: plano.rateios.map((r) => ({
@@ -1288,7 +1290,7 @@ const comoPlanoPublico = (plano, simulacao, refs) => {
     efeitos_estoque: {
       entradas: plano.efeitos_estoque.entradas.map((e) => ({
         item_ordem: e.item_ordem, produto_id: e.produto_id, produto_nome: nomeProduto(e.produto_id), local_estoque_id: e.local_estoque_id,
-        local_nome: nomeLocal(e.local_estoque_id), kg: texto(e.kg, CASAS_QUANTIDADE), custo_kg: texto(e.custo_kg, CASAS_CUSTO),
+        local_nome: nomeLocal(e.local_estoque_id), kg: texto(e.kg, CASAS_QUANTIDADE), custo_kg: texto(e.custo_kg, CASAS_CUSTO_UNITARIO),
         ...controleDoProduto(e.produto_id),
       })),
       saidas: saidas.map((s) => ({

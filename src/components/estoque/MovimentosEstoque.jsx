@@ -411,7 +411,7 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
     setLancando(false);
     setEditando(null);
     setCopiando(null);
-    await invalidarEstoque(queryClient);
+    await invalidarEstoque(queryClient, empresaId);
     // Edição: o detalhe reabre já com a versão nova (a resposta do PATCH é o detalhe completo).
     if (r?.editada && r.entrada?.id) queryClient.setQueryData(chaveDetalheEntrada(empresaId, String(r.entrada.id)), r.entrada);
     if (r?.editada && r.saida?.id) queryClient.setQueryData(chaveDetalheSaida(empresaId, String(r.saida.id)), r.saida);
@@ -555,7 +555,7 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
         documento={grupoExcluindo}
         empresaId={empresaId}
         onFechar={() => setGrupoExcluindo(null)}
-        onExcluido={() => void invalidarEstoque(queryClient)}
+        onExcluido={() => void invalidarEstoque(queryClient, empresaId)}
       />
     ) : null}
     {transferenciaExcluindo && empresaId ? (
@@ -565,7 +565,7 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
         empresaId={empresaId}
         escopo={escopoDoUsuario}
         semGatilho
-        onCancelado={() => void invalidarEstoque(queryClient)}
+        onCancelado={() => void invalidarEstoque(queryClient, empresaId)}
         onFechado={() => setTransferenciaExcluindo(null)}
       />
     ) : null}

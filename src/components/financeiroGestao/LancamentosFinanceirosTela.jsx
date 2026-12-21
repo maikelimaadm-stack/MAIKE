@@ -24,7 +24,7 @@ import { ehNaoEncontradoGestao, lerErroGestao, mensagemErroGestao } from "@/lib/
 import { notifyInfo, notifySuccess, notifyWarning } from "@/lib/maikeNotify";
 import { mensagemDeLoteVencido } from "@/lib/estoqueLotesRegras";
 import { hojeNoFuso } from "@/lib/diaCivil";
-import { refreshMapaCacheEntry } from "@/services/mapaCacheService";
+import { invalidarEstoque } from "@/lib/invalidarEstoque";
 import {
   CODIGO_ENVIO_PENDENTE,
   ROTULO_DIRECAO,
@@ -50,27 +50,6 @@ import {
 } from "@/services/operacaoFinanceiraService";
 
 const QUERY_RAIZ = "lancamentos-financeiros-gestao";
-
-/**
- * Consultas que as telas antigas de estoque invalidam depois de gravar
- * (FormularioTransferenciaDeposito, FormularioLancamentoSuplementacao,
- * HistoricoSuplementacaoPonto, HistoricoDepositoSuplementacao) e, do cache do
- * Mapa, a de lotes de estoque (a que o "atualizar-mapa" relê).
- * @param {unknown} chave
- */
-const ehConsultaDeEstoque = (chave) =>
-  Array.isArray(chave) &&
-  ([
-    "estoque-lotes-transferencia",
-    "saldo-deposito",
-    "lotes-nota-suplementacao",
-    "produtos",
-    "movimentacoes",
-    "historico-deposito",
-    "movimentacoes-deposito-detalhe",
-    "mapa-estoque-lotes",
-  ].includes(chave[0]) ||
-    (chave[0] === "mapa-cache" && chave[1] === "estoqueLotes"));
 
 /** Documento com mercadoria: confirmar/cancelar mexe no estoque físico. @param {any} registro */
 const temMercadoria = (registro) => Array.isArray(registro?.itens) && registro.itens.some((/** @type {any} */ i) => i?.tipo_item === "MERCADORIA");
@@ -489,20 +468,14 @@ export default function LancamentosFinanceirosTela() {
   };
 
   /**
-   * Confirmar/cancelar com mercadoria mexeu no estoque físico: o MESMO aviso das
-   * telas antigas que gravam estoque — refresh FORÇADO do cache do Mapa (fura o
-   * intervalo mínimo de 60 s do mapaCacheService), consultas de estoque
-   * invalidadas (o Mapa guarda as suas por 5 min) e o evento "atualizar-mapa".
+   * Confirmar/cancelar/excluir/retificar com mercadoria mexeu no estoque físico: o MESMO aviso de todas as telas que
+   * gravam estoque (D-PROD-645, `invalidarEstoque`): saldo, movimentos, documentos e lotes do Estoque, Produtos,
+   * seletores e saldos da Central, consultas antigas do Mapa, refresh FORÇADO do cache do Mapa e "atualizar-mapa".
    * @param {any} registro @param {string} emp
    */
   const avisarEstoqueAlterado = (registro, emp) => {
     if (!temMercadoria(registro)) return;
-    Promise.all([
-      refreshMapaCacheEntry("estoqueLotes", emp, { force: true }),
-      refreshMapaCacheEntry("movimentacaoEstoque", emp, { force: true }),
-    ]).catch(() => {});
-    queryClient.invalidateQueries({ predicate: (q) => ehConsultaDeEstoque(q.queryKey) });
-    window.dispatchEvent(new CustomEvent("atualizar-mapa", { detail: { cacheKeys: ["estoqueLotes"] } }));
+    void invalidarEstoque(queryClient, emp);
   };
 
   /**

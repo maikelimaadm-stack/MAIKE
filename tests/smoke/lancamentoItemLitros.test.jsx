@@ -128,7 +128,7 @@ describe('LIT-3 — consulta e rateio mostram a unidade do item', () => {
   const renderizar = (d) =>
     render(<ConsultaLancamento detalhe={d} perfil={PERFIL} fuso="America/Sao_Paulo" acoes={ACOES} onLiquidar={() => {}} onEstornar={() => {}} onCancelar={() => {}} />);
 
-  it('item L: "10 L", sem "(… kg)", e FIFO "L a R$/L"; KG, SACO e UN com o texto de antes', () => {
+  it('item L: "10 L", sem "(… kg)", e o lote usado "L a R$/L" (D-PROD-645: sem id interno nem FIFO); KG, SACO e UN com o texto de antes', () => {
     renderizar(detalhe([
       item(1, { produto_nome: 'DIESEL S10 (L)', unidade: 'L', quantidade: '10.0000', quantidade_estoque: '10.0000', consumos: [{ estoque_lote_nota_id: 'lt1', quantidade: '10.0000', custo_unitario: '6.0000' }] }),
       item(2, { produto_nome: 'SAL', unidade: 'KG', quantidade: '10.0000', quantidade_estoque: '10.0000', consumos: [{ estoque_lote_nota_id: 'lt2', quantidade: '10.0000', custo_unitario: '2.5000' }] }),
@@ -138,14 +138,15 @@ describe('LIT-3 — consulta e rateio mostram a unidade do item', () => {
     const l = screen.getByTestId('consulta-item-1');
     expect(l).toHaveTextContent('10 L');
     expect(l.textContent).not.toMatch(/kg/);
-    expect(l).toHaveTextContent('lote lt1 10 L a 6,00/L');
+    expect(l).toHaveTextContent('lote usado: 10 L a 6,00/L');
+    expect(l.textContent).not.toMatch(/lt1|FIFO/);
     const kg = screen.getByTestId('consulta-item-2');
     expect(kg).toHaveTextContent('10 KG');
     expect(kg.textContent).not.toMatch(/\(10 kg\)/);
-    expect(kg).toHaveTextContent('lote lt2 10 kg a 2,50/kg');
+    expect(kg).toHaveTextContent('lote usado: 10 kg a 2,50/kg');
     const saco = screen.getByTestId('consulta-item-3');
     expect(saco).toHaveTextContent('2 SACO (60 kg)');
-    expect(saco).toHaveTextContent('lote lt3 60 kg a 3,00/kg');
+    expect(saco).toHaveTextContent('lote usado: 60 kg a 3,00/kg');
     const un = screen.getByTestId('consulta-item-4');
     expect(un).toHaveTextContent('1 UN');
     expect(un.textContent).not.toMatch(/kg/);
@@ -174,7 +175,7 @@ describe('LIT-3 — consulta e rateio mostram a unidade do item', () => {
     unmount();
     render(<NotaResiduoCusto testId="n2" />);
     expect(screen.getByTestId('n2').textContent.replace(/\s+/g, ' ').trim()).toBe(
-      'Diferença de arredondamento do custo = líquido − kg × custo/kg. O custo por kg do estoque tem 4 casas: essa diferença fica fora do custo FIFO (não entra no lote) e o título continua com o valor total.',
+      'Diferença de arredondamento do custo = líquido − kg × custo/kg. O custo por kg do estoque tem 8 casas: essa diferença fica fora do custo do lote e o título continua com o valor total.',
     );
   });
 

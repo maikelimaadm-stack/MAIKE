@@ -109,9 +109,9 @@ export const mensagemDaLinhaDoRateio = (reason, details, c = {}, linha = '') => 
   if (reason === 'custo_kg_nao_representavel') {
     const valores =
       details.valor_liquido != null
-        ? `: líquido ${dinheiro(details.valor_liquido, c)} para ${kg(details.quantidade_estoque, c)} dá ${dinheiroFino(details.custo_kg, c, 4)}/kg, e a diferença de ${dinheiroFino(details.residuo_custo, c, 8)} ficaria fora do custo`
+        ? `: líquido ${dinheiro(details.valor_liquido, c)} para ${kg(details.quantidade_estoque, c)} dá ${dinheiroFino(details.custo_kg, c, 8)}/kg, e a diferença de ${dinheiroFino(details.residuo_custo, c, 8)} ficaria fora do custo`
         : '';
-    return `O custo por kg não cabe nas 4 casas do estoque${linha}${valores} (o limite é 0,1% do valor líquido da linha, e nunca menos que 1 unidade mínima da moeda). Confira a quantidade, a unidade e o valor unitário do item.`;
+    return `O custo por kg não cabe nas 8 casas do estoque${linha}${valores} (o limite é 0,1% do valor líquido da linha, e nunca menos que 1 unidade mínima da moeda). Confira a quantidade, a unidade e o valor unitário do item.`;
   }
   return null;
 };
@@ -609,7 +609,7 @@ export const mensagemDoAvisoDoPlano = (aviso, contexto = {}) => {
   if (codigo === 'residuo_custo_estoque') {
     const doAviso = ehObjeto(aviso) && typeof aviso.residuo_total === 'string' && RE_NUMERO.test(aviso.residuo_total) ? aviso.residuo_total : null;
     const total = doAviso ?? contexto.residuoTotal ?? null;
-    return `Diferença de arredondamento do custo${total ? `: ${dinheiroFino(total, contexto, 8)} no total` : ''}. O custo por kg do estoque tem 4 casas; essa diferença fica fora do custo FIFO (não entra no lote) e o título não muda.`;
+    return `Diferença de arredondamento do custo${total ? `: ${dinheiroFino(total, contexto, 8)} no total` : ''}. O custo por kg do estoque tem 8 casas; essa diferença fica fora do custo do lote e o título não muda.`;
   }
   return 'Há um aviso do plano para conferir antes de confirmar.';
 };

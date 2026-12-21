@@ -215,9 +215,9 @@ describe('E1 — compra confirmada: SUBSTITUIÇÃO em GERAL/POR_ITEM × VALOR/PE
         const L1 = r.itens[0].estoque_lote_nota_id;
         assert.ok(L1 && L1 !== L0);
         const l1 = await lote(L1);
-        assert.deepEqual([l1.status, l1.quantidade_entrada.toFixed(4), l1.quantidade_disponivel.toFixed(4), l1.custo_unitario.toFixed(4)], ['Disponivel', '3600.0000', '3600.0000', r.itens[0].custo_kg]);
+        assert.deepEqual([l1.status, l1.quantidade_entrada.toFixed(4), l1.quantidade_disponivel.toFixed(4), l1.custo_unitario.toFixed(8)], ['Disponivel', '3600.0000', '3600.0000', r.itens[0].custo_kg]);
         assert.equal(r.itens[0].valor_liquido, '10800.00');
-        assert.equal(r.itens[0].custo_kg, '3.0000');
+        assert.equal(r.itens[0].custo_kg, '3.00000000');
         assert.equal(await estoqueAtual(e.racao), '3600.0000');
         assert.equal(await somaLotes({ cliente_id: s.c, produto_id: e.racao.id, local_estoque_id: s.local.id, status: 'Disponivel' }), '3600.0000');
         // títulos: 3 novos ABERTO (Σ = total); os do antigo CANCELADO; nada duplicado
