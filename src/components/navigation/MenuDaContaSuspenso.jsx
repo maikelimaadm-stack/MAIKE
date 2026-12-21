@@ -45,7 +45,7 @@ function Icone({ acao }) {
  * }} props
  */
 export default function MenuDaContaSuspenso({ grupos, aoEscolher, inicial, tituloDoBotao, versao, alerta = false }) {
-  const perfil = grupos.find((g) => g.id === "grupo-perfil")?.filhos?.[0];
+  const [perfil, ...outrosDoPerfil] = grupos.find((g) => g.id === "grupo-perfil")?.filhos ?? [];
   const sair = grupos.find((g) => g.id === "grupo-sair")?.filhos?.[0];
   const meio = grupos.filter((g) => g.id !== "grupo-perfil" && g.id !== "grupo-sair");
 
@@ -127,6 +127,12 @@ export default function MenuDaContaSuspenso({ grupos, aoEscolher, inicial, titul
               <Icone acao={/** @type {any} */ (perfil).acao} />
               Minha conta
             </Item>
+            {outrosDoPerfil.map((item) => (
+              <Item key={item.id} onClick={() => aoEscolher(item.id)} className="text-xs" data-testid={/** @type {any} */ (item).testId}>
+                <Icone acao={/** @type {any} */ (item).acao} />
+                {item.titulo}
+              </Item>
+            ))}
           </>
         ) : null}
         {meio.map((grupo) =>

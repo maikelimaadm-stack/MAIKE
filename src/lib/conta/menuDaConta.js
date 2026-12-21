@@ -55,6 +55,20 @@ export function montarMenuDaConta({ nome, email, empresas = [], empresaSeleciona
         testId: "conta-minha-conta",
       }],
     },
+    {
+      // D-PROD-649: a central de configurações, logo abaixo do perfil (não é as Configurações Gerais do administrador).
+      id: "grupo-configuracoes",
+      titulo: "",
+      emLinha: true,
+      filhos: [{
+        id: "central-de-configuracoes",
+        titulo: "Configurações",
+        simbolo: sfDaAcao("configurar"),
+        acao: "configurar",
+        testId: "conta-configuracoes",
+        abre: true,
+      }],
+    },
     ...(listaDeEmpresas.length > 0
       ? [{
           id: "grupo-empresa",
@@ -131,9 +145,10 @@ export function montarMenuDaConta({ nome, email, empresas = [], empresaSeleciona
 /**
  * O que fazer com a escolha, pelo id (o mesmo no celular, no iPhone e no computador).
  * @param {string} id
- * @returns {{ tipo: "minha-conta"|"sincronizacao"|"sair"|"tema"|"empresa"|"pagina"|"nada", valor?: string }}
+ * @returns {{ tipo: "minha-conta"|"configuracoes"|"sincronizacao"|"sair"|"tema"|"empresa"|"pagina"|"nada", valor?: string }}
  */
 export function acaoDaEscolha(id) {
+  if (id === "central-de-configuracoes") return { tipo: "configuracoes" };
   if (id === "minha-conta" || id === "sincronizacao" || id === "sair") return { tipo: id };
   if (id.startsWith("tema:")) return { tipo: "tema", valor: id.slice(5) };
   if (id.startsWith("empresa:")) return { tipo: "empresa", valor: id.slice(8) };

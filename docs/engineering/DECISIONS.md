@@ -16097,4 +16097,15 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit.
 - **Testes:** smoke `menuDaContaD649` (novo, 8); `janelasDoCelularD495`, `menuNavFreeze`, `minhaContaExcluirD512`, `paginaPublicaNavegadorD537` e `temaDesignSystemD462` (as travas de código passam a ler o descritor e o menu do computador); `menuLateralContaD564` e `contaDoCelularD495` sem mudança.
 
-<!-- Próxima decisão: D-PROD-650 -->
+## D-PROD-650 — Central de configurações com o que já existe (Sistema, etapa 3)
+
+**Data:** 2026-12-21 · **Tipo:** configuração (cliente), sem migração e sem CSS · **Base:** D-PROD-555, D-PROD-564, D-PROD-649, D-PROD-648
+
+- **Contexto:** os ajustes estavam em quatro lugares (menu da conta, Minha conta, Configurações Gerais só do administrador e o cadastro da Empresa), e o usuário comum não tinha um lugar de configurações. Relatório: [`MAIKE-SISTEMA-03-CONFIGURACOES-D650-REPORT.md`](./MAIKE-SISTEMA-03-CONFIGURACOES-D650-REPORT.md).
+- **Decisão:** (1) tela **Configurações** (`/configuracoes`, fora do menu, para qualquer usuário logado, como a Minha conta), aberta pela linha "Configurações" do menu da conta; (2) registro de categorias em `src/lib/configuracoes/categorias.js` com id estável, rótulo, ícone da biblioteca única e quem vê: **Conta** (leva à Minha conta), **Aparência** (tema Sistema/Claro/Escuro, o mesmo do menu; movimento segue o aparelho), **Sincronização e offline** (abre a sincronização, com a fila), **Fazenda** (só administrador: Configurações Gerais e cadastro/fuso da Empresa) e **Ajuda e suporte** (páginas públicas e a versão); (3) categoria sem linha não aparece e nada de controle que ainda não funciona; (4) `?categoria=<id>` abre a tela na categoria, se a pessoa a vê. As Configurações Gerais continuam no módulo Administração (a linha nova tem outro id).
+- **Fora:** idioma, notificações, densidade, contraste e tamanho do texto (não existem ainda; etapa 4 prepara os contratos), administração unificada (etapa 5), central de ajuda (etapa 6).
+- **R16:** só a lista em grupos (`mk-fm`) já usada em Minha conta e Configurações Gerais; nenhuma peça nova; sem build do iOS.
+- **Reversão:** reverter o commit.
+- **Testes:** smoke `configuracoesD650` (novo); `menuDaContaD649`, `scope`, `vercelSpaRoutes` (36 páginas; `vercel.json` sincronizado) e `menuLateralContaD564` com a linha nova.
+
+<!-- Próxima decisão: D-PROD-651 -->
