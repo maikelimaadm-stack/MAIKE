@@ -16071,4 +16071,15 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit (nada gravado em produção).
 - **Testes:** smoke `contextoSeguroD647` (novo, 11); backend `senhaUsuariosD534` (DN-02b novo).
 
-<!-- Próxima decisão: D-PROD-648 -->
+## D-PROD-648 — Menu da conta descrito uma vez só e versão também no site (Sistema, etapa 2)
+
+**Data:** 2026-12-21 · **Tipo:** configuração (cliente), sem migração e sem CSS · **Base:** D-PROD-495, D-PROD-529, D-PROD-564, D-PROD-647
+
+- **Contexto:** a auditoria de organização do sistema achou o menu da conta escrito duas vezes no `Layout` (a folha do celular e o menu do avatar no computador), já com diferenças, e a versão aparecendo só no app. Relatório: [`MAIKE-SISTEMA-02-MENU-CONTA-D648-REPORT.md`](./MAIKE-SISTEMA-02-MENU-CONTA-D648-REPORT.md).
+- **Decisão:** (1) `src/lib/conta/menuDaConta.js` descreve o menu uma vez (perfil → empresa → Sistema → Ajuda → Sair) e diz o que cada escolha faz (`acaoDaEscolha`); a folha do celular e do iPhone usa o descritor como antes, e o computador o desenha com `MenuDaContaSuspenso` (mesmas peças, classes e `data-testid` de antes; ícones da biblioteca única, R17). (2) No site, o rodapé do menu mostra a versão publicada (o commit, de `/app-versao.json`); no app continua "Versão APK · pacote". (3) Código morto retirado: `usePublishMenuDaTela`, `usePublishBuscaDaTela` e `getEmpresaSelecionada`.
+- **Sem mudança de lugar:** a troca de empresa continua também no menu da conta até o proprietário decidir o lugar único do seletor (decisão aberta no relatório da auditoria).
+- **R16:** nenhuma peça nova; o iPhone segue com a folha da página e o pop-up do sistema nos suspensos. Sem build do iOS.
+- **Reversão:** reverter o commit.
+- **Testes:** smoke `menuDaContaD648` (novo, 8); `janelasDoCelularD495`, `menuNavFreeze`, `minhaContaExcluirD512`, `paginaPublicaNavegadorD537` e `temaDesignSystemD462` (as travas de código passam a ler o descritor e o menu do computador); `menuLateralContaD564` e `contaDoCelularD495` sem mudança.
+
+<!-- Próxima decisão: D-PROD-649 -->

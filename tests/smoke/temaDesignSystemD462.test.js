@@ -124,10 +124,12 @@ describe("T3: index.html sem piscar", () => {
 describe("T4: seletor no menu do usuário", () => {
   const layout = ler("src/Layout.jsx");
   it("Sistema / Claro / Escuro no userMenu", () => {
-    const menu = layout.slice(layout.indexOf("const userMenu ="), layout.indexOf("</DropdownMenu>;"));
-    expect(menu).toContain('data-testid="seletor-tema"');
-    expect(menu).toContain("OPCOES_TEMA");
-    expect(layout).toMatch(/valor: "sistema", rotulo: "Sistema"[\s\S]*valor: "claro", rotulo: "Claro"[\s\S]*valor: "escuro", rotulo: "Escuro"/);
+    // D-PROD-648: o menu do avatar sai do descritor único (mesmas opções no celular e no computador).
+    const menuDaConta = ler("src/lib/conta/menuDaConta.js");
+    expect(layout).toMatch(/<MenuDaContaSuspenso\s+grupos=\{itensDaConta\}/);
+    expect(menuDaConta).toContain('testId: "seletor-tema"');
+    expect(menuDaConta).toContain("OPCOES_DO_TEMA");
+    expect(menuDaConta).toMatch(/valor: "sistema", rotulo: "Sistema"[\s\S]*valor: "claro", rotulo: "Claro"[\s\S]*valor: "escuro", rotulo: "Escuro"/);
     expect(layout).not.toMatch(/isAppNativo\(\)[^\n]*tema/);
   });
 });

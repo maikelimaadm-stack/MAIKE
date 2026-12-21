@@ -100,52 +100,6 @@ export function usePublishMobileShell(record) {
 }
 
 /**
- * D-PROD-491 — o menu "⋯" da tela aberta, para o cabeçalho do celular. `null` = a tela não tem menu agora.
- * Publica só quando os itens mudam; a escolha e os ícones da página leem a versão atual pelo ref.
- *
- * @param {{ itens: ItemDeMenu[], aoEscolher: (id: string) => void, icones?: Record<string, React.ReactNode> } | null} menu
- */
-export function usePublishMenuDaTela(menu) {
-  const { publish } = React.useContext(MobileShellContext);
-  const atual = React.useRef(menu);
-  atual.current = menu;
-  const chave = menu && menu.itens.length ? JSON.stringify(menu.itens) : "";
-
-  React.useEffect(() => {
-    if (!chave) return undefined;
-    publish({
-      menu: {
-        itens: JSON.parse(chave),
-        aoEscolher: (id) => atual.current?.aoEscolher(id),
-        iconeDe: (id) => atual.current?.icones?.[id] ?? null,
-      },
-    });
-    return () => publish({ menu: null });
-  }, [publish, chave]);
-}
-
-/**
- * D-PROD-507 — a lupa da tela aberta, para o cabeçalho do celular (ao lado do ⚡). `null` = a tela não tem busca.
- * `aberta`: o campo está à vista; `ativa`: há uma busca aplicada. O toque lê a versão atual pelo ref.
- *
- * @param {{ aberta: boolean, ativa: boolean, alternar: () => void } | null} busca
- */
-export function usePublishBuscaDaTela(busca) {
-  const { publish } = React.useContext(MobileShellContext);
-  const atual = React.useRef(busca);
-  atual.current = busca;
-  const existe = Boolean(busca);
-  const aberta = Boolean(busca?.aberta);
-  const ativa = Boolean(busca?.ativa);
-
-  React.useEffect(() => {
-    if (!existe) return undefined;
-    publish({ busca: { aberta, ativa, alternar: () => atual.current?.alternar() } });
-    return () => publish({ busca: null });
-  }, [publish, existe, aberta, ativa]);
-}
-
-/**
  * D-PROD-568 — o botão de ação da tela aberta no cabeçalho do celular (ex.: o "+" de "Nova atividade" na tela
  * Atividades, que não é uma lista do motor). No iPhone a barra do sistema o desenha pelo `data-topo-simbolo`.
  * `null` = a tela não tem o botão agora. O toque lê a versão atual pelo ref.
