@@ -16108,4 +16108,16 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit.
 - **Testes:** smoke `configuracoesD650` (novo); `menuDaContaD649`, `scope`, `vercelSpaRoutes` (36 páginas; `vercel.json` sincronizado) e `menuLateralContaD564` com a linha nova.
 
-<!-- Próxima decisão: D-PROD-651 -->
+## D-PROD-651 — Contratos de aparência no <html> e barra do navegador seguindo o tema (Sistema, etapa 4)
+
+**Data:** 2026-12-21 · **Tipo:** configuração (cliente), sem migração e sem CSS · **Base:** D-PROD-462, D-PROD-650
+
+- **Contexto:** a frente visual vai trabalhar densidade, contraste e tamanho do texto; a parte funcional precisa dizer o estado sem escrever estilo. A barra do navegador e do Android ficava sempre verde (`theme-color` fixo). Relatório: [`MAIKE-SISTEMA-04-PREFERENCIAS-D651-REPORT.md`](./MAIKE-SISTEMA-04-PREFERENCIAS-D651-REPORT.md).
+- **Decisão:** (1) `src/lib/preferencias/contratos.js` põe no `<html>`, no padrão do `data-tema`: `data-densidade-app` (compacta/padrao/confortavel), `data-tamanho-texto` (pequeno/padrao/grande), `data-contraste` (padrao/alto; "sistema" segue `prefers-contrast: more`), `data-movimento` (normal/reduzido; "sistema" segue `prefers-reduced-motion`) e `data-conexao` (online/offline); as escolhas ficam no aparelho em `mk-aparencia` (só valores conhecidos) e acompanham o aparelho e as outras abas; (2) ligado na abertura (`main.jsx`, logo depois do tema); (3) a `meta theme-color` passa a usar o fundo do tema aplicado (`--ds-bg`); sem o token resolvido, a cor fica como estava.
+- **Sem controle novo:** não há tela para escolher densidade, contraste ou tamanho até o Design System ter os valores visuais desses atributos; até lá valem os padrões. Nenhuma regra de CSS foi escrita. `data-densidade` dos formulários continua como está.
+- **Fora:** tema por pessoa no mesmo aparelho (decisão aberta do proprietário); barra de status nativa do iPhone e do Android (precisa de build).
+- **R16:** nenhuma peça nova; sem build do iOS.
+- **Reversão:** reverter o commit.
+- **Testes:** smoke `contratosAparenciaD651` (novo, 6); `temaDesignSystemD462` sem mudança.
+
+<!-- Próxima decisão: D-PROD-652 -->

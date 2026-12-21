@@ -5,6 +5,7 @@ import App from '@/App.jsx'
 import '@/index.css'
 import '@/styles/ios-nativo.css'
 import { iniciarTema } from '@/lib/tema'
+import { iniciarContratos } from '@/lib/preferencias/contratos'
 import '@/lib/installToastsDoSistema'
 import '@/lib/installDeleteDialogInterceptor'
 import { iniciarAtualizacaoAutomatica } from '@/lib/app/atualizacaoAutomatica'
@@ -21,6 +22,8 @@ import { ligarComportamentoNativoIos } from '@/lib/nativo/comportamentoNativoIos
 
 // D-PROD-462: tema claro/escuro (o index.html já pôs o data-tema; aqui passa a seguir o aparelho).
 iniciarTema()
+// D-PROD-651: contratos de aparência no <html> (densidade, tamanho do texto, contraste, movimento, conexão).
+iniciarContratos()
 const desligarInteracoesDs = ligarInteracoesAdaptativas()
 
 ReactDOM.createRoot(document.getElementById('root')).render(
