@@ -565,6 +565,40 @@ describe('D-PROD-259 — Entrada', () => {
     expect(await screen.findByTestId('janela-entrada-estoque')).toBeTruthy();
   });
 
+  it('D-PROD-721: desconto do produto, desconto geral e frete: a tela mostra o custo final e o corpo leva tudo; "Sem custo" e a implantação tiram os ajustes', async () => {
+    const janela = await abrirNovoMovimento();
+    await escolherNoSelect('Motivo', 'Compra');
+    await escolher(janela, 'entrada-linha-0-produto', 'Ureia');
+    await escolher(janela, 'entrada-linha-0-deposito', 'Galpão insumos');
+    digitar(within(janela).getByTestId('entrada-linha-0-quantidade'), '100');
+    digitar(within(janela).getByTestId('entrada-linha-0-custo'), '10');
+    fireEvent.click(within(janela).getByTestId('entrada-linha-0-detalhe-abrir'));
+    digitar(within(janela).getByTestId('entrada-linha-0-desconto'), '100');
+    digitar(within(janela).getByTestId('entrada-desconto-geral'), '50');
+    fireEvent.click(within(janela).getByTestId('entrada-adicionar-despesa'));
+    digitar(within(janela).getByTestId('entrada-despesa-0-valor'), '150');
+    expect(within(janela).getByTestId('entrada-linha-0-custo-total').textContent).toMatch(/1\.000,00/);
+    expect(within(janela).getByTestId('entrada-linha-0-custo-final').textContent).toMatch(/10,00/);
+    expect(within(janela).getByTestId('entrada-resumo-custo-total').textContent).toMatch(/1\.000,00/);
+    expect(within(janela).queryByTestId('entrada-resumo-acrescimo-geral')).toBeNull();
+    await act(async () => fireEvent.click(within(janela).getByTestId('movimento-lancar')));
+    await waitFor(() => expect(posts('/estoque/entradas')).toHaveLength(1));
+    expect(posts('/estoque/entradas')[0].body).toMatchObject({
+      itens: [{ custo_unitario: '10', desconto: { tipo: 'VALOR', valor: '100' } }], desconto_geral: { tipo: 'VALOR', valor: '50' }, despesas: [{ tipo: 'FRETE', valor: '150' }],
+    });
+  });
+
+  it('D-PROD-721: trocar o motivo para saldo de implantação tira os ajustes e a tela deles', async () => {
+    const janela = await abrirNovoMovimento();
+    await escolherNoSelect('Motivo', 'Compra');
+    digitar(within(janela).getByTestId('entrada-desconto-geral'), '50');
+    await escolherNoSelect('Motivo', 'Saldo de implantação');
+    expect(within(janela).queryByTestId('entrada-cartao-totais')).toBeNull();
+    expect(within(janela).queryByTestId('entrada-linha-0-detalhe-abrir')).toBeNull();
+    await escolherNoSelect('Motivo', 'Compra');
+    expect(within(janela).getByTestId('entrada-desconto-geral').value).toBe('');
+  });
+
   it('Saldo de implantação esconde fornecedor e documento e não os envia', async () => {
     const janela = await abrirNovoMovimento();
     await escolherNoSelect('Motivo', 'Saldo de implantação');
@@ -1211,8 +1245,9 @@ describe('D-PROD-271 — edição completa da entrada', () => {
     expect(corpo).toEqual({
       empresa_id: 'emp-1', operation_id: corpo.operation_id, versao: 1, motivo_edicao: 'contagem errada',
       motivo_id: 'mot-compra', data_entrada: '2026-11-10', fornecedor_id: 'f1', documento_numero: 'NF 77', centro_custo_id: null, centro_resultado_id: 'cr1', observacao: 'compra avulsa',
-      itens: [{ produto_id: 'p-ureia', local_estoque_id: 'l-galpao', unidade: 'KG', quantidade: '1200', custo_unitario: '3.4', lote_fabricante: 'L-77', data_validade: '2027-03-31' }],
+      itens: [{ produto_id: 'p-ureia', local_estoque_id: 'l-galpao', unidade: 'KG', quantidade: '1200', custo_unitario: '3.4', lote_fabricante: 'L-77', data_validade: '2027-03-31', desconto: null, acrescimo: null }],
       despesas: [], // D-PROD-580: na edição a lista vai sempre (vazia tira as que havia)
+      desconto_geral: null, acrescimo_geral: null, // D-PROD-721: os ajustes também vão sempre
     });
     expect(corpo.operation_id).toMatch(/^ent-ed-/);
     const detalhe = await screen.findByTestId('janela-entrada-estoque');

@@ -305,6 +305,39 @@ describe('LANC-2 — as quatro combinações geram o DOC canônico (string, sem 
     });
   });
 
+  it('D-PROD-721: compra com o total digitado, desconto do item, desconto geral em percentual e frete: o total da tela é o do servidor', async () => {
+    await montar();
+    await novo();
+    await escolher('seletor-parceiro', /AGROPECUÁRIA BOA VISTA/);
+    await radio('Com produtos');
+    await aba(/Itens/);
+    await escolher('seletor-produto-0', /SAL MINERAL 80/);
+    await escolher('seletor-local-0', /DEPÓSITO SEDE/);
+    digitar('item-0-quantidade', '100');
+    digitar('item-0-subtotal', '1100');
+    expect(screen.getByTestId('item-0-valor-unitario')).toHaveValue('11');
+    await clicar(screen.getByTestId('item-0-detalhe-abrir'));
+    digitar('item-0-desconto', '100');
+    await clicar(screen.getByTestId('lancamento-adicionar-despesa'));
+    digitar('lancamento-despesa-0-valor', '60');
+    await escolherOpcao(screen.getByRole('combobox', { name: 'Desconto geral em' }), 'Percentual (%)');
+    digitar('valor-desconto', '10');
+    expect(screen.getByTestId('resumo-desconto-geral')).toHaveTextContent(/100,00/);
+    expect(screen.getByTestId('total-lancamento')).toHaveTextContent(/R\$\s960,00/);
+    expect(screen.getByTestId('item-0-custo-final')).toHaveTextContent(/9,60/);
+    fireEvent.change(screen.getByTestId('data-operacional'), { target: { value: '2026-11-07' } });
+    await clicar(screen.getByTestId('declaracao-efeito-fisico'));
+    await escolher('seletor-natureza-0', /INSUMOS \/ NUTRIÇÃO/);
+    await salvar();
+    await waitFor(() => expect(chamadas('POST', '/operacoes-financeiras')).toHaveLength(1));
+    const corpo = bodyUnico('POST', '/operacoes-financeiras');
+    expect(corpo).toMatchObject({
+      desconto_percentual: '10', despesas: [{ tipo: 'FRETE', valor: '60', criterio: 'VALOR', cobranca: 'NESTE_DOCUMENTO' }],
+      itens: [{ quantidade: '100', valor_unitario: '11', desconto: { tipo: 'VALOR', valor: '100' } }], parcelas: [{ valor: '960.00' }],
+    });
+    expect(corpo).not.toHaveProperty('valor_desconto');
+  });
+
   it('A PAGAR · com produtos (compra em SACO) · parcelado: kg convertido, declaração física e gerador com resto na ÚLTIMA', async () => {
     await montar();
     await novo();
@@ -317,7 +350,7 @@ describe('LANC-2 — as quatro combinações geram o DOC canônico (string, sem 
     await escolherOpcao(item.getByRole('combobox', { name: 'Unidade do item 1' }), 'Saco'); // D-PROD-593: opção sem tudo em maiúsculas
     digitar('item-0-quantidade', '4');
     digitar('item-0-valor-unitario', '250');
-    expect(screen.getByTestId('item-0-subtotal')).toHaveTextContent(/R\$\s1\.000,00/);
+    expect(screen.getByTestId('item-0-subtotal')).toHaveValue('1.000,00'); // D-PROD-721: o total também se digita
     expect(screen.getByTestId('item-0-kg')).toHaveTextContent(/100 kg/);
     fireEvent.change(screen.getByTestId('data-operacional'), { target: { value: '2026-11-07' } });
     await clicar(screen.getByTestId('declaracao-efeito-fisico'));

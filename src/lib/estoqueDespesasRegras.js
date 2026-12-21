@@ -32,7 +32,18 @@ export const rotuloDoTipoDespesa = (tipo) => TIPOS_DESPESA.find((t) => t.value =
 export const rotuloDoCriterio = (criterio) => (criterio === 'QUANTIDADE' ? 'Rateio pela quantidade' : 'Rateio pelo valor');
 
 const tamanho = (/** @type {unknown} */ t) => [...String(t ?? '').trim()].length;
-const lerValor = (/** @type {string} */ texto) => lerNumeroLocal(texto, LOCALE_DESPESA, LIMITES_DESPESA);
+/**
+ * D-PROD-721 — as despesas também são do lançamento financeiro: lá o número segue o locale e as casas da moeda, e cada
+ * despesa diz se é cobrada no próprio documento (`cobranca`). Sem contexto, valem as regras do Estoque.
+ * @typedef {{ locale?: string, limites?: { inteiros: number, casas: number }, comCobranca?: boolean }} ContextoDespesa
+ */
+export const COBRANCA_NESTE_DOCUMENTO = 'NESTE_DOCUMENTO';
+export const COBRANCA_FORA = 'FORA_DO_DOCUMENTO';
+export const COBRANCAS_DESPESA = Object.freeze([
+  { value: COBRANCA_NESTE_DOCUMENTO, label: 'Neste lançamento' },
+  { value: COBRANCA_FORA, label: 'À parte (só no custo)' },
+]);
+const lerValor = (/** @type {string} */ texto, /** @type {ContextoDespesa} */ c = {}) => lerNumeroLocal(texto, c.locale ?? LOCALE_DESPESA, c.limites ?? LIMITES_DESPESA);
 
 /** Número gravado ("123.4500") → texto do campo ("123,45"). @param {unknown} v */
 const paraCampo = (v) => {
@@ -68,9 +79,10 @@ export const despesasDaEntrada = (entrada) =>
 
 /**
  * Confere as despesas; os erros vêm com a chave `despesas.<i>.<campo>` (e `despesas` para a lista).
- * @param {any[]} linhas
+ * @param {any[]} linhas @param {ContextoDespesa} [c]
  */
-export const validarDespesas = (linhas) => {
+export const validarDespesas = (linhas, c = {}) => {
+  const casas = (c.limites ?? LIMITES_DESPESA).casas;
   /** @type {Record<string, string>} */
   const erros = {};
   const lista = Array.isArray(linhas) ? linhas : [];
@@ -78,8 +90,8 @@ export const validarDespesas = (linhas) => {
   lista.forEach((d, i) => {
     const p = `despesas.${i}.`;
     if (!TIPOS_DESPESA.some((t) => t.value === d.tipo)) erros[`${p}tipo`] = 'Escolha o tipo.';
-    const valor = lerValor(d.valor);
-    if (!valor.ok) erros[`${p}valor`] = valor.motivo === 'vazio' ? 'Informe o valor.' : 'Valor inválido (até 4 casas decimais).';
+    const valor = lerValor(d.valor, c);
+    if (!valor.ok) erros[`${p}valor`] = valor.motivo === 'vazio' ? 'Informe o valor.' : casas ? `Valor inválido (até ${casas} casas decimais).` : 'Valor inválido (esta moeda não tem casas decimais).';
     else if (!/[1-9]/.test(String(valor.valor))) erros[`${p}valor`] = 'O valor deve ser maior que zero.';
     if (d.tipo === 'OUTRA' && !tamanho(d.descricao)) erros[`${p}descricao`] = 'Descreva a despesa.';
     if (tamanho(d.descricao) > TAMANHO_DESCRICAO_DESPESA) erros[`${p}descricao`] = `No máximo ${TAMANHO_DESCRICAO_DESPESA} caracteres.`;
@@ -88,20 +100,21 @@ export const validarDespesas = (linhas) => {
   return erros;
 };
 
-/** As despesas no formato do corpo (já conferidas). @param {any[]} linhas */
-export const corpoDasDespesas = (linhas) =>
+/** As despesas no formato do corpo (já conferidas). @param {any[]} linhas @param {ContextoDespesa} [c] */
+export const corpoDasDespesas = (linhas, c = {}) =>
   (Array.isArray(linhas) ? linhas : []).map((d) => ({
     tipo: d.tipo,
     descricao: tamanho(d.descricao) ? String(d.descricao).trim() : null,
-    valor: /** @type {any} */ (lerValor(d.valor)).valor,
+    valor: /** @type {any} */ (lerValor(d.valor, c)).valor,
     criterio: d.criterio === 'QUANTIDADE' ? 'QUANTIDADE' : 'VALOR',
+    ...(c.comCobranca ? { cobranca: d.cobranca === COBRANCA_FORA ? COBRANCA_FORA : COBRANCA_NESTE_DOCUMENTO } : {}),
     fornecedor_id: d.fornecedor?.id ?? null,
     documento_numero: tamanho(d.documento_numero) ? String(d.documento_numero).trim() : null,
   }));
 
-/** Soma das despesas válidas (texto canônico, '' sem nenhuma). @param {any[]} linhas */
-export const totalDasDespesas = (linhas) => {
-  const valores = (Array.isArray(linhas) ? linhas : []).map((d) => lerValor(d.valor)).filter((v) => v.ok).map((v) => /** @type {any} */ (v).valor);
+/** Soma das despesas válidas (texto canônico, '' sem nenhuma). @param {any[]} linhas @param {ContextoDespesa} [c] */
+export const totalDasDespesas = (linhas, c = {}) => {
+  const valores = (Array.isArray(linhas) ? linhas : []).map((d) => lerValor(d.valor, c)).filter((v) => v.ok).map((v) => /** @type {any} */ (v).valor);
   return valores.length ? somar(valores, 4) : '';
 };
 

@@ -31,7 +31,10 @@ const IconeExcluir = iconeDaAcao("excluir");
  *   total: string,
  *   rotuloTotal: string,
  *   celular: boolean,
+ *   detalhe?: ((linha: any, indice: number) => React.ReactNode) | null,
  * }} props
+ *   `detalhe` (D-PROD-721): o detalhe da linha marcada (desconto, acréscimo, custo final), embaixo da tabela no
+ *   computador e depois dos campos da linha aberta no celular.
  */
 export default function GradeProdutosEntrada({
   prefixo,
@@ -49,6 +52,7 @@ export default function GradeProdutosEntrada({
   total,
   rotuloTotal,
   celular,
+  detalhe = null,
 }) {
   const podeRemover = linhas.length > 1;
   const focoRef = useRef(/** @type {string|null} */ (null));
@@ -105,6 +109,7 @@ export default function GradeProdutosEntrada({
                       {colunas.map((c) => (
                         <React.Fragment key={c.id}>{c.id === "codigo" ? null : celula(linha, i, c.id)}</React.Fragment>
                       ))}
+                      {detalhe ? detalhe(linha, i) : null}
                     </div>
                     <div className="b1-grade-lista__acoes">
                       <button type="button" disabled={!podeAdicionar} onClick={() => onDuplicar(i)} data-testid={`${prefixo}-linha-${i}-duplicar`}>
@@ -205,6 +210,11 @@ export default function GradeProdutosEntrada({
           </tbody>
         </table>
       </div>
+      {detalhe && linhas[selecionada] ? (
+        <div className="b1-grade__detalhe mg-b1-form-grid grid grid-cols-12 gap-x-3 gap-y-2" role="group" aria-label={`Valores do item ${selecionada + 1}`} data-testid={`${prefixo}-detalhe-marcada`}>
+          <React.Fragment key={linhas[selecionada].chave ?? selecionada}>{detalhe(linhas[selecionada], selecionada)}</React.Fragment>
+        </div>
+      ) : null}
       {listaDeFaltas}
       <div className="b1-grade__rodape" data-testid={`${prefixo}-tabela-total`}>
         <span>Itens ({linhas.length})</span>

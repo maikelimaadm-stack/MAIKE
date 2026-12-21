@@ -4444,6 +4444,12 @@ body.b1-tela .mk-sheet .b1-fr-periodo .b1-fr-periodo__in:not(#mk-a):not(#mk-b) {
   min-height: 26px;
   padding: 0 7px;
 }
+/* D-PROD-721: o detalhe de valores da linha marcada (desconto, acréscimo, custo final), entre a tabela e o rodapé. */
+.cadastro-b1 .b1-grade__detalhe {
+  padding: 8px 10px;
+  border-top: 1px solid var(--ds-linha);
+  background: var(--ds-superficie);
+}
 .cadastro-b1 .b1-grade__erros {
   margin: 0;
   padding: 6px 10px;

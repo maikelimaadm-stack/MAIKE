@@ -16,6 +16,7 @@ import { getApiErrorMessage } from '@/apis/_core/ApiError';
 import { lerErroGestao } from '@/lib/gestaoErros';
 import { arredondar, deUnidades, dividirArredondar, lerNumeroLocal, multiplicarArredondar, paraUnidades } from '@/lib/dinheiroDecimal';
 import { corpoDosLotes } from './estoqueLotesRegras.js';
+import { ajusteEmBranco, ajusteParaCampo, lerAjusteDigitado } from './ajusteDigitado.js';
 import { corpoDasDespesas, despesasDaEntrada, ratearDespesasPrevia, validarDespesas } from './estoqueDespesasRegras.js';
 import { formatarDia, formatarQtd, formatarReais } from '@/lib/estoqueConsultaRegras';
 import { mensagemRecusaRecalculo } from '@/lib/estoqueRecalculoExclusao';
@@ -205,16 +206,27 @@ export const paraCampo = (canonico) => {
   return fracao ? `${i},${fracao}` : i;
 };
 
+/** Os dois textos são o mesmo número (o campo só foi reescrito no formato do locale ao sair dele)? */
+const mesmoNumero = (/** @type {any} */ a, /** @type {any} */ b) => {
+  const x = lerNumeroLocal(String(a ?? ''), LOCALE_ENTRADA, { inteiros: 14, casas: 8 });
+  const y = lerNumeroLocal(String(b ?? ''), LOCALE_ENTRADA, { inteiros: 14, casas: 8 });
+  return x.ok && y.ok && paraUnidades(x.valor, 8) === paraUnidades(y.valor, 8);
+};
+
 /**
- * Digitou a quantidade ou o valor unitário: o total é recalculado (quantidade × unitário, 2 casas). Digitou o total:
- * o unitário é recalculado (total ÷ quantidade, 8 casas, D-PROD-552). Sem um dos dois, o outro fica como está.
+ * D-PROD-721 — a linha guarda qual valor a pessoa digitou (`origem_valor`: 'unitario' ou 'total') e só o OUTRO é
+ * recalculado: total = quantidade × unitário (2 casas); unitário = total ÷ quantidade (8 casas, D-PROD-552). Mudar a
+ * quantidade preserva o que foi digitado. Reescrever o mesmo número (sair do campo) não recalcula nada. Sem um dos
+ * dois, o outro fica como está.
  * @param {any} linha @param {'quantidade'|'custo'|'total'} campo @param {string} valor
  */
 export const comValor = (linha, campo, valor) => {
   const nova = { ...linha, [campo]: valor };
   if (nova.custo_zero) return { ...nova, custo: '', total: '' };
+  if (mesmoNumero(linha[campo], valor)) return nova;
+  if (campo !== 'quantidade') nova.origem_valor = campo === 'total' ? 'total' : 'unitario';
   const q = lerDecimal(nova.quantidade);
-  if (campo === 'total') {
+  if (nova.origem_valor === 'total') {
     const t = lerTotal(nova.total);
     if (q.ok && t.ok && !ehZeroCanonico(q.valor)) nova.custo = paraCampo(dividirArredondar(t.valor, q.valor, LIMITES_CUSTO.casas));
     return nova;
@@ -299,6 +311,7 @@ export const validarFormularioEntrada = (form, hoje) => {
   const despesas = Array.isArray(form.despesas) ? form.despesas : [];
   if (ehImplantacao(form) && despesas.length) erros.despesas = 'O saldo de implantação não tem despesas.';
   else Object.assign(erros, validarDespesas(despesas));
+  Object.assign(erros, errosDosAjustes(form));
   return { erros, ok: Object.keys(erros).length === 0 };
 };
 
@@ -402,6 +415,20 @@ export const erroDoMotivoDaEdicao = (texto) =>
   tamanho(texto) < MOTIVO_ACAO_MINIMO ? `Informe o motivo da edição (ao menos ${MOTIVO_ACAO_MINIMO} caracteres).` : null;
 
 /**
+ * D-PROD-721 — os ajustes na edição vão SEMPRE, mesmo vazios (`null` tira o que havia): a edição troca o documento
+ * inteiro e o servidor recusa a que deixa de fora um ajuste gravado (D-PROD-670). @param {any} form
+ */
+const ajustesDaEdicao = (form) => {
+  const vale = !ehImplantacao(form);
+  const corpo = montarCorpoEntrada('', form, '');
+  return {
+    itens: corpo.itens.map((/** @type {any} */ item) => ({ desconto: null, acrescimo: null, ...item })),
+    desconto_geral: vale ? (form.desconto_geral ?? null) : null,
+    acrescimo_geral: vale ? (form.acrescimo_geral ?? null) : null,
+  };
+};
+
+/**
  * D-PROD-271 — corpo do PATCH de SUBSTITUIÇÃO: o MESMO corpo da criação (`montarCorpoEntrada`: a versão nova
  * completa; opcional vazio vai `null`) + a versão lida e o motivo da edição.
  * @param {string} empresaId @param {any} form @param {{ versao: number, motivoEdicao: string }} edicao @param {string} operationId
@@ -410,6 +437,7 @@ export const montarCorpoEdicaoEntrada = (empresaId, form, edicao, operationId) =
   ...montarCorpoEntrada(empresaId, form, operationId),
   // D-PROD-580: na edição a lista vai sempre (vazia tira as despesas que havia).
   despesas: ehImplantacao(form) ? [] : corpoDasDespesas(form.despesas),
+  ...ajustesDaEdicao(form),
   versao: edicao.versao,
   motivo_edicao: String(edicao.motivoEdicao ?? '').trim(),
 });
@@ -684,6 +712,12 @@ const INVALIDA = /** @type {Record<string, string>} */ ({
   despesa_zero: 'O valor da despesa deve ser maior que zero.',
   tipo_despesa: 'Escolha o tipo da despesa.',
   criterio: 'Escolha como a despesa é rateada.',
+  // D-PROD-721: desconto e acréscimo.
+  ajuste_em_custo_zero: 'A linha "Sem custo" não tem desconto nem acréscimo.',
+  implantacao_sem_ajustes: 'O saldo de implantação não tem desconto nem acréscimo.',
+  ajuste_geral_sem_linha: 'O desconto e o acréscimo gerais precisam de ao menos um produto com custo.',
+  liquido_nao_positivo: 'O desconto deixa um produto com valor zero ou negativo: diminua o desconto.',
+  ajustes_ausentes_na_edicao: 'A entrada tem desconto, acréscimo ou despesa que esta tela não carregou. Feche e abra de novo.',
   quantidade_de_despesas: 'No máximo 20 despesas por entrada.',
 });
 
@@ -809,14 +843,24 @@ export const LIMITES_AJUSTE_PERCENTUAL = Object.freeze({ inteiros: 3, casas: 6 }
  * @param {string} tipo VALOR | PERCENTUAL @param {string} texto
  */
 export const lerAjuste = (tipo, texto) => {
-  const percentual = tipo === TIPO_AJUSTE_PERCENTUAL;
-  const r = lerNumeroLocal(texto, LOCALE_ENTRADA, percentual ? LIMITES_AJUSTE_PERCENTUAL : LIMITES_AJUSTE_VALOR);
-  if (!r.ok) return r.motivo === 'vazio' ? null : { erro: percentual ? 'Percentual inválido (até 6 casas decimais).' : 'Valor inválido (até 4 casas decimais).' };
-  const v = /** @type {string} */ (r.valor);
-  if (!/[1-9]/.test(v)) return null;
-  if (percentual && paraUnidades(v, 6) > 100000000n) return { erro: 'O percentual vai de 0 a 100.' };
-  return percentual ? { tipo: TIPO_AJUSTE_PERCENTUAL, percentual: v } : { tipo: TIPO_AJUSTE_VALOR, valor: v };
+  const { ajuste, erro } = lerAjusteDigitado({ tipo, texto }, LOCALE_ENTRADA, LIMITES_AJUSTE_VALOR);
+  return erro ? { erro } : ajuste;
 };
+
+/**
+ * D-PROD-721 — o que o campo mostra de um ajuste (da linha ou do cabeçalho): o que está sendo digitado ou, sem nada
+ * digitado ainda, o gravado. @param {any} dono a linha ou o formulário @param {string} campo
+ */
+export const ajusteDoCampo = (dono, campo) =>
+  dono?.[`${campo}_digitado`] ?? (dono?.[campo] ? ajusteParaCampo(dono[campo], LOCALE_ENTRADA, { casasMin: 2, casas: LIMITES_AJUSTE_VALOR.casas }) : ajusteEmBranco());
+
+/**
+ * D-PROD-721 — digitou um ajuste: guarda o texto (`<campo>_digitado`) e, já lido, o formato do corpo (`<campo>`; nulo
+ * se vazio ou inválido, e aí a conferência aponta o campo). @param {any} dono @param {string} campo @param {{ tipo: string, texto: string }} digitado
+ */
+export const comAjuste = (dono, campo, digitado) => ({
+  ...dono, [`${campo}_digitado`]: digitado, [campo]: lerAjusteDigitado(digitado, LOCALE_ENTRADA, LIMITES_AJUSTE_VALOR).ajuste,
+});
 
 /** Divisão HALF_UP em BigInt (não negativos). @param {bigint} n @param {bigint} d */
 const divHalfUp = (n, d) => {
@@ -944,4 +988,57 @@ export const previaCustosEntrada = (entrada) => {
     },
     erros: ajustes.erros,
   };
+};
+
+// ─── a prévia do formulário (D-PROD-721) ───────────────────────────────────
+
+/**
+ * D-PROD-721 — a prévia dos custos do que está na tela (`previaCustosEntrada`), ou `null` enquanto algum produto não
+ * tem quantidade e valor. As despesas ainda incompletas ficam de fora. @param {any} form
+ */
+export const previaDoFormulario = (form) => {
+  const itens = Array.isArray(form?.itens) ? form.itens : [];
+  if (!itens.length) return null;
+  const linhas = [];
+  for (const l of itens) {
+    const total = totalGravadoDaLinha(l);
+    const q = lerDecimal(l.quantidade ?? '');
+    if (total == null || !q.ok) return null;
+    linhas.push({
+      valor_total: total, quantidade_estoque: emUnidadeDeEstoque(l.produto, l.unidade, q.valor) ?? q.valor, custo_zero: Boolean(l.custo_zero),
+      desconto: l.custo_zero ? null : l.desconto, acrescimo: l.custo_zero ? null : l.acrescimo,
+    });
+  }
+  const vale = !ehImplantacao(form);
+  const despesas = (vale && Array.isArray(form.despesas) ? form.despesas : []).filter((/** @type {any} */ d) => !Object.keys(validarDespesas([d])).some((k) => k.endsWith('.valor')));
+  return previaCustosEntrada({
+    linhas, desconto_geral: vale ? form.desconto_geral : null, acrescimo_geral: vale ? form.acrescimo_geral : null, despesas: corpoDasDespesas(despesas),
+  });
+};
+
+/** O que os descontos e acréscimos do formulário têm de errado, por campo. @param {any} form */
+const errosDosAjustes = (form) => {
+  /** @type {Record<string, string>} */
+  const erros = {};
+  if (ehImplantacao(form)) return erros;
+  const conferir = (/** @type {any} */ dono, /** @type {string} */ campo, /** @type {string} */ chave) => {
+    const { erro } = lerAjusteDigitado(dono?.[`${campo}_digitado`], LOCALE_ENTRADA, LIMITES_AJUSTE_VALOR);
+    if (erro) erros[chave] = erro;
+  };
+  for (const campo of ['desconto_geral', 'acrescimo_geral']) conferir(form, campo, campo);
+  (Array.isArray(form.itens) ? form.itens : []).forEach((/** @type {any} */ l, /** @type {number} */ i) => {
+    if (l.custo_zero) return;
+    for (const campo of ['desconto', 'acrescimo']) conferir(l, campo, `itens.${i}.${campo}`);
+  });
+  if (Object.keys(erros).length) return erros;
+  for (const e of previaDoFormulario(form)?.erros ?? []) {
+    if (e.reason === 'liquido_nao_positivo') {
+      // Quem zerou a linha: o desconto dela ou, sem ele, o desconto geral.
+      const daLinha = Boolean(form.itens[/** @type {number} */ (e.indice)]?.desconto);
+      erros[daLinha ? `itens.${e.indice}.desconto` : 'desconto_geral'] = 'O desconto deixa o produto com valor zero ou negativo.';
+    } else if (e.reason === 'ajuste_geral_sem_linha') {
+      erros[form.desconto_geral ? 'desconto_geral' : 'acrescimo_geral'] = 'Só com ao menos um produto com custo.';
+    }
+  }
+  return erros;
 };
