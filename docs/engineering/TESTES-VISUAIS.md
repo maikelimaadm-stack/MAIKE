@@ -4,7 +4,7 @@ Toda PR que mexe em tela, componente ou CSS compara as telas com as imagens de `
 
 ## O que é comparado
 
-- **Telas** (`tests/visual/telas.spec.mjs`): uma de cada tipo: entrada, Início, Mapa, lista (produtos), formulário (lançamento) e configurações. São poucas de propósito: quem protege as peças são os componentes.
+- **Telas** (`tests/visual/telas.spec.mjs`): uma de cada tipo: entrada, Início, Mapa, lista (produtos), formulário (lançamento), compra com produtos nas duas portas (entrada do Estoque e Financeiro) e configurações. São poucas de propósito: quem protege as peças são os componentes.
 - **Componentes** (`tests/visual/componentes.spec.mjs`): cada quadro do Design Lab, mais o campo com erro, a janela, o menu e o menu da conta abertos.
 - **Tamanhos e temas** (`playwright.config.mjs`): celular 390×844 e computador 1366×768, no claro e no escuro; tablet 820×1180 no claro, só telas.
 - As telas também não podem ter rolagem lateral nem erro de JavaScript.
