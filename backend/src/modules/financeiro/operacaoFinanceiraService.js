@@ -68,6 +68,7 @@ import {
   ESCOPO_PADRAO, consolidarRateio, diaValido, estoqueNoCadastro, normalizarDocumento, percentualDe, planejarOperacao, resumoDeValores, simularEfeitosEstoque, tipoNaturezaDa,
 } from './operacaoFinanceiraPlano.js';
 import { TIPO_PERCENTUAL, TIPO_VALOR } from './valoresAquisicao.js';
+import { MOTIVO_AJUSTES_AUSENTES, ajusteAusenteNaEdicao, mensagemAjusteAusente } from './travaAjustesEdicao.js';
 
 export { planejarOperacao } from './operacaoFinanceiraPlano.js';
 
@@ -1195,6 +1196,38 @@ export const listar = async (contexto, query = {}) => {
   });
 };
 
+// ─── D-PROD-670: trava dos ajustes na edição ────────────────────────────────
+/**
+ * D-PROD-670 — PUT e retificação são substituição completa: o corpo que não traz um campo da etapa 03 (D-PROD-672)
+ * que o documento GRAVADO tem com valor (percentual do documento, despesas, desconto/acréscimo da linha) é recusado
+ * (422 `OPERACAO_VALORES_INVALIDOS`, reason `ajustes_ausentes_na_edicao`, `field` e, na linha, `colecao`/`indice`),
+ * antes de qualquer escrita. A chave explícita (null ou [] para tirar) passa; documento sem esses campos: nada muda.
+ * Linhas por ordem (a gravada de `ordem` k ↔ `itens[k-1]` do corpo), como a retificação casa as mercadorias.
+ * @param {any} tx @param {string} cli @param {string} empresaId @param {any} op  cabeçalho gravado (sob trava)
+ * @param {Record<string, any>} documento  o corpo cru (sem `versao`/`operation_id`)
+ */
+const exigirAjustesNaEdicao = async (tx, cli, empresaId, op, documento) => {
+  const campos = [];
+  if (op.desconto_tipo === TIPO_PERCENTUAL && op.desconto_percentual !== null && op.desconto_percentual !== undefined) campos.push('desconto_percentual');
+  if (op.acrescimo_tipo === TIPO_PERCENTUAL && op.acrescimo_percentual !== null && op.acrescimo_percentual !== undefined) campos.push('acrescimo_percentual');
+  const despesas = await tx.operacaoFinanceiraDespesa.count({ where: { cliente_id: cli, empresa_id: empresaId, operacao_id: op.id } });
+  if (despesas > 0) campos.push('despesas');
+  const itens = await tx.operacaoFinanceiraItem.findMany({
+    where: { cliente_id: cli, operacao_id: op.id }, orderBy: { ordem: 'asc' },
+    select: { desconto_tipo: true, desconto_informado: true, acrescimo_tipo: true, acrescimo_informado: true },
+  });
+  const comValor = (tipo, informado) => Boolean(tipo) && informado !== null && informado !== undefined;
+  const linhas = itens.map((i) => [
+    ...(comValor(i.desconto_tipo, i.desconto_informado) ? ['desconto'] : []),
+    ...(comValor(i.acrescimo_tipo, i.acrescimo_informado) ? ['acrescimo'] : []),
+  ]);
+  const falta = ajusteAusenteNaEdicao({ documento: campos, linhas }, documento);
+  if (!falta) return;
+  throw new AppError('OPERACAO_VALORES_INVALIDOS', `${mensagemAjusteAusente(falta)}; nada foi gravado`, {
+    details: { field: falta.field, reason: MOTIVO_AJUSTES_AUSENTES, ...(falta.indice === undefined ? {} : { colecao: 'itens', indice: falta.indice }) },
+  });
+};
+
 // ─── rascunho: criar / substituir / descartar ───────────────────────────────
 /**
  * D-PROD-158 (duplicar): o lançamento de origem da cópia tem de ser do MESMO
@@ -1297,6 +1330,7 @@ export const substituirRascunho = async (contexto, id, corpo) => {
     const atual = await travarCabecalho(tx, cli, empresaId, id, 'UPDATE');
     if (atual.status !== 'RASCUNHO') throw statusInvalido(atual.status, 'RASCUNHO');
     if (atual.versao !== versao) throw versaoConflito(atual.versao, versao);
+    await exigirAjustesNaEdicao(tx, cli, empresaId, atual, documento); // D-PROD-670
     const perfil = await lerPerfil(tx, cli, empresaId);
     const casas = atual.moeda_casas;
     const doc = normalizarDocumento({ ...documento, empresa_id: empresaId }, casas);
@@ -2753,6 +2787,7 @@ export const retificar = async (contexto, id, corpo) => {
           const op = await travarCabecalho(tx, cli, empresaId, id, 'UPDATE');
           await exigirVigente(tx, cli, empresaId, op, retificacaoBloqueada);
           if (op.versao !== versao) throw versaoConflito(op.versao, versao);
+          await exigirAjustesNaEdicao(tx, cli, empresaId, op, documento); // D-PROD-670
           const perfil = await lerPerfil(tx, cli, empresaId);
           if (perfil.moeda !== op.moeda) {
             throw retificacaoBloqueada([motivoDe('moeda_mudou', `a moeda do perfil da empresa (${perfil.moeda}) não é a do lançamento (${op.moeda})`)], {

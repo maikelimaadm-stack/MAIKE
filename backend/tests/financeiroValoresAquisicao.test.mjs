@@ -210,7 +210,8 @@ describe('V3 — validações e PUT', () => {
     }));
     assert.deepEqual([put.valor_total, put.valor_acrescimo, put.itens[0].valor_despesas_externas, put.itens[0].custo_total, put.despesas.map((x) => x.tipo)], ['1000.00', '0.00', '30.00', '1030.00', ['DESCARGA']]);
     assert.equal(await p.operacaoFinanceiraDespesa.count({ where: { cliente_id: s.c, operacao_id: d.id } }), 1);
-    const sem = await A.ok(A.req('PUT', `/operacoes-financeiras/${d.id}`, s.token, { ...base(undefined, '1000.00'), versao: put.versao }));
+    // D-PROD-670: tirar as despesas é mandar [] (sem a chave o PUT é recusado; ver travaAjustesEdicao.test.mjs)
+    const sem = await A.ok(A.req('PUT', `/operacoes-financeiras/${d.id}`, s.token, { ...base([], '1000.00'), versao: put.versao }));
     assert.deepEqual([sem.despesas, sem.itens[0].custo_total, sem.valor_despesas_externas], [[], '1000.00', '0.00']);
     assert.equal(await p.operacaoFinanceiraDespesa.count({ where: { cliente_id: s.c, operacao_id: d.id } }), 0);
     // descartar apaga as despesas junto

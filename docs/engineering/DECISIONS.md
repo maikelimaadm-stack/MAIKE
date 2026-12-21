@@ -16218,4 +16218,16 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o merge; as colunas novas e a tabela ficam vazias e são ignoradas pelo código antigo.
 - **Testes:** `financeiroValoresAquisicao`, `estoqueEntradaAjustes`, `gestaoP3*`, smoke completo (7192), deploy (`premerge-migrate` 338, preflight, migrations), testes de lista de migrations, `typecheck:backend`.
 
+## D-PROD-670 — Estoque × Financeiro: edição não apaga desconto, acréscimo ou despesa em silêncio
+
+**Data:** 2026-12-21 · **Tipo:** configuração (servidor e servidor de testes da tela), sem migração e sem visual · **Base:** D-PROD-672
+
+**Numeração:** faixa reservada desta frente (D-PROD-670 a D-PROD-679); o marcador da `main` não muda.
+
+- **Contexto:** a etapa 03 (D-PROD-672) gravou desconto/acréscimo por linha, percentual geral e despesas; a tela atual ainda não conhece esses campos e o PUT é substituição completa, então editar pela tela apagaria os ajustes sem aviso.
+- **Decisão:** PUT e retificação do lançamento, e a substituição da entrada do Estoque, recusam com 422 (`OPERACAO_VALORES_INVALIDOS` / `ENTRADA_ESTOQUE_INVALIDA`, motivo `ajustes_ausentes_na_edicao`, com `field` e, na linha, `details.indice`) o corpo que deixa de fora um campo que o documento gravado tem com valor. Mandar a chave explícita (`null` ou `[]`) tira o ajuste. Documento sem os campos novos: igual a antes. Nada é gravado na recusa.
+- **Para a tela (etapa 04):** mandar sempre as chaves dos campos novos, nem que seja `null`/`[]`.
+- **Reversão:** reverter o commit.
+- **Testes:** `travaAjustesEdicao` (novo), smoke `gestaoLancamentosTravaAjustes` (novo), `financeiroValoresAquisicao`, `estoqueEntradaAjustes`, `gestaoP3*`, `estoqueEntradas*`.
+
 <!-- Próxima decisão: D-PROD-657 -->
