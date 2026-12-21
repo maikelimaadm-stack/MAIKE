@@ -54,6 +54,7 @@ import { BASEMAP_IDS, CENTRO_PADRAO } from "@/lib/maplibre/basemap.js";
 import { createEditorMap } from "@/lib/maplibre/lifecycle.js";
 import { useMapLibrePronta } from "@/lib/maplibre/carregarMapLibre.js";
 import { EVENTO_SERVIDOR_DE_VOLTA } from "@/lib/app/servidorDeVolta";
+import { localizacaoDisponivel, localizacaoNativa } from "@/lib/nativo/localizacaoNativa.js";
 import { useVoltar } from "@/lib/app/botaoVoltar";
 import { useLocalizacaoNoMapa } from "@/components/mapa/useLocalizacaoNoMapa";
 import { boundsDasAreas, lerVisaoSalva } from "@/lib/maplibre/mapaGeralRender.js";
@@ -1193,13 +1194,13 @@ export default function MapaGeral({ ativo = true } = {}) {
   const [buscandoPosicaoTarefa, setBuscandoPosicaoTarefa] = useState(false);
   const novaTarefaAqui = useCallback(() => {
     if (!podeUsarTarefasMapa || buscandoPosicaoTarefa) return;
-    const geo = typeof navigator !== 'undefined' ? navigator.geolocation : null;
-    if (!geo?.getCurrentPosition) {
+    // No app, a posição vem do plugin (permissão do sistema "MAK Gestão"); na web, do adaptador delega ao navegador.
+    if (!localizacaoDisponivel()) {
       abrirLancamentoTarefa(null);
       return;
     }
     setBuscandoPosicaoTarefa(true);
-    geo.getCurrentPosition(
+    localizacaoNativa.getCurrentPosition(
       (posicao) => {
         setBuscandoPosicaoTarefa(false);
         abrirLancamentoTarefa({ lat: posicao.coords.latitude, lng: posicao.coords.longitude });
@@ -1603,7 +1604,7 @@ export default function MapaGeral({ ativo = true } = {}) {
     return true;
   }, [areas, mapaGoogle, mapaGoogleWeb]);
   const handleLocate = useCallback(() => {
-    if (!podeLocalizarRef.current || !navigator.geolocation) return;
+    if (!podeLocalizarRef.current || !localizacaoDisponivel()) return;
     if (celularRef.current) {
       const acao = acaoDoToqueNoCentralizar({ centradoEm: centradoEmMimRef.current, centroAtual: mapaDoEditorRef.current?.centro?.() ?? null });
       if (acao === 'visao-geral' && mostrarFazendaInteira()) {

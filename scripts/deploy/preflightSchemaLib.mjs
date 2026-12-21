@@ -259,6 +259,23 @@ export const COLUNAS_EXIGIDAS = Object.freeze([
   // `/assistente/memoria` e a pergunta ao assistente respondem 500.
   ['DocumentoConhecimento', 'versao'],
   ['MemoriaAssistente', 'usuario_id'],
+  // D-PROD-608 (máquinas do serviço): sem a migration `20261229100000_maquinas_do_servico`, o código não responde 500 (pergunta
+  // pela tabela "MaquinaServico" com `to_regclass`), mas `/processos-area/maquinas-servico`, `/processos-area/diario-maquina`,
+  // `/processos-area/servicos-concluidos` e o operador no lançamento respondem 422 `maquinas_servico_indisponivel`.
+  ['MaquinaServico', 'ativo'],
+  ['DiarioMaquina', 'operation_id'],
+  ['DiarioMaquinaProduto', 'movimentacao_estoque_id'],
+  ['ServicoConcluido', 'servico_id'],
+  ['ApontamentoAtividade', 'operador_id'],
+  ['ApontamentoAtividadeMaquina', 'servico_tipo_id'],
+  // D-PROD-623 (conversa do MAK IA no servidor): sem a migration `20261230100000_mak_conversa`, o código não responde 500
+  // (pergunta pela tabela "ConversaAssistente" com `to_regclass`): a pergunta ao assistente só não guarda nem carrega a
+  // conversa, `GET /assistente/conversa` devolve a lista vazia e `DELETE /assistente/conversa` responde ok.
+  ['ConversaAssistente', 'mensagens'],
+  // D-PROD-627 (vigência dos POPs do MAK IA): o código lê "situacao" e a validade em DocumentoConhecimento; sem a migration
+  // `20261231100000_mak_pops_vigencia`, a lista, a busca e a leitura da base de conhecimento respondem 500. A migration
+  // vai à produção ANTES do merge.
+  ['DocumentoConhecimento', 'situacao'],
 ]);
 
 /**

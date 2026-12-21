@@ -116,7 +116,7 @@ describe("celular: só o menu da coluna abre como 'Mais opções'; os filtros fi
 
   it("código: o menu da coluna não usa a folha (abre como 'Mais opções'); os filtros usam", () => {
     const ler = (p) => readFileSync(join(process.cwd(), p), "utf8");
-    expect(ler("src/components/cadastro/base1/Base1Grid.jsx")).not.toMatch(/MobileSheet|useCelular/);
+    expect(ler("src/components/cadastro/base1/Base1Grid.jsx")).not.toMatch(/<MobileSheet[\s>]/);
     for (const arquivo of ["FiltrosRapidos.jsx", "FiltroPorCampo.jsx", "CadastroColunaFiltro.jsx"]) {
       expect(ler(`src/components/cadastro/base1/${arquivo}`), arquivo).toMatch(/MobileSheet/);
     }

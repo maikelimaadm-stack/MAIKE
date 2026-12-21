@@ -10,6 +10,8 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup, act } from "@testing-library/react";
 
 let celular = false;
+// O "Operador responsável" já vem com quem está lançando (a sessão).
+vi.mock("@/lib/AuthContext", async (orig) => ({ ...(await orig()), useAuth: () => ({ user: { id: "u-1", nome: "Ana Lima" } }) }));
 vi.mock("@/components/common/MobileSheet", async (importOriginal) => ({
   ...(await importOriginal()),
   useCelular: () => celular,

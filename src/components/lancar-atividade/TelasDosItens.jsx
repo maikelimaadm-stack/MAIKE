@@ -2,8 +2,7 @@ import React, { useEffect, useMemo } from "react";
 import ToggleSwitch from "@/components/common/ToggleSwitch";
 import { useCelular } from "@/components/common/MobileSheet";
 import { ICONE_DO_STATUS } from "@/lib/icones/iconesDoSistema";
-import { B1Conteudo, B1TituloInterno } from "@/components/cadastro/base1/B1Linha";
-import { B1Linha, B1LinhaAcao, B1LinhaTexto, B1LinhaValor, B1LinhasGrupo } from "@/components/cadastro/base1/B1Linhas";
+import { B1Linha, B1LinhaAcao, B1LinhaTexto } from "@/components/cadastro/base1/B1Linhas";
 import { LancLoteAdicionar, LancLoteAviso } from "@/components/lotes/LancamentoLoteUi";
 import { Cartao, Escolhas, LinhaItem, Nota, Resumo } from "@/components/lotes/LancLotePadrao";
 import { parseDecimalPtBR } from "@/domain/numeroPtBR";
@@ -37,20 +36,22 @@ import {
  * da máquina, do implemento e da pessoa é um campo que abre a lista (com pesquisa). O ✓ do cabeçalho adiciona (ou
  * salva) o item; "Adicionar e incluir outro" grava e abre a tela vazia; "Tirar do lançamento" fica dentro da tela.
  *
- * MODELO BASE1 DO CELULAR (D-PROD-593): no celular as telas desenham só com as peças do modelo — cartões, linhas de
- * escolha (`CampoEscolha`), de digitar (`CampoNumero`), de leitura, de chave e de ação (incluir outro, tirar). No
- * computador e no tablet, o desenho de sempre.
+ * As peças pequenas daqui (campo de número, total travado, linha de chave, botão de texto, dado e serviço) desenham
+ * no celular com as linhas do modelo Base1 e, no computador e no tablet, com o desenho de sempre. A coluna das telas,
+ * a conta "= X no estoque", a barra do saldo e os lotes são os mesmos nos dois.
  */
 
 // R17: os ícones vêm da biblioteca única.
 const Lock = ICONE_DO_STATUS.travado.web;
 
-/** Campo de digitar número no mesmo campo cinza. @param {{ rotulo: string, valor: string, onMudar: (v: string) => void, placeholder?: string, erro?: boolean, testId?: string, obrigatorio?: boolean }} props */
+/**
+ * Campo de digitar número no mesmo campo cinza. No celular é a linha de digitar do modelo.
+ * @param {{ rotulo: React.ReactNode, valor: string, onMudar: (v: string) => void, placeholder?: string, erro?: boolean, testId?: string, obrigatorio?: boolean }} props
+ */
 export function CampoNumero({ rotulo, valor, onMudar, placeholder = "", erro = false, testId, obrigatorio = false }) {
   const id = React.useId();
   const celular = useCelular();
-  // No celular é a linha de digitar do modelo: o vazio é o do modelo ("0,00") e a unidade do nome vai para o lado do valor.
-  if (celular) return <B1LinhaTexto rotulo={rotulo} obrigatorio={obrigatorio} valor={valor} onMudar={(v) => onMudar(soDecimal(v))} erro={erro} modo="decimal" testId={testId} />;
+  if (celular) return <B1LinhaTexto rotulo={rotulo} obrigatorio={obrigatorio} valor={valor} onMudar={(v) => onMudar(soDecimal(v))} placeholder={placeholder} erro={erro} modo="decimal" testId={testId} />;
   return (
     <label htmlFor={id} className={`mk-mv__campo mk-ati__entrada${erro ? " mk-ati__campo--erro" : ""}`}>
       <span className="mk-mv__rotulo">{rotulo}{obrigatorio ? <> <span className="req">*</span></> : null}</span>
@@ -60,13 +61,12 @@ export function CampoNumero({ rotulo, valor, onMudar, placeholder = "", erro = f
 }
 
 /**
- * O total travado ao lado de um campo: "de 🔒 20 ha". No celular é a linha só de leitura do modelo, embaixo do campo
- * ("Área do pasto · 20 ha").
+ * O total travado ao lado de um campo: "de 🔒 20 ha". No celular é a linha travada do modelo ("Área do pasto · 20 ha").
  * @param {{ texto: string, rotulo: string }} props
  */
 export function TotalTravado({ texto, rotulo }) {
   const celular = useCelular();
-  if (celular) return <B1LinhaValor rotulo={rotulo} valor={texto} />;
+  if (celular) return <B1Linha rotulo={rotulo} valor={texto} travado />;
   return (
     <>
       <span className="mk-mv__de">de</span>
@@ -76,68 +76,86 @@ export function TotalTravado({ texto, rotulo }) {
 }
 
 /**
- * A linha com a chave liga/desliga e a explicação embaixo do nome ("Terminou a etapa", "Confirmo o uso"). No celular é
- * a linha de chave do modelo; no computador, o desenho de sempre.
- * @param {{ nome: React.ReactNode, nota: React.ReactNode, ligada: boolean, onMudar: (v: boolean) => void, ariaLabel: string, testId?: string }} props
+ * A linha com a chave liga/desliga (em `children`) e a explicação embaixo do nome ("Terminou a etapa", "Confirmo o
+ * uso"). No celular é a linha de chave do modelo.
+ * @param {{ nome: React.ReactNode, nota?: React.ReactNode, testId?: string, children: React.ReactNode }} props
  */
-export function LinhaDaChave({ nome, nota, ligada, onMudar, ariaLabel, testId = undefined }) {
+export function LinhaDaChave({ nome, nota = null, testId = undefined, children }) {
   const celular = useCelular();
-  const chave = <ToggleSwitch checked={ligada} onChange={(v) => onMudar(Boolean(v))} ariaLabel={ariaLabel} />;
-  if (celular) return <B1Linha rotulo={nome} detalhe={nota} tipo="chave" testId={testId}>{chave}</B1Linha>;
+  if (celular) return <B1Linha rotulo={nome} detalhe={nota} tipo="chave" testId={testId}>{children}</B1Linha>;
   return (
     <div className="mk-ati__chave" data-testid={testId}>
       <span className="mk-ati__chave-txt">
         <span className="mk-ati__chave-nome">{nome}</span>
-        <span className="mk-ati__chave-nota">{nota}</span>
+        {nota ? <span className="mk-ati__chave-nota">{nota}</span> : null}
       </span>
-      {chave}
+      {children}
     </div>
   );
 }
 
 /**
- * Ação de texto ("Usar o que falta", "Escolher lote", "Tentar de novo"). `noTitulo`: fica à direita do título do
- * cartão ("Repetir último"). No celular, dentro do cartão é a linha de ação do modelo (sem o "+") e no título é a
- * ação de texto do título; no computador, o link de sempre.
- * @param {{ rotulo: React.ReactNode, onClick: () => void, noTitulo?: boolean, testId?: string }} props
+ * Botão de texto ("Usar o que falta", "Escolher lote", "Tirar do lançamento"). No celular é a linha de ação do modelo
+ * (`tom` acento ou erro; o "+" só com `comMais`); no computador, o botão com a classe dele.
+ * @param {{ children: React.ReactNode, onClick: () => void, classeNoComputador?: string, tom?: "acento"|"erro", comMais?: boolean,
+ *   disabled?: boolean, testId?: string, [k: string]: any }} props
  */
-export function AcaoDeTexto({ rotulo, onClick, noTitulo = false, testId = undefined }) {
+export function BotaoDeTexto({ children, onClick, classeNoComputador = undefined, tom = "acento", comMais = false, disabled = false, testId = undefined, ...resto }) {
   const celular = useCelular();
-  if (celular && noTitulo) return <button type="button" className="b1l-secao__acao" onClick={onClick} data-testid={testId}>{rotulo}</button>;
-  if (celular) return <B1LinhaAcao rotulo={rotulo} aoTocar={onClick} semIcone testId={testId} />;
-  return <button type="button" className="mk-ati__link" onClick={onClick} data-testid={testId}>{rotulo}</button>;
+  if (celular) return <B1LinhaAcao rotulo={children} aoTocar={onClick} tom={tom} semIcone={!comMais} desabilitado={disabled} testId={testId} />;
+  return <button type="button" className={classeNoComputador} onClick={onClick} disabled={disabled} data-testid={testId} {...resto}>{children}</button>;
 }
 
 /**
- * O corpo da tela do item. No celular não desenha nada (o lugar da linha cuida da tela); no computador, a coluna de
- * sempre.
- * @param {{ testId: string, children: React.ReactNode }} props
+ * O invólucro que só existe no computador (a fileira "Área feita de 20 ha"). No celular as linhas ficam soltas no
+ * cartão, ou dentro de `noCelular` quando vier.
+ * @param {{ className: string, noCelular?: string, children: React.ReactNode, [k: string]: any }} props
  */
-function CorpoDoItem({ testId, children }) {
+export function Embrulho({ className, noCelular = "", children, ...resto }) {
   const celular = useCelular();
-  return <div className={celular ? undefined : "mk-ati__corpo"} data-testid={testId}>{children}</div>;
+  if (celular) return noCelular ? <div className={noCelular}>{children}</div> : <>{children}</>;
+  return <div className={className} {...resto}>{children}</div>;
+}
+
+/**
+ * Um dado só de leitura ("Pasto · PASTO 1 · 20 ha"). No celular é a linha cinza do modelo.
+ * @param {{ rotulo: React.ReactNode, valor?: React.ReactNode, children?: React.ReactNode, testId?: string, classeNoComputador?: string }} props
+ */
+export function Dado({ rotulo, valor = undefined, children = undefined, testId = undefined, classeNoComputador = "mk-atp__dado" }) {
+  const celular = useCelular();
+  const texto = children ?? valor ?? "—";
+  const mostrado = texto === "" ? "—" : texto;
+  if (celular) return <B1Linha rotulo={rotulo} valor={mostrado} cinza testId={testId} />;
+  return (
+    <div className={classeNoComputador} data-testid={testId}>
+      <span>{rotulo}</span>
+      <strong>{mostrado}</strong>
+    </div>
+  );
+}
+
+/**
+ * O serviço do lançamento (nome e, embaixo, a fase ou o tipo). No celular é a linha de item do modelo.
+ * @param {{ nome: React.ReactNode, sub?: React.ReactNode, testId?: string }} props
+ */
+export function LinhaDoServico({ nome, sub = null, testId = undefined }) {
+  const celular = useCelular();
+  if (celular) return <B1Linha rotulo={nome} detalhe={sub} tipo="item" testId={testId} />;
+  return (
+    <div className="mk-ati__servico" data-testid={testId}>
+      <span className="mk-ati__servico-nome">{nome}</span>
+      {sub ? <span className="mk-ati__servico-sub">{sub}</span> : null}
+    </div>
+  );
 }
 
 /**
  * O fim de toda tela de item: "Adicionar e incluir outro …" (só ao adicionar) ou "Tirar do lançamento" (ao editar).
- * No celular, a linha de ação do modelo no cartão dela (verde para incluir, vermelha para tirar).
  * @param {{ adicionando: boolean, nome: string, onIncluirOutro: () => void, onTirar: () => void, testId: string }} props
  */
 function FimDoItem({ adicionando, nome, onIncluirOutro, onTirar, testId }) {
-  const celular = useCelular();
-  if (celular) {
-    return (
-      <B1LinhasGrupo>
-        {adicionando ? (
-          <B1LinhaAcao rotulo={`Adicionar e incluir ${nome}`} aoTocar={onIncluirOutro} testId={`${testId}-incluir-outro`} />
-        ) : (
-          <B1LinhaAcao rotulo="Tirar do lançamento" aoTocar={onTirar} tom="erro" semIcone testId={`${testId}-tirar`} />
-        )}
-      </B1LinhasGrupo>
-    );
-  }
   if (adicionando) return <LancLoteAdicionar onClick={onIncluirOutro} testId={`${testId}-incluir-outro`}>{`Adicionar e incluir ${nome}`}</LancLoteAdicionar>;
-  return <button type="button" className="mk-ati__tirar" onClick={onTirar} data-testid={`${testId}-tirar`}>Tirar do lançamento</button>;
+  return <BotaoDeTexto classeNoComputador="mk-ati__tirar" tom="erro" onClick={onTirar} testId={`${testId}-tirar`}>Tirar do lançamento</BotaoDeTexto>;
 }
 
 /** A nota verde depois de "incluir outro": "UREIA adicionado · 2 no lançamento". @param {{ texto: string|null }} props */
@@ -184,7 +202,6 @@ export function TelaProduto({ rascunho, mudar, erros, produtos, depositos, fazen
   const dose = Number(rascunho.dose) > 0 ? Number(rascunho.dose) : null;
   const notaDose = contaDaDose({ ...rascunho, unidade }, produto, ha);
   const temLote = Boolean(produto?.controla_lote) && Boolean(rascunho.local_estoque_id);
-  const celular = useCelular();
 
   const opcoesProduto = produtos.map((p) => ({
     id: String(p.id),
@@ -198,7 +215,7 @@ export function TelaProduto({ rascunho, mudar, erros, produtos, depositos, fazen
   };
 
   return (
-    <CorpoDoItem testId="atividade-tela-produto">
+    <div className="mk-ati__corpo" data-testid="atividade-tela-produto">
       <AvisoAdicionado texto={avisoAdicionado} />
       <Cartao titulo="Produto">
         <CampoEscolha rotulo="Produto" obrigatorio valor={String(rascunho.produto_id || "")} opcoes={opcoesProduto} onEscolher={escolherProduto} vazio="Escolher o produto" erro={erros.includes("produto")} testId="atividade-produto" dica="Pesquisar produto…" textoVazio="Nenhum produto ativo" />
@@ -240,14 +257,13 @@ export function TelaProduto({ rascunho, mudar, erros, produtos, depositos, fazen
           </Nota>
         ) : null}
         {produto && unidade !== estoque && est !== null ? (
-          celular ? <Nota testId="atividade-em-estoque">= {numeroBr(est)} {un} no estoque</Nota> : <p className="mk-ati__conta" data-testid="atividade-em-estoque">= {numeroBr(est)} {un} no estoque</p>
+          <p className="mk-ati__conta" data-testid="atividade-em-estoque">= {numeroBr(est)} {un} no estoque</p>
         ) : null}
         {barra ? (
-          // No celular a barra é um bloco de conteúdo do cartão (só ganha o recuo do modelo).
-          <B1Conteudo classeNoComputador="mk-ati__saldo" className={celular ? "mk-ati__saldo" : ""} data-testid="atividade-saldo">
+          <div className="mk-ati__saldo" data-testid="atividade-saldo">
             <div className={`mk-ati__barra is-${barra.tom}`} aria-hidden="true"><span style={{ width: `${barra.pct}%` }} /></div>
             <span className={`mk-ati__saldo-txt is-${barra.tom}`}>{barra.texto}</span>
-          </B1Conteudo>
+          </div>
         ) : null}
       </Cartao>
       {temLote ? (
@@ -264,7 +280,7 @@ export function TelaProduto({ rascunho, mudar, erros, produtos, depositos, fazen
         />
       ) : null}
       <FimDoItem adicionando={adicionando} nome="outro produto" onIncluirOutro={onIncluirOutro} onTirar={onTirar} testId="atividade-produto" />
-    </CorpoDoItem>
+    </div>
   );
 }
 
@@ -276,7 +292,6 @@ export function TelaProduto({ rascunho, mudar, erros, produtos, depositos, fazen
  */
 export function LoteDoProduto({ fazenda, produtoId, localId, total, un, escolha, onEscolha, erro, podeEscolher }) {
   const { lotes, carregando } = useLotesDoProduto(fazenda, produtoId, localId, true);
-  const celular = useCelular();
   const conta = contaDosLotes({ lotes: lotes ?? [], total, escolha });
   const manual = Array.isArray(escolha);
   const escolher = () => {
@@ -285,7 +300,9 @@ export function LoteDoProduto({ fazenda, produtoId, localId, total, un, escolha,
   };
   const acao =
     lotes && lotes.length && podeEscolher ? (
-      <AcaoDeTexto noTitulo rotulo={manual ? "Voltar para automático" : "Escolher lote"} onClick={manual ? () => onEscolha(null) : escolher} testId="atividade-lote-alternar" />
+      <BotaoDeTexto classeNoComputador="mk-ati__link" onClick={manual ? () => onEscolha(null) : escolher} testId="atividade-lote-alternar">
+        {manual ? "Voltar para automático" : "Escolher lote"}
+      </BotaoDeTexto>
     ) : null;
   let corpo;
   if (carregando) corpo = <Nota>Lendo os lotes…</Nota>;
@@ -294,14 +311,6 @@ export function LoteDoProduto({ fazenda, produtoId, localId, total, un, escolha,
   else if (!manual) {
     corpo = !(Number(total) > 0) ? (
       <Nota>Informe a quantidade para ver de qual lote sai.</Nota>
-    ) : celular ? (
-      // No celular: o título interno e uma linha por lote usado; o vencido só com o nome em vermelho, sem aviso.
-      <div data-testid="atividade-lote-auto">
-        <B1TituloInterno titulo="Automático pelo vencimento" />
-        {conta.fatias.map((f) => (
-          <B1LinhaValor key={f.id} rotulo={f.vencido ? <span className="mk-ati__vencido">{f.nome}</span> : f.nome} valor={`${numeroBr(f.quantidade)} ${un}`} />
-        ))}
-      </div>
     ) : (
       <div className="mk-ati__auto" data-testid="atividade-lote-auto">
         <span className="mk-ati__auto-tit">Automático pelo vencimento</span>
@@ -317,40 +326,31 @@ export function LoteDoProduto({ fazenda, produtoId, localId, total, un, escolha,
       <div data-testid="atividade-lote-manual">
         {lotes.map((l) => {
           const f = escolha?.find((x) => x.id === String(l.id));
-          const caixa = (
-            <input
-              type="text"
-              inputMode="decimal"
-              className={celular ? undefined : "mk-mv__qtd-ed"}
-              aria-label={`Quantidade do lote ${l.lote_fabricante || ""}`.trim()}
-              value={f?.quantidade ?? ""}
-              placeholder="0"
-              onChange={(e) => {
-                const v = soDecimal(e.target.value);
-                onEscolha((escolha ?? []).map((x) => (x.id === String(l.id) ? { ...x, quantidade: v } : x)));
-              }}
-            />
-          );
           const validade = l.data_validade ? `${l.vencido ? "Vencido em" : "Vence"} ${diaBr(l.data_validade)}` : "Sem validade";
-          // No celular: a linha de item do modelo (o lote, a validade embaixo — vermelha no vencido — e "X de saldo").
-          if (celular) {
-            return (
-              <LinhaItem key={l.id} nome={l.lote_fabricante || "Sem número"} sub={validade} alerta={Boolean(l.vencido)} total={numeroBr(l.quantidade_disponivel)} totalRotulo={`saldo do lote ${numeroBr(l.quantidade_disponivel)}`}>
-                {caixa}
-              </LinhaItem>
-            );
-          }
           return (
-            <div key={l.id} className="mk-mv__cat mk-ati__lote">
-              <span className="mk-mv__cat-txt">
-                <span className="mk-mv__cat-nome">{l.lote_fabricante || "Sem número"}</span>
-                <span className={`mk-ati__lote-venc${l.vencido ? " is-vencido" : ""}`}>{validade}</span>
-              </span>
-              <span className="mk-mv__qtd">
-                {caixa}
-                <TotalTravado texto={numeroBr(l.quantidade_disponivel)} rotulo={`saldo do lote ${numeroBr(l.quantidade_disponivel)}`} />
-              </span>
-            </div>
+            <LinhaItem
+              key={l.id}
+              className="mk-ati__lote"
+              nome={l.lote_fabricante || "Sem número"}
+              sub={validade}
+              subClasse={`mk-ati__lote-venc${l.vencido ? " is-vencido" : ""}`}
+              alerta={Boolean(l.vencido)}
+              total={numeroBr(l.quantidade_disponivel)}
+              totalRotulo={`saldo do lote ${numeroBr(l.quantidade_disponivel)}`}
+            >
+              <input
+                type="text"
+                inputMode="decimal"
+                className="mk-mv__qtd-ed"
+                aria-label={`Quantidade do lote ${l.lote_fabricante || ""}`.trim()}
+                value={f?.quantidade ?? ""}
+                placeholder="0"
+                onChange={(e) => {
+                  const v = soDecimal(e.target.value);
+                  onEscolha((escolha ?? []).map((x) => (x.id === String(l.id) ? { ...x, quantidade: v } : x)));
+                }}
+              />
+            </LinhaItem>
           );
         })}
         <Resumo rotulo="Usando" testId="atividade-lote-usando">{`${numeroBr(conta.soma)} de ${numeroBr(total ?? 0)} ${un}`}</Resumo>
@@ -373,11 +373,16 @@ const nomeComFrota = (/** @type {any} */ b) => [b?.codigo_frota, b?.nome].filter
  * D-PROD-561 — o cartão "Horímetro" é opcional: a "Hora inicial" já vem com a última hora lançada da máquina e dá
  * para trocar; a "Hora final" é opcional e as "Horas trabalhadas" saem da conta. A inicial não pode ser menor que a
  * última lançada.
+ *
+ * O cartão "O que esta máquina fez" guarda o particular de cada máquina: quem operou (já vem com o operador do
+ * lançamento), o serviço (só quando o grupo da atividade tem mais de um) e quanto ela fez (opcional).
  * @param {{ rascunho: any, mudar: (patch: Record<string, any>) => void, erros: string[], maquinas: any[], implementos: any[],
  *   leitura: { carregando: boolean, info: any }|undefined, data: string, adicionando: boolean, avisoAdicionado: string|null,
- *   onIncluirOutro: () => void, onTirar: () => void, onEscolherMaquina?: (maquina: any) => void }} props
+ *   onIncluirOutro: () => void, onTirar: () => void, onEscolherMaquina?: (maquina: any) => void,
+ *   operadores?: Array<{ id: string, rotulo: string, detalhe?: string|null }>, servicos?: Array<{ id: string, rotulo: string, detalhe?: string|null }>,
+ *   unidadeFeita?: string }} props
  */
-export function TelaMaquina({ rascunho, mudar, erros, maquinas, implementos, leitura, data, adicionando, avisoAdicionado, onIncluirOutro, onTirar, onEscolherMaquina }) {
+export function TelaMaquina({ rascunho, mudar, erros, maquinas, implementos, leitura, data, adicionando, avisoAdicionado, onIncluirOutro, onTirar, onEscolherMaquina, operadores = [], servicos = [], unidadeFeita = "ha" }) {
   const conta = contaDaMaquina(rascunho, leitura, { inicialEditavel: true });
   // D-PROD-567: os textos pelo medidor da máquina (horímetro, odômetro ou contador de ciclos).
   const medidor = textosDoMedidor(leitura?.info?.medidor_tipo || maquinas.find((m) => String(m.id) === String(rascunho.bem_id))?.medidor_tipo, conta.unidade);
@@ -399,9 +404,8 @@ export function TelaMaquina({ rascunho, mudar, erros, maquinas, implementos, lei
   const opcoesImplemento = [{ id: "", rotulo: "NENHUM", detalhe: "Só a máquina" }, ...implementos.map((i) => ({ id: String(i.id), rotulo: String(i.nome || "").toUpperCase(), detalhe: i.codigo_frota ? `Implemento · ${i.codigo_frota}` : "Implemento" }))];
   if (rascunho.implemento_bem_id && !opcoesImplemento.some((o) => o.id === String(rascunho.implemento_bem_id))) opcoesImplemento.push({ id: String(rascunho.implemento_bem_id), rotulo: String(rascunho.implemento_nome || "—").toUpperCase(), detalhe: "Inativo" });
   const horas = conta.uso !== null && conta.uso > 0 ? `${numeroBr(conta.uso)} ${unidade}` : "—";
-  const celular = useCelular();
   return (
-    <CorpoDoItem testId="atividade-tela-maquina">
+    <div className="mk-ati__corpo" data-testid="atividade-tela-maquina">
       <AvisoAdicionado texto={avisoAdicionado} />
       <Cartao titulo="Máquina">
         <CampoEscolha
@@ -428,8 +432,32 @@ export function TelaMaquina({ rascunho, mudar, erros, maquinas, implementos, lei
           dica="Pesquisar implemento…"
         />
       </Cartao>
+      <Cartao titulo="O que esta máquina fez" testId="atividade-maquina-particular">
+        <CampoEscolha
+          rotulo="Operador"
+          valor={String(rascunho.operador_id || "")}
+          opcoes={operadores}
+          onEscolher={(id) => mudar({ operador_id: id, operador_nome: operadores.find((o) => o.id === id)?.rotulo || "" })}
+          vazio="Escolher quem operou"
+          testId="atividade-maquina-operador"
+          dica="Pesquisar operador…"
+          textoVazio="Nenhum operador"
+        />
+        {servicos.length > 1 ? (
+          <CampoEscolha
+            rotulo="Serviço"
+            valor={String(rascunho.servico_tipo_id || "")}
+            opcoes={servicos}
+            onEscolher={(id) => mudar({ servico_tipo_id: id, servico_nome: servicos.find((o) => o.id === id)?.rotulo || "" })}
+            vazio="O mesmo da atividade"
+            testId="atividade-maquina-servico"
+            dica="Pesquisar serviço…"
+          />
+        ) : null}
+        <CampoNumero rotulo={`Feito por ela (${unidadeFeita})`} placeholder="Opcional" valor={rascunho.area_feita || ""} onMudar={(v) => mudar({ area_feita: v })} testId="atividade-maquina-feito" />
+      </Cartao>
       {rascunho.bem_id ? (
-        <Cartao titulo={celular ? `${medidor.cartao} (opcional)` : <>{medidor.cartao} <span className="mk-ati-sa__opcional">opcional</span></>} testId="atividade-horimetro">
+        <Cartao titulo={<>{medidor.cartao} <span className="mk-ati-sa__opcional">opcional</span></>} testId="atividade-horimetro">
           {leitura?.carregando ? <Nota>{medidor.lendo}</Nota> : null}
           <CampoNumero
             rotulo={medidor.inicial}
@@ -447,18 +475,14 @@ export function TelaMaquina({ rascunho, mudar, erros, maquinas, implementos, lei
           <CampoEscolha rotulo={medidor.uso} travado textoTravado={horas} valor="" opcoes={[]} onEscolher={() => {}} testId="atividade-horas-trabalhadas" />
           {aviso ? <Nota alerta>{aviso}</Nota> : null}
           {conta.saltoGrande ? (
-            <LinhaDaChave
-              nome={`Confirmo o uso de ${numeroBr(conta.uso)} ${unidade}`}
-              nota={`Passa do máximo do tipo da máquina (${numeroBr(conta.teto)} ${unidade}).`}
-              ligada={Boolean(rascunho.confirmar_salto)}
-              onMudar={(v) => mudar({ confirmar_salto: v })}
-              ariaLabel="Confirmo o uso"
-            />
+            <LinhaDaChave nome={`Confirmo o uso de ${numeroBr(conta.uso)} ${unidade}`} nota={`Passa do máximo do tipo da máquina (${numeroBr(conta.teto)} ${unidade}).`}>
+              <ToggleSwitch checked={Boolean(rascunho.confirmar_salto)} onChange={(v) => mudar({ confirmar_salto: Boolean(v) })} ariaLabel="Confirmo o uso" />
+            </LinhaDaChave>
           ) : null}
         </Cartao>
       ) : null}
       <FimDoItem adicionando={adicionando} nome="outra máquina" onIncluirOutro={onIncluirOutro} onTirar={onTirar} testId="atividade-maquina" />
-    </CorpoDoItem>
+    </div>
   );
 }
 
@@ -474,7 +498,7 @@ export function TelaPessoa({ rascunho, mudar, erros, funcionarios, adicionando, 
   if (rascunho.parceiro_id && !opcoes.some((o) => o.id === String(rascunho.parceiro_id))) opcoes.unshift({ id: String(rascunho.parceiro_id), rotulo: String(rascunho.parceiro_nome || "—").toUpperCase(), detalhe: "Inativo" });
   const q = parseDecimalPtBR(rascunho.quantidade);
   return (
-    <CorpoDoItem testId="atividade-tela-pessoa">
+    <div className="mk-ati__corpo" data-testid="atividade-tela-pessoa">
       <AvisoAdicionado texto={avisoAdicionado} />
       <Cartao titulo="Mão de obra">
         <CampoEscolha
@@ -496,6 +520,6 @@ export function TelaPessoa({ rascunho, mudar, erros, funcionarios, adicionando, 
         {diaria ? <Nota alerta={q !== null && q > DIARIAS_MAX}>Diárias de 1 a {DIARIAS_MAX}.</Nota> : null}
       </Cartao>
       <FimDoItem adicionando={adicionando} nome="outra pessoa" onIncluirOutro={onIncluirOutro} onTirar={onTirar} testId="atividade-pessoa" />
-    </CorpoDoItem>
+    </div>
   );
 }

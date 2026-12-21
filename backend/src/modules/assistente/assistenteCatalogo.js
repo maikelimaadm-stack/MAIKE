@@ -128,7 +128,7 @@ export const criarExecutorCatalogo = (contexto, empresaId, chamarRota) => {
           operacoes: m.operacoes.map((op) => ({ id: op.id, tipo: op.tipo, descricao: op.descricao, pelo_chat: OPERACOES_CONSULTAVEIS.includes(op.id) ? 'consultar' : OPERACOES_LANCAVEIS.includes(op.id) ? 'preparar_lancamento' : false })),
         })),
         eventos: tiposPermitidos(a).map((f) => ({ tipo: f.tipo, descricao: f.descricao })),
-        observacao: 'pelo_chat = consultar: use consultar_sistema. pelo_chat = preparar_lancamento: use formato_lancamento e preparar_lancamento (a pessoa confirma no cartão). pelo_chat = false: só na tela do módulo.',
+        observacao: 'pelo_chat = consultar: use consultar_sistema. pelo_chat = preparar_lancamento: use formato_lancamento e preparar_lancamento (a pessoa confirma no cartão). pelo_chat = false: ainda não dá pelo chat (diga isso, sem mandar abrir tela). A tela aberta não limita: qualquer módulo vale de qualquer tela.',
       };
     },
     consultar_sistema: async (/** @type {any} */ e) => {
@@ -174,9 +174,9 @@ export const criarExecutorCatalogo = (contexto, empresaId, chamarRota) => {
     buscar_conhecimento: async (/** @type {any} */ e) => {
       if (e.id != null) {
         if (typeof e.id !== 'string' || !ID_SEGURO.test(e.id)) throw erro('id de documento inválido');
-        const d = await lerDocumento(contexto, e.id, { empresa_id: empresaId });
+        const d = await lerDocumento(contexto, e.id, { empresa_id: empresaId, somenteVigente: true });
         const cortado = d.texto.length > MAX_TEXTO_DOCUMENTO;
-        return { id: d.id, tipo: d.tipo, titulo: d.titulo, versao: d.versao, atualizado_em: d.updatedAt, texto: cortado ? `${d.texto.slice(0, MAX_TEXTO_DOCUMENTO)}…` : d.texto, cortado };
+        return { id: d.id, tipo: d.tipo, titulo: d.titulo, versao: d.versao, atualizado_em: d.updatedAt, vigente_ate: d.vigente_ate, texto: cortado ? `${d.texto.slice(0, MAX_TEXTO_DOCUMENTO)}…` : d.texto, cortado };
       }
       if (typeof e.busca !== 'string' || !e.busca.trim()) throw erro('mande busca ou id');
       const r = await listarDocumentos(contexto, { empresa_id: empresaId, busca: e.busca, limite: 5 });

@@ -71,6 +71,17 @@ export const confirmarLancamentoDoAssistente = (dados) =>
   );
 
 /**
+ * D-PROD-628 — Cancelar o cartão do assistente no servidor: o vale deixa de valer em qualquer aba ou aparelho.
+ * Nada é gravado no módulo. Só online; falhar não muda o cartão na tela (ele já some como cancelado).
+ * @param {{ vale: string }} dados
+ * @returns {Promise<{ cancelado: boolean }>}
+ */
+export const cancelarLancamentoDoAssistente = (dados) =>
+  /** @type {any} */ (
+    nativeRequest('/assistente/lancamentos/cancelar', { method: 'POST', body: { vale: dados.vale }, autenticado: true, timeoutMs: 15_000 }, { operation: 'cancelarLancamentoAssistente', resource: 'Assistente' })
+  );
+
+/**
  * D-PROD-599 — Avisos das automações (`GET /avisos`), só dos módulos que a pessoa lê. Só online.
  * @param {{ empresa_id: string, limite?: number }} dados
  * @returns {Promise<{ items: Array<{ id: string, modulo: string, titulo: string, texto: string, automacao_id: string|null, createdAt: string }> }>}
@@ -81,3 +92,68 @@ export const listarAvisosDoAssistente = (dados) => {
     nativeRequest(`/avisos?${q.toString()}`, { autenticado: true, timeoutMs: 20_000 }, { operation: 'listarAvisos', resource: 'Assistente' })
   );
 };
+
+/**
+ * D-PROD-623 — A conversa guardada no servidor desta pessoa na fazenda (`GET /assistente/conversa`): as últimas
+ * falas, com os cartões de lançamento que ainda valem (o vale vencido não volta). Sem a atualização do banco no
+ * servidor, vem a lista vazia. Só online.
+ * @param {{ empresa_id: string }} dados
+ * @returns {Promise<{ mensagens: Array<{ papel: 'usuario'|'assistente', texto: string, cartoes?: Array<{ tipo: 'lancamento', titulo: string, resumo: string, linhas: Array<{rotulo: string, valor: string}>, vale?: string, perigoso: boolean, estado?: 'lancado', mensagem?: string }> }> }>}
+ */
+export const carregarConversaDoAssistente = (dados) => {
+  const q = new URLSearchParams({ empresa_id: dados.empresa_id });
+  return /** @type {any} */ (
+    nativeRequest(`/assistente/conversa?${q.toString()}`, { autenticado: true, timeoutMs: 20_000 }, { operation: 'carregarConversaAssistente', resource: 'Assistente' })
+  );
+};
+
+/**
+ * D-PROD-623 — Começar uma conversa nova (`DELETE /assistente/conversa`): apaga a guardada desta pessoa na fazenda.
+ * Só online.
+ * @param {{ empresa_id: string }} dados
+ * @returns {Promise<{ ok: boolean }>}
+ */
+export const novaConversaDoAssistente = (dados) => {
+  const q = new URLSearchParams({ empresa_id: dados.empresa_id });
+  return /** @type {any} */ (
+    nativeRequest(`/assistente/conversa?${q.toString()}`, { method: 'DELETE', autenticado: true, timeoutMs: 20_000 }, { operation: 'novaConversaAssistente', resource: 'Assistente' })
+  );
+};
+
+/** D-PROD-605: o servidor espera a voz por até 10 s; aqui um pouco mais, para a resposta dele chegar. */
+const PRAZO_VOZ_MS = 15_000;
+
+/**
+ * D-PROD-605 — A resposta do chat em voz natural (`POST /assistente/voz`): o servidor devolve o MP3 em base64.
+ * Sem a chave no servidor vem ASSISTENTE_VOZ_NAO_CONFIGURADA; quem chama fala com a voz do aparelho. Só online.
+ * @param {{ texto: string }} dados
+ * @param {{ signal?: AbortSignal }} [opcoes]
+ * @returns {Promise<{ audio: string, tipo: string, voz?: string }>}
+ */
+export const vozNaturalDoAssistente = (dados, opcoes = {}) =>
+  /** @type {any} */ (
+    nativeRequest('/assistente/voz', { method: 'POST', body: { texto: dados.texto }, autenticado: true, timeoutMs: PRAZO_VOZ_MS, signal: opcoes.signal }, { operation: 'vozNaturalAssistente', resource: 'Assistente' })
+  );
+
+/**
+ * D-PROD-639 — conversa ao vivo (Realtime, piloto). `estado` diz se o botão aparece para esta pessoa; `abrir` manda a
+ * oferta SDP e recebe a resposta SDP (a chave fica no servidor); `encerrar` desliga a chamada. Só online.
+ * @returns {Promise<{ disponivel: boolean, limite_min: number, parada_seg: number }>}
+ */
+export const estadoConversaAoVivo = () =>
+  /** @type {any} */ (nativeRequest('/assistente/realtime/estado', { method: 'GET', autenticado: true, timeoutMs: 10_000 }, { operation: 'estadoConversaAoVivo', resource: 'Assistente' }));
+
+/**
+ * @param {{ empresa_id: string, sdp: string }} dados
+ * @returns {Promise<{ sessao_id: string, sdp: string, expira_em: string, modelo: string, limite_min: number }>}
+ */
+export const abrirConversaAoVivo = (dados) =>
+  /** @type {any} */ (
+    nativeRequest('/assistente/realtime/sessao', { method: 'POST', body: { empresa_id: dados.empresa_id, sdp: dados.sdp }, autenticado: true, timeoutMs: 20_000 }, { operation: 'abrirConversaAoVivo', resource: 'Assistente' })
+  );
+
+/** @param {string} id @param {string} [motivo] por que o app fechou (D-PROD-640) */
+export const encerrarConversaAoVivo = (id, motivo) =>
+  /** @type {any} */ (
+    nativeRequest(`/assistente/realtime/sessao/${encodeURIComponent(id)}/encerrar`, { method: 'POST', body: motivo ? { motivo } : {}, autenticado: true, timeoutMs: 10_000 }, { operation: 'encerrarConversaAoVivo', resource: 'Assistente' })
+  );

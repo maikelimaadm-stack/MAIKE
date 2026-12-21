@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import "@/styles/lancar-atividade.css";
-import { useCelular } from "@/components/common/MobileSheet";
+import { useAuth } from "@/lib/AuthContext";
+import ToggleSwitch from "@/components/common/ToggleSwitch";
 import { ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
-import { B1Linha, textoDeLinha } from "@/components/cadastro/base1/B1Linhas";
+import { textoDeLinha } from "@/components/cadastro/base1/B1Linhas";
 import { LancLoteAdicionar, LancLoteAviso, LancLoteDialogo, LancLoteForm, LancLoteRodape, useLancLoteDialogo } from "@/components/lotes/LancamentoLoteUi";
 import { CardData, CardObservacoes, Cartao, Nota } from "@/components/lotes/LancLotePadrao";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
@@ -27,7 +28,20 @@ import {
 import { RAIZ_ATIVIDADES, useCentrosDeCustoDaAtividade } from "@/components/lancar-atividade/useLancarAtividadeDados";
 import OndeFoiFeita, { ONDE_COM_AREAS, ONDE_SEM_AREAS, haDoPasto } from "@/components/lancar-atividade/OndeFoiFeita";
 import { useSaldosDoProduto } from "@/components/lancar-atividade/useEstoqueDaAtividade";
-import { AcaoDeTexto, LinhaDaChave, TelaMaquina, TelaPessoa, TelaProduto, CampoNumero, TotalTravado } from "@/components/lancar-atividade/TelasDosItens";
+import { operadorDoLancamento, particularDaMaquina } from "@/components/lancar-atividade/montarLancamento";
+import CampoEscolha from "@/components/lancar-atividade/CampoEscolha";
+import {
+  BotaoDeTexto,
+  CampoNumero,
+  Dado,
+  Embrulho,
+  LinhaDaChave,
+  LinhaDoServico,
+  TelaMaquina,
+  TelaPessoa,
+  TelaProduto,
+  TotalTravado,
+} from "@/components/lancar-atividade/TelasDosItens";
 import {
   contaDosLotes,
   depositoPadrao,
@@ -58,10 +72,14 @@ import {
  * com "Usar a área toda"). Sem áreas, o centro de custo (obrigatório; vem da primeira máquina que tem um). A hora da
  * máquina é opcional: a inicial já vem com a última lançada e dá para trocar; sem a final, a linha fica "Sem horas".
  *
- * MODELO BASE1 DO CELULAR (D-PROD-593): no celular o formulário desenha só com as peças do modelo — o serviço é uma
- * linha de leitura, a área feita é a linha de digitar com o total travado embaixo, "Terminou a etapa" é a linha de
- * chave, cada produto, máquina ou pessoa é uma linha que abre a tela dele e "Usar o que falta" / "Repetir último" são
- * ações de texto. No computador e no tablet, o desenho de sempre.
+ * Máquinas do serviço: o cartão "Operador responsável" (já vem com quem está lançando; a lista traz a pessoa e os
+ * funcionários) e, em cada máquina, quem operou, o serviço (do mesmo grupo da atividade) e quanto ela fez. A linha da
+ * máquina mostra "OPERADOR · SERVIÇO · área". `lancamento.pastoFixo`: o pasto fica no cartão da atividade, sem "Onde
+ * foi feita"; `lancamento.iniciar`: só a atividade, a data e o operador (sem quantidade nem recursos);
+ * `lancamento.semMaquinas`: sem o cartão das máquinas.
+ *
+ * No celular as peças pequenas (serviço, pasto, área feita, chave, botões de texto) são as linhas do modelo Base1; as
+ * linhas de produto, máquina e pessoa são as mesmas em todo lugar.
  */
 
 // R17: os ícones vêm da biblioteca única.
@@ -110,7 +128,21 @@ const itemVazio = (lista) =>
   lista === "produtos"
     ? { chave: novaChave("produto"), produto_id: "", produto_nome: "", local_estoque_id: "", local_nome: "", unidade: "", quantidade: "", dose: null, manual: true, lotes: null }
     : lista === "maquinas"
-      ? { chave: novaChave("maquina"), bem_id: "", bem_nome: "", implemento_bem_id: "", implemento_nome: "", leitura_inicial: "", leitura_final: "", confirmar_salto: false }
+      ? {
+          chave: novaChave("maquina"),
+          bem_id: "",
+          bem_nome: "",
+          implemento_bem_id: "",
+          implemento_nome: "",
+          leitura_inicial: "",
+          leitura_final: "",
+          confirmar_salto: false,
+          operador_id: "",
+          operador_nome: "",
+          servico_tipo_id: "",
+          servico_nome: "",
+          area_feita: "",
+        }
       : { chave: novaChave("pessoa"), parceiro_id: "", parceiro_nome: "", unidade: "HORA", quantidade: "" };
 
 /** As linhas de produto ao abrir: as gravadas (editar) ou as previstas na etapa (dose × ha). @param {any} lancamento */
@@ -147,9 +179,31 @@ const produtosIniciais = (lancamento) => {
   }));
 };
 
+/**
+ * As máquinas gravadas (editar), com o que cada uma fez: quem operou, o serviço e a área feita (no campo, com vírgula).
+ * @param {any} apontamento
+ */
+const maquinasIniciais = (apontamento) => {
+  const gravadas = Array.isArray(apontamento?.maquinas) ? apontamento.maquinas : [];
+  return maquinasDoLancamento(apontamento).map((/** @type {any} */ m, /** @type {number} */ k) => {
+    const g = gravadas[k] ?? {};
+    return {
+      ...m,
+      operador_id: String(g.operador_id || ""),
+      operador_nome: String(g.operador_nome || ""),
+      servico_tipo_id: String(g.servico_tipo_id || ""),
+      servico_nome: String(g.servico_nome || ""),
+      area_feita: g.area_feita !== null && g.area_feita !== undefined && g.area_feita !== "" ? String(g.area_feita).replace(".", ",") : "",
+    };
+  });
+};
+
 /** Texto que compara listas de produto (o que vai ao servidor). @param {any[]} linhas @param {number|null} ha @param {Map<string, any>} porId */
 const assinaturaDosProdutos = (linhas, ha, porId) =>
   JSON.stringify(linhas.map((l) => [l.produto_id, l.local_estoque_id, l.unidade, parseDecimalPtBR(quantidadeDaLinha(l, porId.get(String(l.produto_id)), ha)), l.lotes ?? null]));
+
+/** O título da tela: "Editar lançamento", "Iniciar atividade" ou "Lançar atividade". @param {any} lancamento */
+const tituloDaTela = (lancamento) => (lancamento?.tipo === "editar" ? "Editar lançamento" : lancamento?.iniciar ? "Iniciar atividade" : "Lançar atividade");
 
 /**
  * @param {{ lancamento: any, dados: ReturnType<typeof import("./useLancarAtividadeDados").useLancarAtividadeDados>, fazenda: string, onFechar: () => void, onGravado?: (resposta: any) => void }} props
@@ -157,10 +211,10 @@ const assinaturaDosProdutos = (linhas, ha, porId) =>
  *   recebe o que o servidor devolveu (no planejamento, o processo atualizado), antes de fechar — a tela Planejamento
  *   troca o processo aberto por ele.
  */
+
 export default function TelaLancarAtividade({ lancamento, dados, fazenda, onFechar, onGravado }) {
-  const editando = lancamento?.tipo === "editar";
   return (
-    <LancLoteDialogo open={Boolean(lancamento)} onOpenChange={(v) => (v ? null : onFechar())} titulo={editando ? "Editar lançamento" : "Lançar atividade"} telaCheia largo>
+    <LancLoteDialogo open={Boolean(lancamento)} onOpenChange={(v) => (v ? null : onFechar())} titulo={tituloDaTela(lancamento)} telaCheia largo>
       {lancamento ? <CorpoDoLancamento key={lancamento.chave} lancamento={lancamento} dados={dados} fazenda={fazenda} onFechar={onFechar} onGravado={onGravado} /> : null}
     </LancLoteDialogo>
   );
@@ -169,7 +223,6 @@ export default function TelaLancarAtividade({ lancamento, dados, fazenda, onFech
 /** @param {{ lancamento: any, dados: any, fazenda: string, onFechar: () => void, onGravado?: (resposta: any) => void }} props */
 function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) {
   const dialogo = useLancLoteDialogo();
-  const celular = useCelular();
   const queryClient = useQueryClient();
   const editando = lancamento.tipo === "editar";
   const planejado = lancamento.origem === "planejamento";
@@ -186,7 +239,9 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
   const [centro, setCentro] = useState(() => ({ id: String(lancamento.centroCusto?.id ?? ""), nome: lancamento.centroCusto?.nome || "" }));
   const [centroDaMaquina, setCentroDaMaquina] = useState(/** @type {string|null} */ (null));
   const semAreas = !planejado && onde === ONDE_SEM_AREAS;
-  const mostraOnde = novoSemPlano || (editando && semAreas);
+  // O lançamento aberto num pasto (o pasto fixo) mostra o pasto no cartão da atividade, sem "Onde foi feita".
+  const pastoFixo = lancamento.pastoFixo === true && !semAreas;
+  const mostraOnde = !pastoFixo && (novoSemPlano || (editando && semAreas));
   const { centros, carregando: carregandoCentros } = useCentrosDeCustoDaAtividade(fazenda, novoSemPlano && semAreas);
   const escolhidas = useMemo(
     () => areaIds.map((id) => (dados.areas ?? []).find((/** @type {any} */ a) => String(a.id) === String(id))).filter(Boolean),
@@ -229,16 +284,46 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
   const [quantidade, setQuantidade] = useState(() => (editando ? numeroNoCampo(apontamento?.quantidade) : falta ? numeroNoCampo(falta) : ""));
   const [terminouManual, setTerminouManual] = useState(/** @type {boolean|null} */ (editando ? apontamento?.concluiu_etapa === true : null));
   const [observacao, setObservacao] = useState(() => (editando ? apontamento?.observacao || "" : ""));
+  // O operador responsável: ao lançar, quem está lançando; ao editar, o gravado (ou quem lançou). Quem lança é uma
+  // pessoa da sessão, não um funcionário do cadastro: fica como "usuario:<id>", o mesmo id da linha "Você" da lista.
+  const { user } = useAuth();
+  const [operador, setOperador] = useState(() => {
+    if (!editando) return { id: user?.id ? `usuario:${user.id}` : "", nome: String(user?.nome || "") };
+    if (apontamento?.operador_id) return { id: String(apontamento.operador_id), nome: String(apontamento.operador_nome || "") };
+    return { id: apontamento?.usuario_id ? `usuario:${apontamento.usuario_id}` : "", nome: String(apontamento?.usuario_nome || "") };
+  });
+  const operadores = useMemo(() => {
+    /** @type {Array<{ id: string, rotulo: string, detalhe: string|null }>} */
+    const lista = [];
+    if (user?.id) lista.push({ id: `usuario:${user.id}`, rotulo: String(user.nome || "").toUpperCase(), detalhe: "Você" });
+    for (const f of dados.funcionarios ?? []) lista.push({ id: String(f.id), rotulo: String(f.nome || "").toUpperCase(), detalhe: f.funcao || f.cargo || "Funcionário" });
+    if (operador.id && !lista.some((o) => o.id === operador.id)) lista.push({ id: operador.id, rotulo: String(operador.nome || "").toUpperCase(), detalhe: null });
+    return lista;
+  }, [user, dados.funcionarios, operador.id, operador.nome]);
+  // Os serviços que a máquina pode ter feito: os tipos ativos do mesmo grupo da atividade que pedem máquina.
+  const servicos = useMemo(() => {
+    const tipos = dados.tipos ?? [];
+    const id = String(lancamento.tipoId || etapa?.tipo_atividade_id || apontamento?.tipo_atividade_id || "");
+    const doLancamento = tipos.find((/** @type {any} */ t) => String(t.id) === id) || tipos.find((/** @type {any} */ t) => String(t.nome || "") === String(etapa?.tipo_atividade_nome || ""));
+    if (!doLancamento?.grupo_atividade_id) return [];
+    return tipos
+      .filter((/** @type {any} */ t) => t.ativo !== false && String(t.grupo_atividade_id) === String(doLancamento.grupo_atividade_id) && t.pede_maquina !== false)
+      .map((/** @type {any} */ t) => ({ id: String(t.id), rotulo: String(t.nome || "").toUpperCase(), detalhe: String(t.id) === String(doLancamento.id) ? "O desta atividade" : null }));
+  }, [dados.tipos, lancamento.tipoId, etapa, apontamento]);
+  // A unidade do que a máquina fez: "ha" ou a do tipo (ex.: "km").
+  const unidadeFeita = String(etapa?.medido_em || "HA") === "HA" ? "ha" : String(etapa?.medido_em || "").toLowerCase();
   const [produtosFixos] = useState(() => produtosIniciais(lancamento));
   const [produtos, setProdutos] = useState(produtosFixos);
-  const [maquinasFixas] = useState(() => maquinasDoLancamento(apontamento));
+  const [maquinasFixas] = useState(() => maquinasIniciais(apontamento));
   const [maquinas, setMaquinas] = useState(maquinasFixas);
   const [pessoasFixas] = useState(() => maoDeObraInicial(apontamento));
   const [pessoas, setPessoas] = useState(pessoasFixas);
+  // Iniciar a atividade: só o começo (sem a quantidade e sem os recursos).
+  const iniciar = lancamento.iniciar === true && !editando;
   // D-PROD-565: só mostra o recurso que a etapa pede (o servidor recusa o resto); no editar, também o que já veio.
-  const pedeProdutos = etapa?.pede_produto === true || produtosFixos.length > 0;
-  const pedeMaquinas = etapa?.pede_maquina === true || maquinasFixas.length > 0;
-  const pedePessoas = etapa?.pede_mao_de_obra === true || pessoasFixas.length > 0;
+  const pedeProdutos = !iniciar && (etapa?.pede_produto === true || produtosFixos.length > 0);
+  const pedeMaquinas = !iniciar && !lancamento.semMaquinas && (etapa?.pede_maquina === true || maquinasFixas.length > 0);
+  const pedePessoas = !iniciar && (etapa?.pede_mao_de_obra === true || pessoasFixas.length > 0);
   const [invalidos, setInvalidos] = useState(/** @type {string[]} */ ([]));
   const [erro, setErro] = useState(/** @type {string|null} */ (null));
   const [operationId] = useState(novaOperationId);
@@ -292,14 +377,16 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
   const tituloItem = tela ? `${tela.indice === null ? "Adicionar" : "Editar"} ${nomeDaLista}` : "";
   useEffect(() => {
     if (!setCabecalho) return undefined;
-    setCabecalho(tela ? { titulo: tituloItem, sub: `${tipoNome} · ${nomeDoPasto}`, voltar } : { titulo: editando ? "Editar lançamento" : "Lançar atividade", sub: nomeDoPasto });
+    setCabecalho(tela ? { titulo: tituloItem, sub: `${tipoNome} · ${nomeDoPasto}`, voltar } : { titulo: tituloDaTela(lancamento), sub: nomeDoPasto });
     return undefined;
-  }, [setCabecalho, tela, tituloItem, tipoNome, nomeDoPasto, editando, voltar]);
+  }, [setCabecalho, tela, tituloItem, tipoNome, nomeDoPasto, lancamento, voltar]);
   useEffect(() => () => setCabecalho?.(null), [setCabecalho]);
 
   /** @param {"produtos"|"maquinas"|"mao_de_obra"} lista @param {number|null} indice */
   const abrirItem = (lista, indice) => {
     const atual = indice === null ? itemVazio(lista) : { ...(lista === "produtos" ? produtos : lista === "maquinas" ? maquinas : pessoas)[indice] };
+    // A primeira máquina já vem com o operador do lançamento.
+    if (lista === "maquinas" && indice === null && maquinas.length === 0) Object.assign(atual, { operador_id: operador.id, operador_nome: String(operador.nome || "").toUpperCase() });
     setTela({ lista, indice, rascunho: atual, erros: [], aviso: null });
   };
   const mudarRascunho = useCallback(
@@ -411,6 +498,7 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
     if (novoSemPlano && !semAreas && (!areaIds.length || semTamanho.length)) faltando.push("pastos");
     // A área é opcional (D-PROD-531): vazia vai `null`; digitada, tem de ser um número maior que zero.
     if (String(quantidade).trim() && (numero === null || numero <= 0)) faltando.push("quantidade");
+    // O operador responsável é opcional (D-PROD-616): sem ele, o lançamento vai sem operador.
     produtos.forEach((l, k) => {
       if (faltandoNoItem({ lista: "produtos", rascunho: l }).length) faltando.push(`produtos.${k}`);
     });
@@ -424,7 +512,7 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
     if (dataFutura) setErro(`A data não pode ser depois de hoje (${diaBr(hoje)}).`);
     if (faltando.length) return;
     /** @type {Record<string, any>} */
-    const corpo = { data, quantidade: numero, observacao: observacao.trim() ? observacao.trim().toUpperCase() : null };
+    const corpo = { data, quantidade: numero, observacao: observacao.trim() ? observacao.trim().toUpperCase() : null, ...operadorDoLancamento(operador) };
     if (planejado) corpo.concluiu_etapa = terminou;
     if (vaiProdutos) {
       corpo.produtos = produtos.map((l) => {
@@ -445,7 +533,7 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
       // D-PROD-561: sem a hora final, só a máquina; com a final, a inicial vai junto (a digitada ou a última lançada).
       corpo.maquinas = maquinas.map((m) => {
         const conta = contaDaMaquina(m, leituras.get(String(m.bem_id)), CONTA_EDITAVEL);
-        const base = { bem_id: m.bem_id, implemento_bem_id: m.implemento_bem_id || null };
+        const base = { bem_id: m.bem_id, implemento_bem_id: m.implemento_bem_id || null, ...particularDaMaquina(m) };
         if (conta.final === null) return base;
         const inicial = String(m.leitura_inicial || "").trim() ? m.leitura_inicial : conta.inicial !== null ? numeroNoCampo(conta.inicial) : null;
         return {
@@ -501,7 +589,17 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
         {tela.lista === "produtos" ? (
           <TelaProduto {...comuns} produtos={dados.produtos ?? []} depositos={dados.depositos ?? []} fazenda={fazenda} ha={ha} doses={doses} devolve={devolve} outrosUsos={usosDasOutras(tela.indice)} escolhaDeLote={ESCOLHA_DE_LOTE && !varios} />
         ) : tela.lista === "maquinas" ? (
-          <TelaMaquina {...comuns} maquinas={dados.maquinas ?? []} implementos={dados.implementos ?? []} leitura={leituras.get(String(tela.rascunho.bem_id))} data={data} onEscolherMaquina={centroDaPrimeiraMaquina} />
+          <TelaMaquina
+            {...comuns}
+            maquinas={dados.maquinas ?? []}
+            implementos={dados.implementos ?? []}
+            leitura={leituras.get(String(tela.rascunho.bem_id))}
+            data={data}
+            onEscolherMaquina={centroDaPrimeiraMaquina}
+            operadores={operadores}
+            servicos={servicos}
+            unidadeFeita={unidadeFeita}
+          />
         ) : (
           <TelaPessoa {...comuns} funcionarios={dados.funcionarios ?? []} />
         )}
@@ -524,18 +622,16 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
     <LancLoteForm onSubmit={(e) => { e.preventDefault(); confirmar(); }} noValidate data-testid="atividade-lancar">
       <Cartao
         titulo="Atividade"
-        acao={!editando && lancamento.ultimo ? <AcaoDeTexto noTitulo rotulo="Repetir último" onClick={repetir} testId="atividade-repetir" /> : null}
+        acao={!editando && !iniciar && lancamento.ultimo ? <button type="button" className="mk-ati__link" onClick={repetir} data-testid="atividade-repetir">Repetir último</button> : null}
         testId="atividade-servico"
       >
-        {celular ? (
-          // No celular: a linha de leitura do modelo (o serviço no nome, o planejamento no detalhe).
-          <B1Linha rotulo={textoDeLinha(planejado ? nomeDaEtapa(etapa) : tipoNome)} detalhe={sub} />
-        ) : (
-          <div className="mk-ati__servico">
-            <span className="mk-ati__servico-nome">{planejado ? nomeDaEtapa(etapa) : tipoNome}</span>
-            <span className="mk-ati__servico-sub">{sub}</span>
-          </div>
-        )}
+        <LinhaDoServico nome={textoDeLinha(String((planejado ? nomeDaEtapa(etapa) : tipoNome) || ""))} sub={sub} />
+        {pastoFixo ? (
+          <Dado rotulo="Pasto" testId="atividade-pasto-fixo" classeNoComputador="mk-ati__pasto-fixo">
+            {String(processo?.area_nome || "")}
+            {tamanhoHa ? ` · ${numeroBr(tamanhoHa)} ha` : ""}
+          </Dado>
+        ) : null}
       </Cartao>
       {mostraOnde ? (
         <OndeFoiFeita
@@ -564,36 +660,46 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
         />
       ) : null}
       <CardData rotulo="Data" value={data} max={hoje || undefined} onChange={(v) => { setData(v); setDataMexida(true); setInvalidos((p) => p.filter((c) => c !== "data")); }} />
-      <Cartao titulo={semAreas ? (emHa ? "Quantidade feita (ha)" : "Quantidade feita") : emHa ? "Área feita (ha)" : "Quantidade feita"}>
-        {/* No celular: a linha de digitar e, embaixo, a linha só de leitura do total (sem o embrulho lado a lado). */}
-        <EmbrulhoDoComputador className="mk-ati__de">
-          <CampoNumero rotulo={emHa && !semAreas ? "Área feita" : "Quantidade"} placeholder="Opcional" valor={quantidade} onMudar={(v) => { setQuantidade(v); setInvalidos((p) => p.filter((c) => c !== "quantidade")); }} erro={invalidos.includes("quantidade")} testId="atividade-area" />
-          {emHa && alvo ? <TotalTravado texto={`${numeroBr(alvo)} ha`} rotulo={falta !== null ? "Falta na etapa" : varios ? "Área dos pastos" : "Área do pasto"} /> : null}
-        </EmbrulhoDoComputador>
-        {emHa && alvo ? (
-          <AcaoDeTexto
-            rotulo={falta !== null ? `Usar o que falta: ${numeroBr(alvo)} ha` : varios ? `Usar a área toda: ${numeroBr(alvo)} ha` : `Usar o pasto todo: ${numeroBr(alvo)} ha`}
-            onClick={() => { setQuantidade(numeroNoCampo(alvo)); setInvalidos((p) => p.filter((c) => c !== "quantidade")); }}
-            testId="atividade-usar-falta"
-          />
-        ) : null}
-        {passaDoPasto ? <Nota alerta>{varios ? `Passa da área dos pastos (${numeroBr(tamanhoHa)} ha).` : `Passa da área do pasto (${numeroBr(tamanhoHa)} ha).`}</Nota> : null}
-        {planejado ? (
-          <LinhaDaChave
-            nome="Terminou a etapa"
-            nota={terminou ? "A etapa sai do planejamento" : `A etapa continua aberta${sobra ? `, faltando ${numeroBr(sobra)} ha` : ""}`}
-            ligada={terminou}
-            onMudar={setTerminouManual}
-            ariaLabel="Terminou a etapa"
-            testId="atividade-terminou"
-          />
-        ) : null}
+      <Cartao titulo="Operador responsável" testId="atividade-operador">
+        <CampoEscolha
+          rotulo="Operador"
+          valor={operador.id}
+          opcoes={operadores}
+          onEscolher={(id) => {
+            setOperador({ id, nome: operadores.find((o) => o.id === id)?.rotulo || "" });
+            setInvalidos((p) => p.filter((c) => c !== "operador"));
+          }}
+          vazio="Escolher o operador"
+          erro={invalidos.includes("operador")}
+          testId="atividade-operador-campo"
+          dica="Pesquisar operador…"
+          textoVazio="Nenhum operador"
+        />
       </Cartao>
+      {iniciar ? null : (
+        <Cartao titulo={semAreas ? (emHa ? "Quantidade feita (ha)" : "Quantidade feita") : emHa ? "Área feita (ha)" : "Quantidade feita"}>
+          <Embrulho className="mk-ati__de">
+            <CampoNumero rotulo={emHa && !semAreas ? "Área feita" : "Quantidade"} placeholder="Opcional" valor={quantidade} onMudar={(v) => { setQuantidade(v); setInvalidos((p) => p.filter((c) => c !== "quantidade")); }} erro={invalidos.includes("quantidade")} testId="atividade-area" />
+            {emHa && alvo ? <TotalTravado texto={`${numeroBr(alvo)} ha`} rotulo={falta !== null ? "Falta na etapa" : varios ? "Área dos pastos" : "Área do pasto"} /> : null}
+          </Embrulho>
+          {emHa && alvo ? (
+            <BotaoDeTexto classeNoComputador="mk-ati__link" onClick={() => { setQuantidade(numeroNoCampo(alvo)); setInvalidos((p) => p.filter((c) => c !== "quantidade")); }} testId="atividade-usar-falta">
+              {falta !== null ? `Usar o que falta: ${numeroBr(alvo)} ha` : varios ? `Usar a área toda: ${numeroBr(alvo)} ha` : `Usar o pasto todo: ${numeroBr(alvo)} ha`}
+            </BotaoDeTexto>
+          ) : null}
+          {passaDoPasto ? <Nota alerta>{varios ? `Passa da área dos pastos (${numeroBr(tamanhoHa)} ha).` : `Passa da área do pasto (${numeroBr(tamanhoHa)} ha).`}</Nota> : null}
+          {planejado ? (
+            <LinhaDaChave testId="atividade-terminou" nome="Terminou a etapa" nota={terminou ? "A etapa sai do planejamento" : `A etapa continua aberta${sobra ? `, faltando ${numeroBr(sobra)} ha` : ""}`}>
+              <ToggleSwitch checked={terminou} onChange={(v) => setTerminouManual(Boolean(v))} ariaLabel="Terminou a etapa" />
+            </LinhaDaChave>
+          ) : null}
+        </Cartao>
+      )}
 
       {pedeProdutos ? (
-      <Cartao titulo={<TituloComConta titulo="Produtos" conta={produtos.length} />} testId="atividade-produtos">
+      <Cartao titulo={<>Produtos{produtos.length ? <span className="mk-ati__conta-tit">{produtos.length}</span> : null}</>} testId="atividade-produtos">
         {produtos.length ? (
-          <EmbrulhoDoComputador className="mk-ati__linhas">
+          <div className="mk-ati__linhas">
             {produtos.map((l, k) => (
               <LinhaProduto
                 key={l.chave}
@@ -610,7 +716,7 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
                 onAbrir={() => abrirItem("produtos", k)}
               />
             ))}
-          </EmbrulhoDoComputador>
+          </div>
         ) : (
           <Nota>Nenhum produto. Cada produto sai do estoque ao lançar.</Nota>
         )}
@@ -619,9 +725,9 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
       ) : null}
 
       {pedeMaquinas ? (
-      <Cartao titulo={<TituloComConta titulo="Máquinas" conta={maquinas.length} />} testId="atividade-maquinas">
+      <Cartao titulo={<>Máquinas{maquinas.length ? <span className="mk-ati__conta-tit">{maquinas.length}</span> : null}</>} testId="atividade-maquinas">
         {maquinas.length ? (
-          <EmbrulhoDoComputador className="mk-ati__linhas">
+          <div className="mk-ati__linhas">
             {maquinas.map((m, k) => {
               const conta = contaDaMaquina(m, leituras.get(String(m.bem_id)), CONTA_EDITAVEL);
               // D-PROD-567: "Sem horas" só no horímetro; odômetro e ciclos dizem "Sem leitura".
@@ -629,7 +735,11 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
               const marcado = invalidos.includes(`maquinas.${k}`);
               const faltaHora = faltandoNaMaquina(m, k, conta, HORAS_OPCIONAIS).length > 0;
               const implemento = m.implemento_bem_id ? ` · + ${String(m.implemento_nome || "implemento").toUpperCase()}` : "";
-              const sub = conta.menorQueAnterior
+              // O que a máquina fez: "JOÃO · GRADAGEM · 12 ha" (com o implemento no fim).
+              const feito = [m.operador_nome ? String(m.operador_nome).toUpperCase() : "", m.servico_nome ? String(m.servico_nome).toUpperCase() : "", String(m.area_feita || "").trim() ? `${m.area_feita} ${unidadeFeita}` : ""]
+                .filter(Boolean)
+                .join(" · ");
+              const subDaHora = conta.menorQueAnterior
                 ? "Hora inicial menor que a última"
                 : faltaHora
                   ? "Confira a hora"
@@ -643,7 +753,7 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
                   key={m.chave}
                   numero={k + 1}
                   nome={String(m.bem_nome || "Máquina").toUpperCase()}
-                  sub={sub}
+                  sub={feito && !conta.menorQueAnterior && !faltaHora ? `${feito}${implemento}` : subDaHora}
                   tom={marcado ? "erro" : faltaHora || conta.menorQueAnterior ? "falta" : ""}
                   quantidade={conta.uso !== null && conta.uso > 0 ? `${numeroBr(conta.uso)} ${conta.unidade || "h"}` : ""}
                   onAbrir={() => abrirItem("maquinas", k)}
@@ -651,18 +761,18 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
                 />
               );
             })}
-          </EmbrulhoDoComputador>
+          </div>
         ) : (
           <Nota>Nenhuma máquina.</Nota>
         )}
-        <LancLoteAdicionar onClick={() => abrirItem("maquinas", null)} disabled={maquinas.length >= MAQUINAS_MAX} testId="atividade-add-maquina">Adicionar máquina</LancLoteAdicionar>
+        <LancLoteAdicionar onClick={() => abrirItem("maquinas", null)} disabled={maquinas.length >= MAQUINAS_MAX} testId="atividade-add-maquina">{maquinas.length ? "Adicionar outra máquina" : "Adicionar máquina"}</LancLoteAdicionar>
       </Cartao>
       ) : null}
 
       {pedePessoas ? (
-      <Cartao titulo={<TituloComConta titulo="Mão de obra" conta={pessoas.length} />} testId="atividade-pessoas">
+      <Cartao titulo={<>Mão de obra{pessoas.length ? <span className="mk-ati__conta-tit">{pessoas.length}</span> : null}</>} testId="atividade-pessoas">
         {pessoas.length ? (
-          <EmbrulhoDoComputador className="mk-ati__linhas">
+          <div className="mk-ati__linhas">
             {pessoas.map((p, k) => {
               const q = parseDecimalPtBR(p.quantidade);
               const marcado = invalidos.includes(`mao_de_obra.${k}`);
@@ -681,7 +791,7 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
                 />
               );
             })}
-          </EmbrulhoDoComputador>
+          </div>
         ) : (
           <Nota>Ninguém lançado.</Nota>
         )}
@@ -698,34 +808,10 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
 }
 
 /**
- * O embrulho que só existe no computador (a coluna das linhas, o campo com o total ao lado). No celular as linhas
- * ficam direto no cartão do modelo.
- * @param {{ className: string, children: React.ReactNode }} props
- */
-function EmbrulhoDoComputador({ className, children }) {
-  const celular = useCelular();
-  if (celular) return <>{children}</>;
-  return <div className={className}>{children}</div>;
-}
-
-/**
- * O título do cartão com a contagem ao lado (Produtos 3). No celular, só texto: "Produtos (3)".
- * @param {{ titulo: string, conta: number }} props
- */
-function TituloComConta({ titulo, conta }) {
-  const celular = useCelular();
-  if (celular) return <>{conta ? `${titulo} (${conta})` : titulo}</>;
-  return <>{titulo}{conta ? <span className="mk-ati__conta-tit">{conta}</span> : null}</>;
-}
-
-/**
  * Uma linha curta do item: número, nome, a linha de baixo (âmbar quando falta; vermelha marcada), a quantidade e ›.
- * No celular é a linha do modelo que abre a tela do item (o nome, o detalhe embaixo, a quantidade e ›).
  * @param {{ numero: number, nome: string, sub: string, tom: ""|"falta"|"erro", quantidade: string, onAbrir: () => void, testId: string }} props
  */
 function LinhaCurta({ numero, nome, sub, tom, quantidade, onAbrir, testId }) {
-  const celular = useCelular();
-  if (celular) return <B1Linha rotulo={textoDeLinha(nome)} detalhe={sub} detalheAlerta={tom !== ""} erro={tom === "erro"} valor={quantidade} cinza seta="abrir" aoTocar={onAbrir} testId={testId} />;
   return (
     <button type="button" className="mk-ati__linha" onClick={onAbrir} data-testid={testId}>
       <span className="mk-ati__num" aria-hidden="true">{numero}</span>

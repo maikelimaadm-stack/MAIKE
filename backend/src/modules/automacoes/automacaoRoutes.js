@@ -20,6 +20,9 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { GUARDAS } from '../../shared/auth/guardasRotas.js';
 import { FONTES } from '../../centralEventos/centralEventos.js';
+import { rodarTarefas } from '../assistente/assistenteTarefas.js';
+import { encerrarSessoesVencidas } from '../assistente/assistenteRealtime.js';
+import { entregarTodasPendentes } from '../assistente/assistenteCotacoes.js';
 import { ACOES, alterarAutomacao, criarAutomacao, excluirAutomacao, listarAutomacoes, listarAvisos, rodarAutomacoes } from './automacaoService.js';
 
 const ID = { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' };
@@ -85,7 +88,35 @@ export const registrarAutomacaoRoutes = async (app) => {
   const rodar = async (/** @type {any} */ request, /** @type {any} */ reply) => {
     // Sem a chave, a resposta é a mesma de uma rota que não existe.
     if (!agendadorAutorizado(request.headers.authorization, segredoDoAgendador())) return reply.callNotFound();
-    return rodarAutomacoes();
+    const inicio = Date.now();
+    const automacoes = await rodarAutomacoes();
+    // D-PROD-629 (P6): na mesma passada, as tarefas longas do MAK IA (só com MAK_IA_JOBS_ENABLED e a tabela).
+    // Falhar aqui não derruba as automações.
+    // A função tem 60 s: se as automações já gastaram 45 s, as tarefas ficam para a próxima passada.
+    let tarefas = { ligadas: false, pegas: 0, desfechos: {} };
+    try {
+      if (Date.now() - inicio < 45_000) tarefas = await rodarTarefas();
+    } catch (erro) {
+      request.log.warn({ err: erro }, 'tarefas do assistente não rodaram');
+      tarefas = { ligadas: true, pegas: 0, desfechos: { erro: 1 } };
+    }
+    // D-PROD-631: corte das conversas ao vivo vencidas (ou de todas, com o Realtime desligado ou bloqueado).
+    let realtime = { encerradas: 0 };
+    try {
+      realtime = await encerrarSessoesVencidas();
+    } catch (erro) {
+      request.log.warn({ err: erro }, 'corte das conversas ao vivo não rodou');
+    }
+    // D-PROD-632: envios de cotação pendentes (canal voltou ou foi armado). Incertos ficam para revisão.
+    let cotacoes = { tentados: 0 };
+    try {
+      if (Date.now() - inicio < 50_000) cotacoes = await entregarTodasPendentes();
+    } catch (erro) {
+      request.log.warn({ err: erro }, 'envios de cotação não rodaram');
+    }
+    let base = realtime.encerradas ? { ...automacoes, realtime } : automacoes;
+    if (cotacoes.tentados) base = { ...base, cotacoes };
+    return tarefas.ligadas ? { ...base, tarefas } : base;
   };
   app.get('/automacoes/rodar', rodar);
   app.post('/automacoes/rodar', rodar);

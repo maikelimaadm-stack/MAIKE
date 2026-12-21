@@ -102,6 +102,10 @@ import {
   Zap,
   Ruler,
   LocateFixed,
+  CalendarCheck,
+  ClipboardList,
+  History,
+  Sprout,
 } from "lucide-react";
 import IconeGado from "@/lib/icones/IconeGado";
 
@@ -192,6 +196,11 @@ export const ICONE_DA_ACAO = Object.freeze({
   ordenarDecrescente: { rotulo: "Ordem decrescente", web: ArrowDown, sf: "arrow.down" },
   ordenarAZ: { rotulo: "Ordenar de A a Z", web: ArrowDownAZ, sf: "arrow.down" },
   ordenarZA: { rotulo: "Ordenar de Z a A", web: ArrowUpZA, sf: "arrow.up" },
+  // As atividades do pasto: a lista de atividades, o histórico, a etapa do planejamento e a atividade lançada.
+  listaDeAtividades: { rotulo: "Lista de atividades", web: ClipboardList, sf: "list.clipboard" },
+  historico: { rotulo: "Histórico", web: History, sf: "clock.arrow.circlepath" },
+  etapaPlanejada: { rotulo: "Etapa do planejamento", web: CalendarCheck, sf: "calendar.badge.checkmark" },
+  atividadeLancada: { rotulo: "Atividade lançada", web: Sprout, sf: "leaf" },
 });
 
 /** Os status: sempre o mesmo ícone (e a cor vem do tom, não do ícone). */

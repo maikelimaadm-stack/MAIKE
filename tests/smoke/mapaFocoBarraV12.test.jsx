@@ -526,10 +526,14 @@ describe('BARRA-13 — D-PROD-561: aba Atividades', () => {
     await act(async () => { fireEvent.keyDown(document.activeElement || document.body, { key: 'Escape' }); });
     await assentar();
 
-    // Tocar no pasto abre o que foi feito nele (e não os Detalhes da Área).
+    // Tocar no pasto abre o que foi feito nele (e não os Detalhes da Área): com um serviço só em andamento (a roçada,
+    // 2 de 4 ha), o painel abre direto nele.
     await act(async () => { desenho.ultimo.areas[2](A1); });
-    expect(await screen.findByTestId('atividade-tela-quadros')).toBeInTheDocument();
+    expect(await screen.findByTestId('atividade-tela-andamento')).toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: 'Detalhes da Área' })).toBeNull();
+    // O Esc é o ‹ Voltar: do serviço volta ao painel do pasto; do painel, fecha.
+    await act(async () => { fireEvent.keyDown(document.activeElement || document.body, { key: 'Escape' }); });
+    expect(await screen.findByTestId('atividade-tela-quadros')).toBeInTheDocument();
     await act(async () => { fireEvent.keyDown(document.activeElement || document.body, { key: 'Escape' }); });
     await assentar();
 

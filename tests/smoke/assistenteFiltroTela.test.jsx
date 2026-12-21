@@ -24,7 +24,7 @@ import { casaNoFiltroColuna } from '@/components/cadastro/base1/cadastroColunaFi
 import { FILTROS_POR_TELA } from '../../backend/src/modules/assistente/assistenteAcoes.js';
 
 const perguntar = vi.fn();
-vi.mock('@/services/assistenteService', () => ({ perguntarAssistenteAoVivo: (d, o) => perguntar(d, o) }));
+vi.mock('@/services/assistenteService', () => ({ perguntarAssistenteAoVivo: (d, o) => perguntar(d, o), carregarConversa: () => new Promise(() => {}) }));
 
 const gradeProps = vi.fn();
 vi.mock('@/components/cadastro/base1/CadastroBase1Grade', () => ({

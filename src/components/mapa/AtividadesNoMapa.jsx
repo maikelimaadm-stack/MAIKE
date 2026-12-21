@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ClipboardList, Plus } from "lucide-react";
 import "@/styles/atividades-sem-areas.css";
 import { useEmpresaRealSelecionadaId } from "@/hooks/useGestaoSessao";
+import { useAuth } from "@/lib/AuthContext";
+import { ICONE_DA_ACAO, ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
 import { LancLoteDialogo } from "@/components/lotes/LancamentoLoteUi";
 import CascaDetalhe from "@/components/mapa/detalhes-lote/CascaDetalhe";
 import { historicoDeLancamentos } from "@/domain/atividades/lancarAtividadeLogica";
@@ -15,6 +16,12 @@ import ListaDeLancadas from "@/components/lancar-atividade/ListaDeLancadas";
 import AtividadesNoPasto, { TelaDaLancada } from "@/components/lancar-atividade/AtividadesNoPasto";
 import NovaAtividade from "@/components/lancar-atividade/NovaAtividade";
 import TelaLancarAtividade from "@/components/lancar-atividade/TelaLancarAtividade";
+import { nomesDaMaquina, opcoesDoServico, useMaquinasDoServico } from "@/components/lancar-atividade/maquinas-servico";
+
+// R17: os ícones vêm da biblioteca única.
+const Seta = ICONE_DO_CONTROLE.seguinte.web;
+const IconeDaLista = ICONE_DA_ACAO.listaDeAtividades.web;
+const IconeNovo = ICONE_DA_ACAO.novo.web;
 
 /**
  * D-PROD-561 — a aba "Atividades" do Mapa Geral: cada pasto pintado pela última atividade lançada (verde até 30 dias,
@@ -91,7 +98,7 @@ export function BotaoListaDeAtividades({ onAbrir }) {
       }}
     >
       <div className="mk-mapa-resumo__item">
-        <ClipboardList size={15} aria-hidden />
+        <IconeDaLista size={15} aria-hidden />
         <span className="mk-mapa-resumo__rot">Lista de atividades</span>
       </div>
       <span className="mk-mapa-resumo__abrir" aria-hidden="true">
@@ -105,7 +112,7 @@ export function BotaoListaDeAtividades({ onAbrir }) {
 export function BotaoNovaAtividade({ onClick }) {
   return (
     <button type="button" className="mk-mapa-novo-ponto" aria-label="Lançar atividade" title="Lançar atividade" data-mk-novo-ponto="" data-testid="mapa-atividades-nova" onClick={onClick}>
-      <Plus size={30} strokeWidth={2.6} aria-hidden />
+      <IconeNovo size={30} strokeWidth={2.6} aria-hidden />
     </button>
   );
 }
@@ -135,22 +142,47 @@ function ConteudoDasAtividades({ aberto, onFechar }) {
 }
 
 /**
- * A lista de todas as atividades (Todas / Com áreas / Sem áreas, com o pasto ou o centro de custo na linha) e
- * "+ Lançar atividade" no fim. Tocar numa linha abre o detalhe (Voltar / Excluir / Editar).
+ * A lista de atividades: em cima "Meus serviços" (os serviços em andamento com uma máquina sob a minha
+ * responsabilidade; "Ver todos" mostra os de todos), cada um abre o serviço no pasto; embaixo os "Lançamentos" de
+ * todos os pastos (Todas / Com áreas / Sem áreas, com o pasto ou o centro de custo na linha) e "+ Lançar atividade" no
+ * fim. Tocar numa lançada abre o detalhe (Voltar / Excluir / Editar).
  * @param {{ dados: any, fazenda: string, onFechar: () => void }} props
  */
 function ListaDoMapa({ dados, fazenda, onFechar }) {
   const permissoes = usePermissoesDeAtividade();
   const [filtro, setFiltro] = useState("todas");
-  const [tela, setTela] = useState(/** @type {"lista" | "nova" | { lancada: any }} */ ("lista"));
+  const [tela, setTela] = useState(/** @type {"lista" | "nova" | { lancada: any } | { servico: any }} */ ("lista"));
   const [anim, setAnim] = useState(/** @type {"empurrar" | "voltar" | null} */ (null));
   const [edicao, setEdicao] = useState(/** @type {any} */ (null));
   const itens = useMemo(() => historicoDeLancamentos(dados.processos, dados.avulsos), [dados.processos, dados.avulsos]);
-  const ir = (/** @type {"lista" | "nova" | { lancada: any }} */ t, /** @type {"empurrar" | "voltar"} */ a) => {
+  const { user: usuario } = useAuth();
+  const servico = useMaquinasDoServico(fazenda);
+  const [soOsMeus, setSoOsMeus] = useState(true);
+  const op = opcoesDoServico(dados, usuario);
+  const concluidos = new Set(servico.conclusoes.map((/** @type {any} */ c) => String(c.servico_id)));
+  const emAndamento = servico.escala.filter((/** @type {any} */ m) => m.ativo !== false && !concluidos.has(String(m.servico_id)));
+  const eu = usuario?.id ? `usuario:${usuario.id}` : "";
+  const servicos = (soOsMeus ? emAndamento.filter((/** @type {any} */ m) => String(m.operador_id) === eu) : emAndamento).map((/** @type {any} */ m) => {
+    const area = (dados.areas || []).find((/** @type {any} */ a) => String(a.id) === String(m.area_id)) || { id: m.area_id, nome: "" };
+    const tipo = (dados.tipos || []).find((/** @type {any} */ t) => String(t.id) === String(m.tipo_atividade_id));
+    const { maq, imp } = nomesDaMaquina(m, op);
+    return {
+      m,
+      area,
+      // O serviço do planejamento é a etapa; o sem planejamento, o tipo (como o painel do pasto o abre).
+      chave: String(m.servico_id).startsWith("etapa:") ? String(m.servico_id) : String(m.tipo_atividade_id),
+      titulo: `${String(tipo?.nome || "Serviço").toUpperCase()} · ${area.nome || ""}`,
+      sub: `${maq}${imp ? ` + ${imp}` : ""} · ${String(m.operador_nome || "").toUpperCase()}`,
+    };
+  });
+  const ir = (/** @type {"lista" | "nova" | { lancada: any } | { servico: any }} */ t, /** @type {"empurrar" | "voltar"} */ a) => {
     setAnim(a);
     setTela(t);
   };
   const edicaoAberta = edicao ? <TelaLancarAtividade lancamento={edicao} dados={dados} fazenda={fazenda} onFechar={() => setEdicao(null)} /> : null;
+  if (typeof tela === "object" && "servico" in tela) {
+    return <AtividadesNoPasto area={tela.servico.area} dados={dados} fazenda={fazenda} onSair={() => ir("lista", "voltar")} servicoInicial={tela.servico.chave} />;
+  }
   if (tela === "nova") return <NovaAtividade dados={dados} fazenda={fazenda} onFechar={() => ir("lista", "voltar")} pastoPrimeiro={false} />;
   if (typeof tela === "object") {
     return (
@@ -173,6 +205,30 @@ function ListaDoMapa({ dados, fazenda, onFechar }) {
   return (
     <>
       <CascaDetalhe titulo="Atividades" sub="Lista de atividades" onVoltar={onFechar} chaveTela="lista" anim={anim} data-testid="mapa-atividades-tela-lista">
+        <div className="mk-atp" data-testid="meus-servicos">
+          <div className="mk-atp__titulo-linha">
+            <div className="mk-atp__titulo">{soOsMeus ? "Meus serviços" : "Serviços em andamento"}</div>
+            <button type="button" className="mk-atp__botao" onClick={() => setSoOsMeus((v) => !v)} data-testid="meus-servicos-alternar">
+              {soOsMeus ? "Ver todos" : "Só os meus"}
+            </button>
+          </div>
+          {servicos.length ? (
+            <div className="mk-atp__lista">
+              {servicos.map((s) => (
+                <button key={s.m.id} type="button" className="mk-atp__linha" onClick={() => ir({ servico: s }, "empurrar")} data-testid="meu-servico">
+                  <span className="mk-atp__linha-txt">
+                    <strong>{s.titulo}</strong>
+                    <small>{s.sub}</small>
+                  </span>
+                  <Seta size={18} aria-hidden />
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="mk-atp__vazio">{soOsMeus ? "Nenhum serviço com você de responsável." : "Nenhum serviço em andamento com máquina."}</div>
+          )}
+          <div className="mk-atp__titulo">Lançamentos</div>
+        </div>
         <ListaDeLancadas
           itens={itens}
           filtro={filtro}

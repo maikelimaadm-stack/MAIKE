@@ -14,7 +14,9 @@ vi.mock('@capacitor/core', () => ({ Capacitor: { getPlatform: () => plataforma.a
 
 const perguntar = vi.fn();
 const confirmar = vi.fn();
+const cancelar = vi.fn(() => Promise.resolve({ cancelado: true }));
 const listarAvisos = vi.fn();
+const carregarConversa = vi.fn();
 let opcoesDoFluxo = null;
 vi.mock('@/services/assistenteService', () => ({
   perguntarAssistenteAoVivo: (d, o) => {
@@ -22,10 +24,14 @@ vi.mock('@/services/assistenteService', () => ({
     return perguntar(d, o);
   },
   confirmarLancamento: (vale) => confirmar(vale),
+  cancelarLancamento: (vale) => cancelar(vale),
   listarAvisos: (empresaId) => listarAvisos(empresaId),
+  carregarConversa: (empresaId) => carregarConversa(empresaId),
+  // D-PROD-605: sem a voz natural no servidor; a fala sai pela voz do aparelho, como estes testes esperam.
+  vozNaturalDaResposta: () => Promise.reject(new ApiError(API_ERROR_CODES.ASSISTENTE_VOZ_NAO_CONFIGURADA)),
 }));
 
-import AssistenteFlutuante, { comandoDeVoz, PRAZO_RESPOSTA_MS, MENSAGEM_DEMOROU } from '@/components/assistente/AssistenteFlutuante';
+import AssistenteFlutuante, { falasDoServidor, comandoDeVoz, PRAZO_RESPOSTA_MS, MENSAGEM_DEMOROU } from '@/components/assistente/AssistenteFlutuante';
 import { textoParaFalar, mensagemDoErroDeVoz, ehEco, MENSAGEM_NAO_OUVI, MENSAGEM_SEM_PERMISSAO_VOZ } from '@/hooks/useVozDoAssistente';
 import { avisosNovos } from '@/hooks/useAvisosDoAssistente';
 
@@ -34,6 +40,8 @@ beforeEach(() => {
   confirmar.mockReset();
   listarAvisos.mockReset();
   listarAvisos.mockReturnValue(new Promise(() => {})); // por padrão, sem resposta: os outros testes não veem o sino
+  carregarConversa.mockReset();
+  carregarConversa.mockReturnValue(new Promise(() => {})); // por padrão, nada guardado chega: os outros testes começam vazios
   window.localStorage?.clear?.();
 });
 afterEach(() => cleanup());
@@ -74,6 +82,35 @@ describe('AssistenteFlutuante — lançamento com Confirmar (D-PROD-596)', () =>
     expect(JSON.stringify(historico)).not.toContain('assinatura');
   });
 
+  it('D-PROD-638: "confirma" escrito confirma o cartão sem nova pergunta à IA', async () => {
+    perguntar.mockResolvedValueOnce({ resposta: 'Preparei. Confira.', acoes: [CARTAO] });
+    confirmar.mockResolvedValueOnce({ lancado: true, status: 201, registro: { id: 'x', numero: 7 } });
+    render(<AssistenteFlutuante empresaId="emp-1" tela="MapaGeral" />);
+    fireEvent.click(screen.getByTestId('assistente-botao'));
+    perguntarPeloCampo('lança 40 kg de ureia no galpão');
+    await waitFor(() => expect(screen.getByTestId('assistente-lancamento')).toBeTruthy());
+    perguntarPeloCampo('Confirma');
+    await waitFor(() => expect(confirmar).toHaveBeenCalledWith('abcdefghijklmnop.assinatura'));
+    expect(perguntar).toHaveBeenCalledTimes(1);
+  });
+
+  it('D-PROD-638: cartão de exclusão só confirma com "confirma excluir"', async () => {
+    const EXCLUIR = { ...CARTAO, operacao: 'estoque.entrada.excluir', titulo: 'Excluir entrada', perigoso: true };
+    perguntar.mockResolvedValueOnce({ resposta: 'Vou excluir a entrada nº 12.', acoes: [EXCLUIR] });
+    confirmar.mockResolvedValueOnce({ lancado: true, status: 200, registro: { id: 'x', numero: 12 } });
+    render(<AssistenteFlutuante empresaId="emp-1" tela="MapaGeral" />);
+    fireEvent.click(screen.getByTestId('assistente-botao'));
+    perguntarPeloCampo('exclui a entrada 12');
+    await waitFor(() => expect(screen.getByTestId('assistente-lancamento')).toBeTruthy());
+    expect(screen.getByTestId('assistente-lancamento-confirmar').textContent).toContain('Confirmar exclusão');
+    perguntarPeloCampo('confirma');
+    await waitFor(() => expect(screen.getByText(/diga ou escreva "confirma excluir"/)).toBeTruthy());
+    expect(confirmar).not.toHaveBeenCalled();
+    perguntarPeloCampo('confirma excluir');
+    await waitFor(() => expect(confirmar).toHaveBeenCalledWith('abcdefghijklmnop.assinatura'));
+    expect(perguntar).toHaveBeenCalledTimes(1);
+  });
+
   it('erro do servidor fica no cartão com "Tentar de novo"; Cancelar não grava nada', async () => {
     perguntar.mockResolvedValueOnce({ resposta: 'Preparei.', acoes: [CARTAO, { ...CARTAO, titulo: 'Saída do estoque' }] });
     confirmar.mockResolvedValueOnce({ lancado: false, status: 409, mensagem: 'Saldo insuficiente no Galpão.' });
@@ -87,6 +124,8 @@ describe('AssistenteFlutuante — lançamento com Confirmar (D-PROD-596)', () =>
     fireEvent.click(screen.getAllByTestId('assistente-lancamento-cancelar')[1]);
     expect(screen.getByText('Cancelado. Nada foi gravado.')).toBeTruthy();
     expect(confirmar).toHaveBeenCalledTimes(1);
+    // D-PROD-628: o servidor também fica sabendo (outra aba não confirma mais o cartão cancelado).
+    expect(cancelar).toHaveBeenCalledWith(CARTAO.vale);
   });
 
   it('ignora cartão sem vale', async () => {
@@ -96,6 +135,63 @@ describe('AssistenteFlutuante — lançamento com Confirmar (D-PROD-596)', () =>
     perguntarPeloCampo('lança');
     await waitFor(() => expect(screen.getByText('x')).toBeTruthy());
     expect(screen.queryByTestId('assistente-lancamento')).toBeNull();
+  });
+});
+
+describe('AssistenteFlutuante — conversa guardada no servidor (D-PROD-623)', () => {
+  const GUARDADAS = [
+    { papel: 'usuario', texto: 'lança 40 kg de ureia no galpão' },
+    { papel: 'assistente', texto: 'Preparei a entrada.', cartoes: [CARTAO] },
+    { papel: 'usuario', texto: 'e a outra?' },
+    { papel: 'assistente', texto: 'Lancei.', cartoes: [{ ...CARTAO, vale: undefined, estado: 'lancado', mensagem: 'nº 9' }] },
+  ];
+
+  it('falasDoServidor: cartão com vale volta pendente, lançado volta com o número, lixo fica de fora', () => {
+    const falas = falasDoServidor([...GUARDADAS, { papel: 'sistema', texto: 'x' }, null, { papel: 'usuario', texto: '  ' }]);
+    expect(falas).toHaveLength(4);
+    expect(falas[1].lancamentos[0]).toMatchObject({ titulo: 'Entrada no estoque', vale: CARTAO.vale, estado: 'pendente' });
+    expect(falas[3].lancamentos[0]).toMatchObject({ estado: 'lancado', mensagem: 'nº 9', vale: '' });
+    expect(falas[0].lancamentos).toBeUndefined();
+    expect(falasDoServidor(undefined)).toEqual([]);
+  });
+
+  it('ao abrir com a lista vazia, mostra a conversa guardada com o cartão pendente e o já lançado', async () => {
+    carregarConversa.mockResolvedValueOnce({ mensagens: GUARDADAS });
+    confirmar.mockResolvedValueOnce({ lancado: true, status: 201, registro: { id: 'x', numero: 12 } });
+    render(<AssistenteFlutuante empresaId="emp-1" tela="MapaGeral" />);
+    expect(carregarConversa).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('assistente-botao'));
+    await waitFor(() => expect(screen.getAllByTestId('assistente-lancamento')).toHaveLength(2));
+    expect(carregarConversa).toHaveBeenCalledWith('emp-1');
+    expect(screen.getByText('Preparei a entrada.')).toBeTruthy();
+    expect(screen.getByTestId('assistente-lancamento-ok').textContent).toContain('Lançado nº 9');
+    fireEvent.click(screen.getByTestId('assistente-lancamento-confirmar'));
+    await waitFor(() => expect(confirmar).toHaveBeenCalledWith(CARTAO.vale));
+  });
+
+  it('falha ao carregar é ignorada e a conversa fica vazia; reabrir com falas não busca de novo', async () => {
+    carregarConversa.mockRejectedValueOnce(new Error('sem rede'));
+    perguntar.mockResolvedValueOnce({ resposta: 'Olá!' });
+    render(<AssistenteFlutuante empresaId="emp-1" />);
+    fireEvent.click(screen.getByTestId('assistente-botao'));
+    await waitFor(() => expect(carregarConversa).toHaveBeenCalledTimes(1));
+    expect(screen.queryByTestId('assistente-lancamento')).toBeNull();
+    perguntarPeloCampo('oi');
+    await waitFor(() => expect(screen.getByText('Olá!')).toBeTruthy());
+    fireEvent.click(screen.getByTestId('assistente-fechar'));
+    fireEvent.click(screen.getByTestId('assistente-botao'));
+    expect(carregarConversa).toHaveBeenCalledTimes(1);
+  });
+
+  it('a conversa de outra fazenda que chega atrasada é descartada', async () => {
+    let entregar;
+    carregarConversa.mockReturnValueOnce(new Promise((r) => { entregar = r; }));
+    const { rerender } = render(<AssistenteFlutuante empresaId="emp-1" />);
+    fireEvent.click(screen.getByTestId('assistente-botao'));
+    await waitFor(() => expect(carregarConversa).toHaveBeenCalledWith('emp-1'));
+    rerender(<AssistenteFlutuante empresaId="emp-2" />);
+    await act(async () => { entregar({ mensagens: GUARDADAS }); });
+    expect(screen.queryByText('Preparei a entrada.')).toBeNull();
   });
 });
 
@@ -420,6 +516,44 @@ describe('AssistenteFlutuante — falar e ouvir (D-PROD-598)', () => {
     await waitFor(() => expect(falado.at(-1).text).toBe('Pronto, lançado número 7.'));
   });
 
+  it('D-PROD-609: a esfera do MAK IA acompanha o estado da conversa', async () => {
+    render(<AssistenteFlutuante empresaId="emp-1" />);
+    expect(screen.getByTestId('assistente-esfera-botao')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('assistente-botao'));
+    expect(screen.getByTestId('assistente-esfera').getAttribute('data-estado')).toBe('esperando');
+    fireEvent.click(screen.getByTestId('assistente-conversar'));
+    expect(screen.getByTestId('assistente-esfera-conversa').getAttribute('data-estado')).toBe('ouvindo');
+    expect(screen.getByTestId('assistente-conversa-sair').getAttribute('aria-label')).toBe('Encerrar conversa');
+  });
+
+  it('D-PROD-613: na conversa por voz só flutuam a última resposta (com o cartão) e a pílula sobre a tela', async () => {
+    perguntar.mockResolvedValueOnce({ resposta: 'Tem 120 cabeças.' }).mockResolvedValueOnce({ resposta: 'Preparei a entrada. Confira e diga confirma.', acoes: [CARTAO] });
+    render(<AssistenteFlutuante empresaId="emp-1" />);
+    fireEvent.click(screen.getByTestId('assistente-botao'));
+    expect(screen.getByTestId('assistente-painel').getAttribute('data-modo')).toBe('painel');
+    perguntarPeloCampo('quantas cabeças tenho');
+    await waitFor(() => expect(screen.getByTestId('assistente-fala-resposta').textContent).toContain('120'));
+    fireEvent.click(screen.getByTestId('assistente-conversar'));
+    const painel = screen.getByTestId('assistente-painel');
+    expect(painel.getAttribute('data-modo')).toBe('conversa');
+    // Sem fundo de folha nem cabeçalho: a tela do sistema fica visível atrás.
+    expect(painel.className).toContain('pointer-events-none');
+    expect(painel.className).not.toContain('bg-[color:var(--ds-superficie)]');
+    expect(painel.querySelector('header').className).toContain('hidden');
+    act(() => ReconhecedorFalso.ultimo.dizer('lança 40 kg de ureia', true));
+    await waitFor(() => expect(screen.getByTestId('assistente-lancamento')).toBeTruthy());
+    // A pergunta e a resposta antigas ficam escondidas; a última resposta flutua com o cartão.
+    const respostas = screen.getAllByTestId('assistente-fala-resposta');
+    expect(respostas[0].parentElement.className).toContain('hidden');
+    expect(respostas.at(-1).parentElement.className).not.toContain('hidden');
+    expect(respostas.at(-1).contains(screen.getByTestId('assistente-lancamento'))).toBe(true);
+    for (const u of screen.getAllByTestId('assistente-fala-usuario')) expect(u.parentElement.className).toContain('hidden');
+    expect(screen.getByTestId('assistente-conversa')).toBeTruthy();
+    // Encerrar a conversa volta o painel.
+    fireEvent.click(screen.getByTestId('assistente-conversa-sair'));
+    await waitFor(() => expect(screen.getByTestId('assistente-painel').getAttribute('data-modo')).toBe('painel'));
+  });
+
   it('modo conversa: ouve, responde falando, ouve de novo sozinho e "tchau" encerra', async () => {
     perguntar.mockResolvedValueOnce({ resposta: 'Tem 120 cabeças.' });
     render(<AssistenteFlutuante empresaId="emp-1" />);
@@ -470,6 +604,8 @@ describe('AssistenteFlutuante — falar e ouvir (D-PROD-598)', () => {
     expect(comandoDeVoz('Confirma')).toBe('confirma');
     expect(comandoDeVoz('pode lançar')).toBe('confirma');
     expect(comandoDeVoz('cancela')).toBe('cancela');
+    expect(comandoDeVoz('Confirma excluir')).toBe('confirma_excluir');
+    expect(comandoDeVoz('pode excluir')).toBe('confirma_excluir');
     expect(comandoDeVoz('confirma quantas cabeças tenho')).toBeNull();
     expect(comandoDeVoz('quanto tem de ureia')).toBeNull();
     expect(ehEco('o pasto três está', 'O pasto três está pronto.')).toBe(true);

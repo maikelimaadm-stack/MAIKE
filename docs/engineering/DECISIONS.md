@@ -15447,4 +15447,543 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R14/R15/R16:** a tela não muda (o balão do chat é o mesmo); a IA continua desligada no iPhone por decisão do dono; sem build.
 - **Testes:** `scripts/tests/gates/conhecimento-produto.test.mjs` (montagem, versão que muda só onde mudou, fluxo, contexto, alternativas, arquivo gerado; fluxos de negócio: operação fora do catálogo para a montagem, cada regra existe no arquivo citado, cada ferramenta existe, ordem da apartação), `backend/tests/assistenteConhecimentoProduto.test.mjs` (recorte por 4 perfis, passo de outro acesso, pedido de apartação com o fluxo na mensagem e pergunta de dados sem, busca com fonte, guardas descritas, contexto na mensagem e fora do banco, outra empresa e antigo descartados, 400 no formato errado, ferramenta no recorte) e `tests/smoke/assistenteContextoTela.test.js` (contexto montado no navegador e no corpo).
 
-<!-- Próxima decisão: D-PROD-605 -->
+## D-PROD-605 — MAK IA com voz natural (atualiza D-PROD-598)
+
+**Data:** 2026-12-17 · **Tipo:** assistente (rota nova no servidor e fala no cliente; sem migração, sem banco, sem tela nova)
+
+> **Numeração:** nasceu D-PROD-604 e passou a D-PROD-605: a PR #701 (máquinas do serviço, rascunho) também usava a D-PROD-604, e antes do merge a `main` deu a D-PROD-604 ao conhecimento do produto (PR #702) e passou a indicar `Próxima decisão: D-PROD-605`, que é esta. O marcador passa a D-PROD-606. Conferir de novo antes do merge (regra A5).
+
+- **Contexto:** o proprietário quer que o MAK IA (o "Jarvis" da fazenda) fale com uma voz natural, não com a voz robótica do aparelho ou do navegador (D-PROD-598).
+- **Decisão (1 — servidor):** rota `POST /assistente/voz` {texto} (1 a 1.200 caracteres, corpo fechado), com a mesma autenticação e a mesma permissão do chat (`mak-ia-chat`) e o mesmo limite de taxa das rotas `/assistente/*` (10 por minuto por sessão). O servidor pede o áudio ao Text-to-Speech do Google Cloud, vozes Chirp 3: HD em `pt-BR`, formato MP3, com prazo de 10 s, e devolve `{ audio, tipo: 'audio/mpeg', voz }` (MP3 em base64, que o WebView e o navegador tocam). Código em `backend/src/modules/assistente/assistenteVozNatural.js`.
+- **Decisão (2 — chave e voz):** a chave fica só no servidor, em `GOOGLE_TTS_API_KEY`, e vai no cabeçalho `X-Goog-Api-Key`, nunca na URL nem no log. A voz vem de `MAK_IA_VOZ` (formato `pt-BR-<modelo>-<voz>`); vazia ou fora do formato, vale a padrão `pt-BR-Chirp3-HD-Algieba` (masculina, suave; corrigido na D-PROD-606). Sem a chave: 503 `ASSISTENTE_VOZ_NAO_CONFIGURADA`. Chave recusada pelo serviço (401/403: chave errada, API desligada no projeto ou chave restrita a outra API) também vira `ASSISTENTE_VOZ_NAO_CONFIGURADA`. Falha do serviço, prazo, rede ou resposta sem áudio: 503 `ASSISTENTE_VOZ_INDISPONIVEL`. No log, só o status HTTP ou o nome do erro, nunca o texto nem a chave.
+- **Decisão (3 — cache):** as 40 falas mais recentes ficam em memória por instância do servidor (chave = hash da voz e do texto; o texto não fica guardado). A mesma frase ("Até mais.", o resumo repetido) não é sintetizada de novo. Nada é gravado no banco.
+- **Decisão (4 — cliente):** `falar` (`src/hooks/useVozDoAssistente.js`) pede primeiro a voz natural, no site e no app (o áudio toca no próprio WebView com `Audio`). Sem a chave no servidor, a voz natural fica desligada até o app ou a página abrir de novo, e a fala sai pela voz do aparelho, como antes, sem aviso. Falha só daquela vez (rede, prazo, o aparelho não deixou tocar): aquela fala vai pela voz do aparelho e a próxima tenta de novo. Sem internet, nem tenta. Calar, falar por cima, fechar o chat e desmontar param o áudio e cancelam o pedido. A detecção de eco (`falandoTexto`/`ultimaFala`), o número da fala e o `terminou` valem igual nas duas vozes. Porta `vozNaturalDoAssistente` em `assistenteNativePort.js` e serviço `vozNaturalDaResposta`.
+- **Custo:** Chirp 3: HD tem 1 milhão de caracteres por mês sem custo; depois, US$ 30 por milhão. Uma resposta falada tem até cerca de 720 caracteres (`textoParaFalar` corta em 700). Recomendado ao proprietário: restringir a chave à Cloud Text-to-Speech API e pôr uma cota diária de caracteres no projeto do Google Cloud.
+- **Para ligar:** o proprietário cadastra `GOOGLE_TTS_API_KEY` (e, se quiser outra voz, `MAK_IA_VOZ`) no ambiente do backend em produção (Vercel, Production, como `Sensitive`) e publica de novo. Sem isso nada muda.
+- **R13:** o serviço de voz é ferramenta usada por dentro, citada como fonte técnica (como o Google Maps); nenhum app de referência.
+- **R14/R15/R16:** a mesma regra no site e no app Android; no iPhone o chat segue desligado (D-PROD-230) e a voz entra junto com ele. Nenhuma tela, componente ou visual mudou. **Não precisa de build novo do iOS nem de APK novo** (o áudio toca no WebView que já existe).
+- **Testes:** `backend/tests/assistenteVozNatural.test.mjs` (serviço de voz falso: chave só no cabeçalho, voz padrão e do ambiente, cache, sem chave, chave recusada, erro, rede, prazo, corpo sem áudio, corpo fechado, 401 e 403 sem a permissão do chat) e `tests/smoke/vozNaturalD605.test.jsx` (toca o MP3, sem chave cai na voz do aparelho e não pede de novo, falha de uma vez, aparelho que não deixa tocar, calar no meio e durante o pedido, sem internet, desmontar, porta da API); `assistenteFlutuante.test.jsx` ganhou o serviço falso da voz natural.
+
+## D-PROD-606 — MAK IA com voz no estilo de leitor calmo, opcional (atualiza D-PROD-605)
+
+**Data:** 2026-12-17 · **Tipo:** assistente (servidor; sem migração, sem banco, sem tela nova)
+
+> **Numeração:** a `main` (`cd2aae2`, com a D-PROD-605 da PR #703) indica `Próxima decisão: D-PROD-606`, que é esta (`node scripts/dev/proxima-decisao.mjs`). O marcador passa a D-PROD-607. Conferir de novo antes do merge (regra A5).
+
+- **Contexto:** o proprietário ouviu no Google AI Studio a voz Algieba seguindo uma instrução de estilo (leitor calmo) e pediu esse estilo no MAK IA, mantendo a voz padrão.
+- **Decisão (1 — modelo com estilo, opcional):** `MAK_IA_VOZ_MODELO=gemini` (ou `gemini-2.5-flash-tts` / `gemini-2.5-pro-tts`) faz o servidor pedir o áudio ao Gemini-TTS do mesmo Cloud Text-to-Speech, com a mesma chave (`GOOGLE_TTS_API_KEY`, no cabeçalho), a mesma voz (`Algieba`, ou a de `MAK_IA_VOZ`), `languageCode` `pt-BR` e a instrução de estilo em `input.prompt`. Vazia ou com outro valor, nada muda: só a Chirp 3: HD (D-PROD-605).
+- **Decisão (2 — estilo):** a instrução vem de `MAK_IA_VOZ_ESTILO` (até 1.000 caracteres, espaços juntados); vazia, vale a padrão: "Fale em português do Brasil, com voz calma, suave e segura, como um assistente pessoal atencioso. Ritmo tranquilo, sem pressa, com pausas naturais entre as frases. Tom acolhedor e confiante, nunca robótico nem animado demais. Números e nomes de pastos falados com clareza."
+- **Decisão (3 — volta para a Chirp):** se o Gemini falhar, recusar ou passar de 8 s, a mesma frase sai pela Chirp 3: HD, sem erro para o usuário. Se o Google recusar a chave para o Gemini (401/403), o servidor deixa de tentar o Gemini por 10 minutos naquela instância, para não somar espera a cada fala. Sem chave, continua a voz do aparelho (D-PROD-605).
+- **Decisão (4 — cache):** a chave do cache inclui o modelo e o estilo, para uma fala com estilo não ser trocada por uma sem estilo.
+- **Custo:** o Gemini-TTS **não tem franquia grátis**: US$ 0,50 por milhão de tokens de texto e US$ 10 por milhão de tokens de áudio (25 tokens por segundo, cerca de US$ 0,00025 por segundo de fala; o Pro custa o dobro). Com 100 respostas de 20 s por dia, cerca de US$ 15 por mês. Por isso fica desligado até o proprietário cadastrar `MAK_IA_VOZ_MODELO`.
+- **A confirmar:** a documentação do Gemini-TTS mostra autenticação por token OAuth; não está confirmado que a chave de API sirva. Se não servir, a Chirp continua falando sozinha (item 3).
+- **Correção da D-PROD-605:** a voz padrão é `pt-BR-Chirp3-HD-Algieba` (masculina, suave), como no código; o texto da D-PROD-605 ainda citava a Charon.
+- **R13:** o serviço de voz é ferramenta usada por dentro, como fonte técnica; nenhum app de referência.
+- **R14/R15/R16:** só servidor; site e app Android usam a mesma rota. Nenhuma tela mudou. Não precisa de build do iOS nem de APK novo.
+- **Testes:** `backend/tests/assistenteVozNatural.test.mjs` (corpo do Gemini com estilo e voz, cache separado, estilo e modelo do ambiente, modelo inválido, 500 e 403 voltam para a Chirp, pausa depois da recusa, prazo).
+
+## D-PROD-607 — MAK IA: todo cartão passa pela rota real antes de aparecer, sequência numa resposta só e rebanho pela regra do servidor
+
+**Data:** 2026-12-17 · **Tipo:** correção do chat (sem rota nova, sem migração, sem tela)
+
+> **Numeração:** a `main` (`34af2d3`) indica `Próxima decisão: D-PROD-607`, que é esta; o marcador passa a D-PROD-608. Conferir de novo antes do merge (regra A5).
+
+- **Contexto:** numa apartação (16/12, Fazenda Kaiman) o chat (1) montou "Mudança de categoria" com o nome do cadastro da fazenda (`BEZERRO 09 A 12 MESES`) em `categoria_atual`, enquanto o livro do rebanho guarda o grupo pela **categoria oficial** (`Bezerro 0 a 12 meses`): o validador achou zero animais e recusou com "saldo insuficiente na categoria nesta área" no curral e no KM - 11 B; (2) mandou `lotes_selecionados` na Pesagem, campo só da Mudança, e a rota recusou; (3) dividiu bezerros e garrotes sozinho e não avisou que a transferência junta os animais ao grupo da mesma categoria no destino (peso médio vira a média dos dois); (4) quebrou a apartação em rodadas. O ensaio antigo do cartão rodava autenticação, esquema e guarda, mas **não** o handler, então o cartão aparecia válido e falhava ao confirmar. O usuário pediu que a correção valha para todo lançamento, não só para o mapa.
+- **Decisão (1 — ensaio desfeito, para todo módulo):** `preparar_lancamento` roda o pedido na **rota real** (`request.server.inject`, mesma sessão) dentro de uma transação que **sempre** é desfeita (`emEnsaioDesfeito` em `backend/src/database/prismaClient.js`). `getPrismaClient()` passa a devolver uma porta (Proxy) sobre o cliente: fora do ensaio repassa tudo ao cliente real; dentro, repassa à transação do ensaio (guardada num `AsyncLocalStorage`), `$transaction(fn)` vira `fn(porta)` e a lista vira chamadas em sequência. Assim a regra conferida é a mesma do servidor, em financeiro, estoque, atividades e rebanho, sem lista paralela de regras. Recusa vira erro para o chat com o motivo da rota; o chat não mostra cartão que não passa. Se o ensaio não puder rodar (falha de infraestrutura ou 5xx), volta ao ensaio leve anterior.
+- **Decisão (2 — sequência numa resposta só):** quando o pedido tem passos dependentes, o chat prepara **todos** os cartões na mesma resposta, na ordem de confirmação. Cada cartão novo é ensaiado com os anteriores da mesma resposta aplicados antes, na mesma transação desfeita (até 12 passos), então o passo 3 é conferido como se 1 e 2 já tivessem sido lançados. O cartão mostra "Ordem: Passo N, confirme depois do passo N−1". Ao confirmar fora de ordem, a rota recusa e a mensagem diz que é o passo N e que os anteriores vêm antes. O chat só para quando o próximo passo precisa de um id que ainda não existe (rascunho financeiro, cadastro novo) ou de uma resposta da pessoa.
+- **Decisão (3 — rebanho pela categoria, resolvido duas vezes):** `backend/src/modules/assistente/assistenteRebanho.js` (`conferirRebanho`) traduz o pedido do chat para o corpo que a rota espera, lendo posições e saldo na data pela mesma regra do validador (partidas ativas até o dia). Grupo pelo id ou pela categoria (oficial ou nome do cadastro). Na transferência, item pela categoria exige `area_origem_id` e vira o grupo daquele pasto, com saldo somado por grupo. Pesagem, Morte e Abate perdem `lotes_selecionados` e campos de categoria que não são deles. Mudança grava a oficial, os `categoria_manejo_id_*` e os lotes, como a tela manda. A tradução roda dentro do ensaio (vendo os passos anteriores) e **de novo na confirmação**, porque o grupo criado pelo passo anterior só existe depois que ele é lançado; o vale guarda o pedido, não ids que ainda não existem.
+- **Decisão (4 — junção no destino é regra do sistema e passa a ser avisada):** a transferência leva os animais para a mesma chave (categoria, cadastro, sexo, identificador) no destino; se o grupo já existe, junta e o peso médio vira a média ponderada. Isso não muda. O cartão ganha a linha "No destino" ("N cab. de X se juntam ao grupo que já está no destino (M cab.); o peso médio vira a média dos dois") e o chat avisa antes de propor. Quantidades por categoria e por pasto são decisão da pessoa: o chat não mistura nem divide sozinho e pergunta quando só recebe o total.
+- **Decisão (5 — apartação ensinada):** numa resposta só: (1) tudo ao curral; (2) do curral a cada destino nas quantidades da pessoa, item pela categoria, sem mudar categoria no curral; (3) em cada destino a mudança de categoria com o peso da balança na linha e a pesagem dos grupos que receberam animais, pesagem depois da mudança. Se o destino já tinha aquela categoria, a pesagem vale para o grupo inteiro: pergunta antes.
+- **O que o chat vê:** `rebanho_por_pasto` devolve `categoria_oficial` de cada grupo; `formato_lancamento` lista em `tambem_aceita` as referências por categoria das operações de rebanho.
+- **Fora:** transferência continua sem peso por linha. Nenhum dado de produção foi alterado: a leitura de 17/12 mostra 36 garrotes ainda no CURRAL e nenhuma mudança de categoria nem pesagem lançada depois da apartação; correção só com o sim do usuário.
+- **Fronteira com outra frente:** o texto do chat (`PROMPT_SISTEMA` em `assistenteService.js`) é tocado também pela frente "conhecimento do produto" (D-PROD-604). Aqui só entram conferência, ordem e a regra do rebanho; descrição de fluxos de módulo fica lá.
+- **R14/R15/R16:** nada muda em tela, app ou iPhone; sem build.
+- **Testes:** `backend/tests/assistenteRebanhoConferencia.test.mjs` (função pura: nome do cadastro vira oficial; transferência pela categoria com saldo somado; categoria desconhecida e grupo ambíguo; pesagem pela categoria; morte/abate; nascimento passa como veio) e `backend/tests/assistenteEnsaioDesfeito.test.mjs` (banco real: o ensaio desfaz inclusive transação aninhada e repassa o erro; apartação numa resposta com 4 cartões em ordem — curral, curral → KM - 11 B pela categoria, mudança pelo nome do cadastro, pesagem com `lotes_selecionados` solto — e o 5º recusado com o saldo que sobra; nada gravado ao preparar; confirmar o passo 2 antes do 1 é recusado com a mensagem de ordem; em ordem tudo lança e os saldos fecham; segunda transferência ao mesmo destino mostra o aviso de junção).
+
+## D-PROD-608 — máquinas do serviço, diário da máquina, serviço concluído e operador no lançamento (servidor)
+
+**Data:** 2026-12-17 · **Tipo:** servidor, migração CONTRACT aditiva `20261229100000_maquinas_do_servico` (aplicar só com o GO do proprietário) · **Relatório:** `docs/engineering/MAQUINAS-DO-SERVICO-SERVIDOR-D608-REPORT.md`
+
+> **Numeração:** nasceu D-PROD-602, mas antes do merge a `main` deu da D-PROD-602 à D-PROD-606 a outras PRs (#698, #699, #702, #703 e #704) e a D-PROD-607 à PR #705; `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-608, que é esta, e o marcador passa a D-PROD-609. O número não está no `migration.sql` (checksum inalterado), só na entrada de `MIGRATIONS_CONTRACT_APROVADAS`. Conferir de novo antes do merge (regra A5).
+
+- **Contexto:** fatia A (só servidor) do pedido "máquinas do serviço, diário e operador". **Serviço** = a atividade em andamento num pasto, identificada pelo 1º lançamento dela (`servico_id` = id do `ApontamentoAtividade`, de etapa ou avulso). A tela fica com a fatia B.
+- **Decisão (1 — máquinas do serviço):** tabela `MaquinaServico` (máquina, implemento, operador, `ativo`, entrada e saída). `GET/POST /processos-area/maquinas-servico` e `PATCH /processos-area/maquinas-servico/:id` (troca implemento ou operador, ou `{ativo:false}`). A mesma máquina ativa entra uma vez só no mesmo serviço: o POST devolve a que existe (200; nova é 201), garantido também por índice único parcial `(cliente_id, servico_id, bem_id) WHERE ativo`.
+- **Decisão (2 — diário da máquina):** tabelas `DiarioMaquina` e `DiarioMaquinaProduto`. `GET/POST /processos-area/diario-maquina` com os 7 tipos pedidos (`dia`, `deslocamento`, `troca_implemento`, `parada`, `abastecimento`, `manutencao`, `insumos`), nenhum outro; `PATCH /processos-area/diario-maquina/:id {hora_fim}` fecha o deslocamento aberto. `operation_id` obrigatório e idempotente; horímetro final ≥ inicial; área ≥ 0; decimais como texto com ponto. Insumos e combustível saem do estoque pelo motor que já existe (`prepararEstoque` → `aplicarSaidaDoProcesso`, origem `processo_area`); o custo fica na linha do diário com o `servico_id`, isto é, na atividade. Nenhum segundo caminho de baixa.
+- **Decisão (3 — serviço concluído):** tabela `ServicoConcluido` (uma por serviço). `GET/POST /processos-area/servicos-concluidos`; ao concluir, as máquinas ativas saem (`ativo=false`) e a data da conclusão é a de onde o descanso do pasto conta. Serviço concluído não recebe máquina nem diário.
+- **Decisão (4 — operador no lançamento):** o lançamento de atividade (etapa, avulso e lote) aceita `operador_id`/`operador_nome` no corpo e, por máquina, `operador_id`, `operador_nome`, `servico_tipo_id`, `servico_nome` e `area_feita` (opcionais). O operador é um funcionário ativo da fazenda; o nome gravado é o do cadastro. No lote, a área feita é repartida pelo tamanho dos pastos.
+- **Decisão (5 — capacidade do tanque):** sem coluna nova no bem: `capacidade_tanque_l` sai do implemento com capacidade em litros (D-PROD-297) e aparece nas opções de máquinas e implementos.
+- **Decisão (6 — antes da migração):** o código entra seguro antes da migração: as rotas novas respondem 422 `maquinas_servico_indisponivel` e o operador no lançamento 422 `operador_indisponivel`; as colunas novas nunca entram nos `select` de sempre.
+- **Segurança:** a fazenda nunca vem do corpo, da query, de params, header ou cookie para decidir permissão: vem de `auth_context` (R11); nas escritas o servidor tira a fazenda do serviço. `cliente_id` em todas as tabelas (R9), índices começando por `cliente_id` (R10), RLS ligado nas 4 tabelas novas, FKs compostas RESTRICT.
+- **Migração:** CONTRACT aditiva (entrada em `MIGRATIONS_CONTRACT_APROVADAS`, como a D-PROD-560): guarda; 7 colunas anuláveis, 3 FKs e 1 CHECK nas 2 tabelas de lançamento; o resto (4 tabelas, índices, RLS) pela allowlist EXPAND. Nada muda de valor.
+- **Fora:** telas, componentes, CSS e mapa (fatia B); o desenho das atividades da D-PROD-594 não muda.
+- **R14/R15/R16:** só servidor; site, Android e iPhone usam as mesmas rotas quando a fatia B chegar.
+- **Testes:** `backend/tests/maquinasServico.test.mjs`, `diarioMaquina.test.mjs`, `atividadesOperador.test.mjs` (tenancy, idempotência, regras, baixa de estoque, antes da migração), `scripts/tests/deploy/premerge-migrate.test.mjs` (B81a a B81c).
+
+## D-PROD-609 — esfera do MAK IA e barra de conversa por voz no visual aprovado (só visual)
+
+> **Numeração:** a `main` (`d64de93`) indica `Próxima decisão: D-PROD-609`, que é esta; o marcador passa a D-PROD-610. Conferir de novo antes do merge (regra A5).
+
+- **Contexto:** o estilo novo do chat e a esfera foram aprovados só no desenho "MAK IA: tela de conversa por voz" (estilo de barrinhas, sem logo, verde no fundo claro e no escuro) e nunca entraram no código; o Maike não via a mudança.
+- **Decisão:** `src/components/assistente/EsferaMakIA.jsx` desenha a esfera em canvas (barrinhas que giram e ondulam; ouvindo, pensando, falando e parado com movimentos próprios; verde nos dois temas, lido de `data-tema`). Ela aparece no botão flutuante, no cabeçalho (título passa a "MAK IA"), no "Pensando…" e na barra de conversa por voz, que vira a pílula do desenho: esfera, "MAK IA" com o estado e a fala, microfone e Encerrar redondo.
+- **Só visual:** nenhum comportamento muda (envio, voz, cartões, avisos e testids continuam). Respeita "reduzir movimento" (esfera parada) e para de desenhar com a aba escondida; sem canvas não desenha e não quebra.
+- **R13:** desenho próprio, sem marca de terceiros. **R14/R15/R16:** site e Android iguais; no app do iPhone o assistente continua desligado (D-PROD-230), sem build novo.
+- **Testes:** `tests/smoke/assistenteFlutuante.test.jsx` (a esfera acompanha o estado da conversa).
+
+## D-PROD-610 — diário da máquina: o tipo insumos é só dos produtos
+
+**Data:** 2026-12-17 · **Tipo:** servidor, sem migração · **Base:** D-PROD-608
+
+> **Numeração:** a `main` (`373631d`) deu a D-PROD-609 à PR #706 e indica `Próxima decisão: D-PROD-610`, que é esta, e o marcador passa a D-PROD-611. Conferir de novo antes do merge (regra A5).
+
+- **Contexto:** a D-PROD-608 deixou o tipo `insumos` do diário aceitar também os campos do dia (horas, horímetro, área, parada) e pediu a confirmação do dono. O dono respondeu: "Insumos só produtos".
+- **Decisão:** no `POST /processos-area/diario-maquina` com `tipo: "insumos"`, mandar `hora_inicio`, `hora_fim`, `horimetro_inicial`, `horimetro_final`, `horas_deslocamento`, `area_feita`, `motivo_parada` ou `parou: true` responde 422 `campo_do_dia_em_insumos` ("os insumos são só os produtos: o campo X vai no registro do dia"), com o campo em `details.field`. Nada é gravado e o estoque não baixa. O horímetro e a área ficam no registro `dia`.
+- **Continua no tipo insumos:** os produtos com o depósito, o volume da calda (`volume_l`), a sobra (`litros`, `destino_implemento_id`, `motivo`, `origem_servico_id`) e a observação.
+- **Banco:** sem migração. O banco não tem CHECK para isso; a regra é do serviço, como as outras de "campo fora do tipo". Nenhum registro de insumos existe em produção (as tabelas entraram hoje).
+- **R14/R15/R16:** só servidor; a tela da fatia B não manda campos do dia no tipo insumos.
+- **Testes:** `backend/tests/diarioMaquina.test.mjs` (a calda sem campos do dia grava com horímetro e área nulos; 6 recusas com `campo_do_dia_em_insumos` e nada gravado).
+
+## D-PROD-611 — MAK IA: entender o pedido antes de lançar (raciocínio maior)
+
+**Data:** 2026-12-17 · **Tipo:** servidor, sem migração · **Base:** D-PROD-596, D-PROD-598
+
+> **Numeração:** a `main` (`38a4fd1`) indica `Próxima decisão: D-PROD-611`, que é esta (a #709 ficou com a D-PROD-612 e o marcador está em D-PROD-613). Conferir de novo antes do merge (regra A5).
+
+- **Contexto:** o dono lançou pelo chat transferências e uma mudança de categoria diferentes do que pediu e disse: "ele tem que tentar entender oque eu quero organize isso igual a você o nivel de racicionio dele tem que ser grande". Toda chamada ia com `effort: 'low'` (pensado para consultas rápidas) e o prompt não mandava montar e dizer o plano antes dos cartões.
+- **Decisão 1 (raciocínio):** `esforcoDoPedido` escolhe o `output_config.effort` de cada chamada: `high` quando a pergunta ou a última fala da pessoa no histórico é de ação (lançar, transferir, mover, levar, apartar, mudar, excluir, desfazer, cancelar, estornar, cadastrar, pesar, comprar, pagar, abastecer, automação…); `medium` nas consultas; perto do fim do prazo cai (menos de 25 s → `medium`, menos de 15 s → `low`) para a resposta caber nos 60 s da função. `MAX_TOKENS` passa de 4.000 para 12.000, porque o pensamento conta no limite. Modelo e prazo não mudam.
+- **Decisão 2 (prompt):** nova seção "Entender o pedido" no `PROMPT_SISTEMA`, antes de "Lançar e cadastrar": descobrir o resultado que a pessoa quer; separar o quê, quantos de cada categoria, de onde, para onde e quando; conferir nas consultas; na dúvida, UMA pergunta com opções antes de qualquer cartão; nunca completar quantidade, categoria, pasto, produto ou data por conta própria; escrever numa linha o plano como entendeu e preparar os cartões exatamente assim; nunca um lançamento diferente do pedido nem passo a mais (ex.: mudar categoria numa transferência); desfazer/excluir só o lançamento exato, avisando quando desfazer não volta tudo como era.
+- **Custo:** pensar mais gasta mais tokens por pedido de lançamento (o uso segue registrado em `AssistenteUso`, D-PROD-587). Consultas passam de `low` para `medium`.
+- **Sem limite de perguntas (pedido do dono, 2026-12-17):** ele chegou às 40 perguntas em 24 h e pediu para tirar o limite. O padrão de `ASSISTENTE_PERGUNTAS_DIA_USUARIO` passa de 40 para 0 (sem limite). O teto de gasto de US$ 30 por conta em 30 dias (`ASSISTENTE_TETO_30D_CLIENTE_USD`) fica como rede de segurança de custo; até hoje a conta gastou cerca de US$ 3,40 em 30 dias (média de US$ 0,08 por pergunta). A variável continua valendo se for posta na Vercel. Teste: `assistenteCusto.test.mjs` (padrão 0).
+- **R14/R15/R16:** só servidor; a tela não muda.
+- **Testes:** `backend/tests/assistenteLeitura.test.mjs` (consulta chega à API com `medium`; pedido de ação com `high` e `max_tokens` ≥ 12.000; resposta curta a uma pergunta do assistente segue o pedido anterior; queda perto do prazo; o prompt tem as regras novas).
+
+## D-PROD-612 — MAK IA: plano que trava num pasto não segue pela metade nesse pasto
+
+**Data:** 2026-12-17 · **Tipo:** servidor, sem migração · **Base:** D-PROD-607
+
+> **Numeração:** a `main` (`38a4fd1`) indica `Próxima decisão: D-PROD-611`, mas a PR #708 (raciocínio do MAK IA, aberta) já usa a D-PROD-611. Esta é a **D-PROD-612**; o marcador passa a D-PROD-613. Conferir de novo antes do merge (regra A5).
+
+- **Contexto:** na apartação da Kaiman (16/12) o plano combinado era mandar garrotes do curral para KM - 08 A, KM - 11 B, KM - 01 e KM - 14 C, com 96 bezerros virando garrote. O chat lançou 86 e 29 **bezerros** para KM - 11 B e KM - 01, sem a mudança de categoria no destino, pulou o KM - 08 A e pesou o KM - 01 como bezerro com o peso dos garrotes. O dono pediu a exclusão; os 5 lançamentos foram desfeitos na ordem certa (do mais recente ao mais antigo, regra da D-PROD-311), com backup, e o curral voltou a 170 bezerros, 92 garrotes e 7 touros.
+- **Causa:** quando um cartão do rebanho era recusado na conferência (a mudança de categoria no destino), o chat seguia com os outros cartões do mesmo pasto e o plano ficava pela metade, com a categoria e o peso errados.
+- **Decisão:** no executor do chat (`assistenteLancamentos.js`), um cartão do rebanho recusado trava o pasto dele (o do manejo e o de destino da transferência) nesta resposta: outro cartão do rebanho nesse pasto é recusado com "o cartão anterior neste pasto (…) foi recusado; refaça-o primeiro". Quando o recusado é refeito e passa, o pasto destrava. Outros pastos seguem. O `PROMPT_SISTEMA` da apartação diz que cada saída é da categoria do plano, que a mudança no destino vem antes da pesagem, que todos os destinos do plano ganham cartão e que a categoria da pesagem nunca é trocada para passar.
+- **Fora:** o raciocínio geral do chat e o visual (PR #708 e a frente do MAK IA).
+- **R14/R15/R16:** só servidor; site e Android usam a mesma rota; no app do iPhone o chat segue desligado (D-PROD-230).
+- **Testes:** `backend/tests/assistenteEnsaioDesfeito.test.mjs` (mudança recusada no destino trava a pesagem desse pasto; outro pasto segue; refeita, a pesagem passa).
+
+## D-PROD-613 — MAK IA: conversa por voz flutuando sobre a tela
+
+- **Contexto:** o dono disse que o chat não estava no estilo do desenho aprovado: na conversa por voz o painel do chat cobria a tela inteira, e no desenho só a resposta e a pílula de voz ficam por cima do sistema aberto.
+- **Decisão:** em `AssistenteFlutuante.jsx`, no modo conversa (`data-modo="conversa"`) o painel some: sem fundo, sem cabeçalho, sem avisos e sem sugestões, com `pointer-events-none` para a tela de baixo seguir clicável. Só flutuam a última resposta do MAK IA (com o cartão de confirmação, quando houver) e a pílula de voz, cada uma com `pointer-events-auto`. Falas antigas ficam ocultas e voltam ao encerrar. No modo painel nada muda.
+- **Numeração:** a D-PROD-611 é da PR #708 (raciocínio) e a D-PROD-612 da PR #709; esta é a D-PROD-613 e o marcador passa a D-PROD-614. Conferir de novo antes do merge (regra A5).
+- **R14/R15/R16:** só tela; site e Android recebem sem build. No app iPhone o chat segue desligado (D-PROD-230).
+- **Testes:** `tests/smoke/assistenteFlutuante.test.jsx` (modo muda, painel sem fundo e sem cabeçalho, falas antigas ocultas, última resposta com o cartão visível, Encerrar volta ao painel).
+
+## D-PROD-614 — Atividades no modelo aprovado: lançar, painel do pasto e máquinas do serviço
+
+**Data:** 2026-12-17 · **Tipo:** só tela (front), sem migração e sem rota nova · **Base:** D-PROD-594, D-PROD-608, D-PROD-610
+
+> **Numeração:** a `main` (`1e23b94`) indica `Próxima decisão: D-PROD-614`, que é esta (a D-PROD-613 ficou com a PR #710, mergeada antes). O marcador passa a D-PROD-615.
+
+- **Contexto:** o dono aprovou o desenho das telas de atividades num build do próprio app. A `main` ainda mostrava parte das atividades no modelo antigo e não tinha as telas das máquinas do serviço, cujo servidor entrou na D-PROD-608/610.
+- **Decisão:**
+  - "Lançar atividade": cartão "Operador responsável" (obrigatório; quem lança vem marcado), pasto fixo quando aberto pelo pasto, "O que esta máquina fez" (operador, serviço e área feita) em cada máquina, "Adicionar outra máquina", "Onde foi feita" numa folha só com pesquisa e "Pronto (n)". O corpo do lançamento leva `operador_id`/`operador_nome` e, por máquina, `operador_id`, `operador_nome`, `servico_tipo_id`, `servico_nome` e `area_feita` (texto com ponto). Quem lança, sem cadastro de funcionário, não vai como operador (o servidor só aceita funcionário).
+  - Painel de atividades do pasto: abas Resumo / Em andamento / Planejadas / Histórico; "Nova atividade" em duas perguntas (operação e serviço); serviço já aberto no pasto abre em vez de duplicar; com um serviço só em andamento, o painel abre nele (depois de ler planejamento, avulsos e máquinas).
+  - Máquinas do serviço (pasta `src/components/lancar-atividade/maquinas-servico/`): adicionar máquina com operador e implemento, lançamentos da máquina (dia, deslocamento, troca de implemento, parada, abastecimento, manutenção, insumos com calda ou carga, sobra e destino), tirar a máquina e concluir o serviço. Porta nova `src/apis/tarefas/maquinasServicoNativePort.js`, exposta pelo módulo Tarefas e por `src/services/maquinasServicoService.js`; o diário vai com `operation_id`.
+  - Lista de atividades do mapa: "Meus serviços" / "Ver todos" e os lançamentos.
+  - CSS das telas em `src/styles/atividades-artefato.css`, antes do `ds-legado.css`.
+- **Diferenças do desenho aprovado, de propósito:** listas de depósito só com depósitos que têm o produto (regra do dono); números já preenchidos sem separador de milhar (o desenho lia "1.200" como 1,2); campos vazios vão `null`; a cor do mapa fica a atual da `main` (PR #694).
+- **R13:** nenhum nome de outro aplicativo. **R14/R15/R16:** o mesmo desenho no site, no Android e no iPhone, pelos helpers de `src/lib/nativo/*`. **R17:** ícones só de `iconesDoSistema.js`. No app do iPhone as telas vêm dentro do app: aparecem lá com um build novo.
+- **Testes:** novos `lancarAtividadeMaquinasDoServico`, `maquinasServicoPorta`, `maquinasServicoTelas`, `atividadesDoPastoServicos`, `atividadesDoPastoPainel`; atualizados para o desenho novo `atividadesModeloBase1`, `lancarAtividadeVisualD540`, `atividadesSemAreasVisualD561`, `apple567PlanejamentoTela`, `apple568Planejamento`, `mapaFocoBarraV12`, `processosArea`. Nenhum teste apagado ou pulado.
+
+## D-PROD-615 — Máquinas do serviço: operador só funcionário e conclusão com o usuário da sessão
+
+**Data:** 2026-12-17 · **Tipo:** só tela (front) e porta, sem migração e sem rota nova · **Base:** D-PROD-608, D-PROD-614
+
+> **Numeração:** a `main` (`38480c2`) indica `Próxima decisão: D-PROD-615`, que é esta. O marcador passa a D-PROD-616.
+
+- **Contexto:** em produção, "Adicionar máquina" voltava 422 (`operador_inexistente`) e nada era gravado. A lista do responsável oferecia "Você" (`usuario:<id>`), mas o servidor (D-PROD-608) só aceita como operador um parceiro com o papel Funcionário, ativo e da mesma empresa (`operador_id` NOT NULL com FK para `Fornecedor`). Uma fazenda sem funcionário cadastrado só via "Você" e não conseguia lançar. Na conclusão do serviço, `por_id` ia como `usuario:<id>`, que o servidor recusaria como `por_divergente`.
+- **Decisão:**
+  - A lista do operador (adicionar máquina, dia, deslocamento, abastecimento) mostra só funcionários. Sem nenhum, mostra "Nenhum funcionário nesta fazenda. Cadastre em Parceiros com o papel Funcionário." (`TEXTO_SEM_FUNCIONARIO`), e "Adicionar máquina" mostra o mesmo aviso.
+  - "Concluir serviço": "Concluído por" oferece só o usuário logado. A porta tira o prefixo `usuario:` e manda o id puro em `por_id`; vazio, não manda `por_id` (o servidor usa a sessão).
+  - Aceitar o usuário logado como operador exige migração (coluna e FK) e fica para quando o dono pedir.
+- **R13/R14/R15/R16/R17:** sem nome de outro aplicativo; o mesmo no site, no Android e no iPhone; no app do iPhone aparece com um build novo.
+- **Testes:** novo `maquinasServicoOperadorFuncionario`. Nenhum teste apagado ou pulado.
+
+## D-PROD-616 — Lançar atividade: operador responsável opcional
+
+**Data:** 2026-12-18 · **Tipo:** só tela (front), sem migração e sem rota nova · **Base:** D-PROD-614, D-PROD-615
+
+> **Numeração:** a `main` (`b2f0894`) indica `Próxima decisão: D-PROD-616`, que é esta. O marcador passa a D-PROD-617.
+
+- **Contexto:** o dono pediu que abrir uma atividade não peça o operador responsável. O servidor já tratava o operador do lançamento como opcional (`operadorDoLancamento`: sem `operador_id`, nada é gravado; a coluna `ApontamentoAtividade.operador_id` é anulável em produção). Só a tela exigia: o campo tinha asterisco e, sem operador escolhido (por exemplo, quando a sessão ainda não tinha carregado o usuário), "Lançar" ficava travado.
+- **Decisão:** o campo "Operador" do lançamento deixa de ser obrigatório. Sem operador, o corpo vai sem `operador_id` e o lançamento grava normalmente. A escolha de um funcionário continua igual.
+- **R13/R14/R15/R16/R17:** sem nome de outro aplicativo; a mesma tela vale no site, no Android e no iPhone (não há tela nativa própria para este campo); no app do iPhone aparece com um build novo.
+- **Testes:** `lancarAtividadeMaquinasDoServico` troca o caso "é obrigatório" por "é opcional". Nenhum teste apagado ou pulado.
+
+## D-PROD-617 — MAK IA: raciocínio pelo tipo do pedido, consultas em paralelo e tempo por etapa
+
+**Data:** 2026-12-18 · **Tipo:** só servidor, sem migração e sem rota nova · **Base:** D-PROD-611
+
+> **Numeração:** a `main` (`511b17d`) indica `Próxima decisão: D-PROD-617`, que é esta. O marcador passa a D-PROD-618.
+
+- **Contexto:** o dono achou o MAK IA lento. Nos últimos 7 dias (`AuditLog`, `assistente.uso`): 53 perguntas, 2,6 chamadas à API por pergunta (até 5), 12 com 4 ou mais rodadas. A D-PROD-611 ligava raciocínio alto por palavra-chave ampla, as ferramentas de leitura rodavam uma por vez e cada resultado podia ter até 30 mil caracteres. Ele pediu raciocínio por assunto: baixo para conversa e consulta, médio e alto para o resto.
+- **Decisão:**
+  1. `tipoDoPedido` classifica a pergunta em `conversa`, `consulta`, `analise`, `lancamento` ou `complexo`, e `ESFORCO_DO_TIPO` dá o raciocínio: baixo, baixo, médio, médio e alto. Resposta curta herda o tipo da última mensagem quando ela era lançamento ou complexo. Lançamento com três ou mais pastos ou quatro ou mais números vira complexo. Com menos de 25 s restantes o alto cai para médio; com menos de 15 s, tudo cai para baixo.
+  2. As ferramentas de leitura de uma mesma rodada rodam em paralelo. `aplicar_filtro_tela` e `preparar_lancamento` continuam uma por vez e na ordem pedida, e só elas geram ações. Os resultados voltam à API na ordem original.
+  3. Resultado de ferramenta cai de 30 mil para 15 mil caracteres.
+  4. Limites, memórias e conhecimento da pergunta são buscados ao mesmo tempo, antes da primeira chamada.
+  5. O registro de uso guarda `tipo`, `esforco`, `ms_preparo`, `ms_ia`, `ms_ferramentas` e `ms_total`, para medir o ganho.
+- **R13/R14/R15:** sem nome de outro aplicativo; só servidor, vale igual no site, no Android e no iPhone sem build novo.
+- **Testes:** `assistenteLeitura` passa a esperar raciocínio baixo na consulta e médio na transferência simples; apartação continua alta. Nenhum teste apagado ou pulado.
+
+## D-PROD-618 — MAK IA: modelo pelo tipo do pedido
+
+**Data:** 2026-12-18 · **Tipo:** só servidor, sem migração e sem rota nova · **Base:** D-PROD-617
+
+> **Numeração:** a `main` indica `Próxima decisão: D-PROD-618`, que é esta. O marcador passa a D-PROD-619.
+
+- **Contexto:** depois da D-PROD-617 todo pedido ainda usava o maior modelo, até um "oi". O dono pediu o MAK IA rápido e seguindo as etapas do plano (etapa 2: modelo pelo tamanho do pedido).
+- **Decisão:**
+  1. `MODELO_DO_TIPO`: `conversa` vai no `claude-haiku-5-5`; `consulta`, `analise` e `lancamento` no `claude-sonnet-5-5`; `complexo` (apartação, vários passos) no `claude-opus-5-5`.
+  2. O classificador continua sendo o `tipoDoPedido` da D-PROD-617, sem chamada extra à IA, para não somar tempo antes da resposta.
+  3. `ASSISTENTE_MODELO`, quando preenchido com um nome válido, continua fixando um modelo só para tudo.
+  4. O modelo menor não tem troca automática no servidor quando recusa; nele o pedido vai sem `fallbacks`. Os outros continuam com `fallbacks: 'default'`.
+  5. O registro de uso passa a guardar também `modelo` (o escolhido), além de `modelos` (os que responderam).
+- **Fora:** atalho sem IA para saudação fica para depois; hoje os testes de custo usam "oi" como pedido real.
+- **R13/R14/R15:** sem nome de outro aplicativo; só servidor, vale igual no site, no Android e no iPhone sem build novo.
+- **Testes:** `assistenteLeitura` espera o modelo médio na consulta; `assistenteCusto` espera `modelo` no registro e o modelo menor, sem `fallbacks`, no "oi" sem modelo fixo. Nenhum teste apagado ou pulado.
+
+## D-PROD-619 — MAK IA: achar o cadastro pelo nome falado e vocabulário do campo
+
+**Data:** 2026-12-18 · **Tipo:** só servidor, sem migração e sem rota nova · **Base:** D-PROD-618
+
+> **Numeração:** a `main` indica `Próxima decisão: D-PROD-619`, que é esta. O marcador passa a D-PROD-620.
+
+- **Contexto:** o dono disse que o MAK IA "não entende muito o que eu falo". Na voz e no texto rápido os nomes chegam diferentes do cadastro ("invernada do corgo", "pasto três", "lote 03"), e a IA listava tudo e comparava sozinha, devagar e errando. O plano do MAK IA chama isso de etapa 3.
+- **Decisão:**
+  1. Novo `assistenteNomes.js`: tira acento, caixa e palavras vazias, troca número falado por algarismo ("três" → 3, "03" → 3), compara por distância de letras e por começo de palavra, e dá uma nota de 0 a 1. Número diferente zera a nota (pasto 3 nunca vira pasto 13).
+  2. Nova ferramenta `achar_por_nome` (só leitura, tenant do pedido): procura o nome dito em pastos, grupos do rebanho, categorias de manejo, depósitos, produtos e máquinas (com o código da frota) e devolve até 5 por tipo, com a nota.
+  3. Instrução da IA: usar `achar_por_nome` para qualquer nome dito; com um só acima de 0,9, seguir com ele; senão perguntar mostrando as opções. E um vocabulário do campo (mandar/jogar = transferência, apartar, morreu, arroba = 15 kg, piquete/invernada/manga = pasto, sal/mineral/proteinado = produto do cocho).
+- **R13/R14/R15:** sem nome de outro aplicativo; só servidor, vale igual no site, no Android e no iPhone sem build novo.
+- **Testes:** `assistenteNomes` (unidade, números falados e notas); `assistenteLeitura` prova que `achar_por_nome` acha o pasto escrito errado só no próprio tenant e devolve `nada` para um nome sem par. Nenhum teste apagado ou afrouxado.
+
+## D-PROD-620 — MAK IA: instrução do rebanho só no pedido do rebanho
+
+**Data:** 2026-12-18 · **Tipo:** só servidor, sem migração e sem rota nova · **Base:** D-PROD-617, D-PROD-619
+
+> **Numeração:** a `main` indica `Próxima decisão: D-PROD-620`, que é esta. O marcador passa a D-PROD-621.
+
+- **Contexto:** etapa 4 do plano do MAK IA (especialista do rebanho). Todo pedido, até "qual o saldo do sal", levava as regras de transferência, pesagem, mudança de categoria e apartação no prompt, e achar o grupo do rebanho pedia o nome exato do pasto e da categoria.
+- **Decisão:**
+  1. As regras do rebanho saíram do `PROMPT_SISTEMA` e viraram `INSTRUCAO_REBANHO`, um bloco à parte do sistema, com cache próprio, depois do prompt fixo (que não muda, para manter o cache dele).
+  2. `pedidoDoRebanho` decide no servidor, sem IA: vai em todo lançamento e pedido de vários passos, e na pergunta (ou nas 4 últimas falas) que fala de gado, cabeças, categoria, pesagem, apartação, curral, morte, nascimento, lote, arroba, piquete, invernada ou manga. Não vai no "oi" nem em pergunta de estoque, pasto ou financeiro.
+  3. `rebanho_por_pasto` aceita o pasto e a categoria como a pessoa falou: sem nenhum que contenha o texto, usa o mais parecido (nota 0,75 ou mais, pela D-PROD-619) e devolve `pasto_entendido` / `categoria_entendida`. A instrução manda conferir com a pessoa quando o entendido for diferente. O id do pasto já vem em `pasto_id`, sem ir antes ao `listar_pastos`.
+- **Fora:** cartões prontos montados pelo servidor e especialistas de estoque, abastecimento e financeiro ficam para a etapa 5.
+- **R13/R14/R15:** sem nome de outro aplicativo; só servidor, vale igual no site, no Android e no iPhone sem build novo.
+- **Testes:** `assistenteInstrucaoRebanho` (unidade: as regras saíram do prompt fixo, quando a instrução vai e que o prompt fixo não muda); `assistenteLeitura` prova o pasto falado errado em `rebanho_por_pasto`. Nenhum teste apagado ou afrouxado.
+
+## D-PROD-621 — MAK IA: especialistas de estoque, abastecimento e financeiro
+
+**Data:** 2026-12-18 · **Tipo:** só servidor, sem migração e sem rota nova · **Base:** D-PROD-617, D-PROD-620
+
+> **Numeração:** a `main` indica `Próxima decisão: D-PROD-621`, que é esta. O marcador passa a D-PROD-622.
+
+- **Contexto:** etapa 5 do plano do MAK IA. Depois da etapa 4, o rebanho tinha a sua instrução à parte, mas estoque, abastecimento e financeiro seguiam com poucas regras (ou nenhuma) e o "financeiro em dois cartões" ia em todo pedido.
+- **Decisão:**
+  1. Três instruções novas, tiradas dos fluxos de negócio do produto: `INSTRUCAO_ESTOQUE` (entrada sem dar entrada duas vezes com o financeiro, saída só de depósito com saldo, inventário, corrigir com a versão lida, unidade do cadastro), `INSTRUCAO_ABASTECIMENTO` (máquina → tanque → produto → depósito com saldo, sem saída de estoque à parte, cancelar só o abastecimento exato) e `INSTRUCAO_FINANCEIRO` (rascunho e confirmação, só fato ocorrido, baixa no título em aberto até o saldo, estornar baixas antes de cancelar). O texto do financeiro saiu do `PROMPT_SISTEMA`.
+  2. `instrucoesDoPedido` escolhe no servidor, sem IA, pelas palavras da pergunta e das 4 últimas falas, quais instruções vão: rebanho, estoque, abastecimento e financeiro, sempre nessa ordem (para o cache reaproveitar). O "oi" não leva nenhuma; lançamento ou pedido de vários passos sem assunto reconhecido leva todas. Lançamento de estoque deixa de levar a instrução do rebanho (D-PROD-620 mandava em todo lançamento).
+  3. O prompt fixo continua o primeiro bloco, com cache próprio; as instruções vêm depois com um só ponto de cache no fim (o pedido aceita no máximo 4).
+- **Fora:** o resumo pronto da fazenda e o rascunho guardado no servidor (etapas 6 e 7, com migração e GO do proprietário).
+- **R13/R14/R15:** sem nome de outro aplicativo; só servidor, vale igual no site, no Android e no iPhone sem build novo.
+- **Testes:** `assistenteInstrucaoRebanho` (unidade: as regras de cada módulo saíram do prompt fixo, qual instrução vai em cada pergunta, a ordem fixa e o ponto de cache no último bloco). Nenhum teste apagado; o caso "lança a saída de sal leva a instrução do rebanho" mudou de propósito para levar a do estoque.
+
+## D-PROD-622 — MAK IA: resumo da fazenda pronto na conversa e na consulta
+
+**Data:** 2026-12-18 · **Tipo:** só servidor, sem migração e sem rota nova · **Base:** D-PROD-617, D-PROD-621
+
+> **Numeração:** a `main` indica `Próxima decisão: D-PROD-622`, que é esta. O marcador passa a D-PROD-623.
+
+- **Contexto:** etapa 6 do plano do MAK IA. "Bom dia", "como está a fazenda?" e perguntas simples faziam a IA chamar 3 ou 4 ferramentas, uma de cada vez, antes de responder. O plano previa uma tabela de resumo com migração; ficou sem tabela, porque o resumo sai das mesmas consultas que a IA já faz e não precisa ser guardado no banco.
+- **Decisão:**
+  1. `assistenteResumo.js` monta no servidor, em paralelo, `resumo_rebanho`, `listar_pastos`, a reposição do estoque (`so_pedindo`) e os 3 avisos mais novos, cada um com prazo de 2,5 s; o que falha, passa do prazo ou não é permitido à pessoa fica de fora. O texto vai antes da pergunta, em `<resumo_da_fazenda data="…">`, com os nomes limpos.
+  2. Vai só nos pedidos de conversa, consulta e análise (`TIPOS_COM_RESUMO`); lançamento não leva. Roda junto com as outras leituras do início do pedido, então não soma tempo.
+  3. Fica guardado na memória da instância por 3 minutos, por cliente, usuário e fazenda (até 500 chaves). Testes com IA falsa montam sempre.
+  4. O `PROMPT_SISTEMA` manda usar o resumo no "resumo do dia" e só consultar o que faltar; detalhe (lote, pasto, produto) continua pedindo consulta.
+- **Sem migração:** nada no banco muda, então não precisa de GO do proprietário.
+- **R13/R14/R15:** sem nome de outro aplicativo; só servidor, vale igual no site, no Android e no iPhone sem build novo.
+- **Testes:** `assistenteResumo` (unidade: formato, consulta recusada ou lenta fora, guarda de 3 minutos por pessoa, em quais pedidos vai); `assistenteLeitura` prova que o resumo chega na consulta. Nenhum teste apagado; a âncora `^Hoje é` virou `Hoje é` porque o resumo vem antes.
+
+## D-PROD-623 — MAK IA: conversa e cartão guardados no servidor
+
+**Data:** 2026-12-18 · **Tipo:** servidor + migração EXPAND (aplicar só com o GO escrito do proprietário) + cliente sem mudança visual · **Base:** D-PROD-596, D-PROD-622
+
+> **Numeração:** a branch da D-PROD-622 indica `Próxima decisão: D-PROD-623`, que é esta. O marcador passa a D-PROD-624. O número não está no `migration.sql` (só no manifesto), então renumerar não muda o checksum. Conferir de novo antes do merge (regra A5).
+
+- **Contexto:** etapa 7 do plano do MAK IA. A conversa só existia na tela: fechar o app, trocar de aparelho ou recarregar a página perdia as falas e o cartão de lançamento ainda não confirmado (o `vale` assinado de 15 minutos).
+- **Decisão:**
+  1. Tabela nova `ConversaAssistente`: uma linha por cliente, pessoa e fazenda, com as últimas 20 falas em `mensagens` (JSONB, sempre lista). Cada fala leva papel, texto (até 4.000 caracteres) e, na do assistente, só os cartões de lançamento com vale ou já lançados (até 12, com título, resumo e linhas cortados como no cliente).
+  2. `assistenteConversa.js`: o `perguntar` guarda a pergunta e a resposta depois de responder; quando o pedido chega sem `historico`, usa as últimas 10 falas guardadas como histórico (o vale nunca vai para a IA, só a nota "confirmado e lançado nº X"). Gravação com trava por pessoa e fazenda; falha ao guardar só vira aviso no log e não derruba a resposta.
+  3. `GET /assistente/conversa?empresa_id=` devolve a conversa guardada, sem os cartões vencidos, adulterados ou de outra fazenda (o vale é conferido como no Confirmar); `DELETE /assistente/conversa?empresa_id=` apaga a conversa da pessoa na fazenda. Ambas pedem a tela do chat do MAK IA e conferem a fazenda do cliente; rota interna, fora do catálogo.
+  4. O Confirmar que lança marca o cartão como lançado na conversa guardada (o vale sai, fica o número).
+  5. Sem a migração aplicada, tudo segue como antes: a conferência da tabela (`to_regclass`, guardada como a das máquinas do serviço) faz o servidor não ler nem gravar a conversa, e o GET devolve lista vazia.
+  6. Cliente: ao abrir o chat com a lista vazia e com internet, busca a conversa guardada e mostra as falas e os cartões com o desenho de sempre; falha é ignorada; a resposta de outra fazenda que chega atrasada é descartada. Não há ação de "nova conversa" no componente, então o DELETE fica só na porta (`novaConversaDoAssistente`), sem botão novo.
+- **Migração `20261230100000_mak_conversa` (EXPAND puro):** cria a tabela `ConversaAssistente` (id, cliente_id, usuario_id, empresa_id, mensagens, createdAt, updatedAt), os índices únicos (cliente_id, id) e (cliente_id, usuario_id, empresa_id), a FK para `Cliente` (RESTRICT/CASCADE), o CHECK de que `mensagens` é lista e o RLS com REVOKE como nas tabelas do MAK IA. Nada existente muda. Reversão: `DROP TABLE "ConversaAssistente"`. Checksum e corpo do RLS pinados no manifesto; aplicar só com o GO escrito do proprietário. **Aplicada em produção em 2026-12-18** com o GO escrito do proprietário ("Pode aplicar"), numa transação com trava, guarda de alvo e histórico (115 concluídas, anterior com checksum conferido); pós-checagem: 116 concluídas, 0 abertas, tabela com RLS, política `maike_backend_all`, 3 índices e 3 constraints.
+- **R13/R14/R15:** sem nome de outro aplicativo; o servidor vale igual no site, no Android e no iPhone; no cliente, só comportamento, sem mudança visual e sem build novo.
+- **Testes:** `assistenteConversa` (unidade: corte em 20 falas e 4.000 caracteres, entradas inválidas fora, quais cartões ficam, vale vencido, de outra fazenda ou adulterado fora, cartão confirmado vira lançado e nota no histórico, histórico de 10, sem a tabela nada quebra); `premerge-migrate` B82a–c e listas e contagens das migrações (116 pastas, 127 tabelas); `preflight-schema` exige `ConversaAssistente.mensagens`; smoke do chat (conversa guardada ao abrir, falha ignorada, fazenda trocada descarta). Nenhum teste apagado.
+
+## D-PROD-624 — MAK IA: OpenAI como provedor principal, P0 (linha de base) e P1 (caminho de texto isolado, desligado)
+
+**Data:** 2026-12-18 · **Tipo:** servidor, sem migração, sem mudança visual, tudo desligado por padrão · **Base:** D-PROD-587, D-PROD-617, D-PROD-623
+
+> **Numeração:** a `main` indica `Próxima decisão: D-PROD-624`, que é esta. O marcador passa a D-PROD-625. Conferir de novo antes do merge (regra A5).
+
+- **Contexto:** o proprietário trouxe o pacote de documentação do MAK IA (referência b675d12) e pediu a OpenAI como fornecedora principal, aproveitando a estrutura atual, sem duplicar e sem quebrar o que funciona, começando por P0 e P1. Sem chamadas pagas, sem produção e sem banco de produção sem o GO dele.
+- **P0:** as 42 falas do pacote rodam nas funções reais (`tipoDoPedido`, `instrucoesDoPedido`) com o mesmo resultado observado no pacote (42/42), na `main` atual. A rota é observação, não intenção: 14 falas que não gravam nada (consulta, simulação, orientação, política, relato, automação, cancelar prévia, proibição) caem na rota de lançamento ou complexo — é a entrada do P3 (classificador com negação). Inventário, fronteiras e diagrama em `docs/engineering/MAK-IA-OPENAI-P0-P1-REPORT.md`.
+- **Decisão (P1):**
+  1. `provedores/registro.js`: um provedor por pergunta. `MAK_IA_PROVIDER` vazio = legado (sem mudança nenhuma); `openai` só com `MAK_IA_OPENAI_ENABLED=true`; `desligado` ou valor desconhecido = chat responde não configurado (falha fechada). Nunca os dois provedores na mesma pergunta e nunca troca automática quando um falha.
+  2. `provedores/openaiResponses.js`: Responses API em fluxo, `store: false`, host fixo (`baseURL` explícito: `OPENAI_BASE_URL` é ignorada), `maxRetries: 0`, cancelamento pelo mesmo sinal do SSE, teto de saída de 1.200 tokens, nenhuma ferramenta enviada; pedido de função que chegue é bloqueado e nunca roda. O primeiro evento final vence; fluxo sem evento final é falha (nunca resposta parcial como inteira). 401 vira `ASSISTENTE_NAO_CONFIGURADO`; o resto, `ASSISTENTE_INDISPONIVEL`. Recusa é um desfecho próprio.
+  3. `perguntar`: o caminho OpenAI só conversa. Mantém a conferência da fazenda do tenant, os limites (D-PROD-587), a conversa guardada (D-PROD-623) e o registro de uso só com números; deixa de fora resumo, anotações, conhecimento e ferramentas (dados privados só entram no P2, com leitura autorizada). Vai à IA só a data, sem nome da pessoa nem da fazenda. Nunca cria o cliente da Anthropic: o caminho não precisa de `ANTHROPIC_API_KEY`.
+  4. Custo: `somarUsoOpenAI` com `comum = input − cached` e preço confirmado (`MAK_IA_TEXT_PRICE` ou a tabela versionada, vazia hoje). Sem preço, sem modelo válido ou sem chave, a chamada nem sai (`ASSISTENTE_NAO_CONFIGURADO`). Métrica impossível marca `pendencia`; falha sem uso de volta conta estimativa por cima marcada `incerta`; o uso grava `provedor: "openai"`.
+  5. Dependência `openai` 6.49.0 exata (a 7.x pede Node 22; o repositório é Node 20.19). Só no servidor: o gate `openaiSoNoServidor` impede import ou chave no app.
+- **Sem mudança:** rotas, formato da resposta (`{resposta, ferramentas, recusada, acoes}`), eventos do SSE e app (web, Android e iPhone iguais, sem build). Sem migração.
+- **R13/R14/R15:** sem nome de outro aplicativo; servidor vale igual nas três plataformas; nada visual.
+- **Reversão:** deixar `MAK_IA_PROVIDER` vazio (ou apagar) e o legado volta a responder; reverter o commit remove o caminho inteiro.
+- **Testes:** `assistenteOpenAI` (16: flags, sem chave da Anthropic, sem tráfego externo, falta de chave/modelo/preço sem rede, pedido só texto sem dados da fazenda, voz, recusa, função bloqueada, incompleta, 401/429/500/falha no meio/sem evento final, cancelamento, SSE com acento partido e um só evento final, cliente real com chave falsa só no host fixo); `assistenteRoteamento42` (42 falas e a lacuna de 14 do P3); gate `openaiSoNoServidor`. Nenhum teste apagado.
+
+## D-PROD-625 — MAK IA: OpenAI P2, ferramentas de leitura (desligado)
+
+**Data:** 2026-12-18 · **Tipo:** servidor, sem migração, sem mudança visual, desligado por padrão · **Base:** D-PROD-624
+
+> **Numeração:** a `main` indica `Próxima decisão: D-PROD-625`, que é esta. O marcador passa a D-PROD-626. A etapa 9 local que usava D-PROD-624 será renumerada. Conferir de novo antes do merge (regra A5).
+
+- **Contexto:** P2 do pacote MAK IA (06_Entregas): adaptar o conjunto permitido de leituras para a OpenAI, validar todo retorno por escopo, correlacionar por `call_id`, nunca executar rodada incompleta.
+- **Decisão:**
+  1. `MAK_IA_OPENAI_LEITURA=true` (além das flags do P1) envia as 14 leituras permitidas (`ferramentasOpenAI.js`): pastos, medições, rebanho, resumos, cocho, calcular, achar por nome, catálogo e consulta do sistema, eventos, avisos e conhecimento. Nenhuma ferramenta de escrita ou lançamento; `strict: false` (os schemas atuais têm campos opcionais).
+  2. Só roda chamada de rodada concluída (`response.completed`); rodada incompleta, recusa ou fluxo sem fim não executa nada. Chamada fora da lista, argumento que não é objeto JSON, `call_id` repetido com argumentos diferentes ou status diferente de `completed` voltam como erro para o modelo, sem invocar o executor. Mesmo `call_id` com os mesmos argumentos roda uma vez.
+  3. Leituras em paralelo no máximo 3; a resposta volta como `function_call_output` pelo `call_id`, na ordem das chamadas, mesmo que terminem fora de ordem.
+  4. Escopo: o executor é o mesmo do legado (tenant e fazenda da sessão; o validador de entrada recusa campo extra como `empresa_id`). Dado de outra empresa nunca volta.
+  5. Resultado grande é reduzido sem cortar JSON no meio (3.000 caracteres por resultado, marcador `_corte` com quantos vieram e o total); as instruções mandam dizer quando o dado veio vazio, com erro ou cortado (consulta sem fonte mantém incerteza).
+  6. Limites: 8 rodadas e 50 s; passou disso, resposta curta pedindo para dividir a pergunta. Uso conta por rodada, com estimativa na rodada que falhar.
+  7. `MAK_IA_OPENAI_RACIOCINIO=true` pede `reasoning.encrypted_content` e devolve o item na rodada seguinte (com `store: false`); desligado, nada de raciocínio volta.
+- **Sem mudança:** legado, rotas, formato da resposta, SSE e app. Sem migração.
+- **Reversão:** apagar `MAK_IA_OPENAI_LEITURA` (volta ao P1, só texto) ou `MAK_IA_PROVIDER` (volta ao legado).
+- **Testes:** `assistenteOpenAILeitura` (13: inventário, flag, conferência, 5 chamadas paralelas fora de ordem com pico 3, redutor, sem ferramentas com a flag desligada, outra empresa por id sem vazamento e sem gravação, lançamento/campo extra/JSON quebrado sem executar, rodada incompleta sem executar, erro de ferramenta, raciocínio liga/desliga, limite de 8 rodadas, SSE). Todos os 147 testes do assistente passam. Nenhum teste apagado.
+
+## D-PROD-626 — MAK IA: P3, interpretação local do turno em modo sombra (desligado)
+
+**Data:** 2026-12-18 · **Tipo:** servidor, sem migração, sem mudança visual, desligado por padrão · **Base:** D-PROD-617, D-PROD-624, D-PROD-625
+
+> **Numeração:** a `main` indica `Próxima decisão: D-PROD-626`, que é esta. O marcador passa a D-PROD-627. A etapa 9 local que usava D-PROD-624 será renumerada. Conferir de novo antes do merge (regra A5).
+
+- **Contexto:** P3 do pacote MAK IA (06_Entregas): classificador local, contrato, testes de fala, relação entre turnos e política de negação; comparar sem chamar a IA; só ativar depois da comparação. Meta: 95% de intenção numa amostra independente, zero efeito em pergunta protegida.
+- **Decisão:**
+  1. `interpretacao.js` devolve o envelope de `contratos/turno.schema.json` (19 intenções, domínios, entidades, proibições, faltas, relação com o turno anterior, efeito máximo, esforço, `confirmacao_valida: false` sempre). Sem IA, sem banco e sem efeito.
+  2. `MAK_IA_CLASSIFICADOR=sombra` grava no registro de uso só os rótulos (intenção, efeito, relação, tipo atual e se diverge). Rota, ferramentas, cartão e resposta ficam iguais. Qualquer outro valor desliga.
+  3. **Não há modo ativo.** A amostra cega final (160 falas de um terceiro autor, rodada uma vez com o classificador congelado) deu 108/160 = 67,5%, abaixo dos 95%. Ligar o classificador para decidir fica para depois de um método que passe na meta (classificador pela IA, com GO por ser pago, ou exemplos reais rotulados).
+- **Evidência:** `docs/engineering/MAK-IA-OPENAI-P3-REPORT.md` (n, distribuição, resultado por intenção, casos não avaliados). Conjuntos sintéticos em `backend/tests/fixtures/mak-ia-falas-*.json`.
+- **Sem mudança:** confirmação, legado, OpenAI, rotas, SSE e app. Sem migração.
+- **Reversão:** apagar `MAK_IA_CLASSIFICADOR`.
+- **Testes:** `assistenteInterpretacao` (9: envelope válido em todos os conjuntos e nunca confirmação; rótulos cobrem as 19; 42/42; desenvolvimento 150/150 e 160/160; piso da cega 108/160 com no máximo 2 protegidas em prévia; números por extenso e entidades separadas; negação, citação, "sim" e turnos; modo e rótulos sem texto; sombra no chat com a mesma resposta, o mesmo pedido à IA e só rótulos no uso). Suíte do assistente 156/156. Nenhum teste apagado.
+
+## D-PROD-627 — MAK IA: P4, vigência dos POPs e busca por qualquer palavra
+
+**Data:** 2026-12-18 · **Tipo:** servidor + migração EXPAND (não aplicada), sem mudança visual · **Base:** D-PROD-592, D-PROD-603, D-PROD-604, D-PROD-626
+
+> **Numeração:** a `main` indica `Próxima decisão: D-PROD-627`, que é esta. O marcador passa a D-PROD-628. A etapa 9 local que usava D-PROD-624 será renumerada. Conferir de novo antes do merge (regra A5).
+
+- **Contexto:** P4 do pacote MAK IA: confirmar a estrutura de conhecimento e memória, migração mínima reversível, vigência dos POPs, ajuda contextual, preferências revisáveis e descoberta. Aceite: fonte certa e visível; política revogada some da busca e da memória derivada; tela nova descoberta não ganha escrita.
+- **Decisão:**
+  1. `DocumentoConhecimento` ganha `situacao` (rascunho, publicado, revogado; nula vale como publicado), `vigente_de`, `vigente_ate`, `aprovado_por`, `aprovado_em`, `revogado_em` e `substitui_id`. EXPAND: 7 colunas anuláveis, sem DEFAULT e sem CHECK (regra da allowlist para tabela antiga); a lista de situações e a ordem da validade são conferidas no serviço. As linhas atuais seguem iguais.
+  2. Quem não é administrador, e o chat sempre, só lê o documento ativo, publicado e dentro da validade: lista, busca e leitura por id. O administrador vê tudo na gestão.
+  3. Publicar grava quem aprovou; publicar o substituto revoga o antigo na mesma transação, auditado. Substituto de outro tenant é recusado.
+  4. Busca léxica: sem resultado com todas as palavras, tenta com qualquer palavra, por relevância. `MAK_IA_BUSCA_LEXICA=e` reverte.
+  5. Memória derivada de documento não existe (o chat busca a cada pergunta). Descoberta: aceite já coberto por D-PROD-603.
+- **Ordem de produção:** aplicar a migração antes do merge (o código lê as colunas novas); o preflight passa a exigir `DocumentoConhecimento.situacao` e trava o deploy sem ela. Cada passo com GO do proprietário. Migração registrada no manifesto (`premergeMigrateLib`, checksum pinado) e nos testes de ordem das migrations.
+- **Evidência:** `docs/engineering/MAK-IA-P4-REPORT.md`. Busca com 30 perguntas inéditas: fonte certa entre as 5 primeiras 7/30 → 30/30; em 1º 7/30 → 28/30; revogado nunca aparece.
+- **Sem mudança:** confirmação, lançamentos, OpenAI, SSE e app. Tela de gestão da vigência fica para a PR visual.
+- **Reversão:** `MAK_IA_BUSCA_LEXICA=e`; reverter o commit; reversão da migração escrita no próprio arquivo.
+- **Testes:** `conhecimentoVigencia` (6: vigência pura, validação, rascunho/revogado/futuro/vencido fora da lista, busca e leitura inclusive no chat de administrador, substituição revoga e audita, troca de empresa e outro tenant, busca com perguntas inéditas). `conhecimento` ganhou os campos novos no retorno da normalização. Assistente, conhecimento e descoberta: 178/178. Nenhum teste apagado.
+
+## D-PROD-628 — MAK IA: P5, prévia e confirmação com um efeito por operação
+
+**Data:** 2026-12-19 · **Tipo:** servidor + chamada nova no app (sem mudança visual), sem migração · **Base:** D-PROD-596, D-PROD-607, D-PROD-623, D-PROD-625, D-PROD-626
+
+> **Numeração:** a `main` indica `Próxima decisão: D-PROD-628`, que é esta. O marcador passa a D-PROD-629. A etapa 9 local que usava D-PROD-624 será renumerada. Conferir de novo antes do merge (regra A5).
+
+- **Contexto:** P5 do pacote MAK IA: ativar formato e prévia no caminho novo e corrigir token antigo, revisão, validade, conflito, efeito secundário e recibo, mantendo o cartão. Aceite: um efeito por operação lógica; o cartão anterior é recusado; nenhum lançamento por comando do modelo sozinho.
+- **Decisão:**
+  1. Livro do cartão no `AuditLog` (entidade `AssistenteCartao`, chave = `operation_id` do vale), só de acréscimos: `revogar`, `confirmar` (reserva de 90 s) e `resultado` (lançado, recusado ou incerto). Sem tabela nova.
+  2. Confirmar reserva o cartão numa transação com trava do banco por operação (vale entre instâncias). Revogado: recusa (`ASSISTENTE_CARTAO_REVOGADO`). Em gravação: `ASSISTENTE_CARTAO_EM_ANDAMENTO`. Já lançado: devolve o registro sem chamar a rota (`ja_lancado`). A permissão é conferida antes da reserva (403 não ocupa o cartão).
+  3. Rota que não responde (prazo, queda): resultado incerto; o próximo Confirmar repete com o MESMO `operation_id` (a rota devolve o que gravou). Incerto nunca é revogado.
+  4. Deixa de valer no servidor: Cancelar no cartão (rota nova `POST /assistente/lancamentos/cancelar`, chamada pelo app), "não confirma"/"cancela isso" sem cartão novo, correção ("não, 50 kg") com cartão novo da mesma operação, e conversa nova. A decisão é do classificador de regras (D-PROD-626), nunca da IA. Pedido novo sem correção não mexe nos cartões anteriores. A conversa guardada marca o cartão como cancelado ou trocado, sem o vale.
+  5. Caminho OpenAI: `formato_lancamento` e `preparar_lancamento` (o mesmo preparador do legado, em ordem, depois das leituras) só com `MAK_IA_OPENAI_LEITURA=true` e `MAK_IA_WRITE_ENABLED=true`, e nunca quando a fala proíbe gravar ("só consulta"). O vale vai só para a pessoa; a IA recebe o resultado sem ele. Não existe ferramenta de confirmar: chamada a ela é recusada.
+- **Evidência:** `docs/engineering/MAK-IA-P5-REPORT.md`.
+- **Sem mudança:** formato e visual do cartão, legado (exceto o livro e as revogações acima), SSE, P4. Sem migração. Nada ligado em produção: `MAK_IA_WRITE_ENABLED` fica desligada.
+- **Reversão:** apagar `MAK_IA_WRITE_ENABLED` (a OpenAI volta a só ler); reverter o commit (o livro fica no `AuditLog`, inofensivo).
+- **Testes:** `assistenteCartoesP5` (11: livro puro; dois toques ao mesmo tempo = uma entrada; correção recusa o antigo e grava o novo; pedido novo não revoga; cancelar, "não confirma" e conversa nova; papel revogado; timeout depois do commit com o mesmo operation_id; chave da escrita e ausência de confirmar; ordem das prévias; OpenAI prepara sem mandar o vale; sem chave ou "só consulta" sem prévia). Assistente, conhecimento e descoberta: 189/189. Nenhum teste apagado.
+
+## D-PROD-629 — MAK IA: P6, tarefas longas no servidor
+
+**Data:** 2026-12-19 · **Tipo:** servidor + migração EXPAND (não aplicada), sem mudança visual · **Base:** D-PROD-591, D-PROD-599, D-PROD-628
+
+> **Numeração:** a `main` indica `Próxima decisão: D-PROD-629`, que é esta. O marcador passa a D-PROD-630. A etapa 9 local que usava D-PROD-624 será renumerada. Conferir de novo antes do merge (regra A5).
+
+- **Contexto:** P6 do pacote MAK IA: reutilizar a fila ou propor outbox e worker com lease; relatório por páginas, retomar, cancelar e revalidar a entrega. Aceite: o chat segue disponível; não duplicar aviso, exportação ou baixa; alerta determinístico segue sem modelo.
+- **Decisão:**
+  1. Fila: não havia fila durável de trabalho (as automações rodam por regra, não por pedido). Tabela nova `TarefaAssistente` (EXPAND): dono, empresa, tipo, parâmetros, chave contra repetição, cursor, resultado, tentativas, reserva (`lease_ate`) e prazo de 24 h.
+  2. Worker: o agendador que já existe (`/automacoes/rodar`, pg_cron a cada 5 min) roda também as tarefas, se sobrar tempo da função. Pega com `FOR UPDATE SKIP LOCKED` só pendentes ou com reserva vencida; até 5 páginas de 200 por tarefa; grava o cursor a cada página; toda gravação confere a reserva (quem perdeu a reserva não grava). Resultado e "concluída" vão juntos, uma vez só.
+  3. Primeiro tipo: `resumo_eventos` (contagem por tipo e módulo num período de até 366 dias), lido da central de eventos com a permissão de AGORA do dono. Dono inativo: falha sem resultado. Nenhuma chamada à IA.
+  4. Rotas: `POST /assistente/tarefas` (pedido repetido devolve a mesma), `GET /assistente/tarefas` (só as da pessoa), `POST /assistente/tarefas/:id/cancelar`. Pedir de novo uma cancelada, falhada ou expirada recomeça do zero.
+  5. Entrega: o resultado fica na tarefa (só o dono vê). O aviso interno não foi usado para relatório porque ele é visto por todos que leem o módulo.
+  6. Liga só com `MAK_IA_JOBS_ENABLED=true` e com a tabela; sem uma delas, pedir responde 503 e o agendador não faz nada.
+- **Ordem de produção:** o código funciona sem a tabela (pergunta por ela com `to_regclass`); a migração vai à produção só com o GO do proprietário. Migração registrada no manifesto (`premergeMigrateLib`, checksum e bloco de RLS pinados), nos scripts do SQL Editor e nos testes de ordem.
+- **Evidência:** `docs/engineering/MAK-IA-P6-REPORT.md`.
+- **Sem mudança:** chat, cartões, automações e avisos existentes, app. Nada ligado em produção.
+- **Reversão:** apagar `MAK_IA_JOBS_ENABLED`; reverter o commit; reversão da migração escrita no próprio arquivo.
+- **Testes:** `assistenteTarefasP6` (11: pedido e chave; soma por página; desligado; repetido, dono e resultado real; worker interrompido retoma sem somar de novo; relatório em mais de uma passada; dois agendadores ao mesmo tempo; reserva vencida; cancelada no meio; IA desligada, prazo vencido e dono inativo; `/automacoes/rodar`). Testes de ordem das migrations e do SQL Editor ajustados (+1 tabela). Nenhum teste apagado.
+
+## D-PROD-630 — MAK IA: P7, áudio curto e voz pela OpenAI (desligados)
+
+**Data:** 2026-12-19 · **Tipo:** servidor, sem migração, sem mudança visual · **Base:** D-PROD-605, D-PROD-606, D-PROD-624
+
+> **Numeração:** a `main` indica `Próxima decisão: D-PROD-630`, que é esta. O marcador passa a D-PROD-631. A etapa 9 local que usava D-PROD-624 será renumerada. Conferir de novo antes do merge (regra A5).
+
+- **Contexto:** P7 do pacote MAK IA: migrar o TTS opcional mantendo rota e MP3; transcrição avulsa se precisar; sem WebRTC. Aceite: microfone desliga e o texto segue; cota respeitada; sem áudio sensível em log; funciona sem `GOOGLE_TTS_API_KEY` quando OpenAI ou voz local estão escolhidas.
+- **Decisão:**
+  1. `MAK_IA_VOZ_PROVEDOR` escolhe UM provedor por vez: `google` (padrão, igual à D-PROD-605), `openai` (`gpt-4o-mini-tts`, só com `MAK_IA_OPENAI_ENABLED=true`) ou `aparelho` (503 e o cliente fala com a voz do aparelho). `openai` com a OpenAI desligada cai para `aparelho`. Mesma rota `/assistente/voz`, mesmo retorno `{ audio, tipo: 'audio/mpeg', voz }`. Voz em `MAK_IA_VOZ_OPENAI` (padrão `sage`).
+  2. Transcrição avulsa: `POST /assistente/transcrever` (áudio curto em base64, até 1 MB; webm, m4a, mp3, wav, ogg) devolve só `{ texto }` (`gpt-4o-mini-transcribe`, pt). Liga só com `MAK_IA_TRANSCRICAO=openai` e a OpenAI ligada; desligada responde 503 `ASSISTENTE_TRANSCRICAO_DESLIGADA` e o cliente segue com o reconhecimento do aparelho ou o texto. O app não foi mudado nesta etapa.
+  3. Cota: antes de cada chamada paga, os mesmos limites do chat; depois, o custo estimado entra no teto de 30 dias (desfecho `voz` ou `transcricao`, marcado como estimativa). Voz e transcrição não contam como pergunta no limite diário.
+  4. Nada de áudio nem texto vai para o banco ou para o log; só números.
+- **Evidência:** `docs/engineering/MAK-IA-P7-REPORT.md`.
+- **Sem mudança:** voz Google e Gemini, chat, app. Nada ligado em produção (ligar a OpenAI pede o GO do proprietário).
+- **Reversão:** apagar `MAK_IA_VOZ_PROVEDOR` e `MAK_IA_TRANSCRICAO`; reverter o commit.
+- **Testes:** `assistenteVozP7` (10, só cliente falso: escolha do provedor; MP3 pela OpenAI sem chave Google; voz pela variável; aparelho e OpenAI desligada; falha e chave recusada; teto de gasto antes da chamada; transcrição desligada; transcrição ligada sem contar como pergunta; tipo e tamanho recusados antes de chamar; sem login). Nenhum teste apagado.
+
+## D-PROD-631 — MAK IA: P8, conversa ao vivo em piloto restrito (desligada)
+
+**Data:** 2026-12-19 · **Tipo:** servidor, sem migração, sem mudança visual · **Base:** D-PROD-624, D-PROD-630
+
+> **Numeração:** a `main` indica `Próxima decisão: D-PROD-631`, que é esta. O marcador passa a D-PROD-632. Conferir de novo antes do merge (regra A5).
+
+- **Contexto:** P8 do pacote MAK IA: sessão WebRTC (Realtime Calls), de início sem efeitos; leitura só depois de provar autorização e limite. Aceite: sem segredo padrão no aparelho, sem escrita pela sessão, mecanismo de corte validado.
+- **Decisão:**
+  1. `POST /assistente/realtime/sessao` recebe a oferta SDP (só áudio, até 16 KB, sem vídeo) e o servidor negocia com `POST /v1/realtime/calls` (multipart `sdp` + `session`). A chave fica no servidor; o app recebe a resposta SDP e um id local opaco (o id da chamada da OpenAI não sai do servidor). Resposta sem cache.
+  2. Liga só com `MAK_IA_REALTIME_ENABLED=true` e a OpenAI ligada, e só para quem está em `MAK_IA_REALTIME_PILOTO` (ids ou logins). Fora disso: 503 ou 403 e o app segue com a voz em turnos.
+  3. Primeiro piloto só conversa: a sessão vai sem ferramentas (`tools: []`, `tool_choice: none`) e com instrução para não informar dados nem dizer que gravou. Leitura pela voz ao vivo fica para depois.
+  4. Corte: cada sessão tem prazo (`MAK_IA_REALTIME_MAX_MIN`, padrão 5). O agendador das automações encerra as vencidas e, com `MAK_IA_REALTIME_BLOQUEADO=true` ou o Realtime desligado, encerra todas (hangup remoto). A pessoa encerra pela rota de encerrar. Reconectar ou trocar de empresa encerra a anterior. Limite de sessões simultâneas por conta (`MAK_IA_REALTIME_MAX_CLIENTE`, padrão 2).
+  5. Custo: na abertura entra no teto de 30 dias o custo do prazo inteiro (estimativa conservadora); não conta como pergunta. SDP, áudio e texto fora do banco e do log. Registro append-only no AuditLog (entidade `AssistenteRealtime`).
+- **Evidência:** `docs/engineering/MAK-IA-P8-REPORT.md`.
+- **Sem mudança:** chat, voz em turnos, app (o botão de conversa ao vivo no app fica para quando o piloto for ligado). Nada ligado em produção.
+- **Reversão:** `MAK_IA_REALTIME_BLOQUEADO=true` (bloqueia e o agendador encerra as abertas) ou apagar `MAK_IA_REALTIME_ENABLED`; reverter o commit.
+- **Testes:** `assistenteRealtimeP8` (10, só fetch falso: desligado e bloqueio; fora do piloto, sem login e empresa de outro tenant; SDP inválido ou com vídeo; abertura sem ferramentas e sem SDP no banco; reconexão e troca de empresa; sessões simultâneas; encerrar só a dona; corte por prazo e por bloqueio pelo agendador; falha e chave recusada; teto de gasto). Nenhum teste apagado.
+
+## D-PROD-632 — MAK IA: P9, cotações por canal (só sandbox, desligado)
+
+**Data:** 2026-12-19 · **Tipo:** servidor, sem migração, sem mudança visual · **Base:** D-PROD-628, D-PROD-629
+
+> **Numeração:** a `main` indica `Próxima decisão: D-PROD-632`, que é esta. O marcador passa a D-PROD-633. Conferir de novo antes do merge (regra A5).
+
+- **Contexto:** P9 do pacote MAK IA: por canal, integração em sandbox, consentimento, aprovação, outbox, deduplicação e correlação de resposta; simular WhatsApp indisponível. Aceite: nenhuma mensagem real sem autorização específica; sem misturar concorrentes; sem aprovar compra automaticamente.
+- **Decisão:**
+  1. Pedido (`POST /assistente/cotacoes`): itens, unidade, validade, canal e até 10 fornecedores ativos da empresa; uma minuta por fornecedor, só com o nome dele. Fornecedor repetido vira um só. Nada é enviado.
+  2. Aprovação (`/aprovar`, só quem criou, com `operation_id`): põe um envio por fornecedor na outbox. Repetir com o mesmo id não envia de novo; outro id é recusado.
+  3. Entrega: só fornecedor ativo, com consentimento vigente no canal (`/consentimento`, revogável) e canal armado em `MAK_IA_CANAIS`. Nesta etapa só o `sandbox` entrega (recibo simulado); WhatsApp e e-mail respondem indisponível. `enviando` é gravado sob trava antes de chamar o canal; falha depois disso vira `incerto` e nunca é reenviado sozinho. Pendente mostra os canais alternativos com consentimento; trocar o canal só vale para envio pendente. O agendador das automações tenta de novo os pendentes das últimas 72 h.
+  4. Resposta (`/respostas`, nesta etapa registrada por quem está logado): casada pela referência no texto ou na mensagem citada e pelo fornecedor do envio; repetida não duplica; preço, prazo, frete e impostos extraídos; ambíguo vai para revisão; instrução dentro da resposta é marcada e ignorada. Nenhuma resposta vira compra (`compra_automatica: false`).
+  5. Registro append-only no AuditLog (`AssistenteCotacao`, `CotacaoConsentimento`). Liga com `MAK_IA_COTACOES_ENABLED=true`.
+- **Evidência:** `docs/engineering/MAK-IA-P9-REPORT.md`.
+- **Sem mudança:** compras, fornecedores, app. Nenhum canal real ligado.
+- **Reversão:** tirar o canal de `MAK_IA_CANAIS` (desarma; os envios ficam pendentes) e revisar os `incerto` pela consulta da cotação; apagar `MAK_IA_COTACOES_ENABLED`; reverter o commit.
+- **Testes:** `assistenteCotacoesP9` (11: desligado; minutas sem concorrente e fornecedor duplicado; aprovação, recibos simulados e repetição; outra pessoa; consentimento revogado; WhatsApp indisponível e canal alternativo; canal desarmado e agendador; incerto sem reenvio; resposta pela mensagem citada, repetida, fornecedor errado e sem referência; extração ambígua e instrução ignorada; adaptador). Nenhum teste apagado.
+
+## D-PROD-633 — MAK IA: P10, primeiro conector (extrato bancário, só leitura)
+
+**Data:** 2026-12-19 · **Tipo:** servidor, sem migração, sem mudança visual · **Base:** D-PROD-632
+
+> **Numeração:** a `main` indica `Próxima decisão: D-PROD-633`, que é esta. O marcador passa a D-PROD-634. Conferir de novo antes do merge (regra A5).
+
+- **Contexto:** P10 do pacote MAK IA (extensão opcional): leitura autorizada, escopo, expiração e mapeamento externo, um conector por vez; validar fonte e unidade. Aceite: sem movimentação financeira nem comando físico automático; lacunas relatadas por conector.
+- **Decisão:**
+  1. Primeiro conector: extrato bancário em arquivo (OFX ou CSV) que a pessoa exporta do banco. Contrato fixo: fonte arquivo, escopo leitura, BRL, efeitos nenhum. Sem acesso direto a banco (isso pede provedor autorizado e outro projeto).
+  2. Autorização por empresa, com validade de até 90 dias, revogável (`/assistente/conectores/extrato/autorizacao`). Sem autorização vigente a importação é recusada.
+  3. Importação (`/importar`) idempotente por empresa, conta e chave (FITID do OFX ou hash de data, valor, descrição e ordem). A conta é um apelido; número de conta é recusado.
+  4. Lacunas relatadas na resposta: data inválida, valor ilegível, repetido no arquivo, moeda diferente de BRL, cabeçalho sem data ou valor.
+  5. Conciliação só sugere: débito com título a pagar, crédito com título a receber, em aberto, saldo igual e vencimento a até 5 dias; um par = sugerido, dois ou mais = revisar, nenhum = sem par. Nunca baixa título nem move dinheiro.
+  6. Registro append-only no AuditLog (`ConectorAutorizacao`, `ConectorExtrato`). Liga com `MAK_IA_CONECTORES_ENABLED=true`.
+- **Evidência:** `docs/engineering/MAK-IA-P10-REPORT.md`.
+- **Sem mudança:** financeiro, títulos, baixas, app. Sensores e legado ficam para conectores próprios, um por vez.
+- **Reversão:** revogar a autorização na empresa (para a ingestão, mantém o registro); apagar `MAK_IA_CONECTORES_ENABLED`; reverter o commit.
+- **Testes:** `conectorExtratoP10` (7: contrato; desligado, sem autorização e revogada; apelido sem número de conta; lacunas e moeda; idempotência; conciliação sugerida, revisar e sem par sem mudar título; outro tenant). Nenhum teste apagado.
+
+## D-PROD-634 — MAK IA: P11, piloto da OpenAI só para quem está na lista
+
+**Data:** 2026-12-20 · **Tipo:** servidor + configuração de produção (com GO do proprietário), sem migração · **Base:** D-PROD-624
+
+> **Numeração:** a `main` indica `Próxima decisão: D-PROD-634`, que é esta. O marcador passa a D-PROD-635.
+
+- **Contexto:** P11 do pacote MAK IA: piloto interno, por recurso, medindo custo, erros e tempo. O proprietário deu GO ("GO piloto", 2026-12-20) para ligar a OpenAI só no chat escrito, só para ele, dentro do teto de US$30 em 30 dias.
+- **Decisão:**
+  1. `MAK_IA_OPENAI_PILOTO` (ids de usuário separados por vírgula): com ele preenchido, só essas pessoas vão pela OpenAI; as outras seguem no legado, sem mudança. Vazio = todas (como antes).
+  2. Produção: `MAK_IA_PROVIDER=openai`, `MAK_IA_OPENAI_ENABLED=true`, `MAK_IA_OPENAI_LEITURA=true` (só leitura), `MAK_IA_TEXT_MODEL` e `MAK_IA_TEXT_PRICE` do preço publicado pela OpenAI, `MAK_IA_OPENAI_PILOTO` com os usuários do proprietário. Escrita, tempo real, transcrição, cotações, conectores e tarefas seguem desligados. O teto `ASSISTENTE_TETO_30D_CLIENTE_USD` (30) continua.
+  3. Medição: custo, desfecho e tempos de cada pergunta já vão para o AuditLog (`assistente.uso`, provedor `openai`); o relatório do piloto compara com o legado no mesmo período.
+- **Reversão:** apagar `MAK_IA_PROVIDER` (todos voltam ao legado) ou tirar o id da lista; reverter o commit. O fluxo antigo não foi removido.
+- **Testes:** `assistenteOpenAI` (+1: piloto por pessoa, flag geral, lista vazia). Nenhum teste apagado.
+
+## D-PROD-635 — MAK IA: P11, lançamentos e voz no piloto (só quem está na lista)
+
+**Data:** 2026-12-20 · **Tipo:** servidor + configuração de produção (GO do proprietário: "GO lançamentos e voz"), sem migração · **Base:** D-PROD-628, D-PROD-630, D-PROD-634
+
+> **Numeração:** a `main` indica `Próxima decisão: D-PROD-635`, que é esta. O marcador passa a D-PROD-636.
+
+- **Decisão:**
+  1. A voz da OpenAI (`MAK_IA_VOZ_PROVEDOR=openai`) também respeita `MAK_IA_OPENAI_PILOTO`: quem está fora da lista segue com a voz do aparelho.
+  2. Produção: `MAK_IA_WRITE_ENABLED=true` (cartão com Confirmar, só no caminho da OpenAI, que só o piloto usa) e `MAK_IA_VOZ_PROVEDOR=openai`. Tempo real, transcrição, cotações, conectores e tarefas seguem desligados. Teto de US$30 em 30 dias continua.
+- **Reversão:** apagar `MAK_IA_WRITE_ENABLED` e `MAK_IA_VOZ_PROVEDOR`; reverter o commit.
+- **Testes:** `assistenteVozP7` (+1: voz por pessoa no piloto). Nenhum teste apagado.
+
+## D-PROD-636 — MAK IA: a resposta falada não tocava no iPhone
+
+**Data:** 2026-12-20 · **Tipo:** correção no site (cliente), sem migração · **Base:** D-PROD-605, D-PROD-635
+
+- **Contexto:** no piloto, o proprietário perguntou por voz no iPhone (site) e não ouviu nada. O servidor gerou o áudio da OpenAI sem erro (registro de uso 12:49). O Safari do iPhone só deixa tocar som que começou num toque; a resposta chega segundos depois, então o áudio e também a voz do aparelho eram bloqueados.
+- **Decisão:** no iPhone/iPad, ao tocar no microfone, um elemento de áudio e a fala do navegador são liberados com um som mudo; a resposta toca nesse mesmo elemento. Fora do iOS nada muda.
+- **Reversão:** reverter o commit.
+- **Testes:** `vozIosD636` (2) e os de voz existentes (`vozNaturalD605`, `assistenteFlutuante`) sem mudança.
+
+## D-PROD-637 — MAK IA: no iPhone, não abrir o microfone enquanto a resposta fala
+
+**Data:** 2026-12-20 · **Tipo:** correção no site (cliente), sem migração · **Base:** D-PROD-636
+
+- **Contexto:** depois da D-PROD-636 a voz ainda não tocava no iPhone. Os registros mostram o áudio gerado a cada pergunta e novas perguntas 4 a 5 segundos depois. No modo conversa, o microfone abria 0,4 s depois de a resposta começar (para dar para interromper); no iOS isso troca o áudio para gravação e corta o som, e o microfone ainda ouvia a própria resposta.
+- **Decisão:** no iPhone/iPad o microfone só volta a ouvir depois que a fala termina (sem interromper falando). Fora do iOS nada muda.
+- **Reversão:** reverter o commit.
+- **Testes:** testes de voz existentes (`assistenteFlutuante`, `vozNaturalD605`, `vozIosD636`) sem mudança.
+
+## D-PROD-638 — MAK IA: lançar de qualquer tela e excluir só com "confirma excluir"
+
+**Data:** 2026-12-20 · **Tipo:** instruções da IA e cliente do chat, sem migração · **Base:** D-PROD-628, D-PROD-596
+
+- **Contexto:** o proprietário reclamou que, estando no mapa e pedindo um lançamento de combustível, a IA mandava abrir a tela de combustível. Ele quer lançar, editar e excluir qualquer módulo de qualquer tela (pensando também no WhatsApp), confirmar também escrevendo, e exclusão só com a frase "confirma excluir".
+- **Decisão:** (1) as instruções (OpenAI e legado) dizem que a tela aberta é só pista e que qualquer módulo do catálogo se lança de qualquer tela; nunca mandar abrir outra tela. O que o catálogo não lança diz "ainda não dá pelo chat", sem mandar abrir tela; a recusa por permissão deixa de citar tela. (2) "confirma" e "cancela" escritos no campo respondem ao cartão que espera, como já valia falado. (3) Cartão de exclusão ou cancelamento só confirma com "confirma excluir" (ou "pode excluir"); um "confirma" comum responde pedindo a frase. O botão desse cartão passa a "Confirmar exclusão". Quem excluiu fica na auditoria da própria rota, como antes.
+- **Reversão:** reverter o commit.
+- **Testes:** `assistenteFlutuante` (2 novos: confirmar escrito; exclusão só com a frase) e comandos falados; `assistenteOpenAI` (instrução de qualquer tela).
+
+## D-PROD-639 — MAK IA: conversa de voz ao vivo no chat (piloto), fecha sozinha quando parada
+
+**Data:** 2026-12-20 · **Tipo:** cliente do chat + rota de leitura, sem migração · **Base:** D-PROD-631 (P8)
+**Numeração:** a D-PROD-638 é a da PR #744 (lançar de qualquer tela), já na `main`.
+
+- **Contexto:** o proprietário pediu a conversa de voz corrida ("pra mim conversar com ela, não só escutar"), só para os usuários dele, começando pelo modelo mini, dentro do teto de US$ 30 em 30 dias, e que feche sozinha quando parada para não cobrar silêncio. GO escrito: "GO voz ao vivo" (2026-12-20). O servidor da P8 já existia sem cliente no app.
+- **Decisão:** (1) `GET /assistente/realtime/estado` diz se o botão aparece (Realtime ligado, sem bloqueio, chave presente e pessoa no piloto), sem chamar a OpenAI. (2) No chat, o botão "Conversar ao vivo" abre a conversa ao vivo para quem está liberado (WebRTC com a oferta enviada ao servidor; a chave nunca vem para o app); os outros seguem na conversa em turnos. Interromper falando continua com o servidor (`interrupt_response`). (3) Fecha sozinha depois de `MAK_IA_REALTIME_PARADA_SEG` (padrão 30 s) sem ninguém falar, no prazo da sessão (`MAK_IA_REALTIME_MAX_MIN`, padrão 5), no X, ao fechar o painel, ao trocar de fazenda ou se a conexão cair. (4) A sessão ao vivo segue sem ferramentas (não consulta nem lança); lançar continua no chat com cartão.
+- **Produção:** ligar exige `MAK_IA_REALTIME_ENABLED=true` e `MAK_IA_REALTIME_PILOTO` com os usuários do proprietário; modelo padrão `gpt-realtime-mini`.
+- **Reversão:** `MAK_IA_REALTIME_BLOQUEADO=true` (encerra todas no próximo ciclo do agendador) ou desligar `MAK_IA_REALTIME_ENABLED`; reverter o commit.
+- **Testes:** `assistenteRealtimeP8` (estado, 11) e `conversaAoVivoD639` (3: conecta e encerra no X, fecha parada, fora do piloto não abre).
+
+## D-PROD-640 — MAK IA: conversa ao vivo sem abertura dupla, com cumprimento e motivo do fechamento
+
+**Data:** 2026-12-21 · **Tipo:** correção no cliente e registro de diagnóstico, sem migração · **Base:** D-PROD-639
+
+- **Contexto:** nos registros de 20 e 21/12, o proprietário abriu a conversa ao vivo várias vezes; quase todas fecharam em segundos e algumas abriram em dobro (a anterior saiu como "substituida"), e cada abertura conta US$ 0,30 no teto. Um segundo toque enquanto o aparelho pedia o microfone abria outra sessão. Não havia como saber por que o app fechava.
+- **Decisão:** (1) trava na hora do toque: um toque a mais enquanto abre não abre outra sessão; (2) o áudio de resposta é liberado já no toque (iPhone) e ela cumprimenta ao abrir, para a pessoa saber na hora se o som funciona; (3) "disconnected" passageiro não fecha mais, só "failed"/"closed"; (4) o app manda o motivo ao encerrar (`x`, `parada`, `prazo`, `caiu`, `painel`, `erro`), gravado como `app:<motivo>`; outro texto vira `usuario`.
+- **Reversão:** reverter o commit.
+- **Testes:** `conversaAoVivoD639` (4, um novo: toque duplo, cumprimento e queda passageira) e `assistenteRealtimeP8` (12, um novo: motivo).
+
+<!-- Próxima decisão: D-PROD-641 -->

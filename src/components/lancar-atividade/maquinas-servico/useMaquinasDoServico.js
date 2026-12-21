@@ -1,0 +1,101 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { getApiErrorMessage } from "@/apis/_core/ApiError";
+import { notifyError, notifySuccess } from "@/lib/maikeNotify";
+import { RAIZ_ATIVIDADES } from "@/components/lancar-atividade/useLancarAtividadeDados";
+import {
+  concluirServico,
+  editarMaquinaDoServico,
+  escalarMaquina,
+  fecharDeslocamento,
+  lancarDiaDaMaquina,
+  listarDiarioDasMaquinas,
+  listarMaquinasDoServico,
+  listarServicosConcluidos,
+} from "@/services/maquinasServicoService";
+import { MENSAGEM_DO_REGISTRO } from "./regrasDoServico";
+
+/** A lista de uma resposta (a lista, ou `{ itens }` / `{ items }`). @param {any} resposta @returns {any[]} */
+export const comoLista = (resposta) => {
+  if (Array.isArray(resposta)) return resposta;
+  if (Array.isArray(resposta?.itens)) return resposta.itens;
+  if (Array.isArray(resposta?.items)) return resposta.items;
+  return [];
+};
+
+/**
+ * Os dados das máquinas do serviço da fazenda (artefato: AZ): as máquinas de todos os serviços (`escala`), o diário
+ * delas (`diario`) e os serviços concluídos (`conclusoes`), com as ações de gravar. Toda gravação relê as três
+ * listas e mostra o aviso de sucesso.
+ *
+ * - `escalar.mutate({ servico_id, area_id, tipo_atividade_id, bem_id, implemento_bem_id, operador_id, operador_nome })`
+ * - `editar.mutate({ id, dados })` (trocar implemento/operador, ou `{ ativo: false }` para tirar)
+ * - `lancarDia.mutate({ maquina_servico_id, tipo, data, …, operation_id })`
+ * - `fecharDesloc.mutate({ id, horaFim })`
+ * - `concluir.mutate({ servico_id, area_id, tipo_atividade_id, data, por_id, por_nome, observacao })`
+ *
+ * @param {string} fazenda o id da fazenda ("" sem fazenda: nada é lido)
+ */
+export function useMaquinasDoServico(fazenda) {
+  const queryClient = useQueryClient();
+  const ligado = Boolean(fazenda);
+  const escala = useQuery({ queryKey: [RAIZ_ATIVIDADES, "maquinas-servico", fazenda], queryFn: () => listarMaquinasDoServico(fazenda).then(comoLista), enabled: ligado });
+  const diario = useQuery({ queryKey: [RAIZ_ATIVIDADES, "diario-maquina", fazenda], queryFn: () => listarDiarioDasMaquinas(fazenda).then(comoLista), enabled: ligado });
+  const conclusoes = useQuery({ queryKey: [RAIZ_ATIVIDADES, "servicos-concluidos", fazenda], queryFn: () => listarServicosConcluidos(fazenda).then(comoLista), enabled: ligado });
+
+  const reler = () => {
+    queryClient.invalidateQueries({ queryKey: [RAIZ_ATIVIDADES, "servicos-concluidos", fazenda] });
+    queryClient.invalidateQueries({ queryKey: [RAIZ_ATIVIDADES, "maquinas-servico", fazenda] });
+    queryClient.invalidateQueries({ queryKey: [RAIZ_ATIVIDADES, "diario-maquina", fazenda] });
+  };
+
+  const escalar = useMutation({
+    /** @param {Record<string, any>} dados */
+    mutationFn: (dados) => escalarMaquina(dados),
+    onSuccess: () => {
+      reler();
+      notifySuccess("Sucesso", "Máquina colocada no serviço.");
+    },
+  });
+  const editar = useMutation({
+    /** @param {{ id: string, dados: Record<string, any> }} vars */
+    mutationFn: (vars) => editarMaquinaDoServico(vars.id, vars.dados),
+    onSuccess: reler,
+    onError: (err) => notifyError("Não foi possível gravar", getApiErrorMessage(err, "Tente de novo.")),
+  });
+  const lancarDia = useMutation({
+    /** @param {Record<string, any>} dados */
+    mutationFn: (dados) => lancarDiaDaMaquina(dados),
+    onSuccess: (_resposta, dados) => {
+      reler();
+      notifySuccess("Sucesso", MENSAGEM_DO_REGISTRO[/** @type {keyof typeof MENSAGEM_DO_REGISTRO} */ (dados?.tipo)] || "Dia da máquina gravado.");
+    },
+  });
+  const fecharDesloc = useMutation({
+    /** @param {{ id: string, horaFim: string }} vars */
+    mutationFn: (vars) => fecharDeslocamento(vars.id, vars.horaFim),
+    onSuccess: () => {
+      reler();
+      notifySuccess("Sucesso", "Deslocamento fechado.");
+    },
+  });
+  const concluir = useMutation({
+    /** @param {Record<string, any>} dados */
+    mutationFn: (dados) => concluirServico(dados),
+    onSuccess: () => {
+      reler();
+      notifySuccess("Sucesso", "Serviço concluído.");
+    },
+  });
+
+  return {
+    fecharDesloc,
+    conclusoes: /** @type {any[]} */ (conclusoes.data ?? []),
+    concluir,
+    escala: /** @type {any[]} */ (escala.data ?? []),
+    diario: /** @type {any[]} */ (diario.data ?? []),
+    carregando: escala.isLoading || diario.isLoading,
+    escalar,
+    editar,
+    lancarDia,
+  };
+}

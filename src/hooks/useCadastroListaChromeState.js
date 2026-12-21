@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import { notifyWarning } from "@/lib/maikeNotify";
+import { CONSULTA_DO_CELULAR } from "@/lib/base1/modeloMobile";
 
 /**
  * A forma em que a lista abre: no celular (até 639px), em linhas (`cards`); no resto, em tabela. É a mesma regra em
@@ -9,7 +10,7 @@ import { notifyWarning } from "@/lib/maikeNotify";
 export function formaInicialDaLista() {
   return typeof window !== "undefined" &&
     typeof window.matchMedia === "function" &&
-    window.matchMedia("(max-width: 639px)").matches
+    window.matchMedia(CONSULTA_DO_CELULAR).matches
     ? "cards"
     : "table";
 }

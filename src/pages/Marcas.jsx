@@ -42,6 +42,8 @@ export default function Marcas() {
     columnIds: MARCAS_COLUNAS.map((c) => c.id),
     listEnabled: Boolean(empresaId),
     queryKey: ["marcas", "page", empresaId],
+    offlineEntity: "Marca",
+    offlineEmpresaId: empresaId,
     fetchPage: fetchMarcasPage,
     duplicateLabelField: "nome",
     searchPlaceholder: "Buscar marcas…",

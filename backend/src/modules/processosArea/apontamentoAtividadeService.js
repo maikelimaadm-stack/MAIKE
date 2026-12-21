@@ -76,6 +76,7 @@ import {
   retratoDaMaoDeObra,
   retratoDasMaquinas,
 } from './apontamentoRecursos.js';
+import { operadorDoLancamento } from './operadorLancamento.js';
 
 /** ATIVIDADES-E1: no máximo 20 linhas de produto por lançamento. */
 export const PRODUTOS_POR_APONTAMENTO_MAX = 20;
@@ -464,7 +465,7 @@ const comoRetrato = (a) => ({
  * Lançar: o que foi feito num dia numa etapa PENDENTE ou EM_ANDAMENTO de processo ABERTO. Ordem livre entre as etapas.
  * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
  * @param {string} processoId @param {string} etapaId
- * @param {{data: string, quantidade?: number|null, concluiu_etapa?: boolean, observacao?: string|null, produtos?: Array<Record<string, any>>, maquinas?: Array<Record<string, any>>, mao_de_obra?: Array<Record<string, any>>, operation_id?: string}} entrada
+ * @param {{data: string, quantidade?: number|null, concluiu_etapa?: boolean, observacao?: string|null, produtos?: Array<Record<string, any>>, maquinas?: Array<Record<string, any>>, mao_de_obra?: Array<Record<string, any>>, operation_id?: string, operador_id?: string|null, operador_nome?: string|null}} entrada
  */
 export const lancar = async (contexto, processoId, etapaId, entrada) => {
   const temLinhas = (lista) => Array.isArray(lista) && lista.length > 0;
@@ -489,6 +490,8 @@ export const lancar = async (contexto, processoId, etapaId, entrada) => {
     // ATIVIDADES-E2: as máquinas (trava os bens) e a mão de obra são conferidas antes de gravar qualquer coisa.
     const linhasMaquina = await prepararMaquinas(tx, auth.clienteId, processo, etapa, entrada.data, maquinas);
     const linhasMaoObra = await prepararMaoDeObra(tx, auth.clienteId, processo, etapa, maoObra);
+    // Máquinas do serviço: o operador do lançamento (opcional; as colunas só vão quando ele vem).
+    const operador = await operadorDoLancamento(tx, auth.clienteId, processo.empresa_id, entrada);
 
     const usuario = await buscarNomeDoUsuario(tx, auth.clienteId, auth.usuarioId);
     const nome = String(usuario?.nome || usuario?.login || auth.login || auth.usuarioId).trim().slice(0, 255);
@@ -503,6 +506,7 @@ export const lancar = async (contexto, processoId, etapaId, entrada) => {
       observacao: textoOuNulo(entrada.observacao),
       usuario_id: auth.usuarioId,
       usuario_nome: nome,
+      ...operador,
     });
     const alvo = { cli: auth.clienteId, empresaId: processo.empresa_id, apontamentoId: id };
     await gravarMaquinas(tx, alvo, linhasMaquina);
@@ -523,6 +527,7 @@ export const lancar = async (contexto, processoId, etapaId, entrada) => {
         quantidade,
         medido_em: medidoEm,
         concluiu_etapa: concluiu,
+        ...(operador.operador_id ? { operador_id: operador.operador_id } : {}),
         ...(novas.length ? { produtos: retratoDasLinhas(novas) } : {}),
         ...(linhasMaquina.length ? { maquinas: retratoDasMaquinas(linhasMaquina) } : {}),
         ...(linhasMaoObra.length ? { mao_de_obra: retratoDaMaoDeObra(linhasMaoObra) } : {}),
@@ -536,7 +541,7 @@ export const lancar = async (contexto, processoId, etapaId, entrada) => {
  * recalculada.
  * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
  * @param {string} processoId @param {string} apontamentoId
- * @param {{data?: string, quantidade?: number|null, concluiu_etapa?: boolean, observacao?: string|null, produtos?: Array<Record<string, any>>, maquinas?: Array<Record<string, any>>, mao_de_obra?: Array<Record<string, any>>, operation_id?: string}} entrada
+ * @param {{data?: string, quantidade?: number|null, concluiu_etapa?: boolean, observacao?: string|null, produtos?: Array<Record<string, any>>, maquinas?: Array<Record<string, any>>, mao_de_obra?: Array<Record<string, any>>, operation_id?: string, operador_id?: string|null, operador_nome?: string|null}} entrada
  */
 export const editarApontamento = async (contexto, processoId, apontamentoId, entrada) => {
   const trocaProdutos = Array.isArray(entrada.produtos);
@@ -577,9 +582,11 @@ export const editarApontamento = async (contexto, processoId, apontamentoId, ent
       linhasMaquina = await prepararMaquinas(tx, auth.clienteId, processo, etapa, data, maquinas, vigentesMaquina.map((l) => l.id));
     }
     const linhasMaoObra = trocaMaoObra ? await prepararMaoDeObra(tx, auth.clienteId, processo, etapa, maoObra) : [];
+    // Máquinas do serviço: o operador muda só quando vem (`null` tira).
+    const operador = await operadorDoLancamento(tx, auth.clienteId, processo.empresa_id, entrada, { edicao: true });
 
     /** @type {Record<string, any>} */
-    const campos = { data: paraBanco(data), quantidade, concluiu_etapa: concluiu };
+    const campos = { data: paraBanco(data), quantidade, concluiu_etapa: concluiu, ...operador };
     if (entrada.observacao !== undefined) campos.observacao = textoOuNulo(entrada.observacao);
     await atualizarApontamentoPorId(tx, auth.clienteId, apontamento.id, campos);
     const alvo = { cli: auth.clienteId, empresaId: processo.empresa_id, apontamentoId: apontamento.id };
@@ -639,6 +646,7 @@ export const editarApontamento = async (contexto, processoId, apontamentoId, ent
         quantidade,
         concluiu_etapa: concluiu,
         ...(entrada.observacao !== undefined ? { observacao: campos.observacao } : {}),
+        ...('operador_id' in operador ? { operador_id: operador.operador_id } : {}),
         ...(trocaProdutos ? { produtos: retratoDasLinhas(novas) } : {}),
         ...(trocaMaquinas ? { maquinas: retratoDasMaquinas(linhasMaquina) } : {}),
         ...(trocaMaoObra ? { mao_de_obra: retratoDaMaoDeObra(linhasMaoObra) } : {}),

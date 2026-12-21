@@ -113,16 +113,16 @@ describe('controle de custo do assistente (D-PROD-587)', () => {
     assert.deepEqual([vazio.chamadas, vazio.custo_usd], [1, 0]);
   });
 
-  test('limites: padrão conservador, ambiente troca, valor inválido volta ao padrão', () => {
+  test('limites: sem limite de perguntas por padrão (D-PROD-611), teto de gasto fica; ambiente troca, valor inválido volta ao padrão', () => {
     delete process.env.ASSISTENTE_PERGUNTAS_DIA_USUARIO;
     delete process.env.ASSISTENTE_TETO_30D_CLIENTE_USD;
-    assert.deepEqual(limitesEmVigor(), { perguntas_dia_usuario: 40, teto_30d_cliente_usd: 30 });
+    assert.deepEqual(limitesEmVigor(), { perguntas_dia_usuario: 0, teto_30d_cliente_usd: 30 });
     process.env.ASSISTENTE_PERGUNTAS_DIA_USUARIO = '5';
     process.env.ASSISTENTE_TETO_30D_CLIENTE_USD = '12.5';
     assert.deepEqual(limitesEmVigor(), { perguntas_dia_usuario: 5, teto_30d_cliente_usd: 12.5 });
     process.env.ASSISTENTE_PERGUNTAS_DIA_USUARIO = 'muito';
     process.env.ASSISTENTE_TETO_30D_CLIENTE_USD = '-1';
-    assert.deepEqual(limitesEmVigor(), { perguntas_dia_usuario: 40, teto_30d_cliente_usd: 30 });
+    assert.deepEqual(limitesEmVigor(), { perguntas_dia_usuario: 0, teto_30d_cliente_usd: 30 });
   });
 
   test('cada pergunta grava UM registro de uso, só com números, nunca o texto', async () => {
@@ -133,10 +133,14 @@ describe('controle de custo do assistente (D-PROD-587)', () => {
     const uso = await registrosDeUso(a.clienteId);
     assert.equal(uso.length, 1);
     const dados = /** @type {any} */ (uso[0].dados_novos);
+    // D-PROD-617: o tempo de cada etapa entra como número; o tipo e o esforço são rótulos fixos, não o texto.
+    const { ms_preparo, ms_ia, ms_ferramentas, ms_total, ...resto } = dados;
     assert.deepEqual(
-      { ...dados },
-      { empresa_id: a.empresa.id, desfecho: 'respondida', chamadas: 1, entrada: 1000, saida: 500, cache_leitura: 2000, cache_escrita: 100, custo_usd: 0.0149, modelos: ['claude-opus-5-5'] }
+      { ...resto },
+      { empresa_id: a.empresa.id, desfecho: 'respondida', chamadas: 1, entrada: 1000, saida: 500, cache_leitura: 2000, cache_escrita: 100, custo_usd: 0.0149, modelos: ['claude-opus-5-5'], tipo: 'consulta', esforco: 'low', modelo: 'claude-sonnet-5-5' }
     );
+    for (const ms of [ms_preparo, ms_ia, ms_ferramentas, ms_total]) assert.ok(Number.isInteger(ms) && ms >= 0, `tempo inválido: ${ms}`);
+    assert.ok(ms_total >= ms_ia, 'o total cobre a IA');
     assert.ok(uso[0].usuario_id, 'o ator vem da sessão');
     assert.doesNotMatch(JSON.stringify(uso), /secreta/);
   });
@@ -210,6 +214,8 @@ describe('controle de custo do assistente (D-PROD-587)', () => {
     pedidos = falso(final('ok'));
     process.env.ASSISTENTE_MODELO = 'gpt; drop table';
     await req('/assistente/perguntar', a.token, { empresa_id: a.empresa.id, pergunta: 'oi' });
-    assert.equal(pedidos[0].model, 'claude-opus-5-5');
+    // D-PROD-618: sem modelo fixo, conversa vai no menor, sem troca automática.
+    assert.equal(pedidos[0].model, 'claude-haiku-5-5');
+    assert.equal(pedidos[0].fallbacks, undefined);
   });
 });

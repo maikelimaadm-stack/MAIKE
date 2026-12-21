@@ -185,6 +185,17 @@ const COLUNAS_OK = [
   // D-PROD-592: a base de conhecimento do MAK IA e as anotações do assistente.
   { table_name: 'DocumentoConhecimento', column_name: 'versao' },
   { table_name: 'MemoriaAssistente', column_name: 'usuario_id' },
+  // D-PROD-608: as máquinas do serviço, o diário de cada máquina, a conclusão do serviço e o operador no lançamento.
+  { table_name: 'MaquinaServico', column_name: 'ativo' },
+  { table_name: 'DiarioMaquina', column_name: 'operation_id' },
+  { table_name: 'DiarioMaquinaProduto', column_name: 'movimentacao_estoque_id' },
+  { table_name: 'ServicoConcluido', column_name: 'servico_id' },
+  { table_name: 'ApontamentoAtividade', column_name: 'operador_id' },
+  { table_name: 'ApontamentoAtividadeMaquina', column_name: 'servico_tipo_id' },
+  // D-PROD-623: a conversa do MAK IA guardada no servidor.
+  { table_name: 'ConversaAssistente', column_name: 'mensagens' },
+  // D-PROD-627: a vigência dos POPs do MAK IA.
+  { table_name: 'DocumentoConhecimento', column_name: 'situacao' },
   { table_name: 'Empresa', column_name: 'visualizacao_rebanho' },
 ];
 const TABELAS_OK = TABELAS_PROTEGIDAS.map((tabela) => ({ tabela, rls: true }));

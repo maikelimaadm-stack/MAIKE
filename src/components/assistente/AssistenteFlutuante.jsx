@@ -17,13 +17,23 @@
  * vive: navegar entre telas não apaga; recarregar a página, sim. Nada vai para o banco.
  * Celular: painel de baixo (bottom sheet), acima da navegação inferior. Desktop: painel
  * lateral à direita.
+ *
+ * D-PROD-609 — visual do MAK IA: a esfera de barrinhas verdes (EsferaMakIA) é a cara do assistente no botão, no
+ * cabeçalho, no "Pensando…" e na barra de conversa por voz, que virou a pílula do desenho aprovado (esfera,
+ * "MAK IA · estado", a fala e o Encerrar redondo). Só visual: o comportamento não mudou.
+ *
+ * D-PROD-613 — conversa por voz dentro do sistema, como no desenho aprovado: no modo conversa o painel some
+ * (sem cabeçalho, sem fundo e sem a lista inteira) e só flutuam sobre a tela aberta a última resposta, com os
+ * cartões a confirmar, e a pílula. A tela de trás continua visível e tocável. Só visual.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { MessageCircle, Send, X, Loader2, Square, Filter, FilterX, Check, CircleAlert, Mic, VolumeX, Bell, AudioLines } from 'lucide-react';
-import { perguntarAssistenteAoVivo, confirmarLancamento } from '@/services/assistenteService';
+import { Send, X, Loader2, Square, Filter, FilterX, Check, CircleAlert, Mic, VolumeX, Bell, AudioLines } from 'lucide-react';
+import { perguntarAssistenteAoVivo, confirmarLancamento, cancelarLancamento, carregarConversa } from '@/services/assistenteService';
 import { getApiErrorMessage } from '@/apis/_core/ApiError';
 import TextoAssistente from '@/components/assistente/TextoAssistente';
-import useVozDoAssistente, { palavrasDe } from '@/hooks/useVozDoAssistente';
+import EsferaMakIA from '@/components/assistente/EsferaMakIA';
+import useConversaAoVivo from '@/hooks/useConversaAoVivo';
+import useVozDoAssistente, { ehIOS, palavrasDe } from '@/hooks/useVozDoAssistente';
 import useAvisosDoAssistente from '@/hooks/useAvisosDoAssistente';
 import { TELAS_COM_FILTRO, avisarFiltroDoAssistente, urlDoFiltro } from '@/domain/assistente/filtroTela';
 
@@ -56,11 +66,13 @@ const STATUS_FERRAMENTA = {
 /**
  * Comando falado que o próprio chat resolve: encerrar a conversa ou responder ao cartão que espera.
  * Só a frase inteira conta ("confirma", "pode lançar"), nunca uma palavra no meio de uma pergunta.
- * @param {string} frase @returns {'tchau'|'confirma'|'cancela'|null}
+ * @param {string} frase @returns {'tchau'|'confirma'|'confirma_excluir'|'cancela'|null}
  */
 export const comandoDeVoz = (frase) => {
   const t = palavrasDe(frase).filter((p) => !['mak', 'por', 'favor', 'ai', 'entao', 'ok', 'tá', 'ta'].includes(p)).join(' ');
   if (/^(tchau( tchau)?|ate mais|ate logo|ate depois|encerrar|encerra|sair|desliga|desligar|pode parar|chega|obrigado tchau|valeu tchau)$/.test(t)) return 'tchau';
+  // D-PROD-638: excluir/cancelar só com a frase de exclusão; um "confirma" comum não apaga nada.
+  if (/^(sim )?(confirma|confirmo|confirmar|pode) (excluir|exclusao|apagar|cancelar|cancelamento)$/.test(t)) return 'confirma_excluir';
   if (/^(sim )?(confirma|confirmar|confirmo|pode confirmar|pode lancar|lanca|isso confirma|confirma sim|sim confirma|pode gravar|grava)$/.test(t)) return 'confirma';
   if (/^(cancela|cancelar|nao lanca|nao confirma|deixa pra la|esquece|nao)$/.test(t)) return 'cancela';
   return null;
@@ -116,6 +128,28 @@ export const lancamentosValidos = (acoes) =>
     }))
     .slice(-3);
 
+/**
+ * D-PROD-623 — as falas guardadas no servidor, no formato da lista do chat. Cartão com vale volta pendente (o servidor
+ * só devolve vale que ainda vale); cartão já lançado volta como lançado, com o número. Nada muda no desenho.
+ * @param {any} mensagens
+ */
+export const falasDoServidor = (mensagens) =>
+  (Array.isArray(mensagens) ? mensagens : [])
+    .filter((f) => f && (f.papel === 'usuario' || f.papel === 'assistente') && typeof f.texto === 'string' && f.texto.trim())
+    .slice(-20)
+    .map((f) => {
+      const cartoes = Array.isArray(f.cartoes) ? f.cartoes.filter((c) => c && c.tipo === 'lancamento') : [];
+      const lancamentos = cartoes
+        .map((c) => {
+          if (c.estado !== 'lancado') return lancamentosValidos([c])[0];
+          const [cartao] = lancamentosValidos([{ ...c, vale: 'cartao-ja-lancado' }]);
+          return { ...cartao, vale: '', estado: /** @type {'lancado'} */ ('lancado'), mensagem: typeof c.mensagem === 'string' ? c.mensagem.slice(0, 80) : '' };
+        })
+        .filter(Boolean)
+        .slice(-3);
+      return { papel: f.papel, texto: f.texto, ...(lancamentos.length ? { lancamentos } : {}) };
+    });
+
 const SUGESTOES = ['Bom dia! Como está a fazenda?', 'Quantas cabeças tenho hoje?', 'Cadastra o fornecedor Agro Silva', 'Lança 50 kg de ureia no galpão como saldo de implantação'];
 
 /** Sem roteador (testes, telas fora do shell): navegação normal do navegador. @param {string} url */
@@ -128,7 +162,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
   const [aberto, setAberto] = useState(false);
   // Lido na volta da resposta: fechado o painel, a resposta falada não toca (não haveria como calá-la).
   const abertoRef = useRef(false);
-  const [falas, setFalas] = useState(/** @type {Array<{papel: 'usuario'|'assistente', texto: string, erro?: boolean, acoes?: ReturnType<typeof acoesValidas>, aplicada?: number, lancamentos?: ReturnType<typeof lancamentosValidos>}>} */ ([]));
+  const [falas, setFalas] = useState(/** @type {Array<{papel: 'usuario'|'assistente', texto: string, erro?: boolean, doCartao?: boolean, acoes?: ReturnType<typeof acoesValidas>, aplicada?: number, lancamentos?: ReturnType<typeof lancamentosValidos>}>} */ ([]));
   const [texto, setTexto] = useState('');
   const [carregando, setCarregando] = useState(false);
   // Resposta em andamento (texto que já chegou) e a consulta que está rodando.
@@ -146,6 +180,8 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
   vozRef.current = voz;
   // Modo conversa: ouve de novo sozinho depois de responder.
   const [conversa, setConversa] = useState(false);
+  // D-PROD-639: conversa ao vivo (Realtime) para quem está no piloto; os outros seguem com a conversa em turnos.
+  const aoVivo = useConversaAoVivo({ empresaId: empresaId ?? null, ativo: aberto });
   const conversaRef = useRef(false);
   const [pausada, setPausada] = useState(false);
   const silenciosRef = useRef(0);
@@ -277,6 +313,10 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
     silenciosRef.current = 0;
     if (conversaRef.current) {
       setPausada(false);
+    }
+    // D-PROD-637: no iPhone, abrir o microfone enquanto a resposta toca corta o som (o iOS troca o áudio para gravação)
+    // e o microfone ouve a própria resposta. Lá, só volta a ouvir depois que a fala acaba.
+    if (conversaRef.current && !ehIOS()) {
       setTimeout(() => {
         if (conversaRef.current && abertoRef.current) vozRef.current.ouvir({ manterFala: true });
       }, 400);
@@ -288,11 +328,41 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
   /** O cartão que está esperando o Confirmar na última resposta (só se for um). */
   const cartaoEsperando = () => {
     for (let i = falas.length - 1; i >= 0; i -= 1) {
-      if (falas[i].papel !== 'assistente') continue;
+      if (falas[i].papel !== 'assistente' || falas[i].doCartao) continue;
       const pendentes = (falas[i].lancamentos ?? []).map((l, j) => ({ l, j })).filter(({ l }) => l.estado === 'pendente' || l.estado === 'erro');
       return pendentes.length === 1 ? { i, j: pendentes[0].j } : null;
     }
     return null;
+  };
+
+  /**
+   * D-PROD-638: "confirma", "confirma excluir" ou "cancela", falado OU escrito, responde ao cartão que espera.
+   * Cartão de exclusão/cancelamento só aceita "confirma excluir". Devolve true quando a frase foi usada aqui.
+   * @param {string} frase @param {boolean} porVoz
+   */
+  const responderAoCartao = (frase, porVoz) => {
+    const comando = comandoDeVoz(frase);
+    if (comando !== 'confirma' && comando !== 'confirma_excluir' && comando !== 'cancela') return false;
+    const alvo = cartaoEsperando();
+    if (!alvo) return false;
+    const cartao = falas[alvo.i]?.lancamentos?.[alvo.j];
+    const dizer = (t) => {
+      setFalas((f) => [...f, { papel: 'assistente', texto: t, doCartao: true }]);
+      if (porVoz) falarEDepoisOuvir(t);
+    };
+    setFalas((f) => [...f, { papel: 'usuario', texto: frase }]);
+    setTexto('');
+    if (comando === 'cancela') {
+      cancelarCartao(alvo.i, alvo.j);
+      dizer('Cancelado. Nada foi gravado.');
+      return true;
+    }
+    if (cartao?.perigoso && comando !== 'confirma_excluir') {
+      dizer('Para excluir, confira o cartão e diga ou escreva "confirma excluir".');
+      return true;
+    }
+    confirmar(alvo.i, alvo.j).then((r) => dizer(r.lancado ? `Pronto, ${cartao?.perigoso ? 'feito' : 'lançado'}${r.mensagem ? ` ${r.mensagem.replace('nº', 'número')}` : ''}.` : r.mensagem));
+    return true;
   };
 
   /** Frase falada (microfone, segurar ou conversa). */
@@ -304,19 +374,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
       sairDaConversa(true);
       return;
     }
-    if (comando === 'confirma' || comando === 'cancela') {
-      const alvo = cartaoEsperando();
-      if (alvo) {
-        setFalas((f) => [...f, { papel: 'usuario', texto: frase }]);
-        if (comando === 'cancela') {
-          mudarCartao(alvo.i, alvo.j, { estado: 'cancelado' });
-          falarEDepoisOuvir('Cancelado. Nada foi gravado.');
-        } else {
-          confirmar(alvo.i, alvo.j).then((r) => falarEDepoisOuvir(r.lancado ? `Pronto, lançado${r.mensagem ? ` ${r.mensagem.replace('nº', 'número')}` : ''}.` : r.mensagem));
-        }
-        return;
-      }
-    }
+    if (responderAoCartao(frase, true)) return;
     enviar(frase, { porVoz: true });
   };
 
@@ -338,6 +396,12 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
   };
 
   const entrarNaConversa = () => {
+    if (aoVivo.disponivel) {
+      voz.calar();
+      voz.pararDeOuvir();
+      aoVivo.iniciar();
+      return;
+    }
     conversaRef.current = true;
     silenciosRef.current = 0;
     setConversa(true);
@@ -430,6 +494,19 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
   const abrir = () => {
     abertoRef.current = true;
     setAberto(true);
+    // D-PROD-623: com a lista vazia, traz a conversa guardada no servidor (só online; falha é ignorada).
+    const online = typeof navigator === 'undefined' || navigator.onLine !== false;
+    if (!falas.length && empresaId && online) {
+      const empresaDaConversa = empresaId;
+      Promise.resolve()
+        .then(() => carregarConversa(empresaDaConversa))
+        .then((r) => {
+          if (empresaAtualRef.current !== empresaDaConversa) return;
+          const guardadas = falasDoServidor(r?.mensagens);
+          if (guardadas.length) setFalas((atuais) => (atuais.length ? atuais : guardadas));
+        })
+        .catch(() => {});
+    }
     if (avisos.novos.length) setVerAvisos(true);
     avisos.recarregar();
   };
@@ -470,6 +547,13 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
       f.map((fala, i) => (i === indiceFala ? { ...fala, lancamentos: fala.lancamentos?.map((l, j) => (j === indiceCartao ? { ...l, ...mudanca } : l)) } : fala)),
     );
 
+  /** D-PROD-628: Cancelar some com o cartão aqui e avisa o servidor (outra aba não confirma mais). @param {number} indiceFala @param {number} indiceCartao */
+  const cancelarCartao = (indiceFala, indiceCartao) => {
+    const cartao = falas[indiceFala]?.lancamentos?.[indiceCartao];
+    mudarCartao(indiceFala, indiceCartao, { estado: 'cancelado' });
+    if (cartao?.vale) cancelarLancamento(cartao.vale);
+  };
+
   /** Confirmar: grava pela rota real, com a permissão de quem toca. @param {number} indiceFala @param {number} indiceCartao */
   const confirmar = async (indiceFala, indiceCartao) => {
     const cartao = falas[indiceFala]?.lancamentos?.[indiceCartao];
@@ -493,7 +577,14 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
     }
   };
 
+  const estadoEsfera = carregando ? 'pensando' : voz.falando ? 'falando' : voz.ouvindo ? 'ouvindo' : 'esperando';
   const baseBotao = comNavInferior ? 'bottom-[calc(70px+var(--mk-tabbar-fundo))]' : 'bottom-5';
+  // D-PROD-613: na conversa por voz o painel some e só flutuam, sobre a tela do sistema, a última
+  // resposta (com os cartões a confirmar) e a pílula, como no desenho aprovado.
+  const ultimaResposta = falas.findLastIndex((f) => f.papel === 'assistente');
+  const classePainel = conversa
+    ? 'pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex max-h-[85vh] flex-col justify-end gap-2 px-3 text-[color:var(--ds-texto)] md:left-auto md:right-6 md:w-[420px]'
+    : 'fixed inset-x-0 bottom-0 z-[60] flex max-h-[80vh] flex-col rounded-t-[28px] border border-[color:var(--ds-borda-cartao)] bg-[color:var(--ds-superficie)] text-[color:var(--ds-texto)] [box-shadow:var(--ds-s-folha)] md:inset-x-auto md:bottom-0 md:right-0 md:top-0 md:max-h-none md:w-[400px] md:rounded-none md:border-l md:[box-shadow:var(--ds-s3)]';
 
   return (
     <>
@@ -503,9 +594,8 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
           data-testid="assistente-botao"
           aria-label="Abrir o assistente"
           onClick={abrir}
-          className={`ds-botao ds-botao--icone ds-botao--principal ds-botao--grande fixed right-4 md:bottom-6 md:right-6 ${baseBotao} z-[44] flex h-14 w-14 items-center justify-center rounded-full shadow-lg`}
-          style={{ background: 'var(--ds-acento)', color: 'var(--ds-acento-sobre)' }}>
-          <MessageCircle size={26} aria-hidden />
+          className={`ds-botao ds-botao--icone ds-botao--grande fixed right-4 md:bottom-6 md:right-6 ${baseBotao} z-[44] flex h-14 w-14 items-center justify-center rounded-full border border-[color:var(--ds-borda)] bg-[color:var(--ds-superficie)] shadow-lg`}>
+          <EsferaMakIA estado="esperando" tamanho={52} testId="assistente-esfera-botao" />
           {avisos.novos.length ? (
             <span
               data-testid="assistente-avisos-contagem"
@@ -523,10 +613,12 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
           role="dialog"
           aria-label="Assistente"
           data-testid="assistente-painel"
-          className="fixed inset-x-0 bottom-0 z-[60] flex max-h-[80vh] flex-col rounded-t-[28px] border border-[color:var(--ds-borda-cartao)] bg-[color:var(--ds-superficie)] text-[color:var(--ds-texto)] [box-shadow:var(--ds-s-folha)] md:inset-x-auto md:bottom-0 md:right-0 md:top-0 md:max-h-none md:w-[400px] md:rounded-none md:border-l md:[box-shadow:var(--ds-s3)]">
-          <header className="flex items-center justify-between gap-2 border-b border-[color:var(--ds-linha)] px-4 py-3">
-            <div className="flex-1">
-              <h2 className="text-[17px] font-semibold text-[color:var(--ds-texto)]">Assistente</h2>
+          data-modo={conversa ? 'conversa' : 'painel'}
+          className={classePainel}>
+          <header className={`${conversa ? 'hidden' : 'flex'} items-center justify-between gap-2 border-b border-[color:var(--ds-linha)] px-4 py-3`}>
+            <EsferaMakIA estado={estadoEsfera} tamanho={40} testId="assistente-esfera" />
+            <div className="min-w-0 flex-1">
+              <h2 className="text-[17px] font-semibold text-[color:var(--ds-texto)]">MAK IA</h2>
               <p className="text-xs text-[color:var(--ds-texto-2)]">Pergunte, lance ou cadastre. Nada é gravado sem o seu Confirmar.</p>
             </div>
             {avisos.avisos.length ? (
@@ -557,9 +649,9 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
               const el = e.currentTarget;
               grudadoRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
             }}
-            className="flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-3"
+            className={conversa ? 'pointer-events-auto max-h-[50vh] space-y-2 overflow-y-auto overscroll-contain' : 'flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-3'}
             data-testid="assistente-falas">
-            {verAvisos && avisos.avisos.length ? (
+            {verAvisos && avisos.avisos.length && !conversa ? (
               <div className="rounded-2xl border border-[color:var(--ds-borda)] bg-[color:var(--ds-superficie-2)] p-3" data-testid="assistente-avisos">
                 <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-[color:var(--ds-texto)]">
                   <Bell size={14} aria-hidden /> {avisos.novos.length ? (avisos.novos.length === 1 ? '1 aviso novo' : `${avisos.novos.length} avisos novos`) : 'Últimos avisos'}
@@ -592,7 +684,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
                 </div>
               </div>
             ) : null}
-            {falas.length === 0 ? (
+            {falas.length === 0 && !conversa ? (
               <div className="space-y-2">
                 <p className="text-sm text-[color:var(--ds-texto-2)]">
                   Escreva, segure o microfone para mandar áudio ou toque em <AudioLines size={13} className="inline align-[-2px]" aria-hidden /> para conversar. Exemplos:
@@ -605,16 +697,20 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
               </div>
             ) : null}
             {falas.map((f, i) => (
-              <div key={i} className={`flex ${f.papel === 'usuario' ? 'justify-end' : 'justify-start'}`}>
+              <div key={i} className={`${conversa && i !== ultimaResposta ? 'hidden' : 'flex'} ${f.papel === 'usuario' ? 'justify-end' : 'justify-start'}`}>
                 <div
                   data-testid={f.papel === 'usuario' ? 'assistente-fala-usuario' : 'assistente-fala-resposta'}
-                  className="max-w-[85%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm"
+                  className={
+                    conversa
+                      ? 'w-full whitespace-pre-wrap rounded-[22px] border border-[color:var(--ds-borda)] px-4 py-3 text-sm [box-shadow:var(--ds-s3)]'
+                      : 'max-w-[85%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm'
+                  }
                   style={
                     f.papel === 'usuario'
                       ? { background: 'var(--ds-acento)', color: 'var(--ds-acento-sobre)' }
                       : f.erro
                         ? { background: 'var(--ds-erro-fundo)', color: 'var(--ds-erro)', border: '1px solid var(--ds-erro-borda)' }
-                        : { background: 'var(--ds-superficie-2)', color: 'var(--ds-texto)' }
+                        : { background: conversa ? 'var(--ds-superficie)' : 'var(--ds-superficie-2)', color: 'var(--ds-texto)' }
                   }>
                   {f.papel === 'assistente' && !f.erro ? <TextoAssistente texto={f.texto} /> : f.texto}
                   {f.acoes?.length ? (
@@ -652,7 +748,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
                   {f.lancamentos?.length ? (
                     <div className="mt-2 space-y-2">
                       {f.lancamentos.map((l, j) => (
-                        <CartaoLancamento key={j} cartao={l} aoConfirmar={() => confirmar(i, j)} aoCancelar={() => mudarCartao(i, j, { estado: 'cancelado' })} />
+                        <CartaoLancamento key={j} cartao={l} aoConfirmar={() => confirmar(i, j)} aoCancelar={() => cancelarCartao(i, j)} />
                       ))}
                     </div>
                   ) : null}
@@ -664,24 +760,35 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
                 <div
                   data-testid="assistente-fala-parcial"
                   aria-live="polite"
-                  className="max-w-[85%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm"
-                  style={{ background: 'var(--ds-superficie-2)', color: 'var(--ds-texto)' }}>
+                  className={
+                    conversa
+                      ? 'w-full whitespace-pre-wrap rounded-[22px] border border-[color:var(--ds-borda)] px-4 py-3 text-sm [box-shadow:var(--ds-s3)]'
+                      : 'max-w-[85%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm'
+                  }
+                  style={{ background: conversa ? 'var(--ds-superficie)' : 'var(--ds-superficie-2)', color: 'var(--ds-texto)' }}>
                   <TextoAssistente texto={parcial} />
                   <span className="ml-0.5 inline-block h-4 w-1.5 animate-pulse rounded-sm align-middle" style={{ background: 'var(--ds-acento)' }} aria-hidden />
                 </div>
               </div>
             ) : null}
             {carregando && !parcial ? (
-              <div className="flex justify-start" data-testid="assistente-carregando" aria-live="polite">
+              <div className={`${conversa ? 'hidden' : 'flex'} justify-start`} data-testid="assistente-carregando" aria-live="polite">
                 <div className="inline-flex items-center gap-2 rounded-2xl px-3 py-2 text-sm text-[color:var(--ds-texto-2)]" style={{ background: 'var(--ds-superficie-2)' }}>
-                  <Loader2 size={16} className="animate-spin" aria-hidden /> <span data-testid="assistente-status">{status || 'Pensando…'}</span>
+                  <EsferaMakIA estado="pensando" tamanho={24} /> <span data-testid="assistente-status">{status || 'Pensando…'}</span>
                 </div>
               </div>
             ) : null}
           </div>
 
           {voz.erro ? (
-            <p role="status" data-testid="assistente-voz-erro" className="border-t border-[color:var(--ds-linha)] px-4 pt-2 text-xs text-[color:var(--ds-texto-2)]">
+            <p
+              role="status"
+              data-testid="assistente-voz-erro"
+              className={
+                conversa
+                  ? 'pointer-events-auto rounded-2xl border border-[color:var(--ds-borda)] bg-[color:var(--ds-superficie)] px-3 py-2 text-xs text-[color:var(--ds-texto-2)] [box-shadow:var(--ds-s3)]'
+                  : 'border-t border-[color:var(--ds-linha)] px-4 pt-2 text-xs text-[color:var(--ds-texto-2)]'
+              }>
               {voz.erro}
             </p>
           ) : null}
@@ -690,32 +797,80 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
               <span className="h-2 w-2 animate-pulse rounded-full" style={{ background: 'var(--ds-erro)' }} aria-hidden /> Gravando… solte para enviar
             </p>
           ) : null}
-          {conversa ? (
-            <div data-testid="assistente-conversa" className="flex items-center gap-3 border-t border-[color:var(--ds-linha)] px-4 py-3 pb-[calc(12px+env(safe-area-inset-bottom))]">
-              <button
-                type="button"
-                data-testid="assistente-conversa-botao"
-                aria-label={voz.falando ? 'Interromper e falar' : voz.ouvindo ? 'Enviar agora' : 'Falar'}
-                onClick={tocarNaConversa}
-                className={`ds-botao ds-botao--icone ds-botao--principal flex h-14 w-14 shrink-0 items-center justify-center rounded-full ${voz.ouvindo && !voz.falando ? 'animate-pulse' : ''}`}
-                style={{ background: 'var(--ds-acento)', color: 'var(--ds-acento-sobre)' }}>
-                {carregando ? <Loader2 size={24} className="animate-spin" aria-hidden /> : voz.falando ? <AudioLines size={24} aria-hidden /> : <Mic size={24} aria-hidden />}
-              </button>
-              <div className="min-w-0 flex-1" aria-live="polite">
-                <p data-testid="assistente-conversa-estado" className="text-sm font-semibold text-[color:var(--ds-texto)]">
-                  {carregando ? status || 'Pensando…' : voz.falando ? 'Falando… fale para interromper' : voz.ouvindo ? 'Ouvindo… pode falar' : pausada ? 'Toque para falar' : 'Pode falar'}
-                </p>
-                <p className="truncate text-xs text-[color:var(--ds-texto-2)]">{voz.ouvindo && voz.parcial ? voz.parcial : 'Diga "tchau" para sair.'}</p>
+          {aoVivo.erro && !aoVivo.ativa ? (
+            <p role="status" data-testid="assistente-ao-vivo-aviso" className="border-t border-[color:var(--ds-linha)] px-4 pt-2 text-xs text-[color:var(--ds-texto-2)]">
+              {aoVivo.erro}
+            </p>
+          ) : null}
+          {aoVivo.ativa ? (
+            <div className="pointer-events-auto px-3 pb-[calc(12px+env(safe-area-inset-bottom))] pt-2">
+              <div
+                data-testid="assistente-ao-vivo"
+                className="flex h-16 items-center gap-2.5 rounded-full border border-[color:var(--ds-borda)] bg-[color:var(--ds-superficie)] pl-2 pr-2 [box-shadow:var(--ds-s3)]">
+                <EsferaMakIA estado={aoVivo.estado === 'falando' ? 'falando' : aoVivo.estado === 'conectando' ? 'pensando' : 'ouvindo'} tamanho={52} testId="assistente-esfera-ao-vivo" />
+                <span className="flex min-w-0 flex-1 flex-col" aria-live="polite">
+                  <span className="text-[11px] font-medium text-[color:var(--ds-texto-2)]">MAK IA · ao vivo</span>
+                  <span data-testid="assistente-ao-vivo-estado" className="text-sm font-semibold text-[color:var(--ds-texto)]">
+                    {aoVivo.estado === 'conectando' ? 'Conectando…' : aoVivo.estado === 'falando' ? 'Falando… fale para interromper' : 'Pode falar'}
+                  </span>
+                  <span className="truncate text-xs text-[color:var(--ds-texto-2)]">Fecha sozinha se ficar parada.</span>
+                </span>
+                <button
+                  type="button"
+                  data-testid="assistente-ao-vivo-sair"
+                  aria-label="Encerrar conversa ao vivo"
+                  onClick={aoVivo.encerrar}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
+                  style={{ background: 'var(--ds-texto)', color: 'var(--ds-superficie)' }}>
+                  <X size={18} strokeWidth={2.4} aria-hidden />
+                </button>
               </div>
-              <button type="button" data-testid="assistente-conversa-sair" onClick={() => sairDaConversa(false)} className="ds-botao ds-botao--secundario rounded-full px-3 py-2 text-sm font-medium text-[color:var(--ds-texto-2)]">
-                Encerrar
-              </button>
+            </div>
+          ) : conversa ? (
+            <div className="pointer-events-auto pb-[calc(12px+env(safe-area-inset-bottom))]">
+              <div
+                data-testid="assistente-conversa"
+                className="flex h-16 items-center gap-2.5 rounded-full border border-[color:var(--ds-borda)] bg-[color:var(--ds-superficie)] pl-2 pr-2 [box-shadow:var(--ds-s3)]">
+                <button
+                  type="button"
+                  data-testid="assistente-conversa-botao"
+                  aria-label={voz.falando ? 'Interromper e falar' : voz.ouvindo ? 'Enviar agora' : 'Falar'}
+                  onClick={tocarNaConversa}
+                  className="flex h-14 min-w-0 flex-1 items-center gap-2.5 rounded-full bg-transparent text-left">
+                  <EsferaMakIA estado={estadoEsfera} tamanho={52} testId="assistente-esfera-conversa" />
+                  <span className="flex min-w-0 flex-col" aria-live="polite">
+                    <span className="text-[11px] font-medium text-[color:var(--ds-texto-2)]">MAK IA</span>
+                    <span data-testid="assistente-conversa-estado" className="text-sm font-semibold text-[color:var(--ds-texto)]">
+                      {carregando ? status || 'Pensando…' : voz.falando ? 'Falando… fale para interromper' : voz.ouvindo ? 'Ouvindo… pode falar' : pausada ? 'Toque para falar' : 'Pode falar'}
+                    </span>
+                    <span className="truncate text-xs text-[color:var(--ds-texto-2)]">{voz.ouvindo && voz.parcial ? voz.parcial : 'Diga "tchau" para sair.'}</span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="assistente-conversa-mic"
+                  aria-label={voz.falando ? 'Interromper e falar' : voz.ouvindo ? 'Enviar agora' : 'Falar'}
+                  onClick={tocarNaConversa}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[color:var(--ds-borda)] bg-[color:var(--ds-superficie)] text-[color:var(--ds-texto)]">
+                  {voz.falando ? <AudioLines size={20} aria-hidden /> : <Mic size={20} aria-hidden />}
+                </button>
+                <button
+                  type="button"
+                  data-testid="assistente-conversa-sair"
+                  aria-label="Encerrar conversa"
+                  onClick={() => sairDaConversa(false)}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
+                  style={{ background: 'var(--ds-texto)', color: 'var(--ds-superficie)' }}>
+                  <X size={18} strokeWidth={2.4} aria-hidden />
+                </button>
+              </div>
             </div>
           ) : (
           <form
             className="flex items-end gap-2 border-t border-[color:var(--ds-linha)] px-3 py-3 pb-[calc(12px+env(safe-area-inset-bottom))]"
             onSubmit={(e) => {
               e.preventDefault();
+              if (!carregando && responderAoCartao(texto, false)) return;
               enviar(texto);
             }}>
             <textarea
@@ -732,6 +887,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey) {
                   e.preventDefault();
+                  if (!carregando && responderAoCartao(texto, false)) return;
                   enviar(texto);
                 }
               }}
@@ -759,7 +915,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
               </button>
             ) : voz.podeOuvir && !texto.trim() ? (
               <>
-                {voz.podeFalar && !segurando ? (
+                {(voz.podeFalar || aoVivo.disponivel) && !segurando ? (
                   <button
                     type="button"
                     data-testid="assistente-conversar"
@@ -846,7 +1002,7 @@ function CartaoLancamento({ cartao, aoConfirmar, aoCancelar }) {
               className={`ds-botao ${perigoso ? 'ds-botao--perigo' : 'ds-botao--principal'} flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold disabled:opacity-60`}
               style={perigoso ? { background: 'var(--ds-erro-fundo)', color: 'var(--ds-erro)', border: '1px solid var(--ds-erro-borda)' } : { background: 'var(--ds-acento)', color: 'var(--ds-acento-sobre)' }}>
               {estado === 'enviando' ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Check size={14} aria-hidden />}
-              {estado === 'enviando' ? 'Lançando…' : estado === 'erro' ? 'Tentar de novo' : 'Confirmar'}
+              {estado === 'enviando' ? (perigoso ? 'Excluindo…' : 'Lançando…') : estado === 'erro' ? 'Tentar de novo' : perigoso ? 'Confirmar exclusão' : 'Confirmar'}
             </button>
             <button
               type="button"

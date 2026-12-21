@@ -243,6 +243,7 @@
   .mk-ll-dlg.is-desktop:not(.mk-ll-dlg--amplo):not(#mj#mj#mj#mj#mj#mj#mj) {
     width: min(560px, calc(100vw - 48px)) !important;
     height: min(760px, calc(100vh - 64px)) !important;
+    height: min(760px, calc(100 * var(--mk-dvh, 1dvh) - 64px)) !important;
     min-height: 0 !important;
     max-height: none !important;
     border: 0 !important;

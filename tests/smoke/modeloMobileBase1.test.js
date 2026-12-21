@@ -99,7 +99,7 @@ describe("modelo Base1 do celular — configuração única", () => {
   });
 
   it("os botões redondos do topo ficam a 16 px da borda (a margem da tela), na página e na janela", () => {
-    expect(css).toMatch(/\.mk-mhdr\.mk-mhdr--edit[^{]*\.mk-ll-dlg\.is-tela \.mk-ll-dlg__head[^{]*\{[^}]*padding-left:\s*var\(--b1l-borda\)\s*!important;\s*padding-right:\s*var\(--b1l-borda\)\s*!important/);
+    expect(css).toMatch(/\.mk-mhdr\.mk-mhdr--edit[^{]*\.mk-ll-dlg\.is-tela \.mk-ll-dlg__head[^{]*\{[^}]*padding-left:\s*max\(var\(--b1l-borda\),\s*var\(--mk-safe-left, 0px\)\)\s*!important;\s*padding-right:\s*max\(var\(--b1l-borda\),\s*var\(--mk-safe-right, 0px\)\)\s*!important/);
     expect(css).toMatch(/\.mk-ll-dlg\.is-tela \.mk-ll-dlg__head[^{]*\{\s*grid-template-columns:\s*44px minmax\(0, 1fr\) 44px\s*!important/);
   });
 
@@ -121,7 +121,7 @@ describe("modelo Base1 do celular — configuração única", () => {
 
   it("'celular' é a mesma largura na peça, na configuração e no CSS", () => {
     expect(CONSULTA_DO_CELULAR).toBe(`(max-width: ${LARGURA_DO_CELULAR}px)`);
-    expect(ler("src/components/common/MobileSheet.jsx")).toContain(`useMediaQuery("${CONSULTA_DO_CELULAR}")`);
+    expect(ler("src/components/common/MobileSheet.jsx")).toContain("return useMediaQuery(CONSULTA_DO_CELULAR);");
     const larguras = [...semComentario.matchAll(/@media[^{]*\(max-width:\s*(\d+)px\)/g)].map((m) => Number(m[1]));
     expect(larguras.length).toBeGreaterThan(0);
     for (const l of larguras) expect(l).toBe(LARGURA_DO_CELULAR);

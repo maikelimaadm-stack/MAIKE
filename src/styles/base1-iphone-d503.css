@@ -8,10 +8,10 @@
    a barra de ferramentas do modo de seleção do iPhone. Ícone em cima, rótulo pequeno embaixo; Excluir em vermelho. */
 .mk-selbar {
   position: fixed;
-  left: 10px;
-  right: 10px;
+  left: max(10px, var(--mk-safe-left, 0px));
+  right: max(10px, var(--mk-safe-right, 0px));
   bottom: calc(66px + var(--mk-tabbar-fundo));
-  z-index: 45;
+  z-index: 46;
   display: flex;
   align-items: center;
   gap: 8px;

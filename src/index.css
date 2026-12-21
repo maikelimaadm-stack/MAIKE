@@ -53,6 +53,7 @@
 @import "./styles/mk-listas-padrao.css";
 @import "./styles/ds-modelo-janelas.css";
 @import "./styles/base1-modelo-linhas.css";
+@import "./styles/atividades-artefato.css";
 @import "./styles/ds-menu-suspenso.css";
 @import "./styles/ds-legado.css";
 
@@ -99,6 +100,7 @@ body {
   place-items: center;
   min-width: 320px;
   min-height: 100vh;
+  min-height: calc(100 * var(--mk-dvh, 1dvh));
 }
 
 h1 {

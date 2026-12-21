@@ -24,7 +24,10 @@ import { listarPosicoes } from '../rebanhoLedger/rebanhoLedgerService.js';
 import { agoraDoServidor, diaNoFuso, normalizarFusoIana } from '../rebanhoLedger/rebanhoLedgerTempo.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { DEFINICAO_APLICAR_FILTRO, montarAcaoFiltro } from './assistenteAcoes.js';
+import { melhoresNomes } from './assistenteNomes.js';
 import { agrupar, arred, avaliarExpressao, contem, naFaixa, ordenarECortar, validarEntrada } from './assistenteFiltros.js';
+/** D-PROD-620: nota mínima para trocar o nome dito pelo cadastro mais parecido no filtro do rebanho. */
+const NOTA_PARECIDO = 0.75;
 
 /** Espelho das regras do farol da tela (src/domain/pastagem/farolForragem.js, D-PROD-221/223). */
 export const DIAS_VALIDADE_FORRAGEM = 15;
@@ -160,6 +163,25 @@ export const DEFINICOES_FERRAMENTAS = Object.freeze([
         },
       },
       required: ['contas'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'achar_por_nome',
+    description:
+      'Acha pasto, grupo de animais, categoria, depósito, produto ou máquina pelo nome que a pessoa disse, mesmo com erro de transcrição ("pasto três" = "Pasto 3", "invernada do corego" = "Invernada do Córrego"). Use ANTES de consultar ou lançar quando a pessoa citar algo pelo nome. Devolve os mais parecidos com id e nota de 0 a 1: com um só acima de 0.9, use; com dois parecidos ou nenhum, pergunte qual é.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        nome: TEXTO('o nome como a pessoa disse'),
+        tipos: {
+          type: 'array',
+          maxItems: 6,
+          items: { type: 'string', enum: ['pasto', 'grupo', 'categoria', 'deposito', 'produto', 'maquina'] },
+          description: 'onde procurar (padrão: todos)',
+        },
+      },
+      required: ['nome'],
       additionalProperties: false,
     },
   },
@@ -352,6 +374,18 @@ export const criarExecutor = async (contexto, empresaId) => {
     },
     rebanho_por_pasto: async (e) => {
       const todos = await grupos();
+      // D-PROD-620: pasto e categoria como a pessoa falou; sem nenhum que contenha o texto, vale o nome mais parecido.
+      const entendido = {};
+      for (const [campo, chave] of /** @type {const} */ ([['pasto', 'pasto_entendido'], ['categoria', 'categoria_entendida']])) {
+        const dito = e[campo];
+        if (typeof dito !== 'string' || !dito.trim() || todos.some((g) => contem(g[campo], dito))) continue;
+        const nomes = [...new Set(todos.map((g) => g[campo]).filter((n) => typeof n === 'string' && n))].map((nome) => ({ id: nome, nome }));
+        const [melhor] = melhoresNomes(dito, nomes, 1);
+        if (melhor && melhor.nota >= NOTA_PARECIDO) {
+          e = { ...e, [campo]: melhor.nome };
+          entendido[chave] = melhor.nome;
+        }
+      }
       const lista = filtrarLotes(todos, e);
       const r = ordenarECortar(
         lista,
@@ -372,6 +406,7 @@ export const criarExecutor = async (contexto, empresaId) => {
         total: r.total,
         mostrados: r.mostrados,
         cortado: r.cortado,
+        ...entendido,
         cabecas_no_filtro: lista.reduce((s, g) => s + g.cabecas, 0),
         // Filtro por dias no pasto deixa de fora quem não tem data de chegada conhecida.
         ...(usaDias ? { fora_por_dias_desconhecidos: todos.filter((g) => g.dias_no_pasto === null).length } : {}),
@@ -450,6 +485,34 @@ export const criarExecutor = async (contexto, empresaId) => {
         leituras: leituras.map((l) => ({ data: dia(l.data_leitura), cocho: nomes.get(l.ponto_suplementacao_id) ?? null, escore: l.escore ?? null, estrutura: l.estrutura ?? null })),
       };
     },
+    // D-PROD-619: nome falado → cadastro da fazenda (só do tenant da sessão).
+    achar_por_nome: async (e) => {
+      const tipos = new Set(e.tipos?.length ? e.tipos : ['pasto', 'grupo', 'categoria', 'deposito', 'produto', 'maquina']);
+      const doTenant = { cliente_id: auth.clienteId };
+      const daEmpresa = { ...doTenant, empresa_id: empresa };
+      /** @type {Record<string, () => Promise<{ id: string, nome: string, [k: string]: unknown }[]>>} */
+      const fontes = {
+        pasto: async () => (await prisma.areaPastagem.findMany({ where: { ...daEmpresa, ativo: true }, select: { id: true, nome: true }, take: 3000 })),
+        grupo: async () => (await grupos()).map((g) => ({ id: g.id, nome: g.nome, cabecas: g.cabecas, pasto: g.pasto })),
+        categoria: async () => prisma.categoriaManejo.findMany({ where: { ...daEmpresa, ativo: true }, select: { id: true, nome: true }, take: 500 }),
+        deposito: async () => prisma.localEstoque.findMany({ where: { ...doTenant, ativo: true }, select: { id: true, nome: true }, take: 500 }),
+        produto: async () => (await prisma.produto.findMany({ where: { ...daEmpresa, ativo: true }, select: { id: true, nome_produto: true, unidade_medida: true }, take: 3000 }))
+          .map((p) => ({ id: p.id, nome: p.nome_produto, unidade: p.unidade_medida ?? null })),
+        maquina: async () => (await prisma.bemPatrimonial.findMany({ where: { ...daEmpresa, ativo: true }, select: { id: true, nome: true, codigo_frota: true }, take: 2000 }))
+          .flatMap((b) => [{ id: b.id, nome: b.nome, frota: b.codigo_frota ?? null }, ...(b.codigo_frota ? [{ id: b.id, nome: b.codigo_frota, frota: b.codigo_frota, nome_cadastro: b.nome }] : [])]),
+      };
+      const listas = await Promise.all([...tipos].map(async (tipo) => [tipo, await fontes[tipo]()]));
+      /** @type {Record<string, unknown[]>} */
+      const achados = {};
+      for (const [tipo, lista] of listas) {
+        const melhores = melhoresNomes(e.nome, /** @type {any[]} */ (lista).map((x) => ({ ...x, nome: limparNome(x.nome, 120) })), 5);
+        // A máquina pode casar pelo nome e pela frota: fica a melhor de cada uma.
+        const unicos = new Map();
+        for (const m of melhores) if (!unicos.has(m.id)) unicos.set(m.id, m);
+        if (unicos.size) achados[tipo] = [...unicos.values()];
+      }
+      return { nome_dito: e.nome, achados, nada: Object.keys(achados).length === 0 };
+    },
     // Não lê dados: devolve a ação validada que a tela aplica (assistenteAcoes.js).
     aplicar_filtro_tela: async (e) => ({ acao: montarAcaoFiltro(/** @type {any} */ (e)) }),
     calcular: async (e) =>
@@ -508,6 +571,8 @@ export const criarExecutor = async (contexto, empresaId) => {
         nome: g.nome,
         cabecas: Number(g.quantidade_cabecas) || 0,
         categoria: g.categoria_manejo_nome ?? g.categoria ?? null,
+        // D-PROD-607: a oficial é a chave do pasto × categoria (a da faixa de idade); `categoria` é o nome do cadastro.
+        categoria_oficial: g.categoria ?? null,
         sexo: g.sexo ?? null,
         peso_medio_kg: num(g.peso_medio_kg),
         peso_projetado_hoje_kg: g.projecao_peso?.disponivel ? num(g.projecao_peso.peso_kg) : null,

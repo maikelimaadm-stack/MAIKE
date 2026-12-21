@@ -561,11 +561,30 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   // D-PROD-219 — Medição de Forragem (tabela MEDICAOFORRAGEM).
   MEDICAO_FORRAGEM_NOT_FOUND: { http: 404, meaning: 'id não identifica medição de forragem deste tenant' },
   // D-PROD-230 — Assistente só de leitura.
-  ASSISTENTE_NAO_CONFIGURADO: { http: 503, meaning: 'assistente sem chave da API da Anthropic neste servidor (ANTHROPIC_API_KEY)' },
+  ASSISTENTE_NAO_CONFIGURADO: { http: 503, meaning: 'assistente sem configuração do provedor de IA em uso neste servidor (chave, modelo ou preço; D-PROD-624)' },
+  ASSISTENTE_TAREFAS_DESLIGADAS: { http: 503, meaning: 'tarefas longas do assistente desligadas neste servidor (MAK_IA_JOBS_ENABLED) ou tabela ainda não aplicada (D-PROD-629)' },
+  ASSISTENTE_TAREFA_NOT_FOUND: { http: 404, meaning: 'id não identifica tarefa do assistente desta pessoa neste tenant (D-PROD-629)' },
   ASSISTENTE_INDISPONIVEL: { http: 503, meaning: 'a API do assistente não respondeu; tentar de novo' },
   // D-PROD-587 — MAK IA etapa 2: limites de uso do assistente.
   ASSISTENTE_LIMITE_DIARIO: { http: 429, meaning: 'o usuário chegou ao limite de perguntas ao assistente em 24 h (ASSISTENTE_PERGUNTAS_DIA_USUARIO)' },
   ASSISTENTE_TETO_MENSAL: { http: 429, meaning: 'o cliente chegou ao teto de gasto do assistente em 30 dias (ASSISTENTE_TETO_30D_CLIENTE_USD)' },
+  // D-PROD-605 — voz natural do MAK IA (o cliente cai na voz do aparelho).
+  ASSISTENTE_VOZ_NAO_CONFIGURADA: { http: 503, meaning: 'voz natural sem chave neste servidor (GOOGLE_TTS_API_KEY) ou chave recusada pelo serviço de voz' },
+  ASSISTENTE_CONECTORES_DESLIGADOS: { http: 503, meaning: 'conectores do assistente desligados neste servidor (MAK_IA_CONECTORES_ENABLED)' },
+  ASSISTENTE_CONECTOR_SEM_AUTORIZACAO: { http: 403, meaning: 'conector sem autorização vigente na empresa (vencida, revogada ou nunca dada)' },
+  ASSISTENTE_COTACOES_DESLIGADAS: { http: 503, meaning: 'cotações pelo assistente desligadas neste servidor (MAK_IA_COTACOES_ENABLED)' },
+  ASSISTENTE_COTACAO_NOT_FOUND: { http: 404, meaning: 'cotação não encontrada para esta pessoa' },
+  ASSISTENTE_COTACAO_JA_APROVADA: { http: 409, meaning: 'cotação já aprovada com outra operação; nada foi enviado de novo' },
+  ASSISTENTE_COTACAO_ENVIO_NAO_PENDENTE: { http: 409, meaning: 'envio já saiu ou está em revisão; trocar o canal poderia duplicar a mensagem' },
+  ASSISTENTE_COTACAO_SEM_CONSENTIMENTO: { http: 409, meaning: 'fornecedor sem consentimento vigente para o canal' },
+  ASSISTENTE_COTACAO_SEM_REFERENCIA: { http: 422, meaning: 'resposta sem referência de cotação válida; associar manualmente' },
+  ASSISTENTE_COTACAO_FORNECEDOR_DIVERGENTE: { http: 409, meaning: 'resposta de fornecedor diferente do da referência; revisar antes de associar' },
+  ASSISTENTE_REALTIME_DESLIGADO: { http: 503, meaning: 'conversa ao vivo desligada ou bloqueada neste servidor; o cliente usa a voz em turnos' },
+  ASSISTENTE_REALTIME_FORA_DO_PILOTO: { http: 403, meaning: 'conversa ao vivo em piloto restrito; esta pessoa não está na lista do piloto' },
+  ASSISTENTE_REALTIME_LOTADO: { http: 429, meaning: 'conversas ao vivo simultâneas demais nesta conta' },
+  ASSISTENTE_REALTIME_NOT_FOUND: { http: 404, meaning: 'sessão de conversa ao vivo não encontrada para esta pessoa' },
+  ASSISTENTE_TRANSCRICAO_DESLIGADA: { http: 503, meaning: 'transcrição de áudio desligada neste servidor (MAK_IA_TRANSCRICAO); o cliente usa o reconhecimento do aparelho ou o texto' },
+  ASSISTENTE_VOZ_INDISPONIVEL: { http: 503, meaning: 'o serviço de voz natural não respondeu a tempo ou falhou; o cliente fala com a voz do aparelho' },
   // D-PROD-590 — etiquetas QR/NFC.
   ETIQUETA_NAO_ENCONTRADA: { http: 404, meaning: 'a etiqueta não abre nada para esta sessão nesta empresa (item inexistente, de outro tenant/empresa ou sem operação permitida)' },
   // D-PROD-591 — automações do MAK IA.

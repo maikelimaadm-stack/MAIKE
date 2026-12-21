@@ -108,6 +108,9 @@ export const corpoDoApontamento = (dados) => {
     concluiu_etapa: dados?.concluiu_etapa === true,
     observacao: textoOuNulo(dados?.observacao),
   };
+  // D-PROD-614: o operador responsável (só funcionário da fazenda; vazio não vai).
+  if (temTexto(dados?.operador_id)) corpo.operador_id = String(dados.operador_id);
+  if (temTexto(dados?.operador_nome)) corpo.operador_nome = String(dados.operador_nome).trim();
   const produtos = produtosDeEnvio(dados?.produtos);
   if (produtos.length) corpo.produtos = produtos;
   // ATIVIDADES-E2: máquinas (só a leitura final; a inicial só sem leitura anterior) e mão de obra.
@@ -123,6 +126,22 @@ export const corpoDoApontamento = (dados) => {
 const temTexto = (valor) => valor !== null && valor !== undefined && String(valor).trim() !== '';
 
 /**
+ * D-PROD-614 (máquinas do serviço): o que cada máquina fez — operador, serviço e área feita. Só vai o que veio
+ * preenchido; a área feita vai em TEXTO decimal com ponto (o servidor recusa vírgula).
+ * @param {Record<string, any>} l
+ */
+export const particularDaMaquinaDeEnvio = (l) => {
+  /** @type {Record<string, unknown>} */
+  const extra = {};
+  if (temTexto(l?.operador_id)) extra.operador_id = String(l.operador_id);
+  if (temTexto(l?.operador_nome)) extra.operador_nome = String(l.operador_nome).trim();
+  if (temTexto(l?.servico_tipo_id)) extra.servico_tipo_id = String(l.servico_tipo_id);
+  if (temTexto(l?.servico_nome)) extra.servico_nome = String(l.servico_nome).trim();
+  if (temTexto(l?.area_feita)) extra.area_feita = decimalDeEnvio(l.area_feita);
+  return extra;
+};
+
+/**
  * ATIVIDADES-E2 — as máquinas: bem, implemento (opcional), leitura final em TEXTO decimal e, quando o bem não tem
  * leitura até a data, a inicial. `confirmar_salto` só quando a pessoa confirmou o salto grande. Linha sem bem não vai.
  *
@@ -134,7 +153,7 @@ export const maquinasDeEnvio = (linhas) =>
     .filter((l) => l?.bem_id)
     .map((l) => {
       /** @type {Record<string, unknown>} */
-      const linha = { bem_id: String(l.bem_id) };
+      const linha = { bem_id: String(l.bem_id), ...particularDaMaquinaDeEnvio(l) };
       if (!temTexto(l.leitura_final)) {
         if (l.implemento_bem_id) linha.implemento_bem_id = String(l.implemento_bem_id);
         return linha;
@@ -215,6 +234,9 @@ export const corpoDaEdicaoDoApontamento = (dados) => {
   if (tem('quantidade')) corpo.quantidade = numeroOuUndefined(dados.quantidade) ?? null;
   if (tem('concluiu_etapa')) corpo.concluiu_etapa = dados.concluiu_etapa === true;
   if (tem('observacao')) corpo.observacao = textoOuNulo(dados.observacao);
+  // D-PROD-614: o operador muda só quando vem.
+  if (temTexto(dados?.operador_id)) corpo.operador_id = String(dados.operador_id);
+  if (temTexto(dados?.operador_nome)) corpo.operador_nome = String(dados.operador_nome).trim();
   // ATIVIDADES-E1: com `produtos`, a lista inteira é trocada (estorno das linhas e saídas novas).
   if (tem('produtos')) corpo.produtos = produtosDeEnvio(dados.produtos);
   // ATIVIDADES-E2: com `maquinas` ou `mao_de_obra`, a lista inteira é trocada (as antigas ficam marcadas como excluídas).

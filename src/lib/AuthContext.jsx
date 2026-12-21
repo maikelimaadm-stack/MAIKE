@@ -353,6 +353,12 @@ export const AuthProvider = ({ children }) => {
    * quando `isAuthenticated` cai.
    */
   const logout = useCallback(() => {
+    // Na hora, e não pelo relógio de 60 s do aviso de tarefa: o DadosOffline já pode ter sido desmontado, e o app pode
+    // fechar antes. Sem a sessão, o Android esquece o token e o aviso de envio para de mostrar o número antigo.
+    // Carregados sob demanda: importar estes módulos aqui puxaria a fila de envio para dentro do AuthContext e mudaria
+    // a ordem de carga dos serviços. Nunca bloqueia nem quebra o logout (web e iPhone: nada acontece).
+    void import('@/lib/app/avisoDeTarefas').then((m) => m.desligarAvisosDeTarefa()).catch(() => undefined);
+    void import('@/lib/app/avisoDeEnvio').then((m) => m.zerarPendentesDoAvisoDeEnvio()).catch(() => undefined);
     sairDaSessaoNativa();
     resetAppQueryCache();
     limparEmpresaSelecionadaSessao();

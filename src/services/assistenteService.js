@@ -1,7 +1,7 @@
 /**
  * D-PROD-230 — Assistente só de leitura: o que a UI usa (a UI importa service, nunca a API).
  */
-import { perguntarAoAssistente, perguntarAoAssistenteAoVivo, confirmarLancamentoDoAssistente, listarAvisosDoAssistente } from '@/apis/assistente';
+import { perguntarAoAssistente, perguntarAoAssistenteAoVivo, confirmarLancamentoDoAssistente, cancelarLancamentoDoAssistente, listarAvisosDoAssistente, vozNaturalDoAssistente, carregarConversaDoAssistente, novaConversaDoAssistente, estadoConversaAoVivo, abrirConversaAoVivo, encerrarConversaAoVivo } from '@/apis/assistente';
 import { montarContextoDaTela } from '@/domain/assistente/contextoDaTela';
 
 /** Fuso do aparelho (IANA), ou nada. */
@@ -51,5 +51,27 @@ export const perguntarAssistenteAoVivo = async (dadosDaTela, opcoes = {}) => {
 /** D-PROD-596 — grava o lançamento que a pessoa conferiu no cartão. @param {string} vale */
 export const confirmarLancamento = (vale) => confirmarLancamentoDoAssistente({ vale });
 
+/** D-PROD-628 — cancelar o cartão também no servidor (outra aba não confirma mais). Nunca lança erro. @param {string} vale */
+export const cancelarLancamento = (vale) => (vale ? cancelarLancamentoDoAssistente({ vale }).catch(() => ({ cancelado: false })) : Promise.resolve({ cancelado: false }));
+
 /** D-PROD-599 — os avisos das automações da fazenda (mais novos primeiro). @param {string} empresaId */
 export const listarAvisos = (empresaId) => listarAvisosDoAssistente({ empresa_id: empresaId, limite: 20 });
+
+/**
+ * D-PROD-605 — o texto da resposta em voz natural (MP3 em base64). Quem chama cai na voz do aparelho se falhar.
+ * @param {string} texto @param {{ signal?: AbortSignal }} [opcoes]
+ */
+export const vozNaturalDaResposta = (texto, opcoes = {}) => vozNaturalDoAssistente({ texto }, opcoes);
+
+/** D-PROD-623 — a conversa guardada no servidor desta pessoa na fazenda (falas e cartões que ainda valem). @param {string} empresaId */
+export const carregarConversa = (empresaId) => carregarConversaDoAssistente({ empresa_id: empresaId });
+
+/** D-PROD-623 — começa uma conversa nova (apaga a guardada nesta fazenda). @param {string} empresaId */
+export const novaConversa = (empresaId) => novaConversaDoAssistente({ empresa_id: empresaId });
+
+/** D-PROD-639: conversa ao vivo (piloto). */
+export const conversaAoVivoDisponivel = () => estadoConversaAoVivo();
+/** @param {string} empresaId @param {string} sdp */
+export const abrirConversaAoVivoNaFazenda = (empresaId, sdp) => abrirConversaAoVivo({ empresa_id: empresaId, sdp });
+/** @param {string} id @param {string} [motivo] */
+export const encerrarConversaAoVivoNoServidor = (id, motivo) => encerrarConversaAoVivo(id, motivo).catch(() => ({ encerrada: false }));

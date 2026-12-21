@@ -4,6 +4,7 @@ import android.Manifest;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Build;
+import android.util.Base64;
 
 import androidx.work.Constraints;
 import androidx.work.ExistingPeriodicWorkPolicy;
@@ -22,6 +23,9 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 
+import org.json.JSONObject;
+
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -112,10 +116,15 @@ public class AvisoDeEnvioPlugin extends Plugin {
 
     static final String TRABALHO_TAREFAS = "maike-aviso-de-tarefa";
     static final String CONFERENCIA_TAREFAS = "maike-aviso-de-tarefa-agora";
+    /** Quem é a última sessão configurada (cliente e usuário do JWT). Não é segredo: só serve para comparar. */
+    static final String USUARIO = "usuario";
 
     /**
      * O app passa o endereço do servidor e a sessão "Manter conectado"; o Android passa a conferir a cada ~15 min
      * (mesmo com o app fechado) e já confere uma vez agora.
+     *
+     * O token vai cifrado ({@link CofreDoAviso}). Se o aparelho não conseguir cifrar, nada é guardado e nada é
+     * agendado: o app recebe a recusa e segue sem o aviso.
      */
     @PluginMethod
     public void configurarAvisoDeTarefas(PluginCall call) {
@@ -125,14 +134,28 @@ public class AvisoDeEnvioPlugin extends Plugin {
             call.reject("url e token são obrigatórios");
             return;
         }
-        android.content.SharedPreferences prefs = AvisoDeTarefaWorker.preferencias(getContext());
+        WorkManager trabalhos = WorkManager.getInstance(getContext());
+        SharedPreferences prefs = AvisoDeTarefaWorker.preferencias(getContext());
+        if (!CofreDoAviso.guardar(prefs, token)) {
+            trabalhos.cancelUniqueWork(TRABALHO_TAREFAS);
+            trabalhos.cancelUniqueWork(CONFERENCIA_TAREFAS);
+            call.reject("não foi possível proteger a sessão neste aparelho");
+            return;
+        }
         String anterior = prefs.getString(AvisoDeTarefaWorker.URL_BASE, null);
-        android.content.SharedPreferences.Editor edicao = prefs.edit().putString(AvisoDeTarefaWorker.URL_BASE, url).putString(AvisoDeTarefaWorker.TOKEN, token);
-        // Outro servidor: recomeça do zero (a primeira conferência só marca o ponto de partida).
-        if (anterior != null && !anterior.equals(url)) edicao.remove(AvisoDeTarefaWorker.DESDE).remove(AvisoDeTarefaWorker.AVISADAS);
+        String usuarioAnterior = prefs.getString(USUARIO, null);
+        String usuario = identidadeDoToken(token);
+        // Outro servidor, ou outro usuário na mesma instalação: recomeça do zero (a primeira conferência só marca o
+        // ponto de partida, então não avisa tarefas antigas do novo usuário).
+        boolean trocouDeServidor = anterior != null && !anterior.equals(url);
+        // Sem JWT legível não dá para saber quem é: não troca a identidade guardada e não reseta por isso. O token do
+        // mesmo usuário é renovado com frequência, então na dúvida não se mexe.
+        boolean trocouDeUsuario = usuario != null && usuarioAnterior != null && !usuarioAnterior.equals(usuario);
+        SharedPreferences.Editor edicao = prefs.edit().putString(AvisoDeTarefaWorker.URL_BASE, url);
+        if (usuario != null) edicao.putString(USUARIO, usuario);
+        if (trocouDeServidor || trocouDeUsuario) edicao.remove(AvisoDeTarefaWorker.DESDE).remove(AvisoDeTarefaWorker.AVISADAS);
         edicao.apply();
         Constraints comInternet = new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build();
-        WorkManager trabalhos = WorkManager.getInstance(getContext());
         trabalhos.enqueueUniquePeriodicWork(
             TRABALHO_TAREFAS,
             ExistingPeriodicWorkPolicy.KEEP,
@@ -146,7 +169,10 @@ public class AvisoDeEnvioPlugin extends Plugin {
         call.resolve();
     }
 
-    /** Saiu da conta (ou a sessão não é "Manter conectado"): para de conferir e esquece a sessão. */
+    /**
+     * Saiu da conta (ou a sessão não é "Manter conectado"): para de conferir e esquece tudo: token cifrado, texto puro
+     * antigo, usuário, ponto de partida e avisos já dados.
+     */
     @PluginMethod
     public void pararAvisoDeTarefas(PluginCall call) {
         WorkManager trabalhos = WorkManager.getInstance(getContext());
@@ -154,5 +180,23 @@ public class AvisoDeEnvioPlugin extends Plugin {
         trabalhos.cancelUniqueWork(CONFERENCIA_TAREFAS);
         AvisoDeTarefaWorker.preferencias(getContext()).edit().clear().apply();
         call.resolve();
+    }
+
+    /**
+     * Quem é a sessão: cliente e usuário do payload do JWT ("cliente/usuario"). Só serve para comparar com a sessão
+     * anterior; a assinatura não é validada aqui (quem valida é o servidor). Devolve null se não for um JWT legível.
+     */
+    static String identidadeDoToken(String token) {
+        try {
+            String[] partes = token.split("\\.");
+            if (partes.length < 2) return null;
+            byte[] corpo = Base64.decode(partes[1], Base64.URL_SAFE | Base64.NO_WRAP);
+            JSONObject payload = new JSONObject(new String(corpo, StandardCharsets.UTF_8));
+            String usuarioId = payload.optString("usuario_id", "");
+            if (usuarioId.isEmpty()) return null;
+            return payload.optString("cliente_id", "") + "/" + usuarioId;
+        } catch (Exception falha) {
+            return null;
+        }
     }
 }

@@ -1708,6 +1708,7 @@ body.b1-tela .b1-fr-sheet__limpar {
   width: 268px !important;
   max-width: calc(100vw - 24px) !important;
   max-height: calc(100vh - 24px) !important;
+  max-height: calc(100 * var(--mk-dvh, 1dvh) - 24px) !important;
   overflow-x: hidden !important;
   overflow-y: auto !important;
   box-sizing: border-box !important;

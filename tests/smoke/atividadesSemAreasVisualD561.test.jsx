@@ -31,6 +31,8 @@ const mocks = vi.hoisted(() => ({
   ]),
 }));
 
+// O "Operador responsável" já vem com quem está lançando (a sessão).
+vi.mock("@/lib/AuthContext", async (orig) => ({ ...(await orig()), useAuth: () => ({ user: { id: "u-1", nome: "Ana Lima" } }) }));
 vi.mock("@/hooks/useGestaoSessao", async (orig) => ({ ...(await orig()), useEmpresaRealSelecionadaId: () => mocks.empresa }));
 vi.mock("@/services/sessionService", async (orig) => ({
   ...(await orig()),
@@ -77,6 +79,7 @@ const { default: LancarAtividade } = await import("@/pages/LancarAtividade");
 const { corpoDoAvulso, corpoDoAvulsoLote, maquinasDeEnvio } = await import("@/apis/tarefas/processoAreaNativePort");
 const { contaDaMaquina, faltandoNaMaquina } = await import("@/components/processos-area/SecoesRecursos");
 const { default: OndeFoiFeita, PASTOS_POR_VEZ_MAX } = await import("@/components/lancar-atividade/OndeFoiFeita");
+const { JanelasDasAtividades } = await import("@/components/mapa/AtividadesNoMapa");
 
 if (!window.matchMedia) {
   window.matchMedia = (query) => ({ matches: false, media: query, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false });
@@ -89,17 +92,25 @@ const comCliente = (ui) => {
   return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
 };
 
-/** Pasto → pílula Atividades → quadro do tipo → tela do lançamento (abre em Com áreas, com o pasto). */
+/**
+ * Mapa → "+" (Nova atividade) → o tipo → tela do lançamento em Com áreas, com o PASTO 1 escolhido na folha. (Aberto
+ * pelo pasto, o lançamento tem o pasto fixo no cartão da atividade, sem "Onde foi feita".)
+ */
 const abrirPeloPasto = async (tipo = "ROÇADA") => {
-  comCliente(<DetalhesArea area={PASTO} permissions={{ visualizar_historico_movimentacoes_lote: false }} setorNome="SEDE" podeAtividades />);
-  fireEvent.click(await screen.findByTestId("area-pilula-atividades"));
+  comCliente(<JanelasDasAtividades aberto="nova" onFechar={() => {}} />);
   const quadro = await waitFor(() => {
-    const q = screen.getAllByTestId("atividade-quadro-tipo").find((b) => b.textContent?.includes(tipo));
+    const q = screen.getAllByTestId("atividade-nova-tipo").find((b) => b.textContent?.includes(tipo));
     if (!q) throw new Error("sem quadro");
     return q;
   });
   fireEvent.click(quadro);
-  return screen.findByTestId("atividade-lancar");
+  await screen.findByTestId("atividade-lancar");
+  fireEvent.click(screen.getByTestId("atividade-add-pasto"));
+  const lista = await screen.findByTestId("atividade-pastos-lista");
+  fireEvent.click(within(lista).getByRole("option", { name: /PASTO 1\b/i }));
+  fireEvent.click(screen.getByTestId("atividade-pastos-pronto"));
+  await waitFor(() => expect(screen.getAllByTestId("atividade-pasto-pilula")).toHaveLength(1));
+  return screen.getByTestId("atividade-lancar");
 };
 
 /** Página Atividades → "+ Nova" → Sem áreas → o tipo → tela do lançamento. */
@@ -116,10 +127,11 @@ const abrirSemAreas = async (tipo = "ROÇADA") => {
   return screen.findByTestId("atividade-lancar");
 };
 
+// A lista do modelo escreve o nome sem tudo em maiúsculas ("Trator"): a busca não liga para maiúscula.
 const escolher = async (testId, rotulo) => {
   fireEvent.click(screen.getByTestId(testId));
   const lista = await screen.findByTestId(`${testId}-lista`);
-  fireEvent.click(within(lista).getByRole("option", { name: new RegExp(rotulo) }));
+  fireEvent.click(within(lista).getByRole("option", { name: new RegExp(rotulo, "i") }));
 };
 const confirmar = (rotulo) => fireEvent.click(screen.getByRole("button", { name: rotulo }));
 
@@ -131,7 +143,7 @@ const adicionarMaquina = async (nome = "TRATOR") => {
   const lista = await screen.findByTestId("atividade-maquina-lista");
   // A leitura do horímetro chega depois (assíncrona): o toque e a resposta dentro do act.
   await act(async () => {
-    fireEvent.click(within(lista).getByRole("option", { name: new RegExp(nome) }));
+    fireEvent.click(within(lista).getByRole("option", { name: new RegExp(nome, "i") }));
     await new Promise((r) => setTimeout(r, 0));
   });
 };
@@ -173,10 +185,11 @@ describe("Onde foi feita · Com áreas", () => {
     const lista = await screen.findByTestId("atividade-pastos-lista");
     // O setor em botões (Todos e cada setor) e a pesquisa.
     fireEvent.click(screen.getByRole("radio", { name: "RETIRO" }));
-    expect(within(lista).getAllByTestId("atividade-pasto-opcao").map((b) => b.textContent)).toEqual(["PASTO 28 ha", "PASTO 3"]);
+    // As opções são as linhas da lista (sem testId, como no artefato); o nome vem em "Título" (textoDeLinha).
+    expect(within(lista).getAllByRole("option").map((b) => b.textContent.toUpperCase())).toEqual(["PASTO 28 HA", "PASTO 3"]);
     fireEvent.click(screen.getByRole("radio", { name: "Todos" }));
     fireEvent.change(screen.getByLabelText("Pesquisar pasto"), { target: { value: "2" } });
-    fireEvent.click(within(lista).getByRole("option", { name: /PASTO 2/ }));
+    fireEvent.click(within(lista).getByRole("option", { name: /PASTO 2/i }));
     fireEvent.click(screen.getByTestId("atividade-pastos-pronto"));
     await waitFor(() => expect(screen.getAllByTestId("atividade-pasto-pilula")).toHaveLength(2));
     expect(screen.getByTestId("atividade-pastos-nota").textContent).toBe("2 pastos, 28 ha no total.");
@@ -198,7 +211,7 @@ describe("Onde foi feita · Com áreas", () => {
     await abrirPeloPasto();
     fireEvent.click(screen.getByTestId("atividade-add-pasto"));
     const lista = await screen.findByTestId("atividade-pastos-lista");
-    fireEvent.click(within(lista).getByRole("option", { name: /PASTO 2/ }));
+    fireEvent.click(within(lista).getByRole("option", { name: /PASTO 2/i }));
     fireEvent.click(screen.getByTestId("atividade-pastos-pronto"));
     fireEvent.click(screen.getByTestId("atividade-add-produto"));
     await escolher("atividade-produto", "HERBICIDA");
@@ -218,7 +231,7 @@ describe("Onde foi feita · Com áreas", () => {
     await abrirPeloPasto();
     fireEvent.click(screen.getByTestId("atividade-add-pasto"));
     const lista = await screen.findByTestId("atividade-pastos-lista");
-    fireEvent.click(within(lista).getByRole("option", { name: /PASTO 3/ }));
+    fireEvent.click(within(lista).getByRole("option", { name: /PASTO 3/i }));
     fireEvent.click(screen.getByTestId("atividade-pastos-pronto"));
     expect(screen.getByTestId("atividade-pastos-aviso").textContent).toMatch(/PASTO 3 sem o tamanho/);
     confirmar("Lançar");
@@ -242,9 +255,9 @@ describe("Onde foi feita · limite de pastos", () => {
     fireEvent.click(screen.getByTestId("atividade-add-pasto"));
     const lista = await screen.findByTestId("atividade-pastos-lista");
     expect(screen.getByTestId("atividade-pastos-limite").textContent).toBe("Dá para escolher até 20 pastos de uma vez.");
-    fireEvent.click(within(lista).getByRole("option", { name: /PASTO 21/ }));
+    fireEvent.click(within(lista).getByRole("option", { name: /PASTO 21/i }));
     expect(onAreaIds).not.toHaveBeenCalled();
-    fireEvent.click(within(lista).getByRole("option", { name: /PASTO 1\b/ }));
+    fireEvent.click(within(lista).getByRole("option", { name: /PASTO 1\b/i }));
     expect(onAreaIds).toHaveBeenCalledWith(marcados.slice(1));
   });
 });
@@ -309,14 +322,14 @@ describe("Onde foi feita · Sem áreas", () => {
     await adicionarMaquina("TRATOR");
     confirmar("Adicionar");
     await screen.findByTestId("atividade-lancar");
-    fireEvent.click(screen.getByTestId("atividade-onde-sem_areas"));
+    fireEvent.click(within(screen.getByTestId("atividade-lancar")).getByTestId("atividade-onde-sem_areas")); // a do lançamento (a Nova atividade do mapa, atrás, tem a sua)
     await waitFor(() => expect(screen.getByTestId("atividade-centro-custo").textContent).toMatch(/LAVOURA/));
     expect(screen.getByTestId("atividade-centro-da-maquina")).toBeTruthy();
   });
 });
 
 describe("hora da máquina", () => {
-  it("sem hora nenhuma não bloqueia: a linha mostra 'Sem horas' e a máquina vai sem leituras", async () => {
+  it("sem hora nenhuma não bloqueia: a linha resume o que a máquina fez (o operador) e a máquina vai sem leituras", async () => {
     await abrirPeloPasto();
     await adicionarMaquina("TRATOR");
     const horimetro = screen.getByTestId("atividade-horimetro");
@@ -325,8 +338,9 @@ describe("hora da máquina", () => {
     confirmar("Adicionar");
     await screen.findByTestId("atividade-lancar");
     const linha = screen.getByTestId("atividade-linha-maquina");
-    expect(linha.textContent).toMatch(/Sem horas/);
-    expect(linha.textContent).not.toMatch(/Falta o horímetro/);
+    // Como no artefato: com o operador (a 1ª máquina já vem com ele), a linha resume o que ela fez em vez de "Sem horas".
+    expect(linha.textContent).toMatch(/ANA LIMA/);
+    expect(linha.textContent).not.toMatch(/Falta o horímetro|Confira a hora/);
     confirmar("Lançar");
     await waitFor(() => expect(mocks.lancarAvulso).toHaveBeenCalledTimes(1));
     const { maquinas } = mocks.lancarAvulso.mock.calls[0][0];

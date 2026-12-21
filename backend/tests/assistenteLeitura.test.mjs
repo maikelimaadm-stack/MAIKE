@@ -15,7 +15,7 @@ import { randomUUID } from 'node:crypto';
 
 import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarEmpresaNoLedger } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
-import { definirFabricaClienteAssistente, MAX_ITERACOES, PROMPT_SISTEMA } from '../src/modules/assistente/assistenteService.js';
+import { definirFabricaClienteAssistente, MAX_ITERACOES, PROMPT_SISTEMA, esforcoDoPedido } from '../src/modules/assistente/assistenteService.js';
 import { NOMES_FERRAMENTAS, estimarPorDescanso } from '../src/modules/assistente/assistenteFerramentas.js';
 import { chaveDoGrupo } from '../src/modules/rebanhoLedger/rebanhoLedgerGrupo.js';
 
@@ -115,7 +115,7 @@ const tenantComPasto = async (nomePasto) => {
 
 describe('assistente só de leitura (D-PROD-230)', () => {
   test('as ferramentas são um conjunto fechado e só de leitura', () => {
-    assert.deepEqual([...NOMES_FERRAMENTAS].sort(), ['aplicar_filtro_tela', 'calcular', 'leituras_cocho_recentes', 'listar_pastos', 'medicoes_do_pasto', 'rebanho_por_pasto', 'resumo_agrupado', 'resumo_rebanho']);
+    assert.deepEqual([...NOMES_FERRAMENTAS].sort(), ['achar_por_nome', 'aplicar_filtro_tela', 'calcular', 'leituras_cocho_recentes', 'listar_pastos', 'medicoes_do_pasto', 'rebanho_por_pasto', 'resumo_agrupado', 'resumo_rebanho']);
     for (const nome of NOMES_FERRAMENTAS) assert.doesNotMatch(nome, /criar|gravar|excluir|alterar|atualizar|mover|lancar|sql/i);
   });
 
@@ -148,9 +148,14 @@ describe('assistente só de leitura (D-PROD-230)', () => {
     // O texto de nenhum pedido contém dados do tenant B.
     assert.doesNotMatch(JSON.stringify(pedidos), /PASTO DO B/);
     // A pergunta leva o dia da fazenda; modelo, ferramentas e fallback estão no pedido.
-    assert.match(pedidos[0].messages.at(-1).content, /^Hoje é 2027-06-15\./);
-    assert.equal(pedidos[0].model, 'claude-opus-5-5');
+    assert.match(pedidos[0].messages.at(-1).content, /Hoje é 2027-06-15\./);
+    // D-PROD-622: a consulta leva o resumo da fazenda pronto, só com o que é do tenant A.
+    assert.match(pedidos[0].messages.at(-1).content, /^<resumo_da_fazenda data="2027-06-15">[\s\S]*Pronto 1: PASTO DO A[\s\S]*<\/resumo_da_fazenda>/);
+    // D-PROD-618: consulta vai no modelo médio.
+    assert.equal(pedidos[0].model, 'claude-sonnet-5-5');
     assert.equal(pedidos[0].fallbacks, 'default');
+    // D-PROD-617: consulta simples pensa pouco (rapidez); alto só em pedido de vários passos.
+    assert.equal(pedidos[0].output_config.effort, 'low');
 
     const depois = { medicoes: await prisma().medicaoForragem.count(), auditoria: await auditoriaDeNegocio(), areas: await prisma().areaPastagem.count() };
     assert.deepEqual(depois, antes);
@@ -320,6 +325,32 @@ describe('assistente só de leitura (D-PROD-230)', () => {
     assert.match(PROMPT_SISTEMA, /2 a 4 opções/);
   });
 
+  test('D-PROD-611/617: raciocínio pelo tipo do pedido e o prompt manda entender antes de preparar', () => {
+    assert.equal(esforcoDoPedido({ pergunta: 'Transfere 30 garrotes do pasto 3 para o pasto 6' }), 'medium');
+    assert.equal(esforcoDoPedido({ pergunta: 'exclui o lançamento de ontem e corrige a categoria' }), 'high');
+    assert.equal(esforcoDoPedido({ pergunta: 'Leva as bezerras pro curral' }), 'high');
+    // Resposta curta a uma pergunta do assistente segue o pedido de ação anterior.
+    assert.equal(esforcoDoPedido({ pergunta: '20 de cada', historico: [{ papel: 'usuario', texto: 'aparta o lote do pasto 3' }, { papel: 'assistente', texto: 'Quantos de cada categoria?' }] }), 'high');
+    assert.equal(esforcoDoPedido({ pergunta: 'Quais pastos estão prontos?' }), 'low');
+    // Perto do fim do prazo da função, pensa menos para a resposta caber.
+    assert.equal(esforcoDoPedido({ pergunta: 'Aparta o lote do pasto 3' }, 20_000), 'medium');
+    assert.equal(esforcoDoPedido({ pergunta: 'Transfere 30 garrotes' }, 10_000), 'low');
+    assert.match(PROMPT_SISTEMA, /Entender o pedido/);
+    assert.match(PROMPT_SISTEMA, /Nunca complete por conta própria quantidade, categoria, pasto/);
+    assert.match(PROMPT_SISTEMA, /escreva numa linha o plano como você entendeu/);
+    assert.match(PROMPT_SISTEMA, /Nunca prepare um lançamento diferente do pedido/);
+    assert.match(PROMPT_SISTEMA, /Desfazer ou excluir: ache o lançamento exato/);
+  });
+
+  test('D-PROD-617: a apartação chega à API com raciocínio alto', async () => {
+    const a = await tenantComPasto('PASTO 3');
+    const pedidos = roteiro([final('Quantos garrotes e para qual pasto?')]);
+    const r = await req('POST', '/assistente/perguntar', a.token, { empresa_id: a.empresa.id, pergunta: 'aparta os garrotes do pasto 3 no curral' });
+    assert.equal(r.statusCode, 200, r.body);
+    assert.equal(pedidos[0].output_config.effort, 'high');
+    assert.ok(pedidos[0].max_tokens >= 12000);
+  });
+
   // ---- Filtros, agrupamento e calculadora --------------------------------
   const resultadoBruto = (pedido) => pedido.messages.at(-1).content[0];
 
@@ -421,6 +452,19 @@ describe('assistente só de leitura (D-PROD-230)', () => {
     assert.equal(resultadoBruto(pedidos[2]).is_error, true);
   });
 
+  test('D-PROD-619: achar_por_nome acha o pasto falado errado só no próprio tenant', async () => {
+    const a = await tenantComPasto('Invernada do Córrego');
+    const b = await tenantComPasto('Invernada do Córrego');
+    const pedidos = roteiro([usar('achar_por_nome', { nome: 'invernada do corego', tipos: ['pasto'] }), usar('achar_por_nome', { nome: 'pasto que não existe xyz', tipos: ['pasto', 'categoria'] }), final('ok')]);
+    const r = await req('POST', '/assistente/perguntar', a.token, { empresa_id: a.empresa.id, pergunta: 'quantos animais tem na invernada do corego?' });
+    assert.equal(r.statusCode, 200, r.body);
+    const achou = resultadoDe(pedidos[1]);
+    assert.deepEqual(achou.achados.pasto.map((x) => x.id), [a.pasto.id]);
+    assert.ok(achou.achados.pasto[0].nota >= 0.9);
+    assert.doesNotMatch(JSON.stringify(pedidos), new RegExp(b.pasto.id));
+    assert.equal(resultadoDe(pedidos[2]).nada, true);
+  });
+
   test('o prompt manda usar calcular e os filtros em vez de conta de cabeça', () => {
     assert.match(PROMPT_SISTEMA, /calcular/);
     assert.match(PROMPT_SISTEMA, /UA = peso vivo \(kg\) ÷ 450/);
@@ -491,7 +535,13 @@ describe('assistente só de leitura (D-PROD-230)', () => {
     await partida(transf, pOrigem, '2027-06-10', -30);
     await partida(transf, pDestino, '2027-06-10', 30);
 
-    const pedidos = roteiro([usar('rebanho_por_pasto', { ordenar_por: 'pasto' }), usar('rebanho_por_pasto', { dias_no_pasto_max: 10 }), final('ok')]);
+    const pedidos = roteiro([
+      usar('rebanho_por_pasto', { ordenar_por: 'pasto' }),
+      usar('rebanho_por_pasto', { dias_no_pasto_max: 10 }),
+      // D-PROD-620: o pasto falado errado acha o mais parecido e diz qual usou.
+      usar('rebanho_por_pasto', { pasto: 'pasto destno' }),
+      final('ok'),
+    ]);
     const r = await req('POST', '/assistente/perguntar', a.token, { empresa_id: e, pergunta: 'x' });
     assert.equal(r.statusCode, 200, r.body);
     const porPasto = Object.fromEntries(resultadoDe(pedidos[1]).lotes.map((l) => [l.pasto, l]));
@@ -502,6 +552,9 @@ describe('assistente só de leitura (D-PROD-230)', () => {
     const filtrado = resultadoDe(pedidos[2]);
     assert.deepEqual(filtrado.lotes.map((l) => l.pasto), ['PASTO DESTINO']);
     assert.equal(filtrado.fora_por_dias_desconhecidos, 1);
+    const falado = resultadoDe(pedidos[3]);
+    assert.equal(falado.pasto_entendido, 'PASTO DESTINO');
+    assert.deepEqual(falado.lotes.map((l) => l.pasto), ['PASTO DESTINO']);
   });
 
   test('aplicar_filtro_tela: ação validada volta no JSON e no stream, sem ler nem gravar dados', async () => {

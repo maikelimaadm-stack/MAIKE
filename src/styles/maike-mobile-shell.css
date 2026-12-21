@@ -10,6 +10,8 @@
   gap: 4px;
   min-height: 56px;
   padding: 4px 6px;
+  padding-left: max(6px, var(--mk-safe-left, 0px));
+  padding-right: max(6px, var(--mk-safe-right, 0px));
   background: var(--ds-superficie);
 }
 
@@ -105,6 +107,8 @@
 :root {
   --mk-tabbar-fundo: calc(8px + env(safe-area-inset-bottom, 0px));
   --mk-area-baixo-livre: env(safe-area-inset-bottom, 0px);
+  --mk-safe-left: env(safe-area-inset-left, 0px);
+  --mk-safe-right: env(safe-area-inset-right, 0px);
 }
 @media (max-width: 767px) {
   :root { --mk-tabbar-fundo: max(8px, calc(env(safe-area-inset-bottom, 0px) - 6px)); }
@@ -119,6 +123,8 @@
   grid-auto-columns: minmax(0, 1fr);
   align-items: end;
   padding: 6px 8px var(--mk-tabbar-fundo);
+  padding-left: max(8px, var(--mk-safe-left, 0px));
+  padding-right: max(8px, var(--mk-safe-right, 0px));
   border-top: 1px solid var(--mkq-e7eaee, var(--ds-linha));
   background: rgba(255, 255, 255, 0.92);
   -webkit-backdrop-filter: blur(14px);
@@ -4042,6 +4048,7 @@ button.mk-switch[data-mk-tocado][data-state="unchecked"]:not(#mk-padrao) .mk-swi
   flex-direction: column;
   width: min(960px, calc(100vw - 48px));
   max-height: calc(100vh - 64px);
+  max-height: calc(100 * var(--mk-dvh, 1dvh) - 64px);
   transform: translate(-50%, -50%);
   overflow: hidden;
   border: 1px solid var(--mkq-e7eaee, var(--ds-linha));

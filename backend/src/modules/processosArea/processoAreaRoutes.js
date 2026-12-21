@@ -17,6 +17,8 @@ import { LOTES_ESCOLHIDOS } from '../estoqueFisico/loteEscolhaSchema.js';
 import { leituraDaMaquina, opcoesCentrosCusto, opcoesFuncionarios, opcoesImplementos, opcoesMaquinas } from './apontamentoRecursos.js';
 import { listar, criar, atualizar, cancelar, excluir, trocarProdutosPrevistos, PRODUTOS_PREVISTOS_POR_ETAPA_MAX } from './processoAreaService.js';
 import { lancar, editarApontamento, excluirApontamento, reabrirEtapa, pularEtapa, desfazerPulo } from './apontamentoAtividadeService.js';
+import { registrarMaquinasServicoRoutes } from './maquinasServicoRoutes.js';
+import { registrarDiarioMaquinaRoutes } from './diarioMaquinaRoutes.js';
 import { lancarAvulso, lancarAvulsoLote, editarAvulso, excluirAvulso, listarAvulsos, PASTOS_POR_LOTE_MAX } from './apontamentoAvulsoService.js';
 
 const ID_TEXTO = Object.freeze({ type: 'string', minLength: 1, maxLength: 64, pattern: '\\S' });
@@ -160,6 +162,12 @@ const PRODUTO_GASTO = Object.freeze({
 const PRODUTOS = Object.freeze({ type: 'array', maxItems: 50, items: PRODUTO_GASTO });
 const OPERATION_ID = Object.freeze({ type: 'string', pattern: PADRAO_OPERATION_ID.source });
 
+/** Máquinas do serviço — um id opcional (nulo ou vazio = não informado) e o nome que a tela mostrou (o gravado é o do cadastro). */
+const TEXTO_ID_OPCIONAL = Object.freeze({ type: ['string', 'null'], maxLength: 64 });
+const NOME_OPCIONAL = Object.freeze({ type: ['string', 'null'], maxLength: 255 });
+/** Máquinas do serviço — o operador (Funcionário) do lançamento, nos corpos de lançar e editar. */
+const OPERADOR_DO_LANCAMENTO = Object.freeze({ operador_id: TEXTO_ID_OPCIONAL, operador_nome: NOME_OPCIONAL });
+
 /**
  * ATIVIDADES-E2 — a máquina do lançamento: a leitura FINAL (texto decimal); a inicial vem da série do medidor quando
  * não é digitada. D-PROD-560: a final é opcional (sem ela, a máquina vai sem horas e a inicial é ignorada) e a inicial
@@ -175,6 +183,13 @@ const MAQUINA_USADA = Object.freeze({
     leitura_final: { type: ['string', 'null'], pattern: PADRAO_DECIMAL.source },
     leitura_inicial: { type: ['string', 'null'], pattern: PADRAO_DECIMAL.source },
     confirmar_salto: { type: 'boolean' },
+    // Máquinas do serviço (opcionais): quem operou, o serviço que a máquina fez e a área feita por ela. Os nomes
+    // gravados são os do cadastro; a área (texto decimal ≥ 0) é conferida no serviço (422).
+    operador_id: TEXTO_ID_OPCIONAL,
+    operador_nome: NOME_OPCIONAL,
+    servico_tipo_id: TEXTO_ID_OPCIONAL,
+    servico_nome: NOME_OPCIONAL,
+    area_feita: { type: ['string', 'null'], maxLength: 32 },
   },
 });
 const MAQUINAS = Object.freeze({ type: 'array', maxItems: 50, items: MAQUINA_USADA });
@@ -195,7 +210,7 @@ const MAO_DE_OBRA = Object.freeze({ type: 'array', maxItems: 50, items: MAO_DE_O
 /** Os decimais em texto de cada lista do corpo. */
 const DECIMAIS_DAS_LISTAS = Object.freeze({
   produtos: ['quantidade', 'quantidade_lancamento'],
-  maquinas: ['leitura_final', 'leitura_inicial'],
+  maquinas: ['leitura_final', 'leitura_inicial', 'area_feita'],
   mao_de_obra: ['quantidade'],
 });
 
@@ -207,7 +222,14 @@ const recusarQuantidadeNumero = async (request) => {
       if (!item || typeof item !== 'object') continue;
       for (const campo of campos) {
         if (item[campo] !== undefined && item[campo] !== null && typeof item[campo] !== 'string') {
-          const frase = lista === 'produtos' ? 'quantidade do produto' : lista === 'maquinas' ? 'a leitura da máquina' : 'a quantidade da mão de obra';
+          const frase =
+            lista === 'produtos'
+              ? 'quantidade do produto'
+              : lista === 'maquinas'
+                ? campo === 'area_feita'
+                  ? 'a área feita pela máquina'
+                  : 'a leitura da máquina'
+                : 'a quantidade da mão de obra';
           throw new AppError('REQUEST_VALIDATION_FAILED', `${frase} deve ser texto decimal (ex.: "80.5"), nunca número`, {
             details: { field: campo, reason: 'valor_deve_ser_texto', campo, lista },
           });
@@ -243,6 +265,7 @@ const LANCAR_SCHEMA = {
       maquinas: MAQUINAS,
       mao_de_obra: MAO_DE_OBRA,
       operation_id: OPERATION_ID,
+      ...OPERADOR_DO_LANCAMENTO,
     },
   },
 };
@@ -262,6 +285,7 @@ const EDITAR_APONTAMENTO_SCHEMA = {
       maquinas: MAQUINAS,
       mao_de_obra: MAO_DE_OBRA,
       operation_id: OPERATION_ID,
+      ...OPERADOR_DO_LANCAMENTO,
     },
   },
 };
@@ -370,6 +394,7 @@ const AVULSO_CRIAR_SCHEMA = {
       maquinas: MAQUINAS,
       mao_de_obra: MAO_DE_OBRA,
       operation_id: OPERATION_ID,
+      ...OPERADOR_DO_LANCAMENTO,
     },
   },
 };
@@ -394,6 +419,7 @@ const AVULSO_LOTE_SCHEMA = {
       maquinas: MAQUINAS,
       mao_de_obra: MAO_DE_OBRA,
       operation_id: OPERATION_ID,
+      ...OPERADOR_DO_LANCAMENTO,
     },
   },
 };
@@ -412,6 +438,7 @@ const AVULSO_EDITAR_SCHEMA = {
       maquinas: MAQUINAS,
       mao_de_obra: MAO_DE_OBRA,
       operation_id: OPERATION_ID,
+      ...OPERADOR_DO_LANCAMENTO,
     },
   },
 };
@@ -623,4 +650,9 @@ export const registrarProcessoAreaRoutes = async (app) => {
       return reabrirEtapa(request.contexto, id, etapaId);
     }
   );
+
+  // Máquinas do serviço: as máquinas num serviço em andamento, a conclusão do serviço e o diário de cada máquina. Aqui
+  // dentro para valer o mesmo gancho que tira os campos de custo de quem não tem "ver custo".
+  registrarMaquinasServicoRoutes(app);
+  registrarDiarioMaquinaRoutes(app);
 };
