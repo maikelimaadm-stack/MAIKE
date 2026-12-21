@@ -1,5 +1,5 @@
 /**
- * D-PROD-649 — a central de configurações (Sistema, etapa 3): o registro das categorias.
+ * D-PROD-650 — a central de configurações (Sistema, etapa 3): o registro das categorias.
  *
  * Uma categoria só aparece quando tem algo que já funciona para quem a abre (nada de controle fictício). Cada uma
  * tem um id estável (o endereço usa ele: `/configuracoes?categoria=aparencia`), o rótulo, o ícone da biblioteca

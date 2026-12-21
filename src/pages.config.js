@@ -44,7 +44,7 @@ const Permissoes = paginaSobDemanda(() => import('./pages/Permissoes'));
 const ConfiguracoesGerais = paginaSobDemanda(() => import('./pages/ConfiguracoesGerais'));
 // D-PROD-512: Minha conta (excluir a própria conta ou a organização) — qualquer usuário logado, fora do menu.
 const MinhaConta = paginaSobDemanda(() => import('./pages/MinhaConta'));
-// D-PROD-649: Configurações — a central, para qualquer usuário logado, fora do menu (abre pelo menu da conta).
+// D-PROD-650: Configurações — a central, para qualquer usuário logado, fora do menu (abre pelo menu da conta).
 const Configuracoes = paginaSobDemanda(() => import('./pages/Configuracoes'));
 const Parceiros = paginaSobDemanda(() => import('./pages/Parceiros'));
 const CentrosCusto = paginaSobDemanda(() => import('./pages/CentrosCusto'));

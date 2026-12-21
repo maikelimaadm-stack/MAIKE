@@ -1,5 +1,5 @@
 /**
- * D-PROD-649 — central de configurações (Sistema, etapa 3).
+ * D-PROD-650 — central de configurações (Sistema, etapa 3).
  */
 import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
@@ -25,7 +25,7 @@ vi.mock("@/components/cadastro/CadastroWorkspace", () => ({ default: ({ title, c
 
 const ctx = (administrador = false) => ({ administrador, temaPreferencia: "sistema", naoEnviados: 0, versao: "Versão 1.0.10" });
 
-describe("D-PROD-649 registro das categorias", () => {
+describe("D-PROD-650 registro das categorias", () => {
   it("ids estáveis e únicos", () => {
     const ids = CATEGORIAS_DE_CONFIGURACAO.map((c) => c.id);
     expect(new Set(ids).size).toBe(ids.length);
@@ -51,7 +51,7 @@ describe("D-PROD-649 registro das categorias", () => {
   });
 });
 
-describe("D-PROD-649 tela Configurações", () => {
+describe("D-PROD-650 tela Configurações", () => {
   beforeEach(() => {
     estado.usuario = { id: "u1", nome: "Ana", administrador_fazenda: false };
     estado.trocar.mockReset();

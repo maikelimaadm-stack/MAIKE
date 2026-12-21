@@ -270,7 +270,7 @@ describe("D-PROD-564 — a conta", () => {
     const sair = within(conteudo).getByRole("menuitem", { name: "Sair" });
     expect(sair.className).toContain("text-red-600");
     const nomes = [...conteudo.querySelectorAll('[role="menuitem"]')].map((i) => i.textContent?.trim());
-    // D-PROD-649: "Configurações" logo abaixo da Minha conta.
+    // D-PROD-650: "Configurações" logo abaixo da Minha conta.
     expect(nomes.slice(0, 6)).toEqual(["Minha conta", "Configurações", "Trocar empresa", "Sincronização", "TemaSistema", "Ajuda"]);
     expect(nomes[nomes.length - 1]).toBe("Sair");
 

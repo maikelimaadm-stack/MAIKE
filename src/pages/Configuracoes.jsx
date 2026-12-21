@@ -15,7 +15,7 @@ import { ehAdministrador, getCurrentUser } from "@/services/sessionService";
 import { createPageUrl } from "@/utils";
 
 /**
- * D-PROD-649 — Configurações (Sistema, etapa 3): um lugar só para os ajustes que já existem, em categorias
+ * D-PROD-650 — Configurações (Sistema, etapa 3): um lugar só para os ajustes que já existem, em categorias
  * (`src/lib/configuracoes/categorias.js`). Nada é recriado: as linhas levam à Minha conta, à Sincronização, às
  * Configurações Gerais, ao cadastro da Empresa e às páginas públicas; o tema troca aqui mesmo, como no menu da conta.
  * `?categoria=<id>` abre a tela já na categoria. Mesma lista em grupos (`mk-fm`) de Minha conta e Configurações

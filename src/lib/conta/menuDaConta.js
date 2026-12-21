@@ -56,7 +56,7 @@ export function montarMenuDaConta({ nome, email, empresas = [], empresaSeleciona
       }],
     },
     {
-      // D-PROD-649: a central de configurações, logo abaixo do perfil (não é as Configurações Gerais do administrador).
+      // D-PROD-650: a central de configurações, logo abaixo do perfil (não é as Configurações Gerais do administrador).
       id: "grupo-configuracoes",
       titulo: "",
       emLinha: true,

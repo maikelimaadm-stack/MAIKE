@@ -1,4 +1,4 @@
-# Sistema, etapa 3 — central de configurações (D-PROD-649)
+# Sistema, etapa 3 — central de configurações (D-PROD-650)
 
 **Missão:** terceira etapa do plano de organização do sistema. Só configuração: sem migração, sem CSS.
 
@@ -10,7 +10,7 @@
 
 ## Arquivos
 
-- Novos: `src/pages/Configuracoes.jsx`, `src/lib/configuracoes/categorias.js`, `tests/smoke/configuracoesD649.test.jsx`.
+- Novos: `src/pages/Configuracoes.jsx`, `src/lib/configuracoes/categorias.js`, `tests/smoke/configuracoesD650.test.jsx`.
 - Alterados: `src/lib/conta/menuDaConta.js` (linha "Configurações"), `src/components/navigation/MenuDaContaSuspenso.jsx`, `src/Layout.jsx` (título e navegação), `src/pages.config.js`, `config/mapa-manejo-scope.json`, `tests/smoke/menuDaContaD648.test.js`, `tests/smoke/menuLateralContaD564.test.jsx`.
 
 ## Fora desta etapa
