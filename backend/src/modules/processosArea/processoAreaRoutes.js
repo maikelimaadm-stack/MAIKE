@@ -19,6 +19,7 @@ import { listar, criar, atualizar, cancelar, excluir, trocarProdutosPrevistos, P
 import { lancar, editarApontamento, excluirApontamento, reabrirEtapa, pularEtapa, desfazerPulo } from './apontamentoAtividadeService.js';
 import { registrarMaquinasServicoRoutes } from './maquinasServicoRoutes.js';
 import { registrarDiarioMaquinaRoutes } from './diarioMaquinaRoutes.js';
+import { registrarDiarioMaquinaCorrecaoRoutes } from './diarioMaquinaCorrecaoRoutes.js';
 import { lancarAvulso, lancarAvulsoLote, editarAvulso, excluirAvulso, listarAvulsos, PASTOS_POR_LOTE_MAX } from './apontamentoAvulsoService.js';
 
 const ID_TEXTO = Object.freeze({ type: 'string', minLength: 1, maxLength: 64, pattern: '\\S' });
@@ -655,4 +656,5 @@ export const registrarProcessoAreaRoutes = async (app) => {
   // dentro para valer o mesmo gancho que tira os campos de custo de quem não tem "ver custo".
   registrarMaquinasServicoRoutes(app);
   registrarDiarioMaquinaRoutes(app);
+  registrarDiarioMaquinaCorrecaoRoutes(app); // D-PROD-644
 };

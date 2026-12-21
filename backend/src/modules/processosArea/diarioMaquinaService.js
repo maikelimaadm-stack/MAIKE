@@ -37,6 +37,8 @@ import { linhasPedidas, prepararEstoque } from './apontamentoAtividadeService.js
 import { exigirMaquinasServicoNoBanco, maquinaServicoInvalido } from './maquinasServicoBanco.js';
 import { carregarServico, dataPura, servicoConcluidoEm, validarBem, validarOperador } from './servicoComum.js';
 import { ehContador, maiorPonto, menorPonto, pontoDoCadastro, pontosVizinhos } from '../patrimonio/abastecimentoMedidor.js';
+import { bancoTemManutencao } from '../manutencao/manutencaoBanco.js';
+import { diarioExcluido } from './diarioMaquinaExcluido.js';
 
 export const TIPO_DIARIO_LANCAR = 'diario_maquina_lancar';
 
@@ -90,7 +92,7 @@ const textoDecimal = (v, casas = CASAS_4) => (v === null || v === undefined ? nu
 const minutos = (h) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
 
 /** As horas entre duas horas do mesmo dia, em texto com 4 casas. @param {string} inicio @param {string} fim */
-const horasEntre = (inicio, fim) => new Dec(minutos(fim) - minutos(inicio)).dividedBy(60).toFixed(CASAS_4);
+export const horasEntre = (inicio, fim) => new Dec(minutos(fim) - minutos(inicio)).dividedBy(60).toFixed(CASAS_4);
 
 /** O registro do diário (ou a máquina do serviço) de outro tenant ou inexistente é "não encontrado" (sem oráculo). */
 const diarioNaoEncontrado = () =>
@@ -99,7 +101,7 @@ const maquinaServicoNaoEncontrada = () =>
   new AppError('APONTAMENTO_ATIVIDADE_NOT_FOUND', 'a máquina do serviço não foi encontrada', { details: { field: 'maquina_servico_id', reason: 'maquina_servico_inexistente' } });
 
 /** O que a lista e a resposta leem do registro. */
-const SELECAO_DIARIO = Object.freeze({
+export const SELECAO_DIARIO = Object.freeze({
   id: true,
   empresa_id: true,
   maquina_servico_id: true,
@@ -201,6 +203,12 @@ export const comoDiarioPublico = (d) => ({
   })),
 });
 
+/**
+ * D-PROD-644: com a correção sem estorno no banco, o registro mostra só as linhas de produto em vigor (a linha corrigida
+ * ou excluída fica, marcada, fora da resposta).
+ */
+export const SELECAO_DIARIO_EM_VIGOR = Object.freeze({ ...SELECAO_DIARIO, produtos: { ...SELECAO_DIARIO.produtos, where: { excluido_em: null } } });
+
 /** @param {any} tx @param {string} cli @param {string} id */
 const buscarDiario = (tx, cli, id) => tx.diarioMaquina.findFirst({ where: { cliente_id: cli, id }, select: SELECAO_DIARIO });
 
@@ -219,7 +227,10 @@ export const listarDiario = async (contexto, filtros) => {
   const where = { cliente_id: cli, empresa_id: empresaId };
   if (filtros.maquina_servico_id) where.maquina_servico_id = String(filtros.maquina_servico_id);
   if (filtros.servico_id) where.servico_id = String(filtros.servico_id);
-  const linhas = await prisma.diarioMaquina.findMany({ where, select: SELECAO_DIARIO, orderBy: [{ data: 'desc' }, { createdAt: 'desc' }] });
+  // D-PROD-644: o registro excluído (lógico) some da lista; antes da migration, a lista segue como antes.
+  const emVigor = await bancoTemManutencao(prisma);
+  if (emVigor) where.excluido_em = null;
+  const linhas = await prisma.diarioMaquina.findMany({ where, select: emVigor ? SELECAO_DIARIO_EM_VIGOR : SELECAO_DIARIO, orderBy: [{ data: 'desc' }, { createdAt: 'desc' }] });
   return linhas.map(comoDiarioPublico);
 };
 
@@ -227,7 +238,7 @@ export const listarDiario = async (contexto, filtros) => {
  * As conferências que não dependem do banco: o tipo, os campos de outro tipo e as exigências mínimas de cada tipo.
  * @param {Record<string, any>} e
  */
-const conferirCorpo = (e) => {
+export const conferirCorpo = (e) => {
   const tipo = String(e.tipo ?? '');
   if (!TIPOS_DIARIO.includes(tipo)) throw maquinaServicoInvalido('tipo_invalido', `o tipo do registro deve ser um destes: ${TIPOS_DIARIO.join(', ')}`, { field: 'tipo' });
   for (const [campo, tipos] of Object.entries(CAMPOS_DO_TIPO)) {
@@ -294,7 +305,7 @@ const conferirCorpo = (e) => {
  * abastecimento (uma linha em litros).
  * @param {string} tipo @param {Record<string, any>} e
  */
-const linhasDeSaida = (tipo, e) => {
+export const linhasDeSaida = (tipo, e) => {
   if (tipo === 'abastecimento') return [{ produto_id: e.produto_id, local_estoque_id: e.local_estoque_id, unidade: 'L', quantidade: String(e.litros) }];
   if (tipo === 'insumos' && informado(e.produtos)) {
     return e.produtos.map((/** @type {Record<string, any>} */ p) => ({ produto_id: p.produto_id, local_estoque_id: e.local_estoque_id, unidade: p.unidade, quantidade: p.quantidade }));
@@ -306,7 +317,7 @@ const linhasDeSaida = (tipo, e) => {
  * D-PROD-643 — o bem da máquina do serviço com o medidor do cadastro (travado: FOR UPDATE, depois da Empresa).
  * @param {any} tx @param {string} cli @param {string} empresaId @param {string} bemId
  */
-const bemComMedidor = async (tx, cli, empresaId, bemId) => {
+export const bemComMedidor = async (tx, cli, empresaId, bemId) => {
   await tx.$queryRaw`SELECT id FROM "BemPatrimonial" WHERE cliente_id = ${cli} AND empresa_id = ${empresaId} AND id = ${bemId} FOR UPDATE`;
   return tx.bemPatrimonial.findFirst({
     where: { cliente_id: cli, empresa_id: empresaId, id: bemId },
@@ -320,11 +331,11 @@ const bemComMedidor = async (tx, cli, empresaId, bemId) => {
  * confirmar (`confirmar_salto`). Bem sem medidor com leitura: 422. Sem leitura: nada a conferir.
  * @param {any} tx @param {string} cli @param {any} bem @param {string} dia
  * @param {{ inicial: import('decimal.js').Decimal|null, final: import('decimal.js').Decimal|null }} leituras
- * `registro` (fechamento do deslocamento): o próprio registro já gravado. Os registros do MESMO dia lançados depois
- * dele contam como posteriores (não como anteriores), porque a série é por dia.
+ * `registro` (correção e fechamento): o próprio registro já gravado. Os registros do MESMO dia lançados depois dele
+ * contam como posteriores (não como anteriores), porque a série é por dia.
  * @param {{ confirmarSalto: boolean, excetoDiario?: string[], campoFinal?: string, registro?: { id: string, createdAt: Date } }} opcoes
  */
-const conferirLeituras = async (tx, cli, bem, dia, { inicial, final }, { confirmarSalto, excetoDiario = [], campoFinal = 'horimetro_final', registro }) => {
+export const conferirLeituras = async (tx, cli, bem, dia, { inicial, final }, { confirmarSalto, excetoDiario = [], campoFinal = 'horimetro_final', registro }) => {
   if (!inicial && !final) return;
   const campo = final && !inicial ? campoFinal : 'horimetro_inicial';
   if (!ehContador(bem?.medidor_tipo)) {
@@ -335,14 +346,22 @@ const conferirLeituras = async (tx, cli, bem, dia, { inicial, final }, { confirm
   const exceto = [...excetoDiario];
   if (registro) {
     const mesmoDia = await tx.diarioMaquina.findMany({
-      where: { cliente_id: cli, bem_id: bem.id, data: new Date(`${dia}T00:00:00.000Z`), createdAt: { gt: registro.createdAt }, id: { not: registro.id } },
-      select: { id: true, horimetro_inicial: true, horimetro_final: true, leitura: true },
+      where: {
+        cliente_id: cli,
+        bem_id: bem.id,
+        data: new Date(`${dia}T00:00:00.000Z`),
+        createdAt: { gt: registro.createdAt },
+        id: { not: registro.id },
+        ...((await bancoTemManutencao(tx)) ? { excluido_em: null } : {}),
+      },
+      select: { id: true, data: true, horimetro_inicial: true, horimetro_final: true, leitura: true },
     });
     for (const r of mesmoDia) {
       exceto.push(r.id);
       for (const v of [r.horimetro_inicial, r.horimetro_final, r.leitura]) {
         if (v === null || v === undefined) continue;
-        depoisNoDia = menorPonto(depoisNoDia, { leitura: new Dec(v.toString()).toFixed(CASAS_4), data: dia, origem: 'DIARIO', abastecimento_id: null, numero: null, diario_id: r.id });
+        const ponto = { leitura: new Dec(v.toString()).toFixed(CASAS_4), data: dia, origem: 'DIARIO', abastecimento_id: null, numero: null, diario_id: r.id };
+        depoisNoDia = menorPonto(depoisNoDia, ponto);
       }
     }
   }
@@ -606,7 +625,7 @@ export const fecharDeslocamento = async (contexto, diarioId, entrada) => {
       where: { cliente_id: cli, id: diarioId },
       select: { id: true, tipo: true, empresa_id: true, bem_id: true, data: true, hora_inicio: true, hora_fim: true, horas_deslocamento: true, horimetro_inicial: true, horimetro_final: true, createdAt: true },
     });
-    if (!d) throw diarioNaoEncontrado();
+    if (!d || (await diarioExcluido(tx, cli, d.id))) throw diarioNaoEncontrado();
     if (d.tipo !== 'deslocamento') throw maquinaServicoInvalido('nao_e_deslocamento', 'só o deslocamento aberto recebe a chegada', { field: 'hora_fim', tipo: d.tipo });
     if (d.hora_fim || d.horimetro_final !== null) {
       throw maquinaServicoInvalido('deslocamento_ja_fechado', 'o deslocamento já foi fechado', { field: 'hora_fim', hora_fim: d.hora_fim });

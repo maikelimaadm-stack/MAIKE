@@ -1,0 +1,328 @@
+/**
+ * D-PROD-644 — plano de manutenção PREVENTIVA do bem (ex.: "Troca de óleo" a cada 250 h ou 180 dias).
+ *
+ * - O intervalo é pelo medidor do bem (na unidade do CADASTRO do bem: h, km…; nunca fixo em horas) e/ou em dias; pelo
+ *   menos um dos dois. Plano por medidor exige bem com medidor contador (horímetro, odômetro ou ciclos).
+ * - A base da próxima é a última leitura e a última data. Sem elas na criação, entram a leitura vigente do bem e a data
+ *   de hoje na fazenda. A manutenção que cumpre o plano (`plano_id`) o reprograma: a base passa a ser a da manutenção
+ *   mais recente do plano (`reprogramarPlano`).
+ * - A situação (GET) é calculada: a próxima leitura e a próxima data, e se está VENCIDO, PROXIMO (faltam 10% do
+ *   intervalo ou menos) ou EM_DIA, pela leitura vigente do bem (cadastro, abastecimentos, máquinas dos lançamentos e
+ *   leituras das manutenções).
+ * - Excluir = `ativo` false (a linha fica). A fazenda sai do bem; o cliente e o usuário, da sessão.
+ */
+
+import { exigirAuthContext } from '../../shared/auth/authContext.js';
+import { AppError } from '../../shared/errors/AppError.js';
+import { registrarEvento } from '../auditoria/auditService.js';
+import { TRANSACAO_CURTA, emTransacao } from '../../shared/prisma/transacaoConcorrente.js';
+import { Dec } from '../financeiro/decimalFinanceiro.js';
+import { hojeDaEmpresa } from '../rebanhoLedger/rebanhoLedgerTempo.js';
+import { exigirEmpresaDoTenant } from '../gestao/gestaoComum.js';
+import { getPrismaClient } from '../../database/prismaClient.js';
+import { buscarNomeDoUsuario } from '../processosArea/processoAreaRepository.js';
+import { ehContador, leituraVigente, maiorPonto, pisoOperacional, pontoDoCadastro } from '../patrimonio/abastecimentoMedidor.js';
+import { exigirManutencaoNoBanco, manutencaoInvalida } from './manutencaoBanco.js';
+
+/** Naturezas do bem que recebem manutenção. */
+export const NATUREZAS_MANUTENCAO = Object.freeze(['MAQUINA', 'VEICULO', 'IMPLEMENTO']);
+/** "Perto de vencer": faltam 10% do intervalo ou menos. */
+export const FRACAO_PERTO = 0.1;
+const CASAS = 4;
+
+/** `AAAA-MM-DD` de uma data pura do banco. @param {Date|null|undefined} d */
+export const dataPura = (d) => (d ? d.toISOString().slice(0, 10) : null);
+/** `AAAA-MM-DD` → Date do `@db.Date`. @param {string} d */
+export const paraData = (d) => new Date(`${d}T00:00:00.000Z`);
+/** Decimal do banco em texto com as casas, ou nulo. @param {any} v @param {number} [casas] */
+export const textoDecimal = (v, casas = CASAS) => (v === null || v === undefined ? null : new Dec(v.toString()).toFixed(casas));
+/** O campo veio com valor. @param {unknown} v */
+export const informado = (v) => v !== undefined && v !== null && v !== '';
+/** Texto aparado (até `max`) ou nulo. @param {unknown} v @param {number} max */
+export const textoOuNulo = (v, max) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
+/** Dias entre duas datas `AAAA-MM-DD` (b - a). @param {string} a @param {string} b */
+const diasEntre = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
+/** A data `d` mais `n` dias. @param {string} d @param {number} n */
+const somarDias = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+/** O plano ou o bem de outro tenant ou inexistente é "não encontrado" (sem oráculo). */
+export const planoNaoEncontrado = (field = 'id') =>
+  new AppError('APONTAMENTO_ATIVIDADE_NOT_FOUND', 'o plano de manutenção não foi encontrado', { details: { field, reason: 'plano_inexistente' } });
+
+const SELECAO_BEM = Object.freeze({
+  id: true,
+  empresa_id: true,
+  nome: true,
+  natureza: true,
+  ativo: true,
+  medidor_tipo: true,
+  medidor_unidade: true,
+  medidor_leitura_atual: true,
+  medidor_data_leitura: true,
+});
+
+/**
+ * O bem da fazenda que recebe manutenção (máquina, veículo ou implemento).
+ * @param {any} tx @param {string} cli @param {string} empresaId @param {string} bemId @param {{ exigirAtivo?: boolean }} [opcoes]
+ */
+export const carregarBemDaManutencao = async (tx, cli, empresaId, bemId, { exigirAtivo = true } = {}) => {
+  const bem = await tx.bemPatrimonial.findFirst({ where: { cliente_id: cli, empresa_id: empresaId, id: bemId }, select: SELECAO_BEM });
+  if (!bem || !NATUREZAS_MANUTENCAO.includes(bem.natureza)) {
+    throw manutencaoInvalida('bem_invalido', 'a máquina não foi encontrada nesta fazenda (máquina, veículo ou implemento)', { field: 'bem_id' });
+  }
+  if (exigirAtivo && !bem.ativo) throw manutencaoInvalida('bem_inativo', 'a máquina está inativa', { field: 'bem_id' });
+  return bem;
+};
+
+/**
+ * Maior leitura das manutenções em vigor do bem, do mesmo tipo de medidor (ponto da série).
+ * @param {any} db @param {string} cli @param {string} bemId @param {string} medidorTipo
+ */
+const pontoDasManutencoes = async (db, cli, bemId, medidorTipo) => {
+  const m = await db.manutencaoBem.findFirst({
+    where: { cliente_id: cli, bem_id: bemId, medidor_tipo: medidorTipo, excluido_em: null, leitura: { not: null } },
+    orderBy: [{ leitura: 'desc' }, { data: 'desc' }],
+    select: { leitura: true, data: true },
+  });
+  return m ? { leitura: textoDecimal(m.leitura), data: dataPura(m.data), origem: 'MANUTENCAO', abastecimento_id: null, numero: null } : null;
+};
+
+/**
+ * A leitura vigente do bem, na unidade do cadastro: o maior entre o cadastro, a série operacional (abastecimentos e
+ * máquinas dos lançamentos) e as leituras das manutenções. Sem medidor contador → null.
+ * @param {any} db @param {string} cli @param {Record<string, any>} bem
+ * @returns {Promise<string|null>}
+ */
+export const leituraAtualDoBem = async (db, cli, bem) => {
+  if (!ehContador(bem.medidor_tipo)) return null;
+  const operacional = await pisoOperacional(db, cli, bem.id, bem.medidor_tipo);
+  const vigente = maiorPonto(leituraVigente(pontoDoCadastro(bem), operacional), await pontoDasManutencoes(db, cli, bem.id, bem.medidor_tipo));
+  return vigente ? new Dec(vigente.leitura).toFixed(CASAS) : null;
+};
+
+/**
+ * A situação calculada do plano. Pura.
+ * @param {Record<string, any>} p o plano (decimais do banco) @param {{ leituraAtual: string|null, hoje: string }} agora
+ */
+export const situacaoDoPlano = (p, { leituraAtual, hoje }) => {
+  const intervaloMed = p.intervalo_medidor === null || p.intervalo_medidor === undefined ? null : new Dec(p.intervalo_medidor.toString());
+  const base = p.ultima_leitura === null || p.ultima_leitura === undefined ? null : new Dec(p.ultima_leitura.toString());
+  const proximaLeitura = intervaloMed && base ? base.plus(intervaloMed) : null;
+  const ultimaData = dataPura(p.ultima_data);
+  const proximaData = p.intervalo_dias && ultimaData ? somarDias(ultimaData, p.intervalo_dias) : null;
+  const faltamMedidor = proximaLeitura && leituraAtual !== null ? proximaLeitura.minus(new Dec(leituraAtual)) : null;
+  const faltamDias = proximaData ? diasEntre(hoje, proximaData) : null;
+  const vencido = (faltamMedidor !== null && faltamMedidor.lte(0)) || (faltamDias !== null && faltamDias <= 0);
+  const perto =
+    (faltamMedidor !== null && intervaloMed !== null && faltamMedidor.lte(intervaloMed.times(FRACAO_PERTO))) ||
+    (faltamDias !== null && p.intervalo_dias && faltamDias <= Math.ceil(p.intervalo_dias * FRACAO_PERTO));
+  return {
+    leitura_atual: leituraAtual,
+    proxima_leitura: proximaLeitura ? proximaLeitura.toFixed(CASAS) : null,
+    proxima_data: proximaData,
+    faltam_medidor: faltamMedidor ? faltamMedidor.toFixed(CASAS) : null,
+    faltam_dias: faltamDias,
+    situacao: vencido ? 'VENCIDO' : perto ? 'PROXIMO' : 'EM_DIA',
+  };
+};
+
+/** @param {Record<string, any>} p @param {ReturnType<typeof situacaoDoPlano>} [s] */
+export const comoPlanoPublico = (p, s) => ({
+  id: p.id,
+  empresa_id: p.empresa_id,
+  bem_id: p.bem_id,
+  bem_nome: p.bem?.nome ?? null,
+  nome: p.nome,
+  medidor_tipo: p.medidor_tipo ?? null,
+  medidor_unidade: p.medidor_unidade ?? null,
+  intervalo_medidor: textoDecimal(p.intervalo_medidor),
+  intervalo_dias: p.intervalo_dias ?? null,
+  ultima_leitura: textoDecimal(p.ultima_leitura),
+  ultima_data: dataPura(p.ultima_data),
+  observacao: p.observacao ?? null,
+  ativo: Boolean(p.ativo),
+  usuario_nome: p.usuario_nome,
+  createdAt: p.createdAt instanceof Date ? p.createdAt.toISOString() : p.createdAt,
+  updatedAt: p.updatedAt instanceof Date ? p.updatedAt.toISOString() : p.updatedAt,
+  ...(s ?? {}),
+});
+
+const SELECAO_PLANO = Object.freeze({
+  id: true,
+  empresa_id: true,
+  bem_id: true,
+  nome: true,
+  medidor_tipo: true,
+  medidor_unidade: true,
+  intervalo_medidor: true,
+  intervalo_dias: true,
+  ultima_leitura: true,
+  ultima_data: true,
+  observacao: true,
+  ativo: true,
+  usuario_nome: true,
+  createdAt: true,
+  updatedAt: true,
+  bem: { select: SELECAO_BEM },
+});
+
+/**
+ * O plano com a situação calculada.
+ * @param {any} db @param {string} cli @param {Record<string, any>} p @param {string} hoje
+ */
+const comSituacao = async (db, cli, p, hoje) => comoPlanoPublico(p, situacaoDoPlano(p, { leituraAtual: await leituraAtualDoBem(db, cli, p.bem), hoje }));
+
+/**
+ * Reprograma o plano pela manutenção em vigor mais recente que o cumpre: a última data é a da conclusão (ou a da
+ * manutenção) e a última leitura é a dela (sem leitura, fica a base que estava). Sem nenhuma, o plano fica como está.
+ * @param {any} tx @param {string} cli @param {string|null|undefined} planoId
+ */
+export const reprogramarPlano = async (tx, cli, planoId) => {
+  if (!planoId) return;
+  const m = await tx.manutencaoBem.findFirst({
+    where: { cliente_id: cli, plano_id: planoId, excluido_em: null },
+    orderBy: [{ data: 'desc' }, { createdAt: 'desc' }],
+    select: { data: true, data_conclusao: true, leitura: true },
+  });
+  if (!m) return;
+  /** @type {Record<string, any>} */
+  const campos = { ultima_data: m.data_conclusao ?? m.data };
+  if (m.leitura !== null) campos.ultima_leitura = m.leitura;
+  await tx.planoManutencaoBem.update({ where: { cliente_id_id: { cliente_id: cli, id: planoId } }, data: campos, select: { id: true } });
+};
+
+/**
+ * Confere o intervalo (pelo menos um; positivos) e o medidor do bem. Devolve os campos do intervalo para gravar.
+ * @param {Record<string, any>} e @param {Record<string, any>} bem
+ */
+const conferirIntervalo = (e, bem) => {
+  const med = informado(e.intervalo_medidor) ? new Dec(String(e.intervalo_medidor)) : null;
+  const dias = informado(e.intervalo_dias) ? Number(e.intervalo_dias) : null;
+  if (!med && !dias) throw manutencaoInvalida('intervalo_obrigatorio', 'o plano precisa do intervalo pelo medidor ou em dias', { field: 'intervalo_medidor' });
+  if (med && !med.gt(0)) throw manutencaoInvalida('intervalo_invalido', 'o intervalo pelo medidor deve ser maior que zero', { field: 'intervalo_medidor' });
+  if (dias !== null && !(Number.isInteger(dias) && dias > 0)) throw manutencaoInvalida('intervalo_invalido', 'o intervalo em dias deve ser um número inteiro maior que zero', { field: 'intervalo_dias' });
+  if (med && !ehContador(bem.medidor_tipo)) {
+    throw manutencaoInvalida('bem_sem_medidor', 'a máquina não tem medidor no cadastro (horímetro, odômetro ou ciclos): use o intervalo em dias', { field: 'intervalo_medidor' });
+  }
+  return { med, dias };
+};
+
+/**
+ * Lista os planos ativos da fazenda (filtro opcional: o bem), com a situação.
+ * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
+ * @param {{ empresa_id: string, bem_id?: string }} filtros
+ */
+export const listarPlanos = async (contexto, filtros) => {
+  const auth = exigirAuthContext(contexto?.auth);
+  const cli = auth.clienteId;
+  const prisma = getPrismaClient();
+  await exigirManutencaoNoBanco(prisma);
+  const empresaId = await exigirEmpresaDoTenant(prisma, cli, filtros.empresa_id);
+  /** @type {Record<string, any>} */
+  const where = { cliente_id: cli, empresa_id: empresaId, ativo: true };
+  if (filtros.bem_id) where.bem_id = String(filtros.bem_id);
+  const planos = await prisma.planoManutencaoBem.findMany({ where, select: SELECAO_PLANO, orderBy: [{ nome: 'asc' }, { createdAt: 'asc' }] });
+  const { hoje } = await hojeDaEmpresa(prisma, cli, empresaId);
+  return Promise.all(planos.map((p) => comSituacao(prisma, cli, p, hoje)));
+};
+
+/**
+ * Criar o plano do bem.
+ * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
+ * @param {Record<string, any>} entrada
+ */
+export const criarPlano = async (contexto, entrada) => {
+  const auth = exigirAuthContext(contexto?.auth);
+  const cli = auth.clienteId;
+  await exigirManutencaoNoBanco(getPrismaClient());
+  return emTransacao(TRANSACAO_CURTA, async (tx) => {
+    const empresaId = await exigirEmpresaDoTenant(tx, cli, entrada.empresa_id);
+    const bem = await carregarBemDaManutencao(tx, cli, empresaId, String(entrada.bem_id));
+    const { med, dias } = conferirIntervalo(entrada, bem);
+    const { hoje } = await hojeDaEmpresa(tx, cli, empresaId);
+    const ultimaData = informado(entrada.ultima_data) ? String(entrada.ultima_data) : hoje;
+    if (ultimaData > hoje) throw manutencaoInvalida('data_futura', `a última data ${ultimaData} é depois de hoje (${hoje}) na fazenda`, { field: 'ultima_data' });
+    const ultimaLeitura = informado(entrada.ultima_leitura) ? String(entrada.ultima_leitura) : med ? await leituraAtualDoBem(tx, cli, bem) : null;
+    if (informado(entrada.ultima_leitura) && !ehContador(bem.medidor_tipo)) {
+      throw manutencaoInvalida('bem_sem_medidor', 'a máquina não tem medidor no cadastro', { field: 'ultima_leitura' });
+    }
+    const usuario = await buscarNomeDoUsuario(tx, cli, auth.usuarioId);
+    const criado = await tx.planoManutencaoBem.create({
+      data: {
+        cliente_id: cli,
+        empresa_id: empresaId,
+        bem_id: bem.id,
+        nome: String(entrada.nome).trim().slice(0, 120),
+        medidor_tipo: ehContador(bem.medidor_tipo) ? bem.medidor_tipo : null,
+        medidor_unidade: ehContador(bem.medidor_tipo) ? bem.medidor_unidade ?? null : null,
+        intervalo_medidor: med ? med.toFixed(CASAS) : null,
+        intervalo_dias: dias,
+        ultima_leitura: ultimaLeitura,
+        ultima_data: paraData(ultimaData),
+        observacao: textoOuNulo(entrada.observacao, 2000),
+        ativo: true,
+        usuario_id: auth.usuarioId,
+        usuario_nome: String(usuario?.nome || usuario?.login || auth.login || auth.usuarioId).trim().slice(0, 255),
+      },
+      select: SELECAO_PLANO,
+    });
+    await registrarEvento(contexto, { acao: 'create', entidade: 'PlanoManutencaoBem', entidadeId: criado.id, dadosNovos: comoPlanoPublico(criado) }, tx);
+    return comSituacao(tx, cli, criado, hoje);
+  });
+};
+
+/**
+ * Alterar o plano (o próprio registro): nome, intervalos, base e observação. `ativo: false` desliga (o DELETE).
+ * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
+ * @param {string} id @param {Record<string, any>} entrada
+ */
+export const alterarPlano = async (contexto, id, entrada) => {
+  const auth = exigirAuthContext(contexto?.auth);
+  const cli = auth.clienteId;
+  await exigirManutencaoNoBanco(getPrismaClient(), 'id');
+  return emTransacao(TRANSACAO_CURTA, async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "PlanoManutencaoBem" WHERE cliente_id = ${cli} AND id = ${id} FOR UPDATE`;
+    const p = await tx.planoManutencaoBem.findFirst({ where: { cliente_id: cli, id }, select: SELECAO_PLANO });
+    if (!p || !p.ativo) throw planoNaoEncontrado();
+    const junto = {
+      intervalo_medidor: entrada.intervalo_medidor !== undefined ? entrada.intervalo_medidor : textoDecimal(p.intervalo_medidor),
+      intervalo_dias: entrada.intervalo_dias !== undefined ? entrada.intervalo_dias : p.intervalo_dias,
+    };
+    const { med, dias } = conferirIntervalo(junto, p.bem);
+    const { hoje } = await hojeDaEmpresa(tx, cli, p.empresa_id);
+    /** @type {Record<string, any>} */
+    const campos = { intervalo_medidor: med ? med.toFixed(CASAS) : null, intervalo_dias: dias };
+    if (entrada.nome !== undefined) campos.nome = String(entrada.nome).trim().slice(0, 120);
+    if (entrada.observacao !== undefined) campos.observacao = textoOuNulo(entrada.observacao, 2000);
+    if (entrada.ultima_data !== undefined && entrada.ultima_data !== null) {
+      if (String(entrada.ultima_data) > hoje) throw manutencaoInvalida('data_futura', `a última data é depois de hoje (${hoje}) na fazenda`, { field: 'ultima_data' });
+      campos.ultima_data = paraData(String(entrada.ultima_data));
+    }
+    if (entrada.ultima_leitura !== undefined) {
+      if (informado(entrada.ultima_leitura) && !ehContador(p.bem.medidor_tipo)) throw manutencaoInvalida('bem_sem_medidor', 'a máquina não tem medidor no cadastro', { field: 'ultima_leitura' });
+      campos.ultima_leitura = informado(entrada.ultima_leitura) ? String(entrada.ultima_leitura) : null;
+    }
+    if (med && campos.ultima_leitura === undefined && p.ultima_leitura === null) campos.ultima_leitura = await leituraAtualDoBem(tx, cli, p.bem);
+    const salvo = await tx.planoManutencaoBem.update({ where: { cliente_id_id: { cliente_id: cli, id } }, data: campos, select: SELECAO_PLANO });
+    await registrarEvento(contexto, { acao: 'update', entidade: 'PlanoManutencaoBem', entidadeId: id, dadosAnteriores: comoPlanoPublico(p), dadosNovos: comoPlanoPublico(salvo) }, tx);
+    return comSituacao(tx, cli, salvo, hoje);
+  });
+};
+
+/**
+ * Desligar o plano (exclusão lógica: `ativo` false; a linha e as manutenções que o cumpriram ficam).
+ * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
+ * @param {string} id
+ */
+export const desativarPlano = async (contexto, id) => {
+  const auth = exigirAuthContext(contexto?.auth);
+  const cli = auth.clienteId;
+  await exigirManutencaoNoBanco(getPrismaClient(), 'id');
+  return emTransacao(TRANSACAO_CURTA, async (tx) => {
+    const p = await tx.planoManutencaoBem.findFirst({ where: { cliente_id: cli, id }, select: { id: true, ativo: true, nome: true, bem_id: true } });
+    if (!p || !p.ativo) throw planoNaoEncontrado();
+    await tx.planoManutencaoBem.update({ where: { cliente_id_id: { cliente_id: cli, id } }, data: { ativo: false }, select: { id: true } });
+    await registrarEvento(contexto, { acao: 'delete', entidade: 'PlanoManutencaoBem', entidadeId: id, dadosAnteriores: { nome: p.nome, bem_id: p.bem_id, ativo: true }, dadosNovos: { ativo: false } }, tx);
+    return { ok: true };
+  });
+};

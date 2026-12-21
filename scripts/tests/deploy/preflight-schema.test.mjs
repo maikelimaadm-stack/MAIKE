@@ -197,6 +197,12 @@ const COLUNAS_OK = [
   // D-PROD-627: a vigência dos POPs do MAK IA.
   { table_name: 'DocumentoConhecimento', column_name: 'situacao' },
   { table_name: 'Empresa', column_name: 'visualizacao_rebanho' },
+  // D-PROD-644: a manutenção do bem, o plano de preventiva e a correção sem estorno do diário.
+  { table_name: 'ManutencaoBem', column_name: 'operation_id' },
+  { table_name: 'ManutencaoBemItem', column_name: 'movimentacao_estorno_id' },
+  { table_name: 'PlanoManutencaoBem', column_name: 'intervalo_medidor' },
+  { table_name: 'DiarioMaquina', column_name: 'excluido_em' },
+  { table_name: 'DiarioMaquinaProduto', column_name: 'movimentacao_estorno_id' },
 ];
 const TABELAS_OK = TABELAS_PROTEGIDAS.map((tabela) => ({ tabela, rls: true }));
 const PAPEIS_OK = { clientes_com_usuario_ativo: 1, administradores_ativos: 1, clientes_sem_administrador: 0 };

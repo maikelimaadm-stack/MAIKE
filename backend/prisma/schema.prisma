@@ -201,6 +201,9 @@ model Cliente {
   diariosMaquina        DiarioMaquina[]
   diariosMaquinaProduto DiarioMaquinaProduto[]
   servicosConcluidos    ServicoConcluido[]
+  manutencoesBem        ManutencaoBem[]
+  manutencoesBemItem    ManutencaoBemItem[]
+  planosManutencaoBem   PlanoManutencaoBem[]
 
   @@index([nome])
   @@index([ativo])
@@ -879,6 +882,7 @@ model ApontamentoAtividade {
   // Máquinas do serviço: o serviço é identificado pelo 1º lançamento dele.
   maquinasServico  MaquinaServico[]
   servicoConcluido ServicoConcluido[]
+  manutencoesBem   ManutencaoBem[]
 
   @@unique([cliente_id, id])
   @@index([cliente_id, processo_area_etapa_id, data])
@@ -1076,6 +1080,7 @@ model MaquinaServico {
   implemento BemPatrimonial?      @relation("MaquinaServicoImplemento", fields: [cliente_id, empresa_id, implemento_bem_id], references: [cliente_id, empresa_id, id], onDelete: Restrict)
   operador   Fornecedor           @relation("MaquinaServicoOperador", fields: [cliente_id, operador_id], references: [cliente_id, id], onDelete: Restrict)
   diarios    DiarioMaquina[]
+  manutencoes ManutencaoBem[]
 
   @@unique([cliente_id, id])
   @@index([cliente_id, empresa_id, ativo])
@@ -1130,6 +1135,10 @@ model DiarioMaquina {
   operation_id            String   @db.VarChar(128)
   usuario_id              String   @db.VarChar(64)
   usuario_nome            String   @db.VarChar(255)
+  /// D-PROD-644: exclusão lógica (some das listas; a linha fica). Quem excluiu fica aqui e na auditoria.
+  excluido_em             DateTime?
+  excluido_por_id         String?  @db.VarChar(64)
+  excluido_por_nome       String?  @db.VarChar(255)
   createdAt               DateTime @default(now())
   updatedAt               DateTime @updatedAt
 
@@ -1169,6 +1178,10 @@ model DiarioMaquinaProduto {
   fator                   Decimal  @db.Decimal(14, 4)
   quantidade_estoque      Decimal  @db.Decimal(14, 4)
   movimentacao_estoque_id String   @db.VarChar(64)
+  /// D-PROD-644: a correção do registro devolve a saída por dentro (o estorno do estoque, fora do histórico do diário)
+  /// e marca a linha como excluída; a linha nova entra no lugar. Sem FK (EXPAND não liga tabela antiga a antiga).
+  movimentacao_estorno_id String?  @db.VarChar(64)
+  excluido_em             DateTime?
   createdAt               DateTime @default(now())
   updatedAt               DateTime @updatedAt
 
@@ -1183,6 +1196,129 @@ model DiarioMaquinaProduto {
   @@unique([cliente_id, movimentacao_estoque_id])
   @@index([cliente_id, diario_maquina_id])
   @@index([cliente_id, servico_id])
+  @@index([cliente_id, empresa_id])
+  @@index([cliente_id, produto_id])
+  @@index([cliente_id, local_estoque_id])
+  @@index([cliente_id, movimentacao_estorno_id])
+}
+
+/// D-PROD-644 — plano de manutenção preventiva do bem: o intervalo pelo medidor (na unidade do cadastro do bem) e/ou em
+/// dias, e a base da próxima (última leitura e última data). A manutenção que cumpre o plano o reprograma. Excluir =
+/// `ativo` false (a linha fica).
+model PlanoManutencaoBem {
+  id                String    @id @default(cuid())
+  cliente_id        String    @db.VarChar(64)
+  empresa_id        String    @db.VarChar(64)
+  bem_id            String    @db.VarChar(64)
+  nome              String    @db.VarChar(120)
+  /// Copiados do cadastro do bem quando o plano é por medidor.
+  medidor_tipo      String?   @db.VarChar(16)
+  medidor_unidade   String?   @db.VarChar(8)
+  intervalo_medidor Decimal?  @db.Decimal(14, 4)
+  intervalo_dias    Int?
+  ultima_leitura    Decimal?  @db.Decimal(14, 4)
+  ultima_data       DateTime? @db.Date
+  observacao        String?   @db.VarChar(2000)
+  ativo             Boolean   @default(true)
+  usuario_id        String    @db.VarChar(64)
+  usuario_nome      String    @db.VarChar(255)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  cliente     Cliente         @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  empresa     Empresa         @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
+  bem         BemPatrimonial  @relation("PlanoManutencaoBem", fields: [cliente_id, empresa_id, bem_id], references: [cliente_id, empresa_id, id], onDelete: Restrict)
+  manutencoes ManutencaoBem[]
+
+  @@unique([cliente_id, id])
+  @@index([cliente_id, empresa_id, bem_id, ativo])
+}
+
+/// D-PROD-644 — manutenção do bem (preventiva ou corretiva). ABERTA = a máquina está em manutenção; CONCLUIDA com a
+/// data de conclusão. As peças e os produtos saem do estoque em `ManutencaoBemItem` (o custo é da máquina). Pode vir de
+/// dentro de um serviço (`maquina_servico_id`/`servico_id`, opcionais). Correção = o próprio registro; excluir é lógico.
+model ManutencaoBem {
+  id                 String    @id @default(cuid())
+  cliente_id         String    @db.VarChar(64)
+  empresa_id         String    @db.VarChar(64)
+  bem_id             String    @db.VarChar(64)
+  tipo               String    @db.VarChar(16)
+  descricao          String    @db.VarChar(2000)
+  data               DateTime  @db.Date
+  situacao           String    @db.VarChar(16)
+  data_conclusao     DateTime? @db.Date
+  /// Leitura do medidor na unidade do cadastro do bem (tipo e unidade copiados junto).
+  leitura            Decimal?  @db.Decimal(14, 4)
+  medidor_tipo       String?   @db.VarChar(16)
+  medidor_unidade    String?   @db.VarChar(8)
+  oficina_id         String?   @db.VarChar(64)
+  valor_mao_de_obra  Decimal?  @db.Decimal(14, 2)
+  valor_terceiro     Decimal?  @db.Decimal(14, 2)
+  horas_parada       Decimal?  @db.Decimal(14, 4)
+  maquina_servico_id String?   @db.VarChar(64)
+  servico_id         String?   @db.VarChar(64)
+  plano_id           String?   @db.VarChar(64)
+  observacao         String?   @db.VarChar(2000)
+  operation_id       String    @db.VarChar(128)
+  usuario_id         String    @db.VarChar(64)
+  usuario_nome       String    @db.VarChar(255)
+  excluido_em        DateTime?
+  excluido_por_id    String?   @db.VarChar(64)
+  excluido_por_nome  String?   @db.VarChar(255)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  cliente        Cliente               @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  empresa        Empresa               @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
+  bem            BemPatrimonial        @relation("ManutencaoBem", fields: [cliente_id, empresa_id, bem_id], references: [cliente_id, empresa_id, id], onDelete: Restrict)
+  oficina        Fornecedor?           @relation("ManutencaoBemOficina", fields: [cliente_id, oficina_id], references: [cliente_id, id], onDelete: Restrict)
+  maquinaServico MaquinaServico?       @relation(fields: [cliente_id, maquina_servico_id], references: [cliente_id, id], onDelete: Restrict)
+  servico        ApontamentoAtividade? @relation(fields: [cliente_id, servico_id], references: [cliente_id, id], onDelete: Restrict)
+  plano          PlanoManutencaoBem?   @relation(fields: [cliente_id, plano_id], references: [cliente_id, id], onDelete: Restrict)
+  itens          ManutencaoBemItem[]
+
+  @@unique([cliente_id, id])
+  @@unique([cliente_id, operation_id])
+  @@index([cliente_id, empresa_id, data])
+  @@index([cliente_id, empresa_id, bem_id, situacao])
+  @@index([cliente_id, oficina_id])
+  @@index([cliente_id, maquina_servico_id])
+  @@index([cliente_id, servico_id])
+  @@index([cliente_id, plano_id])
+}
+
+/// D-PROD-644 — peça ou produto que saiu do estoque numa manutenção (mesmo motor de saída do diário). A correção
+/// devolve a saída por dentro (`movimentacao_estorno_id`) e marca a linha (`excluido_em`); a linha nunca é apagada.
+model ManutencaoBemItem {
+  id                      String    @id @default(cuid())
+  cliente_id              String    @db.VarChar(64)
+  empresa_id              String    @db.VarChar(64)
+  manutencao_id           String    @db.VarChar(64)
+  ordem                   Int
+  produto_id              String    @db.VarChar(64)
+  local_estoque_id        String    @db.VarChar(64)
+  unidade                 String    @db.VarChar(8)
+  quantidade              Decimal   @db.Decimal(14, 4)
+  fator                   Decimal   @db.Decimal(14, 4)
+  quantidade_estoque      Decimal   @db.Decimal(14, 4)
+  movimentacao_estoque_id String    @db.VarChar(64)
+  movimentacao_estorno_id String?   @db.VarChar(64)
+  excluido_em             DateTime?
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+
+  cliente    Cliente              @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  empresa    Empresa              @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
+  manutencao ManutencaoBem        @relation(fields: [cliente_id, manutencao_id], references: [cliente_id, id], onDelete: Restrict)
+  produto    Produto              @relation("ManutencaoBemItem", fields: [cliente_id, produto_id], references: [cliente_id, id], onDelete: Restrict)
+  local      LocalEstoque         @relation("ManutencaoBemItemLocal", fields: [cliente_id, local_estoque_id], references: [cliente_id, id], onDelete: Restrict)
+  movimento  MovimentacaoEstoque  @relation("ManutencaoBemItemMovimento", fields: [cliente_id, movimentacao_estoque_id], references: [cliente_id, id], onDelete: Restrict)
+  estorno    MovimentacaoEstoque? @relation("ManutencaoBemItemEstorno", fields: [cliente_id, movimentacao_estorno_id], references: [cliente_id, id], onDelete: Restrict)
+
+  @@unique([cliente_id, id])
+  @@unique([cliente_id, movimentacao_estoque_id])
+  @@unique([cliente_id, movimentacao_estorno_id])
+  @@index([cliente_id, manutencao_id])
   @@index([cliente_id, empresa_id])
   @@index([cliente_id, produto_id])
   @@index([cliente_id, local_estoque_id])
@@ -1849,6 +1985,7 @@ model LocalEstoque {
 
   // Máquinas do serviço
   diariosMaquinaProduto DiarioMaquinaProduto[] @relation("DiarioMaquinaProdutoLocal")
+  manutencoesBemItem    ManutencaoBemItem[]    @relation("ManutencaoBemItemLocal")
 
   @@unique([cliente_id, numero_local])
   @@unique([cliente_id, id])
@@ -1950,6 +2087,7 @@ model Produto {
 
   // Máquinas do serviço
   diariosMaquinaProduto DiarioMaquinaProduto[] @relation("DiarioMaquinaProduto")
+  manutencoesBemItem    ManutencaoBemItem[]    @relation("ManutencaoBemItem")
 
   @@unique([cliente_id, numero_produto])
   @@unique([cliente_id, id])
@@ -2219,6 +2357,9 @@ model Empresa {
   diariosMaquina        DiarioMaquina[]
   diariosMaquinaProduto DiarioMaquinaProduto[]
   servicosConcluidos    ServicoConcluido[]
+  manutencoesBem        ManutencaoBem[]
+  manutencoesBemItem    ManutencaoBemItem[]
+  planosManutencaoBem   PlanoManutencaoBem[]
 
   @@unique([cliente_id, id])
   @@unique([cliente_id, numero_empresa])
@@ -2296,6 +2437,7 @@ model Fornecedor {
   apontamentosMaquinaOperador ApontamentoAtividadeMaquina[] @relation("ApontamentoMaquinaOperador")
   maquinasServicoOperador     MaquinaServico[]              @relation("MaquinaServicoOperador")
   diariosMaquinaOperador      DiarioMaquina[]               @relation("DiarioMaquinaOperador")
+  manutencoesBemOficina       ManutencaoBem[]               @relation("ManutencaoBemOficina")
 
   @@unique([cliente_id, id])
   @@unique([cliente_id, numero_cadastro])
@@ -2648,6 +2790,8 @@ model MovimentacaoEstoque {
 
   // Máquinas do serviço
   diariosMaquinaProduto DiarioMaquinaProduto[] @relation("DiarioMaquinaProdutoMovimento")
+  manutencoesBemItem    ManutencaoBemItem[]    @relation("ManutencaoBemItemMovimento")
+  manutencoesBemEstorno ManutencaoBemItem[]    @relation("ManutencaoBemItemEstorno")
 
   @@unique([cliente_id, id])
   @@unique([cliente_id, numero_movimentacao])
@@ -3953,6 +4097,9 @@ model BemPatrimonial {
   maquinasServicoImplemento MaquinaServico[] @relation("MaquinaServicoImplemento")
   diariosImplemento         DiarioMaquina[]  @relation("DiarioMaquinaImplemento")
   diariosDestino            DiarioMaquina[]  @relation("DiarioMaquinaDestino")
+  // D-PROD-644 — manutenções e planos de preventiva do bem.
+  manutencoes               ManutencaoBem[]      @relation("ManutencaoBem")
+  planosManutencao          PlanoManutencaoBem[] @relation("PlanoManutencaoBem")
 
   @@unique([cliente_id, id])
   @@unique([cliente_id, empresa_id, id])

@@ -9,6 +9,8 @@
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { GUARDAS } from '../../shared/auth/guardasRotas.js';
 import { alterarMaquinaServico, concluirServico, entrarNoServico, listarMaquinasServico, listarServicosConcluidos } from './maquinasServicoService.js';
+import { avisoMaquinaEmManutencao } from '../manutencao/manutencaoBemService.js';
+import { getPrismaClient } from '../../database/prismaClient.js';
 
 const ID_TEXTO = Object.freeze({ type: 'string', minLength: 1, maxLength: 64, pattern: '\\S' });
 /** O pasto do serviço: nulo no serviço "Sem áreas". */
@@ -101,7 +103,9 @@ export const registrarMaquinasServicoRoutes = (app) => {
   app.post('/processos-area/maquinas-servico', { onRequest: [app.autenticar], preHandler: [GUARDAS.lancarAtividade.criar], schema: ENTRAR_SCHEMA }, async (request, reply) => {
     exigirAuthContext(request.contexto.auth);
     const { criada, maquina } = await entrarNoServico(request.contexto, comoObjeto(request.body));
-    return reply.status(criada ? 201 : 200).send(maquina);
+    // D-PROD-644: a máquina com manutenção ABERTA entra (não bloqueia), com o aviso na resposta.
+    const aviso = await avisoMaquinaEmManutencao(getPrismaClient(), request.contexto.auth.clienteId, maquina.bem_id);
+    return reply.status(criada ? 201 : 200).send(aviso ? { ...maquina, aviso } : maquina);
   });
 
   app.patch('/processos-area/maquinas-servico/:id', { onRequest: [app.autenticar], preHandler: [GUARDAS.lancarAtividade.editar], schema: ALTERAR_SCHEMA }, async (request) => {

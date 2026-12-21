@@ -28,6 +28,7 @@
 
 import { dec } from '../financeiro/decimalFinanceiro.js';
 import { comoData, diaDe } from './patrimonioComum.js';
+import { bancoTemManutencao } from '../manutencao/manutencaoBanco.js';
 
 export const ORIGEM_LEITURA_ABASTECIMENTO = 'ABASTECIMENTO';
 export const ORIGEM_LEITURA_APONTAMENTO = 'APONTAMENTO';
@@ -125,11 +126,13 @@ const SELECAO_DIARIO = Object.freeze({ id: true, data: true, horimetro_inicial: 
 /**
  * Os registros do diário do bem com a leitura `campo`, do bem com o medidor `medidorTipo` no cadastro.
  * @param {string} clienteId @param {string} bemId @param {string} medidorTipo @param {string} campo
- * @param {{ exceto?: string[], data?: Record<string, Date> }} [opcoes]
+ * @param {{ exceto?: string[], data?: Record<string, Date>, semExcluidos?: boolean }} [opcoes]
  */
-const ondeDiarioComLeitura = (clienteId, bemId, medidorTipo, campo, { exceto = [], data } = {}) => ({
+const ondeDiarioComLeitura = (clienteId, bemId, medidorTipo, campo, { exceto = [], data, semExcluidos = false } = {}) => ({
   cliente_id: clienteId,
   bem_id: bemId,
+  // D-PROD-644: o registro excluído (exclusão lógica) sai da série; antes da migration a coluna não existe.
+  ...(semExcluidos ? { excluido_em: null } : {}),
   [campo]: { not: null },
   maquinaServico: { is: { bem: { is: { medidor_tipo: medidorTipo } } } },
   ...(data ? { data } : {}),
@@ -144,10 +147,11 @@ const ondeDiarioComLeitura = (clienteId, bemId, medidorTipo, campo, { exceto = [
  */
 const pontoDoDiarioNaPonta = async (db, clienteId, bemId, medidorTipo, campos, ordem, opcoes = {}) => {
   if (!db.diarioMaquina) return null;
+  const semExcluidos = await bancoTemManutencao(db);
   const achados = await Promise.all(
     campos.map(async (campo) => {
       const r = await db.diarioMaquina.findFirst({
-        where: ondeDiarioComLeitura(clienteId, bemId, medidorTipo, campo, opcoes),
+        where: ondeDiarioComLeitura(clienteId, bemId, medidorTipo, campo, { ...opcoes, semExcluidos }),
         orderBy: [{ [campo]: ordem }, { data: ordem }, { createdAt: ordem }, { id: ordem }],
         select: SELECAO_DIARIO,
       });

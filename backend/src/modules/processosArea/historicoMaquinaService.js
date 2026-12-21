@@ -9,6 +9,8 @@
  *   combustível (litros, litros por unidade e custo), as manutenções (custo e horas paradas), a depreciação gerencial
  *   do período (prévia linear do cadastro, quando o bem é depreciável) e o custo por unidade do medidor:
  *   (combustível + manutenção + depreciação) ÷ uso.
+ * - D-PROD-644: as manutenções do bem (com peças, mão de obra e terceiro) entram na lista e no resumo; o registro do
+ *   diário excluído (exclusão lógica) não aparece nem conta.
  * - Os valores em R$ vão em campos chamados `custo`/`custo_unitario`: o gancho das rotas de `/processos-area` tira de
  *   quem não tem "ver custos".
  * - Só leitura. O tenant vem da sessão; a fazenda é conferida; bem de outra conta ou fazenda é "não encontrado".
@@ -22,6 +24,8 @@ import { exigirEmpresaDoTenant } from '../gestao/gestaoComum.js';
 import { ehContador, leituraVigente, pisoOperacional, pontoDoCadastro } from '../patrimonio/abastecimentoMedidor.js';
 import { simularDepreciacaoLinear } from '../patrimonio/depreciacaoLinear.js';
 import { comoDiarioPublico } from './diarioMaquinaService.js';
+import { bancoTemManutencao } from '../manutencao/manutencaoBanco.js';
+import { SELECAO_MANUTENCAO, comoManutencaoPublica } from '../manutencao/manutencaoBemService.js';
 import { exigirMaquinasServicoNoBanco } from './maquinasServicoBanco.js';
 import { dataPura } from './servicoComum.js';
 
@@ -120,7 +124,8 @@ export const historicoDaMaquina = async (contexto, bemId, filtros) => {
   if (ate) periodo.lte = new Date(`${ate}T00:00:00.000Z`);
   const noPeriodo = Object.keys(periodo).length ? periodo : undefined;
 
-  const [servicos, diario, linhas, abastecimentos, conclusoes] = await Promise.all([
+  const comManutencao = await bancoTemManutencao(prisma);
+  const [servicos, diario, linhas, abastecimentos, conclusoes, manutencoesBem] = await Promise.all([
     prisma.maquinaServico.findMany({
       where: { cliente_id: cli, empresa_id: empresaId, bem_id: bem.id },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -139,7 +144,7 @@ export const historicoDaMaquina = async (contexto, bemId, filtros) => {
     }),
     prisma.diarioMaquina
       .findMany({
-        where: { cliente_id: cli, empresa_id: empresaId, bem_id: bem.id, ...(noPeriodo ? { data: noPeriodo } : {}) },
+        where: { cliente_id: cli, empresa_id: empresaId, bem_id: bem.id, ...(comManutencao ? { excluido_em: null } : {}), ...(noPeriodo ? { data: noPeriodo } : {}) },
         orderBy: [{ data: 'desc' }, { createdAt: 'desc' }],
         select: {
           id: true,
@@ -178,6 +183,7 @@ export const historicoDaMaquina = async (contexto, bemId, filtros) => {
           createdAt: true,
           updatedAt: true,
           produtos: {
+            ...(comManutencao ? { where: { excluido_em: null } } : {}),
             orderBy: { ordem: /** @type {const} */ ('asc') },
             select: {
               produto_id: true,
@@ -214,6 +220,15 @@ export const historicoDaMaquina = async (contexto, bemId, filtros) => {
       select: { id: true, numero: true, data_operacional: true, quantidade: true, unidade: true, custo_total: true, medidor_leitura: true, produto: { select: { nome_produto: true } } },
     }),
     prisma.servicoConcluido.findMany({ where: { cliente_id: cli, empresa_id: empresaId }, select: { servico_id: true, data: true } }),
+    comManutencao
+      ? prisma.manutencaoBem
+          .findMany({
+            where: { cliente_id: cli, empresa_id: empresaId, bem_id: bem.id, excluido_em: null, ...(noPeriodo ? { data: noPeriodo } : {}) },
+            select: SELECAO_MANUTENCAO,
+            orderBy: [{ data: 'desc' }, { createdAt: 'desc' }],
+          })
+          .then((r) => r.map(comoManutencaoPublica))
+      : Promise.resolve([]),
   ]);
   const concluidoEm = new Map(conclusoes.map((c) => [c.servico_id, dataPura(c.data)]));
 
@@ -243,6 +258,12 @@ export const historicoDaMaquina = async (contexto, bemId, filtros) => {
       custoManutencao = custoManutencao.plus(dec(d.custo) ?? 0);
       horasParada = horasParada.plus(dec(d.horas_parada) ?? 0);
     }
+  }
+  for (const m of manutencoesBem) {
+    if (m.data) datas.push(m.data);
+    manutencoes += 1;
+    custoManutencao = custoManutencao.plus(dec(m.custo_total) ?? 0);
+    horasParada = horasParada.plus(dec(m.horas_parada) ?? 0);
   }
   for (const l of linhas) {
     const d = dataPura(l.apontamento.data);
@@ -317,6 +338,23 @@ export const historicoDaMaquina = async (contexto, bemId, filtros) => {
       uso: texto(l.uso),
       area_feita: texto(l.area_feita),
       custo_unitario: texto(l.custo_unitario),
+    })),
+    // Os valores da manutenção vão só em `custo` (o gancho das rotas tira de quem não vê custo).
+    manutencoes: manutencoesBem.map((m) => ({
+      id: m.id,
+      tipo: m.tipo,
+      descricao: m.descricao,
+      data: m.data,
+      situacao: m.situacao,
+      data_conclusao: m.data_conclusao,
+      leitura: m.leitura,
+      medidor_unidade: m.medidor_unidade,
+      horas_parada: m.horas_parada,
+      oficina_nome: m.oficina_nome,
+      plano_nome: m.plano_nome,
+      servico_id: m.servico_id,
+      itens: m.itens.map((/** @type {Record<string, any>} */ i) => ({ produto_nome: i.produto_nome, quantidade: i.quantidade, unidade: i.unidade, custo: i.custo })),
+      custo: m.custo_total,
     })),
     abastecimentos: abastecimentos.map((a) => ({
       id: a.id,

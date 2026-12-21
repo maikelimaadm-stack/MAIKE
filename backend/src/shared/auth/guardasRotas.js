@@ -345,6 +345,14 @@ export const GUARDAS = Object.freeze({
     baixar: porMapa((request) => chaveMapaDoTipo(request?.body?.tipo)),
   },
   lancarAtividade: { ver: porTela(T.LANCAR_ATIVIDADE, 'visualizar'), criar: porTela(T.LANCAR_ATIVIDADE, 'novo'), editar: porTela(T.LANCAR_ATIVIDADE, 'editar'), excluir: porTela(T.LANCAR_ATIVIDADE, 'excluir') },
+  // D-PROD-644 — manutenção do bem e plano de preventiva: a tela de Bens do Patrimônio OU a de Lançar atividade (a
+  // manutenção também é lançada de dentro de um serviço), com a mesma ação de cada uma.
+  manutencaoBem: {
+    ver: porQualquer([T.PATRIMONIO_BENS, 'visualizar'], [T.LANCAR_ATIVIDADE, 'visualizar']),
+    criar: porQualquer([T.PATRIMONIO_BENS, 'novo'], [T.PATRIMONIO_BENS, 'salvar'], [T.LANCAR_ATIVIDADE, 'novo']),
+    editar: porQualquer([T.PATRIMONIO_BENS, 'editar'], [T.PATRIMONIO_BENS, 'salvar'], [T.LANCAR_ATIVIDADE, 'editar']),
+    excluir: porQualquer([T.PATRIMONIO_BENS, 'excluir'], [T.LANCAR_ATIVIDADE, 'excluir']),
+  },
   // D-PROD-188 — Estações da fazenda: leitura também pela tela (dado por fazenda).
   estacao: { ...cadastro(T.ESTACOES), ver: porTela(T.ESTACOES, 'visualizar') },
   // D-PROD-215 — Cadastro de Culturas: leitura também pela tela (dado por fazenda). Incluir a lista de

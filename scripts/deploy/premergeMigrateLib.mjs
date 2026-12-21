@@ -378,9 +378,17 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // "TarefaAssistente" com RLS, 2 uniques tenant-first (id e chave contra repetição), 1 índice, 2 CHECKs (estado da
   // lista, parâmetros como objeto JSON) e a FK para o Cliente. Nenhuma coluna em tabela antiga, nenhum DML.
   '20270101100000_mak_tarefas': '0653e3831e55931f12d410d67d4d2cfb6e17f34abc8d026c4e8c4c78816d2d44',
+  // D-PROD-644: EXPAND (aplicar só com o GO escrito do proprietário) — manutenção do bem: 3 tabelas novas,
+  // "PlanoManutencaoBem", "ManutencaoBem" e "ManutencaoBemItem", com RLS, uniques e índices tenant-first, CHECKs e FKs
+  // compostas RESTRICT para tabelas antigas; 5 colunas anuláveis sem DEFAULT em tabelas antigas ("DiarioMaquina":
+  // excluido_em, excluido_por_id, excluido_por_nome; "DiarioMaquinaProduto": movimentacao_estorno_id, excluido_em) e 1
+  // índice não único. Nenhum DROP, RENAME, ALTER COLUMN ou DML.
+  '20270103100000_manutencao_bem': 'fd220ea04f3aac1a1e74d51be4829bb86702af8dd4056159ef485d47a6daed65',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
+  // D-PROD-644 (manutenção do bem): RLS/REVOKE das tabelas novas PlanoManutencaoBem, ManutencaoBem e ManutencaoBemItem (mesmo corpo, lista nova).
+  '378341df29ac16585c939ddd50e72341fb2f934931ca10d4d472729ea627dc59',
   // D-PROD-629 (tarefas longas do MAK IA): RLS/REVOKE da tabela nova TarefaAssistente (mesmo corpo, lista nova).
   'ebff89f79412a4d779027469ee1a352325c609826914415c2e0c7018bde750be',
   // D-PROD-623 (conversa do MAK IA no servidor): RLS/REVOKE da tabela nova ConversaAssistente (mesmo corpo, lista nova).
