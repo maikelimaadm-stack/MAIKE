@@ -173,7 +173,7 @@ export const limparBanco = async () => {
   // D-PROD-156: as linhas do rateio por item referenciam o item, o documento,
   // naturezas e centros (RESTRICT): saem antes dos itens.
   await prisma.operacaoFinanceiraItemRateio.deleteMany({});
-  await prisma.operacaoFinanceiraDespesa.deleteMany({}); // D-PROD-651
+  await prisma.operacaoFinanceiraDespesa.deleteMany({}); // D-PROD-652
   await prisma.operacaoFinanceiraItem.deleteMany({});
   await prisma.operacaoFinanceiraRateio.deleteMany({});
   await prisma.operacaoFinanceira.deleteMany({});

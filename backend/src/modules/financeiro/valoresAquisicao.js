@@ -1,5 +1,5 @@
 /**
- * D-PROD-651 (Estoque × Financeiro, etapa 03) — regras PURAS de valor de uma compra, comuns à Central de Lançamentos
+ * D-PROD-652 (Estoque × Financeiro, etapa 03) — regras PURAS de valor de uma compra, comuns à Central de Lançamentos
  * e à entrada manual do Estoque. Sem banco, sem `Number` em dinheiro.
  *
  * Ordem da conta (aprovada pelo proprietário em 21/12/2026):

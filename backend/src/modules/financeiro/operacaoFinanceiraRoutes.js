@@ -26,7 +26,7 @@
  * `{empresa_id, versao, operation_id, motivo}`), `situacao` na lista e
  * `duplicado_de_id` opcional no POST de criação. Schemas fechados.
  *
- * D-PROD-651 (Estoque × Financeiro, etapa 03): `itens[].desconto` e `itens[].acrescimo` (`{tipo: 'VALOR', valor}` ou
+ * D-PROD-652 (Estoque × Financeiro, etapa 03): `itens[].desconto` e `itens[].acrescimo` (`{tipo: 'VALOR', valor}` ou
  * `{tipo: 'PERCENTUAL', percentual}`, sobre o bruto da linha), `desconto_percentual`/`acrescimo_percentual` do
  * documento (sobre a soma dos subtotais das mercadorias; exclusivos com o valor do mesmo ajuste) e `despesas` (até
  * 20: frete, seguro, imposto, descarga, outra; rateio por VALOR ou QUANTIDADE; cobrança NESTE_DOCUMENTO ou
@@ -74,7 +74,7 @@ const RATEIO = {
   properties: { natureza_id: ID, centro_custo_id: ID_NULO, centro_resultado_id: ID_NULO, valor: DINHEIRO_NULO, percentual: PERCENTUAL_NULO },
 };
 /**
- * D-PROD-651: desconto ou acréscimo da linha. VALOR com até 4 casas (as da moeda são conferidas no plano); PERCENTUAL
+ * D-PROD-652: desconto ou acréscimo da linha. VALOR com até 4 casas (as da moeda são conferidas no plano); PERCENTUAL
  * de 0 a 100 com até 6 casas. O campo do outro tipo é ignorado, como o par valor/percentual da linha de rateio.
  */
 const AJUSTE = {
@@ -83,7 +83,7 @@ const AJUSTE = {
   additionalProperties: false,
   properties: { tipo: ENUM(TIPOS_AJUSTE), valor: DINHEIRO_NULO, percentual: PERCENTUAL_NULO },
 };
-/** D-PROD-651: despesa de aquisição (o domínio de cada campo é fechado aqui; a regra da compra, no plano). */
+/** D-PROD-652: despesa de aquisição (o domínio de cada campo é fechado aqui; a regra da compra, no plano). */
 const DESPESA = {
   type: 'object',
   required: ['tipo', 'valor', 'criterio', 'cobranca'],
@@ -135,7 +135,7 @@ const DOC_PROPS = {
   valor_bruto: DINHEIRO_NULO,
   valor_desconto: DINHEIRO_NULO,
   valor_acrescimo: DINHEIRO_NULO,
-  // D-PROD-651: geral em percentual (exclusivo com o valor do mesmo ajuste) e despesas de aquisição.
+  // D-PROD-652: geral em percentual (exclusivo com o valor do mesmo ajuste) e despesas de aquisição.
   desconto_percentual: PERCENTUAL_NULO,
   acrescimo_percentual: PERCENTUAL_NULO,
   despesas: { type: 'array', maxItems: MAX_DESPESAS, items: DESPESA },
@@ -352,7 +352,7 @@ export const recusarCoercaoFinanceira = (corpo) => {
   }
   // D-PROD-156: a coerção também chegaria às linhas do rateio por item.
   if (!Array.isArray(c.itens)) return;
-  // D-PROD-651: e ao desconto/acréscimo da linha.
+  // D-PROD-652: e ao desconto/acréscimo da linha.
   c.itens.forEach((item, indice) => {
     if (!item || typeof item !== 'object' || Array.isArray(item)) return;
     for (const ajuste of ['desconto', 'acrescimo']) {

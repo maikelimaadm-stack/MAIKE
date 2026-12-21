@@ -200,7 +200,7 @@ describe('RI-2 — modelo do formulário no escopo POR_ITEM', () => {
 
   it('base é o LÍQUIDO (desconto e acréscimo rateados como o servidor), não o subtotal', () => {
     const f = formPorItem({ valor_desconto: '100,00' });
-    // D-PROD-651: o desconto 100 do cabeçalho vai todo para a mercadoria → milho 500, frete 400 (serviço fora do rateio)
+    // D-PROD-652: o desconto 100 do cabeçalho vai todo para a mercadoria → milho 500, frete 400 (serviço fora do rateio)
     f.rateios_itens[f.itens[1].chave] = [linha(NAT.nd2, { valor: '200,00' }), linha(NAT.nd3, { valor: '200,00' })];
     const r = calcularResumo(f, CTX);
     expect(r.rateioItens.porItem.map((i) => i.liquido)).toEqual(['500.00', '400.00']);
@@ -367,7 +367,7 @@ const corpoPorItem = (extra = {}) => ({
   empresa_id: 'emp-1', direcao: 'PAGAR', conteudo: 'COM_PRODUTOS', condicao: 'AVISTA', parceiro_id: 'pa1', data_emissao: '2026-11-08',
   data_operacional: '2026-11-08', efeito_fisico_confirmado: true, valor_desconto: '100.00', rateio_escopo: 'POR_ITEM', rateio_modo: 'VALOR', rateios: [],
   itens: [
-    // D-PROD-651: o desconto 100 do cabeçalho vai todo para a mercadoria (600 → 500); o frete (serviço) fica com 400.
+    // D-PROD-652: o desconto 100 do cabeçalho vai todo para a mercadoria (600 → 500); o frete (serviço) fica com 400.
     { tipo_item: 'MERCADORIA', produto_id: 'pr2', local_estoque_id: 'lo1', unidade: 'KG', quantidade: '100', valor_unitario: '6', rateios: [{ natureza_id: 'nd1', valor: '500.00' }] },
     { tipo_item: 'SERVICO', unidade: 'UN', descricao: 'FRETE', quantidade: '1', valor_unitario: '400', rateios: [{ natureza_id: 'nd2', centro_custo_id: 'cc1', valor: '200.00' }, { natureza_id: 'nd1', valor: '200.00' }] },
   ],
@@ -537,7 +537,7 @@ const conferirConsolidado = (obtido, esperado, onde) => {
 };
 
 /**
- * Corpo DOC POR_ITEM do vetor para o backend falso (linhas de 1 × subtotal). D-PROD-651: o desconto/acréscimo do
+ * Corpo DOC POR_ITEM do vetor para o backend falso (linhas de 1 × subtotal). D-PROD-652: o desconto/acréscimo do
  * cabeçalho só vai às mercadorias, então o item MERCADORIA do vetor vai como mercadoria (produto em KG, 1 kg).
  */
 const temMercadoriaNoVetor = (caso) => (caso.itens ?? []).some((it) => it.tipo_item === 'MERCADORIA');

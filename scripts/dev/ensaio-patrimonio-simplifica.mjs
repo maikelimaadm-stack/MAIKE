@@ -261,9 +261,9 @@ export const NOME_MAK_POPS = '20261231100000_mak_pops_vigencia';
 export const NOME_MAK_TAREFAS = '20270101100000_mak_tarefas';
 /** D-PROD-644 (manutenção do bem): EXPAND. */
 export const NOME_MANUTENCAO_BEM = '20270103100000_manutencao_bem';
-/** D-PROD-651 (valores da aquisição no financeiro, com a OperacaoFinanceiraDespesa): EXPAND. */
+/** D-PROD-652 (valores da aquisição no financeiro, com a OperacaoFinanceiraDespesa): EXPAND. */
 export const NOME_FINANCEIRO_VALORES = '20270104100000_financeiro_valores_aquisicao';
-/** D-PROD-651 (ajustes da entrada do estoque; só colunas): EXPAND. */
+/** D-PROD-652 (ajustes da entrada do estoque; só colunas): EXPAND. */
 export const NOME_ESTOQUE_ENTRADA_AJUSTES = '20270104110000_estoque_entrada_ajustes';
 export const MIGRATIONS_DEPOIS_DO_CONTRACT = Object.freeze(['20261113700000_apontamento_atividade', '20261113800000_apontamento_atividade_item', NOME_ATIVIDADE_CABECALHO, NOME_ATIVIDADE_LINHAS, NOME_FORMULACOES, NOME_LEITURA, NOME_FAIXA, NOME_ATIVIDADE_MAO_OBRA, NOME_MAO_OBRA_PARCEIRO, NOME_FUNCIONARIO_TIPO, NOME_BASE, NOME_ABASTECIMENTO_ATIVIDADE, NOME_CULTURAS, NOME_AREA_CULTURA, NOME_ABASTECIMENTO_FK_APONTAMENTO, NOME_MEDICAO_FORRAGEM, NOME_DIAS_DESCANSO, NOME_ATIVIDADE_AREAS, NOME_ESTOQUE_ENTRADAS, NOME_ESTOQUE_ENTRADAS_MOTIVOS, NOME_ESTOQUE_SAIDAS, NOME_APONTAMENTO_DATA_TERMINO, NOME_ESTOQUE_AJUSTES, NOME_CAMPOS_POR_TIPO, NOME_REFORMA, NOME_PRODUTO_IMPLEMENTO, NOME_INSUMO_JATO, NOME_UNIDADES_CONVERSAO, NOME_BEM_PRODUTO, NOME_UNIDADE_CONVERTIDA, NOME_SINC_INDICES, NOME_DM, NOME_EUC, NOME_REMOVER_ATIVIDADES, NOME_TAREFAS_PADRAO_CAMPO, NOME_ENTRADA_ANIMAIS_LINHAS, NOME_REBANHO_MODELO_PASTO_CATEGORIA, NOME_REBANHO_CADANIMAIS, NOME_REBANHO_CADANIMAIS_CABECALHO, NOME_REBANHO_CADANIMAIS_RENOMES, NOME_LEITURA_COCHO_SOBRA, NOME_POSICAO_FATOR_CONSUMO, NOME_TIPO_ATIVIDADE_CADASTRO, NOME_LEITURA_COCHO_ACESSO, NOME_UA_FORRAGEM, NOME_MODELO_PROCESSO_CADASTRO, NOME_PROCESSO_AREA, NOME_APONTAMENTO_ETAPA, NOME_ATIVIDADES_PRODUTOS, NOME_ATIVIDADES_MAQUINA_MAO_DE_OBRA, NOME_CULTURA_SITUACAO, NOME_EXCLUIR_CONTA, NOME_DONO_ORGANIZACAO, NOME_REGISTRO_GLOBAL, NOME_ATIVIDADES_AVULSA, NOME_ESTOQUE_CUSTO_CASAS, NOME_ATIVIDADES_SEM_AREAS, NOME_ESTOQUE_LINHAS_REPETIDAS, NOME_ESTOQUE_ENTRADA_DESPESAS, NOME_LOTE_OPERACIONAL, NOME_ESTOQUE_REPOSICAO, NOME_MAK_AUTOMACOES, NOME_MAK_CONHECIMENTO, NOME_MAQUINAS_SERVICO, NOME_MAK_CONVERSA, NOME_MAK_POPS, NOME_MAK_TAREFAS, NOME_MANUTENCAO_BEM, NOME_FINANCEIRO_VALORES, NOME_ESTOQUE_ENTRADA_AJUSTES]);
 /** As 3 tabelas das linhas de produto e de máquina (D-PROD-202) e as 4 da mão de obra e do serviço (D-PROD-207). */
@@ -396,7 +396,7 @@ linhas AS (
      AND NOT (t.t = 'MovimentacaoEstoque' AND a.attname::text IN ('valor_unitario', 'custo_medio_antes', 'custo_medio_depois'))
      -- D-PROD-575 (posterior, sobe no GREEN): a preferência visual do rebanho da fazenda (anulável, sem DEFAULT, sem FK nem índice).
      AND NOT (t.t = 'Empresa' AND a.attname::text = 'visualizacao_rebanho')
-     -- D-PROD-651 (posterior, sobe no GREEN): os valores da aquisição no documento financeiro e na linha (anuláveis, sem
+     -- D-PROD-652 (posterior, sobe no GREEN): os valores da aquisição no documento financeiro e na linha (anuláveis, sem
      -- DEFAULT, sem FK, índice nem CHECK).
      AND NOT (t.t = 'OperacaoFinanceira' AND a.attname::text IN ('desconto_tipo', 'desconto_percentual', 'acrescimo_tipo',
        'acrescimo_percentual', 'valor_desconto_geral', 'valor_acrescimo_geral', 'valor_despesas_documento', 'valor_despesas_externas'))
@@ -539,7 +539,7 @@ export const historico = async (db) =>
 export const COLUNAS_POSTERIORES_NO_RETRATO = Object.freeze({
   Produto: Object.freeze(['carencia_dias', 'quantidade_padrao', 'quantidade_padrao_unidade']),
   MovimentacaoEstoque: Object.freeze(['unidade_lancamento', 'quantidade_lancamento', 'fator_lancamento']),
-  // D-PROD-651: os valores da aquisição no documento financeiro e na linha (EXPAND posterior), também.
+  // D-PROD-652: os valores da aquisição no documento financeiro e na linha (EXPAND posterior), também.
   OperacaoFinanceira: Object.freeze(['desconto_tipo', 'desconto_percentual', 'acrescimo_tipo', 'acrescimo_percentual', 'valor_desconto_geral', 'valor_acrescimo_geral', 'valor_despesas_documento', 'valor_despesas_externas']),
   OperacaoFinanceiraItem: Object.freeze(['desconto_tipo', 'desconto_informado', 'valor_desconto_item', 'acrescimo_tipo', 'acrescimo_informado', 'valor_acrescimo_item', 'valor_despesas_documento', 'valor_despesas_externas']),
 });

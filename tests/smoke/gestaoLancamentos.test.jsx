@@ -950,9 +950,9 @@ describe('LANC-6 — botões seguem a ação exata da permissão', () => {
 });
 
 describe('LANC-R4 — custo de aquisição líquido (desconto e acréscimo rateados por item)', () => {
-  // 8.000,00 (3.200 kg) + frete 1.000,00; desconto 500,00 e acréscimo 90,00 → D-PROD-651: o cabeçalho vai só para a
+  // 8.000,00 (3.200 kg) + frete 1.000,00; desconto 500,00 e acréscimo 90,00 → D-PROD-652: o cabeçalho vai só para a
   // mercadoria (o frete é serviço e fica com 1.000,00): líquido 7.590,00 + 1.000,00 = 8.590,00; custo 7.590,00 / 3.200
-  // = 2,371875/kg exato com 8 casas. Antes da D-PROD-651 o rateio ia às duas linhas (444,44 + 55,56 e 80,00 + 10,00).
+  // = 2,371875/kg exato com 8 casas. Antes da D-PROD-652 o rateio ia às duas linhas (444,44 + 55,56 e 80,00 + 10,00).
   const compraComFrete = (extra = {}) =>
     corpoBase({
       conteudo: 'COM_PRODUTOS',

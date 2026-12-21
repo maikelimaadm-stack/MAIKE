@@ -90,7 +90,7 @@ const corpoPorItemComDesconto = () =>
     rateio_escopo: 'POR_ITEM',
     rateios: [],
     itens: [
-      // D-PROD-651: o desconto 100 do cabeçalho vai todo para a mercadoria (600 → 500); o frete (serviço) fica com 400.
+      // D-PROD-652: o desconto 100 do cabeçalho vai todo para a mercadoria (600 → 500); o frete (serviço) fica com 400.
       { ...corpoGeral().itens[0], rateios: [{ natureza_id: 'nd1', valor: '500.00' }] },
       { ...corpoGeral().itens[1], rateios: [{ natureza_id: 'nd2', centro_custo_id: 'cc1', valor: '200.00' }, { natureza_id: 'nd1', valor: '200.00' }] },
     ],

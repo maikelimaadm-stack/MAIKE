@@ -284,12 +284,12 @@ export const COLUNAS_EXIGIDAS = Object.freeze([
   ['PlanoManutencaoBem', 'intervalo_medidor'],
   ['DiarioMaquina', 'excluido_em'],
   ['DiarioMaquinaProduto', 'movimentacao_estorno_id'],
-  // D-PROD-651 (desconto e acréscimo na entrada do Estoque): sem a migration `20270104110000_estoque_entrada_ajustes`, toda
+  // D-PROD-652 (desconto e acréscimo na entrada do Estoque): sem a migration `20270104110000_estoque_entrada_ajustes`, toda
   // leitura e gravação da entrada (e da linha) responde 500 (o Prisma lê as colunas novas). A migration vai à produção
   // ANTES do merge.
   ['EntradaEstoqueItem', 'valor_desconto'],
   ['EntradaEstoque', 'valor_desconto_geral'],
-  // D-PROD-651 (valores da compra na Central): o lançamento financeiro lê e grava as despesas de aquisição e os ajustes
+  // D-PROD-652 (valores da compra na Central): o lançamento financeiro lê e grava as despesas de aquisição e os ajustes
   // da linha; sem a migration `20270104100000_financeiro_valores_aquisicao`, a Central de Lançamentos responde 500. A
   // migration vai à produção ANTES do merge.
   ['OperacaoFinanceiraDespesa', 'cobranca'],

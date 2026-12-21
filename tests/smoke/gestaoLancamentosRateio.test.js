@@ -9,7 +9,7 @@
  *     detalhe), que os testes RTL e o roteiro visual usam.
  * Os dois têm de dar exatamente o resultado do vetor (comparação por valor).
  *
- * D-PROD-651 (etapa 03): o geral é rateado só entre as mercadorias; os vetores trazem, opcionais, ajustes da linha,
+ * D-PROD-652 (etapa 03): o geral é rateado só entre as mercadorias; os vetores trazem, opcionais, ajustes da linha,
  * geral em percentual e despesas de aquisição, e os campos novos do item (conferidos quando o vetor os traz).
  */
 import { describe, it, expect } from 'vitest';
@@ -21,7 +21,7 @@ import { comparar, multiplicarArredondar, somar, subtrair } from '../../src/lib/
 const MODULO_PURO = '../../src/lib/rateioCabecalho.js';
 
 const CAMPOS = ['valor_total', 'valor_desconto_rateado', 'valor_acrescimo_rateado', 'valor_liquido', 'quantidade_estoque', 'custo_kg', 'residuo_custo'];
-/** D-PROD-651: campos novos do item, conferidos só quando o vetor os traz. */
+/** D-PROD-652: campos novos do item, conferidos só quando o vetor os traz. */
 const CAMPOS_NOVOS = ['valor_desconto_item', 'valor_acrescimo_item', 'valor_despesas_documento', 'valor_despesas_externas', 'custo_total'];
 
 /** Igualdade POR VALOR (a escala do texto pode variar); null só bate com null. */
@@ -62,7 +62,7 @@ const montarCaso = (caso) => {
       produto = `pv-saco-${k}`;
       estado.produtosExtras.push({ id: produto, numero: String(90 + k), nome: `SACO ${it.peso_por_saco_kg} KG`, unidade_principal_estoque: 'SACO', peso_por_saco_kg: it.peso_por_saco_kg, estoque_atual: '0.0000' });
     }
-    // D-PROD-651: produto em litros para o vetor com L (rateio por quantidade entre unidades diferentes).
+    // D-PROD-652: produto em litros para o vetor com L (rateio por quantidade entre unidades diferentes).
     if (it.unidade === 'L') {
       produto = `pv-litro-${k}`;
       estado.produtosExtras.push({ id: produto, numero: String(80 + k), nome: 'OLEO', unidade_principal_estoque: 'L', peso_por_saco_kg: null, estoque_atual: '0.0000' });
@@ -73,7 +73,7 @@ const montarCaso = (caso) => {
     };
   });
   const bruto = somar(caso.itens.map((it) => subtotalDe(it, casas)), casas);
-  // D-PROD-651: com ajustes da linha, geral em % ou despesas, o total vem do vetor.
+  // D-PROD-652: com ajustes da linha, geral em % ou despesas, o total vem do vetor.
   const total = caso.esperado.valor_total ?? somar([subtrair(bruto, caso.valor_desconto, casas), caso.valor_acrescimo], casas);
   const corpo = {
     empresa_id: 'emp-1',
@@ -141,7 +141,7 @@ describe('VET-1 — vetores compartilhados: função pura da tela (BigInt)', () 
       expect(mesmoValor(r.residuo_total, caso.esperado.residuo_total), `residuo_total = ${r.residuo_total}`).toBe(true);
       // Σ líquido = total do documento, exato na escala da moeda.
       expect(comparar(somar(r.itens.map((i) => i.valor_liquido), casas), caso.esperado.valor_total)).toBe(0);
-      // D-PROD-651: o resumo dos valores (o mesmo do servidor).
+      // D-PROD-652: o resumo dos valores (o mesmo do servidor).
       if (caso.esperado.resumo_valores) expect(r.resumo).toEqual(caso.esperado.resumo_valores);
     });
   }

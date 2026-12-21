@@ -16108,19 +16108,31 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit.
 - **Testes:** smoke `configuracoesD650` (novo); `menuDaContaD649`, `scope`, `vercelSpaRoutes` (36 páginas; `vercel.json` sincronizado) e `menuLateralContaD564` com a linha nova.
 
-## D-PROD-651 — Estoque × Financeiro, etapa 03: desconto, acréscimo e despesas de aquisição com a mesma conta nas duas portas
+## D-PROD-651 — Contratos de aparência no <html> e barra do navegador seguindo o tema (Sistema, etapa 4)
+
+**Data:** 2026-12-21 · **Tipo:** configuração (cliente), sem migração e sem CSS · **Base:** D-PROD-462, D-PROD-650
+
+- **Contexto:** a frente visual vai trabalhar densidade, contraste e tamanho do texto; a parte funcional precisa dizer o estado sem escrever estilo. A barra do navegador e do Android ficava sempre verde (`theme-color` fixo). Relatório: [`MAIKE-SISTEMA-04-PREFERENCIAS-D651-REPORT.md`](./MAIKE-SISTEMA-04-PREFERENCIAS-D651-REPORT.md).
+- **Decisão:** (1) `src/lib/preferencias/contratos.js` põe no `<html>`, no padrão do `data-tema`: `data-densidade-app` (compacta/padrao/confortavel), `data-tamanho-texto` (pequeno/padrao/grande), `data-contraste` (padrao/alto; "sistema" segue `prefers-contrast: more`), `data-movimento` (normal/reduzido; "sistema" segue `prefers-reduced-motion`) e `data-conexao` (online/offline); as escolhas ficam no aparelho em `mk-aparencia` (só valores conhecidos) e acompanham o aparelho e as outras abas; (2) ligado na abertura (`main.jsx`, logo depois do tema); (3) a `meta theme-color` passa a usar o fundo do tema aplicado (`--ds-bg`); sem o token resolvido, a cor fica como estava.
+- **Sem controle novo:** não há tela para escolher densidade, contraste ou tamanho até o Design System ter os valores visuais desses atributos; até lá valem os padrões. Nenhuma regra de CSS foi escrita. `data-densidade` dos formulários continua como está.
+- **Fora:** tema por pessoa no mesmo aparelho (decisão aberta do proprietário); barra de status nativa do iPhone e do Android (precisa de build).
+- **R16:** nenhuma peça nova; sem build do iOS.
+- **Reversão:** reverter o commit.
+- **Testes:** smoke `contratosAparenciaD651` (novo, 6); `temaDesignSystemD462` sem mudança.
+
+## D-PROD-652 — Estoque × Financeiro, etapa 03: desconto, acréscimo e despesas de aquisição com a mesma conta nas duas portas
 
 **Data:** 2026-12-21 · **Tipo:** configuração (servidor e cálculo do cliente), com 2 migrations EXPAND e sem visual novo · **Base:** D-PROD-645, D-PROD-552, D-PROD-567
 
-**Numeração:** nasceu D-PROD-646; a `main` deu da D-PROD-646 à D-PROD-650 a outras PRs (#751, #753 a #756) e passou a indicar `Próxima decisão: D-PROD-651`, que é esta. O marcador passa a D-PROD-652. O número não está nos `migration.sql`, então os checksums não mudam.
+**Numeração:** nasceu D-PROD-646; a `main` deu da D-PROD-646 à D-PROD-651 a outras PRs (#751, #753 a #757) e passou a indicar `Próxima decisão: D-PROD-652`, que é esta. O marcador passa a D-PROD-653. O número não está nos `migration.sql`, então os checksums não mudam.
 
-- **Contexto:** etapa 03 do plano da auditoria MAIKE-ESTOQUE-FINANCEIRO-01. Relatório: [`ESTOQUE-FINANCEIRO-03-D651-REPORT.md`](./ESTOQUE-FINANCEIRO-03-D651-REPORT.md).
+- **Contexto:** etapa 03 do plano da auditoria MAIKE-ESTOQUE-FINANCEIRO-01. Relatório: [`ESTOQUE-FINANCEIRO-03-D652-REPORT.md`](./ESTOQUE-FINANCEIRO-03-D652-REPORT.md).
 - **Decisão:** (1) cada item aceita desconto e acréscimo em valor ou em percentual, no Financeiro e na entrada do Estoque; (2) o documento aceita desconto e acréscimo gerais em valor ou percentual, rateados só entre as mercadorias (serviços e despesas ficam fora); (3) o Financeiro passa a ter despesas de aquisição (frete, seguro, outras), cobradas no próprio documento ou fora dele (outro fornecedor), rateadas por valor ou por quantidade e somadas ao custo; (4) a mesma função pura calcula no servidor e na prévia da tela, com os vetores compartilhados; (5) resumo de valores padronizado na resposta.
 - **Escolhas desta etapa:** nada de CHECK nem NOT NULL em tabela antiga (só colunas anuláveis; o servidor valida); ajuste em entrada de implantação é recusado (400); edição por substituição sem os gerais enviados fica sem gerais; despesa cobrada fora do documento muda o custo e a retificação vira substituição.
-- **Migrations (EXPAND, não aplicadas):** `20270104100000_financeiro_valores_aquisicao` (16 colunas anuláveis e a tabela `OperacaoFinanceiraDespesa`, com RLS) e `20270104110000_estoque_entrada_ajustes` (6 colunas anuláveis em `EntradaEstoque` e 6 em `EntradaEstoqueItem`). Aplicar em produção só com o GO escrito do proprietário, antes do merge: sem elas a leitura das entradas falha.
+- **Migrations (EXPAND, aplicadas em produção em 2026-12-21 com o GO do proprietário, antes do merge; 121/0, 132 tabelas):** `20270104100000_financeiro_valores_aquisicao` (16 colunas anuláveis e a tabela `OperacaoFinanceiraDespesa`, com RLS) e `20270104110000_estoque_entrada_ajustes` (6 colunas anuláveis em `EntradaEstoque` e 6 em `EntradaEstoqueItem`). Aplicar em produção só com o GO escrito do proprietário, antes do merge: sem elas a leitura das entradas falha.
 - **Fica para a PR visual (etapa 04):** os campos na tela. Até lá, editar pela tela um documento gravado com os campos novos perderia os ajustes (o modelo da tela lê `valor_desconto` como total).
 - **R16:** sem tela nova; vale para web, Android e iPhone (próximo build).
 - **Reversão:** reverter o merge; as colunas novas e a tabela ficam vazias e são ignoradas pelo código antigo.
 - **Testes:** `financeiroValoresAquisicao`, `estoqueEntradaAjustes`, `gestaoP3*`, smoke completo (7192), deploy (`premerge-migrate` 338, preflight, migrations), testes de lista de migrations, `typecheck:backend`.
 
-<!-- Próxima decisão: D-PROD-652 -->
+<!-- Próxima decisão: D-PROD-653 -->

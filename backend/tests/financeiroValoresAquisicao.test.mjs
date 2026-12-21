@@ -1,5 +1,5 @@
 /**
- * D-PROD-651 (Estoque × Financeiro, etapa 03) — valores da compra na Central de Lançamentos.
+ * D-PROD-652 (Estoque × Financeiro, etapa 03) — valores da compra na Central de Lançamentos.
  * PostgreSQL real, HTTP autenticado, prova pelas linhas gravadas (documento, itens, despesas, lote, movimento, títulos).
  *
  *  V1. cenários do proprietário pela API: rascunho → prévia → confirmação → lote, movimento, títulos e resumo:
@@ -172,7 +172,7 @@ describe('V2 — geral só entre as mercadorias', () => {
     assert.equal((await efeitos(c))[0].mov_valor, '90.0000');
   });
 
-  test('desconto geral em valor também fica só nas mercadorias (D-PROD-651 muda o documento com serviço)', async () => {
+  test('desconto geral em valor também fica só nas mercadorias (D-PROD-652 muda o documento com serviço)', async () => {
     const s = await montarTenant(app);
     const e = s.e1;
     const p1 = await novoProduto(s, e);

@@ -1,4 +1,4 @@
-/** D-PROD-651 — prévia pura do desconto e do acréscimo da entrada do Estoque (a mesma conta do servidor). */
+/** D-PROD-652 — prévia pura do desconto e do acréscimo da entrada do Estoque (a mesma conta do servidor). */
 import { describe, it, expect } from 'vitest';
 import { ratearDespesasPrevia } from '@/lib/estoqueDespesasRegras.js';
 import {
@@ -8,7 +8,7 @@ import {
 const PCT = (percentual) => ({ tipo: 'PERCENTUAL', percentual });
 const VAL = (valor) => ({ tipo: 'VALOR', valor });
 
-describe('D-PROD-651 — ajustes da entrada (prévia)', () => {
+describe('D-PROD-652 — ajustes da entrada (prévia)', () => {
   it('100 × 20 com 10% de desconto na linha: líquido 1.800 e custo 18', () => {
     const p = previaCustosEntrada({ linhas: [{ valor_total: '2000', quantidade_estoque: '100', desconto: PCT('10') }] });
     expect(p.itens[0]).toMatchObject({ valor_desconto: '200.0000', liquido: '1800.0000', custo_total: '1800.0000', custo_kg: '18.00000000', ajustada: true });
