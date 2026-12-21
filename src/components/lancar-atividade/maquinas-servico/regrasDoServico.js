@@ -6,6 +6,7 @@
 
 import { parseDecimalPtBR } from "@/domain/numeroPtBR";
 import { diaBr, numeroBr, textosDoMedidor } from "@/components/lancar-atividade/regrasDaTela";
+import { motivoSemMarca, tipoDoRegistroDaMaquina } from "@/domain/atividades/tipoDoRegistroDaMaquina";
 
 /** Número de um texto pt-BR ("2,5") ou de um número; sem número, `null`. @param {unknown} valor @returns {number|null} */
 export const numeroDe = (valor) => {
@@ -19,8 +20,12 @@ export const litrosBr = (litros) => (litros === null ? "—" : `${numeroBr(Math.
 /** A ordem dos registros: a data de criação (ou do dia) e o id. @param {any} registro */
 export const ordemDoRegistro = (registro) => `${String(registro?.created_date || registro?.data || "")}|${String(registro?.id || "")}`;
 
-/** O tipo do registro do diário ("dia" quando não vem). @param {any} registro */
-export const tipoDoRegistro = (registro) => String(registro?.tipo || "dia");
+/**
+ * O tipo do registro do diário para as telas ("dia" quando não vem). O `insumos` do servidor vira o subtipo pelos
+ * campos (calda, carga, sobra, uso_sobra, transferencia, descarte, perda).
+ * @param {any} registro
+ */
+export const tipoDoRegistro = (registro) => tipoDoRegistroDaMaquina(registro);
 
 /** A área feita no dia (ha); sem área, 0. @param {any} registro */
 export const areaFeita = (registro) => {
@@ -154,7 +159,7 @@ export const saldoDoTanque = (implementoId, registros, escala) => {
   let origem = null;
   const emOrdem = [...(registros || [])].sort((a, b) => (ordemDoRegistro(a) < ordemDoRegistro(b) ? -1 : 1));
   for (const r of emOrdem) {
-    const tipo = String(r.tipo || "dia");
+    const tipo = tipoDoRegistro(r);
     const desteImplemento = String(r.implemento_bem_id || "") === String(implementoId);
     const litros = numeroDe(r.litros) || 0;
     if (tipo === "sobra" && desteImplemento) {
@@ -201,9 +206,12 @@ export const resumoDoRegistro = (registro, op) => {
     case "descarte":
       return { extra: `Descartou ${litros} de calda`, valor: "Descarte" };
     case "perda":
-      return { extra: `Perda de ${litros}: ${String(registro.motivo || "").toLowerCase()}`, valor: "Perda" };
-    case "abastecimento":
-      return { extra: `Abasteceu ${litros}${registro.produto_nome ? ` de ${String(registro.produto_nome).toLowerCase()}` : ""}`, valor: litros };
+      return { extra: `Perda de ${litros}: ${motivoSemMarca(registro.motivo).toLowerCase()}`, valor: "Perda" };
+    case "abastecimento": {
+      // O servidor devolve o combustível na linha de `produtos` (o `produto_nome` solto é o do formato antigo).
+      const combustivel = registro.produto_nome || produtos[0]?.produto_nome;
+      return { extra: `Abasteceu ${litros}${combustivel ? ` de ${String(combustivel).toLowerCase()}` : ""}`, valor: litros };
+    }
     case "manutencao":
       return { extra: `Manutenção ${String(registro.tipo_manutencao || "").toLowerCase()}: ${String(registro.descricao || "").toLowerCase()}`, valor: "Manut." };
     default:
@@ -217,7 +225,7 @@ export const resumoDoRegistro = (registro, op) => {
  * @returns {Array<[string, string]>}
  */
 export const linhasDoRegistroDeInsumo = (registro, op, produtos) => {
-  const tipo = String(registro.tipo || "");
+  const tipo = tipoDoRegistro(registro);
   const nomeDoProduto = (/** @type {unknown} */ id) => (produtos || []).find((p) => String(p.id) === String(id))?.nome || "Produto";
   /** @type {Array<[string, string]>} */
   const base = [
@@ -239,7 +247,7 @@ export const linhasDoRegistroDeInsumo = (registro, op, produtos) => {
     return [
       ...base,
       ["Litros", litrosBr(numeroDe(registro.litros))],
-      ["Combustível", String(registro.produto_nome || nomeDoProduto(registro.produto_id)).toUpperCase()],
+      ["Combustível", String(registro.produto_nome || registro.produtos?.[0]?.produto_nome || nomeDoProduto(registro.produto_id || registro.produtos?.[0]?.produto_id)).toUpperCase()],
       ["Leitura", leitura !== null ? numeroBr(leitura) : "—"],
     ];
   }
@@ -255,7 +263,7 @@ export const linhasDoRegistroDeInsumo = (registro, op, produtos) => {
     ];
   }
   const resumo = resumoDoRegistro(registro, op);
-  return [...base, ["O que foi", resumo?.extra || "—"], ...(registro.motivo ? /** @type {Array<[string, string]>} */ ([["Motivo", String(registro.motivo)]]) : [])];
+  return [...base, ["O que foi", resumo?.extra || "—"], ...(registro.motivo ? /** @type {Array<[string, string]>} */ ([["Motivo", motivoSemMarca(registro.motivo)]]) : [])];
 };
 
 /** O título da tela do registro, pelo tipo. */
@@ -271,6 +279,7 @@ export const TITULO_DO_REGISTRO = Object.freeze({
   perda: "Perda de calda",
   abastecimento: "Abastecimento",
   manutencao: "Manutenção",
+  insumos: "Insumos",
 });
 
 /** O aviso de sucesso de cada registro do diário, pelo tipo (o dia: "Dia da máquina gravado."). */

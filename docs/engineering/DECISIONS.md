@@ -16071,15 +16071,30 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit (nada gravado em produção).
 - **Testes:** smoke `contextoSeguroD647` (novo, 11); backend `senhaUsuariosD534` (DN-02b novo).
 
-## D-PROD-648 — Menu da conta descrito uma vez só e versão também no site (Sistema, etapa 2)
+## D-PROD-648 — Visual das atividades: histórico da máquina, manutenção com peças, preventiva, correção do diário e aba Atividades do mapa
+
+**Data:** 2026-12-21 · **Numeração:** a D-PROD-647 é a da PR #754. · **Tipo:** visual (telas), sem migração e sem servidor · **Base:** D-PROD-643, D-PROD-644, D-PROD-646
+
+- **Histórico da máquina:** período no menu suspenso; uso na unidade do cadastro (h, km, ciclos), combustível, manutenção, paradas; custos só quando o servidor manda (permissão de ver custo); serviços (incluindo os que a máquina saiu), diário, abastecimentos, manutenções e lançamentos. Entradas: máquina do serviço e Patrimônio › Bens (menu "⋯", só máquina, veículo ou implemento).
+- **Manutenção do bem com peças:** lista, lançar, corrigir (manda só o que mudou), concluir e excluir com confirmação; peças com depósito só com o produto e unidade em lista; plano só na preventiva. A tela antiga de manutenção do diário sem peças saiu; os registros antigos seguem no diário.
+- **Plano de preventiva:** Vencido, Próximo, Em dia, por medidor e/ou dias; bem sem medidor só por dias.
+- **Correção e exclusão do diário sem estorno:** "Corrigir" e "Excluir o registro" no dia lançado, com a confirmação do salto do medidor.
+- **Aba Atividades do mapa:** grupo "Filtros de atividades", cartão de resumo igual ao das outras abas, "Atividades da fazenda", legenda "Mais de 90 dias ou sem registro", "+" da aba só com "Lançar atividade" e a régua na pilha da direita no celular (só nesta aba até a V1 das outras).
+- **R16:** só peças existentes e as pontes de `src/lib/nativo/*` (menu suspenso, lista de escolha, chave, data, diálogo); sem peça nova do iPhone. Aparece no site e no Android sem build; no iPhone, com build novo.
+- **Insumos da máquina (correção da revisão):** calda, carga, sobra, uso da sobra, transferência, descarte e perda gravam no tipo `insumos` do servidor (antes a tela mandava o nome da ação e o servidor recusava); a tela deduz qual é pelos campos (`src/domain/atividades/tipoDoRegistroDaMaquina.js`). Descarte e perda gravam os mesmos campos, então o descarte grava o motivo com "DESCARTE: " na frente (as telas mostram sem a marca); sem migração. A correção de abastecimento não oferece mais a quantidade do combustível (o servidor só aceita produtos em insumos).
+- Relatórios: `docs/engineering/MAQUINA-HISTORICO-MANUTENCAO-VISUAL-REPORT.md` e `docs/engineering/MAPA-ATIVIDADES-VISUAL-D648-REPORT.md`.
+
+## D-PROD-649 — Menu da conta descrito uma vez só e versão também no site (Sistema, etapa 2)
 
 **Data:** 2026-12-21 · **Tipo:** configuração (cliente), sem migração e sem CSS · **Base:** D-PROD-495, D-PROD-529, D-PROD-564, D-PROD-647
 
-- **Contexto:** a auditoria de organização do sistema achou o menu da conta escrito duas vezes no `Layout` (a folha do celular e o menu do avatar no computador), já com diferenças, e a versão aparecendo só no app. Relatório: [`MAIKE-SISTEMA-02-MENU-CONTA-D648-REPORT.md`](./MAIKE-SISTEMA-02-MENU-CONTA-D648-REPORT.md).
+**Numeração:** a D-PROD-648 é a da PR #753, já na `main`; esta fica com a 649.
+
+- **Contexto:** a auditoria de organização do sistema achou o menu da conta escrito duas vezes no `Layout` (a folha do celular e o menu do avatar no computador), já com diferenças, e a versão aparecendo só no app. Relatório: [`MAIKE-SISTEMA-02-MENU-CONTA-D649-REPORT.md`](./MAIKE-SISTEMA-02-MENU-CONTA-D649-REPORT.md).
 - **Decisão:** (1) `src/lib/conta/menuDaConta.js` descreve o menu uma vez (perfil → empresa → Sistema → Ajuda → Sair) e diz o que cada escolha faz (`acaoDaEscolha`); a folha do celular e do iPhone usa o descritor como antes, e o computador o desenha com `MenuDaContaSuspenso` (mesmas peças, classes e `data-testid` de antes; ícones da biblioteca única, R17). (2) No site, o rodapé do menu mostra a versão publicada (o commit, de `/app-versao.json`); no app continua "Versão APK · pacote". (3) Código morto retirado: `usePublishMenuDaTela`, `usePublishBuscaDaTela` e `getEmpresaSelecionada`.
 - **Sem mudança de lugar:** a troca de empresa continua também no menu da conta até o proprietário decidir o lugar único do seletor (decisão aberta no relatório da auditoria).
 - **R16:** nenhuma peça nova; o iPhone segue com a folha da página e o pop-up do sistema nos suspensos. Sem build do iOS.
 - **Reversão:** reverter o commit.
-- **Testes:** smoke `menuDaContaD648` (novo, 8); `janelasDoCelularD495`, `menuNavFreeze`, `minhaContaExcluirD512`, `paginaPublicaNavegadorD537` e `temaDesignSystemD462` (as travas de código passam a ler o descritor e o menu do computador); `menuLateralContaD564` e `contaDoCelularD495` sem mudança.
+- **Testes:** smoke `menuDaContaD649` (novo, 8); `janelasDoCelularD495`, `menuNavFreeze`, `minhaContaExcluirD512`, `paginaPublicaNavegadorD537` e `temaDesignSystemD462` (as travas de código passam a ler o descritor e o menu do computador); `menuLateralContaD564` e `contaDoCelularD495` sem mudança.
 
-<!-- Próxima decisão: D-PROD-649 -->
+<!-- Próxima decisão: D-PROD-650 -->

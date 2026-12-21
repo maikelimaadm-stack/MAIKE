@@ -300,7 +300,7 @@ describe("Minha conta (D-PROD-512)", () => {
   it("o menu do usuário do Layout leva a Minha conta, sem depender de permissão", () => {
     const layout = readFileSync("src/Layout.jsx", "utf8");
     expect(layout).toContain('createPageUrl("MinhaConta")');
-    // D-PROD-648: os itens moram no descritor único do menu da conta.
+    // D-PROD-649: os itens moram no descritor único do menu da conta.
     expect(readFileSync("src/lib/conta/menuDaConta.js", "utf8")).toContain('id: "minha-conta"');
     expect(layout).toContain('escolha.tipo === "minha-conta"');
   });

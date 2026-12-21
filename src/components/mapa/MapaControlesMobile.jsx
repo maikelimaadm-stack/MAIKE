@@ -186,12 +186,15 @@ export default function MapaControlesMobile({
  * centralizar o mapa em mim: ligar não tira o mapa do lugar.
  * D-PROD-602: no celular a pilha começa pelo olho (Visualização, `onVisualizacao`), na altura da faixa do filtro; o
  * olho aparece mesmo sem a permissão da localização (`mostrarLocalizacao` falso: só ele).
- * @param {{ ligada?: boolean, onAlternar?: () => void, onCentralizar?: () => void, mostrarLocalizacao?: boolean, onVisualizacao?: (() => void) | null, visualizacaoAberta?: boolean }} p
+ * D-PROD-646 (visual): com `onMedir`, a régua entra na pilha como ferramenta geral, logo abaixo do olho (a aba
+ * Atividades no celular, onde o "+" ficou só com a ação da aba).
+ * @param {{ ligada?: boolean, onAlternar?: () => void, onCentralizar?: () => void, mostrarLocalizacao?: boolean, onVisualizacao?: (() => void) | null, visualizacaoAberta?: boolean, onMedir?: (() => void) | null }} p
  */
-export function MapaBotoesLocalizacao({ ligada = false, onAlternar, onCentralizar, mostrarLocalizacao = true, onVisualizacao = null, visualizacaoAberta = false }) {
-  if (!mostrarLocalizacao && !onVisualizacao) return null;
+export function MapaBotoesLocalizacao({ ligada = false, onAlternar, onCentralizar, mostrarLocalizacao = true, onVisualizacao = null, visualizacaoAberta = false, onMedir = null }) {
+  if (!mostrarLocalizacao && !onVisualizacao && !onMedir) return null;
   const IconeVisualizacao = ICONE_DA_ACAO.visualizacao.web;
   const IconeCentralizar = ICONE_DA_ACAO.centralizarEmMim.web;
+  const IconeMedir = ICONE_DA_ACAO.medirDistancia.web;
   return (
     <div className="mk-mapa-local" data-testid="mapa-localizacao">
       {onVisualizacao ? (
@@ -206,6 +209,18 @@ export function MapaBotoesLocalizacao({ ligada = false, onAlternar, onCentraliza
           data-topo-simbolo={ICONE_DA_ACAO.visualizacao.sf}
           data-testid="mapa-visualizacao">
           <IconeVisualizacao size={22} aria-hidden />
+        </button>
+      ) : null}
+      {onMedir ? (
+        <button
+          type="button"
+          className="mk13-btn mk-mapa-local__medir"
+          onClick={onMedir}
+          aria-label={ICONE_DA_ACAO.medirDistancia.rotulo}
+          title={ICONE_DA_ACAO.medirDistancia.rotulo}
+          data-topo-simbolo={ICONE_DA_ACAO.medirDistancia.sf}
+          data-testid="mapa-medir">
+          <IconeMedir size={22} aria-hidden />
         </button>
       ) : null}
       {mostrarLocalizacao ? <button

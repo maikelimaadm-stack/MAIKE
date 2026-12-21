@@ -12,7 +12,8 @@ import { nomesDaMaquina } from "./regrasDoServico";
  * `dias`, `op`, `cadastro`, `saldoTanque`, `onTirar()` e `onAbrirDia(registro)` (ver `TelaLancamentosDaMaquina`).
  *
  * @param {{ item: any, sub: string, podeLancar: boolean, onVoltar: () => void, onAcao: (acao: string) => void, dias: any[],
- *   op: import("./regrasDoServico").OpcoesDoServico, cadastro: any, saldoTanque?: number, onTirar: () => void, onAbrirDia: (registro: any) => void }} props
+ *   op: import("./regrasDoServico").OpcoesDoServico, cadastro: any, saldoTanque?: number, podeManutencao?: boolean, podeHistorico?: boolean,
+ *   onTirar: () => void, onAbrirDia: (registro: any) => void }} props
  */
 export default function TelaMaquinaDoServico({ item, sub, podeLancar, onVoltar, onAcao, ...resto }) {
   const { maq } = nomesDaMaquina(item, resto.op);

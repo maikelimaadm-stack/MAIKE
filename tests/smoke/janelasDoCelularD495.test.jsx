@@ -777,7 +777,7 @@ describe("J8 — travas de código", () => {
     expect(layout).toMatch(/useListaDoSistema\(\{\s*aberta: celular && empresaSheetOpen,/);
     expect(layout).toMatch(/<MobileSheet open=\{empresaSheetOpen && !empresaNoSistema\} onClose=/);
     // os itens da conta (D-PROD-564: sem as Configurações Gerais, que ficam no módulo Administração)
-    // D-PROD-648: os itens moram no descritor único do menu da conta, que o Layout usa.
+    // D-PROD-649: os itens moram no descritor único do menu da conta, que o Layout usa.
     const menuDaConta = ler("src/lib/conta/menuDaConta.js");
     expect(layout).toContain("montarMenuDaConta(");
     for (const id of ['id: "empresa"', 'id: "sincronizacao"', 'id: "tema"', 'id: "sair"']) expect(menuDaConta, id).toContain(id);

@@ -124,7 +124,7 @@ describe("T3: index.html sem piscar", () => {
 describe("T4: seletor no menu do usuário", () => {
   const layout = ler("src/Layout.jsx");
   it("Sistema / Claro / Escuro no userMenu", () => {
-    // D-PROD-648: o menu do avatar sai do descritor único (mesmas opções no celular e no computador).
+    // D-PROD-649: o menu do avatar sai do descritor único (mesmas opções no celular e no computador).
     const menuDaConta = ler("src/lib/conta/menuDaConta.js");
     expect(layout).toMatch(/<MenuDaContaSuspenso\s+grupos=\{itensDaConta\}/);
     expect(menuDaConta).toContain('testId: "seletor-tema"');

@@ -1,5 +1,5 @@
 /**
- * D-PROD-648 — o menu da conta descrito uma vez só (Sistema, etapa 2).
+ * D-PROD-649 — o menu da conta descrito uma vez só (Sistema, etapa 2).
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
@@ -15,7 +15,7 @@ const base = {
   temaPreferencia: "sistema",
 };
 
-describe("D-PROD-648 descritor do menu da conta", () => {
+describe("D-PROD-649 descritor do menu da conta", () => {
   it("grupos na ordem: perfil, empresa, Sistema, Ajuda, Sair", () => {
     expect(montarMenuDaConta(base).map((g) => g.id)).toEqual(["grupo-perfil", "grupo-empresa", "grupo-sistema", "grupo-ajuda", "grupo-sair"]);
   });

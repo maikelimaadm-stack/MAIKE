@@ -612,7 +612,7 @@ describe('BARRA-13 — D-PROD-561: aba Atividades', () => {
     ];
   });
 
-  it('pinta cada pasto pela última atividade, mostra o texto, a legenda, "Lista de atividades" e o "+"; sem lotes, tarefas nem cochos', async () => {
+  it('pinta cada pasto pela última atividade, mostra o texto, a legenda, o resumo (abre "Atividades da fazenda") e o "+"; sem lotes, tarefas nem cochos', async () => {
     await abrir();
     expect(screen.queryByTestId('mapa-atividades-legenda')).toBeNull();
     await tocar('Atividades');
@@ -626,12 +626,20 @@ describe('BARRA-13 — D-PROD-561: aba Atividades', () => {
     expect(cor(A2), 'de 31 a 90: amarelo').toBe('#D97706');
     expect(cor(A3), 'nada: cinza').toBe('#8E8E93');
     expect(screen.getByTestId('mapa-atividades-legenda').textContent).toContain('Até 30 dias');
+    // D-PROD-646 (visual): os nomes do plano — a legenda e o resumo que abre "Atividades da fazenda".
+    expect(screen.getByTestId('mapa-atividades-legenda').textContent).toBe('Até 30 dias31 a 90 diasMais de 90 dias ou sem registro');
+    const cartao = screen.getByTestId('mapa-atividades-lista');
+    expect(cartao.className).toContain('mk-mapa-resumo');
+    expect(cartao.hasAttribute('data-mk-resumo-atividades')).toBe(true);
+    expect(cartao.getAttribute('title')).toBe('Abrir Atividades da fazenda');
     expect(document.querySelector('.mk-mapa-legenda'), 'a legenda dos filtros sai').toBeNull();
     expect(screen.getByTestId('mapa-atividades-nova')).toBeInTheDocument();
     expect(screen.queryByTestId('abrir-editor-mapa'), 'o "+" do editor é só das abas Áreas e Pontos').toBeNull();
 
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Lista de atividades' })); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Resumo das atividades' })); });
     const janela = await screen.findByTestId('mapa-atividades-tela-lista');
+    expect(screen.getAllByText('Atividades da fazenda').length, 'o título da lista').toBeGreaterThan(0);
+    expect(screen.queryByText('Lista de atividades')).toBeNull();
     await waitFor(() => expect(within(janela).getAllByTestId('atividade-lancada-etiqueta').map((e) => e.textContent)).toEqual(expect.arrayContaining(['A1', 'OFICINA'])));
     expect(within(janela).getByTestId('atividade-lista-lancar')).toBeInTheDocument();
     await act(async () => { fireEvent.keyDown(document.activeElement || document.body, { key: 'Escape' }); });
@@ -691,7 +699,7 @@ describe('BARRA-14 — D-PROD-646: filtros e resumo da aba Atividades', () => {
     await waitFor(() => expect(areasNoMapa()).toEqual(['a1']));
     expect(resumo()).toEqual(['0em andamento', '1feita', '0sem atividade']);
 
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Lista de atividades' })); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Resumo das atividades' })); });
     const janela = await screen.findByTestId('mapa-atividades-tela-lista');
     await waitFor(() => expect(within(janela).getAllByTestId('atividade-lancada-etiqueta').map((e) => e.textContent)).toEqual(['A1']));
     await act(async () => { fireEvent.keyDown(document.activeElement || document.body, { key: 'Escape' }); });

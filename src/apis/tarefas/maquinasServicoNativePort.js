@@ -8,6 +8,8 @@
  * - GET   /processos-area/diario-maquina?empresa_id=…        o diário das máquinas
  * - POST  /processos-area/diario-maquina                     um registro do diário (idempotente por `operation_id`)
  * - PATCH /processos-area/diario-maquina/:id                 fechar o deslocamento aberto (`hora_fim`)
+ * - PATCH /processos-area/diario-maquina/:id/corrigir        corrigir o próprio registro, sem estorno visível (D-PROD-644)
+ * - DELETE /processos-area/diario-maquina/:id                excluir o registro (exclusão lógica, D-PROD-644)
  * - GET   /processos-area/servicos-concluidos?empresa_id=…   os serviços concluídos
  * - POST  /processos-area/servicos-concluidos                concluir o serviço
  *
@@ -16,6 +18,7 @@
  * false`) e os decimais vão como TEXTO com ponto ("2.5"): número do JSON é recusado.
  */
 
+import { motivoDeEnvio, tipoDeEnvio } from '@/domain/atividades/tipoDoRegistroDaMaquina';
 import { nativeRequest } from '../_core/nativeHttpClient.js';
 
 const RESOURCE = 'MaquinaDoServico';
@@ -87,6 +90,9 @@ export const camposDosInsumos = (dados) => {
   return corpo;
 };
 
+/** O motivo do descarte vai com a marca (o servidor não distingue descarte de perda). @param {string} subtipo @param {Record<string, any>} corpo */
+const comMotivoDoSubtipo = (subtipo, corpo) => (corpo.motivo ? { ...corpo, motivo: motivoDeEnvio(subtipo, corpo.motivo) } : corpo);
+
 /**
  * Corpo do POST da máquina no serviço. O pasto é nulo no serviço "Sem áreas".
  * @param {Record<string, any>} dados
@@ -108,7 +114,8 @@ export const corpoDaMaquina = (dados) => ({
  */
 export const corpoDoDiario = (dados) => ({
   maquina_servico_id: String(dados?.maquina_servico_id ?? ''),
-  tipo: dados?.tipo || 'dia',
+  // A calda, a carga, a sobra, o uso, a passagem, o descarte e a perda gravam no tipo `insumos` do servidor.
+  tipo: tipoDeEnvio(dados?.tipo),
   hora_inicio: dados?.hora_inicio || null,
   hora_fim: dados?.hora_fim || null,
   data: String(dados?.data ?? ''),
@@ -123,7 +130,7 @@ export const corpoDoDiario = (dados) => ({
   parou: dados?.parou === true,
   motivo_parada: dados?.parou === true ? textoDeEnvio(dados?.motivo_parada) : null,
   observacao: textoDeEnvio(dados?.observacao),
-  ...camposDosInsumos(dados),
+  ...comMotivoDoSubtipo(String(dados?.tipo || ''), camposDosInsumos(dados)),
   // D-PROD-643: a pessoa confirmou a leitura acima do salto máximo do medidor.
   ...(dados?.confirmar_salto === true ? { confirmar_salto: true } : {}),
   operation_id: dados?.operation_id,
@@ -201,6 +208,23 @@ export const historicoDaMaquina = (bemId, empresaId, periodo = {}) => {
   return nativeRequest(`/processos-area/maquinas/${encodeURIComponent(bemId)}/historico?${q}`, { autenticado: true }, ctx('historicoDaMaquina'));
 };
 
+/**
+ * D-PROD-644 — corrige o PRÓPRIO registro do diário (sem estorno visível). Vão só os campos que mudaram, no formato do
+ * lançamento (decimais com ponto, textos em maiúsculas); o tipo e a máquina do serviço não mudam. `operation_id` vai
+ * sempre (o servidor o exige quando a correção mexe no estoque).
+ * @param {string} id @param {Record<string, any>} campos @param {{ operationId: string, confirmarSalto?: boolean }} opcoes
+ */
+export const corrigirRegistroDoDiario = (id, campos, opcoes) =>
+  nativeRequest(
+    `${DIARIO}/${encodeURIComponent(id)}/corrigir`,
+    { method: 'PATCH', autenticado: true, body: { ...campos, operation_id: opcoes.operationId, ...(opcoes.confirmarSalto ? { confirmar_salto: true } : {}) } },
+    ctx('corrigirRegistroDoDiario'),
+  );
+
+/** D-PROD-644 — exclui o registro do diário (lógica: o que saiu do estoque volta por dentro). @param {string} id */
+export const excluirRegistroDoDiario = (id) =>
+  nativeRequest(`${DIARIO}/${encodeURIComponent(id)}`, { method: 'DELETE', autenticado: true }, ctx('excluirRegistroDoDiario'));
+
 /** @param {unknown} empresaId */
 export const listarServicosConcluidos = (empresaId) => nativeRequest(daFazenda(CONCLUIDOS, empresaId), { autenticado: true }, ctx('listarServicosConcluidos'));
 
@@ -214,6 +238,8 @@ export const maquinasServicoPort = Object.freeze({
   listarDiarioDasMaquinas,
   lancarDiaDaMaquina,
   fecharDeslocamento,
+  corrigirRegistroDoDiario,
+  excluirRegistroDoDiario,
   listarServicosConcluidos,
   concluirServico,
 });

@@ -85,6 +85,16 @@ describe('máquinas do serviço — porta nativa', () => {
     expect(corpo.produtos).toEqual([{ produto_id: 'p1', quantidade: '1.5', unidade: 'L' }]);
   });
 
+  it('os subtipos da tela gravam no tipo insumos do servidor; o descarte leva a marca no motivo', () => {
+    const base = { maquina_servico_id: 'ms1', data: '2026-12-10', operador_id: 'u1', operation_id: 'diario-9' };
+    for (const tipo of ['calda', 'carga', 'sobra', 'uso_sobra', 'transferencia', 'descarte', 'perda']) {
+      expect(porta.corpoDoDiario({ ...base, tipo, litros: '10' }).tipo, tipo).toBe('insumos');
+    }
+    expect(porta.corpoDoDiario({ ...base, tipo: 'descarte', litros: '10', motivo: 'venceu', origem_servico_id: 's0' })).toMatchObject({ tipo: 'insumos', motivo: 'DESCARTE: VENCEU', origem_servico_id: 's0' });
+    expect(porta.corpoDoDiario({ ...base, tipo: 'perda', litros: '10', motivo: 'vazou' }).motivo).toBe('VAZOU');
+    expect(porta.corpoDoDiario({ ...base, tipo: 'abastecimento', litros: '10' }).tipo).toBe('abastecimento');
+  });
+
   it('abastecimento e manutenção: decimais com ponto e descrição em maiúsculas', () => {
     const abast = porta.camposDosInsumos({ produto_id: 'p9', litros: '120,5', local_estoque_id: 'd2', leitura: '1500' });
     expect(abast).toEqual({ produto_id: 'p9', litros: '120.5', local_estoque_id: 'd2', leitura: '1500' });

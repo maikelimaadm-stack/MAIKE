@@ -147,7 +147,7 @@ describe("D-PROD-537 — página pública no navegador", () => {
     const layout = ler("src/Layout.jsx");
     expect(layout).not.toMatch(/navigate\(\s*["'`]\/(privacidade|termos|suporte)/);
     expect(layout).not.toMatch(/navigate\(`\/\$\{id\.slice\(6\)\}`\)/);
-    // D-PROD-648: as páginas moram no descritor único do menu da conta, com `ficaAberta`; o Layout abre pela escolha.
+    // D-PROD-649: as páginas moram no descritor único do menu da conta, com `ficaAberta`; o Layout abre pela escolha.
     const menuDaConta = ler("src/lib/conta/menuDaConta.js");
     for (const nome of ["privacidade", "termos", "suporte"]) expect(menuDaConta).toContain(`id: "${nome}"`);
     expect(menuDaConta).toMatch(/id: `legal:\$\{p\.id\}`[\s\S]*?ficaAberta: true/);

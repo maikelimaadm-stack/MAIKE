@@ -32,7 +32,7 @@ function Icone({ acao }) {
 }
 
 /**
- * D-PROD-648 — o menu do avatar no computador e no tablet, desenhado a partir do MESMO descritor da folha do celular
+ * D-PROD-649 — o menu do avatar no computador e no tablet, desenhado a partir do MESMO descritor da folha do celular
  * (`montarMenuDaConta`). As peças e as classes são as de antes (D-PROD-564); só a origem dos itens mudou.
  *
  * @param {{

@@ -1,4 +1,4 @@
-# Sistema, etapa 2 — menu da conta único (D-PROD-648)
+# Sistema, etapa 2 — menu da conta único (D-PROD-649)
 
 **Missão:** segunda etapa do plano de organização do sistema. Só configuração: sem migração, sem CSS.
 
@@ -13,7 +13,7 @@
 
 ## Arquivos
 
-- Novos: `src/lib/conta/menuDaConta.js`, `src/components/navigation/MenuDaContaSuspenso.jsx`, `tests/smoke/menuDaContaD648.test.js`.
+- Novos: `src/lib/conta/menuDaConta.js`, `src/components/navigation/MenuDaContaSuspenso.jsx`, `tests/smoke/menuDaContaD649.test.js`.
 - Alterados: `src/Layout.jsx` (origem dos itens do menu e rodapé da versão), `src/lib/app/atualizacaoAutomatica.js`, `src/lib/mobileShellContext.jsx`, `tests/smoke/janelasDoCelularD495.test.jsx`.
 
 ## Fora desta etapa

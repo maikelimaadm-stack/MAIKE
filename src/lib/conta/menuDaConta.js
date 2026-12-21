@@ -1,5 +1,5 @@
 /**
- * D-PROD-648 — o menu da conta descrito uma vez só (Sistema, etapa 2).
+ * D-PROD-649 — o menu da conta descrito uma vez só (Sistema, etapa 2).
  *
  * Antes a folha do celular (`itensDaConta`) e o menu do avatar no computador (`userMenu`) eram escritos à mão, cada
  * um no seu lugar, e já mostravam coisas diferentes. Agora os dois (e o iPhone, que usa a folha da página) saem deste

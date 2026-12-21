@@ -4,13 +4,16 @@ import { notifyError, notifySuccess } from "@/lib/maikeNotify";
 import { RAIZ_ATIVIDADES } from "@/components/lancar-atividade/useLancarAtividadeDados";
 import {
   concluirServico,
+  corrigirRegistroDoDiario,
   editarMaquinaDoServico,
+  excluirRegistroDoDiario,
   escalarMaquina,
   fecharDeslocamento,
   lancarDiaDaMaquina,
   listarDiarioDasMaquinas,
   listarMaquinasDoServico,
   listarServicosConcluidos,
+  novoOperationIdDoDiario,
 } from "@/services/maquinasServicoService";
 import { MENSAGEM_DO_REGISTRO } from "./regrasDoServico";
 
@@ -32,6 +35,8 @@ export const comoLista = (resposta) => {
  * - `lancarDia.mutate({ maquina_servico_id, tipo, data, …, operation_id })`
  * - `fecharDesloc.mutate({ id, horaFim, leituraFim, confirmarSalto })` (a hora e/ou a leitura do medidor na chegada)
  * - `concluir.mutate({ servico_id, area_id, tipo_atividade_id, data, por_id, por_nome, observacao })`
+ * - D-PROD-644: `corrigirRegistro.mutate({ id, campos, confirmarSalto })` (só o que mudou; sem estorno visível) e
+ *   `excluirRegistro.mutate(id)` (lógica: o que saiu do estoque volta por dentro)
  *
  * @param {string} fazenda o id da fazenda ("" sem fazenda: nada é lido)
  */
@@ -87,7 +92,26 @@ export function useMaquinasDoServico(fazenda) {
     },
   });
 
+  const corrigirRegistro = useMutation({
+    /** @param {{ id: string, campos: Record<string, any>, confirmarSalto?: boolean }} vars */
+    mutationFn: (vars) => corrigirRegistroDoDiario(vars.id, vars.campos, { operationId: `corrigir-${novoOperationIdDoDiario()}`, confirmarSalto: vars.confirmarSalto }),
+    onSuccess: () => {
+      reler();
+      notifySuccess("Sucesso", "Registro corrigido.");
+    },
+  });
+  const excluirRegistro = useMutation({
+    /** @param {string} id */
+    mutationFn: (id) => excluirRegistroDoDiario(id),
+    onSuccess: () => {
+      reler();
+      notifySuccess("Sucesso", "Registro excluído.");
+    },
+  });
+
   return {
+    corrigirRegistro,
+    excluirRegistro,
     fecharDesloc,
     conclusoes: /** @type {any[]} */ (conclusoes.data ?? []),
     concluir,

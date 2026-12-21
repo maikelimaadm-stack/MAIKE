@@ -708,7 +708,7 @@ function LayoutShell({ children, currentPageName }) {
   // do sistema só mostra os botões: o toque neles volta para os botões da página.
   const celular = useCelular();
   const [contaAberta, setContaAberta] = useState(false);
-  // D-PROD-648: a folha do celular, a do iPhone e o menu do avatar no computador saem do MESMO descritor
+  // D-PROD-649: a folha do celular, a do iPhone e o menu do avatar no computador saem do MESMO descritor
   // (`montarMenuDaConta`): perfil → empresa → Sistema (sincronização, tema) → Ajuda → Sair, e a versão embaixo
   // (D-PROD-529/564). Excluir a conta fica dentro da Minha conta; as Configurações Gerais, no módulo Administração.
   const itensDaConta = montarMenuDaConta({

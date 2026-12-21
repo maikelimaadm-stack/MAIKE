@@ -84,7 +84,7 @@ describe('NAV — Layout evita remount duplo e navegação duplicada', () => {
 
   it('menu desktop usa Button asChild + Link (sem Link envolvendo Button)', () => {
     const layout = codigoDe('src/Layout.jsx');
-    // D-PROD-648: o menu do avatar mora em MenuDaContaSuspenso.
+    // D-PROD-649: o menu do avatar mora em MenuDaContaSuspenso.
     expect(codigoDe('src/components/navigation/MenuDaContaSuspenso.jsx')).toContain('asChild');
     expect(layout).toContain('deveBloquearCliqueMenu');
     expect(layout).not.toMatch(/<Link[^>]*>\s*<Button/);

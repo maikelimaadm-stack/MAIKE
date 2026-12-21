@@ -17,6 +17,11 @@ import { TELAS_PATRIMONIO } from "@/lib/patrimonioPermissions";
 import { NATUREZAS_PATRIMONIO, ROTULO_NATUREZA } from "@/lib/patrimonioDominio";
 import { ehConflitoDeVersaoPatrimonio, ehNaoEncontradoPatrimonio, mensagemErroPatrimonio } from "@/lib/patrimonioErros";
 import { lerErroGestao } from "@/lib/gestaoErros";
+import { usePermissoesDeAtividade } from "@/components/lancar-atividade/useEstoqueDaAtividade";
+import { JanelaDoBem } from "@/components/manutencao-bem";
+
+/** D-PROD-644: os tipos de bem que têm manutenção, plano de preventiva e histórico de máquina (o mesmo do servidor). */
+const NATUREZAS_COM_MANUTENCAO = new Set(["MAQUINA", "VEICULO", "IMPLEMENTO"]);
 
 const QUERY_RAIZ = "bens-patrimoniais";
 
@@ -73,6 +78,9 @@ export default function BensPatrimoniaisTela() {
   const [origemDuplicacao, setOrigemDuplicacao] = useState(/** @type {string|null} */ (null));
   const [gerenciarAberto, setGerenciarAberto] = useState(false);
   const [produtoRecusado, setProdutoRecusado] = useState(/** @type {ReturnType<typeof produtoRecusadoDoErro>} */ (null));
+  // D-PROD-644 / D-PROD-643: a janela do bem (as manutenções com o plano de preventiva, ou o histórico da máquina).
+  const [janelaDoBem, setJanelaDoBem] = useState(/** @type {{ aberta: "historico" | "manutencao", bem: any } | null} */ (null));
+  const permissoesDaAtividade = usePermissoesDeAtividade();
   const submitRef = useRef(/** @type {(forma: Record<string, any>) => void} */ (() => {}));
   const podeGravar = Boolean(empresaId);
 
@@ -360,6 +368,15 @@ export default function BensPatrimoniaisTela() {
       },
     });
   }
+  // D-PROD-644 / D-PROD-643: do bem escolhido (máquina, veículo ou implemento), as manutenções e o histórico.
+  if (empresaId && alvo && NATUREZAS_COM_MANUTENCAO.has(String(alvo.natureza || ""))) {
+    if (permissoesDaAtividade.manutencao.ver) {
+      acoesDoMenu.push({ key: "manutencoes-do-bem", label: "Manutenções e preventiva", onSelect: () => setJanelaDoBem({ aberta: "manutencao", bem: alvo }) });
+    }
+    if (permissoesDaAtividade.ver) {
+      acoesDoMenu.push({ key: "historico-do-bem", label: "Histórico da máquina", onSelect: () => setJanelaDoBem({ aberta: "historico", bem: alvo }) });
+    }
+  }
   // D-PROD-162/163: os tipos (catálogo do tenant, não pedem empresa) são do cadastro de Bens.
   if (acoes.ver) {
     acoesDoMenu.push({ key: "gerenciar-tipos", label: "Gerenciar tipos", onSelect: () => setGerenciarAberto(true) });
@@ -490,6 +507,7 @@ export default function BensPatrimoniaisTela() {
           }}
         />
       ) : null}
+      <JanelaDoBem aberta={janelaDoBem?.aberta ?? null} bem={janelaDoBem?.bem ?? null} fazenda={empresaId || ""} onFechar={() => setJanelaDoBem(null)} />
       </FiltrosDaTelaContext.Provider>
     </div>
   );
