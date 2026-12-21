@@ -16142,4 +16142,15 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit.
 - **Testes:** smoke `relatarProblemaD653` (novo, 6) e `configuracoesD650` (1 novo).
 
-<!-- Próxima decisão: D-PROD-654 -->
+## D-PROD-654 — Faixas de tela num lugar só e Módulos sem sobreposição no tablet (Sistema, etapa 7)
+
+**Data:** 2026-12-21 · **Tipo:** configuração (cliente), sem migração e sem CSS novo · **Base:** D-PROD-641, D-PROD-651, D-PROD-427
+
+- **Contexto:** a auditoria achou três réguas de "celular" (639, 767 e 1023 px). A tela de Módulos do celular sumia só em 1024 px (`lg:hidden`), enquanto a casca vira de computador em 768 px: no tablet, os Módulos podiam ficar por cima do conteúdo, e o voltar do Android usava a lógica do celular. Relatório: [`MAIKE-SISTEMA-07-RESPONSIVO-D654-REPORT.md`](./MAIKE-SISTEMA-07-RESPONSIVO-D654-REPORT.md).
+- **Decisão:** (1) `src/lib/tela/faixas.js` define as faixas do sistema: celular até 767 px, tablet de 768 a 1023 px e computador a partir de 1024 px, além do toque (`pointer: coarse`) como pergunta separada; regra nova usa estas faixas; (2) o `<html>` ganha `data-faixa` (celular/tablet/computador), junto dos contratos da D-PROD-651; (3) os Módulos do celular somem em 768 px (`md:hidden`, a régua da casca) e fecham quando a janela passa para a casca de computador; (4) no tablet e no computador, o voltar do Android anda no histórico, sem a lógica do celular.
+- **Fora:** migrar as peças do Base1 que decidem em 639 px e manter o formulário ao girar o tablet (trabalho de tela, com teste de renderização por largura); alvos de toque do tablet (valores do Design System).
+- **R16:** nenhuma peça nova; sem build do iOS.
+- **Reversão:** reverter o commit.
+- **Testes:** smoke `faixasDeTelaD654` (novo, 4); `contratosAparenciaD651` com a faixa.
+
+<!-- Próxima decisão: D-PROD-655 -->
