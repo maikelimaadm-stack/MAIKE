@@ -40,6 +40,8 @@ import { resetAppQueryCache } from '@/lib/query-client';
 import { limparEmpresaSelecionadaSessao } from '@/hooks/useEmpresaSelecionadaId';
 import { EVENTO_SESSAO_ENCERRADA } from '@/lib/auth/sessaoEncerrada';
 import { guardarAvisoDeSessaoEncerrada } from '@/services/contaService';
+import { chaveDaPessoa, usarPessoaRegional } from '@/lib/regional/preferencias';
+import { t } from '@/lib/i18n';
 
 /**
  * Estados possíveis da sessão nativa (P4.0-R1).
@@ -97,13 +99,11 @@ const AuthContext = createContext(/** @type {ValorDoAuthContext|null} */ (null))
  * Frase por razão. Texto do produto, não do provider — nada aqui vem de
  * `error.message`.
  */
-const MENSAGEM_POR_RAZAO = Object.freeze({
-  [RAZOES_DE_SESSAO_DO_PRODUTO.AUTH_REQUIRED]: 'Entre na sua conta para continuar.',
-  [RAZOES_DE_SESSAO_DO_PRODUTO.USER_NOT_REGISTERED]: 'Esta conta não tem acesso a este sistema.',
-  [RAZOES_DE_SESSAO_DO_PRODUTO.UNKNOWN]: 'Não foi possível abrir o sistema.',
-});
-
-const MENSAGEM_PADRAO = 'Não foi possível abrir o sistema.';
+const mensagemDaRazao = (/** @type {string} */ razao) => {
+  if (razao === RAZOES_DE_SESSAO_DO_PRODUTO.AUTH_REQUIRED) return t('authentication.entreNaSuaConta', 'Entre na sua conta para continuar.');
+  if (razao === RAZOES_DE_SESSAO_DO_PRODUTO.USER_NOT_REGISTERED) return t('authentication.contaSemAcesso', 'Esta conta não tem acesso a este sistema.');
+  return t('authentication.naoAbriuOSistema', 'Não foi possível abrir o sistema.');
+};
 
 /** D-PROD-426: as primeiras novas tentativas de confirmar a sessão, contadas desde a abertura sem servidor (ms). */
 export const TENTATIVAS_RAPIDAS_MS = Object.freeze([3_000, 8_000, 15_000, 30_000]);
@@ -152,7 +152,7 @@ export const AuthProvider = ({ children }) => {
     } else {
       setAuthError({
         type: resultado.reason,
-        message: MENSAGEM_POR_RAZAO[resultado.reason] ?? MENSAGEM_PADRAO,
+        message: mensagemDaRazao(resultado.reason),
       });
     }
 
@@ -344,6 +344,11 @@ export const AuthProvider = ({ children }) => {
     setAuthError(null);
     return sessao;
   }, []);
+
+  // D-PROD-710: o idioma e a apresentação são da pessoa. Ao sair nada muda: a tela de login segue no idioma dela.
+  useEffect(() => {
+    usarPessoaRegional(chaveDaPessoa(clienteId, user?.id));
+  }, [clienteId, user?.id]);
 
   /**
    * Encerra a sessão.

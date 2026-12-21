@@ -9,17 +9,19 @@
  * deixaria a pessoa sem ver o que fez até a próxima baixa.
  */
 
+import { t } from '@/lib/i18n';
+
 /**
  * @param {{ online?: boolean, naoEnviados?: number }} p
  * @returns {{ pode: boolean, motivo: string|null }}
  */
 export function podeApagarCopias({ online = true, naoEnviados = 0 } = {}) {
-  if (!online) return { pode: false, motivo: 'Precisa de internet: sem a cópia, o aparelho não abre os dados sem conexão.' };
+  if (!online) return { pode: false, motivo: t('settings.apagarPrecisaDeInternet', 'Precisa de internet: sem a cópia, o aparelho não abre os dados sem conexão.') };
   const n = Number.isFinite(naoEnviados) && naoEnviados > 0 ? Math.trunc(naoEnviados) : 0;
   if (n > 0) {
     return {
       pode: false,
-      motivo: `${n === 1 ? '1 registro aguarda' : `${n} registros aguardam`} envio. Envie antes de apagar as cópias.`,
+      motivo: t('settings.apagarComFila', { one: '{{count}} registro aguarda envio. Envie antes de apagar as cópias.', other: '{{count}} registros aguardam envio. Envie antes de apagar as cópias.' }, { count: n }),
     };
   }
   return { pode: true, motivo: null };
@@ -27,10 +29,11 @@ export function podeApagarCopias({ online = true, naoEnviados = 0 } = {}) {
 
 /** Pedido de confirmação (para `confirmar` de `maikeConfirmar`). */
 export const PEDIDO_APAGAR_COPIAS = Object.freeze({
-  titulo: 'Apagar cópias do aparelho?',
-  descricao:
-    'Os dados guardados para usar sem internet saem deste aparelho e são baixados de novo na próxima abertura. Registros já enviados não são apagados do sistema.',
-  textoConfirmar: 'Apagar cópias',
+  get titulo() { return t('settings.apagarCopiasPergunta', 'Apagar cópias do aparelho?'); },
+  get descricao() {
+    return t('settings.apagarCopiasDescricao', 'Os dados guardados para usar sem internet saem deste aparelho e são baixados de novo na próxima abertura. Registros já enviados não são apagados do sistema.');
+  },
+  get textoConfirmar() { return t('settings.apagarCopias', 'Apagar cópias'); },
   perigo: true,
 });
 

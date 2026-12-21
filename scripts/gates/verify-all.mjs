@@ -55,6 +55,9 @@ const ETAPAS = [
   ['sem-referencias-externas', npm('gate:sem-referencias-externas')],
   // R14 (D-PROD-445): o que vale no app vale no site; só o que é do aparelho pergunta pela plataforma.
   ['paridade-app-site', npm('gate:paridade-app-site')],
+  // D-PROD-710: catálogos de idioma completos e formatação regional só na camada própria.
+  ['i18n', npm('gate:i18n')],
+  ['formatos-regionais', npm('gate:formatos-regionais')],
   // G4: regras CSS exatamente repetidas só podem diminuir.
   ['css-repetido', npm('gate:css-repetido')],
   ['base44', npm('gate:base44')],
