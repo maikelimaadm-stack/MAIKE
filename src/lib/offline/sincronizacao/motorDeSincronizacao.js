@@ -42,9 +42,9 @@
  *    Itens de recursos diferentes não se seguram.
  * 3. Nada some: item recusado pelo servidor vai para "precisa de atenção",
  *    com o motivo. Só sai da fila se a pessoa descartar — nunca por heurística.
- * 4. Dono: a fila é por fazenda (tenant) e por usuário. Só vai ao servidor
- *    com a sessão do mesmo dono — mandar com o token de outro gravaria em
- *    nome dele.
+ * 4. Dono: a fila é da organização (tenant, `cliente_id`), não da pessoa
+ *    (D-PROD-350: celular compartilhado na fazenda). Só vai ao servidor com
+ *    uma sessão da mesma organização; cada item guarda a própria empresa.
  * 5. Formato versionado: item gravado por um formato que este app não
  *    conhece fica intocado na fila, em vez de ser enviado ou apagado.
  *

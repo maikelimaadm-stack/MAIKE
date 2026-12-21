@@ -16060,9 +16060,20 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Lançar etapa no Planejamento:** já existia (D-PROD-565/566); entram testes de permissão e de lançamento preenchido.
 - iPhone: chega com build novo; web e Android sem build. Relatório: `docs/engineering/ATIVIDADES-CONFIG-D646-REPORT.md`.
 
-## D-PROD-647 — Visual das atividades: histórico da máquina, manutenção com peças, preventiva, correção do diário e aba Atividades do mapa
+## D-PROD-647 — Troca de empresa segura e uma porta só para a empresa ativa (Sistema, etapa 1)
 
-**Data:** 2026-12-21 · **Tipo:** visual (telas), sem migração e sem servidor · **Base:** D-PROD-643, D-PROD-644, D-PROD-646
+**Data:** 2026-12-21 · **Tipo:** configuração (cliente e servidor), sem migração e sem visual · **Base:** D-PROD-350, D-PROD-534, D-PROD-539
+**Numeração:** a D-PROD-645 é a da PR #752 e a D-PROD-646 a da PR #751, já na `main`; esta fica com a 647.
+
+- **Contexto:** a auditoria de organização do sistema (etapa 1 do plano de navegação, configurações e responsividade) achou três riscos: (a) a troca de empresa só gravava a escolha, sem fechar o registro aberto nem conferir alterações; o aviso da folha prometia "limpar a seleção"; (b) onze pontos liam `empresa_selecionada_id` direto do aparelho, sem conferir a organização e sem acompanhar a troca, quatro deles em formulários que gravam; (c) outro administrador conseguia desativar o dono, e `obterDonoEfetivo` passava a propriedade sozinha ao próximo administrador ativo. Relatório: [`MAIKE-SISTEMA-01-CONTEXTO-SEGURO-D647-REPORT.md`](./MAIKE-SISTEMA-01-CONTEXTO-SEGURO-D647-REPORT.md).
+- **Decisão:** (1) a troca é uma só (`src/lib/empresa/trocarEmpresa.js`), venha do título do celular, da folha da conta, do menu do avatar ou do menu lateral: registro em edição pergunta "Trocar e descartar"; registro aberto fecha; leituras paradas com a empresa anterior na chave saem da memória; com fila, avisa que os registros seguem para a empresa em que foram feitos (a fila não muda: cada item guarda a sua `empresa_id`); a troca feita em outra aba avisa em vez de trocar calada. (2) `src/lib/empresa/empresaSelecionada.js` é a única porta da chave, sempre conferindo a organização; históricos e detalhes usam `useEmpresaAtiva`, formulários que gravam usam `useEmpresaDoFormulario` (a empresa de quando abriram), e os auxiliares sem React (`hojeDaFazenda`, fila offline) leem pela porta com a organização da sessão. (3) `PATCH /usuarios/:id` com `ativo: false` no dono, pedido por outra conta, responde 403 `CONTA_APENAS_DONO` (mesma barreira da senha do dono). (4) Comentário do motor de sincronização corrigido (a fila é da organização, D-PROD-350); frase contraditória de Configurações Gerais removida; referência do fuso corrigida para D-PROD-122.
+- **R16:** nenhuma peça nova; a pergunta usa `confirmar` (caixa do sistema no iPhone). Vale no site e no Android sem build; no app do iPhone entra com o próximo pacote web.
+- **Reversão:** reverter o commit (nada gravado em produção).
+- **Testes:** smoke `contextoSeguroD647` (novo, 11); backend `senhaUsuariosD534` (DN-02b novo).
+
+## D-PROD-648 — Visual das atividades: histórico da máquina, manutenção com peças, preventiva, correção do diário e aba Atividades do mapa
+
+**Data:** 2026-12-21 · **Numeração:** a D-PROD-647 é a da PR #754. · **Tipo:** visual (telas), sem migração e sem servidor · **Base:** D-PROD-643, D-PROD-644, D-PROD-646
 
 - **Histórico da máquina:** período no menu suspenso; uso na unidade do cadastro (h, km, ciclos), combustível, manutenção, paradas; custos só quando o servidor manda (permissão de ver custo); serviços (incluindo os que a máquina saiu), diário, abastecimentos, manutenções e lançamentos. Entradas: máquina do serviço e Patrimônio › Bens (menu "⋯", só máquina, veículo ou implemento).
 - **Manutenção do bem com peças:** lista, lançar, corrigir (manda só o que mudou), concluir e excluir com confirmação; peças com depósito só com o produto e unidade em lista; plano só na preventiva. A tela antiga de manutenção do diário sem peças saiu; os registros antigos seguem no diário.
@@ -16071,6 +16082,6 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Aba Atividades do mapa:** grupo "Filtros de atividades", cartão de resumo igual ao das outras abas, "Atividades da fazenda", legenda "Mais de 90 dias ou sem registro", "+" da aba só com "Lançar atividade" e a régua na pilha da direita no celular (só nesta aba até a V1 das outras).
 - **R16:** só peças existentes e as pontes de `src/lib/nativo/*` (menu suspenso, lista de escolha, chave, data, diálogo); sem peça nova do iPhone. Aparece no site e no Android sem build; no iPhone, com build novo.
 - **Insumos da máquina (correção da revisão):** calda, carga, sobra, uso da sobra, transferência, descarte e perda gravam no tipo `insumos` do servidor (antes a tela mandava o nome da ação e o servidor recusava); a tela deduz qual é pelos campos (`src/domain/atividades/tipoDoRegistroDaMaquina.js`). Descarte e perda gravam os mesmos campos, então o descarte grava o motivo com "DESCARTE: " na frente (as telas mostram sem a marca); sem migração. A correção de abastecimento não oferece mais a quantidade do combustível (o servidor só aceita produtos em insumos).
-- Relatórios: `docs/engineering/MAQUINA-HISTORICO-MANUTENCAO-VISUAL-REPORT.md` e `docs/engineering/MAPA-ATIVIDADES-VISUAL-D647-REPORT.md`.
+- Relatórios: `docs/engineering/MAQUINA-HISTORICO-MANUTENCAO-VISUAL-REPORT.md` e `docs/engineering/MAPA-ATIVIDADES-VISUAL-D648-REPORT.md`.
 
-<!-- Próxima decisão: D-PROD-648 -->
+<!-- Próxima decisão: D-PROD-649 -->

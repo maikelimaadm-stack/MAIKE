@@ -16,6 +16,7 @@ import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
 import B1HoraPicker from "@/components/cadastro/base1/B1HoraPicker";
 import { LancLoteForm, LancLoteGrade, LancLoteRodape, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
 import { Cartao } from "@/components/lotes/LancLotePadrao";
+import { useEmpresaDoFormulario } from "@/hooks/useEmpresaDoFormulario";
 
 const AVALIACAO_AGUA_TYPES = new Set(["Análise da água", "Contaminação", "Inspeção", "Tratamento da água"]);
 const PRODUTO_TYPES = new Set(["Tratamento da água", "Aplicação de produto", "Limpeza", "Abastecimento"]);
@@ -46,7 +47,7 @@ const SEM_CADASTRO = "Ponto sem cadastro de bebedouro: cadastre-o no Mapa Cadast
  * "novo" OU "salvar" — BEB-04; prova em tests/smoke/bebedourosTelaParidade).
  */
 export default function FormularioLancamentoBebedouro({ bebedouro, onSaved, onCancel }) {
-  const empresaId = localStorage.getItem("empresa_selecionada_id");
+  const empresaId = useEmpresaDoFormulario();
   const queryClient = useQueryClient();
   // D-PROD-538: o dia de hoje no relógio do aparelho; o dia em UTC (`toISOString`) abria com amanhã depois das 21h.
   const hoje = hojeNoFuso(null);
