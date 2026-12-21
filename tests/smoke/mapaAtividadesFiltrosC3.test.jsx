@@ -1,5 +1,5 @@
 /**
- * D-PROD-645 (C3 do plano do Mapa Geral) — filtros e resumo da aba Atividades.
+ * D-PROD-646 (C3 do plano do Mapa Geral) — filtros e resumo da aba Atividades.
  *
  * ATV-01 grupo e tipo de atividade (o grupo vem do tipo; sem grupo = "Outras")
  * ATV-02 operador (o do lançamento e o de cada máquina; "Sem operador")
@@ -42,7 +42,7 @@ const L = [
 const chaves = (lista) => lista.map((i) => i.chave);
 const filtra = (f) => chaves(filtrarLancamentosDoMapa(L, f, { hoje: HOJE, tipos: TIPOS }));
 
-describe('D-PROD-645 — filtros da aba Atividades (puro)', () => {
+describe('D-PROD-646 — filtros da aba Atividades (puro)', () => {
   it('ATV-01 grupo e tipo', () => {
     expect(filtrarLancamentosDoMapa(L, {}, { hoje: HOJE, tipos: TIPOS }), 'sem filtro: a mesma lista').toBe(L);
     expect(filtra({ filtroAtividadeGrupo: ['Manutenção de pasto'] })).toEqual(['l1', 'l4']);
@@ -161,7 +161,7 @@ describe('D-PROD-645 — filtros da aba Atividades (puro)', () => {
   });
 });
 
-describe('D-PROD-645 — painel de filtros da aba Atividades', () => {
+describe('D-PROD-646 — painel de filtros da aba Atividades', () => {
   const montar = (foco, extra = {}) => {
     const setters = {
       setFiltroAtividadeGrupo: vi.fn(), setFiltroAtividadeTipo: vi.fn(), setFiltroAtividadeOperador: vi.fn(),

@@ -14,7 +14,7 @@
  * BARRA-4  rótulo da área: o texto embaixo do nome (UA, descanso, ocupação) não aparece em Pontos nem em Tarefas
  *          (D-PROD-471), só em Lotes (e em Áreas, D-PROD-642) com a cor "UA por Hectare" ou "Situação do Pasto".
  * BARRA-5  perdeu a permissão do foco atual → volta para Lotes.
- * BARRA-14 D-PROD-645 (C3): filtros e resumo da aba Atividades — valem só nela, pintam, escondem pastos, resumem e
+ * BARRA-14 D-PROD-646 (C3): filtros e resumo da aba Atividades — valem só nela, pintam, escondem pastos, resumem e
  *          filtram a lista.
  */
 import React from 'react';
@@ -65,7 +65,7 @@ vi.mock('@/services/tarefaCadastroService', async (importOriginal) => ({
   listarImplementosParaProcesso: vi.fn(async () => []),
   listarFuncionariosParaProcesso: vi.fn(async () => []),
 }));
-// D-PROD-645: as máquinas do serviço e os serviços concluídos "do servidor" (a situação "em andamento" da aba).
+// D-PROD-646: as máquinas do serviço e os serviços concluídos "do servidor" (a situação "em andamento" da aba).
 vi.mock('@/services/maquinasServicoService', async (importOriginal) => ({
   ...(await importOriginal()),
   listarMaquinasDoServico: vi.fn(async () => atividades.escala),
@@ -654,7 +654,7 @@ describe('BARRA-13 — D-PROD-561: aba Atividades', () => {
   });
 });
 
-describe('BARRA-14 — D-PROD-645: filtros e resumo da aba Atividades', () => {
+describe('BARRA-14 — D-PROD-646: filtros e resumo da aba Atividades', () => {
   beforeEach(() => {
     atividades.processos = [];
     atividades.avulsos = [

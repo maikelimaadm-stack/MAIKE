@@ -156,7 +156,7 @@ export default function MapaGeral({ ativo = true } = {}) {
   // D-PROD-642: filtros das abas Áreas (ocupada/livre) e Pontos (tipo de ponto).
   const [prefFiltroOcupacao, setFiltroOcupacao] = useState(/** @type {string | string[]} */ ('todas'));
   const [prefFiltroTipoPonto, setFiltroTipoPonto] = useState(/** @type {string | string[]} */ ('todos'));
-  // D-PROD-645 (C3): filtros da aba Atividades.
+  // D-PROD-646 (C3): filtros da aba Atividades.
   const [prefFiltroAtividadeGrupo, setFiltroAtividadeGrupo] = useState(/** @type {string | string[]} */ ('todos'));
   const [prefFiltroAtividadeTipo, setFiltroAtividadeTipo] = useState(/** @type {string | string[]} */ ('todos'));
   const [prefFiltroAtividadeOperador, setFiltroAtividadeOperador] = useState(/** @type {string | string[]} */ ('todos'));
@@ -913,7 +913,7 @@ export default function MapaGeral({ ativo = true } = {}) {
   const filtroTipoPontoEmVigor = painelFoco.filtrosDePonto ? filtroTipoPonto : 'todos';
   const areasComLote = useMemo(() => new Set(lotes.map((l) => l.area_atual_id).filter(Boolean)), [lotes]);
 
-  // D-PROD-645 (C3): aba Atividades — os filtros rodam sobre o que a aba já leu (lançamentos, tipos, máquinas do
+  // D-PROD-646 (C3): aba Atividades — os filtros rodam sobre o que a aba já leu (lançamentos, tipos, máquinas do
   // serviço), sem consulta nova. Os do lançamento (grupo, tipo, operador, máquina, período) mudam o que conta como
   // atividade (a cor, o texto, o resumo e a lista); os do pasto (situação, dias desde a última) escondem pastos.
   const filtrosDeAtividadeValem = painelFoco.filtrosDeAtividade === true;
@@ -950,7 +950,7 @@ export default function MapaGeral({ ativo = true } = {}) {
   // Setor, tipo de uso, tipo de pastagem ou ocupação: o que está numa área escondida some junto.
   const filtroAreaAtivo = filtroDeAreaAtivo({ filtroSetor, filtroTipoCultura: filtroTipoCulturaEmVigor, filtroTipoPastagem: filtroTipoPastagemEmVigor }) ||
     !filtroSemRestricao(filtroOcupacaoEmVigor) || filtroDePastoDeAtividade;
-  // D-PROD-645: o resumo de baixo da aba Atividades (dos pastos que o mapa mostra) e o filtro da lista da aba.
+  // D-PROD-646: o resumo de baixo da aba Atividades (dos pastos que o mapa mostra) e o filtro da lista da aba.
   const resumoAtividades = useMemo(
     () => (naAbaAtividades ? resumoDasAtividades(areasFiltradas, atividadesDoMapa.porArea) : null),
     [naAbaAtividades, areasFiltradas, atividadesDoMapa],
@@ -1901,7 +1901,7 @@ export default function MapaGeral({ ativo = true } = {}) {
 
   // D-PROD-471: escolhendo os pastos do cocho no mapa (no editor), os já marcados ficam azuis
   const idsEscolhidos = editorAberto && escolhaNoEditor?.tipo === 'areas' ? escolhaNoEditor.ids : null;
-  // D-PROD-645: a última atividade de cada pasto entre as que passam nos filtros da aba.
+  // D-PROD-646: a última atividade de cada pasto entre as que passam nos filtros da aba.
   const ultimasAtividades = atividadesDoMapa.ultimas;
   const corDaAreaNoMapa = useMemo(() => {
     if (!idsEscolhidos && naAbaAtividades) {

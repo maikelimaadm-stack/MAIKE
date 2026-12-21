@@ -16058,6 +16058,6 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Mapa Geral, aba Atividades (etapa C3):** filtros de grupo, tipo, operador, máquina, período (7, 30, 90 dias, 12 meses), situação do pasto (em andamento, feita, sem atividade) e dias desde a última. Os filtros do lançamento mudam a cor, o texto, o resumo e a lista; os do pasto escondem pastos (entram no filtro de área). Ficam salvos por aba; o setor continua geral. Rodam sobre o que já veio, sem consulta a cada troca. O resumo de baixo mostra em andamento · feitas · sem atividade.
 - **Depósito só com o produto** também nas telas da máquina do serviço: Insumos não traz mais o primeiro depósito cadastrado; Receita e Abastecimento só marcam sozinhos quando o produto está em um depósito só. Entrada, compra e destino de transferência seguem com todos os depósitos, porque é ali que o registro do produto nasce no depósito.
 - **Lançar etapa no Planejamento:** já existia (D-PROD-565/566); entram testes de permissão e de lançamento preenchido.
-- iPhone: chega com build novo; web e Android sem build. Relatório: `docs/engineering/ATIVIDADES-CONFIG-D645-REPORT.md`.
+- iPhone: chega com build novo; web e Android sem build. Relatório: `docs/engineering/ATIVIDADES-CONFIG-D646-REPORT.md`.
 
 <!-- Próxima decisão: D-PROD-647 -->

@@ -153,7 +153,7 @@ export default function MapaFiltrosAvancados({
   filtroOcupacao = 'todas', setFiltroOcupacao = undefined,
   filtroTipoPonto = 'todos', setFiltroTipoPonto = undefined,
   tiposPonto = [],
-  // D-PROD-645 (C3): os filtros da aba Atividades e as opções deles (do que a aba já leu).
+  // D-PROD-646 (C3): os filtros da aba Atividades e as opções deles (do que a aba já leu).
   filtroAtividadeGrupo = 'todos', setFiltroAtividadeGrupo = undefined,
   filtroAtividadeTipo = 'todos', setFiltroAtividadeTipo = undefined,
   filtroAtividadeOperador = 'todos', setFiltroAtividadeOperador = undefined,

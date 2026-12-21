@@ -15,7 +15,7 @@
 
 const PREFIXO_USUARIO = 'mapa_geral_filtros_u:';
 
-/** D-PROD-645: os filtros da aba Atividades (marcar vários, como os outros). */
+/** D-PROD-646: os filtros da aba Atividades (marcar vários, como os outros). */
 const CAMPOS_ATIVIDADE = Object.freeze([
   'filtroAtividadeGrupo', 'filtroAtividadeTipo', 'filtroAtividadeOperador', 'filtroAtividadeMaquina',
   'filtroAtividadePeriodo', 'filtroAtividadeSituacao', 'filtroAtividadeUltima',
@@ -53,7 +53,7 @@ export const PADRAO_FILTROS_MAPA = Object.freeze({
   // D-PROD-642: filtros novos das abas Áreas (ocupada/livre) e Pontos (tipo de ponto).
   filtroOcupacao: 'todas',
   filtroTipoPonto: 'todos',
-  // D-PROD-645 (C3): filtros da aba Atividades — grupo e tipo de atividade, operador, máquina, período, situação do
+  // D-PROD-646 (C3): filtros da aba Atividades — grupo e tipo de atividade, operador, máquina, período, situação do
   // pasto e dias desde a última atividade. Valem só na aba Atividades.
   filtroAtividadeGrupo: 'todos',
   filtroAtividadeTipo: 'todos',

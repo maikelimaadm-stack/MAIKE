@@ -50,7 +50,7 @@ export const corDaFaixa = (faixa) => {
 };
 
 /**
- * D-PROD-645 (C3) — o que a aba Atividades lê para pintar, filtrar e resumir: os lançamentos (planejamento e sem
+ * D-PROD-646 (C3) — o que a aba Atividades lê para pintar, filtrar e resumir: os lançamentos (planejamento e sem
  * planejamento), os tipos (o grupo de cada um), as máquinas do serviço e os serviços concluídos. São as MESMAS
  * consultas (mesma chave, em cache) da tela Atividades e das máquinas do serviço: os filtros rodam sobre elas, sem
  * consulta nova a cada troca. Só lê com `ligado`.
@@ -98,7 +98,7 @@ export function LegendaDasAtividades() {
 }
 
 /**
- * "Lista de atividades", embaixo à esquerda (o mesmo cartão do resumo das tarefas). D-PROD-645: com `resumo`, o cartão
+ * "Lista de atividades", embaixo à esquerda (o mesmo cartão do resumo das tarefas). D-PROD-646: com `resumo`, o cartão
  * mostra os pastos do mapa em andamento · feitas · sem atividade (o toque continua abrindo a lista).
  * @param {{ onAbrir: () => void, resumo?: { emAndamento: number, feitas: number, semAtividade: number } | null }} props
  */
@@ -164,7 +164,7 @@ export function BotaoNovaAtividade({ onClick }) {
 
 /**
  * As janelas da aba: a lista de atividades, a nova atividade e o pasto tocado. Os dados do lançamento só são lidos
- * quando uma delas abre. D-PROD-645: `filtro` (os filtros da aba, do Mapa Geral) vale na lista.
+ * quando uma delas abre. D-PROD-646: `filtro` (os filtros da aba, do Mapa Geral) vale na lista.
  * @param {{ aberto: null | "lista" | "nova" | { area: any }, onFechar: () => void, filtro?: FiltroDaLista | null }} props
  */
 export function JanelasDasAtividades({ aberto, onFechar, filtro = null }) {
@@ -190,7 +190,7 @@ function ConteudoDasAtividades({ aberto, onFechar, filtro }) {
  * A lista de atividades: em cima "Meus serviços" (os serviços em andamento com uma máquina sob a minha
  * responsabilidade; "Ver todos" mostra os de todos), cada um abre o serviço no pasto; embaixo os "Lançamentos" de
  * todos os pastos (Todas / Com áreas / Sem áreas, com o pasto ou o centro de custo na linha) e "+ Lançar atividade" no
- * fim. Tocar numa lançada abre o detalhe (Voltar / Excluir / Editar). D-PROD-645: com os filtros do mapa ligados, os
+ * fim. Tocar numa lançada abre o detalhe (Voltar / Excluir / Editar). D-PROD-646: com os filtros do mapa ligados, os
  * lançamentos e os serviços são só os que passam neles.
  * @param {{ dados: any, fazenda: string, onFechar: () => void, filtroDoMapa: FiltroDaLista | null }} props
  */
