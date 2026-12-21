@@ -62,10 +62,15 @@ function MiniEstilo({ estilo }) {
  *   modoColoracao: string, setModoColoracao: (m: string) => void,
  *   podeColorir?: boolean,
  *   camadas?: Array<{ id: string, label: string, checked: boolean, onChange: () => void }>,
+ *   modosColoracao?: readonly string[] | null,
  * }} props
  */
-export default function MapaVisualizacao({ mapType, setMapType, estiloPasto, setEstiloPasto, modoColoracao, setModoColoracao, podeColorir = true, camadas = [] }) {
+export default function MapaVisualizacao({ mapType, setMapType, estiloPasto, setEstiloPasto, modoColoracao, setModoColoracao, podeColorir = true, camadas = [], modosColoracao = null }) {
   const celular = useCelular();
+  // D-PROD-642: cada aba do mapa tem as suas cores (`mapaFoco.js`); aba sem cor de área (Pontos, Tarefas,
+  // Atividades) não mostra o "Colorir pastos por".
+  const modos = Array.isArray(modosColoracao) ? MODOS_COLORACAO.filter((m) => modosColoracao.includes(m.id)) : MODOS_COLORACAO;
+  const mostraCores = modos.length > 1;
   // MODELO BASE1 DO CELULAR (D-PROD-593): cada escolha é a linha de escolha do modelo (nunca botões lado a lado) e
   // cada camada, a linha com a chave; os grupos são cartões. Computador e tablet: o desenho de sempre, abaixo.
   if (celular) {
@@ -76,7 +81,7 @@ export default function MapaVisualizacao({ mapType, setMapType, estiloPasto, set
           {podeColorir ? (
             <>
               <B1LinhaEscolha rotulo="Estilo dos pastos" valor={estiloPasto} opcoes={ESTILOS_PASTO.map((e) => ({ id: e.id, rotulo: e.label }))} onEscolher={setEstiloPasto} obrigatorio semPesquisa testId="mapa-vis-estilo" />
-              <B1LinhaEscolha rotulo="Colorir pastos por" valor={modoColoracao} opcoes={MODOS_COLORACAO.map((m) => ({ id: m.id, rotulo: m.label }))} onEscolher={setModoColoracao} obrigatorio semPesquisa testId="mapa-vis-cores" />
+              {mostraCores ? <B1LinhaEscolha rotulo="Colorir pastos por" valor={modoColoracao} opcoes={modos.map((m) => ({ id: m.id, rotulo: m.label }))} onEscolher={setModoColoracao} obrigatorio semPesquisa testId="mapa-vis-cores" /> : null}
             </>
           ) : null}
         </B1LinhasGrupo>
@@ -117,10 +122,11 @@ export default function MapaVisualizacao({ mapType, setMapType, estiloPasto, set
             </div>
           </section>
 
+          {mostraCores ? (
           <section className="mk-vis__secao" aria-label="Colorir pastos por">
             <h3 className="mk-vis__titulo">Colorir pastos por</h3>
             <div className="mk-vis__chips" role="group">
-              {MODOS_COLORACAO.map((m) => (
+              {modos.map((m) => (
                 <button
                   key={m.id}
                   type="button"
@@ -133,6 +139,7 @@ export default function MapaVisualizacao({ mapType, setMapType, estiloPasto, set
               ))}
             </div>
           </section>
+          ) : null}
         </>
       ) : null}
 

@@ -122,7 +122,7 @@ export default function MapaControlesMobile({
           Filtro · Lotes · Pontos · Visualização no estilo segmentado. */}
       <div className="mk-mapa-faixa">
       <div
-        className={`mk-mapa-barra${showFiltrosButton ? "" : " mk-mapa-barra--sem-cfg"}${segmentos.length >= 4 ? " mk-mapa-barra--4" : ""}`}
+        className={`mk-mapa-barra${showFiltrosButton ? "" : " mk-mapa-barra--sem-cfg"}${segmentos.length >= 4 ? " mk-mapa-barra--4" : ""}${segmentos.length >= 5 ? " mk-mapa-barra--5" : ""}`}
         role="toolbar"
         aria-label="Mapa"
         onKeyDown={andarNaBarra}>
@@ -138,7 +138,7 @@ export default function MapaControlesMobile({
             className="mk-mapa-barra__seg"
             aria-pressed={foco === f.id}
             onClick={() => onFoco?.(f.id)}>
-            {f.id === "pastos" ? "Pontos" : f.rotulo}
+            {f.rotulo}
           </button>
         ))}
         {visualizacaoNaBarra ? (

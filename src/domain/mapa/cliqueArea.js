@@ -47,10 +47,12 @@ export const acaoDoCliqueNaArea = ({ area, selecionandoLocalTarefa, toqueLongoAc
  * D-PROD-349 — toque longo no mapa (lançar tarefa): não começa em cima do ícone de um lote. Ali o toque é do lote
  * (abrir os lotes ou arrastar), e o toque longo dispararia junto com o clique ou o arrasto. D-PROD-353: nem em cima de
  * um cocho, ponto de referência ou tarefa (`sobrePonto`), que o mapa também desenha e que abrem ao toque.
- * @param {{ podeUsarTarefasMapa: boolean, selecionandoLocalTarefa: boolean, sobreLote: boolean, sobrePonto?: boolean }} p
+ * D-PROD-642: só na aba Tarefas (`abaPermite`, de `acoesDoFoco(aba).toqueLongoTarefa`); nas outras abas segurar o
+ * dedo no mapa não abre tarefa nenhuma.
+ * @param {{ podeUsarTarefasMapa: boolean, selecionandoLocalTarefa: boolean, sobreLote: boolean, sobrePonto?: boolean, abaPermite?: boolean }} p
  */
-export const deveComecarToqueLongo = ({ podeUsarTarefasMapa, selecionandoLocalTarefa, sobreLote, sobrePonto = false }) =>
-  Boolean(podeUsarTarefasMapa) && !selecionandoLocalTarefa && !sobreLote && !sobrePonto;
+export const deveComecarToqueLongo = ({ podeUsarTarefasMapa, selecionandoLocalTarefa, sobreLote, sobrePonto = false, abaPermite = true }) =>
+  Boolean(podeUsarTarefasMapa) && abaPermite === true && !selecionandoLocalTarefa && !sobreLote && !sobrePonto;
 
 /**
  * D-PROD-349 — clique no ícone do lote: abre os lotes, a não ser que encerre um toque longo que já abriu o

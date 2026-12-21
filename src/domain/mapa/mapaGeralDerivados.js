@@ -89,6 +89,51 @@ export const filtrarPontosSuplementacaoPorArea = (pontos, { filtroSetor, filtroA
 };
 
 /**
+ * D-PROD-642 — pontos de referência (e bebedouros) depois dos filtros de área: a mesma regra dos cochos. Ponto ligado
+ * a pastos aparece se algum deles aparece; sem pasto ligado, com filtro de setor vale o setor do ponto (sem setor,
+ * some); sem filtro de área, todos.
+ *
+ * @param {any[]} pontos
+ * @param {{ filtroSetor: any, filtroAreaAtivo: boolean, areaIdsFiltrados: Set<string> }} contexto
+ */
+export const filtrarPontosReferenciaPorArea = (pontos, { filtroSetor, filtroAreaAtivo, areaIdsFiltrados }) => {
+  if (!filtroAreaAtivo) return pontos;
+  const setorAtivo = !filtroSemRestricao(filtroSetor);
+  return pontos.filter((ponto) => {
+    const ids = areasDoPonto(ponto);
+    if (ids.length) return ids.some((id) => areaIdsFiltrados.has(id));
+    return setorAtivo ? filtroInclui(filtroSetor, ponto?.setor_id) : true;
+  });
+};
+
+/** D-PROD-642 — tipo do ponto para o filtro da aba Pontos: "Cocho", "Depósito" ou o tipo do ponto de referência. */
+export const TIPO_PONTO_COCHO = 'Cocho';
+export const TIPO_PONTO_DEPOSITO = 'Depósito';
+
+/**
+ * @param {any} ponto ponto de referência (`tipo`) ou ponto de suplementação (`categoria_ponto`)
+ * @param {'referencia' | 'suplementacao'} origem
+ * @returns {string}
+ */
+export const tipoDoPontoNoFiltro = (ponto, origem) => {
+  if (origem === 'suplementacao') return ehDeposito(ponto) ? TIPO_PONTO_DEPOSITO : TIPO_PONTO_COCHO;
+  const tipo = String(ponto?.tipo ?? '').trim();
+  return tipo ? tipo.charAt(0).toUpperCase() + tipo.slice(1).toLowerCase() : 'Outro';
+};
+
+/**
+ * Opções do filtro "Tipo de ponto": cocho e depósito primeiro, depois os tipos dos pontos de referência, sem repetir.
+ * @param {any[]} pontosReferencia já sem os cochos e depósitos
+ * @returns {Array<{ value: string, label: string }>}
+ */
+export const opcoesDeTipoDePonto = (pontosReferencia) => {
+  const outros = [...new Set((pontosReferencia || []).map((p) => tipoDoPontoNoFiltro(p, 'referencia')))]
+    .filter((t) => t !== TIPO_PONTO_COCHO && t !== TIPO_PONTO_DEPOSITO)
+    .sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  return [TIPO_PONTO_COCHO, TIPO_PONTO_DEPOSITO, ...outros].map((t) => ({ value: t, label: t }));
+};
+
+/**
  * Tarefas do mapa depois dos filtros de área.
  *
  * Tarefa com área: some se a área estiver escondida. Só com o filtro de setor

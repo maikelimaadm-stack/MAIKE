@@ -262,12 +262,13 @@ describe('G3-INT-3 — coloração Ocupação pelos lotes do mapa', () => {
 });
 
 describe('G3-INT-4/5 — filtros de área', () => {
-  it('Tipo de pastagem = MOMBACA: lotes e cochos de BRAQUIARIA somem; depósito (sem área) fica', async () => {
+  // D-PROD-642: o tipo de pastagem é filtro da aba Áreas; na aba Lotes (onde o mapa abre) ele não vale — nenhum filtro
+  // escondido mexe no que a aba mostra. Só o Setor vale em todas as abas (teste abaixo).
+  it('Tipo de pastagem = MOMBACA salvo: na aba Lotes não esconde nada (o filtro é da aba Áreas)', async () => {
     salvarFiltrosMapaGeral(ESCOPO, { filtroTipoPastagem: ['MOMBACA'] });
     await montar();
-    await waitFor(() => expect(ids(desenho.ultimo.areas[0])).toEqual(['a1']));
-    expect(ids(desenho.ultimo.lotes?.[0])).toEqual(['l1']);
-    expect(ids(desenho.ultimo.suplementacao?.[0])).toEqual(['c1', 'd1']);
+    await waitFor(() => expect(ids(desenho.ultimo.areas[0])).toEqual(['a1', 'a2']));
+    expect(ids(desenho.ultimo.lotes?.[0])).toContain('l1');
   });
 
   it('setor RETIRO 1: o depósito do setor continua no mapa', async () => {

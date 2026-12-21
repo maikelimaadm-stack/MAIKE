@@ -46,6 +46,7 @@ import {
 import { NOMES_LOTE_LAYER_ID, NOMES_SOURCE_ID, limparCacheNomes } from "@/lib/maplibre/nomesNoMapa.js";
 import useMapRenderer from "@/components/mapa/useMapRenderer.jsx";
 import { acaoDoCliqueNoLote, deveComecarToqueLongo } from "@/domain/mapa/cliqueArea";
+import { acoesDoFoco } from "@/lib/mapaFoco";
 import { esperarImagens, instalarCanvasFalso, svgDaUrl } from "./helpers/canvasLotesFalso.js";
 
 const marcadores = vi.hoisted(() => /** @type {any[]} */ ([]));
@@ -823,6 +824,16 @@ describe("L349-9 — correções da revisão", () => {
     expect(deveComecarToqueLongo({ podeUsarTarefasMapa: true, selecionandoLocalTarefa: false, sobreLote: true })).toBe(false);
     expect(deveComecarToqueLongo({ podeUsarTarefasMapa: false, selecionandoLocalTarefa: false, sobreLote: false })).toBe(false);
     expect(deveComecarToqueLongo({ podeUsarTarefasMapa: true, selecionandoLocalTarefa: true, sobreLote: false })).toBe(false);
+    // D-PROD-642: o toque longo só abre tarefa na aba Tarefas; na aba Lotes (e nas outras) segurar o dedo não faz nada
+    const tarefas = acoesDoFoco("tarefas").toqueLongoTarefa;
+    const lotes = acoesDoFoco("lotes").toqueLongoTarefa;
+    expect(tarefas).toBe(true);
+    expect(lotes).toBe(false);
+    expect(deveComecarToqueLongo({ podeUsarTarefasMapa: true, selecionandoLocalTarefa: false, sobreLote: false, abaPermite: tarefas })).toBe(true);
+    expect(deveComecarToqueLongo({ podeUsarTarefasMapa: true, selecionandoLocalTarefa: false, sobreLote: false, abaPermite: lotes })).toBe(false);
+    for (const aba of ["areas", "pontos", "atividades"]) {
+      expect(deveComecarToqueLongo({ podeUsarTarefasMapa: true, selecionandoLocalTarefa: false, sobreLote: false, abaPermite: acoesDoFoco(aba).toqueLongoTarefa })).toBe(false);
+    }
     expect(acaoDoCliqueNoLote({ toqueLongoAcabouDeDisparar: true })).toBe("ignorar");
     expect(acaoDoCliqueNoLote({ toqueLongoAcabouDeDisparar: false })).toBe("abrir-lotes");
 
@@ -832,13 +843,16 @@ describe("L349-9 — correções da revisão", () => {
     const press = src.slice(src.indexOf("const handlePressStart = (event) => {"), src.indexOf("const handlePressMove"));
     const zera = press.indexOf("longPressTriggeredRef.current = false;");
     const consulta = press.indexOf("rendererHitLoteRef.current?.(");
-    const regra = press.indexOf("deveComecarToqueLongo({ podeUsarTarefasMapa, selecionandoLocalTarefa, sobreLote, sobrePonto })");
+    const regra = press.indexOf("deveComecarToqueLongo({ podeUsarTarefasMapa, selecionandoLocalTarefa, sobreLote, sobrePonto, abaPermite: acoesFoco.toqueLongoTarefa })");
     const arma = press.indexOf("longPressTimerRef.current = setTimeout(");
     expect(zera).toBeGreaterThan(-1);
     expect(consulta).toBeGreaterThan(zera);
     expect(regra).toBeGreaterThan(consulta);
     expect(arma).toBeGreaterThan(regra);
     expect(src).toMatch(/rendererHitLoteRef\.current = renderer\.hitLote;/);
+    // o toque longo só fica ligado com as tarefas no mapa E na aba Tarefas
+    expect(src).toContain("const toqueLongoLiberado = podeUsarTarefasMapa && acoesFoco.toqueLongoTarefa;");
+    expect(press).toContain("if (!toqueLongoLiberado || selecionandoLocalTarefa) return;");
     const clique = src.slice(src.indexOf("const handleClickLotes = useCallback("), src.indexOf("const handleClickTarefa"));
     expect(clique).toMatch(/acaoDoCliqueNoLote\(\{ toqueLongoAcabouDeDisparar: longPressTriggeredRef\.current \}\) === 'ignorar'\) return;/);
     expect(clique.indexOf("acaoDoCliqueNoLote")).toBeLessThan(clique.indexOf("setSelectedLote"));

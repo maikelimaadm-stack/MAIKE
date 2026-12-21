@@ -95,6 +95,7 @@ function modoDoPedido(pedido, pode) {
  *   comMouse?: boolean,
  *   pedido?: { acao: "lote" | "novo" | "editar", tipo?: string | null, item?: any } | null,
  *   onEscolhaNoMapa?: (escolha: null | { tipo: "areas" | "deposito", ids: string[] }) => void,
+ *   tipos?: readonly string[] | null,
  * }} props `onEscolhaNoMapa` (D-PROD-471): avisa o Mapa Geral que o formulário do ponto está escolhendo no mapa os pastos do cocho (com os já marcados) ou o depósito de origem; `comMouse` (D-PROD-402): força o jeito do computador (true) ou do toque (false); sem ele, pela mídia do aparelho; `pontosDoMapa`: os pontos de referência do mapa (para abrir sempre o registro mais novo); `pode`: o que a
  *   permissão do Cadastro do Mapa deixa fazer aqui (sem ela, a ação não aparece); `soRegua`: abre direto na régua e fecha ao concluir ou descartar (a régua das abas do Mapa Geral); `mapa`: o objeto do `MapaGoogleNativo` (`centro()`, `centrar()`, `aoMudarCamera()`); `areas` e `linhas`:
  *   o que já existe no mapa (os alvos do ímã)
@@ -127,7 +128,11 @@ export default function EditorNoMapa({
   comMouse,
   pedido = null,
   onEscolhaNoMapa = () => {},
+  tipos = null,
 }) {
+  /** D-PROD-642: aberto pelo "+" de uma aba do Mapa Geral, o editor oferece e deixa mexer só nos itens dela
+   *  (`["area", "linha"]` na aba Áreas, `["ponto"]` na aba Pontos); `null` = todos (régua e pedidos do cadastro). */
+  const usaTipo = (/** @type {string} */ tipo) => !Array.isArray(tipos) || tipos.includes(tipo);
   /** D-PROD-402: computador com mouse (o teste injeta `comMouse`) */
   const [mouseNoAparelho] = useState(() => (typeof comMouse === "boolean" ? comMouse : temMouse()));
   const queryClient = useQueryClient();
@@ -695,7 +700,7 @@ export default function EditorNoMapa({
   const [folhaAlto, setFolhaAlto] = useState(0);
   const podeMexer = Boolean(pode?.editar || pode?.excluir);
   // o depósito só é tocado durante a escolha do depósito (D-PROD-471): nunca abre as ações do item
-  const tocado = parado && !menu && !janela && podeMexer && itemTocado && itemTocado.tipo !== "deposito" ? itemTocado : null;
+  const tocado = parado && !menu && !janela && podeMexer && itemTocado && itemTocado.tipo !== "deposito" && usaTipo(itemTocado.tipo) ? itemTocado : null;
   const minimoDaForma = forma?.tipo === "area" ? 3 : 2;
 
   // Toque num pasto, ponto ou linha FORA de hora (desenhando, medindo, com a janela dos dados ou um menu aberto) não
@@ -968,9 +973,9 @@ export default function EditorNoMapa({
             {menu !== "mais" && ferramentas}
             {menu === "mais" && (
               <div className="mk-editor-mapa__opcoes" role="menu" aria-label="O que adicionar">
-                {pode?.novo && <Opcao icone={<Hexagon aria-hidden />} texto="Área" atraso={reguaNoMais ? 3 : 2} onClick={() => comecar("area")} />}
-                {pode?.novo && <Opcao icone={<MapPin aria-hidden />} texto="Ponto" atraso={reguaNoMais ? 2 : 1} onClick={() => setMenu("pontos")} />}
-                {pode?.novo && <Opcao icone={<Spline aria-hidden />} texto="Linha" atraso={reguaNoMais ? 1 : 0} onClick={() => comecar("linha")} />}
+                {pode?.novo && usaTipo("area") && <Opcao icone={<Hexagon aria-hidden />} texto="Área" atraso={reguaNoMais ? 3 : 2} onClick={() => comecar("area")} />}
+                {pode?.novo && usaTipo("ponto") && <Opcao icone={<MapPin aria-hidden />} texto="Ponto" atraso={reguaNoMais ? 2 : 1} onClick={() => setMenu("pontos")} />}
+                {pode?.novo && usaTipo("linha") && <Opcao icone={<Spline aria-hidden />} texto="Linha" atraso={reguaNoMais ? 1 : 0} onClick={() => comecar("linha")} />}
                 {reguaNoMais && <Opcao icone={<IconeMedir aria-hidden />} texto={ICONE_DA_ACAO.medirDistancia.rotulo} atraso={0} testId="editor-medir" onClick={() => comecar("medir")} />}
               </div>
             )}

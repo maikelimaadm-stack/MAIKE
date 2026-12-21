@@ -31,10 +31,10 @@ import { useAcessoATarefas } from "@/lib/tarefas/permissoesDaTarefa";
  *   onRequestSelectLocation?: (draft: any) => void, onAbrirTarefa?: ((t: any) => void) | null,
  *   onNovaTarefa?: (() => void) | null, hoje?: string, fuso?: string | null,
  *   formulario?: FormularioDaTarefa | null, onFormularioChange?: (f: FormularioDaTarefa | null) => void,
- *   anim?: "empurrar" | "voltar" | null,
+ *   anim?: "empurrar" | "voltar" | null, idsDoMapa?: Set<string> | null,
  * }} props
  */
-export default function TarefasMapaPanel({ areaId, areaNome, loteId, loteNome, pontoSuplId, onClose, initialCoordinates, openCreateOnMount = false, initialDraft = null, onRequestSelectLocation, onAbrirTarefa = null, onNovaTarefa = null, hoje = undefined, fuso = null, formulario = undefined, onFormularioChange = undefined, anim = null }) {
+export default function TarefasMapaPanel({ areaId, areaNome, loteId, loteNome, pontoSuplId, onClose, initialCoordinates, openCreateOnMount = false, initialDraft = null, onRequestSelectLocation, onAbrirTarefa = null, onNovaTarefa = null, hoje = undefined, fuso = null, formulario = undefined, onFormularioChange = undefined, anim = null, idsDoMapa = null }) {
   const controlado = formulario !== undefined;
   const [interno, setInterno] = useState(/** @returns {FormularioDaTarefa | null} */ () => (openCreateOnMount ? { tarefa: initialDraft?.id ? initialDraft : null, voltarParaLista: false } : null));
   useEffect(() => {
@@ -82,7 +82,7 @@ export default function TarefasMapaPanel({ areaId, areaNome, loteId, loteNome, p
   // D-PROD-398: quem usa o app (para o filtro "Minhas tarefas" da lista).
   const { usuarioId } = useAcessoATarefas();
 
-  const { data: tarefas = [], isLoading: loadingTarefas } = useQuery({
+  const { data: tarefasDaEmpresa = [], isLoading: loadingTarefas } = useQuery({
     queryKey: ['tarefas-mapa', empresaSelecionadaId, areaId, loteId, pontoSuplId],
     queryFn: async () => {
       let filtered = await listarTarefasDaEmpresa(empresaSelecionadaId, { order: '-updated_date' });
@@ -98,6 +98,12 @@ export default function TarefasMapaPanel({ areaId, areaNome, loteId, loteNome, p
     // na primeira vez (D-PROD-218). O padrão `= []` cobre o carregamento.
     staleTime: 60 * 1000,
   });
+  // D-PROD-642: aberta pelo cartão da aba Tarefas com algum filtro do mapa ligado, a lista mostra as MESMAS tarefas que
+  // o mapa filtrado (o número do cartão bate com a lista). Sem filtro, todas, como antes.
+  const tarefas = React.useMemo(
+    () => (idsDoMapa instanceof Set ? tarefasDaEmpresa.filter((t) => idsDoMapa.has(t?.id)) : tarefasDaEmpresa),
+    [tarefasDaEmpresa, idsDoMapa],
+  );
 
   // D-PROD-324 / D-PROD-330: sem internet — ou com o sinal fraco, quando o envio da foto falha por falta de rede —
   // as fotos ficam guardadas no aparelho e sobem sozinhas depois (`fotosDeTarefaAguardandoService`); a tarefa salva

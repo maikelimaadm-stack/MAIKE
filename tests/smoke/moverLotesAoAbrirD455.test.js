@@ -53,7 +53,10 @@ describe("MV6 — o Mapa Geral usa a função", () => {
   it("o botão, a faixa e o arrastar saem de comoMoverLotes, com o mapa do Google aberto (ou vazio enquanto abre)", () => {
     // D-PROD-602: o celular entra na regra (lá o lote arrasta sempre)
     expect(src).toContain("const comoMover = comoMoverLotes({ mapaGoogle, mapa: mapaGoogleWeb, podeMover: Boolean(mapaGeralPermissions.mover_lotes), moverLigado: dragLotesEnabled, celular });");
-    expect(src).toContain("showMoverButton={comoMover.botao && focoAtivo === 'lotes'}");
+    // D-PROD-642: o botão, o arrastar e os dois toques valem só na aba Lotes (`acoesDoFoco(aba).moverLotes`)
+    expect(src).toContain("showMoverButton={comoMover.botao && acoesFoco.moverLotes}");
+    expect(src).toContain("const arrastaSempre = comoMover.arrastaSempre && acoesFoco.moverLotes;");
+    expect(src).toContain("const moverPorToque = comoMover.porToque && acoesFoco.moverLotes;");
     expect(src).toContain("{moverPorToque && !editorAberto &&");
     expect(src).toContain("mapaGeralPermissions.mover_lotes && (dragLotesEnabled || arrastaSempre)");
     // a regra antiga, que mostrava a faixa enquanto o mapa abria, não volta

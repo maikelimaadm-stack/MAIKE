@@ -7,7 +7,8 @@ import { listarBebedourosAtivos } from "@/services/mapaService";
 import { lerChaveDoMapa } from "@/components/mapa/lerChaveDoMapa";
 import {
   bebedouroDoPonto, calcularSituacaoPasto, filtrarLotesPorArea, filtrarPontosSuplementacaoPorArea,
-  filtrarTarefasPorArea, filtrarTarefasDoMapa, responsaveisDasTarefas, filtroDeAreaAtivo, statusOcupacaoPorArea } from "@/domain/mapa/mapaGeralDerivados";
+  filtrarTarefasPorArea, filtrarTarefasDoMapa, responsaveisDasTarefas, filtroDeAreaAtivo, statusOcupacaoPorArea,
+  filtrarPontosReferenciaPorArea, tipoDoPontoNoFiltro, opcoesDeTipoDePonto } from "@/domain/mapa/mapaGeralDerivados";
 import { canAccessPage, canPerformAction } from "@/lib/permissions";
 import { MAPA_GERAL_ACESSO_TOTAL, normalizeMapaGeralPermissions } from "@/lib/mapaGeralPermissions";
 import { podeExcluirLancamentoBebedouro, podeLancarNoBebedouro } from "@/lib/bebedouroPermissions";
@@ -67,7 +68,7 @@ import { useDiaCivil } from "@/hooks/useDiaCivil";
 import { useForragemDaFazenda } from "@/hooks/useForragemDaFazenda";
 import { listEmpresas } from "@/services/empresaService";
 import { lerFiltrosMapaGeral, salvarFiltrosMapaGeral, normalizarFiltrosMapa, camadasVisiveis, preferenciaAplicada, tipoDeMapaSalvo } from "@/lib/mapaGeralFiltrosStorage";
-import { camadasDoFoco, focoEmVigor, focosPermitidos, painelDoFoco } from "@/lib/mapaFoco";
+import { acoesDoFoco, camadasDoFoco, coloracaoDoFoco, focoEmVigor, focosPermitidos, painelDoFoco, tiposDoEditor } from "@/lib/mapaFoco";
 import { useAuth } from "@/lib/AuthContext";
 import { useFiltroDoAssistente } from "@/hooks/useFiltroDoAssistente";
 import { casarNomes } from "@/domain/assistente/filtroTela";
@@ -148,7 +149,12 @@ export default function MapaGeral({ ativo = true } = {}) {
   const [prefFiltroTarefaPrioridade, setFiltroTarefaPrioridade] = useState(/** @type {string | string[]} */ ('todas'));
   const [prefFiltroTarefaResponsavel, setFiltroTarefaResponsavel] = useState(/** @type {string | string[]} */ ('todos'));
   const [prefFiltroTarefaPrazo, setFiltroTarefaPrazo] = useState(/** @type {string | string[]} */ ('todos'));
+  // D-PROD-642: filtros das abas Áreas (ocupada/livre) e Pontos (tipo de ponto).
+  const [prefFiltroOcupacao, setFiltroOcupacao] = useState(/** @type {string | string[]} */ ('todas'));
+  const [prefFiltroTipoPonto, setFiltroTipoPonto] = useState(/** @type {string | string[]} */ ('todos'));
+  // Cor das áreas: a da aba Lotes (`modoColoracao`, como antes) e a da aba Áreas (D-PROD-642).
   const [prefModoColoracao, setModoColoracao] = useState('padrao');
+  const [prefModoColoracaoAreas, setModoColoracaoAreas] = useState('padrao');
   const [estiloPasto, setEstiloPasto] = useState('cheio');
 
   // Painéis
@@ -374,6 +380,8 @@ export default function MapaGeral({ ativo = true } = {}) {
   // D-PROD-405/408: o Cadastro do Mapa abre aqui o editor direto por um pedido no endereço (`?editor=pontos-lote`,
   // `?editor=novo&tipo=…`, `?editor=editar&tipo=…&id=…`; ver `pedidoDoEditor`); ao salvar ou fechar, volta ao
   // cadastro, na aba de origem. `editorPedido`: o pedido que o editor aberto atende (o item já achado no mapa).
+  // D-PROD-642: o editor aberto pelo "+" de uma aba mostra só os itens dela (Áreas: áreas e linhas; Pontos: pontos).
+  const [editorTipos, setEditorTipos] = useState(/** @type {readonly string[] | null} */ (null));
   const [editorPedido, setEditorPedido] = useState(/** @type {null | { acao: 'lote' | 'novo' | 'editar', tipo: string | null, item: any, n: number }} */ (null));
   /** a volta ao cadastro (`aba=…`) do editor aberto por um pedido; `null`: aberto aqui mesmo, no Mapa Geral */
   const voltarAoCadastroRef = useRef(/** @type {string | null} */ (null));
@@ -387,7 +395,7 @@ export default function MapaGeral({ ativo = true } = {}) {
   const fecharEditor = useCallback(() => {
     const volta = voltarAoCadastroRef.current;
     voltarAoCadastroRef.current = null;
-    setEditorAberto(false); setEditorSoRegua(false); setEditorPedido(null); setItemNoEditor(null); setDesenhoNoEditor(null); setEscolhaNoEditor(null);
+    setEditorAberto(false); setEditorSoRegua(false); setEditorPedido(null); setEditorTipos(null); setItemNoEditor(null); setDesenhoNoEditor(null); setEscolhaNoEditor(null);
     return volta;
   }, []);
   // D-PROD-408: saiu do Mapa Geral com o editor aberto por um pedido (o voltar do aparelho ou do navegador, que já leva
@@ -415,17 +423,23 @@ export default function MapaGeral({ ativo = true } = {}) {
   // a mesma regra do antigo botão Tarefas. Perdeu a permissão do foco atual →
   // volta para Lotes (o desenho já usa o foco em vigor; o efeito acerta o estado).
   // D-PROD-561: a aba Atividades com a permissão de ver atividades (e de ver áreas, que ela pinta).
+  // D-PROD-642: a aba Pontos com "Ver cochos" ou "Ver pontos de referência".
   const focosDoMapa = useMemo(() => focosPermitidos({
     visualizarAreas: mapaGeralPermissions.visualizar_areas === true,
+    verPontos: mapaGeralPermissions.visualizar_cochos_suplementacao === true || mapaGeralPermissions.visualizar_pontos_referencia === true,
     usarTarefas: podeUsarTarefasMapa === true,
     verAtividades: podeAtividadesNoMapa === true,
-  }), [mapaGeralPermissions.visualizar_areas, podeUsarTarefasMapa, podeAtividadesNoMapa]);
+  }), [mapaGeralPermissions.visualizar_areas, mapaGeralPermissions.visualizar_cochos_suplementacao, mapaGeralPermissions.visualizar_pontos_referencia, podeUsarTarefasMapa, podeAtividadesNoMapa]);
   const focoAtivo = focoEmVigor(foco, focosDoMapa);
   useEffect(() => {
     if (focoAtivo !== foco) setFoco(focoAtivo);
   }, [foco, focoAtivo]);
   // Objeto constante por foco: serve de dependência dos `sync*` sem redesenhar à toa.
   const camadasFoco = camadasDoFoco(focoAtivo);
+  // D-PROD-642: o que dá para fazer na aba (editor, mover lotes, toque longo, toque na área, cores, resumo).
+  const acoesFoco = acoesDoFoco(focoAtivo);
+  // D-PROD-642: segurar o dedo no mapa (MapLibre) abre tarefa nova SÓ na aba Tarefas.
+  const toqueLongoLiberado = podeUsarTarefasMapa && acoesFoco.toqueLongoTarefa;
   // D-PROD-561: aba Atividades — a última atividade de cada pasto (cor e texto) e as janelas da aba.
   const naAbaAtividades = focoAtivo === 'atividades';
   const naAbaAtividadesRef = useRef(false);
@@ -470,13 +484,23 @@ export default function MapaGeral({ ativo = true } = {}) {
     filtroPesoMin: prefFiltroPesoMin, filtroPesoMax: prefFiltroPesoMax, modoColoracao: prefModoColoracao,
     filtroTarefaStatus: prefFiltroTarefaStatus, filtroTarefaPrioridade: prefFiltroTarefaPrioridade,
     filtroTarefaResponsavel: prefFiltroTarefaResponsavel, filtroTarefaPrazo: prefFiltroTarefaPrazo,
+    filtroOcupacao: prefFiltroOcupacao, filtroTipoPonto: prefFiltroTipoPonto, modoColoracaoAreas: prefModoColoracaoAreas,
   }, { podeFiltrar, podeColorir });
   const {
     showHectaresAreas, showTaskIcons,
     filtroCategoria, filtroIdentificador, filtroStatus, filtroSistema, filtroAlertaTipo,
-    filtroTipoCultura, filtroTipoPastagem, filtroSetor, filtroPesoMin, filtroPesoMax, modoColoracao,
+    filtroTipoCultura, filtroTipoPastagem, filtroSetor, filtroPesoMin, filtroPesoMax,
     filtroTarefaStatus, filtroTarefaPrioridade, filtroTarefaResponsavel, filtroTarefaPrazo,
+    filtroOcupacao, filtroTipoPonto,
   } = prefAplicada;
+  // D-PROD-642: a cor das áreas em vigor é a da aba (Lotes e Áreas guardam cada uma a sua; nas outras, a cor da área).
+  const modoColoracao = coloracaoDoFoco(focoAtivo, { lotes: prefAplicada.modoColoracao, areas: prefAplicada.modoColoracaoAreas });
+  const modosColoracaoDaAba = Array.isArray(acoesFoco.cores) ? acoesFoco.cores : [];
+  /** Muda a cor da aba aberta (a da aba Lotes ou a da aba Áreas). */
+  const setModoColoracaoDaAba = useCallback((/** @type {string} */ modo) => {
+    if (focoAtivo === 'areas') setModoColoracaoAreas(modo);
+    else setModoColoracao(modo);
+  }, [focoAtivo]);
 
   const {
     showAreas, showNomesAreas, showPontos, showLinhas, showLotes, showCochos, showDepositos, showAlertas,
@@ -519,7 +543,10 @@ export default function MapaGeral({ ativo = true } = {}) {
     setFiltroTarefaPrioridade(st.filtroTarefaPrioridade);
     setFiltroTarefaResponsavel(st.filtroTarefaResponsavel);
     setFiltroTarefaPrazo(st.filtroTarefaPrazo);
+    setFiltroOcupacao(st.filtroOcupacao);
+    setFiltroTipoPonto(st.filtroTipoPonto);
     setModoColoracao(st.modoColoracao);
+    setModoColoracaoAreas(st.modoColoracaoAreas);
     setEstiloPasto(st.estiloPasto);
     setFiltrosCarregados(escopoFiltros.chave);
   }, [escopoFiltros, setMapType]);
@@ -558,10 +585,13 @@ export default function MapaGeral({ ativo = true } = {}) {
       filtroTarefaPrioridade: prefFiltroTarefaPrioridade,
       filtroTarefaResponsavel: prefFiltroTarefaResponsavel,
       filtroTarefaPrazo: prefFiltroTarefaPrazo,
+      filtroOcupacao: prefFiltroOcupacao,
+      filtroTipoPonto: prefFiltroTipoPonto,
       modoColoracao: prefModoColoracao,
+      modoColoracaoAreas: prefModoColoracaoAreas,
       estiloPasto,
     });
-  }, [escopoFiltros, filtrosCarregados, mapType, prefFiltroTarefaStatus, prefFiltroTarefaPrioridade, prefFiltroTarefaResponsavel, prefFiltroTarefaPrazo, prefShowAreas, prefShowPontos, prefShowLinhas, prefShowLotes, prefShowTaskIcons, prefDragLotesEnabled, prefShowCochos, prefShowDepositos, prefShowAlertas, prefShowUserLocation, prefShowNomesAreas, prefShowHectaresAreas, prefFiltroCategoria, prefFiltroIdentificador, prefFiltroStatus, prefFiltroSistema, prefFiltroAlertaTipo, prefFiltroTipoCultura, prefFiltroTipoPastagem, prefFiltroSetor, prefFiltroPesoMin, prefFiltroPesoMax, prefModoColoracao, estiloPasto]);
+  }, [escopoFiltros, filtrosCarregados, mapType, prefFiltroTarefaStatus, prefFiltroTarefaPrioridade, prefFiltroTarefaResponsavel, prefFiltroTarefaPrazo, prefShowAreas, prefShowPontos, prefShowLinhas, prefShowLotes, prefShowTaskIcons, prefDragLotesEnabled, prefShowCochos, prefShowDepositos, prefShowAlertas, prefShowUserLocation, prefShowNomesAreas, prefShowHectaresAreas, prefFiltroCategoria, prefFiltroIdentificador, prefFiltroStatus, prefFiltroSistema, prefFiltroAlertaTipo, prefFiltroTipoCultura, prefFiltroTipoPastagem, prefFiltroSetor, prefFiltroPesoMin, prefFiltroPesoMax, prefModoColoracao, prefModoColoracaoAreas, prefFiltroOcupacao, prefFiltroTipoPonto, estiloPasto]);
 
   // ─── Queries ───
   const ST = 5 * 60 * 1000;
@@ -786,10 +816,20 @@ export default function MapaGeral({ ativo = true } = {}) {
     setFiltroAlertaTipo('todos');
     setFiltroPesoMin(f.peso_min ?? null);
     setFiltroPesoMax(f.peso_max ?? null);
-    if (f.colorir_por && (podeColorir || f.colorir_por === 'padrao')) setModoColoracao(f.colorir_por);
-    if (f.categorias?.length || f.sistemas?.length || f.peso_min !== undefined || f.peso_max !== undefined) {
+    // D-PROD-642: cada aba tem as suas cores e os seus filtros — a cor pedida vai para a aba que a tem (Lotes primeiro),
+    // e o filtro de uso da área ou de pastagem leva à aba Áreas (que é onde ele vale).
+    const filtroDeLotePedido = Boolean(f.categorias?.length || f.sistemas?.length || f.peso_min !== undefined || f.peso_max !== undefined);
+    const filtroDeAreaPedido = Boolean(f.tipos_cultura?.length || f.tipos_pastagem?.length);
+    if (f.colorir_por && (podeColorir || f.colorir_por === 'padrao')) {
+      const daAbaLotes = /** @type {readonly string[]} */ (acoesDoFoco('lotes').cores).includes(f.colorir_por);
+      if (daAbaLotes || filtroDeLotePedido) setModoColoracao(f.colorir_por);
+      if (!daAbaLotes || filtroDeAreaPedido) setModoColoracaoAreas(f.colorir_por);
+      if (!daAbaLotes && !filtroDeLotePedido) setFoco('areas');
+    }
+    if (filtroDeAreaPedido && !filtroDeLotePedido) setFoco('areas');
+    if (filtroDeLotePedido) {
       setShowLotes(true);
-      // Foco Pontos/Tarefas esconde os lotes (D-PROD-218): o filtro de lote volta ao foco Lotes.
+      // As outras abas escondem os lotes (D-PROD-218): o filtro de lote volta à aba Lotes.
       setFoco('lotes');
     }
     if (f.colorir_por || f.setores?.length || f.tipos_cultura?.length || f.tipos_pastagem?.length) setShowAreas(true);
@@ -836,18 +876,24 @@ export default function MapaGeral({ ativo = true } = {}) {
   const filtroTipoCulturaEmVigor = painelFoco.filtrosDeArea === 'todos' ? filtroTipoCultura : 'todas';
   const filtroTipoPastagemEmVigor = painelFoco.filtrosDeArea === 'todos' ? filtroTipoPastagem : 'todas';
   const filtrosDeLoteValem = painelFoco.filtrosDeLote;
+  // D-PROD-642: "Ocupada / Livre" só na aba Áreas (pelos lotes que o mapa já carregou); o tipo de ponto só na aba Pontos.
+  const filtroOcupacaoEmVigor = painelFoco.filtrosDeArea === 'todos' ? filtroOcupacao : 'todas';
+  const filtroTipoPontoEmVigor = painelFoco.filtrosDePonto ? filtroTipoPonto : 'todos';
+  const areasComLote = useMemo(() => new Set(lotes.map((l) => l.area_atual_id).filter(Boolean)), [lotes]);
 
   // Filtrar áreas
   const areasFiltradas = useMemo(() => areas.filter((a) => {
     if (!filtroInclui(filtroSetor, a.setor_id)) return false;
     if (!filtroInclui(filtroTipoCulturaEmVigor, a.tipo_cultura)) return false;
     if (!filtroInclui(filtroTipoPastagemEmVigor, a.tipo_pastagem)) return false;
+    if (!filtroInclui(filtroOcupacaoEmVigor, areasComLote.has(a.id) ? 'ocupada' : 'livre')) return false;
     return true;
-  }), [areas, filtroSetor, filtroTipoCulturaEmVigor, filtroTipoPastagemEmVigor]);
+  }), [areas, filtroSetor, filtroTipoCulturaEmVigor, filtroTipoPastagemEmVigor, filtroOcupacaoEmVigor, areasComLote]);
 
   const areaIdsFiltrados = useMemo(() => new Set(areasFiltradas.map((area) => area.id)), [areasFiltradas]);
-  // Setor, tipo de uso ou tipo de pastagem: o que está numa área escondida some junto.
-  const filtroAreaAtivo = filtroDeAreaAtivo({ filtroSetor, filtroTipoCultura: filtroTipoCulturaEmVigor, filtroTipoPastagem: filtroTipoPastagemEmVigor });
+  // Setor, tipo de uso, tipo de pastagem ou ocupação: o que está numa área escondida some junto.
+  const filtroAreaAtivo = filtroDeAreaAtivo({ filtroSetor, filtroTipoCultura: filtroTipoCulturaEmVigor, filtroTipoPastagem: filtroTipoPastagemEmVigor }) ||
+    !filtroSemRestricao(filtroOcupacaoEmVigor);
 
   // Filtrar lotes
   const lotesFiltrados = useMemo(() => filtrarLotesPorArea(lotesComAlerta, { filtroAreaAtivo, areaIdsFiltrados }).filter((lote) => {
@@ -869,12 +915,14 @@ export default function MapaGeral({ ativo = true } = {}) {
   }), [filtroSetor, filtroAreaAtivo, pontosSuplementacaoDecorados, areaIdsFiltrados]);
 
   const cochosFiltrados = useMemo(() => {
-    return pontosSuplementacaoFiltrados.filter((ponto) => normalizeText(ponto.categoria_ponto || 'COCHO') !== 'DEPOSITO');
-  }, [pontosSuplementacaoFiltrados]);
+    return pontosSuplementacaoFiltrados.filter((ponto) => normalizeText(ponto.categoria_ponto || 'COCHO') !== 'DEPOSITO' &&
+      filtroInclui(filtroTipoPontoEmVigor, tipoDoPontoNoFiltro(ponto, 'suplementacao')));
+  }, [pontosSuplementacaoFiltrados, filtroTipoPontoEmVigor]);
 
   const depositosFiltrados = useMemo(() => {
-    return pontosSuplementacaoFiltrados.filter((ponto) => normalizeText(ponto.categoria_ponto || '') === 'DEPOSITO');
-  }, [pontosSuplementacaoFiltrados]);
+    return pontosSuplementacaoFiltrados.filter((ponto) => normalizeText(ponto.categoria_ponto || '') === 'DEPOSITO' &&
+      filtroInclui(filtroTipoPontoEmVigor, tipoDoPontoNoFiltro(ponto, 'suplementacao')));
+  }, [pontosSuplementacaoFiltrados, filtroTipoPontoEmVigor]);
   // D-PROD-471: os depósitos ativos da fazenda, sem os filtros do mapa — os que o formulário do cocho deixa escolher
   const depositosDaFazenda = useMemo(() => {
     return pontosSuplementacaoDecorados.filter((ponto) => normalizeText(ponto.categoria_ponto || '') === 'DEPOSITO' && (ponto.status ?? 'Ativo') === 'Ativo');
@@ -887,6 +935,16 @@ export default function MapaGeral({ ativo = true } = {}) {
     const porArea = filtrarTarefasPorArea(tarefasMapa, { filtroSetor, filtroTipoCultura: filtroTipoCulturaEmVigor, filtroTipoPastagem: filtroTipoPastagemEmVigor, areaIdsFiltrados, nomesSetores });
     return painelFoco.filtrosDeTarefa ? filtrarTarefasDoMapa(porArea, { filtroTarefaStatus, filtroTarefaPrioridade, filtroTarefaResponsavel, filtroTarefaPrazo, hoje }) : porArea;
   }, [filtroSetor, filtroTipoCulturaEmVigor, filtroTipoPastagemEmVigor, tarefasMapa, setores, areaIdsFiltrados, painelFoco, filtroTarefaStatus, filtroTarefaPrioridade, filtroTarefaResponsavel, filtroTarefaPrazo, hoje]);
+  // D-PROD-642: a lista aberta pelo cartão da aba Tarefas segue o mapa quando algum filtro (setor ou de tarefa) está
+  // ligado; aberta de um pasto, lote ou cocho (contexto), o painel filtra sozinho, como antes.
+  const filtroDeTarefaLigado = !filtroSemRestricao(filtroSetor) || (painelFoco.filtrosDeTarefa && (
+    !filtroSemRestricao(filtroTarefaStatus) || !filtroSemRestricao(filtroTarefaPrioridade) ||
+    !filtroSemRestricao(filtroTarefaResponsavel) || !filtroSemRestricao(filtroTarefaPrazo)));
+  const tarefasContextoVazio = !tarefasContext.areaId && !tarefasContext.loteId && !tarefasContext.pontoSuplId;
+  const idsDasTarefasDoMapa = useMemo(
+    () => (focoAtivo === 'tarefas' && tarefasContextoVazio && filtroDeTarefaLigado ? new Set(tarefasMapaFiltradas.map((t) => t.id)) : null),
+    [focoAtivo, tarefasContextoVazio, filtroDeTarefaLigado, tarefasMapaFiltradas],
+  );
   // Opções do filtro "Responsável" (das tarefas do mapa).
   const responsaveisTarefas = useMemo(() => responsaveisDasTarefas(tarefasMapa), [tarefasMapa]);
   // D-PROD-321: atrasada = o dia do prazo já passou (vencer hoje ainda não é atraso), como nos detalhes.
@@ -1263,8 +1321,9 @@ export default function MapaGeral({ ativo = true } = {}) {
   // mostrava a faixa dos dois toques no site até o mapa abrir).
   // D-PROD-602: no celular o lote arrasta sempre (com a permissão), sem depender do "Mover" gravado.
   const comoMover = comoMoverLotes({ mapaGoogle, mapa: mapaGoogleWeb, podeMover: Boolean(mapaGeralPermissions.mover_lotes), moverLigado: dragLotesEnabled, celular });
-  const arrastaSempre = comoMover.arrastaSempre;
-  const moverPorToque = comoMover.porToque;
+  // D-PROD-642: mover lotes só na aba Lotes — fora dela, nem arrastar nem pegar por toque (a faixa some).
+  const arrastaSempre = comoMover.arrastaSempre && acoesFoco.moverLotes;
+  const moverPorToque = comoMover.porToque && acoesFoco.moverLotes;
   const moverPorToqueRef = useRef(false);
   moverPorToqueRef.current = moverPorToque;
   const [lotePego, setLotePego] = useState(/** @type {null | { lotes: any[], areaId: string }} */ (null));
@@ -1273,6 +1332,10 @@ export default function MapaGeral({ ativo = true } = {}) {
   useEffect(() => {
     if (!moverPorToque) setLotePego(null);
   }, [moverPorToque]);
+  // D-PROD-642: trocou de aba, o lote pego por toque fica solto (o próximo toque num pasto não move nada).
+  useEffect(() => {
+    setLotePego(null);
+  }, [focoAtivo]);
   // D-PROD-427: o voltar do Android no modo de mover lotes: solta o lote pego; sem lote pego, sai do modo.
   useVoltar(() => {
     if (lotePegoRef.current) setLotePego(null);
@@ -1676,7 +1739,7 @@ export default function MapaGeral({ ativo = true } = {}) {
     };
 
     const handlePressStart = (event) => {
-      if (!podeUsarTarefasMapa || selecionandoLocalTarefa) return;
+      if (!toqueLongoLiberado || selecionandoLocalTarefa) return;
       const point = getPointFromEvent(event);
       if (!point) return;
       longPressTriggeredRef.current = false;
@@ -1686,7 +1749,7 @@ export default function MapaGeral({ ativo = true } = {}) {
       const noMapa = { x: point.x - rect.left, y: point.y - rect.top };
       const sobreLote = Boolean(rendererHitLoteRef.current?.(noMapa));
       const sobrePonto = Boolean(rendererHitPontoRef.current?.(noMapa));
-      if (!deveComecarToqueLongo({ podeUsarTarefasMapa, selecionandoLocalTarefa, sobreLote, sobrePonto })) {
+      if (!deveComecarToqueLongo({ podeUsarTarefasMapa, selecionandoLocalTarefa, sobreLote, sobrePonto, abaPermite: acoesFoco.toqueLongoTarefa })) {
         clearLongPress();
         longPressStartRef.current = null;
         return;
@@ -1733,7 +1796,7 @@ export default function MapaGeral({ ativo = true } = {}) {
     const onMoveStart = () => clearLongPress();
     // Clique/menu sobre área é tratado pelo renderer (área) — aqui só o resto do mapa.
     const onContextMenu = (event) => {
-      if (!podeUsarTarefasMapa || selecionandoLocalTarefa || !event?.lngLat) return;
+      if (!toqueLongoLiberado || selecionandoLocalTarefa || !event?.lngLat) return;
       if (rendererHitRef.current?.(event.point)) return;
       abrirLancamentoTarefa({ lat: event.lngLat.lat, lng: event.lngLat.lng });
     };
@@ -1769,7 +1832,7 @@ export default function MapaGeral({ ativo = true } = {}) {
       mapElement.removeEventListener('touchcancel', handlePressEnd);
       listeners.forEach((listener) => listener?.remove());
     };
-  }, [mapReady, selecionandoLocalTarefa, abrirLancamentoTarefa, handleSelectTaskLocation, detectarAreaPorCoordenada, podeUsarTarefasMapa]);
+  }, [mapReady, selecionandoLocalTarefa, abrirLancamentoTarefa, handleSelectTaskLocation, detectarAreaPorCoordenada, podeUsarTarefasMapa, toqueLongoLiberado, acoesFoco]);
 
   // D-PROD-471: escolhendo os pastos do cocho no mapa (no editor), os já marcados ficam azuis
   const idsEscolhidos = editorAberto && escolhaNoEditor?.tipo === 'areas' ? escolhaNoEditor.ids : null;
@@ -1832,12 +1895,18 @@ export default function MapaGeral({ ativo = true } = {}) {
     );
   }, [areasFiltradas, showNomesAreas, showAreas, showHectaresAreas, mapReady, mapaGoogle, marcadoresGoogle, modoColoracao, camadasFoco, getLabelExtraText, textoDoMarcado, textoDasAtividades, mapaGeralPermissions.visualizar_areas, mapaGeralPermissions.visualizar_nomes_areas]);
   // Filtrar pontos de referência: ocultar tipo "Cocho" quando cochos/suplementação estão ocultos
-  const pontosFiltrados = useMemo(() => {
+  const pontosDeReferencia = useMemo(() => {
     return pontos.filter((p) => {
       const tipo = (p.tipo || '').toUpperCase().trim();
       return tipo !== 'COCHO' && tipo !== 'COCHOS' && tipo !== 'DEPOSITO' && tipo !== 'DEPÓSITO';
     });
   }, [pontos]);
+  // D-PROD-642: os pontos de referência seguem o setor (e os filtros de área) como os cochos; na aba Pontos, também o
+  // tipo de ponto.
+  const pontosFiltrados = useMemo(() => filtrarPontosReferenciaPorArea(pontosDeReferencia, { filtroSetor, filtroAreaAtivo, areaIdsFiltrados })
+    .filter((p) => filtroInclui(filtroTipoPontoEmVigor, tipoDoPontoNoFiltro(p, 'referencia'))),
+  [pontosDeReferencia, filtroSetor, filtroAreaAtivo, areaIdsFiltrados, filtroTipoPontoEmVigor]);
+  const opcoesTipoPonto = useMemo(() => opcoesDeTipoDePonto(pontosDeReferencia), [pontosDeReferencia]);
 
   // D-PROD-471: escolhendo o depósito de origem do cocho (no editor), o mapa mostra SÓ os depósitos
   const soDepositos = editorAberto && escolhaNoEditor?.tipo === 'deposito';
@@ -1907,6 +1976,15 @@ export default function MapaGeral({ ativo = true } = {}) {
   const pesoTotalFiltrado = lotesFiltrados.reduce((s, l) => s + (Number(l.peso_medio_kg) || 0) * (Number(l.quantidade_cabecas) || 0), 0);
   const pesoMedioGeral = totalCabecas > 0 && pesoTotalFiltrado > 0 ? Math.round(pesoTotalFiltrado / totalCabecas) : 0;
   const areasOcupadas = new Set(lotesFiltrados.map((l) => l.area_atual_id).filter(Boolean)).size;
+  // D-PROD-642: resumo das abas Áreas (áreas, hectares, ocupadas e livres) e Pontos (cochos, depósitos e pontos).
+  const hectaresDasAreas = areasFiltradas.reduce((soma, a) => soma + (Number(a.tamanho_hectares) || 0), 0);
+  const ocupadasDasAreas = areasFiltradas.filter((a) => areasComLote.has(a.id)).length;
+  const resumoDasAreas = { total: areasFiltradas.length, hectares: Math.round(hectaresDasAreas), ocupadas: ocupadasDasAreas, livres: areasFiltradas.length - ocupadasDasAreas };
+  const resumoDosPontos = {
+    cochos: showCochos ? cochosFiltrados.length : 0,
+    depositos: showDepositos ? depositosFiltrados.length : 0,
+    referencia: showPontos ? pontosFiltrados.length : 0,
+  };
   const totalAlertas = lotesFiltrados.filter((l) => l.alertas.length > 0).length;
 
   return (
@@ -1916,7 +1994,7 @@ export default function MapaGeral({ ativo = true } = {}) {
           mapType={mapaGoogle ? mapType : mapTypeEfetivo} setMapType={setMapType}
           /* Mover só com a permissão que o faz funcionar: sem ela o toque só mudaria uma preferência gravada que o
              usuário não vê (PREF-04). D-PROD-385: e só na aba Lotes, a única que mostra os lotes. */
-          showMoverButton={comoMover.botao && focoAtivo === 'lotes'}
+          showMoverButton={comoMover.botao && acoesFoco.moverLotes}
           dragEnabled={dragLotesEnabled}
           onToggleDrag={() => {if (!mapaGeralPermissions.mover_lotes) return;setDragLotesEnabled((prev) => !prev);}}
           /* D-PROD-218: barra do topo ⚙ · Lotes · Pastos · Tarefas no lugar dos
@@ -1938,9 +2016,9 @@ export default function MapaGeral({ ativo = true } = {}) {
           // D-PROD-602: no celular, um "+" só: as ações da aba e "Medir distância" (a régua saiu da pilha). Escondido com
           // a folha de Filtro ou de Visualização aberta (mapa-controles-v13.css, .mk-mapa--folha-do-topo).
           <MaisDoMapa opcoes={[
-          ...(focoAtivo === 'pastos' && podeAbrirEditor ? [{
+          ...(acoesFoco.editor && podeAbrirEditor ? [{
             id: 'editar', texto: 'Editar o mapa', icone: podeNoEditor.novo ? ICONE_DA_ACAO.novo.web : ICONE_DA_ACAO.editar.web,
-            onEscolher: () => { voltarAoCadastroRef.current = null; setEditorSoRegua(false); setEditorPedido(null); setEditorAberto(true); }
+            onEscolher: () => { voltarAoCadastroRef.current = null; setEditorSoRegua(false); setEditorPedido(null); setEditorTipos(tiposDoEditor(focoAtivo)); setEditorAberto(true); }
           }] : []),
           ...(naAbaAtividades && podeLancarAtividadeNoMapa ? [{
             id: 'atividade', texto: 'Lançar atividade', icone: ICONE_DA_ACAO.novo.web, onEscolher: () => setJanelaAtividades('nova')
@@ -1959,10 +2037,10 @@ export default function MapaGeral({ ativo = true } = {}) {
               }}>
               <Ruler size={22} aria-hidden />
             </button>
-            {focoAtivo === 'pastos' && podeAbrirEditor ?
+            {acoesFoco.editor && podeAbrirEditor ?
               // D-PROD-385: o "+" abre o editor no próprio mapa (sem trocar de tela), no app e no site
               <button type="button" className="mk-mapa-novo-ponto" aria-label="Editar o mapa" title="Adicionar e editar pastos, pontos e linhas" data-mk-novo-ponto="" data-testid="abrir-editor-mapa"
-                onClick={() => { voltarAoCadastroRef.current = null; setEditorSoRegua(false); setEditorPedido(null); setEditorAberto(true); }}>
+                onClick={() => { voltarAoCadastroRef.current = null; setEditorSoRegua(false); setEditorPedido(null); setEditorTipos(tiposDoEditor(focoAtivo)); setEditorAberto(true); }}>
                 {podeNoEditor.novo ? <Plus size={30} strokeWidth={2.6} aria-hidden /> : <Pencil size={24} aria-hidden />}
               </button> :
             null}
@@ -1974,7 +2052,8 @@ export default function MapaGeral({ ativo = true } = {}) {
           <MapaVisualizacao
             mapType={mapaGoogle ? mapType : mapTypeEfetivo} setMapType={setMapType}
             estiloPasto={estiloPasto} setEstiloPasto={setEstiloPasto}
-            modoColoracao={modoColoracao} setModoColoracao={setModoColoracao}
+            modoColoracao={modoColoracao} setModoColoracao={setModoColoracaoDaAba}
+            modosColoracao={modosColoracaoDaAba}
             podeColorir={podeColorir} />
           } />
 
@@ -2057,6 +2136,7 @@ export default function MapaGeral({ ativo = true } = {}) {
               mapa={mapaDoEditor}
               soRegua={editorSoRegua}
               pedido={editorPedido}
+              tipos={editorSoRegua || editorPedido ? null : editorTipos}
               pontosDoMapa={pontos}
               pode={podeNoEditor}
               onFechar={() => {
@@ -2121,6 +2201,41 @@ export default function MapaGeral({ ativo = true } = {}) {
         </> :
         naAbaAtividades ?
         <BotaoListaDeAtividades onAbrir={() => setJanelaAtividades('lista')} /> :
+        acoesFoco.resumo === 'areas' ?
+        // D-PROD-642: aba Áreas — "48 áreas · 3.250 ha · 32 ocupadas · 16 livres" (das áreas que o filtro deixa).
+        <div className="mk-mapa-resumo mk-mapa-card" aria-label="Resumo das áreas" data-mk-resumo-areas="">
+          <div className="mk-mapa-resumo__item">
+            <span className="mk-mapa-resumo__num mk-mapa-resumo__num--verde">{resumoDasAreas.total.toLocaleString('pt-BR')}</span>
+            <span className="mk-mapa-resumo__rot">{resumoDasAreas.total === 1 ? 'área' : 'áreas'}</span>
+          </div>
+          <div className="mk-mapa-resumo__item">
+            <span className="mk-mapa-resumo__num">{resumoDasAreas.hectares.toLocaleString('pt-BR')}<small> ha</small></span>
+          </div>
+          <div className="mk-mapa-resumo__item">
+            <span className="mk-mapa-resumo__num">{resumoDasAreas.ocupadas.toLocaleString('pt-BR')}</span>
+            <span className="mk-mapa-resumo__rot">{resumoDasAreas.ocupadas === 1 ? 'ocupada' : 'ocupadas'}</span>
+          </div>
+          <div className="mk-mapa-resumo__item">
+            <span className="mk-mapa-resumo__num">{resumoDasAreas.livres.toLocaleString('pt-BR')}</span>
+            <span className="mk-mapa-resumo__rot">{resumoDasAreas.livres === 1 ? 'livre' : 'livres'}</span>
+          </div>
+        </div> :
+        acoesFoco.resumo === 'pontos' ?
+        // D-PROD-642: aba Pontos — os cochos, depósitos e pontos de referência que o mapa mostra (não o rebanho).
+        <div className="mk-mapa-resumo mk-mapa-card" aria-label="Resumo dos pontos" data-mk-resumo-pontos="">
+          <div className="mk-mapa-resumo__item">
+            <span className="mk-mapa-resumo__num mk-mapa-resumo__num--verde">{resumoDosPontos.cochos.toLocaleString('pt-BR')}</span>
+            <span className="mk-mapa-resumo__rot">{resumoDosPontos.cochos === 1 ? 'cocho' : 'cochos'}</span>
+          </div>
+          <div className="mk-mapa-resumo__item">
+            <span className="mk-mapa-resumo__num">{resumoDosPontos.depositos.toLocaleString('pt-BR')}</span>
+            <span className="mk-mapa-resumo__rot">{resumoDosPontos.depositos === 1 ? 'depósito' : 'depósitos'}</span>
+          </div>
+          <div className="mk-mapa-resumo__item">
+            <span className="mk-mapa-resumo__num">{resumoDosPontos.referencia.toLocaleString('pt-BR')}</span>
+            <span className="mk-mapa-resumo__rot">{resumoDosPontos.referencia === 1 ? 'ponto' : 'pontos'}</span>
+          </div>
+        </div> :
         <>
         {/* Resumo inferior (D-PROD-131): cartão único, números grandes e rótulos discretos */}
         {/* D-PROD-213: com permissão de ver lotes, o cartão abre o Resumo do Rebanho. */}
@@ -2130,7 +2245,8 @@ export default function MapaGeral({ ativo = true } = {}) {
             onClick: () => setShowResumoRebanho(true),
             onKeyDown: (/** @type {React.KeyboardEvent} */ e) => {if (e.key === 'Enter' || e.key === ' ') {e.preventDefault();setShowResumoRebanho(true);}}
           } : {})}>
-          {/* D-PROD-285: uma linha só — "1.319 animais · 250 kg · 12 áreas" (milhar pt-BR). */}
+          {/* D-PROD-285: uma linha só — "1.319 animais · 250 kg · 12 ocupadas" (milhar pt-BR); D-PROD-642: as áreas
+              contadas são as ocupadas pelos lotes do filtro. */}
           <div className="mk-mapa-resumo__item">
             <span className="mk-mapa-resumo__num mk-mapa-resumo__num--verde" data-valor={totalCabecas}>{totalCabecas.toLocaleString('pt-BR')}</span>
             <span className="mk-mapa-resumo__rot">animais</span>
@@ -2141,8 +2257,8 @@ export default function MapaGeral({ ativo = true } = {}) {
             </div>
           }
           <div className="mk-mapa-resumo__item">
-            <span className="mk-mapa-resumo__num">{areasFiltradas.length.toLocaleString('pt-BR')}</span>
-            <span className="mk-mapa-resumo__rot">áreas</span>
+            <span className="mk-mapa-resumo__num">{areasOcupadas.toLocaleString('pt-BR')}</span>
+            <span className="mk-mapa-resumo__rot">{areasOcupadas === 1 ? 'área ocupada' : 'áreas ocupadas'}</span>
           </div>
           {mapaGeralPermissions.visualizar_lotes &&
           <span className="mk-mapa-resumo__abrir" aria-hidden="true">
@@ -2195,7 +2311,10 @@ export default function MapaGeral({ ativo = true } = {}) {
               filtroTipoPastagem={filtroTipoPastagem} setFiltroTipoPastagem={setFiltroTipoPastagem}
               filtroPesoMin={filtroPesoMin} setFiltroPesoMin={setFiltroPesoMin}
               filtroPesoMax={filtroPesoMax} setFiltroPesoMax={setFiltroPesoMax}
-              modoColoracao={modoColoracao} setModoColoracao={setModoColoracao}
+              modoColoracao={modoColoracao} setModoColoracao={setModoColoracaoDaAba}
+              filtroOcupacao={filtroOcupacao} setFiltroOcupacao={setFiltroOcupacao}
+              filtroTipoPonto={filtroTipoPonto} setFiltroTipoPonto={setFiltroTipoPonto}
+              tiposPonto={opcoesTipoPonto}
               categorias={categorias}
               identificadores={identificadores}
               tiposPastagem={tiposPastagem}
@@ -2228,7 +2347,7 @@ export default function MapaGeral({ ativo = true } = {}) {
 
       <LancLoteDialogo open={showDetalhesArea} onOpenChange={setShowDetalhesArea} titulo={selectedArea?.nome || "Detalhes da Área"} lotes={setorDaAreaSelecionada ? [{ nome: setorDaAreaSelecionada }] : undefined} largo somenteLeitura popupDesde="tablet">
 
-          {selectedArea && <DetalhesArea area={selectedArea} permissions={mapaGeralPermissions} setorNome={setorDaAreaSelecionada} eventosSuplementacao={eventosSupl} areas={areas} ocupada={ocupadaAreaSelecionada} podeAtividades={podeAtividadesNoMapa} />}
+          {selectedArea && <DetalhesArea area={selectedArea} permissions={mapaGeralPermissions} setorNome={setorDaAreaSelecionada} eventosSuplementacao={eventosSupl} areas={areas} ocupada={ocupadaAreaSelecionada} podeAtividades={podeAtividadesNoMapa && acoesFoco.atividadesNaArea} podeForragem={acoesFoco.forragemNaArea} />}
         </LancLoteDialogo>
 
       <LancLoteDialogo open={showDetalhesBebedouro} onOpenChange={setShowDetalhesBebedouro} titulo="Bebedouro" largo somenteLeitura popupDesde="tablet">
@@ -2259,7 +2378,7 @@ export default function MapaGeral({ ativo = true } = {}) {
           selectedTarefa && <DetalhesTarefaMapa key={selectedTarefa.id} tarefa={selectedTarefa} hoje={hoje} fuso={fusoFazenda} anim={animTelaTarefa}
             onVoltar={showTarefas ? () => {setAnimTelaTarefa('voltar');setShowDetalhesTarefa(false);if (podeUsarTarefasMapa) refetchTarefas();} : null}
             onExcluida={() => {setAnimTelaTarefa('voltar');setShowDetalhesTarefa(false);setSelectedTarefa(null);if (podeUsarTarefasMapa) refetchTarefas();}} onRequestSelectLocation={handleRequestSelectTaskLocation} onSaved={(updated) => {if (updated) setSelectedTarefa(updated);if (podeUsarTarefasMapa) refetchTarefas();}} /> :
-          <TarefasMapaPanel hoje={hoje} fuso={fusoFazenda} anim={animTelaTarefa} onAbrirTarefa={abrirTarefaDaLista} onNovaTarefa={novaTarefaAqui}
+          <TarefasMapaPanel hoje={hoje} fuso={fusoFazenda} anim={animTelaTarefa} idsDoMapa={idsDasTarefasDoMapa} onAbrirTarefa={abrirTarefaDaLista} onNovaTarefa={novaTarefaAqui}
             formulario={formularioTarefa} onFormularioChange={setFormularioTarefa}
             areaId={tarefasContext.areaId} areaNome={tarefasContext.areaNome} loteId={tarefasContext.loteId} loteNome={tarefasContext.loteNome} pontoSuplId={tarefasContext.pontoSuplId} initialCoordinates={tarefasContext.initialCoordinates} initialDraft={tarefasContext.initialDraft} onRequestSelectLocation={handleRequestSelectTaskLocation} onClose={() => {setShowTarefas(false);setShowDetalhesTarefa(false);setTarefasContext({});if (podeUsarTarefasMapa) refetchTarefas();}} />
           }

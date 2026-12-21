@@ -46,7 +46,7 @@ const tocar = async (/** @type {Element} */ el) => {
 };
 
 /** O painel de filtros do mapa com estado de verdade nas camadas e no tipo de cultura. */
-function Painel({ aoCultura = vi.fn(), aoLotes = vi.fn() }) {
+function Painel({ aoCultura = vi.fn(), aoLotes = vi.fn(), foco = "lotes" }) {
   const [cultura, setCultura] = React.useState(/** @type {any} */ ("todas"));
   const [lotes, setLotes] = React.useState(true);
   const nada = () => {};
@@ -74,7 +74,7 @@ function Painel({ aoCultura = vi.fn(), aoLotes = vi.fn() }) {
         }}
         filtroTipoPastagem="todas" setFiltroTipoPastagem={nada}
         setores={[{ id: "s1", nome: "SETOR 1" }]}
-        foco="lotes"
+        foco={foco}
         mostrarCores={false}
       />
     </MapaFiltrosHeaderRightCtx.Provider>
@@ -84,18 +84,30 @@ function Painel({ aoCultura = vi.fn(), aoLotes = vi.fn() }) {
 describe("D-PROD-564 / D-PROD-593 — filtros do mapa no celular no marcar vários do modelo", () => {
   it("C1: cada filtro é o marcar vários do modelo; marcar atualiza o filtro (lista ou 'Todos') e a folha fica aberta", async () => {
     const aoCultura = vi.fn();
+    const confereCampos = (/** @type {string[]} */ nomes) => {
+      for (const nome of nomes) {
+        const campo = screen.getByRole("combobox", { name: nome });
+        expect(campo.getAttribute("aria-haspopup"), nome).toBe("dialog");
+        expect(campo.getAttribute("aria-expanded"), nome).toBe("false");
+        // dentro da linha do modelo, no cartão do grupo
+        expect(campo.closest("[data-b1-linha]"), nome).not.toBeNull();
+        expect(campo.closest(".b1l-grupo"), nome).not.toBeNull();
+      }
+      // nada de caixas de marcar soltas nem menu suspenso antigo
+      expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+      expect(document.querySelector(".mk-mapa-menu")).toBeNull();
+    };
+    // aba Lotes: o Setor (filtro geral) e os filtros dos lotes; D-PROD-642: cultura e pastagem ficam só na aba Áreas
     render(<Painel aoCultura={aoCultura} />);
-    for (const nome of ["Setor", "Tipo de Cultura", "Tipo de Pastagem", "Categoria", "Sistema Produtivo", "Identificador", "Alertas", "Tipo de Alerta"]) {
-      const campo = screen.getByRole("combobox", { name: nome });
-      expect(campo.getAttribute("aria-haspopup"), nome).toBe("dialog");
-      expect(campo.getAttribute("aria-expanded"), nome).toBe("false");
-      // dentro da linha do modelo, no cartão do grupo
-      expect(campo.closest("[data-b1-linha]"), nome).not.toBeNull();
-      expect(campo.closest(".b1l-grupo"), nome).not.toBeNull();
-    }
-    // nada de caixas de marcar soltas nem menu suspenso antigo
-    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
-    expect(document.querySelector(".mk-mapa-menu")).toBeNull();
+    confereCampos(["Setor", "Categoria", "Sistema Produtivo", "Identificador", "Alertas", "Tipo de Alerta"]);
+    expect(screen.queryByRole("combobox", { name: "Tipo de Cultura" })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Tipo de Pastagem" })).toBeNull();
+    cleanup();
+
+    // aba Áreas: setor, uso da área, pastagem e ocupação, no mesmo marcar vários
+    render(<Painel aoCultura={aoCultura} foco="areas" />);
+    confereCampos(["Setor", "Tipo de Cultura", "Tipo de Pastagem", "Ocupação"]);
+    expect(screen.queryByRole("combobox", { name: "Categoria" })).toBeNull();
 
     const campo = screen.getByRole("combobox", { name: "Tipo de Cultura" });
     expect(campo.textContent).toContain("Todas");
