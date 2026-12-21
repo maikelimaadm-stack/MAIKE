@@ -9,6 +9,8 @@ export {
   listarDiarioDasMaquinas,
   lancarDiaDaMaquina,
   fecharDeslocamento,
+  corrigirRegistroDoDiario,
+  excluirRegistroDoDiario,
   historicoDaMaquina,
   listarServicosConcluidos,
   concluirServico,

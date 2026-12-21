@@ -10,12 +10,13 @@ export { default as TelaReceita } from "./TelaReceita"; // artefato: Pve
 export { default as TelaSobra } from "./TelaSobra"; // artefato: Lve
 export { default as TelaDestinoDaSobra } from "./TelaDestinoDaSobra"; // artefato: qve
 export { default as TelaAbastecimento } from "./TelaAbastecimento"; // artefato: $ve
-export { default as TelaManutencao } from "./TelaManutencao"; // artefato: Fve
 export { default as TelaConcluirServico } from "./TelaConcluirServico"; // artefato: Uve
 export { default as TelaAdicionarMaquina } from "./TelaAdicionarMaquina"; // artefato: Bve
 export { default as TelaLancamentosDaMaquina } from "./TelaLancamentosDaMaquina"; // artefato: Gve
 export { default as TelaMaquinaDoServico } from "./TelaMaquinaDoServico"; // artefato: Hve
 export { default as TelaDiaLancado } from "./TelaDiaLancado"; // artefato: Zve
+// D-PROD-644: a correção sem estorno do registro do diário (a manutenção da máquina abre a de `manutencao-bem`).
+export { default as TelaCorrigirRegistro } from "./TelaCorrigirRegistro";
 export { default as BotaoAdicionarMaquina } from "./BotaoAdicionarMaquina"; // artefato: Kve
 export { default as TelaLancarDia } from "./TelaLancarDia"; // artefato: Wve
 export { default as TelaDeslocamento } from "./TelaDeslocamento"; // artefato: Qve

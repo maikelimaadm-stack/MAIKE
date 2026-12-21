@@ -4,6 +4,7 @@ import { carregarPermissaoEfetiva, getCurrentUser } from "@/services/sessionServ
 import { canPerformAction } from "@/lib/permissions";
 import { MODULO_LANCAR_ATIVIDADE, MODULO_PLANEJAMENTO, TELA_LANCAR_ATIVIDADE, TELA_PLANEJAMENTO } from "@/components/lancar-atividade/permissaoLancar";
 import { RAIZ_ATIVIDADES } from "@/components/lancar-atividade/useLancarAtividadeDados";
+import { permissoesDaManutencao } from "@/components/manutencao-bem/regrasDaManutencao";
 
 /**
  * D-PROD-540 — o saldo do produto em cada depósito (só leitura, pela consulta do Estoque). Traz também os depósitos
@@ -50,7 +51,11 @@ export function useLotesDoProduto(fazenda, produtoId, localId, ligado) {
  * `/processos-area/:id/...`, que o servidor guarda pela tela Planejamento (`pec-processos`, `GUARDAS.processoArea`:
  * criar = novo|salvar, editar = editar|salvar, excluir = excluir). A tela usa estas para o "Do planejamento" e para o
  * lançamento de origem planejamento.
- * @returns {{ lancar: boolean, editar: boolean, excluir: boolean, planejamento: { lancar: boolean, editar: boolean, excluir: boolean } }}
+ * D-PROD-644 — `manutencao`: ver, criar, editar e excluir a manutenção do bem e o plano de preventiva (espelho de
+ * `GUARDAS.manutencaoBem`: a tela de Bens do Patrimônio OU a de Lançar atividade). D-PROD-643 — `ver`: o histórico da
+ * máquina (a guarda `lancarAtividade.ver`).
+ * @returns {{ ver: boolean, lancar: boolean, editar: boolean, excluir: boolean, manutencao: { ver: boolean, criar: boolean, editar: boolean, excluir: boolean },
+ *   planejamento: { lancar: boolean, editar: boolean, excluir: boolean } }}
  */
 export function usePermissoesDeAtividade() {
   const { data: usuario = null } = useQuery({ queryKey: ["mapa-geral-user"], queryFn: () => getCurrentUser(), staleTime: 5 * 60 * 1000 });
@@ -65,9 +70,13 @@ export function usePermissoesDeAtividade() {
   const pode = (/** @type {string} */ acao) => admin || canPerformAction(permissao, TELA_LANCAR_ATIVIDADE, MODULO_LANCAR_ATIVIDADE, acao);
   const noPlano = (/** @type {string} */ acao) => admin || canPerformAction(permissao, TELA_PLANEJAMENTO, MODULO_PLANEJAMENTO, acao);
   return {
+    // D-PROD-643: ver o histórico da máquina (a guarda `lancarAtividade.ver` do servidor).
+    ver: pode("visualizar"),
     lancar: pode("novo"),
     editar: pode("editar"),
     excluir: pode("excluir"),
+    // D-PROD-644: a manutenção do bem e o plano de preventiva (Bens do Patrimônio OU Lançar atividade).
+    manutencao: permissoesDaManutencao(permissao, admin),
     planejamento: { lancar: noPlano("novo") || noPlano("salvar"), editar: noPlano("editar") || noPlano("salvar"), excluir: noPlano("excluir") },
   };
 }

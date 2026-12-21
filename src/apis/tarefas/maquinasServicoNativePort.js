@@ -8,6 +8,8 @@
  * - GET   /processos-area/diario-maquina?empresa_id=…        o diário das máquinas
  * - POST  /processos-area/diario-maquina                     um registro do diário (idempotente por `operation_id`)
  * - PATCH /processos-area/diario-maquina/:id                 fechar o deslocamento aberto (`hora_fim`)
+ * - PATCH /processos-area/diario-maquina/:id/corrigir        corrigir o próprio registro, sem estorno visível (D-PROD-644)
+ * - DELETE /processos-area/diario-maquina/:id                excluir o registro (exclusão lógica, D-PROD-644)
  * - GET   /processos-area/servicos-concluidos?empresa_id=…   os serviços concluídos
  * - POST  /processos-area/servicos-concluidos                concluir o serviço
  *
@@ -201,6 +203,23 @@ export const historicoDaMaquina = (bemId, empresaId, periodo = {}) => {
   return nativeRequest(`/processos-area/maquinas/${encodeURIComponent(bemId)}/historico?${q}`, { autenticado: true }, ctx('historicoDaMaquina'));
 };
 
+/**
+ * D-PROD-644 — corrige o PRÓPRIO registro do diário (sem estorno visível). Vão só os campos que mudaram, no formato do
+ * lançamento (decimais com ponto, textos em maiúsculas); o tipo e a máquina do serviço não mudam. `operation_id` vai
+ * sempre (o servidor o exige quando a correção mexe no estoque).
+ * @param {string} id @param {Record<string, any>} campos @param {{ operationId: string, confirmarSalto?: boolean }} opcoes
+ */
+export const corrigirRegistroDoDiario = (id, campos, opcoes) =>
+  nativeRequest(
+    `${DIARIO}/${encodeURIComponent(id)}/corrigir`,
+    { method: 'PATCH', autenticado: true, body: { ...campos, operation_id: opcoes.operationId, ...(opcoes.confirmarSalto ? { confirmar_salto: true } : {}) } },
+    ctx('corrigirRegistroDoDiario'),
+  );
+
+/** D-PROD-644 — exclui o registro do diário (lógica: o que saiu do estoque volta por dentro). @param {string} id */
+export const excluirRegistroDoDiario = (id) =>
+  nativeRequest(`${DIARIO}/${encodeURIComponent(id)}`, { method: 'DELETE', autenticado: true }, ctx('excluirRegistroDoDiario'));
+
 /** @param {unknown} empresaId */
 export const listarServicosConcluidos = (empresaId) => nativeRequest(daFazenda(CONCLUIDOS, empresaId), { autenticado: true }, ctx('listarServicosConcluidos'));
 
@@ -214,6 +233,8 @@ export const maquinasServicoPort = Object.freeze({
   listarDiarioDasMaquinas,
   lancarDiaDaMaquina,
   fecharDeslocamento,
+  corrigirRegistroDoDiario,
+  excluirRegistroDoDiario,
   listarServicosConcluidos,
   concluirServico,
 });

@@ -42,17 +42,19 @@ import {
   TelaDiaLancado,
   TelaInsumos,
   TelaLancarDia,
-  TelaManutencao,
+  TelaCorrigirRegistro,
   TelaMaquinaDoServico,
   TelaTrocarImplemento,
   areaFeita,
   deslocamentoAberto,
+  nomesDaMaquina,
   novoOperationIdDoDiario,
   opcoesDoServico,
   saldoDoTanque,
   useMaquinasDoServico,
 } from "@/components/lancar-atividade/maquinas-servico";
 import { DadoDoResumo, ResumoDoServico } from "@/components/lancar-atividade/maquinas-servico/pecas";
+import { ManutencaoDoBem, TelaHistoricoDaMaquina, bemDasTelas } from "@/components/manutencao-bem";
 
 // R17: os ícones de ação, de controle e das atividades vêm da biblioteca única.
 const Mais = ICONE_DA_ACAO.novo.web;
@@ -66,7 +68,7 @@ const COR_DE_PERIGO = "var(--ds-perigo, #d93025)";
 
 /**
  * @typedef {"quadros" | "lancadas" | "nova" | "nova-servico" | { andamento: string } | { lancada: any }} TelaDoPasto
- * @typedef {"fechada" | "aberta" | "auto" | "concluir" | { maquina: string|number, dia?: string|number, acao?: string, lancarDia?: boolean }} PainelDasMaquinas
+ * @typedef {"fechada" | "aberta" | "auto" | "concluir" | { maquina: string|number, dia?: string|number, corrigir?: boolean, acao?: string, lancarDia?: boolean }} PainelDasMaquinas
  */
 
 /**
@@ -285,6 +287,8 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
           usuario={usuario}
           servico={servico}
           podeLancar={permissoes.lancar}
+          permissoes={permissoes}
+          fazenda={fazenda}
           painel={painel}
           setPainel={setPainel}
           erro={erro}
@@ -627,6 +631,7 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
  * do serviço da fazenda, `useMaquinasDoServico`).
  * @param {{
  *   atual: any, areaId: string, nome: string, setor: string, dados: any, hoje: string, usuario: any, servico: any, podeLancar: boolean,
+ *   permissoes: ReturnType<typeof usePermissoesDeAtividade>, fazenda: string,
  *   painel: PainelDasMaquinas, setPainel: (p: PainelDasMaquinas) => void, erro: string|null, setErro: (e: string|null) => void,
  *   anim: "empurrar" | "voltar" | null, concluidos: Map<string, any>, nomeDoServico: (id: unknown) => string,
  *   onLancar: (lancamento: any) => void, lancamentoDoTipo: (tipo: any) => any, onVoltar: () => void, onAbrirLancada: (item: any) => void,
@@ -643,6 +648,8 @@ function ServicoEmAndamento({
   usuario,
   servico,
   podeLancar,
+  permissoes,
+  fazenda,
   painel,
   setPainel,
   erro,
@@ -730,7 +737,66 @@ function ServicoEmAndamento({
 
   if (maquina && p.dia) {
     const dia = diasDaMaquina(maquina).find((/** @type {any} */ r) => String(r.id) === String(p.dia));
-    if (dia) return <TelaDiaLancado dia={dia} op={op} cadastro={cadastro} produtos={dados.produtos ?? []} sub={subDaMaquina} onVoltar={voltarParaMaquina} />;
+    const voltarParaODia = () => {
+      setErro(null);
+      setPainel({ maquina: maquina.id, dia: p.dia });
+    };
+    // D-PROD-644: a correção sem estorno (o próprio registro muda; o estoque é ajustado por dentro).
+    if (dia && p.corrigir && permissoes.editar) {
+      /** @param {Record<string, any>} campos @param {boolean} confirmado */
+      const corrigirComo = (campos, confirmado) =>
+        servico.corrigirRegistro.mutate(
+          { id: String(dia.id), campos, confirmarSalto: confirmado },
+          {
+            onSuccess: voltarParaODia,
+            onError: (/** @type {unknown} */ e) =>
+              confirmarSalto(e).then((ok) => (ok ? corrigirComo(campos, true) : setErro(getApiErrorMessage(e, "Não foi possível corrigir.")))),
+          },
+        );
+      return (
+        <TelaCorrigirRegistro
+          registro={dia}
+          op={op}
+          cadastro={cadastro}
+          sub={subDaMaquina}
+          hoje={hoje}
+          enviando={servico.corrigirRegistro.isPending}
+          erro={erro}
+          onVoltar={voltarParaODia}
+          onGravar={(/** @type {Record<string, any>} */ campos) => {
+            setErro(null);
+            corrigirComo(campos, false);
+          }}
+        />
+      );
+    }
+    if (dia) {
+      return (
+        <TelaDiaLancado
+          dia={dia}
+          op={op}
+          cadastro={cadastro}
+          produtos={dados.produtos ?? []}
+          sub={subDaMaquina}
+          onVoltar={voltarParaMaquina}
+          excluindo={servico.excluirRegistro.isPending}
+          onCorrigir={permissoes.editar ? () => setPainel({ maquina: maquina.id, dia: dia.id, corrigir: true }) : null}
+          onExcluir={
+            permissoes.excluir
+              ? async () => {
+                  const ok = await confirmarExclusao("O registro sai do diário. O que saiu do estoque volta sozinho.", { titulo: "Excluir o registro?", textoConfirmar: "Excluir" });
+                  if (ok) {
+                    servico.excluirRegistro.mutate(String(dia.id), {
+                      onSuccess: voltarParaMaquina,
+                      onError: (/** @type {unknown} */ e) => setErro(getApiErrorMessage(e, "Não foi possível excluir.")),
+                    });
+                  }
+                }
+              : null
+          }
+        />
+      );
+    }
   }
   if (maquina && (p.acao === "deslocamento" || p.acao === "fechar-deslocamento")) {
     return (
@@ -831,8 +897,36 @@ function ServicoEmAndamento({
       />
     );
   }
-  if (maquina && p.acao === "manutencao") {
-    return <TelaManutencao item={maquina} op={op} sub={subDaMaquina} hoje={hoje} enviando={servico.lancarDia.isPending} erro={erro} onGravar={gravarEVoltar} onVoltar={voltarParaMaquina} />;
+  // D-PROD-644: a manutenção do bem (com as peças do estoque e o plano de preventiva), lançada daqui com a máquina do serviço.
+  if (maquina && p.acao === "manutencao" && permissoes.manutencao.ver) {
+    return (
+      <ManutencaoDoBem
+        bem={bemDasTelas({ ...(cadastro || {}), id: maquina.bem_id, nome: cadastro?.nome || maquina.bem_nome || "" })}
+        fazenda={fazenda}
+        hoje={hoje}
+        produtos={dados.produtos ?? []}
+        depositos={dados.depositos ?? []}
+        permissoes={permissoes.manutencao}
+        maquinaServicoId={String(maquina.id)}
+        sub={subDaMaquina}
+        onVoltar={voltarParaMaquina}
+        onHistorico={permissoes.ver ? () => setPainel({ maquina: maquina.id, acao: "historico" }) : null}
+      />
+    );
+  }
+  // D-PROD-643: o histórico da máquina (em todos os serviços, inclusive os que ela saiu).
+  if (maquina && p.acao === "historico" && permissoes.ver) {
+    return (
+      <TelaHistoricoDaMaquina
+        bemId={String(maquina.bem_id)}
+        nome={nomesDaMaquina(maquina, op).maq}
+        fazenda={fazenda}
+        hoje={hoje}
+        op={op}
+        sub={subDaMaquina}
+        onVoltar={voltarParaMaquina}
+      />
+    );
   }
   if (painel === "concluir") {
     return (
@@ -875,6 +969,8 @@ function ServicoEmAndamento({
         cadastro={cadastro}
         sub={subDaMaquina}
         podeLancar={podeLancar && maquina.ativo !== false}
+        podeManutencao={permissoes.manutencao.ver}
+        podeHistorico={permissoes.ver}
         onVoltar={() => setPainel("fechada")}
         onAcao={(/** @type {string} */ acao) => setPainel(acao === "dia" ? { maquina: maquina.id, lancarDia: true } : { maquina: maquina.id, acao })}
         onAbrirDia={(/** @type {any} */ dia) => setPainel({ maquina: maquina.id, dia: dia.id })}
