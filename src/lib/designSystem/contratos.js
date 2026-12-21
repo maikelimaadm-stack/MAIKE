@@ -1,7 +1,7 @@
 /**
  * Contratos verificáveis de cada família. `atributos` são os atributos data-ds esperados no elemento
  * (ou no seu descendente, quando `dentro` é true); `validarContrato(elemento)` devolve {ok, falhas}.
- * `estrutura` (D-PROD-656) são os seletores que a família sempre desenha (rótulo ligado ao campo, lista com estado,
+ * `estrutura` (D-PROD-690) são os seletores que a família sempre desenha (rótulo ligado ao campo, lista com estado,
  * título, cabeçalho de coluna): valem para as famílias que não têm marcação data-ds, sem pôr atributo novo na tela.
  * Não cria renderers paralelos. Consumido pelo Design Lab e pelas provas.
  * @typedef {{ id: string, familia: string, nome: string, dono: string, contrato: string, cobertura: string, atributos: Record<string,string>, estrutura: readonly string[], validarContrato: (elemento: Element|null) => {ok: boolean, falhas: string[]} }} ContratoDs

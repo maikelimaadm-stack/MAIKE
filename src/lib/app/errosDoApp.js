@@ -1,5 +1,5 @@
 /**
- * D-PROD-656 — o erro que a pessoa vê (ou nem vê) no aparelho chega ao registro do servidor.
+ * D-PROD-690 — o erro que a pessoa vê (ou nem vê) no aparelho chega ao registro do servidor.
  *
  * Antes, uma tela que quebrava só escrevia no console do próprio aparelho. Aqui o erro é resumido, limpo e guardado
  * numa lista curta do aparelho; com internet e sessão, vai em lote. Regras:

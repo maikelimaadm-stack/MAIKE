@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Gate: catraca de `!important` no CSS de `src/` (D-PROD-656).
+ * Gate: catraca de `!important` no CSS de `src/` (D-PROD-690).
  *
  * Cada `!important` novo obriga o próximo ajuste a usar outro, e a tela passa a depender da ordem dos arquivos.
  * Falha se a contagem passar do limite de config/css-importante.json. O limite só desce; subir é uma escolha

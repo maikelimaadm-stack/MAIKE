@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
 /**
- * Imagens de referência das telas (D-PROD-656). Só desenvolvimento e CI: nada daqui entra no site nem no app.
+ * Imagens de referência das telas (D-PROD-690). Só desenvolvimento e CI: nada daqui entra no site nem no app.
  *
  * As imagens valem para UM ambiente (o contêiner fixado em `.github/workflows/visual.yml`): letra e suavização mudam
  * de um computador para outro. Por isso quem compara e quem gera a referência é sempre a CI. Ver
@@ -36,6 +36,7 @@ export default defineConfig({
     // O service worker do site só mostra a página "sem internet"; aqui ele só atrapalharia as respostas simuladas.
     serviceWorkers: 'block',
     trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
   },
   projects: [
     { name: 'celular-claro', use: celular },

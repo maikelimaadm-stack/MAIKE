@@ -1,5 +1,5 @@
 /**
- * D-PROD-656 — registro dos erros do aplicativo. A limpeza é provada sem banco; a rota, no PostgreSQL real
+ * D-PROD-690 — registro dos erros do aplicativo. A limpeza é provada sem banco; a rota, no PostgreSQL real
  * (sessão exigida, corpo fechado, nada gravado).
  */
 import { test, describe, before, after, beforeEach } from 'node:test';

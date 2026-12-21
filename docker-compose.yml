@@ -11,7 +11,7 @@
 #
 # A versão do PostgreSQL é fixada de propósito. "postgres:latest" faz o banco
 # do desenvolvedor divergir do banco da CI sem ninguém perceber, e a diferença
-# só aparece quando uma migration se comporta diferente nos dois. Desde a D-PROD-656
+# só aparece quando uma migration se comporta diferente nos dois. Desde a D-PROD-690
 # é a mesma versão da produção. Quem tinha o volume da 16 recomeça com
 # `docker compose down -v` (o banco local é descartável) e roda as migrations.
 

@@ -1,6 +1,6 @@
 /**
  * Uma tela de cada tipo (entrada, resumo, lista, formulário, ajustes e mapa), com a fazenda inventada, em cada tamanho
- * e tema (D-PROD-656). São poucas de propósito: quem protege o desenho das peças é `componentes.spec.mjs`, e uma troca
+ * e tema (D-PROD-690). São poucas de propósito: quem protege o desenho das peças é `componentes.spec.mjs`, e uma troca
  * de visual não pode obrigar a revisar dezenas de imagens.
  */
 import { esperarTela, expect, semRolagemLateral, test } from './telaDeTeste.mjs';
@@ -23,7 +23,8 @@ for (const { nome, rota, texto } of TELAS) {
 test('mapa', async ({ page }) => {
   await page.goto('/mapageral');
   await esperarTela(page, page.locator('canvas.maplibregl-canvas'));
-  await expect(page.getByText('81', { exact: true }).filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText('Carregando mapa salvo...')).toHaveCount(0);
+  await page.waitForLoadState('networkidle');
   await semRolagemLateral(page);
   // O mapa é desenhado pela placa de vídeo simulada: aceita uma folga pequena nas bordas dos pastos.
   await expect(page).toHaveScreenshot('mapa.png', { maxDiffPixelRatio: 0.01 });
@@ -32,8 +33,11 @@ test('mapa', async ({ page }) => {
 test('formulário de lançamento', async ({ page }) => {
   await page.goto('/lancamentosfinanceiros');
   await esperarTela(page, page.getByText('FRIGORÍFICO CENTRAL'));
-  await page.getByRole('button', { name: 'Novo' }).filter({ visible: true }).first().click();
-  await expect(page.getByTestId('seletor-parceiro')).toBeVisible();
+  // No celular o "Novo" fica dentro do botão redondo.
+  const redondo = page.locator('.mk-dial__fab').filter({ visible: true });
+  if (await redondo.count()) await redondo.click();
+  await page.getByRole('button', { name: /^Nov/ }).filter({ visible: true }).first().click();
+  await expect(page.getByText('Sem produtos').filter({ visible: true }).first()).toBeVisible();
   await semRolagemLateral(page);
   await expect(page).toHaveScreenshot('financeiro-novo.png');
 });

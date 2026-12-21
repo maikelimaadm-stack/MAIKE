@@ -1,4 +1,4 @@
-/** Os componentes reais do Design Lab, uma imagem por família, no tema e no tamanho de cada projeto (D-PROD-656). */
+/** Os componentes reais do Design Lab, uma imagem por família, no tema e no tamanho de cada projeto (D-PROD-690). */
 import { esperarTela, expect, test } from './telaDeTeste.mjs';
 
 /** O título de cada quadro do laboratório. Quadro novo no laboratório entra aqui (o teste abaixo confere). */

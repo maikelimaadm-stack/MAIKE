@@ -1,5 +1,5 @@
 /**
- * D-PROD-656 — os erros que aparecem no aparelho da pessoa chegam ao registro do servidor.
+ * D-PROD-690 — os erros que aparecem no aparelho da pessoa chegam ao registro do servidor.
  *
  *  POST /erros-do-app   { versao, perfil, erros: [{ tipo, mensagem, origem, rota, vezes, em }] }  →  204
  *

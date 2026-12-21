@@ -59,7 +59,7 @@ const OPCOES_DE_DIRECAO = [
 ];
 
 /**
- * As famílias que faltavam no laboratório (D-PROD-656): data, hora, dinheiro, escolha segmentada, selos, botões
+ * As famílias que faltavam no laboratório (D-PROD-690): data, hora, dinheiro, escolha segmentada, selos, botões
  * redondos, menus suspenso e da conta, e a biblioteca de ícones. Só componentes reais, sem gravação.
  */
 export default function AmostrasExtras() {

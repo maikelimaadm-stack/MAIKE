@@ -1,4 +1,4 @@
-# Pilar 1 — qualidade visual e proteção contra mudança acidental (D-PROD-656)
+# Pilar 1 — qualidade visual e proteção contra mudança acidental (D-PROD-690)
 
 **Missão:** primeira PR do programa dos cinco pilares. Ferramenta, teste e registro de erros. **Nenhuma tela muda**, sem CSS de produto e sem migração.
 

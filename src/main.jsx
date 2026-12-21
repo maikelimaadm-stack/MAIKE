@@ -21,7 +21,7 @@ import { ligarVoltarAndroidDs } from '@/lib/designSystem/adaptadores'
 import { App as AppNativo } from '@capacitor/app'
 import { ligarComportamentoNativoIos } from '@/lib/nativo/comportamentoNativoIos'
 
-// D-PROD-656: o erro que aparece no aparelho chega ao registro do servidor (primeiro, para pegar o que vier depois).
+// D-PROD-690: o erro que aparece no aparelho chega ao registro do servidor (primeiro, para pegar o que vier depois).
 ligarErrosDoApp()
 // D-PROD-462: tema claro/escuro (o index.html já pôs o data-tema; aqui passa a seguir o aparelho).
 iniciarTema()

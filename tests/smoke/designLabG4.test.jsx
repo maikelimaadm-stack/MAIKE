@@ -92,7 +92,7 @@ describe('contratos verificáveis e unidades dos tokens',()=>{
     expect(validarContrato('button',null).ok).toBe(false);expect(validarContrato('nada',b).ok).toBe(false);
     expect(validarContrato('field',b)).toEqual({ok:false,falhas:['estrutura "label[for]" ausente']});
   });
-  it('D-PROD-656: campo, seletor, cabeçalho e tabela reais cumprem a estrutura do contrato',()=>{
+  it('D-PROD-690: campo, seletor, cabeçalho e tabela reais cumprem a estrutura do contrato',()=>{
     window.history.replaceState({},'','/designlab?panel=g4&platform=web');const {container}=render(<DesignLab/>);
     for(const id of ['field','select','navigation','table']) expect(validarContrato(id,container),id).toEqual({ok:true,falhas:[]});
     for(const t of ['Datas, horas e valores','Escolha segmentada e selos','Botões redondos e menus','Biblioteca de ícones']) expect(screen.getByRole('heading',{name:t})).toBeInTheDocument();

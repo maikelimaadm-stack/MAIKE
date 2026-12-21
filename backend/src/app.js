@@ -334,7 +334,7 @@ export const construirApp = async (opcoes = {}) => {
   await app.register(registrarArquivoUploadRoutes);
   await app.register(registrarReferenciasRoutes);
   await app.register(registrarCatalogoGlobalRoutes);
-  await app.register(registrarErroDoAppRoutes); // D-PROD-656: erro de tela no registro do servidor, sem banco
+  await app.register(registrarErroDoAppRoutes); // D-PROD-690: erro de tela no registro do servidor, sem banco
   await app.register(registrarAdminMaikeRoutes);
 
   return app;

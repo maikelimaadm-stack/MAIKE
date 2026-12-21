@@ -1,4 +1,4 @@
-/** D-PROD-656 — o contêiner, a versão e os quadros dos testes visuais andam juntos; os dados sintéticos continuam no contrato. */
+/** D-PROD-690 — o contêiner, a versão e os quadros dos testes visuais andam juntos; os dados sintéticos continuam no contrato. */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CONTRATOS_DS } from '@/lib/designSystem/contratos';

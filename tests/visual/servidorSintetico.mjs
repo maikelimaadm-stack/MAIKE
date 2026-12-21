@@ -1,5 +1,5 @@
 /**
- * Servidor sintético das imagens de referência (D-PROD-656).
+ * Servidor sintético das imagens de referência (D-PROD-690).
  *
  * Responde às rotas que as telas leem com dados fixos de uma fazenda inventada. Nada aqui fala com banco ou API
  * real, e nada muda com o dia: as datas partem de `AGORA`, a mesma hora que o navegador do teste enxerga.

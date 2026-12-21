@@ -1,5 +1,5 @@
 /**
- * A página dos testes visuais (D-PROD-656): mesma hora, mesmos dados, mesmo aparelho e nenhuma chamada para fora.
+ * A página dos testes visuais (D-PROD-690): mesma hora, mesmos dados, mesmo aparelho e nenhuma chamada para fora.
  */
 import { expect, test as base } from '@playwright/test';
 import { AGORA, criarServidorSintetico } from './servidorSintetico.mjs';

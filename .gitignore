@@ -33,7 +33,7 @@ base44/.app.jsonc
 # Pacote do app para atualização automática (gerado no build; D-PROD-289)
 dist-app
 /.descoberta/
-# Testes visuais (D-PROD-656): o site de teste e os relatórios; as imagens de referência são versionadas
+# Testes visuais (D-PROD-690): o site de teste e os relatórios; as imagens de referência são versionadas
 dist-visual
 tests/visual/.resultados
 tests/visual/.relatorio

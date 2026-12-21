@@ -1,4 +1,4 @@
-# Testes visuais: imagens de referência das telas (D-PROD-656)
+# Testes visuais: imagens de referência das telas (D-PROD-690)
 
 Toda PR que mexe em tela, componente ou CSS compara as telas com as imagens de `tests/visual/referencias`. Mudou um botão sem querer, o check `visual / telas` fica vermelho e mostra antes, depois e a diferença.
 
@@ -28,7 +28,7 @@ Os dados são de uma fazenda inventada (`tests/visual/servidorSintetico.mjs`), a
 
 ## Regras
 
-- **As imagens nascem na CI, nunca no computador de alguém.** Letra e suavização mudam de uma máquina para outra. O contêiner é fixo e tem a mesma versão do pacote `@playwright/test` (conferido por `tests/smoke/testesVisuaisD656.test.js`).
+- **As imagens nascem na CI, nunca no computador de alguém.** Letra e suavização mudam de uma máquina para outra. O contêiner é fixo e tem a mesma versão do pacote `@playwright/test` (conferido por `tests/smoke/testesVisuaisD690.test.js`).
 - Trocar a versão do Playwright troca o navegador: é uma PR só disso, com as imagens geradas de novo.
 - Componente novo do design system ganha um quadro no Design Lab e a linha dele em `componentes.spec.mjs`.
 - Tela só entra na lista `TELAS` se for de um tipo que ainda não está lá, com o texto que prova que os dados chegaram.
