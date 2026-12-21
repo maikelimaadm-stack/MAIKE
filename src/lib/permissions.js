@@ -1,4 +1,3 @@
-import { idiomaAtual } from "@/lib/i18n";
 export const ACTION_KEYS = ["visualizar", "novo", "salvar", "editar", "excluir", "importar", "exportar"];
 
 export const ACTION_LABELS = {
@@ -147,6 +146,7 @@ export const createRestrictedPagePermission = (moduleId, moduleTitle, page) =>
  * D-PROD-710: a trava da tela lê o verbo do botão, e em outro idioma o verbo é outro. Os verbos em português valem
  * sempre (parte das telas ainda não foi traduzida) e os do idioma da tela se somam a eles; em português nada muda
  * ("Quitar" é pagar em português e remover em espanhol). O servidor decide de qualquer forma (403).
+ * O idioma vem de quem chama: este arquivo não importa nada, porque os testes do servidor o carregam no Node.
  * @type {Record<string, readonly [RegExp, string][]>}
  */
 const VERBOS_POR_IDIOMA = {
@@ -176,7 +176,7 @@ const VERBOS_POR_IDIOMA = {
   ],
 };
 
-export const detectPermissionAction = (text = "", idioma = idiomaAtual()) => {
+export const detectPermissionAction = (text = "", idioma = "pt-BR") => {
   const normalized = text
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")

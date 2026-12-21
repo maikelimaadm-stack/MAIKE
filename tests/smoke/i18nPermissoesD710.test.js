@@ -1,4 +1,5 @@
 /** D-PROD-710 — a trava de permissão pelo verbo do botão continua valendo em tela traduzida. */
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { detectPermissionAction } from "@/lib/permissions";
 
@@ -17,5 +18,12 @@ describe("verbo do botão por idioma", () => {
 
   it("idioma desconhecido usa os verbos em português", () => {
     expect(detectPermissionAction("Salvar", "xx")).toBe("salvar");
+  });
+
+  it("a casca pergunta pelo idioma da tela, e a regra não importa nada (o servidor a carrega nos testes)", () => {
+    const chamadas = readFileSync("src/Layout.jsx", "utf8").match(/detectPermissionAction\([^;]*;/g) ?? [];
+    expect(chamadas.length).toBeGreaterThan(0);
+    for (const c of chamadas) expect(c).toContain("idiomaAtual()");
+    expect(readFileSync("src/lib/permissions.js", "utf8")).not.toMatch(/^import /m);
   });
 });
