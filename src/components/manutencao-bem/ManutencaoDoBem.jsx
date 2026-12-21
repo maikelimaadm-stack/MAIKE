@@ -56,7 +56,7 @@ function useOficinas(fazenda) {
 export default function ManutencaoDoBem({ bem, fazenda, hoje, produtos, depositos, permissoes, maquinaServicoId = null, sub = "", onVoltar, onHistorico = null, telaInicial = { nome: "lista" } }) {
   const [tela, setTela] = useState(/** @type {TelaDaManutencao} */ (telaInicial));
   const [erro, setErro] = useState(/** @type {string|null} */ (null));
-  const dados = useManutencaoDoBem(fazenda, bem.id);
+  const dados = useManutencaoDoBem(fazenda, bem.id, bem.nome ?? null);
   const oficinas = useOficinas(fazenda);
   const subDaTela = sub || String(bem?.nome || "").toUpperCase();
 

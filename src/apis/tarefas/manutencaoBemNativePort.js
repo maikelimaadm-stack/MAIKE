@@ -16,6 +16,10 @@
  */
 
 import { nativeRequest } from '../_core/nativeHttpClient.js';
+import { LIMITE_DE_CADASTROS_POR_LEITURA, registrarLeiturasDependentes } from '@/lib/offline/leiturasOffline';
+import { registrarTipoDeEnvio } from '@/lib/offline/sincronizacao/motorDeSincronizacao';
+import { gravarOuGuardar } from '@/lib/offline/sincronizacao/registrosDoAparelho';
+import { TIPO_MANUTENCAO } from '@/lib/offline/sincronizacao/tiposDeEnvio';
 import { decimalDeEnvio } from './maquinasServicoNativePort.js';
 
 const RESOURCE = 'ManutencaoDoBem';
@@ -134,9 +138,22 @@ export const camposDoPlano = (dados) => {
 export const listarManutencoesDoBem = (empresaId, bemId) =>
   nativeRequest(`${MANUTENCOES}${doBem(empresaId, bemId)}`, { autenticado: true }, ctx('listarManutencoesDoBem'));
 
-/** @param {Record<string, any>} dados */
+/** D-PROD-691 — a manutenção nova pelo motor (com peças, o servidor confere o saldo ao receber). Exportado para os testes. */
+export const registrarEnvioDaManutencao = () =>
+  registrarTipoDeEnvio({
+    tipo: TIPO_MANUTENCAO,
+    versao: 1,
+    offline: true,
+    independente: true,
+    rotulo: (p) => ['Manutenção', p?.tela?.bem_nome, p?.corpo?.descricao].filter(Boolean).join(' · '),
+    consultas: ['lancar-atividade'],
+    enviar: (p, { operationId }) => nativeRequest(MANUTENCOES, { method: 'POST', autenticado: true, body: { ...p.corpo, operation_id: operationId } }, ctx('lancarManutencaoDoBem')),
+  });
+registrarEnvioDaManutencao();
+
+/** `dados.tela` (o nome do bem) fica só no aparelho. @param {Record<string, any>} dados */
 export const lancarManutencaoDoBem = (dados) =>
-  nativeRequest(MANUTENCOES, { method: 'POST', autenticado: true, body: corpoDaManutencao(dados) }, ctx('lancarManutencaoDoBem'));
+  gravarOuGuardar(TIPO_MANUTENCAO, { corpo: corpoDaManutencao(dados), ...(dados?.tela ? { tela: dados.tela } : {}) }, { empresaId: dados?.empresa_id ?? null, operationId: dados?.operation_id });
 
 /**
  * Corrige a manutenção: `campos` é o que mudou (`corpoDaCorrecaoDaManutencao`); o `operation_id` vai sempre (o servidor
@@ -177,4 +194,11 @@ export const manutencaoBemPort = Object.freeze({
   criarPlanoDoBem,
   alterarPlanoDoBem,
   excluirPlanoDoBem,
+});
+
+// D-PROD-691: as manutenções e os planos de cada máquina que a tela de atividades oferece.
+registrarLeiturasDependentes(async ({ empresaId, ler }) => {
+  const r = await ler(`/processos-area/opcoes/maquinas?empresa_id=${encodeURIComponent(empresaId)}&limit=100`);
+  const maquinas = /** @type {any[]} */ (Array.isArray(r) ? r : (r?.itens ?? r?.items ?? []));
+  return maquinas.slice(0, LIMITE_DE_CADASTROS_POR_LEITURA).flatMap((m) => [`${MANUTENCOES}${doBem(empresaId, m.id)}`, `${PLANOS}${doBem(empresaId, m.id)}`]);
 });

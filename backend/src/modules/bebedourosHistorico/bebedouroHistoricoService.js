@@ -9,10 +9,15 @@
  *  - BEB-02: só o lançamento mais RECENTE de um bebedouro pode ser excluído,
  *    a mesma regra da linha do tempo (só o índice 0 tem "Excluir"). Apagar um
  *    antigo reescrevia o passado (e a "próxima limpeza/inspeção" calculada).
+ *
+ * D-PROD-691: com `operation_id`, a criação é idempotente (`OperacaoIdempotente`): o reenvio do aparelho que ficou sem
+ * internet devolve o MESMO lançamento. O código não entra no documento. Sem ele (app antigo), cria como antes. Excluir
+ * marca o recibo: o reenvio recebe 409 `IDEMPOTENCY_EFEITO_EXCLUIDO` em vez de trazer o lançamento de volta.
  */
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { AppError } from '../../shared/errors/AppError.js';
+import { STATUS_EXCLUIDO, executarComIdempotencia, fingerprintDePayload } from '../../shared/idempotency/operacaoIdempotenteService.js';
 import { registrarEvento } from '../auditoria/auditService.js';
 import { documentoComoPublico, montarDocumento } from '../../shared/jsonDocument/jsonDocumentPublic.js';
 import { buscarRegistro as buscarBebedouro } from '../bebedouros/bebedouroRepository.js';
@@ -26,6 +31,7 @@ import {
 } from './bebedouroHistoricoRepository.js';
 
 const ENTIDADE = 'BebedouroHistorico';
+const TIPO_OPERACAO_CRIAR = 'bebedouro_historico_criar';
 const erroNaoEncontrado = () => new AppError('BEBEDOUROHISTORICO_NOT_FOUND', 'BebedouroHistorico não encontrado');
 // Inexistente, de outro tenant ou de outra empresa: a MESMA resposta (sem oráculo de existência).
 const erroBebedouroNaoEncontrado = () => new AppError('BEBEDOURO_NOT_FOUND', 'bebedouro não encontrado nesta fazenda');
@@ -63,20 +69,37 @@ export const listar = async (contexto, filtros = {}) => {
   return registros.map(documentoComoPublico);
 };
 
-export const criar = async (contexto, entrada) => {
+/** @param {import('@prisma/client').Prisma.TransactionClient} tx @param {any} contexto @param {string} clienteId @param {Record<string, unknown>} entrada */
+const gravarNovo = async (tx, contexto, clienteId, entrada) => {
+  const dados = await exigirBebedouroDoDocumento(tx, clienteId, montarDocumento(clienteId, entrada));
+  const registro = await inserirRegistro(tx, dados);
+  await registrarEvento(
+    contexto,
+    { acao: 'create', entidade: ENTIDADE, entidadeId: registro.id, dadosNovos: documentoComoPublico(registro) },
+    tx
+  );
+  return documentoComoPublico(registro);
+};
+
+export const criar = async (contexto, corpo) => {
   const auth = exigirAuthContext(contexto?.auth);
+  const { operation_id: codigo, ...entrada } = /** @type {Record<string, unknown>} */ (corpo ?? {});
   const prisma = getPrismaClient();
-  const criado = await prisma.$transaction(async (tx) => {
-    const dados = await exigirBebedouroDoDocumento(tx, auth.clienteId, montarDocumento(auth.clienteId, entrada));
-    const registro = await inserirRegistro(tx, dados);
-    await registrarEvento(
-      contexto,
-      { acao: 'create', entidade: ENTIDADE, entidadeId: registro.id, dadosNovos: documentoComoPublico(registro) },
-      tx
-    );
-    return registro;
-  });
-  return documentoComoPublico(criado);
+  if (codigo === undefined || codigo === null) return prisma.$transaction((tx) => gravarNovo(tx, contexto, auth.clienteId, entrada));
+  if (typeof codigo !== 'string' || !/^[A-Za-z0-9:_-]{8,128}$/.test(codigo)) {
+    throw new AppError('REQUEST_VALIDATION_FAILED', 'operation_id inválido', { details: { field: 'operation_id', reason: 'format' } });
+  }
+  const idem = await prisma.$transaction((tx) =>
+    executarComIdempotencia(tx, {
+      clienteId: auth.clienteId,
+      operationKey: codigo,
+      tipoOperacao: TIPO_OPERACAO_CRIAR,
+      // A ordem das chaves não pode mudar o resultado: o aparelho guarda e reenvia o mesmo conteúdo.
+      fingerprint: fingerprintDePayload(Object.entries(entrada).sort(([x], [y]) => (x < y ? -1 : 1))),
+      executar: async () => ({ httpStatus: 201, body: /** @type {Record<string, unknown>} */ (await gravarNovo(tx, contexto, auth.clienteId, entrada)) }),
+    })
+  );
+  return idem.body;
 };
 
 export const criarEmLote = async (contexto, registros) => {
@@ -143,6 +166,10 @@ export const excluir = async (contexto, id) => {
       if (posterior) throw erroSomenteUltimo(bebedouroId);
     }
     await excluirRegistroPorId(tx, auth.clienteId, id);
+    await tx.operacaoIdempotente.updateMany({
+      where: { cliente_id: auth.clienteId, tipo_operacao: TIPO_OPERACAO_CRIAR, status: 'committed', response_json: { path: ['id'], equals: id } },
+      data: { status: STATUS_EXCLUIDO },
+    });
     await registrarEvento(
       contexto,
       { acao: 'delete', entidade: ENTIDADE, entidadeId: id, dadosAnteriores: documentoComoPublico(existente) },

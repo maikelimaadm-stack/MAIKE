@@ -100,10 +100,10 @@ export default function FormularioLancamentoBebedouro({ bebedouro, onSaved, onCa
 
       return criarHistorico(payload);
     },
-    onSuccess: () => {
+    onSuccess: (r) => {
       queryClient.invalidateQueries({ queryKey: ["bebedouro-historico", empresaId, bebedouro.id] });
       queryClient.invalidateQueries({ queryKey: ["bebedouro-historico-all", empresaId] });
-      toast.success("Lançamento registrado.");
+      toast.success(r?._aguardando ? "Lançamento guardado no aparelho. Sobe quando a internet voltar." : "Lançamento registrado.");
       onSaved?.();
     },
     onError: (error) => {

@@ -5,7 +5,6 @@ export {
   updateBebedouro,
   consultarElegibilidadeExclusaoBebedouro,
   listHistorico,
-  createHistorico,
   deleteHistorico,
   listSanidade,
   createSanidade,

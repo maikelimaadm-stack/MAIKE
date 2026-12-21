@@ -225,7 +225,7 @@ export const deleteProcessoArea = async (id) => {
 
 // ── ATIVIDADES-D: lançar a etapa (só com internet, sem fila). Toda escrita devolve o processo inteiro. ──
 
-// ── ATIVIDADES-G1: lançamento avulso (pasto + tipo, sem planejamento). Só com internet, sem fila. ──
+// ── ATIVIDADES-G1: lançamento avulso (pasto + tipo, sem planejamento). Lançar, também sem internet (D-PROD-691). ──
 
 export const listarAtividadesAvulsas = async (filtros) => {
   const contexto = ctx('listarAtividadesAvulsas');

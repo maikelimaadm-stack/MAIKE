@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { notifySuccess } from "@/lib/maikeNotify";
+import { avisarGuardado, comOsDoAparelho, excluirDoAparelho, soNoAparelho } from "@/services/lancamentosNoAparelhoService";
+import { TIPO_MANUTENCAO } from "@/lib/offline/sincronizacao/tiposDeEnvio";
 import { RAIZ_ATIVIDADES } from "@/components/lancar-atividade/useLancarAtividadeDados";
 import { comoLista } from "@/components/lancar-atividade/maquinas-servico/useMaquinasDoServico";
 import {
@@ -33,6 +35,9 @@ export function useHistoricoDaMaquina(fazenda, bemId, periodo, ligado = true) {
   });
 }
 
+/** A manutenção que espera envio, como a lista a mostra (o custo das peças só o servidor sabe). @param {any} p */
+const manutencaoParaATela = (p) => ({ ...p.corpo, bem_nome: p?.tela?.bem_nome ?? null, situacao: p.corpo.data_conclusao ? "CONCLUIDA" : "ABERTA" });
+
 /**
  * D-PROD-644 — as manutenções e os planos de preventiva de UM bem, com as ações de gravar. Toda gravação relê as duas
  * listas, o histórico do bem e o diário das máquinas (o aviso "em manutenção" e as peças mexem no estoque).
@@ -41,14 +46,19 @@ export function useHistoricoDaMaquina(fazenda, bemId, periodo, ligado = true) {
  *   `concluir.mutate({ id, dados })`, `excluir.mutate(id)`
  * - `criarPlano.mutate(dados)`, `alterarPlano.mutate({ id, dados })`, `excluirPlano.mutate(id)`
  *
- * @param {string} fazenda @param {string} bemId
+ * D-PROD-691: `lancar` funciona sem internet (a manutenção espera no aparelho, com `_aguardando`); o resto, só com internet.
+ *
+ * @param {string} fazenda @param {string} bemId @param {string|null} [bemNome]
  */
-export function useManutencaoDoBem(fazenda, bemId) {
+export function useManutencaoDoBem(fazenda, bemId, bemNome = null) {
   const queryClient = useQueryClient();
   const ligado = Boolean(fazenda && bemId);
   const manutencoes = useQuery({
     queryKey: [...RAIZ_DO_BEM, "manutencoes", fazenda, bemId],
-    queryFn: () => listarManutencoesDoBem(fazenda, bemId).then(comoLista),
+    queryFn: () =>
+      listarManutencoesDoBem(fazenda, bemId)
+        .then(comoLista)
+        .then((lista) => comOsDoAparelho(TIPO_MANUTENCAO, lista, { paraTela: (p) => (p?.corpo?.bem_id === bemId ? manutencaoParaATela(p) : null) })),
     enabled: ligado,
     retry: false,
   });
@@ -65,14 +75,15 @@ export function useManutencaoDoBem(fazenda, bemId) {
     queryClient.invalidateQueries({ queryKey: [RAIZ_ATIVIDADES, "saldo", fazenda] });
   };
   /** @param {string} texto */
-  const comAviso = (texto) => () => {
+  const comAviso = (texto) => (/** @type {any} */ resposta) => {
     reler();
+    if (avisarGuardado(resposta)) return;
     notifySuccess("Sucesso", texto);
   };
 
   const lancar = useMutation({
     /** @param {Record<string, any>} dados */
-    mutationFn: (dados) => lancarManutencaoDoBem({ ...dados, empresa_id: fazenda, bem_id: bemId, operation_id: dados.operation_id || novoOperationIdDaManutencao() }),
+    mutationFn: (dados) => lancarManutencaoDoBem({ ...dados, empresa_id: fazenda, bem_id: bemId, tela: { bem_nome: bemNome }, operation_id: dados.operation_id || novoOperationIdDaManutencao() }),
     onSuccess: comAviso("Manutenção lançada."),
   });
   const corrigir = useMutation({
@@ -87,7 +98,7 @@ export function useManutencaoDoBem(fazenda, bemId) {
   });
   const excluir = useMutation({
     /** @param {string} id */
-    mutationFn: (id) => excluirManutencaoDoBem(id),
+    mutationFn: (id) => (soNoAparelho(id) ? excluirDoAparelho(id) : excluirManutencaoDoBem(id)),
     onSuccess: comAviso("Manutenção excluída. As peças voltaram ao estoque."),
   });
   const criarPlano = useMutation({
