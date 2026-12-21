@@ -66,6 +66,10 @@ export default function AutocompleteGenerico({
   };
 
   const controlePainel = useRef(null);
+  // O foco marcado para o próximo quadro vale só enquanto a lista está aberta. Se a escolha vem antes dele, o foco
+  // atrasado voltava para este campo e fechava a lista que a pessoa tinha acabado de abrir em outro.
+  const focoPendente = useRef(0);
+  useEffect(() => (open ? () => cancelAnimationFrame(focoPendente.current) : undefined), [open]);
   // Desktop/tablet: o campo inteiro (o `.mg-field`) é a âncora do painel.
   const ancora = useCallback(() => wrapperRef.current?.closest(".mg-field, [data-b1-linha]") ?? wrapperRef.current, []);
   // Nome da lista = nome do campo ("Setor"), como no design; sem campo, sai do texto de busca.
@@ -169,7 +173,8 @@ export default function AutocompleteGenerico({
     if (bloqueado) return;
     setBusca(semente);
     setOpen(true);
-    requestAnimationFrame(() => inputRef.current?.focus());
+    cancelAnimationFrame(focoPendente.current);
+    focoPendente.current = requestAnimationFrame(() => inputRef.current?.focus());
   };
   const textoBusca = (item) => searchFields.map((f) => item?.[f]).filter((v) => v != null && v !== "").join(" ");
   const itensPainel = ordenados.map((item) => ({
