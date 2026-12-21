@@ -9,6 +9,7 @@ import { linhaVaziaDespesa } from '@/lib/estoqueDespesasRegras';
 import {
   calcularResumo, comValorDoItem, formularioDeDuplicacao, formularioDoDetalhe, formularioVazio, itemVazio, montarDocumento, mudancasFisicas,
 } from '@/components/financeiroGestao/lancamentoModelo';
+import { criarEstadoLancamentos, rotearLancamentos } from './fixtures/lancamentosFakeCore.js';
 
 afterEach(cleanup);
 const HOJE = '2026-12-21';
@@ -173,5 +174,28 @@ describe('lançamento financeiro', () => {
     const fora = { ...f, despesas: [{ ...f.despesas[0], valor: '80,00' }] };
     expect(mudancasFisicas(d, fora, calcularResumo(fora, CTX)).diferencas).toEqual([{ item: 1, campo: 'custo' }]);
     expect(formularioDeDuplicacao(d, CTX).despesas[0]).toMatchObject({ documento_numero: '', valor: '60,00' });
+  });
+
+  it('ida e volta com o servidor: abrir, mudar a descrição e salvar não perde ajuste nem despesa; esvaziar tira', async () => {
+    const estado = criarEstadoLancamentos();
+    const chamar = (method, path, body) => rotearLancamentos(estado, { method, path, query: new URLSearchParams(), body: { empresa_id: 'emp-1', ...body } });
+    const criado = await chamar('POST', '/operacoes-financeiras', {
+      operation_id: 'op-d721-ida', direcao: 'PAGAR', conteudo: 'COM_PRODUTOS', condicao: 'AVISTA', parceiro_id: 'pa1', data_emissao: '2026-11-08', data_operacional: '2026-11-08', efeito_fisico_confirmado: true,
+      rateio_escopo: 'GERAL', rateio_modo: 'VALOR', rateios: [{ natureza_id: 'nd1', valor: '586.00' }], parcelas: [{ vencimento: '2026-11-08', valor: '586.00' }], desconto_percentual: '10',
+      itens: [{ tipo_item: 'MERCADORIA', produto_id: 'pr2', local_estoque_id: 'lo1', unidade: 'KG', quantidade: '100', valor_unitario: '6', desconto: { tipo: 'VALOR', valor: '60.00' } }],
+      despesas: [{ tipo: 'FRETE', valor: '100.00', criterio: 'VALOR', cobranca: 'NESTE_DOCUMENTO' }],
+    });
+    expect(criado.status).toBe(201);
+    const ctx = { ...CTX, hoje: '2026-11-08' };
+    const f = { ...formularioDoDetalhe(criado.body, ctx), descricao: 'MUDOU' };
+    const salvo = await chamar('PUT', `/operacoes-financeiras/${criado.body.id}`, { ...montarDocumento(f, calcularResumo(f, ctx), { edicao: true }), versao: criado.body.versao });
+    expect(salvo.status).toBe(200);
+    expect(salvo.body).toMatchObject({ descricao: 'MUDOU', valor_total: '586.00', desconto_percentual: '10.000000', despesas: [{ tipo: 'FRETE', valor: '100.00' }] });
+    expect(salvo.body.itens[0].desconto).toMatchObject({ tipo: 'VALOR' });
+    const vazio = { ...f, desconto_percentual: '', despesas: [], itens: [{ ...f.itens[0], desconto: ajusteEmBranco() }] };
+    const limpo = await chamar('PUT', `/operacoes-financeiras/${criado.body.id}`, { ...montarDocumento(vazio, calcularResumo(vazio, ctx), { edicao: true }), versao: salvo.body.versao });
+    expect(limpo.status).toBe(200);
+    expect(limpo.body).toMatchObject({ valor_total: '600.00', despesas: [] });
+    expect(limpo.body.itens[0].desconto).toBeNull();
   });
 });
