@@ -404,8 +404,14 @@ describe('S4 — matriz de permissões por ação', () => {
     const s = await montarTenant(app);
     const e = s.e1;
     const p = prisma();
-    const semLiquidar = await s.contaCom({ novo: true, confirmar: true });
-    const comLiquidar = await s.contaCom({ confirmar: true, liquidar: true });
+    // D-PROD-671 (J16): confirmar compra COM mercadoria exige também a ação `entrada` do Estoque; as duas contas a têm,
+    // para que a recusa provada aqui seja só a da caixa liquidar.
+    const comEntrada = (acoes) => s.conta({
+      modulos_permitidos: ['gestao-rural', 'suporte-mapa'],
+      permissoes_telas: [linhaTela({ visualizar: true, ...acoes }), { modulo_id: 'suporte-mapa', tela_id: 'sup-estoque', visualizar: true, entrada: true }],
+    });
+    const semLiquidar = await comEntrada({ novo: true, confirmar: true });
+    const comLiquidar = await comEntrada({ confirmar: true, liquidar: true });
     // à vista COM mercadoria: a recusa precisa desfazer também o lote, o movimento e o estoque_atual
     const doc = docCom(e, s.local, [{ produto: e.sal, quantidade: '10', valor_unitario: '3' }], { condicao: 'AVISTA', parcelas: [{ vencimento: '2027-06-10', valor: '30.00' }] });
     const d = await A.criar(semLiquidar.token, doc);

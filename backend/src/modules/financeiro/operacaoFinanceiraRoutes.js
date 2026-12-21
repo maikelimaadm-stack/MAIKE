@@ -162,7 +162,11 @@ const DESCARTAR = {
   querystring: { type: 'object', required: ['empresa_id', 'versao'], additionalProperties: false, properties: { empresa_id: ID, versao: { type: 'integer', minimum: 1 } } },
 };
 const DETALHE = { params: PARAMS, querystring: SO_EMPRESA };
-const PREVIA = { params: PARAMS, body: SO_EMPRESA };
+/** D-PROD-671: `vinculo_estoque_id` = o documento do Estoque que a confirmação vai ligar (a prévia não simula estoque). */
+const PREVIA = {
+  params: PARAMS,
+  body: { type: 'object', required: ['empresa_id'], additionalProperties: false, properties: { empresa_id: ID, vinculo_estoque_id: ID } },
+};
 /**
  * D-PROD-282: por item de produto com lote — lote e validade (compra) ou lotes escolhidos (venda; sem eles, FEFO).
  * D-PROD-306: o mesmo campo na retificação por SUBSTITUIÇÃO (o NO_LUGAR não mexe em lote e o ignora).
@@ -191,6 +195,9 @@ const CONFIRMAR = {
         properties: { metodo: ENUM(METODOS), data: DIA, referencia: TEXTO_NULO(120) },
       },
       lotes_por_item: LOTES_POR_ITEM,
+      // D-PROD-671: "a mercadoria já entrou/saiu no estoque" — a entrada (compra) ou a saída (venda) manual a ligar; a
+      // confirmação não mexe no estoque (efeito VINCULADO).
+      vinculo_estoque_id: ID,
     },
   },
 };

@@ -68,6 +68,7 @@ const CRIAR = {
     properties: {
       empresa_id: ID, operation_id: OPERATION_ID, motivo_id: ID, data_saida: DIA,
       centro_custo_id: { anyOf: [ID, { type: 'null' }] }, centro_resultado_id: { anyOf: [ID, { type: 'null' }] }, observacao: TEXTO_NULO(500),
+      documento_numero: TEXTO_NULO(64), // D-PROD-671
       itens: { type: 'array', minItems: 1, maxItems: MAX_ITENS, items: ITEM },
     },
   },

@@ -61,12 +61,16 @@ const CAMPOS_D672 = new Set([
   'desconto', 'acrescimo', 'subtotal', 'valor_desconto_item', 'valor_acrescimo_item', 'valor_despesas_documento', 'valor_despesas_externas', 'custo_total',
   'desconto_tipo', 'desconto_percentual', 'acrescimo_tipo', 'acrescimo_percentual', 'valor_desconto_geral', 'valor_acrescimo_geral', 'despesas', 'resumo_valores',
   'desconto_informado', 'acrescimo_informado',
+  // D-PROD-671 (etapa 05): o efeito no estoque do lançamento e o documento do Estoque ligado (neutro: GERA, sem vínculo).
+  'efeito_estoque', 'vinculo_estoque',
 ]);
 /** @param {string} k @param {any} v */
 const neutroD672 = (k, v) => {
   if (v === null || v === undefined) return true;
   if (k === 'desconto_tipo' || k === 'acrescimo_tipo') return v === 'VALOR';
   if (k === 'despesas') return Array.isArray(v) && v.length === 0;
+  if (k === 'efeito_estoque') return v === 'GERA';
+  if (k === 'vinculo_estoque') return false;
   if (k === 'resumo_valores' || k === 'subtotal' || k === 'custo_total' || k === 'valor_desconto_geral' || k === 'valor_acrescimo_geral') return true;
   return new Prisma.Decimal(v.toString()).isZero();
 };
