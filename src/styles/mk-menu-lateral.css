@@ -103,9 +103,9 @@
 
 /* ── menu lateral ──────────────────────────────────────────────────────────────────────────── */
 .mk-ml {
-  flex: 0 0 212px;
+  flex: 0 0 224px;
   flex-direction: column;
-  width: 212px;
+  width: 224px;
   min-height: 0;
   background: transparent;
   color: var(--ds-texto);

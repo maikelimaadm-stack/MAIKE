@@ -385,7 +385,7 @@ export default function Inicio() {
                       linhas={resumoEstoque.porValor.map((c) => ({ nome: c.nome, valor: c.valor }))}
                       formatar={reaisCurto}
                       tom="tinta"
-                      larguraValor="82px"
+                      larguraValor="76px"
                     />
                   ) : (
                     <Vazio>Nenhum produto com valor em estoque.</Vazio>

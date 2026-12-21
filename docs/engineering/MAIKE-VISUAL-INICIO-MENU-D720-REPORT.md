@@ -8,7 +8,7 @@
 - **Tela aberta no menu:** fundo cinza neutro com o ícone verde, no lugar da faixa e do traço verdes. Com o módulo fechado ou o menu recolhido, a marca fica no módulo.
 - **Início:** faixa com quatro números; linha dos 30 dias com régua e o número do dia; Hoje; categorias; ocupação; estoque; peso projetado.
 - **Larguras:** quatro números em linha e três colunas a partir de 1180 px; dois a dois e duas colunas no tablet; dois a dois e uma coluna no celular.
-- **Toque:** itens do menu com 40 px no tablet e 44 px quando o aparelho é de toque.
+- **Toque:** itens do menu com 40 px no tablet (menu de 224 px) e 44 px quando o aparelho é de toque.
 
 ## Mantido de propósito
 

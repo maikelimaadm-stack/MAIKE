@@ -50,6 +50,7 @@
   border: 1px solid var(--ds-borda-cartao);
   border-radius: 22px;
   background: var(--mk-inicio-divisa);
+  background-clip: padding-box; /* no celular a borda é transparente: a divisa não aparece em volta */
 }
 .mk-inicio__kpi { min-width: 0; padding: 14px 16px; background: var(--ds-superficie); }
 .mk-inicio__kpis[data-numeros="3"] .mk-inicio__kpi:last-child { grid-column: 1 / -1; }
@@ -112,9 +113,9 @@
 .mk-inicio__barras { list-style: none; margin: 0; padding: 0; }
 .mk-inicio__barras li {
   display: grid;
-  grid-template-columns: minmax(76px, 104px) 1fr var(--mk-inicio-valor, 46px);
+  grid-template-columns: clamp(78px, 34%, 104px) minmax(0, 1fr) var(--mk-inicio-valor, 46px);
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   min-height: 32px;
   font-size: 13.5px;
 }
