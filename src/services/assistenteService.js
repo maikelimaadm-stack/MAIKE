@@ -73,5 +73,5 @@ export const novaConversa = (empresaId) => novaConversaDoAssistente({ empresa_id
 export const conversaAoVivoDisponivel = () => estadoConversaAoVivo();
 /** @param {string} empresaId @param {string} sdp */
 export const abrirConversaAoVivoNaFazenda = (empresaId, sdp) => abrirConversaAoVivo({ empresa_id: empresaId, sdp });
-/** @param {string} id */
-export const encerrarConversaAoVivoNoServidor = (id) => encerrarConversaAoVivo(id).catch(() => ({ encerrada: false }));
+/** @param {string} id @param {string} [motivo] */
+export const encerrarConversaAoVivoNoServidor = (id, motivo) => encerrarConversaAoVivo(id, motivo).catch(() => ({ encerrada: false }));

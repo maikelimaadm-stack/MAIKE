@@ -152,8 +152,8 @@ export const abrirConversaAoVivo = (dados) =>
     nativeRequest('/assistente/realtime/sessao', { method: 'POST', body: { empresa_id: dados.empresa_id, sdp: dados.sdp }, autenticado: true, timeoutMs: 20_000 }, { operation: 'abrirConversaAoVivo', resource: 'Assistente' })
   );
 
-/** @param {string} id */
-export const encerrarConversaAoVivo = (id) =>
+/** @param {string} id @param {string} [motivo] por que o app fechou (D-PROD-640) */
+export const encerrarConversaAoVivo = (id, motivo) =>
   /** @type {any} */ (
-    nativeRequest(`/assistente/realtime/sessao/${encodeURIComponent(id)}/encerrar`, { method: 'POST', body: {}, autenticado: true, timeoutMs: 10_000 }, { operation: 'encerrarConversaAoVivo', resource: 'Assistente' })
+    nativeRequest(`/assistente/realtime/sessao/${encodeURIComponent(id)}/encerrar`, { method: 'POST', body: motivo ? { motivo } : {}, autenticado: true, timeoutMs: 10_000 }, { operation: 'encerrarConversaAoVivo', resource: 'Assistente' })
   );

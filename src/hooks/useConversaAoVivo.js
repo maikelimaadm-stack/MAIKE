@@ -28,7 +28,7 @@ export default function useConversaAoVivo({ empresaId, ativo }) {
   const [disponivel, setDisponivel] = useState(false);
   const [estado, setEstado] = useState(/** @type {EstadoAoVivo} */ ('parada'));
   const [erro, setErro] = useState('');
-  const ref = useRef(/** @type {{ pc: RTCPeerConnection|null, stream: MediaStream|null, audio: HTMLAudioElement|null, id: string|null, relogio: any, prazo: any, ultimo: number, paradaMs: number, falando: boolean }} */ ({ pc: null, stream: null, audio: null, id: null, relogio: null, prazo: null, ultimo: 0, paradaMs: 30_000, falando: false }));
+  const ref = useRef(/** @type {{ abrindo: boolean, pc: RTCPeerConnection|null, stream: MediaStream|null, audio: HTMLAudioElement|null, id: string|null, relogio: any, prazo: any, ultimo: number, paradaMs: number, falando: boolean }} */ ({ abrindo: false, pc: null, stream: null, audio: null, id: null, relogio: null, prazo: null, ultimo: 0, paradaMs: 30_000, falando: false }));
 
   // Só pergunta ao servidor uma vez por fazenda; erro ou sem WebRTC = não mostra.
   useEffect(() => {
@@ -49,8 +49,9 @@ export default function useConversaAoVivo({ empresaId, ativo }) {
     };
   }, [empresaId]);
 
-  const encerrar = useCallback(() => {
+  const encerrar = useCallback((/** @type {string} */ motivo = 'x') => {
     const s = ref.current;
+    s.abrindo = false;
     if (s.relogio) clearInterval(s.relogio);
     if (s.prazo) clearTimeout(s.prazo);
     s.relogio = null;
@@ -73,20 +74,29 @@ export default function useConversaAoVivo({ empresaId, ativo }) {
     s.stream = null;
     s.id = null;
     s.falando = false;
-    if (id) encerrarConversaAoVivoNoServidor(id);
+    if (id) encerrarConversaAoVivoNoServidor(id, typeof motivo === 'string' ? motivo : 'x');
     setEstado('parada');
   }, []);
 
   const iniciar = useCallback(async () => {
-    if (!empresaId || ref.current.pc) return false;
+    // D-PROD-640: trava na hora do toque. Antes, um segundo toque enquanto o aparelho pedia o microfone abria
+    // outra sessão (e cada abertura conta no teto).
+    if (!empresaId || ref.current.pc || ref.current.abrindo) return false;
+    ref.current.abrindo = true;
     setErro('');
     setEstado('conectando');
     const s = ref.current;
-    // O elemento de áudio nasce no toque (o iPhone só toca som que começou num toque).
+    // O elemento de áudio nasce e toca já no toque (o iPhone só deixa tocar som que começou num toque).
     if (!s.audio) {
       s.audio = new Audio();
       s.audio.autoplay = true;
       s.audio.setAttribute?.('playsinline', 'true');
+    }
+    try {
+      s.audio.muted = false;
+      s.audio.play?.()?.catch?.(() => {});
+    } catch {
+      /* sem áudio liberado: segue */
     }
     try {
       s.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
@@ -121,10 +131,11 @@ export default function useConversaAoVivo({ empresaId, ativo }) {
           setEstado('ouvindo');
         }
       };
+      // D-PROD-640: "disconnected" passa sozinho em rede móvel; só cai de vez em "failed"/"closed".
       pc.onconnectionstatechange = () => {
-        if (['failed', 'closed', 'disconnected'].includes(pc.connectionState) && s.pc === pc) {
+        if (['failed', 'closed'].includes(pc.connectionState) && s.pc === pc) {
           setErro('A conversa ao vivo caiu.');
-          encerrar();
+          encerrar('caiu');
         }
       };
       const oferta = await pc.createOffer();
@@ -136,18 +147,29 @@ export default function useConversaAoVivo({ empresaId, ativo }) {
       }
       s.id = r.sessao_id;
       await pc.setRemoteDescription({ type: 'answer', sdp: r.sdp });
+      s.abrindo = false;
       setEstado('ouvindo');
+      // D-PROD-640: ela cumprimenta ao abrir, para a pessoa ouvir na hora que o som está funcionando.
+      const cumprimentar = () => {
+        try {
+          canal.send(JSON.stringify({ type: 'response.create', response: { instructions: 'Cumprimente em uma frase curta e diga que pode falar.' } }));
+        } catch {
+          /* canal fechado: segue sem cumprimento */
+        }
+      };
+      if (canal.readyState === 'open') cumprimentar();
+      else canal.onopen = cumprimentar;
       // Parada: sem ninguém falar por `paradaMs`, fecha (não paga silêncio). Prazo da sessão: fecha também.
       s.relogio = setInterval(() => {
         if (!s.falando && Date.now() - s.ultimo > s.paradaMs) {
           setErro('Encerrei a conversa ao vivo porque ficou parada.');
-          encerrar();
+          encerrar('parada');
         }
       }, 1000);
       const fim = new Date(r.expira_em).getTime() - Date.now();
       s.prazo = setTimeout(() => {
         setErro('A conversa ao vivo chegou ao tempo máximo.');
-        encerrar();
+        encerrar('prazo');
       }, Math.max(5_000, Number.isFinite(fim) ? fim : 5 * 60_000));
       return true;
     } catch (e) {
@@ -156,16 +178,16 @@ export default function useConversaAoVivo({ empresaId, ativo }) {
         /permission|notallowed/i.test(String(/** @type {any} */ (e)?.name ?? '')) ? 'Libere o microfone para conversar ao vivo.' : (codigo === 'ASSISTENTE_TETO_MENSAL' || codigo === 'ASSISTENTE_LIMITE_DIARIO') ? 'O limite de uso do MAK IA foi atingido.' : 'A conversa ao vivo não conectou agora.',
       );
       if (codigo === 'ASSISTENTE_REALTIME_FORA_DO_PILOTO' || codigo === 'ASSISTENTE_REALTIME_DESLIGADO') setDisponivel(false);
-      encerrar();
+      encerrar('erro');
       return false;
     }
   }, [empresaId, encerrar]);
 
   // Fechar o painel ou trocar de fazenda encerra; desmontar também.
   useEffect(() => {
-    if (!ativo) encerrar();
+    if (!ativo) encerrar('painel');
   }, [ativo, encerrar]);
-  useEffect(() => () => encerrar(), [empresaId, encerrar]);
+  useEffect(() => () => encerrar('painel'), [empresaId, encerrar]);
 
-  return { disponivel, estado, ativa: estado !== 'parada', erro, limparErro: () => setErro(''), iniciar, encerrar };
+  return { disponivel, estado, ativa: estado !== 'parada', erro, limparErro: () => setErro(''), iniciar, encerrar: () => encerrar('x') };
 }

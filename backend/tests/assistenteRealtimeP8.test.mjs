@@ -71,6 +71,8 @@ const ligar = (x, extra = {}) => {
 const abrir = (x, payload = {}, token = x.token) =>
   app.inject({ method: 'POST', url: '/assistente/realtime/sessao', headers: { authorization: `Bearer ${token}` }, payload: { empresa_id: x.e1.id, sdp: OFERTA, ...payload } });
 const fechar = (x, id, token = x.token) => app.inject({ method: 'POST', url: `/assistente/realtime/sessao/${id}/encerrar`, headers: { authorization: `Bearer ${token}` } });
+const fecharComMotivo = (x, id, motivo) =>
+  app.inject({ method: 'POST', url: `/assistente/realtime/sessao/${id}/encerrar`, headers: { authorization: `Bearer ${x.token}` }, payload: { motivo } });
 const linhas = (x) => getPrismaClient().auditLog.findMany({ where: { cliente_id: x.c, entidade: ENTIDADE_REALTIME }, orderBy: { createdAt: 'asc' } });
 const abertasDe = async (x) => sessoesAbertas(await linhas(x), new Date());
 
@@ -106,6 +108,21 @@ describe('MAK IA P8 — conversa ao vivo em piloto restrito (D-PROD-631)', () =>
     assert.equal((await estado(y.token)).json().disponivel, false);
     assert.equal((await app.inject({ method: 'GET', url: '/assistente/realtime/estado' })).statusCode, 401);
     assert.equal(registro.length, 0);
+  });
+
+  test('D-PROD-640: o app diz por que fechou (parada, X…); motivo estranho vira "usuario"', async () => {
+    const x = await montarTenant(app);
+    const registro = [];
+    definirBuscaRealtime(falso(registro));
+    ligar(x);
+    const a = (await abrir(x)).json();
+    assert.equal((await fecharComMotivo(x, a.sessao_id, 'parada')).statusCode, 200);
+    const b = (await abrir(x)).json();
+    assert.equal((await fecharComMotivo(x, b.sessao_id, '<script>')).statusCode, 200);
+    const motivos = (await linhas(x)).filter((l) => l.acao === 'realtime.encerrada').map((l) => /** @type {any} */ (l.dados_novos).motivo);
+    assert.ok(motivos.includes('app:parada'));
+    assert.ok(motivos.includes('usuario'));
+    assert.ok(!motivos.some((m) => String(m).includes('script')));
   });
 
   test('permissão negada: fora do piloto 403; sem login 401; empresa de outro tenant recusada', async () => {

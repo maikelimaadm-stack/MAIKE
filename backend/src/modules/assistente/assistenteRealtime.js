@@ -267,7 +267,10 @@ export const abrirSessao = async (contexto, entrada) => {
  * A pessoa encerra a própria sessão (ou o app ao sair, trocar de empresa, perder permissão). Repetir é seguro.
  * @param {{ auth: { clienteId: string, usuarioId: string } }} contexto @param {string} id
  */
-export const encerrarSessao = async (contexto, id) => {
+/** D-PROD-640: por que o app fechou (só para diagnóstico; nada de áudio ou texto). */
+export const MOTIVOS_DO_APP = Object.freeze(['x', 'parada', 'prazo', 'caiu', 'painel', 'erro']);
+
+export const encerrarSessao = async (contexto, id, motivoDoApp = null) => {
   const { auth } = contexto;
   const linhas = await getPrismaClient().auditLog.findMany({
     where: { cliente_id: auth.clienteId, entidade: ENTIDADE_REALTIME, entidade_id: String(id) },
@@ -277,7 +280,7 @@ export const encerrarSessao = async (contexto, id) => {
     throw new AppError('ASSISTENTE_REALTIME_NOT_FOUND', 'conversa ao vivo não encontrada');
   }
   const abertas = sessoesAbertas(linhas, new Date());
-  await encerrar(auth.clienteId, abertas, 'usuario');
+  await encerrar(auth.clienteId, abertas, MOTIVOS_DO_APP.includes(String(motivoDoApp)) ? `app:${motivoDoApp}` : 'usuario');
   return { encerrada: true };
 };
 

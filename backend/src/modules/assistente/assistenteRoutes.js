@@ -447,7 +447,7 @@ export const registrarAssistenteRoutes = async (app) => {
   app.post('/assistente/realtime/sessao/:id/encerrar', { onRequest: [app.autenticar], preHandler: [usarChat], schema: REALTIME_ID_SCHEMA }, async (request, reply) => {
     exigirAuthContext(request.contexto.auth);
     reply.header('cache-control', 'no-store');
-    return encerrarSessao(/** @type {any} */ (request.contexto), /** @type {any} */ (request.params).id);
+    return encerrarSessao(/** @type {any} */ (request.contexto), /** @type {any} */ (request.params).id, /** @type {any} */ (request.body)?.motivo ?? null);
   });
 
   /**
