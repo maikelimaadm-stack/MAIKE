@@ -75,6 +75,8 @@ export const CATEGORIAS_DE_CONFIGURACAO = Object.freeze([
     acao: "ajuda",
     descricao: "Suporte, termos e privacidade.",
     linhas: (ctx) => [
+      // D-PROD-653: o relato vira um e-mail que a pessoa revisa e envia pelo app de e-mail dela.
+      { id: "relatar-problema", titulo: "Relatar um problema", sub: "Monta o e-mail para o suporte, com o que você escolher incluir", tipo: "acao" },
       ...PAGINAS_DE_AJUDA.map((p) => ({ id: `legal:${p.id}`, titulo: p.titulo, tipo: /** @type {const} */ ("pagina"), destino: p.id })),
       ...(ctx.versao ? [{ id: "versao", titulo: "Sobre o MAIKE", sub: ctx.versao, tipo: /** @type {const} */ ("info") }] : []),
     ],

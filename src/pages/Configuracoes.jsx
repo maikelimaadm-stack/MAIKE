@@ -11,6 +11,14 @@ import { categoriaPedida, categoriasVisiveis } from "@/lib/configuracoes/categor
 import { iconeDaAcao } from "@/lib/icones/iconesDoSistema";
 import { abrirPaginaPublica } from "@/lib/nativo/abrirPaginaPublica";
 import { useTema } from "@/lib/tema";
+import MobileSheet from "@/components/common/MobileSheet";
+import { Input } from "@/components/ui/input";
+import { Textarea as TextareaDoUi } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Button } from "@/components/ui/button";
+import { diagnosticoDoAparelho, emailDoProblema } from "@/lib/ajuda/relatarProblema";
+
+/** @type {React.ComponentType<any>} */ const Textarea = TextareaDoUi;
 import { ehAdministrador, getCurrentUser } from "@/services/sessionService";
 import { createPageUrl } from "@/utils";
 
@@ -56,11 +64,27 @@ export default function Configuracoes() {
     if (secao && typeof secao.scrollIntoView === "function") secao.scrollIntoView({ block: "start" });
   }, [pedida]);
 
+  // D-PROD-653: "Relatar um problema" — a tela de onde a pessoa veio (pelo menu da conta) entra no diagnóstico.
+  const origem = /** @type {{ telaDeOrigem?: string|null, moduloDeOrigem?: string|null } | null} */ (location.state);
+  const [relato, setRelato] = useState({ aberto: false, titulo: "", descricao: "", comDiagnostico: true });
+  const diagnostico = useMemo(
+    () => (relato.aberto ? diagnosticoDoAparelho({ tela: origem?.telaDeOrigem, modulo: origem?.moduloDeOrigem, versao, naoEnviados }) : []),
+    [relato.aberto, origem?.telaDeOrigem, origem?.moduloDeOrigem, versao, naoEnviados],
+  );
+  const podeEnviar = relato.titulo.trim().length >= 3 && relato.descricao.trim().length >= 5;
+  const abrirEmail = () => {
+    if (!podeEnviar) return;
+    const endereco = emailDoProblema({ titulo: relato.titulo, descricao: relato.descricao, diagnostico: relato.comDiagnostico ? diagnostico : [] });
+    window.location.href = endereco;
+    setRelato({ aberto: false, titulo: "", descricao: "", comDiagnostico: true });
+  };
+
   /** @param {import("@/lib/configuracoes/categorias").LinhaDeConfiguracao} linha */
   const tocar = (linha) => {
     if (linha.tipo === "ir" && linha.destino) navigate(createPageUrl(linha.destino));
     else if (linha.tipo === "pagina" && linha.destino) void abrirPaginaPublica(linha.destino);
     else if (linha.tipo === "acao" && linha.id === "sincronizacao") abrirDadosOffline();
+    else if (linha.tipo === "acao" && linha.id === "relatar-problema") setRelato((r) => ({ ...r, aberto: true }));
     else if (linha.tipo === "acao" && linha.id.startsWith("tema:")) tema.trocar(linha.id.slice(5));
   };
 
@@ -115,6 +139,52 @@ export default function Configuracoes() {
           );
         })}
       </div>
+      <MobileSheet
+        open={relato.aberto}
+        onClose={() => setRelato((r) => ({ ...r, aberto: false }))}
+        label="Relatar um problema"
+        title="Relatar um problema"
+        footer={
+          <Button type="button" disabled={!podeEnviar} onClick={abrirEmail} data-testid="relato-enviar">
+            Abrir no e-mail
+          </Button>
+        }>
+        <div className="flex flex-col gap-3 p-1" data-testid="relato">
+          <label className="flex flex-col gap-1 text-sm">
+            <span>O que aconteceu</span>
+            <Input
+              value={relato.titulo}
+              onChange={(e) => setRelato((r) => ({ ...r, titulo: e.target.value }))}
+              placeholder="Ex.: a lista de lotes não abre"
+              data-testid="relato-titulo"
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            <span>Como aconteceu</span>
+            <Textarea
+              value={relato.descricao}
+              onChange={(e) => setRelato((r) => ({ ...r, descricao: e.target.value }))}
+              rows={4}
+              data-testid="relato-descricao"
+            />
+          </label>
+          <label className="flex items-start gap-2 text-sm">
+            <Checkbox
+              checked={relato.comDiagnostico}
+              onCheckedChange={(v) => setRelato((r) => ({ ...r, comDiagnostico: v === true }))}
+              data-testid="relato-com-diagnostico"
+            />
+            <span>Incluir as informações técnicas abaixo (você revisa no e-mail antes de enviar)</span>
+          </label>
+          {relato.comDiagnostico ? (
+            <ul className="mk-fm__sub" data-testid="relato-diagnostico">
+              {diagnostico.map((d) => (
+                <li key={d.id}>{d.rotulo}: {d.valor}</li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      </MobileSheet>
     </CadastroWorkspace>
   );
 }
