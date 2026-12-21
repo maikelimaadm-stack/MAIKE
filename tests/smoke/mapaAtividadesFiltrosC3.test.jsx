@@ -51,6 +51,11 @@ describe('D-PROD-646 — filtros da aba Atividades (puro)', () => {
     expect(filtra({ filtroAtividadeGrupo: ['Fertilidade'], filtroAtividadeTipo: ['rc'] }), 'os filtros somam').toEqual([]);
   });
 
+  it('ATV-01b tipo desativado depois de usado continua no grupo dele', () => {
+    const tipos = tiposPorId([{ id: 'rc', nome: 'Roçada', grupo_atividade_nome: 'Manutenção de pasto', ativo: false }]);
+    const so = chaves(filtrarLancamentosDoMapa(L, { filtroAtividadeGrupo: ['Manutenção de pasto'] }, { hoje: HOJE, tipos }));
+    expect(so).toEqual(['l1', 'l4']);
+  });
   it('ATV-02 operador: o do lançamento ou o de uma máquina; "Sem operador"', () => {
     expect(chaveDoOperador('p1', 'Zé')).toBe('id:p1');
     expect(chaveDoOperador('', 'zé')).toBe('nome:ZÉ');

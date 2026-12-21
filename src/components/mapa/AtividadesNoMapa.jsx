@@ -63,8 +63,10 @@ export function useAtividadesDoMapa(ligado) {
   const { data: processos } = useQuery({ queryKey: [RAIZ_ATIVIDADES, "processos", fazenda], queryFn: () => listarProcessosArea(fazenda), enabled: pode });
   const { data: avulsos } = useQuery({ queryKey: [RAIZ_ATIVIDADES, "avulsos", fazenda], queryFn: () => listarAvulsos({ empresaId: fazenda }), enabled: pode, retry: false });
   const { data: tipos } = useQuery({
-    queryKey: [RAIZ_ATIVIDADES, "tipos"],
-    queryFn: async () => ((await listarTiposAtividade()) ?? []).filter((/** @type {any} */ t) => t.ativo !== false),
+    // Com os inativos: um tipo desativado depois de usado continua dando o grupo dos lançamentos antigos (filtro, cor e
+    // resumo). Chave própria, para não misturar com a lista só de ativos da tela de lançar.
+    queryKey: [RAIZ_ATIVIDADES, "tipos", "com-inativos"],
+    queryFn: async () => (await listarTiposAtividade()) ?? [],
     enabled: pode,
   });
   const { data: escala } = useQuery({ queryKey: [RAIZ_ATIVIDADES, "maquinas-servico", fazenda], queryFn: () => listarMaquinasDoServico(fazenda).then(comoLista), enabled: pode, retry: false });
