@@ -1,4 +1,4 @@
-# Mapa Geral — visual da aba Atividades (C3, D-PROD-645)
+# Mapa Geral — visual da aba Atividades (C3, D-PROD-646) — visual na D-PROD-647
 
 **Fatia:** visual da aba Atividades do Mapa Geral · **Branch:** `wip-vis-mapa` · **Tipo:** só visual (nenhuma regra de filtro, dado, migração ou backend mudou).
 

@@ -61,7 +61,7 @@ describe("A1 — botão do olho na pilha de cima, no celular", () => {
     expect(botoes).toHaveLength(3);
   });
 
-  it("D-PROD-645 (visual): com onMedir a régua entra na pilha, abaixo do olho, com o símbolo do sistema", () => {
+  it("D-PROD-646 (visual): com onMedir a régua entra na pilha, abaixo do olho, com o símbolo do sistema", () => {
     const medir = vi.fn();
     const { container } = render(<MapaBotoesLocalizacao mostrarLocalizacao={false} onVisualizacao={() => {}} onMedir={medir} />);
     const botoes = [...container.querySelectorAll("button")];
@@ -71,7 +71,7 @@ describe("A1 — botão do olho na pilha de cima, no celular", () => {
     expect(medir).toHaveBeenCalledTimes(1);
   });
 
-  it("D-PROD-645 (visual): na aba Atividades do celular o \"+\" é só Lançar atividade e a régua vai para a pilha", () => {
+  it("D-PROD-646 (visual): na aba Atividades do celular o \"+\" é só Lançar atividade e a régua vai para a pilha", () => {
     const fonte = ler("src/pages/MapaGeral.jsx");
     expect(fonte).toMatch(/acimaDaPilha=\{celular && naAbaAtividades \?[\s\S]{0,400}<BotaoNovaAtividade/);
     expect(fonte).toContain("onMedir={celular && naAbaAtividades ?");

@@ -186,7 +186,7 @@ export default function MapaControlesMobile({
  * centralizar o mapa em mim: ligar não tira o mapa do lugar.
  * D-PROD-602: no celular a pilha começa pelo olho (Visualização, `onVisualizacao`), na altura da faixa do filtro; o
  * olho aparece mesmo sem a permissão da localização (`mostrarLocalizacao` falso: só ele).
- * D-PROD-645 (visual): com `onMedir`, a régua entra na pilha como ferramenta geral, logo abaixo do olho (a aba
+ * D-PROD-646 (visual): com `onMedir`, a régua entra na pilha como ferramenta geral, logo abaixo do olho (a aba
  * Atividades no celular, onde o "+" ficou só com a ação da aba).
  * @param {{ ligada?: boolean, onAlternar?: () => void, onCentralizar?: () => void, mostrarLocalizacao?: boolean, onVisualizacao?: (() => void) | null, visualizacaoAberta?: boolean, onMedir?: (() => void) | null }} p
  */

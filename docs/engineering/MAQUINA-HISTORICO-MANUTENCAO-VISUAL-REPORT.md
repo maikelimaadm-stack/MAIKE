@@ -1,6 +1,6 @@
 # Telas do histórico da máquina, da manutenção do bem e da correção do diário (visual das D-PROD-643 e D-PROD-644)
 
-**Fatia:** visual · **Branch:** `wip-vis-maq` · **Migração:** nenhuma · **Servidor:** sem mudança (só as rotas já prontas).
+**Fatia:** visual · **Branch:** `claude/atividades-visual-d647` · **Migração:** nenhuma · **Servidor:** sem mudança (só as rotas já prontas).
 
 ## O que entrou
 

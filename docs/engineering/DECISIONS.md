@@ -16060,4 +16060,16 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Lançar etapa no Planejamento:** já existia (D-PROD-565/566); entram testes de permissão e de lançamento preenchido.
 - iPhone: chega com build novo; web e Android sem build. Relatório: `docs/engineering/ATIVIDADES-CONFIG-D646-REPORT.md`.
 
-<!-- Próxima decisão: D-PROD-647 -->
+## D-PROD-647 — Visual das atividades: histórico da máquina, manutenção com peças, preventiva, correção do diário e aba Atividades do mapa
+
+**Data:** 2026-12-21 · **Tipo:** visual (telas), sem migração e sem servidor · **Base:** D-PROD-643, D-PROD-644, D-PROD-646
+
+- **Histórico da máquina:** período no menu suspenso; uso na unidade do cadastro (h, km, ciclos), combustível, manutenção, paradas; custos só quando o servidor manda (permissão de ver custo); serviços (incluindo os que a máquina saiu), diário, abastecimentos, manutenções e lançamentos. Entradas: máquina do serviço e Patrimônio › Bens (menu "⋯", só máquina, veículo ou implemento).
+- **Manutenção do bem com peças:** lista, lançar, corrigir (manda só o que mudou), concluir e excluir com confirmação; peças com depósito só com o produto e unidade em lista; plano só na preventiva. A tela antiga de manutenção do diário sem peças saiu; os registros antigos seguem no diário.
+- **Plano de preventiva:** Vencido, Próximo, Em dia, por medidor e/ou dias; bem sem medidor só por dias.
+- **Correção e exclusão do diário sem estorno:** "Corrigir" e "Excluir o registro" no dia lançado, com a confirmação do salto do medidor.
+- **Aba Atividades do mapa:** grupo "Filtros de atividades", cartão de resumo igual ao das outras abas, "Atividades da fazenda", legenda "Mais de 90 dias ou sem registro", "+" da aba só com "Lançar atividade" e a régua na pilha da direita no celular (só nesta aba até a V1 das outras).
+- **R16:** só peças existentes e as pontes de `src/lib/nativo/*` (menu suspenso, lista de escolha, chave, data, diálogo); sem peça nova do iPhone. Aparece no site e no Android sem build; no iPhone, com build novo.
+- Relatórios: `docs/engineering/MAQUINA-HISTORICO-MANUTENCAO-VISUAL-REPORT.md` e `docs/engineering/MAPA-ATIVIDADES-VISUAL-D647-REPORT.md`.
+
+<!-- Próxima decisão: D-PROD-648 -->

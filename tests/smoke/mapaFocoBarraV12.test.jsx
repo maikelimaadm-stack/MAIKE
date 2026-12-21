@@ -626,7 +626,7 @@ describe('BARRA-13 — D-PROD-561: aba Atividades', () => {
     expect(cor(A2), 'de 31 a 90: amarelo').toBe('#D97706');
     expect(cor(A3), 'nada: cinza').toBe('#8E8E93');
     expect(screen.getByTestId('mapa-atividades-legenda').textContent).toContain('Até 30 dias');
-    // D-PROD-645 (visual): os nomes do plano — a legenda e o resumo que abre "Atividades da fazenda".
+    // D-PROD-646 (visual): os nomes do plano — a legenda e o resumo que abre "Atividades da fazenda".
     expect(screen.getByTestId('mapa-atividades-legenda').textContent).toBe('Até 30 dias31 a 90 diasMais de 90 dias ou sem registro');
     const cartao = screen.getByTestId('mapa-atividades-lista');
     expect(cartao.className).toContain('mk-mapa-resumo');

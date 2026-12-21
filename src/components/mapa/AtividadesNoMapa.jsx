@@ -99,7 +99,7 @@ export function LegendaDasAtividades() {
 
 /**
  * O cartão de baixo da aba, à esquerda: o mesmo cartão de resumo das outras abas (número grande, rótulo discreto, a seta
- * que abre). D-PROD-645: com `resumo`, os pastos do mapa em andamento · feitas · sem atividade; o toque abre
+ * que abre). D-PROD-646: com `resumo`, os pastos do mapa em andamento · feitas · sem atividade; o toque abre
  * "Atividades da fazenda". Sem o resumo ainda (lendo), só o nome da lista.
  * @param {{ onAbrir: () => void, resumo?: { emAndamento: number, feitas: number, semAtividade: number } | null }} props
  */

@@ -322,7 +322,7 @@ export default function MapaFiltrosAvancados({
         ] : []),
       ],
     },
-    // D-PROD-645 (visual): o grupo da aba Atividades na ordem de quem procura no campo — a situação e há quanto tempo,
+    // D-PROD-646 (visual): o grupo da aba Atividades na ordem de quem procura no campo — a situação e há quanto tempo,
     // o período, depois o que foi feito (grupo e tipo) e quem fez (operador e máquina). O mesmo desenho dos outros grupos.
     mostraFiltrosDeAtividade && {
       id: "atividades",

@@ -2079,7 +2079,7 @@ export default function MapaGeral({ ativo = true } = {}) {
           onVisualizacaoAberta={setVisualizacaoAberta}
           visualizacaoNaBarra={false}
           acimaDaPilha={celular && naAbaAtividades ?
-          // D-PROD-645 (visual): na aba Atividades, o "+" é só a ação da aba (Lançar atividade), como no computador; a
+          // D-PROD-646 (visual): na aba Atividades, o "+" é só a ação da aba (Lançar atividade), como no computador; a
           // régua vira ferramenta geral na pilha da direita (`onMedir` de MapaBotoesLocalizacao).
           (podeLancarAtividadeNoMapa ? <BotaoNovaAtividade onClick={() => setJanelaAtividades('nova')} /> : null) :
           celular ?
