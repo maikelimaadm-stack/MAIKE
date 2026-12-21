@@ -239,8 +239,8 @@ describe('D-PROD-672 — desconto e acréscimo na entrada', () => {
     const meta = ok(await editar(x, ed, [linha(x, x.sal, '100', '20', { desconto: PCT('10') })], { observacao: 'nota conferida' }));
     assert.equal(meta.eventos.at(-1).modo, 'METADADOS');
     assert.equal(meta.itens[0].id, ed.itens[0].id);
-    // tirar o desconto (corpo sem ele) volta a 20
-    const sem = ok(await editar(x, meta, [linha(x, x.sal, '100', '20')], { observacao: 'nota conferida' }));
+    // tirar o desconto (null explícito; sem a chave é recusado, D-PROD-670) volta a 20
+    const sem = ok(await editar(x, meta, [linha(x, x.sal, '100', '20', { desconto: null })], { observacao: 'nota conferida' }));
     assert.equal(sem.eventos.at(-1).modo, 'SUBSTITUICAO');
     assert.deepEqual(await custos(sem), [['20.00000000', '2000.0000']]);
     await provarReplay(x, x.sal);

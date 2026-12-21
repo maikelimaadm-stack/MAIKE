@@ -48,6 +48,7 @@ import { executarComIdempotencia, fingerprintDePayload } from '../../shared/idem
 import { TRANSACAO_CURTA, TRANSACAO_LONGA, emTransacao } from '../../shared/prisma/transacaoConcorrente.js';
 import { registrarEvento } from '../auditoria/auditService.js';
 import { CASAS_CUSTO, CASAS_CUSTO_UNITARIO, CASAS_QUANTIDADE, dec, paraBanco } from '../financeiro/decimalFinanceiro.js';
+import { MOTIVO_AJUSTES_AUSENTES, ajusteAusenteNaEdicao, mensagemAjusteAusente } from '../financeiro/travaAjustesEdicao.js';
 import {
   aplicarEntradaDocumentada, estornarEntradaDocumentada, exigirLocaisEstoque, numerarMovimentos, numeroMovimentoProvisorio, travarProdutosEstoque,
 } from '../estoqueFisico/estoqueFisicoMotor.js';
@@ -832,13 +833,33 @@ const travarCabecalhoEditavel = async (tx, cli, empresaId, id, versao) => {
 };
 
 /**
+ * D-PROD-670 — a edição com substituição é a versão nova COMPLETA: o corpo que não traz o desconto/acréscimo geral ou
+ * da linha (D-PROD-672) que a entrada GRAVADA tem é recusado (422 `ENTRADA_ESTOQUE_INVALIDA`, reason
+ * `ajustes_ausentes_na_edicao`, `field` e, na linha, `indice`), antes de qualquer escrita. A chave explícita (null para
+ * tirar) passa; entrada sem ajuste: nada muda. As despesas não entram: ausentes no corpo, as vigentes já ficam
+ * (D-PROD-576). Linhas por ordem (a vigente de `ordem` k ↔ `itens[k-1]` do corpo), como a substituição as recria.
+ * @param {any} atual  cabeçalho gravado (sob trava) @param {any[]} vigentes  linhas vigentes, por ordem @param {Record<string, any>} corpo
+ */
+const exigirAjustesNaEdicao = (atual, vigentes, corpo) => {
+  const gerais = ajustesGeraisDe(atual);
+  const documento = ['desconto_geral', 'acrescimo_geral'].filter((k) => gerais[/** @type {'desconto_geral'|'acrescimo_geral'} */ (k)]);
+  const linhas = vigentes.map((i) => {
+    const a = ajustesDaLinha(i);
+    return [...(a.desconto ? ['desconto'] : []), ...(a.acrescimo ? ['acrescimo'] : [])];
+  });
+  const falta = ajusteAusenteNaEdicao({ documento, linhas }, corpo);
+  if (falta) throw invalida(falta.field, MOTIVO_AJUSTES_AUSENTES, mensagemAjusteAusente(falta), falta.indice === undefined ? {} : { indice: falta.indice });
+};
+
+/**
  * SUBSTITUICAO (D-PROD-271), já dentro do recibo idempotente: valida a versão nova como a criação, trava os
  * produtos de antes ∪ depois, prova que nada mexeu nas camadas vigentes (a prova da exclusão), estorna as
  * linhas vigentes pelo motor, lança as novas pelo motor e grava cabeçalho, evento e auditoria.
  * Fisicamente igual à vigente → só a observação (METADADOS), sem prova nem estorno.
  * @param {any} tx @param {any} contexto @param {ReturnType<typeof normalizarEdicao> & { entrada: ReturnType<typeof normalizarCriacao> }} e
+ * @param {Record<string, any>} [corpo]  o corpo cru do PATCH (D-PROD-670: a trava dos ajustes vê a chave ausente)
  */
-const substituir = async (tx, contexto, e) => {
+const substituir = async (tx, contexto, e, corpo = {}) => {
   const auth = exigirAuthContext(contexto?.auth);
   const cli = auth.clienteId;
   const nova = e.entrada;
@@ -851,6 +872,7 @@ const substituir = async (tx, contexto, e) => {
   await exigirVinculosDoCabecalho(tx, cli, empresaId, nova, natureza);
   const vigentes = await tx.entradaEstoqueItem.findMany({ where: { cliente_id: cli, entrada_id: e.id, revisao_fim: null }, orderBy: [{ ordem: 'asc' }], include: { localEstoque: { select: { nome: true } } } });
   if (!vigentes.length) throw statusInvalido('sem_linhas_vigentes');
+  exigirAjustesNaEdicao(atual, vigentes, corpo); // D-PROD-670: antes de qualquer escrita
   const locais = await exigirLocaisEstoque(tx, cli, [
     ...nova.itens.map((i) => ({ id: i.local_estoque_id, field: 'local_destino_id', exigirAtivo: true })),
     ...vigentes.map((i) => ({ id: i.local_estoque_id, field: 'local_destino_id', exigirAtivo: false })),
@@ -1000,7 +1022,7 @@ export const editar = async (contexto, id, corpo) => {
   const fingerprint = fingerprintDePayload(fingerprintDaSubstituicao(sub));
   const r = await emTransacao(
     TRANSACAO_LONGA,
-    (tx) => executarComIdempotencia(tx, { clienteId: cli, operationKey: sub.entrada.operation_id, tipoOperacao: TIPO_EDITAR, fingerprint, executar: () => substituir(tx, contexto, sub) }),
+    (tx) => executarComIdempotencia(tx, { clienteId: cli, operationKey: sub.entrada.operation_id, tipoOperacao: TIPO_EDITAR, fingerprint, executar: () => substituir(tx, contexto, sub, corpo) }),
     // D-PROD-253: o mesmo molde do `criar` (mapa `{ erro, conferir }`; sem o alvo do P2002, a chave é conferida
     // no recibo depois do rollback e o reenvio com a mesma operation_id cai no replay).
     {
