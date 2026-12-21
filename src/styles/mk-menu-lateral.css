@@ -6,43 +6,68 @@
  * texto), como o item escolhido dos menus. Recolhido, vira um trilho de ícones.
  */
 
+/* ── shell tablet e desktop flutuante (md+): fundo agrupado, topo e menu lateral em cartões arredondados ── */
+@media (min-width: 768px) {
+  .mk-shell-raiz {
+    background: var(--ds-bg) !important;
+  }
+
+  .mk-shell-raiz > header.mk-topnav-header:not(#mk-shell#mk-shell#mk-shell#mk-shell#mk-shell#mk-shell) {
+    margin: 12px 14px 0 !important;
+    border: 1px solid var(--ds-borda) !important;
+    border-radius: 16px !important;
+    background: var(--ds-superficie) !important;
+    box-shadow: var(--ds-s-barra) !important;
+  }
+}
+
 .mk-ml {
-  flex: 0 0 248px;
+  flex: 0 0 224px;
   flex-direction: column;
-  width: 248px;
+  width: 224px;
   min-height: 0;
-  border-right: 1px solid var(--ds-linha);
+  margin: 12px 0 12px 14px;
+  border: 1px solid var(--ds-borda);
+  border-radius: 18px;
   background: var(--ds-superficie);
+  box-shadow: var(--ds-s-barra);
   color: var(--ds-texto);
+  overflow: hidden;
   transition: flex-basis var(--ds-dur, 180ms) ease, width var(--ds-dur, 180ms) ease;
 }
 
+@media (min-width: 1024px) {
+  .mk-ml {
+    flex-basis: 242px;
+    width: 242px;
+  }
+}
+
 .mk-ml--recolhido {
-  flex-basis: 60px;
-  width: 60px;
+  flex-basis: 64px;
+  width: 64px;
 }
 
 .mk-ml__topo {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 10px 8px 6px;
-  border-bottom: 1px solid var(--ds-linha);
+  gap: 6px;
+  padding: 12px 10px 4px;
 }
 
 .mk-ml__nav {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   min-height: 0;
-  padding: 8px;
+  padding: 4px 10px 10px;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
 .mk-ml__pe {
-  padding: 6px 8px 10px;
+  padding: 8px 10px 10px;
   border-top: 1px solid var(--ds-linha);
 }
 
@@ -52,11 +77,11 @@
   align-items: center;
   gap: 10px;
   width: 100%;
-  min-height: 48px;
-  padding: 6px 8px;
-  border: 0;
-  border-radius: var(--ds-r-campo);
-  background: transparent;
+  min-height: 50px;
+  padding: 8px 10px;
+  border: 1px solid var(--ds-borda-cartao);
+  border-radius: 12px;
+  background: var(--ds-superficie-2);
   color: var(--ds-texto);
   text-align: left;
   cursor: pointer;
@@ -64,12 +89,12 @@
 
 .mk-ml__empresa-icone {
   display: inline-flex;
-  flex: 0 0 32px;
+  flex: 0 0 34px;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
   background: var(--ds-acento);
   color: var(--ds-acento-sobre);
 }
@@ -192,10 +217,9 @@
 .mk-ml__telas {
   display: flex;
   flex-direction: column;
-  gap: 1px;
-  margin: 2px 0 6px 18px;
-  padding-left: 8px;
-  border-left: 1px solid var(--ds-linha);
+  gap: 2px;
+  margin: 2px 0 6px;
+  padding-left: 26px;
 }
 
 .mk-ml__secao {
@@ -205,10 +229,10 @@
 }
 
 .mk-ml__secao-titulo {
-  padding: 8px 8px 2px;
+  padding: 8px 10px 2px;
   color: var(--ds-texto-3);
   font-size: var(--ds-t-mini, 11px);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .mk-ml__tela {
@@ -216,8 +240,9 @@
   align-items: center;
   gap: 9px;
   min-height: 32px;
-  padding: 0 8px;
-  border-radius: var(--ds-r-campo);
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
   color: var(--ds-texto-2);
   font-size: var(--ds-t-corpo, 13px);
   text-decoration: none;
@@ -231,6 +256,7 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
+
   .mk-ml__item:hover,
   .mk-ml__tela:hover,
   .mk-ml__empresa:hover {
@@ -246,12 +272,31 @@
   outline-offset: -2px;
 }
 
-/* a tela aberta (e o Início): a seleção do sistema, neutra, com o ícone no verde de texto */
+/* a tela aberta (e o Início): faixa verde suave com traço verde à esquerda */
 .mk-ml__tela[data-active="true"],
 .mk-ml__nav > .mk-ml__item[data-active="true"] {
-  background: var(--ds-superficie-3);
-  color: var(--ds-texto);
+  position: relative;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ds-acento) 12%, var(--ds-superficie));
+  color: var(--ds-acento-texto);
   font-weight: 650;
+}
+
+.mk-ml__tela[data-active="true"]::before,
+.mk-ml__nav > .mk-ml__item[data-active="true"]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--ds-acento);
+}
+
+.mk-ml--recolhido .mk-ml__nav > .mk-ml__item[data-active="true"]::before {
+  display: none;
 }
 
 .mk-ml__tela[data-active="true"] > svg,
@@ -288,15 +333,31 @@
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   padding: 0;
   border: 1px solid var(--ds-borda);
   border-radius: 999px;
-  background: var(--ds-superficie-3);
+  background: var(--ds-superficie-2);
   color: var(--ds-texto-forte);
   font-size: 13px;
   font-weight: 650;
+  cursor: pointer;
+}
+
+header.mk-topnav-header .mk-topo-icone,
+.mk-topo-icone {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--ds-borda);
+  border-radius: 999px;
+  background: var(--ds-superficie-2);
+  color: var(--ds-texto-2);
   cursor: pointer;
 }
 

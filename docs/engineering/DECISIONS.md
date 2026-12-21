@@ -15986,4 +15986,15 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit.
 - **Testes:** `conversaAoVivoD639` (4, um novo: toque duplo, cumprimento e queda passageira) e `assistenteRealtimeP8` (12, um novo: motivo).
 
-<!-- Próxima decisão: D-PROD-641 -->
+## D-PROD-641 — Visual: menu lateral flutuante, Início em grade, Mapa em cartão, cores Base1 unificadas e barra única da tabela
+
+**Data:** 2026-12-21 · **Tipo:** só visual (sem regra, dado ou migração) · **PR:** #729 · **Base:** D-PROD-453, D-PROD-551, D-PROD-564, D-PROD-594, D-PROD-602
+
+- **Contexto:** PR do proprietário feita com outro agente: casca nova (menu lateral flutuante também no tablet, cabeçalho único), Início em grade, Mapa Geral em cartão, tokens de cor revistos para contraste AA e barra única nos modos Tabela, Cards e Registro.
+- **Decisão:** (1) tablet (768–1023px) usa o mesmo cabeçalho e o mesmo menu lateral do computador; saem `mk-thdr` e `mk-rail`; (2) no computador a Visualização do mapa sai da barra e vira o olho no canto do mapa (`mapa-visualizacao`); no celular segue o olho da pilha (D-PROD-602); (3) tokens: borda `#DCDCE1`, linha = borda, texto secundário `#606067`, campo preenchido em `--ds-superficie-2`, tela aberta do menu em faixa verde suave com traço verde; (4) computador e tablet: barra da tabela `b1-tabela-barra` (ações à esquerda, busca/anexos/modos/••• à direita) e ‹ › do registro no rodapé, no lugar da paginação; (5) faixa de filtros com "+ Filtro" no início.
+- **Ajustes na revisão:** "Ordenar" continua na faixa (sem ele os modos Cards e Registro ficavam sem ordenação no computador); o funil de filtros continua no celular (é a entrada das pílulas lá); CSS sem cor escrita à mão fora dos tokens e com os seletores no formato dos outros arquivos.
+- **R16:** só CSS e JSX da web; o iPhone recebe o mesmo desenho pelo app web e precisa de build novo do iOS para aparecer no app.
+- **Reversão:** reverter o merge da PR.
+- **Testes:** `unificacaoCoresBase1` (novo) e os testes de trava antigos atualizados para os valores novos (`padraoSistemaD551`, `campoBrancoFinoD453`, `designSystemSelecaoNavegacaoD462`, `listaModeloIphoneD491`, `mapaFocoBarraV12`, `mapaAjustesCelularD602`, `mobileV3TabletBugs`, `telaParadaNoTecladoD559`, `botoesIguaisRegistroD447`, `base1TelasDesign`, `mobileShellV2`).
+
+<!-- Próxima decisão: D-PROD-642 -->

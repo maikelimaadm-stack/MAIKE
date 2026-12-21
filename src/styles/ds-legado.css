@@ -14,12 +14,12 @@
 
 /* ── 1. Claro: tokens antigos com o mesmo valor do --ds-* ─────────────────────────────── */
 :root {
-  --b1-campo-bg: var(--ds-superficie);
+  --b1-campo-bg: var(--ds-campo);
   --b1-campo-borda: var(--ds-borda);
   --b1-campo-borda-hover: var(--ds-borda-hover);
   --b1-campo-raio: var(--ds-r-campo);
   --b1-campo-sombra: var(--ds-s-campo);
-  --b1-campo-foco-borda: var(--ds-acento);
+  --b1-campo-foco-borda: var(--ds-foco);
   --b1-campo-travado-borda: var(--ds-borda-forte);
   --b1-campo-erro: var(--ds-erro);
   --b1-campo-erro-anel: 0 0 0 3px var(--ds-erro-anel);
@@ -32,6 +32,7 @@
   --b1-rotulo-peso: var(--ds-peso-rotulo);
   --b1-valor-cor: var(--ds-texto);
   --b1-valor-peso: var(--ds-peso-valor);
+  --mk-busca-bg: var(--ds-campo);
   --mk-busca-texto: var(--ds-texto);
 }
 .cadastro-b1 {
@@ -85,9 +86,9 @@ html[data-tema="escuro"]:not(#mk-padrao):not(#mk-a):not(#mk-b) {
   --mk-btn-sombra: var(--ds-s1);
   --mk-chip-bg: var(--ds-superficie-2);
 
-  --mk-busca-bg: var(--ds-superficie);
-  --mk-busca-bg-hover: var(--ds-superficie-2);
-  --mk-busca-bg-focus: var(--ds-superficie);
+  --mk-busca-bg: var(--ds-campo);
+  --mk-busca-bg-hover: var(--ds-superficie-3);
+  --mk-busca-bg-focus: var(--ds-campo);
   --mk-busca-borda: var(--ds-borda);
   --mk-busca-borda-hover: var(--ds-borda-hover);
   --mk-busca-placeholder: var(--ds-texto-3);
@@ -144,7 +145,7 @@ html[data-tema="escuro"] .cadastro-b1:not(#mk-padrao):not(#mk-a):not(#mk-b) {
   --mg-container-border: 1px solid var(--ds-linha);
   --mg-table-line: var(--ds-linha);
   --mg-card-shadow: var(--ds-s1);
-  --mg-focus-border: var(--ds-acento);
+  --mg-focus-border: var(--ds-foco);
   --mg-selection-bg: var(--ds-acento-anel);
   --mg-row-alt: var(--ds-superficie-2);
   --mg-row-hover: var(--ds-superficie-3);

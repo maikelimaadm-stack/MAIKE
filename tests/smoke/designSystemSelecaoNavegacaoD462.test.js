@@ -170,9 +170,10 @@ describe("N3: navegação", () => {
   it("menu lateral (D-PROD-564): a tela aberta na seleção do sistema, neutra, com o ícone no verde de texto", () => {
     const lateral = ler("src/styles/mk-menu-lateral.css");
     const ativa = bloco(lateral, ['.mk-ml__tela[data-active="true"]', '.mk-ml__item[data-active="true"]']);
-    expect(ativa).toContain("background: var(--ds-superficie-3)");
+    // D-PROD-641: faixa verde suave com o traço verde à esquerda
+    expect(ativa).toContain("background: color-mix(in srgb, var(--ds-acento) 12%, var(--ds-superficie))");
     expect(ativa).toContain("font-weight: 650");
-    expect(ativa).not.toContain("acento");
+    expect(ativa).toContain("color: var(--ds-acento-texto)");
     expect(bloco(lateral, ['.mk-ml__tela[data-active="true"] > svg'])).toContain("color: var(--ds-acento-texto)");
     expect(semComentario(lateral)).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/);
     expect(navegacao).not.toContain(".mk-topnav-item");

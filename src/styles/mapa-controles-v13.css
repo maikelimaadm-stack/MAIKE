@@ -455,8 +455,106 @@
     white-space: nowrap;
   }
 }
-@media (min-width: 768px) and (max-width: 1023px) {
-  .mk-mapa--v13 .mk-mapa-faixa .mk-mapa-barra--4:not(#mk13a):not(#mk13b) { width: 380px; }
+/* ── Tablet e Desktop (md+): pílula de filtros/abas acima da moldura arredondada do mapa ── */
+@media (min-width: 768px) {
+  .mk-mapa.mk-mapa--v13:not(#mk13a#mk13b#mk13c#mk13d#mk13e#mk13f) {
+    background: var(--ds-bg) !important;
+    background-color: var(--ds-bg) !important;
+    padding: 12px 14px 12px 14px;
+    gap: 10px;
+  }
+
+  .mk-mapa--v13 .mk-mapa-faixa:not(#mk13a#mk13b#mk13c#mk13d#mk13e#mk13f) {
+    position: relative !important;
+    top: auto !important;
+    left: auto !important;
+    right: auto !important;
+    padding: 0 !important;
+    pointer-events: auto !important;
+    background: transparent !important;
+  }
+
+  .mk-mapa--v13 .mk-mapa-faixa .mk-mapa-barra:not(#mk13a#mk13b#mk13c#mk13d#mk13e#mk13f) {
+    width: auto !important;
+    height: 42px !important;
+    padding: 3px !important;
+    gap: 2px !important;
+    border: 1px solid var(--ds-borda) !important;
+    border-radius: 999px !important;
+    background: var(--ds-superficie) !important;
+    box-shadow: var(--ds-s-barra) !important;
+  }
+
+  .mk-mapa--v13 .mk-mapa-faixa .mk-mapa-barra__cfg:first-child::after {
+    display: none !important;
+  }
+
+  .mk-mapa--v13 .mk-mapa-faixa .mk-mapa-barra__cfg:not(#mk13a#mk13b#mk13c#mk13d#mk13e#mk13f) {
+    width: 34px !important;
+    height: 34px !important;
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: var(--ds-texto-2) !important;
+  }
+
+  .mk-mapa--v13 .mk-mapa-faixa .mk-mapa-barra__cfg:hover:not(#mk13a#mk13b#mk13c#mk13d#mk13e#mk13f) {
+    background: var(--ds-superficie-2) !important;
+    color: var(--ds-texto) !important;
+  }
+
+  .mk-mapa--v13 .mk-mapa-faixa .mk-mapa-barra__seg:not(#mk13a#mk13b#mk13c#mk13d#mk13e#mk13f) {
+    flex: 0 0 auto !important;
+    height: 34px !important;
+    padding: 0 16px !important;
+    font-size: 13.5px !important;
+    font-weight: 500 !important;
+    color: var(--ds-texto-2) !important;
+    white-space: nowrap !important;
+  }
+
+  .mk-mapa--v13 .mk-mapa-faixa .mk-mapa-barra__seg[aria-pressed="true"]:not(#mk13a#mk13b#mk13c#mk13d#mk13e#mk13f) {
+    background: var(--ds-acento) !important;
+    color: var(--ds-acento-sobre) !important;
+    font-weight: 650 !important;
+    box-shadow: none !important;
+  }
+
+  .mk-mapa--v13 .mk-mapa-area {
+    border: 1px solid var(--ds-borda);
+    border-radius: 18px;
+    overflow: hidden;
+    box-shadow: var(--ds-s-barra);
+  }
+
+  .mk-mapa--v13 .mk-mapa-olho-esq {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    z-index: 10;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 1px solid var(--ds-borda);
+    border-radius: 999px;
+    background: var(--ds-superficie);
+    color: var(--ds-texto-forte);
+    box-shadow: var(--ds-s-barra);
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+  }
+
+  .mk-mapa--v13 .mk-mapa-olho-esq:hover {
+    background: var(--ds-superficie-2);
+  }
+
+  .mk-mapa--v13 .mk-mapa-olho-esq.is-aberta {
+    background: var(--ds-acento);
+    color: var(--ds-acento-sobre);
+    border-color: transparent;
+  }
 }
 
 /* ── D-PROD-602: ajustes do Mapa Geral no celular (computador e tablet não mudam) ─────────────────────────────────

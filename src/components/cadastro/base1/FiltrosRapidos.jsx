@@ -1480,6 +1480,40 @@ export default function FiltrosRapidos({
         </div>
       ) : (
       <div className="b1-fr__faixa">
+        <JanelaDaFaixa
+          open={maisAberto}
+          onOpenChange={(o) => {
+            if (!o && !maisAberto) return; // fechamento atrasado de outra janela da faixa (ver `trocaJanela`)
+            setAberto((a) => trocaJanela(a, "#mais", o));
+            setBuscaCampo("");
+          }}
+          rotulo="Filtros rápidos"
+          trigger={
+            <button
+              type="button"
+              className={cn("b1-fr-add", maisAberto && "is-open")}
+              aria-haspopup="dialog"
+              aria-expanded={maisAberto}
+              aria-label="Adicionar ou tirar filtros"
+              title="Adicionar ou tirar filtros"
+            >
+              <Plus size={14} aria-hidden />
+              <span>Filtro</span>
+            </button>
+          }
+        >
+          {camposDoMais.length > 8 ? (
+            <CampoDaJanela valor={buscaCampo} onChange={setBuscaCampo} onLimpar={() => setBuscaCampo("")} />
+          ) : null}
+          <div className="mk-sel-lista b1-lista b1-fr-lista" role="listbox" aria-multiselectable="true" aria-label="Filtros rápidos">
+            {camposDoMais
+              .filter((c) => !termoCampo || rotuloDoFiltro(c).toLowerCase().includes(termoCampo))
+              .map((c) => (
+                <LinhaDaJanela key={c.id} rotulo={rotuloDoFiltro(c)} on={naFaixa.includes(c.id)} onClick={() => alternarNaFaixa(c.id)} />
+              ))}
+          </div>
+        </JanelaDaFaixa>
+        <span className="b1-fr__sep" aria-hidden="true" />
         <div className="b1-fr__trilho">
           <button
             type="button"
@@ -1567,40 +1601,6 @@ export default function FiltrosRapidos({
             <ChevronRight aria-hidden />
           </button>
         </div>
-        <span className="b1-fr__sep" aria-hidden="true" />
-        <JanelaDaFaixa
-          open={maisAberto}
-          onOpenChange={(o) => {
-            if (!o && !maisAberto) return; // fechamento atrasado de outra janela da faixa (ver `trocaJanela`)
-            setAberto((a) => trocaJanela(a, "#mais", o));
-            setBuscaCampo("");
-          }}
-          rotulo="Filtros rápidos"
-          trigger={
-            <button
-              type="button"
-              className={cn("b1-fr-add", maisAberto && "is-open")}
-              aria-haspopup="dialog"
-              aria-expanded={maisAberto}
-              aria-label="Adicionar ou tirar filtros"
-              title="Adicionar ou tirar filtros"
-            >
-              <Plus size={14} aria-hidden />
-              <span>Filtro</span>
-            </button>
-          }
-        >
-          {camposDoMais.length > 8 ? (
-            <CampoDaJanela valor={buscaCampo} onChange={setBuscaCampo} onLimpar={() => setBuscaCampo("")} />
-          ) : null}
-          <div className="mk-sel-lista b1-lista b1-fr-lista" role="listbox" aria-multiselectable="true" aria-label="Filtros rápidos">
-            {camposDoMais
-              .filter((c) => !termoCampo || rotuloDoFiltro(c).toLowerCase().includes(termoCampo))
-              .map((c) => (
-                <LinhaDaJanela key={c.id} rotulo={rotuloDoFiltro(c)} on={naFaixa.includes(c.id)} onClick={() => alternarNaFaixa(c.id)} />
-              ))}
-          </div>
-        </JanelaDaFaixa>
       </div>
       )}
       <div className="b1-fr__resumo" aria-live="polite" data-conta={conta}>

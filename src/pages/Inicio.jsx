@@ -92,6 +92,10 @@ function LinhaDoRebanho({ pontos }) {
   // com a fonte do tema; o do meio vai na mesma posição horizontal do ponto, em porcentagem da largura.
   const xMeio = desenho.coords[indiceMeio]?.x ?? largura / 2;
   const posicaoMeio = Math.min(85, Math.max(15, (xMeio / largura) * 100));
+  // Amostra até 15 barras verticais suaves sob a linha dos 30 dias (visual limpo sem poluir)
+  const passoBarra = Math.max(1, Math.ceil(desenho.coords.length / 15));
+  const barras = desenho.coords.filter((_, idx) => idx % passoBarra === 0 || idx === desenho.coords.length - 1);
+  const larguraBarra = Math.min(12, Math.max(5, Math.floor((largura / Math.max(barras.length, 1)) * 0.52)));
   return (
     <figure className="mk-inicio__serie-fig" data-testid="inicio-serie">
       <svg
@@ -101,7 +105,12 @@ function LinhaDoRebanho({ pontos }) {
         role="img"
         aria-label={`Cabeças nos últimos 30 dias: de ${inteiro(pontos[0].total)} para ${inteiro(pontos[pontos.length - 1].total)}`}>
         <line x1="0" x2={largura} y1={altura} y2={altura} className="mk-inicio__eixo" vectorEffect="non-scaling-stroke" />
-        <path d={desenho.area} className="mk-inicio__serie-area" />
+        {barras.map((pt, idx) => {
+          const topo = Math.min(altura - 6, pt.y + 8);
+          const h = Math.max(6, altura - topo);
+          const x = Math.max(0, Math.min(largura - larguraBarra, pt.x - larguraBarra / 2));
+          return <rect key={idx} x={x} y={topo} width={larguraBarra} height={h} rx="3" className="mk-inicio__serie-barra" />;
+        })}
         <path d={desenho.linha} className="mk-inicio__serie-linha" vectorEffect="non-scaling-stroke" />
       </svg>
       <figcaption className="mk-inicio__eixo-txt" aria-hidden>
@@ -318,10 +327,13 @@ export default function Inicio() {
           legenda={hoje && hoje.atrasadas ? (hoje.atrasadas === 1 ? '1 atrasada' : `${inteiro(hoje.atrasadas)} atrasadas`) : null}
           testId="inicio-hoje">
           {hoje && hoje.lista.length ? (
-            <ul className="mk-inicio__lista mk-inicio__lista--topo">
-              {hoje.lista.map((t) => (
+            <ul className="mk-inicio__lista mk-inicio__lista--topo mk-inicio__lista--hoje">
+              {hoje.lista.map((t, idx) => (
                 <li key={t.id}>
-                  <span>{t.titulo}</span>
+                  <span className="mk-inicio__tarefa-esq">
+                    <i className={`mk-inicio__chk${idx === 0 && !t.atrasada ? ' is-destaque' : ''}`} aria-hidden />
+                    <span className="mk-inicio__tarefa-txt">{t.titulo}</span>
+                  </span>
                   <span className={t.atrasada ? 'is-perigo' : undefined}>{t.quando}</span>
                 </li>
               ))}

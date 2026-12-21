@@ -189,7 +189,6 @@ describe("T8 (D-PROD-562): a Minha conta mostra o próprio nome no topo", () => 
   it("as telas fora do menu têm o nome delas, e não Mapa Geral", () => {
     expect(src).toMatch(/TELAS_FORA_DO_MENU[^]*MinhaConta:\s*\{\s*title:\s*"Minha conta"/);
     expect(src).toContain("let mobileTitle = telaNoTopo?.title ||");
-    expect(src).toContain("telaNoTopo?.moduleTitle ||");
   });
   it("as permissões continuam olhando só para as telas do menu", () => {
     expect(src).toContain("const currentMenuPage = React.useMemo(() => findMenuItemByUrl(menuItems, currentPageName), [menuItems, currentPageName]);");

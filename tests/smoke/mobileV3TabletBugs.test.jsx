@@ -58,11 +58,12 @@ describe('V3 — formulário e estilos', () => {
 });
 
 describe('V3 — tablet', () => {
-  it('V3-6 — cabeçalho e barra lateral do tablet entre 768 e 1023px', () => {
+  it('V3-6 — tablet (768 a 1023px) usa o mesmo cabeçalho e o mesmo menu lateral do computador (D-PROD-641)', () => {
     const layout = readFileSync('src/Layout.jsx', 'utf8');
-    expect(layout).toMatch(/className="mk-thdr hidden md:flex lg:hidden"/);
-    expect(layout).toMatch(/aria-label="Navegação lateral" className="mk-rail hidden md:flex lg:hidden"/);
-    // D-PROD-564: o cabeçalho do computador ocupa a largura toda (o menu lateral fica embaixo dele, à esquerda).
-    expect(layout).toMatch(/className="px-4 py-2 hidden lg:block"/);
+    const lateral = readFileSync('src/components/navigation/NavegacaoLateral.jsx', 'utf8');
+    expect(layout).not.toMatch(/className="mk-thdr hidden md:flex lg:hidden"/);
+    expect(layout).not.toMatch(/className="mk-rail hidden md:flex lg:hidden"/);
+    expect(layout).toMatch(/className="px-4 py-2 hidden md:block"/);
+    expect(lateral).toMatch(/className=\{`mk-ml hidden md:flex/);
   });
 });

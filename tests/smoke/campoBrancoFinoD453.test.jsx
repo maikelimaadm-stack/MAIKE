@@ -31,10 +31,10 @@ describe("(a) tokens D-PROD-453 existem com os valores pedidos", () => {
     expect(blocoTokens.length).toBeGreaterThan(0);
   });
   it("fundo do campo branco", () => {
-    expect(valor("b1-campo-bg")).toBe("#ffffff");
+    expect(valor("b1-campo-bg")).toBe("var(--ds-superficie-2)"); // D-PROD-641: campo preenchido em cinza
   });
   it("borda fina do sistema (D-PROD-551)", () => {
-    expect(valor("b1-campo-borda")).toBe("#e3e3e8");
+    expect(valor("b1-campo-borda")).toBe("#dcdce1"); // D-PROD-641
   });
   it("raio de 14px (no lugar de 18px)", () => {
     expect(valor("b1-campo-raio")).toBe("14px");
@@ -43,7 +43,7 @@ describe("(a) tokens D-PROD-453 existem com os valores pedidos", () => {
     expect(valor("b1-btn-salvar-bg")).toBe("var(--ds-acento)");
   });
   it("rótulo cinza com peso 600", () => {
-    expect(valor("b1-rotulo-cor")).toBe("#85858b");
+    expect(valor("b1-rotulo-cor")).toBe("#606067"); // D-PROD-641: contraste AA
     expect(valor("b1-rotulo-peso")).toBe("600");
   });
 });

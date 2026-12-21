@@ -115,7 +115,7 @@ export default function NavegacaoLateral({
   };
 
   return (
-    <aside className={`mk-ml hidden lg:flex${recolhido ? " mk-ml--recolhido" : ""}`} data-testid="menu-lateral" data-recolhido={recolhido ? "true" : "false"}>
+    <aside className={`mk-ml hidden md:flex${recolhido ? " mk-ml--recolhido" : ""}`} data-testid="menu-lateral" data-recolhido={recolhido ? "true" : "false"}>
       <div className="mk-ml__topo">
         {empresas.length > 0 ? (
           <DropdownMenu>
