@@ -58,7 +58,23 @@ export function aplicarTema(preferencia = lerPreferenciaTema()) {
   const raiz = document.documentElement;
   if (raiz.getAttribute("data-tema") !== tema) raiz.setAttribute("data-tema", tema);
   raiz.setAttribute("data-tema-preferencia", preferenciaValida(preferencia) ? preferencia : PREFERENCIA_PADRAO);
+  sincronizarCorDaBarra();
   return tema;
+}
+
+/**
+ * D-PROD-651: a cor da barra do navegador e do Android (`meta theme-color`) acompanha o tema: usa o fundo do tema
+ * aplicado (`--ds-bg`, de ds-tokens.css). Sem o token resolvido (antes do CSS, ou em teste), a cor fica como está.
+ */
+export function sincronizarCorDaBarra() {
+  try {
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (!meta) return;
+    const cor = window.getComputedStyle(document.documentElement).getPropertyValue("--ds-bg").trim();
+    if (cor && meta.getAttribute("content") !== cor) meta.setAttribute("content", cor);
+  } catch {
+    /* sem documento */
+  }
 }
 
 /** Guarda a escolha (o padrão 'sistema' apaga a chave) e aplica. @param {string} preferencia */
