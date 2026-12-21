@@ -16131,4 +16131,15 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit.
 - **Testes:** `configuracoesD650` (2 novos).
 
-<!-- Próxima decisão: D-PROD-653 -->
+## D-PROD-653 — Relatar um problema com diagnóstico revisado e ajuda pela tela de origem (Sistema, etapa 6)
+
+**Data:** 2026-12-21 · **Tipo:** configuração (cliente), sem migração e sem CSS · **Base:** D-PROD-537, D-PROD-650
+
+- **Contexto:** o suporte era só uma página pública com e-mail e quatro perguntas; não havia como relatar um problema de dentro do app, e o suporte não sabia em que tela nem em que versão a pessoa estava. Relatório: [`MAIKE-SISTEMA-06-AJUDA-D653-REPORT.md`](./MAIKE-SISTEMA-06-AJUDA-D653-REPORT.md).
+- **Decisão:** (1) em Configurações › Ajuda e suporte, **Relatar um problema** abre uma folha com "O que aconteceu", "Como aconteceu" e a escolha de incluir as informações técnicas, mostradas antes; (2) "Abrir no e-mail" monta um `mailto:` para o e-mail de suporte de `infoLegal.js`, que a pessoa revisa e envia pelo app de e-mail dela: nada vai sozinho; (3) o diagnóstico é uma lista fechada (`src/lib/ajuda/relatarProblema.js`): tela e módulo de origem, versão, plataforma, navegador, conexão, quantidade na fila e data e hora; qualquer outro campo é descartado e nunca entram senha, token, cookie, login, dados de registros ou localização; (4) ao abrir Configurações pelo menu da conta, a tela de onde a pessoa veio vai junto (`state.telaDeOrigem`), base da ajuda contextual.
+- **Fora:** central de ajuda por módulo com busca, chat, WhatsApp e envio direto pelo servidor.
+- **R16:** folha (`MobileSheet`), campo, caixa de marcar e botão já existentes; sem build do iOS. No app, o `mailto:` abre o app de e-mail do aparelho (conferir no iPhone).
+- **Reversão:** reverter o commit.
+- **Testes:** smoke `relatarProblemaD653` (novo, 6) e `configuracoesD650` (1 novo).
+
+<!-- Próxima decisão: D-PROD-654 -->

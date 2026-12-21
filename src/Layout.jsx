@@ -725,7 +725,8 @@ function LayoutShell({ children, currentPageName }) {
   const escolherNaConta = (id) => {
     const escolha = acaoDaEscolha(id);
     if (escolha.tipo === "minha-conta") navigate(createPageUrl("MinhaConta"));
-    else if (escolha.tipo === "configuracoes") navigate(createPageUrl("Configuracoes"));
+    // D-PROD-653: a tela de onde a pessoa veio vai junto (ajuda contextual e o "Relatar um problema").
+    else if (escolha.tipo === "configuracoes") navigate(createPageUrl("Configuracoes"), { state: { telaDeOrigem: telaNoTopo?.title || null, moduloDeOrigem: telaNoTopo?.moduleTitle || telaNoTopo?.moduleId || null } });
     else if (escolha.tipo === "sincronizacao") abrirDadosOffline();
     else if (escolha.tipo === "sair") void handleLogout();
     else if (escolha.tipo === "tema" && escolha.valor) tema.trocar(escolha.valor);
