@@ -61,6 +61,25 @@ describe("A1 — botão do olho na pilha de cima, no celular", () => {
     expect(botoes).toHaveLength(3);
   });
 
+  it("D-PROD-645 (visual): com onMedir a régua entra na pilha, abaixo do olho, com o símbolo do sistema", () => {
+    const medir = vi.fn();
+    const { container } = render(<MapaBotoesLocalizacao mostrarLocalizacao={false} onVisualizacao={() => {}} onMedir={medir} />);
+    const botoes = [...container.querySelectorAll("button")];
+    expect(botoes.map((b) => b.getAttribute("aria-label"))).toEqual(["Visualização", ICONE_DA_ACAO.medirDistancia.rotulo]);
+    expect(botoes[1].getAttribute("data-topo-simbolo")).toBe(ICONE_DA_ACAO.medirDistancia.sf);
+    fireEvent.click(botoes[1]);
+    expect(medir).toHaveBeenCalledTimes(1);
+  });
+
+  it("D-PROD-645 (visual): na aba Atividades do celular o \"+\" é só Lançar atividade e a régua vai para a pilha", () => {
+    const fonte = ler("src/pages/MapaGeral.jsx");
+    expect(fonte).toMatch(/acimaDaPilha=\{celular && naAbaAtividades \?[\s\S]{0,400}<BotaoNovaAtividade/);
+    expect(fonte).toContain("onMedir={celular && naAbaAtividades ?");
+    expect(fonte, "o \"+\" das outras abas não traz mais Lançar atividade").not.toContain("id: 'atividade', texto: 'Lançar atividade'");
+    const css = ler("src/styles/mapa-controles-v13.css");
+    expect(css).toMatch(/\.mk-mapa--folha-do-topo \.mk-mapa-dir \[data-mk-novo-ponto\]/);
+  });
+
   it("sem a permissão de localização, só o olho; sem nada, a pilha some", () => {
     const { rerender, container } = render(<MapaBotoesLocalizacao mostrarLocalizacao={false} onVisualizacao={() => {}} />);
     expect([...container.querySelectorAll("button")].map((b) => b.getAttribute("aria-label"))).toEqual(["Visualização"]);

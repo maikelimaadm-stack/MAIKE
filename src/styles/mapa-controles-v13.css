@@ -591,7 +591,8 @@
   z-index: 45;
 }
 .mk-mapa--folha-do-topo .mk-mapa-mais,
-.mk-mapa--folha-do-topo .mk-mapa-mais__veu {
+.mk-mapa--folha-do-topo .mk-mapa-mais__veu,
+.mk-mapa--folha-do-topo .mk-mapa-dir [data-mk-novo-ponto] {
   display: none !important;
 }
 /* o olho, aberto, fica marcado como o botão da barra fazia */
