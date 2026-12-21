@@ -55,13 +55,17 @@ const mesesEntre = (de, ate) => {
 };
 
 /**
- * A quota mensal da prévia de depreciação do cadastro, ou nulo (bem não depreciável ou parâmetros incompletos).
- * @param {Record<string, any>} bem
+ * A depreciação gerencial do período: as competências (AAAA-MM) de `de` a `ate` que caem dentro do cronograma da prévia
+ * linear do cadastro (da primeira à última competência), com a quota mensal e a última quota no seu mês. Bem não
+ * depreciável ou parâmetros incompletos: nulo.
+ * @param {Record<string, any>} bem @param {string} de AAAA-MM @param {string} ate AAAA-MM
+ * @returns {{ meses: number, valor: import('decimal.js').Decimal } | null}
  */
-const quotaMensal = (bem) => {
+const depreciacaoNoPeriodo = (bem, de, ate) => {
   if (!bem.depreciavel) return null;
+  let p;
   try {
-    const p = simularDepreciacaoLinear({
+    p = simularDepreciacaoLinear({
       valor_aquisicao: bem.valor_aquisicao,
       custo_incorporacao: bem.custo_incorporacao,
       residual_modo: bem.residual_modo,
@@ -70,10 +74,16 @@ const quotaMensal = (bem) => {
       vida_util_meses: bem.vida_util_meses,
       data_inicio_depreciacao: bem.data_inicio_depreciacao,
     });
-    return new Dec(p.quota_mensal);
   } catch {
     return null;
   }
+  const inicio = de > p.primeira_competencia ? de : p.primeira_competencia;
+  const fim = ate < p.ultima_competencia ? ate : p.ultima_competencia;
+  if (fim < inicio) return { meses: 0, valor: new Dec(0) };
+  const meses = mesesEntre(inicio, fim);
+  const quota = new Dec(p.quota_mensal);
+  const valor = fim === p.ultima_competencia ? quota.times(meses - 1).plus(new Dec(p.ultima_quota)) : quota.times(meses);
+  return { meses, valor };
 };
 
 /**
@@ -277,9 +287,8 @@ export const historicoDaMaquina = async (contexto, bemId, filtros) => {
     custoCombustivel = custoCombustivel.plus(dec(a.custo_total) ?? 0);
   }
   datas.sort();
-  const quota = quotaMensal(bem);
-  const meses = datas.length ? mesesEntre((de ?? datas[0]).slice(0, 7), (ate ?? datas[datas.length - 1]).slice(0, 7)) : 0;
-  const custoDepreciacao = quota ? quota.times(meses) : null;
+  const deprec = datas.length ? depreciacaoNoPeriodo(bem, (de ?? datas[0]).slice(0, 7), (ate ?? datas[datas.length - 1]).slice(0, 7)) : null;
+  const custoDepreciacao = deprec ? deprec.valor : null;
   const custoTotal = custoCombustivel.plus(custoManutencao).plus(custoDepreciacao ?? 0);
   const temUso = uso.gt(0);
   const contador = ehContador(bem.medidor_tipo);
@@ -307,7 +316,7 @@ export const historicoDaMaquina = async (contexto, bemId, filtros) => {
       },
       manutencao: { registros: manutencoes, horas_parada: horasParada.toFixed(CASAS_4), custo: custoManutencao.toFixed(CASAS_DINHEIRO) },
       paradas: { registros: paradas },
-      depreciacao: { meses: quota ? meses : 0, custo: custoDepreciacao ? custoDepreciacao.toFixed(CASAS_DINHEIRO) : null },
+      depreciacao: { meses: deprec ? deprec.meses : 0, custo: custoDepreciacao ? custoDepreciacao.toFixed(CASAS_DINHEIRO) : null },
       custo: custoTotal.toFixed(CASAS_DINHEIRO),
       // R$ por unidade do medidor do cadastro (h, km…): (combustível + manutenção + depreciação) ÷ uso.
       custo_unitario: temUso ? custoTotal.dividedBy(uso).toFixed(CASAS_DINHEIRO) : null,

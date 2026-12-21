@@ -331,44 +331,24 @@ export const bemComMedidor = async (tx, cli, empresaId, bemId) => {
  * confirmar (`confirmar_salto`). Bem sem medidor com leitura: 422. Sem leitura: nada a conferir.
  * @param {any} tx @param {string} cli @param {any} bem @param {string} dia
  * @param {{ inicial: import('decimal.js').Decimal|null, final: import('decimal.js').Decimal|null }} leituras
- * `registro` (correção e fechamento): o próprio registro já gravado. Os registros do MESMO dia lançados depois dele
- * contam como posteriores (não como anteriores), porque a série é por dia.
- * @param {{ confirmarSalto: boolean, excetoDiario?: string[], campoFinal?: string, registro?: { id: string, createdAt: Date } }} opcoes
+ * @param {{ confirmarSalto: boolean, excetoDiario?: string[], campoFinal?: string}} opcoes
  */
-export const conferirLeituras = async (tx, cli, bem, dia, { inicial, final }, { confirmarSalto, excetoDiario = [], campoFinal = 'horimetro_final', registro }) => {
+export const conferirLeituras = async (tx, cli, bem, dia, { inicial, final }, { confirmarSalto, excetoDiario = [], campoFinal = 'horimetro_final' }) => {
   if (!inicial && !final) return;
   const campo = final && !inicial ? campoFinal : 'horimetro_inicial';
   if (!ehContador(bem?.medidor_tipo)) {
     throw maquinaServicoInvalido('maquina_sem_medidor', 'esta máquina não tem medidor no cadastro: lance sem leitura', { field: campo });
   }
-  /** @type {any} */
-  let depoisNoDia = null;
-  const exceto = [...excetoDiario];
-  if (registro) {
-    const mesmoDia = await tx.diarioMaquina.findMany({
-      where: {
-        cliente_id: cli,
-        bem_id: bem.id,
-        data: new Date(`${dia}T00:00:00.000Z`),
-        createdAt: { gt: registro.createdAt },
-        id: { not: registro.id },
-        ...((await bancoTemManutencao(tx)) ? { excluido_em: null } : {}),
-      },
-      select: { id: true, data: true, horimetro_inicial: true, horimetro_final: true, leitura: true },
-    });
-    for (const r of mesmoDia) {
-      exceto.push(r.id);
-      for (const v of [r.horimetro_inicial, r.horimetro_final, r.leitura]) {
-        if (v === null || v === undefined) continue;
-        const ponto = { leitura: new Dec(v.toString()).toFixed(CASAS_4), data: dia, origem: 'DIARIO', abastecimento_id: null, numero: null, diario_id: r.id };
-        depoisNoDia = menorPonto(depoisNoDia, ponto);
-      }
-    }
-  }
+  // A série é por dia: leituras do MESMO dia (um abastecimento no meio do deslocamento, outro registro do dia) não
+  // barram o registro; a conferência é contra os dias de antes e os de depois.
   const cadastro = pontoDoCadastro(bem);
-  const vizinhos = await pontosVizinhos(tx, cli, bem.id, bem.medidor_tipo, dia, { excetoDiario: exceto });
-  const anterior = maiorPonto(cadastro && cadastro.data <= dia ? cadastro : null, vizinhos.anterior);
-  const posterior = menorPonto(menorPonto(cadastro && cadastro.data > dia ? cadastro : null, vizinhos.posterior), depoisNoDia);
+  const vespera = new Date(new Date(`${dia}T00:00:00.000Z`).getTime() - 86_400_000).toISOString().slice(0, 10);
+  const [antes, depois] = await Promise.all([
+    pontosVizinhos(tx, cli, bem.id, bem.medidor_tipo, vespera, { excetoDiario }),
+    pontosVizinhos(tx, cli, bem.id, bem.medidor_tipo, dia, { excetoDiario }),
+  ]);
+  const anterior = maiorPonto(cadastro && cadastro.data <= dia ? cadastro : null, antes.anterior);
+  const posterior = menorPonto(cadastro && cadastro.data > dia ? cadastro : null, depois.posterior);
   const menor = inicial ?? final;
   const maior = final ?? inicial;
   if (anterior && menor && menor.lt(new Dec(anterior.leitura))) {
@@ -645,7 +625,7 @@ export const fecharDeslocamento = async (contexto, diarioId, entrada) => {
       throw maquinaServicoInvalido('horimetro_final_menor', 'a leitura da chegada não pode ser menor que a da saída', { field: 'horimetro_final' });
     }
     if (final) {
-      await conferirLeituras(tx, cli, bem, dataPura(d.data), { inicial, final }, { confirmarSalto: entrada.confirmar_salto === true, excetoDiario: [d.id], registro: { id: d.id, createdAt: d.createdAt } });
+      await conferirLeituras(tx, cli, bem, dataPura(d.data), { inicial, final }, { confirmarSalto: entrada.confirmar_salto === true, excetoDiario: [d.id] });
     }
     /** @type {Record<string, any>} */
     const campos = {};

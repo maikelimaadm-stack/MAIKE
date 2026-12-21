@@ -194,7 +194,7 @@ export const corrigirDiario = async (contexto, id, entrada) => {
               inicial: informado(junto.horimetro_inicial) ? new Dec(String(junto.horimetro_inicial)) : null,
               final: informado(junto.horimetro_final) ? new Dec(String(junto.horimetro_final)) : null,
             },
-        { confirmarSalto: entrada.confirmar_salto === true, excetoDiario: [d.id], campoFinal: leituraAbast ? 'leitura' : 'horimetro_final', registro: { id: d.id, createdAt: new Date(d.createdAt) } }
+        { confirmarSalto: entrada.confirmar_salto === true, excetoDiario: [d.id], campoFinal: leituraAbast ? 'leitura' : 'horimetro_final' }
       );
     }
     const implementoId = informado(junto.implemento_bem_id) ? String(junto.implemento_bem_id) : null;
