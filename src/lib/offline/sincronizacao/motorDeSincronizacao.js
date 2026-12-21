@@ -18,6 +18,8 @@
  *   - `rotulo`   texto curto para a pessoa reconhecer o registro na lista;
  *   - `atualiza` (opcional) o que as telas releem depois que um registro deste
  *                tipo chega ao servidor (ex.: ['leiturasCocho']);
+ *   - `consultas` (opcional, D-PROD-691) as raízes das consultas de tela que ficam velhas quando um registro deste tipo
+ *                chega ao servidor (ex.: ['bebedouro-historico']); quem as relê é o gatilho, não o motor.
  *   - `reajustar` (opcional) no "Tentar de novo" de um item recusado, devolve o
  *                payload corrigido com o que o servidor tem agora (o código
  *                continua o mesmo: o que já foi gravado não é gravado de novo).
@@ -76,6 +78,7 @@ import { usaSQLite } from '../../armazenamento/plataforma.js';
  *            registrarProgresso: (progresso: Record<string, unknown>) => Promise<void>}) => Promise<unknown>,
  *   migrar?: (payload: any, versaoAntiga: number) => any,
  *   atualiza?: string[],
+ *   consultas?: string[],
  *   independente?: boolean,
  *   esperar?: (payload: any) => Promise<boolean>,
  *   reajustar?: (payload: any, contexto: {ultimoErro: ItemDaFila['ultimo_erro'], progresso: Record<string, unknown>}) => Promise<any>,
@@ -95,6 +98,7 @@ import { usaSQLite } from '../../armazenamento/plataforma.js';
  *   atencao: number,
  *   enviando: boolean,
  *   atualizar?: string[],
+ *   consultas?: string[],
  *   seguradosPorFora?: number,
  *   itens: Array<{id: string, tipo: string, rotulo: string, estado: string, criado_em: string,
  *                 tentativas: number, ultimo_erro: ItemDaFila['ultimo_erro'], esperando: boolean,
@@ -257,6 +261,8 @@ let sessao = null;
 let agora = () => Date.now();
 /** @type {() => boolean} */
 let online = () => (typeof navigator === 'undefined' ? true : navigator.onLine !== false);
+/** @type {() => number} */
+let sorteio = () => Math.random();
 /** @type {Promise<ResumoDaFila>|null} */
 let passadaEmCurso = null;
 
@@ -266,11 +272,11 @@ const portaDaFila = () => {
   return porta;
 };
 
-/** @param {string[]} [atualizar] o que as telas devem reler (registros que chegaram ao servidor) */
-const emitir = (atualizar) => {
+/** @param {string[]} [atualizar] o que as telas devem reler (registros que chegaram ao servidor) @param {string[]} [consultas] */
+const emitir = (atualizar, consultas) => {
   if (typeof window === 'undefined') return;
   try {
-    window.dispatchEvent(new CustomEvent(EVENTO_FILA_DE_ENVIO, { detail: { atualizar: atualizar ?? [] } }));
+    window.dispatchEvent(new CustomEvent(EVENTO_FILA_DE_ENVIO, { detail: { atualizar: atualizar ?? [], consultas: consultas ?? [] } }));
   } catch {
     // sem window: nada a avisar
   }
@@ -280,7 +286,7 @@ const emitir = (atualizar) => {
  * Só para teste: troca a porta, o relógio e o detector de rede, e zera o
  * estado do motor.
  *
- * @param {{porta?: PortaDaFila|null, agora?: () => number, online?: () => boolean}} [opcoes]
+ * @param {{porta?: PortaDaFila|null, agora?: () => number, online?: () => boolean, sorteio?: () => number}} [opcoes]
  */
 export const configurarMotorDeSincronizacao = (opcoes = {}) => {
   TIPOS.clear();
@@ -290,6 +296,7 @@ export const configurarMotorDeSincronizacao = (opcoes = {}) => {
   esperaDeFora = null;
   if (opcoes.agora) agora = opcoes.agora;
   if (opcoes.online) online = opcoes.online;
+  if (opcoes.sorteio) sorteio = opcoes.sorteio;
 };
 
 /**
@@ -458,7 +465,12 @@ const resumoDoErro = (erro) => {
 
 /** @param {number} tentativas */
 const ESPERA_MAXIMA_MS = ESPERAS_MS[ESPERAS_MS.length - 1];
-const esperaDepoisDe = (tentativas) => ESPERAS_MS[Math.min(Math.max(tentativas - 1, 0), ESPERAS_MS.length - 1)];
+/**
+ * D-PROD-691: até 30% a menos, sorteado, para os celulares da fazenda que voltam juntos ao sinal não baterem no servidor
+ * no mesmo instante. Nunca a mais: a espera máxima continua sendo o limite de quem confere o relógio do aparelho.
+ */
+const esperaDepoisDe = (/** @type {number} */ tentativas) =>
+  Math.round(ESPERAS_MS[Math.min(Math.max(tentativas - 1, 0), ESPERAS_MS.length - 1)] * (1 - 0.3 * sorteio()));
 
 /**
  * Ordem de criação. A `sequencia` (monotônica, gravada no item) decide; o
@@ -779,14 +791,16 @@ export const sincronizar = () => {
   }
   if (!passadaEmCurso) {
     let atualizar = /** @type {string[]} */ ([]);
+    let consultas = /** @type {string[]} */ ([]);
     passadaEmCurso = passada()
       .then((r) => {
         atualizar = r.atualizar ?? [];
+        consultas = r.consultas ?? [];
         return r;
       })
       .finally(() => {
         passadaEmCurso = null;
-        emitir(atualizar);
+        emitir(atualizar, consultas);
         if (pedidaDuranteAPassada) {
           pedidaDuranteAPassada = false;
           agendarSincronizacao(200);
@@ -812,9 +826,10 @@ const passada = async () => {
   const itensParados = new Set();
   /** O que as telas precisam reler: `atualiza` dos tipos que chegaram ao servidor nesta passada. */
   const atualizar = new Set();
+  const consultas = new Set();
   /** D-PROD-308: itens segurados porque citam uma criação ainda na fila antiga. */
   let seguradosPorFora = 0;
-  const fim = async () => ({ ...(await resumoDaFila()), atualizar: [...atualizar], seguradosPorFora });
+  const fim = async () => ({ ...(await resumoDaFila()), atualizar: [...atualizar], consultas: [...consultas], seguradosPorFora });
 
   /** @param {ItemDaFila} item */
   const parar = (item) => {
@@ -998,6 +1013,7 @@ const passada = async () => {
       });
       resultados.set(item.id, resultado);
       (def.atualiza ?? []).forEach((chave) => atualizar.add(chave));
+      (def.consultas ?? []).forEach((chave) => consultas.add(chave));
       emitir();
     } catch (erro) {
       const tipoDeFalha = classificarFalhaDeEnvio(erro);

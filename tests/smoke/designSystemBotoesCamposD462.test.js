@@ -8,7 +8,7 @@
  *       (--ds-acento-sobre, escolha do proprietário: o branco no verde dá 1,77:1).
  *   B5: <Button> sem o marcador antigo `ds-btn--` (o papel do celular é `ds-botao--*`, D-PROD-496);
  *       <Input>/<Textarea>/<SelectTrigger> levam .ds-campo.
- *   B6: seletor de empresa no alto do menu lateral (D-PROD-564); Buscar telas = busca única (.ds-busca).
+ *   B6: seletor de empresa no topo, logo acima do menu lateral; Buscar telas = busca única (.ds-busca).
  *   B7: os tokens F1 do campo apontam para --ds-*; os dos botões (--b1-btn-*) ficam os de antes do DS.
  */
 import fs from "node:fs";
@@ -119,13 +119,14 @@ describe("B5: componentes de UI", () => {
 
 describe("B6: cabeçalho", () => {
   const layout = ler("src/Layout.jsx");
-  // D-PROD-564: a troca de empresa do computador saiu do cabeçalho e foi para o alto do menu lateral, como um menu
-  // suspenso com o ✓ na empresa atual (o mesmo da folha da conta e do menu do avatar).
-  it("seletor de empresa no alto do menu lateral, como menu suspenso com ✓", () => {
+  // Um seletor só, no topo do computador e do tablet, como menu suspenso com o ✓ na empresa atual (o mesmo da folha da
+  // conta e do menu da conta).
+  it("seletor de empresa no topo, como menu suspenso com ✓", () => {
     expect(layout).not.toMatch(/<SelectTrigger/);
-    const lateral = ler("src/components/navigation/NavegacaoLateral.jsx");
-    expect(lateral).toMatch(/className="mk-ml__empresa"/);
-    expect(lateral).toMatch(/<ItemMarcado[\s\S]{0,120}checked=\{empresa\.id === empresaSelecionada\}/);
+    expect(layout).toMatch(/<SeletorDeEmpresa\s+empresas=\{empresas\}/);
+    const seletor = ler("src/components/navigation/SeletorDeEmpresa.jsx");
+    expect(seletor).toMatch(/className="mk-topo__empresa"/);
+    expect(seletor).toMatch(/<ItemMarcado[\s\S]{0,120}checked=\{empresa\.id === empresaSelecionada\}/);
   });
   it("Buscar telas usa a busca única", () => {
     expect(layout).toMatch(/placeholder="Digite para buscar paginas\.\.\."[\s\S]{0,80}className="[^"]*\bds-busca\b/);

@@ -16165,6 +16165,18 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit.
 - **Testes:** smoke `sincronizacaoD655` (novo, 6); `configuracoesD650` com o texto do estado.
 
+## D-PROD-691 — Bebedouro, atividade, diário, manutenção e abastecimento sem internet (Pilar 3)
+
+**Data:** 2026-12-21 · **Tipo:** função (sem migração e sem CSS) · **Base:** D-PROD-295, D-PROD-337, D-PROD-429, D-PROD-643, D-PROD-644, D-PROD-655, D-PROD-656
+
+- **Contexto:** lançamento no bebedouro, atividade, diário da máquina, manutenção e abastecimento só gravavam com internet; o do bebedouro nem tinha código único (repetir depois de uma resposta perdida gravava duas vezes). Relatório: [`MAIKE-PILAR-03-OFFLINE-D691-REPORT.md`](./MAIKE-PILAR-03-OFFLINE-D691-REPORT.md).
+- **Decisão:** (1) os cinco passam pelo motor de sincronização: com internet vão direto; sem ela ficam no aparelho, aparecem na lista da tela com "Aguardando envio" e sobem com o mesmo `operation_id`; (2) `POST /bebedouros-historico` passa a aceitar `operation_id` (opcional) pelo recibo de idempotência que já existe; excluir marca o recibo, e o reenvio atrasado não traz o lançamento de volta; (3) no abastecimento sem sinal não há revisão: guarda, e o saldo e os lotes são conferidos quando subir; com sinal fraco, pergunta antes de guardar; (4) a recusa de um (peça sem saldo) não segura os outros e fica na janela Sincronização com o motivo; os do mesmo bebedouro sobem na ordem; (5) a espera entre tentativas varia até 30% a menos, para os aparelhos da fazenda não voltarem no mesmo instante; (6) fazenda e permissão só gravam com internet; (7) a baixa completa guarda também o que o formulário lê de cada máquina (produtos, depósitos, manutenções, planos), até 60 máquinas.
+- **Fora:** editar o que já está no servidor segue só com internet. O token no cofre do aparelho pede um plugin nativo novo e build das lojas: fica para uma decisão própria.
+- **Teste que oscilava na CI:** `assistenteLeitura` procurava "999" em todo o texto e falhava quando um id sorteado o trazia; agora procura o valor.
+- **R16:** nenhuma peça nova; textos e selos já existentes. Chega ao iPhone e ao Android na atualização do app.
+- **Reversão:** reverter o commit. O que estiver na fila de um aparelho espera uma versão que saiba enviar (nada se apaga).
+- **Testes:** smoke `lancamentosSemInternetD691`, `abastecimentoSemInternetD691` (novos) e `manejoServices`; backend `bebedouroHistoricoSemInternet` (novo).
+
 ## D-PROD-690 — Imagens de referência das telas, catraca de `!important` e erro do aparelho no registro do servidor (Pilar 1)
 
 **Data:** 2026-12-21 · **Tipo:** ferramenta e teste (nenhuma tela muda), sem migração e sem CSS de produto · **Base:** D-PROD-462, D-PROD-567, D-PROD-603, D-PROD-641
@@ -16262,5 +16274,17 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R14/R15/R16:** igual no site, Android e iPhone; nenhuma peça nova; o ícone da categoria entra na biblioteca única (R17). No iPhone, só com build novo.
 - **Reversão:** reverter o commit; a chave `mk-regional` no aparelho fica sem uso.
 - **Testes:** smoke `idiomasD710` e `i18nPermissoesD710` (novos), `configuracoesD650` (1 novo); gates `i18n.test.mjs` (novo). Imagens de referência refeitas na CI: Configurações (categoria nova Idioma e região) e o quadro de ícones (ícone novo `idioma`).
+
+## D-PROD-720 — Início em painel, menu lateral sem cartão e a conta no pé (Visual, tela modelo)
+
+**Data:** 2026-12-21 · **Tipo:** visual, sem migração e sem mudança de dados · **Base:** D-PROD-504, D-PROD-551, D-PROD-558, D-PROD-564, D-PROD-641 (superada na marca da tela aberta), D-PROD-649, D-PROD-654
+
+- **Contexto:** o proprietário pediu a troca do visual começando por uma tela só, sem mexer nos botões dele e sem cara genérica. O menu lateral e o topo eram cartões soltos com sombra, a tela aberta tinha faixa e traço verdes, e o Início mostrava seis cartões do mesmo peso. Relatório: [`MAIKE-VISUAL-INICIO-MENU-D720-REPORT.md`](./MAIKE-VISUAL-INICIO-MENU-D720-REPORT.md).
+- **Decisão:** (1) no tablet e no computador, topo e menu lateral ficam sobre o fundo da página, sem cartão, borda nem sombra; (2) no topo, a empresa (menu suspenso com o ✓, um seletor só) e o nome da tela; a conta desce para o pé do menu lateral, ao lado do recolher; a busca de telas fica só no menu; (3) a tela aberta usa a seleção neutra (`--ds-superficie-3`) e o verde fica no ícone; (4) o conteúdo do Início fica num painel branco com a rolagem dentro (`.mk-painel`); as outras telas entram no painel quando forem redesenhadas; (5) no Início, uma faixa de números (rebanho, ganho médio, estoque e tarefas) e os cartões com o detalhe; o gráfico do rebanho ganha régua em números redondos (`escalaDaSerie`) e o número do dia ao passar o mouse ou tocar; (6) número sem leitura vira traço com o motivo, nunca zero; (7) saem os quadradinhos ao lado das tarefas: pareciam marcáveis e não eram.
+- **Preservado:** botões, ícones, verde, animação do menu, cores da ocupação (as do mapa), tabelas, barra de baixo e topo do celular.
+- **R14/R15:** o mesmo Início no site, no Android e no iPhone; no celular muda só o conteúdo da tela.
+- **R16:** nenhuma peça nativa nova: no iPhone o topo e as abas continuam os do sistema. O Início novo chega ao iPhone no próximo build.
+- **Reversão:** reverter o commit.
+- **Testes:** smoke `inicioD504` (régua e unidade), `inicioSemLeituraD558` (faixa de números), `apple568Rebanho` (toque no gráfico), `menuLateralContaD564`, `contaDoCelularD495`, `designSystemBotoesCamposD462`, `designSystemSelecaoNavegacaoD462`, `mobileV3TabletBugs` e `areaSeguraEmbaixoD466`.
 
 <!-- Próxima decisão: D-PROD-657 -->

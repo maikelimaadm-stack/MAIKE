@@ -32,6 +32,7 @@ import {
   liberarEsperaDeRede,
   aliviarAnexosAntigos,
 } from './motorDeSincronizacao.js';
+import { queryClientInstance } from '@/lib/query-client';
 import { EVENTO_SERVIDOR_DE_VOLTA } from '@/lib/app/servidorDeVolta';
 
 // D-PROD-308: registro do motor que cita um cadastro criado no aparelho (cocho, lote) ainda
@@ -187,6 +188,9 @@ export const iniciarSincronizacaoAutomatica = () => {
     if (Array.isArray(atualizar) && atualizar.length) {
       window.dispatchEvent(new CustomEvent('atualizar-mapa', { detail: { cacheKeys: atualizar } }));
     }
+    // D-PROD-691: as listas das telas (bebedouros, máquinas, atividades) releem o que o tipo declarou em `consultas`.
+    const consultas = /** @type {any} */ (evento)?.detail?.consultas;
+    if (Array.isArray(consultas)) consultas.forEach((raiz) => void queryClientInstance.invalidateQueries({ queryKey: [raiz] }));
   });
   window.addEventListener('online', () => {
     setTimeout(() => void sincronizarTudo({ jaEmVoltaDaRede: true }), 1000);

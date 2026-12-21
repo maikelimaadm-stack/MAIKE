@@ -1,5 +1,5 @@
 /** Os componentes reais do Design Lab, uma imagem por família, no tema e no tamanho de cada projeto (D-PROD-690). */
-import { esperarTela, expect, test } from './telaDeTeste.mjs';
+import { esperarMovimento, esperarTela, expect, test } from './telaDeTeste.mjs';
 
 /** O título de cada quadro do laboratório. Quadro novo no laboratório entra aqui (o teste abaixo confere). */
 const QUADROS = {
@@ -42,17 +42,20 @@ test('campo com erro', async ({ page }) => {
 test('janela aberta', async ({ page }) => {
   await page.getByRole('button', { name: 'Abrir janela' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
+  await esperarMovimento(page);
   await expect(page).toHaveScreenshot('componente-janela.png');
 });
 
 test('menu aberto', async ({ page }) => {
   await page.getByRole('button', { name: 'Opções do registro' }).click();
   await expect(page.getByText('Duplicar', { exact: true }).filter({ visible: true }).first()).toBeVisible();
+  await esperarMovimento(page);
   await expect(page).toHaveScreenshot('componente-menu.png');
 });
 
 test('menu da conta', async ({ page }) => {
   await page.getByRole('button', { name: 'Abrir menu da conta' }).click();
   await expect(page.getByText('Sair', { exact: true }).filter({ visible: true }).first()).toBeVisible();
+  await esperarMovimento(page);
   await expect(page).toHaveScreenshot('componente-menu-da-conta.png');
 });

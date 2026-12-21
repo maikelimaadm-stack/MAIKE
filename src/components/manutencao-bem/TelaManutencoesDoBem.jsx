@@ -67,7 +67,7 @@ export default function TelaManutencoesDoBem({ bem, manutencoes, planos, carrega
               <LinhaDaLista
                 key={m.id}
                 titulo={`${diaBr(m.data)} · ${rotuloDoTipo(m.tipo)}`}
-                pilula={<Pilula tom={m.situacao === "CONCLUIDA" ? "ok" : "atencao"}>{rotuloDaSituacao(m.situacao)}</Pilula>}
+                pilula={<Pilula tom={m.situacao === "CONCLUIDA" && !m._aguardando ? "ok" : "atencao"}>{m._aguardando ? "Aguardando envio" : rotuloDaSituacao(m.situacao)}</Pilula>}
                 texto={[String(m.descricao || ""), m.itens?.length ? `${m.itens.length} peça${m.itens.length === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ")}
                 valor={temValor(m.custo_total) ? reais(m.custo_total) : null}
                 onClick={() => onAbrir(m)}
@@ -115,8 +115,10 @@ export function TelaManutencaoDoBem({ registro: m, bem, permissoes, sub = "", ex
   const unidade = m.medidor_unidade || medidorDoBem(bem)?.unidade || "";
   /** @type {import("@/components/mapa/detalhes-lote/blocos").BotaoRodape[]} */
   const botoes = [];
-  if (permissoes.editar && m.situacao === "ABERTA") botoes.push({ chave: "concluir", rotulo: "Concluir", tom: "verde", desabilitado: excluindo, onClick: onConcluir });
-  if (permissoes.editar) botoes.push({ chave: "corrigir", rotulo: "Corrigir", tom: m.situacao === "ABERTA" ? "branco" : "verde", desabilitado: excluindo, onClick: onCorrigir });
+  // D-PROD-691: a que espera envio só se exclui; para mudar, exclui e lança de novo.
+  const podeMudar = permissoes.editar && !m._aguardando;
+  if (podeMudar && m.situacao === "ABERTA") botoes.push({ chave: "concluir", rotulo: "Concluir", tom: "verde", desabilitado: excluindo, onClick: onConcluir });
+  if (podeMudar) botoes.push({ chave: "corrigir", rotulo: "Corrigir", tom: m.situacao === "ABERTA" ? "branco" : "verde", desabilitado: excluindo, onClick: onCorrigir });
   const itens = /** @type {any[]} */ (m.itens || []);
   return (
     <CascaDetalhe

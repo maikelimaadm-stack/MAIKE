@@ -66,6 +66,13 @@ export const esperarTela = async (/** @type {import('@playwright/test').Page} */
   await page.evaluate(() => document.fonts.ready);
 };
 
+/** Espera acabar o que está abrindo (menu, janela): a imagem é da tela parada, nunca do meio do movimento. */
+export const esperarMovimento = (/** @type {import('@playwright/test').Page} */ page) =>
+  page.evaluate(async () => {
+    const abrindo = document.getAnimations().filter((a) => a.playState !== 'finished' && Number.isFinite(Number(a.effect?.getComputedTiming().endTime)));
+    await Promise.all(abrindo.map((a) => a.finished.catch(() => undefined)));
+  });
+
 /** A tela não pode passar da largura do aparelho. */
 export const semRolagemLateral = async (/** @type {import('@playwright/test').Page} */ page) => {
   const sobra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

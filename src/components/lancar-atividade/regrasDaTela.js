@@ -141,7 +141,8 @@ export const lancadasPorMes = (itens) => {
 };
 
 /** "Planejado · Etapa 2" / "Sem planejamento". @param {any} item */
-export const origemDaLancada = (item) => (item?.origem === "planejamento" ? ["Planejado", item?.etapa?.ordem ? `Etapa ${item.etapa.ordem}` : ""].filter(Boolean).join(" · ") : "Sem planejamento");
+export const origemDaLancada = (item) =>
+  item?._aguardando ? "Aguardando envio" : (item?.origem === "planejamento" ? ["Planejado", item?.etapa?.ordem ? `Etapa ${item.etapa.ordem}` : ""].filter(Boolean).join(" · ") : "Sem planejamento");
 
 /** "12,5 ha" (medida em ha) / "12,5" (outra medida ou sem medida) / "—". D-PROD-568: "ha" só quando é em ha. @param {any} item */
 export const quantidadeDaLancada = (item) => {

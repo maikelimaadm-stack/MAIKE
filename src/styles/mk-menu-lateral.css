@@ -1,36 +1,113 @@
-/* D-PROD-564 — menu lateral do computador (lg+), avatar da conta, grupos das telas nos Módulos do celular e o menu
- * suspenso das linhas da folha da conta. Só tokens do Design System (ds-tokens.css): claro e escuro iguais.
+/* D-PROD-564 — topo e menu lateral do computador e do tablet (md+), avatar da conta, grupos das telas nos Módulos do
+ * celular e o menu suspenso das linhas da folha da conta. Só tokens do Design System (ds-tokens.css): claro e escuro
+ * iguais.
  *
- * Menu lateral: superfície sólida (vidro só nas barras flutuantes, D-PROD-462), linha à direita; cada módulo é um
- * grupo que abre e fecha; a tela aberta usa a seleção do sistema (fundo --ds-superficie-3, texto 650, ícone verde de
- * texto), como o item escolhido dos menus. Recolhido, vira um trilho de ícones.
+ * Topo e menu lateral não têm cartão, borda nem sombra: ficam sobre o fundo da página, e quem se destaca é o painel
+ * branco do conteúdo (.mk-painel). Cada módulo é um grupo que abre e fecha; a tela aberta usa a seleção neutra do
+ * sistema (fundo --ds-superficie-3, ícone no verde de texto). Recolhido, vira um trilho de ícones.
  */
 
-/* ── shell tablet e desktop flutuante (md+): fundo agrupado, topo e menu lateral em cartões arredondados ── */
+/* ── casca do tablet e do computador (md+) ─────────────────────────────────────────────────── */
 @media (min-width: 768px) {
-  .mk-shell-raiz {
+  .mk-shell-raiz:not(#mk-shell#mk-shell#mk-shell#mk-shell#mk-shell#mk-shell#mk-shell) {
     background: var(--ds-bg) !important;
   }
 
-  .mk-shell-raiz > header.mk-topnav-header:not(#mk-shell#mk-shell#mk-shell#mk-shell#mk-shell#mk-shell) {
-    margin: 12px 14px 0 !important;
-    border: 1px solid var(--ds-borda) !important;
-    border-radius: 16px !important;
-    background: var(--ds-superficie) !important;
-    box-shadow: var(--ds-s-barra) !important;
+  .mk-shell-raiz > header.mk-topnav-header:not(#mk-shell#mk-shell#mk-shell#mk-shell#mk-shell#mk-shell#mk-shell) {
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  /* o conteúdo num painel branco, com a rolagem dentro dele (as telas já redesenhadas) */
+  .mk-shell-raiz .mk-painel {
+    margin: 0 8px 8px 0;
+    border: 1px solid var(--ds-borda);
+    border-radius: 16px;
+    background: var(--ds-superficie);
   }
 }
 
+/* ── topo: marca, empresa / tela, sincronização e conta ────────────────────────────────────── */
+.mk-topo {
+  align-items: center;
+  gap: 4px;
+  height: 52px;
+  padding: 0 14px 0 16px;
+  color: var(--ds-texto);
+  font-size: 14px;
+}
+
+.mk-topo__marca {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  margin-right: 8px;
+  object-fit: contain;
+}
+
+.mk-topo__empresa {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ds-texto);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.mk-topo__empresa--fixa {
+  cursor: default;
+}
+
+.mk-topo__empresa > span,
+.mk-topo__tela {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mk-topo__empresa > svg {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  color: var(--ds-texto-2);
+}
+
+.mk-topo__divisor {
+  padding: 0 4px;
+  color: var(--ds-texto-2);
+}
+
+.mk-topo__tela {
+  color: var(--ds-texto-2);
+}
+
+.mk-topo__acoes {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* ── menu lateral ──────────────────────────────────────────────────────────────────────────── */
 .mk-ml {
   flex: 0 0 224px;
   flex-direction: column;
   width: 224px;
   min-height: 0;
-  margin: 12px 0 12px 14px;
-  border: 1px solid var(--ds-borda);
-  border-radius: 18px;
-  background: var(--ds-superficie);
-  box-shadow: var(--ds-s-barra);
+  background: transparent;
   color: var(--ds-texto);
   overflow: hidden;
   transition: flex-basis var(--ds-dur, 180ms) ease, width var(--ds-dur, 180ms) ease;
@@ -38,99 +115,97 @@
 
 @media (min-width: 1024px) {
   .mk-ml {
-    flex-basis: 242px;
-    width: 242px;
+    flex-basis: 236px;
+    width: 236px;
   }
 }
 
-.mk-ml--recolhido {
-  flex-basis: 64px;
-  width: 64px;
+.mk-ml.mk-ml--recolhido {
+  flex-basis: 52px;
+  width: 52px;
 }
 
 .mk-ml__topo {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 12px 10px 4px;
+  padding: 0 8px;
 }
 
 .mk-ml__nav {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
-  gap: 3px;
   min-height: 0;
-  padding: 4px 10px 10px;
+  padding: 0 8px;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
+/* pé: a conta (abre o menu dela para cima) e o recolher */
 .mk-ml__pe {
-  padding: 8px 10px 10px;
-  border-top: 1px solid var(--ds-linha);
-}
-
-/* ── empresa (no alto) ─────────────────────────────────────────────────────────────────────── */
-.mk-ml__empresa {
   display: flex;
   align-items: center;
+  gap: 4px;
+  padding: 8px;
+}
+
+.mk-ml__conta {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
   gap: 10px;
-  width: 100%;
-  min-height: 50px;
-  padding: 8px 10px;
-  border: 1px solid var(--ds-borda-cartao);
-  border-radius: 12px;
-  background: var(--ds-superficie-2);
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
   color: var(--ds-texto);
+  font-size: 14px;
+  font-weight: 500;
   text-align: left;
   cursor: pointer;
 }
 
-.mk-ml__empresa-icone {
-  display: inline-flex;
-  flex: 0 0 34px;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background: var(--ds-acento);
-  color: var(--ds-acento-sobre);
-}
-
-.mk-ml__empresa-icone svg {
-  width: 17px;
-  height: 17px;
-}
-
-.mk-ml__empresa-textos {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
+.mk-ml__conta-nome {
   min-width: 0;
-}
-
-.mk-ml__empresa-rotulo {
-  color: var(--ds-texto-3);
-  font-size: var(--ds-t-mini, 11px);
-  line-height: 1.2;
-}
-
-.mk-ml__empresa-nome {
   overflow: hidden;
-  font-size: var(--ds-t-corpo, 13px);
-  font-weight: 600;
-  line-height: 1.3;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.mk-ml__empresa-seta {
+.mk-ml__recolher {
+  display: inline-flex;
   flex: 0 0 auto;
-  width: 15px;
-  height: 15px;
-  color: var(--ds-texto-3);
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ds-texto-2);
+  cursor: pointer;
+}
+
+.mk-ml__recolher > svg {
+  width: 17px;
+  height: 17px;
+}
+
+.mk-ml--recolhido .mk-ml__pe {
+  flex-direction: column;
+}
+
+.mk-ml--recolhido .mk-ml__conta {
+  justify-content: center;
+  width: 36px;
+  padding: 0;
+}
+
+.mk-ml--recolhido .mk-ml__conta-nome {
+  display: none;
 }
 
 /* ── linhas: Buscar, Início, módulos, recolher ─────────────────────────────────────────────── */
@@ -139,10 +214,10 @@
   align-items: center;
   gap: 10px;
   width: 100%;
-  min-height: 36px;
+  min-height: 32px;
   padding: 0 10px;
   border: 0;
-  border-radius: var(--ds-r-campo);
+  border-radius: 10px;
   background: transparent;
   color: var(--ds-texto-botao, var(--ds-texto));
   font-size: var(--ds-t-corpo, 13px);
@@ -153,8 +228,7 @@
   cursor: pointer;
 }
 
-.mk-ml__item > svg,
-.mk-ml__tela > svg {
+.mk-ml__item > svg {
   flex: 0 0 auto;
   width: 17px;
   height: 17px;
@@ -179,7 +253,7 @@
 .mk-ml__item > .mk-ml__chev {
   width: 14px;
   height: 14px;
-  color: var(--ds-texto-3);
+  color: var(--ds-texto-2);
 }
 
 .mk-ml__grupo[aria-expanded="true"] > .mk-ml__chev {
@@ -191,23 +265,25 @@
   font-weight: 600;
 }
 
+/* módulo da tela aberta, com as telas dele fora de vista (fechado ou no trilho): a marca fica no módulo */
+.mk-ml__grupo[data-active="true"]:not([aria-expanded="true"]) {
+  background: var(--ds-superficie-3);
+}
+
 .mk-ml__grupo[data-active="true"] > svg:first-child {
   color: var(--ds-acento-texto);
 }
 
 .mk-ml__rotulo {
-  padding: 12px 10px 4px;
-  color: var(--ds-texto-3);
-  font-size: var(--ds-t-mini, 11px);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  padding: 16px 10px 6px;
+  color: var(--ds-texto-2);
+  font-size: 12px;
 }
 
 .mk-ml__modulos {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -217,9 +293,9 @@
 .mk-ml__telas {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  margin: 2px 0 6px;
-  padding-left: 26px;
+  gap: 1px;
+  margin: 2px 0 8px;
+  padding-left: 27px;
 }
 
 .mk-ml__secao {
@@ -229,168 +305,110 @@
 }
 
 .mk-ml__secao-titulo {
-  padding: 8px 10px 2px;
-  color: var(--ds-texto-3);
-  font-size: var(--ds-t-mini, 11px);
-  font-weight: 500;
+  padding: 8px 10px 3px;
+  color: var(--ds-texto-2);
+  font-size: 12px;
 }
 
 .mk-ml__tela {
   display: flex;
   align-items: center;
-  gap: 9px;
-  min-height: 32px;
+  min-height: 30px;
   padding: 0 10px;
-  border: 1px solid transparent;
-  border-radius: 10px;
+  border-radius: 9px;
   color: var(--ds-texto-2);
   font-size: var(--ds-t-corpo, 13px);
   text-decoration: none;
   white-space: nowrap;
 }
 
-.mk-ml__tela > svg {
-  width: 15px;
-  height: 15px;
-  color: var(--ds-texto-3);
+/* tablet: alvos maiores para o dedo */
+@media (max-width: 1023px) {
+  .mk-ml__item,
+  .mk-ml__tela,
+  .mk-topo__empresa {
+    min-height: 40px;
+  }
+}
+
+@media (min-width: 768px) and (pointer: coarse) {
+  .mk-ml__item,
+  .mk-ml__tela,
+  .mk-topo__empresa {
+    min-height: 44px;
+  }
 }
 
 @media (hover: hover) and (pointer: fine) {
-
   .mk-ml__item:hover,
   .mk-ml__tela:hover,
-  .mk-ml__empresa:hover {
-    background: var(--ds-superficie-2);
+  .mk-ml__conta:hover,
+  .mk-ml__recolher:hover,
+  button.mk-topo__empresa:hover {
+    background: color-mix(in srgb, var(--ds-superficie-3) 70%, transparent);
     color: var(--ds-texto);
   }
 }
 
 .mk-ml__item:focus-visible,
 .mk-ml__tela:focus-visible,
-.mk-ml__empresa:focus-visible {
+.mk-ml__conta:focus-visible,
+.mk-ml__recolher:focus-visible,
+.mk-topo__empresa:focus-visible {
   outline: 2px solid var(--ds-acento);
   outline-offset: -2px;
 }
 
-/* a tela aberta (e o Início): faixa verde suave com traço verde à esquerda */
+/* a tela aberta (e o Início): seleção neutra do sistema, com o ícone no verde de texto */
 .mk-ml__tela[data-active="true"],
 .mk-ml__nav > .mk-ml__item[data-active="true"] {
-  position: relative;
-  border: 1px solid transparent;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--ds-acento) 12%, var(--ds-superficie));
-  color: var(--ds-acento-texto);
-  font-weight: 650;
+  background: var(--ds-superficie-3);
+  color: var(--ds-texto);
+  font-weight: 600;
 }
 
-.mk-ml__tela[data-active="true"]::before,
-.mk-ml__nav > .mk-ml__item[data-active="true"]::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 7px;
-  bottom: 7px;
-  width: 3px;
-  border-radius: 999px;
-  background: var(--ds-acento);
-}
-
-.mk-ml--recolhido .mk-ml__nav > .mk-ml__item[data-active="true"]::before {
-  display: none;
-}
-
-.mk-ml__tela[data-active="true"] > svg,
 .mk-ml__nav > .mk-ml__item[data-active="true"] > svg {
   color: var(--ds-acento-texto);
 }
 
 /* ── recolhido: trilho de ícones (o nome no title) ─────────────────────────────────────────── */
-.mk-ml--recolhido .mk-ml__item,
-.mk-ml--recolhido .mk-ml__empresa {
+.mk-ml--recolhido .mk-ml__item {
   justify-content: center;
   padding: 0;
 }
 
 .mk-ml--recolhido .mk-ml__item > span,
 .mk-ml--recolhido .mk-ml__item > .mk-ml__chev,
-.mk-ml--recolhido .mk-ml__empresa-textos,
-.mk-ml--recolhido .mk-ml__empresa-seta,
 .mk-ml--recolhido .mk-ml__rotulo {
   display: none;
 }
 
-.mk-ml--recolhido .mk-ml__item {
-  min-height: 40px;
+@media (min-width: 1024px) and (pointer: fine) {
+  .mk-ml--recolhido .mk-ml__item {
+    min-height: 36px;
+  }
 }
 
-.mk-ml--recolhido .mk-ml__grupo[data-active="true"] {
-  background: var(--ds-superficie-3);
-}
-
-/* ── avatar redondo da conta (computador e tablet) e botão de ícone do topo ───────────────────── */
+/* ── a inicial de quem está na conta (computador e tablet) ─────────────────────────────────── */
 .mk-avatar-conta {
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   padding: 0;
-  border: 1px solid var(--ds-borda);
+  border: 0;
   border-radius: 999px;
-  background: var(--ds-superficie-2);
+  background: var(--ds-superficie-3);
   color: var(--ds-texto-forte);
   font-size: 13px;
-  font-weight: 650;
-  cursor: pointer;
-}
-
-header.mk-topnav-header .mk-topo-icone,
-.mk-topo-icone {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  border: 1px solid var(--ds-borda);
-  border-radius: 999px;
-  background: var(--ds-superficie-2);
-  color: var(--ds-texto-2);
-  cursor: pointer;
+  font-weight: 600;
 }
 
 .mk-avatar-conta--grande {
   width: 34px;
   height: 34px;
-  cursor: default;
-}
-
-button.mk-avatar-conta:focus-visible,
-.mk-topo-icone:focus-visible {
-  outline: 2px solid var(--ds-acento);
-  outline-offset: 2px;
-}
-
-.mk-topo-icone {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--ds-texto-2);
-  cursor: pointer;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .mk-topo-icone:hover {
-    background: var(--ds-superficie-2);
-    color: var(--ds-texto);
-  }
 }
 
 /* ── Módulos do celular: os grupos das telas ("Rotina", "Cadastros") ────────────────────────── */

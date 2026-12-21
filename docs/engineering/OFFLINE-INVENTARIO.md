@@ -1,7 +1,8 @@
 # Inventário: o que funciona sem internet (app)
 
 Situação em **2026-12-03**, revisada na D-PROD-428 e atualizada na D-PROD-429 (manejos do rebanho): o código foi lido, os documentos conferidos e o app foi testado
-sem internet (o build fazendo papel do APK, com a conta do proprietário, só leitura). Atualizar a cada manejo que
+sem internet (o build fazendo papel do APK, com a conta do proprietário, só leitura). Atualizada na D-PROD-691 (2026-12-21:
+bebedouro, atividades, diário, manutenção e abastecimento), conferida por teste. Atualizar a cada manejo que
 passar a funcionar sem internet.
 
 > **Onde fica cada coisa (D-PROD-399, etapa 1c):** no APK novo, as filas de envio, as fotos e os áudios ficam no
@@ -50,6 +51,15 @@ passar a funcionar sem internet.
 | `tarefa.acao` | iniciar, pausar, retomar, concluir, reabrir, cancelar | D-PROD-398 |
 | `tarefa.comentario` | comentário com texto, foto ou áudio | D-PROD-398 |
 | `rebanho.comando` | manejos do lote: mover, saída, morte, nascimento, pesar, mudar categoria, identificador (o fechamento do consumo da origem sobe junto, depois da confirmação) | **D-PROD-429** |
+| `bebedouro.lancamento` | lançamento no bebedouro; os do mesmo bebedouro sobem na ordem | **D-PROD-691** |
+| `atividade.lancamento` | atividade em um ou vários pastos, com ou sem planejamento, com produtos, máquinas e equipe | **D-PROD-691** |
+| `maquina.diario` | registro do diário da máquina do serviço, incluindo a troca de implemento e o deslocamento | **D-PROD-691** |
+| `maquina.manutencao` | manutenção nova do bem, com peças do estoque | **D-PROD-691** |
+| `maquina.abastecimento` | abastecimento novo, do estoque ou de posto externo, sem a revisão do servidor | **D-PROD-691** |
+
+Os cinco da D-PROD-691 aparecem na lista da própria tela com **Aguardando envio**. Enquanto esperam, dá para **excluir**
+(sai da fila, nada vai ao servidor) e, no deslocamento aberto, informar a chegada; para mudar outro dado, exclui e lança
+de novo. Produto e tanque de até 60 máquinas por fazenda, e as manutenções e os planos delas, descem na baixa completa.
 
 Enquanto espera, o aparelho já mostra o efeito (o cocho com o trato, o saldo do depósito descontado, o histórico com
 "aguardando envio", os grupos do rebanho com as cabeças movidas e o aviso "aguardando envio"). Um grupo que nasceu de
@@ -58,12 +68,14 @@ um manejo sem internet tem id provisório; o manejo seguinte nele espera o prime
 ### Fila antiga, por cadastro (`offlineEntityRuntime`)
 
 Criação, edição e exclusão gravadas no aparelho e enviadas depois. Os cadastros ligados a ela hoje: aplicação de
-medicamento, área de pastagem, bebedouro, categoria, categoria de manejo (criação só com internet), empresa, evento
+medicamento, área de pastagem, bebedouro, categoria, categoria de manejo (criação só com internet), evento
 sanitário, fornecedor, grupo de atividade, lançamento, histórico e tipo de tarefa, leitura de cocho (só as de versões
 antigas), local de estoque, lote de nota e movimentação de estoque (só edição), lote (entrada de animais; exclusão e
 correção só com internet), manejo técnico do rebanho, geografia do mapa (ícone, ponto, linha), marca, medição de
-forragem, movimentação do mapa, permissão, ponto de suplementação, produto, setor, evento e lote de suplementação,
+forragem, movimentação do mapa, ponto de suplementação, produto, setor, evento e lote de suplementação,
 unidade de medida.
+
+Empresa e permissão continuam abrindo sem internet, mas só gravam com ela (D-PROD-691).
 
 Saíram da lista: tipo de atividade (módulo removido, D-PROD-383) e movimentação pecuária (nunca gravou pela fila).
 
@@ -81,6 +93,8 @@ ponto e linha simples, régua e GPS. O que foi criado sem internet aparece no ma
 | Cancelar ou excluir uma movimentação do rebanho; corrigir ou excluir uma entrada de animais | só com confirmação do servidor |
 | Entrada, saída e ajuste de estoque; transferência com vários produtos | gravação direta, sem fila |
 | Excluir pasto ou ponto ligado a cocho, depósito ou bebedouro; importar KML/KMZ | o servidor confere as ligações |
+| Editar o que já está no servidor em bebedouro, atividade, diário, manutenção e abastecimento; concluir manutenção ou serviço, escalar máquina, plano de preventiva, cancelar abastecimento | mudam algo que outra pessoa pode ter mudado; o servidor confere na hora |
+| Fazendas e permissões (gravar) | configuração da conta: guardada, subiria dias depois por cima da mudança de outra pessoa (D-PROD-691) |
 | Números calculados pelo servidor (saldo, fechamento do cocho por cabeças × dias, projeção de peso depois da pesagem, descanso dos pastos) | só atualizam com internet; sem internet o fechamento usa a conta simples, e a posição do rebanho depois de um manejo é a conta do aparelho (D-PROD-429) |
 | Histórico de movimentação com o manejo que espera envio | o histórico mostra o que o servidor gravou; o que espera está na janela "Sincronização" |
 | Comentários de tarefa nunca aberta com internet | a lista dela não foi baixada |

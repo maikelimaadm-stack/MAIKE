@@ -268,8 +268,8 @@ body.b1-tela:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp),
   background: var(--ds-v10-bg) !important;
 }
 
-header.mk-topnav-header:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp),
-.mk-ml:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
+/* no tablet e no computador o topo não tem cartão: mk-menu-lateral.css */
+header.mk-topnav-header:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
   background: var(--ds-superficie) !important;
   border: 0 !important;
   box-shadow: var(--ds-v10-s-casca) !important;

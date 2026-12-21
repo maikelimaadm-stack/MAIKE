@@ -16,7 +16,10 @@
 
 import { nativeRequest } from '../_core/nativeHttpClient.js';
 import { UNIDADES_ESTOQUE_TANQUE } from '@/lib/patrimonioDominio';
-import { registrarLeiturasOffline } from '@/lib/offline/leiturasOffline';
+import { LIMITE_DE_CADASTROS_POR_LEITURA, registrarLeiturasDependentes, registrarLeiturasOffline } from '@/lib/offline/leiturasOffline';
+import { registrarTipoDeEnvio } from '@/lib/offline/sincronizacao/motorDeSincronizacao';
+import { gravarOuGuardar } from '@/lib/offline/sincronizacao/registrosDoAparelho';
+import { TIPO_ABASTECIMENTO } from '@/lib/offline/sincronizacao/tiposDeEnvio';
 
 /** Caminho de cada catálogo (recurso → rota). D-PROD-169: só os tipos (a família saiu da tela). */
 export const CAMINHOS_CATALOGO = Object.freeze({
@@ -266,3 +269,31 @@ registrarLeiturasOffline([
   '/bens-patrimoniais?empresa_id={empresa}&ativo=true&limit=100',
   '/patrimonio-abastecimentos?empresa_id={empresa}&limit=100',
 ]);
+
+// ── D-PROD-691: abastecer sem internet. ──
+
+/** Exportado para os testes, que zeram o motor. */
+export const registrarEnvioDoAbastecimento = () =>
+  registrarTipoDeEnvio({
+    tipo: TIPO_ABASTECIMENTO,
+    versao: 1,
+    offline: true,
+    independente: true,
+    rotulo: (p) => ['Abastecimento', p?.tela?.bem_nome, String(p?.corpo?.data_operacional ?? '').split('-').reverse().join('/')].filter(Boolean).join(' · '),
+    consultas: ['patrimonio-abastecimentos'],
+    enviar: (p, { operationId }) => operacoesNativas.abastecimentoConfirmar({ ...p.corpo, operation_id: operationId }),
+  });
+registrarEnvioDoAbastecimento();
+
+/** Sem a revisão do servidor (saldo e lotes), que é conferida quando subir. @param {Record<string, any>} corpo @param {{ bem_nome?: string|null }} tela */
+export const guardarAbastecimentoNativo = (corpo, tela) => gravarOuGuardar(TIPO_ABASTECIMENTO, { corpo, tela }, { empresaId: corpo.empresa_id });
+
+// O formulário: as máquinas, os produtos que cada uma aceita (com os tanques) e os depósitos de cada produto.
+registrarLeiturasDependentes(async ({ empresaId, ler }) => {
+  const itens = async (/** @type {string} */ caminho) => /** @type {any[]} */ ((await ler(caminho).catch(() => null))?.itens ?? []);
+  // 50 por página e a busca vazia: o pedido exato do seletor de máquina.
+  const bens = await itens(montarCaminhoOpcoesAbastecimento('bens', { empresa_id: empresaId, uso: 'formulario', limit: 50 }));
+  const doBem = bens.slice(0, LIMITE_DE_CADASTROS_POR_LEITURA).map((b) => montarCaminhoOpcoesAbastecimento('produtos-do-bem', { empresa_id: empresaId, bem_id: b.id, limit: 100 }));
+  const produtos = new Set((await Promise.all(doBem.map(itens))).flat().map((i) => i?.produto?.id).filter(Boolean));
+  return [...doBem, ...[...produtos].map((id) => montarCaminhoOpcoesAbastecimento('locais', { empresa_id: empresaId, produto_id: id }))];
+});

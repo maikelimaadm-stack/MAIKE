@@ -47,6 +47,10 @@ describe('D-PROD-558 — Início sem leitura', () => {
     expect(screen.queryByText('Nenhum pasto cadastrado.')).toBeNull();
     expect(screen.queryByText('Nenhuma tarefa para hoje.')).toBeNull();
     expect(screen.getByTestId('inicio-rebanho').textContent).not.toMatch(/0\s*cabeças/);
+    // a faixa de números: o traço e o motivo, nunca um zero que não foi lido
+    for (const id of ['inicio-kpi-rebanho', 'inicio-kpi-gmd', 'inicio-kpi-tarefas']) {
+      expect(screen.getByTestId(id).textContent, id).toMatch(/–Sem conexão$/);
+    }
   });
 
   it('com a leitura certa e vazia, os textos de vazio continuam', async () => {
@@ -58,6 +62,22 @@ describe('D-PROD-558 — Início sem leitura', () => {
     montar();
     expect(await screen.findByText('Nenhum animal no rebanho.')).toBeTruthy();
     expect(await screen.findByText('Nenhuma tarefa para hoje.')).toBeTruthy();
+    expect(screen.getByTestId('inicio-kpi-rebanho').textContent).toBe('Rebanho0cabeças0 lotes');
+    expect(screen.getByTestId('inicio-kpi-tarefas').textContent).toBe('Tarefas de hoje0Nenhuma atrasada');
+    // sem o estoque (sem permissão), o cartão e o número somem
+    expect(screen.queryByTestId('inicio-estoque')).toBeNull();
+    expect(screen.queryByTestId('inicio-kpi-estoque')).toBeNull();
     expect(screen.queryByText('Sem conexão: não foi possível ler agora.')).toBeNull();
+  });
+
+  it('sem conseguir ler as tarefas, o número não vira zero', async () => {
+    svc.lerRebanhoDoInicio.mockResolvedValue([]);
+    svc.lerSerieDoRebanho.mockResolvedValue([]);
+    svc.lerAreasDoInicio.mockResolvedValue([]);
+    svc.lerEstoqueDoInicio.mockResolvedValue(null);
+    svc.lerTarefasDoInicio.mockResolvedValue(null);
+    montar();
+    expect(await screen.findByText('Não foi possível ler')).toBeTruthy();
+    expect(screen.getByTestId('inicio-kpi-tarefas').textContent).toBe('Tarefas de hoje–Não foi possível ler');
   });
 });

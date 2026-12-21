@@ -149,7 +149,7 @@ export default function TelaLancamentosDaMaquina({ item, dias, op, cadastro, pod
                 <button key={d.id} type="button" className="mk-atp__linha" onClick={() => onAbrirDia(d)} data-testid="maquina-dia">
                   <span className="mk-atp__linha-txt">
                     <strong>{diaBr(d.data)}</strong>
-                    <small>{texto || "—"}</small>
+                    <small>{[d._aguardando ? "Aguardando envio" : "", texto].filter(Boolean).join(" · ") || "—"}</small>
                   </span>
                   <span className="mk-atp__linha-val">{valor}</span>
                   <Seta size={18} aria-hidden />

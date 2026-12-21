@@ -20,6 +20,10 @@
 
 import { motivoDeEnvio, tipoDeEnvio } from '@/domain/atividades/tipoDoRegistroDaMaquina';
 import { nativeRequest } from '../_core/nativeHttpClient.js';
+import { registrarLeiturasOffline } from '@/lib/offline/leiturasOffline';
+import { registrarTipoDeEnvio } from '@/lib/offline/sincronizacao/motorDeSincronizacao';
+import { gravarOuGuardar } from '@/lib/offline/sincronizacao/registrosDoAparelho';
+import { TIPO_DIARIO_MAQUINA } from '@/lib/offline/sincronizacao/tiposDeEnvio';
 
 const RESOURCE = 'MaquinaDoServico';
 const MAQUINAS = '/processos-area/maquinas-servico';
@@ -158,7 +162,7 @@ export const corpoDaConclusao = (dados) => ({
 });
 
 /** Um `operation_id` novo para o diário (aceito pelo servidor: letras, números, `_.:-`, de 8 a 128). */
-export const novoOperationIdDoDiario = () => `diario-${Date.now()}`;
+export const novoOperationIdDoDiario = () => `diario-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
 /** @param {unknown} empresaId */
 export const listarMaquinasDoServico = (empresaId) =>
@@ -178,8 +182,30 @@ export const editarMaquinaDoServico = (id, dados) =>
 /** @param {unknown} empresaId */
 export const listarDiarioDasMaquinas = (empresaId) => nativeRequest(daFazenda(DIARIO, empresaId), { autenticado: true }, ctx('listarDiarioDasMaquinas'));
 
-/** @param {Record<string, any>} dados */
-export const lancarDiaDaMaquina = (dados) => nativeRequest(DIARIO, { method: 'POST', autenticado: true, body: corpoDoDiario(dados) }, ctx('lancarDiaDaMaquina'));
+/** D-PROD-691 — o registro do diário pelo motor. Exportado para os testes, que zeram o motor. */
+export const registrarEnvioDoDiario = () =>
+  registrarTipoDeEnvio({
+    tipo: TIPO_DIARIO_MAQUINA,
+    versao: 1,
+    offline: true,
+    independente: true,
+    rotulo: (p) => ['Diário da máquina', p?.tela?.bem_nome, String(p?.corpo?.data ?? '').split('-').reverse().join('/')].filter(Boolean).join(' · '),
+    consultas: ['lancar-atividade'],
+    enviar: async (p, { operationId }) => {
+      const registro = await nativeRequest(DIARIO, { method: 'POST', autenticado: true, body: { ...p.corpo, operation_id: operationId } }, ctx('lancarDiaDaMaquina'));
+      // A troca de implemento vale também na máquina do serviço. Se cair entre as duas, o reenvio repete sem duplicar.
+      if (p.corpo?.tipo === 'troca_implemento') await editarMaquinaDoServico(p.corpo.maquina_servico_id, { implemento_bem_id: p.corpo.implemento_bem_id || null });
+      return registro;
+    },
+  });
+registrarEnvioDoDiario();
+
+/** `dados.tela` (a fazenda e o nome da máquina) fica só no aparelho. @param {Record<string, any>} dados */
+export const lancarDiaDaMaquina = (dados) =>
+  gravarOuGuardar(TIPO_DIARIO_MAQUINA, { corpo: corpoDoDiario(dados), ...(dados?.tela ? { tela: dados.tela } : {}) }, { empresaId: dados?.tela?.empresa_id ?? null, operationId: dados?.operation_id });
+
+// O que a tela das máquinas do serviço lê ao abrir.
+registrarLeiturasOffline([`${MAQUINAS}?empresa_id={empresa}&incluir_inativas=true`, `${DIARIO}?empresa_id={empresa}`, `${CONCLUIDOS}?empresa_id={empresa}`]);
 
 /**
  * Fecha o deslocamento aberto. D-PROD-643: com a hora de chegada e/ou a leitura do medidor na chegada (a máquina com

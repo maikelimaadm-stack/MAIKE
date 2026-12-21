@@ -296,6 +296,8 @@ export const historicoDeLancamentos = (processos, avulsos) => {
     usuario_nome: a.usuario_nome || "",
     operador_id: a.operador_id ?? null,
     operador_nome: a.operador_nome || a.usuario_nome || "",
+    // D-PROD-691: feito neste aparelho, sem internet, e ainda não enviado.
+    ...(a._aguardando ? { _aguardando: true } : {}),
   }));
   return [...doPlanejamento, ...dosAvulsos].sort((x, y) => String(y.data).localeCompare(String(x.data)) || String(x.area_nome).localeCompare(String(y.area_nome)));
 };

@@ -16,7 +16,7 @@
  */
 
 import { runProviderCall, assertArgument } from '../_core/normalizeApiError.js';
-import { CAMINHOS_CATALOGO, RECURSOS_OPCOES_ABASTECIMENTO, operacoesNativas } from './patrimonioNativePort.js';
+import { CAMINHOS_CATALOGO, RECURSOS_OPCOES_ABASTECIMENTO, guardarAbastecimentoNativo, operacoesNativas } from './patrimonioNativePort.js';
 import { LIMITE_PADRAO, normalizarEnvelopePagina } from '@/lib/cadastroListaScale';
 import { UNIDADES_ESTOQUE_TANQUE, ehNatureza } from '@/lib/patrimonioDominio';
 import { totaisDaListagem } from '@/lib/abastecimentoRegras';
@@ -349,6 +349,18 @@ export const confirmarAbastecimento = async (corpo) => {
   validarCorpoAbastecimento(corpo, contexto);
   assertArgument(typeof corpo.operation_id === 'string' && PADRAO_OPERATION_ID_ABASTECIMENTO.test(corpo.operation_id), 'operation_id', contexto);
   return runProviderCall(() => operacoesNativas.abastecimentoConfirmar(corpo), contexto);
+};
+
+/**
+ * D-PROD-691: o mesmo corpo da prévia, sem a revisão do servidor. Com sinal, vai agora (a resposta é o abastecimento
+ * gravado); sem sinal, fica no aparelho (`{_aguardando: true}`) e o saldo e os lotes são conferidos quando subir.
+ * @param {Record<string, unknown>} corpo @param {Record<string, any>} tela o que a lista mostra enquanto espera
+ */
+export const guardarAbastecimento = async (corpo, tela) => {
+  const contexto = ctx('guardarAbastecimento', RESOURCE_ABASTECIMENTO);
+  assertArgument(isObjeto(corpo) && soChaves(corpo, CORPO_ABASTECIMENTO) && comChaves(corpo, obrigatoriasDoCorpo(OBRIGATORIAS_PREVIA, corpo)), 'corpo', contexto);
+  validarCorpoAbastecimento(corpo, contexto);
+  return runProviderCall(() => guardarAbastecimentoNativo(corpo, tela), contexto);
 };
 
 /**

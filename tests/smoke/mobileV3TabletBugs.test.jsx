@@ -63,7 +63,7 @@ describe('V3 — tablet', () => {
     const lateral = readFileSync('src/components/navigation/NavegacaoLateral.jsx', 'utf8');
     expect(layout).not.toMatch(/className="mk-thdr hidden md:flex lg:hidden"/);
     expect(layout).not.toMatch(/className="mk-rail hidden md:flex lg:hidden"/);
-    expect(layout).toMatch(/className="px-4 py-2 hidden md:block"/);
+    expect(layout).toMatch(/className="mk-topo hidden md:flex"/);
     expect(lateral).toMatch(/className=\{`mk-ml hidden md:flex/);
   });
 });
