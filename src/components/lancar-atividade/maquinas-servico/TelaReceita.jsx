@@ -14,7 +14,8 @@ import { litrosBr, numeroDe } from "./regrasDoServico";
  * na unidade de estoque. O rodapé "Lançar a calda" grava. Começa com a última receita, se houver.
  *
  * Regra do dono: a lista de depósitos mostra só os que têm registro de estoque de TODOS os produtos escolhidos (mesmo
- * com saldo zero); sem produto escolhido, todos.
+ * com saldo zero); sem produto escolhido, todos. Com produto escolhido e um depósito só na lista, ele já vem escolhido
+ * (a mesma regra do "Lançar etapa", `depositoInicialDoProduto`); o escolhido que sai da lista não grava.
  *
  * Props (as mesmas do artefato):
  * - `termo`: "calda" ou "carga". `ultima`: o último registro (calda ou carga) para começar igual, ou `null`.
@@ -28,7 +29,7 @@ import { litrosBr, numeroDe } from "./regrasDoServico";
 export default function TelaReceita({ termo, ultima, produtos, depositos, deposito0, capacidade, hoje, sub, enviando, erro, onVoltar, onGravar }) {
   const [data, setData] = useState(hoje || "");
   const [volume, setVolume] = useState(ultima?.volume_l ? numeroNoCampo(numeroDe(ultima.volume_l)) : capacidade ? numeroNoCampo(capacidade) : "");
-  const [deposito, setDeposito] = useState(deposito0);
+  const [depositoEscolhido, setDeposito] = useState(deposito0);
   const [linhas, setLinhas] = useState(() =>
     ultima?.produtos?.length
       ? ultima.produtos.map((/** @type {any} */ p, /** @type {number} */ k) => ({ k, produto_id: String(p.produto_id), quantidade: numeroNoCampo(numeroDe(p.quantidade)), unidade: p.unidade || "" }))
@@ -39,6 +40,8 @@ export default function TelaReceita({ termo, ultima, produtos, depositos, deposi
   const opcoesDeProduto = (produtos || []).map((p) => ({ id: String(p.id), rotulo: String(p.nome || "").toUpperCase(), detalhe: p.unidade_estoque || "" }));
   const escolhidos = linhas.map((l) => (produtos || []).find((p) => String(p.id) === l.produto_id)).filter(Boolean);
   const opcoesDeDeposito = depositosDosProdutos(depositos || [], escolhidos).map((d) => ({ id: String(d.id), rotulo: String(d.nome || "").toUpperCase(), detalhe: null }));
+  // Escolhido fora da lista e um depósito só para os produtos: vale o único (não o primeiro cadastrado).
+  const deposito = !opcoesDeDeposito.some((d) => d.id === depositoEscolhido) && escolhidos.length > 0 && opcoesDeDeposito.length === 1 ? opcoesDeDeposito[0].id : depositoEscolhido;
   const depositoValido = opcoesDeDeposito.some((d) => d.id === deposito);
 
   const mudarLinha = (/** @type {number} */ k, /** @type {Record<string, any>} */ mudanca) => setLinhas((atual) => atual.map((l) => (l.k === k ? { ...l, ...mudanca } : l)));
