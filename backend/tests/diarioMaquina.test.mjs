@@ -409,3 +409,99 @@ describe('Histórico da máquina — depreciação só dentro do cronograma (D-P
     assert.deepEqual([tudo.resumo.depreciacao.meses, tudo.resumo.depreciacao.custo], [10, '1000.00'], 'nunca passa do valor depreciável');
   });
 });
+
+describe('Excluir a atividade que tem máquina e diário (D-PROD-700)', () => {
+  const excluirAtividade = (x) => x.req('DELETE', `/processos-area/avulsos/${x.servico.id}`);
+  const insumos = (x) => x.corpoBase('insumos', { volume_l: '400', local_estoque_id: x.galpao.id, produtos: [{ produto_id: x.ureia.id, quantidade: '30', unidade: 'KG' }] });
+
+  test('com registro no diário: recusa com a frase do que fazer e nada muda; excluído o registro, o saldo volta e a atividade sai', async () => {
+    const x = await cenario();
+    const d = await x.ok(x.lancar(insumos(x)), 201);
+    assert.equal(await x.saldo(x.ureia), 70);
+
+    const r = await excluirAtividade(x);
+    assert.deepEqual([r.statusCode, razao(r)], [422, 'servico_com_diario'], r.body);
+    assert.match(r.json().message, /tem 1 registro no diário da máquina: exclua primeiro/);
+    const intacta = await prisma().apontamentoAtividade.findFirst({ where: { cliente_id: x.c, id: x.servico.id } });
+    assert.equal(intacta.excluido_em, null);
+    assert.equal((await prisma().maquinaServico.findFirst({ where: { id: x.ms.id } })).ativo, true, 'a máquina continua no serviço');
+    assert.equal(await x.saldo(x.ureia), 70);
+
+    // o caminho que a frase indica funciona: a baixa não fica presa
+    assert.ok([200, 204].includes((await x.req('DELETE', `${URL_DIARIO}/${d.id}`)).statusCode));
+    assert.equal(await x.saldo(x.ureia), 100);
+    const ok = await excluirAtividade(x);
+    assert.equal(ok.statusCode, 204, ok.body);
+    assert.equal(await x.saldo(x.ureia), 100, 'o saldo não volta duas vezes');
+    assert.ok((await prisma().apontamentoAtividade.findFirst({ where: { cliente_id: x.c, id: x.servico.id } })).excluido_em);
+    const ms = await prisma().maquinaServico.findFirst({ where: { id: x.ms.id } });
+    assert.equal(ms.ativo, false);
+    assert.ok(ms.saiu_em instanceof Date);
+    const [ev] = await prisma().auditLog.findMany({ where: { cliente_id: x.c, entidade: 'ApontamentoAtividade', acao: 'delete', entidade_id: x.servico.id } });
+    assert.deepEqual(ev.dados_novos.maquinas_encerradas, [x.ms.id]);
+    // e ninguém lança mais nada nela
+    const depois = await x.lancar(insumos(x));
+    assert.ok([404, 422].includes(depois.statusCode), depois.body);
+    assert.equal(await x.saldo(x.ureia), 100);
+  });
+
+  test('concluída com diário: a frase diz que não pode ser excluída; concluída sem diário: sai', async () => {
+    const x = await cenario();
+    const concluir = () =>
+      prisma().servicoConcluido.create({
+        data: { cliente_id: x.c, empresa_id: x.e.id, servico_id: x.servico.id, tipo_atividade_id: x.servico.tipo_atividade_id, tipo_atividade_nome: 'ADUBAÇÃO', data: new Date('2027-06-14'), por_id: x.adm.usuario.id, por_nome: 'Adm' },
+      });
+    await x.ok(x.lancar(insumos(x)), 201);
+    await concluir();
+    const r = await excluirAtividade(x);
+    assert.deepEqual([r.statusCode, razao(r)], [422, 'servico_concluido_com_diario'], r.body);
+    assert.equal(await x.saldo(x.ureia), 70);
+
+    const y = await cenario();
+    await prisma().servicoConcluido.create({
+      data: { cliente_id: y.c, empresa_id: y.e.id, servico_id: y.servico.id, tipo_atividade_id: y.servico.tipo_atividade_id, tipo_atividade_nome: 'ADUBAÇÃO', data: new Date('2027-06-14'), por_id: y.adm.usuario.id, por_nome: 'Adm' },
+    });
+    assert.equal((await excluirAtividade(y)).statusCode, 204);
+    assert.equal(await prisma().servicoConcluido.count({ where: { cliente_id: y.c } }), 1, 'a conclusão fica no histórico');
+  });
+
+  test('ao mesmo tempo, lançar no diário e excluir a atividade: nunca sobra baixa numa atividade excluída', async () => {
+    for (let i = 0; i < 6; i += 1) {
+      const x = await cenario();
+      const [lancado, excluida] = await Promise.all([x.lancar(insumos(x)), excluirAtividade(x)]);
+      const a = await prisma().apontamentoAtividade.findFirst({ where: { cliente_id: x.c, id: x.servico.id } });
+      const registros = await prisma().diarioMaquina.count({ where: { cliente_id: x.c, excluido_em: null } });
+      assert.ok(!(a.excluido_em && registros > 0), `lançar ${lancado.statusCode}, excluir ${excluida.statusCode}`);
+      assert.equal(await x.saldo(x.ureia), registros > 0 ? 70 : 100);
+      assert.ok(lancado.statusCode < 500 && excluida.statusCode < 500, `${lancado.body} ${excluida.body}`);
+    }
+  });
+
+  test('no planejamento: o lançamento sem produto com máquina no serviço sai de forma lógica (antes, a ligação barrava); com diário, recusa', async () => {
+    const x = await cenario();
+    const modelo = await x.ok(x.req('POST', '/modelos-processo', { nome: 'Trato', vale_para: 'PASTAGEM', etapas: [{ tipo_atividade_id: x.servico.tipo_atividade_id, dias_apos_anterior: 0 }] }), 201);
+    const [p] = await x.ok(x.req('POST', '/processos-area', { modelo_processo_id: modelo.id, area_ids: [x.servico.area_id], data_inicio: '2027-06-01' }), 201);
+    const lancado = await x.ok(x.req('POST', `/processos-area/${p.id}/etapas/${p.etapas[0].id}/apontamentos`, { data: '2027-06-02', quantidade: 5 }), 201);
+    const apontamento = lancado.etapas[0].apontamentos[0];
+    const ms = await x.maquinaNoServico({ servico_id: apontamento.id });
+    const excluir = () => x.req('DELETE', `/processos-area/${p.id}/apontamentos/${apontamento.id}`);
+
+    const d = await x.ok(x.lancar({ ...insumos(x), maquina_servico_id: ms.id }), 201);
+    const r = await excluir();
+    assert.deepEqual([r.statusCode, razao(r)], [422, 'servico_com_diario'], r.body);
+    assert.equal(await x.saldo(x.ureia), 70);
+    assert.ok([200, 204].includes((await x.req('DELETE', `${URL_DIARIO}/${d.id}`)).statusCode));
+
+    const depois = await x.ok(excluir());
+    assert.equal(depois.etapas[0].apontamentos.length, 0);
+    assert.equal(await x.saldo(x.ureia), 100);
+    assert.ok((await prisma().apontamentoAtividade.findFirst({ where: { cliente_id: x.c, id: apontamento.id } })).excluido_em, 'a linha fica');
+    assert.equal((await prisma().maquinaServico.findFirst({ where: { id: ms.id } })).ativo, false);
+
+    // sem produto nenhum na história dele: também lógico, por causa da máquina
+    const outro = (await x.ok(x.req('POST', `/processos-area/${p.id}/etapas/${p.etapas[0].id}/apontamentos`, { data: '2027-06-03', quantidade: 5 }), 201)).etapas[0].apontamentos[0];
+    await x.maquinaNoServico({ servico_id: outro.id });
+    await x.ok(x.req('DELETE', `/processos-area/${p.id}/apontamentos/${outro.id}`));
+    assert.ok((await prisma().apontamentoAtividade.findFirst({ where: { cliente_id: x.c, id: outro.id } })).excluido_em);
+  });
+});

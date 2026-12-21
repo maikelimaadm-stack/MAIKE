@@ -68,6 +68,7 @@ import {
   retratoDasMaquinas,
 } from './apontamentoRecursos.js';
 import { completarComOperadores, operadorDoLancamento } from './operadorLancamento.js';
+import { encerrarServicoAoExcluir } from './servicoAoExcluir.js';
 
 export const TIPO_AVULSO_LANCAR = 'apontamento_avulso_lancar';
 export const TIPO_AVULSO_EDITAR = 'apontamento_avulso_editar';
@@ -483,6 +484,8 @@ export const excluirAvulso = async (contexto, apontamentoId) => {
     await travarAvulso(tx, cli, apontamentoId);
     const apontamento = /** @type {Record<string, any> | null} */ (await buscarAvulso(tx, cli, apontamentoId, semAreas));
     if (!apontamento || apontamento.excluido_em) throw apontamentoAtividadeNotFound();
+    // D-PROD-700: com registro em vigor no diário da máquina, recusa; sem ele, as máquinas saem do serviço.
+    const { maquinasEncerradas } = await encerrarServicoAoExcluir(tx, cli, apontamento.id);
     const tipo = await tx.tipoAtividade.findFirst({ where: { cliente_id: cli, id: apontamento.tipo_atividade_id }, select: { id: true, nome: true, medido_em: true } });
     const onde = rotuloDoOnde(apontamento);
     const { processo, etapa } = shimDoAvulso({ empresa_id: apontamento.empresa_id, area_nome: onde }, { nome: tipo?.nome ?? apontamento.tipo_atividade_nome, medido_em: apontamento.medido_em });
@@ -531,7 +534,7 @@ export const excluirAvulso = async (contexto, apontamentoId) => {
           ...(vigentesMaquina.length ? { maquinas: retratoDasMaquinas(vigentesMaquina) } : {}),
           ...(vigentesMaoObra.length ? { mao_de_obra: retratoDaMaoDeObra(vigentesMaoObra) } : {}),
         },
-        dadosNovos: { excluido_logico: true, ...(recalculo ? { recalculo } : {}) },
+        dadosNovos: { excluido_logico: true, ...(recalculo ? { recalculo } : {}), ...(maquinasEncerradas.length ? { maquinas_encerradas: maquinasEncerradas } : {}) },
       },
       tx
     );
