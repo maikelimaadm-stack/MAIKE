@@ -16,7 +16,7 @@ import { getApiErrorMessage } from '@/apis/_core/ApiError';
 import { lerErroGestao } from '@/lib/gestaoErros';
 import { arredondar, deUnidades, dividirArredondar, lerNumeroLocal, multiplicarArredondar, paraUnidades } from '@/lib/dinheiroDecimal';
 import { corpoDosLotes } from './estoqueLotesRegras.js';
-import { corpoDasDespesas, despesasDaEntrada, validarDespesas } from './estoqueDespesasRegras.js';
+import { corpoDasDespesas, despesasDaEntrada, ratearDespesasPrevia, validarDespesas } from './estoqueDespesasRegras.js';
 import { formatarDia, formatarQtd, formatarReais } from '@/lib/estoqueConsultaRegras';
 import { mensagemRecusaRecalculo } from '@/lib/estoqueRecalculoExclusao';
 
@@ -325,9 +325,15 @@ export const montarCorpoEntrada = (empresaId, form, operationId) => {
       ...(l.custo_zero ? { custo_zero: true } : {}),
       lote_fabricante: texto(l.lote),
       data_validade: l.validade || null,
+      // D-PROD-672: só na linha com ajuste (já no formato do corpo: `{ tipo, valor }` ou `{ tipo, percentual }`).
+      ...(!implantacao && !l.custo_zero && l.desconto ? { desconto: l.desconto } : {}),
+      ...(!implantacao && !l.custo_zero && l.acrescimo ? { acrescimo: l.acrescimo } : {}),
     })),
     // D-PROD-580: só com despesa (sem nenhuma, o corpo é o de sempre).
     ...(!implantacao && Array.isArray(form.despesas) && form.despesas.length ? { despesas: corpoDasDespesas(form.despesas) } : {}),
+    // D-PROD-672: só com ajuste geral.
+    ...(!implantacao && form.desconto_geral ? { desconto_geral: form.desconto_geral } : {}),
+    ...(!implantacao && form.acrescimo_geral ? { acrescimo_geral: form.acrescimo_geral } : {}),
   };
 };
 
@@ -372,6 +378,9 @@ export const formularioDaEntrada = (e) => {
     custo_zero: Boolean(i.custo_zero),
     lote: String(i.lote_fabricante ?? ''),
     validade: String(i.data_validade ?? ''),
+    // D-PROD-672: o desconto e o acréscimo gravados seguem na versão nova (a edição não os perde).
+    ...(i.desconto ? { desconto: i.desconto } : {}),
+    ...(i.acrescimo ? { acrescimo: i.acrescimo } : {}),
   }));
   return {
     motivo: e?.motivo_id ? { id: String(e.motivo_id), nome: rotuloDoMotivo(e), natureza: String(e.motivo ?? MOTIVO_ENTRADA) } : null,
@@ -383,6 +392,8 @@ export const formularioDaEntrada = (e) => {
     observacao: String(e?.observacao ?? ''),
     itens: itens.length ? itens : [linhaVaziaEntrada()],
     despesas: despesasDaEntrada(e), // D-PROD-580
+    ...(e?.desconto_geral ? { desconto_geral: e.desconto_geral } : {}), // D-PROD-672
+    ...(e?.acrescimo_geral ? { acrescimo_geral: e.acrescimo_geral } : {}),
   };
 };
 
@@ -782,4 +793,155 @@ export const mensagemErroEdicaoEntrada = (erro, padrao, vigentes = []) => {
     default:
       return mensagemErroEntrada(erro, padrao);
   }
+};
+
+// ─── desconto e acréscimo (D-PROD-672) ─────────────────────────────────────
+
+export const TIPO_AJUSTE_VALOR = 'VALOR';
+export const TIPO_AJUSTE_PERCENTUAL = 'PERCENTUAL';
+/** Valor com até 4 casas (o Estoque guarda 4); percentual de 0 a 100 com até 6. */
+export const LIMITES_AJUSTE_VALOR = Object.freeze({ inteiros: 14, casas: 4 });
+export const LIMITES_AJUSTE_PERCENTUAL = Object.freeze({ inteiros: 3, casas: 6 });
+
+/**
+ * O que a pessoa digitou num ajuste → o formato do corpo (`{ tipo: 'VALOR', valor }` | `{ tipo: 'PERCENTUAL',
+ * percentual }`), `null` (vazio ou zero = nenhum) ou `{ erro }` com a mensagem.
+ * @param {string} tipo VALOR | PERCENTUAL @param {string} texto
+ */
+export const lerAjuste = (tipo, texto) => {
+  const percentual = tipo === TIPO_AJUSTE_PERCENTUAL;
+  const r = lerNumeroLocal(texto, LOCALE_ENTRADA, percentual ? LIMITES_AJUSTE_PERCENTUAL : LIMITES_AJUSTE_VALOR);
+  if (!r.ok) return r.motivo === 'vazio' ? null : { erro: percentual ? 'Percentual inválido (até 6 casas decimais).' : 'Valor inválido (até 4 casas decimais).' };
+  const v = /** @type {string} */ (r.valor);
+  if (!/[1-9]/.test(v)) return null;
+  if (percentual && paraUnidades(v, 6) > 100000000n) return { erro: 'O percentual vai de 0 a 100.' };
+  return percentual ? { tipo: TIPO_AJUSTE_PERCENTUAL, percentual: v } : { tipo: TIPO_AJUSTE_VALOR, valor: v };
+};
+
+/** Divisão HALF_UP em BigInt (não negativos). @param {bigint} n @param {bigint} d */
+const divHalfUp = (n, d) => {
+  const q = n / d;
+  return (n % d) * 2n >= d ? q + 1n : q;
+};
+
+/**
+ * Valor de um ajuste (formato do corpo) sobre uma base, em unidades de 0,0001: o valor como veio; o percentual
+ * HALF_UP sobre a base (o mesmo `valorDoAjuste` do servidor). @param {any} ajuste @param {bigint} base
+ */
+const unidadesDoAjuste = (ajuste, base) => {
+  if (!ajuste) return 0n;
+  if (ajuste.tipo === TIPO_AJUSTE_PERCENTUAL) return divHalfUp(base * paraUnidades(ajuste.percentual, 6), 100000000n);
+  return paraUnidades(ajuste.valor, 4);
+};
+
+/** Maiores restos em BigInt: Σ = alvo; empate → menor índice. @param {bigint} alvo @param {bigint[]} pesos */
+const maioresRestos = (alvo, pesos) => {
+  const base = pesos.reduce((t, p) => t + p, 0n);
+  if (alvo === 0n || base <= 0n) return pesos.map(() => 0n);
+  const partes = pesos.map((p) => (alvo * p) / base);
+  const restos = pesos.map((p) => (alvo * p) % base);
+  let faltam = alvo - partes.reduce((t, p) => t + p, 0n);
+  const ordem = pesos.map((_, i) => i).sort((a, b) => (restos[b] > restos[a] ? 1 : restos[b] < restos[a] ? -1 : a - b));
+  for (let k = 0; faltam > 0n; k += 1, faltam -= 1n) partes[ordem[k % ordem.length]] += 1n;
+  return partes;
+};
+
+/**
+ * D-PROD-672 — a PRÉVIA dos ajustes da entrada, a mesma conta do servidor (`calcularAjustes`), em 0,0001 e sem
+ * `Number`: bruto (`valor_total`) → desconto/acréscimo da linha (valor, ou percentual sobre o bruto) → subtotal → geral
+ * (valor, ou percentual sobre a soma dos subtotais das linhas com custo), rateado pelo subtotal pelos maiores restos →
+ * líquido. A linha "sem custo" não aceita ajuste nem entra no rateio. `erros` lista o que o servidor recusaria
+ * (`ajuste_em_custo_zero`, `ajuste_geral_sem_linha`, `liquido_nao_positivo`, com `indice`).
+ * @param {Array<{ valor_total: string, custo_zero?: boolean, desconto?: any, acrescimo?: any }>} linhas
+ * @param {{ desconto_geral?: any, acrescimo_geral?: any }} [geral]
+ */
+export const calcularAjustesEntrada = (linhas, geral = {}) => {
+  const lista = Array.isArray(linhas) ? linhas : [];
+  /** @type {Array<{ reason: string, indice?: number }>} */
+  const erros = [];
+  const calc = lista.map((l, indice) => {
+    const bruto = paraUnidades(l.valor_total || '0', 4);
+    if (l.custo_zero && (l.desconto || l.acrescimo)) erros.push({ reason: 'ajuste_em_custo_zero', indice });
+    const desconto = l.custo_zero ? 0n : unidadesDoAjuste(l.desconto, bruto);
+    const acrescimo = l.custo_zero ? 0n : unidadesDoAjuste(l.acrescimo, bruto);
+    return { bruto, desconto, acrescimo, subtotal: bruto - desconto + acrescimo };
+  });
+  const elegiveis = lista.map((l, i) => (l.custo_zero ? -1 : i)).filter((i) => i >= 0);
+  const baseGeral = elegiveis.reduce((t, i) => t + calc[i].subtotal, 0n);
+  const rateio = (/** @type {any} */ ajuste) => {
+    const partes = lista.map(() => 0n);
+    if (!ajuste) return { valor: null, partes };
+    if (!elegiveis.length || baseGeral <= 0n) {
+      erros.push({ reason: 'ajuste_geral_sem_linha' });
+      return { valor: null, partes };
+    }
+    const valor = unidadesDoAjuste(ajuste, baseGeral);
+    const daLinha = maioresRestos(valor, elegiveis.map((i) => calc[i].subtotal));
+    elegiveis.forEach((i, j) => { partes[i] = daLinha[j]; });
+    return { valor, partes };
+  };
+  const dg = rateio(geral?.desconto_geral);
+  const ag = rateio(geral?.acrescimo_geral);
+  const txt = (/** @type {bigint} */ u) => deUnidades(u, 4);
+  const porLinha = calc.map((c, indice) => {
+    const valorDesconto = c.desconto + dg.partes[indice];
+    const valorAcrescimo = c.acrescimo + ag.partes[indice];
+    const liquido = c.subtotal - dg.partes[indice] + ag.partes[indice];
+    const ajustada = valorDesconto > 0n || valorAcrescimo > 0n;
+    if (ajustada && liquido <= 0n) erros.push({ reason: 'liquido_nao_positivo', indice });
+    return {
+      bruto: txt(c.bruto), desconto_item: txt(c.desconto), acrescimo_item: txt(c.acrescimo), subtotal: txt(c.subtotal),
+      desconto_geral: txt(dg.partes[indice]), acrescimo_geral: txt(ag.partes[indice]), valor_desconto: txt(valorDesconto), valor_acrescimo: txt(valorAcrescimo),
+      liquido: txt(liquido), ajustada,
+    };
+  });
+  const soma = (/** @type {(c: any, i: number) => bigint} */ f) => txt(calc.reduce((t, c, i) => t + f(c, i), 0n));
+  return {
+    linhas: porLinha,
+    valor_desconto_geral: dg.valor === null ? null : txt(dg.valor),
+    valor_acrescimo_geral: ag.valor === null ? null : txt(ag.valor),
+    resumo: {
+      subtotal_bruto: soma((c) => c.bruto), descontos_itens: soma((c) => c.desconto), acrescimos_itens: soma((c) => c.acrescimo), subtotal: soma((c) => c.subtotal),
+      desconto_geral: txt(dg.valor ?? 0n), acrescimo_geral: txt(ag.valor ?? 0n),
+      valor_liquido_produtos: soma((c, i) => c.subtotal - dg.partes[i] + ag.partes[i]),
+    },
+    erros,
+  };
+};
+
+/**
+ * D-PROD-672 — a PRÉVIA do custo de cada linha com ajustes e despesas, como o servidor grava: despesas rateadas
+ * (`ratearDespesasPrevia`, no VALOR pelo líquido), custo total = líquido + despesas e custo por unidade de estoque =
+ * custo total ÷ `quantidade_estoque` (8 casas, HALF_UP). Linha sem ajuste nem despesa: `custo_kg` nulo (vale o custo
+ * digitado, convertido para a unidade de estoque, como sempre). Mais o resumo (`resumo_valores` do detalhe).
+ * @param {{ linhas: Array<{ valor_total: string, quantidade_estoque: string, custo_zero?: boolean, desconto?: any, acrescimo?: any }>,
+ *   desconto_geral?: any, acrescimo_geral?: any, despesas?: Array<{ valor: string, criterio?: string }> }} entrada
+ */
+export const previaCustosEntrada = (entrada) => {
+  const linhas = Array.isArray(entrada?.linhas) ? entrada.linhas : [];
+  const ajustes = calcularAjustesEntrada(linhas, entrada);
+  const despesas = Array.isArray(entrada?.despesas) ? entrada.despesas : [];
+  const partes = ratearDespesasPrevia(linhas.map((l, i) => ({
+    valor_total: l.valor_total || '0', quantidade_estoque: l.quantidade_estoque || '0', ...(ajustes.linhas[i].ajustada ? { valor_liquido: ajustes.linhas[i].liquido } : {}),
+  })), despesas);
+  const itens = linhas.map((l, i) => {
+    const a = ajustes.linhas[i];
+    const parte = partes[i] ?? '0.0000';
+    const comDespesa = paraUnidades(parte, 4) > 0n;
+    const custoTotal = deUnidades(paraUnidades(a.liquido, 4) + paraUnidades(parte, 4), 4);
+    const qtd = l.quantidade_estoque || '0';
+    const custoKg = (a.ajustada || comDespesa) && paraUnidades(qtd, 4) > 0n ? dividirArredondar(custoTotal, qtd, 8) : null;
+    return { ...a, custo_despesas: comDespesa ? parte : null, custo_total: custoTotal, custo_kg: custoKg };
+  });
+  const despesasTotal = deUnidades(partes.reduce((t, p) => t + paraUnidades(p, 4), 0n), 4);
+  return {
+    itens,
+    valor_desconto_geral: ajustes.valor_desconto_geral,
+    valor_acrescimo_geral: ajustes.valor_acrescimo_geral,
+    resumo: {
+      ...ajustes.resumo, despesas: despesasTotal,
+      custo_total_aquisicao: deUnidades(paraUnidades(ajustes.resumo.valor_liquido_produtos, 4) + paraUnidades(despesasTotal, 4), 4),
+    },
+    erros: ajustes.erros,
+  };
 };
