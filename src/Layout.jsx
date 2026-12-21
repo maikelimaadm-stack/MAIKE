@@ -65,6 +65,7 @@ import { acaoDaEscolha, montarMenuDaConta, rotuloDaVersao } from "@/lib/conta/me
 import MenuDaContaSuspenso from "@/components/navigation/MenuDaContaSuspenso";
 import { esquecerLeiturasDaEmpresa, planoDaTrocaDeEmpresa, avisoDeTrocaEmOutraAba } from "@/lib/empresa/trocarEmpresa";
 import ErroDaTela from "@/components/common/ErroDaTela";
+import { idiomaAtual } from "@/lib/i18n";
 
 const PRIMARY_PAGE = "MapaGeral";
 
@@ -532,7 +533,7 @@ function LayoutShell({ children, currentPageName }) {
       if (interactive.closest("[data-permissao-explicita]")) return;
 
       const label = interactive.textContent || interactive.getAttribute("aria-label") || interactive.getAttribute("title") || "";
-      const action = detectPermissionAction(label);
+      const action = detectPermissionAction(label, idiomaAtual());
       if (!action) return;
       if (canPerformAction(normalizedPermissions, currentMenuPage.id, currentMenuPage.moduleId, action)) return;
 
@@ -549,7 +550,7 @@ function LayoutShell({ children, currentPageName }) {
     // pelo título do item.
     const guardaDoTopo = (/** @type {string} */ rotulo, /** @type {HTMLElement | null} */ botao) => {
       if (botao?.closest?.("[data-permissao-explicita]")) return true;
-      const action = detectPermissionAction(rotulo || "");
+      const action = detectPermissionAction(rotulo || "", idiomaAtual());
       if (!action) return true;
       if (canPerformAction(normalizedPermissions, currentMenuPage.id, currentMenuPage.moduleId, action)) return true;
       openPermissionDialog("Ação bloqueada", `Você não tem permissão para ${ACTION_LABELS[action]} nesta tela.`);

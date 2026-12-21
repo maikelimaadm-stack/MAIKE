@@ -16230,4 +16230,20 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit.
 - **Testes:** `travaAjustesEdicao` (novo), smoke `gestaoLancamentosTravaAjustes` (novo), `financeiroValoresAquisicao`, `estoqueEntradaAjustes`, `gestaoP3*`, `estoqueEntradas*`.
 
+## D-PROD-710 — Base de idiomas e preferências regionais por pessoa (Internacionalização, PR 1)
+
+**Data:** 2026-12-21 · **Tipo:** configuração (cliente), sem migração, sem servidor e sem CSS · **Base:** D-PROD-155, D-PROD-462, D-PROD-650, D-PROD-651
+
+**Numeração:** esta frente recebeu a faixa D-PROD-710 a 719 no plano único; 711 e 712 ficam para as PRs 2 e 3.
+
+- **Contexto:** o produto vai ser vendido fora do Brasil e não tinha camada de idioma: cerca de 11 mil textos escritos no código e formato brasileiro fixo em 150 arquivos. Diagnóstico e guia: [`I18N.md`](./I18N.md); relatório: [`MAIKE-I18N-01-FUNDACAO-D710-REPORT.md`](./MAIKE-I18N-01-FUNDACAO-D710-REPORT.md).
+- **Decisão:** (1) motor próprio em `src/lib/i18n`, sobre `Intl`, com catálogos JSON por domínio (chave plana, `{{variavel}}`, plural por `Intl.PluralRules`), **sem dependência nova**; (2) o texto em português fica no código, ao lado da chave, e sai idêntico sem catálogo, sem provedor e sem internet; en-US e es-419 são pedaços do pacote carregados só quando escolhidos; (3) o idioma é da **pessoa**, neste aparelho (`mk-regional`, por organização e usuário): trocar de empresa não muda, outra conta não herda, sair mantém o idioma da tela de login; país, moeda e fuso continuam da empresa; (4) trocar o idioma redesenha a árvore (`RaizDoIdioma`), sem mexer na sessão, nos dados lidos nem na fila de envio; (5) categoria **Idioma e região** na tela Configurações; (6) a trava de permissão por verbo do botão passa a reconhecer os verbos do idioma da tela; (7) entrada, menu da conta e Configurações já traduzidos.
+- **Travas:** `gate:i18n` (catálogos completos) e `gate:formatos-regionais` (formato fixo fora das camadas só diminui; o legado não gera aviso).
+- **Alternativa recusada:** biblioteca pronta de tradução. Precisaria de provedor montado nos testes e pesaria cerca de dez vezes mais no pacote inicial; o formato dos catálogos é o mesmo dela, então a troca futura não refaz tradução.
+- **Correção junto (falha que já estava na `main`):** `AutocompleteGenerico` marcava o foco para o próximo quadro e não cancelava ao fechar; quem escolhia muito rápido e abria outro campo via a segunda lista fechar sozinha. Era a causa da falha intermitente de `entradaAnimaisEtapa2`. Teste: `autocompleteFocoAtrasado`.
+- **Fora:** formatos de número, data, moeda e medida (D-PROD-711) e a tradução das demais telas (D-PROD-712).
+- **R14/R15/R16:** igual no site, Android e iPhone; nenhuma peça nova; o ícone da categoria entra na biblioteca única (R17). No iPhone, só com build novo.
+- **Reversão:** reverter o commit; a chave `mk-regional` no aparelho fica sem uso.
+- **Testes:** smoke `idiomasD710` e `i18nPermissoesD710` (novos), `configuracoesD650` (1 novo); gates `i18n.test.mjs` (novo). Imagens de referência refeitas na CI: Configurações (categoria nova Idioma e região) e o quadro de ícones (ícone novo `idioma`).
+
 <!-- Próxima decisão: D-PROD-657 -->

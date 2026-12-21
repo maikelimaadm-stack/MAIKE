@@ -14,6 +14,8 @@
  * Sem React, para a tela, o menu e os testes.
  */
 
+import { t } from '@/lib/i18n';
+
 export const ESTADOS_DA_SINCRONIZACAO = Object.freeze([
   'sessao-vencida',
   'offline',
@@ -27,14 +29,14 @@ export const ESTADOS_DA_SINCRONIZACAO = Object.freeze([
 
 /** @type {Readonly<Record<string, string>>} */
 export const TEXTO_DO_ESTADO = Object.freeze({
-  'sessao-vencida': 'Acesso vencido: saia e entre de novo para enviar',
-  offline: 'Sem internet',
-  sincronizando: 'Enviando',
-  conflito: 'Registros precisam de atenção',
-  erro: 'Tentando enviar de novo',
-  aguardando: 'Aguardando envio',
-  sincronizado: 'Tudo enviado',
-  online: 'Conectado',
+  get 'sessao-vencida'() { return t('settings.estadoSessaoVencida', 'Acesso vencido: saia e entre de novo para enviar'); },
+  get offline() { return t('settings.estadoSemInternet', 'Sem internet'); },
+  get sincronizando() { return t('settings.estadoEnviando', 'Enviando'); },
+  get conflito() { return t('settings.estadoConflito', 'Registros precisam de atenção'); },
+  get erro() { return t('settings.estadoErro', 'Tentando enviar de novo'); },
+  get aguardando() { return t('settings.aguardandoEnvio', 'Aguardando envio'); },
+  get sincronizado() { return t('settings.tudoEnviado', 'Tudo enviado'); },
+  get online() { return t('settings.estadoConectado', 'Conectado'); },
 });
 
 /** @param {any} item */
