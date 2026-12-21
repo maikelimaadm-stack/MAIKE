@@ -15977,4 +15977,13 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** `MAK_IA_REALTIME_BLOQUEADO=true` (encerra todas no próximo ciclo do agendador) ou desligar `MAK_IA_REALTIME_ENABLED`; reverter o commit.
 - **Testes:** `assistenteRealtimeP8` (estado, 11) e `conversaAoVivoD639` (3: conecta e encerra no X, fecha parada, fora do piloto não abre).
 
-<!-- Próxima decisão: D-PROD-640 -->
+## D-PROD-640 — MAK IA: conversa ao vivo sem abertura dupla, com cumprimento e motivo do fechamento
+
+**Data:** 2026-12-21 · **Tipo:** correção no cliente e registro de diagnóstico, sem migração · **Base:** D-PROD-639
+
+- **Contexto:** nos registros de 20 e 21/12, o proprietário abriu a conversa ao vivo várias vezes; quase todas fecharam em segundos e algumas abriram em dobro (a anterior saiu como "substituida"), e cada abertura conta US$ 0,30 no teto. Um segundo toque enquanto o aparelho pedia o microfone abria outra sessão. Não havia como saber por que o app fechava.
+- **Decisão:** (1) trava na hora do toque: um toque a mais enquanto abre não abre outra sessão; (2) o áudio de resposta é liberado já no toque (iPhone) e ela cumprimenta ao abrir, para a pessoa saber na hora se o som funciona; (3) "disconnected" passageiro não fecha mais, só "failed"/"closed"; (4) o app manda o motivo ao encerrar (`x`, `parada`, `prazo`, `caiu`, `painel`, `erro`), gravado como `app:<motivo>`; outro texto vira `usuario`.
+- **Reversão:** reverter o commit.
+- **Testes:** `conversaAoVivoD639` (4, um novo: toque duplo, cumprimento e queda passageira) e `assistenteRealtimeP8` (12, um novo: motivo).
+
+<!-- Próxima decisão: D-PROD-641 -->
