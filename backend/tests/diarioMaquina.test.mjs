@@ -151,8 +151,8 @@ describe('Diário da máquina — estoque e idempotência', () => {
 
   test('abastecimento: uma saída do combustível em litros, com o custo para a atividade; sem os campos, recusa', async () => {
     const x = await cenario();
-    const r = await x.ok(x.lancar(x.corpoBase('abastecimento', { litros: '80', produto_id: x.diesel.id, local_estoque_id: x.galpao.id, leitura: '1520.5' })), 201);
-    assert.deepEqual([r.litros, r.leitura], ['80.0000', '1520.5000']);
+    const r = await x.ok(x.lancar(x.corpoBase('abastecimento', { litros: '80', produto_id: x.diesel.id, local_estoque_id: x.galpao.id })), 201);
+    assert.deepEqual([r.litros, r.leitura], ['80.0000', null]);
     assert.deepEqual(r.produtos.map((p) => [p.produto_nome, p.unidade, p.quantidade, p.custo]), [['Diesel', 'L', '80.0000', '480.00']]);
     assert.equal(await x.saldo(x.diesel), 420);
     const linha = await prisma().diarioMaquinaProduto.findFirst({ where: { cliente_id: x.c } });
@@ -293,5 +293,103 @@ describe('Diário da máquina — regras', () => {
     assert.deepEqual([outroTipo.statusCode, razao(outroTipo)], [422, 'nao_e_deslocamento']);
     assert.equal((await x.req('PATCH', `${URL_DIARIO}/nao-existe`, { hora_fim: '15:00' })).statusCode, 404);
     assert.equal((await x.req('PATCH', `${URL_DIARIO}/${aberto.id}`, { hora_fim: '15:00', hora_inicio: '01:00' })).statusCode, 400);
+  });
+});
+
+/**
+ * D-PROD-643 — o medidor segue o cadastro do bem e o histórico da máquina.
+ * O caminhão tem odômetro (km), leitura 1000 no cadastro em 01/01/2027 e salto máximo de 500 km no tipo.
+ */
+const comCaminhao = async (x) => {
+  const trator = await prisma().bemPatrimonial.findUnique({ where: { id: x.trator.id } });
+  const tipoCaminhao = await prisma().tipoPatrimonial.create({
+    data: { cliente_id: x.c, familia_id: trator.familia_id, codigo: `CAM_${++seq}`, nome: 'Caminhão', salto_maximo_medidor: '500' },
+  });
+  const caminhao = await prisma().bemPatrimonial.create({
+    data: {
+      cliente_id: x.c, empresa_id: x.e.id, numero: `B-${++seq}`, nome: 'Caminhão 1', natureza: 'VEICULO', familia_id: trator.familia_id, tipo_id: tipoCaminhao.id,
+      medidor_tipo: 'ODOMETRO', medidor_unidade: 'km', medidor_leitura_inicial: '1000', medidor_origem: 'CADASTRO_INICIAL', medidor_leitura_atual: '1000', medidor_data_leitura: new Date('2027-01-01T00:00:00.000Z'),
+    },
+  });
+  const ms2 = await x.maquinaNoServico({ bem_id: caminhao.id, implemento_bem_id: null });
+  const corpo = (tipoRegistro, extra = {}) => ({ ...x.corpoBase(tipoRegistro, extra), maquina_servico_id: ms2.id });
+  return { caminhao, ms2, corpo };
+};
+
+describe('Diário da máquina — medidor do cadastro (D-PROD-643)', () => {
+  test('deslocamento de bem com medidor abre e fecha pela leitura; sem medidor, pela hora; leitura em bem sem medidor recusa', async () => {
+    const x = await cenario();
+    const k = await comCaminhao(x);
+    const semLeitura = await x.lancar(k.corpo('deslocamento', { hora_inicio: '06:00' }));
+    assert.deepEqual([semLeitura.statusCode, razao(semLeitura)], [422, 'leitura_saida_obrigatoria']);
+    const aberto = await x.ok(x.lancar(k.corpo('deslocamento', { horimetro_inicial: '1000' })), 201);
+    assert.deepEqual([aberto.hora_inicio, aberto.horimetro_inicial, aberto.horimetro_final], [null, '1000.0000', null]);
+    const soHora = await x.req('PATCH', `${URL_DIARIO}/${aberto.id}`, { hora_fim: '07:00' });
+    assert.deepEqual([soHora.statusCode, razao(soHora)], [422, 'leitura_chegada_obrigatoria']);
+    const menor = await x.req('PATCH', `${URL_DIARIO}/${aberto.id}`, { horimetro_final: '990' });
+    assert.deepEqual([menor.statusCode, razao(menor)], [422, 'horimetro_final_menor']);
+    // Um dia lançado depois, no mesmo dia (1060 → 1070), não impede fechar o deslocamento em 1050.
+    await x.ok(x.lancar(k.corpo('dia', { horimetro_inicial: '1060', horimetro_final: '1070' })), 201);
+    const passaDoDia = await x.req('PATCH', `${URL_DIARIO}/${aberto.id}`, { horimetro_final: '1065' });
+    assert.deepEqual([passaDoDia.statusCode, razao(passaDoDia)], [422, 'leitura_passa_posterior']);
+    const fechado = await x.ok(x.req('PATCH', `${URL_DIARIO}/${aberto.id}`, { horimetro_final: '1050' }));
+    assert.deepEqual([fechado.horimetro_final, fechado.hora_fim], ['1050.0000', null]);
+    const deNovo = await x.req('PATCH', `${URL_DIARIO}/${aberto.id}`, { horimetro_final: '1060' });
+    assert.deepEqual([deNovo.statusCode, razao(deNovo)], [422, 'deslocamento_ja_fechado']);
+
+    // O trator não tem medidor: o deslocamento vai pela hora, e leitura nenhuma entra.
+    const leituraSemMedidor = await x.lancar(x.corpoBase('dia', { horimetro_final: '10' }));
+    assert.deepEqual([leituraSemMedidor.statusCode, razao(leituraSemMedidor)], [422, 'maquina_sem_medidor']);
+    const abastecSemMedidor = await x.lancar(x.corpoBase('abastecimento', { litros: '10', produto_id: x.diesel.id, local_estoque_id: x.galpao.id, leitura: '5' }));
+    assert.deepEqual([abastecSemMedidor.statusCode, razao(abastecSemMedidor), abastecSemMedidor.json().details?.field ?? abastecSemMedidor.json().field], [422, 'maquina_sem_medidor', 'leitura']);
+  });
+
+  test('a leitura não fica abaixo da anterior nem acima da posterior; salto grande pede confirmar; o diário entra na leitura atual', async () => {
+    const x = await cenario();
+    const k = await comCaminhao(x);
+    const abaixoCadastro = await x.lancar(k.corpo('dia', { horimetro_inicial: '900', horimetro_final: '950' }));
+    assert.deepEqual([abaixoCadastro.statusCode, razao(abaixoCadastro)], [422, 'leitura_menor_que_anterior']);
+    const salto = await x.lancar(k.corpo('dia', { horimetro_inicial: '1000', horimetro_final: '1600' }));
+    assert.deepEqual([salto.statusCode, razao(salto)], [422, 'salto_grande']);
+    await x.ok(x.lancar(k.corpo('dia', { horimetro_inicial: '1000', horimetro_final: '1600', confirmar_salto: true })), 201);
+    // Um dia antes, a leitura não passa da do dia 10 (a inicial 1000 é a posterior).
+    const passa = await x.lancar(k.corpo('dia', { data: '2027-06-09', horimetro_inicial: '1000', horimetro_final: '1100' }));
+    assert.deepEqual([passa.statusCode, razao(passa)], [422, 'leitura_passa_posterior']);
+    const abaixoDiario = await x.lancar(k.corpo('abastecimento', { litros: '10', produto_id: x.diesel.id, local_estoque_id: x.galpao.id, leitura: '1500' }));
+    assert.deepEqual([abaixoDiario.statusCode, razao(abaixoDiario)], [422, 'leitura_menor_que_anterior']);
+    await x.ok(x.lancar(k.corpo('abastecimento', { litros: '10', produto_id: x.diesel.id, local_estoque_id: x.galpao.id, leitura: '1620' })), 201);
+
+    const h = await x.ok(x.req('GET', `/processos-area/maquinas/${k.caminhao.id}/historico?empresa_id=${x.e.id}`));
+    assert.deepEqual(h.bem.leitura_atual, { leitura: '1620.0000', data: '2027-06-10', origem: 'DIARIO' });
+    assert.deepEqual([h.bem.medidor_tipo, h.resumo.unidade, h.resumo.uso], ['ODOMETRO', 'km', '600.0000']);
+  });
+
+  test('histórico: a máquina que saiu do serviço continua com o diário; o resumo soma uso, combustível, manutenção e custo por km', async () => {
+    const x = await cenario();
+    const k = await comCaminhao(x);
+    await x.ok(x.lancar(k.corpo('dia', { horimetro_inicial: '1000', horimetro_final: '1400', area_feita: '10' })), 201);
+    await x.ok(x.lancar(k.corpo('abastecimento', { litros: '80', produto_id: x.diesel.id, local_estoque_id: x.galpao.id })), 201);
+    await x.ok(x.lancar(k.corpo('manutencao', { tipo_manutencao: 'Pneu', descricao: 'Troca de pneu', custo: '120', horas_parada: '2' })), 201);
+    await x.ok(x.req('PATCH', `/processos-area/maquinas-servico/${k.ms2.id}`, { ativo: false }));
+
+    const h = await x.ok(x.req('GET', `/processos-area/maquinas/${k.caminhao.id}/historico?empresa_id=${x.e.id}`));
+    assert.equal(h.servicos.length, 1);
+    assert.deepEqual([h.servicos[0].id, h.servicos[0].ativo, typeof h.servicos[0].saiu_em], [k.ms2.id, false, 'string']);
+    assert.deepEqual(h.diario.map((d) => d.tipo).sort(), ['abastecimento', 'dia', 'manutencao']);
+    assert.deepEqual(
+      [h.resumo.uso, h.resumo.combustivel.litros, h.resumo.combustivel.litros_por_unidade, h.resumo.combustivel.custo, h.resumo.manutencao.custo, h.resumo.manutencao.horas_parada, h.resumo.custo, h.resumo.custo_unitario],
+      ['400.0000', '80.0000', '0.2000', '480.00', '120.00', '2.0000', '600.00', '1.50']
+    );
+    // O período tira o que ficou fora dele.
+    const fora = await x.ok(x.req('GET', `/processos-area/maquinas/${k.caminhao.id}/historico?empresa_id=${x.e.id}&de=2027-07-01`));
+    assert.deepEqual([fora.diario.length, fora.resumo.uso, fora.resumo.custo_unitario], [0, '0.0000', null]);
+    // A lista do serviço continua trazendo a máquina que saiu quando pedida.
+    const todas = await x.ok(x.req('GET', `/processos-area/maquinas-servico?empresa_id=${x.e.id}&incluir_inativas=true`));
+    assert.ok(todas.some((m) => m.id === k.ms2.id && m.ativo === false));
+
+    // Outra conta não vê.
+    const y = await cenario();
+    assert.equal((await y.req('GET', `/processos-area/maquinas/${k.caminhao.id}/historico?empresa_id=${y.e.id}`)).statusCode, 404);
+    assert.equal((await y.req('GET', `/processos-area/maquinas/${k.caminhao.id}/historico?empresa_id=${x.e.id}`)).statusCode, 404);
   });
 });

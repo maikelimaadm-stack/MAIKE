@@ -11,7 +11,12 @@
  *   patrimônio não é usado aqui.
  * - O POST é idempotente por `operation_id` (o recibo e a coluna única por cliente).
  * - A troca de implemento atualiza o implemento da máquina do serviço na mesma transação.
- * - O PATCH só fecha o deslocamento aberto (a hora de fim).
+ * - O PATCH só fecha o deslocamento aberto (a hora de fim e/ou a leitura final do medidor).
+ * - D-PROD-643 — o medidor segue o CADASTRO do bem (horímetro, odômetro ou contador; nunca fixo em horas): toda leitura
+ *   do registro (as do dia e do deslocamento e a do abastecimento) é conferida contra a série do medidor do bem (não
+ *   abaixo da anterior, não acima da posterior, salto acima do máximo do tipo volta para confirmar) e entra na série,
+ *   então a leitura atual do bem passa a contar com ela. Bem sem medidor não recebe leitura. O deslocamento de bem com
+ *   medidor pede a leitura de saída (a hora fica opcional); o de bem sem medidor pede a hora.
  * - Travas: a máquina do serviço (FOR UPDATE) → Empresa (FOR SHARE, em hojeDaEmpresa) → o estoque (helpers da E1).
  * - A linha do diário nunca é apagada.
  */
@@ -31,6 +36,7 @@ import { paraBanco } from './processoAreaService.js';
 import { linhasPedidas, prepararEstoque } from './apontamentoAtividadeService.js';
 import { exigirMaquinasServicoNoBanco, maquinaServicoInvalido } from './maquinasServicoBanco.js';
 import { carregarServico, dataPura, servicoConcluidoEm, validarBem, validarOperador } from './servicoComum.js';
+import { ehContador, maiorPonto, menorPonto, pontoDoCadastro, pontosVizinhos } from '../patrimonio/abastecimentoMedidor.js';
 
 export const TIPO_DIARIO_LANCAR = 'diario_maquina_lancar';
 
@@ -248,9 +254,8 @@ const conferirCorpo = (e) => {
     throw maquinaServicoInvalido('motivo_parada_sem_parada', 'o motivo da parada só vale com "parou"', { field: 'motivo_parada' });
   }
   switch (tipo) {
-    case 'deslocamento':
-      if (!informado(e.hora_inicio)) throw maquinaServicoInvalido('hora_inicio_obrigatoria', 'o deslocamento precisa da hora de início', { field: 'hora_inicio' });
-      break;
+    // D-PROD-643: o deslocamento pede a leitura de saída (bem com medidor) ou a hora de saída (sem medidor), conferido
+    // com o cadastro do bem, dentro da transação.
     case 'troca_implemento':
       if (!informado(e.implemento_bem_id)) throw maquinaServicoInvalido('implemento_obrigatorio', 'a troca de implemento precisa do implemento novo', { field: 'implemento_bem_id' });
       break;
@@ -298,6 +303,83 @@ const linhasDeSaida = (tipo, e) => {
 };
 
 /**
+ * D-PROD-643 — o bem da máquina do serviço com o medidor do cadastro (travado: FOR UPDATE, depois da Empresa).
+ * @param {any} tx @param {string} cli @param {string} empresaId @param {string} bemId
+ */
+const bemComMedidor = async (tx, cli, empresaId, bemId) => {
+  await tx.$queryRaw`SELECT id FROM "BemPatrimonial" WHERE cliente_id = ${cli} AND empresa_id = ${empresaId} AND id = ${bemId} FOR UPDATE`;
+  return tx.bemPatrimonial.findFirst({
+    where: { cliente_id: cli, empresa_id: empresaId, id: bemId },
+    select: { id: true, nome: true, medidor_tipo: true, medidor_unidade: true, medidor_leitura_atual: true, medidor_data_leitura: true, tipo: { select: { salto_maximo_medidor: true } } },
+  });
+};
+
+/**
+ * D-PROD-643 — confere as leituras do registro contra a série do medidor do bem, na data do registro: nenhuma abaixo
+ * da anterior nem acima da posterior; o uso (final − inicial, ou − a anterior) acima do salto máximo do tipo volta para
+ * confirmar (`confirmar_salto`). Bem sem medidor com leitura: 422. Sem leitura: nada a conferir.
+ * @param {any} tx @param {string} cli @param {any} bem @param {string} dia
+ * @param {{ inicial: import('decimal.js').Decimal|null, final: import('decimal.js').Decimal|null }} leituras
+ * `registro` (fechamento do deslocamento): o próprio registro já gravado. Os registros do MESMO dia lançados depois
+ * dele contam como posteriores (não como anteriores), porque a série é por dia.
+ * @param {{ confirmarSalto: boolean, excetoDiario?: string[], campoFinal?: string, registro?: { id: string, createdAt: Date } }} opcoes
+ */
+const conferirLeituras = async (tx, cli, bem, dia, { inicial, final }, { confirmarSalto, excetoDiario = [], campoFinal = 'horimetro_final', registro }) => {
+  if (!inicial && !final) return;
+  const campo = final && !inicial ? campoFinal : 'horimetro_inicial';
+  if (!ehContador(bem?.medidor_tipo)) {
+    throw maquinaServicoInvalido('maquina_sem_medidor', 'esta máquina não tem medidor no cadastro: lance sem leitura', { field: campo });
+  }
+  /** @type {any} */
+  let depoisNoDia = null;
+  const exceto = [...excetoDiario];
+  if (registro) {
+    const mesmoDia = await tx.diarioMaquina.findMany({
+      where: { cliente_id: cli, bem_id: bem.id, data: new Date(`${dia}T00:00:00.000Z`), createdAt: { gt: registro.createdAt }, id: { not: registro.id } },
+      select: { id: true, horimetro_inicial: true, horimetro_final: true, leitura: true },
+    });
+    for (const r of mesmoDia) {
+      exceto.push(r.id);
+      for (const v of [r.horimetro_inicial, r.horimetro_final, r.leitura]) {
+        if (v === null || v === undefined) continue;
+        depoisNoDia = menorPonto(depoisNoDia, { leitura: new Dec(v.toString()).toFixed(CASAS_4), data: dia, origem: 'DIARIO', abastecimento_id: null, numero: null, diario_id: r.id });
+      }
+    }
+  }
+  const cadastro = pontoDoCadastro(bem);
+  const vizinhos = await pontosVizinhos(tx, cli, bem.id, bem.medidor_tipo, dia, { excetoDiario: exceto });
+  const anterior = maiorPonto(cadastro && cadastro.data <= dia ? cadastro : null, vizinhos.anterior);
+  const posterior = menorPonto(menorPonto(cadastro && cadastro.data > dia ? cadastro : null, vizinhos.posterior), depoisNoDia);
+  const menor = inicial ?? final;
+  const maior = final ?? inicial;
+  if (anterior && menor && menor.lt(new Dec(anterior.leitura))) {
+    throw maquinaServicoInvalido('leitura_menor_que_anterior', `a leitura (${menor.toFixed()}) é menor que a de ${anterior.data} (${new Dec(anterior.leitura).toFixed()}): confira o número`, {
+      field: campo,
+      leitura_anterior: anterior.leitura,
+      data_anterior: anterior.data,
+      origem_anterior: anterior.origem,
+    });
+  }
+  if (posterior && maior && maior.gt(new Dec(posterior.leitura))) {
+    throw maquinaServicoInvalido('leitura_passa_posterior', `a leitura (${maior.toFixed()}) passa da de ${posterior.data} (${new Dec(posterior.leitura).toFixed()}): confira o número`, {
+      field: final ? campoFinal : campo,
+      leitura_posterior: posterior.leitura,
+      data_posterior: posterior.data,
+      origem_posterior: posterior.origem,
+    });
+  }
+  const base = inicial ?? (anterior ? new Dec(anterior.leitura) : null);
+  const teto = bem.tipo?.salto_maximo_medidor;
+  if (final && base && teto !== null && teto !== undefined && final.minus(base).gt(new Dec(teto.toString())) && !confirmarSalto) {
+    throw maquinaServicoInvalido('salto_grande', `o uso (${final.minus(base).toFixed()}) passa do salto máximo do medidor (${new Dec(teto.toString()).toFixed()}): confira e confirme`, {
+      field: campoFinal,
+      uso: final.minus(base).toFixed(CASAS_4),
+      salto_maximo: new Dec(teto.toString()).toFixed(CASAS_4),
+    });
+  }
+};
+
+/**
  * Lançar um registro no diário da máquina do serviço. Idempotente por `operation_id`.
  * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
  * @param {Record<string, any>} entrada
@@ -330,6 +412,29 @@ export const lancarDiario = async (contexto, entrada) => {
     }
 
     const operador = await validarOperador(tx, cli, empresaId, String(entrada.operador_id));
+
+    // D-PROD-643: o medidor do cadastro do bem (a leitura do abastecimento é a leitura do medidor naquele dia).
+    const bem = await bemComMedidor(tx, cli, empresaId, ms.bem_id);
+    if (tipo === 'deslocamento') {
+      if (ehContador(bem?.medidor_tipo)) {
+        if (!informado(entrada.horimetro_inicial)) {
+          throw maquinaServicoInvalido('leitura_saida_obrigatoria', 'o deslocamento precisa da leitura do medidor na saída', { field: 'horimetro_inicial' });
+        }
+      } else if (!informado(entrada.hora_inicio)) {
+        throw maquinaServicoInvalido('hora_inicio_obrigatoria', 'o deslocamento precisa da hora de início', { field: 'hora_inicio' });
+      }
+    }
+    const leituraDoAbastecimento = tipo === 'abastecimento' ? decimalOuNulo(entrada.leitura) : null;
+    await conferirLeituras(
+      tx,
+      cli,
+      bem,
+      data,
+      leituraDoAbastecimento
+        ? { inicial: null, final: leituraDoAbastecimento }
+        : { inicial: decimalOuNulo(entrada.horimetro_inicial), final: decimalOuNulo(entrada.horimetro_final) },
+      { confirmarSalto: entrada.confirmar_salto === true, campoFinal: leituraDoAbastecimento ? 'leitura' : 'horimetro_final' }
+    );
     const implementoId = informado(entrada.implemento_bem_id) ? String(entrada.implemento_bem_id) : null;
     if (implementoId) await validarBem(tx, cli, empresaId, implementoId, 'implemento', 'implemento_bem_id');
     if (tipo === 'troca_implemento' && implementoId === ms.implemento_bem_id) {
@@ -484,10 +589,12 @@ export const lancarDiario = async (contexto, entrada) => {
 };
 
 /**
- * Fechar o deslocamento aberto: grava a hora de fim (e as horas, se ainda nulas). Outro tipo ou já fechado: 422.
+ * Fechar o deslocamento aberto: grava a hora de fim (e as horas, se ainda nulas) e/ou a leitura final do medidor.
+ * D-PROD-643: bem com medidor fecha pela leitura de chegada (a hora fica opcional); sem medidor, pela hora. Outro tipo
+ * ou já fechado: 422.
  * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
  * @param {string} diarioId
- * @param {{hora_fim: string}} entrada
+ * @param {{hora_fim?: string|null, horimetro_final?: string|null, confirmar_salto?: boolean}} entrada
  */
 export const fecharDeslocamento = async (contexto, diarioId, entrada) => {
   const auth = exigirAuthContext(contexto?.auth);
@@ -495,21 +602,41 @@ export const fecharDeslocamento = async (contexto, diarioId, entrada) => {
   return emTransacao(TRANSACAO_LONGA, async (tx) => {
     const cli = auth.clienteId;
     await tx.$queryRaw`SELECT id FROM "DiarioMaquina" WHERE cliente_id = ${cli} AND id = ${diarioId} FOR UPDATE`;
-    const d = await tx.diarioMaquina.findFirst({ where: { cliente_id: cli, id: diarioId }, select: { id: true, tipo: true, hora_inicio: true, hora_fim: true, horas_deslocamento: true } });
+    const d = await tx.diarioMaquina.findFirst({
+      where: { cliente_id: cli, id: diarioId },
+      select: { id: true, tipo: true, empresa_id: true, bem_id: true, data: true, hora_inicio: true, hora_fim: true, horas_deslocamento: true, horimetro_inicial: true, horimetro_final: true, createdAt: true },
+    });
     if (!d) throw diarioNaoEncontrado();
-    if (d.tipo !== 'deslocamento') throw maquinaServicoInvalido('nao_e_deslocamento', 'só o deslocamento aberto recebe a hora de fim', { field: 'hora_fim', tipo: d.tipo });
-    if (d.hora_fim) throw maquinaServicoInvalido('deslocamento_ja_fechado', 'o deslocamento já tem a hora de fim', { field: 'hora_fim', hora_fim: d.hora_fim });
-    const horaFim = String(entrada.hora_fim);
-    if (!d.hora_inicio || horaFim < d.hora_inicio) {
+    if (d.tipo !== 'deslocamento') throw maquinaServicoInvalido('nao_e_deslocamento', 'só o deslocamento aberto recebe a chegada', { field: 'hora_fim', tipo: d.tipo });
+    if (d.hora_fim || d.horimetro_final !== null) {
+      throw maquinaServicoInvalido('deslocamento_ja_fechado', 'o deslocamento já foi fechado', { field: 'hora_fim', hora_fim: d.hora_fim });
+    }
+    const horaFim = informado(entrada.hora_fim) ? String(entrada.hora_fim) : null;
+    const final = decimalOuNulo(entrada.horimetro_final);
+    await hojeDaEmpresa(tx, cli, d.empresa_id);
+    const bem = await bemComMedidor(tx, cli, d.empresa_id, d.bem_id);
+    const comMedidor = ehContador(bem?.medidor_tipo);
+    if (comMedidor && !final) throw maquinaServicoInvalido('leitura_chegada_obrigatoria', 'o deslocamento fecha com a leitura do medidor na chegada', { field: 'horimetro_final' });
+    if (!comMedidor && !horaFim) throw maquinaServicoInvalido('hora_fim_obrigatoria', 'o deslocamento fecha com a hora de chegada', { field: 'hora_fim' });
+    if (horaFim && d.hora_inicio && horaFim < d.hora_inicio) {
       throw maquinaServicoInvalido('hora_fim_antes_inicio', 'a hora de fim não pode ser antes da hora de início', { field: 'hora_fim', hora_inicio: d.hora_inicio });
     }
+    const inicial = d.horimetro_inicial === null ? null : new Dec(d.horimetro_inicial.toString());
+    if (final && inicial && final.lt(inicial)) {
+      throw maquinaServicoInvalido('horimetro_final_menor', 'a leitura da chegada não pode ser menor que a da saída', { field: 'horimetro_final' });
+    }
+    if (final) {
+      await conferirLeituras(tx, cli, bem, dataPura(d.data), { inicial, final }, { confirmarSalto: entrada.confirmar_salto === true, excetoDiario: [d.id], registro: { id: d.id, createdAt: d.createdAt } });
+    }
     /** @type {Record<string, any>} */
-    const campos = { hora_fim: horaFim };
-    if (d.horas_deslocamento === null) campos.horas_deslocamento = horasEntre(d.hora_inicio, horaFim);
+    const campos = {};
+    if (horaFim) campos.hora_fim = horaFim;
+    if (final) campos.horimetro_final = final.toFixed(CASAS_4);
+    if (horaFim && d.hora_inicio && d.horas_deslocamento === null) campos.horas_deslocamento = horasEntre(d.hora_inicio, horaFim);
     await tx.diarioMaquina.update({ where: { cliente_id_id: { cliente_id: cli, id: d.id } }, data: campos, select: { id: true } });
     await registrarEvento(
       contexto,
-      { acao: 'update', entidade: 'DiarioMaquina', entidadeId: d.id, dadosAnteriores: { hora_fim: null }, dadosNovos: { hora_fim: horaFim, ...(campos.horas_deslocamento ? { horas_deslocamento: campos.horas_deslocamento } : {}) } },
+      { acao: 'update', entidade: 'DiarioMaquina', entidadeId: d.id, dadosAnteriores: { hora_fim: null, horimetro_final: null }, dadosNovos: campos },
       tx
     );
     return comoDiarioPublico(await buscarDiario(tx, cli, d.id));

@@ -9,6 +9,7 @@ export {
   listarDiarioDasMaquinas,
   lancarDiaDaMaquina,
   fecharDeslocamento,
+  historicoDaMaquina,
   listarServicosConcluidos,
   concluirServico,
   novoOperationIdDoDiario,

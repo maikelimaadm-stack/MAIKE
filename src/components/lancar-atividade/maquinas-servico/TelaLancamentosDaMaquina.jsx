@@ -6,11 +6,14 @@ import { diaBr, numeroBr } from "@/components/lancar-atividade/regrasDaTela";
 import { Dado } from "@/components/lancar-atividade/TelasDosItens";
 import { ResumoDoServico, TextoVazio } from "./pecas";
 import {
+  andouNoDeslocamento,
   areaFeita,
   deslocamentoAberto,
   minutosEntre,
   nomesDaMaquina,
+  numeroDe,
   resumoDoRegistro,
+  saidaDoDeslocamento,
   tempoBr,
   textosDoMedidorDaMaquina,
   tipoDoRegistro,
@@ -64,7 +67,7 @@ export default function TelaLancamentosDaMaquina({ item, dias, op, cadastro, pod
               ? {
                   nome: "Fechar deslocamento",
                   Icone: ICONE_DA_ACAO.deslocamento.web,
-                  frase: `Saiu às ${aberto.hora_inicio}`,
+                  frase: aberto.hora_inicio ? `Saiu às ${aberto.hora_inicio}` : `Saiu com ${saidaDoDeslocamento(aberto, medidor)}`,
                   fraseAlerta: true,
                   onClick: () => onAcao("fechar-deslocamento"),
                   testId: "maquina-acao-deslocamento",
@@ -110,7 +113,7 @@ export default function TelaLancamentosDaMaquina({ item, dias, op, cadastro, pod
         {aberto ? (
           <div className="mk-atp__situacao">
             <span className="mk-atp__pilula">Em deslocamento</span>
-            <span>desde {aberto.hora_inicio}</span>
+            <span>{aberto.hora_inicio ? `desde ${aberto.hora_inicio}` : `saiu com ${saidaDoDeslocamento(aberto, medidor)}`}</span>
           </div>
         ) : null}
         <ResumoDoServico>
@@ -167,8 +170,10 @@ export function linhaDoDiario(registro, op, medidor) {
   if (resumo) return { texto: resumo.extra, valor: resumo.valor };
   if (tipo === "deslocamento") {
     return registro.hora_fim
-      ? { texto: `Deslocamento ${registro.hora_inicio} → ${registro.hora_fim}`, valor: tempoBr(minutosEntre(registro.hora_inicio, registro.hora_fim)) }
-      : { texto: `Deslocamento aberto desde ${registro.hora_inicio}`, valor: "Aberto" };
+      ? { texto: `Deslocamento ${registro.hora_inicio} → ${registro.hora_fim}`, valor: andouNoDeslocamento(registro, medidor) || "—" }
+      : deslocamentoAberto([registro])
+        ? { texto: `Deslocamento aberto desde ${saidaDoDeslocamento(registro, medidor)}`, valor: "Aberto" }
+        : { texto: `Deslocamento ${saidaDoDeslocamento(registro, medidor)} → ${numeroBr(numeroDe(registro.horimetro_final))} ${medidor.unidade}`, valor: andouNoDeslocamento(registro, medidor) || "—" };
   }
   if (tipo === "troca_implemento") {
     const novo = op.implementos.find((i) => i.id === String(registro.implemento_bem_id || ""))?.rotulo || "NENHUM";

@@ -18,8 +18,12 @@
  * de estrada) entram na série — o filtro é o status e o tipo do medidor, nunca
  * o local de estoque: o combustível do posto também entra no tanque do bem.
  *
- * Ponto = `{ leitura: string(4), data: 'AAAA-MM-DD', origem: 'CADASTRO'|'ABASTECIMENTO'|'APONTAMENTO',
- *   abastecimento_id: string|null, numero: string|null, linha_maquina_id?: string|null }`.
+ * D-PROD-643: o DIÁRIO da máquina do serviço também entra na série (`origem = 'DIARIO'`): a leitura final do dia e
+ * do deslocamento (como vizinha posterior, a inicial) e a leitura do abastecimento. O tipo do medidor é o do cadastro
+ * do bem (o diário não copia o tipo): conta o registro cujo bem tem hoje o mesmo tipo pedido.
+ *
+ * Ponto = `{ leitura: string(4), data: 'AAAA-MM-DD', origem: 'CADASTRO'|'ABASTECIMENTO'|'APONTAMENTO'|'DIARIO',
+ *   abastecimento_id: string|null, numero: string|null, linha_maquina_id?: string|null, diario_id?: string|null }`.
  */
 
 import { dec } from '../financeiro/decimalFinanceiro.js';
@@ -27,6 +31,7 @@ import { comoData, diaDe } from './patrimonioComum.js';
 
 export const ORIGEM_LEITURA_ABASTECIMENTO = 'ABASTECIMENTO';
 export const ORIGEM_LEITURA_APONTAMENTO = 'APONTAMENTO';
+export const ORIGEM_LEITURA_DIARIO = 'DIARIO';
 export const MEDIDORES_CONTADOR = Object.freeze(['HORIMETRO', 'ODOMETRO', 'CICLOS']);
 const CASAS_LEITURA = 4;
 
@@ -99,6 +104,59 @@ const ondeLinhasEmVigor = (clienteId, bemId, medidorTipo, { exceto = [], data } 
   ...(exceto.length ? { id: { notIn: exceto } } : {}),
 });
 
+/**
+ * D-PROD-643 — ponto de um registro do diário da máquina (a leitura `campo`, na data do registro).
+ * @param {any} r linha de `DiarioMaquina` @param {'horimetro_final'|'horimetro_inicial'|'leitura'} campo
+ */
+const pontoDoDiario = (r, campo) =>
+  r
+    ? {
+        leitura: dec(r[campo]).toFixed(CASAS_LEITURA),
+        data: diaDe(r.data),
+        origem: ORIGEM_LEITURA_DIARIO,
+        abastecimento_id: null,
+        numero: null,
+        diario_id: r.id,
+      }
+    : null;
+
+const SELECAO_DIARIO = Object.freeze({ id: true, data: true, horimetro_inicial: true, horimetro_final: true, leitura: true });
+
+/**
+ * Os registros do diário do bem com a leitura `campo`, do bem com o medidor `medidorTipo` no cadastro.
+ * @param {string} clienteId @param {string} bemId @param {string} medidorTipo @param {string} campo
+ * @param {{ exceto?: string[], data?: Record<string, Date> }} [opcoes]
+ */
+const ondeDiarioComLeitura = (clienteId, bemId, medidorTipo, campo, { exceto = [], data } = {}) => ({
+  cliente_id: clienteId,
+  bem_id: bemId,
+  [campo]: { not: null },
+  maquinaServico: { is: { bem: { is: { medidor_tipo: medidorTipo } } } },
+  ...(data ? { data } : {}),
+  ...(exceto.length ? { id: { notIn: exceto } } : {}),
+});
+
+/**
+ * D-PROD-643 — o maior (`desc`) ou o menor (`asc`) ponto do diário do bem entre as leituras `campos`, no filtro de data.
+ * @param {any} db @param {string} clienteId @param {string} bemId @param {string} medidorTipo
+ * @param {Array<'horimetro_final'|'horimetro_inicial'|'leitura'>} campos @param {'asc'|'desc'} ordem
+ * @param {{ exceto?: string[], data?: Record<string, Date> }} [opcoes]
+ */
+const pontoDoDiarioNaPonta = async (db, clienteId, bemId, medidorTipo, campos, ordem, opcoes = {}) => {
+  if (!db.diarioMaquina) return null;
+  const achados = await Promise.all(
+    campos.map(async (campo) => {
+      const r = await db.diarioMaquina.findFirst({
+        where: ondeDiarioComLeitura(clienteId, bemId, medidorTipo, campo, opcoes),
+        orderBy: [{ [campo]: ordem }, { data: ordem }, { createdAt: ordem }, { id: ordem }],
+        select: SELECAO_DIARIO,
+      });
+      return pontoDoDiario(r, campo);
+    })
+  );
+  return achados.reduce((a, b) => (ordem === 'desc' ? maiorPonto(a, b) : menorPonto(a, b)), null);
+};
+
 /** O maior de dois pontos por (leitura, data); empate → o primeiro. Pura. @param {any} a @param {any} b */
 export const maiorPonto = (a, b) => {
   if (!a) return b ?? null;
@@ -137,11 +195,12 @@ const ondeConfirmadosComLeitura = (clienteId, bemId, medidorTipo, excetoId) => (
  * `excetoId` tira um abastecimento; `excetoLinhas`, linhas de máquina.
  * @param {any} db cliente Prisma ou transação
  * @param {string} clienteId @param {string} bemId @param {string|null} medidorTipo
- * @param {{ excetoId?: string|null, excetoLinhas?: string[] }} [opcoes]
+ * D-PROD-643: e a maior leitura do diário da máquina (`excetoDiario` tira registros).
+ * @param {{ excetoId?: string|null, excetoLinhas?: string[], excetoDiario?: string[] }} [opcoes]
  */
-export const pisoOperacional = async (db, clienteId, bemId, medidorTipo, { excetoId = null, excetoLinhas = [] } = {}) => {
+export const pisoOperacional = async (db, clienteId, bemId, medidorTipo, { excetoId = null, excetoLinhas = [], excetoDiario = [] } = {}) => {
   if (!ehContador(medidorTipo)) return null;
-  const [r, linha] = await Promise.all([
+  const [r, linha, diario] = await Promise.all([
     db.abastecimentoBem.findFirst({
       where: ondeConfirmadosComLeitura(clienteId, bemId, medidorTipo, excetoId),
       orderBy: [{ medidor_leitura: 'desc' }, { data_operacional: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
@@ -152,8 +211,9 @@ export const pisoOperacional = async (db, clienteId, bemId, medidorTipo, { excet
       orderBy: [{ leitura_final: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
       select: SELECAO_LINHA,
     }),
+    pontoDoDiarioNaPonta(db, clienteId, bemId, medidorTipo, ['horimetro_final', 'leitura'], 'desc', { exceto: excetoDiario }),
   ]);
-  return maiorPonto(pontoDoAbastecimento(r), pontoDaLinhaMaquina(linha, 'leitura_final'));
+  return maiorPonto(maiorPonto(pontoDoAbastecimento(r), pontoDaLinhaMaquina(linha, 'leitura_final')), diario);
 };
 
 /**
@@ -161,13 +221,14 @@ export const pisoOperacional = async (db, clienteId, bemId, medidorTipo, { excet
  * (ATIVIDADES-E2): anterior = maior leitura com data <= dia (a FINAL da máquina); posterior = menor leitura com
  * data > dia (a INICIAL da máquina). `excetoLinhas` tira linhas de máquina da conta.
  * @param {any} db @param {string} clienteId @param {string} bemId @param {string} medidorTipo @param {string} dia AAAA-MM-DD
- * @param {{ excetoLinhas?: string[] }} [opcoes]
+ * D-PROD-643: e o diário da máquina (anterior: a final ou a leitura; posterior: a inicial ou a leitura).
+ * @param {{ excetoLinhas?: string[], excetoDiario?: string[] }} [opcoes]
  * @returns {Promise<{ anterior: any, posterior: any }>}
  */
-export const pontosVizinhos = async (db, clienteId, bemId, medidorTipo, dia, { excetoLinhas = [] } = {}) => {
+export const pontosVizinhos = async (db, clienteId, bemId, medidorTipo, dia, { excetoLinhas = [], excetoDiario = [] } = {}) => {
   if (!ehContador(medidorTipo)) return { anterior: null, posterior: null };
   const base = ondeConfirmadosComLeitura(clienteId, bemId, medidorTipo, null);
-  const [anterior, posterior, linhaAntes, linhaDepois] = await Promise.all([
+  const [anterior, posterior, linhaAntes, linhaDepois, diarioAntes, diarioDepois] = await Promise.all([
     db.abastecimentoBem.findFirst({
       where: { ...base, data_operacional: { lte: comoData(dia) } },
       orderBy: [{ medidor_leitura: 'desc' }, { data_operacional: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
@@ -188,10 +249,12 @@ export const pontosVizinhos = async (db, clienteId, bemId, medidorTipo, dia, { e
       orderBy: [{ leitura_inicial: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
       select: SELECAO_LINHA,
     }),
+    pontoDoDiarioNaPonta(db, clienteId, bemId, medidorTipo, ['horimetro_final', 'leitura'], 'desc', { exceto: excetoDiario, data: { lte: comoData(dia) } }),
+    pontoDoDiarioNaPonta(db, clienteId, bemId, medidorTipo, ['horimetro_inicial', 'horimetro_final', 'leitura'], 'asc', { exceto: excetoDiario, data: { gt: comoData(dia) } }),
   ]);
   return {
-    anterior: maiorPonto(pontoDoAbastecimento(anterior), pontoDaLinhaMaquina(linhaAntes, 'leitura_final')),
-    posterior: menorPonto(pontoDoAbastecimento(posterior), pontoDaLinhaMaquina(linhaDepois, 'leitura_inicial')),
+    anterior: maiorPonto(maiorPonto(pontoDoAbastecimento(anterior), pontoDaLinhaMaquina(linhaAntes, 'leitura_final')), diarioAntes),
+    posterior: menorPonto(menorPonto(pontoDoAbastecimento(posterior), pontoDaLinhaMaquina(linhaDepois, 'leitura_inicial')), diarioDepois),
   };
 };
 
@@ -218,6 +281,7 @@ export const pontosIguais = (a, b) => {
     a.data === b.data &&
     a.origem === b.origem &&
     (a.abastecimento_id ?? null) === (b.abastecimento_id ?? null) &&
-    (a.linha_maquina_id ?? null) === (b.linha_maquina_id ?? null)
+    (a.linha_maquina_id ?? null) === (b.linha_maquina_id ?? null) &&
+    (a.diario_id ?? null) === (b.diario_id ?? null)
   );
 };

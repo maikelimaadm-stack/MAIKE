@@ -1,7 +1,7 @@
 import React from "react";
 import { textoDeLinha } from "@/components/cadastro/base1/B1Linhas";
 import { ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
-import { numeroBr } from "@/components/lancar-atividade/regrasDaTela";
+import { diaBr, numeroBr } from "@/components/lancar-atividade/regrasDaTela";
 import BotaoAdicionarMaquina from "./BotaoAdicionarMaquina";
 import { TextoVazio } from "./pecas";
 import { areaFeita, deslocamentoAberto, nomesDaMaquina, tipoDoRegistro, usoDoDia } from "./regrasDoServico";
@@ -19,13 +19,16 @@ const Seta = ICONE_DO_CONTROLE.seguinte.web;
  * - `op`: as opções do serviço. `podeLancar`: mostra o botão de adicionar.
  * - `onAbrir(maquinaDoServico)`; `onAdicionar()`.
  *
+ * - D-PROD-643: `titulo` (padrão "Máquinas no serviço"); "Saíram do serviço" mostra as que saíram (só leitura, com a
+ *   data da saída), sem o botão de adicionar.
+ *
  * @param {{ itens: any[], diario: any[], op: import("./regrasDoServico").OpcoesDoServico, podeLancar: boolean,
- *   onAbrir: (maquina: any) => void, onAdicionar: () => void }} props
+ *   onAbrir: (maquina: any) => void, onAdicionar: () => void, titulo?: string }} props
  */
-export default function MaquinasEmAndamento({ itens, diario, op, podeLancar, onAbrir, onAdicionar }) {
+export default function MaquinasEmAndamento({ itens, diario, op, podeLancar, onAbrir, onAdicionar, titulo = "Máquinas no serviço" }) {
   return (
     <>
-      <div className="mk-atp__titulo">Máquinas no serviço</div>
+      <div className="mk-atp__titulo">{titulo}</div>
       {itens.length ? (
         <div className="mk-atp__lista" data-testid="atividade-andamento-maquinas">
           {itens.map((m) => {
@@ -40,7 +43,8 @@ export default function MaquinasEmAndamento({ itens, diario, op, podeLancar, onA
                 <span className="mk-atp__linha-txt">
                   <strong>{textoDeLinha(`${maq}${imp ? ` + ${imp}` : ""}`)}</strong>
                   <small>
-                    {aberto ? `Em deslocamento desde ${aberto.hora_inicio} · ` : ""}
+                    {aberto ? `Em deslocamento${aberto.hora_inicio ? ` desde ${aberto.hora_inicio}` : ""} · ` : ""}
+                    {m.ativo === false && m.saiu_em ? `Saiu em ${diaBr(String(m.saiu_em).slice(0, 10))} · ` : ""}
                     {textoDeLinha(String(m.operador_nome || "—").toUpperCase())}
                     {horas ? ` · ${numeroBr(horas)} h` : ""}
                     {" · "}

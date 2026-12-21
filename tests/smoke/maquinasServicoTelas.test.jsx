@@ -160,6 +160,35 @@ describe("máquinas do serviço — telas", () => {
     expect(onGravar.mock.calls[0][0].horaFim).toMatch(/^\d{2}:\d{2}$/);
   });
 
+  it("Deslocamento da máquina com odômetro: pede a leitura em km na saída e fecha pela leitura da chegada (D-PROD-643)", () => {
+    const cadastro = { id: "m1", medidor_tipo: "ODOMETRO" };
+    const abrir = vi.fn();
+    comCliente(<TelaDeslocamento item={ITEM} aberto={null} op={OP} cadastro={cadastro} sub="" hoje={HOJE} enviando={false} erro={null} onGravar={abrir} onVoltar={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Abrir" }));
+    expect(abrir).not.toHaveBeenCalled();
+    expect(screen.getByText("Informe a leitura do odômetro.")).toBeTruthy();
+    cleanup();
+
+    const fechar = vi.fn();
+    const aberto = { id: "dl2", tipo: "deslocamento", data: HOJE, hora_inicio: null, hora_fim: null, horimetro_inicial: "1000", horimetro_final: null };
+    comCliente(<TelaDeslocamento item={ITEM} aberto={aberto} op={OP} cadastro={cadastro} sub="" hoje={HOJE} enviando={false} erro={null} onGravar={fechar} onVoltar={() => {}} />);
+    const campo = screen.getByLabelText(/Odômetro na chegada \(km\)/);
+    fireEvent.change(campo, { target: { value: "990" } });
+    fireEvent.click(screen.getByRole("button", { name: "Fechar" }));
+    expect(fechar).not.toHaveBeenCalled();
+    expect(screen.getByText("A leitura da chegada não pode ser menor que a da saída.")).toBeTruthy();
+    fireEvent.change(campo, { target: { value: "1050" } });
+    fireEvent.click(screen.getByRole("button", { name: "Fechar" }));
+    expect(fechar).toHaveBeenCalledWith(expect.objectContaining({ fechar: true, id: "dl2", leituraFim: "1050" }));
+  });
+
+  it("Saíram do serviço: a máquina que saiu continua na lista, com a data da saída (D-PROD-643)", () => {
+    comCliente(<MaquinasEmAndamento titulo="Saíram do serviço" itens={[{ ...ITEM, ativo: false, saiu_em: `${HOJE}T10:00:00.000Z` }]} diario={[]} op={OP} podeLancar={false} onAbrir={() => {}} onAdicionar={() => {}} />);
+    expect(screen.getByText("Saíram do serviço")).toBeTruthy();
+    expect(screen.getByTestId("atividade-maquina-do-servico").textContent).toContain("Saiu em");
+    expect(screen.queryByText("Adicionar outra máquina")).toBeNull();
+  });
+
   it("Máquinas no serviço: a linha de cada máquina, o deslocamento aberto e o botão de adicionar", () => {
     const onAbrir = vi.fn();
     const onAdicionar = vi.fn();
