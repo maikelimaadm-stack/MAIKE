@@ -16120,4 +16120,15 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit.
 - **Testes:** smoke `contratosAparenciaD651` (novo, 6); `temaDesignSystemD462` sem mudança.
 
-<!-- Próxima decisão: D-PROD-652 -->
+## D-PROD-652 — Administração na central de configurações e fuso só para o administrador (Sistema, etapa 5)
+
+**Data:** 2026-12-21 · **Tipo:** configuração (cliente), sem migração e sem CSS · **Base:** D-PROD-122, D-PROD-650, D-PROD-71
+
+- **Contexto:** a administração ficava só no módulo Administração do menu; na tela Empresa, quem não é administrador via o botão de salvar o fuso e recebia 403. Relatório: [`MAIKE-SISTEMA-05-ADMINISTRACAO-D652-REPORT.md`](./MAIKE-SISTEMA-05-ADMINISTRACAO-D652-REPORT.md).
+- **Decisão:** (1) a tela Configurações ganha a categoria **Administração** (só administrador), com Usuários e Permissões, ao lado da Fazenda (Configurações Gerais, cadastro e fuso); o módulo Administração do menu continua igual; (2) na tela Empresa, o botão de salvar o fuso só funciona para o administrador (os demais o veem desligado), seguindo a mesma regra do servidor.
+- **Fora:** promover ou rebaixar administrador pela tela (reabre a D-PROD-71, decisão do proprietário) e restringir usuário por empresa (mexe em todas as rotas).
+- **R16:** nenhuma peça nova; sem build do iOS.
+- **Reversão:** reverter o commit.
+- **Testes:** `configuracoesD650` (2 novos).
+
+<!-- Próxima decisão: D-PROD-653 -->
