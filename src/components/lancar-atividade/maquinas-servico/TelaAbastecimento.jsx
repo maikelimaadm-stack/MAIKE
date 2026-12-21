@@ -3,7 +3,7 @@ import CascaDetalhe from "@/components/mapa/detalhes-lote/CascaDetalhe";
 import { CardData, Cartao, Nota } from "@/components/lotes/LancLotePadrao";
 import CampoEscolha from "@/components/lancar-atividade/CampoEscolha";
 import { CampoNumero } from "@/components/lancar-atividade/TelasDosItens";
-import { depositosDoProduto } from "@/lib/depositosDoProduto";
+import { depositoInicialDoProduto, depositosDoProduto } from "@/lib/depositosDoProduto";
 import { rodapeDeGravar } from "./pecas";
 import { COMBUSTIVEL, numeroDe, TEXTO_SEM_FUNCIONARIO } from "./regrasDoServico";
 
@@ -31,7 +31,8 @@ export default function TelaAbastecimento({ item, op, produtos, depositos, sub, 
     operador_id: String(item.operador_id || ""),
     operador_nome: String(item.operador_nome || ""),
     produto_id: primeiro ? String(primeiro.id) : "",
-    local_estoque_id: primeiro?.locais_estoque_ids?.[0] ? String(primeiro.locais_estoque_ids[0]) : "",
+    // Só vem escolhido quando o combustível tem registro em um depósito só (D-PROD-531/566), como ao trocar o produto.
+    local_estoque_id: primeiro ? depositoInicialDoProduto(depositos || [], primeiro) : "",
     litros: "",
     leitura: "",
   });

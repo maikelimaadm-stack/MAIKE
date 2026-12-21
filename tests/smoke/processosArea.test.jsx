@@ -96,6 +96,7 @@ import {
 } from "@/apis/tarefas/processoAreaNativePort.js";
 import { ApiError, API_ERROR_CODES, getApiErrorMessage } from "@/apis/_core/ApiError";
 import ProcessosArea from "@/pages/ProcessosArea";
+import { carregarPermissaoEfetiva, getCurrentUser } from "@/services/sessionService";
 
 const NOMES = [
   "DESSECAÇÃO",
@@ -1173,5 +1174,59 @@ describe("D-PROD-531 — a porta: lotes escolhidos e área opcional", () => {
     expect(corpoDaEdicaoDoApontamento({ quantidade: "" })).toEqual({ quantidade: null });
     expect(corpoDaEdicaoDoAvulso({ quantidade: null })).toEqual({ quantidade: null });
     expect(corpoDaEdicaoDoApontamento({ observacao: "x" })).not.toHaveProperty("quantidade");
+  });
+});
+
+describe("Lançar etapa no Planejamento — permissão e lançamento preenchido", () => {
+  const montarCom = (lista) => {
+    servicos.listarProcessosArea.mockResolvedValue(lista);
+    servicos.listarModelosProcesso.mockResolvedValue(MODELOS);
+    servicos.listarAreasDaFazenda.mockResolvedValue(AREAS);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(
+      <QueryClientProvider client={client}>
+        <ProcessosArea />
+      </QueryClientProvider>,
+    );
+  };
+  const abrir = async () => {
+    await waitFor(() => expect(screen.getAllByText("PASTO ABERTO").length).toBeGreaterThan(0));
+    fireEvent.doubleClick(screen.getAllByText("PASTO ABERTO")[0]);
+    await waitFor(() => expect(screen.getByTestId("processo-area-etapa-1-situacao")).toBeTruthy());
+  };
+
+  it("sem a permissão de lançar (novo) na tela, nenhum Lançar aparece, mesmo com a etapa liberada pelo servidor", async () => {
+    getCurrentUser.mockResolvedValue({ login: "operador@exemplo.test", nome: "OPERADOR", administrador_fazenda: false });
+    carregarPermissaoEfetiva.mockResolvedValue(null);
+    try {
+      montarCom([PD]);
+      await abrir();
+      expect(screen.queryByTestId("processo-lancar-proxima")).toBeNull();
+      expect(screen.queryByTestId("processo-etapa-1-lancar")).toBeNull();
+      expect(screen.queryByTestId("processo-etapa-2-lancar")).toBeNull();
+    } finally {
+      getCurrentUser.mockResolvedValue({ login: "dono@exemplo.test", nome: "DONO", administrador_fazenda: true });
+    }
+  });
+
+  it("com permissão, Lançar abre a tela já com a etapa, o pasto e os produtos previstos (dose × ha)", async () => {
+    const comProduto = comLancamentos();
+    comProduto.etapas[1] = {
+      ...comProduto.etapas[1],
+      pede_produto: true,
+      produtos_previstos: [{ id: "pp1", ordem: 1, produto_id: "p1", produto_nome: "UREIA", unidade: "KG", dose_por_ha: 2.5 }],
+    };
+    servicos.lancarApontamento.mockResolvedValue(comProduto);
+    montarCom([comProduto]);
+    await abrir();
+    fireEvent.click(screen.getByTestId("processo-etapa-1-lancar"));
+    await waitFor(() => expect(screen.getByTestId("atividade-lancar")).toBeTruthy());
+    expect(screen.getByTestId("atividade-servico").textContent).toMatch(/CALAGEM/i);
+    // A área abre no que falta (40 ha) e o produto previsto já vem na lista, com a dose × ha (2,5 × 40 = 100).
+    expect(screen.getByTestId("atividade-area")).toHaveProperty("value", "40");
+    const linhas = screen.getAllByTestId("atividade-linha-produto");
+    expect(linhas).toHaveLength(1);
+    expect(linhas[0].textContent).toMatch(/UREIA/);
+    expect(linhas[0].textContent).toMatch(/100/);
   });
 });

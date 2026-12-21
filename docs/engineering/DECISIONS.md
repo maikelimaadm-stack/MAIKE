@@ -16051,4 +16051,13 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o merge da PR (nada foi gravado em produção; as compras confirmadas antes continuam com o custo de 4 casas gravado no lote).
 - **Testes:** `gestaoP3CustoLiquido` (vetores e literais com 8 casas; recusa com 100 sacos de 60.000.000 kg), smoke `gestaoLancamentosRateio`, `gestaoLancamentos`, `lancamentoItemLitros` e `apple567Estoque` (predicado único de invalidação e uso pelas telas).
 
-<!-- Próxima decisão: D-PROD-646 -->
+## D-PROD-646 — Atividades: filtros e resumo da aba Atividades do mapa, depósito do produto na máquina do serviço
+
+**Data:** 2026-12-21 · **Numeração:** a D-PROD-645 é a da PR #752 (custo da compra). · **Tipo:** configuração (só tela), sem visual e sem migração · **Base:** D-PROD-642, D-PROD-531, D-PROD-566, D-PROD-608
+
+- **Mapa Geral, aba Atividades (etapa C3):** filtros de grupo, tipo, operador, máquina, período (7, 30, 90 dias, 12 meses), situação do pasto (em andamento, feita, sem atividade) e dias desde a última. Os filtros do lançamento mudam a cor, o texto, o resumo e a lista; os do pasto escondem pastos (entram no filtro de área). Ficam salvos por aba; o setor continua geral. Rodam sobre o que já veio, sem consulta a cada troca. O resumo de baixo mostra em andamento · feitas · sem atividade.
+- **Depósito só com o produto** também nas telas da máquina do serviço: Insumos não traz mais o primeiro depósito cadastrado; Receita e Abastecimento só marcam sozinhos quando o produto está em um depósito só. Entrada, compra e destino de transferência seguem com todos os depósitos, porque é ali que o registro do produto nasce no depósito.
+- **Lançar etapa no Planejamento:** já existia (D-PROD-565/566); entram testes de permissão e de lançamento preenchido.
+- iPhone: chega com build novo; web e Android sem build. Relatório: `docs/engineering/ATIVIDADES-CONFIG-D646-REPORT.md`.
+
+<!-- Próxima decisão: D-PROD-647 -->
