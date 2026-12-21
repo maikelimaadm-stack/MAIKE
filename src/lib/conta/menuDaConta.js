@@ -1,0 +1,154 @@
+/**
+ * D-PROD-649 — o menu da conta descrito uma vez só (Sistema, etapa 2).
+ *
+ * Antes a folha do celular (`itensDaConta`) e o menu do avatar no computador (`userMenu`) eram escritos à mão, cada
+ * um no seu lugar, e já mostravam coisas diferentes. Agora os dois (e o iPhone, que usa a folha da página) saem deste
+ * descritor: o celular o passa para a `FolhaDeMenu`; o computador o desenha com `MenuDaContaSuspenso`.
+ *
+ * O formato é o da `FolhaDeMenu` (grupos com `filhos`), com três campos a mais que só o computador lê:
+ * `acao` (o ícone, da biblioteca única), `testId` e, no suspenso, `tipo` ("marcar" = vários com ✓; "escolher" = um só).
+ *
+ * @typedef {{ id: string, titulo: string, filhos?: ItemDaConta[], [campo: string]: any }} ItemDaConta
+ */
+
+import { sfDaAcao } from "@/lib/icones/iconesDoSistema";
+
+export const OPCOES_DO_TEMA = Object.freeze([
+  { valor: "sistema", rotulo: "Sistema" },
+  { valor: "claro", rotulo: "Claro" },
+  { valor: "escuro", rotulo: "Escuro" },
+]);
+
+/** As páginas públicas do grupo Ajuda, na ordem. */
+export const PAGINAS_DE_AJUDA = Object.freeze([
+  { id: "privacidade", titulo: "Política de Privacidade", acao: "privacidade" },
+  { id: "termos", titulo: "Termos de Uso", acao: "verRegistro" },
+  { id: "suporte", titulo: "Suporte", acao: "ajuda" },
+]);
+
+/**
+ * @param {{
+ *   nome?: string|null, email?: string|null,
+ *   empresas?: Array<{ id: string, nome?: string, apelido?: string }>,
+ *   empresaSelecionada?: string|null, empresaNome?: string,
+ *   naoEnviados?: number, temaPreferencia?: string,
+ * }} p
+ * @returns {ItemDaConta[]}
+ */
+export function montarMenuDaConta({ nome, email, empresas = [], empresaSelecionada = null, empresaNome = "", naoEnviados = 0, temaPreferencia = "sistema" }) {
+  const listaDeEmpresas = (Array.isArray(empresas) ? empresas : []).filter((e) => e && e.id);
+  const rotuloDoTema = OPCOES_DO_TEMA.find((o) => o.valor === temaPreferencia)?.rotulo;
+  const inicial = (nome || "").charAt(0).toUpperCase() || "U";
+  return [
+    {
+      id: "grupo-perfil",
+      titulo: "",
+      emLinha: true,
+      filhos: [{
+        id: "minha-conta",
+        titulo: nome || "Minha conta",
+        subtitulo: "Minha conta e organização",
+        avatar: inicial,
+        email: email || "",
+        abre: true,
+        acao: "conta",
+        testId: "conta-minha-conta",
+      }],
+    },
+    ...(listaDeEmpresas.length > 0
+      ? [{
+          id: "grupo-empresa",
+          titulo: "",
+          emLinha: true,
+          filhos: [{
+            id: "empresa",
+            titulo: "Trocar empresa",
+            simbolo: sfDaAcao("trocarEmpresa"),
+            acao: "trocarEmpresa",
+            testId: "conta-trocar-empresa",
+            valor: empresaNome,
+            suspenso: {
+              titulo: "Trocar empresa",
+              tipo: "marcar",
+              testId: "submenu-empresas",
+              opcoes: listaDeEmpresas.map((empresa) => ({ id: `empresa:${empresa.id}`, rotulo: empresa.apelido || empresa.nome || "" })),
+              marcado: empresaSelecionada ? `empresa:${empresaSelecionada}` : null,
+            },
+          }],
+        }]
+      : []),
+    {
+      id: "grupo-sistema",
+      titulo: "Sistema",
+      emLinha: true,
+      filhos: [
+        {
+          id: "sincronizacao",
+          titulo: "Sincronização",
+          simbolo: sfDaAcao("sincronizar"),
+          acao: "sincronizar",
+          testId: "conta-sincronizacao",
+          valor: naoEnviados > 0 ? `${naoEnviados} aguardando envio` : undefined,
+          abre: true,
+        },
+        {
+          id: "tema",
+          titulo: "Tema",
+          simbolo: sfDaAcao("tema"),
+          acao: "tema",
+          testId: "conta-tema",
+          valor: rotuloDoTema,
+          suspenso: {
+            titulo: "Tema",
+            tipo: "escolher",
+            testId: "seletor-tema",
+            opcoes: OPCOES_DO_TEMA.map((o) => ({ id: `tema:${o.valor}`, rotulo: o.rotulo })),
+            marcado: `tema:${temaPreferencia}`,
+          },
+        },
+      ],
+    },
+    {
+      id: "grupo-ajuda",
+      titulo: "Ajuda",
+      emLinha: true,
+      testId: "conta-ajuda",
+      // D-PROD-537: abrem a página pública no navegador interno do sistema, por cima da folha, que fica aberta.
+      filhos: PAGINAS_DE_AJUDA.map((p) => ({
+        id: `legal:${p.id}`,
+        titulo: p.titulo,
+        simbolo: sfDaAcao(/** @type {any} */ (p.acao)),
+        acao: p.acao,
+        testId: `ajuda-${p.id}`,
+        abre: true,
+        ficaAberta: true,
+      })),
+    },
+    { id: "grupo-sair", titulo: "", emLinha: true, filhos: [{ id: "sair", titulo: "Sair", destrutivo: true, centro: true, acao: "sair" }] },
+  ];
+}
+
+/**
+ * O que fazer com a escolha, pelo id (o mesmo no celular, no iPhone e no computador).
+ * @param {string} id
+ * @returns {{ tipo: "minha-conta"|"sincronizacao"|"sair"|"tema"|"empresa"|"pagina"|"nada", valor?: string }}
+ */
+export function acaoDaEscolha(id) {
+  if (id === "minha-conta" || id === "sincronizacao" || id === "sair") return { tipo: id };
+  if (id.startsWith("tema:")) return { tipo: "tema", valor: id.slice(5) };
+  if (id.startsWith("empresa:")) return { tipo: "empresa", valor: id.slice(8) };
+  if (id.startsWith("legal:")) return { tipo: "pagina", valor: id.slice(6) };
+  return { tipo: "nada" };
+}
+
+/**
+ * O texto da versão no rodapé: "Versão 1.0.10 · abc1234" no app, "Versão abc1234" no site. Sem nada: `null`.
+ * @param {{ apk?: string|null, pacote?: string|null } | null | undefined} versao
+ * @returns {string|null}
+ */
+export function rotuloDaVersao(versao) {
+  if (!versao || (!versao.apk && !versao.pacote)) return null;
+  // No site não há versão de aplicativo: só o pacote publicado (o commit).
+  if (!versao.apk) return `Versão ${String(versao.pacote).slice(0, 7)}`;
+  return `Versão ${versao.apk}${versao.pacote ? ` · ${String(versao.pacote).slice(0, 7)}` : ""}`;
+}

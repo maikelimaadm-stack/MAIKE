@@ -14,27 +14,12 @@ import {
   persistirEmpresaSelecionada as gravarEmpresaSelecionada,
 } from "@/hooks/useEmpresaSelecionadaId";
 import {
-  LogOut, CloudDownload, ChevronDown, ChevronLeft, Search, X,
-  Building2, Check, Loader2,
-  CircleHelp, FileText, Hand, LifeBuoy, SunMoon, UserRound } from
+  ChevronDown, ChevronLeft, Search, X,
+  Building2, Check, Loader2 } from
 "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { contadorDeCopiasDoAparelho } from "@/lib/offline/copiasDoAparelho";
 
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-  DropdownMenuTrigger } from
-"@/components/ui/dropdown-menu";
 import { useTema } from "@/lib/tema";
 import { abasParaOSistema } from "@/lib/nativo/abasNativasIos";
 import { useAbasNativasIos } from "@/lib/nativo/useAbasNativasIos";
@@ -75,6 +60,8 @@ import { useFilaDeEnvio } from "@/hooks/useFilaDeEnvio";
 import { avisoDeSairComPendencias, pendentesAoSair } from "@/services/sairComPendencias";
 import { confirmar } from "@/lib/maikeConfirmar";
 import { notifyInfo } from "@/lib/maikeNotify";
+import { acaoDaEscolha, montarMenuDaConta, rotuloDaVersao } from "@/lib/conta/menuDaConta";
+import MenuDaContaSuspenso from "@/components/navigation/MenuDaContaSuspenso";
 import { esquecerLeiturasDaEmpresa, planoDaTrocaDeEmpresa, avisoDeTrocaEmOutraAba } from "@/lib/empresa/trocarEmpresa";
 import ErroDaTela from "@/components/common/ErroDaTela";
 
@@ -112,23 +99,6 @@ export function abasVisiveis(abas, temAcesso) {
   return abas.filter((aba) => !aba.url || aba.id === "inicio" || temAcesso(aba.url));
 }
 
-/** D-PROD-294: item do menu tipado (o DropdownMenuItem do ui não declara props). */
-/** @type {React.ComponentType<any>} */ const ItemDoMenu = DropdownMenuItem;
-/** D-PROD-462: grupo e opção do seletor de tema, tipados como o ItemDoMenu. */
-/** @type {React.ComponentType<any>} */ const GrupoTema = DropdownMenuRadioGroup;
-/** @type {React.ComponentType<any>} */ const OpcaoTema = DropdownMenuRadioItem;
-/** @type {React.ComponentType<any>} */ const RotuloTema = DropdownMenuLabel;
-/** D-PROD-564: os submenus do menu do usuário (Trocar empresa, Tema, Ajuda), tipados como o ItemDoMenu. */
-/** @type {React.ComponentType<any>} */ const Submenu = DropdownMenuSub;
-/** @type {React.ComponentType<any>} */ const AbreSubmenu = DropdownMenuSubTrigger;
-/** @type {React.ComponentType<any>} */ const ConteudoSubmenu = DropdownMenuSubContent;
-/** @type {React.ComponentType<any>} */ const OpcaoMarcada = DropdownMenuCheckboxItem;
-/** @type {React.ComponentType<any>} */ const ConteudoDoMenu = DropdownMenuContent;
-/** Opções do tema no menu do usuário (mesmo menu no celular e no computador). */
-const OPCOES_TEMA = [
-{ valor: "sistema", rotulo: "Sistema" },
-{ valor: "claro", rotulo: "Claro" },
-{ valor: "escuro", rotulo: "Escuro" }];
 /**
  * D-PROD-548: o app não tem tela anterior (link aberto direto, inclusive com o endereço corrigido por um
  * redirecionamento `replace`). No navegador o roteador guarda a posição no histórico em `history.state.idx`;
@@ -738,94 +708,33 @@ function LayoutShell({ children, currentPageName }) {
   // do sistema só mostra os botões: o toque neles volta para os botões da página.
   const celular = useCelular();
   const [contaAberta, setContaAberta] = useState(false);
-  const rotuloDoTema = OPCOES_TEMA.find((o) => o.valor === tema.preferencia)?.rotulo;
-  // D-PROD-529 (modelo A): o perfil no alto, num cartão só dele, leva à Minha conta; a empresa; "Sistema" e "Ajuda"
-  // em grupos com os ícones de uma cor só; o Sair no meio do último cartão; e a versão embaixo. Excluir a conta fica
-  // dentro da Minha conta.
-  // D-PROD-564: "Trocar empresa" e "Tema" abrem um menu suspenso preso à linha, com o ✓ na escolha atual (no app do
-  // iPhone, o pop-up do sistema), sem trocar de folha. As Configurações Gerais ficam só no módulo Administração.
-  const itensDaConta = [
-    {
-      id: "grupo-perfil",
-      titulo: "",
-      emLinha: true,
-      filhos: [{
-        id: "minha-conta",
-        titulo: user?.full_name || "Minha conta",
-        subtitulo: "Minha conta e organização",
-        avatar: user?.full_name?.charAt(0).toUpperCase() || "U",
-        abre: true,
-      }],
-    },
-    ...(empresas.length > 0
-      ? [{
-          id: "grupo-empresa",
-          titulo: "",
-          emLinha: true,
-          filhos: [{
-            id: "empresa",
-            titulo: "Trocar empresa",
-            simbolo: sfDaAcao("trocarEmpresa"),
-            valor: empresaNome,
-            suspenso: {
-              titulo: "Trocar empresa",
-              opcoes: empresas.map((empresa) => ({ id: `empresa:${empresa.id}`, rotulo: empresa.apelido || empresa.nome || "" })),
-              marcado: empresaSelecionada ? `empresa:${empresaSelecionada}` : null,
-            },
-          }],
-        }]
-      : []),
-    {
-      id: "grupo-sistema",
-      titulo: "Sistema",
-      emLinha: true,
-      filhos: [
-        {
-          id: "sincronizacao",
-          titulo: "Sincronização",
-          simbolo: sfDaAcao("sincronizar"),
-          valor: naoEnviados > 0 ? `${naoEnviados} aguardando envio` : undefined,
-          abre: true,
-        },
-        {
-          id: "tema",
-          titulo: "Tema",
-          simbolo: sfDaAcao("tema"),
-          valor: rotuloDoTema,
-          suspenso: {
-            titulo: "Tema",
-            opcoes: OPCOES_TEMA.map((o) => ({ id: `tema:${o.valor}`, rotulo: o.rotulo })),
-            marcado: `tema:${tema.preferencia}`,
-          },
-        },
-      ],
-    },
-    {
-      id: "grupo-ajuda",
-      titulo: "Ajuda",
-      emLinha: true,
-      filhos: [
-        // D-PROD-537: abrem a página pública no navegador interno do sistema, por cima da folha, que fica aberta.
-        { id: "legal:privacidade", titulo: "Política de Privacidade", simbolo: sfDaAcao("privacidade"), abre: true, ficaAberta: true },
-        { id: "legal:termos", titulo: "Termos de Uso", simbolo: sfDaAcao("verRegistro"), abre: true, ficaAberta: true },
-        { id: "legal:suporte", titulo: "Suporte", simbolo: sfDaAcao("ajuda"), abre: true, ficaAberta: true },
-      ],
-    },
-    { id: "grupo-sair", titulo: "", emLinha: true, filhos: [{ id: "sair", titulo: "Sair", destrutivo: true, centro: true }] },
-  ];
+  // D-PROD-649: a folha do celular, a do iPhone e o menu do avatar no computador saem do MESMO descritor
+  // (`montarMenuDaConta`): perfil → empresa → Sistema (sincronização, tema) → Ajuda → Sair, e a versão embaixo
+  // (D-PROD-529/564). Excluir a conta fica dentro da Minha conta; as Configurações Gerais, no módulo Administração.
+  const itensDaConta = montarMenuDaConta({
+    nome: user?.full_name,
+    email: user?.email,
+    empresas,
+    empresaSelecionada,
+    empresaNome,
+    naoEnviados,
+    temaPreferencia: tema.preferencia,
+  });
   /** @param {string} id */
   const escolherNaConta = (id) => {
-    if (id === "minha-conta") navigate(createPageUrl("MinhaConta"));
-    else if (id === "sincronizacao") abrirDadosOffline();
-    else if (id === "sair") void handleLogout();
-    else if (id.startsWith("tema:")) tema.trocar(id.slice(5));
-    else if (id.startsWith("empresa:")) {
-      const escolhida = empresas.find((empresa) => String(empresa.id) === id.slice(8));
+    const escolha = acaoDaEscolha(id);
+    if (escolha.tipo === "minha-conta") navigate(createPageUrl("MinhaConta"));
+    else if (escolha.tipo === "sincronizacao") abrirDadosOffline();
+    else if (escolha.tipo === "sair") void handleLogout();
+    else if (escolha.tipo === "tema" && escolha.valor) tema.trocar(escolha.valor);
+    else if (escolha.tipo === "empresa") {
+      const escolhida = empresas.find((empresa) => String(empresa.id) === escolha.valor);
       if (escolhida) handleEmpresaChange(escolhida.id);
     }
     // páginas legais públicas (privacidade, termos, suporte): página web, não tela do app (D-PROD-537)
-    else if (id.startsWith("legal:")) void abrirPaginaPublica(id.slice(6));
+    else if (escolha.tipo === "pagina" && escolha.valor) void abrirPaginaPublica(escolha.valor);
   };
+  const textoDaVersao = rotuloDaVersao(versaoApp);
   // D-PROD-521: o usuário abre a folha da página em todo celular (no iPhone também, no lugar do pop-up do sistema da
   // D-PROD-506), no modelo único: título à esquerda, "Concluído" à direita, pesquisa e grupos em cartões.
   // D-PROD-521: a lupa e o ⚡ saem do cabeçalho do celular; ficam na linha das ferramentas da lista, ao lado do filtro.
@@ -889,96 +798,13 @@ function LayoutShell({ children, currentPageName }) {
   // a troca de empresa (submenu com ✓ na atual), a sincronização, o tema e a ajuda (submenus), o Sair e a versão —
   // os mesmos itens da folha do celular (R14). As Configurações Gerais ficam no módulo Administração.
   const userMenu =
-  <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button type="button" className="mk-avatar-conta" aria-label="Conta" title={user?.full_name || "Conta"} data-testid="menu-do-usuario">
-          <span aria-hidden="true">{inicialDoUsuario}</span>
-        </button>
-      </DropdownMenuTrigger>
-      <ConteudoDoMenu align="end" className="w-60" data-testid="menu-do-usuario-conteudo">
-        <DropdownMenuLabel className="text-xs">
-          <div className="flex items-center gap-2">
-            <span className="mk-avatar-conta mk-avatar-conta--grande" aria-hidden="true"><span>{inicialDoUsuario}</span></span>
-            <span className="min-w-0">
-              <span className="block truncate font-semibold">{user?.full_name}</span>
-              <span className="block truncate text-slate-500 font-normal">{user?.email}</span>
-            </span>
-          </div>
-        </DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        <ItemDoMenu onClick={() => navigate(createPageUrl("MinhaConta"))} className="text-xs" data-testid="conta-minha-conta">
-          <UserRound className="w-3 h-3 mr-2" />
-          Minha conta
-        </ItemDoMenu>
-        {empresas.length > 0 ?
-        <Submenu>
-            <AbreSubmenu className="text-xs" data-testid="conta-trocar-empresa">
-              <Building2 className="w-3 h-3 mr-2" />
-              <span className="min-w-0 flex-1 truncate">Trocar empresa</span>
-            </AbreSubmenu>
-            <ConteudoSubmenu className="w-56" data-testid="submenu-empresas">
-              {empresas.map((empresa) =>
-            <OpcaoMarcada
-              key={empresa.id}
-              checked={empresa.id === empresaSelecionada}
-              onSelect={() => handleEmpresaChange(empresa.id)}
-              className="text-xs"
-              data-testid={`empresa-${empresa.id}`}>
-                  {empresa.apelido || empresa.nome}
-                </OpcaoMarcada>
-            )}
-            </ConteudoSubmenu>
-          </Submenu> :
-        null}
-        <ItemDoMenu onClick={abrirDadosOffline} className="text-xs" data-testid="conta-sincronizacao">
-          <CloudDownload className="w-3 h-3 mr-2" />
-          Sincronização
-          {naoEnviados > 0 &&
-          <span className={`ml-auto rounded-full px-1.5 text-[10px] font-semibold ${filaEnvio.atencao > 0 ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-600"}`} title="Aguardando envio">
-              {naoEnviados}
-            </span>
-          }
-        </ItemDoMenu>
-        <Submenu>
-          <AbreSubmenu className="text-xs" data-testid="conta-tema">
-            <SunMoon className="w-3 h-3 mr-2" />
-            <span className="min-w-0 flex-1">Tema</span>
-            <span className="text-[11px] text-slate-500">{rotuloDoTema}</span>
-          </AbreSubmenu>
-          <ConteudoSubmenu className="w-40">
-            <GrupoTema value={tema.preferencia} onValueChange={tema.trocar} data-testid="seletor-tema">
-              {OPCOES_TEMA.map((o) =>
-              <OpcaoTema key={o.valor} value={o.valor} className="text-xs" data-testid={`tema-${o.valor}`}>
-                  {o.rotulo}
-                </OpcaoTema>
-              )}
-            </GrupoTema>
-          </ConteudoSubmenu>
-        </Submenu>
-        <Submenu>
-          <AbreSubmenu className="text-xs" data-testid="conta-ajuda">
-            <LifeBuoy className="w-3 h-3 mr-2" />
-            <span className="min-w-0 flex-1">Ajuda</span>
-          </AbreSubmenu>
-          <ConteudoSubmenu className="w-56">
-            {/* D-PROD-537: a página pública abre numa aba nova (no app, no navegador interno do sistema). */}
-            <ItemDoMenu className="text-xs" data-testid="ajuda-privacidade" onSelect={() => { void abrirPaginaPublica("privacidade"); }}><Hand className="w-3 h-3 mr-2" />Política de Privacidade</ItemDoMenu>
-            <ItemDoMenu className="text-xs" data-testid="ajuda-termos" onSelect={() => { void abrirPaginaPublica("termos"); }}><FileText className="w-3 h-3 mr-2" />Termos de Uso</ItemDoMenu>
-            <ItemDoMenu className="text-xs" data-testid="ajuda-suporte" onSelect={() => { void abrirPaginaPublica("suporte"); }}><CircleHelp className="w-3 h-3 mr-2" />Suporte</ItemDoMenu>
-          </ConteudoSubmenu>
-        </Submenu>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={() => { void handleLogout(); }} className="text-xs text-red-600">
-          <LogOut className="w-3 h-3 mr-2" />
-          Sair
-        </DropdownMenuItem>
-        {versaoApp ?
-        <div className="px-2 pb-1 pt-1.5 text-[10px] text-slate-400" data-testid="versao-do-app">
-            Versão {versaoApp.apk || "-"}{versaoApp.pacote ? ` · ${String(versaoApp.pacote).slice(0, 7)}` : ""}
-          </div> :
-        null}
-      </ConteudoDoMenu>
-    </DropdownMenu>;
+  <MenuDaContaSuspenso
+    grupos={itensDaConta}
+    aoEscolher={escolherNaConta}
+    inicial={inicialDoUsuario}
+    tituloDoBotao={user?.full_name || "Conta"}
+    versao={textoDaVersao}
+    alerta={filaEnvio.atencao > 0} />;
 
   return (
     <div className={`mk-shell-raiz h-[calc(100*var(--mk-dvh,1dvh))] overflow-hidden bg-[var(--ds-bg)] safe-area-top flex flex-col`} translate="no" style={{ "--app-content-offset": appContentOffset }}>
@@ -1208,9 +1034,9 @@ function LayoutShell({ children, currentPageName }) {
         aoEscolher={escolherNaConta}
         pesquisa="Pesquisar na conta"
         testId="folha-da-conta"
-        rodape={versaoApp ?
+        rodape={textoDaVersao ?
         <div className="mk-fm__nota" data-testid="versao-do-app-celular">
-            Versão {versaoApp.apk || "-"}{versaoApp.pacote ? ` · ${String(versaoApp.pacote).slice(0, 7)}` : ""}
+            {textoDaVersao}
           </div> :
         null}
       />
@@ -1305,4 +1131,3 @@ function LayoutShell({ children, currentPageName }) {
 
 }
 
-export const getEmpresaSelecionada = () => lerEmpresaSelecionadaIdArmazenada(null);

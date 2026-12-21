@@ -94,11 +94,15 @@ export const aplicarVersaoBaixada = async () => {
 
 /**
  * Versão do app para mostrar (menu): a do APK (`versionName`) e a do pacote
- * carregado (commit). Fora do app nativo: `null`.
+ * carregado (commit). No site, só o pacote publicado (D-PROD-649); sem ele, `null`.
  * @returns {Promise<{ apk: string|null, pacote: string|null }|null>}
  */
 export const versaoDoApp = async () => {
-  if (!isAppNativo()) return null;
+  // D-PROD-649: no site, a versão publicada (o commit), para o suporte saber qual versão a pessoa usa.
+  if (!isAppNativo()) {
+    const pacote = await lerVersaoPublicada();
+    return pacote ? { apk: null, pacote } : null;
+  }
   let apk = null;
   try {
     apk = (await App.getInfo())?.version ?? null;
