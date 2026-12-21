@@ -170,11 +170,17 @@ describe("N3: navegação", () => {
   it("menu lateral (D-PROD-564): a tela aberta na seleção do sistema, neutra, com o ícone no verde de texto", () => {
     const lateral = ler("src/styles/mk-menu-lateral.css");
     const ativa = bloco(lateral, ['.mk-ml__tela[data-active="true"]', '.mk-ml__item[data-active="true"]']);
-    // D-PROD-641: faixa verde suave com o traço verde à esquerda
-    expect(ativa).toContain("background: color-mix(in srgb, var(--ds-acento) 12%, var(--ds-superficie))");
-    expect(ativa).toContain("font-weight: 650");
-    expect(ativa).toContain("color: var(--ds-acento-texto)");
-    expect(bloco(lateral, ['.mk-ml__tela[data-active="true"] > svg'])).toContain("color: var(--ds-acento-texto)");
+    // neutra: fundo cinza, sem a faixa nem o traço verde (D-PROD-641); o verde fica só no ícone
+    expect(ativa).toContain("background: var(--ds-superficie-3)");
+    expect(ativa).toContain("font-weight: 600");
+    expect(ativa).toContain("color: var(--ds-texto)");
+    expect(ativa).not.toContain("acento");
+    expect(semComentario(lateral)).not.toMatch(/data-active="true"\]::before/);
+    expect(bloco(lateral, ['.mk-ml__item[data-active="true"] > svg'])).toContain("color: var(--ds-acento-texto)");
+    // sem cartão: o menu lateral não tem borda, sombra nem fundo próprio
+    const menu = bloco(lateral, [".mk-ml"]);
+    expect(menu).toContain("background: transparent");
+    expect(menu).not.toMatch(/border|box-shadow/);
     expect(semComentario(lateral)).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/);
     expect(navegacao).not.toContain(".mk-topnav-item");
   });

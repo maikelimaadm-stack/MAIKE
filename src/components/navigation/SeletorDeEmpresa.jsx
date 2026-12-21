@@ -1,0 +1,53 @@
+import React from "react";
+import { ChevronsUpDown } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+
+/** O menu suspenso do ui não declara as props (como no `Layout`, D-PROD-294). */
+/** @type {React.ComponentType<any>} */ const Conteudo = DropdownMenuContent;
+/** @type {React.ComponentType<any>} */ const ItemMarcado = DropdownMenuCheckboxItem;
+/** @type {React.ComponentType<any>} */ const Rotulo = DropdownMenuLabel;
+
+/**
+ * A empresa aberta, no topo do computador e do tablet: o nome abre um menu suspenso com o ✓ na atual. Sem lista de
+ * empresas para escolher (ainda carregando ou sem acesso), é só o nome.
+ *
+ * @param {{
+ *   empresas: Array<{ id: string, apelido?: string, nome?: string }>,
+ *   empresaSelecionada: string | null,
+ *   empresaNome: string,
+ *   aoTrocarEmpresa: (id: string) => void,
+ * }} props
+ */
+export default function SeletorDeEmpresa({ empresas, empresaSelecionada, empresaNome, aoTrocarEmpresa }) {
+  if (!empresas.length) return <span className="mk-topo__empresa mk-topo__empresa--fixa">{empresaNome}</span>;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" className="mk-topo__empresa" title="Trocar empresa" aria-label={`Trocar empresa: ${empresaNome}`} data-testid="topo-empresa">
+          <span>{empresaNome}</span>
+          <ChevronsUpDown aria-hidden="true" />
+        </button>
+      </DropdownMenuTrigger>
+      <Conteudo side="bottom" align="start" className="w-64" data-testid="topo-empresas">
+        <Rotulo className="text-xs text-slate-500 font-normal">Trocar empresa</Rotulo>
+        {empresas.map((empresa) => (
+          <ItemMarcado
+            key={empresa.id}
+            checked={empresa.id === empresaSelecionada}
+            onSelect={() => aoTrocarEmpresa(empresa.id)}
+            className="text-xs"
+            data-empresa={empresa.id}
+          >
+            {empresa.apelido || empresa.nome || ""}
+          </ItemMarcado>
+        ))}
+      </Conteudo>
+    </DropdownMenu>
+  );
+}

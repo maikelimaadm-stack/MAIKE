@@ -93,6 +93,6 @@ describe("D-PROD-466 — topo com o botão da sincronização", () => {
     expect(ler("src/Layout.jsx")).toContain('data-testid="botao-da-conta"');
     // A ordem no topo: sincronização antes do avatar (o seletor depende dela).
     const layout = ler("src/Layout.jsx");
-    expect(layout.indexOf("<BotaoSincronizacao />\n          {userMenu}")).toBeGreaterThan(-1);
+    expect(layout.indexOf("<BotaoSincronizacao />\n          {botaoDaConta}")).toBeGreaterThan(-1);
   });
 });

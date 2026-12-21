@@ -1,11 +1,10 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { Building2, ChevronRight, ChevronsUpDown, House, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
+import { ChevronRight, House, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
 import { createPageUrl } from "@/utils";
 import { flattenMenuPages, gruposDeTelas } from "@/lib/menuConfig";
 import {
   DropdownMenu,
-  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
@@ -17,7 +16,6 @@ import { iconeDoModulo } from "@/components/navigation/MobileModulesView";
 /** O menu suspenso do ui não declara as props (como no `Layout`, D-PROD-294). */
 /** @type {React.ComponentType<any>} */ const Conteudo = DropdownMenuContent;
 /** @type {React.ComponentType<any>} */ const Item = DropdownMenuItem;
-/** @type {React.ComponentType<any>} */ const ItemMarcado = DropdownMenuCheckboxItem;
 /** @type {React.ComponentType<any>} */ const Rotulo = DropdownMenuLabel;
 
 /**
@@ -38,11 +36,12 @@ export function telasDoModulo(modulo) {
 }
 
 /**
- * D-PROD-564 — o menu lateral do computador (lg+), no lugar do menu de cima: no alto a empresa (troca por um menu
- * suspenso com o ✓ na atual), "Buscar telas" e "Início"; depois "Módulos", cada módulo um grupo que abre e fecha
- * (ícone, nome e a setinha) com as telas dele, em grupos ("Rotina", "Cadastros") quando o menu os traz. A tela aberta
- * fica marcada com a seleção do sistema e o módulo dela começa aberto. O botão do pé recolhe o menu num trilho só de
- * ícones (o nome de cada um no `title`); recolhido, o módulo abre as telas num menu ao lado.
+ * D-PROD-564 — o menu lateral do computador e do tablet (md+), sem cartão, sobre o fundo da página: no alto "Buscar
+ * telas" e "Início" (a troca de empresa fica logo acima, no topo: `SeletorDeEmpresa`); depois "Módulos", cada módulo um
+ * grupo que abre e fecha (ícone, nome e a setinha) com as telas dele, em grupos ("Rotina", "Cadastros") quando o menu os
+ * traz. A tela aberta fica marcada com a seleção do sistema e o módulo dela começa aberto. No pé, a conta de quem está
+ * usando e o botão que recolhe o menu num trilho só de ícones (o nome de cada um no `title`); recolhido, o módulo abre
+ * as telas num menu ao lado.
  *
  * Mostra exatamente os módulos e as telas que chegam (`menuItems` já filtrado pelas permissões) e todo link passa por
  * `aoClicarMenu` (a trava de alteração não salva e de permissão do `Layout`).
@@ -55,12 +54,9 @@ export function telasDoModulo(modulo) {
  *   urlInicio: string,
  *   recolhido: boolean,
  *   aoRecolher: () => void,
- *   empresas: Array<{ id: string, apelido?: string, nome?: string }>,
- *   empresaSelecionada: string | null,
- *   empresaNome: string,
- *   aoTrocarEmpresa: (id: string) => void,
  *   aoBuscar: () => void,
  *   aoClicarMenu: (event: any, destino: string) => void,
+ *   conta?: React.ReactNode,
  * }} props
  */
 export default function NavegacaoLateral({
@@ -71,12 +67,9 @@ export default function NavegacaoLateral({
   urlInicio,
   recolhido,
   aoRecolher,
-  empresas,
-  empresaSelecionada,
-  empresaNome,
-  aoTrocarEmpresa,
   aoBuscar,
   aoClicarMenu,
+  conta = null,
 }) {
   const [abertos, setAbertos] = React.useState(() => new Set(moduloAtualId ? [moduloAtualId] : []));
   // O módulo da tela aberta (também a aberta por fora do menu) fica aberto.
@@ -93,7 +86,6 @@ export default function NavegacaoLateral({
     });
 
   const modulos = React.useMemo(() => menuItems.map((modulo) => ({ ...modulo, telas: telasDoModulo(modulo) })), [menuItems]);
-  const nomeDe = (/** @type {{ apelido?: string, nome?: string }} */ e) => e.apelido || e.nome || "";
 
   /** @param {{ id: string, title: string, url: string }} tela */
   const linkDaTela = (tela) => {
@@ -117,36 +109,6 @@ export default function NavegacaoLateral({
   return (
     <aside className={`mk-ml hidden md:flex${recolhido ? " mk-ml--recolhido" : ""}`} data-testid="menu-lateral" data-recolhido={recolhido ? "true" : "false"}>
       <div className="mk-ml__topo">
-        {empresas.length > 0 ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button type="button" className="mk-ml__empresa" title={recolhido ? `Empresa: ${empresaNome}` : "Trocar empresa"} aria-label="Trocar empresa" data-testid="menu-lateral-empresa">
-                <span className="mk-ml__empresa-icone" aria-hidden="true">
-                  <Building2 />
-                </span>
-                <span className="mk-ml__empresa-textos">
-                  <span className="mk-ml__empresa-rotulo">Empresa</span>
-                  <span className="mk-ml__empresa-nome">{empresaNome}</span>
-                </span>
-                <ChevronsUpDown className="mk-ml__empresa-seta" aria-hidden="true" />
-              </button>
-            </DropdownMenuTrigger>
-            <Conteudo side={recolhido ? "right" : "bottom"} align="start" className="mk-ml__menu w-60" data-testid="menu-lateral-empresas">
-              <Rotulo className="text-xs text-slate-500 font-normal">Trocar empresa</Rotulo>
-              {empresas.map((empresa) => (
-                <ItemMarcado
-                  key={empresa.id}
-                  checked={empresa.id === empresaSelecionada}
-                  onSelect={() => aoTrocarEmpresa(empresa.id)}
-                  className="text-xs"
-                  data-empresa={empresa.id}
-                >
-                  {nomeDe(empresa)}
-                </ItemMarcado>
-              ))}
-            </Conteudo>
-          </DropdownMenu>
-        ) : null}
         <button type="button" className="mk-ml__item" onClick={aoBuscar} title="Buscar telas" aria-label="Buscar telas" data-testid="menu-lateral-buscar">
           <Search aria-hidden="true" />
           <span>Buscar telas</span>
@@ -251,9 +213,10 @@ export default function NavegacaoLateral({
       </nav>
 
       <div className="mk-ml__pe">
+        {conta}
         <button
           type="button"
-          className="mk-ml__item mk-ml__recolher"
+          className="mk-ml__recolher"
           onClick={aoRecolher}
           title={recolhido ? "Expandir menu lateral" : "Recolher menu lateral"}
           aria-label={recolhido ? "Expandir menu lateral" : "Recolher menu lateral"}
@@ -261,7 +224,6 @@ export default function NavegacaoLateral({
           data-testid="menu-lateral-recolher"
         >
           {recolhido ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
-          <span>Recolher menu</span>
         </button>
       </div>
     </aside>

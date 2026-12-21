@@ -16258,4 +16258,16 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit; a chave `mk-regional` no aparelho fica sem uso.
 - **Testes:** smoke `idiomasD710` e `i18nPermissoesD710` (novos), `configuracoesD650` (1 novo); gates `i18n.test.mjs` (novo). Imagens de referência refeitas na CI: Configurações (categoria nova Idioma e região) e o quadro de ícones (ícone novo `idioma`).
 
+## D-PROD-720 — Início em painel, menu lateral sem cartão e a conta no pé (Visual, tela modelo)
+
+**Data:** 2026-12-21 · **Tipo:** visual, sem migração e sem mudança de dados · **Base:** D-PROD-504, D-PROD-551, D-PROD-558, D-PROD-564, D-PROD-641 (superada na marca da tela aberta), D-PROD-649, D-PROD-654
+
+- **Contexto:** o proprietário pediu a troca do visual começando por uma tela só, sem mexer nos botões dele e sem cara genérica. O menu lateral e o topo eram cartões soltos com sombra, a tela aberta tinha faixa e traço verdes, e o Início mostrava seis cartões do mesmo peso. Relatório: [`MAIKE-VISUAL-INICIO-MENU-D720-REPORT.md`](./MAIKE-VISUAL-INICIO-MENU-D720-REPORT.md).
+- **Decisão:** (1) no tablet e no computador, topo e menu lateral ficam sobre o fundo da página, sem cartão, borda nem sombra; (2) no topo, a empresa (menu suspenso com o ✓, um seletor só) e o nome da tela; a conta desce para o pé do menu lateral, ao lado do recolher; a busca de telas fica só no menu; (3) a tela aberta usa a seleção neutra (`--ds-superficie-3`) e o verde fica no ícone; (4) o conteúdo do Início fica num painel branco com a rolagem dentro (`.mk-painel`); as outras telas entram no painel quando forem redesenhadas; (5) no Início, uma faixa de números (rebanho, ganho médio, estoque e tarefas) e os cartões com o detalhe; o gráfico do rebanho ganha régua em números redondos (`escalaDaSerie`) e o número do dia ao passar o mouse ou tocar; (6) número sem leitura vira traço com o motivo, nunca zero; (7) saem os quadradinhos ao lado das tarefas: pareciam marcáveis e não eram.
+- **Preservado:** botões, ícones, verde, animação do menu, cores da ocupação (as do mapa), tabelas, barra de baixo e topo do celular.
+- **R14/R15:** o mesmo Início no site, no Android e no iPhone; no celular muda só o conteúdo da tela.
+- **R16:** nenhuma peça nativa nova: no iPhone o topo e as abas continuam os do sistema. O Início novo chega ao iPhone no próximo build.
+- **Reversão:** reverter o commit.
+- **Testes:** smoke `inicioD504` (régua e unidade), `inicioSemLeituraD558` (faixa de números), `apple568Rebanho` (toque no gráfico), `menuLateralContaD564`, `contaDoCelularD495`, `designSystemBotoesCamposD462`, `designSystemSelecaoNavegacaoD462`, `mobileV3TabletBugs` e `areaSeguraEmbaixoD466`.
+
 <!-- Próxima decisão: D-PROD-657 -->

@@ -22,6 +22,8 @@ Os dados são de uma fazenda inventada (`tests/visual/servidorSintetico.mjs`), a
    git checkout FETCH_HEAD -- tests/visual/referencias
    ```
 
+   A pasta `diferencas` da mesma branch traz a imagem que saiu e a diferença marcada: comece por ela quando a tela não devia ter mudado.
+
    Depois do merge, apague a branch avulsa. Ela nunca é mergeada.
 
    Diga na PR quais telas mudaram e por quê. Imagem nova sem explicação é o mesmo que não ter teste.
@@ -33,6 +35,7 @@ Os dados são de uma fazenda inventada (`tests/visual/servidorSintetico.mjs`), a
 - Componente novo do design system ganha um quadro no Design Lab e a linha dele em `componentes.spec.mjs`.
 - Tela só entra na lista `TELAS` se for de um tipo que ainda não está lá, com o texto que prova que os dados chegaram.
 - **Troca de visual planejada:** o vermelho é esperado. Termine a mudança, traga as imagens uma vez só e revise tudo junto; não precisa aprovar a cada ajuste.
+- Imagem de algo que abre (menu, janela) espera o movimento acabar (`esperarMovimento`).
 - A folga é de 20 pixels por imagem (1% no mapa). Não aumente para calar um teste que falha às vezes: descubra o que está se mexendo.
 - Continua valendo a R15 e a R16: esta prova é do navegador. O iPhone e o Android de verdade são conferidos no aparelho.
 

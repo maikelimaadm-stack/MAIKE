@@ -6,6 +6,8 @@ import {
   totalDeCabecas,
   gruposEPastos,
   caminhoDaSerie,
+  escalaDaSerie,
+  partesDoValor,
   datasDaSerie,
   ocupacaoDosPastos,
   resumoDoEstoque,
@@ -50,6 +52,31 @@ describe('D-PROD-504 — tela Início', () => {
     const c = caminhoDaSerie([{ data: 'a', total: 10 }, { data: 'b', total: 20 }], { largura: 100, altura: 50 });
     expect(c?.linha.startsWith('M0 ')).toBe(true);
     expect(c?.ultimo.x).toBe(100);
+  });
+
+  it('I2b: a régua tem três marcas redondas que cobrem as leituras', () => {
+    expect(escalaDaSerie([1212, 1252, 1248])).toEqual({ min: 1200, max: 1260, marcas: [1260, 1230, 1200] });
+    expect(escalaDaSerie([0, 0])).toEqual({ min: 0, max: 2, marcas: [2, 1, 0] });
+    expect(escalaDaSerie([])).toBeNull();
+    // sem variação a linha não encosta em nenhuma ponta; uma cabeça a mais não vira um salto
+    const parada = /** @type {any} */ (escalaDaSerie([1248, 1248]));
+    expect(parada.min).toBeLessThan(1248);
+    expect(parada.max).toBeGreaterThan(1248);
+    expect(/** @type {any} */ (escalaDaSerie([1248, 1249])).max - /** @type {any} */ (escalaDaSerie([1248, 1249])).min).toBeGreaterThanOrEqual(24);
+    for (const serie of [[7, 9], [95, 105], [999, 1001], [1, 5000], [88888, 91234]]) {
+      const e = /** @type {any} */ (escalaDaSerie(serie));
+      expect(e.min).toBeLessThanOrEqual(Math.min(...serie));
+      expect(e.max).toBeGreaterThanOrEqual(Math.max(...serie));
+      expect(e.min).toBeGreaterThanOrEqual(0);
+    }
+    const c = /** @type {any} */ (caminhoDaSerie([{ data: 'a', total: 1200 }, { data: 'b', total: 1260 }], { largura: 100, altura: 50, escala: { min: 1200, max: 1260 } }));
+    expect(c.coords).toEqual([{ x: 0, y: 50 }, { x: 100, y: 0 }]);
+  });
+
+  it('I2c: o número grande separa a unidade do valor', () => {
+    expect(partesDoValor(86400)).toEqual({ valor: 'R$ 86,4', unidade: 'mil' });
+    expect(partesDoValor(1200000)).toEqual({ valor: 'R$ 1,2', unidade: 'mi' });
+    expect(partesDoValor(912)).toEqual({ valor: 'R$ 912', unidade: '' });
   });
 
   it('I3: ocupação conta as faixas só da fazenda e lista os 3 mais carregados', () => {
