@@ -276,6 +276,14 @@ export const COLUNAS_EXIGIDAS = Object.freeze([
   // `20261231100000_mak_pops_vigencia`, a lista, a busca e a leitura da base de conhecimento respondem 500. A migration
   // vai à produção ANTES do merge.
   ['DocumentoConhecimento', 'situacao'],
+  // D-PROD-644 (manutenção do bem): sem a migration `20270103100000_manutencao_bem`, o código não responde 500 (pergunta
+  // pela tabela "ManutencaoBem" com `to_regclass`): `/manutencoes-bem`, `/planos-manutencao-bem` e a correção e a exclusão
+  // do diário respondem 422 `manutencao_indisponivel`, e a lista do diário segue como antes.
+  ['ManutencaoBem', 'operation_id'],
+  ['ManutencaoBemItem', 'movimentacao_estorno_id'],
+  ['PlanoManutencaoBem', 'intervalo_medidor'],
+  ['DiarioMaquina', 'excluido_em'],
+  ['DiarioMaquinaProduto', 'movimentacao_estorno_id'],
 ]);
 
 /**

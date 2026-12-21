@@ -31,7 +31,7 @@ const TEXTO_OU_NULO = (max) => Object.freeze({ type: ['string', 'null'], maxLeng
 const DECIMAIS_DO_TOPO = Object.freeze(['horimetro_inicial', 'horimetro_final', 'horas_deslocamento', 'area_feita', 'volume_l', 'litros', 'leitura', 'horas_parada', 'custo']);
 
 /** Decimal só como TEXTO (o número do JSON já chega corrompido pelo float), como no lançamento da atividade. @param {any} request */
-const recusarDecimalNumero = async (request) => {
+export const recusarDecimalNumero = async (request) => {
   const corpo = request.body && typeof request.body === 'object' ? request.body : {};
   for (const campo of DECIMAIS_DO_TOPO) {
     if (corpo[campo] !== undefined && corpo[campo] !== null && typeof corpo[campo] !== 'string') {
@@ -71,7 +71,7 @@ const LISTAR_SCHEMA = {
 };
 
 /** O tipo é conferido no serviço (422 `tipo_invalido`), com a lista dos tipos na frase. */
-const LANCAR_SCHEMA = {
+export const LANCAR_SCHEMA = {
   body: {
     type: 'object',
     required: ['maquina_servico_id', 'tipo', 'data', 'operador_id', 'operation_id'],

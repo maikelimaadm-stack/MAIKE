@@ -328,10 +328,8 @@ describe('Diário da máquina — medidor do cadastro (D-PROD-643)', () => {
     assert.deepEqual([soHora.statusCode, razao(soHora)], [422, 'leitura_chegada_obrigatoria']);
     const menor = await x.req('PATCH', `${URL_DIARIO}/${aberto.id}`, { horimetro_final: '990' });
     assert.deepEqual([menor.statusCode, razao(menor)], [422, 'horimetro_final_menor']);
-    // Um dia lançado depois, no mesmo dia (1060 → 1070), não impede fechar o deslocamento em 1050.
-    await x.ok(x.lancar(k.corpo('dia', { horimetro_inicial: '1060', horimetro_final: '1070' })), 201);
-    const passaDoDia = await x.req('PATCH', `${URL_DIARIO}/${aberto.id}`, { horimetro_final: '1065' });
-    assert.deepEqual([passaDoDia.statusCode, razao(passaDoDia)], [422, 'leitura_passa_posterior']);
+    // Um abastecimento no meio do deslocamento, no mesmo dia (1020), não impede fechar em 1050 (a série é por dia).
+    await x.ok(x.lancar(k.corpo('abastecimento', { litros: '10', produto_id: x.diesel.id, local_estoque_id: x.galpao.id, leitura: '1020' })), 201);
     const fechado = await x.ok(x.req('PATCH', `${URL_DIARIO}/${aberto.id}`, { horimetro_final: '1050' }));
     assert.deepEqual([fechado.horimetro_final, fechado.hora_fim], ['1050.0000', null]);
     const deNovo = await x.req('PATCH', `${URL_DIARIO}/${aberto.id}`, { horimetro_final: '1060' });
@@ -355,12 +353,13 @@ describe('Diário da máquina — medidor do cadastro (D-PROD-643)', () => {
     // Um dia antes, a leitura não passa da do dia 10 (a inicial 1000 é a posterior).
     const passa = await x.lancar(k.corpo('dia', { data: '2027-06-09', horimetro_inicial: '1000', horimetro_final: '1100' }));
     assert.deepEqual([passa.statusCode, razao(passa)], [422, 'leitura_passa_posterior']);
-    const abaixoDiario = await x.lancar(k.corpo('abastecimento', { litros: '10', produto_id: x.diesel.id, local_estoque_id: x.galpao.id, leitura: '1500' }));
+    // No dia seguinte, a leitura não fica abaixo da final do dia 10.
+    const abaixoDiario = await x.lancar(k.corpo('abastecimento', { data: '2027-06-11', litros: '10', produto_id: x.diesel.id, local_estoque_id: x.galpao.id, leitura: '1500' }));
     assert.deepEqual([abaixoDiario.statusCode, razao(abaixoDiario)], [422, 'leitura_menor_que_anterior']);
-    await x.ok(x.lancar(k.corpo('abastecimento', { litros: '10', produto_id: x.diesel.id, local_estoque_id: x.galpao.id, leitura: '1620' })), 201);
+    await x.ok(x.lancar(k.corpo('abastecimento', { data: '2027-06-11', litros: '10', produto_id: x.diesel.id, local_estoque_id: x.galpao.id, leitura: '1620' })), 201);
 
     const h = await x.ok(x.req('GET', `/processos-area/maquinas/${k.caminhao.id}/historico?empresa_id=${x.e.id}`));
-    assert.deepEqual(h.bem.leitura_atual, { leitura: '1620.0000', data: '2027-06-10', origem: 'DIARIO' });
+    assert.deepEqual(h.bem.leitura_atual, { leitura: '1620.0000', data: '2027-06-11', origem: 'DIARIO' });
     assert.deepEqual([h.bem.medidor_tipo, h.resumo.unidade, h.resumo.uso], ['ODOMETRO', 'km', '600.0000']);
   });
 
@@ -391,5 +390,22 @@ describe('Diário da máquina — medidor do cadastro (D-PROD-643)', () => {
     const y = await cenario();
     assert.equal((await y.req('GET', `/processos-area/maquinas/${k.caminhao.id}/historico?empresa_id=${y.e.id}`)).statusCode, 404);
     assert.equal((await y.req('GET', `/processos-area/maquinas/${k.caminhao.id}/historico?empresa_id=${x.e.id}`)).statusCode, 404);
+  });
+});
+
+describe('Histórico da máquina — depreciação só dentro do cronograma (D-PROD-644)', () => {
+  test('meses fora do cronograma da prévia não entram; a última quota vale no seu mês', async () => {
+    const x = await cenario();
+    const k = await comCaminhao(x);
+    // R$ 1.000, residual 0, 10 meses a partir de 2027-03: quota 100; o cronograma vai de 2027-03 a 2027-12.
+    await prisma().bemPatrimonial.update({
+      where: { id: k.caminhao.id },
+      data: { depreciavel: true, depreciacao_metodo: 'LINEAR', vida_util_meses: 10, residual_modo: 'VALOR', valor_residual: '0', valor_aquisicao: '1000', data_inicio_depreciacao: new Date('2027-03-01T00:00:00.000Z') },
+    });
+    await x.ok(x.lancar(k.corpo('dia', { horimetro_inicial: '1000', horimetro_final: '1100' })), 201);
+    const jan = await x.ok(x.req('GET', `/processos-area/maquinas/${k.caminhao.id}/historico?empresa_id=${x.e.id}&de=2027-01-01&ate=2027-06-30`));
+    assert.deepEqual([jan.resumo.depreciacao.meses, jan.resumo.depreciacao.custo], [4, '400.00'], 'de março a junho, não janeiro e fevereiro');
+    const tudo = await x.ok(x.req('GET', `/processos-area/maquinas/${k.caminhao.id}/historico?empresa_id=${x.e.id}&de=2027-01-01&ate=2028-06-30`));
+    assert.deepEqual([tudo.resumo.depreciacao.meses, tudo.resumo.depreciacao.custo], [10, '1000.00'], 'nunca passa do valor depreciável');
   });
 });

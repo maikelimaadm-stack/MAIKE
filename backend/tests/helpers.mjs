@@ -182,6 +182,10 @@ export const limparBanco = async () => {
   // ATIVIDADES-E2: as máquinas e a mão de obra do apontamento apontam para o bem e o parceiro (RESTRICT): antes deles.
   // Máquinas do serviço: o diário aponta para a máquina do serviço, o movimento, o bem e o parceiro; a máquina do serviço
   // e a conclusão apontam para o apontamento (RESTRICT): filhas antes das mães, todas antes do apontamento.
+  // D-PROD-644: a manutenção do bem (itens → manutenção → plano) cita bem, parceiro, máquina do serviço e movimentos.
+  await prisma.manutencaoBemItem.deleteMany({});
+  await prisma.manutencaoBem.deleteMany({});
+  await prisma.planoManutencaoBem.deleteMany({});
   await prisma.diarioMaquinaProduto.deleteMany({});
   await prisma.diarioMaquina.deleteMany({});
   await prisma.maquinaServico.deleteMany({});

@@ -64,6 +64,7 @@ import { registrarOperacaoFinanceiraRoutes } from './modules/financeiro/operacao
 import { registrarPatrimonioCatalogoRoutes } from './modules/patrimonio/patrimonioCatalogoRoutes.js';
 import { registrarBemPatrimonialRoutes } from './modules/patrimonio/bemPatrimonialRoutes.js';
 import { registrarAbastecimentoRoutes } from './modules/patrimonio/abastecimentoRoutes.js';
+import { registrarManutencaoRoutes } from './modules/manutencao/manutencaoRoutes.js';
 import { registrarCategoriaManejoRoutes } from './modules/categoriasManejo/categoriaManejoRoutes.js';
 import { registrarBebedouroRoutes } from './modules/bebedouros/bebedouroRoutes.js';
 import { registrarPontoSuplementacaoRoutes } from './modules/pontosSuplementacao/pontoSuplementacaoRoutes.js';
@@ -303,6 +304,8 @@ export const construirApp = async (opcoes = {}) => {
   // D-PROD-159 / D-PROD-162 — abastecimentos: baixa EXATA da quantidade digitada,
   // na unidade de estoque do Produto (L ou KG), pelo motor de estoque.
   await app.register(registrarAbastecimentoRoutes);
+  // D-PROD-644 — manutenção do bem e plano de preventiva.
+  await app.register(registrarManutencaoRoutes);
   await app.register(registrarCategoriaManejoRoutes);
   await app.register(registrarBebedouroRoutes);
   await app.register(registrarPontoSuplementacaoRoutes);
