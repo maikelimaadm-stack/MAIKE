@@ -1,0 +1,88 @@
+/** Fontes dos cadastros e do patrimônio. Documento, telefone, e-mail e endereço de pessoas não entram. */
+const DE_PATRIMONIO = /** @type {Array<[string, string]>} */ ([['PATRIMONIO_BENS', 'visualizar']]);
+const VER_CUSTO = /** @type {Array<[string, string]>} */ ([['PROCESSOS_AREA', 'ver_custo']]);
+
+export const FONTES_CADASTROS = [
+  {
+    id: 'cadastros.produtos', modulo: 'cadastros', nome: 'Produtos', versao: 1, natureza: 'cadastro',
+    descricao: 'Os produtos cadastrados na fazenda, com o saldo e o estoque mínimo.',
+    modelo: 'Produto', exige: [['PRODUTOS', 'visualizar']],
+    campos: [
+      { id: 'numero', nome: 'Número', tipo: 'texto', caminho: 'numero_produto' },
+      { id: 'nome', nome: 'Produto', tipo: 'texto', caminho: 'nome_produto' },
+      { id: 'categoria', nome: 'Categoria', tipo: 'texto', caminho: 'categoria' },
+      { id: 'marca', nome: 'Marca', tipo: 'texto', caminho: 'marca' },
+      { id: 'unidade', nome: 'Unidade de estoque', tipo: 'texto', caminho: 'unidade_principal_estoque' },
+      { id: 'saldo', nome: 'Saldo', tipo: 'decimal', casas: 4, unidade_de: 'unidade', caminho: 'estoque_atual' },
+      { id: 'minimo', nome: 'Estoque mínimo', tipo: 'decimal', casas: 4, unidade_de: 'unidade', caminho: 'estoque_minimo' },
+      { id: 'carencia_dias', nome: 'Carência', tipo: 'inteiro', grandeza: 'dias', caminho: 'carencia_dias' },
+      { id: 'ativo', nome: 'Ativo', tipo: 'booleano', caminho: 'ativo' },
+    ],
+  },
+  {
+    id: 'cadastros.parceiros', modulo: 'cadastros', nome: 'Parceiros', versao: 1, natureza: 'cadastro',
+    descricao: 'Fornecedores, clientes e prestadores, sem dados pessoais.',
+    modelo: 'Fornecedor', exige: [['PARCEIROS', 'visualizar']],
+    campos: [
+      { id: 'numero', nome: 'Número', tipo: 'texto', caminho: 'numero_cadastro' },
+      { id: 'nome', nome: 'Nome', tipo: 'texto', caminho: 'nome' },
+      { id: 'tipo_pessoa', nome: 'Pessoa', tipo: 'texto', caminho: 'tipo_pessoa' },
+      { id: 'cidade', nome: 'Cidade', tipo: 'texto', caminho: 'cidade' },
+      { id: 'estado', nome: 'Estado', tipo: 'texto', caminho: 'estado' },
+      { id: 'ativo', nome: 'Ativo', tipo: 'booleano', caminho: 'ativo' },
+    ],
+  },
+  {
+    id: 'patrimonio.bens', modulo: 'patrimonio', nome: 'Máquinas e bens', versao: 1, natureza: 'cadastro',
+    descricao: 'Máquinas, veículos, implementos, equipamentos e benfeitorias, com o medidor.',
+    modelo: 'BemPatrimonial', exige: DE_PATRIMONIO,
+    campos: [
+      { id: 'numero', nome: 'Número', tipo: 'texto', caminho: 'numero' },
+      { id: 'frota', nome: 'Frota', tipo: 'texto', caminho: 'codigo_frota' },
+      { id: 'nome', nome: 'Bem', tipo: 'texto', caminho: 'nome' },
+      { id: 'natureza', nome: 'Natureza', tipo: 'opcao', opcoes: ['BENFEITORIA', 'MAQUINA', 'VEICULO', 'IMPLEMENTO', 'EQUIPAMENTO', 'OUTRO'], caminho: 'natureza' },
+      { id: 'tipo', nome: 'Tipo', tipo: 'texto', caminho: 'tipo.nome' },
+      { id: 'marca', nome: 'Marca', tipo: 'texto', caminho: 'marca' },
+      { id: 'modelo', nome: 'Modelo', tipo: 'texto', caminho: 'modelo' },
+      { id: 'medidor', nome: 'Leitura do medidor no cadastro', tipo: 'decimal', casas: 4, unidade_de: 'medidor_unidade', caminho: 'medidor_leitura_atual' },
+      { id: 'medidor_unidade', nome: 'Unidade do medidor', tipo: 'texto', caminho: 'medidor_unidade' },
+      { id: 'aquisicao', nome: 'Comprado em', tipo: 'data', caminho: 'data_aquisicao' },
+      { id: 'valor_aquisicao', nome: 'Valor de compra', tipo: 'decimal', casas: 4, grandeza: 'dinheiro', caminho: 'valor_aquisicao' },
+      { id: 'ativo', nome: 'Ativo', tipo: 'booleano', caminho: 'ativo' },
+    ],
+  },
+  {
+    id: 'patrimonio.abastecimentos', modulo: 'patrimonio', nome: 'Abastecimentos', versao: 1, natureza: 'fato', data: 'data',
+    descricao: 'Abastecimentos confirmados, com quantidade e custo. Cancelado não entra.',
+    modelo: 'AbastecimentoBem', exige: [['PATRIMONIO_ABASTECIMENTOS', 'visualizar']], filtro_base: { status: 'CONFIRMADO' },
+    campos: [
+      { id: 'data', nome: 'Data', tipo: 'data', caminho: 'data_operacional' },
+      { id: 'bem_id', nome: 'Bem (código interno)', tipo: 'texto', caminho: 'bem_id' },
+      { id: 'bem', nome: 'Máquina ou veículo', tipo: 'texto', caminho: 'bem.nome' },
+      { id: 'frota', nome: 'Frota', tipo: 'texto', caminho: 'bem.codigo_frota' },
+      { id: 'produto', nome: 'Combustível', tipo: 'texto', caminho: 'produto.nome_produto' },
+      { id: 'local', nome: 'Depósito', tipo: 'texto', caminho: 'localEstoque.nome' },
+      { id: 'origem', nome: 'Origem', tipo: 'opcao', opcoes: ['ESTOQUE', 'EXTERNO'], caminho: 'origem' },
+      { id: 'quantidade', nome: 'Quantidade', tipo: 'decimal', casas: 4, unidade_de: 'unidade', caminho: 'quantidade' },
+      { id: 'unidade', nome: 'Unidade', tipo: 'opcao', opcoes: ['L', 'KG'], caminho: 'unidade' },
+      { id: 'custo', nome: 'Custo', tipo: 'decimal', casas: 4, grandeza: 'dinheiro', caminho: 'custo_total' },
+      { id: 'centro_custo', nome: 'Centro de custo', tipo: 'texto', caminho: 'centroCusto.nome' },
+    ],
+  },
+  {
+    id: 'patrimonio.manutencoes', modulo: 'patrimonio', nome: 'Manutenções', versao: 1, natureza: 'fato', data: 'data',
+    descricao: 'Manutenções lançadas nas máquinas e bens. Os valores são só de mão de obra e terceiro; as peças saem pelo estoque.',
+    modelo: 'ManutencaoBem', exige: DE_PATRIMONIO, filtro_base: { excluido_em: null },
+    campos: [
+      { id: 'data', nome: 'Data', tipo: 'data', caminho: 'data' },
+      { id: 'bem_id', nome: 'Bem (código interno)', tipo: 'texto', caminho: 'bem_id' },
+      { id: 'bem', nome: 'Máquina ou bem', tipo: 'texto', caminho: 'bem.nome' },
+      { id: 'tipo', nome: 'Tipo', tipo: 'opcao', opcoes: ['PREVENTIVA', 'CORRETIVA'], caminho: 'tipo' },
+      { id: 'situacao', nome: 'Situação', tipo: 'opcao', opcoes: ['ABERTA', 'CONCLUIDA'], caminho: 'situacao' },
+      { id: 'oficina', nome: 'Oficina', tipo: 'texto', caminho: 'oficina.nome' },
+      { id: 'horas_parada', nome: 'Horas parada', tipo: 'decimal', casas: 4, grandeza: 'tempo', caminho: 'horas_parada' },
+      { id: 'mao_de_obra', nome: 'Mão de obra', tipo: 'decimal', casas: 2, grandeza: 'dinheiro', caminho: 'valor_mao_de_obra', exige: VER_CUSTO },
+      { id: 'terceiro', nome: 'Serviço de terceiro', tipo: 'decimal', casas: 2, grandeza: 'dinheiro', caminho: 'valor_terceiro', exige: VER_CUSTO },
+    ],
+  },
+];
