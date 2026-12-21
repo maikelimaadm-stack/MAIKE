@@ -9,6 +9,14 @@ import { ehCaixaDecimal, unidadeDoNome } from "@/lib/base1/unidadeDoCampo";
 // R17: os ícones vêm da biblioteca única.
 const SetaAbrir = ICONE_DO_CONTROLE.seguinte.web;
 const Alerta = ICONE_DO_STATUS.erro.web;
+/** O sinal do campo (D-PROD-653): diz se é para digitar, se é data ou hora, ou se está travado. */
+const SINAIS = Object.freeze({ digitar: ICONE_DO_CONTROLE.digitar.web, data: ICONE_DO_CONTROLE.data.web, hora: ICONE_DO_CONTROLE.hora.web, trava: ICONE_DO_STATUS.travado.web });
+
+/** Caixa de número (inteiro ou decimal): ganha a cápsula de digitar. */
+const ehCaixaDeNumero = (/** @type {HTMLInputElement} */ caixa) => caixa.type === "number" || /^(decimal|numeric)$/.test(caixa.getAttribute("inputmode") || "");
+/** Travado de verdade: só o campo. O registro inteiro em leitura (`fieldset` desligado) não enche a tela de cadeados. */
+const ehTravada = (/** @type {any} */ caixa) => Boolean(caixa.disabled || caixa.readOnly) && !caixa.closest("fieldset:disabled");
+const soDeLeitura = (/** @type {any} */ caixa) => Boolean(caixa.disabled || caixa.readOnly || caixa.closest("fieldset:disabled"));
 
 /** O que a linha avisa ao controle de dentro (a escolha só oferece "Limpar seleção" no campo opcional). */
 const LINHA_OPCIONAL = Object.freeze({ obrigatorio: false });
@@ -43,7 +51,8 @@ const textoDeDigitarVazio = (/** @type {HTMLInputElement} */ caixa) => (ehCaixaD
  * categoria), entrada de animais, resumos. Mudou aqui (ou no bloco "3. O MODELO" do CSS), mudou em todas as telas.
  * Não existe ajuste por tela: se uma tela sair diferente, o defeito é desta peça.
  *
- * Desenho: o NOME à esquerda, em preto (de 30% a 57% da linha, conforme o texto) e o VALOR à direita, em cinza.
+ * Desenho: o NOME à esquerda, em preto (de 30% a 57% da linha, conforme o texto) e o VALOR à direita (escuro; vazio ou
+ * travado, cinza), com o sinal do que fazer: lápis, setinha, calendário, "=" ou cadeado; número tem cápsula.
  * Os dois quebram em quantas linhas precisarem, sem reticências: a altura da linha é a do texto maior.
  * Campo vazio diz "Digitar", "Selecionar" (escolha, data e hora) ou "0,00" (nunca o exemplo próprio de cada campo). Medidas em
  * `src/lib/base1/modeloMobile.js`.
@@ -130,8 +139,8 @@ export default function B1Linha({
   // A unidade do número decimal ("kg"): sai do nome e vai para o lado do valor. "": o campo não tem, ou a tela já a
   // desenha ao lado da caixa (aí só o nome perde a unidade repetida).
   const [unidade, setUnidade] = React.useState(/** @type {{ texto: string, daLinha: boolean }} */ ({ texto: "", daLinha: false }));
-  // Linha de item com "de total" ao lado da caixa ("3 de 50"): a caixa fica sempre à vista, sem espelho.
-  const [comTotal, setComTotal] = React.useState(false);
+  // Como o campo se apresenta: o sinal à direita e se é número ("solto" = a caixa mora direto na linha).
+  const [cara, setCara] = React.useState("||");
 
   /** Texto longo cresce sozinho com o que foi escrito (a altura mínima é do estilo). */
   const lerTextoLongo = (/** @type {HTMLTextAreaElement} */ area) => {
@@ -168,8 +177,15 @@ export default function B1Linha({
     const jaEscrita = doNome ? Array.from(el.querySelectorAll("span, small, b, em, abbr")).some((s) => !s.classList.contains("b1l__unid") && (s.textContent || "").trim() === doNome.unidade) : false;
     const un = { texto: doNome?.unidade ?? "", daLinha: Boolean(doNome) && !jaEscrita };
     setUnidade((a) => (a.texto === un.texto && a.daLinha === un.daLinha ? a : un));
-    const total = Boolean(el.querySelector(".b1l__com-total"));
-    setComTotal((a) => (a === total ? a : total));
+    const campo = caixa ?? /** @type {HTMLInputElement|null} */ (el.querySelector(novo === "data" ? CAIXA_DE_DATA_DE_DIGITAR : novo === "longo" ? "textarea" : "select:not([aria-hidden=true])"));
+    const digita = Boolean(campo) && novo !== "chave" && !soDeLeitura(campo);
+    const sinal = campo && ehTravada(campo) ? "trava"
+      : novo === "data" ? (campo && !digita ? "" : campo?.type === "time" ? "hora" : "data")
+        : el.querySelector("output") ? "conta"
+          : caixa && digita && !ehCaixaDeNumero(caixa) ? "digitar" : "";
+    const numero = caixa && digita && ehCaixaDeNumero(caixa) ? (caixa.parentElement === el ? "direto" : "dentro") : "";
+    const nova = `${sinal}|${numero}|${digita ? 1 : ""}`;
+    setCara((a) => (a === nova ? a : nova));
     const area = novo === "longo" ? el.querySelector("textarea") : null;
     if (area) lerTextoLongo(area);
     lerData(novo === "data" ? el : null);
@@ -248,7 +264,10 @@ export default function B1Linha({
 
   // O espelho vale na linha comum e na linha de item (categoria com peso): o vazio é o do modelo ("0,00"), nunca um
   // número de exemplo, que em cinza passaria por valor preenchido.
-  const comEspelho = temControle && (tipoFinal === "linha" || (tipoFinal === "item" && !comTotal)) && Boolean(espelho || exemplo);
+  const comEspelho = temControle && (tipoFinal === "linha" || tipoFinal === "item") && Boolean(espelho || exemplo);
+  const [sinalAchado, numero, digita] = cara.split("|");
+  const sinal = travado ? "trava" : !temControle ? "" : sinalAchado === "digitar" && espelho ? "" : sinalAchado;
+  const Sinal = SINAIS[/** @type {keyof typeof SINAIS} */ (sinal)];
   const [longoLetras, longoLimite, longoTrava] = longo.split("|");
   const longoVazio = longo !== "" && longoLetras === "0";
   const longoTravado = longoTrava === "1";
@@ -307,6 +326,10 @@ export default function B1Linha({
     !ehBotao && "b1l--fixa",
     erro && "is-erro",
     travado && "is-travado",
+    sinal === "trava" && "tem-trava",
+    temControle && numero && "b1l--numero",
+    temControle && numero === "direto" && "is-direto",
+    temControle && digita && "b1l--digita",
     comEspelho && "tem-espelho",
     className,
   ]
@@ -396,6 +419,11 @@ export default function B1Linha({
         )}
         {erro && !ehLongo ? <Alerta size={18} className="b1l__alerta" aria-label="Falta preencher" /> : null}
         {seta ? <Seta /> : null}
+        {sinal && !erro ? (
+          <span className={`b1l__sinal is-${sinal}`} aria-hidden>
+            {Sinal ? <Sinal size={16} /> : "="}
+          </span>
+        ) : null}
       </Raiz>
       {mensagem ? (
         <p id={idMensagem} className={`b1l__msg${mensagemVisivel ? "" : " is-so-leitor"}`} role="alert">
@@ -409,6 +437,9 @@ export default function B1Linha({
 
 /** Data e hora: controle de largura certa (o nome fica com o resto da linha). */
 const CAIXA_DE_DATA = '.mg-dp-field, input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"]';
+
+/** A caixa de verdade da data ou da hora (dentro do campo de data do sistema ou solta na linha). */
+const CAIXA_DE_DATA_DE_DIGITAR = '.mg-dp-field input:not([type="hidden"]), input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"]';
 
 /** Caixas de digitar de uma linha que podem ter o texto espelhado. Senha fica de fora (nunca aparece escrita). */
 const CAIXA_DE_TEXTO =

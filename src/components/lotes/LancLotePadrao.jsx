@@ -1,6 +1,5 @@
 import React from "react";
 import { Input } from "@/components/ui/input";
-import { Lock } from "lucide-react";
 import LancField from "@/components/cadastro/base1/LancField";
 import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
 import { LL_CTL } from "@/components/lotes/LancamentoLoteUi";
@@ -213,7 +212,21 @@ export function Escolhas({ titulo, opcoes, value, onChange }) {
 }
 
 /**
- * Linha de categoria: caixa de marcar; marcada mostra "quantidade de 🔒total"
+ * D-PROD-653 — o limite da quantidade, em palavras, embaixo do nome: "Tem 60 · ficam 55", "Tem 60 · são todas" e, quando
+ * a pessoa tenta passar do que tem, "Só tem 60".
+ * @param {number} total @param {unknown} quantidade @param {boolean} [passou]
+ */
+export function textoDoLimite(total, quantidade, passou = false) {
+  if (passou) return `Só tem ${total}`;
+  const texto = String(quantidade ?? "").trim();
+  if (!/^\d+$/.test(texto) || Number(texto) === 0) return `Tem ${total}`;
+  const ficam = Number(total) - Number(texto);
+  if (ficam <= 0) return `Tem ${total} · são todas`;
+  return `Tem ${total} · ${ficam === 1 ? "fica 1" : `ficam ${ficam}`}`;
+}
+
+/**
+ * Linha de categoria: caixa de marcar; marcada mostra a caixa de digitar a quantidade, com o limite embaixo do nome
  * (e `children` embaixo); desmarcada fica apagada com "N cab".
  * @param {{ verbo: string, categoria: string, total: number, marcada: boolean, onMarcar: (sim: boolean) => void,
  *   quantidade?: string, onQuantidade?: (v: string) => void, children?: React.ReactNode, semQuantidade?: boolean, testId?: string }} props
@@ -221,6 +234,15 @@ export function Escolhas({ titulo, opcoes, value, onChange }) {
 export function LinhaCategoria({ verbo, categoria, total, marcada, onMarcar, quantidade, onQuantidade, children, semQuantidade = false, testId = "lt-linha" }) {
   const celular = useCelular();
   const idMarca = React.useId();
+  // Tentou passar do que tem: a quantidade fica como estava e a linha diz o limite em vermelho, até digitar de novo ou sair.
+  const [passou, setPassou] = React.useState(false);
+  const comQuantidade = marcada && !semQuantidade;
+  const digitar = (/** @type {React.ChangeEvent<HTMLInputElement>} */ e) => {
+    const v = cabecasDigitadasNaLinha(e.target.value, total);
+    setPassou(v === null && Number(e.target.value) > Number(total));
+    if (v !== null) onQuantidade?.(v);
+  };
+  const limite = <span role={passou ? "alert" : undefined} aria-label={passou ? undefined : `total ${total}`}>{textoDoLimite(total, quantidade, passou)}</span>;
   // Linha de item do modelo: a caixa de marcar e o nome à esquerda; marcada, a quantidade "X de total" à direita.
   if (celular) {
     return (
@@ -232,14 +254,11 @@ export function LinhaCategoria({ verbo, categoria, total, marcada, onMarcar, qua
           htmlFor={idMarca}
           antes={<input id={idMarca} type="checkbox" className="b1l__marca" aria-label={`${verbo} ${categoria}`} checked={marcada} onChange={(e) => onMarcar(e.target.checked)} />}
           rotulo={typeof categoria === "string" ? textoDeLinha(categoria) : categoria}
-          detalhe={marcada ? null : `${total} cab`}
+          detalhe={comQuantidade ? limite : marcada ? null : `${total} cab`}
+          detalheAlerta={comQuantidade && passou}
         >
-          {marcada && !semQuantidade ? (
-            <span className="b1l__com-total">
-              <input type="number" inputMode="numeric" min="1" max={total} aria-label={`Quantidade de ${categoria}`} value={quantidade}
-                onChange={(e) => { const v = cabecasDigitadasNaLinha(e.target.value, total); if (v !== null) onQuantidade(v); }} />
-              <span className="b1l__total" aria-readonly="true" aria-label={`total ${total}`}>de {total}</span>
-            </span>
+          {comQuantidade ? (
+            <input type="number" inputMode="numeric" min="1" max={total} aria-label={`Quantidade de ${categoria}`} value={quantidade} onChange={digitar} onBlur={() => setPassou(false)} />
           ) : undefined}
         </B1Linha>
         {marcada && children ? <div className="b1l__sob">{children}</div> : null}
@@ -255,14 +274,12 @@ export function LinhaCategoria({ verbo, categoria, total, marcada, onMarcar, qua
           <span className="mk-mv__cat-txt">
             <span className="mk-mv__cat-nome">{typeof categoria === "string" ? textoDeLinha(categoria) : categoria}</span>
             {!marcada && <span className="mk-mv__cat-sub">{total} cab</span>}
+            {comQuantidade && <span className={`mk-mv__cat-sub${passou ? " is-alerta" : ""}`}>{limite}</span>}
           </span>
         </label>
-        {marcada && !semQuantidade && (
+        {comQuantidade && (
           <span className="mk-mv__qtd">
-            <input type="number" inputMode="numeric" min="1" max={total} aria-label={`Quantidade de ${categoria}`} className="mk-mv__qtd-ed" value={quantidade}
-              onChange={(e) => { const v = cabecasDigitadasNaLinha(e.target.value, total); if (v !== null) onQuantidade(v); }} />
-            <span className="mk-mv__de">de</span>
-            <span className="mk-mv__qtd-max" aria-readonly="true" aria-label={`total ${total}`}><Lock size={12} aria-hidden />{total}</span>
+            <input type="number" inputMode="numeric" min="1" max={total} aria-label={`Quantidade de ${categoria}`} className="mk-mv__qtd-ed" value={quantidade} onChange={digitar} onBlur={() => setPassou(false)} />
           </span>
         )}
       </div>
@@ -273,7 +290,7 @@ export function LinhaCategoria({ verbo, categoria, total, marcada, onMarcar, qua
 
 /**
  * Linha de ITEM de lista dentro do lançamento (categoria com peso, lote de estoque com quantidade): o nome e, embaixo,
- * o detalhe; à direita, a caixa de digitar que vier em `children` (com "de total" quando há `total`) ou o `valor` só
+ * o detalhe; à direita, a caixa de digitar que vier em `children` (com `total`, o detalhe ganha "Tem X") ou o `valor` só
  * de leitura. No celular é a linha única do modelo (`B1Linha`, tipo "item"); no computador, o `mk-mv__cat` de sempre.
  * @param {{ nome: React.ReactNode, sub?: React.ReactNode, subClasse?: string, alerta?: boolean, valor?: React.ReactNode,
  *   total?: React.ReactNode, totalRotulo?: string, unidade?: string, className?: string, testId?: string, children?: React.ReactNode }} props
@@ -281,16 +298,12 @@ export function LinhaCategoria({ verbo, categoria, total, marcada, onMarcar, qua
  */
 export function LinhaItem({ nome, sub = null, subClasse = "mk-mv__cat-sub", alerta = false, valor = undefined, total = undefined, totalRotulo = undefined, unidade = undefined, className = "", testId = undefined, children = undefined }) {
   const celular = useCelular();
+  const tem = total === undefined || children === undefined ? null : <span aria-label={totalRotulo}>Tem {total}</span>;
   const nomeEscrito = typeof nome === "string" ? textoDeLinha(nome) : nome;
   if (celular) {
     return (
-      <B1Linha tipo="item" testId={testId} rotulo={nomeEscrito} detalhe={sub} detalheAlerta={alerta} valor={children === undefined ? valor : undefined} unidade={unidade} cinza>
-        {children === undefined ? undefined : total === undefined ? children : (
-          <span className="b1l__com-total">
-            {children}
-            <span className="b1l__total" aria-readonly="true" aria-label={totalRotulo}>de {total}</span>
-          </span>
-        )}
+      <B1Linha tipo="item" testId={testId} rotulo={nomeEscrito} detalhe={tem ? <>{sub}{sub ? " · " : null}{tem}</> : sub} detalheAlerta={alerta} valor={children === undefined ? valor : undefined} unidade={unidade} cinza>
+        {children}
       </B1Linha>
     );
   }
@@ -299,17 +312,12 @@ export function LinhaItem({ nome, sub = null, subClasse = "mk-mv__cat-sub", aler
       <span className="mk-mv__cat-txt">
         <span className="mk-mv__cat-nome">{nomeEscrito}</span>
         {sub ? <span className={subClasse}>{sub}</span> : null}
+        {tem ? <span className="mk-mv__cat-sub">{tem}</span> : null}
       </span>
       {children === undefined ? (
         <span className="mk-mv__cat-total">{valor}</span>
-      ) : total === undefined ? (
-        children
       ) : (
-        <span className="mk-mv__qtd">
-          {children}
-          <span className="mk-mv__de">de</span>
-          <span className="mk-mv__qtd-max" aria-readonly="true" aria-label={totalRotulo}><Lock size={12} aria-hidden />{total}</span>
-        </span>
+        children
       )}
     </div>
   );

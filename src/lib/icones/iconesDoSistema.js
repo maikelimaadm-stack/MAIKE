@@ -236,6 +236,10 @@ export const ICONE_DO_CONTROLE = Object.freeze({
   arrastar: { rotulo: "Arrastar para reordenar", web: GripVertical, sf: "line.3.horizontal" },
   limparCampo: { rotulo: "Limpar o campo", web: CircleX, sf: "xmark.circle.fill" },
   regraDoFiltro: { rotulo: "Regra do filtro", web: ListFilter, sf: "line.3.horizontal.decrease" },
+  // Modelo Base1 do celular (D-PROD-653): o sinal do que fazer no campo, à direita do valor.
+  digitar: { rotulo: "Campo de digitar", web: Pencil, sf: "pencil" },
+  data: { rotulo: "Campo de data", web: Calendar, sf: "calendar" },
+  hora: { rotulo: "Campo de hora", web: Clock, sf: "clock" },
   marcaDoRegistro: { rotulo: "Marca do registro aberto", web: Bookmark, sf: "bookmark" },
 });
 

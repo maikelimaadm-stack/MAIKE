@@ -7,6 +7,7 @@ import "../../../src/index.css";
 import MapaGeral from "@/pages/MapaGeral";
 import EditorNoMapa from "@/components/mapa/EditorNoMapa";
 import HistoricoMovimentacoes from "@/components/lotes/HistoricoMovimentacoes";
+import CenaFormularios from "./CenaFormularios.jsx";
 import { AREAS, LINHAS } from "./dados.js";
 import maplibregl from "maplibre-gl";
 
@@ -29,6 +30,8 @@ function App() {
   if (cena === "historico") return <div style={{ padding: 8 }}><HistoricoMovimentacoes lotes={[{ id: "l1", nome: "Lote A", area_atual_id: "a1" }]} areaId="a1" /></div>;
   // D-PROD-385: o editor no mapa por cima do Mapa Geral (a mira lê o centro do mapa do harness).
   if (cena === "editor") return <EditorHarness />;
+  // D-PROD-653: um campo de cada tipo, com as peças de verdade.
+  if (cena === "formularios") return <CenaFormularios />;
   // O desenho antigo do cadastro e a captura por GPS saíram: o cadastro no mapa é o do editor do Mapa Geral.
   return <div style={{ height: "100vh" }}><MapaGeral /></div>;
 }

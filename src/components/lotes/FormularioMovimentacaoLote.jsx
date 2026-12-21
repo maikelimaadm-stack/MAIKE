@@ -405,33 +405,29 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
 
           <CartaoSimples titulo="Categorias" className="mk-mv__cats" data-testid="mov-categorias">
             {formData.movimentacoes.map((mov, index) => {
-              const todos = formData.mover_todos === 'sim';
-              const marcada = mov.selecionada !== false;
-              return (
-                <div key={mov.categoria} className={`mk-mv__cat${!todos && !marcada ? ' mk-mv__cat--fora' : ''}`} data-testid="mov-categoria">
-                  {/* D-PROD-568 (item 9): com a caixa, ela e o nome são um alvo de toque só, de 44 pt. */}
-                  {todos ?
-                  <span className="mk-mv__cat-txt">
+              if (formData.mover_todos === "sim") {
+                return (
+                  <div key={mov.categoria} className="mk-mv__cat" data-testid="mov-categoria">
+                    <span className="mk-mv__cat-txt">
                       <span className="mk-mv__cat-nome">{typeof mov.categoria === "string" ? textoDeLinha(mov.categoria) : mov.categoria}</span>
-                    </span> :
-                  <label className="mk-mv__cat-toque">
-                      <input type="checkbox" className="mk-mv__check" aria-label={`Mover ${mov.categoria}`} checked={marcada} onChange={(e) => handleMovimentacaoChange(index, 'selecionada', e.target.checked)} />
-                      <span className="mk-mv__cat-txt">
-                        <span className="mk-mv__cat-nome">{typeof mov.categoria === "string" ? textoDeLinha(mov.categoria) : mov.categoria}</span>
-                        {!marcada && <span className="mk-mv__cat-sub">{mov.quantidade_maxima} cab</span>}
-                      </span>
-                    </label>
-                  }
-                  {todos && <span className="mk-mv__cat-total">{mov.quantidade_maxima} cab</span>}
-                  {!todos && marcada &&
-                  <span className="mk-mv__qtd">
-                      <input type="number" inputMode="numeric" min="1" max={mov.quantidade_maxima} aria-label={`Quantidade de ${mov.categoria}`} className="mk-mv__qtd-ed" value={mov.quantidade}
-                        onChange={(e) => { const v = quantidadeDeCabecasDigitada(e.target.value, mov.quantidade_maxima); if (v !== null) handleMovimentacaoChange(index, 'quantidade', v); }} />
-                      <span className="mk-mv__de">de</span>
-                      <span className="mk-mv__qtd-max" aria-readonly="true" aria-label={`total ${mov.quantidade_maxima}`}><Lock size={12} aria-hidden />{mov.quantidade_maxima}</span>
                     </span>
-                  }
-                </div>);
+                    <span className="mk-mv__cat-total">{mov.quantidade_maxima} cab</span>
+                  </div>
+                );
+              }
+              return (
+                <LinhaCategoria
+                  key={mov.categoria}
+                  testId="mov-categoria"
+                  verbo="Mover"
+                  categoria={mov.categoria}
+                  total={mov.quantidade_maxima}
+                  marcada={mov.selecionada !== false}
+                  onMarcar={(sim) => handleMovimentacaoChange(index, "selecionada", sim)}
+                  quantidade={String(mov.quantidade ?? "")}
+                  onQuantidade={(v) => handleMovimentacaoChange(index, "quantidade", quantidadeDeCabecasDigitada(v, mov.quantidade_maxima))}
+                />
+              );
             })}
             <div className="mk-mv__resumo" data-testid="mov-resumo"><span>Movendo</span><strong>{totalMovendo} de {totalDisponivel} cab</strong></div>
           </CartaoSimples>

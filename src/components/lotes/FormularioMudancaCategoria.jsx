@@ -1,5 +1,4 @@
 import React, { useState } from "react";
-import { Lock } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { listarCategoriasManejoDaEmpresa } from "@/services/categoriaManejoService";
 import { useDataDoManejo, conferirDataDoManejo } from "@/components/lotes/hojeDaFazenda";
@@ -125,8 +124,8 @@ export default function FormularioMudancaCategoria({ lote, onSubmit, onCancel })
           const l = linhas[g.chave];
           const destinos = destinosDaMudanca(categoriasManejo, g);
           return (
-            <LinhaCategoria key={g.chave} verbo="Mudar" categoria={g.nome} total={g.total} marcada={!!l} semQuantidade
-              onMarcar={(sim) => marcar(g.chave, sim)}>
+            <LinhaCategoria key={g.chave} verbo="Mudar" categoria={g.nome} total={g.total} marcada={!!l}
+              onMarcar={(sim) => marcar(g.chave, sim)} quantidade={l?.quantidade ?? ""} onQuantidade={(v) => muda(g.chave, 'quantidade', v)}>
               <div className="mk-lt__para">
                 <FL label="Para" required>
                   <B1Select value={l?.para ?? ""} onChange={(e) => muda(g.chave, 'para', e.target.value)} className={LL_CTL}>
@@ -134,12 +133,6 @@ export default function FormularioMudancaCategoria({ lote, onSubmit, onCancel })
                     {destinos.map((c) => <option key={String(c.id)} value={String(c.id)}>{c.nome}</option>)}
                   </B1Select>
                 </FL>
-                <span className="mk-mv__qtd">
-                  <input type="number" inputMode="numeric" min="1" max={g.total} aria-label={`Quantidade de ${g.nome}`} className="mk-mv__qtd-ed" value={l?.quantidade ?? ""}
-                    onChange={(e) => { const v = e.target.value; if (v === "" || parseFloat(v) <= g.total) muda(g.chave, 'quantidade', v); }} />
-                  <span className="mk-mv__de">de</span>
-                  <span className="mk-mv__qtd-max" aria-readonly="true" aria-label={`total ${g.total}`}><Lock size={12} aria-hidden />{g.total}</span>
-                </span>
               </div>
               {l && destinos.length === 0 ? (
                 <p className="mk-lt__aviso" data-testid="mudanca-sem-destino">Nenhuma outra categoria ativa do mesmo sexo no cadastro.</p>

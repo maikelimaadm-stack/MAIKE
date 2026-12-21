@@ -88,7 +88,6 @@
 .mk-ati__auto-lin b.is-vencido, .mk-ati__lote-venc.is-vencido, .mk-ati__vencido { color: var(--ds-erro); }
 .mk-ati__lote-venc { font-size: 12px; color: var(--ds-texto-2); }
 .mk-ati__lote .mk-mv__qtd-ed { width: 84px; }
-.mk-ati__lote .mk-mv__qtd-max { width: auto; min-width: 64px; padding: 0 8px; font-size: 14px; }
 .mk-ati__lote:first-child { border-top: 0; }
 
 /* Lançadas: filtro, mês com o total de ha e a linha com o dia à esquerda. */

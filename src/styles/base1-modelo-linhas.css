@@ -12,7 +12,7 @@
    6–8. Menus, folhas e listas antigas do sistema no desenho do modelo (nada de linha de formulário).
 
    A tela: letra do aparelho; cartões brancos de canto 25 a 16 px das bordas, 30 px entre eles; linha de 52 px com
-   14 px em cima e embaixo; o nome à esquerda (30% a 57%) e o valor à direita em cinza, os dois quebrando em quantas
+   14 px em cima e embaixo; o nome à esquerda (30% a 57%) e o valor à direita (escuro; vazio em cinza), os dois quebrando em quantas
    linhas precisarem (sem reticências); letra 17/22 (−0,35); setinha › nos campos de escolha. Vazio: "Digitar",
    "Selecionar", "0,00", "Adicionar". Escolha: menu colado na linha → "Pesquisar" → lista em folha.
    Erro: nunca só pela cor (vermelho + símbolo). Explicação: 13 px em cinza.
@@ -58,6 +58,9 @@
   --b1l-max-nome: 57%;
   --b1l-min-valor: 43%;             /* o valor fica com o resto: de 43% a 70% */
   --b1l-max-valor: 70%;
+  --b1l-valor-peso: 600;            /* o que a pessoa digitou ou escolheu é forte; o vazio e o só de leitura, normal */
+  --b1l-numero-altura: 38px;        /* a cápsula do número (digitar) */
+  --b1l-numero-minimo: 104px;
   --b1l-seta-largura: 7px;         /* a setinha › */
   --b1l-seta-altura: 12px;
   --b1l-seta-espaco: 19px; --b1l-seta-traco: 2.4;          /* o lugar reservado para ela */
@@ -67,10 +70,12 @@
   --b1l-fundo-tela: rgb(242, 242, 247);          /* #F2F2F7 fundo da tela e da folha */
   --b1l-fundo-cartao: rgb(255, 255, 255);        /* #FFFFFF o cartão, o menu, a pesquisa e os botões do topo */
   --b1l-rotulo: rgb(0, 0, 0);                    /* #000000 texto principal: nome do campo, título da tela, o que se digita */
-  --b1l-secundario: rgb(133, 133, 139);          /* #85858B texto secundário: título do grupo, explicação, detalhe */
-  --b1l-valor: rgb(133, 133, 139);               /* #85858B valor escolhido ou preenchido */
-  --b1l-vazio: rgb(133, 133, 139);               /* #85858B "Digitar" / "Selecionar" */
-  --b1l-seta: rgb(196, 196, 198);                /* #C4C4C6 setinhas */
+  --b1l-secundario: rgb(108, 108, 114);          /* #6C6C72 texto secundário: título do grupo, explicação, detalhe */
+  --b1l-valor: rgb(28, 28, 30);                  /* #1C1C1E valor escolhido, preenchido ou lido */
+  --b1l-vazio: rgb(108, 108, 114);               /* #6C6C72 "Digitar" / "Selecionar" */
+  --b1l-campo: rgb(236, 238, 243);               /* #ECEEF3 a cápsula do número */
+  --b1l-foco: rgb(239, 253, 243);                /* #EFFDF3 a linha em que se está digitando */
+  --b1l-seta: rgb(120, 120, 128);                /* #787880 setinhas e sinais do campo */
   --b1l-divisoria: rgb(231, 231, 232);           /* #DEDEE2 divisória */
   --b1l-toque: rgb(229, 229, 234);               /* linha ao tocar */
   --b1l-acao: rgb(0, 122, 255);                  /* #007AFF ações e links */
@@ -88,15 +93,15 @@
 }
 [data-tema="escuro"] {
   --b1l-fundo-tela: rgb(0, 0, 0); --b1l-fundo-cartao: rgb(28, 28, 30); --b1l-rotulo: rgb(255, 255, 255);
-  --b1l-secundario: rgb(174, 174, 178); --b1l-valor: rgb(174, 174, 178); --b1l-vazio: rgb(174, 174, 178); --b1l-seta: rgb(142, 142, 147);
+  --b1l-secundario: rgb(174, 174, 178); --b1l-valor: rgb(255, 255, 255); --b1l-vazio: rgb(174, 174, 178); --b1l-campo: rgb(44, 44, 46); --b1l-foco: rgb(18, 48, 28); --b1l-seta: rgb(142, 142, 147);
   --b1l-divisoria: rgba(84, 84, 88, 0.6); --b1l-toque: rgb(58, 58, 60); --b1l-acao: rgb(105, 179, 255);
   --b1l-acento: rgb(52, 199, 89); --b1l-acento-texto: rgb(48, 209, 88); --b1l-erro: rgb(255, 129, 121); --b1l-aviso: rgb(255, 146, 48);
   --b1l-topo: rgb(44, 44, 46); --b1l-topo-borda: rgba(255, 255, 255, 0.14); --b1l-sombra: none;
   --b1l-sombra-menu: 0 0 0 0.5px rgba(255, 255, 255, 0.12), 0 8px 40px rgba(0, 0, 0, 0.6); --b1l-veu: rgba(0, 0, 0, 0.45);
 }
 @media (prefers-contrast: more) {
-  :root { --b1l-acento: rgb(0, 137, 50); --b1l-acento-texto: rgb(0, 110, 40); --b1l-acao: rgb(0, 64, 221); --b1l-erro: rgb(160, 20, 20); --b1l-aviso: rgb(197, 83, 0); --b1l-secundario: rgb(99, 99, 102); --b1l-valor: rgb(60, 60, 67); --b1l-vazio: rgb(99, 99, 102); --b1l-seta: rgb(99, 99, 102); --b1l-divisoria: rgb(108, 108, 112); }
-  [data-tema="escuro"] { --b1l-acento: rgb(74, 217, 104); --b1l-acento-texto: rgb(74, 217, 104); --b1l-acao: rgb(140, 200, 255); --b1l-erro: rgb(255, 160, 152); --b1l-aviso: rgb(255, 160, 86); --b1l-secundario: rgb(209, 209, 214); --b1l-valor: rgb(229, 229, 234); --b1l-vazio: rgb(209, 209, 214); --b1l-seta: rgb(209, 209, 214); --b1l-divisoria: rgb(174, 174, 178); }
+  :root { --b1l-acento: rgb(0, 137, 50); --b1l-acento-texto: rgb(0, 110, 40); --b1l-acao: rgb(0, 64, 221); --b1l-erro: rgb(160, 20, 20); --b1l-aviso: rgb(197, 83, 0); --b1l-secundario: rgb(99, 99, 102); --b1l-valor: rgb(0, 0, 0); --b1l-vazio: rgb(99, 99, 102); --b1l-seta: rgb(99, 99, 102); --b1l-divisoria: rgb(108, 108, 112); }
+  [data-tema="escuro"] { --b1l-acento: rgb(74, 217, 104); --b1l-acento-texto: rgb(74, 217, 104); --b1l-acao: rgb(140, 200, 255); --b1l-erro: rgb(255, 160, 152); --b1l-aviso: rgb(255, 160, 86); --b1l-secundario: rgb(209, 209, 214); --b1l-valor: rgb(255, 255, 255); --b1l-vazio: rgb(209, 209, 214); --b1l-seta: rgb(209, 209, 214); --b1l-divisoria: rgb(174, 174, 178); }
   .b1l-grupo { box-shadow: 0 0 0 1px var(--b1l-divisoria); }
 }
 
@@ -167,24 +172,29 @@
 .b1l__leitura { display: block; font-size: var(--b1l-leitura-letra); line-height: 16px; letter-spacing: var(--b1l-nota-espaco); color: var(--b1l-secundario); }
 .b1l__det.is-alerta { color: var(--b1l-erro); }
 
-/* O valor: encostado à direita, em cinza, quebrando em quantas linhas precisar. Nunca é cortado. */
+/* O valor: encostado à direita, escuro (vazio ou travado: cinza), quebrando em quantas linhas precisar. Nunca é cortado. */
 .b1l__val { flex: 1 1 auto; min-width: var(--b1l-min-valor); max-width: var(--b1l-max-valor); margin-left: auto; display: block; text-align: right; color: var(--b1l-valor); }
-.b1l__texto { display: block; min-width: 0; white-space: normal; overflow-wrap: break-word; text-align: right; font-size: var(--b1l-letra); line-height: var(--b1l-letra-altura); font-weight: 400; letter-spacing: var(--b1l-letra-espaco); color: inherit; text-transform: none; }
-.b1l__val.is-vazio, .b1l__texto.is-vazio { color: var(--b1l-vazio); }
-.b1l__val.is-cinza { color: var(--b1l-secundario); }
+.b1l__texto { display: block; min-width: 0; white-space: normal; overflow-wrap: break-word; text-align: right; font-size: var(--b1l-letra); line-height: var(--b1l-letra-altura); font-weight: inherit; letter-spacing: var(--b1l-letra-espaco); color: inherit; text-transform: none; }
+button.b1l .b1l__val { font-weight: var(--b1l-valor-peso); }
+.b1l .b1l__val.is-vazio, .b1l .b1l__texto.is-vazio { color: var(--b1l-vazio); font-weight: 400; }
 /* A setinha ›: 16 × 17 num lugar de 19 px, no meio da altura da linha. */
 /* (o traço é o do modelo: a regra geral dos ícones do celular deixaria a setinha mais fina que a do iPhone) */
 .b1l .b1l__seta:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj) { stroke-width: var(--b1l-seta-traco) !important; }
 .b1l__seta { flex: none; align-self: center; width: var(--b1l-seta-largura); height: var(--b1l-seta-altura); margin-left: calc(var(--b1l-seta-espaco) - var(--b1l-seta-largura) - var(--b1l-entre-nome-valor)); color: var(--b1l-seta); }
 .b1l__alerta { flex: none; color: var(--b1l-erro); }
 .b1l.is-erro .b1l__rot:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj), .b1l.is-erro :is(.b1l__val, .b1l__texto).is-vazio { color: var(--b1l-erro) !important; }
-.b1l.is-leitura :is(.b1l__texto, .b1l__val), .b1l.is-travado :is(.b1l__texto, .b1l__val) { color: var(--b1l-valor); }
+.b1l:is(.is-travado, .tem-trava) :is(.b1l__texto, .b1l__val, .b1l__espelho) { color: var(--b1l-secundario); font-weight: 400; }
+/* O SINAL do campo, à direita do valor: lápis (digitar), calendário e relógio (data e hora), "=" (calculado) e
+   cadeado (travado). A escolha já tem a setinha › e o número já tem a cápsula. O lápis some com o campo preenchido. */
+.b1l__sinal { flex: none; align-self: center; display: grid; place-items: center; min-width: 16px; color: var(--b1l-seta); pointer-events: none; }
+.b1l--longo .b1l__sinal { display: none; }
+.b1l:focus-within .b1l__sinal.is-digitar { display: none; }
 
 /* 3.3 O CONTROLE dentro da linha (caixa de digitar, escolha, data, chave, texto longo): sem caixa, sem moldura,
    com a letra da linha. É o único lugar que veste controle; a tela não veste nada. */
 .b1l__ctl { position: relative; flex: 1 1 auto; min-width: var(--b1l-min-valor); max-width: var(--b1l-max-valor); margin-left: auto; display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
-.b1l__ctl :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]):not([type="range"]):not([type="color"]), output, textarea, select:not([aria-hidden="true"]), button[role="combobox"]:not(.b1l__botao)):not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { flex: 1 1 0; min-width: 0 !important; width: 100% !important; max-width: 100% !important; height: auto !important; min-height: var(--b1l-letra-altura) !important; margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; outline: 0 !important; box-shadow: none !important; background: transparent !important; background-image: none !important; appearance: none; -webkit-appearance: none; font-family: inherit !important; font-size: var(--b1l-letra) !important; line-height: var(--b1l-letra-altura) !important; font-weight: 400 !important; letter-spacing: var(--b1l-letra-espaco) !important; color: var(--b1l-rotulo) !important; text-align: right !important; text-transform: none !important; text-overflow: ellipsis; }
-/* Fora da digitação o valor é cinza; digitando, preto. Texto longo (Observações) é sempre preto. */
+.b1l__ctl :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]):not([type="range"]):not([type="color"]), output, textarea, select:not([aria-hidden="true"]), button[role="combobox"]:not(.b1l__botao)):not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { flex: 1 1 0; min-width: 0 !important; width: 100% !important; max-width: 100% !important; height: auto !important; min-height: var(--b1l-letra-altura) !important; margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; outline: 0 !important; box-shadow: none !important; background: transparent !important; background-image: none !important; appearance: none; -webkit-appearance: none; font-family: inherit !important; font-size: var(--b1l-letra) !important; line-height: var(--b1l-letra-altura) !important; font-weight: var(--b1l-valor-peso) !important; letter-spacing: var(--b1l-letra-espaco) !important; color: var(--b1l-rotulo) !important; text-align: right !important; text-transform: none !important; text-overflow: ellipsis; }
+/* O que foi digitado ou escolhido é escuro e forte. Texto longo (Observações) é escuro em peso normal. */
 .b1l__ctl :is(input, output, select):not(:focus):not(#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj) { color: var(--b1l-valor) !important; }
 .b1l__ctl :is(output, output *):not(#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj) { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; overflow-wrap: break-word; }
 .b1l__ctl :is(input, textarea)::placeholder { color: var(--b1l-vazio) !important; opacity: 1; font-weight: 400 !important; text-transform: none !important; letter-spacing: var(--b1l-letra-espaco) !important; }
@@ -198,27 +208,43 @@
 .b1l__ctl > :is(div, label) > :is(svg, button, span):not(#mj#mj#mj#mj#mj#mj#mj#mj#mj), .b1l__ctl > svg:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { position: static !important; transform: none !important; flex: none; margin: 0 !important; }
 .b1l__ctl > :is(div, label) > :is(button, span):not(.b1l__botao):not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { width: auto !important; height: auto !important; min-width: 0 !important; min-height: 0 !important; padding: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; font-size: var(--b1l-letra) !important; font-weight: 400 !important; color: var(--b1l-secundario) !important; }
 .b1l__ctl svg:not(.b1l__seta):not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { flex: none; width: 18px !important; height: 18px !important; color: var(--b1l-seta) !important; }
-.b1l.is-leitura .b1l__ctl :is(input, output, textarea, select):not(#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj), .b1l__ctl :is(input, textarea, select):disabled:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj) { color: var(--b1l-valor) !important; -webkit-text-fill-color: var(--b1l-valor); opacity: 1 !important; }
+.b1l__ctl :is(input, textarea, select):disabled:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj) { color: var(--b1l-valor) !important; -webkit-text-fill-color: var(--b1l-valor); opacity: 1 !important; }
+.b1l.tem-trava .b1l__ctl :is(input, output, textarea, select):not(#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj) { color: var(--b1l-secundario) !important; -webkit-text-fill-color: var(--b1l-secundario); font-weight: 400 !important; }
 
 /* Valor de escolha (`B1ValorEscolha`): o valor quebra como os outros; a setinha › fica ao lado, no lugar dela. */
 .b1l__embrulho { display: flex; flex: 1 1 0; min-width: 0; justify-content: flex-end; align-self: stretch; }
 .b1l__escolha { display: flex; flex: 0 1 auto; align-items: center; align-self: stretch; justify-content: flex-end; gap: 0; min-width: 0; max-width: 100%; }
 .b1l__escolha > .b1l__seta { margin-left: calc(var(--b1l-seta-espaco) - var(--b1l-seta-largura)); }
 /* A ação de texto à direita ("Adicionar"): azul, 14 px, sem setinha. */
-.b1l__botao.is-acao .b1l__texto { font-size: var(--b1l-acao-letra); color: var(--b1l-acao); }
-.b1l .b1l__botao:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { flex: 0 1 auto; display: block !important; min-width: 0 !important; width: auto !important; max-width: 100% !important; height: auto !important; min-height: var(--b1l-letra-altura) !important; margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; font: inherit !important; letter-spacing: inherit !important; color: var(--b1l-valor) !important; text-align: right !important; text-transform: none !important; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.b1l__botao.is-acao .b1l__texto { font-size: var(--b1l-acao-letra); font-weight: 400; color: var(--b1l-acao); }
+.b1l .b1l__botao:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { flex: 0 1 auto; display: block !important; min-width: 0 !important; width: auto !important; max-width: 100% !important; height: auto !important; min-height: var(--b1l-letra-altura) !important; margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; font: inherit !important; font-weight: var(--b1l-valor-peso) !important; letter-spacing: inherit !important; color: var(--b1l-valor) !important; text-align: right !important; text-transform: none !important; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .b1l .b1l__botao:disabled:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { color: var(--b1l-valor) !important; cursor: default; opacity: 1 !important; }
 
 /* A UNIDADE do número decimal ("kg", "ha"): ao lado do valor, separada dele, na cor do valor. Quem a põe é a linha
    (tira do nome do campo). "%" vai colado no número. */
-.b1l__unid { flex: none; margin-left: -1px; font-size: var(--b1l-letra); line-height: var(--b1l-letra-altura); letter-spacing: var(--b1l-letra-espaco); color: var(--b1l-valor); white-space: nowrap; }
+.b1l__unid { flex: none; margin-left: -1px; font-size: var(--b1l-letra); line-height: var(--b1l-letra-altura); letter-spacing: var(--b1l-letra-espaco); color: var(--b1l-secundario); white-space: nowrap; }
 .b1l__unid.is-colada { margin-left: -6px; }
 
 /* Valor digitado: caixa de digitar só tem uma linha; fora da digitação aparece o "espelho", que quebra como os outros. */
-.b1l__espelho { flex: 0 1 auto; cursor: text; color: var(--b1l-valor); }
+.b1l__espelho { flex: 0 1 auto; cursor: text; color: var(--b1l-valor); font-weight: var(--b1l-valor-peso); }
 .b1l.tem-espelho:focus-within .b1l__espelho { display: none; }
 .b1l.tem-espelho:not(:focus-within) .b1l__ctl :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), output):not(#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj) { position: absolute !important; flex: none !important; width: 1px !important; min-width: 0 !important; height: 1px !important; min-height: 0 !important; opacity: 0 !important; pointer-events: none !important; }
 .b1l.tem-espelho:not(:focus-within) .b1l__ctl > :is(div, label):not(#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj) { flex: 0 0 auto; width: auto !important; }
+
+/* NÚMERO de digitar: uma cápsula cinza, sem borda, para dar para ver que ali se digita; na digitação, contorno verde.
+   A caixa de digitar e o espelho dividem o mesmo lugar: a cápsula tem a largura do número e não pula no toque. */
+.b1l.b1l--numero .b1l__ctl { flex: 0 1 auto; min-width: var(--b1l-numero-minimo); min-height: var(--b1l-numero-altura); margin-top: -8px; margin-bottom: -8px; padding: 0 14px; justify-content: center; border-radius: 999px; background: var(--b1l-campo); cursor: text; font-variant-numeric: tabular-nums; }
+.b1l--numero .b1l__ctl:focus-within { box-shadow: 0 0 0 2px var(--b1l-acento); }
+.b1l--numero.is-erro .b1l__ctl { box-shadow: 0 0 0 1.5px var(--b1l-erro); }
+.b1l--numero.is-direto .b1l__ctl { display: grid; grid-template-columns: minmax(0, auto) auto; align-items: center; }
+.b1l--numero.is-direto .b1l__ctl .b1l__espelho:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { grid-area: 1 / 1; display: block; text-align: center; white-space: nowrap; }
+.b1l--numero.is-direto .b1l__ctl:focus-within .b1l__espelho:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { visibility: hidden; }
+.b1l--numero.is-direto .b1l__ctl input:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj) { grid-area: 1 / 1; position: static !important; width: 0 !important; min-width: 100% !important; height: var(--b1l-numero-altura) !important; text-align: center !important; pointer-events: auto !important; -moz-appearance: textfield; }
+.b1l--numero.is-direto .b1l__ctl input:focus:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj) { opacity: 1 !important; }
+.b1l--numero .b1l__ctl input:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj)::-webkit-inner-spin-button, .b1l--numero .b1l__ctl input:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj)::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.b1l--numero .b1l__unid { margin-left: 0; }
+/* A linha em que se está digitando fica marcada: fundo verde bem claro e um traço verde na beirada. */
+.b1l--digita:focus-within, .b1l--digita:focus-within:active { background: var(--b1l-foco); box-shadow: inset 3px 0 0 var(--b1l-acento); }
 
 /* Chave, data e hora: o controle tem a largura dele e o nome fica com o resto da linha. */
 .b1l:is(.b1l--chave, .b1l--data) .b1l__rot:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { flex: 1 1 0; max-width: none; }
@@ -250,7 +276,7 @@
 .b1l--longo { flex-direction: column; align-items: stretch; gap: 6px; }
 .b1l--longo .b1l__rot:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { flex: none; min-width: 0; max-width: none; }
 .b1l--longo .b1l__ctl { flex: none; min-width: 0; max-width: none; margin-left: 0; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 4px; }
-.b1l--longo .b1l__ctl textarea:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj) { flex: none; min-height: var(--b1l-longo-minimo) !important; line-height: var(--b1l-longo-altura) !important; text-align: left !important; white-space: pre-wrap; resize: none; overflow: hidden; color: var(--b1l-rotulo) !important; }
+.b1l--longo .b1l__ctl textarea:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj) { flex: none; min-height: var(--b1l-longo-minimo) !important; line-height: var(--b1l-longo-altura) !important; text-align: left !important; white-space: pre-wrap; resize: none; overflow: hidden; font-weight: 400 !important; color: var(--b1l-rotulo) !important; }
 .b1l--longo .b1l__dica { position: absolute; top: 0; left: 0; line-height: var(--b1l-longo-altura); color: var(--b1l-vazio); pointer-events: none; }
 .b1l__conta { align-self: flex-end; font-size: var(--b1l-nota-letra); line-height: var(--b1l-nota-altura); letter-spacing: var(--b1l-nota-espaco); color: var(--b1l-secundario); font-variant-numeric: tabular-nums; }
 .b1l__conta { text-align: right; }
@@ -282,7 +308,7 @@
 .b1l-aviso :is(p, span, strong, b, a):not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { margin: 0 !important; font-size: inherit !important; line-height: inherit !important; color: inherit; }
 .b1l-aviso :is(strong, b):not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { font-weight: 600 !important; }
 
-/* 3.4b Peças que acompanham a linha: título com ação, linha de ação, caixa de marcar, "X de total", texto de apoio. */
+/* 3.4b Peças que acompanham a linha: título com ação, linha de ação, caixa de marcar, texto de apoio. */
 .b1l-secao--acao:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .b1l-secao--acao > :is(button, a):not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { flex: none; width: auto !important; height: auto !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; font-family: var(--b1l-fonte) !important; font-size: var(--b1l-acao-letra) !important; line-height: var(--b1l-secao-altura) !important; font-weight: 400 !important; letter-spacing: var(--b1l-secao-espaco) !important; color: var(--b1l-acao) !important; text-transform: none !important; text-decoration: none !important; cursor: pointer; }
 .b1l-secao--acao > :is(button, a).is-erro:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { color: var(--b1l-erro) !important; }
@@ -296,9 +322,6 @@
 .b1l .b1l__marca:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { flex: none; appearance: none; -webkit-appearance: none; width: 24px !important; height: 24px !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; border: 1.5px solid var(--b1l-seta) !important; border-radius: 6px !important; background: transparent center / 16px 16px no-repeat !important; box-shadow: none !important; cursor: pointer; }
 .b1l .b1l__marca:checked:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { border-color: var(--b1l-acento) !important; background-color: var(--b1l-acento) !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") !important; }
 .b1l.is-fora .b1l__rot:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj) { color: var(--b1l-secundario) !important; }
-.b1l__com-total { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
-.b1l__com-total input:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj#mj) { flex: none; width: 5ch !important; }
-.b1l__total { flex: none; white-space: nowrap; color: var(--b1l-secundario); }
 .b1l__sob { padding: 0 var(--b1l-recuo) 10px; }
 .b1l-apoio:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { display: block; margin: 0 0 var(--b1l-entre-cartoes) !important; padding: 0 var(--b1l-recuo) !important; border: 0 !important; background: transparent !important; font-family: var(--b1l-fonte) !important; font-size: var(--b1l-nota-letra) !important; line-height: var(--b1l-nota-altura) !important; font-weight: 400 !important; letter-spacing: var(--b1l-nota-espaco) !important; color: var(--b1l-secundario) !important; text-align: left; text-transform: none !important; }
 .b1l-apoio.is-alerta:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { color: var(--b1l-erro) !important; }

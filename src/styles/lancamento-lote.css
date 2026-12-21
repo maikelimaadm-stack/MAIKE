@@ -1347,12 +1347,13 @@
 .mk-mv__cat-toque { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 12px; margin: 0; cursor: pointer; }
 .mk-mv__cat-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .mk-mv__cat-nome { font-size: var(--ds-t-corpo, 14px); font-weight: 600; color: var(--ds-texto); overflow-wrap: anywhere; line-height: 1.25; }
-.mk-mv__cat-sub { font-size: var(--ds-t-rotulo, 12px); }
+.mk-mv__cat-sub { font-size: var(--ds-t-rotulo, 12px); color: var(--ds-texto-2); font-variant-numeric: tabular-nums; }
+.mk-mv__cat-sub.is-alerta { color: var(--ds-erro); font-weight: 600; }
 .mk-mv__cat-total { font-size: var(--ds-t-corpo, 14px); font-weight: 600; color: var(--ds-texto); white-space: nowrap; }
 .mk-mv__qtd { display: flex; align-items: center; gap: 8px; flex: none; }
 .mk-mv__qtd-ed, .mk-mv__qtd-max { width: 64px; height: 42px; border-radius: 10px; font-size: var(--ds-t-corpo, 14px); text-align: center; box-sizing: border-box; border: 0; }
-.mk-mv__qtd-ed { background: var(--ds-superficie-2); color: var(--ds-texto); font-weight: 700; -moz-appearance: textfield; }
-.mk-mv__qtd-ed:focus { outline: none; box-shadow: 0 0 0 2px var(--ds-acento-anel); }
+.mk-mv__qtd-ed { width: 96px; border-radius: 999px; background: var(--ds-superficie-2); color: var(--ds-texto); font-weight: 700; font-variant-numeric: tabular-nums; -moz-appearance: textfield; }
+.mk-mv__qtd-ed:focus { outline: none; box-shadow: 0 0 0 2px var(--ds-acento); }
 .mk-mv__qtd-ed::-webkit-outer-spin-button, .mk-mv__qtd-ed::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .mk-mv__qtd-max { display: inline-flex; align-items: center; justify-content: center; gap: 3px; background: var(--ds-superficie-2); color: var(--ds-texto-3); font-weight: 600; }
 .mk-mv__de { font-size: 13px; color: var(--ds-texto-2); }
