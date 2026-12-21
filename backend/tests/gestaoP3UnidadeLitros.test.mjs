@@ -41,7 +41,7 @@ const VETORES = JSON.parse(readFileSync(new URL('../../tests/smoke/fixtures/rate
  * arquivo: qualquer mudança no caminho KG/SACO/UN muda o hash.
  */
 // D-PROD-645: o custo por kg da compra passou a 8 casas (e o caso kg_residuo_alto mudou para continuar recusando).
-// D-PROD-654: o geral passou a ser rateado só entre as mercadorias; o único caso que mudou foi o vetor
+// D-PROD-655: o geral passou a ser rateado só entre as mercadorias; o único caso que mudou foi o vetor
 // brl_mercadoria_servico_desconto_acrescimo (o serviço sai do rateio do desconto 1,00 e do acréscimo 0,50: linhas 9,94 /
 // 5,01 / 89,55). Os outros planos e as recusas de referência saem byte a byte iguais (sem os campos novos, que valem o
 // neutro). Conferido campo a campo contra a `main` ebffd19.
@@ -53,36 +53,36 @@ const HASH_PURO_ANTES = 'f4917839ebeb97b480546595b944e7e09baab7410444e9f7ce9f242
 const HASH_API_ANTES = '4cf4c5da3019c1978bcad050191e747f5770139758ab8e6555cce4fc7dee8caf';
 
 /**
- * D-PROD-654 (etapa 03): os campos novos (ajustes da linha, geral em percentual, despesas de aquisição, custo total e
+ * D-PROD-655 (etapa 03): os campos novos (ajustes da linha, geral em percentual, despesas de aquisição, custo total e
  * resumo dos valores) saem da comparação com o HEAD de antes; sem os campos novos no corpo eles valem o neutro
  * (nenhum ajuste, zero, geral em VALOR), conferido aqui. Os vetores criados na etapa 03 ficam fora dos casos.
  */
-const CAMPOS_D654 = new Set([
+const CAMPOS_D655 = new Set([
   'desconto', 'acrescimo', 'subtotal', 'valor_desconto_item', 'valor_acrescimo_item', 'valor_despesas_documento', 'valor_despesas_externas', 'custo_total',
   'desconto_tipo', 'desconto_percentual', 'acrescimo_tipo', 'acrescimo_percentual', 'valor_desconto_geral', 'valor_acrescimo_geral', 'despesas', 'resumo_valores',
   'desconto_informado', 'acrescimo_informado',
 ]);
 /** @param {string} k @param {any} v */
-const neutroD654 = (k, v) => {
+const neutroD655 = (k, v) => {
   if (v === null || v === undefined) return true;
   if (k === 'desconto_tipo' || k === 'acrescimo_tipo') return v === 'VALOR';
   if (k === 'despesas') return Array.isArray(v) && v.length === 0;
   if (k === 'resumo_valores' || k === 'subtotal' || k === 'custo_total' || k === 'valor_desconto_geral' || k === 'valor_acrescimo_geral') return true;
   return new Prisma.Decimal(v.toString()).isZero();
 };
-/** Tira os campos da D-PROD-654 (conferindo o neutro) de um valor qualquer. @param {any} v @returns {any} */
-const semD654 = (v) => {
-  if (Array.isArray(v)) return v.map(semD654);
+/** Tira os campos da D-PROD-655 (conferindo o neutro) de um valor qualquer. @param {any} v @returns {any} */
+const semD655 = (v) => {
+  if (Array.isArray(v)) return v.map(semD655);
   if (v && typeof v === 'object' && !Prisma.Decimal.isDecimal(v) && !(v instanceof Date)) {
     return Object.fromEntries(Object.entries(v).filter(([k, x]) => {
-      if (!CAMPOS_D654.has(k)) return true;
-      assert.ok(neutroD654(k, x), `campo da D-PROD-654 fora do neutro: ${k} = ${JSON.stringify(x)}`);
+      if (!CAMPOS_D655.has(k)) return true;
+      assert.ok(neutroD655(k, x), `campo da D-PROD-655 fora do neutro: ${k} = ${JSON.stringify(x)}`);
       return false;
-    }).map(([k, x]) => [k, semD654(x)]));
+    }).map(([k, x]) => [k, semD655(x)]));
   }
   return v;
 };
-const VETORES_D654 = new Set([
+const VETORES_D655 = new Set([
   'brl_dono_01_bruto', 'brl_dono_02_desconto_item_percentual', 'brl_dono_03_acrescimo_item_percentual', 'brl_dono_04_desconto_geral_frete_no_documento',
   'brl_dono_09_frete_fora_do_documento', 'brl_desconto_geral_percentual_so_mercadorias', 'brl_despesa_quantidade_mesma_unidade', 'brl_despesa_quantidade_unidades_diferentes',
 ]);
@@ -181,7 +181,7 @@ const referenciaPura = (caso) => {
 
 /** Casos KG/SACO/UN (os vetores compartilhados + bordas). Nenhum usa L. */
 const CASOS_KG_SACO = () => [
-  ...VETORES.casos.filter((c) => !VETORES_D654.has(c.id)).map((c) => ({
+  ...VETORES.casos.filter((c) => !VETORES_D655.has(c.id)).map((c) => ({
     id: c.id, casas: c.casas, moeda: c.perfil.moeda, direcao: c.direcao, valor_desconto: c.valor_desconto, valor_acrescimo: c.valor_acrescimo,
     itens: c.itens.map((i) => ({ ...i })),
   })),
@@ -214,7 +214,7 @@ const REFERENCIAS_KG_SACO = () => [
 describe('U1 — KG, SACO e UN: plano, recusas e referências byte a byte iguais aos de antes', () => {
   test('sha256 do JSON canônico = o do HEAD e39d318b', () => {
     const tudo = {
-      planos: CASOS_KG_SACO().map((c) => ({ id: c.id, ...semD654(planoPuro(c)) })),
+      planos: CASOS_KG_SACO().map((c) => ({ id: c.id, ...semD655(planoPuro(c)) })),
       referencias: REFERENCIAS_KG_SACO().map((c) => ({ id: c.id, problemas: referenciaPura(c) })),
     };
     const json = JSON.stringify(tudo);
@@ -384,7 +384,7 @@ describe('U4 — KG + SACO pela API: resposta e linhas iguais às de antes', () 
     };
     assert.ok(linhas.movimentos.length >= 6, 'compra (2), venda (2) e estorno da venda (2)');
     assert.ok(linhas.movimentos.every((m) => m.unidade_medida === 'KG'), 'rótulo KG em todos, inclusive do Produto SACO');
-    const json = normalizar(semD654({ compra, venda, cancelada, linhas }), [s.admLogin]);
+    const json = normalizar(semD655({ compra, venda, cancelada, linhas }), [s.admLogin]);
     assert.equal(sha(json), HASH_API_ANTES, 'o caminho KG/SACO mudou: resposta e linhas têm de ser as de antes');
   });
 });

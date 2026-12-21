@@ -38,7 +38,7 @@ const DECIMAL = { type: 'string', pattern: PADRAO_DECIMAL.source };
 const CUSTO = { type: 'string', pattern: PADRAO_CUSTO.source };
 const OPERATION_ID = { type: 'string', pattern: PADRAO_OPERATION_ID.source };
 /**
- * D-PROD-654 — desconto ou acréscimo (da linha ou geral): em valor (`valor`, até 4 casas) ou em percentual (`percentual`,
+ * D-PROD-655 — desconto ou acréscimo (da linha ou geral): em valor (`valor`, até 4 casas) ou em percentual (`percentual`,
  * 0 a 100, até 6 casas); nulo = nenhum. O formato fino (casas, teto do percentual) é conferido pelo serviço (400).
  */
 const AJUSTE = {
@@ -78,7 +78,7 @@ const ITEM = {
   properties: {
     produto_id: ID, local_estoque_id: ID, unidade: { type: 'string', minLength: 1, maxLength: 8 }, quantidade: DECIMAL, custo_unitario: CUSTO, custo_zero: { type: 'boolean' },
     lote_fabricante: TEXTO_NULO(64), data_validade: { type: ['string', 'null'], pattern: '^\\d{4}-\\d{2}-\\d{2}$' },
-    desconto: AJUSTE, acrescimo: AJUSTE, // D-PROD-654
+    desconto: AJUSTE, acrescimo: AJUSTE, // D-PROD-655
   },
 };
 /** D-PROD-576: uma despesa da entrada (rateada entre as linhas por valor ou por quantidade). */
@@ -103,7 +103,7 @@ const CRIAR = {
       centro_custo_id: { anyOf: [ID, { type: 'null' }] }, centro_resultado_id: { anyOf: [ID, { type: 'null' }] }, observacao: TEXTO_NULO(500),
       itens: { type: 'array', minItems: 1, maxItems: MAX_ITENS, items: ITEM },
       despesas: DESPESAS,
-      desconto_geral: AJUSTE, acrescimo_geral: AJUSTE, // D-PROD-654
+      desconto_geral: AJUSTE, acrescimo_geral: AJUSTE, // D-PROD-655
     },
   },
 };

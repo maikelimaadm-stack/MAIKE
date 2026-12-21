@@ -9,11 +9,14 @@
  *   data-contraste       padrao | alto                     (guardada; "sistema" segue `prefers-contrast: more`)
  *   data-movimento       normal | reduzido                 (guardada; "sistema" segue `prefers-reduced-motion`)
  *   data-conexao         online | offline                  (estado do aparelho)
+ *   data-faixa           celular | tablet | computador     (D-PROD-654: largura da janela, `src/lib/tela/faixas.js`)
  *
  * As preferências ficam no aparelho (`mk-aparencia`, JSON, só valores conhecidos). Enquanto não há tela para
  * escolhê-las, valem os padrões: densidade e tamanho "padrao", contraste e movimento seguindo o sistema. O nome
  * `data-densidade` (dos formulários, B1Field) continua como está; este é o da aplicação inteira.
  */
+
+import { faixaDaLargura } from "@/lib/tela/faixas";
 
 export const CHAVE_APARENCIA = "mk-aparencia";
 
@@ -61,7 +64,7 @@ const casa = (consulta) => {
 /**
  * Os valores finais dos atributos.
  * @param {PreferenciasDeAparencia} p
- * @param {{ contrasteAlto?: boolean, menosMovimento?: boolean, online?: boolean }} [sistema]
+ * @param {{ contrasteAlto?: boolean, menosMovimento?: boolean, online?: boolean, largura?: number }} [sistema]
  */
 export function resolverContratos(p, sistema = {}) {
   const contrasteAlto = sistema.contrasteAlto ?? casa("(prefers-contrast: more)");
@@ -73,6 +76,7 @@ export function resolverContratos(p, sistema = {}) {
     "data-contraste": p.contraste === "sistema" ? (contrasteAlto ? "alto" : "padrao") : p.contraste,
     "data-movimento": p.movimento === "sistema" ? (menosMovimento ? "reduzido" : "normal") : p.movimento === "reduzido" ? "reduzido" : "normal",
     "data-conexao": online ? "online" : "offline",
+    "data-faixa": faixaDaLargura(sistema.largura ?? (typeof window === "undefined" ? 1280 : window.innerWidth)),
   };
 }
 
@@ -123,6 +127,7 @@ export function iniciarContratos() {
     }
   }
   window.addEventListener("online", reaplicar);
+  window.addEventListener("resize", reaplicar, { passive: true });
   window.addEventListener("offline", reaplicar);
   window.addEventListener("storage", (e) => {
     if (e.key === CHAVE_APARENCIA || e.key === null) reaplicar();

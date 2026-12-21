@@ -493,7 +493,7 @@ describe('RI2 — fluxos com rateio por item', () => {
     const estoqueAntes = [await estoqueAtual(e.sal), await estoqueAtual(e.milho)];
     const d = await A.criar(s.token, doc);
     assert.deepEqual([d.valor_total, d.rateio_escopo, d.rateios], ['440.05', 'POR_ITEM', []]);
-    // D-PROD-654: desconto e acréscimo do cabeçalho só entre as mercadorias (o serviço fica com o subtotal).
+    // D-PROD-655: desconto e acréscimo do cabeçalho só entre as mercadorias (o serviço fica com o subtotal).
     assert.deepEqual(d.itens.map((i) => [i.valor_desconto_rateado, i.valor_acrescimo_rateado, i.valor_liquido]), [['7.41', '0.04', '292.63'], ['2.59', '0.01', '102.42'], ['0.00', '0.00', '45.00']]);
     assert.deepEqual(valoresDoDetalhe(d), [['292.63'], ['61.45', '40.97'], ['31.50', '13.50']]);
     assert.deepEqual(d.itens[1].rateios.map((r) => [r.natureza_nome, r.natureza_tipo, r.centro_custo_nome, r.percentual]), [['FRETE 1', 'DESPESA', 'REBANHO 1', '60.000000'], ['FRETE 1', 'DESPESA', 'LAVOURA 1', '40.000000']]);
@@ -801,7 +801,7 @@ describe('RI8 — cancelamento e imutabilidade', () => {
     const s = await montarTenant(app);
     const e = s.e1;
     const p = prisma();
-    // D-PROD-654: o desconto 0,30 do cabeçalho vai todo para a mercadoria (30,00 → 29,70); o serviço fica com 10,00.
+    // D-PROD-655: o desconto 0,30 do cabeçalho vai todo para a mercadoria (30,00 → 29,70); o serviço fica com 10,00.
     const doc = docItens(e, [
       mercadoria(s, e.sal, '20', '1.50', [linha(e.desp, { centro_custo_id: e.cc.id, valor: '17.82' }), linha(e.desp, { centro_custo_id: e.cc2.id, valor: '11.88' })]),
       servico('10.00', [linha(e.desp3, { valor: '10.00' })]),

@@ -111,13 +111,13 @@ export const totalDasDespesasGravadas = (entrada) => {
   return valores.length ? somar(valores, 4) : '';
 };
 
-// ─── prévia do rateio (D-PROD-654) ─────────────────────────────────────────
+// ─── prévia do rateio (D-PROD-655) ─────────────────────────────────────────
 
 /** Divisão inteira com o resto (BigInt, não negativos). @param {bigint} a @param {bigint} b */
 const divResto = (a, b) => [a / b, a % b];
 
 /**
- * D-PROD-654 — a PRÉVIA do rateio das despesas entre as linhas, a mesma conta do servidor (`ratearDespesas`): cada
+ * D-PROD-655 — a PRÉVIA do rateio das despesas entre as linhas, a mesma conta do servidor (`ratearDespesas`): cada
  * despesa dividida pelo peso de cada linha — o LÍQUIDO da linha (`valor_liquido`, com desconto e acréscimo; sem ele, o
  * `valor_total`) no critério VALOR, a quantidade de estoque no critério QUANTIDADE; sem peso no VALOR (todas valendo
  * zero), pela quantidade. Em 0,0001, sem sobra nem falta: cada parte truncada e as unidades que faltam vão às linhas de

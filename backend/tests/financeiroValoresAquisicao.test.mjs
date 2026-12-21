@@ -1,5 +1,5 @@
 /**
- * D-PROD-654 (Estoque × Financeiro, etapa 03) — valores da compra na Central de Lançamentos.
+ * D-PROD-655 (Estoque × Financeiro, etapa 03) — valores da compra na Central de Lançamentos.
  * PostgreSQL real, HTTP autenticado, prova pelas linhas gravadas (documento, itens, despesas, lote, movimento, títulos).
  *
  *  V1. cenários do proprietário pela API: rascunho → prévia → confirmação → lote, movimento, títulos e resumo:
@@ -172,7 +172,7 @@ describe('V2 — geral só entre as mercadorias', () => {
     assert.equal((await efeitos(c))[0].mov_valor, '90.0000');
   });
 
-  test('desconto geral em valor também fica só nas mercadorias (D-PROD-654 muda o documento com serviço)', async () => {
+  test('desconto geral em valor também fica só nas mercadorias (D-PROD-655 muda o documento com serviço)', async () => {
     const s = await montarTenant(app);
     const e = s.e1;
     const p1 = await novoProduto(s, e);
@@ -241,7 +241,7 @@ describe('V3 — validações e PUT', () => {
         422, 'OPERACAO_REFERENCIA_INVALIDA', 'fornecedor_despesa_nao_encontrado'],
       [doc(e, s.local, [item(p1, '10', '10')], { despesas: [{ ...frete, valor: 10 }] }), 400, 'REQUEST_VALIDATION_FAILED', 'valor_deve_ser_texto'],
       [doc(e, s.local, [item(p1, '10', '10', { desconto: { tipo: 'PERCENTUAL', percentual: 10 } })]), 400, 'REQUEST_VALIDATION_FAILED', 'valor_deve_ser_texto'],
-      // D-PROD-654: ajuste informado com mais de 12 dígitos inteiros não cabe na coluna (DECIMAL(18,6)).
+      // D-PROD-655: ajuste informado com mais de 12 dígitos inteiros não cabe na coluna (DECIMAL(18,6)).
       [doc(e, s.local, [item(p1, '10', '10', { desconto: { tipo: 'VALOR', valor: '1000000000000' } })]), 400, 'REQUEST_VALIDATION_FAILED', 'numero_invalido'],
     ];
     for (const [corpo, status, code, reason] of casos) {
@@ -259,7 +259,7 @@ describe('V3 — validações e PUT', () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-describe('V3b — total conferido depois de todos os ajustes (D-PROD-654)', () => {
+describe('V3b — total conferido depois de todos os ajustes (D-PROD-655)', () => {
   test('bruto 100, acréscimo de 100% na linha e desconto geral 150: total 50, aceito como na prévia da tela', async () => {
     const s = await montarTenant(app);
     const e = s.e1;

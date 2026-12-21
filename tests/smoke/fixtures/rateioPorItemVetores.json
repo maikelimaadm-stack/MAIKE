@@ -1,5 +1,5 @@
 {
-  "$comentario": "D-PROD-156 (P3-02): vetores COMPARTILHADOS do rateio gerencial POR ITEM. Consumidos pelo backend (backend/tests/gestaoP3RateioItem.test.mjs: plano puro e PostgreSQL real) e pela tela (src/lib e o backend falso de tests/smoke/fixtures). Gerados pelo plano do backend (operacaoFinanceiraPlano.js) e conferidos pelo teste. Regra: a base de cada item é o seu valor_liquido = subtotal − desconto rateado + acréscimo rateado (rateio do cabeçalho de rateioCabecalhoVetores.json: maiores restos em unidades mínimas, empate → menor ordem). VALOR: cada linha > 0 e Σ das linhas do item = líquido do item, exato; o percentual é informativo, ROUND_HALF_UP(valor × 100 / líquido do item, 6). PERCENTUAL: Σ = 100 por item; cada linha recebe o piso de líquido × p / 100 em unidades mínimas e a sobra vai 1 unidade por vez às linhas de MAIOR resto (empate → menor ordem): o MESMO algoritmo do rateio geral. Linha que fica zero → 422 valor_linha_zero. rateio_consolidado: soma por (natureza, centro de custo, centro de resultado) na ordem da 1ª aparição (itens em ordem, depois as linhas), percentual sobre valor_total (6 casas); Σ valor = valor_total. Strings na escala: dinheiro nas casas da moeda, percentual com 6. D-PROD-654 (etapa 03): o desconto e o acréscimo do cabeçalho passam a ser rateados só entre as MERCADORIAS (serviço fora; sem mercadoria, entre todas): os casos com serviço e desconto/acréscimo foram regerados pelo plano do backend.",
+  "$comentario": "D-PROD-156 (P3-02): vetores COMPARTILHADOS do rateio gerencial POR ITEM. Consumidos pelo backend (backend/tests/gestaoP3RateioItem.test.mjs: plano puro e PostgreSQL real) e pela tela (src/lib e o backend falso de tests/smoke/fixtures). Gerados pelo plano do backend (operacaoFinanceiraPlano.js) e conferidos pelo teste. Regra: a base de cada item é o seu valor_liquido = subtotal − desconto rateado + acréscimo rateado (rateio do cabeçalho de rateioCabecalhoVetores.json: maiores restos em unidades mínimas, empate → menor ordem). VALOR: cada linha > 0 e Σ das linhas do item = líquido do item, exato; o percentual é informativo, ROUND_HALF_UP(valor × 100 / líquido do item, 6). PERCENTUAL: Σ = 100 por item; cada linha recebe o piso de líquido × p / 100 em unidades mínimas e a sobra vai 1 unidade por vez às linhas de MAIOR resto (empate → menor ordem): o MESMO algoritmo do rateio geral. Linha que fica zero → 422 valor_linha_zero. rateio_consolidado: soma por (natureza, centro de custo, centro de resultado) na ordem da 1ª aparição (itens em ordem, depois as linhas), percentual sobre valor_total (6 casas); Σ valor = valor_total. Strings na escala: dinheiro nas casas da moeda, percentual com 6. D-PROD-655 (etapa 03): o desconto e o acréscimo do cabeçalho passam a ser rateados só entre as MERCADORIAS (serviço fora; sem mercadoria, entre todas): os casos com serviço e desconto/acréscimo foram regerados pelo plano do backend.",
   "formato": {
     "entrada": "perfil {pais, moeda, locale}, casas, rateio_modo (VALOR|PERCENTUAL), valor_desconto e valor_acrescimo do cabeçalho (null = 0) e itens [{tipo_item, subtotal (= quantidade 1 × valor_unitario), rateios [{natureza (N1..N3), centro_custo (C1|C2|null), centro_resultado (R1|null), valor (VALOR) ou percentual (PERCENTUAL)}]}]; escopo POR_ITEM, direção PAGAR",
     "esperado_ok": "valor_total; itens [{valor_desconto_rateado, valor_acrescimo_rateado, valor_liquido, rateios [{valor, percentual}]}] (na ordem das linhas); rateio_consolidado [{natureza, centro_custo, centro_resultado, valor, percentual}]",
@@ -388,7 +388,7 @@
     },
     {
       "id": "brl-pct-desconto-acrescimo-misto",
-      "descricao": "BRL, MERCADORIA + SERVICO com desconto 10,00 e acréscimo 0,07 do cabeçalho rateados só entre as mercadorias (D-PROD-654): base = líquido de cada item",
+      "descricao": "BRL, MERCADORIA + SERVICO com desconto 10,00 e acréscimo 0,07 do cabeçalho rateados só entre as mercadorias (D-PROD-655): base = líquido de cada item",
       "perfil": {
         "pais": "BR",
         "moeda": "BRL",
@@ -527,7 +527,7 @@
     },
     {
       "id": "brl-valor-desconto-acrescimo",
-      "descricao": "BRL, VALOR exato por item sobre o líquido (desconto 0,99 e acréscimo 0,10 só na mercadoria, D-PROD-654); percentual informativo sobre o líquido do item",
+      "descricao": "BRL, VALOR exato por item sobre o líquido (desconto 0,99 e acréscimo 0,10 só na mercadoria, D-PROD-655); percentual informativo sobre o líquido do item",
       "perfil": {
         "pais": "BR",
         "moeda": "BRL",
@@ -656,7 +656,7 @@
     },
     {
       "id": "pyg-pct-sem-casas",
-      "descricao": "PYG (0 casas), 3 itens com desconto 7 (só na mercadoria, D-PROD-654): maiores restos em guaranis inteiros",
+      "descricao": "PYG (0 casas), 3 itens com desconto 7 (só na mercadoria, D-PROD-655): maiores restos em guaranis inteiros",
       "perfil": {
         "pais": "PY",
         "moeda": "PYG",
@@ -798,7 +798,7 @@
     },
     {
       "id": "pyg-valor",
-      "descricao": "PYG (0 casas), VALOR com acréscimo 5 (só na mercadoria, D-PROD-654)",
+      "descricao": "PYG (0 casas), VALOR com acréscimo 5 (só na mercadoria, D-PROD-655)",
       "perfil": {
         "pais": "PY",
         "moeda": "PYG",
@@ -897,7 +897,7 @@
     },
     {
       "id": "kwd-pct-tres-casas",
-      "descricao": "KWD (3 casas), 2 itens com acréscimo 0,001: o milésimo vai todo para a mercadoria (o serviço fica fora do rateio do cabeçalho, D-PROD-654)",
+      "descricao": "KWD (3 casas), 2 itens com acréscimo 0,001: o milésimo vai todo para a mercadoria (o serviço fica fora do rateio do cabeçalho, D-PROD-655)",
       "perfil": {
         "pais": "KW",
         "moeda": "KWD",
