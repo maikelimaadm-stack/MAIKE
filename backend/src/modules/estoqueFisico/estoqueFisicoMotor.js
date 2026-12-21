@@ -687,7 +687,7 @@ const procedenciaDaEntrada = (procedencia) => {
  * ENTRADA (compra confirmada): lote novo + movimento 'Entrada' ligado ao lote +
  * `estoque_atual += kg`. Custo de aquisição LÍQUIDO (D-PROD-155, rodada 4):
  * `valorTotal` é o valor líquido da linha (subtotal − desconto + acréscimo do
- * cabeçalho rateados) e `custoUnitarioKg` = ROUND_HALF_UP(líquido / kg, 4);
+ * cabeçalho rateados) e `custoUnitarioKg` = ROUND_HALF_UP(líquido / kg, 8) (D-PROD-645, as 8 casas da D-PROD-552);
  * o resíduo de arredondamento é decidido/mostrado pelo planejador.
  * `quantidadeKg`/`custoUnitarioKg`: na unidade de estoque do Produto (kg, ou L
  * para Produto em L — D-PROD-162).
@@ -1324,7 +1324,7 @@ export const estornarSaida = async (tx, ctx, a) => {
   const kg = dec(a.item.quantidade_estoque);
   const devolvido = somar(a.consumos.map((c) => c.quantidade));
   if (!devolvido.eq(kg)) {
-    throw jaConsumido('as fatias FIFO gravadas não somam a quantidade do item; cancelamento recusado', { item_ordem: a.item.ordem, reason: 'fatias_inconsistentes' });
+    throw jaConsumido('as fatias de consumo gravadas não somam a quantidade do item; cancelamento recusado', { item_ordem: a.item.ordem, reason: 'fatias_inconsistentes' });
   }
   // Travas: camadas (em ordem de id) → original. Uma leitura para todas as camadas.
   const loteIds = unicosDe(a.consumos.map((c) => c.estoque_lote_nota_id)).sort();
@@ -1638,7 +1638,7 @@ export const estornarEmLote = async (tx, ctx, a) => {
     } else {
       const devolvido = somar(item.consumos.map((c) => c.quantidade));
       if (!devolvido.eq(kg)) {
-        throw jaConsumido('as fatias FIFO gravadas não somam a quantidade do item; cancelamento recusado', { item_ordem: item.ordem, reason: 'fatias_inconsistentes' });
+        throw jaConsumido('as fatias de consumo gravadas não somam a quantidade do item; cancelamento recusado', { item_ordem: item.ordem, reason: 'fatias_inconsistentes' });
       }
       original = exigirOriginal(item);
       // D-PROD-282: o modo da saída tem de ser o do cadastro atual (senão 409); a reavaliação decide pelo cadastro.

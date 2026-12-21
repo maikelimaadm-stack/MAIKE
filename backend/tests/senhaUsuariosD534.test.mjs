@@ -272,7 +272,7 @@ describe('D-PROD-534 a senha do dono e a troca no próximo acesso', () => {
     assert.equal((await req('PATCH', `/usuarios/${o.adm.usuario.id}`, o.tokAdm2, { nome: 'Dono' })).statusCode, 200);
   });
 
-  test('DN-02b D-PROD-646 outro administrador não desativa o dono: 403 e a propriedade não muda', async () => {
+  test('DN-02b D-PROD-647 outro administrador não desativa o dono: 403 e a propriedade não muda', async () => {
     const o = await comSegundoAdmin();
     const r = await req('PATCH', `/usuarios/${o.adm.usuario.id}`, o.tokAdm2, { ativo: false });
     assert.equal(r.statusCode, 403, r.body);

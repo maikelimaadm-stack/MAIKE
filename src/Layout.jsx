@@ -230,7 +230,7 @@ function LayoutShell({ children, currentPageName }) {
 
   useEffect(() => {
     const sync = () => setEmpresaSelecionada(lerEmpresaSelecionadaIdArmazenada(clienteId));
-    // D-PROD-646: a troca feita em outra aba muda esta também; avisa em vez de trocar calado.
+    // D-PROD-647: a troca feita em outra aba muda esta também; avisa em vez de trocar calado.
     const deOutraAba = (/** @type {StorageEvent} */ evento) => {
       const aviso = avisoDeTrocaEmOutraAba(evento);
       sync();
@@ -297,7 +297,7 @@ function LayoutShell({ children, currentPageName }) {
     if (nova && nova !== empresaSelecionada) persistirEmpresaSelecionada(nova);
   }, [empresaSelecionada, empresas, empresasLidas, empresasBuscando, empresasDoServidor, empresasLoading, clienteId, persistirEmpresaSelecionada]);
 
-  // D-PROD-646: a troca de empresa (fazenda) é uma só, venha de onde vier (título do celular, folha da conta, menu do
+  // D-PROD-647: a troca de empresa (fazenda) é uma só, venha de onde vier (título do celular, folha da conta, menu do
   // avatar, menu lateral): confere o registro aberto, fecha o registro, troca, tira da memória as leituras da
   // empresa anterior e avisa o que ficou na fila (os registros na fila seguem para a fazenda em que foram feitos).
   const queryClient = useQueryClient();

@@ -104,7 +104,7 @@ export default function JanelaSaidaEstoque({ saida, empresaId, podeSaida, onFech
   }, [saida?.acao, d, confirmada, podeSaida, id]);
 
   const atualizar = async () => {
-    await invalidarEstoque(queryClient);
+    await invalidarEstoque(queryClient, empresaId);
   };
 
   const abrirEdicao = () => {

@@ -12,7 +12,7 @@
  *    com campo físico → SUBSTITUICAO: o corpo é a versão nova COMPLETA, validada como a criação; só se nada
  *    mexeu depois em nenhuma linha (a regra da exclusão), cada linha é estornada pelo motor (dia = hoje), as
  *    linhas antigas vão INTEIRAS para o `snapshot_anterior` do evento e são APAGADAS (a saída não tem colunas de
- *    revisão e tem UNIQUE por ordem e por produto × depósito; a reconciliação explica a saída pelos movimentos
+ *    revisão e tem UNIQUE por ordem — o de produto × depósito saiu na D-PROD-574; a reconciliação explica a saída pelos movimentos
  *    e `lotes_consumidos`, nunca pelas linhas) e as novas são lançadas pelo motor (custo médio, dia = data nova).
  *    Idempotente por `operation_id`. Número e id da saída não mudam.
  *  - Excluir: exclusão lógica (`EXCLUIDA`) com estorno integral pelo motor. Sem outro movimento do produto naquele

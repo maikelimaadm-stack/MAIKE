@@ -40,10 +40,13 @@ const VETORES = JSON.parse(readFileSync(new URL('../../tests/smoke/fixtures/rate
  * sha256 calculados no HEAD `e39d318b` (antes da D-PROD-162), com este mesmo
  * arquivo: qualquer mudança no caminho KG/SACO/UN muda o hash.
  */
-const HASH_PURO_ANTES = 'ab57fc5d2d901ccd0002d018ac6bb1cdd629d75bf8d51ea12ad381b41c754389';
+// D-PROD-645: o custo por kg da compra passou a 8 casas (e o caso kg_residuo_alto mudou para continuar recusando).
+const HASH_PURO_ANTES = '993b25b88ecafc761f7e3ec6aaf9e7eece4cac3a6baf2ae28de41d7863f58370';
 // D-PROD-256: único campo que mudou nesta resposta e nas linhas: `modo_saida_fifo` das 2 saídas da venda, 'FIFO' → 'CUSTO_MEDIO'
 // (os valores são iguais porque cada poço tem uma só camada). Diferença conferida campo a campo contra a `main` 75464e88.
-const HASH_API_ANTES = 'a9080c5bd76c2ad32e90c7cbb65dd5ae890207e6587511dac0924f8a13b06bbb';
+// D-PROD-645: só `custo_kg` e `residuo_custo` dos 2 itens da compra e o `valor_unitario` dos 2 movimentos de entrada
+// mudaram (custo com 8 casas: 2,3405 → 2,34047904 e 2,9568 → 2,95678333). Conferido campo a campo contra a `main` c1e45cf.
+const HASH_API_ANTES = '4cf4c5da3019c1978bcad050191e747f5770139758ab8e6555cce4fc7dee8caf';
 
 /** @type {import('fastify').FastifyInstance} */
 let app;
@@ -153,7 +156,8 @@ const CASOS_KG_SACO = () => [
   { id: 'kg_acima_limite', itens: [{ unidade: 'KG', quantidade: '9999999999', quantidade_bruta: '10000000000', valor_unitario: '0.01' }] },
   { id: 'saco_acima_limite', itens: [{ unidade: 'SACO', quantidade: '9999999999', valor_unitario: '0.01', peso_por_saco_kg: '2' }] },
   { id: 'kg_custo_acima_limite', itens: [{ unidade: 'KG', quantidade: '0.0001', valor_unitario: '9999999999' }] },
-  { id: 'kg_residuo_alto', itens: [{ unidade: 'KG', quantidade: '100000', valor_unitario: '0.00001' }] },
+  // D-PROD-645: com o custo em 8 casas, o resíduo alto pede milhões de kg e um líquido ínfimo.
+  { id: 'kg_residuo_alto', valor_desconto: '6.00', itens: [{ unidade: 'KG', quantidade: '7000000', valor_unitario: '0.000001' }] },
   { id: 'servico_kg', itens: [{ tipo_item: 'SERVICO', unidade: 'KG', quantidade: '1', valor_unitario: '10' }] },
   { id: 'kg_desconto_total', valor_desconto: '100.00', itens: [{ unidade: 'KG', quantidade: '10', valor_unitario: '10' }] },
 ];
@@ -365,8 +369,8 @@ describe('U5 — mensagens com a unidade do item', () => {
     const limiteSaco = caso('SACO', { quantidade: '9999999999', valor_unitario: '0.01', peso_por_saco_kg: '2' }).erro;
     assert.equal(limiteSaco?.message, 'mercadoria acima do limite das colunas de estoque (9.999.999.999,9999 em kg, custo por kg e valor)');
     // Resíduo de custo de um item L fala em L.
-    const residuoL = caso('L', { quantidade: '100000', valor_unitario: '0.00001' }).erro;
-    assert.deepEqual([residuoL?.details?.reason, residuoL?.message], ['custo_kg_nao_representavel', 'o custo por L com 4 casas não representa o valor líquido desta linha (o resíduo passa de 0,1% do líquido da linha, mínimo 1 unidade da moeda); revise quantidade, unidade ou valores']);
+    const residuoL = planoPuro({ valor_desconto: '6.00', itens: [{ unidade: 'L', produto_unidade: 'L', quantidade: '7000000', valor_unitario: '0.000001' }] }).erro;
+    assert.deepEqual([residuoL?.details?.reason, residuoL?.message], ['custo_kg_nao_representavel', 'o custo por L com 8 casas não representa o valor líquido desta linha (o resíduo passa de 0,1% do líquido da linha, mínimo 1 unidade da moeda); revise quantidade, unidade ou valores']);
     // D-PROD-371 (UE-2): mercadoria em UN de Produto em UN passa (fator 1, estoque em UN); só a unidade vazia é recusada no formato.
     const un = caso('UN', { quantidade: '1', valor_unitario: '10' }).ok;
     assert.deepEqual([un?.itens[0].unidade, un?.itens[0].fator_kg.toFixed(4), un?.itens[0].quantidade_estoque.toFixed(4)], ['UN', '1.0000', '1.0000']);

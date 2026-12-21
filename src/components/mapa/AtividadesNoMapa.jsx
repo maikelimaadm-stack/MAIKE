@@ -7,8 +7,10 @@ import { ICONE_DA_ACAO, ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
 import { LancLoteDialogo } from "@/components/lotes/LancamentoLoteUi";
 import CascaDetalhe from "@/components/mapa/detalhes-lote/CascaDetalhe";
 import { historicoDeLancamentos } from "@/domain/atividades/lancarAtividadeLogica";
-import { textoDaUltimaAtividade, ultimaAtividadePorPasto } from "@/domain/atividades/ultimaAtividadePorPasto";
-import { listarAvulsos, listarProcessosArea } from "@/services/tarefaCadastroService";
+import { textoDaUltimaAtividade } from "@/domain/atividades/ultimaAtividadePorPasto";
+import { listarAvulsos, listarProcessosArea, listarTiposAtividade } from "@/services/tarefaCadastroService";
+import { listarMaquinasDoServico, listarServicosConcluidos } from "@/services/maquinasServicoService";
+import { comoLista } from "@/components/lancar-atividade/maquinas-servico/useMaquinasDoServico";
 import { lancamentoDeEdicao } from "@/components/lancar-atividade/montarLancamento";
 import { RAIZ_ATIVIDADES, useLancarAtividadeDados } from "@/components/lancar-atividade/useLancarAtividadeDados";
 import { usePermissoesDeAtividade } from "@/components/lancar-atividade/useEstoqueDaAtividade";
@@ -48,20 +50,37 @@ export const corDaFaixa = (faixa) => {
 };
 
 /**
- * A última atividade de cada pasto, pelas MESMAS consultas (em cache) da tela Atividades. Só lê com `ligado` (a aba
- * Atividades aberta, com a permissão).
- * @param {boolean} ligado @param {string} hoje
+ * D-PROD-646 (C3) — o que a aba Atividades lê para pintar, filtrar e resumir: os lançamentos (planejamento e sem
+ * planejamento), os tipos (o grupo de cada um), as máquinas do serviço e os serviços concluídos. São as MESMAS
+ * consultas (mesma chave, em cache) da tela Atividades e das máquinas do serviço: os filtros rodam sobre elas, sem
+ * consulta nova a cada troca. Só lê com `ligado`.
+ * @param {boolean} ligado
  */
-export function useUltimasAtividadesDoMapa(ligado, hoje) {
+export function useAtividadesDoMapa(ligado) {
   const empresaId = useEmpresaRealSelecionadaId();
   const fazenda = empresaId ? String(empresaId) : "";
   const pode = Boolean(ligado && fazenda);
   const { data: processos } = useQuery({ queryKey: [RAIZ_ATIVIDADES, "processos", fazenda], queryFn: () => listarProcessosArea(fazenda), enabled: pode });
   const { data: avulsos } = useQuery({ queryKey: [RAIZ_ATIVIDADES, "avulsos", fazenda], queryFn: () => listarAvulsos({ empresaId: fazenda }), enabled: pode, retry: false });
-  return useMemo(
-    () => ultimaAtividadePorPasto(historicoDeLancamentos(Array.isArray(processos) ? processos : [], Array.isArray(avulsos) ? avulsos : []), hoje),
-    [processos, avulsos, hoje],
+  const { data: tipos } = useQuery({
+    queryKey: [RAIZ_ATIVIDADES, "tipos"],
+    queryFn: async () => ((await listarTiposAtividade()) ?? []).filter((/** @type {any} */ t) => t.ativo !== false),
+    enabled: pode,
+  });
+  const { data: escala } = useQuery({ queryKey: [RAIZ_ATIVIDADES, "maquinas-servico", fazenda], queryFn: () => listarMaquinasDoServico(fazenda).then(comoLista), enabled: pode, retry: false });
+  const { data: conclusoes } = useQuery({ queryKey: [RAIZ_ATIVIDADES, "servicos-concluidos", fazenda], queryFn: () => listarServicosConcluidos(fazenda).then(comoLista), enabled: pode, retry: false });
+  const listaDeProcessos = useMemo(() => (Array.isArray(processos) ? processos : []), [processos]);
+  const historico = useMemo(
+    () => historicoDeLancamentos(listaDeProcessos, Array.isArray(avulsos) ? avulsos : []),
+    [listaDeProcessos, avulsos],
   );
+  return useMemo(() => ({
+    historico,
+    processos: listaDeProcessos,
+    tipos: /** @type {any[]} */ (Array.isArray(tipos) ? tipos : []),
+    escala: /** @type {any[]} */ (Array.isArray(escala) ? escala : []),
+    conclusoes: /** @type {any[]} */ (Array.isArray(conclusoes) ? conclusoes : []),
+  }), [historico, listaDeProcessos, tipos, escala, conclusoes]);
 }
 
 /** O texto embaixo do nome do pasto na aba. @param {Map<string, any>} porPasto */
@@ -78,8 +97,13 @@ export function LegendaDasAtividades() {
   );
 }
 
-/** "Lista de atividades", embaixo à esquerda (o mesmo cartão do resumo das tarefas). @param {{ onAbrir: () => void }} props */
-export function BotaoListaDeAtividades({ onAbrir }) {
+/**
+ * "Lista de atividades", embaixo à esquerda (o mesmo cartão do resumo das tarefas). D-PROD-646: com `resumo`, o cartão
+ * mostra os pastos do mapa em andamento · feitas · sem atividade (o toque continua abrindo a lista).
+ * @param {{ onAbrir: () => void, resumo?: { emAndamento: number, feitas: number, semAtividade: number } | null }} props
+ */
+export function BotaoListaDeAtividades({ onAbrir, resumo = null }) {
+  const numero = (/** @type {number} */ n) => n.toLocaleString("pt-BR");
   return (
     <div
       className="mk-mapa-resumo mk-mapa-card"
@@ -97,10 +121,27 @@ export function BotaoListaDeAtividades({ onAbrir }) {
         }
       }}
     >
-      <div className="mk-mapa-resumo__item">
-        <IconeDaLista size={15} aria-hidden />
-        <span className="mk-mapa-resumo__rot">Lista de atividades</span>
-      </div>
+      {resumo ? (
+        <>
+          <div className="mk-mapa-resumo__item" data-testid="mapa-atividades-resumo-andamento">
+            <span className="mk-mapa-resumo__num mk-mapa-resumo__num--verde">{numero(resumo.emAndamento)}</span>
+            <span className="mk-mapa-resumo__rot">em andamento</span>
+          </div>
+          <div className="mk-mapa-resumo__item" data-testid="mapa-atividades-resumo-feitas">
+            <span className="mk-mapa-resumo__num">{numero(resumo.feitas)}</span>
+            <span className="mk-mapa-resumo__rot">{resumo.feitas === 1 ? "feita" : "feitas"}</span>
+          </div>
+          <div className="mk-mapa-resumo__item" data-testid="mapa-atividades-resumo-sem">
+            <span className="mk-mapa-resumo__num">{numero(resumo.semAtividade)}</span>
+            <span className="mk-mapa-resumo__rot">sem atividade</span>
+          </div>
+        </>
+      ) : (
+        <div className="mk-mapa-resumo__item">
+          <IconeDaLista size={15} aria-hidden />
+          <span className="mk-mapa-resumo__rot">Lista de atividades</span>
+        </div>
+      )}
       <span className="mk-mapa-resumo__abrir" aria-hidden="true">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round"><path d="m9 6 6 6-6 6" /></svg>
       </span>
@@ -118,26 +159,30 @@ export function BotaoNovaAtividade({ onClick }) {
 }
 
 /**
- * As janelas da aba: a lista de atividades, a nova atividade e o pasto tocado. Os dados do lançamento só são lidos
- * quando uma delas abre.
- * @param {{ aberto: null | "lista" | "nova" | { area: any }, onFechar: () => void }} props
+ * @typedef {{ ligado: boolean, lancamentos: (itens: any[]) => any[], servicos: (lista: any[]) => any[] }} FiltroDaLista
  */
-export function JanelasDasAtividades({ aberto, onFechar }) {
+
+/**
+ * As janelas da aba: a lista de atividades, a nova atividade e o pasto tocado. Os dados do lançamento só são lidos
+ * quando uma delas abre. D-PROD-646: `filtro` (os filtros da aba, do Mapa Geral) vale na lista.
+ * @param {{ aberto: null | "lista" | "nova" | { area: any }, onFechar: () => void, filtro?: FiltroDaLista | null }} props
+ */
+export function JanelasDasAtividades({ aberto, onFechar, filtro = null }) {
   const titulo = aberto === "lista" ? "Atividades" : aberto === "nova" ? "Nova atividade" : aberto ? aberto.area?.nome || "Atividades" : "";
   return (
     <LancLoteDialogo open={Boolean(aberto)} onOpenChange={(v) => (v ? null : onFechar())} titulo={titulo} largo somenteLeitura popupDesde="tablet">
-      {aberto ? <ConteudoDasAtividades aberto={aberto} onFechar={onFechar} /> : null}
+      {aberto ? <ConteudoDasAtividades aberto={aberto} onFechar={onFechar} filtro={filtro} /> : null}
     </LancLoteDialogo>
   );
 }
 
-/** @param {{ aberto: "lista" | "nova" | { area: any }, onFechar: () => void }} props */
-function ConteudoDasAtividades({ aberto, onFechar }) {
+/** @param {{ aberto: "lista" | "nova" | { area: any }, onFechar: () => void, filtro: FiltroDaLista | null }} props */
+function ConteudoDasAtividades({ aberto, onFechar, filtro }) {
   const empresaId = useEmpresaRealSelecionadaId();
   const fazenda = empresaId ? String(empresaId) : "";
   const dados = useLancarAtividadeDados(fazenda);
   if (aberto === "nova") return <NovaAtividade dados={dados} fazenda={fazenda} onFechar={onFechar} pastoPrimeiro={false} />;
-  if (aberto === "lista") return <ListaDoMapa dados={dados} fazenda={fazenda} onFechar={onFechar} />;
+  if (aberto === "lista") return <ListaDoMapa dados={dados} fazenda={fazenda} onFechar={onFechar} filtroDoMapa={filtro} />;
   return <AtividadesNoPasto area={aberto.area} dados={dados} fazenda={fazenda} onSair={onFechar} />;
 }
 
@@ -145,22 +190,27 @@ function ConteudoDasAtividades({ aberto, onFechar }) {
  * A lista de atividades: em cima "Meus serviços" (os serviços em andamento com uma máquina sob a minha
  * responsabilidade; "Ver todos" mostra os de todos), cada um abre o serviço no pasto; embaixo os "Lançamentos" de
  * todos os pastos (Todas / Com áreas / Sem áreas, com o pasto ou o centro de custo na linha) e "+ Lançar atividade" no
- * fim. Tocar numa lançada abre o detalhe (Voltar / Excluir / Editar).
- * @param {{ dados: any, fazenda: string, onFechar: () => void }} props
+ * fim. Tocar numa lançada abre o detalhe (Voltar / Excluir / Editar). D-PROD-646: com os filtros do mapa ligados, os
+ * lançamentos e os serviços são só os que passam neles.
+ * @param {{ dados: any, fazenda: string, onFechar: () => void, filtroDoMapa: FiltroDaLista | null }} props
  */
-function ListaDoMapa({ dados, fazenda, onFechar }) {
+function ListaDoMapa({ dados, fazenda, onFechar, filtroDoMapa }) {
   const permissoes = usePermissoesDeAtividade();
   const [filtro, setFiltro] = useState("todas");
   const [tela, setTela] = useState(/** @type {"lista" | "nova" | { lancada: any } | { servico: any }} */ ("lista"));
   const [anim, setAnim] = useState(/** @type {"empurrar" | "voltar" | null} */ (null));
   const [edicao, setEdicao] = useState(/** @type {any} */ (null));
-  const itens = useMemo(() => historicoDeLancamentos(dados.processos, dados.avulsos), [dados.processos, dados.avulsos]);
+  const itens = useMemo(() => {
+    const todos = historicoDeLancamentos(dados.processos, dados.avulsos);
+    return filtroDoMapa?.ligado ? filtroDoMapa.lancamentos(todos) : todos;
+  }, [dados.processos, dados.avulsos, filtroDoMapa]);
   const { user: usuario } = useAuth();
   const servico = useMaquinasDoServico(fazenda);
   const [soOsMeus, setSoOsMeus] = useState(true);
   const op = opcoesDoServico(dados, usuario);
   const concluidos = new Set(servico.conclusoes.map((/** @type {any} */ c) => String(c.servico_id)));
-  const emAndamento = servico.escala.filter((/** @type {any} */ m) => m.ativo !== false && !concluidos.has(String(m.servico_id)));
+  const andando = servico.escala.filter((/** @type {any} */ m) => m.ativo !== false && !concluidos.has(String(m.servico_id)));
+  const emAndamento = filtroDoMapa?.ligado ? filtroDoMapa.servicos(andando) : andando;
   const eu = usuario?.id ? `usuario:${usuario.id}` : "";
   const servicos = (soOsMeus ? emAndamento.filter((/** @type {any} */ m) => String(m.operador_id) === eu) : emAndamento).map((/** @type {any} */ m) => {
     const area = (dados.areas || []).find((/** @type {any} */ a) => String(a.id) === String(m.area_id)) || { id: m.area_id, nome: "" };

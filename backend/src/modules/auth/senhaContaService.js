@@ -61,7 +61,7 @@ export const MENSAGEM_DONO_NAO_DESATIVADO =
   'O dono da organização não pode ser desativado por outra conta. Para sair, ele transfere a propriedade antes.';
 
 /**
- * D-PROD-646 — outro administrador não desativa o dono. Sem esta barreira, com o dono inativo
+ * D-PROD-647 — outro administrador não desativa o dono. Sem esta barreira, com o dono inativo
  * `obterDonoEfetivo` passava a propriedade sozinha ao próximo administrador ativo. 403 `CONTA_APENAS_DONO`.
  * Chamar DENTRO da transação da mudança.
  * @param {import('@prisma/client').Prisma.TransactionClient} tx

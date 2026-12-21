@@ -286,15 +286,29 @@ describe('item 14 — filtros de Movimentos sem o teto de 100', () => {
 });
 
 describe('item 15 — o que fica velho depois de lançar ou excluir', () => {
-  it('invalidarEstoque marca Estoque, Produtos e as opções dos seletores; as telas usam a função', async () => {
-    const { invalidarEstoque } = await import('@/lib/invalidarEstoque');
+  it('invalidarEstoque marca Estoque, Produtos, seletores, saldos da Central e o Mapa; as telas usam a função (D-PROD-645)', async () => {
+    const { invalidarEstoque, ehConsultaDeEstoque } = await import('@/lib/invalidarEstoque');
     const queryClient = { invalidateQueries: vi.fn(async () => undefined) };
     await invalidarEstoque(queryClient);
-    expect(queryClient.invalidateQueries.mock.calls.map((c) => c[0].queryKey)).toEqual([['estoque'], ['produtos'], ['lancamentos-financeiros-gestao', 'opcoes']]);
+    const { predicate } = queryClient.invalidateQueries.mock.calls[0][0];
+    const velhas = [
+      ['estoque', 'saldo', 'emp-1'], ['estoque', 'lotes-disponiveis', 'p1'], ['produtos'],
+      ['lancamentos-financeiros-gestao', 'opcoes', 'produtos'], ['lancamentos-financeiros-gestao', 'saldos', 'emp-1', 'p1'],
+      ['saldo-deposito', 'x'], ['mapa-cache', 'estoqueLotes', 'emp-1'],
+    ];
+    for (const queryKey of velhas) expect(predicate({ queryKey }), JSON.stringify(queryKey)).toBe(true);
+    for (const queryKey of [['lancamentos-financeiros-gestao', 'lista'], ['mapa-cache', 'pastos'], ['bens-patrimoniais']]) {
+      expect(ehConsultaDeEstoque(queryKey), JSON.stringify(queryKey)).toBe(false);
+    }
     for (const arquivo of ['MovimentosEstoque', 'JanelaEntradaEstoque', 'JanelaSaidaEstoque', 'JanelaAjusteEstoque']) {
       const fonte = ler(`src/components/estoque/${arquivo}.jsx`);
-      expect(fonte, arquivo).toMatch(/invalidarEstoque\(queryClient\)/);
+      expect(fonte, arquivo).toMatch(/invalidarEstoque\(queryClient, empresaId\)/);
       expect(fonte, arquivo).not.toMatch(/invalidateQueries\(\{ queryKey: \["estoque"\] \}\)/);
+    }
+    for (const arquivo of ['src/components/financeiroGestao/LancamentosFinanceirosTela.jsx', 'src/hooks/useFluxoAbastecimento.js']) {
+      const fonte = ler(arquivo);
+      expect(fonte, arquivo).toMatch(/invalidarEstoque\(queryClient, emp\)/);
+      expect(fonte, arquivo).not.toMatch(/const ehConsultaDeEstoque/);
     }
   });
 });

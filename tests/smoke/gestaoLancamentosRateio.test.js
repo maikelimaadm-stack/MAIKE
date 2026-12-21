@@ -220,7 +220,7 @@ describe('VET-4 — textos: só serviços sem lote; limite completo na recusa', 
   });
   it('a recusa custo_kg_nao_representavel diz o limite inteiro: 0,1% do líquido e nunca menos que 1 unidade mínima', async () => {
     const { mensagemDaLinhaDoRateio } = await import('../../src/lib/gestaoErros.js');
-    const caso = vetores.casos.find((c) => c.id === 'brl_residuo_relativo_acima');
+    const caso = vetores.casos.find((c) => c.id === 'brl_residuo_fora_do_limite_8_casas');
     const texto = mensagemDaLinhaDoRateio('custo_kg_nao_representavel', caso.esperado.erro.details, { locale: 'pt-BR', moeda: 'BRL', casas: 2 }, ' (linha 1 dos itens)');
     expect(texto).toMatch(/0,1% do valor líquido da linha/);
     expect(texto).toMatch(/nunca menos que 1 unidade mínima da moeda/);
@@ -230,20 +230,20 @@ describe('VET-4 — textos: só serviços sem lote; limite completo na recusa', 
 describe('VET-3 — ordem da recusa igual à do servidor (linha a linha: líquido, depois custo)', () => {
   it('linha 1 com custo não representável e linha 2 com líquido zero: volta a linha 1 (a primeira recusada)', async () => {
     const { ratearCabecalho } = await import(/* @vite-ignore */ MODULO_PURO);
-    // 2,50 (20.000 kg) + 0,01; desconto 2,51 → 2,50 + 0,01; acréscimo 1,20 → 1,20 + 0,00 (sobra ao maior resto).
-    // Líquidos 1,20 e 0,00: a linha 1 dá 0,0001/kg (resíduo −0,80) e a linha 2 fica zerada.
+    // D-PROD-645 (custo com 8 casas): 7,00 (7.000.000 kg) + 0,01; desconto 6,01 → 6,00 + 0,01 (a sobra vai ao maior
+    // resto, a linha 2). Líquidos 1,00 e 0,00: a linha 1 dá 0,00000014/kg (resíduo 0,02) e a linha 2 fica zerada.
     const r = ratearCabecalho({
       direcao: 'PAGAR',
       casas: 2,
-      valor_desconto: '2.51',
-      valor_acrescimo: '1.20',
+      valor_desconto: '6.01',
+      valor_acrescimo: '0.00',
       itens: [
-        { ordem: 1, tipo_item: 'MERCADORIA', valor_total: '2.50', quantidade_estoque: '20000.0000' },
+        { ordem: 1, tipo_item: 'MERCADORIA', valor_total: '7.00', quantidade_estoque: '7000000.0000' },
         { ordem: 2, tipo_item: 'MERCADORIA', valor_total: '0.01', quantidade_estoque: '1.0000' },
       ],
     });
-    expect(r.itens.map((i) => i.valor_liquido)).toEqual(['1.20', '0.00']);
+    expect(r.itens.map((i) => i.valor_liquido)).toEqual(['1.00', '0.00']);
     expect(r.erro.reason).toBe('custo_kg_nao_representavel');
-    expect(r.erro.details).toMatchObject({ indice: 0, item_ordem: 1, custo_kg: '0.0001', residuo_custo: '-0.80000000' });
+    expect(r.erro.details).toMatchObject({ indice: 0, item_ordem: 1, custo_kg: '0.00000014', residuo_custo: '0.02000000' });
   });
 });

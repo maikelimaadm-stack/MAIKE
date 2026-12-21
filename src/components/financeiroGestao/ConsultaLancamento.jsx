@@ -11,6 +11,7 @@ import {
   TotaisRateioItens,
   ValoresRateadosDoItem,
   temRateioDoItem,
+  unidadeDeEstoque,
 } from "@/components/financeiroGestao/RateioItensLancamento";
 import { consolidarRateio, escopoDoRateio } from "@/lib/rateioPorItem";
 import { situacaoDoLancamento, tituloVencido } from "@/components/financeiroGestao/lancamentoModelo";
@@ -77,8 +78,8 @@ export function Selo({ status, rotulo, testId = undefined }) {
   );
 }
 
-/** D-PROD-162: unidade de estoque do item (L para item em litros; kg para KG e SACO). @param {any} i */
-const unidadeDoEstoque = (i) => (i?.unidade === "L" ? "L" : "kg");
+/** D-PROD-645: unidade de estoque do item (a do cadastro; sem ela, L para litros e kg nos demais). @param {any} i */
+const unidadeDoEstoque = (i) => unidadeDeEstoque(i);
 
 /** @param {{ rotulo: string, children: React.ReactNode, span?: string }} props */
 /** Linha de estorno que o servidor devolve junto das baixas (só exibição). @param {any} l */
@@ -308,12 +309,12 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, hoje: hoj
                     {i.tipo_item === "MERCADORIA" ? (
                       <Dado rotulo="Efeito no estoque" span="col-span-12">
                         <span className="text-[12px] font-normal">
-                          {i.movimentacao_estoque_id ? `${pagar ? "Entrada" : "Saída"} registrada (movimento ${i.movimentacao_estoque_id})` : "Sem movimento"}
-                          {i.estoque_lote_nota_id ? ` · lote ${i.estoque_lote_nota_id}` : ""}
-                          {i.movimentacao_estorno_id ? " · excluído do estoque" : ""}
+                          {/* D-PROD-645: sem ids internos nem "FIFO": o que aconteceu no estoque e, na venda, os lotes usados. */}
+                          {i.movimentacao_estoque_id ? `${pagar ? "Entrada" : "Saída"} registrada no estoque` : "Sem movimento no estoque"}
+                          {i.movimentacao_estorno_id ? " · excluída do estoque" : ""}
                           {Array.isArray(i.consumos) && i.consumos.length
-                            ? ` · FIFO: ${i.consumos
-                                .map((/** @type {any} */ k) => `lote ${k.estoque_lote_nota_id} ${formatarNumero(k.quantidade, { locale, casasMax: 4 })} ${unidadeDoEstoque(i)} a ${formatarNumero(k.custo_unitario, { locale, casasMin: 2, casasMax: 4 })}/${unidadeDoEstoque(i)}`)
+                            ? ` · ${i.consumos.length === 1 ? "lote usado" : "lotes usados"}: ${i.consumos
+                                .map((/** @type {any} */ k) => `${formatarNumero(k.quantidade, { locale, casasMax: 4 })} ${unidadeDoEstoque(i)} a ${formatarNumero(k.custo_unitario, { locale, casasMin: 2, casasMax: 8 })}/${unidadeDoEstoque(i)}`)
                                 .join("; ")}`
                             : ""}
                         </span>

@@ -204,7 +204,7 @@ describe('aceite — fluxos da Central Única de Lançamentos', () => {
     );
     const prev = await ok(req('POST', `/operacoes-financeiras/${d.id}/previa`, s.token, { empresa_id: s.e1.id }));
     assert.deepEqual(prev.bloqueios, []);
-    assert.deepEqual(prev.plano.efeitos_estoque.entradas.map((e) => [e.kg, e.custo_kg]), [['3000.0000', '2.6667']]);
+    assert.deepEqual(prev.plano.efeitos_estoque.entradas.map((e) => [e.kg, e.custo_kg]), [['3000.0000', '2.66666667']]);
 
     const conf = await ok(confirmar(s, d));
     const item = conf.itens[0];

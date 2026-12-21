@@ -22,7 +22,7 @@ export const fusoDaEmpresaNaLista = (lista, empresaId) => {
   return typeof empresa?.fuso_horario === "string" && empresa.fuso_horario ? empresa.fuso_horario : null;
 };
 
-/** D-PROD-646: a guardada, conferindo a organização da sessão (a de outra organização não vale). */
+/** D-PROD-647: a guardada, conferindo a organização da sessão (a de outra organização não vale). */
 const empresaGuardada = () => lerEmpresaSelecionadaIdArmazenada(getOfflineTenant());
 
 /**

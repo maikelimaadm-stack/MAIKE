@@ -109,7 +109,7 @@ describe('E1 — entrada (compra confirmada)', () => {
     assert.equal(d.valor_total, '1170.00');
     const prev = await A.previa(s.token, d.id, e.id);
     assert.deepEqual(prev.plano.efeitos_estoque.entradas.map((x) => [x.item_ordem, x.local_estoque_id, x.kg, x.custo_kg]), [
-      [1, s.local.id, '100.0000', '2.5000'], [2, s.local.id, '300.0000', '2.6667'], [3, s.local2.id, '40.0000', '3.0000'],
+      [1, s.local.id, '100.0000', '2.50000000'], [2, s.local.id, '300.0000', '2.66666667'], [3, s.local2.id, '40.0000', '3.00000000'],
     ]);
     assert.equal(await p.movimentacaoEstoque.count({ where: { cliente_id: s.c } }), 0, 'rascunho e prévia não movimentam');
     const conf = await A.confirmar(s.token, d, e.id);

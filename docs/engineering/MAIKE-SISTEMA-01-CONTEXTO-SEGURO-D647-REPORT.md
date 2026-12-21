@@ -1,4 +1,4 @@
-# Sistema, etapa 1 — contexto seguro (D-PROD-646)
+# Sistema, etapa 1 — contexto seguro (D-PROD-647)
 
 **Missão:** primeira etapa do plano de organização do sistema (navegação, configurações, preferências, responsividade). Só configuração: sem migração, sem CSS, sem visual novo.
 
@@ -18,7 +18,7 @@ Auditoria somente leitura do repositório (commit `8ee3cba`), entregue ao propri
 
 ## Arquivos
 
-- Novos: `src/lib/empresa/empresaSelecionada.js`, `src/lib/empresa/trocarEmpresa.js`, `src/hooks/useEmpresaAtiva.js`, `src/hooks/useEmpresaDoFormulario.js`, `tests/smoke/contextoSeguroD646.test.js`.
+- Novos: `src/lib/empresa/empresaSelecionada.js`, `src/lib/empresa/trocarEmpresa.js`, `src/hooks/useEmpresaAtiva.js`, `src/hooks/useEmpresaDoFormulario.js`, `tests/smoke/contextoSeguroD647.test.js`.
 - Alterados: `src/Layout.jsx` (só a troca de empresa, o ouvinte de outra aba e o texto da folha), `src/hooks/useEmpresaSelecionadaId.js`, 9 componentes com leitura direta, `src/components/lotes/hojeDaFazenda.js`, `src/lib/offline/offlineEntityRuntime.js`, `motorDeSincronizacao.js` (comentário), `ConfiguracoesGerais.jsx`, `Empresa.jsx`, `FormularioEmpresa.jsx` (comentário), `backend/src/modules/auth/senhaContaService.js`, `backend/src/modules/usuarios/usuarioService.js`, `backend/tests/senhaUsuariosD534.test.mjs`.
 
 ## Fora desta etapa

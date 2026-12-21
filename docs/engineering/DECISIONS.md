@@ -16037,15 +16037,38 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `manutencaoBem` (novo, 8), `diarioMaquina`, `maquinasServico`, `premerge-migrate` (B84 ajustado, B85a–c novos), `preflight-schema` e os testes de lista de migrações.
 - **Relatório:** [`MANUTENCAO-BEM-D644-REPORT.md`](./MANUTENCAO-BEM-D644-REPORT.md).
 
-## D-PROD-646 — Troca de empresa segura e uma porta só para a empresa ativa (Sistema, etapa 1)
+## D-PROD-645 — Estoque × Financeiro, etapa 02: mesmo custo pelas duas portas e telas atualizadas juntas
+
+**Data:** 2026-12-21 · **Tipo:** configuração (servidor e cliente), sem migração e sem visual novo · **Base:** D-PROD-155, D-PROD-256, D-PROD-552, D-PROD-567
+
+**Numeração:** a D-PROD-644 é a da PR #749 (manutenção com peças), já na `main`.
+
+- **Contexto:** auditoria MAIKE-ESTOQUE-FINANCEIRO-01, aprovada pelo proprietário em 21/12/2026 ("Começar a etapa 02"). Relatório: [`ESTOQUE-FINANCEIRO-02-D645-REPORT.md`](./ESTOQUE-FINANCEIRO-02-D645-REPORT.md).
+- **Decisão:** (1) a compra pela Central calcula o custo por unidade de estoque com 8 casas (`CASAS_CUSTO_UNITARIO`), as mesmas da entrada manual (D-PROD-552): a mesma compra dá o mesmo custo de lote pelo Estoque e pelo Financeiro; o resíduo (líquido − quantidade × custo) é arredondado a 8 casas e quase sempre zera; a recusa `custo_kg_nao_representavel` continua, com o mesmo limite, e na prática só pega valor ínfimo em milhões de unidades; (2) `src/lib/rateioCabecalho.js` (prévia da tela) faz a mesma conta, e os vetores compartilhados (`rateioCabecalhoVetores.json`) foram refeitos com 8 casas, com um caso novo que ainda recusa; (3) `invalidarEstoque(queryClient, empresaId)` é o aviso ÚNICO de que o estoque mudou: marca como velhas as consultas do Estoque (saldo, movimentos, documentos, lotes), Produtos, seletores e saldos da Central e as chaves antigas do Mapa, força o refresh do cache do Mapa e dispara "atualizar-mapa"; usam a função as janelas do Estoque, a Central (confirmar, cancelar, excluir, retificar com mercadoria) e o Abastecimento; (4) textos sem "FIFO" e sem id interno: a consulta do lançamento diz "Entrada/Saída registrada no estoque" e "lote(s) usado(s): quantidade a custo", na unidade de estoque do cadastro; avisos e notas falam em "custo do lote" e "custo do estoque".
+- **Mantido de propósito:** o custo médio e as camadas reavaliadas continuam com 4 casas (`CASAS_CUSTO`), como a D-PROD-552 decidiu: mudar exigiria recalcular os movimentos antigos (a reconciliação compara o gravado com o recalculado, casa a casa), e o proprietário pediu para não alterar custos históricos. O rateio das despesas da entrada continua em 0,0001 com maiores restos (a soma já fecha exata).
+- **Não era defeito:** produto que controla só validade não existe (CHECK `Produto_controla_validade_check`: validade exige lote), então a confirmação da compra pelo Financeiro não perde a validade.
+- **R16:** sem tela nova nem controle novo; só textos e regras do app web. Aparece no site e no Android sem build; no iPhone, com o próximo build.
+- **Reversão:** reverter o merge da PR (nada foi gravado em produção; as compras confirmadas antes continuam com o custo de 4 casas gravado no lote).
+- **Testes:** `gestaoP3CustoLiquido` (vetores e literais com 8 casas; recusa com 100 sacos de 60.000.000 kg), smoke `gestaoLancamentosRateio`, `gestaoLancamentos`, `lancamentoItemLitros` e `apple567Estoque` (predicado único de invalidação e uso pelas telas).
+
+## D-PROD-646 — Atividades: filtros e resumo da aba Atividades do mapa, depósito do produto na máquina do serviço
+
+**Data:** 2026-12-21 · **Numeração:** a D-PROD-645 é a da PR #752 (custo da compra). · **Tipo:** configuração (só tela), sem visual e sem migração · **Base:** D-PROD-642, D-PROD-531, D-PROD-566, D-PROD-608
+
+- **Mapa Geral, aba Atividades (etapa C3):** filtros de grupo, tipo, operador, máquina, período (7, 30, 90 dias, 12 meses), situação do pasto (em andamento, feita, sem atividade) e dias desde a última. Os filtros do lançamento mudam a cor, o texto, o resumo e a lista; os do pasto escondem pastos (entram no filtro de área). Ficam salvos por aba; o setor continua geral. Rodam sobre o que já veio, sem consulta a cada troca. O resumo de baixo mostra em andamento · feitas · sem atividade.
+- **Depósito só com o produto** também nas telas da máquina do serviço: Insumos não traz mais o primeiro depósito cadastrado; Receita e Abastecimento só marcam sozinhos quando o produto está em um depósito só. Entrada, compra e destino de transferência seguem com todos os depósitos, porque é ali que o registro do produto nasce no depósito.
+- **Lançar etapa no Planejamento:** já existia (D-PROD-565/566); entram testes de permissão e de lançamento preenchido.
+- iPhone: chega com build novo; web e Android sem build. Relatório: `docs/engineering/ATIVIDADES-CONFIG-D646-REPORT.md`.
+
+## D-PROD-647 — Troca de empresa segura e uma porta só para a empresa ativa (Sistema, etapa 1)
 
 **Data:** 2026-12-21 · **Tipo:** configuração (cliente e servidor), sem migração e sem visual · **Base:** D-PROD-350, D-PROD-534, D-PROD-539
-**Numeração:** as PRs #751 e #752, abertas em paralelo, usam a D-PROD-645; esta fica com a 646.
+**Numeração:** a D-PROD-645 é a da PR #752 e a D-PROD-646 a da PR #751, já na `main`; esta fica com a 647.
 
-- **Contexto:** a auditoria de organização do sistema (etapa 1 do plano de navegação, configurações e responsividade) achou três riscos: (a) a troca de empresa só gravava a escolha, sem fechar o registro aberto nem conferir alterações; o aviso da folha prometia "limpar a seleção"; (b) onze pontos liam `empresa_selecionada_id` direto do aparelho, sem conferir a organização e sem acompanhar a troca, quatro deles em formulários que gravam; (c) outro administrador conseguia desativar o dono, e `obterDonoEfetivo` passava a propriedade sozinha ao próximo administrador ativo. Relatório: [`MAIKE-SISTEMA-01-CONTEXTO-SEGURO-D646-REPORT.md`](./MAIKE-SISTEMA-01-CONTEXTO-SEGURO-D646-REPORT.md).
+- **Contexto:** a auditoria de organização do sistema (etapa 1 do plano de navegação, configurações e responsividade) achou três riscos: (a) a troca de empresa só gravava a escolha, sem fechar o registro aberto nem conferir alterações; o aviso da folha prometia "limpar a seleção"; (b) onze pontos liam `empresa_selecionada_id` direto do aparelho, sem conferir a organização e sem acompanhar a troca, quatro deles em formulários que gravam; (c) outro administrador conseguia desativar o dono, e `obterDonoEfetivo` passava a propriedade sozinha ao próximo administrador ativo. Relatório: [`MAIKE-SISTEMA-01-CONTEXTO-SEGURO-D647-REPORT.md`](./MAIKE-SISTEMA-01-CONTEXTO-SEGURO-D647-REPORT.md).
 - **Decisão:** (1) a troca é uma só (`src/lib/empresa/trocarEmpresa.js`), venha do título do celular, da folha da conta, do menu do avatar ou do menu lateral: registro em edição pergunta "Trocar e descartar"; registro aberto fecha; leituras paradas com a empresa anterior na chave saem da memória; com fila, avisa que os registros seguem para a empresa em que foram feitos (a fila não muda: cada item guarda a sua `empresa_id`); a troca feita em outra aba avisa em vez de trocar calada. (2) `src/lib/empresa/empresaSelecionada.js` é a única porta da chave, sempre conferindo a organização; históricos e detalhes usam `useEmpresaAtiva`, formulários que gravam usam `useEmpresaDoFormulario` (a empresa de quando abriram), e os auxiliares sem React (`hojeDaFazenda`, fila offline) leem pela porta com a organização da sessão. (3) `PATCH /usuarios/:id` com `ativo: false` no dono, pedido por outra conta, responde 403 `CONTA_APENAS_DONO` (mesma barreira da senha do dono). (4) Comentário do motor de sincronização corrigido (a fila é da organização, D-PROD-350); frase contraditória de Configurações Gerais removida; referência do fuso corrigida para D-PROD-122.
 - **R16:** nenhuma peça nova; a pergunta usa `confirmar` (caixa do sistema no iPhone). Vale no site e no Android sem build; no app do iPhone entra com o próximo pacote web.
 - **Reversão:** reverter o commit (nada gravado em produção).
-- **Testes:** smoke `contextoSeguroD646` (novo, 11); backend `senhaUsuariosD534` (DN-02b novo).
+- **Testes:** smoke `contextoSeguroD647` (novo, 11); backend `senhaUsuariosD534` (DN-02b novo).
 
-<!-- Próxima decisão: D-PROD-647 -->
+<!-- Próxima decisão: D-PROD-648 -->

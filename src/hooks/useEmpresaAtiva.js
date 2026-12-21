@@ -1,5 +1,5 @@
 /**
- * D-PROD-646 — a empresa (fazenda) ativa para peças que rodam também fora da sessão React (formulários e
+ * D-PROD-647 — a empresa (fazenda) ativa para peças que rodam também fora da sessão React (formulários e
  * históricos do mapa). Mesma leitura de antes (a chave guardada, ou `null`), agora pela porta única que confere a
  * organização da sessão, e acompanhando a troca (mesma aba e outra aba). Não usa `useAuth`: a organização vem da
  * sessão guardada no aparelho (`getOfflineTenant`, gravada no login).

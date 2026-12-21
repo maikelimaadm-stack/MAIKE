@@ -1,8 +1,8 @@
 /**
- * D-PROD-646 — a empresa (fazenda) ativa guardada no aparelho, sem React. Única porta de leitura e escrita da chave
+ * D-PROD-647 — a empresa (fazenda) ativa guardada no aparelho, sem React. Única porta de leitura e escrita da chave
  * `empresa_selecionada_id`: a leitura confere a organização (tenant) que gravou a escolha, para que uma conta não
  * herde a fazenda de outra organização no mesmo aparelho. Ninguém lê a chave direto do `localStorage`
- * (`tests/smoke/contextoSeguroD646.test.js` trava).
+ * (`tests/smoke/contextoSeguroD647.test.js` trava).
  */
 
 export const CHAVE_EMPRESA_SELECIONADA = 'empresa_selecionada_id';

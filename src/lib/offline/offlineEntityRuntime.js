@@ -53,7 +53,7 @@ export const getOfflineSyncEventName = () => OFFLINE_SYNC_EVENT;
 
 const getEmpresaId = () => {
   try {
-    // D-PROD-646: só a guardada pela organização desta sessão.
+    // D-PROD-647: só a guardada pela organização desta sessão.
     return lerEmpresaSelecionadaIdArmazenada(getOfflineTenant()) || GLOBAL_EMPRESA_KEY;
   } catch {
     return GLOBAL_EMPRESA_KEY;

@@ -122,7 +122,7 @@ export default function JanelaEntradaEstoque({ entrada, empresaId, podeLancar, o
   }, [entrada?.acao, d, confirmada, podeLancar, id]);
 
   const atualizar = async () => {
-    await invalidarEstoque(queryClient);
+    await invalidarEstoque(queryClient, empresaId);
   };
 
   const abrirEdicao = () => {

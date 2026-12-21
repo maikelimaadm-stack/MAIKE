@@ -103,7 +103,7 @@ export default function JanelaAjusteEstoque({ ajuste, empresaId, podeAjuste, onF
   }, [ajuste?.acao, d, confirmado, podeAjuste, id]);
 
   const atualizar = async () => {
-    await invalidarEstoque(queryClient);
+    await invalidarEstoque(queryClient, empresaId);
   };
 
   const abrirEdicao = () => {

@@ -49,7 +49,9 @@ export default function TelaInsumos({ item, servicoId, nomeDoServico, registros,
   const destaMaquina = doTermo.filter((r) => String(r.maquina_servico_id) === String(item.id));
   const ultima = destaMaquina[0] || doTermo.find((r) => String(r.implemento_bem_id || "") === implementoId) || null;
   const deHoje = destaMaquina.filter((r) => String(r.data) === String(hoje));
-  const deposito0 = String(ultima?.local_estoque_id || (depositos || [])[0]?.id || "");
+  // O depósito que já vem: o da última receita. Sem ela, nenhum: a lista é a dos produtos escolhidos (D-PROD-531), e o
+  // primeiro depósito cadastrado pode não ter registro de nenhum deles.
+  const deposito0 = String(ultima?.local_estoque_id || "");
   const nomeDoDeposito = (/** @type {unknown} */ id) => (depositos || []).find((d) => String(d.id) === String(id))?.nome || "o depósito";
   const base = { data: hoje, operador_id: item.operador_id, operador_nome: item.operador_nome, implemento_bem_id: implementoId };
   const voltarAoInicio = () => setTela("inicio");

@@ -1,5 +1,5 @@
 /**
- * D-PROD-646 — troca de empresa (fazenda) segura e uma porta só para a empresa ativa.
+ * D-PROD-647 — troca de empresa (fazenda) segura e uma porta só para a empresa ativa.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
@@ -21,7 +21,7 @@ const arquivos = (dir) =>
     return statSync(caminho).isDirectory() ? arquivos(caminho) : [caminho];
   });
 
-describe("D-PROD-646 plano da troca de empresa", () => {
+describe("D-PROD-647 plano da troca de empresa", () => {
   it("sem registro aberto e sem fila: troca direto, sem pergunta nem aviso", () => {
     expect(planoDaTrocaDeEmpresa({ registroAberto: false, registroEmEdicao: false, naoEnviados: 0 })).toEqual({
       confirmar: null,
@@ -53,7 +53,7 @@ describe("D-PROD-646 plano da troca de empresa", () => {
   });
 });
 
-describe("D-PROD-646 leituras da empresa anterior", () => {
+describe("D-PROD-647 leituras da empresa anterior", () => {
   it("remove só leituras paradas que citam a empresa anterior (também dentro de filtros)", () => {
     const removeQueries = vi.fn();
     esquecerLeiturasDaEmpresa({ removeQueries }, "emp-a");
@@ -73,7 +73,7 @@ describe("D-PROD-646 leituras da empresa anterior", () => {
   });
 });
 
-describe("D-PROD-646 troca feita em outra aba", () => {
+describe("D-PROD-647 troca feita em outra aba", () => {
   it("avisa só quando a empresa ativa muda de uma para outra", () => {
     expect(avisoDeTrocaEmOutraAba({ key: CHAVE_EMPRESA_SELECIONADA, oldValue: "a", newValue: "b" })).toMatch(/outra aba/);
     expect(avisoDeTrocaEmOutraAba({ key: CHAVE_EMPRESA_SELECIONADA, oldValue: "a", newValue: "a" })).toBeNull();
@@ -82,7 +82,7 @@ describe("D-PROD-646 troca feita em outra aba", () => {
   });
 });
 
-describe("D-PROD-646 uma porta só para a empresa ativa", () => {
+describe("D-PROD-647 uma porta só para a empresa ativa", () => {
   beforeEach(() => localStorage.clear());
 
   it("a leitura confere a organização que gravou", () => {
