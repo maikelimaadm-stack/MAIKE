@@ -8,6 +8,7 @@
 import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
+import { registrarErroDoApp } from '@/lib/app/errosDoApp';
 
 /**
  * @typedef {{ children?: React.ReactNode, chave?: string, aoVoltarAoInicio?: () => void }} PropsDaFronteira
@@ -33,6 +34,7 @@ export class FronteiraDeErroDaTela extends React.Component {
   /** @param {unknown} erro */
   componentDidCatch(erro) {
     console.error('Erro ao desenhar a tela:', erro);
+    registrarErroDoApp(erro, 'tela');
   }
 
   /** @param {PropsDaFronteira} anteriores */

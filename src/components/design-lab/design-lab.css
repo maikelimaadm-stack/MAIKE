@@ -23,6 +23,11 @@
 .lab-row > input { max-width:250px; }
 .lab-cards { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; }
 .lab-cards li { border:1px solid var(--ds-borda); border-radius:10px; padding:15px; }
+.lab-specimen h4 { font-size:12px; font-weight:600; color:var(--ds-texto-2); margin:14px 0 8px; }
+.lab-icones { display:grid; grid-template-columns:repeat(auto-fill,minmax(84px,1fr)); gap:8px; }
+.lab-icones li { display:flex; flex-direction:column; align-items:center; gap:6px; padding:10px 4px; border:1px solid var(--ds-borda); border-radius:10px; min-width:0; }
+.lab-icones small { font-size:10px; color:var(--ds-texto-2); max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.lab-icones--rebanho img { height:44px; width:auto; }
 .lab-native,.lab-coverage { max-width:1600px; margin:24px auto; padding:20px; border:1px solid var(--ds-borda); border-radius:16px; background:var(--ds-superficie); overflow:auto; }
 .lab-native h2,.lab-coverage h2 { font-size:18px; font-weight:650; margin:0 0 12px; }
 .lab-coverage small { display:block; font-size:10px; color:var(--ds-texto-2); margin-top:5px; }

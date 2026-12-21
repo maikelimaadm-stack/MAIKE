@@ -568,12 +568,12 @@ describe('estrutura do workflow quality', () => {
     ]);
   });
 
-  test('QP-W5 full preserva o ambiente do job anterior: PostgreSQL 16.13, env, alias, npm ci', () => {
+  test('QP-W5 full preserva o ambiente do job anterior: PostgreSQL 17.11, env, alias, npm ci', () => {
     const full = blocoDoJob('full');
     assert.match(full, /^ {4}name: verify:full \(\$\{\{ matrix\.parte \}\}\)$/m);
     assert.match(full, /^ {4}if: \$\{\{ needs\.classify\.outputs\.mode == 'full' \}\}$/m);
     assert.match(full, /^ {4}timeout-minutes: 30$/m);
-    assert.match(full, /services:\n {6}postgres:\n {8}image: mirror\.gcr\.io\/library\/postgres:16\.13-alpine/);
+    assert.match(full, /services:\n {6}postgres:\n {8}image: mirror\.gcr\.io\/library\/postgres:17\.11-alpine/);
     assert.match(full, /DATABASE_URL: postgresql:\/\/maike_ci:maike_ci@localhost:5432\/maike_ci/);
     assert.match(full, /AUTH_SECRET: ci-only-ephemeral-signing-key/);
     assert.match(full, /FRONTEND_ORIGINS: http:\/\/localhost:5173/);

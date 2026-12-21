@@ -16165,6 +16165,19 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit.
 - **Testes:** smoke `sincronizacaoD655` (novo, 6); `configuracoesD650` com o texto do estado.
 
+## D-PROD-690 — Imagens de referência das telas, catraca de `!important` e erro do aparelho no registro do servidor (Pilar 1)
+
+**Data:** 2026-12-21 · **Tipo:** ferramenta e teste (nenhuma tela muda), sem migração e sem CSS de produto · **Base:** D-PROD-462, D-PROD-567, D-PROD-603, D-PROD-641
+
+> **Numeração:** a frente "Campo" usa a faixa D-PROD-690 a D-PROD-699, para as PRs simultâneas não trocarem de número. O marcador da `main` segue a sequência das outras frentes.
+
+- **Contexto:** uma mudança de aparência sem querer não era percebida por teste nenhum (o ambiente dos testes não mede pixels), e o erro de uma tela só aparecia no console do aparelho da pessoa. Relatório: [`MAIKE-PILAR-01-QUALIDADE-VISUAL-D690-REPORT.md`](./MAIKE-PILAR-01-QUALIDADE-VISUAL-D690-REPORT.md).
+- **Decisão:** (1) o workflow `visual` compara componentes e uma tela de cada tipo com `tests/visual/referencias`, num contêiner fixo e com uma fazenda inventada; as imagens nascem só na CI e trocar uma é um ato consciente na PR ([`TESTES-VISUAIS.md`](./TESTES-VISUAIS.md)); (2) o Design Lab cobre data, hora, dinheiro, escolha segmentada, selos, botões redondos, menus e a biblioteca de ícones, e os contratos passam a conferir campo, seletor, cabeçalho e tabela; (3) `POST /erros-do-app` recebe o resumo do erro (sem nome, login, e-mail, número longo, id nem parâmetro) e o escreve no registro da hospedagem, sem banco; (4) `gate:css-importante`: a contagem de `!important` só desce; (5) a CI e o banco local usam o PostgreSQL 17.11 da produção e o Node 24 da hospedagem; (6) saem cinco pacotes sem nenhum uso (`@radix-ui` alert-dialog, radio-group, separator, switch e tabs).
+- **Check à parte:** `visual / telas` não entra no `verify:all`; vermelho, a PR não é mergeada sem explicar a imagem nova.
+- **R16:** nenhuma peça nova nas telas; sem build do iOS (o registro de erros chega ao iPhone no próximo build).
+- **Reversão:** reverter o commit.
+- **Testes:** smoke `errosDoAppD690` e `testesVisuaisD690` (novos), `designLabG4`; backend `errosDoApp` (novo); gates `css-importante` (novo) e `quality-profile`.
+
 ## D-PROD-656 — Girar o tablet não apaga o que foi digitado (Sistema, etapa 7, complemento)
 
 **Data:** 2026-12-21 · **Tipo:** configuração (cliente), sem migração e sem CSS novo · **Base:** D-PROD-654, D-PROD-164, D-PROD-106
