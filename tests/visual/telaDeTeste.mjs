@@ -58,7 +58,11 @@ export const test = base.extend({
 /** Espera a tela ficar parada: conteúdo na tela, abertura fechada e letras carregadas. */
 export const esperarTela = async (/** @type {import('@playwright/test').Page} */ page, /** @type {import('@playwright/test').Locator} */ conteudo) => {
   await expect(conteudo.filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText('Carregando...', { exact: true })).toBeHidden({ timeout: 30_000 });
+  // A abertura não sai da página: fica transparente por cima dela (SplashScreen.jsx).
+  await page.waitForFunction(() => {
+    const abertura = [...document.querySelectorAll('span')].find((el) => el.textContent === 'Carregando...')?.closest('.fixed');
+    return !abertura || getComputedStyle(abertura).opacity === '0';
+  }, undefined, { timeout: 30_000 });
   await page.evaluate(() => document.fonts.ready);
 };
 

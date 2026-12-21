@@ -15,11 +15,14 @@ Os dados são de uma fazenda inventada (`tests/visual/servidorSintetico.mjs`), a
 
 1. No check, abra a execução e baixe o artefato `visual-relatorio`. O `index.html` mostra antes, depois e diferença.
 2. **Não era para mudar:** corrija o código.
-3. **Era para mudar:** baixe `visual-imagens-novas` por cima das atuais, **olhe cada imagem**, e mande na mesma PR:
+3. **Era para mudar:** traga as imagens novas, **olhe cada uma**, e mande na mesma PR. Elas ficam no artefato `visual-imagens-novas` e também numa branch avulsa, que só tem as imagens:
 
    ```bash
-   gh run download <número da execução> -n visual-imagens-novas -D tests/visual/referencias
+   git fetch origin visual/imagens-<número da PR>
+   git checkout FETCH_HEAD -- tests/visual/referencias
    ```
+
+   Depois do merge, apague a branch avulsa. Ela nunca é mergeada.
 
    Diga na PR quais telas mudaram e por quê. Imagem nova sem explicação é o mesmo que não ter teste.
 
@@ -29,7 +32,7 @@ Os dados são de uma fazenda inventada (`tests/visual/servidorSintetico.mjs`), a
 - Trocar a versão do Playwright troca o navegador: é uma PR só disso, com as imagens geradas de novo.
 - Componente novo do design system ganha um quadro no Design Lab e a linha dele em `componentes.spec.mjs`.
 - Tela só entra na lista `TELAS` se for de um tipo que ainda não está lá, com o texto que prova que os dados chegaram.
-- **Troca de visual planejada:** o vermelho é esperado. Termine a mudança, baixe `visual-imagens-novas` uma vez só e revise tudo junto; não precisa aprovar a cada ajuste.
+- **Troca de visual planejada:** o vermelho é esperado. Termine a mudança, traga as imagens uma vez só e revise tudo junto; não precisa aprovar a cada ajuste.
 - A folga é de 20 pixels por imagem (1% no mapa). Não aumente para calar um teste que falha às vezes: descubra o que está se mexendo.
 - Continua valendo a R15 e a R16: esta prova é do navegador. O iPhone e o Android de verdade são conferidos no aparelho.
 

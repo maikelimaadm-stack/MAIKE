@@ -6,7 +6,7 @@ name: visual
 # comparação saem sempre do mesmo lugar. Não usa banco, segredo nem internet: as respostas são simuladas.
 #
 # Ficou vermelho? Baixe o artefato `visual-relatorio` e veja antes, depois e diferença. Se a mudança foi de propósito,
-# baixe `visual-imagens-novas` para `tests/visual/referencias` e mande junto na mesma PR (docs/engineering/TESTES-VISUAIS.md).
+# traga as imagens da branch `visual/imagens-<número da PR>` e mande junto na mesma PR (docs/engineering/TESTES-VISUAIS.md).
 
 on:
   pull_request:
@@ -80,3 +80,34 @@ jobs:
           path: tests/visual/referencias
           if-no-files-found: ignore
           retention-days: 14
+
+  # As imagens novas também saem numa branch avulsa, para quem trabalha só com o git. Este job não roda código do
+  # projeto (nem npm, nem teste): só copia os PNG do artefato. Nunca escreve na branch da PR nem na main.
+  imagens-novas:
+    name: imagens novas
+    needs: telas
+    if: ${{ failure() && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Baixar as imagens
+        uses: actions/download-artifact@v4
+        with:
+          name: visual-imagens-novas
+          path: imagens/tests/visual/referencias
+
+      - name: Mandar para a branch avulsa
+        working-directory: imagens
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          test -z "$(find . -type f ! -name '*.png')"
+          git init -q -b imagens
+          git add tests/visual/referencias
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -q -m "Imagens novas da PR ${PR} (para conferir)"
+          git -c "credential.helper=!f() { echo username=x-access-token; echo \"password=${GH_TOKEN}\"; }; f" \
+            push -q --force "https://github.com/${GITHUB_REPOSITORY}.git" "imagens:refs/heads/visual/imagens-${PR}"
