@@ -14,7 +14,7 @@ import { lancamentoDeEdicao, lancamentoDoPlanejamento, lancamentoSemPlanejamento
 import { RAIZ_ATIVIDADES } from "@/components/lancar-atividade/useLancarAtividadeDados";
 import { permissoesDoLancamento, usePermissoesDeAtividade } from "@/components/lancar-atividade/useEstoqueDaAtividade";
 import ErroDeLeitura from "@/components/lancar-atividade/ErroDeLeitura";
-import { confirmarExclusao } from "@/lib/maikeConfirmar";
+import { confirmar, confirmarExclusao } from "@/lib/maikeConfirmar";
 import TelaLancarAtividade from "@/components/lancar-atividade/TelaLancarAtividade";
 import ListaDeLancadas, { DetalheDaLancada } from "@/components/lancar-atividade/ListaDeLancadas";
 import { FILTROS_ORIGEM, diaBr, etapaComecada, fraseDaEtapa, nomeDaEtapa, tiposEmOrdem } from "@/components/lancar-atividade/regrasDaTela";
@@ -663,6 +663,8 @@ function ServicoEmAndamento({
   const pedeMaquina = atual.tipo?.pede_maquina !== false;
   const op = opcoesDoServico(dados, usuario);
   const maquinas = servico.escala.filter((/** @type {any} */ m) => String(m.servico_id) === servicoId && m.ativo !== false);
+  // D-PROD-643: as que saíram do serviço continuam visíveis (só leitura), com os dias delas.
+  const saidas = servico.escala.filter((/** @type {any} */ m) => String(m.servico_id) === servicoId && m.ativo === false);
   const diasDaMaquina = (/** @type {any} */ m) =>
     servico.diario
       .filter((/** @type {any} */ r) => String(r.maquina_servico_id) === String(m.id))
@@ -672,7 +674,7 @@ function ServicoEmAndamento({
     .filter((/** @type {any} */ r) => (r.tipo === "perda" || r.tipo === "descarte") && String(r.origem_servico_id || "") === servicoId)
     .reduce((/** @type {number} */ s, /** @type {any} */ r) => s + (Number(String(r.litros || "").replace(",", ".")) || 0), 0);
   const p = /** @type {any} */ (painel);
-  const maquina = (typeof painel === "object" && maquinas.find((/** @type {any} */ m) => String(m.id) === String(p.maquina))) || null;
+  const maquina = (typeof painel === "object" && [...maquinas, ...saidas].find((/** @type {any} */ m) => String(m.id) === String(p.maquina))) || null;
 
   if (pedeMaquina && podeLancar && (painel === "aberta" || (painel === "auto" && !maquinas.length))) {
     return (
@@ -701,6 +703,14 @@ function ServicoEmAndamento({
     setErro(null);
     setPainel({ maquina: maquina.id });
   };
+  /**
+   * D-PROD-643: o servidor recusou com o salto do medidor: pergunta se a leitura está certa (`true` = gravar mesmo assim).
+   * @param {unknown} e @returns {Promise<boolean>}
+   */
+  const confirmarSalto = (e) =>
+    /** @type {any} */ (e)?.details?.reason === "salto_grande"
+      ? confirmar({ titulo: "Confirmar a leitura?", descricao: getApiErrorMessage(e, "O uso passa do salto máximo do medidor."), textoConfirmar: "Confirmar", textoCancelar: "Corrigir" })
+      : Promise.resolve(false);
   /** Grava o registro do diário e volta para a máquina (a troca de implemento troca também na máquina do serviço). @param {any} registro */
   const gravarEVoltar = (registro) => {
     setErro(null);
@@ -711,7 +721,9 @@ function ServicoEmAndamento({
           if (registro.tipo === "troca_implemento") servico.editar.mutate({ id: maquina.id, dados: { implemento_bem_id: registro.implemento_bem_id || null } });
           voltarParaMaquina();
         },
-        onError: (/** @type {unknown} */ e) => setErro(getApiErrorMessage(e, "Não foi possível gravar.")),
+        onError: (/** @type {unknown} */ e) =>
+          // D-PROD-643: o uso acima do salto máximo do medidor volta para a pessoa confirmar a leitura.
+          confirmarSalto(e).then((ok) => (ok ? gravarEVoltar({ ...registro, confirmar_salto: true }) : setErro(getApiErrorMessage(e, "Não foi possível gravar.")))),
       },
     );
   };
@@ -726,18 +738,26 @@ function ServicoEmAndamento({
         item={maquina}
         aberto={deslocamentoAberto(diasDaMaquina(maquina))}
         op={op}
+        cadastro={cadastro}
         sub={subDaMaquina}
         hoje={hoje}
         enviando={servico.lancarDia.isPending || servico.fecharDesloc.isPending}
         erro={erro}
         onVoltar={voltarParaMaquina}
-        onGravar={(/** @type {any} */ r) =>
-          r.fechar
-            ? servico.fecharDesloc.mutate(
-                { id: r.id, horaFim: r.horaFim },
-                { onSuccess: voltarParaMaquina, onError: (/** @type {unknown} */ e) => setErro(getApiErrorMessage(e, "Não foi possível fechar.")) },
-              )
-            : gravarEVoltar(r)
+        onGravar={(/** @type {any} */ r) => {
+          if (!r.fechar) return gravarEVoltar(r);
+          setErro(null);
+          const fecharComo = (/** @type {boolean} */ confirmado) =>
+            servico.fecharDesloc.mutate(
+              { id: r.id, horaFim: r.horaFim, leituraFim: r.leituraFim, confirmarSalto: confirmado },
+              {
+                onSuccess: voltarParaMaquina,
+                onError: (/** @type {unknown} */ e) =>
+                  confirmarSalto(e).then((ok) => (ok ? fecharComo(true) : setErro(getApiErrorMessage(e, "Não foi possível fechar.")))),
+              },
+            );
+          return fecharComo(false);
+        }
         }
       />
     );
@@ -854,7 +874,7 @@ function ServicoEmAndamento({
         op={op}
         cadastro={cadastro}
         sub={subDaMaquina}
-        podeLancar={podeLancar}
+        podeLancar={podeLancar && maquina.ativo !== false}
         onVoltar={() => setPainel("fechada")}
         onAcao={(/** @type {string} */ acao) => setPainel(acao === "dia" ? { maquina: maquina.id, lancarDia: true } : { maquina: maquina.id, acao })}
         onAbrirDia={(/** @type {any} */ dia) => setPainel({ maquina: maquina.id, dia: dia.id })}
@@ -923,6 +943,17 @@ function ServicoEmAndamento({
           {pedeMaquina ? (
             <MaquinasEmAndamento
               itens={maquinas}
+              diario={servico.diario}
+              op={op}
+              podeLancar={false}
+              onAbrir={(/** @type {any} */ m) => setPainel({ maquina: m.id })}
+              onAdicionar={() => setPainel("aberta")}
+            />
+          ) : null}
+          {pedeMaquina && saidas.length ? (
+            <MaquinasEmAndamento
+              titulo="Saíram do serviço"
+              itens={saidas}
               diario={servico.diario}
               op={op}
               podeLancar={false}

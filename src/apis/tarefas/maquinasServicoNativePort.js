@@ -124,6 +124,8 @@ export const corpoDoDiario = (dados) => ({
   motivo_parada: dados?.parou === true ? textoDeEnvio(dados?.motivo_parada) : null,
   observacao: textoDeEnvio(dados?.observacao),
   ...camposDosInsumos(dados),
+  // D-PROD-643: a pessoa confirmou a leitura acima do salto máximo do medidor.
+  ...(dados?.confirmar_salto === true ? { confirmar_salto: true } : {}),
   operation_id: dados?.operation_id,
 });
 
@@ -152,7 +154,9 @@ export const corpoDaConclusao = (dados) => ({
 export const novoOperationIdDoDiario = () => `diario-${Date.now()}`;
 
 /** @param {unknown} empresaId */
-export const listarMaquinasDoServico = (empresaId) => nativeRequest(daFazenda(MAQUINAS, empresaId), { autenticado: true }, ctx('listarMaquinasDoServico'));
+export const listarMaquinasDoServico = (empresaId) =>
+  // D-PROD-643: as que saíram do serviço vêm junto (`ativo: false`): o histórico e a área feita delas não somem.
+  nativeRequest(`${daFazenda(MAQUINAS, empresaId)}&incluir_inativas=true`, { autenticado: true }, ctx('listarMaquinasDoServico'));
 
 /** @param {Record<string, any>} dados */
 export const escalarMaquina = (dados) => nativeRequest(MAQUINAS, { method: 'POST', autenticado: true, body: corpoDaMaquina(dados) }, ctx('escalarMaquina'));
@@ -170,9 +174,32 @@ export const listarDiarioDasMaquinas = (empresaId) => nativeRequest(daFazenda(DI
 /** @param {Record<string, any>} dados */
 export const lancarDiaDaMaquina = (dados) => nativeRequest(DIARIO, { method: 'POST', autenticado: true, body: corpoDoDiario(dados) }, ctx('lancarDiaDaMaquina'));
 
-/** @param {string} id @param {string} horaFim "HH:MM" */
-export const fecharDeslocamento = (id, horaFim) =>
-  nativeRequest(`${DIARIO}/${encodeURIComponent(id)}`, { method: 'PATCH', autenticado: true, body: { hora_fim: String(horaFim) } }, ctx('fecharDeslocamento'));
+/**
+ * Fecha o deslocamento aberto. D-PROD-643: com a hora de chegada e/ou a leitura do medidor na chegada (a máquina com
+ * medidor no cadastro fecha pela leitura).
+ * @param {string} id @param {{ horaFim?: string|null, leituraFim?: unknown, confirmarSalto?: boolean }} chegada
+ */
+export const fecharDeslocamento = (id, chegada) => {
+  const leitura = decimalDeEnvio(chegada?.leituraFim);
+  /** @type {Record<string, unknown>} */
+  const body = {};
+  if (chegada?.horaFim) body.hora_fim = String(chegada.horaFim);
+  if (leitura !== null) body.horimetro_final = leitura;
+  if (chegada?.confirmarSalto) body.confirmar_salto = true;
+  return nativeRequest(`${DIARIO}/${encodeURIComponent(id)}`, { method: 'PATCH', autenticado: true, body }, ctx('fecharDeslocamento'));
+};
+
+/**
+ * D-PROD-643 — o histórico da máquina (bem): os serviços em que entrou e saiu, o diário, os lançamentos, os
+ * abastecimentos e o resumo (uso na unidade do medidor do cadastro, combustível, manutenção e custo por unidade).
+ * @param {string} bemId @param {unknown} empresaId @param {{ de?: string, ate?: string }} [periodo]
+ */
+export const historicoDaMaquina = (bemId, empresaId, periodo = {}) => {
+  const q = new URLSearchParams({ empresa_id: String(empresaId) });
+  if (periodo.de) q.set('de', periodo.de);
+  if (periodo.ate) q.set('ate', periodo.ate);
+  return nativeRequest(`/processos-area/maquinas/${encodeURIComponent(bemId)}/historico?${q}`, { autenticado: true }, ctx('historicoDaMaquina'));
+};
 
 /** @param {unknown} empresaId */
 export const listarServicosConcluidos = (empresaId) => nativeRequest(daFazenda(CONCLUIDOS, empresaId), { autenticado: true }, ctx('listarServicosConcluidos'));

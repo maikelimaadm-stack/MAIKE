@@ -16010,4 +16010,17 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o merge da PR.
 - **Testes:** `mapaFocoBarraV12`, `mapaControlesV13`, `mapaFiltrosPorAba`, `mapaFiltrosCelularD564`, `lotesNoMapaD349`, `moverLotePorToqueD414`, `moverLotesAoAbrirD455`, `moverLotesArrastandoD430`, `pontosNoMapaD353` e `g3MapaGeralIntegrado` atualizados para as regras novas, com testes novos da matriz de cada aba.
 
+## D-PROD-643 — Atividades: histórico da máquina, medidor pelo cadastro e custo por unidade
+
+**Data:** 2026-12-21 · **Tipo:** configuração (servidor e cliente), sem migração e sem visual novo · **Base:** D-PROD-608, D-PROD-614, D-PROD-159, ATIVIDADES-E2
+
+**Numeração:** a D-PROD-642 é a da PR #747 (abas do Mapa Geral), já na `main`.
+
+- **Contexto:** o proprietário viu que tirar a máquina do serviço "excluía tudo". O servidor já guardava (`ativo = false` e `saiu_em`, diário intacto), mas o app só pedia as máquinas ativas: a máquina, os dias dela e a área feita sumiam das telas. Pediu também que o medidor siga o cadastro (hora ou km), inclusive no deslocamento, que só pedia hora. Relatório: [`ATIVIDADES-HISTORICO-MEDIDOR-D643-REPORT.md`](./ATIVIDADES-HISTORICO-MEDIDOR-D643-REPORT.md).
+- **Decisão:** (1) o app pede as máquinas do serviço com `incluir_inativas=true`: as que saíram aparecem em "Saíram do serviço" (só leitura, com a data da saída) e a área e o tanque delas continuam contando; (2) `GET /processos-area/maquinas/:bemId/historico` junta os serviços (entrada, saída, conclusão), o diário, os lançamentos de atividade, os abastecimentos do Patrimônio e o resumo: uso na unidade do medidor do cadastro, litros e litros por unidade, manutenção (custo e horas paradas), depreciação gerencial do período e custo por unidade = (combustível + manutenção + depreciação) ÷ uso; os valores em R$ seguem o "ver custos"; (3) as leituras do diário (dia, deslocamento e abastecimento) entram na série do medidor do bem (`origem = 'DIARIO'`): a leitura atual do bem conta com elas e cada leitura nova é conferida (não abaixo da anterior, não acima da posterior, salto acima do máximo do tipo pede confirmar); bem sem medidor não recebe leitura; (4) deslocamento de bem com medidor abre e fecha pela leitura (a hora fica opcional); sem medidor, pela hora; (5) o app pergunta "Confirmar a leitura?" no salto grande e reenvia com `confirmar_salto`.
+- **Fora:** manutenção com peças, correção sem estorno e preventiva (D-PROD-644, com migração); a tela do histórico (PR de visual).
+- **R16:** só telas web já existentes com peças existentes (campo de número, lista, diálogo de confirmação pela ponte); sem peça nova do iPhone. Aparece no site e no Android sem build; no app do iPhone precisa de build novo.
+- **Reversão:** reverter o commit (nada foi gravado em produção).
+- **Testes:** `diarioMaquina` (3 novos: deslocamento pelo medidor, série e salto, histórico com máquina que saiu e tenancy); smoke `maquinasServicoPorta` e `maquinasServicoTelas` (deslocamento com odômetro e "Saíram do serviço").
+
 <!-- Próxima decisão: D-PROD-643 -->

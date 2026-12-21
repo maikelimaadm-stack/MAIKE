@@ -26,7 +26,7 @@ beforeEach(() => {
 describe('máquinas do serviço — porta nativa', () => {
   it('as leituras levam a fazenda na query', async () => {
     await porta.listarMaquinasDoServico('e1');
-    expect(ultima().caminho).toBe('/processos-area/maquinas-servico?empresa_id=e1');
+    expect(ultima().caminho).toBe('/processos-area/maquinas-servico?empresa_id=e1&incluir_inativas=true');
     await porta.listarDiarioDasMaquinas('e1');
     expect(ultima().caminho).toBe('/processos-area/diario-maquina?empresa_id=e1');
     await porta.listarServicosConcluidos('e1');
@@ -99,10 +99,18 @@ describe('máquinas do serviço — porta nativa', () => {
     expect(troca).toMatchObject({ implemento_bem_id: 'i2', motivo_troca_implemento: 'OUTRA LARGURA' });
   });
 
-  it('fechar o deslocamento: PATCH só com a hora do fim', async () => {
-    await porta.fecharDeslocamento('d1', '09:30');
+  it('fechar o deslocamento: PATCH com a hora e/ou a leitura do medidor na chegada (D-PROD-643)', async () => {
+    await porta.fecharDeslocamento('d1', { horaFim: '09:30' });
     expect(ultima().caminho).toBe('/processos-area/diario-maquina/d1');
     expect(ultima().opcoes).toMatchObject({ method: 'PATCH', body: { hora_fim: '09:30' } });
+    await porta.fecharDeslocamento('d1', { horaFim: '09:30', leituraFim: '1.250,5', confirmarSalto: true });
+    expect(ultima().opcoes.body).toEqual({ hora_fim: '09:30', horimetro_final: '1250.5', confirmar_salto: true });
+  });
+
+  it('o histórico da máquina: GET com a fazenda e o período (D-PROD-643)', async () => {
+    await porta.historicoDaMaquina('b1', 'e1', { de: '2027-01-01' });
+    expect(ultima().caminho).toBe('/processos-area/maquinas/b1/historico?empresa_id=e1&de=2027-01-01');
+    expect(ultima().opcoes.method).toBeUndefined();
   });
 
   it('concluir o serviço: POST em servicos-concluidos', async () => {

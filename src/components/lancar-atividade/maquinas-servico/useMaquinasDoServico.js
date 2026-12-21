@@ -30,7 +30,7 @@ export const comoLista = (resposta) => {
  * - `escalar.mutate({ servico_id, area_id, tipo_atividade_id, bem_id, implemento_bem_id, operador_id, operador_nome })`
  * - `editar.mutate({ id, dados })` (trocar implemento/operador, ou `{ ativo: false }` para tirar)
  * - `lancarDia.mutate({ maquina_servico_id, tipo, data, …, operation_id })`
- * - `fecharDesloc.mutate({ id, horaFim })`
+ * - `fecharDesloc.mutate({ id, horaFim, leituraFim, confirmarSalto })` (a hora e/ou a leitura do medidor na chegada)
  * - `concluir.mutate({ servico_id, area_id, tipo_atividade_id, data, por_id, por_nome, observacao })`
  *
  * @param {string} fazenda o id da fazenda ("" sem fazenda: nada é lido)
@@ -71,8 +71,8 @@ export function useMaquinasDoServico(fazenda) {
     },
   });
   const fecharDesloc = useMutation({
-    /** @param {{ id: string, horaFim: string }} vars */
-    mutationFn: (vars) => fecharDeslocamento(vars.id, vars.horaFim),
+    /** @param {{ id: string, horaFim?: string|null, leituraFim?: unknown, confirmarSalto?: boolean }} vars */
+    mutationFn: (vars) => fecharDeslocamento(vars.id, vars),
     onSuccess: () => {
       reler();
       notifySuccess("Sucesso", "Deslocamento fechado.");

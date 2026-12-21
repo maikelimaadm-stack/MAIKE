@@ -5,8 +5,9 @@ import { CardData, Cartao, Nota } from "@/components/lotes/LancLotePadrao";
 import CampoEscolha from "@/components/lancar-atividade/CampoEscolha";
 import { diaBr } from "@/components/lancar-atividade/regrasDaTela";
 import { Dado } from "@/components/lancar-atividade/TelasDosItens";
+import { CampoNumero } from "@/components/lancar-atividade/TelasDosItens";
 import { CampoTexto, ResumoDoServico } from "./pecas";
-import { horaAgora, minutosEntre, tempoBr, TEXTO_SEM_FUNCIONARIO } from "./regrasDoServico";
+import { horaAgora, minutosEntre, numeroDe, saidaDoDeslocamento, tempoBr, textosDoMedidorDaMaquina, TEXTO_SEM_FUNCIONARIO } from "./regrasDoServico";
 
 /**
  * O deslocamento da máquina do serviço (artefato: Qve), um registro próprio do diário: "Abrir deslocamento" (data,
@@ -16,26 +17,45 @@ import { horaAgora, minutosEntre, tempoBr, TEXTO_SEM_FUNCIONARIO } from "./regra
  * Props (as mesmas do artefato):
  * - `item`: a máquina do serviço. `aberto`: o deslocamento aberto (fechar), ou `null` (abrir).
  * - `op`: as opções do serviço (pessoas). `sub`, `hoje`, `enviando`, `erro`, `onVoltar()`.
- * - `onGravar(dados)`: abrir → `{ tipo: "deslocamento", data, hora_inicio, operador_id, operador_nome,
- *   implemento_bem_id }`; fechar → `{ fechar: true, id, horaFim }`.
+ * - `cadastro`: a máquina do cadastro (D-PROD-643: o medidor dela). Com medidor (horímetro, odômetro ou contador), o
+ *   deslocamento pede a LEITURA na saída e na chegada, na unidade do cadastro; a hora vai junto, sem ser obrigatória.
+ *   Sem medidor, pede a hora, como antes.
+ * - `onGravar(dados)`: abrir → `{ tipo: "deslocamento", data, hora_inicio, horimetro_inicial, operador_id, operador_nome,
+ *   implemento_bem_id }`; fechar → `{ fechar: true, id, horaFim, leituraFim }`.
  *
- * @param {{ item: any, aberto: any, op: import("./regrasDoServico").OpcoesDoServico, sub: string, hoje: string, enviando: boolean, erro: string|null,
+ * @param {{ item: any, aberto: any, op: import("./regrasDoServico").OpcoesDoServico, cadastro?: any, sub: string, hoje: string, enviando: boolean, erro: string|null,
  *   onGravar: (dados: Record<string, any>) => void, onVoltar: () => void }} props
  */
-export default function TelaDeslocamento({ item, aberto, op, sub, hoje, enviando, erro, onGravar, onVoltar }) {
-  const [form, setForm] = useState(() => ({ data: hoje || "", hora: horaAgora(), operador_id: String(item.operador_id || ""), operador_nome: String(item.operador_nome || "") }));
+export default function TelaDeslocamento({ item, aberto, op, cadastro = null, sub, hoje, enviando, erro, onGravar, onVoltar }) {
+  const [form, setForm] = useState(() => ({ data: hoje || "", hora: horaAgora(), leitura: "", operador_id: String(item.operador_id || ""), operador_nome: String(item.operador_nome || "") }));
   const [erros, setErros] = useState(/** @type {string[]} */ ([]));
   const mudar = (/** @type {Partial<typeof form>} */ m) => setForm((f) => ({ ...f, ...m }));
   const fechar = Boolean(aberto);
+  const tipoMedidor = String(cadastro?.medidor_tipo || "").toUpperCase();
+  const comMedidor = tipoMedidor === "HORIMETRO" || tipoMedidor === "ODOMETRO" || tipoMedidor === "CICLOS";
+  const medidor = textosDoMedidorDaMaquina(cadastro);
+  const leitura = numeroDe(form.leitura);
+  const saida = fechar ? numeroDe(aberto.horimetro_inicial) : null;
 
   const gravar = () => {
-    const faltas = [form.hora ? "" : "hora", !fechar && !form.operador_id ? "operador_id" : ""].filter(Boolean);
+    const faltas = [
+      comMedidor ? (leitura === null ? "leitura" : fechar && saida !== null && leitura < saida ? "leitura" : "") : form.hora ? "" : "hora",
+      !fechar && !form.operador_id ? "operador_id" : "",
+    ].filter(Boolean);
     setErros(faltas);
     if (faltas.length) return;
     onGravar(
       fechar
-        ? { fechar: true, id: aberto.id, horaFim: form.hora }
-        : { tipo: "deslocamento", data: form.data, hora_inicio: form.hora, operador_id: form.operador_id, operador_nome: form.operador_nome, implemento_bem_id: item.implemento_bem_id || "" },
+        ? { fechar: true, id: aberto.id, horaFim: form.hora || null, leituraFim: comMedidor ? form.leitura : null }
+        : {
+            tipo: "deslocamento",
+            data: form.data,
+            hora_inicio: form.hora,
+            horimetro_inicial: comMedidor ? form.leitura : "",
+            operador_id: form.operador_id,
+            operador_nome: form.operador_nome,
+            implemento_bem_id: item.implemento_bem_id || "",
+          },
     );
   };
 
@@ -53,9 +73,11 @@ export default function TelaDeslocamento({ item, aberto, op, sub, hoje, enviando
         {fechar ? (
           <ResumoDoServico>
             <Dado rotulo="Saiu em">
-              {diaBr(aberto.data)} às {aberto.hora_inicio}
+              {diaBr(aberto.data)}
+              {aberto.hora_inicio ? ` às ${aberto.hora_inicio}` : ""}
             </Dado>
-            <Dado rotulo="Tempo">{tempoBr(minutosEntre(aberto.hora_inicio, form.hora))}</Dado>
+            {comMedidor && saida !== null ? <Dado rotulo={`${medidor.cartao} na saída`}>{saidaDoDeslocamento({ horimetro_inicial: aberto.horimetro_inicial }, medidor)}</Dado> : null}
+            {aberto.hora_inicio && form.hora ? <Dado rotulo="Tempo">{tempoBr(minutosEntre(aberto.hora_inicio, form.hora))}</Dado> : null}
           </ResumoDoServico>
         ) : (
           <>
@@ -77,8 +99,27 @@ export default function TelaDeslocamento({ item, aberto, op, sub, hoje, enviando
           </>
         )}
         <Cartao titulo={fechar ? "Chegada" : "Saída"}>
-          <CampoTexto rotulo={fechar ? "Hora de chegada" : "Hora de saída"} tipo="time" valor={form.hora} onMudar={(v) => mudar({ hora: v })} erro={erros.includes("hora")} testId="desloc-hora" />
-          <Nota>{fechar ? "O tempo de deslocamento entra no custo deste serviço." : "Fica aberto até você fechar na chegada."}</Nota>
+          {comMedidor ? (
+            <CampoNumero
+              rotulo={`${medidor.cartao} na ${fechar ? "chegada" : "saída"} (${medidor.unidade})`}
+              valor={form.leitura}
+              onMudar={(v) => mudar({ leitura: v })}
+              erro={erros.includes("leitura")}
+              testId="desloc-leitura"
+            />
+          ) : null}
+          {comMedidor && erros.includes("leitura") ? (
+            <Nota alerta>{fechar && saida !== null && leitura !== null && leitura < saida ? "A leitura da chegada não pode ser menor que a da saída." : `Informe a leitura do ${medidor.cartao.toLowerCase()}.`}</Nota>
+          ) : null}
+          <CampoTexto
+            rotulo={`${fechar ? "Hora de chegada" : "Hora de saída"}${comMedidor ? " (opcional)" : ""}`}
+            tipo="time"
+            valor={form.hora}
+            onMudar={(v) => mudar({ hora: v })}
+            erro={erros.includes("hora")}
+            testId="desloc-hora"
+          />
+          <Nota>{fechar ? "O deslocamento entra no custo deste serviço." : "Fica aberto até você fechar na chegada."}</Nota>
         </Cartao>
         {erro ? <Nota alerta>{erro}</Nota> : null}
       </div>

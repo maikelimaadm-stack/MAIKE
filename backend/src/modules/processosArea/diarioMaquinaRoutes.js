@@ -4,7 +4,8 @@
  *
  * - GET    /processos-area/diario-maquina?empresa_id=…[&maquina_servico_id=…][&servico_id=…]
  * - POST   /processos-area/diario-maquina          (idempotente por `operation_id`)
- * - PATCH  /processos-area/diario-maquina/:id      (só fecha o deslocamento aberto: `hora_fim`)
+ * - PATCH  /processos-area/diario-maquina/:id      (só fecha o deslocamento aberto: `hora_fim` e/ou `horimetro_final`)
+ * - GET    /processos-area/maquinas/:bemId/historico?empresa_id=…[&de=…][&ate=…]   (D-PROD-643: o histórico da máquina)
  *
  * O corpo nunca leva cliente, fazenda nem usuário: a fazenda sai da máquina do serviço; o resto, da sessão. Decimais só
  * como TEXTO com ponto ("2.5"); número do JSON é recusado antes do schema.
@@ -15,6 +16,7 @@ import { GUARDAS } from '../../shared/auth/guardasRotas.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { PADRAO_DECIMAL, PADRAO_OPERATION_ID } from '../estoqueSaidas/saidaEstoqueRegras.js';
 import { fecharDeslocamento, lancarDiario, listarDiario } from './diarioMaquinaService.js';
+import { historicoDaMaquina } from './historicoMaquinaService.js';
 
 const ID_TEXTO = Object.freeze({ type: 'string', minLength: 1, maxLength: 64, pattern: '\\S' });
 const ID_OU_NULO = Object.freeze({ anyOf: [ID_TEXTO, { type: 'null' }] });
@@ -109,13 +111,31 @@ const LANCAR_SCHEMA = {
       descricao: TEXTO_OU_NULO(2000),
       horas_parada: DECIMAL_OU_NULO,
       custo: DECIMAL_OU_NULO,
+      // D-PROD-643: o uso acima do salto máximo do medidor volta para a pessoa confirmar.
+      confirmar_salto: { type: 'boolean' },
     },
   },
 };
 
 const FECHAR_SCHEMA = {
   params: { type: 'object', required: ['id'], additionalProperties: false, properties: { id: { type: 'string', minLength: 1, maxLength: 64 } } },
-  body: { type: 'object', required: ['hora_fim'], additionalProperties: false, properties: { hora_fim: HORA } },
+  // D-PROD-643: a chegada é a hora e/ou a leitura do medidor (o serviço exige a que o cadastro do bem pede).
+  body: {
+    type: 'object',
+    additionalProperties: false,
+    minProperties: 1,
+    properties: { hora_fim: HORA_OU_NULO, horimetro_final: DECIMAL_OU_NULO, confirmar_salto: { type: 'boolean' } },
+  },
+};
+
+const HISTORICO_SCHEMA = {
+  params: { type: 'object', required: ['bemId'], additionalProperties: false, properties: { bemId: { type: 'string', minLength: 1, maxLength: 64 } } },
+  querystring: {
+    type: 'object',
+    required: ['empresa_id'],
+    additionalProperties: false,
+    properties: { empresa_id: ID_TEXTO, de: DATA, ate: DATA },
+  },
 };
 
 /** @param {unknown} valor @returns {any} */
@@ -140,11 +160,21 @@ export const registrarDiarioMaquinaRoutes = (app) => {
 
   app.patch(
     '/processos-area/diario-maquina/:id',
-    { onRequest: [app.autenticar], preHandler: [GUARDAS.lancarAtividade.editar], schema: FECHAR_SCHEMA },
+    { onRequest: [app.autenticar], preValidation: [recusarDecimalNumero], preHandler: [GUARDAS.lancarAtividade.editar], schema: FECHAR_SCHEMA },
     async (request) => {
       exigirAuthContext(request.contexto.auth);
       const { id } = /** @type {{id: string}} */ (request.params);
       return fecharDeslocamento(request.contexto, id, comoObjeto(request.body));
+    }
+  );
+
+  app.get(
+    '/processos-area/maquinas/:bemId/historico',
+    { onRequest: [app.autenticar], preHandler: [GUARDAS.lancarAtividade.ver], schema: HISTORICO_SCHEMA },
+    async (request) => {
+      exigirAuthContext(request.contexto.auth);
+      const { bemId } = /** @type {{bemId: string}} */ (request.params);
+      return historicoDaMaquina(request.contexto, bemId, comoObjeto(request.query));
     }
   );
 };

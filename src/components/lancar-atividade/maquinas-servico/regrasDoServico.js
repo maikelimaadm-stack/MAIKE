@@ -64,7 +64,29 @@ export const tempoBr = (minutos) => {
 };
 
 /** O deslocamento ainda aberto (sem hora de chegada) entre os registros, ou `null`. @param {any[]} registros */
-export const deslocamentoAberto = (registros) => registros.find((r) => tipoDoRegistro(r) === "deslocamento" && !r.hora_fim) || null;
+export const deslocamentoAberto = (registros) =>
+  // D-PROD-643: a máquina com medidor fecha pela leitura da chegada (a hora fica opcional).
+  registros.find((r) => tipoDoRegistro(r) === "deslocamento" && !r.hora_fim && (r.horimetro_final === null || r.horimetro_final === undefined || r.horimetro_final === "")) || null;
+
+/**
+ * D-PROD-643 — a saída do deslocamento em texto: a hora ("06:00") ou, sem ela, a leitura do medidor ("1.000 km").
+ * @param {any} registro @param {{ unidade: string }} [medidor]
+ */
+export const saidaDoDeslocamento = (registro, medidor) => {
+  if (registro?.hora_inicio) return String(registro.hora_inicio);
+  const leitura = numeroDe(registro?.horimetro_inicial);
+  return leitura !== null ? `${leitura.toLocaleString("pt-BR")}${medidor?.unidade ? ` ${medidor.unidade}` : ""}` : "—";
+};
+
+/**
+ * D-PROD-643 — o que o deslocamento andou: o uso pelas leituras (na unidade do medidor) ou o tempo pelas horas.
+ * @param {any} registro @param {{ unidade: string }} [medidor] @returns {string|null}
+ */
+export const andouNoDeslocamento = (registro, medidor) => {
+  const uso = usoDoDia(registro);
+  if (uso !== null) return `${uso.toLocaleString("pt-BR")}${medidor?.unidade ? ` ${medidor.unidade}` : ""}`;
+  return registro?.hora_inicio && registro?.hora_fim ? tempoBr(minutosEntre(registro.hora_inicio, registro.hora_fim)) : null;
+};
 
 /** Os textos do medidor da máquina do cadastro (horímetro, odômetro ou contador). @param {any} cadastro */
 export const textosDoMedidorDaMaquina = (cadastro) => textosDoMedidor(cadastro?.medidor_tipo);

@@ -60,8 +60,17 @@ function linhasDoDia(dia, tipo, op, medidor) {
       ["Data", data],
       ["Operador", operador],
       ["Saída", dia.hora_inicio || "—"],
-      ["Chegada", dia.hora_fim || "Ainda em deslocamento"],
-      ["Tempo", dia.hora_fim ? tempoBr(minutosEntre(dia.hora_inicio, dia.hora_fim)) : "—"],
+      ["Chegada", dia.hora_fim || (numeroDe(dia.horimetro_final) === null ? "Ainda em deslocamento" : "—")],
+      ["Tempo", dia.hora_fim && dia.hora_inicio ? tempoBr(minutosEntre(dia.hora_inicio, dia.hora_fim)) : "—"],
+      // D-PROD-643: a leitura do medidor do cadastro na saída e na chegada.
+      ...(numeroDe(dia.horimetro_inicial) !== null
+        ? /** @type {Array<[string, string]>} */ ([
+            [
+              medidor.cartao,
+              `${numeroBr(numeroDe(dia.horimetro_inicial))} → ${numeroDe(dia.horimetro_final) !== null ? numeroBr(numeroDe(dia.horimetro_final)) : "…"}${usoDoDia(dia) !== null ? ` (${numeroBr(usoDoDia(dia))} ${medidor.unidade})` : ""}`,
+            ],
+          ])
+        : []),
     ];
   }
   if (tipo === "troca_implemento") {
