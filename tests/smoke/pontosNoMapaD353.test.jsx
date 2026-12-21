@@ -488,7 +488,7 @@ describe("P353-5 — clique", () => {
     const src = readFileSync("src/pages/MapaGeral.jsx", "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
     const press = src.slice(src.indexOf("const handlePressStart = (event) => {"), src.indexOf("const handlePressMove"));
     const consulta = press.indexOf("rendererHitPontoRef.current?.(");
-    const regra = press.indexOf("deveComecarToqueLongo({ podeUsarTarefasMapa, selecionandoLocalTarefa, sobreLote, sobrePonto })");
+    const regra = press.indexOf("deveComecarToqueLongo({ podeUsarTarefasMapa, selecionandoLocalTarefa, sobreLote, sobrePonto, abaPermite: acoesFoco.toqueLongoTarefa })");
     expect(consulta).toBeGreaterThan(-1);
     expect(regra).toBeGreaterThan(consulta);
     expect(press.indexOf("longPressTimerRef.current = setTimeout(")).toBeGreaterThan(regra);

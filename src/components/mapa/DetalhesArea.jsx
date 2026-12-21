@@ -26,13 +26,15 @@ import AtividadesDaArea, { usePendentesDoPasto } from "./detalhes-area/Atividade
  *   pendentes do pasto; vermelho com alguma atrasada) empilha a tela "Atividades" do pasto (`AtividadesDaArea`): os
  *   quadros Do planejamento, Nova atividade e Histórico › Lançadas. Sem a permissão, a pílula não aparece.
  *
- * @param {{ area: any, permissions?: Record<string, any>, setorNome?: string, eventosSuplementacao?: any[] | null, areas?: Array<{ id?: string, nome?: string }>, ocupada?: boolean | null, podeAtividades?: boolean }} props
+ * @param {{ area: any, permissions?: Record<string, any>, setorNome?: string, eventosSuplementacao?: any[] | null, areas?: Array<{ id?: string, nome?: string }>, ocupada?: boolean | null, podeAtividades?: boolean, podeForragem?: boolean }} props
  *   `eventosSuplementacao` e `areas` seguem na assinatura por compatibilidade (o histórico completo lê o servidor).
  */
-export default function DetalhesArea({ area, permissions, setorNome = "", ocupada = null, podeAtividades = false }) {
+export default function DetalhesArea({ area, permissions, setorNome = "", ocupada = null, podeAtividades = false, podeForragem = true }) {
   const curral = ehCurral(area);
   const historicoDaArea = podeVerHistoricoDaArea(permissions);
-  const forragem = podeMedirForragemNaArea(permissions, area);
+  // D-PROD-642: a medição de forragem só na aba Áreas do mapa (`podeForragem`); o lançamento de atividades
+  // (`podeAtividades`) só pela aba Atividades.
+  const forragem = podeForragem && podeMedirForragemNaArea(permissions, area);
   const [aba, setAba] = React.useState("detalhes");
   const [anim, setAnim] = React.useState(/** @type {"aba-dir" | "aba-esq" | "empurrar" | "voltar" | null} */ (null));
   const [completoAberto, setCompletoAberto] = React.useState(false);

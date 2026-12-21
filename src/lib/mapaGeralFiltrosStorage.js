@@ -44,7 +44,12 @@ export const PADRAO_FILTROS_MAPA = Object.freeze({
   filtroTarefaPrioridade: 'todas',
   filtroTarefaResponsavel: 'todos',
   filtroTarefaPrazo: 'todos',
+  // D-PROD-642: filtros novos das abas Áreas (ocupada/livre) e Pontos (tipo de ponto).
+  filtroOcupacao: 'todas',
+  filtroTipoPonto: 'todos',
+  // Cor das áreas: `modoColoracao` é a da aba Lotes; `modoColoracaoAreas`, a da aba Áreas (D-PROD-642).
   modoColoracao: 'padrao',
+  modoColoracaoAreas: 'padrao',
   // Visualização (PR #200): como o pasto é pintado. Enum validado abaixo.
   estiloPasto: 'cheio',
 });
@@ -105,12 +110,14 @@ export const normalizarFiltrosMapa = (salvo) => {
     else if (typeof padrao === 'string' && typeof s[k] === 'string') out[k] = s[k];
   }
   // Multisseleção nos filtros; preferências antigas em texto continuam válidas.
-  for (const k of ['filtroCategoria', 'filtroIdentificador', 'filtroStatus', 'filtroSistema', 'filtroAlertaTipo', 'filtroTipoCultura', 'filtroTipoPastagem', 'filtroSetor', 'filtroTarefaStatus', 'filtroTarefaPrioridade', 'filtroTarefaResponsavel', 'filtroTarefaPrazo']) {
+  for (const k of ['filtroCategoria', 'filtroIdentificador', 'filtroStatus', 'filtroSistema', 'filtroAlertaTipo', 'filtroTipoCultura', 'filtroTipoPastagem', 'filtroSetor', 'filtroTarefaStatus', 'filtroTarefaPrioridade', 'filtroTarefaResponsavel', 'filtroTarefaPrazo', 'filtroOcupacao', 'filtroTipoPonto']) {
     if (Array.isArray(s[k])) {
       const valores = [...new Set(s[k].filter(v => typeof v === 'string' && v.trim() && v !== 'todos' && v !== 'todas'))];
       out[k] = valores.length ? valores : PADRAO_FILTROS_MAPA[k];
     }
   }
+  // D-PROD-642: preferência salva antes da cor por aba — a cor que valia em todas as abas vale também na aba Áreas.
+  if (typeof s.modoColoracaoAreas !== 'string' && typeof s.modoColoracao === 'string') out.modoColoracaoAreas = s.modoColoracao;
   if (!ESTILOS_PASTO_VALIDOS.includes(out.estiloPasto)) out.estiloPasto = PADRAO_FILTROS_MAPA.estiloPasto;
   out.filtroPesoMin = numeroOuNulo(s.filtroPesoMin);
   out.filtroPesoMax = numeroOuNulo(s.filtroPesoMax);
@@ -144,6 +151,7 @@ export const CAMPOS_DO_PAINEL_FILTROS = Object.freeze([
   'filtroCategoria', 'filtroIdentificador', 'filtroStatus', 'filtroSistema', 'filtroAlertaTipo',
   'filtroTipoCultura', 'filtroTipoPastagem', 'filtroSetor', 'filtroPesoMin', 'filtroPesoMax',
   'filtroTarefaStatus', 'filtroTarefaPrioridade', 'filtroTarefaResponsavel', 'filtroTarefaPrazo',
+  'filtroOcupacao', 'filtroTipoPonto',
 ]);
 
 /**
@@ -157,7 +165,10 @@ export const CAMPOS_DO_PAINEL_FILTROS = Object.freeze([
 export const preferenciaAplicada = (pref, { podeFiltrar, podeColorir }) => {
   const out = { ...pref };
   if (!podeFiltrar) for (const k of CAMPOS_DO_PAINEL_FILTROS) out[k] = PADRAO_FILTROS_MAPA[k];
-  if (!podeColorir) out.modoColoracao = PADRAO_FILTROS_MAPA.modoColoracao;
+  if (!podeColorir) {
+    out.modoColoracao = PADRAO_FILTROS_MAPA.modoColoracao;
+    out.modoColoracaoAreas = PADRAO_FILTROS_MAPA.modoColoracaoAreas;
+  }
   return out;
 };
 

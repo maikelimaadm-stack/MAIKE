@@ -58,8 +58,10 @@ describe("ML4 — o Mapa Geral usa a regra", () => {
     // D-PROD-455: a regra mora em `comoMoverLotes` (mapa do Google, permissão, "Mover" ligado, o mapa que não arrasta)
     // D-PROD-602: o celular entra na regra (lá o lote arrasta sempre)
     expect(src).toContain("podeMover: Boolean(mapaGeralPermissions.mover_lotes), moverLigado: dragLotesEnabled, celular });");
-    expect(src).toContain("const moverPorToque = comoMover.porToque;");
+    // D-PROD-642: pegar o lote por toque só na aba Lotes; trocar de aba solta o lote pego
+    expect(src).toContain("const moverPorToque = comoMover.porToque && acoesFoco.moverLotes;");
     expect(src).toMatch(/if \(!moverPorToque\) setLotePego\(null\);/);
+    expect(src).toMatch(/useEffect\(\(\) => \{\s*setLotePego\(null\);\s*\}, \[focoAtivo\]\);/);
   });
   it("o toque no lote e no pasto passam pela regra; a faixa diz o próximo passo", () => {
     expect(src).toContain("aplicarToqueAoMover(toqueNoLoteAoMover({ pego: lotePegoRef.current, lotesTocados: l }));");

@@ -148,13 +148,19 @@ export default function MapaFiltrosAvancados({
   filtroTarefaResponsavel = 'todos', setFiltroTarefaResponsavel = undefined,
   filtroTarefaPrazo = 'todos', setFiltroTarefaPrazo = undefined,
   responsaveisTarefa = [],
+  // D-PROD-642: "Ocupada / Livre" (aba Áreas) e o tipo de ponto (aba Pontos).
+  filtroOcupacao = 'todas', setFiltroOcupacao = undefined,
+  filtroTipoPonto = 'todos', setFiltroTipoPonto = undefined,
+  tiposPonto = [],
 }) {
   const celular = useCelular();
   const painel = foco ? painelDoFoco(foco) : null;
   const mostraFiltrosDeArea = permissions?.visualizar_areas !== false && (!painel || painel.filtrosDeArea === 'todos');
   const mostraFiltrosDeLote = permissions?.visualizar_lotes !== false && (!painel || painel.filtrosDeLote);
   const mostraFiltrosDeTarefa = Boolean(painel?.filtrosDeTarefa);
-  const mostraSetorNasTarefas = mostraFiltrosDeTarefa && permissions?.visualizar_areas !== false;
+  const mostraFiltrosDePonto = Boolean(painel?.filtrosDePonto);
+  // D-PROD-642: o Setor é o filtro geral — aparece em TODAS as abas (antes valia escondido na aba Atividades).
+  const mostraSetor = permissions?.visualizar_areas !== false;
 
   // D-PROD-132: "mostrar ou não" (camadas) fica nos Filtros; o "Demarcar áreas
   // por" (cores) vai para o painel Visualização quando `mostrarCores` é false.
@@ -181,7 +187,7 @@ export default function MapaFiltrosAvancados({
   const ligadas = availableLayers.filter((item) => item.checked).length;
 
   // O "limpar" e o aviso de filtro ligado olham só os filtros que a aba mostra.
-  const filtroDeAreaLigado = !filtroSemRestricao(filtroTipoCultura) || !filtroSemRestricao(filtroTipoPastagem);
+  const filtroDeAreaLigado = !filtroSemRestricao(filtroTipoCultura) || !filtroSemRestricao(filtroTipoPastagem) || !filtroSemRestricao(filtroOcupacao);
   const filtroDeLoteLigado =
     !filtroSemRestricao(filtroCategoria) ||
     !filtroSemRestricao(filtroSistema) ||
@@ -196,17 +202,20 @@ export default function MapaFiltrosAvancados({
     !filtroSemRestricao(filtroTarefaResponsavel) ||
     !filtroSemRestricao(filtroTarefaPrazo);
   const temFiltroAtivo =
-    ((mostraFiltrosDeArea || mostraSetorNasTarefas) && !filtroSemRestricao(filtroSetor)) ||
+    (mostraSetor && !filtroSemRestricao(filtroSetor)) ||
     (mostraFiltrosDeArea && filtroDeAreaLigado) ||
     (mostraFiltrosDeLote && filtroDeLoteLigado) ||
-    (mostraFiltrosDeTarefa && filtroDeTarefaLigado);
+    (mostraFiltrosDeTarefa && filtroDeTarefaLigado) ||
+    (mostraFiltrosDePonto && !filtroSemRestricao(filtroTipoPonto));
 
   const limparFiltros = React.useCallback(() => {
-    if (mostraFiltrosDeArea || mostraSetorNasTarefas) setFiltroSetor("todos");
+    if (mostraSetor) setFiltroSetor("todos");
     if (mostraFiltrosDeArea) {
       setFiltroTipoCultura("todas");
       setFiltroTipoPastagem("todas");
+      setFiltroOcupacao?.("todas");
     }
+    if (mostraFiltrosDePonto) setFiltroTipoPonto?.("todos");
     if (mostraFiltrosDeLote) {
       setFiltroCategoria("todas");
       setFiltroSistema("todos");
@@ -223,8 +232,8 @@ export default function MapaFiltrosAvancados({
       setFiltroTarefaPrazo?.("todos");
     }
   }, [
-    mostraFiltrosDeArea, mostraSetorNasTarefas, mostraFiltrosDeLote, mostraFiltrosDeTarefa,
-    setFiltroSetor, setFiltroTipoCultura, setFiltroTipoPastagem, setFiltroCategoria,
+    mostraFiltrosDeArea, mostraSetor, mostraFiltrosDeLote, mostraFiltrosDeTarefa, mostraFiltrosDePonto,
+    setFiltroSetor, setFiltroTipoCultura, setFiltroTipoPastagem, setFiltroOcupacao, setFiltroTipoPonto, setFiltroCategoria,
     setFiltroSistema, setFiltroIdentificador, setFiltroStatus, setFiltroAlertaTipo,
     setFiltroPesoMin, setFiltroPesoMax,
     setFiltroTarefaStatus, setFiltroTarefaPrioridade, setFiltroTarefaResponsavel, setFiltroTarefaPrazo,
@@ -264,20 +273,30 @@ export default function MapaFiltrosAvancados({
       titulo: "Filtros de Tarefas",
       atributos: { "data-mk-filtros-tarefas": "" },
       campos: [
-        ...(mostraSetorNasTarefas ? [campoDoSetor] : []),
         { rotulo: "Situação", valor: filtroTarefaStatus, mudar: (v) => setFiltroTarefaStatus?.(v), opcoes: [{ value: "todos", label: "Todas" }, { value: "Pendente", label: "Pendente" }, { value: "Em Andamento", label: "Em andamento" }] },
         { rotulo: "Prioridade", valor: filtroTarefaPrioridade, mudar: (v) => setFiltroTarefaPrioridade?.(v), opcoes: [{ value: "todas", label: "Todas" }, ...PRIORIDADES_TAREFA.map((p) => ({ value: p, label: p }))] },
         { rotulo: "Responsável", valor: filtroTarefaResponsavel, mudar: (v) => setFiltroTarefaResponsavel?.(v), opcoes: [{ value: "todos", label: "Todos" }, ...responsaveisTarefa.map((r) => ({ value: r.valor, label: r.rotulo }))] },
         { rotulo: "Prazo", valor: filtroTarefaPrazo, mudar: (v) => setFiltroTarefaPrazo?.(v), opcoes: [{ value: "todos", label: "Todos" }, { value: "atrasadas", label: "Só atrasadas" }] },
       ],
     },
-    mostraFiltrosDeArea && {
+    (mostraFiltrosDeArea || mostraSetor) && {
       id: "areas",
       titulo: "Filtros de Áreas",
       campos: [
-        campoDoSetor,
-        { rotulo: "Tipo de Cultura", valor: filtroTipoCultura, mudar: setFiltroTipoCultura, opcoes: [{ value: "todas", label: "Todas" }, ...["Pastagem", "Agricultura", "Reserva", "APP", "Infraestrutura"].map((t) => ({ value: t, label: t }))] },
-        { rotulo: "Tipo de Pastagem", valor: filtroTipoPastagem, mudar: setFiltroTipoPastagem, opcoes: [{ value: "todas", label: "Todas" }, ...tiposPastagem.map((tp) => ({ value: tp, label: tp }))] },
+        ...(mostraSetor ? [campoDoSetor] : []),
+        ...(mostraFiltrosDeArea ? [
+          { rotulo: "Tipo de Cultura", valor: filtroTipoCultura, mudar: setFiltroTipoCultura, opcoes: [{ value: "todas", label: "Todas" }, ...["Pastagem", "Agricultura", "Reserva", "APP", "Infraestrutura"].map((t) => ({ value: t, label: t }))] },
+          { rotulo: "Tipo de Pastagem", valor: filtroTipoPastagem, mudar: setFiltroTipoPastagem, opcoes: [{ value: "todas", label: "Todas" }, ...tiposPastagem.map((tp) => ({ value: tp, label: tp }))] },
+          ...(painel ? [{ rotulo: "Ocupação", valor: filtroOcupacao, mudar: (v) => setFiltroOcupacao?.(v), opcoes: [{ value: "todas", label: "Todas" }, { value: "ocupada", label: "Ocupada" }, { value: "livre", label: "Livre" }] }] : []),
+        ] : []),
+      ],
+    },
+    mostraFiltrosDePonto && {
+      id: "pontos",
+      titulo: "Filtros de Pontos",
+      atributos: { "data-mk-filtros-pontos": "" },
+      campos: [
+        { rotulo: "Tipo de ponto", valor: filtroTipoPonto, mudar: (v) => setFiltroTipoPonto?.(v), opcoes: [{ value: "todos", label: "Todos" }, ...tiposPonto] },
       ],
     },
     mostraFiltrosDeLote && {

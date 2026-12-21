@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 /**
  * D-PROD-285 — controles do Mapa Geral v13 (aprovados pelo proprietário):
- *  MC-1. faixa branca acima do mapa com UM trilho: Filtros (só ícone) · Lotes · Pontos ·
- *        Visualização (só ícone), nessa ordem, com rótulos acessíveis;
- *  MC-2. Lotes/Pontos com aria-pressed no foco atual; o toque troca o foco;
+ *  MC-1. faixa branca acima do mapa com UM trilho: Filtros (só ícone) · Lotes · Áreas · Pontos ·
+ *        Visualização (só ícone), nessa ordem, com rótulos acessíveis (D-PROD-642: Áreas e Pontos são abas
+ *        diferentes);
+ *  MC-2. Lotes/Áreas/Pontos com aria-pressed no foco atual; o toque troca o foco;
  *  MC-3. Mover fora da faixa, sem Atualizar (D-PROD-385); Minha localização à parte, liga/desliga, com o
  *        botão de centralizar só quando ligada;
  *  MC-4. o CSS v13 vale nos três tamanhos (celular, tablet, computador) com o
@@ -23,32 +24,42 @@ afterEach(cleanup);
 const montar = (props = {}) => render(
   <div className="mk-mapa mk-mapa--v13">
     <MapaControlesMobile mapType="roadmap" setMapType={() => {}} onToggleDrag={() => {}}
-      focosPermitidos={['lotes', 'pastos']} foco="lotes" showMoverButton {...props} />
+      focosPermitidos={['lotes', 'areas', 'pontos']} foco="lotes" showMoverButton {...props} />
   </div>,
 );
 
 describe('MC-1 — faixa com um trilho', () => {
-  it('Filtros · Lotes · Pontos · Visualização, na ordem, dentro da faixa branca', () => {
+  it('Filtros · Lotes · Áreas · Pontos · Visualização, na ordem, dentro da faixa branca', () => {
     montar();
     const faixa = /** @type {HTMLElement} */ (document.querySelector('.mk-mapa-faixa'));
     expect(faixa).not.toBeNull();
     const barra = within(faixa).getByRole('toolbar', { name: 'Mapa' });
     const nomes = within(barra).getAllByRole('button').map((b) => b.getAttribute('aria-label') || b.textContent);
-    expect(nomes).toEqual(['Filtros', 'Lotes', 'Pontos', 'Visualização do mapa: Mapa']);
+    expect(nomes).toEqual(['Filtros', 'Lotes', 'Áreas', 'Pontos', 'Visualização do mapa: Mapa']);
     // Filtro e Visualização só com ícone (sem texto visível).
     expect(within(barra).getByRole('button', { name: 'Filtros' }).textContent).toBe('');
     expect(within(barra).getByRole('button', { name: /Visualização do mapa/ }).textContent).toBe('');
   });
 });
 
-describe('MC-2 — foco Lotes/Pontos', () => {
+describe('MC-2 — foco Lotes/Áreas/Pontos', () => {
   it('aria-pressed no foco atual e o toque troca', () => {
     const onFoco = vi.fn();
     montar({ onFoco });
     expect(screen.getByRole('button', { name: 'Lotes' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Áreas' }).getAttribute('aria-pressed')).toBe('false');
     expect(screen.getByRole('button', { name: 'Pontos' }).getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(screen.getByRole('button', { name: 'Áreas' }));
+    expect(onFoco).toHaveBeenLastCalledWith('areas');
     fireEvent.click(screen.getByRole('button', { name: 'Pontos' }));
-    expect(onFoco).toHaveBeenCalledWith('pastos');
+    expect(onFoco).toHaveBeenLastCalledWith('pontos');
+  });
+
+  it('o segmento mostra o próprio rótulo da aba: Pontos é a aba dos pontos, não mais a das áreas', () => {
+    montar({ foco: 'pontos' });
+    expect(screen.getByRole('button', { name: 'Pontos' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Áreas' }).getAttribute('aria-pressed')).toBe('false');
+    expect(screen.queryByRole('button', { name: 'Pastos' })).toBeNull();
   });
 });
 

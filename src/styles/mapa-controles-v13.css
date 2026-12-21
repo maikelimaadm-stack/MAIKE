@@ -455,6 +455,13 @@
     white-space: nowrap;
   }
 }
+/* ── D-PROD-642: cinco abas (Lotes · Áreas · Pontos · Tarefas · Atividades) — só para caberem; o desenho da barra
+ * fica para a PR visual. No computador a barra cresce; no celular ela rola de lado, sem apertar os nomes. */
+.mk-mapa--v13 .mk-mapa-faixa .mk-mapa-barra--5:not(#mk13a):not(#mk13b) { width: 480px; }
+@media (max-width: 767px) {
+  .mk-mapa--v13 .mk-mapa-faixa .mk-mapa-barra--5:not(#mk13a):not(#mk13b) { overflow-x: auto; scrollbar-width: none; }
+  .mk-mapa--v13 .mk-mapa-faixa .mk-mapa-barra--5 .mk-mapa-barra__seg:not(#mk13a):not(#mk13b) { flex: 0 0 auto; padding: 0 8px; }
+}
 /* ── Tablet e Desktop (md+): pílula de filtros/abas acima da moldura arredondada do mapa ── */
 @media (min-width: 768px) {
   .mk-mapa.mk-mapa--v13:not(#mk13a#mk13b#mk13c#mk13d#mk13e#mk13f) {
