@@ -1,8 +1,8 @@
 {
-  "$comentario": "D-PROD-155 (P3-01, rodada 4): vetores COMPARTILHADOS da política 'custo de aquisição líquido'. Consumidos pelo teste PG do backend (backend/tests/gestaoP3CustoLiquido.test.mjs) e pelo backend falso da tela (tests/smoke/fixtures). Os dois lados têm de produzir EXATAMENTE estes valores. Desconto D e acréscimo A do cabeçalho são rateados SEPARADAMENTE entre TODAS as linhas de um COM_PRODUTOS, proporcionais ao subtotal (item.valor_total), em unidades mínimas da moeda, pelo método dos maiores restos (empate de resto → menor ordem). valor_liquido = valor_total − valor_desconto_rateado + valor_acrescimo_rateado. Só PAGAR + MERCADORIA tem custo_kg = ROUND_HALF_UP(valor_liquido / quantidade_estoque, 8) (D-PROD-645; antes 4) e residuo_custo = valor_liquido − quantidade_estoque × custo_kg, arredondado a 8 casas; nos demais os dois são null. |residuo_custo| > max(1 unidade mínima, 0,001 × valor_liquido) → 422 custo_kg_nao_representavel (limite de 0,1%; com 8 casas |residuo| ≤ kg × 0,000000005, então na prática só uma linha de valor ínfimo em milhões de unidades é recusada). Linha com valor_liquido ≤ 0 → 422 item_liquido_nao_positivo. Strings na escala: dinheiro nas casas da moeda, quantidade_estoque com 4, custo_kg com 8, residuo_custo e residuo_total com 8.",
+  "$comentario": "D-PROD-155 (P3-01, rodada 4): vetores COMPARTILHADOS da política 'custo de aquisição líquido'. Consumidos pelo teste PG do backend (backend/tests/gestaoP3CustoLiquido.test.mjs) e pelo backend falso da tela (tests/smoke/fixtures). Os dois lados têm de produzir EXATAMENTE estes valores. Desconto D e acréscimo A do cabeçalho são rateados SEPARADAMENTE entre TODAS as linhas de um COM_PRODUTOS, proporcionais ao subtotal (item.valor_total), em unidades mínimas da moeda, pelo método dos maiores restos (empate de resto → menor ordem). valor_liquido = valor_total − valor_desconto_rateado + valor_acrescimo_rateado. Só PAGAR + MERCADORIA tem custo_kg = ROUND_HALF_UP(valor_liquido / quantidade_estoque, 8) (D-PROD-645; antes 4) e residuo_custo = valor_liquido − quantidade_estoque × custo_kg, arredondado a 8 casas; nos demais os dois são null. |residuo_custo| > max(1 unidade mínima, 0,001 × valor_liquido) → 422 custo_kg_nao_representavel (limite de 0,1%; com 8 casas |residuo| ≤ kg × 0,000000005, então na prática só uma linha de valor ínfimo em milhões de unidades é recusada). Linha com valor_liquido ≤ 0 → 422 item_liquido_nao_positivo. Strings na escala: dinheiro nas casas da moeda, quantidade_estoque com 4, custo_kg com 8, residuo_custo e residuo_total com 8. D-PROD-672 (etapa 03): o desconto e o acréscimo GERAIS passam a ser rateados só entre as MERCADORIAS (serviços fora; sem mercadoria, entre todas as linhas) e o caso brl_mercadoria_servico_desconto_acrescimo mudou por isso. Entram também, opcionais, o desconto/acréscimo DA LINHA (valor ou percentual do bruto), o geral em percentual (da soma dos subtotais das mercadorias) e as despesas de aquisição (frete, seguro...) rateadas entre as mercadorias por valor ou quantidade, que vão ao custo; as cobradas no documento também aos títulos (valor_acrescimo_rateado da linha), as de fora só ao custo (custo_total = valor_liquido + valor_despesas_externas; custo_kg = custo_total ÷ quantidade_estoque).",
   "formato": {
-    "entrada": "perfil {pais, moeda, locale}, casas, direcao, valor_desconto, valor_acrescimo e itens [{tipo_item, unidade, quantidade, valor_unitario, peso_por_saco_kg (só SACO), descricao (só SERVICO)}]",
-    "esperado_ok": "valor_bruto, valor_total, itens [{ordem, valor_total, valor_desconto_rateado, valor_acrescimo_rateado, valor_liquido, quantidade_estoque, custo_kg, residuo_custo}], residuo_total (Σ dos resíduos das linhas PAGAR+MERCADORIA; null se não houver nenhuma) e avisos (códigos, na ordem)",
+    "entrada": "perfil {pais, moeda, locale}, casas, direcao, valor_desconto, valor_acrescimo e itens [{tipo_item, unidade, quantidade, valor_unitario, peso_por_saco_kg (só SACO), descricao (só SERVICO)}]; D-PROD-672 (opcionais): desconto_percentual e acrescimo_percentual do documento, itens[].desconto e itens[].acrescimo ({tipo: VALOR, valor} | {tipo: PERCENTUAL, percentual}) e despesas [{tipo, valor, criterio: VALOR|QUANTIDADE, cobranca: NESTE_DOCUMENTO|FORA_DO_DOCUMENTO}]; a unidade L cria produto em litros",
+    "esperado_ok": "valor_bruto, valor_total, itens [{ordem, valor_total, valor_desconto_rateado, valor_acrescimo_rateado, valor_liquido, quantidade_estoque, custo_kg, residuo_custo}], residuo_total (Σ dos resíduos das linhas PAGAR+MERCADORIA; null se não houver nenhuma) e avisos (códigos, na ordem); D-PROD-672 (opcionais, conferidos quando presentes): por item valor_desconto_item, valor_acrescimo_item, valor_despesas_documento, valor_despesas_externas e custo_total (lote e movimento da compra usam custo_total quando vem; senão valor_liquido), e resumo_valores do documento",
     "esperado_erro": "valor_bruto e valor_total do documento (para montar a parcela) e erro {status, code, field, reason, details} — details são os campos de details da resposta além de field/reason",
     "efeitos_estoque_chaves": {
       "$comentario": "chaves EXATAS de plano.efeitos_estoque na prévia (operacaoFinanceiraService.serializarPlano): o backend PG e o backend falso conferem as duas listas. controla_lote/controla_validade (D-PROD-282 em todas as telas): o cadastro do produto, para a confirmação pedir o lote (compra) ou deixar escolher (venda)",
@@ -265,7 +265,7 @@
     },
     {
       "id": "brl_mercadoria_servico_desconto_acrescimo",
-      "descricao": "mercadoria KG + serviço + mercadoria SACO, desconto 1,00 e acréscimo 0,50 rateados separadamente (maiores restos em cada um); Σ líquido = total; resíduos ínfimos com o custo em 8 casas",
+      "descricao": "mercadoria KG + serviço + mercadoria SACO, desconto 1,00 e acréscimo 0,50 rateados separadamente (maiores restos em cada um) SÓ entre as mercadorias (D-PROD-672: o serviço fica fora); Σ líquido = total; resíduo ínfimo com o custo em 8 casas",
       "perfil": {
         "pais": "BR",
         "moeda": "BRL",
@@ -304,19 +304,19 @@
           {
             "ordem": 1,
             "valor_total": "9.99",
-            "valor_desconto_rateado": "0.09",
+            "valor_desconto_rateado": "0.10",
             "valor_acrescimo_rateado": "0.05",
-            "valor_liquido": "9.95",
+            "valor_liquido": "9.94",
             "quantidade_estoque": "3.0000",
-            "custo_kg": "3.31666667",
-            "residuo_custo": "-0.00000001"
+            "custo_kg": "3.31333333",
+            "residuo_custo": "0.00000001"
           },
           {
             "ordem": 2,
             "valor_total": "5.01",
-            "valor_desconto_rateado": "0.05",
-            "valor_acrescimo_rateado": "0.02",
-            "valor_liquido": "4.98",
+            "valor_desconto_rateado": "0.00",
+            "valor_acrescimo_rateado": "0.00",
+            "valor_liquido": "5.01",
             "quantidade_estoque": null,
             "custo_kg": null,
             "residuo_custo": null
@@ -324,15 +324,15 @@
           {
             "ordem": 3,
             "valor_total": "90.00",
-            "valor_desconto_rateado": "0.86",
-            "valor_acrescimo_rateado": "0.43",
-            "valor_liquido": "89.57",
+            "valor_desconto_rateado": "0.90",
+            "valor_acrescimo_rateado": "0.45",
+            "valor_liquido": "89.55",
             "quantidade_estoque": "60.0000",
-            "custo_kg": "1.49283333",
-            "residuo_custo": "0.00000020"
+            "custo_kg": "1.49250000",
+            "residuo_custo": "0.00000000"
           }
         ],
-        "residuo_total": "0.00000019",
+        "residuo_total": "0.00000001",
         "avisos": [
           "desconto_acrescimo_rateados",
           "residuo_custo_estoque"
@@ -829,6 +829,553 @@
         "avisos": [
           "desconto_acrescimo_rateados"
         ]
+      }
+    },
+    {
+      "id": "brl_dono_01_bruto",
+      "descricao": "(cenário 01 do proprietário) 100 KG × 20,00 sem ajuste: bruto 2.000,00, custo 20,00/kg",
+      "perfil": {
+        "pais": "BR",
+        "moeda": "BRL",
+        "locale": "pt-BR"
+      },
+      "casas": 2,
+      "direcao": "PAGAR",
+      "valor_desconto": "0.00",
+      "valor_acrescimo": "0.00",
+      "itens": [
+        {
+          "tipo_item": "MERCADORIA",
+          "unidade": "KG",
+          "quantidade": "100",
+          "valor_unitario": "20"
+        }
+      ],
+      "esperado": {
+        "valor_bruto": "2000.00",
+        "valor_total": "2000.00",
+        "itens": [
+          {
+            "ordem": 1,
+            "valor_total": "2000.00",
+            "valor_desconto_rateado": "0.00",
+            "valor_acrescimo_rateado": "0.00",
+            "valor_liquido": "2000.00",
+            "quantidade_estoque": "100.0000",
+            "custo_kg": "20.00000000",
+            "residuo_custo": "0.00000000",
+            "valor_desconto_item": "0.00",
+            "valor_acrescimo_item": "0.00",
+            "valor_despesas_documento": "0.00",
+            "valor_despesas_externas": "0.00",
+            "custo_total": "2000.00"
+          }
+        ],
+        "residuo_total": "0.00000000",
+        "avisos": [],
+        "resumo_valores": {
+          "subtotal_bruto": "2000.00",
+          "descontos_itens": "0.00",
+          "acrescimos_itens": "0.00",
+          "subtotal": "2000.00",
+          "desconto_geral": "0.00",
+          "acrescimo_geral": "0.00",
+          "valor_liquido_produtos": "2000.00",
+          "despesas_documento": "0.00",
+          "despesas_externas": "0.00",
+          "custo_total_aquisicao": "2000.00",
+          "valor_titulos": "2000.00"
+        }
+      }
+    },
+    {
+      "id": "brl_dono_02_desconto_item_percentual",
+      "descricao": "(cenário 02) a mesma compra com desconto de 10% NA LINHA: líquido 1.800,00, custo 18,00/kg",
+      "perfil": {
+        "pais": "BR",
+        "moeda": "BRL",
+        "locale": "pt-BR"
+      },
+      "casas": 2,
+      "direcao": "PAGAR",
+      "valor_desconto": "0.00",
+      "valor_acrescimo": "0.00",
+      "itens": [
+        {
+          "tipo_item": "MERCADORIA",
+          "unidade": "KG",
+          "quantidade": "100",
+          "valor_unitario": "20",
+          "desconto": {
+            "tipo": "PERCENTUAL",
+            "percentual": "10"
+          }
+        }
+      ],
+      "esperado": {
+        "valor_bruto": "2000.00",
+        "valor_total": "1800.00",
+        "itens": [
+          {
+            "ordem": 1,
+            "valor_total": "2000.00",
+            "valor_desconto_rateado": "200.00",
+            "valor_acrescimo_rateado": "0.00",
+            "valor_liquido": "1800.00",
+            "quantidade_estoque": "100.0000",
+            "custo_kg": "18.00000000",
+            "residuo_custo": "0.00000000",
+            "valor_desconto_item": "200.00",
+            "valor_acrescimo_item": "0.00",
+            "valor_despesas_documento": "0.00",
+            "valor_despesas_externas": "0.00",
+            "custo_total": "1800.00"
+          }
+        ],
+        "residuo_total": "0.00000000",
+        "avisos": [],
+        "resumo_valores": {
+          "subtotal_bruto": "2000.00",
+          "descontos_itens": "200.00",
+          "acrescimos_itens": "0.00",
+          "subtotal": "1800.00",
+          "desconto_geral": "0.00",
+          "acrescimo_geral": "0.00",
+          "valor_liquido_produtos": "1800.00",
+          "despesas_documento": "0.00",
+          "despesas_externas": "0.00",
+          "custo_total_aquisicao": "1800.00",
+          "valor_titulos": "1800.00"
+        }
+      }
+    },
+    {
+      "id": "brl_dono_03_acrescimo_item_percentual",
+      "descricao": "(cenário 03) a mesma compra com acréscimo de 5% NA LINHA: líquido 2.100,00, custo 21,00/kg",
+      "perfil": {
+        "pais": "BR",
+        "moeda": "BRL",
+        "locale": "pt-BR"
+      },
+      "casas": 2,
+      "direcao": "PAGAR",
+      "valor_desconto": "0.00",
+      "valor_acrescimo": "0.00",
+      "itens": [
+        {
+          "tipo_item": "MERCADORIA",
+          "unidade": "KG",
+          "quantidade": "100",
+          "valor_unitario": "20",
+          "acrescimo": {
+            "tipo": "PERCENTUAL",
+            "percentual": "5"
+          }
+        }
+      ],
+      "esperado": {
+        "valor_bruto": "2000.00",
+        "valor_total": "2100.00",
+        "itens": [
+          {
+            "ordem": 1,
+            "valor_total": "2000.00",
+            "valor_desconto_rateado": "0.00",
+            "valor_acrescimo_rateado": "100.00",
+            "valor_liquido": "2100.00",
+            "quantidade_estoque": "100.0000",
+            "custo_kg": "21.00000000",
+            "residuo_custo": "0.00000000",
+            "valor_desconto_item": "0.00",
+            "valor_acrescimo_item": "100.00",
+            "valor_despesas_documento": "0.00",
+            "valor_despesas_externas": "0.00",
+            "custo_total": "2100.00"
+          }
+        ],
+        "residuo_total": "0.00000000",
+        "avisos": [],
+        "resumo_valores": {
+          "subtotal_bruto": "2000.00",
+          "descontos_itens": "0.00",
+          "acrescimos_itens": "100.00",
+          "subtotal": "2100.00",
+          "desconto_geral": "0.00",
+          "acrescimo_geral": "0.00",
+          "valor_liquido_produtos": "2100.00",
+          "despesas_documento": "0.00",
+          "despesas_externas": "0.00",
+          "custo_total_aquisicao": "2100.00",
+          "valor_titulos": "2100.00"
+        }
+      }
+    },
+    {
+      "id": "brl_dono_04_desconto_geral_frete_no_documento",
+      "descricao": "(cenário 04) A 100 KG × 10,00 + B 100 KG × 20,00, desconto geral 300,00 e frete 600,00 por valor cobrado no documento: custo A 1.100,00 (11,00/kg), B 2.200,00 (22,00/kg), títulos 3.300,00",
+      "perfil": {
+        "pais": "BR",
+        "moeda": "BRL",
+        "locale": "pt-BR"
+      },
+      "casas": 2,
+      "direcao": "PAGAR",
+      "valor_desconto": "300.00",
+      "valor_acrescimo": "0.00",
+      "itens": [
+        {
+          "tipo_item": "MERCADORIA",
+          "unidade": "KG",
+          "quantidade": "100",
+          "valor_unitario": "10"
+        },
+        {
+          "tipo_item": "MERCADORIA",
+          "unidade": "KG",
+          "quantidade": "100",
+          "valor_unitario": "20"
+        }
+      ],
+      "despesas": [
+        {
+          "tipo": "FRETE",
+          "valor": "600.00",
+          "criterio": "VALOR",
+          "cobranca": "NESTE_DOCUMENTO"
+        }
+      ],
+      "esperado": {
+        "valor_bruto": "3000.00",
+        "valor_total": "3300.00",
+        "itens": [
+          {
+            "ordem": 1,
+            "valor_total": "1000.00",
+            "valor_desconto_rateado": "100.00",
+            "valor_acrescimo_rateado": "200.00",
+            "valor_liquido": "1100.00",
+            "quantidade_estoque": "100.0000",
+            "custo_kg": "11.00000000",
+            "residuo_custo": "0.00000000",
+            "valor_desconto_item": "0.00",
+            "valor_acrescimo_item": "0.00",
+            "valor_despesas_documento": "200.00",
+            "valor_despesas_externas": "0.00",
+            "custo_total": "1100.00"
+          },
+          {
+            "ordem": 2,
+            "valor_total": "2000.00",
+            "valor_desconto_rateado": "200.00",
+            "valor_acrescimo_rateado": "400.00",
+            "valor_liquido": "2200.00",
+            "quantidade_estoque": "100.0000",
+            "custo_kg": "22.00000000",
+            "residuo_custo": "0.00000000",
+            "valor_desconto_item": "0.00",
+            "valor_acrescimo_item": "0.00",
+            "valor_despesas_documento": "400.00",
+            "valor_despesas_externas": "0.00",
+            "custo_total": "2200.00"
+          }
+        ],
+        "residuo_total": "0.00000000",
+        "avisos": [
+          "desconto_acrescimo_rateados",
+          "despesas_no_custo"
+        ],
+        "resumo_valores": {
+          "subtotal_bruto": "3000.00",
+          "descontos_itens": "0.00",
+          "acrescimos_itens": "0.00",
+          "subtotal": "3000.00",
+          "desconto_geral": "300.00",
+          "acrescimo_geral": "0.00",
+          "valor_liquido_produtos": "2700.00",
+          "despesas_documento": "600.00",
+          "despesas_externas": "0.00",
+          "custo_total_aquisicao": "3300.00",
+          "valor_titulos": "3300.00"
+        }
+      }
+    },
+    {
+      "id": "brl_dono_09_frete_fora_do_documento",
+      "descricao": "(cenário 09) produtos 10.000,00 + frete 1.500,00 cobrado FORA do documento (transportadora): títulos 10.000,00, custo 11.500,00 (11,50/kg)",
+      "perfil": {
+        "pais": "BR",
+        "moeda": "BRL",
+        "locale": "pt-BR"
+      },
+      "casas": 2,
+      "direcao": "PAGAR",
+      "valor_desconto": "0.00",
+      "valor_acrescimo": "0.00",
+      "itens": [
+        {
+          "tipo_item": "MERCADORIA",
+          "unidade": "KG",
+          "quantidade": "1000",
+          "valor_unitario": "10"
+        }
+      ],
+      "despesas": [
+        {
+          "tipo": "FRETE",
+          "valor": "1500.00",
+          "criterio": "VALOR",
+          "cobranca": "FORA_DO_DOCUMENTO"
+        }
+      ],
+      "esperado": {
+        "valor_bruto": "10000.00",
+        "valor_total": "10000.00",
+        "itens": [
+          {
+            "ordem": 1,
+            "valor_total": "10000.00",
+            "valor_desconto_rateado": "0.00",
+            "valor_acrescimo_rateado": "0.00",
+            "valor_liquido": "10000.00",
+            "quantidade_estoque": "1000.0000",
+            "custo_kg": "11.50000000",
+            "residuo_custo": "0.00000000",
+            "valor_desconto_item": "0.00",
+            "valor_acrescimo_item": "0.00",
+            "valor_despesas_documento": "0.00",
+            "valor_despesas_externas": "1500.00",
+            "custo_total": "11500.00"
+          }
+        ],
+        "residuo_total": "0.00000000",
+        "avisos": [
+          "despesas_no_custo"
+        ],
+        "resumo_valores": {
+          "subtotal_bruto": "10000.00",
+          "descontos_itens": "0.00",
+          "acrescimos_itens": "0.00",
+          "subtotal": "10000.00",
+          "desconto_geral": "0.00",
+          "acrescimo_geral": "0.00",
+          "valor_liquido_produtos": "10000.00",
+          "despesas_documento": "0.00",
+          "despesas_externas": "1500.00",
+          "custo_total_aquisicao": "11500.00",
+          "valor_titulos": "10000.00"
+        }
+      }
+    },
+    {
+      "id": "brl_desconto_geral_percentual_so_mercadorias",
+      "descricao": "mercadoria 10 KG × 10,00 + serviço 50,00 com desconto geral de 10%: a base é só a mercadoria (100,00), desconto 10,00 todo nela; o serviço fica intacto",
+      "perfil": {
+        "pais": "BR",
+        "moeda": "BRL",
+        "locale": "pt-BR"
+      },
+      "casas": 2,
+      "direcao": "PAGAR",
+      "valor_desconto": "0.00",
+      "valor_acrescimo": "0.00",
+      "desconto_percentual": "10",
+      "itens": [
+        {
+          "tipo_item": "MERCADORIA",
+          "unidade": "KG",
+          "quantidade": "10",
+          "valor_unitario": "10"
+        },
+        {
+          "tipo_item": "SERVICO",
+          "unidade": "UN",
+          "quantidade": "1",
+          "valor_unitario": "50",
+          "descricao": "MAO DE OBRA"
+        }
+      ],
+      "esperado": {
+        "valor_bruto": "150.00",
+        "valor_total": "140.00",
+        "itens": [
+          {
+            "ordem": 1,
+            "valor_total": "100.00",
+            "valor_desconto_rateado": "10.00",
+            "valor_acrescimo_rateado": "0.00",
+            "valor_liquido": "90.00",
+            "quantidade_estoque": "10.0000",
+            "custo_kg": "9.00000000",
+            "residuo_custo": "0.00000000",
+            "valor_desconto_item": "0.00",
+            "valor_despesas_documento": "0.00",
+            "custo_total": "90.00"
+          },
+          {
+            "ordem": 2,
+            "valor_total": "50.00",
+            "valor_desconto_rateado": "0.00",
+            "valor_acrescimo_rateado": "0.00",
+            "valor_liquido": "50.00",
+            "quantidade_estoque": null,
+            "custo_kg": null,
+            "residuo_custo": null,
+            "valor_desconto_item": "0.00",
+            "valor_despesas_documento": "0.00",
+            "custo_total": null
+          }
+        ],
+        "residuo_total": "0.00000000",
+        "avisos": [
+          "desconto_acrescimo_rateados"
+        ],
+        "resumo_valores": {
+          "subtotal_bruto": "150.00",
+          "descontos_itens": "0.00",
+          "acrescimos_itens": "0.00",
+          "subtotal": "150.00",
+          "desconto_geral": "10.00",
+          "acrescimo_geral": "0.00",
+          "valor_liquido_produtos": "90.00",
+          "despesas_documento": "0.00",
+          "despesas_externas": "0.00",
+          "custo_total_aquisicao": "90.00",
+          "valor_titulos": "140.00"
+        }
+      }
+    },
+    {
+      "id": "brl_despesa_quantidade_mesma_unidade",
+      "descricao": "A 30 KG × 1,00 + B 10 KG × 3,00 com frete 40,00 por QUANTIDADE no documento: A 30,00 e B 10,00 de frete; custo A 2,00/kg, B 4,00/kg",
+      "perfil": {
+        "pais": "BR",
+        "moeda": "BRL",
+        "locale": "pt-BR"
+      },
+      "casas": 2,
+      "direcao": "PAGAR",
+      "valor_desconto": "0.00",
+      "valor_acrescimo": "0.00",
+      "itens": [
+        {
+          "tipo_item": "MERCADORIA",
+          "unidade": "KG",
+          "quantidade": "30",
+          "valor_unitario": "1"
+        },
+        {
+          "tipo_item": "MERCADORIA",
+          "unidade": "KG",
+          "quantidade": "10",
+          "valor_unitario": "3"
+        }
+      ],
+      "despesas": [
+        {
+          "tipo": "FRETE",
+          "valor": "40.00",
+          "criterio": "QUANTIDADE",
+          "cobranca": "NESTE_DOCUMENTO"
+        }
+      ],
+      "esperado": {
+        "valor_bruto": "60.00",
+        "valor_total": "100.00",
+        "itens": [
+          {
+            "ordem": 1,
+            "valor_total": "30.00",
+            "valor_desconto_rateado": "0.00",
+            "valor_acrescimo_rateado": "30.00",
+            "valor_liquido": "60.00",
+            "quantidade_estoque": "30.0000",
+            "custo_kg": "2.00000000",
+            "residuo_custo": "0.00000000",
+            "valor_despesas_documento": "30.00",
+            "custo_total": "60.00"
+          },
+          {
+            "ordem": 2,
+            "valor_total": "30.00",
+            "valor_desconto_rateado": "0.00",
+            "valor_acrescimo_rateado": "10.00",
+            "valor_liquido": "40.00",
+            "quantidade_estoque": "10.0000",
+            "custo_kg": "4.00000000",
+            "residuo_custo": "0.00000000",
+            "valor_despesas_documento": "10.00",
+            "custo_total": "40.00"
+          }
+        ],
+        "residuo_total": "0.00000000",
+        "avisos": [
+          "despesas_no_custo"
+        ],
+        "resumo_valores": {
+          "subtotal_bruto": "60.00",
+          "descontos_itens": "0.00",
+          "acrescimos_itens": "0.00",
+          "subtotal": "60.00",
+          "desconto_geral": "0.00",
+          "acrescimo_geral": "0.00",
+          "valor_liquido_produtos": "60.00",
+          "despesas_documento": "40.00",
+          "despesas_externas": "0.00",
+          "custo_total_aquisicao": "100.00",
+          "valor_titulos": "100.00"
+        }
+      }
+    },
+    {
+      "id": "brl_despesa_quantidade_unidades_diferentes",
+      "descricao": "frete por QUANTIDADE entre KG e L (unidades de estoque diferentes): 422, use o rateio por valor",
+      "perfil": {
+        "pais": "BR",
+        "moeda": "BRL",
+        "locale": "pt-BR"
+      },
+      "casas": 2,
+      "direcao": "PAGAR",
+      "valor_desconto": "0.00",
+      "valor_acrescimo": "0.00",
+      "itens": [
+        {
+          "tipo_item": "MERCADORIA",
+          "unidade": "KG",
+          "quantidade": "10",
+          "valor_unitario": "10"
+        },
+        {
+          "tipo_item": "MERCADORIA",
+          "unidade": "L",
+          "quantidade": "10",
+          "valor_unitario": "5"
+        }
+      ],
+      "despesas": [
+        {
+          "tipo": "FRETE",
+          "valor": "30.00",
+          "criterio": "QUANTIDADE",
+          "cobranca": "NESTE_DOCUMENTO"
+        }
+      ],
+      "esperado": {
+        "valor_bruto": "150.00",
+        "valor_total": "180.00",
+        "erro": {
+          "status": 422,
+          "code": "OPERACAO_VALORES_INVALIDOS",
+          "field": "despesas",
+          "reason": "criterio_quantidade_unidades_diferentes",
+          "details": {
+            "indice": 0,
+            "unidades": [
+              "kg",
+              "L"
+            ]
+          }
+        }
       }
     }
   ]

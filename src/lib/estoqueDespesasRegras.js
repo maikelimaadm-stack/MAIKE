@@ -4,7 +4,7 @@
  * que chega depois (o detalhe da entrada). O servidor é quem rateia e grava; aqui só se monta e confere o que vai.
  */
 
-import { lerNumeroLocal, somar } from './dinheiroDecimal.js';
+import { deUnidades, lerNumeroLocal, paraUnidades, somar } from './dinheiroDecimal.js';
 
 export const LOCALE_DESPESA = 'pt-BR';
 /** O mesmo teto do servidor (`MAX_DESPESAS`). */
@@ -109,4 +109,43 @@ export const totalDasDespesas = (linhas) => {
 export const totalDasDespesasGravadas = (entrada) => {
   const valores = (Array.isArray(entrada?.despesas) ? entrada.despesas : []).map((/** @type {any} */ d) => String(d.valor ?? '0'));
   return valores.length ? somar(valores, 4) : '';
+};
+
+// ─── prévia do rateio (D-PROD-672) ─────────────────────────────────────────
+
+/** Divisão inteira com o resto (BigInt, não negativos). @param {bigint} a @param {bigint} b */
+const divResto = (a, b) => [a / b, a % b];
+
+/**
+ * D-PROD-672 — a PRÉVIA do rateio das despesas entre as linhas, a mesma conta do servidor (`ratearDespesas`): cada
+ * despesa dividida pelo peso de cada linha — o LÍQUIDO da linha (`valor_liquido`, com desconto e acréscimo; sem ele, o
+ * `valor_total`) no critério VALOR, a quantidade de estoque no critério QUANTIDADE; sem peso no VALOR (todas valendo
+ * zero), pela quantidade. Em 0,0001, sem sobra nem falta: cada parte truncada e as unidades que faltam vão às linhas de
+ * maior resto (empate: a primeira). Devolve a parte de cada linha (soma de todas as despesas), em texto canônico com 4
+ * casas. Sem `Number` em nenhuma conta.
+ * @param {Array<{ valor_total: string, valor_liquido?: string|null, quantidade_estoque: string }>} linhas
+ * @param {Array<{ valor: string, criterio?: string }>} despesas
+ * @returns {string[]}
+ */
+export const ratearDespesasPrevia = (linhas, despesas) => {
+  const lista = Array.isArray(linhas) ? linhas : [];
+  const partes = lista.map(() => 0n);
+  if (!lista.length) return [];
+  for (const d of Array.isArray(despesas) ? despesas : []) {
+    const valor = paraUnidades(d.valor, 4);
+    let pesos = lista.map((l) => paraUnidades(d.criterio === 'QUANTIDADE' ? l.quantidade_estoque : l.valor_liquido ?? l.valor_total, 4));
+    let total = pesos.reduce((t, p) => t + p, 0n);
+    if (total <= 0n) {
+      pesos = lista.map((l) => paraUnidades(l.quantidade_estoque, 4));
+      total = pesos.reduce((t, p) => t + p, 0n);
+    }
+    if (total <= 0n) continue;
+    const contas = pesos.map((p) => divResto(valor * p, total));
+    let faltam = valor - contas.reduce((t, [q]) => t + q, 0n);
+    const ordem = contas.map(([, r], i) => ({ i, r })).sort((a, b) => (b.r > a.r ? 1 : b.r < a.r ? -1 : a.i - b.i));
+    const baixas = contas.map(([q]) => q);
+    for (let k = 0; faltam > 0n; k += 1, faltam -= 1n) baixas[ordem[k % ordem.length].i] += 1n;
+    baixas.forEach((b, i) => { partes[i] += b; });
+  }
+  return partes.map((u) => deUnidades(u, 4));
 };

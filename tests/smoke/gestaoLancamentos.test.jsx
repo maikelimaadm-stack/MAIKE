@@ -950,10 +950,9 @@ describe('LANC-6 — botões seguem a ação exata da permissão', () => {
 });
 
 describe('LANC-R4 — custo de aquisição líquido (desconto e acréscimo rateados por item)', () => {
-  // 8.000,00 (3.200 kg) + frete 1.000,00; desconto 500,00 e acréscimo 90,00 →
-  // desconto 444,44 + 55,56 (sobra ao maior resto), acréscimo 80,00 + 10,00;
-  // líquido 7.635,56 + 954,44 = 8.590,00; custo 7.635,56 / 3.200 = 2,3861125/kg exato com 8 casas
-  // (D-PROD-645; com 4 casas dava 2,3861 e diferença 0,04 fora do custo).
+  // 8.000,00 (3.200 kg) + frete 1.000,00; desconto 500,00 e acréscimo 90,00 → D-PROD-672: o cabeçalho vai só para a
+  // mercadoria (o frete é serviço e fica com 1.000,00): líquido 7.590,00 + 1.000,00 = 8.590,00; custo 7.590,00 / 3.200
+  // = 2,371875/kg exato com 8 casas. Antes da D-PROD-672 o rateio ia às duas linhas (444,44 + 55,56 e 80,00 + 10,00).
   const compraComFrete = (extra = {}) =>
     corpoBase({
       conteudo: 'COM_PRODUTOS',
@@ -1011,17 +1010,17 @@ describe('LANC-R4 — custo de aquisição líquido (desconto e acréscimo ratea
     const item1 = within(dialogo).getByTestId('previa-rateio-item-1');
     expect(item1).toHaveTextContent(/SAL MINERAL 80|MILHO MOÍDO/);
     expect(within(item1).getByTestId('previa-rateio-item-1-subtotal')).toHaveTextContent(/R\$\s8\.000,00/);
-    expect(within(item1).getByTestId('previa-rateio-item-1-desconto')).toHaveTextContent(/R\$\s444,44/);
-    expect(within(item1).getByTestId('previa-rateio-item-1-acrescimo')).toHaveTextContent(/R\$\s80,00/);
-    expect(within(item1).getByTestId('previa-rateio-item-1-liquido')).toHaveTextContent(/R\$\s7\.635,56/);
-    expect(within(item1).getByTestId('previa-rateio-item-1-custo-kg')).toHaveTextContent(/R\$\s2,3861125\/kg/);
+    expect(within(item1).getByTestId('previa-rateio-item-1-desconto')).toHaveTextContent(/R\$\s500,00/);
+    expect(within(item1).getByTestId('previa-rateio-item-1-acrescimo')).toHaveTextContent(/R\$\s90,00/);
+    expect(within(item1).getByTestId('previa-rateio-item-1-liquido')).toHaveTextContent(/R\$\s7\.590,00/);
+    expect(within(item1).getByTestId('previa-rateio-item-1-custo-kg')).toHaveTextContent(/R\$\s2,371875\/kg/);
     expect(within(item1).getByTestId('previa-rateio-item-1-residuo')).toHaveTextContent(/R\$\s0,00/);
     expect(item1).toHaveTextContent(/Diferença de arredondamento do custo/);
     const item2 = within(dialogo).getByTestId('previa-rateio-item-2');
     expect(item2).toHaveTextContent(/FRETE/);
-    expect(within(item2).getByTestId('previa-rateio-item-2-desconto')).toHaveTextContent(/R\$\s55,56/);
-    expect(within(item2).getByTestId('previa-rateio-item-2-acrescimo')).toHaveTextContent(/R\$\s10,00/);
-    expect(within(item2).getByTestId('previa-rateio-item-2-liquido')).toHaveTextContent(/R\$\s954,44/);
+    expect(within(item2).getByTestId('previa-rateio-item-2-desconto')).toHaveTextContent(/R\$\s0,00/);
+    expect(within(item2).getByTestId('previa-rateio-item-2-acrescimo')).toHaveTextContent(/R\$\s0,00/);
+    expect(within(item2).getByTestId('previa-rateio-item-2-liquido')).toHaveTextContent(/R\$\s1\.000,00/);
     // Serviço não tem custo por kg nem diferença de arredondamento.
     expect(within(item2).queryByTestId('previa-rateio-item-2-custo-kg')).toBeNull();
     expect(within(item2).queryByTestId('previa-rateio-item-2-residuo')).toBeNull();

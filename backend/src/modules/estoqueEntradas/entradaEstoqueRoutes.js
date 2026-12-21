@@ -37,6 +37,17 @@ const DECIMAL = { type: 'string', pattern: PADRAO_DECIMAL.source };
 /** D-PROD-552: o custo unitário com até 8 casas. */
 const CUSTO = { type: 'string', pattern: PADRAO_CUSTO.source };
 const OPERATION_ID = { type: 'string', pattern: PADRAO_OPERATION_ID.source };
+/**
+ * D-PROD-672 — desconto ou acréscimo (da linha ou geral): em valor (`valor`, até 4 casas) ou em percentual (`percentual`,
+ * 0 a 100, até 6 casas); nulo = nenhum. O formato fino (casas, teto do percentual) é conferido pelo serviço (400).
+ */
+const AJUSTE = {
+  anyOf: [
+    { type: 'null' },
+    { type: 'object', required: ['tipo', 'valor'], additionalProperties: false, properties: { tipo: { type: 'string', const: 'VALOR' }, valor: { type: 'string', maxLength: 24 } } },
+    { type: 'object', required: ['tipo', 'percentual'], additionalProperties: false, properties: { tipo: { type: 'string', const: 'PERCENTUAL' }, percentual: { type: 'string', maxLength: 24 } } },
+  ],
+};
 const PARAMS = { type: 'object', required: ['id'], additionalProperties: false, properties: { id: ID } };
 const EMPRESA = { type: 'object', required: ['empresa_id'], additionalProperties: false, properties: { empresa_id: ID } };
 
@@ -67,6 +78,7 @@ const ITEM = {
   properties: {
     produto_id: ID, local_estoque_id: ID, unidade: { type: 'string', minLength: 1, maxLength: 8 }, quantidade: DECIMAL, custo_unitario: CUSTO, custo_zero: { type: 'boolean' },
     lote_fabricante: TEXTO_NULO(64), data_validade: { type: ['string', 'null'], pattern: '^\\d{4}-\\d{2}-\\d{2}$' },
+    desconto: AJUSTE, acrescimo: AJUSTE, // D-PROD-672
   },
 };
 /** D-PROD-576: uma despesa da entrada (rateada entre as linhas por valor ou por quantidade). */
@@ -91,6 +103,7 @@ const CRIAR = {
       centro_custo_id: { anyOf: [ID, { type: 'null' }] }, centro_resultado_id: { anyOf: [ID, { type: 'null' }] }, observacao: TEXTO_NULO(500),
       itens: { type: 'array', minItems: 1, maxItems: MAX_ITENS, items: ITEM },
       despesas: DESPESAS,
+      desconto_geral: AJUSTE, acrescimo_geral: AJUSTE, // D-PROD-672
     },
   },
 };
