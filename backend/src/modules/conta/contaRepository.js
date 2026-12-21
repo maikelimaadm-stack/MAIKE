@@ -11,8 +11,9 @@
 
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { revogarSessoesUsuario } from '../../shared/auth/sessaoEpoca.js';
+import { NOME_ANONIMO } from './copiasDoNome.js';
 
-export const NOME_ANONIMO = 'Usuário removido';
+export { NOME_ANONIMO };
 /** Hash que nenhum bcrypt confere: a conta nunca mais autentica. */
 export const SENHA_HASH_INUTILIZAVEL = '!conta-excluida';
 export const loginAnonimo = (usuarioId) => `removido-${usuarioId}`;
@@ -82,6 +83,9 @@ export const travarCliente = async (tx, clienteId) => {
  *    responsável, comentário, anexo e histórico da tarefa) que têm o id do
  *    autor: o texto vira "Usuário removido"; o id, a linha e a FK ficam;
  *  - JSON da auditoria com nome/login da própria conta: as duas chaves saem.
+ *
+ * As demais cópias (máquinas, manutenção, medições, estoque, tarefa sem id, retratos em JSON) saem depois, numa passada
+ * só para todas as contas removidas: `removerCopiasDoNome` (`copiasDoNome.js`, D-PROD-700).
  *
  * @param {import('@prisma/client').Prisma.TransactionClient} tx
  * @param {{ id: string, cliente_id: string, login: string, excluido_em: Date|null }} usuario
