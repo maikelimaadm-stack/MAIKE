@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Check, ChevronRight } from "lucide-react";
 import CadastroWorkspace from "@/components/cadastro/CadastroWorkspace";
@@ -17,6 +17,12 @@ import { Textarea as TextareaDoUi } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { diagnosticoDoAparelho, emailDoProblema } from "@/lib/ajuda/relatarProblema";
+import { estadoDaSincronizacao } from "@/lib/offline/estadoDaSincronizacao";
+import { PEDIDO_APAGAR_COPIAS, apagarCopiasDoAparelho, podeApagarCopias } from "@/lib/offline/apagarCopiasDoAparelho";
+import { getOfflineTenant } from "@/lib/offline/offlineTenant";
+import { useEmpresaAtiva } from "@/hooks/useEmpresaAtiva";
+import { confirmar } from "@/lib/maikeConfirmar";
+import { notifyInfo } from "@/lib/maikeNotify";
 
 /** @type {React.ComponentType<any>} */ const Textarea = TextareaDoUi;
 import { ehAdministrador, getCurrentUser } from "@/services/sessionService";
@@ -35,6 +41,18 @@ export default function Configuracoes() {
   const tema = useTema();
   const fila = useFilaDeEnvio();
   const naoEnviados = (fila?.aguardando ?? 0) + (fila?.atencao ?? 0);
+  const naoEnviadosNoAparelho = naoEnviados + (fila?.outrosAguardando ?? 0);
+  const queryClient = useQueryClient();
+  const empresaAtiva = useEmpresaAtiva();
+  const [online, setOnline] = useState(() => typeof navigator === "undefined" || navigator.onLine !== false);
+  useEffect(() => {
+    const atualizar = () => setOnline(navigator.onLine !== false);
+    window.addEventListener("online", atualizar);
+    window.addEventListener("offline", atualizar);
+    return () => { window.removeEventListener("online", atualizar); window.removeEventListener("offline", atualizar); };
+  }, []);
+  // D-PROD-655: um estado só da sincronização, também para sessão vencida e conflito.
+  const estadoSincronizacao = useMemo(() => estadoDaSincronizacao({ online, fila }), [online, fila]);
 
   const { data: usuario = null } = useQuery({
     queryKey: ["configuracoes-user"],
@@ -52,8 +70,8 @@ export default function Configuracoes() {
   }, []);
 
   const visiveis = useMemo(
-    () => categoriasVisiveis({ administrador: ehAdministrador(usuario), temaPreferencia: tema.preferencia, naoEnviados, versao }),
-    [usuario, tema.preferencia, naoEnviados, versao],
+    () => categoriasVisiveis({ administrador: ehAdministrador(usuario), temaPreferencia: tema.preferencia, naoEnviados, versao, online, naoEnviadosNoAparelho, estadoSincronizacao }),
+    [usuario, tema.preferencia, naoEnviados, versao, online, naoEnviadosNoAparelho, estadoSincronizacao],
   );
 
   const pedida = categoriaPedida(new URLSearchParams(location.search).get("categoria"), visiveis);
@@ -79,11 +97,35 @@ export default function Configuracoes() {
     setRelato({ aberto: false, titulo: "", descricao: "", comDiagnostico: true });
   };
 
+  // D-PROD-655: apaga só as cópias para usar sem internet; a fila de envio e os rascunhos ficam.
+  const apagarCopias = async () => {
+    if (!podeApagarCopias({ online: navigator.onLine !== false, naoEnviados: naoEnviadosNoAparelho }).pode) return;
+    if (!(await confirmar(PEDIDO_APAGAR_COPIAS))) return;
+    // Carregados só aqui: a tela não precisa do serviço do mapa para abrir.
+    const [{ esquecerDadosOfflineDoTenant }, { esquecerCacheDaEmpresa, esquecerCacheDoTenant }] = await Promise.all([
+      import("@/services/dadosOfflineService"),
+      import("@/services/mapaCacheService"),
+    ]);
+    const feito = await apagarCopiasDoAparelho({
+      tenant: getOfflineTenant(),
+      empresaId: empresaAtiva,
+      esquecerDadosOffline: esquecerDadosOfflineDoTenant,
+      esquecerCacheDoTenant,
+      esquecerCacheDaEmpresa,
+      limparLeituras: () => {
+        queryClient.removeQueries({ type: "inactive" });
+        void queryClient.invalidateQueries({ type: "active" });
+      },
+    });
+    if (feito) notifyInfo("Cópias do aparelho apagadas. Os dados são baixados de novo quando a tela abrir.");
+  };
+
   /** @param {import("@/lib/configuracoes/categorias").LinhaDeConfiguracao} linha */
   const tocar = (linha) => {
     if (linha.tipo === "ir" && linha.destino) navigate(createPageUrl(linha.destino));
     else if (linha.tipo === "pagina" && linha.destino) void abrirPaginaPublica(linha.destino);
     else if (linha.tipo === "acao" && linha.id === "sincronizacao") abrirDadosOffline();
+    else if (linha.tipo === "acao" && linha.id === "apagar-copias") void apagarCopias();
     else if (linha.tipo === "acao" && linha.id === "relatar-problema") setRelato((r) => ({ ...r, aberto: true }));
     else if (linha.tipo === "acao" && linha.id.startsWith("tema:")) tema.trocar(linha.id.slice(5));
   };

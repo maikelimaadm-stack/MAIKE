@@ -24,7 +24,7 @@ export const MODO_SUBSTITUICAO = 'SUBSTITUICAO';
 /** D-PROD-271: qualquer um destes no corpo do PATCH faz da edição uma SUBSTITUIÇÃO (o corpo é a versão nova completa). */
 export const CAMPOS_FISICOS = Object.freeze(['motivo_id', 'data_entrada', 'fornecedor_id', 'documento_numero', 'centro_custo_id', 'centro_resultado_id', 'itens', 'despesas', 'desconto_geral', 'acrescimo_geral']);
 
-/** D-PROD-655: os ajustes da linha e os gerais da entrada (desconto e acréscimo, em valor ou percentual). */
+/** D-PROD-672: os ajustes da linha e os gerais da entrada (desconto e acréscimo, em valor ou percentual). */
 export const AJUSTES_DA_LINHA = Object.freeze(['desconto', 'acrescimo']);
 export const AJUSTES_GERAIS = Object.freeze(['desconto_geral', 'acrescimo_geral']);
 
@@ -81,7 +81,7 @@ export const recusarCoercaoEntrada = (corpo) => {
       }
     }
   }
-  // D-PROD-655: o valor e o percentual dos ajustes (da linha e gerais) também só como texto.
+  // D-PROD-672: o valor e o percentual dos ajustes (da linha e gerais) também só como texto.
   const ajustes = [...AJUSTES_GERAIS.map((k) => [c[k], k]), ...itens.flatMap((it) => (ehObjeto(it) ? AJUSTES_DA_LINHA.map((k) => [it[k], k]) : []))];
   for (const [a, campo] of ajustes) {
     if (!ehObjeto(a)) continue;
@@ -184,7 +184,7 @@ export const ratearDespesas = (linhas, despesas) => {
   if (!linhas.length) return partes;
   const unidade = unidadeMinima(CASAS_CUSTO);
   for (const d of despesas) {
-    // D-PROD-655: no critério VALOR pesa o LÍQUIDO da linha (com desconto e acréscimo); sem ajuste é o `valor_total`.
+    // D-PROD-672: no critério VALOR pesa o LÍQUIDO da linha (com desconto e acréscimo); sem ajuste é o `valor_total`.
     let pesos = linhas.map((l) => dec(d.criterio === CRITERIO_QUANTIDADE ? l.quantidade_estoque : l.valor_liquido ?? l.valor_total));
     let total = somar(pesos);
     if (!total.gt(0)) {
@@ -205,10 +205,10 @@ export const ratearDespesas = (linhas, despesas) => {
   return partes;
 };
 
-// ─── desconto e acréscimo (D-PROD-655) ──────────────────────────────────────
+// ─── desconto e acréscimo (D-PROD-672) ──────────────────────────────────────
 
 /**
- * D-PROD-655 — ajuste do corpo (`{ tipo: 'VALOR', valor }` | `{ tipo: 'PERCENTUAL', percentual }` | nulo) → `{ tipo,
+ * D-PROD-672 — ajuste do corpo (`{ tipo: 'VALOR', valor }` | `{ tipo: 'PERCENTUAL', percentual }` | nulo) → `{ tipo,
  * informado }` com o informado canônico em 6 casas, ou `null` (nenhum; zero também é nenhum). O valor cabe nas 4 casas
  * do Estoque; o percentual, de 0 a 100 (`valoresAquisicao.normalizarAjuste`).
  * @param {unknown} bruto @param {string} field @param {number} [indice]
@@ -243,7 +243,7 @@ export const ajusteParaCorpo = (a) => {
 };
 
 /**
- * D-PROD-655 — a conta dos ajustes da entrada, PURA e nas 4 casas do Estoque (as mesmas regras da compra na Central):
+ * D-PROD-672 — a conta dos ajustes da entrada, PURA e nas 4 casas do Estoque (as mesmas regras da compra na Central):
  *  1. bruto da linha = `valor_total` (quantidade × custo unitário digitado);
  *  2. desconto e acréscimo DA LINHA: em valor, ou em percentual sobre o BRUTO (HALF_UP em 4 casas);
  *  3. subtotal = bruto − desconto da linha + acréscimo da linha;
@@ -319,7 +319,7 @@ export const calcularAjustes = (linhas, geral = {}) => {
  */
 export const efeitoComDespesas = (ef, parte) => {
   const p = dec(parte ?? 0);
-  // D-PROD-655: a linha com desconto ou acréscimo parte do LÍQUIDO (custo = (líquido + despesas) ÷ quantidade de estoque).
+  // D-PROD-672: a linha com desconto ou acréscimo parte do LÍQUIDO (custo = (líquido + despesas) ÷ quantidade de estoque).
   const ajustada = ef.ajustada === true;
   if (!p.gt(0) && !ajustada) return { custoKg: dec(ef.custoKg), valorMovimento: dec(ef.valorTotal), parte: null };
   const valorMovimento = dec(ajustada ? ef.valorLiquido : ef.valorTotal).plus(p);
@@ -355,7 +355,7 @@ export const normalizarCriacao = (corpo) => {
     const lote = textoDoCorpo(it.lote_fabricante, 'lote_fabricante') ?? null;
     if (lote && tamanho(lote) > TAMANHO_LOTE) throw invalido(`o lote passa de ${TAMANHO_LOTE} caracteres`, { field: 'lote_fabricante', reason: 'tamanho', indice });
     const validade = diaDoCorpo(it.data_validade, 'data_validade') ?? null;
-    // D-PROD-655: desconto e acréscimo da linha (nunca na linha "sem custo").
+    // D-PROD-672: desconto e acréscimo da linha (nunca na linha "sem custo").
     const desconto = ajusteDoCorpo(it.desconto, 'desconto', indice);
     const acrescimo = ajusteDoCorpo(it.acrescimo, 'acrescimo', indice);
     if (custo_zero && (desconto || acrescimo)) {
@@ -372,7 +372,7 @@ export const normalizarCriacao = (corpo) => {
     empresa_id: c.empresa_id, operation_id: c.operation_id, motivo_id: motivoId, data_entrada: dataEntrada, documento_numero: documento, observacao,
     fornecedor_id: idOpcional(c.fornecedor_id), centro_custo_id: idOpcional(c.centro_custo_id), centro_resultado_id: idOpcional(c.centro_resultado_id), itens,
     despesas: normalizarDespesas(c.despesas), // D-PROD-576
-    // D-PROD-655: os ajustes gerais (ausentes = nenhum, também na edição com substituição: o corpo é a versão completa).
+    // D-PROD-672: os ajustes gerais (ausentes = nenhum, também na edição com substituição: o corpo é a versão completa).
     desconto_geral: ajusteDoCorpo(c.desconto_geral, 'desconto_geral'), acrescimo_geral: ajusteDoCorpo(c.acrescimo_geral, 'acrescimo_geral'),
   };
 };
@@ -445,16 +445,16 @@ export const fingerprintDaCriacao = (e) => ({
   observacao: e.observacao,
   itens: e.itens.map((i) => [
     i.produto_id, i.local_estoque_id, i.unidade, i.quantidade, i.custo_unitario, i.custo_zero, i.lote_fabricante, i.data_validade,
-    // D-PROD-655: só na linha com ajuste (o fingerprint de um corpo sem ajuste é o mesmo de antes).
+    // D-PROD-672: só na linha com ajuste (o fingerprint de um corpo sem ajuste é o mesmo de antes).
     ...(i.desconto || i.acrescimo ? [ajusteDoFingerprint(i.desconto), ajusteDoFingerprint(i.acrescimo)] : []),
   ]),
   // D-PROD-576: só quando o corpo traz despesas (o fingerprint de um corpo sem elas é o mesmo de antes).
   ...(e.despesas !== undefined ? { despesas: despesasDoFingerprint(e.despesas) } : {}),
-  // D-PROD-655: só quando o corpo traz ajuste geral.
+  // D-PROD-672: só quando o corpo traz ajuste geral.
   ...(e.desconto_geral ? { desconto_geral: ajusteDoFingerprint(e.desconto_geral) } : {}),
   ...(e.acrescimo_geral ? { acrescimo_geral: ajusteDoFingerprint(e.acrescimo_geral) } : {}),
 });
-/** D-PROD-655: canônico do ajuste no fingerprint. @param {{ tipo: string, informado: string }|null|undefined} a */
+/** D-PROD-672: canônico do ajuste no fingerprint. @param {{ tipo: string, informado: string }|null|undefined} a */
 const ajusteDoFingerprint = (a) => (a ? [a.tipo, a.informado] : null);
 /**
  * D-PROD-271 — fingerprint canônico da edição com substituição (ordem FIXA de chaves): a entrada, a versão
@@ -484,7 +484,7 @@ export const fingerprintDaExclusao = (e) => ({ v: 1, id: e.id, empresa_id: e.emp
 export const mesmaVersaoFisica = (atual, linhas, nova, despesasAtuais = []) => {
   const cab = ['motivo_id', 'data_entrada', 'fornecedor_id', 'documento_numero', 'centro_custo_id', 'centro_resultado_id'];
   if (cab.some((k) => (atual[k] ?? null) !== (nova[k] ?? null))) return false;
-  // D-PROD-655: desconto e acréscimo (da linha e gerais) mudam o custo: são físicos.
+  // D-PROD-672: desconto e acréscimo (da linha e gerais) mudam o custo: são físicos.
   if (AJUSTES_GERAIS.some((k) => !mesmoAjuste(atual[k], nova[k]))) return false;
   // D-PROD-576: as despesas mudam o custo das linhas (ausentes no corpo = as vigentes ficam).
   if (nova.despesas !== undefined && !mesmasDespesas(despesasAtuais, nova.despesas)) return false;

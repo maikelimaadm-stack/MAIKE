@@ -325,13 +325,13 @@ export const montarCorpoEntrada = (empresaId, form, operationId) => {
       ...(l.custo_zero ? { custo_zero: true } : {}),
       lote_fabricante: texto(l.lote),
       data_validade: l.validade || null,
-      // D-PROD-655: só na linha com ajuste (já no formato do corpo: `{ tipo, valor }` ou `{ tipo, percentual }`).
+      // D-PROD-672: só na linha com ajuste (já no formato do corpo: `{ tipo, valor }` ou `{ tipo, percentual }`).
       ...(!implantacao && !l.custo_zero && l.desconto ? { desconto: l.desconto } : {}),
       ...(!implantacao && !l.custo_zero && l.acrescimo ? { acrescimo: l.acrescimo } : {}),
     })),
     // D-PROD-580: só com despesa (sem nenhuma, o corpo é o de sempre).
     ...(!implantacao && Array.isArray(form.despesas) && form.despesas.length ? { despesas: corpoDasDespesas(form.despesas) } : {}),
-    // D-PROD-655: só com ajuste geral.
+    // D-PROD-672: só com ajuste geral.
     ...(!implantacao && form.desconto_geral ? { desconto_geral: form.desconto_geral } : {}),
     ...(!implantacao && form.acrescimo_geral ? { acrescimo_geral: form.acrescimo_geral } : {}),
   };
@@ -378,7 +378,7 @@ export const formularioDaEntrada = (e) => {
     custo_zero: Boolean(i.custo_zero),
     lote: String(i.lote_fabricante ?? ''),
     validade: String(i.data_validade ?? ''),
-    // D-PROD-655: o desconto e o acréscimo gravados seguem na versão nova (a edição não os perde).
+    // D-PROD-672: o desconto e o acréscimo gravados seguem na versão nova (a edição não os perde).
     ...(i.desconto ? { desconto: i.desconto } : {}),
     ...(i.acrescimo ? { acrescimo: i.acrescimo } : {}),
   }));
@@ -392,7 +392,7 @@ export const formularioDaEntrada = (e) => {
     observacao: String(e?.observacao ?? ''),
     itens: itens.length ? itens : [linhaVaziaEntrada()],
     despesas: despesasDaEntrada(e), // D-PROD-580
-    ...(e?.desconto_geral ? { desconto_geral: e.desconto_geral } : {}), // D-PROD-655
+    ...(e?.desconto_geral ? { desconto_geral: e.desconto_geral } : {}), // D-PROD-672
     ...(e?.acrescimo_geral ? { acrescimo_geral: e.acrescimo_geral } : {}),
   };
 };
@@ -795,7 +795,7 @@ export const mensagemErroEdicaoEntrada = (erro, padrao, vigentes = []) => {
   }
 };
 
-// ─── desconto e acréscimo (D-PROD-655) ─────────────────────────────────────
+// ─── desconto e acréscimo (D-PROD-672) ─────────────────────────────────────
 
 export const TIPO_AJUSTE_VALOR = 'VALOR';
 export const TIPO_AJUSTE_PERCENTUAL = 'PERCENTUAL';
@@ -847,7 +847,7 @@ const maioresRestos = (alvo, pesos) => {
 };
 
 /**
- * D-PROD-655 — a PRÉVIA dos ajustes da entrada, a mesma conta do servidor (`calcularAjustes`), em 0,0001 e sem
+ * D-PROD-672 — a PRÉVIA dos ajustes da entrada, a mesma conta do servidor (`calcularAjustes`), em 0,0001 e sem
  * `Number`: bruto (`valor_total`) → desconto/acréscimo da linha (valor, ou percentual sobre o bruto) → subtotal → geral
  * (valor, ou percentual sobre a soma dos subtotais das linhas com custo), rateado pelo subtotal pelos maiores restos →
  * líquido. A linha "sem custo" não aceita ajuste nem entra no rateio. `erros` lista o que o servidor recusaria
@@ -910,7 +910,7 @@ export const calcularAjustesEntrada = (linhas, geral = {}) => {
 };
 
 /**
- * D-PROD-655 — a PRÉVIA do custo de cada linha com ajustes e despesas, como o servidor grava: despesas rateadas
+ * D-PROD-672 — a PRÉVIA do custo de cada linha com ajustes e despesas, como o servidor grava: despesas rateadas
  * (`ratearDespesasPrevia`, no VALOR pelo líquido), custo total = líquido + despesas e custo por unidade de estoque =
  * custo total ÷ `quantidade_estoque` (8 casas, HALF_UP). Linha sem ajuste nem despesa: `custo_kg` nulo (vale o custo
  * digitado, convertido para a unidade de estoque, como sempre). Mais o resumo (`resumo_valores` do detalhe).

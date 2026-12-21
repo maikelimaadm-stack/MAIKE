@@ -16153,13 +16153,49 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit.
 - **Testes:** smoke `faixasDeTelaD654` (novo, 4); `contratosAparenciaD651` com a faixa.
 
-## D-PROD-655 — Estoque × Financeiro, etapa 03: desconto, acréscimo e despesas de aquisição com a mesma conta nas duas portas
+
+## D-PROD-655 — Estado único da sincronização e "Apagar cópias do aparelho" (Sistema, etapa 9)
+
+**Data:** 2026-12-21 · **Tipo:** configuração (cliente), sem migração e sem CSS novo · **Base:** D-PROD-295, D-PROD-338, D-PROD-650
+
+- **Contexto:** "conflito" e "sessão vencida" só apareciam como motivo de um item da fila, e o aparelho não tinha como apagar as cópias guardadas para usar sem internet sem sair da conta. Relatório: [`MAIKE-SISTEMA-09-SINCRONIZACAO-D655-REPORT.md`](./MAIKE-SISTEMA-09-SINCRONIZACAO-D655-REPORT.md).
+- **Decisão:** (1) `src/lib/offline/estadoDaSincronizacao.js` devolve UM estado, por urgência: sessão vencida, sem internet, enviando, conflito (recusado pelo servidor), erro (nova tentativa), aguardando, tudo enviado, conectado; a linha Sincronização das Configurações mostra esse estado; (2) "Apagar cópias do aparelho" em Configurações > Sincronização apaga as respostas guardadas, a cópia do mapa da conta e da empresa ativa e as leituras em memória, **nunca** a fila de envio nem rascunhos; (3) só é permitido com internet e com as duas filas vazias (os registros aguardando aparecem nas telas junto da cópia), sempre com confirmação.
+- **Já existia:** o aviso de registros aguardando envio na troca de empresa (D-PROD-647).
+- **R16:** nenhuma peça nova; sem build do iOS.
+- **Reversão:** reverter o commit.
+- **Testes:** smoke `sincronizacaoD655` (novo, 6); `configuracoesD650` com o texto do estado.
+
+## D-PROD-656 — Girar o tablet não apaga o que foi digitado (Sistema, etapa 7, complemento)
+
+**Data:** 2026-12-21 · **Tipo:** configuração (cliente), sem migração e sem CSS novo · **Base:** D-PROD-654, D-PROD-164, D-PROD-106
+
+- **Contexto:** a D-PROD-654 unificou as faixas de tela, mas deixou para depois o formulário que remonta ao girar. Girar um tablet cruza 1024 px: o registro com abas virava seções (e o cadastro rápido trocava folha por diálogo), os campos eram montados de novo e o que estava digitado sem estar guardado no formulário se perdia. O teste novo reproduz isso antes da correção (2 de 3 falhando).
+- **Decisão:** `src/hooks/useLayoutFixo.js` guarda a apresentação escolhida enquanto o formulário está aberto. O cadastro rápido (`CadastroRapidoSheet`) fica na apresentação em que abriu até fechar. O registro com abas (`Base1PanelTabs`) fica fixo só em aparelho de toque (`pointer: coarse`); no computador, redimensionar a janela continua trocando abas por seções na hora.
+- **R16:** nenhuma peça nova; sem build do iOS.
+- **Reversão:** reverter o commit.
+- **Testes:** smoke `girarTabletD656` (novo, 3, simula a rotação com o formulário montado); `base1DesignD164` sem mudança.
+
+## D-PROD-700 — Nome que ficava no histórico ao excluir a conta e baixa presa ao excluir atividade com diário de máquina
+
+**Data:** 2026-12-21 · **Tipo:** correção no servidor, sem migração e sem tela · **Base:** D-PROD-512, D-PROD-644, D-PROD-560
+
+> **Numeração:** cada frente do plano único usa a sua faixa (Engenharia: D-PROD-700 a 709), para as PRs abertas ao mesmo tempo não disputarem o número. O marcador da sequência geral não muda.
+
+- **Contexto:** dois achados da auditoria do programa de engenharia. (1) Excluir a conta trocava o nome só em parte dos registros: máquinas do serviço, diário, manutenção, medições, movimentos do estoque, tarefa e os retratos em JSON (auditoria e recibos) guardavam o nome ou o login, e a política de privacidade promete auditoria sem a identificação da pessoa. (2) Excluir a atividade que tem registro no diário da máquina deixava a baixa do estoque presa: o registro sumia com a atividade e já não podia ser excluído. Nos dados reais não havia nenhum caso do segundo. Relatório: [`MAIKE-ENGENHARIA-CORRECOES-D700-REPORT.md`](./MAIKE-ENGENHARIA-CORRECOES-D700-REPORT.md).
+- **Decisão, conta:** `copiasDoNome.js` troca o texto por "Usuário removido" em todas as cópias, na mesma transação da exclusão. A cópia é reconhecida pelo id de quem fez; sem id, pelo texto igual ao nome ou ao login (os de hoje e os antigos), só nas chaves que guardam quem fez (lista fechada) e só quando nenhuma outra conta ativa usa o mesmo texto. Linha, ator, ação, data, quantidades e valores ficam; nos JSON, a troca é feita pelo banco, caminho a caminho.
+- **Decisão, atividade:** com registro em vigor no diário, excluir a atividade é recusado (422 `servico_com_diario`, ou `servico_concluido_com_diario` na concluída) e a frase diz o que fazer. Sem registro em vigor, as máquinas saem do serviço na mesma transação e a atividade com máquina ou conclusão sai de forma lógica.
+- **Fora:** contas excluídas antes desta decisão (nenhum dado existente é alterado); o xará ativo sem id ao lado (não se sabe de quem é a cópia); textos livres (observação, comentário); o funcionário (`operador`), que é cadastro da organização.
+- **R16:** nenhuma peça nova; sem build do iOS (só servidor).
+- **Reversão:** reverter o commit. O nome já trocado não volta, como em toda exclusão de conta.
+- **Testes:** `excluirContaCopiasDoNome` (novo, 4) e `diarioMaquina` (4 novos, um deles com lançar e excluir ao mesmo tempo).
+
+## D-PROD-672 — Estoque × Financeiro, etapa 03: desconto, acréscimo e despesas de aquisição com a mesma conta nas duas portas
 
 **Data:** 2026-12-21 · **Tipo:** configuração (servidor e cálculo do cliente), com 2 migrations EXPAND e sem visual novo · **Base:** D-PROD-645, D-PROD-552, D-PROD-567
 
-**Numeração:** nasceu D-PROD-646; a `main` deu da D-PROD-646 à D-PROD-654 a outras PRs (#751, #753 a #758, #760 e #761) e passou a indicar `Próxima decisão: D-PROD-655`, que é esta. O marcador passa a D-PROD-656. O número não está nos `migration.sql`, então os checksums não mudam.
+**Numeração:** nasceu D-PROD-646 e foi renumerada várias vezes porque outras PRs chegaram antes à `main` (D-PROD-646 a D-PROD-656); para parar a troca, esta frente usa a faixa reservada D-PROD-670 a D-PROD-679 e esta decisão é a **D-PROD-672**. O marcador da `main` não muda. O número não está nos `migration.sql`, então os checksums não mudam.
 
-- **Contexto:** etapa 03 do plano da auditoria MAIKE-ESTOQUE-FINANCEIRO-01. Relatório: [`ESTOQUE-FINANCEIRO-03-D655-REPORT.md`](./ESTOQUE-FINANCEIRO-03-D655-REPORT.md).
+- **Contexto:** etapa 03 do plano da auditoria MAIKE-ESTOQUE-FINANCEIRO-01. Relatório: [`ESTOQUE-FINANCEIRO-03-D672-REPORT.md`](./ESTOQUE-FINANCEIRO-03-D672-REPORT.md).
 - **Decisão:** (1) cada item aceita desconto e acréscimo em valor ou em percentual, no Financeiro e na entrada do Estoque; (2) o documento aceita desconto e acréscimo gerais em valor ou percentual, rateados só entre as mercadorias (serviços e despesas ficam fora); (3) o Financeiro passa a ter despesas de aquisição (frete, seguro, outras), cobradas no próprio documento ou fora dele (outro fornecedor), rateadas por valor ou por quantidade e somadas ao custo; (4) a mesma função pura calcula no servidor e na prévia da tela, com os vetores compartilhados; (5) resumo de valores padronizado na resposta.
 - **Escolhas desta etapa:** nada de CHECK nem NOT NULL em tabela antiga (só colunas anuláveis; o servidor valida); ajuste em entrada de implantação é recusado (400); edição por substituição sem os gerais enviados fica sem gerais; despesa cobrada fora do documento muda o custo e a retificação vira substituição.
 - **Migrations (EXPAND, aplicadas em produção em 2026-12-21 com o GO do proprietário, antes do merge; 121/0, 132 tabelas):** `20270104100000_financeiro_valores_aquisicao` (16 colunas anuláveis e a tabela `OperacaoFinanceiraDespesa`, com RLS) e `20270104110000_estoque_entrada_ajustes` (6 colunas anuláveis em `EntradaEstoque` e 6 em `EntradaEstoqueItem`). Aplicar em produção só com o GO escrito do proprietário, antes do merge: sem elas a leitura das entradas falha.
@@ -16169,4 +16205,4 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o merge; as colunas novas e a tabela ficam vazias e são ignoradas pelo código antigo.
 - **Testes:** `financeiroValoresAquisicao`, `estoqueEntradaAjustes`, `gestaoP3*`, smoke completo (7192), deploy (`premerge-migrate` 338, preflight, migrations), testes de lista de migrations, `typecheck:backend`.
 
-<!-- Próxima decisão: D-PROD-656 -->
+<!-- Próxima decisão: D-PROD-657 -->

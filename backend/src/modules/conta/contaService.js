@@ -42,6 +42,8 @@ import {
   travarAdministradoresAtivos,
   travarCliente,
 } from './contaRepository.js';
+import { lerNomesDaPessoa, removerCopiasDoNome } from './copiasDoNome.js';
+import { TRANSACAO_LONGA } from '../../shared/prisma/transacaoConcorrente.js';
 
 /** Palavra que a pessoa digita para confirmar a exclusão da PRÓPRIA conta. */
 export const PALAVRA_DE_CONFIRMACAO = 'EXCLUIR';
@@ -134,15 +136,17 @@ export const excluirPropriaConta = async (contexto, entrada) => {
     }
 
     const agora = new Date();
+    const pessoa = await lerNomesDaPessoa(tx, auth.clienteId, usuario.id);
     const feito = await anonimizarUsuario(tx, usuario, agora);
     if (!feito) return { excluida: true, ja_excluida: true };
+    await removerCopiasDoNome(tx, auth.clienteId, [pessoa]);
     await registrarEvento(
       contexto,
       { acao: 'excluir_conta', entidade: 'Usuario', entidadeId: usuario.id, dadosNovos: { excluido_em: agora.toISOString(), origem: 'proprio_usuario' } },
       tx
     );
     return { excluida: true, ja_excluida: false };
-  });
+  }, TRANSACAO_LONGA);
 };
 
 /**
@@ -174,9 +178,14 @@ export const excluirOrganizacao = async (contexto, entrada) => {
 
     const contas = await listarUsuariosNaoExcluidos(tx, auth.clienteId);
     const anonimizados = [];
+    const pessoas = [];
     for (const conta of contas) {
-      if (await anonimizarUsuario(tx, conta, agora)) anonimizados.push(conta.id);
+      const pessoa = await lerNomesDaPessoa(tx, auth.clienteId, conta.id);
+      if (!(await anonimizarUsuario(tx, conta, agora))) continue;
+      anonimizados.push(conta.id);
+      pessoas.push(pessoa);
     }
+    await removerCopiasDoNome(tx, auth.clienteId, pessoas);
 
     await registrarEventosEmLote(
       contexto,
@@ -197,7 +206,7 @@ export const excluirOrganizacao = async (contexto, entrada) => {
       tx
     );
     return { organizacao_excluida: true, ja_excluida: false, usuarios_anonimizados: anonimizados.length };
-  });
+  }, TRANSACAO_LONGA);
 };
 
 /**

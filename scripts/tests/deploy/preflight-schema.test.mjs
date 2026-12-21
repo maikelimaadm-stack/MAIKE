@@ -203,10 +203,10 @@ const COLUNAS_OK = [
   { table_name: 'PlanoManutencaoBem', column_name: 'intervalo_medidor' },
   { table_name: 'DiarioMaquina', column_name: 'excluido_em' },
   { table_name: 'DiarioMaquinaProduto', column_name: 'movimentacao_estorno_id' },
-  // D-PROD-655: desconto e acréscimo na entrada do Estoque.
+  // D-PROD-672: desconto e acréscimo na entrada do Estoque.
   { table_name: 'EntradaEstoqueItem', column_name: 'valor_desconto' },
   { table_name: 'EntradaEstoque', column_name: 'valor_desconto_geral' },
-  // D-PROD-655: valores da compra na Central (despesas de aquisição e ajustes da linha).
+  // D-PROD-672: valores da compra na Central (despesas de aquisição e ajustes da linha).
   { table_name: 'OperacaoFinanceiraDespesa', column_name: 'cobranca' },
   { table_name: 'OperacaoFinanceira', column_name: 'valor_despesas_externas' },
   { table_name: 'OperacaoFinanceiraItem', column_name: 'valor_despesas_externas' },

@@ -270,7 +270,7 @@ export const carregarReferencias = async (tx, clienteId, empresaId, doc) => {
     })
     : [];
   const locais = locIds.length ? await tx.localEstoque.findMany({ where: { cliente_id: clienteId, id: { in: locIds } }, select: { id: true, nome: true, ativo: true } }) : [];
-  // D-PROD-655: fornecedor (transportadora, seguradora...) de cada despesa cobrada à parte.
+  // D-PROD-672: fornecedor (transportadora, seguradora...) de cada despesa cobrada à parte.
   const fornIds = unicos((doc.despesas ?? []).map((d) => d.fornecedor_id));
   const fornecedoresDespesa = fornIds.length
     ? await tx.fornecedor.findMany({ where: { cliente_id: clienteId, id: { in: fornIds } }, select: { id: true, empresa_id: true, nome: true, ativo: true } })
@@ -383,7 +383,7 @@ export const problemasDeReferencia = (doc, refs, perfil) => {
       else if (!c.ativo) add('centro_resultado_id', 'centro_resultado_inativo', extra);
     }
   };
-  // D-PROD-655: o fornecedor da despesa (quando informado) é desta empresa e está ativo.
+  // D-PROD-672: o fornecedor da despesa (quando informado) é desta empresa e está ativo.
   (doc.despesas ?? []).forEach((d, indice) => {
     if (!d.fornecedor_id) return;
     const f = refs.fornecedoresDespesa?.get(d.fornecedor_id);
@@ -427,7 +427,7 @@ const linhaDoBanco = (op, r) => ({
  * vão para o SEU item pelo `item_id` (D-PROD-156).
  */
 /**
- * D-PROD-655: ajuste da linha gravado → o do documento normalizado (`null` = nenhum).
+ * D-PROD-672: ajuste da linha gravado → o do documento normalizado (`null` = nenhum).
  * @param {string|null} tipo @param {any} informado
  */
 const ajusteDoBanco = (tipo, informado) => (tipo && informado !== null && informado !== undefined ? { tipo, informado: dec(informado) } : null);
@@ -444,7 +444,7 @@ const documentoDoBanco = (op, itens, rateios, titulos, itemRateios = [], despesa
   documento_referencia: op.documento_referencia,
   metodo_preferido: op.metodo_preferido,
   valor_bruto: op.conteudo === 'SEM_PRODUTOS' ? dec(op.valor_bruto) : null,
-  // D-PROD-655: o GERAL informado. Tipo NULL = documento anterior: o geral é o valor do cabeçalho; em PERCENTUAL o valor
+  // D-PROD-672: o GERAL informado. Tipo NULL = documento anterior: o geral é o valor do cabeçalho; em PERCENTUAL o valor
   // informado é zero e vale o percentual; em VALOR, o geral gravado (o cabeçalho passou a ser a soma das linhas).
   valor_desconto: op.desconto_tipo === TIPO_PERCENTUAL ? ZERO : dec(op.valor_desconto_geral ?? op.valor_desconto),
   valor_acrescimo: op.acrescimo_tipo === TIPO_PERCENTUAL ? ZERO : dec(op.valor_acrescimo_geral ?? op.valor_acrescimo),
@@ -493,17 +493,17 @@ const colunasDoLiquido = (i) => ({
   valor_desconto_rateado: paraBanco(i.valor_desconto_rateado, 4),
   valor_acrescimo_rateado: paraBanco(i.valor_acrescimo_rateado, 4),
   valor_liquido: paraBanco(i.valor_liquido, 4),
-  // D-PROD-655: ajustes da linha e despesas rateadas (valores calculados pelo plano).
+  // D-PROD-672: ajustes da linha e despesas rateadas (valores calculados pelo plano).
   valor_desconto_item: paraBanco(i.valor_desconto_item ?? ZERO, 4),
   valor_acrescimo_item: paraBanco(i.valor_acrescimo_item ?? ZERO, 4),
   valor_despesas_documento: paraBanco(i.valor_despesas_documento ?? ZERO, 4),
   valor_despesas_externas: paraBanco(i.valor_despesas_externas ?? ZERO, 4),
 });
-/** D-PROD-655: as colunas calculadas da linha que a confirmação confere e regrava se mudaram. */
+/** D-PROD-672: as colunas calculadas da linha que a confirmação confere e regrava se mudaram. */
 const CAMPOS_DO_LIQUIDO = Object.freeze([
   'valor_desconto_rateado', 'valor_acrescimo_rateado', 'valor_liquido', 'valor_desconto_item', 'valor_acrescimo_item', 'valor_despesas_documento', 'valor_despesas_externas',
 ]);
-/** D-PROD-655: o ajuste INFORMADO da linha (tipo e valor/percentual) para gravar. */
+/** D-PROD-672: o ajuste INFORMADO da linha (tipo e valor/percentual) para gravar. */
 const colunasDoAjuste = (i) => ({
   desconto_tipo: i.desconto?.tipo ?? null,
   desconto_informado: i.desconto ? paraBanco(i.desconto.informado, CASAS_PERCENTUAL) : null,
@@ -578,7 +578,7 @@ const gravarFilhos = async (tx, clienteId, op, plano, refs, { mantidos = new Map
   const linhasDosItens = plano.itens.flatMap((i) =>
     i.rateios.map((r) => ({ ...linhaDeRateioParaGravar(base, op, r, refs), item_id: /** @type {string} */ (itemPorOrdem.get(i.ordem)) })));
   if (linhasDosItens.length) await tx.operacaoFinanceiraItemRateio.createMany({ data: linhasDosItens });
-  // D-PROD-655: as despesas de aquisição vigentes, na ordem.
+  // D-PROD-672: as despesas de aquisição vigentes, na ordem.
   if (plano.despesas?.length) {
     await tx.operacaoFinanceiraDespesa.createMany({
       data: plano.despesas.map((d) => ({
@@ -650,7 +650,7 @@ const apagarFilhosDoRascunho = async (tx, clienteId, empresaId, operacaoId) => {
   await tx.operacaoFinanceiraItem.deleteMany({ where: w });
 };
 
-/** D-PROD-655: despesas do documento, pelo índice (cliente_id, empresa_id, operacao_id). */
+/** D-PROD-672: despesas do documento, pelo índice (cliente_id, empresa_id, operacao_id). */
 const lerDespesas = (tx, clienteId, empresaId, operacaoId) =>
   tx.operacaoFinanceiraDespesa.findMany({ where: { cliente_id: clienteId, empresa_id: empresaId, operacao_id: operacaoId }, orderBy: { ordem: 'asc' } });
 
@@ -673,7 +673,7 @@ const camposDoCabecalho = (doc, plano, refs) => ({
   valor_desconto: paraBanco(plano.valor_desconto, 4),
   valor_acrescimo: paraBanco(plano.valor_acrescimo, 4),
   valor_total: paraBanco(plano.valor_total, 4),
-  // D-PROD-655: o geral informado (tipo, percentual) e apurado, e as despesas de aquisição; sempre explícitos em POST/PUT.
+  // D-PROD-672: o geral informado (tipo, percentual) e apurado, e as despesas de aquisição; sempre explícitos em POST/PUT.
   desconto_tipo: plano.desconto_tipo,
   desconto_percentual: plano.desconto_percentual ? paraBanco(plano.desconto_percentual, CASAS_PERCENTUAL) : null,
   acrescimo_tipo: plano.acrescimo_tipo,
@@ -702,7 +702,7 @@ const auditoriaDoc = (op, extra = {}) => ({
   valor_desconto: texto(op.valor_desconto, op.moeda_casas),
   valor_acrescimo: texto(op.valor_acrescimo, op.moeda_casas),
   valor_total: texto(op.valor_total, op.moeda_casas),
-  // D-PROD-655: geral apurado e despesas de aquisição (no documento e fora dele).
+  // D-PROD-672: geral apurado e despesas de aquisição (no documento e fora dele).
   desconto_tipo: op.desconto_tipo ?? null,
   acrescimo_tipo: op.acrescimo_tipo ?? null,
   valor_desconto_geral: texto(op.valor_desconto_geral, op.moeda_casas),
@@ -736,7 +736,7 @@ const INCLUDE_DETALHE = Object.freeze({
     },
   },
   rateios: { orderBy: { ordem: 'asc' } },
-  despesas: { orderBy: { ordem: 'asc' }, include: { fornecedor: { select: { nome: true } } } }, // D-PROD-655
+  despesas: { orderBy: { ordem: 'asc' }, include: { fornecedor: { select: { nome: true } } } }, // D-PROD-672
   titulos: {
     orderBy: { numero_parcela: 'asc' },
     include: {
@@ -813,7 +813,7 @@ const consolidadoDoDetalhe = (op, c) => {
 const custoDoItem = (op, i) => {
   if (op.direcao !== 'PAGAR' || i.tipo_item !== 'MERCADORIA' || i.quantidade_estoque == null) return { custo_total: null, custo_kg: null, residuo_custo: null };
   const kg = dec(i.quantidade_estoque);
-  // D-PROD-655: o custo da compra é o líquido + as despesas cobradas fora do documento.
+  // D-PROD-672: o custo da compra é o líquido + as despesas cobradas fora do documento.
   const liquido = dec(i.valor_liquido).plus(dec(i.valor_despesas_externas ?? 0));
   // D-PROD-256: o custo da camada passa a ser o valor vigente no poço (reavaliado a cada saída); o de aquisição é o líquido ÷ kg gravado no item.
   // D-PROD-645: 8 casas, como na compra confirmada (o documento antigo, de 4, mostra o mesmo custo com zeros no fim
@@ -823,7 +823,7 @@ const custoDoItem = (op, i) => {
 };
 
 /**
- * D-PROD-655: ajuste da linha na resposta, no MESMO formato do corpo (`null` = nenhum), para a tela devolver igual.
+ * D-PROD-672: ajuste da linha na resposta, no MESMO formato do corpo (`null` = nenhum), para a tela devolver igual.
  * @param {string|null} tipo @param {any} informado @param {number} c
  */
 const ajustePublico = (tipo, informado, c) => {
@@ -831,16 +831,16 @@ const ajustePublico = (tipo, informado, c) => {
   return tipo === TIPO_PERCENTUAL ? { tipo, percentual: texto(informado, CASAS_PERCENTUAL) } : { tipo, valor: texto(informado, c) };
 };
 
-/** D-PROD-655: valores do resumo (Decimal) em texto na escala da moeda. @param {any} r @param {number} c */
+/** D-PROD-672: valores do resumo (Decimal) em texto na escala da moeda. @param {any} r @param {number} c */
 const resumoPublico = (r, c) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v === null ? null : texto(v, c)]));
 
-/** D-PROD-655: despesa de aquisição na resposta (o fornecedor pelo nome quando a leitura o traz). @param {any} d @param {number} c */
+/** D-PROD-672: despesa de aquisição na resposta (o fornecedor pelo nome quando a leitura o traz). @param {any} d @param {number} c */
 const despesaPublica = (d, c, nomeFornecedor = null) => ({
   ordem: d.ordem, tipo: d.tipo, descricao: d.descricao ?? null, valor: texto(d.valor, c), criterio: d.criterio, cobranca: d.cobranca,
   fornecedor_id: d.fornecedor_id ?? null, fornecedor_nome: nomeFornecedor, documento_numero: d.documento_numero ?? null,
 });
 
-/** D-PROD-655: os campos novos do cabeçalho no detalhe (documento anterior: geral em VALOR = o valor do cabeçalho). @param {any} op */
+/** D-PROD-672: os campos novos do cabeçalho no detalhe (documento anterior: geral em VALOR = o valor do cabeçalho). @param {any} op */
 const valoresDoCabecalho = (op) => {
   const c = op.moeda_casas;
   const descontoGeral = op.valor_desconto_geral ?? op.valor_desconto;
@@ -932,7 +932,7 @@ export const comoDetalhe = (op, historico = [], revisao = {}) => {
       valor_desconto_rateado: texto(i.valor_desconto_rateado, c),
       valor_acrescimo_rateado: texto(i.valor_acrescimo_rateado, c),
       valor_liquido: texto(i.valor_liquido, c),
-      // D-PROD-655: ajustes da linha (informado e apurado) e despesas rateadas na linha.
+      // D-PROD-672: ajustes da linha (informado e apurado) e despesas rateadas na linha.
       desconto: ajustePublico(i.desconto_tipo, i.desconto_informado, c),
       acrescimo: ajustePublico(i.acrescimo_tipo, i.acrescimo_informado, c),
       valor_desconto_item: texto(i.valor_desconto_item ?? 0, c),
@@ -1401,7 +1401,7 @@ const comoPlanoPublico = (plano, simulacao, refs) => {
     valor_desconto: texto(plano.valor_desconto, c),
     valor_acrescimo: texto(plano.valor_acrescimo, c),
     valor_total: texto(plano.valor_total, c),
-    // D-PROD-655: geral informado e apurado, despesas (com a parte de cada linha) e o resumo dos valores.
+    // D-PROD-672: geral informado e apurado, despesas (com a parte de cada linha) e o resumo dos valores.
     desconto_tipo: plano.desconto_tipo,
     desconto_percentual: texto(plano.desconto_percentual, CASAS_PERCENTUAL),
     valor_desconto_geral: texto(plano.valor_desconto_geral, c),
@@ -1630,7 +1630,7 @@ const aplicarEfeitosDoPlano = async (tx, contexto, a) => {
       ...colunasDoLiquido(itemPlano),
     };
     if (a.direcao === 'PAGAR') {
-      // Custo de aquisição LÍQUIDO: movimento = líquido da linha + despesas cobradas fora (D-PROD-655); lote = custo por kg.
+      // Custo de aquisição LÍQUIDO: movimento = líquido da linha + despesas cobradas fora (D-PROD-672); lote = custo por kg.
       const ent = await aplicarEntradaEstoque(tx, contexto, {
         ...comum, custoUnitarioKg: e.custo_kg, valorTotal: e.custo_total ?? e.valor_liquido, origem: { operacaoId: a.operacaoId, tipoDetalhado: 'compra_financeiro' },
         // D-PROD-282: lote e validade do item (vêm na confirmação; o motor exige conforme o produto).
@@ -2548,7 +2548,7 @@ const montarSnapshot = async (tx, cli, empresaId, op) => {
       documento_referencia: op.documento_referencia ?? null, data_emissao: diaDe(op.data_emissao), data_operacional: diaDe(op.data_operacional),
       moeda: op.moeda, moeda_casas: op.moeda_casas, valor_bruto: t(op.valor_bruto, 4), valor_desconto: t(op.valor_desconto, 4),
       valor_acrescimo: t(op.valor_acrescimo, 4), valor_total: t(op.valor_total, 4), rateio_modo: op.rateio_modo, rateio_escopo: op.rateio_escopo ?? null,
-      // D-PROD-655: geral informado e apurado, despesas de aquisição.
+      // D-PROD-672: geral informado e apurado, despesas de aquisição.
       desconto_tipo: op.desconto_tipo ?? null, desconto_percentual: t(op.desconto_percentual, CASAS_PERCENTUAL), valor_desconto_geral: t(op.valor_desconto_geral, 4),
       acrescimo_tipo: op.acrescimo_tipo ?? null, acrescimo_percentual: t(op.acrescimo_percentual, CASAS_PERCENTUAL), valor_acrescimo_geral: t(op.valor_acrescimo_geral, 4),
       valor_despesas_documento: t(op.valor_despesas_documento ?? 0, 4), valor_despesas_externas: t(op.valor_despesas_externas ?? 0, 4),
@@ -2595,7 +2595,7 @@ const assinaturaFisica = (direcao, dataOperacional, itens) => JSON.stringify({
   itens: itens.filter((i) => i.tipo_item === 'MERCADORIA').sort((a, b) => a.ordem - b.ordem).map((i) => [
     i.ordem, i.tipo_item, i.produto_id, i.local_estoque_id, i.unidade, texto(i.quantidade, CASAS_QUANTIDADE), texto(i.quantidade_estoque, CASAS_QUANTIDADE),
     texto(i.fator_kg, CASAS_QUANTIDADE), direcao === 'PAGAR' ? texto(i.valor_liquido, 4) : null,
-    // D-PROD-655: as despesas cobradas fora do documento também são custo do lote (mudou → SUBSTITUIÇÃO).
+    // D-PROD-672: as despesas cobradas fora do documento também são custo do lote (mudou → SUBSTITUIÇÃO).
     direcao === 'PAGAR' ? texto(i.valor_despesas_externas ?? 0, 4) : null,
   ]),
 });
@@ -2814,7 +2814,7 @@ export const retificar = async (contexto, id, corpo) => {
                   ${col((i) => i.descricao ?? null)}::text[]) AS v(id, vu, vt, d, a, l, pn, ln, de)
                 WHERE i.cliente_id = ${cli} AND i.id = v.id AND i.operacao_id = ${id}`;
               if (n !== mantidas.length) throw new Error(`linhas de mercadoria atualizadas: ${n} de ${mantidas.length}`);
-              // D-PROD-655: ajustes da linha (informado e apurado) e despesas rateadas, linha a linha (mesmo custo: a
+              // D-PROD-672: ajustes da linha (informado e apurado) e despesas rateadas, linha a linha (mesmo custo: a
               // assinatura física é igual).
               for (const i of mantidas) {
                 await tx.operacaoFinanceiraItem.update({
