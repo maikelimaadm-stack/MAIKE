@@ -46,6 +46,7 @@ import { CONSULTAS_DE_TELA } from "@/lib/tela/faixas";
 import MobileModulesView from "@/components/navigation/MobileModulesView";
 import { ICONE_DA_ABA, iconeDaAcao, sfDaAcao } from "@/lib/icones/iconesDoSistema";
 import NavegacaoLateral from "@/components/navigation/NavegacaoLateral";
+import SeletorDeEmpresa from "@/components/navigation/SeletorDeEmpresa";
 import { useVoltar } from "@/lib/app/botaoVoltar";
 import { MobileShellProvider, useMobileShellState } from "@/lib/mobileShellContext";
 import { instalarTecladoDoFormulario } from "@/lib/tecladoFormulario";
@@ -806,7 +807,7 @@ function LayoutShell({ children, currentPageName }) {
     </Button>;
 
   const inicialDoUsuario = user?.full_name?.charAt(0).toUpperCase() || 'U';
-  // D-PROD-564: no computador e no tablet, o avatar redondo no canto; o menu traz quem está na conta, a Minha conta,
+  // D-PROD-564: no computador e no tablet, a conta fica no pé do menu lateral; o menu traz quem está na conta, a Minha conta,
   // a troca de empresa (submenu com ✓ na atual), a sincronização, o tema e a ajuda (submenus), o Sair e a versão —
   // os mesmos itens da folha do celular (R14). As Configurações Gerais ficam no módulo Administração.
   const userMenu =
@@ -889,29 +890,26 @@ function LayoutShell({ children, currentPageName }) {
         </div>}
         {/* D-PROD-526: a linha fina da sincronização, embaixo do topo, em qualquer tela. */}
         <LinhaDaSincronia />
-        {/* Tablet e computador (md+): cabeçalho flutuante único + menu lateral retrátil */}
-        <div className="px-4 py-2 hidden md:block">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <img src="/brand/mak-gestao-simbolo.png" alt="MAK Gestão" className="h-9 w-9 shrink-0 object-contain" />
-              <div>
-                <h1 className="font-bold text-slate-900 text-base leading-tight">
-                  {empresaAtual?.apelido || empresaAtual?.nome || 'MAK Gestão'}
-                </h1>
-                <p className="text-xs text-slate-600">Mapa Geral e Manejo</p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              {/* D-PROD-564: a troca de empresa e o recolher do menu ficam no menu lateral; aqui a busca, a
-                  sincronização e o avatar. */}
-              <button type="button" className="mk-topo-icone" onClick={() => setSearchOpen(true)} aria-label="Buscar telas" title="Buscar telas">
-                <Search className="w-4 h-4" aria-hidden="true" />
-              </button>
-
-              <BotaoSincronizacao />
-          {userMenu}
-            </div>
+        {/* Tablet e computador (md+): topo sem cartão, sobre o fundo da página: marca, empresa (menu suspenso) e a
+            tela aberta; à direita a sincronização. A busca de telas e a conta ficam no menu lateral. */}
+        <div className="mk-topo hidden md:flex" data-testid="topo-computador">
+          <img src="/brand/mak-gestao-simbolo.png" alt="MAK Gestão" className="mk-topo__marca" />
+          <SeletorDeEmpresa
+            empresas={empresas}
+            empresaSelecionada={empresaSelecionada}
+            empresaNome={empresaNome}
+            aoTrocarEmpresa={handleEmpresaChange} />
+          {/* o título da página: no Início ele já está no conteúdo */}
+          {naInicio || telaNoTopo ?
+          <>
+              <span className="mk-topo__divisor" aria-hidden="true">/</span>
+              {naInicio ?
+            <span className="mk-topo__tela" data-testid="topo-tela">Início</span> :
+            <h1 className="mk-topo__tela" data-testid="topo-tela">{telaNoTopo?.title}</h1>}
+            </> :
+          null}
+          <div className="mk-topo__acoes">
+            <BotaoSincronizacao />
           </div>
         </div>
       </header>
@@ -996,7 +994,7 @@ function LayoutShell({ children, currentPageName }) {
 
 
       <div className="flex flex-1 min-h-0 min-w-0">
-      {/* Tablet e computador (md+): o menu lateral flutuante com os módulos que abrem e fecham */}
+      {/* Tablet e computador (md+): o menu lateral, sem cartão, com os módulos que abrem e fecham */}
       <NavegacaoLateral
         menuItems={menuItemsFiltered}
         paginaAtualUrl={currentMenuPage?.url || null}
@@ -1005,13 +1003,10 @@ function LayoutShell({ children, currentPageName }) {
         urlInicio={createPageUrl(PAGINA_INICIO)}
         recolhido={menuOculto}
         aoRecolher={alternarNavegacaoLateral}
-        empresas={empresas}
-        empresaSelecionada={empresaSelecionada}
-        empresaNome={empresaNome}
-        aoTrocarEmpresa={handleEmpresaChange}
         aoBuscar={() => setSearchOpen(true)}
-        aoClicarMenu={aoClicarMenu} />
-      <main ref={mainRef} className={`${telaMapa ? "" : "max-w-[1600px] "}mx-auto flex-1 min-h-0 w-full min-w-0 overflow-hidden md:pb-0 ${mostrarNavInferior ? "mk-main--nav pb-[calc(58px+var(--mk-tabbar-fundo))]" : "pb-0"}`}>
+        aoClicarMenu={aoClicarMenu}
+        conta={userMenu} />
+      <main ref={mainRef} className={`${naInicio ? "mk-painel " : telaMapa ? "" : "max-w-[1600px] "}mx-auto flex-1 min-h-0 w-full min-w-0 overflow-hidden md:pb-0 ${mostrarNavInferior ? "mk-main--nav pb-[calc(58px+var(--mk-tabbar-fundo))]" : "pb-0"}`}>
         <div className="relative h-full min-h-0 overflow-hidden">
           {paginaLiberada ? <ErroDaTela>{children}</ErroDaTela> : permissoesCarregadas ?
           <div role="alert" data-testid="acesso-sem-tela" className="mx-auto max-w-md p-6 text-center text-sm text-slate-700">

@@ -109,6 +109,15 @@ describe("V6 — Início: rótulos do gráfico fora do SVG esticado", () => {
     const rotulos = figura.querySelectorAll("figcaption span");
     expect(rotulos.length).toBe(3);
     expect(rotulos[2].textContent).toBe("hoje");
+    // a régua do lado, em números redondos; ao tocar, o número do dia mais perto do dedo
+    expect([...figura.querySelectorAll(".mk-inicio__regua span")].map((r) => r.textContent)).toEqual(["120", "110", "100"]);
+    expect(screen.queryByTestId("inicio-serie-dica")).toBeNull();
+    const area = /** @type {HTMLElement} */ (figura.querySelector(".mk-inicio__serie-area"));
+    area.getBoundingClientRect = () => /** @type {any} */ ({ left: 0, width: 300, top: 0, height: 100 });
+    fireEvent(area, new MouseEvent("pointerdown", { bubbles: true, clientX: 140 }));
+    expect(screen.getByTestId("inicio-serie-dica").textContent).toMatch(/^110 cabeças · /);
+    fireEvent(area, new MouseEvent("pointercancel", { bubbles: true }));
+    expect(screen.queryByTestId("inicio-serie-dica")).toBeNull();
   });
 
   it("o CSS dos rótulos usa o token de tamanho, sem tamanho fixo de 9 a 11,5 px", () => {

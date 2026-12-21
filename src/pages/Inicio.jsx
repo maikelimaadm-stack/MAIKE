@@ -5,8 +5,9 @@
  * rebanho (total e a linha dos 30 dias), cabeças por categoria, ocupação dos pastos, estoque por valor com os
  * zerados e abaixo do mínimo, peso projetado × objetivo e as tarefas de hoje.
  *
+ * No alto, uma faixa de números (rebanho, ganho médio, estoque e tarefas); embaixo, os cartões com o detalhe.
  * Ícones só na barra de abas (pedido do proprietário: "quero gráficos, nada genérico"). Igual no app, no site e no
- * celular (R14); no computador os cartões se arrumam em colunas.
+ * celular (R14): uma coluna no celular, duas no tablet, três no computador.
  */
 import React from 'react';
 import { Link } from 'react-router-dom';
@@ -21,15 +22,19 @@ import {
 } from '@/services/inicioService';
 import { estaAtrasada } from '@/lib/tarefas/regrasDaTarefa';
 import { createPageUrl } from '@/utils';
+import { Button } from '@/components/ui/button';
 import {
   FAIXAS_DE_OCUPACAO,
   caminhoDaSerie,
   diaCurto,
   diaIsoAtras,
+  diaPorExtenso,
+  escalaDaSerie,
   gmdMedioDoRebanho,
   gruposEPastos,
   inteiro,
   ocupacaoDosPastos,
+  partesDoValor,
   periodoDaVariacao,
   pesoPorCategoria,
   reaisCurto,
@@ -42,9 +47,10 @@ import {
 
 const STALE = 60_000;
 
-function Cartao({ titulo, legenda, children, testId }) {
+/** @param {{ titulo: string, legenda?: React.ReactNode, children: React.ReactNode, testId: string, largo?: 'dois'|'todo' }} p */
+function Cartao({ titulo, legenda, children, testId, largo = undefined }) {
   return (
-    <section className="mk-inicio__cartao" data-testid={testId} aria-label={titulo}>
+    <section className={`mk-inicio__cartao${largo ? ` mk-inicio__cartao--${largo}` : ''}`} data-testid={testId} aria-label={titulo}>
       <header className="mk-inicio__cab">
         <h2>{titulo}</h2>
         {legenda ? <span>{legenda}</span> : null}
@@ -58,8 +64,25 @@ function Vazio({ children }) {
   return <p className="mk-inicio__vazio">{children}</p>;
 }
 
-/** Barras horizontais: rótulo, trilho e valor (o valor em texto, nunca só a cor). */
 /**
+ * Um número da faixa do alto. Sem leitura (`aviso`), o traço e o motivo: nunca um zero que não foi lido.
+ * @param {{ rotulo: string, valor: React.ReactNode, unidade?: string, nota?: React.ReactNode, aviso?: string|null, testId: string }} p
+ */
+function Numero({ rotulo, valor, unidade = '', nota = null, aviso = null, testId }) {
+  return (
+    <div className="mk-inicio__kpi" data-testid={testId}>
+      <p className="mk-inicio__kpi-rot">{rotulo}</p>
+      <p className="mk-inicio__kpi-valor">
+        {aviso ? '–' : valor}
+        {!aviso && unidade ? <small>{unidade}</small> : null}
+      </p>
+      <p className="mk-inicio__nota">{aviso || nota}</p>
+    </div>
+  );
+}
+
+/**
+ * Barras horizontais: rótulo, trilho e valor (o valor em texto, nunca só a cor).
  * @param {{ linhas: { nome: string, valor: number }[], formatar: (n: number) => string, tom?: string, larguraValor?: string }} p
  */
 function Barras({ linhas, formatar, tom = 'verde', larguraValor = undefined }) {
@@ -80,43 +103,74 @@ function Barras({ linhas, formatar, tom = 'verde', larguraValor = undefined }) {
   );
 }
 
+/**
+ * A linha dos 30 dias, com a régua à esquerda e o número do dia ao passar o mouse ou tocar.
+ * @param {{ pontos: { data: string, total: number }[] }} p
+ */
 function LinhaDoRebanho({ pontos }) {
+  const [marcado, setMarcado] = React.useState(/** @type {number|null} */ (null));
   const largura = 320;
-  const altura = 64;
-  const desenho = caminhoDaSerie(pontos, { largura, altura });
-  if (!desenho) return null;
+  const altura = 100;
+  const escala = escalaDaSerie(pontos.map((p) => p.total));
+  const desenho = caminhoDaSerie(pontos, { largura, altura, escala });
+  if (!desenho || !escala) return null;
+  const naLargura = (/** @type {number} */ i) => (desenho.coords[i].x / largura) * 100;
   // D-PROD-567: o rótulo do meio fica no X do próprio ponto (o X é pela data), e o do fim só diz "hoje" se for hoje.
+  // D-PROD-568 (item 6): os rótulos ficam fora do SVG (que estica na largura do cartão), com a fonte do tema.
   const indiceMeio = Math.floor(pontos.length / 2);
-  const meio = pontos[indiceMeio];
-  // D-PROD-568 (item 6): os rótulos saem do SVG (que estica na largura do cartão) e ficam numa linha de texto abaixo,
-  // com a fonte do tema; o do meio vai na mesma posição horizontal do ponto, em porcentagem da largura.
-  const xMeio = desenho.coords[indiceMeio]?.x ?? largura / 2;
-  const posicaoMeio = Math.min(85, Math.max(15, (xMeio / largura) * 100));
-  // Amostra até 15 barras verticais suaves sob a linha dos 30 dias (visual limpo sem poluir)
-  const passoBarra = Math.max(1, Math.ceil(desenho.coords.length / 15));
-  const barras = desenho.coords.filter((_, idx) => idx % passoBarra === 0 || idx === desenho.coords.length - 1);
-  const larguraBarra = Math.min(12, Math.max(5, Math.floor((largura / Math.max(barras.length, 1)) * 0.52)));
+  const posicaoMeio = Math.min(85, Math.max(15, naLargura(indiceMeio)));
+  const nomeDoDia = (/** @type {{ data: string }} */ p) => rotuloDoUltimoPonto(p, diaIsoAtras(0));
+  const indice = marcado != null && marcado < pontos.length ? marcado : pontos.length - 1;
+  const apontar = (/** @type {React.PointerEvent<HTMLDivElement>} */ e) => {
+    const caixa = e.currentTarget.getBoundingClientRect();
+    if (!caixa.width) return;
+    const x = ((e.clientX - caixa.left) / caixa.width) * largura;
+    let perto = 0;
+    desenho.coords.forEach((c, i) => {
+      if (Math.abs(c.x - x) < Math.abs(desenho.coords[perto].x - x)) perto = i;
+    });
+    setMarcado(perto);
+  };
+  const xMarcado = naLargura(indice);
   return (
     <figure className="mk-inicio__serie-fig" data-testid="inicio-serie">
-      <svg
-        className="mk-inicio__serie"
-        viewBox={`0 0 ${largura} ${altura}`}
-        preserveAspectRatio="none"
-        role="img"
-        aria-label={`Cabeças nos últimos 30 dias: de ${inteiro(pontos[0].total)} para ${inteiro(pontos[pontos.length - 1].total)}`}>
-        <line x1="0" x2={largura} y1={altura} y2={altura} className="mk-inicio__eixo" vectorEffect="non-scaling-stroke" />
-        {barras.map((pt, idx) => {
-          const topo = Math.min(altura - 6, pt.y + 8);
-          const h = Math.max(6, altura - topo);
-          const x = Math.max(0, Math.min(largura - larguraBarra, pt.x - larguraBarra / 2));
-          return <rect key={idx} x={x} y={topo} width={larguraBarra} height={h} rx="3" className="mk-inicio__serie-barra" />;
-        })}
-        <path d={desenho.linha} className="mk-inicio__serie-linha" vectorEffect="non-scaling-stroke" />
-      </svg>
+      <div className="mk-inicio__regua" aria-hidden>
+        {escala.marcas.map((m) => (
+          <span key={m}>{inteiro(m)}</span>
+        ))}
+      </div>
+      <div
+        className="mk-inicio__serie-area"
+        onPointerMove={apontar}
+        onPointerDown={apontar}
+        onPointerLeave={() => setMarcado(null)}
+        onPointerCancel={() => setMarcado(null)}>
+        <svg
+          className="mk-inicio__serie"
+          viewBox={`0 0 ${largura} ${altura}`}
+          preserveAspectRatio="none"
+          role="img"
+          aria-label={`Cabeças nos últimos 30 dias: de ${inteiro(pontos[0].total)} para ${inteiro(pontos[pontos.length - 1].total)}`}>
+          {[0, altura / 2, altura].map((y) => (
+            <line key={y} x1="0" x2={largura} y1={y} y2={y} className="mk-inicio__eixo" vectorEffect="non-scaling-stroke" />
+          ))}
+          <path d={desenho.linha} className="mk-inicio__serie-linha" vectorEffect="non-scaling-stroke" />
+        </svg>
+        <i className="mk-inicio__ponto" style={{ left: `${xMarcado}%`, top: `${(desenho.coords[indice].y / altura) * 100}%` }} aria-hidden />
+        {marcado != null ? (
+          <div
+            className="mk-inicio__dica"
+            style={{ left: `${xMarcado}%`, transform: `translateX(${xMarcado < 25 ? '0' : xMarcado > 75 ? '-100%' : '-50%'})` }}
+            data-testid="inicio-serie-dica"
+            aria-hidden>
+            <b>{inteiro(pontos[indice].total)}</b> cabeças · {nomeDoDia(pontos[indice])}
+          </div>
+        ) : null}
+      </div>
       <figcaption className="mk-inicio__eixo-txt" aria-hidden>
         <span>{diaCurto(pontos[0].data)}</span>
-        <span className="mk-inicio__eixo-meio" style={{ left: `${posicaoMeio}%` }}>{diaCurto(meio.data)}</span>
-        <span>{rotuloDoUltimoPonto(pontos[pontos.length - 1], diaIsoAtras(0))}</span>
+        <span className="mk-inicio__eixo-meio" style={{ left: `${posicaoMeio}%` }}>{diaCurto(pontos[indiceMeio].data)}</span>
+        <span>{nomeDoDia(pontos[pontos.length - 1])}</span>
       </figcaption>
     </figure>
   );
@@ -153,10 +207,12 @@ export default function Inicio() {
   // nunca "0 cabeças" ou "Nenhum pasto" como se fosse dado real.
   const semLeitura = (q) => ligado && q.data === undefined && (q.isError || q.fetchStatus === 'paused');
   const SEM_LEITURA = 'Sem conexão: não foi possível ler agora.';
+  /** O que o número do alto diz quando não há o que mostrar. */
+  const avisoDe = (q) => (carregando(q) ? 'Carregando…' : semLeitura(q) ? 'Sem conexão' : null);
 
   // —— Rebanho ——
   const total = totalDeCabecas(itens);
-  const { grupos, pastos } = gruposEPastos(itens);
+  const { grupos } = gruposEPastos(itens);
   const pontos = Array.isArray(serie.data) ? serie.data : [];
   const variacao = pontos.length >= 2 ? pontos[pontos.length - 1].total - pontos[0].total : null;
   const categorias = rebanhoPorCategoria(itens);
@@ -168,6 +224,7 @@ export default function Inicio() {
   // Sem a leitura do estoque (sem permissão ou sem internet) o bloco some.
   const estoqueSemAcesso = ligado && estoque.isFetched && !estoque.data;
   const resumoEstoque = estoque.data ? resumoDoEstoque(estoque.data.relatorio, estoque.data.produtos, empresaId) : null;
+  const valorEstoque = resumoEstoque ? partesDoValor(resumoEstoque.total) : null;
 
   // —— Peso ——
   const pesos = pesoPorCategoria(itens);
@@ -179,19 +236,22 @@ export default function Inicio() {
 
   return (
     <div className="mk-inicio" data-testid="tela-inicio">
-      <div className="mk-inicio__grade">
-        <Cartao titulo="Rebanho" legenda="últimos 30 dias" testId="inicio-rebanho">
-          {carregando(posicoes) ? (
-            <Vazio>Carregando…</Vazio>
-          ) : semLeitura(posicoes) ? (
-            <Vazio>{SEM_LEITURA}</Vazio>
-          ) : (
-            <>
-              <p className="mk-inicio__heroi">
-                {inteiro(total)}
-                <small>cabeças</small>
-              </p>
-              <p className="mk-inicio__nota">
+      <div className="mk-inicio__pagina">
+        {/* no celular o nome da tela já está no topo do app */}
+        <div className="mk-inicio__titulo">
+          <h1>Início</h1>
+          <p>{diaPorExtenso()}</p>
+        </div>
+
+        <section className="mk-inicio__kpis" aria-label="Resumo" data-numeros={estoqueSemAcesso ? 3 : 4}>
+          <Numero
+            rotulo="Rebanho"
+            valor={inteiro(total)}
+            unidade={total === 1 ? 'cabeça' : 'cabeças'}
+            aviso={avisoDe(posicoes)}
+            testId="inicio-kpi-rebanho"
+            nota={
+              <>
                 {variacao ? (
                   <>
                     <em className={variacao > 0 ? 'is-sobe' : 'is-desce'}>
@@ -201,147 +261,184 @@ export default function Inicio() {
                     {`${periodoDaVariacao(pontos) ?? ' no mês'} · `}
                   </>
                 ) : null}
-                {grupos === 1 ? '1 lote' : `${inteiro(grupos)} lotes`} em {pastos === 1 ? '1 pasto' : `${inteiro(pastos)} pastos`}
-              </p>
+                {grupos === 1 ? '1 lote' : `${inteiro(grupos)} lotes`}
+              </>
+            }
+          />
+          <Numero
+            rotulo="Ganho médio"
+            valor={gmdMedio != null ? gmdMedio.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) : '–'}
+            unidade={gmdMedio != null ? 'kg/dia' : ''}
+            aviso={avisoDe(posicoes)}
+            testId="inicio-kpi-gmd"
+            nota={gmdMedio != null ? 'GMD de todo o rebanho' : 'Sem projeção de peso'}
+          />
+          {!estoqueSemAcesso ? (
+            <Numero
+              rotulo="Estoque"
+              valor={valorEstoque?.valor}
+              unidade={valorEstoque?.unidade}
+              aviso={resumoEstoque ? null : (avisoDe(estoque) ?? 'Carregando…')}
+              testId="inicio-kpi-estoque"
+              nota={
+                resumoEstoque?.produtosComSaldo === 1 ? '1 produto com saldo' : `${inteiro(resumoEstoque?.produtosComSaldo ?? 0)} produtos com saldo`
+              }
+            />
+          ) : null}
+          <Numero
+            rotulo="Tarefas de hoje"
+            valor={inteiro(hoje?.deHoje ?? 0)}
+            aviso={avisoDe(tarefas) ?? (hoje ? null : 'Não foi possível ler')}
+            testId="inicio-kpi-tarefas"
+            nota={
+              hoje?.atrasadas ? (
+                <em className="is-desce">{hoje.atrasadas === 1 ? '1 atrasada' : `${inteiro(hoje.atrasadas)} atrasadas`}</em>
+              ) : (
+                'Nenhuma atrasada'
+              )
+            }
+          />
+        </section>
+
+        <div className="mk-inicio__grade">
+          <Cartao titulo="Cabeças no rebanho" legenda="últimos 30 dias" testId="inicio-rebanho" largo="dois">
+            {pontos.length >= 2 ? (
               <LinhaDoRebanho pontos={pontos} />
-            </>
-          )}
-        </Cartao>
+            ) : (
+              <Vazio>{carregando(serie) ? 'Carregando…' : semLeitura(serie) ? SEM_LEITURA : 'Ainda não há leituras para o gráfico.'}</Vazio>
+            )}
+          </Cartao>
 
-        <Cartao titulo="Rebanho por categoria" legenda="cabeças" testId="inicio-categorias">
-          {categorias.length ? (
-            <Barras linhas={categorias.map((c) => ({ nome: c.nome, valor: c.cabecas }))} formatar={inteiro} />
-          ) : (
-            <Vazio>{carregando(posicoes) ? 'Carregando…' : semLeitura(posicoes) ? SEM_LEITURA : 'Nenhum animal no rebanho.'}</Vazio>
-          )}
-        </Cartao>
-
-        <Cartao
-          titulo="Ocupação dos pastos"
-          legenda={ocupacao ? (ocupacao.total === 1 ? '1 pasto' : `${inteiro(ocupacao.total)} pastos`) : null}
-          testId="inicio-pastos">
-          {ocupacao && ocupacao.total > 0 ? (
-            <>
-              <div
-                className="mk-inicio__seg"
-                role="img"
-                aria-label={FAIXAS_DE_OCUPACAO.map((f) => `${f.nome}: ${ocupacao.contagem[f.status]}`).join(', ')}>
-                {FAIXAS_DE_OCUPACAO.filter((f) => ocupacao.contagem[f.status] > 0).map((f) => (
-                  <i key={f.status} style={{ flexGrow: ocupacao.contagem[f.status], background: f.cor }} />
-                ))}
-              </div>
-              <ul className="mk-inicio__legenda">
-                {FAIXAS_DE_OCUPACAO.map((f) => (
-                  <li key={f.status}>
-                    <i style={{ background: f.cor }} aria-hidden />
-                    {f.nome} <b>{ocupacao.contagem[f.status]}</b>
+          <Cartao
+            titulo="Hoje"
+            legenda={hoje && hoje.atrasadas ? (hoje.atrasadas === 1 ? '1 atrasada' : `${inteiro(hoje.atrasadas)} atrasadas`) : null}
+            testId="inicio-hoje">
+            {hoje && hoje.lista.length ? (
+              <ul className="mk-inicio__lista mk-inicio__lista--topo mk-inicio__lista--hoje">
+                {hoje.lista.map((t) => (
+                  <li key={t.id}>
+                    <span className="mk-inicio__tarefa">{t.titulo}</span>
+                    <span className={t.atrasada ? 'is-perigo' : undefined}>{t.quando}</span>
                   </li>
                 ))}
               </ul>
-              {ocupacao.maisCarregados.length ? (
-                <ul className="mk-inicio__lista" aria-label="Pastos mais carregados">
-                  {ocupacao.maisCarregados.map((a) => (
-                    <li key={a.id}>
-                      <span>{a.nome}</span>
-                      <span className={Number(a.carga) > 1 ? 'is-perigo' : undefined}>
-                        {a.uaPorHa != null ? `${a.uaPorHa.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} UA/ha · ` : ''}
-                        {Math.round(Number(a.carga) * 100)}%
-                      </span>
+            ) : (
+              <Vazio>{carregando(tarefas) ? 'Carregando…' : semLeitura(tarefas) ? SEM_LEITURA : 'Nenhuma tarefa para hoje.'}</Vazio>
+            )}
+          </Cartao>
+
+          <Cartao titulo="Rebanho por categoria" legenda="cabeças" testId="inicio-categorias">
+            {categorias.length ? (
+              <Barras linhas={categorias.map((c) => ({ nome: c.nome, valor: c.cabecas }))} formatar={inteiro} />
+            ) : (
+              <Vazio>{carregando(posicoes) ? 'Carregando…' : semLeitura(posicoes) ? SEM_LEITURA : 'Nenhum animal no rebanho.'}</Vazio>
+            )}
+          </Cartao>
+
+          <Cartao
+            titulo="Ocupação dos pastos"
+            legenda={ocupacao ? (ocupacao.total === 1 ? '1 pasto' : `${inteiro(ocupacao.total)} pastos`) : null}
+            testId="inicio-pastos">
+            {ocupacao && ocupacao.total > 0 ? (
+              <>
+                <div
+                  className="mk-inicio__seg"
+                  role="img"
+                  aria-label={FAIXAS_DE_OCUPACAO.map((f) => `${f.nome}: ${ocupacao.contagem[f.status]}`).join(', ')}>
+                  {FAIXAS_DE_OCUPACAO.filter((f) => ocupacao.contagem[f.status] > 0).map((f) => (
+                    <i key={f.status} style={{ flexGrow: ocupacao.contagem[f.status], background: f.cor }} />
+                  ))}
+                </div>
+                <ul className="mk-inicio__legenda">
+                  {FAIXAS_DE_OCUPACAO.map((f) => (
+                    <li key={f.status}>
+                      <i style={{ background: f.cor }} aria-hidden />
+                      {f.nome} <b>{ocupacao.contagem[f.status]}</b>
                     </li>
                   ))}
                 </ul>
-              ) : null}
-            </>
-          ) : (
-            <Vazio>{carregando(areas) ? 'Carregando…' : semLeitura(areas) ? SEM_LEITURA : 'Nenhum pasto cadastrado.'}</Vazio>
-          )}
-        </Cartao>
-
-        {!estoqueSemAcesso ? (
-          <Cartao titulo="Estoque" legenda="valor por categoria" testId="inicio-estoque">
-            {resumoEstoque ? (
-              <>
-                <p className="mk-inicio__heroi mk-inicio__heroi--menor">{reaisCurto(resumoEstoque.total)}</p>
-                <p className="mk-inicio__nota">
-                  {resumoEstoque.produtosComSaldo === 1 ? '1 produto com saldo' : `${inteiro(resumoEstoque.produtosComSaldo)} produtos com saldo`}
-                </p>
-                {resumoEstoque.porValor.length ? (
-                  <Barras
-                    linhas={resumoEstoque.porValor.map((c) => ({ nome: c.nome, valor: c.valor }))}
-                    formatar={reaisCurto}
-                    tom="tinta"
-                    larguraValor="84px"
-                  />
-                ) : null}
-                {resumoEstoque.alertas.length ? (
-                  <ul className="mk-inicio__lista" aria-label="Produtos zerados ou abaixo do mínimo">
-                    {resumoEstoque.alertas.map((a) => (
-                      <li key={a.nome}>
+                {ocupacao.maisCarregados.length ? (
+                  <ul className="mk-inicio__lista" aria-label="Pastos mais carregados">
+                    {ocupacao.maisCarregados.map((a) => (
+                      <li key={a.id}>
                         <span>{a.nome}</span>
-                        <span className={a.situacao === 'zerado' ? 'is-perigo' : 'is-aviso'}>
-                          {a.situacao === 'zerado'
-                            ? 'zerado'
-                            : `abaixo do mínimo · ${a.saldo.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}${a.unidade ? ` ${a.unidade}` : ''}`}
+                        <span className={Number(a.carga) > 1 ? 'is-perigo' : undefined}>
+                          {a.uaPorHa != null ? `${a.uaPorHa.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} UA/ha · ` : ''}
+                          {Math.round(Number(a.carga) * 100)}%
                         </span>
                       </li>
                     ))}
                   </ul>
                 ) : null}
-                <Link className="mk-inicio__mais" to={createPageUrl('Estoque')}>Ver estoque</Link>
               </>
             ) : (
-              <Vazio>Carregando…</Vazio>
+              <Vazio>{carregando(areas) ? 'Carregando…' : semLeitura(areas) ? SEM_LEITURA : 'Nenhum pasto cadastrado.'}</Vazio>
             )}
           </Cartao>
-        ) : null}
 
-        {pesos.length ? (
-          <Cartao titulo="Peso projetado" legenda="hoje × objetivo" testId="inicio-peso">
-            <ul className="mk-inicio__pesos">
-              {pesos.map((p) => {
-                const escala = Math.max(p.pesoKg, p.objetivoKg || 0) * 1.1;
-                return (
-                  <li key={p.nome}>
-                    <span>
-                      {p.nome} <b>{inteiro(p.pesoKg)} kg</b>
-                    </span>
-                    <small>
-                      {p.objetivoKg ? `objetivo ${inteiro(p.objetivoKg)} kg${p.data ? ` · ${diaCurto(p.data)}` : ''}` : 'sem objetivo'}
-                    </small>
-                    <span className="mk-inicio__medidor" aria-hidden>
-                      <i style={{ width: `${(p.pesoKg / escala) * 100}%` }} />
-                      {p.objetivoKg ? <u style={{ left: `${(p.objetivoKg / escala) * 100}%` }} /> : null}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-            {gmdMedio != null ? (
-              <p className="mk-inicio__nota">GMD médio {gmdMedio.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} kg/dia</p>
-            ) : null}
-          </Cartao>
-        ) : null}
+          {!estoqueSemAcesso ? (
+            <Cartao titulo="Estoque" legenda="valor por categoria" testId="inicio-estoque">
+              {resumoEstoque ? (
+                <>
+                  {resumoEstoque.porValor.length ? (
+                    <Barras
+                      linhas={resumoEstoque.porValor.map((c) => ({ nome: c.nome, valor: c.valor }))}
+                      formatar={reaisCurto}
+                      tom="tinta"
+                      larguraValor="82px"
+                    />
+                  ) : (
+                    <Vazio>Nenhum produto com valor em estoque.</Vazio>
+                  )}
+                  {resumoEstoque.alertas.length ? (
+                    <ul className="mk-inicio__lista" aria-label="Produtos zerados ou abaixo do mínimo">
+                      {resumoEstoque.alertas.map((a) => (
+                        <li key={a.nome}>
+                          <span>{a.nome}</span>
+                          <span className={a.situacao === 'zerado' ? 'is-perigo' : 'is-aviso'}>
+                            {a.situacao === 'zerado'
+                              ? 'zerado'
+                              : `abaixo do mínimo · ${a.saldo.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}${a.unidade ? ` ${a.unidade}` : ''}`}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  <div className="mk-inicio__pe">
+                    <Button asChild variant="outline" size="sm">
+                      <Link to={createPageUrl('Estoque')}>Ver estoque</Link>
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <Vazio>Carregando…</Vazio>
+              )}
+            </Cartao>
+          ) : null}
 
-        <Cartao
-          titulo="Hoje"
-          legenda={hoje && hoje.atrasadas ? (hoje.atrasadas === 1 ? '1 atrasada' : `${inteiro(hoje.atrasadas)} atrasadas`) : null}
-          testId="inicio-hoje">
-          {hoje && hoje.lista.length ? (
-            <ul className="mk-inicio__lista mk-inicio__lista--topo mk-inicio__lista--hoje">
-              {hoje.lista.map((t, idx) => (
-                <li key={t.id}>
-                  <span className="mk-inicio__tarefa-esq">
-                    <i className={`mk-inicio__chk${idx === 0 && !t.atrasada ? ' is-destaque' : ''}`} aria-hidden />
-                    <span className="mk-inicio__tarefa-txt">{t.titulo}</span>
-                  </span>
-                  <span className={t.atrasada ? 'is-perigo' : undefined}>{t.quando}</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <Vazio>{carregando(tarefas) ? 'Carregando…' : semLeitura(tarefas) ? SEM_LEITURA : 'Nenhuma tarefa para hoje.'}</Vazio>
-          )}
-        </Cartao>
+          {pesos.length ? (
+            <Cartao titulo="Peso projetado" legenda="hoje × objetivo" testId="inicio-peso" largo="todo">
+              <ul className="mk-inicio__pesos">
+                {pesos.map((p) => {
+                  const escala = Math.max(p.pesoKg, p.objetivoKg || 0) * 1.1;
+                  return (
+                    <li key={p.nome}>
+                      <span className="mk-inicio__peso-nome">{p.nome}</span>
+                      <b>{inteiro(p.pesoKg)} kg</b>
+                      <span className="mk-inicio__medidor" aria-hidden>
+                        <i style={{ width: `${(p.pesoKg / escala) * 100}%` }} />
+                        {p.objetivoKg ? <u style={{ left: `${(p.objetivoKg / escala) * 100}%` }} /> : null}
+                      </span>
+                      <small>
+                        {p.objetivoKg ? `objetivo ${inteiro(p.objetivoKg)} kg${p.data ? ` · ${diaCurto(p.data)}` : ''}` : 'sem objetivo'}
+                      </small>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Cartao>
+          ) : null}
+        </div>
       </div>
     </div>
   );

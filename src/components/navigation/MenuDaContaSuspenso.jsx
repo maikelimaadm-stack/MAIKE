@@ -36,6 +36,8 @@ function Icone({ acao }) {
  * D-PROD-649 — o menu do avatar no computador e no tablet, desenhado a partir do MESMO descritor da folha do celular
  * (`montarMenuDaConta`). As peças e as classes são as de antes (D-PROD-564); só a origem dos itens mudou.
  *
+ * Abre do pé do menu lateral: a inicial e o nome de quem está na conta (recolhido, só a inicial), com o menu subindo.
+ *
  * @param {{
  *   grupos: import("@/lib/conta/menuDaConta").ItemDaConta[],
  *   aoEscolher: (id: string) => void,
@@ -107,11 +109,12 @@ export default function MenuDaContaSuspenso({ grupos, aoEscolher, inicial, titul
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button type="button" className="mk-avatar-conta" aria-label={t("settings.conta", "Conta")} title={tituloDoBotao} data-testid="menu-do-usuario">
-          <span aria-hidden="true">{inicial}</span>
+        <button type="button" className="mk-ml__conta" aria-label={`${t("settings.conta", "Conta")}: ${tituloDoBotao}`} title={tituloDoBotao} data-testid="menu-do-usuario">
+          <span className="mk-avatar-conta" aria-hidden="true">{inicial}</span>
+          <span className="mk-ml__conta-nome" aria-hidden="true">{tituloDoBotao}</span>
         </button>
       </DropdownMenuTrigger>
-      <Conteudo align="end" className="w-60" data-testid="menu-do-usuario-conteudo">
+      <Conteudo side="top" align="start" className="w-60" data-testid="menu-do-usuario-conteudo">
         {perfil ? (
           <>
             <Rotulo className="text-xs">

@@ -66,13 +66,38 @@ export const diaIsoAtras = (/** @type {number} */ dias, agora = new Date()) => {
 export const datasDaSerie = (agora = new Date()) => [30, 25, 20, 15, 10, 5, 0].map((d) => diaIsoAtras(d, agora));
 
 /**
+ * A régua do gráfico do rebanho: três marcas em números redondos (1.200 · 1.230 · 1.260) que cobrem todas as
+ * leituras. O passo é 1, 2, 3 ou 5 vezes uma potência de 10, e nunca menor que 1% do rebanho, para uma cabeça a mais
+ * não parecer um salto. Sem variação, a linha fica perto do meio.
+ * @param {number[]} valores
+ * @returns {{ min: number, max: number, marcas: number[] } | null} marcas de cima para baixo
+ */
+export const escalaDaSerie = (valores) => {
+  const validos = (Array.isArray(valores) ? valores : []).filter((v) => Number.isFinite(v));
+  if (!validos.length) return null;
+  const menor = Math.min(...validos);
+  const maior = Math.max(...validos);
+  const passoMinimo = Math.max(1, maior * 0.01, (maior - menor) / 2);
+  for (let potencia = 1; ; potencia *= 10) {
+    for (const fator of [1, 2, 3, 5]) {
+      const passo = fator * potencia;
+      if (passo < passoMinimo) continue;
+      let base = Math.floor(menor / passo) * passo;
+      if (maior === menor) base = Math.max(0, base - passo);
+      if (base + passo * 2 >= maior) return { min: base, max: base + passo * 2, marcas: [base + passo * 2, base + passo, base] };
+    }
+  }
+};
+
+/**
  * A linha do rebanho: os pontos (data, total) viram coordenadas do desenho.
  * D-PROD-567 (item 5): o X é pela DATA (`diasEntre`), não pela posição na lista: uma leitura que falhou deixa o
  * espaço dela, em vez de juntar os vizinhos e esticar o tempo. Sem datas válidas, volta ao espaço igual.
  * @param {{ data: string, total: number }[]} pontos
- * @param {{ largura: number, altura: number }} caixa
+ * @param {{ largura: number, altura: number, escala?: { min: number, max: number } | null }} caixa com `escala`, a linha
+ *   usa a régua (`escalaDaSerie`); sem ela, ocupa a altura toda com 15% de folga.
  */
-export const caminhoDaSerie = (pontos, { largura, altura }) => {
+export const caminhoDaSerie = (pontos, { largura, altura, escala = null }) => {
   const validos = (Array.isArray(pontos) ? pontos : []).filter((p) => Number.isFinite(p?.total));
   if (validos.length < 2) return null;
   const vao = diasEntre(validos[0].data, validos[validos.length - 1].data);
@@ -85,15 +110,15 @@ export const caminhoDaSerie = (pontos, { largura, altura }) => {
     max += 1;
   }
   const folga = (max - min) * 0.15;
-  min -= folga;
-  max += folga;
+  min = escala ? escala.min : min - folga;
+  max = escala ? escala.max : max + folga;
   const passo = largura / (validos.length - 1);
   const coords = validos.map((p, i) => ({
     x: Number((pelaData ? (/** @type {number} */ (diasEntre(validos[0].data, p.data)) / /** @type {number} */ (vao)) * largura : i * passo).toFixed(1)),
     y: Number((altura - ((p.total - min) / (max - min)) * altura).toFixed(1)),
   }));
   const linha = coords.map((c, i) => `${i ? 'L' : 'M'}${c.x} ${c.y}`).join(' ');
-  return { linha, area: `${linha} L${largura} ${altura} L0 ${altura} Z`, ultimo: coords[coords.length - 1], coords };
+  return { linha, ultimo: coords[coords.length - 1], coords };
 };
 
 /**
@@ -316,6 +341,16 @@ export const reaisCurto = (/** @type {number} */ v) => {
   if (Math.abs(v) >= 1e3) return `R$ ${(v / 1e3).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mil`;
   return `R$ ${Math.round(v).toLocaleString('pt-BR')}`;
 };
+
+/** "R$ 86,4 mil" → { valor: "R$ 86,4", unidade: "mil" }: no número grande do resumo, a unidade vai pequena ao lado. */
+export const partesDoValor = (/** @type {number} */ v) => {
+  const m = /^(.*\d) (mil|mi)$/.exec(reaisCurto(v));
+  return m ? { valor: m[1], unidade: m[2] } : { valor: reaisCurto(v), unidade: '' };
+};
+
+/** "segunda-feira, 21 de dezembro" */
+export const diaPorExtenso = (agora = new Date()) =>
+  agora.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 /** "2026-02-12" → "12 de fev" */
