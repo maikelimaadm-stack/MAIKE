@@ -90,3 +90,28 @@ test('sem internet', async ({ page }, info) => {
   await expect(page.getByTestId('assistente-anexo')).toHaveAttribute('data-situacao', 'guardado');
   await foto(page, info, '11-sem-internet');
 });
+
+test('desligado, como vai ficar no site', async ({ page }, info) => {
+  await preparar(page);
+  await page.route('**/api/native/conta/whatsapp', (r) => r.fulfill({ json: { ligado: false, simulado: false, numero_do_canal: null, vinculos: [] } }));
+  await page.route('**/api/native/assistente/documentos/estado', (r) => r.fulfill({ json: { disponivel: false, max_arquivos: 8, max_bytes: 3145728 } }));
+  await abrirDesligado(page);
+  await foto(page, info, '12-desligado-minha-conta');
+  const guia = page.getByRole('tab', { name: /WhatsApp/ });
+  if (await guia.count()) await guia.click();
+  else if (await page.getByTestId('linha-whatsapp').count()) await page.getByTestId('linha-whatsapp').click();
+  await expect(page.getByTestId('whatsapp-indisponivel')).toBeVisible();
+  await expect(page.getByTestId('whatsapp-pedir-codigo')).toHaveCount(0);
+  await foto(page, info, '13-desligado-whatsapp');
+  await page.goto('/minhaconta');
+  await esperarTela(page, page.getByTestId('funcao-na-conta'));
+  await page.getByTestId('assistente-botao').click();
+  await expect(page.getByTestId('assistente-campo')).toBeVisible();
+  await expect(page.getByTestId('assistente-anexar')).toHaveCount(0);
+  await foto(page, info, '14-desligado-conversa');
+});
+const abrirDesligado = async (page) => {
+  await page.goto('/minhaconta');
+  await esperarTela(page, page.getByTestId('funcao-na-conta'));
+  await expect(page.getByRole('tab', { name: /WhatsApp/ }).or(page.getByTestId('linha-whatsapp')).or(page.getByTestId('whatsapp-indisponivel')).first()).toBeVisible();
+};
