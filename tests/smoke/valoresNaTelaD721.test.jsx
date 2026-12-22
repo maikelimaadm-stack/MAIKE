@@ -207,6 +207,8 @@ describe('D-PROD-721 — o que a imagem do navegador mostrou', () => {
     const s = css('base1-design-ajustes.css');
     expect(s).toMatch(/@media \(min-width: 768px\) \{\s*\.cadastro-b1 \{ --b1-colunas: 2; \}/);
     expect(s).toMatch(/@media \(min-width: 1024px\) \{\s*\.cadastro-b1 \{ --b1-colunas: 4; \}/);
+    // Exceção sem peso: com peso, a regra de uma coluna passa por cima dos cartões de linha inteira.
+    expect(s).not.toMatch(/:not\(\.b1-campo-largo\)/);
     expect(s).not.toContain('grid-template-columns: repeat(4, minmax(0, 1fr)) !important');
   });
   it('tabela de produtos: só cores do tema, para aparecer no escuro', () => {

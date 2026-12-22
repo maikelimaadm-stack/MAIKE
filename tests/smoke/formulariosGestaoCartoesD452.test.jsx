@@ -47,7 +47,7 @@ describe("C1 — as telas que dependem de outro cadastro usam os cartões", () =
     expect(titulos("src/components/patrimonio/FormularioAbastecimento.jsx")).toEqual(["Máquina e Produto", "Abastecimento"]);
     expect(titulos("src/components/estoque/TelaNovoMovimentoEstoque.jsx")).toEqual(["Entrada", "Produtos", "Despesas", "Totais", "Saída", "Produtos", "Transferência", "Produtos", "Edição"]);
     expect(titulos("src/components/estoque/CamposAjusteEstoque.jsx")).toEqual(["Ajuste de inventário", "Contagem"]);
-    expect(titulos("src/components/financeiroGestao/FormularioLancamento.jsx")).toEqual(["Parceiro e documento", "Forma e histórico", "Mercadoria"]);
+    expect(titulos("src/components/financeiroGestao/FormularioLancamento.jsx")).toEqual(["Parceiro e documento", "Forma e histórico", "Mercadoria", "Despesas"]);
   });
 });
 
