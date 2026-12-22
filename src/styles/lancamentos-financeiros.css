@@ -428,6 +428,11 @@
   color: var(--ds-texto-2);
 }
 
+/* a seta e o texto da direção na mesma linha do resto */
+.lf-registro__tipo .lf-direcao {
+  vertical-align: bottom;
+}
+
 /* itens e parcelas */
 .lf-tabela {
   overflow: hidden;
