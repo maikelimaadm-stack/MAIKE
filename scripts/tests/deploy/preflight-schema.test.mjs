@@ -201,7 +201,7 @@ const COLUNAS_OK = [
   { table_name: 'MensagemCanal', column_name: 'conteudo' },
   { table_name: 'EnvioCanal', column_name: 'situacao' },
   { table_name: 'PropostaCanal', column_name: 'corpo' },
-  // D-PROD-746: os campos a mais nos cadastros.
+  // D-PROD-748: os campos a mais nos cadastros.
   { table_name: 'BemPatrimonial', column_name: 'extras' },
   { table_name: 'Fornecedor', column_name: 'extras' },
   { table_name: 'LocalEstoque', column_name: 'extras' },

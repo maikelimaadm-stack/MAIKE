@@ -16976,11 +16976,11 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Desligar:** esvaziar a chave na Vercel e publicar de novo. Nada é apagado.
 - **Testes:** `makStudioDefinicoes` (administrador fora da lista não vê o módulo no catálogo) e `assistenteConhecimentoProduto`.
 
-## D-PROD-746 — Campos criados no MAK Studio nos cadastros que já existem: o servidor
+## D-PROD-748 — Campos criados no MAK Studio nos cadastros que já existem: o servidor
 
 **Data:** 2026-12-22 · **Tipo:** configuração (servidor, código compartilhado e banco), sem tela, com migração EXPAND `20270203100000_campos_extras_nos_cadastros` · **Base:** D-PROD-740, D-PROD-741, D-PROD-745, D-PROD-730 · **Substitui:** D-PROD-30, só no ponto abaixo
 
-- **Contexto:** pedido de Maike em 22/12, "também vou poder incluir novos campos em módulos existente ?", depois "Pode começar as duas". Relatório: [`MAIKE-CAMPOS-EXTRAS-D746-REPORT.md`](./MAIKE-CAMPOS-EXTRAS-D746-REPORT.md).
+- **Contexto:** pedido de Maike em 22/12, "também vou poder incluir novos campos em módulos existente ?", depois "Pode começar as duas". Relatório: [`MAIKE-CAMPOS-EXTRAS-D748-REPORT.md`](./MAIKE-CAMPOS-EXTRAS-D748-REPORT.md).
 - **O que muda na D-PROD-30:** ela tirou do produto todo campo criado pela pessoa. Isso deixa de valer para campo criado e publicado no MAK Studio. O resto dela fica: nada de `Layout*`, e `campos_personalizados` dos lotes segue só guardado, sem uso.
 - **Decisão, definição:** um tipo novo no ciclo comum (rascunho, versões, publicação), `extensao`: "campos a mais em Produtos". Uma por cadastro e organização, garantida pelo id, que sai do nome do cadastro. Vale em Produtos, Máquinas, Parceiros, Setores e Depósitos. Só acrescenta: não muda, não esconde e não torna obrigatório campo do sistema. Até 40 campos; sem foto, posição, itens, numeração, confirmação nem efeito em outro módulo.
 - **Decisão, valor:** uma coluna `extras` (JSON, vazia) na tabela do próprio cadastro, com a chave pelo id do campo. A gravação entra na mesma transação do cadastro: a versão, a data, a trilha e a lixeira são as dele. O servidor junta campo a campo, com a linha travada.

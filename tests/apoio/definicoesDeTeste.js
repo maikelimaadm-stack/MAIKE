@@ -38,7 +38,7 @@ export const checklist = () => ({
   ],
 });
 
-/** Campos a mais em Produtos (D-PROD-746). */
+/** Campos a mais em Produtos (D-PROD-748). */
 export const camposDoProduto = () => ({
   formato: 1, tipo: 'extensao', alvo: 'produto', nome: 'Campos de Produtos', grupos_acesso: [{ id: 'g_custo', nome: 'Custos' }],
   campos: [

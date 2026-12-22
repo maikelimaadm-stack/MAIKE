@@ -567,7 +567,7 @@ model Setor {
   // D-PROD-200 — snapshot do setor da área na atividade.
   // D-PROD-249 — snapshot do setor de cada área da atividade.
 
-  /// D-PROD-746: os campos a mais criados no MAK Studio, pela chave do campo. Só `porta/camposExtras.js` lê e grava.
+  /// D-PROD-748: os campos a mais criados no MAK Studio, pela chave do campo. Só `porta/camposExtras.js` lê e grava.
   extras Json?
 
   @@unique([cliente_id, numero_setor])
@@ -2036,7 +2036,7 @@ model LocalEstoque {
   diariosMaquinaProduto DiarioMaquinaProduto[] @relation("DiarioMaquinaProdutoLocal")
   manutencoesBemItem    ManutencaoBemItem[]    @relation("ManutencaoBemItemLocal")
 
-  /// D-PROD-746: os campos a mais criados no MAK Studio, pela chave do campo. Só `porta/camposExtras.js` lê e grava.
+  /// D-PROD-748: os campos a mais criados no MAK Studio, pela chave do campo. Só `porta/camposExtras.js` lê e grava.
   extras Json?
 
   @@unique([cliente_id, numero_local])
@@ -2141,7 +2141,7 @@ model Produto {
   diariosMaquinaProduto DiarioMaquinaProduto[] @relation("DiarioMaquinaProduto")
   manutencoesBemItem    ManutencaoBemItem[]    @relation("ManutencaoBemItem")
 
-  /// D-PROD-746: os campos a mais criados no MAK Studio, pela chave do campo. Só `porta/camposExtras.js` lê e grava.
+  /// D-PROD-748: os campos a mais criados no MAK Studio, pela chave do campo. Só `porta/camposExtras.js` lê e grava.
   extras Json?
 
   @@unique([cliente_id, numero_produto])
@@ -2497,7 +2497,7 @@ model Fornecedor {
   manutencoesBemOficina       ManutencaoBem[]               @relation("ManutencaoBemOficina")
   abastecimentosResponsavel   AbastecimentoBem[]            @relation("AbastecimentoBemResponsavel") // D-PROD-760
 
-  /// D-PROD-746: os campos a mais criados no MAK Studio, pela chave do campo. Só `porta/camposExtras.js` lê e grava.
+  /// D-PROD-748: os campos a mais criados no MAK Studio, pela chave do campo. Só `porta/camposExtras.js` lê e grava.
   extras Json?
 
   @@unique([cliente_id, id])
@@ -4242,7 +4242,7 @@ model BemPatrimonial {
   manutencoes               ManutencaoBem[]      @relation("ManutencaoBem")
   planosManutencao          PlanoManutencaoBem[] @relation("PlanoManutencaoBem")
 
-  /// D-PROD-746: os campos a mais criados no MAK Studio, pela chave do campo. Só `porta/camposExtras.js` lê e grava.
+  /// D-PROD-748: os campos a mais criados no MAK Studio, pela chave do campo. Só `porta/camposExtras.js` lê e grava.
   extras Json?
 
   @@unique([cliente_id, id])

@@ -1,5 +1,5 @@
 /**
- * MAK Studio — os campos a mais de um cadastro do sistema (D-PROD-746), do lado do serviço: qual extensão vale para a
+ * MAK Studio — os campos a mais de um cadastro do sistema (D-PROD-748), do lado do serviço: qual extensão vale para a
  * pessoa, o que ela pode ler e o que se grava. Quem lê e grava a linha do cadastro é o sistema, na transação dele.
  *
  * O pedido traz só os campos que a pessoa mexeu e a versão da extensão em que o formulário foi montado. Feito numa versão

@@ -274,7 +274,7 @@ describe('D-PROD-259 — migration CONTRACT dos motivos das Entradas (PostgreSQL
     // D-PROD-732 e D-PROD-733: a EXPAND dos relatórios e do importador, também posterior: agora 60.
     // D-PROD-741: os registros do MAK Studio, também posterior: agora 61.
     // D-PROD-755 e D-PROD-756: os documentos e os canais do MAK IA, também posterior: agora 62.
-    // D-PROD-746: os campos a mais nos cadastros, também posterior: agora 63.
+    // D-PROD-748: os campos a mais nos cadastros, também posterior: agora 63.
     assert.equal(PARTIDA.length, PASTAS.length - 63);
     assert.equal(PARTIDA.length, 69);
     assert.equal(h.concluidas, PARTIDA.length);

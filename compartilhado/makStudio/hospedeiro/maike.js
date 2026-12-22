@@ -13,7 +13,7 @@
  *    uma escolha explícita de quem administra, e então só o nome aparece);
  *  - `dados`: o que se pode copiar do cadastro escolhido para outro campo do registro;
  *  - `listas`: listas que dependem do cadastro escolhido (ex.: os combustíveis que a máquina aceita).
- *  - `extensivel`: aceita campos a mais, criados no Studio (D-PROD-746); o valor fica na coluna `extras` do cadastro.
+ *  - `extensivel`: aceita campos a mais, criados no Studio (D-PROD-748); o valor fica na coluna `extras` do cadastro.
  * @type {Readonly<Record<string, import('../catalogo.js').AlvoNativo>>}
  */
 const ALVOS = Object.freeze({

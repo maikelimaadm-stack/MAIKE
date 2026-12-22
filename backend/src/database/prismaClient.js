@@ -20,7 +20,7 @@ import { PrismaClient } from '@prisma/client';
 import { env } from '../config/env.js';
 
 /**
- * D-PROD-746: os campos a mais dos cadastros podem ser restritos a algumas pessoas. A coluna não sai em consulta nenhuma
+ * D-PROD-748: os campos a mais dos cadastros podem ser restritos a algumas pessoas. A coluna não sai em consulta nenhuma
  * que não a peça pelo nome, e só `plataforma/porta/camposExtras.js` pede: estoque, financeiro e listas nem a veem.
  */
 const SEM_OS_EXTRAS = Object.freeze({

@@ -815,7 +815,7 @@ const NOME_ACC = '20270125100000_automacoes_com_condicao';
 const NOME_STR = '20270201100000_studio_registros';
 /** D-PROD-755 e D-PROD-756 (documentos e canais do MAK IA): EXPAND — seis tabelas novas, vazias. */
 const NOME_DCN = '20270202100000_mak_documentos_e_canais';
-/** D-PROD-746 (campos a mais nos cadastros): EXPAND, a de nome mais recente — uma coluna anulável em cinco tabelas. */
+/** D-PROD-748 (campos a mais nos cadastros): EXPAND, a de nome mais recente — uma coluna anulável em cinco tabelas. */
 const NOME_CEX = '20270203100000_campos_extras_nos_cadastros';
 /** D-PROD-732 e D-PROD-733 (relatórios e importador): EXPAND de nome posterior às automações — quatro tabelas novas, vazias. */
 const NOME_REL = '20270130100000_relatorios_e_importador';
@@ -993,7 +993,7 @@ test('B1: as migrations do manifesto passam (pinadas + estrutura): só tabelas n
   assert.deepEqual(c.contract, [CONTRACT_C, CONTRACT_T, CONTRACT_D, CONTRACT_K, CONTRACT_G, CONTRACT_P, CONTRACT_V, CONTRACT_PP, CONTRACT_TT, CONTRACT_BC, CONTRACT_AB, CONTRACT_AC, CONTRACT_FA, CONTRACT_ARA, CONTRACT_EEM, CONTRACT_DT, CONTRACT_LOTE, CONTRACT_UNID, CONTRACT_EUC, CONTRACT_RA, CONTRACT_CAD, CONTRACT_CAB, CONTRACT_REN, CONTRACT_LCA, CONTRACT_AVU, CONTRACT_CCO, CONTRACT_ASA, CONTRACT_ELR, CONTRACT_MQS, CONTRACT_CMQ, CONTRACT_IVO, CONTRACT_ABU, CONTRACT_ACC]);
   // Todas as pastas de migration desde o manifesto da PR #174 estão nele; as 27 anteriores ficam fora por construção.
   const pastas = readdirSync('backend/prisma/migrations', { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
-  assert.equal(pastas.length, 132, 'D-PROD-746: + os campos a mais nos cadastros; D-PROD-755 e D-PROD-756: + os documentos e os canais do MAK IA; D-PROD-741: + os registros do MAK Studio; D-PROD-732 e D-PROD-733: + os relatórios e o importador; D-PROD-731/D-PROD-740: + as automações com condição e as definições; D-PROD-760: + o abastecimento único; D-PROD-730: + a lixeira; D-PROD-703: + a rastreabilidade e os índices');
+  assert.equal(pastas.length, 132, 'D-PROD-748: + os campos a mais nos cadastros; D-PROD-755 e D-PROD-756: + os documentos e os canais do MAK IA; D-PROD-741: + os registros do MAK Studio; D-PROD-732 e D-PROD-733: + os relatórios e o importador; D-PROD-731/D-PROD-740: + as automações com condição e as definições; D-PROD-760: + o abastecimento único; D-PROD-730: + a lixeira; D-PROD-703: + a rastreabilidade e os índices');
   assert.deepEqual(pastas.filter((n) => n >= NOMES[0]).sort(), [...NOMES].sort());
 });
 
@@ -9861,7 +9861,7 @@ test('B97c (D-PROD-755/D-PROD-756): ordem de produção — alvo com as 130 conc
   assert.deepEqual(conferirHistoricoRemoto({ locais, linhas: [...linhas, linhaD(MIGRATIONS_APROVADAS[NOME_DCN])] }), { ok: true, codigo: null, pendentes: [], falhas: [] });
 });
 
-test('B98a (D-PROD-746): os campos a mais dos cadastros classificados SOZINHOS, como na release: ok, EXPAND puro, nenhuma tabela nova, exatamente a coluna "extras" nas 5 tabelas, nenhum CONTRACT; checksum pinado; a última do manifesto', () => {
+test('B98a (D-PROD-748): os campos a mais dos cadastros classificados SOZINHOS, como na release: ok, EXPAND puro, nenhuma tabela nova, exatamente a coluna "extras" nas 5 tabelas, nenhum CONTRACT; checksum pinado; a última do manifesto', () => {
   const m = ler(NOME_CEX);
   const c = classificarMigrations([m]);
   assert.deepEqual(c.violacoes, []);
@@ -9877,7 +9877,7 @@ test('B98a (D-PROD-746): os campos a mais dos cadastros classificados SOZINHOS, 
   assert.equal(Object.prototype.hasOwnProperty.call(MIGRATIONS_CONTRACT_APROVADAS, NOME_CEX), false, 'EXPAND: sem entrada CONTRACT');
 });
 
-test('B98b (D-PROD-746): o mesmo arquivo com coluna obrigatória, DML ou DROP é recusado; byte diferente do pinado diverge', () => {
+test('B98b (D-PROD-748): o mesmo arquivo com coluna obrigatória, DML ou DROP é recusado; byte diferente do pinado diverge', () => {
   const { sql } = ler(NOME_CEX);
   const comManifesto = (x) => classificarMigrations([{ nome: NOME_CEX, sql: x }], { manifesto: { [NOME_CEX]: sha256(x) } });
   assert.equal(comManifesto(sql).ok, true, 'o original passa com o manifesto sintético');
@@ -9887,7 +9887,7 @@ test('B98b (D-PROD-746): o mesmo arquivo com coluna obrigatória, DML ou DROP é
   assert.deepEqual(codigos(classificarMigrations([{ nome: NOME_CEX, sql: `${sql} ` }])), ['MIGRATION_CHECKSUM_DIVERGENTE']);
 });
 
-test('B98c (D-PROD-746): ordem de produção — alvo com as 130 concluídas (por último os registros do MAK Studio): pendem as duas, os documentos e canais primeiro; com 131, só a dos campos a mais; nenhuma CONTRACT; falha ou checksum errado barram', () => {
+test('B98c (D-PROD-748): ordem de produção — alvo com as 130 concluídas (por último os registros do MAK Studio): pendem as duas, os documentos e canais primeiro; com 131, só a dos campos a mais; nenhuma CONTRACT; falha ou checksum errado barram', () => {
   const raiz = 'backend/prisma/migrations';
   const locais = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory())
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));

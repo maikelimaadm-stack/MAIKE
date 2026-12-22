@@ -1,5 +1,5 @@
 /**
- * MAK Studio — a extensão: campos a mais num cadastro que o sistema já tem (D-PROD-746).
+ * MAK Studio — a extensão: campos a mais num cadastro que o sistema já tem (D-PROD-748).
  *
  * Só acrescenta: não muda, não esconde e não torna obrigatório nenhum campo do sistema. Os campos, as contas, as condições
  * e os grupos de acesso são os mesmos dos módulos criados; por isso quase tudo aqui é o módulo, com uma lista menor de

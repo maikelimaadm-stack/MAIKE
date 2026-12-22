@@ -189,7 +189,7 @@ describe('D-PROD-187 — migration CONTRACT CategoriaManejo → CADCATEGORIA sem
     // D-PROD-732 e D-PROD-733: a EXPAND dos relatórios e do importador, também posterior: agora 73.
     // D-PROD-741: a EXPAND dos registros do MAK Studio, também posterior: agora 74.
     // D-PROD-755 e D-PROD-756: a EXPAND dos documentos e dos canais do MAK IA, também posterior: agora 75.
-    // D-PROD-746: a EXPAND dos campos a mais nos cadastros, também posterior: agora 76.
+    // D-PROD-748: a EXPAND dos campos a mais nos cadastros, também posterior: agora 76.
     assert.equal(CONCLUIDAS_ANTES, CONCLUIDAS_DEPOIS - 76, 'todas as pastas menos esta CONTRACT, a D-PROD-195, a D-PROD-198, a D-PROD-203, a D-PROD-205, a D-PROD-206, a D-PROD-210, a D-PROD-215, a D-PROD-216, a D-PROD-219, a D-PROD-223, a D-PROD-249, a D-PROD-257, a D-PROD-259, a D-PROD-264, a D-PROD-265, a D-PROD-272, a D-PROD-274, a D-PROD-276, a D-PROD-282 e a D-PROD-282');
     assert.equal(partida.tabelas, TABELAS_PUBLIC);
     assert.equal(TABELAS_PUBLIC, 90, 'as 82 da main com a CADCURVAGANHO (D-PROD-189) + ApontamentoAtividade (D-PROD-190) + os 2 de itens do apontamento (D-PROD-193) − essas 3 + as 2 da atividade (D-PROD-200, na partida) + as 3 das linhas de produto e de máquina (D-PROD-202, na partida) + as 4 da mão de obra e do serviço (D-PROD-207, na partida); a curva mensal (D-PROD-194) e os padrões do TipoAtividade (D-PROD-197) não mudam a contagem; − a Funcionario (D-PROD-208, na partida, por último)');

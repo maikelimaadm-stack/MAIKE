@@ -162,7 +162,7 @@ describe('D-PROD-162 — migration CONTRACT do Patrimônio simplificado (Postgre
     // D-PROD-732 e D-PROD-733: a EXPAND dos relatórios e do importador, também posterior: agora 79.
     // D-PROD-741: a EXPAND dos registros do MAK Studio, também posterior: agora 80.
     // D-PROD-755 e D-PROD-756: a EXPAND dos documentos e dos canais do MAK IA, também posterior: agora 81.
-    // D-PROD-746: a EXPAND dos campos a mais nos cadastros, também posterior: agora 82.
+    // D-PROD-748: a EXPAND dos campos a mais nos cadastros, também posterior: agora 82.
     assert.equal(MIGRATIONS_PARTIDA, TOTAL_MIGRATIONS - 82, 'todas as pastas menos esta CONTRACT, a D-PROD-190, a D-PROD-193, a D-PROD-200, a D-PROD-202, a D-PROD-203, a D-PROD-205, a D-PROD-206, a D-PROD-207, a D-PROD-208, a D-PROD-209, a D-PROD-210, a D-PROD-211, a D-PROD-215, a D-PROD-216, a D-PROD-217, a D-PROD-219, a D-PROD-223, a D-PROD-249, a D-PROD-257, a D-PROD-259, a D-PROD-264, a D-PROD-265, a D-PROD-272, a D-PROD-274, a D-PROD-276, a D-PROD-279 e a D-PROD-283');
     assert.equal(h.contract_concluida + h.contract_aberta, 0);
     assert.equal(partida.tabelas, 88);
