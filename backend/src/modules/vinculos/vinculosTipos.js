@@ -43,7 +43,8 @@ const comMovimento = (coluna) => ITENS_COM_MOVIMENTO.map((t) => `${t}.${coluna}`
 
 /**
  * O abastecimento que cita o cadastro. A versão anterior de um corrigido (D-PROD-760) só conta quando o registro de agora
- * já não cita o mesmo cadastro: ela guarda a saída antiga e ainda prende, mas o mesmo abastecimento não aparece duas vezes.
+ * já não cita o mesmo cadastro, e só no cadastro que se inativa (nos outros ela já não prende, D-PROD-772): o mesmo
+ * abastecimento não aparece duas vezes.
  * @param {string} coluna @param {string} id @param {Record<string, any>} [mais]
  */
 const abastecimentoCom = (coluna, id, mais = {}) => ({ [coluna]: id, ...mais, NOT: { versaoDe: { is: { [coluna]: id } } } });
@@ -52,7 +53,7 @@ const abastecimentosQueUsam = (coluna) => ({ chave: 'abastecimentos', doc: 'Abas
 
 /** Entrada em rascunho, contagem sem diferença: documento que cita o cadastro sem ter mexido no estoque. @param {'produto_id'|'local_estoque_id'} coluna @returns {Fonte[]} */
 const documentosSemMovimento = (coluna) => [
-  { chave: 'entradas_estoque', doc: 'EntradaEstoque', onde: (r) => itens({ [coluna]: r.id, movimentacao_estoque_id: null }) },
+  { chave: 'entradas_estoque', doc: 'EntradaEstoque', onde: (r) => itens({ [coluna]: r.id, movimentacao_estoque_id: null, revisao_fim: null }) },
   { chave: 'ajustes_estoque', doc: 'AjusteEstoque', onde: (r) => itens({ [coluna]: r.id, movimentacao_estoque_id: null }) },
   { chave: 'abastecimentos', doc: 'AbastecimentoBem', onde: (r) => abastecimentoCom(coluna, r.id, { movimentacao_estoque_id: null }) },
 ];
@@ -79,7 +80,7 @@ export const TIPOS_COM_VINCULOS = /** @type {Readonly<Record<string, TipoComVinc
     { chave: 'movimentacoes_estoque', doc: 'MovimentacaoEstoque', onde: (r) => ({ produto_id: r.id }), fks: comMovimento('produto_id') },
     { chave: 'lotes_estoque', doc: 'EstoqueLoteNota', onde: (r) => ({ produto_id: r.id }) },
     { chave: 'lancamentos_financeiros', doc: 'OperacaoFinanceira', onde: (r) => itens({ produto_id: r.id }), fks: ['OperacaoFinanceiraItem.produto_id'] },
-    { chave: 'tanques', rotulo: 'Bens com este produto no tanque', doc: 'BemPatrimonial', onde: (r) => ({ tanques: { some: { produtos: { some: { produto_id: r.id } } } } }), fks: ['TanqueBemProduto.produto_id'] },
+    { chave: 'tanques', rotulo: 'Bens com este produto no tanque', doc: 'BemPatrimonial', onde: (r) => ({ tanques: { some: { produtos: { some: { produto_id: r.id, ativo: true } } } } }), fks: ['TanqueBemProduto.produto_id'] },
     { chave: 'planejamentos', doc: 'ProcessoArea', onde: (r) => ({ etapas: { some: { produtos: { some: { produto_id: r.id } } } } }), fks: ['ProcessoAreaEtapaProduto.produto_id'] },
     { chave: 'formulacoes', doc: 'Formulacao', onde: (r) => ({ OR: [{ produto_id: r.id }, { ingredientes: { some: { produto_id: r.id } } }] }), fks: ['CADFORMULACAO.produto_id', 'CADFORMULACAOINGREDIENTE.produto_id'] },
     { chave: 'modelos_planejamento', doc: 'ModeloProcesso', onde: (r) => ({ etapas: { some: { produtos: { some: { produto_id: r.id } } } } }), fks: ['ModeloProcessoEtapaProduto.produto_id'] },
@@ -125,7 +126,7 @@ export const TIPOS_COM_VINCULOS = /** @type {Readonly<Record<string, TipoComVinc
     { chave: 'planejamentos', doc: 'ProcessoArea', onde: (r) => ({ etapas: { some: { tipo_atividade_id: r.id } } }), fks: ['ProcessoAreaEtapa.tipo_atividade_id'] },
     {
       chave: 'atividades', doc: 'ApontamentoAtividade', fks: ['ApontamentoAtividade.tipo_atividade_id', 'ApontamentoAtividadeMaquina.servico_tipo_id'],
-      onde: (r) => ({ OR: [{ tipo_atividade_id: r.id }, { maquinas: { some: { servico_tipo_id: r.id } } }] }),
+      onde: (r) => ({ OR: [{ tipo_atividade_id: r.id }, { maquinas: { some: { servico_tipo_id: r.id, excluido_em: null } } }] }),
     },
   ], DO_CLIENTE),
   ModeloProcesso: tipo('modeloProcesso', 'Modelo de planejamento', 'nome', quemVe(T.MODELOS_PROCESSO), [
@@ -133,7 +134,6 @@ export const TIPOS_COM_VINCULOS = /** @type {Readonly<Record<string, TipoComVinc
   ], DO_CLIENTE),
 
   ProcessoArea: tipo('processoArea', 'Planejamento', 'modelo_processo_nome', quemVe(T.PROCESSOS_AREA), [
-    // Também a atividade já excluída que ficou como histórico (tem estoque ou custo).
     { chave: 'atividades', doc: 'ApontamentoAtividade', onde: (r) => ({ etapa: { processo_area_id: r.id } }) },
   ], { saemJunto: ['ProcessoAreaEtapa.processo_area_id'] }),
 
@@ -164,7 +164,11 @@ export const TIPOS_COM_VINCULOS = /** @type {Readonly<Record<string, TipoComVinc
     {
       chave: 'atividades', doc: 'ApontamentoAtividade',
       fks: ['ApontamentoAtividadeMaquina.bem_id', 'ApontamentoAtividadeMaquina.implemento_bem_id', 'MaquinaServico.bem_id', 'MaquinaServico.implemento_bem_id'],
-      onde: (r) => ({ OR: ['maquinas', 'maquinasServico'].map((l) => ({ [l]: { some: { OR: [{ bem_id: r.id }, { implemento_bem_id: r.id }] } } })) }),
+      // A máquina trocada na edição fica marcada como excluída na linha dela.
+      onde: (r) => {
+        const usa = { OR: [{ bem_id: r.id }, { implemento_bem_id: r.id }] };
+        return { OR: [{ maquinas: { some: { ...usa, excluido_em: null } } }, { maquinasServico: { some: usa } }] };
+      },
     },
     {
       chave: 'diario_maquina', doc: 'DiarioMaquina', fks: ['DiarioMaquina.implemento_bem_id', 'DiarioMaquina.destino_implemento_id'],
@@ -204,7 +208,7 @@ export const TIPOS_COM_VINCULOS = /** @type {Readonly<Record<string, TipoComVinc
     { chave: 'cochos_depositos', doc: 'PontoSuplementacao', soNaTela: true, onde: (r) => ({ OR: [{ area_vinculada_id: r.id }, { area_vinculada_ids: { has: r.id } }] }) },
     { chave: 'tarefas', doc: 'LancamentoTarefa', soNaTela: true, onde: (r) => ({ area_id: r.id }), fks: ['LancamentoTarefa.area_id'] },
     { chave: 'manejos_tecnicos', doc: 'ManejoTecnicoRebanho', soNaTela: true, onde: (r) => ({ empresa_id: r.empresa_id, ...noDocumento(['area_id'], r.id) }) },
-    { chave: 'bebedouros', doc: 'Bebedouro', soNaTela: true, onde: (r) => ({ OR: [{ pasto_id: r.id }, { area_vinculada_ids: { has: r.id } }] }) },
+    { chave: 'bebedouros', doc: 'Bebedouro', soNaTela: true, onde: (r) => ({ ativo: true, OR: [{ pasto_id: r.id }, { area_vinculada_ids: { has: r.id } }] }) }, // como a tela: o inativo não prende
     usadoPor('PosicaoRebanho', 'animais_no_pasto', 'PosicaoRebanho', 'area_id'),
     usadoPor('ApontamentoAtividade', 'atividades', 'ApontamentoAtividade', 'area_id'),
     usadoPor('MedicaoForragem', 'medicoes_forragem', 'MEDICAOFORRAGEM', 'area_id'),

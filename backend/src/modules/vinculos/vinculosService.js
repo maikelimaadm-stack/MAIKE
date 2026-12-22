@@ -36,7 +36,7 @@ const lerRegistro = async (db, modelo, clienteId, id) => {
 const gruposDoCadastro = async (db, clienteId, entidade, registro) =>
   (await contarFontes(db, clienteId, entidade, registro)).map(({ fonte, total }) => ({
     chave: fonte.chave, rotulo: fonte.rotulo ?? DOCUMENTOS[fonte.doc].rotulo, doc: fonte.doc, total, prende: prende(fonte),
-    where: /** @type {Record<string, any>} */ (filtroDaFonte(clienteId, fonte, registro)),
+    where: /** @type {Record<string, any>} */ (filtroDaFonte(clienteId, entidade, fonte, registro)),
   }));
 
 /** Cada tipo de registro da fazenda, pelo mesmo levantamento que recusa a exclusão dela. @param {any} db @param {string} clienteId @param {string} id */

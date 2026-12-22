@@ -16833,4 +16833,19 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit.
 - **Testes:** `apple568Planejamento`, `atividadesSemAreasVisualD561`, `lancarAtividadeVisualD540` e `processosArea`.
 
+## D-PROD-772 — Cadastro usado só em lançamento excluído pode ser excluído; as linhas mortas vão com ele para a lixeira
+
+**Data:** 2026-12-22 · **Tipo:** servidor, sem tela e sem migração · **Base:** D-PROD-730, D-PROD-770, D-PROD-287, D-PROD-760
+
+- **Contexto:** excluir um lançamento desfaz o efeito e deixa as linhas dele como histórico, apontando para o cadastro. A regra dos vínculos contava essas linhas, e a chave estrangeira também seguraria. Pedido de Maike: "se eu usar algum cadastro em algum lançamento e depois excluir o lançamento eu não consigo excluir o cadastro". Relatório: [`MAIKE-VINCULOS-LANCAMENTO-EXCLUIDO-D772-REPORT.md`](./MAIKE-VINCULOS-LANCAMENTO-EXCLUIDO-D772-REPORT.md).
+- **Decisão:** (1) Só prende o que vale: `vinculosVivos.js` diz, por documento, o que ainda conta. (2) Ao excluir produto, depósito, tipo de atividade, bem ou planejamento, as linhas de lançamentos já excluídos são copiadas para o item da lixeira dele e saem do banco, na mesma transação (`lixeiraJunto.js`). (3) O movimento e o estorno saem juntos, só com o produto; par incompleto ou linha em vigor recusa tudo. (4) O lançamento cujo cadastro está na lixeira não volta sozinho: a resposta diz o que restaurar antes.
+- **O que segue prendendo:** lançamento em vigor, financeiro cancelado (continua na lista; exclua-o para soltar) e tanque que ainda aceita o produto. A janela Vínculos mostra cada um. Parceiro, centros, natureza e setor continuam só inativando.
+- **Substitui:** o "mesmo cancelado" da D-PROD-287 (o abastecimento cancelado não prende mais o bem, porque cancelar é a única forma de excluir naquela tela) e a versão anterior do abastecimento corrigido, que prendia a máquina antiga (D-PROD-770).
+- **Alternativas recusadas:** apagar as linhas mortas já na exclusão do lançamento (perderia o histórico de quem não excluiu o cadastro); anular a referência na linha (o histórico não diria mais o que foi usado, e exigiria migração).
+- **Diagnóstico e reconciliação:** EST-006, FIN-003, TRV-005 e a Reconciliação do Estoque aceitam só o par excluído; o resto segue acusado. A trilha ganha `lixeira.levar_junto`, com os números das linhas.
+- **R10:** `cliente_id` em toda consulta.
+- **R14/R15/R16:** igual no site, Android e iPhone, porque é do servidor. Sem build.
+- **Reversão:** reverter o commit, depois de restaurar os itens que levaram linhas junto.
+- **Testes:** `vinculosLancamentoExcluido` (novo) e os que esperavam a trava antiga: `abastecimentoUnico`, `atividadesMaquinaMaoDeObra`, `atividadesProdutoEstoque`, `bemPatrimonialExcluir`, `gestaoP3PatrimonioCombinado` e `lixeiraRebanho`.
+
 <!-- Próxima decisão: D-PROD-657 -->

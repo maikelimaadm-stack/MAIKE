@@ -251,7 +251,7 @@ describe('D-PROD-760 — corrigir no próprio registro', () => {
     await x.conferir();
   });
 
-  test('vínculos (D-PROD-770): o corrigido aparece uma vez; a máquina de antes segue presa e abre o registro de agora; responsável, setor e área mostram onde são usados', async () => {
+  test('vínculos (D-PROD-770): o corrigido aparece uma vez; a máquina de antes deixa de ser citada (D-PROD-772); responsável, setor e área mostram onde são usados', async () => {
     const x = await cenario();
     const a = await x.lancarOk({ responsavel_id: x.ana.id, area_id: x.area1.id });
     const b = await x.ok(x.corrigir(a, { quantidade: '60' }));
@@ -269,8 +269,7 @@ describe('D-PROD-760 — corrigir no próprio registro', () => {
 
     await x.ok(x.corrigir(b, { bem_id: x.caminhonete.id, produto_id: x.gasolina.id, quantidade: '40', medidor_leitura: '35300' }));
     assert.deepEqual(await abastecimentos('BemPatrimonial', x.caminhonete.id), [1, true, [[a.id, 'CONFIRMADO', 40]]]);
-    const [, prende, itens] = await abastecimentos('BemPatrimonial', x.trator.id);
-    assert.ok(prende && itens.length && itens.every(([id, situacao]) => id === a.id && situacao === 'CANCELADO'), JSON.stringify(itens));
+    assert.equal(await abastecimentos('BemPatrimonial', x.trator.id), null, 'a versão guardada não prende mais a máquina que saiu');
   });
 
   test('não corrige: cancelado, posto externo, atividade concluída, e o registro de outra fazenda ou organização', async () => {

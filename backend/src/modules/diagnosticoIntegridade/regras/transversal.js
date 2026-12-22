@@ -253,6 +253,8 @@ export const REGRAS_TRANSVERSAL = Object.freeze([
           FROM g WHERE NOT g.existe AND NOT EXISTS (SELECT 1 FROM "AuditLog" a WHERE a.cliente_id = g.cliente_id AND a.entidade = g.entidade AND a.entidade_id = g.registro_id AND (a.acao ILIKE '%delete%' OR a.acao ILIKE '%exclu%' OR a.acao = 'operacao_financeira.descartar'))
            -- o evento do rebanho sai junto com a movimentação: a auditoria fica na movimentação e cita o evento (rebanhoLedgerExclusao.js)
            AND NOT (g.entidade = 'EventoRebanho' AND g.registro_id IN (SELECT a.dados_anteriores->>'evento_id' FROM "AuditLog" a WHERE a.cliente_id = ${cli} AND a.entidade = 'MovimentacaoMapa' AND a.acao = 'exclusao_definitiva'))
+           -- o lançamento já excluído que foi para a lixeira com o cadastro que citava (D-PROD-772): a auditoria do cadastro diz quais
+           AND NOT EXISTS (SELECT 1 FROM "AuditLog" a WHERE a.cliente_id = g.cliente_id AND a.acao = 'lixeira.levar_junto' AND a.dados_novos->'registros'->g.entidade @> to_jsonb(g.registro_id))
            -- apagar a tarefa leva junto o histórico dela (CASCADE): a auditoria fica na tarefa, que a criação do histórico cita
            AND NOT (g.entidade = 'HistoricoLancamentoTarefa' AND EXISTS (
              SELECT 1 FROM "AuditLog" c JOIN "AuditLog" d ON d.cliente_id = c.cliente_id AND d.entidade = 'LancamentoTarefa' AND d.entidade_id = c.dados_novos->>'tarefa_id' AND d.acao = 'delete'

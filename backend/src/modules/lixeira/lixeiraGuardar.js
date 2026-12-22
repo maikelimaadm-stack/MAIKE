@@ -2,13 +2,15 @@
  * D-PROD-730 — o que cada exclusão chama para o registro ir para a lixeira.
  *
  * `guardarNaLixeira` roda DENTRO da transação que exclui, imediatamente antes de apagar: se a exclusão falhar, nada fica
- * na lixeira; se a cópia falhar, nada é apagado. Este arquivo não importa nenhum módulo do negócio.
+ * na lixeira; se a cópia falhar, nada é apagado. Este arquivo não importa nenhum módulo do negócio além da auditoria.
  */
 
 import { Prisma } from '@prisma/client';
 
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
+import { registrarEvento } from '../auditoria/auditService.js';
 import { sqlDaCopia } from './lixeiraCopia.js';
+import { levarJunto } from './lixeiraJunto.js';
 import { DIAS_NA_LIXEIRA, DIA_MS, tipoDaLixeira } from './lixeiraTipos.js';
 
 /**
@@ -52,4 +54,8 @@ export const guardarNaLixeira = async (contexto, tx, { entidade, id, nome = null
       FROM (SELECT ${copia} AS d) c
      WHERE i."cliente_id" = ${auth.clienteId} AND i."id" = ${item.id} AND ${raiz ? Prisma.sql`jsonb_array_length(c.d->${raiz}::text) = 1` : Prisma.sql`true`}`;
   if (copiadas !== 1) throw new Error(`nada a guardar na lixeira: ${entidade}`);
+
+  // D-PROD-772: as linhas de lançamentos já excluídos que citam o cadastro vão com ele. A trilha diz quais.
+  const junto = await levarJunto(tx, { clienteId: auth.clienteId, itemId: item.id, entidade });
+  if (junto) await registrarEvento(contexto, { acao: 'lixeira.levar_junto', entidade: tipo.trilha ?? entidade, entidadeId: id, dadosNovos: { lixeira_id: item.id, ...junto } }, tx);
 };

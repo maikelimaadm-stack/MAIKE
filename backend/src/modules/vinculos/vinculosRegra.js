@@ -7,13 +7,19 @@
 
 import { DOCUMENTOS } from './vinculosDocumentos.js';
 import { TIPOS_COM_VINCULOS } from './vinculosTipos.js';
+import { VIVOS } from './vinculosVivos.js';
 
 /** @typedef {import('./vinculosTipos.js').Fonte} Fonte */
 
-/** O filtro completo da fonte (sempre dentro do cliente), ou null quando ela não se aplica. @param {string} clienteId @param {Fonte} fonte @param {any} registro */
-export const filtroDaFonte = (clienteId, fonte, registro) => {
+/**
+ * O filtro completo da fonte (sempre dentro do cliente), ou null quando ela não se aplica. O lançamento já excluído fica de
+ * fora (D-PROD-772), menos no cadastro que só se inativa: nada dele sai do banco, e a janela segue mostrando onde foi usado.
+ * @param {string} clienteId @param {string} entidade @param {Fonte} fonte @param {any} registro
+ */
+export const filtroDaFonte = (clienteId, entidade, fonte, registro) => {
   const onde = fonte.onde(registro);
-  return onde ? { AND: [{ cliente_id: clienteId }, onde] } : null;
+  const vivo = TIPOS_COM_VINCULOS[entidade].soInativa ? null : VIVOS[fonte.doc];
+  return onde ? { AND: [{ cliente_id: clienteId }, onde, ...(vivo ? [vivo] : [])] } : null;
 };
 
 /**
@@ -25,7 +31,7 @@ export const filtroDaFonte = (clienteId, fonte, registro) => {
 export const contarFontes = async (tx, clienteId, entidade, registro, quais = () => true) => {
   const achadas = [];
   for (const fonte of TIPOS_COM_VINCULOS[entidade].fontes.filter(quais)) {
-    const where = filtroDaFonte(clienteId, fonte, registro);
+    const where = filtroDaFonte(clienteId, entidade, fonte, registro);
     const total = where ? await tx[DOCUMENTOS[fonte.doc].modelo].count({ where }) : 0;
     if (total > 0) achadas.push({ fonte, total });
   }
