@@ -1,6 +1,6 @@
 # Engenharia, PR 3 — auditoria e rastreabilidade (D-PROD-703)
 
-**Tarefa:** Engenharia, PR 3 (rastreabilidade) · **Branch:** `claude/engenharia-03-rastreabilidade` · **PR:** (a preencher)
+**Tarefa:** Engenharia, PR 3 (rastreabilidade) · **Branch:** `claude/engenharia-03-rastreabilidade` · **PR:** #789
 
 Sem tela nova nem CSS. Nenhuma linha antiga da trilha foi apagada ou reescrita, e não há prazo de guarda. As colunas novas da `AuditLog` (fazenda, origem, operação, aparelho), a trilha só de acréscimo, a base do plano de manutenção e os índices entram pela migração `20270107110000_rastreabilidade_e_indices`, descrita no [runbook](./MAIKE-RASTREABILIDADE-E-INDICES-RUNBOOK-RELEASE.md).
 
@@ -81,6 +81,7 @@ O primeiro manejo do grupo segue com 1.627. A criação também encolhe quando h
 
 ## O que ficou de fora
 
+- A proteção da trilha no banco vale para o papel `maike_vercel`. Em 2026-12-22 o servidor de produção conectava como `postgres`, dono das tabelas: até a conexão ser trocada, o banco não impede apagar a trilha. No código do servidor, só a exclusão de conta altera linhas, e nenhuma rota apaga.
 - Tela da linha do tempo: a rota existe, nenhuma tela a usa ainda.
 - Prazo de guarda e limpeza de linhas antigas: não decidido.
 - Criação de cliente pela administração e execução das automações: seguem como estavam.

@@ -257,3 +257,4 @@ Os blocos dos §2 a §5 foram extraídos deste arquivo e rodados como estão, s�
 | Data | O quê |
 |---|---|
 | 2026-12-22 | Preparada e testada só em PostgreSQL 16 local. Nada aplicado em produção |
+| 2026-12-22 | Conferência só de leitura em produção: 124 migrations concluídas, nenhum dos índices e colunas existe, e o servidor conecta como `postgres`, não como `maike_vercel` (§2): a proteção da trilha só passa a valer quando a conexão for trocada |
