@@ -50,7 +50,7 @@ export default function LancarAtividade() {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 p-3" data-testid="lancar-atividade">
       <div className="flex items-center justify-between gap-2 max-md:hidden">
-        <h1 className="text-[18px] font-bold">{t("activities.atividades", "Atividades")}</h1>
+        <h1 className="mk-painel__titulo">{t("activities.atividades", "Atividades")}</h1>
         {permissoes.lancar ? (
           <button type="button" className={`tb-btn tb-btn-green ${BOTAO_TOQUE}`} onClick={() => setNovaAberta(true)} data-testid="lancar-atividade-nova">
             {tn("activities.nova", "{{valor}} Nova", { valor: IconeNovo ? <IconeNovo size={16} aria-hidden /> : null })}

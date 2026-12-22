@@ -125,7 +125,7 @@ describe("D-PROD-213 — contas puras", () => {
 
 const modo = (/** @type {'celular'|'tablet'|'desktop'} */ m) => {
   window.matchMedia = /** @type {any} */ ((q) => ({
-    matches: m === "celular" ? /max-width: 639px/.test(q) : m === "desktop" ? /min-width: 1024px/.test(q) : false,
+    matches: m === "celular" ? /max-width: 767px/.test(q) : m === "desktop" ? /min-width: 1024px/.test(q) : false,
     media: q,
     addEventListener() {},
     removeEventListener() {},

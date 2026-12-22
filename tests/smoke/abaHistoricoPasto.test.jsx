@@ -238,10 +238,10 @@ const titulos = () => [...document.querySelectorAll(".mk-dp-tl__titulo")].map((n
 const dias = () => [...document.querySelectorAll(".mk-dp-tl__dia")].map((n) => n.textContent);
 const botaoMostrar = () => screen.getByRole("button", { name: /^Mostrar:/ });
 
-/** Celular (< 640 px, como o B1Select): folha de baixo; o diálogo abre em tela cheia. */
+/** Celular (até 767 px, como o B1Select): folha de baixo; o diálogo abre em tela cheia. */
 const celular = () => {
   window.matchMedia = /** @type {any} */ (
-    (q) => ({ matches: /max-width:\s*639px/.test(q), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} })
+    (q) => ({ matches: /max-width:\s*767px/.test(q), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} })
   );
 };
 const ficarOffline = () => Object.defineProperty(window.navigator, "onLine", { value: false, configurable: true });

@@ -1908,7 +1908,7 @@
   }
 }
 
-@media (max-width: 639px) {
+@media (max-width: 767px) {
   /* Piloto Marcas / layout base1-list em mobile estreito — busca colapsável (Figma Make) */
   .cadastro-b1--full-page .mg-toolbar--responsive {
     flex-flow: row wrap;

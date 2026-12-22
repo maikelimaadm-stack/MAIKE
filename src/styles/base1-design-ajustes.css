@@ -450,7 +450,7 @@ body.b1-tela .b1-fr-op .b1-fr-box:not(.b1-fr-box--unica):not(#mk-a):not(#mk-b):n
 .b1-gerenciar__mais {
   margin-top: 8px;
 }
-@media (max-width: 639px) {
+@media (max-width: 767px) {
   .b1ref .mdlc.b1-janela:not(#mk-a) {
     max-height: 92vh;
   }
@@ -2009,7 +2009,7 @@ body.b1-tela .b1-fr-sheet__limpar {
   }
 }
 
-@media (max-width: 639px) {
+@media (max-width: 767px) {
   .cadastro-b1--full-page .mg-toolbar--v2:not(#mk-a):not(#mk-b) {
     padding: 0 !important;
     min-height: 0 !important;
@@ -2231,7 +2231,7 @@ body.b1-tela .b1-fr-sheet__limpar {
   color: var(--ds-erro);
 }
 
-@media (max-width: 639px) {
+@media (max-width: 767px) {
   .cadastro-b1 .b1-fr__faixa--cel .b1-fr-chip.is-on:not(#mk-a) {
     background: var(--ds-acento) !important;
     border-color: var(--ds-acento) !important;

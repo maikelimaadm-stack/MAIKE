@@ -449,7 +449,7 @@ export function useMediaQuery(consulta) {
   return casa;
 }
 
-/** `true` abaixo de 640px (breakpoint `639px` do Base1). */
+/** `true` até 767px (o corte do celular). */
 export function useCelular() {
   return useMediaQuery(CONSULTA_DO_CELULAR);
 }

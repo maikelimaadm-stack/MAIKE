@@ -5,9 +5,9 @@
  */
 import { esperarTela, expect, semRolagemLateral, test } from './telaDeTeste.mjs';
 
-/** Largura × altura: os cortes do sistema (639/640, 767/768, 1023/1024) dos dois lados, aparelhos comuns e celular deitado. */
+/** Largura × altura: os cortes do sistema (767/768, 1023/1024) dos dois lados, aparelhos comuns e celular deitado. */
 const TAMANHOS = [
-  [320, 568], [360, 780], [390, 844], [430, 932], [639, 900], [640, 900], [767, 1024], [768, 1024], [820, 1180], [1023, 768], [1024, 768], [1180, 820],
+  [320, 568], [360, 780], [390, 844], [430, 932], [640, 900], [700, 900], [767, 1024], [768, 1024], [820, 1180], [1023, 768], [1024, 768], [1180, 820],
   [667, 375], [844, 390],
 ];
 const MONITORES = [[1280, 720], [1366, 768], [1920, 1080]];

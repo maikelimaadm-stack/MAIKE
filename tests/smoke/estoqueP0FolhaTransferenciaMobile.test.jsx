@@ -75,10 +75,10 @@ vi.mock('@/hooks/useEmpresaSelecionadaId', () => ({ useEmpresaSelecionadaId: () 
 const { LancLoteDialogo } = await import('@/components/lotes/LancamentoLoteUi');
 const { default: DetalhesDepositoSuplementacao } = await import('@/components/mapa/DetalhesDepositoSuplementacao');
 
-/** Celular (< 640 px): AutocompleteGenerico usa a folha; LancLoteDialogo abre em tela. */
+/** Celular (até 767 px): AutocompleteGenerico usa a folha; LancLoteDialogo abre em tela. */
 const celular = () => {
   window.matchMedia = vi.fn().mockImplementation((q) => ({
-    matches: /max-width:\s*639px/.test(q),
+    matches: /max-width:\s*767px/.test(q),
     media: q,
     addEventListener() {},
     removeEventListener() {},

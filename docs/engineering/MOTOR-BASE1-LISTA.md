@@ -41,7 +41,7 @@ import { BASE1_LISTA_INTEGRADA_VISUAL } from '@/components/cadastro/base1/base1V
 
 Rollout por cadastro: `MOTORBASE1-ROLLOUT-01-UNIDADES-REPORT.md` (Unidades), `MOTORBASE1-ROLLOUT-02-SETORES-SEARCH-REPORT.md` (Setores + busca integrada fechada ao entrar).
 
-Overrides típicos **na tela** (não no preset global): `colunaSelecao`, `selecaoSticky`, `initialViewMode` cards ≤639px, `cardFields`, actions, formulário.
+Overrides típicos **na tela** (não no preset global): `colunaSelecao`, `selecaoSticky`, `initialViewMode` cards ≤767px, `cardFields`, actions, formulário.
 
 Harness de prova sem Marca: `tests/smoke/motorBase1FictitiousEntity.test.jsx`.
 

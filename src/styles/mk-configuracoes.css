@@ -95,7 +95,7 @@
 :is(.mk-colcfg__restaurar, .mk-config-restore):not(#mk-padrao) { min-height: 40px; margin: 12px; font-size: 14px; flex-shrink: 0; }
 .mk-config-body .mk-config-restore { margin: 0; }
 .mk-config-legacy > .space-y-3 > div:not(#mk-padrao) { background: var(--ds-superficie); border: 0; border-radius: 14px; padding: 12px; }
-@media (max-width: 639px) {
+@media (max-width: 767px) {
   .mk-config-options .mg-b1-row:not(#mk-padrao) { min-height: 50px; font-size: 16px; }
   .mk-config-options .mg-b1-row__title:not(#mk-padrao) { font-size: 16px; }
   .mk-config-options .mg-b1-row__hint:not(#mk-padrao) { font-size: 13px; }

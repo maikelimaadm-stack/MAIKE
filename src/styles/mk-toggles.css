@@ -93,7 +93,7 @@ button.mk-chave[aria-readonly="true"]:not(#mk-padrao):not(#mk-b) { cursor: defau
 
 /* D-PROD-494 — sim/não de formulário no celular (`SimNao`): o texto à esquerda e a chave à direita, na altura de
    toque. No computador e no tablet o rótulo fica como a tela o desenhou (a caixa de marcar à esquerda). */
-@media (max-width: 639px) {
+@media (max-width: 767px) {
   label.mk-simnao:not(#mk-padrao) {
     flex-direction: row-reverse;
     align-items: center;

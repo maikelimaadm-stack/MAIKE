@@ -65,7 +65,8 @@ Importados em `src/index.css` nesta ordem: `ds-tokens.css` **primeiro**, os CSS 
 | `ds-selecao.css` | selo, avatar, interruptor, caixa de seleção |
 | `ds-navegacao.css` | menus, popovers, calendário, folha de baixo, menu superior, abas, barra de baixo, cabeçalhos |
 | `ds-botoes-celular.css` | a família única dos botões no celular (só até 767px; no computador a folha não tem regra nenhuma) |
-| `ds-lista-celular.css` | a lista de registros em linhas no celular (só até 639px; no computador a folha não tem regra nenhuma) |
+| `mk-painel-telas.css` | as telas dentro do painel branco da casca (tablet e computador) |
+| `ds-lista-celular.css` | a lista de registros em linhas no celular (só até 767px; no computador a folha não tem regra nenhuma) |
 | `ds-vidro.css` | vidro das barras flutuantes (cabeçalho e menu do computador, cabeçalho e barra de baixo do celular) |
 | `ds-mapa.css` | painéis do Mapa Geral (lado direito no computador, folha no celular) e o cromo do mapa |
 | `ds-tema-escuro.css` | classes de cor do Tailwind mais usadas, só com `data-tema="escuro"` |
@@ -98,6 +99,14 @@ Use os componentes que já existem; eles vêm com o desenho do DS.
 | Folha de baixo | `MobileSheet` (`.mk-sheet`) | sólida, raio 20 em cima, alça `--ds-trilho`. Lista de opções, filtro e anexo abrem inteiros (`initialLarge`). No cabeçalho: ✕ à esquerda e ✓ à direita; com algo para limpar, "Limpar" no lugar do ✕ (`headerStart`, D-PROD-495) |
 | Abas | `Base1PanelTabs` | ativa = cápsula `--ds-superficie-3` |
 | Menu superior | `.mk-topnav` | ativo = texto 600 + sublinhado verde de 2px |
+
+## O painel da tela (D-PROD-727)
+
+No tablet e no computador o conteúdo de toda tela, menos o Mapa Geral, mora no painel branco da casca (`.mk-painel`, em
+`Layout.jsx`): a rolagem é dentro dele, o título tem 22px em cima e os cartões de dentro têm **fio fino, nunca sombra**.
+Uma tela nova feita com `CadastroBase1Screen` ou `CadastroWorkspace` já nasce assim; não ponha fundo cinza nem sombra
+nela. O que muda dentro do painel está em `src/styles/mk-painel-telas.css`, quase só troca de token. No celular não há
+painel: os cartões brancos ficam direto no fundo cinza, sem sombra.
 
 ## Vidro
 
@@ -204,7 +213,7 @@ teste e só diminui.
 
 ## Lista no celular
 
-Até 639px a lista de registros é desenhada **em linhas** (D-PROD-497, `Base1Cards.jsx` + `src/styles/ds-lista-celular.css`),
+Até 767px a lista de registros é desenhada **em linhas** (D-PROD-497, `Base1Cards.jsx` + `src/styles/ds-lista-celular.css`),
 no modelo das listas do aparelho. No tablet e no computador continuam os cartões.
 
 - Um bloco (`.ds-lista__bloco`, `--ds-superficie`, raio `--ds-r-card`) por grupo; fio `--ds-linha` entre as linhas, recuado 16px.

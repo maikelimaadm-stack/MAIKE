@@ -16555,4 +16555,15 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit; nada gravado muda.
 - **Testes:** smoke `mapaSobrasD726` (novo), `mapaFocoBarraV12` (BARRA-13); visual `mapa-ponto` e `mapa-filtros-tarefas`; `larguras.spec` mede o cartão das tarefas de 320 a 1366 px.
 
+## D-PROD-727 — O visual do Início no modelo Base1, e com ele em todas as telas
+
+**Data:** 2026-12-22 · **Tipo:** só visual, sem migração e sem configuração · **Base:** D-PROD-720, D-PROD-693, D-PROD-164
+
+- **Pedido do proprietário:** "Leve para o modelo base 1 o modelo visual novo".
+- **Decisão:** (1) no tablet e no computador, toda tela menos o Mapa Geral fica no painel branco da casca (`.mk-painel`): título de 22px, filtros, lista, registro e formulário dentro dele, com a rolagem dentro; (2) dentro do painel a sombra vira fio fino (`--ds-borda`), por troca de token em `src/styles/mk-painel-telas.css`, sem mexer tela por tela e sem `!important` novo; (3) Configurações, Permissões e Lançar atividade usam o mesmo título, sem cartão em volta; (4) no celular não há painel: os cartões brancos seguem no fundo cinza, agora sem sombra; (5) as peças de celular do Base1 passam a valer até 767px, o corte da casca (`LARGURA_MAXIMA_DAS_PECAS_DE_CELULAR`): entre 640 e 767px a casca já era de celular e as peças ainda eram de computador.
+- **Não muda:** botões, menus, nomes, campos, ordem das coisas, Mapa Geral, janelas e folhas.
+- **iOS:** as telas são as mesmas; as barras, os menus e as listas do aparelho continuam nativos. Aparece no app com um build novo. No iPhone deitado (667px) as listas passam a abrir em linhas, como em pé.
+- **Reversão:** reverter o commit.
+- **Testes:** smoke `base1PainelD727` (novo); visual `telas` com as imagens novas e `larguras` com 700px.
+
 <!-- Próxima decisão: D-PROD-657 -->

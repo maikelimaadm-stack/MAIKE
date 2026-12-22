@@ -39,7 +39,7 @@ html[data-ds-interacao-host="ios"] [data-ds-interaction="button"]:not(:disabled,
   transition-duration: var(--ds-motion-press-duration);
 }
 /* Listas agrupadas (inset grouped): raio do grupo e fio fino; as cores são as de sempre. */
-@media (max-width: 639px) {
+@media (max-width: 767px) {
   html[data-ds-interacao-host="ios"] .ds-lista__bloco:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
     border-radius: var(--ds-plat-grupo-raio);
   }

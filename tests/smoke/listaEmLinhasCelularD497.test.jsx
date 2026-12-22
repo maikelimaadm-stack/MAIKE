@@ -2,7 +2,7 @@
  * D-PROD-497 — padronização do celular, quarta entrega: a lista de registros em linhas, no modelo do aparelho.
  * O proprietário: "ajustar minha tabela no modelo do iPhone".
  *
- *   L1. Até 639px os registros são linhas: o nome, o detalhe embaixo, o valor à direita e a setinha; sem selo e sem
+ *   L1. Até 767px os registros são linhas: o nome, o detalhe embaixo, o valor à direita e a setinha; sem selo e sem
  *       caixa de marcar; à esquerda, o ponto na cor do registro, que vira o visto quando a linha é marcada (D-PROD-525).
  *   L2. O detalhe: os campos escolhidos com "·"; vazio fica de fora; número, data e Sim/Não vão com o rótulo; o
  *       código vai por último; a célula que a tela desenha (a etiqueta de situação) entra desenhada.
@@ -34,7 +34,7 @@ const FOLHA = "src/styles/ds-lista-celular.css";
 /** Espaço que não quebra: "Rótulo valor" curto não parte no meio. */
 const NB = " ";
 
-/** A tela na largura do celular (até 639px) ou do computador. */
+/** A tela na largura do celular (até 767px) ou do computador. */
 const tela = (/** @type {boolean} */ celular) =>
   vi.stubGlobal("matchMedia", (/** @type {string} */ consulta) => ({
     matches: celular ? /max-width/.test(consulta) : /min-width/.test(consulta),
@@ -575,7 +575,7 @@ describe("L9 — a folha das linhas", () => {
   it("tudo dentro do corte do celular (no computador a folha não tem regra nenhuma)", () => {
     expect(blocos.length).toBeGreaterThan(0);
     for (const b of blocos) {
-      expect(b.cabeca).toMatch(/^@media \(max-width: 639px\)( and \(prefers-reduced-motion: reduce\))?$/);
+      expect(b.cabeca).toMatch(/^@media \(max-width: 767px\)( and \(prefers-reduced-motion: reduce\))?$/);
     }
     expect(folha.replace(/@media[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, "").trim()).toBe("");
   });

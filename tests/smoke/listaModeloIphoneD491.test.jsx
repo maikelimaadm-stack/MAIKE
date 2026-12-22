@@ -462,7 +462,7 @@ describe("L6 — o desenho e o lugar", () => {
 
   it("a busca é cinza, sem borda, em cápsula (as cores no Design System); o ⓧ à direita", () => {
     const ds = ler("src/styles/ds-campos.css");
-    expect(ds).toMatch(/@media \(max-width: 639px\) \{\s*:where\(\.mk-v2-linha \.mg-search-pill\):not\(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3\),\s*:where\(\.mk-v2-linha \.mg-search-pill\):not\(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3\):focus-within \{\s*background: var\(--ds-busca-fundo\) !important;[^}]*border: 0 !important;\s*box-shadow: none !important;/);
+    expect(ds).toMatch(/@media \(max-width: 767px\) \{\s*:where\(\.mk-v2-linha \.mg-search-pill\):not\(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3\),\s*:where\(\.mk-v2-linha \.mg-search-pill\):not\(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3\):focus-within \{\s*background: var\(--ds-busca-fundo\) !important;[^}]*border: 0 !important;\s*box-shadow: none !important;/);
     // a regra do celular vem depois da regra geral da busca (mesmo peso: vale a de baixo)
     expect(ds.indexOf(":where(.mk-v2-linha .mg-search-pill)")).toBeGreaterThan(ds.indexOf("/* ── 5. Busca única"));
     expect(css).toMatch(/\.mk-v2-linha \.mg-search-pill:not\(#mk-a\):not\(#mk-b\):not\(#mk-c\) \{[^}]*height: 40px !important;[^}]*border-radius: var\(--ds-r-pill\) !important;/);

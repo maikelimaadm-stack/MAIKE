@@ -11,7 +11,7 @@ import React from 'react';
 
 const celular = () => {
   window.matchMedia = vi.fn().mockImplementation((q) => ({
-    matches: /max-width:\s*639px/.test(q),
+    matches: /max-width:\s*767px/.test(q),
     media: q,
     addEventListener() {},
     removeEventListener() {},

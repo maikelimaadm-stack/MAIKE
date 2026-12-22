@@ -319,7 +319,7 @@ let backend;
 let roteador = criarRoteador();
 const matchMediaOriginal = window.matchMedia;
 const celular = (ligado) => {
-  window.matchMedia = /** @type {any} */ ((q) => ({ matches: ligado && /max-width:\s*639px/.test(q), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
+  window.matchMedia = /** @type {any} */ ((q) => ({ matches: ligado && /max-width:\s*767px/.test(q), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
 };
 
 beforeEach(async () => {

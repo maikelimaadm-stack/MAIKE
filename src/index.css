@@ -31,7 +31,7 @@
 @import "./styles/ds-navegacao.css";
 /* D-PROD-496: família única dos botões no celular (só até 767px; o computador não muda). */
 @import "./styles/ds-botoes-celular.css";
-/* D-PROD-497: a lista de registros do celular em linhas (só até 639px; o computador não muda). */
+/* D-PROD-497: a lista de registros do celular em linhas (só até 767px; o computador não muda). */
 @import "./styles/ds-lista-celular.css";
 /* D-PROD-462 (fase 5): vidro só nas barras flutuantes, com os fallbacks sólidos. */
 @import "./styles/ds-vidro.css";
@@ -57,6 +57,7 @@
 @import "./styles/ds-menu-suspenso.css";
 /* D-PROD-725: no tablet, o toque pega 44px em volta dos botões pequenos, sem mudar o desenho. */
 @import "./styles/mk-toque-tablet.css";
+@import "./styles/mk-painel-telas.css";
 @import "./styles/ds-legado.css";
 
 @tailwind base;

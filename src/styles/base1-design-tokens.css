@@ -109,7 +109,7 @@ body.b1-tela {
     --mk-list-row-height: 36px;
   }
 }
-@media (max-width: 639px) {
+@media (max-width: 767px) {
   body.b1-tela {
     --mk-filter-row-height: 40px;
   }

@@ -9,7 +9,7 @@
  * e mk-unificado.css, que já usam esse reforço.
  *
  * O `.mk-dl8` leva `data-modo` = celular | tablet | desktop (useDlUi), o mesmo
- * breakpoint dos componentes (celular ≤ 639 px, desktop ≥ 1024 px).
+ * breakpoint dos componentes (celular ≤ 767 px, desktop ≥ 1024 px).
  */
 
 /* ── Diálogo: só o corpo rola; o menu fica parado ─────────────────────── */

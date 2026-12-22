@@ -4,7 +4,7 @@
   --mk-search-font: 14px;
   --mk-filter-row-height: 36px;
 }
-@media (max-width: 639px) {
+@media (max-width: 767px) {
   :root {
     --mk-search-height: 44px;
     --mk-search-font: 16px;
@@ -160,7 +160,7 @@
 }
 
 /* No tablet e desktop os dois botões do rodapé têm a mesma caixa. */
-@media (min-width: 640px) {
+@media (min-width: 768px) {
   .b1ref .fpop .fpop-f .tb-btn.tb-btn-icon:not(#mk-padrao) {
     box-sizing: border-box;
     width: var(--mk-action-height) !important;

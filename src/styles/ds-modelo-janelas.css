@@ -227,7 +227,7 @@
   box-shadow: none !important;
 }
 .mk-dp .mk-dp-itens__cab:not(#mj#mj#mj#mj#mj#mj#mj) { background: transparent !important; border-bottom: 0.5px solid var(--ds-linha) !important; }
-.mk-mv__card:not(#mj#mj#mj#mj#mj#mj#mj) { border: 0 !important; border-radius: 20px !important; box-shadow: none !important; }
+.mk-mv__card:not(#mj#mj#mj#mj#mj#mj#mj) { border: 0 !important; border-radius: 20px !important; box-shadow: var(--mk-cartao-fio, none) !important; }
 .mk-dp .mk-dp-rodape:not(#mj#mj#mj#mj#mj#mj#mj) { border: 0 !important; background: var(--ds-bg) !important; box-shadow: none !important; }
 .mk-dp .mk-dp-rodape .mk-dp-pilula:not(#mj#mj#mj#mj#mj#mj#mj) { border: 0 !important; border-radius: 999px !important; box-shadow: var(--ds-s1) !important; }
 .mk-al .mk-al__quadro:not(#mj#mj#mj#mj#mj#mj#mj) { border: 0 !important; border-radius: 20px !important; background: var(--ds-bg) !important; box-shadow: none !important; }

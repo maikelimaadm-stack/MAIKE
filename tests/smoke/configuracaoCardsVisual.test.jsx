@@ -7,7 +7,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 function abrir(celular) {
   vi.stubGlobal("matchMedia", (query) => ({
-    matches: query.includes("max-width: 639px") && celular,
+    matches: query.includes("max-width: 767px") && celular,
     media: query,
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),

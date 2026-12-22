@@ -59,7 +59,7 @@ function regras(css) {
 }
 
 const TODAS = regras(CSS);
-const CELULAR = "@media (max-width: 639px)";
+const CELULAR = "@media (max-width: 767px)";
 // D-PROD-527: vale também para a barra de ferramentas atual (`.mk-ferr`).
 const LISTA_V2 = ".cadastro-b1 .mg-shell--join-table:has(> :is(.mk-v2-linha, .mk-ferr)) >";
 

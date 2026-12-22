@@ -101,11 +101,11 @@ body.b1-tela .b1-lista-pop .mk-sel-op.b1-lista-novo:hover{background:var(--ds-ac
 body.b1-tela .b1-lista-pop .mk-sel-op.b1-lista-novo svg{flex-shrink:0}
 
 /* Proposta: caixa de seleção do card à DIREITA (antes à esquerda); no celular ela some (regra do sistema) e o espaço volta */
-@media (max-width: 639px){.cadastro-b1--full-page .b1-card .pr-7{padding-right:0}}
+@media (max-width: 767px){.cadastro-b1--full-page .b1-card .pr-7{padding-right:0}}
 
 /* Proposta (celular): topo no estilo do app do Claude — fundo creme (#F9F9F7), botões redondos de 44px brancos com
    sombra suave e ícone grafite, título centralizado em negrito com subtítulo cinza logo abaixo */
-@media (max-width: 639px){
+@media (max-width: 767px){
   body.b1-tela:not(#mk-padrao){--mk-sup-fundo:var(--ds-superficie-suave);--mk-btn-bg:var(--ds-superficie);--mk-btn-sombra:0 1px 3px rgba(0, 0, 0, .05), 0 2px 10px rgba(0, 0, 0, .045);--mk-action-height-touch:44px;--mk-action-icon-touch:20px;--mk-action-fg:var(--ds-texto-forte);--mk-action-fg-muted:var(--ds-texto-forte);--mk-icon-close:var(--ds-texto-forte);background:var(--ds-superficie-suave) !important}
   body.b1-tela header.mk-topnav-header:not(#mk-padrao),
 body.b1-tela .mk-mhdr:not(#mk-padrao),
@@ -199,12 +199,12 @@ body.b1-tela .mk-mhdr__center:not(#mk-padrao){align-items:center;text-align:cent
 .cadastro-b1 .b1-grupo__cab{display:flex;align-items:center;gap:10px;margin:0 0 8px}
 .cadastro-b1 .b1-grupo__titulo{margin:0;font-weight:600;line-height:1.3;color:var(--ds-texto-2);white-space:nowrap}
 .cadastro-b1 .b1-grupo__linha{flex:1 1 auto;height:1px;background:var(--ds-superficie-3)}
-@media (max-width: 639px){.cadastro-b1 .b1-grupo__cab{display:none}.cadastro-b1 .b1-grupo + .b1-grupo{margin-top:12px}}
-@media (min-width: 640px){.cadastro-b1 .b1-aba-cartao:not(#mk-padrao){padding:16px 18px 20px}.cadastro-b1 .b1-aba-cartao__cab{justify-content:space-between;margin-bottom:14px}.cadastro-b1 .b1-secao__cartao{padding:14px 16px 18px}.cadastro-b1 .b1-secao__cab{margin-bottom:12px}.cadastro-b1 .b1-secao__titulo{color:var(--mg-text-1, var(--ds-texto-forte))}}
+@media (max-width: 767px){.cadastro-b1 .b1-grupo__cab{display:none}.cadastro-b1 .b1-grupo + .b1-grupo{margin-top:12px}}
+@media (min-width: 768px){.cadastro-b1 .b1-aba-cartao:not(#mk-padrao){padding:16px 18px 20px}.cadastro-b1 .b1-aba-cartao__cab{justify-content:space-between;margin-bottom:14px}.cadastro-b1 .b1-secao__cartao{padding:14px 16px 18px}.cadastro-b1 .b1-secao__cab{margin-bottom:12px}.cadastro-b1 .b1-secao__titulo{color:var(--mg-text-1, var(--ds-texto-forte))}}
 .cadastro-b1 .b1-aba-dot{width:6px;height:6px;flex:0 0 6px;margin-left:2px;border-radius:999px;background:var(--ds-erro)}
 
 /* ── 3. CABEÇALHO DO REGISTRO (tablet e desktop): quem é o lote, situação e números principais ───────────────── */
-@media (min-width: 640px){
+@media (min-width: 768px){
   .cadastro-b1 .mg-shell--join-table > .b1-reg-cab[data-testid="cadastro-record-header"]:not(#mk-padrao){display:flex;flex-wrap:wrap;align-items:center;gap:12px 14px;margin:0 2px 10px;padding:12px 14px;border:0;border-radius:12px;background:var(--ds-superficie) !important;box-shadow:var(--mk-cartao-sombra, 0 1px 3px rgba(20, 20, 19, .08))}
   .cadastro-b1 .b1-reg-cab__tile{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;flex:0 0 40px;border-radius:10px;background:var(--mg-accent, var(--ds-acento));color:var(--ds-acento-sobre);font-weight:700;letter-spacing:.02em}
   .cadastro-b1 .b1-reg-cab__id{display:flex;min-width:0;flex:1 1 220px;flex-direction:column;gap:3px}
@@ -222,7 +222,7 @@ body.b1-tela .mk-mhdr__center:not(#mk-padrao){align-items:center;text-align:cent
   .cadastro-b1 .b1-reg-cab__nav{margin-left:2px}
   .cadastro-b1 .b1-reg-cab__nav .mg-b1-record-nav{min-width:38px;text-align:center;font-variant-numeric:tabular-nums;color:var(--ds-texto-2)}
 }
-@media (min-width: 640px) and (max-width: 1023px){
+@media (min-width: 768px) and (max-width: 1023px){
   .cadastro-b1 .b1-reg-cab__fatos{order:3;flex:1 0 100%;padding-top:10px;border-top:1px solid var(--ds-borda-cartao)}
   .cadastro-b1 .b1-reg-fato{flex:1 1 0}
   .cadastro-b1 .b1-reg-fato:first-child{padding-left:2px;border-left:0}
@@ -235,7 +235,7 @@ body.b1-tela .mk-mhdr__center:not(#mk-padrao){align-items:center;text-align:cent
 /* leitura: sem asterisco de obrigatório (nada a preencher) */
 .cadastro-b1 form[data-densidade] .mg-field--disabled .mg-field__label .req{display:none}
 /* cabeçalho, abas e cartão na mesma largura (sem a reserva da barra de rolagem) */
-@media (min-width: 640px){.cadastro-b1 .mg-form-scroll:is(.b1-form--abas-fora, .b1-form--secoes):not(#mk-padrao),
+@media (min-width: 768px){.cadastro-b1 .mg-form-scroll:is(.b1-form--abas-fora, .b1-form--secoes):not(#mk-padrao),
 .cadastro-b1 :is(.b1-form--abas-fora, .b1-form--secoes) .b1-form-rolagem:not(#mk-padrao){scrollbar-gutter:auto}}
 /* rótulo antes do campo: a chave segue a mesma régua (nome à direita, chave ao lado, sem caixa) */
 .cadastro-b1 form[data-densidade="rotulo-a-frente"] .mg-field.mg-field--switch.mg-has-value:not(#mk-padrao){display:grid;grid-template-columns:126px auto;justify-content:start;column-gap:10px;border-color:transparent;background-color:transparent;box-shadow:none}
@@ -277,7 +277,7 @@ body.b1-tela .mk-mhdr__center:not(#mk-padrao){align-items:center;text-align:cent
 @media (max-width: 1023px){.cadastro-b1 .b1-fr-chip,
 .cadastro-b1 .b1-fr-add{height:36px}.cadastro-b1 .b1-fr-chip__x{width:26px;height:26px;flex-basis:26px}}
 /* celular: pílulas numa linha que desliza; o total numa linha própria logo abaixo */
-@media (max-width: 639px){.cadastro-b1 .b1-fr{flex-direction:column;align-items:stretch;gap:2px;margin:0 -8px 4px;padding:0}.cadastro-b1 .b1-fr__chips{padding:3px 10px 6px}.cadastro-b1 .b1-fr__resumo{justify-content:space-between;padding:0 14px 2px}}
+@media (max-width: 767px){.cadastro-b1 .b1-fr{flex-direction:column;align-items:stretch;gap:2px;margin:0 -8px 4px;padding:0}.cadastro-b1 .b1-fr__chips{padding:3px 10px 6px}.cadastro-b1 .b1-fr__resumo{justify-content:space-between;padding:0 14px 2px}}
 
 /* lista de marcar do filtro rápido (popover no desktop/tablet, folha no celular) */
 body.b1-tela .mk-sel-pop.b1-fr-pop:not(#mk-padrao){width:280px;min-width:0}
@@ -326,7 +326,7 @@ body.b1-tela .b1-lista-pop .b1-cor-dot{display:inline-block;width:10px;height:10
   .cadastro-b1 .mg-grid tbody tr:not(.selected):hover td:not(#mk-padrao){background:var(--ds-superficie-suave)}
 }
 /* 6.4 rodapé: uma tira fina colada na tabela, em palavras ("12 lotes · 1 selecionado") */
-@media (min-width: 640px){
+@media (min-width: 768px){
   .cadastro-b1 .mg-shell--join-table > .mg-summary:not(#mk-padrao){align-items:center;flex-direction:row;min-height:0;margin-top:-6px;padding:4px 10px 4px 14px;border:0;border-top:1px solid var(--ds-borda-cartao);border-radius:0 0 12px 12px;box-shadow:var(--mk-cartao-sombra, 0 1px 3px rgba(20, 20, 19, .08))}
   .cadastro-b1 .mg-shell--join-table:has(> .mg-summary) > :is(.mg-shell__body, .mg-shell__scroll):not(#mk-padrao){border-bottom-right-radius:0;border-bottom-left-radius:0}
   .cadastro-b1 .mg-summary .mg-summary__counts:not(#mk-padrao){display:flex;flex-wrap:wrap;align-items:center;gap:2px 0}
@@ -334,7 +334,7 @@ body.b1-tela .b1-lista-pop .b1-cor-dot{display:inline-block;width:10px;height:10
   .cadastro-b1 .b1-sum__sel{color:var(--ds-texto-2)}
   .cadastro-b1 .b1-sum__sel::before{content:"·";margin:0 8px;color:#D1D0CA}
 }
-@media (min-width: 640px) and (max-width: 1023px){.cadastro-b1 .mg-shell--join-table > .mg-summary:not(#mk-padrao){margin-top:-8px}}
+@media (min-width: 768px) and (max-width: 1023px){.cadastro-b1 .mg-shell--join-table > .mg-summary:not(#mk-padrao){margin-top:-8px}}
 
 /* 6.5 pílula de ordenação e separador */
 .cadastro-b1 .b1-fr-chip--ordem .b1-fr-chip__ic{flex:0 0 14px;color:var(--ds-texto-2)}
@@ -370,7 +370,7 @@ body.b1-tela .b1-fr-box--unica svg{width:14px;height:14px}
 .cadastro-b1 .b1-card .mg-b1-card__label:not(#mk-padrao){line-height:1.2;color:var(--ds-texto-2)}
 .cadastro-b1 .b1-card .mg-b1-card__value{margin:0;line-height:1.3;color:var(--ds-texto)}
 /* tablet: o total já está no rodapé da lista; na faixa fica só o "Limpar filtros" */
-@media (min-width: 640px) and (max-width: 1023px){.cadastro-b1 .b1-fr__conta{display:none}}
+@media (min-width: 768px) and (max-width: 1023px){.cadastro-b1 .b1-fr__conta{display:none}}
 
 /* 6.8 "+ Filtro" sempre à vista: fica fora da parte que desliza (no celular não some mais no fim da faixa) */
 .cadastro-b1 .b1-fr__faixa{display:flex;min-width:0;flex:1 1 auto;align-items:center;gap:6px}
@@ -409,7 +409,7 @@ body.b1-tela .b1-fr-regra__e{flex:0 0 auto;color:var(--ds-texto-2)}
 
 /* 6.10 celular: sem faixa de pílulas — o funil abre a lista "Filtros" (com "+" em cima para adicionar);
    na tela fica só a linha do total */
-@media (max-width: 639px){.cadastro-b1 .b1-fr{margin:0 0 2px;padding:0}.cadastro-b1 .b1-fr__resumo{padding:0 6px 2px}}
+@media (max-width: 767px){.cadastro-b1 .b1-fr{margin:0 0 2px;padding:0}.cadastro-b1 .b1-fr__resumo{padding:0 6px 2px}}
 body.b1-tela .b1-lista-pop .mk-sel-op.b1-fr-nav:not(#mk-padrao){gap:10px}
 body.b1-tela .b1-fr-nav__val{max-width:55%;flex:0 1 auto;overflow:hidden;color:var(--ds-texto-3);text-align:right;text-overflow:ellipsis;white-space:nowrap}
 body.b1-tela .b1-fr-nav.is-on .b1-fr-nav__val{font-weight:600;color:var(--ds-acento-texto)}
@@ -483,7 +483,7 @@ body.b1-tela .fpc__item:not(#mk-a):not(#mk-b),
 body.b1-tela .mg-b1-menuitem:not(#mk-a):not(#mk-b),
 body.b1-tela .mk-map-multi-options label:not(#mk-a):not(#mk-b){min-height:32px;padding-top:4px;padding-bottom:4px}
 }
-@media (min-width: 640px) and (max-width: 1023px){
+@media (min-width: 768px) and (max-width: 1023px){
   /* botões e pílulas: 40 */
   .cadastro-b1 .b1-fr-chip:not(#mk-a):not(#mk-b),
 .cadastro-b1 .b1-fr-add:not(#mk-a):not(#mk-b){height:40px}
@@ -494,7 +494,7 @@ body.b1-tela .mk-map-multi-options label:not(#mk-a):not(#mk-b){min-height:32px;p
   body.b1-tela .b1-lista-pop .mk-sel-busca.b1-lista-busca:not(#mk-a):not(#mk-b),
 body.b1-tela .b1-lista-pop .mk-sel-busca.b1-lista-busca:focus-within:not(#mk-a):not(#mk-b){height:40px}
 }
-@media (max-width: 639px){
+@media (max-width: 767px){
   /* linhas e campos: 40 */
   body.b1-tela .b1-lista-pop .mk-sel-busca.b1-lista-busca:not(#mk-a):not(#mk-b),
 body.b1-tela .b1-lista-pop .mk-sel-busca.b1-lista-busca:focus-within:not(#mk-a):not(#mk-b){height:40px}
@@ -592,12 +592,12 @@ body.b1-tela .b1-fr-acoes .b1-fr-acoes__btn:not(#mk-a):not(#mk-b){display:inline
 body.b1-tela .b1-fr-acoes .b1-fr-acoes__btn:not(#mk-a):not(#mk-b):hover{background:var(--ds-superficie-2)}
 body.b1-tela .b1-fr-acoes .b1-fr-acoes__btn svg{flex:0 0 auto;color:var(--ds-texto-2)}
 body.b1-tela .b1-fr-acoes :is(.b1-fr-acoes__x, .b1-fr-acoes__aplicar, .b1-fr-acoes__btn):focus-visible{outline:2px solid #5acbe9;outline-offset:1px}
-@media (min-width: 640px) and (max-width: 1023px){
+@media (min-width: 768px) and (max-width: 1023px){
   body.b1-tela .mk-sel-pop.b1-fr-pop:not(#mk-a):not(#mk-b){width:340px}
   body.b1-tela .b1-fr-acoes :is(.b1-fr-acoes__x, .b1-fr-acoes__aplicar):not(#mk-a):not(#mk-b){width:40px;min-width:40px;height:40px;min-height:40px;flex-basis:40px}
   body.b1-tela .b1-fr-acoes .b1-fr-acoes__btn:not(#mk-a):not(#mk-b){height:40px;padding:0 14px}
 }
-@media (max-width: 639px){
+@media (max-width: 767px){
   body.b1-tela .b1-fr-acoes:not(#mk-a):not(#mk-b){padding:10px 2px 4px}
   body.b1-tela .b1-fr-acoes .b1-fr-acoes__btn:not(#mk-a):not(#mk-b){height:40px;padding:0 16px}
 }
@@ -644,10 +644,10 @@ body.b1-tela:not(#mk-a):not(#mk-b) .cadastro-b1{--mk-action-stroke:1.75;--mk-act
 body.b1-tela svg.lucide:not(.mg-check__icon):not(#mk-a):not(#mk-b){stroke-width:1.75 !important;stroke-linecap:round;stroke-linejoin:round}
 /* tamanho do desenho dentro do botão: desktop 16 (botão 32) · tablet 20 (botão 40) · celular 22 (botão 44) */
 body.b1-tela :is(.tb-btn, .view-seg button, .b1-fr-acoes__x, .b1-fr-acoes__aplicar, .mk-sheet__close, .mk-sheet__new, .mk-mhdr__round, .mk-mhdr__back, .mg-rec-pager__btn):not(#mk-a):not(#mk-b) svg{box-sizing:content-box;width:16px !important;height:16px !important;padding:0 !important;flex:0 0 auto}
-@media (min-width: 640px) and (max-width: 1023px){
+@media (min-width: 768px) and (max-width: 1023px){
   body.b1-tela :is(.tb-btn, .view-seg button, .b1-fr-acoes__x, .b1-fr-acoes__aplicar, .mk-sheet__close, .mk-sheet__new, .mk-mhdr__round, .mk-mhdr__back, .mg-rec-pager__btn, .mk-thdr__icone):not(#mk-a):not(#mk-b) svg{width:20px !important;height:20px !important}
 }
-@media (max-width: 639px){
+@media (max-width: 767px){
   body.b1-tela :is(.tb-btn, .view-seg button, .b1-fr-acoes__x, .b1-fr-acoes__aplicar, .mk-sheet__close, .mk-sheet__new, .mk-mhdr__round, .mk-mhdr__back, .mg-rec-pager__btn):not(#mk-a):not(#mk-b) svg{width:22px !important;height:22px !important}
   body.b1-tela .mk-tabbar__item:not(#mk-a):not(#mk-b) svg{width:18px;height:18px}
 }
@@ -693,7 +693,7 @@ body.b1-tela .mk-sheet .b1-pq .b1-pq__in:focus:not(#mk-a):not(#mk-b){height:44px
 body.b1-tela .mk-sheet .b1-pq__btn{width:40px;height:40px;flex-basis:40px;border-radius:999px}
 body.b1-tela .mk-sheet .mgs__op:not(#mk-a):not(#mk-b),
 body.b1-tela .mk-sheet .b1-lista-pop .mk-sel-op:not(#mk-a):not(#mk-b){min-height:40px;padding:6px 12px}
-@media (min-width: 640px) and (max-width: 1023px){
+@media (min-width: 768px) and (max-width: 1023px){
   body.b1-tela .b1-pq{min-height:44px}body.b1-tela .b1-pq .b1-pq__in:not(#mk-a):not(#mk-b),
 body.b1-tela .b1-pq .b1-pq__in:focus:not(#mk-a):not(#mk-b){height:44px}
   body.b1-tela .b1-pq__btn{width:36px;height:36px;flex-basis:36px}

@@ -19,7 +19,7 @@
 
    Cores por PAPEL, não por valor: cada papel tem o valor do tema claro, do escuro e do "aumentar contraste" do
    aparelho, e só é usado para o que ele é (a divisória nunca é cor de texto; o verde é só da ação principal).
-   "Celular" é tela de até 639 px, a mesma largura de `useCelular`; tablet e computador ficam com o desenho deles.
+   "Celular" é tela de até 767 px, a mesma largura de `useCelular`; tablet e computador ficam com o desenho deles.
    ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
 
 /* ── 1. Papéis de cor ─────────────────────────────────────────────────────────────────────────────────────────── */
@@ -112,7 +112,7 @@
 
 /* O topo de toda tela de formulário do celular (cadastro em página cheia e janela de lançamento): fundo da tela,
    letra do aparelho, título 17 seminegrito em preto, subtítulo em cinza. */
-@media (max-width: 639px) {
+@media (max-width: 767px) {
   body.b1-tela :is(header.mk-topnav-header, .mk-mhdr.mk-mhdr--edit):not(#mj#mj#mj#mj#mj#mj#mj) { background: var(--b1l-fundo-tela) !important; }
   :is(.mk-mhdr--edit, .mk-ll-dlg__head):not(#mj#mj#mj#mj#mj#mj#mj) { font-family: var(--b1l-fonte) !important; }
   /* Os botões redondos do topo (44 × 44) ficam a 16 px da borda da tela, dos dois lados, como no iPhone: na página
@@ -236,7 +236,7 @@
 .b1l__ctl .b1-switch-wrap { display: inline-flex; align-items: center; gap: 8px; flex: none; }
 /* O interruptor (a peça única `ChaveDoSistema`) no celular: 62 × 28, botão 36 × 24 a 2 px da borda, verde ligado e
    cinza desligado. Vale em toda tela do celular, dentro e fora da linha (no app do iPhone a chave é a do sistema). */
-@media (max-width: 639px) {
+@media (max-width: 767px) {
   button.mk-chave:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { --mk-toggle-w: var(--b1l-chave-largura); --mk-toggle-h: var(--b1l-chave-altura); --mk-toggle-bola-w: var(--b1l-chave-bola); --mk-toggle-track: var(--b1l-chave-desligada); }
   button.mk-chave[aria-checked="true"]:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { --mk-toggle-track: var(--b1l-acento); }
   button.mk-chave:active:not(:disabled):not([aria-readonly="true"]):not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { --mk-toggle-bola-w: calc(var(--b1l-chave-bola) + 4px); }
@@ -325,7 +325,7 @@
 /* 3.5 O LUGAR da linha (celular). A linha marca onde está (`src/lib/base1/lugarDaLinha.js`) e o desenho sai pelas
    marcas, igual em toda tela: a tela rola com 16 px de borda; o que fica entre a tela e o cartão não desenha nada;
    o cartão é branco de canto grande; o que fica entre o cartão e a linha só empilha. */
-@media (max-width: 639px) {
+@media (max-width: 767px) {
   [data-b1-tela]:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { padding: 16px var(--b1l-borda) calc(28px + env(safe-area-inset-bottom, 0px)) !important; gap: 0 !important; font-family: var(--b1l-fonte) !important; border: 0 !important; border-radius: 0 !important; background: var(--b1l-fundo-tela) !important; box-shadow: none !important; scrollbar-gutter: auto !important; scrollbar-width: none; }
   [data-b1-tela]:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj)::-webkit-scrollbar { display: none; }
   [data-b1-acima]:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { margin-left: 0 !important; margin-right: 0 !important; padding-left: 0 !important; padding-right: 0 !important; border-left: 0 !important; border-right: 0 !important; scrollbar-gutter: auto !important; scrollbar-width: none; }
@@ -347,7 +347,7 @@
   /* Filho vazio (lugar de mensagem sem mensagem) não vira faixa em branco. */
   :is([data-b1-cartao], [data-b1-trilho]) > :is(div, p, span):empty:not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { display: none !important; }
 }
-@media (max-width: 639px) and (prefers-contrast: more) { [data-b1-cartao] { box-shadow: 0 0 0 1px var(--b1l-divisoria) !important; } }
+@media (max-width: 767px) and (prefers-contrast: more) { [data-b1-cartao] { box-shadow: 0 0 0 1px var(--b1l-divisoria) !important; } }
 
 /* ── 4. Menu de escolha: colado na linha, ✓ à esquerda, "Pesquisar" no topo ────────────────────────────────────── */
 .b1l-menu-fundo { position: fixed; inset: 0; z-index: 200; background: var(--b1l-veu); animation: b1l-veu 0.18s ease-out; }
@@ -385,7 +385,7 @@
 .b1l-folha > .b1l-grupo { margin-bottom: 0; }
 
 /* ── 6. Listas e menus antigos do motor (celular), no desenho da lista e do menu do modelo ────────────────────── */
-@media (max-width: 639px) {
+@media (max-width: 767px) {
   /* A lista de escolha do motor (folha): fundo, pesquisa em cápsula, cartão de canto grande e ✓ na escolhida. */
   .mk-sheet:has(.mgs__lista):not(#mj#mj#mj#mj#mj#mj#mj), .mk-sheet:has(.mgs__lista) :is(.mk-sheet__head, .mk-sheet__body):not(#mj#mj#mj#mj#mj#mj#mj) { background: var(--b1l-fundo-tela) !important; }
   .mk-sheet:has(.mgs__lista) .mk-sheet__title:not(#mj#mj#mj#mj#mj#mj#mj) { color: var(--b1l-rotulo) !important; font-size: var(--b1l-letra); font-weight: 600; letter-spacing: var(--b1l-letra-espaco); }
@@ -421,7 +421,7 @@
 .b1l-filtros { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; padding: 0; }
 .b1l-folha > .b1l-secao { margin: 0 0 var(--b1l-secao-abaixo); padding: 0 var(--b1l-recuo); }
 
-@media (max-width: 639px) {
+@media (max-width: 767px) {
   /* Folhas de filtro, ordem e colunas (listas antigas do motor): mesma pesquisa, mesmo cartão, mesma linha. */
   .mk-sheet:has(.b1-fr-sheet, .mk-sel-lista, .mk-map-multi-options):not(#mj#mj#mj#mj#mj#mj#mj), .mk-sheet:has(.b1-fr-sheet, .mk-sel-lista, .mk-map-multi-options) :is(.mk-sheet__head, .mk-sheet__body):not(#mj#mj#mj#mj#mj#mj#mj) { background: var(--b1l-fundo-tela) !important; }
   .mk-sheet .mk-sel-lista:not(#mj#mj#mj#mj#mj#mj#mj) { margin: 0 calc(var(--b1l-borda) - 2px) 28px !important; padding: 0 !important; border: 0 !important; border-radius: var(--b1l-canto) !important; background: var(--b1l-fundo-cartao) !important; box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.03) !important; overflow: hidden; }
@@ -471,7 +471,7 @@
 /* ── 8. Menus, folhas e listas antigas que ainda não são as peças do modelo (celular) ──────────────────────────
    Só o que NÃO é linha de formulário: menu suspenso, folha da conta, lista de opções das atividades, itens de
    lista e o botão principal no fim de um passo. Linha e cartão de formulário não têm regra aqui: são o bloco 3. */
-@media (max-width: 639px) {
+@media (max-width: 767px) {
   :is(.mk-ll-dlg, .cadastro-b1) .mk-dp__rodape:empty:not(#mj#mj#mj#mj#mj#mj#mj) { display: none !important; }
   body :is(.mg-b1-glass-pop.mg-mais-opcoes, .mk-menu):not(#mj#mj#mj#mj#mj#mj#mj) { padding: 8px 0 !important; border: 0 !important; border-radius: var(--b1l-canto) !important; background: var(--b1l-fundo-cartao) !important; box-shadow: var(--b1l-sombra-menu) !important; overflow: hidden; }
   body :is(.mg-mais-opcoes .mg-b1-menuitem, .mk-menu [role="menuitem"]):not(#mj#mj#mj#mj#mj#mj#mj) { min-height: var(--b1l-item-menu) !important; padding: 6px 20px 6px 18px !important; gap: 12px !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; background-image: none !important; font-size: var(--b1l-letra) !important; line-height: var(--b1l-letra-altura) !important; font-weight: 400 !important; letter-spacing: var(--b1l-letra-espaco) !important; }

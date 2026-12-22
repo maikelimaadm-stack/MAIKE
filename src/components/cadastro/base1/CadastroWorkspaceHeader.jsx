@@ -10,7 +10,7 @@ const ChevronLeft = ICONE_DA_ACAO.voltar.web;
  */
 export default function CadastroWorkspaceHeader({ title, subtitle, isDetail, onBack, toolbar }) {
   return (
-    <header className="mg-card flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between px-3 py-2.5">
+    <header className="mk-painel__cab mg-card flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between px-3 py-2.5">
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         {isDetail && onBack ? (
           // D-PROD-564: o voltar é só o ‹, à esquerda, como em todas as telas.
@@ -24,7 +24,7 @@ export default function CadastroWorkspaceHeader({ title, subtitle, isDetail, onB
             <ChevronLeft className="h-4 w-4" aria-hidden />
           </button>
         ) : null}
-        <h1 className="text-base font-semibold text-[var(--mg-text-1)] truncate">{title}</h1>
+        <h1 className="mk-painel__titulo text-base font-semibold text-[var(--mg-text-1)] truncate">{title}</h1>
         {subtitle ? (
           <p className="text-xs text-[var(--mg-text-2)] leading-snug">{subtitle}</p>
         ) : null}

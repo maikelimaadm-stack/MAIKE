@@ -1007,7 +1007,7 @@ function LayoutShell({ children, currentPageName }) {
         aoBuscar={() => setSearchOpen(true)}
         aoClicarMenu={aoClicarMenu}
         conta={userMenu} />
-      <main ref={mainRef} className={`${naInicio ? "mk-painel " : telaMapa ? "" : "max-w-[1600px] "}mx-auto flex-1 min-h-0 w-full min-w-0 overflow-hidden md:pb-0 ${mostrarNavInferior ? "mk-main--nav pb-[calc(58px+var(--mk-tabbar-fundo))]" : "pb-0"}`}>
+      <main ref={mainRef} className={`${telaMapa ? "" : "mk-painel "}mx-auto flex-1 min-h-0 w-full min-w-0 overflow-hidden md:pb-0 ${mostrarNavInferior ? "mk-main--nav pb-[calc(58px+var(--mk-tabbar-fundo))]" : "pb-0"}`}>
         <div className="relative h-full min-h-0 overflow-hidden">
           {paginaLiberada ? <ErroDaTela>{children}</ErroDaTela> : permissoesCarregadas ?
           <div role="alert" data-testid="acesso-sem-tela" className="mx-auto max-w-md p-6 text-center text-sm text-slate-700">

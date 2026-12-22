@@ -211,7 +211,7 @@ describe("movimento do design no motor Base1 (6.32)", () => {
   });
 
   it("folha do celular: com o movimento ligado o ✕ fecha na hora (a cópia faz a descida do design)", () => {
-    consultas(["(max-width: 639px)"]);
+    consultas(["(max-width: 767px)"]);
     const onClose = vi.fn();
     render(
       <MobileSheet open onClose={onClose} label="Filtros">

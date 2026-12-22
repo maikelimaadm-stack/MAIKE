@@ -8,16 +8,16 @@
  *   tablet      768 a 1023 px
  *   computador  1024 px ou mais
  *
- * As peças do Base1 (linhas, folhas e cartões do celular) decidem em 639 px (`useCelular`): é o corte `pecasDeCelular`,
- * o mesmo do CSS delas. Levar uma peça para a faixa do celular muda o desenho entre 640 e 767 px: é trabalho de visual.
+ * As peças do Base1 (linhas, folhas e cartões do celular, `useCelular`) decidem no mesmo corte da casca desde a
+ * D-PROD-727, e o CSS delas também: entre 640 e 767 px não há mais casca de celular com peça de computador.
  *
  * D-PROD-693: nenhum outro arquivo de `src` escreve largura de tela à mão numa consulta (`larguraUnicaD693.test.js`).
  * O toque é outra pergunta (`pointer: coarse`): um tablet pode ter mouse e um computador pode ter tela de toque.
  */
 
-/** Até onde as peças do Base1 usam o desenho de celular (`src/lib/base1/modeloMobile.js`). */
-export const LARGURA_MAXIMA_DAS_PECAS_DE_CELULAR = 639;
 export const LARGURA_MAXIMA_DO_CELULAR = 767;
+/** Até onde as peças do Base1 usam o desenho de celular (`src/lib/base1/modeloMobile.js`). */
+export const LARGURA_MAXIMA_DAS_PECAS_DE_CELULAR = LARGURA_MAXIMA_DO_CELULAR;
 export const LARGURA_MAXIMA_DO_TABLET = 1023;
 
 export const CONSULTAS_DE_TELA = Object.freeze({
