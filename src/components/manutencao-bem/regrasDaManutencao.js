@@ -10,6 +10,7 @@ import { MODULO_LANCAR_ATIVIDADE, TELA_LANCAR_ATIVIDADE } from "@/components/lan
 import { numeroBr, textosDoMedidor } from "@/components/lancar-atividade/regrasDaTela";
 import { parseDecimalPtBR } from "@/domain/numeroPtBR";
 import { UNIDADE_DO_MEDIDOR, ehMedidorContador } from "@/lib/patrimonioDominio";
+import { diasEntre, somarDias } from "@/lib/diaCivil";
 
 /** Número de um texto ("2,5" ou "2.5") ou número; sem número, `null`. @param {unknown} valor @returns {number|null} */
 export const numeroDoTexto = (valor) => {
@@ -64,6 +65,44 @@ export const SITUACAO_DO_PLANO = Object.freeze({
 /** @param {unknown} situacao @returns {{ rotulo: string, tom: "ok"|"atencao"|"neutro" }} */
 export const situacaoDoPlano = (situacao) =>
   /** @type {any} */ (SITUACAO_DO_PLANO)[String(situacao || "")] || { rotulo: "Sem data", tom: "neutro" };
+
+/** "Próximo": falta até 10% do intervalo (a mesma fração do servidor, `planoManutencaoService`). */
+const FRACAO_PERTO = 0.1;
+
+/**
+ * D-PROD-692 — o plano como ele está AGORA neste aparelho: a preventiva que espera envio já conta como feita e os dias
+ * são contados até hoje, não até o dia da última cópia. É a mesma conta do servidor (`situacaoDoPlano`), que volta a
+ * mandar quando a preventiva sobe. Sem `hoje`, o plano fica como veio.
+ * @param {any} plano @param {any[]} manutencoes as do bem (as que esperam envio têm `_aguardando`) @param {string|null|undefined} hoje AAAA-MM-DD
+ */
+export const planoNoAparelho = (plano, manutencoes, hoje) => {
+  if (!plano || !hoje) return plano;
+  const feita = (manutencoes || [])
+    .filter((m) => m?._aguardando && m.plano_id && String(m.plano_id) === String(plano.id) && (!plano.ultima_data || String(m.data) >= String(plano.ultima_data)))
+    .sort((a, b) => String(b.data).localeCompare(String(a.data)))[0];
+  const ultimaData = feita ? feita.data_conclusao || feita.data : plano.ultima_data;
+  const proximaData = plano.intervalo_dias && ultimaData ? somarDias(String(ultimaData), Number(plano.intervalo_dias)) || null : (plano.proxima_data ?? null);
+  const faltamDias = proximaData ? diasEntre(hoje, proximaData) : numeroDoTexto(plano.faltam_dias);
+
+  const intervalo = numeroDoTexto(plano.intervalo_medidor);
+  const leituraFeita = feita ? numeroDoTexto(feita.leitura) : null;
+  const atual = numeroDoTexto(plano.leitura_atual);
+  const leituraAtual = leituraFeita !== null && (atual === null || leituraFeita > atual) ? leituraFeita : atual;
+  const faltamMedidor = leituraFeita !== null && intervalo !== null && leituraAtual !== null ? leituraFeita + intervalo - leituraAtual : numeroDoTexto(plano.faltam_medidor);
+
+  if (faltamDias === null && faltamMedidor === null) return plano;
+  const vencido = (faltamMedidor !== null && faltamMedidor <= 0) || (faltamDias !== null && faltamDias <= 0);
+  const perto =
+    (faltamMedidor !== null && intervalo !== null && faltamMedidor <= intervalo * FRACAO_PERTO) ||
+    (faltamDias !== null && Boolean(plano.intervalo_dias) && faltamDias <= Math.ceil(Number(plano.intervalo_dias) * FRACAO_PERTO));
+  return {
+    ...plano,
+    proxima_data: proximaData,
+    faltam_dias: faltamDias,
+    faltam_medidor: faltamMedidor,
+    situacao: vencido ? "VENCIDO" : perto ? "PROXIMO" : "EM_DIA",
+  };
+};
 
 /** A ordem da lista de planos: vencido, próximo, em dia. @param {any[]} planos */
 export const planosEmOrdem = (planos) => {
@@ -235,6 +274,24 @@ export const dadosDaManutencao = (form) => ({
   plano_id: form.tipo === "PREVENTIVA" ? form.plano_id : null,
   itens: form.itens.filter((i) => i.produto_id && i.local_estoque_id && numeroDoTexto(i.quantidade)),
 });
+
+/**
+ * D-PROD-692 — os nomes que a manutenção leva só no aparelho, para o detalhe dela enquanto espera envio (o corpo só tem
+ * ids). As peças vão na mesma ordem dos itens.
+ * @param {any} dados o `dadosDaManutencao` @param {{ planos: any[], oficinas: Array<{ id: string, rotulo: string }>|null, produtos: any[], depositos: any[] }} listas
+ */
+export const nomesDaManutencao = (dados, { planos, oficinas, produtos, depositos }) => {
+  /** @param {any[]|null} lista @param {unknown} id */
+  const achar = (lista, id) => (id ? (lista || []).find((x) => String(x?.id) === String(id)) : null);
+  return {
+    plano_nome: achar(planos, dados.plano_id)?.nome ?? null,
+    oficina_nome: achar(oficinas, dados.oficina_id)?.rotulo ?? null,
+    itens: (dados.itens || []).map((/** @type {any} */ i) => ({
+      produto_nome: achar(produtos, i.produto_id)?.nome ?? null,
+      local_estoque_nome: achar(depositos, i.local_estoque_id)?.nome ?? null,
+    })),
+  };
+};
 
 /** O formulário do plano a partir do gravado (alterar) ou vazio (novo). @param {any} plano */
 export const formDoPlano = (plano) => ({

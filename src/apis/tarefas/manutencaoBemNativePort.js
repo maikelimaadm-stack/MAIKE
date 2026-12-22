@@ -11,7 +11,8 @@
  * - PATCH  /planos-manutencao-bem/:id                        alterar o plano
  * - DELETE /planos-manutencao-bem/:id                        desligar o plano (`ativo` false)
  *
- * Só com internet: sem fila. Os corpos levam só o que o servidor aceita (`additionalProperties: false`) e os decimais
+ * D-PROD-691: lançar passa pelo motor de envio (sem internet, espera no aparelho); corrigir, concluir, excluir e os
+ * planos, só com internet. Os corpos levam só o que o servidor aceita (`additionalProperties: false`) e os decimais
  * vão como TEXTO com ponto ("2.5"): número do JSON é recusado. Os valores em R$ só voltam para quem vê custos.
  */
 
@@ -151,7 +152,7 @@ export const registrarEnvioDaManutencao = () =>
   });
 registrarEnvioDaManutencao();
 
-/** `dados.tela` (o nome do bem) fica só no aparelho. @param {Record<string, any>} dados */
+/** `dados.tela` (os nomes) fica só no aparelho. @param {Record<string, any>} dados */
 export const lancarManutencaoDoBem = (dados) =>
   gravarOuGuardar(TIPO_MANUTENCAO, { corpo: corpoDaManutencao(dados), ...(dados?.tela ? { tela: dados.tela } : {}) }, { empresaId: dados?.empresa_id ?? null, operationId: dados?.operation_id });
 
