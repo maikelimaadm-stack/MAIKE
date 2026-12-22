@@ -3,12 +3,14 @@
  *
  * 1. O aviso (já com a assinatura conferida) entra na fila e a Meta recebe o 200 na hora; o mesmo aviso de novo não entra.
  * 2. Uma mensagem por pessoa por vez, na ordem em que foi enviada. Fotos do mesmo álbum viram um documento só.
- * 3. A resposta é gravada antes de sair. Falhou certo, sai de novo depois; se pode ter saído, não se repete.
+ * 3. A resposta é gravada antes de sair. Falhou certo, sai de novo depois; se pode ter saído, não se repete. Na hora de
+ *    sair o acesso é conferido de novo, e uma pessoa recebe uma mensagem por vez, mesmo com duas funções mandando.
  *
  * Quem não tem vínculo não deixa nada no banco: recebe o aviso de como ligar o número, e só o código dele é olhado.
  * O que a função não terminou a tempo fica na fila; o agendador de 5 em 5 minutos passa por aqui.
  */
 import { createHash, randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 
 import { Prisma } from '@prisma/client';
 
@@ -18,7 +20,7 @@ import { TEXTOS } from '../../../../compartilhado/interacoes/textos.js';
 import { escritaDoWhatsApp, lerAviso, montarEnvios, situacaoMaisNova } from '../../../../compartilhado/interacoes/canais/whatsapp.js';
 import { CANAL, configDoCanal } from './canaisConfig.js';
 import { criarPorta } from './canalPorta.js';
-import { acharVinculo, pareceCodigo, tentarVincular } from './vinculoService.js';
+import { acharVinculo, lerPessoa, pareceCodigo, tentarVincular } from './vinculoService.js';
 import { ErroDaRede, redeDoCanal } from './whatsappRede.js';
 
 const SEGUNDO = 1000;
@@ -30,6 +32,7 @@ const MAX_NO_ALBUM = 8;
 const PRESA_MS = 2 * 60 * SEGUNDO;
 const TENTATIVAS = 3;
 const TENTATIVAS_DO_ENVIO = 5;
+const VOLTAS_DO_ENVIO = 5;
 /** Esperando na fila de uma pessoa; acima disto é enxurrada, e o resto não entra. */
 export const MAX_ESPERANDO = 30;
 /** A Meta só entrega texto livre até 24 h depois da última mensagem da pessoa. */
@@ -181,22 +184,39 @@ const tratarUma = async (/** @type {any} */ app, /** @type {any} */ config, /** 
   await terminar([linha, ...album], 'tratada');
 };
 
-/** Manda o que está pronto, na ordem de cada pessoa. @param {any} config @param {{ vinculoId?: string|null, log?: any }} [o] */
-export const enviarPendentes = async (config, { vinculoId = null, log } = {}) => {
+/** O número ainda pode receber isto? Desligado não recebe nada; com o acesso encerrado, só o recado de que encerrou. */
+const aindaPode = async (/** @type {any} */ e) => {
+  const v = await getPrismaClient().vinculoCanal.findFirst({ where: { id: e.vinculo_id, cliente_id: e.cliente_id, revogado_em: null } });
+  if (!v) return false;
+  return Boolean(await lerPessoa(v)) || corposDe({ texto: TEXTOS.acesso_encerrado }, paraDe(v)).some((c) => isDeepStrictEqual(c, e.corpo));
+};
+
+/** Pega este envio, se for a vez dele: com outro da mesma pessoa saindo, ou um mais antigo esperando, não é. */
+const pegarEnvio = (/** @type {any} */ e) => getPrismaClient().$executeRaw`
+  UPDATE "EnvioCanal" f SET "situacao" = 'enviando', "tentativas" = f."tentativas" + 1, "updatedAt" = NOW() AT TIME ZONE 'UTC'
+  WHERE f."id" = ${e.id} AND f."cliente_id" = ${e.cliente_id} AND f."situacao" = 'pendente'
+    AND NOT EXISTS (
+      SELECT 1 FROM "EnvioCanal" g WHERE g."cliente_id" = f."cliente_id" AND g."vinculo_id" = f."vinculo_id" AND g."id" <> f."id"
+        AND (g."situacao" = 'enviando' OR (g."situacao" = 'pendente' AND g."modo" = f."modo" AND (g."createdAt", g."ordem", g."id") < (f."createdAt", f."ordem", f."id"))))`;
+
+const mandarUmaVez = async (/** @type {any} */ config, /** @type {any} */ rede, /** @type {string|null} */ vinculoId, /** @type {any} */ log) => {
   const prisma = getPrismaClient();
-  const rede = redeDoCanal(config);
-  // Ficou "enviando" e a função caiu: pode ter saído. Não se manda duas vezes.
-  await prisma.envioCanal.updateMany({ where: { situacao: 'enviando', updatedAt: { lt: new Date(Date.now() - PRESA_MS) } }, data: { situacao: 'incerta', erro: 'interrompido' } });
-  await prisma.envioCanal.updateMany({ where: { situacao: 'pendente', createdAt: { lt: new Date(Date.now() - JANELA_MS) } }, data: { situacao: 'falhou', erro: 'fora_da_janela' } });
   // Trocou de modo com envio esperando: o simulado nunca sai de verdade, nem o de verdade pelo simulado.
-  const espera = await prisma.envioCanal.findMany({ where: { situacao: 'pendente', modo: config.modo, ...(vinculoId ? { vinculo_id: vinculoId } : {}) }, orderBy: [{ createdAt: 'asc' }, { ordem: 'asc' }], take: 100 });
+  const espera = await prisma.envioCanal.findMany({ where: { situacao: 'pendente', modo: config.modo, ...(vinculoId ? { vinculo_id: vinculoId } : {}) }, orderBy: [{ createdAt: 'asc' }, { ordem: 'asc' }, { id: 'asc' }], take: 100 });
   const parados = new Set();
   let enviados = 0;
   for (const e of espera) {
     if (parados.has(e.vinculo_id)) continue;
     if (e.disponivel_em > new Date()) { parados.add(e.vinculo_id); continue; }
     const deste = { id: e.id, cliente_id: e.cliente_id };
-    if (!(await prisma.envioCanal.updateMany({ where: { ...deste, situacao: 'pendente' }, data: { situacao: 'enviando', tentativas: { increment: 1 } } })).count) { parados.add(e.vinculo_id); continue; }
+    if (!(await pegarEnvio(e))) { parados.add(e.vinculo_id); continue; }
+    try {
+      if (!(await aindaPode(e))) { await prisma.envioCanal.updateMany({ where: deste, data: { situacao: 'falhou', erro: 'sem_acesso', corpo: {} } }); continue; }
+    } catch (err) {
+      // Não deu para conferir: nada saiu, então volta para a vez.
+      await prisma.envioCanal.updateMany({ where: deste, data: { situacao: 'pendente' } });
+      throw err;
+    }
     try {
       const { id } = await rede.enviar(e.corpo);
       await prisma.envioCanal.updateMany({ where: deste, data: { situacao: 'enviada', id_externo: id } });
@@ -209,6 +229,23 @@ export const enviarPendentes = async (config, { vinculoId = null, log } = {}) =>
       await prisma.envioCanal.updateMany({ where: deste, data: deNovo ? { situacao: 'pendente', erro, disponivel_em: new Date(Date.now() + 30 * SEGUNDO * 2 ** e.tentativas) } : { situacao: quando === 'incerta' ? 'incerta' : 'falhou', erro } });
       if (deNovo) parados.add(e.vinculo_id);
     }
+  }
+  return enviados;
+};
+
+/** Manda o que está pronto, na ordem de cada pessoa. @param {any} config @param {{ vinculoId?: string|null, log?: any }} [o] */
+export const enviarPendentes = async (config, { vinculoId = null, log } = {}) => {
+  const prisma = getPrismaClient();
+  const rede = redeDoCanal(config);
+  // Ficou "enviando" e a função caiu: pode ter saído. Não se manda duas vezes.
+  await prisma.envioCanal.updateMany({ where: { situacao: 'enviando', updatedAt: { lt: new Date(Date.now() - PRESA_MS) } }, data: { situacao: 'incerta', erro: 'interrompido' } });
+  await prisma.envioCanal.updateMany({ where: { situacao: 'pendente', createdAt: { lt: new Date(Date.now() - JANELA_MS) } }, data: { situacao: 'falhou', erro: 'fora_da_janela' } });
+  // Enquanto esta função mandava, outra pode ter deixado uma resposta esperando a vez: olha de novo antes de sair.
+  let enviados = 0;
+  for (let volta = 0; volta < VOLTAS_DO_ENVIO; volta += 1) {
+    const n = await mandarUmaVez(config, rede, vinculoId, log);
+    enviados += n;
+    if (!n) break;
   }
   return enviados;
 };

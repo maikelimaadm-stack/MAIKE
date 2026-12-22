@@ -391,6 +391,46 @@ describe('fila e envio', () => {
       const n = tentativas.length; await enviarPendentes(configDoCanal()); assert.equal(tentativas.length, n);
     }
   });
+  test('o que esperava para sair não chega a número desligado nem a quem perdeu o acesso', async () => {
+    const x = await cenario(); await ligar(x);
+    const deixarEsperando = async () => {
+      definirRede({ ...rede, enviar: async () => { throw new ErroDaRede('depois', '130429'); } });
+      roteiro([final('Saldo de 40 KG.')]);
+      await conversar(x.sim.texto('quanto tem de ureia?'));
+      await prisma().envioCanal.updateMany({ where: { situacao: 'pendente' }, data: { disponivel_em: new Date(0) } });
+      rede = criarRedeSimulada(); definirRede(rede);
+    };
+    await deixarEsperando();
+    assert.equal(await prisma().envioCanal.count({ where: { situacao: 'pendente' } }), 1);
+    const [v] = (await chamar('GET', '/conta/whatsapp', x.token)).json().vinculos;
+    assert.equal((await chamar('DELETE', `/conta/whatsapp/${v.id}`, x.token)).statusCode, 200);
+    await enviarPendentes(configDoCanal());
+    assert.equal(rede.saidas.length, 0, 'número desligado não recebe o que estava na fila');
+    const parado = await prisma().envioCanal.findFirstOrThrow({ where: { erro: 'sem_acesso' } });
+    assert.deepEqual([parado.situacao, parado.corpo], ['falhou', {}], 'e o texto não fica guardado');
+
+    await ligar(x); await deixarEsperando();
+    await prisma().usuario.update({ where: { id: x.adm.usuario.id }, data: { ativo: false } });
+    await enviarPendentes(configDoCanal());
+    assert.equal(rede.saidas.length, 0, 'conta desativada também não');
+    const [aviso] = await conversar(x.sim.texto('oi'));
+    assert.match(texto(aviso), /está encerrado/, 'mas quem escreve ainda é avisado de que encerrou');
+  });
+  test('duas funções mandando ao mesmo tempo: uma mensagem por vez, na ordem, sem sobrar nenhuma', async () => {
+    const x = await cenario(); await ligar(x);
+    const v = await prisma().vinculoCanal.findFirstOrThrow({ where: { revogado_em: null } });
+    const guardar = (corpo, ordem) => ({ cliente_id: x.c, vinculo_id: v.id, canal: 'whatsapp', modo: 'simulado', ordem, corpo });
+    await prisma().envioCanal.createMany({ data: ['1', '2', '3'].map((body, i) => guardar({ type: 'text', text: { body } }, i)) });
+    const ordem = []; let juntas = 0; let maior = 0; let chegouOutra = false;
+    definirRede({ ...rede, enviar: async (corpo) => {
+      juntas += 1; maior = Math.max(maior, juntas); ordem.push(corpo.text.body);
+      if (!chegouOutra) { chegouOutra = true; await prisma().envioCanal.create({ data: guardar({ type: 'text', text: { body: '4' } }, 0) }); assert.equal(await enviarPendentes(configDoCanal()), 0, 'a outra função espera a vez'); }
+      await new Promise((r) => { setTimeout(r, 20); });
+      juntas -= 1; return { id: randomUUID() };
+    } });
+    await Promise.all([enviarPendentes(configDoCanal()), enviarPendentes(configDoCanal())]);
+    assert.deepEqual([ordem, maior], [['1', '2', '3', '4'], 1]);
+  });
   test('situação da Meta: só avança e guarda se foi cobrada; envio de um modo não sai no outro', async () => {
     const x = await cenario(); await ligar(x);
     roteiro([final('certo')]);
