@@ -56,7 +56,8 @@
  *   listarCadastro: (alvo: string, empresaId: string, o: { so_nome: boolean, busca?: string, limite: number }) => Promise<{ itens: ItemDeCadastro[], completo: boolean }>,
  *   umaVezSo: (tipo: string, operationId: string, conteudo: any, fazer: () => Promise<any>) => Promise<{ repetido: boolean, resposta: any }>,
  *   anotar: (evento: { acao: string, entidade: string, id: string, antes?: any, depois?: any }) => Promise<void>,
- * }} Armazem  sempre preso a UM cliente e dentro de UMA transação. `lerCadastro` respeita a permissão da tela de origem; com `so_nome`, basta existir, e só volta o nome
+ *   contexto?: () => Promise<Record<string, any>>,
+ * }} Armazem  sempre preso a UM cliente e dentro de UMA transação. `lerCadastro` respeita a permissão da tela de origem; com `so_nome`, basta existir, e só volta o nome. `contexto`: o que a conferência de outros tipos precisa saber desta pessoa
  *
  * @typedef {{
  *   catalogo: import('../catalogo.js').CatalogoDoHospedeiro,

@@ -245,6 +245,24 @@ export const listarPlanos = async (contexto, filtros) => {
 };
 
 /**
+ * Os planos ativos com a situação de hoje, numa conexão já aberta (a plataforma lê dentro da transação dela, um por vez).
+ * @param {any} tx @param {{ clienteId: string, empresaId: string, bemId?: string|null, hoje: string, limite: number }} f
+ */
+export const lerPlanosComSituacao = async (tx, { clienteId, empresaId, bemId = null, hoje, limite }) => {
+  const planos = await tx.planoManutencaoBem.findMany({
+    where: { cliente_id: clienteId, empresa_id: empresaId, ativo: true, ...(bemId ? { bem_id: bemId } : {}) }, select: SELECAO_PLANO, orderBy: { id: 'asc' }, take: limite,
+  });
+  /** @type {Map<string, string|null>} */
+  const leituras = new Map();
+  const prontos = [];
+  for (const p of planos) {
+    if (!leituras.has(p.bem_id)) leituras.set(p.bem_id, await leituraAtualDoBem(tx, clienteId, p.bem));
+    prontos.push(comoPlanoPublico(p, situacaoDoPlano(p, { leituraAtual: leituras.get(p.bem_id) ?? null, hoje })));
+  }
+  return prontos;
+};
+
+/**
  * Criar o plano do bem.
  * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
  * @param {Record<string, any>} entrada

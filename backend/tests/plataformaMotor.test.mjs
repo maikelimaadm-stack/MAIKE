@@ -158,6 +158,15 @@ describe('fórmulas', () => {
     assert.deepEqual([reais.valor, reais.moeda], ['3.5', 'BRL']);
     assert.equal(conta('v', [{ v: '1', m: 'BRL' }, { v: '2', m: 'USD' }]).motivo, 'MOEDAS_MISTURADAS');
     assert.equal(avaliarFormula({ op: 'se_vazio', args: [total('q'), { valor: '0' }] }, { itens: [{ q: '1', u: 'KG' }, { q: '2', u: 'L' }] }, { campos }).motivo, 'UNIDADES_MISTURADAS', 'trocar por zero esconderia o erro');
+    // Média com peso: a linha sem peso fica fora da conta, e a unidade e a moeda dela também.
+    campos.itens.campos.p = { tipo: 'decimal' };
+    const media = (campo, itens) => avaliarFormula({ agregar: 'media_ponderada', tabela: 'itens', valor: { campo }, peso: { campo: 'p' } }, { itens }, { campos });
+    const semPeso = media('q', [{ q: '10', u: 'KG', p: '1' }, { q: '20', u: 'L', p: null }]);
+    assert.deepEqual([semPeso.valor, semPeso.avisos.map((x) => x.codigo)], ['10', ['VALORES_VAZIOS_IGNORADOS']]);
+    const umaMoeda = media('v', [{ v: '10', m: 'BRL', p: '1' }, { v: '20', m: 'USD', p: null }]);
+    assert.deepEqual([umaMoeda.valor, umaMoeda.moeda], ['10', 'BRL']);
+    assert.equal(media('q', [{ q: '10', u: 'KG', p: '1' }, { q: '20', u: 'L', p: '1' }]).motivo, 'UNIDADES_MISTURADAS');
+    assert.equal(media('v', [{ v: '10', m: 'BRL', p: '1' }, { v: '20', m: 'USD', p: '1' }]).motivo, 'MOEDAS_MISTURADAS');
   });
 
   test('número com a unidade noutra coluna só se junta com quem usa a mesma coluna; duas moedas nunca somam', () => {

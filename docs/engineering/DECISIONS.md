@@ -16586,46 +16586,6 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** reverter o commit; nada gravado muda.
 - **Testes:** smoke `mapaSobrasD726` (novo), `mapaFocoBarraV12` (BARRA-13); visual `mapa-ponto` e `mapa-filtros-tarefas`; `larguras.spec` mede o cartão das tarefas de 320 a 1366 px.
 
-## D-PROD-740 — MAK Studio: a base de definições (rascunho, versões e publicação)
-
-**Data:** 2026-12-22 · **Tipo:** servidor, com migração EXPAND (2 tabelas novas), sem tela · **Base:** D-PROD-734, D-PROD-03
-
-- **Contexto:** o MAK Studio cria módulos e aplicativos sem programar. A definição é um documento declarativo, com campos, regras e telas de uma lista fechada; nada dela vira código, SQL ou tabela nova.
-- **Decisão:** (1) o núcleo e o serviço moram em `compartilhado/makStudio/`, sem importar nada do MAIKE, e falam com o sistema por uma porta (`backend/src/plataforma/porta/studio.js`); (2) `Definicao` guarda o rascunho e o que está publicado; `DefinicaoVersao` guarda cada documento publicado, com número e sha256, e o servidor nunca o altera; (3) `tipo` é conferido no serviço, sem lista no banco, para relatório, automação e indicador usarem a mesma base sem migração; (4) publicar para teste cria a versão, e publicar para todos só promove a que já está em teste; (5) toda gravação leva `operation_id` e a `versao` que a pessoa viu; o recibo não guarda o documento.
-- **Acesso:** tela `mak-studio` (`visualizar`, `configurar`, `publicar`). Cada módulo criado tem a própria linha, `studio:<id>`, com `grupos: { <grupo>: 'ver' | 'editar' }` para campo restrito; quem não vê o campo recebe só o aviso de que ele existe.
-- **Assistente:** três operações no catálogo, iguais para todos os tipos: `studio.definicao.criar`, `.alterar` e `.publicar`. A IA propõe; quem confirma e publica é a pessoa.
-- **Desligado:** sem `MAK_STUDIO_LIGADO_PARA`, as rotas recusam e o catálogo do assistente não mostra o Studio. Com a chave e sem a tabela, a recusa diz que falta a atualização do banco.
-- **Alternativa recusada:** uma tabela nova por módulo criado. Pediria DDL a cada publicação, com o usuário do servidor dono de tabela.
-- **Fora desta PR:** registros, formulários, listas, uso no aparelho, aplicativos na tela e item de menu.
-- **Reversão:** tirar a chave desliga na hora; o código volta revertendo o commit; as tabelas podem ficar (ninguém mais as lê).
-- **Testes:** backend `makStudioDefinicoes`; smoke `makStudioNucleo`, `makStudioServico`, `makStudioSemInternet` e `makStudioPermissoes`.
-
-## D-PROD-741 — MAK Studio: registros dos módulos, no servidor e no aparelho sem internet
-
-**Data:** 2026-12-22 · **Tipo:** servidor, com migração EXPAND (4 tabelas novas), e código do aplicativo sem tela · **Base:** D-PROD-740, D-PROD-309, D-PROD-691
-
-- **Contexto:** com a definição publicada, falta usar o módulo: preencher, listar, relacionar, aprovar e trabalhar sem sinal, para qualquer módulo, sem código novo por módulo.
-- **Decisão:** (1) o registro guarda os valores em JSON e, à parte, um índice (`RegistroStudioIndice`) só dos campos marcados para filtrar ou ordenar, em colunas por natureza (texto, número, data, código); quem filtra ou ordena é o banco, sempre dentro da organização, da empresa e do módulo (a FK leva a empresa junto: índice não aponta para registro de outra fazenda, e fazenda com registro não se apaga); (2) um comando único (`POST /studio/registros`) cria, altera, confirma, aprova, recusa, cancela e exclui, com `operation_id` e a versão que a pessoa viu; (3) o servidor confere contra a versão em que o registro foi feito, relê cada cadastro citado e refaz as contas; o que a versão nova passou a pedir fica marcado para revisão, sem perder o registro; (4) formulário, lista e filtros saem da definição como descrição (`tela.js`, `consulta.js`), e quem desenha são os componentes que o MAIKE já tem; (5) integração (estoque, financeiro) é só pedido simulado, que o cancelamento desfaz; (6) o módulo publicado é fonte de dados da Plataforma (`studio.<id>`), por pessoa, e os fatos (`studio.registro.*`) saem do histórico.
-- **Sem internet:** nenhuma fila nova. Um tipo de envio no motor (`studio.registro`) serve para todos os módulos; a lista é a sincronização incremental, que passou a aceitar uma família de caminhos (`registrarFamiliaIncremental`); a cópia tem o nome da versão e do que a pessoa vê (`visao`), então permissão ou versão trocada não continua cópia antiga. Só quem já abriu o Studio no aparelho faz pedidos dele na sincronização. O uso é `compartilhado/makStudio/uso.js`, e `src/makStudio/porta/` o liga ao MAIKE.
-- **Acesso:** a linha do módulo (`studio:<id>`) na permissão da pessoa, conferida no serviço a cada pedido; campo restrito não aparece, não filtra, não ordena e não se altera.
-- **Limites:** 2,8 MB de fotos por envio, 5.000 registros por módulo na cópia do aparelho, 2.000 itens por cadastro. "Fotos só no Wi-Fi" e "sincronizar manualmente" existem na definição e ainda não mudam o envio: o motor não distingue a rede.
-- **Alternativa recusada:** índice GIN sobre o JSON inteiro. Não ordena, não compara número e indexaria o que ninguém filtra.
-- **Reversão:** tirar `MAK_STUDIO_LIGADO_PARA` desliga na hora; as tabelas podem ficar.
-- **Testes:** backend `makStudioRegistros`; smoke `makStudioNoCelular` (peças reais do aplicativo e rotas reais), `makStudioTela` e `makStudioSemInternet`.
-
-## D-PROD-742 — MAK Studio: modelos prontos e criação por conversa, simulada
-
-**Data:** 2026-12-22 · **Tipo:** código compartilhado, sem migração, sem rota e sem tela · **Base:** D-PROD-740, D-PROD-741
-
-- **Contexto:** o proprietário pediu dois aplicativos de demonstração (Saída de madeira e Checklist de máquinas), modelos reaproveitáveis e a criação conversando, sem chamada paga nesta etapa.
-- **Decisão, modelos:** um modelo é só dado, em `compartilhado/makStudio/hospedeiro/modelos/`: um ou mais módulos e o aplicativo que os junta (`modelo:<chave>` vira o id ao criar). Usar um modelo cria rascunhos pelo serviço de sempre (`guardarPecas`), que continua de onde parou se o envio cair. Depois disso não há ligação com o modelo: mudar o modelo não alcança quem já o usou. Só aparece o modelo que passa inteiro na conferência com o catálogo do sistema.
-- **Decisão, conversa:** `compartilhado/makStudio/simulado/` ocupa o lugar da IA com frases reconhecidas por regras escritas. Devolve alterações da lista fechada, passa pela mesma conferência, prévia e comparação, e nunca grava nem publica: quem guarda é a pessoa. O que não sabe, diz. Cadastro que a pessoa não pode abrir não é oferecido. Fica fora do `index.js`, para não ir junto com as telas; quando o MAK IA assumir (passo 7), a pasta sai e o resto fica.
-- **Ajuste no servidor:** a própria pessoa pode se pôr como responsável ou operador mesmo sem a permissão que mostra a lista de usuários.
-- **Lugar do campo:** `adicionar_campo` e `mover_campo` aceitam a seção do formulário; pela conversa, o campo entra na seção que a pessoa está vendo.
-- **Alternativa recusada:** guardar os modelos no banco. Pediria migração e cópia por organização para um conteúdo que muda junto com o código.
-- **Reversão:** reverter o commit; nada gravado depende dele.
-- **Testes:** smoke `makStudioConversa` e `makStudioNoCelular` (os dois aplicativos, do pedido à versão nova, com o código real do aplicativo); backend `makStudioRegistros` (os dois modelos no banco).
-
 ## D-PROD-728 — Início sem o painel branco e na largura toda
 
 **Data:** 2026-12-22 · **Tipo:** visual, sem migração e sem mudança de dados · **Base:** D-PROD-504, D-PROD-551, D-PROD-720 (superada no painel branco do Início)
@@ -16751,5 +16711,59 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **R14/R15/R16:** mesmo desenho do cartão, só com mais linhas. No iPhone a conversa segue desligada (D-PROD-230).
 - **Reversão:** reverter o commit.
 - **Testes:** `assistenteCartaoCompleto` monta um corpo com todos os campos de cada rota lançável e procura um por um no cartão; e confirma uma entrada com desconto, frete, lote e validade de ponta a ponta.
+
+## D-PROD-731 — Automações por regra com condição, propostas e central de avisos (PR 2)
+
+**Data:** 2026-12-22 · **Tipo:** configuração (servidor, código compartilhado e banco), sem tela · **Base:** D-PROD-591, D-PROD-734, D-PROD-750
+
+- **Autorização:** o mesmo pedido da D-PROD-734. A migração em produção segue a regra própria: não vai junto com a PR. Relatório: [`MAIKE-PLATAFORMA-02-AUTOMACOES-D731-REPORT.md`](./MAIKE-PLATAFORMA-02-AUTOMACOES-D731-REPORT.md).
+- **Decisão, regra:** a automação é um documento de dados (quando, o que olhar, condição, o que fazer), guardado e publicado como qualquer definição do módulo. A linha de `Automacao` guarda só o andamento em cada fazenda. Nasce desligada.
+- **Decisão, o que ela faz:** avisar dentro do sistema ou deixar um lançamento pronto. **Automação não grava lançamento.** A proposta só vira lançamento pela rota real, com a sessão, a permissão e o recibo de quem confirmou. Só operação que cria pode ser proposta; mudar, cancelar, excluir e criar automação ficam de fora.
+- **Decisão, permissão:** roda com a permissão de quem publicou, relida na hora. Aviso e proposta guardam de que dados vieram e que campos citam, e quem não vê algum deles não vê o aviso nem a proposta.
+- **Decisão, repetição:** a situação avisa quando começa e cala enquanto dura. Há uma proposta em aberto por situação, garantido por índice no banco. O que passa do limite do dia não é marcado e sai na próxima vez.
+- **Decisão, erro:** espera crescente e, na oitava falha seguida, desliga com aviso a quem publicou e aos administradores. O texto do banco ou do código não chega à pessoa; vai para o registro do servidor.
+- **Alternativa recusada:** deixar a automação lançar sozinha com valor baixo. Pede fluxo de autorização próprio, e o proprietário vedou ação financeira automática sem ele.
+- **Reversão:** reverter o commit; as tabelas e colunas novas podem ficar.
+- **Testes:** `plataformaAutomacoesMotor`, `plataformaAutomacoes`, `plataformaDados`.
+
+## D-PROD-740 — MAK Studio: a base de definições (rascunho, versões e publicação)
+
+**Data:** 2026-12-22 · **Tipo:** servidor, com 2 tabelas novas (na migração da D-PROD-731), sem tela · **Base:** D-PROD-734, D-PROD-03
+
+- **Contexto:** o MAK Studio cria módulos e aplicativos sem programar. A definição é um documento declarativo, com campos, regras e telas de uma lista fechada; nada dela vira código, SQL ou tabela nova.
+- **Decisão:** (1) o núcleo e o serviço moram em `compartilhado/makStudio/`, sem importar nada do MAIKE, e falam com o sistema por uma porta (`backend/src/plataforma/porta/studio.js`); (2) `Definicao` guarda o rascunho e o que está publicado; `DefinicaoVersao` guarda cada documento publicado, com número e sha256, e o servidor nunca o altera; (3) `tipo` é conferido no serviço, sem lista no banco, para relatório, automação e indicador usarem a mesma base sem migração; (4) publicar para teste cria a versão, e publicar para todos só promove a que já está em teste; (5) toda gravação leva `operation_id` e a `versao` que a pessoa viu; o recibo não guarda o documento.
+- **Acesso:** tela `mak-studio` (`visualizar`, `configurar`, `publicar`). Cada módulo criado tem a própria linha, `studio:<id>`, com `grupos: { <grupo>: 'ver' | 'editar' }` para campo restrito; quem não vê o campo recebe só o aviso de que ele existe.
+- **Assistente:** três operações no catálogo, iguais para todos os tipos: `studio.definicao.criar`, `.alterar` e `.publicar`. A IA propõe; quem confirma e publica é a pessoa.
+- **Desligado:** sem `MAK_STUDIO_LIGADO_PARA`, as rotas recusam e o catálogo do assistente não mostra o Studio. Com a chave e sem a tabela, a recusa diz que falta a atualização do banco.
+- **Alternativa recusada:** uma tabela nova por módulo criado. Pediria DDL a cada publicação, com o usuário do servidor dono de tabela.
+- **Fora desta PR:** registros, formulários, listas, uso no aparelho, aplicativos na tela e item de menu.
+- **Reversão:** tirar a chave desliga na hora; o código volta revertendo o commit; as tabelas podem ficar (ninguém mais as lê).
+- **Testes:** backend `makStudioDefinicoes`; smoke `makStudioNucleo`, `makStudioServico`, `makStudioSemInternet` e `makStudioPermissoes`.
+
+## D-PROD-741 — MAK Studio: registros dos módulos, no servidor e no aparelho sem internet
+
+**Data:** 2026-12-22 · **Tipo:** servidor, com migração EXPAND (4 tabelas novas), e código do aplicativo sem tela · **Base:** D-PROD-740, D-PROD-309, D-PROD-691
+
+- **Contexto:** com a definição publicada, falta usar o módulo: preencher, listar, relacionar, aprovar e trabalhar sem sinal, para qualquer módulo, sem código novo por módulo.
+- **Decisão:** (1) o registro guarda os valores em JSON e, à parte, um índice (`RegistroStudioIndice`) só dos campos marcados para filtrar ou ordenar, em colunas por natureza (texto, número, data, código); quem filtra ou ordena é o banco, sempre dentro da organização, da empresa e do módulo (a FK leva a empresa junto: índice não aponta para registro de outra fazenda, e fazenda com registro não se apaga); (2) um comando único (`POST /studio/registros`) cria, altera, confirma, aprova, recusa, cancela e exclui, com `operation_id` e a versão que a pessoa viu; (3) o servidor confere contra a versão em que o registro foi feito, relê cada cadastro citado e refaz as contas; o que a versão nova passou a pedir fica marcado para revisão, sem perder o registro; (4) formulário, lista e filtros saem da definição como descrição (`tela.js`, `consulta.js`), e quem desenha são os componentes que o MAIKE já tem; (5) integração (estoque, financeiro) é só pedido simulado, que o cancelamento desfaz; (6) o módulo publicado é fonte de dados da Plataforma (`studio.<id>`), por pessoa, e os fatos (`studio.registro.*`) saem do histórico.
+- **Sem internet:** nenhuma fila nova. Um tipo de envio no motor (`studio.registro`) serve para todos os módulos; a lista é a sincronização incremental, que passou a aceitar uma família de caminhos (`registrarFamiliaIncremental`); a cópia tem o nome da versão e do que a pessoa vê (`visao`), então permissão ou versão trocada não continua cópia antiga. Só quem já abriu o Studio no aparelho faz pedidos dele na sincronização. O uso é `compartilhado/makStudio/uso.js`, e `src/makStudio/porta/` o liga ao MAIKE.
+- **Acesso:** a linha do módulo (`studio:<id>`) na permissão da pessoa, conferida no serviço a cada pedido; campo restrito não aparece, não filtra, não ordena e não se altera.
+- **Limites:** 2,8 MB de fotos por envio, 5.000 registros por módulo na cópia do aparelho, 2.000 itens por cadastro. "Fotos só no Wi-Fi" e "sincronizar manualmente" existem na definição e ainda não mudam o envio: o motor não distingue a rede.
+- **Alternativa recusada:** índice GIN sobre o JSON inteiro. Não ordena, não compara número e indexaria o que ninguém filtra.
+- **Reversão:** tirar `MAK_STUDIO_LIGADO_PARA` desliga na hora; as tabelas podem ficar.
+- **Testes:** backend `makStudioRegistros`; smoke `makStudioNoCelular` (peças reais do aplicativo e rotas reais), `makStudioTela` e `makStudioSemInternet`.
+
+## D-PROD-742 — MAK Studio: modelos prontos e criação por conversa, simulada
+
+**Data:** 2026-12-22 · **Tipo:** código compartilhado, sem migração, sem rota e sem tela · **Base:** D-PROD-740, D-PROD-741
+
+- **Contexto:** o proprietário pediu dois aplicativos de demonstração (Saída de madeira e Checklist de máquinas), modelos reaproveitáveis e a criação conversando, sem chamada paga nesta etapa.
+- **Decisão, modelos:** um modelo é só dado, em `compartilhado/makStudio/hospedeiro/modelos/`: um ou mais módulos e o aplicativo que os junta (`modelo:<chave>` vira o id ao criar). Usar um modelo cria rascunhos pelo serviço de sempre (`guardarPecas`), que continua de onde parou se o envio cair. Depois disso não há ligação com o modelo: mudar o modelo não alcança quem já o usou. Só aparece o modelo que passa inteiro na conferência com o catálogo do sistema.
+- **Decisão, conversa:** `compartilhado/makStudio/simulado/` ocupa o lugar da IA com frases reconhecidas por regras escritas. Devolve alterações da lista fechada, passa pela mesma conferência, prévia e comparação, e nunca grava nem publica: quem guarda é a pessoa. O que não sabe, diz. Cadastro que a pessoa não pode abrir não é oferecido. Fica fora do `index.js`, para não ir junto com as telas; quando o MAK IA assumir (passo 7), a pasta sai e o resto fica.
+- **Ajuste no servidor:** a própria pessoa pode se pôr como responsável ou operador mesmo sem a permissão que mostra a lista de usuários.
+- **Lugar do campo:** `adicionar_campo` e `mover_campo` aceitam a seção do formulário; pela conversa, o campo entra na seção que a pessoa está vendo.
+- **Alternativa recusada:** guardar os modelos no banco. Pediria migração e cópia por organização para um conteúdo que muda junto com o código.
+- **Reversão:** reverter o commit; nada gravado depende dele.
+- **Testes:** smoke `makStudioConversa` e `makStudioNoCelular` (os dois aplicativos, do pedido à versão nova, com o código real do aplicativo); backend `makStudioRegistros` (os dois modelos no banco).
 
 <!-- Próxima decisão: D-PROD-657 -->
