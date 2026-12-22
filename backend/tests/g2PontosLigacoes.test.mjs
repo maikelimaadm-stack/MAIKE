@@ -264,20 +264,16 @@ describe('G2 — bebedouro', () => {
     assert.notEqual(r.statusCode, 204);
   });
 
-  test(
-    'S1b — status 409/404 dos códigos novos',
-    { todo: 'depende de declarar PONTO_SUPLEMENTACAO_COM_HISTORICO, BEBEDOURO_COM_HISTORICO e PONTO_SUPLEMENTACAO_NOT_FOUND em backend/src/shared/errors/errorCodes.js (fora da frente G2)' },
-    async () => {
-      const c = await conta();
-      const b = await criarBeb(c);
-      await prisma().bebedouroHistorico.create({ data: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, dados: { bebedouro_id: b.id } } });
-      assert.equal((await req('DELETE', `/bebedouros/${b.id}`, c.token)).statusCode, 409);
-      const cocho = await criarSupl(c, { numero_ponto: '90' });
-      await prisma().suplementacaoEvento.create({ data: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, dados: { ponto_suplementacao_id: cocho.id } } });
-      assert.equal((await req('DELETE', `/pontos-suplementacao/${cocho.id}`, c.token)).statusCode, 409);
-      assert.equal((await req('GET', '/pontos-suplementacao/nao-existe/elegibilidade-exclusao', c.token)).statusCode, 404);
-    }
-  );
+  test('S1b — status 409/404 dos códigos novos', async () => {
+    const c = await conta();
+    const b = await criarBeb(c);
+    await prisma().bebedouroHistorico.create({ data: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, dados: { bebedouro_id: b.id } } });
+    assert.equal((await req('DELETE', `/bebedouros/${b.id}`, c.token)).statusCode, 409);
+    const cocho = await criarSupl(c, { numero_ponto: '90' });
+    await prisma().suplementacaoEvento.create({ data: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, dados: { ponto_suplementacao_id: cocho.id } } });
+    assert.equal((await req('DELETE', `/pontos-suplementacao/${cocho.id}`, c.token)).statusCode, 409);
+    assert.equal((await req('GET', '/pontos-suplementacao/nao-existe/elegibilidade-exclusao', c.token)).statusCode, 404);
+  });
 });
 
 describe('G2 — desfazer a criação do ponto sem a permissão de excluir', () => {

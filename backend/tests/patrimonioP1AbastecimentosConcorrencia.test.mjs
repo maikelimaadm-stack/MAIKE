@@ -439,17 +439,17 @@ describe('C6 — abastecimento × PATCH do bem', () => {
     assert.equal((await A.bem(s.token, s.e1.id, s.trator.id)).versao, bem0.versao, 'o abastecimento não mexe na versão do bem');
     // (c) ajuste de cadastro 1600 em 06-12 (≥ piso) segura o Bem; o abastecimento 1590 em 06-13 (válido ANTES do ajuste) espera,
     //     relê o medidor sob a trava e recusa: o ponto do cadastro (06-12) agora é anterior e maior
-    const fotoC = JSON.stringify(await prisma().abastecimentoBem.findMany({ where: { cliente_id: s.c } }));
+    const fotoC = JSON.stringify(await prisma().abastecimentoBem.findMany({ where: { cliente_id: s.c }, orderBy: { id: 'asc' } }));
     const c = await corrida(s, { tabela: 'AuditLog', condicao: `NEW.entidade = 'BemPatrimonial'` },
       () => A.req('PATCH', `/bens-patrimoniais/${s.trator.id}`, s.token, { empresa_id: s.e1.id, versao: bem0.versao, medidor: { tipo: 'HORIMETRO', leitura_atual: '1600', data_leitura: '2027-06-12' } }),
       () => A.confirmar(s.operador.token, corpoAbastecimento(s, { quantidade: '10', data_operacional: '2027-06-13', medidor_leitura: '1590' })));
     assert.equal(c.r1.statusCode, 200, c.r1.body);
     assert.deepEqual(erro(c.r2), [422, 'MEDIDOR_LEITURA_REGRESSIVA', 'medidor_leitura', 'leitura_regressiva'], c.r2.body);
-    assert.equal(JSON.stringify(await prisma().abastecimentoBem.findMany({ where: { cliente_id: s.c } })), fotoC, 'nada gravado pelo perdedor');
+    assert.equal(JSON.stringify(await prisma().abastecimentoBem.findMany({ where: { cliente_id: s.c }, orderBy: { id: 'asc' } })), fotoC, 'nada gravado pelo perdedor');
     // (a) PATCH inativando o tanque segura o Bem; o abastecimento espera e recusa
     const t = s.trator.tanques[0];
     const bem1 = await A.bem(s.token, s.e1.id, s.trator.id);
-    const fotoAntes = JSON.stringify(await prisma().abastecimentoBem.findMany({ where: { cliente_id: s.c } }));
+    const fotoAntes = JSON.stringify(await prisma().abastecimentoBem.findMany({ where: { cliente_id: s.c }, orderBy: { id: 'asc' } }));
     const a = await corrida(s, { tabela: 'AuditLog', condicao: `NEW.entidade = 'BemPatrimonial'` },
       () => A.req('PATCH', `/bens-patrimoniais/${s.trator.id}`, s.token, {
         empresa_id: s.e1.id, versao: bem1.versao,
@@ -458,7 +458,7 @@ describe('C6 — abastecimento × PATCH do bem', () => {
       () => A.confirmar(s.operador.token, corpoAbastecimento(s, { quantidade: '10' })));
     assert.equal(a.r1.statusCode, 200, a.r1.body);
     assert.deepEqual(erro(a.r2), [422, 'ABASTECIMENTO_TANQUE_INVALIDO', 'tanque_id', 'tanque_inativo'], a.r2.body);
-    assert.equal(JSON.stringify(await prisma().abastecimentoBem.findMany({ where: { cliente_id: s.c } })), fotoAntes, 'nada gravado pelo perdedor');
+    assert.equal(JSON.stringify(await prisma().abastecimentoBem.findMany({ where: { cliente_id: s.c }, orderBy: { id: 'asc' } })), fotoAntes, 'nada gravado pelo perdedor');
     assert.equal(await coerente(s, s.diesel, 'C6'), '70.0000');
     semConflito(a.r1, a.r2, b.r1, b.r2, c.r1, c.r2);
   });
