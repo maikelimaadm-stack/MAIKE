@@ -259,6 +259,7 @@ export default function Empresa() {
 
   return (
     <CadastroBase1Screen
+      vinculos="Empresa"
       workspaceTitle={t("settings.empresas", "Empresas")}
       searchPlaceholder={t("settings.buscarEmpresas", "Buscar empresas…")}
       formId={FORMULARIO_EMPRESA_ID}

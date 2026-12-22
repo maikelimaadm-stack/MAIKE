@@ -58,6 +58,21 @@ const semearTrator = (extra = {}) =>
 /** Produto em KG aceito pelo tanque do trator (500 kg no local l1). */
 const aceitarKgNoTrator = () => acrescentarProduto(amb.estado, 'p6', 'Diesel pesado (kg)', { unidade: 'KG', lote: '500.0000', custo: '4.0000', tanques: [['b1', 'tq1']] });
 
+describe('D-PROD-771: o abastecimento tocado na janela Vínculos', () => {
+  it('abre na consulta dele, achado pelo número', async () => {
+    const a = await semearTrator();
+    const { pedirRegistro, registroPedido } = await import('@/lib/vinculos/vinculosBus');
+    const { destinoDoVinculo } = await import('@/lib/vinculos/textosDosVinculos');
+    const { tela, ...registro } = destinoDoVinculo({ tipo_registro: 'AbastecimentoBem', id: a.id, numero: a.numero, titulo: 'TRATOR 01' }, null);
+    expect(tela).toBe('Abastecimentos');
+    expect(registro.busca).toBe(String(a.numero));
+    pedirRegistro(registro);
+    await montar();
+    await waitFor(() => expect(amb.backend.chamadas.some((c) => c.method === 'GET' && c.path === `/patrimonio-abastecimentos/${a.id}`)).toBe(true));
+    expect(registroPedido(['AbastecimentoBem'])).toBeNull();
+  });
+});
+
 describe('FE1 — estados da tela', () => {
   it('sem empresa real: aviso e nada é lido (nem Novo; o botão "Fatores kg/L" não existe mais)', async () => {
     window.localStorage.setItem('empresa_selecionada_id', 'cli-1');

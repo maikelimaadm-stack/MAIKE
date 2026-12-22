@@ -39,6 +39,8 @@ import { t, textoEmPortugues } from "@/lib/i18n";
  *   acoes: (p: { selecionados: any[], registro: any | null }) => Array<{ key: string, label: string, icon?: React.ReactNode, disabled?: boolean, hidden?: boolean, onSelect: () => void }>,
  *   excluir: (ids: string[], itens: any[]) => Promise<void>,
  *   dialogoExcluir: { title: string, descriptionOne: string, descriptionMany: (n: number) => string },
+ *   vinculos?: import("@/hooks/useVinculosDaTela").VinculosDaTela,
+ *   registroPorTipo?: readonly string[],
  * }} props
  */
 export default function TelaCadastroMapa({
@@ -65,6 +67,8 @@ export default function TelaCadastroMapa({
   acoes,
   excluir,
   dialogoExcluir,
+  vinculos,
+  registroPorTipo,
 }) {
   const queryClient = useQueryClient();
   const [salvando, setSalvando] = useState(false);
@@ -165,6 +169,8 @@ export default function TelaCadastroMapa({
 
   return (
     <CadastroBase1Screen
+      vinculos={vinculos}
+      registroPorTipo={registroPorTipo}
       workspaceTitle={titulo}
       searchPlaceholder={buscaPlaceholder}
       createLabel={rotuloNovo}

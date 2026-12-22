@@ -36,6 +36,9 @@ import { t } from "@/lib/i18n";
 
 const STORAGE_KEY = "colunas_cadastro_lotes";
 
+/** O nome da entrada de animais na janela Vínculos (D-PROD-771). */
+const ENTRADA_DE_ANIMAIS = Object.freeze(["EntradaAnimais"]);
+
 /** Etapa 2: o rótulo automático da entrada (o servidor manda `rotulo`; registro antigo da cópia local, calculado). */
 const rotuloDoRegistro = (/** @type {any} */ lote) => lote?.rotulo || rotuloDaEntrada(lote);
 
@@ -450,6 +453,8 @@ export default function CadastroLotes() {
   return (
     <>
       <CadastroBase1Screen
+        vinculos="Lote"
+        registroPorTipo={ENTRADA_DE_ANIMAIS}
         workspaceTitle={t("livestock.entradaDeAnimais", "Entrada de animais")}
         searchPlaceholder={t("livestock.buscarEntradas", "Buscar entradas…")}
         formId={FORMULARIO_LOTE_ID}

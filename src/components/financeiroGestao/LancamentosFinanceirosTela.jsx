@@ -921,6 +921,7 @@ export default function LancamentosFinanceirosTela() {
       <FiltrosDaTelaContext.Provider value={filtrosDaTela}>
       <CadastroBase1Screen
         permissaoExplicita
+        vinculos="OperacaoFinanceira"
         workspaceTitle={t("finance.lancamentosFinanceiros", "Lançamentos Financeiros")}
         searchPlaceholder={t("finance.buscarLancamentos", "Buscar lançamentos…")}
         formId={FORMULARIO_LANCAMENTO_ID}

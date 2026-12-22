@@ -34,6 +34,8 @@ import { eventosDaFilaDeEnvio } from "@/services/sincronizacaoService";
 import TarefaResumoVisual from "./TarefaResumoVisual";
 import FotosTarefaGaleria from "@/components/tarefas/FotosTarefaGaleria";
 import "@/styles/mk-dp-tarefa.css";
+import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
+import { abrirVinculos } from "@/lib/vinculos/vinculosBus";
 import { t, tn } from "@/lib/i18n";
 import { mostrarGravado } from "@/lib/i18n/gravados";
 
@@ -546,6 +548,7 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
   // D-PROD-398: Editar só para quem gerencia; Excluir só para quem pode excluir (as regras do servidor).
   const pilulas = [
     acesso?.gerencia ? { chave: "editar", rotulo: t("common.editar", "Editar"), icone: SquarePen, onClick: () => setShowEdit(true), title: t("activities.editarTarefa", "Editar tarefa") } : null,
+    acesso?.podeExcluir ? { chave: "vinculos", rotulo: t("common.vinculos", "Vínculos"), icone: ICONE_DA_ACAO.vinculos.web, onClick: () => abrirVinculos({ entidade: "LancamentoTarefa", id: String(currentTarefa.id), nome: titulo }) } : null,
     acesso?.podeExcluir ? { chave: "excluir", rotulo: t("common.excluir", "Excluir"), icone: Trash2, onClick: excluir, desabilitado: excluindo, title: t("activities.excluirTarefa", "Excluir tarefa") } : null,
   ].filter(Boolean);
   const rodape = (

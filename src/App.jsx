@@ -29,6 +29,7 @@ import { normalizeAppPathname } from '@/lib/navigation/normalizeAppPathname';
 import { precarregarMapaDepoisDaPintura } from '@/lib/app/precargaDoMapa';
 import RotaLegal, { paginaLegalDoPathname } from '@/pages/legais/RotaLegal';
 import ErroDaTela from '@/components/common/ErroDaTela';
+import JanelaVinculosHost from '@/components/vinculos/JanelaVinculosHost';
 
 import { DESIGN_LAB_BUILD } from '@/config/runtimeConfig';
 import { DESIGN_LAB_PATH, designLabDisponivel } from '@/lib/designSystem/laboratorio';
@@ -225,6 +226,7 @@ function App() {
           <MaikeAvisosHost />
           <Router>
             <EntradaDoRoteador />
+            <JanelaVinculosHost />
           </Router>
           <Toaster />
           <MaikeSonnerToaster />

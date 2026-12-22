@@ -28,6 +28,7 @@ export const CONFIG_CENTROS = Object.freeze({
   custo: Object.freeze({
     tipo: /** @type {'custo'} */ ("custo"),
     tela: TELAS_GESTAO.CENTROS_CUSTO,
+    entidade: "CentroCusto",
     get titulo() { return t("finance.centrosDeCusto", "Centros de Custo"); },
     get rotulo() { return t("finance.centroDeCusto2", "centro de custo"); },
     get plural() { return t("finance.centrosDeCustoMinusculo", "centros de custo"); },
@@ -39,6 +40,7 @@ export const CONFIG_CENTROS = Object.freeze({
   resultado: Object.freeze({
     tipo: /** @type {'resultado'} */ ("resultado"),
     tela: TELAS_GESTAO.CENTROS_RESULTADO,
+    entidade: "CentroResultado",
     get titulo() { return t("finance.centrosDeResultado", "Centros de Resultado"); },
     get rotulo() { return t("finance.centroDeResultado2", "centro de resultado"); },
     get plural() { return t("finance.centrosDeResultadoMinusculo", "centros de resultado"); },
@@ -275,6 +277,7 @@ export default function CentrosCadastroTela({ tipo }) {
       <FiltrosDaTelaContext.Provider value={filtrosDaTela}>
       <CadastroBase1Screen
         permissaoExplicita
+        vinculos={cfg.entidade}
         workspaceTitle={cfg.titulo}
         searchPlaceholder={t("finance.buscar3", "Buscar {{plural}}…", { plural: cfg.plural })}
         formId={cfg.formId}

@@ -22,7 +22,7 @@ import { MOTIVO_PESO, MOTIVO_SEM_REFERENCIA } from "../suplementacao/FarolConsum
 import { FAROL_CONSUMO, resumoDoFechamento } from "@/domain/suplementacao/fechamentoConsumo";
 import FormularioLeituraCocho from "../suplementacao/FormularioLeituraCocho";
 import { excluirLeituraCocho } from "@/services/leituraCochoService";
-import { getApiErrorMessage } from "@/apis/_core/ApiError";
+import { getApiErrorMessage, API_ERROR_CODES, hasApiErrorCode } from "@/apis/_core/ApiError";
 import { confirmarExclusao } from "@/lib/maikeConfirmar";
 import { notifyError, notifySuccess } from "@/lib/maikeNotify";
 import {
@@ -53,6 +53,7 @@ import "@/styles/mk-dp-historico.css";
 // v13 (redesenho aprovado pelo dono): grades em colunas, barras e réguas; carregado por último.
 import "@/styles/mk-dp-cocho-v13.css";
 import { dinheiroNaTela, numeroNaTela, simboloDaEmpresa } from "@/lib/regional/formato";
+import { abrirVinculos } from "@/lib/vinculos/vinculosBus";
 import { t } from "@/lib/i18n";
 import { mostrarGravado } from "@/lib/i18n/gravados";
 
@@ -392,6 +393,8 @@ function DetalhesCocho({ ponto, permissions, subtitulo, onVoltar = null }) {
       notifySuccess(t("livestock.leituraExcluida", "Leitura excluída"));
     } catch (erro) {
       notifyError(t("livestock.erroAoExcluirALeitura", "Erro ao excluir a leitura"), getApiErrorMessage(erro, erro?.message));
+      // D-PROD-771: presa pelo ciclo que já fechou, a janela mostra qual.
+      if (hasApiErrorCode(erro, API_ERROR_CODES.LEITURA_COCHO_REAJUSTE_EM_CICLO_FECHADO)) abrirVinculos({ entidade: "LeituraCocho", id: String(leitura.id) });
     }
   };
 

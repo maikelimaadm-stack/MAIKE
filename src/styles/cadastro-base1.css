@@ -83,6 +83,19 @@
   color: var(--mk-text, #373733);
 }
 
+/* O botão com texto fora do cadastro Base1 (ex.: "+ Nova" da tela Atividades) ficava sem a forma: sem recuo e com o
+   texto quebrado para fora. Um seletor só, no começo: qualquer regra da tela onde ele está continua mandando. */
+.tb-btn:where(:not(.tb-btn-icon)) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 13px;
+  font-size: var(--mk-action-font, 12px);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 .cadastro-b1 .tb-btn {
   height: var(--mg-btn-h);
   min-height: var(--mg-btn-h);

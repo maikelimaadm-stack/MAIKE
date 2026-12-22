@@ -170,6 +170,7 @@ export default function ModelosProcesso() {
 
   return (
     <CadastroBase1Screen
+      vinculos="ModeloProcesso"
       workspaceTitle={t("activities.modelosDeProcesso", "Modelos de processo")}
       searchPlaceholder={t("activities.buscarModelosDeProcesso", "Buscar modelos de processo…")}
       formId={FORMULARIO_MODELO_PROCESSO_ID}
