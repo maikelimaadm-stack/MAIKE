@@ -156,6 +156,7 @@ const TITULOS = Object.freeze({
   'estoque.saida.excluir': 'Excluir saída do estoque',
   'estoque.ajuste.excluir': 'Excluir ajuste de inventário',
   'abastecimento.confirmar': 'Abastecimento',
+  'abastecimento.corrigir': 'Corrigir abastecimento',
   'abastecimento.cancelar': 'Cancelar abastecimento',
   'financeiro.criar': 'Lançamento financeiro (rascunho)',
   'financeiro.confirmar': 'Confirmar lançamento financeiro',
@@ -202,6 +203,7 @@ const CAMPOS = Object.freeze([
   ['direcao', 'Tipo', DIRECAO], ['data_emissao', 'Emissão', DATA], ['data_movimentacao', 'Data', DATA], ['data', 'Data', DATA],
   ['descricao', 'Descrição', String], ['documento_referencia', 'Documento', String], ['valor_bruto', 'Valor', MOEDA],
   ['valor', 'Valor', MOEDA], ['metodo', 'Forma de pagamento', String], ['metodo_preferido', 'Forma de pagamento', String],
+  ['sem_leitura', 'Medidor', (v) => (v ? 'sem leitura (quebrado)' : null)],
   ['observacoes', 'Observações', String], ['referencia', 'Referência', String],
   // D-PROD-599: automações.
   ['nome', 'Nome', String], ['ativo', 'Ligada', (v) => (v ? 'sim' : 'não')], ['gatilho', 'Quando roda', GATILHO],
@@ -295,7 +297,8 @@ const LEITORES = {
   ponto_suplementacao_id: { tipo: 'ponto de suplementação', buscar: (p, c, e, l) => p.pontoSuplementacao.findMany({ where: { cliente_id: c, empresa_id: e, id: { in: l } }, select: { id: true, nome_ponto: true } }), rotulo: (r) => r.nome_ponto },
   // D-PROD-752: manutenção.
   plano_id: { tipo: 'plano de manutenção', buscar: (p, c, e, l) => p.planoManutencaoBem.findMany({ where: { cliente_id: c, empresa_id: e, id: { in: l } }, select: { id: true, nome: true } }), rotulo: (r) => r.nome },
-  maquina_servico_id: { tipo: 'máquina do serviço', buscar: (p, c, e, l) => p.maquinaServico.findMany({ where: { cliente_id: c, empresa_id: e, id: { in: l } }, select: { id: true, tipo_atividade_nome: true, operador_nome: true } }), rotulo: (r) => `${r.tipo_atividade_nome} · ${r.operador_nome}` },
+  // D-PROD-752 e D-PROD-760: a máquina dentro de um serviço, isto é, a atividade em que ela estava.
+  maquina_servico_id: { tipo: 'máquina do serviço', buscar: (p, c, e, l) => p.maquinaServico.findMany({ where: { cliente_id: c, empresa_id: e, id: { in: l } }, select: { id: true, tipo_atividade_nome: true, area_nome: true, operador_nome: true } }), rotulo: (r) => [r.tipo_atividade_nome, r.area_nome, r.operador_nome].filter(Boolean).join(' · ') },
   tipo_atividade_id: { tipo: 'tipo de atividade', buscar: (p, c, _e, l) => p.tipoAtividade.findMany({ where: { cliente_id: c, id: { in: l } }, select: { id: true, nome: true } }), rotulo: (r) => r.nome },
 };
 /** Campos com outro nome que são lidos pelo mesmo leitor. */
@@ -306,6 +309,8 @@ const SINONIMOS = Object.freeze({
   proprietario_parceiro_id: 'parceiro_id', fornecedor_parceiro_id: 'parceiro_id',
   // D-PROD-608: o operador é um funcionário (cadastro de parceiros) e o serviço da máquina é um tipo de atividade.
   operador_id: 'fornecedor_id', servico_tipo_id: 'tipo_atividade_id', oficina_id: 'parceiro_id',
+  // D-PROD-760: quem abasteceu é um funcionário.
+  responsavel_id: 'fornecedor_id',
 });
 /** @param {string} campo */
 export const leitorDoCampo = (campo) => {
@@ -403,6 +408,8 @@ export const linhasDoCartao = (corpo, nomes, previa = null) => {
   };
   add('Máquina', corpo.bem_id && nome('bem_id', corpo.bem_id));
   add('Tanque', corpo.tanque_id && nome('tanque_id', corpo.tanque_id));
+  add('Atividade', corpo.maquina_servico_id && nome('maquina_servico_id', corpo.maquina_servico_id));
+  add('Responsável', corpo.responsavel_id && nome('responsavel_id', corpo.responsavel_id));
   add('Produto', corpo.produto_id && nome('produto_id', corpo.produto_id));
   add('Depósito', corpo.local_estoque_id && nome('local_estoque_id', corpo.local_estoque_id));
   add('Motivo', corpo.motivo_id && nome('motivo_id', corpo.motivo_id));

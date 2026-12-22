@@ -268,12 +268,13 @@ export const pisoOperacional = async (db, clienteId, bemId, medidorTipo, { excet
  * @param {any} db @param {string} clienteId @param {string} bemId @param {string} medidorTipo @param {string} dia AAAA-MM-DD
  * D-PROD-643: e o diário da máquina (anterior: a final ou a leitura; posterior: a inicial ou a leitura).
  * D-PROD-702: e a manutenção do bem (`excetoManutencao` tira registros).
- * @param {{ excetoLinhas?: string[], excetoDiario?: string[], excetoManutencao?: string[] }} [opcoes]
+ * D-PROD-760: `excetoAbastecimento` tira o próprio registro (a correção).
+ * @param {{ excetoLinhas?: string[], excetoDiario?: string[], excetoManutencao?: string[], excetoAbastecimento?: string|null }} [opcoes]
  * @returns {Promise<{ anterior: any, posterior: any }>}
  */
-export const pontosVizinhos = async (db, clienteId, bemId, medidorTipo, dia, { excetoLinhas = [], excetoDiario = [], excetoManutencao = [] } = {}) => {
+export const pontosVizinhos = async (db, clienteId, bemId, medidorTipo, dia, { excetoLinhas = [], excetoDiario = [], excetoManutencao = [], excetoAbastecimento = null } = {}) => {
   if (!ehContador(medidorTipo)) return { anterior: null, posterior: null };
-  const base = ondeConfirmadosComLeitura(clienteId, bemId, medidorTipo, null);
+  const base = ondeConfirmadosComLeitura(clienteId, bemId, medidorTipo, excetoAbastecimento);
   const [anterior, posterior, linhaAntes, linhaDepois, diarioAntes, diarioDepois, manutencaoAntes, manutencaoDepois] = await Promise.all([
     db.abastecimentoBem.findFirst({
       where: { ...base, data_operacional: { lte: comoData(dia) } },

@@ -549,6 +549,7 @@ model Setor {
   cliente Cliente        @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
   areas   AreaPastagem[]
   lotes   EntradaAnimais[]
+  abastecimentosBem AbastecimentoBem[] // D-PROD-760
   // D-PROD-200 — snapshot do setor da área na atividade.
   // D-PROD-249 — snapshot do setor de cada área da atividade.
 
@@ -907,6 +908,7 @@ model ApontamentoAtividade {
   maquinasServico  MaquinaServico[]
   servicoConcluido ServicoConcluido[]
   manutencoesBem   ManutencaoBem[]
+  abastecimentosBem AbastecimentoBem[] // D-PROD-760
 
   @@unique([cliente_id, id])
   @@index([cliente_id, processo_area_etapa_id, data])
@@ -1105,6 +1107,7 @@ model MaquinaServico {
   operador   Fornecedor           @relation("MaquinaServicoOperador", fields: [cliente_id, operador_id], references: [cliente_id, id], onDelete: Restrict)
   diarios    DiarioMaquina[]
   manutencoes ManutencaoBem[]
+  abastecimentos AbastecimentoBem[] // D-PROD-760
 
   @@unique([cliente_id, id])
   @@index([cliente_id, empresa_id, ativo])
@@ -1727,6 +1730,7 @@ model AreaPastagem {
   // MAIKE-ENTREGA3 — a área numa reforma de pastagem.
   // D-PROD-219 — medições de forragem do pasto.
   medicoesForragem MedicaoForragem[]
+  abastecimentosBem AbastecimentoBem[] // D-PROD-760
   // ATIVIDADES-C — processos aplicados no pasto (RESTRICT: área com processo não sai).
   processosArea ProcessoArea[]
   // ATIVIDADES-G1 — lançamentos avulsos no pasto (sem planejamento). Pendente do GO (migration 20261219100000_atividades_avulsa).
@@ -2467,6 +2471,7 @@ model Fornecedor {
   maquinasServicoOperador     MaquinaServico[]              @relation("MaquinaServicoOperador")
   diariosMaquinaOperador      DiarioMaquina[]               @relation("DiarioMaquinaOperador")
   manutencoesBemOficina       ManutencaoBem[]               @relation("ManutencaoBemOficina")
+  abastecimentosResponsavel   AbastecimentoBem[]            @relation("AbastecimentoBemResponsavel") // D-PROD-760
 
   @@unique([cliente_id, id])
   @@unique([cliente_id, numero_cadastro])
@@ -4290,7 +4295,8 @@ model AbastecimentoBem {
   numero                   String    @db.VarChar(32)
   status                   String    @db.VarChar(16)
   bem_id                   String    @db.VarChar(64)
-  tanque_id                String    @db.VarChar(64)
+  /// D-PROD-760 — opcional: a máquina sem tanque cadastrado também abastece (só não confere a capacidade).
+  tanque_id                String?   @db.VarChar(64)
   produto_id               String    @db.VarChar(64)
   local_estoque_id         String?   @db.VarChar(64)
   data_operacional         DateTime  @db.Date
@@ -4311,7 +4317,19 @@ model AbastecimentoBem {
   origem                   String    @default("ESTOQUE") @db.VarChar(8)
   /// D-PROD-211 — snapshot do centro de custo do bem. D-PROD-383: o vínculo com a atividade saiu.
   centro_custo_id          String?   @db.VarChar(64)
-  observacao               String?   @db.VarChar(500)
+  /// D-PROD-760 — a atividade em que a máquina estava (os dois juntos ou nenhum), quem abasteceu, o setor e a área.
+  maquina_servico_id       String?   @db.VarChar(64)
+  servico_id               String?   @db.VarChar(64)
+  responsavel_id           String?   @db.VarChar(64)
+  responsavel_nome         String?   @db.VarChar(255)
+  setor_id                 String?   @db.VarChar(64)
+  setor_nome               String?   @db.VarChar(255)
+  area_id                  String?   @db.VarChar(64)
+  area_nome                String?   @db.VarChar(255)
+  /// D-PROD-760 — a linha é uma versão ANTERIOR do abastecimento `versao_de_id` (corrigido no próprio registro): guarda
+  /// a saída antiga e o estorno dela; sempre CANCELADO e fora de toda lista.
+  versao_de_id             String?   @db.VarChar(64)
+  observacao               String?   @db.VarChar(2000)
   referencia_externa       String?   @db.VarChar(64)
   operation_id             String    @db.VarChar(128)
   movimentacao_estoque_id  String?   @db.VarChar(64)
@@ -4327,15 +4345,22 @@ model AbastecimentoBem {
   cliente             Cliente                       @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
   empresa             Empresa                       @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
   bem                 BemPatrimonial                @relation(fields: [cliente_id, empresa_id, bem_id], references: [cliente_id, empresa_id, id], onDelete: Restrict)
-  tanque              TanqueBem                     @relation(fields: [cliente_id, bem_id, tanque_id], references: [cliente_id, bem_id, id], onDelete: Restrict)
+  tanque              TanqueBem?                    @relation(fields: [cliente_id, bem_id, tanque_id], references: [cliente_id, bem_id, id], onDelete: Restrict)
   produto             Produto                       @relation(fields: [cliente_id, produto_id], references: [cliente_id, id], onDelete: Restrict)
-  aceite              TanqueBemProduto              @relation(fields: [cliente_id, tanque_id, produto_id], references: [cliente_id, tanque_id, produto_id], onDelete: Restrict)
+  aceite              TanqueBemProduto?             @relation(fields: [cliente_id, tanque_id, produto_id], references: [cliente_id, tanque_id, produto_id], onDelete: Restrict)
   localEstoque        LocalEstoque?                 @relation(fields: [cliente_id, local_estoque_id], references: [cliente_id, id], onDelete: Restrict)
   movimentacao        MovimentacaoEstoque?          @relation("AbastecimentoBemMovimento", fields: [cliente_id, movimentacao_estoque_id], references: [cliente_id, id], onDelete: Restrict, map: "AbastecimentoBem_movimentacao_fkey")
   movimentacaoEstorno MovimentacaoEstoque?          @relation("AbastecimentoBemEstorno", fields: [cliente_id, movimentacao_estorno_id], references: [cliente_id, id], onDelete: Restrict, map: "AbastecimentoBem_estorno_fkey")
   criadoPor           Usuario?                      @relation("AbastecimentoBemCriadoPor", fields: [cliente_id, criado_por_usuario_id], references: [cliente_id, id], onDelete: Restrict, map: "AbastecimentoBem_criado_por_fkey")
   canceladoPor        Usuario?                      @relation("AbastecimentoBemCanceladoPor", fields: [cliente_id, cancelado_por_usuario_id], references: [cliente_id, id], onDelete: Restrict, map: "AbastecimentoBem_cancelado_por_fkey")
   centroCusto         CentroCusto?                  @relation(fields: [cliente_id, empresa_id, centro_custo_id], references: [cliente_id, empresa_id, id], onDelete: Restrict, map: "AbastecimentoBem_centro_custo_fkey")
+  maquinaServico      MaquinaServico?               @relation(fields: [cliente_id, maquina_servico_id], references: [cliente_id, id], onDelete: Restrict, map: "AbastecimentoBem_maquina_servico_fkey")
+  servico             ApontamentoAtividade?         @relation(fields: [cliente_id, servico_id], references: [cliente_id, id], onDelete: Restrict, map: "AbastecimentoBem_servico_fkey")
+  responsavel         Fornecedor?                   @relation("AbastecimentoBemResponsavel", fields: [cliente_id, responsavel_id], references: [cliente_id, id], onDelete: Restrict, map: "AbastecimentoBem_responsavel_fkey")
+  setor               Setor?                        @relation(fields: [cliente_id, setor_id], references: [cliente_id, id], onDelete: Restrict, map: "AbastecimentoBem_setor_fkey")
+  area                AreaPastagem?                 @relation(fields: [cliente_id, area_id], references: [cliente_id, id], onDelete: Restrict, map: "AbastecimentoBem_area_fkey")
+  versaoDe            AbastecimentoBem?             @relation("AbastecimentoBemVersoes", fields: [cliente_id, versao_de_id], references: [cliente_id, id], onDelete: Restrict, map: "AbastecimentoBem_versao_de_fkey")
+  versoes             AbastecimentoBem[]            @relation("AbastecimentoBemVersoes")
   consumos            AbastecimentoBemConsumoLote[]
 
   @@unique([cliente_id, id])
@@ -4352,6 +4377,12 @@ model AbastecimentoBem {
   @@index([cliente_id, produto_id])
   @@index([cliente_id, local_estoque_id])
   @@index([cliente_id, empresa_id, centro_custo_id], map: "AbastecimentoBem_centro_custo_idx")
+  @@index([cliente_id, maquina_servico_id], map: "AbastecimentoBem_maquina_servico_idx")
+  @@index([cliente_id, servico_id], map: "AbastecimentoBem_servico_idx")
+  @@index([cliente_id, responsavel_id], map: "AbastecimentoBem_responsavel_idx")
+  @@index([cliente_id, setor_id], map: "AbastecimentoBem_setor_idx")
+  @@index([cliente_id, area_id], map: "AbastecimentoBem_area_idx")
+  @@index([cliente_id, versao_de_id], map: "AbastecimentoBem_versao_de_idx")
 }
 
 /// D-PROD-159 (Patrimônio P1-02; D-PROD-162) — fatia FIFO consumida pelo

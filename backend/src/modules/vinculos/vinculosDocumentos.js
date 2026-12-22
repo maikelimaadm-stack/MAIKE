@@ -84,8 +84,10 @@ export const DOCUMENTOS = /** @type {Readonly<Record<string, DocumentoVinculado>
 
   // ── máquinas e atividades ───────────────────────────────────────────────
   AbastecimentoBem: doc('abastecimentos', 'Abastecimentos', 'abastecimentoBem', quemVe(T.PATRIMONIO_ABASTECIMENTOS),
-    { ...campos('numero', 'status', 'data_operacional', 'quantidade', 'unidade'), bem: { select: { nome: true } } },
-    (r) => ({ numero: r.numero, titulo: r.bem?.nome ?? null, data: dia(r.data_operacional), quantidade: numero(r.quantidade), unidade: r.unidade, situacao: r.status, excluido: r.status === 'CANCELADO' })),
+    { ...campos('numero', 'status', 'data_operacional', 'quantidade', 'unidade', 'versao_de_id'), bem: { select: { nome: true } } },
+    (r) => ({ numero: r.numero, titulo: r.bem?.nome ?? null, data: dia(r.data_operacional), quantidade: numero(r.quantidade), unidade: r.unidade, situacao: r.status, excluido: r.status === 'CANCELADO',
+      // A versão anterior de um corrigido (D-PROD-760) abre o registro que vale.
+      ...(r.versao_de_id ? { id: r.versao_de_id } : {}) })),
   ApontamentoAtividade: doc('atividades', 'Atividades', 'apontamentoAtividade', quemVe(T.LANCAR_ATIVIDADE, T.PROCESSOS_AREA),
     {
       ...campos('tipo_atividade_nome', 'area_nome', 'centro_custo_nome', 'data', 'excluido_em', 'processo_area_etapa_id'),

@@ -6,6 +6,8 @@
  * devolver o saldo. Agora:
  *  - com registro em vigor no diário, a exclusão é RECUSADA (422) e a frase diz o que fazer;
  *  - sem registro em vigor, as máquinas que ainda estavam no serviço SAEM dele na mesma transação;
+ *  - D-PROD-760: o abastecimento da máquina não impede: ele é do Patrimônio, fica valendo e só deixa de mostrar a
+ *    atividade; se a atividade voltar da lixeira, a ligação volta com ela;
  *  - a atividade com máquina ou conclusão sai de forma lógica (o histórico e as ligações ficam).
  *
  * Travas: o lançamento → as máquinas do serviço (a ordem de `maquinasServicoService`). Quem lança no diário trava a

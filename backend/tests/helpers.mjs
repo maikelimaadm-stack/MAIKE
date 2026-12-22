@@ -193,6 +193,9 @@ export const limparBanco = async () => {
   // Máquinas do serviço: o diário aponta para a máquina do serviço, o movimento, o bem e o parceiro; a máquina do serviço
   // e a conclusão apontam para o apontamento (RESTRICT): filhas antes das mães, todas antes do apontamento.
   // D-PROD-644: a manutenção do bem (itens → manutenção → plano) cita bem, parceiro, máquina do serviço e movimentos.
+  // D-PROD-760: o abastecimento cita a máquina do serviço e a atividade: sai antes delas.
+  await prisma.abastecimentoBemConsumoLote.deleteMany({});
+  await prisma.abastecimentoBem.deleteMany({});
   await prisma.manutencaoBemItem.deleteMany({});
   await prisma.manutencaoBem.deleteMany({});
   await prisma.planoManutencaoBem.deleteMany({});
@@ -206,8 +209,6 @@ export const limparBanco = async () => {
   // que aponta para ele) sai antes do bloco de Gestão.
   await prisma.apontamentoAtividadeProduto.deleteMany({});
   await prisma.apontamentoAtividade.deleteMany({});
-  await prisma.abastecimentoBemConsumoLote.deleteMany({});
-  await prisma.abastecimentoBem.deleteMany({});
   // D-PROD-157/161: Patrimônio e Frota simplificado (filhas antes das mães; sem
   // autorreferência). Antes do bloco de Gestão porque o bem referencia o centro
   // de custo, e antes do laço porque referencia Empresa, Fornecedor, Usuario e

@@ -772,7 +772,9 @@ const documentoDeOrigem = async (tx, cli, m) => {
     return item ? { tipo: 'LANCAMENTO_FINANCEIRO', id: item.operacao.id, numero: item.operacao.numero, rotulo: `Lançamento nº ${item.operacao.numero}`, pagina: 'LancamentosFinanceiros' } : null;
   }
   if (m.origem_sistema === 'abastecimento_patrimonio') {
-    const ab = await tx.abastecimentoBem.findFirst({ where: { cliente_id: cli, ...porMovimento }, select: { id: true, numero: true } });
+    // D-PROD-760: a saída antiga de um abastecimento corrigido leva ao registro como ele está hoje.
+    const achado = await tx.abastecimentoBem.findFirst({ where: { cliente_id: cli, ...porMovimento }, select: { id: true, numero: true, versaoDe: { select: { id: true, numero: true } } } });
+    const ab = achado?.versaoDe ?? achado;
     return ab ? { tipo: 'ABASTECIMENTO', id: ab.id, numero: ab.numero, rotulo: `Abastecimento nº ${ab.numero}`, pagina: 'Abastecimentos' } : null;
   }
   // D-PROD-259: a entrada manual (e o estorno dela), achada pela FK do item; a tela abre o detalhe dela na mesma tela

@@ -26,6 +26,10 @@
  *  - o plano traz o `centro_custo` snapshot (o do bem) e o snapshot do medidor (`medidor_leitura_anterior`,
  *    `medidor_delta`, `intervalo_confiavel`), o MESMO que a confirmação grava;
  *  - fingerprint v3 (inclui `origem`, `apontamento_id` e `custo_total`).
+ * D-PROD-760 (abastecimento único): o corpo SEM `tanque_id` é o lançamento novo, igual ao do mapa. O servidor acha o
+ * tanque (ou grava sem, quando a máquina não tem), a leitura do mesmo dia não barra, o medidor quebrado grava com
+ * `sem_leitura`, e o salto grande e o abastecimento parecido voltam para a pessoa confirmar. O corpo COM `tanque_id`
+ * segue a regra de antes. Atividade (`maquina_servico_id`), responsável, setor e área são opcionais nos dois.
  * D-PROD-383: o vínculo com o lançamento da atividade saiu. `apontamento_id` só é aceito vazio (null), para o reenvio
  * de um abastecimento guardado no celular por uma versão antiga do app; `atividade_id` continua recusado.
  */
@@ -160,10 +164,21 @@ const origemEVinculo = (c, { exigeCusto }) => {
   };
 };
 
+/** D-PROD-760: os vínculos opcionais do abastecimento; só existem na entrada quando vêm. */
+export const CAMPOS_DE_VINCULO = Object.freeze(['maquina_servico_id', 'responsavel_id', 'setor_id', 'area_id']);
+/** D-PROD-760: o que a pessoa confirmou na tela. Fora do fingerprint: a recusa não grava recibo. */
+export const CONFIRMACOES = Object.freeze(['sem_leitura', 'confirmar_salto', 'confirmar_repetido']);
+
+/** @param {Record<string, any>} c */
+const vinculosDoCorpo = (c) => Object.fromEntries(CAMPOS_DE_VINCULO.filter((k) => presente(c, k)).map((k) => [k, c[k]]));
+/** @param {Record<string, any>} c */
+const confirmacoesDoCorpo = (c) => Object.fromEntries(CONFIRMACOES.filter((k) => c[k] === true).map((k) => [k, true]));
+
 const basesDoCorpo = (c, opcoes) => ({
   empresa_id: c.empresa_id,
   bem_id: c.bem_id,
-  tanque_id: c.tanque_id,
+  // D-PROD-760: ausente = o servidor acha o tanque.
+  tanque_id: c.tanque_id ?? null,
   produto_id: c.produto_id,
   data_operacional: dataOperacionalDoCorpo(c.data_operacional),
   quantidade: /** @type {string} */ (decimalDoCorpo(c.quantidade, 'quantidade', PADRAO_QUANTIDADE, CASAS_QUANTIDADE_ABASTECIMENTO)),
@@ -174,6 +189,8 @@ const basesDoCorpo = (c, opcoes) => ({
   ...origemEVinculo(c, opcoes),
   // D-PROD-282 em todas as telas: a escolha dos lotes do produto com lote (sem ela, FEFO); só existe quando vem.
   ...lotesDoCorpo(c.lotes),
+  ...vinculosDoCorpo(c),
+  ...confirmacoesDoCorpo(c),
 });
 
 /** `{ lotes }` quando a escolha vem; `{}` sem ela (ausente ou nula). Fora do formato → 422 do motor. @param {unknown} bruto */
@@ -236,6 +253,8 @@ export const fingerprintDaConfirmacao = (e) => ({
   custo_total: e.custo_total,
   // D-PROD-282 em todas as telas: a escolha dos lotes só entra quando vem (o reenvio de antes continua casando).
   ...(e.lotes ? { lotes: e.lotes } : {}),
+  // D-PROD-760: os vínculos também só entram quando vêm.
+  ...vinculosDoCorpo(e),
 });
 
 /** @param {any} e Entrada normalizada do cancelamento */
@@ -258,7 +277,7 @@ const MENSAGENS = Object.freeze({
   ABASTECIMENTO_DATA_FUTURA: { _: (b) => `a data do abastecimento é posterior a hoje na fazenda (${b.details.hoje}); nada foi gravado` },
   ABASTECIMENTO_BEM_INELEGIVEL: {
     bem_inativo: () => 'o bem está inativo: reative-o antes de registrar abastecimento; nada foi gravado',
-    natureza_sem_tanque: () => 'só máquinas, veículos e equipamentos com tanque recebem abastecimento; nada foi gravado',
+    natureza_sem_tanque: () => 'só máquinas, veículos e equipamentos recebem abastecimento; nada foi gravado',
   },
   ABASTECIMENTO_TANQUE_INVALIDO: {
     tanque_inexistente: () => 'tanque não encontrado neste bem; nada foi gravado',
@@ -285,12 +304,16 @@ const MENSAGENS = Object.freeze({
   MEDIDOR_LEITURA_INVALIDA: {
     sem_medidor: () => 'o bem não tem medidor: não informe leitura; nada foi gravado',
     obrigatoria: () => 'informe a leitura do medidor do bem; nada foi gravado',
+    salto_grande: (b) => `o uso desde a última leitura (${b.details.uso}) passa do salto máximo do medidor (${b.details.salto_maximo}): confira e confirme; nada foi gravado`,
   },
   MEDIDOR_LEITURA_REGRESSIVA: {
     _: (b) => `a leitura informada é menor que a leitura anterior do medidor (${b.details.leitura_referencia} em ${b.details.data_referencia}); nada foi gravado`,
   },
   MEDIDOR_LEITURA_ACIMA_POSTERIOR: {
     _: (b) => `a leitura informada é maior que a leitura de data posterior do medidor (${b.details.leitura_posterior} em ${b.details.data_posterior}); nada foi gravado`,
+  },
+  ABASTECIMENTO_REPETIDO: {
+    _: (b) => `esta máquina já tem o abastecimento nº ${b.details.numero} neste dia, de ${b.details.quantidade} ${rotuloDaUnidade(b.details.unidade)} do mesmo produto: confira se não é o mesmo; nada foi gravado`,
   },
   // D-PROD-282 em todas as telas: a escolha dos lotes (as mesmas recusas do motor, como bloqueio da prévia).
   ESTOQUE_LOTE_INVALIDO: {
@@ -367,6 +390,30 @@ export const avaliarLeitura = ({ tipo, leitura, dia, cadastro, anterior, posteri
   return { bloqueio: null, anterior: ant, posterior: post };
 };
 
+/**
+ * D-PROD-760 — a leitura no lançamento novo, com a regra do diário da máquina: a série é por dia, então a leitura do
+ * MESMO dia (outro abastecimento, o fim do serviço) não barra; a conferência é contra os dias de antes e os de depois.
+ * Sem leitura só com `sem_leitura` (medidor quebrado). O uso acima do salto máximo do tipo volta para confirmar.
+ * @param {{ tipo: string|null, leitura: string|null, semLeitura: boolean, confirmarSalto: boolean, dia: string, cadastro: any,
+ *   anterior: any, vespera: any, posterior: any, saltoMaximo: any }} a `anterior`: até o dia; `vespera`: só os dias de antes
+ */
+export const avaliarLeituraDoDia = ({ tipo, leitura, semLeitura, confirmarSalto, dia, cadastro, anterior, vespera, posterior, saltoMaximo }) => {
+  if (!ehContador(tipo) || (leitura === null && !semLeitura)) return avaliarLeitura({ tipo, leitura, dia, cadastro, anterior, posterior });
+  if (leitura === null) return { bloqueio: null, anterior: null, posterior: null };
+  const conferida = avaliarLeitura({ tipo, leitura, dia, cadastro, anterior: vespera, posterior });
+  if (conferida.bloqueio) return conferida;
+  // Para o retrato (delta), a leitura do próprio dia conta quando não passa desta.
+  const doDia = maiorLeitura([conferida.anterior, anterior]);
+  const ant = doDia && dec(doDia.leitura).gt(dec(leitura)) ? conferida.anterior : doDia;
+  if (ant && saltoMaximo !== null && saltoMaximo !== undefined && !confirmarSalto) {
+    const uso = dec(leitura).minus(dec(ant.leitura));
+    if (uso.gt(dec(saltoMaximo))) {
+      return { ...conferida, anterior: ant, bloqueio: bloqueio('MEDIDOR_LEITURA_INVALIDA', 'medidor_leitura', 'salto_grande', { uso: uso.toFixed(), salto_maximo: dec(saltoMaximo).toFixed(), leitura_referencia: ant.leitura, data_referencia: ant.data }) };
+    }
+  }
+  return { bloqueio: null, anterior: ant, posterior: conferida.posterior };
+};
+
 // ─── snapshot do medidor (D-PROD-211) ───────────────────────────────────────
 
 /**
@@ -411,6 +458,10 @@ export const planejarAbastecimento = (entrada, estado) => {
   const bloqueios = [];
   const { bem, tanque, local, produto, lotes } = estado;
   const quantidade = dec(entrada.quantidade);
+  /** D-PROD-760: o lançamento novo (sem `tanque_id` no corpo). */
+  const unico = !entrada.tanque_id;
+  /** D-PROD-760: a correção que não mexe na saída não confere de novo o cadastro nem o estoque. */
+  const mexeEstoque = estado.mexeEstoque !== false;
 
   // B0
   const quantidadePositiva = quantidade.gt(0);
@@ -420,16 +471,16 @@ export const planejarAbastecimento = (entrada, estado) => {
     bloqueios.push(bloqueio('ABASTECIMENTO_DATA_FUTURA', 'data_operacional', 'data_futura', { hoje: estado.hoje, fuso: estado.fuso }));
   }
   // B2
-  if (!bem.ativo) bloqueios.push(bloqueio('ABASTECIMENTO_BEM_INELEGIVEL', 'bem_id', 'bem_inativo'));
+  if (!bem.ativo && mexeEstoque) bloqueios.push(bloqueio('ABASTECIMENTO_BEM_INELEGIVEL', 'bem_id', 'bem_inativo'));
   if (!NATUREZAS_COM_TANQUE.includes(bem.natureza)) bloqueios.push(bloqueio('ABASTECIMENTO_BEM_INELEGIVEL', 'bem_id', 'natureza_sem_tanque', { natureza: bem.natureza }));
-  // B3
-  if (!tanque) bloqueios.push(bloqueio('ABASTECIMENTO_TANQUE_INVALIDO', 'tanque_id', 'tanque_inexistente'));
-  else if (!tanque.ativo) bloqueios.push(bloqueio('ABASTECIMENTO_TANQUE_INVALIDO', 'tanque_id', 'tanque_inativo'));
+  // B3 (D-PROD-760: no lançamento novo o tanque é achado pelo servidor e pode não existir)
+  if (!unico && !tanque) bloqueios.push(bloqueio('ABASTECIMENTO_TANQUE_INVALIDO', 'tanque_id', 'tanque_inexistente'));
+  else if (!unico && !tanque.ativo) bloqueios.push(bloqueio('ABASTECIMENTO_TANQUE_INVALIDO', 'tanque_id', 'tanque_inativo'));
   // B4 (inexistente = outro tenant também: sem oráculo)
   let produtoValido = false;
   if (!produto) bloqueios.push(bloqueio('ABASTECIMENTO_PRODUTO_INVALIDO', 'produto_id', 'inexistente'));
   else if (produto.empresa_id !== bem.empresa_id) bloqueios.push(bloqueio('ABASTECIMENTO_PRODUTO_INVALIDO', 'produto_id', 'outra_empresa'));
-  else if (!produto.ativo) bloqueios.push(bloqueio('ABASTECIMENTO_PRODUTO_INVALIDO', 'produto_id', 'inativo'));
+  else if (!produto.ativo && mexeEstoque) bloqueios.push(bloqueio('ABASTECIMENTO_PRODUTO_INVALIDO', 'produto_id', 'inativo'));
   else produtoValido = true;
   // B5
   const unidadeAceita = Boolean(produto) && unidadeDoAbastecimento(produto.unidade_principal_estoque);
@@ -439,13 +490,13 @@ export const planejarAbastecimento = (entrada, estado) => {
   /** Unidade EFETIVA do estoque (D-PROD-169: SACO → KG). @type {'L'|'KG'|null} */
   const unidade = unidadeAceita ? unidadeEfetivaDoEstoque(produto.unidade_principal_estoque) : null;
   // B6 (só com tanque e produto: sem eles o par não existe)
-  if (tanque && produto && !(tanque.produtos ?? []).some((a) => a.produto_id === produto.id && a.ativo)) {
+  if (!unico && tanque && produto && !(tanque.produtos ?? []).some((a) => a.produto_id === produto.id && a.ativo)) {
     bloqueios.push(bloqueio('ABASTECIMENTO_PRODUTO_NAO_ACEITO', 'produto_id', 'nao_aceito_pelo_tanque'));
   }
   // B7 (D-PROD-211: só do estoque da fazenda; o EXTERNO não tem local)
   const doEstoque = entrada.origem !== ORIGEM_EXTERNO;
-  if (doEstoque && !local) bloqueios.push(bloqueio('ABASTECIMENTO_LOCAL_INVALIDO', 'local_estoque_id', 'local_inexistente'));
-  else if (doEstoque && !local.ativo) bloqueios.push(bloqueio('ABASTECIMENTO_LOCAL_INVALIDO', 'local_estoque_id', 'local_inativo'));
+  if (mexeEstoque && doEstoque && !local) bloqueios.push(bloqueio('ABASTECIMENTO_LOCAL_INVALIDO', 'local_estoque_id', 'local_inexistente'));
+  else if (mexeEstoque && doEstoque && !local.ativo) bloqueios.push(bloqueio('ABASTECIMENTO_LOCAL_INVALIDO', 'local_estoque_id', 'local_inativo'));
   // B8a — a capacidade do tanque é em litros: só conferida para Produto em L (D-PROD-162)
   const confereCapacidade = unidade === 'L';
   if (confereCapacidade && tanque && quantidade.gt(dec(tanque.capacidade_litros))) {
@@ -456,14 +507,17 @@ export const planejarAbastecimento = (entrada, estado) => {
   if (!dentroDoLimite) bloqueios.push(bloqueio('OPERACAO_VALORES_INVALIDOS', 'quantidade', 'valor_excede_limite_estoque', { quantidade: q4(quantidade) }));
   // B9
   const tipoMedidor = bem.medidor_tipo ?? 'SEM_MEDIDOR';
-  const medidor = avaliarLeitura({
+  const serie = {
     tipo: tipoMedidor,
     leitura: entrada.medidor_leitura,
     dia: entrada.data_operacional,
     cadastro: estado.medidor.cadastro,
     anterior: estado.medidor.anterior,
     posterior: estado.medidor.posterior,
-  });
+  };
+  const medidor = unico
+    ? avaliarLeituraDoDia({ ...serie, vespera: estado.medidor.vespera ?? null, saltoMaximo: estado.medidor.saltoMaximo ?? null, semLeitura: entrada.sem_leitura === true, confirmarSalto: entrada.confirmar_salto === true })
+    : avaliarLeitura(serie);
   if (medidor.bloqueio) bloqueios.push(medidor.bloqueio);
   // B10 — FIFO com a quantidade digitada (só do ESTOQUE, com produto e unidade válidos, local ativo e quantidade válida)
   const produtoOk = produtoValido && unidadeAceita;
@@ -473,7 +527,7 @@ export const planejarAbastecimento = (entrada, estado) => {
   const escolhidos = entrada.lotes ?? null;
   /** @type {any} */
   let sim = null;
-  if (doEstoque && quantidadePositiva && dentroDoLimite && produtoOk && local && local.ativo) {
+  if (mexeEstoque && doEstoque && quantidadePositiva && dentroDoLimite && produtoOk && local && local.ativo) {
     if (produto.controla_lote !== true && escolhidos) {
       bloqueios.push(bloqueio('ESTOQUE_LOTE_INVALIDO', 'lotes', 'produto_sem_controle_de_lote'));
     } else {
@@ -527,6 +581,11 @@ export const planejarAbastecimento = (entrada, estado) => {
   // B8c (D-PROD-211) — EXTERNO: o custo unitário (total ÷ quantidade) cabe nas colunas Decimal(14,4) do estoque.
   if (!doEstoque && custo.custo_unitario !== null && (dec(custo.custo_unitario).gt(LIMITE_ESTOQUE) || dec(/** @type {string} */ (custo.custo_total)).gt(LIMITE_ESTOQUE))) {
     bloqueios.push(bloqueio('OPERACAO_VALORES_INVALIDOS', 'custo_total', 'valor_excede_limite_estoque', { custo_total: custo.custo_total, custo_unitario: custo.custo_unitario }));
+  }
+  // B11 (D-PROD-760) — o mesmo abastecimento lançado duas vezes: avisa e deixa seguir com `confirmar_repetido`.
+  if (unico && estado.repetido && entrada.confirmar_repetido !== true) {
+    const r = estado.repetido;
+    bloqueios.push(bloqueio('ABASTECIMENTO_REPETIDO', 'quantidade', 'abastecimento_parecido', { abastecimento_id: r.id, numero: r.numero, quantidade: q4(r.quantidade), unidade: r.unidade }));
   }
   const snapshot = snapshotDoMedidor(tipoMedidor, entrada.medidor_leitura, medidor.anterior);
 
@@ -584,7 +643,12 @@ export const paraAuditoria = (r, fatias) => ({
   status: r.status,
   versao: r.versao,
   bem_id: r.bem_id,
-  tanque_id: r.tanque_id,
+  tanque_id: r.tanque_id ?? null,
+  maquina_servico_id: r.maquina_servico_id ?? null,
+  servico_id: r.servico_id ?? null,
+  responsavel_id: r.responsavel_id ?? null,
+  setor_id: r.setor_id ?? null,
+  area_id: r.area_id ?? null,
   produto_id: r.produto_id,
   local_estoque_id: r.local_estoque_id ?? null,
   origem: r.origem,

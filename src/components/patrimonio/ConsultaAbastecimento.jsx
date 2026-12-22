@@ -32,6 +32,8 @@ export const MOTIVO_CONSUMO = Object.freeze(
     // D-PROD-162 (P-03): litros e quilos nunca se somam.
     get unidades_misturadas() { return t("machinery.oIntervaloTemAbastecimentosEmLitrosE", "o intervalo tem abastecimentos em litros e em quilos, que não se somam"); },
     get sem_medidor() { return t("machinery.oBemNaoTemMedidor", "o bem não tem medidor"); },
+    // D-PROD-760: abastecido com o medidor quebrado.
+    get sem_leitura() { return t("machinery.oAbastecimentoFoiGravadoSemALeitura", "o abastecimento foi gravado sem a leitura do medidor"); },
     get medidor_ciclos() { return t("machinery.oMedidorEDeCiclosSemMetrica", "o medidor é de ciclos (sem métrica de consumo)"); },
     get cancelado() { return t("machinery.oAbastecimentoFoiCancelado", "o abastecimento foi cancelado"); },
   }),
