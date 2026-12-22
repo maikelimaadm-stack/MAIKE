@@ -10,7 +10,7 @@ import { randomUUID } from 'node:crypto';
 
 import { camposDoProduto } from '../../tests/apoio/definicoesDeTeste.js';
 import { criarApp, encerrar, garantirEmpresaDeTeste, limparBanco } from './helpers.mjs';
-import { CHAVE, cenarioDoStudio, certo, linha, op, prisma } from './makStudioApoio.mjs';
+import { CHAVE, cenarioDoStudio, certo, op, prisma } from './makStudioApoio.mjs';
 
 let app; let A; let B; let chamar; let criar; let publicar; let tipoDeBem;
 

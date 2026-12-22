@@ -443,6 +443,10 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // índices tenant-first (4 índices parciais, sem o cliente na frente: 2 garantem uma identidade por pessoa no sistema inteiro
   // e 2 são da passada da fila), 8 CHECKs e 8 FKs RESTRICT. Nenhuma coluna em tabela antiga, DROP, RENAME, ALTER COLUMN ou DML.
   '20270202100000_mak_documentos_e_canais': '1372e47ed725e8950464bfb39ffdd05d35a97ed419223fe0d3a054dec12b7747',
+  // D-PROD-746: EXPAND (aplicar só pela liberação do proprietário) — os campos a mais dos cadastros: a coluna anulável "extras"
+  // (JSONB, sem DEFAULT) em BemPatrimonial, Fornecedor, LocalEstoque, Produto e Setor. Nenhuma tabela, índice, CHECK, FK,
+  // DROP, RENAME, ALTER COLUMN ou DML; nenhuma linha existente muda.
+  '20270203100000_campos_extras_nos_cadastros': '4c6bf90a31e1e10a17b2a785fcb4d5aa863077e76ffdc0e726579a37d1e5a20b',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
@@ -1522,7 +1526,8 @@ const classificarExpand = (nome, sqlBruto, { novas, colunasNovasEmAntigas, doApr
       }
       // Etapa 3A (D-PROD-400, aprovado pelo proprietário): DATE anulável sem DEFAULT também é aditivo (o dia sem hora,
       // como `PosicaoRebanho.identificador_desde`). NOT NULL ou DEFAULT continuam recusados, como nos outros tipos.
-      const col = acao.match(new RegExp(`^ADD COLUMN (${ID}) (VARCHAR\\(\\d+\\)|TEXT|INTEGER|BOOLEAN|DATE|TIMESTAMP\\(3\\)|DECIMAL\\(\\d+,\\d+\\))$`));
+      // D-PROD-746: JSONB anulável sem DEFAULT, idem (os campos a mais dos cadastros): só muda o catálogo do banco.
+      const col = acao.match(new RegExp(`^ADD COLUMN (${ID}) (VARCHAR\\(\\d+\\)|TEXT|INTEGER|BOOLEAN|DATE|TIMESTAMP\\(3\\)|DECIMAL\\(\\d+,\\d+\\)|JSONB)$`));
       if (col) {
         colunasNovasEmAntigas.add(`${tabela}.${q(col[1])}`);
         continue;
