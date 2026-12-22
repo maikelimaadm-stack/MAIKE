@@ -113,6 +113,7 @@
 .mk-uso { display: contents; }
 .mk-uso__registro { display: flex; flex-direction: column; gap: 12px; }
 .mk-uso__nota, .mk-uso__faixa { display: flex; align-items: center; gap: 10px; margin: 0; padding: 10px 14px; border: 1px solid var(--ds-aviso-borda); border-radius: 12px; background: var(--ds-aviso-fundo); color: var(--ds-aviso-texto); font-size: 13px; }
+.mk-uso__situacao { display: flex; }
 .mk-uso__nota > svg, .mk-uso__faixa > svg { flex: none; }
 .mg-b1-form-grid + .mk-uso__nota { margin-top: 14px; }
 .mk-uso__nota.is-erro { border-color: var(--ds-erro-borda); background: var(--ds-erro-fundo); color: var(--ds-erro); }
@@ -133,7 +134,7 @@
 .mk-studio__marcar { color: var(--ds-acento-texto); font-weight: 600; }
 
 @media (max-width: 767px) {
-  .mk-uso__faixa, .mk-uso__registro > .mk-uso__nota { margin: 0 8px 8px; }
+  .mk-uso__faixa, .mk-uso__registro > :is(.mk-uso__nota, .mk-uso__situacao) { margin: 0 8px 8px; }
   .ds-linha:has([data-testid="uso-linha-celular"]) .ds-linha__marca:has(.ds-linha__ponto):not(#mk-st#mk-st#mk-st#mk-st#mk-st#mk-st) { display: none; }
   [data-testid="uso-linha-celular"] .ds-linha__detalhe { --ds-t-corpo: 13px; }
 }

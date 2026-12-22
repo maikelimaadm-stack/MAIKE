@@ -8,17 +8,17 @@ import { t } from "@/lib/i18n";
 import { campoDe } from "../../../compartilhado/makStudio/definicao.js";
 
 export const SITUACAO = "_situacao";
-/** Largura de cada coluna pelo que ela mostra. @type {Record<string, number>} */
-const LARGURA = { numero_automatico: 110, data: 125, hora: 100, data_hora: 165, numero: 150, sim_nao: 110, escolha: 150, cadastro: 190 };
+/** Largura de cada coluna pelo que ela mostra; o nome comprido pede um pouco mais. Num notebook, nove colunas cabem sem rolar. @type {Record<string, number>} */
+const LARGURA = { numero_automatico: 84, data: 102, hora: 90, data_hora: 150, numero: 118, sim_nao: 100, escolha: 104, cadastro: 120 };
 const DIREITA = ["numero", "numero_automatico"];
 
 /** As colunas da lista de um módulo e a situação do registro no fim. @param {ReturnType<typeof import("../../../compartilhado/makStudio/tela.js").listaDoModulo>} lista */
 export const colunasDaTabela = (lista) => [
   ...lista.colunas.map((/** @type {any} */ c) => ({
-    id: c.id, label: c.rotulo, default: true, sortable: true, width: c.largura ?? LARGURA[c.controle] ?? 180,
+    id: c.id, label: c.rotulo, default: true, sortable: true, width: c.largura ?? Math.max(LARGURA[c.controle] ?? 128, 44 + 6.3 * String(c.rotulo).length),
     ...(DIREITA.includes(c.controle) ? { align: "right", filterKind: /** @type {const} */ ("num") } : {}), ...(c.controle === "data" ? { filterKind: /** @type {const} */ ("data") } : {}),
   })),
-  { id: SITUACAO, get label() { return t("common.situacao", "Situação"); }, default: true, sortable: true, width: 170 },
+  { id: SITUACAO, get label() { return t("common.situacao", "Situação"); }, default: true, sortable: true, width: 146 },
 ];
 
 /** O texto de uma célula, o mesmo na tela, no filtro e na planilha. @param {Record<string, any>} def @param {any} r @param {string} id */

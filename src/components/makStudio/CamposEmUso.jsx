@@ -238,7 +238,7 @@ export function PosicaoEmUso({ campo, onChange }) {
     <B1Field label={campo.rotulo} required={campo.obrigatorio} hasValue={Boolean(dentro) || !campo.editavel} locked={!campo.editavel} error={campo.erro ?? undefined} dica={campo.ajuda ?? undefined}>
       {celular
         ? <B1ValorEscolha {...botao} acao={acao} />
-        : <button type="button" {...botao} className={`${CTL} text-left`}>{dentro ?? <span className="mk-studio__marcar">{campo.editavel ? acao : ""}</span>}</button>}
+        : <button type="button" {...botao} className={`cmd-display ${CTL} text-left`}>{dentro ?? <span className="mk-studio__marcar">{campo.editavel ? acao : ""}</span>}</button>}
     </B1Field>
   );
 }

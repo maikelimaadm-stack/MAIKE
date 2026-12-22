@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo, useRef, useState } from "react";
 import FormularioDoModulo from "./FormularioDoModulo";
+import SeloDoRegistro from "./SeloDoRegistro";
 import { useCamposEmUso } from "./CamposEmUso";
 import { avisoDaAprovacao, envioParado } from "@/domain/makStudio/usoNaTela";
 import { usoDoStudio } from "@/services/usoDoStudioService";
@@ -65,6 +66,7 @@ export default function RegistroDoModulo({ modulo, quem, registro, editando, for
   const parado = envioParado(registro) ? registro._motivo || t("studio.envioParado", "O servidor não aceitou a última mudança. Corrija e salve de novo, ou descarte em Sincronização.") : null;
   return (
     <div className="mk-uso__registro" data-testid="uso-registro">
+      {registro && !editando ? <div className="mk-uso__situacao"><SeloDoRegistro registro={registro} /></div> : null}
       {parado || motivo ? (
         <p className="mk-uso__nota is-erro" role="status">
           <Atencao className="h-4 w-4" aria-hidden /> <span>{parado ?? t("studio.motivoDado", "Motivo: {{motivo}}", { motivo })}</span>
