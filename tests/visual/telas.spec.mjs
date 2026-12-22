@@ -137,7 +137,7 @@ test('saída do estoque que gera a conta a receber', async ({ page }) => {
   await escolher(page, 'saida-linha-0-produto', /Milho/);
   await page.getByTestId('saida-linha-0-quantidade').fill('100');
   await page.getByTestId('movimento-gerar-conta').click();
-  await escolher(page, 'conta-cliente', /COOPERATIVA/);
+  await escolher(page, 'conta-cliente', /Cooperativa Mista/i);
   await page.getByTestId('conta-item-0-total').fill('250');
   await page.getByTestId('conta-item-0-total').blur();
   await expect(page.getByTestId('conta-item-0-unitario')).toHaveValue('2,5');

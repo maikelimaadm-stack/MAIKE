@@ -16442,6 +16442,7 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Total apagado ou inválido:** a conta não sai e o movimento não é gravado (a regra da D-PROD-723 vale também aqui).
 - **Preservado:** os menus, os botões e os campos que já existiam. Nenhum menu novo.
 - **R14/R15:** iguais no site, no Android e no iPhone; no celular os campos são as linhas do modelo, com o menu do sistema.
+- **Listas dentro de janelas no celular:** a folha de lista aberta por um campo de `B1Janela` nasce dentro da janela (`MobileSheetPortalCtx`). Fora dela a lista aparecia e não recebia o toque. Vale para todas as janelas do motor; o Escape com a lista aberta fecha só a lista.
 - **R16:** nenhuma peça nativa nova. Chega ao iPhone no próximo build.
 - **Reversão:** reverter o commit; os lançamentos já ligados continuam certos no servidor.
 - **Testes:** `vinculoEstoqueD724` (novo), `estoqueNovoMovimento`, `gestaoLancamentos` e as imagens `estoque-saida-conta`, `financeiro-ligar-estoque`, `financeiro-venda` e `estoque-entrada`.

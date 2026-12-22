@@ -60,7 +60,7 @@ export function EscolhaSegmentada({ rotulo, opcoes, value, onChange, readOnly = 
               onClick={() => (readOnly || ativo ? undefined : onChange(o.value))}
               className={
                 segmentado
-                  ? "min-h-9 min-w-0 flex-1 truncate px-3 text-[13px] font-medium disabled:opacity-50"
+                  ? "min-h-9 min-w-0 flex-auto truncate px-3 text-[13px] font-medium disabled:opacity-50"
                   : `min-h-10 rounded-full border px-4 text-[13px] font-medium transition-colors ${
                       ativo
                         ? "border-[var(--ds-acento-texto)] bg-[color-mix(in_srgb,var(--ds-acento)_12%,transparent)] text-[var(--ds-acento-texto)]"

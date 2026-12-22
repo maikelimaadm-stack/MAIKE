@@ -219,6 +219,31 @@ describe('Lançamentos financeiros', () => {
     expect(await screen.findByTestId('botao-ligar-estoque')).toBeTruthy();
   });
 
+  it('no celular, a lista de entradas abre dentro da janela e aceita o toque; o Escape fecha só a lista', async () => {
+    const original = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((q) => ({ matches: /max-width:\s*639px/.test(q), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
+    try {
+      const { default: DialogoLigarEstoque } = await import('@/components/financeiroGestao/DialogoLigarEstoque');
+      const onFechar = vi.fn();
+      const doc = semearDocumento(estado, mercadoria('PAGAR'));
+      montar(<DialogoLigarEstoque empresaId="emp-1" registro={doc} contexto={BR} onFechar={onFechar} onConsultar={vi.fn()} onLigar={vi.fn()} />);
+      const dialogo = await screen.findByTestId('dialogo-ligar-estoque');
+      const abrirLista = async () => {
+        await clicar(within(dialogo).getByTestId('ligar-documento-estoque'));
+        return screen.findByRole('option', { name: /Entrada nº 7/ });
+      };
+      // Fora da janela, o Radix deixa o corpo da página sem toque: a lista tem que nascer dentro dela.
+      expect(dialogo.contains(await abrirLista())).toBe(true);
+      await act(async () => { fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' }); });
+      await waitFor(() => expect(screen.queryByRole('option')).toBeNull());
+      expect(onFechar).not.toHaveBeenCalled();
+      await clicar(await abrirLista());
+      expect(within(dialogo).getByTestId('ligar-documento-estoque')).toHaveTextContent('Entrada nº 7');
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
   it('a prévia barrada pela entrada manual oferece ligar a ela e confirma ligado', async () => {
     estado.bloqueiosPrevia = [{ code: 'OPERACAO_DOCUMENTO_DUPLICADO', message: 'x', details: { reason: 'documento_de_entrada_manual', entrada_id: 'e7', entrada_numero: '7' } }];
     const doc = semearDocumento(estado, mercadoria('PAGAR'));
