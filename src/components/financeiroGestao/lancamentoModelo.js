@@ -63,6 +63,9 @@ export const itemVazio = (tipo = 'MERCADORIA') => ({
   origem_valor: 'unitario',
   desconto: ajusteEmBranco(),
   acrescimo: ajusteEmBranco(),
+  // D-PROD-724: lote e validade da mercadoria comprada (D-PROD-673); a confirmação já vem com eles.
+  lote: '',
+  validade: '',
 });
 
 /** @returns {any} */
@@ -169,6 +172,8 @@ export const formularioDoDetalhe = (d, ctx) => {
     origem_valor: 'unitario',
     desconto: ajusteParaCampo(i.desconto, ctx.locale, { casasMin: ctx.casas, casas: ctx.casas }),
     acrescimo: ajusteParaCampo(i.acrescimo, ctx.locale, { casasMin: ctx.casas, casas: ctx.casas }),
+    lote: t(i.lote_fabricante),
+    validade: t(i.data_validade).slice(0, 10),
   }));
   // D-PROD-721: o geral como foi informado. `valor_desconto`/`valor_acrescimo` do cabeçalho somam também os ajustes das
   // linhas e as despesas (D-PROD-672); o servidor antigo, sem os campos novos, só tem os do cabeçalho.
@@ -259,6 +264,8 @@ export const formularioDeDuplicacao = (d, ctx) => {
     ...form,
     documento_referencia: '',
     efeito_fisico_confirmado: false,
+    // D-PROD-724: o lote é da mercadoria que chegou naquela nota; a da cópia tem o seu.
+    itens: form.itens.map((/** @type {any} */ i) => ({ ...i, lote: '', validade: '' })),
     // D-PROD-721: a cópia leva as despesas sem o número da fatura delas (a fatura da cópia é outra).
     despesas: form.despesas.map((/** @type {any} */ x) => ({ ...x, documento_numero: '' })),
   };
@@ -455,6 +462,7 @@ export const mercadoriasDaCorrecao = (form, resumo) => {
     if (item?.tipo_item !== 'MERCADORIA' || !item.produto?.id || !item.local?.id || kg == null) return [];
     return [{
       item_ordem: k + 1, produto_id: String(item.produto.id), produto_nome: t(item.produto.rotulo), local_estoque_id: String(item.local.id), local_nome: t(item.local.rotulo), kg: t(kg),
+      ...(levaLote(form, item) && (item.lote || item.validade) ? { lote: t(item.lote).trim(), validade: t(item.validade) } : {}),
     }];
   });
 };
@@ -623,6 +631,26 @@ export const comValorDoItem = (item, campo, texto, { locale, casas }, mostrado =
   if (!total.ok) novo.valor_unitario = '';
   else if (q.ok && ehPositivo(q.valor)) novo.valor_unitario = paraTextoDeEdicao(dividirArredondar(total.valor, q.valor, LIMITES.PRECO.casas), locale, { casasMin: 0, casasMax: LIMITES.PRECO.casas });
   return novo;
+};
+
+const TAMANHO_LOTE = 64;
+/** D-PROD-724: o lote e a validade só existem na linha de mercadoria da COMPRA (na venda, quem escolhe é a confirmação). @param {any} form @param {any} item */
+export const levaLote = (form, item) => form?.direcao === 'PAGAR' && item?.tipo_item === 'MERCADORIA';
+
+/**
+ * D-PROD-724: a correção de compra que muda o estoque pede o lote no diálogo; a linha do documento leva o mesmo lote
+ * (senão ela guardaria o de antes). @param {any} doc @param {any[]|undefined} lotesPorItem
+ */
+export const comLotesNaLinha = (doc, lotesPorItem) => {
+  const compra = (Array.isArray(lotesPorItem) ? lotesPorItem : []).filter((l) => l?.lote_fabricante);
+  if (doc?.direcao !== 'PAGAR' || !compra.length || !Array.isArray(doc.itens)) return doc;
+  return {
+    ...doc,
+    itens: doc.itens.map((/** @type {any} */ i, /** @type {number} */ k) => {
+      const l = compra.find((x) => x.item_ordem === k + 1);
+      return l ? { ...i, lote_fabricante: l.lote_fabricante, ...(l.data_validade ? { data_validade: l.data_validade } : {}) } : i;
+    }),
+  };
 };
 
 /** As despesas valem para este formulário? Só a compra com mercadoria (o servidor recusa as outras). @param {any} form */
@@ -966,6 +994,10 @@ export const calcularResumo = (form, ctx) => {
         }
       }
       if (subtotal && comparar(subtotal, LIMITE_ESTOQUE) > 0) e.subtotal = 'Mercadoria acima do limite do estoque (9.999.999.999,9999)';
+      if (levaLote(form, item)) {
+        if (t(item.lote).trim().length > TAMANHO_LOTE) e.lote = `No máximo ${TAMANHO_LOTE} caracteres`;
+        if (item.validade && !ehDiaValido(item.validade)) e.validade = 'Data de validade inválida';
+      }
     } else if (!item.descricao.trim()) {
       e.descricao = 'Descreva o serviço';
     }
@@ -1277,6 +1309,10 @@ export const montarDocumento = (form, resumo, { edicao = false } = {}) => {
       if (item.tipo_item === 'MERCADORIA') {
         linha.produto_id = item.produto?.id;
         linha.local_estoque_id = item.local?.id;
+        if (levaLote(form, item)) {
+          if (t(item.lote).trim()) linha.lote_fabricante = t(item.lote).trim();
+          if (item.validade) linha.data_validade = item.validade;
+        }
       }
       const d = item.descricao.trim();
       if (d) linha.descricao = d;

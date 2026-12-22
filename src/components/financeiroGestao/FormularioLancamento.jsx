@@ -40,6 +40,7 @@ import { LIMITES, comparar, formatarMoeda, simboloDaMoeda } from "@/lib/dinheiro
 import { confirmar } from "@/lib/maikeConfirmar";
 import { notifyInfo, notifyWarning } from "@/lib/maikeNotify";
 import { ROTULO_METODO, buscarOpcoesLancamento } from "@/services/operacaoFinanceiraService";
+import { EFEITO_NENHUM, EFEITO_VINCULADO, documentoLigado, efeitoNoEstoque, mexeuNoEstoque } from "@/lib/vinculoEstoqueRegras";
 import SimNao from "@/components/common/SimNao";
 import { useCelular } from "@/components/common/MobileSheet";
 
@@ -106,7 +107,7 @@ const rotuloDoErro = (chave) => {
  *   erroServidor?: { erro: unknown, seq: number } | null,
  *   duplicarDe?: { detalhe: any, numero: string|null } | null,
  *   retificacao?: { efeitoFisicoPermitido: boolean, motivos: any[] } | null,
- *   onRetificar?: ((p: { doc: Record<string, unknown>, mudaEstoque: boolean, diferencas: Array<{ item: number|null, campo: string }>, mercadorias: Array<Record<string, any>> }) => void) | null,
+ *   onRetificar?: ((p: { doc: Record<string, unknown>, semEstoque: boolean, mudaEstoque: boolean, diferencas: Array<{ item: number|null, campo: string }>, mercadorias: Array<Record<string, any>> }) => void) | null,
  * }} props
  *   `erroServidor`: a última recusa do servidor ao gravar este formulário; no
  *   rateio POR ITEM (`details.indice` + `subindice`) ela aparece no campo exato,
@@ -251,7 +252,11 @@ export default function FormularioLancamento({
     if (tentou || !/^Obrigatório|^Escolha|^Informe|^Inclua|^Descreva|^Confirme/.test(e)) return e;
     return undefined;
   };
-  const ctx = { empresaId, locale, moeda, casas, readOnly, erroDe };
+  // D-PROD-724: corrigir o lançamento ligado (ou só no financeiro) nunca mexe no estoque; no que mexeu, o lote é do
+  // movimento feito e só muda junto com ele (o diálogo da correção pede).
+  const efeitoAntes = corrigindo ? efeitoNoEstoque(initialData) : null;
+  const semEstoque = efeitoAntes === EFEITO_VINCULADO || efeitoAntes === EFEITO_NENHUM;
+  const ctx = { empresaId, locale, moeda, casas, readOnly, erroDe, loteFixo: corrigindo && mexeuNoEstoque(initialData), efeitoEstoque: efeitoAntes };
   const errosDasDespesas = Object.fromEntries(Object.keys(resumo.erros).filter((k) => k.startsWith("despesas")).map((k) => [k, erroDe(k) ?? ""]));
   const set = (/** @type {string} */ campo, /** @type {unknown} */ valor) => setForm((f) => ({ ...f, [campo]: valor }));
 
@@ -380,7 +385,12 @@ export default function FormularioLancamento({
   // mesma assinatura física do servidor) para o diálogo dizer o efeito; se o
   // servidor já disse que o estoque não pode mudar, o formulário não envia o
   // que ele recusaria.
-  const fisico = useMemo(() => (corrigindo ? mudancasFisicas(initialData, form, resumo) : null), [corrigindo, initialData, form, resumo]);
+  const fisico = useMemo(() => (!corrigindo ? null : semEstoque ? { muda: false, diferencas: [] } : mudancasFisicas(initialData, form, resumo)), [corrigindo, semEstoque, initialData, form, resumo]);
+  const textoDoEstoqueNaCorrecao = semEstoque
+    ? `Esta correção não mexe no estoque: o lançamento ${efeitoAntes === EFEITO_VINCULADO ? `está ligado à ${documentoLigado(initialData)}` : "é só do financeiro"}.`
+    : fisico?.muda
+      ? `Esta correção muda o estoque (${descreverMudancasFisicas(fisico.diferencas)}): a entrada/saída anterior será desfeita e uma nova será registrada. Quem decide é o servidor, na gravação.`
+      : "Esta correção não muda o estoque: lotes e movimentos continuam os mesmos. Quem decide é o servidor, na gravação.";
   const fisicoBloqueado = Boolean(corrigindo && retificacao && !retificacao.efeitoFisicoPermitido && fisico?.muda);
   const motivosFisicos = (retificacao?.motivos ?? []).map((/** @type {unknown} */ m) => mensagemDoMotivo(m, { direcao: initialData?.direcao })).join(" ");
 
@@ -403,7 +413,7 @@ export default function FormularioLancamento({
       }
       retratar(form);
       // D-PROD-306: os efeitos de estoque da correção (o diálogo pede o lote quando o estoque muda).
-      onRetificar?.({ doc, mudaEstoque: Boolean(fisico?.muda), diferencas: fisico?.diferencas ?? [], mercadorias: mercadoriasDaCorrecao(form, resumo) });
+      onRetificar?.({ doc, semEstoque, mudaEstoque: Boolean(fisico?.muda), diferencas: fisico?.diferencas ?? [], mercadorias: mercadoriasDaCorrecao(form, resumo) });
       return;
     }
     retratar(form);
@@ -455,7 +465,8 @@ export default function FormularioLancamento({
               testId="escolha-direcao"
               span={6}
               value={form.direcao}
-              readOnly={readOnly}
+              // D-PROD-724: o lançamento ligado ao Estoque não troca de direção (o servidor recusa): desligar antes.
+              readOnly={readOnly || efeitoAntes === EFEITO_VINCULADO}
               onChange={trocarDirecao}
               opcoes={[
                 { value: "PAGAR", label: "A pagar" },
@@ -557,7 +568,7 @@ export default function FormularioLancamento({
                     testId="declaracao-efeito-fisico"
                   />
                   <span>
-                    {pagar ? "A mercadoria já foi recebida" : "A mercadoria já foi entregue"} (a confirmação mexe no estoque nesta data).
+                    {pagar ? "A mercadoria já foi recebida" : "A mercadoria já foi entregue"} {semEstoque ? "nesta data." : "(ao confirmar, você escolhe se o estoque muda nesta data)."}
                   </span>
                 </label>
                 {erroDe("efeito_fisico_confirmado") ? <p className="mt-1 text-[11px] text-[var(--ds-erro)]">{erroDe("efeito_fisico_confirmado")}</p> : null}
@@ -709,10 +720,7 @@ export default function FormularioLancamento({
             />
             {corrigindo ? (
               <p className="b1l-apoio" data-testid="previsao-correcao">
-                {fisico?.muda
-                  ? `Esta correção muda o estoque (${descreverMudancasFisicas(fisico.diferencas)}): a entrada/saída anterior será desfeita e uma nova será registrada.`
-                  : "Esta correção não muda o estoque: lotes e movimentos continuam os mesmos."}{" "}
-                Quem decide é o servidor, na gravação.
+                {textoDoEstoqueNaCorrecao}
               </p>
             ) : (
               <p className="b1l-apoio">
@@ -743,10 +751,7 @@ export default function FormularioLancamento({
           {corrigindo ? (
             <>
               <p className="mt-1 text-[12px] text-[var(--ds-texto-2)]" data-testid="previsao-correcao">
-                {fisico?.muda
-                  ? `Esta correção muda o estoque (${descreverMudancasFisicas(fisico.diferencas)}): a entrada/saída anterior será desfeita e uma nova será registrada.`
-                  : "Esta correção não muda o estoque: lotes e movimentos continuam os mesmos."}{" "}
-                Quem decide é o servidor, na gravação.
+                {textoDoEstoqueNaCorrecao}
               </p>
               {!celular ? (
                 <div className="mt-2 flex flex-wrap gap-2">
@@ -823,8 +828,7 @@ export default function FormularioLancamento({
               <p className="break-words font-semibold">Correção de lançamento confirmado{initialData?.numero != null ? ` — nº ${initialData.numero}` : ""}</p>
               <p className="mt-1 break-words">
                 Ao salvar, informe o motivo. As parcelas (títulos sem baixa) são recriadas com os valores e vencimentos novos; a versão anterior fica
-                guardada no histórico. Se a correção mudar o estoque, a entrada/saída anterior é desfeita e uma nova é registrada, com o MESMO número
-                de lançamento.
+                guardada no histórico. {semEstoque ? textoDoEstoqueNaCorrecao : "Se a correção mudar o estoque, a entrada/saída anterior é desfeita e uma nova é registrada, com o MESMO número de lançamento."}
               </p>
               {retificacao && !retificacao.efeitoFisicoPermitido ? (
                 <p className="mt-1 break-words font-medium" data-testid="faixa-correcao-sem-estoque">

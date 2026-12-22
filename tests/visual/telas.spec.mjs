@@ -3,7 +3,7 @@
  * e tema (D-PROD-690). São poucas de propósito: quem protege o desenho das peças é `componentes.spec.mjs`, e uma troca
  * de visual não pode obrigar a revisar dezenas de imagens.
  */
-import { esperarTela, expect, semRolagemLateral, test } from './telaDeTeste.mjs';
+import { esperarMovimento, esperarTela, expect, semRolagemLateral, test } from './telaDeTeste.mjs';
 
 const TELAS = [
   { nome: 'inicio', rota: '/inicio', texto: 'Rebanho por categoria' },
@@ -107,6 +107,79 @@ test('compra com produtos no financeiro', async ({ page }) => {
   await semRolagemLateral(page);
   await voltarAoComeco(page);
   await expect(page).toHaveScreenshot('financeiro-compra.png');
+});
+
+/** Escolhe num seletor de lista (no celular, a lista abre numa folha). */
+const escolher = async (/** @type {import('@playwright/test').Page} */ page, /** @type {string} */ campo, /** @type {RegExp} */ nome) => {
+  await page.getByTestId(campo).click();
+  await page.getByTestId(`${campo}-painel`).getByRole('option', { name: nome }).click();
+};
+/** Abre o registro da lista: dois cliques na linha do computador; no celular, o cartão. */
+const abrirRegistro = async (/** @type {import('@playwright/test').Page} */ page, /** @type {string} */ texto) => {
+  const cartao = page.getByTestId('b1-card').filter({ visible: true }).filter({ hasText: texto });
+  if (await cartao.count()) await cartao.first().dblclick();
+  else await page.getByRole('row').filter({ hasText: texto }).first().dblclick();
+};
+
+// D-PROD-724: a ligação entre o Estoque e o Financeiro.
+test('saída do estoque que gera a conta a receber', async ({ page }) => {
+  await telaAlta(page);
+  await page.goto('/estoque');
+  await esperarTela(page, page.getByTestId('estoque-aba-movimentos'));
+  await page.getByTestId('estoque-aba-movimentos').click();
+  await abrirNovo(page, /Novo movimento/);
+  const saida = page.getByRole('radio', { name: 'Saída' });
+  if (await saida.count()) await saida.click();
+  else {
+    await page.getByRole('combobox', { name: 'Tipo de movimento' }).click();
+    await page.getByRole('menuitemradio', { name: 'Saída' }).click();
+  }
+  await escolher(page, 'saida-linha-0-produto', /Milho/);
+  await page.getByTestId('saida-linha-0-quantidade').fill('100');
+  await page.getByTestId('movimento-gerar-conta').click();
+  await escolher(page, 'conta-cliente', /COOPERATIVA/);
+  await page.getByTestId('conta-item-0-total').fill('250');
+  await page.getByTestId('conta-item-0-total').blur();
+  await expect(page.getByTestId('conta-item-0-unitario')).toHaveValue('2,5');
+  await expect(page.getByTestId('conta-total')).toContainText('250,00');
+  await semRolagemLateral(page);
+  await voltarAoComeco(page);
+  await expect(page).toHaveScreenshot('estoque-saida-conta.png');
+});
+
+test('compra confirmada ligada à entrada do estoque', async ({ page }) => {
+  await page.goto('/lancamentosfinanceiros');
+  await esperarTela(page, page.getByText('COOPERATIVA MISTA'));
+  await abrirRegistro(page, '260,00');
+  await expect(page.getByTestId('b1-form')).toBeVisible();
+  const confirmacao = page.getByRole('tab', { name: /confirmação/ });
+  if (await confirmacao.count()) await confirmacao.click();
+  await page.getByTestId('botao-confirmar-lancamento').filter({ visible: true }).first().click();
+  const dialogo = page.getByTestId('dialogo-confirmacao');
+  await expect(dialogo).toBeVisible();
+  const jaEntrou = dialogo.getByRole('radio', { name: 'Já entrou' });
+  if (await jaEntrou.count()) await jaEntrou.click();
+  else {
+    await dialogo.getByRole('combobox', { name: 'Estoque' }).click();
+    await page.getByRole('menuitemradio', { name: 'Já entrou' }).click();
+  }
+  await escolher(page, 'confirmacao-documento-estoque', /Entrada nº 7/);
+  await expect(page.getByTestId('confirmacao-documento-estoque-aviso')).toBeVisible();
+  await expect(page.getByTestId('botao-confirmar-definitivo')).toBeEnabled();
+  await semRolagemLateral(page);
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('financeiro-ligar-estoque.png');
+});
+
+test('venda com o resultado', async ({ page }) => {
+  await telaAlta(page);
+  await page.goto('/lancamentosfinanceiros');
+  await esperarTela(page, page.getByText('COOPERATIVA MISTA'));
+  await abrirRegistro(page, 'COOPERATIVA MISTA');
+  await expect(page.getByTestId('consulta-resultado-venda-valor')).toContainText('70,00');
+  await semRolagemLateral(page);
+  await voltarAoComeco(page);
+  await expect(page).toHaveScreenshot('financeiro-venda.png');
 });
 
 test.describe('sem sessão', () => {

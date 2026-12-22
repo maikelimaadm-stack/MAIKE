@@ -30,7 +30,7 @@ const textoOuIndefinido = (v) => (typeof v === 'string' && v.trim() ? v.trim() :
 /**
  * @param {string|null} empresaId
  * @param {{ limit?: number, cursor?: string|null, q?: string, status?: string|null, motivo?: string|null, motivoId?: string|null, produtoId?: string|null,
- *   dataDe?: string|null, dataAte?: string|null }} [opts]
+ *   dataDe?: string|null, dataAte?: string|null, semLancamento?: boolean }} [opts] `semLancamento` (D-PROD-724): só os que podem ser ligados a um lançamento
  */
 export const listarEntradasEstoque = async (empresaId, opts = {}) => {
   const limit = opts.limit ?? POR_PAGINA_ENTRADAS;
@@ -43,6 +43,7 @@ export const listarEntradasEstoque = async (empresaId, opts = {}) => {
     produto_id: textoOuIndefinido(opts.produtoId),
     data_de: textoOuIndefinido(opts.dataDe),
     data_ate: textoOuIndefinido(opts.dataAte),
+    sem_lancamento: opts.semLancamento ? 'true' : undefined,
     q: textoOuIndefinido(opts.q),
     limit,
     cursor: textoOuIndefinido(opts.cursor),

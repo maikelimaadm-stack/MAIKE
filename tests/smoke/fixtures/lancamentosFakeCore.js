@@ -92,6 +92,11 @@ export const criarEstadoLancamentos = (opts = {}) => ({
   idem: new Map(),
   /** @type {Record<string, any>} falhas injetáveis por rota: { confirmar: 'rede'|{status,body}, ... } */
   falhas: {},
+  /** D-PROD-673: entradas e saídas do Estoque que podem ser ligadas (o formato da lista do servidor). */
+  entradasDoEstoque: /** @type {any[]} */ (opts.entradasDoEstoque ?? []),
+  saidasDoEstoque: /** @type {any[]} */ (opts.saidasDoEstoque ?? []),
+  /** Avisos que o confirmar e o ligar devolvem (documento parecido, quantidade diferente). */
+  avisosDoVinculo: /** @type {any[]|null} */ (null),
   /** Bloqueios da próxima prévia. */
   bloqueiosPrevia: /** @type {any[]} */ ([]),
   /** Como o servidor quando o PLANEJAMENTO recusa (`plano: null` + bloqueios). */
@@ -308,6 +313,8 @@ const montarDoc = (estado, corpo, base = {}, { pesoGravado = new Map() } = {}) =
       valor_unitario: naEscala(i.valor_unitario, 6), valor_total: multiplicarArredondar(i.quantidade, i.valor_unitario, casas),
       // D-PROD-672: ajustes da linha como o corpo os mandou; a unidade de estoque para o rateio por quantidade.
       desconto: i.desconto ?? null, acrescimo: i.acrescimo ?? null, unidade_estoque: i.tipo_item === 'MERCADORIA' ? (i.unidade === 'L' ? 'L' : 'kg') : null,
+      // D-PROD-673: lote e validade da linha da compra.
+      ...(i.lote_fabricante ? { lote_fabricante: i.lote_fabricante } : {}), ...(i.data_validade ? { data_validade: i.data_validade } : {}),
       movimentacao_estoque_id: null, estoque_lote_nota_id: null, movimentacao_estorno_id: null, consumos: [],
     };
   });
@@ -438,6 +445,12 @@ const detalhe = (doc, extra = {}, estado = null) => {
   copia.rateio_consolidado = copia.rateio_consolidado ?? [];
   const revisao = estado ? camposDeRevisao(estado, doc) : { excluido_em: doc.excluido_em ?? null, retificado_em: doc.retificado_em ?? null };
   return { ...copia, ...revisao, ...extra };
+};
+
+/** D-PROD-671: a entrada (compra) ou a saída (venda) do Estoque, no formato do `vinculo_estoque` do detalhe. */
+const documentoDoEstoque = (estado, doc, id) => {
+  const d = (doc.direcao === 'RECEBER' ? estado.saidasDoEstoque : estado.entradasDoEstoque).find((x) => x.id === id);
+  return d ? { tipo: doc.direcao === 'RECEBER' ? 'saida' : 'entrada', id: d.id, numero: d.numero } : null;
 };
 
 const resumoLista = (d) => {
@@ -642,6 +655,15 @@ export const rotearLancamentos = async (estado, { method, path, query, body }) =
     if (recurso === 'centros-resultado') return { status: 200, body: pagina(filtrarQ(CENTROS_RESULTADO, query), query) };
     if (recurso === 'saldos') return { status: 200, body: { itens: SALDOS[query.get('produto_id')] ?? [] } };
   }
+  // D-PROD-677: a lista de documentos do Estoque para ligar (só os que ainda não têm lançamento).
+  if ((path === '/estoque/entradas' || path === '/estoque/saidas') && method === 'GET') {
+    const q = (query.get('q') || '').toLowerCase();
+    const items = (path === '/estoque/saidas' ? estado.saidasDoEstoque : estado.entradasDoEstoque)
+      .filter((d) => query.get('sem_lancamento') !== 'true' || !d.operacao_financeira_id)
+      .filter((d) => !query.get('produto_id') || d.itens.some((i) => i.produto_id === query.get('produto_id')))
+      .filter((d) => !q || `${d.numero} ${d.documento_numero ?? ''}`.toLowerCase().includes(q));
+    return { status: 200, body: { items, next_cursor: null, has_more: false, total: items.length, limit: Number(query.get('limit') || 20) } };
+  }
   if (path === '/operacoes-financeiras' && method === 'GET') {
     const q = (query.get('q') || '').toLowerCase();
     const situacao = query.get('situacao') || 'OPERACIONAIS';
@@ -677,7 +699,7 @@ export const rotearLancamentos = async (estado, { method, path, query, body }) =
     if (f?.gravarAntes) return { rede: true };
     return r;
   }
-  let m = path.match(/^\/operacoes-financeiras\/([^/]+)(?:\/(previa|confirmar|cancelar|elegibilidade|retificar|excluir))?$/);
+  let m = path.match(/^\/operacoes-financeiras\/([^/]+)(?:\/(previa|confirmar|cancelar|elegibilidade|retificar|excluir|vincular-estoque|desvincular-estoque))?$/);
   if (m) {
     const doc = estado.documentos.find((d) => d.id === m[1]);
     if (!doc) return erro(404, 'OPERACAO_FINANCEIRA_NOT_FOUND');
@@ -802,7 +824,10 @@ export const rotearLancamentos = async (estado, { method, path, query, body }) =
       return { status: 204 };
     }
     if (acao === 'previa' && method === 'POST') {
-      const bloqueios = estado.bloqueiosPrevia;
+      // D-PROD-677: ligado a um documento ou só no financeiro, a prévia não tem efeito no estoque nem os bloqueios dele.
+      const semEstoque = Boolean(body?.vinculo_estoque_id) || body?.efeito_estoque === 'NENHUM';
+      if (body?.vinculo_estoque_id && body?.efeito_estoque === 'NENHUM') return erro(409, 'OPERACAO_VINCULO_ESTOQUE_INVALIDO', { reason: 'so_financeiro_com_vinculo' });
+      const bloqueios = semEstoque ? [] : estado.bloqueiosPrevia;
       if (estado.planoNuloNaPrevia) return { status: 200, body: { plano: null, bloqueios } };
       const estoque = doc.itens.filter((i) => i.tipo_item === 'MERCADORIA').length;
       // Mesmo formato do `planejarOperacao` real (o front usa `resumo`; o resto é contrato).
@@ -836,8 +861,8 @@ export const rotearLancamentos = async (estado, { method, path, query, body }) =
         rateios: doc.rateios.map(({ ordem, natureza_id, centro_custo_id, centro_resultado_id, valor, percentual }) => ({ ordem, natureza_id, centro_custo_id, centro_resultado_id, valor, percentual })),
         rateio_consolidado: (doc.rateio_consolidado ?? []).map((l) => ({ ...l })),
         parcelas: doc.titulos.map((t) => ({ numero_parcela: t.numero_parcela, total_parcelas: t.total_parcelas, vencimento: t.vencimento, valor: t.valor })),
-        efeitos_estoque: { entradas: doc.direcao === 'PAGAR' ? mercadorias.map(entrada) : [], saidas: doc.direcao === 'RECEBER' ? mercadorias.map(saida) : [] },
-        resumo: { parcelas_n: doc.titulos.length, itens_estoque_n: estoque, valor_titulos: doc.valor_total, moeda: doc.moeda },
+        efeitos_estoque: semEstoque ? { entradas: [], saidas: [] } : { entradas: doc.direcao === 'PAGAR' ? mercadorias.map(entrada) : [], saidas: doc.direcao === 'RECEBER' ? mercadorias.map(saida) : [] },
+        resumo: { parcelas_n: doc.titulos.length, itens_estoque_n: semEstoque ? 0 : estoque, valor_titulos: doc.valor_total, moeda: doc.moeda },
         // Como `planejarOperacao` real (rodada 4), só informativos: rateio do cabeçalho
         // num COM_PRODUTOS com desconto ou acréscimo; resíduo de custo ≠ 0 em alguma linha.
         avisos: [
@@ -867,12 +892,16 @@ export const rotearLancamentos = async (estado, { method, path, query, body }) =
       const r = idempotente(estado, 'confirmar', body, () => {
         if (doc.status !== 'RASCUNHO') return erro(409, 'OPERACAO_STATUS_INVALIDO');
         if (body.versao !== doc.versao) return erro(409, 'OPERACAO_VERSAO_CONFLITO');
+        const ligado = body.vinculo_estoque_id ? documentoDoEstoque(estado, doc, body.vinculo_estoque_id) : null;
+        if (body.vinculo_estoque_id && !ligado) return erro(409, 'OPERACAO_VINCULO_ESTOQUE_INVALIDO', { reason: 'documento_inexistente' });
+        const gera = !ligado && body.efeito_estoque !== 'NENHUM';
+        if (doc.itens.some((i) => i.tipo_item === 'MERCADORIA')) Object.assign(doc, { efeito_estoque: ligado ? 'VINCULADO' : gera ? 'GERA' : 'NENHUM', vinculo_estoque: ligado });
         doc.status = 'CONFIRMADO';
         doc.confirmado_por = usuario;
         doc.confirmado_em = TS;
         doc.titulos.forEach((t) => { t.status = 'ABERTO'; });
         doc.itens.forEach((i, k) => {
-          if (i.tipo_item !== 'MERCADORIA') return;
+          if (i.tipo_item !== 'MERCADORIA' || !gera) return;
           i.movimentacao_estoque_id = `mov-${doc.id}-${k + 1}`;
           if (doc.direcao === 'PAGAR') i.estoque_lote_nota_id = `lote-${doc.id}-${k + 1}`;
           else i.consumos = [{ estoque_lote_nota_id: 'lote-antigo-1', quantidade: i.quantidade_estoque, custo_unitario: '2.5000' }];
@@ -884,10 +913,28 @@ export const rotearLancamentos = async (estado, { method, path, query, body }) =
         }
         doc.versao += 1;
         doc.historico.push({ acao: 'operacao_financeira.confirmar', em: TS, usuario_login: 'dono' });
-        return { status: 200, body: detalhe(doc, { replay: false }, estado) };
+        return { status: 200, body: detalhe(doc, { replay: false, ...(estado.avisosDoVinculo ? { avisos: estado.avisosDoVinculo } : {}) }, estado) };
       });
       // `gravarAntes` + `resposta`: gravou, mas o cliente recebe outra coisa (ex.: 504
       // da Vercel quando o prazo da função estoura depois do COMMIT).
+      if (f?.gravarAntes) return f.resposta ?? { rede: true };
+      return r;
+    }
+    // D-PROD-673/674: ligar e desligar o lançamento confirmado, sem mudar títulos nem estoque.
+    if ((acao === 'vincular-estoque' || acao === 'desvincular-estoque') && method === 'POST') {
+      const f = falha(estado, acao);
+      if (f && !f.gravarAntes) return f.resposta ?? { rede: true };
+      const r = idempotente(estado, acao, body, () => {
+        if (doc.status !== 'CONFIRMADO') return erro(409, 'OPERACAO_STATUS_INVALIDO');
+        if (body.versao !== doc.versao) return erro(409, 'OPERACAO_VERSAO_CONFLITO');
+        const ligar = acao === 'vincular-estoque';
+        if (doc.efeito_estoque !== (ligar ? 'NENHUM' : 'VINCULADO')) return erro(409, 'OPERACAO_VINCULO_ESTOQUE_INVALIDO', { reason: ligar ? 'nao_e_so_financeiro' : 'nao_vinculado' });
+        const ligado = ligar ? documentoDoEstoque(estado, doc, body.vinculo_estoque_id) : null;
+        if (ligar && !ligado) return erro(409, 'OPERACAO_VINCULO_ESTOQUE_INVALIDO', { reason: 'documento_inexistente' });
+        Object.assign(doc, { efeito_estoque: ligar ? 'VINCULADO' : 'NENHUM', vinculo_estoque: ligado, versao: doc.versao + 1 });
+        doc.historico.push({ acao: `operacao_financeira.${ligar ? 'vincular' : 'desvincular'}_estoque`, em: TS, usuario_login: 'dono' });
+        return { status: 200, body: detalhe(doc, { replay: false, ...(ligar && estado.avisosDoVinculo ? { avisos: estado.avisosDoVinculo } : {}) }, estado) };
+      });
       if (f?.gravarAntes) return f.resposta ?? { rede: true };
       return r;
     }

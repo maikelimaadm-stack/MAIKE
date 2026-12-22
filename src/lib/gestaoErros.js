@@ -13,6 +13,7 @@
 import { getApiErrorMessage } from '@/apis/_core/ApiError';
 import { formatarMoeda, formatarNumero } from '@/lib/dinheiroDecimal';
 import { formatarDia } from '@/lib/diaCivil';
+import { mensagemDoVinculoInvalido } from '@/lib/vinculoEstoqueRegras';
 
 /** @param {unknown} v @returns {v is Record<string, any>} */
 const ehObjeto = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
@@ -179,7 +180,8 @@ const VALIDACAO = /** @type {Record<string, string>} */ ({
   itens_nao_permitidos: 'Lançamento sem produtos não aceita itens.',
   valor_bruto_so_sem_produtos: 'O valor digitado só existe no lançamento sem produtos (com produtos, o valor é a soma dos itens).',
   nao_permitido_sem_mercadoria: 'A data operacional só existe quando há mercadoria.',
-  nao_permitido_em_servico: 'Serviço não leva produto nem local de estoque.',
+  nao_permitido_em_servico: 'Serviço não leva produto, local de estoque nem lote.',
+  lote_na_venda: 'Na venda, o lote é escolhido na confirmação, não na linha do produto.',
   baixa_no_ato_so_avista: 'A baixa no ato só existe para lançamento à vista.',
   quantidade_nao_positiva: 'A quantidade precisa ser maior que zero.',
   valor_nao_positivo: 'O valor precisa ser maior que zero.',
@@ -386,9 +388,16 @@ const mensagemLancamento = (code, field, reason, details, c) => {
       return 'O lançamento foi alterado em outro lugar (outra pessoa ou outra aba). Recarregue o lançamento e refaça a alteração. Nada foi gravado.';
     case 'OPERACAO_DOCUMENTO_DUPLICADO':
       if (reason === 'documento_de_entrada_manual') {
-        return `Este documento já está na entrada manual de estoque${details?.entrada_numero ? ` nº ${details.entrada_numero}` : ''}: a mercadoria já entrou por ela. Lance só o pagamento (sem produtos) ou exclua a entrada antes. Nada foi gravado.`;
+        return `Este documento já está na entrada manual de estoque${details?.entrada_numero ? ` nº ${details.entrada_numero}` : ''}: a mercadoria já entrou por ela. Escolha “Já entrou” para ligar a compra a essa entrada. Nada foi gravado.`;
+      }
+      // D-PROD-671: a venda cujo documento já está numa saída manual.
+      if (reason === 'documento_de_saida_manual') {
+        return `Este documento já está na saída manual de estoque${details?.saida_numero ? ` nº ${details.saida_numero}` : ''}: a mercadoria já saiu por ela. Escolha “Já saiu” para ligar a venda a essa saída. Nada foi gravado.`;
       }
       return 'Já existe um lançamento confirmado com este número de documento para este parceiro e direção. Confira antes de confirmar de novo. Nada foi gravado.';
+    // D-PROD-724: a ligação com o Estoque (D-PROD-671, 673 e 674).
+    case 'OPERACAO_VINCULO_ESTOQUE_INVALIDO':
+      return `${mensagemDoVinculoInvalido(reason, details, c.direcao ?? null)} Nada foi gravado.`;
     case 'OPERACAO_RATEIO_INVALIDO':
       return mensagemDoRateio(reason, details, c, linha);
     case 'OPERACAO_PARCELAS_INVALIDAS':
@@ -570,6 +579,9 @@ export const mensagemErroGestao = (erro, fallback, contexto = {}) => {
       return getApiErrorMessage(erro, fallback);
   }
 };
+
+/** D-PROD-724: a recusa veio do lançamento gerado pelo Estoque (não da entrada ou da saída). @param {unknown} erro */
+export const ehErroDaConta = (erro) => /^(OPERACAO_|PERFIL_FINANCEIRO|FINANCEIRO_|PARCEIRO_|CENTRO_|NATUREZA_|ACAO_NAO_PERMITIDA)/.test(String(lerErroGestao(erro).code ?? ''));
 
 /** Códigos que significam "o registro não existe mais": a tela relê a lista. */
 export const ehNaoEncontradoGestao = (erro) =>
