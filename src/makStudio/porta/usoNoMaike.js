@@ -6,13 +6,15 @@ import { operacoesDoStudio, prepararStudioSemInternet } from '@/apis/mak-studio'
 import { isApiError, getApiErrorMessage } from '@/apis/_core/ApiError';
 import { idDaInstalacao } from '@/lib/app/idDaInstalacao';
 import { novoIdDoAparelho } from '@/lib/offline/idDoAparelho';
-import { enviarOuGuardar, payloadCompletoNaFila, referenciaAoResultado, registrosDoAparelhoDoTipo } from '@/lib/offline/sincronizacao/motorDeSincronizacao';
+import { alterarNaFila, descartarDaFila, enviarOuGuardar, payloadCompletoNaFila, referenciaAoResultado, registrosDoAparelhoDoTipo, sincronizar } from '@/lib/offline/sincronizacao/motorDeSincronizacao';
 import { TIPO_REGISTRO_STUDIO } from '@/lib/offline/sincronizacao/tiposDeEnvio';
 import { criarUsoDoStudio } from '../../../compartilhado/makStudio/uso.js';
 
+const comInternet = () => typeof navigator === 'undefined' || navigator.onLine !== false;
+
 export const usoDoStudio = Object.freeze({
   ...criarUsoDoStudio({
-    online: () => typeof navigator === 'undefined' || navigator.onLine !== false,
+    online: comInternet,
     agora: () => new Date().toISOString(),
     novoId: novoIdDoAparelho,
     aparelho: idDaInstalacao,
@@ -26,6 +28,15 @@ export const usoDoStudio = Object.freeze({
     conteudoDaFila: payloadCompletoNaFila,
     referenciar: referenciaAoResultado,
     enviar: (tipo, envio, empresaId) => enviarOuGuardar(tipo, envio, { empresaId }),
+    corrigir: async (operationId, envio) => {
+      if (!(await alterarNaFila(operationId, envio))) return null;
+      if (comInternet()) await sincronizar();
+      const item = (await registrosDoAparelhoDoTipo(TIPO_REGISTRO_STUDIO)).find((i) => i.operationId === operationId);
+      if (item?.estado === 'enviado') return { estado: 'enviado', resultado: item.resultado };
+      const erro = item?.estado === 'atencao' ? /** @type {any} */ (item.ultimo_erro) : null;
+      return erro ? { estado: 'recusado', recusa: { codigo: String(erro.codigo ?? 'recusado'), mensagem: String(erro.mensagem ?? '') } } : { estado: 'aguardando' };
+    },
+    descartar: (operationId) => descartarDaFila(operationId),
     recusa: (erro) => {
       const motivo = isApiError(erro) ? /** @type {any} */ (erro).details?.motivo : null;
       return typeof motivo === 'string' ? { codigo: motivo, mensagem: /** @type {any} */ (erro).mensagemDaFila ?? getApiErrorMessage(erro), detalhes: /** @type {any} */ (erro).details } : null;

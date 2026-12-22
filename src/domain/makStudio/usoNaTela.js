@@ -4,6 +4,7 @@ import { diaEMesNaTela } from '@/lib/regional/formato';
 import { nomesDaContagem } from '@/components/cadastro/base1/contagemBase1';
 import { t } from '@/lib/i18n';
 import { condicaoEmPalavras, valorNaTela } from './textosDoStudio';
+import { envioParado } from '../../../compartilhado/makStudio/aparelho.js';
 import { campoDe } from '../../../compartilhado/makStudio/definicao.js';
 import { casasDoCampo, tipoDe, unidadeDoCampo, vazio } from '../../../compartilhado/makStudio/tipos.js';
 
@@ -27,11 +28,11 @@ const maiuscula = (/** @type {string} */ s) => s.charAt(0).toLocaleUpperCase() +
 /** "Saída 18"; o que ainda não subiu não tem número. @param {Record<string, any>} def @param {any} r */
 export const nomeDesteRegistro = (def, r) => { const { um } = nomesDoRegistro(def); return r?.numero ? `${maiuscula(um)} ${r.numero}` : maiuscula(um); };
 
+export { envioParado };
+
 const NO_APARELHO = new Set(['local', 'pendente', 'sincronizando']);
 /** Está só neste aparelho, esperando para subir? @param {any} r */
 export const soNesteAparelho = (r) => NO_APARELHO.has(r?._estado);
-/** O envio parou e precisa da pessoa? @param {any} r */
-export const envioParado = (r) => r?._estado === 'em_conflito' || r?._estado === 'rejeitado';
 
 /** O selo de um registro; a cor é a dos selos que o sistema já tem. @param {any} r @returns {{ rotulo: string, cor: string }} */
 export const situacaoDoRegistro = (r) => {

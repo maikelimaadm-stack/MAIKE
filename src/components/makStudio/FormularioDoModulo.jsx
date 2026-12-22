@@ -7,6 +7,7 @@ import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
 import { t } from "@/lib/i18n";
 
 const Mais = ICONE_DA_ACAO.novo.web;
+const Tirar = ICONE_DA_ACAO.excluir.web;
 
 /** O nome da seção, com o número dela. @param {any[]} secoes @param {number} i */
 const nomeDaSecao = (secoes, i) => `${i + 1}. ${secoes[i].rotulo ?? (secoes.length === 1 ? t("studio.dados", "Dados") : t("studio.outrosDados", "Outros dados"))}`;
@@ -32,9 +33,13 @@ export default function FormularioDoModulo({ tela, secao, aoMudarSecao, por, nov
           </button>
         ) : null}
       </B1TituloGrupo>
-      {campo.itens.map((/** @type {any} */ l) => l.campos.map((/** @type {any} */ f) => (
+      {campo.itens.map((/** @type {any} */ l, /** @type {number} */ n) => [...l.campos.map((/** @type {any} */ f) => (
         <CampoDoModulo key={`${l.linha_id}.${f.id}`} campo={{ ...f, id: `${l.linha_id}.${f.id}`, origem: `${campo.id}.${f.id}`, valores_do_item: linhasDe(campo.id).find((x) => x.linha_id === l.linha_id)?.valores ?? {} }} emUso={emUso} onChange={(v) => porNaLinha(campo, l.linha_id, f.id, v)} />
-      )))}
+      )), campo.editavel ? (
+        <button key={`${l.linha_id}.tirar`} type="button" className="tb-btn tb-btn-gray mk-studio__tirar-item" aria-label={t("studio.tirarItem", "Tirar o item {{numero}}", { numero: n + 1 })} onClick={() => por(campo, linhasDe(campo.id).filter((x) => x.linha_id !== l.linha_id))}>
+          <Tirar className="h-4 w-4" aria-hidden /> {t("studio.tirar", "Tirar")}
+        </button>
+      ) : null])}
     </React.Fragment>
   );
   return (

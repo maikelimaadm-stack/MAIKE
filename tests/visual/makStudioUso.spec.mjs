@@ -13,7 +13,11 @@ test('módulo criado: a lista', async ({ page }) => {
 
 test('módulo criado: um lançamento novo', async ({ page }) => {
   await lista(page);
-  await page.getByRole('button', { name: 'Nova saída' }).filter({ visible: true }).first().click();
+  const novo = page.getByRole('button', { name: /^Nova saída/ }).filter({ visible: true }).first();
+  // No celular, quem cria é o botão redondo.
+  if (test.info().project.name.startsWith('celular')) await page.locator('.mk-dial__fab').click();
+  else await novo.click();
+  if (!(await page.getByTestId('uso-formulario').count())) await novo.click({ timeout: 4000 }).catch(() => undefined);
   await esperarTela(page, page.getByTestId('uso-formulario'));
   await semRolagemLateral(page);
   await esperarMovimento(page);

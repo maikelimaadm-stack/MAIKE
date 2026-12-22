@@ -171,3 +171,155 @@ describe('no celular, sem internet', () => {
     await waitFor(() => expect(screen.getAllByTestId('uso-linha-celular')[0]).not.toHaveTextContent('No aparelho'));
   });
 });
+
+describe('o que a revisão da tela achou', () => {
+  const recusarPelaTela = async (motivo) => {
+    await clicar(await screen.findByTestId('uso-recusar'));
+    const janela = await screen.findByTestId('uso-janela-motivo');
+    await act(async () => { fireEvent.change(janela.querySelector('textarea, input'), { target: { value: motivo } }); });
+    await act(async () => { fireEvent.submit(janela.querySelector('form')); });
+    await screen.findByText(`Motivo: ${motivo}`);
+  };
+  const editar = async () => clicar(await screen.findByRole('button', { name: 'Editar' }));
+  const campo = (rotulo) => screen.getByLabelText(rotulo, { exact: false, selector: 'input' });
+
+  it('confirmar, recusar e corrigir sem fechar: a edição parte da versão de agora', async () => {
+    await lancar({ c_quantidade: '42.5' });
+    await abrirTela();
+    await abrirLinha('Serraria Central');
+    await clicar(await screen.findByTestId('uso-confirmar'));
+    await recusarPelaTela('Volume errado');
+    await editar();
+    expect(campo('Quantidade').readOnly).toBe(false);
+    await digitar('Quantidade', '10');
+    await enviar();
+    await waitFor(() => expect(gravados().map((c) => [c.body.acao, c.body.versao_registro])).toEqual([['confirmar', 1], ['recusar', 2], ['alterar', 3]]));
+    await waitFor(() => expect(screen.getByLabelText('Quantidade', { exact: false, selector: 'input' })).toHaveValue('10,000'));
+  });
+  it('sem internet, editar de novo mostra o que acabou de ser salvo', async () => {
+    await lancar({});
+    await abrirTela();
+    await abrirLinha('Serraria Central');
+    await cairInternet();
+    await editar();
+    await digitar('Destino', 'Outro Lugar');
+    await enviar();
+    await waitFor(() => expect(campo('Destino')).toHaveValue('Outro Lugar'));
+    await editar();
+    expect(campo('Destino')).toHaveValue('Outro Lugar');
+  });
+  it('o que o servidor recusou continua na lista com internet; corrigido, sobe no lugar do recusado', async () => {
+    let recusar = true;
+    backend = instalarBackendFake(async (req) => {
+      if (!estado.rede) throw new TypeError('Failed to fetch');
+      if (recusar && req.method === 'POST' && req.path === '/studio/registros') return { status: 400, body: { code: 'REQUEST_VALIDATION_FAILED', message: 'o destino não serve', details: { motivo: 'registro_invalido' }, request_id: 'r' } };
+      return (await servidor.responder(req)) ?? undefined;
+    });
+    estado.largura = 390;
+    await lancar({});
+    await abrirTela();
+    await screen.findAllByTestId('uso-linha-celular');
+    await waitFor(() => expect(backend.chamadas.some((c) => c.path === '/studio/opcoes' && c.query.campo_id === 'c_motorista')).toBe(true));
+    await cairInternet();
+    await clicar(screen.getAllByRole('button', { name: 'Nova saída' })[0]);
+    await escolher('previa-c_especie', /pinus/i);
+    await digitar('Quantidade', '30');
+    await digitar('Destino', 'Ruim');
+    await escolher('uso-c_motorista', 'João Pereira');
+    await digitar('Valor por m³', '180');
+    await enviar();
+    await waitFor(() => expect(screen.getAllByTestId('uso-linha-celular')).toHaveLength(2));
+    await act(async () => { estado.rede = true; window.dispatchEvent(new Event('online')); await motor.sincronizar(); });
+    const linhas = () => screen.getAllByTestId('uso-linha-celular');
+    await waitFor(() => expect(linhas()[0]).toHaveTextContent('Precisa de atenção'));
+    expect(linhas()[0]).toHaveTextContent('Ruim');
+    const { usoDoStudio } = await import('@/services/usoDoStudioService');
+    const quem = { empresa_id: 'emp-1', ambiente: 'real', hoje: '2026-11-16', usuario: { id: 'u1', rotulo: 'Dono' } };
+    const modulo = (await usoDoStudio.disponiveis(quem)).find((x) => x.id === id);
+    for (const em of ['aparelho', 'servidor']) expect((await usoDoStudio.lista(modulo, quem, { em })).registros.map((r) => r._estado)).toEqual(['rejeitado', 'sincronizado']);
+    // A busca não deixa passar um que não serve.
+    expect((await usoDoStudio.lista(modulo, quem, { em: 'servidor', busca: 'Serraria' })).registros).toHaveLength(1);
+    const parado = (await usoDoStudio.lista(modulo, quem)).registros[0];
+    expect(await usoDoStudio.salvar(modulo, quem, { acao: 'confirmar', registro: parado })).toMatchObject({ ok: false, codigo: 'envio_parado' });
+    // Ainda recusado: a tela recebe o motivo na hora, e o lançamento continua aqui.
+    expect(await usoDoStudio.salvar(modulo, quem, { acao: 'alterar', registro: parado, entrada: { c_destino: 'Pior' } })).toMatchObject({ ok: false, mensagem: expect.stringMatching(/o destino não serve/i) });
+    recusar = false;
+    expect(await usoDoStudio.salvar(modulo, quem, { acao: 'alterar', registro: parado, entrada: { c_destino: 'Bom' } })).toMatchObject({ ok: true, estado: 'enviado', registro: { numero: 2, valores: { c_destino: 'Bom', c_quantidade: '30' } } });
+    expect(gravados().at(-1).body).toMatchObject({ acao: 'criar', registro_id: parado.id });
+    expect((await motor.registrosDoAparelhoDoTipo('studio.registro')).filter((i) => i.estado !== 'enviado')).toEqual([]);
+  });
+  it('o recusado que nunca existiu no servidor pode ser excluído', async () => {
+    backend = instalarBackendFake(async (req) => {
+      if (!estado.rede) throw new TypeError('Failed to fetch');
+      if (req.method === 'POST') return { status: 400, body: { code: 'REQUEST_VALIDATION_FAILED', message: 'não serve', details: { motivo: 'registro_invalido' }, request_id: 'r' } };
+      return (await servidor.responder(req)) ?? undefined;
+    });
+    await abrirTela();
+    await screen.findByRole('button', { name: 'Nova saída' });
+    const { usoDoStudio } = await import('@/services/usoDoStudioService');
+    const quem = { empresa_id: 'emp-1', ambiente: 'real', hoje: '2026-11-16', usuario: { id: 'u1', rotulo: 'Dono' } };
+    cleanup();
+    const modulo = (await usoDoStudio.disponiveis(quem)).find((x) => x.id === id);
+    estado.rede = false;
+    await act(async () => { await usoDoStudio.salvar(modulo, quem, { acao: 'criar', entrada: CARGA }); });
+    await act(async () => { estado.rede = true; window.dispatchEvent(new Event('online')); await motor.sincronizar(); });
+    const [parado] = (await usoDoStudio.lista(modulo, quem)).registros;
+    expect(parado._estado).toBe('rejeitado');
+    await act(async () => { expect(await usoDoStudio.salvar(modulo, quem, { acao: 'excluir', registro: parado })).toMatchObject({ ok: true }); });
+    expect((await usoDoStudio.lista(modulo, quem)).registros).toEqual([]);
+    expect(await motor.registrosDoAparelhoDoTipo('studio.registro')).toEqual([]);
+  });
+  it('em teste, a lista e o registro dizem que não é de verdade', async () => {
+    await abrirTela(`/modulocriado?m=${id}&teste=1`);
+    expect(await screen.findByTestId('uso-em-teste')).toHaveTextContent('não entra nos registros de verdade');
+    await clicar(await screen.findByRole('button', { name: 'Nova saída' }));
+    expect(within(await screen.findByTestId('uso-registro')).getByTestId('uso-em-teste')).toBeInTheDocument();
+  });
+  it('sem resposta e sem cópia, a lista diz que não carregou, em vez de "nenhuma saída"', async () => {
+    backend = instalarBackendFake(async (req) => { if (/\/studio\/(aparelho|registros)/.test(req.path)) throw new TypeError('Failed to fetch'); return (await servidor.responder(req)) ?? undefined; });
+    await abrirTela();
+    expect(await screen.findByText(/Não foi possível carregar a lista/)).toBeInTheDocument();
+  });
+  it('aberta sem internet e sem cópia, a tela diz que não abriu e volta sozinha com o sinal', async () => {
+    await lancar({});
+    estado.rede = false;
+    await abrirTela();
+    expect(await screen.findByText(/Não foi possível abrir/)).toBeInTheDocument();
+    await act(async () => { estado.rede = true; window.dispatchEvent(new Event('online')); });
+    expect(await linhaDe('Serraria Central')).toBeInTheDocument();
+  });
+  it('acima do que cabe na lista, a contagem é a do servidor e a tela avisa', async () => {
+    const { registro } = await lancar({});
+    const itens = Array.from({ length: 2300 }, (_, i) => ({ ...registro, id: crypto.randomUUID(), numero: 2300 - i }));
+    backend = instalarBackendFake(async (req) => {
+      if (/^\/studio\/aparelho\/.*\/registros$/.test(req.path)) return { status: 200, body: itens };
+      if (req.path === '/studio/registros' && req.method === 'GET') { const de = Number(req.query.get('cursor') ?? 0); return { status: 200, body: { registros: itens.slice(de, de + 200), proximo: de + 200 < itens.length ? String(de + 200) : null, quantidade: itens.length, totais: {} } }; }
+      return (await servidor.responder(req)) ?? undefined;
+    });
+    await abrirTela();
+    expect(await screen.findByTestId('uso-recado', undefined, { timeout: 15000 })).toHaveTextContent('Aqui estão os 2.000 registros mais novos');
+    expect(await screen.findByText(/^2\.300 saídas$/)).toBeInTheDocument();
+  }, 30000);
+  it('no checklist, o item a mais pode ser tirado, e "não" se responde sem ligar e desligar', async () => {
+    [id] = await servidor.semear({ pecas: servidor.doModelo('checklist-de-maquinas'), ate: 'todos', alterado_em: '2026-11-16T12:00:00.000Z' });
+    await abrirTela(`/modulocriado?m=${id}`);
+    await clicar((await screen.findAllByRole('button', { name: /^Novo checklist/ }))[0]);
+    await guia(/Verificações/);
+    const quantos = () => screen.queryAllByRole('button', { name: /^Tirar o item/ }).length;
+    const antes = quantos();
+    await clicar(screen.getByRole('button', { name: 'Item' }));
+    expect(quantos()).toBe(antes + 1);
+    await clicar(screen.getAllByRole('button', { name: /^Tirar o item/ }).at(-1));
+    expect(quantos()).toBe(antes);
+    expect(screen.queryByRole('switch', { name: 'Está certo' })).toBeNull();
+    const [resposta] = screen.getAllByRole('combobox', { name: 'Está certo' });
+    await clicar(resposta);
+    await clicar(await screen.findByRole('option', { name: 'Não' }));
+    expect(screen.getAllByRole('combobox', { name: 'Está certo' })[0]).toHaveTextContent('Não');
+  });
+  it('período e data com hora se leem na lista e no registro', async () => {
+    const { valorNaTela } = await import('@/domain/makStudio/textosDoStudio');
+    expect(valorNaTela({ tipo: 'periodo' }, { de: '2026-12-01', ate: '2026-12-10' })).toBe('01/12/2026 – 10/12/2026');
+    expect(valorNaTela({ tipo: 'data_hora' }, '2026-12-22T18:00:00.000Z')).toMatch(/^\d{2}\/12\/2026,? \d{2}:00/);
+  });
+});

@@ -60,6 +60,7 @@
   "menuLateral": "Menú lateral",
   "modelosDeProcesso": "Plantillas de proceso",
   "modulo": "Módulo",
+  "modulosCriados": "Módulos creados",
   "moverSelecionadosParaDisponiveis": "Mover seleccionados a disponibles",
   "moverTodosParaDisponiveis": "Mover todos a disponibles",
   "moverTodosParaOPainel": "Mover todos al panel",
@@ -101,6 +102,5 @@
   "voceNaoTemPermissaoParaNestaTela": "No tiene permiso para {{ACTION_LABELS}} en esta pantalla.",
   "voceNaoTemPermissaoParaVisualizarEsta": "No tiene permiso para ver esta pantalla.",
   "voltarParaALista": "Volver a la lista",
-  "voltarParaTodosOsModulos": "Volver a todos los módulos",
-  "modulosCriados": "Módulos creados"
+  "voltarParaTodosOsModulos": "Volver a todos los módulos"
 }

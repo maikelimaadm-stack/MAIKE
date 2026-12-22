@@ -19,6 +19,7 @@ import { confirmar } from "@/lib/maikeConfirmar";
 import { t } from "@/lib/i18n";
 
 const SEM_MODULOS = /** @type {any[]} */ ([]);
+const querSair = () => confirmar({ titulo: t("studio.sairSemSalvar", "Sair sem salvar?"), descricao: t("studio.sairSemSalvarNota", "As mudanças que ainda não foram guardadas se perdem."), textoConfirmar: t("common.sair", "Sair"), perigo: true });
 const sugestoes = () => [
   t("studio.sugestaoMadeira", "Crie um aplicativo offline de saída de madeira"),
   t("studio.sugestaoChecklist", "Crie um checklist de máquinas"),
@@ -32,7 +33,8 @@ const sugestoes = () => [
  */
 export default function MakStudio() {
   const navegar = useNavigate();
-  const parametros = new URLSearchParams(useLocation().search);
+  const { search } = useLocation();
+  const parametros = new URLSearchParams(search);
   const id = parametros.get("definicao");
   const novo = parametros.has("novo");
   const empresaId = useEmpresaSelecionadaId();
@@ -45,17 +47,25 @@ export default function MakStudio() {
 
   const abrir = useCallback((/** @type {{ id: string }} */ l) => navegar(`?definicao=${encodeURIComponent(l.id)}`), [navegar]);
   const aoGuardar = useCallback((/** @type {string} */ feito) => { if (feito !== id) navegar(`?definicao=${encodeURIComponent(feito)}`, { replace: true }); }, [id, navegar]);
-  const mesa = useMesaDoStudio({ linha, modulos: lista.data?.modulos ?? SEM_MODULOS, empresaId, aoGuardar });
-
   const naLista = !id && !novo;
+  // O Voltar do aparelho muda o endereço antes de perguntar: o que estava aberto, com mudança por guardar, espera a resposta.
+  const aberta = useRef(/** @type {{ search: string, linha: typeof linha }|null} */ (null));
+  const pendente = useRef(false);
+  if (!naLista) aberta.current = { search, linha };
+  const saindo = naLista && aberta.current !== null && pendente.current;
+  const mesa = useMesaDoStudio({ linha: saindo ? aberta.current?.linha ?? null : linha, modulos: lista.data?.modulos ?? SEM_MODULOS, empresaId, aoGuardar });
+
+  pendente.current = mesa.pendente;
   // A proposta nasceu com a lista aberta (pela conversa, por um modelo ou em branco): abre a tela dela.
-  useEffect(() => { if (naLista && mesa.nasce) { setJanela(null); navegar("?novo=1"); } }, [naLista, mesa.nasce, navegar]);
-  // Voltou para a lista pelo aparelho com a proposta aberta: ela não fica escondida atrás da lista.
-  const jaAbriu = useRef(false);
-  useEffect(() => {
-    if (novo) jaAbriu.current = true;
-    else if (naLista && jaAbriu.current) { jaAbriu.current = false; if (mesa.nasce) mesa.descartar(); }
-  }, [novo, naLista, mesa.nasce]);
+  useEffect(() => { if (naLista && !aberta.current && mesa.nasce) { setJanela(null); navegar("?novo=1"); } }, [naLista, mesa.nasce, navegar]);
+  const sair = useRef(async () => {});
+  sair.current = async () => {
+    const antes = aberta.current;
+    if (saindo && antes && !(await querSair())) { navegar(antes.search); return; }
+    aberta.current = null;
+    mesa.descartar();
+  };
+  useEffect(() => { if (naLista && aberta.current) void sair.current(); }, [naLista]);
 
   // A conversa lê sempre o estado de agora, sem se registrar de novo a cada mudança.
   const atual = useRef({ mesa, secao });
@@ -78,9 +88,9 @@ export default function MakStudio() {
   }), []);
 
   const voltar = async () => {
-    if (mesa.pendente && !(await confirmar({ titulo: t("studio.sairSemSalvar", "Sair sem salvar?"), descricao: t("studio.sairSemSalvarNota", "As mudanças que ainda não foram guardadas se perdem."), textoConfirmar: t("common.sair", "Sair"), perigo: true }))) return;
+    if (mesa.pendente && !(await querSair())) return;
     mesa.descartar();
-    jaAbriu.current = false;
+    pendente.current = false;
     navegar("?", { replace: true });
   };
   const comecar = (/** @type {"conversa"|"modelo"|"branco"} */ como) => {
@@ -97,7 +107,7 @@ export default function MakStudio() {
       </>
     );
   }
-  const erro = id ? lista.error ?? mesa.erro ?? (lista.data && !linha ? new Error("nada") : null) : null;
+  const erro = id ? (lista.data ? null : lista.error) ?? mesa.erro ?? (lista.data && !linha ? new Error("nada") : null) : null;
   if (erro || (id && (lista.isPending || mesa.carregando))) {
     return (
       <CadastroWorkspace title="MAK Studio" {...BASE1_WORKSPACE_LIST_VISUAL}>

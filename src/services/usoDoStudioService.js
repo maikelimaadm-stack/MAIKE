@@ -11,7 +11,12 @@ export { usoDoStudio };
 
 export { CHAVE_DO_USO } from '@/domain/makStudio/chaves';
 /** Só os módulos: o aplicativo junta módulos que já estão na lista. @param {{ empresa_id: string, ambiente: 'teste'|'real' }} onde @returns {Promise<Disponivel[]>} */
-export const listarModulosCriados = async (onde) => (await usoDoStudio.disponiveis(onde)).filter((d) => d.tipo === 'modulo');
+export const listarModulosCriados = async (onde) => {
+  const todos = await usoDoStudio.disponiveis(onde);
+  // Sem internet nem cópia não se sabe quais são: dizer "nenhum" esconderia o menu até recarregar a página.
+  if (!todos) throw new Error('sem a lista de módulos neste aparelho');
+  return todos.filter((d) => d.tipo === 'modulo');
+};
 
 /** Do tamanho de sempre ao menor que ainda se lê: a foto precisa caber num envio, que pode sair de um sinal fraco. */
 const REDUCOES = [{}, { lado: 1280, qualidade: 0.7 }, { lado: 1024, qualidade: 0.6 }];

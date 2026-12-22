@@ -81,7 +81,10 @@ export default function CampoDoModulo({ campo, novo = false, onChange, emUso = u
       case "data_hora": return <input {...comum} type="datetime-local" className={CTL} value={paraOCampoDeInstante(valor)} onChange={(e) => onChange(e.target.value ? new Date(e.target.value).toISOString() : null)} />;
       case "escolha": return daLista(opcoes, valor ?? "", (v) => onChange(v || null));
       case "varias_escolhas": return <B1MultiSelecao rotulo={rotulo} opcoes={opcoes} valor={valor ?? []} onChange={onChange} />;
-      case "sim_nao": return <B1Switch checked={valor === true} onChange={onChange} ariaLabel={rotulo} />;
+      // Obrigatório e sem resposta: um interruptor pareceria já dizer "não".
+      case "sim_nao": return campo.obrigatorio
+        ? daLista([{ value: "sim", label: t("common.sim", "Sim") }, { value: "nao", label: t("common.nao", "Não") }], typeof valor === "boolean" ? (valor ? "sim" : "nao") : "", (v) => onChange(v ? v === "sim" : null))
+        : <B1Switch checked={valor === true} onChange={onChange} ariaLabel={rotulo} />;
       case "cadastro": return campo.multiplo
         ? <B1MultiSelecao rotulo={rotulo} opcoes={[{ value: EXEMPLO, label: exemplo.rotulo }]} valor={(valor ?? []).map((/** @type {any} */ x) => x.id)} onChange={(/** @type {string[]} */ v) => onChange(v.length ? [exemplo] : null)} />
         : daLista([{ value: EXEMPLO, label: exemplo.rotulo }], valor?.id ?? "", (v) => onChange(v ? exemplo : null));
@@ -92,7 +95,7 @@ export default function CampoDoModulo({ campo, novo = false, onChange, emUso = u
   if (controle === "periodo" && !soLer) {
     const parte = (/** @type {"de"|"ate"} */ k, /** @type {string} */ nome) => (
       <B1Field label={nome} required={campo.obrigatorio} hasValue error={campo.erro ?? undefined} fieldClassName={novo ? "mk-studio__novo" : undefined}>
-        <B1DatePicker aria-label={nome} value={valor?.[k] ?? ""} onChange={(/** @type {string} */ v) => onChange({ ...(valor ?? {}), [k]: v })} className={CTL} />
+        <B1DatePicker aria-label={nome} value={valor?.[k] ?? ""} onChange={(/** @type {string} */ v) => { const p = { ...(valor ?? {}), [k]: v }; onChange(p.de || p.ate ? p : null); }} className={CTL} />
       </B1Field>
     );
     return <>{parte("de", t("studio.de", "{{rotulo}}: de", { rotulo }))}{parte("ate", t("studio.ateDoPeriodo", "{{rotulo}}: até", { rotulo }))}</>;
@@ -104,7 +107,7 @@ export default function CampoDoModulo({ campo, novo = false, onChange, emUso = u
       hasValue={cheio || soLer || controle === "data" || controle === "hora"}
       locked={soLer}
       multiline={controle === "texto_longo"}
-      variant={controle === "sim_nao" && !soLer ? "switch" : "default"}
+      variant={controle === "sim_nao" && !soLer && !campo.obrigatorio ? "switch" : "default"}
       error={campo.erro ?? undefined}
       dica={campo.ajuda ?? undefined}
       fieldClassName={novo ? "mk-studio__novo" : undefined}

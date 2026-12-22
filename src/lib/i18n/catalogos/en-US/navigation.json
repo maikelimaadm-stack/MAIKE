@@ -60,6 +60,7 @@
   "menuLateral": "Side menu",
   "modelosDeProcesso": "Process templates",
   "modulo": "Module",
+  "modulosCriados": "Created modules",
   "moverSelecionadosParaDisponiveis": "Move selected to available",
   "moverTodosParaDisponiveis": "Move all to available",
   "moverTodosParaOPainel": "Move all to panel",
@@ -101,6 +102,5 @@
   "voceNaoTemPermissaoParaNestaTela": "You don't have permission to {{ACTION_LABELS}} on this screen.",
   "voceNaoTemPermissaoParaVisualizarEsta": "You don't have permission to view this screen.",
   "voltarParaALista": "Back to list",
-  "voltarParaTodosOsModulos": "Back to all modules",
-  "modulosCriados": "Created modules"
+  "voltarParaTodosOsModulos": "Back to all modules"
 }

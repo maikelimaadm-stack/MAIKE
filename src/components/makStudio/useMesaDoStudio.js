@@ -106,8 +106,10 @@ export function useMesaDoStudio({ linha, modulos, empresaId, aoGuardar }) {
     const feito = await guardar();
     if (feito.lancado) return null;
     por(antes);
+    // O servidor pode ter gravado sem conseguir responder, ou outra pessoa mudou: a mesa recomeça do que está lá.
+    await cliente.invalidateQueries({ queryKey: [CHAVE_DO_STUDIO] });
     return feito.mensagem ?? null;
-  }, [aceitar, guardar, por]);
+  }, [aceitar, guardar, por, cliente]);
   const mudar = useCallback((/** @type {"modulo"|"aplicativo"} */ tipo, /** @type {any[]} */ alteracoes) => mudarJuntos([[tipo, alteracoes]]), [mudarJuntos]);
 
   /** Começa algo novo: em branco, de um modelo, ou o aplicativo do módulo que está aberto. @param {(c: typeof conversa, mesa: Mesa) => Mesa} fazer */
@@ -115,9 +117,9 @@ export function useMesaDoStudio({ linha, modulos, empresaId, aoGuardar }) {
 
   /**
    * Publica o que está guardado agora no servidor; se há proposta, ela é guardada antes. @param {"teste"|"todos"} para
-   * @returns {Promise<{ ok: boolean, numero?: number|null, motivo?: string, mensagem?: string }>} `numero` nulo = nada mudou
+   * @returns {Promise<{ ok: boolean, numero?: number|null, mudou?: boolean, motivo?: string, mensagem?: string }>} `numero` nulo = nada mudou
    */
-  const publicar = useCallback(async (/** @type {"teste"|"todos"} */ para) => /** @type {Promise<{ ok: boolean, numero?: number|null, motivo?: string, mensagem?: string }>} */ ((async () => {
+  const publicar = useCallback(async (/** @type {"teste"|"todos"} */ para) => /** @type {Promise<{ ok: boolean, numero?: number|null, mudou?: boolean, motivo?: string, mensagem?: string }>} */ ((async () => {
     let id = linha?.id;
     if (conversaRef.current.paraGuardar(atual.current.mesa).length) {
       const g = await guardar();
@@ -141,12 +143,12 @@ export function useMesaDoStudio({ linha, modulos, empresaId, aoGuardar }) {
 
   const modulo = daMesa(estado.mesa, "modulo");
   return {
-    carregando: Boolean(linha) && aberto.isPending, erro: aberto.error, tentarDeNovo: aberto.refetch, conjunto,
+    carregando: Boolean(linha) && aberto.isPending, erro: aberto.data ? null : aberto.error, tentarDeNovo: aberto.refetch, conjunto,
     modulo, aplicativo: daMesa(estado.mesa, "aplicativo"), base: estado.base, hoje, modulos: mapa,
     novos: modulo ? camposNovosDesde(modulo, estado.base).map((c) => c.id) : [],
     /** Proposta de algo que ainda não existe no servidor. */
     nasce: estado.mesa.pecas.length > 0 && estado.mesa.pecas.every((p) => p.id === undefined),
-    pendente: pendentes.length > 0, guardando, dizer, mudar, mudarJuntos, guardar, publicar, comecar, descartar: () => recomecar(gravado),
+    pendente: pendentes.length > 0, guardando, dizer, mudar, mudarJuntos, guardar, publicar, comecar, descartar: () => { recomecar(gravado); if (linha) void aberto.refetch(); },
     /** O que a última fala deixou na mesa, sem esperar a tela redesenhar. */
     agora: () => ({ modulo: daMesa(atual.current.mesa, "modulo"), aplicativo: daMesa(atual.current.mesa, "aplicativo"), base: atual.current.base, temAlgo: atual.current.mesa.pecas.length > 0 }),
   };

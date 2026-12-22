@@ -51,22 +51,24 @@ export const terminarIndice = async (id) => {
 
 /**
  * Publica o conjunto: primeiro o módulo, depois o aplicativo que o usa. Peça sem mudança fica como está.
- * @param {Conjunto} conjunto @param {'teste'|'todos'} para @param {string|null} empresaId @returns {Promise<{ numero: number|null }>} a versão do módulo
+ * @param {Conjunto} conjunto @param {'teste'|'todos'} para @param {string|null} empresaId @returns {Promise<{ numero: number|null, mudou: boolean }>} `numero`: a versão do módulo, quando foi ele que mudou
  */
 export const publicarConjunto = async (conjunto, para, empresaId) => {
   const operacao = novoIdDoAparelho();
   let numero = null;
+  let mudou = false;
   for (const { chave, definicao } of conjunto.pecas) {
     if (para === 'todos' && definicao.versao_real === definicao.versao_teste && definicao.versao_teste !== null) continue;
     try {
       const r = await definicoesDoStudio.publicar({ operation_id: `${operacao}.${chave}`, ...(empresaId ? { empresa_id: empresaId } : {}), id: definicao.id, versao: definicao.versao, para });
-      numero ??= r.numero;
+      mudou = true;
+      if (chave === 'modulo' || conjunto.pecas.length === 1) numero = r.numero;
       if (r.indice && r.indice.faltam !== 0) void terminarIndice(definicao.id);
     } catch (e) {
       if (motivoDaRecusa(e) !== 'sem_mudanca') throw e;
     }
   }
-  return { numero };
+  return { numero, mudou };
 };
 
 /** O rascunho mudou desde a última versão de teste, ou nunca foi para teste? @param {Conjunto} conjunto */

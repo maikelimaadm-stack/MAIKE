@@ -1,8 +1,8 @@
 /** D-PROD-744 — os módulos criados no menu: só os que o servidor diz que a pessoa usa, cada um com o próprio endereço. */
 import React from 'react';
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_MENU, comModulosCriados, findMenuItemByUrl, getPermissionModules, urlDoModuloCriado } from '@/lib/menuConfig';
 import { createPageUrl } from '@/utils';
@@ -18,13 +18,14 @@ vi.mock('@/services/sessionService', async (importOriginal) => ({ .../** @type {
 vi.mock('@/services/mapaCacheService', () => ({ getMapaCachedData: async () => [], refreshMapaCacheEntry: async () => [], updateMapaCachedData: async () => [], warmMapaCache: async () => undefined, CACHE_KEYS: [] }));
 vi.mock('@/services/empresaService', async (importOriginal) => ({ .../** @type {any} */ (await importOriginal()), listEmpresas: async () => [{ id: 'e1', apelido: 'Retiro' }] }));
 
+const Endereco = () => <output data-testid="endereco">{useLocation().search}</output>;
 const abrir = async (usuario, endereco) => {
   quem.atual = { id: 'u1', login: 'dono', nome: 'Dono', ...usuario };
   const { default: Layout } = await import('@/Layout');
   const { AuthProvider } = await import('@/lib/AuthContext');
   const { BootSplashProvider } = await import('@/lib/bootSplashContext');
   await act(async () => {
-    render(<MemoryRouter initialEntries={[endereco]}><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><AuthProvider><BootSplashProvider><Layout currentPageName="ModuloCriado"><div>tela</div></Layout></BootSplashProvider></AuthProvider></QueryClientProvider></MemoryRouter>);
+    render(<MemoryRouter initialEntries={[endereco]}><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><AuthProvider><BootSplashProvider><Layout currentPageName="ModuloCriado"><div>tela</div></Layout><Endereco /></BootSplashProvider></AuthProvider></QueryClientProvider></MemoryRouter>);
   });
 };
 beforeEach(() => {
@@ -45,6 +46,16 @@ describe('Módulos criados no menu', () => {
     expect(within(menu).queryByText('Aplicativo da madeira')).toBeNull();
     expect(screen.getByTestId('topo-tela')).toHaveTextContent('Saídas de madeira');
     expect(screen.getByText('tela')).toBeInTheDocument();
+  });
+  it('na versão em teste, clicar no módulo sai do teste; na de verdade, o clique repetido não faz nada', async () => {
+    const { deveBloquearCliqueMenu } = await import('@/lib/menuNavigation');
+    expect(deveBloquearCliqueMenu('/modulocriado?m=d1', '/modulocriado?m=d1', null)).toBe(true);
+    await abrir({ administrador_fazenda: true, mak_studio: true }, '/modulocriado?m=d1&teste=1');
+    const menu = await screen.findByTestId('menu-lateral');
+    const item = await waitFor(() => within(menu).getByText('Saídas de madeira'));
+    await act(async () => { fireEvent.click(item.closest('a')); });
+    expect(screen.getByTestId('endereco')).toHaveTextContent('?m=d1');
+    expect(screen.getByTestId('endereco')).not.toHaveTextContent('teste');
   });
   it('sem a chave do servidor, não pergunta nem mostra', async () => {
     await abrir({ administrador_fazenda: true }, '/modulocriado?m=d1');

@@ -159,7 +159,8 @@ function LayoutShell({ children, currentPageName }) {
   // D-PROD-744: os módulos criados dividem a mesma tela; qual deles está aberto vem no endereço (`?m=`).
   const moduloCriadoId = currentPageName === PAGINA_DE_MODULO_CRIADO ? new URLSearchParams(location.search).get("m") : null;
   const paginaNoMenu = moduloCriadoId ? urlDoModuloCriado(moduloCriadoId) : currentPageName;
-  const enderecoNoMenu = moduloCriadoId ? createPageUrl(paginaNoMenu) : location.pathname;
+  // A versão em teste é outro lugar: clicar no módulo, no menu, sai dela.
+  const enderecoNoMenu = moduloCriadoId ? `${createPageUrl(paginaNoMenu)}${new URLSearchParams(location.search).has("teste") ? "&teste=1" : ""}` : location.pathname;
 
   const aoClicarMenu = (event, pathnameAlvo, aoFechar) => {
     if (deveBloquearCliqueMenu(enderecoNoMenu, pathnameAlvo, menuNavIntentRef.current)) {

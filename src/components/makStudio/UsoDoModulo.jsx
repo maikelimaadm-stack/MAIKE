@@ -3,16 +3,17 @@ import { useQueryClient } from "@tanstack/react-query";
 import CadastroBase1Screen from "@/components/cadastro/base1/CadastroBase1Screen";
 import { PillBtn } from "@/components/cadastro/base1/Base1Ui";
 import JanelaDoMotivo from "./JanelaDoMotivo";
-import RegistroDoModulo from "./RegistroDoModulo";
+import RegistroDoModulo, { AvisoDeTeste } from "./RegistroDoModulo";
 import TabelaDoModulo, { colunasDaTabela, textoDaCelula } from "./TabelaDoModulo";
 import { useCelular } from "@/components/common/MobileSheet";
 import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
 import { useFilaDeEnvio } from "@/hooks/useFilaDeEnvio";
-import { avisoSemInternet, nomeDesteRegistro, nomesDoRegistro, semAUnidade, soNesteAparelho, valorNoRegistro } from "@/domain/makStudio/usoNaTela";
+import { avisoSemInternet, nomeDesteRegistro, envioParado, nomesDoRegistro, semAUnidade, soNesteAparelho, valorNoRegistro } from "@/domain/makStudio/usoNaTela";
 import { CHAVE_DO_USO, usoDoStudio } from "@/services/usoDoStudioService";
 import { ICONE_DA_ACAO, ICONE_DO_STATUS, sfDaAcao } from "@/lib/icones/iconesDoSistema";
 import { avisar } from "@/lib/maikeConfirmar";
 import { notifySuccess, notifyWarning } from "@/lib/maikeNotify";
+import { numeroNaTela } from "@/lib/regional/formato";
 import { t } from "@/lib/i18n";
 import { decimal } from "../../../compartilhado/plataforma/index.js";
 import { campoDe } from "../../../compartilhado/makStudio/definicao.js";
@@ -79,23 +80,37 @@ export default function UsoDoModulo({ modulo, quem }) {
   }, [fila.itens, online, recarregar]);
 
   const fetchPage = useCallback(async (/** @type {{ limit: number, q?: string }} */ { limit, q }) => {
-    const trazer = async (/** @type {"servidor"|undefined} */ em) => {
-      const linhas = /** @type {any[]} */ ([]);
-      let cursor = null, completo = true, onde = "";
+    const comInternet = navigator.onLine !== false;
+    const trazer = async (/** @type {"servidor"|undefined} */ em, parar = false) => {
+      const linhas = /** @type {Map<string, any>} */ (new Map());
+      let cursor = null, completo = true, guardada = true, onde = "", total = 0;
       do {
         const r = /** @type {any} */ (await usoDoStudio.lista(modulo, quem, { busca: q ?? "", limite: POR_VEZ, cursor, ...(em ? { em } : {}) }));
         if (!r.ok) throw new RecusaDaLista(comoFrase(r.mensagem));
-        linhas.push(...r.registros);
-        cursor = r.proximo;
+        const antes = linhas.size;
+        for (const x of r.registros) if (!linhas.has(x.id)) linhas.set(x.id, x);
+        if (!cursor) total = r.quantidade ?? 0;
+        // Uma página que não traz nada novo encerra: a lista nunca fica carregando para sempre.
+        cursor = linhas.size > antes ? r.proximo : null;
         completo &&= r.completo;
+        guardada = r.guardada;
         onde = r.em;
-      } while (cursor && linhas.length < MAXIMO);
-      return { linhas, completo: completo && !cursor, onde };
+      } while (cursor && linhas.size < MAXIMO && !(parar && !completo));
+      return { linhas: [...linhas.values()], completo: completo && !cursor, cortada: Boolean(cursor), guardada, onde, total: Math.max(total, linhas.size) };
     };
-    let r = await trazer(undefined);
-    // O aparelho guarda só os mais novos: com internet, o servidor traz o resto.
-    if (r.onde === "aparelho" && !r.completo && navigator.onLine !== false) r = await trazer("servidor").catch(() => r);
-    return { items: r.linhas, next_cursor: null, has_more: false, total: r.linhas.length, limit, completo: r.completo };
+    let r = await trazer(undefined, comInternet);
+    let parcial = false;
+    // O aparelho guarda só os mais novos: com internet, o servidor traz o resto. Se ele não responder, vale o que há aqui, e a tela diz.
+    if (r.onde === "aparelho" && !r.completo && comInternet) {
+      try { r = await trazer("servidor"); } catch (erro) {
+        if (erro instanceof RecusaDaLista) throw erro;
+        r = await trazer(undefined);
+        parcial = true;
+      }
+    }
+    // Sem a cópia e sem nada lançado aqui, "nenhum registro" seria mentira: não deu para ler.
+    if (!r.guardada && !r.linhas.length) throw new Error("sem cópia da lista");
+    return { items: r.linhas, next_cursor: null, has_more: false, total: r.total, limit, completo: r.completo, cortada: r.cortada, parcial };
   }, [modulo, quem]);
 
   const titulo = useCallback((/** @type {any} */ r) => (r?.id ? nomeDesteRegistro(def, r) : nomes.novo), [def, nomes]);
@@ -116,7 +131,8 @@ export default function UsoDoModulo({ modulo, quem }) {
   const um = marcados.length === 1 ? marcados[0] : null;
 
   const daAqui = useCallback((/** @type {string} */ acao) => online || (SEM_INTERNET[acao] ? politica[SEM_INTERNET[acao]] === true : false), [online, politica]);
-  const pode = (/** @type {any} */ r, /** @type {string} */ acao) => daAqui(acao) && acoesPossiveis(def, r, modulo.acoes).includes(acao);
+  // O que o servidor recusou antes de existir lá só se corrige ou se exclui.
+  const pode = (/** @type {any} */ r, /** @type {string} */ acao) => !(envioParado(r) && !r.versao && !["alterar", "excluir"].includes(acao)) && daAqui(acao) && acoesPossiveis(def, r, modulo.acoes).includes(acao);
 
   /** Envia e diz o que houve. @returns {Promise<any>} */
   const fazer = async (/** @type {any} */ pedido, /** @type {string} */ feito, /** @type {string} */ naoFeito) => {
@@ -124,7 +140,7 @@ export default function UsoDoModulo({ modulo, quem }) {
     try {
       const r = /** @type {any} */ (await usoDoStudio.salvar(modulo, quem, pedido));
       if (!r.ok) { await avisar(naoFeito, comoFrase(r.mensagem)); return null; }
-      void recarregar();
+      await recarregar();
       if (r.estado === "aguardando") notifySuccess(nomes.feminino ? t("studio.guardadaNoAparelho", "Guardada no aparelho") : t("studio.guardadoNoAparelho", "Guardado no aparelho"), t("studio.sobeSozinho", "Sobe quando o sinal voltar."));
       else notifySuccess(feito);
       for (const a of r.avisos ?? []) notifyWarning(t("common.atencao", "Atenção"), comoFrase(a.mensagem ?? String(a)));
@@ -160,7 +176,8 @@ export default function UsoDoModulo({ modulo, quem }) {
   ].flatMap((x) => (x ? [x] : [])) : [];
   const podeCriar = pode(null, "criar");
   const guardados = linhas.filter(soNesteAparelho).length;
-  const completo = /** @type {any} */ (cliente.getQueryData([...chave, c.chrome.appliedSearch, c.chromeFooter.pageSize]))?.pages?.[0]?.completo !== false;
+  const pagina = /** @type {any} */ (cliente.getQueryData([...chave, c.chrome.appliedSearch, c.chromeFooter.pageSize]))?.pages?.[0];
+  const completo = pagina?.completo !== false;
   // Soma o que está à vista; o que foi cancelado não conta.
   const totais = completo ? lista.totais.map((/** @type {string} */ id) => {
     const valores = mostradas.filter((r) => r.situacao !== "cancelado").map((r) => r.valores?.[id]).filter((v) => v !== null && v !== undefined && v !== "");
@@ -169,8 +186,17 @@ export default function UsoDoModulo({ modulo, quem }) {
     return { id, rotulo: semAUnidade(campo?.rotulo), texto: valorNoRegistro(campo, soma, { comUnidade: true }) };
   }) : [];
 
-  const aviso = online ? null : (
-    <p className="mk-uso__faixa" role="status" data-testid="uso-sem-internet"><SemInternet className="h-4 w-4" aria-hidden /> <span>{avisoSemInternet(def, guardados, politica.criar === true && podeCriar)}</span></p>
+  // Editar parte sempre do registro de agora, e não do que estava aberto antes de confirmar, recusar ou salvar.
+  const editar = () => { if (registro && !c.isEditing) c.setEditingItem(registro); return c.handleEditSelected(); };
+
+  const recado = pagina?.parcial && online ? t("studio.listaParcial", "Não deu para falar com o servidor. Aqui está só o que ficou guardado neste aparelho.")
+    : pagina?.cortada ? t("studio.listaCortada", "Aqui estão os {{quantidade}} registros mais novos. Para achar os outros, use a busca.", { quantidade: numeroNaTela(linhas.length) }) : null;
+  const aviso = online && !recado && quem.ambiente !== "teste" ? null : (
+    <>
+      {quem.ambiente === "teste" ? <AvisoDeTeste /> : null}
+      {online ? null : <p className="mk-uso__faixa" role="status" data-testid="uso-sem-internet"><SemInternet className="h-4 w-4" aria-hidden /> <span>{avisoSemInternet(def, guardados, politica.criar === true && podeCriar)}</span></p>}
+      {recado ? <p className="mk-uso__faixa" role="status" data-testid="uso-recado"><span>{recado}</span></p> : null}
+    </>
   );
   return (
     <div className="mk-uso" data-permissao-explicita="" data-testid="uso-do-modulo">
@@ -182,7 +208,7 @@ export default function UsoDoModulo({ modulo, quem }) {
         attachDisabledReason=""
         formId={FORMULARIO}
         columnsForCardsToolbar={colunas}
-        controller={{ ...c, chromeFooter: { ...c.chromeFooter, onPageSizeChange: undefined, onLoadMore: undefined } }}
+        controller={{ ...c, handleEditSelected: editar, chromeFooter: { ...c.chromeFooter, onPageSizeChange: undefined, onLoadMore: undefined } }}
         listErrorMessage={naoAbriu(c.listaQueryError)}
         contagemNomes={nomes}
         recordMigalha

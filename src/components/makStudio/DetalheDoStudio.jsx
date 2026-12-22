@@ -41,6 +41,11 @@ export default function DetalheDoStudio({ mesa, empresaId, usuario, secao, aoMud
   const abas = ABAS.filter((a) => modulo || !["campos", "regras"].includes(a.id));
 
   const publicar = async (/** @type {"teste"|"todos"} */ para) => {
+    // Pôr em teste religaria a versão publicada para todo mundo.
+    if (para === "teste" && situacao === "desativado") {
+      await avisar(t("studio.nomeDesativado", "{{nome}} está desativado", { nome }), t("studio.ativeAntesDeTestar", "Testar ligaria de novo a versão publicada para todos. Se é isso que você quer, ative em Versões e teste depois."));
+      return;
+    }
     if (para === "todos") {
       const efeitos = efeitosLigados(modulo);
       if (efeitos.length) {
@@ -59,7 +64,8 @@ export default function DetalheDoStudio({ mesa, empresaId, usuario, secao, aoMud
     }
     const r = await mesa.publicar(para);
     if (!r.ok) { await avisar(para === "todos" ? t("studio.naoPubliquei", "Não foi publicado") : t("studio.naoFoiParaTeste", "Não foi para teste"), r.mensagem ?? ""); return; }
-    if (r.numero == null) notifySuccess(t("studio.nadaMudouDesde", "Nada mudou desde a última versão"));
+    if (r.numero == null && r.mudou) notifySuccess(para === "todos" ? t("studio.aplicativoPublicado", "Aplicativo publicado para todos") : t("studio.aplicativoEmTeste", "Aplicativo em teste"));
+    else if (r.numero == null) notifySuccess(t("studio.nadaMudouDesde", "Nada mudou desde a última versão"));
     else notifySuccess(para === "todos" ? t("studio.versaoPublicada", "Versão {{numero}} publicada para todos", { numero: r.numero }) : t("studio.versaoEmTeste", "Versão {{numero}} em teste", { numero: r.numero }), para === "todos" ? t("studio.apareceNoMenu", "Ele aparece em Módulos criados, no menu.") : t("studio.abrirEmVersoes", "Para usar, abra Versões e toque em Usar em teste."));
   };
   const guardar = async () => {

@@ -1,6 +1,6 @@
 /** MAK Studio — como a definição se lê na tela: tipos, situação, condições, uso sem internet e o cartão da conversa. */
 import { formatarMoeda, formatarNumero } from '@/lib/dinheiroDecimal';
-import { diaNaTela } from '@/lib/regional/formato';
+import { dataHoraNaTela, diaNaTela } from '@/lib/regional/formato';
 import { t } from '@/lib/i18n';
 import { cartaoDaTela } from '@/domain/assistente/conversaDaTela';
 import { CATALOGO_DO_MAIKE } from '../../../compartilhado/makStudio/hospedeiro/maike.js';
@@ -65,6 +65,8 @@ export const valorNaTela = (c, v) => {
     return `${formatarNumero(String(v))}${c?.unidade ? ` ${c.unidade}` : ''}`;
   }
   if (tipo?.base === 'data') return diaNaTela(String(v));
+  if (tipo?.base === 'data_hora') { const d = new Date(v); return Number.isNaN(d.getTime()) ? String(v) : dataHoraNaTela(d, { dateStyle: 'short', timeStyle: 'short' }); }
+  if (tipo?.base === 'periodo') return [v.de, v.ate].filter(Boolean).map((x) => diaNaTela(String(x))).join(' – ');
   if (Array.isArray(v)) return v.map((x) => valorNaTela(c, x)).join(', ');
   return c?.opcoes?.find((/** @type {any} */ o) => o.id === v)?.rotulo ?? String(v?.rotulo ?? v);
 };
