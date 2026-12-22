@@ -142,6 +142,14 @@ export const marcarLoteExcluido = async (tx, clienteId, id, usuarioId) =>
     select: SELECAO,
   }));
 
+/** D-PROD-730 — a entrada volta da lixeira. @param {import('@prisma/client').Prisma.TransactionClient} tx */
+export const desmarcarLoteExcluido = async (tx, clienteId, id) =>
+  comEntradaDasLinhas(await tx.entradaAnimais.update({
+    where: { cliente_id_id: { cliente_id: clienteId, id } },
+    data: { excluido_em: null, excluido_por_usuario_id: null },
+    select: SELECAO,
+  }));
+
 /** @param {import('@prisma/client').Prisma.TransactionClient} tx */
 export const excluirLotePorId = async (tx, clienteId, id) =>
   comEntradaDasLinhas(await tx.entradaAnimais.delete({

@@ -207,6 +207,21 @@ export const travarPosicoes = async (tx, clienteId, ids) => {
   return new Map(ps.map((p) => [p.id, p]));
 };
 
+/**
+ * D-PROD-730 — as colunas de uma cópia da lixeira que a tabela ainda tem: a criada depois da exclusão fica com o padrão
+ * dela, a que saiu do banco é ignorada. Os nomes vêm do catálogo do PostgreSQL.
+ * @param {any} tx @param {string} tabela @param {Array<Record<string, unknown>>} linhas
+ */
+export const colunasDaCopia = async (tx, tabela, linhas) => {
+  const chaves = [...new Set(linhas.flatMap((l) => Object.keys(l)))];
+  const nomes = /** @type {Array<{nome: string}>} */ (await tx.$queryRaw`
+    SELECT a.attname::text AS nome FROM pg_catalog.pg_attribute a
+      JOIN pg_catalog.pg_class f ON f.oid = a.attrelid AND f.relname = ${tabela}
+      JOIN pg_catalog.pg_namespace n ON n.oid = f.relnamespace AND n.nspname = current_schema()
+     WHERE a.attnum > 0 AND NOT a.attisdropped AND a.attgenerated = '' AND a.attname::text = ANY(${chaves}::text[])`);
+  return Prisma.join(nomes.map((c) => Prisma.raw(`"${c.nome}"`)));
+};
+
 // ─── Motor temporal (quantidade) ───────────────────────────────────────────
 
 /** Primeiro fim de dia negativo de cada posição (só partidas ativas; sem teto). */
