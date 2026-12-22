@@ -772,7 +772,7 @@ describe("J8 — travas de código", () => {
     const chrome = ler("src/components/cadastro/base1/CadastroListaChrome.jsx");
     expect(chrome).toMatch(/<MenuDaTela menu=\{menuDaListaNoCelular\}/);
     expect(chrome).toContain('data-testid="busca-da-tela"');
-    expect(layout).toMatch(/data-topo-toque=\{!mobileRecord\?\.editing && empresas\.length > 0 \? "" : undefined\}/);
+    expect(layout).toMatch(/data-topo-toque=\{!mobileRecord\?\.editing && !mobileRecord\?\.migalha && empresas\.length > 0 \? "" : undefined\}/);
     expect(layout).toMatch(/<FolhaDeMenu\s+aberta=\{contaAberta\}/);
     // a troca de empresa é uma lista de opções: a do sistema no iPhone, a folha da página no resto (pela metade, D-PROD-501)
     expect(layout).toMatch(/useListaDoSistema\(\{\s*aberta: celular && empresaSheetOpen,/);

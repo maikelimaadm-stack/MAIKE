@@ -101,6 +101,7 @@ export const DEFAULT_MENU = [
       { id: "adm-configuracoes", get title() { return t("navigation.mapaEIcones", "Mapa e ícones"); }, url: "ConfiguracoesGerais", get secao() { return t("sync.cadastros", "Cadastros"); } },
       { id: "adm-usuarios", get title() { return t("navigation.usuarios", "Usuários"); }, url: "Usuarios", get secao() { return t("navigation.acesso", "Acesso"); } },
       { id: "adm-permissoes", get title() { return t("navigation.permissoes", "Permissões"); }, url: "Permissoes", get secao() { return t("navigation.acesso", "Acesso"); } },
+      { id: "adm-mak-studio", title: "MAK Studio", url: "MakStudio", get secao() { return t("navigation.construir", "Construir"); } },
       // D-PROD-735 — Lixeira: aparece para quem pode excluir alguma coisa (`TELA_DA_LIXEIRA`, sem permissão própria).
       { id: TELA_DA_LIXEIRA, get title() { return t("navigation.lixeira", "Lixeira"); }, url: "Lixeira", get secao() { return t("navigation.excluidos", "Excluídos"); } },
     ],
@@ -111,7 +112,30 @@ export const DEFAULT_MENU = [
  * Telas que só o administrador da fazenda vê no menu e abre (D-PROD-77). O
  * backend já recusa as ações (403); aqui elas nem aparecem para os demais.
  */
-export const PAGINAS_SO_ADMINISTRADOR = Object.freeze(['adm-usuarios', 'adm-permissoes', 'adm-configuracoes']);
+export const PAGINAS_SO_ADMINISTRADOR = Object.freeze(['adm-usuarios', 'adm-permissoes', 'adm-configuracoes', 'adm-mak-studio']);
+
+/** D-PROD-743 — a tela de criar módulos: além do administrador, só quem o servidor ligou (`mak_studio` na sessão). */
+export const PAGINA_DO_STUDIO = 'adm-mak-studio';
+
+/** D-PROD-744 — os módulos criados no MAK Studio: um grupo do menu, só com os que o servidor diz que a pessoa usa. */
+export const MODULOS_CRIADOS = 'modulos-criados';
+export const PAGINA_DE_MODULO_CRIADO = 'ModuloCriado';
+/** @param {string} id */
+export const urlDoModuloCriado = (id) => `${PAGINA_DE_MODULO_CRIADO}?m=${encodeURIComponent(id)}`;
+/** @param {unknown} idDaTela */
+export const ehModuloCriado = (idDaTela) => String(idDaTela ?? '').startsWith(`${MODULOS_CRIADOS}:`);
+/**
+ * O menu com o grupo "Módulos criados" antes da Administração; sem módulo nenhum, o menu é o de sempre.
+ * @param {any[]} menu @param {ReadonlyArray<{ id: string, documento: { nome: string, nome_plural?: string } }>|undefined} modulos
+ */
+export const comModulosCriados = (menu, modulos) => {
+  if (!modulos?.length) return menu;
+  const telas = modulos.map((m) => ({ id: `${MODULOS_CRIADOS}:${m.id}`, title: m.documento.nome_plural || m.documento.nome, url: urlDoModuloCriado(m.id) }))
+    .sort((a, b) => a.title.localeCompare(b.title));
+  const grupo = { id: MODULOS_CRIADOS, get title() { return t("navigation.modulosCriados", "Módulos criados"); }, icon: 'Blocks', submenu: telas };
+  const antes = menu.findIndex((x) => x.id === 'administracao');
+  return antes < 0 ? [...menu, grupo] : [...menu.slice(0, antes), grupo, ...menu.slice(antes)];
+};
 
 /**
  * D-PROD-595 — chat do MAK IA como permissão. Não é tela do menu (não aparece no menu lateral nem no do
@@ -137,8 +161,9 @@ const MODULO_PERMISSAO_MAK_IA = Object.freeze({
 
 /** Módulos da tela de Permissões: os do menu e as permissões sem tela (D-PROD-595). */
 export const getPermissionModules = (menuItems = DEFAULT_MENU) => [
-  // A lixeira segue a permissão de excluir de cada tela: não há o que marcar para ela (D-PROD-735).
-  ...getMenuModules(menuItems).map((modulo) => ({ ...modulo, pages: modulo.pages.filter((tela) => tela.id !== TELA_DA_LIXEIRA) })),
+  // O MAK Studio não se libera por aqui: é do administrador, e só quando o servidor o liga (D-PROD-743). A lixeira segue a
+  // permissão de excluir de cada tela: não há o que marcar para ela (D-PROD-735).
+  ...getMenuModules(menuItems).map((modulo) => ({ ...modulo, pages: modulo.pages.filter((/** @type {{ id: string }} */ tela) => ![PAGINA_DO_STUDIO, TELA_DA_LIXEIRA].includes(tela.id)) })),
   MODULO_PERMISSAO_MAK_IA,
 ];
 

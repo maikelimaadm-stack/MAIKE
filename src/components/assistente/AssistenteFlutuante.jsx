@@ -35,6 +35,7 @@ import EsferaMakIA from '@/components/assistente/EsferaMakIA';
 import useConversaAoVivo from '@/hooks/useConversaAoVivo';
 import useVozDoAssistente, { ehIOS, palavrasDe } from '@/hooks/useVozDoAssistente';
 import useAvisosDoAssistente from '@/hooks/useAvisosDoAssistente';
+import { avisarPainelDoChat, conversaDaTela, registrarPainelDoChat, valeDaTela } from '@/domain/assistente/conversaDaTela';
 import { TELAS_COM_FILTRO, avisarFiltroDoAssistente, urlDoFiltro } from '@/domain/assistente/filtroTela';
 import { dataHoraNaTela } from '@/lib/regional/formato';
 import { t, tn } from '@/lib/i18n';
@@ -112,7 +113,7 @@ const acoesValidas = (acoes) =>
  * Cartões de lançamento válidos vindos do servidor (D-PROD-596). O `vale` volta ao
  * servidor no Confirmar; o resto é só para mostrar.
  * @param {any} acoes
- * @returns {Array<{ titulo: string, resumo: string, linhas: Array<{rotulo: string, valor: string}>, vale: string, perigoso: boolean, estado: 'pendente'|'enviando'|'lancado'|'erro'|'cancelado', mensagem?: string }>}
+ * @returns {Array<{ titulo: string, resumo: string, linhas: Array<{rotulo: string, valor: string}>, vale: string, perigoso: boolean, chamada?: string, feito?: string, estado: 'pendente'|'enviando'|'lancado'|'erro'|'cancelado', mensagem?: string }>}
  */
 export const lancamentosValidos = (acoes) =>
   (Array.isArray(acoes) ? acoes : [])
@@ -126,6 +127,8 @@ export const lancamentosValidos = (acoes) =>
         .map((l) => ({ rotulo: l.rotulo.slice(0, 40), valor: l.valor.slice(0, 200) })),
       vale: a.vale,
       perigoso: a.perigoso === true,
+      // D-PROD-743: cartão da tela aberta (MAK Studio) traz a frase de cima e o que dizer depois do Confirmar.
+      ...(valeDaTela(a.vale) ? { chamada: String(a.chamada ?? ''), feito: String(a.feito ?? '') } : {}),
       estado: /** @type {'pendente'} */ ('pendente'),
     }))
     .slice(-3);
@@ -152,7 +155,7 @@ export const falasDoServidor = (mensagens) =>
       return { papel: f.papel, texto: f.texto, ...(lancamentos.length ? { lancamentos } : {}) };
     });
 
-const sugestoes = () => [
+const sugestoes = () => conversaDaTela()?.sugestoes() ?? [
   t("settings.bomDiaComoEstaAFazenda", "Bom dia! Como está a fazenda?"),
   t("settings.quantasCabecasTenhoHoje", "Quantas cabeças tenho hoje?"),
   t("settings.cadastraOFornecedorAgroSilva", "Cadastra o fornecedor Agro Silva"),
@@ -287,7 +290,10 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
         // Pedido explícito ("aplica", "mostra no mapa"): aplica já o último filtro.
         const automatica = acoes.length && acoes[acoes.length - 1].aplicar_agora ? acoes.length - 1 : undefined;
         const lancamentos = lancamentosValidos(r?.acoes);
-        setFalas((f) => [...f, { papel: 'assistente', texto: r?.resposta || t("settings.semResposta", "Sem resposta."), acoes, aplicada: automatica, lancamentos }]);
+        // D-PROD-743: a proposta da tela é uma só; o cartão anterior dela sai quando o novo chega.
+        const semOAnterior = (/** @type {typeof falas} */ f) =>
+          lancamentos.some((l) => valeDaTela(l.vale)) ? f.map((x) => (x.lancamentos ? { ...x, lancamentos: x.lancamentos.filter((l) => !valeDaTela(l.vale) || l.estado === 'lancado' || l.estado === 'cancelado') } : x)) : f;
+        setFalas((f) => [...semOAnterior(f), { papel: 'assistente', texto: r?.resposta || t("settings.semResposta", "Sem resposta."), acoes, aplicada: automatica, lancamentos }]);
         if (porVoz && r?.resposta && abertoRef.current) falarEDepoisOuvir(r.resposta);
         if (automatica !== undefined) irPara(acoes[automatica]);
       }
@@ -370,6 +376,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
     }
     confirmar(alvo.i, alvo.j).then((r) => {
       if (!r.lancado) return dizer(r.mensagem);
+      if (cartao?.feito) return dizer(`${cartao.feito}.`);
       const complemento = r.mensagem ? ` ${r.mensagem.replace('nº', 'número')}` : '';
       return dizer(cartao?.perigoso ? t("settings.prontoFeito", "Pronto, feito{{complemento}}.", { complemento }) : t("settings.prontoLancado", "Pronto, lançado{{complemento}}.", { complemento }));
     });
@@ -507,7 +514,8 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
     setAberto(true);
     // D-PROD-623: com a lista vazia, traz a conversa guardada no servidor (só online; falha é ignorada).
     const online = typeof navigator === 'undefined' || navigator.onLine !== false;
-    if (!falas.length && empresaId && online) {
+    // D-PROD-743: aberto pela tela que tem conversa própria (MAK Studio), começa com os exemplos dela.
+    if (!falas.length && empresaId && online && !conversaDaTela()) {
       const empresaDaConversa = empresaId;
       Promise.resolve()
         .then(() => carregarConversa(empresaDaConversa))
@@ -521,6 +529,11 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
     if (avisos.novos.length) setVerAvisos(true);
     avisos.recarregar();
   };
+
+  const abrirRef = useRef(abrir);
+  abrirRef.current = abrir;
+  useEffect(() => registrarPainelDoChat({ abrir: () => abrirRef.current() }), []);
+  useEffect(() => avisarPainelDoChat(aberto && !conversa), [aberto, conversa]);
 
   const avisosVistos = () => {
     avisos.marcarVistos();
@@ -645,11 +658,11 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
               </button>
             ) : null}
             {voz.falando ? (
-              <button type="button" aria-label={t("settings.pararDeFalar", "Parar de falar")} data-testid="assistente-calar" onClick={voz.calar} className="ds-botao ds-botao--icone ds-botao--secundario rounded-full p-2 text-[color:var(--ds-texto-2)]">
+              <button type="button" aria-label={t("settings.pararDeFalar", "Parar de falar")} data-testid="assistente-calar" onClick={voz.calar} className="ds-botao ds-botao--icone ds-botao--secundario inline-flex items-center justify-center rounded-full p-2 text-[color:var(--ds-texto-2)]">
                 <VolumeX size={20} aria-hidden />
               </button>
             ) : null}
-            <button type="button" aria-label={t("settings.fecharOAssistente", "Fechar o assistente")} data-testid="assistente-fechar" onClick={fechar} className="ds-botao ds-botao--icone ds-botao--secundario rounded-full p-2 text-[color:var(--ds-texto-2)]">
+            <button type="button" aria-label={t("settings.fecharOAssistente", "Fechar o assistente")} data-testid="assistente-fechar" onClick={fechar} className="ds-botao ds-botao--icone ds-botao--secundario inline-flex items-center justify-center rounded-full p-2 text-[color:var(--ds-texto-2)]">
               <X size={20} aria-hidden />
             </button>
           </header>
@@ -700,6 +713,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
                 <p className="text-sm text-[color:var(--ds-texto-2)]">
                   {t("settings.escrevaSegureOMicrofoneParaMandarAudio", "Escreva, segure o microfone para mandar áudio ou toque em")} <AudioLines size={13} className="inline align-[-2px]" aria-hidden /> {t("settings.paraConversarExemplos", "para conversar. Exemplos:")}
                 </p>
+                {conversaDaTela()?.nota ? <p className="text-sm text-[color:var(--ds-texto-2)]" data-testid="assistente-nota-da-tela">{conversaDaTela()?.nota?.()}</p> : null}
                 {sugestoes().map((s) => (
                   <button key={s} type="button" onClick={() => enviar(s)} className="block w-full rounded-2xl border border-[color:var(--ds-borda)] bg-[color:var(--ds-superficie)] px-3 py-2 text-left text-sm text-[color:var(--ds-texto)] hover:bg-[color:var(--ds-superficie-2)]">
                     {s}
@@ -759,7 +773,10 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
                   {f.lancamentos?.length ? (
                     <div className="mt-2 space-y-2">
                       {f.lancamentos.map((l, j) => (
-                        <CartaoLancamento key={j} cartao={l} aoConfirmar={() => confirmar(i, j)} aoCancelar={() => cancelarCartao(i, j)} />
+                        <React.Fragment key={j}>
+                          {l.chamada && l.estado !== 'lancado' && l.estado !== 'cancelado' ? <p>{l.chamada}</p> : null}
+                          <CartaoLancamento cartao={l} aoConfirmar={() => confirmar(i, j)} aoCancelar={() => cancelarCartao(i, j)} />
+                        </React.Fragment>
                       ))}
                     </div>
                   ) : null}
@@ -976,7 +993,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
  * @param {{ cartao: ReturnType<typeof lancamentosValidos>[number], aoConfirmar: () => void, aoCancelar: () => void }} props
  */
 function CartaoLancamento({ cartao, aoConfirmar, aoCancelar }) {
-  const { titulo, resumo, linhas, perigoso, estado, mensagem } = cartao;
+  const { titulo, resumo, linhas, perigoso, estado, mensagem, feito } = cartao;
   return (
     <div data-testid="assistente-lancamento" data-estado={estado} className="rounded-2xl border border-[color:var(--ds-borda)] bg-[color:var(--ds-superficie)] px-3 py-2.5 text-[color:var(--ds-texto)]">
       <p className="text-sm font-semibold">{titulo}</p>
@@ -993,7 +1010,7 @@ function CartaoLancamento({ cartao, aoConfirmar, aoCancelar }) {
       ) : null}
       {estado === 'lancado' ? (
         <p data-testid="assistente-lancamento-ok" className="mt-2 inline-flex items-center gap-1 text-sm font-semibold" style={{ color: 'var(--ds-sucesso, var(--ds-acento-texto))' }}>
-          <Check size={16} aria-hidden /> {tn("settings.lancado", "Lançado{{valor}}", { valor: mensagem ? ` ${mensagem}` : '' })}
+          <Check size={16} aria-hidden /> {feito || tn("settings.lancado", "Lançado{{valor}}", { valor: mensagem ? ` ${mensagem}` : '' })}
         </p>
       ) : estado === 'cancelado' ? (
         <p className="mt-2 text-xs text-[color:var(--ds-texto-2)]">{t("settings.canceladoNadaFoiGravado", "Cancelado. Nada foi gravado.")}</p>
@@ -1013,7 +1030,7 @@ function CartaoLancamento({ cartao, aoConfirmar, aoCancelar }) {
               className={`ds-botao ${perigoso ? 'ds-botao--perigo' : 'ds-botao--principal'} flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold disabled:opacity-60`}
               style={perigoso ? { background: 'var(--ds-erro-fundo)', color: 'var(--ds-erro)', border: '1px solid var(--ds-erro-borda)' } : { background: 'var(--ds-acento)', color: 'var(--ds-acento-sobre)' }}>
               {estado === 'enviando' ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Check size={14} aria-hidden />}
-              {estado === 'enviando' ? (perigoso ? t("settings.excluindo", "Excluindo…") : t("settings.lancando", "Lançando…")) : estado === 'erro' ? t("settings.tentarDeNovo", "Tentar de novo") : perigoso ? t("common.confirmarExclusao", "Confirmar exclusão") : t("common.confirmar", "Confirmar")}
+              {estado === 'enviando' ? (perigoso ? t("settings.excluindo", "Excluindo…") : feito ? t("common.salvando", "Salvando…") : t("settings.lancando", "Lançando…")) : estado === 'erro' ? t("settings.tentarDeNovo", "Tentar de novo") : perigoso ? t("common.confirmarExclusao", "Confirmar exclusão") : t("common.confirmar", "Confirmar")}
             </button>
             <button
               type="button"

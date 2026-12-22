@@ -51,10 +51,15 @@ const SEM_TIPOS = Object.freeze(/** @type {string[]} */ ([]));
  *   listBanner?: React.ReactNode,
  *   permissaoExplicita?: boolean,
  *   onCreate?: () => void,
+ *   contagemNomes?: { um: string, varios: string },
+ *   resumoExtra?: React.ReactNode,
+ *   recordMigalha?: boolean,
+ *   recordSubtitulo?: { texto: string, semInternet?: boolean },
  *   vinculos?: string | ((linha: any) => { entidade: string, id: string, nome?: string | null } | null),
  *   registroPorTipo?: readonly string[],
  * }} props `onCreate` (opt-in, D-PROD-267): o que o botão de criar faz; padrão, o formulário do registro novo
- *   (`controller.openNew`).
+ *   (`controller.openNew`). `contagemNomes`, `resumoExtra`, `recordMigalha` e `recordSubtitulo` (opt-in, D-PROD-744) vão
+ *   para o `CadastroListaChrome`.
  *   `vinculos` (D-PROD-771): o tipo do registro no servidor, e a ação Vínculos aparece com um marcado; onde a linha não é
  *   o próprio registro (movimentos), a função que diz qual é. `registroPorTipo`: os tipos que a janela Vínculos abre aqui
  *   (padrão, o próprio `vinculos`).
@@ -87,6 +92,10 @@ export default function CadastroBase1Screen({
   listBanner = null,
   permissaoExplicita = false,
   onCreate = undefined,
+  contagemNomes = undefined,
+  resumoExtra = null,
+  recordMigalha = false,
+  recordSubtitulo = undefined,
   vinculos = undefined,
   registroPorTipo = undefined,
 }) {
@@ -216,6 +225,10 @@ export default function CadastroBase1Screen({
           onRecordBack={c.isEditing ? c.cancelForm : () => c.onViewModeChange("list")}
           attachDisabledReason={attachDisabledReason}
           selectedCount={c.chrome.selectedIds.length}
+          contagemNomes={contagemNomes}
+          resumoExtra={resumoExtra}
+          recordMigalha={recordMigalha}
+          recordSubtitulo={recordSubtitulo}
           {...c.chromeFooter}
           createLabel={createLabel}
           onNew={showCreate ? onCreate ?? c.openNew : undefined}

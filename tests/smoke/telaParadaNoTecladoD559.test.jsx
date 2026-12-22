@@ -192,7 +192,9 @@ describe("T8 (D-PROD-562): a Minha conta mostra o próprio nome no topo", () => 
     expect(src).toContain("let mobileTitle = telaNoTopo?.title ||");
   });
   it("as permissões continuam olhando só para as telas do menu", () => {
-    expect(src).toContain("const currentMenuPage = React.useMemo(() => findMenuItemByUrl(menuItems, currentPageName), [menuItems, currentPageName]);");
+    expect(src).toContain("const currentMenuPage = React.useMemo(() => findMenuItemByUrl(menuItems, paginaNoMenu), [menuItems, paginaNoMenu]);");
+    // D-PROD-744: só um módulo criado troca o nome da página pelo endereço dele no menu.
+    expect(src).toMatch(/const paginaNoMenu = moduloCriadoId \? [^;]+ : currentPageName;/);
     expect(src).toContain("podeVerEstaTela(currentMenuPage)");
   });
 });

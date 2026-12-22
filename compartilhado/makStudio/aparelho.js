@@ -75,6 +75,9 @@ export const estadoDaOperacao = (i, { online = true } = {}) => {
   return i.tentado || online ? 'pendente' : 'local';
 };
 
+/** O último envio deste registro foi recusado e espera a pessoa? @param {any} r */
+export const envioParado = (r) => Boolean(r?._operacao) && (r._estado === 'em_conflito' || r._estado === 'rejeitado');
+
 /**
  * A lista como a pessoa espera ver: o que veio do servidor mais o que ela fez aqui e ainda não subiu. Não altera nada
  * guardado; a conta e as regras são as mesmas do servidor.

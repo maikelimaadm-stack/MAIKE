@@ -60,7 +60,7 @@ const ehObjeto = (valor) => Boolean(valor) && typeof valor === 'object' && !Arra
 
 /**
  * @typedef {{token: string, usuario: {id: string, login?: string, nome?: string}, cliente_id: string}} RespostaDeLogin
- * @typedef {{cliente_id: string, usuario_id: string, login: string, nome?: string, administrador_fazenda?: boolean, request_id?: string}} ContextoDeSessao
+ * @typedef {{cliente_id: string, usuario_id: string, login: string, nome?: string, administrador_fazenda?: boolean, mak_studio?: boolean, request_id?: string}} ContextoDeSessao
  */
 
 /**
@@ -344,6 +344,8 @@ export const obterUsuarioAtualLegado = async () => {
     // Papel da conta na fazenda, relido do banco pelo servidor (D-PROD-77).
     // Decide só o menu; cada ação administrativa é reautorizada no backend.
     administrador_fazenda: contexto.administrador_fazenda === true,
+    // D-PROD-743: o MAK Studio ligado para esta conta no servidor (`MAK_STUDIO_LIGADO_PARA`). Só mostra o menu.
+    ...(contexto.mak_studio === true ? { mak_studio: true } : {}),
   };
 };
 

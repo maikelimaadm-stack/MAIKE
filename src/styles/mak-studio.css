@@ -1,0 +1,145 @@
+/* D-PROD-743 — MAK Studio: só o que as peças do sistema não têm. Cores e medidas dos tokens; os campos, as guias, os botões
+   e a tabela são os de sempre. */
+.mk-studio {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 12px;
+}
+/* O chat aberto no computador ocupa a direita da tela (400 px): a prévia cabe ao lado, em vez de ficar embaixo dele. */
+@media (min-width: 1100px) {
+  .mk-studio.is-com-chat { padding-right: 392px; }
+}
+.mk-studio__topo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.mk-studio__nome {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ds-texto);
+  font-size: 18px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mk-studio__acoes { display: flex; gap: 8px; margin-left: auto; }
+
+/* As abas: a faixa cinza com a opção em verde, a mesma das escolhas dos lançamentos. */
+.mk-studio__abas { display: flex; flex: none; gap: 4px; padding: 4px; overflow-x: auto; border-radius: 12px; background: var(--ds-segmento-trilho); scrollbar-width: none; }
+.mk-studio__abas > button {
+  flex: 1 0 auto;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ds-texto-forte);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.mk-studio__abas > button[aria-selected="true"] { background: var(--ds-acento); color: var(--ds-acento-sobre); }
+/* O fim rola até sair de baixo do botão do MAK IA. */
+.mk-studio__corpo { min-height: 0; flex: 1 1 auto; overflow: auto; }
+.mk-studio__corpo::after { display: block; height: 72px; content: ""; }
+.mk-studio .mk-studio__previa { --b1-colunas: 2; }
+
+/* O campo que entrou agora: contorno verde e a etiqueta ao lado do nome. */
+.mk-studio .mg-field.mk-studio__novo { outline: 1.5px solid var(--ds-acento-texto); outline-offset: -1px; }
+.mk-studio__etiqueta {
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ds-acento) 14%, transparent);
+  color: var(--ds-acento-texto);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* Cartão com linhas: campos, regras, versões. */
+.mk-studio__cartao { padding: 16px 18px; border-radius: 12px; background: var(--ds-superficie); box-shadow: var(--ds-s1); }
+.mk-studio__cartao + .mk-studio__cartao { margin-top: 12px; }
+.mk-studio__cab { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.mk-studio__cab h3 { margin: 0; color: var(--ds-texto); font-size: 15px; font-weight: 700; }
+.mk-studio__linhas { margin: 0; padding: 0; list-style: none; }
+.mk-studio__linha { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 0; border-top: 1px solid var(--ds-linha); }
+.mk-studio__linha:first-child { border-top: 0; }
+.mk-studio__texto { min-width: 0; flex: 1 1 auto; }
+.mk-studio__texto > b { display: block; overflow-wrap: anywhere; color: var(--ds-texto); font-size: 14px; font-weight: 600; }
+.mk-studio__texto > span { color: var(--ds-texto-2); font-size: 12.5px; }
+.mk-studio__nota { margin: 0; color: var(--ds-texto-2); font-size: 13px; }
+.mk-studio__nota + .mk-studio__nota { margin-top: 6px; }
+
+/* A proposta que ainda não foi guardada, com o chat fechado (ou no iPhone, que não tem o chat). */
+.mk-studio__aviso {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--ds-aviso-borda);
+  border-radius: 12px;
+  background: var(--ds-aviso-fundo);
+  color: var(--ds-aviso-texto);
+  font-size: 13px;
+}
+.mk-studio__aviso > span { flex: 1 1 200px; }
+
+.mk-studio__modelo { display: block; width: 100%; padding: 12px 14px; border: 1px solid var(--ds-borda); border-radius: 12px; background: var(--ds-superficie); text-align: left; }
+.mk-studio__modelo + .mk-studio__modelo { margin-top: 8px; }
+.mk-studio__modelo:disabled { opacity: 0.6; }
+.mk-studio__modelo > b { display: block; color: var(--ds-texto); font-size: 14px; font-weight: 600; }
+.mk-studio__modelo > span { color: var(--ds-texto-2); font-size: 12.5px; }
+
+@media (max-width: 767px) {
+  .mk-studio { gap: 10px; }
+  /* A margem fica nas partes: o modelo de linhas do celular dá a dele ao corpo que tem campos e tira a de quem está por fora. */
+  .mk-studio > :not(.mk-studio__corpo) { margin: 0 16px; }
+  .mk-studio__corpo { padding: 0 16px; }
+  /* Os campos e os cartões ficam no fundo da página, sem uma segunda cor atrás. */
+  .mk-studio { --b1l-fundo-tela: transparent; }
+  /* O nome e a situação já estão no cabeçalho do celular. */
+  .mk-studio__nome, .mk-studio__topo > [data-testid="studio-situacao"] { display: none; }
+  .mk-studio__acoes { width: 100%; margin-left: 0; }
+  .mk-studio__acoes > button { flex: 1 1 0; }
+  .mk-studio__abas { gap: 2px; }
+  .mk-studio__abas > button { min-height: 44px; padding: 0 7px; }
+  /* A marca verde das listas não diz nada aqui, porque a situação já é o selo; a de escolhido continua. */
+  .ds-linha:has([data-testid="studio-linha-celular"]) .ds-linha__marca:has(.ds-linha__ponto):not(#mk-st#mk-st#mk-st#mk-st#mk-st#mk-st) { display: none; }
+  [data-testid="studio-linha-celular"] .ds-linha__detalhe { --ds-t-corpo: 13px; }
+}
+
+/* D-PROD-744 — usar um módulo criado: as fotos, a posição, os avisos e os totais. */
+.mk-uso { display: contents; }
+.mk-uso__registro { display: flex; flex-direction: column; gap: 12px; }
+.mk-uso__nota, .mk-uso__faixa { display: flex; align-items: center; gap: 10px; margin: 0; padding: 10px 14px; border: 1px solid var(--ds-aviso-borda); border-radius: 12px; background: var(--ds-aviso-fundo); color: var(--ds-aviso-texto); font-size: 13px; }
+.mk-uso__situacao { display: flex; }
+.mk-uso__nota > svg, .mk-uso__faixa > svg { flex: none; }
+.mg-b1-form-grid + .mk-uso__nota { margin-top: 14px; }
+.mk-uso__teste { margin-bottom: 8px; }
+.mk-studio__tirar-item { align-self: end; justify-self: start; }
+.mk-uso__nota.is-erro { border-color: var(--ds-erro-borda); background: var(--ds-erro-fundo); color: var(--ds-erro); }
+.mk-uso__faixa { margin-bottom: 8px; border-color: var(--ds-info-borda); background: var(--ds-info-fundo); color: var(--ds-info); }
+.b1-sum__extra { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-left: auto; color: var(--ds-texto-2); }
+@media (min-width: 768px) { .b1-sum__extra { margin-right: 64px; } }
+.b1-sum__extra b { margin-left: 4px; color: var(--ds-texto); font-weight: 600; }
+
+.mk-studio__fotos-nome { display: flex; align-items: baseline; gap: 6px; margin-bottom: 6px; color: var(--ds-texto-2); font-size: 12.5px; }
+.mk-studio__fotos-nome > small { margin-left: auto; font-size: inherit; }
+.mk-studio__miniaturas { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.mk-studio__miniaturas > li { position: relative; }
+.mk-studio__miniatura { display: grid; width: 108px; height: 80px; place-items: center; overflow: hidden; padding: 0; border: 1px solid var(--ds-borda); border-radius: 10px; background: var(--ds-superficie-2); color: var(--ds-texto-2); }
+.mk-studio__miniatura > img { width: 100%; height: 100%; object-fit: cover; }
+.mk-studio__miniatura.is-incluir { border-style: dashed; background: transparent; }
+.mk-studio__tirar { position: absolute; top: 4px; right: 4px; display: grid; width: 26px; height: 26px; place-items: center; padding: 0; border: 0; border-radius: 999px; background: rgb(0 0 0 / 0.55); color: #fff; }
+.mk-studio__posicao { display: inline-flex; align-items: center; gap: 6px; }
+.mk-studio__posicao > svg { color: var(--ds-acento-texto); }
+.mk-studio__marcar { color: var(--ds-acento-texto); font-weight: 600; }
+
+@media (max-width: 767px) {
+  .mk-uso__faixa, .mk-uso__teste, .mk-uso__registro > .mk-uso__nota { margin: 0 8px 8px; }
+  .mk-uso__registro > .mk-uso__situacao { margin: 4px 14px 6px; }
+  .mk-studio__miniaturas { padding-top: 10px; }
+  .ds-linha:has([data-testid="uso-linha-celular"]) .ds-linha__marca:has(.ds-linha__ponto):not(#mk-st#mk-st#mk-st#mk-st#mk-st#mk-st) { display: none; }
+  [data-testid="uso-linha-celular"] .ds-linha__detalhe { --ds-t-corpo: 13px; }
+}

@@ -11,7 +11,7 @@ import React from "react";
  *
  * D-PROD-491: a lista também publica o menu "⋯" dela; o `Layout` o põe no cabeçalho (no iPhone, o menu do sistema).
  *
- * @typedef {{ editing: boolean, title?: string, subtitle?: string, onBack?: () => void, formId?: string, saving?: boolean, permissaoExplicita?: boolean, acoes?: MobileShellAcao[] }} MobileShellRecord
+ * @typedef {{ editing: boolean, title?: string, subtitle?: string, onBack?: () => void, formId?: string, saving?: boolean, permissaoExplicita?: boolean, acoes?: MobileShellAcao[], migalha?: string, semInternet?: boolean }} MobileShellRecord
  * @typedef {{ key: string, label: string, icon?: React.ReactNode, disabled?: boolean, onSelect: () => void }} MobileShellAcao
  * @typedef {import("@/lib/nativo/topoNativoIos").ItemDeMenu} ItemDeMenu
  * @typedef {{ itens: ItemDeMenu[], aoEscolher: (id: string) => void, iconeDe?: (id: string) => React.ReactNode }} MobileShellMenu
@@ -51,8 +51,12 @@ export function useMobileShellState() {
 /**
  * Publicado pelo `CadastroListaChrome`. `record` nulo = lista (tabela/cards).
  * `onBack` vai por ref para não republicar a cada render.
+ * `migalha` (D-PROD-743): o nome do que está aberto, para a tela que não é um registro da lista do motor. No computador
+ * entra no topo depois do nome da tela (que vira o caminho de volta); no celular é o título do cabeçalho.
  *
- * @param {{ editing: boolean, title?: string, subtitle?: string, onBack?: () => void, formId?: string, saving?: boolean, permissaoExplicita?: boolean, acoes?: MobileShellAcao[] } | null} record
+ * `semInternet` (D-PROD-744): o subtítulo do celular fica azul, com a nuvem cortada.
+ *
+ * @param {{ editing: boolean, title?: string, subtitle?: string, onBack?: () => void, formId?: string, saving?: boolean, permissaoExplicita?: boolean, acoes?: MobileShellAcao[], migalha?: string, semInternet?: boolean } | null} record
  */
 export function usePublishMobileShell(record) {
   const { publish } = React.useContext(MobileShellContext);
@@ -64,6 +68,8 @@ export function usePublishMobileShell(record) {
   const title = record?.title ?? "";
   const subtitle = record?.subtitle ?? "";
   const formId = record?.formId ?? "";
+  const migalha = record?.migalha ?? "";
+  const semInternet = Boolean(record?.semInternet);
   const saving = Boolean(record?.saving);
   // A tela já mostra o ✓ só a quem o servidor aceita: o Layout não reaplica a leitura do texto.
   const permissaoExplicita = Boolean(record?.permissaoExplicita);
@@ -88,6 +94,8 @@ export function usePublishMobileShell(record) {
             formId,
             saving,
             permissaoExplicita,
+            ...(migalha ? { migalha } : {}),
+            ...(semInternet ? { semInternet } : {}),
             onBack: () => backRef.current?.(),
             acoes: acoesRef.current.map((a) => ({
               ...a,
@@ -96,7 +104,7 @@ export function usePublishMobileShell(record) {
           }
         : null,
     });
-  }, [publish, open, editing, title, subtitle, formId, saving, permissaoExplicita, chavesAcoes]);
+  }, [publish, open, editing, title, subtitle, formId, saving, permissaoExplicita, migalha, semInternet, chavesAcoes]);
 }
 
 /**

@@ -44,7 +44,7 @@ import {
 import MobileSheet, { useCelular, useMediaQuery } from "@/components/common/MobileSheet";
 import { CONSULTAS_DE_TELA } from "@/lib/tela/faixas";
 import MobileModulesView from "@/components/navigation/MobileModulesView";
-import { ICONE_DA_ABA, iconeDaAcao, sfDaAcao } from "@/lib/icones/iconesDoSistema";
+import { ICONE_DA_ABA, ICONE_DO_STATUS, iconeDaAcao, sfDaAcao } from "@/lib/icones/iconesDoSistema";
 import NavegacaoLateral from "@/components/navigation/NavegacaoLateral";
 import SeletorDeEmpresa from "@/components/navigation/SeletorDeEmpresa";
 import { useVoltar } from "@/lib/app/botaoVoltar";
@@ -54,11 +54,12 @@ import useDeslizarParaVoltar, { useDeslizarParaFechar } from "@/hooks/useDesliza
 import PermissionAlertDialog from "@/components/common/PermissionAlertDialog";
 import AssistenteFlutuante from "@/components/assistente/AssistenteFlutuante";
 import { assistenteLigado } from "@/components/assistente/assistenteLigado";
-import { DEFAULT_MENU, PAGINAS_SO_ADMINISTRADOR, PERMISSAO_CHAT_MAK_IA, flattenMenuPages, findMenuItemByUrl, getAllPages } from "@/lib/menuConfig";
+import { DEFAULT_MENU, MODULOS_CRIADOS, PAGINA_DE_MODULO_CRIADO, PAGINA_DO_STUDIO, PAGINAS_SO_ADMINISTRADOR, PERMISSAO_CHAT_MAK_IA, comModulosCriados, ehModuloCriado, flattenMenuPages, findMenuItemByUrl, getAllPages, urlDoModuloCriado } from "@/lib/menuConfig";
 import { ACTION_LABELS, TELA_DA_LIXEIRA, acaoDoRotulo, canAccessModule, canAccessPage, canPerformAction, normalizePermissionRecord } from "@/lib/permissions";
 import { lerPedido, permissaoDoPedido } from "@/domain/mapa/pedidoDoEditor";
 import { deveBloquearCliqueMenu } from "@/lib/menuNavigation";
 import { useFilaDeEnvio } from "@/hooks/useFilaDeEnvio";
+import { useModulosCriados } from "@/hooks/useModulosCriados";
 import { avisoDeSairComPendencias, pendentesAoSair } from "@/services/sairComPendencias";
 import { confirmar } from "@/lib/maikeConfirmar";
 import { notifyInfo } from "@/lib/maikeNotify";
@@ -70,6 +71,7 @@ import { idiomaAtual, t, textoEmPortugues } from "@/lib/i18n";
 import { usarFormatoDaEmpresa } from "@/lib/regional/formato";
 
 const PRIMARY_PAGE = "MapaGeral";
+const Nuvem = ICONE_DO_STATUS.semInternet.web;
 
 /**
  * Barra inferior do celular: Mapa · Módulos · Lotes · Bebedouros. "Módulos"
@@ -80,6 +82,8 @@ const PAGINA_INICIO = "Inicio";
 // D-PROD-562: telas que não estão no menu (abrem pelo botão do usuário) com o próprio nome no topo, e não "Mapa Geral".
 const TELAS_FORA_DO_MENU = /** @type {Record<string, { title: string, moduleTitle: string }>} */ ({
   MinhaConta: { get title() { return t("common.minhaConta", "Minha conta"); }, get moduleTitle() { return t("navigation.conta", "Conta"); } },
+  // D-PROD-744: o endereço de um módulo que saiu do menu (ou que a pessoa não usa) diz ao menos onde está.
+  [PAGINA_DE_MODULO_CRIADO]: { get title() { return t("navigation.modulosCriados", "Módulos criados"); }, get moduleTitle() { return t("navigation.modulosCriados", "Módulos criados"); } },
   Configuracoes: { get title() { return t("navigation.configuracoes", "Configurações"); }, get moduleTitle() { return t("navigation.conta", "Conta"); } },
 });
 // D-PROD-565: os ícones das abas vêm da biblioteca única (`ICONE_DA_ABA`), os mesmos da barra do sistema no iPhone.
@@ -152,8 +156,14 @@ function LayoutShell({ children, currentPageName }) {
   const isChangingEmpresa = useRef(false);
   const menuNavIntentRef = useRef(null);
 
+  // D-PROD-744: os módulos criados dividem a mesma tela; qual deles está aberto vem no endereço (`?m=`).
+  const moduloCriadoId = currentPageName === PAGINA_DE_MODULO_CRIADO ? new URLSearchParams(location.search).get("m") : null;
+  const paginaNoMenu = moduloCriadoId ? urlDoModuloCriado(moduloCriadoId) : currentPageName;
+  // A versão em teste é outro lugar: clicar no módulo, no menu, sai dela.
+  const enderecoNoMenu = moduloCriadoId ? `${createPageUrl(paginaNoMenu)}${new URLSearchParams(location.search).has("teste") ? "&teste=1" : ""}` : location.pathname;
+
   const aoClicarMenu = (event, pathnameAlvo, aoFechar) => {
-    if (deveBloquearCliqueMenu(location.pathname, pathnameAlvo, menuNavIntentRef.current)) {
+    if (deveBloquearCliqueMenu(enderecoNoMenu, pathnameAlvo, menuNavIntentRef.current)) {
       event.preventDefault();
       return;
     }
@@ -195,7 +205,9 @@ function LayoutShell({ children, currentPageName }) {
     document.documentElement.setAttribute('translate', 'no');
   }, []);
 
-  const menuItems = DEFAULT_MENU;
+  // D-PROD-744: os módulos criados no MAK Studio que esta pessoa usa entram no menu; quem diz quais são é o servidor.
+  const modulosCriados = useModulosCriados({ usuario: user }).data;
+  const menuItems = React.useMemo(() => comModulosCriados(DEFAULT_MENU, modulosCriados), [modulosCriados]);
 
   const [empresaSelecionada, setEmpresaSelecionada] = useState(() =>
     lerEmpresaSelecionadaIdArmazenada(clienteId),
@@ -430,9 +442,11 @@ function LayoutShell({ children, currentPageName }) {
   // Papel real da conta na fazenda, vindo do servidor (D-PROD-77) — nunca `is_admin`.
   const isAdminUser = React.useMemo(() => ehAdministrador(user), [user]);
   const podeVerPagina = React.useCallback(
-    (pageId, moduleId) =>
-      (!PAGINAS_SO_ADMINISTRADOR.includes(pageId) || isAdminUser) && canAccessPage(normalizedPermissions, pageId, moduleId),
-    [isAdminUser, normalizedPermissions]
+    (pageId, moduleId) => ehModuloCriado(pageId) ||
+      (!PAGINAS_SO_ADMINISTRADOR.includes(pageId) || isAdminUser) &&
+      // D-PROD-743: o MAK Studio só existe para quem o servidor ligou.
+      (pageId !== PAGINA_DO_STUDIO || user?.mak_studio === true) && canAccessPage(normalizedPermissions, pageId, moduleId),
+    [isAdminUser, normalizedPermissions, user]
   );
 
   /**
@@ -476,7 +490,7 @@ function LayoutShell({ children, currentPageName }) {
         const filteredSubmenu = filterMenuByPermissions(item.submenu, item.id);
         // A lixeira abre o módulo dela mesmo sem ele liberado: quem exclui precisa achar o que excluiu (D-PROD-735).
         const soALixeira = filteredSubmenu.every((tela) => tela.id === TELA_DA_LIXEIRA);
-        if (filteredSubmenu.length === 0 || (!soALixeira && !canAccessModule(normalizedPermissions, item.id))) return null;
+        if (filteredSubmenu.length === 0 || (!soALixeira && item.id !== MODULOS_CRIADOS && !canAccessModule(normalizedPermissions, item.id))) return null;
         return { ...item, submenu: filteredSubmenu };
       }
 
@@ -491,7 +505,7 @@ function LayoutShell({ children, currentPageName }) {
     [menuItems, normalizedPermissions, podeVerPagina]
   );
 
-  const currentMenuPage = React.useMemo(() => findMenuItemByUrl(menuItems, currentPageName), [menuItems, currentPageName]);
+  const currentMenuPage = React.useMemo(() => findMenuItemByUrl(menuItems, paginaNoMenu), [menuItems, paginaNoMenu]);
   // Só para o nome no topo: as permissões continuam olhando apenas para as telas do menu.
   const telaNoTopo = currentMenuPage || TELAS_FORA_DO_MENU[currentPageName || ""] || null;
   const firstAllowedPage = React.useMemo(() => flattenMenuPages(menuItemsFiltered)[0] || null, [menuItemsFiltered]);
@@ -503,11 +517,11 @@ function LayoutShell({ children, currentPageName }) {
 
   useEffect(() => {
     menuNavIntentRef.current = null;
-  }, [location.pathname]);
+  }, [enderecoNoMenu]);
 
   useEffect(() => {
     if (!currentMenuPage || !permissoesCarregadas) return;
-    const gateKey = `${location.pathname}:${currentMenuPage.id}`;
+    const gateKey = `${enderecoNoMenu}:${currentMenuPage.id}`;
     if (podeVerEstaTela(currentMenuPage)) {
       permissionGateRef.current = null;
       setPermissionDialog((prev) => (prev.open ? { ...prev, open: false } : prev));
@@ -523,7 +537,7 @@ function LayoutShell({ children, currentPageName }) {
       t("navigation.voceNaoTemPermissaoParaVisualizarEsta", "Você não tem permissão para visualizar esta tela."),
       createPageUrl(firstAllowedPage?.url || PRIMARY_PAGE)
     );
-  }, [currentMenuPage, normalizedPermissions, podeVerEstaTela, firstAllowedPage, permissoesCarregadas, location.pathname]);
+  }, [currentMenuPage, normalizedPermissions, podeVerEstaTela, firstAllowedPage, permissoesCarregadas, enderecoNoMenu]);
 
   // URL colada / refresh: a tela do menu só monta depois de a permissão ser lida
   // e se ela estiver liberada (o servidor responde 403 de qualquer forma).
@@ -621,11 +635,11 @@ function LayoutShell({ children, currentPageName }) {
   const telasAbertasPelosModulos = useRef(/** @type {Set<string>} */ (new Set()));
   const telaPedidaPelosModulos = useRef(/** @type {string | null} */ (null));
   useEffect(() => {
-    if (telaPedidaPelosModulos.current && telaPedidaPelosModulos.current === location.pathname) {
+    if (telaPedidaPelosModulos.current && telaPedidaPelosModulos.current === enderecoNoMenu) {
       telasAbertasPelosModulos.current.add(location.key);
     }
     telaPedidaPelosModulos.current = null;
-  }, [location.key, location.pathname]);
+  }, [location.key, enderecoNoMenu]);
 
   let mobileTitle = telaNoTopo?.title || (naInicio ? t("common.inicio", "Início") : t("navigation.mapaGeral", "Mapa Geral"));
   let mobileSubtitle = empresaNome;
@@ -635,6 +649,10 @@ function LayoutShell({ children, currentPageName }) {
   } else if (mobileRecord?.editing) {
     mobileTitle = mobileRecord.title || mobileTitle;
     // Mantém a fazenda visível quando o registro não manda subtítulo.
+    mobileSubtitle = mobileRecord.subtitle || empresaNome;
+  } else if (mobileRecord?.migalha) {
+    // D-PROD-743: a tela aberta dentro de outra (o módulo no MAK Studio) diz o nome dela.
+    mobileTitle = mobileRecord.migalha;
     mobileSubtitle = mobileRecord.subtitle || empresaNome;
   }
 
@@ -875,14 +893,14 @@ function LayoutShell({ children, currentPageName }) {
           <button
             type="button"
             className="mk-mhdr__main"
-            data-topo-toque={!mobileRecord?.editing && empresas.length > 0 ? "" : undefined}
-            onClick={() => !mobileRecord?.editing && empresas.length > 0 && setEmpresaSheetOpen(true)}
-            aria-label={mobileRecord?.editing ? mobileTitle : t("common.trocarEmpresa", "Trocar empresa")}>
+            data-topo-toque={!mobileRecord?.editing && !mobileRecord?.migalha && empresas.length > 0 ? "" : undefined}
+            onClick={() => !mobileRecord?.editing && !mobileRecord?.migalha && empresas.length > 0 && setEmpresaSheetOpen(true)}
+            aria-label={mobileRecord?.editing || mobileRecord?.migalha ? mobileTitle : t("common.trocarEmpresa", "Trocar empresa")}>
             <span className="mk-mhdr__title">{mobileTitle}</span>
             <span className="mk-mhdr__sub">
               {/* D-PROD-526: enquanto sincroniza, o subtítulo vira "Sincronizando · 62%". */}
-              <SubtituloDoTopo><span>{mobileSubtitle}</span>
-              {!mobileRecord?.editing && empresas.length > 0 ? <ChevronDown size={12} aria-hidden /> : null}</SubtituloDoTopo>
+              <SubtituloDoTopo>{mobileRecord?.semInternet ? <Nuvem size={12} className="mk-mhdr__nuvem" aria-hidden /> : null}<span className={mobileRecord?.semInternet ? "mk-mhdr__sem-internet" : undefined}>{mobileSubtitle}</span>
+              {!mobileRecord?.editing && !mobileRecord?.migalha && empresas.length > 0 ? <ChevronDown size={12} aria-hidden /> : null}</SubtituloDoTopo>
             </span>
           </button>
           {acaoDoTopo}
@@ -906,6 +924,12 @@ function LayoutShell({ children, currentPageName }) {
               <span className="mk-topo__divisor" aria-hidden="true">/</span>
               {naInicio ?
             <span className="mk-topo__tela" data-testid="topo-tela">{t("common.inicio", "Início")}</span> :
+            mobileRecord?.migalha ?
+            <>
+                  <button type="button" className="mk-topo__tela" data-testid="topo-tela" onClick={() => mobileRecord.onBack?.()}>{telaNoTopo?.title}</button>
+                  <span className="mk-topo__divisor" aria-hidden="true">/</span>
+                  <h1 className="mk-topo__tela" data-testid="topo-migalha">{mobileRecord.migalha}</h1>
+                </> :
             <h1 className="mk-topo__tela" data-testid="topo-tela">{telaNoTopo?.title}</h1>}
             </> :
           null}

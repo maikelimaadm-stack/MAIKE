@@ -1,0 +1,29 @@
+import React, { useMemo, useState } from "react";
+import FormularioDoModulo from "./FormularioDoModulo";
+import { t } from "@/lib/i18n";
+import { ACOES_DO_MODULO } from "../../../compartilhado/makStudio/constantes.js";
+import { entradaInicial, escolherCadastro, formularioDoRegistro } from "../../../compartilhado/makStudio/tela.js";
+
+/**
+ * O formulário como vai ficar, com as contas, as condições e as recusas de verdade. Nada do que se digita aqui é gravado.
+ * @param {{ definicao: Record<string, any>, novos: string[], hoje: string, usuario: { id: string, rotulo: string }, secao: string, aoMudarSecao: (id: string) => void }} props
+ */
+export default function PreviaDoFormulario({ definicao, novos, hoje, usuario, secao, aoMudarSecao }) {
+  const contexto = useMemo(() => ({ hoje, agora: new Date().toISOString(), usuario, grupos: null }), [hoje, usuario]);
+  const [digitado, setDigitado] = useState(/** @type {Record<string, any>} */ ({}));
+  const tela = useMemo(() => {
+    const existem = new Set((definicao.campos ?? []).map((/** @type {any} */ c) => c.id));
+    const entrada = Object.fromEntries(Object.entries({ ...entradaInicial(definicao, contexto), ...digitado }).filter(([id]) => existem.has(id)));
+    return formularioDoRegistro(definicao, { entrada, contexto, acoes: ACOES_DO_MODULO });
+  }, [definicao, digitado, contexto]);
+
+  const por = (/** @type {any} */ campo, /** @type {any} */ valor) => setDigitado((d) => ({ ...d, ...(campo.controle === "cadastro" && !campo.multiplo ? escolherCadastro(definicao, campo.id, valor, tela.valores).entrada : { [campo.id]: valor }) }));
+  if (!tela.secoes.length) return <div className="mk-studio__cartao"><p className="mk-studio__nota">{t("studio.semCampos", "Ainda não há campos. Inclua o primeiro em Campos, ou peça na conversa.")}</p></div>;
+  return (
+    <div className="mg-form-scroll mk-studio__previa">
+      <div className="mg-b1-record-form">
+        <FormularioDoModulo tela={tela} secao={secao} aoMudarSecao={aoMudarSecao} por={por} novos={novos} testId="studio-previa" />
+      </div>
+    </div>
+  );
+}

@@ -43,6 +43,8 @@ const GruposAtividades = paginaSobDemanda(() => import('./pages/GruposAtividades
 const Empresa = paginaSobDemanda(() => import('./pages/Empresa'));
 const Usuarios = paginaSobDemanda(() => import('./pages/Usuarios'));
 const Permissoes = paginaSobDemanda(() => import('./pages/Permissoes'));
+const MakStudio = paginaSobDemanda(() => import('./pages/MakStudio'));
+const ModuloCriado = paginaSobDemanda(() => import('./pages/ModuloCriado'));
 const ConfiguracoesGerais = paginaSobDemanda(() => import('./pages/ConfiguracoesGerais'));
 // D-PROD-512: Minha conta (excluir a própria conta ou a organização) — qualquer usuário logado, fora do menu.
 const MinhaConta = paginaSobDemanda(() => import('./pages/MinhaConta'));
@@ -89,6 +91,8 @@ export const PAGES = {
     "Empresa": Empresa,
     "Usuarios": Usuarios,
     "Permissoes": Permissoes,
+    "MakStudio": MakStudio,
+    "ModuloCriado": ModuloCriado,
     "ConfiguracoesGerais": ConfiguracoesGerais,
     "Lixeira": Lixeira,
     "MinhaConta": MinhaConta,

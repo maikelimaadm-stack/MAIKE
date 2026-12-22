@@ -32,6 +32,8 @@
     "UnidadesMedida",
     "Usuarios",
     "Permissoes",
+    "MakStudio",
+    "ModuloCriado",
     "Parceiros",
     "CentrosCusto",
     "CentrosResultado",
@@ -211,24 +213,5 @@
     "LancamentoTarefaForm",
     "TiposDocumento"
   ],
-  "orphanAllowlist": [
-    {
-      "path": "src/apis/mak-studio/makStudioNativePort.js",
-      "justification": "Porta carregada em execução com todas as outras (import.meta.glob), para o tipo de envio e as leituras do MAK Studio existirem antes da sincronização.",
-      "dynamicConsumer": "src/apis/offline/offlineApi.js",
-      "decision": "D-PROD-741"
-    },
-    {
-      "path": "src/apis/mak-studio/index.js",
-      "justification": "Superfície pública da porta acima, usada por src/makStudio/porta/usoNoMaike.js; vale o mesmo que ele.",
-      "dynamicConsumer": "src/makStudio/porta/usoNoMaike.js",
-      "decision": "D-PROD-741"
-    },
-    {
-      "path": "src/makStudio/porta/usoNoMaike.js",
-      "justification": "É o que as telas do MAK Studio chamam; elas vêm depois do novo visual. Testado com as peças reais do aplicativo em tests/smoke/makStudioNoCelular.test.js. A entrada sai quando a primeira tela o importar (o próprio gate cobra).",
-      "dynamicConsumer": "tests/smoke/makStudioNoCelular.test.js",
-      "decision": "D-PROD-741"
-    }
-  ]
+  "orphanAllowlist": []
 }

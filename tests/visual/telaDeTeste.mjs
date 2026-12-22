@@ -18,9 +18,11 @@ const lerCorpo = (/** @type {import('@playwright/test').Request} */ pedido) => {
 export const test = base.extend({
   /** `false` = abre sem sessão (tela de entrada). */
   comSessao: [true, { option: true }],
+  /** `true` = a conta tem o MAK Studio ligado (D-PROD-743); `em-uso` = com um módulo publicado e já lançado (D-PROD-744). */
+  comStudio: [/** @type {boolean | 'em-uso'} */ (false), { option: true }],
 
-  page: async ({ page, comSessao, baseURL }, usar, info) => {
-    const servidor = criarServidorSintetico();
+  page: async ({ page, comSessao, comStudio, baseURL }, usar, info) => {
+    const servidor = criarServidorSintetico({ comStudio });
     const erros = [];
     page.on('pageerror', (erro) => erros.push(String(erro)));
 
