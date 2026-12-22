@@ -20,6 +20,7 @@ import {
 import { autenticar, dadosDaContaNoContexto, montarPayloadDeSessao, ttlDaSessao } from './authService.js';
 import { concluirTrocaSenhaInicial } from './trocaSenhaInicialService.js';
 import { esperarERegistrarRecusa, registrarEntrada } from './registroDeSessao.js';
+import { studioLigadoPara } from '../../plataforma/porta/studioLigado.js';
 import { SENHA_MAXIMA, SENHA_MINIMA, alterarPropriaSenha, sairDosOutrosAparelhos } from './senhaContaService.js';
 
 const LOGIN_SCHEMA = {
@@ -228,6 +229,8 @@ export const registrarAuthRoutes = async (app) => {
       login: auth.login,
       nome: conta.nome,
       administrador_fazenda: conta.administrador_fazenda,
+      // D-PROD-743: o menu só mostra o MAK Studio a quem o servidor já liberou. Sem a chave, o campo nem existe.
+      ...(studioLigadoPara(auth.usuarioId) ? { mak_studio: true } : {}),
       request_id: request.contexto.requestId,
     };
   });

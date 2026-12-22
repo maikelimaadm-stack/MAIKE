@@ -25,6 +25,16 @@ export const criarArmazemDoBanco = (g, o) => {
     ...criarArmazemDosRegistros(tx, cliente_id, o),
     lerDefinicao: async (id) => definicao(await tx.definicao.findUnique({ where: { cliente_id_id: { cliente_id, id } }, select: { ...RESUMO, rascunho: true } })),
     listarDefinicoes: async () => (await tx.definicao.findMany({ where: { cliente_id }, select: RESUMO, orderBy: [{ nome: 'asc' }, { id: 'asc' }] })).map(definicao),
+    detalhesDaLista: async () => {
+      const [linhas, contas] = await Promise.all([
+        tx.definicao.findMany({ where: { cliente_id }, select: { id: true, rascunho: true, updatedAt: true } }),
+        tx.registroStudio.groupBy({ by: ['definicao_id', 'empresa_id'], where: { cliente_id, ambiente: 'real', excluido_em: null }, _count: { _all: true } }),
+      ]);
+      return linhas.map((/** @type {any} */ l) => ({
+        id: l.id, rascunho: l.rascunho, alterado_em: l.updatedAt.toISOString(),
+        registros: contas.filter((/** @type {any} */ c) => c.definicao_id === l.id).map((/** @type {any} */ c) => ({ empresa_id: c.empresa_id, quantos: c._count._all })),
+      }));
+    },
     criarDefinicao: async (d, autor) => { await tx.definicao.create({ data: { ...d, cliente_id, criado_por: autor, alterado_por: autor } }); },
     alterarDefinicao: async (id, esperada, dados, autor) => (await tx.definicao.updateMany({ where: { cliente_id, id, versao: esperada }, data: { ...dados, alterado_por: autor } })).count === 1,
     lerVersoes: async (quais) => (quais.length ? (await tx.definicaoVersao.findMany({ where: { cliente_id, OR: quais }, select: { ...DA_VERSAO, documento: true } })).map(versao) : []),

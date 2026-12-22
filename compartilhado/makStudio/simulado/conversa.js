@@ -51,9 +51,10 @@ const verProposta = (mesa, { catalogo, modulos, hoje }) => {
  */
 export const criarConversaSimulada = ({ hoje, modelos = [], catalogo = CATALOGO_VAZIO, podeAbrir = () => false, modulos = new Map() }) => {
   const vocabulario = CONSTRUTOR_DO_MODULO.vocabulario({ catalogo, modulos, podeAbrir });
-  const daMesa = (/** @type {Mesa} */ mesa) => {
+  const daMesa = (/** @type {Mesa} */ mesa, /** @type {string} */ aberta = '') => {
     const def = mesa.pecas.find((p) => p.documento.tipo === 'modulo')?.documento ?? null;
-    return def && { def, app: mesa.pecas.find((p) => p.documento.tipo === 'aplicativo')?.documento ?? null, ultimo: mesa.ultimo, vocabulario };
+    const secoes = (def?.telas?.formulario?.secoes ?? []).map((/** @type {any} */ s) => s.id);
+    return def && { def, secao: secoes.includes(aberta) ? aberta : secoes[0], app: mesa.pecas.find((p) => p.documento.tipo === 'aplicativo')?.documento ?? null, ultimo: mesa.ultimo, vocabulario };
   };
   /** Modelo cujas palavras aparecem no pedido. @param {string} frase */
   const modeloDito = (frase) => { const ditas = new Set(achatar(frase).split(/[^a-z0-9]+/)); return modelos.find((m) => m.palavras.some((p) => ditas.has(p))) ?? null; };
@@ -114,8 +115,8 @@ export const criarConversaSimulada = ({ hoje, modelos = [], catalogo = CATALOGO_
       pecas: gravadas.map(({ chave, id, versao, documento }) => ({ chave, id, versao, documento, alteracoes: [] })),
       publicados: Object.fromEntries(gravadas.map((g) => [g.chave, g.publicados ?? []])), gravadas: Object.fromEntries(gravadas.map((g) => [g.chave, g.documento])),
     }),
-    /** Uma fala da pessoa. @param {Mesa} mesa @param {string} texto */
-    dizer: (mesa, texto) => {
+    /** Uma fala da pessoa. @param {Mesa} mesa @param {string} texto @param {{ secao?: string }} [o] a seção do formulário que ela está vendo */
+    dizer: (mesa, texto, { secao } = {}) => {
       const r = vazia();
       if (/^\s*(desfa[cç]a|desfazer|volte atr[aá]s|cancele o [uú]ltimo)\b/iu.test(texto)) {
         if (!mesa.antes) { r.nao_da.push('Não há o que desfazer.'); return responder(mesa, r); }
@@ -123,12 +124,12 @@ export const criarConversaSimulada = ({ hoje, modelos = [], catalogo = CATALOGO_
         return responder(mesa.antes, r);
       }
       let nova = mesa;
-      const lida = daMesa(mesa);
+      const lida = daMesa(mesa, secao);
       const resposta = lida && lerResposta(lida, mesa.espera, texto);
       if (resposta) nova = aplicar(mesa, resposta, r);
       else for (const frase of partirFrases(texto)) {
         const pedido = lerCriacao(frase);
-        const agora = daMesa(nova);
+        const agora = daMesa(nova, secao);
         // "Crie uma tela de…" no meio de uma proposta que já existe seria outra coisa: uma por vez.
         if (pedido && !agora) { nova = comecar(pedido, frase, r); continue; }
         if (!agora) { r.perguntas.push('O que você quer criar? Por exemplo: "crie um módulo de entrega de ferramentas com data, responsável e foto".'); break; }

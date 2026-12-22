@@ -11,6 +11,26 @@ const modulo = (x) => x.mesa.pecas.find((p) => p.documento.tipo === 'modulo').do
 const campo = (x, rotulo) => modulo(x).campos.find((c) => c.rotulo === rotulo);
 const rotulos = (x) => S.camposVivos(modulo(x)).map((c) => c.rotulo);
 
+describe('o lugar do campo no formulário', () => {
+  const secoes = (x) => modulo(x).telas.formulario.secoes.map((s) => [s.id, s.grupos.map((g) => g.join('+'))]);
+  it('entra na seção que está aberta, ou na primeira; "depois de" segue o vizinho, e ele não aparece em duas', () => {
+    const c = nova();
+    const criada = c.dizer(c.mesa(), 'Crie um aplicativo offline de saída de madeira').mesa;
+    const na = (frase, o) => c.dizer(criada, frase, o);
+    expect(secoes(na('Adicione um campo de comprador'))[0]).toEqual(['s_carga', ['c_numero+c_data', 'c_especie+c_qual', 'c_quantidade+c_destino', 'c_comprador']]);
+    expect(secoes(na('Adicione um campo de comprador', { secao: 's_registro' }))[3][1]).toEqual(['c_foto', 'c_posicao', 'c_obs+c_comprador']);
+    expect(secoes(na('Adicione um campo de comprador', { secao: 'nao_existe' }))[0][1]).toContain('c_comprador');
+    const movido = na('Coloque o destino depois do veículo');
+    expect(secoes(movido).slice(0, 2)).toEqual([['s_carga', ['c_numero+c_data', 'c_especie+c_qual', 'c_quantidade']], ['s_transporte', ['c_motorista+c_responsavel', 'c_veiculo', 'c_destino+c_placa']]]);
+  });
+  it('seção que não existe é recusada, e módulo sem seções continua igual', () => {
+    const def = S.pecasDoModelo(modelos[0])[0].documento;
+    const pede = (d, secao) => S.CONSTRUTOR_DO_MODULO.aplicar(d, [{ op: 'adicionar_campo', campo: { tipo: 'texto_curto', rotulo: 'X' }, secao }], { publicados: [] });
+    expect(pede(def, 's_nada').ok).toBe(false);
+    expect(pede(S.CONSTRUTOR_DO_MODULO.vazia('A'), undefined).definicao.telas).toBeUndefined();
+  });
+});
+
 describe('modelos prontos', () => {
   it('os dois servem no MAIKE sem nenhum problema, e somem onde falta um cadastro que eles citam', () => {
     for (const m of modelos) expect([m.id, S.problemasDoModelo(m, { catalogo })]).toEqual([m.id, []]);
@@ -36,7 +56,7 @@ describe('conversa simulada', () => {
     const c = nova();
     let x = falar(c, ['Crie um módulo de saída de madeira.']);
     expect(x.respostas[0]).toMatchObject({ simulado: true, modelo: 'saida-de-madeira' });
-    const passo = (fala) => { const antes = modulo(x); x = falar(c, [fala], x.mesa); expect([fala, x.respostas[0].perguntas, x.respostas[0].nao_da]).toEqual([fala, [], []]); return S.CICLO_DO_STUDIO.comparar(antes, modulo(x)).map((m) => m.codigo); };
+    const passo = (fala) => { const antes = modulo(x); x = falar(c, [fala], x.mesa); expect([fala, x.respostas[0].perguntas, x.respostas[0].nao_da]).toEqual([fala, [], []]); return S.CICLO_DO_STUDIO.comparar(antes, modulo(x)).map((m) => m.codigo).filter((k, _i, todos) => k !== 'telas' || todos.length === 1); };
     expect(passo('Adicione um campo de comprador.')).toEqual(['novo']);
     expect(passo('Coloque o motorista antes da data.')).toEqual(['ordem']);
     expect(rotulos(x).slice(0, 3)).toEqual(['Número', 'Motorista', 'Data']);

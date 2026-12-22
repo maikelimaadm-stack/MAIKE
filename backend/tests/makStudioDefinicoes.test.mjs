@@ -45,6 +45,15 @@ describe('a chave do servidor', () => {
     assert.deepEqual([studioLigado({}), studioLigado({ [CHAVE]: ' , ' }), studioLigadoPara('u', { [CHAVE]: 'u2' })], [false, false, false]);
   });
 
+  test('o menu só sabe do Studio quando o servidor o liberou para a pessoa', async () => {
+    const contexto = async (t) => (await chamar(t, 'GET', '/auth/contexto')).corpo ?? (await chamar(t, 'GET', '/auth/contexto')).body;
+    process.env[CHAVE] = A.usuario.id;
+    assert.equal((await contexto(A.admin)).mak_studio, true);
+    assert.equal('mak_studio' in (await contexto(B.admin)), false);
+    delete process.env[CHAVE];
+    assert.equal('mak_studio' in (await contexto(A.admin)), false);
+  });
+
   test('o catálogo do assistente só tem o Studio com ele ligado, e a declaração é válida', () => {
     assert.equal(MODULOS_DECLARADOS.some((m) => m.id === 'studio'), false, 'os testes rodam com ele desligado');
     const catalogo = montarCatalogo([...MODULOS_DECLARADOS, MODULO_STUDIO]);
@@ -73,6 +82,10 @@ describe('definições', () => {
     assert.deepEqual([d.versao_teste, d.versao_real], [2, 2]);
     assert.deepEqual(certo(await chamar(A.admin, 'GET', `/studio/definicoes/${d.id}/comparar?de=1&ate=2`)).mudancas.map((m) => m.codigo), ['novo']);
     recusou(await publicar(A.admin, d), 400, 'sem_mudanca');
+    const base = { cliente_id: A.c, empresa_id: A.empresa.id, definicao_id: d.id, versao_criacao: 2, versao_atual: 2, versao_indice: 2, valores: {}, titulo: 'x', busca: 'x', criado_por: A.usuario.id, criado_em: new Date(), alterado_por: A.usuario.id, alterado_em: new Date() };
+    await prisma().registroStudio.createMany({ data: [{ ...base, numero: 1, ambiente: 'real' }, { ...base, numero: 2, ambiente: 'real' }, { ...base, numero: 3, ambiente: 'real', excluido_em: new Date() }, { ...base, numero: 1, ambiente: 'teste' }] });
+    const naLista = certo(await chamar(A.admin, 'GET', '/studio/definicoes')).definicoes.find((x) => x.id === d.id);
+    assert.deepEqual([naLista.registros, naLista.sem_internet, naLista.modulos, 'rascunho' in naLista, Number.isNaN(Date.parse(naLista.alterado_em))], [2, true, [], false, false]);
 
     const voltou = certo(await chamar(A.admin, 'PUT', `/studio/definicoes/${d.id}/rascunho`, { operation_id: op(), versao: d.versao, da_versao: 1 }));
     assert.equal(voltou.definicao.rascunho.campos.find((c) => c.id === 'c_turno').aposentado, true);

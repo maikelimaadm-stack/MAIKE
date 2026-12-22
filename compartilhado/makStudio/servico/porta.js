@@ -34,6 +34,7 @@
  *
  * @typedef {{
  *   lerDefinicao: (id: string) => Promise<LinhaDaDefinicao|null>, listarDefinicoes: () => Promise<ResumoDaDefinicao[]>,
+ *   detalhesDaLista: () => Promise<Array<{ id: string, rascunho: any, alterado_em: string, registros: Array<{ empresa_id: string, quantos: number }> }>>,
  *   criarDefinicao: (d: LinhaDaDefinicao, autor: string) => Promise<void>,
  *   alterarDefinicao: (id: string, versaoEsperada: number, dados: Partial<LinhaDaDefinicao>, autor: string) => Promise<boolean>,
  *   lerVersoes: (quais: Array<{ definicao_id: string, numero: number }>) => Promise<LinhaDaVersao[]>, ultimaVersao: (definicaoId: string) => Promise<LinhaDaVersao|null>,

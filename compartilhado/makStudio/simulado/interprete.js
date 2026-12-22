@@ -16,7 +16,7 @@ import { CAPACIDADE_DO_TIPO, NUMERO, achatar, comoNasce, lerNumero, limpar, part
  * @typedef {{ para: 'modulo'|'aplicativo', alteracoes: any[], entendi: string }} Passo
  * @typedef {{ tipo: 'opcoes', campo: string } | { tipo: 'campos' }} Espera  a pergunta que ficou no ar
  * @typedef {{ passos: Passo[], perguntas: string[], naoDa: string[], espera?: Espera|null, ultimo?: string|null }} Lido
- * @typedef {{ def: Record<string, any>, app: Record<string, any>|null, ultimo: string|null, vocabulario: ReturnType<typeof import('../construtor.js').CONSTRUTOR_DO_MODULO.vocabulario> }} Mesa
+ * @typedef {{ def: Record<string, any>, app: Record<string, any>|null, ultimo: string|null, secao?: string, vocabulario: ReturnType<typeof import('../construtor.js').CONSTRUTOR_DO_MODULO.vocabulario> }} Mesa
  */
 
 class Duvida extends Error {}
@@ -75,14 +75,14 @@ const campoNovo = (mesa, dito, usados) => {
 };
 const idsUsados = (/** @type {Mesa} */ mesa) => (mesa.def.campos ?? []).map((/** @type {any} */ c) => c.id);
 
-/** Vários campos de uma vez. @param {Mesa} mesa @param {string[]} ditos @param {{ antes_de?: string|null }} [o] @returns {Lido} */
-export const camposNovos = (mesa, ditos, { antes_de = null } = {}) => {
+/** Vários campos de uma vez. @param {Mesa} mesa @param {string[]} ditos @param {{ antes_de?: string|null, secao?: string }} [o] sem seção dita, a que está aberta na tela @returns {Lido} */
+export const camposNovos = (mesa, ditos, { antes_de = null, secao = mesa.secao } = {}) => {
   const usados = idsUsados(mesa);
   /** @type {Lido} */ const saida = { passos: [], perguntas: [], naoDa: [], espera: null, ultimo: null };
   for (const dito of ditos) {
     try {
       const { campo, frase, faltamOpcoes } = campoNovo(mesa, dito, usados);
-      saida.passos.push({ para: 'modulo', alteracoes: [{ op: 'adicionar_campo', campo, ...(antes_de ? { antes_de } : {}) }], entendi: `Incluir o ${frase}` });
+      saida.passos.push({ para: 'modulo', alteracoes: [{ op: 'adicionar_campo', campo, ...(antes_de ? { antes_de } : {}), ...(secao ? { secao } : {}) }], entendi: `Incluir o ${frase}` });
       saida.ultimo = campo.id;
       if (faltamOpcoes && !saida.espera) { saida.espera = { tipo: 'opcoes', campo: campo.id }; saida.perguntas.push(`Quais são as opções de "${campo.rotulo}"?`); }
     } catch (e) {
@@ -95,6 +95,8 @@ export const camposNovos = (mesa, ditos, { antes_de = null } = {}) => {
 /** @param {string} entendi @param {any[]} alteracoes @param {string|null} [ultimo] @param {Passo['para']} [para] @returns {Lido} */
 const um = (entendi, alteracoes, ultimo = null, para = 'modulo') => ({ passos: [{ para, alteracoes, entendi }], perguntas: [], naoDa: [], ultimo });
 
+/** A seção do formulário em que o campo está. @param {Mesa} mesa @param {string} id @returns {string|undefined} */
+const secaoDe = (mesa, id) => (mesa.def.telas?.formulario?.secoes ?? []).find((/** @type {any} */ s) => s.grupos.some((/** @type {string[]} */ g) => g.includes(id)))?.id;
 /** O campo depois deste, para pôr outro no lugar certo. @param {Mesa} mesa @param {string} id @param {string} [menos] */
 const seguinte = (mesa, id, menos) => { const l = mesa.def.campos.filter((/** @type {any} */ c) => c.id !== menos); return l[l.findIndex((/** @type {any} */ c) => c.id === id) + 1]?.id ?? null; };
 
@@ -128,7 +130,7 @@ const contaNova = (mesa, nome, a, conta, b) => {
   if (ja && ja.tipo !== 'formula') recusar(`"${ja.rotulo}" já existe e é preenchido à mão. Dê outro nome para a conta.`);
   if (ja) return um(`"${ja.rotulo}" passa a ser ${texto}`, [{ op: 'alterar_campo', campo: ja.id, dados: { formula } }], ja.id);
   const id = novoIdDe(rotulo(nome), idsUsados(mesa));
-  return um(`Calcular "${rotulo(nome)}" = ${texto}`, [{ op: 'adicionar_campo', campo: { id, tipo: 'formula', rotulo: rotulo(nome), ...(typeof grandeza === 'string' ? { grandeza } : {}), ...(grupo ? { grupo_acesso: grupo } : {}), formula } }], id);
+  return um(`Calcular "${rotulo(nome)}" = ${texto}`, [{ op: 'adicionar_campo', campo: { id, tipo: 'formula', rotulo: rotulo(nome), ...(typeof grandeza === 'string' ? { grandeza } : {}), ...(grupo ? { grupo_acesso: grupo } : {}), formula }, ...(mesa.secao ? { secao: mesa.secao } : {}) }], id);
 };
 
 const EFEITOS = [
@@ -223,8 +225,8 @@ const FRASES = [
     /** @type {Record<string, any>|null} */ let c = null;
     try { c = campoDito(m, g(1)); } catch (e) { if (!(e instanceof Duvida) || !/^Não achei/.test(e.message)) throw e; }
     const antes = achatar(g(2)) === 'antes' ? vizinho.id : seguinte(m, vizinho.id, c?.id);
-    if (!c) return camposNovos(m, [g(1)], { antes_de: antes });
-    return um(`"${c.rotulo}" vem ${achatar(g(2))} de "${vizinho.rotulo}"`, [{ op: 'mover_campo', campo: c.id, antes_de: antes }], c.id);
+    if (!c) return camposNovos(m, [g(1)], { antes_de: antes, secao: secaoDe(m, vizinho.id) });
+    return um(`"${c.rotulo}" vem ${achatar(g(2))} de "${vizinho.rotulo}"`, [{ op: 'mover_campo', campo: c.id, antes_de: antes, ...(secaoDe(m, vizinho.id) ? { secao: secaoDe(m, vizinho.id) } : {}) }], c.id);
   }],
   [/^(?:renomei\w*|(?:mud|troqu|alter)\w*\s+o nome d[eoa]s?)\s+(.+?)\s+para\s+(.+)$/, (m, g) => { const c = campoDito(m, g(1)); return um(`"${c.rotulo}" passa a se chamar "${rotulo(g(2))}"; o que já foi gravado continua`, [{ op: 'alterar_campo', campo: c.id, dados: { rotulo: rotulo(g(2)) } }], c.id); }],
   [/^(?:deix\w*|torn\w*|faca|quero(?: que)?|marqu\w*)?\s*(.+?)\s+(?:(?:como|precisa ser|precisam ser|deve ser|devem ser|tem que ser|seja|e|passa a ser)\s+)?(?:opcional|(nao)\s+(?:precisa ser |e |seja )?obrigatori[oa]|nao obrigatori[oa])$/, (m, g) => { const c = campoDito(m, g(1)); return um(`"${c.rotulo}" deixa de ser obrigatório`, [{ op: 'alterar_campo', campo: c.id, dados: { obrigatorio: null } }], c.id); }],

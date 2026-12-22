@@ -8,6 +8,7 @@
 
 import { definicaoVisivel } from '../acesso.js';
 import { LIMITES, ehObjeto } from '../constantes.js';
+import { politicaOffline } from '../definicao.js';
 import { CICLO_DO_STUDIO } from '../definicoes.js';
 import { visaoDoModulo } from '../aparelho.js';
 import { RecusaDoStudio, naoAchei, negarAcao } from './porta.js';
@@ -193,8 +194,24 @@ export const criarServicoDeDefinicoes = (porta) => {
       return feito;
     }),
 
-    /** Tudo o que existe, sem os documentos. @param {any} quem */
-    listar: (quem) => porta.transacao(quem, async (a, acesso) => { exigir(acesso, 'visualizar'); return a.listarDefinicoes(); }),
+    /**
+     * Tudo o que existe, sem os documentos: com o que a lista mostra (os módulos que um aplicativo junta, se funciona sem
+     * internet, quando mudou e quantos registros reais há nas empresas da pessoa). @param {any} quem
+     */
+    listar: (quem) => porta.transacao(quem, async (a, acesso) => {
+      exigir(acesso, 'visualizar');
+      const detalhes = new Map((await a.detalhesDaLista()).map((x) => [x.id, x]));
+      return (await a.listarDefinicoes()).map((d) => {
+        const x = detalhes.get(d.id);
+        const doc = x?.rascunho ?? {};
+        return {
+          ...d, alterado_em: x?.alterado_em ?? null,
+          modulos: (Array.isArray(doc.itens) ? doc.itens : []).map((/** @type {any} */ i) => i?.modulo).filter(Boolean),
+          sem_internet: d.tipo === 'aplicativo' ? doc.funcionamento !== 'online' : politicaOffline(doc).consultar,
+          registros: (x?.registros ?? []).filter((r) => acesso.podeNaEmpresa(r.empresa_id)).reduce((n, r) => n + r.quantos, 0),
+        };
+      });
+    }),
 
     /** A definição com o que mudaria ao publicar e as versões que ela tem. @param {any} quem @param {string} id */
     abrir: (quem, id) => porta.transacao(quem, async (a, acesso) => {

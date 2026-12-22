@@ -20,9 +20,9 @@ const COMUNS = [
 ];
 /** @type {readonly AlteracaoAceita[]} */
 const DO_MODULO = [
-  { op: 'adicionar_campo', descricao: 'Cria um campo (sem id: ele nasce do rótulo)', exemplo: { campo: { tipo: 'texto_curto', rotulo: 'Motorista', obrigatorio: true }, antes_de: null } },
+  { op: 'adicionar_campo', descricao: 'Cria um campo (sem id: ele nasce do rótulo), antes de outro ou no fim de uma seção do formulário', exemplo: { campo: { tipo: 'texto_curto', rotulo: 'Motorista', obrigatorio: true }, antes_de: null, secao: 's_carga' } },
   { op: 'alterar_campo', descricao: 'Muda propriedades de um campo; nulo tira a propriedade', exemplo: { campo: 'c_motorista', dados: { obrigatorio: false } } },
-  { op: 'mover_campo', descricao: 'Muda a ordem', exemplo: { campo: 'c_motorista', antes_de: 'c_data' } },
+  { op: 'mover_campo', descricao: 'Muda a ordem ou a seção', exemplo: { campo: 'c_motorista', antes_de: 'c_data' } },
   { op: 'remover_campo', descricao: 'Tira o campo; se já foi publicado, ele é aposentado e o histórico fica', exemplo: { campo: 'c_motorista' } },
   { op: 'reativar_campo', descricao: 'Traz de volta um campo aposentado', exemplo: { campo: 'c_motorista' } },
   { op: 'substituir_campo', descricao: 'Troca por um campo de outro tipo sem estragar o que já foi gravado', exemplo: { campo: 'c_destino', por: { tipo: 'vinculo', alvo: 'parceiro' } } },
