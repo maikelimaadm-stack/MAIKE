@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 
 import { textoEstavel } from '../../compartilhado/makStudio/index.js';
-import { MODULOS_DECLARADOS, montarCatalogo, operacaoPermitida } from '../src/catalogoSistema/catalogoSistema.js';
+import { MODULOS_DECLARADOS, catalogoPermitido, montarCatalogo, operacaoPermitida } from '../src/catalogoSistema/catalogoSistema.js';
 import { MODULO_STUDIO } from '../src/catalogoSistema/modulos/studio.js';
 import { studioLigado, studioLigadoPara } from '../src/plataforma/porta/studioLigado.js';
 import { checklist, saidaDeMadeira } from '../../tests/apoio/definicoesDeTeste.js';
@@ -57,11 +57,17 @@ describe('a chave do servidor', () => {
   test('o catálogo do assistente só tem o Studio com ele ligado, e a declaração é válida', () => {
     assert.equal(MODULOS_DECLARADOS.some((m) => m.id === 'studio'), false, 'os testes rodam com ele desligado');
     const catalogo = montarCatalogo([...MODULOS_DECLARADOS, MODULO_STUDIO]);
-    const quem = (acoes) => ({ ativo: true, adminReal: false, registro: { modulos_permitidos: ['mak-studio'], permissoes_telas: [linha('mak-studio', acoes)] } });
+    const quem = (acoes) => ({ usuarioId: 'u1', ativo: true, adminReal: false, registro: { modulos_permitidos: ['mak-studio'], permissoes_telas: [linha('mak-studio', acoes)] } });
     const pode = (acoes) => catalogo.operacoes.filter((o) => o.modulo === 'studio' && operacaoPermitida(quem(acoes), o)).map((o) => o.id.split('.').pop());
+    const antes = process.env[CHAVE];
+    process.env[CHAVE] = 'u1';
     assert.deepEqual(pode(['visualizar']), ['listar', 'abrir']);
     assert.deepEqual(pode(['visualizar', 'configurar']), ['listar', 'abrir', 'criar', 'alterar']);
     assert.deepEqual(pode(['visualizar', 'publicar']), ['listar', 'abrir', 'publicar']);
+    // Ligado para uma pessoa: o administrador de outra conta não vê nem o nome do Studio no chat.
+    const ve = (usuarioId) => catalogoPermitido({ usuarioId, ativo: true, adminReal: true, registro: null }, catalogo).some((m) => m.id === 'studio');
+    assert.deepEqual([ve('u1'), ve('u2'), ve(undefined)], [true, false, false]);
+    if (antes === undefined) delete process.env[CHAVE]; else process.env[CHAVE] = antes;
   });
 });
 

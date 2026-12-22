@@ -16897,6 +16897,16 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** tirar a chave do servidor esconde o grupo e a tela; ou reverter o commit. Nenhum registro é apagado.
 - **Testes:** smoke `makStudioUsoD744` (da lista ao envio, com o serviço real) e `makStudioMenuUsoD744`; imagens em `tests/visual/makStudioUso.spec.mjs`.
 
+## D-PROD-745 — MAK Studio ligado só para o proprietário; o assistente dos outros não o conhece
+
+**Data:** 2026-12-22 · **Tipo:** servidor, sem tela e sem migração · **Base:** D-PROD-740, D-PROD-743, D-PROD-586
+
+- **Contexto:** Maike pediu para ligar o MAK Studio só para ele. O menu e as rotas já conferem a pessoa, mas o catálogo que o MAK IA lê entra inteiro quando a chave tem alguém: o administrador de outra conta ouviria do assistente que o Studio existe, e a consulta dele seria recusada.
+- **Decisão:** `operacaoPermitida` só deixa passar o que é da tela `MAK_STUDIO` para quem está em `MAK_STUDIO_LIGADO_PARA`. Vale para o catálogo, o conhecimento do produto (que já citava a tela a todo administrador), os fatos, as consultas e os lançamentos do chat, que já passam por ela. `carregarAutorizacao` diz de quem é a autorização; sem isso, a resposta é não.
+- **Chave em produção:** os mesmos usuários do piloto do MAK IA (`maike` e `maike1`). O menu só aparece para o administrador, `maike`.
+- **Desligar:** esvaziar a chave na Vercel e publicar de novo. Nada é apagado.
+- **Testes:** `makStudioDefinicoes` (administrador fora da lista não vê o módulo no catálogo) e `assistenteConhecimentoProduto`.
+
 ## D-PROD-772 — Cadastro usado só em lançamento excluído pode ser excluído; as linhas mortas vão com ele para a lixeira
 
 **Data:** 2026-12-22 · **Tipo:** servidor, sem tela e sem migração · **Base:** D-PROD-730, D-PROD-770, D-PROD-287, D-PROD-760
