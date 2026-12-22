@@ -7,6 +7,7 @@
  * fica fora. A senha nunca chega a esta função.
  */
 
+import { ORIGENS } from '../../shared/request/origemDaRequisicao.js';
 import { registrarEventoDeSistema } from '../auditoria/auditService.js';
 
 export const POR_ADMINISTRACAO = 'administração do MAIKE';
@@ -19,7 +20,7 @@ export const POR_ADMINISTRACAO = 'administração do MAIKE';
  */
 export const registrarNaTrilhaDoCliente = (tx, ctx, clienteId, { acao, entidade, entidadeId, antes, depois }) =>
   registrarEventoDeSistema(
-    { requestId: ctx.requestId },
+    { requestId: ctx.requestId, origem: ORIGENS.ADMINISTRACAO },
     clienteId,
     { acao: `administracao_maike.${acao}`, entidade, entidadeId, dadosAnteriores: antes, dadosNovos: { ...depois, por: POR_ADMINISTRACAO } },
     tx
