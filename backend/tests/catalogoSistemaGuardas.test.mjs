@@ -43,6 +43,10 @@ const CENARIOS = {
   'mapa só pesar': { modulos_permitidos: ['mapa'], permissoes_telas: [mapa], mapa_geral_permissoes: { pesar_lotes: true } },
   'mapa mover, nascer e abater': { modulos_permitidos: ['mapa'], permissoes_telas: [mapa], mapa_geral_permissoes: { mover_lotes: true, registrar_nascimento: true, registrar_abate: true } },
   'mapa com chaves sem ver a tela': { modulos_permitidos: ['mapa'], permissoes_telas: [], mapa_geral_permissoes: { mover_lotes: true, pesar_lotes: true } },
+  'ver bebedouros': { modulos_permitidos: ['manejo'], permissoes_telas: [{ modulo_id: 'manejo', tela_id: 'pec-bebedouros', ...acoes(false), visualizar: true }] },
+  'atividade: ver e lançar': { modulos_permitidos: ['manejo'], permissoes_telas: [{ modulo_id: 'manejo', tela_id: 'pec-lancar-atividade', ...acoes(false), visualizar: true, novo: true }] },
+  'atividade só ver': { modulos_permitidos: ['manejo'], permissoes_telas: [{ modulo_id: 'manejo', tela_id: 'pec-lancar-atividade', ...acoes(false), visualizar: true }] },
+  'bens: ver e salvar': { modulos_permitidos: ['patrimonio'], permissoes_telas: [{ modulo_id: 'patrimonio', tela_id: 'pat-bens-patrimoniais', ...acoes(false), visualizar: true, salvar: true }] },
   'acesso total (is_admin)': { is_admin: true },
 };
 
@@ -69,6 +73,11 @@ describe('Catálogo do sistema × guardas reais (PostgreSQL)', () => {
       const contexto = { auth: construirAuthContext({ cliente_id: t.cliente.id, usuario_id: t.usuario.id, login: t.credenciais.login }) };
       const listadas = new Set((await catalogoDaSessao(contexto)).flatMap((m) => m.operacoes.map((op) => op.id)));
       for (const op of CATALOGO.operacoes) {
+        if (!op.permissao.guarda) {
+          // D-PROD-752: rota aberta a quem entra na conta; o catálogo só lista para quem vê a tela.
+          assert.equal(listadas.has(op.id), op.permissao.exige.some(([tela]) => nome.includes('bebedouro') && tela === 'BEBEDOUROS') || permissao?.is_admin === true, `${nome} · ${op.id}`);
+          continue;
+        }
         const [recurso, acao] = op.permissao.guarda;
         assert.equal(listadas.has(op.id), await guardaPassa(GUARDAS[recurso][acao], contexto, { ...(op.corpo_fixo ?? {}) }), `${nome} · ${op.id}`);
       }

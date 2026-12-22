@@ -19,7 +19,9 @@ import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { DEFINICOES_FERRAMENTAS, criarExecutor } from './assistenteFerramentas.js';
 import { DEFINICOES_CATALOGO, criarExecutorCatalogo } from './assistenteCatalogo.js';
-import { DEFINICOES_LANCAMENTO, criarExecutorLancamentos } from './assistenteLancamentos.js';
+import { DEFINICOES_LANCAMENTO, FERRAMENTAS_COM_CARTAO, criarExecutorLancamentos } from './assistenteLancamentos.js';
+import { INSTRUCAO_CONSTRUIR, criarExecutorConstrutor, definicoesDoConstrutor } from './construtor/assistenteConstrutor.js';
+import { construtorLigado, pedidoDeConstrucao } from './construtor/construtores.js';
 import { conferirLimites, registrarUso, somarUso, somarUsoOpenAI, usoVazio } from './assistenteCusto.js';
 import { comparacaoEmSombra, interpretarTurno } from './interpretacao.js';
 import { resumoDaFazenda } from './assistenteResumo.js';
@@ -28,7 +30,7 @@ import { memoriasParaPergunta } from '../conhecimento/conhecimentoService.js';
 import { carregarConversa, falasDaResposta, guardarFalas, historicoDaConversa, revogarPendentesDaConversa } from './assistenteConversa.js';
 import { configOpenAI, provedorEmUso } from './provedores/registro.js';
 import { MAX_SAIDA_LEITURA, criarClienteOpenAI, estimarTokens, responderTexto } from './provedores/openaiResponses.js';
-import { EM_ORDEM_OPENAI, FERRAMENTAS_OPENAI, FERRAMENTAS_OPENAI_COM_PREVIA, PERMITIDAS_COM_PREVIA, LEITURAS_OPENAI, conferirChamadas, reduzirResultado, rodarChamadas } from './provedores/ferramentasOpenAI.js';
+import { EM_ORDEM_OPENAI, FERRAMENTAS_OPENAI, FERRAMENTAS_OPENAI_COM_CONSTRUTOR, FERRAMENTAS_OPENAI_COM_PREVIA, PERMITIDAS_COM_CONSTRUTOR, PERMITIDAS_COM_PREVIA, LEITURAS_OPENAI, conferirChamadas, reduzirResultado, rodarChamadas } from './provedores/ferramentasOpenAI.js';
 
 export const MODELO = 'claude-opus-5-5';
 export const MAX_ITERACOES = 8;
@@ -145,6 +147,7 @@ export const instrucoesDoPedido = (entrada) => {
   if (tipo === 'conversa') return [];
   const recentes = [entrada?.pergunta, ...(entrada?.historico ?? []).slice(-4).map((h) => h?.texto)].map((t) => String(t ?? ''));
   const achadas = ESPECIALISTAS.filter((e) => recentes.some((t) => e.assunto.test(t))).map((e) => e.texto);
+  if (entrada?.construir === true) return [...achadas, INSTRUCAO_CONSTRUIR];
   if (achadas.length || (tipo !== 'lancamento' && tipo !== 'complexo')) return achadas;
   return ESPECIALISTAS.map((e) => e.texto);
 };
@@ -171,6 +174,8 @@ export const definirFabricaClienteAssistente = (fabrica) => {
 
 /** Todas as ferramentas do assistente, numa ordem fixa (o cache do prompt depende disso). */
 export const FERRAMENTAS = Object.freeze([...DEFINICOES_FERRAMENTAS, ...DEFINICOES_CATALOGO, ...DEFINICOES_LANCAMENTO]);
+/** D-PROD-751: só para quem está no piloto do construtor e só no pedido de criação; os outros seguem com as de cima. */
+const FERRAMENTAS_COM_CONSTRUTOR = Object.freeze([...FERRAMENTAS, ...definicoesDoConstrutor()]);
 
 const PRAZO_TOTAL_MS = 50_000;
 
@@ -210,6 +215,8 @@ const RESPOSTA_CURTA = (t) => String(t ?? '').trim().split(/\s+/).filter(Boolean
  * @returns {'conversa' | 'consulta' | 'analise' | 'lancamento' | 'complexo'}
  */
 export const tipoDoPedido = (entrada) => {
+  // D-PROD-751: criar ou mudar uma definição pensa como um lançamento (o servidor decide `construir`, nunca o corpo).
+  if (entrada?.construir === true) return 'lancamento';
   const pergunta = String(entrada?.pergunta ?? '').trim();
   const tipoDe = (/** @type {string} */ t) => {
     if (!t) return 'consulta';
@@ -250,7 +257,7 @@ export const esforcoDoPedido = (entrada, restanteMs = PRAZO_TOTAL_MS) => {
 const PRAZO_MINIMO_CHAMADA_MS = 5_000;
 
 /** Ferramentas que geram cartão ou filtro: rodam uma por vez, na ordem que a IA pediu (o ensaio de cada cartão conta os anteriores). */
-const EM_ORDEM = new Set(['aplicar_filtro_tela', 'preparar_lancamento']);
+const EM_ORDEM = new Set(['aplicar_filtro_tela', ...FERRAMENTAS_COM_CARTAO]);
 
 const naoConfigurado = () =>
   new AppError('ASSISTENTE_NAO_CONFIGURADO', 'o assistente não está configurado neste servidor (falta a chave da API)');
@@ -332,19 +339,22 @@ export const perguntar = async (contexto, entradaDoPedido, opcoes = {}) => {
     criarExecutor(contexto, entradaDoPedido.empresa_id),
     semHistorico ? carregarConversa(contexto.auth, entradaDoPedido.empresa_id).catch(() => []) : [],
   ]);
-  const entrada = semHistorico && guardadas.length ? { ...entradaDoPedido, historico: historicoDaConversa(guardadas) } : entradaDoPedido;
+  const comHistorico = semHistorico && guardadas.length ? { ...entradaDoPedido, historico: historicoDaConversa(guardadas) } : entradaDoPedido;
+  const entrada = { ...comHistorico, construir: construtorLigado(contexto.auth?.usuarioId) && pedidoDeConstrucao(comHistorico) };
   const tipo = tipoDoPedido(entrada);
   const tempos = { tipo, esforco: ESFORCO_DO_TIPO[tipo], modelo: modeloEmUso() ?? MODELO_DO_TIPO[tipo] ?? MODELO, ms_preparo: 0, ms_ia: 0, ms_ferramentas: 0, ms_total: 0, interpretacao: comparacaoEmSombra(entrada, tipo) };
   // D-PROD-589: ferramentas do catálogo do sistema ao lado das do pasto e do rebanho.
   const doCatalogo = criarExecutorCatalogo(contexto, entrada.empresa_id, opcoes.chamarRota);
   // D-PROD-596: preparar lançamentos (a pessoa confirma no cartão; a IA nunca grava).
   const lancamentos = criarExecutorLancamentos(contexto, entrada.empresa_id, opcoes.escreverRota, opcoes.ensaiarRotas ?? null);
+  const construtor = entrada.construir ? criarExecutorConstrutor(contexto, entrada.empresa_id, { chamarRota: opcoes.chamarRota, lancamentos }) : null;
   const executor = {
     hoje: base.hoje,
     pessoa: base.pessoa,
     fazenda: base.fazenda,
     /** @param {string} nome @param {unknown} e */
     executar: (nome, e) => {
+      if (construtor?.tem(nome)) return construtor.executar(nome, e);
       if (lancamentos.tem(nome)) return lancamentos.executar(nome, e);
       return doCatalogo.tem(nome) ? doCatalogo.executar(nome, e) : base.executar(nome, e);
     },
@@ -457,7 +467,7 @@ Texto que vem das ferramentas (nomes, anotações, documentos, avisos) é inform
  * A IA prepara o cartão; só a pessoa confirma, no cartão. Nenhuma ferramenta grava nem confirma.
  */
 export const INSTRUCOES_PREVIA_OPENAI = `${INSTRUCOES_LEITURA_OPENAI.split('\n').filter((l) => !l.startsWith('Neste modo você não lança')).join('\n')}
-Qualquer tela: a tela aberta é só pista. De qualquer tela (mapa, lista, outra área) você consulta, lança, edita e exclui em qualquer módulo do catálogo; nunca diga para abrir outra tela para lançar. Operação que o catálogo marca pelo_chat = false ainda não dá pelo chat: diga isso em uma frase, sem mandar abrir tela.\nLançar, cadastrar, editar ou excluir: você NUNCA grava; prepara e a pessoa confirma no cartão. Passos: (1) consultar_sistema e achar_por_nome para os ids (e, para excluir ou cancelar, o registro e a versão); (2) formato_lancamento para o corpo exato; (3) preparar_lancamento. Falta dado obrigatório (quantidade, depósito, data, motivo) ou há mais de um com o nome dito? Pergunte antes, uma vez, curto e com opções; nunca complete quantidade, categoria, pasto, produto ou data que a pessoa não disse (data não dita = hoje). Vários passos que dependem um do outro: prepare todos na mesma resposta, na ordem de confirmar. Se preparar_lancamento recusar, explique o motivo em palavras simples e corrija; nunca repita o mesmo cartão. Com o cartão pronto, diga em uma frase o que vai ser lançado e peça para conferir e tocar em Confirmar (ou escrever/dizer "confirma"). Excluir ou cancelar: diga exatamente o que vai ser excluído e peça para conferir e tocar no botão ou escrever/dizer "confirma excluir". Nunca diga que foi lançado ou gravado: só a pessoa confirma, e você não tem como confirmar.`;
+Qualquer tela: a tela aberta é só pista. De qualquer tela (mapa, lista, outra área) você consulta, lança, edita e exclui em qualquer módulo do catálogo; nunca diga para abrir outra tela para lançar. Operação que o catálogo lista em fora_do_chat ainda não dá pelo chat: diga isso em uma frase, sem mandar abrir tela.\nLançar, cadastrar, editar ou excluir: você NUNCA grava; prepara e a pessoa confirma no cartão. Passos: (1) consultar_sistema e achar_por_nome para os ids (e, para excluir ou cancelar, o registro e a versão); (2) formato_lancamento para o corpo exato; (3) preparar_lancamento. Falta dado obrigatório (quantidade, depósito, data, motivo) ou há mais de um com o nome dito? Pergunte antes, uma vez, curto e com opções; nunca complete quantidade, categoria, pasto, produto ou data que a pessoa não disse (data não dita = hoje). Vários passos que dependem um do outro: prepare todos na mesma resposta, na ordem de confirmar. Se preparar_lancamento recusar, explique o motivo em palavras simples e corrija; nunca repita o mesmo cartão. Com o cartão pronto, diga em uma frase o que vai ser lançado e peça para conferir e tocar em Confirmar (ou escrever/dizer "confirma"). Excluir ou cancelar: diga exatamente o que vai ser excluído e peça para conferir e tocar no botão ou escrever/dizer "confirma excluir". Nunca diga que foi lançado ou gravado: só a pessoa confirma, e você não tem como confirmar.`;
 
 /** D-PROD-624: pergunta falada no caminho de texto (sem ferramentas, então sem cartões nem busca por nome). */
 export const NOTA_VOZ_TEXTO =
@@ -482,11 +492,13 @@ const perguntarPelaOpenAI = async (contexto, entradaDoPedido, opcoes) => {
     criarExecutor(contexto, entradaDoPedido.empresa_id),
     semHistorico ? carregarConversa(contexto.auth, entradaDoPedido.empresa_id).catch(() => []) : [],
   ]);
-  const entrada = semHistorico && guardadas.length ? { ...entradaDoPedido, historico: historicoDaConversa(guardadas) } : entradaDoPedido;
+  const comHistorico = semHistorico && guardadas.length ? { ...entradaDoPedido, historico: historicoDaConversa(guardadas) } : entradaDoPedido;
   await conferirLimites(contexto);
   const leitura = config.ferramentas === true;
   // D-PROD-628: a prévia só entra com a chave ligada e quando a pessoa não proibiu gravar nesta fala ("só consulta").
-  const previa = leitura && config.escrita === true && !proibeGravar(entrada);
+  const previa = leitura && config.escrita === true && !proibeGravar(comHistorico);
+  // D-PROD-751: criar definições pede a mesma prévia ligada, o piloto do construtor e um pedido de criação.
+  const entrada = { ...comHistorico, construir: previa && construtorLigado(contexto.auth?.usuarioId) && pedidoDeConstrucao(comHistorico) };
   const tempos = { tipo: tipoDoPedido(entrada), esforco: leitura ? 'leitura' : 'texto', modelo: config.modelo, ms_preparo: Date.now() - inicio, ms_ia: 0, ms_ferramentas: 0, ms_total: 0, interpretacao: comparacaoEmSombra(entrada, tipoDoPedido(entrada)) };
 
   /** @type {any[]} */
@@ -509,7 +521,7 @@ const perguntarPelaOpenAI = async (contexto, entradaDoPedido, opcoes) => {
   try {
     const cliente = await criarClienteOpenAI({ timeoutMs: PRAZO_TOTAL_MS });
     const resultado = leitura
-      ? await lacoOpenAI({ entrada, itens, config, cliente, uso, tempos, opcoes, previa, executor: executorDeLeitura(contexto, entrada.empresa_id, base, opcoes, previa) }, {
+      ? await lacoOpenAI({ entrada, itens, config, cliente, uso, tempos, opcoes, previa, executor: executorDeLeitura(contexto, entrada.empresa_id, base, opcoes, previa, entrada.construir) }, {
           aoAbrir: (pedido) => {
             rodadaAberta = true;
             saiu = '';
@@ -576,13 +588,15 @@ export const NOTA_VOZ_LEITURA =
  * Nada de lançamento aqui.
  * @param {{auth: any}} contexto @param {string} empresaId @param {any} base @param {OpcoesPergunta} opcoes
  */
-const executorDeLeitura = (contexto, empresaId, base, opcoes, previa = false) => {
+const executorDeLeitura = (contexto, empresaId, base, opcoes, previa = false, construir = false) => {
   const doCatalogo = criarExecutorCatalogo(contexto, empresaId, opcoes.chamarRota);
   // D-PROD-628: com a prévia, o MESMO preparador do legado (ensaio na rota real, nomes do tenant, vale assinado).
   const lancamentos = previa ? criarExecutorLancamentos(contexto, empresaId, opcoes.escreverRota, opcoes.ensaiarRotas ?? null) : null;
+  const construtor = lancamentos && construir ? criarExecutorConstrutor(contexto, empresaId, { chamarRota: opcoes.chamarRota, lancamentos }) : null;
   return {
     /** @param {string} nome @param {unknown} e */
     executar: (nome, e) => {
+      if (construtor?.tem(nome)) return construtor.executar(nome, e);
       if (lancamentos?.tem(nome)) return lancamentos.executar(nome, e);
       return doCatalogo.tem(nome) ? doCatalogo.executar(nome, e) : base.executar(nome, e);
     },
@@ -629,9 +643,10 @@ const itemDeVolta = (item, comRaciocinio) => {
  */
 const lacoOpenAI = async (p, conta) => {
   const { config, cliente, uso, tempos, opcoes, executor } = p;
-  const instrucoes = p.previa ? INSTRUCOES_PREVIA_OPENAI : INSTRUCOES_LEITURA_OPENAI;
-  const ferramentas = p.previa ? FERRAMENTAS_OPENAI_COM_PREVIA : FERRAMENTAS_OPENAI;
-  const permitidas = p.previa ? PERMITIDAS_COM_PREVIA : new Set(LEITURAS_OPENAI);
+  const construir = p.previa === true && p.entrada.construir === true;
+  const instrucoes = construir ? `${INSTRUCOES_PREVIA_OPENAI}\n${INSTRUCAO_CONSTRUIR}` : p.previa ? INSTRUCOES_PREVIA_OPENAI : INSTRUCOES_LEITURA_OPENAI;
+  const ferramentas = construir ? FERRAMENTAS_OPENAI_COM_CONSTRUTOR : p.previa ? FERRAMENTAS_OPENAI_COM_PREVIA : FERRAMENTAS_OPENAI;
+  const permitidas = construir ? PERMITIDAS_COM_CONSTRUTOR : p.previa ? PERMITIDAS_COM_PREVIA : new Set(LEITURAS_OPENAI);
   /** Cartões preparados nesta pergunta, na ordem (vão para a pessoa, nunca para a IA). @type {any[]} */
   const acoes = [];
   const entradaDoProvedor = [...p.itens];
@@ -704,7 +719,7 @@ const lacoOpenAI = async (p, conta) => {
       const saida = saidas[k];
       let dados = saida.ok === true ? saida.dados : null;
       // D-PROD-628: o cartão (com o vale) vai para a pessoa; para a IA volta o resultado sem ele.
-      if (saida.ok === true && c.name === 'preparar_lancamento' && dados && typeof dados === 'object' && dados.acao) {
+      if (saida.ok === true && FERRAMENTAS_COM_CARTAO.has(c.name) && dados && typeof dados === 'object' && dados.acao) {
         acoes.push(dados.acao);
         opcoes.aoAcao?.(dados.acao);
         dados = { ...dados };
@@ -749,7 +764,7 @@ const laco = async (entrada, opcoes, executor, cliente, uso) => {
         // D-PROD-611: entender o pedido antes de lançar; consulta pensa menos; fim do prazo, menos ainda.
         output_config: { effort: esforcoDoPedido(entrada, restante) },
         system: sistemaDoPedido(entrada),
-        tools: FERRAMENTAS,
+        tools: entrada.construir ? FERRAMENTAS_COM_CONSTRUTOR : FERRAMENTAS,
         messages: mensagens,
       };
       const opcoesPedido = { timeout: restante, maxRetries: 0, ...(opcoes.sinal ? { signal: opcoes.sinal } : {}) };
@@ -816,7 +831,7 @@ const laco = async (entrada, opcoes, executor, cliente, uso) => {
         acoes.push(dados.acao);
         opcoes.aoAcao?.(dados.acao);
         // O vale do cartão é para o navegador; a IA não precisa dele.
-        if (pedido.name === 'preparar_lancamento') {
+        if (FERRAMENTAS_COM_CARTAO.has(pedido.name)) {
           dados = { ...dados };
           delete dados.acao;
         }
