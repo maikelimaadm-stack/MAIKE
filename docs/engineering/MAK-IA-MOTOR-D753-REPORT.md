@@ -1,6 +1,6 @@
-# Motor do MAK IA: catálogo, documentos e WhatsApp simulado
+# Motor do MAK IA: catálogo, documentos, WhatsApp simulado e nota fiscal
 
-**Fatia:** Entregas 1 e 2 do motor · **Branch:** `claude/mak-ia-motor-01` (Entrega 1) e `claude/mak-ia-motor-02` (Entrega 2, em cima dela) · **PR:** nenhuma ainda · **Decisões:** D-PROD-753, 754, 755 e 756
+**Fatia:** Entregas 1, 2 e 3 do motor · **Branch:** `claude/mak-ia-motor-03`, que contém a `01` e a `02` · **PR:** nenhuma ainda · **Decisões:** D-PROD-753, 754, 755, 756, 757 e 758
 
 Tudo desligado por chave. Nenhuma chamada paga, nenhuma mensagem real, nenhuma migração em produção.
 
@@ -8,7 +8,7 @@ Tudo desligado por chave. Nenhuma chamada paga, nenhuma mensagem real, nenhuma m
 
 Antes: módulo novo pedia texto escrito à mão no MAK IA, e a conversa só existia dentro do app.
 
-Depois: o módulo diz na própria descrição como se conversa sobre ele, e a mesma conversa atende o app, o simulador e o WhatsApp.
+Depois: o módulo diz na própria descrição como se conversa sobre ele, e a mesma conversa atende o app, o simulador e o WhatsApp. A nota vira a entrada com a conta a pagar numa gravação só, e os avisos da central podem sair também pelo WhatsApp.
 
 | Parte | Onde |
 |---|---|
@@ -16,6 +16,8 @@ Depois: o módulo diz na própria descrição como se conversa sobre ele, e a me
 | Contrato de conversa dos 11 módulos | `backend/src/catalogoSistema/modulos/` (`conversa`) |
 | Foto, PDF e planilha | `backend/src/modules/assistente/documentos/` |
 | WhatsApp: vínculo, fila, porta, envio, custos, simulador | `backend/src/modules/canais/` |
+| Quem é cada nome do papel; a conta copiada da entrada | `documentos/cadastrosDoDocumento.js`, `assistente/contaDaEntrada.js` |
+| Avisos pelo WhatsApp | `canais/avisosDoCanal.js`, chamado pelo agendador das automações |
 | Banco (EXPAND) | `20270201100000_mak_documentos`, `20270202100000_mak_canais` |
 
 ## Rotas novas
@@ -24,6 +26,7 @@ Depois: o módulo diz na própria descrição como se conversa sobre ele, e a me
 |---|---|
 | `POST /assistente/documentos`, `POST /assistente/documentos/ler`, `GET` e `DELETE /assistente/documentos/:id` | a pessoa, no piloto de documentos |
 | `GET /conta/whatsapp`, `POST /conta/whatsapp/codigo`, `DELETE /conta/whatsapp/:id` | a pessoa, no piloto do WhatsApp; quem administra desliga o de qualquer um do cliente |
+| `PUT /conta/whatsapp/:id/avisos` | a própria pessoa: todos, só críticos ou nenhum |
 | `GET` e `POST /canais/whatsapp/aviso` | a Meta, com assinatura |
 | `POST /canais/whatsapp/simular` | quem administra, no piloto, só no modo simulado |
 | `GET /canais/custos` | quem administra |
@@ -37,7 +40,10 @@ Depois: o módulo diz na própria descrição como se conversa sobre ele, e a me
 - código do número: vencido, usado, errado, fora do piloto; senha trocada, conta desativada, número desligado, telefone que mudou de dono;
 - confirmar uma vez, corrigir, cancelar, dois pedidos juntos, vários registros numa confirmação, permissão perdida antes do toque, botão de outra pessoa, troca de empresa;
 - queda no meio, duas passadas ao mesmo tempo, envio que falhou, que pode ter saído e que foi recusado;
-- planilha pelo WhatsApp; álbum de fotos junta os arquivos numa leitura.
+- planilha pelo WhatsApp; álbum de fotos junta os arquivos numa leitura;
+- nota com desconto e frete até o comprovante, folhas, foto ruim, conta que não fecha, outra moeda, nota de outra fazenda;
+- fornecedor e produto parecido, repetido, desativado ou inexistente, unidade que não serve, nota e comprovante já usados;
+- avisos: só para quem pediu, silêncio, espaço e teto por dia, permissão relida, 24 h sem conversa, parar por mensagem.
 
 **Testado com integração real:** nada.
 
@@ -50,7 +56,7 @@ Depois: o módulo diz na própria descrição como se conversa sobre ele, e a me
 
 **Depende de credenciais ou do dono:** número, conta na Meta, termos, chaves `WHATSAPP_*`, depósito `maike-documentos`, as duas migrações.
 
-**Depende de outra frente:** passo 3 do MAK IA na `main`, e as listas de migração dos testes de CONTRACT, que mudam conforme a ordem em que as PRs entram.
+**Depende de outra frente:** importador e relatórios da Plataforma na `main`, e as listas de migração dos testes de CONTRACT, que mudam conforme a ordem em que as PRs entram.
 
 ## Limites conhecidos
 
@@ -58,7 +64,9 @@ Depois: o módulo diz na própria descrição como se conversa sobre ele, e a me
 - Texto da conversa em português; o motor já aceita outro dicionário.
 - Mensagem de até 1.000 letras, a mesma da conversa do app.
 - Leitura de documento e resposta cabem na função de 60 s; se ela cair, o que foi lido não é pago de novo.
-- Mensagem-modelo da Meta (aviso fora das 24 h) fica para a Entrega 3.
+- Sem telas ainda: o botão de anexar e a guia WhatsApp em Minha conta vêm em PR visual, com fotos antes. Anexar sem internet vem junto, na fila que o app já tem.
+- A conversa do site mostra só os 3 últimos cartões de uma resposta (`AssistenteFlutuante.jsx`), e o servidor prepara até 12. Corrigir com as telas.
+- `07-DO-NOT-DO.md` tem uma nota proposta sobre a nota fiscal; vale só com a aprovação do dono no merge.
 
 ## Para ligar, na ordem
 
